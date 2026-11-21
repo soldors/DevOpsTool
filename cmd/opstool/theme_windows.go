@@ -1,0 +1,211 @@
+package main
+
+// D01 · 主题数据基线。
+//
+// 本文件集中维护浅色 / 深色主题的颜色令牌、字号、行高、字体栈、图标尺寸和命中状态，
+// 供 chrome_windows.go、workbench_windows.go 等绘制代码共用同一套数值。
+// 规格来源：docs/ui-design-spec.md（颜色令牌、字体与排版、图标与原生绘制）。
+
+// 逻辑像素（96 DPI）常量。绘制时统一经 px() 换算为物理像素。
+const (
+	// 布局阈值
+	topBarHeight     = 52 // 顶栏高
+	sessionBarHeight = 40 // 查询会话栏高
+	statusBarHeight  = 28 // 底部状态栏高
+	targetBarMinH    = 44 // 目标条最小高（内容自适应）
+	toolbarHeight    = 48 // 执行工具栏基准高
+	splitterSize     = 6  // 分栏拖动条厚
+	editorMinHeight  = 140
+	resultsMinHeight = 150
+	resultsDefaultH  = 350
+	resultsShortH    = 295
+	detailsWidth     = 320 // 执行详情抽屉宽
+	sidebarDefault   = 244
+	sidebarCompact   = 208
+	buttonHeight     = 32
+	iconButtonHeight = 28
+	tableRowHeight   = 34
+
+	// 间距刻度
+	space4  = 4
+	space8  = 8
+	space12 = 12
+	space16 = 16
+	space24 = 24
+
+	// 圆角
+	radiusControl = 6
+	radiusPanel   = 8
+
+	// 图标尺寸
+	iconDefault = 16
+	iconCompact = 14
+	iconModule  = 20
+)
+
+// colorToken 是一组语义颜色。字段命名与 ui-design-spec 颜色令牌一一对应。
+type colorToken struct {
+	Canvas       uint32 // 编辑器 / 表格底色
+	Rail         uint32 // 顶栏、对象浏览器、状态栏
+	Panel        uint32 // 工具带和详情卡片
+	Raised       uint32 // 表头、次级按钮
+	Border       uint32 // 可见边界
+	Text         uint32 // 正文
+	Muted        uint32 // 辅助文字
+	Accent       uint32 // 活动态与焦点
+	Primary      uint32 // 主按钮底色
+	PrimaryText  uint32 // 主按钮文字
+	Selected     uint32 // 实体选中底色
+	Success      uint32 // 成功文字
+	SuccessBg    uint32 // 成功底色
+	Warning      uint32 // 生产 / 注意文字
+	WarningBg    uint32 // 生产 / 注意底色
+	Danger       uint32 // 错误文字
+	DangerBg     uint32 // 错误底色
+	Hover        uint32 // 悬停
+	Pressed      uint32 // 按下
+	DisabledText uint32 // 禁用文字
+	DisabledBg   uint32 // 禁用底色
+}
+
+// rgb 组装 0xRRGGBB 颜色值，与 GDI 绘制内部使用的 chrome* 常量保持同一格式
+// （这些常量以 0xRRGGBB 存储，绘制时经 colorRef 转换为 COLORREF）。
+func rgb(r, g, b uint32) uint32 { return r<<16 | g<<8 | b }
+
+var lightTheme = colorToken{
+	Canvas:       rgb(0xFF, 0xFF, 0xFF),
+	Rail:         rgb(0xF6, 0xF7, 0xFB),
+	Panel:        rgb(0xFF, 0xFF, 0xFF),
+	Raised:       rgb(0xF0, 0xF2, 0xF8),
+	Border:       rgb(0xD8, 0xDE, 0xEA),
+	Text:         rgb(0x19, 0x22, 0x36),
+	Muted:        rgb(0x45, 0x53, 0x6B),
+	Accent:       rgb(0x43, 0x38, 0xCA),
+	Primary:      rgb(0x4F, 0x46, 0xE5),
+	PrimaryText:  rgb(0xFF, 0xFF, 0xFF),
+	Selected:     rgb(0xEC, 0xEE, 0xFF),
+	Success:      rgb(0x16, 0x73, 0x56),
+	SuccessBg:    rgb(0xE0, 0xF5, 0xED),
+	Warning:      rgb(0x8A, 0x4D, 0x18),
+	WarningBg:    rgb(0xF9, 0xED, 0xDB),
+	Danger:       rgb(0xA9, 0x2E, 0x42),
+	DangerBg:     rgb(0xFC, 0xE9, 0xEC),
+	Hover:        rgb(0xEC, 0xEF, 0xF6),
+	Pressed:      rgb(0xDF, 0xE4, 0xF0),
+	DisabledText: rgb(0x9A, 0xA5, 0xB8),
+	DisabledBg:   rgb(0xEE, 0xF1, 0xF6),
+}
+
+var darkTheme = colorToken{
+	Canvas:       rgb(0x10, 0x14, 0x1F),
+	Rail:         rgb(0x15, 0x1A, 0x27),
+	Panel:        rgb(0x18, 0x1E, 0x2D),
+	Raised:       rgb(0x1D, 0x25, 0x36),
+	Border:       rgb(0x2A, 0x34, 0x49),
+	Text:         rgb(0xE6, 0xEC, 0xF8),
+	Muted:        rgb(0xA1, 0xAF, 0xC7),
+	Accent:       rgb(0x91, 0xA8, 0xFF),
+	Primary:      rgb(0x46, 0x68, 0xE5),
+	PrimaryText:  rgb(0xFF, 0xFF, 0xFF),
+	Selected:     rgb(0x20, 0x2D, 0x49),
+	Success:      rgb(0x67, 0xD7, 0xAD),
+	SuccessBg:    rgb(0x16, 0x36, 0x2F),
+	Warning:      rgb(0xEF, 0xC1, 0x84),
+	WarningBg:    rgb(0x3A, 0x2E, 0x23),
+	Danger:       rgb(0xFF, 0x9D, 0xA1),
+	DangerBg:     rgb(0x48, 0x29, 0x32),
+	Hover:        rgb(0x22, 0x2B, 0x3D),
+	Pressed:      rgb(0x2A, 0x35, 0x4A),
+	DisabledText: rgb(0x5A, 0x66, 0x7C),
+	DisabledBg:   rgb(0x1B, 0x21, 0x2F),
+}
+
+// fontSpec 描述一个文本级别的字号 / 行高 / 字重。
+type fontSpec struct {
+	size   int32 // 逻辑像素字号
+	line   int32 // 逻辑像素行高
+	weight int32
+}
+
+// 文本级别取自 ui-design-spec “字体与排版”。
+var (
+	fontPageTitle  = fontSpec{20, 26, 700} // 页面标题
+	fontPanelTitle = fontSpec{13, 20, 600} // 面板标题
+	fontBody       = fontSpec{13, 20, 400} // 控件和正文
+	fontBodyStrong = fontSpec{13, 20, 600} // 主操作 / 活动标签
+	fontTable      = fontSpec{12, 18, 400} // 表格、次要标签
+	fontTableHead  = fontSpec{12, 18, 600}
+	fontStatus     = fontSpec{11, 16, 400} // 状态栏和行号
+	fontCode       = fontSpec{13, 24, 400} // SQL / 终端正文
+	fontMetric     = fontSpec{20, 26, 650} // 详情指标
+)
+
+// 字体栈：中文优先雅黑，缺失时走系统回退。
+var (
+	fontStackUI   = []string{"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei"}
+	fontStackMono = []string{"Consolas", "Courier New"}
+)
+
+// themeState 保存当前生效的主题，绘制代码从 d.theme 取色。
+type themeState struct {
+	dark  bool
+	color colorToken
+}
+
+func newTheme(dark bool) themeState {
+	if dark {
+		return themeState{dark: true, color: darkTheme}
+	}
+	return themeState{dark: false, color: lightTheme}
+}
+
+// glyph 是图标绘制所需的最小信息：尺寸和当前前景色。
+type glyph struct {
+	size  int32
+	color uint32
+}
+
+// nativePainter 持有 GDI 字体、画刷与画笔句柄，以及当前主题。
+type nativePainter struct {
+	text, title, small, strong              uintptr
+	pageTitle, panelTitle, body, bodyStrong uintptr
+	table, tableHead, status, code, metric  uintptr
+	brush, pen                              uintptr
+	theme                                   themeState
+}
+
+func newNativePainter(dpi int32, theme themeState) nativePainter {
+	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
+	pen, _, _ := getStockObject.Call(19)   // DC_PEN
+	return nativePainter{
+		brush: brush, pen: pen, theme: theme,
+		text:       makeNativeFont(14, 400, dpi),
+		title:      makeNativeFont(17, 600, dpi),
+		small:      makeNativeFont(13, 400, dpi),
+		strong:     makeNativeFont(14, 600, dpi),
+		pageTitle:  makeSpecFont(fontPageTitle, dpi),
+		panelTitle: makeSpecFont(fontPanelTitle, dpi),
+		body:       makeSpecFont(fontBody, dpi),
+		bodyStrong: makeSpecFont(fontBodyStrong, dpi),
+		table:      makeSpecFont(fontTable, dpi),
+		tableHead:  makeSpecFont(fontTableHead, dpi),
+		status:     makeSpecFont(fontStatus, dpi),
+		code:       makeMonoFont(fontCode, dpi),
+		metric:     makeSpecFont(fontMetric, dpi),
+	}
+}
+
+// col 返回当前主题的颜色令牌。
+func (p nativePainter) col() colorToken { return p.theme.color }
+
+func (p nativePainter) release() {
+	for _, font := range [...]uintptr{
+		p.text, p.title, p.small, p.strong,
+		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,
+		p.table, p.tableHead, p.status, p.code, p.metric,
+	} {
+		if font != 0 {
+			deleteObject.Call(font)
+		}
+	}
+}

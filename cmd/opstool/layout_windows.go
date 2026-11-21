@@ -1,0 +1,128 @@
+package main
+
+// D02/D03 · 布局引擎。
+//
+// 输入客户区物理像素矩形，按模块与窗口宽度（含紧凑阈值）计算各区域矩形。
+// 采用单次 DPI 换算：逻辑值经 px() 变物理像素。布局常量见 theme_windows.go。
+
+import "github.com/twgh/xcgui/wapi"
+
+// layout 保存一次布局的全部区域（物理像素）。
+type layout struct {
+	client    wapi.RECT
+	topBar    wapi.RECT
+	statusBar wapi.RECT
+
+	// SQL 模块
+	sidebar     wapi.RECT // 对象浏览器
+	sessionBar  wapi.RECT // 会话标签
+	targetBar   wapi.RECT // 执行目标条
+	toolbar     wapi.RECT // 执行工具栏
+	editor      wapi.RECT // 编辑器
+	splitter    wapi.RECT // 分栏拖动条
+	results     wapi.RECT // 结果区
+	inspector   wapi.RECT // 详情抽屉（右侧）
+	inspectorOn bool
+
+	// 通用工作区（非 SQL 模块）
+	workArea wapi.RECT
+
+	compact bool
+	width   int32 // 逻辑宽度
+}
+
+// computeLayout 计算当前模块布局。
+func (d *nativeWindow) computeLayout(rect wapi.RECT) layout {
+	p := d.px
+	l := layout{client: rect}
+	l.width = d.unpx(rect.Right - rect.Left)
+	// 紧凑阈值：1024 逻辑像素以下。
+	l.compact = l.width < 1024
+
+	topH := p(topBarHeight)
+	statusH := p(statusBarHeight)
+	l.topBar = wapi.RECT{Left: 0, Top: 0, Right: rect.Right, Bottom: topH}
+	l.statusBar = wapi.RECT{Left: 0, Top: rect.Bottom - statusH, Right: rect.Right, Bottom: rect.Bottom}
+	body := wapi.RECT{Left: 0, Top: topH, Right: rect.Right, Bottom: rect.Bottom - statusH}
+
+	if d.app.module == moduleSQL {
+		d.layoutSQL(&l, body)
+	} else {
+		l.workArea = body
+	}
+	return l
+}
+
+func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
+	p := d.px
+	sideW := p(sidebarDefault)
+	if l.compact {
+		sideW = p(sidebarCompact)
+	}
+	l.sidebar = wapi.RECT{Left: body.Left, Top: body.Top, Right: body.Left + sideW, Bottom: body.Bottom}
+
+	main := wapi.RECT{Left: l.sidebar.Right, Top: body.Top, Right: body.Right, Bottom: body.Bottom}
+	// 右侧详情抽屉：打开时从主区右侧切出 320 逻辑宽（窄屏压缩为浮层，这里用切分实现）。
+	if d.app.inspector {
+		inspW := p(detailsWidth)
+		if main.Right-main.Left-inspW < p(360) {
+			inspW = (main.Right - main.Left) / 3
+		}
+		l.inspector = wapi.RECT{Left: main.Right - inspW, Top: main.Top, Right: main.Right, Bottom: main.Bottom}
+		l.inspectorOn = true
+		main.Right -= inspW + p(1)
+	}
+
+	sessionH := p(sessionBarHeight)
+	l.sessionBar = wapi.RECT{Left: main.Left, Top: main.Top, Right: main.Right, Bottom: main.Top + sessionH}
+
+	targetH := p(targetBarMinH)
+	l.targetBar = wapi.RECT{Left: main.Left, Top: l.sessionBar.Bottom, Right: main.Right, Bottom: l.sessionBar.Bottom + targetH}
+
+	toolbarH := p(toolbarHeight)
+	l.toolbar = wapi.RECT{Left: main.Left, Top: l.targetBar.Bottom, Right: main.Right, Bottom: l.targetBar.Bottom + toolbarH}
+
+	content := wapi.RECT{Left: main.Left, Top: l.toolbar.Bottom, Right: main.Right, Bottom: main.Bottom}
+	pad := p(12)
+	inner := wapi.RECT{Left: content.Left + pad, Top: content.Top + p(8), Right: content.Right - pad, Bottom: content.Bottom - pad}
+	avail := inner.Bottom - inner.Top
+	splitH := p(splitterSize)
+
+	resMin := p(resultsMinHeight)
+	edMin := p(editorMinHeight)
+	// 结果区目标高度：默认 350 逻辑，短屏 295；比例拖动优先。
+	resH := p(resultsDefaultH)
+	if avail < p(560) {
+		resH = p(resultsShortH)
+	}
+	if d.app.resultsHeightRatio > 0 {
+		resH = int32(float64(avail-splitH) * d.app.resultsHeightRatio)
+	}
+	// 约束
+	if resH < resMin {
+		resH = resMin
+	}
+	if resH > avail-splitH-edMin {
+		resH = avail - splitH - edMin
+	}
+	if resH < resMin {
+		resH = resMin
+	}
+	editorH := avail - splitH - resH
+	if editorH < edMin {
+		editorH = edMin
+		resH = avail - splitH - editorH
+	}
+
+	l.editor = wapi.RECT{Left: inner.Left, Top: inner.Top, Right: inner.Right, Bottom: inner.Top + editorH}
+	l.splitter = wapi.RECT{Left: inner.Left, Top: l.editor.Bottom, Right: inner.Right, Bottom: l.editor.Bottom + splitH}
+	l.results = wapi.RECT{Left: inner.Left, Top: l.splitter.Bottom, Right: inner.Right, Bottom: inner.Bottom}
+}
+
+// unpx 把物理像素换算回逻辑值（用于阈值判断）。
+func (d *nativeWindow) unpx(value int32) int32 {
+	if d.dpi == 0 {
+		return value
+	}
+	return value * 96 / d.dpi
+}

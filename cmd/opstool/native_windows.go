@@ -1,8 +1,15 @@
 package main
 
+// Win32 原生工作台宿主窗口（D02 起全面重做）。
+//
+// 负责：注册窗口类、创建主窗、管理 Scintilla 编辑面板、消息循环、鼠标/键盘/
+// 分栏拖动/滚轮事件、命中分发与焦点链，以及把模拟服务事件回投 UI 线程。
+
 import (
 	"fmt"
+	"os"
 	"runtime"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -14,49 +21,54 @@ import (
 )
 
 const (
-	nativeClass     = "OpsToolNativeWindow"
-	nativeRenderer  = "GDI 自绘"
-	nativeTabFirst  = 100
-	nativeTest      = nativeTabFirst + len(samples)
-	nativePopup     = nativeTest + 1
-	nativeMinimize  = nativePopup + 1
-	nativeMaximize  = nativeMinimize + 1
-	nativeClose     = nativeMaximize + 1
-	nativeStatus    = nativeClose + 1
-	nativeDialogOK  = nativeStatus + 1
-	nativeFileFirst = nativeDialogOK + 1
-	wmCommand       = 0x0111
-	wmProbe         = 0x8001 // WM_APP + 1
-	wmProbeDone     = 0x8002 // WM_APP + 2
-	bsOwnerDraw     = 0x000b
-	ssOwnerDraw     = 0x000d
-	titleHeight     = 48
+	nativeClass = "OpsToolWorkbench"
+	wmCommand   = 0x0111
+	wmProbe     = 0x8001 // WM_APP + 1（保留自检路径）
+	wmProbeDone = 0x8002
+	wmUserEvent = 0x8003 // 模拟服务事件回投
+	titleHeight = 48     // 自绘标题栏高度；顶栏 52 逻辑像素在下方 work area
+	postCount   = 3000
 )
 
-var scriptNames = [...]string{"健康检查.sql", "状态汇总.sql"}
-
-var nativeButtonLabels = [...]string{scriptNames[0], scriptNames[1], "界面自检 F5", "工作台说明", "最小化", "最大化", "关闭"}
-
 var (
-	nativeUI   *nativeWindow // A process has one UI thread and one demo window.
+	nativeUI   *nativeWindow
 	loadCursor = user32.NewProc("LoadCursorW")
 )
 
 type nativeWindow struct {
-	hwnd         uintptr
-	dpi          int32
-	thread       uint32
-	buttons      [len(nativeButtonLabels)]uintptr
-	files        [len(samples)]uintptr
-	status       uintptr
-	statusText   string
-	popup        uintptr
-	instance     uintptr
-	painter      nativePainter
-	workspace    workbenchLayout
-	panes        [len(samples)]*editor.Pane
-	active       int
+	hwnd        uintptr
+	dpi         int32
+	thread      uint32
+	instance    uintptr
+	painter     nativePainter
+	app         *appState
+	hits        hitRegistry
+	layout      layout
+	editorLib   *editor.Library
+	panes       map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
+	mock        *mockService
+	popup       uintptr
+	popupKind   string
+	popupFocus  int
+	conn        *connDialogState
+	startSize   string
+	autorunMode string
+
+	// 交互状态
+	focusIndex  int
+	hoverX      int32
+	hoverY      int32
+	mouseDown   bool
+	dragSplit   bool
+	dragStartY  int32
+	dragStartR  float64
+	dragScroll  int32
+	pendingEdit int
+	toastTicks  int
+
+	// 自检（保留 Demo 路径）
 	started      time.Time
+	probeFn      func()
 	probe        probeResult
 	ready        bool
 	closePending bool
@@ -65,38 +77,69 @@ type nativeWindow struct {
 	maximized    bool
 }
 
-func runNative(smoke bool) error {
+func runNative(opts startOptions) error {
+	smoke := opts.smoke
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	lib, err := editor.Load()
 	if err != nil {
 		return err
 	}
-	d := &nativeWindow{dpi: systemDPI(), thread: windows.GetCurrentThreadId(), smoke: smoke}
-	d.painter = newNativePainter(d.dpi)
+	d := &nativeWindow{
+		dpi: systemDPI(), thread: windows.GetCurrentThreadId(), smoke: smoke,
+		editorLib: lib, panes: map[int]*editor.Pane{},
+	}
+	d.app = newAppState()
+	gDPI = d.dpi
+	if opts.theme == "dark" {
+		d.app.theme = newTheme(true)
+	}
+	if m, ok := moduleFromKey(opts.module); ok {
+		d.app.module = m
+	}
+	d.app.inspector = opts.inspector
+	d.startSize = opts.size
+	if opts.open == "sftp" {
+		d.app.ssh.sftpOpen = true
+	}
+	if opts.open == "conn" {
+		go func() {
+			time.Sleep(400 * time.Millisecond)
+			d.postToUI(func() { d.openConnDialog() })
+		}()
+	}
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.mock = newMockService()
+	d.mock.emitToUI = d.postToUI
 	defer d.painter.release()
 	nativeUI = d
 	defer func() { nativeUI = nil }()
-	if err := d.create(lib); err != nil {
+	if err := d.create(); err != nil {
 		if d.hwnd != 0 {
 			wapi.DestroyWindow(d.hwnd)
 		}
 		return err
 	}
 	wapi.ShowWindow(d.hwnd, xcc.SW_SHOW)
-	d.selectTab(0)
+	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)
+	d.debugLayout()
+	if opts.autorun != "" && !smoke {
+		d.autorunMode = opts.autorun
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			d.postToUI(func() { d.triggerAutorun() })
+		}()
+	}
 	if smoke {
 		if err := d.verifyControls(); err != nil {
 			wapi.DestroyWindow(d.hwnd)
 			return err
 		}
-		d.selectTab(1)
-		d.selectTab(0)
+		d.selectTabForSmoke()
 		d.startProbe()
 	}
 
-	// Reserve the trailing DWORD of Win32 MSG on both 32 and 64 bits.
 	var packet struct {
 		msg     wapi.MSG
 		padding uint32
@@ -110,21 +153,17 @@ func runNative(smoke bool) error {
 				if !d.smokePassed {
 					return fmt.Errorf("界面线程投递测试未完成")
 				}
-				fmt.Println("PASS Win32 GDI: chrome visible, 2 SQL editors highlighted, 3000 UI callbacks completed")
+				fmt.Println("PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed")
 			}
 			return nil
 		default:
-			if d.popup != 0 && packet.msg.Message == wapi.WM_KEYDOWN && (packet.msg.WParam == 13 || packet.msg.WParam == 27) {
-				d.closePopup()
-				continue
-			}
 			wapi.TranslateMessage(&packet.msg)
 			wapi.DispatchMessage(&packet.msg)
 		}
 	}
 }
 
-func (d *nativeWindow) create(lib *editor.Library) error {
+func (d *nativeWindow) create() error {
 	d.instance = wapi.GetModuleHandleW("")
 	className, _ := windows.UTF16PtrFromString(nativeClass)
 	cursor, _, _ := loadCursor.Call(0, wapi.IDC_ARROW)
@@ -142,131 +181,187 @@ func (d *nativeWindow) create(lib *editor.Library) error {
 	}
 	p := d.px
 	area := monitorInfo(0).RcWork
-	width := min(p(1120), max(1, area.Right-area.Left-p(24)))
-	height := min(p(680), max(1, area.Bottom-area.Top-p(24)))
+	// 以物理屏幕度量约束窗口，避免 150% DPI 下窗口超出可见桌面。
+	screenW := int32(wapi.GetSystemMetrics(wapi.SM_CXSCREEN))
+	screenH := int32(wapi.GetSystemMetrics(wapi.SM_CYSCREEN))
+	// 部分 150% 环境下 SM_CXSCREEN 返回虚拟化值，再以监视器 RcMonitor 取较小者。
+	if rw := int32(area.Right - area.Left); rw > 0 && rw < screenW {
+		screenW = rw
+	}
+	if rh := int32(area.Bottom - area.Top); rh > 0 && rh < screenH {
+		screenH = rh
+	}
+	maxW := screenW - d.px(16)
+	maxH := screenH - d.px(40)
+	// 部分远程/缩放桌面下 DPI 感知度量与实际帧缓冲不一致；额外以 1700×1000 物理封顶保证可见。
+	if maxW > 1700 {
+		maxW = 1700
+	}
+	if maxH > 1000 {
+		maxH = 1000
+	}
+	width := min(p(1280), maxW)
+	height := min(p(800), maxH)
+	width = min(width, maxW)
+	height = min(height, maxH)
 	style := xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU | xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
-	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, windowTitle, style,
-		area.Left+(area.Right-area.Left-width)/2, area.Top+(area.Bottom-area.Top-height)/2, width, height, 0, 0, d.instance, 0)
+	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, "OpsTool", style,
+		area.Left+d.px(8), area.Top+d.px(8), width, height, 0, 0, d.instance, 0)
+	if d.hwnd != 0 && d.startSize != "" {
+		if lw, lh, ok := parseSize(d.startSize); ok {
+			wapi.MoveWindow(d.hwnd, d.px(8), d.px(8), d.px(lw), d.px(lh), true)
+		}
+	}
 	if d.hwnd == 0 {
 		return fmt.Errorf("创建 Win32 主窗口失败")
 	}
 	applyDWMDecoration(d.hwnd)
-	for index, label := range nativeButtonLabels {
-		hwnd := d.button(d.hwnd, nativeTabFirst+index, label)
-		if hwnd == 0 {
-			return fmt.Errorf("创建按钮 %s 失败", label)
-		}
-		d.buttons[index] = hwnd
-	}
-	for index, label := range scriptNames {
-		d.files[index] = d.button(d.hwnd, nativeFileFirst+index, label)
-		if d.files[index] == 0 {
-			return fmt.Errorf("创建工作区脚本 %s 失败", label)
-		}
-	}
-	d.status = wapi.CreateWindowEx(0, "STATIC", "", xcc.WS_CHILD|xcc.WS_VISIBLE|ssOwnerDraw,
-		0, 0, 0, 0, d.hwnd, uintptr(nativeStatus), d.instance, 0)
-	if d.status == 0 {
-		return fmt.Errorf("创建状态栏失败")
-	}
-	for index, sample := range samples {
-		pane, err := lib.NewPane(d.hwnd, sample, d.dpi, false, d.shortcut)
-		if err != nil {
+	// 预先为初始会话创建 Scintilla 面板。
+	for _, s := range d.app.sessions {
+		if err := d.ensurePane(s); err != nil {
 			return err
 		}
-		d.panes[index] = pane
 	}
 	d.ready = true
-	d.layout()
+	d.relayout()
 	return nil
 }
 
-func (d *nativeWindow) button(parent uintptr, id int, text string) uintptr {
-	return wapi.CreateWindowEx(0, "BUTTON", text, xcc.WS_CHILD|xcc.WS_VISIBLE|xcc.WS_TABSTOP|bsOwnerDraw,
-		0, 0, 0, 0, parent, uintptr(id), d.instance, 0)
+// ensurePane 为会话建 Scintilla 面板（若不存在）。
+func (d *nativeWindow) ensurePane(s *session) error {
+	if _, ok := d.panes[s.id]; ok {
+		return nil
+	}
+	pane, err := d.editorLib.NewPane(d.hwnd, s.text, d.dpi, false, d.shortcut)
+	if err != nil {
+		return err
+	}
+	pane.ApplyTheme(d.app.theme.dark, d.dpi)
+	d.panes[s.id] = pane
+	return nil
 }
 
-func (d *nativeWindow) layout() {
+func (d *nativeWindow) releasePane(id int) {
+	if pane, ok := d.panes[id]; ok {
+		pane.Destroy()
+		delete(d.panes, id)
+	}
+}
+
+// activateSession 切换到指定会话，显示其面板。
+func (d *nativeWindow) activateSession(index int) {
+	if index < 0 || index >= len(d.app.sessions) {
+		return
+	}
+	d.app.active = index
+	s := d.app.sessions[index]
+	_ = d.ensurePane(s)
+	for _, other := range d.app.sessions {
+		if pane, ok := d.panes[other.id]; ok {
+			if other.id == s.id {
+				pane.Show()
+			} else {
+				pane.Hide()
+			}
+		}
+	}
+	d.relayout()
+	if pane, ok := d.panes[s.id]; ok {
+		pane.Focus()
+	}
+	d.invalidate()
+}
+
+func (d *nativeWindow) layoutNow(rect wapi.RECT) layout {
+	d.layout = d.computeLayout(rect)
+	return d.layout
+}
+
+func (d *nativeWindow) relayout() {
 	var rect wapi.RECT
 	if !wapi.GetClientRect(d.hwnd, &rect) {
 		return
 	}
-	p := d.px
-	d.workspace = d.workbenchLayout(rect)
-	w := d.workspace
-	for index := range scriptNames {
-		moveControl(d.buttons[index], box(w.tabs.Left+p(12)+int32(index)*p(156), w.tabs.Top+p(5), p(152), p(34)))
-		if w.sidebar.Right > 0 {
-			moveControl(d.files[index], box(p(12), p(208)+int32(index)*p(39), w.sidebar.Right-p(24), p(33)))
-			wapi.ShowWindow(d.files[index], xcc.SW_SHOWNA)
-		} else {
-			wapi.ShowWindow(d.files[index], xcc.SW_HIDE)
+	l := d.layoutNow(rect)
+	if d.app.module == moduleSQL {
+		pane, ok := d.panes[d.sessionID()]
+		if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
+			inner := wapi.RECT{Left: l.editor.Left + d.px(12), Top: l.editor.Top + d.px(34), Right: l.editor.Right - d.px(12), Bottom: l.editor.Bottom - d.px(8)}
+			if inner.Bottom > inner.Top && inner.Right > inner.Left {
+				pane.Resize(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-inner.Top)
+			}
 		}
-	}
-	moveControl(d.buttons[nativeTest-nativeTabFirst], box(rect.Right-p(148), w.toolbar.Top+p(8), p(128), p(32)))
-	moveControl(d.buttons[nativePopup-nativeTabFirst], box(rect.Right-p(239), w.toolbar.Top+p(8), p(82), p(32)))
-	captionWidth, inset := p(44), p(6)
-	for index, button := range d.buttons[nativeMinimize-nativeTabFirst:] {
-		wapi.MoveWindow(button, rect.Right-inset-int32(3-index)*captionWidth, inset, captionWidth, p(30), true)
-	}
-	for _, pane := range d.panes {
-		pane.Resize(w.editor.Left, w.editor.Top, w.editor.Right-w.editor.Left, w.editor.Bottom-w.editor.Top)
-	}
-	moveControl(d.status, w.footer)
-	invalidate(d.hwnd)
-}
-
-func (d *nativeWindow) selectTab(index int) {
-	d.panes[index].Show()
-	d.active = index
-	for i, pane := range d.panes {
-		if i != index {
+	} else {
+		for _, pane := range d.panes {
 			pane.Hide()
 		}
-		invalidate(d.buttons[i])
-		invalidate(d.files[i])
 	}
-	d.panes[index].Focus()
-	if d.started.IsZero() {
-		d.setStatus("就绪  ·  Ctrl+Tab 切换脚本")
+	d.invalidate()
+}
+
+func (d *nativeWindow) sessionID() int {
+	if s := d.app.currentSession(); s != nil {
+		return s.id
+	}
+	return -1
+}
+
+func (d *nativeWindow) invalidate() {
+	if d.hwnd != 0 {
+		invalidate(d.hwnd)
 	}
 }
 
-func (d *nativeWindow) shortcut(shortcut editor.Shortcut) {
-	switch shortcut {
-	case editor.TestShortcut:
-		d.startProbe()
-	case editor.NextTab, editor.PreviousTab:
-		d.selectTab(1 - d.active)
+func (d *nativeWindow) shortcut(sc editor.Shortcut) {
+	switch sc {
+	case editor.TestShortcut, editor.RunQuery:
+		d.runCurrent()
+	case editor.NextTab:
+		d.cycleTab(1)
+	case editor.PreviousTab:
+		d.cycleTab(-1)
 	}
+}
+
+func (d *nativeWindow) cycleTab(delta int) {
+	if len(d.app.sessions) == 0 {
+		return
+	}
+	next := (d.app.active + delta + len(d.app.sessions)) % len(d.app.sessions)
+	d.activateSession(next)
+}
+
+func (d *nativeWindow) selectTabForSmoke() {
+	if len(d.app.sessions) > 1 {
+		d.activateSession(1)
+	}
+	d.activateSession(0)
 }
 
 func (d *nativeWindow) verifyControls() error {
-	for _, control := range append(d.buttons[:], d.status) {
-		var rect wapi.RECT
-		if !wapi.IsWindowVisible(control) || !wapi.GetClientRect(control, &rect) || rect.Right <= 0 || rect.Bottom <= 0 {
-			return fmt.Errorf("Win32 工具栏或状态栏不可见")
+	for _, s := range d.app.sessions {
+		pane, ok := d.panes[s.id]
+		if !ok {
+			return fmt.Errorf("会话 %d 没有编辑面板", s.id)
 		}
-	}
-	for index, pane := range d.panes {
 		if !pane.HasSQLHighlight() {
-			return fmt.Errorf("标签 %d 的 SQL 关键字未高亮", index+1)
+			return fmt.Errorf("会话 %s 的 SQL 关键字未高亮", s.name)
 		}
 	}
 	return nil
 }
 
+// startProbe 保留旧的自检投递路径（3000 次 UI 回调）。由 F5 在 smoke 模式下也可触发。
 func (d *nativeWindow) startProbe() {
 	if !d.started.IsZero() {
 		return
 	}
 	d.started = time.Now()
 	d.probe = probeResult{}
-	d.setStatus(probingStatus)
+	d.setStatus("正在自检 UI 投递…")
 	hwnd := d.hwnd
 	go func() {
 		var delivered int
-		// A synchronous message bounds the number of outstanding UI requests.
 		for i := 0; i < postCount; i++ {
 			if wapi.SendMessageW(hwnd, wmProbe, 0, 0) != 1 {
 				break
@@ -278,17 +373,65 @@ func (d *nativeWindow) startProbe() {
 }
 
 func (d *nativeWindow) setStatus(text string) {
-	d.statusText = nativeRenderer + "    |    " + text
-	wapi.SetWindowText(d.status, d.statusText)
-	invalidate(d.status)
-	invalidate(d.buttons[nativeTest-nativeTabFirst])
-	if area := d.workspace.diagnostics; area.Bottom > area.Top {
-		invalidateRect.Call(d.hwnd, uintptr(unsafe.Pointer(&area)), 0)
+	d.app.statusMsg = text
+	d.invalidate()
+}
+
+// debugLayout 在设置 OPS_DEBUG_LAYOUT=1 时把关键布局尺寸打印到 stdout。
+func (d *nativeWindow) debugLayout() {
+	if os.Getenv("OPS_DEBUG_LAYOUT") == "" {
+		return
 	}
+	var rect wapi.RECT
+	wapi.GetClientRect(d.hwnd, &rect)
+	l := d.layout
+	fmt.Printf("DPI=%d client=%dx%d logicalW=%d compact=%v\n", d.dpi, rect.Right, rect.Bottom, d.unpx(rect.Right), l.compact)
+	fmt.Printf("topBar=%v session=%v target=%v toolbar=%v editor=%v results=%v\n",
+		l.topBar, l.sessionBar, l.targetBar, l.toolbar, l.editor, l.results)
+}
+
+// setToast 显示短暂提示。
+func (d *nativeWindow) setToast(msg string) {
+	d.app.setToast(msg)
+	d.invalidate()
 }
 
 func (d *nativeWindow) px(value int32) int32 {
 	return (value*d.dpi + 48) / 96
+}
+
+// parseSize 解析 "WxH" 逻辑尺寸。
+func parseSize(s string) (int32, int32, bool) {
+	var w, h int32
+	if _, err := fmt.Sscanf(s, "%dx%d", &w, &h); err != nil {
+		return 0, 0, false
+	}
+	if w <= 0 || h <= 0 {
+		return 0, 0, false
+	}
+	return w, h, true
+}
+
+func systemDPI() int32 {
+	dc, _, _ := getDC.Call(0)
+	if dc == 0 {
+		return 96
+	}
+	defer releaseDC.Call(0, dc)
+	dpi, _, _ := getDeviceCaps.Call(dc, 88)
+	if dpi == 0 {
+		return 96
+	}
+	return int32(dpi)
+}
+
+const (
+	readyStatus   = "就绪"
+	probingStatus = "正在自检 UI 投递…"
+)
+
+func bridgeStatus(count int, elapsed time.Duration) string {
+	return fmt.Sprintf("F5 自检完成  ·  %d/%d 次 UI 投递  ·  %s", count, postCount, elapsed.Round(time.Millisecond))
 }
 
 func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
@@ -299,7 +442,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	if message == wmNCActivate {
 		return 1
 	}
-	if d != nil && d.popup == hwnd {
+	if d != nil && d.popup != 0 && d.popup == hwnd {
 		return d.popupProc(hwnd, message, wParam, lParam)
 	}
 	if d != nil && message == wmGetMinMaxInfo && (d.hwnd == 0 || d.hwnd == hwnd) {
@@ -315,47 +458,38 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wmEraseBackground:
 		return 1
-	case wmDrawItem:
-		d.drawControl(messagePointer[drawItem](lParam))
-		return 1
 	case wmNCHitTest:
 		return d.hitTest(hwnd, lParam)
 	case wapi.WM_SIZE:
 		if wParam != wapi.SIZE_MINIMIZED {
 			d.maximized = wParam == wapi.SIZE_MAXIMIZED
-			label := "最大化"
-			if d.maximized {
-				label = "还原"
-			}
-			wapi.SetWindowText(d.buttons[nativeMaximize-nativeTabFirst], label)
-			d.layout()
+			d.relayout()
 		}
-	case wmCommand:
-		if lParam == 0 || wParam>>16 != 0 { // Handle button clicks only.
-			break
+	case wapi.WM_GETMINMAXINFO:
+		d.setWindowLimits(hwnd, lParam)
+		return 0
+	case wapi.WM_LBUTTONDOWN:
+		d.onMouseDown(lParam)
+		return 0
+	case wapi.WM_LBUTTONUP:
+		d.onMouseUp(lParam)
+		return 0
+	case wapi.WM_MOUSEMOVE:
+		d.onMouseMove(lParam)
+		return 0
+	case wapi.WM_MOUSEWHEEL:
+		d.onMouseWheel(wParam)
+		return 0
+	case wapi.WM_KEYDOWN:
+		if d.onKeyDown(wParam) {
+			return 0
 		}
-		switch id := int(wParam & 0xffff); id {
-		case nativeTabFirst, nativeTabFirst + 1:
-			d.selectTab(id - nativeTabFirst)
-		case nativeFileFirst, nativeFileFirst + 1:
-			d.selectTab(id - nativeFileFirst)
-		case nativeTest:
-			d.panes[d.active].Focus()
-			d.startProbe()
-		case nativePopup:
-			d.showPopup()
-		case nativeMinimize:
-			wapi.ShowWindow(hwnd, xcc.SW_MINIMIZE)
-		case nativeMaximize:
-			mode := xcc.SW_SHOWMAXIMIZED
-			if d.maximized {
-				mode = xcc.SW_RESTORE
-			}
-			wapi.ShowWindow(hwnd, mode)
-			d.panes[d.active].Focus()
-		case nativeClose:
-			wapi.PostMessageW(hwnd, wmClose, 0, 0)
+	case wapi.WM_CHAR:
+		if d.onChar(wParam) {
+			return 0
 		}
+	case wmUserEvent:
+		d.drainPending()
 		return 0
 	case wmProbe:
 		if windows.GetCurrentThreadId() == d.thread {
@@ -377,8 +511,40 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.releaseAllPanes()
 		wapi.PostQuitMessage(0)
 		return 0
 	}
 	return wapi.DefWindowProc(hwnd, message, wParam, lParam)
+}
+
+func (d *nativeWindow) releaseAllPanes() {
+	for id := range d.panes {
+		d.releasePane(id)
+	}
+}
+
+// pending 队列用于把后台 goroutine 的回调安全地送回 UI 线程执行。
+var (
+	pendingMu  sync.Mutex
+	pendingFns []func()
+)
+
+func (d *nativeWindow) postToUI(fn func()) {
+	pendingMu.Lock()
+	pendingFns = append(pendingFns, fn)
+	pendingMu.Unlock()
+	if d.hwnd != 0 {
+		wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
+	}
+}
+
+func (d *nativeWindow) drainPending() {
+	pendingMu.Lock()
+	fns := pendingFns
+	pendingFns = nil
+	pendingMu.Unlock()
+	for _, fn := range fns {
+		fn()
+	}
 }

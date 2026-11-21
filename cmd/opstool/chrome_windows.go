@@ -1,5 +1,8 @@
 package main
 
+// GDI 绘制基础设施：Win32 消息常量、DC 获取、画笔/字体/文本/线条原语、
+// 自绘标题栏与命中测试、DWM 装饰与弹窗。
+
 import (
 	"runtime"
 	"unsafe"
@@ -17,48 +20,44 @@ const (
 	wmGetMinMaxInfo   = 0x0024
 	wmEraseBackground = 0x0014
 	wmDrawItem        = 0x002b
-	odsSelected       = 0x0001
-	odsFocus          = 0x0010
-	odsHotLight       = 0x0040
-	dtCenter          = 0x0001
-	dtVCenter         = 0x0004
-	dtSingleLine      = 0x0020
-	dtNoPrefix        = 0x0800
-	dtEndEllipsis     = 0x8000
+	wmClose           = 0x0010
+	windowStyle       = -16
+	windowExStyle     = -20
 
-	chromeBase    = 0x121b28
-	chromeTitle   = 0x0e1622
-	chromeLine    = 0x2a394d
-	chromeText    = 0xe7effa
-	chromeMuted   = 0x9bacc2
-	chromeButton  = 0x202e40
-	chromeHover   = 0x2a3c53
-	chromePressed = 0x214d92
-	chromeAccent  = 0x215fc6
-	chromeLink    = 0x85b6ff
-	chromeDanger  = 0x9e3547
+	dtCenter      = 0x0001
+	dtRight       = 0x0002
+	dtVCenter     = 0x0004
+	dtSingleLine  = 0x0020
+	dtNoPrefix    = 0x0800
+	dtEndEllipsis = 0x8000
+	dtWordBreak   = 0x0010
 )
 
 var (
-	beginPaint       = user32.NewProc("BeginPaint")
-	endPaint         = user32.NewProc("EndPaint")
-	fillClientRect   = user32.NewProc("FillRect")
-	frameClientRect  = user32.NewProc("FrameRect")
-	drawClientText   = user32.NewProc("DrawTextW")
-	invalidateRect   = user32.NewProc("InvalidateRect")
-	enableWindow     = user32.NewProc("EnableWindow")
-	gdi32            = windows.NewLazySystemDLL("gdi32.dll")
-	getStockObject   = gdi32.NewProc("GetStockObject")
-	createFont       = gdi32.NewProc("CreateFontW")
-	deleteObject     = gdi32.NewProc("DeleteObject")
-	selectObject     = gdi32.NewProc("SelectObject")
-	setBrushColor    = gdi32.NewProc("SetDCBrushColor")
-	setPenColor      = gdi32.NewProc("SetDCPenColor")
-	setBkMode        = gdi32.NewProc("SetBkMode")
-	setTextColor     = gdi32.NewProc("SetTextColor")
-	moveTo           = gdi32.NewProc("MoveToEx")
-	lineTo           = gdi32.NewProc("LineTo")
-	dwmSetWindowAttr = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	user32             = windows.NewLazySystemDLL("user32.dll")
+	getDC              = user32.NewProc("GetDC")
+	releaseDC          = user32.NewProc("ReleaseDC")
+	setProcessDPIAware = user32.NewProc("SetProcessDPIAware")
+	getDeviceCaps      = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
+	beginPaint         = user32.NewProc("BeginPaint")
+	endPaint           = user32.NewProc("EndPaint")
+	fillClientRect     = user32.NewProc("FillRect")
+	frameClientRect    = user32.NewProc("FrameRect")
+	drawClientText     = user32.NewProc("DrawTextW")
+	invalidateRect     = user32.NewProc("InvalidateRect")
+	enableWindow       = user32.NewProc("EnableWindow")
+	gdi32              = windows.NewLazySystemDLL("gdi32.dll")
+	getStockObject     = gdi32.NewProc("GetStockObject")
+	createFont         = gdi32.NewProc("CreateFontW")
+	deleteObject       = gdi32.NewProc("DeleteObject")
+	selectObject       = gdi32.NewProc("SelectObject")
+	setBrushColor      = gdi32.NewProc("SetDCBrushColor")
+	setPenColor        = gdi32.NewProc("SetDCPenColor")
+	setBkMode          = gdi32.NewProc("SetBkMode")
+	setTextColor       = gdi32.NewProc("SetTextColor")
+	moveTo             = gdi32.NewProc("MoveToEx")
+	lineTo             = gdi32.NewProc("LineTo")
+	dwmSetWindowAttr   = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
 
 type paintStruct struct {
@@ -81,42 +80,35 @@ type minMaxInfo struct {
 	reserved, maxSize, maxPosition, minTrackSize, maxTrackSize wapi.POINT
 }
 
-type nativePainter struct {
-	text, title, small, strong uintptr
-	brush, pen                 uintptr
-}
-
-func newNativePainter(dpi int32) nativePainter {
-	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
-	pen, _, _ := getStockObject.Call(19)   // DC_PEN
-	return nativePainter{
-		brush: brush, pen: pen,
-		text:   makeNativeFont(14, 400, dpi),
-		title:  makeNativeFont(17, 600, dpi),
-		small:  makeNativeFont(13, 400, dpi),
-		strong: makeNativeFont(14, 600, dpi),
-	}
-}
-
-func makeNativeFont(size, weight, dpi int32) uintptr {
-	face, _ := windows.UTF16PtrFromString("Segoe UI")
-	height := -(size*dpi + 48) / 96
-	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 4, 0,
-		uintptr(unsafe.Pointer(face)))
-	runtime.KeepAlive(face)
-	return font
-}
-
-func (p nativePainter) release() {
-	for _, font := range [...]uintptr{p.text, p.title, p.small, p.strong} {
-		if font != 0 {
-			deleteObject.Call(font)
-		}
-	}
-}
-
 func colorRef(rgb uint32) uintptr {
 	return uintptr((rgb&0xff)<<16 | rgb&0xff00 | rgb>>16)
+}
+
+// ---- 字体工厂（按字体栈回退） ----
+
+func makeNativeFont(size, weight, dpi int32) uintptr {
+	return makeFaceFont("Segoe UI", size, weight, dpi)
+}
+
+func makeSpecFont(spec fontSpec, dpi int32) uintptr { return makeStackFont(fontStackUI, spec, dpi) }
+func makeMonoFont(spec fontSpec, dpi int32) uintptr { return makeStackFont(fontStackMono, spec, dpi) }
+
+func makeStackFont(stack []string, spec fontSpec, dpi int32) uintptr {
+	for _, name := range stack {
+		if font := makeFaceFont(name, spec.size, spec.weight, dpi); font != 0 {
+			return font
+		}
+	}
+	return makeFaceFont("Segoe UI", spec.size, spec.weight, dpi)
+}
+
+func makeFaceFont(face string, size, weight, dpi int32) uintptr {
+	ptr, _ := windows.UTF16PtrFromString(face)
+	height := -(size*dpi + 48) / 96
+	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 4, 0,
+		uintptr(unsafe.Pointer(ptr)))
+	runtime.KeepAlive(ptr)
+	return font
 }
 
 func (p nativePainter) fill(dc uintptr, rect wapi.RECT, color uint32) {
@@ -154,6 +146,7 @@ func (p nativePainter) stroke(dc uintptr, fromX, fromY, toX, toY int32, color ui
 	}
 }
 
+// paintWindow 是主窗权重绘入口：重建命中表 → 绘制标题栏 → 绘制外壳 → 绘制模块页。
 func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	var paint paintStruct
 	dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
@@ -163,87 +156,35 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	defer func() { endPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint))) }()
 	var rect wapi.RECT
 	wapi.GetClientRect(hwnd, &rect)
-	p, px := d.painter, d.px
-	p.fill(dc, rect, chromeBase)
-	p.frame(dc, rect, chromeLine)
-	p.fill(dc, wapi.RECT{Left: 1, Top: 1, Right: rect.Right - 1, Bottom: px(titleHeight)}, chromeTitle)
-	p.fill(dc, wapi.RECT{Left: 1, Top: px(titleHeight) - 1, Right: rect.Right - 1, Bottom: px(titleHeight)}, chromeLine)
+
 	if popup {
-		drawNativeText(dc, box(px(20), 0, rect.Right-px(40), px(titleHeight)), p.title, chromeText, "工作台说明", 0)
-		drawNativeText(dc, box(px(20), px(62), rect.Right-px(40), px(26)), p.text, chromeText, "当前工作区包含两份可编辑的本地 SQL 示例。", 0)
-		drawNativeText(dc, box(px(20), px(94), rect.Right-px(40), px(26)), p.text, chromeMuted, "F5 检查界面响应，Ctrl+Tab 切换脚本。", 0)
+		d.paintPopup(dc, rect)
 		return
 	}
-	p.fill(dc, box(px(16), px(12), px(24), px(24)), chromeAccent)
-	p.stroke(dc, px(22), px(19), px(27), px(24), chromeText)
-	p.stroke(dc, px(27), px(24), px(22), px(29), chromeText)
-	p.stroke(dc, px(29), px(28), px(35), px(28), chromeText)
-	drawNativeText(dc, box(px(50), 1, px(74), px(titleHeight-1)), p.title, chromeText, "OpsTool", 0)
-	p.fill(dc, box(px(126), px(17), 1, px(14)), chromeLine)
-	drawNativeText(dc, box(px(140), 1, px(110), px(titleHeight-1)), p.text, chromeMuted, "SQL 工作台", 0)
-	d.paintWorkbench(dc)
-}
+	d.hits.reset()
+	c := d.painter.col()
+	// 单次 DPI 换算后的布局。
+	l := d.computeLayout(rect)
+	d.layout = l
 
-func (d *nativeWindow) drawControl(item *drawItem) {
-	if item == nil || item.dc == 0 {
-		return
-	}
-	id, p := int(item.id), d.painter
-	if d.drawWorkbenchControl(item, id) {
-		return
-	}
-	if id < nativeTabFirst || id > nativeDialogOK {
-		return
-	}
-	caption := id >= nativeMinimize && id <= nativeClose
-	background := uint32(chromeButton)
-	switch {
-	case caption:
-		background = chromeTitle
-	case id == nativeDialogOK:
-		background = chromeAccent
-	}
-	if item.state&odsSelected != 0 {
-		background = chromePressed
-	} else if item.state&odsHotLight != 0 {
-		background = chromeHover
-	}
-	if id == nativeClose && item.state&(odsSelected|odsHotLight) != 0 {
-		background = chromeDanger
-	}
-	p.fill(item.dc, item.rect, background)
-	if caption {
-		d.drawCaptionGlyph(item, id)
+	d.painter.fill(dc, rect, c.Rail)
+	d.paintCaption(dc, rect)
+	d.paintTopBar(dc, l)
+	if d.app.module == moduleSQL {
+		d.paintSQL(dc, l)
 	} else {
-		border := uint32(chromeLine)
-		if item.state&odsFocus != 0 {
-			border = chromeLink
-		}
-		p.frame(item.dc, item.rect, border)
-		label := "确定"
-		if id != nativeDialogOK {
-			label = nativeButtonLabels[id-nativeTabFirst]
-		}
-		drawNativeText(item.dc, item.rect, p.text, chromeText, label, dtCenter)
+		d.paintModule(dc, l)
 	}
+	d.paintStatusBar(dc, l)
+	if d.app.inspector && l.inspectorOn {
+		d.paintInspector(dc, l)
+	}
+	d.paintToast(dc, l)
 }
 
-func (d *nativeWindow) drawCaptionGlyph(item *drawItem, id int) {
-	p, dc := d.painter, item.dc
-	x, y, r := (item.rect.Left+item.rect.Right)/2, (item.rect.Top+item.rect.Bottom)/2, d.px(5)
-	switch id {
-	case nativeMinimize:
-		p.stroke(dc, x-r, y+1, x+r+1, y+1, chromeText)
-	case nativeMaximize:
-		if d.maximized {
-			p.frame(dc, wapi.RECT{Left: x - r + 2, Top: y - r - 1, Right: x + r + 2, Bottom: y + r - 1}, chromeText)
-		}
-		square := wapi.RECT{Left: x - r, Top: y - r, Right: x + r, Bottom: y + r}
-		p.frame(dc, square, chromeText)
-	case nativeClose:
-		p.stroke(dc, x-r, y-r, x+r+1, y+r+1, chromeText)
-		p.stroke(dc, x-r, y+r, x+r+1, y-r-1, chromeText)
-	}
+func (d *nativeWindow) paintCaption(dc uintptr, rect wapi.RECT) {
+	p, c := d.painter, d.painter.col()
+	p.fill(dc, wapi.RECT{Left: 0, Top: 0, Right: rect.Right, Bottom: rect.Bottom}, c.Rail)
 }
 
 func invalidate(hwnd uintptr) {
@@ -269,21 +210,21 @@ func (d *nativeWindow) setWindowLimits(hwnd, lParam uintptr) {
 	work := info.RcWork
 	limits.maxPosition = wapi.POINT{X: work.Left - info.RcMonitor.Left, Y: work.Top - info.RcMonitor.Top}
 	limits.maxSize = wapi.POINT{X: work.Right - work.Left, Y: work.Bottom - work.Top}
-	limits.minTrackSize = wapi.POINT{X: min(d.px(490), limits.maxSize.X), Y: min(d.px(280), limits.maxSize.Y)}
+	limits.minTrackSize = wapi.POINT{X: min(d.px(760), limits.maxSize.X), Y: min(d.px(520), limits.maxSize.Y)}
 }
 
 func (d *nativeWindow) hitTest(hwnd, lParam uintptr) uintptr {
 	const (
-		client      = 1
-		caption     = 2
-		left        = 10
-		right       = 11
-		top         = 12
-		topLeft     = 13
-		topRight    = 14
-		bottom      = 15
-		bottomLeft  = 16
-		bottomRight = 17
+		client     = 1
+		captionBar = 2
+		left       = 10
+		right      = 11
+		top        = 12
+		topLeft    = 13
+		topRight   = 14
+		bottom     = 15
+		bottomLeft = 16
+		bottomR    = 17
 	)
 	var rect wapi.RECT
 	wapi.GetWindowRect(hwnd, &rect)
@@ -299,7 +240,7 @@ func (d *nativeWindow) hitTest(hwnd, lParam uintptr) uintptr {
 		case b && l:
 			return bottomLeft
 		case b && r:
-			return bottomRight
+			return bottomR
 		case t:
 			return top
 		case b:
@@ -310,13 +251,9 @@ func (d *nativeWindow) hitTest(hwnd, lParam uintptr) uintptr {
 			return right
 		}
 	}
-	if y < rect.Top+d.px(titleHeight) {
-		return caption
-	}
 	return client
 }
 
-// Win32 owns these message payloads until the callback returns.
 func messagePointer[T any](value uintptr) *T {
 	return *(**T)(unsafe.Pointer(&value))
 }
@@ -327,10 +264,12 @@ func applyDWMDecoration(hwnd uintptr) {
 	}
 	nonClientPolicy := uint32(1) // DWMNCRP_DISABLED
 	dwmSetWindowAttr.Call(hwnd, 2, uintptr(unsafe.Pointer(&nonClientPolicy)), 4)
-	corner, border := uint32(1), uint32(0xfffffffe) // DWMWCP_DONOTROUND, DWMWA_COLOR_NONE
+	corner, border := uint32(1), uint32(0xfffffffe)
 	dwmSetWindowAttr.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
 	dwmSetWindowAttr.Call(hwnd, 34, uintptr(unsafe.Pointer(&border)), 4)
 }
+
+// ---- 弹窗（D12 连接弹窗、SSH 主机密钥确认等复用）----
 
 func (d *nativeWindow) showPopup() {
 	if d.popup != 0 {
@@ -339,23 +278,17 @@ func (d *nativeWindow) showPopup() {
 	var owner wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &owner)
 	width, height := d.px(432), d.px(185)
-	popup := wapi.CreateWindowEx(0, nativeClass, "工作台说明", xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
+	popup := wapi.CreateWindowEx(0, nativeClass, "说明", xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
 		(owner.Left+owner.Right-width)/2, (owner.Top+owner.Bottom-height)/2, width, height, d.hwnd, 0, d.instance, 0)
 	if popup == 0 {
 		return
 	}
 	d.popup = popup
+	d.popupKind = ""
 	applyDWMDecoration(popup)
-	ok := d.button(popup, nativeDialogOK, "确定")
-	if ok == 0 {
-		wapi.DestroyWindow(popup)
-		d.popup = 0
-		return
-	}
-	wapi.MoveWindow(ok, width-d.px(96), height-d.px(45), d.px(80), d.px(30), true)
 	enableWindow.Call(d.hwnd, 0)
 	wapi.ShowWindow(popup, xcc.SW_SHOW)
-	wapi.SetFocus(ok)
+	wapi.SetFocus(popup)
 }
 
 func (d *nativeWindow) closePopup() {
@@ -366,28 +299,186 @@ func (d *nativeWindow) closePopup() {
 	enableWindow.Call(d.hwnd, 1)
 	wapi.DestroyWindow(popup)
 	d.popup = 0
+	d.popupKind = ""
+	d.conn = nil
+	d.popupFocus = 0
 	wapi.SetForegroundWindow(d.hwnd)
-	d.panes[d.active].Focus()
+	d.restoreFocus()
 }
 
 func (d *nativeWindow) popupProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
 	case wapi.WM_PAINT:
-		d.paintWindow(hwnd, true)
+		var paint paintStruct
+		dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
+		if dc != 0 {
+			var rect wapi.RECT
+			wapi.GetClientRect(hwnd, &rect)
+			if d.popupKind == "conn" {
+				d.paintConnDialog(dc, rect)
+			} else {
+				d.paintPopup(dc, rect)
+			}
+			endPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
+		}
 		return 0
 	case wmEraseBackground:
 		return 1
-	case wmDrawItem:
-		d.drawControl(messagePointer[drawItem](lParam))
-		return 1
+	case wapi.WM_MOUSEMOVE:
+		d.hoverX, d.hoverY = msgX(lParam), msgY(lParam)
+		invalidate(hwnd)
+		return 0
+	case wapi.WM_LBUTTONUP:
+		x, y := msgX(lParam), msgY(lParam)
+		if r, ok := d.hits.at(x, y); ok {
+			if r.action.kind == "conn-field" {
+				d.popupFocus = r.action.n
+			}
+			d.dispatchPopup(r.action)
+		}
+		return 0
+	case wapi.WM_KEYDOWN:
+		switch wParam {
+		case vkEscape:
+			d.closePopup()
+			return 0
+		case vkTabKey:
+			if d.popupKind == "conn" {
+				n := d.hits.focusCount()
+				if n > 0 {
+					if shiftDown() {
+						d.popupFocus = (d.popupFocus - 1 + n) % n
+					} else {
+						d.popupFocus = (d.popupFocus + 1) % n
+					}
+					invalidate(hwnd)
+				}
+				return 0
+			}
+		case vkReturn:
+			if d.popupKind == "conn" {
+				d.dispatchPopup(act("conn-save", "", 0))
+			} else {
+				d.closePopup()
+			}
+			return 0
+		}
+	case wapi.WM_CHAR:
+		if d.popupKind == "conn" {
+			d.connTypeChar(wParam)
+			return 0
+		}
 	case wmClose:
 		d.closePopup()
 		return 0
-	case wmCommand:
-		if wParam == uintptr(nativeDialogOK) {
-			d.closePopup()
-			return 0
-		}
 	}
 	return wapi.DefWindowProc(hwnd, message, wParam, lParam)
 }
+
+// dispatchPopup 处理弹窗内的动作。
+func (d *nativeWindow) dispatchPopup(a action) {
+	cd := d.conn
+	switch a.kind {
+	case "popup-ok", "popup-cancel":
+		d.closePopup()
+		return
+	case "conn-env":
+		if cd != nil {
+			cd.envProd = !cd.envProd
+		}
+	case "conn-readonly":
+		if cd != nil {
+			cd.readOnly = !cd.readOnly
+		}
+	case "conn-field":
+		d.popupFocus = a.n
+	case "conn-test":
+		if cd != nil {
+			if cd.host == "" {
+				cd.tested = "连接失败：主机为空"
+			} else if containsFold(cd.host, "bad") {
+				cd.tested = "连接失败：无法解析主机地址（可重试）"
+			} else {
+				cd.tested = "连接成功 · 12 ms · 只读权限已确认"
+			}
+		}
+	case "conn-save":
+		if cd != nil {
+			if cd.name == "" {
+				cd.tested = "请填写连接名称"
+				break
+			}
+			env := envTest
+			if cd.envProd {
+				env = envProd
+			}
+			d.app.assets = append(d.app.assets, asset{
+				id: cd.name + "-new", name: cd.name, env: env, driver: cd.driver,
+				host: cd.host, port: cd.port, db: cd.db, kind: moduleSQL, readOnly: cd.readOnly,
+			})
+			d.setToast("已保存连接 " + cd.name)
+			d.closePopup()
+			return
+		}
+	}
+	if d.popup != 0 {
+		invalidate(d.popup)
+	}
+}
+
+// connTypeChar 把 WM_CHAR 输入写入当前聚焦字段。
+func (d *nativeWindow) connTypeChar(wParam uintptr) {
+	cd := d.conn
+	if cd == nil {
+		return
+	}
+	if wParam == 8 { // backspace
+		if d.popupFocus >= 0 && d.popupFocus < len(connFields()) {
+			key := connFields()[d.popupFocus].key
+			cd.setField(key, trimLastRune(cd.getField(key)))
+		}
+	} else {
+		txt := DSHInput(wParam)
+		if txt == "" {
+			return
+		}
+		if d.popupFocus >= 0 && d.popupFocus < len(connFields()) {
+			key := connFields()[d.popupFocus].key
+			cd.setField(key, cd.getField(key)+txt)
+		}
+	}
+	if d.popup != 0 {
+		invalidate(d.popup)
+	}
+}
+
+func trimLastRune(s string) string {
+	r := []rune(s)
+	if len(r) == 0 {
+		return s
+	}
+	return string(r[:len(r)-1])
+}
+
+func (d *nativeWindow) paintPopup(dc uintptr, rect wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	p.fill(dc, rect, c.Panel)
+	p.roundFrame(dc, wapi.RECT{Left: 0, Top: 0, Right: rect.Right - 1, Bottom: rect.Bottom - 1}, px(radiusPanel), c.Border, 1)
+	p.textLeft(dc, box(px(20), px(14), rect.Right-px(40), px(28)), p.panelTitle, c.Text, "工作台说明")
+	p.textLeft(dc, box(px(20), px(56), rect.Right-px(40), px(24)), p.body, c.Text, "当前工作台包含 SQL、API、SSH、追踪、审计与资产模块。")
+	p.textLeft(dc, box(px(20), px(84), rect.Right-px(40), px(24)), p.body, c.Muted, "按 Esc 或回车关闭本弹窗。")
+	ok := box(rect.Right-px(104), rect.Bottom-px(48), px(84), px(30))
+	p.roundRect(dc, ok, px(radiusControl), c.Primary)
+	p.textCenter(dc, ok, p.bodyStrong, c.PrimaryText, "确定")
+	d.hits.add(ok, act("popup-ok", "", 0), "确定")
+}
+
+func (d *nativeWindow) restoreFocus() {
+	if r, ok := d.hits.focusRect(d.focusIndex); ok {
+		_ = r
+	}
+}
+
+func (d *nativeWindow) drawControl(item *drawItem) {}
+
+var _ = runtime.KeepAlive

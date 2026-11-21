@@ -15,32 +15,47 @@ import (
 )
 
 const (
-	sciSetText          = 2181
-	sciSetCodePage      = 2037
-	sciSetILexer        = 4033
-	sciSetKeywords      = 4005
-	sciSetTechnology    = 2630
-	sciSetMarginWidth   = 2242
-	sciSetMarginType    = 2240
-	sciStyleClearAll    = 2050
-	sciStyleSetFore     = 2051
-	sciStyleSetBack     = 2052
-	sciStyleSetSize     = 2055
-	sciStyleSetFont     = 2056
-	sciSetSelBack       = 2068
-	sciSetCaretFore     = 2069
-	sciSetTabWidth      = 2036
-	sciSetMarginLeft    = 2155
-	sciSetMarginRight   = 2157
-	sciSetScrollWidth   = 2274
-	sciTrackScrollWidth = 2516
-	sciSetCaretLineBack = 2098
-	sciShowCaretLine    = 2096
-	sciEmptyUndoBuffer  = 2175
-	sciGetStyleAt       = 2010
-	sciColourise        = 4003
-	styleDefault        = 32
-	styleLineNumber     = 33
+	sciSetText                = 2181
+	sciGetText                = 2182
+	sciGetTextLength          = 2007
+	sciSetCodePage            = 2037
+	sciSetILexer              = 4033
+	sciSetKeywords            = 4005
+	sciSetTechnology          = 2630
+	sciSetMarginWidth         = 2242
+	sciSetMarginType          = 2240
+	sciStyleClearAll          = 2050
+	sciStyleSetFore           = 2051
+	sciStyleSetBack           = 2052
+	sciStyleSetSizeFractional = 2061
+	sciStyleSetFont           = 2056
+	sciTextHeight             = 2279
+	sciSetExtraAscent         = 2525
+	sciSetExtraDescent        = 2527
+	sciSetSelBack             = 2068
+	sciSetSelFore             = 2067
+	sciSetCaretFore           = 2069
+	sciSetTabWidth            = 2036
+	sciSetMarginLeft          = 2155
+	sciSetMarginRight         = 2157
+	sciSetScrollWidth         = 2274
+	sciTrackScrollWidth       = 2516
+	sciSetCaretLineBack       = 2098
+	sciShowCaretLine          = 2096
+	sciEmptyUndoBuffer        = 2175
+	sciGetStyleAt             = 2010
+	sciColourise              = 4003
+	sciGotoPos                = 2027
+	sciSetSel                 = 2160
+	sciGetCurrentPos          = 2008
+	sciGetSelectionStart      = 2141
+	sciGetSelectionEnd        = 2143
+	sciLineFromPosition       = 2166
+	sciGetColumn              = 2129
+	sciSetFirstVisibleLine    = 2613
+	sciGetFirstVisibleLine    = 2612
+	styleDefault              = 32
+	styleLineNumber           = 33
 
 	wmKeyDown   = 0x0100
 	wmChar      = 0x0102
@@ -49,6 +64,7 @@ const (
 	vkControl   = 0x11
 	vkTab       = 0x09
 	vkF5        = 0x74
+	vkEnter     = 0x0D
 )
 
 type Shortcut uint8
@@ -57,6 +73,7 @@ const (
 	TestShortcut Shortcut = iota + 1
 	NextTab
 	PreviousTab
+	RunQuery // F5 与 Ctrl+Enter 转发同一运行意图
 )
 
 var (
@@ -129,35 +146,123 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	p.send(sciSetTabWidth, 4, 0)
+	p.ApplyTheme(false, dpi)
+	p.sendString(sciSetText, 0, text)
+	p.send(sciEmptyUndoBuffer, 0, 0)
+}
+
+// ApplyTheme 按浅/深主题重新配置编辑器配色、字体与行号（D06）。
+// 正文 13 逻辑像素、行号 11 逻辑像素，颜色取自界面规范。
+func (p *Pane) ApplyTheme(dark bool, dpi int32) {
+	// 正文与注释等前景/背景。
+	var (
+		fg, bg, caret, selBack, selFore, lineBack          uint32
+		lineFg, lineBg, comment, number, keyword, strColor uint32
+	)
+	if dark {
+		fg, bg = 0xDAE2EE, 0x10141F
+		caret, selBack, selFore = 0xDBE7FA, 0x2A3850, 0xE6ECF8
+		lineBack = 0x161E2C
+		lineFg, lineBg = 0x768BA7, 0x131D2C
+		comment, number, keyword, strColor = 0x7C93AD, 0xFFCC88, 0x80B7FF, 0x99DBB3
+	} else {
+		fg, bg = 0x192236, 0xFFFFFF
+		caret, selBack, selFore = 0x192236, 0xECEEFF, 0x192236
+		lineBack = 0xF6F7FB
+		lineFg, lineBg = 0x8A94A6, 0xF6F7FB
+		comment, number, keyword, strColor = 0x6B7889, 0xB45309, 0x4338CA, 0x167356
+	}
+	p.send(sciSetCodePage, 65001, 0)
+	// Scintilla sizes fonts in hundredths of a point and applies the screen DPI.
+	const editorFontSize = 13 * 100 * 72 / 96
+	const lineNumberFontSize = 11 * 100 * 72 / 96
 	p.sendString(sciStyleSetFont, styleDefault, "Consolas")
-	p.send(sciStyleSetSize, styleDefault, 12)
-	p.send(sciStyleSetFore, styleDefault, uintptr(xc.RGB(218, 226, 238)))
-	p.send(sciStyleSetBack, styleDefault, uintptr(xc.RGB(14, 21, 32)))
+	p.send(sciStyleSetSizeFractional, styleDefault, editorFontSize)
+	p.send(sciStyleSetFore, styleDefault, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg))))
+	p.send(sciStyleSetBack, styleDefault, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg))))
 	p.send(sciStyleClearAll, 0, 0)
-	p.send(sciStyleSetFore, styleLineNumber, uintptr(xc.RGB(118, 139, 167)))
-	p.send(sciStyleSetBack, styleLineNumber, uintptr(xc.RGB(19, 29, 44)))
+	p.send(sciStyleSetSizeFractional, styleLineNumber, lineNumberFontSize)
+	p.send(sciStyleSetFore, styleLineNumber, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+	p.send(sciStyleSetBack, styleLineNumber, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciSetExtraAscent, 0, 0)
+	p.send(sciSetExtraDescent, 0, 0)
+	linePadding := max(0, int((24*dpi+48)/96)-p.send(sciTextHeight, 0, 0))
+	p.send(sciSetExtraAscent, uintptr(linePadding/2), 0)
+	p.send(sciSetExtraDescent, uintptr(linePadding-linePadding/2), 0)
 	p.send(sciSetMarginType, 0, 1) // SC_MARGIN_NUMBER
-	p.send(sciSetMarginWidth, 0, uintptr(42*dpi/96))
+	p.send(sciSetMarginWidth, 0, uintptr(48*dpi/96))
 	p.send(sciSetMarginWidth, 1, 0)
 	p.send(sciSetMarginLeft, 0, uintptr(14*dpi/96))
 	p.send(sciSetMarginRight, 0, uintptr(14*dpi/96))
 	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciTrackScrollWidth, 1, 0)
-	p.send(sciSetCaretFore, uintptr(xc.RGB(219, 231, 250)), 0)
-	p.send(sciSetSelBack, 1, uintptr(xc.RGB(45, 69, 101)))
-	p.send(sciSetCaretLineBack, uintptr(xc.RGB(22, 33, 50)), 0)
+	p.send(sciSetCaretFore, uintptr(xc.RGB(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
+	p.send(sciSetSelBack, 1, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack))))
+	p.send(sciSetSelFore, 1, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
+	p.send(sciSetCaretLineBack, uintptr(xc.RGB(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
 	p.send(sciShowCaretLine, 1, 0)
 	for style, color := range map[uintptr]uint32{
-		1: xc.RGB(124, 147, 173), 2: xc.RGB(124, 147, 173), // Comments.
-		4: xc.RGB(255, 204, 136),                           // Numbers.
-		5: xc.RGB(128, 183, 255),                           // Keywords.
-		6: xc.RGB(153, 219, 179), 7: xc.RGB(153, 219, 179), // Strings.
+		1: xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
+		2: xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
+		4: xc.RGB(byte(number>>16), byte(number>>8), byte(number)),
+		5: xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
+		6: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		7: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
 	} {
 		p.send(sciStyleSetFore, style, uintptr(color))
 	}
-	p.sendString(sciSetKeywords, 0, "as asc by count desc from group limit order select where")
-	p.sendString(sciSetText, 0, text)
-	p.send(sciEmptyUndoBuffer, 0, 0)
+	p.sendString(sciSetKeywords, 0, "as asc by count desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date sum")
+}
+
+// GetText 读取完整正文（UTF-8）。
+func (p *Pane) GetText() string {
+	length := p.send(sciGetTextLength, 0, 0)
+	if length <= 0 {
+		return ""
+	}
+	buf := make([]byte, length+1)
+	p.send(sciGetText, uintptr(length+1), uintptr(unsafe.Pointer(&buf[0])))
+	if i := indexByte(buf, 0); i >= 0 {
+		return string(buf[:i])
+	}
+	return string(buf[:length])
+}
+
+// SetText 设置正文。
+func (p *Pane) SetText(text string) { p.sendString(sciSetText, 0, text) }
+
+// Selection 返回选区起止（字节偏移）。
+func (p *Pane) Selection() (int, int) {
+	return int(p.send(sciGetSelectionStart, 0, 0)), int(p.send(sciGetSelectionEnd, 0, 0))
+}
+
+// CaretLineCol 返回光标行列（1 基）。
+func (p *Pane) CaretLineCol() (int, int) {
+	pos := p.send(sciGetCurrentPos, 0, 0)
+	line := p.send(sciLineFromPosition, uintptr(pos), 0)
+	col := p.send(sciGetColumn, uintptr(pos), 0)
+	return int(line) + 1, int(col) + 1
+}
+
+// SetCaret 恢复光标位置。
+func (p *Pane) SetCaret(pos int) { p.send(sciGotoPos, uintptr(pos), 0) }
+
+// FirstVisibleLine 读取顶部可见行。
+func (p *Pane) FirstVisibleLine() int { return int(p.send(sciGetFirstVisibleLine, 0, 0)) }
+
+// SetFirstVisibleLine 恢复滚动位置。
+func (p *Pane) SetFirstVisibleLine(line int) { p.send(sciSetFirstVisibleLine, uintptr(line), 0) }
+
+// Destroy 销毁面板（释放编辑资源）。
+func (p *Pane) Destroy() { wapi.DestroyWindow(p.hwnd) }
+
+func indexByte(buf []byte, b byte) int {
+	for i, c := range buf {
+		if c == b {
+			return i
+		}
+	}
+	return -1
 }
 
 func (p *Pane) Resize(x, y, width, height int32) {
@@ -168,10 +273,16 @@ func (p *Pane) Show()  { wapi.ShowWindow(p.hwnd, xcc.SW_SHOW) }
 func (p *Pane) Hide()  { wapi.ShowWindow(p.hwnd, xcc.SW_HIDE) }
 func (p *Pane) Focus() { wapi.SetFocus(p.hwnd) }
 
-// HasSQLHighlight checks the first word of the demo's sample, SELECT.
+// HasSQLHighlight 检查正文中是否存在被识别为 SQL 关键字（样式 5）的文字。
 func (p *Pane) HasSQLHighlight() bool {
 	p.send(sciColourise, 0, ^uintptr(0))
-	return p.send(sciGetStyleAt, 0, 0) == 5
+	length := p.send(sciGetTextLength, 0, 0)
+	for pos := 0; pos < length; pos++ {
+		if p.send(sciGetStyleAt, uintptr(pos), 0) == 5 {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *Pane) send(message uint32, wParam, lParam uintptr) int {
@@ -191,6 +302,8 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		switch {
 		case wParam == vkF5:
 			shortcut = TestShortcut
+		case wParam == vkEnter && keyDown(vkControl):
+			shortcut = RunQuery
 		case wParam == vkTab && keyDown(vkControl):
 			shortcut = NextTab
 			if keyDown(vkShift) {

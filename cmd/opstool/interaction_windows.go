@@ -1,0 +1,537 @@
+package main
+
+// D02–D19 · 交互层：鼠标（移动/按下/抬起/滚轮）、键盘（Tab 焦点、快捷键、字符输入、
+// 分栏方向键）、动作分派，以及窗口级业务操作（运行/停止/导出/切标签/新建连接等）。
+
+import (
+	"fmt"
+
+	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
+)
+
+const (
+	wmMouseWheel = 0x020A
+	wmKeyDown    = 0x0100
+	wmChar       = 0x0102
+	vkTabKey     = 0x09
+	vkEscape     = 0x1B
+	vkReturn     = 0x0D
+	vkUp         = 0x26
+	vkDown       = 0x28
+	vkLeft       = 0x25
+	vkRight      = 0x27
+	vkF5Key      = 0x74
+	vkBack       = 0x08
+)
+
+func msgX(lParam uintptr) int32 { return int32(int16(lParam)) }
+func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
+
+func (d *nativeWindow) onMouseMove(lParam uintptr) {
+	x, y := msgX(lParam), msgY(lParam)
+	d.hoverX, d.hoverY = x, y
+	if d.dragSplit {
+		dy := y - d.dragStartY
+		avail := d.layout.editor.Bottom + d.layout.splitter.Bottom - d.layout.splitter.Top - d.layout.editor.Top
+		if avail <= 0 {
+			return
+		}
+		// 结果区高度变化 = -dy
+		newRatio := d.dragStartR - float64(dy)/float64(avail)
+		d.app.resultsHeightRatio = clampF(newRatio, 0.12, 0.85)
+		d.relayout()
+		return
+	}
+	d.invalidate()
+}
+
+func clampF(v, lo, hi float64) float64 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func (d *nativeWindow) onMouseDown(lParam uintptr) {
+	x, y := msgX(lParam), msgY(lParam)
+	if r, ok := d.hits.at(x, y); ok && r.action.kind == "splitter" {
+		d.dragSplit = true
+		d.dragStartY = y
+		// 记录当前结果区比例
+		total := d.layout.splitter.Top - d.layout.editor.Top + (d.layout.results.Bottom - d.layout.splitter.Bottom)
+		if total > 0 {
+			d.app.resultsHeightRatio = float64(d.layout.results.Bottom-d.layout.splitter.Bottom) / float64(total)
+		}
+		d.dragStartR = d.app.resultsHeightRatio
+	}
+	d.mouseDown = true
+}
+
+func (d *nativeWindow) onMouseUp(lParam uintptr) {
+	d.mouseDown = false
+	if d.dragSplit {
+		d.dragSplit = false
+		return
+	}
+	x, y := msgX(lParam), msgY(lParam)
+	if r, ok := d.hits.at(x, y); ok {
+		d.focusIndex = d.hits.focusIndex(x, y)
+		d.dispatch(r.action)
+	}
+}
+
+func (d *nativeWindow) onMouseWheel(wParam uintptr) {
+	delta := int16(wParam >> 16)
+	if d.app.module == moduleSQL {
+		if l := d.layout; inside(l.results, d.hoverX, d.hoverY) {
+			if shiftDown() {
+				d.app.gridScrollX -= int32(delta) * d.px(2) / 120 * 20
+			}
+		}
+	}
+	d.invalidate()
+}
+
+func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
+	switch wParam {
+	case vkTabKey:
+		if ctrlDown() {
+			if shiftDown() {
+				d.cycleTab(-1)
+			} else {
+				d.cycleTab(1)
+			}
+			return true
+		}
+		// Tab 焦点链移动
+		d.moveFocus(shiftDown())
+		return true
+	case vkEscape:
+		if d.app.inspector {
+			d.app.inspector = false
+			d.relayout()
+			return true
+		}
+	case vkUp, vkDown, vkLeft, vkRight:
+		if r, ok := d.hits.focusRect(d.focusIndex); ok && r.action.kind == "splitter" {
+			step := 0.04
+			if wParam == vkUp {
+				d.app.resultsHeightRatio = clampF(d.currentRatio()+step, 0.12, 0.85)
+			} else if wParam == vkDown {
+				d.app.resultsHeightRatio = clampF(d.currentRatio()-step, 0.12, 0.85)
+			}
+			d.relayout()
+			return true
+		}
+	}
+	return false
+}
+
+func (d *nativeWindow) currentRatio() float64 {
+	if d.app.resultsHeightRatio > 0 {
+		return d.app.resultsHeightRatio
+	}
+	return 0.4
+}
+
+func (d *nativeWindow) onChar(wParam uintptr) bool {
+	// 把输入转发到当前焦点的文本框（模拟输入）。
+	text := DSHInput(wParam)
+	if text == "" {
+		return false
+	}
+	// 判断当前焦点是否是某个文本输入动作
+	if r, ok := d.hits.focusRect(d.focusIndex); ok {
+		switch r.action.kind {
+		case "filter":
+			if s := d.app.currentSession(); s != nil {
+				s.view.filter += text
+				s.view.page = 1
+			}
+			d.invalidate()
+			return true
+		case "api-url":
+			d.app.api.url += text
+			d.invalidate()
+			return true
+		case "ssh-input":
+			d.app.ssh.input += text
+			d.invalidate()
+			return true
+		case "trace-search":
+			d.app.trace.search += text
+			d.invalidate()
+			return true
+		case "audit-search":
+			d.app.audit.search += text
+			d.invalidate()
+			return true
+		case "inv-search":
+			d.app.inventory.search += text
+			d.invalidate()
+			return true
+		}
+	}
+	return false
+}
+
+// DSHInput 把 WM_CHAR 的 wParam 转成可输入字符（不含控制字符）。
+func DSHInput(wParam uintptr) string {
+	c := rune(wParam)
+	if c < 32 {
+		return ""
+	}
+	return string(c)
+}
+
+func (d *nativeWindow) moveFocus(back bool) {
+	n := d.hits.focusCount()
+	if n == 0 {
+		return
+	}
+	if back {
+		d.focusIndex = (d.focusIndex - 1 + n) % n
+	} else {
+		d.focusIndex = (d.focusIndex + 1) % n
+	}
+}
+
+// dispatch 执行命中动作。
+func (d *nativeWindow) dispatch(a action) {
+	switch a.kind {
+	case "module":
+		d.switchModule(module(a.n))
+	case "caption":
+		switch a.a {
+		case "min":
+			wapi.ShowWindow(d.hwnd, xcc.SW_MINIMIZE)
+		case "max":
+			if d.maximized {
+				wapi.ShowWindow(d.hwnd, xcc.SW_RESTORE)
+			} else {
+				wapi.ShowWindow(d.hwnd, xcc.SW_SHOWMAXIMIZED)
+			}
+		case "close":
+			wapi.PostMessageW(d.hwnd, wmClose, 0, 0)
+		}
+	case "settings":
+		d.app.theme = newTheme(!d.app.theme.dark)
+		d.painter.theme = d.app.theme
+		for _, p := range d.panes {
+			p.ApplyTheme(d.app.theme.dark, d.dpi)
+		}
+		d.setToast(condStr(d.app.theme.dark, "已切换到深色主题", "已切换到浅色主题"))
+		d.invalidate()
+	case "find":
+		d.setToast("快速查找（模拟）")
+		d.invalidate()
+	case "tab":
+		d.saveSessionView()
+		d.activateSession(a.n)
+	case "tab-close":
+		d.closeSession(a.n)
+	case "tab-new":
+		d.newSession()
+	case "browse":
+		d.browseAsset(a.a)
+	case "object":
+		if s := d.app.currentSession(); s != nil {
+			s.object = a.b
+			s.objectAsset = a.a
+			d.app.inspector = true
+			d.relayout()
+		}
+	case "restab":
+		if s := d.app.currentSession(); s != nil {
+			s.view.resultTab = a.n
+			d.invalidate()
+		}
+	case "run":
+		d.runCurrent()
+	case "stop":
+		d.stopCurrent()
+	case "format":
+		d.setToast("格式化（模拟）")
+		d.invalidate()
+	case "conn":
+		d.cycleConnection()
+	case "inspector":
+		d.app.inspector = !d.app.inspector
+		d.relayout()
+	case "filter", "api-url", "ssh-input", "trace-search", "audit-search", "inv-search":
+		// 聚焦文本框
+	case "sort":
+		if s := d.app.currentSession(); s != nil {
+			if s.view.sortKey == a.a {
+				s.view.sortAsc = !s.view.sortAsc
+			} else {
+				s.view.sortKey = a.a
+				s.view.sortAsc = true
+			}
+			s.view.page = 1
+		}
+		d.invalidate()
+	case "row":
+		if s := d.app.currentSession(); s != nil {
+			s.view.selected = a.n
+			d.app.inspector = true
+			d.relayout()
+		}
+	case "page":
+		if s := d.app.currentSession(); s != nil {
+			s.view.page += a.n
+			if s.view.page < 1 {
+				s.view.page = 1
+			}
+		}
+		d.invalidate()
+	case "export":
+		d.exportCSV()
+	case "histrow":
+		d.setToast("查看历史详情（模拟）")
+		d.invalidate()
+	case "asset-new":
+		d.openConnectionDialog()
+	case "asset-detail":
+		d.app.assetSelection = a.a
+		d.app.inspector = true
+		d.invalidate()
+	case "asset-open":
+		if ast := d.app.assetFor(a.a); ast != nil {
+			if ast.kind == moduleSQL {
+				d.switchModule(moduleSQL)
+				d.openSessionFor(ast.id)
+			} else {
+				d.switchModule(ast.kind)
+			}
+		}
+	case "asset-select":
+		d.app.assetSelection = a.a
+		d.invalidate()
+	case "trace-threshold":
+		d.cycleTraceThreshold()
+	case "trace-row":
+		d.app.trace.selected = a.n
+		d.app.inspector = true
+		d.invalidate()
+	case "audit-module":
+		d.cycleAuditModule()
+	case "inv-kind":
+		d.cycleInvKind()
+	case "inv-env":
+		d.cycleInvEnv()
+	case "api-method":
+		d.cycleAPIMethod()
+	case "api-tab":
+		d.app.api.tab = a.n
+		d.invalidate()
+	case "api-send":
+		d.sendAPI()
+	case "ssh-toggle":
+		d.toggleSSH()
+	case "ssh-clear":
+		d.app.ssh.lines = nil
+		d.invalidate()
+	case "sftp-toggle":
+		d.app.ssh.sftpOpen = !d.app.ssh.sftpOpen
+		d.invalidate()
+	case "sftp-up":
+		p := d.app.ssh.sftpPath
+		if i := lastSlash(p); i > 0 {
+			d.app.ssh.sftpPath = p[:i]
+		} else {
+			d.app.ssh.sftpPath = "/"
+		}
+		d.invalidate()
+	case "sftp-refresh":
+		d.setToast("已刷新目录")
+		d.invalidate()
+	case "sftp-download":
+		d.startDownload(a.a)
+	case "sftp-cancel":
+		if t := d.app.ssh.sftpTrans; t != nil {
+			t.err = "已取消"
+			t.pending = false
+		}
+		d.invalidate()
+	case "popup-ok":
+		d.closePopup()
+	}
+}
+
+func condStr(b bool, x, y string) string {
+	if b {
+		return x
+	}
+	return y
+}
+
+func lastSlash(s string) int {
+	for i := len(s) - 1; i >= 0; i-- {
+		if s[i] == '/' {
+			return i
+		}
+	}
+	return -1
+}
+
+// ---------- 会话与标签 ----------
+
+func (d *nativeWindow) switchModule(m module) {
+	d.app.module = m
+	if m == moduleSQL {
+		if p, ok := d.panes[d.sessionID()]; ok {
+			p.Show()
+		}
+		d.relayout()
+	} else {
+		for _, p := range d.panes {
+			p.Hide()
+		}
+	}
+	d.invalidate()
+}
+
+func (d *nativeWindow) saveSessionView() {
+	// 从编辑器读回当前草稿与光标，保证切标签恢复。
+	if s := d.app.currentSession(); s != nil {
+		if pane, ok := d.panes[s.id]; ok {
+			s.text = pane.GetText()
+			start, _ := pane.Selection()
+			s.cursor = start
+			s.scrollTop = pane.FirstVisibleLine()
+		}
+	}
+}
+
+func (d *nativeWindow) newSession() {
+	id := d.app.nextID
+	d.app.nextID++
+	assetID := "orders-prod"
+	if s := d.app.currentSession(); s != nil {
+		assetID = s.browse
+	}
+	s := &session{
+		id: id, name: fmt.Sprintf("新建查询 %d.sql", id-2),
+		text: sampleQueryFor(assetID), assetID: assetID, browse: assetID,
+		view: defaultView(),
+	}
+	d.app.sessions = append(d.app.sessions, s)
+	d.app.active = len(d.app.sessions) - 1
+	d.activateSession(d.app.active)
+}
+
+func (d *nativeWindow) openSessionFor(assetID string) {
+	// 若已有该目标的会话则切换，否则新建。
+	for i, s := range d.app.sessions {
+		if s.assetID == assetID {
+			d.activateSession(i)
+			return
+		}
+	}
+	id := d.app.nextID
+	d.app.nextID++
+	s := &session{id: id, name: fmt.Sprintf("查询 %s.sql", assetID), text: sampleQueryFor(assetID), assetID: assetID, browse: assetID, view: defaultView()}
+	d.app.sessions = append(d.app.sessions, s)
+	d.app.active = len(d.app.sessions) - 1
+	d.activateSession(d.app.active)
+}
+
+func sampleQueryFor(assetID string) string {
+	switch assetID {
+	case "orders-prod":
+		return orderQuery
+	case "inventory-staging":
+		return inventoryQuery
+	}
+	return "-- 输入只读查询\nSELECT 1;\n"
+}
+
+func (d *nativeWindow) closeSession(index int) {
+	if index < 0 || index >= len(d.app.sessions) {
+		return
+	}
+	s := d.app.sessions[index]
+	if s.closeAfterRun {
+		return
+	}
+	if s.runID != "" {
+		answer := wapi.MessageBoxW(d.hwnd, "是否取消正在执行的查询并关闭标签？", windowTitle,
+			wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
+		if answer != wapi.ID_YES {
+			return
+		}
+		if s.runID != "" {
+			s.closeAfterRun = true
+			d.cancelRun(s)
+			return
+		}
+	}
+	d.removeQuerySession(index)
+}
+
+func (d *nativeWindow) removeQuerySession(index int) {
+	d.releasePane(d.app.sessions[index].id)
+	d.app.sessions = append(d.app.sessions[:index], d.app.sessions[index+1:]...)
+	if len(d.app.sessions) == 0 {
+		d.app.active = -1
+		d.invalidate()
+		return
+	}
+	active := d.app.active
+	if active > index {
+		active--
+	}
+	d.activateSession(min(active, len(d.app.sessions)-1))
+}
+
+// ---------- 浏览与绑定 ----------
+
+func (d *nativeWindow) browseAsset(id string) {
+	// 只改变浏览上下文，不改变执行目标。
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	if s.browse == id {
+		s.browse = ""
+	} else {
+		s.browse = id
+	}
+	s.object = ""
+	d.invalidate()
+}
+
+func (d *nativeWindow) cycleConnection() {
+	s := d.app.currentSession()
+	if s == nil || s.status == statusRunning || s.status == statusConnecting || s.status == statusCanceling {
+		return
+	}
+	var sqlAssets []*asset
+	for i := range d.app.assets {
+		if d.app.assets[i].kind == moduleSQL {
+			sqlAssets = append(sqlAssets, &d.app.assets[i])
+		}
+	}
+	if len(sqlAssets) == 0 {
+		return
+	}
+	cur := 0
+	for i, a := range sqlAssets {
+		if a.id == s.assetID {
+			cur = i
+		}
+	}
+	next := sqlAssets[(cur+1)%len(sqlAssets)]
+	s.assetID = next.id
+	s.result = nil
+	s.status = statusIdle
+	s.view = defaultView()
+	d.setToast("执行目标已切换到 " + next.name)
+	d.invalidate()
+}

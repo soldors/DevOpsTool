@@ -1,0 +1,496 @@
+package main
+
+// D02–D05 · 应用侧模型与模拟适配器。
+//
+// 本文件定义 UI 拥有的状态（模块、资产、会话标签、结果视图、主题等），以及供界面
+// 消费的模拟服务适配器（MockAdapter）。真实业务由 GLM 的后端实现，通过 UI 侧接口
+// 接线；此处用本地模拟数据覆盖成功、空、进行中、失败、取消等状态，便于先行验收。
+
+import (
+	"fmt"
+	"time"
+)
+
+// module 表示顶部导航的模块。
+type module int
+
+const (
+	moduleSQL module = iota
+	moduleAPI
+	moduleSSH
+	moduleTrace
+	moduleAudit
+	moduleAssets
+)
+
+var moduleOrder = []module{moduleSQL, moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets}
+
+func (m module) label() string {
+	switch m {
+	case moduleSQL:
+		return "SQL 工作台"
+	case moduleAPI:
+		return "API 调试"
+	case moduleSSH:
+		return "SSH 终端"
+	case moduleTrace:
+		return "SQL 追踪"
+	case moduleAudit:
+		return "审计记录"
+	case moduleAssets:
+		return "资产"
+	}
+	return "?"
+}
+
+// environment 表示资产环境。
+type environment int
+
+const (
+	envProd environment = iota
+	envTest
+)
+
+func (e environment) label() string {
+	if e == envProd {
+		return "生产环境"
+	}
+	return "测试环境"
+}
+
+// moduleFromKey 把命令行 -module 键转成模块。
+func moduleFromKey(key string) (module, bool) {
+	switch key {
+	case "sql":
+		return moduleSQL, true
+	case "api":
+		return moduleAPI, true
+	case "ssh":
+		return moduleSSH, true
+	case "trace":
+		return moduleTrace, true
+	case "audit":
+		return moduleAudit, true
+	case "assets":
+		return moduleAssets, true
+	}
+	return moduleSQL, false
+}
+
+// asset 是连接资产（模拟数据）。
+type asset struct {
+	id       string
+	name     string
+	env      environment
+	driver   string
+	host     string
+	port     string
+	db       string
+	kind     module // 使用 kind 决定资产落在哪个工作区
+	readOnly bool
+}
+
+// status 是会话运行状态。
+type status int
+
+const (
+	statusIdle status = iota
+	statusConnecting
+	statusRunning
+	statusCanceling
+	statusDone
+	statusFailed
+	statusCanceled
+	statusTimeout
+)
+
+func (s status) label() string {
+	switch s {
+	case statusConnecting:
+		return "连接中"
+	case statusRunning:
+		return "运行中"
+	case statusCanceling:
+		return "正在取消"
+	case statusDone:
+		return "成功"
+	case statusFailed:
+		return "失败"
+	case statusCanceled:
+		return "已取消"
+	case statusTimeout:
+		return "超时"
+	}
+	return "未运行"
+}
+
+// columnType 结果列类型（用于对齐与格式）。
+type columnType int
+
+const (
+	colText columnType = iota
+	colNumber
+	colBadge // 状态徽标
+)
+
+// column 描述结果列。
+type column struct {
+	key   string
+	label string
+	typ   columnType
+}
+
+// cellRow 是结果行（按列 key 取值）。
+type cellRow map[string]string
+
+// resultSnapshot 是不可变结果快照。UI 拥有筛选/排序视图状态。
+type resultSnapshot struct {
+	runID       string
+	source      string // 执行目标名称
+	assetID     string
+	columns     []column
+	rows        []cellRow
+	eivedRows   int // 已读取行数
+	elapsed     time.Duration
+	truncated   bool // 预览截断
+	completedAt time.Time
+	status      status
+	message     string
+}
+
+// viewState 是每个结果标签独立的视图状态（筛选/排序/分页/选中）。
+type viewState struct {
+	resultTab int // 0 结果集, 1 消息, 2 历史
+	filter    string
+	sortKey   string
+	sortAsc   bool
+	page      int
+	selected  int
+}
+
+func defaultView() viewState { return viewState{page: 1, selected: -1} }
+
+// session 是一个查询会话标签。
+type session struct {
+	id            int
+	name          string
+	text          string
+	cursor        int
+	scrollTop     int
+	assetID       string // 绑定的执行目标
+	browse        string // 浏览上下文（对象树当前展开的连接）；与执行目标分离
+	object        string // 当前选中的对象
+	objectAsset   string // 选中对象所属连接
+	status        status
+	runID         string
+	closeAfterRun bool
+	result        *resultSnapshot
+	view          viewState
+	objectTab     int // 对象详情的选中
+}
+
+// historyEntry 是执行历史/审计记录。
+type historyEntry struct {
+	time    string
+	title   string
+	target  string
+	module  string
+	status  status
+	elapsed time.Duration
+	rows    int
+	detail  string
+}
+
+// appState 是 UI 线程拥有的全部状态。
+type appState struct {
+	theme     themeState
+	module    module
+	assets    []asset
+	sessions  []*session
+	active    int
+	nextID    int
+	history   []historyEntry
+	statusMsg string
+	// 全局只允许一条运行任务。
+	runningSession int
+	// 详情抽屉
+	inspector bool
+	// 分栏比例（结果区高度占比，0 表示用默认）。
+	resultsHeightRatio float64
+	// 各模块视图状态
+	api       apiState
+	ssh       sshState
+	audit     auditState
+	trace     traceState
+	inventory inventoryState
+	toast     string
+	toastAt   time.Time
+	// 当前对象树/资产列表的选中行等
+	assetSelection string
+	sidebarFilter  string
+	sidebarBottomY int32
+	// 结果网格横向滚动偏移（物理像素）
+	gridScrollX int32
+	gridScrollY int32
+}
+
+// newAppState 构造带模拟数据的初始状态。
+func newAppState() *appState {
+	a := &appState{
+		theme:              newTheme(false),
+		module:             moduleSQL,
+		resultsHeightRatio: 0,
+		runningSession:     -1,
+	}
+	a.assets = mockAssets()
+	a.history = mockHistory()
+	a.api = newAPIState()
+	a.ssh = newSSHState()
+	a.audit = auditState{moduleFilter: "全部"}
+	a.trace = traceState{threshold: 0}
+	a.inventory = inventoryState{kind: "all", env: "all"}
+	a.sessions = mockSessions()
+	a.active = 0
+	a.nextID = len(a.sessions) + 1
+	return a
+}
+
+func (a *appState) currentSession() *session {
+	if a.active < 0 || a.active >= len(a.sessions) {
+		return nil
+	}
+	return a.sessions[a.active]
+}
+
+func (a *appState) assetFor(id string) *asset {
+	for i := range a.assets {
+		if a.assets[i].id == id {
+			return &a.assets[i]
+		}
+	}
+	return nil
+}
+
+// setToast 记录短暂提示（状态栏 / 浮层）。
+func (a *appState) setToast(msg string) {
+	a.toast = msg
+	a.toastAt = time.Now()
+}
+
+func (a *appState) toastVisible(now time.Time) bool {
+	return a.toast != "" && now.Sub(a.toastAt) < 2600*time.Millisecond
+}
+
+// ---- 模拟数据 ----
+
+func mockAssets() []asset {
+	return []asset{
+		{id: "orders-prod", name: "orders-prod", env: envProd, driver: "PostgreSQL", host: "orders.db.example", port: "5432", db: "orders", kind: moduleSQL, readOnly: true},
+		{id: "analytics-prod", name: "analytics-prod", env: envProd, driver: "SQL Server", host: "analytics.db.example", port: "1433", db: "analytics", kind: moduleSQL, readOnly: true},
+		{id: "inventory-staging", name: "inventory-staging", env: envTest, driver: "PostgreSQL", host: "inventory.db.example", port: "5432", db: "inventory", kind: moduleSQL, readOnly: true},
+		{id: "gateway-test", name: "订单服务", env: envTest, driver: "REST API", host: "gateway.example", port: "443", db: "API 集合", kind: moduleAPI},
+		{id: "ops-node", name: "worker-staging-01", env: envTest, driver: "SSH", host: "worker.example", port: "22", db: "ops", kind: moduleSSH},
+	}
+}
+
+const orderQuery = "-- 核验近 7 天订单状态\nSELECT\n    order_id, customer_name, status, total_amount, updated_at\nFROM sales.orders\nWHERE updated_at >= CURRENT_DATE - INTERVAL '7 days'\nORDER BY updated_at DESC\nLIMIT 500;"
+const inventoryQuery = "-- 抽查测试环境库存\nSELECT sku, item_name, region, available, updated_at\nFROM inventory.stock\nORDER BY available ASC\nLIMIT 100;"
+
+var sampleNames = []string{"北辰商贸", "禾木零售", "南星供应链", "青山科技", "云帆商业", "海棠生活", "汇川物流", "远航制造", "星源文创"}
+
+func orderColumns() []column {
+	return []column{
+		{"order_id", "订单编号", colText},
+		{"customer_name", "客户", colText},
+		{"status", "状态", colBadge},
+		{"total_amount", "金额 (CNY)", colNumber},
+		{"updated_at", "更新时间", colText},
+	}
+}
+
+func inventoryColumns() []column {
+	return []column{
+		{"sku", "SKU", colText},
+		{"item_name", "商品", colText},
+		{"region", "仓区", colText},
+		{"available", "可用库存", colNumber},
+		{"updated_at", "更新时间", colText},
+	}
+}
+
+func orderRows() []cellRow {
+	statuses := []string{"已支付", "已发货", "待支付", "已完成", "已发货", "已退款", "已支付"}
+	amounts := []float64{1280, 549, 4096, 268, 756.5, 179.9, 2064, 378, 932}
+	rows := make([]cellRow, 126)
+	for i := 0; i < 126; i++ {
+		rows[i] = cellRow{
+			"order_id":      fmt.Sprintf("ORD-261121-%05d", 9068-i),
+			"customer_name": sampleNames[i%len(sampleNames)],
+			"status":        statuses[i%7],
+			"total_amount":  fmt.Sprintf("%.2f", amounts[i%9]+float64(i/9)*12.5),
+			"updated_at":    fmt.Sprintf("2026-11-21 %02d:%02d:%02d", 14-i/60, 59-i%60, (i*7+41)%60),
+		}
+	}
+	return rows
+}
+
+func inventoryRows() []cellRow {
+	items := []string{"便携采集器", "工业网关", "读卡模块", "安装支架", "通讯线缆"}
+	regions := []string{"华北", "华东", "华南"}
+	rows := make([]cellRow, 33)
+	for i := 0; i < 33; i++ {
+		rows[i] = cellRow{
+			"sku":        fmt.Sprintf("SKU-%d", 4020+i),
+			"item_name":  items[i%5],
+			"region":     regions[i%3],
+			"available":  fmt.Sprintf("%d", i*3+2),
+			"updated_at": fmt.Sprintf("2026-11-21 10:%02d:00", 59-i),
+		}
+	}
+	return rows
+}
+
+func mockSessions() []*session {
+	s1 := &session{
+		id: 1, name: "订单状态核验.sql", text: orderQuery, assetID: "orders-prod", browse: "orders-prod",
+		view: defaultView(), status: statusDone,
+		result: &resultSnapshot{
+			runID: "run-1001", source: "orders-prod", assetID: "orders-prod",
+			columns: orderColumns(), rows: orderRows(), eivedRows: 126,
+			elapsed: 48 * time.Millisecond, completedAt: time.Now(), status: statusDone,
+		},
+	}
+	s2 := &session{
+		id: 2, name: "库存抽查.sql", text: inventoryQuery, assetID: "inventory-staging", browse: "inventory-staging",
+		view: defaultView(), status: statusDone,
+		result: &resultSnapshot{
+			runID: "run-1002", source: "inventory-staging", assetID: "inventory-staging",
+			columns: inventoryColumns(), rows: inventoryRows(), eivedRows: 33,
+			elapsed: 31 * time.Millisecond, completedAt: time.Now(), status: statusDone,
+		},
+	}
+	return []*session{s1, s2}
+}
+
+func mockHistory() []historyEntry {
+	return []historyEntry{
+		{time: "14:59:42", target: "orders-prod", status: statusDone, elapsed: 48 * time.Millisecond, rows: 126, title: "订单状态核验.sql", module: "SQL"},
+		{time: "14:42:09", target: "inventory-staging", status: statusDone, elapsed: 31 * time.Millisecond, rows: 33, title: "库存抽查.sql", module: "SQL"},
+		{time: "14:31:18", target: "orders-prod", status: statusCanceled, elapsed: 1900 * time.Millisecond, rows: 0, title: "订单明细.sql", module: "SQL"},
+		{time: "14:27:30", target: "gateway-test", status: statusDone, elapsed: 124 * time.Millisecond, rows: 1, title: "GET /v1/orders/health", module: "API"},
+		{time: "14:16:08", target: "worker-staging-01", status: statusDone, elapsed: 75 * time.Millisecond, rows: 1, title: "打开终端会话", module: "SSH"},
+	}
+}
+
+// ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
+
+type apiState struct {
+	method   string
+	url      string
+	tab      int // 0 参数, 1 请求头, 2 请求体
+	body     string
+	region   string
+	token    string
+	sent     bool
+	pending  bool
+	response *apiResponse
+	reqID    int
+	draft    string
+}
+
+type apiResponse struct {
+	status   string
+	code     int
+	body     string
+	size     int
+	elapsed  time.Duration
+	phases   []phase
+	reqID    int
+	truncate bool
+	err      string
+}
+
+type phase struct {
+	label string
+	ms    int
+}
+
+func newAPIState() apiState {
+	return apiState{
+		method: "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
+		body: "{\n  \"service\": \"orders\"\n}", region: "cn-east-1", token: "{{read_token}}",
+		sent: true, reqID: 1,
+		response: &apiResponse{
+			status: "200 OK", code: 200, size: 218, elapsed: 124 * time.Millisecond, reqID: 1,
+			body:   "{\n  \"service\": \"orders\",\n  \"status\": \"healthy\",\n  \"region\": \"cn-east-1\",\n  \"dependencies\": {\n    \"database\": \"up\",\n    \"queue\": \"up\"\n  },\n  \"checked_at\": \"2026-11-21T06:59:42Z\"\n}",
+			phases: []phase{{"DNS", 12}, {"TCP", 16}, {"TLS", 25}, {"首字节", 54}, {"响应传输", 17}},
+		},
+	}
+}
+
+type sshLine struct {
+	value string
+	tone  string // "", "quiet", "muted", "good", "danger"
+}
+
+type sshState struct {
+	online      bool
+	lines       []sshLine
+	input       string
+	connecting  bool
+	hotsKeyAsk  bool
+	sftpOpen    bool
+	sftpPath    string
+	sftpEntries []sftpEntry
+	sftpTrans   *sftpTransfer
+	cursor      int
+}
+
+type sftpEntry struct {
+	name  string
+	isDir bool
+	size  int64
+}
+
+type sftpTransfer struct {
+	name     string
+	progress float64
+	pending  bool
+	err      string
+}
+
+func newSSHState() sshState {
+	return sshState{
+		online: true,
+		lines: []sshLine{
+			{"OpsTool · 模拟 SSH 会话", "quiet"},
+			{"已通过 bastion-staging 连接 worker-staging-01。", "muted"},
+			{"输入 help 查看可用命令。", "muted"},
+		},
+		sftpPath: "/home/ops",
+		sftpEntries: []sftpEntry{
+			{name: "logs", isDir: true},
+			{name: "deploy", isDir: true},
+			{name: "health.txt", size: 286},
+			{name: "deploy-notes.md", size: 1229},
+		},
+	}
+}
+
+type auditState struct {
+	search       string
+	moduleFilter string
+	selected     int
+}
+
+type traceState struct {
+	search    string
+	threshold int
+	selected  int
+}
+
+type inventoryState struct {
+	search string
+	kind   string
+	env    string
+}
