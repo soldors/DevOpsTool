@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>OpsTool · 运维工作台原型</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas:#10141f; --rail:#151a27; --panel:#181e2d; --raised:#1d2536; --input:#111725;
+  --hover:#202a3e; --selected:#202d49; --line:#2a3449; --fine:#232d40;
+  --text:#e6ecf8; --muted:#a1afc7; --quiet:#8393ae;
+  --accent:#91a8ff; --primary:#4668e5; --primary-hover:#5475ec; --accent-bg:#263962;
+  --green:#67d7ad; --green-bg:#16362f; --amber:#efc184; --amber-bg:#3a2e23;
+  --red:#ff9da1; --red-bg:#482932; --keyword:#b6a2ff; --string:#a0d9a9; --number:#f1c28f;
+  --ui:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  --mono:Consolas,"Cascadia Mono","Liberation Mono",monospace;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas:#fff; --rail:#f6f7fb; --panel:#fff; --raised:#f0f2f8; --input:#fafbfe;
+  --hover:#eff1f8; --selected:#eceeff; --line:#d8deea; --fine:#e8ecf4;
+  --text:#192236; --muted:#45536b; --quiet:#596783;
+  --accent:#4338ca; --primary:#4f46e5; --primary-hover:#4338ca; --accent-bg:#eeedff;
+  --green:#167356; --green-bg:#e0f5ed; --amber:#8a4d18; --amber-bg:#f9eddb;
+  --red:#a92e42; --red-bg:#fce9ec; --keyword:#7040bc; --string:#227448; --number:#9b5326;
+}
+*,*::before,*::after{box-sizing:border-box}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+body{margin:0;background:var(--canvas);color:var(--text);font:13px/20px var(--ui)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.47}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+svg{display:block}.icon{width:16px;height:16px;flex:none}.icon.sm{width:14px;height:14px}.icon.lg{width:21px;height:21px}
+p,h1,h2,h3,pre{margin:0}.mono{font-family:var(--mono)}.muted{color:var(--muted)}.quiet{color:var(--quiet)}
+.app{position:relative;height:100dvh;min-height:660px;display:grid;grid-template-rows:52px minmax(0,1fr) 28px;overflow:hidden}
+.topbar{display:flex;align-items:center;gap:24px;padding:0 16px 0 19px;background:var(--rail);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;letter-spacing:.1px;min-width:193px;white-space:nowrap}
+.brand-mark{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--primary);color:white}
+.module-nav{height:100%;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.module{height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-weight:550}
+.module:hover,.bare:hover{background:var(--hover);color:var(--text)}
+.module[aria-current="page"]{background:var(--selected);border-color:var(--line);color:var(--accent)}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.workspace{--sidebar-width:244px;min-width:0;min-height:0;display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr) 259px}
+.app.inspector-off .workspace,.app.sql-workspace .workspace{grid-template-columns:var(--sidebar-width) minmax(0,1fr)}
+.app.sql-workspace .inspector{position:absolute;inset:var(--details-top,220px) 0 28px auto;width:min(320px,100%);z-index:3;box-shadow:-8px 0 28px #17295124}
+.sidebar,.inspector{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--rail)}
+.sidebar{border-right:1px solid var(--line)}.inspector{border-left:1px solid var(--line)}
+.side-title,.inspector-title{height:49px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 16px}
+.side-title h2,.inspector-title h2{font-size:13px;font-weight:660}.inspector-title{border-bottom:1px solid var(--fine)}
+.sidebar .search{margin:0 12px 13px}.search{height:33px;display:flex;align-items:center;gap:7px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--quiet);min-width:0}
+.search:focus-within{border-color:var(--accent)}.search input{width:100%;min-width:0;outline:0;border:0;background:transparent;font-size:12px;color:var(--text)}
+.search input::placeholder{color:var(--quiet)}.search input:focus-visible{outline:0}
+.tree{overflow:auto;min-height:0;padding:0 9px 10px}.tree details+details{margin-top:13px}
+.tree summary{padding:5px 4px;display:flex;align-items:center;gap:7px;color:var(--muted);font-weight:620;font-size:12px;list-style:none;cursor:pointer}
+.tree summary::-webkit-details-marker{display:none}.tree details:not([open]) summary .fold{transform:rotate(-90deg)}
+.group-count{margin-left:auto;color:var(--quiet);font:11px var(--mono);padding-right:4px}
+.asset{width:100%;display:flex;gap:8px;align-items:center;text-align:left;padding:7px 7px 7px 19px;min-height:38px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted)}
+.asset:hover{background:var(--hover);color:var(--text)}.asset.selected{background:var(--selected);border-color:var(--line);color:var(--text)}
+.asset.selected>.icon{color:var(--accent)}.asset-label{min-width:0;flex:1}.asset-label span,.asset-label small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset-label small{font-size:10px;color:var(--quiet);line-height:1.65}.asset .tag{font-size:10px;padding:0 5px}
+.asset.target{box-shadow:inset 2px 0 var(--accent)}.catalog{margin:2px 4px 4px 32px;border-left:1px solid var(--line);padding:2px 0 2px 5px}.catalog-item{padding-left:10px;min-height:28px;font:12px/18px var(--mono)}
+.side-bottom{margin-top:auto;border-top:1px solid var(--line);padding:11px 13px;display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}
+.side-bottom .icon{color:var(--quiet)}.side-bottom .dot{margin-left:auto}
+.workbench{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--canvas)}
+.sessionbar{height:40px;flex:none;display:flex;gap:2px;align-items:stretch;padding-left:9px;background:var(--rail);border-bottom:1px solid var(--line);overflow:auto hidden;scrollbar-width:thin}
+.session{min-width:0;position:relative;display:flex;align-items:center;gap:4px;padding-right:6px;margin:4px 0 0;border:1px solid transparent;border-bottom:0;border-radius:7px 7px 0 0;color:var(--muted);white-space:nowrap}
+.session.active{background:var(--panel);border-color:var(--line);color:var(--text)}.session.active::before{content:"";position:absolute;left:9px;right:9px;bottom:1px;height:2px;border-radius:2px;background:var(--accent)}
+.session-open{display:flex;align-items:center;gap:8px;min-width:0;padding:0 5px 0 9px;align-self:stretch;border:0;background:transparent;color:inherit}.session-open .icon{color:var(--accent)}
+.session-open span{max-width:155px;overflow:hidden;text-overflow:ellipsis}.session-plus{align-self:center;margin:0 3px}
+.page{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.context{padding:14px 17px 12px;background:var(--panel);border-bottom:1px solid var(--fine);flex:none;position:relative}
+.context.prod::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--amber)}
+.context-top{display:flex;justify-content:space-between;align-items:center;gap:9px}.context h1{font-size:20px;font-weight:680;letter-spacing:.05px;line-height:26px}
+.context-sub{display:flex;align-items:center;gap:7px;margin-top:5px;color:var(--muted);font-size:12px;min-width:0}.context-sub .icon{color:var(--quiet)}
+.context-sub .mono{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.context-actions{display:flex;align-items:center;gap:6px}.context-sub.target-line .icon{color:var(--accent)}
+.tag,.pill{display:inline-flex;align-items:center;gap:5px;border-radius:5px;font-size:11px;padding:2px 7px;white-space:nowrap;font-weight:580}
+.tag.good,.pill.good{color:var(--green);background:var(--green-bg)}.tag.prod,.pill.prod{color:var(--amber);background:var(--amber-bg)}
+.tag.danger,.pill.danger{color:var(--red);background:var(--red-bg)}.tag.info,.pill.info{color:var(--accent);background:var(--accent-bg)}
+.tag.neutral,.pill.neutral{color:var(--muted);background:var(--raised)}.dot{width:7px;height:7px;display:inline-block;border-radius:50%;background:var(--green);flex:none}
+.toolbar{min-height:48px;padding:7px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:7px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.toolbar .end{margin-left:auto;display:flex;align-items:center;gap:7px}.separator{height:19px;width:1px;background:var(--line);margin:0 3px}.btn,.bare,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;border-radius:6px;font-weight:590}
+.tool-more{display:none;position:relative}.tool-more summary{cursor:pointer;list-style:none}.tool-more summary::-webkit-details-marker{display:none}.tool-menu{position:absolute;z-index:2;top:36px;left:0;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px #0002}
+.btn{padding:0 10px;height:32px;border:1px solid var(--line);background:var(--raised);color:var(--text)}.btn:hover:not(:disabled){background:var(--hover);border-color:var(--quiet)}
+.btn.primary{background:var(--primary);border-color:transparent;color:white}.btn.primary:hover:not(:disabled){background:var(--primary-hover);border-color:transparent}
+.bare,.icon-btn{height:29px;padding:0 8px;border:1px solid transparent;background:transparent;color:var(--muted)}
+.icon-btn{padding:0;width:29px}.icon-btn:hover:not(:disabled),.icon-btn[aria-pressed="true"]{background:var(--hover);color:var(--accent)}
+.close-tab{width:22px;height:23px}.close-tab .icon{width:13px;height:13px}
+kbd{font:10px/1.35 var(--mono);display:inline-block;padding:1px 4px;min-width:17px;text-align:center;border:1px solid var(--line);border-radius:4px;color:var(--muted);background:var(--input);white-space:nowrap}
+.primary kbd{border-color:#dae2ff65;background:#12194438;color:#fff}.select{height:31px;min-width:0;max-width:170px;padding:0 23px 0 9px;background:var(--input);border:1px solid var(--line);border-radius:6px;font-size:12px}
+.sql-layout{min-height:0;flex:1;display:grid;grid-template-rows:minmax(140px,1fr) 6px minmax(150px,var(--results-height,350px))}
+.editor{min-height:0;display:flex;flex-direction:column;background:var(--canvas);overflow:hidden}.editor-label{height:29px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--fine);font-size:11px;color:var(--quiet);background:var(--rail)}
+.editor-label span{display:flex;align-items:center;gap:7px}.code-layout{display:flex;min-height:0;flex:1;padding-top:9px}.gutter{width:45px;flex:none;overflow:hidden;text-align:right;color:var(--quiet);padding-right:12px;font:11px/24px var(--mono);background:var(--canvas);user-select:none}
+.gutter div.current{color:var(--accent)}.code-stack{position:relative;min-width:0;flex:1;overflow:hidden}.code-stack textarea,.highlight{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0 14px 12px 6px;border:0;font:13px/24px var(--mono);tab-size:4;white-space:pre;overflow:auto;letter-spacing:0}
+.highlight{pointer-events:none;scrollbar-width:none}.highlight::-webkit-scrollbar{display:none}.code-stack textarea{resize:none;background:transparent;color:transparent;caret-color:var(--text);outline:0}.code-stack textarea::selection{background:#6f88f23d;color:transparent}
+.code-stack textarea:focus-visible{outline:0}.line{display:block;min-height:24px;padding-right:12px}.line.current{background:var(--raised);border-radius:3px}.kw{color:var(--keyword)}.str{color:var(--string)}.num{color:var(--number)}.comment{color:var(--quiet)}
+.splitter{background:var(--rail);border-block:1px solid var(--line);cursor:row-resize;display:grid;place-items:center;touch-action:none}.splitter::after{content:"";width:28px;height:2px;border-radius:2px;background:var(--quiet);opacity:.55}.splitter:hover{background:var(--selected)}
+.results{min-height:0;display:flex;flex-direction:column;background:var(--panel);overflow:hidden}.result-top{min-height:40px;display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--line);flex:none}.result-top .end{margin-left:auto}
+.subtab{height:39px;display:inline-flex;align-items:center;gap:6px;padding:0 11px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);white-space:nowrap;font-size:12px}.subtab:hover{color:var(--text)}.subtab[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--accent);font-weight:650}
+.result-body{min-height:0;flex:1;display:flex;flex-direction:column}.result-tools{min-height:42px;padding:6px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--fine);flex:none;color:var(--muted);font-size:12px}.result-tools .search{height:29px;max-width:180px}.result-tools .result-state{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.result-tools .icon{color:var(--green)}.grid-scroll{overflow:auto;min-height:0;flex:1;background:var(--canvas)}
+table{width:100%;border-spacing:0;text-align:left;font-size:12px;white-space:nowrap}thead th{position:sticky;top:0;z-index:1;background:var(--raised);color:var(--muted);font-weight:635;border-bottom:1px solid var(--line);height:32px}
+th,td{padding:0 11px}td{height:34px;border-bottom:1px solid var(--fine)}th button{padding:0;border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap}.row-index{width:43px;color:var(--quiet);text-align:right;font-family:var(--mono)}td.numeric,th.numeric{text-align:right}th.numeric button{margin-left:auto}
+tbody tr[data-row],tbody tr[data-history]{cursor:pointer}tbody tr[data-row]:hover,tbody tr[data-history]:hover,tbody tr.row-selected{background:var(--selected)}.pagination{min-height:37px;padding:0 11px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;flex:none}.page-controls{display:flex;gap:3px;align-items:center}.page-controls span{min-width:39px;text-align:center}
+.empty{height:100%;min-height:100px;display:grid;place-items:center;text-align:center;padding:20px;color:var(--muted)}.empty .icon{margin:0 auto 9px;color:var(--quiet)}.empty strong{display:block;color:var(--text);font-size:13px}.empty p{margin-top:4px;font-size:12px}
+.inspector-scroll{overflow:auto;min-height:0;padding:14px}.inspect-section{margin-bottom:19px}.inspect-section+.inspect-section{border-top:1px solid var(--fine);padding-top:15px}.section-title{display:flex;align-items:center;gap:7px;margin-bottom:10px;font-size:12px;color:var(--text);font-weight:650}.section-title .icon{color:var(--quiet)}
+.summary-card{padding:11px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.summary-card .card-head{display:flex;align-items:center;justify-content:space-between;gap:5px}.card-head strong{font-size:12px;font-weight:630}
+.metrics{display:grid;grid-template-columns:1fr 1fr;padding-top:11px;margin-top:10px;border-top:1px solid var(--fine)}.metric+.metric{border-left:1px solid var(--fine);padding-left:11px}.metric strong{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}.metric small{display:block;font-size:11px;color:var(--quiet)}.metric .unit{font-size:10px;color:var(--quiet);margin-left:3px}
+.properties{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;margin:0;font-size:12px}.properties dt{color:var(--quiet)}.properties dd{margin:0;text-align:right;min-width:0;overflow-wrap:anywhere}
+.timeline{list-style:none;margin:0;padding:0}.timeline li{display:grid;grid-template-columns:7px minmax(0,1fr) auto;gap:7px;align-items:center;padding:5px 0;font-size:11px}.timeline .dot{width:5px;height:5px;background:var(--accent)}.timeline .bar{grid-column:2;height:3px;border-radius:2px;background:var(--fine);overflow:hidden}.timeline i{display:block;height:100%;background:var(--accent);border-radius:2px}.timeline code{font:11px var(--mono);color:var(--muted)}
+.note{margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:6px;color:var(--muted);background:var(--panel);font-size:11px}.log{padding:13px 16px;line-height:24px;color:var(--muted);font-size:12px;overflow:auto}.log .good{color:var(--green)}
+.statusbar{display:flex;align-items:center;gap:13px;padding:0 14px;border-top:1px solid var(--line);background:var(--rail);color:var(--muted);font-size:11px;white-space:nowrap}.statusbar span{display:flex;align-items:center;gap:6px}.statusbar .end{margin-left:auto}.statusbar .dot{width:6px;height:6px}
+.api-url{height:34px;min-width:140px;flex:1;border:1px solid var(--line);border-radius:6px;background:var(--input);padding:0 10px;font:12px var(--mono)}
+.surface-grid{min-height:0;flex:1;display:grid;grid-template-columns:1fr 1fr}.surface-grid>section{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}.surface-grid>section+section{border-left:1px solid var(--line)}
+.surface-title{height:41px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:var(--rail);border-bottom:1px solid var(--line);font-size:12px}.surface-title strong{font-weight:650}.surface-tabs{display:flex;padding:0 8px;border-bottom:1px solid var(--line)}
+.form-body,.response-body{min-height:0;flex:1;overflow:auto;padding:13px}.form-body input,.form-body textarea{width:100%;border:1px solid var(--line);border-radius:5px;background:var(--input);padding:6px 8px;font:12px var(--mono)}
+.form-body textarea{min-height:155px;resize:vertical}.keyvalues{width:100%;border-spacing:0 8px}.keyvalues td{border:0;height:32px;padding:0 4px}.keyvalues th{position:static;background:transparent;border:0;height:20px;padding:0 4px}.keyvalues td:first-child{max-width:125px}
+.response-json{font:12px/22px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.terminal{padding:15px 17px;overflow:auto;min-height:0;flex:1;background:var(--input);font:13px/23px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.prompt{color:var(--green)}
+.terminal-entry{display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--line);background:var(--panel);font:12px var(--mono)}.terminal-entry input{height:28px;min-width:0;flex:1;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--input);font:inherit}
+.audit-tools .search{width:min(260px,100%)}.audit-content{flex:1;min-height:0;overflow:auto}.asset-actions{width:1px;white-space:nowrap}
+.modal{width:min(620px,calc(100vw - 26px));padding:0;max-height:calc(100dvh - 35px);overflow:auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 22px 100px #0008;background:var(--panel);color:var(--text)}.modal::backdrop{background:#080b14a8}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}.modal-head h2{font-size:15px}.modal-body{padding:16px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--muted)}.field input,.field select{width:100%;max-width:none;height:33px;border:1px solid var(--line);border-radius:5px;background:var(--input);padding:0 8px;color:var(--text)}.field.full{grid-column:1/-1}.modal-footer{padding:11px 16px;display:flex;align-items:center;justify-content:flex-end;gap:7px;border-top:1px solid var(--line)}.modal-footer .feedback{margin-right:auto;font-size:12px;color:var(--green)}.modal .hint{margin-top:11px;color:var(--muted);font-size:12px}.option{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted)}
+.toast{position:fixed;z-index:5;bottom:39px;right:16px;max-width:360px;padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--text);box-shadow:0 8px 24px #0003}.toast[hidden],[hidden]{display:none!important}
+@media(max-height:790px){.sql-layout{grid-template-rows:minmax(140px,1fr) 6px minmax(150px,var(--results-height,295px))}}
+@media(max-width:1230px){.workspace{--sidebar-width:208px;grid-template-columns:var(--sidebar-width) minmax(0,1fr) 233px}.brand{min-width:175px}.topbar{gap:14px}}
+@media(max-width:1050px){.workspace,.app.inspector-off .workspace,.app.sql-workspace .workspace{grid-template-columns:var(--sidebar-width) minmax(0,1fr)}.inspector{position:absolute;inset:52px 0 28px auto;width:280px;z-index:3;box-shadow:-10px 0 40px #0003}.brand{min-width:auto}.topbar{gap:10px}.module{padding:0 8px}.quick-label{display:none}.top-actions{gap:4px}}
+@media(max-width:1050px){.toolbar .optional-action{display:none}.tool-more{display:block}}
+@media(max-width:720px){.app{grid-template-rows:86px minmax(0,1fr) 28px;min-height:730px}.topbar{position:relative;align-items:flex-start;padding-top:8px}.module-nav{position:absolute;top:43px;height:42px;left:10px;right:9px;overflow:auto}.module{height:32px;font-size:12px}.top-actions{margin-top:1px}.workspace,.app.inspector-off .workspace,.app.sql-workspace .workspace{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.app.sidebar-open .sidebar{display:flex;position:absolute;inset:86px auto 28px 0;width:min(244px,82vw);z-index:4;box-shadow:12px 0 35px #0004}.inspector{top:86px}.statusbar{gap:8px}.status-hide{display:none!important}.context{padding:12px}.toolbar{padding:6px 10px}.toolbar .end{margin-left:0}.result-top{padding:0 5px}.subtab{padding:0 8px}.result-tools .search{max-width:115px}.result-tools{padding:5px 8px}.context h1{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s,color .12s}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m9 0h5"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-api" viewBox="0 0 24 24"><path d="m9 6-6 6 6 6m6-12 6 6-6 6m-2-16-2 20"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M9 3h6l.8 3 3 1.6 3-.3 1 5-2.4 1.8-.7 3.2 1 2.5-4.3 2.4-2.2-2H10l-2.2 2-4.3-2.4 1-2.5-.7-3.2L1.4 12l1-5 3 .3 3-1.6Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6Zm9 0v5h4M9 12h7m-7 4h5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-format" viewBox="0 0 24 24"><path d="M4 5h14M4 9h9m-9 5h14m-14 5h9"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11m6-11v11"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-network" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h5m5-6-5 6 5 6"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8Z"/></symbol>
+</svg>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" id="brand-icon"></span>OpsTool</div>
+    <nav class="module-nav" id="module-nav" aria-label="运维模块"></nav>
+    <div class="top-actions" id="top-actions"></div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="资源管理器">
+      <div class="side-title"><h2>资源管理器</h2><span id="asset-add"></span></div>
+      <label class="search"><span id="asset-search-icon"></span><input id="asset-search" aria-label="查找资产或脚本" placeholder="查找资产或脚本…"></label>
+      <div class="tree" id="asset-tree"></div>
+      <div class="side-bottom" id="side-bottom"></div>
+    </aside>
+    <main class="workbench" id="workbench" aria-label="运维工作台"></main>
+    <aside class="inspector" id="inspector" aria-label="详情"></aside>
+  </div>
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
+<dialog class="modal" id="modal"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const icon = (name, size = '') => `<svg class="icon ${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-${name}"/></svg>`;
+const iconButton = (action, glyph, label, extra = '', style = '') => `<button type="button" class="icon-btn ${style}" data-action="${action}" aria-label="${label}" title="${label}" ${extra}>${icon(glyph,'sm')}</button>`;
+const button = (action, label, glyph, options = '') => `<button type="button" class="btn ${options.includes('primary') ? 'primary' : ''}" data-action="${action}" ${options.includes('disabled') ? 'disabled' : ''}>${glyph ? icon(glyph,'sm') : ''}${label}${options.includes('f5') ? ' <kbd>F5</kbd>' : ''}</button>`;
+const tag = (text, style = 'neutral') => `<span class="tag ${style}">${esc(text)}</span>`;
+const propertyList = (items) => `<dl class="properties">${items.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join('')}</dl>`;
+const empty = (title, detail, glyph = 'grid') => `<div class="empty"><div>${icon(glyph,'lg')}<strong>${esc(title)}</strong><p>${esc(detail)}</p></div></div>`;
+const modules = [
+  ['sql', 'SQL 工作台', 'db'], ['api', 'API 调试', 'api'],
+  ['ssh', 'SSH 终端', 'terminal'], ['trace','SQL 追踪','clock'],
+  ['audit', '审计记录', 'shield'], ['assets','资产','folder']
+];
+const assets = [
+  {id:'orders-prod', name:'orders-prod', env:'prod', driver:'PostgreSQL', host:'orders.db.example', port:'5432', db:'orders', kind:'sql', readOnly:true},
+  {id:'analytics-prod', name:'analytics-prod', env:'prod', driver:'SQL Server', host:'analytics.db.example', port:'1433', db:'analytics', kind:'sql', readOnly:true},
+  {id:'inventory-staging', name:'inventory-staging', env:'test', driver:'PostgreSQL', host:'inventory.db.example', port:'5432', db:'inventory', kind:'sql', readOnly:true},
+  {id:'gateway-test', name:'订单服务', env:'test', driver:'REST API', host:'gateway.example', port:'443', db:'API 集合', kind:'api'},
+  {id:'ops-node', name:'worker-staging-01', env:'test', driver:'SSH', host:'worker.example', port:'22', db:'ops', kind:'ssh'}
+];
+const orderQuery = "-- 核验近 7 天订单状态\nSELECT\n    order_id, customer_name, status, total_amount, updated_at\nFROM sales.orders\nWHERE updated_at >= CURRENT_DATE - INTERVAL '7 days'\nORDER BY updated_at DESC\nLIMIT 500;";
+const inventoryQuery = "-- 抽查测试环境库存\nSELECT sku, item_name, region, available, updated_at\nFROM inventory.stock\nORDER BY available ASC\nLIMIT 100;";
+const localScripts = [
+  {name:'订单状态核验.sql', text:orderQuery, asset:'orders-prod'},
+  {name:'库存抽查.sql', text:inventoryQuery, asset:'inventory-staging'}
+];
+const names = ['北辰商贸','禾木零售','南星供应链','青山科技','云帆商业','海棠生活','汇川物流','远航制造','星源文创'];
+const orderRows = Array.from({length:126}, (_, index) => ({
+  order_id:`ORD-261121-${String(9068-index).padStart(5,'0')}`,
+  customer_name:names[index % names.length],
+  status:['已支付','已发货','待支付','已完成','已发货','已退款','已支付'][index%7],
+  total_amount:[1280,549,4096,268,756.5,179.9,2064,378,932][index%9] + Math.floor(index/9)*12.5,
+  updated_at:`2026-11-21 ${String(14-Math.floor(index/60)).padStart(2,'0')}:${String(59-index%60).padStart(2,'0')}:${String((index*7+41)%60).padStart(2,'0')}`
+}));
+const inventoryRows = Array.from({length:33}, (_, index) => ({
+  sku:`SKU-${4020+index}`, item_name:['便携采集器','工业网关','读卡模块','安装支架','通讯线缆'][index%5],
+  region:['华北','华东','华南'][index%3], available:index*3+2,
+  updated_at:`2026-11-21 10:${String(59-index).padStart(2,'0')}:00`
+}));
+const sqlColumns = {
+  orders:[['order_id','订单编号'],['customer_name','客户'],['status','状态'],['total_amount','金额 (CNY)'],['updated_at','更新时间']],
+  inventory:[['sku','SKU'],['item_name','商品'],['region','仓区'],['available','可用库存'],['updated_at','更新时间']]
+};
+const catalogs = {
+  'orders-prod':['sales.orders','sales.customers','sales.order_items'],
+  'analytics-prod':['dbo.daily_summary','dbo.orders_report'],
+  'inventory-staging':['inventory.stock','inventory.locations']
+};
+const initialHistory = [
+  {time:'14:59:42', target:'orders-prod', status:'成功', elapsed:48, count:126, title:'订单状态核验.sql', module:'SQL'},
+  {time:'14:42:09', target:'inventory-staging', status:'成功', elapsed:31, count:33, title:'库存抽查.sql', module:'SQL'},
+  {time:'14:31:18', target:'orders-prod', status:'已取消', elapsed:1900, count:0, title:'订单明细.sql', module:'SQL'},
+  {time:'14:27:30', target:'gateway-test', status:'成功', elapsed:124, count:1, title:'GET /v1/orders/health', module:'API'},
+  {time:'14:16:08', target:'worker-staging-01', status:'成功', elapsed:75, count:1, title:'打开终端会话', module:'SSH'}
+];
+const state = {
+  module:'sql', assetFilter:'', sidebar:false, inspector:false, renderMode:'GDI',
+  browse:'orders-prod', object:null, assetSelection:null,
+  tabs:localScripts.map((script, index) => ({...script, id:index+1, result:{
+    mode:'done', elapsed:index ? 31 : 48, table:index ? 'inventory' : 'orders',
+    rows:index ? inventoryRows : orderRows, time:initialHistory[index].time
+  }})), active:1, nextTab:3, resultTab:'grid', filter:'', page:1, sort:null, selected:null,
+  running:null, history:[...initialHistory], resultHeight:null,
+  api:{method:'GET', url:'{{base_url}}/v1/orders/health', tab:'params', body:'{\n  "service": "orders"\n}', region:'cn-east-1', token:'{{read_token}}', sent:true, pending:false},
+  ssh:{online:true, lines:[{value:'OpsTool · 模拟 SSH 会话',tone:'quiet'},{value:'已通过 bastion-staging 连接 worker-staging-01。',tone:'muted'},{value:'输入 help 查看可用命令。',tone:'muted'}]},
+  audit:{module:'全部', search:''}, trace:{search:'', threshold:0},
+  inventory:{search:'',kind:'all',env:'all'}
+};
+const resultTabs = [['grid','结果集','grid'],['messages','执行消息','terminal'],['history','执行历史','clock']];
+const pageSize = 12;
+const currentTab = () => state.tabs.find((tab) => tab.id === state.active);
+const assetFor = (id) => assets.find((asset) => asset.id === id) ?? assets[0];
+const timeNow = () => new Date().toLocaleTimeString('zh-CN', {hour12:false});
+const badgeStatus = (status) => tag(status, ({
+  '已支付':'good','已发货':'info','待支付':'prod','已完成':'good','已退款':'neutral',
+  '成功':'good','已取消':'prod','失败':'danger','运行中':'info'
+})[status] || 'neutral');
+let toastTimer;
+function toast(message) {
+  const view = $('toast');
+  view.textContent = message;
+  view.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { view.hidden = true; }, 2600);
+}
+function renderShell() {
+  $('app').classList.toggle('inspector-off', !state.inspector);
+  $('app').classList.toggle('sql-workspace', state.module==='sql');
+  $('app').classList.toggle('sidebar-open', state.sidebar);
+  $('inspector').hidden = !state.inspector;
+  $('brand-icon').innerHTML = icon('terminal','lg');
+  $('module-nav').innerHTML = modules.map(([id, label, glyph]) =>
+    `<button type="button" class="module" data-action="module:${id}" ${id===state.module ? 'aria-current="page"' : ''}>${icon(glyph)}${label}</button>`
+  ).join('');
+  $('top-actions').innerHTML = `${tag('演示数据','info')}
+    <button type="button" class="bare" data-action="find" aria-label="快速查找资产">${icon('search','sm')}<span class="quick-label">快速查找</span><kbd>Ctrl K</kbd></button>
+    ${iconButton('settings','settings','外观与运行设置')}`;
+  $('asset-add').innerHTML = iconButton('add-asset','plus','新建数据库连接');
+  $('asset-search-icon').innerHTML = icon('search','sm');
+  $('side-bottom').innerHTML = `${icon('folder','sm')}<span>本地工作区</span><span class="dot" aria-label="已就绪"></span>`;
+  renderTree();
+  renderPage();
+  renderInspector();
+  renderStatus();
+}
+function renderTree() {
+  const query = state.assetFilter.trim().toLowerCase();
+  const match = (value) => value.toLowerCase().includes(query);
+  const active = currentTab();
+  const sections = [['prod','生产环境'],['test','测试环境']].map(([env, title]) => {
+    const items = assets.filter((a) => a.env===env && match([a.name,a.host,a.driver,a.db,...(catalogs[a.id]??[])].join(' ')));
+    if (!items.length) return '';
+    return `<details open><summary>${icon('chevron','sm').replace('icon sm','icon sm fold')}${icon('folder','sm')}${title}<span class="group-count">${items.length}</span></summary>
+    ${items.map((a) => {
+      const selected = a.kind==='sql' ? state.module==='sql' && state.browse===a.id : state.module===a.kind;
+      const target = state.module==='sql' && active?.asset===a.id;
+      const opened = a.kind==='sql' && state.module==='sql' && (selected || query);
+      const nodes = (catalogs[a.id]??[]).filter(match);
+      return `<button type="button" class="asset ${selected?'selected':''} ${target?'target':''}" data-action="asset:${esc(a.id)}" title="${esc(a.host)}" ${a.kind==='sql'?`aria-expanded="${Boolean(opened)}"`:''}>
+        ${icon(a.kind==='sql'?'db':a.kind==='ssh'?'server':'api','sm')}<span class="asset-label"><span>${esc(a.name)}</span><small>${esc(a.driver)}${a.kind==='sql'?'  /  '+esc(a.db):''}</small></span>
+        ${target ? tag('已绑定','info') : a.readOnly && a.env==='prod' ? tag('只读','prod') : ''}</button>
+        ${opened && nodes.length?`<div class="catalog">${nodes.map((name)=>`<button type="button" class="asset catalog-item ${state.object?.asset===a.id&&state.object?.name===name?'selected':''}" data-action="object:${esc(a.id)}:${esc(name)}">${icon('grid','sm')}<span class="asset-label"><span>${esc(name)}</span></span></button>`).join('')}</div>`:''}`;
+    }).join('')}</details>`;
+  });
+  const scripts = localScripts.filter((script) => match(script.name));
+  if (scripts.length) sections.push(`<details open><summary>${icon('chevron','sm').replace('icon sm','icon sm fold')}${icon('folder','sm')}查询脚本<span class="group-count">${scripts.length}</span></summary>
+    ${scripts.map((s) => `<button type="button" data-action="script:${localScripts.indexOf(s)}" class="asset ${state.module==='sql' && active?.name===s.name ? 'selected':''}">${icon('file','sm')}<span class="asset-label"><span>${esc(s.name)}</span></span></button>`).join('')}</details>`);
+  $('asset-tree').innerHTML = sections.some(Boolean) ? sections.join('') : empty('未找到匹配项','试试连接名称、主机或脚本名。','search');
+}
+function sessionBar() {
+  if (state.module!=='sql') {
+    const label = {api:'订单服务 · 健康检查',ssh:'worker-staging-01',trace:'SQL 追踪',audit:'操作审计',assets:'资产管理'}[state.module];
+    return `<div class="sessionbar"><div class="session active"><span class="session-open">${icon(modules.find(([id])=>id===state.module)[2],'sm')}<span>${label}</span></span></div></div>`;
+  }
+  return `<div class="sessionbar" aria-label="已打开脚本">
+    ${state.tabs.map((tab) => `<div class="session ${tab.id===state.active?'active':''}">
+      <button type="button" class="session-open" data-action="tab:${tab.id}" ${tab.id===state.active?'aria-current="true"':''}>${icon('file','sm')}<span>${esc(tab.name)}</span></button>
+      ${iconButton('close-tab:'+tab.id,'close','关闭 '+esc(tab.name),'','close-tab')}</div>`).join('')}
+    <span class="session-plus">${iconButton('new-tab','plus','新建查询脚本')}</span></div>`;
+}
+const inspectorButton = () => iconButton('inspector','panel','查看详情',`aria-pressed="${state.inspector}"`);
+function saveEditorPosition() {
+  const editor=$('query');
+  if (!editor) return;
+  const tab=state.tabs.find((entry)=>entry.id===Number(editor.dataset.session));
+  if (tab) tab.position=[editor.selectionStart,editor.selectionEnd,editor.scrollTop,editor.scrollLeft];
+}
+function updateDetailInset() {
+  if ($('sql-layout')) {
+    $('app').style.setProperty('--details-top',($('sql-layout').getBoundingClientRect().top-$('app').getBoundingClientRect().top)+'px');
+  }
+}
+function renderPage() {
+  const oldEditor = $('query');
+  const focused = document.activeElement===oldEditor && oldEditor;
+  saveEditorPosition();
+  const views = {sql:sqlPage,api:apiPage,ssh:sshPage,audit:auditPage,trace:tracePage,assets:assetsPage};
+  $('workbench').innerHTML = sessionBar() + views[state.module]();
+  if (state.module==='sql') {
+    const saved=currentTab()?.position;
+    if (focused && $('query')) $('query').focus({preventScroll:true});
+    if (saved && $('query')) {
+      $('query').setSelectionRange(saved[0],saved[1]);
+      $('query').scrollTop=saved[2]; $('query').scrollLeft=saved[3];
+    }
+    if (state.resultHeight && $('sql-layout')) $('sql-layout').style.setProperty('--results-height',state.resultHeight+'px');
+    updateDetailInset();
+    paintCode();
+    renderResults();
+  }
+  if (state.module==='ssh') $('terminal')?.scrollTo(0,$('terminal').scrollHeight);
+}
+function sqlPage() {
+  const tab = currentTab();
+  if (!tab) return `<section class="page">${empty('打开一个查询脚本','从资源管理器选择脚本，或点击标签栏的加号。','file')}</section>`;
+  const asset = assetFor(tab.asset);
+  const running = state.running?.tab===tab.id;
+  return `<section class="page">
+    <div class="context ${asset.env==='prod'?'prod':''}">
+      <div class="context-top"><h1>${esc(tab.name.replace(/\.sql$/, ''))}</h1>
+        <div class="context-actions">${asset.env==='prod'?tag('生产环境','prod'):tag('测试环境','info')}${asset.readOnly?tag('只读连接'):''}${inspectorButton()}</div></div>
+      <div class="context-sub target-line">${icon('db','sm')}<strong>执行目标</strong><span class="mono">${esc(asset.name)}</span><span> / </span><span class="mono">${esc(asset.db)}</span><span>·</span><span>${esc(asset.driver)}</span></div>
+    </div>
+    <div class="toolbar" aria-label="SQL 操作">
+      ${button('run',running&&tab.result?.mode==='running'?'运行中…':'运行查询','play',state.running?'primary disabled':'primary f5')}
+      ${button('stop',tab.result?.mode==='canceling'?'正在取消…':'停止','stop',running&&tab.result?.mode!=='canceling'?'':'disabled')}<span class="separator"></span>
+      <span class="optional-action">${button('format','格式化','format')}</span>
+      <details class="tool-more"><summary class="btn">更多 ${icon('chevron','sm')}</summary><div class="tool-menu">${button('format','格式化','format')}</div></details>
+      <div class="end"><label for="db-link" class="muted">连接</label><select class="select" id="db-link" aria-label="查询连接" ${running?'disabled':''}>${assets.filter((a)=>a.kind==='sql').map((a)=>`<option value="${esc(a.id)}" ${a.id===asset.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
+    </div>
+    <div class="sql-layout" id="sql-layout">
+      <section class="editor" aria-label="SQL 编辑器">
+        <div class="editor-label"><span>${icon('file','sm')}SQL 编辑器</span><span class="mono">UTF-8 <span class="quiet">·</span> <span id="cursor-position">Ln 1, Col 1</span></span></div>
+        <div class="code-layout"><div class="gutter" id="gutter" aria-hidden="true"></div><div class="code-stack">
+          <pre id="highlight" class="highlight" aria-hidden="true"></pre><textarea id="query" data-session="${tab.id}" aria-label="SQL 查询文本" wrap="off" spellcheck="false">${esc(tab.text)}</textarea>
+        </div></div>
+      </section>
+      <div class="splitter" role="separator" tabindex="0" aria-label="调整查询结果面板高度" aria-orientation="horizontal" title="拖动以调整查询结果面板高度"></div>
+      <section class="results" aria-label="查询结果">
+        <div class="result-top" role="tablist" aria-label="查询输出">
+          ${resultTabs.map(([id,label,glyph])=>`<button type="button" role="tab" aria-selected="${id===state.resultTab}" class="subtab" data-action="result:${id}">${icon(glyph,'sm')}${label}</button>`).join('')}
+          <div class="end">${button('export','导出 CSV','download',tab.result?.mode==='done'?'':'disabled')}</div>
+        </div>
+        <div class="result-body" id="result-body"></div>
+      </section>
+    </div>
+  </section>`;
+}
+const sqlToken = /(--.*$)|('(?:''|[^'])*')|\b(SELECT|FROM|WHERE|AND|OR|AS|DESC|ASC|ORDER|BY|LIMIT|GROUP|HAVING|JOIN|ON|CURRENT_DATE|INTERVAL|COUNT|SUM|INSERT|UPDATE|DELETE|DROP|TRUNCATE|NULL|DISTINCT)\b|\b(\d+(?:\.\d+)?)\b/gi;
+function colorSQL(line) {
+  let result='', at=0;
+  for (const part of line.matchAll(sqlToken)) {
+    const kind=part[1]?'comment':part[2]?'str':part[3]?'kw':'num';
+    result+=esc(line.slice(at,part.index))+`<span class="${kind}">${esc(part[0])}</span>`;
+    at=part.index+part[0].length;
+  }
+  return result+esc(line.slice(at));
+}
+function paintCode() {
+  const editor=$('query');
+  if (!editor) return;
+  const prefix=editor.value.slice(0,editor.selectionStart).split('\n');
+  const active=prefix.length-1;
+  const lines=editor.value.split('\n');
+  $('cursor-position').textContent=`Ln ${prefix.length}, Col ${prefix.at(-1).length+1}`;
+  $('highlight').innerHTML=lines.map((line,index)=>`<span class="line ${index===active?'current':''}">${colorSQL(line)||'&nbsp;'}</span>`).join('');
+  $('gutter').innerHTML=lines.map((_,index)=>`<div class="${index===active?'current':''}">${index+1}</div>`).join('');
+  syncScroll();
+}
+function syncScroll() {
+  const editor=$('query');
+  if (!editor) return;
+  $('highlight').scrollTop=editor.scrollTop;
+  $('highlight').scrollLeft=editor.scrollLeft;
+  $('gutter').scrollTop=editor.scrollTop;
+}
+function visibleRows() {
+  const rows=currentTab()?.result?.rows ?? [];
+  const filter=state.filter.trim().toLowerCase();
+  return rows.map((row,index)=>({row,index})).filter(({row})=>!filter||Object.values(row).some((v)=>String(v).toLowerCase().includes(filter)))
+    .sort((a,b)=>{
+      if (!state.sort) return 0;
+      const {key,dir}=state.sort, av=a.row[key], bv=b.row[key];
+      return dir*(typeof av==='number'?av-bv:String(av).localeCompare(String(bv),'zh-CN'));
+    });
+}
+function renderResults() {
+  const target=$('result-body');
+  if (!target) return;
+  const result=currentTab()?.result;
+  if (state.resultTab==='history') {
+    target.innerHTML=`<div class="grid-scroll">${historyTable(state.history.filter((x)=>x.module==='SQL'),false)}</div>`;
+    return;
+  }
+  if (state.resultTab==='messages') {
+    if (!result) target.innerHTML=empty('暂无执行消息','运行查询后显示本次执行的反馈。','terminal');
+    else {
+      const label={done:'查询已完成',error:'查询失败',canceled:'查询已取消',running:'正在执行查询',canceling:'正在取消查询'}[result.mode];
+      target.innerHTML=`<div class="log mono"><div><span class="quiet">${esc(result.time)}</span>  ${label}</div>
+        <div>连接  ${esc(assetFor(currentTab().asset).name)}</div>
+        <div class="${result.mode==='done'?'good':''}">${result.mode==='done'?`读取 ${result.rows.length} 行，耗时 ${result.elapsed} ms`:esc(result.message||'可以点击停止取消执行。')}</div></div>`;
+    }
+    return;
+  }
+  if (result?.mode!=='done') {
+    const message = result?.mode==='running' ? ['正在运行查询','结果将显示在这里，可通过「停止」取消。']
+      : result?.mode==='canceling' ? ['正在取消查询','等待本次查询结束。']
+      : result?.mode==='canceled' ? ['本次查询已取消','可以调整 SQL 后重新运行。']
+      : result?.mode==='error' ? ['未生成结果集',result.message] : ['等待运行查询','运行当前语句，或选中一段 SQL 后按 F5。'];
+    target.innerHTML=empty(...message,['running','canceling'].includes(result?.mode)?'clock':'grid');
+    return;
+  }
+  target.innerHTML=`<div class="result-tools"><span class="result-state">${icon('check','sm')}<strong>${result.rows.length} 条记录</strong><span>·</span><span>${result.elapsed} ms</span></span>
+    <label class="search">${icon('filter','sm')}<input id="result-filter" aria-label="筛选结果" value="${esc(state.filter)}" placeholder="筛选结果…"></label></div>
+    <div class="grid-scroll" id="result-table"></div><div class="pagination" id="result-pages"></div>`;
+  renderResultRows();
+}
+function renderResultRows() {
+  if (!$('result-table')) return;
+  const result=currentTab().result;
+  const columns=sqlColumns[result.table], rows=visibleRows();
+  const pages=Math.max(1,Math.ceil(rows.length/pageSize));
+  state.page=Math.min(pages,Math.max(1,state.page));
+  const offset=(state.page-1)*pageSize;
+  const shown=rows.slice(offset,offset+pageSize);
+  $('result-table').innerHTML=shown.length ? `<table aria-label="查询结果表"><thead><tr><th class="row-index">#</th>
+      ${columns.map(([key,label])=>`<th scope="col" class="${numericColumn(key)}" ${state.sort?.key===key?`aria-sort="${state.sort.dir===1?'ascending':'descending'}"`:''}><button type="button" data-action="sort:${key}">${label} ${icon('sort','sm')}</button></th>`).join('')}</tr></thead>
+      <tbody>${shown.map(({row,index},position)=>`<tr class="${state.selected===index?'row-selected':''}" data-row="${index}" tabindex="0" aria-label="查看第 ${offset+position+1} 行详情">
+      <td class="row-index">${offset+position+1}</td>${columns.map(([key])=>`<td class="${numericColumn(key)} ${key==='customer_name'||key==='item_name'||key==='status'?'':'mono'}">${key==='status'?badgeStatus(row[key]):typeof row[key]==='number'&&key==='total_amount'?row[key].toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):esc(row[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+    : result.rows.length ? empty('没有匹配的记录','更换筛选词后再试。','filter')
+      : empty('查询返回 0 行','可以修改查询条件后重新运行。','grid');
+  $('result-pages').innerHTML=`<span>${shown.length?offset+1:0}–${offset+shown.length} / ${rows.length} 行</span>
+    <div class="page-controls">${iconButton('prev','left','上一页',state.page<=1?'disabled':'')}<span class="mono">${state.page} / ${pages}</span>${iconButton('next','right','下一页',state.page>=pages?'disabled':'')}</div>`;
+}
+const numericColumn = (key)=>['total_amount','available'].includes(key)?'numeric':'';
+function historyTable(rows, showModule) {
+  return rows.length ? `<table aria-label="操作历史"><thead><tr><th>时间</th>${showModule?'<th>模块</th>':''}<th>操作</th><th>目标</th><th>结果</th><th>耗时</th></tr></thead>
+    <tbody>${rows.map((row)=>`<tr data-history="${state.history.indexOf(row)}" tabindex="0"><td class="mono muted">${esc(row.time)}</td>${showModule?`<td>${tag(row.module,'info')}</td>`:''}
+    <td>${esc(row.title)}</td><td class="mono">${esc(row.target)}</td><td>${badgeStatus(row.status)}</td><td class="mono">${row.elapsed} ms</td></tr>`).join('')}</tbody></table>` : empty('暂无记录','调整筛选条件后再试。','clock');
+}
+function apiPage() {
+  const api=state.api;
+  const json=JSON.stringify({service:'orders', status:'healthy', region:api.region || 'default', dependencies:{database:'up', queue:'up'}, checked_at:'2026-11-21T06:59:42Z'},null,2);
+  const latency=api.pending?tag('请求中','info'):api.sent?`${tag('200 OK','good')} <span class="mono quiet">124 ms</span>`:'';
+  return `<section class="page">
+    <div class="context"><div class="context-top"><h1>订单服务 · 健康检查</h1><div class="context-actions">${tag('测试环境','info')}${inspectorButton()}</div></div>
+    <div class="context-sub">${icon('api','sm')}<span>订单服务</span><span> / </span><span class="mono">/v1/orders/health</span></div></div>
+    <div class="toolbar"><select class="select" id="api-method" aria-label="HTTP 方法" ${api.pending?'disabled':''}>${['GET','POST','PUT','PATCH','DELETE','HEAD'].map((m)=>`<option ${m===api.method?'selected':''}>${m}</option>`).join('')}</select>
+      <input class="api-url" id="api-url" aria-label="请求 URL" value="${esc(api.url)}" ${api.pending?'disabled':''}>
+      ${button('send-api',api.pending?'发送中…':'发送请求','play',api.pending?'primary disabled':'primary')}</div>
+    <div class="surface-grid">
+      <section><div class="surface-title"><strong>请求</strong><span class="quiet">变量环境 · 测试</span></div>
+        <div class="surface-tabs" role="tablist" aria-label="请求内容">${[['params','参数'],['headers','请求头'],['body','请求体']].map(([id,label])=>`<button type="button" class="subtab" role="tab" aria-selected="${api.tab===id}" data-action="api-tab:${id}">${label}</button>`).join('')}</div>
+        <div class="form-body">${api.tab==='body' ? `<label class="field">JSON<textarea id="api-body" spellcheck="false">${esc(api.body)}</textarea></label>`
+          : `<table class="keyvalues"><thead><tr><th>键</th><th>值</th></tr></thead><tbody><tr><td class="mono">${api.tab==='params'?'region':'Authorization'}</td><td><input id="${api.tab==='params'?'api-region':'api-token'}" aria-label="${api.tab==='params'?'region':'Authorization'}" value="${esc(api.tab==='params'?api.region:api.token)}"></td></tr>
+          ${api.tab==='headers'?'<tr><td class="mono">Accept</td><td class="mono">application/json</td></tr>':''}</tbody></table>`}</div>
+      </section>
+      <section><div class="surface-title"><strong>响应</strong><span>${latency}</span></div>
+        ${api.pending?empty('正在模拟请求','响应就绪后将在这里显示。','clock'):api.sent?`<div class="response-body"><pre class="response-json">${json.split('\n').map(colorSQL).join('\n')}</pre></div>`:empty('等待发送请求','可先检查请求参数和环境变量。','api')}</section>
+    </div>
+  </section>`;
+}
+function sshPage() {
+  return `<section class="page"><div class="context"><div class="context-top"><h1>worker-staging-01</h1><div class="context-actions">${tag('测试环境','info')}${inspectorButton()}</div></div>
+    <div class="context-sub">${icon('server','sm')}<span class="mono">ops@worker.example:22</span><span>·</span><span>经 bastion-staging</span></div></div>
+    <div class="toolbar">${state.ssh.online?tag('模拟会话已连接','good'):tag('会话已断开')}${button('ssh-toggle',state.ssh.online?'断开会话':'重新连接','network')}${button('clear-terminal','清屏','terminal')}</div>
+    <div class="terminal" id="terminal" aria-label="模拟终端输出" aria-live="polite">${state.ssh.lines.map((line)=>`<div class="${line.tone||''}">${esc(line.value)}</div>`).join('')}</div>
+    <form class="terminal-entry" id="terminal-form"><label for="ssh-command" class="prompt">ops@worker:~$</label><input id="ssh-command" spellcheck="false" autocomplete="off" aria-label="模拟终端命令" placeholder="输入 help" ${state.ssh.online?'':'disabled'}>
+      <button type="submit" class="btn" ${state.ssh.online?'':'disabled'}>执行</button></form></section>`;
+}
+function auditPage() {
+  return `<section class="page"><div class="context"><div class="context-top"><h1>操作审计</h1><div class="context-actions">${inspectorButton()}</div></div>
+    <div class="context-sub">${icon('shield','sm')}<span>查询、请求和终端会话的操作记录</span></div></div>
+    <div class="toolbar audit-tools"><label class="search">${icon('search','sm')}<input id="audit-search" aria-label="搜索操作记录" placeholder="搜索操作或目标…" value="${esc(state.audit.search)}"></label>
+    <label for="audit-module" class="muted">模块</label><select class="select" id="audit-module">${['全部','SQL','API','SSH'].map((name)=>`<option ${state.audit.module===name?'selected':''}>${name}</option>`).join('')}</select></div>
+    <div class="audit-content" id="audit-content">${historyTable(auditRows(),true)}</div></section>`;
+}
+function auditRows() {
+  const q=state.audit.search.trim().toLowerCase();
+  return state.history.filter((row)=>(state.audit.module==='全部'||state.audit.module===row.module)
+    && (!q||[row.title,row.target,row.status].join(' ').toLowerCase().includes(q)));
+}
+function traceRows() {
+  const q=state.trace.search.trim().toLowerCase();
+  return state.history.filter((row)=>row.module==='SQL' && row.elapsed>=state.trace.threshold
+    && (!q||[row.title,row.target].join(' ').toLowerCase().includes(q)));
+}
+function tracePage() {
+  return `<section class="page"><div class="context"><div class="context-top"><h1>SQL 追踪</h1><div class="context-actions">${inspectorButton()}</div></div>
+    <div class="context-sub">${icon('clock','sm')}<span>本地查询记录</span></div></div>
+    <div class="toolbar audit-tools"><label class="search">${icon('search','sm')}<input id="trace-search" aria-label="搜索本地查询" placeholder="搜索脚本或执行目标…" value="${esc(state.trace.search)}"></label>
+      <label for="trace-threshold" class="muted">耗时</label><select class="select" id="trace-threshold">${[[0,'全部'],[100,'≥ 100 ms'],[500,'≥ 500 ms'],[1000,'≥ 1 s']].map(([value,label])=>`<option value="${value}" ${state.trace.threshold===value?'selected':''}>${label}</option>`).join('')}</select></div>
+    <div class="audit-content" id="trace-content">${historyTable(traceRows(),false)}</div></section>`;
+}
+const assetKind = {sql:'数据库',api:'API 集合',ssh:'SSH 主机'};
+const envLabel = {prod:'生产环境',test:'测试环境'};
+function assetRows() {
+  const {search,kind,env}=state.inventory, q=search.trim().toLowerCase();
+  const rows=assets.filter((a)=>(kind==='all'||kind===a.kind) && (env==='all'||env===a.env)
+    && [a.name,a.host,a.driver,a.db].join(' ').toLowerCase().includes(q));
+  return rows.length ? `<table aria-label="资产列表"><thead><tr><th>名称</th><th>类型</th><th>环境</th><th>主机</th><th>权限</th><th>操作</th></tr></thead>
+    <tbody>${rows.map((a)=>`<tr class="${state.assetSelection===a.id?'row-selected':''}"><td>${esc(a.name)}</td><td>${esc(a.driver)}</td><td>${tag(envLabel[a.env],a.env==='prod'?'prod':'info')}</td>
+      <td class="mono">${esc(a.host)}:${esc(a.port)}</td><td>${a.readOnly?tag('只读'):'—'}</td>
+      <td class="asset-actions">${button('asset-detail:'+a.id,'详情','')} ${a.kind==='sql'?button('bind-asset:'+a.id,'打开查询',''):button('asset:'+a.id,'打开工作区','')}</td></tr>`).join('')}</tbody></table>`
+    : empty('没有匹配的资产','调整筛选后再试。','folder');
+}
+function assetsPage() {
+  const {search,kind,env}=state.inventory;
+  return `<section class="page"><div class="context"><div class="context-top"><h1>资产管理</h1><div class="context-actions">${inspectorButton()}</div></div>
+    <div class="context-sub">${icon('folder','sm')}<span>数据库连接、API 集合与 SSH 主机</span></div></div>
+    <div class="toolbar audit-tools"><label class="search">${icon('search','sm')}<input id="inventory-search" aria-label="搜索资产" placeholder="搜索名称、地址或驱动…" value="${esc(search)}"></label>
+      <label for="inventory-kind" class="muted">类型</label><select id="inventory-kind" class="select">${Object.entries({all:'全部类型',...assetKind}).map(([value,label])=>`<option value="${value}" ${kind===value?'selected':''}>${label}</option>`).join('')}</select>
+      <label for="inventory-env" class="muted">环境</label><select id="inventory-env" class="select">${Object.entries({all:'全部环境',...envLabel}).map(([value,label])=>`<option value="${value}" ${env===value?'selected':''}>${label}</option>`).join('')}</select>
+      <div class="end">${button('add-asset','新建连接','plus','primary')}</div></div>
+    <div class="audit-content" id="inventory-content">${assetRows()}</div></section>`;
+}
+function inspectSection(title,glyph,body) {
+  return `<section class="inspect-section"><h3 class="section-title">${icon(glyph,'sm')}${title}</h3>${body}</section>`;
+}
+function timeline(steps) {
+  const total=steps.reduce((sum,[,val])=>sum+val,0)||1;
+  return `<ol class="timeline">${steps.map(([label, val])=>`<li><span class="dot"></span><span>${label}</span><code>${val} ms</code><div class="bar"><i style="width:${Math.max(6,val/total*100)}%"></i></div></li>`).join('')}</ol>`;
+}
+function renderInspector() {
+  let title, body;
+  if (state.module==='sql' && state.object) {
+    title='对象详情';
+    const {asset:id,name}=state.object, asset=assetFor(id);
+    const columns=({'sales.orders':sqlColumns.orders,'inventory.stock':sqlColumns.inventory})[name];
+    body=inspectSection('对象属性','grid',propertyList([['名称',esc(name)],['类别','表'],['浏览来源',esc(asset.name)],['数据库',esc(asset.db)]]));
+    if (columns) body+=inspectSection('列','file',propertyList(columns.map(([key,label])=>[key,esc(label)])));
+  } else if (state.module==='sql') {
+    title='执行详情';
+    const tab=currentTab();
+    if (!tab) {
+      body=empty('暂无打开的脚本','打开脚本后查看连接和执行详情。','db');
+    } else {
+      const asset=assetFor(tab.asset), result=tab.result;
+      const mode=result?.mode;
+      const [status,kind]={done:['成功','good'],running:['运行中','info'],canceling:['正在取消','prod'],error:['失败','danger'],canceled:['已取消','prod']}[mode]??['未运行','neutral'];
+      const selected=result?.rows?.[state.selected];
+      body=`<section class="inspect-section"><div class="summary-card"><div class="card-head"><strong>最近一次查询</strong>${tag(status,kind)}</div>
+        <div class="metrics"><div class="metric"><small>返回行数</small><strong>${mode==='done'?result.rows.length:'—'}</strong></div>
+        <div class="metric"><small>总耗时</small><strong>${mode==='done'?result.elapsed:'—'}</strong>${mode==='done'?'<span class="unit">ms</span>':''}</div></div></div></section>`;
+      if (selected) {
+        body+=inspectSection('记录详情','grid',propertyList(sqlColumns[result.table].map(([key,label])=>[label,key==='status'?badgeStatus(selected[key]):esc(selected[key])])));
+      }
+      body+=inspectSection('连接属性','db',propertyList([
+        ['连接名称',`<span class="mono">${esc(asset.name)}</span>`],['驱动',esc(asset.driver)],
+        ['数据库',`<span class="mono">${esc(asset.db)}</span>`],['权限',asset.readOnly?tag('只读'):tag('读写','prod')],['查询超时','30 s'],['结果预览上限','10,000 行']
+      ]));
+      if (mode==='done') {
+        const prepare=Math.max(1,Math.round(result.elapsed*.08)), execute=Math.round(result.elapsed*.6);
+        body+=inspectSection('执行阶段','clock',timeline([['会话准备',prepare],['服务端执行',execute],['读取结果',result.elapsed-prepare-execute]]));
+      }
+      if (asset.env==='prod') body+=`<div class="note">此会话绑定生产连接。运行前可核对连接、数据库和权限。</div>`;
+    }
+  } else if (state.module==='api') {
+    title='网络详情';
+    body=inspectSection('环境变量','api',propertyList([['环境',tag('测试','info')],['base_url','https://gateway.example'],['read_token',tag('已脱敏')]]));
+    if (state.api.sent && !state.api.pending) body+=inspectSection('请求耗时 · 124 ms','clock',timeline([['DNS',12],['TCP',16],['TLS',25],['首字节',54],['响应传输',17]]));
+    body+=inspectSection('连接属性','network',propertyList([['协议','HTTP/2'],['TLS','1.3'],['代理','直连']]));
+  } else if (state.module==='ssh') {
+    title='会话详情';
+    body=inspectSection('连接属性','server',propertyList([['状态',state.ssh.online?tag('已连接','good'):tag('已断开')],['用户','ops'],['远端主机','worker.example'],['堡垒机','bastion-staging'],['审计',tag('已开启','good')]]));
+    body+=inspectSection('文件浏览','folder',propertyList([['目录','/home/ops'],['logs/','目录'],['health.txt','286 B'],['deploy-notes.md','1.2 KB']]));
+  } else if (state.module==='assets') {
+    title='资产详情';
+    const asset=assets.find((entry)=>entry.id===state.assetSelection);
+    body=asset?inspectSection('连接属性','folder',propertyList([
+      ['名称',esc(asset.name)],['环境',tag(envLabel[asset.env],asset.env==='prod'?'prod':'info')],['类别',esc(assetKind[asset.kind])],
+      ['驱动',esc(asset.driver)],['主机',esc(asset.host)],['端口',esc(asset.port)],['权限',asset.readOnly?tag('只读'):'—']
+    ])):empty('选择资产','点击列表中的「详情」查看连接属性。','folder');
+  } else {
+    title=state.module==='trace'?'追踪概览':'审计概览';
+    const rows=state.module==='trace'?traceRows():auditRows();
+    body=inspectSection('当前筛选','filter',propertyList([['匹配记录',String(rows.length)],['状态成功',String(rows.filter((r)=>r.status==='成功').length)],['异常或取消',String(rows.filter((r)=>r.status!=='成功').length)]]));
+    body+=`<div class="note">选择表格中的一条记录即可查看操作详情。</div>`;
+  }
+  $('inspector').innerHTML=`<div class="inspector-title"><h2>${title}</h2>${iconButton('inspector','close','隐藏详情')}</div><div class="inspector-scroll">${body}</div>`;
+}
+function renderStatus() {
+  const tab=currentTab();
+  const hasConnection=state.module==='sql' && tab || state.module==='ssh' && state.ssh.online || state.module==='api';
+  const connection={sql:tab?.asset?assetFor(tab.asset).name:'无活动脚本', ssh:state.ssh.online?'worker-staging-01':'会话已断开', api:'测试环境', audit:'本地审计',trace:'本地查询记录',assets:'本地资产'}[state.module];
+  $('statusbar').innerHTML=`<span>${hasConnection?'<i class="dot"></i>':''}${esc(connection)}</span>
+    <span class="status-hide">${state.running?(state.running.canceling?'正在取消查询':'查询执行中'):'原型 · 本地模拟'}</span>
+    <span class="end">${icon('panel','sm')}${esc(state.renderMode)} 预览</span><span class="mono">UTF-8</span>`;
+}
+function renderAuditRows() {
+  if ($('audit-content')) $('audit-content').innerHTML=historyTable(auditRows(),true);
+  renderInspector();
+}
+function renderTraceRows() {
+  $('trace-content').innerHTML=historyTable(traceRows(),false);
+  renderInspector();
+}
+function renderAssetRows() {
+  $('inventory-content').innerHTML=assetRows();
+}
+const defaultResultView = () => ({resultTab:'grid',filter:'',page:1,selected:null,sort:null});
+const resetResultsView = () => Object.assign(state,defaultResultView());
+function useTab(id) {
+  const previous=currentTab();
+  if (previous) {
+    const {resultTab,filter,page,selected,sort}=state;
+    previous.view={resultTab,filter,page,selected,sort};
+  }
+  state.module='sql'; state.active=id; state.sidebar=false;
+  state.object=null;
+  Object.assign(state,currentTab()?.view??defaultResultView());
+  renderShell();
+}
+function openScript(index) {
+  const script=localScripts[index];
+  if (!script) return;
+  const found=state.tabs.find((tab)=>tab.name===script.name);
+  if (found) useTab(found.id);
+  else addTab(script);
+}
+function addTab(script) {
+  const id=state.nextTab++;
+  const asset=state.browse||currentTab()?.asset||assets[0].id;
+  const item=script??{name:`新建查询 ${id-2}.sql`,text:sampleQuery(asset),asset};
+  state.tabs.push({...item,id,result:null});
+  useTab(id);
+  $('query')?.focus();
+}
+function sampleQuery(id) {
+  if (id==='orders-prod') return orderQuery;
+  if (id==='inventory-staging') return inventoryQuery;
+  return '-- 输入只读查询\n';
+}
+function openAsset(id) {
+  const asset=assetFor(id);
+  if (asset.kind!=='sql') {
+    state.module=asset.kind; state.sidebar=false; renderShell();
+    return;
+  }
+  state.browse=state.browse===id?null:id;
+  state.object=null;
+  if (state.module!=='sql') {
+    state.module='sql';
+    state.browse=id;
+    renderShell();
+    return;
+  }
+  renderTree();
+  renderInspector();
+}
+function closeTab(id) {
+  state.tabs=state.tabs.filter((tab)=>tab.id!==id);
+  if (state.active===id) useTab(state.tabs.at(-1)?.id);
+  else renderShell();
+}
+function addHistory(module, title, target, status, elapsed, count) {
+  state.history.unshift({time:timeNow(), target, status, elapsed, count, title, module});
+}
+function startQuery() {
+  const tab=currentTab(), editor=$('query');
+  if (!tab || !editor) return;
+  if (state.running) { toast('已有查询在运行，请先等待或停止。'); return; }
+  const selection=editor.value.slice(editor.selectionStart,editor.selectionEnd).trim();
+  const source=(selection || editor.value).replace(/^(\s*--[^\n]*(\n|$))+/,'').trim();
+  if (!source) { toast('请输入 SQL 后再运行。'); return; }
+  const mark={tab:tab.id,asset:tab.asset,start:performance.now(),timer:null,canceling:false,closeAfter:false};
+  tab.result={mode:'running', time:timeNow(), rows:[]};
+  state.running=mark;
+  resetResultsView(); renderShell();
+  mark.timer=setTimeout(()=>{
+    if (state.running!==mark) return;
+    const elapsed=Math.round(performance.now()-mark.start);
+    const name=source.match(/\bFROM\s+(sales\.orders|inventory\.stock)\b/i)?.[1]?.toLowerCase();
+    let message='';
+    if (!/^\s*SELECT\b/i.test(source) || /\b(UPDATE|DELETE|DROP|INSERT|TRUNCATE|ALTER)\s+(?:INTO\s+|TABLE\s+|FROM\s+)?\w/i.test(source.replace(/'[^']*'|--[^\n]*/g,''))) {
+      message='演示连接只接受 SELECT 查询。请检查所选语句。';
+    } else if (!name || !catalogs[mark.asset]?.includes(name)) {
+      message='当前执行目标中没有匹配的演示数据表。请检查目标和 FROM 后的表名。';
+    }
+    if (message) {
+      tab.result={mode:'error', elapsed, rows:[], message, time:timeNow()};
+      addHistory('SQL',tab.name,assetFor(mark.asset).name,'失败',elapsed,0);
+      if (state.active===tab.id) state.resultTab='messages';
+      else tab.view={...(tab.view??defaultResultView()),resultTab:'messages'};
+    } else {
+      const table=name==='sales.orders'?'orders':'inventory';
+      const dataset=table==='orders'?orderRows:inventoryRows;
+      const limit=Number(source.match(/\bLIMIT\s+(\d+)\b/i)?.[1]??dataset.length);
+      const rows=dataset.slice(0,limit);
+      tab.result={mode:'done',elapsed,rows,table,time:timeNow()};
+      addHistory('SQL',tab.name,assetFor(mark.asset).name,'成功',elapsed,rows.length);
+    }
+    state.running=null;
+    renderShell();
+  },700);
+}
+function cancelQuery(closeAfter=false) {
+  const running=state.running;
+  if (!running) return;
+  if (closeAfter) running.closeAfter=true;
+  if (running.canceling) return;
+  clearTimeout(running.timer);
+  const tab=state.tabs.find((entry)=>entry.id===running.tab);
+  if (!tab) return;
+  running.canceling=true;
+  tab.result={...tab.result,mode:'canceling',message:'等待本次查询结束。'};
+  renderShell();
+  setTimeout(()=>{
+    const elapsed=Math.round(performance.now()-running.start);
+    tab.result={mode:'canceled',rows:[],elapsed,time:timeNow(),message:'执行已取消，可以修改 SQL 后重新运行。'};
+    addHistory('SQL',tab.name,assetFor(running.asset).name,'已取消',elapsed,0);
+    state.running=null;
+    if (running.closeAfter) closeTab(tab.id);
+    else renderShell();
+  },280);
+}
+function formatQuery() {
+  const tab=currentTab(), editor=$('query');
+  if (!tab || !editor) return;
+  tab.text=editor.value.split('\n').map((line)=>line.trimEnd().replace(sqlToken,(match,comment,string,keyword)=>keyword?keyword.toUpperCase():match)).join('\n').trim()+'\n';
+  editor.value=tab.text; paintCode(); toast('已整理 SQL 关键字和行尾空白。');
+}
+function exportCSV() {
+  const result=currentTab()?.result;
+  if (result?.mode!=='done') return;
+  const columns=sqlColumns[result.table], rows=visibleRows();
+  const csv=(value)=>'"'+String(value).replaceAll('"','""')+'"';
+  const content='\uFEFF'+[columns.map(([key])=>csv(key)).join(','), ...rows.map(({row})=>columns.map(([key])=>csv(row[key])).join(','))].join('\r\n');
+  const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url; link.download=currentTab().name.replace(/\.sql$/,'')+'.csv'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast(`已导出 ${rows.length} 行。`);
+}
+function sendAPI() {
+  const api=state.api;
+  if (api.pending) return;
+  if (!api.url.trim()) { toast('请填写请求 URL。'); return; }
+  api.pending=true; renderShell();
+  setTimeout(()=>{
+    api.pending=false; api.sent=true;
+    addHistory('API',`${api.method} ${api.url}`,'gateway-test','成功',124,1);
+    renderShell();
+  },330);
+}
+function runCommand(command) {
+  const cmd=command.trim();
+  if (!cmd || !state.ssh.online) return;
+  if (cmd==='clear') { state.ssh.lines=[]; renderShell(); $('ssh-command')?.focus(); return; }
+  const replies={help:'help  whoami  pwd  ls  uptime  clear', whoami:'ops', pwd:'/home/ops', ls:'deploy-notes.md  health.txt  logs/', uptime:'14:59:42 up 12 days, 4:33, 1 user, load average: 0.12, 0.08, 0.05'};
+  state.ssh.lines.push({value:'ops@worker:~$ '+cmd,tone:'prompt'},{value:replies[cmd]??'此演示会话支持 help 列出的命令。'});
+  renderShell(); $('ssh-command')?.focus();
+}
+function openDialog(title, body, footer, form='') {
+  const dialog=$('modal');
+  dialog.setAttribute('aria-label',title);
+  dialog.innerHTML=`<div class="modal-head"><h2>${title}</h2>${iconButton('close-dialog','close','关闭窗口')}</div>
+    ${form?`<form id="${form}">`:''}<div class="modal-body">${body}</div><div class="modal-footer">${footer}</div>${form?'</form>':''}`;
+  if (!dialog.open) dialog.showModal();
+}
+function newConnection() {
+  const input=(name,label,value='',options='')=>`<label class="field">${label}<input name="${name}" value="${value}" ${options}></label>`;
+  openDialog('新建数据库连接',`<div class="form-grid">
+    ${input('name','连接名称','', 'required maxlength="35" placeholder="例如 orders-readonly"')}
+    <label class="field">环境<select name="env"><option value="test">测试环境</option><option value="prod">生产环境</option></select></label>
+    <label class="field">驱动<select name="driver"><option>PostgreSQL</option></select></label>
+    ${input('db','数据库','orders','required maxlength="40"')}
+    ${input('host','主机','','required maxlength="55" placeholder="例如 orders.db.example"')}
+    ${input('port','端口','5432','required inputmode="numeric" pattern="[0-9]{1,5}"')}
+    <label class="field full">凭据引用<select name="auth"><option>示例只读凭据</option></select></label>
+    </div><label class="option"><input type="checkbox" checked disabled>启用只读连接</label>
+    <p class="hint">原型使用演示资产，连接信息保留在当前页面。</p>`,
+    `<span class="feedback" id="connection-feedback" role="status"></span>${button('test-connection','测试连接','network')}${button('close-dialog','取消','')}<button type="submit" class="btn primary">保存连接</button>`,'connection-form');
+}
+function settingsDialog() {
+  openDialog('外观与运行设置',`<div class="form-grid">
+    <label class="field">主题<select id="theme"><option value="dark">深色</option><option value="light">浅色</option></select></label>
+    <label class="field">渲染模式标识<select id="renderer"><option>GDI</option><option>Direct2D</option></select></label>
+    </div><label class="option"><input id="show-inspector" type="checkbox" ${state.inspector?'checked':''}>显示右侧详情面板</label>`,
+    button('close-dialog','完成','check','primary'));
+  $('theme').value=document.documentElement.dataset.theme;
+  $('renderer').value=state.renderMode;
+}
+function showHistory(index) {
+  const row=state.history[index];
+  if (!row) return;
+  openDialog('操作详情', propertyList([['时间',esc(row.time)],['模块',esc(row.module)],['操作',esc(row.title)],
+    ['目标',esc(row.target)],['结果',badgeStatus(row.status)],['耗时',row.elapsed+' ms'],['记录数',String(row.count)]]), button('close-dialog','关闭','','primary'));
+}
+function selectRow(index) {
+  state.object=null;
+  state.selected=state.selected===index?null:index;
+  renderTree();
+  if (!state.inspector && state.selected!==null) {
+    state.inspector=true; renderShell();
+  } else {
+    renderResultRows(); renderInspector();
+  }
+}
+document.addEventListener('click',(event)=>{
+  const control=event.target.closest('[data-action]');
+  if (!control) {
+    const row=event.target.closest('[data-row]');
+    const history=event.target.closest('[data-history]');
+    if (row) selectRow(Number(row.dataset.row));
+    if (history) showHistory(Number(history.dataset.history));
+    return;
+  }
+  if (control.disabled) return;
+  const [name,value,detail]=control.dataset.action.split(':');
+  switch (name) {
+    case 'module': state.module=value; state.sidebar=false; renderShell(); break;
+    case 'asset': openAsset(value); break;
+    case 'object':
+      state.browse=value; state.object={asset:value,name:detail}; state.sidebar=false; state.inspector=true;
+      renderShell(); break;
+    case 'asset-detail':
+      state.assetSelection=value; state.inspector=true; renderShell(); break;
+    case 'bind-asset': {
+      const asset=assetFor(value);
+      state.browse=asset.id;
+      addTab({name:asset.name+'.sql',text:sampleQuery(asset.id),asset:asset.id});
+      break;
+    }
+    case 'script': openScript(Number(value)); break;
+    case 'new-tab': addTab(); break;
+    case 'tab': useTab(Number(value)); break;
+    case 'close-tab': {
+      const id=Number(value);
+      if (state.running?.tab!==id) closeTab(id);
+      else openDialog('关闭运行中的查询', '<p>关闭标签之前需要取消这次查询。</p>',
+        button('close-dialog','保留标签','')+button('confirm-close:'+id,'取消查询并关闭','stop','primary'));
+      break;
+    }
+    case 'confirm-close':
+      $('modal').close();
+      if (state.running?.tab===Number(value)) cancelQuery(true);
+      else closeTab(Number(value));
+      break;
+    case 'find': state.sidebar=true; $('app').classList.add('sidebar-open'); $('asset-search').focus(); break;
+    case 'inspector':
+      if (state.module==='sql' && state.object && !control.closest('#inspector')) {
+        state.object=null; state.inspector=true;
+      } else state.inspector=!state.inspector;
+      renderShell();
+      break;
+    case 'settings': settingsDialog(); break;
+    case 'add-asset': newConnection(); break;
+    case 'close-dialog': $('modal').close(); break;
+    case 'test-connection': {
+      if ($('connection-form').reportValidity()) $('connection-feedback').textContent='模拟连接成功';
+      break;
+    }
+    case 'run': startQuery(); break;
+    case 'stop': cancelQuery(); break;
+    case 'format': formatQuery(); break;
+    case 'export': exportCSV(); break;
+    case 'result': state.resultTab=value; renderPage(); break;
+    case 'sort': state.sort={key:value,dir:state.sort?.key===value?-state.sort.dir:1}; state.page=1; renderResultRows(); break;
+    case 'prev': state.page--; renderResultRows(); break;
+    case 'next': state.page++; renderResultRows(); break;
+    case 'api-tab': state.api.tab=value; renderPage(); break;
+    case 'send-api': sendAPI(); break;
+    case 'clear-terminal': state.ssh.lines=[]; renderPage(); break;
+    case 'ssh-toggle': {
+      state.ssh.online=!state.ssh.online;
+      const title=state.ssh.online?'模拟会话已重新连接。':'会话已断开。';
+      state.ssh.lines.push({value:title,tone:'muted'});
+      addHistory('SSH',title,'worker-staging-01','成功',75,1);
+      renderShell();
+      break;
+    }
+  }
+});
+document.addEventListener('input',(event)=>{
+  const {id,value}=event.target;
+  switch (id) {
+    case 'asset-search': state.assetFilter=value; renderTree(); break;
+    case 'query': currentTab().text=value; paintCode(); break;
+    case 'result-filter': state.filter=value; state.page=1; renderResultRows(); break;
+    case 'api-url': state.api.url=value; break;
+    case 'api-body': state.api.body=value; break;
+    case 'api-region': state.api.region=value; break;
+    case 'api-token': state.api.token=value; break;
+    case 'audit-search': state.audit.search=value; renderAuditRows(); break;
+    case 'trace-search': state.trace.search=value; renderTraceRows(); break;
+    case 'inventory-search': state.inventory.search=value; renderAssetRows(); break;
+  }
+});
+document.addEventListener('change',(event)=>{
+  const {id,value,checked}=event.target;
+  switch (id) {
+    case 'db-link': currentTab().asset=value; currentTab().result=null; state.object=null; resetResultsView(); renderShell(); break;
+    case 'api-method': state.api.method=value; break;
+    case 'audit-module': state.audit.module=value; renderAuditRows(); break;
+    case 'trace-threshold': state.trace.threshold=Number(value); renderTraceRows(); break;
+    case 'inventory-kind': state.inventory.kind=value; renderAssetRows(); break;
+    case 'inventory-env': state.inventory.env=value; renderAssetRows(); break;
+    case 'theme': document.documentElement.dataset.theme=value; break;
+    case 'renderer': state.renderMode=value; renderStatus(); break;
+    case 'show-inspector': state.inspector=checked; renderShell(); break;
+  }
+});
+document.addEventListener('submit',(event)=>{
+  event.preventDefault();
+  if (event.target.id==='terminal-form') runCommand($('ssh-command').value);
+  if (event.target.id==='connection-form') {
+    const form=new FormData(event.target);
+    const name=String(form.get('name')).trim(), host=String(form.get('host')).trim();
+    const port=Number(form.get('port'));
+    if (!name||!host||port<1||port>65535) { $('connection-feedback').textContent='请填写名称、主机和有效端口'; return; }
+    if (assets.some((asset)=>asset.name.toLowerCase()===name.toLowerCase())) { $('connection-feedback').textContent='连接名称已存在'; return; }
+    assets.push({id:'local-'+Date.now(),name,host,port:String(port),env:form.get('env'),driver:form.get('driver'),db:String(form.get('db')).trim(),kind:'sql',readOnly:true});
+    state.assetFilter=''; $('asset-search').value='';
+    $('modal').close(); renderTree(); renderPage(); toast('已添加演示连接。');
+  }
+});
+document.addEventListener('keydown',(event)=>{
+  if ($('modal').open) return;
+  const key=event.key;
+  if ((event.ctrlKey||event.metaKey)&&key.toLowerCase()==='k') {
+    event.preventDefault(); state.sidebar=true; $('app').classList.add('sidebar-open'); $('asset-search').focus();
+  }
+  if (key==='Escape' && state.sidebar) { state.sidebar=false; $('app').classList.remove('sidebar-open'); }
+  if ((key==='F5'||((event.ctrlKey||event.metaKey)&&key==='Enter')) && state.module==='sql') { event.preventDefault(); startQuery(); }
+  if (key==='Tab' && event.ctrlKey && state.module==='sql' && state.tabs.length) {
+    event.preventDefault();
+    const index=state.tabs.findIndex((tab)=>tab.id===state.active);
+    useTab(state.tabs[(index+(event.shiftKey?-1:1)+state.tabs.length)%state.tabs.length].id);
+  }
+  if (event.target.id==='query') requestAnimationFrame(()=>{if ($('query')===event.target) paintCode();});
+  if (event.target.matches('[role="separator"]') && (key==='ArrowUp'||key==='ArrowDown')) {
+    event.preventDefault(); resizeResults($('sql-layout').getBoundingClientRect().bottom-event.target.getBoundingClientRect().bottom+(key==='ArrowUp'?20:-20));
+  }
+  if (key==='Enter' || key===' ') {
+    if (event.target.matches('[data-row]')) { event.preventDefault(); selectRow(Number(event.target.dataset.row)); }
+    if (event.target.matches('[data-history]')) { event.preventDefault(); showHistory(Number(event.target.dataset.history)); }
+  }
+});
+document.addEventListener('pointerup',(event)=>{ if (event.target.id==='query') paintCode(); });
+document.addEventListener('scroll',(event)=>{ if (event.target.id==='query') syncScroll(); },true);
+function resizeResults(height) {
+  const layout=$('sql-layout');
+  if (!layout) return;
+  state.resultHeight=Math.max(150,Math.min(height,layout.clientHeight-146));
+  layout.style.setProperty('--results-height',state.resultHeight+'px');
+}
+document.addEventListener('pointerdown',(event)=>{
+  const splitter=event.target.closest('.splitter');
+  if (!splitter) return;
+  event.preventDefault();
+  splitter.setPointerCapture(event.pointerId);
+  const move=(e)=>resizeResults($('sql-layout')?.getBoundingClientRect().bottom-e.clientY);
+  const finish=()=>{
+    splitter.removeEventListener('pointermove',move);
+    splitter.removeEventListener('lostpointercapture',finish);
+  };
+  splitter.addEventListener('pointermove',move);
+  splitter.addEventListener('lostpointercapture',finish);
+});
+window.addEventListener('resize',()=>{
+  if (state.resultHeight && $('sql-layout')) resizeResults(state.resultHeight);
+  updateDetailInset();
+});
+renderShell();
+</script>
+</body>
+</html>

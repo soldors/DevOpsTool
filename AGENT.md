@@ -1,0 +1,49 @@
+# OpsTool Agent 开发指南
+
+OpsTool 是面向 Windows 的运维桌面工具。现有原生底座使用 Go、GDI 自绘和 Scintilla。正式版首期实现 PostgreSQL 只读查询工作流，按「窗口与共享组件 → 连接资产 → SQL 会话与执行 → 结果与交付」推进。
+
+## 先读哪些文件
+
+| 文件 | 用途 |
+| --- | --- |
+| [双 agent 长任务](tasks/long-run/README.md) | 两条各 20 轮的开发线路、可复制提示词、协作契约和结果报告 |
+| [十轮交付里程碑](tasks/README.md) | 初始任务单、交付依赖与验收台账 |
+| [交接入口](docs/README.md) | 原型预览方法和交付索引 |
+| [开发文档](docs/development.md) | 版本范围、会话和执行契约、验收编号 |
+| [界面规范](docs/ui-design-spec.md) | 布局、字号、字体、图标、颜色、键盘和 DPI |
+| [HTML 原型](docs/opstool-prototype.html) | 浅色 SQL 两栏和其他模块的可点击演示 |
+| [项目 README](README.md) | 现有 Demo、冒烟命令、x86/x64 和 Win7 构建 |
+
+## 原生代码入口
+
+| 位置 | 现有职责 |
+| --- | --- |
+| [cmd/opstool/main_windows.go](cmd/opstool/main_windows.go) | 启动参数、渲染入口及自检 |
+| [cmd/opstool/native_windows.go](cmd/opstool/native_windows.go) | GDI 模式的窗口、控件、编辑器挂载和快捷键 |
+| [cmd/opstool/chrome_windows.go](cmd/opstool/chrome_windows.go) | 自绘标题栏、控件、命中测试和弹窗 |
+| [cmd/opstool/workbench_windows.go](cmd/opstool/workbench_windows.go) | 工作台的布局和绘制 |
+| [internal/editor](internal/editor) 与 [internal/winruntime](internal/winruntime) | Scintilla 桥接和内嵌 DLL 加载 |
+
+HTML 的查询和网络交互使用模拟数据。开发原生功能时，先用模拟适配器验证界面状态，再用真实测试库完成相应验收。Win7、Win10、Win11 共用默认 GDI 路径，新功能逐版验收。后台任务携带会话和执行 ID 回到 UI 线程更新，窗口销毁或会话换代时丢弃过期事件。
+
+## DevTools 参考路径
+
+参考目录为 `D:\Codes\DevTools\db_ops_studio_ui`，以下路径相对于该目录。旁边的 `db_ops_studio` 可用来对照旧实现。当前项目的交付范围、UI 和验收以本项目文档为准，参考目录缺席时也可以据此独立开发。
+
+| 开发事项 | 参考源码 | 可借鉴的做法 |
+| --- | --- | --- |
+| B · 连接资产 | `internal/config/profile.go`、`internal/config/dsn.go`、`internal/config/secretstore.go` | 区分连接配置、DSN 生成与凭据存储。评审错误脱敏和配置默认值 |
+| B · PostgreSQL 对象树 | `internal/modules/sql_query/postgres.go`、`internal/modules/sql_query/schema_paging.go` | 数据库与 schema 枚举、标识符引用、对象按需分页 |
+| C · SQL 语句和执行生命周期 | `internal/modules/sql_query/script_exec.go`、`internal/modules/sql_query/query_timeout.go` | 引号与注释中的语句边界、上下文取消和超时、迟到结果处理。按本项目的单任务与只读契约实现 |
+| D · 结果、导出与历史 | `internal/modules/sql_query/executor.go`、`internal/modules/sql_query/history.go`、`internal/exportio/exportio.go` | 记录列类型、限制预览行数、归属执行目标、临时文件写入及取消清理 |
+| A · 主题 | `internal/ui/theme/palette.go`、`internal/ui/theme/size.go` | 统一维护颜色语义和尺寸数据。具体值取本项目界面规范 |
+
+参考项目使用 Gio 和 gvcode。OpsTool 的界面及编辑器继续沿用现有 GDI 和 Scintilla。采用参考代码前，核对许可证、依赖和 Windows 兼容性，并按本项目的接口及状态模型接入。应用构建和运行从本项目自身获取依赖与资源。
+
+## 实现与验收
+
+- SQL 页区分对象树浏览位置与标签执行目标。环境、实例、库和权限与执行入口相邻。查询开始时冻结目标，运行和取消期间锁定该标签的连接选择器。
+- 只读权限由账号和数据库会话共同落实。结果、消息、光标与筛选在各标签独立保存。CSV 导出使用已有结果快照。
+- 界面从 96 DPI 逻辑尺寸进行一次缩放。验证弹窗遮盖 Scintilla 子窗口、焦点回到发起控件、紧凑窗口仍可使用运行和停止入口。
+- 涉及原生交互时，先执行 `go run ./cmd/opstool -smoke -render gdi`。构建入口为 `.\scripts\build.ps1`。Win7 包按项目 README 使用对应的 SDK 和 `-Win7` 参数。
+- 交接时注明完成的工作项与验收编号，以及实际测试的操作系统、架构、DPI 和渲染模式。分别记录编译、冒烟测试与实机结果。

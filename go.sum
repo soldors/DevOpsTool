@@ -1,0 +1,4 @@
+github.com/twgh/xcgui v1.4.3 h1:JWCRbCfSbyOIJnUvm3w9Af9VCjo7dN3QmWIZOD8vP2g=
+github.com/twgh/xcgui v1.4.3/go.mod h1:bjaLKS7TrQEmHUm990PSK7e20ntkdLs3jBanwT4GR10=
+golang.org/x/sys v0.41.0 h1:Ivj+2Cp/ylzLiEU89QhWblYnOE9zerudt9Ftecq2C6k=
+golang.org/x/sys v0.41.0/go.mod h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks=
