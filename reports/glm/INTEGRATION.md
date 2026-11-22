@@ -133,3 +133,57 @@ ssh=connecting→connected→closed。终态唯一且幂等（Dispatcher 按 ID 
 - 夹具入口：`internal/adapters/fxtest`（NewSSHServer/OpenTrustStore/ConfirmServer），回环专用。
 - 已知限制（按轮次处理）：HTTP 重定向跨目标凭据防护（G26）、事件体积上限（G28）、
   SSH 指纹绑定请求代次（G34）、SFTP 目录代次（G39）。
+
+## 4. G22–G32 增量（API 线路）
+
+### 新字段与函数（全部向后兼容）
+```go
+// apicfg（G23/G24）
+type Variable struct { Key string; Value string; Secret bool; CredentialRef core.CredentialRef }
+type FrozenRequest struct { /* …原有字段… */ FrozenAt time.Time }
+func FreezeRequestSecrets(r Request, env *Environment, values map[string]string) (FrozenRequest, error)
+func SecretVariableRefs(env *Environment) []SecretRef        // {EnvID, Key, CredentialRef}
+func ValidateFrozen(f FrozenRequest) *core.Error             // 替换后校验
+func (s *Store) Reload() error                               // G22
+func (s *Store) PendingLegacySecrets() []LegacySecret        // G23 迁移清单
+func (s *Store) MigrateLegacySecrets(storeSecret func(ref core.CredentialRef, key, value string) error) (int, error)
+
+// httpsvc（G25–G29）
+// Send 行为变化：接入 ValidateFrozen 与出站凭据策略；
+// 多值头使用 Add（同键多次）；重定向策略冻结。
+type Response struct { /* …原有… */
+    HeadersTruncated bool
+    StageDNS, StageConnect, StageTLS, StageFirstByte time.Duration
+    StagesCollected uint32 }   // 位标志 Stage{DNS,Connect,TLS,FirstByte}Bit
+
+// audit（G31）
+func RecordForHTTP(ev core.Event, requestURL string, started time.Time) (Record, bool)
+func SanitizeHTTPURL(raw string) string
+```
+
+### 受保护发送示例（G32 门禁链路）
+```go
+// 1. 凭据（受保护存储）→ 2. 引用保存 → 3. 重启 → 4. 解析冻结 → 5. 发送 → 6. 审计
+secrets, _ := creds.Resolve(ctx, "cred-gate-1")           // {"username","password"}
+refs := apicfg.SecretVariableRefs(&env)                   // 受保护变量引用
+values := map[string]string{}
+for _, ref := range refs { s, _ := creds.Resolve(ctx, ref.CredentialRef); values[ref.Key] = s["value"] }
+frozen, err := apicfg.FreezeRequestSecrets(req, &env, values)
+if err := apicfg.ValidateFrozen(frozen); err != nil { /* 拦截 */ }
+id, resp, err := httpSvc.Send(ctx, frozen, secrets, 0)    // secrets 供认证头
+// 终态事件 → audit.RecordForHTTP(ev, req.URL, started) → auditSvc.RecordOnce(rec)
+```
+
+### 冻结语义（G24/G26）
+- 待持久化模板（Request/Environment）≠ 冻结元数据（FrozenRequest）≠ 出站秘密（Send 的 secrets 参数）；发送后改模板不影响已发任务。
+- 重定向：携带认证/正文/查询参数 → 不自动跟随（3xx 原样返回）；匿名无查询可跟随但 HTTPS→HTTP 降级阻断；最多 5 跳。
+- 凭据仅允许 HTTPS 出站；127.0.0.1/localhost/::1 回环豁免（本地联调）。
+
+### 旧配置如何继续运行（G23 迁移说明）
+1. v1 文件含明文受保护变量 → `Open` 成功，值被隔离（读取不回填，`PendingLegacySecrets` 可列出）。
+2. UI/服务端执行一次迁移：`MigrateLegacySecrets(func(ref, key, value) error { return creds.Put(ref, credentials.KindPassword, map[string]string{"password": value}) })`。
+   失败时文件保持原样可重试；成功后写 v2 信封（变量只带 `CredentialRef`）。
+3. 保存时拒绝明文受保护变量（错误信息引导先迁移）。v0（无 version）文件自动迁移到当前版本。
+
+### 门禁覆盖（G32 组合用例，apicfg/gate_test.go）
+保存引用 → 重启 → 校验（未知变量拦截）→ 冻结（受保护值经伪凭据解析）→ 发送（回环 http+Bearer）→ 取消 → 审计（脱敏：无密码/授权头/查询参数）→ 旧 v1 配置迁移后继续运行。
