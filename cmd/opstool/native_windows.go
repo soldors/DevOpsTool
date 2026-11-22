@@ -28,7 +28,6 @@ const (
 	wmProbe      = 0x8001 // WM_APP + 1（保留自检路径）
 	wmProbeDone  = 0x8002
 	wmUserEvent  = 0x8003 // 模拟服务事件回投
-	titleHeight  = 48     // 自绘标题栏高度；顶栏 52 逻辑像素在下方 work area
 	postCount    = 3000
 	wmDpiChanged = 0x02E0 // WM_DPICHANGED
 )
@@ -259,6 +258,7 @@ func (d *nativeWindow) create() error {
 	cursor, _, _ := loadCursor.Call(0, wapi.IDC_ARROW)
 	class := wapi.WNDCLASSEX{
 		CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
+		Style:         wapi.CS_DBLCLKS,
 		LpfnWndProc:   syscall.NewCallback(nativeWindowProc),
 		HInstance:     d.instance,
 		HCursor:       cursor,
@@ -269,32 +269,10 @@ func (d *nativeWindow) create() error {
 	if classAtom == 0 {
 		return fmt.Errorf("注册 Win32 主窗口失败")
 	}
-	p := d.px
-	area := monitorInfo(0).RcWork
-	screenW := int32(wapi.GetSystemMetrics(wapi.SM_CXSCREEN))
-	screenH := int32(wapi.GetSystemMetrics(wapi.SM_CYSCREEN))
-	if rw := int32(area.Right - area.Left); rw > 0 && rw < screenW {
-		screenW = rw
-	}
-	if rh := int32(area.Bottom - area.Top); rh > 0 && rh < screenH {
-		screenH = rh
-	}
-	maxW := screenW - p(16)
-	maxH := screenH - p(40)
-	// 部分 150% 远程/缩放桌面下 DPI 感知度量与实际帧缓冲不一致，额外物理封顶保证可见。
-	if maxW > 1700 {
-		maxW = 1700
-	}
-	if maxH > 1000 {
-		maxH = 1000
-	}
-	width, height := p(1280), p(800)
-	if lw, lh, ok := parseSize(d.startSize); ok {
-		width, height = p(lw), p(lh)
-	}
-	style := workbenchWindowStyle()
-	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, "OpsTool", style,
-		area.Left+p(8), area.Top+p(8), min(width, maxW), min(height, maxH), 0, 0, d.instance, 0)
+	area := monitorInfo(wapi.GetForegroundWindow()).RcWork
+	bounds := d.initialWindowRect(area)
+	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, "OpsTool", workbenchWindowStyle(),
+		bounds.Left, bounds.Top, bounds.Right-bounds.Left, bounds.Bottom-bounds.Top, 0, 0, d.instance, 0)
 	if d.hwnd == 0 {
 		return fmt.Errorf("创建 Win32 主窗口失败")
 	}
@@ -308,6 +286,20 @@ func (d *nativeWindow) create() error {
 	d.ready = true
 	d.relayout()
 	return nil
+}
+
+func (d *nativeWindow) initialWindowRect(area wapi.RECT) wapi.RECT {
+	p := d.px
+	areaWidth, areaHeight := area.Right-area.Left, area.Bottom-area.Top
+	// Preserve the physical size cap used on high-DPI and remote desktops.
+	maxWidth := max(1, min(1700, areaWidth-p(16)))
+	maxHeight := max(1, min(1000, areaHeight-p(40)))
+	width, height := p(1280), p(800)
+	if logicalWidth, logicalHeight, ok := parseSize(d.startSize); ok {
+		width, height = p(logicalWidth), p(logicalHeight)
+	}
+	width, height = min(width, maxWidth), min(height, maxHeight)
+	return box(area.Left+(areaWidth-width)/2, area.Top+(areaHeight-height)/2, width, height)
 }
 
 // workbenchWindowStyle 返回主窗样式；必须包含 WS_CLIPCHILDREN，保证自绘
@@ -578,6 +570,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 1
 	case wmNCHitTest:
 		return d.hitTest(hwnd, lParam)
+	case wmNCLButtonDblClk:
+		if wParam == hitCaption {
+			d.toggleMaximized()
+			return 0
+		}
 	case wapi.WM_SIZE:
 		if wParam != wapi.SIZE_MINIMIZED {
 			d.maximized = wParam == wapi.SIZE_MAXIMIZED

@@ -460,11 +460,7 @@ func (d *nativeWindow) dispatch(a action) {
 		case "min":
 			wapi.ShowWindow(d.hwnd, xcc.SW_MINIMIZE)
 		case "max":
-			if d.maximized {
-				wapi.ShowWindow(d.hwnd, xcc.SW_RESTORE)
-			} else {
-				wapi.ShowWindow(d.hwnd, xcc.SW_SHOWMAXIMIZED)
-			}
+			d.toggleMaximized()
 		case "close":
 			wapi.PostMessageW(d.hwnd, wmClose, 0, 0)
 		}

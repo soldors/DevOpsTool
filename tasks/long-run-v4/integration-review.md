@@ -43,4 +43,10 @@ SQL 已补录 [模拟 120 DPI](../../reports/codex/v4/shots/after-sql-dpi120.png
 
 在 Windows 11 录制原生客户区，另以 GDI 像素测试校验 96、120、144、192 DPI 下的文件夹轮廓与控件边界。 [常规顶栏](../../reports/codex/v4/topbar/light-96.png) · [150% 模拟紧凑顶栏](../../reports/codex/v4/topbar/compact-144.png) · [125% 模拟深色顶栏](../../reports/codex/v4/topbar/dark-120.png)
 
-最新候选包在 `dist/long-run-v4-topbar/`，Win7 候选位于该目录的 `win7/`。
+顶栏图标修复的候选包在 `dist/long-run-v4-topbar/`。
+
+## 窗口交互与启动位置
+
+品牌区和顶栏空白处交给 Windows 标题栏命中测试。导航、主题、设置及三个窗口按钮继续使用绘制时的同一组可点击矩形。双击切换最大化及还原，启动尺寸按前台显示器的工作区限制后居中。
+
+在 Windows 11 用实际鼠标输入通过最大化、还原和拖动验证。默认启动窗口在 2560×1528 工作区内的起点为 (430, 264)，尺寸为 1700×1000，四周留白对称。本次候选包位于 `dist/long-run-v4-window/`，Win7 候选位于其中的 `win7/`。

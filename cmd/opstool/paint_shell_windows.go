@@ -10,7 +10,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-// paintTopBar 绘制 52 逻辑像素顶栏。
+// paintTopBar 绘制顶栏。
 func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	bar := l.topBar
@@ -23,16 +23,13 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.brand, c.Text, "OpsTool")
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)
-	navRight := themeButton.Left - px(10)
-	x := iconR.Right + px(112)
-	spacePerModule := (navRight - x - px(8)) / int32(len(moduleOrder))
 	navH := bar.Bottom - bar.Top
-	for _, m := range moduleOrder {
-		w := min(px(moduleNavWidth(m)), spacePerModule)
+	for i, r := range d.topBarModules(bar, themeButton.Left) {
+		w := r.Right - r.Left
 		if w <= 0 {
 			break
 		}
-		r := box(x, bar.Top, w, navH)
+		m := moduleOrder[i]
 		active := m == d.app.module
 		if active {
 			p.fillRect(dc, box(r.Left, bar.Top, r.Right-r.Left, bar.Bottom-bar.Top), c.Panel)
@@ -59,7 +56,6 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 			p.textLeft(dc, box(r.Left+px(30), r.Top, w-px(34), navH), p.table, txtColor, label)
 		}
 		d.hits.addFocus(r, act("module", "", int(m)), m.label())
-		x = r.Right
 	}
 
 	for i, item := range [...]struct{ kind, label string }{
@@ -91,6 +87,19 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	}
 	iconSettings(dc, p, centeredSquare(settingsButton, px(18)), c.Muted)
 	d.hits.addFocus(settingsButton, act("settings", "", 0), "设置")
+}
+
+func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(moduleOrder)]wapi.RECT {
+	px := d.px
+	left := bar.Left + px(14) + px(20) + px(112)
+	available := max(0, controlsLeft-left-px(10)-px(8))
+	slotWidth := available / int32(len(moduleOrder))
+	var tabs [len(moduleOrder)]wapi.RECT
+	for index, m := range moduleOrder {
+		tabs[index] = box(left, bar.Top, min(px(moduleNavWidth(m)), slotWidth), bar.Bottom-bar.Top)
+		left = tabs[index].Right
+	}
+	return tabs
 }
 
 func (d *nativeWindow) topBarControls(bar wapi.RECT) (theme, settings wapi.RECT, captions [3]wapi.RECT) {

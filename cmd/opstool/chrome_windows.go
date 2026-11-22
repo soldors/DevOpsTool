@@ -17,6 +17,7 @@ const (
 	wmNCHitTest       = 0x0084
 	wmNCPaint         = 0x0085
 	wmNCActivate      = 0x0086
+	wmNCLButtonDblClk = 0x00A3
 	wmGetMinMaxInfo   = 0x0024
 	wmEraseBackground = 0x0014
 	wmDrawItem        = 0x002b
@@ -31,6 +32,9 @@ const (
 	dtNoPrefix    = 0x0800
 	dtEndEllipsis = 0x8000
 	dtWordBreak   = 0x0010
+
+	hitClient  = 1
+	hitCaption = 2
 )
 
 var (
@@ -282,9 +286,16 @@ func (d *nativeWindow) setWindowLimits(hwnd, lParam uintptr) {
 }
 
 func (d *nativeWindow) hitTest(hwnd, lParam uintptr) uintptr {
+	var rect wapi.RECT
+	origin := wapi.POINT{}
+	if !wapi.GetClientRect(hwnd, &rect) || !wapi.ClientToScreen(hwnd, &origin) {
+		return hitClient
+	}
+	return d.hitTestClient(rect, msgX(lParam)-origin.X, msgY(lParam)-origin.Y)
+}
+
+func (d *nativeWindow) hitTestClient(rect wapi.RECT, x, y int32) uintptr {
 	const (
-		client     = 1
-		captionBar = 2
 		left       = 10
 		right      = 11
 		top        = 12
@@ -294,9 +305,9 @@ func (d *nativeWindow) hitTest(hwnd, lParam uintptr) uintptr {
 		bottomLeft = 16
 		bottomR    = 17
 	)
-	var rect wapi.RECT
-	wapi.GetWindowRect(hwnd, &rect)
-	x, y := int32(int16(lParam)), int32(int16(lParam>>16))
+	if !inside(rect, x, y) {
+		return hitClient
+	}
 	if !d.maximized {
 		border := d.px(6)
 		l, r, t, b := x < rect.Left+border, x >= rect.Right-border, y < rect.Top+border, y >= rect.Bottom-border
@@ -319,7 +330,35 @@ func (d *nativeWindow) hitTest(hwnd, lParam uintptr) uintptr {
 			return right
 		}
 	}
-	return client
+
+	bar := rect
+	bar.Bottom = min(bar.Bottom, bar.Top+d.px(topBarHeight))
+	if !inside(bar, x, y) {
+		return hitClient
+	}
+	theme, settings, captions := d.topBarControls(bar)
+	if inside(theme, x, y) || inside(settings, x, y) {
+		return hitClient
+	}
+	for _, button := range captions {
+		if inside(button, x, y) {
+			return hitClient
+		}
+	}
+	for _, tab := range d.topBarModules(bar, theme.Left) {
+		if inside(tab, x, y) {
+			return hitClient
+		}
+	}
+	return hitCaption
+}
+
+func (d *nativeWindow) toggleMaximized() {
+	show := xcc.SW_SHOWMAXIMIZED
+	if d.maximized {
+		show = xcc.SW_RESTORE
+	}
+	wapi.ShowWindow(d.hwnd, show)
 }
 
 func messagePointer[T any](value uintptr) *T {

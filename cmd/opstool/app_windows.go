@@ -26,7 +26,7 @@ const (
 	moduleAssets
 )
 
-var moduleOrder = []module{moduleSQL, moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets}
+var moduleOrder = [...]module{moduleSQL, moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets}
 
 func (m module) label() string {
 	switch m {
