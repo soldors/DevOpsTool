@@ -1,0 +1,30 @@
+Round,Status,Commit,EvidenceG231,PASS,(ckpt),checks/G231-mapping.md (5-package commit/pending mapping)
+G232,PASS,(ckpt),shots final-*/light+dark matrix vs v5/night history; diffs resolved in N02/N08 fixes
+G233,PASS,(ckpt),N02 anchors (ctx 0, sidebar 210/180, row 96/84/64, toolbar 48) re-asserted by TestN02/N10 suites; removed controls listed in N02 FINAL
+G234,PASS,(ckpt),TestN10G244CompactFocusStability + N02/N04 compact suites: compact entries and status icons intact
+G235,PASS,(ckpt),shots final-*-dark.png (5) + N08 dark error states; cross-page visual checkpoint committed
+G236,PASS,(ckpt),TestN10G236APIClosedLoop: collection->env->edit->auth->send->cancel full loop
+G237,PASS,(ckpt),TestN10G237ResponseDetailProvenance: phases/TLS metadata only, truncation consistent, no secret
+G238,PASS,(ckpt),TestN10G238LongURLNarrowFocusReach: long URL at 1440/1000/800 send/save reachable
+G239,PASS,(ckpt),N04 shots api-{ok,err,timeout,404}.png + mock gates; real-mode = -live gate (live-gate-ssh.png)
+G240,PASS,(ckpt),apicfg v2 migration tests ok (internal/core/apicfg); cross-line list = G259
+G241,PASS,(ckpt),TestN10G241SSHWalkthrough: host/session/terminal/disconnect/reconnect attribution
+G242,PASS,(ckpt),TestN10G242FingerprintStatesFinal: confirm/changed/cancel three states
+G243,PASS,(ckpt),TestN10G243SFTPWalkthroughFinal: dir nav (CN), up, cancel, download recovery; demo nav reloads mockDirEntries (documented)
+G244,PASS,(ckpt),TestN10G244CompactFocusStability: 800x600 terminal+SFTP focus stable
+G245,PASS,(ckpt),mock vs loopback (fxtest 4 ok) vs -live gate distinction in checks/G231-mapping.md
+G246,PASS,(ckpt),N02 G126 + N04 G161-G162 rerun suites still green (full go test)
+G247,PASS,(ckpt),N04 G163/G164/G187/G128 audit/asset suites still green
+G248,PASS,(ckpt),N02 G133/G134 + N04 G164/G165 asset suites still green
+G249,PASS,(ckpt),TestN10G249AssetPickWiringStatus: hits ready, dispatch still unwired (Codex), auto-detects on merge
+G250,PASS,(ckpt),TestN10G250NoRedundantExplanations: only source label remains, no deleted-text regression
+G251,PASS,(ckpt),keyboardprobe forcedpi 120/144 + dark PASS (6 modules blank=0)
+G252,PASS,(ckpt),go test ./... 16 ok; smoke/paintprobe/dark-paintprobe PASS
+G253,PASS,(ckpt),TestN10G253BusinessStateAssertions: business assertions retained across 4 night test files
+G254,PASS,(ckpt),TestN10G254OwnershipAndActions: GLM files present, shared constants unchanged (64/48/34/6/8)
+G255,PASS,(ckpt),checks/G231-mapping.md (G255 evidence index by scenario)
+G256,PASS,(ckpt),checks/G231-mapping.md (G256 git scope: 5 product files + tests + reports; internal/go.mod untouched)
+G257,PASS,(ckpt),CGO=0 x64/x86 builds OK (dist/opstool-x64.exe, -x86.exe, gitignored); machine-level verification boundary recorded
+G258,PASS,(ckpt),checks/G231-mapping.md (G258 ledger G111-G260)
+G259,PASS,(ckpt),checks/G231-mapping.md (G259 Codex checklist final, PARTIAL x2)
+G260,PASS,(final),FINAL/INTEGRATION/PROGRESS + 14 shots; N10-end tag
