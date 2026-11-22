@@ -29,7 +29,7 @@ func logicalRect(d *nativeWindow, r wapi.RECT) (int, int, int, int) {
 
 func approx(got, want int) bool { return int(got) >= want-2 && int(got) <= want+2 }
 
-// TestG81TopAndStatusBars 顶栏 52 / 状态栏 28（三档尺寸一致）。
+// TestG81TopAndStatusBars 顶栏 46 / 状态栏 28（三档尺寸一致）。
 func TestG81TopAndStatusBars(t *testing.T) {
 	d := makeAnchorWindow()
 	for _, sz := range [][2]int{{1440, 900}, {1024, 768}, {1000, 720}} {
@@ -37,8 +37,8 @@ func TestG81TopAndStatusBars(t *testing.T) {
 		l := d.computeLayout(rect)
 		w := int(d.unpx(l.topBar.Right - l.topBar.Left))
 		h := int(d.unpx(l.topBar.Bottom - l.topBar.Top))
-		if w != sz[0] || !approx(h, 52) {
-			t.Errorf("%dx%d 顶栏 %dx%d，期望宽 %d 高 52", sz[0], sz[1], w, h, sz[0])
+		if w != sz[0] || !approx(h, 46) {
+			t.Errorf("%dx%d 顶栏 %dx%d，期望宽 %d 高 46", sz[0], sz[1], w, h, sz[0])
 		}
 		sw := int(d.unpx(l.statusBar.Right - l.statusBar.Left))
 		sh := int(d.unpx(l.statusBar.Bottom - l.statusBar.Top))
@@ -74,9 +74,9 @@ func TestG81ModuleWorkArea(t *testing.T) {
 		l := d.computeLayout(rect)
 		w := int(d.unpx(l.workArea.Right - l.workArea.Left))
 		h := int(d.unpx(l.workArea.Bottom - l.workArea.Top))
-		// 1440×900 客户区（逻辑）下工作区高 = 900-52-28 = 820。
-		if w != 1440 || !approx(h, 820) {
-			t.Errorf("模块 %s 工作区 %dx%d，期望 1440×820", m.label(), w, h)
+		// 1440×900 客户区（逻辑）下工作区高 = 900-46-28 = 826。
+		if w != 1440 || !approx(h, 826) {
+			t.Errorf("模块 %s 工作区 %dx%d，期望 1440×826", m.label(), w, h)
 		}
 		// 页头（目标条）64 逻辑像素——paint 代码冻结值（moduleContext 返回 Top+64）。
 		if !approx(int(d.unpx(d.px(64))), 64) {
@@ -146,8 +146,8 @@ func TestG81TableRowAndToolbarAnchors(t *testing.T) {
 	if toolbarHeight != 48 {
 		t.Errorf("工具栏高 %d，期望 48", toolbarHeight)
 	}
-	if topBarHeight != 52 || statusBarHeight != 28 {
-		t.Errorf("顶栏/状态栏 %d/%d，期望 52/28", topBarHeight, statusBarHeight)
+	if topBarHeight != 46 || statusBarHeight != 28 {
+		t.Errorf("顶栏/状态栏 %d/%d，期望 46/28", topBarHeight, statusBarHeight)
 	}
 	if radiusControl != 6 || radiusPanel != 8 {
 		t.Errorf("圆角 %d/%d，期望 6/8", radiusControl, radiusPanel)

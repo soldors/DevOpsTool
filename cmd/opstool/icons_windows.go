@@ -8,6 +8,8 @@ package main
 
 import (
 	"math"
+	"runtime"
+	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -40,8 +42,8 @@ func newIcon(p nativePainter, r wapi.RECT) iconScale {
 }
 
 // x/y 把 24 网格坐标换算到像素。
-func (i iconScale) x(g float64) int32 { return i.r.Left + int32(g/24*float64(i.size)) }
-func (i iconScale) y(g float64) int32 { return i.r.Top + int32(g/24*float64(i.size)) }
+func (i iconScale) x(g float64) int32 { return i.r.Left + int32(math.Round(g/24*float64(i.size))) }
+func (i iconScale) y(g float64) int32 { return i.r.Top + int32(math.Round(g/24*float64(i.size))) }
 
 // pen 返回随尺寸缩放的描边数（1.75/24 * size，四舍五入，至少 1）。
 func (i iconScale) pen() int32 {
@@ -52,27 +54,55 @@ func (i iconScale) pen() int32 {
 	return w
 }
 
-// line scales both the coordinates and the stroke using the same icon grid.
-func (i iconScale) line(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {
+func (i iconScale) selectPen(dc uintptr, p nativePainter, color uint32) uintptr {
 	width := i.pen()
-	if width == 1 || p.iconPens == nil {
-		p.stroke(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color)
-		return
-	}
-	key := iconPenKey{width, color}
-	pen := p.iconPens[key]
-	if pen == 0 {
-		pen, _, _ = gdiCreatePen.Call(0, uintptr(width), colorRef(color))
+	var pen uintptr
+	if width > 1 && p.iconPens != nil {
+		key := iconPenKey{width, color}
+		pen = p.iconPens[key]
 		if pen == 0 {
-			p.stroke(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color)
-			return
+			pen, _, _ = gdiCreatePen.Call(0, uintptr(width), colorRef(color))
+			if pen != 0 {
+				p.iconPens[key] = pen
+			}
 		}
-		p.iconPens[key] = pen
 	}
-	prev, _, _ := selectObject.Call(dc, pen)
+	if pen == 0 {
+		previous, _, _ := selectObject.Call(dc, p.pen)
+		setPenColor.Call(dc, colorRef(color))
+		return previous
+	}
+	previous, _, _ := selectObject.Call(dc, pen)
+	return previous
+}
+
+type iconPoint struct{ x, y float64 }
+
+func (i iconScale) path(dc uintptr, p nativePainter, color uint32, outline ...iconPoint) {
+	points := make([]wapi.POINT, len(outline))
+	for n, point := range outline {
+		points[n] = wapi.POINT{X: i.x(point.x), Y: i.y(point.y)}
+	}
+	previous := i.selectPen(dc, p, color)
+	gdiPolyline.Call(dc, uintptr(unsafe.Pointer(&points[0])), uintptr(len(points)))
+	runtime.KeepAlive(points)
+	selectObject.Call(dc, previous)
+}
+
+func (i iconScale) line(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {
+	prev := i.selectPen(dc, p, color)
 	moveTo.Call(dc, uintptr(i.x(x1)), uintptr(i.y(y1)), 0)
 	lineTo.Call(dc, uintptr(i.x(x2)), uintptr(i.y(y2)))
 	selectObject.Call(dc, prev)
+}
+
+func (i iconScale) ellipse(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {
+	previous := i.selectPen(dc, p, color)
+	hollow, _, _ := getStockObject.Call(5)
+	brush, _, _ := selectObject.Call(dc, hollow)
+	gdiEllipse.Call(dc, uintptr(i.x(x1)), uintptr(i.y(y1)), uintptr(i.x(x2)+1), uintptr(i.y(y2)+1))
+	selectObject.Call(dc, brush)
+	selectObject.Call(dc, previous)
 }
 
 // rect 画缩放后的矩形边框（网格坐标）。
@@ -85,36 +115,40 @@ func (i iconScale) rect(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, col
 // iconSettings：齿轮（八齿环 + 中心孔），区别于旧的小圆点。
 func iconSettings(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
-	cx, cy := 12.0, 12.0
-	// 外齿：8 段短径线。
-	outer, inner := 10.0, 7.0
+	var outline [33]iconPoint
 	for k := 0; k < 8; k++ {
-		ang := float64(k) * 3.14159265 / 4
-		x1 := cx + outer*cosf(ang)
-		y1 := cy + outer*sinf(ang)
-		x2 := cx + inner*cosf(ang)
-		y2 := cy + inner*sinf(ang)
-		i.line(dc, p, x1, y1, x2, y2, color)
+		angle := float64(k) * math.Pi / 4
+		for j, radius := range [...]float64{8, 10, 10, 8} {
+			a := angle + float64(2*j-3)*math.Pi/40
+			outline[k*4+j] = iconPoint{12 + radius*math.Cos(a), 12 + radius*math.Sin(a)}
+		}
 	}
-	// 环。
-	i.rect(dc, p, 7, 7, 17, 17, color)
-	// 中心孔。
-	p.roundFrame(dc, wapi.RECT{Left: i.x(10), Top: i.y(10), Right: i.x(14), Bottom: i.y(14)}, int32(2.0/24*float64(i.size)), color, i.pen())
+	outline[32] = outline[0]
+	i.path(dc, p, color, outline[:]...)
+	i.ellipse(dc, p, 9, 9, 15, 15, color)
+}
+
+func iconTheme(dc uintptr, p nativePainter, r wapi.RECT, dark bool, color uint32) {
+	i := newIcon(p, r)
+	if dark {
+		// Closed crescent contour, with the concave side facing the upper right.
+		i.path(dc, p, color, iconPoint{12, 3}, iconPoint{8, 5}, iconPoint{5, 8}, iconPoint{4, 12}, iconPoint{5, 16}, iconPoint{8, 19}, iconPoint{12, 20}, iconPoint{16, 19}, iconPoint{19, 16}, iconPoint{20, 12}, iconPoint{16, 14}, iconPoint{13, 13}, iconPoint{10, 10}, iconPoint{10, 6}, iconPoint{12, 3})
+		return
+	}
+	i.ellipse(dc, p, 8, 8, 16, 16, color)
+	for k := 0; k < 8; k++ {
+		a := float64(k) * math.Pi / 4
+		x, y := math.Cos(a), math.Sin(a)
+		i.line(dc, p, 12+7*x, 12+7*y, 12+10*x, 12+10*y, color)
+	}
 }
 
 // iconDatabase：堆叠圆柱。
 func iconDatabase(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
-	// 顶盖椭圆（用两条弧近似：矩形顶部圆角 + 上缘）。
-	p.roundFrame(dc, wapi.RECT{Left: i.x(5), Top: i.y(4), Right: i.x(19), Bottom: i.y(9)}, int32(3.0/24*float64(i.size)), color, i.pen())
-	// 两条“层”分隔线。
-	i.line(dc, p, 5, 12, 19, 12, color)
-	i.line(dc, p, 5, 16, 19, 16, color)
-	// 左右侧壁。
-	i.line(dc, p, 5, 6, 5, 19, color)
-	i.line(dc, p, 19, 6, 19, 19, color)
-	// 底弧。
-	i.line(dc, p, 5, 19, 19, 19, color)
+	i.ellipse(dc, p, 5, 3, 19, 9, color)
+	i.path(dc, p, color, iconPoint{5, 6}, iconPoint{5, 17}, iconPoint{7, 19}, iconPoint{12, 20}, iconPoint{17, 19}, iconPoint{19, 17}, iconPoint{19, 6})
+	i.path(dc, p, color, iconPoint{5, 12}, iconPoint{8, 14}, iconPoint{12, 15}, iconPoint{16, 14}, iconPoint{19, 12})
 }
 
 // iconTable：表格（外框 + 表头横线 + 中竖线）。
@@ -178,7 +212,3 @@ func iconDetail(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i.rect(dc, p, 4, 5, 20, 19, color)
 	i.line(dc, p, 14, 5, 14, 19, color)
 }
-
-// 三角函数包装（避免额外导入 math 到多处）。
-func cosf(a float64) float64 { return math.Cos(a) }
-func sinf(a float64) float64 { return math.Sin(a) }

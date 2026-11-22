@@ -15,6 +15,7 @@ import (
 var (
 	gdiRoundRect         = gdi32.NewProc("RoundRect")
 	gdiPolygon           = gdi32.NewProc("Polygon")
+	gdiPolyline          = gdi32.NewProc("Polyline")
 	gdiEllipse           = gdi32.NewProc("Ellipse")
 	gdiCreatePen         = gdi32.NewProc("CreatePen")
 	gdiCreateSolidBr     = gdi32.NewProc("CreateSolidBrush")

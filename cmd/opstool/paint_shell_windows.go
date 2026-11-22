@@ -1,6 +1,6 @@
 package main
 
-// D02/D03/D20 · 外壳绘制：顶栏（产品名、模块导航、快速查找、设置）、底部状态栏、
+// D02/D03/D20 · 外壳绘制：顶栏（产品名、模块导航、主题、设置）、底部状态栏、
 // 以及非 SQL 模块的外框。全部尺寸来自 theme_windows.go 的布局常量。
 
 import (
@@ -22,17 +22,10 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	drawBrandGlyph(dc, p, iconR, c.Accent, c.PrimaryText)
 	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.brand, c.Text, "OpsTool")
 
-	rightEdge := bar.Right - px(12)
-	capW := px(43) // 参考图窗口按钮 43 逻辑宽
-	settings := box(rightEdge-3*capW-px(38), bar.Top+px(12), px(28), px(28))
-	findWidth := px(140)
-	if l.width < 1180 {
-		findWidth = px(28)
-	}
-	find := box(settings.Left-findWidth-px(10), bar.Top+px(12), findWidth, px(28))
-	badge := box(find.Left-px(84), bar.Top+px(14), px(74), px(24))
+	themeButton, settingsButton, captions := d.topBarControls(bar)
+	navRight := themeButton.Left - px(10)
 	x := iconR.Right + px(112)
-	spacePerModule := (badge.Left - x - px(8)) / int32(len(moduleOrder))
+	spacePerModule := (navRight - x - px(8)) / int32(len(moduleOrder))
 	navH := bar.Bottom - bar.Top
 	for _, m := range moduleOrder {
 		w := min(px(moduleNavWidth(m)), spacePerModule)
@@ -43,7 +36,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		active := m == d.app.module
 		if active {
 			p.fillRect(dc, box(r.Left, bar.Top, r.Right-r.Left, bar.Bottom-bar.Top), c.Panel)
-			p.hLine(dc, r.Left+px(9), bar.Bottom-px(2), r.Right-r.Left-px(18), c.Accent)
+			p.hLine(dc, r.Left+min(px(9), w/4), bar.Bottom-px(2), w-2*min(px(9), w/4), c.Accent)
 		}
 		txtColor := c.Muted
 		if active {
@@ -52,61 +45,70 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		if d.hoverIn(r) {
 			p.fillRect(dc, r, c.Hover)
 			if active {
-				p.hLine(dc, r.Left+px(9), bar.Bottom-px(2), r.Right-r.Left-px(18), c.Accent)
+				p.hLine(dc, r.Left+min(px(9), w/4), bar.Bottom-px(2), w-2*min(px(9), w/4), c.Accent)
 			}
 		}
 		if w >= px(27) {
-			drawModuleGlyph(dc, p, box(r.Left+px(6), r.Top+(navH-px(16))/2, px(16), px(16)), m, txtColor)
+			drawModuleGlyph(dc, p, box(r.Left+px(6), r.Top+(navH-px(18))/2, px(18), px(18)), m, txtColor)
 		}
 		label := m.label()
-		if w < px(moduleNavWidth(m)) {
+		if w-px(34) < textWidth(dc, p.table, label) {
 			label = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}[m]
 		}
 		if w >= px(48) {
-			p.textLeft(dc, box(r.Left+px(26), r.Top, w-px(30), navH), p.table, txtColor, label)
+			p.textLeft(dc, box(r.Left+px(30), r.Top, w-px(34), navH), p.table, txtColor, label)
 		}
 		d.hits.addFocus(r, act("module", "", int(m)), m.label())
 		x = r.Right
 	}
 
-	// 右侧：演示数据徽标 + 快速查找 + 设置 + 窗口按钮
-	// 窗口控制按钮（自绘）
-	for i, kind := range []string{"close", "max", "min"} {
-		r := box(rightEdge-int32(i+1)*capW, bar.Top+px(6), capW-px(4), px(20)+px(12))
+	for i, item := range [...]struct{ kind, label string }{
+		{"min", "最小化"}, {"max", "最大化"}, {"close", "关闭"},
+	} {
+		r := captions[i]
+		color := c.Muted
 		if d.hoverIn(r) {
 			bg := c.Hover
-			if kind == "close" {
+			if item.kind == "close" {
 				bg = c.Danger
+				color = cond(d.app.theme.dark, c.Canvas, c.PrimaryText)
 			}
 			p.roundRect(dc, r, px(radiusControl), bg)
 		}
-		drawCaptionIcon(dc, p, r, kind, c.Muted, d.maximized)
-		d.hits.add(r, act("caption", kind, 0), kind)
+		if item.kind == "max" && d.maximized {
+			item.label = "还原"
+		}
+		drawCaptionIcon(dc, p, centeredSquare(r, px(16)), item.kind, color, d.maximized)
+		d.hits.add(r, act("caption", item.kind, 0), item.label)
 	}
-	// 设置按钮
-	if d.hoverIn(settings) {
-		p.roundRect(dc, settings, px(radiusControl), c.Hover)
+	if d.hoverIn(themeButton) {
+		p.roundRect(dc, themeButton, px(radiusControl), c.Hover)
 	}
-	gearSize := px(iconDefault)
-	gear := box((settings.Left+settings.Right-gearSize)/2, (settings.Top+settings.Bottom-gearSize)/2, gearSize, gearSize)
-	drawGearGlyph(dc, p, gear, c.Muted)
-	d.hits.addFocus(settings, act("settings", "", 0), "设置")
-	// 快速查找
-	p.roundRect(dc, find, px(radiusControl), c.Raised)
-	p.roundFrame(dc, find, px(radiusControl), c.Border, 1)
-	drawSearchGlyph(dc, p, box(find.Left+px(8), find.Top+px(6), px(16), px(16)), c.Muted)
-	if findWidth > px(28) {
-		p.textLeft(dc, box(find.Left+px(30), find.Top, px(84), find.Bottom-find.Top), p.table, c.Muted, "快速查找")
-		p.textRight(dc, box(find.Left, find.Top, find.Right-find.Left-px(10), find.Bottom-find.Top), p.status, c.DisabledText, "Ctrl K")
+	iconTheme(dc, p, centeredSquare(themeButton, px(18)), d.app.theme.dark, c.Muted)
+	d.hits.addFocus(themeButton, act("theme", "", 0), "切换主题")
+	if d.hoverIn(settingsButton) {
+		p.roundRect(dc, settingsButton, px(radiusControl), c.Hover)
 	}
-	d.hits.addFocus(find, act("find", "", 0), "快速查找")
-	// 演示数据徽标
-	p.roundRect(dc, badge, px(radiusControl), c.SuccessBg)
-	modeLabel := "演示数据"
-	if d.live != nil && d.app.module != moduleAPI && d.app.module != moduleSSH {
-		modeLabel = "实际连接"
+	iconSettings(dc, p, centeredSquare(settingsButton, px(18)), c.Muted)
+	d.hits.addFocus(settingsButton, act("settings", "", 0), "设置")
+}
+
+func (d *nativeWindow) topBarControls(bar wapi.RECT) (theme, settings wapi.RECT, captions [3]wapi.RECT) {
+	px := d.px
+	buttonW := px(43)
+	left := bar.Right - px(12) - int32(len(captions))*buttonW
+	for i := range captions {
+		captions[i] = box(left+int32(i)*buttonW, bar.Top+px(6), buttonW-px(4), bar.Bottom-bar.Top-px(12))
 	}
-	p.textCenter(dc, badge, p.status, c.Success, modeLabel)
+	option := px(28)
+	y := bar.Top + (bar.Bottom-bar.Top-option)/2
+	settings = box(left-px(8)-option, y, option, option)
+	theme = box(settings.Left-px(4)-option, y, option, option)
+	return
+}
+
+func centeredSquare(r wapi.RECT, edge int32) wapi.RECT {
+	return box(r.Left+(r.Right-r.Left-edge)/2, r.Top+(r.Bottom-r.Top-edge)/2, edge, edge)
 }
 
 func moduleNavWidth(m module) int32 {
@@ -215,73 +217,59 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	p.textCenter(dc0, r, p.table, c.Canvas, text)
 }
 
-// drawBrandGlyph 用几何线条画出品牌图标（终端样式 “>”）。
+// drawBrandGlyph uses the same scalable strokes as the module icons.
 func drawBrandGlyph(dc uintptr, p nativePainter, r wapi.RECT, fill, fg uint32) {
-	p.roundRect(dc, r, 4, fill)
-	cx := (r.Left + r.Right) / 2
-	cy := (r.Top + r.Bottom) / 2
-	pad := int32(4)
-	p.stroke(dc, cx-pad, cy-pad, cx, cy, fg)
-	p.stroke(dc, cx, cy, cx-pad, cy+pad, fg)
-	p.stroke(dc, cx+1, cy+pad, cx+pad, cy+pad, fg)
+	i := newIcon(p, r)
+	p.roundRect(dc, r, i.size/5, fill)
+	i.path(dc, p, fg, iconPoint{6, 7}, iconPoint{11, 12}, iconPoint{6, 17})
+	i.line(dc, p, 13, 17, 18, 17, fg)
 }
 
 func drawCaptionIcon(dc uintptr, p nativePainter, r wapi.RECT, kind string, color uint32, maximized bool) {
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-	s := int32(5)
+	i := newIcon(p, r)
 	switch kind {
 	case "min":
-		p.hLine(dc, cx-s, cy+3, s*2, color)
+		i.line(dc, p, 5, 15, 19, 15, color)
 	case "max":
 		if maximized {
-			p.frame(dc, box(cx-s+2, cy-s+1, s*2-2, s*2-2), color)
-			p.frame(dc, box(cx-s, cy-s, s*2, s*2), color)
+			i.path(dc, p, color, iconPoint{8, 7}, iconPoint{8, 4}, iconPoint{20, 4}, iconPoint{20, 16}, iconPoint{17, 16})
+			i.rect(dc, p, 4, 8, 16, 20, color)
 		} else {
-			p.frame(dc, box(cx-s, cy-s, s*2, s*2), color)
+			i.rect(dc, p, 5, 5, 19, 19, color)
 		}
 	case "close":
-		p.stroke(dc, cx-s, cy-s, cx+s, cy+s, color)
-		p.stroke(dc, cx-s, cy+s, cx+s, cy-s, color)
+		i.line(dc, p, 5, 5, 19, 19, color)
+		i.line(dc, p, 19, 5, 5, 19, color)
 	}
 }
 
-func drawGearGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	iconSettings(dc, p, r, color)
-}
-
 func drawSearchGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	cx, cy := (r.Left+r.Right)/2-1, (r.Top+r.Bottom)/2-1
-	p.roundFrame(dc, box(cx-5, cy-5, 9, 9), 4, color, 1)
-	p.stroke(dc, cx+3, cy+3, cx+7, cy+7, color)
+	i := newIcon(p, r)
+	i.ellipse(dc, p, 4, 4, 15, 15, color)
+	i.line(dc, p, 14, 14, 20, 20, color)
 }
 
-// drawModuleGlyph 绘制模块图标（线性，跟随前景色）。
 func drawModuleGlyph(dc uintptr, p nativePainter, r wapi.RECT, m module, color uint32) {
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
+	i := newIcon(p, r)
 	switch m {
 	case moduleSQL:
-		drawDBGlyph(dc, p, r, color)
+		iconDatabase(dc, p, r, color)
 	case moduleAPI:
-		// 折线 + 接口点
-		p.stroke(dc, r.Left+2, cy+4, r.Left+6, cy-4, color)
-		p.stroke(dc, r.Left+6, cy-4, r.Left+10, cy+3, color)
-		p.stroke(dc, r.Left+10, cy+3, r.Right-2, cy-3, color)
-		p.dot(dc, r.Left+2, cy+4, 1, color)
-		p.dot(dc, r.Right-2, cy-3, 1, color)
+		i.path(dc, p, color, iconPoint{8, 6}, iconPoint{3, 12}, iconPoint{8, 18})
+		i.path(dc, p, color, iconPoint{16, 6}, iconPoint{21, 12}, iconPoint{16, 18})
+		i.line(dc, p, 14, 5, 10, 19, color)
 	case moduleSSH:
-		p.roundFrame(dc, box(r.Left+1, r.Top+2, r.Right-r.Left-2, r.Bottom-r.Top-4), 2, color, 1)
-		p.stroke(dc, r.Left+4, cy-1, r.Left+7, cy+2, color)
-		p.stroke(dc, r.Left+7, cy+2, r.Left+4, cy+5, color)
+		i.rect(dc, p, 3, 5, 21, 19, color)
+		i.path(dc, p, color, iconPoint{7, 9}, iconPoint{10, 12}, iconPoint{7, 15})
+		i.line(dc, p, 13, 15, 17, 15, color)
 	case moduleTrace:
-		p.roundFrame(dc, box(cx-6, cy-6, 12, 12), 6, color, 1)
-		p.stroke(dc, cx, cy-3, cx, cy, color)
-		p.stroke(dc, cx, cy, cx+3, cy+2, color)
+		i.ellipse(dc, p, 3, 3, 21, 21, color)
+		i.path(dc, p, color, iconPoint{12, 7}, iconPoint{12, 12}, iconPoint{16, 14})
 	case moduleAudit:
-		p.stroke(dc, cx, r.Top+1, cx, r.Bottom-1, color)
-		p.roundFrame(dc, box(cx-5, r.Top+3, 10, r.Bottom-r.Top-6), 4, color, 1)
+		i.path(dc, p, color, iconPoint{12, 3}, iconPoint{5, 6}, iconPoint{5, 12}, iconPoint{7, 16}, iconPoint{12, 21}, iconPoint{17, 16}, iconPoint{19, 12}, iconPoint{19, 6}, iconPoint{12, 3})
+		i.path(dc, p, color, iconPoint{9, 12}, iconPoint{11, 14}, iconPoint{15, 10})
 	case moduleAssets:
-		p.roundFrame(dc, box(r.Left+1, r.Top+3, r.Right-r.Left-2, r.Bottom-r.Top-6), 2, color, 1)
-		p.hLine(dc, r.Left+1, r.Top+6, r.Right-r.Left-2, color)
+		i.path(dc, p, color, iconPoint{3, 19}, iconPoint{3, 6}, iconPoint{10, 6}, iconPoint{12, 8}, iconPoint{21, 8}, iconPoint{21, 19}, iconPoint{3, 19})
 	}
 }
 

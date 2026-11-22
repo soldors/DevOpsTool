@@ -36,3 +36,11 @@ SQL 已补录 [模拟 120 DPI](../../reports/codex/v4/shots/after-sql-dpi120.png
 - 标准构建和 Win7 SDK 构建分别产出 x64/x86。四个 EXE 均在 Windows 11 运行 GDI 冒烟。源码 Direct2D 冒烟、重绘探针、六模块键盘探针通过。
 - 候选在 `dist/long-run-v4/`，Win7 版本在其中的 `win7/`，哈希见 `SHA256SUMS.txt`。
 - Win7 SP1 和 Win10 实机、实际 100%／125% 系统缩放、RDP、跨屏、中文 IME 和屏幕阅读器尚待目标环境验收。
+
+## 顶栏同步与修复
+
+从 DeepSeek 提交 `fbe1d2a` 同步 46 逻辑像素高的紧凑顶栏和 18 逻辑像素的导航图标。沿用同步稿腾出导航空间的安排。右侧的太阳或月亮按钮切换主题，齿轮打开主题设置菜单。模块图标的闭合轮廓改为连续描边，图标和窗口按钮随 DPI 缩放，几何边缘处于各自的绘制框内。
+
+在 Windows 11 录制原生客户区，另以 GDI 像素测试校验 96、120、144、192 DPI 下的文件夹轮廓与控件边界。 [常规顶栏](../../reports/codex/v4/topbar/light-96.png) · [150% 模拟紧凑顶栏](../../reports/codex/v4/topbar/compact-144.png) · [125% 模拟深色顶栏](../../reports/codex/v4/topbar/dark-120.png)
+
+最新候选包在 `dist/long-run-v4-topbar/`，Win7 候选位于该目录的 `win7/`。

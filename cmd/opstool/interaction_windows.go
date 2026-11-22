@@ -171,7 +171,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
-			case "restab", "page":
+			case "restab", "page", "theme", "settings":
 				d.dispatch(r.action)
 				return true
 			case "api-coll-toggle", "api-coll", "api-req", "api-details":
@@ -468,17 +468,10 @@ func (d *nativeWindow) dispatch(a action) {
 		case "close":
 			wapi.PostMessageW(d.hwnd, wmClose, 0, 0)
 		}
+	case "theme":
+		d.setNativeTheme(!d.app.theme.dark)
 	case "settings":
-		d.app.theme = newTheme(!d.app.theme.dark)
-		d.painter.theme = d.app.theme
-		for _, p := range d.panes {
-			p.ApplyTheme(d.app.theme.dark, d.dpi)
-		}
-		d.setToast(condStr(d.app.theme.dark, "已切换到深色主题", "已切换到浅色主题"))
-		d.invalidate()
-	case "find":
-		d.setToast("快速查找（模拟）")
-		d.invalidate()
+		d.showThemeSettings()
 	case "tab":
 		d.saveSessionView()
 		d.activateSession(a.n)
