@@ -93,47 +93,62 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	drawPlusGlyph(dc, p, addR, c.Muted)
 	d.hits.add(addR, act("api-coll-new", "", 0), "新建集合")
 
-	y := r.Top + px(44)
+	// G83 · 侧栏搜索：过滤集合与请求（呈现层）。
+	searchTop := r.Top + px(40)
+	searchR := box(r.Left+px(10), searchTop, r.Right-r.Left-px(20), px(28))
+	drawSearchField(dc, p, c, searchR, apiSidebarSearch, "搜索集合或请求…")
+	d.hits.addFocus(searchR, act("api-sidebar-search", "", 0), "搜索集合")
+	y := searchR.Bottom + px(6)
+
 	for ci, coll := range api.collections {
+		if !apiSidebarMatches(apiSidebarSearch, coll) {
+			continue // 搜索过滤：未命中的集合整组隐藏
+		}
 		collH := px(28)
 		collR := box(r.Left+px(6), y, r.Right-r.Left-px(12), collH)
 		if d.hoverIn(collR) {
 			p.roundRect(dc, collR, px(4), c.Hover)
 		}
+		// 折叠指示：▼ 展开 / ▶ 折叠（点击行右侧的箭头区域切换）。
+		expanded := ci == api.activeColl && !apiCollCollapsed[ci]
+		chev := box(collR.Right-px(24), collR.Top+px(7), px(14), px(14))
+		drawChevronGlyph(d, dc, p, chev, expanded, c.Muted)
+		d.hits.add(chev, act("api-coll-toggle", "", ci), "折叠/展开")
 		drawFolderGlyph(dc, p, box(collR.Left+px(8), collR.Top+px(7), px(14), px(14)), c.Warning)
-		p.textLeft(dc, box(collR.Left+px(28), collR.Top, collR.Right-collR.Left-px(36), collH), p.bodyStrong, c.Text, coll.name)
+		p.textLeft(dc, box(collR.Left+px(28), collR.Top, collR.Right-collR.Left-px(44), collH), p.bodyStrong, c.Text, coll.name)
 		d.hits.add(collR, act("api-coll", "", ci), coll.name)
 		y += collH
-		expanded := ci == api.activeColl
-		if expanded {
-			for ri, req := range coll.reqs {
-				rr := box(r.Left+px(20), y, r.Right-r.Left-px(28), px(30))
-				sel := ci == api.activeColl && ri == api.activeReq
-				if sel {
-					p.roundRect(dc, rr, px(4), c.Selected)
-				} else if d.hoverIn(rr) {
-					p.roundRect(dc, rr, px(4), c.Hover)
-				}
-				methodColor := apiMethodColor(c, req.method)
-				p.textLeft(dc, box(rr.Left+px(8), rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
-				tc := c.Text
-				if sel {
-					tc = c.Accent
-				}
-				p.textLeft(dc, box(rr.Left+px(56), rr.Top, rr.Right-rr.Left-px(64), rr.Bottom-rr.Top), p.table, tc, req.name)
-				d.hits.add(rr, act2("api-req", coll.id, req.id), req.name)
-				y += px(30)
-			}
-			// 新建请求
-			nr := box(r.Left+px(20), y+px(2), r.Right-r.Left-px(28), px(24))
-			if d.hoverIn(nr) {
-				p.roundRect(dc, nr, px(4), c.Hover)
-			}
-			drawPlusGlyph(dc, p, box(nr.Left+px(6), nr.Top+px(4), px(14), px(14)), c.Muted)
-			p.textLeft(dc, box(nr.Left+px(26), nr.Top, nr.Right-nr.Left-px(30), nr.Bottom-nr.Top), p.table, c.Muted, "新建请求")
-			d.hits.add(nr, act("api-req-new", "", 0), "新建请求")
-			y += px(28)
+		if !expanded {
+			continue
 		}
+		for _, ri := range apiSidebarVisibleReqs(apiSidebarSearch, coll) {
+			req := coll.reqs[ri]
+			rr := box(r.Left+px(20), y, r.Right-r.Left-px(28), px(30))
+			sel := ci == api.activeColl && ri == api.activeReq
+			if sel {
+				p.roundRect(dc, rr, px(4), c.Selected)
+			} else if d.hoverIn(rr) {
+				p.roundRect(dc, rr, px(4), c.Hover)
+			}
+			methodColor := apiMethodColor(c, req.method)
+			p.textLeft(dc, box(rr.Left+px(8), rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
+			tc := c.Text
+			if sel {
+				tc = c.Accent
+			}
+			p.textLeft(dc, box(rr.Left+px(56), rr.Top, rr.Right-rr.Left-px(64), rr.Bottom-rr.Top), p.table, tc, req.name)
+			d.hits.add(rr, act2("api-req", coll.id, req.id), req.name)
+			y += px(30)
+		}
+		// 新建请求
+		nr := box(r.Left+px(20), y+px(2), r.Right-r.Left-px(28), px(24))
+		if d.hoverIn(nr) {
+			p.roundRect(dc, nr, px(4), c.Hover)
+		}
+		drawPlusGlyph(dc, p, box(nr.Left+px(6), nr.Top+px(4), px(14), px(14)), c.Muted)
+		p.textLeft(dc, box(nr.Left+px(26), nr.Top, nr.Right-nr.Left-px(30), nr.Bottom-nr.Top), p.table, c.Muted, "新建请求")
+		d.hits.add(nr, act("api-req-new", "", 0), "新建请求")
+		y += px(28)
 		y += px(4)
 	}
 }
