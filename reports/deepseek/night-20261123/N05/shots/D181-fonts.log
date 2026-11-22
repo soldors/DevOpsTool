@@ -1,0 +1,9 @@
+=== FontResolutions (requested -> actual) ===
+brand        Segoe UI               -> Segoe UI
+mono         Consolas               -> Consolas
+ui           Microsoft YaHei UI     -> Microsoft YaHei UI
+installed[segoe ui]=true
+installed[microsoft yahei ui]=true
+installed[microsoft yahei]=false
+installed[consolas]=true
+installed[courier new]=true

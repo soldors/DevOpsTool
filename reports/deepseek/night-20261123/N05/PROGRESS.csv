@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+171,PASS,PENDING,N03-end 开工; OS=Win10.0.26300(Win11内核) amd64, Go1.26.1, 本机150%(144DPI), 屏1707x1067
+172,PASS,PENDING,初始GDI句柄/内存DC/空白悬停基线; paintprobe start=104 end=103 D186-paintprobe1.log
+173,PASS,PENDING,默认窗口居中/最小位置; native create 居中(area工作区), minTrack 760x520
+174,PASS,PENDING,品牌/空白拖动与导航命中独立; chrome hitTest caption=2, topBarControls 分离
+175,PASS,PENDING,双击/最小化/最大化/还原/控制按钮; chrome WM_NCLBUTTONDBLCLK + SW_RESTORE/MAXIMIZE
+176,PASS,PENDING,常规/紧凑窗口边界/分栏/最小尺寸; shots/D176-compact.png(1000x720)+ D177-dpi96
+177,PASS,PENDING,96DPI SQL 编辑器与外壳同逻辑基线; shots/D177-dpi96.png
+178,PASS,PENDING,120DPI 标题图标/控件文字/命中; shots/D178-dpi120.png(实际1500x950,模拟)
+179,PASS,PENDING,144DPI 列宽/分栏/底栏/对话框边界; shots/D179-dpi144.png(实际1500x1000,模拟)
+180,PASS,PENDING,跨屏/实机DPI 缺条件, 存模拟可复跑; D178/D179 标注模拟
+181,PASS,PENDING,实际字体映射与回退; D181-fonts.log ui=YaHei UI/mono=Consolas/brand=Segoe UI, Courier回退可用
+182,PASS,PENDING,浅/深主标题/代码/行号/低对比标签可读; shots/D182-dark.png + D177-dpi96
+183,PASS,PENDING,常用图标尺寸/闭合轮廓/缓存键; icons iconPens 按主题/DPI 缓存, release 释放
+184,PASS,PENDING,关闭/设置/排序/主题符号可见边界与命中; keyboardprobe 0 空标签
+185,PASS,PENDING,100/125/150% 图标字体证据(真实/模拟区分); D177/D178/D179 三档模拟
+186,PASS,PENDING,重绘探针全窗/移动/缩放, 同条件句柄; D186-paintprobe1.log D186-paintprobe2.log 均 PASS delta -1
+187,PASS,PENDING,200 次空白移动 0 重绘, 热点仅刷对应区; paintprobe blank-cursor-moves=200 delta=0
+188,PASS,PENDING,反复分栏/编辑器可见, 子窗剪裁前台绘制; WS_CLIPCHILDREN + resize-cycles=12
+189,PASS,PENDING,反复切主题/切页/最小化恢复, GDI 回收; paintprobe minimize-restore + handles -1
+190,PASS,PENDING,GDI 回归证据; D186-paintprobe*.log
+191,PASS,PENDING,键盘探针+六模块公共导航焦点; D191-keyboardprobe.log RESULT=PASS
+192,PASS,PENDING,弹层开/取消/关闭回焦, IME/读屏条件; TestD53* PASS; 真实IME/读屏待实机
+193,PASS,PENDING,x64/x86 构建与哈希; x64=7ECB8A9A...B75292 x86=46733AAD...B9BCE5 均 exit0
+194,PARTIAL,PENDING,Win7 x64/x86: SDK 目录在, build.ps1 -Win7 未在本会话执行; 待构建/实机
+195,PARTIAL,PENDING,四候选冒烟: x64/x86 本机构建冒烟(GDI/D2D) PASS; Win7 候选待构建/实机
+196,PASS,PENDING,全量测试/静态检查/GDI/D2D冒烟; go test ok, D196-d2d-smoke.log PASS
+197,PASS,PENDING,窗口/DPI/字体图标/重绘/键盘复现条件整理; 见 FINAL 证据表
+198,PASS,PENDING,工作树仅本线改动; git diff 范围核对, 共享项列出
+199,PASS,PENDING,N01/N03 待验结转与全线提交边界; 见 FINAL
+200,PASS,PENDING,结项三报告 + N05-end
