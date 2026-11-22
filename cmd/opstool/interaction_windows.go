@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
@@ -173,6 +174,12 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		d.invalidate()
 		return true
 	case vkEscape:
+		// D53：内联模态优先响应 Esc（取消主机指纹确认/关闭变更阻断），焦点回到发起处。
+		if d.app.ssh.prompt.open {
+			d.rejectHostKey()
+			d.restoreFocus()
+			return true
+		}
 		if d.app.inspector {
 			d.app.inspector = false
 			d.relayout()
@@ -318,11 +325,53 @@ func (d *nativeWindow) moveFocus(back bool) {
 	if n == 0 {
 		return
 	}
+	// D53：内联模态（主机指纹确认/阻挡）打开时，Tab 焦点限制在模态按钮内，
+	// 避免键盘把焦点带到被遮罩覆盖的底层控件上。
+	if scope, ok := d.modalFocusScope(); ok && len(scope) > 0 {
+		cur := -1
+		for i, idx := range scope {
+			if idx == d.focusIndex {
+				cur = i
+				break
+			}
+		}
+		if cur < 0 {
+			if back {
+				d.focusIndex = scope[len(scope)-1]
+			} else {
+				d.focusIndex = scope[0]
+			}
+			return
+		}
+		if back {
+			d.focusIndex = scope[(cur-1+len(scope))%len(scope)]
+		} else {
+			d.focusIndex = scope[(cur+1)%len(scope)]
+		}
+		return
+	}
 	if back {
 		d.focusIndex = (d.focusIndex - 1 + n) % n
 	} else {
 		d.focusIndex = (d.focusIndex + 1) % n
 	}
+}
+
+// modalFocusScope 返回当前内联模态的焦点索引子集；无内联模态时 ok=false。
+// 目前覆盖主机指纹确认对话框（D41/D53）。模态区域以 action.kind 前缀 hostkey- 标识。
+func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
+	if !d.app.ssh.prompt.open {
+		return nil, false
+	}
+	n := d.hits.focusCount()
+	for i := 0; i < n; i++ {
+		if r, ok2 := d.hits.focusRect(i); ok2 {
+			if strings.HasPrefix(r.action.kind, "hostkey-") {
+				scope = append(scope, i)
+			}
+		}
+	}
+	return scope, true
 }
 
 // dispatch 执行命中动作。
