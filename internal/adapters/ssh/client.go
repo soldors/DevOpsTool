@@ -175,23 +175,34 @@ func (c *Client) dialWithAuth(ctx context.Context, t core.Target, s core.Secrets
 	return conn, string(conn.ServerVersion()), nil
 }
 
-// dialContext 包装 gossh.Dial 以遵守 ctx 取消（gossh.Dial 本身无 ctx 参数）。
+// dialContext 分两段实现 ctx 取消（G35）：
+//   - TCP：net.Dialer.DialContext 原生支持取消，取消后不会留下迟到连接；
+//   - 握手：gossh.NewClientConn 的版本交换读取无法被 ctx 打断，
+//     用守护 goroutine 在取消时关闭连接，使阻塞读立即返回并回收连接。
 func dialContext(ctx context.Context, addr string, config *gossh.ClientConfig) (*gossh.Client, error) {
-	type result struct {
-		conn *gossh.Client
-		err  error
+	d := net.Dialer{}
+	conn, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
 	}
-	ch := make(chan result, 1)
+	handshakeDone := make(chan struct{})
 	go func() {
-		conn, err := gossh.Dial("tcp", addr, config)
-		ch <- result{conn, err}
+		select {
+		case <-ctx.Done():
+			conn.Close() // 解除握手阻塞并关闭迟到连接
+		case <-handshakeDone:
+		}
 	}()
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case r := <-ch:
-		return r.conn, r.err
+	sconn, chans, reqs, err := gossh.NewClientConn(conn, addr, config)
+	close(handshakeDone)
+	if err != nil {
+		conn.Close() // 握手失败：立即回收（认证从未开始）
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr // 取消优先于握手错误
+		}
+		return nil, err
 	}
+	return gossh.NewClient(sconn, chans, reqs), nil
 }
 
 func fingerprintOf(key gossh.PublicKey) HostKeyInfo {
@@ -213,6 +224,12 @@ func containsAny(msg string, keys []string) bool {
 }
 
 func classifyDial(err error) *core.Error {
+	if errors.Is(err, context.Canceled) {
+		return core.NewError(core.ErrCanceled, "ssh.dial", "操作已取消", err)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return core.NewError(core.ErrTimeout, "ssh.dial", "操作超时", err)
+	}
 	msg := err.Error()
 	switch {
 	case containsAny(msg, []string{"no such host", "connection refused", "i/o timeout", "timed out", "network unreachable", "connectex"}):
