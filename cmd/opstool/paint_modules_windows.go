@@ -17,9 +17,10 @@ func (d *nativeWindow) moduleContext(dc uintptr, r wapi.RECT, title, sub string)
 	ctxH := px(64)
 	p.textLeft(dc, box(r.Left+px(20), r.Top+px(10), r.Right-r.Left-px(120), px(30)), p.pageTitle, c.Text, title)
 	p.textLeft(dc, box(r.Left+px(20), r.Top+px(40), r.Right-r.Left-px(40), px(18)), p.table, c.Muted, sub)
-	// 详情按钮
+	// 详情按钮（分栏图形图标 + 可读名称）
 	insp := box(r.Right-px(108), r.Top+px(16), px(88), px(28))
 	drawSecondaryButton(dc, p, c, insp, "查看详情", true, d.hoverIn(insp))
+	iconDetail(dc, p, box(insp.Left+px(10), insp.Top+(insp.Bottom-insp.Top-px(14))/2, px(14), px(14)), c.Text)
 	d.hits.addFocus(insp, act("inspector", "", 0), "查看详情")
 	p.hLine(dc, r.Left, r.Top+ctxH-1, r.Right-r.Left, c.Border)
 	return r.Top + ctxH

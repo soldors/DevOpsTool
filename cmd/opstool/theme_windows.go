@@ -12,7 +12,7 @@ const (
 	topBarHeight     = 52 // 顶栏高
 	sessionBarHeight = 40 // 查询会话栏高
 	statusBarHeight  = 28 // 底部状态栏高
-	targetBarMinH    = 44 // 目标条最小高（内容自适应）
+	targetBarMinH    = 64 // 目标条高度（双行：标题 20/26 + 间距 4 + 目标 12/18，上下各 8）
 	toolbarHeight    = 48 // 执行工具栏基准高
 	splitterSize     = 6  // 分栏拖动条厚
 	editorMinHeight  = 140
@@ -142,7 +142,10 @@ var (
 
 // 字体栈：中文优先雅黑，缺失时走系统回退。
 var (
-	fontStackUI   = []string{"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei"}
+	// UI 栈：含简中标签优先雅黑；Segoe UI 作为英文/品牌与雅黑缺失时的回退。
+	fontStackUI   = []string{"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"}
+	// 品牌/纯英文栈：优先 Segoe UI。
+	fontStackBrand = []string{"Segoe UI", "Microsoft YaHei UI"}
 	fontStackMono = []string{"Consolas", "Courier New"}
 )
 
@@ -170,6 +173,7 @@ type nativePainter struct {
 	text, title, small, strong              uintptr
 	pageTitle, panelTitle, body, bodyStrong uintptr
 	table, tableHead, status, code, metric  uintptr
+	brand                                   uintptr
 	brush, pen                              uintptr
 	theme                                   themeState
 }
@@ -192,17 +196,24 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		status:     makeSpecFont(fontStatus, dpi),
 		code:       makeMonoFont(fontCode, dpi),
 		metric:     makeSpecFont(fontMetric, dpi),
+		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
 	}
 }
 
 // col 返回当前主题的颜色令牌。
 func (p nativePainter) col() colorToken { return p.theme.color }
 
+// rebuildFonts 在 DPI 变化时按新 DPI 重建全部字体（保留主题），供 WM_DPICHANGED 使用。
+func (p *nativePainter) rebuildFonts(dpi int32) {
+	p.release()
+	*p = newNativePainter(dpi, p.theme)
+}
+
 func (p nativePainter) release() {
 	for _, font := range [...]uintptr{
 		p.text, p.title, p.small, p.strong,
 		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,
-		p.table, p.tableHead, p.status, p.code, p.metric,
+		p.table, p.tableHead, p.status, p.code, p.metric, p.brand,
 	} {
 		if font != 0 {
 			deleteObject.Call(font)

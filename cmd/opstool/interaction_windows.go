@@ -25,6 +25,12 @@ const (
 	vkRight      = 0x27
 	vkF5Key      = 0x74
 	vkBack       = 0x08
+	wmCaptureChanged = 0x0215
+)
+
+var (
+	setCapture     = user32.NewProc("SetCapture")
+	releaseCapture = user32.NewProc("ReleaseCapture")
 )
 
 func msgX(lParam uintptr) int32 { return int32(int16(lParam)) }
@@ -70,6 +76,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 			d.app.resultsHeightRatio = float64(d.layout.results.Bottom-d.layout.splitter.Bottom) / float64(total)
 		}
 		d.dragStartR = d.app.resultsHeightRatio
+		// 捕获鼠标，保证在客户区外松开也能收到 WM_LBUTTONUP。
+		setCapture.Call(d.hwnd)
+		d.splitterCaptured = true
 	}
 	d.mouseDown = true
 }
@@ -77,13 +86,26 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
 	if d.dragSplit {
-		d.dragSplit = false
+		d.endSplitDrag()
 		return
 	}
 	x, y := msgX(lParam), msgY(lParam)
 	if r, ok := d.hits.at(x, y); ok {
 		d.focusIndex = d.hits.focusIndex(x, y)
+		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
 		d.dispatch(r.action)
+	}
+}
+
+// endSplitDrag 结束分栏拖动并释放鼠标捕获（幂等，供鼠标抬起与失去捕获复用）。
+func (d *nativeWindow) endSplitDrag() {
+	if !d.dragSplit && !d.splitterCaptured {
+		return
+	}
+	d.dragSplit = false
+	if d.splitterCaptured {
+		releaseCapture.Call()
+		d.splitterCaptured = false
 	}
 }
 
@@ -122,6 +144,18 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	// 全局运行快捷键：主窗获得焦点（点过空白/非编辑器区域）时 F5 / Ctrl+Enter 运行。
+	if wParam == vkF5Key || (wParam == vkReturn && ctrlDown()) {
+		d.runCurrent()
+		return true
+	}
+	// 终端输入：回车提交。
+	if wParam == vkReturn {
+		if r, ok := d.hits.focusRect(d.focusIndex); ok && r.action.kind == "ssh-input" {
+			d.sshInputSubmit()
+			return true
+		}
+	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
 	case vkTabKey:
@@ -133,8 +167,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			}
 			return true
 		}
-		// Tab 焦点链移动
+		// Tab 焦点链移动（进入键盘导航，显示焦点环）
+		d.keyboardFocus = true
 		d.moveFocus(shiftDown())
+		d.invalidate()
 		return true
 	case vkEscape:
 		if d.app.inspector {
@@ -142,15 +178,25 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			d.relayout()
 			return true
 		}
+		if d.keyboardFocus {
+			d.keyboardFocus = false
+			d.invalidate()
+			return true
+		}
 	case vkUp, vkDown, vkLeft, vkRight:
 		if r, ok := d.hits.focusRect(d.focusIndex); ok && r.action.kind == "splitter" {
 			step := 0.04
+			next := d.currentRatio()
 			if wParam == vkUp {
-				d.app.resultsHeightRatio = clampF(d.currentRatio()+step, 0.12, 0.85)
+				next = clampF(next+step, 0.12, 0.85)
 			} else if wParam == vkDown {
-				d.app.resultsHeightRatio = clampF(d.currentRatio()-step, 0.12, 0.85)
+				next = clampF(next-step, 0.12, 0.85)
 			}
-			d.relayout()
+			// 到达上下限时比例不变，不重复重排。
+			if next != d.app.resultsHeightRatio {
+				d.app.resultsHeightRatio = next
+				d.relayout()
+			}
 			return true
 		}
 	}
@@ -165,6 +211,35 @@ func (d *nativeWindow) currentRatio() float64 {
 }
 
 func (d *nativeWindow) onChar(wParam uintptr) bool {
+	// 退格：删除当前聚焦文本框末字符。
+	if wParam == 8 {
+		if r, ok := d.hits.focusRect(d.focusIndex); ok {
+			switch r.action.kind {
+			case "filter":
+				if s := d.app.currentSession(); s != nil {
+					s.view.filter = trimLastRune(s.view.filter)
+					s.view.page = 1
+				}
+				d.invalidate()
+				return true
+			case "api-url", "api-body", "api-hkey", "api-hval":
+				apiBackspace(&d.app.api)
+				d.invalidate()
+				return true
+			case "ssh-form-field":
+				d.sshFormBackspace()
+				d.invalidate()
+				return true
+			case "ssh-input":
+				if sess := d.app.ssh.activeSession(); sess != nil {
+					sess.input = trimLastRune(sess.input)
+				}
+				d.invalidate()
+				return true
+			}
+		}
+		return false
+	}
 	// 把输入转发到当前焦点的文本框（模拟输入）。
 	text := DSHInput(wParam)
 	if text == "" {
@@ -181,11 +256,22 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 			d.invalidate()
 			return true
 		case "api-url":
-			d.app.api.url += text
+			apiAppendAPI(&d.app.api, text)
+			d.invalidate()
+			return true
+		case "api-body", "api-hkey", "api-hval":
+			// 焦点已在对应字段上，追加到 editField 指定的目标。
+			apiAppendAPI(&d.app.api, text)
+			d.invalidate()
+			return true
+		case "ssh-form-field":
+			d.sshFormAppend(text)
 			d.invalidate()
 			return true
 		case "ssh-input":
-			d.app.ssh.input += text
+			if sess := d.app.ssh.activeSession(); sess != nil {
+				sess.input += text
+			}
 			d.invalidate()
 			return true
 		case "trace-search":
@@ -292,7 +378,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "inspector":
 		d.app.inspector = !d.app.inspector
 		d.relayout()
-	case "filter", "api-url", "ssh-input", "trace-search", "audit-search", "inv-search":
+	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search":
 		// 聚焦文本框
 	case "sort":
 		if s := d.app.currentSession(); s != nil {
@@ -363,38 +449,142 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-tab":
 		d.app.api.tab = a.n
 		d.invalidate()
+	case "api-reqtab":
+		d.app.api.tab = a.n
+		d.app.api.editField = ""
+		d.invalidate()
+	case "api-resptab":
+		d.app.api.respTab = a.n
+		d.invalidate()
 	case "api-send":
 		d.sendAPI()
-	case "ssh-toggle":
-		d.toggleSSH()
-	case "ssh-clear":
-		d.app.ssh.lines = nil
+	case "api-cancel":
+		d.cancelAPI()
+	case "api-url":
+		d.app.api.editField = "url"
 		d.invalidate()
+	case "api-body":
+		d.app.api.editField = "body"
+		d.invalidate()
+	case "api-hkey":
+		d.app.api.editField = "hkey"
+		d.app.api.editHeader = a.n
+		d.invalidate()
+	case "api-hval":
+		d.app.api.editField = "hval"
+		d.app.api.editHeader = a.n
+		d.invalidate()
+	case "api-hadd":
+		d.app.api.headers = append(d.app.api.headers, apiHeader{key: "", value: ""})
+		d.app.api.editField = "hkey"
+		d.app.api.editHeader = len(d.app.api.headers) - 1
+		d.invalidate()
+	case "api-env":
+		d.cycleAPIEnv()
+	case "api-auth":
+		d.cycleAPIAuth()
+	case "api-coll":
+		d.app.api.activeColl = a.n
+		d.app.api.activeReq = -1
+		d.invalidate()
+	case "api-req":
+		d.selectAPIRequest(a.a, a.b)
+	case "api-coll-new":
+		d.setToast("新建集合（Demo 内存态；-live 持久化）")
+	case "api-req-new":
+		d.setToast("新建请求（Demo 内存态；-live 持久化）")
+	case "ssh-toggle":
+		d.toggleSSHSession()
+	case "ssh-reconnect":
+		d.reconnectSSH()
+	case "ssh-clear":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.lines = nil
+		}
+		d.invalidate()
+	case "ssh-host":
+		d.newSSHSession(a.a)
+	case "ssh-host-new":
+		d.openSSHHostForm()
+	case "ssh-sess":
+		d.app.ssh.active = a.n
+		d.invalidate()
+	case "ssh-sess-close":
+		d.closeSSHSession(a.n)
+	case "ssh-sess-new":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			d.newSSHSession(sess.hostID)
+		} else if len(d.app.ssh.hosts) > 0 {
+			d.newSSHSession(d.app.ssh.hosts[0].id)
+		}
+	case "ssh-input-submit":
+		d.sshInputSubmit()
+	case "ssh-form-field":
+		d.app.ssh.hostForm.editing = a.a
+		d.invalidate()
+	case "ssh-form-connect":
+		d.sshFormConnect()
+	case "ssh-form-cancel":
+		d.sshFormCancel()
 	case "sftp-toggle":
-		d.app.ssh.sftpOpen = !d.app.ssh.sftpOpen
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpOpen = !sess.sftpOpen
+			sess.sftpGen++
+		}
 		d.invalidate()
 	case "sftp-up":
-		p := d.app.ssh.sftpPath
-		if i := lastSlash(p); i > 0 {
-			d.app.ssh.sftpPath = p[:i]
-		} else {
-			d.app.ssh.sftpPath = "/"
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			if i := lastSlash(sess.sftpPath); i > 0 {
+				sess.sftpPath = sess.sftpPath[:i]
+			} else {
+				sess.sftpPath = "/"
+			}
+			sess.sftpGen++
 		}
 		d.invalidate()
 	case "sftp-refresh":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpGen++
+		}
 		d.setToast("已刷新目录")
+		d.invalidate()
+	case "sftp-dir":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			p := sess.sftpPath
+			if p != "/" {
+				p += "/"
+			}
+			sess.sftpPath = p + a.a
+			sess.sftpGen++
+			sess.sftpEntries = mockDirEntries(a.a)
+		}
 		d.invalidate()
 	case "sftp-download":
 		d.startDownload(a.a)
 	case "sftp-cancel":
-		if t := d.app.ssh.sftpTrans; t != nil {
-			t.err = "已取消"
-			t.pending = false
+		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil {
+			sess.sftpTrans.err = "已取消"
+			sess.sftpTrans.pending = false
 		}
 		d.invalidate()
+	case "hostkey-confirm":
+		d.confirmHostKey()
+	case "hostkey-reject":
+		d.rejectHostKey()
 	case "popup-ok":
 		d.closePopup()
 	}
+}
+
+// mockDirEntries 返回模拟目录项。
+func mockDirEntries(name string) []sftpEntry {
+	switch name {
+	case "logs":
+		return []sftpEntry{{name: "app.log", size: 204800}, {name: "error.log", size: 4096}}
+	case "deploy":
+		return []sftpEntry{{name: "release-1.2.tar.gz", size: 10485760}, {name: "README.md", size: 1024}}
+	}
+	return nil
 }
 
 func condStr(b bool, x, y string) string {

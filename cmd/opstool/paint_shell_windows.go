@@ -20,7 +20,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	// 产品标识
 	iconR := box(bar.Left+px(14), bar.Top+(bar.Bottom-bar.Top-px(20))/2, px(20), px(20))
 	drawBrandGlyph(dc, p, iconR, c.Accent, c.PrimaryText)
-	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.pageTitle, c.Text, "OpsTool")
+	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.brand, c.Text, "OpsTool")
 
 	rightEdge := bar.Right - px(12)
 	capW := px(40)
@@ -244,9 +244,7 @@ func drawCaptionIcon(dc uintptr, p nativePainter, r wapi.RECT, kind string, colo
 }
 
 func drawGearGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-	p.dot(dc, cx, cy, 3, color)
-	p.roundFrame(dc, box(cx-6, cy-6, 12, 12), 6, color, 1)
+	iconSettings(dc, p, r, color)
 }
 
 func drawSearchGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
@@ -286,13 +284,7 @@ func drawModuleGlyph(dc uintptr, p nativePainter, r wapi.RECT, m module, color u
 }
 
 func drawDBGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	cx := (r.Left + r.Right) / 2
-	top := r.Top + 2
-	p.roundFrame(dc, box(cx-6, top, 12, 4), 2, color, 1)
-	p.hLine(dc, cx-6, top+7, 12, color)
-	p.stroke(dc, cx-6, top+2, cx-6, r.Bottom-3, color)
-	p.stroke(dc, cx+6, top+2, cx+6, r.Bottom-3, color)
-	p.stroke(dc, cx-6, r.Bottom-3, cx+6, r.Bottom-3, color)
+	iconDatabase(dc, p, r, color)
 }
 
 func fmtElapsed(ms int64) string { return fmt.Sprintf("%d ms", ms) }

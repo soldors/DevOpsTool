@@ -57,6 +57,7 @@ var (
 	setTextColor       = gdi32.NewProc("SetTextColor")
 	moveTo             = gdi32.NewProc("MoveToEx")
 	lineTo             = gdi32.NewProc("LineTo")
+	getTextFace        = gdi32.NewProc("GetTextFaceW")
 	dwmSetWindowAttr   = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
 
@@ -90,16 +91,41 @@ func makeNativeFont(size, weight, dpi int32) uintptr {
 	return makeFaceFont("Segoe UI", size, weight, dpi)
 }
 
-func makeSpecFont(spec fontSpec, dpi int32) uintptr { return makeStackFont(fontStackUI, spec, dpi) }
-func makeMonoFont(spec fontSpec, dpi int32) uintptr { return makeStackFont(fontStackMono, spec, dpi) }
+func makeSpecFont(spec fontSpec, dpi int32) uintptr {
+	return makeStackFont(fontStackUI, spec, dpi, "ui")
+}
+func makeMonoFont(spec fontSpec, dpi int32) uintptr {
+	return makeStackFont(fontStackMono, spec, dpi, "mono")
+}
 
-func makeStackFont(stack []string, spec fontSpec, dpi int32) uintptr {
-	for _, name := range stack {
-		if font := makeFaceFont(name, spec.size, spec.weight, dpi); font != 0 {
-			return font
-		}
+// makeStackFont 按字体栈挑选实际安装的族并创建字体，记录请求 vs 实际字体。
+func makeStackFont(stack []string, spec fontSpec, dpi int32, role string) uintptr {
+	chosen := pickAvailable(stack)
+	font := makeFaceFont(chosen, spec.size, spec.weight, dpi)
+	recordFont(role, stack[0], actualFaceName(font))
+	return font
+}
+
+// actualFaceName 读回已创建字体实际映射到的字体名（SelectObject 后 GetTextFaceW）。
+func actualFaceName(hfont uintptr) string {
+	if hfont == 0 {
+		return ""
 	}
-	return makeFaceFont("Segoe UI", spec.size, spec.weight, dpi)
+	dc, _, _ := getDC.Call(0)
+	if dc == 0 {
+		return ""
+	}
+	defer releaseDC.Call(0, dc)
+	prev, _, _ := selectObject.Call(dc, hfont)
+	var buf [64]uint16
+	n, _, _ := getTextFace.Call(dc, uintptr(len(buf)), uintptr(unsafe.Pointer(&buf[0])))
+	if prev != 0 {
+		selectObject.Call(dc, prev)
+	}
+	if n == 0 {
+		return ""
+	}
+	return windows.UTF16ToString(buf[:])
 }
 
 func makeFaceFont(face string, size, weight, dpi int32) uintptr {
@@ -168,10 +194,13 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	if buffer.prepare(dc, rect.Right-rect.Left, rect.Bottom-rect.Top) {
 		d.paintFrame(buffer.dc, rect, popup)
 		if buffer.present(dc, paint.paint) {
+			d.paintCount++
+			d.bufferedHits++
 			return
 		}
 		buffer.release()
 	}
+	d.paintCount++
 	d.paintFrame(dc, rect, popup)
 }
 
@@ -204,6 +233,20 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		d.paintInspector(dc, l)
 	}
 	d.paintToast(dc, l)
+	if d.keyboardFocus {
+		d.paintFocusRing(dc)
+	}
+}
+
+// paintFocusRing 在当前键盘焦点区域绘制 2 逻辑像素 Accent 边框（D25/D48）。
+func (d *nativeWindow) paintFocusRing(dc uintptr) {
+	r, ok := d.hits.focusRect(d.focusIndex)
+	if !ok || r.rect.Right <= r.rect.Left {
+		return
+	}
+	c := d.painter.col()
+	rect := inset(r.rect, -d.px(1), -d.px(1))
+	d.painter.roundFrame(dc, rect, d.px(radiusControl), c.Accent, d.px(2))
 }
 
 func invalidate(hwnd uintptr) {
@@ -524,9 +567,15 @@ func (d *nativeWindow) paintPopup(dc uintptr, rect wapi.RECT) {
 }
 
 func (d *nativeWindow) restoreFocus() {
-	if r, ok := d.hits.focusRect(d.focusIndex); ok {
-		_ = r
+	// 弹窗关闭后：SQL 模块回到当前会话编辑器，其他模块回到主窗，
+	// 并清除键盘焦点环，避免焦点悬空（D25 / UI-03）。
+	if d.app.module == moduleSQL {
+		if pane, ok := d.panes[d.sessionID()]; ok {
+			pane.Focus()
+			return
+		}
 	}
+	wapi.SetFocus(d.hwnd)
 }
 
 func (d *nativeWindow) drawControl(item *drawItem) {}

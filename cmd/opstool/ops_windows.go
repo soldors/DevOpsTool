@@ -413,89 +413,54 @@ func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
 	})
 }
 
-// ---------- API ----------
-
-func (d *nativeWindow) sendAPI() {
-	api := &d.app.api
-	if api.pending {
-		return
-	}
-	api.pending = true
-	api.reqID++
-	reqID := api.reqID
-	mode := apiOK
-	if containsFold(api.url, "timeout") {
-		mode = apiTimeout
-	} else if containsFold(api.url, "error") {
-		mode = apiError
-	}
-	api.sent = false
-	req := apiRequest{reqID: reqID, method: api.method, url: api.url, mode: mode}
-	d.mock.Send(context.Background(), req, func(e apiEvent) {
-		d.onAPIEvent(e, reqID)
+// saveAnyFileDialog 通用另存为（任意扩展名），用于 SFTP 下载。
+func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
+	return wutil.SaveFileEx(wutil.OpenFileOption{
+		HwndOwner:   d.hwnd,
+		Title:       title,
+		DefFileName: defaultName,
+		DefExt:      "*",
+		Filters:     []string{"所有文件 (*.*)", "*.*"},
+		Flags:       wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
 	})
-	d.invalidate()
 }
 
-func (d *nativeWindow) onAPIEvent(e apiEvent, reqID int) {
-	api := &d.app.api
-	if api.reqID != reqID {
-		return // 旧请求响应只归属原请求
-	}
-	switch e.kind {
-	case apiEvtPending:
-		api.pending = true
-	case apiEvtDone:
-		api.pending = false
-		api.sent = true
-		api.response = e.resp
-	}
-	if d.app.module == moduleAPI {
-		d.invalidate()
-	}
-}
-
-func (d *nativeWindow) cycleAPIMethod() {
-	if d.app.api.pending {
-		return
-	}
-	methods := []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"}
-	cur := 0
-	for i, m := range methods {
-		if m == d.app.api.method {
-			cur = i
-		}
-	}
-	d.app.api.method = methods[(cur+1)%len(methods)]
-	d.invalidate()
-}
-
-// ---------- SSH / SFTP ----------
-
-func (d *nativeWindow) toggleSSH() {
-	s := &d.app.ssh
-	if s.online {
-		s.online = false
-		s.lines = append(s.lines, sshLine{"会话已断开。", "danger"})
-	} else {
-		s.online = true
-		s.lines = append(s.lines, sshLine{"已重新连接 worker-staging-01。", "good"})
-	}
-	d.invalidate()
-}
+// ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
 func (d *nativeWindow) startDownload(name string) {
-	s := &d.app.ssh
-	s.sftpTrans = &sftpTransfer{name: name, progress: 0, pending: true}
+	sess := d.app.ssh.activeSession()
+	if sess == nil {
+		return
+	}
+	// D46：用户明确选择本地路径（另存为）；取消则不开始。
+	localPath := d.saveAnyFileDialog("下载文件 " + name, name)
+	if localPath == "" {
+		d.setToast("已取消下载")
+		d.invalidate()
+		return
+	}
+	sess.sftpGen++
+	gen := sess.sftpGen
+	sess.sftpTrans = &sftpTransfer{name: name, progress: 0, pending: true, localPath: localPath}
 	name0 := name
+	started := time.Now()
 	go func() {
 		for i := 1; i <= 10; i++ {
 			time.Sleep(80 * time.Millisecond)
+			done := i == 10
 			d.postToUI(func() {
-				if t := d.app.ssh.sftpTrans; t != nil && t.name == name0 && t.pending {
+				cur := d.app.ssh.activeSession()
+				if cur == nil || cur.sftpGen != gen {
+					return // 旧代次丢弃
+				}
+				if t := cur.sftpTrans; t != nil && t.name == name0 && t.pending {
 					t.progress = float64(i) / 10
-					if i == 10 {
+					if done {
+						// 写入占位文件（Demo 无真实字节）；真实下载在 -live 走 TransferManager。
+						_ = os.WriteFile(localPath, []byte("OpsTool 模拟下载占位："+name+"\n"), 0o600)
 						t.pending = false
+						d.setToast("已下载 "+name+" 到 "+localPath)
+						d.recordSFTPAudit(name, localPath, 0, time.Since(started), "succeeded")
 					}
 					d.invalidate()
 				}
@@ -557,4 +522,46 @@ func (d *nativeWindow) cycleInvEnv() {
 // openConnectionDialog 弹出连接弹窗（D12）。
 func (d *nativeWindow) openConnectionDialog() {
 	d.openConnDialog()
+}
+
+// D26 回归：为当前会话填充 10,000 行 × 12 列的宽结果，验证滚动/筛选/排序/分页/导出。
+func (d *nativeWindow) seedBigResult() {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	cols := []column{
+		{"c0", "订单号", colText}, {"c1", "客户", colText}, {"c2", "状态", colBadge},
+		{"c3", "金额", colNumber}, {"c4", "数量", colNumber}, {"c5", "仓区", colText},
+		{"c6", "渠道", colText}, {"c7", "备注", colText}, {"c8", "编号", colText},
+		{"c9", "折扣", colNumber}, {"c10", "创建人", colText}, {"c11", "更新时间", colText},
+	}
+	regions := []string{"华北", "华东", "华南", "西南"}
+	channels := []string{"线上", "线下", "分销"}
+	rows := make([]cellRow, 10000)
+	for i := 0; i < 10000; i++ {
+		rows[i] = cellRow{
+			"c0":  fmt.Sprintf("ORD-%06d", 100000+i),
+			"c1":  sampleNames[i%len(sampleNames)],
+			"c2":  []string{"已支付", "已发货", "待支付", "已完成", "已退款"}[i%5],
+			"c3":  fmt.Sprintf("%.2f", float64((i*37)%50000)/100.0),
+			"c4":  fmt.Sprintf("%d", i%97),
+			"c5":  regions[i%4],
+			"c6":  channels[i%3],
+			"c7":  fmt.Sprintf("批量导入批次 %d", i/1000),
+			"c8":  fmt.Sprintf("SN%08d", i),
+			"c9":  fmt.Sprintf("%.2f", float64(i%30)/10.0),
+			"c10": sampleNames[(i*3)%len(sampleNames)],
+			"c11": fmt.Sprintf("2026-11-%02d %02d:%02d:00", 1+i%28, i%24, i%60),
+		}
+	}
+	s.result = &resultSnapshot{
+		runID: "run-big", source: s.assetID, assetID: s.assetID,
+		columns: cols, rows: rows, eivedRows: len(rows),
+		elapsed: 812 * time.Millisecond, completedAt: time.Now(), status: statusDone,
+	}
+	s.name = "宽表 10000 行.sql"
+	s.status = statusDone
+	s.view = defaultView()
+	d.invalidate()
 }

@@ -390,17 +390,70 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
-	method   string
-	url      string
-	tab      int // 0 参数, 1 请求头, 2 请求体
-	body     string
-	region   string
-	token    string
-	sent     bool
-	pending  bool
+	method string
+	url    string
+	tab    int // 0 参数, 1 请求头, 2 请求体
+	body   string
+	region string
+	token  string
+	sent   bool
+	pending bool
 	response *apiResponse
-	reqID    int
-	draft    string
+	reqID  int
+	draft  string
+
+	// D27+ 集合/环境/请求结构（原型三分栏）
+	collections   []apiCollection
+	environments  []apiEnvironment
+	activeColl    int // collections 索引
+	activeReq     int // 当前集合内 requests 索引
+	activeEnv     int // environments 索引
+	headers       []apiHeader
+	editField     string // 当前编辑字段：url/body/header-key-N/header-val-N
+	editHeader    int
+	liveMode      bool   // -live：接 apicfg/httpsvc
+	activeSendID  int    // 本地发送标识（与后端 RequestID 映射）
+	selectedHeader int
+	// 响应分页/滚动
+	respScroll int
+	respTab    int // 0 正文 1 响应头
+	authStyle  string // none/bearer/basic/apikey
+	credRef    string
+}
+
+type apiCollection struct {
+	id    string
+	name  string
+	reqs  []apiRequestSpec
+}
+
+type apiRequestSpec struct {
+	id      string
+	name    string
+	method  string
+	url     string
+	headers []apiHeader
+	body    string
+	auth    string
+	credRef string
+}
+
+type apiHeader struct {
+	key    string
+	value  string
+	secret bool
+}
+
+type apiEnvironment struct {
+	id   string
+	name string
+	vars []apiVar
+}
+
+type apiVar struct {
+	key    string
+	value  string
+	secret bool
 }
 
 type apiResponse struct {
@@ -413,6 +466,10 @@ type apiResponse struct {
 	reqID    int
 	truncate bool
 	err      string
+	errKind  string
+	headers  []apiHeader
+	total    int64
+	tls      string
 }
 
 type phase struct {
@@ -421,16 +478,49 @@ type phase struct {
 }
 
 func newAPIState() apiState {
-	return apiState{
+	a := apiState{
 		method: "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
 		body: "{\n  \"service\": \"orders\"\n}", region: "cn-east-1", token: "{{read_token}}",
-		sent: true, reqID: 1,
+		sent: true, reqID: 1, activeColl: -1, activeReq: -1, activeEnv: 0,
+		authStyle: "none",
+		headers:   []apiHeader{{key: "Accept", value: "application/json"}},
 		response: &apiResponse{
 			status: "200 OK", code: 200, size: 218, elapsed: 124 * time.Millisecond, reqID: 1,
 			body:   "{\n  \"service\": \"orders\",\n  \"status\": \"healthy\",\n  \"region\": \"cn-east-1\",\n  \"dependencies\": {\n    \"database\": \"up\",\n    \"queue\": \"up\"\n  },\n  \"checked_at\": \"2026-11-21T06:59:42Z\"\n}",
 			phases: []phase{{"DNS", 12}, {"TCP", 16}, {"TLS", 25}, {"首字节", 54}, {"响应传输", 17}},
 		},
 	}
+	a.collections = []apiCollection{
+		{id: "coll-orders", name: "订单服务", reqs: []apiRequestSpec{
+			{id: "req-health", name: "健康检查", method: "GET", url: "{{base_url}}/v1/orders/health", body: "", headers: []apiHeader{{key: "Accept", value: "application/json"}}},
+			{id: "req-list", name: "订单列表", method: "GET", url: "{{base_url}}/v1/orders?limit=20", body: "", headers: []apiHeader{}},
+		}},
+	}
+	a.environments = []apiEnvironment{
+		{id: "env-test", name: "测试", vars: []apiVar{{key: "base_url", value: "https://gateway.example"}, {key: "read_token", value: "***", secret: true}}},
+		{id: "env-prod", name: "生产", vars: []apiVar{{key: "base_url", value: "https://gateway.prod.example"}, {key: "read_token", value: "***", secret: true}}},
+	}
+	return a
+}
+
+// activeRequestSpec 返回当前选中集合/请求的规格（无选中时返回 nil）。
+func (a *apiState) activeRequestSpec() *apiRequestSpec {
+	if a.activeColl < 0 || a.activeColl >= len(a.collections) {
+		return nil
+	}
+	c := a.collections[a.activeColl]
+	if a.activeReq < 0 || a.activeReq >= len(c.reqs) {
+		return nil
+	}
+	return &c.reqs[a.activeReq]
+}
+
+// activeEnvironment 返回当前环境（可能为 nil）。
+func (a *apiState) activeEnvironment() *apiEnvironment {
+	if a.activeEnv < 0 || a.activeEnv >= len(a.environments) {
+		return nil
+	}
+	return &a.environments[a.activeEnv]
 }
 
 type sshLine struct {
@@ -438,18 +528,100 @@ type sshLine struct {
 	tone  string // "", "quiet", "muted", "good", "danger"
 }
 
-type sshState struct {
-	online      bool
-	lines       []sshLine
-	input       string
-	connecting  bool
-	hotsKeyAsk  bool
-	sftpOpen    bool
-	sftpPath    string
-	sftpEntries []sftpEntry
-	sftpTrans   *sftpTransfer
-	cursor      int
+// sshHost 是主机清单项（D39/D40）。
+type sshHost struct {
+	id       string
+	name     string
+	host     string
+	port     string
+	user     string
+	credRef  string
+	env      environment
+	live     bool // -live 真实主机（需信任/门禁）
 }
+
+// sshSession 是一个独立终端会话（D39/D42）。
+type sshSession struct {
+	id        int
+	hostID    string
+	title     string
+	status    sshSessionStatus
+	lines     []sshLine
+	input     string
+	scroll    int
+	gen       int // 重连代次
+	sshID     string // 后端 SSHID（-live）
+	cols, rows int
+	// SFTP 抽屉（每会话独立）
+	sftpOpen bool
+	sftpPath string
+	sftpEntries []sftpEntry
+	sftpTrans *sftpTransfer
+	sftpGen  int
+}
+
+type sshSessionStatus int
+
+const (
+	sshIdle sshSessionStatus = iota
+	sshConnecting
+	sshAwaitTrust // 等待主机密钥确认
+	sshConnected
+	sshDisconnected
+	sshFailed
+)
+
+func (s sshSessionStatus) label() string {
+	switch s {
+	case sshConnecting:
+		return "连接中"
+	case sshAwaitTrust:
+		return "等待确认"
+	case sshConnected:
+		return "已连接"
+	case sshDisconnected:
+		return "已断开"
+	case sshFailed:
+		return "连接失败"
+	}
+	return "未连接"
+}
+
+// hostKeyPrompt 是首次指纹确认/变更阻断对话框状态（D41）。
+type hostKeyPrompt struct {
+	open        bool
+	hostID      string
+	session     int
+	host        string
+	port        string
+	algorithm   string
+	fingerprint string
+	changed     bool // 变更指纹：只阻断，不提供就地接受
+}
+
+type sshState struct {
+	hosts     []sshHost
+	sessions  []*sshSession
+	active    int
+	nextID    int
+	hostForm  sshHostForm // 新建/编辑主机表单
+	prompt    hostKeyPrompt
+	liveMode  bool
+}
+
+// sshHostForm 是主机表单（D40）。
+type sshHostForm struct {
+	open     bool
+	name     string
+	host     string
+	port     string
+	user     string
+	credRef  string
+	editing  string // 编辑字段名
+	err      string
+}
+
+// backward-compat accessors used by legacy paint paths.
 
 type sftpEntry struct {
 	name  string
@@ -462,11 +634,31 @@ type sftpTransfer struct {
 	progress float64
 	pending  bool
 	err      string
+	localPath string
+}
+
+// activeSession 返回当前 SSH 会话。
+func (s *sshState) activeSession() *sshSession {
+	if s.active < 0 || s.active >= len(s.sessions) {
+		return nil
+	}
+	return s.sessions[s.active]
 }
 
 func newSSHState() sshState {
-	return sshState{
-		online: true,
+	st := sshState{active: 0, nextID: 2}
+	st.hosts = []sshHost{
+		{id: "worker-staging-01", name: "worker-staging-01", host: "worker.example", port: "22", user: "ops", credRef: "cred://ssh/worker", env: envTest},
+		{id: "bastion-staging", name: "bastion-staging", host: "bastion.example", port: "22", user: "ops", credRef: "cred://ssh/bastion", env: envTest},
+	}
+	st.sessions = []*sshSession{newMockSSHSession(1, "worker-staging-01")}
+	return st
+}
+
+func newMockSSHSession(id int, hostID string) *sshSession {
+	return &sshSession{
+		id: id, hostID: hostID, title: hostID, status: sshConnected, gen: 1,
+		cols: 80, rows: 24,
 		lines: []sshLine{
 			{"OpsTool · 模拟 SSH 会话", "quiet"},
 			{"已通过 bastion-staging 连接 worker-staging-01。", "muted"},

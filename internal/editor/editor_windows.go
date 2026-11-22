@@ -170,8 +170,9 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		fg, bg = 0x192236, 0xFFFFFF
 		caret, selBack, selFore = 0x192236, 0xECEEFF, 0x192236
 		lineBack = 0xF6F7FB
-		lineFg, lineBg = 0x8A94A6, 0xF6F7FB
-		comment, number, keyword, strColor = 0x6B7889, 0xB45309, 0x4338CA, 0x167356
+		// 浅色行号与注释对比度：对 #FFFFFF 约 5.0:1、对 #F6F7FB 约 4.97:1（目标 4.5:1）。
+		lineFg, lineBg = 0x5F6C80, 0xF6F7FB
+		comment, number, keyword, strColor = 0x5F6C80, 0xB45309, 0x4338CA, 0x167356
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	// Scintilla sizes fonts in hundredths of a point and applies the screen DPI.

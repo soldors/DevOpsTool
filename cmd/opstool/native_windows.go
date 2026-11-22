@@ -29,6 +29,7 @@ const (
 	wmUserEvent = 0x8003 // 模拟服务事件回投
 	titleHeight = 48     // 自绘标题栏高度；顶栏 52 逻辑像素在下方 work area
 	postCount   = 3000
+	wmDpiChanged = 0x02E0 // WM_DPICHANGED
 )
 
 var (
@@ -65,8 +66,10 @@ type nativeWindow struct {
 
 	// 交互状态
 	focusIndex  int
+	keyboardFocus bool // 键盘导航中（显示焦点环）；鼠标点击后清除
 	mouseDown   bool
 	dragSplit   bool
+	splitterCaptured bool
 	dragStartY  int32
 	dragStartR  float64
 	dragScroll  int32
@@ -85,6 +88,11 @@ type nativeWindow struct {
 	eventMu      sync.Mutex
 	pending      []func()
 	closed       bool
+
+	// D22 重绘诊断计数（仅 OPS_DEBUG_PAINT 时输出）。
+	paintCount   int64
+	bufferedHits int64
+	gdiFontCount int64
 }
 
 func runNative(opts startOptions) error {
@@ -98,6 +106,9 @@ func runNative(opts startOptions) error {
 	d := &nativeWindow{
 		dpi: systemDPI(), thread: windows.GetCurrentThreadId(), smoke: smoke,
 		editorLib: lib, panes: map[int]*editor.Pane{},
+	}
+	if opts.forceDPI > 0 {
+		d.dpi = opts.forceDPI
 	}
 	d.app = newAppState()
 	if opts.live {
@@ -116,9 +127,12 @@ func runNative(opts startOptions) error {
 	d.app.inspector = opts.inspector
 	d.startSize = opts.size
 	if opts.open == "sftp" {
-		d.app.ssh.sftpOpen = true
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpOpen = true
+		}
 	}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	dumpFontResolutions()
 	d.mock = newMockService()
 	d.mock.emitToUI = d.postToUI
 	defer d.painter.release()
@@ -133,11 +147,42 @@ func runNative(opts startOptions) error {
 		return err
 	}
 	wapi.ShowWindow(d.hwnd, xcc.SW_SHOW)
+	if opts.apiTab >= 0 {
+		d.app.api.tab = opts.apiTab
+	}
+	if opts.apiRespTab >= 0 {
+		d.app.api.respTab = opts.apiRespTab
+	}
+	if opts.apiPreset != "" {
+		d.presetAPIResponse(opts.apiPreset)
+	}
+	if opts.sshState != "" {
+		d.presetSSHState(opts.sshState)
+	}
 	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)
 	d.debugLayout()
+	if opts.paintProbe {
+		ok := d.runPaintProbe()
+		wapi.DestroyWindow(d.hwnd)
+		if !ok {
+			return fmt.Errorf("重绘回归探针未通过")
+		}
+		return nil
+	}
+	if opts.keyboardProbe {
+		ok := d.runKeyboardProbe()
+		wapi.DestroyWindow(d.hwnd)
+		if !ok {
+			return fmt.Errorf("无障碍回归探针未通过")
+		}
+		return nil
+	}
 	if opts.open == "conn" {
 		d.postToUI(d.openConnDialog)
+	}
+	if opts.bigResult {
+		d.seedBigResult()
 	}
 	if opts.autorun != "" && !smoke {
 		d.autorunMode = opts.autorun
@@ -196,13 +241,28 @@ func (d *nativeWindow) create() error {
 	}
 	p := d.px
 	area := monitorInfo(0).RcWork
-	maxW := max(1, area.Right-area.Left-p(16))
-	maxH := max(1, area.Bottom-area.Top-p(16))
+	screenW := int32(wapi.GetSystemMetrics(wapi.SM_CXSCREEN))
+	screenH := int32(wapi.GetSystemMetrics(wapi.SM_CYSCREEN))
+	if rw := int32(area.Right - area.Left); rw > 0 && rw < screenW {
+		screenW = rw
+	}
+	if rh := int32(area.Bottom - area.Top); rh > 0 && rh < screenH {
+		screenH = rh
+	}
+	maxW := screenW - p(16)
+	maxH := screenH - p(40)
+	// 部分 150% 远程/缩放桌面下 DPI 感知度量与实际帧缓冲不一致，额外物理封顶保证可见。
+	if maxW > 1700 {
+		maxW = 1700
+	}
+	if maxH > 1000 {
+		maxH = 1000
+	}
 	width, height := p(1280), p(800)
 	if lw, lh, ok := parseSize(d.startSize); ok {
 		width, height = p(lw), p(lh)
 	}
-	style := xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU | xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
+	style := workbenchWindowStyle()
 	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, "OpsTool", style,
 		area.Left+p(8), area.Top+p(8), min(width, maxW), min(height, maxH), 0, 0, d.instance, 0)
 	if d.hwnd == 0 {
@@ -218,6 +278,35 @@ func (d *nativeWindow) create() error {
 	d.ready = true
 	d.relayout()
 	return nil
+}
+
+// workbenchWindowStyle 返回主窗样式；必须包含 WS_CLIPCHILDREN，保证自绘
+// 不会覆盖 Scintilla 原生子窗（防闪烁与正确裁剪的前提）。D21 回归用例校验。
+func workbenchWindowStyle() xcc.WS_ {
+	return xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU |
+		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
+}
+
+// onDpiChanged 处理 WM_DPICHANGED：更新 DPI、按新 DPI 重建字体、重排布局、
+// 重设编辑器配色，并按系统建议矩形调整窗口尺寸，保持子窗与命中区域对齐。
+func (d *nativeWindow) onDpiChanged(lParam uintptr) {
+	// 建议的新窗口矩形位于 lParam。
+	if suggested := messagePointer[wapi.RECT](lParam); suggested != nil {
+		wapi.MoveWindow(d.hwnd, suggested.Left, suggested.Top,
+			suggested.Right-suggested.Left, suggested.Bottom-suggested.Top, true)
+	}
+	newDPI := systemDPI()
+	if newDPI != d.dpi {
+		d.dpi = newDPI
+		gDPI = newDPI
+		d.painter.rebuildFonts(newDPI)
+		if d.editorLib != nil {
+			for _, pane := range d.panes {
+				pane.ApplyTheme(d.app.theme.dark, newDPI)
+			}
+		}
+	}
+	d.relayout()
 }
 
 // ensurePane 为会话建 Scintilla 面板（若不存在）。
@@ -381,6 +470,7 @@ func (d *nativeWindow) debugLayout() {
 	fmt.Printf("DPI=%d client=%dx%d logicalW=%d compact=%v\n", d.dpi, rect.Right, rect.Bottom, d.unpx(rect.Right), l.compact)
 	fmt.Printf("topBar=%v session=%v target=%v toolbar=%v editor=%v results=%v\n",
 		l.topBar, l.sessionBar, l.targetBar, l.toolbar, l.editor, l.results)
+	fmt.Printf("module=%v apitab=%d apiresptab=%d apiTabOpt=%d\n", d.app.module, d.app.api.tab, d.app.api.respTab, d.app.api.tab)
 }
 
 // setToast 显示短暂提示。
@@ -458,6 +548,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.maximized = wParam == wapi.SIZE_MAXIMIZED
 			d.relayout()
 		}
+	case wmDpiChanged:
+		d.onDpiChanged(lParam)
+		return 0
 	case wapi.WM_GETMINMAXINFO:
 		d.setWindowLimits(hwnd, lParam)
 		return 0
@@ -466,6 +559,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wapi.WM_LBUTTONUP:
 		d.onMouseUp(lParam)
+		return 0
+	case wmCaptureChanged:
+		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
+		d.endSplitDrag()
 		return 0
 	case wapi.WM_MOUSEMOVE:
 		d.onMouseMove(lParam)

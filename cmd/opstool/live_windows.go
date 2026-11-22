@@ -30,6 +30,7 @@ type liveWorkbench struct {
 	exports     *export.Service
 	history     *audit.Store
 	records     *audit.Service
+	api         *apiLive
 	onEvent     func(core.Event)
 	writes      sync.WaitGroup
 }
@@ -71,6 +72,18 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 	b.connections.RegisterDialer(core.DriverPostgres, pg)
 	b.catalog.RegisterReader(core.DriverPostgres, pg)
 	b.queries.RegisterRunner(core.DriverPostgres, pg)
+	apiBridge, apiErr := openAPILive(dir, events, b.records)
+	if apiErr != nil {
+		b.connections.Close()
+		b.catalog.Close()
+		b.queries.Close()
+		b.exports.Close()
+		cancel()
+		history.Close()
+		return nil, apiErr
+	}
+	apiBridge.seedIfEmpty()
+	b.api = apiBridge
 	b.unsubscribe = events.Subscribe(func(ev core.Event) {
 		if ev.Kind == core.EventRun && core.RunState(ev.State).Terminal() {
 			b.recordRun(ev)
@@ -82,6 +95,9 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 
 func (b *liveWorkbench) close() {
 	b.cancel()
+	if b.api != nil {
+		b.api.close()
+	}
 	b.connections.Close()
 	b.catalog.Close()
 	b.queries.Close()
@@ -116,6 +132,9 @@ func (d *nativeWindow) initLive(dir string) error {
 	}
 	d.app.sessions = []*session{{id: 1, name: "查询 1.sql", text: "SELECT 1;\n", view: defaultView()}}
 	d.app.active, d.app.nextID = 0, 2
+	if b.api != nil {
+		b.api.loadIntoUI(&d.app.api)
+	}
 	return nil
 }
 
