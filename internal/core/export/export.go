@@ -326,6 +326,11 @@ func writeCSV(ctx context.Context, w *bufio.Writer, req Request, onRow func(writ
 		row := snap.Rows[rowIdx]
 		fields := make([]string, len(columns))
 		for i, col := range columns {
+			if col >= len(row) {
+				// G47 回归修复：行短于列数时输出空字段，不再越界。
+				fields[i] = formulaGuard("")
+				continue
+			}
 			fields[i] = formulaGuard(row[col].Text)
 		}
 		if err := writeLine(fields); err != nil {

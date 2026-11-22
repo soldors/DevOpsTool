@@ -2,14 +2,12 @@ package ssh
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"opstool/internal/core"
-	"opstool/internal/core/sshcfg"
 )
 
 // sessionFixture 组装管理器与受控服务。
@@ -339,15 +337,4 @@ func TestAuthFailureNoLeak(t *testing.T) {
 	if m.Count() != 0 {
 		t.Fatalf("失败后不应残留会话: %d", m.Count())
 	}
-}
-
-func sshcfgOpen(t *testing.T) (*sshcfg.Store, error) {
-	t.Helper()
-	return sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
-}
-
-func targetFromAddr(addr string) core.Target {
-	host, port := splitAddr(addr)
-	t := target(host, port)
-	return t
 }

@@ -13,7 +13,14 @@ import (
 	"opstool/internal/core"
 )
 
-const currentVersion = 1
+const currentVersion = 2
+
+// LegacySecret 是 v1 配置中残留的明文受保护变量，待迁移。
+type LegacySecret struct {
+	EnvID string `json:"envId"`
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
 
 type envelope struct {
 	Version      int           `json:"version"`
@@ -24,13 +31,14 @@ type envelope struct {
 
 // Store 是 API 配置的版本化本地存储（与 assets 相同的原子写入策略）。
 type Store struct {
-	mu          sync.Mutex
-	path        string
-	colls       map[string]Collection
-	envs        map[string]Environment
-	reqs        map[string]Request
-	persisted   envelope
-	replaceFile func(from, to string) error
+	mu            sync.Mutex
+	path          string
+	colls         map[string]Collection
+	envs          map[string]Environment
+	reqs          map[string]Request
+	persisted     envelope
+	legacySecrets []LegacySecret
+	replaceFile   func(from, to string) error
 }
 
 // Open 加载配置；文件缺失视为首次打开。
@@ -55,13 +63,35 @@ func Open(path string) (*Store, error) {
 	if err := json.Unmarshal(data, &probe); err != nil {
 		return nil, core.NewError(core.ErrStorage, "apicfg.parse", "API 配置文件损坏", err)
 	}
-	if probe.Version == nil || *probe.Version > currentVersion {
+	// 版本兼容链：version 缺失 = v0（G15 之前的旧配置，字段与 v1 相同）；
+	// v1 = 当前。高于 currentVersion 拒绝以保护数据，迁移函数按版本逐级补齐。
+	if probe.Version != nil && *probe.Version > currentVersion {
 		return nil, core.NewError(core.ErrStorage, "apicfg.parse",
-			"API 配置文件版本不受支持", nil)
+			fmt.Sprintf("API 配置文件版本 %d 不受支持，请升级程序", *probe.Version), nil)
 	}
 	var env envelope
 	if err := json.Unmarshal(data, &env); err != nil {
 		return nil, core.NewError(core.ErrStorage, "apicfg.parse", "API 配置文件损坏", err)
+	}
+	fileVersion := currentVersion
+	if probe.Version != nil {
+		fileVersion = *probe.Version
+	}
+	// v0/v1 → 当前：字段一致；v1 中的 Secret 明文变量被隔离记录，
+	// 等待 MigrateLegacySecrets 迁移，常规读取不返回其值。
+	var legacy []LegacySecret
+	if fileVersion < currentVersion {
+		for i := range env.Environments {
+			e := &env.Environments[i]
+			for j := range e.Variables {
+				v := &e.Variables[j]
+				if v.Secret && v.Value != "" {
+					legacy = append(legacy, LegacySecret{EnvID: e.ID, Key: v.Key, Value: v.Value})
+					v.Value = "" // 读取不回填秘密
+				}
+			}
+		}
+		env.Version = currentVersion
 	}
 	for _, c := range env.Collections {
 		s.colls[c.ID] = c
@@ -73,7 +103,105 @@ func Open(path string) (*Store, error) {
 		s.reqs[r.ID] = r
 	}
 	s.persisted = env
+	s.legacySecrets = legacy
 	return s, nil
+}
+
+// PendingLegacySecrets 报告待迁移的 v1 明文秘密（仅供迁移流程读取）。
+func (s *Store) PendingLegacySecrets() []LegacySecret {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]LegacySecret(nil), s.legacySecrets...)
+}
+
+// MigrateLegacySecrets 把 v1 明文秘密迁入受保护存储并把变量改为凭据引用。
+// storeSecret 由调用方实现（通常 credentials.Store.Put 的适配）；任一条失败
+// 时返回错误且配置文件保持原样（原件可恢复），凭据写入幂等可重试。
+// 返回迁移的条数。
+func (s *Store) MigrateLegacySecrets(storeSecret func(ref core.CredentialRef, key string, value string) error) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.legacySecrets) == 0 {
+		return 0, nil
+	}
+	updates := make(map[string]map[string]core.CredentialRef, len(s.legacySecrets)) // envID → key → ref
+	for _, item := range s.legacySecrets {
+		ref := core.CredentialRef(fmt.Sprintf("apivar:%s:%s", item.EnvID, item.Key))
+		if err := storeSecret(ref, item.Key, item.Value); err != nil {
+			return 0, core.NewError(core.ErrStorage, "apicfg.migrate",
+				"受保护存储写入失败，配置文件未改动，可重试", err)
+		}
+		if updates[item.EnvID] == nil {
+			updates[item.EnvID] = map[string]core.CredentialRef{}
+		}
+		updates[item.EnvID][item.Key] = ref
+	}
+	next := s.snapshotEnv()
+	migrated := 0
+	for i := range next.Environments {
+		e := &next.Environments[i]
+		refs := updates[e.ID]
+		if len(refs) == 0 {
+			continue
+		}
+		for j := range e.Variables {
+			if ref, ok := refs[e.Variables[j].Key]; ok && e.Variables[j].Secret {
+				e.Variables[j].CredentialRef = ref
+				e.Variables[j].Value = ""
+				migrated++
+			}
+		}
+	}
+	apply := func() {
+		for _, e := range next.Environments {
+			s.envs[e.ID] = e
+		}
+		s.legacySecrets = nil
+	}
+	if err := s.writeAll(next, apply); err != nil {
+		return 0, err // 文件保持原样
+	}
+	return migrated, nil
+}
+
+// Reload 从磁盘重新加载（重启恢复语义）；失败时内存保持不变。
+func (s *Store) Reload() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	data, err := os.ReadFile(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		s.colls = make(map[string]Collection)
+		s.envs = make(map[string]Environment)
+		s.reqs = make(map[string]Request)
+		return nil
+	}
+	if err != nil {
+		return core.NewError(core.ErrStorage, "apicfg.reload", "无法读取 API 配置文件", err)
+	}
+	var probe struct {
+		Version *int `json:"version"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil || probe.Version == nil || *probe.Version > currentVersion {
+		return core.NewError(core.ErrStorage, "apicfg.reload", "API 配置文件损坏或版本不受支持", err)
+	}
+	var env envelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return core.NewError(core.ErrStorage, "apicfg.reload", "API 配置文件损坏", err)
+	}
+	freshColls := make(map[string]Collection, len(env.Collections))
+	for _, c := range env.Collections {
+		freshColls[c.ID] = c
+	}
+	freshEnvs := make(map[string]Environment, len(env.Environments))
+	for _, e := range env.Environments {
+		freshEnvs[e.ID] = e
+	}
+	freshReqs := make(map[string]Request, len(env.Requests))
+	for _, r := range env.Requests {
+		freshReqs[r.ID] = r
+	}
+	s.colls, s.envs, s.reqs = freshColls, freshEnvs, freshReqs
+	return nil
 }
 
 // ListCollections 返回按名称排序的集合。
@@ -94,7 +222,7 @@ func (s *Store) ListEnvironments() []Environment {
 	defer s.mu.Unlock()
 	out := make([]Environment, 0, len(s.envs))
 	for _, e := range s.envs {
-		out = append(out, e)
+		out = append(out, maskSecretValues(e))
 	}
 	sortByName(len(out), func(i, j int) bool { return out[i].Name < out[j].Name }, func(i, j int) { out[i], out[j] = out[j], out[i] })
 	return out
@@ -122,12 +250,27 @@ func (s *Store) GetRequest(id string) (Request, bool) {
 	return r, ok
 }
 
-// GetEnvironment 按 ID 取环境。
+// GetEnvironment 按 ID 取环境；受保护变量的值不回填（恒为空）。
 func (s *Store) GetEnvironment(id string) (Environment, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e, ok := s.envs[id]
+	if ok {
+		e = maskSecretValues(e)
+	}
 	return e, ok
+}
+
+func maskSecretValues(e Environment) Environment {
+	out := e
+	out.Variables = make([]Variable, len(e.Variables))
+	copy(out.Variables, e.Variables)
+	for i := range out.Variables {
+		if out.Variables[i].Secret {
+			out.Variables[i].Value = ""
+		}
+	}
+	return out
 }
 
 func sortByName(n int, less func(i, j int) bool, swap func(i, j int)) {
@@ -205,6 +348,22 @@ func (s *Store) SaveEnvironment(e Environment) error {
 				fmt.Sprintf("变量 %q 重复", v.Key), nil)
 		}
 		seen[v.Key] = true
+		if v.Secret {
+			if v.CredentialRef == "" {
+				return core.NewError(core.ErrInvalid, "apicfg.save",
+					fmt.Sprintf("受保护变量 %q 必须使用凭据引用", v.Key), nil)
+			}
+			if v.Value != "" {
+				return core.NewError(core.ErrInvalid, "apicfg.save",
+					fmt.Sprintf("受保护变量 %q 不允许明文值，请改用凭据引用或先迁移旧配置", v.Key), nil)
+			}
+		} else if v.CredentialRef != "" {
+			return core.NewError(core.ErrInvalid, "apicfg.save",
+				fmt.Sprintf("明文变量 %q 不应携带凭据引用", v.Key), nil)
+		} else if v.Value == "" {
+			return core.NewError(core.ErrInvalid, "apicfg.save",
+				fmt.Sprintf("明文变量 %q 缺少值", v.Key), nil)
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -11,9 +11,11 @@ package httpsvc
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
@@ -24,21 +26,45 @@ import (
 	"opstool/internal/core/apicfg"
 )
 
+// 事件与模型中的体积上限（G28 冻结值）。
+const (
+	eventBodyPreviewLimit = 16 << 10 // 事件载荷中的正文预览上限（16 KiB，UTF-8 安全截断）
+	maxResponseHeaders    = 64       // 响应头条目上限
+	maxHeaderTotalBytes   = 64 << 10 // 响应头总字节上限
+)
+
 // Response 是一次请求的完整响应模型。
 type Response struct {
-	RequestID   string          `json:"requestId"`
-	StatusCode  int             `json:"statusCode"`
-	StatusText  string          `json:"statusText"`
-	Headers     []apicfg.Header `json:"headers"`
-	BodyPreview string          `json:"bodyPreview"`
-	BodyBytes   int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
-	TotalBytes  int64           `json:"totalBytes"` // Content-Length；-1 表示未知
-	Truncated   bool            `json:"truncated"`
-	TLSUsed     bool            `json:"tlsUsed"`
-	RemoteTLS   string          `json:"remoteTls,omitempty"` // TLS 版本描述
-	Elapsed     time.Duration   `json:"elapsedNanos"`
-	CompletedAt time.Time       `json:"completedAt"`
+	RequestID        string          `json:"requestId"`
+	StatusCode       int             `json:"statusCode"`
+	StatusText       string          `json:"statusText"`
+	Headers          []apicfg.Header `json:"headers"`
+	HeadersTruncated bool            `json:"headersTruncated,omitempty"` // G28：头数量/总字节超限
+	BodyPreview      string          `json:"bodyPreview"`
+	BodyBytes        int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
+	TotalBytes       int64           `json:"totalBytes"` // Content-Length；-1 表示未知
+	Truncated        bool            `json:"truncated"`
+	TLSUsed          bool            `json:"tlsUsed"`
+	RemoteTLS        string          `json:"remoteTls,omitempty"` // TLS 版本描述
+	Elapsed          time.Duration   `json:"elapsedNanos"`
+	CompletedAt      time.Time       `json:"completedAt"`
+
+	// 分段计时（G29）：全部基于实测；未采集的阶段时长为 0 且
+	// StagesCollected 对应位不置位（区分"未采集"与 0）。
+	StageDNS        time.Duration `json:"stageDnsNanos,omitempty"`
+	StageConnect    time.Duration `json:"stageConnectNanos,omitempty"`
+	StageTLS        time.Duration `json:"stageTlsNanos,omitempty"`
+	StageFirstByte  time.Duration `json:"stageFirstByteNanos,omitempty"`
+	StagesCollected uint32        `json:"stagesCollected,omitempty"`
 }
+
+// StagesCollected 位标志。
+const (
+	StageDNSBit       = 1 << iota // DNS 解析
+	StageConnectBit               // TCP 建连
+	StageTLSBit                   // TLS 握手
+	StageFirstByteBit             // 请求发出到首字节
+)
 
 type activeRequest struct {
 	id     string
@@ -59,11 +85,46 @@ type Service struct {
 
 // NewService 创建服务。
 func NewService(events *core.Dispatcher) *Service {
-	return &Service{
+	s := &Service{
 		events: events,
 		tasks:  make(map[string]*activeRequest),
 		client: &http.Client{},
 	}
+	s.client.CheckRedirect = redirectPolicy
+	return s
+}
+
+// outboundGuard 是按请求冻结的重定向防护配置（G26）。
+type outboundGuard struct {
+	originalURL *url.URL
+	hasAuth     bool // 携带认证凭据
+	hasBody     bool // 携带正文
+	hasQuery    bool // URL 含查询参数（可能携带已解析变量）
+}
+
+type redirectGuardKey struct{}
+
+// redirectPolicy 冻结重定向语义：
+//   - 携带认证、正文或查询参数的请求：一律不自动跟随，原样返回 3xx
+//     响应由调用方显式处理（防止认证头、正文与已解析变量跨目标泄露）；
+//   - 匿名请求允许重定向，但 HTTPS→HTTP 降级阻断并返回分类错误；
+//   - 最多跟随 5 跳。
+func redirectPolicy(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return core.NewError(core.ErrInvalid, "http.redirect", "重定向次数超过上限", nil)
+	}
+	guard, _ := req.Context().Value(redirectGuardKey{}).(*outboundGuard)
+	if guard == nil {
+		return http.ErrUseLastResponse
+	}
+	if guard.hasAuth || guard.hasBody || guard.hasQuery {
+		return http.ErrUseLastResponse // 显式流程：3xx 原样返回
+	}
+	if guard.originalURL != nil && guard.originalURL.Scheme == "https" && req.URL.Scheme != "https" {
+		return core.NewError(core.ErrTLS, "http.redirect",
+			"HTTPS 到非 HTTPS 的降级重定向被阻断", nil)
+	}
+	return nil
 }
 
 // Send 同步发送请求并返回响应；事件按 sending → 终态发布。
@@ -72,6 +133,9 @@ func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets
 		limit = core.PreviewByteLimit
 	}
 	if err := validate(frozen); err != nil {
+		return "", nil, err
+	}
+	if err := validateOutboundAuth(frozen, secrets); err != nil {
 		return "", nil, err
 	}
 	s.mu.Lock()
@@ -115,23 +179,67 @@ func (s *Service) Cancel(id string) {
 	}
 }
 
-// Close 等待全部请求结束。
+// Close 取消全部进行中的请求并等待其退出（G27 资源归属：服务关闭即回收）。
 func (s *Service) Close() {
 	s.mu.Lock()
 	s.closed = true
+	for _, task := range s.tasks {
+		task.cancel()
+	}
 	s.mu.Unlock()
 	s.wg.Wait()
 }
 
 func validate(f apicfg.FrozenRequest) *core.Error {
+	// G25：统一使用替换后校验（方案/主机/内嵌凭据/头注入）。
 	if strings.TrimSpace(f.URL) == "" {
 		return core.NewError(core.ErrInvalid, "http.send", "URL 为空", nil)
 	}
-	u, err := url.Parse(f.URL)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return core.NewError(core.ErrInvalid, "http.send", "URL 不是合法的 http/https 地址", err)
+	return apicfg.ValidateFrozen(f)
+}
+
+// validateOutboundAuth 冻结出站凭据策略：
+//   - 认证风格非 none 时必须提供秘密；
+//   - 方法必须是已登记的 HTTP 方法；
+//   - 凭据仅允许经 HTTPS 出站；本机回环（127.0.0.1/localhost/::1）豁免，
+//     用于受控测试与本地联调。
+func validateOutboundAuth(f apicfg.FrozenRequest, secrets core.Secrets) *core.Error {
+	method := strings.ToUpper(string(f.Method))
+	switch method {
+	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
+	default:
+		return core.NewError(core.ErrInvalid, "http.send", "HTTP 方法不受支持", nil)
 	}
-	return nil
+	switch f.AuthStyle {
+	case "", apicfg.AuthNone:
+		return nil
+	case apicfg.AuthBearer, apicfg.AuthBasic, apicfg.AuthAPIKey:
+	default:
+		return core.NewError(core.ErrInvalid, "http.send", "认证方式不受支持", nil)
+	}
+	if len(secrets) == 0 {
+		return core.NewError(core.ErrInvalid, "http.send", "认证方式需要凭据", nil)
+	}
+	u, err := url.Parse(f.URL)
+	if err != nil {
+		return core.NewError(core.ErrInvalid, "http.send", "URL 无法解析", err)
+	}
+	if u.Scheme == "https" {
+		return nil
+	}
+	if isLoopbackHost(u.Hostname()) {
+		return nil
+	}
+	return core.NewError(core.ErrInvalid, "http.send",
+		"受保护凭据仅允许通过 HTTPS 发送（本机回环除外）", nil)
+}
+
+func isLoopbackHost(host string) bool {
+	switch strings.ToLower(strings.Trim(host, "[]")) {
+	case "127.0.0.1", "localhost", "::1":
+		return true
+	}
+	return false
 }
 
 func timeoutOf(f apicfg.FrozenRequest) time.Duration {
@@ -143,13 +251,16 @@ func timeoutOf(f apicfg.FrozenRequest) time.Duration {
 
 // execute 构建请求、发送并读取响应。
 func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int) (*Response, error) {
-	req, err := buildRequest(ctx, f, secrets)
+	guard := buildOutboundGuard(f)
+	req, err := buildRequest(context.WithValue(ctx, redirectGuardKey{}, guard), f, secrets)
 	if err != nil {
 		ce := err
 		s.publish(id, "failed", nil, ce)
 		return nil, ce
 	}
 	started := time.Now()
+	stages := &stageCollector{started: started}
+	req = req.WithContext(withStageTrace(req.Context(), stages))
 	httpResp, doErr := s.client.Do(req)
 	if doErr != nil {
 		ce := classify("http.send", doErr, secrets)
@@ -174,9 +285,20 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		resp.RemoteTLS = tlsVersionName(httpResp.TLS.Version)
 	}
 	resp.Headers = make([]apicfg.Header, 0, len(httpResp.Header))
+	headerBytes := 0
 	for key, vals := range httpResp.Header {
 		for _, v := range vals {
-			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v, Secret: isSecretHeader(key)})
+			if len(resp.Headers) >= maxResponseHeaders || headerBytes+len(key)+len(v) > maxHeaderTotalBytes {
+				resp.HeadersTruncated = true
+				continue // 超限的头不入模型
+			}
+			headerBytes += len(key) + len(v)
+			if isSecretHeader(key) {
+				// G28：已知敏感响应头的值不进入可展示模型。
+				resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: "", Secret: true})
+				continue
+			}
+			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v})
 		}
 	}
 	// 读取正文：最多 limit 字节，多读 1 字节探测截断。
@@ -196,11 +318,60 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		n = limit
 	}
 	resp.BodyBytes = int64(n)
-	resp.BodyPreview = string(body[:n])
+	resp.BodyPreview = safeTruncateUTF8(string(body[:n]), n)
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
-	s.publish(id, "succeeded", resp, nil)
+	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
+		stages.dns, stages.connect, stages.tls, stages.firstByte
+	resp.StagesCollected = stages.mask()
+	// 事件载荷的正文预览单独限幅（UI 不需要完整预览）。
+	s.publish(id, "succeeded", eventResponse(resp), nil)
 	return resp, nil
+}
+
+// safeTruncateUTF8 在多字节字符边界处截断（text 已不超过 max 字节）。
+func safeTruncateUTF8(text string, max int) string {
+	if len(text) <= max {
+		return text
+	}
+	cut := text[:max]
+	for len(cut) > 0 && cut[len(cut)-1]&0xC0 == 0x80 {
+		cut = cut[:len(cut)-1]
+	}
+	if len(cut) > 0 && cut[len(cut)-1]&0xC0 == 0xC0 {
+		cut = cut[:len(cut)-1]
+	}
+	return cut
+}
+
+// HTTPAuditStats 供审计服务解耦读取状态码与响应字节数。
+func (r *Response) HTTPAuditStats() (statusCode int, bytes int64) {
+	return r.StatusCode, r.BodyBytes
+}
+
+// eventResponse 返回事件载荷副本：正文预览限幅至 eventBodyPreviewLimit。
+func eventResponse(resp *Response) *Response {
+	if len(resp.BodyPreview) <= eventBodyPreviewLimit {
+		return resp
+	}
+	clone := *resp
+	clone.BodyPreview = safeTruncateUTF8(resp.BodyPreview, eventBodyPreviewLimit)
+	return &clone
+}
+
+// buildOutboundGuard 按冻结快照推导重定向防护配置。
+func buildOutboundGuard(f apicfg.FrozenRequest) *outboundGuard {
+	guard := &outboundGuard{hasBody: f.Body != ""}
+	if f.AuthStyle != "" && f.AuthStyle != apicfg.AuthNone {
+		guard.hasAuth = true
+	}
+	if u, err := url.Parse(f.URL); err == nil && u.RawQuery != "" {
+		guard.hasQuery = true
+		guard.originalURL = u
+	} else if err == nil {
+		guard.originalURL = u
+	}
+	return guard
 }
 
 // buildRequest 组装请求：冻结头 + 认证凭据（按风格覆盖）。
@@ -214,7 +385,7 @@ func buildRequest(ctx context.Context, f apicfg.FrozenRequest, secrets core.Secr
 		return nil, core.NewError(core.ErrInvalid, "http.build", "请求构建失败", err)
 	}
 	for _, h := range f.Headers {
-		req.Header.Set(h.Key, h.Value)
+		req.Header.Add(h.Key, h.Value) // 同键多次 = 多值头
 	}
 	applyAuth(req, f.AuthStyle, secrets)
 	return req, nil
@@ -325,4 +496,62 @@ func (s *Service) publish(id string, state string, payload any, err *core.Error)
 		Payload: payload,
 		Err:     err,
 	})
+}
+
+// stageCollector 通过 httptrace 实测分段耗时；同一阶段只记录首次
+// （重试/重定向后的复用连接不再覆盖）。未触发的阶段保持 0 且不置位。
+type stageCollector struct {
+	started   time.Time
+	dnsStart  time.Time
+	connStart time.Time
+	tlsStart  time.Time
+	dns       time.Duration
+	connect   time.Duration
+	tls       time.Duration
+	firstByte time.Duration
+	seen      uint32
+}
+
+func (c *stageCollector) mark(bit uint32, start time.Time) {
+	if c.seen&bit != 0 {
+		return
+	}
+	c.seen |= bit
+	switch bit {
+	case StageDNSBit:
+		c.dns = time.Since(start)
+	case StageConnectBit:
+		c.connect = time.Since(start)
+	case StageTLSBit:
+		c.tls = time.Since(start)
+	case StageFirstByteBit:
+		c.firstByte = time.Since(c.started)
+	}
+}
+
+func (c *stageCollector) mask() uint32 { return c.seen }
+
+func withStageTrace(ctx context.Context, c *stageCollector) context.Context {
+	trace := &httptrace.ClientTrace{
+		DNSStart: func(httptrace.DNSStartInfo) { c.dnsStart = time.Now() },
+		DNSDone: func(httptrace.DNSDoneInfo) {
+			if !c.dnsStart.IsZero() {
+				c.mark(StageDNSBit, c.dnsStart)
+			}
+		},
+		ConnectStart: func(_, _ string) { c.connStart = time.Now() },
+		ConnectDone: func(_, _ string, _ error) {
+			if !c.connStart.IsZero() {
+				c.mark(StageConnectBit, c.connStart)
+			}
+		},
+		TLSHandshakeStart: func() { c.tlsStart = time.Now() },
+		TLSHandshakeDone: func(_ tls.ConnectionState, _ error) {
+			if !c.tlsStart.IsZero() {
+				c.mark(StageTLSBit, c.tlsStart)
+			}
+		},
+		GotFirstResponseByte: func() { c.mark(StageFirstByteBit, c.started) },
+	}
+	return httptrace.WithClientTrace(ctx, trace)
 }

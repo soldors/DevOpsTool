@@ -21,16 +21,17 @@ type WindowSize struct {
 // Session 是一个独立 SSH 终端会话。
 // 输出通过 onOutput 回调发布（UI 自行投递到主线程）；关闭后回调不再触发。
 type Session struct {
-	ID       core.SSHID
-	conn     *gossh.Client
-	session  *gossh.Session
-	stdin    io.WriteCloser
-	mu       sync.Mutex
-	closed   bool
-	notify   sync.Once
-	onOutput func(core.SSHID, []byte)
-	onClose  func(core.SSHID, error)
-	pumpDone chan struct{}
+	ID         core.SSHID
+	Generation uint64 // 重连代次：1 起；Reconnect 递增（G38）
+	conn       *gossh.Client
+	session    *gossh.Session
+	stdin      io.WriteCloser
+	mu         sync.Mutex
+	closed     bool
+	notify     sync.Once
+	onOutput   func(core.SSHID, []byte)
+	onClose    func(core.SSHID, error)
+	pumpDone   chan struct{}
 }
 
 // Write 发送 PTY 输入；已关闭的会话返回错误。
@@ -107,23 +108,31 @@ type Manager struct {
 	trust  *sshcfg.Store
 	events *core.Dispatcher
 
-	mu       sync.Mutex
-	sessions map[core.SSHID]*Session
-	wg       sync.WaitGroup
-	closed   bool
+	mu          sync.Mutex
+	sessions    map[core.SSHID]*Session
+	generations map[core.SSHID]uint64
+	wg          sync.WaitGroup
+	closed      bool
 }
 
 func NewManager(trust *sshcfg.Store, events *core.Dispatcher) *Manager {
 	return &Manager{
-		trust:    trust,
-		events:   events,
-		sessions: make(map[core.SSHID]*Session),
+		trust:       trust,
+		events:      events,
+		sessions:    make(map[core.SSHID]*Session),
+		generations: make(map[core.SSHID]uint64),
 	}
 }
 
-// Start 建立新会话（独立连接）：握手 → PTY → shell。
+// Start 建立新会话（独立连接）：握手 → PTY → shell。代次 1。
 // onOutput 在后台 goroutine 触发；onClose 在会话结束时触发一次。
 func (m *Manager) Start(ctx context.Context, t core.Target, s core.Secrets, size WindowSize,
+	onOutput func(core.SSHID, []byte), onClose func(core.SSHID, error)) (core.SSHID, *Session, error) {
+	return m.startWithID(ctx, core.NewSSHID(), t, s, size, onOutput, onClose)
+}
+
+// startWithID 以指定 ID 与代次建立会话（Start/Reconnect 的公共实现）。
+func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target, s core.Secrets, size WindowSize,
 	onOutput func(core.SSHID, []byte), onClose func(core.SSHID, error)) (core.SSHID, *Session, error) {
 
 	m.mu.Lock()
@@ -132,8 +141,7 @@ func (m *Manager) Start(ctx context.Context, t core.Target, s core.Secrets, size
 		return "", nil, core.NewError(core.ErrState, "ssh.start", "管理器已关闭", nil)
 	}
 	m.mu.Unlock()
-	id := core.NewSSHID()
-	m.publish(id, "connecting")
+	m.publish(id, m.currentGeneration(id), "connecting")
 	// 包装关闭回调：发布 closed 终态事件并从管理器移除。
 	userClose := onClose
 	managedClose := func(sid core.SSHID, err error) {
@@ -142,36 +150,38 @@ func (m *Manager) Start(ctx context.Context, t core.Target, s core.Secrets, size
 			delete(m.sessions, sid)
 		}
 		delete(m.sessions, sid)
+		gen := m.generations[sid]
 		m.mu.Unlock()
-		m.publish(sid, "closed", err)
+		m.publish(sid, gen, "closed", err)
 		if userClose != nil {
 			userClose(sid, err)
 		}
 	}
 	onClose = managedClose
 
+	generation := m.currentGeneration(id)
 	client := New(m.trust)
 	conn, _, err := client.dialWithAuth(ctx, t, s)
 	if err != nil {
-		m.publish(id, "closed", err)
+		m.publish(id, generation, "closed", err)
 		return "", nil, err
 	}
 	sess, err := conn.NewSession()
 	if err != nil {
 		conn.Close()
-		m.publish(id, "closed", err)
+		m.publish(id, generation, "closed", err)
 		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开会话通道", err)
 	}
 	stdin, err := sess.StdinPipe()
 	if err != nil {
 		conn.Close()
-		m.publish(id, "closed", err)
+		m.publish(id, generation, "closed", err)
 		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输入通道", err)
 	}
 	stdout, err := sess.StdoutPipe()
 	if err != nil {
 		conn.Close()
-		m.publish(id, "closed", err)
+		m.publish(id, generation, "closed", err)
 		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输出通道", err)
 	}
 	if size.Rows < 1 || size.Cols < 1 {
@@ -179,23 +189,24 @@ func (m *Manager) Start(ctx context.Context, t core.Target, s core.Secrets, size
 	}
 	if err := sess.RequestPty("xterm-256color", size.Rows, size.Cols, gossh.TerminalModes{}); err != nil {
 		conn.Close()
-		m.publish(id, "closed", err)
+		m.publish(id, generation, "closed", err)
 		return "", nil, core.NewError(core.ErrInternal, "ssh.pty", "PTY 请求被拒绝", err)
 	}
 	if err := sess.Shell(); err != nil {
 		conn.Close()
-		m.publish(id, "closed", err)
+		m.publish(id, generation, "closed", err)
 		return "", nil, core.NewError(core.ErrInternal, "ssh.shell", "Shell 启动被拒绝", err)
 	}
 
 	session := &Session{
-		ID:       id,
-		conn:     conn,
-		session:  sess,
-		stdin:    stdin,
-		onOutput: onOutput,
-		onClose:  onClose,
-		pumpDone: make(chan struct{}),
+		ID:         id,
+		Generation: m.currentGeneration(id),
+		conn:       conn,
+		session:    sess,
+		stdin:      stdin,
+		onOutput:   onOutput,
+		onClose:    onClose,
+		pumpDone:   make(chan struct{}),
 	}
 	m.mu.Lock()
 	m.sessions[id] = session
@@ -228,30 +239,28 @@ func (m *Manager) Start(ctx context.Context, t core.Target, s core.Secrets, size
 			}
 		}
 	}()
-	m.publish(id, "connected")
+	m.publish(id, session.Generation, "connected")
 	return id, session, nil
 }
 
-// Reconnect 断开旧会话并以同一 SSHID 重建（UI 绑定不变）。
+// Reconnect 断开旧会话并以同一 SSHID、更高代次重建（UI 绑定不变）。
+// 旧会话先完全关闭（输出泵退出），保证旧代次输出不会在新代次建立后继续投递。
 func (m *Manager) Reconnect(ctx context.Context, id core.SSHID, t core.Target, s core.Secrets, size WindowSize,
 	onOutput func(core.SSHID, []byte), onClose func(core.SSHID, error)) (*Session, error) {
 	m.mu.Lock()
 	old := m.sessions[id]
-	delete(m.sessions, id)
+	oldGen := m.generations[id]
 	m.mu.Unlock()
 	if old != nil {
-		old.Close()
+		old.Close() // 同步等待旧输出泵退出
 	}
-	newID, session, err := m.Start(ctx, t, s, size, onOutput, onClose)
+	_ = oldGen
+	nextGen := m.nextGeneration(id) // 新代次 = 旧代次 + 1
+	_, session, err := m.startWithID(ctx, id, t, s, size, onOutput, onClose)
 	if err != nil {
 		return nil, err
 	}
-	// 保持原 ID：替换内部映射。
-	m.mu.Lock()
-	delete(m.sessions, newID)
-	session.ID = id
-	m.sessions[id] = session
-	m.mu.Unlock()
+	session.Generation = nextGen
 	return session, nil
 }
 
@@ -270,6 +279,25 @@ func (m *Manager) Get(id core.SSHID) (*Session, bool) {
 	return s, ok
 }
 
+// nextGeneration 递增并返回会话代次（Reconnect 使用）。
+func (m *Manager) nextGeneration(id core.SSHID) uint64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.generations[id]++
+	return m.generations[id]
+}
+
+// currentGeneration 返回当前代次（无记录则为 1）。
+func (m *Manager) currentGeneration(id core.SSHID) uint64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if gen, ok := m.generations[id]; ok && gen > 0 {
+		return gen
+	}
+	m.generations[id] = 1
+	return 1
+}
+
 // Close 断开并释放全部会话。
 func (m *Manager) Close() {
 	m.mu.Lock()
@@ -285,11 +313,12 @@ func (m *Manager) Close() {
 	m.wg.Wait()
 }
 
-func (m *Manager) publish(id core.SSHID, state string, errs ...error) {
+func (m *Manager) publish(id core.SSHID, generation uint64, state string, errs ...error) {
 	ev := core.Event{
-		Kind:  core.EventSSH,
-		ID:    string(id),
-		State: state,
+		Kind:       core.EventSSH,
+		ID:         string(id),
+		Generation: generation,
+		State:      state,
 	}
 	if len(errs) > 0 && errs[0] != nil {
 		if ce, ok := errs[0].(*core.Error); ok {

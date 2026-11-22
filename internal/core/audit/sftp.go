@@ -42,3 +42,14 @@ func RecordForSFTP(ev core.Event, target string, started time.Time) (Record, boo
 	}
 	return rec, true
 }
+
+// RecordForSFTPAsset 同 RecordForSFTP，并关联发起资产与环境（G43）。
+func RecordForSFTPAsset(ev core.Event, target string, assetID core.AssetID, env core.Environment, started time.Time) (Record, bool) {
+	rec, ok := RecordForSFTP(ev, target, started)
+	if !ok {
+		return Record{}, false
+	}
+	rec.AssetID = assetID
+	rec.Environment = env
+	return rec, true
+}

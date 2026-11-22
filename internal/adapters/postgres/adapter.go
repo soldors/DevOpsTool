@@ -83,11 +83,12 @@ func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core
 
 // serverInfoRow 是权限探测查询的扫描结构。
 type serverInfoRow struct {
-	Version    string
-	InRecovery bool
-	SessionRO  string
-	RoleSuper  *bool
-	CanCreate  bool
+	Version      string
+	InRecovery   bool
+	SessionRO    string
+	RoleSuper    *bool
+	RoleReadOnly *bool // G45 回归：显式采集角色的只读标记
+	CanCreate    bool
 }
 
 // permissionProbeSQL 采集实际生效权限（界面显示真实权限，CON-02）。
@@ -96,13 +97,14 @@ const permissionProbeSQL = `SELECT pg_catalog.version(), current_database(),
        pg_catalog.pg_is_in_recovery(),
        pg_catalog.current_setting('transaction_read_only'),
        (SELECT r.rolsuper FROM pg_catalog.pg_roles r WHERE r.rolname = current_user),
+       (SELECT r.rolreadonly FROM pg_catalog.pg_roles r WHERE r.rolname = current_user),
        pg_catalog.has_database_privilege(current_user, current_database(), 'CREATE')`
 
 func (a *Adapter) readServerInfo(ctx context.Context, conn *pgx.Conn) (core.ServerInfo, error) {
 	var row serverInfoRow
 	var db string
 	err := conn.QueryRow(ctx, permissionProbeSQL).
-		Scan(&row.Version, &db, &row.InRecovery, &row.SessionRO, &row.RoleSuper, &row.CanCreate)
+		Scan(&row.Version, &db, &row.InRecovery, &row.SessionRO, &row.RoleSuper, &row.RoleReadOnly, &row.CanCreate)
 	if err != nil {
 		return core.ServerInfo{}, classify(err, "postgres.probe", nil)
 	}
@@ -114,11 +116,11 @@ func (a *Adapter) readServerInfo(ctx context.Context, conn *pgx.Conn) (core.Serv
 }
 
 // effectivePermission 由会话与角色状态推导实际权限。
-//   - 服务器在恢复（只读副本）或会话强制只读 → read-only；
+//   - 服务器在恢复（只读副本）、会话强制只读或角色只读 → read-only；
 //   - 超级用户或拥有库 CREATE 权限 → read-write；
 //   - 其余报告未知（具体表级写权限未枚举）。
 func effectivePermission(row serverInfoRow) core.PermissionState {
-	if row.InRecovery || row.SessionRO == "on" {
+	if row.InRecovery || row.SessionRO == "on" || (row.RoleReadOnly != nil && *row.RoleReadOnly) {
 		return core.PermissionReadOnly
 	}
 	if (row.RoleSuper != nil && *row.RoleSuper) || row.CanCreate {
@@ -149,6 +151,14 @@ func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	permission := core.PermissionUnknown
 	if info, perr := a.readServerInfo(ctx, conn); perr == nil {
 		permission = info.Permission
+	}
+	// G45 回归修复：资产声明只读时强制会话只读（此前仅适配器开关生效）。
+	if t.ReadOnly && !a.ReadOnlySession {
+		a2 := *a
+		a2.ReadOnlySession = true
+		if err := a2.initSession(ctx, conn, statementTimeout); err != nil {
+			return nil, classify(err, "postgres.session", s)
+		}
 	}
 
 	query := conn.Query

@@ -49,12 +49,14 @@ func (c *Client) InspectHostKey(ctx context.Context, host string, port int) (Hos
 	case sshcfg.TrustConfirmed:
 		return info, state, nil
 	default:
-		op := "首次连接"
+		// G36：未确认与已变更指纹使用可区分的固定文案（主机键为归一化标识）。
 		if state == sshcfg.TrustChanged {
-			op = "主机密钥已变化"
+			return info, state, core.NewError(core.ErrHostKey, "ssh.inspect",
+				fmt.Sprintf("主机密钥已变化，连接被阻断：请经人工核验流程确认主机 %s 的新指纹",
+					sshcfg.NormalizeHost(host, port)), nil)
 		}
 		return info, state, core.NewError(core.ErrHostKey, "ssh.inspect",
-			fmt.Sprintf("%s，请确认主机 %s 的新指纹", op, sshcfg.NormalizeHost(host, port)), nil)
+			fmt.Sprintf("首次连接，请确认主机 %s 的新指纹", sshcfg.NormalizeHost(host, port)), nil)
 	}
 }
 
@@ -159,39 +161,54 @@ func (c *Client) dialWithAuth(ctx context.Context, t core.Target, s core.Secrets
 	if err != nil {
 		var ce *core.Error
 		if errors.As(err, &ce) {
-			return nil, "", ce // 回调的分类错误（如 host-key）原样保留
+			ce.Message = core.Scrub(ce.Message, s) // 回调错误（如 host-key）保留分类并脱敏
+			return nil, "", ce
 		}
 		msg := err.Error()
 		switch {
 		case containsAny(msg, []string{"unable to authenticate", "auth failed", "permission denied"}):
+			// G36：认证失败使用固定文案，不含服务器原始错误与用户名组合。
 			return nil, "", core.NewError(core.ErrAuth, "ssh.auth",
-				"SSH 认证失败，请检查用户名与密码", err)
+				"SSH 认证失败，请检查用户名与密码", core.ScrubError(err, s))
 		case containsAny(msg, []string{"no supported methods remain", "no auth"}):
 			return nil, "", core.NewError(core.ErrAuth, "ssh.auth",
-				"服务器不接受密码认证", err)
+				"服务器不接受密码认证", core.ScrubError(err, s))
 		}
-		return nil, "", classifyDial(err)
+		ce2 := classifyDial(err)
+		ce2.Message = core.Scrub(ce2.Message, s) // 其余错误一律脱敏（用户名/密码组合串）
+		return nil, "", ce2
 	}
 	return conn, string(conn.ServerVersion()), nil
 }
 
-// dialContext 包装 gossh.Dial 以遵守 ctx 取消（gossh.Dial 本身无 ctx 参数）。
+// dialContext 分两段实现 ctx 取消（G35）：
+//   - TCP：net.Dialer.DialContext 原生支持取消，取消后不会留下迟到连接；
+//   - 握手：gossh.NewClientConn 的版本交换读取无法被 ctx 打断，
+//     用守护 goroutine 在取消时关闭连接，使阻塞读立即返回并回收连接。
 func dialContext(ctx context.Context, addr string, config *gossh.ClientConfig) (*gossh.Client, error) {
-	type result struct {
-		conn *gossh.Client
-		err  error
+	d := net.Dialer{}
+	conn, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
 	}
-	ch := make(chan result, 1)
+	handshakeDone := make(chan struct{})
 	go func() {
-		conn, err := gossh.Dial("tcp", addr, config)
-		ch <- result{conn, err}
+		select {
+		case <-ctx.Done():
+			conn.Close() // 解除握手阻塞并关闭迟到连接
+		case <-handshakeDone:
+		}
 	}()
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case r := <-ch:
-		return r.conn, r.err
+	sconn, chans, reqs, err := gossh.NewClientConn(conn, addr, config)
+	close(handshakeDone)
+	if err != nil {
+		conn.Close() // 握手失败：立即回收（认证从未开始）
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr // 取消优先于握手错误
+		}
+		return nil, err
 	}
+	return gossh.NewClient(sconn, chans, reqs), nil
 }
 
 func fingerprintOf(key gossh.PublicKey) HostKeyInfo {
@@ -213,6 +230,12 @@ func containsAny(msg string, keys []string) bool {
 }
 
 func classifyDial(err error) *core.Error {
+	if errors.Is(err, context.Canceled) {
+		return core.NewError(core.ErrCanceled, "ssh.dial", "操作已取消", err)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return core.NewError(core.ErrTimeout, "ssh.dial", "操作超时", err)
+	}
 	msg := err.Error()
 	switch {
 	case containsAny(msg, []string{"no such host", "connection refused", "i/o timeout", "timed out", "network unreachable", "connectex"}):
@@ -221,4 +244,14 @@ func classifyDial(err error) *core.Error {
 		return core.NewError(core.ErrTLS, "ssh.dial", "SSH 协议握手失败", err)
 	}
 	return core.NewError(core.ErrInternal, "ssh.dial", msg, err)
+}
+
+// BeginHostKeyConfirmation 把探查到的指纹登记为待确认项（G34 接线口）。
+// UI 展示 PendingConfirmation 的指纹并由用户决定：ConfirmPending（首次）/
+// ConfirmPendingAfterReview（变更核验）/ CancelPending（取消）。
+func (c *Client) BeginHostKeyConfirmation(host string, port int, info HostKeyInfo) (sshcfg.PendingConfirmation, error) {
+	if c.Trust == nil {
+		return sshcfg.PendingConfirmation{}, core.NewError(core.ErrState, "ssh.inspect", "未配置主机信任存储", nil)
+	}
+	return c.Trust.BeginConfirm(host, port, info.Algorithm, info.Fingerprint)
 }

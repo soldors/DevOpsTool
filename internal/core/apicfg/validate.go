@@ -1,0 +1,104 @@
+package apicfg
+
+import (
+	"net/url"
+
+	"opstool/internal/core"
+)
+
+// ValidateFrozen 对变量替换后的冻结快照做出站前校验（G24）。
+// 规则（冻结）：
+//   - URL 必须是合法的 http/https 绝对地址，主机非空；
+//   - URL 不得内嵌用户信息（user:pass@host）；
+//   - 请求头键必须是合法 token（RFC 7230），值不得包含换行等控制字符
+//     （防头注入）；键内不允许空格与冒号。
+func ValidateFrozen(f FrozenRequest) *core.Error {
+	u, err := url.Parse(f.URL)
+	if err != nil {
+		return core.NewError(core.ErrInvalid, "apicfg.validate", "URL 无法解析", err)
+	}
+	switch u.Scheme {
+	case "http", "https":
+	default:
+		return core.NewError(core.ErrInvalid, "apicfg.validate",
+			"仅支持 http/https 地址", nil)
+	}
+	if u.Host == "" {
+		return core.NewError(core.ErrInvalid, "apicfg.validate", "URL 缺少主机", nil)
+	}
+	if u.User != nil {
+		return core.NewError(core.ErrInvalid, "apicfg.validate",
+			"URL 不得内嵌用户名或密码，请改用认证配置", nil)
+	}
+	for i, h := range f.Headers {
+		if err := validateHeaderKey(h.Key); err != nil {
+			return core.NewError(core.ErrInvalid, "apicfg.validate",
+				"请求头键非法（第 "+itoa2(i+1)+" 个）", err)
+		}
+		if err := validateHeaderValue(h.Value); err != nil {
+			return core.NewError(core.ErrInvalid, "apicfg.validate",
+				"请求头值包含非法字符（"+h.Key+"）", err)
+		}
+	}
+	return nil
+}
+
+func validateHeaderKey(key string) error {
+	if key == "" {
+		return errInvalidHeaderKey
+	}
+	for i := 0; i < len(key); i++ {
+		c := key[i]
+		if !isTokenChar(c) {
+			return errInvalidHeaderKey
+		}
+	}
+	return nil
+}
+
+func validateHeaderValue(value string) error {
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		// 可见字符 + 空白（含 HTAB）；拒绝 CR/LF 与其他控制字符（防头注入）。
+		if c == '\t' || c == ' ' || c > 0x1f && c < 0x7f {
+			continue
+		}
+		return errInvalidHeaderValue
+	}
+	return nil
+}
+
+func isTokenChar(c byte) bool {
+	switch {
+	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return true
+	}
+	switch c {
+	case '!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~':
+		return true
+	}
+	return false
+}
+
+type headerError string
+
+func (e headerError) Error() string { return string(e) }
+
+const (
+	errInvalidHeaderKey   = headerError("header key invalid")
+	errInvalidHeaderValue = headerError("header value invalid")
+)
+
+func itoa2(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var buf [8]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(buf[i:])
+}

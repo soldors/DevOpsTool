@@ -70,9 +70,20 @@ func TestEnvironmentAndVariables(t *testing.T) {
 	s := mustOpen(t, path)
 	if err := s.SaveEnvironment(Environment{Name: "生产", Variables: []Variable{
 		{Key: "host", Value: "api.example.com"},
-		{Key: "token", Value: "secret-token-value-123", Secret: true},
+		{Key: "token", Value: "", Secret: true, CredentialRef: "cred-token-1"},
 	}}); err != nil {
 		t.Fatal(err)
+	}
+	// G23：受保护变量不允许明文；明文变量不允许引用。
+	if err := s.SaveEnvironment(Environment{Name: "坏-明文", Variables: []Variable{
+		{Key: "token", Value: "plaintext", Secret: true, CredentialRef: "cred-x"},
+	}}); !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("受保护变量明文应拒绝: %v", err)
+	}
+	if err := s.SaveEnvironment(Environment{Name: "坏-引用", Variables: []Variable{
+		{Key: "host", Value: "h", CredentialRef: "cred-x"},
+	}}); !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("明文变量带引用应拒绝: %v", err)
 	}
 	if err := s.SaveEnvironment(Environment{Name: "生产"}); !core.IsKind(err, core.ErrInvalid) {
 		t.Fatalf("重名环境应拒绝: %v", err)
@@ -87,8 +98,13 @@ func TestEnvironmentAndVariables(t *testing.T) {
 	if len(envs) != 1 || !envs[0].Has("token") {
 		t.Fatalf("环境列表错误: %+v", envs)
 	}
-	if v, _ := envs[0].Value("token"); v != "secret-token-value-123" {
-		t.Fatalf("变量值错误: %s", v)
+	// G23：受保护变量的值不回填（读取恒为空，值在凭据存储中）。
+	if v, _ := envs[0].Value("token"); v != "" {
+		t.Fatalf("受保护变量不应回填值: %s", v)
+	}
+	refs := SecretVariableRefs(&envs[0])
+	if len(refs) != 1 || refs[0].Key != "token" || refs[0].CredentialRef != "cred-token-1" {
+		t.Fatalf("引用列表错误: %+v", refs)
 	}
 }
 

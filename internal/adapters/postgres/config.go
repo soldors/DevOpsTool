@@ -97,20 +97,25 @@ func (a *Adapter) openConn(ctx context.Context, t core.Target, s core.Secrets, s
 // initSession 把会话固定为只读并设置语句超时（G08 复用）。
 // 服务器端 statement_timeout 与客户端 ctx 双保险，单位毫秒。
 func (a *Adapter) initSession(ctx context.Context, conn *pgx.Conn, statementTimeoutMillis int) error {
-	var script []string
-	if statementTimeoutMillis > 0 {
-		script = append(script,
-			fmt.Sprintf("SET statement_timeout = %d", statementTimeoutMillis))
-	}
-	if a.ReadOnlySession {
-		script = append(script, "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
-	}
-	for _, sql := range script {
+	for _, sql := range SessionInitSQL(statementTimeoutMillis, a.ReadOnlySession) {
 		if _, err := conn.Exec(ctx, sql); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// SessionInitSQL 生成本连接的初始化语句（G45 回归：纯函数便于验收）。
+// readOnly=true 时固定只读事务模式。
+func SessionInitSQL(statementTimeoutMillis int, readOnly bool) []string {
+	var script []string
+	if statementTimeoutMillis > 0 {
+		script = append(script, fmt.Sprintf("SET statement_timeout = %d", statementTimeoutMillis))
+	}
+	if readOnly {
+		script = append(script, "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
+	}
+	return script
 }
 
 // Close 不持全局资源；一次性连接由调用方关闭。预留以实现 Closeable 语义。
