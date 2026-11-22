@@ -31,3 +31,4 @@
 | G42 | 已通过 | `adapters/ssh/gate_test.go`（组合门禁：指纹确认→终端→列目录→下载→取消→变更阻断→断开回收）+ INTEGRATION.md §5（指纹流程/代次语义/浏览语义/试用步骤） | `go test ./internal/adapters/ssh/ -run TestFullJourneyGate` | 0 | 无 |
 | G43 | 已通过 | `core/audit`：RecordForSSHAsset/RecordForSFTPAsset（资产+环境关联）；ssh_sftp_test.go（追溯/幂等/敏感内容隔离：密码、命令输入、终端输出、文件内容不入审计） | `go test ./internal/core/audit/` | 0 | 无 |
 | G44 | 已通过 | `adapters/ssh/stress_test.go`（会话/传输/浏览三组压测）+ `reports/glm/g44-metrics.md`（测量记录与并发检测说明） | `go test ./internal/adapters/ssh/ -run TestStress -v` | 0；会话 20×2.9ms、传输 8×32MiB 快速取消 171ms、浏览 10×21ms，全部资源回落 | -race 需 CGO，已记录替代手段 |
+| G45 | 已通过（含 1 项回归修复） | `adapters/postgres`：RunQuery 对 ReadOnly 目标强制会话只读（回归修复）、权限探测补 rolreadonly、SessionInitSQL 提取；regress_test.go | `go test ./internal/adapters/postgres/`（回归：只读强制/TLS 矩阵/中文标识符/25006+42501 映射/权限推导） | 0 | 真实库实机项沿用 g05-postgres-live.md（-tags live） |
