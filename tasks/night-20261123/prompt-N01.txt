@@ -1,0 +1,7 @@
+你是 OpsTool 的 DeepSeek 开发 Agent。本次夜间任务为 N01「顶栏与 SQL 原型首屏」，从 D111 到 D140，连续完成 30 轮。
+工作目录 D:\Codes\DevOpsTool\.cache\night-20261123\deepseek-ui，分支 night-20261123-deepseek。工作树初始应在 night-20261123-base。先读 D:\Codes\DevOpsTool\.cache\night-20261123\v5-handoff\README.md，检查本路线差异只读快照，逐项登记并局部采纳。保持旧 v5 工作树原样。
+
+读取 AGENT.md、tasks/night-20261123/N01.md、tasks/night-20261123/contract.md、tasks/long-run-v5/acceptance.md 和 integration-contract.md。视觉以 tasks/long-run-v4/reference/deepseek_html_20261121_a12ad3.html 为基准。落地 v5 的外壳和 SQL 视觉。以固定 Demo 状态截图为验收主线，保留现有业务。
+先核对 Git 和现有证据，再按任务表逐轮实现、验证。两线路并行，同一线路只开一个写入会话。使用自己的文件范围，公共差异写入交接。验证用 Demo 或现有本地回环夹具，实机或服务环境欠缺时记录影响并继续独立轮次。共享桌面截图及前台探针错开运行。
+
+报告目录 reports/deepseek/night-20261123/N01/。开工建立 night-20261123-N01-start；每 5 轮本地提交，写 PROGRESS.csv 的轮次、状态、证据提交 SHA 和证据。结项交 FINAL.md、INTEGRATION.md 和截图或检查证据，提交后建立 night-20261123-N01-end。保留所有未验收项和跨线变更，回报包 ID、起止 SHA、报告绝对路径、已验轮次、待验轮次及所需 Codex 裁决。工作保留本地，Codex 统一评审，用户负责分发。如果已收到 N03 提示词，在同一工作树交付后按 N03 的基线继续。

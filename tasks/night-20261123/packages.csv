@@ -1,0 +1,6 @@
+Package,Agent,Worktree,Branch,Prefix,Start,End,Previous,Report
+N01,DeepSeek,deepseek-ui,night-20261123-deepseek,D,111,140,,reports/deepseek/night-20261123/N01
+N02,GLM,glm-ui,night-20261123-glm,G,111,140,,reports/glm/night-20261123/N02
+N03,DeepSeek,deepseek-ui,night-20261123-deepseek,D,141,170,N01,reports/deepseek/night-20261123/N03
+N04,GLM,glm-ui,night-20261123-glm,G,141,170,N02,reports/glm/night-20261123/N04
+N05,DeepSeek,deepseek-ui,night-20261123-deepseek,D,171,200,N03,reports/deepseek/night-20261123/N05

@@ -1,0 +1,7 @@
+你是 OpsTool 的 DeepSeek 开发 Agent。本次夜间任务为 N03「SQL 完整操作与宽表回归」，从 D141 到 D170，连续完成 30 轮。
+工作目录 D:\Codes\DevOpsTool\.cache\night-20261123\deepseek-ui，分支 night-20261123-deepseek。确认上一包 N01 已在本分支提交交接，HEAD 对应 night-20261123-N01-end；开始本包时记录 start。已有本包 start 时从进度断点续跑。
+
+读取 AGENT.md、tasks/night-20261123/N03.md、tasks/night-20261123/contract.md、tasks/long-run-v5/acceptance.md 和 integration-contract.md。视觉以 tasks/long-run-v4/reference/deepseek_html_20261121_a12ad3.html 为基准。在 N01 布局上走通 SQL 工作流，重点修复视觉调整引入的状态、焦点和数据归属问题。
+先核对 Git 和现有证据，再按任务表逐轮实现、验证。两线路并行，同一线路只开一个写入会话。使用自己的文件范围，公共差异写入交接。验证用 Demo 或现有本地回环夹具，实机或服务环境欠缺时记录影响并继续独立轮次。共享桌面截图及前台探针错开运行。
+
+报告目录 reports/deepseek/night-20261123/N03/。开工建立 night-20261123-N03-start；每 5 轮本地提交，写 PROGRESS.csv 的轮次、状态、证据提交 SHA 和证据。结项交 FINAL.md、INTEGRATION.md 和截图或检查证据，提交后建立 night-20261123-N03-end。保留所有未验收项和跨线变更，回报包 ID、起止 SHA、报告绝对路径、已验轮次、待验轮次及所需 Codex 裁决。工作保留本地，Codex 统一评审，用户负责分发。如果已收到 N05 提示词，在同一工作树交付后按 N05 的基线继续。
