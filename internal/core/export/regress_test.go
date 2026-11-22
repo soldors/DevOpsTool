@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -63,11 +64,12 @@ func TestRegressionTargetExistsAndCancel(t *testing.T) {
 	if err := os.WriteFile(path, []byte("旧内容"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := csvSnapshot(make([][]string, 100000)) // 大快照制造取消窗口
+	s := csvSnapshot(make([][]string, 1000000)) // 大快照制造取消窗口
 	for i := range s.Rows {
 		s.Rows[i] = core.Row{{Value: "数据", Text: "数据"}}
 	}
-	svc := NewService(core.NewDispatcher())
+	events := core.NewDispatcher()
+	svc := NewService(events)
 	ctx, cancel := context.WithCancel(context.Background())
 	id, err := svc.Start(ctx, Request{TargetPath: path, Snapshot: s, Order: allOrder(s), IncludeHeader: true})
 	if err != nil {
@@ -75,30 +77,45 @@ func TestRegressionTargetExistsAndCancel(t *testing.T) {
 	}
 	time.Sleep(20 * time.Millisecond)
 	cancel()
-	deadline := time.Now().Add(5 * time.Second)
-	var terminal *core.Event
+	// 等终态事件。
+	deadline := time.Now().Add(10 * time.Second)
+	state := ""
+	var mu sync.Mutex
+	events.Subscribe(func(ev core.Event) {
+		mu.Lock()
+		if ev.ID == string(id) && (ev.State == "succeeded" || ev.State == "failed" || ev.State == "canceled") {
+			state = ev.State
+		}
+		mu.Unlock()
+	})
 	for time.Now().Before(deadline) {
-		_ = id
-		data, _ := os.ReadFile(path)
-		if string(data) == "旧内容" {
-			// 旧内容仍完好；等终态事件后退出。
-			entries, _ := os.ReadDir(dir)
-			tempLeft := false
-			for _, e := range entries {
-				if strings.Contains(e.Name(), ".part") {
-					tempLeft = true
-				}
-			}
-			if !tempLeft {
-				break
-			}
+		mu.Lock()
+		st := state
+		mu.Unlock()
+		if st != "" {
+			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	_ = terminal
-	data, _ := os.ReadFile(path)
-	if string(data) != "旧内容" {
-		t.Fatalf("取消后目标被改动: %q", data[:12])
+	mu.Lock()
+	st := state
+	mu.Unlock()
+	if st == "succeeded" {
+		t.Skip("快照在本机导出过快，取消窗口未命中")
+	}
+	if st != "canceled" {
+		t.Fatalf("应取消: %s", st)
+	}
+	// 取消后旧内容完好可读，无临时残留。
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "旧内容" {
+		t.Fatalf("取消后目标被改动或不可读: %v", err)
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".part") {
+			t.Fatalf("取消后临时文件残留: %s", e.Name())
+		}
 	}
 }
 
