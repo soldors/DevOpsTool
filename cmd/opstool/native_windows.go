@@ -37,30 +37,34 @@ var (
 )
 
 type nativeWindow struct {
-	hwnd        uintptr
-	dpi         int32
-	thread      uint32
-	instance    uintptr
-	painter     nativePainter
-	app         *appState
-	hits        hitRegistry
-	layout      layout
-	editorLib   *editor.Library
-	panes       map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
-	mock        *mockService
-	live        *liveWorkbench
-	liveExport  core.TransferID
-	popup       uintptr
-	popupKind   string
-	popupFocus  int
-	conn        *connDialogState
-	startSize   string
-	autorunMode string
+	hwnd         uintptr
+	dpi          int32
+	thread       uint32
+	instance     uintptr
+	painter      nativePainter
+	app          *appState
+	hits         hitRegistry
+	popupHits    hitRegistry
+	windowBuffer paintBuffer
+	popupBuffer  paintBuffer
+	windowHover  hoverState
+	popupHover   hoverState
+	paintHover   *hoverState
+	layout       layout
+	editorLib    *editor.Library
+	panes        map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
+	mock         *mockService
+	live         *liveWorkbench
+	liveExport   core.TransferID
+	popup        uintptr
+	popupKind    string
+	popupFocus   int
+	conn         *connDialogState
+	startSize    string
+	autorunMode  string
 
 	// 交互状态
 	focusIndex  int
-	hoverX      int32
-	hoverY      int32
 	mouseDown   bool
 	dragSplit   bool
 	dragStartY  int32
@@ -118,6 +122,8 @@ func runNative(opts startOptions) error {
 	d.mock = newMockService()
 	d.mock.emitToUI = d.postToUI
 	defer d.painter.release()
+	defer d.windowBuffer.release()
+	defer d.popupBuffer.release()
 	nativeUI = d
 	defer func() { nativeUI = nil }()
 	if err := d.create(); err != nil {
@@ -463,6 +469,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wapi.WM_MOUSEMOVE:
 		d.onMouseMove(lParam)
+		return 0
+	case wmMouseLeave:
+		d.windowHover.leave(hwnd)
 		return 0
 	case wapi.WM_MOUSEWHEEL:
 		d.onMouseWheel(wParam)

@@ -32,20 +32,21 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
-	d.hoverX, d.hoverY = x, y
+	d.windowHover.move(d.hwnd, x, y)
 	if d.dragSplit {
 		dy := y - d.dragStartY
-		avail := d.layout.editor.Bottom + d.layout.splitter.Bottom - d.layout.splitter.Top - d.layout.editor.Top
+		splitterHeight := d.layout.splitter.Bottom - d.layout.splitter.Top
+		avail := d.layout.results.Bottom - d.layout.editor.Top - splitterHeight
 		if avail <= 0 {
 			return
 		}
 		// 结果区高度变化 = -dy
-		newRatio := d.dragStartR - float64(dy)/float64(avail)
-		d.app.resultsHeightRatio = clampF(newRatio, 0.12, 0.85)
-		d.relayout()
-		return
+		newRatio := clampF(d.dragStartR-float64(dy)/float64(avail), 0.12, 0.85)
+		if d.app.resultsHeightRatio != newRatio {
+			d.app.resultsHeightRatio = newRatio
+			d.relayout()
+		}
 	}
-	d.invalidate()
 }
 
 func clampF(v, lo, hi float64) float64 {
@@ -88,22 +89,36 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	delta := int16(wParam >> 16)
-	if d.app.module == moduleSQL {
+	if d.app.module == moduleSQL && d.windowHover.active {
 		l := d.layout
-		if inside(l.sidebar, d.hoverX, d.hoverY) {
+		x, y := d.windowHover.x, d.windowHover.y
+		if inside(l.sidebar, x, y) {
 			maxScroll := max(0, d.app.sidebarBottomY-l.sidebar.Bottom+d.app.sidebarScroll)
-			d.app.sidebarScroll = min(maxScroll, max(0, d.app.sidebarScroll-int32(delta)*d.px(64)/120))
-		} else if inside(l.results, d.hoverX, d.hoverY) {
+			next := min(maxScroll, max(0, d.app.sidebarScroll-int32(delta)*d.px(64)/120))
+			if next != d.app.sidebarScroll {
+				d.app.sidebarScroll = next
+				invalidateRegion(d.hwnd, &l.sidebar)
+			}
+		} else if inside(l.results, x, y) {
 			if shiftDown() {
-				d.app.gridScrollX -= int32(delta) * d.px(2) / 120 * 20
+				if offset := int32(delta) * d.px(2) / 120 * 20; offset != 0 {
+					next := max(0, d.app.gridScrollX-offset)
+					if next != d.app.gridScrollX {
+						d.app.gridScrollX = next
+						invalidateRegion(d.hwnd, &l.results)
+					}
+				}
 			} else if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
 				visible := visibleRowOrder(s.result, s.view)
 				pages := max(1, (len(visible)+resultPageSize-1)/resultPageSize)
-				s.view.page = min(pages, max(1, s.view.page-int(delta)/120))
+				next := min(pages, max(1, s.view.page-int(delta)/120))
+				if next != s.view.page {
+					s.view.page = next
+					invalidateRegion(d.hwnd, &l.results)
+				}
 			}
 		}
 	}
-	d.invalidate()
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {

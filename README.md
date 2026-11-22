@@ -1,24 +1,25 @@
-# OpsTool Demo
+# OpsTool
 
-这是桌面底座的最小原型。两个 Scintilla 原生子窗口负责编辑。默认 GDI 模式用同一套代码绘制标题栏、按钮、状态栏和测试弹窗，布局按系统 DPI 缩放。标签内的 SQL 是本地示例文本，F5 用于测试 UI 线程投递。
+OpsTool 使用 Win32 GDI 自绘工作台和 Scintilla 编辑器，默认以浅色两栏呈现 SQL 演示数据。真实 PostgreSQL 模式通过 `-live` 启动，支持保存只读连接、浏览数据库对象、执行与取消 SQL、查询本地历史及导出 CSV。
 
 正式工作台的开发范围、验收条目、界面规范和可点击原型见 [开发交接](docs/README.md)。
 
 Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools 参考路径。
 
-## 桌面验证
+## 启动与验证
 
-1. 双击 `dist/OpsTool-Demo-x64.exe`。32 位系统使用 `dist/OpsTool-Demo-x86.exe`。
-2. 从左侧工作区打开「健康检查.sql」并修改文字，然后用 `Ctrl+Tab` 切到「状态汇总.sql」并切回，检查文字和光标是否保留。
-3. 在编辑器内按 `F5`，或点击「界面自检」。诊断面板显示本次成功投递数与实际耗时，状态栏显示 `3000/3000 次 UI 投递`。
-4. 拖动窗口边框缩放，检查窄窗口下的脚本标签、编辑区和状态栏。点击「说明」检查弹窗是否盖住编辑器。
+1. 双击 `dist/integration-20261122/OpsTool-Demo-x64.exe` 查看工作台演示。32 位系统使用同目录的 x86 版，Win7 使用该目录下的 `win7` 候选包。
+2. 用 `Ctrl+Tab` 切换查询。按 `F5` 或 `Ctrl+Enter` 运行选中的单条语句，未选中文本时运行光标所在语句。
+3. 缩小窗口，检查执行目标、结果区和状态栏。点选对象树时，核对当前标签的执行目标保持独立。
 
-标准包和 Win7 测试包双击都使用自绘 GDI 界面。可在 PowerShell 中通过 `-render d2d` 单独测试 XCGUI 渲染路径。
+标准包和 Win7 测试包双击都使用自绘 GDI 界面。`-render d2d` 打开独立的 XCGUI 兼容性演示。
 
 ```powershell
-.\dist\OpsTool-Demo-x64.exe -render gdi
-.\dist\OpsTool-Demo-x64.exe -render d2d
+.\dist\integration-20261122\OpsTool-Demo-x64.exe -render gdi
+.\dist\integration-20261122\OpsTool-Demo-x64.exe -live
 ```
+
+进入真实模式后，在「资产」中新建 PostgreSQL 连接，使用经授权的低权限只读账号。生产资产启用 `verify-full`。测试连接后保存，再由「打开查询」或工具栏连接入口绑定目标。连接、DPAPI 凭据与本地历史保存在 `%LOCALAPPDATA%\OpsTool\workbench`，可在测试时通过 `-data-dir` 指定独立目录。API 和 SSH/SFTP 模块目前使用演示数据。
 
 ## 从源码构建
 
@@ -26,7 +27,7 @@ Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools
 .\scripts\build.ps1
 ```
 
-构建脚本使用本机 Go，关闭 CGO，生成 `amd64` 和 `386` 两个独立的 EXE。构建 Win7 测试包时使用 `-Win7`，通过 `-GoExe` 指定与目标镜像补丁级别匹配的 [XTLS/go-win7 SDK](https://github.com/XTLS/go-win7#compatibility)。
+集成后的模块依赖要求 Go 1.26。构建脚本关闭 CGO，生成 `amd64` 和 `386` 两个独立的 EXE。构建 Win7 测试包时使用 `-Win7`，通过 `-GoExe` 指定与目标镜像补丁级别匹配的 [XTLS/go-win7 SDK](https://github.com/XTLS/go-win7#compatibility)。
 
 ```powershell
 .\scripts\build.ps1 -Win7 -GoExe 'C:\SDK\go-win7\bin\go.exe'

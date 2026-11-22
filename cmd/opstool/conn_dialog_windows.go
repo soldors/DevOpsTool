@@ -160,7 +160,6 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	if cd == nil {
 		return
 	}
-	d.hits.reset()
 	p.fillRect(dc, rect, c.Panel)
 	p.roundFrame(dc, wapi.RECT{Left: 0, Top: 0, Right: rect.Right - 1, Bottom: rect.Bottom - 1}, px(radiusPanel), c.Border, 1)
 	// 标题
@@ -171,7 +170,7 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	}
 	p.stroke(dc, closeR.Left+px(6), closeR.Top+px(6), closeR.Right-px(6), closeR.Bottom-px(6), c.Muted)
 	p.stroke(dc, closeR.Left+px(6), closeR.Bottom-px(6), closeR.Right-px(6), closeR.Top+px(6), c.Muted)
-	d.hits.add(closeR, act("popup-cancel", "", 0), "关闭")
+	d.popupHits.add(closeR, act("popup-cancel", "", 0), "关闭")
 	p.hLine(dc, 0, px(52), rect.Right, c.Border)
 
 	labelW := px(84)
@@ -201,7 +200,7 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 			val, col = "—", c.DisabledText
 		}
 		p.textLeft(dc, inset(vr, px(10), 0), p.code, col, val)
-		d.hits.addFocus(vr, act("conn-field", f.key, i), f.label)
+		d.popupHits.addFocus(vr, act("conn-field", f.key, i), f.label)
 		y += fieldH + gap
 	}
 	// 环境 + 只读
@@ -215,17 +214,17 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	p.roundRect(dc, envR, px(radiusControl), c.Raised)
 	p.roundFrame(dc, envR, px(radiusControl), c.Border, 1)
 	p.textLeft(dc, inset(envR, px(10), 0), p.body, c.Text, envVal)
-	d.hits.add(envR, act("conn-env", "", 0), "环境")
+	d.popupHits.add(envR, act("conn-env", "", 0), "环境")
 	roR := box(envR.Right+px(16), y, px(120), fieldH)
 	if cd.live {
 		tlsR := box(roR.Left, roR.Top, px(154), fieldH)
 		drawSecondaryButton(dc, p, c, tlsR, "TLS "+cd.tlsMode, !cd.envProd, d.hoverIn(tlsR))
 		if !cd.envProd {
-			d.hits.add(tlsR, act("conn-tls", "", 0), "切换连接 TLS 模式")
+			d.popupHits.add(tlsR, act("conn-tls", "", 0), "切换连接 TLS 模式")
 		}
 	} else {
 		drawCheckbox(dc, p, c, roR, "只读连接", cd.readOnly)
-		d.hits.add(roR, act("conn-readonly", "", 0), "只读连接")
+		d.popupHits.add(roR, act("conn-readonly", "", 0), "只读连接")
 	}
 	y += fieldH + gap
 
@@ -244,13 +243,13 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	saveR := box(rect.Right-px(104), btnY, px(88), px(32))
 	p.roundRect(dc, saveR, px(radiusControl), c.Primary)
 	p.textCenter(dc, saveR, p.bodyStrong, c.PrimaryText, "保存")
-	d.hits.addFocus(saveR, act("conn-save", "", 0), "保存")
+	d.popupHits.addFocus(saveR, act("conn-save", "", 0), "保存")
 	cancelR := box(rect.Right-px(200), btnY, px(88), px(32))
 	drawSecondaryButton(dc, p, c, cancelR, "取消", true, d.hoverIn(cancelR))
-	d.hits.addFocus(cancelR, act("popup-cancel", "", 0), "取消")
+	d.popupHits.addFocus(cancelR, act("popup-cancel", "", 0), "取消")
 	testR := box(rect.Left+px(20), btnY, px(96), px(32))
 	drawSecondaryButton(dc, p, c, testR, "测试连接", true, d.hoverIn(testR))
-	d.hits.addFocus(testR, act("conn-test", "", 0), "测试连接")
+	d.popupHits.addFocus(testR, act("conn-test", "", 0), "测试连接")
 }
 
 func condI32(b bool, x, y int32) int32 {

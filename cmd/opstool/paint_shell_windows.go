@@ -126,7 +126,9 @@ func moduleNavWidth(m module) int32 {
 }
 
 func (d *nativeWindow) hoverIn(r wapi.RECT) bool {
-	return inside(r, d.hoverX, d.hoverY)
+	hover := d.paintHover
+	hover.regions = append(hover.regions, r)
+	return hover.active && inside(r, hover.x, hover.y)
 }
 
 // paintStatusBar 绘制底部 28 逻辑像素状态栏。

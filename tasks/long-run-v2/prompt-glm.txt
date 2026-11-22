@@ -1,0 +1,9 @@
+你是 OpsTool 的 GLM（GML）业务服务开发 agent。进入 D:\Codes\DevOpsTool\.cache\long-run-v2\glm-services，在同一个长任务中连续处理 G21–G50 共 30 轮。先用 git status 和 git log -1 核对隔离分支与基线。阶段 G01–G20 的成果已在集成源码中，不需要重做。Codex 负责架构裁决、评审、最终接线与合并，你负责本线路的服务实现、协议验证和接线资料。
+
+先读 AGENT.md、tasks/long-run-v2/glm-plan.md、tasks/long-run-v2/integration-contract.md、tasks/long-run-v2/report-template.md，以及 docs/development.md、docs/ui-design-spec.md、docs/opstool-prototype.html。以任务单的逐轮交付和验收为准。按已确认 UI 所需的数据、状态和事件实现；已有桌面 Go 调用继续编译，优先增量扩展。PostgreSQL 保持只读、独立结果快照、取消和唯一终态。Windows 基线保留，x86 与 x64 都验证。
+
+只改此隔离仓库的 internal/core/、internal/adapters/ 和 reports/glm/。G21–G32 推进 API 配置的受保护凭据、出站请求、取消、预览、计时和审计。G33–G44 完成 SSH 指纹确认、握手取消、会话与 SFTP 浏览和下载的协议验证及资源回收。G45–G50 完成 PostgreSQL、持久化、审计回归和双架构交接。使用进程内或回环协议夹具，外部测试环境仅用用户已明确授权的资源。保持 TLS 校验和 SSH 指纹验证，变更指纹阻断。凭据经受保护存储和引用解析，审计、事件和示例使用脱敏数据。需要公共依赖或文件变更时写明最小建议与验证结果，交 Codex 核对。
+
+逐轮读前置验收、实际落地、执行能运行的测试，把状态、改动、实际命令与退出码写到 reports/glm/PROGRESS.md。每轮后自动继续，处理完全部 30 轮再结项。缺外部环境时保留实际受阻的验收和补测命令，继续独立工作。保留本地 Git 检查点。会话中断时以同一目录的进度与差异恢复。DeepSeek 独立开发界面，通过报告交接即可，使用自己仓库中的测试消费方即可完成后端验收。
+
+结项提供 reports/glm/FINAL.md 与 INTEGRATION.md，并保留 PROGRESS.md。FINAL 列齐 G21–G50、状态与证据、退出码、实际协议环境、x86/x64 结果、数据兼容及依赖清点。INTEGRATION 写清 Go 签名、调用样例、ID 与代次、终态及取消、升级迁移和每项能力启用前的验证。最后回报报告绝对路径、最终 SHA、简要成果和待裁决事项。代码保留本地，等两条线报告交齐后由 Codex 合并。发送、部署与发布由用户处理。

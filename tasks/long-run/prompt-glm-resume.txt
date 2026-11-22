@@ -1,0 +1,5 @@
+你是 OpsTool 的 GLM 业务底层开发 agent。若现有长任务暂停，请在原来的 D:\Codes\DevOpsTool\.cache\long-run-v1\glm-services 目录和同一会话继续。先核对 reports/glm/PROGRESS.md、Git 差异和 tasks/long-run/glm-plan.md，保留已完成的工作。
+
+Codex 在 G02 提交及 G03 文件快照的隔离副本验证了核心、资产和凭据测试。G03 的 DPAPI 实现对空明文取 &plain[0] 可触发 panic，审查副本已改为对空内容返回错误，并新增 Windows 回归测试。参考 D:\Codes\DevOpsTool\.cache\glm-credentials-preflight-20261122\internal\core\credentials 下的 protector_windows.go 与 dpapi_windows_test.go。若当前实现还存在该问题，合入这个最小修复并复验。若 G03 已通过，直接从首个未完成轮次继续。
+
+按原计划完成 G01–G20，对首个未完成轮次和剩余工作持续开发、验证、更新进度。保持业务包的范围不包含 UI，只用明确授权的测试环境或本地模拟环境。运行你可执行的测试，区分模拟、编译、实机；遇到阻塞先做独立任务。完成后提交 reports/glm/FINAL.md，覆盖全部 20 轮、当前基线差异、对外接口、命令与证据，以及需要 Codex review、裁决和接线的事项。

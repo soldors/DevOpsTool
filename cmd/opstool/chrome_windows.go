@@ -146,7 +146,7 @@ func (p nativePainter) stroke(dc uintptr, fromX, fromY, toX, toY int32, color ui
 	}
 }
 
-// paintWindow 是主窗权重绘入口：重建命中表 → 绘制标题栏 → 绘制外壳 → 绘制模块页。
+// paintWindow builds the frame in a memory DC, then copies the dirty pixels.
 func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	var paint paintStruct
 	dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
@@ -155,10 +155,35 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	}
 	defer func() { endPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint))) }()
 	var rect wapi.RECT
-	wapi.GetClientRect(hwnd, &rect)
-
+	if !wapi.GetClientRect(hwnd, &rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top ||
+		paint.paint.Right <= paint.paint.Left || paint.paint.Bottom <= paint.paint.Top {
+		return
+	}
+	buffer, hover := &d.windowBuffer, &d.windowHover
 	if popup {
-		d.paintPopup(dc, rect)
+		buffer, hover = &d.popupBuffer, &d.popupHover
+	}
+	d.paintHover = hover
+	defer func() { d.paintHover = nil }()
+	if buffer.prepare(dc, rect.Right-rect.Left, rect.Bottom-rect.Top) {
+		d.paintFrame(buffer.dc, rect, popup)
+		if buffer.present(dc, paint.paint) {
+			return
+		}
+		buffer.release()
+	}
+	d.paintFrame(dc, rect, popup)
+}
+
+func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
+	d.paintHover.regions = d.paintHover.regions[:0]
+	if popup {
+		d.popupHits.reset()
+		if d.popupKind == "conn" {
+			d.paintConnDialog(dc, rect)
+		} else {
+			d.paintPopup(dc, rect)
+		}
 		return
 	}
 	d.hits.reset()
@@ -168,7 +193,6 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	d.layout = l
 
 	d.painter.fill(dc, rect, c.Rail)
-	d.paintCaption(dc, rect)
 	d.paintTopBar(dc, l)
 	if d.app.module == moduleSQL {
 		d.paintSQL(dc, l)
@@ -182,13 +206,14 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	d.paintToast(dc, l)
 }
 
-func (d *nativeWindow) paintCaption(dc uintptr, rect wapi.RECT) {
-	p, c := d.painter, d.painter.col()
-	p.fill(dc, wapi.RECT{Left: 0, Top: 0, Right: rect.Right, Bottom: rect.Bottom}, c.Rail)
+func invalidate(hwnd uintptr) {
+	invalidateRegion(hwnd, nil)
 }
 
-func invalidate(hwnd uintptr) {
-	invalidateRect.Call(hwnd, 0, 0)
+func invalidateRegion(hwnd uintptr, rect *wapi.RECT) {
+	if hwnd != 0 {
+		invalidateRect.Call(hwnd, uintptr(unsafe.Pointer(rect)), 0)
+	}
 }
 
 func monitorInfo(hwnd uintptr) wapi.MONITORINFO {
@@ -299,6 +324,9 @@ func (d *nativeWindow) closePopup() {
 	d.cancelLiveConnTest()
 	enableWindow.Call(d.hwnd, 1)
 	wapi.DestroyWindow(popup)
+	d.popupBuffer.release()
+	d.popupHover = hoverState{}
+	d.popupHits.reset()
 	d.popup = 0
 	d.popupKind = ""
 	d.conn = nil
@@ -310,28 +338,19 @@ func (d *nativeWindow) closePopup() {
 func (d *nativeWindow) popupProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
 	case wapi.WM_PAINT:
-		var paint paintStruct
-		dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
-		if dc != 0 {
-			var rect wapi.RECT
-			wapi.GetClientRect(hwnd, &rect)
-			if d.popupKind == "conn" {
-				d.paintConnDialog(dc, rect)
-			} else {
-				d.paintPopup(dc, rect)
-			}
-			endPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
-		}
+		d.paintWindow(hwnd, true)
 		return 0
 	case wmEraseBackground:
 		return 1
 	case wapi.WM_MOUSEMOVE:
-		d.hoverX, d.hoverY = msgX(lParam), msgY(lParam)
-		invalidate(hwnd)
+		d.popupHover.move(hwnd, msgX(lParam), msgY(lParam))
+		return 0
+	case wmMouseLeave:
+		d.popupHover.leave(hwnd)
 		return 0
 	case wapi.WM_LBUTTONUP:
 		x, y := msgX(lParam), msgY(lParam)
-		if r, ok := d.hits.at(x, y); ok {
+		if r, ok := d.popupHits.at(x, y); ok {
 			if r.action.kind == "conn-field" {
 				d.popupFocus = r.action.n
 			}
@@ -345,7 +364,7 @@ func (d *nativeWindow) popupProc(hwnd uintptr, message uint32, wParam, lParam ui
 			return 0
 		case vkTabKey:
 			if d.popupKind == "conn" {
-				n := d.hits.focusCount()
+				n := d.popupHits.focusCount()
 				if n > 0 {
 					if shiftDown() {
 						d.popupFocus = (d.popupFocus - 1 + n) % n
@@ -501,7 +520,7 @@ func (d *nativeWindow) paintPopup(dc uintptr, rect wapi.RECT) {
 	ok := box(rect.Right-px(104), rect.Bottom-px(48), px(84), px(30))
 	p.roundRect(dc, ok, px(radiusControl), c.Primary)
 	p.textCenter(dc, ok, p.bodyStrong, c.PrimaryText, "确定")
-	d.hits.add(ok, act("popup-ok", "", 0), "确定")
+	d.popupHits.add(ok, act("popup-ok", "", 0), "确定")
 }
 
 func (d *nativeWindow) restoreFocus() {

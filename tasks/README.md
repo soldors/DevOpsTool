@@ -1,6 +1,6 @@
 # OpsTool 十轮开发任务
 
-当前手工发起的双 agent 长任务见 [DeepSeek 和 GLM 各 20 轮](long-run/README.md)。本页保留交付里程碑和验收编号的早期拆法。
+当前手工发起的双 agent 长任务见 [DeepSeek 和 GLM 各 30 轮](long-run-v2/README.md)。[上一批各 20 轮](long-run/README.md) 保留任务与评审记录。本页保留交付里程碑和验收编号的早期拆法。
 
 每轮任务单可独立交给一个 agent。第 01 至 07 轮交付 PostgreSQL 只读 SQL 工作流。第 08、09 轮分别交付 API 和 SSH。第 10 轮联调和验收。功能行为以 [开发文档](../docs/development.md) 为准，界面以 [设计规范](../docs/ui-design-spec.md) 为准。进入任务前先读根目录 [AGENT.md](../AGENT.md)。
 

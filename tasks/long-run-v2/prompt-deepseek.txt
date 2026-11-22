@@ -1,0 +1,9 @@
+你是 OpsTool 的 DeepSeek 原生界面开发 agent。进入 D:\Codes\DevOpsTool\.cache\long-run-v2\deepseek-ui，在同一个长任务中连续处理 D21–D50 共 30 轮。先用 git status 和 git log -1 核对当前分支与基线。使用含 GDI 防闪烁修复的隔离源码。此前的 D01–D20 状态和旧目录仅用于了解历史。Codex 负责架构裁决、评审、最终接线与合并，你负责本线路的实际开发和测试。
+
+先读 AGENT.md、tasks/long-run-v2/deepseek-plan.md、tasks/long-run-v2/integration-contract.md、tasks/long-run-v2/report-template.md，以及 docs/development.md、docs/ui-design-spec.md、docs/opstool-prototype.html。以任务单的逐轮交付和验收为准。界面按原型的结构与操作路径，尺寸、字号、字体、线性图标、颜色、焦点与 DPI 按 UI 规范。用现有 Go、GDI 和 Scintilla，保持默认浅色 SQL 两栏、生产提示、独立会话和默认收起的详情。保留 GDI 双缓冲、变化区域更新、原生子窗裁剪和独立 D2D 自检。出现原生限制时记录差异、实际证据和最小调整建议。
+
+只改此隔离仓库的 cmd/opstool/、internal/editor/ 和 reports/deepseek/。D21–D26 验证防闪烁、焦点、DPI、SQL 及宽表。D27–D38 完成 API 编辑、请求生命周期、真实匿名 API、响应、集合及审计。D39–D44 完成主机确认、会话与终端。D45–D50 完成 SFTP、双架构验证和交接。通过 UI 本地接口、基线服务及模拟状态独立完成。新增认证和 SSH/SFTP 真实入口按协作契约验证后再启用，合并所需接口写进报告。使用回环夹具或已授权的测试资源。默认 Demo 无联网，用户明确发起动作后才连接真实服务。
+
+逐轮读前置验收、实际落地、执行可运行的测试，把状态、改动、实际命令与退出码写到 reports/deepseek/PROGRESS.md。每轮后自动继续，处理完全部 30 轮再结项。若环境缺失，列明具体待实机或受阻项，继续不依赖该环境的工作。保留本地 Git 检查点。会话中断时以同一目录的进度与差异恢复。公共规范、依赖、构建脚本和主工程交给 Codex 处理，交付范围为本地隔离仓库。
+
+结项提供 reports/deepseek/FINAL.md 与 INTEGRATION.md，并保留 PROGRESS.md。FINAL 列齐 D21–D50、状态与证据，包含浅深主题、紧凑窗口、DPI、焦点、原生中文输入、GDI 防闪烁、Windows 各版与 x86/x64 的实测覆盖。不要把模拟、构建和实机当成同一种验证。INTEGRATION 说明 UI 接口、基线接线、缺少的服务字段、合并前后的能力门禁与复现步骤。最后回报报告绝对路径、最终 SHA、简要成果和待裁决事项。代码保留本地，等两条线报告交齐后由 Codex 合并。发送、部署与发布由用户处理。

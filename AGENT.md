@@ -1,12 +1,13 @@
 # OpsTool Agent 开发指南
 
-OpsTool 是面向 Windows 的运维桌面工具。现有原生底座使用 Go、GDI 自绘和 Scintilla。正式版首期实现 PostgreSQL 只读查询工作流，按「窗口与共享组件 → 连接资产 → SQL 会话与执行 → 结果与交付」推进。
+OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。原生工作台和 PostgreSQL 只读服务已经集成。本机真实协议验证了连接、对象浏览、执行、取消、CSV 和本地审计。后续工作是实机兼容回归并接通 API、SSH/SFTP 的原生入口。 [联合评审](tasks/long-run/review-20261122.md#两线联合集成)
 
 ## 先读哪些文件
 
 | 文件 | 用途 |
 | --- | --- |
-| [双 agent 长任务](tasks/long-run/README.md) | 两条各 20 轮的开发线路、可复制提示词、协作契约和结果报告 |
+| [当前双 agent 长任务](tasks/long-run-v2/README.md) | DeepSeek D21–D50、GLM G21–G50，共用基线、可复制提示词和验收流程 |
+| [上一批双 agent 长任务](tasks/long-run/README.md) | 各 20 轮历史任务单、接口约定和联合评审 |
 | [十轮交付里程碑](tasks/README.md) | 初始任务单、交付依赖与验收台账 |
 | [交接入口](docs/README.md) | 原型预览方法和交付索引 |
 | [开发文档](docs/development.md) | 版本范围、会话和执行契约、验收编号 |

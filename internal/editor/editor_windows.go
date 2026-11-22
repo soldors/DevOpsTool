@@ -114,6 +114,7 @@ func Load() (*Library, error) {
 type Pane struct {
 	hwnd     uintptr
 	shortcut func(Shortcut)
+	bounds   wapi.RECT
 }
 
 func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut)) (*Pane, error) {
@@ -266,7 +267,10 @@ func indexByte(buf []byte, b byte) int {
 }
 
 func (p *Pane) Resize(x, y, width, height int32) {
-	wapi.MoveWindow(p.hwnd, x, y, width, height, true)
+	bounds := wapi.RECT{Left: x, Top: y, Right: x + width, Bottom: y + height}
+	if p.bounds != bounds && wapi.MoveWindow(p.hwnd, x, y, width, height, true) {
+		p.bounds = bounds
+	}
 }
 
 func (p *Pane) Show()  { wapi.ShowWindow(p.hwnd, xcc.SW_SHOW) }
