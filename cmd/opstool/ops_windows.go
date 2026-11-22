@@ -536,6 +536,7 @@ func (d *nativeWindow) seedBigResult() {
 	regions := []string{"华北", "华东", "华南", "西南"}
 	channels := []string{"线上", "线下", "分销"}
 	rows := make([]cellRow, 10000)
+	nulls := make([]map[string]bool, 10000)
 	for i := 0; i < 10000; i++ {
 		rows[i] = cellRow{
 			"c0":  fmt.Sprintf("ORD-%06d", 100000+i),
@@ -551,10 +552,19 @@ func (d *nativeWindow) seedBigResult() {
 			"c10": sampleNames[(i*3)%len(sampleNames)],
 			"c11": fmt.Sprintf("2026-11-%02d %02d:%02d:00", 1+i%28, i%24, i%60),
 		}
+		// D56：每 7 行 c7（备注）为 NULL；每 11 行为空串，用于区分 NULL 与空串。
+		nl := map[string]bool{}
+		if i%7 == 3 {
+			nl["c7"] = true
+			rows[i]["c7"] = "" // 存储层留空，由 nulls 决定语义
+		} else if i%11 == 5 {
+			rows[i]["c7"] = "" // 空串（非 NULL）
+		}
+		nulls[i] = nl
 	}
 	s.result = &resultSnapshot{
 		runID: "run-big", source: s.assetID, assetID: s.assetID,
-		columns: cols, rows: rows, eivedRows: len(rows),
+		columns: cols, rows: rows, nulls: nulls, eivedRows: len(rows),
 		elapsed: 812 * time.Millisecond, completedAt: time.Now(), status: statusDone,
 	}
 	s.name = "宽表 10000 行.sql"

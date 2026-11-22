@@ -153,6 +153,7 @@ type resultSnapshot struct {
 	assetID     string
 	columns     []column
 	rows        []cellRow
+	nulls       []map[string]bool // D56：与 rows 平行，标记单元格是否为 NULL
 	eivedRows   int // 已读取行数
 	elapsed     time.Duration
 	truncated   bool // 预览截断

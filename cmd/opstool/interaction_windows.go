@@ -26,6 +26,7 @@ const (
 	vkRight          = 0x27
 	vkF5Key          = 0x74
 	vkBack           = 0x08
+	vkCKey           = 0x43
 	wmCaptureChanged = 0x0215
 )
 
@@ -156,6 +157,17 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			d.sshInputSubmit()
 			return true
 		}
+	}
+	// D56：结果表格键盘操作（Ctrl+C 复制选中行原值；上下键移动选中行）。
+	if wParam == vkCKey && ctrlDown() {
+		if d.copySelectedRowOriginal() {
+			d.setToast("已复制选中行原值（NULL 记为 NULL，空串保留为空）")
+			d.invalidate()
+			return true
+		}
+	}
+	if (wParam == vkUp || wParam == vkDown) && d.onResultRowKey(wParam) {
+		return true
 	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
