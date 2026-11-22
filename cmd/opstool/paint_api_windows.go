@@ -1,29 +1,166 @@
 package main
 
-// D16/D17 · API 调试工作区绘制：方法、URL、发送；请求（参数/请求头/请求体）与
-// 响应并排；响应状态、耗时、正文、大小与截断提示。
+// D27–D38 · API 调试工作区（原型三分栏）：左侧集合树、中间请求编辑（方法/地址/
+// 发送/参数-请求头-请求体）、右侧响应（状态/耗时/正文-响应头分页）。
+//
+// 视图状态全部在 apiState；发送边界见 api_live_windows.go（-live 用 apicfg/httpsvc，
+// Demo 用 mockService）。此文件只负责绘制与登记命中动作。
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/twgh/xcgui/wapi"
 )
 
+// apiLayout 计算 API 页三栏矩形。
+func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wapi.RECT) {
+	px := d.px
+	ctxH := px(64)
+	ctx = box(r.Left, r.Top, r.Right-r.Left, ctxH)
+	body := box(r.Left, r.Top+ctxH, r.Right-r.Left, r.Bottom-r.Top-ctxH)
+	sideW := px(210)
+	if body.Right-body.Left < px(900) {
+		sideW = px(180)
+	}
+	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
+	rest := body.Right - side.Right
+	gap := px(12)
+	half := (rest - gap) / 2
+	req = box(side.Right+gap, body.Top, half, body.Bottom-body.Top)
+	resp = box(req.Right+gap, body.Top, rest-half-gap-px(12), body.Bottom-body.Top)
+	return
+}
+
 func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	api := &d.app.api
-	y := d.moduleContext(dc, r, "订单服务 · 健康检查", "REST API · /v1/orders/health")
-	// 工具栏
-	methodR := box(r.Left+px(20), y+px(10), px(96), px(28))
+	title := "订单服务 · 健康检查"
+	sub := "REST API · /v1/orders/health"
+	if spec := api.activeRequestSpec(); spec != nil {
+		title = spec.name
+		sub = "REST API · " + spec.url
+	}
+	// 顶部上下文（复用 moduleContext 的绘制风格但保留 API 的详情按钮）
+	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(64))
+	p.fillRect(dc, ctxR, c.Rail)
+	p.textLeft(dc, box(r.Left+px(20), r.Top+px(10), r.Right-r.Left-px(220), px(30)), p.pageTitle, c.Text, title)
+	p.textLeft(dc, box(r.Left+px(20), r.Top+px(40), r.Right-r.Left-px(220), px(18)), p.table, c.Muted, sub)
+	// 环境选择（右上）
+	env := api.activeEnvironment()
+	envName := "无环境"
+	if env != nil {
+		envName = env.name
+	}
+	envR := box(ctxR.Right-px(300), r.Top+px(16), px(120), px(28))
+	drawSelect(dc, p, c, envR, "环境："+envName, api.pending, d.hoverIn(envR))
+	d.hits.addFocus(envR, act("api-env", "", 0), "环境")
+	insp := box(ctxR.Right-px(108), r.Top+px(16), px(88), px(28))
+	drawSecondaryButton(dc, p, c, insp, "查看详情", true, d.hoverIn(insp))
+	d.hits.addFocus(insp, act("inspector", "", 0), "查看详情")
+	p.hLine(dc, r.Left, r.Top+px(64)-1, r.Right-r.Left, c.Border)
+
+	_, side, req, resp := d.apiLayout(r)
+	d.paintAPISidebar(dc, side)
+	d.paintAPIRequest(dc, req)
+	d.paintAPIResponse(dc, resp)
+}
+
+// paintAPISidebar 绘制集合与请求列表。
+func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	api := &d.app.api
+	p.fillRect(dc, r, c.Rail)
+	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
+	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), r.Right-r.Left-px(40), px(26)), p.panelTitle, c.Text, "集合")
+	// 新建集合
+	addR := box(r.Right-px(34), r.Top+px(11), px(22), px(22))
+	if d.hoverIn(addR) {
+		p.roundRect(dc, addR, px(radiusControl), c.Hover)
+	}
+	drawPlusGlyph(dc, p, addR, c.Muted)
+	d.hits.add(addR, act("api-coll-new", "", 0), "新建集合")
+
+	y := r.Top + px(44)
+	for ci, coll := range api.collections {
+		collH := px(28)
+		collR := box(r.Left+px(6), y, r.Right-r.Left-px(12), collH)
+		if d.hoverIn(collR) {
+			p.roundRect(dc, collR, px(4), c.Hover)
+		}
+		drawFolderGlyph(dc, p, box(collR.Left+px(8), collR.Top+px(7), px(14), px(14)), c.Warning)
+		p.textLeft(dc, box(collR.Left+px(28), collR.Top, collR.Right-collR.Left-px(36), collH), p.bodyStrong, c.Text, coll.name)
+		d.hits.add(collR, act("api-coll", "", ci), coll.name)
+		y += collH
+		expanded := ci == api.activeColl
+		if expanded {
+			for ri, req := range coll.reqs {
+				rr := box(r.Left+px(20), y, r.Right-r.Left-px(28), px(30))
+				sel := ci == api.activeColl && ri == api.activeReq
+				if sel {
+					p.roundRect(dc, rr, px(4), c.Selected)
+				} else if d.hoverIn(rr) {
+					p.roundRect(dc, rr, px(4), c.Hover)
+				}
+				methodColor := apiMethodColor(c, req.method)
+				p.textLeft(dc, box(rr.Left+px(8), rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
+				tc := c.Text
+				if sel {
+					tc = c.Accent
+				}
+				p.textLeft(dc, box(rr.Left+px(56), rr.Top, rr.Right-rr.Left-px(64), rr.Bottom-rr.Top), p.table, tc, req.name)
+				d.hits.add(rr, act2("api-req", coll.id, req.id), req.name)
+				y += px(30)
+			}
+			// 新建请求
+			nr := box(r.Left+px(20), y+px(2), r.Right-r.Left-px(28), px(24))
+			if d.hoverIn(nr) {
+				p.roundRect(dc, nr, px(4), c.Hover)
+			}
+			drawPlusGlyph(dc, p, box(nr.Left+px(6), nr.Top+px(4), px(14), px(14)), c.Muted)
+			p.textLeft(dc, box(nr.Left+px(26), nr.Top, nr.Right-nr.Left-px(30), nr.Bottom-nr.Top), p.table, c.Muted, "新建请求")
+			d.hits.add(nr, act("api-req-new", "", 0), "新建请求")
+			y += px(28)
+		}
+		y += px(4)
+	}
+}
+
+func apiMethodColor(c colorToken, m string) uint32 {
+	switch strings.ToUpper(m) {
+	case "GET":
+		return c.Success
+	case "POST":
+		return c.Accent
+	case "PUT", "PATCH":
+		return c.Warning
+	case "DELETE":
+		return c.Danger
+	}
+	return c.Muted
+}
+
+// paintAPIRequest 绘制中间请求编辑区。
+func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	api := &d.app.api
+	p.fillRect(dc, r, c.Canvas)
+	// 方法 + URL 行
+	methodR := box(r.Left, r.Top+px(10), px(96), px(32))
 	drawSelect(dc, p, c, methodR, api.method, api.pending, d.hoverIn(methodR))
 	d.hits.addFocus(methodR, act("api-method", "", 0), "HTTP 方法")
-	urlR := box(methodR.Right+px(8), y+px(10), r.Right-methodR.Right-px(160), px(28))
+	sendW := px(96)
+	urlR := box(methodR.Right+px(8), r.Top+px(10), r.Right-methodR.Right-sendW-px(16), px(32))
+	border := c.Border
+	if api.editField == "url" {
+		border = c.Accent
+	}
 	p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
-	p.roundFrame(dc, urlR, px(radiusControl), c.Border, 1)
-	p.textLeft(dc, box(urlR.Left+px(10), urlR.Top, urlR.Right-urlR.Left-px(18), urlR.Bottom-urlR.Top), p.code, c.Text, api.url)
+	p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
+	p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
 	d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
-	sendR := box(r.Right-px(132), y+px(10), px(112), px(28))
-	sendLabel := "发送请求"
+	sendR := box(r.Right-sendW-px(8), r.Top+px(10), sendW, px(32))
+	sendLabel := "发送"
 	if api.pending {
 		sendLabel = "发送中…"
 	}
@@ -32,101 +169,262 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 		bg = c.DisabledBg
 	}
 	p.roundRect(dc, sendR, px(radiusControl), bg)
-	drawPlayGlyph(dc, p, box(sendR.Left+px(12), sendR.Top+px(8), px(13), px(13)), cond(api.pending, c.DisabledText, c.PrimaryText))
-	p.textLeft(dc, box(sendR.Left+px(30), sendR.Top, sendR.Right-sendR.Left-px(38), sendR.Bottom-sendR.Top), p.bodyStrong, cond(api.pending, c.DisabledText, c.PrimaryText), sendLabel)
+	p.textCenter(dc, sendR, p.bodyStrong, cond(api.pending, c.DisabledText, c.PrimaryText), sendLabel)
 	d.hits.addFocus(sendR, act("api-send", "", 0), "发送请求")
-	y += px(48)
-	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 
-	// 左右两栏：请求 / 响应
-	gap := px(16)
-	colW := (r.Right - r.Left - px(40) - gap) / 2
-	reqR := box(r.Left+px(20), y+px(12), colW, r.Bottom-y-px(28))
-	respR := box(reqR.Right+gap, y+px(12), colW, r.Bottom-y-px(28))
-	// 请求
-	p.roundRect(dc, reqR, px(radiusPanel), c.Panel)
-	p.roundFrame(dc, reqR, px(radiusPanel), c.Border, 1)
-	p.textLeft(dc, box(reqR.Left+px(14), reqR.Top+px(8), px(120), px(22)), p.panelTitle, c.Text, "请求")
-	p.textLeft(dc, box(reqR.Left+px(80), reqR.Top+px(10), px(160), px(20)), p.status, c.Muted, "变量环境 · 测试")
-	// 请求子标签
+	// 子标签：参数 / 请求头 / 请求体
+	ty := r.Top + px(52)
 	tabs := []string{"参数", "请求头", "请求体"}
-	tx := reqR.Left + px(14)
+	tx := r.Left
 	for i, name := range tabs {
-		w := textWidth(dc, p.body, name) + px(24)
-		tr := box(tx, reqR.Top+px(38), w, px(28))
+		w := textWidth(dc, p.body, name) + px(26)
+		tr := box(tx, ty, w, px(30))
 		if i == api.tab {
-			p.roundRect(dc, tr, px(radiusControl), c.Selected)
+			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
 			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
 		} else {
 			p.textCenter(dc, tr, p.body, c.Muted, name)
 		}
-		d.hits.add(tr, act("api-tab", "", i), name)
+		d.hits.addFocus(tr, act("api-reqtab", "", i), name)
 		tx = tr.Right + px(4)
 	}
-	bodyR := box(reqR.Left+px(14), reqR.Top+px(74), reqR.Right-reqR.Left-px(28), reqR.Bottom-reqR.Top-px(88))
+	p.hLine(dc, r.Left, ty+px(30), r.Right-r.Left, c.Border)
+
+	bodyR := box(r.Left, ty+px(34), r.Right-r.Left, r.Bottom-(ty+px(34))-px(8))
 	switch api.tab {
 	case 0:
-		drawKVField(dc, p, c, bodyR, "region", api.region)
-	case 1:
-		drawKVField(dc, p, c, bodyR, "Authorization", api.token)
-		p.textLeft(dc, box(bodyR.Left, bodyR.Top+px(52), bodyR.Right-bodyR.Left, px(20)), p.code, c.Muted, "Accept: application/json")
-	case 2:
-		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
-		p.roundFrame(dc, bodyR, px(radiusControl), c.Border, 1)
-		drawCodeBlock(dc, p, c, inset(bodyR, px(10), px(8)), api.body)
-	}
-	// 响应
-	p.roundRect(dc, respR, px(radiusPanel), c.Panel)
-	p.roundFrame(dc, respR, px(radiusPanel), c.Border, 1)
-	p.textLeft(dc, box(respR.Left+px(14), respR.Top+px(8), px(120), px(22)), p.panelTitle, c.Text, "响应")
-	resp := api.response
-	if resp != nil {
-		if resp.err != "" {
-			drawMiniBadge(dc, p, c, box(respR.Right-px(120), respR.Top+px(9), px(106), px(20)), "请求失败", c.Danger)
-		} else if resp.status != "" {
-			drawMiniBadge(dc, p, c, box(respR.Right-px(150), respR.Top+px(9), px(60), px(20)), resp.status, c.Success)
-			p.textLeft(dc, box(respR.Right-px(84), respR.Top+px(9), px(72), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms", resp.elapsed.Milliseconds()))
+		// 参数：从 URL 解析查询参数展示（只读预览）
+		p.textLeft(dc, box(bodyR.Left, bodyR.Top, bodyR.Right-bodyR.Left, px(20)), p.tableHead, c.Muted, "查询参数")
+		yy := bodyR.Top + px(24)
+		params := parseQueryParams(api.url)
+		if len(params) == 0 {
+			p.textLeft(dc, box(bodyR.Left, yy, bodyR.Right-bodyR.Left, px(20)), p.table, c.Muted, "（无查询参数）")
 		}
-	}
-	respBody := box(respR.Left+px(14), respR.Top+px(44), respR.Right-respR.Left-px(28), respR.Bottom-respR.Top-px(54))
-	switch {
-	case api.pending:
-		drawEmptyState(dc, p, c, respBody, "正在模拟请求", "响应就绪后将在这里显示。")
-	case resp == nil || (!api.sent):
-		drawEmptyState(dc, p, c, respBody, "等待发送请求", "可先检查请求参数和环境变量。")
-	case resp.err != "":
-		drawEmptyState(dc, p, c, respBody, "请求失败", resp.err)
-	default:
-		p.roundRect(dc, respBody, px(radiusControl), c.Canvas)
-		p.roundFrame(dc, respBody, px(radiusControl), c.Border, 1)
-		drawCodeBlock(dc, p, c, inset(respBody, px(10), px(8)), resp.body)
+		for _, kv := range params {
+			p.textLeft(dc, box(bodyR.Left, yy, bodyR.Right/2-bodyR.Left, px(24)), p.code, c.Text, kv[0])
+			p.textLeft(dc, box(bodyR.Left+bodyR.Right/2, yy, bodyR.Right/2-px(8), px(24)), p.code, c.Muted, kv[1])
+			yy += px(26)
+		}
+	case 1:
+		// 请求头：可编辑键值对
+		d.paintAPIHeaders(dc, bodyR)
+	case 2:
+		border := c.Border
+		if api.editField == "body" {
+			border = c.Accent
+		}
+		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
+		p.roundFrame(dc, bodyR, px(radiusControl), border, condI32(api.editField == "body", 2, 1))
+		drawCodeBlock(dc, p, c, inset(bodyR, px(10), px(8)), api.body)
+		d.hits.addFocus(bodyR, act("api-body", "", 0), "请求体")
 	}
 }
 
-func drawKVField(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, key, value string) {
-	headerH := px(24)
+// paintAPIHeaders 绘制可编辑请求头列表。
+func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	api := &d.app.api
+	headerH := px(26)
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
 	p.textLeft(dc, box(r.Left+px(8), r.Top, (r.Right-r.Left)/2, headerH), p.tableHead, c.Muted, "键")
 	p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
-	rowR := box(r.Left, r.Top+headerH, r.Right-r.Left, px(30))
-	p.roundRect(dc, rowR, 0, c.Canvas)
-	p.roundFrame(dc, rowR, 0, c.Border, 1)
-	p.textLeft(dc, box(rowR.Left+px(8), rowR.Top, (r.Right-r.Left)/2-px(8), rowR.Bottom-rowR.Top), p.code, c.Text, key)
-	p.textLeft(dc, box(rowR.Left+(r.Right-r.Left)/2, rowR.Top, (r.Right-r.Left)/2-px(12), rowR.Bottom-rowR.Top), p.code, c.Text, value)
+	y := r.Top + headerH
+	for i, h := range api.headers {
+		keyR := box(r.Left, y, (r.Right-r.Left)/2, px(30))
+		valR := box(r.Left+(r.Right-r.Left)/2, y, (r.Right-r.Left)/2-px(8), px(30))
+		for _, cell := range []struct {
+			rect  wapi.RECT
+			field string
+			val   string
+		}{{keyR, "hkey", h.key}, {valR, "hval", h.value}} {
+			border := c.Border
+			if api.editField == cell.field && api.editHeader == i {
+				border = c.Accent
+			}
+			p.roundFrame(dc, cell.rect, 0, border, 1)
+			shown := cell.val
+			if cell.field == "hval" && h.secret {
+				shown = maskedValue(shown)
+			}
+			p.textLeft(dc, inset(cell.rect, px(8), 0), p.code, c.Text, shown)
+		}
+		d.hits.addFocus(keyR, act("api-hkey", "", i), "请求头键")
+		d.hits.addFocus(valR, act("api-hval", "", i), "请求头值")
+		y += px(30)
+	}
+	// 添加行
+	addR := box(r.Left, y+px(2), px(100), px(26))
+	drawSecondaryButton(dc, p, c, addR, "+ 添加", true, d.hoverIn(addR))
+	d.hits.addFocus(addR, act("api-hadd", "", 0), "添加请求头")
 }
 
-func drawCodeBlock(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string) {
-	lines := splitLines(text)
+// paintAPIResponse 绘制右侧响应区。
+func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	api := &d.app.api
+	p.fillRect(dc, r, c.Canvas)
+	p.roundRect(dc, r, px(radiusPanel), c.Panel)
+	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
+	inner := inset(r, px(14), px(10))
+	// 标题 + 状态
+	p.textLeft(dc, box(inner.Left, inner.Top, px(80), px(22)), p.panelTitle, c.Text, "响应")
+	resp := api.response
+	if resp != nil && api.sent && !api.pending {
+		if resp.err != "" {
+			drawMiniBadge(dc, p, c, box(inner.Right-px(96), inner.Top, px(96), px(20)), errBadgeLabel(resp), c.Danger)
+		} else {
+			drawMiniBadge(dc, p, c, box(inner.Right-px(170), inner.Top, px(64), px(20)), resp.status, statusCodeColor(c, resp.code))
+			p.textLeft(dc, box(inner.Right-px(100), inner.Top, px(90), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
+		}
+	}
+	// 响应子标签
+	ty := inner.Top + px(26)
+	for i, name := range []string{"正文", "响应头"} {
+		w := textWidth(dc, p.body, name) + px(24)
+		tr := box(inner.Left+int32(i)*(px(90)), ty, w, px(26))
+		if i == api.respTab {
+			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
+			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
+		} else {
+			p.textCenter(dc, tr, p.body, c.Muted, name)
+		}
+		d.hits.add(tr, act("api-resptab", "", i), name)
+	}
+
+	bodyR := box(inner.Left, ty+px(30), inner.Right-inner.Left, inner.Bottom-(ty+px(30)))
+	switch {
+	case api.pending:
+		drawEmptyState(dc, p, c, bodyR, "请求进行中", "响应就绪后显示；可点「取消」中止。")
+		// 取消按钮
+		cancelR := box(bodyR.Right-px(90), bodyR.Top, px(90), px(28))
+		drawSecondaryButton(dc, p, c, cancelR, "取消", true, d.hoverIn(cancelR))
+		d.hits.addFocus(cancelR, act("api-cancel", "", 0), "取消请求")
+	case resp == nil || !api.sent:
+		drawEmptyState(dc, p, c, bodyR, "等待发送请求", "检查请求参数与环境变量后发送。")
+	case resp.err != "":
+		drawEmptyState(dc, p, c, bodyR, "请求失败", resp.err)
+	case api.respTab == 1:
+		d.paintResponseHeaders(dc, bodyR, resp)
+	default:
+		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
+		p.roundFrame(dc, bodyR, px(radiusControl), c.Border, 1)
+		drawCodeBlockScroll(dc, p, c, inset(bodyR, px(10), px(8)), resp.body, api.respScroll)
+		if resp.truncate {
+			note := box(bodyR.Right-px(180), bodyR.Bottom-px(22), px(170), px(18))
+			p.roundRect(dc, note, px(9), c.WarningBg)
+			p.textCenter(dc, note, p.status, c.Warning, fmt.Sprintf("正文已截断 · %s", formatBytesI(resp.total)))
+		}
+	}
+}
+
+func (d *nativeWindow) paintResponseHeaders(dc uintptr, r wapi.RECT, resp *apiResponse) {
+	p, c, px := d.painter, d.painter.col(), d.px
 	y := r.Top
-	for _, ln := range lines {
-		if y+24 > r.Bottom {
+	for _, h := range resp.headers {
+		if y+px(22) > r.Bottom {
 			break
 		}
-		p.textLeft(dc, box(r.Left, y, r.Right-r.Left, px(20)), p.code, c.Text, ln)
+		p.textLeft(dc, box(r.Left, y, r.Right/2-r.Left, px(22)), p.code, c.Muted, h.key)
+		val := h.value
+		if h.secret {
+			val = maskedValue(val)
+		}
+		p.textLeft(dc, box(r.Left+r.Right/2-r.Left, y, r.Right/2-px(8), px(22)), p.code, c.Text, val)
+		y += px(22)
+	}
+}
+
+func statusCodeColor(c colorToken, code int) uint32 {
+	switch {
+	case code >= 200 && code < 300:
+		return c.Success
+	case code >= 300 && code < 400:
+		return c.Accent
+	case code >= 400:
+		return c.Danger
+	}
+	return c.Muted
+}
+
+func errBadgeLabel(resp *apiResponse) string {
+	if resp.errKind == "canceled" {
+		return "已取消"
+	}
+	if resp.errKind == "timeout" {
+		return "超时"
+	}
+	return "请求失败"
+}
+
+func (r *apiResponse) bodyBytes() int64 { return int64(len(r.body)) }
+
+func formatBytesI(n int64) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d B", n)
+	}
+	if n < 1<<20 {
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	}
+	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+}
+
+func maskedValue(v string) string {
+	if v == "" {
+		return ""
+	}
+	return "••••••"
+}
+
+// parseQueryParams 从 URL 提取查询参数（简单解析）。
+func parseQueryParams(url string) [][2]string {
+	out := [][2]string{}
+	i := strings.IndexByte(url, '?')
+	if i < 0 {
+		return out
+	}
+	q := url[i+1:]
+	for _, part := range strings.Split(q, "&") {
+		if part == "" {
+			continue
+		}
+		kv := strings.SplitN(part, "=", 2)
+		if len(kv) == 2 {
+			out = append(out, [2]string{kv[0], kv[1]})
+		} else {
+			out = append(out, [2]string{kv[0], ""})
+		}
+	}
+	return out
+}
+
+// drawCodeBlockScroll 绘制可滚动代码块（按行偏移）。
+func drawCodeBlockScroll(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string, scroll int) {
+	lines := splitLines(text)
+	y := r.Top
+	start := scroll
+	if start < 0 {
+		start = 0
+	}
+	if start >= len(lines) {
+		start = max(0, len(lines)-1)
+	}
+	for i := start; i < len(lines); i++ {
+		if y+px(20) > r.Bottom {
+			break
+		}
+		p.textLeft(dc, box(r.Left, y, r.Right-r.Left, px(20)), p.code, c.Text, lines[i])
 		y += px(20)
 	}
 }
 
+var _ = wapi.RECT{}
+
+// drawCodeBlock 绘制代码块（从顶部开始，超出裁剪）。
+func drawCodeBlock(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string) {
+	drawCodeBlockScroll(dc, p, c, r, text, 0)
+}
+
+// splitLines 按换行拆分文本。
 func splitLines(s string) []string {
 	out := []string{}
 	cur := ""
@@ -141,5 +439,3 @@ func splitLines(s string) []string {
 	out = append(out, cur)
 	return out
 }
-
-var _ = wapi.RECT{}

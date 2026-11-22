@@ -390,17 +390,70 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
-	method   string
-	url      string
-	tab      int // 0 参数, 1 请求头, 2 请求体
-	body     string
-	region   string
-	token    string
-	sent     bool
-	pending  bool
+	method string
+	url    string
+	tab    int // 0 参数, 1 请求头, 2 请求体
+	body   string
+	region string
+	token  string
+	sent   bool
+	pending bool
 	response *apiResponse
-	reqID    int
-	draft    string
+	reqID  int
+	draft  string
+
+	// D27+ 集合/环境/请求结构（原型三分栏）
+	collections   []apiCollection
+	environments  []apiEnvironment
+	activeColl    int // collections 索引
+	activeReq     int // 当前集合内 requests 索引
+	activeEnv     int // environments 索引
+	headers       []apiHeader
+	editField     string // 当前编辑字段：url/body/header-key-N/header-val-N
+	editHeader    int
+	liveMode      bool   // -live：接 apicfg/httpsvc
+	activeSendID  int    // 本地发送标识（与后端 RequestID 映射）
+	selectedHeader int
+	// 响应分页/滚动
+	respScroll int
+	respTab    int // 0 正文 1 响应头
+	authStyle  string // none/bearer/basic/apikey
+	credRef    string
+}
+
+type apiCollection struct {
+	id    string
+	name  string
+	reqs  []apiRequestSpec
+}
+
+type apiRequestSpec struct {
+	id      string
+	name    string
+	method  string
+	url     string
+	headers []apiHeader
+	body    string
+	auth    string
+	credRef string
+}
+
+type apiHeader struct {
+	key    string
+	value  string
+	secret bool
+}
+
+type apiEnvironment struct {
+	id   string
+	name string
+	vars []apiVar
+}
+
+type apiVar struct {
+	key    string
+	value  string
+	secret bool
 }
 
 type apiResponse struct {
@@ -413,6 +466,10 @@ type apiResponse struct {
 	reqID    int
 	truncate bool
 	err      string
+	errKind  string
+	headers  []apiHeader
+	total    int64
+	tls      string
 }
 
 type phase struct {
@@ -421,16 +478,49 @@ type phase struct {
 }
 
 func newAPIState() apiState {
-	return apiState{
+	a := apiState{
 		method: "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
 		body: "{\n  \"service\": \"orders\"\n}", region: "cn-east-1", token: "{{read_token}}",
-		sent: true, reqID: 1,
+		sent: true, reqID: 1, activeColl: -1, activeReq: -1, activeEnv: 0,
+		authStyle: "none",
+		headers:   []apiHeader{{key: "Accept", value: "application/json"}},
 		response: &apiResponse{
 			status: "200 OK", code: 200, size: 218, elapsed: 124 * time.Millisecond, reqID: 1,
 			body:   "{\n  \"service\": \"orders\",\n  \"status\": \"healthy\",\n  \"region\": \"cn-east-1\",\n  \"dependencies\": {\n    \"database\": \"up\",\n    \"queue\": \"up\"\n  },\n  \"checked_at\": \"2026-11-21T06:59:42Z\"\n}",
 			phases: []phase{{"DNS", 12}, {"TCP", 16}, {"TLS", 25}, {"首字节", 54}, {"响应传输", 17}},
 		},
 	}
+	a.collections = []apiCollection{
+		{id: "coll-orders", name: "订单服务", reqs: []apiRequestSpec{
+			{id: "req-health", name: "健康检查", method: "GET", url: "{{base_url}}/v1/orders/health", body: "", headers: []apiHeader{{key: "Accept", value: "application/json"}}},
+			{id: "req-list", name: "订单列表", method: "GET", url: "{{base_url}}/v1/orders?limit=20", body: "", headers: []apiHeader{}},
+		}},
+	}
+	a.environments = []apiEnvironment{
+		{id: "env-test", name: "测试", vars: []apiVar{{key: "base_url", value: "https://gateway.example"}, {key: "read_token", value: "***", secret: true}}},
+		{id: "env-prod", name: "生产", vars: []apiVar{{key: "base_url", value: "https://gateway.prod.example"}, {key: "read_token", value: "***", secret: true}}},
+	}
+	return a
+}
+
+// activeRequestSpec 返回当前选中集合/请求的规格（无选中时返回 nil）。
+func (a *apiState) activeRequestSpec() *apiRequestSpec {
+	if a.activeColl < 0 || a.activeColl >= len(a.collections) {
+		return nil
+	}
+	c := a.collections[a.activeColl]
+	if a.activeReq < 0 || a.activeReq >= len(c.reqs) {
+		return nil
+	}
+	return &c.reqs[a.activeReq]
+}
+
+// activeEnvironment 返回当前环境（可能为 nil）。
+func (a *apiState) activeEnvironment() *apiEnvironment {
+	if a.activeEnv < 0 || a.activeEnv >= len(a.environments) {
+		return nil
+	}
+	return &a.environments[a.activeEnv]
 }
 
 type sshLine struct {

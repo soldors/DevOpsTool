@@ -204,6 +204,29 @@ func (d *nativeWindow) currentRatio() float64 {
 }
 
 func (d *nativeWindow) onChar(wParam uintptr) bool {
+	// 退格：删除当前聚焦文本框末字符。
+	if wParam == 8 {
+		if r, ok := d.hits.focusRect(d.focusIndex); ok {
+			switch r.action.kind {
+			case "filter":
+				if s := d.app.currentSession(); s != nil {
+					s.view.filter = trimLastRune(s.view.filter)
+					s.view.page = 1
+				}
+				d.invalidate()
+				return true
+			case "api-url", "api-body", "api-hkey", "api-hval":
+				apiBackspace(&d.app.api)
+				d.invalidate()
+				return true
+			case "ssh-input":
+				d.app.ssh.input = trimLastRune(d.app.ssh.input)
+				d.invalidate()
+				return true
+			}
+		}
+		return false
+	}
 	// 把输入转发到当前焦点的文本框（模拟输入）。
 	text := DSHInput(wParam)
 	if text == "" {
@@ -220,7 +243,12 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 			d.invalidate()
 			return true
 		case "api-url":
-			d.app.api.url += text
+			apiAppendAPI(&d.app.api, text)
+			d.invalidate()
+			return true
+		case "api-body", "api-hkey", "api-hval":
+			// 焦点已在对应字段上，追加到 editField 指定的目标。
+			apiAppendAPI(&d.app.api, text)
 			d.invalidate()
 			return true
 		case "ssh-input":
@@ -331,7 +359,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "inspector":
 		d.app.inspector = !d.app.inspector
 		d.relayout()
-	case "filter", "api-url", "ssh-input", "trace-search", "audit-search", "inv-search":
+	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search":
 		// 聚焦文本框
 	case "sort":
 		if s := d.app.currentSession(); s != nil {
@@ -402,8 +430,48 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-tab":
 		d.app.api.tab = a.n
 		d.invalidate()
+	case "api-reqtab":
+		d.app.api.tab = a.n
+		d.app.api.editField = ""
+		d.invalidate()
+	case "api-resptab":
+		d.app.api.respTab = a.n
+		d.invalidate()
 	case "api-send":
 		d.sendAPI()
+	case "api-cancel":
+		d.cancelAPI()
+	case "api-url":
+		d.app.api.editField = "url"
+		d.invalidate()
+	case "api-body":
+		d.app.api.editField = "body"
+		d.invalidate()
+	case "api-hkey":
+		d.app.api.editField = "hkey"
+		d.app.api.editHeader = a.n
+		d.invalidate()
+	case "api-hval":
+		d.app.api.editField = "hval"
+		d.app.api.editHeader = a.n
+		d.invalidate()
+	case "api-hadd":
+		d.app.api.headers = append(d.app.api.headers, apiHeader{key: "", value: ""})
+		d.app.api.editField = "hkey"
+		d.app.api.editHeader = len(d.app.api.headers) - 1
+		d.invalidate()
+	case "api-env":
+		d.cycleAPIEnv()
+	case "api-coll":
+		d.app.api.activeColl = a.n
+		d.app.api.activeReq = -1
+		d.invalidate()
+	case "api-req":
+		d.selectAPIRequest(a.a, a.b)
+	case "api-coll-new":
+		d.setToast("新建集合（Demo 内存态；-live 持久化）")
+	case "api-req-new":
+		d.setToast("新建请求（Demo 内存态；-live 持久化）")
 	case "ssh-toggle":
 		d.toggleSSH()
 	case "ssh-clear":

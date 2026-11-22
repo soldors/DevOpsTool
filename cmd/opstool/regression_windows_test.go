@@ -239,3 +239,49 @@ func TestD26TabSwitchKeepsIndependentView(t *testing.T) {
 		t.Fatal("result shared between sessions")
 	}
 }
+
+// TestD27APIRequestSelectionLoadsFields 校验选中集合请求后字段载入视图。
+func TestD27APIRequestSelectionLoadsFields(t *testing.T) {
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.selectAPIRequest("coll-orders", "req-list")
+	a := &d.app.api
+	if a.method != "GET" || a.url == "" || a.activeColl != 0 || a.activeReq != 1 {
+		t.Fatalf("selection not loaded: %+v", a)
+	}
+}
+
+// TestD29SnapshotStableAgainstDraftChange 校验发送快照不随草稿变化。
+func TestD29SnapshotStableAgainstDraftChange(t *testing.T) {
+	a := newAPIState()
+	a.url = "http://h/a"
+	a.headers = []apiHeader{{key: "X", value: "1"}}
+	snap := a.snapshotAPIRequest()
+	a.url = "http://h/changed"
+	a.headers[0].value = "2"
+	if snap.url != "http://h/a" || snap.headers[0].value != "1" {
+		t.Fatalf("snapshot mutated by later edits: %+v", snap)
+	}
+}
+
+// TestD34ResolveVarsAndMissing 校验变量解析与缺失变量只报名称。
+func TestD34ResolveVarsAndMissing(t *testing.T) {
+	a := newAPIState()
+	out, missing := a.resolveAPIVars("{{base_url}}/x?t={{read_token}}")
+	if len(missing) != 0 || out != "https://gateway.example/x?t=***" {
+		t.Fatalf("resolve = %q missing=%v", out, missing)
+	}
+	_, missing = a.resolveAPIVars("{{nope}}/y")
+	if len(missing) != 1 || missing[0] != "nope" {
+		t.Fatalf("missing = %v", missing)
+	}
+}
+
+// TestD29MaskedValue 受保护值以掩码显示，不出现明文。
+func TestD29MaskedValue(t *testing.T) {
+	if maskedValue("supersecret") == "supersecret" {
+		t.Fatal("maskedValue leaked plaintext")
+	}
+	if maskedValue("") != "" {
+		t.Fatal("empty should stay empty")
+	}
+}

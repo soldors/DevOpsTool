@@ -413,63 +413,6 @@ func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
 	})
 }
 
-// ---------- API ----------
-
-func (d *nativeWindow) sendAPI() {
-	api := &d.app.api
-	if api.pending {
-		return
-	}
-	api.pending = true
-	api.reqID++
-	reqID := api.reqID
-	mode := apiOK
-	if containsFold(api.url, "timeout") {
-		mode = apiTimeout
-	} else if containsFold(api.url, "error") {
-		mode = apiError
-	}
-	api.sent = false
-	req := apiRequest{reqID: reqID, method: api.method, url: api.url, mode: mode}
-	d.mock.Send(context.Background(), req, func(e apiEvent) {
-		d.onAPIEvent(e, reqID)
-	})
-	d.invalidate()
-}
-
-func (d *nativeWindow) onAPIEvent(e apiEvent, reqID int) {
-	api := &d.app.api
-	if api.reqID != reqID {
-		return // 旧请求响应只归属原请求
-	}
-	switch e.kind {
-	case apiEvtPending:
-		api.pending = true
-	case apiEvtDone:
-		api.pending = false
-		api.sent = true
-		api.response = e.resp
-	}
-	if d.app.module == moduleAPI {
-		d.invalidate()
-	}
-}
-
-func (d *nativeWindow) cycleAPIMethod() {
-	if d.app.api.pending {
-		return
-	}
-	methods := []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"}
-	cur := 0
-	for i, m := range methods {
-		if m == d.app.api.method {
-			cur = i
-		}
-	}
-	d.app.api.method = methods[(cur+1)%len(methods)]
-	d.invalidate()
-}
-
 // ---------- SSH / SFTP ----------
 
 func (d *nativeWindow) toggleSSH() {

@@ -1,0 +1,233 @@
+package main
+
+// D27–D38 · API 视图操作与发送边界（Demo 走 mockService；-live 走 apicfg/httpsvc）。
+//
+// 发送流程：从当前视图构建不可变发送快照（snapshotAPIRequest），分配本地 sendID，
+// 再交后台服务。响应/终态事件按 sendID 归属；旧请求结果不污染新请求。
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// varRefPattern 匹配 {{key}} 变量引用。
+var varRefPattern = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
+
+// apiSendSnapshot 是一次发送冻结的请求（不随草稿变化）。
+type apiSendSnapshot struct {
+	sendID int
+	method string
+	url    string
+	headers []apiHeader
+	body   string
+	envID  string
+	auth   string
+	credRef string
+}
+
+// snapshotAPIRequest 从当前视图生成稳定发送快照（D29）。
+func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
+	envID := ""
+	if env := a.activeEnvironment(); env != nil {
+		envID = env.id
+	}
+	hdrs := append([]apiHeader(nil), a.headers...)
+	return apiSendSnapshot{
+		sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
+		envID: envID, auth: a.authStyle, credRef: a.credRef,
+	}
+}
+
+// apiAppendAPI 把字符追加到当前编辑字段（url/body/header）。
+func apiAppendAPI(a *apiState, text string) {
+	switch a.editField {
+	case "url":
+		a.url += text
+	case "body":
+		a.body += text
+	case "hkey":
+		if a.editHeader >= 0 && a.editHeader < len(a.headers) {
+			a.headers[a.editHeader].key += text
+		}
+	case "hval":
+		if a.editHeader >= 0 && a.editHeader < len(a.headers) {
+			a.headers[a.editHeader].value += text
+		}
+	}
+}
+
+// apiBackspace 删除当前编辑字段末尾一个字符。
+func apiBackspace(a *apiState) {
+	del := func(s string) string { return trimLastRune(s) }
+	switch a.editField {
+	case "url":
+		a.url = del(a.url)
+	case "body":
+		a.body = del(a.body)
+	case "hkey":
+		if a.editHeader >= 0 && a.editHeader < len(a.headers) {
+			a.headers[a.editHeader].key = del(a.headers[a.editHeader].key)
+		}
+	case "hval":
+		if a.editHeader >= 0 && a.editHeader < len(a.headers) {
+			a.headers[a.editHeader].value = del(a.headers[a.editHeader].value)
+		}
+	}
+}
+
+// cycleAPIEnv 切换环境：只影响下一次发送（D34）。
+func (d *nativeWindow) cycleAPIEnv() {
+	a := &d.app.api
+	if len(a.environments) == 0 {
+		return
+	}
+	a.activeEnv = (a.activeEnv + 1) % len(a.environments)
+	if env := a.activeEnvironment(); env != nil {
+		d.setToast("环境切换：" + env.name + "（仅影响下次发送）")
+	}
+	d.invalidate()
+}
+
+// selectAPIRequest 选中集合内请求，载入其字段到编辑区。
+func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
+	a := &d.app.api
+	for ci := range a.collections {
+		if a.collections[ci].id != collID {
+			continue
+		}
+		a.activeColl = ci
+		for ri := range a.collections[ci].reqs {
+			if a.collections[ci].reqs[ri].id == reqID {
+				a.activeReq = ri
+				spec := a.collections[ci].reqs[ri]
+				a.method = spec.method
+				a.url = spec.url
+				a.body = spec.body
+				a.headers = append([]apiHeader(nil), spec.headers...)
+				a.editField = ""
+				a.respTab = 0
+				d.invalidate()
+				return
+			}
+		}
+	}
+}
+
+// cancelAPI 取消进行中的请求（按本地 sendID 映射）。
+func (d *nativeWindow) cancelAPI() {
+	a := &d.app.api
+	if !a.pending {
+		return
+	}
+	if d.live != nil && a.liveMode {
+		d.cancelLiveAPI()
+		return
+	}
+	d.mock.CancelAPI(a.activeSendID)
+	a.pending = false
+	a.sent = true
+	if a.response == nil {
+		a.response = &apiResponse{}
+	}
+	a.response.err = "请求已取消"
+	a.response.errKind = "canceled"
+	a.response.elapsed = 0
+	d.setToast("已取消请求")
+	d.invalidate()
+}
+
+// sendAPI 分配本地 sendID 并发起请求。
+func (d *nativeWindow) sendAPI() {
+	a := &d.app.api
+	if a.pending {
+		return
+	}
+	snap := a.snapshotAPIRequest()
+	a.reqID++
+	sendID := a.reqID
+	a.activeSendID = sendID
+	a.pending = true
+	a.sent = false
+	if a.response == nil || a.response.reqID != sendID {
+		a.response = nil
+	}
+	a.respScroll = 0
+	// -live：交 apicfg/httpsvc；Demo：mockService
+	if d.live != nil && a.liveMode {
+		d.sendLiveAPI(sendID, snap)
+		return
+	}
+	mode := apiOK
+	if containsFold(snap.url, "timeout") {
+		mode = apiTimeout
+	} else if containsFold(snap.url, "error") || containsFold(snap.url, "bad") {
+		mode = apiError
+	}
+	req := apiRequest{reqID: sendID, method: snap.method, url: snap.url, mode: mode}
+	d.mock.Send(context.Background(), req, func(e apiEvent) {
+		d.onAPIEvent(e, sendID)
+	})
+	d.invalidate()
+}
+
+// onAPIEvent 处理 mock 响应，按 sendID 归属（旧响应不污染新请求）。
+func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
+	a := &d.app.api
+	if a.activeSendID != sendID {
+		return
+	}
+	switch e.kind {
+	case apiEvtPending:
+		a.pending = true
+	case apiEvtDone:
+		a.pending = false
+		a.sent = true
+		a.response = e.resp
+		a.response.reqID = sendID
+	}
+	if d.app.module == moduleAPI {
+		d.invalidate()
+	}
+}
+
+// cycleAPIMethod 循环 HTTP 方法。
+func (d *nativeWindow) cycleAPIMethod() {
+	if d.app.api.pending {
+		return
+	}
+	methods := []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+	cur := 0
+	for i, m := range methods {
+		if strings.EqualFold(m, d.app.api.method) {
+			cur = i
+		}
+	}
+	d.app.api.method = methods[(cur+1)%len(methods)]
+	d.invalidate()
+}
+
+// resolveAPIVars 用当前环境解析 {{var}}（Demo 内存态）；缺失返回变量名列表。
+func (a *apiState) resolveAPIVars(text string) (string, []string) {
+	env := a.activeEnvironment()
+	var missing []string
+	out := varRefPattern.ReplaceAllStringFunc(text, func(match string) string {
+		m := varRefPattern.FindStringSubmatch(match)
+		key := strings.TrimSpace(m[1])
+		if env != nil {
+			for _, v := range env.vars {
+				if v.key == key {
+					return v.value
+				}
+			}
+		}
+		missing = append(missing, key)
+		return match
+	})
+	return out, missing
+}
+
+var _ = fmt.Sprintf
+var _ = time.Now

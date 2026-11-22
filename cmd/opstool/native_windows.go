@@ -144,6 +144,12 @@ func runNative(opts startOptions) error {
 		return err
 	}
 	wapi.ShowWindow(d.hwnd, xcc.SW_SHOW)
+	if opts.apiTab >= 0 {
+		d.app.api.tab = opts.apiTab
+	}
+	if opts.apiRespTab >= 0 {
+		d.app.api.respTab = opts.apiRespTab
+	}
 	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)
 	d.debugLayout()
@@ -447,6 +453,7 @@ func (d *nativeWindow) debugLayout() {
 	fmt.Printf("DPI=%d client=%dx%d logicalW=%d compact=%v\n", d.dpi, rect.Right, rect.Bottom, d.unpx(rect.Right), l.compact)
 	fmt.Printf("topBar=%v session=%v target=%v toolbar=%v editor=%v results=%v\n",
 		l.topBar, l.sessionBar, l.targetBar, l.toolbar, l.editor, l.results)
+	fmt.Printf("module=%v apitab=%d apiresptab=%d apiTabOpt=%d\n", d.app.module, d.app.api.tab, d.app.api.respTab, d.app.api.tab)
 }
 
 // setToast 显示短暂提示。
