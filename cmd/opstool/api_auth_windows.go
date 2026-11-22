@@ -113,7 +113,7 @@ func authStateKind(a *apiState) string {
 		return "unconfigured"
 	}
 	for _, r := range a.authRefs {
-		if r.ref == a.credRef {
+		if r.ref == a.credRef && r.kind == string(authKindForStyle(a.authStyle)) {
 			return "referenced"
 		}
 	}
@@ -156,6 +156,8 @@ func (d *nativeWindow) openAuthModal() {
 	a.authModal = true
 	a.authErr = ""
 	a.authDraftRef = a.credRef
+	a.authOriginalStyle = a.authStyle
+	a.authDraftUser = ""
 	a.authDraftKey = ""
 	a.authField = 0
 	d.refreshAuthRefs()
@@ -166,6 +168,8 @@ func (d *nativeWindow) openAuthModal() {
 func (d *nativeWindow) cancelAuthModal() {
 	a := &d.app.api
 	a.authModal = false
+	a.authStyle = a.authOriginalStyle
+	a.authDraftUser = ""
 	a.authDraftKey = ""
 	a.authErr = ""
 	d.invalidate()
@@ -175,47 +179,57 @@ func (d *nativeWindow) cancelAuthModal() {
 // 成功时刷新引用列表并设置 credRef；返回是否成功。
 func (d *nativeWindow) commitAuthDraft() bool {
 	a := &d.app.api
+	fail := func(message string) bool {
+		a.authErr = message
+		d.invalidate()
+		return false
+	}
+	if !isProtectedAuthStyle(a.authStyle) {
+		d.applyAuthBinding("")
+		return true
+	}
 	ref := strings.TrimSpace(a.authDraftRef)
 	if ref == "" {
-		a.authErr = "凭据引用不能为空"
-		d.invalidate()
-		return false
+		return fail("凭据引用不能为空")
 	}
-	if strings.TrimSpace(a.authDraftKey) == "" {
-		a.authErr = "秘密值不能为空"
-		d.invalidate()
-		return false
-	}
-	prevRef := a.credRef
 	if d.authProv == nil {
-		a.authErr = "未启用凭据服务（-live）"
-		d.invalidate()
-		return false
+		return fail("未启用凭据服务（-live）")
 	}
 	kind := authKindForStyle(a.authStyle)
-	fields := map[string]string{}
+	if strings.TrimSpace(a.authDraftKey) == "" {
+		for _, saved := range a.authRefs {
+			if saved.ref == ref && saved.kind == string(kind) {
+				d.applyAuthBinding(ref)
+				return true
+			}
+		}
+		return fail("请填写秘密值，或选择同类型的已有凭据")
+	}
+	fields := map[string]string{"apiKey": a.authDraftKey}
 	if kind == credentials.KindUserPass {
-		// basic：用户名为引用名，秘密为密码（演示约定）。
-		fields["username"] = ref
-		fields["password"] = a.authDraftKey
-	} else {
-		fields["apiKey"] = a.authDraftKey
+		user := strings.TrimSpace(a.authDraftUser)
+		if user == "" || strings.Contains(user, ":") {
+			return fail("Basic 用户名不能为空或包含冒号")
+		}
+		fields = map[string]string{"username": user, "password": a.authDraftKey}
 	}
 	if err := d.authProv.Put(core.CredentialRef(ref), kind, fields); err != nil {
-		// 失败：保留草稿与旧引用，不改变既有绑定。
-		a.credRef = prevRef
-		a.authErr = "保存失败：" + scrubAuthErr(err)
-		d.invalidate()
-		return false
+		return fail("保存失败：" + scrubAuthErr(err))
 	}
+	d.applyAuthBinding(ref)
+	return true
+}
+
+func (d *nativeWindow) applyAuthBinding(ref string) {
+	a := &d.app.api
 	a.credRef = ref
-	a.authDraftKey = "" // 成功后清空内存中的明文
+	a.authDraftKey = ""
+	a.authDraftUser = ""
 	a.authErr = ""
 	a.authModal = false
 	d.refreshAuthRefs()
-	d.setToast("已保存凭据引用：" + ref + "（不读回明文）")
+	d.setToast("已保存认证设置")
 	d.invalidate()
-	return true
 }
 
 // scrubAuthErr 脱敏错误文案（不泄露秘密）。
@@ -229,9 +243,12 @@ func scrubAuthErr(err error) string {
 // appendAuthDraft 把输入字符写入当前认证草稿字段（遮蔽）。
 func (d *nativeWindow) appendAuthDraft(text string) {
 	a := &d.app.api
-	if a.authField == 0 {
+	switch a.authField {
+	case 0:
 		a.authDraftRef += text
-	} else {
+	case 2:
+		a.authDraftUser += text
+	default:
 		a.authDraftKey += text
 	}
 	a.authErr = ""
@@ -241,9 +258,12 @@ func (d *nativeWindow) appendAuthDraft(text string) {
 // backspaceAuthDraft 删除当前认证草稿字段末字符。
 func (d *nativeWindow) backspaceAuthDraft() {
 	a := &d.app.api
-	if a.authField == 0 {
+	switch a.authField {
+	case 0:
 		a.authDraftRef = trimLastRune(a.authDraftRef)
-	} else {
+	case 2:
+		a.authDraftUser = trimLastRune(a.authDraftUser)
+	default:
 		a.authDraftKey = trimLastRune(a.authDraftKey)
 	}
 	d.invalidate()
@@ -263,7 +283,12 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	a := &d.app.api
 	// 遮罩
 	p.fillRect(dc, area, c.Rail)
-	w, h := px(560), px(340)
+	w, h := px(560), px(370)
+	extra := int32(0)
+	if a.authStyle == "basic" {
+		extra = px(40)
+		h += extra
+	}
 	cx := area.Left + (area.Right-area.Left-w)/2
 	cy := area.Top + (area.Bottom-area.Top-h)/2
 	card := box(cx, cy, w, h)
@@ -300,8 +325,20 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	p.textLeft(dc, inset(refRect, px(8), 0), p.code, condU32(a.authDraftRef == "", c.Muted, c.Text), refShown)
 	d.hits.addFocus(refRect, act("api-auth-field", "", 0), "凭据引用")
 
+	if a.authStyle == "basic" {
+		userRect := box(card.Left+px(20), card.Top+px(140), px(360), px(30))
+		border = condU32(a.authField == 2, c.Accent, c.Border)
+		p.roundFrame(dc, userRect, px(radiusControl), border, condI32(a.authField == 2, 2, 1))
+		user := a.authDraftUser
+		if user == "" {
+			user = "Basic 用户名"
+		}
+		p.textLeft(dc, inset(userRect, px(8), 0), p.code, condU32(a.authDraftUser == "", c.Muted, c.Text), user)
+		d.hits.addFocus(userRect, act("api-auth-field", "", 2), "Basic 用户名")
+	}
+
 	// 秘密字段（遮蔽）
-	keyRect := box(card.Left+px(20), card.Top+px(140), px(360), px(30))
+	keyRect := box(card.Left+px(20), card.Top+px(140)+extra, px(360), px(30))
 	border = c.Border
 	if a.authField == 1 {
 		border = c.Accent
@@ -315,11 +352,14 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	d.hits.addFocus(keyRect, act("api-auth-field", "", 1), "秘密值")
 
 	// 已有引用列表（可选择）
-	y := card.Top + px(180)
+	y := card.Top + px(180) + extra
 	p.textLeft(dc, box(card.Left+px(20), y, px(200), px(18)), p.status, c.Muted, "已有引用：")
 	y += px(20)
 	shown := 0
 	for _, r := range a.authRefs {
+		if r.kind != string(authKindForStyle(a.authStyle)) {
+			continue
+		}
 		if shown >= 3 {
 			break
 		}
@@ -342,7 +382,7 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 
 	// 错误提示
 	if a.authErr != "" {
-		p.textLeft(dc, box(card.Left+px(20), card.Bottom-px(92), w-px(40), px(20)), p.status, c.Danger, a.authErr)
+		p.textLeft(dc, box(card.Left+px(20), card.Bottom-px(82), w-px(40), px(20)), p.status, c.Danger, a.authErr)
 	}
 
 	// 按钮
@@ -355,4 +395,3 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	drawSecondaryButton(dc, p, c, cancel, "取消", true, d.hoverIn(cancel))
 	d.hits.addFocus(cancel, act("api-auth-cancel", "", 0), "取消")
 }
-

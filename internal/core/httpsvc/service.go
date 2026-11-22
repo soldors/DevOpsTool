@@ -12,13 +12,12 @@ package httpsvc
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptrace"
-
 	"net/url"
-	"opstool/internal/core/credentials"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,6 +25,7 @@ import (
 
 	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
+	"opstool/internal/core/credentials"
 )
 
 // 事件与模型中的体积上限（G28 冻结值）。
@@ -213,14 +213,9 @@ func validateOutboundAuth(f apicfg.FrozenRequest, secrets core.Secrets) *core.Er
 		return core.NewError(core.ErrInvalid, "http.send", "HTTP 方法不受支持", nil)
 	}
 	switch f.AuthStyle {
-	case "", apicfg.AuthNone:
-		return nil
-	case apicfg.AuthBearer, apicfg.AuthBasic, apicfg.AuthAPIKey:
+	case "", apicfg.AuthNone, apicfg.AuthBearer, apicfg.AuthBasic, apicfg.AuthAPIKey:
 	default:
 		return core.NewError(core.ErrInvalid, "http.send", "认证方式不受支持", nil)
-	}
-	if len(secrets) == 0 {
-		return core.NewError(core.ErrInvalid, "http.send", "认证方式需要凭据", nil)
 	}
 	// G56：认证字段校验在出站前完成（零出站保证）。字段缺失或为空均拒绝。
 	var missing []string
@@ -232,6 +227,9 @@ func validateOutboundAuth(f apicfg.FrozenRequest, secrets core.Secrets) *core.Er
 	if len(missing) > 0 {
 		return core.NewError(core.ErrInvalid, "http.send",
 			"凭据缺少字段: "+strings.Join(missing, ", "), nil)
+	}
+	if !requestHasProtectedValues(f) {
+		return nil
 	}
 	u, err := url.Parse(f.URL)
 	if err != nil {
@@ -387,20 +385,32 @@ func eventResponse(resp *Response) *Response {
 func outboundSecrets(f apicfg.FrozenRequest, secrets core.Secrets) map[string]string {
 	set := map[string]string{}
 	for k, v := range secrets {
-		set[k] = v
+		set["auth:"+k] = v
 	}
 	for k, v := range f.SecretValues() {
-		set[k] = v
+		set["variable:"+k] = v
 	}
-	// 认证头实际值（Bearer/Basic 组合串）也纳入脱敏。
-	if f.AuthStyle == apicfg.AuthBearer || f.AuthStyle == apicfg.AuthAPIKey {
-		if token := f.SecretValues()["password"]; token == "" {
-			if token = secrets["password"]; token == "" {
-				token = secrets["apiKey"]
-			}
+	for i, h := range f.Headers {
+		if h.Secret || isSecretHeader(h.Key) {
+			set["header:"+strconv.Itoa(i)] = h.Value
 		}
 	}
+	if f.AuthStyle == apicfg.AuthBasic && len(secrets) > 0 {
+		set["basic"] = base64.StdEncoding.EncodeToString([]byte(secrets["username"] + ":" + secrets["password"]))
+	}
 	return set
+}
+
+func requestHasProtectedValues(f apicfg.FrozenRequest) bool {
+	if (f.AuthStyle != "" && f.AuthStyle != apicfg.AuthNone) || len(f.SecretSources) > 0 || len(f.SecretValues()) > 0 {
+		return true
+	}
+	for _, h := range f.Headers {
+		if h.Secret || isSecretHeader(h.Key) {
+			return true
+		}
+	}
+	return false
 }
 
 func containsSecretValue(text string, redact map[string]string) bool {
@@ -414,10 +424,7 @@ func containsSecretValue(text string, redact map[string]string) bool {
 
 // buildOutboundGuard 按冻结快照推导重定向防护配置。
 func buildOutboundGuard(f apicfg.FrozenRequest) *outboundGuard {
-	guard := &outboundGuard{hasBody: f.Body != ""}
-	if f.AuthStyle != "" && f.AuthStyle != apicfg.AuthNone {
-		guard.hasAuth = true
-	}
+	guard := &outboundGuard{hasBody: f.Body != "", hasAuth: requestHasProtectedValues(f)}
 	if u, err := url.Parse(f.URL); err == nil && u.RawQuery != "" {
 		guard.hasQuery = true
 		guard.originalURL = u

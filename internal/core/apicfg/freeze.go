@@ -2,6 +2,7 @@ package apicfg
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -119,6 +120,24 @@ func ensureNoUnresolvedSecrets(env *Environment) error {
 }
 
 func freeze(r Request, env *Environment) (FrozenRequest, error) {
+	if env != nil {
+		_, hostStart, hasScheme := strings.Cut(r.URL, "://")
+		prefix := r.URL
+		if hasScheme {
+			tail := strings.IndexAny(hostStart, "/?#")
+			if tail >= 0 {
+				prefix = prefix[:len(prefix)-len(hostStart)+tail]
+			}
+		} else if tail := strings.IndexAny(prefix, "/?#"); tail >= 0 {
+			prefix = prefix[:tail]
+		}
+		authorityVars := MissingVars(prefix, nil)
+		for _, v := range env.Variables {
+			if v.Secret && slices.Contains(authorityVars, v.Key) {
+				return FrozenRequest{}, core.NewError(core.ErrInvalid, "apicfg.freeze", "请求协议和主机不能使用受保护变量", nil)
+			}
+		}
+	}
 	url, err := ResolveVars(r.URL, env)
 	if err != nil {
 		return FrozenRequest{}, err
@@ -189,28 +208,27 @@ func collectSecretSources(r Request, env *Environment) ([]SecretSource, map[stri
 			continue // 未解析（FreezeRequest 已拒绝；SecretValues 路径已填值）
 		}
 		values[v.Key] = v.Value
-		placeholder := "{{" + v.Key + "}}"
-		if strings.Contains(r.URL, placeholder) {
+		if slices.Contains(MissingVars(r.URL, nil), v.Key) {
 			// 路径与查询可能同时使用同一变量：分别记录。
 			qi := strings.Index(r.URL, "?")
 			pathPart, queryPart := r.URL, ""
 			if qi >= 0 {
 				pathPart, queryPart = r.URL[:qi], r.URL[qi:]
 			}
-			if strings.Contains(pathPart, placeholder) {
+			if slices.Contains(MissingVars(pathPart, nil), v.Key) {
 				sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocURLPath})
 			}
-			if strings.Contains(queryPart, placeholder) {
+			if slices.Contains(MissingVars(queryPart, nil), v.Key) {
 				sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocURLQuery})
 			}
 		}
 		for _, h := range r.Headers {
-			if strings.Contains(h.Value, placeholder) {
+			if slices.Contains(MissingVars(h.Value, nil), v.Key) {
 				sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef,
 					Location: LocHeader, Name: h.Key})
 			}
 		}
-		if strings.Contains(r.Body, placeholder) {
+		if slices.Contains(MissingVars(r.Body, nil), v.Key) {
 			sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocBody})
 		}
 	}

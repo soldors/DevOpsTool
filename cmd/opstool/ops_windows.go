@@ -7,9 +7,11 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
@@ -421,7 +423,7 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 		DefFileName: defaultName,
 		DefExt:      "*",
 		Filters:     []string{"所有文件 (*.*)", "*.*"},
-		Flags:       wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+		Flags:       wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
 	})
 }
 
@@ -429,7 +431,12 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 
 func (d *nativeWindow) startDownload(name string) {
 	sess := d.app.ssh.activeSession()
-	if sess == nil {
+	if sess == nil || (sess.sftpTrans != nil && sess.sftpTrans.pending) {
+		return
+	}
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\:") {
+		d.setToast("文件名不能用作本地下载名称")
+		d.invalidate()
 		return
 	}
 	if d.sshLive != nil {
@@ -446,13 +453,31 @@ func (d *nativeWindow) startDownload(name string) {
 			d.invalidate()
 			return
 		}
+		overwrite := false
+		_, statErr := os.Lstat(localPath)
+		switch {
+		case statErr == nil:
+			result := wapi.MessageBoxW(d.hwnd, "目标文件已存在，是否覆盖？", windowTitle,
+				wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
+			if result != wapi.ID_YES {
+				return
+			}
+			overwrite = true
+		case !errors.Is(statErr, os.ErrNotExist):
+			d.setToast("无法检查本地目标文件")
+			d.invalidate()
+			return
+		}
+		if sess.status != sshConnected {
+			return
+		}
 		remote := sess.sftpPath
 		if remote != "/" {
 			remote += "/"
 		}
 		remote += name
 		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
-		if _, err := d.sshLive.download(sess, host, remote, localPath); err != nil {
+		if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
 			sess.sftpTrans.pending = false
 			sess.sftpTrans.err = sshErrText(err)
 			d.invalidate()

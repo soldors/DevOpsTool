@@ -586,6 +586,9 @@ func (d *nativeWindow) dispatch(a action) {
 		d.openAuthModal()
 	case "api-auth-style":
 		d.cycleAPIAuth()
+		d.app.api.authField = 0
+		d.app.api.authDraftKey = ""
+		d.app.api.authDraftUser = ""
 		d.refreshAuthRefs()
 		d.invalidate()
 	case "api-auth-save":
@@ -597,6 +600,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-auth-pick":
 		d.app.api.authDraftRef = a.a
+		d.app.api.authDraftKey = ""
+		d.app.api.authDraftUser = ""
 		d.app.api.authErr = ""
 		d.invalidate()
 	case "api-coll":
@@ -663,6 +668,9 @@ func (d *nativeWindow) dispatch(a action) {
 			sess.sftpGen++
 			if sess.sftpOpen {
 				d.refreshSFTPDir(sess)
+			} else if sess.sftpCancel != nil {
+				sess.sftpCancel()
+				sess.sftpCancel = nil
 			}
 		}
 		d.invalidate()
@@ -702,15 +710,14 @@ func (d *nativeWindow) dispatch(a action) {
 	case "sftp-download":
 		d.startDownload(a.a)
 	case "sftp-cancel":
-		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil {
-			if d.sshLive != nil && sess.sftpTrans.name != "" {
-				// 真实任务：取消对应传输（通过映射）。
-				if tid, ok := d.sshLive.transferOfSession(sess.id); ok {
-					d.sshLive.cancelTransfer(tid)
-				}
+		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil && sess.sftpTrans.pending {
+			if d.sshLive != nil {
+				d.sshLive.cancelTransfer(sess.sftpTrans.id)
+				sess.sftpTrans.canceling = true
+			} else {
+				sess.sftpTrans.canceled = true
+				sess.sftpTrans.pending = false
 			}
-			sess.sftpTrans.err = "已取消"
-			sess.sftpTrans.pending = false
 		}
 		d.invalidate()
 	case "hostkey-confirm":

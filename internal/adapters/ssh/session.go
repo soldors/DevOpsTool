@@ -166,6 +166,8 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 		m.publish(id, generation, "closed", err)
 		return id, nil, err
 	}
+	stopSetupCancel := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stopSetupCancel()
 	sess, err := conn.NewSession()
 	if err != nil {
 		conn.Close()
@@ -197,6 +199,13 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 		m.publish(id, generation, "closed", err)
 		return id, nil, core.NewError(core.ErrInternal, "ssh.shell", "Shell 启动被拒绝", err)
 	}
+	stopSetupCancel()
+	if err := ctx.Err(); err != nil {
+		_ = conn.Close()
+		cause := classifyDial(err)
+		m.publish(id, generation, "closed", cause)
+		return id, nil, cause
+	}
 
 	session := &Session{
 		ID:         id,
@@ -209,11 +218,16 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 		pumpDone:   make(chan struct{}),
 	}
 	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		_ = conn.Close()
+		return id, nil, core.NewError(core.ErrState, "ssh.start", "管理器已关闭", nil)
+	}
 	m.sessions[id] = session
+	m.wg.Add(1)
 	m.mu.Unlock()
 
 	// 输出泵：单 goroutine 顺序回调，UI 收到后自行投递主线程。
-	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		defer close(session.pumpDone)
@@ -230,6 +244,7 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 				session.mu.Lock()
 				session.closed = true
 				session.mu.Unlock()
+				_ = conn.Close()
 				if readErr != io.EOF {
 					session.notifyClosed(core.NewError(core.ErrAddress, "ssh.pump", "连接已断开", readErr))
 				} else {

@@ -200,7 +200,7 @@ func TestD69BrowseAndD70Download(t *testing.T) {
 	// 下载。
 	local := filepath.Join(t.TempDir(), "out.txt")
 	d.app.ssh.sessions[0].sftpTrans = &sftpTransfer{name: "中文文件.txt", pending: true, localPath: local}
-	_, err := sl.download(d.app.ssh.sessions[0], &d.app.ssh.hosts[0], "中文文件.txt", local)
+	_, err := sl.download(d.app.ssh.sessions[0], &d.app.ssh.hosts[0], "中文文件.txt", local, false)
 	if err != nil {
 		t.Fatalf("download start failed: %v", err)
 	}

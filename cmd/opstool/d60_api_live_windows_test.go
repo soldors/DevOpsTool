@@ -24,8 +24,10 @@ func newLiveSendWindow(t *testing.T) (*nativeWindow, *apiLive, *mockAuthProvider
 		t.Fatal(err)
 	}
 	mp := newMockAuthProvider()
-	d := &nativeWindow{dpi: 96, app: newAppState(), live: &liveWorkbench{api: bridge}, authProv: mp}
+	d := &nativeWindow{dpi: 96, hwnd: 1, app: newAppState(), live: &liveWorkbench{api: bridge}, authProv: mp}
+	t.Cleanup(bridge.close)
 	d.app.api.liveMode = true
+	d.app.api.response = nil
 	return d, bridge, mp
 }
 
@@ -51,7 +53,7 @@ func TestD60BearerReachesLoopback(t *testing.T) {
 	d.sendLiveAPI(1, snap)
 	bridge.wg.Wait()
 	// 等待 UI 回投。
-	time.Sleep(50 * time.Millisecond)
+	d.drainPending()
 
 	if v, _ := gotAuth.Load().(string); v != "Bearer loopback-token-777" {
 		t.Fatalf("server Authorization=%q want Bearer loopback-token-777", v)
@@ -77,7 +79,7 @@ func TestD60NoCredentialZeroOutbound(t *testing.T) {
 	snap := d.app.api.snapshotAPIRequest()
 	d.sendLiveAPI(1, snap)
 	bridge.wg.Wait()
-	time.Sleep(30 * time.Millisecond)
+	d.drainPending()
 	if hits.Load() != 0 {
 		t.Fatalf("protected request without credential reached server (%d)", hits.Load())
 	}
@@ -86,10 +88,48 @@ func TestD60NoCredentialZeroOutbound(t *testing.T) {
 	}
 }
 
-func TestD60Cancel(t *testing.T) {
+func TestD60BasicDraftAndExistingReference(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(2 * time.Second)
-		w.WriteHeader(http.StatusOK)
+		if user, password, ok := r.BasicAuth(); ok && user == "test-user" && password == "test-password" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	a.authStyle = "basic"
+	d.openAuthModal()
+	a.authDraftRef, a.authDraftUser, a.authDraftKey = "cred://api/basic", "test-user", "test-password"
+	if !d.commitAuthDraft() {
+		t.Fatal(a.authErr)
+	}
+	d.openAuthModal()
+	if !d.commitAuthDraft() {
+		t.Fatalf("reusing saved reference: %s", a.authErr)
+	}
+	d.openAuthModal()
+	d.cycleAPIAuth()
+	d.cancelAuthModal()
+	if a.authStyle != "basic" {
+		t.Fatalf("cancel changed authentication style: %q", a.authStyle)
+	}
+	a.url, a.method, a.activeSendID, a.sendViewID = srv.URL, "GET", 1, a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if got := a.response; got == nil || got.code != http.StatusNoContent {
+		t.Fatalf("Basic authentication result: %+v", got)
+	}
+}
+
+func TestD60Cancel(t *testing.T) {
+	started := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
 	}))
 	defer srv.Close()
 	d, bridge, mp := newLiveSendWindow(t)
@@ -101,7 +141,11 @@ func TestD60Cancel(t *testing.T) {
 	d.app.api.sendViewID = d.app.api.viewID
 	snap := d.app.api.snapshotAPIRequest()
 	d.sendLiveAPI(1, snap)
-	time.Sleep(60 * time.Millisecond)
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("request did not reach loopback")
+	}
 	d.cancelLiveAPI()
 	// 等待 goroutine 收口（取消后应快速返回）。
 	done := make(chan struct{})
@@ -110,6 +154,10 @@ func TestD60Cancel(t *testing.T) {
 	case <-done:
 	case <-time.After(3 * time.Second):
 		t.Fatal("cancel did not terminate send")
+	}
+	d.drainPending()
+	if got := d.app.api.response; got == nil || got.errKind != "canceled" {
+		t.Fatalf("missing canceled response: %+v", got)
 	}
 }
 
@@ -122,8 +170,10 @@ func TestD60CrossRequestIsolation(t *testing.T) {
 		mu.Unlock()
 		if r.URL.Path == "/slow" {
 			time.Sleep(120 * time.Millisecond)
+			w.WriteHeader(http.StatusAccepted)
+			return
 		}
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer srv.Close()
 	d, bridge, _ := newLiveSendWindow(t)
@@ -140,9 +190,9 @@ func TestD60CrossRequestIsolation(t *testing.T) {
 	snapB := apiSendSnapshot{sendID: 2, method: "GET", url: srv.URL + "/fast"}
 	d.sendLiveAPI(2, snapB)
 	bridge.wg.Wait()
-	time.Sleep(50 * time.Millisecond)
+	d.drainPending()
 	// B 为当前活动请求，其响应应被应用；A 的迟到结果因 viewID 不符被丢弃。
-	if d.app.api.response == nil {
-		t.Fatal("no response applied for B")
+	if got := d.app.api.response; got == nil || got.code != http.StatusNoContent {
+		t.Fatalf("response for B missing or overwritten: %+v", got)
 	}
 }

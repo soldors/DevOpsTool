@@ -263,18 +263,22 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		m.fail(ctx, id, remotePath, nil)
 		return nil
 	}
-	if !opts.Overwrite {
-		if _, statErr := os.Stat(localPath); statErr == nil {
-			cleanup()
+	commit := commitNewFile
+	if opts.Overwrite {
+		commit = m.replaceFile
+	}
+	if err := commit(tempName, localPath); err != nil {
+		cleanup()
+		if !opts.Overwrite && errors.Is(err, os.ErrExist) {
 			m.fail(ctx, id, remotePath, core.NewError(core.ErrState, "sftp.rename",
 				"目标文件已存在，未获得覆盖确认，原文件保留", nil))
 			return nil
 		}
-	}
-	if err := m.replaceFile(tempName, localPath); err != nil {
-		cleanup()
 		m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.rename", "写入目标文件失败，原文件未改动", err))
 		return nil
+	}
+	if !opts.Overwrite {
+		cleanup()
 	}
 	outcome := &TransferOutcome{
 		TransferID:  id,

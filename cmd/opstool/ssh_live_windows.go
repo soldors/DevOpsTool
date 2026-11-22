@@ -17,6 +17,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -41,17 +42,12 @@ type sshLive struct {
 	creds    core.CredentialResolver
 	audit    *audit.Service
 	d        *nativeWindow
-	disp     *core.Dispatcher
 	unsub    func()
 
 	mu         sync.Mutex
-	uiToSSH    map[int]core.SSHID // UI 会话 id ↔ SSHID
-	sshToUI    map[core.SSHID]int
-	sshGen     map[core.SSHID]uint64
-	transfers  map[core.TransferID]int // TransferID ↔ UI 会话 id
-	browseToUI map[core.BrowseID]int   // BrowseID ↔ UI 会话 id
-	pendingBrowse map[core.BrowseID]browseDelivery // 早于映射到达的目录结果
-	pendingSftp   map[core.TransferID][]sftpDelivery // 早于映射到达的下载事件
+	uiToSSH    map[int]core.SSHID
+	transfers  map[core.TransferID]transferOwner
+	browseToUI map[core.BrowseID]browseOwner
 	wg         sync.WaitGroup
 }
 
@@ -67,11 +63,9 @@ func openSSHLive(d *nativeWindow, dir string, creds core.CredentialResolver, aud
 		ctx: ctx, cancel: cancel, trust: trust,
 		client: ssh.New(trust), sessions: ssh.NewManager(trust, disp),
 		browse: ssh.NewBrowseManager(trust, disp), transfer: ssh.NewTransferManager(trust, disp),
-		creds: creds, audit: auditSvc, d: d, disp: disp,
-		uiToSSH: map[int]core.SSHID{}, sshToUI: map[core.SSHID]int{},
-		sshGen: map[core.SSHID]uint64{}, transfers: map[core.TransferID]int{},
-		browseToUI: map[core.BrowseID]int{}, pendingBrowse: map[core.BrowseID]browseDelivery{},
-		pendingSftp: map[core.TransferID][]sftpDelivery{},
+		creds: creds, audit: auditSvc, d: d,
+		uiToSSH: map[int]core.SSHID{}, transfers: map[core.TransferID]transferOwner{},
+		browseToUI: map[core.BrowseID]browseOwner{},
 	}
 	b.unsub = disp.Subscribe(func(ev core.Event) { b.route(ev) })
 	return b, nil
@@ -79,26 +73,31 @@ func openSSHLive(d *nativeWindow, dir string, creds core.CredentialResolver, aud
 
 func (b *sshLive) close() {
 	b.cancel()
-	if b.unsub != nil {
-		b.unsub()
-	}
+	b.wg.Wait()
 	b.sessions.Close()
 	b.browse.Close()
 	b.transfer.Close()
-	b.wg.Wait()
+	if b.unsub != nil {
+		b.unsub()
+	}
 }
 
-// target 构造 core.Target（从 UI sshHost）。
-func sshTarget(h *sshHost) core.Target {
-	port, _ := strconv.Atoi(h.port)
-	return core.Target{Host: h.host, Port: port}
+func (b *sshLive) connectionAttempt(sess *sshSession) (context.Context, context.CancelFunc) {
+	if sess.connectCancel != nil {
+		sess.connectCancel()
+	}
+	ctx, cancel := context.WithTimeout(b.ctx, 15*time.Second)
+	sess.connectCancel = cancel
+	return ctx, cancel
 }
 
 // inspectAndPrompt 探查主机指纹并发起首次确认/变更阻断流程（D64）。
 // 用户动作触发，不自动连接。返回提示状态。
-func (b *sshLive) inspectAndPrompt(sess *sshSession, host *sshHost) {
+func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
+	host := *selected
+	uiID, gen := sess.id, sess.gen
 	port, _ := strconv.Atoi(host.port)
-	ctx, cancel := context.WithTimeout(b.ctx, 15*time.Second)
+	ctx, cancel := b.connectionAttempt(sess)
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
@@ -108,8 +107,8 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, host *sshHost) {
 		if err != nil && !core.IsKind(err, core.ErrHostKey) {
 			e := err
 			b.d.postToUI(func() {
-				cur := b.d.sshSessionByID(sess.id)
-				if cur == nil || cur.gen != sess.gen {
+				cur := b.d.sshSessionByID(uiID)
+				if cur == nil || cur.gen != gen {
 					return
 				}
 				cur.status = sshFailed
@@ -119,9 +118,12 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, host *sshHost) {
 			return
 		}
 		b.d.postToUI(func() {
-			cur := b.d.sshSessionByID(sess.id)
-			if cur == nil || cur.gen != sess.gen {
+			cur := b.d.sshSessionByID(uiID)
+			if cur == nil || cur.gen != gen {
 				return
+			}
+			if state != sshcfg.TrustConfirmed && b.d.app.ssh.prompt.open && b.d.app.ssh.prompt.session != uiID {
+				b.d.rejectHostKey()
 			}
 			switch state {
 			case sshcfg.TrustChanged:
@@ -134,7 +136,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, host *sshHost) {
 				b.d.invalidate()
 			case sshcfg.TrustConfirmed:
 				// 已信任且指纹匹配：直接进入握手连接。
-				b.d.finishInspectConnect(cur, host)
+				b.d.finishInspectConnect(cur, &host)
 			default: // TrustUnknown 首次
 				pending, perr := b.client.BeginHostKeyConfirmation(host.host, port, info)
 				if perr != nil {
@@ -166,20 +168,25 @@ func (b *sshLive) confirmPrompt(sess *sshSession, token string) (bool, error) {
 	}
 	return true, nil
 }
+
 // startSession 以已确认信任建立真实终端会话。返回是否成功。
-func (b *sshLive) startSession(sess *sshSession, host *sshHost) {
+func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
+	host := *selected
 	port, _ := strconv.Atoi(host.port)
 	resolver := b.creds
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
 	size := ssh.WindowSize{Cols: intMax(sess.cols, 80), Rows: intMax(sess.rows, 24)}
-	gen := sess.gen
+	uiID, gen := sess.id, sess.gen
+	ctx, cancel := b.connectionAttempt(sess)
+	started := time.Now()
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
-		secrets, rerr := resolver.Resolve(b.ctx, core.CredentialRef(host.credRef))
+		defer cancel()
+		secrets, rerr := resolver.Resolve(ctx, core.CredentialRef(host.credRef))
 		if rerr != nil {
 			b.d.postToUI(func() {
-				cur := b.d.sshSessionByID(sess.id)
+				cur := b.d.sshSessionByID(uiID)
 				if cur == nil || cur.gen != gen {
 					return
 				}
@@ -189,16 +196,31 @@ func (b *sshLive) startSession(sess *sshSession, host *sshHost) {
 			})
 			return
 		}
-		id, _, serr := b.sessions.Start(b.ctx, target, secrets, size,
-			func(sid core.SSHID, data []byte) {
-				b.d.postToUI(func() { b.d.onLiveSSHOutput(sid, data) })
+		id, session, serr := b.sessions.Start(ctx, target, secrets, size,
+			func(_ core.SSHID, data []byte) {
+				b.d.postToUI(func() { b.d.onLiveSSHOutput(uiID, gen, data) })
 			},
 			func(sid core.SSHID, err error) {
-				b.d.postToUI(func() { b.d.onLiveSSHClosed(sid, err) })
+				b.recordSSH(sid, host, started, err)
+				b.d.postToUI(func() { b.d.onLiveSSHClosed(uiID, gen, sid, err) })
 			})
+		if serr == nil {
+			b.mu.Lock()
+			active := ctx.Err() == nil
+			if active {
+				b.uiToSSH[uiID] = id
+			}
+			b.mu.Unlock()
+			if !active {
+				_ = session.Close()
+				return
+			}
+		} else {
+			b.recordSSH(id, host, started, serr)
+		}
 		b.d.postToUI(func() {
-			cur := b.d.sshSessionByID(sess.id)
-			if cur == nil || cur.gen != gen {
+			cur := b.d.sshSessionByID(uiID)
+			if cur == nil || cur.gen != gen || cur.status != sshConnecting {
 				return
 			}
 			if serr != nil {
@@ -207,13 +229,9 @@ func (b *sshLive) startSession(sess *sshSession, host *sshHost) {
 				b.d.invalidate()
 				return
 			}
-			b.mu.Lock()
-			b.uiToSSH[cur.id] = id
-			b.sshToUI[id] = cur.id
-			b.mu.Unlock()
 			cur.sshID = string(id)
 			cur.status = sshConnected
-			cur.lines = append(cur.lines, sshLine{"已连接 "+host.user+"@"+host.host+":"+host.port+"。", "good"})
+			cur.lines = append(cur.lines, sshLine{"已连接 " + host.user + "@" + host.host + ":" + host.port + "。", "good"})
 			b.d.invalidate()
 		})
 	}()
@@ -254,7 +272,6 @@ func (b *sshLive) disconnect(uiSessionID int) {
 	id, ok := b.uiToSSH[uiSessionID]
 	if ok {
 		delete(b.uiToSSH, uiSessionID)
-		delete(b.sshToUI, id)
 	}
 	b.mu.Unlock()
 	if ok {
@@ -264,178 +281,138 @@ func (b *sshLive) disconnect(uiSessionID int) {
 	}
 }
 
-// listDir 发起 SFTP 目录浏览（可取消，按 BrowseID + 代次归属，结果经事件路由）。
+type browseOwner struct {
+	uiID, generation int
+}
+
+type transferOwner struct {
+	uiID    int
+	host    sshHost
+	started time.Time
+}
+
 func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	resolver := b.creds
-	ref := host.credRef
-	uiID := sess.id
+	ref := core.CredentialRef(host.credRef)
+	owner := browseOwner{uiID: sess.id, generation: sess.sftpGen}
+	if sess.sftpCancel != nil {
+		sess.sftpCancel()
+	}
+	ctx, cancel := context.WithCancel(b.ctx)
+	sess.sftpCancel = cancel
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
-		secrets, rerr := resolver.Resolve(b.ctx, core.CredentialRef(ref))
-		if rerr != nil {
-			b.d.postToUI(func() {
-				cur := b.d.sshSessionByID(uiID)
-				if cur == nil {
-					return
-				}
-				cur.sftpEntries = nil
-				b.d.setToast("目录读取失败：" + sshErrText(rerr))
-				b.d.invalidate()
-			})
-			return
+		secrets, err := b.creds.Resolve(ctx, ref)
+		if err == nil {
+			b.mu.Lock()
+			id, startErr := b.browse.ListDirWithScope(ctx, target, secrets, path, strconv.Itoa(owner.uiID))
+			if startErr == nil {
+				b.browseToUI[id] = owner
+			}
+			b.mu.Unlock()
+			err = startErr
 		}
-		id, berr := b.browse.ListDir(b.ctx, target, secrets, path)
-		if berr != nil {
-			b.d.postToUI(func() {
-				cur := b.d.sshSessionByID(uiID)
-				if cur == nil {
-					return
-				}
-				cur.sftpEntries = nil
-				b.d.setToast("目录读取失败：" + sshErrText(berr))
-				b.d.invalidate()
-			})
-			return
-		}
-		b.mu.Lock()
-		b.browseToUI[id] = uiID
-		pend, hasPend := b.pendingBrowse[id]
-		if hasPend {
-			delete(b.pendingBrowse, id)
-			delete(b.browseToUI, id)
-		}
-		b.mu.Unlock()
-		if hasPend {
-			b.d.postToUI(func() { b.d.onLiveBrowseDone(uiID, pend.listing, pend.state, pend.err) })
+		if err != nil {
+			cancel()
+			b.d.postToUI(func() { b.d.onLiveBrowseDone(owner, nil, "failed", err) })
 		}
 	}()
 }
 
-// route 把服务事件回投 UI（在发布 goroutine 上执行，必须轻量）。
 func (b *sshLive) route(ev core.Event) {
 	switch ev.Kind {
 	case core.EventBrowse:
 		if ev.State == "loading" {
-			return // 非终态，不消费映射
-		}
-		payload, _ := ev.Payload.(*ssh.DirListing)
-		deliv := browseDelivery{listing: payload, state: ev.State, err: ev.Err}
-		uiID, ok := b.takeBrowse(core.BrowseID(ev.ID), deliv)
-		if !ok {
 			return
 		}
-		b.d.postToUI(func() { b.d.onLiveBrowseDone(uiID, deliv.listing, deliv.state, deliv.err) })
+		id := core.BrowseID(ev.ID)
+		b.mu.Lock()
+		owner, ok := b.browseToUI[id]
+		delete(b.browseToUI, id)
+		b.mu.Unlock()
+		if ok {
+			listing, _ := ev.Payload.(*ssh.DirListing)
+			var err error
+			if ev.Err != nil {
+				err = ev.Err
+			}
+			b.d.postToUI(func() { b.d.onLiveBrowseDone(owner, listing, ev.State, err) })
+		}
 	case core.EventSFTP:
-		var outcome *ssh.TransferOutcome
-		var prog *ssh.TransferProgress
-		switch p := ev.Payload.(type) {
-		case *ssh.TransferOutcome:
-			outcome = p
-		case *ssh.TransferProgress:
-			prog = p
+		id := core.TransferID(ev.ID)
+		b.mu.Lock()
+		owner, ok := b.transfers[id]
+		if ev.State != "running" {
+			delete(b.transfers, id)
 		}
-		deliv := sftpDelivery{id: core.TransferID(ev.ID), state: ev.State, outcome: outcome, prog: prog, err: ev.Err}
-		uiID, ok := b.takeTransfer(deliv.id, deliv)
+		b.mu.Unlock()
 		if !ok {
 			return
 		}
-		b.d.postToUI(func() { b.d.onLiveTransferState(uiID, deliv.id, deliv.state, deliv.outcome, deliv.prog, deliv.err) })
+		host := owner.host
+		if rec, terminal := audit.RecordForSFTPAsset(ev, auditSSHTarget(host), core.AssetID(host.id), auditSSHEnv(host), owner.started); terminal {
+			b.record(rec)
+		}
+		outcome, _ := ev.Payload.(*ssh.TransferOutcome)
+		progress, _ := ev.Payload.(*ssh.TransferProgress)
+		b.d.postToUI(func() { b.d.onLiveTransferState(owner.uiID, id, ev.State, outcome, progress, ev.Err) })
 	}
 }
 
-// browseDelivery 是一次目录终态投递。
-type browseDelivery struct {
-	listing *ssh.DirListing
-	state   string
-	err     *core.Error
-}
-
-// takeBrowse 若已注册映射则返回 UI 会话；否则暂存结果等待映射（防止竞态丢事件）。
-func (b *sshLive) takeBrowse(id core.BrowseID, deliv browseDelivery) (int, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	ui, ok := b.browseToUI[id]
-	if !ok {
-		b.pendingBrowse[id] = deliv
-		return 0, false
-	}
-	delete(b.browseToUI, id)
-	return ui, true
-}
-
-// sftpDelivery 是一次下载事件投递。
-type sftpDelivery struct {
-	id      core.TransferID
-	state   string
-	outcome *ssh.TransferOutcome
-	prog    *ssh.TransferProgress
-	err     *core.Error
-}
-
-// takeTransfer 若已注册映射则返回 UI 会话；否则缓存事件等待映射。
-func (b *sshLive) takeTransfer(id core.TransferID, deliv sftpDelivery) (int, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	ui, ok := b.transfers[id]
-	if !ok {
-		b.pendingSftp[id] = append(b.pendingSftp[id], deliv)
-		return 0, false
-	}
-	return ui, true
-}
-
-// download 发起下载（保存对话框确认后调用）。
-func (b *sshLive) download(sess *sshSession, host *sshHost, remotePath, localPath string) (core.TransferID, error) {
+func (b *sshLive) download(sess *sshSession, host *sshHost, remotePath, localPath string, overwrite bool) (core.TransferID, error) {
 	port, _ := strconv.Atoi(host.port)
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
 	secrets, err := b.creds.Resolve(b.ctx, core.CredentialRef(host.credRef))
 	if err != nil {
 		return "", err
 	}
-	gen := sess.sftpGen
-	id, derr := b.transfer.Download(b.ctx, target, secrets, remotePath, localPath,
-		func(p ssh.TransferProgress) {
-			b.d.postToUI(func() {
-				cur := b.d.sshSessionByID(sess.id)
-				if cur == nil || cur.sftpGen != gen {
-					return
-				}
-				if cur.sftpTrans != nil && p.Total > 0 {
-					cur.sftpTrans.progress = float64(p.Bytes) / float64(p.Total)
-					b.d.invalidate()
-				}
-			})
-		})
-	if derr != nil {
-		return "", derr
-	}
 	b.mu.Lock()
-	b.transfers[id] = sess.id
-	pend := b.pendingSftp[id]
-	delete(b.pendingSftp, id)
-	b.mu.Unlock()
-	for _, deliv := range pend {
-		b.d.postToUI(func() { b.d.onLiveTransferState(sess.id, deliv.id, deliv.state, deliv.outcome, deliv.prog, deliv.err) })
+	defer b.mu.Unlock()
+	id, err := b.transfer.DownloadOpts(b.ctx, target, secrets, remotePath, localPath, ssh.DownloadOptions{Overwrite: overwrite}, nil)
+	if err != nil {
+		return "", err
 	}
+	sess.sftpTrans.id = id
+	b.transfers[id] = transferOwner{uiID: sess.id, host: *host, started: time.Now()}
 	return id, nil
 }
 
-// cancelTransfer 取消下载。
 func (b *sshLive) cancelTransfer(id core.TransferID) { b.transfer.Cancel(id) }
 
-// transferOfSession 返回该 UI 会话当前进行中的 TransferID（若有）。
-func (b *sshLive) transferOfSession(uiID int) (core.TransferID, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for tid, sid := range b.transfers {
-		if sid == uiID {
-			return tid, true
-		}
+func (b *sshLive) recordSSH(id core.SSHID, host sshHost, started time.Time, err error) {
+	ev := core.Event{Kind: core.EventSSH, ID: string(id), State: "closed"}
+	errors.As(err, &ev.Err)
+	if rec, ok := audit.RecordForSSHAsset(ev, auditSSHTarget(host), core.AssetID(host.id), auditSSHEnv(host), started); ok {
+		b.record(rec)
 	}
-	return "", false
+}
+
+func auditSSHTarget(host sshHost) string {
+	return net.JoinHostPort(host.host, host.port)
+}
+
+func auditSSHEnv(host sshHost) core.Environment {
+	if host.env == envProd {
+		return core.EnvProduction
+	}
+	return core.EnvTesting
+}
+
+func (b *sshLive) record(rec audit.Record) {
+	if b.audit == nil {
+		return
+	}
+	appended, err := b.audit.RecordOnce(rec)
+	if appended {
+		b.d.postToUI(func() {
+			b.d.app.history = append([]historyEntry{auditHistoryEntry(rec)}, b.d.app.history...)
+			b.d.invalidate()
+		})
+	} else if err != nil {
+		b.d.postToUI(func() { b.d.setToast("无法写入审计记录"); b.d.invalidate() })
+	}
 }
 
 // sshErrText 提取 core.Error 的可读文案（不含秘密）。
@@ -463,14 +440,20 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 	path := filepath.Join(dir, "ssh_hosts.json")
 	data, err := os.ReadFile(path)
 	var recs []sshHostRecord
-	if err == nil {
-		_ = json.Unmarshal(data, &recs)
-	}
-	if len(recs) == 0 {
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		recs = []sshHostRecord{
 			{ID: "live-worker", Name: "worker-loopback", Host: "127.0.0.1", Port: "2222", User: "ops", CredRef: "cred://ssh/worker", Env: "test"},
 		}
-		_ = saveSSHHosts(path, recs)
+	case err == nil:
+		err = json.Unmarshal(data, &recs)
+		d.sshHostsErr = err
+	default:
+		d.sshHostsErr = err
+	}
+	if d.sshHostsErr != nil {
+		recs = nil
+		d.setToast("无法读取 SSH 主机文件")
 	}
 	d.app.ssh.hosts = d.app.ssh.hosts[:0]
 	for _, r := range recs {
@@ -490,17 +473,25 @@ func saveSSHHosts(path string, recs []sshHostRecord) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	file, err := os.CreateTemp(filepath.Dir(path), ".ssh-hosts-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	defer os.Remove(file.Name())
+	_, writeErr := file.Write(data)
+	if err := errors.Join(writeErr, file.Sync(), file.Close()); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), path)
 }
 
 // persistLiveSSHHosts 把当前主机清单写回磁盘（保存后重开恢复）。
-func (d *nativeWindow) persistLiveSSHHosts() {
+func (d *nativeWindow) persistLiveSSHHosts() error {
+	if d.sshHostsErr != nil {
+		return d.sshHostsErr
+	}
 	if d.liveDataDir == "" {
-		return
+		return nil
 	}
 	recs := make([]sshHostRecord, 0, len(d.app.ssh.hosts))
 	for _, h := range d.app.ssh.hosts {
@@ -510,7 +501,7 @@ func (d *nativeWindow) persistLiveSSHHosts() {
 		}
 		recs = append(recs, sshHostRecord{ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user, CredRef: h.credRef, Env: envKey})
 	}
-	_ = saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), recs)
+	return saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), recs)
 }
 
 func parseEnv(s string) environment {

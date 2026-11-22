@@ -118,8 +118,35 @@ func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 
 func sshAlg(h *sshHost) string { return "ssh-ed25519" }
 
+func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
+	if sess.connectCancel != nil {
+		sess.connectCancel()
+		sess.connectCancel = nil
+	}
+	sess.sftpGen++
+	sess.terminalTail = nil
+	sess.sshID = ""
+	if sess.sftpCancel != nil {
+		sess.sftpCancel()
+		sess.sftpCancel = nil
+	}
+	if d.sshLive != nil {
+		if token := d.sshPendingToken[sess.id]; token != "" {
+			_ = d.sshLive.trust.CancelPending(token)
+			delete(d.sshPendingToken, sess.id)
+		}
+		if work := sess.sftpTrans; work != nil && work.pending {
+			d.sshLive.cancelTransfer(work.id)
+		}
+	}
+	if d.app.ssh.prompt.open && d.app.ssh.prompt.session == sess.id {
+		d.app.ssh.prompt = hostKeyPrompt{}
+	}
+}
+
 // disconnectSSH 断开当前会话。
 func (d *nativeWindow) disconnectSSH(sess *sshSession) {
+	d.cancelSSHWork(sess)
 	if d.sshLive != nil {
 		d.sshLive.disconnect(sess.id)
 	}
@@ -137,6 +164,7 @@ func (d *nativeWindow) reconnectSSH() {
 	}
 	if d.sshLive != nil {
 		// 真实模式：先关闭旧连接，再按已信任流程重连（代次+1）。
+		d.cancelSSHWork(sess)
 		d.sshLive.disconnect(sess.id)
 		sess.gen++
 		sess.status = sshConnecting
@@ -200,6 +228,8 @@ func (d *nativeWindow) rejectHostKey() {
 	pr := s.prompt
 	s.prompt = hostKeyPrompt{}
 	if sess := d.sshSessionByID(pr.session); sess != nil {
+		d.cancelSSHWork(sess)
+		sess.gen++
 		sess.status = sshDisconnected
 		sess.lines = append(sess.lines, sshLine{"已取消主机指纹确认。", "muted"})
 	}
@@ -216,6 +246,9 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 		cols: 80, rows: 24, sftpPath: "/home/" + sshUser(hostID),
 		lines: []sshLine{{"新会话：" + hostID, "quiet"}},
 	}
+	if d.sshLive != nil {
+		sess.sftpPath = "."
+	}
 	s.sessions = append(s.sessions, sess)
 	s.active = len(s.sessions) - 1
 	d.invalidate()
@@ -230,10 +263,16 @@ func (d *nativeWindow) closeSSHSession(index int) {
 		return
 	}
 	sess := s.sessions[index]
+	d.cancelSSHWork(sess)
+	if d.sshLive != nil {
+		d.sshLive.disconnect(sess.id)
+	}
 	sess.gen++ // 使迟到事件失效
 	s.sessions = append(s.sessions[:index], s.sessions[index+1:]...)
 	if len(s.sessions) == 0 {
 		s.active = -1
+	} else if index < s.active {
+		s.active--
 	} else if s.active >= len(s.sessions) {
 		s.active = len(s.sessions) - 1
 	}
@@ -342,15 +381,25 @@ func (d *nativeWindow) sshFormConnect() {
 		return
 	}
 	id := f.name
+	if d.sshHostByID(id) != nil {
+		f.err = "主机名称已存在"
+		d.invalidate()
+		return
+	}
 	liveHost := d.sshLive != nil
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user), credRef: f.credRef, env: envTest, live: liveHost,
 	})
-	d.app.ssh.hostForm = sshHostForm{}
 	// D63：保存后写回磁盘，重开可恢复主机列表。
 	if liveHost {
-		d.persistLiveSSHHosts()
+		if err := d.persistLiveSSHHosts(); err != nil {
+			d.app.ssh.hosts = d.app.ssh.hosts[:len(d.app.ssh.hosts)-1]
+			f.err = "无法保存 SSH 主机，原有配置已保留"
+			d.invalidate()
+			return
+		}
 	}
+	d.app.ssh.hostForm = sshHostForm{}
 	d.newSSHSession(id)
 	sess := d.app.ssh.activeSession()
 	if sess != nil {

@@ -146,9 +146,13 @@ func (d *nativeWindow) initLive(dir string) error {
 }
 
 func auditHistoryEntry(rec audit.Record) historyEntry {
+	state := runStatus(rec.State)
+	if rec.Module == audit.ModuleSSH && rec.State == "closed" && rec.ErrorKind == "" {
+		state = statusDone
+	}
 	return historyEntry{
 		time: rec.FinishedAt.Local().Format("15:04:05"), title: rec.Action, target: rec.Target,
-		module: strings.ToUpper(string(rec.Module)), status: runStatus(rec.State), elapsed: rec.Duration,
+		module: strings.ToUpper(string(rec.Module)), status: state, elapsed: rec.Duration,
 		rows: int(rec.Counts["rows"]), detail: rec.Message,
 	}
 }

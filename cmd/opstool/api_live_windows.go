@@ -10,8 +10,10 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -144,29 +146,24 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		started := time.Now()
 
 		// D60：后台解析认证秘密与受保护变量值（每次现场解密，不缓存明文）。
-		secrets := core.Secrets{}
-		if isProtectedAuthStyle(string(req.AuthStyle)) && resolver != nil {
-			s, rerr := resolver.Resolve(ctx, req.CredentialRef)
-			if rerr != nil {
-				d.finishLiveSend(sendID, b, nil, rerr, started, apicfg.FrozenRequest{})
-				return
-			}
-			secrets = s
-		}
 		var frozen apicfg.FrozenRequest
 		var ferr error
-		if env != nil && len(apicfg.SecretVariableRefs(env)) > 0 {
+		if refs := apicfg.SecretVariableRefs(env); len(refs) > 0 {
+			if resolver == nil {
+				d.finishLiveSend(sendID, b, "", nil, core.NewError(core.ErrState, "api.resolve", "凭据服务不可用", nil), started, frozen)
+				return
+			}
 			values := map[string]string{}
-			for _, ref := range apicfg.SecretVariableRefs(env) {
+			for _, ref := range refs {
 				s, rerr := resolver.Resolve(ctx, ref.CredentialRef)
 				if rerr != nil {
-					d.finishLiveSend(sendID, b, nil, rerr, started, apicfg.FrozenRequest{})
+					d.finishLiveSend(sendID, b, "", nil, rerr, started, frozen)
 					return
 				}
-				// 受保护变量通常是单一键值；取第一个值。
-				for _, v := range s {
-					values[ref.Key] = v
-					break
+				if value := s[ref.Key]; value != "" {
+					values[ref.Key] = value
+				} else if value := s["value"]; value != "" {
+					values[ref.Key] = value
 				}
 			}
 			frozen, ferr = apicfg.FreezeRequestSecrets(req, env, values)
@@ -174,26 +171,53 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 			frozen, ferr = apicfg.FreezeRequest(req, env)
 		}
 		if ferr != nil {
-			d.finishLiveSend(sendID, b, nil, ferr, started, apicfg.FrozenRequest{})
+			d.finishLiveSend(sendID, b, "", nil, ferr, started, frozen)
 			return
 		}
-		id, resp, sendErr := b.service.Send(ctx, frozen, secrets, 0)
-		d.finishLiveSend(sendID, b, resp, sendErr, started, frozen)
-		_ = id
+		if isProtectedAuthStyle(string(req.AuthStyle)) {
+			if resolver == nil {
+				d.finishLiveSend(sendID, b, "", nil, core.NewError(core.ErrState, "api.resolve", "凭据服务不可用", nil), started, frozen)
+				return
+			}
+			bridge := httpsvc.NewBridge(b.service, desktopAuthResolver{resolver, req.AuthStyle})
+			id, resp, sendErr := bridge.SendProtected(ctx, "", frozen, req.CredentialRef, 0)
+			d.finishLiveSend(sendID, b, id, resp, sendErr, started, frozen)
+			return
+		}
+		id, resp, sendErr := b.service.Send(ctx, frozen, nil, 0)
+		d.finishLiveSend(sendID, b, id, resp, sendErr, started, frozen)
 	}()
 	d.invalidate()
 }
 
+type desktopAuthResolver struct {
+	core.CredentialResolver
+	style apicfg.AuthStyle
+}
+
+func (r desktopAuthResolver) Resolve(ctx context.Context, ref core.CredentialRef) (core.Secrets, error) {
+	values, err := r.CredentialResolver.Resolve(ctx, ref)
+	// The desktop previously saved Bearer tokens in the API-key field.
+	if err == nil && r.style == apicfg.AuthBearer && strings.TrimSpace(values["password"]) == "" && values["apiKey"] != "" {
+		values = maps.Clone(values)
+		values["password"] = values["apiKey"]
+	}
+	return values, err
+}
+
 // finishLiveSend 统一收口：清除运行表、写审计、回投 UI 结果与终态归属。
-func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, resp *httpsvc.Response, sendErr error, started time.Time, frozen apicfg.FrozenRequest) {
+func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID, resp *httpsvc.Response, sendErr error, started time.Time, frozen apicfg.FrozenRequest) {
 	b.mu.Lock()
 	delete(b.runs, sendID)
 	b.mu.Unlock()
 	var record audit.Record
 	var saved bool
 	var auditErr error
-	if frozen.URL != "" {
-		record, saved, auditErr = b.recordAPIRequest(core.RequestID("send-"+itoa(sendID)), frozen, resp, sendErr, started)
+	if frozen.URL != "" || sendErr != nil {
+		if id == "" {
+			id = core.NewRequestID()
+		}
+		record, saved, auditErr = b.recordAPIRequest(id, frozen, resp, sendErr, started)
 	}
 	d.postToUI(func() {
 		if saved {
@@ -234,8 +258,17 @@ func itoa(n int) string {
 
 func (d *nativeWindow) rejectAPISend(sendID int, message string) {
 	a := &d.app.api
+	b := d.live.api
+	frozen := apicfg.FrozenRequest{Method: apicfg.RequestMethod(a.method)}
+	err := core.NewError(core.ErrInvalid, "api.send", message, nil)
+	started := time.Now()
 	a.activeSendID, a.pending, a.sent = 0, false, true
 	a.response = &apiResponse{reqID: sendID, err: message, errKind: "invalid"}
+	b.wg.Add(1)
+	go func() {
+		defer b.wg.Done()
+		d.finishLiveSend(sendID, b, "", nil, err, started, frozen)
+	}()
 	d.invalidate()
 }
 
@@ -340,16 +373,20 @@ func (b *apiLive) recordAPIRequest(id core.RequestID, frozen apicfg.FrozenReques
 			ev.State = "canceled"
 		}
 	}
-	target, parseErr := url.Parse(frozen.URL)
-	if parseErr != nil {
-		return audit.Record{}, false, nil
+	var origin url.URL
+	if target, parseErr := url.Parse(frozen.URL); parseErr == nil && target.Host != "" {
+		origin = url.URL{Scheme: target.Scheme, Host: target.Host}
 	}
-	origin := url.URL{Scheme: target.Scheme, Host: target.Host}
 	rec, ok := audit.RecordForHTTP(ev, origin.String(), started)
 	if !ok {
 		return audit.Record{}, false, nil
 	}
-	rec.Target = string(frozen.Method) + " " + rec.Target
+	if origin.Host == "" {
+		rec.Target = "请求地址未解析"
+	}
+	if frozen.Method != "" {
+		rec.Target = string(frozen.Method) + " " + rec.Target
+	}
 	rec.Duration = time.Since(started)
 	saved, writeErr := b.audit.RecordOnce(rec)
 	return rec, saved, writeErr

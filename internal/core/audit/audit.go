@@ -90,10 +90,11 @@ func SQLPreviewOf(sql string, max int) string {
 
 // Store 是 JSONL 追加式本地存储。
 type Store struct {
-	mu       sync.Mutex
-	path     string
-	file     *os.File
-	maxBytes int64 // 轮转阈值；0 = 默认 10MB
+	mu                      sync.Mutex
+	path                    string
+	file                    *os.File
+	maxBytes                int64 // 轮转阈值；0 = 默认 10MB
+	activeKeys, archiveKeys map[recordKey]struct{}
 	// replaceFile 供测试注入轮转重命名失败。
 	replaceFile func(from, to string) error
 	// writeFn 供测试注入写入失败；生产实现为 file.Write。
@@ -128,6 +129,12 @@ func (s *Store) ensureOpen() error {
 
 // Append 追加一条记录并落盘。
 func (s *Store) Append(rec Record) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.appendLocked(rec)
+}
+
+func (s *Store) appendLocked(rec Record) error {
 	rec.Version = 1
 	if rec.ID == "" {
 		rec.ID = core.NewID("audit")
@@ -136,8 +143,6 @@ func (s *Store) Append(rec Record) error {
 	if err != nil {
 		return core.NewError(core.ErrStorage, "audit.append", "审计记录序列化失败", err)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if err := s.rotateLocked(); err != nil {
 		return err
 	}
@@ -149,10 +154,15 @@ func (s *Store) Append(rec Record) error {
 		write = s.file.Write
 	}
 	if _, err := write(append(data, '\n')); err != nil {
+		s.activeKeys = nil
 		return core.NewError(core.ErrStorage, "audit.append", "审计写入失败", err)
 	}
 	if err := s.file.Sync(); err != nil {
+		s.activeKeys = nil // A later attempt can check what reached the file.
 		return core.NewError(core.ErrStorage, "audit.append", "审计落盘失败", err)
+	}
+	if s.activeKeys != nil {
+		s.activeKeys[recordKey{rec.Module, rec.RefID}] = struct{}{}
 	}
 	return nil
 }
@@ -163,7 +173,13 @@ func (s *Store) rotateLocked() error {
 		return nil
 	}
 	info, err := os.Stat(s.path)
-	if errors.Is(err, os.ErrNotExist) || info.Size() < s.maxBytes {
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return core.NewError(core.ErrStorage, "audit.rotate", "无法读取历史文件信息", err)
+	}
+	if info.Size() < s.maxBytes {
 		return nil
 	}
 	if s.file != nil {
@@ -175,7 +191,11 @@ func (s *Store) rotateLocked() error {
 		return core.NewError(core.ErrStorage, "audit.rotate", "无法移除旧归档", err)
 	}
 	if err := s.replaceFile(s.path, archive); err != nil {
+		s.activeKeys = nil
 		return core.NewError(core.ErrStorage, "audit.rotate", "历史轮转失败", err)
+	}
+	if s.activeKeys != nil {
+		s.archiveKeys, s.activeKeys = s.activeKeys, make(map[recordKey]struct{})
 	}
 	return nil
 }
@@ -184,7 +204,11 @@ func (s *Store) rotateLocked() error {
 func (s *Store) ReadAll() (records []Record, corruptLines int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f, err := os.Open(s.path)
+	return readRecords(s.path)
+}
+
+func readRecords(path string) (records []Record, corruptLines int, err error) {
+	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, 0, nil
 	}
@@ -216,6 +240,7 @@ func (s *Store) ReadAll() (records []Record, corruptLines int, err error) {
 func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.activeKeys, s.archiveKeys = nil, nil
 	if s.file == nil {
 		return nil
 	}
@@ -227,61 +252,68 @@ func (s *Store) Close() error {
 // Service 提供幂等终态记录（终态仅记录一次）。
 type Service struct {
 	store *Store
-	mu    sync.Mutex
-	seen  map[string]bool // Module+"/"+RefID → 已记录
 }
 
 func NewService(store *Store) *Service {
-	return &Service{store: store, seen: make(map[string]bool)}
+	return &Service{store: store}
 }
 
-// RecordOnce 记录终态；同一 Module+RefID 的重复记录被跳过。
-// 去重含两层：内存 seen 表 + 磁盘既有记录扫描（G60：重开后不重复记账）。
-// 返回是否新写入。目标与消息由调用方负责脱敏。
+type recordKey struct {
+	module Module
+	refID  string
+}
+
+// RecordOnce checks both retained files and appends under the same store lock.
 func (s *Service) RecordOnce(rec Record) (bool, error) {
-	key := string(rec.Module) + "/" + rec.RefID
-	s.mu.Lock()
-	if s.seen[key] {
-		s.mu.Unlock()
+	store := s.store
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if err := store.loadKeysLocked(); err != nil {
+		return false, err
+	}
+	if store.hasKeyLocked(recordKey{rec.Module, rec.RefID}) {
 		return false, nil
 	}
-	// 磁盘去重：重开后的新 Service 实例也保证幂等。
-	if s.store.hasRecord(rec.Module, rec.RefID) {
-		s.seen[key] = true
-		s.mu.Unlock()
-		return false, nil
-	}
-	s.seen[key] = true
-	if len(s.seen) > 10000 { // 有界：淘汰最旧条目（map 无序，简单起见整体清空后重记）
-		s.seen = map[string]bool{key: true}
-	}
-	s.mu.Unlock()
-	if err := s.store.Append(rec); err != nil {
-		s.mu.Lock()
-		delete(s.seen, key) // 写失败允许重试
-		s.mu.Unlock()
+	if err := store.appendLocked(rec); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-// hasRecord 扫描活动文件判断 Module+RefID 是否已记录（G60）。
-func (s *Store) hasRecord(module Module, refID string) bool {
-	recs, _, err := s.ReadAll()
+func (s *Store) loadKeysLocked() error {
+	if s.activeKeys != nil {
+		return nil
+	}
+	active, _, err := readRecords(s.path)
 	if err != nil {
-		return false // 读取失败时不阻断写入（写失败另有处理）
+		return err
 	}
-	for _, rec := range recs {
-		if rec.Module == module && rec.RefID == refID {
-			return true
-		}
+	archive, _, err := readRecords(s.path + ".1")
+	if err != nil {
+		return err
 	}
-	return false
+	s.activeKeys, s.archiveKeys = recordKeys(active), recordKeys(archive)
+	return nil
+}
+
+func recordKeys(records []Record) map[recordKey]struct{} {
+	keys := make(map[recordKey]struct{}, len(records))
+	for _, rec := range records {
+		keys[recordKey{rec.Module, rec.RefID}] = struct{}{}
+	}
+	return keys
+}
+
+func (s *Store) hasKeyLocked(key recordKey) bool {
+	_, active := s.activeKeys[key]
+	_, archived := s.archiveKeys[key]
+	return active || archived
 }
 
 // Recorded 报告某任务终态是否已记录。
 func (s *Service) Recorded(module Module, refID string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.seen[string(module)+"/"+refID]
+	store := s.store
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	return store.loadKeysLocked() == nil && store.hasKeyLocked(recordKey{module, refID})
 }

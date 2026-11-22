@@ -4,60 +4,53 @@ package main
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 )
 
-// onLiveSSHOutput 追加真实终端输出（按 sshID + 代次归属；控制字符安全显示）。
-func (d *nativeWindow) onLiveSSHOutput(sid core.SSHID, data []byte) {
-	b := d.sshLive
-	if b == nil {
-		return
-	}
-	b.mu.Lock()
-	uiID, ok := b.sshToUI[sid]
-	b.mu.Unlock()
-	if !ok {
-		return
-	}
+// onLiveSSHOutput 只追加当前会话代次的终端数据。
+func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 	sess := d.sshSessionByID(uiID)
-	if sess == nil {
+	if sess == nil || sess.gen != generation {
 		return
 	}
-	text := sanitizeTerminalOutput(string(data))
+	buf := append(sess.terminalTail, data...)
+	end := 0
+	for end < len(buf) && utf8.FullRune(buf[end:]) {
+		_, size := utf8.DecodeRune(buf[end:])
+		end += size
+	}
+	text := sanitizeTerminalOutput(string(buf[:end]))
+	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
 	if text == "" {
 		return
 	}
-	sess.lines = append(sess.lines, sshLine{text, ""})
+	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		sess.lines = append(sess.lines, sshLine{line, ""})
+	}
 	if len(sess.lines) > 2000 {
-		sess.lines = sess.lines[len(sess.lines)-2000:]
+		sess.lines = append([]sshLine(nil), sess.lines[len(sess.lines)-2000:]...)
 	}
 	d.invalidate()
 }
 
-// onLiveSSHClosed 处理会话关闭终态（远端断开/错误）。
-func (d *nativeWindow) onLiveSSHClosed(sid core.SSHID, err error) {
+func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err error) {
 	b := d.sshLive
 	if b == nil {
 		return
 	}
 	b.mu.Lock()
-	uiID, ok := b.sshToUI[sid]
-	delete(b.sshToUI, sid)
-	for k, v := range b.uiToSSH {
-		if v == sid {
-			delete(b.uiToSSH, k)
-		}
+	if b.uiToSSH[uiID] == sid {
+		delete(b.uiToSSH, uiID)
 	}
 	b.mu.Unlock()
-	if !ok {
-		return
-	}
 	sess := d.sshSessionByID(uiID)
-	if sess == nil {
+	if sess == nil || sess.gen != generation {
 		return
 	}
+	d.cancelSSHWork(sess)
 	sess.status = sshDisconnected
 	if err != nil {
 		sess.lines = append(sess.lines, sshLine{"连接已断开：" + sshErrText(err), "danger"})
@@ -78,15 +71,19 @@ func (d *nativeWindow) finishInspectConnect(sess *sshSession, host *sshHost) {
 }
 
 // onLiveBrowseDone 应用 SFTP 目录结果（按 UI 会话 + sftpGen 归属）。
-func (d *nativeWindow) onLiveBrowseDone(uiID int, listing *ssh.DirListing, state string, err *core.Error) {
-	sess := d.sshSessionByID(uiID)
-	if sess == nil || !sess.sftpOpen {
+func (d *nativeWindow) onLiveBrowseDone(owner browseOwner, listing *ssh.DirListing, state string, err error) {
+	sess := d.sshSessionByID(owner.uiID)
+	if sess == nil || !sess.sftpOpen || sess.status != sshConnected || sess.sftpGen != owner.generation {
 		return
+	}
+	if sess.sftpCancel != nil {
+		sess.sftpCancel()
+		sess.sftpCancel = nil
 	}
 	if state != "ready" || listing == nil {
 		sess.sftpEntries = nil
 		if err != nil {
-			d.setToast("目录读取失败：" + err.Message)
+			d.setToast("目录读取失败：" + sshErrText(err))
 		}
 		d.invalidate()
 		return
@@ -104,7 +101,7 @@ func (d *nativeWindow) onLiveBrowseDone(uiID int, listing *ssh.DirListing, state
 // onLiveTransferState 应用下载终态（成功/失败/取消），保留原文件语义由服务处理。
 func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state string, out *ssh.TransferOutcome, prog *ssh.TransferProgress, err *core.Error) {
 	sess := d.sshSessionByID(uiID)
-	if sess == nil || sess.sftpTrans == nil {
+	if sess == nil || sess.sftpTrans == nil || sess.sftpTrans.id != tid || !sess.sftpTrans.pending {
 		return
 	}
 	switch state {
@@ -115,15 +112,19 @@ func (d *nativeWindow) onLiveTransferState(uiID int, tid core.TransferID, state 
 		}
 	case "succeeded":
 		sess.sftpTrans.pending = false
+		sess.sftpTrans.canceling = false
+		sess.sftpTrans.err = ""
 		sess.sftpTrans.progress = 1
 		if out != nil {
 			sess.sftpTrans.localPath = out.LocalPath
 		}
 	case "canceled":
 		sess.sftpTrans.pending = false
-		sess.sftpTrans.err = "已取消（已保留原文件）"
+		sess.sftpTrans.canceling = false
+		sess.sftpTrans.canceled = true
 	case "failed":
 		sess.sftpTrans.pending = false
+		sess.sftpTrans.canceling = false
 		if err != nil {
 			sess.sftpTrans.err = err.Message
 		} else {
@@ -140,7 +141,7 @@ func (d *nativeWindow) refreshSFTPDir(sess *sshSession) {
 	}
 	if d.sshLive != nil {
 		host := d.sshHostByID(sess.hostID)
-		if host == nil {
+		if host == nil || sess.status != sshConnected {
 			return
 		}
 		sess.sftpEntries = nil

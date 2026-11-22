@@ -7,6 +7,7 @@ package main
 // 接线；此处用本地模拟数据覆盖成功、空、进行中、失败、取消等状态，便于先行验收。
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -154,7 +155,7 @@ type resultSnapshot struct {
 	columns     []column
 	rows        []cellRow
 	nulls       []map[string]bool // D56：与 rows 平行，标记单元格是否为 NULL
-	eivedRows   int // 已读取行数
+	eivedRows   int               // 已读取行数
 	elapsed     time.Duration
 	truncated   bool // 预览截断
 	completedAt time.Time
@@ -425,16 +426,18 @@ type apiState struct {
 	credRef    string
 
 	// D57–D58：认证凭据引用与遮蔽录入
-	authModal    bool           // 认证设置弹窗是否打开
-	authRefs     []authRefInfo  // 可供选择的凭据引用元数据（不含秘密）
-	authDraftRef string         // 录入中拟使用的引用
-	authDraftKey string         // 录入中的秘密（遮蔽显示，不读回控件）
-	authField    int            // 0 引用名/1 秘密值
-	authErr      string         // 上次录入失败原因（保留可恢复草稿）
+	authModal         bool          // 认证设置弹窗是否打开
+	authRefs          []authRefInfo // 可供选择的凭据引用元数据（不含秘密）
+	authDraftRef      string        // 录入中拟使用的引用
+	authOriginalStyle string
+	authDraftUser     string
+	authDraftKey      string // 录入中的秘密（遮蔽显示，不读回控件）
+	authField         int    // 0 引用名/1 秘密值/2 用户名
+	authErr           string // 上次录入失败原因（保留可恢复草稿）
 
 	// D59：环境变量与旧数据迁移状态
-	envMigrationPending int    // 待迁移的旧版明文秘密条数
-	envMigrationErr     string // 迁移失败原因（可重试）
+	envMigrationPending int      // 待迁移的旧版明文秘密条数
+	envMigrationErr     string   // 迁移失败原因（可重试）
 	envMissing          []string // 当前解析缺失的变量名
 }
 
@@ -578,11 +581,14 @@ type sshSession struct {
 	sshID      string // 后端 SSHID（-live）
 	cols, rows int
 	// SFTP 抽屉（每会话独立）
-	sftpOpen    bool
-	sftpPath    string
-	sftpEntries []sftpEntry
-	sftpTrans   *sftpTransfer
-	sftpGen     int
+	sftpOpen      bool
+	sftpPath      string
+	sftpEntries   []sftpEntry
+	sftpTrans     *sftpTransfer
+	sftpGen       int
+	sftpCancel    context.CancelFunc
+	connectCancel context.CancelFunc
+	terminalTail  []byte
 }
 
 type sshSessionStatus int
@@ -655,9 +661,12 @@ type sftpEntry struct {
 }
 
 type sftpTransfer struct {
+	id        core.TransferID
 	name      string
 	progress  float64
 	pending   bool
+	canceling bool
+	canceled  bool
 	err       string
 	localPath string
 }

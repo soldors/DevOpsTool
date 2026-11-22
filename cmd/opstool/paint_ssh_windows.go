@@ -412,9 +412,14 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		t := sess.sftpTrans
 		pr := box(r.Left+px(12), r.Bottom-px(60), r.Right-r.Left-px(24), px(50))
 		p.roundRect(dc, pr, px(radiusControl), c.Raised)
-		if t.err != "" {
+		switch {
+		case t.canceling:
+			p.textLeft(dc, inset(pr, px(10), 0), p.table, c.Muted, "正在取消下载…")
+		case t.canceled:
+			p.textLeft(dc, inset(pr, px(10), 0), p.table, c.Muted, "已取消下载")
+		case t.err != "":
 			p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), pr.Right-pr.Left-px(20), px(20)), p.table, c.Danger, "下载失败："+t.err)
-		} else if t.pending {
+		case t.pending:
 			p.textLeft(dc, box(pr.Left+px(10), pr.Top+px(6), pr.Right-pr.Left-px(110), px(20)), p.table, c.Text, "正在下载 "+t.name)
 			p.textRight(dc, box(pr.Left, pr.Top+px(6), pr.Right-pr.Left-px(10), px(20)), p.table, c.Muted, fmt.Sprintf("%d%%", int(t.progress*100)))
 			bar := box(pr.Left+px(10), pr.Top+px(30), pr.Right-pr.Left-px(80), px(8))
@@ -425,7 +430,9 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 			}
 			cancel := box(pr.Right-px(66), pr.Top+px(26), px(56), px(22))
 			drawSecondaryButton(dc, p, c, cancel, "取消", true, d.hoverIn(cancel))
-			d.hits.add(cancel, act("sftp-cancel", "", 0), "取消下载")
+			d.hits.addFocus(cancel, act("sftp-cancel", "", 0), "取消下载")
+		default:
+			p.textLeft(dc, inset(pr, px(10), 0), p.table, c.Success, "下载完成 "+t.name)
 		}
 	}
 }

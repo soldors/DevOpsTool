@@ -39,36 +39,37 @@ var (
 )
 
 type nativeWindow struct {
-	hwnd         uintptr
-	dpi          int32
-	thread       uint32
-	instance     uintptr
-	painter      nativePainter
-	app          *appState
-	hits         hitRegistry
-	popupHits    hitRegistry
-	windowBuffer paintBuffer
-	popupBuffer  paintBuffer
-	windowHover  hoverState
-	popupHover   hoverState
-	paintHover   *hoverState
-	layout       layout
-	editorLib    *editor.Library
-	panes        map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
-	mock         *mockService
-	live         *liveWorkbench
-	liveExport   core.TransferID
-	popup        uintptr
-	popupKind    string
-	popupFocus   int
-	conn         *connDialogState
-	startSize    string
-	autorunMode  string
-	ime          imeState // D52 IME 组合态
-	authProv     authProvider // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
-	sshLive      *sshLive     // D63 -live SSH/SFTP 桥
+	hwnd            uintptr
+	dpi             int32
+	thread          uint32
+	instance        uintptr
+	painter         nativePainter
+	app             *appState
+	hits            hitRegistry
+	popupHits       hitRegistry
+	windowBuffer    paintBuffer
+	popupBuffer     paintBuffer
+	windowHover     hoverState
+	popupHover      hoverState
+	paintHover      *hoverState
+	layout          layout
+	editorLib       *editor.Library
+	panes           map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
+	mock            *mockService
+	live            *liveWorkbench
+	liveExport      core.TransferID
+	popup           uintptr
+	popupKind       string
+	popupFocus      int
+	conn            *connDialogState
+	startSize       string
+	autorunMode     string
+	ime             imeState       // D52 IME 组合态
+	authProv        authProvider   // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
+	sshLive         *sshLive       // D63 -live SSH/SFTP 桥
 	sshPendingToken map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
-	liveDataDir  string // -live 数据目录（SSH 主机持久化）
+	sshHostsErr     error
+	liveDataDir     string // -live 数据目录（SSH 主机持久化）
 
 	// 交互状态
 	focusIndex       int

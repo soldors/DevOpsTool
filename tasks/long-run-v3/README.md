@@ -1,6 +1,6 @@
 # DeepSeek 与 GLM · 第 51–80 轮
 
-DeepSeek 执行 **D51–D80**，GLM（GML）执行 **G51–G80**。本批各 30 轮，共 60 轮，待手工派发。共同基线来自上批集成提交 `038f2af`。两条路线各自在隔离仓库中开发。 [上批联合评审](../long-run-v2/integration-review.md)
+DeepSeek 执行 **D51–D80**，GLM 执行 **G51–G80**。两条路线均已交付，经 Codex 联合评审后合并。共同基线 `78f54a3` 包含上批集成提交 `038f2af`。 [本批联合评审](integration-review.md) · [上批联合评审](../long-run-v2/integration-review.md)
 
 | Agent | 一次复制的提示词 | 30 轮任务单 | 隔离目录 |
 | --- | --- | --- | --- |
