@@ -26,3 +26,4 @@
 | G67 | 已通过 | `adapters/ssh/g67_test.go`：慢消费（50ms/回调）关闭有界≤4s 不永久阻塞、交错进出 A/B/C 无串扰、PTY 建立+连续 Resize、256KB 输入回显字节序完整 | `go test ./internal/adapters/ssh/ -run "TestSlowConsumer|TestInterleavedOpenClose|TestPTYEstablished"` | 0 | 无 |
 | G68 | 已通过 | `adapters/ssh/gate_v3_test.go`（资产→确认→认证→输入→重连→变更拒绝→归零）+ INTEGRATION §9（接线样例/令牌生命周期） | `go test ./internal/adapters/ssh/ -run TestSSHJourneyGateV3` | 0 | 无 |
 | G69 | 已通过 | `fxtest` SetStallSFTP（握手后阻塞夹具）；`adapters/ssh/sftpbrowse.go`：子系统建立阶段 ctx 可取消；g69_test.go（ctx/ID 取消、Close 有界、旧代事件冻结） | `go test ./internal/adapters/ssh/ -run "TestBrowseCancelDuring|TestBrowseCancelByID|TestBrowseCloseDuring|TestOldBrowseResults"` | 0 | 无 |
+| G70 | 已通过 | `adapters/ssh/sftpbrowse.go`：ListDirWithScope（同 host+path 不同 scope 并行不互取消、NUL/超长校验、maxPathLen 4096）；g70_test.go（双会话并行、换代、中文/空/截断区分、长路径、条目不决定本地路径） | `go test ./internal/adapters/ssh/` | 0 | 无 |
