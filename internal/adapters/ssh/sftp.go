@@ -391,7 +391,7 @@ func classifySFTP(op string, err error, secrets core.Secrets) *core.Error {
 	}
 	msg := err.Error()
 	switch {
-	case containsAny(msg, []string{"no such host", "connection refused", "connection reset", "broken pipe", "eof", "timed out", "i/o timeout"}):
+	case containsAny(msg, []string{"no such host", "connection refused", "connection reset", "connection lost", "broken pipe", "eof", "timed out", "i/o timeout"}):
 		return core.NewError(core.ErrAddress, op, "连接已断开或不可达", core.ScrubError(err, secrets))
 	}
 	return core.NewError(core.ErrInternal, op, core.Scrub(msg, secrets), err)
