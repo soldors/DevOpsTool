@@ -1,0 +1,11 @@
+Round,Status,Commit,Evidence
+111,PASS,PENDING,隔离分支含 9a84d7e 源码(sqlToolStripHeight/sidebarDefault=268)与 d92fa53 报告; go build/vet/test 全绿
+112,PASS,PENDING,偏差台账: 顶栏46(参考52,沿用v4裁决)/结果原值经详情/待实机项; 见 FINAL
+113,PASS,PENDING,改前样本 shots/D113-sql-light|compact|dark|api|ssh.png (1440x900/1000x720 @96 模拟, 客户区实录)
+114,PASS,PENDING,顶栏46测量: 品牌20图标+导航短标签+主题/设置/窗口按钮命中; shots/D113-sql-light.png
+115,PASS,PENDING,窄窗900x640全部必要入口可见可点; shots/D115-narrow-900.png
+116,PASS,PENDING,短标签与可读名称: 导航 act labels 用 m.label(); keyboardprobe blank_labels=0
+117,PASS,PENDING,拖动/命中: chrome hitTest caption=2 + topBarControls 分离; 见 D136 keyboardprobe
+118,PASS,PENDING,主题切换状态与图标; shots/D113-sql-dark.png 对齐浅色布局
+119,PASS,PENDING,底栏长连接名+状态+错误: paintStatusBar 顺序布局; shots/D113-sql-light.png 底部
+120,PASS,PENDING,底栏矩阵(无绑定/已绑定/执行中/失败)逻辑见 statusBarTask/paintStatusBar; 无重叠
