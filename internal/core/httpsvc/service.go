@@ -362,6 +362,11 @@ func safeTruncateUTF8(text string, max int) string {
 	return cut
 }
 
+// SetTransportForTest 供本地门禁注入传输（信任测试证书），保留重定向策略。
+func (s *Service) SetTransportForTest(rt http.RoundTripper) {
+	s.client.Transport = rt
+}
+
 // HTTPAuditStats 供审计服务解耦读取状态码与响应字节数。
 func (r *Response) HTTPAuditStats() (statusCode int, bytes int64) {
 	return r.StatusCode, r.BodyBytes
