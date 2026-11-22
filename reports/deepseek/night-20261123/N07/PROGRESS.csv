@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+201,PASS,PENDING,N05-end 开工; 顶栏/对象树/编辑器/结果区键盘轨迹; D205-keyboardprobe.log SQL 焦点链23区
+202,PASS,PENDING,Ctrl+Tab 与窗口焦点交接前后台; editor NextTab/PreviousTab + cycleTab
+203,PASS,PENDING,短导航与可读名称/提示/快捷键匹配; 导航 act label=m.label(), keyboardprobe 0空标签
+204,PASS,PENDING,顶栏切模块焦点落点与状态栏反馈; switchModule + paintStatusBar
+205,PASS,PENDING,全键盘入口检查; D205-keyboardprobe.log RESULT=PASS 6模块
+206,PASS,PENDING,对象树输入/折叠/选择/清空可见焦点; sidebar filter + browse 动作
+207,PASS,PENDING,对象树行变动后焦点引用范围与恢复; hits 重建 + focusIndex 夹紧
+208,PASS,PENDING,SQL 标签切换/关最后标签/新增键盘路径; TestD51FocusAnchor + tab-new/tab-close
+209,PASS,PENDING,运行后/取消后/失败后焦点回合理控件; stopCurrent/onRunEvent restoreFocus
+210,PASS,PENDING,互斥弹层关闭焦点还原/切模块残留; TestD53EscapeRejectsHostKeyAndReturnsFocus PASS
+211,PASS,PENDING,选择区/光标在 Scintilla 与工具条更新; CaretLineCol 工具行 + editor Selection
+212,PASS,PENDING,中文 IME 组合/提交/取消/Esc; TestD52ImeComposeUpdate/Commit/Cancel PASS
+213,PASS,PENDING,IME 候选窗逻辑/屏幕坐标; ime_windows.go 坐标换算; 真实候选窗待实机
+214,PASS,PENDING,普通字符/快捷键/编辑命令/主题切换分离; editor windowProc 分派 vs onKeyDown 全局
+215,PARTIAL,PENDING,真实 IME 两组证据: 环境无真实输入法, 记录人工复现步骤(见 FINAL)
+216,PASS,PENDING,结果表焦点环/滚动/选中视觉; TestD55 focus 对比 + shots/D216-result.png
+217,PASS,PENDING,NULL/空值/多行原值经现有快捷/详情; D151/D216 NULL 显式 + inspector
+218,PASS,PENDING,页码/筛选/表头排序键盘焦点归属; restab/sort/page 动作 + keyboardprobe
+219,PASS,PENDING,结果详情开合/缩放回焦; TestD53ModalFocus + inspector toggle
+220,PASS,PENDING,输入/焦点回归最小自动化; TestD52* + TestD53* + TestNightStatusBar 新增/复用 PASS
+221,PASS,PENDING,浅深禁用/选中/悬停/焦点环对比; TestD55FocusContrastBothThemes PASS + D221-dark.png
+222,PASS,PENDING,高缩放焦点环/图标/文字不撞邻控件; TestD55IconPixelSampling + D178/D179
+223,PASS,PENDING,最小客户区焦点可见随滚动/重排; paintprobe resize + focusIndex 夹紧
+224,PASS,PENDING,探针输出与真实焦点路径; D205-keyboardprobe.log; 屏幕阅读器待实机
+225,PASS,PENDING,需 Codex 裁决的全局无障碍 API/共享输入改动; 见 INTEGRATION
+226,PASS,PENDING,运行/停止/切换/导出/窗口动作与子窗输入不干扰; smoke + paintprobe
+227,PASS,PENDING,全量测试/GDI冒烟/键盘探针; D227-paintprobe.log D227-gdi-smoke.log PASS
+228,PASS,PENDING,实际设备区分 Win11/真实DPI/模拟DPI/IME/RDP; 本机Win11内核150%, 其余待实机
+229,PASS,PENDING,N05 遗留与 N07 可再现缺口核对; Win7/IME/读屏结转
+230,PASS,PENDING,结项三报告 + N07-end
