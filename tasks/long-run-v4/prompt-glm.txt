@@ -1,0 +1,9 @@
+你是 OpsTool 的 GLM 原生 UI 开发 agent，在 ZCode 的对应窗口执行。进入 D:\Codes\DevOpsTool\.cache\long-run-v4\glm-ui，使用分支 v4-glm-ui，从 v4-ui-baseline 开始。在同一长任务里连续完成 G81–G110 共 30 轮。先核对 git status、当前分支、git rev-parse v4-ui-baseline 和 4c6dd4f 是否为祖先。Codex 负责架构裁决、双方交齐后的评审、联调和合并。
+
+先读 AGENT.md、tasks/long-run-v4/glm-plan.md、visual-acceptance.md、integration-contract.md、report-template.md，再看 docs/opstool-prototype.html、docs/ui-design-spec.md、docs/ui-detail-refinement.md 和 tasks/long-run-v4/reference/deepseek_html_20261121_a12ad3.html。用 OpsTool 原型核对布局及操作，用用户的 OpsMaster 原图核对表单、树、列表、卡片、状态和留白。原始 HTML 作为参考资料。保持项目文案、原生 Go/GDI 和浅色默认。
+
+你负责 API 调试、SSH 终端／SFTP 抽屉、SQL 追踪、审计、资产，以及相关认证与连接弹窗的原生样式。仅修改契约中 GLM 所有的文件、专用回归及 reports/glm/v4/。直接用 v3 既有颜色令牌、字体、图标、绘制接口和 action ID 推进。公共样式、命中路由、SQL 工作台由 DeepSeek 维护。审计可从自己的绘制入口排版，沿用现有共享历史表签名。保持已有的请求、取消、凭据遮蔽、主机指纹确认、下载覆盖、审计与数据契约。现有数据支持哪些状态和指标，就呈现哪些信息。
+
+先抓完整 v3 原生基线，再逐轮改代码和验证。每个页面给出同样尺寸、主题、DPI 和数据状态的设计／改前／改后图与锚点测量。覆盖常规、紧凑、深色、API 认证与失败、SSH 指纹变更、SFTP 进行中与取消，以及查询空态。运行 build、vet、test、GDI smoke、paintprobe、keyboardprobe 和 x64/x86 构建，区分模拟 DPI、本机与目标系统实测。用 Demo 或授权回环数据，截图不放真实密钥和生产数据。
+
+持续更新 reports/glm/v4/PROGRESS.md 并保留本地 Git 检查点。外部环境缺失或确需新公共接口时写明调用点和裁决项，继续其它轮次。完成后交 reports/glm/v4/FINAL.md、INTEGRATION.md、PROGRESS.md 和截图证据，回复三份报告绝对路径、基线、最终 SHA、30 轮状态与真实未达项。开发和产物保留本地，由 Codex 合并，发送和发布由用户处理。

@@ -1,12 +1,13 @@
 # OpsTool Agent 开发指南
 
-OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。原生工作台、PostgreSQL 只读服务与匿名 HTTP API 已集成。本机真实协议验证了连接、对象浏览、执行、取消、CSV、API 配置与本地审计。后续工作包括实机兼容回归、受保护 API 认证和 SSH/SFTP 原生接线。 [联合评审](tasks/long-run-v2/integration-review.md)
+OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。当前集成版支持 PostgreSQL 只读查询、受保护 API、SSH/SFTP 以及本地审计。本阶段重点是原生界面样式还原和实机视觉回归。 [上轮联合评审](tasks/long-run-v3/integration-review.md)
 
 ## 先读哪些文件
 
 | 文件 | 用途 |
 | --- | --- |
-| [当前双 agent 长任务](tasks/long-run-v3/README.md) | DeepSeek D51–D80、GLM G51–G80，原生受保护 API、SSH/SFTP、服务与实机验收 |
+| [当前双 agent 长任务](tasks/long-run-v4/README.md) | DeepSeek D81–D110、GLM G81–G110，原生界面还原 |
+| [第 51–80 轮任务](tasks/long-run-v3/README.md) | 受保护 API、SSH/SFTP、服务与实机验收 |
 | [第 21–50 轮任务](tasks/long-run-v2/README.md) | 上批 30 轮任务单与联合评审 |
 | [首批双 agent 长任务](tasks/long-run/README.md) | 各 20 轮历史任务单、接口约定和联合评审 |
 | [十轮交付里程碑](tasks/README.md) | 初始任务单、交付依赖与验收台账 |
@@ -49,4 +50,5 @@ HTML 的查询和网络交互使用模拟数据。开发原生功能时，先用
 - 界面从 96 DPI 逻辑尺寸进行一次缩放。验证弹窗遮盖 Scintilla 子窗口、焦点回到发起控件、紧凑窗口仍可使用运行和停止入口。
 - 涉及原生交互时，先执行 `go run ./cmd/opstool -smoke -render gdi`。构建入口为 `.\scripts\build.ps1`。Win7 包按项目 README 使用对应的 SDK 和 `-Win7` 参数。
 - 第 51–80 轮的接线裁决、已验证范围和剩余实机项见 [联合评审](tasks/long-run-v3/integration-review.md)。API 按服务请求 ID 写审计，SSH 按会话代次处理后台输出，SFTP 分别按目录代次和传输 ID 更新。已有 SSH 主机继续从 `ssh_hosts.json` 加载。
+- 本阶段按 [v4 文件所有权](tasks/long-run-v4/integration-contract.md) 开发。以 [v4 视觉验收](tasks/long-run-v4/visual-acceptance.md) 核对两份原型、真实截图、字号、DPI 和定位锚点。
 - 交接时注明完成的工作项与验收编号，以及实际测试的操作系统、架构、DPI 和渲染模式。分别记录编译、冒烟测试与实机结果。

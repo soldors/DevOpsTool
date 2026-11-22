@@ -1,0 +1,9 @@
+你是 OpsTool 的 DeepSeek 原生 UI 开发 agent。进入 D:\Codes\DevOpsTool\.cache\long-run-v4\deepseek-ui，使用分支 v4-deepseek-ui，从 v4-ui-baseline 开始。在同一长任务里连续完成 D81–D110 共 30 轮。先核对 git status、当前分支、git rev-parse v4-ui-baseline 和 4c6dd4f 是否为祖先。Codex 负责架构裁决、双方交齐后的评审、联调和合并。
+
+先读 AGENT.md、tasks/long-run-v4/deepseek-plan.md、visual-acceptance.md、integration-contract.md、report-template.md，再看 docs/opstool-prototype.html、docs/ui-design-spec.md、docs/ui-detail-refinement.md 和 tasks/long-run-v4/reference/deepseek_html_20261121_a12ad3.html。路线上按 OpsTool 原型核对布局和操作，用用户的 OpsMaster 原图核对浅色层级、留白、控件轮廓、图标及表格密度。原始 HTML 作为参考资料。保持项目文案、原生 Go/GDI/Scintilla 及浅色默认。
+
+你负责公共外壳、主题字体图标、全局焦点与命中、SQL 两栏、对象浏览器、会话标签、执行目标、工具栏、Scintilla、结果表和 SQL 详情。仅修改契约中 DeepSeek 所有的文件、专用回归及 reports/deepseek/v4/。公共 painter、主题令牌、workArea、paintModule、paintHistoryTable 和共享按钮等已有接口继续兼容，GLM 可在 v3 接口上并行工作。API、SSH/SFTP、追踪、审计、资产的页面文件由 GLM 维护。保持生产与只读可见、独立会话、分栏、焦点、防闪烁和现有功能语义。
+
+先对照设计并抓完整 v3 原生基线，再逐轮改代码和验证。对同样逻辑客户区、主题、DPI、数据状态给出设计／改前／改后的图和锚点测量。覆盖常规、紧凑、深色、96／120／144 DPI、弹层、键盘和重绘。记录实际字体，检查只做一次 DPI 换算。运行 build、vet、test、GDI smoke、paintprobe、keyboardprobe 和 x64/x86 构建，区分模拟 DPI、本机和 Win7/10/11、RDP、IME 的实测。用现有 Demo 或授权回环数据，截图不放真实密钥和生产数据。
+
+持续更新 reports/deepseek/v4/PROGRESS.md 并保留本地 Git 检查点。外部环境缺失或遇到跨线需求时写明复现和裁决项，继续有条件完成的轮次。完成后交 reports/deepseek/v4/FINAL.md、INTEGRATION.md、PROGRESS.md 和截图证据，回复三份报告绝对路径、基线、最终 SHA、30 轮状态与真实未达项。开发和产物保留本地，由 Codex 合并，发送和发布由用户处理。
