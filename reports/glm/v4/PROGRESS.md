@@ -1,0 +1,10 @@
+# GLM · G81–G110 原生样式进度
+
+- Agent：GLM（原生 UI）；工作目录：`D:\Codes\DevOpsTool\.cache\long-run-v4\glm-ui`
+- 分支：`v4-glm-ui`；基线 SHA：`24d1caf`（`4c6dd4f` 已确认祖先）；Go 1.26.1；Windows 11；DPI 100%（模拟）
+- 所有权文件：`cmd/opstool/{paint_api,paint_ssh,paint_modules,paint_modules_impl,api_auth,conn_dialog}_windows.go`
+- 新增测试命名：`ui_v4_modules_*`
+
+| 轮次 | 状态 | 修改文件 | 测试命令或截图 | 关键发现 | 下一轮 |
+| --- | --- | --- | --- | --- | --- |
+| G81 | 通过 | 新增 `cmd/opstool/ui_v4_modules_anchors_windows_test.go` | `go test ./cmd/opstool/ -run TestG81`；`go test ./cmd/opstool/`；`go build ./...`；`go vet ./...` | 基线锚点全部通过：顶栏 52/状态栏 28/页头 64/API 侧栏 210（<900 逻辑宽→180）/SSH 侧栏 220/行高 34/工具栏 48/圆角 6,8；紧凑阈值 <1024；API/SSH 头部均为 64 | G82 |
