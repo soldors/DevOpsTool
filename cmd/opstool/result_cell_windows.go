@@ -63,16 +63,16 @@ func rowOriginal(r *resultSnapshot, rowIdx int, cols []column) string {
 // ---------- 剪贴板 ----------
 
 var (
-	user32clip       = syscall.NewLazyDLL("user32.dll")
-	procOpenClipboard  = user32clip.NewProc("OpenClipboard")
-	procCloseClipboard = user32clip.NewProc("CloseClipboard")
-	procEmptyClipboard = user32clip.NewProc("EmptyClipboard")
+	user32clip           = syscall.NewLazyDLL("user32.dll")
+	procOpenClipboard    = user32clip.NewProc("OpenClipboard")
+	procCloseClipboard   = user32clip.NewProc("CloseClipboard")
+	procEmptyClipboard   = user32clip.NewProc("EmptyClipboard")
 	procSetClipboardData = user32clip.NewProc("SetClipboardData")
-	kernel32clip     = syscall.NewLazyDLL("kernel32.dll")
-	procGlobalAlloc  = kernel32clip.NewProc("GlobalAlloc")
-	procGlobalLock   = kernel32clip.NewProc("GlobalLock")
-	procGlobalUnlock = kernel32clip.NewProc("GlobalUnlock")
-	procRtlMoveMemory = kernel32clip.NewProc("RtlMoveMemory")
+	kernel32clip         = syscall.NewLazyDLL("kernel32.dll")
+	procGlobalAlloc      = kernel32clip.NewProc("GlobalAlloc")
+	procGlobalLock       = kernel32clip.NewProc("GlobalLock")
+	procGlobalUnlock     = kernel32clip.NewProc("GlobalUnlock")
+	procRtlMoveMemory    = kernel32clip.NewProc("RtlMoveMemory")
 )
 
 const cfUnicodeText = 13
