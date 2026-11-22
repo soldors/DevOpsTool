@@ -1,31 +1,32 @@
 Round,Status,Commit,Evidence
-141,PASS,PENDING,N01-end 开工; SQL 工作流入口/用例/未达台账; 见 FINAL
-142,PASS,PENDING,对象树筛选后切换浏览, 执行目标与历史独立; TestD26TabSwitchKeepsIndependentView + browse 语义
-143,PASS,PENDING,标签新增/切换/关闭光标滚动恢复; native saveSessionView + activateSession(GetText/Selection/FirstVisibleLine)
-144,PASS,PENDING,未绑定/只读/生产目标门禁与可达; cycleConnection 清结果, runCurrent 校验 assetID
-145,PASS,PENDING,Demo 关键路径固定, 会话归属/目标; TestRunEventsKeepCancellation PASS
-146,PASS,PENDING,F5/Ctrl+Enter/鼠标执行作用当前标签; editor RunQuery + runCurrent; TestD51FocusAnchor
-147,PASS,PENDING,选区/光标语句范围; runCurrent 取 Selection 或全文
-148,PASS,PENDING,运行/取消按钮视觉与焦点; shots/D148-canceling.png(运行中:执行禁用,停止可用,底部'查询执行中')
-149,PASS,PENDING,取消后切页/重跑, 迟到结果/重复终态; TestRunEventsKeepCancellationAndIgnoreDuplicateTerminal PASS
-150,PASS,PENDING,空/失败/超时/成功状态提示与恢复; shots/D150-empty.png D150-fail.png; 状态分支 paintGrid
-151,PASS,PENDING,10,000 行宽列视口; shots/D151-bigresult.png(10000行·812ms,12列,1/1667页)
-152,PASS,PENDING,排序+筛选后页码/行段/列头/选中同步; TestD26BigResultFilterSortExportOrder + TestV4ResultPagination PASS
-153,PASS,PENDING,键盘行列移动/翻页/横滚; result_cell + onKeyDown/filter; keyboardprobe PASS
-154,PASS,PENDING,NULL/空串/长编号/中文截断详情与原值; D151 表内 NULL 显式; TestD56LongValue(旧套件)
-155,PASS,PENDING,CSV 用当前快照/正确顺序, 导出与取消; TestCSVEscaping + TestWriteCSVPreservesDestinationOnCancel PASS
-156,PASS,PENDING,结果详情开合绘制/命中无重叠; shots/D156-inspector.png
-157,PASS,PENDING,标签重选后结果/每页容量/分栏比例隔离; session.view + resultsHeightRatio per session
-158,PASS,PENDING,窄窗分页/筛选/出口/空态可达; shots/D158-narrow.png(1000x720)
-159,PASS,PENDING,长表名/窄列/连续选择截断标签可读; 表头省略 + sort icon 独立; D151
-160,PASS,PENDING,可复跑 SQL 宽表/键盘回归入口; go test -run 'TestD26|TestD23|TestV4Result'
-161,PASS,PENDING,结果/消息/历史切换及回焦(无历史/多记录); paintResults restab + paintResultHistory
-162,PASS,PENDING,连接弹层与编辑器原生子窗焦点移入/恢复; TestD53ModalFocusScopeTrapsTab PASS
-163,PASS,PENDING,分栏拖动/捕获终止/键盘小窗边界; TestD23SplitterClampAndCaptureRecovery PASS
-164,PASS,PENDING,中文提交输入与按键; Scintilla 原生 UTF-8; 真实 IME 待实机
-165,PASS,PENDING,正常与紧凑主题复跑, 无重绘/状态残留; paintprobe PASS + D158-narrow
-166,PASS,PENDING,SQL 相关/全量测试/GDI 冒烟/键盘探针; go test ./... & probes PASS(见 FINAL)
-167,PASS,PENDING,复查 N01 生产/只读锚点与 SQL 键盘说明; D113-sql-light.png 生产 chip+只读徽标
-168,PASS,PENDING,Demo/回环/外部库记录分列; Demo 截图 + 回环 TestD31* (N01); 真实库待实机
-169,PASS,PENDING,N03 文件范围及 N01 遗留处理; git diff 仅 reports/N03 + checks 脚本
-170,PASS,PENDING,结项三报告 + N03-end
+141,PASS,83e23e2,N01-end 开工; SQL 工作流入口/用例/未达台账; 见 FINAL
+142,PASS,83e23e2,对象树筛选后切换浏览, 执行目标与历史独立; TestD26TabSwitchKeepsIndependentView + browse 语义
+143,PASS,83e23e2,标签新增/切换/关闭光标滚动恢复; native saveSessionView + activateSession(GetText/Selection/FirstVisibleLine)
+144,PASS,83e23e2,未绑定/只读/生产目标门禁与可达; cycleConnection 清结果, runCurrent 校验 assetID
+145,PASS,83e23e2,Demo 关键路径固定, 会话归属/目标; TestRunEventsKeepCancellation PASS
+146,PASS,83e23e2,F5/Ctrl+Enter/鼠标执行作用当前标签; editor RunQuery + runCurrent; TestD51FocusAnchor
+147,PASS,83e23e2,选区/光标语句范围; runCurrent 取 Selection 或全文
+148,PASS,83e23e2,运行/取消按钮视觉与焦点; shots/D148-canceling.png(运行中:执行禁用,停止可用,底部'查询执行中')
+149,PASS,83e23e2,取消后切页/重跑, 迟到结果/重复终态; TestRunEventsKeepCancellationAndIgnoreDuplicateTerminal PASS
+150,PASS,83e23e2,空/失败/超时/成功状态提示与恢复; shots/D150-empty.png D150-fail.png; 状态分支 paintGrid
+151,PASS,83e23e2,10,000 行宽列视口; shots/D151-bigresult.png(10000行·812ms,12列,1/1667页)
+152,PASS,83e23e2,排序+筛选后页码/行段/列头/选中同步; TestD26BigResultFilterSortExportOrder + TestV4ResultPagination PASS
+153,PASS,83e23e2,键盘行列移动/翻页/横滚; result_cell + onKeyDown/filter; keyboardprobe PASS
+154,PASS,83e23e2,NULL/空串/长编号/中文截断详情与原值; D151 表内 NULL 显式; TestD56LongValue(旧套件)
+155,PASS,83e23e2,CSV 用当前快照/正确顺序, 导出与取消; TestCSVEscaping + TestWriteCSVPreservesDestinationOnCancel PASS
+156,PASS,83e23e2,结果详情开合绘制/命中无重叠; shots/D156-inspector.png
+157,PASS,83e23e2,标签重选后结果/每页容量/分栏比例隔离; session.view + resultsHeightRatio per session
+158,PASS,83e23e2,窄窗分页/筛选/出口/空态可达; shots/D158-narrow.png(1000x720)
+159,PASS,83e23e2,长表名/窄列/连续选择截断标签可读; 表头省略 + sort icon 独立; D151
+160,PASS,83e23e2,可复跑 SQL 宽表/键盘回归入口; go test -run 'TestD26|TestD23|TestV4Result'
+161,PASS,83e23e2,结果/消息/历史切换及回焦(无历史/多记录); paintResults restab + paintResultHistory
+162,PASS,83e23e2,连接弹层与编辑器原生子窗焦点移入/恢复; TestD53ModalFocusScopeTrapsTab PASS
+163,PASS,83e23e2,分栏拖动/捕获终止/键盘小窗边界; TestD23SplitterClampAndCaptureRecovery PASS
+164,PASS,83e23e2,中文提交输入与按键; Scintilla 原生 UTF-8; 真实 IME 待实机
+165,PASS,83e23e2,正常与紧凑主题复跑, 无重绘/状态残留; paintprobe PASS + D158-narrow
+166,PASS,83e23e2,SQL 相关/全量测试/GDI 冒烟/键盘探针; go test ./... & probes PASS(见 FINAL)
+167,PASS,83e23e2,复查 N01 生产/只读锚点与 SQL 键盘说明; D113-sql-light.png 生产 chip+只读徽标
+168,PASS,83e23e2,Demo/回环/外部库记录分列; Demo 截图 + 回环 TestD31* (N01); 真实库待实机
+169,PASS,83e23e2,N03 文件范围及 N01 遗留处理; git diff 仅 reports/N03 + checks 脚本
+170,PASS,83e23e2,结项三报告 + N03-end
+
