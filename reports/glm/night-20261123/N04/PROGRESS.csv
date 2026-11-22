@@ -22,8 +22,8 @@ G162,PASS,4ff75a5,TestN04G162TraceRowsMirrorHistory: non-SQL filtered, zero-valu
 G163,PASS,4ff75a5,TestN04G163AuditManyEntriesVisible: 80 old entries -> visible rows capped by capacity, no panic
 G164,PASS,4ff75a5,TestN04G164AssetsSearchEmptySelection: no-match empty state keeps selection, kind filter restores cards
 G165,PASS,4ff75a5,TestN04G165ConnDialogContract: real action set conn-{field,env,tls,readonly,save,test}, field get/set, kindKey/envKey mapping
-G166,PASS,(R26-30 sha),TestN04G166DPIAnchorsScale: 96/120/144 request row + toolbar rects scale, narrow no-overlap
-G167,PASS,(R26-30 sha),TestN04G167DarkThemePaintMatrix: 5 modules dark paint hits complete; dark keyboardprobe PASS
-G168,PASS,(R26-30 sha),go test ./... 16 ok; smoke/paintprobe PASS; x64/x86 OK; shared diffs: dark probe resolved at HEAD, conn/inv cases still Codex
-G169,PASS,(R26-30 sha),checks/G169-leftovers.md: N02 leftovers + N04 scope + machine-missing + minimal Codex wiring
-G170,PASS,(final sha),FINAL.md + INTEGRATION.md + PROGRESS.csv + 16 shots; N04-end tag
+G166,PASS,cc116f2,TestN04G166DPIAnchorsScale: 96/120/144 request row + toolbar rects scale, narrow no-overlap
+G167,PASS,cc116f2,TestN04G167DarkThemePaintMatrix: 5 modules dark paint hits complete; dark keyboardprobe PASS
+G168,PASS,cc116f2,go test ./... 16 ok; smoke/paintprobe PASS; x64/x86 OK; shared diffs: dark probe resolved at HEAD, conn/inv cases still Codex
+G169,PASS,cc116f2,checks/G169-leftovers.md: N02 leftovers + N04 scope + machine-missing + minimal Codex wiring
+G170,PASS,cc116f2,FINAL.md + INTEGRATION.md + PROGRESS.csv + 16 shots; N04-end tag
