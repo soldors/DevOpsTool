@@ -15,3 +15,4 @@
 | G26 | 已通过 | `core/httpsvc`：redirectPolicy（按请求 outboundGuard：凭据/正文/查询参数→显式 3xx；HTTPS 降级→ErrTLS；5 跳上限） | `go test ./internal/core/httpsvc/`（redirect_test.go：双源回环 6 用例） | 0 | 无 |
 | G27 | 已通过 | `core/httpsvc`：Close 取消进行中请求并等待退出；终态唯一性 | `go test ./internal/core/httpsvc/`（lifecycle_test.go：慢响应取消先于返回、快速完成后取消无效、Close 回收+拒绝新请求、20 并发混合取消每个 ID 恰一个终态） | 0 | 无 |
 | G28 | 已通过 | `core/httpsvc`：UTF-8 安全截断、事件预览 16KiB 限幅、敏感响应头值移除、头 64 条/64KiB 截断标记 HeadersTruncated | `go test ./internal/core/httpsvc/`（preview_test.go：5MiB 大响应/空+分块 -1/UTF-8 边界/二进制/敏感头/头超限/事件限幅/回显秘密） | 0 | 无 |
+| G29 | 已通过 | `core/httpsvc`：Response.Stage{DNS,Connect,TLS,FirstByte}+StagesCollected 位标志（httptrace 实测；复用连接/未触发阶段=未采集） | `go test ./internal/core/httpsvc/`（timing_test.go：新连接采集、TLS 阶段、复用连接未采集 Connect、UI 区分未采集与 0） | 0 | 无 |
