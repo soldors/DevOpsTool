@@ -104,4 +104,4 @@ pwsh -File reports/deepseek/v3/accept.ps1
 
 ## 最终 SHA
 
-`04d677bedd9e2f1e27139d67a9502a8567cbf92a`（D80 报告提交，分支 `v3-deepseek-ui`）。
+`410cddce8446c84b1a73bfaae3b63b3871d1c142`（D80 报告提交，分支 `v3-deepseek-ui`）。
