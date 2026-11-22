@@ -26,3 +26,4 @@
 | G37 | 已通过 | `adapters/ssh/ownership_test.go`：双会话独立回显（中文 UTF-8 字节序重组断言）、消息归属、512KB 吞吐（及时且有界）、连续 Resize | `go test ./internal/adapters/ssh/` | 0 | 无 |
 | G38 | 已通过 | `adapters/ssh/session.go`：Session.Generation、Manager 代次表、Reconnect 先关旧泵再建新代次、事件携带 Generation | `go test ./internal/adapters/ssh/`（generation_test.go：代次递增+事件归属、旧代次泵退出且写入拒绝、远端断开单终态+资源回收、取消 Start 有 closed） | 0 | UI 按 Session.Generation 丢弃旧代次输出（接线说明在 INTEGRATION.md） |
 | G39 | 已通过 | `adapters/ssh/sftpbrowse.go`：BrowseManager（ListDir/Cancel/Close，BrowseID+Generation，有界 5000 条截断，取消关闭专用连接解除阻塞读，换代丢弃旧结果）、保留 SFTPClient.ListDir | `go test ./internal/adapters/ssh/`（browse_test.go：大目录截断/空目录/中文/失败分类/ctx 取消+Cancel(id)/换代丢弃/代次回显） | 0 | 极快机器上取消窗口未命中时跳过（语义由 Cancel 用例覆盖） |
+| G40 | 已通过 | `adapters/ssh/sftp.go`：临时文件落点注释明确（同目录原子提交）、提交前 temp.Sync()；commit_test.go（覆盖已有目标/取消后用户文件可读不变/占用目标失败清理） | `go test ./internal/adapters/ssh/` | 0 | 非场景为 Windows 语义（OPSTOOL_SKIP_OCCUPIED 可跳过） |
