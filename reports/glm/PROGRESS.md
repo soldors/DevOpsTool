@@ -14,3 +14,4 @@
 | G25 | 已通过 | `core/httpsvc`：validateOutboundAuth（方法白名单/认证方式/凭据仅 HTTPS 出站，回环豁免）、多值头（Add）、Send 接入 apicfg.ValidateFrozen | `go test ./internal/core/httpsvc/`（outbound_test.go：GET/POST+正文+多值头、TLS+Bearer、HTTP+凭据拒绝、回环豁免、匿名兼容、控制字符拒绝） | 0 | 真实公网 HTTPS 证书链（可选） |
 | G26 | 已通过 | `core/httpsvc`：redirectPolicy（按请求 outboundGuard：凭据/正文/查询参数→显式 3xx；HTTPS 降级→ErrTLS；5 跳上限） | `go test ./internal/core/httpsvc/`（redirect_test.go：双源回环 6 用例） | 0 | 无 |
 | G27 | 已通过 | `core/httpsvc`：Close 取消进行中请求并等待退出；终态唯一性 | `go test ./internal/core/httpsvc/`（lifecycle_test.go：慢响应取消先于返回、快速完成后取消无效、Close 回收+拒绝新请求、20 并发混合取消每个 ID 恰一个终态） | 0 | 无 |
+| G28 | 已通过 | `core/httpsvc`：UTF-8 安全截断、事件预览 16KiB 限幅、敏感响应头值移除、头 64 条/64KiB 截断标记 HeadersTruncated | `go test ./internal/core/httpsvc/`（preview_test.go：5MiB 大响应/空+分块 -1/UTF-8 边界/二进制/敏感头/头超限/事件限幅/回显秘密） | 0 | 无 |
