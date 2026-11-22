@@ -55,13 +55,18 @@ func Open(path string) (*Store, error) {
 	if err := json.Unmarshal(data, &probe); err != nil {
 		return nil, core.NewError(core.ErrStorage, "apicfg.parse", "API 配置文件损坏", err)
 	}
-	if probe.Version == nil || *probe.Version > currentVersion {
+	// 版本兼容链：version 缺失 = v0（G15 之前的旧配置，字段与 v1 相同）；
+	// v1 = 当前。高于 currentVersion 拒绝以保护数据，迁移函数按版本逐级补齐。
+	if probe.Version != nil && *probe.Version > currentVersion {
 		return nil, core.NewError(core.ErrStorage, "apicfg.parse",
-			"API 配置文件版本不受支持", nil)
+			fmt.Sprintf("API 配置文件版本 %d 不受支持，请升级程序", *probe.Version), nil)
 	}
 	var env envelope
 	if err := json.Unmarshal(data, &env); err != nil {
 		return nil, core.NewError(core.ErrStorage, "apicfg.parse", "API 配置文件损坏", err)
+	}
+	if probe.Version == nil || *probe.Version < currentVersion {
+		env.Version = currentVersion // v0 → v1 迁移（当前字段一致，直接沿用）
 	}
 	for _, c := range env.Collections {
 		s.colls[c.ID] = c
@@ -74,6 +79,46 @@ func Open(path string) (*Store, error) {
 	}
 	s.persisted = env
 	return s, nil
+}
+
+// Reload 从磁盘重新加载（重启恢复语义）；失败时内存保持不变。
+func (s *Store) Reload() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	data, err := os.ReadFile(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		s.colls = make(map[string]Collection)
+		s.envs = make(map[string]Environment)
+		s.reqs = make(map[string]Request)
+		return nil
+	}
+	if err != nil {
+		return core.NewError(core.ErrStorage, "apicfg.reload", "无法读取 API 配置文件", err)
+	}
+	var probe struct {
+		Version *int `json:"version"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil || probe.Version == nil || *probe.Version > currentVersion {
+		return core.NewError(core.ErrStorage, "apicfg.reload", "API 配置文件损坏或版本不受支持", err)
+	}
+	var env envelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return core.NewError(core.ErrStorage, "apicfg.reload", "API 配置文件损坏", err)
+	}
+	freshColls := make(map[string]Collection, len(env.Collections))
+	for _, c := range env.Collections {
+		freshColls[c.ID] = c
+	}
+	freshEnvs := make(map[string]Environment, len(env.Environments))
+	for _, e := range env.Environments {
+		freshEnvs[e.ID] = e
+	}
+	freshReqs := make(map[string]Request, len(env.Requests))
+	for _, r := range env.Requests {
+		freshReqs[r.ID] = r
+	}
+	s.colls, s.envs, s.reqs = freshColls, freshEnvs, freshReqs
+	return nil
 }
 
 // ListCollections 返回按名称排序的集合。
