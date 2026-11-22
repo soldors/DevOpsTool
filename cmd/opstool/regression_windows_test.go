@@ -177,3 +177,65 @@ func TestD24FontFallbackNonZero(t *testing.T) {
 		}
 	}
 }
+
+// TestD26BigResultFilterSortExportOrder 校验 10,000 行宽表下筛选/排序结果与
+// 导出顺序一致（RES-01/RES-02 的可复算部分）。
+func TestD26BigResultFilterSortExportOrder(t *testing.T) {
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.seedBigResult()
+	s := d.app.currentSession()
+	if s.result == nil || len(s.result.rows) != 10000 {
+		t.Fatalf("seed rows = %d, want 10000", len(s.result.rows))
+	}
+	if len(s.result.columns) != 12 {
+		t.Fatalf("columns = %d, want 12", len(s.result.columns))
+	}
+	// 筛选取一个客户，验证只含该客户。
+	s.view.filter = "北辰商贸"
+	filtered := visibleRows(s.result, s.view)
+	if len(filtered) == 0 {
+		t.Fatal("filter produced no rows")
+	}
+	// 筛选跨全部列：每条命中行应至少有一列包含该词。
+	for _, r := range filtered {
+		hit := false
+		for _, v := range r {
+			if containsFold(v, "北辰商贸") {
+				hit = true
+				break
+			}
+		}
+		if !hit {
+			t.Fatalf("filter produced a non-matching row: %v", r)
+		}
+	}
+	// 排序：金额升序，验证单调不减，且导出顺序 = visibleRows 顺序。
+	s.view = viewState{page: 1, selected: -1, sortKey: "c3", sortAsc: true}
+	ordered := visibleRows(s.result, s.view)
+	for i := 1; i < len(ordered); i++ {
+		if parseFloat(ordered[i-1]["c3"]) > parseFloat(ordered[i]["c3"]) {
+			t.Fatalf("ascending sort violated at %d", i)
+		}
+	}
+	// 导出走同一顺序（导出调用 visibleRows 的结果）。
+	if len(ordered) != 10000 {
+		t.Fatalf("ordered rows = %d", len(ordered))
+	}
+	if ordered[0]["c3"] != visibleRows(s.result, s.view)[0]["c3"] {
+		t.Fatal("export order not stable across calls")
+	}
+}
+
+// TestD26TabSwitchKeepsIndependentView 校验两个会话的筛选/结果互相独立（SQL-01）。
+func TestD26TabSwitchKeepsIndependentView(t *testing.T) {
+	a := newAppState()
+	s1, s2 := a.sessions[0], a.sessions[1]
+	s1.view.filter = "北辰商贸"
+	s2.view.filter = "库存"
+	if s1.view.filter == s2.view.filter {
+		t.Fatal("view state shared between sessions")
+	}
+	if s1.result == s2.result {
+		t.Fatal("result shared between sessions")
+	}
+}

@@ -158,6 +158,9 @@ func runNative(opts startOptions) error {
 	if opts.open == "conn" {
 		d.postToUI(d.openConnDialog)
 	}
+	if opts.bigResult {
+		d.seedBigResult()
+	}
 	if opts.autorun != "" && !smoke {
 		d.autorunMode = opts.autorun
 		go func() {

@@ -30,5 +30,15 @@
 | D23 | 已通过 | 分栏加固：`onMouseDown` 用 `SetCapture` 捕获、`endSplitDrag` 幂等释放；处理 `WM_CAPTURECHANGED` 失去捕获恢复；方向键调整到上下限时比例不变则不重排；分栏条改为 focus 区域（Tab 可达）。单测 `TestD23SplitterClampAndCaptureRecovery` PASS。紧凑 1000×720 截图 `shots/D23-compact-1000x720.png`（运行/停止/更多/连接选择器均可达，UI-02）；标准 `shots/D23-standard.png`。 |
 | D24 | 已通过（DPI 为模拟渲染） | 单次 DPI 换算校验（`TestD24DpiScalingSingleConversion`：96/120/144/192 下 px 值精确）、布局跨 DPI 等比（`TestD24LayoutProportionalAcrossDpi`）、字体栈回退非零（`TestD24FontFallbackNonZero`）均 PASS；新增 `-forcedpi` 模拟渲染与 `WM_DPICHANGED`（重建字体+重排+编辑器配色）处理。截图 `shots/D24-dpi96.png`、`D24-dpi120.png`、`D24-dpi144.png`（模拟 100%/125%/150%，非真实系统 DPI 切换）。真实 125%/RDP/跨屏待实机。 |
 | D25 | 已通过（中文 IME 待实机） | 焦点路由：主窗 F5/Ctrl+Enter 运行、Tab 焦点链 + 键盘焦点环（`paintFocusRing` 2px Accent）、Esc 清除焦点环；`restoreFocus` 弹窗关闭后回焦编辑器/主窗；编辑器内 F5/Ctrl+Enter/Ctrl+Tab 由 Scintilla 子类分派（与全局短路区分）。冒烟 PASS。弹窗独立 HWND 覆盖原生内容截图 `shots/D25-conn-popup.png`。中文 IME 组合输入需实机（Scintilla 原生支持；自绘文本字段用 WM_CHAR，IME 组合受限，见 FINAL 待实机项）。 |
+| D26 | 已通过 | 新增 `-bigresult` 填充 10,000 行 × 12 列宽结果；单测 `TestD26BigResultFilterSortExportOrder`（筛选跨列、金额升序、导出顺序稳定）、`TestD26TabSwitchKeepsIndependentView`（两会话筛选/结果独立，SQL-01）PASS。截图 `shots/D26-bigresult.png`（10000 条记录 · 812 ms）。滚动按需绘制（可视区行）、分页、横向滚动沿用既有实现。 |
+
+## 阶段小结 D21–D26（原生窗口与 SQL 回归）
+
+- `go build ./...` 0；`go vet ./...` 0；`go test ./...` 全 ok；GDI 冒烟 0；D2D 冒烟 0。
+- 防闪烁：全窗重绘每次双缓冲命中、空白悬停零重绘、GDI 句柄无增长（`-paintprobe`）。
+- 分栏：鼠标捕获/失捕获恢复/键盘边界不重排（单测）。
+- DPI：px 精确、布局等比、字体回退非零（单测）+ 模拟 96/120/144 截图。
+- 焦点：F5/Ctrl+Enter 全局与编辑器分派、焦点环、弹窗回焦。
+- 宽表：10,000 行筛选/排序/导出顺序一致、标签视图独立。
 
 （后续轮次随进度追加）

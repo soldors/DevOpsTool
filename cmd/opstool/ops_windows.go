@@ -558,3 +558,45 @@ func (d *nativeWindow) cycleInvEnv() {
 func (d *nativeWindow) openConnectionDialog() {
 	d.openConnDialog()
 }
+
+// D26 回归：为当前会话填充 10,000 行 × 12 列的宽结果，验证滚动/筛选/排序/分页/导出。
+func (d *nativeWindow) seedBigResult() {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	cols := []column{
+		{"c0", "订单号", colText}, {"c1", "客户", colText}, {"c2", "状态", colBadge},
+		{"c3", "金额", colNumber}, {"c4", "数量", colNumber}, {"c5", "仓区", colText},
+		{"c6", "渠道", colText}, {"c7", "备注", colText}, {"c8", "编号", colText},
+		{"c9", "折扣", colNumber}, {"c10", "创建人", colText}, {"c11", "更新时间", colText},
+	}
+	regions := []string{"华北", "华东", "华南", "西南"}
+	channels := []string{"线上", "线下", "分销"}
+	rows := make([]cellRow, 10000)
+	for i := 0; i < 10000; i++ {
+		rows[i] = cellRow{
+			"c0":  fmt.Sprintf("ORD-%06d", 100000+i),
+			"c1":  sampleNames[i%len(sampleNames)],
+			"c2":  []string{"已支付", "已发货", "待支付", "已完成", "已退款"}[i%5],
+			"c3":  fmt.Sprintf("%.2f", float64((i*37)%50000)/100.0),
+			"c4":  fmt.Sprintf("%d", i%97),
+			"c5":  regions[i%4],
+			"c6":  channels[i%3],
+			"c7":  fmt.Sprintf("批量导入批次 %d", i/1000),
+			"c8":  fmt.Sprintf("SN%08d", i),
+			"c9":  fmt.Sprintf("%.2f", float64(i%30)/10.0),
+			"c10": sampleNames[(i*3)%len(sampleNames)],
+			"c11": fmt.Sprintf("2026-11-%02d %02d:%02d:00", 1+i%28, i%24, i%60),
+		}
+	}
+	s.result = &resultSnapshot{
+		runID: "run-big", source: s.assetID, assetID: s.assetID,
+		columns: cols, rows: rows, eivedRows: len(rows),
+		elapsed: 812 * time.Millisecond, completedAt: time.Now(), status: statusDone,
+	}
+	s.name = "宽表 10000 行.sql"
+	s.status = statusDone
+	s.view = defaultView()
+	d.invalidate()
+}

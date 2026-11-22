@@ -24,8 +24,9 @@ func main() {
 	dataDir := flag.String("data-dir", "", "真实工作区的数据目录")
 	paintProbe := flag.Bool("paintprobe", false, "重绘回归：运行脚本化悬停/缩放/最小化序列并打印损伤与 GDI 句柄统计后退出")
 	forcedpi := flag.Int("forcedpi", 0, "回归用：强制以指定 DPI（96/120/144/192）渲染，模拟 100%/125%/150%/200% 缩放")
+	bigResult := flag.Bool("bigresult", false, "回归用：为当前会话填充 10,000 行宽结果，验证滚动/筛选/排序/分页/导出")
 	flag.Parse()
-	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi)}
+	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult}
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
@@ -48,6 +49,7 @@ type startOptions struct {
 	dataDir   string
 	paintProbe bool
 	forceDPI  int32
+	bigResult bool
 }
 
 func run(opts startOptions) error {
