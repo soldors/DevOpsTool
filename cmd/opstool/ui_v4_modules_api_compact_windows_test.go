@@ -36,8 +36,9 @@ func TestG91CompactLayoutPanels(t *testing.T) {
 
 func TestG91SendAndAuthReachableAtCompact(t *testing.T) {
 	d := makeAnchorWindow()
-	r := wapi.RECT{Left: 0, Top: int32(d.px(64)), Right: int32(d.px(1000 - 180 - 12)), Bottom: int32(d.px(720 - 64))} // 请求面板（1000 窗）
-	_, urlR, sendR := apiRequestRowRects(r, func(v int32) int32 { return d.px(v) })
+	// G-v5：页头移除后请求面板从工作区顶部开始（1000 窗、侧栏 180）。
+	r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(1000 - 180 - 12)), Bottom: int32(d.px(720 - 52 - 28))}
+	_, urlR, sendR, saveR := apiRequestRowRects(r, func(v int32) int32 { return d.px(v) })
 	// 发送按钮在面板内。
 	if sendR.Right > r.Right || sendR.Left < r.Left {
 		t.Fatal("发送按钮超出请求面板")
@@ -50,6 +51,10 @@ func TestG91SendAndAuthReachableAtCompact(t *testing.T) {
 	// 认证入口不与 URL 行重叠。
 	if authR.Top < urlR.Bottom {
 		t.Fatal("认证入口与 URL 行重叠")
+	}
+	// 保存按钮同样在面板内（G-v5 请求行第四控件）。
+	if saveR.Right > r.Right || saveR.Left < r.Left {
+		t.Fatal("保存按钮超出请求面板")
 	}
 }
 

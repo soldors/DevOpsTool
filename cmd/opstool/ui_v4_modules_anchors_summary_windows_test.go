@@ -41,8 +41,9 @@ func collectAnchors(d *nativeWindow, w, h int) []anchorRow {
 			wantSide = 180
 		}
 		add("API", "侧栏宽", wantSide, sideW, approx(sideW, wantSide))
-		_, urlR, sendR := apiRequestRowRects(req, d.px)
-		add("API", "发送按钮宽", 96, int(d.unpx(sendR.Right-sendR.Left)), int(d.unpx(sendR.Right-sendR.Left)) == 96)
+		_, urlR, sendR, saveR := apiRequestRowRects(req, d.px)
+		add("API", "发送按钮宽", 84, int(d.unpx(sendR.Right-sendR.Left)), int(d.unpx(sendR.Right-sendR.Left)) == 84)
+		add("API", "保存按钮宽", 64, int(d.unpx(saveR.Right-saveR.Left)), int(d.unpx(saveR.Right-saveR.Left)) == 64)
 		add("API", "URL 不越发送", 1, boolToInt(urlR.Right <= sendR.Left), urlR.Right <= sendR.Left)
 	}
 	if d.app.module == moduleSSH {
