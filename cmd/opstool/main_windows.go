@@ -43,25 +43,25 @@ func main() {
 }
 
 type startOptions struct {
-	render    string
-	smoke     bool
-	theme     string
-	module    string
-	inspector bool
-	size      string
-	autorun   string
-	open      string
-	live      bool
-	dataDir   string
-	paintProbe bool
-	forceDPI  int32
-	bigResult bool
-	apiTab    int
-	apiRespTab int
-	apiPreset string
-	sshState  string
+	render        string
+	smoke         bool
+	theme         string
+	module        string
+	inspector     bool
+	size          string
+	autorun       string
+	open          string
+	live          bool
+	dataDir       string
+	paintProbe    bool
+	forceDPI      int32
+	bigResult     bool
+	apiTab        int
+	apiRespTab    int
+	apiPreset     string
+	sshState      string
 	keyboardProbe bool
-	apiAuth   string
+	apiAuth       string
 }
 
 func run(opts startOptions) error {

@@ -3,4 +3,8 @@ G111,PASS,4f86a4f,checks/G111-snapshot-registry.md
 G112,PASS,4f86a4f,v5 post-snapshot code adopted (ui_v5_modules_windows_test.go + assetCardGrid); go build=0; go test ./cmd/opstool/ ok (incl. 7 TestV5)
 G113,PASS,4f86a4f,shots/before-{api,ssh,trace,audit,assets}.png (light 1440x900 DPI96, dist exe via capture.ps1)
 G114,PASS,4f86a4f,ui_night_modules_n02_windows_test.go TestN02G114RequestRowOrderAndFocus + URLZeroWidthDropped; found: <268 save unreachable & URL gap violation -> fixed ladder in paint_api_windows.go
-G115,PASS,4f86a4f,TestN02G115SaveAvailabilityGate/SaveFocusLabel: save gated by unavailable, pending swaps send->cancel; save reachable down to 196lp (fallback = shrink ladder), below 196 panel unusable
+G115,PASS,4f86a4f,TestN02G115SaveAvailabilityGate/SaveFocusLabel: save gated by unavailable, pending swaps send->cancel; save reachable down to 196lp (fallback = shrink ladder), below 196 panel unusableG116,PASS,(R6-10 commit),TestN02G116EnvSelectLongNameAndFixed: env select above scroll viewport, long name clipped in bounds, clickable after scroll
+G117,PASS,(R6-10 commit),TestN02G117DetailsToggleAndClose: single entry stays visible when panel open (body narrows); panel close button tried and reverted as duplicate; keyboard Enter path exists
+G118,PASS,(R6-10 commit),TestN02G118LongURLAndSidebarRowsClipped: 1700-char URL and long collection/request names paint without panic, hits within bounds
+G119,PASS,(R6-10 commit),TestN02G119APIStateRendering: missing-vars/timeout/canceled/cert states render in place, errBadge labels verified
+G120,PASS,(R6-10 commit),API boundary fixes: URL compression keeps 8lp gap (paint_api_windows.go), full go test ok

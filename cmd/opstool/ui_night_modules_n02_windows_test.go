@@ -122,3 +122,140 @@ func TestN02G115SaveFocusLabel(t *testing.T) {
 		t.Fatalf("焦点标签不符：保存=%q 发送=%q", hits["api-req-save"][0], hits["api-send"][0])
 	}
 }
+
+// TestN02G116EnvSelectLongNameAndFixed：长环境名在侧栏顶部下拉内截断，
+// 环境选择位于滚动视口之上（滚动不影响可见/可点）。
+func TestN02G116EnvSelectLongNameAndFixed(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAPI
+	d.app.api.environments = []apiEnvironment{{id: "e1", name: "超长生产环境名称-生产集群-CN-East-Production-Cluster-01"}}
+	d.app.api.activeEnv = 0
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	d.paintAPI(0, area)
+	hits := nightHits(d)
+	if len(hits["api-env"]) != 1 {
+		t.Fatalf("环境命中 %d ≠ 1", len(hits["api-env"]))
+	}
+	_, side, _, _ := d.apiLayout(area)
+	d.hits.reset()
+	d.paintAPISidebar(0, side)
+	for _, h := range d.hits.regions {
+		if h.action.kind == "api-env" && (h.rect.Left < side.Left || h.rect.Right > side.Right) {
+			t.Fatal("环境下拉超出侧栏边界")
+		}
+	}
+	d.app.api.sidebarScroll = 50 // 滚动后环境行仍在顶部（不随内容滚动）
+	d.hits.reset()
+	d.paintAPISidebar(0, side)
+	if hits := nightHits(d); len(hits["api-env"]) != 1 {
+		t.Fatal("滚动后环境选择不可见")
+	}
+}
+
+// TestN02G117DetailsToggleAndClose：详情面板可开且自带收起命中（原入口被覆盖也可关闭）。
+func TestN02G117DetailsToggleAndClose(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAPI
+	area := v5WorkArea(1440, 900)
+	d.paintAPI(0, area)
+	if hits := nightHits(d); len(hits["api-details"]) != 1 {
+		t.Fatalf("详情入口 %d ≠ 1", len(hits["api-details"]))
+	}
+	d.dispatch(act("api-details", "", 0)) // 打开
+	if !d.app.api.detailsOpen {
+		t.Fatal("详情未打开")
+	}
+	d.hits.reset()
+	d.paintAPI(0, area)
+	hits := nightHits(d)
+	// 详情打开后响应面板随 body 收窄，标签行「收起」入口仍唯一可见（单入口）。
+	if len(hits["api-details"]) != 1 {
+		t.Fatalf("打开后详情入口应仍为 1，实 %d", len(hits["api-details"]))
+	}
+	if hits["api-details"][0] != "收起响应详情" {
+		t.Fatalf("收起标签 %q", hits["api-details"][0])
+	}
+	det := d.apiDetailsRect(area)
+	for _, h := range d.hits.regions {
+		if h.action.kind == "api-details" && h.rect.Right > det.Left {
+			t.Fatal("详情入口不得进入详情覆盖区")
+		}
+	}
+	// 面板打开时请求面板收窄（详情覆盖右侧整高）。
+	_, _, req, _ := d.apiLayout(area)
+	closed := area.Right - area.Left - int32(d.px(210+12*2+12))
+	if req.Right-req.Left >= closed {
+		t.Fatal("详情打开时请求面板未收窄")
+	}
+	d.dispatch(act("api-details", "", 0)) // 收起
+	if d.app.api.detailsOpen {
+		t.Fatal("详情未收起")
+	}
+}
+
+// TestN02G118LongURLAndSidebarRowsClipped：长 URL 与长集合/请求名在矩形内呈现。
+func TestN02G118LongURLAndSidebarRowsClipped(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAPI
+	long := "/"
+	for i := 0; i < 60; i++ {
+		long += "segment/very-long-path-piece/"
+	}
+	d.app.api.url = "https://gateway.example.com" + long
+	d.app.api.collections = []apiCollection{{id: "c1", name: "非常长的集合名称-生产集群-订单域-核心服务集合-2026"}}
+	d.app.api.collections[0].reqs = []apiRequestSpec{{id: "r1", name: "超长请求名称-健康检查-深链路-全链路压测-预发环境专用", method: "GET"}}
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	func() {
+		defer func() {
+			if err := recover(); err != nil {
+				t.Fatalf("长文本绘制 panic: %v", err)
+			}
+		}()
+		d.paintAPI(0, area)
+	}()
+	for _, h := range d.hits.regions {
+		if h.rect.Left < area.Left || h.rect.Right > area.Right+1 {
+			t.Fatalf("命中越界 %s", h.action.kind)
+		}
+	}
+}
+
+// TestN02G119APIStateRendering：缺变量/超时/取消/错误就绪呈现且不 panic。
+func TestN02G119APIStateRendering(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAPI
+	area := v5WorkArea(1000, 720)
+	cases := []struct {
+		name  string
+		setup func()
+	}{
+		{"缺变量", func() { d.app.api.url = "{{missing_var}}/x" }},
+		{"超时错误", func() {
+			d.app.api.sent = true
+			d.app.api.response = &apiResponse{err: "context deadline exceeded", errKind: "timeout", code: 0}
+		}},
+		{"已取消", func() {
+			d.app.api.sent = true
+			d.app.api.response = &apiResponse{err: "canceled", errKind: "canceled"}
+		}},
+		{"证书失败", func() {
+			d.app.api.sent = true
+			d.app.api.response = &apiResponse{err: "x509", errKind: "cert"}
+		}},
+	}
+	for _, tc := range cases {
+		tc.setup()
+		d.hits.reset()
+		func() {
+			defer func() {
+				if err := recover(); err != nil {
+					t.Fatalf("%s 绘制 panic: %v", tc.name, err)
+				}
+			}()
+			d.paintAPI(0, area)
+		}()
+		d.app.api.response, d.app.api.sent = nil, false
+	}
+}

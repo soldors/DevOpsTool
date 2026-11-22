@@ -59,6 +59,8 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Rail)
 	p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, c.Border)
+	// N02/G117 复核：详情面板覆盖工作区右列，而响应标签行随 body 收窄仍在其左
+	// 可见可达，故面板内不再重复收起按钮，保持「单个可发现入口」。
 	p.textLeft(dc, box(r.Left+px(14), r.Top, r.Right-r.Left-px(28), px(44)), p.panelTitle, c.Text, "请求详情")
 	y := r.Top + px(44)
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
