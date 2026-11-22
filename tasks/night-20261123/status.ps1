@@ -39,7 +39,7 @@ $rows = foreach ($pkg in $packages) {
         $source = if ($pkg.Agent -eq 'DeepSeek') {
             '^(cmd/opstool/(theme|font|icons|icon_antialias|chrome|draw|paint_shell|layout|workbench|native|hit|hover|paint_buffer|interaction|paint_sql|paint_grid|paint_inspector|result_cell)_windows\.go|cmd/opstool/ui_night_(shell|sql)_[^/]+\.go|internal/editor/editor_windows\.go)$'
         } else {
-            '^cmd/opstool/((paint_api|paint_ssh|paint_modules|paint_modules_impl|api_auth|conn_dialog|ui_v4_modules_api_nav|ui_v4_modules_metrics|ui_v5_modules_assets)_windows\.go|ui_v4_modules_[^/]+_windows_test\.go|ui_night_modules_[^/]+\.go)$'
+            '^cmd/opstool/((paint_api|paint_ssh|paint_modules|paint_modules_impl|api_auth|conn_dialog|ui_v4_modules_api_nav|ui_v4_modules_metrics|ui_v5_modules_assets)_windows\.go|ui_v4_modules_[^/]+_windows_test\.go|ui_v5_modules_windows_test\.go|ui_night_modules_[^/]+\.go)$'
         }
         foreach ($entry in $changed) {
             $file = ($entry -split [char]9, 2)[1]
@@ -68,6 +68,7 @@ $rows = foreach ($pkg in $packages) {
     $unverified = 0
     foreach ($record in $records) {
         $round = $record.Round
+        if ($round -cmatch '^\d+$') { $round = "$($pkg.Prefix)$round" }
         if ($round -cnotin $expected) { $issues.Add("$id unexpected round '$round'"); continue }
         if ($seen.ContainsKey($round)) { $issues.Add("$id duplicate round $round"); continue }
         $seen[$round] = $record
