@@ -2,16 +2,11 @@ package main
 
 // G100 · SSH/SFTP 紧凑布局回归：窄窗下终端输入与主要操作仍可达。
 
-import (
-	"testing"
-
-	"github.com/twgh/xcgui/wapi"
-)
+import "testing"
 
 // G100 · 工具条按钮序列宽度（状态徽标 132 + 连接 104 + 重连 80 + 清屏 72 + 文件 116）。
 // 1000×720 窗：主区 = 1000-220(侧栏) = 780 > 按钮序列 → 全部可见。
 func TestG100SSHToolbarFitsCompact(t *testing.T) {
-	d := makeAnchorWindow()
 	// 按钮序列步进：132+104+80+72+116 = 504。
 	seq := 132 + 104 + 80 + 72 + 116
 	// 主区最小宽（1000 窗 - 220 侧栏）= 780。
@@ -27,7 +22,6 @@ func TestG100SSHToolbarFitsCompact(t *testing.T) {
 
 // G100 · SFTP 抽屉打开时终端被压缩但输入行仍可达。
 func TestG100SFTPDrawerKeepsTerminalInput(t *testing.T) {
-	d := makeAnchorWindow()
 	// paintSSHMain：抽屉宽 = 主区 40%（不少于 260），终端占余宽。
 	mainW := 780 // 1000 窗主区
 	drawW := 300 // paintSSHMain 固定 300 逻辑宽
@@ -44,7 +38,6 @@ func TestG100SFTPDrawerKeepsTerminalInput(t *testing.T) {
 
 // G100 · 窄窗 800：SFTP 抽屉打开时主要操作（断开/重连/文件）仍可达。
 func TestG100NarrowDrawerOperationsReachable(t *testing.T) {
-	d := makeAnchorWindow()
 	mainW := 800 - 220 // 580
 	drawW := 300       // 固定 300
 	termW := mainW - drawW - 12
