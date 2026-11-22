@@ -34,3 +34,4 @@
 | G45 | 已通过（含 1 项回归修复） | `adapters/postgres`：RunQuery 对 ReadOnly 目标强制会话只读（回归修复）、权限探测补 rolreadonly、SessionInitSQL 提取；regress_test.go | `go test ./internal/adapters/postgres/`（回归：只读强制/TLS 矩阵/中文标识符/25006+42501 映射/权限推导） | 0 | 真实库实机项沿用 g05-postgres-live.md（-tags live） |
 | G46 | 已通过 | `core/exec/regress_test.go`：30 并发快速完成×取消竞争（每 ID 恰一终态）、取消后重试、超时释放槽位、关闭拒绝、审计幂等（audit 包既有用例复核） | `go test ./internal/core/exec/`；`go test ./internal/core/audit/ -run TestAuditCountMatchesExecution` | 0 | 无 |
 | G47 | 已通过（含 1 项回归修复） | `core/result/regress_test.go` + `core/export/regress_test.go`；`core/export/export.go` 修复：行短于列数时输出空字段（此前 panic） | `go test ./internal/core/result/`；`go test ./internal/core/export/`（公式矩阵/取消事件驱动+旧内容保护/快照不可变/宽表内存） | 0 | RES-01/RES-02 桌面实测归 UI 线 |
+| G48 | 已通过 | `internal/core/regress_persist_test.go`（外部测试包：旧资产/凭据/历史重开、三模块终态不碰撞、坏文件+写失败可恢复、秘密不落盘（真实 DPAPI）、唯一写入方核对） | `go test ./internal/core/` | 0 | credentials.SetReplaceFileForTest 新增（测试注入，生产无影响） |
