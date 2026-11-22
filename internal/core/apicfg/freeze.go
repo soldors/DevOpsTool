@@ -3,6 +3,7 @@ package apicfg
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"opstool/internal/core"
 )
@@ -22,6 +23,7 @@ type FrozenRequest struct {
 	AuthStyle       AuthStyle          `json:"authStyle,omitempty"`
 	EnvironmentID   string             `json:"environmentId,omitempty"`
 	EnvironmentName string             `json:"environmentName,omitempty"`
+	FrozenAt        time.Time          `json:"frozenAt"` // 冻结时刻；发送后模板变化不影响本快照
 }
 
 // FreezeRequest 冻结发送目标：解析 URL、头与正文中的全部变量。
@@ -89,6 +91,7 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 	if err != nil {
 		return FrozenRequest{}, err
 	}
+	frozenAt := time.Now()
 	frozen := FrozenRequest{
 		RequestID:       r.ID,
 		CollectionID:    r.CollectionID,
@@ -100,6 +103,7 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 		AuthStyle:       r.AuthStyle,
 		EnvironmentID:   envIDOf(env),
 		EnvironmentName: envNameOf(env),
+		FrozenAt:        frozenAt,
 	}
 	if env != nil {
 		frozen.EnvironmentID = env.ID
