@@ -1,0 +1,15 @@
+你是 OpsTool 的 GLM / ZCode 原生 UI 开发 Agent。现在开始一次新的夜间长任务：本线路独立完成 5 个任务包，每包 30 轮，共 150 轮。五个包顺序如下：
+
+- N02 · G111–G140 · v5 五页交接收口与交互差异修整 · tasks/night-20261123/N02.md
+- N04 · G141–G170 · 非 SQL 模块交互回归 · tasks/night-20261123/N04.md
+- N06 · G171–G200 · 非 SQL 键盘与表单可达性 · tasks/night-20261123/N06.md
+- N08 · G201–G230 · 非 SQL 异常状态与恢复 · tasks/night-20261123/N08.md
+- N10 · G231–G260 · 非 SQL 五页交付前验收 · tasks/night-20261123/N10.md
+
+这条消息要求你实际在本地实现、验证和提交。v4/v5 的历史 goal ID、旧完成状态和旧结项回复仅作背景。当前进度由 night-20261123-* 起止 Git 引用和本轮 PROGRESS.csv 决定。即使工具显示旧 goal 已完成，也以这里的五个包为执行目标，直接继续当前首个未完成轮次。
+
+第一步进入 D:\Codes\DevOpsTool\.cache\night-20261123\glm-ui，实际运行 git branch --show-current、git status --short、git rev-parse HEAD，确认分支 night-20261123-glm。全新开工核对 night-20261123-glm-base；续跑则查本线路 start/end 引用和 PROGRESS.csv。夜间起点已预置 GLM v5 提交 a0483fb 中属于本线路的界面和回归内容。首轮检查晚到源码、未接线资产动作、越界变更和仍待验项；用 v5-handoff 记录相对旧线的差异。 把 AGENT.md、tasks/night-20261123/contract.md、五份任务文件和 v5 原型验收作为执行依据。保持原型的精简方向、Win7 可用的 GDI/Scintilla、真实安全状态和既有动作语义。
+
+确认工作树后从 N02 开始执行，使用本线路已有文件所有权，每包结束后立刻进入下一包。创建或沿用该包 start，执行可完成的工作，GDI/截图在前台错开。每 5 轮保留一个本地证据提交，写 PROGRESS.csv。每包满 30 个不同轮次，提交 FINAL.md、INTEGRATION.md 和截图/命令证据，建立 end 引用。各包独立报告目录为 reports/glm/night-20261123/<包 ID>/。存在实机或跨线阻塞时记录 PARTIAL/BLOCKED、复现和之后受影响的轮次，其余可执行工作继续。
+
+结项条件是本线路五个包都有审查边界和交付记录，150 个轮次各有真实证据或明确的未验原因。每包结项可汇报进度，随后继续下一包；最终回复才给出五包起止 SHA、实际通过/待验轮次、报告路径和需 Codex 裁决的事项。所有工作保留本地，由 Codex 统一评审。

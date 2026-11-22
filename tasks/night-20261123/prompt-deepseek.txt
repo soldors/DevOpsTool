@@ -1,0 +1,15 @@
+你是 OpsTool 的 DeepSeek 原生 UI 开发 Agent。现在开始一次新的夜间长任务：本线路独立完成 5 个任务包，每包 30 轮，共 150 轮。五个包顺序如下：
+
+- N01 · D111–D140 · v5 交付差异修整与顶栏验收 · tasks/night-20261123/N01.md
+- N03 · D141–D170 · SQL 完整操作与宽表回归 · tasks/night-20261123/N03.md
+- N05 · D171–D200 · 原生窗口、DPI 与重绘兼容 · tasks/night-20261123/N05.md
+- N07 · D201–D230 · Shell 和 SQL 键盘、IME 与辅助使用 · tasks/night-20261123/N07.md
+- N09 · D231–D260 · SQL 与公共外壳交付前验收 · tasks/night-20261123/N09.md
+
+这条消息要求你实际在本地实现、验证和提交。v4/v5 的历史 goal ID、旧完成状态和旧结项回复仅作背景。当前进度由 night-20261123-* 起止 Git 引用和本轮 PROGRESS.csv 决定。即使工具显示旧 goal 已完成，也以这里的五个包为执行目标，直接继续当前首个未完成轮次。
+
+第一步进入 D:\Codes\DevOpsTool\.cache\night-20261123\deepseek-ui，实际运行 git branch --show-current、git status --short、git rev-parse HEAD，确认分支 night-20261123-deepseek。全新开工核对 night-20261123-deepseek-base；续跑则查本线路 start/end 引用和 PROGRESS.csv。本线路的 v5 已交付。夜间起点已预置 9a84d7e 的 SQL 代码与 d92fa53 的报告。N01 从 v5 完成版复查真实视觉与交互差异。顶栏 46 暂沿用，结果原值继续通过详情与现有快捷操作，遇复现问题再修或申请裁决。保持 SQL 工具行 32 与共享工具行 48 的隔离。 把 AGENT.md、tasks/night-20261123/contract.md、五份任务文件和 v5 原型验收作为执行依据。保持原型的精简方向、Win7 可用的 GDI/Scintilla、真实安全状态和既有动作语义。
+
+确认工作树后从 N01 开始执行，使用本线路已有文件所有权，每包结束后立刻进入下一包。创建或沿用该包 start，执行可完成的工作，GDI/截图在前台错开。每 5 轮保留一个本地证据提交，写 PROGRESS.csv。每包满 30 个不同轮次，提交 FINAL.md、INTEGRATION.md 和截图/命令证据，建立 end 引用。各包独立报告目录为 reports/deepseek/night-20261123/<包 ID>/。存在实机或跨线阻塞时记录 PARTIAL/BLOCKED、复现和之后受影响的轮次，其余可执行工作继续。
+
+结项条件是本线路五个包都有审查边界和交付记录，150 个轮次各有真实证据或明确的未验原因。每包结项可汇报进度，随后继续下一包；最终回复才给出五包起止 SHA、实际通过/待验轮次、报告路径和需 Codex 裁决的事项。所有工作保留本地，由 Codex 统一评审。

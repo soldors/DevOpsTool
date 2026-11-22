@@ -4,3 +4,8 @@ N02,GLM,glm-ui,night-20261123-glm,G,111,140,,reports/glm/night-20261123/N02
 N03,DeepSeek,deepseek-ui,night-20261123-deepseek,D,141,170,N01,reports/deepseek/night-20261123/N03
 N04,GLM,glm-ui,night-20261123-glm,G,141,170,N02,reports/glm/night-20261123/N04
 N05,DeepSeek,deepseek-ui,night-20261123-deepseek,D,171,200,N03,reports/deepseek/night-20261123/N05
+N06,GLM,glm-ui,night-20261123-glm,G,171,200,N04,reports/glm/night-20261123/N06
+N07,DeepSeek,deepseek-ui,night-20261123-deepseek,D,201,230,N05,reports/deepseek/night-20261123/N07
+N08,GLM,glm-ui,night-20261123-glm,G,201,230,N06,reports/glm/night-20261123/N08
+N09,DeepSeek,deepseek-ui,night-20261123-deepseek,D,231,260,N07,reports/deepseek/night-20261123/N09
+N10,GLM,glm-ui,night-20261123-glm,G,231,260,N08,reports/glm/night-20261123/N10

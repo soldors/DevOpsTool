@@ -28,7 +28,7 @@ $rows = foreach ($pkg in $packages) {
     $checked = @{}
 
     if ($start) {
-        $previous = if ($pkg.Previous) { "refs/tags/$stamp-$($pkg.Previous)-end" } else { "refs/heads/$stamp-base" }
+        $previous = if ($pkg.Previous) { "refs/tags/$stamp-$($pkg.Previous)-end" } else { "refs/heads/$($pkg.Branch)-base" }
         $expectedStart = git -C $tree rev-parse --verify --quiet $previous
         if ($start -ne $expectedStart) { $issues.Add("$id start differs from the prior handoff") }
         git -C $tree merge-base --is-ancestor $start $rangeEnd
@@ -39,7 +39,7 @@ $rows = foreach ($pkg in $packages) {
         $source = if ($pkg.Agent -eq 'DeepSeek') {
             '^(cmd/opstool/(theme|font|icons|icon_antialias|chrome|draw|paint_shell|layout|workbench|native|hit|hover|paint_buffer|interaction|paint_sql|paint_grid|paint_inspector|result_cell)_windows\.go|cmd/opstool/ui_night_(shell|sql)_[^/]+\.go|internal/editor/editor_windows\.go)$'
         } else {
-            '^cmd/opstool/((paint_api|paint_ssh|paint_modules|paint_modules_impl|api_auth|conn_dialog|ui_v4_modules_api_nav|ui_v4_modules_metrics)_windows\.go|ui_v4_modules_[^/]+_windows_test\.go|ui_night_modules_[^/]+\.go)$'
+            '^cmd/opstool/((paint_api|paint_ssh|paint_modules|paint_modules_impl|api_auth|conn_dialog|ui_v4_modules_api_nav|ui_v4_modules_metrics|ui_v5_modules_assets)_windows\.go|ui_v4_modules_[^/]+_windows_test\.go|ui_night_modules_[^/]+\.go)$'
         }
         foreach ($entry in $changed) {
             $file = ($entry -split [char]9, 2)[1]

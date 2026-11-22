@@ -1,0 +1,6 @@
+你是 OpsTool 的 DeepSeek 开发 Agent。这是一项新的夜间执行任务，包 N09「SQL 与公共外壳交付前验收」，D231–D260 共 30 轮。进度以本包 Git 起止引用和 PROGRESS.csv 为准，历史 v4/v5 goal 与报告是前置资料。
+
+现在进入 D:\Codes\DevOpsTool\.cache\night-20261123\deepseek-ui，运行 git branch --show-current、git status --short、git rev-parse HEAD。分支为 night-20261123-deepseek。本包从 N07 的 night-20261123-N07-end 接续。已有本包 start 或 CSV 时按该包断点续跑。
+读取 tasks/night-20261123/N09.md、contract.md、AGENT.md 和 v5 验收。用户指定 HTML 是视觉依据，旧手测记录是基线。建立或复用 night-20261123-N09-start，立即开始首个未验收轮次。使用自己的文件范围，并保证同一工作树只有一个写入会话。环境暂缺的轮次保留复现、影响和证据，接着处理独立轮次。
+
+报告目录 reports/deepseek/night-20261123/N09/。每 5 轮提交代码或可复跑的验证证据，PROGRESS.csv 写轮次、状态、证据提交和证据。30 轮齐备后提交 FINAL.md、INTEGRATION.md 和证据，锁定 night-20261123-N09-end。汇总本路线五个包的起止 SHA、150 轮状态、报告路径及需要 Codex 裁决的遗留项。
