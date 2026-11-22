@@ -280,6 +280,12 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 				out.errKind = "canceled"
 			case core.ErrTimeout:
 				out.errKind = "timeout"
+			case core.ErrTLS:
+				out.errKind = "cert"
+			case core.ErrAddress:
+				out.errKind = "network"
+			case core.ErrInvalid, core.ErrNotFound, core.ErrPermission:
+				out.errKind = "invalid"
 			}
 		}
 	} else if resp != nil {
