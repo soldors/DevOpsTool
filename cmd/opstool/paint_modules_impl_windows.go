@@ -14,12 +14,12 @@ import (
 func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	// G-v5：去掉页头与说明带，单行工具条（搜索+耗时门槛+来源标注）。
+	// N02/G126 · 窄窗省略优先级：来源标注 <624 先隐藏 → 搜索收缩（下限 120）→ 门槛保持。
 	toolH := px(uiV4ToolbarH)
 	tool := box(r.Left, r.Top, r.Right-r.Left, toolH)
-	searchR := box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4ControlY), px(300), px(uiV4ControlH))
+	searchR, thR, labelR := traceToolbarRects(tool, px)
 	drawSearchField(dc, p, c, searchR, d.app.trace.search, "搜索脚本或执行目标…")
 	d.hits.addFocus(searchR, act("trace-search", "", 0), "搜索")
-	thR := box(searchR.Right+px(12), r.Top+px(uiV4ControlY), px(120), px(uiV4ControlH))
 	thLabels := []int{0, 100, 500, 1000}
 	thLabel := "全部"
 	for _, t := range thLabels {
@@ -29,8 +29,10 @@ func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 	}
 	drawSelect(dc, p, c, thR, thLabel, false, d.hoverIn(thR))
 	d.hits.addFocus(thR, act("trace-threshold", "", 0), "耗时门槛")
-	// 数据来源标注（真实可用描述，非占位入口）。
-	p.textRight(dc, box(tool.Right-px(220), r.Top+px(14), px(200), px(20)), p.status, c.Muted, "数据来源：本地执行记录")
+	// 数据来源标注（真实可用描述，非占位入口；窄窗按优先级隐藏）。
+	if labelR.Right > labelR.Left {
+		p.textRight(dc, labelR, p.status, c.Muted, "数据来源：本地执行记录")
+	}
 	y := tool.Bottom
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 
@@ -145,12 +147,12 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	// G-v5：去掉页头，单行工具条（搜索+既有模块筛选）。
+	// N02/G129 · 窄窗下搜索收缩（下限 160），模块筛选保持。
 	toolH := px(uiV4ToolbarH)
 	tool := box(r.Left, r.Top, r.Right-r.Left, toolH)
-	searchR := box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4ControlY), px(320), px(uiV4ControlH))
+	searchR, modR := auditToolbarRects(tool, px)
 	drawSearchField(dc, p, c, searchR, d.app.audit.search, "搜索操作或目标…")
 	d.hits.addFocus(searchR, act("audit-search", "", 0), "搜索")
-	modR := box(searchR.Right+px(12), r.Top+px(uiV4ControlY), px(120), px(uiV4ControlH))
 	drawSelect(dc, p, c, modR, d.app.audit.moduleFilter, false, d.hoverIn(modR))
 	d.hits.addFocus(modR, act("audit-module", "", 0), "模块筛选")
 	y := tool.Bottom
@@ -314,4 +316,47 @@ func drawSearchField(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, val
 		txt, col = placeholder, c.Muted
 	}
 	p.textLeft(dc, box(r.Left+px(28), r.Top, r.Right-r.Left-px(34), r.Bottom-r.Top), p.table, col, txt)
+}
+
+// traceToolbarRects 计算追踪单行工具条矩形（N02/G126 省略优先级）。
+// 宽度 <624 逻辑像素先隐藏右侧来源标注；搜索收缩下限 120；耗时门槛 120 固定。
+func traceToolbarRects(tool wapi.RECT, px func(int32) int32) (searchR, thR, labelR wapi.RECT) {
+	w := tool.Right - tool.Left
+	top := tool.Top + px(uiV4ControlY)
+	h := px(uiV4ControlH)
+	thW := px(120)
+	labelW := px(200)
+	pad := px(uiV4ContextPadX)
+	labelR = box(tool.Right-px(20)-labelW, tool.Top+px(14), labelW, px(20))
+	if w < px(624) {
+		labelR = box(tool.Right, tool.Top, 0, 0)
+	}
+	searchW := w - pad - px(12) - thW - px(20)
+	if searchW > px(300) {
+		searchW = px(300)
+	}
+	if searchW < px(120) {
+		searchW = px(120)
+	}
+	searchR = box(tool.Left+pad, top, searchW, h)
+	thR = box(searchR.Right+px(12), top, thW, h)
+	return
+}
+
+// auditToolbarRects 计算审计单行工具条矩形（N02/G129 搜索收缩下限 160）。
+func auditToolbarRects(tool wapi.RECT, px func(int32) int32) (searchR, modR wapi.RECT) {
+	w := tool.Right - tool.Left
+	top := tool.Top + px(uiV4ControlY)
+	h := px(uiV4ControlH)
+	pad := px(uiV4ContextPadX)
+	searchW := w - pad - px(12) - px(120) - px(20)
+	if searchW > px(320) {
+		searchW = px(320)
+	}
+	if searchW < px(160) {
+		searchW = px(160)
+	}
+	searchR = box(tool.Left+pad, top, searchW, h)
+	modR = box(searchR.Right+px(12), top, px(120), h)
+	return
 }

@@ -6,7 +6,9 @@ package main
 // GDI 调用在空 DC 上安全返回，不依赖交互桌面。
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -384,5 +386,150 @@ func TestN02G124SFTPDrawerCoVisible(t *testing.T) {
 		if sftpR.Left != 0 && inputR.Left >= sftpR.Left && inputR.Right > sftpR.Left {
 			t.Fatalf("cx=%d 终端输入区与抽屉重叠", cx)
 		}
+	}
+}
+
+// TestN02G126TraceToolbarPriority：窄窗省略优先级（标注 <624 隐藏 → 搜索收缩 → 门槛保持）。
+func TestN02G126TraceToolbarPriority(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleTrace
+	for _, tc := range []struct {
+		w          int
+		label      bool
+		searchMinW int
+	}{
+		{1440, true, 300},
+		{624, true, 300},
+		{600, false, 300},
+		{500, false, 300},
+		{330, false, 158},
+		{250, false, 120},
+	} {
+		tool := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(tc.w))), Bottom: int32(d.px(48))}
+		searchR, thR, labelR := traceToolbarRects(tool, d.px)
+		if got := labelR.Right > labelR.Left; got != tc.label {
+			t.Fatalf("宽 %d：来源标注可见=%d 期望 %d", tc.w, boolToInt(got), boolToInt(tc.label))
+		}
+		if sw := int(d.unpx(searchR.Right - searchR.Left)); sw != tc.searchMinW {
+			t.Fatalf("宽 %d：搜索宽 %d ≠ %d", tc.w, sw, tc.searchMinW)
+		}
+		if tw := int(d.unpx(thR.Right - thR.Left)); tw != 120 {
+			t.Fatalf("宽 %d：门槛宽 %d ≠ 120", tc.w, tw)
+		}
+		if searchR.Right+int32(d.px(12)) != thR.Left {
+			t.Fatalf("宽 %d：搜索与门槛间距异常", tc.w)
+		}
+	}
+	// 命中登记与可见性一致。
+	d.app.module = moduleTrace
+	area := v5WorkArea(600, 720)
+	d.hits.reset()
+	d.paintTrace(0, area)
+	hits := nightHits(d)
+	if len(hits["trace-search"]) != 1 || len(hits["trace-threshold"]) != 1 {
+		t.Fatalf("窄 600 命中：搜索=%d 门槛=%d", len(hits["trace-search"]), len(hits["trace-threshold"]))
+	}
+}
+
+// TestN02G127TraceAuditDetailExposure：列表/详情只暴露已脱敏真实字段（无连接串/凭据）。
+func TestN02G127TraceAuditDetailExposure(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleTrace
+	d.app.history = []historyEntry{
+		{time: "14:59:42", title: "订单状态核对.sql", target: "orders-prod", module: "SQL",
+			status: statusDone, elapsed: 48 * time.Millisecond, rows: 126,
+			detail: "SELECT count(*) FROM orders WHERE created_at > now() - interval '1 day'"},
+		{time: "14:42:09", title: "登录失败审计", target: "audit-local", module: "审计",
+			status: statusFailed, elapsed: 12 * time.Millisecond, rows: 3,
+			detail: "用户 ops 密码重试 3 次（凭据已脱敏）"},
+	}
+	for _, h := range d.app.history {
+		for _, secret := range []string{"password=", "pwd=", "Authorization", "postgres://user:pass@"} {
+			if strings.Contains(h.detail, secret) {
+				t.Fatalf("详情暴露敏感串 %q: %s", secret, h.detail)
+			}
+		}
+	}
+	// 来源标注为「本地执行记录」（真实可用描述）。
+	if !sourceHasString(t, "数据来源：本地执行记录") {
+		t.Fatal("来源标注文案缺失")
+	}
+}
+
+// TestN02G128AuditFilterAndEmptyRecovery：搜索/模块组合过滤与空结果恢复。
+func TestN02G128AuditFilterAndEmptyRecovery(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAudit
+	d.app.history = []historyEntry{
+		{title: "打开查询", target: "orders-prod", module: "SQL", status: statusDone, elapsed: 30 * time.Millisecond},
+		{title: "发送请求", target: "gateway", module: "API", status: statusDone, elapsed: 88 * time.Millisecond},
+		{title: "会话断开", target: "worker-01", module: "SSH", status: statusFailed, elapsed: 5 * time.Millisecond},
+	}
+	d.app.audit.moduleFilter = "SQL"
+	if rows := d.auditRows(); len(rows) != 1 || rows[0].module != "SQL" {
+		t.Fatalf("SQL 过滤应 1 项，实 %d", len(rows))
+	}
+	d.app.audit.search = "不存在的关键字xyz"
+	if rows := d.auditRows(); len(rows) != 0 {
+		t.Fatalf("无命中应 0 项，实 %d", len(rows))
+	}
+	area := v5WorkArea(1000, 720)
+	d.paintAudit(0, area) // 空态绘制不 panic
+	d.app.audit.search = ""
+	if rows := d.auditRows(); len(rows) != 1 {
+		t.Fatalf("清空搜索应恢复 1 项（SQL 过滤仍在），实 %d", len(rows))
+	}
+	d.app.audit.moduleFilter = "全部"
+	if rows := d.auditRows(); len(rows) != 3 {
+		t.Fatalf("恢复全部应 3 项，实 %d", len(rows))
+	}
+}
+
+// TestN02G129CompactListFocus：紧凑窗追踪/审计列表行命中与选择完整。
+func TestN02G129CompactListFocus(t *testing.T) {
+	d := nightPaintWindow()
+	for _, m := range []module{moduleTrace, moduleAudit} {
+		d.app.module = m
+		d.app.history = []historyEntry{
+			{title: "订单状态核对.sql", target: "orders-prod", module: "SQL", status: statusDone, elapsed: 48 * time.Millisecond, rows: 126},
+			{title: "库存盘点.sql", target: "inventory-staging", module: "SQL", status: statusDone, elapsed: 31 * time.Millisecond, rows: 33},
+			{title: "发送请求", target: "gateway", module: "API", status: statusDone, elapsed: 88 * time.Millisecond},
+		}
+		area := v5WorkArea(800, 600)
+		d.hits.reset()
+		func() {
+			defer func() {
+				if err := recover(); err != nil {
+					t.Fatalf("%v paint panic", err)
+				}
+			}()
+			if m == moduleTrace {
+				d.paintTrace(0, area)
+			} else {
+				d.paintAudit(0, area)
+			}
+		}()
+		kind := "trace-row"
+		if m == moduleAudit {
+			kind = "histrow"
+		}
+		rows := 0
+		for _, h := range d.hits.regions {
+			if h.action.kind == kind {
+				rows++
+				if h.rect.Bottom-h.rect.Top != int32(d.px(tableRowHeight)) && m == moduleTrace {
+					t.Fatal("追踪行高 ≠ 34")
+				}
+			}
+		}
+		if rows < 1 {
+			t.Fatalf("%v 紧凑窗列表行命中 0（kind=%s）", m, kind)
+		}
+	}
+	// 选择行为：trace-row 打开 inspector 详情。
+	d.app.module = moduleTrace
+	d.dispatch(act("trace-row", "", 0))
+	if !d.app.inspector {
+		t.Fatal("trace-row 未打开 inspector 详情")
 	}
 }

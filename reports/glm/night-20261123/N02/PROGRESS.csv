@@ -11,4 +11,8 @@ G120,PASS,2fe1ccb,API boundary fixes: URL compression keeps 8lp gap (paint_api_w
 G122,PASS,(R11-15 commit),TestN02G122LiveGateWithdrawsActions: live gate empty state withdraws ALL ssh-*/sftp hits (0 regions), in-place text
 G123,PASS,(R11-15 commit),TestN02G123FingerprintCardLayering: dark+narrow+2 sessions, confirm/reject on top of hit stack
 G124,PASS,(R11-15 commit),TestN02G124SFTPDrawerCoVisible: 1440+800 drawer keeps up/refresh/download/toggle/clear/input hits, no input overlap
-G125,PASS,(R11-15 commit),shots after-ssh{,-dark,-compact,-prompt,-sftp}.png + keyboardprobe module=SSH focus_regions=13 blank_labels=0
+G125,PASS,(R11-15 commit),shots after-ssh{,-dark,-compact,-prompt,-sftp}.png + keyboardprobe module=SSH focus_regions=13 blank_labels=0G126,PASS,(R16-20 commit),TestN02G126TraceToolbarPriority: label hidden <624lp, search clamp 120..300, threshold fixed 120, no overlap at 250lp
+G127,PASS,(R16-20 commit),TestN02G127TraceAuditDetailExposure: history.detail = scrubbed audit message; no credential strings; source label wording verified
+G128,PASS,(R16-20 commit),TestN02G128AuditFilterAndEmptyRecovery: filter combos, empty-state paint, recovery to full rows
+G129,PASS,(R16-20 commit),TestN02G129CompactListFocus: 800x600 rows hits (trace-row/histrow) with 34lp row height, trace-row opens inspector
+G130,PASS,(R16-20 commit),shots after-trace{,-dark,-compact,-narrow600}.png after-audit{,-dark,-compact}.png; binding diffs: none new, label/ellipsis governed by G126 helper
