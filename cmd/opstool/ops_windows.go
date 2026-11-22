@@ -428,12 +428,38 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
 func (d *nativeWindow) startDownload(name string) {
-	if d.live != nil {
-		d.setToast("真实 SFTP 下载尚未启用")
-		return
-	}
 	sess := d.app.ssh.activeSession()
 	if sess == nil {
+		return
+	}
+	if d.sshLive != nil {
+		host := d.sshHostByID(sess.hostID)
+		if host == nil || sess.status != sshConnected {
+			d.setToast("请先连接主机再下载")
+			d.invalidate()
+			return
+		}
+		// D70：用户先经原生另存为选择目标并确认；取消不发起下载。
+		localPath := d.saveAnyFileDialog("下载文件 "+name, name)
+		if localPath == "" {
+			d.setToast("已取消下载")
+			d.invalidate()
+			return
+		}
+		remote := sess.sftpPath
+		if remote != "/" {
+			remote += "/"
+		}
+		remote += name
+		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
+		if _, err := d.sshLive.download(sess, host, remote, localPath); err != nil {
+			sess.sftpTrans.pending = false
+			sess.sftpTrans.err = sshErrText(err)
+			d.invalidate()
+			return
+		}
+		d.setToast("开始下载 " + name)
+		d.invalidate()
 		return
 	}
 	// D46：用户明确选择本地路径（另存为）；取消则不开始。

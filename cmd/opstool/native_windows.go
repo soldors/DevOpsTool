@@ -66,6 +66,9 @@ type nativeWindow struct {
 	autorunMode  string
 	ime          imeState // D52 IME 组合态
 	authProv     authProvider // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
+	sshLive      *sshLive     // D63 -live SSH/SFTP 桥
+	sshPendingToken map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
+	liveDataDir  string // -live 数据目录（SSH 主机持久化）
 
 	// 交互状态
 	focusIndex       int
@@ -119,6 +122,9 @@ func runNative(opts startOptions) error {
 			return err
 		}
 		defer d.live.close()
+		if d.sshLive != nil {
+			defer d.sshLive.close()
+		}
 		// D57：-live 下认证凭据提供者接 credentials.Store；随后把引用灌入 API 视图。
 		if d.live != nil && d.live.creds != nil {
 			d.authProv = d.live.creds

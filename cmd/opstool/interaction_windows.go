@@ -661,6 +661,9 @@ func (d *nativeWindow) dispatch(a action) {
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			sess.sftpOpen = !sess.sftpOpen
 			sess.sftpGen++
+			if sess.sftpOpen {
+				d.refreshSFTPDir(sess)
+			}
 		}
 		d.invalidate()
 	case "sftp-up":
@@ -671,11 +674,13 @@ func (d *nativeWindow) dispatch(a action) {
 				sess.sftpPath = "/"
 			}
 			sess.sftpGen++
+			d.refreshSFTPDir(sess)
 		}
 		d.invalidate()
 	case "sftp-refresh":
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			sess.sftpGen++
+			d.refreshSFTPDir(sess)
 		}
 		d.setToast("已刷新目录")
 		d.invalidate()
@@ -687,13 +692,23 @@ func (d *nativeWindow) dispatch(a action) {
 			}
 			sess.sftpPath = p + a.a
 			sess.sftpGen++
-			sess.sftpEntries = mockDirEntries(a.a)
+			if d.sshLive != nil {
+				d.refreshSFTPDir(sess)
+			} else {
+				sess.sftpEntries = mockDirEntries(a.a)
+			}
 		}
 		d.invalidate()
 	case "sftp-download":
 		d.startDownload(a.a)
 	case "sftp-cancel":
 		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil {
+			if d.sshLive != nil && sess.sftpTrans.name != "" {
+				// 真实任务：取消对应传输（通过映射）。
+				if tid, ok := d.sshLive.transferOfSession(sess.id); ok {
+					d.sshLive.cancelTransfer(tid)
+				}
+			}
 			sess.sftpTrans.err = "已取消"
 			sess.sftpTrans.pending = false
 		}
