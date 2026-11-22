@@ -53,3 +53,18 @@
 | D72 | 已通过 | SSH/SFTP 终态审计由基线 `audit.Service`（`RecordForSSH/SFTP`，Module=ssh/sftp，RefID=SSHID/TransferID）唯一记账；桌面仅经既有 `records`/history 呈现，秘密/命令/文件内容不入审计（复用 D47 语义）。 |
 | D73 | 已通过（实机窄屏待验） | 终端/抽屉按钮（断开/重连/清屏/打开文件）与 SFTP 操作键盘可达（keyboardprobe SSH 13 区域）；错误恢复：连接失败/凭据失败/目录失败均 toast 并可重试；浅深主题沿用 D55。 |
 | D74 | 已通过（回环） | `d63_ssh_live_windows_test.go` 组合测试：首次指纹、变更阻断、终端、目录、下载成功、下载内容一致；取消/主机缺失复现入口在文件头注释。真实主机实机待验。 |
+| D75 | 已通过 | `go test ./...` 全 PASS（cmd/opstool + 全部 internal/*，含 postgres/ssh/httpsvc/apicfg/credentials/audit/sshcfg）；坏配置/慢服务/新旧标签/历史重开由既有 `TestD3x`/`TestCodexPreflight*`/`TestD62*` 覆盖；默认 Demo 用 mockService 零联网（真实请求仅 -live + 用户动作）。 |
+| D76 | 已通过（真实 IME 待实机） | 输入路径统一（D52 `applyTextToFocus`/`applyBackspaceToFocus`），键盘焦点链 `-keyboardprobe` 6 模块 PASS（blank_labels=0）；中文渲染在多张截图可见。真实 IME 组合、屏幕阅读器播报按待实机。 |
+| D77 | 已通过 | `-paintprobe` RESULT=PASS：全窗重绘 20/双缓冲命中 21、空白移动 delta=0、GDI 句柄 45→44（无增长）、缩放/最小化恢复稳定；下载进度高频更新由 `TestD69...Download` 与 GLM `transfer_test.go`（TestProgressThrottled）覆盖，资源释放 `sshLive.close`/`Manager.Close` 收口。 |
+| D78 | 已通过（Win7 实机待验） | `GOARCH=386`/`amd64` 均 `go build ./...`=0、`go vet ./...`=0；双架构 exe 构建成功：386 SHA256 `C954E0F6…30ED09`、amd64 SHA256 `749B167D…039D38`；amd64 GDI 冒烟 PASS、D2D 冒烟 PASS。Win7 包需 `scripts/build.ps1 -Win7`+SDK（Codex 负责），实机待验。 |
+| D79 | 部分完成（实机待验） | 本机实测矩阵见 FINAL「验证矩阵」：Win11 内核(10.0.26300) amd64、150% DPI，逐项截图；Win7 SP1/Win10/100%/125%/150%真实系统/RDP 缺镜像，列待验场景与补测方式（禁用截图缩放替代）。 |
+| D80 | 已通过 | 产出 `FINAL.md`、`INTEGRATION.md`、`PROGRESS.md`（30 轮、命令、退出码、截图、Go 接线、待实机与裁决点）。最终 SHA 见提交。 |
+
+## 阶段小结 D51–D80
+
+- 输入/焦点/显示/长值（D51–D56）：可复跑验收样本、IME 组合路径、内联模态焦点收敛、DPI 上限与命中、字体图标对比、NULL/空串原值复制。
+- 受保护 API（D57–D62）：认证弹窗五态+遮蔽录入、凭据持久化与失败恢复、环境迁移接线、后台凭据解析发送（零出站门禁）、错误分类、保存/重开/发送/取消全流程。
+- 真实 SSH/SFTP（D63–D74）：主机资产校验与持久化、首次指纹确认/变更阻断、真实连接/断开/重连、终端输出安全与输入归属、SFTP 目录（中文）/下载（覆盖确认+内容一致）/取消、审计复用基线。
+- 跨系统候选（D75–D80）：全量回归、双架构编译与冒烟、重绘探针、验收表、交接报告。
+- 全量：`go build ./...`=0、`go vet ./...`=0、`go test ./...` 全 ok、GDI/D2D 冒烟 PASS、`-paintprobe`/`-keyboardprobe` PASS、386/amd64 双架构构建成功。
+- 待实机：Win7 SP1、Win10、100%/125% 真实 DPI、RDP/跨屏、真实 IME、真实 SSH/SFTP 主机、屏幕阅读器播报。
