@@ -15,6 +15,13 @@ import (
 
 const cardHSlack = 8 // 卡片底边距容忍（命中矩形 vs 网格边界的绘制余量）
 
+// nightResetSSH 清空 newSSHState 预置的演示会话（测试自建会话用）。
+func nightResetSSH(d *nativeWindow) {
+	d.app.ssh.sessions = nil
+	d.app.ssh.active = -1
+	d.app.ssh.nextID = 1
+}
+
 // nightPaintWindow 准备可 headless paint 的窗口（悬停态就绪）。
 func nightPaintWindow() *nativeWindow {
 	d := makeAnchorWindow()
