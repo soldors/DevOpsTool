@@ -11,9 +11,9 @@ package sshcfg
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -52,12 +52,19 @@ type Store struct {
 	replaceFile func(from, to string) error
 }
 
-// NormalizeHost 归一化主机键：无端口补 22。
+// NormalizeHost 归一化主机键（G33）：
+//   - IPv4/域名：host:port；IPv6（含冒号）：[host]:port，已带方括号先剥除；
+//   - 端口 <=0 补默认 22；同主机的 IPv4/IPv6/显式与默认端口产生一致键。
 func NormalizeHost(host string, port int) string {
+	h := strings.TrimSpace(host)
+	h = strings.TrimSuffix(strings.TrimPrefix(h, "["), "]")
 	if port <= 0 {
 		port = 22
 	}
-	return fmt.Sprintf("%s:%d", strings.TrimSpace(host), port)
+	if strings.Contains(h, ":") { // IPv6
+		return "[" + h + "]:" + strconv.Itoa(port)
+	}
+	return h + ":" + strconv.Itoa(port)
 }
 
 // Open 打开（或首次创建）信任存储。
