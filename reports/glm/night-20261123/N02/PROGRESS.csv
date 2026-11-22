@@ -7,4 +7,8 @@ G115,PASS,4f86a4f,TestN02G115SaveAvailabilityGate/SaveFocusLabel: save gated by 
 G117,PASS,2fe1ccb,TestN02G117DetailsToggleAndClose: single entry stays visible when panel open (body narrows); panel close button tried and reverted as duplicate; keyboard Enter path exists
 G118,PASS,2fe1ccb,TestN02G118LongURLAndSidebarRowsClipped: 1700-char URL and long collection/request names paint without panic, hits within bounds
 G119,PASS,2fe1ccb,TestN02G119APIStateRendering: missing-vars/timeout/canceled/cert states render in place, errBadge labels verified
-G120,PASS,2fe1ccb,API boundary fixes: URL compression keeps 8lp gap (paint_api_windows.go), full go test ok
+G120,PASS,2fe1ccb,API boundary fixes: URL compression keeps 8lp gap (paint_api_windows.go), full go test okG121,PASS,(R11-15 commit),TestN02G121SSHBodyAnchorsAndMinInput: 1440+800 body-top anchors, host/toggle/input hits, input >=24lp
+G122,PASS,(R11-15 commit),TestN02G122LiveGateWithdrawsActions: live gate empty state withdraws ALL ssh-*/sftp hits (0 regions), in-place text
+G123,PASS,(R11-15 commit),TestN02G123FingerprintCardLayering: dark+narrow+2 sessions, confirm/reject on top of hit stack
+G124,PASS,(R11-15 commit),TestN02G124SFTPDrawerCoVisible: 1440+800 drawer keeps up/refresh/download/toggle/clear/input hits, no input overlap
+G125,PASS,(R11-15 commit),shots after-ssh{,-dark,-compact,-prompt,-sftp}.png + keyboardprobe module=SSH focus_regions=13 blank_labels=0

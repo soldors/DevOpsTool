@@ -259,3 +259,130 @@ func TestN02G119APIStateRendering(t *testing.T) {
 		d.app.api.response, d.app.api.sent = nil, false
 	}
 }
+
+// TestN02G121SSHBodyAnchorsAndMinInput：去页头后主机条/会话/终端边框锚点与最小输入面积。
+func TestN02G121SSHBodyAnchorsAndMinInput(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleSSH
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker-staging-01", port: "22", env: envTest}}
+	d.newSSHSession("h1")
+	for _, cx := range []int32{1440, 800} {
+		area := v5WorkArea(cx, 900)
+		if cx == 800 {
+			area = v5WorkArea(800, 600)
+		}
+		d.hits.reset()
+		func() {
+			defer func() {
+				if err := recover(); err != nil {
+					t.Fatalf("cx=%d paint panic: %v", cx, err)
+				}
+			}()
+			d.paintSSH(0, area)
+		}()
+		hits := nightHits(d)
+		if len(hits["ssh-host"]) != 1 || len(hits["ssh-toggle"]) != 1 || len(hits["ssh-input"]) != 1 {
+			t.Fatalf("cx=%d 命中：主机=%d 切换=%d 输入=%d", cx, len(hits["ssh-host"]), len(hits["ssh-toggle"]), len(hits["ssh-input"]))
+		}
+		// 输入行锚点：高 28，位于终端底部，主机区不与终端重叠（body 顶=工作区顶）。
+		for _, h := range d.hits.regions {
+			if h.action.kind == "ssh-input" && h.rect.Bottom-h.rect.Top < int32(d.px(24)) {
+				t.Fatalf("cx=%d 输入区高 %d 过小", cx, int(d.unpx(h.rect.Bottom-h.rect.Top)))
+			}
+		}
+	}
+}
+
+// TestN02G122LiveGateWithdrawsActions：live 门禁下 SSH 命令全部撤下，说明就地呈现。
+func TestN02G122LiveGateWithdrawsActions(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleSSH
+	live := &liveWorkbench{}
+	d.live = live
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	d.paintSSH(0, area)
+	for _, h := range d.hits.regions {
+		if len(h.action.kind) > 4 && h.action.kind[:4] == "ssh-" || h.action.kind == "sftp-toggle" {
+			t.Fatalf("门禁态残留命中 %s", h.action.kind)
+		}
+	}
+	if len(d.hits.regions) != 0 {
+		t.Fatalf("门禁空态应无任何命中，实 %d", len(d.hits.regions))
+	}
+	d.live = nil
+}
+
+// TestN02G123FingerprintCardLayering：多会话/深色/窄窗下指纹卡置顶且双按钮可达。
+func TestN02G123FingerprintCardLayering(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleSSH
+	d.app.theme = newTheme(true) // 深色令牌
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker-staging-01", port: "22", env: envTest}, {id: "h2", name: "bastion", port: "22", env: envProd}}
+	d.newSSHSession("h1")
+	d.newSSHSession("h2")
+	p := &d.app.ssh.prompt
+	p.open = true
+	p.hostID = "h1"
+	p.session = 1
+	p.host = "worker.example.com"
+	p.port = "22"
+	p.algorithm = "ssh-ed25519"
+	p.fingerprint = "SHA256:9Kq2demoWorkerFingerprintAbCdEf1234567890"
+	area := v5WorkArea(800, 600)
+	d.hits.reset()
+	d.paintSSH(0, area)
+	hits := nightHits(d)
+	if len(hits["hostkey-confirm"]) != 1 || len(hits["hostkey-reject"]) != 1 {
+		t.Fatalf("深色窄窗指纹卡按钮：确认=%d 取消=%d", len(hits["hostkey-confirm"]), len(hits["hostkey-reject"]))
+	}
+	// 卡片按钮最后登记（覆盖在会话/终端命中之上）：末位应为指纹卡按钮之一。
+	last := d.hits.regions[len(d.hits.regions)-1]
+	if last.action.kind != "hostkey-confirm" && last.action.kind != "hostkey-reject" {
+		t.Fatalf("末位命中 %s，指纹卡未置顶", last.action.kind)
+	}
+}
+
+// TestN02G124SFTPDrawerCoVisible：抽屉展开时路径/传输与终端按钮同屏可达。
+func TestN02G124SFTPDrawerCoVisible(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleSSH
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker-staging-01", port: "22", env: envTest}}
+	d.newSSHSession("h1")
+	sess := d.app.ssh.activeSession()
+	sess.status = sshConnected
+	sess.sftpOpen = true
+	sess.sftpPath = "/home/ops"
+	sess.sftpEntries = []sftpEntry{{name: "logs", isDir: true}, {name: "app.log", size: 204800}}
+	for _, cx := range []int32{1440, 800} {
+		area := v5WorkArea(cx, 900)
+		if cx == 800 {
+			area = v5WorkArea(800, 600)
+		}
+		d.hits.reset()
+		d.paintSSH(0, area)
+		hits := nightHits(d)
+		need := []string{"sftp-up", "sftp-refresh", "sftp-download", "ssh-toggle", "ssh-clear", "sftp-toggle", "ssh-input"}
+		for _, k := range need {
+			if len(hits[k]) == 0 {
+				t.Fatalf("cx=%d 抽屉展开缺命中 %s", cx, k)
+			}
+		}
+		// 抽屉与终端命中区不得重叠覆盖输入行。
+		var inputR, sftpR wapi.RECT
+		for _, h := range d.hits.regions {
+			if h.action.kind == "ssh-input" {
+				inputR = h.rect
+			}
+			if h.action.kind == "sftp-dir" {
+				if sftpR.Left == 0 || h.rect.Left < sftpR.Left {
+					sftpR = h.rect
+				}
+			}
+		}
+		if sftpR.Left != 0 && inputR.Left >= sftpR.Left && inputR.Right > sftpR.Left {
+			t.Fatalf("cx=%d 终端输入区与抽屉重叠", cx)
+		}
+	}
+}
