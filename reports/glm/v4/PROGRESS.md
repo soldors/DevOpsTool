@@ -15,3 +15,4 @@
 | G86 | 通过 | `paint_api_windows.go`：drawCodeBlockScroll 改用 uiV4CodeLineH=24（13/24 字级），签名加 d；新增 `ui_v4_modules_api_code_windows_test.go`（滚动钳制/空文本） | `go test ./cmd/opstool/ -run TestG86`；`go test ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 编辑焦点/hits 未变 |
 | G87 | 通过 | `paint_api_windows.go`：响应子标签按文本宽度排布（与请求编辑区一致）；响应头改表格（Raised 表头、行分隔、遮蔽保留） | `go test ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 状态徽标/耗时排版已接近设计 |
 | G88 | 通过 | `paint_api_windows.go`：缺失变量=WarningBg 徽标+Danger 名称、已解析=Muted 预览（截断 60）、apiVarKeys 提取；新增 `ui_v4_modules_api_vars_windows_test.go` | `go test ./cmd/opstool/ -run TestG88`；`go vet ./cmd/opstool/` | 0 | 计时信息沿用 resp.elapsed 展示（G87） |
+| G89 | 通过 | `api_auth_windows.go`：凭据引用/Basic 用户名/秘密值三个字段增加上方标签（10/14 字级、Muted），秘密标签随 basic extra 对齐；错误、空引用与按钮区维持既有布局 | `go test -count=1 ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 无 |
