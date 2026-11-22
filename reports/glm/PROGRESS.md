@@ -33,3 +33,4 @@
 | G44 | 已通过 | `adapters/ssh/stress_test.go`（会话/传输/浏览三组压测）+ `reports/glm/g44-metrics.md`（测量记录与并发检测说明） | `go test ./internal/adapters/ssh/ -run TestStress -v` | 0；会话 20×2.9ms、传输 8×32MiB 快速取消 171ms、浏览 10×21ms，全部资源回落 | -race 需 CGO，已记录替代手段 |
 | G45 | 已通过（含 1 项回归修复） | `adapters/postgres`：RunQuery 对 ReadOnly 目标强制会话只读（回归修复）、权限探测补 rolreadonly、SessionInitSQL 提取；regress_test.go | `go test ./internal/adapters/postgres/`（回归：只读强制/TLS 矩阵/中文标识符/25006+42501 映射/权限推导） | 0 | 真实库实机项沿用 g05-postgres-live.md（-tags live） |
 | G46 | 已通过 | `core/exec/regress_test.go`：30 并发快速完成×取消竞争（每 ID 恰一终态）、取消后重试、超时释放槽位、关闭拒绝、审计幂等（audit 包既有用例复核） | `go test ./internal/core/exec/`；`go test ./internal/core/audit/ -run TestAuditCountMatchesExecution` | 0 | 无 |
+| G47 | 已通过 | `core/result/regress_test.go`（10,000×20 多轮顺序确定性、瞬态内存不驻留）+ `core/export/regress_test.go`（公式防护矩阵=,+,@,Tab、-5 保留、目标已存在取消保护、快照不可变） | `go test ./internal/core/result/`；`go test ./internal/core/export/` | 0 | RES-01/RES-02 桌面实测归 UI 线 |
