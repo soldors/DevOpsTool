@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -155,24 +154,26 @@ func TestD30StaleSendIDDropped(t *testing.T) {
 func TestD31AuditRecordOnce(t *testing.T) {
 	dir := t.TempDir()
 	store, err := audit.Open(filepath.Join(dir, "h.jsonl"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer store.Close()
 	svc := audit.NewService(store)
 	b := &apiLive{audit: svc}
-	d := &nativeWindow{dpi: 96, app: newAppState()}
-	d.live = &liveWorkbench{api: b}
-	frozen := apicfg.FrozenRequest{Method: apicfg.MethodGet, URL: "https://user:pass@host.example:8443/v1/x?token=abc"}
-	out := &apiResponse{code: 200, size: 42, elapsed: 30 * time.Millisecond}
+	frozen := apicfg.FrozenRequest{Method: apicfg.MethodGet, URL: "https://user:pass@host.example:8443/v1/private-value?token=abc"}
+	out := &httpsvc.Response{StatusCode: 200, BodyBytes: 42}
 	started := time.Now()
-	d.recordAPIAudit(7, frozen, out, "succeeded", started)
-	d.recordAPIAudit(7, frozen, out, "succeeded", started) // 幂等：不应重复
+	b.recordAPIRequest("request-7", frozen, out, nil, started)
+	b.recordAPIRequest("request-7", frozen, out, nil, started)
 	recs, _, err := store.ReadAll()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(recs) != 1 {
 		t.Fatalf("audit records = %d, want 1 (record-once)", len(recs))
 	}
 	rec := recs[0]
-	if strings.Contains(rec.Target, "pass") || strings.Contains(rec.Target, "token=abc") || strings.Contains(rec.Target, "user:") {
+	if rec.Target != "GET https://host.example:8443" {
 		t.Fatalf("audit target not sanitized: %q", rec.Target)
 	}
 	if rec.Module != audit.ModuleAPI || rec.Action != "http-request" {
@@ -180,23 +181,30 @@ func TestD31AuditRecordOnce(t *testing.T) {
 	}
 }
 
-
 // TestD33APIConfigPersistsAcrossReopen 校验 -live API 配置存盘后重开仍可恢复，且不含明文秘密。
 func TestD33APIConfigPersistsAcrossReopen(t *testing.T) {
 	dir := t.TempDir()
 	ev := core.NewDispatcher()
 	b1, err := openAPILive(dir, ev, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	b1.seedIfEmpty()
 	collections := b1.store.ListCollections()
-	if len(collections) == 0 { t.Fatal("seed produced no collections") }
+	if len(collections) == 0 {
+		t.Fatal("seed produced no collections")
+	}
 	reqs := b1.store.ListRequests(collections[0].ID)
-	if len(reqs) == 0 { t.Fatal("seed produced no requests") }
+	if len(reqs) == 0 {
+		t.Fatal("seed produced no requests")
+	}
 	b1.close()
 
 	// 重新打开同一目录。
 	b2, err := openAPILive(dir, ev, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer b2.close()
 	if len(b2.store.ListCollections()) != len(collections) {
 		t.Fatal("collections not restored after reopen")

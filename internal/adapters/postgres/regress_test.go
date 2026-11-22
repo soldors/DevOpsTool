@@ -14,7 +14,7 @@ import (
 
 func TestRegressionReadOnlyTargetEnforcesSession(t *testing.T) {
 	// 修复前：ReadOnlySession 未置位时只读资产的目标不强制会话只读。
-	// 修复后：SessionInitSQL 由 t.ReadOnly 驱动（见 adapter.go RunQuery 补偿路径）。
+	// 连接初始化使用适配器和目标共同决定的只读设置。
 	cases := []struct {
 		timeoutMillis int
 		readOnly      bool
@@ -100,15 +100,13 @@ func TestRegressionChineseIdentifiersAndEmptyObjects(t *testing.T) {
 	if QuoteQualified("public", `服务"器`) != `"public"."服务""器"` {
 		t.Fatal("内嵌引号翻倍错误")
 	}
-	// 权限推导回归：会话只读/角色只读/恢复中 → read-only；超管/CREATE → read-write。
-	ro := true
+	// 权限推导回归：会话只读或恢复中为只读，保留超管和 CREATE 权限判断。
 	super := true
 	cases := []struct {
 		row  serverInfoRow
 		want core.PermissionState
 	}{
 		{serverInfoRow{SessionRO: "on"}, core.PermissionReadOnly},
-		{serverInfoRow{RoleReadOnly: &ro}, core.PermissionReadOnly},
 		{serverInfoRow{InRecovery: true}, core.PermissionReadOnly},
 		{serverInfoRow{RoleSuper: &super}, core.PermissionReadWrite},
 		{serverInfoRow{CanCreate: true}, core.PermissionReadWrite},

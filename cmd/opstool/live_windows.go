@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 
 	"opstool/internal/adapters/postgres"
@@ -31,6 +32,7 @@ type liveWorkbench struct {
 	history     *audit.Store
 	records     *audit.Service
 	api         *apiLive
+	apiErr      error
 	onEvent     func(core.Event)
 	writes      sync.WaitGroup
 }
@@ -74,16 +76,11 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 	b.queries.RegisterRunner(core.DriverPostgres, pg)
 	apiBridge, apiErr := openAPILive(dir, events, b.records)
 	if apiErr != nil {
-		b.connections.Close()
-		b.catalog.Close()
-		b.queries.Close()
-		b.exports.Close()
-		cancel()
-		history.Close()
-		return nil, apiErr
+		b.apiErr = apiErr
+	} else {
+		apiBridge.seedIfEmpty()
+		b.api = apiBridge
 	}
-	apiBridge.seedIfEmpty()
-	b.api = apiBridge
 	b.unsubscribe = events.Subscribe(func(ev core.Event) {
 		if ev.Kind == core.EventRun && core.RunState(ev.State).Terminal() {
 			b.recordRun(ev)
@@ -123,19 +120,24 @@ func (d *nativeWindow) initLive(dir string) error {
 	d.reloadLiveAssets()
 	d.app.history = make([]historyEntry, 0, len(records))
 	for i := len(records) - 1; i >= 0; i-- {
-		rec := records[i]
-		d.app.history = append(d.app.history, historyEntry{
-			time: rec.FinishedAt.Local().Format("15:04:05"), title: rec.Action, target: rec.Target,
-			module: "SQL", status: runStatus(rec.State), elapsed: rec.Duration,
-			rows: int(rec.Counts["rows"]), detail: rec.Message,
-		})
+		d.app.history = append(d.app.history, auditHistoryEntry(records[i]))
 	}
 	d.app.sessions = []*session{{id: 1, name: "查询 1.sql", text: "SELECT 1;\n", view: defaultView()}}
 	d.app.active, d.app.nextID = 0, 2
 	if b.api != nil {
 		b.api.loadIntoUI(&d.app.api)
+	} else {
+		d.app.api = apiState{liveMode: true, method: "GET", unavailable: b.apiErr.Error(), activeColl: -1, activeReq: -1, activeEnv: -1}
 	}
 	return nil
+}
+
+func auditHistoryEntry(rec audit.Record) historyEntry {
+	return historyEntry{
+		time: rec.FinishedAt.Local().Format("15:04:05"), title: rec.Action, target: rec.Target,
+		module: strings.ToUpper(string(rec.Module)), status: runStatus(rec.State), elapsed: rec.Duration,
+		rows: int(rec.Counts["rows"]), detail: rec.Message,
+	}
 }
 
 func (d *nativeWindow) reloadLiveAssets() {

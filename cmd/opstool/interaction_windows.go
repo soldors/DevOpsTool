@@ -13,18 +13,18 @@ import (
 )
 
 const (
-	wmMouseWheel = 0x020A
-	wmKeyDown    = 0x0100
-	wmChar       = 0x0102
-	vkTabKey     = 0x09
-	vkEscape     = 0x1B
-	vkReturn     = 0x0D
-	vkUp         = 0x26
-	vkDown       = 0x28
-	vkLeft       = 0x25
-	vkRight      = 0x27
-	vkF5Key      = 0x74
-	vkBack       = 0x08
+	wmMouseWheel     = 0x020A
+	wmKeyDown        = 0x0100
+	wmChar           = 0x0102
+	vkTabKey         = 0x09
+	vkEscape         = 0x1B
+	vkReturn         = 0x0D
+	vkUp             = 0x26
+	vkDown           = 0x28
+	vkLeft           = 0x25
+	vkRight          = 0x27
+	vkF5Key          = 0x74
+	vkBack           = 0x08
 	wmCaptureChanged = 0x0215
 )
 
@@ -484,15 +484,30 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-auth":
 		d.cycleAPIAuth()
 	case "api-coll":
-		d.app.api.activeColl = a.n
-		d.app.api.activeReq = -1
+		api := &d.app.api
+		if a.n < 0 || a.n >= len(api.collections) || a.n == api.activeColl {
+			return
+		}
+		coll := api.collections[a.n]
+		if len(coll.reqs) > 0 {
+			d.selectAPIRequest(coll.id, coll.reqs[0].id)
+			return
+		}
+		api.rememberAPIDraft()
+		api.viewID++
+		api.response, api.sent = nil, false
+		api.activeColl, api.activeReq = a.n, -1
+		api.method, api.url, api.body, api.authStyle, api.credRef = "GET", "", "", "none", ""
+		api.headers, api.editField = nil, ""
 		d.invalidate()
 	case "api-req":
 		d.selectAPIRequest(a.a, a.b)
 	case "api-coll-new":
-		d.setToast("新建集合（Demo 内存态；-live 持久化）")
+		d.addAPICollection()
 	case "api-req-new":
-		d.setToast("新建请求（Demo 内存态；-live 持久化）")
+		d.addAPIRequest()
+	case "api-req-save":
+		d.saveAPIRequest()
 	case "ssh-toggle":
 		d.toggleSSHSession()
 	case "ssh-reconnect":

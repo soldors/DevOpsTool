@@ -390,4 +390,3 @@ func TestD48IconScaling(t *testing.T) {
 		gDPI = old
 	}
 }
-

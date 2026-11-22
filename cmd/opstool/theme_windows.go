@@ -143,10 +143,10 @@ var (
 // 字体栈：中文优先雅黑，缺失时走系统回退。
 var (
 	// UI 栈：含简中标签优先雅黑；Segoe UI 作为英文/品牌与雅黑缺失时的回退。
-	fontStackUI   = []string{"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"}
+	fontStackUI = []string{"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"}
 	// 品牌/纯英文栈：优先 Segoe UI。
 	fontStackBrand = []string{"Segoe UI", "Microsoft YaHei UI"}
-	fontStackMono = []string{"Consolas", "Courier New"}
+	fontStackMono  = []string{"Consolas", "Courier New"}
 )
 
 // themeState 保存当前生效的主题，绘制代码从 d.theme 取色。
@@ -175,6 +175,7 @@ type nativePainter struct {
 	table, tableHead, status, code, metric  uintptr
 	brand                                   uintptr
 	brush, pen                              uintptr
+	iconPens                                map[iconPenKey]uintptr
 	theme                                   themeState
 }
 
@@ -182,7 +183,7 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
 	pen, _, _ := getStockObject.Call(19)   // DC_PEN
 	return nativePainter{
-		brush: brush, pen: pen, theme: theme,
+		brush: brush, pen: pen, theme: theme, iconPens: make(map[iconPenKey]uintptr),
 		text:       makeNativeFont(14, 400, dpi),
 		title:      makeNativeFont(17, 600, dpi),
 		small:      makeNativeFont(13, 400, dpi),
@@ -210,6 +211,9 @@ func (p *nativePainter) rebuildFonts(dpi int32) {
 }
 
 func (p nativePainter) release() {
+	for _, pen := range p.iconPens {
+		deleteObject.Call(pen)
+	}
 	for _, font := range [...]uintptr{
 		p.text, p.title, p.small, p.strong,
 		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,

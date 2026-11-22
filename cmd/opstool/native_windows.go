@@ -22,13 +22,13 @@ import (
 )
 
 const (
-	nativeClass = "OpsToolWorkbench"
-	wmCommand   = 0x0111
-	wmProbe     = 0x8001 // WM_APP + 1（保留自检路径）
-	wmProbeDone = 0x8002
-	wmUserEvent = 0x8003 // 模拟服务事件回投
-	titleHeight = 48     // 自绘标题栏高度；顶栏 52 逻辑像素在下方 work area
-	postCount   = 3000
+	nativeClass  = "OpsToolWorkbench"
+	wmCommand    = 0x0111
+	wmProbe      = 0x8001 // WM_APP + 1（保留自检路径）
+	wmProbeDone  = 0x8002
+	wmUserEvent  = 0x8003 // 模拟服务事件回投
+	titleHeight  = 48     // 自绘标题栏高度；顶栏 52 逻辑像素在下方 work area
+	postCount    = 3000
 	wmDpiChanged = 0x02E0 // WM_DPICHANGED
 )
 
@@ -65,16 +65,16 @@ type nativeWindow struct {
 	autorunMode  string
 
 	// 交互状态
-	focusIndex  int
-	keyboardFocus bool // 键盘导航中（显示焦点环）；鼠标点击后清除
-	mouseDown   bool
-	dragSplit   bool
+	focusIndex       int
+	keyboardFocus    bool // 键盘导航中（显示焦点环）；鼠标点击后清除
+	mouseDown        bool
+	dragSplit        bool
 	splitterCaptured bool
-	dragStartY  int32
-	dragStartR  float64
-	dragScroll  int32
-	pendingEdit int
-	toastTicks  int
+	dragStartY       int32
+	dragStartR       float64
+	dragScroll       int32
+	pendingEdit      int
+	toastTicks       int
 
 	// 自检（保留 Demo 路径）
 	started      time.Time
@@ -135,7 +135,7 @@ func runNative(opts startOptions) error {
 	dumpFontResolutions()
 	d.mock = newMockService()
 	d.mock.emitToUI = d.postToUI
-	defer d.painter.release()
+	defer func() { d.painter.release() }()
 	defer d.windowBuffer.release()
 	defer d.popupBuffer.release()
 	nativeUI = d

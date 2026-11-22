@@ -156,8 +156,8 @@ func TestRemoteCloseSingleTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	gen := sess.Generation
-	// 远端断开：直接关闭底层连接。
-	sess.conn.Close()
+	// 由测试服务端主动关闭连接，验证客户端收到真实的远端断开。
+	srv.CloseConns()
 	deadline := time.Now().Add(3 * time.Second)
 	closedCount := 0
 	for time.Now().Before(deadline) {
@@ -177,6 +177,10 @@ func TestRemoteCloseSingleTerminal(t *testing.T) {
 	}
 	if m.Count() != 0 {
 		t.Fatalf("管理器应清理: %d", m.Count())
+	}
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && srv.ActiveSessions() != 0 {
+		time.Sleep(10 * time.Millisecond)
 	}
 	if srv.ActiveSessions() != 0 {
 		t.Fatalf("服务端会话应释放: %d", srv.ActiveSessions())

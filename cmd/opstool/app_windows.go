@@ -390,41 +390,44 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
-	method string
-	url    string
-	tab    int // 0 参数, 1 请求头, 2 请求体
-	body   string
-	region string
-	token  string
-	sent   bool
-	pending bool
+	method   string
+	url      string
+	tab      int // 0 参数, 1 请求头, 2 请求体
+	body     string
+	region   string
+	token    string
+	sent     bool
+	pending  bool
 	response *apiResponse
-	reqID  int
-	draft  string
+	reqID    int
+	draft    string
 
 	// D27+ 集合/环境/请求结构（原型三分栏）
-	collections   []apiCollection
-	environments  []apiEnvironment
-	activeColl    int // collections 索引
-	activeReq     int // 当前集合内 requests 索引
-	activeEnv     int // environments 索引
-	headers       []apiHeader
-	editField     string // 当前编辑字段：url/body/header-key-N/header-val-N
-	editHeader    int
-	liveMode      bool   // -live：接 apicfg/httpsvc
-	activeSendID  int    // 本地发送标识（与后端 RequestID 映射）
+	collections    []apiCollection
+	environments   []apiEnvironment
+	activeColl     int // collections 索引
+	activeReq      int // 当前集合内 requests 索引
+	activeEnv      int // environments 索引
+	headers        []apiHeader
+	editField      string // 当前编辑字段：url/body/header-key-N/header-val-N
+	editHeader     int
+	liveMode       bool   // -live：接 apicfg/httpsvc
+	activeSendID   int    // 本地发送标识（与后端 RequestID 映射）
+	viewID         uint64 // 切换草稿时使当前发送的响应失效
+	sendViewID     uint64
+	unavailable    string
 	selectedHeader int
 	// 响应分页/滚动
 	respScroll int
-	respTab    int // 0 正文 1 响应头
+	respTab    int    // 0 正文 1 响应头
 	authStyle  string // none/bearer/basic/apikey
 	credRef    string
 }
 
 type apiCollection struct {
-	id    string
-	name  string
-	reqs  []apiRequestSpec
+	id   string
+	name string
+	reqs []apiRequestSpec
 }
 
 type apiRequestSpec struct {
@@ -530,34 +533,34 @@ type sshLine struct {
 
 // sshHost 是主机清单项（D39/D40）。
 type sshHost struct {
-	id       string
-	name     string
-	host     string
-	port     string
-	user     string
-	credRef  string
-	env      environment
-	live     bool // -live 真实主机（需信任/门禁）
+	id      string
+	name    string
+	host    string
+	port    string
+	user    string
+	credRef string
+	env     environment
+	live    bool // -live 真实主机（需信任/门禁）
 }
 
 // sshSession 是一个独立终端会话（D39/D42）。
 type sshSession struct {
-	id        int
-	hostID    string
-	title     string
-	status    sshSessionStatus
-	lines     []sshLine
-	input     string
-	scroll    int
-	gen       int // 重连代次
-	sshID     string // 后端 SSHID（-live）
+	id         int
+	hostID     string
+	title      string
+	status     sshSessionStatus
+	lines      []sshLine
+	input      string
+	scroll     int
+	gen        int    // 重连代次
+	sshID      string // 后端 SSHID（-live）
 	cols, rows int
 	// SFTP 抽屉（每会话独立）
-	sftpOpen bool
-	sftpPath string
+	sftpOpen    bool
+	sftpPath    string
 	sftpEntries []sftpEntry
-	sftpTrans *sftpTransfer
-	sftpGen  int
+	sftpTrans   *sftpTransfer
+	sftpGen     int
 }
 
 type sshSessionStatus int
@@ -600,25 +603,25 @@ type hostKeyPrompt struct {
 }
 
 type sshState struct {
-	hosts     []sshHost
-	sessions  []*sshSession
-	active    int
-	nextID    int
-	hostForm  sshHostForm // 新建/编辑主机表单
-	prompt    hostKeyPrompt
-	liveMode  bool
+	hosts    []sshHost
+	sessions []*sshSession
+	active   int
+	nextID   int
+	hostForm sshHostForm // 新建/编辑主机表单
+	prompt   hostKeyPrompt
+	liveMode bool
 }
 
 // sshHostForm 是主机表单（D40）。
 type sshHostForm struct {
-	open     bool
-	name     string
-	host     string
-	port     string
-	user     string
-	credRef  string
-	editing  string // 编辑字段名
-	err      string
+	open    bool
+	name    string
+	host    string
+	port    string
+	user    string
+	credRef string
+	editing string // 编辑字段名
+	err     string
 }
 
 // backward-compat accessors used by legacy paint paths.
@@ -630,10 +633,10 @@ type sftpEntry struct {
 }
 
 type sftpTransfer struct {
-	name     string
-	progress float64
-	pending  bool
-	err      string
+	name      string
+	progress  float64
+	pending   bool
+	err       string
 	localPath string
 }
 

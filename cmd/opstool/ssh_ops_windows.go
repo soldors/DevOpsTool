@@ -10,9 +10,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	"opstool/internal/core"
-	"opstool/internal/core/audit"
 )
 
 // sshService 是 UI 侧 SSH 会话边界。
@@ -75,11 +72,9 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 	if host == nil {
 		return
 	}
-	if d.app.ssh.liveMode {
-		// 真实连接门禁：未通过信任/联调前明确提示。
-		if host.live {
-			d.setToast("真实 SSH 连接需信任校验与 G33–G42 联调门禁；当前仅模拟会话")
-		}
+	if d.live != nil {
+		d.setToast("真实 SSH 连接尚未启用")
+		return
 	}
 	// 首发连接：进入等待确认（模拟首次指纹）。
 	if sess.gen <= 1 && sess.status != sshConnected {
@@ -93,7 +88,7 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 		return
 	}
 	sess.status = sshConnecting
-	sess.lines = append(sess.lines, sshLine{"正在连接 "+host.host+":"+host.port+" …", "muted"})
+	sess.lines = append(sess.lines, sshLine{"正在连接 " + host.host + ":" + host.port + " …", "muted"})
 	d.invalidate()
 	d.completeMockConnect(sess, host)
 }
@@ -110,7 +105,6 @@ func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 			}
 			cur.status = sshConnected
 			cur.lines = append(cur.lines, sshLine{fmt.Sprintf("已连接 %s@%s:%s（%s）。", host.user, host.host, host.port, sshAlg(host)), "good"})
-			d.recordSSHAudit(host, "succeeded", 0)
 			d.invalidate()
 		})
 	}()
@@ -128,6 +122,10 @@ func (d *nativeWindow) disconnectSSH(sess *sshSession) {
 
 // reconnectSSH 重连（同会话，代次+1）。
 func (d *nativeWindow) reconnectSSH() {
+	if d.live != nil {
+		d.setToast("真实 SSH 连接尚未启用")
+		return
+	}
 	sess := d.app.ssh.activeSession()
 	if sess == nil {
 		return
@@ -179,7 +177,7 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 	s.nextID++
 	sess := &sshSession{
 		id: id, hostID: hostID, title: hostID, status: sshDisconnected, gen: 1,
-		cols: 80, rows: 24, sftpPath: "/home/"+sshUser(hostID),
+		cols: 80, rows: 24, sftpPath: "/home/" + sshUser(hostID),
 		lines: []sshLine{{"新会话：" + hostID, "quiet"}},
 	}
 	s.sessions = append(s.sessions, sess)
@@ -369,50 +367,3 @@ func (d *nativeWindow) presetSSHState(kind string) {
 		}
 	}
 }
-
-// recordSFTPAudit 记录一条脱敏 SFTP 审计（D47）：目标摘要、字节、耗时、终态，
-// 不含文件内容。
-func (d *nativeWindow) recordSFTPAudit(name, localPath string, bytes int64, elapsed time.Duration, state string) {
-	if d.live == nil || d.live.records == nil {
-		return
-	}
-	sess := d.app.ssh.activeSession()
-	target := "sftp"
-	if sess != nil {
-		if host := d.sshHostByID(sess.hostID); host != nil {
-			target = audit.DescribeTarget(host.user, host.host, atoiSafe(host.port), "")
-		}
-	}
-	rec := audit.Record{
-		ID: core.NewID("audit"), Module: audit.ModuleSFTP, Action: "sftp-download",
-		RefID: "sftp-" + name, Target: target, Source: audit.SourceLocal, State: state,
-		StartedAt: time.Now().Add(-elapsed), FinishedAt: time.Now(), Duration: elapsed,
-		Counts: map[string]int64{"bytes": bytes},
-	}
-	_, _ = d.live.records.RecordOnce(rec)
-}
-
-// recordSSHAudit 记录一条脱敏 SSH 会话审计（D47）：不含命令输入与终端输出。
-func (d *nativeWindow) recordSSHAudit(host *sshHost, state string, elapsed time.Duration) {
-	if d.live == nil || d.live.records == nil || host == nil {
-		return
-	}
-	rec := audit.Record{
-		ID: core.NewID("audit"), Module: audit.ModuleSSH, Action: "ssh-session",
-		RefID: "ssh-" + host.id + "-" + core.NewID("x"), Target: audit.DescribeTarget(host.user, host.host, atoiSafe(host.port), ""),
-		Source: audit.SourceLocal, State: state, StartedAt: time.Now().Add(-elapsed), FinishedAt: time.Now(), Duration: elapsed,
-	}
-	_, _ = d.live.records.RecordOnce(rec)
-}
-
-func atoiSafe(s string) int {
-	n := 0
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			break
-		}
-		n = n*10 + int(c-'0')
-	}
-	return n
-}
-

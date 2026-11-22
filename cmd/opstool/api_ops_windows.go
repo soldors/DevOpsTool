@@ -8,9 +8,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
+
+	"opstool/internal/core"
+	"opstool/internal/core/apicfg"
 )
 
 // varRefPattern 匹配 {{key}} 变量引用。
@@ -18,13 +22,13 @@ var varRefPattern = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
 
 // apiSendSnapshot 是一次发送冻结的请求（不随草稿变化）。
 type apiSendSnapshot struct {
-	sendID int
-	method string
-	url    string
+	sendID  int
+	method  string
+	url     string
 	headers []apiHeader
-	body   string
-	envID  string
-	auth   string
+	body    string
+	envID   string
+	auth    string
 	credRef string
 }
 
@@ -39,6 +43,26 @@ func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
 		sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
 		envID: envID, auth: a.authStyle, credRef: a.credRef,
 	}
+}
+
+func (s apiSendSnapshot) request() apicfg.Request {
+	req := apicfg.Request{Method: apicfg.RequestMethod(s.method), URL: s.url, Body: s.body,
+		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef)}
+	for _, h := range s.headers {
+		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})
+	}
+	return req
+}
+
+func isProtectedAPIHeader(h apiHeader) bool {
+	if h.secret {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(h.key)) {
+	case "authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key":
+		return true
+	}
+	return false
 }
 
 // apiAppendAPI 把字符追加到当前编辑字段（url/body/header）。
@@ -98,22 +122,102 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 		if a.collections[ci].id != collID {
 			continue
 		}
-		a.activeColl = ci
 		for ri := range a.collections[ci].reqs {
 			if a.collections[ci].reqs[ri].id == reqID {
+				if ci == a.activeColl && ri == a.activeReq {
+					return
+				}
+				a.rememberAPIDraft()
+				a.activeColl = ci
 				a.activeReq = ri
 				spec := a.collections[ci].reqs[ri]
 				a.method = spec.method
 				a.url = spec.url
 				a.body = spec.body
 				a.headers = append([]apiHeader(nil), spec.headers...)
+				a.authStyle, a.credRef = spec.auth, spec.credRef
 				a.editField = ""
 				a.respTab = 0
+				a.viewID++
+				a.response, a.sent = nil, false
+				a.respScroll = 0
 				d.invalidate()
 				return
 			}
 		}
 	}
+}
+
+func (a *apiState) rememberAPIDraft() {
+	if spec := a.activeRequestSpec(); spec != nil {
+		spec.method, spec.url, spec.body = a.method, a.url, a.body
+		spec.headers = append([]apiHeader(nil), a.headers...)
+		spec.auth, spec.credRef = a.authStyle, a.credRef
+	}
+}
+
+func (d *nativeWindow) addAPICollection() {
+	a := &d.app.api
+	if a.unavailable != "" {
+		d.setToast(a.unavailable)
+		return
+	}
+	coll := apiCollection{id: core.NewID("apicoll"), name: fmt.Sprintf("集合 %d", len(a.collections)+1)}
+	if d.live != nil && a.liveMode {
+		if err := d.live.api.store.SaveCollection(apicfg.Collection{ID: coll.id, Name: coll.name}); err != nil {
+			d.setToast(err.Error())
+			return
+		}
+	}
+	a.rememberAPIDraft()
+	a.collections = append(a.collections, coll)
+	a.activeColl, a.activeReq = len(a.collections)-1, -1
+	d.addAPIRequest()
+}
+
+func (d *nativeWindow) addAPIRequest() {
+	a := &d.app.api
+	if a.activeColl < 0 || a.activeColl >= len(a.collections) {
+		d.setToast("请先新建或选择集合")
+		return
+	}
+	coll := &a.collections[a.activeColl]
+	req := apiRequestSpec{id: core.NewID("apireq"), name: fmt.Sprintf("请求 %d", len(coll.reqs)+1), method: "GET", auth: "none"}
+	coll.reqs = append(coll.reqs, req)
+	d.selectAPIRequest(coll.id, req.id)
+	a.editField = "url"
+}
+
+func (d *nativeWindow) saveAPIRequest() {
+	a := &d.app.api
+	spec := a.activeRequestSpec()
+	if spec == nil || a.unavailable != "" {
+		return
+	}
+	snap := a.snapshotAPIRequest()
+	req := snap.request()
+	req.ID, req.Name = spec.id, spec.name
+	req.CollectionID = a.collections[a.activeColl].id
+	for _, h := range snap.headers {
+		if isProtectedAPIHeader(h) {
+			d.setToast("敏感请求头请使用受保护凭据配置")
+			return
+		}
+	}
+	if u, err := url.Parse(req.URL); err == nil && u.User != nil {
+		d.setToast("地址不能包含用户名或密码")
+		return
+	}
+	if d.live != nil && a.liveMode {
+		if err := d.live.api.store.SaveRequest(req); err != nil {
+			d.setToast(err.Error())
+			return
+		}
+		d.setToast("请求已保存")
+	} else {
+		d.setToast("已保存到本次演示会话")
+	}
+	a.rememberAPIDraft()
 }
 
 // cancelAPI 取消进行中的请求（按本地 sendID 映射）。
@@ -128,6 +232,11 @@ func (d *nativeWindow) cancelAPI() {
 	}
 	d.mock.CancelAPI(a.activeSendID)
 	a.pending = false
+	a.activeSendID = 0
+	if a.sendViewID != a.viewID {
+		d.invalidate()
+		return
+	}
 	a.sent = true
 	if a.response == nil {
 		a.response = &apiResponse{}
@@ -145,10 +254,15 @@ func (d *nativeWindow) sendAPI() {
 	if a.pending {
 		return
 	}
+	if a.unavailable != "" {
+		d.setToast(a.unavailable)
+		return
+	}
 	snap := a.snapshotAPIRequest()
 	a.reqID++
 	sendID := a.reqID
 	a.activeSendID = sendID
+	a.sendViewID = a.viewID
 	a.pending = true
 	a.sent = false
 	if a.response == nil || a.response.reqID != sendID {
@@ -184,9 +298,12 @@ func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 		a.pending = true
 	case apiEvtDone:
 		a.pending = false
-		a.sent = true
-		a.response = e.resp
-		a.response.reqID = sendID
+		a.activeSendID = 0
+		if a.sendViewID == a.viewID && e.resp != nil {
+			a.sent = true
+			a.response = e.resp
+			a.response.reqID = sendID
+		}
 	}
 	if d.app.module == moduleAPI {
 		d.invalidate()

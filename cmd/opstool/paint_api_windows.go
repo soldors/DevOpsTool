@@ -37,9 +37,15 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	api := &d.app.api
 	title := "订单服务 · 健康检查"
 	sub := "REST API · /v1/orders/health"
+	if api.liveMode {
+		title, sub = "API 调试", ""
+	}
 	if spec := api.activeRequestSpec(); spec != nil {
 		title = spec.name
 		sub = "REST API · " + spec.url
+	}
+	if api.unavailable != "" {
+		sub = api.unavailable
 	}
 	// 顶部上下文（复用 moduleContext 的绘制风格但保留 API 的详情按钮）
 	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(64))
@@ -52,10 +58,16 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	if env != nil {
 		envName = env.name
 	}
-	envR := box(ctxR.Right-px(300), r.Top+px(16), px(120), px(28))
+	envR := box(ctxR.Right-px(315), r.Top+px(16), px(120), px(28))
 	drawSelect(dc, p, c, envR, "环境："+envName, api.pending, d.hoverIn(envR))
 	d.hits.addFocus(envR, act("api-env", "", 0), "环境")
 	insp := box(ctxR.Right-px(108), r.Top+px(16), px(88), px(28))
+	save := box(insp.Left-px(78), insp.Top, px(70), px(28))
+	canSave := api.activeRequestSpec() != nil && api.unavailable == ""
+	drawSecondaryButton(dc, p, c, save, "保存", canSave, d.hoverIn(save))
+	if canSave {
+		d.hits.addFocus(save, act("api-req-save", "", 0), "保存请求")
+	}
 	drawSecondaryButton(dc, p, c, insp, "查看详情", true, d.hoverIn(insp))
 	d.hits.addFocus(insp, act("inspector", "", 0), "查看详情")
 	p.hLine(dc, r.Left, r.Top+px(64)-1, r.Right-r.Left, c.Border)
@@ -164,13 +176,16 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	if api.pending {
 		sendLabel = "发送中…"
 	}
+	disabled := api.pending || api.unavailable != ""
 	bg := c.Primary
-	if api.pending {
+	if disabled {
 		bg = c.DisabledBg
 	}
 	p.roundRect(dc, sendR, px(radiusControl), bg)
-	p.textCenter(dc, sendR, p.bodyStrong, cond(api.pending, c.DisabledText, c.PrimaryText), sendLabel)
-	d.hits.addFocus(sendR, act("api-send", "", 0), "发送请求")
+	p.textCenter(dc, sendR, p.bodyStrong, cond(disabled, c.DisabledText, c.PrimaryText), sendLabel)
+	if !disabled {
+		d.hits.addFocus(sendR, act("api-send", "", 0), "发送请求")
+	}
 
 	// 子标签：参数 / 请求头 / 请求体
 	ty := r.Top + px(52)
@@ -260,7 +275,7 @@ func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
 			}
 			p.roundFrame(dc, cell.rect, 0, border, 1)
 			shown := cell.val
-			if cell.field == "hval" && h.secret {
+			if cell.field == "hval" && isProtectedAPIHeader(h) {
 				shown = maskedValue(shown)
 			}
 			p.textLeft(dc, inset(cell.rect, px(8), 0), p.code, c.Text, shown)

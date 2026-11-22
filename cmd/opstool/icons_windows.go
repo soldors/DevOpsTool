@@ -19,6 +19,11 @@ type iconScale struct {
 	dpi  int32
 }
 
+type iconPenKey struct {
+	width int32
+	color uint32
+}
+
 func newIcon(p nativePainter, r wapi.RECT) iconScale {
 	// 取矩形较短边为正方形边长，居中。
 	w := r.Right - r.Left
@@ -47,9 +52,27 @@ func (i iconScale) pen() int32 {
 	return w
 }
 
-// stroke 画缩放后的线段（使用 nativePainter.stroke，但线宽由几何近似——GDI 单像素；多段叠加表现粗细）。
+// line scales both the coordinates and the stroke using the same icon grid.
 func (i iconScale) line(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {
-	p.stroke(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color)
+	width := i.pen()
+	if width == 1 || p.iconPens == nil {
+		p.stroke(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color)
+		return
+	}
+	key := iconPenKey{width, color}
+	pen := p.iconPens[key]
+	if pen == 0 {
+		pen, _, _ = gdiCreatePen.Call(0, uintptr(width), colorRef(color))
+		if pen == 0 {
+			p.stroke(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color)
+			return
+		}
+		p.iconPens[key] = pen
+	}
+	prev, _, _ := selectObject.Call(dc, pen)
+	moveTo.Call(dc, uintptr(i.x(x1)), uintptr(i.y(y1)), 0)
+	lineTo.Call(dc, uintptr(i.x(x2)), uintptr(i.y(y2)))
+	selectObject.Call(dc, prev)
 }
 
 // rect 画缩放后的矩形边框（网格坐标）。

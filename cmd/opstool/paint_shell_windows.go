@@ -87,7 +87,9 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	if d.hoverIn(settings) {
 		p.roundRect(dc, settings, px(radiusControl), c.Hover)
 	}
-	drawGearGlyph(dc, p, settings, c.Muted)
+	gearSize := px(iconDefault)
+	gear := box((settings.Left+settings.Right-gearSize)/2, (settings.Top+settings.Bottom-gearSize)/2, gearSize, gearSize)
+	drawGearGlyph(dc, p, gear, c.Muted)
 	d.hits.addFocus(settings, act("settings", "", 0), "设置")
 	// 快速查找
 	p.roundRect(dc, find, px(radiusControl), c.Raised)

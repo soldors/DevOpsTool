@@ -16,6 +16,14 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	px := d.px
 	// 顶部上下文
 	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(64))
+	if d.live != nil {
+		p, c := d.painter, d.painter.col()
+		d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
+		body := box(r.Left, ctxR.Bottom, r.Right-r.Left, r.Bottom-ctxR.Bottom)
+		p.fillRect(dc, body, c.Panel)
+		drawEmptyState(dc, p, c, body, "真实 SSH/SFTP 尚未启用", "演示模式可试用主机确认、终端及传输界面。")
+		return
+	}
 	d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
 	body := box(r.Left, r.Top+px(64), r.Right-r.Left, r.Bottom-r.Top-px(64))
 

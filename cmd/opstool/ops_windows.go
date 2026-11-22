@@ -428,42 +428,39 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
 func (d *nativeWindow) startDownload(name string) {
+	if d.live != nil {
+		d.setToast("真实 SFTP 下载尚未启用")
+		return
+	}
 	sess := d.app.ssh.activeSession()
 	if sess == nil {
 		return
 	}
 	// D46：用户明确选择本地路径（另存为）；取消则不开始。
-	localPath := d.saveAnyFileDialog("下载文件 " + name, name)
+	localPath := d.saveAnyFileDialog("下载文件 "+name, name)
 	if localPath == "" {
 		d.setToast("已取消下载")
 		d.invalidate()
 		return
 	}
-	sess.sftpGen++
-	gen := sess.sftpGen
-	sess.sftpTrans = &sftpTransfer{name: name, progress: 0, pending: true, localPath: localPath}
-	name0 := name
-	started := time.Now()
+	transfer := &sftpTransfer{name: name, pending: true, localPath: localPath}
+	sess.sftpTrans = transfer
+	sessionID := sess.id
 	go func() {
 		for i := 1; i <= 10; i++ {
 			time.Sleep(80 * time.Millisecond)
 			done := i == 10
 			d.postToUI(func() {
-				cur := d.app.ssh.activeSession()
-				if cur == nil || cur.sftpGen != gen {
-					return // 旧代次丢弃
+				cur := d.sshSessionByID(sessionID)
+				if cur == nil || cur.sftpTrans != transfer || !transfer.pending {
+					return
 				}
-				if t := cur.sftpTrans; t != nil && t.name == name0 && t.pending {
-					t.progress = float64(i) / 10
-					if done {
-						// 写入占位文件（Demo 无真实字节）；真实下载在 -live 走 TransferManager。
-						_ = os.WriteFile(localPath, []byte("OpsTool 模拟下载占位："+name+"\n"), 0o600)
-						t.pending = false
-						d.setToast("已下载 "+name+" 到 "+localPath)
-						d.recordSFTPAudit(name, localPath, 0, time.Since(started), "succeeded")
-					}
-					d.invalidate()
+				transfer.progress = float64(i) / 10
+				if done {
+					transfer.pending = false
+					d.setToast("模拟下载完成，未写入文件")
 				}
+				d.invalidate()
 			})
 		}
 	}()
@@ -484,7 +481,7 @@ func (d *nativeWindow) cycleTraceThreshold() {
 }
 
 func (d *nativeWindow) cycleAuditModule() {
-	vals := []string{"全部", "SQL", "API", "SSH"}
+	vals := []string{"全部", "SQL", "API", "SSH", "SFTP"}
 	cur := 0
 	for i, v := range vals {
 		if v == d.app.audit.moduleFilter {
