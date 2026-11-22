@@ -1,30 +1,30 @@
-Round,Status,Commit,EvidenceG171,PASS,(R1-5 commit),TestN06G171FocusChainInventory: per-page min focus chain, no blank labels; audit rows use shared paint_grid add (not focusable) -> G199 archive
-G172,PASS,(R1-5 commit),TestN06G172SidebarKeyboardNav: coll rows focusable, Enter channel coll-toggle/req dispatch works
-G173,PASS,(R1-5 commit),TestN06G173RequestRowFocusSequence: method->URL->tabs->headers->body->auth order verified
-G174,PASS,(R1-5 commit),TestN06G174SendCancelFocusSwap: pending swaps to cancel, focus pointer clamped, Tab lands valid region
-G175,PASS,(R1-5 commit),checkpoint: traversal notes in checks/G175-traversal.md; probes cover keyboard chain
-G176,PASS,(R6-10 commit),TestN06G176AuthModalFocusScope: api-auth-* scope, Tab loop stays inside, commit/cancel channels exist
-G177,PASS,(R6-10 commit),TestN06G177AuthStyleSwitchKeepsField: dispatch resets edit pos to 0 and clears drafts (documented policy), maskedValue no-leak
-G178,PASS,(R6-10 commit),TestN06G178DetailsOpenCloseFocus: keyboard open/close, single entry stays reachable
-G179,PASS,(R6-10 commit),TestN06G179DisabledReadableNames: unavailable withdraws send/save from focus chain, labels readable
-G180,PASS,(R6-10 commit),TestN06G180SmallWindowDPIFocusRects: 800x600 logical at dpi120, all focus rects >= 18x16 lp
-G181,PASS,(R11-15 commit),TestN06G181SSHFocusOrder + FIX: host rows & session tabs registered as focusable (paint_ssh add->addFocus)
-G182,PASS,(R11-15 commit),N04 TestN04G156 reused: input targets active session only; focus stays on terminal input
-G183,PASS,(R11-15 commit),TestN06G183HostFormCancelPolicy: cancel closes+clears draft (policy), reopen registers >=3 fields
-G184,PASS,(R11-15 commit),TestN06G184FingerprintModalScope: Tab loop locked to hostkey-* (2 buttons), no underlay leak
-G185,PASS,(R11-15 commit),TestN06G185SFTPKeyboardReachable + FIX: sftp up/refresh/dir/download registered focusable
-G186,PASS,(R16-20 commit),TestN06G186TraceCompactFocusOrder: 800x600 search->threshold->rows + FIX trace-row focusable
-G187,PASS,(R16-20 commit),TestN06G187AuditEmptyFocusReturn: empty keeps search/filter only, rows return on load; histrow focus = shared file (archived)
-G188,PASS,(R16-20 commit),TestN06G188RowSelectionSemantics: zero rows no hits (no UI dispatch path), one/many rows select+inspector
-G189,PASS,(R16-20 commit),TestN06G189UniqueFocusLabels + FIX: duplicate asset names get " #N" suffix labels (ui_v5 assets)
-G190,PASS,(R16-20 commit),checks/G190-trace-audit-path.md: traversal + shared action needs (histrow focusable via paint_grid)
-G191,PASS,(R21-25 commit),TestN06G191AssetFocusConsistency: sidebar states vs focus labels after new/filter changes
-G192,PASS,(R21-25 commit),TestN06G192AssetScrollPlan: beyond-fold truncation rechecked; minimal plan = Codex wheel routing (recorded)
-G193,PASS,(R21-25 commit),TestN06G193ConnDialogFocusNote: popupHits separate registry; headless limit recorded, probe covers main chain
-G194,PASS,(R21-25 commit),TestN06G194ConnTestButton: conn-test action + credential masking semantics verified at contract level
-G195,PASS,(R21-25 commit),N02 G134 + focus refresh after filter changes (regions rebuilt per paint)
-G196,PASS,(R26-30 commit),TestN06G196DarkFocusContrast: dark tokens distinct; dark matrix from N04 G167
-G197,PASS,(R26-30 commit),TestN06G197CJKInputCompose: IME compose/commit/cancel pure logic; paste path = editor-owned (SQL line)
-G198,PASS,(R26-30 commit),keyboardprobe + dark keyboardprobe rerun PASS; screen-reader conditions unavailable (recorded)
-G199,PASS,(R26-30 commit),checks/G199-shared-wiring.md: full archive of shared input wiring needs
-G200,PASS,(final commit),FINAL.md + INTEGRATION.md + PROGRESS.csv + shots; N06-end tag
+Round,Status,Commit,EvidenceG171,PASS,77e01f3,TestN06G171FocusChainInventory: per-page min focus chain, no blank labels; audit rows use shared paint_grid add (not focusable) -> G199 archive
+G172,PASS,77e01f3,TestN06G172SidebarKeyboardNav: coll rows focusable, Enter channel coll-toggle/req dispatch works
+G173,PASS,77e01f3,TestN06G173RequestRowFocusSequence: method->URL->tabs->headers->body->auth order verified
+G174,PASS,77e01f3,TestN06G174SendCancelFocusSwap: pending swaps to cancel, focus pointer clamped, Tab lands valid region
+G175,PASS,77e01f3,checkpoint: traversal notes in checks/G175-traversal.md; probes cover keyboard chain
+G176,PASS,77e01f3,TestN06G176AuthModalFocusScope: api-auth-* scope, Tab loop stays inside, commit/cancel channels exist
+G177,PASS,77e01f3,TestN06G177AuthStyleSwitchKeepsField: dispatch resets edit pos to 0 and clears drafts (documented policy), maskedValue no-leak
+G178,PASS,77e01f3,TestN06G178DetailsOpenCloseFocus: keyboard open/close, single entry stays reachable
+G179,PASS,77e01f3,TestN06G179DisabledReadableNames: unavailable withdraws send/save from focus chain, labels readable
+G180,PASS,77e01f3,TestN06G180SmallWindowDPIFocusRects: 800x600 logical at dpi120, all focus rects >= 18x16 lp
+G181,PASS,77e01f3,TestN06G181SSHFocusOrder + FIX: host rows & session tabs registered as focusable (paint_ssh add->addFocus)
+G182,PASS,77e01f3,N04 TestN04G156 reused: input targets active session only; focus stays on terminal input
+G183,PASS,77e01f3,TestN06G183HostFormCancelPolicy: cancel closes+clears draft (policy), reopen registers >=3 fields
+G184,PASS,77e01f3,TestN06G184FingerprintModalScope: Tab loop locked to hostkey-* (2 buttons), no underlay leak
+G185,PASS,77e01f3,TestN06G185SFTPKeyboardReachable + FIX: sftp up/refresh/dir/download registered focusable
+G186,PASS,77e01f3,TestN06G186TraceCompactFocusOrder: 800x600 search->threshold->rows + FIX trace-row focusable
+G187,PASS,77e01f3,TestN06G187AuditEmptyFocusReturn: empty keeps search/filter only, rows return on load; histrow focus = shared file (archived)
+G188,PASS,77e01f3,TestN06G188RowSelectionSemantics: zero rows no hits (no UI dispatch path), one/many rows select+inspector
+G189,PASS,77e01f3,TestN06G189UniqueFocusLabels + FIX: duplicate asset names get " #N" suffix labels (ui_v5 assets)
+G190,PASS,77e01f3,checks/G190-trace-audit-path.md: traversal + shared action needs (histrow focusable via paint_grid)
+G191,PASS,77e01f3,TestN06G191AssetFocusConsistency: sidebar states vs focus labels after new/filter changes
+G192,PASS,77e01f3,TestN06G192AssetScrollPlan: beyond-fold truncation rechecked; minimal plan = Codex wheel routing (recorded)
+G193,PASS,77e01f3,TestN06G193ConnDialogFocusNote: popupHits separate registry; headless limit recorded, probe covers main chain
+G194,PASS,77e01f3,TestN06G194ConnTestButton: conn-test action + credential masking semantics verified at contract level
+G195,PASS,77e01f3,N02 G134 + focus refresh after filter changes (regions rebuilt per paint)
+G196,PASS,77e01f3,TestN06G196DarkFocusContrast: dark tokens distinct; dark matrix from N04 G167
+G197,PASS,77e01f3,TestN06G197CJKInputCompose: IME compose/commit/cancel pure logic; paste path = editor-owned (SQL line)
+G198,PASS,77e01f3,keyboardprobe + dark keyboardprobe rerun PASS; screen-reader conditions unavailable (recorded)
+G199,PASS,77e01f3,checks/G199-shared-wiring.md: full archive of shared input wiring needs
+G200,PASS,(final sha pending),FINAL.md + INTEGRATION.md + PROGRESS.csv + shots; N06-end tag
