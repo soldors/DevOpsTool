@@ -69,7 +69,6 @@ func TestHostKeyChanged(t *testing.T) {
 	if err := srv.RotateKey(); err != nil {
 		t.Fatal(err)
 	}
-	srv.rotateConfig()
 	_, state, err := c.InspectHostKey(context.Background(), host, port)
 	if !core.IsKind(err, core.ErrHostKey) || state != sshcfg.TrustChanged {
 		t.Fatalf("密钥变化应返回 changed: %v state=%s", err, state)
@@ -179,16 +178,6 @@ func TestInspectDeadline(t *testing.T) {
 	if core.IsKind(err, core.ErrInternal) && strings.Contains(err.Error(), "captured") {
 		t.Fatal("不应出现捕获错误泄漏")
 	}
-}
-
-func splitAddr(addr string) (string, int) {
-	idx := strings.LastIndex(addr, ":")
-	host := addr[:idx]
-	var port int
-	for _, ch := range addr[idx+1:] {
-		port = port*10 + int(ch-'0')
-	}
-	return host, port
 }
 
 func target(host string, port int) core.Target {

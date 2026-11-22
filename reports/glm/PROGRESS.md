@@ -1,0 +1,10 @@
+# GLM · G21–G50 服务与协议进度
+
+- Agent：GLM（业务服务）；工作目录：`D:\Codes\DevOpsTool\.cache\long-run-v2\glm-services`
+- 分支：`v2-glm-services`；基线提交：`bc1ab46 Freeze reviewed OpsTool baseline for rounds 21 to 50`（祖先 `56c3f56`）
+- 系统：Windows 11（win32 10.0.26300 x64）；Go 1.26.1；`CGO_ENABLED=0`
+- 写入范围：`internal/core/`、`internal/adapters/`、`reports/glm/`
+
+| 轮次 | 状态 | 改动或产物 | 实际执行命令或操作 | 退出码和证据 | 待验项 |
+| --- | --- | --- | --- | --- | --- |
+| G21 | 已通过 | `internal/adapters/fxtest/`（sshserver.go、trust.go，可复用夹具入口）；ssh 包测试改用 fxtest；`reports/glm/INTEGRATION.md` 契约清单（G21 快照） | `go build ./...`；`go test ./...`（15 包全过，含 cmd/opstool 桌面包）；`go vet ./internal/adapters/...` | 0（BASELINE-OK；`ok opstool/internal/adapters/ssh`） | 无 |

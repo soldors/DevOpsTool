@@ -1,0 +1,227 @@
+// Package fxtest 提供可重复的进程内协议测试夹具（G21）。
+//
+// 使用回环地址与本机密钥，不发起任何外联请求；供 GLM 线路的自动化验收
+// 与 DeepSeek 线路的本地联调复用。全部入口注册 t.Cleanup 自动回收。
+//
+//   - NewSSHServer：受控 SSH 服务（密码认证、回显 shell、可选 SFTP 子系统、
+//     密钥轮换、活跃会话计数）。
+//   - OpenTrustStore：独立的临时主机信任存储。
+package fxtest
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
+	"net"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/pkg/sftp"
+
+	gossh "golang.org/x/crypto/ssh"
+)
+
+// SSHServer 是进程内受控 SSH 服务。
+type SSHServer struct {
+	t        *testing.T
+	listener net.Listener
+	config   *gossh.ServerConfig
+	key      gossh.Signer
+
+	activeSessions int32
+	sessionSeq     int32
+	sftpRoot       string
+}
+
+// NewSSHServer 启动受控服务。allowedUser/allowedPass 为空时拒绝一切密码认证。
+// 关闭通过 t.Cleanup 自动执行，也可提前调用 Close。
+func NewSSHServer(t *testing.T, allowedUser, allowedPass string) *SSHServer {
+	t.Helper()
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("生成主机密钥失败: %v", err)
+	}
+	signer, err := gossh.NewSignerFromKey(priv)
+	if err != nil {
+		t.Fatalf("构建签名器失败: %v", err)
+	}
+	config := &gossh.ServerConfig{
+		PasswordCallback: func(conn gossh.ConnMetadata, password []byte) (*gossh.Permissions, error) {
+			if allowedUser != "" && conn.User() == allowedUser && string(password) == allowedPass {
+				return &gossh.Permissions{}, nil
+			}
+			return nil, fmt.Errorf("password rejected for %q", conn.User())
+		},
+	}
+	config.AddHostKey(signer)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("监听失败: %v", err)
+	}
+	srv := &SSHServer{t: t, listener: listener, config: config, key: signer}
+	go srv.acceptLoop()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func (s *SSHServer) acceptLoop() {
+	for {
+		conn, err := s.listener.Accept()
+		if err != nil {
+			return
+		}
+		go s.handleConn(conn)
+	}
+}
+
+func (s *SSHServer) handleConn(conn net.Conn) {
+	sconn, chans, reqs, err := gossh.NewServerConn(conn, s.config)
+	if err != nil {
+		return // 认证或握手失败
+	}
+	_ = sconn
+	go discardRequests(reqs)
+	for newChan := range chans {
+		if newChan.ChannelType() == "session" {
+			go s.handleSession(newChan)
+			continue
+		}
+		newChan.Reject(gossh.UnknownChannelType, "unsupported")
+	}
+}
+
+// discardRequests 消费全局请求（keepalive 等），并确认心跳。
+func discardRequests(reqs <-chan *gossh.Request) {
+	for req := range reqs {
+		if req.WantReply {
+			req.Reply(true, nil)
+		}
+	}
+}
+
+func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
+	channel, reqs, err := newChan.Accept()
+	if err != nil {
+		return
+	}
+	atomic.AddInt32(&s.activeSessions, 1)
+	defer atomic.AddInt32(&s.activeSessions, -1)
+
+	marker := fmt.Sprintf("s%d>", atomic.AddInt32(&s.sessionSeq, 1))
+	shellStarted := false
+	startShell := func() {
+		if shellStarted {
+			return
+		}
+		shellStarted = true
+		fmt.Fprintf(channel, "%s echo ready\r\n", marker)
+		go func() {
+			buf := make([]byte, 1024)
+			for {
+				n, readErr := channel.Read(buf)
+				if readErr != nil {
+					channel.Close()
+					return
+				}
+				fmt.Fprintf(channel, "%s %s\r\n", marker, buf[:n])
+			}
+		}()
+	}
+	for req := range reqs {
+		switch req.Type {
+		case "pty-req":
+			req.Reply(true, nil)
+		case "shell":
+			req.Reply(true, nil)
+			startShell()
+		case "exec":
+			req.Reply(true, nil)
+			fmt.Fprintf(channel, "%s exec-ok\r\n", marker)
+			channel.Close()
+			return
+		case "window-change":
+			req.Reply(true, nil)
+		case "keepalive@openssh.com":
+			req.Reply(true, nil)
+		case "subsystem":
+			if len(req.Payload) > 4 && string(req.Payload[4:]) == "sftp" {
+				req.Reply(true, nil)
+				s.serveSFTP(channel)
+				return
+			}
+			req.Reply(false, nil)
+		default:
+			req.Reply(false, nil)
+		}
+	}
+	channel.Close()
+}
+
+// serveSFTP 在指定根目录上运行真实 SFTP 服务端。
+func (s *SSHServer) serveSFTP(channel gossh.Channel) {
+	if s.sftpRoot == "" {
+		channel.Close()
+		return
+	}
+	server, err := sftp.NewServer(channel, sftp.WithServerWorkingDirectory(s.sftpRoot))
+	if err != nil {
+		channel.Close()
+		return
+	}
+	if serveErr := server.Serve(); serveErr != nil {
+		s.t.Logf("sftp server exit: %v", serveErr)
+	}
+	channel.Close()
+}
+
+// SetSFTPRoot 启用 SFTP 子系统并设定根目录（连接建立前调用）。
+// 服务端把请求路径拼接在该目录下；客户端使用相对路径访问。
+func (s *SSHServer) SetSFTPRoot(dir string) { s.sftpRoot = dir }
+
+// ActiveSessions 返回当前活跃会话数（资源回收验证）。
+func (s *SSHServer) ActiveSessions() int32 { return atomic.LoadInt32(&s.activeSessions) }
+
+// Addr 返回 "127.0.0.1:port"。
+func (s *SSHServer) Addr() string { return s.listener.Addr().String() }
+
+// HostPort 返回拆分后的主机与端口。
+func (s *SSHServer) HostPort() (string, int) {
+	addr := s.listener.Addr().String()
+	idx := strings.LastIndex(addr, ":")
+	host := addr[:idx]
+	port := 0
+	for _, ch := range addr[idx+1:] {
+		port = port*10 + int(ch-'0')
+	}
+	return host, port
+}
+
+// Fingerprint 返回服务器公钥指纹（SHA256:…，与客户端计算一致）。
+func (s *SSHServer) Fingerprint() string {
+	digest := sha256.Sum256(s.key.PublicKey().Marshal())
+	return "SHA256:" + base64.RawStdEncoding.EncodeToString(digest[:])
+}
+
+// KeyAlgorithm 返回主机密钥算法名。
+func (s *SSHServer) KeyAlgorithm() string { return s.key.PublicKey().Type() }
+
+// RotateKey 更换服务器主机密钥（模拟密钥变化场景），立即生效。
+func (s *SSHServer) RotateKey() error {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return err
+	}
+	signer, err := gossh.NewSignerFromKey(priv)
+	if err != nil {
+		return err
+	}
+	s.key = signer
+	s.config.AddHostKey(signer)
+	return nil
+}
+
+// Close 关闭监听器（幂等）。
+func (s *SSHServer) Close() { s.listener.Close() }
