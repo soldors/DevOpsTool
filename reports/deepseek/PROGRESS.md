@@ -26,5 +26,6 @@
 | 轮次 | 状态 | 摘要 |
 | --- | --- | --- |
 | D21 | 已通过 | 新增 `regression_windows_test.go`（D21 用例：WS_CLIPCHILDREN 样式断言、paintBuffer 同尺寸去重、hover 空白/嵌套按钮损伤区域）；提取 `workbenchWindowStyle()`；`paintCount/bufferedHits` 计数用于 D22。GDI 与 D2D 冒烟均 PASS。截图 `shots/D21-gdi-light.png`。 |
+| D22 | 已通过 | 新增 `paint_probe_windows.go` + `-paintprobe`：脚本化 20 次全窗重绘、200 次空白悬停移动、12 次缩放、最小化/恢复，统计重绘与 GDI 句柄。`go run ./cmd/opstool -render gdi -paintprobe` → RESULT=PASS：全窗重绘 delta=20（每次双缓冲命中）、空白移动 delta=0、GDI 句柄 42→41（无增长）。日志 `shots/D22-paintprobe.log`。弹窗与主窗各自独立 HWND+缓冲区（`popupBuffer`/`windowBuffer`），互不重绘。 |
 
 （后续轮次随进度追加）

@@ -141,6 +141,14 @@ func runNative(opts startOptions) error {
 	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)
 	d.debugLayout()
+	if opts.paintProbe {
+		ok := d.runPaintProbe()
+		wapi.DestroyWindow(d.hwnd)
+		if !ok {
+			return fmt.Errorf("重绘回归探针未通过")
+		}
+		return nil
+	}
 	if opts.open == "conn" {
 		d.postToUI(d.openConnDialog)
 	}
