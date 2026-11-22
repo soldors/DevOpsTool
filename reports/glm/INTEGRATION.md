@@ -187,3 +187,61 @@ id, resp, err := httpSvc.Send(ctx, frozen, secrets, 0)    // secrets 供认证�
 
 ### 门禁覆盖（G32 组合用例，apicfg/gate_test.go）
 保存引用 → 重启 → 校验（未知变量拦截）→ 冻结（受保护值经伪凭据解析）→ 发送（回环 http+Bearer）→ 取消 → 审计（脱敏：无密码/授权头/查询参数）→ 旧 v1 配置迁移后继续运行。
+
+## 5. G33–G38 增量（SSH 信任与终端）
+
+```go
+// sshcfg（G33/G34）
+func NormalizeHost(host string, port int) string     // IPv6 方括号键
+type PendingConfirmation struct { Token string; Host string; Port int;
+    Algorithm, Fingerprint string; State TrustState; InspectedAt time.Time }
+func (s *Store) BeginConfirm(host string, port int, algorithm, fingerprint string) (PendingConfirmation, error)
+func (s *Store) CancelPending(token string) error
+func (s *Store) ConfirmPending(token string) (Record, error)               // 仅 unknown
+func (s *Store) ConfirmPendingAfterReview(token string) (Record, error)    // changed 人工核验
+// Record.ReConfirmed = 变更指纹经人工核验确认（审计展示）
+type Record struct { /* …原有… */ ReConfirmed bool }
+
+// adapters/ssh（G34/G35/G38）
+func (c *Client) BeginHostKeyConfirmation(host string, port int, info HostKeyInfo) (sshcfg.PendingConfirmation, error)
+type Session struct { ID core.SSHID; Generation uint64; /* … */ }
+// Session.Generation：1 起；Reconnect 递增；事件携带 Generation。
+
+// adapters/ssh（G39）
+func NewBrowseManager(trust *sshcfg.Store, events *core.Dispatcher) *BrowseManager
+func (m *BrowseManager) ListDir(ctx, t core.Target, s core.Secrets, path string) (core.BrowseID, error)
+func (m *BrowseManager) Cancel(id core.BrowseID)
+type DirListing struct { BrowseID core.BrowseID; Host string; Port int; Path string;
+    Generation uint64; Entries []FileEntry; Total int64; Truncated bool; Elapsed time.Duration }
+const maxDirEntries = 5000
+```
+
+### SSH 指纹确认流程（G34 门禁）
+```
+InspectHostKey（unknown）→ BeginHostKeyConfirmation → UI 展示指纹
+  ├─ 用户确认    → ConfirmPending(token)          → 记录落盘
+  ├─ 用户取消    → CancelPending(token)           → 令牌作废
+  └─ 变更指纹    → State=changed → ConfirmPending 被拒（ErrHostKey）
+                   → 人工核验后 ConfirmPendingAfterReview(token)（ReConfirmed=true）
+```
+令牌一次性、绑定探查主机；取消后/被新探查取代/主机切换均无法授权。
+
+### 会话代次语义（G38）
+- `Session.Generation` 从 1 开始；`Reconnect` 先同步关闭旧会话（输出泵退出），再以同 ID、代次+1 重建；
+- 事件（connecting/connected/closed）携带 Generation；closed 每代恰好一次；
+- UI 按代次丢弃旧输出：重连返回后旧会话写入返回 ErrState，旧泵已退出（结构性保证）。
+
+### SFTP 目录浏览语义（G39）
+- `BrowseManager.ListDir` 异步（BrowseID + Generation）；同 host+path 的新一代使旧代作废，
+  旧代结果不发布（canceled 且无载荷）；单次最多 5000 条（Truncated）；取消关闭专用连接解除阻塞读。
+
+### SSH/SFTP 组合门禁（G42，ssh/gate_test.go）
+指纹确认 → 开终端（中文回显）→ 列目录（中文）→ 下载（3MiB 成功）→ 取消（24MiB 中途）→
+指纹变更阻断（RotateKey）→ 断开回收（服务端会话归零）。
+
+### 试用步骤（DeepSeek 接线参考）
+1. UI 收集 host/port + 凭据引用 → `Client.InspectHostKey`；
+2. unknown/changed → `BeginHostKeyConfirmation` + 指纹对话框（确认/取消/人工核验）；
+3. 确认后 `Manager.Start` 打开终端；`Session.Write/Resize`；输出按 Generation 归属；
+4. `BrowseManager.ListDir` 浏览目录（结果按 Generation 丢弃旧代）；`TransferManager.Download` 下载（进度/取消）；
+5. 断开：`Session.Close`（幂等）；退出：`Manager.Close/TransferManager.Close/BrowseManager.Close`。
