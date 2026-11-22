@@ -49,7 +49,7 @@ func TestRegressionFormulaGuardMatrix(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data[3:]) // 去 BOM
-	for _, guarded := range []string{"'=SUM(A1)", "'@cmd", "'\ttab", "-5", "+7"} {
+	for _, guarded := range []string{"'=SUM(A1)", "'+7", "'@cmd", "'\ttab", "-5"} {
 		if !strings.Contains(text, guarded) {
 			t.Fatalf("缺少防护/保留形态 %q: %s", guarded, text)
 		}
