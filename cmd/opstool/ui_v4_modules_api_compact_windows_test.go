@@ -10,6 +10,7 @@ import (
 
 func TestG91CompactLayoutPanels(t *testing.T) {
 	d := makeAnchorWindow()
+	d.app.module = moduleAPI // computeLayout 按 SQL 布局处理 SQL 模块；API 需显式设置
 	for _, sz := range [][2]int{{1000, 720}, {800, 600}} {
 		rect := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(sz[0]))), Bottom: int32(d.px(int32(sz[1])))}
 		l := d.computeLayout(rect)
