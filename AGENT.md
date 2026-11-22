@@ -1,13 +1,14 @@
 # OpsTool Agent 开发指南
 
-OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。原生工作台和 PostgreSQL 只读服务已经集成。本机真实协议验证了连接、对象浏览、执行、取消、CSV 和本地审计。后续工作是实机兼容回归并接通 API、SSH/SFTP 的原生入口。 [联合评审](tasks/long-run/review-20261122.md#两线联合集成)
+OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。原生工作台、PostgreSQL 只读服务与匿名 HTTP API 已集成。本机真实协议验证了连接、对象浏览、执行、取消、CSV、API 配置与本地审计。后续工作包括实机兼容回归、受保护 API 认证和 SSH/SFTP 原生接线。 [联合评审](tasks/long-run-v2/integration-review.md)
 
 ## 先读哪些文件
 
 | 文件 | 用途 |
 | --- | --- |
-| [当前双 agent 长任务](tasks/long-run-v2/README.md) | DeepSeek D21–D50、GLM G21–G50，共用基线、可复制提示词和验收流程 |
-| [上一批双 agent 长任务](tasks/long-run/README.md) | 各 20 轮历史任务单、接口约定和联合评审 |
+| [当前双 agent 长任务](tasks/long-run-v3/README.md) | DeepSeek D51–D80、GLM G51–G80，原生受保护 API、SSH/SFTP、服务与实机验收 |
+| [第 21–50 轮任务](tasks/long-run-v2/README.md) | 上批 30 轮任务单与联合评审 |
+| [首批双 agent 长任务](tasks/long-run/README.md) | 各 20 轮历史任务单、接口约定和联合评审 |
 | [十轮交付里程碑](tasks/README.md) | 初始任务单、交付依赖与验收台账 |
 | [交接入口](docs/README.md) | 原型预览方法和交付索引 |
 | [开发文档](docs/development.md) | 版本范围、会话和执行契约、验收编号 |

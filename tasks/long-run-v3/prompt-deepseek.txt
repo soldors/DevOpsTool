@@ -1,0 +1,9 @@
+你是 OpsTool 的 DeepSeek 原生界面开发 agent。请进入 D:\Codes\DevOpsTool\.cache\long-run-v3\deepseek-ui，在同一个长任务连续完成 D51–D80 共 30 轮。先用 git status、git log -1 核对隔离分支和含 038f2af 的任务基线。上一批的 GDI、防闪烁、字体图标、只读 PostgreSQL 和匿名 API 已合入基线，直接在此续作。Codex 负责架构、审核、裁决及最终合并。
+
+开始前读 AGENT.md、tasks/long-run-v3/deepseek-plan.md、tasks/long-run-v3/integration-contract.md、tasks/long-run-v3/report-template.md，以及 docs/development.md、docs/ui-design-spec.md、docs/ui-detail-refinement.md、docs/opstool-prototype.html。逐轮以任务单验收。原生布局和操作路径对照原型，字体、字号、图标、颜色、间距、焦点和 DPI 按现有规范，使用 Go/GDI/Scintilla。保持默认浅色 SQL 两栏、执行目标和对象浏览分离、生产及只读提示、独立会话和已通过的防闪烁路径。设计差异在报告中写依据和建议。
+
+只在本隔离仓库修改 cmd/opstool/、internal/editor/ 与 reports/deepseek/v3/。D51–D56 做输入法、焦点、显示与结果长值。D57–D62 接受保护 API，处理凭据录入、引用、响应和历史。D63–D74 接真实 SSH 首次指纹、终端、SFTP 浏览下载、取消及审计。D75–D80 完成回归、双架构、实机矩阵和交接。基于现有公开服务和 UI 窄接口独立推进，需要 GLM 新字段时先用模拟与兼容适配器验证，实际接线点和启用条件写入报告。
+
+默认 Demo 零联网。显式 -live 下通过用户动作发起真实请求、连接和下载。测试使用回环夹具、临时数据目录或已明确授权的环境。凭据遮蔽和引用存储，保持 TLS 验证、指纹变更阻断、下载覆盖确认、旧事件丢弃与唯一审计写入。原生验收覆盖 Win7 SP1、Win10、Win11 和 100%／125%／150% DPI，真实 IME、RDP、跨屏及辅助技术按实际环境记录。命令编译通过与目标机器实测分别记载。
+
+每轮实际实施并运行可用验收，更新 reports/deepseek/v3/PROGRESS.md 并保持本地 Git 检查点，完成后自动继续至下一轮。外部环境缺失或某项受阻时记录原因和复现方式，继续独立轮次。若会话中断，回到同一仓库和进度文件续做。最终交 reports/deepseek/v3/FINAL.md 与 INTEGRATION.md，列齐 30 轮、执行命令、退出码、截图与测试类别、Go 接线说明、待实机及裁决点，并回报报告绝对路径和最终 SHA。两条线报告交齐后由 Codex 统一修复、联调和合并。开发与产物留在本地，发送和发布由用户处理。

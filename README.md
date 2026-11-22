@@ -1,6 +1,6 @@
 # OpsTool
 
-OpsTool 使用 Win32 GDI 自绘工作台和 Scintilla 编辑器，默认以浅色两栏呈现 SQL 演示数据。真实 PostgreSQL 模式通过 `-live` 启动，支持保存只读连接、浏览数据库对象、执行与取消 SQL、查询本地历史及导出 CSV。
+OpsTool 使用 Win32 GDI 自绘工作台和 Scintilla 编辑器，默认以浅色两栏呈现 SQL 演示数据。通过 `-live` 使用真实 PostgreSQL 只读工作流及匿名 HTTP API，支持保存请求、发送与取消及查看本地审计。
 
 正式工作台的开发范围、验收条目、界面规范和可点击原型见 [开发交接](docs/README.md)。
 
@@ -8,18 +8,18 @@ Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools
 
 ## 启动与验证
 
-1. 双击 `dist/integration-20261122/OpsTool-Demo-x64.exe` 查看工作台演示。32 位系统使用同目录的 x86 版，Win7 使用该目录下的 `win7` 候选包。
+1. 双击 `dist/long-run-v2/OpsTool-Demo-x64.exe` 查看工作台演示。32 位系统使用同目录的 x86 版，Win7 使用该目录下的 `win7` 候选包。
 2. 用 `Ctrl+Tab` 切换查询。按 `F5` 或 `Ctrl+Enter` 运行选中的单条语句，未选中文本时运行光标所在语句。
 3. 缩小窗口，检查执行目标、结果区和状态栏。点选对象树时，核对当前标签的执行目标保持独立。
 
 标准包和 Win7 测试包双击都使用自绘 GDI 界面。`-render d2d` 打开独立的 XCGUI 兼容性演示。
 
 ```powershell
-.\dist\integration-20261122\OpsTool-Demo-x64.exe -render gdi
-.\dist\integration-20261122\OpsTool-Demo-x64.exe -live
+.\dist\long-run-v2\OpsTool-Demo-x64.exe -render gdi
+.\dist\long-run-v2\OpsTool-Demo-x64.exe -live
 ```
 
-进入真实模式后，在「资产」中新建 PostgreSQL 连接，使用经授权的低权限只读账号。生产资产启用 `verify-full`。测试连接后保存，再由「打开查询」或工具栏连接入口绑定目标。连接、DPAPI 凭据与本地历史保存在 `%LOCALAPPDATA%\OpsTool\workbench`，可在测试时通过 `-data-dir` 指定独立目录。API 和 SSH/SFTP 模块目前使用演示数据。
+进入真实模式后，在「资产」中新建 PostgreSQL 连接，使用经授权的低权限只读账号。生产资产启用 `verify-full`。测试连接后保存，再由「打开查询」或工具栏连接入口绑定目标。连接、DPAPI 凭据、API 配置与本地历史保存在 `%LOCALAPPDATA%\OpsTool\workbench`，测试时可以通过 `-data-dir` 指定独立目录。API 支持手动发送匿名 HTTP 请求，受保护认证及真实 SSH/SFTP 待原生接线验收。 [联合评审](tasks/long-run-v2/integration-review.md)
 
 ## 从源码构建
 

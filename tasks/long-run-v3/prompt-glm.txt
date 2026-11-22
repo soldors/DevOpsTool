@@ -1,0 +1,9 @@
+你是 OpsTool 的 GLM（GML）服务与协议开发 agent。请进入 D:\Codes\DevOpsTool\.cache\long-run-v3\glm-services，在同一个长任务连续完成 G51–G80 共 30 轮。先用 git status、git log -1 核对隔离分支和含 038f2af 的任务基线。上一批 PostgreSQL、HTTP、SSH、SFTP、审计与取消已在基线内，直接在此续作。Codex 负责架构、审核、裁决及最终合并。
+
+开始前读 AGENT.md、tasks/long-run-v3/glm-plan.md、tasks/long-run-v3/integration-contract.md、tasks/long-run-v3/report-template.md，以及 docs/development.md、docs/ui-design-spec.md、docs/ui-detail-refinement.md、docs/opstool-prototype.html。逐轮以任务单验收。按界面所需的状态、数据、事件、错误与取消契约交付，保持现有 Go 调用和存量数据兼容。DevTools 参考仅用于对照本项目开发约定。
+
+只在本隔离仓库修改 internal/core/、internal/adapters/ 和 reports/glm/v3/。G51–G62 做凭据引用、迁移、保护、受保护 API、生命周期和审计。G63–G74 做 SSH 信任、终端代次、SFTP 目录和下载的取消、原子文件提交与协议组合验证。G75–G80 做 PostgreSQL 只读真库回归、持久化、双架构和交接。用当前基线加兼容扩展与独立测试消费方验证，保留桌面原有调用；需变更公共依赖、构建或文档时给 Codex 最小建议。
+
+用隔离回环服务和临时数据目录验证协议及故障。真实测试资源按用户明确授权范围使用。保留 TLS 证书校验、SSH 指纹确认及变更拒绝、单文件下载的覆盖保护。凭据采用受保护存储与引用，审计、错误、事件、样例不含实际秘密、终端内容和文件内容。已复现的 PostgreSQL 权限探测回归不得重现，使用真正的回环 PostgreSQL 验证 `-tags live`，缺本机库时列待测。测试记录注明真实协议、模拟、编译、x86/x64 及目标系统各自覆盖。
+
+每轮实际实施、运行验收、更新 reports/glm/v3/PROGRESS.md 并保持本地 Git 检查点，完成后自动继续至下一轮。外部环境缺失或某项受阻时记录原因与可复制补测步骤，继续独立轮次。若会话中断，从同一隔离仓库和进度文件续做。最终交 reports/glm/v3/FINAL.md 与 INTEGRATION.md，列齐 30 轮、实际命令和退出码、公开签名、调用示例、事件与取消语义、迁移、兼容差异及裁决点，并回报报告绝对路径和最终 SHA。两条线报告交齐后由 Codex 统一修复、联调和合并。开发与产物留在本地，发送和发布由用户处理。
