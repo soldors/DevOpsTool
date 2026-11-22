@@ -13,7 +13,7 @@ func TestG91CompactLayoutPanels(t *testing.T) {
 	for _, sz := range [][2]int{{1000, 720}, {800, 600}} {
 		rect := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(sz[0]))), Bottom: int32(d.px(int32(sz[1])))}
 		l := d.computeLayout(rect)
-		_, side, req, resp := d.apiLayout(l.workArea)
+		_, side, req, resp := d.apiLayout(l.workArea) // workArea 已扣除顶栏/状态栏
 		sideW := int(d.unpx(side.Right - side.Left))
 		if sz[0] == 1000 && sideW != 210 {
 			t.Errorf("%d: 侧栏 %d ≠ 210", sz[0], sideW)
