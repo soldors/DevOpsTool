@@ -6,7 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
-| [当前双 agent 长任务](tasks/long-run-v4/README.md) | DeepSeek D81–D110、GLM G81–G110，原生界面还原 |
+| [第 81–110 轮任务](tasks/long-run-v4/README.md) | DeepSeek D81–D110、GLM G81–G110 已交付。见 [视觉联合评审](tasks/long-run-v4/integration-review.md) |
 | [第 51–80 轮任务](tasks/long-run-v3/README.md) | 受保护 API、SSH/SFTP、服务与实机验收 |
 | [第 21–50 轮任务](tasks/long-run-v2/README.md) | 上批 30 轮任务单与联合评审 |
 | [首批双 agent 长任务](tasks/long-run/README.md) | 各 20 轮历史任务单、接口约定和联合评审 |

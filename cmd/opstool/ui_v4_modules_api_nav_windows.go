@@ -1,22 +1,10 @@
 package main
 
-// G83 · API 集合导航的呈现辅助：侧栏搜索值与折叠状态。
-//
-// 状态暂存于本文件（单窗口单 API 页，与 apiState 等价）；
-// 建议（裁决项）：将 sidebarSearch / collCollapsed 移入 apiState
-// （app_windows.go 归 Codex），迁移时仅需把两处读写改为字段访问。
-
 import (
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
 )
-
-// apiSidebarSearch 保存侧栏搜索框的当前文本（呈现层过滤，不改数据）。
-var apiSidebarSearch string
-
-// apiCollCollapsed 记录被用户手动折叠的集合索引。
-var apiCollCollapsed = map[int]bool{}
 
 // apiSidebarMatches 报告集合（或其任一请求）是否命中搜索文本。
 // q 为空时全部命中。
@@ -60,13 +48,27 @@ func apiSidebarVisibleReqs(q string, coll apiCollection) []int {
 	return out
 }
 
-// toggleAPICollectionCollapse 折叠/展开集合并保持选中状态不变。
-func toggleAPICollectionCollapse(ci int) {
-	if apiCollCollapsed[ci] {
-		delete(apiCollCollapsed, ci)
-		return
+func (a *apiState) collectionExpanded(index int) bool {
+	if a.sidebarSearch != "" {
+		return true
 	}
-	apiCollCollapsed[ci] = true
+	if expanded, set := a.expandedCollections[a.collections[index].id]; set {
+		return expanded
+	}
+	return index == a.activeColl
+}
+
+func (a *apiState) toggleCollection(id string) bool {
+	for i, coll := range a.collections {
+		if coll.id == id {
+			if a.expandedCollections == nil {
+				a.expandedCollections = make(map[string]bool)
+			}
+			a.expandedCollections[id] = !a.collectionExpanded(i)
+			return true
+		}
+	}
+	return false
 }
 
 // drawChevronGlyph 绘制折叠指示：expanded 时向下箭头，否则向右。

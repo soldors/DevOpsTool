@@ -46,21 +46,21 @@ func TestG83SidebarSearchFiltering(t *testing.T) {
 }
 
 func TestG83CollapseStateSemantics(t *testing.T) {
-	apiCollCollapsed = map[int]bool{} // 重置（单窗口状态）
-	defer func() { apiCollCollapsed = map[int]bool{} }()
-
-	// 初始展开（activeColl 展开、无手动折叠）。
-	apiCollCollapsed[0] = true
-	if !apiCollCollapsed[0] {
-		t.Fatal("折叠标记失败")
+	d := makeAnchorWindow()
+	a := &d.app.api
+	a.collections = []apiCollection{{id: "a"}, {id: "b"}}
+	a.activeColl = 0
+	if !a.collectionExpanded(0) || a.collectionExpanded(1) {
+		t.Fatal("unexpected default expansion")
 	}
-	toggleAPICollectionCollapse(0) // 切换 → 展开
-	if apiCollCollapsed[0] {
-		t.Fatal("切换后应展开")
+	d.dispatch(act("api-coll-toggle", "a", 0))
+	d.dispatch(act("api-coll-toggle", "b", 0))
+	if a.collectionExpanded(0) || !a.collectionExpanded(1) || a.activeColl != 0 {
+		t.Fatal("toggle changed the selected collection or failed to expand")
 	}
-	toggleAPICollectionCollapse(0) // 再切换 → 折叠
-	if !apiCollCollapsed[0] {
-		t.Fatal("再次切换应折叠")
+	a.collections[0], a.collections[1] = a.collections[1], a.collections[0]
+	if !a.collectionExpanded(0) || a.collectionExpanded(1) {
+		t.Fatal("expansion must follow a stable collection ID")
 	}
 }
 

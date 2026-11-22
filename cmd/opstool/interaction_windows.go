@@ -113,6 +113,18 @@ func (d *nativeWindow) endSplitDrag() {
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	delta := int16(wParam >> 16)
+	if d.app.module == moduleAPI && d.windowHover.active && !d.app.api.authModal {
+		_, sidebar, _, _ := d.apiLayout(d.layout.workArea)
+		if inside(sidebar, d.windowHover.x, d.windowHover.y) {
+			api := &d.app.api
+			next := max(0, min(api.sidebarScrollLimit, api.sidebarScroll-int32(delta)*d.px(60)/120))
+			if next != api.sidebarScroll {
+				api.sidebarScroll = next
+				invalidateRegion(d.hwnd, &sidebar)
+			}
+			return
+		}
+	}
 	if d.app.module == moduleSQL && d.windowHover.active {
 		l := d.layout
 		x, y := d.windowHover.x, d.windowHover.y
@@ -123,18 +135,19 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 				d.app.sidebarScroll = next
 				invalidateRegion(d.hwnd, &l.sidebar)
 			}
-		} else if inside(l.results, x, y) {
+		} else if s := d.app.currentSession(); inside(l.results, x, y) && s != nil && s.result != nil && s.view.resultTab == 0 {
 			if shiftDown() {
 				if offset := int32(delta) * d.px(2) / 120 * 20; offset != 0 {
-					next := max(0, d.app.gridScrollX-offset)
-					if next != d.app.gridScrollX {
-						d.app.gridScrollX = next
+					next := max(0, min(s.view.gridScrollLimit, s.view.gridScrollX-offset))
+					if next != s.view.gridScrollX {
+						s.view.gridScrollX = next
 						invalidateRegion(d.hwnd, &l.results)
 					}
 				}
-			} else if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
+			} else {
 				visible := visibleRowOrder(s.result, s.view)
-				pages := max(1, (len(visible)+resultPageSize-1)/resultPageSize)
+				perPage := d.currentResultPageSize()
+				pages := max(1, (len(visible)+perPage-1)/perPage)
 				next := min(pages, max(1, s.view.page-int(delta)/120))
 				if next != s.view.page {
 					s.view.page = next
@@ -153,9 +166,20 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	}
 	// 终端输入：回车提交。
 	if wParam == vkReturn {
-		if r, ok := d.hits.focusRect(d.focusIndex); ok && r.action.kind == "ssh-input" {
-			d.sshInputSubmit()
-			return true
+		if r, ok := d.hits.focusRect(d.focusIndex); ok {
+			switch r.action.kind {
+			case "ssh-input":
+				d.sshInputSubmit()
+				return true
+			case "restab", "page":
+				d.dispatch(r.action)
+				return true
+			case "api-coll-toggle", "api-coll", "api-req", "api-details":
+				if !d.app.api.authModal {
+					d.dispatch(r.action)
+					return true
+				}
+			}
 		}
 	}
 	// D56：结果表格键盘操作（Ctrl+C 复制选中行原值；上下键移动选中行）。
@@ -165,9 +189,6 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			d.invalidate()
 			return true
 		}
-	}
-	if (wParam == vkUp || wParam == vkDown) && d.onResultRowKey(wParam) {
-		return true
 	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
@@ -189,6 +210,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		// D57：认证弹窗优先响应 Esc（取消，不改绑定）。
 		if d.app.module == moduleAPI && d.app.api.authModal {
 			d.cancelAuthModal()
+			return true
+		}
+		if d.app.module == moduleAPI && d.app.api.detailsOpen {
+			d.dispatch(act("api-details", "", 0))
 			return true
 		}
 		// D53：内联模态优先响应 Esc（取消主机指纹确认/关闭变更阻断），焦点回到发起处。
@@ -221,6 +246,9 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				d.app.resultsHeightRatio = next
 				d.relayout()
 			}
+			return true
+		}
+		if (wParam == vkUp || wParam == vkDown) && d.onResultRowKey(wParam) {
 			return true
 		}
 	}
@@ -263,8 +291,13 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 		case "filter":
 			if s := d.app.currentSession(); s != nil {
 				s.view.filter += text
-				s.view.page = 1
+				s.view.page, s.view.selected = 1, -1
 			}
+			d.invalidate()
+			return true
+		case "api-sidebar-search":
+			d.app.api.sidebarSearch += text
+			d.app.api.sidebarScroll = 0
 			d.invalidate()
 			return true
 		case "api-url":
@@ -315,8 +348,13 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 		case "filter":
 			if s := d.app.currentSession(); s != nil {
 				s.view.filter = trimLastRune(s.view.filter)
-				s.view.page = 1
+				s.view.page, s.view.selected = 1, -1
 			}
+			d.invalidate()
+			return true
+		case "api-sidebar-search":
+			d.app.api.sidebarSearch = trimLastRune(d.app.api.sidebarSearch)
+			d.app.api.sidebarScroll = 0
 			d.invalidate()
 			return true
 		case "api-url", "api-body", "api-hkey", "api-hval":
@@ -478,7 +516,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "inspector":
 		d.app.inspector = !d.app.inspector
 		d.relayout()
-	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search":
+	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search", "api-sidebar-search":
 		// 聚焦文本框
 	case "sort":
 		if s := d.app.currentSession(); s != nil {
@@ -488,7 +526,7 @@ func (d *nativeWindow) dispatch(a action) {
 				s.view.sortKey = a.a
 				s.view.sortAsc = true
 			}
-			s.view.page = 1
+			s.view.page, s.view.selected = 1, -1
 		}
 		d.invalidate()
 	case "row":
@@ -603,6 +641,13 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.authDraftKey = ""
 		d.app.api.authDraftUser = ""
 		d.app.api.authErr = ""
+		d.invalidate()
+	case "api-coll-toggle":
+		if d.app.api.toggleCollection(a.a) {
+			d.invalidate()
+		}
+	case "api-details":
+		d.app.api.detailsOpen = !d.app.api.detailsOpen
 		d.invalidate()
 	case "api-coll":
 		api := &d.app.api

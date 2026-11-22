@@ -1,0 +1,38 @@
+# 第 81–110 轮视觉联合评审
+
+评审日期为 2026-11-22。共同任务基线为 `24d1caf`，应用基线为 v3 的 `4c6dd4f`。两条路线的源代码按所有权纳入 `v4-codex-integration`。 [视觉基准](visual-acceptance.md) · [设计图](../../docs/opstool-prototype.html) · [OpsMaster 原始参考](reference/deepseek_html_20261121_a12ad3.html)
+
+| 路线和源提交 | 联审结论 |
+| --- | --- |
+| DeepSeek `7b13894` | 纳入浅深表格分隔、对象树选中竖线和顶栏调整。字号、列宽和结果翻页由 Codex 补齐。 [交付](../../reports/deepseek/v4/FINAL.md) |
+| GLM `c76a1e5` | 纳入模块度量、API 请求和响应布局、侧栏及状态呈现，以及模块回归测试。GLM 构建产物和越界源码改动留在隔离分支，最终候选从集成源码重新构建。 [交付](../../reports/glm/v4/FINAL.md) |
+
+## 本轮修复
+
+- SQL 结果列按表头与有界样本测量，剩余宽度分给文字列。订单号、时间和数值使用 12 逻辑像素的等宽字体。常规样本中订单编号和秒级时间可完整显示。宽表仍可横向滚动。
+- 按可见行数分页，页脚、翻页和选中行键盘导航使用同一容量。修正排序或筛选后 NULL 显示与复制原值应使用的源行索引。紧凑窗页脚显示实际行范围。
+- Scintilla 将逻辑字号转换为设备 DPI 下的分数点大小。强制 DPI 截图时，编辑器与外壳按相同目标缩放，避免本机 150% 使模拟 100% 的编辑器文字偏大。
+- API 侧栏支持输入、退格、集合筛选、滚轮、键盘与鼠标折叠。GLM 的折叠状态改为按窗口及集合 ID 保存。请求详情展示现有环境、认证摘要和响应计时，紧凑窗中保留发送入口。通用模块标题隐藏尚无对应详情视图的按钮，资产行详情入口继续可用。
+- 沿用自绘窗口边界和规范表头大小写。OpsMaster 图中的桌面背景、浮层阴影和卡片外框保留为设计差异。
+
+## 原生截图
+
+Windows 11 上以同一客户区、主题、模拟 DPI 和 Demo 数据截图。常规样本均为 1440×900 物理像素、模拟 96 DPI；仅包含 OpsTool 客户区。执行入口为 [截图脚本](../../reports/codex/v4/capture.ps1)。
+
+| 模块 | v3 基线 | 本轮集成 |
+| --- | --- | --- |
+| SQL | [改前](../../reports/codex/v4/shots/before-sql.png) | [改后](../../reports/codex/v4/shots/after-sql.png) · [1000×720](../../reports/codex/v4/shots/after-sql-compact.png) |
+| API | [改前](../../reports/codex/v4/shots/before-api.png) | [改后](../../reports/codex/v4/shots/after-api.png) · [详情](../../reports/codex/v4/shots/after-api-details.png) · [认证弹窗](../../reports/codex/v4/shots/after-api-auth.png) · [紧凑深色](../../reports/codex/v4/shots/after-api-dark-compact.png) |
+| SSH | [改前](../../reports/codex/v4/shots/before-ssh.png) | [改后](../../reports/codex/v4/shots/after-ssh.png) · [SFTP](../../reports/codex/v4/shots/after-ssh-sftp.png) |
+| SQL 追踪 | [改前](../../reports/codex/v4/shots/before-trace.png) | [改后](../../reports/codex/v4/shots/after-trace.png) |
+| 审计 | [改前](../../reports/codex/v4/shots/before-audit.png) | [改后](../../reports/codex/v4/shots/after-audit.png) |
+| 资产 | [改前](../../reports/codex/v4/shots/before-assets.png) | [改后](../../reports/codex/v4/shots/after-assets.png) |
+
+SQL 已补录 [模拟 120 DPI](../../reports/codex/v4/shots/after-sql-dpi120.png) 和 [模拟 144 DPI](../../reports/codex/v4/shots/after-sql-dpi144.png)。DeepSeek 原始全桌面截图留在其隔离工作树。
+
+## 验收与候选包
+
+- Windows `amd64` 和 `386` 全量测试通过。默认和 `live` 标签的 `go vet` 通过。
+- 标准构建和 Win7 SDK 构建分别产出 x64/x86。四个 EXE 均在 Windows 11 运行 GDI 冒烟。源码 Direct2D 冒烟、重绘探针、六模块键盘探针通过。
+- 候选在 `dist/long-run-v4/`，Win7 版本在其中的 `win7/`，哈希见 `SHA256SUMS.txt`。
+- Win7 SP1 和 Win10 实机、实际 100%／125% 系统缩放、RDP、跨屏、中文 IME 和屏幕阅读器尚待目标环境验收。

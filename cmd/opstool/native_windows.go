@@ -144,6 +144,7 @@ func runNative(opts startOptions) error {
 		d.app.module = m
 	}
 	d.app.inspector = opts.inspector
+	d.app.api.detailsOpen = opts.inspector && d.app.module == moduleAPI
 	d.startSize = opts.size
 	if opts.open == "sftp" {
 		if sess := d.app.ssh.activeSession(); sess != nil {

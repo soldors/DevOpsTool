@@ -283,10 +283,11 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	a := &d.app.api
 	// 遮罩
 	p.fillRect(dc, area, c.Rail)
-	w, h := px(560), px(370)
+	w, h := px(560), px(386)
+	fieldStep := px(52)
 	extra := int32(0)
 	if a.authStyle == "basic" {
-		extra = px(40)
+		extra = fieldStep
 		h += extra
 	}
 	cx := area.Left + (area.Right-area.Left-w)/2
@@ -311,10 +312,10 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	}
 	p.textLeft(dc, box(card.Left+px(252), card.Top+px(58), px(290), px(24)), p.status, stateColor, authStateLabel(a))
 
-	// 引用字段（G89：字段标签对齐 —— 标签在输入框上方 10/16，输入 30）
-	refLabel := box(card.Left+px(20), card.Top+px(86), px(200), px(14))
+	refTop := card.Top + px(106)
+	refLabel := box(card.Left+px(20), refTop-px(18), px(200), px(14))
 	p.textLeft(dc, refLabel, p.status, c.Muted, "凭据引用")
-	refRect := box(card.Left+px(20), card.Top+px(100), px(360), px(30))
+	refRect := box(card.Left+px(20), refTop, px(360), px(30))
 	border := c.Border
 	if a.authField == 0 {
 		border = c.Accent
@@ -328,8 +329,9 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	d.hits.addFocus(refRect, act("api-auth-field", "", 0), "凭据引用")
 
 	if a.authStyle == "basic" {
-		p.textLeft(dc, box(card.Left+px(20), card.Top+px(126), px(200), px(14)), p.status, c.Muted, "Basic 用户名")
-		userRect := box(card.Left+px(20), card.Top+px(140), px(360), px(30))
+		userTop := refTop + fieldStep
+		p.textLeft(dc, box(card.Left+px(20), userTop-px(18), px(200), px(14)), p.status, c.Muted, "Basic 用户名")
+		userRect := box(card.Left+px(20), userTop, px(360), px(30))
 		border = condU32(a.authField == 2, c.Accent, c.Border)
 		p.roundFrame(dc, userRect, px(radiusControl), border, condI32(a.authField == 2, 2, 1))
 		user := a.authDraftUser
@@ -341,9 +343,9 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	}
 
 	// 秘密字段（遮蔽；标签随 basic 的 extra 下移对齐）
-	secretLabelY := card.Top + px(126) + extra
-	p.textLeft(dc, box(card.Left+px(20), secretLabelY, px(200), px(14)), p.status, c.Muted, "秘密值（遮蔽显示）")
-	keyRect := box(card.Left+px(20), card.Top+px(140)+extra, px(360), px(30))
+	keyTop := refTop + fieldStep + extra
+	p.textLeft(dc, box(card.Left+px(20), keyTop-px(18), px(200), px(14)), p.status, c.Muted, "秘密值（遮蔽显示）")
+	keyRect := box(card.Left+px(20), keyTop, px(360), px(30))
 	border = c.Border
 	if a.authField == 1 {
 		border = c.Accent
@@ -357,7 +359,7 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	d.hits.addFocus(keyRect, act("api-auth-field", "", 1), "秘密值")
 
 	// 已有引用列表（可选择）
-	y := card.Top + px(180) + extra
+	y := keyRect.Bottom + px(14)
 	p.textLeft(dc, box(card.Left+px(20), y, px(200), px(18)), p.status, c.Muted, "已有引用：")
 	y += px(20)
 	shown := 0

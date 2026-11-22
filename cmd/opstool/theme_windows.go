@@ -174,13 +174,13 @@ type glyph struct {
 
 // nativePainter 持有 GDI 字体、画刷与画笔句柄，以及当前主题。
 type nativePainter struct {
-	text, title, small, strong              uintptr
-	pageTitle, panelTitle, body, bodyStrong uintptr
-	table, tableHead, status, code, metric  uintptr
-	brand                                   uintptr
-	brush, pen                              uintptr
-	iconPens                                map[iconPenKey]uintptr
-	theme                                   themeState
+	text, title, small, strong                        uintptr
+	pageTitle, panelTitle, body, bodyStrong           uintptr
+	table, tableHead, tableMono, status, code, metric uintptr
+	brand                                             uintptr
+	brush, pen                                        uintptr
+	iconPens                                          map[iconPenKey]uintptr
+	theme                                             themeState
 }
 
 func newNativePainter(dpi int32, theme themeState) nativePainter {
@@ -198,6 +198,7 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		bodyStrong: makeSpecFont(fontBodyStrong, dpi),
 		table:      makeSpecFont(fontTable, dpi),
 		tableHead:  makeSpecFont(fontTableHead, dpi),
+		tableMono:  makeMonoFont(fontTable, dpi),
 		status:     makeSpecFont(fontStatus, dpi),
 		code:       makeMonoFont(fontCode, dpi),
 		metric:     makeSpecFont(fontMetric, dpi),
@@ -221,7 +222,7 @@ func (p nativePainter) release() {
 	for _, font := range [...]uintptr{
 		p.text, p.title, p.small, p.strong,
 		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,
-		p.table, p.tableHead, p.status, p.code, p.metric, p.brand,
+		p.table, p.tableHead, p.tableMono, p.status, p.code, p.metric, p.brand,
 	} {
 		if font != 0 {
 			deleteObject.Call(font)

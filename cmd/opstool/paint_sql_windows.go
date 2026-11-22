@@ -515,7 +515,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p.fillRect(dc, r, c.Canvas)
 	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
 	s := d.app.currentSession()
-	tabH := px(36)
+	tabH := px(resultTabHeight)
 	// 子标签：结果集 / 执行消息 / 执行历史
 	tabs := []string{"结果集", "执行消息", "执行历史"}
 	x := r.Left + px(8)
@@ -524,17 +524,17 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		activeTab = s.view.resultTab
 	}
 	for i, name := range tabs {
-		w := px(int32(70 + 8*len([]rune(name))))
-		tr := box(x, r.Top+px(2), w, tabH)
-		tc := c.Muted
+		w := textWidth(dc, p.bodyStrong, name) + px(28)
+		tr := box(x, r.Top+px(5), w, tabH-px(9))
+		font, tc := p.body, c.Muted
 		if i == activeTab {
-			tc = c.Text
-			p.hLine(dc, tr.Left+px(6), tr.Bottom-1, tr.Right-tr.Left-px(12), c.Accent)
+			font, tc = p.bodyStrong, c.Accent
+			p.roundRect(dc, tr, px(radiusControl), c.Selected)
 		} else if d.hoverIn(tr) {
-			p.roundRect(dc, tr, px(4), c.Hover)
+			p.roundRect(dc, tr, px(radiusControl), c.Hover)
 		}
-		p.textCenter(dc, tr, p.body, tc, name)
-		d.hits.add(tr, act("restab", "", i), name)
+		p.textCenter(dc, tr, font, tc, name)
+		d.hits.addFocus(tr, act("restab", "", i), name)
 		x = tr.Right + px(4)
 	}
 	// 导出按钮（结果集有数据时可用）
@@ -557,7 +557,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	}
 	p.hLine(dc, r.Left, r.Top+tabH, r.Right-r.Left, c.Border)
 
-	body := wapi.RECT{Left: r.Left, Top: r.Top + tabH + 1, Right: r.Right - 1, Bottom: r.Bottom - 1}
+	body := resultBodyRect(r, px)
 	switch activeTab {
 	case 1:
 		d.paintMessages(dc, body, s)

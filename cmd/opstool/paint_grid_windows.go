@@ -14,6 +14,28 @@ import (
 )
 
 const resultPageSize = 12
+const resultTabHeight = 36
+
+func resultBodyRect(r wapi.RECT, px func(int32) int32) wapi.RECT {
+	return wapi.RECT{Left: r.Left, Top: r.Top + px(resultTabHeight) + 1, Right: r.Right - 1, Bottom: r.Bottom - 1}
+}
+
+func (d *nativeWindow) resultGridMetrics(body wapi.RECT) (tools, header, footer int32) {
+	tools, header, footer = d.px(34), d.px(30), d.px(30)
+	if body.Bottom-body.Top < tools+header+footer+d.px(tableRowHeight) {
+		tools, header, footer = d.px(26), d.px(24), d.px(24)
+	}
+	return
+}
+
+func (d *nativeWindow) resultRowsPerPage(body wapi.RECT) int {
+	tools, header, footer := d.resultGridMetrics(body)
+	return max(1, min(resultPageSize, int((body.Bottom-body.Top-tools-header-footer)/d.px(tableRowHeight))))
+}
+
+func (d *nativeWindow) currentResultPageSize() int {
+	return d.resultRowsPerPage(resultBodyRect(d.layout.results, d.px))
+}
 
 func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	p, c, px := d.painter, d.painter.col(), d.px
@@ -40,33 +62,36 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 		return
 	}
 
-	// 顶部工具：记录数 / 耗时 / 筛选框
-	toolsH := px(34)
+	toolsH, headerH, pageH := d.resultGridMetrics(r)
 	tools := box(r.Left, r.Top, r.Right-r.Left, toolsH)
 	p.fillRect(dc, tools, c.Panel)
-	drawCheckGlyph(dc, p, box(tools.Left+px(12), tools.Top+px(10), px(13), px(13)), c.Success)
-	p.textLeft(dc, box(tools.Left+px(30), tools.Top, px(160), toolsH), p.table, c.Text, fmt.Sprintf("%d 条记录", res.eivedRows))
-	p.textLeft(dc, box(tools.Left+px(136), tools.Top, px(120), toolsH), p.table, c.Muted, fmt.Sprintf("·  %d ms", res.elapsed.Milliseconds()))
+	drawCheckGlyph(dc, p, box(tools.Left+px(12), tools.Top+(toolsH-px(13))/2, px(13), px(13)), c.Success)
+	count := fmt.Sprintf("%d 条记录", res.eivedRows)
+	countW := textWidth(dc, p.tableHead, count)
+	p.textLeft(dc, box(tools.Left+px(32), tools.Top, countW+px(4), toolsH), p.tableHead, c.Text, count)
+	p.textLeft(dc, box(tools.Left+px(42)+countW, tools.Top, px(116), toolsH), p.table, c.Muted, fmt.Sprintf("·  %d ms", res.elapsed.Milliseconds()))
 	// 筛选框
-	filterR := box(tools.Right-px(212), tools.Top+px(4), px(200), px(26))
+	filterW := min(px(200), (tools.Right-tools.Left)/2)
+	filterR := box(tools.Right-filterW-px(12), tools.Top+px(3), filterW, toolsH-px(6))
 	p.roundRect(dc, filterR, px(radiusControl), c.Raised)
 	p.roundFrame(dc, filterR, px(radiusControl), c.Border, 1)
-	drawSearchGlyph(dc, p, box(filterR.Left+px(6), filterR.Top+px(5), px(16), px(16)), c.Muted)
+	drawSearchGlyph(dc, p, box(filterR.Left+px(6), filterR.Top+(filterR.Bottom-filterR.Top-px(16))/2, px(16), px(16)), c.Muted)
 	p.textLeft(dc, box(filterR.Left+px(28), filterR.Top, filterR.Right-filterR.Left-px(34), filterR.Bottom-filterR.Top), p.table, orDefaultColor(s.view.filter, c.Text, c.Muted), orDefault(s.view.filter, "筛选结果…"))
 	d.hits.addFocus(filterR, act("filter", "", 0), "筛选结果")
 	p.hLine(dc, r.Left, tools.Bottom-1, r.Right-r.Left, c.Border)
 
-	rows := visibleRows(res, s.view)
-	headerH := px(30)
-	tableTop := tools.Bottom
-	// 分页条在底部
-	pageH := px(30)
+	order := visibleRowOrder(res, s.view)
 	tableBottom := r.Bottom - pageH
-	if tableBottom < tableTop+headerH {
-		tableBottom = tableTop + headerH
+	if tableBottom < tools.Bottom+headerH {
+		return
 	}
-	d.paintGridTable(dc, box(r.Left, tableTop, r.Right-r.Left, tableBottom-tableTop), s, res, rows)
-	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), s, len(rows))
+	perPage := d.resultRowsPerPage(r)
+	pages := max(1, (len(order)+perPage-1)/perPage)
+	s.view.page = max(1, min(s.view.page, pages))
+	start := (s.view.page - 1) * perPage
+	end := min(start+perPage, len(order))
+	d.paintGridTable(dc, box(r.Left, tools.Bottom, r.Right-r.Left, tableBottom-tools.Bottom), s, res, order[start:end], start, headerH)
+	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), s.view.page, pages, start, end, len(order))
 }
 
 func orDefaultColor(s string, nonEmpty, empty uint32) uint32 {
@@ -143,9 +168,9 @@ func parseFloat(s string) float64 {
 	return f
 }
 
-func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *resultSnapshot, rows []cellRow) {
+func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *resultSnapshot, order []int, offset int, headerH int32) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	if len(rows) == 0 {
+	if len(order) == 0 {
 		if len(res.rows) == 0 {
 			drawEmptyState(dc, p, c, r, "查询返回 0 行", "可以修改查询条件后重新运行。")
 		} else {
@@ -153,42 +178,23 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		}
 		return
 	}
-	headerH := px(30)
 	rowH := px(tableRowHeight)
-
-	// 列宽：行号列 + 各列按内容估算的最小固定宽
 	indexW := px(48)
-	widths := make([]int32, len(res.columns))
-	for i, col := range res.columns {
-		w := textWidth(dc, p.tableHead, col.label) + px(28)
-		if w < px(110) {
-			w = px(110)
-		}
-		widths[i] = w
+	widths, totalW := d.resultColumnWidths(dc, res, r.Right-r.Left-indexW)
+	s.view.gridScrollLimit = max(0, totalW+indexW-(r.Right-r.Left))
+	s.view.gridScrollX = min(s.view.gridScrollX, s.view.gridScrollLimit)
+	scrollX := s.view.gridScrollX
+	if saved, _, _ := gdiSaveDC.Call(dc); saved != 0 {
+		gdiIntersectClipRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
+		defer gdiRestoreDC.Call(dc, saved)
 	}
-	totalW := indexW
-	for _, w := range widths {
-		totalW += w
-	}
-	scrollX := d.app.gridScrollX
-	if scrollX < 0 {
-		scrollX = 0
-	}
-	if maxX := totalW - (r.Right - r.Left); maxX > 0 {
-		if scrollX > maxX {
-			scrollX = maxX
-		}
-	} else {
-		scrollX = 0
-	}
-	d.app.gridScrollX = scrollX
 
 	header := box(r.Left, r.Top, r.Right-r.Left, headerH)
 	p.fillRect(dc, header, c.Raised)
 	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.Border)
 
 	// 行号表头
-	p.textLeft(dc, box(r.Left-scrollX+px(10), header.Top, indexW, headerH), p.tableHead, c.Muted, "#")
+	p.textLeft(dc, box(r.Left-scrollX+px(10), header.Top, indexW-px(12), headerH), p.tableHead, c.Muted, "#")
 
 	colX := r.Left + indexW - scrollX
 	for i, col := range res.columns {
@@ -212,6 +218,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				ir := box(tr.Right+px(2), header.Top+(headerH-px(14))/2, px(14), px(14))
 				iconSort(dc, p, ir, s.view.sortAsc, c.Muted)
 			}
+			colRect.Left, colRect.Right = max(colRect.Left, r.Left), min(colRect.Right, r.Right)
 			d.hits.add(colRect, act("sort", col.key, 0), "排序 "+col.label)
 		}
 		colX += widths[i]
@@ -219,22 +226,9 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 
 	// 数据行（可视区域按需绘制，支持 10,000 行）
 	bodyTop := header.Bottom
-	visibleRowsN := int((r.Bottom - bodyTop) / rowH)
-	page := s.view.page
-	if page < 1 {
-		page = 1
-	}
-	totalPages := maxInt(1, (len(rows)+resultPageSize-1)/resultPageSize)
-	if page > totalPages {
-		page = totalPages
-	}
-	offset := (page - 1) * resultPageSize
-	if visibleRowsN > len(rows)-offset {
-		visibleRowsN = len(rows) - offset
-	}
-	for rowIdx := 0; rowIdx < visibleRowsN; rowIdx++ {
+	for rowIdx, sourceRow := range order {
 		abs := offset + rowIdx
-		row := rows[abs]
+		row := res.rows[sourceRow]
 		y := bodyTop + int32(rowIdx)*rowH
 		lineR := box(r.Left, y, r.Right-r.Left, rowH)
 		if abs == s.view.selected {
@@ -243,7 +237,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			p.fillRect(dc, lineR, c.Hover)
 		}
 		// 行号
-		p.textLeft(dc, box(r.Left+px(10), y, indexW, rowH), p.table, c.Muted, fmt.Sprintf("%d", abs+1))
+		p.textLeft(dc, box(r.Left-scrollX+px(10), y, indexW-px(12), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", abs+1))
 		cx := r.Left + indexW - scrollX
 		for i, col := range res.columns {
 			cell := box(cx, y, widths[i], rowH)
@@ -251,18 +245,18 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				vis := box(maxI(cell.Left, r.Left)+px(10), y, minI(cell.Right, r.Right)-maxI(cell.Left, r.Left)-px(14), rowH)
 				val := row[col.key]
 				// D56：NULL 用 Muted 色显式显示 "NULL"，与空串（空白）区分。
-				if res.isNull(abs, col.key) {
+				if res.isNull(sourceRow, col.key) {
 					p.textLeft(dc, vis, p.table, c.Muted, nullMarker)
 					cx += widths[i]
 					continue
 				}
 				switch col.typ {
 				case colNumber:
-					p.textRight(dc, vis, p.table, c.Text, formatNumber(val))
+					p.textRight(dc, vis, p.tableMono, c.Text, formatNumber(val))
 				case colBadge:
-					drawStatusBadge(dc, p, c, vis, val)
+					d.drawStatusBadge(dc, p, c, vis, val)
 				default:
-					p.textLeft(dc, vis, p.table, c.Text, val)
+					p.textLeft(dc, vis, p.resultValueFont(col), c.Text, val)
 				}
 			}
 			cx += widths[i]
@@ -276,6 +270,49 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		p.roundRect(dc, note, px(10), c.WarningBg)
 		p.textCenter(dc, note, p.status, c.Warning, fmt.Sprintf("预览上限，显示前 %d 行", res.eivedRows))
 	}
+}
+
+func (p nativePainter) resultValueFont(col column) uintptr {
+	if col.typ == colNumber || strings.HasSuffix(col.key, "_id") || col.key == "id" || strings.HasSuffix(col.key, "_at") {
+		return p.tableMono
+	}
+	return p.table
+}
+
+func (d *nativeWindow) resultColumnWidths(dc uintptr, res *resultSnapshot, available int32) ([]int32, int32) {
+	p, px := d.painter, d.px
+	widths := make([]int32, len(res.columns))
+	total := int32(0)
+	stretch := 0
+	for i, col := range res.columns {
+		w := max(px(110), textWidth(dc, p.tableHead, col.label)+px(44))
+		font := p.resultValueFont(col)
+		for _, row := range res.rows[:min(len(res.rows), resultPageSize)] {
+			value, _, _ := strings.Cut(row[col.key], "\n")
+			if col.typ == colNumber {
+				value = formatNumber(value)
+			}
+			w = max(w, min(px(248), textWidth(dc, font, truncateStr(value, 44))+px(28)))
+		}
+		widths[i] = w
+		total += w
+		if col.typ == colText {
+			stretch++
+		}
+	}
+	if stretch == 0 || total >= available {
+		return widths, total
+	}
+	spare := available - total
+	for i, col := range res.columns {
+		if col.typ == colText {
+			extra := spare / int32(stretch)
+			widths[i] += extra
+			spare -= extra
+			stretch--
+		}
+	}
+	return widths, available
 }
 
 func formatNumber(s string) string {
@@ -314,7 +351,7 @@ func withThousands(s string) string {
 	return out
 }
 
-func drawStatusBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, val string) {
+func (d *nativeWindow) drawStatusBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, val string) {
 	fg, bg := c.Muted, c.Raised
 	switch val {
 	case "已支付", "已完成":
@@ -327,35 +364,29 @@ func drawStatusBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, val
 		fg, bg = c.Accent, c.Selected
 	}
 	w, _ := textSize(dc, p.table, val)
-	bw := w + 16
-	br := box(r.Left, r.Top+(r.Bottom-r.Top-18)/2, bw, 18)
-	p.roundRect(dc, br, 9, bg)
+	h := d.px(18)
+	bw := min(r.Right-r.Left, w+d.px(16))
+	if bw <= 0 {
+		return
+	}
+	br := box(r.Left, r.Top+(r.Bottom-r.Top-h)/2, bw, h)
+	p.roundRect(dc, br, h/2, bg)
 	p.textCenter(dc, br, p.table, fg, val)
 }
 
-func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, s *session, total int) {
+func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Panel)
 	p.hLine(dc, r.Left, r.Top, r.Right-r.Left, c.Border)
-	page := s.view.page
-	if page < 1 {
-		page = 1
+	first := start + 1
+	if start == end {
+		first = 0
 	}
-	pages := maxInt(1, (total+resultPageSize-1)/resultPageSize)
-	if page > pages {
-		page = pages
-	}
-	offset := (page - 1) * resultPageSize
-	shown := minInt(resultPageSize, total-offset)
-	start := offset + 1
-	if shown <= 0 {
-		start = 0
-	}
-	p.textLeft(dc, box(r.Left+px(14), r.Top, px(220), r.Bottom-r.Top), p.table, c.Muted, fmt.Sprintf("%d–%d / %d 行", start, offset+shown, total))
+	p.textLeft(dc, box(r.Left+px(14), r.Top, px(220), r.Bottom-r.Top), p.tableMono, c.Muted, fmt.Sprintf("%d–%d / %d 行", first, end, total))
 	// 上/下一页
 	nextW := px(28)
-	prevR := box(r.Right-px(120), r.Top+px(3), nextW, px(24))
-	nextR := box(r.Right-px(36), r.Top+px(3), nextW, px(24))
+	prevR := box(r.Right-px(120), r.Top, nextW, r.Bottom-r.Top)
+	nextR := box(r.Right-px(36), r.Top, nextW, r.Bottom-r.Top)
 	pageLbl := box(prevR.Right, r.Top, nextR.Left-prevR.Right, r.Bottom-r.Top)
 	if page > 1 {
 		if d.hoverIn(prevR) {
@@ -370,8 +401,12 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, s *session, tota
 		drawChevron(dc, p, (nextR.Left+nextR.Right)/2, (nextR.Top+nextR.Bottom)/2, px(4), true, c.Muted)
 	}
 	p.textCenter(dc, pageLbl, p.table, c.Text, fmt.Sprintf("%d / %d", page, pages))
-	d.hits.add(prevR, act("page", "", -1), "上一页")
-	d.hits.add(nextR, act("page", "", 1), "下一页")
+	if page > 1 {
+		d.hits.addFocus(prevR, act("page", "", -1), "上一页")
+	}
+	if page < pages {
+		d.hits.addFocus(nextR, act("page", "", 1), "下一页")
+	}
 }
 
 func drawCheckGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
@@ -496,4 +531,3 @@ func minInt(a, b int) int {
 	}
 	return b
 }
-

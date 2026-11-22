@@ -63,16 +63,16 @@ func rowOriginal(r *resultSnapshot, rowIdx int, cols []column) string {
 // ---------- 剪贴板 ----------
 
 var (
-	user32clip       = syscall.NewLazyDLL("user32.dll")
-	procOpenClipboard  = user32clip.NewProc("OpenClipboard")
-	procCloseClipboard = user32clip.NewProc("CloseClipboard")
-	procEmptyClipboard = user32clip.NewProc("EmptyClipboard")
+	user32clip           = syscall.NewLazyDLL("user32.dll")
+	procOpenClipboard    = user32clip.NewProc("OpenClipboard")
+	procCloseClipboard   = user32clip.NewProc("CloseClipboard")
+	procEmptyClipboard   = user32clip.NewProc("EmptyClipboard")
 	procSetClipboardData = user32clip.NewProc("SetClipboardData")
-	kernel32clip     = syscall.NewLazyDLL("kernel32.dll")
-	procGlobalAlloc  = kernel32clip.NewProc("GlobalAlloc")
-	procGlobalLock   = kernel32clip.NewProc("GlobalLock")
-	procGlobalUnlock = kernel32clip.NewProc("GlobalUnlock")
-	procRtlMoveMemory = kernel32clip.NewProc("RtlMoveMemory")
+	kernel32clip         = syscall.NewLazyDLL("kernel32.dll")
+	procGlobalAlloc      = kernel32clip.NewProc("GlobalAlloc")
+	procGlobalLock       = kernel32clip.NewProc("GlobalLock")
+	procGlobalUnlock     = kernel32clip.NewProc("GlobalUnlock")
+	procRtlMoveMemory    = kernel32clip.NewProc("RtlMoveMemory")
 )
 
 const cfUnicodeText = 13
@@ -108,34 +108,35 @@ func setClipboardText(owner uintptr, text string) bool {
 // copySelectedRowOriginal 复制当前选中行的原值（D56）。返回是否成功。
 func (d *nativeWindow) copySelectedRowOriginal() bool {
 	s := d.app.currentSession()
-	if s == nil || s.result == nil || s.view.selected < 0 {
+	if d.app.module != moduleSQL || s == nil || s.result == nil || s.view.selected < 0 || s.view.resultTab != 0 {
 		return false
 	}
-	if s.view.selected >= len(s.result.rows) {
+	order := visibleRowOrder(s.result, s.view)
+	if s.view.selected >= len(order) {
 		return false
 	}
-	text := rowOriginal(s.result, s.view.selected, s.result.columns)
+	text := rowOriginal(s.result, order[s.view.selected], s.result.columns)
 	return setClipboardText(d.hwnd, text)
 }
 
 // onResultRowKey 处理结果区上下键移动选中行（D56）。仅在当前会话有结果、结果标签激活时生效。
 func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 	s := d.app.currentSession()
-	if s == nil || s.result == nil {
+	if d.app.module != moduleSQL || s == nil || s.result == nil {
 		return false
 	}
 	if s.view.resultTab != 0 {
 		return false
 	}
-	rows := visibleRows(s.result, s.view)
-	if len(rows) == 0 {
+	order := visibleRowOrder(s.result, s.view)
+	if len(order) == 0 {
 		return false
 	}
 	sel := s.view.selected
 	if sel < 0 {
 		sel = 0
 	} else if vk == vkDown {
-		if sel < len(rows)-1 {
+		if sel < len(order)-1 {
 			sel++
 		}
 	} else if vk == vkUp {
@@ -143,7 +144,8 @@ func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 			sel--
 		}
 	}
-	s.view.selected = sel
+	s.view.selected = min(sel, len(order)-1)
+	s.view.page = s.view.selected/d.currentResultPageSize() + 1
 	d.invalidate()
 	return true
 }

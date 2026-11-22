@@ -165,12 +165,13 @@ type resultSnapshot struct {
 
 // viewState 是每个结果标签独立的视图状态（筛选/排序/分页/选中）。
 type viewState struct {
-	resultTab int // 0 结果集, 1 消息, 2 历史
-	filter    string
-	sortKey   string
-	sortAsc   bool
-	page      int
-	selected  int
+	resultTab                    int // 0 结果集, 1 消息, 2 历史
+	filter                       string
+	sortKey                      string
+	sortAsc                      bool
+	page                         int
+	selected                     int
+	gridScrollX, gridScrollLimit int32
 }
 
 func defaultView() viewState { return viewState{page: 1, selected: -1} }
@@ -237,7 +238,6 @@ type appState struct {
 	sidebarBottomY int32
 	sidebarScroll  int32
 	// 结果网格横向滚动偏移（物理像素）
-	gridScrollX int32
 	gridScrollY int32
 }
 
@@ -405,20 +405,24 @@ type apiState struct {
 	draft    string
 
 	// D27+ 集合/环境/请求结构（原型三分栏）
-	collections    []apiCollection
-	environments   []apiEnvironment
-	activeColl     int // collections 索引
-	activeReq      int // 当前集合内 requests 索引
-	activeEnv      int // environments 索引
-	headers        []apiHeader
-	editField      string // 当前编辑字段：url/body/header-key-N/header-val-N
-	editHeader     int
-	liveMode       bool   // -live：接 apicfg/httpsvc
-	activeSendID   int    // 本地发送标识（与后端 RequestID 映射）
-	viewID         uint64 // 切换草稿时使当前发送的响应失效
-	sendViewID     uint64
-	unavailable    string
-	selectedHeader int
+	collections                       []apiCollection
+	sidebarSearch                     string
+	expandedCollections               map[string]bool
+	sidebarScroll, sidebarScrollLimit int32
+	detailsOpen                       bool
+	environments                      []apiEnvironment
+	activeColl                        int // collections 索引
+	activeReq                         int // 当前集合内 requests 索引
+	activeEnv                         int // environments 索引
+	headers                           []apiHeader
+	editField                         string // 当前编辑字段：url/body/header-key-N/header-val-N
+	editHeader                        int
+	liveMode                          bool   // -live：接 apicfg/httpsvc
+	activeSendID                      int    // 本地发送标识（与后端 RequestID 映射）
+	viewID                            uint64 // 切换草稿时使当前发送的响应失效
+	sendViewID                        uint64
+	unavailable                       string
+	selectedHeader                    int
 	// 响应分页/滚动
 	respScroll int
 	respTab    int    // 0 正文 1 响应头
@@ -509,7 +513,7 @@ func newAPIState() apiState {
 	a := apiState{
 		method: "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
 		body: "{\n  \"service\": \"orders\"\n}", region: "cn-east-1", token: "{{read_token}}",
-		sent: true, reqID: 1, activeColl: -1, activeReq: -1, activeEnv: 0,
+		sent: true, reqID: 1, activeColl: 0, activeReq: 0, activeEnv: 0,
 		authStyle: "none",
 		headers:   []apiHeader{{key: "Accept", value: "application/json"}},
 		response: &apiResponse{
@@ -520,7 +524,7 @@ func newAPIState() apiState {
 	}
 	a.collections = []apiCollection{
 		{id: "coll-orders", name: "订单服务", reqs: []apiRequestSpec{
-			{id: "req-health", name: "健康检查", method: "GET", url: "{{base_url}}/v1/orders/health", body: "", headers: []apiHeader{{key: "Accept", value: "application/json"}}},
+			{id: "req-health", name: "健康检查", method: "GET", url: "{{base_url}}/v1/orders/health", body: a.body, headers: []apiHeader{{key: "Accept", value: "application/json"}}},
 			{id: "req-list", name: "订单列表", method: "GET", url: "{{base_url}}/v1/orders?limit=20", body: "", headers: []apiHeader{}},
 		}},
 	}

@@ -82,6 +82,9 @@ var (
 	removeSubclass    = commonControls.NewProc("RemoveWindowSubclass")
 	defSubclass       = commonControls.NewProc("DefSubclassProc")
 	getKeyState       = windows.NewLazySystemDLL("user32.dll").NewProc("GetKeyState")
+	editorGetDC       = windows.NewLazySystemDLL("user32.dll").NewProc("GetDC")
+	editorReleaseDC   = windows.NewLazySystemDLL("user32.dll").NewProc("ReleaseDC")
+	editorDeviceCaps  = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
 	subclassCallback  uintptr
 	panes             = make(map[uintptr]*Pane) // Owned by the UI thread.
 )
@@ -175,9 +178,11 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		comment, number, keyword, strColor = 0x5F6C80, 0xB45309, 0x4338CA, 0x167356
 	}
 	p.send(sciSetCodePage, 65001, 0)
-	// Scintilla sizes fonts in hundredths of a point and applies the screen DPI.
-	const editorFontSize = 13 * 100 * 72 / 96
-	const lineNumberFontSize = 11 * 100 * 72 / 96
+	// Scintilla converts points using its device context DPI. A forced workbench
+	// DPI changes the target size while leaving that device context unchanged.
+	deviceDPI := p.deviceDPI(dpi)
+	editorFontSize := scintillaPointSize(13, dpi, deviceDPI)
+	lineNumberFontSize := scintillaPointSize(11, dpi, deviceDPI)
 	p.sendString(sciStyleSetFont, styleDefault, "Consolas")
 	p.send(sciStyleSetSizeFractional, styleDefault, editorFontSize)
 	p.send(sciStyleSetFore, styleDefault, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg))))
@@ -192,10 +197,10 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetExtraAscent, uintptr(linePadding/2), 0)
 	p.send(sciSetExtraDescent, uintptr(linePadding-linePadding/2), 0)
 	p.send(sciSetMarginType, 0, 1) // SC_MARGIN_NUMBER
-	p.send(sciSetMarginWidth, 0, uintptr(48*dpi/96))
+	p.send(sciSetMarginWidth, 0, uintptr((36*dpi+48)/96))
 	p.send(sciSetMarginWidth, 1, 0)
-	p.send(sciSetMarginLeft, 0, uintptr(14*dpi/96))
-	p.send(sciSetMarginRight, 0, uintptr(14*dpi/96))
+	p.send(sciSetMarginLeft, 0, uintptr((8*dpi+48)/96))
+	p.send(sciSetMarginRight, 0, uintptr((8*dpi+48)/96))
 	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciTrackScrollWidth, 1, 0)
 	p.send(sciSetCaretFore, uintptr(xc.RGB(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
@@ -214,6 +219,23 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		p.send(sciStyleSetFore, style, uintptr(color))
 	}
 	p.sendString(sciSetKeywords, 0, "as asc by count desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date sum")
+}
+
+func (p *Pane) deviceDPI(fallback int32) int32 {
+	dc, _, _ := editorGetDC.Call(p.hwnd)
+	if dc != 0 {
+		defer editorReleaseDC.Call(p.hwnd, dc)
+		dpi, _, _ := editorDeviceCaps.Call(dc, 90) // LOGPIXELSY
+		if dpi > 0 {
+			return int32(dpi)
+		}
+	}
+	return fallback
+}
+
+func scintillaPointSize(logicalPx, targetDPI, deviceDPI int32) uintptr {
+	divisor := 96 * deviceDPI
+	return uintptr((logicalPx*7200*targetDPI + divisor/2) / divisor)
 }
 
 // GetText 读取完整正文（UTF-8）。
