@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 )
 
@@ -72,8 +73,13 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 	if host == nil {
 		return
 	}
-	if d.live != nil {
-		d.setToast("真实 SSH 连接尚未启用")
+	if d.sshLive != nil {
+		// D64：真实模式先探查主机指纹（用户动作触发），首次需确认，变更阻断。
+		sess.gen++
+		sess.status = sshConnecting
+		sess.lines = append(sess.lines, sshLine{"正在探查 " + host.host + ":" + host.port + " 的主机指纹…", "muted"})
+		d.invalidate()
+		d.sshLive.inspectAndPrompt(sess, host)
 		return
 	}
 	// 首发连接：进入等待确认（模拟首次指纹）。
@@ -114,6 +120,9 @@ func sshAlg(h *sshHost) string { return "ssh-ed25519" }
 
 // disconnectSSH 断开当前会话。
 func (d *nativeWindow) disconnectSSH(sess *sshSession) {
+	if d.sshLive != nil {
+		d.sshLive.disconnect(sess.id)
+	}
 	sess.status = sshDisconnected
 	sess.gen++
 	sess.lines = append(sess.lines, sshLine{"会话已断开。", "danger"})
@@ -122,12 +131,22 @@ func (d *nativeWindow) disconnectSSH(sess *sshSession) {
 
 // reconnectSSH 重连（同会话，代次+1）。
 func (d *nativeWindow) reconnectSSH() {
-	if d.live != nil {
-		d.setToast("真实 SSH 连接尚未启用")
-		return
-	}
 	sess := d.app.ssh.activeSession()
 	if sess == nil {
+		return
+	}
+	if d.sshLive != nil {
+		// 真实模式：先关闭旧连接，再按已信任流程重连（代次+1）。
+		d.sshLive.disconnect(sess.id)
+		sess.gen++
+		sess.status = sshConnecting
+		sess.lines = append(sess.lines, sshLine{"重新连接中…", "muted"})
+		host := d.sshHostByID(sess.hostID)
+		if host == nil {
+			return
+		}
+		d.invalidate()
+		d.sshLive.inspectAndPrompt(sess, host)
 		return
 	}
 	sess.gen++
@@ -154,6 +173,23 @@ func (d *nativeWindow) confirmHostKey() {
 		return
 	}
 	sess.lines = append(sess.lines, sshLine{"已接受主机指纹：" + pr.fingerprint, "quiet"})
+	if d.sshLive != nil {
+		token := d.sshPendingToken[sess.id]
+		delete(d.sshPendingToken, sess.id)
+		if ok, err := d.sshLive.confirmPrompt(sess, token); !ok {
+			sess.status = sshFailed
+			sess.lines = append(sess.lines, sshLine{"确认指纹失败：" + sshErrText(err), "danger"})
+			d.invalidate()
+			return
+		}
+		host := d.sshHostByID(sess.hostID)
+		if host != nil {
+			sess.status = sshConnecting
+			d.sshLive.startSession(sess, host)
+		}
+		d.invalidate()
+		return
+	}
 	d.completeMockConnect(sess, d.sshHostByID(sess.hostID))
 	d.invalidate()
 }
@@ -232,6 +268,13 @@ func (d *nativeWindow) sshInputSubmit() {
 	if cmd == "" {
 		return
 	}
+	if d.sshLive != nil {
+		// 真实模式：把整行（含换行）发送到活动会话；回显由服务端回传。
+		_ = d.sshLive.writeInput(sess.id, []byte(sess.input+"\n"))
+		sess.input = ""
+		d.invalidate()
+		return
+	}
 	sess.input = ""
 	sess.lines = append(sess.lines, sshLine{"ops@host:~$ " + cmd, "quiet"})
 	sess.lines = append(sess.lines, sshLine{simulateSSHCommand(cmd), ""})
@@ -287,11 +330,27 @@ func (d *nativeWindow) sshFormConnect() {
 	if trimSpace(f.port) == "" {
 		f.port = "22"
 	}
+	// D63：端口与用户名校验。
+	if p, err := strconv.Atoi(trimSpace(f.port)); err != nil || p < 1 || p > 65535 {
+		f.err = "端口必须是 1-65535 的整数"
+		d.invalidate()
+		return
+	}
+	if trimSpace(f.user) == "" {
+		f.err = "用户名不能为空"
+		d.invalidate()
+		return
+	}
 	id := f.name
+	liveHost := d.sshLive != nil
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
-		id: id, name: f.name, host: f.host, port: f.port, user: f.user, credRef: f.credRef, env: envTest,
+		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user), credRef: f.credRef, env: envTest, live: liveHost,
 	})
 	d.app.ssh.hostForm = sshHostForm{}
+	// D63：保存后写回磁盘，重开可恢复主机列表。
+	if liveHost {
+		d.persistLiveSSHHosts()
+	}
 	d.newSSHSession(id)
 	sess := d.app.ssh.activeSession()
 	if sess != nil {

@@ -105,6 +105,7 @@ func (b *liveWorkbench) close() {
 }
 
 func (d *nativeWindow) initLive(dir string) error {
+	d.liveDataDir = dir
 	b, err := openLiveWorkbench(dir, func(ev core.Event) {
 		d.postToUI(func() { d.onLiveEvent(ev) })
 	})
@@ -128,6 +129,18 @@ func (d *nativeWindow) initLive(dir string) error {
 		b.api.loadIntoUI(&d.app.api)
 	} else {
 		d.app.api = apiState{liveMode: true, method: "GET", unavailable: b.apiErr.Error(), activeColl: -1, activeReq: -1, activeEnv: -1}
+	}
+	// D63：初始化真实 SSH/SFTP 桥，加载真实主机清单（用户动作才连接）。
+	sl, serr := openSSHLive(d, dir, b.creds, b.records)
+	if serr != nil {
+		d.app.ssh.liveMode = true
+		d.app.ssh.hosts = nil
+		d.app.ssh.sessions = nil
+		d.setToast("SSH 服务初始化失败：" + sshErrText(serr))
+	} else {
+		d.sshLive = sl
+		d.app.ssh.liveMode = true
+		d.loadLiveSSHHosts(dir)
 	}
 	return nil
 }

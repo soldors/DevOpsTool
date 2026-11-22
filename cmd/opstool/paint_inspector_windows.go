@@ -112,12 +112,18 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 
 	// 选中记录详情
 	if s.result != nil && s.view.selected >= 0 {
-		rows := visibleRows(s.result, s.view)
-		if s.view.selected < len(rows) {
-			row := rows[s.view.selected]
+		order := visibleRowOrder(s.result, s.view)
+		if s.view.selected < len(order) {
+			abs := order[s.view.selected]
 			sectionTitle("记录详情")
 			for _, col := range s.result.columns {
-				prop(col.label, row[col.key])
+				// D56：NULL 显式显示为 "NULL"，与空串（空白）区分。
+				val, isNull := cellOriginal(s.result, abs, col.key)
+				if isNull {
+					prop(col.label, nullMarker)
+				} else {
+					prop(col.label, val)
+				}
 			}
 			y += px(8)
 		}

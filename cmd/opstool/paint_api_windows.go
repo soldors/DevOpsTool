@@ -379,11 +379,17 @@ func statusCodeColor(c colorToken, code int) uint32 {
 }
 
 func errBadgeLabel(resp *apiResponse) string {
-	if resp.errKind == "canceled" {
+	switch resp.errKind {
+	case "canceled":
 		return "已取消"
-	}
-	if resp.errKind == "timeout" {
+	case "timeout":
 		return "超时"
+	case "cert":
+		return "证书校验失败"
+	case "network":
+		return "网络不可达"
+	case "invalid":
+		return "配置无效"
 	}
 	return "请求失败"
 }

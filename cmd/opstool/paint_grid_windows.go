@@ -250,6 +250,12 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			if cell.Right > r.Left && cell.Left < r.Right {
 				vis := box(maxI(cell.Left, r.Left)+px(10), y, minI(cell.Right, r.Right)-maxI(cell.Left, r.Left)-px(14), rowH)
 				val := row[col.key]
+				// D56：NULL 用 Muted 色显式显示 "NULL"，与空串（空白）区分。
+				if res.isNull(abs, col.key) {
+					p.textLeft(dc, vis, p.table, c.Muted, nullMarker)
+					cx += widths[i]
+					continue
+				}
 				switch col.typ {
 				case colNumber:
 					p.textRight(dc, vis, p.table, c.Text, formatNumber(val))

@@ -428,12 +428,38 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
 func (d *nativeWindow) startDownload(name string) {
-	if d.live != nil {
-		d.setToast("真实 SFTP 下载尚未启用")
-		return
-	}
 	sess := d.app.ssh.activeSession()
 	if sess == nil {
+		return
+	}
+	if d.sshLive != nil {
+		host := d.sshHostByID(sess.hostID)
+		if host == nil || sess.status != sshConnected {
+			d.setToast("请先连接主机再下载")
+			d.invalidate()
+			return
+		}
+		// D70：用户先经原生另存为选择目标并确认；取消不发起下载。
+		localPath := d.saveAnyFileDialog("下载文件 "+name, name)
+		if localPath == "" {
+			d.setToast("已取消下载")
+			d.invalidate()
+			return
+		}
+		remote := sess.sftpPath
+		if remote != "/" {
+			remote += "/"
+		}
+		remote += name
+		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
+		if _, err := d.sshLive.download(sess, host, remote, localPath); err != nil {
+			sess.sftpTrans.pending = false
+			sess.sftpTrans.err = sshErrText(err)
+			d.invalidate()
+			return
+		}
+		d.setToast("开始下载 " + name)
+		d.invalidate()
 		return
 	}
 	// D46：用户明确选择本地路径（另存为）；取消则不开始。
@@ -536,6 +562,7 @@ func (d *nativeWindow) seedBigResult() {
 	regions := []string{"华北", "华东", "华南", "西南"}
 	channels := []string{"线上", "线下", "分销"}
 	rows := make([]cellRow, 10000)
+	nulls := make([]map[string]bool, 10000)
 	for i := 0; i < 10000; i++ {
 		rows[i] = cellRow{
 			"c0":  fmt.Sprintf("ORD-%06d", 100000+i),
@@ -551,10 +578,19 @@ func (d *nativeWindow) seedBigResult() {
 			"c10": sampleNames[(i*3)%len(sampleNames)],
 			"c11": fmt.Sprintf("2026-11-%02d %02d:%02d:00", 1+i%28, i%24, i%60),
 		}
+		// D56：每 7 行 c7（备注）为 NULL；每 11 行为空串，用于区分 NULL 与空串。
+		nl := map[string]bool{}
+		if i%7 == 3 {
+			nl["c7"] = true
+			rows[i]["c7"] = "" // 存储层留空，由 nulls 决定语义
+		} else if i%11 == 5 {
+			rows[i]["c7"] = "" // 空串（非 NULL）
+		}
+		nulls[i] = nl
 	}
 	s.result = &resultSnapshot{
 		runID: "run-big", source: s.assetID, assetID: s.assetID,
-		columns: cols, rows: rows, eivedRows: len(rows),
+		columns: cols, rows: rows, nulls: nulls, eivedRows: len(rows),
 		elapsed: 812 * time.Millisecond, completedAt: time.Now(), status: statusDone,
 	}
 	s.name = "宽表 10000 行.sql"

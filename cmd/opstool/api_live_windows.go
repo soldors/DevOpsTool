@@ -91,7 +91,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 	for _, e := range b.store.ListEnvironments() {
 		ae := apiEnvironment{id: e.ID, name: e.Name}
 		for _, v := range e.Variables {
-			ae.vars = append(ae.vars, apiVar{key: v.Key, value: v.Value, secret: v.Secret})
+			ae.vars = append(ae.vars, apiVar{key: v.Key, value: v.Value, secret: v.Secret, credRef: string(v.CredentialRef)})
 		}
 		a.environments = append(a.environments, ae)
 	}
@@ -120,8 +120,9 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		return
 	}
 	req := snap.request()
-	if req.CredentialRef != "" || (req.AuthStyle != "" && req.AuthStyle != apicfg.AuthNone) {
-		d.rejectAPISend(sendID, "受保护认证尚未启用")
+	if isProtectedAuthStyle(string(req.AuthStyle)) && req.CredentialRef == "" {
+		// D60：受保护认证但未绑定凭据引用 → 零出站（Codex 门禁）。
+		d.rejectAPISend(sendID, "受保护认证需先绑定凭据引用")
 		return
 	}
 	for _, h := range snap.headers {
@@ -131,11 +132,7 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		}
 	}
 	env := b.storeEnvFor(snap.envID)
-	frozen, err := apicfg.FreezeRequest(req, env)
-	if err != nil {
-		d.rejectAPISend(sendID, err.Error())
-		return
-	}
+	resolver := d.authProv
 	ctx, cancel := context.WithCancel(b.ctx)
 	b.mu.Lock()
 	b.runs[sendID] = cancel
@@ -145,25 +142,94 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		defer b.wg.Done()
 		defer cancel()
 		started := time.Now()
-		id, resp, sendErr := b.service.Send(ctx, frozen, core.Secrets{}, 0)
-		b.mu.Lock()
-		delete(b.runs, sendID)
-		b.mu.Unlock()
-		record, saved, auditErr := b.recordAPIRequest(id, frozen, resp, sendErr, started)
-		d.postToUI(func() {
-			if saved {
-				d.app.history = append([]historyEntry{auditHistoryEntry(record)}, d.app.history...)
-				if d.app.module == moduleAudit {
-					d.invalidate()
+
+		// D60：后台解析认证秘密与受保护变量值（每次现场解密，不缓存明文）。
+		secrets := core.Secrets{}
+		if isProtectedAuthStyle(string(req.AuthStyle)) && resolver != nil {
+			s, rerr := resolver.Resolve(ctx, req.CredentialRef)
+			if rerr != nil {
+				d.finishLiveSend(sendID, b, nil, rerr, started, apicfg.FrozenRequest{})
+				return
+			}
+			secrets = s
+		}
+		var frozen apicfg.FrozenRequest
+		var ferr error
+		if env != nil && len(apicfg.SecretVariableRefs(env)) > 0 {
+			values := map[string]string{}
+			for _, ref := range apicfg.SecretVariableRefs(env) {
+				s, rerr := resolver.Resolve(ctx, ref.CredentialRef)
+				if rerr != nil {
+					d.finishLiveSend(sendID, b, nil, rerr, started, apicfg.FrozenRequest{})
+					return
+				}
+				// 受保护变量通常是单一键值；取第一个值。
+				for _, v := range s {
+					values[ref.Key] = v
+					break
 				}
 			}
-			if auditErr != nil {
-				d.setToast("写入 API 审计失败")
-			}
-			d.onLiveAPIResult(sendID, resp, sendErr)
-		})
+			frozen, ferr = apicfg.FreezeRequestSecrets(req, env, values)
+		} else {
+			frozen, ferr = apicfg.FreezeRequest(req, env)
+		}
+		if ferr != nil {
+			d.finishLiveSend(sendID, b, nil, ferr, started, apicfg.FrozenRequest{})
+			return
+		}
+		id, resp, sendErr := b.service.Send(ctx, frozen, secrets, 0)
+		d.finishLiveSend(sendID, b, resp, sendErr, started, frozen)
+		_ = id
 	}()
 	d.invalidate()
+}
+
+// finishLiveSend 统一收口：清除运行表、写审计、回投 UI 结果与终态归属。
+func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, resp *httpsvc.Response, sendErr error, started time.Time, frozen apicfg.FrozenRequest) {
+	b.mu.Lock()
+	delete(b.runs, sendID)
+	b.mu.Unlock()
+	var record audit.Record
+	var saved bool
+	var auditErr error
+	if frozen.URL != "" {
+		record, saved, auditErr = b.recordAPIRequest(core.RequestID("send-"+itoa(sendID)), frozen, resp, sendErr, started)
+	}
+	d.postToUI(func() {
+		if saved {
+			d.app.history = append([]historyEntry{auditHistoryEntry(record)}, d.app.history...)
+			if d.app.module == moduleAudit {
+				d.invalidate()
+			}
+		}
+		if auditErr != nil {
+			d.setToast("写入 API 审计失败")
+		}
+		d.onLiveAPIResult(sendID, resp, sendErr)
+	})
+}
+
+// itoa 简易整数转字符串（避免额外依赖）。
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
 }
 
 func (d *nativeWindow) rejectAPISend(sendID int, message string) {
@@ -214,6 +280,12 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 				out.errKind = "canceled"
 			case core.ErrTimeout:
 				out.errKind = "timeout"
+			case core.ErrTLS:
+				out.errKind = "cert"
+			case core.ErrAddress:
+				out.errKind = "network"
+			case core.ErrInvalid, core.ErrNotFound, core.ErrPermission:
+				out.errKind = "invalid"
 			}
 		}
 	} else if resp != nil {

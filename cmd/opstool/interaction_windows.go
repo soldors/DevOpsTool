@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
@@ -25,6 +26,7 @@ const (
 	vkRight          = 0x27
 	vkF5Key          = 0x74
 	vkBack           = 0x08
+	vkCKey           = 0x43
 	wmCaptureChanged = 0x0215
 )
 
@@ -156,6 +158,17 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			return true
 		}
 	}
+	// D56：结果表格键盘操作（Ctrl+C 复制选中行原值；上下键移动选中行）。
+	if wParam == vkCKey && ctrlDown() {
+		if d.copySelectedRowOriginal() {
+			d.setToast("已复制选中行原值（NULL 记为 NULL，空串保留为空）")
+			d.invalidate()
+			return true
+		}
+	}
+	if (wParam == vkUp || wParam == vkDown) && d.onResultRowKey(wParam) {
+		return true
+	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
 	case vkTabKey:
@@ -173,6 +186,17 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		d.invalidate()
 		return true
 	case vkEscape:
+		// D57：认证弹窗优先响应 Esc（取消，不改绑定）。
+		if d.app.module == moduleAPI && d.app.api.authModal {
+			d.cancelAuthModal()
+			return true
+		}
+		// D53：内联模态优先响应 Esc（取消主机指纹确认/关闭变更阻断），焦点回到发起处。
+		if d.app.ssh.prompt.open {
+			d.rejectHostKey()
+			d.restoreFocus()
+			return true
+		}
 		if d.app.inspector {
 			d.app.inspector = false
 			d.relayout()
@@ -213,39 +237,27 @@ func (d *nativeWindow) currentRatio() float64 {
 func (d *nativeWindow) onChar(wParam uintptr) bool {
 	// 退格：删除当前聚焦文本框末字符。
 	if wParam == 8 {
-		if r, ok := d.hits.focusRect(d.focusIndex); ok {
-			switch r.action.kind {
-			case "filter":
-				if s := d.app.currentSession(); s != nil {
-					s.view.filter = trimLastRune(s.view.filter)
-					s.view.page = 1
-				}
-				d.invalidate()
-				return true
-			case "api-url", "api-body", "api-hkey", "api-hval":
-				apiBackspace(&d.app.api)
-				d.invalidate()
-				return true
-			case "ssh-form-field":
-				d.sshFormBackspace()
-				d.invalidate()
-				return true
-			case "ssh-input":
-				if sess := d.app.ssh.activeSession(); sess != nil {
-					sess.input = trimLastRune(sess.input)
-				}
-				d.invalidate()
-				return true
-			}
-		}
-		return false
+		return d.applyBackspaceToFocus()
 	}
 	// 把输入转发到当前焦点的文本框（模拟输入）。
 	text := DSHInput(wParam)
 	if text == "" {
 		return false
 	}
-	// 判断当前焦点是否是某个文本输入动作
+	return d.applyTextToFocus(text)
+}
+
+// applyTextToFocus 把一段已提交文本追加到当前聚焦的文本框（D52 起同时服务 WM_CHAR
+// 与 IME 提交结果，保证中文组合输入与直接输入走同一路径）。
+func (d *nativeWindow) applyTextToFocus(text string) bool {
+	if text == "" {
+		return false
+	}
+	// D57：认证弹窗打开时，文本输入落到遮蔽草稿字段。
+	if d.app.module == moduleAPI && d.app.api.authModal {
+		d.appendAuthDraft(text)
+		return true
+	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
 		case "filter":
@@ -291,6 +303,41 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 	return false
 }
 
+// applyBackspaceToFocus 删除当前聚焦文本框末尾一个字符（D52 起与 IME 共用）。
+func (d *nativeWindow) applyBackspaceToFocus() bool {
+	// D57：认证弹窗打开时，退格作用于遮蔽草稿字段。
+	if d.app.module == moduleAPI && d.app.api.authModal {
+		d.backspaceAuthDraft()
+		return true
+	}
+	if r, ok := d.hits.focusRect(d.focusIndex); ok {
+		switch r.action.kind {
+		case "filter":
+			if s := d.app.currentSession(); s != nil {
+				s.view.filter = trimLastRune(s.view.filter)
+				s.view.page = 1
+			}
+			d.invalidate()
+			return true
+		case "api-url", "api-body", "api-hkey", "api-hval":
+			apiBackspace(&d.app.api)
+			d.invalidate()
+			return true
+		case "ssh-form-field":
+			d.sshFormBackspace()
+			d.invalidate()
+			return true
+		case "ssh-input":
+			if sess := d.app.ssh.activeSession(); sess != nil {
+				sess.input = trimLastRune(sess.input)
+			}
+			d.invalidate()
+			return true
+		}
+	}
+	return false
+}
+
 // DSHInput 把 WM_CHAR 的 wParam 转成可输入字符（不含控制字符）。
 func DSHInput(wParam uintptr) string {
 	c := rune(wParam)
@@ -305,11 +352,64 @@ func (d *nativeWindow) moveFocus(back bool) {
 	if n == 0 {
 		return
 	}
+	// D53：内联模态（主机指纹确认/阻挡）打开时，Tab 焦点限制在模态按钮内，
+	// 避免键盘把焦点带到被遮罩覆盖的底层控件上。
+	if scope, ok := d.modalFocusScope(); ok && len(scope) > 0 {
+		cur := -1
+		for i, idx := range scope {
+			if idx == d.focusIndex {
+				cur = i
+				break
+			}
+		}
+		if cur < 0 {
+			if back {
+				d.focusIndex = scope[len(scope)-1]
+			} else {
+				d.focusIndex = scope[0]
+			}
+			return
+		}
+		if back {
+			d.focusIndex = scope[(cur-1+len(scope))%len(scope)]
+		} else {
+			d.focusIndex = scope[(cur+1)%len(scope)]
+		}
+		return
+	}
 	if back {
 		d.focusIndex = (d.focusIndex - 1 + n) % n
 	} else {
 		d.focusIndex = (d.focusIndex + 1) % n
 	}
+}
+
+// modalFocusScope 返回当前内联模态的焦点索引子集；无内联模态时 ok=false。
+// 目前覆盖主机指纹确认对话框（D41/D53）。模态区域以 action.kind 前缀 hostkey- 标识。
+func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
+	if d.app.module == moduleAPI && d.app.api.authModal {
+		n := d.hits.focusCount()
+		for i := 0; i < n; i++ {
+			if r, ok2 := d.hits.focusRect(i); ok2 {
+				if strings.HasPrefix(r.action.kind, "api-auth") {
+					scope = append(scope, i)
+				}
+			}
+		}
+		return scope, true
+	}
+	if !d.app.ssh.prompt.open {
+		return nil, false
+	}
+	n := d.hits.focusCount()
+	for i := 0; i < n; i++ {
+		if r, ok2 := d.hits.focusRect(i); ok2 {
+			if strings.HasPrefix(r.action.kind, "hostkey-") {
+				scope = append(scope, i)
+			}
+		}
+	}
+	return scope, true
 }
 
 // dispatch 执行命中动作。
@@ -482,7 +582,23 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-env":
 		d.cycleAPIEnv()
 	case "api-auth":
+		// D57：点击认证徽标打开认证设置弹窗（方式/引用/遮蔽录入）。
+		d.openAuthModal()
+	case "api-auth-style":
 		d.cycleAPIAuth()
+		d.refreshAuthRefs()
+		d.invalidate()
+	case "api-auth-save":
+		d.commitAuthDraft()
+	case "api-auth-cancel":
+		d.cancelAuthModal()
+	case "api-auth-field":
+		d.app.api.authField = a.n
+		d.invalidate()
+	case "api-auth-pick":
+		d.app.api.authDraftRef = a.a
+		d.app.api.authErr = ""
+		d.invalidate()
 	case "api-coll":
 		api := &d.app.api
 		if a.n < 0 || a.n >= len(api.collections) || a.n == api.activeColl {
@@ -545,6 +661,9 @@ func (d *nativeWindow) dispatch(a action) {
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			sess.sftpOpen = !sess.sftpOpen
 			sess.sftpGen++
+			if sess.sftpOpen {
+				d.refreshSFTPDir(sess)
+			}
 		}
 		d.invalidate()
 	case "sftp-up":
@@ -555,11 +674,13 @@ func (d *nativeWindow) dispatch(a action) {
 				sess.sftpPath = "/"
 			}
 			sess.sftpGen++
+			d.refreshSFTPDir(sess)
 		}
 		d.invalidate()
 	case "sftp-refresh":
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			sess.sftpGen++
+			d.refreshSFTPDir(sess)
 		}
 		d.setToast("已刷新目录")
 		d.invalidate()
@@ -571,13 +692,23 @@ func (d *nativeWindow) dispatch(a action) {
 			}
 			sess.sftpPath = p + a.a
 			sess.sftpGen++
-			sess.sftpEntries = mockDirEntries(a.a)
+			if d.sshLive != nil {
+				d.refreshSFTPDir(sess)
+			} else {
+				sess.sftpEntries = mockDirEntries(a.a)
+			}
 		}
 		d.invalidate()
 	case "sftp-download":
 		d.startDownload(a.a)
 	case "sftp-cancel":
 		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil {
+			if d.sshLive != nil && sess.sftpTrans.name != "" {
+				// 真实任务：取消对应传输（通过映射）。
+				if tid, ok := d.sshLive.transferOfSession(sess.id); ok {
+					d.sshLive.cancelTransfer(tid)
+				}
+			}
 			sess.sftpTrans.err = "已取消"
 			sess.sftpTrans.pending = false
 		}

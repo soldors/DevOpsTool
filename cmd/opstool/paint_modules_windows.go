@@ -33,6 +33,9 @@ func (d *nativeWindow) paintModule(dc uintptr, l layout) {
 	switch d.app.module {
 	case moduleAPI:
 		d.paintAPI(dc, r)
+		if d.app.api.authModal {
+			d.paintAuthModal(dc, r)
+		}
 	case moduleSSH:
 		d.paintSSH(dc, r)
 	case moduleTrace:

@@ -153,6 +153,7 @@ type resultSnapshot struct {
 	assetID     string
 	columns     []column
 	rows        []cellRow
+	nulls       []map[string]bool // D56：与 rows 平行，标记单元格是否为 NULL
 	eivedRows   int // 已读取行数
 	elapsed     time.Duration
 	truncated   bool // 预览截断
@@ -422,6 +423,26 @@ type apiState struct {
 	respTab    int    // 0 正文 1 响应头
 	authStyle  string // none/bearer/basic/apikey
 	credRef    string
+
+	// D57–D58：认证凭据引用与遮蔽录入
+	authModal    bool           // 认证设置弹窗是否打开
+	authRefs     []authRefInfo  // 可供选择的凭据引用元数据（不含秘密）
+	authDraftRef string         // 录入中拟使用的引用
+	authDraftKey string         // 录入中的秘密（遮蔽显示，不读回控件）
+	authField    int            // 0 引用名/1 秘密值
+	authErr      string         // 上次录入失败原因（保留可恢复草稿）
+
+	// D59：环境变量与旧数据迁移状态
+	envMigrationPending int    // 待迁移的旧版明文秘密条数
+	envMigrationErr     string // 迁移失败原因（可重试）
+	envMissing          []string // 当前解析缺失的变量名
+}
+
+// authRefInfo 是一条凭据引用的可展示元数据。
+type authRefInfo struct {
+	ref       string
+	kind      string
+	updatedAt string
 }
 
 type apiCollection struct {
@@ -454,9 +475,10 @@ type apiEnvironment struct {
 }
 
 type apiVar struct {
-	key    string
-	value  string
-	secret bool
+	key     string
+	value   string
+	secret  bool
+	credRef string // D59：受保护变量绑定的凭据引用
 }
 
 type apiResponse struct {
