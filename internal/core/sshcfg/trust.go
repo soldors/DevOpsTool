@@ -36,6 +36,7 @@ type Record struct {
 	Algorithm   string    `json:"algorithm"`
 	Fingerprint string    `json:"fingerprint"` // "SHA256:..."
 	AddedAt     time.Time `json:"addedAt"`
+	ReConfirmed bool      `json:"reConfirmed,omitempty"` // G34：变更指纹经人工核验确认
 }
 
 type envelope struct {
@@ -49,6 +50,7 @@ type Store struct {
 	path        string
 	records     map[string]Record
 	persisted   map[string]Record
+	pendings    map[string]pendingEntry // 待确认指纹（仅内存，G34）
 	replaceFile func(from, to string) error
 }
 

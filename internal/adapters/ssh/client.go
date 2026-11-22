@@ -222,3 +222,13 @@ func classifyDial(err error) *core.Error {
 	}
 	return core.NewError(core.ErrInternal, "ssh.dial", msg, err)
 }
+
+// BeginHostKeyConfirmation 把探查到的指纹登记为待确认项（G34 接线口）。
+// UI 展示 PendingConfirmation 的指纹并由用户决定：ConfirmPending（首次）/
+// ConfirmPendingAfterReview（变更核验）/ CancelPending（取消）。
+func (c *Client) BeginHostKeyConfirmation(host string, port int, info HostKeyInfo) (sshcfg.PendingConfirmation, error) {
+	if c.Trust == nil {
+		return sshcfg.PendingConfirmation{}, core.NewError(core.ErrState, "ssh.inspect", "未配置主机信任存储", nil)
+	}
+	return c.Trust.BeginConfirm(host, port, info.Algorithm, info.Fingerprint)
+}
