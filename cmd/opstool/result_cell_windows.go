@@ -72,6 +72,7 @@ var (
 	procGlobalAlloc  = kernel32clip.NewProc("GlobalAlloc")
 	procGlobalLock   = kernel32clip.NewProc("GlobalLock")
 	procGlobalUnlock = kernel32clip.NewProc("GlobalUnlock")
+	procRtlMoveMemory = kernel32clip.NewProc("RtlMoveMemory")
 )
 
 const cfUnicodeText = 13
@@ -96,8 +97,9 @@ func setClipboardText(owner uintptr, text string) bool {
 	if ptr == 0 {
 		return false
 	}
-	dst := unsafe.Slice((*uint16)(unsafe.Pointer(ptr)), len(utf16))
-	copy(dst, utf16)
+	// 用 RtlMoveMemory 把 Go 侧 UTF-16 缓冲写入 HGLOBAL 内存，
+	// 避免 uintptr→unsafe.Pointer 直接转换（go vet unsafe.Pointer 检查）。
+	procRtlMoveMemory.Call(ptr, uintptr(unsafe.Pointer(&utf16[0])), uintptr(n))
 	procGlobalUnlock.Call(h)
 	procSetClipboardData.Call(cfUnicodeText, h)
 	return true
