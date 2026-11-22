@@ -127,3 +127,53 @@ func TestD23SplitterClampAndCaptureRecovery(t *testing.T) {
 		t.Fatal("endSplitDrag not idempotent")
 	}
 }
+
+// TestD24DpiScalingSingleConversion 校验 px() 在 96/120/144/192 下按
+// round(逻辑*DPI/96) 一次换算，且布局各区域同步缩放。
+func TestD24DpiScalingSingleConversion(t *testing.T) {
+	cases := []struct{ dpi, logical, want int32 }{
+		{96, 52, 52}, {120, 52, 65}, {144, 52, 78}, {192, 52, 104},
+		{96, 244, 244}, {120, 244, 305}, {144, 244, 366},
+	}
+	for _, c := range cases {
+		old := gDPI
+		gDPI = c.dpi
+		if got := px(c.logical); got != c.want {
+			t.Errorf("px(%d)@%ddpi = %d, want %d", c.logical, c.dpi, got, c.want)
+		}
+		gDPI = old
+	}
+}
+
+// TestD24LayoutProportionalAcrossDpi 校验同一逻辑窗口在不同 DPI 下布局区域按比例缩放。
+func TestD24LayoutProportionalAcrossDpi(t *testing.T) {
+	base := &nativeWindow{dpi: 96, app: newAppState()}
+	base.app.module = moduleSQL
+	l96 := base.computeLayout(wapi.RECT{Right: 1200, Bottom: 800})
+	if l96.compact {
+		t.Fatal("1200 logical should not be compact at 96dpi")
+	}
+	hi := &nativeWindow{dpi: 144, app: newAppState()}
+	hi.app.module = moduleSQL
+	l144 := hi.computeLayout(wapi.RECT{Right: 1800, Bottom: 1200}) // 同 1200x800 逻辑
+	// 关键区域高度应成 1.5 倍比例。
+	ratio := func(a, b int32) float64 { return float64(b) / float64(a) }
+	if r := ratio(l96.topBar.Bottom-l96.topBar.Top, l144.topBar.Bottom-l144.topBar.Top); r < 1.49 || r > 1.51 {
+		t.Fatalf("topBar scale = %v, want ~1.5", r)
+	}
+	if r := ratio(l96.sidebar.Right-l96.sidebar.Left, l144.sidebar.Right-l144.sidebar.Left); r < 1.49 || r > 1.51 {
+		t.Fatalf("sidebar scale = %v, want ~1.5", r)
+	}
+}
+
+// TestD24FontFallbackNonZero 校验界面与等宽字体栈在多种 DPI 下都能建出字体。
+func TestD24FontFallbackNonZero(t *testing.T) {
+	for _, dpi := range []int32{96, 120, 144, 192} {
+		if f := makeSpecFont(fontBody, dpi); f == 0 {
+			t.Fatalf("UI font at %d dpi is zero", dpi)
+		}
+		if f := makeMonoFont(fontCode, dpi); f == 0 {
+			t.Fatalf("mono font at %d dpi is zero", dpi)
+		}
+	}
+}

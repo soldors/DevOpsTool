@@ -29,6 +29,7 @@ const (
 	wmUserEvent = 0x8003 // 模拟服务事件回投
 	titleHeight = 48     // 自绘标题栏高度；顶栏 52 逻辑像素在下方 work area
 	postCount   = 3000
+	wmDpiChanged = 0x02E0 // WM_DPICHANGED
 )
 
 var (
@@ -104,6 +105,9 @@ func runNative(opts startOptions) error {
 	d := &nativeWindow{
 		dpi: systemDPI(), thread: windows.GetCurrentThreadId(), smoke: smoke,
 		editorLib: lib, panes: map[int]*editor.Pane{},
+	}
+	if opts.forceDPI > 0 {
+		d.dpi = opts.forceDPI
 	}
 	d.app = newAppState()
 	if opts.live {
@@ -254,6 +258,28 @@ func (d *nativeWindow) create() error {
 func workbenchWindowStyle() xcc.WS_ {
 	return xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU |
 		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
+}
+
+// onDpiChanged 处理 WM_DPICHANGED：更新 DPI、按新 DPI 重建字体、重排布局、
+// 重设编辑器配色，并按系统建议矩形调整窗口尺寸，保持子窗与命中区域对齐。
+func (d *nativeWindow) onDpiChanged(lParam uintptr) {
+	// 建议的新窗口矩形位于 lParam。
+	if suggested := messagePointer[wapi.RECT](lParam); suggested != nil {
+		wapi.MoveWindow(d.hwnd, suggested.Left, suggested.Top,
+			suggested.Right-suggested.Left, suggested.Bottom-suggested.Top, true)
+	}
+	newDPI := systemDPI()
+	if newDPI != d.dpi {
+		d.dpi = newDPI
+		gDPI = newDPI
+		d.painter.rebuildFonts(newDPI)
+		if d.editorLib != nil {
+			for _, pane := range d.panes {
+				pane.ApplyTheme(d.app.theme.dark, newDPI)
+			}
+		}
+	}
+	d.relayout()
 }
 
 // ensurePane 为会话建 Scintilla 面板（若不存在）。
@@ -494,6 +520,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.maximized = wParam == wapi.SIZE_MAXIMIZED
 			d.relayout()
 		}
+	case wmDpiChanged:
+		d.onDpiChanged(lParam)
+		return 0
 	case wapi.WM_GETMINMAXINFO:
 		d.setWindowLimits(hwnd, lParam)
 		return 0

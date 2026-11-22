@@ -198,6 +198,12 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 // col 返回当前主题的颜色令牌。
 func (p nativePainter) col() colorToken { return p.theme.color }
 
+// rebuildFonts 在 DPI 变化时按新 DPI 重建全部字体（保留主题），供 WM_DPICHANGED 使用。
+func (p *nativePainter) rebuildFonts(dpi int32) {
+	p.release()
+	*p = newNativePainter(dpi, p.theme)
+}
+
 func (p nativePainter) release() {
 	for _, font := range [...]uintptr{
 		p.text, p.title, p.small, p.strong,
