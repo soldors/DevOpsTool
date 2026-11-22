@@ -9,7 +9,7 @@ package main
 // 逻辑像素（96 DPI）常量。绘制时统一经 px() 换算为物理像素。
 const (
 	// 布局阈值
-	topBarHeight     = 52 // 顶栏高
+	topBarHeight     = 46 // 顶栏高（较 52 降低，贴近紧凑顶栏观感）
 	sessionBarHeight = 40 // 查询会话栏高
 	statusBarHeight  = 28 // 底部状态栏高
 	targetBarMinH    = 64 // 目标条高度（双行：标题 20/26 + 间距 4 + 目标 12/18，上下各 8）

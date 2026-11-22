@@ -51,6 +51,17 @@
 - `287e473` D81–D82：基线矩阵 + SoftBorder + 侧栏活动条
 - 本轮收尾：顶栏按钮宽度/下划线内缩 + 报告（见最终提交）
 
+## 用户追加调整（顶栏，D85 范围内）
+
+按用户截图反馈调整顶栏：
+
+1. **顶栏降高**：`topBarHeight` 52 → **46** 逻辑（较规范 52 更低，用户指定；已在 INTEGRATION/FINAL 记为设计偏差）。
+2. **图标更清晰**：`drawModuleGlyph` 改用同源 24×24 网格 + 缩放描边（`iconScale`）重绘 SQL/API/SSH/追踪/审计/资产图标；导航图标 16→18 逻辑。高 DPI 下线条按 pen 缩放不再发虚。
+3. **移除「演示数据」徽标与「快速查找」输入**：右区不再绘制二者，导航获取更多横向空间。
+4. **新增第二个设置按钮**：右区现有两个齿轮设置按钮（均可 `addFocus`，标签「设置」/「设置（更多）」），位于窗口最小化/最大化/关闭按钮左侧。
+
+证据：`shots/topbar-after.png`（1440×900@96）、`shots/topbar-compact.png`（1000×720@96）。回归：`go test ./cmd/opstool/` ok；GDI 冒烟 PASS；`-keyboardprobe` PASS；`-paintprobe` PASS。
+
 ## 待实机 / 有条件完成
 
 - 真实 100%/125% 系统 DPI、RDP、跨屏：本机 150%，DPI 样本为 `-forcedpi` 模拟。

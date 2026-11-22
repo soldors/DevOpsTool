@@ -24,15 +24,15 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 
 	rightEdge := bar.Right - px(12)
 	capW := px(43) // 参考图窗口按钮 43 逻辑宽
-	settings := box(rightEdge-3*capW-px(38), bar.Top+px(12), px(28), px(28))
-	findWidth := px(140)
-	if l.width < 1180 {
-		findWidth = px(28)
-	}
-	find := box(settings.Left-findWidth-px(10), bar.Top+px(12), findWidth, px(28))
-	badge := box(find.Left-px(84), bar.Top+px(14), px(74), px(24))
+	// 右侧自绘窗口按钮（关闭/最大化/最小化）。
+	winLeft := rightEdge - 3*capW
+	// 设置按钮：两个并列的图标按钮（再增加一个设置按钮）。
+	btnSize := px(28)
+	settings2 := box(winLeft-px(8)-btnSize, bar.Top+(bar.Bottom-bar.Top-btnSize)/2, btnSize, btnSize)
+	settings1 := box(settings2.Left-px(4)-btnSize, bar.Top+(bar.Bottom-bar.Top-btnSize)/2, btnSize, btnSize)
+	navRight := settings1.Left - px(10) // 导航可用的右边界
 	x := iconR.Right + px(112)
-	spacePerModule := (badge.Left - x - px(8)) / int32(len(moduleOrder))
+	spacePerModule := (navRight - x - px(8)) / int32(len(moduleOrder))
 	navH := bar.Bottom - bar.Top
 	for _, m := range moduleOrder {
 		w := min(px(moduleNavWidth(m)), spacePerModule)
@@ -56,23 +56,22 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 			}
 		}
 		if w >= px(27) {
-			drawModuleGlyph(dc, p, box(r.Left+px(6), r.Top+(navH-px(16))/2, px(16), px(16)), m, txtColor)
+			drawModuleGlyph(dc, p, box(r.Left+px(6), r.Top+(navH-px(18))/2, px(18), px(18)), m, txtColor)
 		}
 		label := m.label()
 		if w < px(moduleNavWidth(m)) {
 			label = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}[m]
 		}
 		if w >= px(48) {
-			p.textLeft(dc, box(r.Left+px(26), r.Top, w-px(30), navH), p.table, txtColor, label)
+			p.textLeft(dc, box(r.Left+px(30), r.Top, w-px(34), navH), p.table, txtColor, label)
 		}
 		d.hits.addFocus(r, act("module", "", int(m)), m.label())
 		x = r.Right
 	}
 
-	// 右侧：演示数据徽标 + 快速查找 + 设置 + 窗口按钮
-	// 窗口控制按钮（自绘）
+	// 右侧窗口控制按钮（自绘）
 	for i, kind := range []string{"close", "max", "min"} {
-		r := box(rightEdge-int32(i+1)*capW, bar.Top+px(6), capW-px(4), px(20)+px(12))
+		r := box(rightEdge-int32(i+1)*capW, bar.Top+px(4), capW-px(4), (bar.Bottom-bar.Top)-px(8))
 		if d.hoverIn(r) {
 			bg := c.Hover
 			if kind == "close" {
@@ -83,30 +82,20 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		drawCaptionIcon(dc, p, r, kind, c.Muted, d.maximized)
 		d.hits.add(r, act("caption", kind, 0), kind)
 	}
-	// 设置按钮
-	if d.hoverIn(settings) {
-		p.roundRect(dc, settings, px(radiusControl), c.Hover)
+	// 两个设置按钮（齿轮图标，均可聚焦）。
+	for idx, b := range []wapi.RECT{settings1, settings2} {
+		if d.hoverIn(b) {
+			p.roundRect(dc, b, px(radiusControl), c.Hover)
+		}
+		gearSize := px(iconDefault)
+		gear := box((b.Left+b.Right-gearSize)/2, (b.Top+b.Bottom-gearSize)/2, gearSize, gearSize)
+		drawGearGlyph(dc, p, gear, c.Muted)
+		label := "设置"
+		if idx == 1 {
+			label = "设置（更多）"
+		}
+		d.hits.addFocus(b, act("settings", "", idx), label)
 	}
-	gearSize := px(iconDefault)
-	gear := box((settings.Left+settings.Right-gearSize)/2, (settings.Top+settings.Bottom-gearSize)/2, gearSize, gearSize)
-	drawGearGlyph(dc, p, gear, c.Muted)
-	d.hits.addFocus(settings, act("settings", "", 0), "设置")
-	// 快速查找
-	p.roundRect(dc, find, px(radiusControl), c.Raised)
-	p.roundFrame(dc, find, px(radiusControl), c.Border, 1)
-	drawSearchGlyph(dc, p, box(find.Left+px(8), find.Top+px(6), px(16), px(16)), c.Muted)
-	if findWidth > px(28) {
-		p.textLeft(dc, box(find.Left+px(30), find.Top, px(84), find.Bottom-find.Top), p.table, c.Muted, "快速查找")
-		p.textRight(dc, box(find.Left, find.Top, find.Right-find.Left-px(10), find.Bottom-find.Top), p.status, c.DisabledText, "Ctrl K")
-	}
-	d.hits.addFocus(find, act("find", "", 0), "快速查找")
-	// 演示数据徽标
-	p.roundRect(dc, badge, px(radiusControl), c.SuccessBg)
-	modeLabel := "演示数据"
-	if d.live != nil && d.app.module != moduleAPI && d.app.module != moduleSSH {
-		modeLabel = "实际连接"
-	}
-	p.textCenter(dc, badge, p.status, c.Success, modeLabel)
 }
 
 func moduleNavWidth(m module) int32 {
@@ -255,33 +244,48 @@ func drawSearchGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	p.stroke(dc, cx+3, cy+3, cx+7, cy+7, color)
 }
 
-// drawModuleGlyph 绘制模块图标（线性，跟随前景色）。
+// drawModuleGlyph 绘制模块图标（线性，跟随前景色）。使用同源 24 网格与缩放描边，
+// 在高 DPI 下保持清晰（drawModuleGlyph 的线条宽度随图标尺寸缩放）。
 func drawModuleGlyph(dc uintptr, p nativePainter, r wapi.RECT, m module, color uint32) {
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
+	i := newIcon(p, r)
 	switch m {
 	case moduleSQL:
-		drawDBGlyph(dc, p, r, color)
+		iconDatabase(dc, p, r, color)
 	case moduleAPI:
-		// 折线 + 接口点
-		p.stroke(dc, r.Left+2, cy+4, r.Left+6, cy-4, color)
-		p.stroke(dc, r.Left+6, cy-4, r.Left+10, cy+3, color)
-		p.stroke(dc, r.Left+10, cy+3, r.Right-2, cy-3, color)
-		p.dot(dc, r.Left+2, cy+4, 1, color)
-		p.dot(dc, r.Right-2, cy-3, 1, color)
+		// 尖括号 + 斜线（接口）网格坐标。
+		i.line(dc, p, 9, 7, 4, 12, color)
+		i.line(dc, p, 4, 12, 9, 17, color)
+		i.line(dc, p, 15, 7, 20, 12, color)
+		i.line(dc, p, 20, 12, 15, 17, color)
+		i.line(dc, p, 13, 6, 11, 18, color)
 	case moduleSSH:
-		p.roundFrame(dc, box(r.Left+1, r.Top+2, r.Right-r.Left-2, r.Bottom-r.Top-4), 2, color, 1)
-		p.stroke(dc, r.Left+4, cy-1, r.Left+7, cy+2, color)
-		p.stroke(dc, r.Left+7, cy+2, r.Left+4, cy+5, color)
+		// 终端框 + 提示符 “>”。
+		i.rect(dc, p, 3, 5, 21, 19, color)
+		i.line(dc, p, 7, 10, 10, 12, color)
+		i.line(dc, p, 10, 12, 7, 14, color)
+		i.line(dc, p, 12, 14, 16, 14, color)
 	case moduleTrace:
-		p.roundFrame(dc, box(cx-6, cy-6, 12, 12), 6, color, 1)
-		p.stroke(dc, cx, cy-3, cx, cy, color)
-		p.stroke(dc, cx, cy, cx+3, cy+2, color)
+		// 时钟。
+		p.roundFrame(dc, box(i.x(4), i.y(4), i.x(20)-i.x(4), i.y(20)-i.y(4)), int32(float64(i.size)*0.5), color, i.pen())
+		i.line(dc, p, 12, 8, 12, 12, color)
+		i.line(dc, p, 12, 12, 15, 14, color)
 	case moduleAudit:
-		p.stroke(dc, cx, r.Top+1, cx, r.Bottom-1, color)
-		p.roundFrame(dc, box(cx-5, r.Top+3, 10, r.Bottom-r.Top-6), 4, color, 1)
+		// 盾牌。
+		i.line(dc, p, 12, 4, 12, 20, color)
+		i.line(dc, p, 6, 5, 6, 13, color)
+		i.line(dc, p, 18, 5, 18, 13, color)
+		i.line(dc, p, 6, 5, 12, 4, color)
+		i.line(dc, p, 18, 5, 12, 4, color)
+		i.line(dc, p, 6, 13, 12, 20, color)
+		i.line(dc, p, 18, 13, 12, 20, color)
 	case moduleAssets:
-		p.roundFrame(dc, box(r.Left+1, r.Top+3, r.Right-r.Left-2, r.Bottom-r.Top-6), 2, color, 1)
-		p.hLine(dc, r.Left+1, r.Top+6, r.Right-r.Left-2, color)
+		// 文件夹。
+		i.line(dc, p, 4, 7, 4, 19, color)
+		i.line(dc, p, 4, 7, 10, 7, color)
+		i.line(dc, p, 10, 7, 12, 9, color)
+		i.line(dc, p, 12, 9, 20, 9, color)
+		i.line(dc, p, 20, 9, 20, 19, color)
+		i.line(dc, p, 4, 19, 20, 19, color)
 	}
 }
 

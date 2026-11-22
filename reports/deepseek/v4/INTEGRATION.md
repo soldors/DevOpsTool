@@ -27,6 +27,9 @@
 | 表格行内分隔 | 参考 `surface-3` 轻线 | `SoftBorder`（#E6EAF2） | `D82-layer-sql-1440.png` |
 | 侧栏活动态 | 参考 active tree-item 左 3px accent | 3px accent 竖条 + Selected 底 | `D82-layer-sql-1440.png` |
 | 窗口按钮宽 | 参考 43 | 43 逻辑（命中区随之） | `D85-shell-sql-1440.png` |
+| 顶栏高 | 规范 52；用户要求降低 | **46 逻辑**（用户追加要求，偏离规范 52，需 Codex 确认接受） | `shots/topbar-after.png` |
+| 顶栏右侧 | 演示数据徽标 + 快速查找 + 设置 | 移除演示数据与快速查找；改为两个设置齿轮按钮 | `shots/topbar-after.png` |
+| 模块图标 | 参考线性图标 | `drawModuleGlyph` 用同源 24×24 网格 + 缩放描边（`iconScale`），导航图标 18 逻辑 | `shots/topbar-after.png` |
 
 ## 合并复验（可复制）
 
