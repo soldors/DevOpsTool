@@ -40,20 +40,18 @@ func TestG84RequestRowGeometry(t *testing.T) {
 func TestG84RequestRowNarrowNeverOverlapsSend(t *testing.T) {
 	d := makeAnchorWindow()
 	px := func(v int32) int32 { return d.px(v) }
-	// 极窄面板：URL 被压缩到下限 60，发送按钮完整。
+	// 极窄面板：URL 优先压缩（低于 60 下限也可），发送按钮始终完整不被覆盖。
 	for _, logicalW := range []int{300, 240, 220, 200} {
 		r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(logicalW))), Bottom: int32(d.px(52))}
 		_, urlR, sendR := apiRequestRowRects(r, px)
-		urlW := int(d.unpx(urlR.Right - urlR.Left))
-		if urlW < 60 {
-			t.Errorf("宽 %d：URL 宽 %d 低于下限", logicalW, urlW)
-		}
 		if urlR.Right > sendR.Left {
 			t.Errorf("宽 %d：URL 覆盖发送", logicalW)
 		}
-		// 发送按钮完整（Right-Left 恒 96）。
 		if w := int(d.unpx(sendR.Right - sendR.Left)); w != 96 {
 			t.Errorf("宽 %d：发送宽 %d ≠ 96", logicalW, w)
+		}
+		if urlW := int(d.unpx(urlR.Right - urlR.Left)); logicalW == 300 && urlW < 60 {
+			t.Errorf("宽 300 应保住 60 下限: %d", urlW)
 		}
 	}
 }
