@@ -86,6 +86,7 @@ func TestG81ModuleWorkArea(t *testing.T) {
 }
 
 // TestG81APILayoutAnchors API 页三栏：侧栏 210（宽）/180（紧凑）。
+// G-v5 更新锚点：独立页头移除（ctx 退化为空矩形），侧栏占工作区整高 820。
 func TestG81APILayoutAnchors(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleAPI
@@ -93,16 +94,16 @@ func TestG81APILayoutAnchors(t *testing.T) {
 	ctx, side, req, resp := d.apiLayout(r)
 	cw := int(d.unpx(ctx.Right - ctx.Left))
 	ch := int(d.unpx(ctx.Bottom - ctx.Top))
-	if cw != 1440 || !approx(ch, 64) {
-		t.Errorf("API 页头 %dx%d，期望 1440×64", cw, ch)
+	if cw != 0 || ch != 0 {
+		t.Errorf("API 页头应已移除（ctx %dx%d），期望 0x0", cw, ch)
 	}
 	sw := int(d.unpx(side.Right - side.Left))
 	sh := int(d.unpx(side.Bottom - side.Top))
 	if !approx(sw, 210) {
 		t.Errorf("API 侧栏宽 %d，期望 210", sw)
 	}
-	if sh != 820-64 {
-		t.Errorf("API 侧栏高 %d，期望 %d", sh, 820-64)
+	if sh != 820 {
+		t.Errorf("API 侧栏高 %d，期望 820（整高）", sh)
 	}
 	// 请求与响应面板顶对齐、等高。
 	if d.unpx(req.Top) != d.unpx(resp.Top) || d.unpx(req.Bottom) != d.unpx(resp.Bottom) {

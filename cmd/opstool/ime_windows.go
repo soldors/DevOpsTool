@@ -21,21 +21,21 @@ import (
 )
 
 const (
-	wmImeSetContext        = 0x0281
-	wmImeStartComposition  = 0x010D
-	wmImeComposition       = 0x010F
-	wmImeEndComposition    = 0x010E
-	gcsCompStr             = 0x0008
-	gcsResultStr           = 0x0800
-	gcsCursorPos           = 0x0080
+	wmImeSetContext       = 0x0281
+	wmImeStartComposition = 0x010D
+	wmImeComposition      = 0x010F
+	wmImeEndComposition   = 0x010E
+	gcsCompStr            = 0x0008
+	gcsResultStr          = 0x0800
+	gcsCursorPos          = 0x0080
 
-	imeScsSetCandPos       = 0x0002
+	imeScsSetCandPos = 0x0002
 )
 
 var (
-	imm32                 = syscall.NewLazyDLL("imm32.dll")
-	procImmGetContext     = imm32.NewProc("ImmGetContext")
-	procImmReleaseContext = imm32.NewProc("ImmReleaseContext")
+	imm32                        = syscall.NewLazyDLL("imm32.dll")
+	procImmGetContext            = imm32.NewProc("ImmGetContext")
+	procImmReleaseContext        = imm32.NewProc("ImmReleaseContext")
 	procImmGetCompositionStringW = imm32.NewProc("ImmGetCompositionStringW")
 	procImmSetCompositionWindow  = imm32.NewProc("ImmSetCompositionWindow")
 )
@@ -49,7 +49,8 @@ type imeState struct {
 // imeCompose 是组合态的纯逻辑核心，便于单测（不依赖真实输入法）。
 // 输入：当前组合临时串 cur、本次事件文本 next、事件类型 kind。
 // kind: "update" 组合更新（替换临时串）；"commit" 提交（返回要写入字段的文本）；
-//       "cancel" 取消（不写入）。返回新的临时串与待提交文本。
+//
+//	"cancel" 取消（不写入）。返回新的临时串与待提交文本。
 func imeCompose(cur, next, kind string) (newComp, committed string) {
 	switch kind {
 	case "update":
@@ -150,7 +151,7 @@ func (d *nativeWindow) positionCompositionWindow() {
 	defer procImmReleaseContext.Call(d.hwnd, himc)
 	type point struct{ X, Y int32 }
 	type compositionForm struct {
-		dwStyle uint32
+		dwStyle      uint32
 		ptCurrentPos point
 		rcArea       [4]int32
 	}
