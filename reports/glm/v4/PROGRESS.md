@@ -27,3 +27,7 @@
 | G98 | 通过 | 新增 `ui_v4_modules_sftp_windows_test.go`：抽屉锚点（文件传输标题/路径行 26/行高 32/空目录提示/目录 vs 文件图标/导航按钮 24×22） | `go test ./cmd/opstool/ -run TestG98` | 0 | 无 |
 | G99 | 通过 | 同上：传输状态五文案互异、百分比/进度条填充锚点、canceling>canceled>err>pending 分支优先级 | `go test ./cmd/opstool/ -run TestG99` | 0 | 无 |
 | G100 | 通过 | 新增 `ui_v4_modules_ssh_compact_windows_test.go`：工具条序列 504 在 780/580 主区内、抽屉固定 300 宽下终端 ≥468、输入行 40 锚点 | `go test ./cmd/opstool/ -run TestG100` | 0 | 无 |
+| G101 | 通过 | `ui_v4_modules_trace_audit_windows_test.go`：搜索起点 X=20、门槛选择 X=376、工具带自洽 | `go test ./cmd/opstool/ -run TestG101` | 0 | 无 |
+| G102 | 通过 | 同上：门槛过滤（42ms 滤除/1200ms 保留）、搜索过滤、空态与全空态可区分、慢查询行断言 | `go test ./cmd/opstool/ -run TestG102` | 0 | 无 |
+| G103 | 通过 | 同上：审计搜索起点一致、模块筛选值（全部/SQL/API/SSH/SFTP） | `go test ./cmd/opstool/ -run TestG103` | 0 | 无 |
+| G104 | 通过 | 同上：模块筛选、状态标签搜索（失败）、选中反馈、状态标签互异（Done/Failed/Canceled/Running/Timeout） | `go test ./cmd/opstool/ -run TestG104` | 0 | 无 |
