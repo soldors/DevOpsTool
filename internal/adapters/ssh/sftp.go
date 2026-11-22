@@ -176,13 +176,15 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		}
 		return nil
 	}
+	defer conn.Close()
+	stopCancel := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stopCancel()
 	sftpClient, err := sftp.NewClient(conn)
 	if err != nil {
-		conn.Close()
 		m.fail(ctx, id, remotePath, core.NewError(core.ErrInternal, "sftp.open", "SFTP 子系统不可用", err))
 		return nil
 	}
-	defer conn.Close()
+	defer sftpClient.Close()
 
 	remote, err := sftpClient.Open(remotePath)
 	if err != nil {
@@ -232,21 +234,12 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	}
 	if xferErr != nil {
 		cleanup()
-		if ctx.Err() != nil || xferErr == context.Canceled {
-			m.publish(id, "canceled", remotePath, nil,
-				core.NewError(core.ErrCanceled, "sftp.download", "下载已取消，临时文件已清理", ctx.Err()))
-			return nil
-		}
 		m.fail(ctx, id, remotePath, xferErr)
 		return nil
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		cleanup()
-		state, kind := "canceled", core.ErrCanceled
-		if ctxErr == context.DeadlineExceeded {
-			state, kind = "failed", core.ErrTimeout
-		}
-		m.publish(id, state, remotePath, nil, core.NewError(kind, "sftp.download", "下载未完成，临时文件已清理", ctxErr))
+		m.fail(ctx, id, remotePath, nil)
 		return nil
 	}
 	if err := os.Rename(tempName, localPath); err != nil {
@@ -294,11 +287,16 @@ func copyWithProgress(ctx context.Context, dst io.Writer, src io.Reader, total i
 }
 
 func (m *TransferManager) fail(ctx context.Context, id core.TransferID, remotePath string, err *core.Error) {
+	switch ctx.Err() {
+	case context.Canceled:
+		err = core.NewError(core.ErrCanceled, "sftp.download", "下载已取消", ctx.Err())
+	case context.DeadlineExceeded:
+		err = core.NewError(core.ErrTimeout, "sftp.download", "下载超时", ctx.Err())
+	}
 	state := "failed"
 	if core.IsKind(err, core.ErrCanceled) {
 		state = "canceled"
 	}
-	_ = ctx
 	m.publish(id, state, remotePath, nil, err)
 }
 
@@ -322,10 +320,13 @@ func (m *TransferManager) Cancel(id core.TransferID) {
 	}
 }
 
-// Close 等待全部任务结束。
+// Close 取消未完成的下载并等待资源释放。
 func (m *TransferManager) Close() {
 	m.mu.Lock()
 	m.closed = true
+	for _, task := range m.tasks {
+		task.cancel()
+	}
 	m.mu.Unlock()
 	m.wg.Wait()
 }

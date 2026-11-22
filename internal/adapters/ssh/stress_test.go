@@ -23,6 +23,7 @@ func TestStressSessionCycles(t *testing.T) {
 	store := trustFixture(t)
 	ConfirmServerForTest(t, store, srv)
 	m := NewManager(store, core.NewDispatcher())
+	defer m.Close()
 
 	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
 	const cycles = 20
@@ -48,7 +49,7 @@ func TestStressSessionCycles(t *testing.T) {
 		t.Fatalf("会话残留: %d", m.Count())
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) && srv.ActiveSessions() != 0 {
+	for time.Now().Before(deadline) && (srv.ActiveSessions() != 0 || srv.ConnCount() != 0) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if srv.ActiveSessions() != 0 {
@@ -79,17 +80,14 @@ func TestStressDownloadCancelCycles(t *testing.T) {
 	started := time.Now()
 	ids := make([]core.TransferID, cycles)
 	for i := 0; i < cycles; i++ {
-		id, err := m.Download(context.Background(), ftpTarget(srv), secrets, "stress.bin",
-			filepath.Join(localDir, fmt.Sprintf("out-%d.bin", i)), nil)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		id, err := m.Download(ctx, ftpTarget(srv), secrets, "stress.bin",
+			filepath.Join(localDir, fmt.Sprintf("out-%d.bin", i)), func(TransferProgress) { cancel() })
 		if err != nil {
 			t.Fatalf("周期 %d 发起失败: %v", i, err)
 		}
 		ids[i] = id
-	}
-	// 快速取消周期：让全部任务进入传输后统一取消。
-	time.Sleep(150 * time.Millisecond)
-	for _, id := range ids {
-		m.Cancel(id)
 	}
 	// 全部到达 canceled 终态（唯一）。
 	deadline := time.Now().Add(20 * time.Second)
@@ -130,6 +128,10 @@ func TestStressDownloadCancelCycles(t *testing.T) {
 	}
 	if tempLeft != 0 || targetLeft != 0 {
 		t.Fatalf("临时/目标文件残留: temp=%d target=%d", tempLeft, targetLeft)
+	}
+	deadline = time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && srv.ConnCount() != 0 {
+		time.Sleep(20 * time.Millisecond)
 	}
 	if srv.ConnCount() != 0 {
 		t.Fatalf("连接残留: %d", srv.ConnCount())
