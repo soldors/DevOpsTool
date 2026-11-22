@@ -35,3 +35,4 @@
 | G106 | 通过 | 同上：连接窗动作 ID 契约（name/driver/host/port/db/cred/readonly/test/save/cancel 互异）、kindKey/envKey 映射 | `go test ./cmd/opstool/ -run TestG106` | 0 | 无 |
 | G107 | 通过 | 新增 `ui_v4_modules_theme_dpi_windows_test.go`：深浅主题令牌（Canvas/Rail/Text/Border 互异）、DPI 矩阵 px(16)→16/20/24、长文本面板无重叠 | `go test ./cmd/opstool/ -run TestG107`；`go test ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 深色/DPI 实机窗口截图待实机 |
 | G108 | 通过 | 新增 `ui_v4_modules_focus_windows_test.go`：新元素焦点登记（搜索/折叠）、认证弹窗焦点序、模态关闭契约、锚点窗口无共享状态；paintprobe/keyboardprobe 实测 PASS | `go run ./cmd/opstool -render gdi -paintprobe`；`-keyboardprobe`（六模块焦点链全 OK、GDI 句柄 delta=-1） | 0 | 无 |
+| G109 | 通过 | 新增 `ui_v4_modules_anchors_summary_windows_test.go`（3 尺寸 × 5 模块锚点汇总表，失败项逐条输出；截图对照表见 FINAL.md 截图证据节） | `go test ./cmd/opstool/ -run TestG109 -v` | 0（失败 0 项） | 原生窗口截图需实机会话（FINAL 列明） |
