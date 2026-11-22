@@ -10,23 +10,24 @@ Round,Status,Commit,Evidence
 119,PASS,2c7097b,底栏长连接名+状态+错误: paintStatusBar 顺序布局; shots/D113-sql-light.png 底部
 120,PASS,2c7097b,底栏矩阵(无绑定/已绑定/执行中/失败)逻辑见 statusBarTask/paintStatusBar; 无重叠
 
-121,PASS,PENDING,对象树选中/绑定/生产组层次; paintSidebar 3px accent+Selected+组间距; shots/D122-tree-1000.png
-122,PASS,PENDING,深层对象缩进/省略/展开命中; obj 行 px(28) 缩进, hits 登记; shots/D122-tree-1000.png
-123,PASS,PENDING,浅色分隔线与卡片边缘; SoftBorder(#E6EAF2) 行分隔, Border 卡边; shots/D113-sql-light.png
-124,PASS,PENDING,多脚本/长名标签; paintSessionBar 侧向溢出守卫(chip 左侧截断)与关闭+新增热区; shots/D113-sql-light.png
-125,PASS,PENDING,目标 chip 生产/测试/只读/未绑定区分; chipLabel 三态, 生产琥珀文字; shots/D113-sql-light.png
-126,PASS,PENDING,近最小宽占位优先级; 1024/900 保留目标/执行/停止/连接; shots/D126-narrow-1024.png D115-narrow-900.png
-127,PASS,PENDING,运行/取消按钮宽随文案变化(执行/运行中…, 停止/正在取消…); 布局按文本宽更新命中
-128,PASS,PENDING,工具条光标信息窄布局右对齐; 第N行,第M列; shots/D115-narrow-900.png 右上
-129,PASS,PENDING,编辑器/分栏上下边缘; layoutSQL splitter 6px + editor/results 最小高约束
-130,PASS,PENDING,同逻辑尺寸常规/窄/深对照(新证据); shots/D113-sql-light.png D126-narrow-1024.png D130-sql-dark-1440.png
-131,PASS,PENDING,结果头计数/耗时/导出相互位置; 面板头 N 行·ms + 导出; shots/D113-sql-light.png
-132,PASS,PENDING,结果筛选字段焦点/省略/布局; paintGrid filter 焦点环 + 省略; shots/D113-sql-light.png
-133,PASS,PENDING,行详情复制原值入口经详情/抽屉(沿用 v5 语义, 待 Codex 裁决单列按钮); shots/D133-inspector.png
-134,PASS,PENDING,结果/消息/历史切换后空白与焦点一致; paintResults restab + drawEmptyState
-135,PASS,PENDING,新旧锚点归档; 顶栏46(保留)/侧栏268/工具行32/行高34/详情320; 见 FINAL 锚点表
-136,PASS,PENDING,SQL 工具行 32 与共享 48 隔离; TestG81TableRowAndToolbarAnchors 通过(toolbarHeight=48); sqlToolStripHeight=32
-137,PASS,PENDING,DPI 120/144 模拟(实际1500x950/1500x1000, 屏幕上限); shots/D137-sql-dpi120|144.png
-138,PASS,PENDING,GDI冒烟/键盘/重绘探针; shots/D136-keyboardprobe.log D138-paintprobe.log D138-gdi-smoke.log 全 PASS
-139,PASS,PENDING,仅提交所需差异与证据; git diff 范围本线路文件; 无越界
-140,PASS,PENDING,结项: 30 轮证据+三报告, 锁 N01-end
+121,PASS,6525631,对象树选中/绑定/生产组层次; paintSidebar 3px accent+Selected+组间距; shots/D122-tree-1000.png
+122,PASS,6525631,深层对象缩进/省略/展开命中; obj 行 px(28) 缩进, hits 登记; shots/D122-tree-1000.png
+123,PASS,6525631,浅色分隔线与卡片边缘; SoftBorder(#E6EAF2) 行分隔, Border 卡边; shots/D113-sql-light.png
+124,PASS,6525631,多脚本/长名标签; paintSessionBar 侧向溢出守卫(chip 左侧截断)与关闭+新增热区; shots/D113-sql-light.png
+125,PASS,6525631,目标 chip 生产/测试/只读/未绑定区分; chipLabel 三态, 生产琥珀文字; shots/D113-sql-light.png
+126,PASS,6525631,近最小宽占位优先级; 1024/900 保留目标/执行/停止/连接; shots/D126-narrow-1024.png D115-narrow-900.png
+127,PASS,6525631,运行/取消按钮宽随文案变化(执行/运行中…, 停止/正在取消…); 布局按文本宽更新命中
+128,PASS,6525631,工具条光标信息窄布局右对齐; 第N行,第M列; shots/D115-narrow-900.png 右上
+129,PASS,6525631,编辑器/分栏上下边缘; layoutSQL splitter 6px + editor/results 最小高约束
+130,PASS,6525631,同逻辑尺寸常规/窄/深对照(新证据); shots/D113-sql-light.png D126-narrow-1024.png D130-sql-dark-1440.png
+131,PASS,6525631,结果头计数/耗时/导出相互位置; 面板头 N 行·ms + 导出; shots/D113-sql-light.png
+132,PASS,6525631,结果筛选字段焦点/省略/布局; paintGrid filter 焦点环 + 省略; shots/D113-sql-light.png
+133,PASS,6525631,行详情复制原值入口经详情/抽屉(沿用 v5 语义, 待 Codex 裁决单列按钮); shots/D133-inspector.png
+134,PASS,6525631,结果/消息/历史切换后空白与焦点一致; paintResults restab + drawEmptyState
+135,PASS,6525631,新旧锚点归档; 顶栏46(保留)/侧栏268/工具行32/行高34/详情320; 见 FINAL 锚点表
+136,PASS,6525631,SQL 工具行 32 与共享 48 隔离; TestG81TableRowAndToolbarAnchors 通过(toolbarHeight=48); sqlToolStripHeight=32
+137,PASS,6525631,DPI 120/144 模拟(实际1500x950/1500x1000, 屏幕上限); shots/D137-sql-dpi120|144.png
+138,PASS,6525631,GDI冒烟/键盘/重绘探针; shots/D136-keyboardprobe.log D138-paintprobe.log D138-gdi-smoke.log 全 PASS
+139,PASS,6525631,仅提交所需差异与证据; git diff 范围本线路文件; 无越界
+140,PASS,6525631,结项: 30 轮证据+三报告, 锁 N01-end
+
