@@ -344,6 +344,11 @@ func safeTruncateUTF8(text string, max int) string {
 	return cut
 }
 
+// HTTPAuditStats 供审计服务解耦读取状态码与响应字节数。
+func (r *Response) HTTPAuditStats() (statusCode int, bytes int64) {
+	return r.StatusCode, r.BodyBytes
+}
+
 // eventResponse 返回事件载荷副本：正文预览限幅至 eventBodyPreviewLimit。
 func eventResponse(resp *Response) *Response {
 	if len(resp.BodyPreview) <= eventBodyPreviewLimit {
