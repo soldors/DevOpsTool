@@ -1,0 +1,29 @@
+Round,Status,Commit,EvidenceG141,PASS,0b33625,TestN04G141ActionMatrixCoverage: 5-page action matrix (34 kinds) complete
+G142,PASS,0b33625,TestN04G142CollectionSearchSwitchScroll: search filter, toggle expand/collapse (default expanded=activeColl), request switch, scroll clamp
+G143,PASS,0b33625,TestN04G143EditStateAcrossTabs: tabs preserve url/body/editField, save hit persists, method cycle blocked while pending
+G144,PASS,0b33625,TestN04G144EnvSwitchAndVarStates: env switch next-send only, missing/resolved var paths paint
+G145,PASS,0b33625,shared diff noted: api-sidebar-search typing routed (interaction:508), api-coll-toggle Enter path exists; matrix in test
+G146,PASS,0b33625,TestN04G146MockSendCancelStates: mock send 200/error/cancel via cancelAPI; demo mock error lacks errKind (live-only classification) - recorded
+G147,PASS,0b33625,TestN04G147AuthModalFlow: modal hits save/cancel/field, draft-ref empty paint, close restores
+G148,PASS,0b33625,TestN04G148LateResponseDiscarded: sendID + viewID dual guard drops late responses
+G149,PASS,0b33625,TestN04G149ResponseMaskingTruncationTiming: maskedValue no-leak, truncation note, errBadge labels
+G150,PASS,0b33625,keyboardprobe API blank=0; shots api-{ok,err,timeout,404,compact,auth}.png
+G151,PASS,0b33625,TestN04G151HostFormAndTabFocus: form field focus order >=3, connect/cancel hits, cancel closes
+G152,PASS,0b33625,TestN04G152FingerprintChangedBlocked: changed -> no in-place accept; first-time -> confirm+reject; loopback fixtures go test ./internal/adapters/ssh Trust/Fingerprint/SFTP all ok
+G153,PASS,0b33625,TestN04G153DisconnectReconnectSwitch: disconnect/reconnect/switch states, input targets active only
+G154,PASS,0b33625,TestN04G154TerminalWrapAndLongTitle: long title tab + 40x long terminal line paint clean at 800x600
+G155,PASS,0b33625,shots ssh-{form,prompt,disconnected}.png + live-gate-ssh.png (-live gate in-place state); Demo vs loopback vs gate listed
+G156,PASS,0b33625,TestN04G156SFTPInputIsolation: drawer open on A, input target stays B; switch back restores drawer hits
+G157,PASS,0b33625,TestN04G157SFTPCnEmptyRefreshFail: empty dir refresh entry, CN dir navigation (/日志目录), gen++ refresh
+G158,PARTIAL,0b33625,TestN04G158DownloadProgressClose: progress paint + close-drawer semantics verified with constructed state; START path needs native save-as dialog (not headless-automatable) - manual path pending
+G159,PASS,0b33625,TestN04G159CancelFailRecovery: canceled transfer restores download entry; late browse dropped by uiID+sftpGen guard (onLiveBrowseDone)
+G160,PASS,0b33625,shots ssh-sftp.png + keyboardprobe SSH 13 regions 0 blank; transfer states (pending/canceled) unit-paintedG161,PASS,4ff75a5,TestN04G161TraceThresholdCycle: threshold cycle 0/100/500/1000 filters 3/2/1/1 rows, search overlay
+G162,PASS,4ff75a5,TestN04G162TraceRowsMirrorHistory: non-SQL filtered, zero-value defaults paint, empty-history state
+G163,PASS,4ff75a5,TestN04G163AuditManyEntriesVisible: 80 old entries -> visible rows capped by capacity, no panic
+G164,PASS,4ff75a5,TestN04G164AssetsSearchEmptySelection: no-match empty state keeps selection, kind filter restores cards
+G165,PASS,4ff75a5,TestN04G165ConnDialogContract: real action set conn-{field,env,tls,readonly,save,test}, field get/set, kindKey/envKey mapping
+G166,PASS,cc116f2,TestN04G166DPIAnchorsScale: 96/120/144 request row + toolbar rects scale, narrow no-overlap
+G167,PASS,cc116f2,TestN04G167DarkThemePaintMatrix: 5 modules dark paint hits complete; dark keyboardprobe PASS
+G168,PASS,cc116f2,go test ./... 16 ok; smoke/paintprobe PASS; x64/x86 OK; shared diffs: dark probe resolved at HEAD, conn/inv cases still Codex
+G169,PASS,cc116f2,checks/G169-leftovers.md: N02 leftovers + N04 scope + machine-missing + minimal Codex wiring
+G170,PASS,cc116f2,FINAL.md + INTEGRATION.md + PROGRESS.csv + 16 shots; N04-end tag

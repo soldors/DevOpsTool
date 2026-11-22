@@ -1,0 +1,26 @@
+Round,Status,Commit,Evidence
+G111,PASS,4f86a4f,checks/G111-snapshot-registry.md
+G112,PASS,4f86a4f,v5 post-snapshot code adopted (ui_v5_modules_windows_test.go + assetCardGrid); go build=0; go test ./cmd/opstool/ ok (incl. 7 TestV5)
+G113,PASS,4f86a4f,shots/before-{api,ssh,trace,audit,assets}.png (light 1440x900 DPI96, dist exe via capture.ps1)
+G114,PASS,4f86a4f,ui_night_modules_n02_windows_test.go TestN02G114RequestRowOrderAndFocus + URLZeroWidthDropped; found: <268 save unreachable & URL gap violation -> fixed ladder in paint_api_windows.go
+G115,PASS,4f86a4f,TestN02G115SaveAvailabilityGate/SaveFocusLabel: save gated by unavailable, pending swaps send->cancel; save reachable down to 196lp (fallback = shrink ladder), below 196 panel unusableG116,PASS,2fe1ccb,TestN02G116EnvSelectLongNameAndFixed: env select above scroll viewport, long name clipped in bounds, clickable after scroll
+G117,PASS,2fe1ccb,TestN02G117DetailsToggleAndClose: single entry stays visible when panel open (body narrows); panel close button tried and reverted as duplicate; keyboard Enter path exists
+G118,PASS,2fe1ccb,TestN02G118LongURLAndSidebarRowsClipped: 1700-char URL and long collection/request names paint without panic, hits within bounds
+G119,PASS,2fe1ccb,TestN02G119APIStateRendering: missing-vars/timeout/canceled/cert states render in place, errBadge labels verified
+G120,PASS,2fe1ccb,API boundary fixes: URL compression keeps 8lp gap (paint_api_windows.go), full go test okG121,PASS,(R11-15 commit),TestN02G121SSHBodyAnchorsAndMinInput: 1440+800 body-top anchors, host/toggle/input hits, input >=24lp
+G122,PASS,(R11-15 commit),TestN02G122LiveGateWithdrawsActions: live gate empty state withdraws ALL ssh-*/sftp hits (0 regions), in-place text
+G123,PASS,(R11-15 commit),TestN02G123FingerprintCardLayering: dark+narrow+2 sessions, confirm/reject on top of hit stack
+G124,PASS,(R11-15 commit),TestN02G124SFTPDrawerCoVisible: 1440+800 drawer keeps up/refresh/download/toggle/clear/input hits, no input overlap
+G125,PASS,(R11-15 commit),shots after-ssh{,-dark,-compact,-prompt,-sftp}.png + keyboardprobe module=SSH focus_regions=13 blank_labels=0G126,PASS,(R16-20 commit),TestN02G126TraceToolbarPriority: label hidden <624lp, search clamp 120..300, threshold fixed 120, no overlap at 250lp
+G127,PASS,(R16-20 commit),TestN02G127TraceAuditDetailExposure: history.detail = scrubbed audit message; no credential strings; source label wording verified
+G128,PASS,(R16-20 commit),TestN02G128AuditFilterAndEmptyRecovery: filter combos, empty-state paint, recovery to full rows
+G129,PASS,(R16-20 commit),TestN02G129CompactListFocus: 800x600 rows hits (trace-row/histrow) with 34lp row height, trace-row opens inspector
+G130,PASS,(R16-20 commit),shots after-trace{,-dark,-compact,-narrow600}.png after-audit{,-dark,-compact}.png; binding diffs: none new, label/ellipsis governed by G126 helperG131,PASS,8aba35c,TestN02G131AssetFilterActionsUnwired: 4 kind + 3 env row hits registered, dispatch no-op reproduced (auto-detects when Codex wires)
+G132,PARTIAL,8aba35c,TestN02G132AssetFilterEquivalentPath: existing inv-kind cycle works locally (all->sql->api->ssh->all); rows need Codex cases (INTEGRATION minimal patch); no in-scope equivalent with direct-set semantics
+G133,PASS,8aba35c,TestN02G133AssetCardsBeyondFirstScreen: 24 long-name assets -> hit count == grid capacity, truncation; filter to ssh restores full reachability
+G134,PASS,8aba35c,TestN02G134AssetSelectEditNew: 6 cards x detail/open hits + asset-new; dispatch select/detail update state; labels consistent
+G135,PASS,8aba35c,TestN02G135AssetCardOverflowBounds + shots after-assets-{wide,compact,narrow}.png after-api-narrow.png: cards within grid at 1700/1000/800G136,PASS,(R26-30 commit),checks/G136-layout-diff-stats.md
+G137,PASS,(R26-30 commit),shots dpi120-{api,assets,trace-dark}.png dpi144-{api,ssh}.png (simulated DPI 1700x1000)
+G138,PASS,(R26-30 commit),smoke/paintprobe/keyboardprobe PASS; dark paintprobe 3/3 PASS delta=0 (baseline FAIL eliminated); go test ./... 16 ok; go vet clean
+G139,PASS,(R26-30 commit),checks/G139-harvest-status.md
+G140,PASS,(final commit),FINAL.md + INTEGRATION.md + PROGRESS.csv + 29 shots; N02-end tag

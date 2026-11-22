@@ -16,9 +16,9 @@ import (
 // apiLayout 计算 API 页三栏矩形。
 func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wapi.RECT) {
 	px := d.px
-	ctxH := px(uiV4ContextHeight)
-	ctx = box(r.Left, r.Top, r.Right-r.Left, ctxH)
-	body := box(r.Left, r.Top+ctxH, r.Right-r.Left, r.Bottom-r.Top-ctxH)
+	// G-v5 · 原型简化：去掉独立页头，工作区整高给侧栏+两栏（ctx 返回空矩形保持签名）。
+	ctx = wapi.RECT{}
+	body := r
 	if d.app.api.detailsOpen && !d.app.api.authModal {
 		body.Right = d.apiDetailsRect(r).Left
 	}
@@ -36,48 +36,9 @@ func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wa
 }
 
 func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	p, c := d.painter, d.painter.col()
 	api := &d.app.api
-	title := "订单服务 · 健康检查"
-	sub := "REST API · /v1/orders/health"
-	if api.liveMode {
-		title, sub = "API 调试", ""
-	}
-	if spec := api.activeRequestSpec(); spec != nil {
-		title = api.collections[api.activeColl].name + " · " + spec.name
-		sub = "REST API · " + spec.url
-	}
-	if api.unavailable != "" {
-		sub = api.unavailable
-	}
-	// 顶部上下文（复用 moduleContext 的绘制风格但保留 API 的详情按钮）
-	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(uiV4ContextHeight))
-	p.fillRect(dc, ctxR, c.Rail)
-	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4TitleY), r.Right-r.Left-px(220), px(uiV4TitleH)), p.pageTitle, c.Text, title)
-	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4SubY), r.Right-r.Left-px(220), px(uiV4SubH)), p.table, c.Muted, sub)
-	// 环境选择（右上）
-	env := api.activeEnvironment()
-	envName := "无环境"
-	if env != nil {
-		envName = env.name
-	}
-	envR := box(ctxR.Right-px(315), r.Top+px(16), px(120), px(28))
-	drawSelect(dc, p, c, envR, "环境："+envName, api.pending, d.hoverIn(envR))
-	d.hits.addFocus(envR, act("api-env", "", 0), "环境")
-	insp := box(ctxR.Right-px(108), r.Top+px(16), px(88), px(28))
-	save := box(insp.Left-px(78), insp.Top, px(70), px(28))
-	canSave := api.activeRequestSpec() != nil && api.unavailable == ""
-	drawSecondaryButton(dc, p, c, save, "保存", canSave, d.hoverIn(save))
-	if canSave {
-		d.hits.addFocus(save, act("api-req-save", "", 0), "保存请求")
-	}
-	detailsLabel := "查看详情"
-	if api.detailsOpen {
-		detailsLabel = "隐藏详情"
-	}
-	drawSecondaryButton(dc, p, c, insp, detailsLabel, true, d.hoverIn(insp))
-	d.hits.addFocus(insp, act("api-details", "", 0), detailsLabel)
-	p.hLine(dc, r.Left, r.Top+px(uiV4ContextHeight)-1, r.Right-r.Left, c.Border)
+	p.fillRect(dc, r, c.Canvas)
 
 	_, side, req, resp := d.apiLayout(r)
 	d.paintAPISidebar(dc, side)
@@ -89,7 +50,7 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 }
 
 func (d *nativeWindow) apiDetailsRect(r wapi.RECT) wapi.RECT {
-	r.Top += d.px(uiV4ContextHeight)
+	// G-v5：页头已移除，详情面板覆盖工作区整高右列。
 	r.Left = r.Right - min(d.px(300), (r.Right-r.Left)/4)
 	return r
 }
@@ -98,6 +59,8 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Rail)
 	p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, c.Border)
+	// N02/G117 复核：详情面板覆盖工作区右列，而响应标签行随 body 收窄仍在其左
+	// 可见可达，故面板内不再重复收起按钮，保持「单个可发现入口」。
 	p.textLeft(dc, box(r.Left+px(14), r.Top, r.Right-r.Left-px(28), px(44)), p.panelTitle, c.Text, "请求详情")
 	y := r.Top + px(44)
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
@@ -138,9 +101,18 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	api := &d.app.api
 	p.fillRect(dc, r, c.Rail)
 	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
-	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), r.Right-r.Left-px(40), px(26)), p.panelTitle, c.Text, "集合")
+	// G-v5：环境选择移入侧栏顶部（原页头环境下拉删除）。
+	envName := "默认"
+	if env := api.activeEnvironment(); env != nil {
+		envName = env.name
+	}
+	envR := box(r.Left+px(10), r.Top+px(10), r.Right-r.Left-px(20), px(28))
+	drawSelect(dc, p, c, envR, "环境："+envName, api.pending, d.hoverIn(envR))
+	d.hits.addFocus(envR, act("api-env", "", 0), "切换环境")
+
+	p.textLeft(dc, box(r.Left+px(14), r.Top+px(46), r.Right-r.Left-px(40), px(26)), p.panelTitle, c.Text, "集合")
 	// 新建集合
-	addR := box(r.Right-px(34), r.Top+px(11), px(22), px(22))
+	addR := box(r.Right-px(34), r.Top+px(47), px(22), px(22))
 	if d.hoverIn(addR) {
 		p.roundRect(dc, addR, px(radiusControl), c.Hover)
 	}
@@ -148,7 +120,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(addR, act("api-coll-new", "", 0), "新建集合")
 
 	// G83 · 侧栏搜索：过滤集合与请求（呈现层）。
-	searchTop := r.Top + px(40)
+	searchTop := r.Top + px(76)
 	searchR := box(r.Left+px(10), searchTop, r.Right-r.Left-px(20), px(28))
 	drawSearchField(dc, p, c, searchR, api.sidebarSearch, "搜索集合或请求…")
 	d.hits.addFocus(searchR, act("api-sidebar-search", "", 0), "搜索集合或请求")
@@ -176,6 +148,14 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	}
 	if contentHeight == 0 {
 		p.textLeft(dc, box(r.Left+px(14), y+px(4), r.Right-r.Left-px(28), px(24)), p.table, c.Muted, "没有匹配的集合或请求")
+		// N08/G202 · 空侧栏（无集合或搜索无结果）仍保留「新建请求」入口。
+		nr0 := box(r.Left+px(20), y+px(32), r.Right-r.Left-px(28), px(24))
+		if d.hoverIn(nr0) {
+			p.roundRect(dc, nr0, px(4), c.Hover)
+		}
+		drawPlusGlyph(dc, p, box(nr0.Left+px(6), nr0.Top+px(4), px(14), px(14)), c.Muted)
+		p.textLeft(dc, box(nr0.Left+px(26), nr0.Top, nr0.Right-nr0.Left-px(30), nr0.Bottom-nr0.Top), p.table, c.Muted, "新建请求")
+		d.hits.addFocus(nr0, act("api-req-new", "", 0), "新建请求")
 	}
 	addVisibleHit := func(rect wapi.RECT, a action, label string) {
 		rect.Top = max(rect.Top, viewportTop)
@@ -267,32 +247,25 @@ func apiMethodColor(c colorToken, m string) uint32 {
 	return c.Muted
 }
 
-// paintAPIRequest 绘制中间请求编辑区。
-// apiRequestRowRects 计算请求标题行（方法/URL/发送）矩形（G84）。
-// 保证发送按钮永远不被 URL 挤压：URL 宽度下限 60，不足时压缩 URL。
-func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR wapi.RECT) {
-	methodW := px(96)
-	sendW := px(96)
-	gap := px(8)
-	minURL := px(60)
-	rowTop := r.Top + px(10)
-	rowH := px(32)
-	methodR = box(r.Left, rowTop, methodW, rowH)
-	sendR = box(r.Right-sendW, rowTop, sendW, rowH)
-	urlLeft := methodR.Right + gap
-	urlRight := sendR.Left - gap
-	urlW := urlRight - urlLeft
-	// G84：URL 宽度下限 60，但绝不越过发送按钮（可用空间不足时压缩 URL）。
-	if urlW < minURL {
-		urlW = minURL
-		if urlLeft+urlW > sendR.Left {
-			urlW = sendR.Left - urlLeft
-			if urlW < 0 {
-				urlW = 0
-			}
-		}
+// apiRequestRowRects keeps the URL usable by giving it its own row when needed.
+func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR, saveR wapi.RECT) {
+	gap, rowH := px(8), px(32)
+	top, width := r.Top+px(10), r.Right-r.Left
+	methodW, sendW, saveW := px(96), px(84), px(64)
+	stacked := width < methodW+sendW+saveW+px(60)+3*gap
+	if stacked {
+		buttonW := max(0, (width-2*gap)/3)
+		methodW, sendW, saveW = min(methodW, buttonW), min(sendW, buttonW), min(saveW, buttonW)
 	}
-	urlR = box(urlLeft, rowTop, urlW, rowH)
+	methodR = box(r.Left, top, methodW, rowH)
+	saveR = box(r.Right-saveW, top, saveW, rowH)
+	sendR = box(saveR.Left-gap-sendW, top, sendW, rowH)
+	if stacked {
+		urlR = box(r.Left, top+rowH+gap, width, rowH)
+	} else {
+		left := methodR.Right + gap
+		urlR = box(left, top, sendR.Left-gap-left, rowH)
+	}
 	return
 }
 
@@ -300,39 +273,52 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	api := &d.app.api
 	p.fillRect(dc, r, c.Canvas)
-	// 方法 + URL 行（G84：几何提取到 apiRequestRowRects，保证主操作不被覆盖）
-	methodR, urlR, sendR := apiRequestRowRects(r, px)
+	// 紧凑活动请求行（G-v5：方法/URL/发送或取消/保存 单行，无页头）
+	methodR, urlR, sendR, saveR := apiRequestRowRects(r, px)
 	drawSelect(dc, p, c, methodR, api.method, api.pending, d.hoverIn(methodR))
 	d.hits.addFocus(methodR, act("api-method", "", 0), "HTTP 方法")
 	border := c.Border
 	if api.editField == "url" {
 		border = c.Accent
 	}
-	p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
-	p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
-	p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
-	d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
-	sendLabel := "发送"
+	if urlR.Right > urlR.Left {
+		p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
+		p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
+		p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
+		d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
+	}
+	// 发送或取消：请求进行中同一按钮切换为「取消」，不再重复画取消。
 	if api.pending {
-		sendLabel = "发送中…"
+		drawSecondaryButton(dc, p, c, sendR, "取消", true, d.hoverIn(sendR))
+		d.hits.addFocus(sendR, act("api-cancel", "", 0), "取消请求")
+	} else {
+		disabled := api.unavailable != ""
+		bg := c.Primary
+		if disabled {
+			bg = c.DisabledBg
+		}
+		p.roundRect(dc, sendR, px(radiusControl), bg)
+		p.textCenter(dc, sendR, p.bodyStrong, cond(disabled, c.DisabledText, c.PrimaryText), "发送")
+		if !disabled {
+			d.hits.addFocus(sendR, act("api-send", "", 0), "发送请求")
+		}
 	}
-	disabled := api.pending || api.unavailable != ""
-	bg := c.Primary
-	if disabled {
-		bg = c.DisabledBg
-	}
-	p.roundRect(dc, sendR, px(radiusControl), bg)
-	p.textCenter(dc, sendR, p.bodyStrong, cond(disabled, c.DisabledText, c.PrimaryText), sendLabel)
-	if !disabled {
-		d.hits.addFocus(sendR, act("api-send", "", 0), "发送请求")
+	// 保存请求（原页头按钮移入请求行；窄面板不可见时撤下命中）。
+	saveEnabled := api.unavailable == "" && api.activeRequestSpec() != nil && saveR.Right > saveR.Left
+	if saveR.Right > saveR.Left {
+		drawSecondaryButton(dc, p, c, saveR, "保存", saveEnabled, d.hoverIn(saveR))
+		if saveEnabled {
+			d.hits.addFocus(saveR, act("api-req-save", "", 0), "保存请求")
+		}
 	}
 
 	// 子标签：参数 / 请求头 / 请求体
-	ty := r.Top + px(52)
+	ty := max(methodR.Bottom, urlR.Bottom) + px(10)
 	tabs := []string{"参数", "请求头", "请求体"}
 	tx := r.Left
 	for i, name := range tabs {
-		w := textWidth(dc, p.body, name) + px(26)
+		remaining := int32(len(tabs) - i)
+		w := min(textWidth(dc, p.body, name)+px(26), (r.Right-tx-px(4)*(remaining-1))/remaining)
 		tr := box(tx, ty, w, px(30))
 		if i == api.tab {
 			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
@@ -454,21 +440,29 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
 	inner := inset(r, px(14), px(10))
 	// 标题 + 状态
+	statusY := inner.Top
+	if inner.Right-inner.Left < px(250) {
+		statusY += px(22)
+	}
 	p.textLeft(dc, box(inner.Left, inner.Top, px(80), px(22)), p.panelTitle, c.Text, "响应")
 	resp := api.response
 	if resp != nil && api.sent && !api.pending {
 		if resp.err != "" {
-			drawMiniBadge(dc, p, c, box(inner.Right-px(96), inner.Top, px(96), px(20)), errBadgeLabel(resp), c.Danger)
+			drawMiniBadge(dc, p, c, box(max(inner.Left, inner.Right-px(96)), statusY, min(px(96), inner.Right-inner.Left), px(20)), errBadgeLabel(resp), c.Danger)
 		} else {
-			drawMiniBadge(dc, p, c, box(inner.Right-px(170), inner.Top, px(64), px(20)), resp.status, statusCodeColor(c, resp.code))
-			p.textLeft(dc, box(inner.Right-px(100), inner.Top, px(90), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
+			statusX := max(inner.Left, inner.Right-px(170))
+			drawMiniBadge(dc, p, c, box(statusX, statusY, px(64), px(20)), resp.status, statusCodeColor(c, resp.code))
+			p.textLeft(dc, box(statusX+px(70), statusY, inner.Right-statusX-px(70), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
 		}
 	}
 	// 响应子标签（G87：按文本实际宽度排布，与请求编辑区标签一致）
-	ty := inner.Top + px(26)
+	ty := statusY + px(26)
+	detailW := min(px(64), (inner.Right-inner.Left)/3)
+	detailLeft := inner.Right - detailW
 	tx := inner.Left
 	for i, name := range []string{"正文", "响应头"} {
-		w := textWidth(dc, p.body, name) + px(26)
+		remaining := int32(2 - i)
+		w := min(textWidth(dc, p.body, name)+px(26), (detailLeft-tx-px(4)*remaining)/remaining)
 		tr := box(tx, ty, w, px(26))
 		if i == api.respTab {
 			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
@@ -476,18 +470,25 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		} else {
 			p.textCenter(dc, tr, p.body, c.Muted, name)
 		}
-		d.hits.add(tr, act("api-resptab", "", i), name)
+		d.hits.addFocus(tr, act("api-resptab", "", i), name)
 		tx = tr.Right + px(4)
 	}
+	// 详情入口（G-v5：单个可发现入口，替代原页头「详情」按钮）。
+	detLabel := "详情"
+	detFocus := "响应详情"
+	if api.detailsOpen {
+		detLabel = "收起"
+		detFocus = "收起响应详情"
+	}
+	detR := box(detailLeft, ty, detailW, px(26))
+	drawSecondaryButton(dc, p, c, detR, detLabel, true, d.hoverIn(detR))
+	d.hits.addFocus(detR, act("api-details", "", 0), detFocus)
 
 	bodyR := box(inner.Left, ty+px(30), inner.Right-inner.Left, inner.Bottom-(ty+px(30)))
 	switch {
 	case api.pending:
-		drawEmptyState(dc, p, c, bodyR, "请求进行中", "响应就绪后显示；可点「取消」中止。")
-		// 取消按钮
-		cancelR := box(bodyR.Right-px(90), bodyR.Top, px(90), px(28))
-		drawSecondaryButton(dc, p, c, cancelR, "取消", true, d.hoverIn(cancelR))
-		d.hits.addFocus(cancelR, act("api-cancel", "", 0), "取消请求")
+		// G-v5：取消入口合并到请求行「取消」，此处只保留状态说明。
+		drawEmptyState(dc, p, c, bodyR, "请求进行中", "响应就绪后显示；可在请求行点「取消」中止。")
 	case resp == nil || !api.sent:
 		drawEmptyState(dc, p, c, bodyR, "等待发送请求", "检查请求参数与环境变量后发送。")
 	case resp.err != "":

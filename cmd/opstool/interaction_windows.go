@@ -113,6 +113,13 @@ func (d *nativeWindow) endSplitDrag() {
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	delta := int16(wParam >> 16)
+	if d.app.module == moduleAssets && d.windowHover.active {
+		area := d.assetCardsRect(d.layout.workArea)
+		if inside(area, d.windowHover.x, d.windowHover.y) {
+			d.moveAssetRows(-int(delta) / 120)
+			return
+		}
+	}
 	if d.app.module == moduleAPI && d.windowHover.active && !d.app.api.authModal {
 		_, sidebar, _, _ := d.apiLayout(d.layout.workArea)
 		if inside(sidebar, d.windowHover.x, d.windowHover.y) {
@@ -171,10 +178,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
-			case "restab", "page", "theme", "settings":
+			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info",
+				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
-			case "api-coll-toggle", "api-coll", "api-req", "api-details":
+			case "api-coll-toggle", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
 					return true
@@ -214,6 +222,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		}
 		if d.app.module == moduleAPI && d.app.api.detailsOpen {
 			d.dispatch(act("api-details", "", 0))
+			return true
+		}
+		if d.app.module == moduleAssets && d.app.inventory.detailsOpen {
+			d.dispatch(act("asset-detail-close", "", 0))
 			return true
 		}
 		// D53：内联模态优先响应 Esc（取消主机指纹确认/关闭变更阻断），焦点回到发起处。
@@ -329,6 +341,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			return true
 		case "inv-search":
 			d.app.inventory.search += text
+			d.app.inventory.cardRow = 0
 			d.invalidate()
 			return true
 		}
@@ -345,6 +358,11 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
+		case "inv-search":
+			d.app.inventory.search = trimLastRune(d.app.inventory.search)
+			d.app.inventory.cardRow = 0
+			d.invalidate()
+			return true
 		case "filter":
 			if s := d.app.currentSession(); s != nil {
 				s.view.filter = trimLastRune(s.view.filter)
@@ -471,6 +489,19 @@ func (d *nativeWindow) dispatch(a action) {
 	case "tab":
 		d.saveSessionView()
 		d.activateSession(a.n)
+	case "tab-cycle":
+		d.cycleTab(a.n)
+	case "sql-target-info":
+		if s := d.app.currentSession(); s != nil {
+			if target := d.app.assetFor(s.assetID); target != nil {
+				label, readOnly := sqlTargetCaption(target)
+				if readOnly {
+					label += " · 只读"
+				}
+				d.setToast(target.name + " · " + label)
+				d.invalidate()
+			}
+		}
 	case "tab-close":
 		d.closeSession(a.n)
 	case "tab-new":
@@ -497,9 +528,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.runCurrent()
 	case "stop":
 		d.stopCurrent()
-	case "format":
-		d.setToast("格式化（模拟）")
-		d.invalidate()
 	case "conn":
 		d.cycleConnection()
 	case "inspector":
@@ -545,7 +573,10 @@ func (d *nativeWindow) dispatch(a action) {
 			return
 		}
 		d.app.assetSelection = a.a
-		d.app.inspector = true
+		d.app.inventory.detailsOpen = true
+		d.invalidate()
+	case "asset-detail-close":
+		d.app.inventory.detailsOpen = false
 		d.invalidate()
 	case "asset-open":
 		if ast := d.app.assetFor(a.a); ast != nil {
@@ -571,6 +602,14 @@ func (d *nativeWindow) dispatch(a action) {
 		d.cycleInvKind()
 	case "inv-env":
 		d.cycleInvEnv()
+	case "inv-kind-pick":
+		d.app.inventory.kind, d.app.inventory.cardRow = a.a, 0
+		d.invalidate()
+	case "inv-env-pick":
+		d.app.inventory.env, d.app.inventory.cardRow = a.a, 0
+		d.invalidate()
+	case "asset-page":
+		d.moveAssetRows(a.n)
 	case "api-method":
 		d.cycleAPIMethod()
 	case "api-tab":

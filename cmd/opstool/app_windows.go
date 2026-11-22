@@ -725,7 +725,9 @@ type traceState struct {
 }
 
 type inventoryState struct {
-	search string
-	kind   string
-	env    string
+	search      string
+	kind        string
+	env         string
+	cardRow     int
+	detailsOpen bool
 }

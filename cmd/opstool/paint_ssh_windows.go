@@ -14,18 +14,14 @@ import (
 
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	px := d.px
-	// 顶部上下文
-	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(uiV4ContextHeight))
+	// G-v5：去掉大标题与功能说明行，主机列表+会话条+终端占满工作区。
 	if d.live != nil {
 		p, c := d.painter, d.painter.col()
-		d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
-		body := box(r.Left, ctxR.Bottom, r.Right-r.Left, r.Bottom-ctxR.Bottom)
-		p.fillRect(dc, body, c.Panel)
-		drawEmptyState(dc, p, c, body, "真实 SSH/SFTP 尚未启用", "演示模式可试用主机确认、终端及传输界面。")
+		p.fillRect(dc, r, c.Panel)
+		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 尚未启用", "演示模式可试用主机确认、终端及传输界面。")
 		return
 	}
-	d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
-	body := box(r.Left, r.Top+px(uiV4ContextHeight), r.Right-r.Left, r.Bottom-r.Top-px(uiV4ContextHeight))
+	body := r
 
 	sideW := px(uiV4SidebarSSH)
 	side := box(body.Left, body.Top, sideW, body.Bottom-body.Top)
@@ -178,7 +174,7 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 		drawModuleGlyph(dc, p, box(row.Left+px(10), row.Top+px(14), px(16), px(16)), moduleSSH, c.Muted)
 		p.textLeft(dc, box(row.Left+px(34), row.Top+px(6), row.Right-row.Left-px(44), px(18)), p.body, c.Text, h.name)
 		p.textLeft(dc, box(row.Left+px(34), row.Top+px(24), row.Right-row.Left-px(44), px(16)), p.status, c.Muted, h.port+" · "+h.env.label())
-		d.hits.add(row, act2("ssh-host", h.id, ""), h.name)
+		d.hits.addFocus(row, act2("ssh-host", h.id, ""), h.name)
 		y += rowH + px(2)
 	}
 }
@@ -216,7 +212,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		cl := box(tr.Right-px(24), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(16), px(16))
 		p.stroke(dc, cl.Left+px(5), cl.Top+px(5), cl.Right-px(5), cl.Bottom-px(5), c.Muted)
 		p.stroke(dc, cl.Left+px(5), cl.Bottom-px(5), cl.Right-px(5), cl.Top+px(5), c.Muted)
-		d.hits.add(tr, act("ssh-sess", "", i), sess.title)
+		d.hits.addFocus(tr, act("ssh-sess", "", i), sess.title)
 		d.hits.add(cl, act("ssh-sess-close", "", i), "关闭会话")
 		tx = tr.Right + px(4)
 	}
@@ -371,13 +367,13 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		p.roundRect(dc, upR, px(4), c.Hover)
 	}
 	drawChevron(dc, p, (upR.Left+upR.Right)/2, (upR.Top+upR.Bottom)/2, px(4), false, c.Muted)
-	d.hits.add(upR, act("sftp-up", "", 0), "上级目录")
+	d.hits.addFocus(upR, act("sftp-up", "", 0), "上级目录")
 	refreshR := box(r.Right-px(42), r.Top+px(9), px(24), px(22))
 	if d.hoverIn(refreshR) {
 		p.roundRect(dc, refreshR, px(4), c.Hover)
 	}
 	drawRefreshGlyph(dc, p, box(refreshR.Left+px(5), refreshR.Top+px(4), px(14), px(14)), c.Muted)
-	d.hits.add(refreshR, act("sftp-refresh", "", 0), "刷新")
+	d.hits.addFocus(refreshR, act("sftp-refresh", "", 0), "刷新")
 	pathR := box(r.Left+px(14), r.Top+px(38), r.Right-r.Left-px(28), px(26))
 	p.roundRect(dc, pathR, px(radiusControl), c.Raised)
 	p.textLeft(dc, box(pathR.Left+px(8), pathR.Top, pathR.Right-pathR.Left-px(14), pathR.Bottom-pathR.Top), p.code, c.Muted, sess.sftpPath)
@@ -397,14 +393,14 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 		if e.isDir {
 			drawFolderGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Warning)
 			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, rowR.Right-rowR.Left-px(110), rowH), p.code, c.Text, e.name+"/")
-			d.hits.add(rowR, act2("sftp-dir", e.name, ""), e.name)
+			d.hits.addFocus(rowR, act2("sftp-dir", e.name, ""), e.name)
 		} else {
 			drawFileGlyph(dc, p, box(rowR.Left+px(8), rowR.Top+px(9), px(14), px(14)), c.Muted)
 			p.textLeft(dc, box(rowR.Left+px(30), rowR.Top, rowR.Right-rowR.Left-px(160), rowH), p.code, c.Text, e.name)
 			p.textRight(dc, box(rowR.Right-px(150), rowR.Top, px(50), rowH), p.status, c.Muted, formatBytes(e.size))
 			dl := box(rowR.Right-px(90), rowR.Top+px(5), px(80), px(22))
 			drawSecondaryButton(dc, p, c, dl, "下载", true, d.hoverIn(dl))
-			d.hits.add(dl, act2("sftp-download", e.name, ""), "下载 "+e.name)
+			d.hits.addFocus(dl, act2("sftp-download", e.name, ""), "下载 "+e.name)
 		}
 		ly += rowH
 	}

@@ -234,8 +234,12 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		d.paintModule(dc, l)
 	}
 	d.paintStatusBar(dc, l)
-	if d.app.inspector && l.inspectorOn {
-		d.paintInspector(dc, l)
+	if l.inspectorOn {
+		if d.app.module == moduleAssets {
+			d.paintAssetInspector(dc, l.inspector)
+		} else {
+			d.paintInspector(dc, l)
+		}
 	}
 	d.paintToast(dc, l)
 	if d.keyboardFocus {

@@ -390,7 +390,7 @@ func (d *nativeWindow) relayout() {
 	if d.app.module == moduleSQL {
 		pane, ok := d.panes[d.sessionID()]
 		if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
-			inner := wapi.RECT{Left: l.editor.Left + d.px(12), Top: l.editor.Top + d.px(34), Right: l.editor.Right - d.px(12), Bottom: l.editor.Bottom - d.px(8)}
+			inner := wapi.RECT{Left: l.editor.Left + d.px(12), Top: l.editor.Top + d.px(6), Right: l.editor.Right - d.px(12), Bottom: l.editor.Bottom - d.px(8)}
 			if inner.Bottom > inner.Top && inner.Right > inner.Left {
 				pane.Resize(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-inner.Top)
 			}

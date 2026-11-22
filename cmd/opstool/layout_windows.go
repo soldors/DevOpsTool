@@ -49,6 +49,13 @@ func (d *nativeWindow) computeLayout(rect wapi.RECT) layout {
 		d.layoutSQL(&l, body)
 	} else {
 		l.workArea = body
+		if d.app.module == moduleAssets && d.app.inventory.detailsOpen && d.app.assetFor(d.app.assetSelection) != nil {
+			width := min(p(detailsWidth), (body.Right-body.Left)/3)
+			l.inspector = body
+			l.inspector.Left = body.Right - width
+			l.inspectorOn = true
+			l.workArea.Right = l.inspector.Left
+		}
 	}
 	return l
 }
@@ -76,11 +83,11 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	sessionH := p(sessionBarHeight)
 	l.sessionBar = wapi.RECT{Left: main.Left, Top: main.Top, Right: main.Right, Bottom: main.Top + sessionH}
 
-	targetH := p(targetBarMinH)
-	l.targetBar = wapi.RECT{Left: main.Left, Top: l.sessionBar.Bottom, Right: main.Right, Bottom: l.sessionBar.Bottom + targetH}
+	// v5：目标条合并入会话条，这里保留空矩形以兼容既有引用。
+	l.targetBar = wapi.RECT{Left: main.Left, Top: l.sessionBar.Bottom, Right: main.Right, Bottom: l.sessionBar.Bottom}
 
-	toolbarH := p(toolbarHeight)
-	l.toolbar = wapi.RECT{Left: main.Left, Top: l.targetBar.Bottom, Right: main.Right, Bottom: l.targetBar.Bottom + toolbarH}
+	toolbarH := p(sqlToolStripHeight)
+	l.toolbar = wapi.RECT{Left: main.Left, Top: l.sessionBar.Bottom, Right: main.Right, Bottom: l.sessionBar.Bottom + toolbarH}
 
 	content := wapi.RECT{Left: main.Left, Top: l.toolbar.Bottom, Right: main.Right, Bottom: main.Bottom}
 	pad := p(12)
