@@ -108,6 +108,19 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		}
 		r = box(r.Left, top, r.Right-r.Left, h)
 	}
+	// N06/G189：同名资产焦点标签去歧义（同名后缀 #序号）。
+	nameCount := map[string]int{}
+	for _, a := range rows[:shown] {
+		nameCount[a.name]++
+	}
+	nameSeen := map[string]int{}
+	labelFor := func(a asset) string {
+		if nameCount[a.name] > 1 {
+			nameSeen[a.name]++
+			return fmt.Sprintf("%s #%d", a.name, nameSeen[a.name])
+		}
+		return a.name
+	}
 	for i := 0; i < shown; i++ {
 		a := rows[i]
 		col := i % int(cols)
@@ -144,7 +157,7 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		}
 		drawSecondaryButton(dc, p, c, open, openLabel, true, d.hoverIn(open))
 		d.hits.addFocus(open, act2("asset-open", a.id, ""), openLabel)
-		d.hits.add(cardR, act2("asset-select", a.id, ""), a.name)
+		d.hits.add(cardR, act2("asset-select", a.id, ""), labelFor(a))
 	}
 }
 

@@ -137,7 +137,7 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 			}
 			x += hd.w
 		}
-		d.hits.add(lineR, act("trace-row", "", i), "追踪记录")
+		d.hits.addFocus(lineR, act("trace-row", "", i), "追踪记录")
 		p.hLine(dc, r.Left, ry+rowH-1, r.Right-r.Left, c.Border)
 	}
 }

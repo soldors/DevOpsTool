@@ -3,6 +3,7 @@ package main
 // N04 · G141–G170 非 SQL 模块交互回归（headless paint 命中测试 + mock 服务）。
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -605,5 +606,213 @@ func TestN04G159CancelFailRecovery(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("当前代次目录结果未应用")
+	}
+}
+
+// TestN04G161TraceThresholdCycle：门槛循环与行过滤联动。
+func TestN04G161TraceThresholdCycle(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleTrace
+	d.app.history = []historyEntry{
+		{title: "快.sql", target: "t1", module: "SQL", status: statusDone, elapsed: 30 * time.Millisecond},
+		{title: "中.sql", target: "t2", module: "SQL", status: statusDone, elapsed: 300 * time.Millisecond},
+		{title: "慢.sql", target: "t3", module: "SQL", status: statusDone, elapsed: 1200 * time.Millisecond},
+	}
+	want := []struct {
+		th   int
+		rows int
+	}{{0, 3}, {100, 2}, {500, 1}, {1000, 1}, {0, 3}}
+	for _, tc := range want {
+		if d.app.trace.threshold != tc.th {
+			t.Fatalf("门槛应为 %d，实 %d", tc.th, d.app.trace.threshold)
+		}
+		if rows := d.traceRows(); len(rows) != tc.rows {
+			t.Fatalf("门槛 %d 应 %d 行，实 %d", tc.th, tc.rows, len(rows))
+		}
+		d.dispatch(act("trace-threshold", "", 0))
+	}
+	// 搜索叠加。
+	d.app.trace.threshold = 0
+	d.app.trace.search = "慢"
+	if rows := d.traceRows(); len(rows) != 1 || rows[0].title != "慢.sql" {
+		t.Fatalf("搜索过滤失败：%d", len(rows))
+	}
+}
+
+// TestN04G162TraceRowsMirrorHistory：行集与本地历史一致、缺省显示路径。
+func TestN04G162TraceRowsMirrorHistory(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleTrace
+	d.app.history = []historyEntry{
+		{title: "a.sql", module: "SQL", status: statusDone},
+		{title: "b 请求", module: "API", status: statusDone},
+	}
+	rows := d.traceRows()
+	if len(rows) != 1 || rows[0].title != "a.sql" {
+		t.Fatalf("非 SQL 应被过滤，实 %d", len(rows))
+	}
+	// 缺省显示：0 耗时/0 行/空目标不 panic 且保留原值。
+	area := v5WorkArea(1000, 720)
+	d.hits.reset()
+	d.paintTrace(0, area)
+	// 空历史 → 空态路径（暂无本地查询记录）。
+	d.app.history = nil
+	d.hits.reset()
+	d.paintTrace(0, area)
+	if len(nightHits(d)["trace-row"]) != 0 {
+		t.Fatal("空历史不应有行命中")
+	}
+}
+
+// TestN04G163AuditManyEntriesVisible：大量旧历史载入后可见行封顶、无 panic。
+func TestN04G163AuditManyEntriesVisible(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAudit
+	for i := 0; i < 80; i++ {
+		d.app.history = append(d.app.history, historyEntry{
+			title: "操作-" + string(rune('A'+i%26)) + string(rune('0'+i/26)), target: "t", module: "SQL",
+			status: statusDone, elapsed: time.Duration(i) * time.Millisecond,
+		})
+	}
+	area := v5WorkArea(1000, 720)
+	d.hits.reset()
+	d.paintAudit(0, area)
+	rows := len(nightHits(d)["histrow"])
+	capacity := int((area.Bottom - area.Top - int32(d.px(48+8)) - int32(d.px(30))) / int32(d.px(tableRowHeight)))
+	if rows > capacity+2 {
+		t.Fatalf("可见行 %d 超容量 %d", rows, capacity)
+	}
+	if rows < 5 {
+		t.Fatalf("可见行过少 %d", rows)
+	}
+}
+
+// TestN04G164AssetsSearchEmptySelection：搜索空态、分类过滤与选中保持。
+func TestN04G164AssetsSearchEmptySelection(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAssets
+	d.app.assets = nightAssets(5)
+	d.app.assetSelection = d.app.assets[0].id
+	area := v5WorkArea(1000, 720)
+	// 搜索无命中 → 空态；选中态保留。
+	d.app.inventory.search = "zzz-不存在"
+	d.hits.reset()
+	d.paintAssets(0, area)
+	if len(nightHits(d)["asset-select"]) != 0 {
+		t.Fatal("无命中仍登记卡片")
+	}
+	if d.app.assetSelection != d.app.assets[0].id {
+		t.Fatal("空态不应清除选中")
+	}
+	// 分类过滤（既有状态直接设置）+ 选中保持。
+	d.app.inventory.search = ""
+	d.app.inventory.kind = "sql"
+	d.hits.reset()
+	d.paintAssets(0, area)
+	sqlCount := 0
+	for _, a := range d.app.assets {
+		if a.kind == moduleSQL {
+			sqlCount++
+		}
+	}
+	if got := len(nightHits(d)["asset-select"]); got != sqlCount {
+		t.Fatalf("sql 卡片 %d ≠ %d", got, sqlCount)
+	}
+	if d.app.assetSelection != d.app.assets[0].id {
+		t.Fatal("过滤不应清除选中")
+	}
+}
+
+// TestN04G165ConnDialogContract：连接弹窗契约（动作集 + 字段读写 + kindKey/envKey）。
+func TestN04G165ConnDialogContract(t *testing.T) {
+	actions := []string{"conn-field", "conn-env", "conn-tls", "conn-readonly", "conn-save", "conn-test"}
+	src, err := os.ReadFile("conn_dialog_windows.go")
+	if err != nil {
+		t.Skip("源码不可读")
+	}
+	for _, k := range actions {
+		if !strings.Contains(string(src), "\""+k+"\"") {
+			t.Fatalf("连接弹窗缺动作 %s", k)
+		}
+	}
+	c := newConnDialog()
+	c.setField("name", "回归连接")
+	c.setField("host", "db.example.internal")
+	if got := c.getField("name"); got != "回归连接" {
+		t.Fatalf("字段写读失败 %q", got)
+	}
+	if kindKey(moduleSQL) != "sql" || envKey(envProd) != "prod" {
+		t.Fatal("kindKey/envKey 映射失败")
+	}
+}
+
+// TestN04G166DPIAnchorsScale：模拟 120/144 DPI 下请求行与工具条锚点等比且无越界。
+func TestN04G166DPIAnchorsScale(t *testing.T) {
+	for _, dpi := range []int32{96, 120, 144} {
+		d := &nativeWindow{dpi: dpi, app: newAppState()}
+		d.painter = newNativePainter(d.dpi, d.app.theme)
+		d.paintHover = &hoverState{}
+		// 请求行：1440 面板满档锚点等比。
+		panel := wapi.RECT{Left: 0, Top: 0, Right: d.px(700), Bottom: d.px(620)}
+		methodR, urlR, sendR, saveR := apiRequestRowRects(panel, d.px)
+		if int(d.unpx(methodR.Right-methodR.Left)) != 96 || int(d.unpx(sendR.Right-sendR.Left)) != 84 || int(d.unpx(saveR.Right-saveR.Left)) != 64 {
+			t.Fatalf("dpi=%d 请求行锚点不等比", dpi)
+		}
+		if urlR.Right > sendR.Left {
+			t.Fatalf("dpi=%d URL 越发送", dpi)
+		}
+		// 窄面板 220：阶梯收缩后无覆盖。
+		narrow := wapi.RECT{Left: 0, Top: 0, Right: d.px(220), Bottom: d.px(620)}
+		_, u2, s2, sv2 := apiRequestRowRects(narrow, d.px)
+		if u2.Right > s2.Left || s2.Right > sv2.Left {
+			t.Fatalf("dpi=%d 窄面板覆盖", dpi)
+		}
+		// 追踪工具条：600 逻辑宽（标注隐藏、搜索收缩）。
+		tool := wapi.RECT{Left: 0, Top: 0, Right: d.px(600), Bottom: d.px(48)}
+		searchR, thR, labelR := traceToolbarRects(tool, d.px)
+		if labelR.Right > labelR.Left {
+			t.Fatalf("dpi=%d 600 宽标注应隐藏", dpi)
+		}
+		if int(d.unpx(searchR.Right-searchR.Left)) != 300 || int(d.unpx(thR.Right-thR.Left)) != 120 {
+			t.Fatalf("dpi=%d 工具条锚点不等比", dpi)
+		}
+	}
+}
+
+// TestN04G167DarkThemePaintMatrix：五页深色令牌绘制与命中完整。
+func TestN04G167DarkThemePaintMatrix(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.theme = newTheme(true)
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.app.api.collections = []apiCollection{{id: "c1", name: "订单服务", reqs: []apiRequestSpec{{id: "r1", name: "健康检查", method: "GET"}}}}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
+	d.newSSHSession("h1")
+	d.app.assets = []asset{{id: "a1", name: "orders-prod", kind: moduleSQL, env: envProd, driver: "PostgreSQL", host: "db", port: "5432"}}
+	area := v5WorkArea(1000, 720)
+	for _, m := range []module{moduleAPI, moduleSSH, moduleTrace, moduleAudit, moduleAssets} {
+		d.app.module = m
+		d.hits.reset()
+		func() {
+			defer func() {
+				if err := recover(); err != nil {
+					t.Fatalf("%v 深色绘制 panic", m)
+				}
+			}()
+			switch m {
+			case moduleAPI:
+				d.paintAPI(0, area)
+			case moduleSSH:
+				d.paintSSH(0, area)
+			case moduleTrace:
+				d.paintTrace(0, area)
+			case moduleAudit:
+				d.paintAudit(0, area)
+			case moduleAssets:
+				d.paintAssets(0, area)
+			}
+		}()
+		if len(d.hits.regions) == 0 {
+			t.Fatalf("%v 深色命中 0", m)
+		}
 	}
 }
