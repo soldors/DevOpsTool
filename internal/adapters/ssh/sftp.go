@@ -203,7 +203,7 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建本地目录", err))
 		return nil
 	}
-	temp, err := os.CreateTemp(dir, ".sftpdl-*")
+	temp, err := os.CreateTemp(dir, ".sftpdl-*") // 临时文件落点：与目标同目录，保证重命名原子性
 	if err != nil {
 		m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建临时文件", err))
 		return nil
@@ -220,6 +220,12 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 				m.publish(id, "running", remotePath, &TransferProgress{TransferID: id, RemotePath: remotePath, Bytes: current, Total: total}, nil)
 			}
 		})
+	// 提交前落盘（G40：目标文件提交的持久性保障）。
+	if xferErr == nil {
+		if syncErr := temp.Sync(); syncErr != nil {
+			xferErr = core.NewError(core.ErrStorage, "sftp.download", "临时文件落盘失败", syncErr)
+		}
+	}
 	closeErr := temp.Close()
 	if xferErr == nil && closeErr != nil {
 		xferErr = core.NewError(core.ErrStorage, "sftp.download", "临时文件关闭失败", closeErr)

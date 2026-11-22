@@ -19,6 +19,9 @@ type eventRecorder struct {
 	subs *core.Dispatcher
 }
 
+// dispatcher 暴露底层总线（测试夹具间共享）。
+func (r *eventRecorder) dispatcher() *core.Dispatcher { return r.subs }
+
 func newEventRecorder() *eventRecorder {
 	return &eventRecorder{subs: core.NewDispatcher()}
 }
