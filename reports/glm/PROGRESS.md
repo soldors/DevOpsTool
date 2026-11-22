@@ -8,3 +8,4 @@
 | 轮次 | 状态 | 改动或产物 | 实际执行命令或操作 | 退出码和证据 | 待验项 |
 | --- | --- | --- | --- | --- | --- |
 | G21 | 已通过 | `internal/adapters/fxtest/`（sshserver.go、trust.go，可复用夹具入口）；ssh 包测试改用 fxtest；`reports/glm/INTEGRATION.md` 契约清单（G21 快照） | `go build ./...`；`go test ./...`（15 包全过，含 cmd/opstool 桌面包）；`go vet ./internal/adapters/...` | 0（BASELINE-OK；`ok opstool/internal/adapters/ssh`） | 无 |
+| G22 | 已通过 | `core/apicfg/store.go`：版本兼容链（v0 缺失 version 自动迁移）、Reload()、失败保护复核 | `go test ./internal/core/apicfg/`（新增 compat_test.go：旧配置重开/迁移、未知版本拒绝、写失败保持上一版、Reload、并发 8 保存 ID 引用一致、同名并发恰一个成功） | 0 | 无 |
