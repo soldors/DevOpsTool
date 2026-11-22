@@ -6,6 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
+| [v5 原型精简与派发](tasks/long-run-v5/README.md) | 以用户指定的 HTML 为页面基准，两条线各自执行删减和原生验收 |
 | [第 81–110 轮任务](tasks/long-run-v4/README.md) | DeepSeek D81–D110、GLM G81–G110 已交付。见 [视觉联合评审](tasks/long-run-v4/integration-review.md) |
 | [第 51–80 轮任务](tasks/long-run-v3/README.md) | 受保护 API、SSH/SFTP、服务与实机验收 |
 | [第 21–50 轮任务](tasks/long-run-v2/README.md) | 上批 30 轮任务单与联合评审 |
@@ -50,5 +51,5 @@ HTML 的查询和网络交互使用模拟数据。开发原生功能时，先用
 - 界面从 96 DPI 逻辑尺寸进行一次缩放。验证弹窗遮盖 Scintilla 子窗口、焦点回到发起控件、紧凑窗口仍可使用运行和停止入口。
 - 涉及原生交互时，先执行 `go run ./cmd/opstool -smoke -render gdi`。构建入口为 `.\scripts\build.ps1`。Win7 包按项目 README 使用对应的 SDK 和 `-Win7` 参数。
 - 第 51–80 轮的接线裁决、已验证范围和剩余实机项见 [联合评审](tasks/long-run-v3/integration-review.md)。API 按服务请求 ID 写审计，SSH 按会话代次处理后台输出，SFTP 分别按目录代次和传输 ID 更新。已有 SSH 主机继续从 `ssh_hosts.json` 加载。
-- 本阶段按 [v4 文件所有权](tasks/long-run-v4/integration-contract.md) 开发。以 [v4 视觉验收](tasks/long-run-v4/visual-acceptance.md) 核对两份原型、真实截图、字号、DPI 和定位锚点。
+- 本阶段按 [v5 文件所有权](tasks/long-run-v5/integration-contract.md) 开发，以 [用户指定 HTML 与 v5 验收](tasks/long-run-v5/acceptance.md) 核对结构、删减范围、真实截图、DPI 和定位锚点。
 - 交接时注明完成的工作项与验收编号，以及实际测试的操作系统、架构、DPI 和渲染模式。分别记录编译、冒烟测试与实机结果。

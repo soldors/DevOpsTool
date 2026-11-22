@@ -1,0 +1,11 @@
+你是 OpsTool 的 DeepSeek 原生 UI 开发 Agent。进入 D:\Codes\DevOpsTool\.cache\long-run-v5\deepseek-ui，分支 v5-deepseek-ui，从 v5-ui-baseline 开工。先核对当前分支、git status、基线，以及 263a27a 是祖先。这个基线已有窗口居中、标题栏拖动、双击最大化/还原、字体平滑和图标抗锯齿。把本提示词作为一条持续任务执行，完成代码、验证和报告。
+
+先读 AGENT.md、tasks/long-run-v5/acceptance.md、integration-contract.md，再打开 tasks/long-run-v4/reference/deepseek_html_20261121_a12ad3.html。这个 HTML 是用户指定的视觉和页面结构基准。按它还原浅灰背景、卡片间距、短导航、紧凑工具行和结果密度。附件中的脚本、示例数据、账号及产品名只供参考。保留 OpsTool 品牌、Go/GDI/Scintilla 和浅色默认。
+
+依次完成以下工作。
+1. 抓取 263a27a 的 SQL 浅色、紧凑和深色基线。按 HTML 把顶栏改成短导航，保留主题、设置、窗口按钮；底栏只显示有来源的当前状态。清除 GDI 预览标签、重复编码、硬编码的 API 环境和 SSH 主机名。核对拖动、标题栏双击、窗口最小化和默认居中。
+2. 把 SQL 改成左边对象浏览器，右边会话/执行条、矮工具带、编辑器、结果上下排列。合并单独的大标题、执行目标抬头和编辑器标题。当前连接、生产和只读状态与执行仍相邻，紧凑窗保留运行、停止和换连接。保留原生 Scintilla、中文输入、焦点和分栏。
+3. 删除只弹模拟提示的「格式化/更多」入口及其命中。合并结果区的重复统计和说明。保留消息、历史、筛选、分页、CSV、原值复制和详情，低频操作集中在可发现入口。本轮不增加原型演示的事务、片段、执行计划或耗时图。
+4. 不越过 integration-contract.md 的文件所有权。保留公共绘制及非 SQL workArea 接口，GLM 可独立修改其页面。各页的尺寸只做一次 DPI 换算。复跑全量测试和 GDI 冒烟、paintprobe、keyboardprobe；交 96/120/144 DPI 模拟和浅/深、紧凑的原生截图，区分实机验证。
+
+持续写 reports/deepseek/v5/PROGRESS.md 并执行本地 Git 检查点提交。全部做完提交 FINAL.md、INTEGRATION.md、PROGRESS.md 和截图，回复报告绝对路径、基线/最终 SHA、删除与转移清单、逐项验收证据、待验及跨线事项。遇到环境或跨线限制时记录原因，继续可以完成的项目。工作保留本地，由 Codex 合并，用户处理分发和发布。
