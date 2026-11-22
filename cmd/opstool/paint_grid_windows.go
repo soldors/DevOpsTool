@@ -65,13 +65,8 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	toolsH, headerH, pageH := d.resultGridMetrics(r)
 	tools := box(r.Left, r.Top, r.Right-r.Left, toolsH)
 	p.fillRect(dc, tools, c.Panel)
-	drawCheckGlyph(dc, p, box(tools.Left+px(12), tools.Top+(toolsH-px(13))/2, px(13), px(13)), c.Success)
-	count := fmt.Sprintf("%d 条记录", res.eivedRows)
-	countW := textWidth(dc, p.tableHead, count)
-	p.textLeft(dc, box(tools.Left+px(32), tools.Top, countW+px(4), toolsH), p.tableHead, c.Text, count)
-	p.textLeft(dc, box(tools.Left+px(42)+countW, tools.Top, px(116), toolsH), p.table, c.Muted, fmt.Sprintf("·  %d ms", res.elapsed.Milliseconds()))
-	// 筛选框
-	filterW := min(px(200), (tools.Right-tools.Left)/2)
+	// 摘要（N 行 · ms）已合并到面板头，此处仅保留筛选框。
+	filterW := min(px(220), (tools.Right-tools.Left)/2)
 	filterR := box(tools.Right-filterW-px(12), tools.Top+px(3), filterW, toolsH-px(6))
 	p.roundRect(dc, filterR, px(radiusControl), c.Raised)
 	p.roundFrame(dc, filterR, px(radiusControl), c.Border, 1)
