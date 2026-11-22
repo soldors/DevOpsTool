@@ -1,0 +1,73 @@
+param(
+  [string]$Out = "shot.png",
+  [string]$Theme = "light",
+  [int]$Wait = 3000,
+  [string]$Extra = "",
+  [switch]$Full,
+  [string]$Class = "OpsToolWorkbench"
+)
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class W {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
+  [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+  public delegate bool EnumProc(IntPtr h, IntPtr p);
+  public struct RECT { public int Left, Top, Right, Bottom; }
+  public static IntPtr FindByPid(int target, string cls) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, p) => {
+      int pid; GetWindowThreadProcessId(h, out pid);
+      if (pid != target || !IsWindowVisible(h)) return true;
+      var sb = new StringBuilder(256); GetClassName(h, sb, 256);
+      if (sb.ToString() == cls) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+}
+"@
+$argl = @("-render","gdi","-theme",$Theme)
+if ($Extra) { $argl += $Extra.Split(' ') }
+$p = Start-Process -FilePath ".\opstool_test.exe" -ArgumentList $argl -PassThru
+Start-Sleep -Milliseconds 1500
+$h = [W]::FindByPid($p.Id, $Class)
+if ($h -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 1000; $h = [W]::FindByPid($p.Id, $Class) }
+if ($h -eq [IntPtr]::Zero) { Write-Host "window not found"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 1 }
+[void][W]::ShowWindow($h, 5)
+[void][W]::BringWindowToTop($h)
+[void][W]::SetForegroundWindow($h)
+Start-Sleep -Milliseconds $Wait
+try {
+  if ($Full) {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen(0, 0, 0, 0, $b.Size)
+  } else {
+    $h = [W]::FindByPid($p.Id, $Class)
+    $r = New-Object W+RECT
+    [void][W]::GetWindowRect($h, [ref]$r)
+    $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
+    if ($w -le 0) { $w = 1280; $ht = 800; $r.Left = 0; $r.Top = 0 }
+    $bmp = New-Object System.Drawing.Bitmap $w, $ht
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size $w, $ht))
+  }
+  $destPath = Join-Path (Resolve-Path -LiteralPath ".").Path $Out
+  $bmp.Save($destPath)
+  $g.Dispose(); $bmp.Dispose()
+  Write-Host "saved $Out"
+} finally {
+  Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+}

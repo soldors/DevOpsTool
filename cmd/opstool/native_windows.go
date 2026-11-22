@@ -85,6 +85,11 @@ type nativeWindow struct {
 	eventMu      sync.Mutex
 	pending      []func()
 	closed       bool
+
+	// D22 重绘诊断计数（仅 OPS_DEBUG_PAINT 时输出）。
+	paintCount   int64
+	bufferedHits int64
+	gdiFontCount int64
 }
 
 func runNative(opts startOptions) error {
@@ -196,13 +201,28 @@ func (d *nativeWindow) create() error {
 	}
 	p := d.px
 	area := monitorInfo(0).RcWork
-	maxW := max(1, area.Right-area.Left-p(16))
-	maxH := max(1, area.Bottom-area.Top-p(16))
+	screenW := int32(wapi.GetSystemMetrics(wapi.SM_CXSCREEN))
+	screenH := int32(wapi.GetSystemMetrics(wapi.SM_CYSCREEN))
+	if rw := int32(area.Right - area.Left); rw > 0 && rw < screenW {
+		screenW = rw
+	}
+	if rh := int32(area.Bottom - area.Top); rh > 0 && rh < screenH {
+		screenH = rh
+	}
+	maxW := screenW - p(16)
+	maxH := screenH - p(40)
+	// 部分 150% 远程/缩放桌面下 DPI 感知度量与实际帧缓冲不一致，额外物理封顶保证可见。
+	if maxW > 1700 {
+		maxW = 1700
+	}
+	if maxH > 1000 {
+		maxH = 1000
+	}
 	width, height := p(1280), p(800)
 	if lw, lh, ok := parseSize(d.startSize); ok {
 		width, height = p(lw), p(lh)
 	}
-	style := xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU | xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
+	style := workbenchWindowStyle()
 	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, "OpsTool", style,
 		area.Left+p(8), area.Top+p(8), min(width, maxW), min(height, maxH), 0, 0, d.instance, 0)
 	if d.hwnd == 0 {
@@ -218,6 +238,13 @@ func (d *nativeWindow) create() error {
 	d.ready = true
 	d.relayout()
 	return nil
+}
+
+// workbenchWindowStyle 返回主窗样式；必须包含 WS_CLIPCHILDREN，保证自绘
+// 不会覆盖 Scintilla 原生子窗（防闪烁与正确裁剪的前提）。D21 回归用例校验。
+func workbenchWindowStyle() xcc.WS_ {
+	return xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU |
+		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
 }
 
 // ensurePane 为会话建 Scintilla 面板（若不存在）。

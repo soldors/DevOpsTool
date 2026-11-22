@@ -1,0 +1,30 @@
+# DeepSeek · 原生界面 D21–D50 进度
+
+工作目录：`D:\Codes\DevOpsTool\.cache\long-run-v2\deepseek-ui`
+基线提交：`bc1ab46 Freeze reviewed OpsTool baseline for rounds 21 to 50`（分支 `v2-deepseek-ui`）
+写入范围：`cmd/opstool/`、`internal/editor/`、`reports/deepseek/`
+
+## 环境
+
+- 系统：Windows 10.0.26300（Win11 内核）、AMD64
+- Go：go1.26.0 windows/amd64
+- 渲染：GDI 自绘（默认，含双缓冲 + 局部悬停刷新）；`-render d2d` 兼容自检
+- 会话 DPI：150%（144 DPI）；屏幕工作区约 1707×1019 物理
+- 编辑器：内嵌 Scintilla + Lexilla
+- 基线后端：PostgreSQL(live)、httpsvc/apicfg、ssh/sftp/sshcfg、core 事件/审计
+
+## 基线核对（D21 采集）
+
+- `go build ./...` → 0
+- `go vet ./...` → 0
+- `go test ./...` → 全部 ok（含 postgres/ssh/httpsvc/apicfg 等）
+- `go run ./cmd/opstool -smoke -render gdi` → 0，PASS Win32 GDI
+- `go run ./cmd/opstool -smoke -render d2d` → 0，PASS Direct2D
+
+## 逐轮状态
+
+| 轮次 | 状态 | 摘要 |
+| --- | --- | --- |
+| D21 | 已通过 | 新增 `regression_windows_test.go`（D21 用例：WS_CLIPCHILDREN 样式断言、paintBuffer 同尺寸去重、hover 空白/嵌套按钮损伤区域）；提取 `workbenchWindowStyle()`；`paintCount/bufferedHits` 计数用于 D22。GDI 与 D2D 冒烟均 PASS。截图 `shots/D21-gdi-light.png`。 |
+
+（后续轮次随进度追加）

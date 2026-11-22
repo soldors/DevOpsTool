@@ -168,10 +168,13 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	if buffer.prepare(dc, rect.Right-rect.Left, rect.Bottom-rect.Top) {
 		d.paintFrame(buffer.dc, rect, popup)
 		if buffer.present(dc, paint.paint) {
+			d.paintCount++
+			d.bufferedHits++
 			return
 		}
 		buffer.release()
 	}
+	d.paintCount++
 	d.paintFrame(dc, rect, popup)
 }
 
