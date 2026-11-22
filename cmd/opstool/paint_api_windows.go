@@ -148,6 +148,14 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	}
 	if contentHeight == 0 {
 		p.textLeft(dc, box(r.Left+px(14), y+px(4), r.Right-r.Left-px(28), px(24)), p.table, c.Muted, "没有匹配的集合或请求")
+		// N08/G202 · 空侧栏（无集合或搜索无结果）仍保留「新建请求」入口。
+		nr0 := box(r.Left+px(20), y+px(32), r.Right-r.Left-px(28), px(24))
+		if d.hoverIn(nr0) {
+			p.roundRect(dc, nr0, px(4), c.Hover)
+		}
+		drawPlusGlyph(dc, p, box(nr0.Left+px(6), nr0.Top+px(4), px(14), px(14)), c.Muted)
+		p.textLeft(dc, box(nr0.Left+px(26), nr0.Top, nr0.Right-nr0.Left-px(30), nr0.Bottom-nr0.Top), p.table, c.Muted, "新建请求")
+		d.hits.addFocus(nr0, act("api-req-new", "", 0), "新建请求")
 	}
 	addVisibleHit := func(rect wapi.RECT, a action, label string) {
 		rect.Top = max(rect.Top, viewportTop)

@@ -1,0 +1,30 @@
+Round,Status,Commit,EvidenceG201,PASS,(ckpt),checks/G201-matrix.md (states/recovery inventory)
+G202,PASS,(ckpt),TestN08G202APIEmptyStates + FIX: empty sidebar keeps 新建请求 entry (paint_api_windows.go)
+G203,PASS,(ckpt),TestN08G203PendingAcrossSwitches: pending survives module/selection switches, cancel entry stays
+G204,PASS,(ckpt),TestN08G204NonSuccessLayouts: 500/truncate/err-only/timeout paint paths + statusCodeColor matrix
+G205,PASS,(ckpt),TestN08G205RecoveryAfterFailures: resend after error/cancel restores 200 path
+G206,PASS,(ckpt),TestN08G206VarFailuresAndSecretVars: missing var detection, secret value never rendered
+G207,PASS,(ckpt),TestN08G207SecretsNeverEcho: 401/credential-invalid paths leak no secret; header secret flags
+G208,PASS,(ckpt),TestN08G208LongValuesBrowse: 5000-char header, multiline body, long phases, close ok
+G209,PASS,(ckpt),TestN08G209SlowResponseDeterministic: 2s timeout mode deterministic terminal state
+G210,PASS,(ckpt),checks/G201-matrix.md (G210 section)
+G211,PASS,(ckpt),TestN08G211SSHEmptyStates: empty hosts -> new-host entry only; host/no-session states
+G212,PASS,(ckpt),TestN08G212SessionLabelsDuringTransitions: 5 status labels + status colors
+G213,PASS,(ckpt),TestN08G213PromptCancelRecovery: reject closes prompt, reconnect re-arms trust
+G214,PASS,(ckpt),TestN08G214TerminalLongOutputAndError: 2001-line cap enforced, error line, input intact
+G215,PASS,(ckpt),checks/G201-matrix.md (G215 limits)
+G216,PASS,(ckpt),TestN08G216SFTPErrorPaths: empty dir refresh, top-bound up, nav roundtrip
+G217,PASS,(ckpt),TestN08G217SFTPBusyScope: stale gen dropped, session switch preserves state
+G218,PASS,(ckpt),TestN08G218TransferStateMachine: canceled restores entry, failed err paint, close keeps pending (demo semantics)
+G219,PASS,(ckpt),TestN08G219DisconnectDrawerRestore: disconnect keeps input+drawer state, reconnect re-arms
+G220,PASS,(ckpt),shots batch (4) + unit matrices above
+G221,PASS,(ckpt),TestN08G221EmptyVsNoMatchVsError: distinct empty/no-match/audit-empty texts verified
+G222,PASS,(ckpt),TestN08G222LongTextMissingFieldsOrder: long names, zero time/elapsed, reset order preserved
+G223,PASS,(ckpt),TestN08G223AssetsZeroItems: zero assets keeps new + filters
+G224,PASS,(ckpt),TestN08G224ConnDialogInputRetention: fields retained, retry editable (dialog visual = manual)
+G225,PASS,(ckpt),internal/core persistence suites ok (apicfg/assets/credentials); no UI-side gaps
+G226,PASS,(ckpt),TestN08G226DarkNarrowErrorStates: dark+narrow error/recovery buttons registered
+G227,PASS,(ckpt),TestN08G227WaitFailCancelDistinction: colors/labels distinct
+G228,PASS,(ckpt),go test ./... 16 ok; vet clean; smoke/paintprobe/keyboardprobe PASS
+G229,PASS,(ckpt),checks/G201-matrix.md (G229 dedup) + one NEW fix (G202)
+G230,PASS,(final),FINAL/INTEGRATION/PROGRESS + 4 shots; N08-end tag
