@@ -81,6 +81,8 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 			target := active != nil && active.assetID == a.id
 			if selected {
 				p.roundRect(dc, row, px(radiusControl), c.Selected)
+				// 活动行左侧 accent 竖条（参考图 active tree-item）
+				p.roundRect(dc, box(row.Left, row.Top+px(8), px(3), rowH-px(16)), px(2), c.Accent)
 			} else if d.hoverIn(row) {
 				p.roundRect(dc, row, px(radiusControl), c.Hover)
 			}
