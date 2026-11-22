@@ -37,8 +37,8 @@ func TestLegacyConfigReopens(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(path)
-	if !contains(raw, `"version": 1`) {
-		t.Fatal("保存后应迁移为 version 1 信封")
+	if !contains(raw, `"version": 2`) {
+		t.Fatal("保存后应迁移为 version 2 信封")
 	}
 	reopened, err := Open(path)
 	if err != nil {

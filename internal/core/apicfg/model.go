@@ -69,11 +69,37 @@ type Collection struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// Variable 是环境变量；Secret=true 时值展示打码且不进入错误。
+// Variable 是环境变量（G23 语义）：
+//   - Secret=false：明文变量，Value 必填，CredentialRef 必须为空。
+//   - Secret=true：受保护变量，值存放在受保护凭据存储中，
+//     CredentialRef 必填；Value 不落盘（旧 v1 文件中的明文经
+//     MigrateLegacySecrets 迁移后清空），读取时不回填。
 type Variable struct {
-	Key    string `json:"key"`
-	Value  string `json:"value"`
-	Secret bool   `json:"secret,omitempty"`
+	Key           string             `json:"key"`
+	Value         string             `json:"value,omitempty"`
+	Secret        bool               `json:"secret,omitempty"`
+	CredentialRef core.CredentialRef `json:"credentialRef,omitempty"`
+}
+
+// SecretRef 描述一个待解析的受保护变量引用。
+type SecretRef struct {
+	EnvID         string             `json:"envId"`
+	Key           string             `json:"key"`
+	CredentialRef core.CredentialRef `json:"credentialRef"`
+}
+
+// SecretVariableRefs 返回环境中全部受保护变量的引用（供凭据解析）。
+func SecretVariableRefs(env *Environment) []SecretRef {
+	if env == nil {
+		return nil
+	}
+	out := make([]SecretRef, 0, len(env.Variables))
+	for _, v := range env.Variables {
+		if v.Secret && v.CredentialRef != "" {
+			out = append(out, SecretRef{EnvID: env.ID, Key: v.Key, CredentialRef: v.CredentialRef})
+		}
+	}
+	return out
 }
 
 // Environment 是一组环境变量。
