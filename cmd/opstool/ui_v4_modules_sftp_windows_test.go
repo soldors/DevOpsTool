@@ -17,7 +17,7 @@ func TestG98SFTPDrawerAnchors(t *testing.T) {
 		{name: "子目录", isDir: true, size: 0},
 		{name: "报告-2025.csv", isDir: false, size: 15360},
 	}
-	d.app.ssh.sessions = []sshSession{sess}
+	d.app.ssh.sessions = []*sshSession{&sess}
 	d.app.ssh.active = 0
 
 	// 抽屉几何锚点：面板标题"文件传输"、路径行 26、行高 32、空目录提示。
@@ -44,7 +44,6 @@ func TestG98SFTPDrawerAnchors(t *testing.T) {
 }
 
 func TestG98SFTPPathRowAndNavigation(t *testing.T) {
-	d := makeAnchorWindow()
 	sess := sshTestSession(sshConnected, "会话")
 	sess.sftpOpen = true
 	sess.sftpPath = "/home/ops/中文目录"
