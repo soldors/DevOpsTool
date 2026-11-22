@@ -14,9 +14,9 @@ import (
 func (d *nativeWindow) moduleContext(dc uintptr, r wapi.RECT, title, sub string) int32 {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Rail)
-	ctxH := px(64)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(10), r.Right-r.Left-px(120), px(30)), p.pageTitle, c.Text, title)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(40), r.Right-r.Left-px(40), px(18)), p.table, c.Muted, sub)
+	ctxH := px(uiV4ContextHeight)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4TitleY), r.Right-r.Left-px(120), px(uiV4TitleH)), p.pageTitle, c.Text, title)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4SubY), r.Right-r.Left-px(40), px(uiV4SubH)), p.table, c.Muted, sub)
 	// 详情按钮（分栏图形图标 + 可读名称）
 	insp := box(r.Right-px(108), r.Top+px(16), px(88), px(28))
 	drawSecondaryButton(dc, p, c, insp, "查看详情", true, d.hoverIn(insp))

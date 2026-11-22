@@ -15,7 +15,7 @@ import (
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	px := d.px
 	// 顶部上下文
-	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(64))
+	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(uiV4ContextHeight))
 	if d.live != nil {
 		p, c := d.painter, d.painter.col()
 		d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
@@ -25,9 +25,9 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 		return
 	}
 	d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
-	body := box(r.Left, r.Top+px(64), r.Right-r.Left, r.Bottom-r.Top-px(64))
+	body := box(r.Left, r.Top+px(uiV4ContextHeight), r.Right-r.Left, r.Bottom-r.Top-px(uiV4ContextHeight))
 
-	sideW := px(220)
+	sideW := px(uiV4SidebarSSH)
 	side := box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	main := box(side.Right, body.Top, body.Right-side.Right, body.Bottom-body.Top)
 	d.paintSSHHosts(dc, side)
@@ -147,8 +147,8 @@ func (d *nativeWindow) paintHostKeyPrompt(dc uintptr, area wapi.RECT) {
 func (d *nativeWindow) moduleContextRect(dc uintptr, r wapi.RECT, title, sub string) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Rail)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(10), r.Right-r.Left-px(40), px(30)), p.pageTitle, c.Text, title)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(40), r.Right-r.Left-px(40), px(18)), p.table, c.Muted, sub)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4TitleY), r.Right-r.Left-px(40), px(uiV4TitleH)), p.pageTitle, c.Text, title)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4SubY), r.Right-r.Left-px(40), px(uiV4SubH)), p.table, c.Muted, sub)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
 }
 

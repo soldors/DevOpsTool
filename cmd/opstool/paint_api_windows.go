@@ -16,12 +16,12 @@ import (
 // apiLayout 计算 API 页三栏矩形。
 func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wapi.RECT) {
 	px := d.px
-	ctxH := px(64)
+	ctxH := px(uiV4ContextHeight)
 	ctx = box(r.Left, r.Top, r.Right-r.Left, ctxH)
 	body := box(r.Left, r.Top+ctxH, r.Right-r.Left, r.Bottom-r.Top-ctxH)
-	sideW := px(210)
+	sideW := px(uiV4SidebarAPI)
 	if body.Right-body.Left < px(900) {
-		sideW = px(180)
+		sideW = px(uiV4SidebarAPINarrow)
 	}
 	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	rest := body.Right - side.Right
@@ -48,10 +48,10 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 		sub = api.unavailable
 	}
 	// 顶部上下文（复用 moduleContext 的绘制风格但保留 API 的详情按钮）
-	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(64))
+	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(uiV4ContextHeight))
 	p.fillRect(dc, ctxR, c.Rail)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(10), r.Right-r.Left-px(220), px(30)), p.pageTitle, c.Text, title)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(40), r.Right-r.Left-px(220), px(18)), p.table, c.Muted, sub)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4TitleY), r.Right-r.Left-px(220), px(uiV4TitleH)), p.pageTitle, c.Text, title)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4SubY), r.Right-r.Left-px(220), px(uiV4SubH)), p.table, c.Muted, sub)
 	// 环境选择（右上）
 	env := api.activeEnvironment()
 	envName := "无环境"
@@ -70,7 +70,7 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	}
 	drawSecondaryButton(dc, p, c, insp, "查看详情", true, d.hoverIn(insp))
 	d.hits.addFocus(insp, act("inspector", "", 0), "查看详情")
-	p.hLine(dc, r.Left, r.Top+px(64)-1, r.Right-r.Left, c.Border)
+	p.hLine(dc, r.Left, r.Top+px(uiV4ContextHeight)-1, r.Right-r.Left, c.Border)
 
 	_, side, req, resp := d.apiLayout(r)
 	d.paintAPISidebar(dc, side)
