@@ -4,7 +4,6 @@ package ssh
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
