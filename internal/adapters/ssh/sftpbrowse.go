@@ -72,12 +72,29 @@ func NewBrowseManager(trust *sshcfg.Store, events *core.Dispatcher) *BrowseManag
 	}
 }
 
-// ListDir 异步浏览目录。事件：loading → ready/failed/canceled（EventBrowse）。
+// ListDir 异步浏览目录（单会话语义，scope 为空）。事件：loading → ready/failed/canceled。
 func (m *BrowseManager) ListDir(parent context.Context, t core.Target, s core.Secrets, path string) (core.BrowseID, error) {
+	return m.ListDirWithScope(parent, t, s, path, "")
+}
+
+// ListDirWithScope 带会话作用域的目录浏览（G70）：
+//   - 同 host+path 不同 scope 的浏览互不取消（并行会话）；
+//   - 同 scope 的新一代使旧代作废（换代丢弃）；
+//   - 路径校验：非空、无 NUL、长度 ≤ maxPathLen。
+const maxPathLen = 4096
+
+func (m *BrowseManager) ListDirWithScope(parent context.Context, t core.Target, s core.Secrets, path, scope string) (core.BrowseID, error) {
 	if strings.TrimSpace(path) == "" {
 		return "", core.NewError(core.ErrInvalid, "sftp.browse", "路径为空", nil)
 	}
-	key := sshcfg.NormalizeHost(t.Host, t.Port) + "|" + path
+	if strings.ContainsRune(path, 0) {
+		return "", core.NewError(core.ErrInvalid, "sftp.browse", "路径包含非法字符", nil)
+	}
+	if len(path) > maxPathLen {
+		return "", core.NewError(core.ErrInvalid, "sftp.browse",
+			"路径过长（上限 4096 字节）", nil)
+	}
+	key := sshcfg.NormalizeHost(t.Host, t.Port) + "|" + scope + "|" + path
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
