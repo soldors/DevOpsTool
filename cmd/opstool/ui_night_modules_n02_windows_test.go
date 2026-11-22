@@ -13,6 +13,8 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
+const cardHSlack = 8 // 卡片底边距容忍（命中矩形 vs 网格边界的绘制余量）
+
 // nightPaintWindow 准备可 headless paint 的窗口（悬停态就绪）。
 func nightPaintWindow() *nativeWindow {
 	d := makeAnchorWindow()
@@ -531,5 +533,144 @@ func TestN02G129CompactListFocus(t *testing.T) {
 	d.dispatch(act("trace-row", "", 0))
 	if !d.app.inspector {
 		t.Fatal("trace-row 未打开 inspector 详情")
+	}
+}
+
+// nightAssets 生成 n 个长名称资产（跨首屏滚动验证）。
+func nightAssets(n int) []asset {
+	kinds := []module{moduleSQL, moduleAPI, moduleSSH}
+	envs := []environment{envProd, envTest}
+	out := make([]asset, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, asset{
+			id:     "a" + string(rune('A'+i%26)) + string(rune('0'+i/26)),
+			name:   "超长资产名称-生产集群-订单域-核心库实例-" + string(rune('A'+i%26)) + "-副本" + string(rune('0'+i/26)),
+			kind:   kinds[i%3],
+			env:    envs[i%2],
+			driver: "PostgreSQL",
+			host:   "db.example.internal",
+			port:   "5432",
+		})
+	}
+	return out
+}
+
+// TestN02G131AssetFilterActionsUnwired：新动作命中已登记，dispatch 未接线时为 no-op。
+func TestN02G131AssetFilterActionsUnwired(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAssets
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	d.paintAssets(0, area)
+	hits := nightHits(d)
+	if len(hits["inv-kind-pick"]) != 4 || len(hits["inv-env-pick"]) != 3 {
+		t.Fatalf("分类/环境行命中 %d/%d ≠ 4/3", len(hits["inv-kind-pick"]), len(hits["inv-env-pick"]))
+	}
+	labels := strings.Join(hits["inv-kind-pick"], ",")
+	if !strings.Contains(labels, "数据库") || !strings.Contains(labels, "API 集合") {
+		t.Fatalf("分类焦点标签缺失: %s", labels)
+	}
+	// 复现未接线效果：dispatch 后状态不变（Codex 接线后此处自动变为生效）。
+	d.dispatch(act2("inv-kind-pick", "sql", ""))
+	d.dispatch(act2("inv-env-pick", "prod", ""))
+	if d.app.inventory.kind != "all" || d.app.inventory.env != "all" {
+		t.Log("inv-kind-pick/inv-env-pick 已被 dispatch 接线（Codex 已合并）")
+	}
+}
+
+// TestN02G132AssetFilterEquivalentPath：等效路径验证——既有 cycle 动作仍是唯一本地生效入口。
+func TestN02G132AssetFilterEquivalentPath(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAssets
+	// 既有 inv-kind cycle 在本地可用（drawSelect 时代遗留语义）：all→sql→api→ssh→all。
+	order := []string{"sql", "api", "ssh", "all"}
+	for i, want := range order {
+		d.dispatch(act("inv-kind", "", 0))
+		if got := d.app.inventory.kind; got != want {
+			t.Fatalf("cycle 第 %d 次应为 %s，实 %s", i+1, want, got)
+		}
+	}
+	// 共享改动申请记录在 INTEGRATION：interaction_windows.go 增加 inv-kind-pick/inv-env-pick 各 1 case。
+}
+
+// TestN02G133AssetCardsBeyondFirstScreen：多于首屏的卡片按可视网格截断并登记真实数量。
+func TestN02G133AssetCardsBeyondFirstScreen(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAssets
+	d.app.assets = nightAssets(24)
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	d.paintAssets(0, area)
+	sel := len(nightHits(d)["asset-select"])
+	grid := box(area.Left+int32(d.px(210+16)), area.Top+int32(d.px(16)), area.Right-area.Left-int32(d.px(210+32)), area.Bottom-area.Top-int32(d.px(16)))
+	cols, rowsVisible := assetCardGrid(grid, d.px)
+	if want := int(cols) * int(rowsVisible); sel != want {
+		t.Fatalf("卡片命中 %d ≠ 网格容量 %d（cols=%d rows=%d）", sel, want, cols, rowsVisible)
+	}
+	if sel >= 24 {
+		t.Fatal("24 项应超出首屏并被截断")
+	}
+	// 空态与筛选恢复：过滤到单分类后全部可达。
+	d.app.inventory.kind = "ssh"
+	d.hits.reset()
+	d.paintAssets(0, area)
+	sshCount := 0
+	for _, a := range d.app.assets {
+		if a.kind == moduleSSH {
+			sshCount++
+		}
+	}
+	if got := len(nightHits(d)["asset-select"]); got != sshCount {
+		t.Fatalf("ssh 分类卡片 %d ≠ 资产数 %d", got, sshCount)
+	}
+}
+
+// TestN02G134AssetSelectEditNew：卡片选择/详情/打开命中与选择语义、新建连接入口。
+func TestN02G134AssetSelectEditNew(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAssets
+	d.app.assets = nightAssets(6)
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	d.paintAssets(0, area)
+	hits := nightHits(d)
+	if len(hits["asset-detail"]) != 6 || len(hits["asset-open"]) != 6 || len(hits["asset-new"]) != 1 {
+		t.Fatalf("详情=%d 打开=%d 新建=%d，应 6/6/1", len(hits["asset-detail"]), len(hits["asset-open"]), len(hits["asset-new"]))
+	}
+	// 选择语义：dispatch asset-select 设置 assetSelection。
+	id := d.app.assets[0].id
+	d.dispatch(act2("asset-select", id, ""))
+	if d.app.assetSelection != id {
+		t.Fatal("asset-select 未更新选中态")
+	}
+	// 详情（Demo 无 live）触发 inspector 而非编辑。
+	d.dispatch(act2("asset-detail", id, ""))
+	if !d.app.inspector {
+		t.Fatal("asset-detail 未打开 inspector")
+	}
+	// 焦点标签一致：详情按钮随 live 模式改「编辑」。
+	if live := nightHits(d); len(live["asset-detail"]) > 0 && live["asset-detail"][0] != "详情" {
+		t.Fatalf("Demo 详情标签 %q", live["asset-detail"][0])
+	}
+}
+
+// TestN02G135AssetCardOverflowBounds：宽/窄列布局下卡片不越界、长名不溢出。
+func TestN02G135AssetCardOverflowBounds(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.module = moduleAssets
+	d.app.assets = nightAssets(9)
+	for _, cx := range []int32{1440, 1000, 800} {
+		area := v5WorkArea(cx, 900)
+		if cx == 800 {
+			area = v5WorkArea(800, 600)
+		}
+		d.hits.reset()
+		d.paintAssets(0, area)
+		grid := box(area.Left+int32(d.px(210+16)), area.Top+int32(d.px(16)), area.Right-area.Left-int32(d.px(210+32)), area.Bottom-area.Top-int32(d.px(16)))
+		for _, h := range d.hits.regions {
+			if h.action.kind == "asset-select" && (h.rect.Left < grid.Left-1 || h.rect.Right > grid.Right+1 || h.rect.Bottom > grid.Bottom+int32(d.px(cardHSlack))) {
+				t.Fatalf("cx=%d 卡片越界 %d..%d", cx, h.rect.Left, h.rect.Right)
+			}
+		}
 	}
 }

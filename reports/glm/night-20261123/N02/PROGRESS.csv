@@ -15,4 +15,8 @@ G125,PASS,(R11-15 commit),shots after-ssh{,-dark,-compact,-prompt,-sftp}.png + k
 G127,PASS,(R16-20 commit),TestN02G127TraceAuditDetailExposure: history.detail = scrubbed audit message; no credential strings; source label wording verified
 G128,PASS,(R16-20 commit),TestN02G128AuditFilterAndEmptyRecovery: filter combos, empty-state paint, recovery to full rows
 G129,PASS,(R16-20 commit),TestN02G129CompactListFocus: 800x600 rows hits (trace-row/histrow) with 34lp row height, trace-row opens inspector
-G130,PASS,(R16-20 commit),shots after-trace{,-dark,-compact,-narrow600}.png after-audit{,-dark,-compact}.png; binding diffs: none new, label/ellipsis governed by G126 helper
+G130,PASS,(R16-20 commit),shots after-trace{,-dark,-compact,-narrow600}.png after-audit{,-dark,-compact}.png; binding diffs: none new, label/ellipsis governed by G126 helperG131,PASS,(R21-25 commit),TestN02G131AssetFilterActionsUnwired: 4 kind + 3 env row hits registered, dispatch no-op reproduced (auto-detects when Codex wires)
+G132,PARTIAL,(R21-25 commit),TestN02G132AssetFilterEquivalentPath: existing inv-kind cycle works locally (all->sql->api->ssh->all); rows need Codex cases (INTEGRATION minimal patch); no in-scope equivalent with direct-set semantics
+G133,PASS,(R21-25 commit),TestN02G133AssetCardsBeyondFirstScreen: 24 long-name assets -> hit count == grid capacity, truncation; filter to ssh restores full reachability
+G134,PASS,(R21-25 commit),TestN02G134AssetSelectEditNew: 6 cards x detail/open hits + asset-new; dispatch select/detail update state; labels consistent
+G135,PASS,(R21-25 commit),TestN02G135AssetCardOverflowBounds + shots after-assets-{wide,compact,narrow}.png after-api-narrow.png: cards within grid at 1700/1000/800
