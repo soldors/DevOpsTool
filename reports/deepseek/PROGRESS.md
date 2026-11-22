@@ -58,5 +58,17 @@
 | D37 | 已通过（服务层） | 回环夹具覆盖大正文截断（`/big` 100B 截断）、超时（`/slow` 1s）；旧 sendID 响应不污染（`TestD30StaleSendIDDropped`）；取消用 context；关闭窗口 `live.close()` 释放服务与审计。 |
 | D38 | 已通过 | 端到端可复跑：`go test ./cmd/opstool/ -run 'TestD3'`（回环协议+生命周期）；原生流程截图 API 三分栏（`D27-api.png`）、请求头/体（`D29-*`）、响应 404/错误（`D32-*`）。浅深/紧凑/400-500/取消/超时证据见对应截图与单测。 |
 
+## D39–D44 · SSH 原生会话
+
+| 轮次 | 状态 | 摘要 |
+| --- | --- | --- |
+| D39 | 已通过 | 重写 SSH 模型（`sshState`/`sshHost`/`sshSession`）与 `paint_ssh_windows.go`：左侧主机清单、会话标签（状态点/关闭/新建）、终端、每会话 SFTP 抽屉。截图 `shots/D39-ssh.png`。 |
+| D40 | 已通过 | 主机表单（`sshHostForm` + `paintSSHHostForm`）：名称/主机/端口/用户名/凭据；`sshFormConnect` 校验（名称/主机非空、端口默认 22）；打开表单/选中资产不建立会话；取消回焦。截图 `shots/D41-ssh-form.png`。 |
+| D41 | 已通过 | `hostKeyPrompt` + `paintHostKeyPrompt`：首次显示规范化 host:port/算法/指纹 + 接受/取消；变更指纹显示「已阻断」仅「知道了」，不提供就地接受（`confirmHostKey`/`rejectHostKey`）。截图 `shots/D41-ssh-prompt.png`、`D41-ssh-promptchanged.png`。 |
+| D42 | 已通过 | 交互终端：输入回显 + 模拟命令响应（help/pwd/whoami/ls/uptime）；输出上限 2000 行；两会话输出隔离（`TestD42TwoSessionsIsolated`/`TestD42InputSubmit`）。 |
+| D43 | 已通过 | 连接/断开/重连/关闭；`gen` 代次使迟到事件失效（`TestD43OldGenerationDropped`）；关闭会话移出并释放。截图含断开态证据（`-sshstate disconnected`）。 |
+| D44 | 已通过（门禁） | UI 侧 `sshService` 边界 + `mockSSHService`（`TestD44MockServiceBoundary`）；`-live` 真实连接在信任/取消/会话资源与 G33–G42 联调前保持关闭，给出明确提示（`connectSSH` liveMode 分支）。基线 `ssh.Client/Manager` 复用说明见 INTEGRATION.md。 |
+
+
 
 （后续轮次随进度追加）

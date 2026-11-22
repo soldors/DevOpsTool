@@ -149,6 +149,13 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		d.runCurrent()
 		return true
 	}
+	// 终端输入：回车提交。
+	if wParam == vkReturn {
+		if r, ok := d.hits.focusRect(d.focusIndex); ok && r.action.kind == "ssh-input" {
+			d.sshInputSubmit()
+			return true
+		}
+	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
 	case vkTabKey:
@@ -219,8 +226,14 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 				apiBackspace(&d.app.api)
 				d.invalidate()
 				return true
+			case "ssh-form-field":
+				d.sshFormBackspace()
+				d.invalidate()
+				return true
 			case "ssh-input":
-				d.app.ssh.input = trimLastRune(d.app.ssh.input)
+				if sess := d.app.ssh.activeSession(); sess != nil {
+					sess.input = trimLastRune(sess.input)
+				}
 				d.invalidate()
 				return true
 			}
@@ -251,8 +264,14 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 			apiAppendAPI(&d.app.api, text)
 			d.invalidate()
 			return true
+		case "ssh-form-field":
+			d.sshFormAppend(text)
+			d.invalidate()
+			return true
 		case "ssh-input":
-			d.app.ssh.input += text
+			if sess := d.app.ssh.activeSession(); sess != nil {
+				sess.input += text
+			}
 			d.invalidate()
 			return true
 		case "trace-search":
@@ -475,35 +494,97 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-req-new":
 		d.setToast("新建请求（Demo 内存态；-live 持久化）")
 	case "ssh-toggle":
-		d.toggleSSH()
+		d.toggleSSHSession()
+	case "ssh-reconnect":
+		d.reconnectSSH()
 	case "ssh-clear":
-		d.app.ssh.lines = nil
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.lines = nil
+		}
 		d.invalidate()
+	case "ssh-host":
+		d.newSSHSession(a.a)
+	case "ssh-host-new":
+		d.openSSHHostForm()
+	case "ssh-sess":
+		d.app.ssh.active = a.n
+		d.invalidate()
+	case "ssh-sess-close":
+		d.closeSSHSession(a.n)
+	case "ssh-sess-new":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			d.newSSHSession(sess.hostID)
+		} else if len(d.app.ssh.hosts) > 0 {
+			d.newSSHSession(d.app.ssh.hosts[0].id)
+		}
+	case "ssh-input-submit":
+		d.sshInputSubmit()
+	case "ssh-form-field":
+		d.app.ssh.hostForm.editing = a.a
+		d.invalidate()
+	case "ssh-form-connect":
+		d.sshFormConnect()
+	case "ssh-form-cancel":
+		d.sshFormCancel()
 	case "sftp-toggle":
-		d.app.ssh.sftpOpen = !d.app.ssh.sftpOpen
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpOpen = !sess.sftpOpen
+			sess.sftpGen++
+		}
 		d.invalidate()
 	case "sftp-up":
-		p := d.app.ssh.sftpPath
-		if i := lastSlash(p); i > 0 {
-			d.app.ssh.sftpPath = p[:i]
-		} else {
-			d.app.ssh.sftpPath = "/"
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			if i := lastSlash(sess.sftpPath); i > 0 {
+				sess.sftpPath = sess.sftpPath[:i]
+			} else {
+				sess.sftpPath = "/"
+			}
+			sess.sftpGen++
 		}
 		d.invalidate()
 	case "sftp-refresh":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpGen++
+		}
 		d.setToast("已刷新目录")
+		d.invalidate()
+	case "sftp-dir":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			p := sess.sftpPath
+			if p != "/" {
+				p += "/"
+			}
+			sess.sftpPath = p + a.a
+			sess.sftpGen++
+			sess.sftpEntries = mockDirEntries(a.a)
+		}
 		d.invalidate()
 	case "sftp-download":
 		d.startDownload(a.a)
 	case "sftp-cancel":
-		if t := d.app.ssh.sftpTrans; t != nil {
-			t.err = "已取消"
-			t.pending = false
+		if sess := d.app.ssh.activeSession(); sess != nil && sess.sftpTrans != nil {
+			sess.sftpTrans.err = "已取消"
+			sess.sftpTrans.pending = false
 		}
 		d.invalidate()
+	case "hostkey-confirm":
+		d.confirmHostKey()
+	case "hostkey-reject":
+		d.rejectHostKey()
 	case "popup-ok":
 		d.closePopup()
 	}
+}
+
+// mockDirEntries 返回模拟目录项。
+func mockDirEntries(name string) []sftpEntry {
+	switch name {
+	case "logs":
+		return []sftpEntry{{name: "app.log", size: 204800}, {name: "error.log", size: 4096}}
+	case "deploy":
+		return []sftpEntry{{name: "release-1.2.tar.gz", size: 10485760}, {name: "README.md", size: 1024}}
+	}
+	return nil
 }
 
 func condStr(b bool, x, y string) string {

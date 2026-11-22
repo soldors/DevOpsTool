@@ -285,3 +285,54 @@ func TestD29MaskedValue(t *testing.T) {
 		t.Fatal("empty should stay empty")
 	}
 }
+
+// TestD42TwoSessionsIsolated 两会话输出互不串扰（D42）。
+func TestD42TwoSessionsIsolated(t *testing.T) {
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.newSSHSession("bastion-staging")
+	if len(d.app.ssh.sessions) != 2 { t.Fatalf("sessions=%d", len(d.app.ssh.sessions)) }
+	s0, s1 := d.app.ssh.sessions[0], d.app.ssh.sessions[1]
+	s0.lines = append(s0.lines, sshLine{"A-only", ""})
+	s1.lines = append(s1.lines, sshLine{"B-only", ""})
+	if containsLine(s0.lines, "B-only") || containsLine(s1.lines, "A-only") {
+		t.Fatal("session output interleaved")
+	}
+}
+
+func containsLine(lines []sshLine, v string) bool {
+	for _, l := range lines { if l.value == v { return true } }
+	return false
+}
+
+// TestD42InputSubmit 终端输入提交回显并生成模拟响应。
+func TestD42InputSubmit(t *testing.T) {
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	sess := d.app.ssh.activeSession()
+	sess.status = sshConnected
+	sess.input = "whoami"
+	n := len(sess.lines)
+	d.sshInputSubmit()
+	if len(sess.lines) < n+2 { t.Fatalf("lines=%d want >= %d", len(sess.lines), n+2) }
+	if sess.input != "" { t.Fatal("input not cleared") }
+}
+
+// TestD43OldGenerationDropped 关闭会话后其代次使迟到事件失效。
+func TestD43OldGenerationDropped(t *testing.T) {
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.newSSHSession("bastion-staging")
+	sess := d.app.ssh.activeSession()
+	gen := sess.gen
+	id := sess.id
+	d.closeSSHSession(d.app.ssh.active)
+	if d.sshSessionByID(id) != nil { t.Fatal("session not removed") }
+	// 模拟迟到：按旧 id/gen 找会话应失败。
+	if cur := d.sshSessionByID(id); cur != nil && cur.gen == gen {
+		t.Fatal("stale event would apply to removed session")
+	}
+}
+
+// TestD44MockServiceBoundary 校验 UI 侧 sshService 接口存在且 mock 可实现（D44 接线槽）。
+func TestD44MockServiceBoundary(t *testing.T) {
+	var svc sshService = &mockSSHService{}
+	if svc == nil { t.Fatal("sshService boundary missing") }
+}

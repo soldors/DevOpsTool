@@ -413,29 +413,25 @@ func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
 	})
 }
 
-// ---------- SSH / SFTP ----------
-
-func (d *nativeWindow) toggleSSH() {
-	s := &d.app.ssh
-	if s.online {
-		s.online = false
-		s.lines = append(s.lines, sshLine{"会话已断开。", "danger"})
-	} else {
-		s.online = true
-		s.lines = append(s.lines, sshLine{"已重新连接 worker-staging-01。", "good"})
-	}
-	d.invalidate()
-}
+// ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
 func (d *nativeWindow) startDownload(name string) {
-	s := &d.app.ssh
-	s.sftpTrans = &sftpTransfer{name: name, progress: 0, pending: true}
+	sess := d.app.ssh.activeSession()
+	if sess == nil {
+		return
+	}
+	sess.sftpTrans = &sftpTransfer{name: name, progress: 0, pending: true}
+	gen := sess.sftpGen
 	name0 := name
 	go func() {
 		for i := 1; i <= 10; i++ {
 			time.Sleep(80 * time.Millisecond)
 			d.postToUI(func() {
-				if t := d.app.ssh.sftpTrans; t != nil && t.name == name0 && t.pending {
+				cur := d.app.ssh.activeSession()
+				if cur == nil || cur.sftpGen != gen {
+					return // 旧代次丢弃
+				}
+				if t := cur.sftpTrans; t != nil && t.name == name0 && t.pending {
 					t.progress = float64(i) / 10
 					if i == 10 {
 						t.pending = false

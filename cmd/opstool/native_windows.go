@@ -127,7 +127,9 @@ func runNative(opts startOptions) error {
 	d.app.inspector = opts.inspector
 	d.startSize = opts.size
 	if opts.open == "sftp" {
-		d.app.ssh.sftpOpen = true
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			sess.sftpOpen = true
+		}
 	}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.mock = newMockService()
@@ -152,6 +154,9 @@ func runNative(opts startOptions) error {
 	}
 	if opts.apiPreset != "" {
 		d.presetAPIResponse(opts.apiPreset)
+	}
+	if opts.sshState != "" {
+		d.presetSSHState(opts.sshState)
 	}
 	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)

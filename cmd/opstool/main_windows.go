@@ -28,8 +28,9 @@ func main() {
 	apiTab := flag.Int("apitab", -1, "回归用：API 页初始子标签（0 参数 1 请求头 2 请求体）")
 	apiRespTab := flag.Int("apiresptab", -1, "回归用：API 响应该子标签（0 正文 1 响应头）")
 	apiPreset := flag.String("apipreset", "", "回归用：预置 API 响应显示（ok/404/empty/err/timeout）")
+	sshState2 := flag.String("sshstate", "", "回归用：预置 SSH 状态（prompt/form/sftp/disconnected）")
 	flag.Parse()
-	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab, apiPreset: *apiPreset}
+	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab, apiPreset: *apiPreset, sshState: *sshState2}
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
@@ -56,6 +57,7 @@ type startOptions struct {
 	apiTab    int
 	apiRespTab int
 	apiPreset string
+	sshState  string
 }
 
 func run(opts startOptions) error {

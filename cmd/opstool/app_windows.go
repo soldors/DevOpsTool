@@ -528,18 +528,100 @@ type sshLine struct {
 	tone  string // "", "quiet", "muted", "good", "danger"
 }
 
-type sshState struct {
-	online      bool
-	lines       []sshLine
-	input       string
-	connecting  bool
-	hotsKeyAsk  bool
-	sftpOpen    bool
-	sftpPath    string
-	sftpEntries []sftpEntry
-	sftpTrans   *sftpTransfer
-	cursor      int
+// sshHost 是主机清单项（D39/D40）。
+type sshHost struct {
+	id       string
+	name     string
+	host     string
+	port     string
+	user     string
+	credRef  string
+	env      environment
+	live     bool // -live 真实主机（需信任/门禁）
 }
+
+// sshSession 是一个独立终端会话（D39/D42）。
+type sshSession struct {
+	id        int
+	hostID    string
+	title     string
+	status    sshSessionStatus
+	lines     []sshLine
+	input     string
+	scroll    int
+	gen       int // 重连代次
+	sshID     string // 后端 SSHID（-live）
+	cols, rows int
+	// SFTP 抽屉（每会话独立）
+	sftpOpen bool
+	sftpPath string
+	sftpEntries []sftpEntry
+	sftpTrans *sftpTransfer
+	sftpGen  int
+}
+
+type sshSessionStatus int
+
+const (
+	sshIdle sshSessionStatus = iota
+	sshConnecting
+	sshAwaitTrust // 等待主机密钥确认
+	sshConnected
+	sshDisconnected
+	sshFailed
+)
+
+func (s sshSessionStatus) label() string {
+	switch s {
+	case sshConnecting:
+		return "连接中"
+	case sshAwaitTrust:
+		return "等待确认"
+	case sshConnected:
+		return "已连接"
+	case sshDisconnected:
+		return "已断开"
+	case sshFailed:
+		return "连接失败"
+	}
+	return "未连接"
+}
+
+// hostKeyPrompt 是首次指纹确认/变更阻断对话框状态（D41）。
+type hostKeyPrompt struct {
+	open        bool
+	hostID      string
+	session     int
+	host        string
+	port        string
+	algorithm   string
+	fingerprint string
+	changed     bool // 变更指纹：只阻断，不提供就地接受
+}
+
+type sshState struct {
+	hosts     []sshHost
+	sessions  []*sshSession
+	active    int
+	nextID    int
+	hostForm  sshHostForm // 新建/编辑主机表单
+	prompt    hostKeyPrompt
+	liveMode  bool
+}
+
+// sshHostForm 是主机表单（D40）。
+type sshHostForm struct {
+	open     bool
+	name     string
+	host     string
+	port     string
+	user     string
+	credRef  string
+	editing  string // 编辑字段名
+	err      string
+}
+
+// backward-compat accessors used by legacy paint paths.
 
 type sftpEntry struct {
 	name  string
@@ -554,9 +636,28 @@ type sftpTransfer struct {
 	err      string
 }
 
+// activeSession 返回当前 SSH 会话。
+func (s *sshState) activeSession() *sshSession {
+	if s.active < 0 || s.active >= len(s.sessions) {
+		return nil
+	}
+	return s.sessions[s.active]
+}
+
 func newSSHState() sshState {
-	return sshState{
-		online: true,
+	st := sshState{active: 0, nextID: 2}
+	st.hosts = []sshHost{
+		{id: "worker-staging-01", name: "worker-staging-01", host: "worker.example", port: "22", user: "ops", credRef: "cred://ssh/worker", env: envTest},
+		{id: "bastion-staging", name: "bastion-staging", host: "bastion.example", port: "22", user: "ops", credRef: "cred://ssh/bastion", env: envTest},
+	}
+	st.sessions = []*sshSession{newMockSSHSession(1, "worker-staging-01")}
+	return st
+}
+
+func newMockSSHSession(id int, hostID string) *sshSession {
+	return &sshSession{
+		id: id, hostID: hostID, title: hostID, status: sshConnected, gen: 1,
+		cols: 80, rows: 24,
 		lines: []sshLine{
 			{"OpsTool · 模拟 SSH 会话", "quiet"},
 			{"已通过 bastion-staging 连接 worker-staging-01。", "muted"},
