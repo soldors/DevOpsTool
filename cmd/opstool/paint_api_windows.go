@@ -265,17 +265,24 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	bodyR := box(r.Left, ty+px(34)+infoH, r.Right-r.Left, r.Bottom-(ty+px(34)+infoH)-px(8))
 	switch api.tab {
 	case 0:
-		// 参数：从 URL 解析查询参数展示（只读预览）
-		p.textLeft(dc, box(bodyR.Left, bodyR.Top, bodyR.Right-bodyR.Left, px(20)), p.tableHead, c.Muted, "查询参数")
-		yy := bodyR.Top + px(24)
+		// G85 · 参数：键/值两列表格（与请求头同构），长值省略，行距 30。
+		headerH := px(26)
+		p.fillRect(dc, box(bodyR.Left, bodyR.Top, bodyR.Right-bodyR.Left, headerH), c.Raised)
+		p.textLeft(dc, box(bodyR.Left+px(8), bodyR.Top, (bodyR.Right-bodyR.Left)/2, headerH), p.tableHead, c.Muted, "键")
+		p.textLeft(dc, box(bodyR.Left+(bodyR.Right-bodyR.Left)/2, bodyR.Top, (bodyR.Right-bodyR.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
+		yy := bodyR.Top + headerH
 		params := parseQueryParams(api.url)
 		if len(params) == 0 {
-			p.textLeft(dc, box(bodyR.Left, yy, bodyR.Right-bodyR.Left, px(20)), p.table, c.Muted, "（无查询参数）")
+			p.textLeft(dc, box(bodyR.Left+px(8), yy, bodyR.Right-bodyR.Left-px(16), px(20)), p.table, c.Muted, "（无查询参数）")
 		}
 		for _, kv := range params {
-			p.textLeft(dc, box(bodyR.Left, yy, bodyR.Right/2-bodyR.Left, px(24)), p.code, c.Text, kv[0])
-			p.textLeft(dc, box(bodyR.Left+bodyR.Right/2, yy, bodyR.Right/2-px(8), px(24)), p.code, c.Muted, kv[1])
-			yy += px(26)
+			rowR := box(bodyR.Left, yy, bodyR.Right-bodyR.Left, px(30))
+			keyW := (rowR.Right - rowR.Left) / 2
+			// 长值省略：由 textLeft 按 GDI 裁剪；键列用 code 字体、值列 Muted。
+			p.textLeft(dc, inset(box(rowR.Left, yy, keyW, px(30)), px(8), 0), p.code, c.Text, kv[0])
+			p.textLeft(dc, inset(box(rowR.Left+keyW, yy, rowR.Right-rowR.Left-keyW-px(8), px(30)), px(8), 0), p.code, c.Muted, kv[1])
+			p.hLine(dc, rowR.Left, yy+px(30)-1, rowR.Right-rowR.Left, c.Border)
+			yy += px(30)
 		}
 	case 1:
 		// 请求头：可编辑键值对
@@ -319,6 +326,10 @@ func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
 				shown = maskedValue(shown)
 			}
 			p.textLeft(dc, inset(cell.rect, px(8), 0), p.code, c.Text, shown)
+		}
+		// G85：受保护头标签（层级明确：遮蔽值 + 显式标记）。
+		if isProtectedAPIHeader(h) {
+			drawMiniBadge(dc, p, c, box(valR.Right-px(64), valR.Top+px(4), px(58), px(20)), "受保护", c.Warning)
 		}
 		d.hits.addFocus(keyR, act("api-hkey", "", i), "请求头键")
 		d.hits.addFocus(valR, act("api-hval", "", i), "请求头值")
