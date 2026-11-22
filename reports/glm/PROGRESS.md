@@ -23,3 +23,4 @@
 | G34 | 已通过 | `core/sshcfg/pending.go`：PendingConfirmation（Begin/Cancel/PendingByToken/ConfirmPending/ConfirmPendingAfterReview，同主机旧令牌作废、changed 普通确认拒绝）、Record.ReConfirmed、`adapters/ssh` BeginHostKeyConfirmation | `go test ./internal/core/sshcfg/`（pending_test.go：流程/取消后拒绝/老确认失效/主机切换隔离/竞争单赢家/变更阻断+核验/旧文件共存） | 0 | 无 |
 | G35 | 已通过 | `adapters/ssh/client.go`：dialContext 分两段（TCP DialContext + 握手守护关闭）、取消优先于握手错误、classifyDial 处理 ctx | `go test ./internal/adapters/ssh/`（dial_test.go：握手期取消立即返回+迟到连接关闭、近同时成功、指纹在认证前阻断） | 0 | 无 |
 | G36 | 已通过 | `adapters/ssh/client.go`：认证错误固定文案+组合串脱敏（Scrub secrets）、未确认/变更指纹可区分文案；`core/audit/ssh.go`：RecordForSSH | `go test ./internal/adapters/ssh/`（auth_test.go：场景矩阵+文案无密码/用户名+审计无敏感串）；`go test ./internal/core/audit/` | 0 | 无 |
+| G37 | 已通过 | `adapters/ssh/ownership_test.go`：双会话独立回显（中文 UTF-8 字节序重组断言）、消息归属、512KB 吞吐（及时且有界）、连续 Resize | `go test ./internal/adapters/ssh/` | 0 | 无 |
