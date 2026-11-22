@@ -35,3 +35,5 @@
 | G76 | 已通过 | `adapters/postgres/g76_test.go`（-tags live 回环真库）：分页 6 页合计 61（servers+60 表）、越界为空、10,000 行宽表截断 1000、取消后重试、CSV 顺序/快照一致性 | `OPSTOOL_PG_LIVE=1 go test -tags live ./internal/adapters/postgres/ -run "TestLiveLoopbackCatalogPaging|TestLiveLoopbackWideAndRetry|TestLiveLoopbackCSVConsistency" -v` | 0（3 PASS） | 无 |
 | G77 | 已通过 | `internal/core/regress_audit_test.go`：旧 JSONL 可读+追加、五模块归属（协议任务 ID 各自独立）、终态筛选、SQL 行数/会话归属、重复投递去重 | `go test ./internal/core/` | 0 | 导出与下载使用独立协议任务 ID（契约语义确认） |
 | G78 | 已通过 | `internal/core/regress_recovery_test.go`：三存储写失败/坏文件、关窗时 5 并发请求（Close 全取消、终态唯一、资源释放）、关窗后审计重放不重复 | `go test ./internal/core/` | 0 | 无 |
+| G79 | 已通过 | 全量复测：`go test ./...` 16 包 ok、`go vet ./...` + `-tags live` 干净、x64/x86 构建 OK、桌面冒烟 PASS、live 全量（含回环真库）ok；依赖清单入 FINAL.md | `go test ./...`；`go vet ./...`；`CGO_ENABLED=0 GOARCH=amd64/386 go build`；`OPSTOOL_PG_LIVE=1 go test -tags live ./internal/adapters/postgres/` | 0（全部） | Win7 实机沿 REL-01 |
+| G80 | 已通过 | `reports/glm/v3/FINAL.md` + INTEGRATION.md 终稿（30 轮全表、签名、示例、事件与取消语义、迁移、裁决） | `go test ./internal/...` | 0 | 无 |
