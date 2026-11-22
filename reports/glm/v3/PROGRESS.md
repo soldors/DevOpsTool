@@ -16,3 +16,4 @@
 | G57 | 已通过 | `core/httpsvc/bridge.go`：Bridge.SendProtected（解析→字段校验→提交；签名兼容）；bridge_test.go（结果属性/终态归属/早期取消/缺失引用/字段缺失/重复关闭） | `go test ./internal/core/httpsvc/` | 0 | 桌面接线示例见 INTEGRATION.md §4（随 G62 更新） |
 | G58 | 已通过 | `core/httpsvc`：Send 错误路径保留原请求 ID（终态事件同 ID）；preview_g58_test.go（无效 UTF-8 JSON 安全、分块回显秘密脱敏、64KiB 边界、404 与错误可区分） | `go test ./internal/core/httpsvc/` | 0 | 无 |
 | G59 | 已通过 | `core/httpsvc/timing_units_test.go`：阶段≤总耗时且非负、TLS 新连接采集、localhost DNS（环境短路径可跳过）、复用连接 Connect 位不置、失败路径无阶段载荷、超时/取消可区分 | `go test ./internal/core/httpsvc/ -run TestStage` | 0 | DNS 触发依环境（IP 字面量用例覆盖未采集语义） |
+| G60 | 已通过 | `core/audit`：RecordOnce 双层去重（内存+磁盘扫描，重开不重复记账）、RecordForHTTPPreSend（预发送失败审计，本地标识保留）、http_gate_test.go（敏感路径/长路径截断/切换 UI 保留） | `go test ./internal/core/audit/` | 0 | 无 |
