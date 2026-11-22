@@ -238,6 +238,13 @@ func (s *SSHServer) RotateKey() error {
 	return nil
 }
 
+// ConnCount 返回当前已建立的连接数（G44 资源回收测量）。
+func (s *SSHServer) ConnCount() int {
+	s.connsMu.Lock()
+	defer s.connsMu.Unlock()
+	return len(s.conns)
+}
+
 // CloseConns 断开全部已建立的连接（模拟网络断线）。
 func (s *SSHServer) CloseConns() {
 	s.connsMu.Lock()
