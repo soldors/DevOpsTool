@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -34,6 +35,9 @@ type SSHServer struct {
 	activeSessions int32
 	sessionSeq     int32
 	sftpRoot       string
+
+	connsMu sync.Mutex
+	conns   map[net.Conn]struct{}
 }
 
 // NewSSHServer 启动受控服务。allowedUser/allowedPass 为空时拒绝一切密码认证。
@@ -78,6 +82,17 @@ func (s *SSHServer) acceptLoop() {
 }
 
 func (s *SSHServer) handleConn(conn net.Conn) {
+	s.connsMu.Lock()
+	if s.conns == nil {
+		s.conns = make(map[net.Conn]struct{})
+	}
+	s.conns[conn] = struct{}{}
+	s.connsMu.Unlock()
+	defer func() {
+		s.connsMu.Lock()
+		delete(s.conns, conn)
+		s.connsMu.Unlock()
+	}()
 	sconn, chans, reqs, err := gossh.NewServerConn(conn, s.config)
 	if err != nil {
 		return // 认证或握手失败
@@ -221,6 +236,15 @@ func (s *SSHServer) RotateKey() error {
 	s.key = signer
 	s.config.AddHostKey(signer)
 	return nil
+}
+
+// CloseConns 断开全部已建立的连接（模拟网络断线）。
+func (s *SSHServer) CloseConns() {
+	s.connsMu.Lock()
+	defer s.connsMu.Unlock()
+	for conn := range s.conns {
+		conn.Close()
+	}
 }
 
 // Close 关闭监听器（幂等）。
