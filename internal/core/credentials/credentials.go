@@ -220,3 +220,10 @@ func (s *Store) Wipe() error {
 	s.entries = next
 	return nil
 }
+
+// SetReplaceFileForTest 供测试注入写失败（G48 回归）。
+func (s *Store) SetReplaceFileForTest(fn func(from, to string) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.replaceFile = fn
+}
