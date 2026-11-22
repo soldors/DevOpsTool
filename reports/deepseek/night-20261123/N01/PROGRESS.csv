@@ -9,7 +9,6 @@ Round,Status,Commit,Evidence
 118,PASS,2c7097b,主题切换状态与图标; shots/D113-sql-dark.png 对齐浅色布局
 119,PASS,2c7097b,底栏长连接名+状态+错误: paintStatusBar 顺序布局; shots/D113-sql-light.png 底部
 120,PASS,2c7097b,底栏矩阵(无绑定/已绑定/执行中/失败)逻辑见 statusBarTask/paintStatusBar; 无重叠
-
 121,PASS,6525631,对象树选中/绑定/生产组层次; paintSidebar 3px accent+Selected+组间距; shots/D122-tree-1000.png
 122,PASS,6525631,深层对象缩进/省略/展开命中; obj 行 px(28) 缩进, hits 登记; shots/D122-tree-1000.png
 123,PASS,6525631,浅色分隔线与卡片边缘; SoftBorder(#E6EAF2) 行分隔, Border 卡边; shots/D113-sql-light.png
@@ -30,4 +29,3 @@ Round,Status,Commit,Evidence
 138,PASS,6525631,GDI冒烟/键盘/重绘探针; shots/D136-keyboardprobe.log D138-paintprobe.log D138-gdi-smoke.log 全 PASS
 139,PASS,6525631,仅提交所需差异与证据; git diff 范围本线路文件; 无越界
 140,PASS,6525631,结项: 30 轮证据+三报告, 锁 N01-end
-
