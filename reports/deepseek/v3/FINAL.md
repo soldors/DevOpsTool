@@ -104,4 +104,4 @@ pwsh -File reports/deepseek/v3/accept.ps1
 
 ## 最终 SHA
 
-见本文件所在提交后的 `git rev-parse HEAD`（D80 提交）。
+`b9638ed7d3f5c34b7bfb2150f67c6d9779787be3`（D80 报告提交，分支 `v3-deepseek-ui`）。

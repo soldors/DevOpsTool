@@ -58,4 +58,4 @@
   - `D:\Codes\DevOpsTool\.cache\long-run-v3\deepseek-ui\reports\deepseek\v3\PROGRESS.md`
 - 30 轮状态摘要：D51–D78 已通过（部分含「模拟/回环」限定）；D79 部分完成（实机待验）；D80 交付报告。详见 FINAL。
 - 待实机项：Win7 SP1、Win10、100%/125% 真实 DPI、RDP/跨屏、真实 IME、真实 SSH/SFTP 主机、屏幕阅读器播报。
-- 最终 SHA：`git rev-parse HEAD`（D80 提交）。开发与产物留本地，发送与发布由用户处理。
+- 最终 SHA：`b9638ed7d3f5c34b7bfb2150f67c6d9779787be3`（D80 提交；后续 FINAL SHA 行更新提交随之递增）。开发与产物留本地，发送与发布由用户处理。
