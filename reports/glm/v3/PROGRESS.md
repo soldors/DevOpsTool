@@ -9,3 +9,4 @@
 | --- | --- | --- | --- | --- | --- |
 | G51 | 已通过 | `reports/glm/v3/INTEGRATION.md`（G51 契约快照：API/SSH/SFTP/审计公开接口、事件样例、验收基线与阻塞点） | `go test ./...`（16 包 ok）；`go vet ./...`；`go run ./cmd/opstool -smoke -render gdi` | 0；BASELINE-OK；桌面冒烟 PASS | 真库（G75）、目标系统实机沿 REL-01 |
 | G52 | 已通过 | `core/credentials`：Entry.FieldNames 元数据、RequiredFields/MatchFields/ValidateRef（有效/丢失/字段不匹配可区分）、选择器与错误无值泄漏 | `go test ./internal/core/credentials/`（refs_test.go 5 用例） | 0 | 无 |
+| G53 | 已通过 | `core/apicfg/migrate_test.go`：保护失败（第 N 条）回滚、替换失败保持原件+凭据幂等重试、并发重入恰 3 条、v1/v2/匿名旧配置重开、迁移期间合法配置可用 | `go test ./internal/core/apicfg/` | 0 | 无 |
