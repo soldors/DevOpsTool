@@ -137,3 +137,41 @@ Session.Close → 服务端会话/连接归零                    // 回收
 - 取消：CancelPending（痕迹"取消"）；目标切换：DiscardHostPending（静默）；
 - 窗口结束：DiscardAllPendings；重复点击：首个 ConfirmPending 消费令牌，后续失败；
 - changed 指纹：ConfirmPending 恒拒绝（ErrHostKey），仅 ConfirmPendingAfterReview 可确认（ReConfirmed=true）。
+
+## 10. G69–G74 增量（SFTP 线，v3）
+
+```go
+// adapters/ssh（G70/G71）
+const maxPathLen = 4096
+func (m *BrowseManager) ListDirWithScope(ctx, t core.Target, s core.Secrets, path, scope string) (core.BrowseID, error)
+type DownloadOptions struct{ Overwrite bool }
+func (m *TransferManager) DownloadOpts(ctx, t, s, remotePath, localPath string, opts DownloadOptions, onProgress func(TransferProgress)) (core.TransferID, error)
+func (m *TransferManager) SetReplaceFileForTest(fn func(from, to string) error) // 测试注入
+```
+
+### G75–G78 回归修复清单（合并时核对）
+1. `postgres.RunQuery`：ReadOnly 目标强制会话只读（RunQuery 补偿路径，G45）。
+2. `postgres` 权限探测补 `rolreadonly`（只读角色→read-only，G45）。
+3. `export.writeCSV`：行短于列数→空字段（原越界 panic，G47）。
+4. `ssh.Manager.startWithID`：错误路径返回会话 ID（事件与返回 ID 一致，G66）。
+5. `ssh.classifySFTP`：connection lost→ErrAddress（G72）。
+6. `audit.RecordOnce`：双层去重（内存+磁盘扫描，重开不重复记账，G60）。
+
+### 事件所有者与桌面轮询接口（G74）
+| 事件 Kind | 所有者 | ID | 桌面轮询 |
+| --- | --- | --- | --- |
+| browse | BrowseManager | browse-… | Dispatcher 订阅，按 BrowseID+Generation 归属 |
+| sftp | TransferManager | xfers-… | 按 TransferID 归属进度与终态 |
+| ssh | Manager | ssh-… | 按 SSHID+Generation 归属输出与终态 |
+| run | exec.Service | run-… | 按 RunID 归属 |
+| http-request | httpsvc.Service | req-… | 按 RequestID 归属 |
+
+### 裁决请求（G80）
+| # | 事项 | 来源 | 最小建议 |
+| --- | --- | --- | --- |
+| 1 | embedded-postgres 测试依赖（v1.28.0，MIT，仅测试） | G75 | 保留：回环真库是 -tags live 的唯一可行来源；生产代码零引用 |
+| 2 | 审计唯一写入方汇总表 | G60/G73/G74 | 合并时按 INTEGRATION §5 的事件所有者表指定 |
+| 3 | SFTP 下载无覆盖确认时的 UI 交互 | G71 | failed/ErrState → UI 弹确认 → Overwrite=true 重发 |
+| 4 | Session.Generation 的 UI 丢弃策略 | G66/G38 | 旧代次输出与终态直接丢弃（INTEGRATION §5） |
+| 5 | apicfg v2 迁移的 UI 调用点 | G23/G53 | Open 后 PendingLegacySecrets → MigrateLegacySecrets（模板见 migrate_test.go） |
+| 6 | Win7 实机（DPAPI/桌面/真库） | G75/G79 | REL-01 清单，候选包本地留存 |
