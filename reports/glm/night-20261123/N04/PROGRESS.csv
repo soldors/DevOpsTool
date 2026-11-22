@@ -17,4 +17,13 @@ G156,PASS,0b33625,TestN04G156SFTPInputIsolation: drawer open on A, input target 
 G157,PASS,0b33625,TestN04G157SFTPCnEmptyRefreshFail: empty dir refresh entry, CN dir navigation (/日志目录), gen++ refresh
 G158,PARTIAL,0b33625,TestN04G158DownloadProgressClose: progress paint + close-drawer semantics verified with constructed state; START path needs native save-as dialog (not headless-automatable) - manual path pending
 G159,PASS,0b33625,TestN04G159CancelFailRecovery: canceled transfer restores download entry; late browse dropped by uiID+sftpGen guard (onLiveBrowseDone)
-G160,PASS,0b33625,shots ssh-sftp.png + keyboardprobe SSH 13 regions 0 blank; transfer states (pending/canceled) unit-painted
+G160,PASS,0b33625,shots ssh-sftp.png + keyboardprobe SSH 13 regions 0 blank; transfer states (pending/canceled) unit-paintedG161,PASS,4ff75a5,TestN04G161TraceThresholdCycle: threshold cycle 0/100/500/1000 filters 3/2/1/1 rows, search overlay
+G162,PASS,4ff75a5,TestN04G162TraceRowsMirrorHistory: non-SQL filtered, zero-value defaults paint, empty-history state
+G163,PASS,4ff75a5,TestN04G163AuditManyEntriesVisible: 80 old entries -> visible rows capped by capacity, no panic
+G164,PASS,4ff75a5,TestN04G164AssetsSearchEmptySelection: no-match empty state keeps selection, kind filter restores cards
+G165,PASS,4ff75a5,TestN04G165ConnDialogContract: real action set conn-{field,env,tls,readonly,save,test}, field get/set, kindKey/envKey mapping
+G166,PASS,(R26-30 sha),TestN04G166DPIAnchorsScale: 96/120/144 request row + toolbar rects scale, narrow no-overlap
+G167,PASS,(R26-30 sha),TestN04G167DarkThemePaintMatrix: 5 modules dark paint hits complete; dark keyboardprobe PASS
+G168,PASS,(R26-30 sha),go test ./... 16 ok; smoke/paintprobe PASS; x64/x86 OK; shared diffs: dark probe resolved at HEAD, conn/inv cases still Codex
+G169,PASS,(R26-30 sha),checks/G169-leftovers.md: N02 leftovers + N04 scope + machine-missing + minimal Codex wiring
+G170,PASS,(final sha),FINAL.md + INTEGRATION.md + PROGRESS.csv + 16 shots; N04-end tag
