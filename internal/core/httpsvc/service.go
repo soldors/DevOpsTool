@@ -59,11 +59,46 @@ type Service struct {
 
 // NewService 创建服务。
 func NewService(events *core.Dispatcher) *Service {
-	return &Service{
+	s := &Service{
 		events: events,
 		tasks:  make(map[string]*activeRequest),
 		client: &http.Client{},
 	}
+	s.client.CheckRedirect = redirectPolicy
+	return s
+}
+
+// outboundGuard 是按请求冻结的重定向防护配置（G26）。
+type outboundGuard struct {
+	originalURL *url.URL
+	hasAuth     bool // 携带认证凭据
+	hasBody     bool // 携带正文
+	hasQuery    bool // URL 含查询参数（可能携带已解析变量）
+}
+
+type redirectGuardKey struct{}
+
+// redirectPolicy 冻结重定向语义：
+//   - 携带认证、正文或查询参数的请求：一律不自动跟随，原样返回 3xx
+//     响应由调用方显式处理（防止认证头、正文与已解析变量跨目标泄露）；
+//   - 匿名请求允许重定向，但 HTTPS→HTTP 降级阻断并返回分类错误；
+//   - 最多跟随 5 跳。
+func redirectPolicy(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return core.NewError(core.ErrInvalid, "http.redirect", "重定向次数超过上限", nil)
+	}
+	guard, _ := req.Context().Value(redirectGuardKey{}).(*outboundGuard)
+	if guard == nil {
+		return http.ErrUseLastResponse
+	}
+	if guard.hasAuth || guard.hasBody || guard.hasQuery {
+		return http.ErrUseLastResponse // 显式流程：3xx 原样返回
+	}
+	if guard.originalURL != nil && guard.originalURL.Scheme == "https" && req.URL.Scheme != "https" {
+		return core.NewError(core.ErrTLS, "http.redirect",
+			"HTTPS 到非 HTTPS 的降级重定向被阻断", nil)
+	}
+	return nil
 }
 
 // Send 同步发送请求并返回响应；事件按 sending → 终态发布。
@@ -187,7 +222,8 @@ func timeoutOf(f apicfg.FrozenRequest) time.Duration {
 
 // execute 构建请求、发送并读取响应。
 func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int) (*Response, error) {
-	req, err := buildRequest(ctx, f, secrets)
+	guard := buildOutboundGuard(f)
+	req, err := buildRequest(context.WithValue(ctx, redirectGuardKey{}, guard), f, secrets)
 	if err != nil {
 		ce := err
 		s.publish(id, "failed", nil, ce)
@@ -245,6 +281,21 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	resp.CompletedAt = time.Now()
 	s.publish(id, "succeeded", resp, nil)
 	return resp, nil
+}
+
+// buildOutboundGuard 按冻结快照推导重定向防护配置。
+func buildOutboundGuard(f apicfg.FrozenRequest) *outboundGuard {
+	guard := &outboundGuard{hasBody: f.Body != ""}
+	if f.AuthStyle != "" && f.AuthStyle != apicfg.AuthNone {
+		guard.hasAuth = true
+	}
+	if u, err := url.Parse(f.URL); err == nil && u.RawQuery != "" {
+		guard.hasQuery = true
+		guard.originalURL = u
+	} else if err == nil {
+		guard.originalURL = u
+	}
+	return guard
 }
 
 // buildRequest 组装请求：冻结头 + 认证凭据（按风格覆盖）。
