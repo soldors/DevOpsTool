@@ -268,7 +268,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			cx += widths[i]
 		}
 		d.hits.add(lineR, act("row", "", abs), fmt.Sprintf("第 %d 行", abs+1))
-		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.Border)
+		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}
 	// 截断提示
 	if res.truncated {
@@ -453,7 +453,7 @@ func (d *nativeWindow) paintHistoryTable(dc uintptr, r wapi.RECT, rows []history
 			x += wbuf[j]
 		}
 		d.hits.add(lineR, act("histrow", "", i), "历史 "+row.title)
-		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.Border)
+		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}
 }
 
@@ -496,3 +496,4 @@ func minInt(a, b int) int {
 	}
 	return b
 }
+

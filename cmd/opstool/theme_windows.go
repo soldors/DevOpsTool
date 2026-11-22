@@ -66,6 +66,8 @@ type colorToken struct {
 	Pressed      uint32 // 按下
 	DisabledText uint32 // 禁用文字
 	DisabledBg   uint32 // 禁用底色
+	// SoftBorder 用于面板内部/表格行的轻分隔线，比 Border 更弱，营造参考图的浅层留白节奏。
+	SoftBorder uint32
 }
 
 // rgb 组装 0xRRGGBB 颜色值，与 GDI 绘制内部使用的 chrome* 常量保持同一格式
@@ -94,6 +96,7 @@ var lightTheme = colorToken{
 	Pressed:      rgb(0xDF, 0xE4, 0xF0),
 	DisabledText: rgb(0x9A, 0xA5, 0xB8),
 	DisabledBg:   rgb(0xEE, 0xF1, 0xF6),
+	SoftBorder:   rgb(0xE6, 0xEA, 0xF2),
 }
 
 var darkTheme = colorToken{
@@ -118,6 +121,7 @@ var darkTheme = colorToken{
 	Pressed:      rgb(0x2A, 0x35, 0x4A),
 	DisabledText: rgb(0x5A, 0x66, 0x7C),
 	DisabledBg:   rgb(0x1B, 0x21, 0x2F),
+	SoftBorder:   rgb(0x22, 0x2B, 0x3B),
 }
 
 // fontSpec 描述一个文本级别的字号 / 行高 / 字重。
