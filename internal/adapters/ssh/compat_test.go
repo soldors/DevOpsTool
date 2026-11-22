@@ -104,12 +104,12 @@ func TestErrorMessagesScrubbedOfCombo(t *testing.T) {
 			t.Fatalf("错误信息含敏感串 %q: %s", banned, err.Error())
 		}
 	}
-	// 缺失用户名：不回显调用输入。
-	_, err = c.Ping(context.Background(), tgt, core.Secrets{"username": "leaked-user-63", "password": "p"})
+	// 缺失用户名：invalid 且不回显任何调用输入。
+	_, err = c.Ping(context.Background(), tgt, core.Secrets{"password": "leaked-pass-63"})
 	if !core.IsKind(err, core.ErrInvalid) {
 		t.Fatalf("缺失用户名应 invalid: %v", err)
 	}
-	if strings.Contains(err.Error(), "leaked-user-63") {
-		t.Fatal("错误信息回显用户名")
+	if strings.Contains(err.Error(), "leaked-pass-63") {
+		t.Fatal("错误信息回显调用输入")
 	}
 }
