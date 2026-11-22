@@ -9,18 +9,19 @@ package main
 // 逻辑像素（96 DPI）常量。绘制时统一经 px() 换算为物理像素。
 const (
 	// 布局阈值
-	topBarHeight     = 46 // 顶栏高（较 52 降低，贴近紧凑顶栏观感）
-	sessionBarHeight = 40 // 查询会话栏高
+	topBarHeight     = 46 // 顶栏高
+	sessionBarHeight = 40 // 查询会话栏高（含 db-chip + 执行）
 	statusBarHeight  = 28 // 底部状态栏高
-	targetBarMinH    = 64 // 目标条高度（双行：标题 20/26 + 间距 4 + 目标 12/18，上下各 8）
-	toolbarHeight    = 48 // 执行工具栏基准高
+	targetBarMinH    = 0  // v5 合并入会话条，不再单独目标条
+	toolbarHeight    = 48 // 共享工具带基准高（其他模块沿用；不改动以保持公共契约）
+	sqlToolStripHeight = 32 // SQL 矮工具行（v5 精简；仅 SQL 使用）
 	splitterSize     = 6  // 分栏拖动条厚
 	editorMinHeight  = 140
 	resultsMinHeight = 150
 	resultsDefaultH  = 350
 	resultsShortH    = 295
 	detailsWidth     = 320 // 执行详情抽屉宽
-	sidebarDefault   = 244
+	sidebarDefault   = 268 // v5 常规侧栏（参考图 268）
 	sidebarCompact   = 208
 	buttonHeight     = 32
 	iconButtonHeight = 28

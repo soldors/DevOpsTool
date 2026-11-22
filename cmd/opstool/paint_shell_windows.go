@@ -48,10 +48,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		if w >= px(27) {
 			drawModuleGlyph(dc, p, box(r.Left+px(6), r.Top+(navH-px(18))/2, px(18), px(18)), m, txtColor)
 		}
-		label := m.label()
-		if w-px(34) < textWidth(dc, p.table, label) {
-			label = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}[m]
-		}
+		label := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}[m]
 		if w >= px(48) {
 			p.textLeft(dc, box(r.Left+px(30), r.Top, w-px(34), navH), p.table, txtColor, label)
 		}
@@ -123,19 +120,19 @@ func centeredSquare(r wapi.RECT, edge int32) wapi.RECT {
 func moduleNavWidth(m module) int32 {
 	switch m {
 	case moduleSQL:
-		return 124
+		return 78
 	case moduleAPI:
-		return 104
+		return 74
 	case moduleSSH:
-		return 108
+		return 74
 	case moduleTrace:
-		return 104
+		return 78
 	case moduleAudit:
-		return 104
+		return 78
 	case moduleAssets:
-		return 88
+		return 74
 	}
-	return 100
+	return 76
 }
 
 func (d *nativeWindow) hoverIn(r wapi.RECT) bool {
@@ -144,7 +141,7 @@ func (d *nativeWindow) hoverIn(r wapi.RECT) bool {
 	return hover.active && inside(r, hover.x, hover.y)
 }
 
-// paintStatusBar 绘制底部 28 逻辑像素状态栏。
+// paintStatusBar 绘制底部状态栏：只显示有来源的当前工作状态与必要错误。
 func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	bar := l.statusBar
@@ -153,39 +150,40 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	mid := (bar.Top + bar.Bottom) / 2
 	x := bar.Left + px(14)
 
-	// 连接 / 目标
-	connText := "无活动脚本"
+	// 连接 / 目标（仅 SQL 有真实连接；其他模块不臆造在线状态）。
+	connText := ""
 	if d.app.module == moduleSQL {
 		if s := d.app.currentSession(); s != nil {
 			if a := d.app.assetFor(s.assetID); a != nil {
 				connText = a.name
 				p.dot(dc, x+px(3), mid, px(3), c.Success)
+			} else {
+				connText = "未绑定连接"
+				p.dot(dc, x+px(3), mid, px(3), c.Muted)
 			}
+		} else {
+			connText = "无活动脚本"
+			p.dot(dc, x+px(3), mid, px(3), c.Muted)
 		}
-	} else {
-		connText = map[module]string{moduleAPI: "测试环境", moduleSSH: "worker-staging-01", moduleAudit: "本地审计", moduleTrace: "本地查询记录", moduleAssets: "本地资产"}[d.app.module]
-		p.dot(dc, x+px(3), mid, px(3), c.Muted)
 	}
-	txt := box(x+px(12), bar.Top, px(240), bar.Bottom-bar.Top)
-	p.textLeft(dc, txt, p.status, c.Muted, connText)
-	x = txt.Right + px(20)
+	if connText != "" {
+		txt := box(x+px(12), bar.Top, px(240), bar.Bottom-bar.Top)
+		p.textLeft(dc, txt, p.status, c.Muted, connText)
+		x = txt.Right + px(20)
+	}
 
-	// 任务状态
-	taskText := "空闲"
+	// 任务/错误：SQL 用真实任务状态；其余显示 statusMsg（仅在有错误时）。
 	if d.app.module == moduleSQL {
+		taskText := "空闲"
 		if s := d.app.currentSession(); s != nil {
 			taskText = statusBarTask(s.status)
 		}
+		p.textLeft(dc, box(x, bar.Top, px(220), bar.Bottom-bar.Top), p.status, c.Muted, taskText)
+		x += px(220)
 	}
-	p.textLeft(dc, box(x, bar.Top, px(200), bar.Bottom-bar.Top), p.status, c.Muted, taskText)
 	if d.app.statusMsg != "" && d.started.IsZero() {
-		p.textLeft(dc, box(x+px(120), bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
+		p.textLeft(dc, box(x, bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
 	}
-
-	// 右侧：渲染模式 + 编码
-	right := bar.Right - px(14)
-	p.textRight(dc, box(right-px(60), bar.Top, px(60), bar.Bottom-bar.Top), p.status, c.Muted, "UTF-8")
-	p.textRight(dc, box(right-px(60)-px(150), bar.Top, px(150), bar.Bottom-bar.Top), p.status, c.Muted, "GDI 预览")
 }
 
 func statusBarTask(s status) string {

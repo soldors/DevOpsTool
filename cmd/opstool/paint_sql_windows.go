@@ -210,20 +210,51 @@ func drawChevronIcon(dc uintptr, p nativePainter, r wapi.RECT, down bool, color 
 	})
 }
 
-// ---------- 会话标签栏（D05） ----------
+// ---------- 会话标签栏（合并执行目标 / db-chip / 执行） ----------
 
 func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	r := l.sessionBar
 	p.fillRect(dc, r, c.Rail)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
+
+	s := d.app.currentSession()
+	var a *asset
+	prod := false
+	if s != nil {
+		a = d.app.assetFor(s.assetID)
+		prod = a != nil && a.env == envProd
+	}
+	var st status = statusIdle
+	if s != nil {
+		st = s.status
+	}
+	running := st == statusRunning || st == statusConnecting || st == statusCanceling
+
+	// 右侧：执行按钮 + db-chip（连接 · 环境）。先定右区，标签占用剩余。
+	runW := px(76)
+	runR := box(r.Right-px(12)-runW, r.Top+px(6), runW, r.Bottom-r.Top-px(12))
+	chipRight := runR.Left - px(10)
+	chipLabel := "未绑定"
+	if a != nil {
+		chipLabel = a.env.label() + " · " + a.name
+	}
+	chipW := min(px(200), textWidth(dc, p.table, chipLabel)+px(30))
+	chipR := box(chipRight-chipW, r.Top+px(10), chipW, r.Bottom-r.Top-px(20))
+
 	x := r.Left + px(10)
 	tabH := r.Bottom - r.Top - px(8)
-	for i, s := range d.app.sessions {
-		nameW, _ := textSize(dc, p.body, s.name)
+	for i, sess := range d.app.sessions {
+		nameW, _ := textSize(dc, p.body, sess.name)
 		w := nameW + px(52)
-		if w < px(120) {
-			w = px(120)
+		if w < px(110) {
+			w = px(110)
+		}
+		if x+w > chipR.Left-px(8) { // 右侧控件优先，剩余空间不够就不再画超出标签
+			w = chipR.Left - px(8) - x
+			if w < px(70) {
+				break
+			}
 		}
 		tab := box(x, r.Top+px(6), w, tabH)
 		active := i == d.app.active
@@ -238,103 +269,77 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 			tc = c.Text
 		}
 		drawFileGlyph(dc, p, box(tab.Left+px(10), tab.Top+(tabH-px(14))/2, px(14), px(14)), tc)
-		p.textLeft(dc, box(tab.Left+px(30), tab.Top, w-px(52), tabH), p.body, tc, s.name)
-		// 关闭按钮
+		p.textLeft(dc, box(tab.Left+px(30), tab.Top, w-px(52), tabH), p.body, tc, sess.name)
 		closeR := box(tab.Right-px(26), tab.Top+(tabH-px(18))/2, px(18), px(18))
 		if d.hoverIn(closeR) {
 			p.roundRect(dc, closeR, px(4), c.Pressed)
 		}
 		drawCaptionIcon(dc, p, centeredSquare(closeR, px(12)), "close", c.Muted, false)
-		d.hits.add(tab, act("tab", "", i), s.name)
-		d.hits.add(closeR, act("tab-close", "", i), "关闭 "+s.name)
+		d.hits.add(tab, act("tab", "", i), sess.name)
+		d.hits.add(closeR, act("tab-close", "", i), "关闭 "+sess.name)
 		x = tab.Right + px(4)
 	}
 	// 新建标签 +
-	newR := box(x, r.Top+px(6), px(30), tabH)
-	if d.hoverIn(newR) {
-		p.roundRect(dc, newR, px(radiusControl), c.Hover)
+	if x+px(30) <= chipR.Left-px(8) {
+		newR := box(x, r.Top+px(6), px(30), tabH)
+		if d.hoverIn(newR) {
+			p.roundRect(dc, newR, px(radiusControl), c.Hover)
+		}
+		drawPlusGlyph(dc, p, centeredSquare(newR, px(16)), c.Muted)
+		d.hits.addFocus(newR, act("tab-new", "", 0), "新建查询脚本")
 	}
-	drawPlusGlyph(dc, p, centeredSquare(newR, px(16)), c.Muted)
-	d.hits.addFocus(newR, act("tab-new", "", 0), "新建查询脚本")
+
+	// db-chip：连接 · 环境（生产时琥珀色文字，绑定用文字表达，不画“在线”圆点）。
+	if d.hoverIn(chipR) {
+		p.roundRect(dc, chipR, px(radiusControl), c.Raised)
+	}
+	p.roundFrame(dc, chipR, px(radiusControl), c.Border, 1)
+	// 生产/测试 小方点 + 文字
+	dotColor := c.Success
+	if prod {
+		dotColor = c.Warning
+	}
+	p.dot(dc, chipR.Left+px(11), (chipR.Top+chipR.Bottom)/2, px(3), dotColor)
+	chipTextColor := c.Text
+	if prod {
+		chipTextColor = c.Warning
+	}
+	p.textLeft(dc, box(chipR.Left+px(20), chipR.Top, chipR.Right-chipR.Left-px(26), chipR.Bottom-chipR.Top), p.table, chipTextColor, chipLabel)
+
+	// 执行按钮（主）
+	runLabel := "执行"
+	if st == statusRunning || st == statusConnecting {
+		runLabel = "运行中…"
+	}
+	runDisabled := s == nil || d.app.runningSession != -1
+	runBg := c.Primary
+	if runDisabled {
+		runBg = c.DisabledBg
+	}
+	p.roundRect(dc, runR, px(radiusControl), runBg)
+	drawPlayGlyph(dc, p, box(runR.Left+px(10), runR.Top+(runR.Bottom-runR.Top-px(12))/2, px(12), px(12)), cond(runDisabled, c.DisabledText, c.PrimaryText))
+	tc := cond(runDisabled, c.DisabledText, c.PrimaryText)
+	p.textLeft(dc, box(runR.Left+px(28), runR.Top, runR.Right-runR.Left-px(34), runR.Bottom-runR.Top), p.bodyStrong, tc, runLabel)
+	if !runDisabled {
+		d.hits.addFocus(runR, act("run", "", 0), "执行查询")
+	}
+	_ = running
 }
 
 func drawFileGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	iconFile(dc, p, r, color)
 }
 
-// ---------- 执行目标条（D07） ----------
+// ---------- 执行目标条（v5 合并入会话条，保留空实现以兼容调用） ----------
 
-func (d *nativeWindow) paintTargetBar(dc uintptr, l layout) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	r := l.targetBar
-	s := d.app.currentSession()
-	prod := false
-	var a *asset
-	if s != nil {
-		a = d.app.assetFor(s.assetID)
-		prod = a != nil && a.env == envProd
-	}
-	p.fillRect(dc, r, c.Panel)
-	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
-	if prod {
-		// 生产侧线：琥珀色竖线
-		p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, c.Warning)
-	}
-
-	// 双行布局（96DPI 逻辑）：标题 20/26 从 top+8；间距 4；第二行 12/18 从 top+38；上下各 8，高 64。
-	titleL := r.Left + px(16)
-	titleY := r.Top + px(8)
-	row2Y := r.Top + px(38)
-
-	// 先在最右侧分配环境/权限徽标（title 行），再给标题剩余宽度。
-	bx := r.Right - px(16)
-	drawBadge := func(label string, fg, bg uint32) {
-		w, _ := textSize(dc, p.table, label)
-		bw := w + px(18)
-		br := box(bx-bw, r.Top+px(9), bw, px(22))
-		p.roundRect(dc, br, px(11), bg)
-		p.textCenter(dc, br, p.table, fg, label)
-		bx = br.Left - px(8)
-	}
-	if a != nil {
-		if a.readOnly {
-			drawBadge("只读连接", c.Success, c.SuccessBg)
-		}
-		if a.env == envProd {
-			drawBadge("生产环境", c.Warning, c.WarningBg)
-		} else {
-			drawBadge("测试环境", c.Accent, c.Selected)
-		}
-	}
-	// 标题：占满剩余宽度（到徽标左侧 px(12)），超长省略。
-	title := "无活动脚本"
-	if s != nil {
-		title = strings.TrimSuffix(s.name, ".sql")
-	}
-	titleW := bx - px(12) - titleL
-	if titleW < px(80) {
-		titleW = px(80)
-	}
-	p.textLeft(dc, box(titleL, titleY, titleW, px(26)), p.pageTitle, c.Text, title)
-
-	// 第二行：执行目标（实例 / 库 · 驱动），12/18。
-	if a != nil {
-		drawDBGlyph(dc, p, box(titleL+px(2), row2Y+px(2), px(12), px(12)), c.Muted)
-		tx := titleL + px(22)
-		p.textLeft(dc, box(tx, row2Y, px(56), px(18)), p.tableHead, c.Muted, "执行目标")
-		tx += px(62)
-		p.textLeft(dc, box(tx, row2Y, px(140), px(18)), p.code, c.Text, a.name)
-		tx += px(8) + textWidth(dc, p.code, a.name)
-		p.textLeft(dc, box(tx, row2Y, r.Right-tx-px(16), px(18)), p.table, c.Muted, " / "+a.db+"  ·  "+a.driver)
-	}
-}
+func (d *nativeWindow) paintTargetBar(dc uintptr, l layout) {}
 
 func textWidth(dc uintptr, font uintptr, s string) int32 {
 	w, _ := textSize(dc, font, s)
 	return w
 }
 
-// ---------- 操作工具栏（D07） ----------
+// ---------- 矮工具带（停止 / 连接 / 光标） ----------
 
 func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
@@ -348,71 +353,40 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	}
 	running := st == statusRunning || st == statusConnecting || st == statusCanceling
 
-	x := r.Left + px(16)
-	btnY := r.Top + (r.Bottom-r.Top-px(buttonHeight))/2
+	btnH := r.Bottom - r.Top - px(8)
+	btnY := r.Top + px(4)
+	x := r.Left + px(12)
 
-	// 运行按钮（主）
-	runLabel := "运行查询"
-	if st == statusRunning || st == statusConnecting {
-		runLabel = "运行中…"
-	}
-	runR := box(x, btnY, px(112), px(buttonHeight))
-	runDisabled := s == nil || d.app.runningSession != -1
-	runBg := c.Primary
-	if runDisabled {
-		runBg = c.DisabledBg
-	}
-	p.roundRect(dc, runR, px(radiusControl), runBg)
-	drawPlayGlyph(dc, p, box(runR.Left+px(12), runR.Top+px(9), px(14), px(14)), cond(runDisabled, c.DisabledText, c.PrimaryText))
-	tc := c.PrimaryText
-	if runDisabled {
-		tc = c.DisabledText
-	}
-	p.textLeft(dc, box(runR.Left+px(32), runR.Top, runR.Right-runR.Left-px(40), runR.Bottom-runR.Top), p.bodyStrong, tc, runLabel)
-	if !runDisabled {
-		d.hits.addFocus(runR, act("run", "", 0), "运行查询")
-	}
-	x = runR.Right + px(8)
-
-	// 停止按钮
+	// 停止（紧凑主操作保留；运行在会话条）。
 	stopLabel := "停止"
 	stopEnabled := st == statusRunning || st == statusConnecting
 	if st == statusCanceling {
 		stopLabel = "正在取消…"
 		stopEnabled = false
 	}
-	stopR := box(x, btnY, px(76), px(buttonHeight))
+	stopW := textWidth(dc, p.table, stopLabel) + px(40)
+	stopR := box(x, btnY, stopW, btnH)
 	drawSecondaryButton(dc, p, c, stopR, stopLabel, stopEnabled, d.hoverIn(stopR))
-	drawStopGlyph(dc, p, box(stopR.Left+px(10), stopR.Top+px(9), px(13), px(13)), cond(!stopEnabled, c.DisabledText, c.Danger))
+	drawStopGlyph(dc, p, box(stopR.Left+px(10), stopR.Top+(btnH-px(12))/2, px(12), px(12)), cond(!stopEnabled, c.DisabledText, c.Danger))
 	if stopEnabled {
 		d.hits.addFocus(stopR, act("stop", "", 0), "停止")
 	}
 	x = stopR.Right + px(12)
 
-	// 分隔
-	p.vLine(dc, x, r.Top+px(12), (r.Bottom-r.Top)-px(24), c.Border)
-	x += px(12)
-
-	// 格式化（紧凑时收纳到更多）
-	if !l.compact {
-		fmtR := box(x, btnY, px(84), px(buttonHeight))
-		drawSecondaryButton(dc, p, c, fmtR, "格式化", true, d.hoverIn(fmtR))
-		d.hits.addFocus(fmtR, act("format", "", 0), "格式化")
-		x = fmtR.Right + px(8)
-	} else {
-		moreR := box(x, btnY, px(72), px(buttonHeight))
-		drawSecondaryButton(dc, p, c, moreR, "更多", true, d.hoverIn(moreR))
-		drawChevron(dc, p, moreR.Right-px(16), (moreR.Top+moreR.Bottom)/2, px(4), true, c.Muted)
-		d.hits.addFocus(moreR, act("format", "", 0), "更多")
-		x = moreR.Right + px(8)
-	}
-
-	// 右侧：连接选择器
-	selW := px(210)
-	selR := box(r.Right-px(16)-selW, btnY, selW, px(buttonHeight))
-	p.textRight(dc, box(selR.Left-px(40), r.Top, px(36), r.Bottom-r.Top), p.table, c.Muted, "连接")
+	// 连接选择器（运行期间锁定）。
+	p.textLeft(dc, box(x, r.Top, px(34), r.Bottom-r.Top), p.table, c.Muted, "连接")
+	x += px(38)
+	selW := min(px(200), (r.Right-r.Left)/3)
+	selR := box(x, btnY, selW, btnH)
 	drawSelect(dc, p, c, selR, connectionLabel(d.app), running, d.hoverIn(selR))
 	d.hits.addFocus(selR, act("conn", "", 0), "查询连接")
+
+	// 右侧：光标位置（唯一一处）。编码不再常驻（编码在编辑器内 Superseded，见原值）。
+	ln, col := 1, 1
+	if pane, ok := d.panes[d.sessionID()]; ok {
+		ln, col = pane.CaretLineCol()
+	}
+	p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(12), r.Bottom-r.Top), p.status, c.Muted, fmt.Sprintf("第 %d 行, 第 %d 列", ln, col))
 }
 
 func connectionLabel(a *appState) string {
@@ -474,24 +448,13 @@ func drawStopGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	iconStop(dc, p, r, color)
 }
 
-// ---------- 编辑器外框（Scintilla 覆盖正文） ----------
+// ---------- 编辑器外框（Scintilla 覆盖正文；v5 取消重复标题行） ----------
 
 func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	p, c := d.painter, d.painter.col()
 	r := l.editor
-	// 编辑区标签栏
 	p.fillRect(dc, r, c.Canvas)
-	labelH := px(30)
-	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, labelH), c.Raised)
-	p.hLine(dc, r.Left, r.Top+labelH-1, r.Right-r.Left, c.Border)
-	drawFileGlyph(dc, p, box(r.Left+px(12), r.Top+px(8), px(14), px(14)), c.Muted)
-	p.textLeft(dc, box(r.Left+px(32), r.Top, px(120), labelH), p.tableHead, c.Muted, "SQL 编辑器")
-	ln, col := 1, 1
-	if pane, ok := d.panes[d.sessionID()]; ok {
-		ln, col = pane.CaretLineCol()
-	}
-	p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(14), labelH), p.status, c.Muted, fmt.Sprintf("UTF-8  ·  Ln %d, Col %d", ln, col))
-	// 外框
+	// 仅保留外框；标题、编码、光标已合并到会话条/工具带。
 	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
 }
 
@@ -538,6 +501,12 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	}
 	// 导出按钮（结果集有数据时可用）
 	exportR := box(r.Right-px(112), r.Top+px(4), px(100), px(28))
+	// 摘要（合并到面板头：N 行 · XX ms，仅结果集标签且成功时）。
+	if s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0 {
+		sum := fmt.Sprintf("%d 行 · %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds())
+		sumW := textWidth(dc, p.table, sum)
+		p.textRight(dc, box(exportR.Left-px(12)-sumW, r.Top, sumW, tabH), p.table, c.Muted, sum)
+	}
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
 	if d.liveExport != "" {

@@ -497,9 +497,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.runCurrent()
 	case "stop":
 		d.stopCurrent()
-	case "format":
-		d.setToast("格式化（模拟）")
-		d.invalidate()
 	case "conn":
 		d.cycleConnection()
 	case "inspector":
