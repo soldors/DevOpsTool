@@ -18,6 +18,7 @@ import (
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
 	"opstool/internal/core"
+	"opstool/internal/core/credentials"
 	"opstool/internal/editor"
 )
 
@@ -64,6 +65,7 @@ type nativeWindow struct {
 	startSize    string
 	autorunMode  string
 	ime          imeState // D52 IME 组合态
+	authProv     authProvider // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
 
 	// 交互状态
 	focusIndex       int
@@ -117,7 +119,16 @@ func runNative(opts startOptions) error {
 			return err
 		}
 		defer d.live.close()
+		// D57：-live 下认证凭据提供者接 credentials.Store；随后把引用灌入 API 视图。
+		if d.live != nil && d.live.creds != nil {
+			d.authProv = d.live.creds
+		}
 	}
+	if d.authProv == nil {
+		// Demo：内存 mock，零联网，可复位。
+		d.authProv = newMockAuthProvider()
+	}
+	d.refreshAuthRefs()
 	gDPI = d.dpi
 	if opts.theme == "dark" {
 		d.app.theme = newTheme(true)
@@ -156,6 +167,16 @@ func runNative(opts startOptions) error {
 	}
 	if opts.apiPreset != "" {
 		d.presetAPIResponse(opts.apiPreset)
+	}
+	if opts.apiAuth != "" {
+		// D57 回归：预置一条已存凭据引用，打开认证弹窗用于截图。
+		if mp, ok := d.authProv.(*mockAuthProvider); ok {
+			_ = mp.Put("cred://api/orders-token", credentials.KindAPIKey, map[string]string{"apiKey": "demo-secret"})
+		}
+		d.app.api.authStyle = opts.apiAuth
+		d.openAuthModal()
+		// 预填一条已存引用名，便于展示“已引用”态。
+		d.app.api.authDraftRef = "cred://api/orders-token"
 	}
 	if opts.sshState != "" {
 		d.presetSSHState(opts.sshState)

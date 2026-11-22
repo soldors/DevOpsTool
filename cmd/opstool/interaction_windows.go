@@ -186,6 +186,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		d.invalidate()
 		return true
 	case vkEscape:
+		// D57：认证弹窗优先响应 Esc（取消，不改绑定）。
+		if d.app.module == moduleAPI && d.app.api.authModal {
+			d.cancelAuthModal()
+			return true
+		}
 		// D53：内联模态优先响应 Esc（取消主机指纹确认/关闭变更阻断），焦点回到发起处。
 		if d.app.ssh.prompt.open {
 			d.rejectHostKey()
@@ -248,6 +253,11 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 	if text == "" {
 		return false
 	}
+	// D57：认证弹窗打开时，文本输入落到遮蔽草稿字段。
+	if d.app.module == moduleAPI && d.app.api.authModal {
+		d.appendAuthDraft(text)
+		return true
+	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
 		case "filter":
@@ -295,6 +305,11 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 
 // applyBackspaceToFocus 删除当前聚焦文本框末尾一个字符（D52 起与 IME 共用）。
 func (d *nativeWindow) applyBackspaceToFocus() bool {
+	// D57：认证弹窗打开时，退格作用于遮蔽草稿字段。
+	if d.app.module == moduleAPI && d.app.api.authModal {
+		d.backspaceAuthDraft()
+		return true
+	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
 		case "filter":
@@ -372,6 +387,17 @@ func (d *nativeWindow) moveFocus(back bool) {
 // modalFocusScope 返回当前内联模态的焦点索引子集；无内联模态时 ok=false。
 // 目前覆盖主机指纹确认对话框（D41/D53）。模态区域以 action.kind 前缀 hostkey- 标识。
 func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
+	if d.app.module == moduleAPI && d.app.api.authModal {
+		n := d.hits.focusCount()
+		for i := 0; i < n; i++ {
+			if r, ok2 := d.hits.focusRect(i); ok2 {
+				if strings.HasPrefix(r.action.kind, "api-auth") {
+					scope = append(scope, i)
+				}
+			}
+		}
+		return scope, true
+	}
 	if !d.app.ssh.prompt.open {
 		return nil, false
 	}
@@ -556,7 +582,23 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-env":
 		d.cycleAPIEnv()
 	case "api-auth":
+		// D57：点击认证徽标打开认证设置弹窗（方式/引用/遮蔽录入）。
+		d.openAuthModal()
+	case "api-auth-style":
 		d.cycleAPIAuth()
+		d.refreshAuthRefs()
+		d.invalidate()
+	case "api-auth-save":
+		d.commitAuthDraft()
+	case "api-auth-cancel":
+		d.cancelAuthModal()
+	case "api-auth-field":
+		d.app.api.authField = a.n
+		d.invalidate()
+	case "api-auth-pick":
+		d.app.api.authDraftRef = a.a
+		d.app.api.authErr = ""
+		d.invalidate()
 	case "api-coll":
 		api := &d.app.api
 		if a.n < 0 || a.n >= len(api.collections) || a.n == api.activeColl {

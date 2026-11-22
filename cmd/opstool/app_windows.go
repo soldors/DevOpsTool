@@ -423,6 +423,21 @@ type apiState struct {
 	respTab    int    // 0 正文 1 响应头
 	authStyle  string // none/bearer/basic/apikey
 	credRef    string
+
+	// D57–D58：认证凭据引用与遮蔽录入
+	authModal    bool           // 认证设置弹窗是否打开
+	authRefs     []authRefInfo  // 可供选择的凭据引用元数据（不含秘密）
+	authDraftRef string         // 录入中拟使用的引用
+	authDraftKey string         // 录入中的秘密（遮蔽显示，不读回控件）
+	authField    int            // 0 引用名/1 秘密值
+	authErr      string         // 上次录入失败原因（保留可恢复草稿）
+}
+
+// authRefInfo 是一条凭据引用的可展示元数据。
+type authRefInfo struct {
+	ref       string
+	kind      string
+	updatedAt string
 }
 
 type apiCollection struct {

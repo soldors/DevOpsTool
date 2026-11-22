@@ -1,0 +1,358 @@
+package main
+
+// D57–D58 · 受保护 API 认证：认证方式、凭据引用选择与受遮蔽录入。
+//
+// 设计（桌面窄接口，不依赖 GLM 私有实现）：
+//   - authProvider 抽象凭据服务（List/Put/Resolve）；-live 下接 credentials.Store，
+//     Demo 下用内存 mock，便于零联网验证界面状态。
+//   - 认证方式 none/bearer/basic/apikey；受保护方式需绑定凭据引用。
+//   - 录入秘密用遮蔽字段（authDraftKey 不读回控件、不进入绘制明文）。
+//   - 录入/替换失败时保留草稿与上一次有效 credRef（不改变既有绑定）。
+//   - 五种状态可区分：无认证 / 未配置 / 已引用 / 失效 / 取消。
+//
+// 测试：go test ./cmd/opstool/ -run 'TestD57|TestD58'
+
+import (
+	"context"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core"
+	"opstool/internal/core/credentials"
+)
+
+// authProvider 是认证凭据服务的最小窄接口。
+type authProvider interface {
+	List() []credentials.Entry
+	Put(ref core.CredentialRef, kind credentials.Kind, fields map[string]string) error
+	Resolve(ctx context.Context, ref core.CredentialRef) (core.Secrets, error)
+}
+
+// credentials.Store 满足 authProvider。
+var _ authProvider = (*credentials.Store)(nil)
+
+// mockAuthProvider 是 Demo 下的内存凭据服务（零联网）。
+type mockAuthProvider struct {
+	entries map[core.CredentialRef]credentials.Entry
+	secrets map[core.CredentialRef]map[string]string
+	failPut bool // 注入 Put 失败以验证草稿恢复
+}
+
+func newMockAuthProvider() *mockAuthProvider {
+	return &mockAuthProvider{
+		entries: map[core.CredentialRef]credentials.Entry{},
+		secrets: map[core.CredentialRef]map[string]string{},
+	}
+}
+
+func (m *mockAuthProvider) List() []credentials.Entry {
+	out := make([]credentials.Entry, 0, len(m.entries))
+	for _, e := range m.entries {
+		out = append(out, e)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Ref < out[j].Ref })
+	return out
+}
+
+func (m *mockAuthProvider) Put(ref core.CredentialRef, kind credentials.Kind, fields map[string]string) error {
+	if m.failPut {
+		return core.NewError(core.ErrStorage, "mock.put", "模拟存储失败", nil)
+	}
+	if strings.TrimSpace(string(ref)) == "" {
+		return core.NewError(core.ErrInvalid, "mock.put", "凭据引用不能为空", nil)
+	}
+	m.entries[ref] = credentials.Entry{Ref: ref, Kind: kind, UpdatedAt: time.Now().UTC()}
+	cp := map[string]string{}
+	for k, v := range fields {
+		cp[k] = v
+	}
+	m.secrets[ref] = cp
+	return nil
+}
+
+func (m *mockAuthProvider) Resolve(ctx context.Context, ref core.CredentialRef) (core.Secrets, error) {
+	if s, ok := m.secrets[ref]; ok {
+		out := core.Secrets{}
+		for k, v := range s {
+			out[k] = v
+		}
+		return out, nil
+	}
+	return nil, core.NewError(core.ErrNotFound, "mock.resolve", "凭据引用不存在", nil)
+}
+
+// isProtectedAuthStyle 判断认证方式是否需要凭据。
+func isProtectedAuthStyle(style string) bool {
+	switch style {
+	case "bearer", "basic", "apikey":
+		return true
+	}
+	return false
+}
+
+// authKindForStyle 按认证方式给出凭据种类。
+func authKindForStyle(style string) credentials.Kind {
+	switch style {
+	case "basic":
+		return credentials.KindUserPass
+	case "apikey", "bearer":
+		return credentials.KindAPIKey
+	}
+	return credentials.KindAPIKey
+}
+
+// authStateKind 返回认证配置状态：none/unconfigured/referenced/invalid。
+func authStateKind(a *apiState) string {
+	if !isProtectedAuthStyle(a.authStyle) {
+		return "none"
+	}
+	if strings.TrimSpace(a.credRef) == "" {
+		return "unconfigured"
+	}
+	for _, r := range a.authRefs {
+		if r.ref == a.credRef {
+			return "referenced"
+		}
+	}
+	return "invalid"
+}
+
+// authStateLabel 返回状态中文标签。
+func authStateLabel(a *apiState) string {
+	switch authStateKind(a) {
+	case "none":
+		return "无认证"
+	case "unconfigured":
+		return "受保护 · 未配置凭据"
+	case "referenced":
+		return "受保护 · 已引用凭据"
+	case "invalid":
+		return "受保护 · 引用已失效"
+	}
+	return "未知"
+}
+
+// refreshAuthRefs 从提供者刷新可选择的凭据引用元数据（不含秘密）。
+func (d *nativeWindow) refreshAuthRefs() {
+	a := &d.app.api
+	a.authRefs = a.authRefs[:0]
+	if d.authProv == nil {
+		return
+	}
+	for _, e := range d.authProv.List() {
+		a.authRefs = append(a.authRefs, authRefInfo{
+			ref: string(e.Ref), kind: string(e.Kind),
+			updatedAt: e.UpdatedAt.Format("2006-01-02 15:04"),
+		})
+	}
+}
+
+// openAuthModal 打开认证设置弹窗，预填当前引用与认证方式。
+func (d *nativeWindow) openAuthModal() {
+	a := &d.app.api
+	a.authModal = true
+	a.authErr = ""
+	a.authDraftRef = a.credRef
+	a.authDraftKey = ""
+	a.authField = 0
+	d.refreshAuthRefs()
+	d.invalidate()
+}
+
+// cancelAuthModal 取消录入：不改动既有绑定。
+func (d *nativeWindow) cancelAuthModal() {
+	a := &d.app.api
+	a.authModal = false
+	a.authDraftKey = ""
+	a.authErr = ""
+	d.invalidate()
+}
+
+// commitAuthDraft 保存凭据并绑定引用。失败时保留草稿与旧的 credRef（D58）。
+// 成功时刷新引用列表并设置 credRef；返回是否成功。
+func (d *nativeWindow) commitAuthDraft() bool {
+	a := &d.app.api
+	ref := strings.TrimSpace(a.authDraftRef)
+	if ref == "" {
+		a.authErr = "凭据引用不能为空"
+		d.invalidate()
+		return false
+	}
+	if strings.TrimSpace(a.authDraftKey) == "" {
+		a.authErr = "秘密值不能为空"
+		d.invalidate()
+		return false
+	}
+	prevRef := a.credRef
+	if d.authProv == nil {
+		a.authErr = "未启用凭据服务（-live）"
+		d.invalidate()
+		return false
+	}
+	kind := authKindForStyle(a.authStyle)
+	fields := map[string]string{}
+	if kind == credentials.KindUserPass {
+		// basic：用户名为引用名，秘密为密码（演示约定）。
+		fields["username"] = ref
+		fields["password"] = a.authDraftKey
+	} else {
+		fields["apiKey"] = a.authDraftKey
+	}
+	if err := d.authProv.Put(core.CredentialRef(ref), kind, fields); err != nil {
+		// 失败：保留草稿与旧引用，不改变既有绑定。
+		a.credRef = prevRef
+		a.authErr = "保存失败：" + scrubAuthErr(err)
+		d.invalidate()
+		return false
+	}
+	a.credRef = ref
+	a.authDraftKey = "" // 成功后清空内存中的明文
+	a.authErr = ""
+	a.authModal = false
+	d.refreshAuthRefs()
+	d.setToast("已保存凭据引用：" + ref + "（不读回明文）")
+	d.invalidate()
+	return true
+}
+
+// scrubAuthErr 脱敏错误文案（不泄露秘密）。
+func scrubAuthErr(err error) string {
+	if ce, ok := err.(*core.Error); ok {
+		return ce.Message
+	}
+	return "内部错误"
+}
+
+// appendAuthDraft 把输入字符写入当前认证草稿字段（遮蔽）。
+func (d *nativeWindow) appendAuthDraft(text string) {
+	a := &d.app.api
+	if a.authField == 0 {
+		a.authDraftRef += text
+	} else {
+		a.authDraftKey += text
+	}
+	a.authErr = ""
+	d.invalidate()
+}
+
+// backspaceAuthDraft 删除当前认证草稿字段末字符。
+func (d *nativeWindow) backspaceAuthDraft() {
+	a := &d.app.api
+	if a.authField == 0 {
+		a.authDraftRef = trimLastRune(a.authDraftRef)
+	} else {
+		a.authDraftKey = trimLastRune(a.authDraftKey)
+	}
+	d.invalidate()
+}
+
+// maskedSecret 返回秘密的遮蔽显示（固定圆点，不反映真实长度）。
+func maskedSecret(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "••••••"
+}
+
+// paintAuthModal 绘制认证设置弹窗（D57），覆盖 API 工作区，寄存器焦点区域。
+func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	a := &d.app.api
+	// 遮罩
+	p.fillRect(dc, area, c.Rail)
+	w, h := px(560), px(340)
+	cx := area.Left + (area.Right-area.Left-w)/2
+	cy := area.Top + (area.Bottom-area.Top-h)/2
+	card := box(cx, cy, w, h)
+	p.roundRect(dc, card, px(radiusPanel), c.Panel)
+	p.roundFrame(dc, card, px(radiusPanel), c.Border, 1)
+	p.textLeft(dc, box(card.Left+px(20), card.Top+px(16), w-px(40), px(30)), p.pageTitle, c.Text, "认证设置")
+	// 认证方式（点击循环）
+	styleLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[a.authStyle]
+	styleR := box(card.Left+px(20), card.Top+px(56), px(220), px(28))
+	drawSelect(dc, p, c, styleR, "方式："+styleLabel, false, d.hoverIn(styleR))
+	d.hits.addFocus(styleR, act("api-auth-style", "", 0), "认证方式")
+
+	// 状态行
+	stateColor := c.Muted
+	switch authStateKind(a) {
+	case "referenced":
+		stateColor = c.Success
+	case "invalid":
+		stateColor = c.Danger
+	}
+	p.textLeft(dc, box(card.Left+px(252), card.Top+px(58), px(290), px(24)), p.status, stateColor, authStateLabel(a))
+
+	// 引用字段
+	refRect := box(card.Left+px(20), card.Top+px(100), px(360), px(30))
+	border := c.Border
+	if a.authField == 0 {
+		border = c.Accent
+	}
+	p.roundFrame(dc, refRect, px(radiusControl), border, condI32(a.authField == 0, 2, 1))
+	refShown := a.authDraftRef
+	if refShown == "" {
+		refShown = "凭据引用（如 cred://api/token）"
+	}
+	p.textLeft(dc, inset(refRect, px(8), 0), p.code, condU32(a.authDraftRef == "", c.Muted, c.Text), refShown)
+	d.hits.addFocus(refRect, act("api-auth-field", "", 0), "凭据引用")
+
+	// 秘密字段（遮蔽）
+	keyRect := box(card.Left+px(20), card.Top+px(140), px(360), px(30))
+	border = c.Border
+	if a.authField == 1 {
+		border = c.Accent
+	}
+	p.roundFrame(dc, keyRect, px(radiusControl), border, condI32(a.authField == 1, 2, 1))
+	keyShown := maskedSecret(a.authDraftKey)
+	if keyShown == "" {
+		keyShown = "秘密值（遮蔽显示）"
+	}
+	p.textLeft(dc, inset(keyRect, px(8), 0), p.code, condU32(len(a.authDraftKey) == 0, c.Muted, c.Text), keyShown)
+	d.hits.addFocus(keyRect, act("api-auth-field", "", 1), "秘密值")
+
+	// 已有引用列表（可选择）
+	y := card.Top + px(180)
+	p.textLeft(dc, box(card.Left+px(20), y, px(200), px(18)), p.status, c.Muted, "已有引用：")
+	y += px(20)
+	shown := 0
+	for _, r := range a.authRefs {
+		if shown >= 3 {
+			break
+		}
+		row := box(card.Left+px(20), y, px(360), px(24))
+		selColor := c.Text
+		if r.ref == a.credRef {
+			p.roundRect(dc, row, px(4), c.Selected)
+			selColor = c.Accent
+		} else if d.hoverIn(row) {
+			p.roundRect(dc, row, px(4), c.Hover)
+		}
+		p.textLeft(dc, inset(row, px(6), 0), p.code, selColor, r.ref+"  ("+r.kind+")")
+		d.hits.addFocus(row, act2("api-auth-pick", r.ref, ""), "选择引用 "+r.ref)
+		y += px(26)
+		shown++
+	}
+	if shown == 0 {
+		p.textLeft(dc, box(card.Left+px(28), y, px(340), px(22)), p.table, c.Muted, "（暂无已存凭据，可直接输入引用名与秘密）")
+	}
+
+	// 错误提示
+	if a.authErr != "" {
+		p.textLeft(dc, box(card.Left+px(20), card.Bottom-px(92), w-px(40), px(20)), p.status, c.Danger, a.authErr)
+	}
+
+	// 按钮
+	by := card.Bottom - px(52)
+	save := box(card.Right-px(104), by, px(84), px(30))
+	p.roundRect(dc, save, px(radiusControl), c.Primary)
+	p.textCenter(dc, save, p.bodyStrong, c.PrimaryText, "保存并绑定")
+	d.hits.addFocus(save, act("api-auth-save", "", 0), "保存并绑定凭据")
+	cancel := box(card.Right-px(200), by, px(84), px(30))
+	drawSecondaryButton(dc, p, c, cancel, "取消", true, d.hoverIn(cancel))
+	d.hits.addFocus(cancel, act("api-auth-cancel", "", 0), "取消")
+}
+
