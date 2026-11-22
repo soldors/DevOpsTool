@@ -13,15 +13,13 @@ import (
 
 func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	y := d.moduleContext(dc, r, "SQL 追踪", "本地查询记录 · 数据来源：本地执行事件")
-	// 工具栏：搜索 + 耗时门槛
+	// G-v5：去掉页头与说明带，单行工具条（搜索+耗时门槛+来源标注）。
 	toolH := px(uiV4ToolbarH)
-	tool := box(r.Left, y, r.Right-r.Left, toolH)
-	searchR := box(r.Left+px(uiV4ContextPadX), y+px(uiV4ControlY), px(300), px(uiV4ControlH))
+	tool := box(r.Left, r.Top, r.Right-r.Left, toolH)
+	searchR := box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4ControlY), px(300), px(uiV4ControlH))
 	drawSearchField(dc, p, c, searchR, d.app.trace.search, "搜索脚本或执行目标…")
 	d.hits.addFocus(searchR, act("trace-search", "", 0), "搜索")
-	p.textLeft(dc, box(r.Left+px(336), y+px(14), px(40), px(20)), p.table, c.Muted, "耗时")
-	thR := box(r.Left+px(376), y+px(10), px(120), px(28))
+	thR := box(searchR.Right+px(12), r.Top+px(uiV4ControlY), px(120), px(uiV4ControlH))
 	thLabels := []int{0, 100, 500, 1000}
 	thLabel := "全部"
 	for _, t := range thLabels {
@@ -31,14 +29,11 @@ func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 	}
 	drawSelect(dc, p, c, thR, thLabel, false, d.hoverIn(thR))
 	d.hits.addFocus(thR, act("trace-threshold", "", 0), "耗时门槛")
-	y = tool.Bottom
+	// 数据来源标注（真实可用描述，非占位入口）。
+	p.textRight(dc, box(tool.Right-px(220), r.Top+px(14), px(200), px(20)), p.status, c.Muted, "数据来源：本地执行记录")
+	y := tool.Bottom
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 
-	// 数据来源说明条
-	noteH := px(30)
-	p.fillRect(dc, box(r.Left, y, r.Right-r.Left, noteH), c.Raised)
-	p.textLeft(dc, box(r.Left+px(20), y, r.Right-r.Left-px(40), noteH), p.status, c.Muted, "本地执行事件 · 模拟适配器提供，未连接服务端追踪数据源")
-	y += noteH
 	rows := d.traceRows()
 	inner := box(r.Left+px(20), y, r.Right-r.Left-px(40), r.Bottom-y-px(16))
 	d.paintTraceTable(dc, inner, rows)
@@ -149,16 +144,16 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 
 func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	y := d.moduleContext(dc, r, "操作审计", "查询、请求和终端会话的操作记录")
-	// 工具栏
-	searchR := box(r.Left+px(uiV4ContextPadX), y+px(uiV4ControlY), px(320), px(uiV4ControlH))
+	// G-v5：去掉页头，单行工具条（搜索+既有模块筛选）。
+	toolH := px(uiV4ToolbarH)
+	tool := box(r.Left, r.Top, r.Right-r.Left, toolH)
+	searchR := box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4ControlY), px(320), px(uiV4ControlH))
 	drawSearchField(dc, p, c, searchR, d.app.audit.search, "搜索操作或目标…")
 	d.hits.addFocus(searchR, act("audit-search", "", 0), "搜索")
-	p.textLeft(dc, box(r.Left+px(356), y+px(14), px(40), px(20)), p.table, c.Muted, "模块")
-	modR := box(r.Left+px(396), y+px(10), px(120), px(28))
+	modR := box(searchR.Right+px(12), r.Top+px(uiV4ControlY), px(120), px(uiV4ControlH))
 	drawSelect(dc, p, c, modR, d.app.audit.moduleFilter, false, d.hoverIn(modR))
 	d.hits.addFocus(modR, act("audit-module", "", 0), "模块筛选")
-	y += px(uiV4ToolbarH)
+	y := tool.Bottom
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 	rows := d.auditRows()
 	inner := box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16))
@@ -183,31 +178,14 @@ func (d *nativeWindow) auditRows() []historyEntry {
 // ---------------- 资产（D12） ----------------
 
 func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	y := d.moduleContext(dc, r, "资产管理", "数据库连接、API 集合与 SSH 主机")
-	inv := &d.app.inventory
-	searchR := box(r.Left+px(uiV4ContextPadX), y+px(uiV4ControlY), px(300), px(uiV4ControlH))
-	drawSearchField(dc, p, c, searchR, inv.search, "搜索名称、地址或驱动…")
-	d.hits.addFocus(searchR, act("inv-search", "", 0), "搜索资产")
-	p.textLeft(dc, box(r.Left+px(336), y+px(14), px(32), px(20)), p.table, c.Muted, "类型")
-	kindR := box(r.Left+px(372), y+px(10), px(120), px(28))
-	kindLabel := map[string]string{"all": "全部类型", "sql": "数据库", "api": "API 集合", "ssh": "SSH 主机"}[inv.kind]
-	drawSelect(dc, p, c, kindR, kindLabel, false, d.hoverIn(kindR))
-	d.hits.addFocus(kindR, act("inv-kind", "", 0), "类型筛选")
-	p.textLeft(dc, box(r.Left+px(508), y+px(14), px(32), px(20)), p.table, c.Muted, "环境")
-	envR := box(r.Left+px(544), y+px(10), px(120), px(28))
-	envLabel := map[string]string{"all": "全部环境", "prod": "生产环境", "test": "测试环境"}[inv.env]
-	drawSelect(dc, p, c, envR, envLabel, false, d.hoverIn(envR))
-	d.hits.addFocus(envR, act("inv-env", "", 0), "环境筛选")
-	// 新建连接
-	addR := box(r.Right-px(120), y+px(10), px(100), px(28))
-	p.roundRect(dc, addR, px(radiusControl), c.Primary)
-	drawPlusGlyph(dc, p, box(addR.Left+px(12), addR.Top+px(7), px(14), px(14)), c.PrimaryText)
-	p.textLeft(dc, box(addR.Left+px(34), addR.Top, addR.Right-addR.Left-px(40), addR.Bottom-addR.Top), p.bodyStrong, c.PrimaryText, "新建连接")
-	d.hits.addFocus(addR, act("asset-new", "", 0), "新建连接")
-	y += px(uiV4ToolbarH)
-	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
-	d.paintAssetTable(dc, box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16)))
+	px := d.px
+	// G-v5：原型还原——左侧搜索/分类，右侧资产卡片总览；
+	// 页头与重复「类型/环境」标签删除，假在线数/占位分类/导出均不加。
+	sideW := px(uiV5AssetsSidebar)
+	side := box(r.Left, r.Top, sideW, r.Bottom-r.Top)
+	d.paintAssetsSidebar(dc, side)
+	grid := box(side.Right+px(16), r.Top+px(16), r.Right-side.Right-px(32), r.Bottom-r.Top-px(16))
+	d.paintAssetCards(dc, grid)
 }
 
 func (d *nativeWindow) assetRowsFiltered() []asset {

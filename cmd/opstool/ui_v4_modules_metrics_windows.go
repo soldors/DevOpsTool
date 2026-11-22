@@ -21,6 +21,7 @@ const (
 	uiV4SidebarAPI       = 210 // API 侧栏宽（<900 逻辑宽 → 180）
 	uiV4SidebarAPINarrow = 180
 	uiV4SidebarSSH       = 220 // SSH 主机清单宽
+	uiV5AssetsSidebar    = 210 // G-v5 资产页左侧搜索/分类宽
 )
 
 const (

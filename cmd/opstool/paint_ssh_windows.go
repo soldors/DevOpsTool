@@ -14,18 +14,14 @@ import (
 
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	px := d.px
-	// 顶部上下文
-	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(uiV4ContextHeight))
+	// G-v5：去掉大标题与功能说明行，主机列表+会话条+终端占满工作区。
 	if d.live != nil {
 		p, c := d.painter, d.painter.col()
-		d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
-		body := box(r.Left, ctxR.Bottom, r.Right-r.Left, r.Bottom-ctxR.Bottom)
-		p.fillRect(dc, body, c.Panel)
-		drawEmptyState(dc, p, c, body, "真实 SSH/SFTP 尚未启用", "演示模式可试用主机确认、终端及传输界面。")
+		p.fillRect(dc, r, c.Panel)
+		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 尚未启用", "演示模式可试用主机确认、终端及传输界面。")
 		return
 	}
-	d.moduleContextRect(dc, ctxR, "SSH 终端", "主机清单 · 多会话终端 · 文件传输")
-	body := box(r.Left, r.Top+px(uiV4ContextHeight), r.Right-r.Left, r.Bottom-r.Top-px(uiV4ContextHeight))
+	body := r
 
 	sideW := px(uiV4SidebarSSH)
 	side := box(body.Left, body.Top, sideW, body.Bottom-body.Top)

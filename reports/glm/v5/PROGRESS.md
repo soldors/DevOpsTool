@@ -8,3 +8,8 @@
 | 轮次 | 状态 | 修改文件 | 命令/证据 | 发现 |
 | --- | --- | --- | --- | --- |
 | 基线 | 已核对 | — | `go build ./...`；`go test ./cmd/opstool/` | 0；基线含 v4 全部样式与测试 |
+| R1 API | 完成 | `paint_api_windows.go`（去页头；侧栏顶部环境下拉；请求行=方法/URL/发送或取消/保存；详情入口移响应标签行；apiDetailsRect 整高；取消合并到请求行）+ 3 个 ui_v4 测试按新锚点更新 | `go test ./cmd/opstool/`=ok；`go vet`=0 | ctx 0x0、侧栏整高 820、发送 84/保存 64；窄面板 <268 保存整体隐藏（焦点/命中撤下） |
+| R2 SSH | 完成 | `paint_ssh_windows.go`（去掉大标题+说明行，live 门禁空态就地占满） | `go test ./cmd/opstool/`=ok | 主机列表/会话条/终端/SFTP 抽屉不动 |
+| R3 追踪 | 完成 | `paint_modules_impl_windows.go`（去页头与说明带；单行=搜索+门槛+「数据来源：本地执行记录」右对齐标注） | `go test ./cmd/opstool/`=ok | 选中行仍走 inspector 详情 |
+| R4 审计 | 完成 | 同文件（去页头；单行=搜索+模块筛选） | `go test ./cmd/opstool/`=ok | 无统计卡/趋势假数据 |
+| R5 资产 | 完成 | 新增 `ui_v5_modules_assets_windows.go`（左侧搜索/分类/环境+底部新建连接；右侧卡片总览，窄自动单列）；`paintAssets` 改两栏；常量 `uiV5AssetsSidebar=210`；旧 `paintAssetTable` 保留供回归 | `go test`/`vet`=ok；paintprobe PASS；keyboardprobe PASS（资产 focus_regions=27 blank=0） | 新动作 `inv-kind-pick`/`inv-env-pick` 需 Codex 在 interaction_windows.go 加 dispatch case（各 1 行）；卡片超可视高度截断（与表格一致），wheel 滚动为跨线建议 |
