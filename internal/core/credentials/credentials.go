@@ -34,14 +34,15 @@ type Entry struct {
 	UpdatedAt  time.Time          `json:"updatedAt"`
 }
 
-// RequiredFields 返回认证风格所需的字段名（G52 冻结）。
+// RequiredFields 返回认证风格/凭据类型所需的字段名（G52 冻结）。
+// 同时接受凭据类型（password/userpass/apikey）与出站风格（bearer/basic/apikey）。
 func RequiredFields(kind Kind) []string {
 	switch kind {
-	case KindPassword:
+	case KindPassword, "bearer":
 		return []string{"password"}
-	case KindUserPass:
+	case KindUserPass, "basic":
 		return []string{"username", "password"}
-	case KindAPIKey:
+	case KindAPIKey: // KindAPIKey == "apikey"，同时覆盖出站风格名
 		return []string{"apiKey"}
 	}
 	return nil

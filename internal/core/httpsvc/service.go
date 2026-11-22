@@ -16,7 +16,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
+
 	"net/url"
+	"opstool/internal/core/credentials"
 	"strconv"
 	"strings"
 	"sync"
@@ -219,6 +221,17 @@ func validateOutboundAuth(f apicfg.FrozenRequest, secrets core.Secrets) *core.Er
 	}
 	if len(secrets) == 0 {
 		return core.NewError(core.ErrInvalid, "http.send", "认证方式需要凭据", nil)
+	}
+	// G56：认证字段校验在出站前完成（零出站保证）。字段缺失或为空均拒绝。
+	var missing []string
+	for _, field := range credentials.RequiredFieldsFor(string(f.AuthStyle)) {
+		if strings.TrimSpace(secrets[field]) == "" {
+			missing = append(missing, field)
+		}
+	}
+	if len(missing) > 0 {
+		return core.NewError(core.ErrInvalid, "http.send",
+			"凭据缺少字段: "+strings.Join(missing, ", "), nil)
 	}
 	u, err := url.Parse(f.URL)
 	if err != nil {
