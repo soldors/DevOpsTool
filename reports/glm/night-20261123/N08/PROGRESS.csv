@@ -27,4 +27,4 @@ G226,PASS,d02783a,TestN08G226DarkNarrowErrorStates: dark+narrow error/recovery b
 G227,PASS,d02783a,TestN08G227WaitFailCancelDistinction: colors/labels distinct
 G228,PASS,d02783a,go test ./... 16 ok; vet clean; smoke/paintprobe/keyboardprobe PASS
 G229,PASS,d02783a,checks/G201-matrix.md (G229 dedup) + one NEW fix (G202)
-G230,PASS,(final sha),FINAL/INTEGRATION/PROGRESS + 4 shots; N08-end tag
+G230,PASS,d68a4d9,FINAL/INTEGRATION/PROGRESS + 4 shots; N08-end tag
