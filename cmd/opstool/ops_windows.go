@@ -413,6 +413,18 @@ func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
 	})
 }
 
+// saveAnyFileDialog 通用另存为（任意扩展名），用于 SFTP 下载。
+func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
+	return wutil.SaveFileEx(wutil.OpenFileOption{
+		HwndOwner:   d.hwnd,
+		Title:       title,
+		DefFileName: defaultName,
+		DefExt:      "*",
+		Filters:     []string{"所有文件 (*.*)", "*.*"},
+		Flags:       wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	})
+}
+
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
 func (d *nativeWindow) startDownload(name string) {
@@ -420,12 +432,22 @@ func (d *nativeWindow) startDownload(name string) {
 	if sess == nil {
 		return
 	}
-	sess.sftpTrans = &sftpTransfer{name: name, progress: 0, pending: true}
+	// D46：用户明确选择本地路径（另存为）；取消则不开始。
+	localPath := d.saveAnyFileDialog("下载文件 " + name, name)
+	if localPath == "" {
+		d.setToast("已取消下载")
+		d.invalidate()
+		return
+	}
+	sess.sftpGen++
 	gen := sess.sftpGen
+	sess.sftpTrans = &sftpTransfer{name: name, progress: 0, pending: true, localPath: localPath}
 	name0 := name
+	started := time.Now()
 	go func() {
 		for i := 1; i <= 10; i++ {
 			time.Sleep(80 * time.Millisecond)
+			done := i == 10
 			d.postToUI(func() {
 				cur := d.app.ssh.activeSession()
 				if cur == nil || cur.sftpGen != gen {
@@ -433,8 +455,12 @@ func (d *nativeWindow) startDownload(name string) {
 				}
 				if t := cur.sftpTrans; t != nil && t.name == name0 && t.pending {
 					t.progress = float64(i) / 10
-					if i == 10 {
+					if done {
+						// 写入占位文件（Demo 无真实字节）；真实下载在 -live 走 TransferManager。
+						_ = os.WriteFile(localPath, []byte("OpsTool 模拟下载占位："+name+"\n"), 0o600)
 						t.pending = false
+						d.setToast("已下载 "+name+" 到 "+localPath)
+						d.recordSFTPAudit(name, localPath, 0, time.Since(started), "succeeded")
 					}
 					d.invalidate()
 				}

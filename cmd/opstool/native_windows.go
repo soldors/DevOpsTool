@@ -169,6 +169,14 @@ func runNative(opts startOptions) error {
 		}
 		return nil
 	}
+	if opts.keyboardProbe {
+		ok := d.runKeyboardProbe()
+		wapi.DestroyWindow(d.hwnd)
+		if !ok {
+			return fmt.Errorf("无障碍回归探针未通过")
+		}
+		return nil
+	}
 	if opts.open == "conn" {
 		d.postToUI(d.openConnDialog)
 	}

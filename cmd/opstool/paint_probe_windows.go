@@ -118,3 +118,30 @@ func drainOneMessage(hwnd uintptr) {
 		wapi.DispatchMessage(&msg)
 	}
 }
+
+// runKeyboardProbe 遍历各模块，检查焦点链非空且每个焦点区域都有可读标签（D48）。
+func (d *nativeWindow) runKeyboardProbe() bool {
+	fmt.Println("=== KeyboardProbe D48 ===")
+	ok := true
+	for _, m := range moduleOrder {
+		d.app.module = m
+		invalidate(d.hwnd)
+		wapi.UpdateWindow(d.hwnd)
+		drainOneMessage(d.hwnd)
+		n := d.hits.focusCount()
+		blank := 0
+		for i := 0; i < n; i++ {
+			if r, ok2 := d.hits.focusRect(i); ok2 && r.label == "" {
+				blank++
+			}
+		}
+		status := "OK"
+		if n == 0 || blank > 0 {
+			status = "FAIL"
+			ok = false
+		}
+		fmt.Printf("module=%-12s focus_regions=%d blank_labels=%d %s\n", m.label(), n, blank, status)
+	}
+	fmt.Printf("RESULT=%v\n", map[bool]string{true: "PASS", false: "FAIL"}[ok])
+	return ok
+}

@@ -634,6 +634,7 @@ type sftpTransfer struct {
 	progress float64
 	pending  bool
 	err      string
+	localPath string
 }
 
 // activeSession 返回当前 SSH 会话。

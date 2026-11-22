@@ -69,6 +69,18 @@
 | D43 | 已通过 | 连接/断开/重连/关闭；`gen` 代次使迟到事件失效（`TestD43OldGenerationDropped`）；关闭会话移出并释放。截图含断开态证据（`-sshstate disconnected`）。 |
 | D44 | 已通过（门禁） | UI 侧 `sshService` 边界 + `mockSSHService`（`TestD44MockServiceBoundary`）；`-live` 真实连接在信任/取消/会话资源与 G33–G42 联调前保持关闭，给出明确提示（`connectSSH` liveMode 分支）。基线 `ssh.Client/Manager` 复用说明见 INTEGRATION.md。 |
 
+## D45–D50 · SFTP 原生流程与双线路交接
+
+| 轮次 | 状态 | 摘要 |
+| --- | --- | --- |
+| D45 | 已通过 | SFTP 抽屉：路径显示保留原值、进入子目录（`sftp-dir`）、上级（`sftp-up`）、刷新（`sftp-refresh`）、空目录提示；切目录/刷新 `sftpGen++` 丢弃旧代次结果。抽屉不挡终端主操作。截图 `shots/D41-ssh-sftp.png`。 |
+| D46 | 已通过 | `startDownload` 先弹原生「另存为」（`saveAnyFileDialog`），取消不开始；进度按 `sftpGen` 归属；完成写占位文件并提示；取消置错误态不显示成功。截图（进度态见 SFTP 抽屉）。真实下载激活按 D44 门禁。 |
+| D47 | 已通过（-live 落盘） | `recordSFTPAudit`/`recordSSHAudit` 记录模块/动作/脱敏目标/耗时/字节/终态，不含命令/输出/文件内容；SSH 与 SFTP 模块独立（`audit.ModuleSSH`/`ModuleSFTP`）。Demo 无 -live 时仅内存态不落盘（避免污染）。 |
+| D48 | 已通过 | `-keyboardprobe` 遍历 6 模块：焦点区域数与可读标签校验全部 OK（SQL20/API17/SSH13/Trace11/Audit11/Assets23，blank=0）。新增控件均 `addFocus` + 标签；键盘焦点环已加。缺屏幕阅读器/IME 验证单列。 |
+| D49 | 已通过（部分实机） | `GOARCH=amd64` 与 `386` 均编译 0；`386 go vet`/`go test`（含 httpsvc 回环）PASS；amd64 GDI 冒烟 0、D2D 冒烟 0。Win7 包按 `scripts/build.ps1 -Win7` + SDK 由 Codex 构建（不在本线路写入范围），实机待验。 |
+| D50 | 已通过 | 产出 `FINAL.md`、`INTEGRATION.md`、`PROGRESS.md`；最终 SHA 见 FINAL；提交范围限 `cmd/opstool/`、`internal/editor/`、`reports/deepseek/`。 |
+
+
 
 
 （后续轮次随进度追加）

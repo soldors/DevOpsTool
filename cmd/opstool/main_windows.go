@@ -29,8 +29,9 @@ func main() {
 	apiRespTab := flag.Int("apiresptab", -1, "回归用：API 响应该子标签（0 正文 1 响应头）")
 	apiPreset := flag.String("apipreset", "", "回归用：预置 API 响应显示（ok/404/empty/err/timeout）")
 	sshState2 := flag.String("sshstate", "", "回归用：预置 SSH 状态（prompt/form/sftp/disconnected）")
+	keyboardProbe := flag.Bool("keyboardprobe", false, "无障碍回归：遍历各模块检查焦点链与可读标签后退出")
 	flag.Parse()
-	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab, apiPreset: *apiPreset, sshState: *sshState2}
+	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab, apiPreset: *apiPreset, sshState: *sshState2, keyboardProbe: *keyboardProbe}
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
@@ -58,6 +59,7 @@ type startOptions struct {
 	apiRespTab int
 	apiPreset string
 	sshState  string
+	keyboardProbe bool
 }
 
 func run(opts startOptions) error {
