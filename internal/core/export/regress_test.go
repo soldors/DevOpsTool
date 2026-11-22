@@ -14,7 +14,7 @@ import (
 )
 
 func csvSnapshot(rows [][]string) *core.ResultSnapshot {
-	cols := []core.Column{{Name: "名称"}, {Name: "数值"}}
+	cols := []core.Column{{Name: "名称"}, {Name: "数值"}, {Name: "备注"}}
 	out := make([]core.Row, len(rows))
 	for i, r := range rows {
 		row := make(core.Row, len(r))
