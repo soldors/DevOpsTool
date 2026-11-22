@@ -16,7 +16,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
+
 	"net/url"
+	"opstool/internal/core/credentials"
 	"strconv"
 	"strings"
 	"sync"
@@ -162,7 +164,7 @@ func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets
 	}()
 
 	s.publish(string(id), "sending", nil, nil)
-	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit)
+	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit, outboundSecrets(frozen, secrets))
 	if err != nil {
 		return id, nil, err
 	}
@@ -220,6 +222,17 @@ func validateOutboundAuth(f apicfg.FrozenRequest, secrets core.Secrets) *core.Er
 	if len(secrets) == 0 {
 		return core.NewError(core.ErrInvalid, "http.send", "认证方式需要凭据", nil)
 	}
+	// G56：认证字段校验在出站前完成（零出站保证）。字段缺失或为空均拒绝。
+	var missing []string
+	for _, field := range credentials.RequiredFieldsFor(string(f.AuthStyle)) {
+		if strings.TrimSpace(secrets[field]) == "" {
+			missing = append(missing, field)
+		}
+	}
+	if len(missing) > 0 {
+		return core.NewError(core.ErrInvalid, "http.send",
+			"凭据缺少字段: "+strings.Join(missing, ", "), nil)
+	}
 	u, err := url.Parse(f.URL)
 	if err != nil {
 		return core.NewError(core.ErrInvalid, "http.send", "URL 无法解析", err)
@@ -250,7 +263,7 @@ func timeoutOf(f apicfg.FrozenRequest) time.Duration {
 }
 
 // execute 构建请求、发送并读取响应。
-func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int) (*Response, error) {
+func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int, redact map[string]string) (*Response, error) {
 	guard := buildOutboundGuard(f)
 	req, err := buildRequest(context.WithValue(ctx, redirectGuardKey{}, guard), f, secrets)
 	if err != nil {
@@ -263,7 +276,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	req = req.WithContext(withStageTrace(req.Context(), stages))
 	httpResp, doErr := s.client.Do(req)
 	if doErr != nil {
-		ce := classify("http.send", doErr, secrets)
+		ce := classify("http.send", doErr, redact)
 		state := "failed"
 		if ce.Kind == core.ErrCanceled {
 			state = "canceled"
@@ -298,6 +311,11 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 				resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: "", Secret: true})
 				continue
 			}
+			// G54：响应头值等于已解析秘密（服务器回显）→ 移除值。
+			if containsSecretValue(v, redact) {
+				resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: "", Secret: true})
+				continue
+			}
 			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v})
 		}
 	}
@@ -308,7 +326,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		readErr = nil
 	}
 	if readErr != nil {
-		ce := classify("http.read", readErr, secrets)
+		ce := classify("http.read", readErr, redact)
 		ce.Message = "响应读取中断: " + ce.Message
 		s.publish(id, "failed", nil, ce)
 		return nil, ce
@@ -318,7 +336,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		n = limit
 	}
 	resp.BodyBytes = int64(n)
-	resp.BodyPreview = safeTruncateUTF8(string(body[:n]), n)
+	resp.BodyPreview = core.Scrub(safeTruncateUTF8(string(body[:n]), n), redact)
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
 	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
@@ -344,6 +362,11 @@ func safeTruncateUTF8(text string, max int) string {
 	return cut
 }
 
+// SetTransportForTest 供本地门禁注入传输（信任测试证书），保留重定向策略。
+func (s *Service) SetTransportForTest(rt http.RoundTripper) {
+	s.client.Transport = rt
+}
+
 // HTTPAuditStats 供审计服务解耦读取状态码与响应字节数。
 func (r *Response) HTTPAuditStats() (statusCode int, bytes int64) {
 	return r.StatusCode, r.BodyBytes
@@ -357,6 +380,36 @@ func eventResponse(resp *Response) *Response {
 	clone := *resp
 	clone.BodyPreview = safeTruncateUTF8(resp.BodyPreview, eventBodyPreviewLimit)
 	return &clone
+}
+
+// outboundSecrets 汇总发送侧已解析秘密（认证字段 + 冻结受保护值），
+// 用于日志、错误、事件与预览的脱敏（G54）。
+func outboundSecrets(f apicfg.FrozenRequest, secrets core.Secrets) map[string]string {
+	set := map[string]string{}
+	for k, v := range secrets {
+		set[k] = v
+	}
+	for k, v := range f.SecretValues() {
+		set[k] = v
+	}
+	// 认证头实际值（Bearer/Basic 组合串）也纳入脱敏。
+	if f.AuthStyle == apicfg.AuthBearer || f.AuthStyle == apicfg.AuthAPIKey {
+		if token := f.SecretValues()["password"]; token == "" {
+			if token = secrets["password"]; token == "" {
+				token = secrets["apiKey"]
+			}
+		}
+	}
+	return set
+}
+
+func containsSecretValue(text string, redact map[string]string) bool {
+	for _, v := range redact {
+		if len(v) >= 3 && strings.Contains(text, v) {
+			return true
+		}
+	}
+	return false
 }
 
 // buildOutboundGuard 按冻结快照推导重定向防护配置。

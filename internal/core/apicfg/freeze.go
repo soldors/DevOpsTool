@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"opstool/internal/core"
+	"opstool/internal/core/credentials"
 )
 
 // FrozenRequest 是发送时冻结的目标与环境快照（G16 使用）。
@@ -24,6 +25,37 @@ type FrozenRequest struct {
 	EnvironmentID   string             `json:"environmentId,omitempty"`
 	EnvironmentName string             `json:"environmentName,omitempty"`
 	FrozenAt        time.Time          `json:"frozenAt"` // 冻结时刻；发送后模板变化不影响本快照
+
+	// SecretSources 记录受保护值被使用的位置（G54，只有名称与来源，无值）。
+	SecretSources []SecretSource `json:"secretSources,omitempty"`
+
+	// secretValues 是冻结时解析出的受保护值（不序列化；仅内存中供
+	// 发送侧做日志/事件脱敏，禁止写回普通配置）。
+	secretValues map[string]string
+}
+
+// SecretLocation 描述受保护值的使用位置。
+type SecretLocation string
+
+const (
+	LocURLPath  SecretLocation = "url-path"
+	LocURLQuery SecretLocation = "url-query"
+	LocHeader   SecretLocation = "header"
+	LocBody     SecretLocation = "body"
+	LocAuth     SecretLocation = "auth"
+)
+
+// SecretSource 记录一个受保护值的使用位置（无值）。
+type SecretSource struct {
+	Key      string             `json:"key"`            // 变量键或凭据字段名
+	Ref      core.CredentialRef `json:"ref,omitempty"`  // 来源凭据引用
+	Location SecretLocation     `json:"location"`       // 使用位置
+	Name     string             `json:"name,omitempty"` // 目标名（如头名）
+}
+
+// SecretValues 返回冻结时解析出的受保护值（发送侧脱敏用；不序列化）。
+func (f FrozenRequest) SecretValues() map[string]string {
+	return f.secretValues
 }
 
 // FreezeRequest 冻结发送目标：解析 URL、头与正文中的全部变量。
@@ -92,6 +124,7 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 		return FrozenRequest{}, err
 	}
 	frozenAt := time.Now()
+	sources, values := collectSecretSources(r, env)
 	frozen := FrozenRequest{
 		RequestID:       r.ID,
 		CollectionID:    r.CollectionID,
@@ -104,6 +137,8 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 		EnvironmentID:   envIDOf(env),
 		EnvironmentName: envNameOf(env),
 		FrozenAt:        frozenAt,
+		SecretSources:   sources,
+		secretValues:    values,
 	}
 	if env != nil {
 		frozen.EnvironmentID = env.ID
@@ -136,4 +171,59 @@ func envNameOf(env *Environment) string {
 		return ""
 	}
 	return env.Name
+}
+
+// collectSecretSources 扫描模板中每个受保护变量的使用位置，
+// 返回来源清单（无值）与解析值映射（仅内存）。
+func collectSecretSources(r Request, env *Environment) ([]SecretSource, map[string]string) {
+	if env == nil {
+		return nil, nil
+	}
+	var sources []SecretSource
+	values := map[string]string{}
+	for _, v := range env.Variables {
+		if !v.Secret {
+			continue
+		}
+		if v.Value == "" {
+			continue // 未解析（FreezeRequest 已拒绝；SecretValues 路径已填值）
+		}
+		values[v.Key] = v.Value
+		placeholder := "{{" + v.Key + "}}"
+		if strings.Contains(r.URL, placeholder) {
+			// 路径与查询可能同时使用同一变量：分别记录。
+			qi := strings.Index(r.URL, "?")
+			pathPart, queryPart := r.URL, ""
+			if qi >= 0 {
+				pathPart, queryPart = r.URL[:qi], r.URL[qi:]
+			}
+			if strings.Contains(pathPart, placeholder) {
+				sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocURLPath})
+			}
+			if strings.Contains(queryPart, placeholder) {
+				sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocURLQuery})
+			}
+		}
+		for _, h := range r.Headers {
+			if strings.Contains(h.Value, placeholder) {
+				sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef,
+					Location: LocHeader, Name: h.Key})
+			}
+		}
+		if strings.Contains(r.Body, placeholder) {
+			sources = append(sources, SecretSource{Key: v.Key, Ref: v.CredentialRef, Location: LocBody})
+		}
+	}
+	// 认证凭据来源（值来自 Send 的 secrets，位置固定为 auth）。
+	if r.AuthStyle != "" && r.AuthStyle != AuthNone && r.CredentialRef != "" {
+		for _, field := range RequiredFieldsForAuth(r.AuthStyle) {
+			sources = append(sources, SecretSource{Key: field, Ref: r.CredentialRef, Location: LocAuth})
+		}
+	}
+	return sources, values
+}
+
+// RequiredFieldsForAuth 返回认证风格所需字段（引用 credentials.RequiredFieldsFor 语义）。
+func RequiredFieldsForAuth(style AuthStyle) []string {
+	return credentials.RequiredFieldsFor(string(style))
 }

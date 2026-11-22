@@ -35,6 +35,8 @@ type SSHServer struct {
 	activeSessions int32
 	sessionSeq     int32
 	sftpRoot       string
+	stallSFTP      bool   // 握手后阻塞 SFTP 子系统应答（G69 夹具）
+	authCounter    *int32 // 认证回调计数（G65 阶段边界验证）
 
 	connsMu sync.Mutex
 	conns   map[net.Conn]struct{}
@@ -52,8 +54,10 @@ func NewSSHServer(t *testing.T, allowedUser, allowedPass string) *SSHServer {
 	if err != nil {
 		t.Fatalf("构建签名器失败: %v", err)
 	}
+	var authAttempts int32
 	config := &gossh.ServerConfig{
 		PasswordCallback: func(conn gossh.ConnMetadata, password []byte) (*gossh.Permissions, error) {
+			atomic.AddInt32(&authAttempts, 1)
 			if allowedUser != "" && conn.User() == allowedUser && string(password) == allowedPass {
 				return &gossh.Permissions{}, nil
 			}
@@ -66,6 +70,7 @@ func NewSSHServer(t *testing.T, allowedUser, allowedPass string) *SSHServer {
 		t.Fatalf("监听失败: %v", err)
 	}
 	srv := &SSHServer{t: t, listener: listener, config: config, key: signer}
+	srv.authCounter = &authAttempts
 	go srv.acceptLoop()
 	t.Cleanup(srv.Close)
 	return srv
@@ -163,6 +168,10 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 			req.Reply(true, nil)
 		case "subsystem":
 			if len(req.Payload) > 4 && string(req.Payload[4:]) == "sftp" {
+				if s.stallSFTP {
+					// 阻塞夹具：不应答子系统请求（客户端挂在建立阶段）。
+					continue
+				}
 				req.Reply(true, nil)
 				s.serveSFTP(channel)
 				return
@@ -191,6 +200,9 @@ func (s *SSHServer) serveSFTP(channel gossh.Channel) {
 	}
 	channel.Close()
 }
+
+// SetStallSFTP 开启握手后阻塞（子系统请求不应答）夹具（G69）。
+func (s *SSHServer) SetStallSFTP(stall bool) { s.stallSFTP = stall }
 
 // SetSFTPRoot 启用 SFTP 子系统并设定根目录（连接建立前调用）。
 // 服务端把请求路径拼接在该目录下；客户端使用相对路径访问。
@@ -236,6 +248,14 @@ func (s *SSHServer) RotateKey() error {
 	s.key = signer
 	s.config.AddHostKey(signer)
 	return nil
+}
+
+// AuthAttempts 返回认证回调触发次数（G65 阶段边界：指纹校验应在认证前）。
+func (s *SSHServer) AuthAttempts() int32 {
+	if s.authCounter == nil {
+		return 0
+	}
+	return atomic.LoadInt32(s.authCounter)
 }
 
 // ConnCount 返回当前已建立的连接数（G44 资源回收测量）。

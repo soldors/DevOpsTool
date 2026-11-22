@@ -28,9 +28,43 @@ const (
 
 // Entry 是一条凭据的持久化元数据；秘密本体加密存放于 blob。
 type Entry struct {
-	Ref       core.CredentialRef `json:"ref"`
-	Kind      Kind               `json:"kind"`
-	UpdatedAt time.Time          `json:"updatedAt"`
+	Ref        core.CredentialRef `json:"ref"`
+	Kind       Kind               `json:"kind"`
+	FieldNames []string           `json:"fieldNames,omitempty"` // 字段名元数据（G52，不含值）
+	UpdatedAt  time.Time          `json:"updatedAt"`
+}
+
+// RequiredFields 返回认证风格/凭据类型所需的字段名（G52 冻结）。
+// 同时接受凭据类型（password/userpass/apikey）与出站风格（bearer/basic/apikey）。
+func RequiredFields(kind Kind) []string {
+	switch kind {
+	case KindPassword, "bearer":
+		return []string{"password"}
+	case KindUserPass, "basic":
+		return []string{"username", "password"}
+	case KindAPIKey: // KindAPIKey == "apikey"，同时覆盖出站风格名
+		return []string{"apiKey"}
+	}
+	return nil
+}
+
+// MatchFields 校验凭据已保存的字段是否满足所需集合；错误只报字段名。
+func MatchFields(kind Kind, available []string) error {
+	have := map[string]bool{}
+	for _, f := range available {
+		have[f] = true
+	}
+	var missing []string
+	for _, need := range RequiredFields(kind) {
+		if !have[need] {
+			missing = append(missing, need)
+		}
+	}
+	if len(missing) > 0 {
+		return core.NewError(core.ErrInvalid, "credentials.match",
+			"凭据缺少字段: "+strings.Join(missing, ", "), nil)
+	}
+	return nil
 }
 
 type envelope struct {
@@ -134,9 +168,15 @@ func (s *Store) Put(ref core.CredentialRef, kind Kind, fields map[string]string)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	sortStrings(names)
 	entry := storedEntry{
-		Entry: Entry{Ref: ref, Kind: kind, UpdatedAt: time.Now().UTC().Truncate(time.Second)},
-		Blob:  blob,
+		Entry: Entry{Ref: ref, Kind: kind, FieldNames: names,
+			UpdatedAt: time.Now().UTC().Truncate(time.Second)},
+		Blob: blob,
 	}
 	next := cloneMap(s.entries)
 	next[ref] = entry
@@ -208,6 +248,19 @@ func (s *Store) Resolve(ctx context.Context, ref core.CredentialRef) (core.Secre
 	return core.Secrets(fields), nil
 }
 
+// ValidateRef 校验引用存在且字段满足所需认证风格（不解密，G52）。
+// 语义：引用缺失 → ErrNotFound；字段不匹配 → ErrInvalid（只报字段名）。
+func (s *Store) ValidateRef(ref core.CredentialRef, kind Kind) error {
+	s.mu.Lock()
+	entry, ok := s.entries[ref]
+	s.mu.Unlock()
+	if !ok {
+		return core.NewError(core.ErrNotFound, "credentials.validate",
+			"凭据引用不存在，请重新保存", nil)
+	}
+	return MatchFields(kind, entry.FieldNames)
+}
+
 // Wipe 清空全部凭据（危险操作，仅用于重置本地数据）。
 func (s *Store) Wipe() error {
 	s.mu.Lock()
@@ -226,4 +279,27 @@ func (s *Store) SetReplaceFileForTest(fn func(from, to string) error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.replaceFile = fn
+}
+
+// sortStrings 升序排序（字段名元数据展示稳定）。
+func sortStrings(list []string) {
+	for i := 1; i < len(list); i++ {
+		for j := i; j > 0 && list[j] < list[j-1]; j-- {
+			list[j], list[j-1] = list[j-1], list[j]
+		}
+	}
+}
+
+// RequiredFieldsFor 按出站认证风格返回必需字段（字符串形式，供 apicfg 使用）。
+// "bearer"→password；"basic"→username+password；"apikey"→apiKey。
+func RequiredFieldsFor(style string) []string {
+	switch style {
+	case "bearer":
+		return []string{"password"}
+	case "basic":
+		return []string{"username", "password"}
+	case "apikey":
+		return []string{"apiKey"}
+	}
+	return nil
 }

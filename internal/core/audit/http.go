@@ -62,3 +62,46 @@ func SanitizeHTTPURL(raw string) string {
 	}
 	return summary
 }
+
+// RecordForHTTPPreSend 把预发送失败（校验/凭据/策略）映射为审计记录（G60）。
+// refID 由调用方提供（桌面本地任务标识）；URL 经 SanitizeHTTPURL 脱敏。
+func RecordForHTTPPreSend(refID string, requestURL string, sendErr error, started time.Time) Record {
+	rec := Record{
+		ID:         core.NewID("audit"),
+		Module:     ModuleAPI,
+		Action:     "http-request",
+		RefID:      refID,
+		Target:     SanitizeHTTPURL(requestURL),
+		State:      "failed",
+		Source:     SourceLocal,
+		StartedAt:  started,
+		FinishedAt: time.Now(),
+	}
+	if sendErr != nil {
+		var ce *core.Error
+		if errorsAs(sendErr, &ce) {
+			rec.ErrorKind = ce.Kind
+			rec.Message = ce.Message
+		} else {
+			rec.ErrorKind = core.ErrInternal
+			rec.Message = sendErr.Error()
+		}
+	}
+	rec.Duration = rec.FinishedAt.Sub(rec.StartedAt)
+	return rec
+}
+
+func errorsAs(err error, target **core.Error) bool {
+	for err != nil {
+		if ce, ok := err.(*core.Error); ok {
+			*target = ce
+			return true
+		}
+		u, ok := err.(interface{ Unwrap() error })
+		if !ok {
+			return false
+		}
+		err = u.Unwrap()
+	}
+	return false
+}

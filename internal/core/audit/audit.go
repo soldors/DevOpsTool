@@ -236,11 +236,18 @@ func NewService(store *Store) *Service {
 }
 
 // RecordOnce 记录终态；同一 Module+RefID 的重复记录被跳过。
+// 去重含两层：内存 seen 表 + 磁盘既有记录扫描（G60：重开后不重复记账）。
 // 返回是否新写入。目标与消息由调用方负责脱敏。
 func (s *Service) RecordOnce(rec Record) (bool, error) {
 	key := string(rec.Module) + "/" + rec.RefID
 	s.mu.Lock()
 	if s.seen[key] {
+		s.mu.Unlock()
+		return false, nil
+	}
+	// 磁盘去重：重开后的新 Service 实例也保证幂等。
+	if s.store.hasRecord(rec.Module, rec.RefID) {
+		s.seen[key] = true
 		s.mu.Unlock()
 		return false, nil
 	}
@@ -256,6 +263,20 @@ func (s *Service) RecordOnce(rec Record) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// hasRecord 扫描活动文件判断 Module+RefID 是否已记录（G60）。
+func (s *Store) hasRecord(module Module, refID string) bool {
+	recs, _, err := s.ReadAll()
+	if err != nil {
+		return false // 读取失败时不阻断写入（写失败另有处理）
+	}
+	for _, rec := range recs {
+		if rec.Module == module && rec.RefID == refID {
+			return true
+		}
+	}
+	return false
 }
 
 // Recorded 报告某任务终态是否已记录。
