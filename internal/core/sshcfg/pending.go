@@ -155,3 +155,37 @@ func (s *Store) confirmPending(token string, review bool) (Record, error) {
 	delete(s.pendings, token)
 	return record, nil
 }
+
+// DiscardPending 静默丢弃令牌（目标切换语义）：不产生取消痕迹，
+// 后续确认无法授权。幂等。
+func (s *Store) DiscardPending(token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if pe, ok := s.pendings[token]; ok {
+		pe.discarded = true
+		s.pendings[token] = pe
+	}
+}
+
+// DiscardHostPending 丢弃指定主机的全部待确认项（G64：目标切换时调用）。
+func (s *Store) DiscardHostPending(host string, port int) {
+	key := NormalizeHost(host, port)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token, pe := range s.pendings {
+		if pe.info.Host == key {
+			pe.discarded = true
+			s.pendings[token] = pe
+		}
+	}
+}
+
+// DiscardAllPendings 丢弃全部待确认项（G64：窗口结束/会话关闭时调用）。
+func (s *Store) DiscardAllPendings() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token, pe := range s.pendings {
+		pe.discarded = true
+		s.pendings[token] = pe
+	}
+}
