@@ -234,7 +234,11 @@ func TestSingleWriterPerFile(t *testing.T) {
 		"trust.json":       filepath.Join(dir, "trust.json"),
 		"history.jsonl":    filepath.Join(dir, "history.jsonl"),
 	}
-	if _, err := assets.Open(paths["assets.json"]); err != nil {
+	assetStore, err := assets.Open(paths["assets.json"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := assetStore.Save(assets.Record{Name: "W", Environment: core.EnvTesting, Driver: core.DriverPostgres, Host: "h", Port: 5432, CredentialRef: "cred-w"}); err != nil {
 		t.Fatal(err)
 	}
 	credStore, err := credentials.Open(paths["credentials.json"], nil)
