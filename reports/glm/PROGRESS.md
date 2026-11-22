@@ -24,3 +24,4 @@
 | G35 | 已通过 | `adapters/ssh/client.go`：dialContext 分两段（TCP DialContext + 握手守护关闭）、取消优先于握手错误、classifyDial 处理 ctx | `go test ./internal/adapters/ssh/`（dial_test.go：握手期取消立即返回+迟到连接关闭、近同时成功、指纹在认证前阻断） | 0 | 无 |
 | G36 | 已通过 | `adapters/ssh/client.go`：认证错误固定文案+组合串脱敏（Scrub secrets）、未确认/变更指纹可区分文案；`core/audit/ssh.go`：RecordForSSH | `go test ./internal/adapters/ssh/`（auth_test.go：场景矩阵+文案无密码/用户名+审计无敏感串）；`go test ./internal/core/audit/` | 0 | 无 |
 | G37 | 已通过 | `adapters/ssh/ownership_test.go`：双会话独立回显（中文 UTF-8 字节序重组断言）、消息归属、512KB 吞吐（及时且有界）、连续 Resize | `go test ./internal/adapters/ssh/` | 0 | 无 |
+| G38 | 已通过 | `adapters/ssh/session.go`：Session.Generation、Manager 代次表、Reconnect 先关旧泵再建新代次、事件携带 Generation | `go test ./internal/adapters/ssh/`（generation_test.go：代次递增+事件归属、旧代次泵退出且写入拒绝、远端断开单终态+资源回收、取消 Start 有 closed） | 0 | UI 按 Session.Generation 丢弃旧代次输出（接线说明在 INTEGRATION.md） |
