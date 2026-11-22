@@ -8,6 +8,7 @@ package main
 // 运行：go test ./cmd/opstool/ -run 'TestD21|TestBufferedPaint|TestHover'
 
 import (
+	"math"
 	"runtime"
 	"testing"
 
@@ -336,3 +337,57 @@ func TestD44MockServiceBoundary(t *testing.T) {
 	var svc sshService = &mockSSHService{}
 	if svc == nil { t.Fatal("sshService boundary missing") }
 }
+
+// TestD24ContrastLightLineNumber 校验浅色行号/注释 #5F6C80 对 #F6F7FB 与 #FFFFFF 对比度≥4.5。
+func TestD24ContrastLightLineNumber(t *testing.T) {
+	lum := func(c uint32) float64 {
+		ch := func(v float64) float64 {
+			s := v / 255
+			if s <= 0.03928 {
+				return s / 12.92
+			}
+			return math.Pow((s+0.055)/1.055, 2.4)
+		}
+		r := float64((c >> 16) & 0xff)
+		g := float64((c >> 8) & 0xff)
+		b := float64(c & 0xff)
+		return 0.2126*ch(r) + 0.7152*ch(g) + 0.0722*ch(b)
+	}
+	ratio := func(a, b uint32) float64 {
+		la, lb := lum(a), lum(b)
+		if la < lb {
+			la, lb = lb, la
+		}
+		return (la + 0.05) / (lb + 0.05)
+	}
+	const lineFg = 0x5F6C80
+	if r := ratio(lineFg, 0xF6F7FB); r < 4.5 {
+		t.Fatalf("lineNumber vs rail contrast %.2f < 4.5", r)
+	}
+	if r := ratio(lineFg, 0xFFFFFF); r < 4.5 {
+		t.Fatalf("lineNumber vs canvas contrast %.2f < 4.5", r)
+	}
+}
+
+// TestD48IconScaling 校验 24 网格图标在 96/120/144 下按物理边长缩放（16 逻辑 -> 16/20/24）。
+func TestD48IconScaling(t *testing.T) {
+	for _, c := range []struct{ dpi, want int32 }{{96, 16}, {120, 20}, {144, 24}} {
+		old := gDPI
+		gDPI = c.dpi
+		r := wapi.RECT{Left: 0, Top: 0, Right: px(16), Bottom: px(16)}
+		ic := newIcon(nativePainter{}, r)
+		if ic.size != c.want {
+			t.Errorf("dpi %d size=%d want %d", c.dpi, ic.size, c.want)
+		}
+		// 24 网格端点 0 与 24 映射到矩形两侧。
+		if ic.x(0) != r.Left || ic.x(24) != r.Right {
+			t.Errorf("dpi %d grid 0/24 -> %d/%d want %d/%d", c.dpi, ic.x(0), ic.x(24), r.Left, r.Right)
+		}
+		// 描边至少 1 像素且随尺寸增长。
+		if ic.pen() < 1 {
+			t.Errorf("dpi %d pen < 1", c.dpi)
+		}
+		gDPI = old
+	}
+}
+

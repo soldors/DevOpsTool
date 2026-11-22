@@ -132,6 +132,7 @@ func runNative(opts startOptions) error {
 		}
 	}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	dumpFontResolutions()
 	d.mock = newMockService()
 	d.mock.emitToUI = d.postToUI
 	defer d.painter.release()

@@ -91,6 +91,9 @@ $env:GOARCH="386";  go build ./...; go test ./cmd/opstool/ ./internal/core/https
 
 ## 7. 改动文件
 
+- 新增（细节优化）：`cmd/opstool/font_windows.go`（字体枚举/回退/实际字体诊断）、`cmd/opstool/icons_windows.go`（24×24 同源图标 + DPI 缩放）
+- 修改（细节优化）：`cmd/opstool/{chrome_windows.go（makeStackFont/makeSpecFont/makeMonoFont 记录实际字体 + getTextFace）,theme_windows.go（fontStackUI 雅黑优先 + fontStackBrand + brand 字体 + targetBarMinH=64）,paint_sql_windows.go（两行目标条、图标委托、导出图标）,paint_shell_windows.go（齿轮/数据库委托、品牌字体）,paint_grid_windows.go（排序箭头独立绘制）,paint_modules_windows.go（详情分栏图标）,native_windows.go（dumpFontResolutions）}`、`internal/editor/editor_windows.go`（浅色行号/注释 #5F6C80）
+
 - 新增：`cmd/opstool/{paint_probe_windows.go,regression_windows_test.go,api_live_windows.go,api_ops_windows.go,api_live_test.go,ssh_ops_windows.go}`
 - 重写：`cmd/opstool/{paint_api_windows.go,paint_ssh_windows.go}`
 - 修改：`cmd/opstool/{app_windows.go,native_windows.go,chrome_windows.go,interaction_windows.go,ops_windows.go,theme_windows.go,main_windows.go,live_windows.go}`

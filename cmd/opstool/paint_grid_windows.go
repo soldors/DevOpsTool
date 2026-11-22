@@ -196,18 +196,21 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		if colRect.Right > r.Left && colRect.Left < r.Right {
 			alignRight := col.typ == colNumber
 			lab := col.label
-			if s.view.sortKey == col.key {
-				if s.view.sortAsc {
-					lab += " ▲"
-				} else {
-					lab += " ▼"
-				}
+			sorted := s.view.sortKey == col.key
+			// 排序箭头独立绘制（不再拼进字符串），预留 14px 图标宽度。
+			iconW := int32(0)
+			if sorted {
+				iconW = px(14) + px(4)
 			}
-			tr := box(maxI(colRect.Left, r.Left)+px(10), header.Top, minI(colRect.Right, r.Right)-maxI(colRect.Left, r.Left)-px(14), headerH)
+			tr := box(maxI(colRect.Left, r.Left)+px(10), header.Top, minI(colRect.Right, r.Right)-maxI(colRect.Left, r.Left)-px(14)-iconW, headerH)
 			if alignRight {
 				p.textRight(dc, tr, p.tableHead, c.Muted, lab)
 			} else {
 				p.textLeft(dc, tr, p.tableHead, c.Muted, lab)
+			}
+			if sorted {
+				ir := box(tr.Right+px(2), header.Top+(headerH-px(14))/2, px(14), px(14))
+				iconSort(dc, p, ir, s.view.sortAsc, c.Muted)
 			}
 			d.hits.add(colRect, act("sort", col.key, 0), "排序 "+col.label)
 		}

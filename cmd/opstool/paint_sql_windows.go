@@ -189,9 +189,7 @@ func drawKindGlyph(dc uintptr, p nativePainter, r wapi.RECT, m module, color uin
 }
 
 func drawTableGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.roundFrame(dc, box(r.Left, r.Top+1, r.Right-r.Left, r.Bottom-r.Top-2), 2, color, 1)
-	p.hLine(dc, r.Left, r.Top+5, r.Right-r.Left, color)
-	p.vLine(dc, r.Left+(r.Right-r.Left)/2, r.Top+5, r.Bottom-r.Top-6, color)
+	iconTable(dc, p, r, color)
 }
 
 func drawPlusGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
@@ -260,9 +258,7 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 }
 
 func drawFileGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.roundFrame(dc, box(r.Left+2, r.Top, r.Right-r.Left-4, r.Bottom-r.Top), 2, color, 1)
-	p.hLine(dc, r.Left+4, r.Top+5, r.Right-r.Left-8, color)
-	p.hLine(dc, r.Left+4, r.Top+8, r.Right-r.Left-8, color)
+	iconFile(dc, p, r, color)
 }
 
 // ---------- 执行目标条（D07） ----------
@@ -283,23 +279,21 @@ func (d *nativeWindow) paintTargetBar(dc uintptr, l layout) {
 		// 生产侧线：琥珀色竖线
 		p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, c.Warning)
 	}
-	// 标题行
-	title := "无活动脚本"
-	if s != nil {
-		title = strings.TrimSuffix(s.name, ".sql")
-	}
-	p.textLeft(dc, box(r.Left+px(16), r.Top+px(8), px(360), px(26)), p.pageTitle, c.Text, title)
 
-	// 环境 / 权限徽标（右侧）
+	// 双行布局（96DPI 逻辑）：标题 20/26 从 top+8；间距 4；第二行 12/18 从 top+38；上下各 8，高 64。
+	titleL := r.Left + px(16)
+	titleY := r.Top + px(8)
+	row2Y := r.Top + px(38)
+
+	// 先在最右侧分配环境/权限徽标（title 行），再给标题剩余宽度。
 	bx := r.Right - px(16)
-	drawBadge := func(label string, fg, bg uint32) int32 {
+	drawBadge := func(label string, fg, bg uint32) {
 		w, _ := textSize(dc, p.table, label)
 		bw := w + px(18)
-		br := box(bx-bw, r.Top+px(10), bw, px(22))
+		br := box(bx-bw, r.Top+px(9), bw, px(22))
 		p.roundRect(dc, br, px(11), bg)
 		p.textCenter(dc, br, p.table, fg, label)
 		bx = br.Left - px(8)
-		return bw
 	}
 	if a != nil {
 		if a.readOnly {
@@ -311,16 +305,26 @@ func (d *nativeWindow) paintTargetBar(dc uintptr, l layout) {
 			drawBadge("测试环境", c.Accent, c.Selected)
 		}
 	}
-	// 目标行
+	// 标题：占满剩余宽度（到徽标左侧 px(12)），超长省略。
+	title := "无活动脚本"
+	if s != nil {
+		title = strings.TrimSuffix(s.name, ".sql")
+	}
+	titleW := bx - px(12) - titleL
+	if titleW < px(80) {
+		titleW = px(80)
+	}
+	p.textLeft(dc, box(titleL, titleY, titleW, px(26)), p.pageTitle, c.Text, title)
+
+	// 第二行：执行目标（实例 / 库 · 驱动），12/18。
 	if a != nil {
-		y := r.Top + px(30)
-		drawDBGlyph(dc, p, box(r.Left+px(18), y+px(1), px(14), px(14)), c.Muted)
-		tx := r.Left + px(38)
-		p.textLeft(dc, box(tx, y, px(56), px(16)), p.tableHead, c.Muted, "执行目标")
-		tx += px(64)
-		p.textLeft(dc, box(tx, y, px(120), px(16)), p.status, c.Text, a.name)
-		tx += px(8) + textWidth(dc, p.status, a.name)
-		p.textLeft(dc, box(tx, y, px(160), px(16)), p.status, c.Muted, " / "+a.db+"  ·  "+a.driver)
+		drawDBGlyph(dc, p, box(titleL+px(2), row2Y+px(2), px(12), px(12)), c.Muted)
+		tx := titleL + px(22)
+		p.textLeft(dc, box(tx, row2Y, px(56), px(18)), p.tableHead, c.Muted, "执行目标")
+		tx += px(62)
+		p.textLeft(dc, box(tx, row2Y, px(140), px(18)), p.code, c.Text, a.name)
+		tx += px(8) + textWidth(dc, p.code, a.name)
+		p.textLeft(dc, box(tx, row2Y, r.Right-tx-px(16), px(18)), p.table, c.Muted, " / "+a.db+"  ·  "+a.driver)
 	}
 }
 
@@ -462,16 +466,11 @@ func cond(b bool, x, y uint32) uint32 {
 }
 
 func drawPlayGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	pts := []wapi.POINT{
-		{X: r.Left + 1, Y: r.Top},
-		{X: r.Right, Y: (r.Top + r.Bottom) / 2},
-		{X: r.Left + 1, Y: r.Bottom},
-	}
-	p.poly(dc, color, pts)
+	iconPlay(dc, p, r, color)
 }
 
 func drawStopGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.fillRect(dc, r, color)
+	iconStop(dc, p, r, color)
 }
 
 // ---------- 编辑器外框（Scintilla 覆盖正文） ----------
@@ -545,6 +544,12 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		canExport = true
 	}
 	drawSecondaryButton(dc, p, c, exportR, exportLabel, canExport, d.hoverIn(exportR))
+	// 导出图标（同源）叠加在按钮左侧；文案保持右侧。
+	ecol := c.Text
+	if !canExport {
+		ecol = c.DisabledText
+	}
+	iconExport(dc, p, box(exportR.Left+px(10), exportR.Top+(exportR.Bottom-exportR.Top-px(14))/2, px(14), px(14)), ecol)
 	if canExport {
 		d.hits.addFocus(exportR, act("export", "", 0), exportLabel)
 	}

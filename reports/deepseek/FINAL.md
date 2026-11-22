@@ -96,3 +96,41 @@ go run ./cmd/opstool -render gdi -keyboardprobe # D48 焦点链/可读标签
 | `-smoke -render gdi`（amd64） | 0，PASS |
 | `-smoke -render d2d`（amd64） | 0，PASS |
 | Win7 包 | 需 `scripts/build.ps1 -Win7` + 对应 SDK（Codex 负责），待实机 |
+
+## 细节优化（ui-detail-refinement.md · D24/D26/D48 复用）
+
+### 实际字体（150% DPI，原生窗口，`OPS_DEBUG_FONTS=1`）
+
+| 角色 | 请求栈首选 | 实际生效字体 | 说明 |
+| --- | --- | --- | --- |
+| UI 标签（含简中） | Microsoft YaHei UI | **Microsoft YaHei UI** | 已安装；含简中标签优先雅黑；Segoe UI 作英文/缺失回退 |
+| 品牌 OpsTool | Segoe UI | **Segoe UI** | 纯英文品牌栈 |
+| 等宽（SQL/JSON/终端/行号/定长数字） | Consolas | **Consolas** | 缺失时回退 Courier New |
+| 回退探测 | — | Microsoft YaHei=false、Courier New=true | 枚举真实可用族，非句柄非零判定 |
+
+### 落实要点
+
+- 字体：`font_windows.go` 用 `EnumFontFamiliesExW` 枚举；`makeStackFont` 只在已装族中按栈挑选；`actualFaceName` 用 `GetTextFaceW` 读回实际字体并记录（请求→实际），测量与绘制同源。
+- 目标条：`targetBarMinH` 44→64；标题 20/26（top+8）+ 间距 4 + 目标 12/18（top+38）+ 上下 8；徽标先占位再分配标题宽度，修复标题/目标行 4px 重叠。
+- 图标：`icons_windows.go` 24×24 母版、1.75 描边、按目标尺寸与 DPI 缩放（16 逻辑→100/125/150% = 16/20/24 物理）；设置=齿轮、数据库圆柱、表格、文件、运行实心三角、停止方框、排序箭头独立绘制（脱离字符串）、导出、详情分栏。
+- 对比度：浅色行号/注释 `#8A94A6`/`#6B7889` → `#5F6C80`，对 `#F6F7FB` 与 `#FFF` 均 ≥4.5:1（`TestD24ContrastLightLineNumber`）。
+
+### 相同工作区前后证据
+
+| 项 | 前 | 后 |
+| --- | --- | --- |
+| SQL 首屏（150% DPI，全屏 1707 抓取） | `shots/D24-before-sql.png`（目标行与标题重叠、设置小圆点、行号/注释偏淡、导出无图标） | `shots/D24-after-sql.png`（双行目标条分离、设置齿轮、行号/注释加深、导出图标、排序箭头独立） |
+| API 复用 | — | `shots/D48-after-api.png`（查看详情分栏图标、齿轮、统一字体） |
+| SSH/SFTP 复用 | — | `shots/D48-after-ssh.png`（统一文件图标、齿轮、字体） |
+
+### 回归与实测
+
+- build/vet/test 0；GDI/D2D 冒烟 PASS；`-keyboardprobe` PASS（6 模块焦点链、可读标签）；`-paintprobe` PASS（图标/字体缓存释放、鼠标同控件移动零额外重绘）。
+- 单测新增：`TestD24ContrastLightLineNumber`、`TestD48IconScaling`（含字体选择逻辑由运行时诊断覆盖）。
+
+### 待实机（本轮未执行）
+
+- 100%/125% 真实系统 DPI 下图标实像素与基线校对（本机为 150%）；Win7 SP1/Win10/Win11 与 RDP 实际覆盖。
+- 中文 IME 组合输入的光标对齐（Scintilla 原生支持，需实机输入法）。
+- 屏幕阅读器对图标按钮名称的播报；长订单号「原值查看/复制」交互入口（当前详情抽屉显示原值，表格省略）。
+

@@ -80,6 +80,17 @@
 | D49 | 已通过（部分实机） | `GOARCH=amd64` 与 `386` 均编译 0；`386 go vet`/`go test`（含 httpsvc 回环）PASS；amd64 GDI 冒烟 0、D2D 冒烟 0。Win7 包按 `scripts/build.ps1 -Win7` + SDK 由 Codex 构建（不在本线路写入范围），实机待验。 |
 | D50 | 已通过 | 产出 `FINAL.md`、`INTEGRATION.md`、`PROGRESS.md`；最终 SHA 见 FINAL；提交范围限 `cmd/opstool/`、`internal/editor/`、`reports/deepseek/`。 |
 
+## 细节优化 D24/D26/D48（ui-detail-refinement.md 输入）
+
+- **原生字体选择与回退**：新增 `cmd/opstool/font_windows.go`，用 `EnumFontFamiliesExW` 枚举已装字体族；`makeStackFont` 只从实际存在的族按栈挑选，并用 `GetTextFaceW` 读回实际字体（不再以句柄非零判定）。实测 150% DPI：UI=`Microsoft YaHei UI`、品牌=`Segoe UI`、等宽=`Consolas`（请求→实际一致）；`Microsoft YaHei`、`Courier New` 回退集合已探测。`OPS_DEBUG_FONTS=1` 输出请求 vs 实际与关键族是否安装。UI 栈改为「雅黑优先」（含简中标签），品牌单独 `fontStackBrand`（Segoe UI 优先）。
+- **目标条两行**：`targetBarMinH` 44→64；标题 20/26 从 top+8、间距 4、第二行执行目标 12/18 从 top+38、上下各 8；右侧先分配环境/权限徽标再给标题剩余宽度并省略。修复原标题与目标行重叠 4px。
+- **关键图标同源**：新增 `cmd/opstool/icons_windows.go`（24×24 网格母版、1.75 基准描边、按目标尺寸与 DPI 缩放，`iconScale` 网格→像素、`pen()` 随尺寸）。设置改为齿轮（原为小圆点）、数据库圆柱、表格、文件、运行实心三角、停止方框、排序上/下箭头（脱离字符串，表头单独绘制并预留 14px）、导出（下箭头入托盘）、详情（分栏图形）。`drawGearGlyph/drawDBGlyph/drawTableGlyph/drawFileGlyph/drawPlayGlyph/drawStopGlyph` 委托到同源实现。单测 `TestD48IconScaling`：16 逻辑→16/20/24 物理、网格 0/24 精确映射、pen≥1。
+- **浅色对比度**：行号 `#8A94A6`→`#5F6C80`、注释 `#6B7889`→`#5F6C80`；单测 `TestD24ContrastLightLineNumber` 校验对 `#F6F7FB` 与 `#FFFFFF` 均 ≥4.5:1。
+- **前后对照**（相同工作区、原生窗口、150% DPI、全屏 1707 抓取）：`shots/D24-before-sql.png` vs `shots/D24-after-sql.png`；复用 `shots/D48-after-api.png`、`D48-after-ssh.png`。
+- **回归**：build/vet/test 0；GDI/D2D 冒烟 PASS；`-keyboardprobe` PASS（改后仍全模块可读标签）；`-paintprobe` PASS（图标/字体缓存释放、无双缓冲回归）。
+- **待实机**：100%/125% 真实系统 DPI 与图标实像素校对；Win7/10/11 与 RDP；中文 IME 光标对齐；长订单号「原值查看/复制」入口（当前详情抽屉可看原值，表格省略显示）；屏幕阅读器标签播报。
+
+
 
 
 
