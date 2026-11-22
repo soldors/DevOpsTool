@@ -22,4 +22,4 @@
 | G63 | 已通过 | `adapters/ssh/compat_test.go`：ResolveTarget（规范化/端口/凭据校验，Target 值冻结）、端口隔离持久化、错误信息无组合串/回显输入 | `go test ./internal/adapters/ssh/` | 0 | 无 |
 | G64 | 已通过 | `core/sshcfg/pending.go`：DiscardPending/DiscardHostPending/DiscardAllPendings；lifecycle_test.go（取消/目标切换/窗口结束/重复点击/静默丢弃 vs 取消/changed 三次重入均拒绝） | `go test ./internal/core/sshcfg/` | 0 | 无 |
 | G65 | 已通过 | `fxtest` AuthAttempts 计数；`adapters/ssh/phase_test.go`：探查期认证尝试=0、认证失败≥1、变更指纹后不再增加、停滞握手超时 300ms、迟到连接回收 | `go test ./internal/adapters/ssh/ -run "TestPhaseBoundary|TestDialTimeoutStalled|TestLateConnection"` | 0 | 无 |
-| G66 | 已通过 | `adapters/ssh/g66_test.go`：Start 阻塞在拨号时 ctx 取消（ErrCanceled+closed 终态+无残留）、按 (ID,Generation) 状态映射（旧代 closed 不覆盖新代 connected） | `go test ./internal/adapters/ssh/ -run "TestStartCancelWhileBlocked|TestOldGenerationTerminal"` | 0 | UI 按 INTEGRATION §5 映射 |
+| G66 | 已通过（含修复） | `adapters/ssh/session.go`：Start 错误路径保留会话 ID（与 Send G58 语义一致）；g66_test.go：阻塞拨号 ctx 取消（ErrCanceled+closed 终态+ID 一致+无残留）、按 (ID,Generation) 状态映射（旧代 closed 不覆盖新代 connected） | `go test ./internal/adapters/ssh/` | 0 | UI 按 INTEGRATION §5 映射 |
