@@ -29,3 +29,4 @@
 | G70 | 已通过 | `adapters/ssh/sftpbrowse.go`：ListDirWithScope（同 host+path 不同 scope 并行不互取消、NUL/超长校验、maxPathLen 4096）；g70_test.go（双会话并行、换代、中文/空/截断区分、长路径、条目不决定本地路径） | `go test ./internal/adapters/ssh/` | 0 | 无 |
 | G71 | 已通过 | `core/ssh/sftp.go`：DownloadOptions{Overwrite}+DownloadOpts（未确认→ErrState 保原文件）、SetReplaceFileForTest；g71_test.go（确认/未确认、同目标并发原子提交、磁盘失败保原文件、临时清理） | `go test ./internal/adapters/ssh/` | 0 | 占用文件语义为 Windows（G40 已覆盖） |
 | G72 | 已通过（含修复） | `core/ssh/sftp.go`：classifySFTP 补 connection lost→ErrAddress；g72_test.go：拨号/子系统/读取阶段事件边界取消、超时/断开/取消三类终态可区分、取消保原文件 | `go test ./internal/adapters/ssh/ -run "TestCancelAt|TestTimeoutVs|TestCancelKeeps"` | 0 | 落盘阶段为同步原子操作（无取消窗口，见 INTEGRATION） |
+| G73 | 已通过 | `core/audit/g73_test.go`：同名双下载独立追踪（succeeded+canceled）、重连代次按 RefID 去重、终端输入/输出/组合凭据/文件内容不入审计（全文扫描） | `go test ./internal/core/audit/` | 0 | 无 |
