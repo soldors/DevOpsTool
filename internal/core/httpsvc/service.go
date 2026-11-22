@@ -153,10 +153,13 @@ func (s *Service) Cancel(id string) {
 	}
 }
 
-// Close 等待全部请求结束。
+// Close 取消全部进行中的请求并等待其退出（G27 资源归属：服务关闭即回收）。
 func (s *Service) Close() {
 	s.mu.Lock()
 	s.closed = true
+	for _, task := range s.tasks {
+		task.cancel()
+	}
 	s.mu.Unlock()
 	s.wg.Wait()
 }
