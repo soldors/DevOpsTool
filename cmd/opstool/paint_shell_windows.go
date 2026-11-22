@@ -23,7 +23,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.brand, c.Text, "OpsTool")
 
 	rightEdge := bar.Right - px(12)
-	capW := px(40)
+	capW := px(43) // 参考图窗口按钮 43 逻辑宽
 	settings := box(rightEdge-3*capW-px(38), bar.Top+px(12), px(28), px(28))
 	findWidth := px(140)
 	if l.width < 1180 {
@@ -43,7 +43,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		active := m == d.app.module
 		if active {
 			p.fillRect(dc, box(r.Left, bar.Top, r.Right-r.Left, bar.Bottom-bar.Top), c.Panel)
-			p.hLine(dc, r.Left, bar.Bottom-px(2), r.Right-r.Left, c.Accent)
+			p.hLine(dc, r.Left+px(9), bar.Bottom-px(2), r.Right-r.Left-px(18), c.Accent)
 		}
 		txtColor := c.Muted
 		if active {
@@ -52,7 +52,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		if d.hoverIn(r) {
 			p.fillRect(dc, r, c.Hover)
 			if active {
-				p.hLine(dc, r.Left, bar.Bottom-px(2), r.Right-r.Left, c.Accent)
+				p.hLine(dc, r.Left+px(9), bar.Bottom-px(2), r.Right-r.Left-px(18), c.Accent)
 			}
 		}
 		if w >= px(27) {
