@@ -17,3 +17,4 @@
 | G88 | 通过 | `paint_api_windows.go`：缺失变量=WarningBg 徽标+Danger 名称、已解析=Muted 预览（截断 60）、apiVarKeys 提取；新增 `ui_v4_modules_api_vars_windows_test.go` | `go test ./cmd/opstool/ -run TestG88`；`go vet ./cmd/opstool/` | 0 | 计时信息沿用 resp.elapsed 展示（G87） |
 | G89 | 通过 | `api_auth_windows.go`：凭据引用/Basic 用户名/秘密值三个字段增加上方标签（10/14 字级、Muted），秘密标签随 basic extra 对齐；错误、空引用与按钮区维持既有布局 | `go test -count=1 ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 无 |
 | G90 | 通过 | 新增 `ui_v4_modules_api_states_windows_test.go`（状态色矩阵 200/204/3xx/4xx/5xx/未知、五类预置响应、pending/unsent/canceled/truncated 区分、errBadgeLabel 全分支）；makeAnchorWindow 初始化真实主题色板 | `go test ./cmd/opstool/ -run TestG90`；`go test ./cmd/opstool/ -count=1` | 0 | 无 |
+| G91 | 通过 | 新增 `ui_v4_modules_api_compact_windows_test.go`：1000×720/800×600 下侧栏 210/180、面板不重叠、请求面板 ≥208、发送/认证/取消矩形可达 | `go test ./cmd/opstool/ -run TestG91`；`go test ./cmd/opstool/` | 0 | 无 |
