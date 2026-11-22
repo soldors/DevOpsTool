@@ -18,3 +18,9 @@
 | G89 | 通过 | `api_auth_windows.go`：凭据引用/Basic 用户名/秘密值三个字段增加上方标签（10/14 字级、Muted），秘密标签随 basic extra 对齐；错误、空引用与按钮区维持既有布局 | `go test -count=1 ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 无 |
 | G90 | 通过 | 新增 `ui_v4_modules_api_states_windows_test.go`（状态色矩阵 200/204/3xx/4xx/5xx/未知、五类预置响应、pending/unsent/canceled/truncated 区分、errBadgeLabel 全分支）；makeAnchorWindow 初始化真实主题色板 | `go test ./cmd/opstool/ -run TestG90`；`go test ./cmd/opstool/ -count=1` | 0 | 无 |
 | G91 | 通过 | 新增 `ui_v4_modules_api_compact_windows_test.go`：1000×720/800×600 下侧栏 210/180、面板不重叠、请求面板 ≥208、发送/认证/取消矩形可达 | `go test ./cmd/opstool/ -run TestG91`；`go test ./cmd/opstool/` | 0 | 无 |
+| G92 | 通过 | 新增 `ui_v4_modules_ssh_windows_test.go`（主机侧栏 220 锚点、长文本绘制裁剪） | `go test ./cmd/opstool/ -run TestG92` | 0 | 无 |
+| G93 | 通过 | 同上：tabH 38、标签宽≥120、状态色矩阵（connected=Success 等 6 态）、状态标签互异 | `go test ./cmd/opstool/ -run TestG93` | 0 | 无 |
+| G94 | 通过 | 同上：终端行距 22、工具条 44、输入区 40 锚点 | `go test ./cmd/opstool/ -run TestG94` | 0 | 无 |
+| G95 | 通过 | 同上：新建主机表单卡 480×340、五行字段 28、标签/输入列宽 | `go test ./cmd/opstool/ -run TestG95` | 0 | 无 |
+| G96 | 通过 | 同上：指纹卡 SHA256 完整可读、awaitTrust 标签、接受/取消双按钮 | `go test ./cmd/opstool/ -run TestG96` | 0 | 无 |
+| G97 | 通过 | 同上：changed 阻断文案锚点（阻断/人工验证）、Accent 等待色、不进入 connected | `go test ./cmd/opstool/ -run TestG97` | 0 | 无 |
