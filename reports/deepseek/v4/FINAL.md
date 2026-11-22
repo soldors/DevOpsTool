@@ -4,7 +4,7 @@
 
 - 工作树：`D:\Codes\DevOpsTool\.cache\long-run-v4\deepseek-ui`（分支 `v4-deepseek-ui`）
 - 任务基线 SHA：`24d1caf1e64060e96f5f9cab2bfbccca0dd08ac7`（`v4-ui-baseline`；`4c6dd4f` 为祖先）
-- 最终代码 SHA：见本文件末尾「最终 SHA」（本报告与代码同一提交）
+- 最终代码 SHA：`258f3d11bc3cccdbe6f2acc01ab4f1cfeaa491da`（D81–D110 收尾提交；本报告随后的小改动不改变源码行为）
 - 完成汇总：30 轮。通过：D81–D110（其中 D107 真实多 DPI、Win7/10/11 独立、RDP、IME 为**待实机**；其余为模拟/本机实测）。
 
 ## 2. 30 轮结果
