@@ -27,4 +27,4 @@ G196,PASS,77e01f3,TestN06G196DarkFocusContrast: dark tokens distinct; dark matri
 G197,PASS,77e01f3,TestN06G197CJKInputCompose: IME compose/commit/cancel pure logic; paste path = editor-owned (SQL line)
 G198,PASS,77e01f3,keyboardprobe + dark keyboardprobe rerun PASS; screen-reader conditions unavailable (recorded)
 G199,PASS,77e01f3,checks/G199-shared-wiring.md: full archive of shared input wiring needs
-G200,PASS,(final sha pending),FINAL.md + INTEGRATION.md + PROGRESS.csv + shots; N06-end tag
+G200,PASS,47faeb4,FINAL.md + INTEGRATION.md + PROGRESS.csv + shots; N06-end tag
