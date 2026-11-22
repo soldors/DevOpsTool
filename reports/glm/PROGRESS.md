@@ -28,3 +28,4 @@
 | G39 | 已通过 | `adapters/ssh/sftpbrowse.go`：BrowseManager（ListDir/Cancel/Close，BrowseID+Generation，有界 5000 条截断，取消关闭专用连接解除阻塞读，换代丢弃旧结果）、保留 SFTPClient.ListDir | `go test ./internal/adapters/ssh/`（browse_test.go：大目录截断/空目录/中文/失败分类/ctx 取消+Cancel(id)/换代丢弃/代次回显） | 0 | 极快机器上取消窗口未命中时跳过（语义由 Cancel 用例覆盖） |
 | G40 | 已通过 | `adapters/ssh/sftp.go`：临时文件落点注释明确（同目录原子提交）、提交前 temp.Sync()；commit_test.go（覆盖已有目标/取消后用户文件可读不变/占用目标失败清理） | `go test ./internal/adapters/ssh/` | 0 | 非场景为 Windows 语义（OPSTOOL_SKIP_OCCUPIED 可跳过） |
 | G41 | 已通过 | `fxtest` SSHServer.CloseConns（模拟断线）；transfer_test.go（同名双任务 ID 隔离+归属、1MiB 节流+单调、CloseConns 断线打断等待、重复取消+并发 Close 终态唯一/无残留） | `go test ./internal/adapters/ssh/` | 0 | 无 |
+| G42 | 已通过 | `adapters/ssh/gate_test.go`（组合门禁：指纹确认→终端→列目录→下载→取消→变更阻断→断开回收）+ INTEGRATION.md §5（指纹流程/代次语义/浏览语义/试用步骤） | `go test ./internal/adapters/ssh/ -run TestFullJourneyGate` | 0 | 无 |
