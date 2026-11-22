@@ -291,9 +291,7 @@ func TestD29MaskedValue(t *testing.T) {
 func TestD42TwoSessionsIsolated(t *testing.T) {
 	d := &nativeWindow{dpi: 96, app: newAppState()}
 	d.newSSHSession("bastion-staging")
-	if len(d.app.ssh.sessions) != 2 {
-		t.Fatalf("sessions=%d", len(d.app.ssh.sessions))
-	}
+	if len(d.app.ssh.sessions) != 2 { t.Fatalf("sessions=%d", len(d.app.ssh.sessions)) }
 	s0, s1 := d.app.ssh.sessions[0], d.app.ssh.sessions[1]
 	s0.lines = append(s0.lines, sshLine{"A-only", ""})
 	s1.lines = append(s1.lines, sshLine{"B-only", ""})
@@ -303,11 +301,7 @@ func TestD42TwoSessionsIsolated(t *testing.T) {
 }
 
 func containsLine(lines []sshLine, v string) bool {
-	for _, l := range lines {
-		if l.value == v {
-			return true
-		}
-	}
+	for _, l := range lines { if l.value == v { return true } }
 	return false
 }
 
@@ -319,12 +313,8 @@ func TestD42InputSubmit(t *testing.T) {
 	sess.input = "whoami"
 	n := len(sess.lines)
 	d.sshInputSubmit()
-	if len(sess.lines) < n+2 {
-		t.Fatalf("lines=%d want >= %d", len(sess.lines), n+2)
-	}
-	if sess.input != "" {
-		t.Fatal("input not cleared")
-	}
+	if len(sess.lines) < n+2 { t.Fatalf("lines=%d want >= %d", len(sess.lines), n+2) }
+	if sess.input != "" { t.Fatal("input not cleared") }
 }
 
 // TestD43OldGenerationDropped 关闭会话后其代次使迟到事件失效。
@@ -335,9 +325,7 @@ func TestD43OldGenerationDropped(t *testing.T) {
 	gen := sess.gen
 	id := sess.id
 	d.closeSSHSession(d.app.ssh.active)
-	if d.sshSessionByID(id) != nil {
-		t.Fatal("session not removed")
-	}
+	if d.sshSessionByID(id) != nil { t.Fatal("session not removed") }
 	// 模拟迟到：按旧 id/gen 找会话应失败。
 	if cur := d.sshSessionByID(id); cur != nil && cur.gen == gen {
 		t.Fatal("stale event would apply to removed session")
@@ -347,9 +335,7 @@ func TestD43OldGenerationDropped(t *testing.T) {
 // TestD44MockServiceBoundary 校验 UI 侧 sshService 接口存在且 mock 可实现（D44 接线槽）。
 func TestD44MockServiceBoundary(t *testing.T) {
 	var svc sshService = &mockSSHService{}
-	if svc == nil {
-		t.Fatal("sshService boundary missing")
-	}
+	if svc == nil { t.Fatal("sshService boundary missing") }
 }
 
 // TestD24ContrastLightLineNumber 校验浅色行号/注释 #5F6C80 对 #F6F7FB 与 #FFFFFF 对比度≥4.5。
