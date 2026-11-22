@@ -5,6 +5,7 @@ package main
 
 import (
 	"testing"
+	"time"
 )
 
 func TestG90StatusCodeColorMatrix(t *testing.T) {
@@ -37,6 +38,11 @@ func TestG90PresetsProduceDistinctStates(t *testing.T) {
 		"timeout": func(r apiResponse) bool { return r.err != "" && r.errKind == "timeout" },
 	}
 	for kind, check := range cases {
+		if kind == "ok" {
+			// ok 预置：保留既有响应（基线样本 200），显式设置以保证断言有效。
+			a := &d.app.api
+			a.response = &apiResponse{status: "200 OK", code: 200, body: "{\"ok\": true}", size: 12, elapsed: 20 * time.Millisecond}
+		}
 		d.presetAPIResponse(kind)
 		a := d.app.api
 		if !a.sent || a.pending {
