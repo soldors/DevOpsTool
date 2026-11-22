@@ -15,7 +15,11 @@ import (
 
 // makeAnchorWindow 构造 96 DPI 的无窗口 nativeWindow（纯布局计算）。
 func makeAnchorWindow() *nativeWindow {
-	return &nativeWindow{dpi: 96, app: newAppState()}
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	// G90：初始化真实主题色板（GDI 字体/画笔在无窗口下可构造），
+	// 使颜色断言（成功/危险/Muted）有意义。
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	return d
 }
 
 // logicalRect 把物理像素矩形换算回 96 DPI 逻辑值（四舍五入到整逻辑像素）。
