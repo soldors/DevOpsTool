@@ -462,6 +462,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-env":
 		d.cycleAPIEnv()
+	case "api-auth":
+		d.cycleAPIAuth()
 	case "api-coll":
 		d.app.api.activeColl = a.n
 		d.app.api.activeReq = -1

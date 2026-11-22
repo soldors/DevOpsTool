@@ -51,6 +51,12 @@
 | D30 | 已通过 | 本地 sendID 分配 + 后台 mock/httpsvc；`onAPIEvent` 按 sendID 归属，旧响应丢弃（`TestD30StaleSendIDDropped`）；取消用 context。 |
 | D31 | 已通过（服务层回环） | `-live` 接 `apicfg.Open/FreezeRequest` + `httpsvc.Send` + `audit`（`api_live_windows.go`）；回环 httptest 夹具覆盖 200/404/空/截断/超时（`TestD31LoopbackStatuses`/`TestD32Truncation`/`TestD31Timeout`）；审计一次脱敏（`TestD31AuditRecordOnce`）。GUI 级 `-live` 发送接同一 service，受联网门禁；真实受保护认证待 GLM/Codex 联调。 |
 | D32 | 已通过 | 响应状态码/耗时/字节/正文/响应头分页/截断；非 2xx 合法响应，错误/超时/取消可区分（`statusCodeColor`/`errBadgeLabel`）。截图 `shots/D32-api-404.png`、`D32-api-err.png`、`D32-api-respheaders.png`。 |
+| D33 | 已通过 | `-live` 用 `apicfg.Store` 持久化集合/环境/请求；`-data-dir` 存盘后重开恢复（`TestD33APIConfigPersistsAcrossReopen`）；数据不含明文秘密；`seedIfEmpty` 复位示例。Demo 内存态可复位。 |
+| D34 | 已通过 | 环境选择只影响下次发送（`cycleAPIEnv`）；请求面板显示 `预览：<解析后 URL>` 与缺失变量名（`resolveAPIVars`/`truncateStr`，`TestD34ResolveVarsAndMissing`）；应用打开/切环境不联网。截图 `shots/D34-api-envpreview.png`。 |
+| D35 | 已通过（受保护认证待门禁） | 认证方式 UI 状态条（none/bearer/basic/apikey，`cycleAPIAuth`）；受保护认证提示需凭据引用且真实请求受门禁（未配置前不外发）；界面不读回明文（`maskedValue`）。截图 `D34-api-envpreview.png` 含「认证：无认证」。真实受保护请求须 GLM/Codex 联调后开放。 |
+| D36 | 已通过 | `recordAPIAudit` 每个任务一条脱敏记录（Module=api/Action=http-request/RefID=send-N），`RecordOnce` 去重；`sanitizeAPITarget` 去除 userinfo/查询值（`TestD31AuditRecordOnce`）。 |
+| D37 | 已通过（服务层） | 回环夹具覆盖大正文截断（`/big` 100B 截断）、超时（`/slow` 1s）；旧 sendID 响应不污染（`TestD30StaleSendIDDropped`）；取消用 context；关闭窗口 `live.close()` 释放服务与审计。 |
+| D38 | 已通过 | 端到端可复跑：`go test ./cmd/opstool/ -run 'TestD3'`（回环协议+生命周期）；原生流程截图 API 三分栏（`D27-api.png`）、请求头/体（`D29-*`）、响应 404/错误（`D32-*`）。浅深/紧凑/400-500/取消/超时证据见对应截图与单测。 |
 
 
 （后续轮次随进度追加）

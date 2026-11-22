@@ -250,3 +250,27 @@ func (d *nativeWindow) presetAPIResponse(kind string) {
 		// ok：保留默认 200
 	}
 }
+
+// cycleAPIAuth 循环认证方式（D35：none/bearer/basic/apikey）。
+func (d *nativeWindow) cycleAPIAuth() {
+	a := &d.app.api
+	if a.pending {
+		return
+	}
+	order := []string{"none", "bearer", "basic", "apikey"}
+	cur := 0
+	for i, v := range order {
+		if v == a.authStyle {
+			cur = i
+		}
+	}
+	a.authStyle = order[(cur+1)%len(order)]
+	// D35：受保护认证在 -live 且凭据已配置护栏通过前，明确提示不发起真实请求。
+	switch a.authStyle {
+	case "bearer", "basic", "apikey":
+		d.setToast("受保护认证：" + a.authStyle + "（需凭据引用；真实请求受门禁，未配置前不发外发）")
+	default:
+		d.setToast("已切换为无认证请求")
+	}
+	d.invalidate()
+}

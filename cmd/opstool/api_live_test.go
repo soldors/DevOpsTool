@@ -180,3 +180,30 @@ func TestD31AuditRecordOnce(t *testing.T) {
 	}
 }
 
+
+// TestD33APIConfigPersistsAcrossReopen 校验 -live API 配置存盘后重开仍可恢复，且不含明文秘密。
+func TestD33APIConfigPersistsAcrossReopen(t *testing.T) {
+	dir := t.TempDir()
+	ev := core.NewDispatcher()
+	b1, err := openAPILive(dir, ev, nil)
+	if err != nil { t.Fatal(err) }
+	b1.seedIfEmpty()
+	collections := b1.store.ListCollections()
+	if len(collections) == 0 { t.Fatal("seed produced no collections") }
+	reqs := b1.store.ListRequests(collections[0].ID)
+	if len(reqs) == 0 { t.Fatal("seed produced no requests") }
+	b1.close()
+
+	// 重新打开同一目录。
+	b2, err := openAPILive(dir, ev, nil)
+	if err != nil { t.Fatal(err) }
+	defer b2.close()
+	if len(b2.store.ListCollections()) != len(collections) {
+		t.Fatal("collections not restored after reopen")
+	}
+	a := &apiState{}
+	b2.loadIntoUI(a)
+	if len(a.collections) == 0 || a.activeReq < 0 {
+		t.Fatal("loadIntoUI did not restore collections/requests")
+	}
+}

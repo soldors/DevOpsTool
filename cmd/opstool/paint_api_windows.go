@@ -190,7 +190,24 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	}
 	p.hLine(dc, r.Left, ty+px(30), r.Right-r.Left, c.Border)
 
-	bodyR := box(r.Left, ty+px(34), r.Right-r.Left, r.Bottom-(ty+px(34))-px(8))
+	// D34 变量预览 + D35 认证状态条（位于标签下方）。
+	infoY := ty + px(34)
+	env := api.activeEnvironment()
+	resolved, missing := api.resolveAPIVars(api.url)
+	if len(missing) > 0 {
+		names := strings.Join(missing, ", ")
+		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Danger, "缺失变量："+names)
+	} else if env != nil {
+		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Muted, "预览："+truncateStr(resolved, 60))
+	}
+	// 认证方式选择（回车循环）。
+	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
+	authR := box(r.Right-px(120), infoY-px(2), px(120), px(22))
+	drawSelect(dc, p, c, authR, "认证："+authLabel, api.pending, d.hoverIn(authR))
+	d.hits.addFocus(authR, act("api-auth", "", 0), "认证方式")
+	infoH := px(24)
+
+	bodyR := box(r.Left, ty+px(34)+infoH, r.Right-r.Left, r.Bottom-(ty+px(34)+infoH)-px(8))
 	switch api.tab {
 	case 0:
 		// 参数：从 URL 解析查询参数展示（只读预览）
@@ -373,6 +390,15 @@ func maskedValue(v string) string {
 		return ""
 	}
 	return "••••••"
+}
+
+// truncateStr 按 rune 截断字符串并加省略号。
+func truncateStr(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
 }
 
 // parseQueryParams 从 URL 提取查询参数（简单解析）。
