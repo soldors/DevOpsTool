@@ -360,11 +360,12 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			p.textLeft(dc, box(inner.Right-px(100), inner.Top, px(90), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
 		}
 	}
-	// 响应子标签
+	// 响应子标签（G87：按文本实际宽度排布，与请求编辑区标签一致）
 	ty := inner.Top + px(26)
+	tx := inner.Left
 	for i, name := range []string{"正文", "响应头"} {
-		w := textWidth(dc, p.body, name) + px(24)
-		tr := box(inner.Left+int32(i)*(px(90)), ty, w, px(26))
+		w := textWidth(dc, p.body, name) + px(26)
+		tr := box(tx, ty, w, px(26))
 		if i == api.respTab {
 			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
 			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
@@ -372,6 +373,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			p.textCenter(dc, tr, p.body, c.Muted, name)
 		}
 		d.hits.add(tr, act("api-resptab", "", i), name)
+		tx = tr.Right + px(4)
 	}
 
 	bodyR := box(inner.Left, ty+px(30), inner.Right-inner.Left, inner.Bottom-(ty+px(30)))
@@ -402,17 +404,24 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 
 func (d *nativeWindow) paintResponseHeaders(dc uintptr, r wapi.RECT, resp *apiResponse) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	y := r.Top
-	for _, h := range resp.headers {
+	// 表头（与请求头表格一致）
+	headerH := px(26)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
+	p.textLeft(dc, box(r.Left+px(8), r.Top, (r.Right-r.Left)/2, headerH), p.tableHead, c.Muted, "键")
+	p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
+	y := r.Top + headerH
+	for i, h := range resp.headers {
 		if y+px(22) > r.Bottom {
 			break
 		}
-		p.textLeft(dc, box(r.Left, y, r.Right/2-r.Left, px(22)), p.code, c.Muted, h.key)
+		p.textLeft(dc, box(r.Left+px(8), y, (r.Right-r.Left)/2-px(12), px(22)), p.code, c.Muted, h.key)
 		val := h.value
 		if h.secret {
 			val = maskedValue(val)
 		}
-		p.textLeft(dc, box(r.Left+r.Right/2-r.Left, y, r.Right/2-px(8), px(22)), p.code, c.Text, val)
+		p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, y, r.Right/2-px(16), px(22)), p.code, c.Text, val)
+		p.hLine(dc, r.Left, y+px(22)-1, r.Right-r.Left, c.Border)
+		_ = i
 		y += px(22)
 	}
 }
