@@ -24,20 +24,28 @@ import (
 	"opstool/internal/core/apicfg"
 )
 
+// 事件与模型中的体积上限（G28 冻结值）。
+const (
+	eventBodyPreviewLimit = 16 << 10 // 事件载荷中的正文预览上限（16 KiB，UTF-8 安全截断）
+	maxResponseHeaders    = 64       // 响应头条目上限
+	maxHeaderTotalBytes   = 64 << 10 // 响应头总字节上限
+)
+
 // Response 是一次请求的完整响应模型。
 type Response struct {
-	RequestID   string          `json:"requestId"`
-	StatusCode  int             `json:"statusCode"`
-	StatusText  string          `json:"statusText"`
-	Headers     []apicfg.Header `json:"headers"`
-	BodyPreview string          `json:"bodyPreview"`
-	BodyBytes   int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
-	TotalBytes  int64           `json:"totalBytes"` // Content-Length；-1 表示未知
-	Truncated   bool            `json:"truncated"`
-	TLSUsed     bool            `json:"tlsUsed"`
-	RemoteTLS   string          `json:"remoteTls,omitempty"` // TLS 版本描述
-	Elapsed     time.Duration   `json:"elapsedNanos"`
-	CompletedAt time.Time       `json:"completedAt"`
+	RequestID        string          `json:"requestId"`
+	StatusCode       int             `json:"statusCode"`
+	StatusText       string          `json:"statusText"`
+	Headers          []apicfg.Header `json:"headers"`
+	HeadersTruncated bool            `json:"headersTruncated,omitempty"` // G28：头数量/总字节超限
+	BodyPreview      string          `json:"bodyPreview"`
+	BodyBytes        int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
+	TotalBytes       int64           `json:"totalBytes"` // Content-Length；-1 表示未知
+	Truncated        bool            `json:"truncated"`
+	TLSUsed          bool            `json:"tlsUsed"`
+	RemoteTLS        string          `json:"remoteTls,omitempty"` // TLS 版本描述
+	Elapsed          time.Duration   `json:"elapsedNanos"`
+	CompletedAt      time.Time       `json:"completedAt"`
 }
 
 type activeRequest struct {
@@ -257,9 +265,20 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		resp.RemoteTLS = tlsVersionName(httpResp.TLS.Version)
 	}
 	resp.Headers = make([]apicfg.Header, 0, len(httpResp.Header))
+	headerBytes := 0
 	for key, vals := range httpResp.Header {
 		for _, v := range vals {
-			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v, Secret: isSecretHeader(key)})
+			if len(resp.Headers) >= maxResponseHeaders || headerBytes+len(key)+len(v) > maxHeaderTotalBytes {
+				resp.HeadersTruncated = true
+				continue // 超限的头不入模型
+			}
+			headerBytes += len(key) + len(v)
+			if isSecretHeader(key) {
+				// G28：已知敏感响应头的值不进入可展示模型。
+				resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: "", Secret: true})
+				continue
+			}
+			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v})
 		}
 	}
 	// 读取正文：最多 limit 字节，多读 1 字节探测截断。
@@ -279,11 +298,37 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		n = limit
 	}
 	resp.BodyBytes = int64(n)
-	resp.BodyPreview = string(body[:n])
+	resp.BodyPreview = safeTruncateUTF8(string(body[:n]), n)
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
-	s.publish(id, "succeeded", resp, nil)
+	// 事件载荷的正文预览单独限幅（UI 不需要完整预览）。
+	s.publish(id, "succeeded", eventResponse(resp), nil)
 	return resp, nil
+}
+
+// safeTruncateUTF8 在多字节字符边界处截断（text 已不超过 max 字节）。
+func safeTruncateUTF8(text string, max int) string {
+	if len(text) <= max {
+		return text
+	}
+	cut := text[:max]
+	for len(cut) > 0 && cut[len(cut)-1]&0xC0 == 0x80 {
+		cut = cut[:len(cut)-1]
+	}
+	if len(cut) > 0 && cut[len(cut)-1]&0xC0 == 0xC0 {
+		cut = cut[:len(cut)-1]
+	}
+	return cut
+}
+
+// eventResponse 返回事件载荷副本：正文预览限幅至 eventBodyPreviewLimit。
+func eventResponse(resp *Response) *Response {
+	if len(resp.BodyPreview) <= eventBodyPreviewLimit {
+		return resp
+	}
+	clone := *resp
+	clone.BodyPreview = safeTruncateUTF8(resp.BodyPreview, eventBodyPreviewLimit)
+	return &clone
 }
 
 // buildOutboundGuard 按冻结快照推导重定向防护配置。

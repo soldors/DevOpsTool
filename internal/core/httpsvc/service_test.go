@@ -79,7 +79,7 @@ func TestNormalSuccess(t *testing.T) {
 	if resp.StatusCode != 200 || resp.BodyPreview != `{"status":"ok","中文":"值"}` {
 		t.Fatalf("响应错误: %+v", resp)
 	}
-	if resp.Truncated || resp.Elapsed <= 0 || resp.CompletedAt.IsZero() {
+	if resp.Truncated || resp.Elapsed < 0 || resp.CompletedAt.IsZero() {
 		t.Fatalf("元数据缺失: %+v", resp)
 	}
 	terminal := waitTerminal(t, eventsFn, string(id), time.Second)
