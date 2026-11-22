@@ -11,9 +11,11 @@ package httpsvc
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
@@ -46,7 +48,23 @@ type Response struct {
 	RemoteTLS        string          `json:"remoteTls,omitempty"` // TLS 版本描述
 	Elapsed          time.Duration   `json:"elapsedNanos"`
 	CompletedAt      time.Time       `json:"completedAt"`
+
+	// 分段计时（G29）：全部基于实测；未采集的阶段时长为 0 且
+	// StagesCollected 对应位不置位（区分"未采集"与 0）。
+	StageDNS        time.Duration `json:"stageDnsNanos,omitempty"`
+	StageConnect    time.Duration `json:"stageConnectNanos,omitempty"`
+	StageTLS        time.Duration `json:"stageTlsNanos,omitempty"`
+	StageFirstByte  time.Duration `json:"stageFirstByteNanos,omitempty"`
+	StagesCollected uint32        `json:"stagesCollected,omitempty"`
 }
+
+// StagesCollected 位标志。
+const (
+	StageDNSBit       = 1 << iota // DNS 解析
+	StageConnectBit               // TCP 建连
+	StageTLSBit                   // TLS 握手
+	StageFirstByteBit             // 请求发出到首字节
+)
 
 type activeRequest struct {
 	id     string
@@ -241,6 +259,8 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		return nil, ce
 	}
 	started := time.Now()
+	stages := &stageCollector{started: started}
+	req = req.WithContext(withStageTrace(req.Context(), stages))
 	httpResp, doErr := s.client.Do(req)
 	if doErr != nil {
 		ce := classify("http.send", doErr, secrets)
@@ -301,6 +321,9 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	resp.BodyPreview = safeTruncateUTF8(string(body[:n]), n)
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
+	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
+		stages.dns, stages.connect, stages.tls, stages.firstByte
+	resp.StagesCollected = stages.mask()
 	// 事件载荷的正文预览单独限幅（UI 不需要完整预览）。
 	s.publish(id, "succeeded", eventResponse(resp), nil)
 	return resp, nil
@@ -468,4 +491,62 @@ func (s *Service) publish(id string, state string, payload any, err *core.Error)
 		Payload: payload,
 		Err:     err,
 	})
+}
+
+// stageCollector 通过 httptrace 实测分段耗时；同一阶段只记录首次
+// （重试/重定向后的复用连接不再覆盖）。未触发的阶段保持 0 且不置位。
+type stageCollector struct {
+	started   time.Time
+	dnsStart  time.Time
+	connStart time.Time
+	tlsStart  time.Time
+	dns       time.Duration
+	connect   time.Duration
+	tls       time.Duration
+	firstByte time.Duration
+	seen      uint32
+}
+
+func (c *stageCollector) mark(bit uint32, start time.Time) {
+	if c.seen&bit != 0 {
+		return
+	}
+	c.seen |= bit
+	switch bit {
+	case StageDNSBit:
+		c.dns = time.Since(start)
+	case StageConnectBit:
+		c.connect = time.Since(start)
+	case StageTLSBit:
+		c.tls = time.Since(start)
+	case StageFirstByteBit:
+		c.firstByte = time.Since(c.started)
+	}
+}
+
+func (c *stageCollector) mask() uint32 { return c.seen }
+
+func withStageTrace(ctx context.Context, c *stageCollector) context.Context {
+	trace := &httptrace.ClientTrace{
+		DNSStart: func(httptrace.DNSStartInfo) { c.dnsStart = time.Now() },
+		DNSDone: func(httptrace.DNSDoneInfo) {
+			if !c.dnsStart.IsZero() {
+				c.mark(StageDNSBit, c.dnsStart)
+			}
+		},
+		ConnectStart: func(_, _ string) { c.connStart = time.Now() },
+		ConnectDone: func(_, _ string, _ error) {
+			if !c.connStart.IsZero() {
+				c.mark(StageConnectBit, c.connStart)
+			}
+		},
+		TLSHandshakeStart: func() { c.tlsStart = time.Now() },
+		TLSHandshakeDone: func(_ tls.ConnectionState, _ error) {
+			if !c.tlsStart.IsZero() {
+				c.mark(StageTLSBit, c.tlsStart)
+			}
+		},
+		GotFirstResponseByte: func() { c.mark(StageFirstByteBit, c.started) },
+	}
+	return httptrace.WithClientTrace(ctx, trace)
 }
