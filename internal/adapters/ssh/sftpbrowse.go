@@ -157,11 +157,29 @@ func (m *BrowseManager) run(ctx context.Context, id core.BrowseID, load *dirLoad
 		return
 	}
 	load.conn = conn
-	sftpClient, err := sftp.NewClient(conn)
-	if err != nil {
-		conn.Close()
-		m.finish(load, id, nil, core.NewError(core.ErrInternal, "sftp.browse", "SFTP 子系统不可用", err))
+	// 子系统建立可取消（G69：握手后阻塞的夹具覆盖）。
+	type sftpInit struct {
+		client *sftp.Client
+		err    error
+	}
+	initCh := make(chan sftpInit, 1)
+	go func() {
+		c, e := sftp.NewClient(conn)
+		initCh <- sftpInit{c, e}
+	}()
+	var sftpClient *sftp.Client
+	select {
+	case <-ctx.Done():
+		conn.Close() // 解除阻塞的建立阶段
+		m.finish(load, id, nil, core.NewError(core.ErrCanceled, "sftp.browse", "浏览已取消", ctx.Err()))
 		return
+	case r := <-initCh:
+		if r.err != nil {
+			conn.Close()
+			m.finish(load, id, nil, core.NewError(core.ErrInternal, "sftp.browse", "SFTP 子系统不可用", r.err))
+			return
+		}
+		sftpClient = r.client
 	}
 
 	started := time.Now()

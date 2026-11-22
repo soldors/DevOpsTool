@@ -35,6 +35,7 @@ type SSHServer struct {
 	activeSessions int32
 	sessionSeq     int32
 	sftpRoot       string
+	stallSFTP      bool   // 握手后阻塞 SFTP 子系统应答（G69 夹具）
 	authCounter    *int32 // 认证回调计数（G65 阶段边界验证）
 
 	connsMu sync.Mutex
@@ -167,6 +168,10 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 			req.Reply(true, nil)
 		case "subsystem":
 			if len(req.Payload) > 4 && string(req.Payload[4:]) == "sftp" {
+				if s.stallSFTP {
+					// 阻塞夹具：不应答子系统请求（客户端挂在建立阶段）。
+					continue
+				}
 				req.Reply(true, nil)
 				s.serveSFTP(channel)
 				return
@@ -195,6 +200,9 @@ func (s *SSHServer) serveSFTP(channel gossh.Channel) {
 	}
 	channel.Close()
 }
+
+// SetStallSFTP 开启握手后阻塞（子系统请求不应答）夹具（G69）。
+func (s *SSHServer) SetStallSFTP(stall bool) { s.stallSFTP = stall }
 
 // SetSFTPRoot 启用 SFTP 子系统并设定根目录（连接建立前调用）。
 // 服务端把请求路径拼接在该目录下；客户端使用相对路径访问。
