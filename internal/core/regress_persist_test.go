@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -280,7 +279,5 @@ func TestSingleWriterPerFile(t *testing.T) {
 			t.Fatalf("%s 为空", name)
 		}
 	}
-	var mu sync.Mutex
-	_ = mu
 	_ = core.NewDispatcher() // 事件总线不属于持久化写入方
 }

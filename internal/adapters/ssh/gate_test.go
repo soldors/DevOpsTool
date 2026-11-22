@@ -106,14 +106,13 @@ func TestFullJourneyGate(t *testing.T) {
 	deadline = time.Now().Add(20 * time.Second)
 	var termState string
 	for time.Now().Before(deadline) {
-		mu := rec.mu
-		mu.Lock()
+		rec.mu.Lock()
 		for _, ev := range rec.log {
 			if ev.ID == string(transferID) && (ev.State == "succeeded" || ev.State == "failed" || ev.State == "canceled") {
 				termState = ev.State
 			}
 		}
-		mu.Unlock()
+		rec.mu.Unlock()
 		if termState != "" {
 			break
 		}
