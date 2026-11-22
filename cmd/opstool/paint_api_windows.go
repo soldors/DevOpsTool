@@ -294,7 +294,7 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		}
 		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, bodyR, px(radiusControl), border, condI32(api.editField == "body", 2, 1))
-		drawCodeBlock(dc, p, c, inset(bodyR, px(10), px(8)), api.body)
+		drawCodeBlock(d, dc, p, c, inset(bodyR, px(10), px(8)), api.body)
 		d.hits.addFocus(bodyR, act("api-body", "", 0), "请求体")
 	}
 }
@@ -391,7 +391,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	default:
 		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, bodyR, px(radiusControl), c.Border, 1)
-		drawCodeBlockScroll(dc, p, c, inset(bodyR, px(10), px(8)), resp.body, api.respScroll)
+		drawCodeBlockScroll(d, dc, p, c, inset(bodyR, px(10), px(8)), resp.body, api.respScroll)
 		if resp.truncate {
 			note := box(bodyR.Right-px(180), bodyR.Bottom-px(22), px(170), px(18))
 			p.roundRect(dc, note, px(9), c.WarningBg)
@@ -496,7 +496,7 @@ func parseQueryParams(url string) [][2]string {
 }
 
 // drawCodeBlockScroll 绘制可滚动代码块（按行偏移）。
-func drawCodeBlockScroll(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string, scroll int) {
+func drawCodeBlockScroll(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string, scroll int) {
 	lines := splitLines(text)
 	y := r.Top
 	start := scroll
@@ -518,8 +518,8 @@ func drawCodeBlockScroll(dc uintptr, p nativePainter, c colorToken, r wapi.RECT,
 var _ = wapi.RECT{}
 
 // drawCodeBlock 绘制代码块（从顶部开始，超出裁剪）。
-func drawCodeBlock(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string) {
-	drawCodeBlockScroll(dc, p, c, r, text, 0)
+func drawCodeBlock(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string) {
+	drawCodeBlockScroll(d, dc, p, c, r, text, 0)
 }
 
 // splitLines 按换行拆分文本。

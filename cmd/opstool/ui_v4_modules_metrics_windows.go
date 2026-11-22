@@ -22,3 +22,7 @@ const (
 	uiV4SidebarAPINarrow = 180
 	uiV4SidebarSSH       = 220 // SSH 主机清单宽
 )
+
+const (
+	uiV4CodeLineH = 24 // 代码/正文行距（13/24 字级，ui-design-spec）
+)
