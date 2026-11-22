@@ -168,16 +168,35 @@ func apiMethodColor(c colorToken, m string) uint32 {
 }
 
 // paintAPIRequest 绘制中间请求编辑区。
+// apiRequestRowRects 计算请求标题行（方法/URL/发送）矩形（G84）。
+// 保证发送按钮永远不被 URL 挤压：URL 宽度下限 60，不足时压缩 URL。
+func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR wapi.RECT) {
+	methodW := px(96)
+	sendW := px(96)
+	gap := px(8)
+	minURL := px(60)
+	rowTop := r.Top + px(10)
+	rowH := px(32)
+	methodR = box(r.Left, rowTop, methodW, rowH)
+	sendR = box(r.Right-sendW, rowTop, sendW, rowH)
+	urlLeft := methodR.Right + gap
+	urlRight := sendR.Left - gap
+	urlW := urlRight - urlLeft
+	if urlW < minURL {
+		urlW = minURL
+	}
+	urlR = box(urlLeft, rowTop, urlW, rowH)
+	return
+}
+
 func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	api := &d.app.api
 	p.fillRect(dc, r, c.Canvas)
-	// 方法 + URL 行
-	methodR := box(r.Left, r.Top+px(10), px(96), px(32))
+	// 方法 + URL 行（G84：几何提取到 apiRequestRowRects，保证主操作不被覆盖）
+	methodR, urlR, sendR := apiRequestRowRects(r, px)
 	drawSelect(dc, p, c, methodR, api.method, api.pending, d.hoverIn(methodR))
 	d.hits.addFocus(methodR, act("api-method", "", 0), "HTTP 方法")
-	sendW := px(96)
-	urlR := box(methodR.Right+px(8), r.Top+px(10), r.Right-methodR.Right-sendW-px(16), px(32))
 	border := c.Border
 	if api.editField == "url" {
 		border = c.Accent
@@ -186,7 +205,6 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
 	p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
 	d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
-	sendR := box(r.Right-sendW-px(8), r.Top+px(10), sendW, px(32))
 	sendLabel := "发送"
 	if api.pending {
 		sendLabel = "发送中…"
