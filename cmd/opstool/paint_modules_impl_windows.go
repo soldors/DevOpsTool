@@ -15,9 +15,9 @@ func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	y := d.moduleContext(dc, r, "SQL 追踪", "本地查询记录 · 数据来源：本地执行事件")
 	// 工具栏：搜索 + 耗时门槛
-	toolH := px(48)
+	toolH := px(uiV4ToolbarH)
 	tool := box(r.Left, y, r.Right-r.Left, toolH)
-	searchR := box(r.Left+px(20), y+px(10), px(300), px(28))
+	searchR := box(r.Left+px(uiV4ContextPadX), y+px(uiV4ControlY), px(300), px(uiV4ControlH))
 	drawSearchField(dc, p, c, searchR, d.app.trace.search, "搜索脚本或执行目标…")
 	d.hits.addFocus(searchR, act("trace-search", "", 0), "搜索")
 	p.textLeft(dc, box(r.Left+px(336), y+px(14), px(40), px(20)), p.table, c.Muted, "耗时")
@@ -151,14 +151,14 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	y := d.moduleContext(dc, r, "操作审计", "查询、请求和终端会话的操作记录")
 	// 工具栏
-	searchR := box(r.Left+px(20), y+px(10), px(320), px(28))
+	searchR := box(r.Left+px(uiV4ContextPadX), y+px(uiV4ControlY), px(320), px(uiV4ControlH))
 	drawSearchField(dc, p, c, searchR, d.app.audit.search, "搜索操作或目标…")
 	d.hits.addFocus(searchR, act("audit-search", "", 0), "搜索")
 	p.textLeft(dc, box(r.Left+px(356), y+px(14), px(40), px(20)), p.table, c.Muted, "模块")
 	modR := box(r.Left+px(396), y+px(10), px(120), px(28))
 	drawSelect(dc, p, c, modR, d.app.audit.moduleFilter, false, d.hoverIn(modR))
 	d.hits.addFocus(modR, act("audit-module", "", 0), "模块筛选")
-	y += px(48)
+	y += px(uiV4ToolbarH)
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 	rows := d.auditRows()
 	inner := box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16))
@@ -186,7 +186,7 @@ func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	y := d.moduleContext(dc, r, "资产管理", "数据库连接、API 集合与 SSH 主机")
 	inv := &d.app.inventory
-	searchR := box(r.Left+px(20), y+px(10), px(300), px(28))
+	searchR := box(r.Left+px(uiV4ContextPadX), y+px(uiV4ControlY), px(300), px(uiV4ControlH))
 	drawSearchField(dc, p, c, searchR, inv.search, "搜索名称、地址或驱动…")
 	d.hits.addFocus(searchR, act("inv-search", "", 0), "搜索资产")
 	p.textLeft(dc, box(r.Left+px(336), y+px(14), px(32), px(20)), p.table, c.Muted, "类型")
@@ -205,7 +205,7 @@ func (d *nativeWindow) paintAssets(dc uintptr, r wapi.RECT) {
 	drawPlusGlyph(dc, p, box(addR.Left+px(12), addR.Top+px(7), px(14), px(14)), c.PrimaryText)
 	p.textLeft(dc, box(addR.Left+px(34), addR.Top, addR.Right-addR.Left-px(40), addR.Bottom-addR.Top), p.bodyStrong, c.PrimaryText, "新建连接")
 	d.hits.addFocus(addR, act("asset-new", "", 0), "新建连接")
-	y += px(48)
+	y += px(uiV4ToolbarH)
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 	d.paintAssetTable(dc, box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16)))
 }

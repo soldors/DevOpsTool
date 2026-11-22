@@ -16,12 +16,12 @@ import (
 // apiLayout 计算 API 页三栏矩形。
 func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wapi.RECT) {
 	px := d.px
-	ctxH := px(64)
+	ctxH := px(uiV4ContextHeight)
 	ctx = box(r.Left, r.Top, r.Right-r.Left, ctxH)
 	body := box(r.Left, r.Top+ctxH, r.Right-r.Left, r.Bottom-r.Top-ctxH)
-	sideW := px(210)
+	sideW := px(uiV4SidebarAPI)
 	if body.Right-body.Left < px(900) {
-		sideW = px(180)
+		sideW = px(uiV4SidebarAPINarrow)
 	}
 	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	rest := body.Right - side.Right
@@ -48,10 +48,10 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 		sub = api.unavailable
 	}
 	// 顶部上下文（复用 moduleContext 的绘制风格但保留 API 的详情按钮）
-	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(64))
+	ctxR := box(r.Left, r.Top, r.Right-r.Left, px(uiV4ContextHeight))
 	p.fillRect(dc, ctxR, c.Rail)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(10), r.Right-r.Left-px(220), px(30)), p.pageTitle, c.Text, title)
-	p.textLeft(dc, box(r.Left+px(20), r.Top+px(40), r.Right-r.Left-px(220), px(18)), p.table, c.Muted, sub)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4TitleY), r.Right-r.Left-px(220), px(uiV4TitleH)), p.pageTitle, c.Text, title)
+	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4SubY), r.Right-r.Left-px(220), px(uiV4SubH)), p.table, c.Muted, sub)
 	// 环境选择（右上）
 	env := api.activeEnvironment()
 	envName := "无环境"
@@ -70,7 +70,7 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	}
 	drawSecondaryButton(dc, p, c, insp, "查看详情", true, d.hoverIn(insp))
 	d.hits.addFocus(insp, act("inspector", "", 0), "查看详情")
-	p.hLine(dc, r.Left, r.Top+px(64)-1, r.Right-r.Left, c.Border)
+	p.hLine(dc, r.Left, r.Top+px(uiV4ContextHeight)-1, r.Right-r.Left, c.Border)
 
 	_, side, req, resp := d.apiLayout(r)
 	d.paintAPISidebar(dc, side)
@@ -93,47 +93,62 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	drawPlusGlyph(dc, p, addR, c.Muted)
 	d.hits.add(addR, act("api-coll-new", "", 0), "新建集合")
 
-	y := r.Top + px(44)
+	// G83 · 侧栏搜索：过滤集合与请求（呈现层）。
+	searchTop := r.Top + px(40)
+	searchR := box(r.Left+px(10), searchTop, r.Right-r.Left-px(20), px(28))
+	drawSearchField(dc, p, c, searchR, apiSidebarSearch, "搜索集合或请求…")
+	d.hits.addFocus(searchR, act("api-sidebar-search", "", 0), "搜索集合")
+	y := searchR.Bottom + px(6)
+
 	for ci, coll := range api.collections {
+		if !apiSidebarMatches(apiSidebarSearch, coll) {
+			continue // 搜索过滤：未命中的集合整组隐藏
+		}
 		collH := px(28)
 		collR := box(r.Left+px(6), y, r.Right-r.Left-px(12), collH)
 		if d.hoverIn(collR) {
 			p.roundRect(dc, collR, px(4), c.Hover)
 		}
+		// 折叠指示：▼ 展开 / ▶ 折叠（点击行右侧的箭头区域切换）。
+		expanded := ci == api.activeColl && !apiCollCollapsed[ci]
+		chev := box(collR.Right-px(24), collR.Top+px(7), px(14), px(14))
+		drawChevronGlyph(d, dc, p, chev, expanded, c.Muted)
+		d.hits.add(chev, act("api-coll-toggle", "", ci), "折叠/展开")
 		drawFolderGlyph(dc, p, box(collR.Left+px(8), collR.Top+px(7), px(14), px(14)), c.Warning)
-		p.textLeft(dc, box(collR.Left+px(28), collR.Top, collR.Right-collR.Left-px(36), collH), p.bodyStrong, c.Text, coll.name)
+		p.textLeft(dc, box(collR.Left+px(28), collR.Top, collR.Right-collR.Left-px(44), collH), p.bodyStrong, c.Text, coll.name)
 		d.hits.add(collR, act("api-coll", "", ci), coll.name)
 		y += collH
-		expanded := ci == api.activeColl
-		if expanded {
-			for ri, req := range coll.reqs {
-				rr := box(r.Left+px(20), y, r.Right-r.Left-px(28), px(30))
-				sel := ci == api.activeColl && ri == api.activeReq
-				if sel {
-					p.roundRect(dc, rr, px(4), c.Selected)
-				} else if d.hoverIn(rr) {
-					p.roundRect(dc, rr, px(4), c.Hover)
-				}
-				methodColor := apiMethodColor(c, req.method)
-				p.textLeft(dc, box(rr.Left+px(8), rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
-				tc := c.Text
-				if sel {
-					tc = c.Accent
-				}
-				p.textLeft(dc, box(rr.Left+px(56), rr.Top, rr.Right-rr.Left-px(64), rr.Bottom-rr.Top), p.table, tc, req.name)
-				d.hits.add(rr, act2("api-req", coll.id, req.id), req.name)
-				y += px(30)
-			}
-			// 新建请求
-			nr := box(r.Left+px(20), y+px(2), r.Right-r.Left-px(28), px(24))
-			if d.hoverIn(nr) {
-				p.roundRect(dc, nr, px(4), c.Hover)
-			}
-			drawPlusGlyph(dc, p, box(nr.Left+px(6), nr.Top+px(4), px(14), px(14)), c.Muted)
-			p.textLeft(dc, box(nr.Left+px(26), nr.Top, nr.Right-nr.Left-px(30), nr.Bottom-nr.Top), p.table, c.Muted, "新建请求")
-			d.hits.add(nr, act("api-req-new", "", 0), "新建请求")
-			y += px(28)
+		if !expanded {
+			continue
 		}
+		for _, ri := range apiSidebarVisibleReqs(apiSidebarSearch, coll) {
+			req := coll.reqs[ri]
+			rr := box(r.Left+px(20), y, r.Right-r.Left-px(28), px(30))
+			sel := ci == api.activeColl && ri == api.activeReq
+			if sel {
+				p.roundRect(dc, rr, px(4), c.Selected)
+			} else if d.hoverIn(rr) {
+				p.roundRect(dc, rr, px(4), c.Hover)
+			}
+			methodColor := apiMethodColor(c, req.method)
+			p.textLeft(dc, box(rr.Left+px(8), rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
+			tc := c.Text
+			if sel {
+				tc = c.Accent
+			}
+			p.textLeft(dc, box(rr.Left+px(56), rr.Top, rr.Right-rr.Left-px(64), rr.Bottom-rr.Top), p.table, tc, req.name)
+			d.hits.add(rr, act2("api-req", coll.id, req.id), req.name)
+			y += px(30)
+		}
+		// 新建请求
+		nr := box(r.Left+px(20), y+px(2), r.Right-r.Left-px(28), px(24))
+		if d.hoverIn(nr) {
+			p.roundRect(dc, nr, px(4), c.Hover)
+		}
+		drawPlusGlyph(dc, p, box(nr.Left+px(6), nr.Top+px(4), px(14), px(14)), c.Muted)
+		p.textLeft(dc, box(nr.Left+px(26), nr.Top, nr.Right-nr.Left-px(30), nr.Bottom-nr.Top), p.table, c.Muted, "新建请求")
+		d.hits.add(nr, act("api-req-new", "", 0), "新建请求")
+		y += px(28)
 		y += px(4)
 	}
 }
@@ -153,16 +168,42 @@ func apiMethodColor(c colorToken, m string) uint32 {
 }
 
 // paintAPIRequest 绘制中间请求编辑区。
+// apiRequestRowRects 计算请求标题行（方法/URL/发送）矩形（G84）。
+// 保证发送按钮永远不被 URL 挤压：URL 宽度下限 60，不足时压缩 URL。
+func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR wapi.RECT) {
+	methodW := px(96)
+	sendW := px(96)
+	gap := px(8)
+	minURL := px(60)
+	rowTop := r.Top + px(10)
+	rowH := px(32)
+	methodR = box(r.Left, rowTop, methodW, rowH)
+	sendR = box(r.Right-sendW, rowTop, sendW, rowH)
+	urlLeft := methodR.Right + gap
+	urlRight := sendR.Left - gap
+	urlW := urlRight - urlLeft
+	// G84：URL 宽度下限 60，但绝不越过发送按钮（可用空间不足时压缩 URL）。
+	if urlW < minURL {
+		urlW = minURL
+		if urlLeft+urlW > sendR.Left {
+			urlW = sendR.Left - urlLeft
+			if urlW < 0 {
+				urlW = 0
+			}
+		}
+	}
+	urlR = box(urlLeft, rowTop, urlW, rowH)
+	return
+}
+
 func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	api := &d.app.api
 	p.fillRect(dc, r, c.Canvas)
-	// 方法 + URL 行
-	methodR := box(r.Left, r.Top+px(10), px(96), px(32))
+	// 方法 + URL 行（G84：几何提取到 apiRequestRowRects，保证主操作不被覆盖）
+	methodR, urlR, sendR := apiRequestRowRects(r, px)
 	drawSelect(dc, p, c, methodR, api.method, api.pending, d.hoverIn(methodR))
 	d.hits.addFocus(methodR, act("api-method", "", 0), "HTTP 方法")
-	sendW := px(96)
-	urlR := box(methodR.Right+px(8), r.Top+px(10), r.Right-methodR.Right-sendW-px(16), px(32))
 	border := c.Border
 	if api.editField == "url" {
 		border = c.Accent
@@ -171,7 +212,6 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
 	p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
 	d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
-	sendR := box(r.Right-sendW-px(8), r.Top+px(10), sendW, px(32))
 	sendLabel := "发送"
 	if api.pending {
 		sendLabel = "发送中…"
@@ -211,9 +251,13 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	resolved, missing := api.resolveAPIVars(api.url)
 	if len(missing) > 0 {
 		names := strings.Join(missing, ", ")
-		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Danger, "缺失变量："+names)
-	} else if env != nil {
-		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Muted, "预览："+truncateStr(resolved, 60))
+		// G88：缺失变量 → WarningBg 徽标 + Danger 名称（视觉可辨）。
+		p.roundRect(dc, box(r.Left, infoY-px(2), px(74), px(22)), px(radiusControl), c.WarningBg)
+		p.textCenter(dc, box(r.Left, infoY-px(2), px(74), px(22)), p.status, c.Warning, "缺失变量")
+		p.textLeft(dc, box(r.Left+px(82), infoY, r.Right-r.Left-px(90), px(18)), p.status, c.Danger, names)
+	} else if env != nil && len(apiVarKeys(api.url)) > 0 {
+		// 已解析：Muted 预览（截断 60）。
+		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Muted, "已解析预览："+truncateStr(resolved, 60))
 	}
 	// 认证方式选择（回车循环）。
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
@@ -225,17 +269,24 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	bodyR := box(r.Left, ty+px(34)+infoH, r.Right-r.Left, r.Bottom-(ty+px(34)+infoH)-px(8))
 	switch api.tab {
 	case 0:
-		// 参数：从 URL 解析查询参数展示（只读预览）
-		p.textLeft(dc, box(bodyR.Left, bodyR.Top, bodyR.Right-bodyR.Left, px(20)), p.tableHead, c.Muted, "查询参数")
-		yy := bodyR.Top + px(24)
+		// G85 · 参数：键/值两列表格（与请求头同构），长值省略，行距 30。
+		headerH := px(26)
+		p.fillRect(dc, box(bodyR.Left, bodyR.Top, bodyR.Right-bodyR.Left, headerH), c.Raised)
+		p.textLeft(dc, box(bodyR.Left+px(8), bodyR.Top, (bodyR.Right-bodyR.Left)/2, headerH), p.tableHead, c.Muted, "键")
+		p.textLeft(dc, box(bodyR.Left+(bodyR.Right-bodyR.Left)/2, bodyR.Top, (bodyR.Right-bodyR.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
+		yy := bodyR.Top + headerH
 		params := parseQueryParams(api.url)
 		if len(params) == 0 {
-			p.textLeft(dc, box(bodyR.Left, yy, bodyR.Right-bodyR.Left, px(20)), p.table, c.Muted, "（无查询参数）")
+			p.textLeft(dc, box(bodyR.Left+px(8), yy, bodyR.Right-bodyR.Left-px(16), px(20)), p.table, c.Muted, "（无查询参数）")
 		}
 		for _, kv := range params {
-			p.textLeft(dc, box(bodyR.Left, yy, bodyR.Right/2-bodyR.Left, px(24)), p.code, c.Text, kv[0])
-			p.textLeft(dc, box(bodyR.Left+bodyR.Right/2, yy, bodyR.Right/2-px(8), px(24)), p.code, c.Muted, kv[1])
-			yy += px(26)
+			rowR := box(bodyR.Left, yy, bodyR.Right-bodyR.Left, px(30))
+			keyW := (rowR.Right - rowR.Left) / 2
+			// 长值省略：由 textLeft 按 GDI 裁剪；键列用 code 字体、值列 Muted。
+			p.textLeft(dc, inset(box(rowR.Left, yy, keyW, px(30)), px(8), 0), p.code, c.Text, kv[0])
+			p.textLeft(dc, inset(box(rowR.Left+keyW, yy, rowR.Right-rowR.Left-keyW-px(8), px(30)), px(8), 0), p.code, c.Muted, kv[1])
+			p.hLine(dc, rowR.Left, yy+px(30)-1, rowR.Right-rowR.Left, c.Border)
+			yy += px(30)
 		}
 	case 1:
 		// 请求头：可编辑键值对
@@ -247,7 +298,7 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		}
 		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, bodyR, px(radiusControl), border, condI32(api.editField == "body", 2, 1))
-		drawCodeBlock(dc, p, c, inset(bodyR, px(10), px(8)), api.body)
+		drawCodeBlock(d, dc, p, c, inset(bodyR, px(10), px(8)), api.body)
 		d.hits.addFocus(bodyR, act("api-body", "", 0), "请求体")
 	}
 }
@@ -280,6 +331,10 @@ func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
 			}
 			p.textLeft(dc, inset(cell.rect, px(8), 0), p.code, c.Text, shown)
 		}
+		// G85：受保护头标签（层级明确：遮蔽值 + 显式标记）。
+		if isProtectedAPIHeader(h) {
+			drawMiniBadge(dc, p, c, box(valR.Right-px(64), valR.Top+px(4), px(58), px(20)), "受保护", c.Warning)
+		}
 		d.hits.addFocus(keyR, act("api-hkey", "", i), "请求头键")
 		d.hits.addFocus(valR, act("api-hval", "", i), "请求头值")
 		y += px(30)
@@ -309,11 +364,12 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			p.textLeft(dc, box(inner.Right-px(100), inner.Top, px(90), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
 		}
 	}
-	// 响应子标签
+	// 响应子标签（G87：按文本实际宽度排布，与请求编辑区标签一致）
 	ty := inner.Top + px(26)
+	tx := inner.Left
 	for i, name := range []string{"正文", "响应头"} {
-		w := textWidth(dc, p.body, name) + px(24)
-		tr := box(inner.Left+int32(i)*(px(90)), ty, w, px(26))
+		w := textWidth(dc, p.body, name) + px(26)
+		tr := box(tx, ty, w, px(26))
 		if i == api.respTab {
 			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
 			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
@@ -321,6 +377,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			p.textCenter(dc, tr, p.body, c.Muted, name)
 		}
 		d.hits.add(tr, act("api-resptab", "", i), name)
+		tx = tr.Right + px(4)
 	}
 
 	bodyR := box(inner.Left, ty+px(30), inner.Right-inner.Left, inner.Bottom-(ty+px(30)))
@@ -340,7 +397,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	default:
 		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, bodyR, px(radiusControl), c.Border, 1)
-		drawCodeBlockScroll(dc, p, c, inset(bodyR, px(10), px(8)), resp.body, api.respScroll)
+		drawCodeBlockScroll(d, dc, p, c, inset(bodyR, px(10), px(8)), resp.body, api.respScroll)
 		if resp.truncate {
 			note := box(bodyR.Right-px(180), bodyR.Bottom-px(22), px(170), px(18))
 			p.roundRect(dc, note, px(9), c.WarningBg)
@@ -351,17 +408,24 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 
 func (d *nativeWindow) paintResponseHeaders(dc uintptr, r wapi.RECT, resp *apiResponse) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	y := r.Top
-	for _, h := range resp.headers {
+	// 表头（与请求头表格一致）
+	headerH := px(26)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
+	p.textLeft(dc, box(r.Left+px(8), r.Top, (r.Right-r.Left)/2, headerH), p.tableHead, c.Muted, "键")
+	p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
+	y := r.Top + headerH
+	for i, h := range resp.headers {
 		if y+px(22) > r.Bottom {
 			break
 		}
-		p.textLeft(dc, box(r.Left, y, r.Right/2-r.Left, px(22)), p.code, c.Muted, h.key)
+		p.textLeft(dc, box(r.Left+px(8), y, (r.Right-r.Left)/2-px(12), px(22)), p.code, c.Muted, h.key)
 		val := h.value
 		if h.secret {
 			val = maskedValue(val)
 		}
-		p.textLeft(dc, box(r.Left+r.Right/2-r.Left, y, r.Right/2-px(8), px(22)), p.code, c.Text, val)
+		p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, y, r.Right/2-px(16), px(22)), p.code, c.Text, val)
+		p.hLine(dc, r.Left, y+px(22)-1, r.Right-r.Left, c.Border)
+		_ = i
 		y += px(22)
 	}
 }
@@ -445,7 +509,7 @@ func parseQueryParams(url string) [][2]string {
 }
 
 // drawCodeBlockScroll 绘制可滚动代码块（按行偏移）。
-func drawCodeBlockScroll(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string, scroll int) {
+func drawCodeBlockScroll(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string, scroll int) {
 	lines := splitLines(text)
 	y := r.Top
 	start := scroll
@@ -467,8 +531,8 @@ func drawCodeBlockScroll(dc uintptr, p nativePainter, c colorToken, r wapi.RECT,
 var _ = wapi.RECT{}
 
 // drawCodeBlock 绘制代码块（从顶部开始，超出裁剪）。
-func drawCodeBlock(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string) {
-	drawCodeBlockScroll(dc, p, c, r, text, 0)
+func drawCodeBlock(d *nativeWindow, dc uintptr, p nativePainter, c colorToken, r wapi.RECT, text string) {
+	drawCodeBlockScroll(d, dc, p, c, r, text, 0)
 }
 
 // splitLines 按换行拆分文本。
@@ -484,5 +548,20 @@ func splitLines(s string) []string {
 		cur += string(ch)
 	}
 	out = append(out, cur)
+	return out
+}
+
+// apiVarKeys 提取文本中引用的变量键（去重，保序）。
+func apiVarKeys(text string) []string {
+	matches := varRefPattern.FindAllStringSubmatch(text, -1)
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range matches {
+		key := strings.TrimSpace(m[1])
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, key)
+		}
+	}
 	return out
 }
