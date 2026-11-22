@@ -106,3 +106,34 @@ func (s *Service) Cancel(id core.RunID)
 | Win7/Win10/Win11 实机 | ⏳ 待实机 | 需目标环境，沿 REL-01 清单 |
 
 阻塞点：无代码阻塞；外部环境仅真库与目标系统（G75 处理）。
+
+## 9. G63–G68 增量（SSH 线，v3）
+
+```go
+// adapters/ssh（G63/G66/G68）
+func (c *Client) ResolveTarget(host string, port int, credRef core.CredentialRef) (core.Target, *core.Error)
+func (m *Manager) Start(...) (core.SSHID, *Session, error) // 错误路径也返回 ID（事件同 ID）
+type Session struct { ID core.SSHID; Generation uint64; Done() <-chan struct{}; /* … */ }
+
+// core/sshcfg（G64）
+func (s *Store) DiscardPending(token string)              // 目标切换（静默）
+func (s *Store) DiscardHostPending(host string, port int) // 目标切换
+func (s *Store) DiscardAllPendings()                       // 窗口结束
+type Record struct { /* … */ ReConfirmed bool }
+```
+
+### 桌面接线样例（G68 组合门禁流程，ssh/gate_v3_test.go）
+```
+ResolveTarget(host, port, credRef)                    // 目标构造与校验
+InspectHostKey → unknown → BeginHostKeyConfirmation   // 指纹确认（认证尝试=0）
+ConfirmPending(token)                                 // 用户确认
+Manager.Start → Session.Write/Resize                  // 正常连接，不自动下发命令
+Manager.Reconnect(同 ID) → Generation+1               // 重连
+密钥轮换 → InspectHostKey → changed → 连接阻断         // 变更拒绝
+Session.Close → 服务端会话/连接归零                    // 回收
+```
+
+### 令牌生命周期（G64）
+- 取消：CancelPending（痕迹"取消"）；目标切换：DiscardHostPending（静默）；
+- 窗口结束：DiscardAllPendings；重复点击：首个 ConfirmPending 消费令牌，后续失败；
+- changed 指纹：ConfirmPending 恒拒绝（ErrHostKey），仅 ConfirmPendingAfterReview 可确认（ReConfirmed=true）。
