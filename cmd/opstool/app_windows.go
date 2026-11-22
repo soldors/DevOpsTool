@@ -431,6 +431,11 @@ type apiState struct {
 	authDraftKey string         // 录入中的秘密（遮蔽显示，不读回控件）
 	authField    int            // 0 引用名/1 秘密值
 	authErr      string         // 上次录入失败原因（保留可恢复草稿）
+
+	// D59：环境变量与旧数据迁移状态
+	envMigrationPending int    // 待迁移的旧版明文秘密条数
+	envMigrationErr     string // 迁移失败原因（可重试）
+	envMissing          []string // 当前解析缺失的变量名
 }
 
 // authRefInfo 是一条凭据引用的可展示元数据。
@@ -470,9 +475,10 @@ type apiEnvironment struct {
 }
 
 type apiVar struct {
-	key    string
-	value  string
-	secret bool
+	key     string
+	value   string
+	secret  bool
+	credRef string // D59：受保护变量绑定的凭据引用
 }
 
 type apiResponse struct {

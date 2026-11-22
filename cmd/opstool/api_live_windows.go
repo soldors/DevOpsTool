@@ -91,7 +91,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 	for _, e := range b.store.ListEnvironments() {
 		ae := apiEnvironment{id: e.ID, name: e.Name}
 		for _, v := range e.Variables {
-			ae.vars = append(ae.vars, apiVar{key: v.Key, value: v.Value, secret: v.Secret})
+			ae.vars = append(ae.vars, apiVar{key: v.Key, value: v.Value, secret: v.Secret, credRef: string(v.CredentialRef)})
 		}
 		a.environments = append(a.environments, ae)
 	}
