@@ -138,7 +138,7 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
-		return "", nil, core.NewError(core.ErrState, "ssh.start", "管理器已关闭", nil)
+		return id, nil, core.NewError(core.ErrState, "ssh.start", "管理器已关闭", nil)
 	}
 	m.mu.Unlock()
 	m.publish(id, m.currentGeneration(id), "connecting")
@@ -164,25 +164,25 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 	conn, _, err := client.dialWithAuth(ctx, t, s)
 	if err != nil {
 		m.publish(id, generation, "closed", err)
-		return "", nil, err
+		return id, nil, err
 	}
 	sess, err := conn.NewSession()
 	if err != nil {
 		conn.Close()
 		m.publish(id, generation, "closed", err)
-		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开会话通道", err)
+		return id, nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开会话通道", err)
 	}
 	stdin, err := sess.StdinPipe()
 	if err != nil {
 		conn.Close()
 		m.publish(id, generation, "closed", err)
-		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输入通道", err)
+		return id, nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输入通道", err)
 	}
 	stdout, err := sess.StdoutPipe()
 	if err != nil {
 		conn.Close()
 		m.publish(id, generation, "closed", err)
-		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输出通道", err)
+		return id, nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输出通道", err)
 	}
 	if size.Rows < 1 || size.Cols < 1 {
 		size = WindowSize{Cols: 80, Rows: 24}
@@ -190,12 +190,12 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 	if err := sess.RequestPty("xterm-256color", size.Rows, size.Cols, gossh.TerminalModes{}); err != nil {
 		conn.Close()
 		m.publish(id, generation, "closed", err)
-		return "", nil, core.NewError(core.ErrInternal, "ssh.pty", "PTY 请求被拒绝", err)
+		return id, nil, core.NewError(core.ErrInternal, "ssh.pty", "PTY 请求被拒绝", err)
 	}
 	if err := sess.Shell(); err != nil {
 		conn.Close()
 		m.publish(id, generation, "closed", err)
-		return "", nil, core.NewError(core.ErrInternal, "ssh.shell", "Shell 启动被拒绝", err)
+		return id, nil, core.NewError(core.ErrInternal, "ssh.shell", "Shell 启动被拒绝", err)
 	}
 
 	session := &Session{

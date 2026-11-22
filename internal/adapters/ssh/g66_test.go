@@ -37,6 +37,7 @@ func TestStartCancelWhileBlockedInDial(t *testing.T) {
 
 	store := trustFixture(t)
 	rec := newEventRecorder()
+	rec.subscribe()
 	m := NewManager(store, rec.subs)
 	defer m.Close()
 
@@ -86,6 +87,7 @@ func TestOldGenerationTerminalCannotOverrideNew(t *testing.T) {
 	store := trustFixture(t)
 	ConfirmServerForTest(t, store, srv)
 	rec := newEventRecorder()
+	rec.subscribe()
 	m := NewManager(store, rec.subs)
 	defer m.Close()
 
