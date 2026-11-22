@@ -11,3 +11,4 @@
 | G52 | 已通过 | `core/credentials`：Entry.FieldNames 元数据、RequiredFields/MatchFields/ValidateRef（有效/丢失/字段不匹配可区分）、选择器与错误无值泄漏 | `go test ./internal/core/credentials/`（refs_test.go 5 用例） | 0 | 无 |
 | G53 | 已通过 | `core/apicfg/migrate_test.go`：保护失败（第 N 条）回滚、替换失败保持原件+凭据幂等重试、并发重入恰 3 条、v1/v2/匿名旧配置重开、迁移期间合法配置可用 | `go test ./internal/core/apicfg/` | 0 | 无 |
 | G54 | 已通过 | `core/apicfg`：FrozenRequest.SecretSources（path/query/header/body/auth 定位，无值）+ secretValues（内存，不序列化）、RequiredFieldsFor；`core/httpsvc`：outboundSecrets 脱敏集（认证+冻结值）用于预览/头/错误；secret_sources_test.go（回显服务器全泄漏面扫描、无写回验证） | `go test ./internal/core/apicfg/`；`go test ./internal/core/httpsvc/` | 0 | 无 |
+| G55 | 已通过 | `core/httpsvc/policy_test.go`：双 TLS 源夹具（A→B）；凭据请求跨源=显式 302 且 B 零命中/授权头不转发；秘密查询=阻断；凭据降级=显式 302、匿名降级=ErrTLS；匿名跟随回归+证书校验保留 | `go test ./internal/core/httpsvc/`（policy_test.go 4 用例） | 0 | 无 |
