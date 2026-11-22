@@ -288,3 +288,17 @@ func sortStrings(list []string) {
 		}
 	}
 }
+
+// RequiredFieldsFor 按出站认证风格返回必需字段（字符串形式，供 apicfg 使用）。
+// "bearer"→password；"basic"→username+password；"apikey"→apiKey。
+func RequiredFieldsFor(style string) []string {
+	switch style {
+	case "bearer":
+		return []string{"password"}
+	case "basic":
+		return []string{"username", "password"}
+	case "apikey":
+		return []string{"apiKey"}
+	}
+	return nil
+}

@@ -162,7 +162,7 @@ func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets
 	}()
 
 	s.publish(string(id), "sending", nil, nil)
-	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit)
+	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit, outboundSecrets(frozen, secrets))
 	if err != nil {
 		return id, nil, err
 	}
@@ -250,7 +250,7 @@ func timeoutOf(f apicfg.FrozenRequest) time.Duration {
 }
 
 // execute 构建请求、发送并读取响应。
-func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int) (*Response, error) {
+func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int, redact map[string]string) (*Response, error) {
 	guard := buildOutboundGuard(f)
 	req, err := buildRequest(context.WithValue(ctx, redirectGuardKey{}, guard), f, secrets)
 	if err != nil {
@@ -263,7 +263,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	req = req.WithContext(withStageTrace(req.Context(), stages))
 	httpResp, doErr := s.client.Do(req)
 	if doErr != nil {
-		ce := classify("http.send", doErr, secrets)
+		ce := classify("http.send", doErr, redact)
 		state := "failed"
 		if ce.Kind == core.ErrCanceled {
 			state = "canceled"
@@ -298,6 +298,11 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 				resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: "", Secret: true})
 				continue
 			}
+			// G54：响应头值等于已解析秘密（服务器回显）→ 移除值。
+			if containsSecretValue(v, redact) {
+				resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: "", Secret: true})
+				continue
+			}
 			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v})
 		}
 	}
@@ -308,7 +313,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		readErr = nil
 	}
 	if readErr != nil {
-		ce := classify("http.read", readErr, secrets)
+		ce := classify("http.read", readErr, redact)
 		ce.Message = "响应读取中断: " + ce.Message
 		s.publish(id, "failed", nil, ce)
 		return nil, ce
@@ -318,7 +323,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		n = limit
 	}
 	resp.BodyBytes = int64(n)
-	resp.BodyPreview = safeTruncateUTF8(string(body[:n]), n)
+	resp.BodyPreview = core.Scrub(safeTruncateUTF8(string(body[:n]), n), redact)
 	resp.Elapsed = time.Since(started)
 	resp.CompletedAt = time.Now()
 	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
@@ -357,6 +362,36 @@ func eventResponse(resp *Response) *Response {
 	clone := *resp
 	clone.BodyPreview = safeTruncateUTF8(resp.BodyPreview, eventBodyPreviewLimit)
 	return &clone
+}
+
+// outboundSecrets 汇总发送侧已解析秘密（认证字段 + 冻结受保护值），
+// 用于日志、错误、事件与预览的脱敏（G54）。
+func outboundSecrets(f apicfg.FrozenRequest, secrets core.Secrets) map[string]string {
+	set := map[string]string{}
+	for k, v := range secrets {
+		set[k] = v
+	}
+	for k, v := range f.SecretValues() {
+		set[k] = v
+	}
+	// 认证头实际值（Bearer/Basic 组合串）也纳入脱敏。
+	if f.AuthStyle == apicfg.AuthBearer || f.AuthStyle == apicfg.AuthAPIKey {
+		if token := f.SecretValues()["password"]; token == "" {
+			if token = secrets["password"]; token == "" {
+				token = secrets["apiKey"]
+			}
+		}
+	}
+	return set
+}
+
+func containsSecretValue(text string, redact map[string]string) bool {
+	for _, v := range redact {
+		if len(v) >= 3 && strings.Contains(text, v) {
+			return true
+		}
+	}
+	return false
 }
 
 // buildOutboundGuard 按冻结快照推导重定向防护配置。
