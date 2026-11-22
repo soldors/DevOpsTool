@@ -17,3 +17,4 @@
 | G28 | 已通过 | `core/httpsvc`：UTF-8 安全截断、事件预览 16KiB 限幅、敏感响应头值移除、头 64 条/64KiB 截断标记 HeadersTruncated | `go test ./internal/core/httpsvc/`（preview_test.go：5MiB 大响应/空+分块 -1/UTF-8 边界/二进制/敏感头/头超限/事件限幅/回显秘密） | 0 | 无 |
 | G29 | 已通过 | `core/httpsvc`：Response.Stage{DNS,Connect,TLS,FirstByte}+StagesCollected 位标志（httptrace 实测；复用连接/未触发阶段=未采集） | `go test ./internal/core/httpsvc/`（timing_test.go：新连接采集、TLS 阶段、复用连接未采集 Connect、UI 区分未采集与 0） | 0 | 无 |
 | G30 | 已通过 | `core/httpsvc`：tls_regression_test.go（默认客户端不跳过证书校验；分类矩阵：合法/非 2xx/超时/取消/证书/不可达；错误无凭据） | `go test ./internal/core/httpsvc/` | 0 | 真实公网证书链（可选） |
+| G31 | 已通过 | `core/audit/http.go`：RecordForHTTP（终态过滤）、SanitizeHTTPURL（省略查询与用户信息）、`core/httpsvc` Response.HTTPAuditStats | `go test ./internal/core/audit/`（http_test.go：重复终态单条、摘要无查询参数/授权头、失败+取消可追溯、URL 用例表） | 0 | 合并时选定唯一审计写入方（裁决） |
