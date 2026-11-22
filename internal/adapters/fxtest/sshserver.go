@@ -35,6 +35,7 @@ type SSHServer struct {
 	activeSessions int32
 	sessionSeq     int32
 	sftpRoot       string
+	authCounter    *int32 // 认证回调计数（G65 阶段边界验证）
 
 	connsMu sync.Mutex
 	conns   map[net.Conn]struct{}
@@ -52,8 +53,10 @@ func NewSSHServer(t *testing.T, allowedUser, allowedPass string) *SSHServer {
 	if err != nil {
 		t.Fatalf("构建签名器失败: %v", err)
 	}
+	var authAttempts int32
 	config := &gossh.ServerConfig{
 		PasswordCallback: func(conn gossh.ConnMetadata, password []byte) (*gossh.Permissions, error) {
+			atomic.AddInt32(&authAttempts, 1)
 			if allowedUser != "" && conn.User() == allowedUser && string(password) == allowedPass {
 				return &gossh.Permissions{}, nil
 			}
@@ -66,6 +69,7 @@ func NewSSHServer(t *testing.T, allowedUser, allowedPass string) *SSHServer {
 		t.Fatalf("监听失败: %v", err)
 	}
 	srv := &SSHServer{t: t, listener: listener, config: config, key: signer}
+	srv.authCounter = &authAttempts
 	go srv.acceptLoop()
 	t.Cleanup(srv.Close)
 	return srv
@@ -236,6 +240,14 @@ func (s *SSHServer) RotateKey() error {
 	s.key = signer
 	s.config.AddHostKey(signer)
 	return nil
+}
+
+// AuthAttempts 返回认证回调触发次数（G65 阶段边界：指纹校验应在认证前）。
+func (s *SSHServer) AuthAttempts() int32 {
+	if s.authCounter == nil {
+		return 0
+	}
+	return atomic.LoadInt32(s.authCounter)
 }
 
 // ConnCount 返回当前已建立的连接数（G44 资源回收测量）。
