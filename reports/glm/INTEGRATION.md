@@ -245,3 +245,34 @@ InspectHostKey（unknown）→ BeginHostKeyConfirmation → UI 展示指纹
 3. 确认后 `Manager.Start` 打开终端；`Session.Write/Resize`；输出按 Generation 归属；
 4. `BrowseManager.ListDir` 浏览目录（结果按 Generation 丢弃旧代）；`TransferManager.Download` 下载（进度/取消）；
 5. 断开：`Session.Close`（幂等）；退出：`Manager.Close/TransferManager.Close/BrowseManager.Close`。
+
+## 6. G45–G50 回归与依赖盘点
+
+- 回归修复（均在适配器/服务内，无公共文件改动）：
+  1. `postgres.RunQuery`：资产声明 ReadOnly 时强制会话只读（此前仅适配器开关生效）——G45；
+  2. `postgres` 权限探测补 `rolreadonly`（只读角色 → read-only）——G45；
+  3. `export.writeCSV`：行短于列数时输出空字段（此前越界 panic）——G47。
+- 依赖：无新增第三方依赖；`go.mod` 与基线一致。许可证见 FINAL.md 依赖表。
+- 唯一写入方（合并时核对）：assets.json→core/assets；credentials.json→core/credentials；
+  api.json→core/apicfg；trust.json→core/sshcfg；history.jsonl→core/audit。
+- 并发检测说明：CGO_ENABLED=0 下 `-race` 不可用；以终态唯一性断言 + 资源计数回落 + 重复运行替代（g44-metrics.md）。
+
+## 7. 裁决请求（G50）
+
+| # | 事项 | 来源轮次 | 建议 |
+| --- | --- | --- | --- |
+| 1 | HTTP 审计唯一写入方 | G31 | 合并时指定 UI 事件订阅处调用 `audit.RecordForHTTP`+`RecordOnce`（SSH/SFTP 同理：RecordForSSHAsset/RecordForSFTPAsset） |
+| 2 | SFTP 断点续传 | G40/G41 | 首期不实现（取消清理重下）；如需扩展本地/远端 offset 协议 |
+| 3 | 导出公式防护是否含 `-` 前缀 | G47（沿用 G12 裁决） | 维持现状（负号数字保留数值语义） |
+| 4 | apicfg v2 迁移的 UI 调用点 | G23 | Open 后检查 `PendingLegacySecrets()`，引导用户迁移（模板见 secrets_test.go） |
+| 5 | SSH changed 指纹的人工核验入口 | G34 | UI 提供"信任管理"页：列出 List()、按 ConfirmPendingAfterReview 处理 changed 待确认项 |
+| 6 | THIRD_PARTY_NOTICES 补充 | G49 | 本线路无新增依赖；如需统一补充见 v1 报告依赖表 |
+
+## 8. 最终验证汇总（G49 实测）
+
+```
+go test ./...        → 15 包 ok（含 cmd/opstool 桌面包）
+go vet ./...         → 干净
+x64 / x86 构建       → OK（CGO_ENABLED=0）
+go run ./cmd/opstool -smoke -render gdi → PASS（workbench visible, SQL editors highlighted, 3000 UI callbacks）
+```
