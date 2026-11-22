@@ -31,3 +31,5 @@
 | G102 | 通过 | 同上：门槛过滤（42ms 滤除/1200ms 保留）、搜索过滤、空态与全空态可区分、慢查询行断言 | `go test ./cmd/opstool/ -run TestG102` | 0 | 无 |
 | G103 | 通过 | 同上：审计搜索起点一致、模块筛选值（全部/SQL/API/SSH/SFTP） | `go test ./cmd/opstool/ -run TestG103` | 0 | 无 |
 | G104 | 通过 | 同上：模块筛选、状态标签搜索（失败）、选中反馈、状态标签互异（Done/Failed/Canceled/Running/Timeout） | `go test ./cmd/opstool/ -run TestG104` | 0 | 无 |
+| G105 | 通过 | 新增 `ui_v4_modules_assets_windows_test.go`：类型/环境/搜索三轴筛选、组合筛选、空态、固定列 546、生产/只读徽标 | `go test ./cmd/opstool/ -run TestG105` | 0 | 无 |
+| G106 | 通过 | 同上：连接窗动作 ID 契约（name/driver/host/port/db/cred/readonly/test/save/cancel 互异）、kindKey/envKey 映射 | `go test ./cmd/opstool/ -run TestG106` | 0 | 无 |
