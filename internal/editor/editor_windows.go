@@ -53,7 +53,9 @@ const (
 	sciLineFromPosition       = 2166
 	sciGetColumn              = 2129
 	sciSetFirstVisibleLine    = 2613
-	sciGetFirstVisibleLine    = 2612
+	sciGetFirstVisibleLine    = 2152
+	sciSetFontQuality         = 2611
+	fontQualityLCDOptimized   = 3
 	styleDefault              = 32
 	styleLineNumber           = 33
 
@@ -178,6 +180,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		comment, number, keyword, strColor = 0x5F6C80, 0xB45309, 0x4338CA, 0x167356
 	}
 	p.send(sciSetCodePage, 65001, 0)
+	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
 	// Scintilla converts points using its device context DPI. A forced workbench
 	// DPI changes the target size while leaving that device context unchanged.
 	deviceDPI := p.deviceDPI(dpi)

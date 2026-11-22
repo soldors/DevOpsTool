@@ -180,6 +180,7 @@ type nativePainter struct {
 	brand                                             uintptr
 	brush, pen                                        uintptr
 	iconPens                                          map[iconPenKey]uintptr
+	iconBitmaps                                       map[iconBitmapKey]paintBuffer
 	theme                                             themeState
 }
 
@@ -187,7 +188,8 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
 	pen, _, _ := getStockObject.Call(19)   // DC_PEN
 	return nativePainter{
-		brush: brush, pen: pen, theme: theme, iconPens: make(map[iconPenKey]uintptr),
+		brush: brush, pen: pen, theme: theme,
+		iconPens: make(map[iconPenKey]uintptr), iconBitmaps: make(map[iconBitmapKey]paintBuffer),
 		text:       makeNativeFont(14, 400, dpi),
 		title:      makeNativeFont(17, 600, dpi),
 		small:      makeNativeFont(13, 400, dpi),
@@ -216,6 +218,7 @@ func (p *nativePainter) rebuildFonts(dpi int32) {
 }
 
 func (p nativePainter) release() {
+	p.releaseIconBitmaps()
 	for _, pen := range p.iconPens {
 		deleteObject.Call(pen)
 	}

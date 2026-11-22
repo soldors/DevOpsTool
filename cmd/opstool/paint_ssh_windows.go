@@ -175,7 +175,7 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 		} else if d.hoverIn(row) {
 			p.roundRect(dc, row, px(radiusControl), c.Hover)
 		}
-		drawKindGlyph(dc, p, box(row.Left+px(10), row.Top+px(14), px(16), px(16)), moduleSSH, c.Muted)
+		drawModuleGlyph(dc, p, box(row.Left+px(10), row.Top+px(14), px(16), px(16)), moduleSSH, c.Muted)
 		p.textLeft(dc, box(row.Left+px(34), row.Top+px(6), row.Right-row.Left-px(44), px(18)), p.body, c.Text, h.name)
 		p.textLeft(dc, box(row.Left+px(34), row.Top+px(24), row.Right-row.Left-px(44), px(16)), p.status, c.Muted, h.port+" · "+h.env.label())
 		d.hits.add(row, act2("ssh-host", h.id, ""), h.name)
@@ -438,14 +438,15 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 }
 
 func drawRefreshGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-	p.roundFrame(dc, box(cx-6, cy-6, 12, 12), 6, color, 1)
-	p.stroke(dc, cx+2, cy-6, cx+6, cy-4, color)
+	p.paintIcon(dc, r, shapeRefresh, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{20, 11}, iconPoint{19, 16}, iconPoint{15, 20}, iconPoint{10, 20}, iconPoint{6, 17}, iconPoint{4, 12}, iconPoint{6, 7}, iconPoint{10, 4}, iconPoint{15, 4}, iconPoint{20, 8})
+		i.path(dc, p, ink, iconPoint{20, 3}, iconPoint{20, 8}, iconPoint{15, 8})
+	})
 }
 
 func drawFolderGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.roundFrame(dc, box(r.Left, r.Top+3, r.Right-r.Left, r.Bottom-r.Top-4), 2, color, 1)
-	p.hLine(dc, r.Left+2, r.Top+3, 5, color)
+	drawModuleGlyph(dc, p, r, moduleAssets, color)
 }
 
 func formatBytes(n int64) string {

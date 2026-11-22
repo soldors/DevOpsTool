@@ -37,7 +37,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	if d.hoverIn(addR) {
 		p.roundRect(dc, addR, px(radiusControl), c.Hover)
 	}
-	drawPlusGlyph(dc, p, addR, c.Muted)
+	drawPlusGlyph(dc, p, centeredSquare(addR, px(16)), c.Muted)
 	d.hits.add(addR, act("asset-new", "", 0), "新建连接")
 
 	searchR := box(r.Left+px(12), r.Top+headerH, r.Right-r.Left-px(24), px(28))
@@ -87,7 +87,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 				p.roundRect(dc, row, px(radiusControl), c.Hover)
 			}
 			iconR := box(row.Left+px(10), row.Top+px(13), px(16), px(16))
-			drawKindGlyph(dc, p, iconR, a.kind, c.Muted)
+			drawModuleGlyph(dc, p, iconR, a.kind, c.Muted)
 			p.textLeft(dc, box(iconR.Right+px(8), row.Top+px(5), row.Right-iconR.Right-px(30), px(18)), p.body, c.Text, a.name)
 			sub := a.driver
 			if a.kind == moduleSQL {
@@ -178,36 +178,36 @@ func catalogFor(id string) []string {
 	return nil
 }
 
-func drawKindGlyph(dc uintptr, p nativePainter, r wapi.RECT, m module, color uint32) {
-	switch m {
-	case moduleSQL:
-		drawDBGlyph(dc, p, r, color)
-	case moduleSSH:
-		p.roundFrame(dc, box(r.Left+2, r.Top+3, r.Right-r.Left-4, r.Bottom-r.Top-6), 2, color, 1)
-		p.hLine(dc, r.Left+5, r.Top+7, 4, color)
-	case moduleAPI:
-		p.roundFrame(dc, box(r.Left+1, r.Top+3, r.Right-r.Left-2, r.Bottom-r.Top-6), 6, color, 1)
-	}
-}
-
 func drawTableGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	iconTable(dc, p, r, color)
 }
 
 func drawPlusGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-	p.stroke(dc, cx-5, cy, cx+5, cy, color)
-	p.stroke(dc, cx, cy-5, cx, cy+5, color)
+	p.paintIcon(dc, r, shapePlus, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.line(dc, p, 6, 12, 18, 12, ink)
+		i.line(dc, p, 12, 6, 12, 18, ink)
+	})
 }
 
-func drawChevron(dc uintptr, p nativePainter, cx, cy int32, size int32, down bool, color uint32) {
+func drawChevron(dc uintptr, p nativePainter, cx, cy, size int32, down bool, color uint32) {
+	edge := size*2 + 4
+	drawChevronIcon(dc, p, box(cx-edge/2, cy-edge/2, edge, edge), down, color)
+}
+
+func drawChevronIcon(dc uintptr, p nativePainter, r wapi.RECT, down bool, color uint32) {
+	shape := shapeChevronRight
 	if down {
-		p.stroke(dc, cx-size, cy-size/2, cx, cy+size/2, color)
-		p.stroke(dc, cx, cy+size/2, cx+size, cy-size/2, color)
-	} else {
-		p.stroke(dc, cx-size/2, cy-size, cx+size/2, cy, color)
-		p.stroke(dc, cx+size/2, cy, cx-size/2, cy+size, color)
+		shape = shapeChevronDown
 	}
+	p.paintIcon(dc, r, shape, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		if down {
+			i.path(dc, p, ink, iconPoint{4, 8}, iconPoint{12, 16}, iconPoint{20, 8})
+		} else {
+			i.path(dc, p, ink, iconPoint{8, 4}, iconPoint{16, 12}, iconPoint{8, 20})
+		}
+	})
 }
 
 // ---------- 会话标签栏（D05） ----------
@@ -244,8 +244,7 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 		if d.hoverIn(closeR) {
 			p.roundRect(dc, closeR, px(4), c.Pressed)
 		}
-		p.stroke(dc, closeR.Left+px(6), closeR.Top+px(6), closeR.Right-px(6), closeR.Bottom-px(6), c.Muted)
-		p.stroke(dc, closeR.Left+px(6), closeR.Bottom-px(6), closeR.Right-px(6), closeR.Top+px(6), c.Muted)
+		drawCaptionIcon(dc, p, centeredSquare(closeR, px(12)), "close", c.Muted, false)
 		d.hits.add(tab, act("tab", "", i), s.name)
 		d.hits.add(closeR, act("tab-close", "", i), "关闭 "+s.name)
 		x = tab.Right + px(4)
@@ -255,7 +254,7 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	if d.hoverIn(newR) {
 		p.roundRect(dc, newR, px(radiusControl), c.Hover)
 	}
-	drawPlusGlyph(dc, p, newR, c.Muted)
+	drawPlusGlyph(dc, p, centeredSquare(newR, px(16)), c.Muted)
 	d.hits.addFocus(newR, act("tab-new", "", 0), "新建查询脚本")
 }
 

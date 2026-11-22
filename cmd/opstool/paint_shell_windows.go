@@ -228,41 +228,70 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 
 // drawBrandGlyph uses the same scalable strokes as the module icons.
 func drawBrandGlyph(dc uintptr, p nativePainter, r wapi.RECT, fill, fg uint32) {
-	i := newIcon(p, r)
-	p.roundRect(dc, r, i.size/5, fill)
-	i.path(dc, p, fg, iconPoint{6, 7}, iconPoint{11, 12}, iconPoint{6, 17})
-	i.line(dc, p, 13, 17, 18, 17, fg)
+	p.paintIcon(dc, r, shapeBrandBadge, fill, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		p.roundRect(dc, r, i.size/5, ink)
+	})
+	p.paintIcon(dc, r, shapeBrandPrompt, fg, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.path(dc, p, ink, iconPoint{6, 7}, iconPoint{11, 12}, iconPoint{6, 17})
+		i.line(dc, p, 13, 17, 18, 17, ink)
+	})
 }
 
 func drawCaptionIcon(dc uintptr, p nativePainter, r wapi.RECT, kind string, color uint32, maximized bool) {
-	i := newIcon(p, r)
+	var shape iconShape
 	switch kind {
 	case "min":
-		i.line(dc, p, 5, 15, 19, 15, color)
+		shape = shapeCaptionMin
 	case "max":
+		shape = shapeCaptionMax
 		if maximized {
-			i.path(dc, p, color, iconPoint{8, 7}, iconPoint{8, 4}, iconPoint{20, 4}, iconPoint{20, 16}, iconPoint{17, 16})
-			i.rect(dc, p, 4, 8, 16, 20, color)
-		} else {
-			i.rect(dc, p, 5, 5, 19, 19, color)
+			shape = shapeCaptionRestore
 		}
 	case "close":
-		i.line(dc, p, 5, 5, 19, 19, color)
-		i.line(dc, p, 19, 5, 5, 19, color)
+		shape = shapeCaptionClose
+	default:
+		return
 	}
+	p.paintIcon(dc, r, shape, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		switch shape {
+		case shapeCaptionMin:
+			i.line(dc, p, 5, 15, 19, 15, ink)
+		case shapeCaptionMax:
+			i.rect(dc, p, 5, 5, 19, 19, ink)
+		case shapeCaptionRestore:
+			i.path(dc, p, ink, iconPoint{8, 7}, iconPoint{8, 4}, iconPoint{20, 4}, iconPoint{20, 16}, iconPoint{17, 16})
+			i.rect(dc, p, 4, 8, 16, 20, ink)
+		case shapeCaptionClose:
+			i.line(dc, p, 5, 5, 19, 19, ink)
+			i.line(dc, p, 19, 5, 5, 19, ink)
+		}
+	})
 }
 
 func drawSearchGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	i := newIcon(p, r)
-	i.ellipse(dc, p, 4, 4, 15, 15, color)
-	i.line(dc, p, 14, 14, 20, 20, color)
+	p.paintIcon(dc, r, shapeSearch, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		i := newIcon(p, r)
+		i.ellipse(dc, p, 4, 4, 15, 15, ink)
+		i.line(dc, p, 14, 14, 20, 20, ink)
+	})
 }
 
 func drawModuleGlyph(dc uintptr, p nativePainter, r wapi.RECT, m module, color uint32) {
+	if m == moduleSQL {
+		iconDatabase(dc, p, r, color)
+		return
+	}
+	p.paintIcon(dc, r, shapeModuleBase+iconShape(m), color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintModuleIcon(dc, p, r, m, ink)
+	})
+}
+
+func paintModuleIcon(dc uintptr, p nativePainter, r wapi.RECT, m module, color uint32) {
 	i := newIcon(p, r)
 	switch m {
-	case moduleSQL:
-		iconDatabase(dc, p, r, color)
 	case moduleAPI:
 		i.path(dc, p, color, iconPoint{8, 6}, iconPoint{3, 12}, iconPoint{8, 18})
 		i.path(dc, p, color, iconPoint{16, 6}, iconPoint{21, 12}, iconPoint{16, 18})

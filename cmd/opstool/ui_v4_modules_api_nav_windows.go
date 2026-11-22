@@ -1,10 +1,6 @@
 package main
 
-import (
-	"strings"
-
-	"github.com/twgh/xcgui/wapi"
-)
+import "strings"
 
 // apiSidebarMatches 报告集合（或其任一请求）是否命中搜索文本。
 // q 为空时全部命中。
@@ -69,18 +65,4 @@ func (a *apiState) toggleCollection(id string) bool {
 		}
 	}
 	return false
-}
-
-// drawChevronGlyph 绘制折叠指示：expanded 时向下箭头，否则向右。
-func drawChevronGlyph(d *nativeWindow, dc uintptr, p nativePainter, r wapi.RECT, expanded bool, color uint32) {
-	cx := r.Left + (r.Right-r.Left)/2
-	cy := r.Top + (r.Bottom-r.Top)/2
-	arm := d.px(6) // 臂长 6 逻辑像素
-	if expanded {
-		p.stroke(dc, cx-arm, cy-arm/2, cx, cy+arm/2, color)
-		p.stroke(dc, cx, cy+arm/2, cx+arm, cy-arm/2, color)
-		return
-	}
-	p.stroke(dc, cx-arm/2, cy-arm, cx+arm/2, cy, color)
-	p.stroke(dc, cx+arm/2, cy, cx-arm/2, cy+arm, color)
 }

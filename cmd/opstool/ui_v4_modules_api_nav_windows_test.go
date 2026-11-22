@@ -67,8 +67,8 @@ func TestG83CollapseStateSemantics(t *testing.T) {
 func TestG83ChevronGlyphPaths(t *testing.T) {
 	// 两个分支均可达且不 panic（dc=0 走无效 DC，GDI 调用安全返回）。
 	d := makeAnchorWindow()
-	drawChevronGlyph(d, 0, d.painter, box(0, 0, 14, 14), true, 0xFF000000)
-	drawChevronGlyph(d, 0, d.painter, box(0, 0, 14, 14), false, 0xFF000000)
+	drawChevronIcon(0, d.painter, box(0, 0, 14, 14), true, 0)
+	drawChevronIcon(0, d.painter, box(0, 0, 14, 14), false, 0)
 }
 
 func TestG83MethodAbbreviationsStable(t *testing.T) {

@@ -54,7 +54,7 @@ func TestTopBarFolderOutlineIsClosedAtEveryDPI(t *testing.T) {
 		glyph := centeredSquare(bounds, d.px(18))
 		const ink = 0x000000
 		p.fillRect(buffer.dc, bounds, 0xFFFFFF)
-		drawModuleGlyph(buffer.dc, p, glyph, moduleAssets, ink)
+		paintModuleIcon(buffer.dc, p, glyph, moduleAssets, ink)
 		grid := newIcon(p, glyph)
 		for _, corner := range [...]iconPoint{{3, 6}, {3, 19}, {21, 8}, {21, 19}} {
 			rgb, _, _ := getPixel.Call(buffer.dc, uintptr(grid.x(corner.x)), uintptr(grid.y(corner.y)))

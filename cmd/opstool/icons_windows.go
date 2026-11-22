@@ -114,6 +114,12 @@ func (i iconScale) rect(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, col
 
 // iconSettings：齿轮（八齿环 + 中心孔），区别于旧的小圆点。
 func iconSettings(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeSettings, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintSettingsIcon(dc, p, r, ink)
+	})
+}
+
+func paintSettingsIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	var outline [33]iconPoint
 	for k := 0; k < 8; k++ {
@@ -129,6 +135,16 @@ func iconSettings(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 }
 
 func iconTheme(dc uintptr, p nativePainter, r wapi.RECT, dark bool, color uint32) {
+	shape := shapeSun
+	if dark {
+		shape = shapeMoon
+	}
+	p.paintIcon(dc, r, shape, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintThemeIcon(dc, p, r, dark, ink)
+	})
+}
+
+func paintThemeIcon(dc uintptr, p nativePainter, r wapi.RECT, dark bool, color uint32) {
 	i := newIcon(p, r)
 	if dark {
 		// Closed crescent contour, with the concave side facing the upper right.
@@ -145,6 +161,12 @@ func iconTheme(dc uintptr, p nativePainter, r wapi.RECT, dark bool, color uint32
 
 // iconDatabase：堆叠圆柱。
 func iconDatabase(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeDatabase, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintDatabaseIcon(dc, p, r, ink)
+	})
+}
+
+func paintDatabaseIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	i.ellipse(dc, p, 5, 3, 19, 9, color)
 	i.path(dc, p, color, iconPoint{5, 6}, iconPoint{5, 17}, iconPoint{7, 19}, iconPoint{12, 20}, iconPoint{17, 19}, iconPoint{19, 17}, iconPoint{19, 6})
@@ -153,6 +175,12 @@ func iconDatabase(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 
 // iconTable：表格（外框 + 表头横线 + 中竖线）。
 func iconTable(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeTable, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintTableIcon(dc, p, r, ink)
+	})
+}
+
+func paintTableIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	i.rect(dc, p, 4, 5, 20, 19, color)
 	i.line(dc, p, 4, 9, 20, 9, color)
@@ -161,6 +189,12 @@ func iconTable(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 
 // iconFile：文件（折角轮廓 + 两行文本线）。
 func iconFile(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeFile, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintFileIcon(dc, p, r, ink)
+	})
+}
+
+func paintFileIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	i.rect(dc, p, 6, 3, 18, 21, color)
 	i.line(dc, p, 9, 11, 15, 11, color)
@@ -169,6 +203,12 @@ func iconFile(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 
 // iconPlay：运行实心三角。
 func iconPlay(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapePlay, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintPlayIcon(dc, p, r, ink)
+	})
+}
+
+func paintPlayIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	pts := []wapi.POINT{
 		{X: i.x(7), Y: i.y(4)},
@@ -180,12 +220,28 @@ func iconPlay(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 
 // iconStop：停止方框（实心）。
 func iconStop(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeStop, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintStopIcon(dc, p, r, ink)
+	})
+}
+
+func paintStopIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	p.fillRect(dc, wapi.RECT{Left: i.x(6), Top: i.y(6), Right: i.x(18), Bottom: i.y(18)}, color)
 }
 
 // iconSort：单独绘制的排序箭头（上/下），不再拼进字符串。
 func iconSort(dc uintptr, p nativePainter, r wapi.RECT, asc bool, color uint32) {
+	shape := shapeSortDown
+	if asc {
+		shape = shapeSortUp
+	}
+	p.paintIcon(dc, r, shape, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintSortIcon(dc, p, r, asc, ink)
+	})
+}
+
+func paintSortIcon(dc uintptr, p nativePainter, r wapi.RECT, asc bool, color uint32) {
 	i := newIcon(p, r)
 	cx := 12.0
 	if asc {
@@ -199,6 +255,12 @@ func iconSort(dc uintptr, p nativePainter, r wapi.RECT, asc bool, color uint32) 
 
 // iconExport：导出（下箭头入托盘）。
 func iconExport(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeExport, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintExportIcon(dc, p, r, ink)
+	})
+}
+
+func paintExportIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	i.line(dc, p, 12, 4, 12, 15, color)
 	i.line(dc, p, 7, 10, 12, 15, color)
@@ -208,6 +270,12 @@ func iconExport(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 
 // iconDetail：详情（分栏图形）。
 func iconDetail(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.paintIcon(dc, r, shapeDetail, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		paintDetailIcon(dc, p, r, ink)
+	})
+}
+
+func paintDetailIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	i := newIcon(p, r)
 	i.rect(dc, p, 4, 5, 20, 19, color)
 	i.line(dc, p, 14, 5, 14, 19, color)

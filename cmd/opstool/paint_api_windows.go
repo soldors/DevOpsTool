@@ -201,7 +201,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		// 折叠指示：▼ 展开 / ▶ 折叠（点击行右侧的箭头区域切换）。
 		expanded := api.collectionExpanded(ci)
 		chev := box(collR.Right-px(28), collR.Top, px(28), collH)
-		drawChevronGlyph(d, dc, p, inset(chev, px(7), px(7)), expanded, c.Muted)
+		drawChevronIcon(dc, p, inset(chev, px(7), px(7)), expanded, c.Muted)
 		drawFolderGlyph(dc, p, box(collR.Left+px(8), collR.Top+px(7), px(14), px(14)), c.Warning)
 		p.textLeft(dc, box(collR.Left+px(28), collR.Top, collR.Right-collR.Left-px(44), collH), p.bodyStrong, c.Text, coll.name)
 		selectR := collR

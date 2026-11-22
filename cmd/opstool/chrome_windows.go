@@ -135,7 +135,8 @@ func actualFaceName(hfont uintptr) string {
 func makeFaceFont(face string, size, weight, dpi int32) uintptr {
 	ptr, _ := windows.UTF16PtrFromString(face)
 	height := -(size*dpi + 48) / 96
-	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 4, 0,
+	const clearTypeQuality = 5
+	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, clearTypeQuality, 0,
 		uintptr(unsafe.Pointer(ptr)))
 	runtime.KeepAlive(ptr)
 	return font

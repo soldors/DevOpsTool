@@ -50,3 +50,11 @@ SQL 已补录 [模拟 120 DPI](../../reports/codex/v4/shots/after-sql-dpi120.png
 品牌区和顶栏空白处交给 Windows 标题栏命中测试。导航、主题、设置及三个窗口按钮继续使用绘制时的同一组可点击矩形。双击切换最大化及还原，启动尺寸按前台显示器的工作区限制后居中。
 
 在 Windows 11 用实际鼠标输入通过最大化、还原和拖动验证。默认启动窗口在 2560×1528 工作区内的起点为 (430, 264)，尺寸为 1700×1000，四周留白对称。本次候选包位于 `dist/long-run-v4-window/`，Win7 候选位于其中的 `win7/`。
+
+## 图标与字体抗锯齿
+
+拖动和居中版本作为对照。GDI 外壳请求 ClearType，Scintilla 启用 LCD 优化并修正首个可见行的读取消息。顶栏、对象树、搜索、执行和结果区等常用图标按每轴 4 倍采样轮廓，使用 GDI AlphaBlend 合成边缘。缓存按图形、实际像素尺寸和前景色索引，DPI 变化及窗口关闭时释放。 [微软 AlphaBlend 像素格式](https://learn.microsoft.com/en-us/windows/desktop/api/Wingdi/ns-wingdi-blendfunction)
+
+Windows 11 原生窗口模拟 100%／125%／150% DPI。125% 同尺寸样本中，顶栏主题和设置图标从单一前景色变为带有 15 级过渡色的边缘。探针实测 200 次空白悬停触发 0 次重绘，缩放和最小化恢复后 GDI 句柄从 110 到 109。双架构全量测试、六模块键盘探针、GDI 和 Direct2D 冒烟通过。 [125% 改前](../../reports/codex/v4/smoothing/before-120.png) · [125% 改后](../../reports/codex/v4/smoothing/after-120.png) · [125% 深色](../../reports/codex/v4/smoothing/after-dark-120.png)
+
+标准包和 Win7 候选均为 x64/x86，放在 `dist/long-run-v4-smoothing/`。四个 EXE 已在 Windows 11 运行 GDI 冒烟。Win7 SP1、Win10 和目标屏幕的实际 DPI 待实机验收。

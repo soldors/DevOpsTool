@@ -410,11 +410,12 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 }
 
 func drawCheckGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
-	p.fillRect(dc, r, 0) // no-op
-	p.roundRect(dc, r, 7, color)
-	// 白色对勾
-	p.stroke(dc, r.Left+3, r.Top+7, r.Left+6, r.Bottom-4, 0xFFFFFF)
-	p.stroke(dc, r.Left+6, r.Bottom-4, r.Right-3, r.Top+4, 0xFFFFFF)
+	p.paintIcon(dc, r, shapeSuccessBadge, color, func(dc uintptr, r wapi.RECT, ink uint32) {
+		p.roundRect(dc, r, newIcon(p, r).size/4, ink)
+	})
+	p.paintIcon(dc, r, shapeSuccessCheck, 0xffffff, func(dc uintptr, r wapi.RECT, ink uint32) {
+		newIcon(p, r).path(dc, p, ink, iconPoint{5, 12}, iconPoint{10, 17}, iconPoint{19, 8})
+	})
 }
 
 // paintHistoryTable 绘制执行 / 审计历史表。
