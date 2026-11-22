@@ -24,3 +24,5 @@
 | G95 | 通过 | 同上：新建主机表单卡 480×340、五行字段 28、标签/输入列宽 | `go test ./cmd/opstool/ -run TestG95` | 0 | 无 |
 | G96 | 通过 | 同上：指纹卡 SHA256 完整可读、awaitTrust 标签、接受/取消双按钮 | `go test ./cmd/opstool/ -run TestG96` | 0 | 无 |
 | G97 | 通过 | 同上：changed 阻断文案锚点（阻断/人工验证）、Accent 等待色、不进入 connected | `go test ./cmd/opstool/ -run TestG97` | 0 | 无 |
+| G98 | 通过 | 新增 `ui_v4_modules_sftp_windows_test.go`：抽屉锚点（文件传输标题/路径行 26/行高 32/空目录提示/目录 vs 文件图标/导航按钮 24×22） | `go test ./cmd/opstool/ -run TestG98` | 0 | 无 |
+| G99 | 通过 | 同上：传输状态五文案互异、百分比/进度条填充锚点、canceling>canceled>err>pending 分支优先级 | `go test ./cmd/opstool/ -run TestG99` | 0 | 无 |
