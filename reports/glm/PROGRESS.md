@@ -20,3 +20,4 @@
 | G31 | 已通过 | `core/audit/http.go`：RecordForHTTP（终态过滤）、SanitizeHTTPURL（省略查询与用户信息）、`core/httpsvc` Response.HTTPAuditStats | `go test ./internal/core/audit/`（http_test.go：重复终态单条、摘要无查询参数/授权头、失败+取消可追溯、URL 用例表） | 0 | 合并时选定唯一审计写入方（裁决） |
 | G32 | 已通过 | `reports/glm/INTEGRATION.md` §4（新字段/Send 示例/冻结语义/迁移说明）+ `core/apicfg/gate_test.go`（外部测试包组合门禁） | `go test ./internal/core/apicfg/`（保存引用→重启→校验→冻结→发送→取消→脱敏审计→旧配置迁移续跑） | 0 | 无 |
 | G33 | 已通过 | `core/sshcfg/trust.go`：NormalizeHost（IPv6 方括号/默认端口/空白修剪）、trust_test.go（键一致/首改区分/旧文件重开/覆盖更新/校验） | `go test ./internal/core/sshcfg/`；`go test ./internal/adapters/ssh/`（回归） | 0 | 无 |
+| G34 | 已通过 | `core/sshcfg/pending.go`：PendingConfirmation（Begin/Cancel/PendingByToken/ConfirmPending/ConfirmPendingAfterReview，同主机旧令牌作废、changed 普通确认拒绝）、Record.ReConfirmed、`adapters/ssh` BeginHostKeyConfirmation | `go test ./internal/core/sshcfg/`（pending_test.go：流程/取消后拒绝/老确认失效/主机切换隔离/竞争单赢家/变更阻断+核验/旧文件共存） | 0 | 无 |
