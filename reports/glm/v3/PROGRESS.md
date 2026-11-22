@@ -21,3 +21,4 @@
 | G62 | 已通过 | `core/apicfg/gate_g62_test.go`（v3 门禁：受保护存储→重开→引用校验→TLS 发送→预览裁切→审计唯一→ctx/ID 取消→迁移证据）；httpsvc.SetTransportForTest（门禁注入） | `go test ./internal/core/apicfg/` | 0 | 桌面签名/取消语义随 G80 INTEGRATION 汇总 |
 | G63 | 已通过 | `adapters/ssh/compat_test.go`：ResolveTarget（规范化/端口/凭据校验，Target 值冻结）、端口隔离持久化、错误信息无组合串/回显输入 | `go test ./internal/adapters/ssh/` | 0 | 无 |
 | G64 | 已通过 | `core/sshcfg/pending.go`：DiscardPending/DiscardHostPending/DiscardAllPendings；lifecycle_test.go（取消/目标切换/窗口结束/重复点击/静默丢弃 vs 取消/changed 三次重入均拒绝） | `go test ./internal/core/sshcfg/` | 0 | 无 |
+| G65 | 已通过 | `fxtest` AuthAttempts 计数；`adapters/ssh/phase_test.go`：探查期认证尝试=0、认证失败≥1、变更指纹后不再增加、停滞握手超时 300ms、迟到连接回收 | `go test ./internal/adapters/ssh/ -run "TestPhaseBoundary|TestDialTimeoutStalled|TestLateConnection"` | 0 | 无 |
