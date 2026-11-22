@@ -13,3 +13,4 @@
 | G84 | 通过（含修复） | `paint_api_windows.go`：提取 apiRequestRowRects；URL 下限 60 且空间不足时压缩、绝不覆盖发送按钮；新增 `ui_v4_modules_api_row_windows_test.go` | `go test ./cmd/opstool/ -run TestG84`；`go test ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 无 |
 | G85 | 通过 | `paint_api_windows.go`：参数区改键/值两列表格（Raised 表头、行距 30、分隔线、长值 GDI 裁剪）；请求头受保护行加「受保护」Warning 徽标；新增 `ui_v4_modules_api_params_windows_test.go` | `go test ./cmd/opstool/ -run TestG85`；`go test ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 无 |
 | G86 | 通过 | `paint_api_windows.go`：drawCodeBlockScroll 改用 uiV4CodeLineH=24（13/24 字级），签名加 d；新增 `ui_v4_modules_api_code_windows_test.go`（滚动钳制/空文本） | `go test ./cmd/opstool/ -run TestG86`；`go test ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 编辑焦点/hits 未变 |
+| G87 | 通过 | `paint_api_windows.go`：响应子标签按文本宽度排布（与请求编辑区一致）；响应头改表格（Raised 表头、行分隔、遮蔽保留） | `go test ./cmd/opstool/`；`go vet ./cmd/opstool/` | 0 | 状态徽标/耗时排版已接近设计 |
