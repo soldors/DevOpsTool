@@ -24,3 +24,4 @@
 | G65 | 已通过 | `fxtest` AuthAttempts 计数；`adapters/ssh/phase_test.go`：探查期认证尝试=0、认证失败≥1、变更指纹后不再增加、停滞握手超时 300ms、迟到连接回收 | `go test ./internal/adapters/ssh/ -run "TestPhaseBoundary|TestDialTimeoutStalled|TestLateConnection"` | 0 | 无 |
 | G66 | 已通过（含修复） | `adapters/ssh/session.go`：Start 错误路径保留会话 ID（与 Send G58 语义一致）；g66_test.go：阻塞拨号 ctx 取消（ErrCanceled+closed 终态+ID 一致+无残留）、按 (ID,Generation) 状态映射（旧代 closed 不覆盖新代 connected） | `go test ./internal/adapters/ssh/` | 0 | UI 按 INTEGRATION §5 映射 |
 | G67 | 已通过 | `adapters/ssh/g67_test.go`：慢消费（50ms/回调）关闭有界≤4s 不永久阻塞、交错进出 A/B/C 无串扰、PTY 建立+连续 Resize、256KB 输入回显字节序完整 | `go test ./internal/adapters/ssh/ -run "TestSlowConsumer|TestInterleavedOpenClose|TestPTYEstablished"` | 0 | 无 |
+| G68 | 已通过 | `adapters/ssh/gate_v3_test.go`（资产→确认→认证→输入→重连→变更拒绝→归零）+ INTEGRATION §9（接线样例/令牌生命周期） | `go test ./internal/adapters/ssh/ -run TestSSHJourneyGateV3` | 0 | 无 |
