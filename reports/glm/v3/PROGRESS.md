@@ -17,3 +17,4 @@
 | G58 | 已通过 | `core/httpsvc`：Send 错误路径保留原请求 ID（终态事件同 ID）；preview_g58_test.go（无效 UTF-8 JSON 安全、分块回显秘密脱敏、64KiB 边界、404 与错误可区分） | `go test ./internal/core/httpsvc/` | 0 | 无 |
 | G59 | 已通过 | `core/httpsvc/timing_units_test.go`：阶段≤总耗时且非负、TLS 新连接采集、localhost DNS（环境短路径可跳过）、复用连接 Connect 位不置、失败路径无阶段载荷、超时/取消可区分 | `go test ./internal/core/httpsvc/ -run TestStage` | 0 | DNS 触发依环境（IP 字面量用例覆盖未采集语义） |
 | G60 | 已通过 | `core/audit`：RecordOnce 双层去重（内存+磁盘扫描，重开不重复记账）、RecordForHTTPPreSend（预发送失败审计，本地标识保留）、http_gate_test.go（敏感路径/长路径截断/切换 UI 保留） | `go test ./internal/core/audit/` | 0 | 无 |
+| G61 | 已通过 | `core/httpsvc/races_test.go`：10 并发先取消后响应（重复终态 0）、证书校验期关闭可判定、流阻塞取消+终态唯一、20 并发事件触发取消（终态 20/重复 0，实测报告） | `go test ./internal/core/httpsvc/ -run "TestCancelBeforeResponseLoop|TestCloseDuringCertificate|TestResponseStreamBlocked|TestConcurrentEventTriggered" -v` | 0 | 无 |
