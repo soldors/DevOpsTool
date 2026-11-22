@@ -104,6 +104,8 @@ type TransferManager struct {
 	closed bool
 	// progressEvery 每多少字节发布一次进度。
 	progressEvery int64
+	// replaceFile 供测试注入提交失败；生产实现为 os.Rename。
+	replaceFile func(from, to string) error
 }
 
 type transferTask struct {
@@ -117,14 +119,33 @@ func NewTransferManager(trust *sshcfg.Store, events *core.Dispatcher) *TransferM
 		events:        events,
 		tasks:         make(map[core.TransferID]*transferTask),
 		progressEvery: 1 << 20, // 1MiB
+		replaceFile:   os.Rename,
 	}
 }
 
-// Download 异步下载远端文件到本地目标路径。
+// SetReplaceFileForTest 供测试注入提交失败（G71）。
+func (m *TransferManager) SetReplaceFileForTest(fn func(from, to string) error) {
+	m.replaceFile = fn
+}
+
+// DownloadOptions 是下载的本地落盘策略（G71）。
+type DownloadOptions struct {
+	// Overwrite：true = 目标已存在时原子覆盖；false（默认）= 目标存在时
+	// 失败（ErrState），保护用户已有文件。
+	Overwrite bool
+}
+
+// Download 异步下载远端文件到本地目标路径（覆盖策略：已存在时覆盖，兼容基线）。
 // 写入临时文件，成功后原子重命名；取消或失败清理临时文件。
 // 事件：running → succeeded/failed/canceled（EventSFTP）。
 func (m *TransferManager) Download(parent context.Context, t core.Target, s core.Secrets,
 	remotePath, localPath string, onProgress func(TransferProgress)) (core.TransferID, error) {
+	return m.DownloadOpts(parent, t, s, remotePath, localPath, DownloadOptions{Overwrite: true}, onProgress)
+}
+
+// DownloadOpts 带覆盖策略的下载（G71）。
+func (m *TransferManager) DownloadOpts(parent context.Context, t core.Target, s core.Secrets,
+	remotePath, localPath string, opts DownloadOptions, onProgress func(TransferProgress)) (core.TransferID, error) {
 
 	if remotePath == "" || localPath == "" {
 		return "", core.NewError(core.ErrInvalid, "sftp.download", "缺少远端或本地路径", nil)
@@ -144,15 +165,15 @@ func (m *TransferManager) Download(parent context.Context, t core.Target, s core
 	m.wg.Add(1)
 	m.mu.Unlock()
 
-	go m.run(ctx, id, t, s, remotePath, localPath, onProgress, cancel)
+	go m.run(ctx, id, t, s, remotePath, localPath, opts, onProgress, cancel)
 	return id, nil
 }
 
 func (m *TransferManager) run(ctx context.Context, id core.TransferID, t core.Target, s core.Secrets,
-	remotePath, localPath string, onProgress func(TransferProgress), cancel context.CancelFunc) {
+	remotePath, localPath string, opts DownloadOptions, onProgress func(TransferProgress), cancel context.CancelFunc) {
 
 	defer m.wg.Done()
-	m.execute(ctx, id, t, s, remotePath, localPath, onProgress)
+	m.execute(ctx, id, t, s, remotePath, localPath, opts, onProgress)
 	m.mu.Lock()
 	delete(m.tasks, id)
 	m.mu.Unlock()
@@ -160,7 +181,7 @@ func (m *TransferManager) run(ctx context.Context, id core.TransferID, t core.Ta
 }
 
 func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t core.Target, s core.Secrets,
-	remotePath, localPath string, onProgress func(TransferProgress)) *TransferOutcome {
+	remotePath, localPath string, opts DownloadOptions, onProgress func(TransferProgress)) *TransferOutcome {
 
 	m.publish(id, "running", remotePath, nil, nil)
 	started := time.Now()
@@ -242,7 +263,15 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		m.fail(ctx, id, remotePath, nil)
 		return nil
 	}
-	if err := os.Rename(tempName, localPath); err != nil {
+	if !opts.Overwrite {
+		if _, statErr := os.Stat(localPath); statErr == nil {
+			cleanup()
+			m.fail(ctx, id, remotePath, core.NewError(core.ErrState, "sftp.rename",
+				"目标文件已存在，未获得覆盖确认，原文件保留", nil))
+			return nil
+		}
+	}
+	if err := m.replaceFile(tempName, localPath); err != nil {
 		cleanup()
 		m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.rename", "写入目标文件失败，原文件未改动", err))
 		return nil
