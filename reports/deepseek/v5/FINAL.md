@@ -4,7 +4,7 @@
 
 - 工作树：`D:\Codes\DevOpsTool\.cache\long-run-v5\deepseek-ui`，分支 `v5-deepseek-ui`
 - 任务基线 SHA：`276f5fe8f7667bbc2168fe43961996f193c0a2ee`（`v5-ui-baseline`；`263a27a` 为祖先，其 GDI Demo 即基线截图的样本）
-- 最终代码 SHA：`9a84d7efe328ad3d3fe93fcf40ddd31edd357751`（本报告随后的小改动仅文档）
+- 最终代码 SHA：`9a84d7efe328ad3d3fe93fcf40ddd31edd357751`（v5 SQL 精简代码提交）；报告与截图提交 `ad5ae81ea7228d7cf3ef204629cb2deca819d5f3`
 - 状态汇总：本线负责的 SQL 与公共外壳步骤全部完成；跨线页仅做公共外壳继承、不由本线修改。待实机项见第 6 节。
 
 ## 2. 删除与转移清单
