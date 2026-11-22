@@ -213,39 +213,22 @@ func (d *nativeWindow) currentRatio() float64 {
 func (d *nativeWindow) onChar(wParam uintptr) bool {
 	// 退格：删除当前聚焦文本框末字符。
 	if wParam == 8 {
-		if r, ok := d.hits.focusRect(d.focusIndex); ok {
-			switch r.action.kind {
-			case "filter":
-				if s := d.app.currentSession(); s != nil {
-					s.view.filter = trimLastRune(s.view.filter)
-					s.view.page = 1
-				}
-				d.invalidate()
-				return true
-			case "api-url", "api-body", "api-hkey", "api-hval":
-				apiBackspace(&d.app.api)
-				d.invalidate()
-				return true
-			case "ssh-form-field":
-				d.sshFormBackspace()
-				d.invalidate()
-				return true
-			case "ssh-input":
-				if sess := d.app.ssh.activeSession(); sess != nil {
-					sess.input = trimLastRune(sess.input)
-				}
-				d.invalidate()
-				return true
-			}
-		}
-		return false
+		return d.applyBackspaceToFocus()
 	}
 	// 把输入转发到当前焦点的文本框（模拟输入）。
 	text := DSHInput(wParam)
 	if text == "" {
 		return false
 	}
-	// 判断当前焦点是否是某个文本输入动作
+	return d.applyTextToFocus(text)
+}
+
+// applyTextToFocus 把一段已提交文本追加到当前聚焦的文本框（D52 起同时服务 WM_CHAR
+// 与 IME 提交结果，保证中文组合输入与直接输入走同一路径）。
+func (d *nativeWindow) applyTextToFocus(text string) bool {
+	if text == "" {
+		return false
+	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
 		case "filter":
@@ -284,6 +267,36 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 			return true
 		case "inv-search":
 			d.app.inventory.search += text
+			d.invalidate()
+			return true
+		}
+	}
+	return false
+}
+
+// applyBackspaceToFocus 删除当前聚焦文本框末尾一个字符（D52 起与 IME 共用）。
+func (d *nativeWindow) applyBackspaceToFocus() bool {
+	if r, ok := d.hits.focusRect(d.focusIndex); ok {
+		switch r.action.kind {
+		case "filter":
+			if s := d.app.currentSession(); s != nil {
+				s.view.filter = trimLastRune(s.view.filter)
+				s.view.page = 1
+			}
+			d.invalidate()
+			return true
+		case "api-url", "api-body", "api-hkey", "api-hval":
+			apiBackspace(&d.app.api)
+			d.invalidate()
+			return true
+		case "ssh-form-field":
+			d.sshFormBackspace()
+			d.invalidate()
+			return true
+		case "ssh-input":
+			if sess := d.app.ssh.activeSession(); sess != nil {
+				sess.input = trimLastRune(sess.input)
+			}
 			d.invalidate()
 			return true
 		}

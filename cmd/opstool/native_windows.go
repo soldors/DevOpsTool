@@ -63,6 +63,7 @@ type nativeWindow struct {
 	conn         *connDialogState
 	startSize    string
 	autorunMode  string
+	ime          imeState // D52 IME 组合态
 
 	// 交互状态
 	focusIndex       int
@@ -539,6 +540,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_PAINT:
 		d.paintWindow(hwnd, false)
 		return 0
+	case wmImeSetContext, wmImeStartComposition, wmImeComposition, wmImeEndComposition:
+		// D52：IME 组合态处理。未消费时交系统默认。
+		if d.handleIME(message, wParam, lParam) {
+			return 0
+		}
 	case wmEraseBackground:
 		return 1
 	case wmNCHitTest:
