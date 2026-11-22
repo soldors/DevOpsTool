@@ -231,3 +231,22 @@ func (a *apiState) resolveAPIVars(text string) (string, []string) {
 
 var _ = fmt.Sprintf
 var _ = time.Now
+
+// presetAPIResponse 用于 D32 回归截图：预置响应显示各终态。
+func (d *nativeWindow) presetAPIResponse(kind string) {
+	a := &d.app.api
+	a.sent = true
+	a.pending = false
+	switch kind {
+	case "404":
+		a.response = &apiResponse{status: "404 Not Found", code: 404, body: "{\n  \"error\": \"not found\"\n}", size: 24, elapsed: 41 * time.Millisecond, headers: []apiHeader{{key: "Content-Type", value: "application/json"}}}
+	case "empty":
+		a.response = &apiResponse{status: "204 No Content", code: 204, body: "", size: 0, elapsed: 18 * time.Millisecond}
+	case "err":
+		a.response = &apiResponse{err: "请求无法送达，请检查地址与网络", errKind: "failed"}
+	case "timeout":
+		a.response = &apiResponse{err: "请求超时（30s）", errKind: "timeout"}
+	default:
+		// ok：保留默认 200
+	}
+}

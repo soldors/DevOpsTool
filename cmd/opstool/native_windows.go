@@ -150,6 +150,9 @@ func runNative(opts startOptions) error {
 	if opts.apiRespTab >= 0 {
 		d.app.api.respTab = opts.apiRespTab
 	}
+	if opts.apiPreset != "" {
+		d.presetAPIResponse(opts.apiPreset)
+	}
 	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)
 	d.debugLayout()

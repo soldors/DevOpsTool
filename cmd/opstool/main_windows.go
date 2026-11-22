@@ -27,8 +27,9 @@ func main() {
 	bigResult := flag.Bool("bigresult", false, "回归用：为当前会话填充 10,000 行宽结果，验证滚动/筛选/排序/分页/导出")
 	apiTab := flag.Int("apitab", -1, "回归用：API 页初始子标签（0 参数 1 请求头 2 请求体）")
 	apiRespTab := flag.Int("apiresptab", -1, "回归用：API 响应该子标签（0 正文 1 响应头）")
+	apiPreset := flag.String("apipreset", "", "回归用：预置 API 响应显示（ok/404/empty/err/timeout）")
 	flag.Parse()
-	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab}
+	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab, apiPreset: *apiPreset}
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
@@ -54,6 +55,7 @@ type startOptions struct {
 	bigResult bool
 	apiTab    int
 	apiRespTab int
+	apiPreset string
 }
 
 func run(opts startOptions) error {

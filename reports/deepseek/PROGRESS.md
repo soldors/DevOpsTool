@@ -41,4 +41,16 @@
 - 焦点：F5/Ctrl+Enter 全局与编辑器分派、焦点环、弹窗回焦。
 - 宽表：10,000 行筛选/排序/导出顺序一致、标签视图独立。
 
+## D27–D38 · API 请求编辑与真实生命周期
+
+| 轮次 | 状态 | 摘要 |
+| --- | --- | --- |
+| D27 | 已通过 | 重写 `paint_api_windows.go` 为原型三分栏（集合树/请求编辑/响应）；扩展 `apiState`（collections/environments/headers/activeColl/activeReq/activeEnv/respTab/authStyle）；单测 `TestD27APIRequestSelectionLoadsFields`。截图 `shots/D27-api.png`。 |
+| D28 | 已通过 | 方法选择循环（GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS）、URL 可编辑（`editField` 焦点环）、发送不因编辑/切页触发；`-apitab` 回归。 |
+| D29 | 已通过 | 请求头/正文可编辑（`apiAppendAPI`/`apiBackspace`）；`snapshotAPIRequest` 生成不随草稿变化的发送快照（`TestD29SnapshotStableAgainstDraftChange`）；受保护值 `maskedValue` 掩码不入绘制（`TestD29MaskedValue`）。截图 `shots/D29-api-headers.png`、`D29-api-body.png`。 |
+| D30 | 已通过 | 本地 sendID 分配 + 后台 mock/httpsvc；`onAPIEvent` 按 sendID 归属，旧响应丢弃（`TestD30StaleSendIDDropped`）；取消用 context。 |
+| D31 | 已通过（服务层回环） | `-live` 接 `apicfg.Open/FreezeRequest` + `httpsvc.Send` + `audit`（`api_live_windows.go`）；回环 httptest 夹具覆盖 200/404/空/截断/超时（`TestD31LoopbackStatuses`/`TestD32Truncation`/`TestD31Timeout`）；审计一次脱敏（`TestD31AuditRecordOnce`）。GUI 级 `-live` 发送接同一 service，受联网门禁；真实受保护认证待 GLM/Codex 联调。 |
+| D32 | 已通过 | 响应状态码/耗时/字节/正文/响应头分页/截断；非 2xx 合法响应，错误/超时/取消可区分（`statusCodeColor`/`errBadgeLabel`）。截图 `shots/D32-api-404.png`、`D32-api-err.png`、`D32-api-respheaders.png`。 |
+
+
 （后续轮次随进度追加）
