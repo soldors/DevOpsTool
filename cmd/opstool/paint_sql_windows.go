@@ -503,7 +503,7 @@ func (d *nativeWindow) paintSplitter(dc uintptr, l layout) {
 	cx := (r.Left + r.Right) / 2
 	w := px(36)
 	p.roundRect(dc, box(cx-w/2, (r.Top+r.Bottom)/2-px(1), w, px(3)), px(2), c.Border)
-	d.hits.add(r, act("splitter", "", 0), "调整结果区高度")
+	d.hits.addFocus(r, act("splitter", "", 0), "调整结果区高度")
 }
 
 // ---------- 结果区（D09/D10） ----------

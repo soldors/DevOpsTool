@@ -27,5 +27,6 @@
 | --- | --- | --- |
 | D21 | 已通过 | 新增 `regression_windows_test.go`（D21 用例：WS_CLIPCHILDREN 样式断言、paintBuffer 同尺寸去重、hover 空白/嵌套按钮损伤区域）；提取 `workbenchWindowStyle()`；`paintCount/bufferedHits` 计数用于 D22。GDI 与 D2D 冒烟均 PASS。截图 `shots/D21-gdi-light.png`。 |
 | D22 | 已通过 | 新增 `paint_probe_windows.go` + `-paintprobe`：脚本化 20 次全窗重绘、200 次空白悬停移动、12 次缩放、最小化/恢复，统计重绘与 GDI 句柄。`go run ./cmd/opstool -render gdi -paintprobe` → RESULT=PASS：全窗重绘 delta=20（每次双缓冲命中）、空白移动 delta=0、GDI 句柄 42→41（无增长）。日志 `shots/D22-paintprobe.log`。弹窗与主窗各自独立 HWND+缓冲区（`popupBuffer`/`windowBuffer`），互不重绘。 |
+| D23 | 已通过 | 分栏加固：`onMouseDown` 用 `SetCapture` 捕获、`endSplitDrag` 幂等释放；处理 `WM_CAPTURECHANGED` 失去捕获恢复；方向键调整到上下限时比例不变则不重排；分栏条改为 focus 区域（Tab 可达）。单测 `TestD23SplitterClampAndCaptureRecovery` PASS。紧凑 1000×720 截图 `shots/D23-compact-1000x720.png`（运行/停止/更多/连接选择器均可达，UI-02）；标准 `shots/D23-standard.png`。 |
 
 （后续轮次随进度追加）

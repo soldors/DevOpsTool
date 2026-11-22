@@ -67,6 +67,7 @@ type nativeWindow struct {
 	focusIndex  int
 	mouseDown   bool
 	dragSplit   bool
+	splitterCaptured bool
 	dragStartY  int32
 	dragStartR  float64
 	dragScroll  int32
@@ -501,6 +502,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wapi.WM_LBUTTONUP:
 		d.onMouseUp(lParam)
+		return 0
+	case wmCaptureChanged:
+		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
+		d.endSplitDrag()
 		return 0
 	case wapi.WM_MOUSEMOVE:
 		d.onMouseMove(lParam)

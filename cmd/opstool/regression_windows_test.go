@@ -66,7 +66,6 @@ func TestD21PaintBufferSameSizeDedup(t *testing.T) {
 }
 
 // TestD21HoverWalkingBlankAndScintilla 校验：在空白处移动、进入编辑器区域不产生
-// 无效重绘；仅命中受控 hover 区域时才产生一次损伤矩形。
 func TestD21HoverWalkingBlankAndScintilla(t *testing.T) {
 	row := wapi.RECT{Left: 10, Top: 10, Right: 100, Bottom: 30}
 	button := wapi.RECT{Left: 70, Top: 12, Right: 95, Bottom: 28}
@@ -94,5 +93,37 @@ func TestD21HoverWalkingBlankAndScintilla(t *testing.T) {
 	// 此刻 row 与嵌套 button 都处于活动态（button 在 row 内），并集即 row。
 	if dirty, changed := h.update(0, 0, false); !changed || dirty != row {
 		t.Fatalf("leaving from button: %+v %v", dirty, changed)
+	}
+}
+
+// TestD23SplitterClampAndCaptureRecovery 校验分栏比例的边界钳制与失去捕获后的恢复。
+func TestD23SplitterClampAndCaptureRecovery(t *testing.T) {
+	// 边界钳制：连续上移到达上限后保持不变。
+	ratio := 0.80
+	for i := 0; i < 10; i++ {
+		ratio = clampF(ratio+0.04, 0.12, 0.85)
+	}
+	if ratio != 0.85 {
+		t.Fatalf("upper clamp = %v, want 0.85", ratio)
+	}
+	ratio = 0.20
+	for i := 0; i < 10; i++ {
+		ratio = clampF(ratio-0.04, 0.12, 0.85)
+	}
+	if ratio < 0.12 {
+		t.Fatalf("lower clamp = %v, want >= 0.12", ratio)
+	}
+
+	// 失去捕获恢复：dragSplit 与 captured 均被清除，且幂等。
+	d := &nativeWindow{}
+	d.dragSplit = true
+	d.splitterCaptured = true
+	d.endSplitDrag()
+	if d.dragSplit || d.splitterCaptured {
+		t.Fatal("endSplitDrag did not clear drag state")
+	}
+	d.endSplitDrag() // 再次调用应安全
+	if d.dragSplit || d.splitterCaptured {
+		t.Fatal("endSplitDrag not idempotent")
 	}
 }

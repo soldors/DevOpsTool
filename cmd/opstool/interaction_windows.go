@@ -25,6 +25,12 @@ const (
 	vkRight      = 0x27
 	vkF5Key      = 0x74
 	vkBack       = 0x08
+	wmCaptureChanged = 0x0215
+)
+
+var (
+	setCapture     = user32.NewProc("SetCapture")
+	releaseCapture = user32.NewProc("ReleaseCapture")
 )
 
 func msgX(lParam uintptr) int32 { return int32(int16(lParam)) }
@@ -70,6 +76,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 			d.app.resultsHeightRatio = float64(d.layout.results.Bottom-d.layout.splitter.Bottom) / float64(total)
 		}
 		d.dragStartR = d.app.resultsHeightRatio
+		// 捕获鼠标，保证在客户区外松开也能收到 WM_LBUTTONUP。
+		setCapture.Call(d.hwnd)
+		d.splitterCaptured = true
 	}
 	d.mouseDown = true
 }
@@ -77,13 +86,25 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
 	if d.dragSplit {
-		d.dragSplit = false
+		d.endSplitDrag()
 		return
 	}
 	x, y := msgX(lParam), msgY(lParam)
 	if r, ok := d.hits.at(x, y); ok {
 		d.focusIndex = d.hits.focusIndex(x, y)
 		d.dispatch(r.action)
+	}
+}
+
+// endSplitDrag 结束分栏拖动并释放鼠标捕获（幂等，供鼠标抬起与失去捕获复用）。
+func (d *nativeWindow) endSplitDrag() {
+	if !d.dragSplit && !d.splitterCaptured {
+		return
+	}
+	d.dragSplit = false
+	if d.splitterCaptured {
+		releaseCapture.Call()
+		d.splitterCaptured = false
 	}
 }
 
@@ -145,12 +166,17 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	case vkUp, vkDown, vkLeft, vkRight:
 		if r, ok := d.hits.focusRect(d.focusIndex); ok && r.action.kind == "splitter" {
 			step := 0.04
+			next := d.currentRatio()
 			if wParam == vkUp {
-				d.app.resultsHeightRatio = clampF(d.currentRatio()+step, 0.12, 0.85)
+				next = clampF(next+step, 0.12, 0.85)
 			} else if wParam == vkDown {
-				d.app.resultsHeightRatio = clampF(d.currentRatio()-step, 0.12, 0.85)
+				next = clampF(next-step, 0.12, 0.85)
 			}
-			d.relayout()
+			// 到达上下限时比例不变，不重复重排。
+			if next != d.app.resultsHeightRatio {
+				d.app.resultsHeightRatio = next
+				d.relayout()
+			}
 			return true
 		}
 	}
