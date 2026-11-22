@@ -182,8 +182,15 @@ func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR
 	urlLeft := methodR.Right + gap
 	urlRight := sendR.Left - gap
 	urlW := urlRight - urlLeft
+	// G84：URL 宽度下限 60，但绝不越过发送按钮（可用空间不足时压缩 URL）。
 	if urlW < minURL {
 		urlW = minURL
+		if urlLeft+urlW > sendR.Left {
+			urlW = sendR.Left - urlLeft
+			if urlW < 0 {
+				urlW = 0
+			}
+		}
 	}
 	urlR = box(urlLeft, rowTop, urlW, rowH)
 	return
