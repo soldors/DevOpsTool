@@ -93,20 +93,10 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		drawEmptyState(dc, p, c, r, "没有匹配的资产", "调整搜索、分类或环境后再试。")
 		return
 	}
-	cardW := px(300)
-	cardH := px(104)
-	gapX := px(12)
-	gapY := px(12)
-	cols := int((r.Right - r.Left + gapX) / (cardW + gapX))
-	if cols < 1 {
-		cols = 1
-	}
-	rowsVisible := int((r.Bottom - r.Top + gapY) / (cardH + gapY))
-	if rowsVisible < 1 {
-		rowsVisible = 1
-	}
+	cardW, cardH, gapX, gapY := px(300), px(104), px(12), px(12)
+	cols, rowsVisible := assetCardGrid(r, px)
 	shown := len(rows)
-	if maxCards := cols * rowsVisible; shown > maxCards {
+	if maxCards := int(cols * rowsVisible); shown > maxCards {
 		shown = maxCards
 		// 截断说明：真实状态（与既有表格「仅显示可视行」一致）。
 		p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left, px(18)), p.status, c.Muted,
@@ -120,8 +110,8 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 	}
 	for i := 0; i < shown; i++ {
 		a := rows[i]
-		col := i % cols
-		row := i / cols
+		col := i % int(cols)
+		row := i / int(cols)
 		cardR := box(r.Left+int32(col)*(cardW+gapX), r.Top+int32(row)*(cardH+gapY), cardW, cardH)
 		sel := d.app.assetSelection == a.id
 		if sel {
@@ -156,4 +146,19 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		d.hits.addFocus(open, act2("asset-open", a.id, ""), openLabel)
 		d.hits.add(cardR, act2("asset-select", a.id, ""), a.name)
 	}
+}
+
+// assetCardGrid 计算卡片网格列数与可视行数（紧凑宽度自动单列）。
+func assetCardGrid(r wapi.RECT, px func(int32) int32) (cols, rowsVisible int32) {
+	cardW, cardH := px(300), px(104)
+	gapX, gapY := px(12), px(12)
+	cols = (r.Right - r.Left + gapX) / (cardW + gapX)
+	if cols < 1 {
+		cols = 1
+	}
+	rowsVisible = (r.Bottom - r.Top + gapY) / (cardH + gapY)
+	if rowsVisible < 1 {
+		rowsVisible = 1
+	}
+	return
 }

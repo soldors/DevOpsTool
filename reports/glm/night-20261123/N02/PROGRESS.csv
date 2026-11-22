@@ -1,0 +1,6 @@
+Round,Status,Commit,Evidence
+G111,PASS,(pending R1-5 evidence commit),checks/G111-snapshot-registry.md
+G112,PASS,(pending R1-5 evidence commit),v5 post-snapshot code adopted (ui_v5_modules_windows_test.go + assetCardGrid); go build=0; go test ./cmd/opstool/ ok (incl. 7 TestV5)
+G113,PASS,(R1-5 commit),shots/before-{api,ssh,trace,audit,assets}.png (light 1440x900 DPI96, dist exe via capture.ps1)
+G114,PASS,(R1-5 commit),ui_night_modules_n02_windows_test.go TestN02G114RequestRowOrderAndFocus + URLZeroWidthDropped; found: <268 save unreachable & URL gap violation -> fixed ladder in paint_api_windows.go
+G115,PASS,(R1-5 commit),TestN02G115SaveAvailabilityGate/SaveFocusLabel: save gated by unavailable, pending swaps send->cancel; save reachable down to 196lp (fallback = shrink ladder), below 196 panel unusable

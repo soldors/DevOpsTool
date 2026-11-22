@@ -241,17 +241,26 @@ func apiMethodColor(c colorToken, m string) uint32 {
 // apiRequestRowRects 计算紧凑活动请求行（方法/URL/发送或取消/保存，G-v5）矩形（G84）。
 // 保证发送/保存按钮永远不被 URL 挤压：URL 宽度下限 60，不足时压缩 URL。
 func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR, saveR wapi.RECT) {
-	methodW := px(96)
-	sendW := px(84)
-	saveW := px(64)
 	gap := px(8)
 	minURL := px(60)
 	rowTop := r.Top + px(10)
 	rowH := px(32)
+	w := r.Right - r.Left
+	// N02/G115 · 窄面板阶梯收缩：URL 先压、方法 96→64（<268）、发送 84→64（<236）、
+	// 保存 64→44（<216），保存仅在面板 <196 逻辑像素时才整体不可见（焦点/命中撤下，
+	// 恢复宽度自动重现）。≥328 时与 G84 锚点一致（96/URL≥60/84/64）。
+	methodW, sendW, saveW := px(96), px(84), px(64)
+	if w < px(268) {
+		methodW = px(64)
+	}
+	if w < px(236) {
+		sendW = px(64)
+	}
+	if w < px(216) {
+		saveW = px(44)
+	}
 	methodR = box(r.Left, rowTop, methodW, rowH)
-	// G-v5：面板窄于 268 逻辑像素时保存按钮整体不可见（焦点/命中同步撤下，
-	// 状态恢复时自动重现——验收「不可见的按钮同时从焦点与命中表撤下」）。
-	if r.Right-r.Left < px(268) {
+	if w < px(196) {
 		saveR = box(r.Right, rowTop, 0, rowH)
 		sendR = box(r.Right-sendW, rowTop, sendW, rowH)
 	} else {
@@ -261,11 +270,12 @@ func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR
 	urlLeft := methodR.Right + gap
 	urlRight := sendR.Left - gap
 	urlW := urlRight - urlLeft
-	// G84：URL 宽度下限 60，但绝不越过发送按钮（可用空间不足时压缩 URL）。
+	// G84：URL 宽度下限 60，但绝不越过发送按钮（可用空间不足时压缩 URL，
+	// 压缩下界保留 8 逻辑像素间隙；间隙不足时整体置 0 并撤下命中）。
 	if urlW < minURL {
 		urlW = minURL
-		if urlLeft+urlW > sendR.Left {
-			urlW = sendR.Left - urlLeft
+		if urlRight := sendR.Left - gap; urlLeft+urlW > urlRight {
+			urlW = urlRight - urlLeft
 			if urlW < 0 {
 				urlW = 0
 			}
@@ -287,10 +297,12 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	if api.editField == "url" {
 		border = c.Accent
 	}
-	p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
-	p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
-	p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
-	d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
+	if urlR.Right > urlR.Left {
+		p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
+		p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
+		p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
+		d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
+	}
 	// 发送或取消：请求进行中同一按钮切换为「取消」，不再重复画取消。
 	if api.pending {
 		drawSecondaryButton(dc, p, c, sendR, "取消", true, d.hoverIn(sendR))

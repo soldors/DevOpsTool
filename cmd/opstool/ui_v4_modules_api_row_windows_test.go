@@ -46,34 +46,43 @@ func TestG84RequestRowGeometry(t *testing.T) {
 func TestG84RequestRowNarrowNeverOverlapsSend(t *testing.T) {
 	d := makeAnchorWindow()
 	px := func(v int32) int32 { return d.px(v) }
-	// 极窄面板：URL 优先压缩（低于 60 下限也可），发送按钮始终完整不被覆盖；
-	// 保存按钮在 <268 时不可见（宽 0、无命中），≥268 时完整 64。
-	for _, logicalW := range []int{400, 300, 240, 220, 200} {
-		r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(logicalW))), Bottom: int32(d.px(52))}
+	// 极窄面板（N02/G115 阶梯收缩更新锚点）：URL 先压，方法 <268 收 64，
+	// 发送 <236 收 64，保存 <216 收 44，<196 才隐藏；全程无控件互相覆盖。
+	for _, tc := range []struct {
+		w             int
+		methodW       int
+		sendW         int
+		saveW         int
+		urlFloorCheck bool
+	}{
+		{400, 96, 84, 64, true},
+		{300, 96, 84, 64, false},
+		{240, 64, 84, 64, false},
+		{220, 64, 64, 64, false},
+		{200, 64, 64, 44, false},
+		{190, 64, 64, 0, false},
+	} {
+		r := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(tc.w))), Bottom: int32(d.px(52))}
 		_, urlR, sendR, saveR := apiRequestRowRects(r, px)
 		if urlR.Right > sendR.Left {
-			t.Errorf("宽 %d：URL 覆盖发送", logicalW)
+			t.Errorf("宽 %d：URL 覆盖发送", tc.w)
 		}
-		if sendR.Left < r.Left+px(96) {
-			t.Errorf("宽 %d：发送覆盖方法", logicalW)
+		if sendR.Left < r.Left+px(64) {
+			t.Errorf("宽 %d：发送覆盖方法", tc.w)
 		}
-		if w := int(d.unpx(sendR.Right - sendR.Left)); w != 84 {
-			t.Errorf("宽 %d：发送宽 %d ≠ 84", logicalW, w)
+		if w := int(d.unpx(sendR.Right - sendR.Left)); w != tc.sendW {
+			t.Errorf("宽 %d：发送宽 %d ≠ %d", tc.w, w, tc.sendW)
 		}
-		saveW := int(d.unpx(saveR.Right - saveR.Left))
-		if logicalW < 268 && saveW != 0 {
-			t.Errorf("宽 %d：保存应隐藏，实宽 %d", logicalW, saveW)
+		if w := int(d.unpx(saveR.Right - saveR.Left)); w != tc.saveW {
+			t.Errorf("宽 %d：保存宽 %d ≠ %d", tc.w, w, tc.saveW)
 		}
-		if logicalW >= 268 {
-			if saveW != 64 {
-				t.Errorf("宽 %d：保存宽 %d ≠ 64", logicalW, saveW)
+		if tc.saveW > 0 && sendR.Right > saveR.Left {
+			t.Errorf("宽 %d：发送覆盖保存", tc.w)
+		}
+		if tc.urlFloorCheck {
+			if urlW := int(d.unpx(urlR.Right - urlR.Left)); urlW < 60 {
+				t.Errorf("宽 400 应保住 60 下限: %d", urlW)
 			}
-			if sendR.Right > saveR.Left {
-				t.Errorf("宽 %d：发送覆盖保存", logicalW)
-			}
-		}
-		if urlW := int(d.unpx(urlR.Right - urlR.Left)); logicalW == 400 && urlW < 60 {
-			t.Errorf("宽 400 应保住 60 下限: %d", urlW)
 		}
 	}
 }
