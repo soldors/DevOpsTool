@@ -74,6 +74,9 @@ func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets
 	if err := validate(frozen); err != nil {
 		return "", nil, err
 	}
+	if err := validateOutboundAuth(frozen, secrets); err != nil {
+		return "", nil, err
+	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -124,14 +127,55 @@ func (s *Service) Close() {
 }
 
 func validate(f apicfg.FrozenRequest) *core.Error {
+	// G25：统一使用替换后校验（方案/主机/内嵌凭据/头注入）。
 	if strings.TrimSpace(f.URL) == "" {
 		return core.NewError(core.ErrInvalid, "http.send", "URL 为空", nil)
 	}
-	u, err := url.Parse(f.URL)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return core.NewError(core.ErrInvalid, "http.send", "URL 不是合法的 http/https 地址", err)
+	return apicfg.ValidateFrozen(f)
+}
+
+// validateOutboundAuth 冻结出站凭据策略：
+//   - 认证风格非 none 时必须提供秘密；
+//   - 方法必须是已登记的 HTTP 方法；
+//   - 凭据仅允许经 HTTPS 出站；本机回环（127.0.0.1/localhost/::1）豁免，
+//     用于受控测试与本地联调。
+func validateOutboundAuth(f apicfg.FrozenRequest, secrets core.Secrets) *core.Error {
+	method := strings.ToUpper(string(f.Method))
+	switch method {
+	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
+	default:
+		return core.NewError(core.ErrInvalid, "http.send", "HTTP 方法不受支持", nil)
 	}
-	return nil
+	switch f.AuthStyle {
+	case "", apicfg.AuthNone:
+		return nil
+	case apicfg.AuthBearer, apicfg.AuthBasic, apicfg.AuthAPIKey:
+	default:
+		return core.NewError(core.ErrInvalid, "http.send", "认证方式不受支持", nil)
+	}
+	if len(secrets) == 0 {
+		return core.NewError(core.ErrInvalid, "http.send", "认证方式需要凭据", nil)
+	}
+	u, err := url.Parse(f.URL)
+	if err != nil {
+		return core.NewError(core.ErrInvalid, "http.send", "URL 无法解析", err)
+	}
+	if u.Scheme == "https" {
+		return nil
+	}
+	if isLoopbackHost(u.Hostname()) {
+		return nil
+	}
+	return core.NewError(core.ErrInvalid, "http.send",
+		"受保护凭据仅允许通过 HTTPS 发送（本机回环除外）", nil)
+}
+
+func isLoopbackHost(host string) bool {
+	switch strings.ToLower(strings.Trim(host, "[]")) {
+	case "127.0.0.1", "localhost", "::1":
+		return true
+	}
+	return false
 }
 
 func timeoutOf(f apicfg.FrozenRequest) time.Duration {
@@ -214,7 +258,7 @@ func buildRequest(ctx context.Context, f apicfg.FrozenRequest, secrets core.Secr
 		return nil, core.NewError(core.ErrInvalid, "http.build", "请求构建失败", err)
 	}
 	for _, h := range f.Headers {
-		req.Header.Set(h.Key, h.Value)
+		req.Header.Add(h.Key, h.Value) // 同键多次 = 多值头
 	}
 	applyAuth(req, f.AuthStyle, secrets)
 	return req, nil
