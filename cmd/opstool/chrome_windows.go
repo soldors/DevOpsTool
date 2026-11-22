@@ -207,6 +207,20 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		d.paintInspector(dc, l)
 	}
 	d.paintToast(dc, l)
+	if d.keyboardFocus {
+		d.paintFocusRing(dc)
+	}
+}
+
+// paintFocusRing 在当前键盘焦点区域绘制 2 逻辑像素 Accent 边框（D25/D48）。
+func (d *nativeWindow) paintFocusRing(dc uintptr) {
+	r, ok := d.hits.focusRect(d.focusIndex)
+	if !ok || r.rect.Right <= r.rect.Left {
+		return
+	}
+	c := d.painter.col()
+	rect := inset(r.rect, -d.px(1), -d.px(1))
+	d.painter.roundFrame(dc, rect, d.px(radiusControl), c.Accent, d.px(2))
 }
 
 func invalidate(hwnd uintptr) {
@@ -527,9 +541,15 @@ func (d *nativeWindow) paintPopup(dc uintptr, rect wapi.RECT) {
 }
 
 func (d *nativeWindow) restoreFocus() {
-	if r, ok := d.hits.focusRect(d.focusIndex); ok {
-		_ = r
+	// 弹窗关闭后：SQL 模块回到当前会话编辑器，其他模块回到主窗，
+	// 并清除键盘焦点环，避免焦点悬空（D25 / UI-03）。
+	if d.app.module == moduleSQL {
+		if pane, ok := d.panes[d.sessionID()]; ok {
+			pane.Focus()
+			return
+		}
 	}
+	wapi.SetFocus(d.hwnd)
 }
 
 func (d *nativeWindow) drawControl(item *drawItem) {}

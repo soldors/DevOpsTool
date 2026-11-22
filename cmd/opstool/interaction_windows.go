@@ -92,6 +92,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	if r, ok := d.hits.at(x, y); ok {
 		d.focusIndex = d.hits.focusIndex(x, y)
+		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
 		d.dispatch(r.action)
 	}
 }
@@ -143,6 +144,11 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	// 全局运行快捷键：主窗获得焦点（点过空白/非编辑器区域）时 F5 / Ctrl+Enter 运行。
+	if wParam == vkF5Key || (wParam == vkReturn && ctrlDown()) {
+		d.runCurrent()
+		return true
+	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
 	case vkTabKey:
@@ -154,13 +160,20 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			}
 			return true
 		}
-		// Tab 焦点链移动
+		// Tab 焦点链移动（进入键盘导航，显示焦点环）
+		d.keyboardFocus = true
 		d.moveFocus(shiftDown())
+		d.invalidate()
 		return true
 	case vkEscape:
 		if d.app.inspector {
 			d.app.inspector = false
 			d.relayout()
+			return true
+		}
+		if d.keyboardFocus {
+			d.keyboardFocus = false
+			d.invalidate()
 			return true
 		}
 	case vkUp, vkDown, vkLeft, vkRight:

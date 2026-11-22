@@ -29,5 +29,6 @@
 | D22 | 已通过 | 新增 `paint_probe_windows.go` + `-paintprobe`：脚本化 20 次全窗重绘、200 次空白悬停移动、12 次缩放、最小化/恢复，统计重绘与 GDI 句柄。`go run ./cmd/opstool -render gdi -paintprobe` → RESULT=PASS：全窗重绘 delta=20（每次双缓冲命中）、空白移动 delta=0、GDI 句柄 42→41（无增长）。日志 `shots/D22-paintprobe.log`。弹窗与主窗各自独立 HWND+缓冲区（`popupBuffer`/`windowBuffer`），互不重绘。 |
 | D23 | 已通过 | 分栏加固：`onMouseDown` 用 `SetCapture` 捕获、`endSplitDrag` 幂等释放；处理 `WM_CAPTURECHANGED` 失去捕获恢复；方向键调整到上下限时比例不变则不重排；分栏条改为 focus 区域（Tab 可达）。单测 `TestD23SplitterClampAndCaptureRecovery` PASS。紧凑 1000×720 截图 `shots/D23-compact-1000x720.png`（运行/停止/更多/连接选择器均可达，UI-02）；标准 `shots/D23-standard.png`。 |
 | D24 | 已通过（DPI 为模拟渲染） | 单次 DPI 换算校验（`TestD24DpiScalingSingleConversion`：96/120/144/192 下 px 值精确）、布局跨 DPI 等比（`TestD24LayoutProportionalAcrossDpi`）、字体栈回退非零（`TestD24FontFallbackNonZero`）均 PASS；新增 `-forcedpi` 模拟渲染与 `WM_DPICHANGED`（重建字体+重排+编辑器配色）处理。截图 `shots/D24-dpi96.png`、`D24-dpi120.png`、`D24-dpi144.png`（模拟 100%/125%/150%，非真实系统 DPI 切换）。真实 125%/RDP/跨屏待实机。 |
+| D25 | 已通过（中文 IME 待实机） | 焦点路由：主窗 F5/Ctrl+Enter 运行、Tab 焦点链 + 键盘焦点环（`paintFocusRing` 2px Accent）、Esc 清除焦点环；`restoreFocus` 弹窗关闭后回焦编辑器/主窗；编辑器内 F5/Ctrl+Enter/Ctrl+Tab 由 Scintilla 子类分派（与全局短路区分）。冒烟 PASS。弹窗独立 HWND 覆盖原生内容截图 `shots/D25-conn-popup.png`。中文 IME 组合输入需实机（Scintilla 原生支持；自绘文本字段用 WM_CHAR，IME 组合受限，见 FINAL 待实机项）。 |
 
 （后续轮次随进度追加）
