@@ -18,3 +18,4 @@
 | G59 | 已通过 | `core/httpsvc/timing_units_test.go`：阶段≤总耗时且非负、TLS 新连接采集、localhost DNS（环境短路径可跳过）、复用连接 Connect 位不置、失败路径无阶段载荷、超时/取消可区分 | `go test ./internal/core/httpsvc/ -run TestStage` | 0 | DNS 触发依环境（IP 字面量用例覆盖未采集语义） |
 | G60 | 已通过 | `core/audit`：RecordOnce 双层去重（内存+磁盘扫描，重开不重复记账）、RecordForHTTPPreSend（预发送失败审计，本地标识保留）、http_gate_test.go（敏感路径/长路径截断/切换 UI 保留） | `go test ./internal/core/audit/` | 0 | 无 |
 | G61 | 已通过 | `core/httpsvc/races_test.go`：10 并发先取消后响应（重复终态 0）、证书校验期关闭可判定、流阻塞取消+终态唯一、20 并发事件触发取消（终态 20/重复 0，实测报告） | `go test ./internal/core/httpsvc/ -run "TestCancelBeforeResponseLoop|TestCloseDuringCertificate|TestResponseStreamBlocked|TestConcurrentEventTriggered" -v` | 0 | 无 |
+| G62 | 已通过 | `core/apicfg/gate_g62_test.go`（v3 门禁：受保护存储→重开→引用校验→TLS 发送→预览裁切→审计唯一→ctx/ID 取消→迁移证据）；httpsvc.SetTransportForTest（门禁注入） | `go test ./internal/core/apicfg/` | 0 | 桌面签名/取消语义随 G80 INTEGRATION 汇总 |
