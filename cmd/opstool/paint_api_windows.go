@@ -251,9 +251,13 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	resolved, missing := api.resolveAPIVars(api.url)
 	if len(missing) > 0 {
 		names := strings.Join(missing, ", ")
-		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Danger, "缺失变量："+names)
-	} else if env != nil {
-		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Muted, "预览："+truncateStr(resolved, 60))
+		// G88：缺失变量 → WarningBg 徽标 + Danger 名称（视觉可辨）。
+		p.roundRect(dc, box(r.Left, infoY-px(2), px(74), px(22)), px(radiusControl), c.WarningBg)
+		p.textCenter(dc, box(r.Left, infoY-px(2), px(74), px(22)), p.status, c.Warning, "缺失变量")
+		p.textLeft(dc, box(r.Left+px(82), infoY, r.Right-r.Left-px(90), px(18)), p.status, c.Danger, names)
+	} else if env != nil && len(apiVarKeys(api.url)) > 0 {
+		// 已解析：Muted 预览（截断 60）。
+		p.textLeft(dc, box(r.Left, infoY, r.Right-r.Left, px(18)), p.status, c.Muted, "已解析预览："+truncateStr(resolved, 60))
 	}
 	// 认证方式选择（回车循环）。
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
@@ -544,5 +548,20 @@ func splitLines(s string) []string {
 		cur += string(ch)
 	}
 	out = append(out, cur)
+	return out
+}
+
+// apiVarKeys 提取文本中引用的变量键（去重，保序）。
+func apiVarKeys(text string) []string {
+	matches := varRefPattern.FindAllStringSubmatch(text, -1)
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range matches {
+		key := strings.TrimSpace(m[1])
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, key)
+		}
+	}
 	return out
 }
