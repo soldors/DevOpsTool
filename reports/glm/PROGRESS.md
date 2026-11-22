@@ -13,3 +13,4 @@
 | G24 | 已通过 | `core/apicfg`：FrozenRequest.FrozenAt、ValidateFrozen（替换后 URL/头校验：方案/主机/内嵌凭据/头注入/键 token）、FreezeRequestSecrets 错误不泄漏 | `go test ./internal/core/apicfg/`；`go test ./internal/core/httpsvc/`（frozen_test.go：发送期间改模板不影响已发任务，回环验证） | 0 | 无 |
 | G25 | 已通过 | `core/httpsvc`：validateOutboundAuth（方法白名单/认证方式/凭据仅 HTTPS 出站，回环豁免）、多值头（Add）、Send 接入 apicfg.ValidateFrozen | `go test ./internal/core/httpsvc/`（outbound_test.go：GET/POST+正文+多值头、TLS+Bearer、HTTP+凭据拒绝、回环豁免、匿名兼容、控制字符拒绝） | 0 | 真实公网 HTTPS 证书链（可选） |
 | G26 | 已通过 | `core/httpsvc`：redirectPolicy（按请求 outboundGuard：凭据/正文/查询参数→显式 3xx；HTTPS 降级→ErrTLS；5 跳上限） | `go test ./internal/core/httpsvc/`（redirect_test.go：双源回环 6 用例） | 0 | 无 |
+| G27 | 已通过 | `core/httpsvc`：Close 取消进行中请求并等待退出；终态唯一性 | `go test ./internal/core/httpsvc/`（lifecycle_test.go：慢响应取消先于返回、快速完成后取消无效、Close 回收+拒绝新请求、20 并发混合取消每个 ID 恰一个终态） | 0 | 无 |
