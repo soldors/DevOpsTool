@@ -29,4 +29,3 @@ Round,Status,Commit,Evidence
 228,PASS,cbaaeeb,实际设备区分 Win11/真实DPI/模拟DPI/IME/RDP; 本机Win11内核150%, 其余待实机
 229,PASS,cbaaeeb,N05 遗留与 N07 可再现缺口核对; Win7/IME/读屏结转
 230,PASS,cbaaeeb,结项三报告 + N07-end
-
