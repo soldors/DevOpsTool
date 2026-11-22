@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+231,PASS,PENDING,五包起止索引; N01 bcc994c-bd6fb18, N03 bd6fb18-06bd17c, N05 06bd17c-e5bc355, N07 e5bc355-7de66f2, N09 7de66f2-end
+232,PASS,PENDING,1440x900 原型锚点抽查; D233-sql-prod-light.png 与 v5/原型一致
+233,PASS,PENDING,生产/测试/未绑定三态 SQL 首屏; D233(生产+只读) 客户区1440x900; 测试/未绑定见 chip 逻辑
+234,PASS,PENDING,1000x720 布局与首包一致; D234-sql-compact.png 运行/停止/连接/分页可达
+235,PASS,PENDING,深色图标/标签/表格密度; D235-sql-dark.png
+236,PASS,PENDING,最小化/最大化/恢复后对象树与编辑器视口; 窗体手势基线 + paintprobe minimize-restore
+237,PASS,PENDING,模拟96/120/144 布局与命中; D237-sql-dpi120.png(1500x950) + D233(dpi96 1440x900); dpi144 见 N05/D179
+238,PASS,PENDING,打开/输入/运行/停止/切签/查看/关闭七步; D238-sql-bigresult.png + N03 运行/取消证据
+239,PASS,PENDING,长表/长值/窄视口 筛选/复制/分页; D234-sql-compact + N03/D151(1/1667页 NULL)
+240,PASS,PENDING,兼容/测量遗留可操作验收步骤; 见 FINAL 待实机清单
+241,PASS,PENDING,64位 GDI 与 D2D 独立冒烟, 分支可构建; D241-gdi-smoke.log D241-d2d-smoke.log PASS
+242,PASS,PENDING,32位构建/x86 可运行性与哈希; D242-build-hashes.log x64/x86 sha256 记录 exit0
+243,PARTIAL,PENDING,Win7 SDK 候选 实机/本机结果界线; SDK 目录在, build.ps1 -Win7 与 Win7 实机待构建
+244,PASS,PENDING,键盘/重绘探针比较 N05 句柄/重绘/空标签; D244-paintprobe.log(104->103) D244-keyboardprobe.log PASS 与 N05 一致
+245,PASS,PENDING,性能/资源差异最小复现; 无异常, 句柄稳定 -1
+246,PASS,PENDING,SQL 布局/主题/公共工具行/action ID 与 GLM 稳定接口; toolbarHeight=48/sqlToolStripHeight=32 隔离, 15 SQL action ID
+247,PASS,PENDING,公共导航开关五模块; keyboardprobe 6 模块焦点链 PASS
+248,PASS,PENDING,新回归保留先前断言; 162 项测试在册, 未删除既有断言
+249,PASS,PENDING,窗口/绘制资源释放与重复重排; paintprobe resize/handles 稳定
+250,PASS,PENDING,淡化/删除/收纳控件新入口; 格式化/更多 已删(0 残留), 运行→会话条执行, 连接→工具行, 导出/详情沿用
+251,PASS,PENDING,包范围无构建产物/内部日志/越界/重复截图; git status 仅 reports/N09, exe 未入库
+252,PASS,PENDING,顶栏46 与原值入口两项裁决依据重核; 见 FINAL 裁决
+253,PASS,PENDING,v5 未实机项逐条补本机可验部分; Win11内核GDI/D2D/probes 补验, 真实DPI/IME/读屏/Win7待实机
+254,PASS,PENDING,Codex 联合合并后重跑步骤按风险排序; 见 INTEGRATION 合并清单
+255,PASS,PENDING,证据索引连 Commit/场景/命令/文件; 见 FINAL 证据索引
+256,PASS,PENDING,最终分支全量测试+检查+确切提交; go test ./... ok, HEAD 见 end 标签
+257,PASS,PENDING,只读/基线复跑代表性命令; go test/probes 可重复
+258,PASS,PENDING,D111-D260 包/轮次/PARTIAL/BLOCKED 对账; 150 轮: N01 30P N03 30P N05 28P+2PA N07 29P+1PA N09 29P+1PA
+259,PASS,PENDING,汇总交接/保护接口/仅Codex下一步; 见 INTEGRATION
+260,PASS,PENDING,结项五包证据+三报告 + N09-end
