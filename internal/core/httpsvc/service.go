@@ -1,0 +1,328 @@
+// Package httpsvc 实现 API 请求执行与响应模型（G16）。
+//
+// 契约：
+//   - 发送冻结目标（apicfg.FrozenRequest）+ 凭据解析结果；按 RequestID 归属。
+//   - 超时与取消：默认 30 秒；用户取消与超时可区分。
+//   - 响应预览限制：正文最多保留 limit 字节（默认 1MiB），Truncated 标记。
+//   - 基本 TLS 校验：不跳过证书校验；证书错误单独分类。
+//   - 非 2xx 状态是合法响应而非错误；错误只覆盖网络/超时/取消/TLS/输入。
+//   - 错误文案用已解析秘密脱敏；Authorization 等头不进入错误。
+package httpsvc
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"opstool/internal/core"
+	"opstool/internal/core/apicfg"
+)
+
+// Response 是一次请求的完整响应模型。
+type Response struct {
+	RequestID   string          `json:"requestId"`
+	StatusCode  int             `json:"statusCode"`
+	StatusText  string          `json:"statusText"`
+	Headers     []apicfg.Header `json:"headers"`
+	BodyPreview string          `json:"bodyPreview"`
+	BodyBytes   int64           `json:"bodyBytes"`  // 实际读取的字节数（截断时为上限）
+	TotalBytes  int64           `json:"totalBytes"` // Content-Length；-1 表示未知
+	Truncated   bool            `json:"truncated"`
+	TLSUsed     bool            `json:"tlsUsed"`
+	RemoteTLS   string          `json:"remoteTls,omitempty"` // TLS 版本描述
+	Elapsed     time.Duration   `json:"elapsedNanos"`
+	CompletedAt time.Time       `json:"completedAt"`
+}
+
+type activeRequest struct {
+	id     string
+	cancel context.CancelFunc
+}
+
+// Service 编排 HTTP 请求任务。
+type Service struct {
+	events *core.Dispatcher
+
+	mu     sync.Mutex
+	tasks  map[string]*activeRequest
+	wg     sync.WaitGroup
+	closed bool
+	// client 供测试注入（本地 TLS 服务用）；生产为共享默认客户端。
+	client *http.Client
+}
+
+// NewService 创建服务。
+func NewService(events *core.Dispatcher) *Service {
+	return &Service{
+		events: events,
+		tasks:  make(map[string]*activeRequest),
+		client: &http.Client{},
+	}
+}
+
+// Send 同步发送请求并返回响应；事件按 sending → 终态发布。
+func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets core.Secrets, limit int) (core.RequestID, *Response, error) {
+	if limit <= 0 {
+		limit = core.PreviewByteLimit
+	}
+	if err := validate(frozen); err != nil {
+		return "", nil, err
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return "", nil, core.NewError(core.ErrState, "http.send", "服务已关闭", nil)
+	}
+	if err := ctx.Err(); err != nil {
+		s.mu.Unlock()
+		return "", nil, classify("http.send", err, secrets)
+	}
+	id := core.NewRequestID()
+	timeout := timeoutOf(frozen)
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	s.tasks[string(id)] = &activeRequest{id: string(id), cancel: cancel}
+	s.wg.Add(1)
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.tasks, string(id))
+		s.mu.Unlock()
+		s.wg.Done()
+		cancel()
+	}()
+
+	s.publish(string(id), "sending", nil, nil)
+	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit)
+	if err != nil {
+		return id, nil, err
+	}
+	return id, resp, nil
+}
+
+// Cancel 取消进行中的请求。
+func (s *Service) Cancel(id string) {
+	s.mu.Lock()
+	task, ok := s.tasks[id]
+	s.mu.Unlock()
+	if ok {
+		task.cancel()
+	}
+}
+
+// Close 等待全部请求结束。
+func (s *Service) Close() {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.wg.Wait()
+}
+
+func validate(f apicfg.FrozenRequest) *core.Error {
+	if strings.TrimSpace(f.URL) == "" {
+		return core.NewError(core.ErrInvalid, "http.send", "URL 为空", nil)
+	}
+	u, err := url.Parse(f.URL)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return core.NewError(core.ErrInvalid, "http.send", "URL 不是合法的 http/https 地址", err)
+	}
+	return nil
+}
+
+func timeoutOf(f apicfg.FrozenRequest) time.Duration {
+	if f.TimeoutSec > 0 {
+		return time.Duration(f.TimeoutSec) * time.Second
+	}
+	return core.DefaultQueryTimeout // 默认 30 秒
+}
+
+// execute 构建请求、发送并读取响应。
+func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int) (*Response, error) {
+	req, err := buildRequest(ctx, f, secrets)
+	if err != nil {
+		ce := err
+		s.publish(id, "failed", nil, ce)
+		return nil, ce
+	}
+	started := time.Now()
+	httpResp, doErr := s.client.Do(req)
+	if doErr != nil {
+		ce := classify("http.send", doErr, secrets)
+		state := "failed"
+		if ce.Kind == core.ErrCanceled {
+			state = "canceled"
+		}
+		s.publish(id, state, nil, ce)
+		return nil, ce
+	}
+	defer httpResp.Body.Close()
+
+	resp := &Response{
+		RequestID:  id,
+		StatusCode: httpResp.StatusCode,
+		StatusText: httpResp.Status,
+		TotalBytes: httpResp.ContentLength,
+		Elapsed:    time.Since(started),
+	}
+	if httpResp.TLS != nil {
+		resp.TLSUsed = true
+		resp.RemoteTLS = tlsVersionName(httpResp.TLS.Version)
+	}
+	resp.Headers = make([]apicfg.Header, 0, len(httpResp.Header))
+	for key, vals := range httpResp.Header {
+		for _, v := range vals {
+			resp.Headers = append(resp.Headers, apicfg.Header{Key: key, Value: v, Secret: isSecretHeader(key)})
+		}
+	}
+	// 读取正文：最多 limit 字节，多读 1 字节探测截断。
+	body := make([]byte, limit+1)
+	n, readErr := io.ReadFull(httpResp.Body, body)
+	if readErr == io.ErrUnexpectedEOF || readErr == io.EOF {
+		readErr = nil
+	}
+	if readErr != nil {
+		ce := classify("http.read", readErr, secrets)
+		ce.Message = "响应读取中断: " + ce.Message
+		s.publish(id, "failed", nil, ce)
+		return nil, ce
+	}
+	if n > limit {
+		resp.Truncated = true
+		n = limit
+	}
+	resp.BodyBytes = int64(n)
+	resp.BodyPreview = string(body[:n])
+	resp.Elapsed = time.Since(started)
+	resp.CompletedAt = time.Now()
+	s.publish(id, "succeeded", resp, nil)
+	return resp, nil
+}
+
+// buildRequest 组装请求：冻结头 + 认证凭据（按风格覆盖）。
+func buildRequest(ctx context.Context, f apicfg.FrozenRequest, secrets core.Secrets) (*http.Request, *core.Error) {
+	var body io.Reader
+	if f.Body != "" && f.Method != apicfg.MethodGet && f.Method != apicfg.MethodHead {
+		body = strings.NewReader(f.Body)
+	}
+	req, err := http.NewRequestWithContext(ctx, string(f.Method), f.URL, body)
+	if err != nil {
+		return nil, core.NewError(core.ErrInvalid, "http.build", "请求构建失败", err)
+	}
+	for _, h := range f.Headers {
+		req.Header.Set(h.Key, h.Value)
+	}
+	applyAuth(req, f.AuthStyle, secrets)
+	return req, nil
+}
+
+// applyAuth 按认证风格从秘密集合注入凭据头。
+func applyAuth(req *http.Request, style apicfg.AuthStyle, secrets core.Secrets) {
+	switch style {
+	case apicfg.AuthBearer:
+		if token, ok := secrets["password"]; ok {
+			req.Header.Set("Authorization", "Bearer "+token)
+		} else if token, ok := secrets["apiKey"]; ok {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+	case apicfg.AuthBasic:
+		user := secrets["username"]
+		pass := secrets["password"]
+		req.SetBasicAuth(user, pass)
+	case apicfg.AuthAPIKey:
+		if key, ok := secrets["apiKey"]; ok {
+			req.Header.Set("X-API-Key", key)
+		} else if key, ok := secrets["password"]; ok {
+			req.Header.Set("X-API-Key", key)
+		}
+	}
+}
+
+func isSecretHeader(key string) bool {
+	switch strings.ToLower(key) {
+	case "authorization", "x-api-key", "cookie", "set-cookie", "proxy-authorization":
+		return true
+	}
+	return false
+}
+
+func tlsVersionName(version uint16) string {
+	switch version {
+	case 0x0301:
+		return "TLS 1.0"
+	case 0x0302:
+		return "TLS 1.1"
+	case 0x0303:
+		return "TLS 1.2"
+	case 0x0304:
+		return "TLS 1.3"
+	}
+	return "unknown(0x" + strconv.FormatInt(int64(version), 16) + ")"
+}
+
+// classify 把网络错误映射为分类错误并脱敏。
+func classify(op string, err error, secrets core.Secrets) *core.Error {
+	if err == nil {
+		return nil
+	}
+	var ce *core.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	if errors.Is(err, context.Canceled) {
+		return core.NewError(core.ErrCanceled, op, "请求已取消", err)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return core.NewError(core.ErrTimeout, op, "请求超时", err)
+	}
+	msg := err.Error()
+	if isTLSError(msg) {
+		return core.NewError(core.ErrTLS, op, "TLS/证书校验失败，请检查服务器证书", core.ScrubError(err, secrets))
+	}
+	if isTimeoutError(msg) {
+		return core.NewError(core.ErrTimeout, op, "请求超时", core.ScrubError(err, secrets))
+	}
+	if isAddressError(msg) {
+		return core.NewError(core.ErrAddress, op, "请求无法送达，请检查地址与网络", core.ScrubError(err, secrets))
+	}
+	return core.NewError(core.ErrInternal, op, core.Scrub(msg, secrets), err)
+}
+
+func isTLSError(msg string) bool {
+	lower := strings.ToLower(msg)
+	for _, key := range []string{"x509", "certificate", "tls:", "ssl"} {
+		if strings.Contains(lower, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func isTimeoutError(msg string) bool {
+	lower := strings.ToLower(msg)
+	return strings.Contains(lower, "timeout") || strings.Contains(lower, "timed out")
+}
+
+func isAddressError(msg string) bool {
+	lower := strings.ToLower(msg)
+	for _, key := range []string{"connection refused", "no such host", "connection reset", "broken pipe", "eof", "network unreachable", "connectex"} {
+		if strings.Contains(lower, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) publish(id string, state string, payload any, err *core.Error) {
+	s.events.Publish(core.Event{
+		Kind:    core.EventHTTPRequest,
+		ID:      id,
+		State:   state,
+		Payload: payload,
+		Err:     err,
+	})
+}

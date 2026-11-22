@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -19,8 +20,10 @@ func main() {
 	size := flag.String("size", "", "逻辑窗口尺寸 WxH，用于回归（例 1024x768）")
 	autorun := flag.String("autorun", "", "回归用：启动后自动触发一次运行，值 success/empty/fail/slow/timeout；slow 时 400ms 后停止")
 	open := flag.String("open", "", "回归用：启动即展开子视图，如 sftp")
+	live := flag.Bool("live", false, "使用本机保存的真实 PostgreSQL 连接")
+	dataDir := flag.String("data-dir", "", "真实工作区的数据目录")
 	flag.Parse()
-	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open}
+	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir}
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
@@ -39,9 +42,27 @@ type startOptions struct {
 	size      string
 	autorun   string
 	open      string
+	live      bool
+	dataDir   string
 }
 
 func run(opts startOptions) error {
+	if opts.live {
+		if opts.smoke || opts.render == "d2d" || opts.autorun != "" {
+			return fmt.Errorf("真实连接模式需使用 GDI，且不支持模拟自检和自动运行")
+		}
+		if opts.dataDir == "" {
+			dir := os.Getenv("LOCALAPPDATA")
+			if dir == "" {
+				var err error
+				dir, err = os.UserConfigDir()
+				if err != nil {
+					return err
+				}
+			}
+			opts.dataDir = filepath.Join(dir, "OpsTool", "workbench")
+		}
+	}
 	switch opts.render {
 	case "gdi", "auto":
 		setProcessDPIAware.Call()

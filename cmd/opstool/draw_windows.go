@@ -13,13 +13,16 @@ import (
 )
 
 var (
-	gdiRoundRect     = gdi32.NewProc("RoundRect")
-	gdiPolygon       = gdi32.NewProc("Polygon")
-	gdiEllipse       = gdi32.NewProc("Ellipse")
-	gdiCreatePen     = gdi32.NewProc("CreatePen")
-	gdiCreateSolidBr = gdi32.NewProc("CreateSolidBrush")
-	gdiGetTextExtent = gdi32.NewProc("GetTextExtentPoint32W")
-	gdiSetBkColor    = gdi32.NewProc("SetBkColor")
+	gdiRoundRect         = gdi32.NewProc("RoundRect")
+	gdiPolygon           = gdi32.NewProc("Polygon")
+	gdiEllipse           = gdi32.NewProc("Ellipse")
+	gdiCreatePen         = gdi32.NewProc("CreatePen")
+	gdiCreateSolidBr     = gdi32.NewProc("CreateSolidBrush")
+	gdiGetTextExtent     = gdi32.NewProc("GetTextExtentPoint32W")
+	gdiSetBkColor        = gdi32.NewProc("SetBkColor")
+	gdiSaveDC            = gdi32.NewProc("SaveDC")
+	gdiRestoreDC         = gdi32.NewProc("RestoreDC")
+	gdiIntersectClipRect = gdi32.NewProc("IntersectClipRect")
 )
 
 // fillRect 用当前 DC_BRUSH 填充颜色。

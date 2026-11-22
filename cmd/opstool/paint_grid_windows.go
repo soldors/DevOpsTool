@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 
+	coreview "opstool/internal/core/result"
+
 	"github.com/twgh/xcgui/wapi"
 )
 
@@ -76,12 +78,21 @@ func orDefaultColor(s string, nonEmpty, empty uint32) uint32 {
 
 // visibleRows 应用筛选与排序，返回有序行集合（导出复用同一顺序）。
 func visibleRows(res *resultSnapshot, v viewState) []cellRow {
+	order := visibleRowOrder(res, v)
+	rows := make([]cellRow, len(order))
+	for i, idx := range order {
+		rows[i] = res.rows[idx]
+	}
+	return rows
+}
+
+func visibleRowOrder(res *resultSnapshot, v viewState) []int {
 	if res == nil {
 		return nil
 	}
 	filter := strings.ToLower(strings.TrimSpace(v.filter))
-	rows := make([]cellRow, 0, len(res.rows))
-	for _, row := range res.rows {
+	order := make([]int, 0, len(res.rows))
+	for i, row := range res.rows {
 		if filter != "" {
 			hit := false
 			for _, col := range res.columns {
@@ -94,30 +105,36 @@ func visibleRows(res *resultSnapshot, v viewState) []cellRow {
 				continue
 			}
 		}
-		rows = append(rows, row)
+		order = append(order, i)
 	}
-	if v.sortKey != "" {
-		var colType columnType
-		for _, col := range res.columns {
-			if col.key == v.sortKey {
-				colType = col.typ
-			}
+	for index, col := range res.columns {
+		if col.key != v.sortKey {
+			continue
 		}
-		sort.SliceStable(rows, func(i, j int) bool {
-			a, b := rows[i][v.sortKey], rows[j][v.sortKey]
-			var less bool
-			if colType == colNumber {
-				less = parseFloat(a) < parseFloat(b)
+		sort.SliceStable(order, func(i, j int) bool {
+			left, right := order[i], order[j]
+			a, b := res.rows[left][col.key], res.rows[right][col.key]
+			var cmp int
+			if res.raw != nil {
+				cmp = coreview.CompareCells(res.raw.Rows[left][index], res.raw.Rows[right][index], res.raw.Columns[index].TypeName)
+			} else if col.typ == colNumber {
+				x, y := parseFloat(a), parseFloat(b)
+				if x < y {
+					cmp = -1
+				} else if x > y {
+					cmp = 1
+				}
 			} else {
-				less = strings.Compare(a, b) < 0
+				cmp = strings.Compare(a, b)
 			}
 			if v.sortAsc {
-				return less
+				return cmp < 0
 			}
-			return !less
+			return cmp > 0
 		})
+		break
 	}
-	return rows
+	return order
 }
 
 func parseFloat(s string) float64 {

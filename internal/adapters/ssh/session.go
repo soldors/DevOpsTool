@@ -1,0 +1,335 @@
+package ssh
+
+import (
+	"context"
+	"io"
+	"sync"
+	"time"
+
+	gossh "golang.org/x/crypto/ssh"
+
+	"opstool/internal/core"
+	"opstool/internal/core/sshcfg"
+)
+
+// WindowSize 是 PTY 尺寸（列/行）。
+type WindowSize struct {
+	Cols int `json:"cols"`
+	Rows int `json:"rows"`
+}
+
+// Session 是一个独立 SSH 终端会话。
+// 输出通过 onOutput 回调发布（UI 自行投递到主线程）；关闭后回调不再触发。
+type Session struct {
+	ID       core.SSHID
+	conn     *gossh.Client
+	session  *gossh.Session
+	stdin    io.WriteCloser
+	mu       sync.Mutex
+	closed   bool
+	notify   sync.Once
+	onOutput func(core.SSHID, []byte)
+	onClose  func(core.SSHID, error)
+	pumpDone chan struct{}
+}
+
+// Write 发送 PTY 输入；已关闭的会话返回错误。
+func (s *Session) Write(data []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return 0, core.NewError(core.ErrState, "ssh.write", "会话已关闭", nil)
+	}
+	n, err := s.stdin.Write(data)
+	if err != nil {
+		return n, core.NewError(core.ErrAddress, "ssh.write", "会话写入失败，连接可能已断开", err)
+	}
+	return n, nil
+}
+
+// Resize 发送窗口变化请求。
+func (s *Session) Resize(cols, rows int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return core.NewError(core.ErrState, "ssh.resize", "会话已关闭", nil)
+	}
+	if rows < 1 || cols < 1 {
+		return core.NewError(core.ErrInvalid, "ssh.resize", "窗口尺寸必须为正数", nil)
+	}
+	if _, err := s.session.SendRequest("window-change", false,
+		gossh.Marshal(&struct {
+			Cols uint32
+			Rows uint32
+		}{uint32(cols), uint32(rows)})); err != nil {
+		return core.NewError(core.ErrAddress, "ssh.resize", "窗口变化请求失败", err)
+	}
+	return nil
+}
+
+// Close 断开会话并释放资源；幂等。
+func (s *Session) Close() error {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil
+	}
+	s.closed = true
+	s.mu.Unlock()
+	// 释放顺序：会话 → 连接；关闭会使输出泵的 Read 返回错误而退出。
+	sErr := s.session.Close()
+	cErr := s.conn.Close()
+	select {
+	case <-s.pumpDone: // 等待输出泵退出，避免残余回调
+	case <-time.After(2 * time.Second):
+	}
+	s.notifyClosed(nil)
+	if sErr != nil {
+		return sErr
+	}
+	return cErr
+}
+
+// notifyClosed 恰好触发一次关闭回调（本地关闭与远端断开两条路径都走这里）。
+func (s *Session) notifyClosed(cause error) {
+	s.notify.Do(func() {
+		if s.onClose != nil {
+			s.onClose(s.ID, cause)
+		}
+	})
+}
+
+// Done 返回会话退出信号（远程断开或本地关闭）。
+func (s *Session) Done() <-chan struct{} { return s.pumpDone }
+
+// Manager 管理多个独立终端会话。
+type Manager struct {
+	trust  *sshcfg.Store
+	events *core.Dispatcher
+
+	mu       sync.Mutex
+	sessions map[core.SSHID]*Session
+	wg       sync.WaitGroup
+	closed   bool
+}
+
+func NewManager(trust *sshcfg.Store, events *core.Dispatcher) *Manager {
+	return &Manager{
+		trust:    trust,
+		events:   events,
+		sessions: make(map[core.SSHID]*Session),
+	}
+}
+
+// Start 建立新会话（独立连接）：握手 → PTY → shell。
+// onOutput 在后台 goroutine 触发；onClose 在会话结束时触发一次。
+func (m *Manager) Start(ctx context.Context, t core.Target, s core.Secrets, size WindowSize,
+	onOutput func(core.SSHID, []byte), onClose func(core.SSHID, error)) (core.SSHID, *Session, error) {
+
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return "", nil, core.NewError(core.ErrState, "ssh.start", "管理器已关闭", nil)
+	}
+	m.mu.Unlock()
+	id := core.NewSSHID()
+	m.publish(id, "connecting")
+	// 包装关闭回调：发布 closed 终态事件并从管理器移除。
+	userClose := onClose
+	managedClose := func(sid core.SSHID, err error) {
+		m.mu.Lock()
+		if cur, ok := m.sessions[sid]; ok && cur == nil {
+			delete(m.sessions, sid)
+		}
+		delete(m.sessions, sid)
+		m.mu.Unlock()
+		m.publish(sid, "closed", err)
+		if userClose != nil {
+			userClose(sid, err)
+		}
+	}
+	onClose = managedClose
+
+	client := New(m.trust)
+	conn, _, err := client.dialWithAuth(ctx, t, s)
+	if err != nil {
+		m.publish(id, "closed", err)
+		return "", nil, err
+	}
+	sess, err := conn.NewSession()
+	if err != nil {
+		conn.Close()
+		m.publish(id, "closed", err)
+		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开会话通道", err)
+	}
+	stdin, err := sess.StdinPipe()
+	if err != nil {
+		conn.Close()
+		m.publish(id, "closed", err)
+		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输入通道", err)
+	}
+	stdout, err := sess.StdoutPipe()
+	if err != nil {
+		conn.Close()
+		m.publish(id, "closed", err)
+		return "", nil, core.NewError(core.ErrInternal, "ssh.session", "无法打开输出通道", err)
+	}
+	if size.Rows < 1 || size.Cols < 1 {
+		size = WindowSize{Cols: 80, Rows: 24}
+	}
+	if err := sess.RequestPty("xterm-256color", size.Rows, size.Cols, gossh.TerminalModes{}); err != nil {
+		conn.Close()
+		m.publish(id, "closed", err)
+		return "", nil, core.NewError(core.ErrInternal, "ssh.pty", "PTY 请求被拒绝", err)
+	}
+	if err := sess.Shell(); err != nil {
+		conn.Close()
+		m.publish(id, "closed", err)
+		return "", nil, core.NewError(core.ErrInternal, "ssh.shell", "Shell 启动被拒绝", err)
+	}
+
+	session := &Session{
+		ID:       id,
+		conn:     conn,
+		session:  sess,
+		stdin:    stdin,
+		onOutput: onOutput,
+		onClose:  onClose,
+		pumpDone: make(chan struct{}),
+	}
+	m.mu.Lock()
+	m.sessions[id] = session
+	m.mu.Unlock()
+
+	// 输出泵：单 goroutine 顺序回调，UI 收到后自行投递主线程。
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		defer close(session.pumpDone)
+		buf := make([]byte, 8192)
+		for {
+			n, readErr := stdout.Read(buf)
+			if n > 0 && onOutput != nil {
+				data := make([]byte, n)
+				copy(data, buf[:n])
+				onOutput(id, data)
+			}
+			if readErr != nil {
+				// 远端断开或本地关闭：标记关闭并通知（Close 路径仍会等待并补发）。
+				session.mu.Lock()
+				session.closed = true
+				session.mu.Unlock()
+				if readErr != io.EOF {
+					session.notifyClosed(core.NewError(core.ErrAddress, "ssh.pump", "连接已断开", readErr))
+				} else {
+					session.notifyClosed(nil)
+				}
+				return
+			}
+		}
+	}()
+	m.publish(id, "connected")
+	return id, session, nil
+}
+
+// Reconnect 断开旧会话并以同一 SSHID 重建（UI 绑定不变）。
+func (m *Manager) Reconnect(ctx context.Context, id core.SSHID, t core.Target, s core.Secrets, size WindowSize,
+	onOutput func(core.SSHID, []byte), onClose func(core.SSHID, error)) (*Session, error) {
+	m.mu.Lock()
+	old := m.sessions[id]
+	delete(m.sessions, id)
+	m.mu.Unlock()
+	if old != nil {
+		old.Close()
+	}
+	newID, session, err := m.Start(ctx, t, s, size, onOutput, onClose)
+	if err != nil {
+		return nil, err
+	}
+	// 保持原 ID：替换内部映射。
+	m.mu.Lock()
+	delete(m.sessions, newID)
+	session.ID = id
+	m.sessions[id] = session
+	m.mu.Unlock()
+	return session, nil
+}
+
+// Count 报告活跃会话数（诊断用）。
+func (m *Manager) Count() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.sessions)
+}
+
+// Get 返回会话。
+func (m *Manager) Get(id core.SSHID) (*Session, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sessions[id]
+	return s, ok
+}
+
+// Close 断开并释放全部会话。
+func (m *Manager) Close() {
+	m.mu.Lock()
+	m.closed = true
+	sessions := make([]*Session, 0, len(m.sessions))
+	for _, s := range m.sessions {
+		sessions = append(sessions, s)
+	}
+	m.mu.Unlock()
+	for _, s := range sessions {
+		s.Close()
+	}
+	m.wg.Wait()
+}
+
+func (m *Manager) publish(id core.SSHID, state string, errs ...error) {
+	ev := core.Event{
+		Kind:  core.EventSSH,
+		ID:    string(id),
+		State: state,
+	}
+	if len(errs) > 0 && errs[0] != nil {
+		if ce, ok := errs[0].(*core.Error); ok {
+			ev.Err = ce
+		} else {
+			ev.Err = core.NewError(core.ErrInternal, "ssh.session", errs[0].Error(), errs[0])
+		}
+	}
+	m.events.Publish(ev)
+}
+
+// sessionKeepalive 是默认保活间隔。
+const sessionKeepalive = 30 * time.Second
+
+// StartKeepalive 周期发送 keepalive 请求；失败视为连接断开（返回错误）。
+func (s *Session) StartKeepalive(interval time.Duration, onBroken func()) {
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-s.pumpDone:
+				return
+			case <-ticker.C:
+				s.mu.Lock()
+				closed := s.closed
+				s.mu.Unlock()
+				if closed {
+					return
+				}
+				if _, err := s.session.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+					if onBroken != nil {
+						onBroken()
+					}
+					return
+				}
+			}
+		}
+	}()
+}
+
+// sessionKeepalive 保留为默认保活间隔。
+const _ = sessionKeepalive

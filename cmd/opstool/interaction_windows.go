@@ -8,6 +8,8 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
+
+	"opstool/internal/core/browse"
 )
 
 const (
@@ -87,9 +89,17 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	delta := int16(wParam >> 16)
 	if d.app.module == moduleSQL {
-		if l := d.layout; inside(l.results, d.hoverX, d.hoverY) {
+		l := d.layout
+		if inside(l.sidebar, d.hoverX, d.hoverY) {
+			maxScroll := max(0, d.app.sidebarBottomY-l.sidebar.Bottom+d.app.sidebarScroll)
+			d.app.sidebarScroll = min(maxScroll, max(0, d.app.sidebarScroll-int32(delta)*d.px(64)/120))
+		} else if inside(l.results, d.hoverX, d.hoverY) {
 			if shiftDown() {
 				d.app.gridScrollX -= int32(delta) * d.px(2) / 120 * 20
+			} else if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
+				visible := visibleRowOrder(s.result, s.view)
+				pages := max(1, (len(visible)+resultPageSize-1)/resultPageSize)
+				s.view.page = min(pages, max(1, s.view.page-int(delta)/120))
 			}
 		}
 	}
@@ -239,6 +249,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.newSession()
 	case "browse":
 		d.browseAsset(a.a)
+	case "catalog-item", "catalog-up", "catalog-page", "catalog-retry":
+		if s := d.app.currentSession(); d.live != nil && s != nil {
+			d.catalogAction(s, a)
+		}
 	case "object":
 		if s := d.app.currentSession(); s != nil {
 			s.object = a.b
@@ -298,6 +312,10 @@ func (d *nativeWindow) dispatch(a action) {
 	case "asset-new":
 		d.openConnectionDialog()
 	case "asset-detail":
+		if d.live != nil {
+			d.editLiveConnection(a.a)
+			return
+		}
 		d.app.assetSelection = a.a
 		d.app.inspector = true
 		d.invalidate()
@@ -413,11 +431,14 @@ func (d *nativeWindow) newSession() {
 	id := d.app.nextID
 	d.app.nextID++
 	assetID := "orders-prod"
+	if d.live != nil {
+		assetID = ""
+	}
 	if s := d.app.currentSession(); s != nil {
 		assetID = s.browse
 	}
 	s := &session{
-		id: id, name: fmt.Sprintf("新建查询 %d.sql", id-2),
+		id: id, name: fmt.Sprintf("新建查询 %d.sql", id),
 		text: sampleQueryFor(assetID), assetID: assetID, browse: assetID,
 		view: defaultView(),
 	}
@@ -476,6 +497,7 @@ func (d *nativeWindow) closeSession(index int) {
 }
 
 func (d *nativeWindow) removeQuerySession(index int) {
+	d.cancelLiveBrowse(d.app.sessions[index])
 	d.releasePane(d.app.sessions[index].id)
 	d.app.sessions = append(d.app.sessions[:index], d.app.sessions[index+1:]...)
 	if len(d.app.sessions) == 0 {
@@ -498,12 +520,17 @@ func (d *nativeWindow) browseAsset(id string) {
 	if s == nil {
 		return
 	}
+	d.cancelLiveBrowse(s)
 	if s.browse == id {
 		s.browse = ""
 	} else {
 		s.browse = id
 	}
 	s.object = ""
+	s.objectAsset = ""
+	if d.live != nil && s.browse != "" {
+		d.loadLiveCatalog(s, browse.BrowseRequest{Kind: browse.KindDatabases})
+	}
 	d.invalidate()
 }
 
@@ -521,7 +548,7 @@ func (d *nativeWindow) cycleConnection() {
 	if len(sqlAssets) == 0 {
 		return
 	}
-	cur := 0
+	cur := -1
 	for i, a := range sqlAssets {
 		if a.id == s.assetID {
 			cur = i

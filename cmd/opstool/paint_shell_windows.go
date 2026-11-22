@@ -22,10 +22,23 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	drawBrandGlyph(dc, p, iconR, c.Accent, c.PrimaryText)
 	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.pageTitle, c.Text, "OpsTool")
 
+	rightEdge := bar.Right - px(12)
+	capW := px(40)
+	settings := box(rightEdge-3*capW-px(38), bar.Top+px(12), px(28), px(28))
+	findWidth := px(140)
+	if l.width < 1180 {
+		findWidth = px(28)
+	}
+	find := box(settings.Left-findWidth-px(10), bar.Top+px(12), findWidth, px(28))
+	badge := box(find.Left-px(84), bar.Top+px(14), px(74), px(24))
 	x := iconR.Right + px(112)
+	spacePerModule := (badge.Left - x - px(8)) / int32(len(moduleOrder))
 	navH := bar.Bottom - bar.Top
 	for _, m := range moduleOrder {
-		w := px(moduleNavWidth(m))
+		w := min(px(moduleNavWidth(m)), spacePerModule)
+		if w <= 0 {
+			break
+		}
 		r := box(x, bar.Top, w, navH)
 		active := m == d.app.module
 		if active {
@@ -42,16 +55,22 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 				p.hLine(dc, r.Left, bar.Bottom-px(2), r.Right-r.Left, c.Accent)
 			}
 		}
-		drawModuleGlyph(dc, p, box(r.Left+px(12), r.Top+(navH-px(16))/2, px(16), px(16)), m, txtColor)
-		p.textLeft(dc, box(r.Left+px(34), r.Top, w-px(42), navH), p.body, txtColor, m.label())
+		if w >= px(27) {
+			drawModuleGlyph(dc, p, box(r.Left+px(6), r.Top+(navH-px(16))/2, px(16), px(16)), m, txtColor)
+		}
+		label := m.label()
+		if w < px(moduleNavWidth(m)) {
+			label = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}[m]
+		}
+		if w >= px(48) {
+			p.textLeft(dc, box(r.Left+px(26), r.Top, w-px(30), navH), p.table, txtColor, label)
+		}
 		d.hits.addFocus(r, act("module", "", int(m)), m.label())
 		x = r.Right
 	}
 
 	// 右侧：演示数据徽标 + 快速查找 + 设置 + 窗口按钮
-	rightEdge := bar.Right - px(12)
 	// 窗口控制按钮（自绘）
-	capW := px(40)
 	for i, kind := range []string{"close", "max", "min"} {
 		r := box(rightEdge-int32(i+1)*capW, bar.Top+px(6), capW-px(4), px(20)+px(12))
 		if d.hoverIn(r) {
@@ -65,24 +84,27 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		d.hits.add(r, act("caption", kind, 0), kind)
 	}
 	// 设置按钮
-	settings := box(rightEdge-int32(3)*capW-px(38), bar.Top+px(12), px(28), px(28))
 	if d.hoverIn(settings) {
 		p.roundRect(dc, settings, px(radiusControl), c.Hover)
 	}
 	drawGearGlyph(dc, p, settings, c.Muted)
 	d.hits.addFocus(settings, act("settings", "", 0), "设置")
 	// 快速查找
-	find := box(settings.Left-px(150), bar.Top+px(12), px(140), px(28))
 	p.roundRect(dc, find, px(radiusControl), c.Raised)
 	p.roundFrame(dc, find, px(radiusControl), c.Border, 1)
 	drawSearchGlyph(dc, p, box(find.Left+px(8), find.Top+px(6), px(16), px(16)), c.Muted)
-	p.textLeft(dc, box(find.Left+px(30), find.Top, px(84), find.Bottom-find.Top), p.table, c.Muted, "快速查找")
-	p.textRight(dc, box(find.Left, find.Top, find.Right-find.Left-px(10), find.Bottom-find.Top), p.status, c.DisabledText, "Ctrl K")
+	if findWidth > px(28) {
+		p.textLeft(dc, box(find.Left+px(30), find.Top, px(84), find.Bottom-find.Top), p.table, c.Muted, "快速查找")
+		p.textRight(dc, box(find.Left, find.Top, find.Right-find.Left-px(10), find.Bottom-find.Top), p.status, c.DisabledText, "Ctrl K")
+	}
 	d.hits.addFocus(find, act("find", "", 0), "快速查找")
 	// 演示数据徽标
-	badge := box(find.Left-px(84), bar.Top+px(14), px(74), px(24))
 	p.roundRect(dc, badge, px(radiusControl), c.SuccessBg)
-	p.textCenter(dc, badge, p.status, c.Success, "演示数据")
+	modeLabel := "演示数据"
+	if d.live != nil && d.app.module != moduleAPI && d.app.module != moduleSSH {
+		modeLabel = "实际连接"
+	}
+	p.textCenter(dc, badge, p.status, c.Success, modeLabel)
 }
 
 func moduleNavWidth(m module) int32 {

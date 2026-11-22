@@ -10,12 +10,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/wapi/wutil"
 	"golang.org/x/sys/windows"
+
+	"opstool/internal/core"
+	"opstool/internal/core/export"
+	"opstool/internal/core/sqltext"
 )
 
 var (
@@ -84,17 +87,25 @@ func (d *nativeWindow) runCurrent() {
 		return
 	}
 	sqlText := s.text
+	start, end := s.cursor, s.cursor
 	if pane, ok := d.panes[s.id]; ok {
 		s.text = pane.GetText()
 		sqlText = s.text
-		start, end := pane.Selection()
-		if start >= 0 && start < end && end <= len(sqlText) {
-			sqlText = sqlText[start:end]
-		}
+		start, end = pane.Selection()
 	}
-	if strings.TrimSpace(sqlText) == "" {
+	if start >= 0 && start < end && end <= len(sqlText) && len(sqltext.SplitAll(sqlText[start:end])) != 1 {
+		d.setToast("请选择一条 SQL 语句后再运行")
+		return
+	}
+	statement, ok := sqltext.Locate(sqlText, start, end)
+	if !ok {
 		d.setToast("SQL 为空，无法运行。")
 		d.invalidate()
+		return
+	}
+	sqlText = statement.Text
+	if d.live != nil {
+		d.submitLiveQuery(s, sqlText)
 		return
 	}
 	mode := runSuccess
@@ -211,6 +222,12 @@ func (d *nativeWindow) addHistoryFor(s *session, e runEvent) {
 		h.elapsed = e.result.elapsed
 		h.rows = e.result.eivedRows
 	}
+	if d.live != nil {
+		if ast := d.app.assetFor(s.assetID); ast != nil {
+			h.target = ast.name
+		}
+		h.detail = e.message
+	}
 	d.app.history = append([]historyEntry{h}, d.app.history...)
 }
 
@@ -226,24 +243,50 @@ func (d *nativeWindow) cancelRun(s *session) {
 		return
 	}
 	s.status = statusCanceling
-	d.mock.Cancel(s.runID)
+	if d.live != nil {
+		d.live.queries.Cancel(core.RunID(s.runID))
+	} else {
+		d.mock.Cancel(s.runID)
+	}
 	d.invalidate()
 }
 
 // exportCSV 用当前结果快照 + 筛选/排序顺序导出。
 func (d *nativeWindow) exportCSV() {
+	if d.live != nil && d.liveExport != "" {
+		d.live.exports.Cancel(d.liveExport)
+		d.setToast("正在取消导出")
+		return
+	}
 	s := d.app.currentSession()
 	if s == nil || s.result == nil || s.result.status != statusDone {
 		return
 	}
 	snap := *s.result
-	displayRows := append([]cellRow(nil), visibleRows(s.result, s.view)...)
 	assetName := snap.assetID
-	path := d.saveFileDialog("导出 CSV", assetName+".csv")
+	order := visibleRowOrder(s.result, s.view)
+	path := d.saveFileDialog("导出 CSV", "查询结果.csv")
 	if path == "" {
 		d.setToast("已取消导出")
 		d.invalidate()
 		return
+	}
+	if d.live != nil && snap.raw != nil {
+		id, err := d.live.exports.Start(d.live.ctx, export.Request{
+			TargetPath: path, Snapshot: snap.raw, Order: order, IncludeHeader: true,
+		})
+		if err != nil {
+			d.setToast(err.Error())
+			return
+		}
+		d.liveExport = id
+		d.setToast(fmt.Sprintf("正在导出 %d 行…", len(order)))
+		d.invalidate()
+		return
+	}
+	displayRows := make([]cellRow, len(order))
+	for i, row := range order {
+		displayRows[i] = snap.rows[row]
 	}
 	runID := snap.runID
 	d.setToast(fmt.Sprintf("正在导出 %d 行…", len(displayRows)))

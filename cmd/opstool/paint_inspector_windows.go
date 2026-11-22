@@ -48,6 +48,24 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		a := d.app.assetFor(s.objectAsset)
 		sectionTitle("对象属性")
 		prop("名称", s.object)
+		if d.live != nil {
+			if a != nil {
+				prop("浏览来源", a.name)
+			}
+			prop("数据库", s.catalog.req.Database)
+			prop("Schema", s.catalog.req.Schema)
+			sectionTitle("字段")
+			if s.catalog.columnMessage != "" {
+				p.textLeft(dc, box(x, y, innerW, px(22)), p.table, c.Muted, s.catalog.columnMessage)
+			}
+			for _, col := range s.catalog.columns {
+				if y+px(24) > r.Bottom {
+					break
+				}
+				prop(col.Name, col.TypeName)
+			}
+			return
+		}
 		prop("类别", "表")
 		if a != nil {
 			prop("浏览来源", a.name)

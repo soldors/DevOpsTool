@@ -51,7 +51,14 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	}
 	p.textLeft(dc, box(searchR.Left+px(28), searchR.Top, searchR.Right-searchR.Left-px(34), searchR.Bottom-searchR.Top), p.table, c.Muted, orDefault(filter, "搜索连接或对象"))
 
-	y := searchR.Bottom + px(8)
+	content := r
+	content.Top = searchR.Bottom + px(8)
+	saved, _, _ := gdiSaveDC.Call(dc)
+	if saved != 0 {
+		gdiIntersectClipRect.Call(dc, uintptr(content.Left), uintptr(content.Top), uintptr(content.Right), uintptr(content.Bottom))
+		defer gdiRestoreDC.Call(dc, saved)
+	}
+	y := content.Top - d.app.sidebarScroll
 	// 生产 / 测试 分组
 	active := d.app.currentSession()
 	for _, env := range []environment{envProd, envTest} {
@@ -95,10 +102,16 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 				p.roundRect(dc, bt, px(9), c.WarningBg)
 				p.textCenter(dc, bt, p.status, c.Warning, "只读")
 			}
-			d.hits.addFocus(row, act2("browse", a.id, ""), a.name)
+			if row.Top >= content.Top && row.Bottom <= content.Bottom {
+				d.hits.addFocus(row, act2("browse", a.id, ""), a.name)
+			}
 			y += rowH + px(2)
 			// 展开对象（按需分页显示目录项，D04/D13）
 			if selected {
+				if d.live != nil {
+					y = d.paintLiveCatalog(dc, content, y, active)
+					continue
+				}
 				for _, obj := range catalogFor(a.id) {
 					if filter != "" && !strings.Contains(strings.ToLower(obj), strings.ToLower(filter)) {
 						continue
@@ -112,7 +125,9 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 					}
 					drawTableGlyph(dc, p, box(orow.Left+px(8), orow.Top+px(8), px(14), px(14)), c.Muted)
 					p.textLeft(dc, box(orow.Left+px(28), orow.Top, orow.Right-orow.Left-px(34), orow.Bottom-orow.Top), p.table, c.Text, obj)
-					d.hits.add(orow, act2("object", a.id, obj), obj)
+					if orow.Top >= content.Top && orow.Bottom <= content.Bottom {
+						d.hits.add(orow, act2("object", a.id, obj), obj)
+					}
 					y += px(30)
 				}
 			}
@@ -120,6 +135,10 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		y += px(8)
 	}
 	d.app.sidebarBottomY = y
+	if maxScroll := max(0, y-content.Bottom+d.app.sidebarScroll); d.app.sidebarScroll > maxScroll {
+		d.app.sidebarScroll = maxScroll
+		d.invalidate()
+	}
 }
 
 func orDefault(s, def string) string {
@@ -520,8 +539,15 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	// 导出按钮（结果集有数据时可用）
 	exportR := box(r.Right-px(112), r.Top+px(4), px(100), px(28))
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
-	drawSecondaryButton(dc, p, c, exportR, "导出 CSV", canExport, d.hoverIn(exportR))
-	d.hits.addFocus(exportR, act("export", "", 0), "导出 CSV")
+	exportLabel := "导出 CSV"
+	if d.liveExport != "" {
+		exportLabel = "取消导出"
+		canExport = true
+	}
+	drawSecondaryButton(dc, p, c, exportR, exportLabel, canExport, d.hoverIn(exportR))
+	if canExport {
+		d.hits.addFocus(exportR, act("export", "", 0), exportLabel)
+	}
 	p.hLine(dc, r.Left, r.Top+tabH, r.Right-r.Left, c.Border)
 
 	body := wapi.RECT{Left: r.Left, Top: r.Top + tabH + 1, Right: r.Right - 1, Bottom: r.Bottom - 1}

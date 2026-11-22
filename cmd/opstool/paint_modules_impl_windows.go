@@ -260,14 +260,15 @@ func (d *nativeWindow) paintAssetTable(dc uintptr, r wapi.RECT) {
 	headers := []struct {
 		label string
 		w     int32
-	}{{"名称", 0}, {"类型", px(110)}, {"环境", px(100)}, {"主机", px(220)}, {"权限", px(80)}, {"操作", px(160)}}
+	}{{"名称", 0}, {"类型", px(92)}, {"环境", px(86)}, {"主机", px(150)}, {"权限", px(58)}, {"操作", px(160)}}
 	fixed := int32(0)
 	for _, h := range headers[1:] {
 		fixed += h.w
 	}
 	headers[0].w = (r.Right - r.Left) - fixed - px(24)
-	if headers[0].w < px(140) {
-		headers[0].w = px(140)
+	if headers[0].w < px(105) {
+		headers[3].w = max(px(58), headers[3].w-px(105)+headers[0].w)
+		headers[0].w = px(105)
 	}
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
 	x := r.Left + px(12)
@@ -281,6 +282,7 @@ func (d *nativeWindow) paintAssetTable(dc uintptr, r wapi.RECT) {
 		a := rows[i]
 		ry := r.Top + headerH + int32(i)*rowH
 		lineR := box(r.Left, ry, r.Right-r.Left, rowH)
+		d.hits.add(lineR, act2("asset-select", a.id, ""), a.name)
 		if d.app.assetSelection == a.id {
 			p.fillRect(dc, lineR, c.Selected)
 		} else if d.hoverIn(lineR) {
@@ -299,17 +301,20 @@ func (d *nativeWindow) paintAssetTable(dc uintptr, r wapi.RECT) {
 			drawMiniBadge(dc, p, c, box(x, ry+(rowH-18)/2, px(52), 18), "只读", c.Success)
 		}
 		x += headers[4].w
-		detail := box(x, ry+px(4), px(58), px(26))
-		drawSecondaryButton(dc, p, c, detail, "详情", true, d.hoverIn(detail))
-		d.hits.add(detail, act2("asset-detail", a.id, ""), "详情")
-		open := box(x+px(64), ry+px(4), px(84), px(26))
+		detail := box(r.Right-px(152), ry+px(4), px(58), px(26))
+		detailLabel := "详情"
+		if d.live != nil {
+			detailLabel = "编辑"
+		}
+		drawSecondaryButton(dc, p, c, detail, detailLabel, true, d.hoverIn(detail))
+		d.hits.addFocus(detail, act2("asset-detail", a.id, ""), detailLabel)
+		open := box(detail.Right+px(6), ry+px(4), px(80), px(26))
 		label := "打开查询"
 		if a.kind != moduleSQL {
 			label = "打开"
 		}
 		drawSecondaryButton(dc, p, c, open, label, true, d.hoverIn(open))
-		d.hits.add(open, act2("asset-open", a.id, ""), label)
-		d.hits.add(lineR, act2("asset-select", a.id, ""), a.name)
+		d.hits.addFocus(open, act2("asset-open", a.id, ""), label)
 		p.hLine(dc, r.Left, ry+rowH-1, r.Right-r.Left, c.Border)
 	}
 }

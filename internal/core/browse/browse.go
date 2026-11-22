@@ -1,0 +1,229 @@
+// Package browse 实现对象树浏览服务（G06 编排层）。
+//
+// 契约：
+//   - 每次浏览请求独立归属 BrowseID、SessionID 与加载代次（Generation）。
+//   - 同一会话发起新一代浏览时取消旧代加载；旧代结果不得以新代身份发布。
+//   - 事件序列 loading → ready/failed/canceled；失败携带分类错误。
+//   - 分页参数原样传递给驱动，Total 回填。
+package browse
+
+import (
+	"context"
+	"errors"
+	"sync"
+
+	"opstool/internal/core"
+)
+
+// BrowseKind 标识浏览的层级。
+type BrowseKind string
+
+const (
+	KindDatabases BrowseKind = "databases"
+	KindSchemas   BrowseKind = "schemas"
+	KindRelations BrowseKind = "relations"
+	KindColumns   BrowseKind = "columns"
+)
+
+// BrowseRequest 描述一次对象浏览。
+type BrowseRequest struct {
+	Kind     BrowseKind  `json:"kind"`
+	Database string      `json:"database,omitempty"`
+	Schema   string      `json:"schema,omitempty"`
+	Relation string      `json:"relation,omitempty"`
+	Page     core.Paging `json:"page"`
+}
+
+// BrowseResult 是一次浏览的完整结果（不可变）。
+type BrowseResult struct {
+	Kind      BrowseKind          `json:"kind"`
+	Request   BrowseRequest       `json:"request"`
+	Databases []core.DatabaseInfo `json:"databases,omitempty"`
+	Schemas   []core.SchemaInfo   `json:"schemas,omitempty"`
+	Relations []core.RelationInfo `json:"relations,omitempty"`
+	Columns   []core.ColumnInfo   `json:"columns,omitempty"`
+	Page      core.Paging         `json:"page"`
+}
+
+type browseLoad struct {
+	id         core.BrowseID
+	sessionID  core.SessionID
+	generation uint64
+	cancel     context.CancelFunc
+}
+
+// Service 编排对象树浏览任务。
+type Service struct {
+	events   *core.Dispatcher
+	resolver core.CredentialResolver
+
+	mu     sync.Mutex
+	frags  map[core.Driver]core.CatalogReader
+	loads  map[core.BrowseID]*browseLoad
+	latest map[core.SessionID]core.BrowseID // 每个会话当前代次的浏览
+	wg     sync.WaitGroup
+	closed bool
+}
+
+func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Service {
+	return &Service{
+		events:   events,
+		resolver: resolver,
+		frags:    make(map[core.Driver]core.CatalogReader),
+		loads:    make(map[core.BrowseID]*browseLoad),
+		latest:   make(map[core.SessionID]core.BrowseID),
+	}
+}
+
+// RegisterReader 注册驱动目录读取器。
+func (s *Service) RegisterReader(driver core.Driver, r core.CatalogReader) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.frags[driver] = r
+}
+
+// Start 发起浏览。同一 SessionID 的新一代请求会取消旧代加载。
+func (s *Service) Start(parent context.Context, target core.Target, sessionID core.SessionID, generation uint64, req BrowseRequest) (core.BrowseID, error) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return "", core.NewError(core.ErrState, "browse.start", "服务已关闭", nil)
+	}
+	reader, ok := s.frags[target.Driver]
+	if !ok {
+		s.mu.Unlock()
+		return "", core.NewError(core.ErrInvalid, "browse.start", "该驱动的对象浏览不可用", nil)
+	}
+	if err := parent.Err(); err != nil {
+		s.mu.Unlock()
+		if errors.Is(err, context.Canceled) {
+			return "", core.NewError(core.ErrCanceled, "browse.start", "浏览已取消", err)
+		}
+		return "", core.NewError(core.ErrTimeout, "browse.start", "浏览超时", err)
+	}
+	// 取消同会话旧代加载。
+	if oldID, ok := s.latest[sessionID]; ok {
+		if old, exists := s.loads[oldID]; exists && old.generation != generation {
+			old.cancel()
+		}
+	}
+	id := core.NewBrowseID()
+	ctx, cancel := context.WithCancel(parent)
+	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, cancel: cancel}
+	s.loads[id] = load
+	s.latest[sessionID] = id
+	s.wg.Add(1)
+	s.mu.Unlock()
+
+	go s.run(ctx, id, load, target, req, reader)
+	return id, nil
+}
+
+// Cancel 取消一次浏览。
+func (s *Service) Cancel(id core.BrowseID) {
+	s.mu.Lock()
+	load, ok := s.loads[id]
+	s.mu.Unlock()
+	if ok {
+		load.cancel()
+	}
+}
+
+// Close 取消全部浏览并等待退出。
+func (s *Service) Close() {
+	s.mu.Lock()
+	s.closed = true
+	for _, load := range s.loads {
+		load.cancel()
+	}
+	s.mu.Unlock()
+	s.wg.Wait()
+}
+
+func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, target core.Target, req BrowseRequest, reader core.CatalogReader) {
+	defer s.wg.Done()
+	defer func() {
+		s.mu.Lock()
+		delete(s.loads, id)
+		s.mu.Unlock()
+	}()
+	s.publish(load, id, core.BrowseLoading, nil, nil)
+
+	var result *BrowseResult
+	secrets, err := s.resolver.Resolve(ctx, target.CredentialRef)
+	if err == nil {
+		result = &BrowseResult{Kind: req.Kind, Request: req, Page: req.Page}
+		switch req.Kind {
+		case KindDatabases:
+			result.Databases, result.Page, err = reader.Databases(ctx, target, secrets, req.Page)
+		case KindSchemas:
+			result.Schemas, result.Page, err = reader.Schemas(ctx, target, secrets, req.Database, req.Page)
+		case KindRelations:
+			result.Relations, result.Page, err = reader.Relations(ctx, target, secrets, req.Database, req.Schema, req.Page)
+		case KindColumns:
+			result.Columns, result.Page, err = reader.Columns(ctx, target, secrets, req.Database, req.Schema, req.Relation, req.Page)
+		default:
+			err = core.NewError(core.ErrInvalid, "browse.start", "未知浏览层级", nil)
+		}
+	}
+	s.finish(load, id, result, err)
+}
+
+// finish 发布终态；被新一代取代的旧代只发布取消，不带结果，
+// 保证旧数据不会进入新的浏览来源。
+func (s *Service) finish(load *browseLoad, id core.BrowseID, result *BrowseResult, err error) {
+	s.mu.Lock()
+	superseded := s.latest[load.sessionID] != id
+	s.mu.Unlock()
+
+	ce := wrapBrowse(err)
+	state := core.BrowseReady
+	payload := result
+	if ce != nil {
+		switch ce.Kind {
+		case core.ErrCanceled:
+			state = core.BrowseCanceled
+		case core.ErrTimeout:
+			state = core.BrowseCanceled
+		default:
+			state = core.BrowseFailed
+		}
+		payload = nil
+	}
+	if superseded || state == core.BrowseCanceled {
+		payload = nil
+	}
+	s.publish(load, id, state, payload, ce)
+}
+
+func (s *Service) publish(load *browseLoad, id core.BrowseID, state core.BrowseState, result *BrowseResult, err *core.Error) {
+	ev := core.Event{
+		Kind:       core.EventBrowse,
+		ID:         string(id),
+		SessionID:  load.sessionID,
+		Generation: load.generation,
+		State:      string(state),
+		Err:        err,
+	}
+	if result != nil {
+		ev.Payload = result
+	}
+	s.events.Publish(ev)
+}
+
+func wrapBrowse(err error) *core.Error {
+	if err == nil {
+		return nil
+	}
+	var ce *core.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	if errors.Is(err, context.Canceled) {
+		return core.NewError(core.ErrCanceled, "browse.run", "浏览已取消", err)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return core.NewError(core.ErrTimeout, "browse.run", "浏览超时", err)
+	}
+	return core.NewError(core.ErrInternal, "browse.run", err.Error(), err)
+}

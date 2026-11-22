@@ -1,0 +1,266 @@
+// Package audit 实现本地历史与审计事件契约（G13）与查询（G14）。
+//
+// 契约：
+//   - 事件统一覆盖 SQL、API、SSH/SFTP：模块、动作、脱敏目标、终态、
+//     耗时与计数；RefID 归属任务（RunID/TransferID/RequestID/SSHID）。
+//   - 终态仅记录一次：RecordOnce 按 Module+RefID 幂等去重。
+//   - 本地存储为 JSONL 追加文件，超限轮转为 .1 归档；损坏行跳过。
+//   - 目标与消息必须由调用方脱敏后传入；DescribeTarget 只输出
+//     用户、主机、端口与库名，不包含凭据。
+package audit
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"opstool/internal/core"
+)
+
+// Module 标识事件来源模块。
+type Module string
+
+const (
+	ModuleSQL  Module = "sql"
+	ModuleAPI  Module = "api"
+	ModuleSSH  Module = "ssh"
+	ModuleSFTP Module = "sftp"
+)
+
+// Record 是一条审计/历史事件（终态记录）。
+type Record struct {
+	Version     int              `json:"v"`
+	ID          string           `json:"id"`
+	Module      Module           `json:"module"`
+	Action      string           `json:"action"` // run-query / export / test-connection / http-request / ssh-session / sftp-download
+	RefID       string           `json:"refId"`  // RunID/TransferID/RequestID/SSHID
+	AssetID     core.AssetID     `json:"assetId,omitempty"`
+	Environment core.Environment `json:"environment,omitempty"`
+	Target      string           `json:"target"` // 已脱敏的目标描述
+	SessionID   core.SessionID   `json:"sessionId,omitempty"`
+	Source      string           `json:"source,omitempty"` // local / server（本地历史固定 local）
+	State       string           `json:"state"`            // succeeded/failed/canceled/timed-out
+	ErrorKind   core.ErrorKind   `json:"errorKind,omitempty"`
+	Message     string           `json:"message,omitempty"`    // 已脱敏的错误或说明
+	SQLPreview  string           `json:"sqlPreview,omitempty"` // SQL 摘要（截断+脱敏）
+	StartedAt   time.Time        `json:"startedAt"`
+	FinishedAt  time.Time        `json:"finishedAt"`
+	Duration    time.Duration    `json:"durationNanos"`
+	Counts      map[string]int64 `json:"counts,omitempty"` // rows/bytes/truncated 等
+}
+
+// DescribeTarget 组装脱敏目标描述："user@host:port/db"。
+// 密码、Token 与连接串不允许进入该字符串。
+func DescribeTarget(user, host string, port int, database string) string {
+	target := host
+	if port > 0 {
+		target = fmt.Sprintf("%s:%d", host, port)
+	}
+	if user != "" {
+		target = user + "@" + target
+	}
+	if database != "" {
+		target += "/" + database
+	}
+	return target
+}
+
+// SQLPreviewOf 生成 SQL 摘要：压缩空白并截断到 max 字节，按 UTF-8 边界截断。
+func SQLPreviewOf(sql string, max int) string {
+	compact := strings.Join(strings.Fields(sql), " ")
+	if len(compact) <= max {
+		return compact
+	}
+	cut := compact[:max]
+	n := len(cut)
+	for n > 0 && cut[n-1]&0xC0 == 0x80 {
+		n-- // 收缩 UTF-8 连续字节
+	}
+	if n > 0 && cut[n-1]&0xC0 == 0xC0 {
+		n-- // 收缩被切开的引导字节
+	}
+	return cut[:n] + "…"
+}
+
+// Store 是 JSONL 追加式本地存储。
+type Store struct {
+	mu       sync.Mutex
+	path     string
+	file     *os.File
+	maxBytes int64 // 轮转阈值；0 = 默认 10MB
+	// replaceFile 供测试注入轮转重命名失败。
+	replaceFile func(from, to string) error
+	// writeFn 供测试注入写入失败；生产实现为 file.Write。
+	writeFn func(data []byte) (int, error)
+}
+
+const defaultMaxBytes = 10 << 20
+
+// Open 打开（或创建）历史文件。
+func Open(path string) (*Store, error) {
+	s := &Store{path: path, maxBytes: defaultMaxBytes, replaceFile: os.Rename}
+	if err := s.ensureOpen(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) ensureOpen() error {
+	if s.file != nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return core.NewError(core.ErrStorage, "audit.open", "无法创建历史目录", err)
+	}
+	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return core.NewError(core.ErrStorage, "audit.open", "无法打开历史文件", err)
+	}
+	s.file = f
+	return nil
+}
+
+// Append 追加一条记录并落盘。
+func (s *Store) Append(rec Record) error {
+	rec.Version = 1
+	if rec.ID == "" {
+		rec.ID = core.NewID("audit")
+	}
+	data, err := json.Marshal(rec)
+	if err != nil {
+		return core.NewError(core.ErrStorage, "audit.append", "审计记录序列化失败", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.rotateLocked(); err != nil {
+		return err
+	}
+	if err := s.ensureOpen(); err != nil {
+		return err
+	}
+	write := s.writeFn
+	if write == nil {
+		write = s.file.Write
+	}
+	if _, err := write(append(data, '\n')); err != nil {
+		return core.NewError(core.ErrStorage, "audit.append", "审计写入失败", err)
+	}
+	if err := s.file.Sync(); err != nil {
+		return core.NewError(core.ErrStorage, "audit.append", "审计落盘失败", err)
+	}
+	return nil
+}
+
+// rotateLocked 在超过阈值时轮转：当前文件更名为 .1（覆盖旧归档）。
+func (s *Store) rotateLocked() error {
+	if s.maxBytes <= 0 {
+		return nil
+	}
+	info, err := os.Stat(s.path)
+	if errors.Is(err, os.ErrNotExist) || info.Size() < s.maxBytes {
+		return nil
+	}
+	if s.file != nil {
+		s.file.Close()
+		s.file = nil
+	}
+	archive := s.path + ".1"
+	if err := os.Remove(archive); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return core.NewError(core.ErrStorage, "audit.rotate", "无法移除旧归档", err)
+	}
+	if err := s.replaceFile(s.path, archive); err != nil {
+		return core.NewError(core.ErrStorage, "audit.rotate", "历史轮转失败", err)
+	}
+	return nil
+}
+
+// ReadAll 读取当前活动文件的全部记录；损坏行跳过并计数。
+func (s *Store) ReadAll() (records []Record, corruptLines int, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := os.Open(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, 0, core.NewError(core.ErrStorage, "audit.read", "无法读取历史文件", err)
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		if len(strings.TrimSpace(string(line))) == 0 {
+			continue
+		}
+		var rec Record
+		if jsonErr := json.Unmarshal(line, &rec); jsonErr != nil {
+			corruptLines++
+			continue
+		}
+		records = append(records, rec)
+	}
+	if serr := scanner.Err(); serr != nil {
+		return records, corruptLines, core.NewError(core.ErrStorage, "audit.read", "读取历史失败", serr)
+	}
+	return records, corruptLines, nil
+}
+
+// Close 关闭文件句柄。
+func (s *Store) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.file == nil {
+		return nil
+	}
+	err := s.file.Close()
+	s.file = nil
+	return err
+}
+
+// Service 提供幂等终态记录（终态仅记录一次）。
+type Service struct {
+	store *Store
+	mu    sync.Mutex
+	seen  map[string]bool // Module+"/"+RefID → 已记录
+}
+
+func NewService(store *Store) *Service {
+	return &Service{store: store, seen: make(map[string]bool)}
+}
+
+// RecordOnce 记录终态；同一 Module+RefID 的重复记录被跳过。
+// 返回是否新写入。目标与消息由调用方负责脱敏。
+func (s *Service) RecordOnce(rec Record) (bool, error) {
+	key := string(rec.Module) + "/" + rec.RefID
+	s.mu.Lock()
+	if s.seen[key] {
+		s.mu.Unlock()
+		return false, nil
+	}
+	s.seen[key] = true
+	if len(s.seen) > 10000 { // 有界：淘汰最旧条目（map 无序，简单起见整体清空后重记）
+		s.seen = map[string]bool{key: true}
+	}
+	s.mu.Unlock()
+	if err := s.store.Append(rec); err != nil {
+		s.mu.Lock()
+		delete(s.seen, key) // 写失败允许重试
+		s.mu.Unlock()
+		return false, err
+	}
+	return true, nil
+}
+
+// Recorded 报告某任务终态是否已记录。
+func (s *Service) Recorded(module Module, refID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.seen[string(module)+"/"+refID]
+}

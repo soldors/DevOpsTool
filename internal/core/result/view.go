@@ -1,0 +1,359 @@
+// Package result 在不可变结果快照之上提供排序、筛选与分页视图（G11）。
+//
+// 契约：
+//   - 视图不重跑 SQL：全部操作基于快照内存数据。
+//   - 每行有稳定行标识 RowID，排序/筛选/分页不改变标识。
+//   - 比较规则（冻结）：
+//     NULL 恒为最小（升序最前、降序最后）；
+//     数值列按 float64 比较，解析失败回退文本比较；
+//     时间列尝试常见格式后比较，失败回退文本；
+//     文本按 UTF-8 字节序（中文稳定），筛选默认大小写不敏感。
+//   - 排序稳定：同值行保持快照原始顺序。
+//   - 快照本体只读，视图只维护顺序与子集。
+package result
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"opstool/internal/core"
+)
+
+// RowID 返回快照内第 i 行（原始顺序）的稳定行标识。
+func RowID(i int) string { return fmt.Sprintf("r%d", i) }
+
+// SortKey 描述一个排序列。
+type SortKey struct {
+	Column int  `json:"column"`
+	Desc   bool `json:"desc"`
+}
+
+// CompareOp 是筛选比较符。
+type CompareOp string
+
+const (
+	OpEq        CompareOp = "eq"
+	OpNe        CompareOp = "ne"
+	OpContains  CompareOp = "contains"
+	OpPrefix    CompareOp = "prefix"
+	OpGt        CompareOp = "gt"
+	OpGe        CompareOp = "ge"
+	OpLt        CompareOp = "lt"
+	OpLe        CompareOp = "le"
+	OpIsNull    CompareOp = "is-null"
+	OpIsNotNull CompareOp = "is-not-null"
+)
+
+// Filter 描述一个筛选条件。
+type Filter struct {
+	Column int       `json:"column"`
+	Op     CompareOp `json:"op"`
+	Value  string    `json:"value"`
+}
+
+// PageRow 是视图输出的行：稳定标识 + 当前顺序位置 + 单元数据。
+type PageRow struct {
+	RowID string   `json:"rowId"`
+	Index int      `json:"index"` // 原始快照行号
+	Cells core.Row `json:"cells"`
+}
+
+// View 是快照的排序/筛选视图。
+type View struct {
+	snap  *core.ResultSnapshot
+	order []int // 当前顺序（指向快照行号）
+}
+
+// New 基于快照创建视图；初始顺序与快照一致。
+func New(snap *core.ResultSnapshot) *View {
+	v := &View{snap: snap}
+	v.Reset()
+	return v
+}
+
+// Total 返回当前视图内的行数（筛选后）。
+func (v *View) Total() int { return len(v.order) }
+
+// Columns 返回列定义。
+func (v *View) Columns() []core.Column { return v.snap.Columns }
+
+// Snapshot 返回底层快照（只读）。
+func (v *View) Snapshot() *core.ResultSnapshot { return v.snap }
+
+// Reset 恢复快照原始顺序并清除筛选。
+func (v *View) Reset() {
+	v.order = make([]int, len(v.snap.Rows))
+	for i := range v.order {
+		v.order[i] = i
+	}
+}
+
+// Sort 按多列稳定排序；非法列号返回 ErrInvalid。
+func (v *View) Sort(keys []SortKey) error {
+	for _, k := range keys {
+		if k.Column < 0 || k.Column >= len(v.snap.Columns) {
+			return core.NewError(core.ErrInvalid, "result.sort", "排序列不存在", nil)
+		}
+	}
+	typeName := func(col int) string {
+		if col < len(v.snap.Columns) {
+			return v.snap.Columns[col].TypeName
+		}
+		return ""
+	}
+	sort.SliceStable(v.order, func(x, y int) bool {
+		a, b := v.snap.Rows[v.order[x]], v.snap.Rows[v.order[y]]
+		for _, k := range keys {
+			c := CompareCells(a[k.Column], b[k.Column], typeName(k.Column))
+			if c == 0 {
+				continue
+			}
+			if k.Desc {
+				return c > 0
+			}
+			return c < 0
+		}
+		return false
+	})
+	return nil
+}
+
+// Filter 串联追加筛选（作用于当前顺序的子集）。
+func (v *View) Filter(filters []Filter) error {
+	for _, f := range filters {
+		if f.Column < 0 || f.Column >= len(v.snap.Columns) {
+			return core.NewError(core.ErrInvalid, "result.filter", "筛选取不存在", nil)
+		}
+	}
+	typeName := func(col int) string {
+		if col < len(v.snap.Columns) {
+			return v.snap.Columns[col].TypeName
+		}
+		return ""
+	}
+	kept := v.order[:0]
+	for _, rowIdx := range v.order {
+		ok := true
+		for _, f := range filters {
+			if !MatchCell(v.snap.Rows[rowIdx][f.Column], typeName(f.Column), f) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			kept = append(kept, rowIdx)
+		}
+	}
+	v.order = kept
+	return nil
+}
+
+// Page 返回当前顺序中 [offset, offset+limit) 的行；
+// 越界收敛：offset<0 归零，超尾返回空，limit<=0 返回空。
+func (v *View) Page(offset, limit int) []PageRow {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 || offset >= len(v.order) {
+		return nil
+	}
+	end := offset + limit
+	if end > len(v.order) {
+		end = len(v.order)
+	}
+	out := make([]PageRow, 0, end-offset)
+	for _, rowIdx := range v.order[offset:end] {
+		out = append(out, PageRow{
+			RowID: RowID(rowIdx),
+			Index: rowIdx,
+			Cells: v.snap.Rows[rowIdx],
+		})
+	}
+	return out
+}
+
+// Rows 返回当前顺序的全部行（导出使用，G12）。
+func (v *View) Rows() []PageRow {
+	if len(v.order) == 0 {
+		return nil
+	}
+	return v.Page(0, len(v.order))
+}
+
+// RowIndexOf 报告 RowID 在当前顺序中的位置（显示行号）。
+func (v *View) RowIndexOf(id string) (int, bool) {
+	for pos, rowIdx := range v.order {
+		if RowID(rowIdx) == id {
+			return pos, true
+		}
+	}
+	return -1, false
+}
+
+// CompareCells 冻结比较规则：
+// NULL < 一切；数值列解析为 float64；时间列解析常见格式；
+// 失败回退 UTF-8 字节序文本比较。返回 -1/0/1。
+func CompareCells(a, b core.Cell, typeName string) int {
+	aNull, bNull := a.Value == nil, b.Value == nil
+	switch {
+	case aNull && bNull:
+		return 0
+	case aNull:
+		return -1 // NULL 恒为最小
+	case bNull:
+		return 1
+	}
+	if isNumericType(typeName) {
+		af, aok := parseNumeric(a.Text)
+		bf, bok := parseNumeric(b.Text)
+		if aok && bok {
+			switch {
+			case af < bf:
+				return -1
+			case af > bf:
+				return 1
+			default:
+				return 0
+			}
+		}
+	}
+	if isTimeType(typeName) {
+		at, aok := parseTime(a.Text)
+		bt, bok := parseTime(b.Text)
+		if aok && bok {
+			switch {
+			case at.Before(bt):
+				return -1
+			case at.After(bt):
+				return 1
+			default:
+				return 0
+			}
+		}
+	}
+	return strings.Compare(a.Text, b.Text)
+}
+
+// MatchCell 冻结筛选规则：NULL 只响应 IsNull/IsNotNull；
+// 文本类匹配默认大小写不敏感；数值比较两侧均可解析才参与。
+func MatchCell(c core.Cell, typeName string, f Filter) bool {
+	switch f.Op {
+	case OpIsNull:
+		return c.Value == nil
+	case OpIsNotNull:
+		return c.Value != nil
+	}
+	if c.Value == nil {
+		return false // NULL 与具体值比较一律不匹配
+	}
+	switch f.Op {
+	case OpEq, OpNe:
+		if isNumericType(typeName) {
+			af, aok := parseNumeric(c.Text)
+			bf, bok := parseNumeric(f.Value)
+			if aok && bok {
+				if f.Op == OpEq {
+					return af == bf
+				}
+				return af != bf
+			}
+		}
+		eq := strings.EqualFold(c.Text, f.Value)
+		if f.Op == OpEq {
+			return eq
+		}
+		return !eq
+	case OpContains:
+		return strings.Contains(strings.ToLower(c.Text), strings.ToLower(f.Value))
+	case OpPrefix:
+		return strings.HasPrefix(strings.ToLower(c.Text), strings.ToLower(f.Value))
+	case OpGt, OpGe, OpLt, OpLe:
+		if isNumericType(typeName) {
+			af, aok := parseNumeric(c.Text)
+			bf, bok := parseNumeric(f.Value)
+			if aok && bok {
+				switch f.Op {
+				case OpGt:
+					return af > bf
+				case OpGe:
+					return af >= bf
+				case OpLt:
+					return af < bf
+				case OpLe:
+					return af <= bf
+				}
+			}
+		}
+		if isTimeType(typeName) {
+			at, aok := parseTime(c.Text)
+			bt, bok := parseTime(f.Value)
+			if aok && bok {
+				switch f.Op {
+				case OpGt:
+					return at.After(bt)
+				case OpGe:
+					return !at.Before(bt)
+				case OpLt:
+					return at.Before(bt)
+				case OpLe:
+					return !at.After(bt)
+				}
+			}
+		}
+		cmp := strings.Compare(c.Text, f.Value)
+		switch f.Op {
+		case OpGt:
+			return cmp > 0
+		case OpGe:
+			return cmp >= 0
+		case OpLt:
+			return cmp < 0
+		case OpLe:
+			return cmp <= 0
+		}
+	}
+	return false
+}
+
+func isNumericType(typeName string) bool {
+	switch {
+	case strings.HasPrefix(typeName, "int"), strings.HasPrefix(typeName, "float"),
+		strings.HasPrefix(typeName, "numeric"), strings.HasPrefix(typeName, "decimal"),
+		typeName == "serial", typeName == "bigserial", typeName == "money", typeName == "oid":
+		return true
+	}
+	return false
+}
+
+func isTimeType(typeName string) bool {
+	return strings.HasPrefix(typeName, "timestamp") ||
+		strings.HasPrefix(typeName, "timestamptz") ||
+		typeName == "date" || strings.HasPrefix(typeName, "time") ||
+		typeName == "interval"
+}
+
+func parseNumeric(text string) (float64, bool) {
+	f, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+	return f, err == nil
+}
+
+var timeFormats = []string{
+	"2006-01-02 15:04:05.999999999",
+	"2006-01-02 15:04:05",
+	"2006-01-02T15:04:05Z07:00",
+	"2006-01-02T15:04:05.999999999",
+	"2006-01-02",
+}
+
+func parseTime(text string) (time.Time, bool) {
+	text = strings.TrimSpace(text)
+	for _, layout := range timeFormats {
+		if ts, err := time.Parse(layout, text); err == nil {
+			return ts, true
+		}
+	}
+	return time.Time{}, false
+}

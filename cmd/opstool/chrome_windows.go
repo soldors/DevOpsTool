@@ -296,6 +296,7 @@ func (d *nativeWindow) closePopup() {
 	if popup == 0 {
 		return
 	}
+	d.cancelLiveConnTest()
 	enableWindow.Call(d.hwnd, 1)
 	wapi.DestroyWindow(popup)
 	d.popup = 0
@@ -384,7 +385,25 @@ func (d *nativeWindow) dispatchPopup(a action) {
 		return
 	case "conn-env":
 		if cd != nil {
+			d.cancelLiveConnTest()
 			cd.envProd = !cd.envProd
+			if cd.live && cd.envProd {
+				cd.tlsMode = "verify-full"
+			}
+		}
+	case "conn-tls":
+		if cd != nil && cd.live && !cd.envProd {
+			d.cancelLiveConnTest()
+			switch cd.tlsMode {
+			case "disable":
+				cd.tlsMode = "prefer"
+			case "prefer":
+				cd.tlsMode = "require"
+			case "require":
+				cd.tlsMode = "verify-full"
+			default:
+				cd.tlsMode = "disable"
+			}
 		}
 	case "conn-readonly":
 		if cd != nil {
@@ -393,6 +412,10 @@ func (d *nativeWindow) dispatchPopup(a action) {
 	case "conn-field":
 		d.popupFocus = a.n
 	case "conn-test":
+		if cd != nil && cd.live {
+			d.testLiveConnection(cd)
+			break
+		}
 		if cd != nil {
 			if cd.host == "" {
 				cd.tested = "连接失败：主机为空"
@@ -403,6 +426,10 @@ func (d *nativeWindow) dispatchPopup(a action) {
 			}
 		}
 	case "conn-save":
+		if cd != nil && cd.live {
+			d.saveLiveConnection(cd)
+			break
+		}
 		if cd != nil {
 			if cd.name == "" {
 				cd.tested = "请填写连接名称"
@@ -432,20 +459,24 @@ func (d *nativeWindow) connTypeChar(wParam uintptr) {
 	if cd == nil {
 		return
 	}
+	if cd.saving {
+		return
+	}
+	fields := connFields(cd)
+	if d.popupFocus < 0 || d.popupFocus >= len(fields) {
+		return
+	}
+	key := fields[d.popupFocus].key
 	if wParam == 8 { // backspace
-		if d.popupFocus >= 0 && d.popupFocus < len(connFields()) {
-			key := connFields()[d.popupFocus].key
-			cd.setField(key, trimLastRune(cd.getField(key)))
-		}
+		d.cancelLiveConnTest()
+		cd.setField(key, trimLastRune(cd.getField(key)))
 	} else {
 		txt := DSHInput(wParam)
 		if txt == "" {
 			return
 		}
-		if d.popupFocus >= 0 && d.popupFocus < len(connFields()) {
-			key := connFields()[d.popupFocus].key
-			cd.setField(key, cd.getField(key)+txt)
-		}
+		d.cancelLiveConnTest()
+		cd.setField(key, cd.getField(key)+txt)
 	}
 	if d.popup != 0 {
 		invalidate(d.popup)

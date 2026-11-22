@@ -1,0 +1,244 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"opstool/internal/core"
+	"opstool/internal/core/sqltext"
+)
+
+// Pool 是常驻连接池句柄（对象树等批量读取使用）。
+type Pool struct {
+	pool    *pgxpool.Pool
+	target  core.Target
+	tlsUsed bool
+}
+
+// Close 释放连接池。取消中的 ctx 不影响关闭。
+func (p *Pool) Close() { p.pool.Close() }
+
+// TLSUsed 报告池是否启用 TLS。
+func (p *Pool) TLSUsed() bool { return p.tlsUsed }
+
+// Target 返回池绑定的目标快照。
+func (p *Pool) Target() core.Target { return p.target }
+
+// Conn 暴露底层连接，供 CatalogReader（G06）使用。
+func (p *Pool) Conn(ctx context.Context) (*pgxpool.Conn, error) {
+	return p.pool.Acquire(ctx)
+}
+
+// OpenPool 建立常驻连接池并初始化只读会话模板。
+func (a *Adapter) OpenPool(ctx context.Context, t core.Target, s core.Secrets) (*Pool, error) {
+	dsn, err := BuildConnURL(t, s)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, classify(err, "postgres.pool", s)
+	}
+	cfg.MaxConns = 4
+	cfg.MinConns = 1
+	cfg.MaxConnLifetime = 30 * time.Minute
+	cfg.MaxConnIdleTime = 5 * time.Minute
+	adapter := *a // 池连接统一初始化只读会话
+	adapter.ReadOnlySession = adapter.ReadOnlySession || t.ReadOnly
+	cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		return adapter.initSession(ctx, conn, 0)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, classify(err, "postgres.pool", s)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, classify(err, "postgres.ping", s)
+	}
+	return &Pool{pool: pool, target: t, tlsUsed: cfg.ConnConfig.TLSConfig != nil}, nil
+}
+
+// Ping 实现 core.Dialer：建立连接并采集服务器信息与实际权限。
+func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core.ServerInfo, error) {
+	conn, tlsUsed, err := a.openConn(ctx, t, s, 0)
+	if err != nil {
+		return core.ServerInfo{}, err
+	}
+	defer conn.Close(ctx)
+	info, err := a.readServerInfo(ctx, conn)
+	if err != nil {
+		return core.ServerInfo{}, err
+	}
+	info.TLSUsed = tlsUsed
+	return info, nil
+}
+
+// serverInfoRow 是权限探测查询的扫描结构。
+type serverInfoRow struct {
+	Version    string
+	InRecovery bool
+	SessionRO  string
+	RoleSuper  *bool
+	CanCreate  bool
+}
+
+// permissionProbeSQL 采集实际生效权限（界面显示真实权限，CON-02）。
+// 全部走 pg_catalog，只读、无锁。
+const permissionProbeSQL = `SELECT pg_catalog.version(), current_database(),
+       pg_catalog.pg_is_in_recovery(),
+       pg_catalog.current_setting('transaction_read_only'),
+       (SELECT r.rolsuper FROM pg_catalog.pg_roles r WHERE r.rolname = current_user),
+       pg_catalog.has_database_privilege(current_user, current_database(), 'CREATE')`
+
+func (a *Adapter) readServerInfo(ctx context.Context, conn *pgx.Conn) (core.ServerInfo, error) {
+	var row serverInfoRow
+	var db string
+	err := conn.QueryRow(ctx, permissionProbeSQL).
+		Scan(&row.Version, &db, &row.InRecovery, &row.SessionRO, &row.RoleSuper, &row.CanCreate)
+	if err != nil {
+		return core.ServerInfo{}, classify(err, "postgres.probe", nil)
+	}
+	return core.ServerInfo{
+		Version:    row.Version,
+		Database:   db,
+		Permission: effectivePermission(row),
+	}, nil
+}
+
+// effectivePermission 由会话与角色状态推导实际权限。
+//   - 服务器在恢复（只读副本）或会话强制只读 → read-only；
+//   - 超级用户或拥有库 CREATE 权限 → read-write；
+//   - 其余报告未知（具体表级写权限未枚举）。
+func effectivePermission(row serverInfoRow) core.PermissionState {
+	if row.InRecovery || row.SessionRO == "on" {
+		return core.PermissionReadOnly
+	}
+	if (row.RoleSuper != nil && *row.RoleSuper) || row.CanCreate {
+		return core.PermissionReadWrite
+	}
+	return core.PermissionUnknown
+}
+
+// RunQuery 实现 core.QueryRunner（G05 初版；G07/G08/G10 深化）。
+// 使用独立连接：取消或超时直接断开；会话固定只读（a.ReadOnlySession）。
+func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, sql string, limit int) (*core.ResultSnapshot, error) {
+	statements := sqltext.SplitAll(sql)
+	if len(statements) != 1 {
+		return nil, core.NewError(core.ErrInvalid, "postgres.run", "每次需要执行一条 SQL 语句", nil)
+	}
+	sql = statements[0].Text
+	if limit <= 0 {
+		limit = core.PreviewRowLimit
+	}
+	statementTimeout := int(core.DefaultQueryTimeout / time.Millisecond)
+	conn, _, err := a.openConn(ctx, t, s, statementTimeout)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close(context.Background()) // 关闭不受执行 ctx 取消影响
+
+	// 冻结本会话的真实生效权限（CON-02 / SQL-04：界面显示真实权限）。
+	permission := core.PermissionUnknown
+	if info, perr := a.readServerInfo(ctx, conn); perr == nil {
+		permission = info.Permission
+	}
+
+	query := conn.Query
+	if a.ReadOnlySession || t.ReadOnly {
+		tx, err := conn.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+		if err != nil {
+			return nil, classify(err, "postgres.begin", s)
+		}
+		defer tx.Rollback(context.Background())
+		permission = core.PermissionReadOnly
+		query = tx.Query
+	}
+	queryCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	started := time.Now()
+	rows, err := query(queryCtx, sql)
+	if err != nil {
+		return nil, classify(err, "postgres.run", s)
+	}
+	defer rows.Close()
+	snap, err := buildSnapshot(rows, limit, t, sql, permission, started)
+	if err != nil {
+		return nil, classify(err, "postgres.fetch", s)
+	}
+	if snap.Truncated {
+		cancel()
+	}
+	return snap, nil
+}
+
+// cellFrom 把驱动值转成快照单元（G10 深化数值/时间格式化）。
+func cellFrom(v any, typeName string) core.Cell {
+	switch value := v.(type) {
+	case nil:
+		return core.Cell{Value: nil, Text: ""}
+	case string:
+		return core.Cell{Value: value, Text: value}
+	case []byte:
+		return core.Cell{Value: value, Text: string(value)}
+	case time.Time:
+		return core.Cell{Value: value, Text: value.Format("2006-01-02 15:04:05.999")}
+	case pgtype.Numeric:
+		// numeric 保持字符串形式，避免精度丢失；排序在视图层解析。
+		if b, err := value.MarshalJSON(); err == nil {
+			return core.Cell{Value: value, Text: string(b)}
+		}
+		return core.Cell{Value: value, Text: ""}
+	case int8, int16, int32, int64, uint8, uint16, uint32, uint64, float32, float64:
+		return core.Cell{Value: value, Text: pgTypeString(value)}
+	case bool:
+		if value {
+			return core.Cell{Value: value, Text: "true"}
+		}
+		return core.Cell{Value: value, Text: "false"}
+	default:
+		return core.Cell{Value: value, Text: pgTypeString(value)}
+	}
+}
+
+func pgTypeString(v any) string {
+	if s, ok := v.(fmt.Stringer); ok {
+		return s.String()
+	}
+	switch value := v.(type) {
+	case int64:
+		return strconv.FormatInt(value, 10)
+	case int32:
+		return strconv.FormatInt(int64(value), 10)
+	case int16:
+		return strconv.FormatInt(int64(value), 10)
+	case int8:
+		return strconv.FormatInt(int64(value), 10)
+	case uint64:
+		return strconv.FormatUint(value, 10)
+	case uint32:
+		return strconv.FormatUint(uint64(value), 10)
+	case float64:
+		return strconv.FormatFloat(value, 'g', -1, 64)
+	case float32:
+		return strconv.FormatFloat(float64(value), 'g', -1, 32)
+	case time.Time:
+		return value.Format(time.RFC3339Nano)
+	default:
+		return fmt.Sprintf("%v", v)
+	}
+}
+
+// 编译期断言：适配器实现核心接口。
+var (
+	_ core.Dialer      = (*Adapter)(nil)
+	_ core.QueryRunner = (*Adapter)(nil)
+	_                  = pgconn.PgError{}
+)

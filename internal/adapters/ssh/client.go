@@ -1,0 +1,224 @@
+// Package ssh 是 SSH 协议适配器（G17/G18）。
+//
+// 主机信任流程：
+//  1. InspectHostKey 在不做认证的前提下获取服务器指纹并给出信任状态；
+//  2. UI 将未知/变更指纹呈现给用户确认（sshcfg.Store.Confirm）；
+//  3. Ping/Test 执行完整连接与认证，指纹不符时拒绝并返回 host-key 错误。
+//
+// 认证：密码认证（凭据引用解析出 username/password）。
+package ssh
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+	"time"
+
+	gossh "golang.org/x/crypto/ssh"
+
+	"opstool/internal/core"
+	"opstool/internal/core/sshcfg"
+)
+
+// HostKeyInfo 是服务器主机密钥信息（确认对话框使用）。
+type HostKeyInfo struct {
+	Algorithm   string `json:"algorithm"`
+	Fingerprint string `json:"fingerprint"`
+}
+
+// Client 是 SSH 连接客户端。
+type Client struct {
+	Trust *sshcfg.Store
+}
+
+// New 返回客户端。
+func New(trust *sshcfg.Store) *Client { return &Client{Trust: trust} }
+
+// InspectHostKey 只获取主机密钥与信任状态，不做认证。
+// 状态 unknown/changed 时错误为 ErrHostKey，HostKeyInfo 仍返回供确认对话框使用。
+func (c *Client) InspectHostKey(ctx context.Context, host string, port int) (HostKeyInfo, sshcfg.TrustState, error) {
+	info, state, err := c.inspect(ctx, host, port)
+	if err != nil {
+		return info, state, err
+	}
+	switch state {
+	case sshcfg.TrustConfirmed:
+		return info, state, nil
+	default:
+		op := "首次连接"
+		if state == sshcfg.TrustChanged {
+			op = "主机密钥已变化"
+		}
+		return info, state, core.NewError(core.ErrHostKey, "ssh.inspect",
+			fmt.Sprintf("%s，请确认主机 %s 的新指纹", op, sshcfg.NormalizeHost(host, port)), nil)
+	}
+}
+
+// capturedKey 通过 HostKeyCallback 捕获服务器密钥后中断连接（不做认证）。
+var errKeyCaptured = fmt.Errorf("host key captured")
+
+func (c *Client) inspect(ctx context.Context, host string, port int) (HostKeyInfo, sshcfg.TrustState, error) {
+	var captured HostKeyInfo
+	state := sshcfg.TrustUnknown
+	callback := func(hostname string, remote net.Addr, key gossh.PublicKey) error {
+		captured = fingerprintOf(key)
+		if c.Trust != nil {
+			state = c.Trust.Verify(host, port, captured.Algorithm, captured.Fingerprint)
+		}
+		// 已确认且匹配：继续（回调返回 nil 才能完成握手）。
+		if state == sshcfg.TrustConfirmed {
+			return nil
+		}
+		return errKeyCaptured
+	}
+	config := &gossh.ClientConfig{
+		User:            "nobody",
+		Auth:            []gossh.AuthMethod{gossh.Password("")},
+		HostKeyCallback: callback,
+		Timeout:         10 * time.Second,
+	}
+	addr := net.JoinHostPort(host, fmt.Sprintf("%d", portOrDefault(port)))
+	conn, err := dialContext(ctx, addr, config)
+	if err == nil {
+		conn.Close()
+		// 已确认且匹配。
+		return captured, sshcfg.TrustConfirmed, nil
+	}
+	if captured.Fingerprint != "" {
+		return captured, state, nil // 密钥已捕获，信任状态见返回值
+	}
+	return HostKeyInfo{}, sshcfg.TrustUnknown, classifyDial(err)
+}
+
+func portOrDefault(port int) int {
+	if port <= 0 {
+		return 22
+	}
+	return port
+}
+
+// Ping 实现 core.Dialer（连接测试）：完整握手 + 密码认证。
+func (c *Client) Ping(ctx context.Context, t core.Target, s core.Secrets) (core.ServerInfo, error) {
+	started := time.Now()
+	// 1. 主机信任检查。
+	info, state, err := c.InspectHostKey(ctx, t.Host, t.Port)
+	if err != nil {
+		return core.ServerInfo{}, err
+	}
+	_ = info
+	_ = state
+	// 2. 认证连接。
+	conn, version, err := c.dialWithAuth(ctx, t, s)
+	if err != nil {
+		return core.ServerInfo{}, err
+	}
+	conn.Close()
+	return core.ServerInfo{
+		Version:    version,
+		Elapsed:    time.Since(started),
+		Permission: core.PermissionReadWrite, // SSH 会话可交互执行命令
+		Database:   "",
+		TLSUsed:    false,
+	}, nil
+}
+
+func (c *Client) dialWithAuth(ctx context.Context, t core.Target, s core.Secrets) (*gossh.Client, string, error) {
+	user := s["username"]
+	if user == "" {
+		user = t.ConnectUser
+	}
+	if user == "" {
+		return nil, "", core.NewError(core.ErrInvalid, "ssh.auth", "缺少 SSH 用户名", nil)
+	}
+	password := s["password"]
+	auth := gossh.Password(password)
+	callback := func(hostname string, remote net.Addr, key gossh.PublicKey) error {
+		fp := fingerprintOf(key)
+		if c.Trust != nil {
+			state := c.Trust.Verify(t.Host, t.Port, fp.Algorithm, fp.Fingerprint)
+			if state == sshcfg.TrustConfirmed {
+				return nil
+			}
+			return core.NewError(core.ErrHostKey, "ssh.handshake",
+				"主机指纹未确认或已变化，连接被拒绝", nil)
+		}
+		return core.NewError(core.ErrHostKey, "ssh.handshake", "未配置主机信任", nil)
+	}
+	config := &gossh.ClientConfig{
+		User:            user,
+		Auth:            []gossh.AuthMethod{auth},
+		HostKeyCallback: callback,
+		Timeout:         10 * time.Second,
+	}
+	addr := net.JoinHostPort(t.Host, fmt.Sprintf("%d", portOrDefault(t.Port)))
+	conn, err := dialContext(ctx, addr, config)
+	if err != nil {
+		var ce *core.Error
+		if errors.As(err, &ce) {
+			return nil, "", ce // 回调的分类错误（如 host-key）原样保留
+		}
+		msg := err.Error()
+		switch {
+		case containsAny(msg, []string{"unable to authenticate", "auth failed", "permission denied"}):
+			return nil, "", core.NewError(core.ErrAuth, "ssh.auth",
+				"SSH 认证失败，请检查用户名与密码", err)
+		case containsAny(msg, []string{"no supported methods remain", "no auth"}):
+			return nil, "", core.NewError(core.ErrAuth, "ssh.auth",
+				"服务器不接受密码认证", err)
+		}
+		return nil, "", classifyDial(err)
+	}
+	return conn, string(conn.ServerVersion()), nil
+}
+
+// dialContext 包装 gossh.Dial 以遵守 ctx 取消（gossh.Dial 本身无 ctx 参数）。
+func dialContext(ctx context.Context, addr string, config *gossh.ClientConfig) (*gossh.Client, error) {
+	type result struct {
+		conn *gossh.Client
+		err  error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		conn, err := gossh.Dial("tcp", addr, config)
+		ch <- result{conn, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case r := <-ch:
+		return r.conn, r.err
+	}
+}
+
+func fingerprintOf(key gossh.PublicKey) HostKeyInfo {
+	digest := sha256.Sum256(key.Marshal())
+	return HostKeyInfo{
+		Algorithm:   key.Type(),
+		Fingerprint: "SHA256:" + base64.RawStdEncoding.EncodeToString(digest[:]),
+	}
+}
+
+func containsAny(msg string, keys []string) bool {
+	lower := strings.ToLower(msg)
+	for _, key := range keys {
+		if key != "" && strings.Contains(lower, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func classifyDial(err error) *core.Error {
+	msg := err.Error()
+	switch {
+	case containsAny(msg, []string{"no such host", "connection refused", "i/o timeout", "timed out", "network unreachable", "connectex"}):
+		return core.NewError(core.ErrAddress, "ssh.dial", "无法连接到 SSH 服务器，请检查地址与端口", err)
+	case containsAny(msg, []string{"ssh:", "handshake"}):
+		return core.NewError(core.ErrTLS, "ssh.dial", "SSH 协议握手失败", err)
+	}
+	return core.NewError(core.ErrInternal, "ssh.dial", msg, err)
+}

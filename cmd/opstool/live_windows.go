@@ -1,0 +1,270 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"sync"
+
+	"opstool/internal/adapters/postgres"
+	"opstool/internal/core"
+	"opstool/internal/core/assets"
+	"opstool/internal/core/audit"
+	"opstool/internal/core/browse"
+	"opstool/internal/core/connect"
+	"opstool/internal/core/credentials"
+	coreexec "opstool/internal/core/exec"
+	"opstool/internal/core/export"
+)
+
+type liveWorkbench struct {
+	ctx         context.Context
+	cancel      context.CancelFunc
+	unsubscribe func()
+	assets      *assets.Store
+	creds       *credentials.Store
+	connections *connect.Service
+	catalog     *browse.Service
+	queries     *coreexec.Service
+	exports     *export.Service
+	history     *audit.Store
+	records     *audit.Service
+	onEvent     func(core.Event)
+	writes      sync.WaitGroup
+}
+
+type testCredentialsKey struct{}
+type testCredentialResolver struct{ store core.CredentialResolver }
+
+func (r testCredentialResolver) Resolve(ctx context.Context, ref core.CredentialRef) (core.Secrets, error) {
+	if fields, ok := ctx.Value(testCredentialsKey{}).(core.Secrets); ok && ref == "connection-test" {
+		return fields, nil
+	}
+	return r.store.Resolve(ctx, ref)
+}
+
+func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, error) {
+	assetStore, err := assets.Open(filepath.Join(dir, "assets.json"))
+	if err != nil {
+		return nil, err
+	}
+	creds, err := credentials.Open(filepath.Join(dir, "credentials.json"), credentials.SystemProtector())
+	if err != nil {
+		return nil, err
+	}
+	history, err := audit.Open(filepath.Join(dir, "history.jsonl"))
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	events := core.NewDispatcher()
+	pg := postgres.New()
+	pg.ReadOnlySession = true
+	b := &liveWorkbench{
+		ctx: ctx, cancel: cancel,
+		assets: assetStore, creds: creds, history: history, records: audit.NewService(history), onEvent: onEvent,
+		connections: connect.NewService(events, testCredentialResolver{store: creds}),
+		catalog:     browse.NewService(events, creds), queries: coreexec.NewService(events, creds),
+		exports: export.NewService(events),
+	}
+	b.connections.RegisterDialer(core.DriverPostgres, pg)
+	b.catalog.RegisterReader(core.DriverPostgres, pg)
+	b.queries.RegisterRunner(core.DriverPostgres, pg)
+	b.unsubscribe = events.Subscribe(func(ev core.Event) {
+		if ev.Kind == core.EventRun && core.RunState(ev.State).Terminal() {
+			b.recordRun(ev)
+		}
+		onEvent(ev)
+	})
+	return b, nil
+}
+
+func (b *liveWorkbench) close() {
+	b.cancel()
+	b.connections.Close()
+	b.catalog.Close()
+	b.queries.Close()
+	b.exports.Close()
+	b.unsubscribe()
+	b.writes.Wait()
+	b.history.Close()
+}
+
+func (d *nativeWindow) initLive(dir string) error {
+	b, err := openLiveWorkbench(dir, func(ev core.Event) {
+		d.postToUI(func() { d.onLiveEvent(ev) })
+	})
+	if err != nil {
+		return err
+	}
+	d.live = b
+	records, _, err := b.history.ReadAll()
+	if err != nil {
+		b.close()
+		return err
+	}
+	d.reloadLiveAssets()
+	d.app.history = make([]historyEntry, 0, len(records))
+	for i := len(records) - 1; i >= 0; i-- {
+		rec := records[i]
+		d.app.history = append(d.app.history, historyEntry{
+			time: rec.FinishedAt.Local().Format("15:04:05"), title: rec.Action, target: rec.Target,
+			module: "SQL", status: runStatus(rec.State), elapsed: rec.Duration,
+			rows: int(rec.Counts["rows"]), detail: rec.Message,
+		})
+	}
+	d.app.sessions = []*session{{id: 1, name: "查询 1.sql", text: "SELECT 1;\n", view: defaultView()}}
+	d.app.active, d.app.nextID = 0, 2
+	return nil
+}
+
+func (d *nativeWindow) reloadLiveAssets() {
+	records := d.live.assets.List()
+	d.app.assets = make([]asset, 0, len(records))
+	for _, rec := range records {
+		env := envTest
+		if rec.Environment == core.EnvProduction {
+			env = envProd
+		}
+		d.app.assets = append(d.app.assets, asset{
+			id: string(rec.ID), name: rec.Name, env: env, driver: "PostgreSQL", host: rec.Host,
+			port: strconv.Itoa(rec.Port), db: rec.Database, kind: moduleSQL, readOnly: true,
+		})
+	}
+}
+
+func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
+	rec, ok := d.live.assets.Get(core.AssetID(s.assetID))
+	if !ok {
+		d.setToast("请先选择已保存的数据库连接")
+		return
+	}
+	target := rec.Target()
+	target.ReadOnly = true
+	id, err := d.live.queries.Start(d.live.ctx, coreexec.Request{
+		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql,
+	})
+	if err != nil {
+		d.setToast(err.Error())
+		return
+	}
+	s.runID, s.status = string(id), statusConnecting
+	s.result = nil
+	d.app.runningSession = s.id
+	d.invalidate()
+}
+
+func runStatus(state string) status {
+	switch core.RunState(state) {
+	case core.RunConnecting:
+		return statusConnecting
+	case core.RunRunning:
+		return statusRunning
+	case core.RunCancelRequested:
+		return statusCanceling
+	case core.RunSucceeded:
+		return statusDone
+	case core.RunCanceled:
+		return statusCanceled
+	case core.RunTimedOut:
+		return statusTimeout
+	default:
+		return statusFailed
+	}
+}
+
+func liveSnapshot(raw *core.ResultSnapshot) *resultSnapshot {
+	out := &resultSnapshot{
+		raw: raw, runID: string(raw.RunID), source: raw.Target.AssetName, assetID: string(raw.Target.AssetID),
+		eivedRows: raw.ReadRows, elapsed: raw.Elapsed, truncated: raw.Truncated,
+		completedAt: raw.CompletedAt, status: statusDone, message: raw.Notice,
+		columns: make([]column, len(raw.Columns)), rows: make([]cellRow, len(raw.Rows)),
+	}
+	for i, c := range raw.Columns {
+		out.columns[i] = column{key: strconv.Itoa(i), label: c.Name, typ: colText}
+		switch c.TypeName {
+		case "int2", "int4", "int8", "float4", "float8", "numeric", "oid":
+			out.columns[i].typ = colNumber
+		}
+	}
+	for i, row := range raw.Rows {
+		visible := make(cellRow, len(row))
+		for j, cell := range row {
+			visible[out.columns[j].key] = cell.Text
+			if cell.Value == nil {
+				visible[out.columns[j].key] = "NULL"
+			}
+		}
+		out.rows[i] = visible
+	}
+	return out
+}
+
+func (d *nativeWindow) onLiveEvent(ev core.Event) {
+	switch ev.Kind {
+	case core.EventRun:
+		sessionID, err := strconv.Atoi(string(ev.SessionID))
+		if err != nil {
+			return
+		}
+		e := runEvent{sessionID: sessionID, runID: ev.ID, kind: evtStatus, status: runStatus(ev.State)}
+		if ev.Err != nil {
+			e.message = ev.Err.Message
+		}
+		if core.RunState(ev.State).Terminal() {
+			e.kind = evtResult
+			if data, ok := ev.Payload.(*coreexec.Result); ok && data.Snapshot != nil {
+				e.result = liveSnapshot(data.Snapshot)
+			}
+		}
+		d.onRunEvent(e)
+	case core.EventConnectTest:
+		d.onLiveConnectionTest(ev)
+	case core.EventBrowse:
+		d.onLiveBrowse(ev)
+	case core.EventAudit:
+		if ev.Err != nil {
+			d.setToast(ev.Err.Message)
+		}
+	case core.EventExport:
+		if d.liveExport != core.TransferID(ev.ID) {
+			return
+		}
+		if ev.Err != nil {
+			d.setToast(ev.Err.Message)
+		}
+		switch ev.State {
+		case "succeeded":
+			if out, ok := ev.Payload.(*export.Outcome); ok {
+				d.setToast(fmt.Sprintf("已导出 %d 行", out.RowsWritten))
+			}
+			d.liveExport = ""
+		case "failed", "canceled":
+			d.liveExport = ""
+		}
+		d.invalidate()
+	}
+}
+
+func (b *liveWorkbench) recordRun(ev core.Event) {
+	if ev.Target == nil {
+		return
+	}
+	target := ev.Target
+	record, ok := audit.RecordForRun(ev, target.AssetName, "", ev.StartedAt)
+	if !ok {
+		return
+	}
+	record.AssetID, record.Environment = target.AssetID, target.Environment
+	// SQL 文本和服务端异常可能含业务数据。历史只留分类和任务状态。
+	record.Message = ""
+	b.writes.Add(1)
+	go func() {
+		defer b.writes.Done()
+		if _, err := b.records.RecordOnce(record); err != nil {
+			b.onEvent(core.Event{Kind: core.EventAudit, ID: ev.ID,
+				Err: core.NewError(core.ErrStorage, "audit.record", "写入本地历史失败", nil)})
+		}
+	}()
+}

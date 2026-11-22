@@ -6,8 +6,12 @@ package main
 // 端口 / 默认库 / 只读 / 凭据引用。按钮：测试连接 / 保存 / 取消。
 
 import (
+	"strings"
+
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
+
+	"opstool/internal/core"
 )
 
 type connDialogState struct {
@@ -23,6 +27,14 @@ type connDialogState struct {
 	tested   string // 测试结果文案
 	focus    int    // 当前字段索引
 	dirty    bool
+	live     bool
+	id       core.AssetID
+	ref      core.CredentialRef
+	username string
+	password string
+	tlsMode  string
+	testID   core.TestID
+	saving   bool
 }
 
 func newConnDialog() *connDialogState {
@@ -46,6 +58,10 @@ func (c *connDialogState) getField(key string) string {
 		return c.db
 	case "cred":
 		return c.cred
+	case "username":
+		return c.username
+	case "password":
+		return c.password
 	}
 	return ""
 }
@@ -64,6 +80,10 @@ func (c *connDialogState) setField(key, v string) {
 		c.db = v
 	case "cred":
 		c.cred = v
+	case "username":
+		c.username = v
+	case "password":
+		c.password = v
 	}
 }
 
@@ -75,7 +95,22 @@ type connField struct {
 	w     int32
 }
 
-func connFields() []connField {
+func connFields(cd *connDialogState) []connField {
+	if cd.live {
+		return []connField{
+			{"name", "名称", func(c *connDialogState) string { return c.name }, 0},
+			{"host", "主机", func(c *connDialogState) string { return c.host }, 0},
+			{"port", "端口", func(c *connDialogState) string { return c.port }, 0},
+			{"db", "默认库", func(c *connDialogState) string { return c.db }, 0},
+			{"username", "用户名", func(c *connDialogState) string { return c.username }, 0},
+			{"password", "密码", func(c *connDialogState) string {
+				if c.password == "" && c.ref != "" {
+					return "沿用已保存凭据"
+				}
+				return strings.Repeat("•", len([]rune(c.password)))
+			}, 0},
+		}
+	}
 	return []connField{
 		{"name", "名称", func(c *connDialogState) string { return c.name }, 0},
 		{"driver", "驱动", func(c *connDialogState) string { return c.driver }, 0},
@@ -88,13 +123,23 @@ func connFields() []connField {
 
 // openConnDialog 打开连接弹窗。
 func (d *nativeWindow) openConnDialog() {
+	c := newConnDialog()
+	if d.live != nil {
+		c.live = true
+		c.title = "新建 PostgreSQL 只读连接"
+		c.tlsMode = core.TLSPrefer
+	}
+	d.showConnDialog(c)
+}
+
+func (d *nativeWindow) showConnDialog(cd *connDialogState) {
 	if d.popup != 0 {
 		return
 	}
-	d.conn = newConnDialog()
+	d.conn = cd
 	var owner wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &owner)
-	width, height := d.px(520), d.px(430)
+	width, height := d.px(520), d.px(457)
 	var px, py int32 = owner.Left + (owner.Right-owner.Left-width)/2, owner.Top + (owner.Bottom-owner.Top-height)/2
 	popup := wapi.CreateWindowEx(0, nativeClass, d.conn.title, xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
 		px, py, width, height, d.hwnd, 0, d.instance, 0)
@@ -134,7 +179,7 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	y := px(66)
 	fieldH := px(30)
 	gap := px(12)
-	fields := connFields()
+	fields := connFields(cd)
 	for i, f := range fields {
 		// 环境/只读特殊行在字段后单独绘制。
 		lbl := box(x, y, labelW, fieldH)
@@ -172,8 +217,16 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	p.textLeft(dc, inset(envR, px(10), 0), p.body, c.Text, envVal)
 	d.hits.add(envR, act("conn-env", "", 0), "环境")
 	roR := box(envR.Right+px(16), y, px(120), fieldH)
-	drawCheckbox(dc, p, c, roR, "只读连接", cd.readOnly)
-	d.hits.add(roR, act("conn-readonly", "", 0), "只读连接")
+	if cd.live {
+		tlsR := box(roR.Left, roR.Top, px(154), fieldH)
+		drawSecondaryButton(dc, p, c, tlsR, "TLS "+cd.tlsMode, !cd.envProd, d.hoverIn(tlsR))
+		if !cd.envProd {
+			d.hits.add(tlsR, act("conn-tls", "", 0), "切换连接 TLS 模式")
+		}
+	} else {
+		drawCheckbox(dc, p, c, roR, "只读连接", cd.readOnly)
+		d.hits.add(roR, act("conn-readonly", "", 0), "只读连接")
+	}
 	y += fieldH + gap
 
 	// 测试结果

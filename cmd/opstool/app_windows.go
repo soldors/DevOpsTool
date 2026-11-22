@@ -9,6 +9,8 @@ package main
 import (
 	"fmt"
 	"time"
+
+	"opstool/internal/core"
 )
 
 // module 表示顶部导航的模块。
@@ -145,6 +147,7 @@ type cellRow map[string]string
 
 // resultSnapshot 是不可变结果快照。UI 拥有筛选/排序视图状态。
 type resultSnapshot struct {
+	raw         *core.ResultSnapshot
 	runID       string
 	source      string // 执行目标名称
 	assetID     string
@@ -183,6 +186,7 @@ type session struct {
 	objectAsset   string // 选中对象所属连接
 	status        status
 	runID         string
+	catalog       liveCatalogState
 	closeAfterRun bool
 	result        *resultSnapshot
 	view          viewState
@@ -229,6 +233,7 @@ type appState struct {
 	assetSelection string
 	sidebarFilter  string
 	sidebarBottomY int32
+	sidebarScroll  int32
 	// 结果网格横向滚动偏移（物理像素）
 	gridScrollX int32
 	gridScrollY int32

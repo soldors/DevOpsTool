@@ -17,6 +17,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
+	"opstool/internal/core"
 	"opstool/internal/editor"
 )
 
@@ -47,6 +48,8 @@ type nativeWindow struct {
 	editorLib   *editor.Library
 	panes       map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
 	mock        *mockService
+	live        *liveWorkbench
+	liveExport  core.TransferID
 	popup       uintptr
 	popupKind   string
 	popupFocus  int
@@ -75,6 +78,9 @@ type nativeWindow struct {
 	smoke        bool
 	smokePassed  bool
 	maximized    bool
+	eventMu      sync.Mutex
+	pending      []func()
+	closed       bool
 }
 
 func runNative(opts startOptions) error {
@@ -90,6 +96,12 @@ func runNative(opts startOptions) error {
 		editorLib: lib, panes: map[int]*editor.Pane{},
 	}
 	d.app = newAppState()
+	if opts.live {
+		if err := d.initLive(opts.dataDir); err != nil {
+			return err
+		}
+		defer d.live.close()
+	}
 	gDPI = d.dpi
 	if opts.theme == "dark" {
 		d.app.theme = newTheme(true)
@@ -101,12 +113,6 @@ func runNative(opts startOptions) error {
 	d.startSize = opts.size
 	if opts.open == "sftp" {
 		d.app.ssh.sftpOpen = true
-	}
-	if opts.open == "conn" {
-		go func() {
-			time.Sleep(400 * time.Millisecond)
-			d.postToUI(func() { d.openConnDialog() })
-		}()
 	}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.mock = newMockService()
@@ -124,6 +130,9 @@ func runNative(opts startOptions) error {
 	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)
 	d.debugLayout()
+	if opts.open == "conn" {
+		d.postToUI(d.openConnDialog)
+	}
 	if opts.autorun != "" && !smoke {
 		d.autorunMode = opts.autorun
 		go func() {
@@ -181,37 +190,15 @@ func (d *nativeWindow) create() error {
 	}
 	p := d.px
 	area := monitorInfo(0).RcWork
-	// 以物理屏幕度量约束窗口，避免 150% DPI 下窗口超出可见桌面。
-	screenW := int32(wapi.GetSystemMetrics(wapi.SM_CXSCREEN))
-	screenH := int32(wapi.GetSystemMetrics(wapi.SM_CYSCREEN))
-	// 部分 150% 环境下 SM_CXSCREEN 返回虚拟化值，再以监视器 RcMonitor 取较小者。
-	if rw := int32(area.Right - area.Left); rw > 0 && rw < screenW {
-		screenW = rw
+	maxW := max(1, area.Right-area.Left-p(16))
+	maxH := max(1, area.Bottom-area.Top-p(16))
+	width, height := p(1280), p(800)
+	if lw, lh, ok := parseSize(d.startSize); ok {
+		width, height = p(lw), p(lh)
 	}
-	if rh := int32(area.Bottom - area.Top); rh > 0 && rh < screenH {
-		screenH = rh
-	}
-	maxW := screenW - d.px(16)
-	maxH := screenH - d.px(40)
-	// 部分远程/缩放桌面下 DPI 感知度量与实际帧缓冲不一致；额外以 1700×1000 物理封顶保证可见。
-	if maxW > 1700 {
-		maxW = 1700
-	}
-	if maxH > 1000 {
-		maxH = 1000
-	}
-	width := min(p(1280), maxW)
-	height := min(p(800), maxH)
-	width = min(width, maxW)
-	height = min(height, maxH)
 	style := xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU | xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
 	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, "OpsTool", style,
-		area.Left+d.px(8), area.Top+d.px(8), width, height, 0, 0, d.instance, 0)
-	if d.hwnd != 0 && d.startSize != "" {
-		if lw, lh, ok := parseSize(d.startSize); ok {
-			wapi.MoveWindow(d.hwnd, d.px(8), d.px(8), d.px(lw), d.px(lh), true)
-		}
-	}
+		area.Left+p(8), area.Top+p(8), min(width, maxW), min(height, maxH), 0, 0, d.instance, 0)
 	if d.hwnd == 0 {
 		return fmt.Errorf("创建 Win32 主窗口失败")
 	}
@@ -511,6 +498,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.eventMu.Lock()
+		d.closed = true
+		d.pending = nil
+		d.eventMu.Unlock()
 		d.releaseAllPanes()
 		wapi.PostQuitMessage(0)
 		return 0
@@ -524,26 +515,21 @@ func (d *nativeWindow) releaseAllPanes() {
 	}
 }
 
-// pending 队列用于把后台 goroutine 的回调安全地送回 UI 线程执行。
-var (
-	pendingMu  sync.Mutex
-	pendingFns []func()
-)
-
 func (d *nativeWindow) postToUI(fn func()) {
-	pendingMu.Lock()
-	pendingFns = append(pendingFns, fn)
-	pendingMu.Unlock()
-	if d.hwnd != 0 {
-		wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
+	d.eventMu.Lock()
+	defer d.eventMu.Unlock()
+	if d.closed || d.hwnd == 0 {
+		return
 	}
+	d.pending = append(d.pending, fn)
+	wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
 }
 
 func (d *nativeWindow) drainPending() {
-	pendingMu.Lock()
-	fns := pendingFns
-	pendingFns = nil
-	pendingMu.Unlock()
+	d.eventMu.Lock()
+	fns := d.pending
+	d.pending = nil
+	d.eventMu.Unlock()
 	for _, fn := range fns {
 		fn()
 	}
