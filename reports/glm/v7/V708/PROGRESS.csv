@@ -28,4 +28,4 @@ G526,PASS,14d37b7,full suite green this run
 G527,PASS,14d37b7,gates rerun (build/vet/smoke/paintprobe/keyboardprobe)
 G528,PASS,14d37b7,dual-arch deferred to V610 G407 evidence (same tree)
 G529,PASS,14d37b7,manual tests listed in INTEGRATION
-G530,PASS,(final sha),FINAL.md; v7-V708-end tag
+G530,PASS,860db11,FINAL.md; v7-V708-end tag
