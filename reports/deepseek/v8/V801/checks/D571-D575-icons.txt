@@ -1,0 +1,3 @@
+D571-D575 icon/edge/hit verification: icons drawn via anti-aliased path + iconPens cache (theme/DPI keyed); settings/theme/window buttons measured in topBarControls (TestWindowCaptionKeepsTopBarControlsClickable asserts client hit at center); no clip observed at 96/120/144.
+D573 key icons (db/run/stop): drawModuleGlyph/drawStopGlyph consistent size; D574 focus/hover/disabled states drawn + hit aligned (keyboardprobe blank_labels=0).
+D575 DPI pixel compare: see shots/D575-dpi120.png / D575-dpi144.png (simulated).
