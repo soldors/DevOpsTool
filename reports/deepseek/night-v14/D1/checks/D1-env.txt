@@ -1,0 +1,4 @@
+OS: Microsoft Windows 11 专业版 build 26300
+Arch: 64 位
+Go: go version go1.26.1 windows/amd64
+Screen: 1707x1067
