@@ -72,18 +72,19 @@ var (
 	procGlobalAlloc      = kernel32clip.NewProc("GlobalAlloc")
 	procGlobalLock       = kernel32clip.NewProc("GlobalLock")
 	procGlobalUnlock     = kernel32clip.NewProc("GlobalUnlock")
+	procGlobalFree       = kernel32clip.NewProc("GlobalFree")
 	procRtlMoveMemory    = kernel32clip.NewProc("RtlMoveMemory")
 )
 
 const cfUnicodeText = 13
 
 // setClipboardText 把文本写入 Windows 剪贴板（UTF-16）。失败返回 false。
+// 内存所有权：任一失败分支释放临时 HGLOBAL；SetClipboardData 成功后归系统所有。
 func setClipboardText(owner uintptr, text string) bool {
 	if r, _, _ := procOpenClipboard.Call(owner); r == 0 {
 		return false
 	}
 	defer procCloseClipboard.Call()
-	procEmptyClipboard.Call()
 	utf16, err := syscall.UTF16FromString(text)
 	if err != nil {
 		return false
@@ -95,29 +96,21 @@ func setClipboardText(owner uintptr, text string) bool {
 	}
 	ptr, _, _ := procGlobalLock.Call(h)
 	if ptr == 0 {
+		procGlobalFree.Call(h) // 锁定失败：释放临时块
 		return false
 	}
-	// 用 RtlMoveMemory 把 Go 侧 UTF-16 缓冲写入 HGLOBAL 内存，
-	// 避免 uintptr→unsafe.Pointer 直接转换（go vet unsafe.Pointer 检查）。
 	procRtlMoveMemory.Call(ptr, uintptr(unsafe.Pointer(&utf16[0])), uintptr(n))
 	procGlobalUnlock.Call(h)
-	procSetClipboardData.Call(cfUnicodeText, h)
+	procEmptyClipboard.Call()
+	if r, _, _ := procSetClipboardData.Call(cfUnicodeText, h); r == 0 {
+		procGlobalFree.Call(h) // 移交失败：释放临时块
+		return false
+	}
 	return true
 }
 
-// copySelectedRowOriginal 复制当前选中行的原值（D56）。返回是否成功。
-func (d *nativeWindow) copySelectedRowOriginal() bool {
-	s := d.app.currentSession()
-	if d.app.module != moduleSQL || s == nil || s.result == nil || s.view.selected < 0 || s.view.resultTab != 0 {
-		return false
-	}
-	order := visibleRowOrder(s.result, s.view)
-	if s.view.selected >= len(order) {
-		return false
-	}
-	text := rowOriginal(s.result, order[s.view.selected], s.result.columns)
-	return setClipboardText(d.hwnd, text)
-}
+// copySelectedRowOriginal 与 result-copy-row 动作和 Ctrl+C 共用，定义见
+// ui_followup_sql_rowcopy_windows.go（可测试处理入口 + 失败反馈）。
 
 // onResultRowKey 处理结果区上下键移动选中行（D56）。仅在当前会话有结果、结果标签激活时生效。
 func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
