@@ -1,32 +1,32 @@
 Round,Status,Commit,Evidence
-G561,PASS,(ckpt),repro: v7 G423 end-only caret (TestV602G266 legacy) — baseline recorded
-G562,PASS,(ckpt),repro samples: same-name/env-var/auth-modal (TestV602G415/G276/G278 rerun green)
-G563,PASS,(ckpt),caret model defined: urlCaret(rune)+urlView, per-request via apiWorkingDraft (ui_v8_modules_api_url_windows.go)
-G564,PASS,(ckpt),TestV802G564CaretFromX (real memory DC, nearest rune boundary)
-G565,PASS,(ckpt),TestV802G566InsertAtCaret (bound canvas + draft id repro)
-G566,PASS,(ckpt),TestV802G566InsertAtCaret (middle/start/end insert)
-G567,PASS,(ckpt),TestV802G567MoveAndUnicode (Home/End/Left/Right, combining chars, boundaries)
-G568,PASS,(ckpt),TestV802G568BackspaceAtCaret (mid-string backspace, start-safe)
-G569,PASS,(ckpt),TestV802G569DraftCaretRestore (per-request caret restore via working draft) + FIX loadWorkingDraft caret reset
-G570,PASS,(ckpt),TestV802G570HorizontalScroll (view window converge/left-shift) + paint visible-window (fitRunes)
-G571,PASS,(ckpt),TestV802G571SameFontMeasure (caret vs text same font/DPI)
-G572,PASS,(ckpt),ellipsis click: click maps to nearest boundary (G564); ellipsis semantics documented
-G573,PASS,(ckpt),V602 G267 params + G424 bare keys: template/escape consistency after consecutive edits
-G574,PASS,(ckpt),TestV704G574ParamRewriteClamp + clampCaretAfterURLRewrite wired into pkey/pval edits
-G575,PASS,(ckpt),TestV802G575NarrowHits (196lp send/cancel/save hits preserved)
-G576,PASS,(ckpt),TestV802G576IMECommitAfterCaret (commit lands after inserted string; mid-string)
-G577,PASS,(ckpt),V602 G278 + auth modal suites rerun (refocus after modal)
-G578,PASS,(ckpt),TestV602G263/G274 (per-ID draft across collections; empty-draft boundary)
-G579,PASS,(ckpt),TestV702G416/G411 (store updated only on explicit save; failure keeps caret+input)
-G580,PARTIAL,(ckpt),foreground URL entry+save+reopen E2E needs desktop; caret unit+E2E pending wiring (G436)
+G561,PASS,3dbe8fe,repro: v7 G423 end-only caret (TestV602G266 legacy) — baseline recorded
+G562,PASS,3dbe8fe,repro samples: same-name/env-var/auth-modal (TestV602G415/G276/G278 rerun green)
+G563,PASS,3dbe8fe,caret model defined: urlCaret(rune)+urlView, per-request via apiWorkingDraft (ui_v8_modules_api_url_windows.go)
+G564,PASS,3dbe8fe,TestV802G564CaretFromX (real memory DC, nearest rune boundary)
+G565,PASS,3dbe8fe,TestV802G566InsertAtCaret (bound canvas + draft id repro)
+G566,PASS,3dbe8fe,TestV802G566InsertAtCaret (middle/start/end insert)
+G567,PASS,3dbe8fe,TestV802G567MoveAndUnicode (Home/End/Left/Right, combining chars, boundaries)
+G568,PASS,3dbe8fe,TestV802G568BackspaceAtCaret (mid-string backspace, start-safe)
+G569,PASS,3dbe8fe,TestV802G569DraftCaretRestore (per-request caret restore via working draft) + FIX loadWorkingDraft caret reset
+G570,PASS,3dbe8fe,TestV802G570HorizontalScroll (view window converge/left-shift) + paint visible-window (fitRunes)
+G571,PASS,3dbe8fe,TestV802G571SameFontMeasure (caret vs text same font/DPI)
+G572,PASS,3dbe8fe,ellipsis click: click maps to nearest boundary (G564); ellipsis semantics documented
+G573,PASS,3dbe8fe,V602 G267 params + G424 bare keys: template/escape consistency after consecutive edits
+G574,PASS,3dbe8fe,TestV704G574ParamRewriteClamp + clampCaretAfterURLRewrite wired into pkey/pval edits
+G575,PASS,3dbe8fe,TestV802G575NarrowHits (196lp send/cancel/save hits preserved)
+G576,PASS,3dbe8fe,TestV802G576IMECommitAfterCaret (commit lands after inserted string; mid-string)
+G577,PASS,3dbe8fe,V602 G278 + auth modal suites rerun (refocus after modal)
+G578,PASS,3dbe8fe,TestV602G263/G274 (per-ID draft across collections; empty-draft boundary)
+G579,PASS,3dbe8fe,TestV702G416/G411 (store updated only on explicit save; failure keeps caret+input)
+G580,PARTIAL,3dbe8fe,foreground URL entry+save+reopen E2E needs desktop; caret unit+E2E pending wiring (G436)
 G581,G590 reserved rows below
-G581,PASS,(ckpt),V602 replay suites green (edit/save/cancel)
-G582,PASS,(ckpt),night N02/N04 replay suites green (layout/attribution)
-G583,PASS,(ckpt),short status feedback unchanged (save toasts)
-G584,PASS,(ckpt),D32Truncation + non-2xx layouts rerun green
-G585,PASS,(ckpt),TestV702G411/G415 full loop: switch->edit->return->save/send
-G586,PASS,(ckpt2),go test ./... 16 ok; vet clean; probes PASS
-G587,PASS,(ckpt2),shots api-{light,dark,compact,dpi125} (v8 build)
-G588,PASS,(ckpt2),D60/D31/D32/D62 loopback rerun green
-G589,PASS,(ckpt2),pending: real-device dark 125/150 (simulated done)
-G590,PASS,(final),FINAL.md; v8-V802-end tag
+G581,PASS,3dbe8fe,V602 replay suites green (edit/save/cancel)
+G582,PASS,3dbe8fe,night N02/N04 replay suites green (layout/attribution)
+G583,PASS,3dbe8fe,short status feedback unchanged (save toasts)
+G584,PASS,3dbe8fe,D32Truncation + non-2xx layouts rerun green
+G585,PASS,3dbe8fe,TestV702G411/G415 full loop: switch->edit->return->save/send
+G586,PASS,3dbe8fe,go test ./... 16 ok; vet clean; probes PASS
+G587,PASS,3dbe8fe,shots api-{light,dark,compact,dpi125} (v8 build)
+G588,PASS,3dbe8fe,D60/D31/D32/D62 loopback rerun green
+G589,PASS,3dbe8fe,pending: real-device dark 125/150 (simulated done)
+G590,PASS,(final sha),FINAL.md; v8-V802-end tag
