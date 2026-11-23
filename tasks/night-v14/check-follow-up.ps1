@@ -1,12 +1,13 @@
 param(
     [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM')][string]$Agent,
     [Parameter(Mandatory)][ValidatePattern('^[DG][1-6]$')][string]$Task,
-    [string]$WorktreesRoot
+    [string]$WorktreesRoot,
+    [ValidateSet('night-v14', 'night-v15')][string]$Queue = 'night-v14'
 )
 
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-if (!$WorktreesRoot) { $WorktreesRoot = Join-Path $project '.cache/night-v14' }
+if (!$WorktreesRoot) { $WorktreesRoot = Join-Path $project ".cache/$Queue" }
 $lane = if ($Agent -eq 'DeepSeek') {
     @{ Prefix = 'D'; Slug = 'deepseek'; Tree = 'deepseek-ui' }
 } else {
@@ -23,13 +24,14 @@ function Invoke-ProjectGit([string[]]$Arguments) {
 }
 
 $branch = Invoke-ProjectGit @('branch', '--show-current')
-if ($branch -cne "night-v14-$($lane.Slug)") { throw "Wrong branch: $branch." }
-$base = Invoke-ProjectGit @('rev-parse', '--verify', 'refs/tags/night-v14-follow-up-base^{commit}')
+if ($branch -cne "$Queue-$($lane.Slug)") { throw "Wrong branch: $branch." }
+$base = Invoke-ProjectGit @('rev-parse', '--verify', "refs/tags/$Queue-follow-up-base^{commit}")
 Invoke-ProjectGit @('merge-base', '--is-ancestor', $base, 'HEAD')
 
-$ownershipPath = Join-Path $project 'tasks/long-run-v14/ownership.json'
+$ownershipRules = if ($Queue -eq 'night-v14') { 'tasks/long-run-v14/ownership.json' } else { 'tasks/night-v15/ownership.json' }
+$ownershipPath = Join-Path $project $ownershipRules
 $source = (Get-Content -LiteralPath $ownershipPath -Raw | ConvertFrom-Json -AsHashtable)[$Agent]
-$report = "reports/$($lane.Slug)/night-v14"
+$report = "reports/$($lane.Slug)/$Queue"
 foreach ($path in (Invoke-ProjectGit @('-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', "$base..HEAD"))) {
     if ($path -cnotmatch $source -and !$path.StartsWith("$report/", [StringComparison]::Ordinal)) {
         throw "Path outside ownership: $path."

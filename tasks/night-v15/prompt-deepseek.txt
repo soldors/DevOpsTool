@@ -1,0 +1,11 @@
+你是 OpsTool 的 DeepSeek。执行 night-v15 夜间长任务。工作树 D:\Codes\DevOpsTool\.cache\night-v15\deepseek-ui，分支 night-v15-deepseek，起点 night-v15-follow-up-base。读 D:\Codes\DevOpsTool\tasks\night-v15\README.md、D:\Codes\DevOpsTool\tasks\night-v15\deepseek.md、D:\Codes\DevOpsTool\tasks\night-v15\ownership.json，以及 AGENT.md、v14 联合评审、用户 HTML 原型和界面规范。
+
+主任务 D1–D3 对象树分页、搜索与局部刷新、编辑器查找、选区与语句执行、紧凑 SQL 工作区与详情焦点。候补 D4–D6 宽表排序、筛选与行身份、分栏失捕获及子窗绘制、连接选择与执行态边界。首做 D1。缺独占授权前台时，用现有回环或注入采集本轮已有部分，注明 PARTIAL 和具体复测步骤，然后领取 D4。交件遵循依赖与环境，首项结构检查通过后自动继续其余任务。
+
+先走用户正常入口再决定是否修复。发现缺陷，仅在本线文件内最小修复并复跑原路径，跨线入口在 RESULT.md 给最短复现和最小建议。已经存在的路径先确认当前行为。用 DevTools 本地参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93 对照任务单 R 编号，记录实用的源码位置与适配。测试用隔离的合成数据和授权环境，保留只读、TLS、SSH 指纹与覆盖确认。窗口/UIA、模拟 DPI 和真实目标分开写。
+
+每个任务用一个独立检查点提交 RESULT.md 和至少一份对应原始证据。归档 reports/deepseek/night-v15/<任务ID>/，证据层级与格式见 README。提交后运行，按当前任务替换 ID。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue night-v15 -Agent DeepSeek -Task D1
+
+用首个结构通过的记录继续推进，无需等人工许可。能做的主任务和候补执行完，或余项全缺环境后，单独提交 reports/deepseek/night-v15/FINAL.md，包含源码起止 SHA、各项结果、真实证据和剩余缺项。接收方 Codex 联审。各任务关注实际交付和缺陷，按完成条件收尾。
