@@ -1,0 +1,6 @@
+V907 D896-D900 version/sensitive:
+D896 x64/x86 编译+可达客户端: 双架构 build exit0 (见组内); 客户端 PARTIAL.
+D897 Win7 候选默认路径/缺API fallback: Win7 环境缺 -> PARTIAL; probe 失败回退 GDI.
+D898 暴露内容不含凭据/请求正文/终端正文: sanitizeA11yName + 模型仅外壳.
+D899 实际控件 vs 本地样本最小暴露: enumerateA11y 仅导航/执行/停止/生产只读文字.
+D900 目标 Win7/10/11 与读屏实测分列: 见 FINAL.
