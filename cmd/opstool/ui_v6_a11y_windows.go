@@ -28,14 +28,14 @@ const (
 
 // a11yElement 是可访问元素。
 type a11yElement struct {
-	Name       string   `json:"name"`
-	Role       a11yRole `json:"role"`
-	Enabled    bool     `json:"enabled"`
-	Selected   bool     `json:"selected,omitempty"`
-	Focused    bool     `json:"focused,omitempty"`
-	Value      string   `json:"value,omitempty"` // 仅非敏感文本
+	Name     string        `json:"name"`
+	Role     a11yRole      `json:"role"`
+	Enabled  bool          `json:"enabled"`
+	Selected bool          `json:"selected,omitempty"`
+	Focused  bool          `json:"focused,omitempty"`
+	Value    string        `json:"value,omitempty"` // 仅非敏感文本
 	X, Y, W, H int32
-	Children   []a11yElement `json:"children,omitempty"`
+	Children []a11yElement `json:"children,omitempty"`
 }
 
 // accessibleTree 是当前 UI 的语义树（根为窗口分组）。
