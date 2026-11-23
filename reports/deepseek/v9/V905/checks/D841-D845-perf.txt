@@ -1,0 +1,6 @@
+V905 D841-D845 stress/perf:
+D841 10k 常见过滤延时: visibleRowOrder O(n) 单次; filter 即时; 无异常.
+D842 高频排序重复计算列宽: resultColumnWidths 每次绘制算, 但仅当前页; 无缓存失效问题(可优化点记录).
+D843 导出进度合并通知/空重绘: paintprobe blank-cursor-moves=200 delta=0.
+D844 打开详情滚动帧/句柄: paintprobe gdi-handles 104->103 (no leak).
+D845 可复跑数据种子/指标: -bigresult 10k; probe 日志.
