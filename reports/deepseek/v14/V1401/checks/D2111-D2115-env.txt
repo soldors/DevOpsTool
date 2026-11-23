@@ -1,0 +1,6 @@
+OS: Microsoft Windows NT 10.0.26300.0
+Build: 26300
+Go(std): go version go1.26.1 windows/amd64
+Go(win7): go version go1.26.1 windows/amd64
+User: admin
+Screen: 1707x1067
