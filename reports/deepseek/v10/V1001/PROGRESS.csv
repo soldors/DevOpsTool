@@ -47,5 +47,5 @@
 "D1006","PASS","925ab8e6bf609c3cd96ec916b9d5098d1caaee75","SOURCE|checks/D1006-D1010.md|D1006 no source change; unmodified retest = Win7/RDP/real-DPI"
 "D1007","PASS","925ab8e6bf609c3cd96ec916b9d5098d1caaee75","INJECT|checks/D1007-gdi-smoke.log|D1007 GDI+D2D smoke PASS; paintprobe PASS"
 "D1008","PASS","925ab8e6bf609c3cd96ec916b9d5098d1caaee75","INJECT|checks/D1008-keyboardprobe.log|D1008 six-module keyboardprobe PASS; DPI sim"
-"D1009","PASS","925ab8e6bf609c3cd96ec916b9d5098d1caaee75","DOC|checks/D1006-D1010.md|D1009 target retest steps vs simulated grouped (FINAL)"
+"D1009","PASS","925ab8e6bf609c3cd96ec916b9d5098d1caaee75","SOURCE|checks/D1006-D1010.md|D1009 target retest steps vs simulated grouped (FINAL)"
 "D1010","PASS","925ab8e6bf609c3cd96ec916b9d5098d1caaee75","SOURCE|checks/D1006-D1010.md|D1010 seal packet argument/diff/evidence (10 SHAs)"
