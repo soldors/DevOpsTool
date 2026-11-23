@@ -28,4 +28,4 @@ G406,PASS,54de045,go test ./... 16 ok; smoke/paintprobe/keyboardprobe (light+dar
 G407,PASS,54de045,CGO=0 x64/x86 OK (dist); Win7 SP1 real-device boundary recorded
 G408,PASS,54de045,checks/G381-alignment.md (G408 150-round ledger verified vs tags)
 G409,PASS,54de045,merge checklist in INTEGRATION + manual tests listed
-G410,PASS,(final sha),FINAL.md; v6-V610-end tag
+G410,PASS,3cc24b0,FINAL.md; v6-V610-end tag
