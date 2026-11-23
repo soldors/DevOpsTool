@@ -205,7 +205,7 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				if ci == a.activeColl && ri == a.activeReq {
 					return
 				}
-				a.rememberAPIDraft()
+				a.stashWorkingDraft()
 				a.activeColl = ci
 				a.activeReq = ri
 				spec := a.collections[ci].reqs[ri]
@@ -214,12 +214,13 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				a.body = spec.body
 				a.headers = append([]apiHeader(nil), spec.headers...)
 				a.authStyle, a.credRef = spec.auth, spec.credRef
-				a.editField = ""
+				a.loadWorkingDraft(reqID)
 				a.requestRowFirst = [2]int{}
 				a.respTab = 0
 				a.viewID++
 				a.response, a.sent = nil, false
 				a.respScroll = 0
+				a.purgeDrafts()
 				d.invalidate()
 				return
 			}
@@ -227,23 +228,11 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 	}
 }
 
+// rememberAPIDraft 兼容入口：V702 起语义为「保存工作稿」——编辑写入
+// draftsByID[请求ID]（或未挂靠 orphanDraft），不再直接改写已保存请求。
+// 显式保存（saveAPIRequest）成功才落盘。
 func (a *apiState) rememberAPIDraft() {
-	if spec := a.activeRequestSpec(); spec != nil {
-		spec.method, spec.url, spec.body = a.method, a.url, a.body
-		spec.headers = append([]apiHeader(nil), a.headers...)
-		spec.auth, spec.credRef = a.authStyle, a.credRef
-		return
-	}
-	// V602/G263：无选中请求时把编辑存入未挂靠草稿，切换请求不再静默丢弃；
-	// 新建请求（addAPIRequest）时会应用该草稿。
-	if a.method != "" || a.url != "" || a.body != "" || len(a.headers) > 0 {
-		if a.orphanDraft == nil {
-			a.orphanDraft = &apiRequestSpec{}
-		}
-		a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body = a.method, a.url, a.body
-		a.orphanDraft.headers = append([]apiHeader(nil), a.headers...)
-		a.orphanDraft.auth, a.orphanDraft.credRef = a.authStyle, a.credRef
-	}
+	a.stashWorkingDraft()
 }
 
 func (d *nativeWindow) addAPICollection() {
@@ -271,6 +260,8 @@ func (d *nativeWindow) addAPIRequest() {
 		d.setToast("请先新建或选择集合")
 		return
 	}
+	// V702/G419：先把当前编辑归档（无选中请求 → orphan），随后继承一次。
+	a.stashWorkingDraft()
 	coll := &a.collections[a.activeColl]
 	req := apiRequestSpec{id: core.NewID("apireq"), name: fmt.Sprintf("请求 %d", len(coll.reqs)+1), method: "GET", auth: "none"}
 	// V602/G263：新建请求继承未挂靠草稿（此前被静默丢弃的编辑）。
@@ -282,6 +273,9 @@ func (d *nativeWindow) addAPIRequest() {
 	}
 	coll.reqs = append(coll.reqs, req)
 	d.selectAPIRequest(coll.id, req.id)
+	// V702/G419：继承后 select 的 stash 会以相同内容重建孤儿快照——
+	// 新请求已承载该内容，孤儿必须清除（只继承一次）。
+	a.orphanDraft = nil
 	a.editField = "url"
 }
 
@@ -314,7 +308,14 @@ func (d *nativeWindow) saveAPIRequest() {
 	} else {
 		d.setToast("已保存到本次演示会话")
 	}
-	a.rememberAPIDraft()
+	// V702/G416：显式保存成功——当前编辑落为已保存内容并清除工作稿；
+	// 失败（上方校验/store 错误）时工作稿保留，可重试。
+	spec.method, spec.url, spec.body = a.method, a.url, a.body
+	spec.headers = append([]apiHeader(nil), a.headers...)
+	spec.auth, spec.credRef = a.authStyle, a.credRef
+	if a.draftsByID != nil {
+		delete(a.draftsByID, spec.id)
+	}
 }
 
 // cancelAPI 取消进行中的请求（按本地 sendID 映射）。

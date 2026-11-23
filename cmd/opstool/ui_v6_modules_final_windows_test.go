@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 )
 
 // TestV610G384ModuleScaleThemeState：切模块/缩放/主题不破坏各模块状态。
