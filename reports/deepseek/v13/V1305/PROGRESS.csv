@@ -19,3 +19,8 @@
 "D1828","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","LOCAL|checks/D1851-D1855.md|D1853 modal blocked action unavailable"
 "D1829","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","LOCAL|checks/D1851-D1855.md|D1854 default rerun standard controls"
 "D1830","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","SOURCE|checks/D1851-D1855.md|D1855 enable experiment release impact"
+"D1831","PASS","9baf0d998035127eaebebcb634b892b25b646926","LOCAL|checks/D1856-D1860.md|D1856 controlled enable/back demo"
+"D1832","PASS","9baf0d998035127eaebebcb634b892b25b646926","LOCAL|checks/D1856-D1860.md|D1857 UIA cmd/action/readscreen result"
+"D1833","PASS","9baf0d998035127eaebebcb634b892b25b646926","INJECT|checks/D1858-keyboardprobe.log|D1858 x64/x86+keyboard probe"
+"D1834","PASS","9baf0d998035127eaebebcb634b892b25b646926","SOURCE|checks/D1856-D1860.md|D1859 real machine/feature boundary"
+"D1835","PASS","9baf0d998035127eaebebcb634b892b25b646926","SOURCE|checks/D1856-D1860.md|D1860 Codex decision seal"
