@@ -1,0 +1,8 @@
+=== RUN   TestCSVEscaping
+--- PASS: TestCSVEscaping (0.00s)
+=== RUN   TestV803CSVWriteBOMQuoteFormula
+--- PASS: TestV803CSVWriteBOMQuoteFormula (0.01s)
+=== RUN   TestV803CSVCancelPreservesOldFile
+--- PASS: TestV803CSVCancelPreservesOldFile (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.053s
