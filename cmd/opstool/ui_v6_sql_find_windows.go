@@ -60,6 +60,14 @@ func (d *nativeWindow) sqlFindText() string {
 // sqlFindOpen 打开查找并立即对当前查询执行一次匹配。
 func (d *nativeWindow) sqlFindOpen() {
 	d.connPicker = connPickerState{}
+	// V705：记录打开前的用户显式选区，关闭时恢复（避免用查找高亮替换用户选择）。
+	d.findHadUserSel = false
+	if pane, ok := d.panes[d.sessionID()]; ok {
+		if st, en := pane.Selection(); en > st {
+			d.findSavedSel = [2]int{st, en}
+			d.findHadUserSel = true
+		}
+	}
 	d.find.open = true
 	d.sqlFindRefresh()
 	d.focusAfterPaint = act("sql-find-input", "", 0)
@@ -77,6 +85,13 @@ func (d *nativeWindow) sqlFindClose() {
 	d.find.open = false
 	d.find.current = -1
 	d.focusAfterPaint = action{}
+	// V705：关闭时若打开前有用户显式选区，恢复该选区（否则把光标留在当前处）。
+	if sel, ok := selectionAfterFindClose(d.findHadUserSel, d.findSavedSel); ok {
+		if pane, pok := d.panes[d.sessionID()]; pok {
+			pane.SetSelection(sel[0], sel[1])
+		}
+	}
+	d.findHadUserSel = false
 	d.relayout()
 	d.restoreEditorFocusIfSQL()
 	d.invalidate()
