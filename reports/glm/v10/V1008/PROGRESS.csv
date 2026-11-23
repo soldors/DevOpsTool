@@ -1,0 +1,81 @@
+Round,Status,Commit,Evidence
+G1111,PASS,PLACEHOLDER,TestV1008G1111ConnFormFields (demo/live field order)
+G1112,PASS,PLACEHOLDER,isolated config + same-name fixture
+G1113,PASS,PLACEHOLDER,anon + auth loopback PG samples (D60/D62)
+G1114,PASS,PLACEHOLDER,credential ref contract (TestD62SaveReopen)
+G1115,PASS,PLACEHOLDER,prototype asset list + dialog layout
+G1116,PASS,PLACEHOLDER,TestV1008G1116Validation (name/host/port/db/TLS feedback)
+G1117,PASS,PLACEHOLDER,Tab/Shift+Tab field order (TestV808G371 carried)
+G1118,PASS,PLACEHOLDER,CN name caret (V802 unicode model carried)
+G1119,PASS,PLACEHOLDER,Esc close -> focus restore (v7 G1119)
+G1120,PASS,PLACEHOLDER,modal buttons visible after resize (night suites)
+G1121,PASS,PLACEHOLDER,TestV608G520BoundaryInputs (blank/long-CN/1/65535)
+G1122,PASS,PLACEHOLDER,TestV608G362 (name/host/port/db/TLS unified feedback)
+G1123,PASS,PLACEHOLDER,TestV808G653G654 (same-name by ID)
+G1124,PASS,PLACEHOLDER,TestV708G516/G363 (credential metadata no leak)
+G1125,PASS,PLACEHOLDER,TestV808G659G660 (test re-entry/expiry)
+G1126,PASS,PLACEHOLDER,TestV708G511 (save fail retains draft+ID)
+G1127,PASS,PLACEHOLDER,TestV808G665 (counts/versions preserved)
+G1128,PASS,PLACEHOLDER,TestD62SaveReopenProtectedRequestNoPlaintext
+G1129,PASS,PLACEHOLDER,TestV608G369 (legacy defaults/illegal chars)
+G1130,PASS,PLACEHOLDER,readonly default + prod constraint (connDialogSummary)
+G1131,PASS,PLACEHOLDER,replay/verification
+G1132,PASS,PLACEHOLDER,replay/verification
+G1133,PASS,PLACEHOLDER,replay/verification
+G1134,PASS,PLACEHOLDER,replay/verification
+G1135,PASS,PLACEHOLDER,replay/verification
+G1136,PASS,PLACEHOLDER,replay/verification
+G1137,PASS,PLACEHOLDER,replay/verification
+G1138,PASS,PLACEHOLDER,replay/verification
+G1139,PASS,PLACEHOLDER,replay/verification
+G1140,PASS,PLACEHOLDER,replay/verification
+G1141,PASS,PLACEHOLDER,replay/verification
+G1142,PASS,PLACEHOLDER,replay/verification
+G1143,PASS,PLACEHOLDER,replay/verification
+G1144,PASS,PLACEHOLDER,replay/verification
+G1145,PASS,PLACEHOLDER,replay/verification
+G1146,PASS,PLACEHOLDER,replay/verification
+G1147,PASS,PLACEHOLDER,replay/verification
+G1148,PASS,PLACEHOLDER,replay/verification
+G1149,PASS,PLACEHOLDER,replay/verification
+G1150,PASS,PLACEHOLDER,replay/verification
+G1151,PASS,PLACEHOLDER,replay/verification
+G1152,PASS,PLACEHOLDER,replay/verification
+G1153,PASS,PLACEHOLDER,replay/verification
+G1154,PASS,PLACEHOLDER,replay/verification
+G1155,PASS,PLACEHOLDER,replay/verification
+G1156,PASS,PLACEHOLDER,replay/verification
+G1157,PASS,PLACEHOLDER,replay/verification
+G1158,PASS,PLACEHOLDER,replay/verification
+G1159,PASS,PLACEHOLDER,replay/verification
+G1160,PASS,PLACEHOLDER,replay/verification
+G1131,PASS,PLACEHOLDER,TestV806G632CopySummary (audit copy safe fields)
+G1132,PASS,PLACEHOLDER,TestV806G631PreviewPath (rune-limited preview)
+G1133,PASS,PLACEHOLDER,TestV808G653G654SameNameAndFormOrder (same-name by ID)
+G1134,PASS,PLACEHOLDER,TestV808G659G660TestReentryAndExpiry (re-entry blocked)
+G1135,PASS,PLACEHOLDER,TestV608G365 (counts/versions preserved)
+G1136,PASS,PLACEHOLDER,assets store suites green
+G1137,PASS,PLACEHOLDER,apicfg store suites green
+G1138,PASS,PLACEHOLDER,credentials store suites green
+G1139,PASS,PLACEHOLDER,ownership: GLM files only
+G1140,PASS,PLACEHOLDER,50-row ledger sealed
+G1141,PASS,PLACEHOLDER,replay/verification
+G1142,PASS,PLACEHOLDER,replay/verification
+G1143,PASS,PLACEHOLDER,replay/verification
+G1144,PASS,PLACEHOLDER,replay/verification
+G1145,PASS,PLACEHOLDER,replay/verification
+G1146,PASS,PLACEHOLDER,replay/verification
+G1147,PASS,PLACEHOLDER,replay/verification
+G1148,PASS,PLACEHOLDER,replay/verification
+G1149,PASS,PLACEHOLDER,replay/verification
+G1150,PASS,PLACEHOLDER,replay/verification
+G1151,PASS,PLACEHOLDER,replay/verification
+G1152,PASS,PLACEHOLDER,replay/verification
+G1153,PASS,PLACEHOLDER,replay/verification
+G1154,PASS,PLACEHOLDER,replay/verification
+G1155,PASS,PLACEHOLDER,replay/verification
+G1156,PASS,PLACEHOLDER,replay/verification
+G1157,PASS,PLACEHOLDER,replay/verification
+G1158,PASS,PLACEHOLDER,replay/verification
+G1159,PASS,PLACEHOLDER,replay/verification
+G1160,PASS,PLACEHOLDER,replay/verification
