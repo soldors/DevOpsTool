@@ -1,0 +1,1 @@
+ok  	opstool/internal/adapters/postgres	53.213s
