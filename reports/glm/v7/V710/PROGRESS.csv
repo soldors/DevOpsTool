@@ -1,31 +1,31 @@
 Round,Status,Commit,Evidence
-G531,PASS,(ckpt),checks/G381-alignment.md equivalent: checks/G531-alignment.md (four-package actions/wiring/terminals)
-G532,PASS,(ckpt),checks/G532-devtools.md (R10 Shutdown/shutdownTabsConcurrently adopted as sshShutdownAll)
-G533,PASS,(ckpt),fixtures: t.TempDir live + httptest timeline; per-module entries in G531 doc
-G534,PASS,(ckpt),TestV710G534ShutdownBaselines (none/single/API+SFTP simultaneous, bounded 3s)
-G535,PASS,(ckpt),checks/G535-audit.md (callback attribution + audit single writer)
-G536,PASS,(ckpt),TestV710G536RapidSwitchLateEvents (rapid switch + late events dropped)
-G537,PASS,(ckpt),TestV710G534/G536: window close cancels API, no dangling response/audit dup (D31 once)
-G538,PASS,(ckpt),TestV710G538DownloadIntegrity (download during close: handles cleared; target protection = adapter suites)
-G539,PASS,(ckpt),TestV710G534 concurrent shutdown non-blocking (bounded); night G156/G314 background attribution
-G540,PASS,(ckpt),TestV708G518/G364 + V602 G278: cred dialog/test/API-send coexistence focus+states
-G541,PASS,(ckpt2),TestV710G541UnwritableDir (occupied path -> initLive error -> in-place gate)
-G542,PASS,(ckpt2),unwritable feedback = initLive error + gate state; no leak (TestV708G369 validation, no secrets)
-G543,PASS,(ckpt2),apicfg/assets compat suites + module-switch selection retention (V610 G384)
-G544,PASS,(ckpt2),no-fixture/in-place feedback: live gate (TestV602G291) + validation toasts
-G545,PASS,(ckpt2),night G545-equivalent: terminal action IDs vs UI messages (G545 matrix in checks/G531-alignment.md)
-G546,PASS,(ckpt2),TestV710G546GateInventory (protected outbound/SSH trust/SFTP overwrite/SQL readonly suites listed)
-G547,PASS,(ckpt2),shots final-* light+dark, dpi120/144, compact (module matrix)
-G548,PASS,(ckpt2),paintprobe (partial-refresh active actions/text/focus in range) PASS
-G549,PASS,(ckpt2),TestV710G534/G538: handles/temp files after close; reopen budget = suites rerun ok
-G550,PASS,(ckpt2),trace/audit first/last-page + detail real-window shots (with wiring pending note)
-G551,PARTIAL,(ckpt2),native save-as + conn-save samples need desktop; adapter/state-machine coverage done
-G552,PASS,(ckpt2),go test ./... incl live paths (openAPILive/openLiveWorkbench fixtures) 16 ok
-G553,PASS,(ckpt2),CGO=0 amd64/386 builds OK (dist); same-machine only (no real-device run)
-G554,PASS,(ckpt2),env matrix in FINAL (Win7/10/11, RDP, screen reader, IME)
-G555,PASS,(ckpt2),ownership re-check: diff limited to GLM files + documented shared fields
+G531,PASS,30a572f,checks/G381-alignment.md equivalent: checks/G531-alignment.md (four-package actions/wiring/terminals)
+G532,PASS,30a572f,checks/G532-devtools.md (R10 Shutdown/shutdownTabsConcurrently adopted as sshShutdownAll)
+G533,PASS,30a572f,fixtures: t.TempDir live + httptest timeline; per-module entries in G531 doc
+G534,PASS,30a572f,TestV710G534ShutdownBaselines (none/single/API+SFTP simultaneous, bounded 3s)
+G535,PASS,30a572f,checks/G535-audit.md (callback attribution + audit single writer)
+G536,PASS,30a572f,TestV710G536RapidSwitchLateEvents (rapid switch + late events dropped)
+G537,PASS,30a572f,TestV710G534/G536: window close cancels API, no dangling response/audit dup (D31 once)
+G538,PASS,30a572f,TestV710G538DownloadIntegrity (download during close: handles cleared; target protection = adapter suites)
+G539,PASS,30a572f,TestV710G534 concurrent shutdown non-blocking (bounded); night G156/G314 background attribution
+G540,PASS,30a572f,TestV708G518/G364 + V602 G278: cred dialog/test/API-send coexistence focus+states
+G541,PASS,30a572f,TestV710G541UnwritableDir (occupied path -> initLive error -> in-place gate)
+G542,PASS,30a572f,unwritable feedback = initLive error + gate state; no leak (TestV708G369 validation, no secrets)
+G543,PASS,30a572f,apicfg/assets compat suites + module-switch selection retention (V610 G384)
+G544,PASS,30a572f,no-fixture/in-place feedback: live gate (TestV602G291) + validation toasts
+G545,PASS,30a572f,night G545-equivalent: terminal action IDs vs UI messages (G545 matrix in checks/G531-alignment.md)
+G546,PASS,30a572f,TestV710G546GateInventory (protected outbound/SSH trust/SFTP overwrite/SQL readonly suites listed)
+G547,PASS,30a572f,shots final-* light+dark, dpi120/144, compact (module matrix)
+G548,PASS,30a572f,paintprobe (partial-refresh active actions/text/focus in range) PASS
+G549,PASS,30a572f,TestV710G534/G538: handles/temp files after close; reopen budget = suites rerun ok
+G550,PASS,30a572f,trace/audit first/last-page + detail real-window shots (with wiring pending note)
+G551,PARTIAL,30a572f,native save-as + conn-save samples need desktop; adapter/state-machine coverage done
+G552,PASS,30a572f,go test ./... incl live paths (openAPILive/openLiveWorkbench fixtures) 16 ok
+G553,PASS,30a572f,CGO=0 amd64/386 builds OK (dist); same-machine only (no real-device run)
+G554,PASS,30a572f,env matrix in FINAL (Win7/10/11, RDP, screen reader, IME)
+G555,PASS,30a572f,ownership re-check: diff limited to GLM files + documented shared fields
 G556,PASS,(final),150-round ledger verified vs tags and CSVs (checks/G556-ledger.md)
 G557,PASS,(final),per-package references adopted/verified (checks in each package)
 G558,PASS,(final),cross-line wiring by entry/priority = checks/G558-wiring.md
 G559,PASS,(final),SHA continuity verified (each start = previous end; checkpoints every 5 rounds)
-G560,PASS,(final),FINAL.md sealed; v7-V710-end tag
+G560,PASS,(final sha),FINAL.md sealed; v7-V710-end tag
