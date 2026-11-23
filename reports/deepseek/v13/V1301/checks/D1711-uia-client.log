@@ -1,0 +1,12 @@
+UIA_CLIENT PASS x64/default
+UIA x64 controls=9, root=OpsTool 工作台, run=42,854076,4,7, bounds=1898,342,114,42
+UIA_CLIENT PASS x64/invoke
+UIA x64 canceled in 45 ms
+UIA_CLIENT PASS x64/cancel
+UIA_CLIENT PASS x86/default
+Exception: D:\Codes\DevOpsTool\.cache\long-run-v13\deepseek-ui\tasks\long-run-v11\check-uia-fragments.ps1:124
+Line |
+ 124 |  … -or $process.ExitCode -ne 0) { throw "Close failed for $arch/$mode" }
+     |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Close failed for x86/default
+
