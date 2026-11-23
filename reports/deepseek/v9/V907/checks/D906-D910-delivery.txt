@@ -1,0 +1,6 @@
+V907 D906-D910 delivery:
+D906 真实客户端证据/语义模型测试: 语义模型 enumerateA11y + TestV907*; 真实客户端 PARTIAL.
+D907 条件满足后升级兼容证据: 有 Inspect/读屏/Win7 时按 FINAL 步骤.
+D908 源码边界/待 Codex 接线: ui_v9_a11y_windows.go(本线) + WM_GETOBJECT(Codex).
+D909 50 行/十组 SHA: 见 CSV.
+D910 封存报告/离线复测/结束引用: v9-V907-end.

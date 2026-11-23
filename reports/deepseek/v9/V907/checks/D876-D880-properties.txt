@@ -1,0 +1,6 @@
+V907 D876-D880 properties/coords:
+D876 client rect->屏幕坐标 Bounds: a11yScreenBounds; TestV907ScreenBounds.
+D877 角色/名称/状态/可见性: a11yNode Role/Name/Enabled/Selected/Focused.
+D878 隐藏区域移除焦点/不可选: a11yVisibleTree 剔除零矩形; TestV907VisibleTreeRemovesZeroRect.
+D879 模拟高DPI/窗口移动矩形: a11yScaleRect; TestV907ScaleRect.
+D880 浅深主题切换冻结节点引用: 值类型即时构建, 主题切换不影响已枚举引用(重新枚举).

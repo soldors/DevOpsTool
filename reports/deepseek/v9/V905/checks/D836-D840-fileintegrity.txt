@@ -1,0 +1,6 @@
+V905 D836-D840 file integrity (export pkg offline verified):
+D836 临时目录 BOM/CSV引号/换行/安全转义: TestCSVEncodingAndBOM + TestV803CSVWriteBOMQuoteFormula.
+D837 取消/失败清理暂存: TestCancelCleansTempAndNoTarget (export_test) + TestV803CSVCancelPreservesOldFile.
+D838 拒绝覆盖预留原字节: TestWriteCSVPreservesDestinationOnCancel.
+D839 允许覆盖同快照校验落盘: writeCSV 原子 rename; 同 snap.
+D840 写权限恢复重导出对账: 逻辑对账; 真实权限待桌面.

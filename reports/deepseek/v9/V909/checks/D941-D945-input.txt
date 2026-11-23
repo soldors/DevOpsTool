@@ -1,0 +1,6 @@
+V909 D941-D945 input/experiment (real IME/read-screen/UIA-client blocked -> PARTIAL):
+D941 前台中文 IME/Ctrl+F: 桌面锁屏无前台 IME -> PARTIAL(逻辑 TestV901*/TestD52*).
+D942 剪贴板/原生对话框焦点恢复: 锁屏无前台 -> PARTIAL.
+D943 实际 UIA 客户端复验覆盖: 锁屏无 Inspect -> PARTIAL; 语义模型 enumerateA11y + TestV907*.
+D944 默认 UIA 关闭标准 GDI: uiaExperimental=false -> GDI; -smoke PASS.
+D945 真实无障碍/语义树/探针分列: 语义树=enumerateA11y; 探针=-uia-probe/keyboardprobe; 真实=PARTIAL.

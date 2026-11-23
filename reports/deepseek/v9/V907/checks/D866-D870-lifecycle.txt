@@ -1,0 +1,6 @@
+V907 D866-D870 interface/lifecycle:
+D866 本地平台契约/COM引用计数: provider IRawElementProviderSimple 生命周期交 Codex; 模型值类型即时构建无 RC。
+D867 WM_GETOBJECT->根初始化路径: 见 D901 最小补丁(case wmGetObject -> UiaReturnRawElementProvider)。
+D868 x86/x64 调用/指针宽度: 见 V909 双架构构建; provider stub 用 syscall 支持双架构。
+D869 COM apartment/UI线程: 导航 Invoke -> postToUI/UI线程; provider 仅数据源。
+D870 最小实验窗口/退出回收夹具: -uia-probe + enumerateA11y dump; 退出 FreeLibrary(probe)。

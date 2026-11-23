@@ -1,0 +1,6 @@
+V905 D831-D835 progress/cancel (UI state machine + export pkg):
+D831 后台导出服务状态/字节/事件: export.Progress{RowsWritten}; d.liveExport id 归属.
+D832 可用/未知/停止中轻量反馈: exportProgressLabel (百分比/导出中…/正在取消…); TestV905ProgressLabel.
+D833 取消只作用本次: exportCanIgnoreCancel + runID 匹配; TestV905CancelScopeAndReclick.
+D834 未完成重复点击不重启SQL: exportReclickAction Running->cancelCurrent; 仅终态才 startNew.
+D835 共享取消/终态回投最小接线: 见 INTEGRATION(ops.exporCSV liveExport Cancel + events).

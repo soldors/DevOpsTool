@@ -1,0 +1,6 @@
+V903 D801-D805 wiring/regression:
+D801 共享执行/关标签改动点: closeSession/removeQuerySession/activateSession 在 Codex; 本线提纯判定.
+D802 DevTools 冻结任务/回调归属(R05): runID + closeAfterRun 归属.
+D803 共享确认入口最小补丁+测试: decideCloseRunning 接入 closeSession 分支可复用; TestV903DecideCloseRunning.
+D804 未改对象搜索/宽表导出/全局顶栏: TestV601*/TestV803*/v8 geometry 未动.
+D805 回环协议/GDI/重绘探针: GDI PASS, paintprobe PASS.

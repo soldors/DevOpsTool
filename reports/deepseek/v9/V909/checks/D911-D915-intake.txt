@@ -1,0 +1,6 @@
+V909 D911-D915 intake scope (separate checkpoint):
+D911 前四包当前源码/共享接线状态: V901/V903/V905/V907 交付; 共享 interaction/ops 归 Codex.
+D912 上轮候选 vs 本轮回归差异: v8 收件 d5a6f6c -> v9 仅加 ui_v9_* 纯逻辑/测试; 无共享语义改动.
+D913 标准/紧凑/浅深/DPI 测试表: 1440x900/1000x720/760 逻辑; 浅深; 96/120/144 模拟.
+D914 真实设备/环境/可用回环: 本机 Win11 内核; PG 5432 监听在但 embedded live 需 OPSTOOL_PG_LIVE; 无 Win7/读屏/IME 前台.
+D915 Windows 矩形/用户截图对应: 锚点 top46/session40/toolstrip32/shared48/sidebar268·208/status28/row34/detail320.

@@ -1,0 +1,6 @@
+V907 D881-D885 navigation/action:
+D881 parent/children/顺序真实响应: a11yParent/a11yChildAt; TestV907Parent/Children.
+D882 导航动作排入UI线程队列: a11yInvokeAction->module/run/stop via postToUI(Codex).
+D883 拒绝失效控件/禁用/重复触发: invoke 校验 Enabled/target; 见 a11yInvokeAllowed(v7)+UI线程.
+D884 SQL运行/停止只验证状态展示: enumerate Enabled 随运行态(v8 TestV807EnabledFocusedAligned).
+D885 工作区焦点变化/客户端焦点查询一致: Focused 字段对齐 (模型不含焦点引擎, 交 Codex).

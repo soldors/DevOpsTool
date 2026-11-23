@@ -1,0 +1,6 @@
+V905 D856-D860 delivery:
+D856 真实导出功能/证据级别: export pkg byte-level tests + UI state machine; live/dialog PARTIAL.
+D857 临时目录/会话/已生成文件清点: t.TempDir 用后清理(TestV803*); 无残留.
+D858 50 轮/十组 SHA 无缺项: 10 组见 CSV.
+D859 封存包报告/变更范围: FINAL/INTEGRATION.
+D860 签入起止引用进入下一包: v9-V905-end.

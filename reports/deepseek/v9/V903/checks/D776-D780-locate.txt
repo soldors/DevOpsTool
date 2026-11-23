@@ -1,0 +1,6 @@
+V903 D776-D780 statement locate:
+D776 多语句/注释/字符串/Unicode 偏移: sqltext.Locate + SplitAll; runCurrent 用 pane.Selection.
+D777 显式选区 vs 光标整句对照: start<end 用选区, 否则 Locate.
+D778 查找高亮不当用户选择: runCurrent clearFindSelection 先清; runIgnoresFindHighlightInExec.
+D779 Scintilla 子窗 F5/Ctrl+Enter: editor windowProc RunQuery; runCurrent.
+D780 合成错误语句恢复焦点/提示: runEmpty/runFail status + setToast.

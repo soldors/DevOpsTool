@@ -1,0 +1,13 @@
+V907 D901-D905 wiring handoff:
+D901 WM_GETOBJECT+独立实验开关最小补丁:
+  native_windows.go 窗口过程:
+    case wmGetObject:
+        if d.a11yProviderEnabled() && probeUIAutomationCore() {
+            return uiaReturnRawElementProvider(hwnd, wParam, lParam, providerFromEnum(d.enumerateA11y()))
+        }
+        // 默认 DefWindowProc（GDI）
+  开关: -uia 或设置项, 默认关.
+D902 本地实验跑通 vs 出厂默认分开: -uia-probe(本机 true) 为本地; 出厂默认 GDI(uiaExperimental=false).
+D903 阻塞客户端能力/功能限制: 真实 Inspect/读屏需前台; Win7 需实机.
+D904 窗口键盘/重绘/无UIA启动: GDI PASS; keyboardprobe PASS; paintprobe handles 104->103.
+D905 工作区 legacy DLL 依赖/资源打包: UIAutomationCore 系统 DLL; 无自打包依赖.

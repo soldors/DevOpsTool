@@ -1,0 +1,6 @@
+V905 D811-D815 wide-table baseline (screenshots locked -> PARTIAL where visual; export pkg tests offline):
+D811 10k 行/NULL/空串/宽列: -bigresult 生成; TestV803*/export_test 覆盖 NULL/宽列.
+D812 首末页/排序筛选/原值复制: TestV4ResultPagination/TestV703Selection*/TestFollowupCopy*.
+D813 v8 导出快照另存前创建: buildExportSnapshot 取 Order/Rows 先于 dialog (ops exportCSV snap:=*result).
+D814 现有导出/UI 投递耗时: 后台 goroutine + postToUI; 10k 一次快照 O(n).
+D815 快照身份/页内焦点: exportSnapshot.RunID + order; selected abs-row.

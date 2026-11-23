@@ -1,0 +1,6 @@
+V903 D766-D770 tab state:
+D766 每标签 ID 归属/文本快照: session.id + s.text (pane.GetText).
+D767 独立光标/选区/首可见行: s.cursor + pane.Selection + FirstVisibleLine (saveSessionView).
+D768 反复切换不覆盖草稿: activateSession 恢复; TestD26TabSwitchKeepsIndependentView.
+D769 关非活动标签/邻居焦点恢复: activeAfterRemove; TestV903ActiveAfterRemove.
+D770 两个同名脚本身份回归: session.id 唯一(nextID); id 归属非名字.

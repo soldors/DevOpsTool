@@ -1,0 +1,8 @@
+V901 baseline (Win11 kernel AMD64, Go1.26.1, 本机150%=144DPI). DESKTOP LOCKED (lock screen 14:02) -> native foreground screenshots & real IME blocked this session (PARTIAL with repro).
+D711 三个自绘输入热点: sql-obj-search / sql-find-input / filter (register addFocus in paint_sql); inputTarget() 归属.
+D712 焦点链/Windows消息顺序: focusIndex chain; WM_IME_STARTCOMPOSITION->beginInputComposition; WM_IME_COMPOSITION->composition; WM_CHAR->applyTextToFocus.
+D713 Scintilla 自带输入 vs 主窗 IME: 编辑器为原生 Scintilla 子窗(自管 IME); 自绘输入走主窗 dispatch(Codex ime_windows).
+D714 测试文本: 中文短词/重复字/非BMP(emoji U+1F600) 已在 TestV901*.
+D715 失败入口最小复现: 见各 D 段; 桌面锁屏 -> 真实 IME 复现留待解锁.
+v8 已合并入口: inputTarget/beginInputComposition/applyIMECommit(目标变更拒绝, D717); cancelInputComposition(D718/D730).
+probes: GDI smoke PASS, keyboardprobe PASS (see logs).

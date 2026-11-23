@@ -1,0 +1,6 @@
+V905 D821-D825 result content:
+D821 NULL/空串/长中文/交叠符号展示: cellText/cellOriginal (NULL 显式/空串空); 长中文省略+详情.
+D822 显式选中原值剪贴板: resultRowCopyText (NULL/空串区分); 真实剪贴板待桌面.
+D823 详情动作仅当前成功结果: inspector 门 resultTab==0 && statusDone.
+D824 零行/预览上限文案: truncated 字段 + 0 行空态 "查询返回 0 行".
+D825 本次运行连接/耗时/行数: 面板头 N行·ms + RunID.

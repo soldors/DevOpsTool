@@ -1,0 +1,6 @@
+V907 D886-D890 available client (REAL client/read-screen blocked: locked desktop, no Inspect -> PARTIAL):
+D886 系统客户端实际检查导航树/属性: 需交互桌面 Inspect/Accessibility Insights -> PARTIAL(锁屏).
+D887 区分 UIA DLL 存在/语义模型/真实 provider: -uia-probe=true(DLL), enumerateA11y=模型, 真实 provider=Codex WM_GETOBJECT.
+D888 跨模块可读控件: enumerateA11y 只当前模块; 逐模块 dump 可生成.
+D889 读屏关键状态播报: 无读屏环境 -> PARTIAL.
+D890 缺版本/权限具体复验+PARTIAL: 见 FINAL.

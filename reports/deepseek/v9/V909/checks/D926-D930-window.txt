@@ -1,0 +1,6 @@
+V909 D926-D930 window shell (real-rect evidence via tests; screenshots locked -> PARTIAL visual):
+D926 默认居中/上次恢复 真实矩形: TestInitialWindowRectCenteredInWorkArea + TestV801Center*.
+D927 窗口按钮完整/空白可拖/双击还原: TestWindowCaptionKeepsTopBarControlsClickable; chrome SW_RESTORE/MAXIMIZE.
+D928 负坐标工作区/任务栏: TestV801CenterInNegativeCoordArea + SPI_GETWORKAREA.
+D929 多屏/RDP/最大化客户区: 无多屏/RDP -> PARTIAL.
+D930 缩放单次 DPI 换算: TestV801SingleDpiConversion (px=round(logical*DPI/96)).

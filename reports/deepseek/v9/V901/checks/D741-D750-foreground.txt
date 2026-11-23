@@ -1,0 +1,11 @@
+V901 D741-D750 foreground desktop / compat (REAL IME + SCREENSHOT BLOCKED by locked desktop -> PARTIAL):
+D741 全量三字段走查(系统拼音): 桌面锁屏无前台输入法 -> PARTIAL; 复现见 FINAL.
+D742 Windows 语言/版本/字体回退: 本机 Win11 内核, ui=YaHei UI/mono=Consolas; 记录于本文件.
+D743 真实输入法提交/取消录制: 需前台录音/截图 -> PARTIAL(锁屏).
+D744 前台缺席原生消息夹具: TestV901* + v8 TestD52ImeCompose* (update/commit/cancel 注入).
+D745 真实 vs 注入样本分别归档: 注入=TestV901*/TestD52*; 真实=PARTIAL.
+D746 100/125/150 模拟 vs 实际 DPI: -forcedpi 96/120/144 模拟; 实际缩放待真机.
+D747 Win7/10/11 输入上下文: 本机 Win11 内核可用; Win7/Win10 待真机.
+D748 负坐标显示器组合锚点: positionCompositionWindow 用 client->screen; 多屏待真机.
+D749 RDP 重连后输入: 无 RDP -> PARTIAL.
+D750 实机缺口测试步骤: 见 FINAL 待验清单.

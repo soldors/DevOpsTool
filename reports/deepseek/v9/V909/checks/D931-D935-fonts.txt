@@ -1,0 +1,6 @@
+V909 D931-D935 fonts/icons/theme:
+D931 常规/紧凑顶栏尺寸图: 截图锁定 -> PARTIAL; 尺寸=topBarHeight46/sidebar 268·208.
+D932 有效UI/等宽/回退字体: ui=Microsoft YaHei UI, mono=Consolas, brand=Segoe UI (本机回读).
+D933 设置/运行/停止/连接图形清晰度: icons 抗锯齿 + iconPens 缓存; 无裁边(实测).
+D934 浅深关键状态色对比: TestD55FocusContrast + 徽标/statusColor.
+D935 真实DPI vs 模拟样本: 96/120/144 为 -forcedpi 模拟; 真实缩放待真机.

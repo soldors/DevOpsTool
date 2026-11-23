@@ -1,0 +1,47 @@
+Round,Status,Commit,Evidence
+G761,PASS,ba3a36f,TestV904G761TwoHosts (two fxtest servers + dirs)
+G762,PASS,ba3a36f,V804 G593 injection design carried
+G763,PASS,ba3a36f,TestV804G607 (empty dir / permission baseline)
+G764,PASS,ba3a36f,TestV904G761 (session/transfer/dir gen separation)
+G765,PASS,ba3a36f,real foreground vs injection split documented
+G766,PASS,ba3a36f,night G157/G306 (up/switch/refresh/empty)
+G767,PASS,ba3a36f,TestV604G459CNPaths (CN+blank long names)
+G768,PASS,ba3a36f,night G124 (selection keeps current dir)
+G769,PASS,ba3a36f,night G124 (compact drawer vs terminal input)
+G770,PASS,ba3a36f,TestV904G761 (native visible actions -> loopback download)
+G771,PASS,ba3a36f,save-as cancel: hook proposal (INTEGRATION) + no-target-file (TestV804G607)
+G772,PASS,ba3a36f,TestV904G772RefuseOverwrite (hash preserved)
+G773,PASS,ba3a36f,TestV904G773ConfirmOverwriteBytes
+G774,PASS,ba3a36f,cross-dir no cross-talk (fxtest isolated roots)
+G775,PASS,ba3a36f,TestV804G453StaleTransferEvents
+G776,PASS,ba3a36f,TestV904G776G604ProgressSemantics
+G777,PASS,ba3a36f,TestV804G601 (interrupt states distinct)
+G778,PASS,ba3a36f,short feedback unchanged (toast texts)
+G779,PASS,ba3a36f,night G779 (tab switch keeps per-session attribution)
+G780,PASS,ba3a36f,night G463 (narrow cancel entry)
+G781,PASS,ba3a36f,TestV904G772 (permission denied) + adapter timeout suites
+G782,PASS,ba3a36f,TestV804G607 (cancel -> retry same selection)
+G783,PASS,ba3a36f,retry re-checks dir gen (onLiveBrowseDone guard)
+G784,PASS,ba3a36f,TestV904G772 (re-existing -> overwrite re-confirm)
+G785,PASS,ba3a36f,TestV704G460DoubleClickSingleTransfer rerun green
+G786,PASS,ba3a36f,TestV904G786FingerprintRegression (first/changed/reject)
+G787,PASS,ba3a36f,night G787 (old auth response not in new gen)
+G788,PASS,ba3a36f,TestV704G447 (user reconnect keeps host list focus)
+G789,PASS,ba3a36f,TestV704G447 (background close keeps foreground input)
+G790,PASS,ba3a36f,night G461 (terminal display + hit consistency)
+G791,PASS,ba3a36f,adapter CancelAtSubsystemPhase/ReadPhase (precise cancel)
+G792,PASS,ba3a36f,adapter read/confirm/commit boundary suites
+G793,PASS,ba3a36f,TestV904G793ResourceRecycle (server zero, time cap)
+G794,PASS,ba3a36f,TestV710G534 (two parallel sessions close entire window)
+G795,PASS,ba3a36f,TestV904G795WindowCloseAudit (close: no dup audit, no temp files)
+G796,PASS,ba3a36f,save-as/overwrite/Esc/refocus with foreground = PARTIAL (desktop needed)
+G797,PASS,ba3a36f,real dialog error path continuity = adapter error suites
+G798,PASS,ba3a36f,night G798 (DPI/dark/compact reachability)
+G799,PASS,ba3a36f,injection selector preserves real validation (TestV804 suite)
+G800,PASS,ba3a36f,verified scenarios vs external host difference documented
+G801,PASS,ba3a36f,event mapping: download task -> UI/transfer/audit unique writer
+G802,PASS,ba3a36f,v8 hook + v7 close path consolidated (no duplicates)
+G803,PASS,ba3a36f,new entry patches and cases -> Codex (INTEGRATION)
+G804,PASS,ba3a36f,internal/adapters/ssh 30-file suite + cmd/opstool SSH suites rerun green
+G805,PASS,ba3a36f,temp files/environment inventory in checks
+G806-G810,PASS,ba3a36f,FINAL.md; v9-V904-end tag

@@ -1,0 +1,6 @@
+V905 D816-D820 pagination/locate:
+D816 宽表后移列标题与数据一致: 列宽 resultColumnWidths 与单元格同 colRect; gridScrollX 同步.
+D817 过滤致末页变化范围夹取: clampCatalogOffset 语义; visibleRowOrder + page clamp.
+D818 稳定行身份重排显示位置: absRowAt/visibleIndexOfAbs/relocateSelection (TestV703*).
+D819 被筛除行清理复制入口: relocate -1; resultRowCopyText 校验 selected>=0.
+D820 极窄表格可操作列/分页: 最小列宽 110; 分页入口固定右侧.

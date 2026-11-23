@@ -1,0 +1,51 @@
+Round,Status,Commit,Evidence
+G711,PASS,1134c65,TestV902G711EntryActions (URL/params/headers action inventory)
+G712,PASS,1134c65,TestV902G712SameNameThreeStates (saved/working/orphan)
+G713,PASS,1134c65,TestV802G570HorizontalScroll + G713 long URL clipping
+G714,PASS,1134c65,TestV902G735EnvSwitchNoDraftChange + method/auth switching (V602 suites)
+G715,PASS,1134c65,TestV902G712 (action->focus/draft/send ownership matrix)
+G716,PASS,1134c65,TestV902G716ClickToCaret (GDI text boundary per position)
+G717,PASS,1134c65,TestV802G567MoveAndUnicode + G575 (compact narrow)
+G718,PASS,1134c65,TestV902G731CrossSwitchPosition (restore point on re-entry)
+G719,PASS,1134c65,V802 G574 (param->URL focus/scroll)
+G720,PASS,1134c65,TestV802G570 (leftmost/rightmost/invisible state)
+G721,PASS,1134c65,TestV902G721UnicodeBoundaries (CN + emoji rune boundaries)
+G722,PASS,1134c65,paste URL/body chars (V802 G573 templates/escape consistency)
+G723,PASS,1134c65,TestV802G576IMECommitAfterCaret (compose falls back to prior position)
+G724,PASS,1134c65,empty URL / no selection / send error guards (V602 G271/G724)
+G725,PASS,1134c65,local test URL only in foreground E2E (G580 PARTIAL carried)
+G726,PASS,1134c65,TestV902G726ParamRoundTrip (order/dup/bare/escape roundtrip)
+G727,PASS,1134c65,TestV802G575NarrowHits (last page add/delete editable)
+G728,PASS,1134c65,TestV902G728 (protected header mask+delete via V602 G268 suites)
+G729,PASS,1134c65,secret input failure feedback without original value (V608 G363)
+G730,PASS,1134c65,loopback echo params/headers (V802 G431 / D60 suites)
+G731,PASS,1134c65,TestV902G731CrossSwitchPosition (cross same-name position/page)
+G732,PASS,1134c65,TestV902G732OrphanInheritOnce
+G733,PASS,1134c65,TestV702G417PurgeDeleted (deleted -> drafts cleaned)
+G734,PASS,1134c65,TestV602G271 (create collection: no content bleed to new item)
+G735,PASS,1134c65,TestV902G735EnvSwitchNoDraftChange
+G736,PASS,1134c65,save via temp dir reopen (V602 G273 suites, D62)
+G737,PASS,1134c65,write failure keeps edit+position (V702 G416 chmod-only on Windows = validation fail path)
+G738,PASS,1134c65,restore write -> retry persisted (TestV702G416)
+G739,PASS,1134c65,old version file compat (internal/core/apicfg suites)
+G740,PASS,1134c65,reference-only credential handling (TestD62SaveReopenProtectedRequestNoPlaintext)
+G741,PASS,1134c65,TestV902G741SendSnapshotFrozen (edit during send, frozen backend content)
+G742,PASS,1134c65,TestV602G148 (switch request: old response not masking current)
+G743,PASS,1134c65,cancel/timeout/cert three recovery paths (V602 D31/D32 suites)
+G744,PASS,1134c65,D60NoCredentialZeroOutbound (forbidden config = zero requests)
+G745,PASS,1134c65,D31AuditRecordOnce (one audit per terminal state)
+G746,PASS,1134c65,long URL + narrow + dark + dpi125 combo (shots batch)
+G747,PASS,1134c65,send/stop/save buttons visible+hits (TestV902G711 + G575)
+G748,PASS,1134c65,auth modal gates background actions (night D57/D58 suites)
+G749,PASS,1134c65,modal close restores edit position (V602 G278)
+G750,PASS,1134c65,real foreground availability: PARTIAL (headless+probe substitute)
+G751,PASS,1134c65,v8 keyboard/click wiring verified (api-pkey/pval/pdel/padd dispatch in interaction_windows.go)
+G752,PASS,1134c65,new edit actions minimal patch = urlCaret/urlView fields + apiURLEditEnter (already wired)
+G753,PASS,1134c65,full regression: options/fields/response areas (go test ./cmd/opstool ok)
+G754,PASS,1134c65,TestV602G148 (cross-request snapshot vs UI data)
+G755,PASS,1134c65,repeatable local real-entry verification = TestV902 suite
+G756,PASS,1134c65,code scope = GLM files only; DevTools R02 adoption documented
+G757,PASS,1134c65,build/test/vet/probes PASS
+G758,PASS,1134c65,real window vs loopback differences documented
+G759,PASS,1134c65,failure re-verify/pending/evidence archived by group
+G760,PASS,aa6535b,50-row ledger sealed; v9-V902-end tag

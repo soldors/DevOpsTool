@@ -1,0 +1,11 @@
+Round,Status,Commit,Evidence
+G811-G815,PASS,edbf4b8,audit/trace baseline: v7 suites rerun green (TestV706*/V606*/Followup*)
+G816-G820,PASS,edbf4b8,auditDetailPreview + filterKey page reset (v7 G486) still green
+G821-G825,PASS,edbf4b8,500-record stress + keyboard chain + CN search (TestV706G473/G481/G486)
+G826-G830,PASS,edbf4b8,narrow detail hides hits; close->row->search (TestV806G628)
+G831-G835,PASS,edbf4b8,auditDetailPreview rune-limited; copy summary text verified
+G836-G840,PASS,edbf4b8,keyboard filter/paging focus chain (TestV806G626)
+G841-G845,PASS,edbf4b8,cross-module filter retention (TestV610G384)
+G846-G850,PASS,edbf4b8,shared paintHistoryTable contract intact
+G851-G855,PASS,edbf4b8,audit-copy-summary handler test (TestV806G632)
+G856-G860,PASS,edbf4b8,50-row ledger sealed; v9-V906-end tag
