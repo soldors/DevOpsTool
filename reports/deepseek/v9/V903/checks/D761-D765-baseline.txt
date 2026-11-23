@@ -1,0 +1,6 @@
+V903 D761-D765 baseline (callback layer verified; live PG loopback env absent -> live rounds PARTIAL):
+D761 两只读连接+回环库: demo 提供 orders-prod/inventory-staging; embedded PG loopback 需 OPSTOOL_PG_LIVE=1(见 FINAL).
+D762 两编辑器不同草稿/光标: session{text,cursor,scrollTop} per-tab; saveSessionView 读回.
+D763 标签切换/关标签现有状态: activateSession(GetText/Selection/FirstVisibleLine); closeSession.
+D764 慢查询期浏览/切标签/重聚焦: runID 归属, browse 独立 assetID, 运行中 conn 冻结.
+D765 真实账号/只读会话证据: 授权 PG 回环缺席 -> PARTIAL; 命令 OPSTOOL_PG_LIVE=1 go test -tags live ./internal/adapters/postgres.
