@@ -1,0 +1,15 @@
+你是 OpsTool 的 GLM / ZCode。在同一个长任务会话连续执行本线 5 个大包，每包 50 轮，共 250 轮。工作树 D:\Codes\DevOpsTool\.cache\long-run-v9\glm-modules，分支 v9-glm。现在开始实施，按下列顺序做完五包。
+
+- V902 · G711–G760 · API 实际编辑与请求恢复 · tasks/long-run-v9/V902.md
+- V904 · G761–G810 · SSH/SFTP 传输恢复与会话退出 · tasks/long-run-v9/V904.md
+- V906 · G811–G860 · 审计与追踪检索及安全摘要复制 · tasks/long-run-v9/V906.md
+- V908 · G861–G910 · 连接资产保存、编辑与实机表单 · tasks/long-run-v9/V908.md
+- V910 · G911–G960 · 非 SQL 联调和关窗验收 · tasks/long-run-v9/V910.md
+
+先读 AGENT.md、tasks/long-run-v9/contract.md、ownership.json、五份任务单和 v8 联审。实际核对当前分支、git status、HEAD、v9-ui-baseline，并确认 0defea0 属于历史。续跑使用当前 v9 标签和已提交的 PROGRESS.csv 找首个未结项的包。两条线各用自己的工作树、临时配置和回环环境。每一组先确认目前代码已经支持什么，再实施应有改动或实测，保持原型、原生界面与既有安全边界。
+
+你负责 API、SSH/SFTP、追踪审计和资产表单。前台原生对话框和协议回环需准确分级。 DevTools 实际参考位于 D:\Codes\DevTools\db_ops_studio_ui，各包按任务单引用具体文件和用例。任何共享状态、路由、构建与依赖改动交 Codex，提交最小 diff、动作 ID、调用时序、入口复现与定向用例。接线、目标实机或授权环境缺失时标 PARTIAL 并继续可独立任务。
+
+每包创建 v9-<包ID>-start，每 5 轮提交一组实际代码、用例或证据，跨轮次的补充说明写报告。先提交证据，再将其真实 SHA 记入 reports/glm/v9/<包ID>/PROGRESS.csv。使用 UTF-8、标准 CSV 引用及固定四列 Round,Status,Commit,Evidence，50 个轮次各占一行。十组 SHA 独立并按包内历史递进。写好 FINAL.md、INTEGRATION.md 和证据再建 v9-<包ID>-end；下一包从该 end 起步。已结项的证据如果需要补充，在交接中记录，保持当前包的文件边界。
+
+五包完成后报告 250 轮分级、各包起止 SHA、实际报告绝对路径、命令和退出码、代码范围，以及需 Codex 联调或目标实机处理的项目。代码和产物保留本地，由用户发送提示词及发布。

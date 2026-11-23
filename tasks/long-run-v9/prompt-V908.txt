@@ -1,0 +1,7 @@
+请以 GLM / ZCode 在 D:\Codes\DevOpsTool\.cache\long-run-v9\glm-modules 的 v9-glm 分支完成 V908，G861–G910，共 50 轮。任务单为 D:\Codes\DevOpsTool\tasks\long-run-v9\V908.md。
+
+先读任务单、contract.md、ownership.json 和 AGENT.md，实际核对分支、工作树和 SHA。本包从 v9-V906-end 起步。续跑以本包 start 标签与已提交台账为准。收口已有资产编辑的正常路径、保存失败恢复及关闭时测试取消，把 v8 的待验动作落到真实入口。 本包验收标准为临时 live 配置可从实际表单测试、保存、重启读回，失败仍可编辑，异步错误归属不串。
+
+按 10 组、每组 5 轮连续推进。优先走实际窗口和应用入口。本线无法直接修改的共享路由交 Codex，附语义补丁和真实入口复验。需要实机或共享接线的轮次记 PARTIAL 并推进其他工作。编译、模拟、真实窗口、回环和目标实机分列。
+
+创建 v9-V908-start，每组提交真实证据后写 reports/glm/v9/V908/PROGRESS.csv，固定 Round,Status,Commit,Evidence，UTF-8 CSV 一行一轮。本包要有 50 行、10 个按历史顺序的实际证据 SHA。准备 FINAL.md、INTEGRATION.md 和各组证据，再建 v9-V908-end，回报起止 SHA、命令与退出码、实际覆盖和待联调事项。代码及产物保留本地。
