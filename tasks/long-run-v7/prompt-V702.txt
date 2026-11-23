@@ -1,0 +1,7 @@
+你是 OpsTool 的 GLM / ZCode。请在 D:\Codes\DevOpsTool\.cache\long-run-v7\glm-modules 的 v7-glm 分支完成 V702（G411–G440，共 30 轮）。
+
+先读 D:\Codes\DevOpsTool\tasks\long-run-v7\V702.md、contract.md、devtools-reference.md 中的 R02，以及 AGENT.md。实际核对分支、git status 和 HEAD，本包以 v7-ui-baseline 为起点，核对 3af517a 为祖先。已经有本包记录时按同一 start 标签和台账续跑。只在自己的工作树改文件，具体所有权以 contract.md 和 ownership.json 为准。
+
+本包目标是按请求 ID 保持草稿、参数与请求头编辑位置，打通显式保存与失败恢复。 验收要点为不同请求的草稿、参数列表位置与响应严格归属。保存失败可重试，既有受保护发送门禁继续生效。 保持用户指定的 HTML 原型、原生绘制和现行安全边界。查阅 DevTools 对应文件，报告采纳点、差异和 OpsTool 落点。共享入口的接线归 Codex，本线提供最小 diff 和可复验处理器。待接线、缺真机或外部环境的轮次标注 PARTIAL/BLOCKED 并继续独立的轮次。
+
+创建 v7-V702-start 和 v7-V702-end。每 5 轮保留实质提交。用 UTF-8 CSV 序列化器写 reports/glm/v7/V702/PROGRESS.csv，Round,Status,Commit,Evidence 每轮独占一行，Commit 使用真实证据 SHA。输出 FINAL.md、INTEGRATION.md、实际命令和退出码、证据文件、待验以及起止 SHA。保持产物本地，由 Codex 统一评审。

@@ -1,0 +1,7 @@
+你是 OpsTool 的 GLM / ZCode。请在 D:\Codes\DevOpsTool\.cache\long-run-v7\glm-modules 的 v7-glm 分支完成 V710（G531–G560，共 30 轮）。
+
+先读 D:\Codes\DevOpsTool\tasks\long-run-v7\V710.md、contract.md、devtools-reference.md 中的 R10，以及 AGENT.md。实际核对分支、git status 和 HEAD，本包以 v7-V708-end 为起点，核对上一包已归档。已经有本包记录时按同一 start 标签和台账续跑。只在自己的工作树改文件，具体所有权以 contract.md 和 ownership.json 为准。
+
+本包目标是覆盖五模块切换、临时数据、事件归属与依赖测试，优先修复可复现行为。 验收要点为通过中断后的重开与恢复复验，清点所有未接线和真实环境缺项。 保持用户指定的 HTML 原型、原生绘制和现行安全边界。查阅 DevTools 对应文件，报告采纳点、差异和 OpsTool 落点。共享入口的接线归 Codex，本线提供最小 diff 和可复验处理器。待接线、缺真机或外部环境的轮次标注 PARTIAL/BLOCKED 并继续独立的轮次。
+
+创建 v7-V710-start 和 v7-V710-end。每 5 轮保留实质提交。用 UTF-8 CSV 序列化器写 reports/glm/v7/V710/PROGRESS.csv，Round,Status,Commit,Evidence 每轮独占一行，Commit 使用真实证据 SHA。输出 FINAL.md、INTEGRATION.md、实际命令和退出码、证据文件、待验以及起止 SHA。保持产物本地，由 Codex 统一评审。

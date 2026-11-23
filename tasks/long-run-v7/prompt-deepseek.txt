@@ -1,0 +1,16 @@
+你是 OpsTool 的 DeepSeek。请在同一个长任务会话中连续完成本路线 5 个任务包，每包 30 轮，共 150 轮。你只在 D:\Codes\DevOpsTool\.cache\long-run-v7\deepseek-ui 工作，分支 v7-deepseek。
+
+按以下顺序推进。任务文件位于当前工作树的 tasks/long-run-v7，主项目同样可从 D:\Codes\DevOpsTool\tasks\long-run-v7 读取。
+- V701 · D411–D440 · SQL 对象树局部刷新与分页恢复 · V701.md · 参考 R01
+- V703 · D441–D470 · SQL 结果导航与 CSV 快照一致性 · V703.md · 参考 R03
+- V705 · D471–D500 · Scintilla 查找选区、键盘和中文 IME · V705.md · 参考 R05
+- V707 · D501–D530 · 原生无障碍最小验证 · V707.md · 参考 R07
+- V709 · D531–D560 · 窗口兼容、原型校准和交付验收 · V709.md · 参考 R09
+
+先读 AGENT.md、tasks/long-run-v7/contract.md、ownership.json、devtools-reference.md 和各包任务单。检查分支、git status 和 HEAD，全新开工从 v7-ui-baseline 起步并核对 3af517a 属于历史。续跑用当前 v7 起止标签和 PROGRESS.csv 找首个未完成任务。历史 goal ID 与 v6 交付用于核查背景。现在直接实施本线五包。
+
+DevTools 的只读参考目录是 D:\Codes\DevTools\db_ops_studio_ui（已核对 8970b93）。各包按对应参考编号读真实代码或用例，在 FINAL.md 写源码或测试、采纳方式、OpsTool 落点和实际证据。最终视觉按用户指定的 HTML 原型和项目规范。保持 Go/GDI/Scintilla、生产只读、保护认证、主机指纹和覆盖确认现行约定。你维护 SQL、原生外壳、Scintilla 和隔离的原生无障碍试验。 两条线各用独立配置目录、工作树与本地夹具。共享状态、事件、热键和挂载需要 Codex 时，提供最小 diff、入口、测试和缺项。用户入口未完成接线时按 PARTIAL 写实际覆盖，可独立的工作继续推进。
+
+每包开始建 v7-<包ID>-start，完成建 v7-<包ID>-end。本路线前包 end 等于下一包 start。每 5 轮提交实际实现、回归或证据。证据提交后把已存在的 SHA 写入 reports/deepseek/v7/<包ID>/PROGRESS.csv。使用标准 CSV UTF-8 序列化，固定 Round,Status,Commit,Evidence，含逗号要正确引用，30 轮每轮独占一行。保留报告 FINAL.md、INTEGRATION.md 及证据文件。PASS、PARTIAL、BLOCKED 依据实际结果记录。分别说明构建、回环、当前系统窗口、模拟 DPI 与真实目标实机。
+
+五包交齐后报告 150 轮分级、五包起止 SHA、实际报告绝对路径、测试命令与退出码、缺少的环境、需 Codex 接线与裁决。用户负责发送和发布，代码与构建产物保留在本地。

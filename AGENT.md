@@ -1,11 +1,12 @@
 # OpsTool Agent 开发指南
 
-OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。当前集成版支持 PostgreSQL 只读查询、受保护 API、SSH/SFTP 以及本地审计。本阶段重点是原生界面样式还原和实机视觉回归。 [上轮联合评审](tasks/long-run-v3/integration-review.md)
+OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。当前集成版支持 PostgreSQL 只读查询、受保护 API、SSH/SFTP 以及本地审计。当前 v7 工作聚焦 SQL 与非 SQL 模块的状态恢复、原生窗口行为和实机验收。 [v6 联合评审](tasks/long-run-v6/integration-review.md)
 
 ## 先读哪些文件
 
 | 文件 | 用途 |
 | --- | --- |
+| [v7 五包长任务](tasks/long-run-v7/README.md) | 每线 150 轮、两份总提示词和收件检查 |
 | [v6 五包长任务](tasks/long-run-v6/README.md) | 两线各 150 轮，以 SQL、原生交互和五模块业务闭环为重点 |
 | [2026-11-23 夜间任务](tasks/night-20261123/README.md) | 每个 Agent 各 5 个 30 轮任务包、总提示词、夜间工作树和收件检查 |
 | [v5 原型精简与派发](tasks/long-run-v5/README.md) | 以用户指定的 HTML 为页面基准，两条线各自执行删减和原生验收 |
@@ -43,6 +44,8 @@ HTML 的查询和网络交互使用模拟数据。开发原生功能时，先用
 | C · SQL 语句和执行生命周期 | `internal/modules/sql_query/script_exec.go`、`internal/modules/sql_query/query_timeout.go` | 引号与注释中的语句边界、上下文取消和超时、迟到结果处理。按本项目的单任务与只读契约实现 |
 | D · 结果、导出与历史 | `internal/modules/sql_query/executor.go`、`internal/modules/sql_query/history.go`、`internal/exportio/exportio.go` | 记录列类型、限制预览行数、归属执行目标、临时文件写入及取消清理 |
 | A · 主题 | `internal/ui/theme/palette.go`、`internal/ui/theme/size.go` | 统一维护颜色语义和尺寸数据。具体值取本项目界面规范 |
+
+v7 各包的源码、函数和测试用例见 [DevTools 实现参考](tasks/long-run-v7/devtools-reference.md)。
 
 参考项目使用 Gio 和 gvcode。OpsTool 的界面及编辑器继续沿用现有 GDI 和 Scintilla。采用参考代码前，核对许可证、依赖和 Windows 兼容性，并按本项目的接口及状态模型接入。应用构建和运行从本项目自身获取依赖与资源。
 
