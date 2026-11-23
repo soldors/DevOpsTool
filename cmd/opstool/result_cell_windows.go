@@ -101,16 +101,16 @@ func setClipboardText(owner uintptr, text string) bool {
 	}
 	procRtlMoveMemory.Call(ptr, uintptr(unsafe.Pointer(&utf16[0])), uintptr(n))
 	procGlobalUnlock.Call(h)
-	procEmptyClipboard.Call()
+	if r, _, _ := procEmptyClipboard.Call(); r == 0 {
+		procGlobalFree.Call(h)
+		return false
+	}
 	if r, _, _ := procSetClipboardData.Call(cfUnicodeText, h); r == 0 {
 		procGlobalFree.Call(h) // 移交失败：释放临时块
 		return false
 	}
 	return true
 }
-
-// copySelectedRowOriginal 与 result-copy-row 动作和 Ctrl+C 共用，定义见
-// ui_followup_sql_rowcopy_windows.go（可测试处理入口 + 失败反馈）。
 
 // onResultRowKey 处理结果区上下键移动选中行（D56）。仅在当前会话有结果、结果标签激活时生效。
 func (d *nativeWindow) onResultRowKey(vk uintptr) bool {

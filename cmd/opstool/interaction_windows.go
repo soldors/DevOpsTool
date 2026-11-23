@@ -178,10 +178,15 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
-			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info",
+			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row",
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
+			case "histrow", "audit-detail-close":
+				if d.app.module == moduleAudit {
+					d.dispatch(r.action)
+					return true
+				}
 			case "api-coll-toggle", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
@@ -191,10 +196,9 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		}
 	}
 	// D56：结果表格键盘操作（Ctrl+C 复制选中行原值；上下键移动选中行）。
-	if wParam == vkCKey && ctrlDown() {
-		if d.copySelectedRowOriginal() {
-			d.setToast("已复制选中行原值（NULL 记为 NULL，空串保留为空）")
-			d.invalidate()
+	if wParam == vkCKey && ctrlDown() && d.app.module == moduleSQL {
+		if s := d.app.currentSession(); s != nil && s.view.resultTab == 0 && s.view.selected >= 0 {
+			d.copyResultRowAction()
 			return true
 		}
 	}
@@ -226,6 +230,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		}
 		if d.app.module == moduleAssets && d.app.inventory.detailsOpen {
 			d.dispatch(act("asset-detail-close", "", 0))
+			return true
+		}
+		if d.app.module == moduleAudit && d.app.audit.detailOpen {
+			d.auditDetailClose(true)
 			return true
 		}
 		// D53：内联模态优先响应 Esc（取消主机指纹确认/关闭变更阻断），焦点回到发起处。
@@ -358,6 +366,10 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
+		case "audit-search":
+			d.app.audit.search = trimLastRune(d.app.audit.search)
+			d.invalidate()
+			return true
 		case "inv-search":
 			d.app.inventory.search = trimLastRune(d.app.inventory.search)
 			d.app.inventory.cardRow = 0
@@ -562,9 +574,17 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "export":
 		d.exportCSV()
+	case "result-copy-row":
+		d.copyResultRowAction()
 	case "histrow":
-		d.setToast("查看历史详情（模拟）")
-		d.invalidate()
+		if d.app.module == moduleAudit {
+			d.auditRowOpenByIndex(a.n)
+		} else {
+			d.setToast("查看历史详情（模拟）")
+			d.invalidate()
+		}
+	case "audit-detail-close":
+		d.auditDetailClose(true)
 	case "asset-new":
 		d.openConnectionDialog()
 	case "asset-detail":

@@ -73,4 +73,3 @@
 ## 范围
 
 仅改 `cmd/opstool/result_cell_windows.go`、`cmd/opstool/paint_inspector_windows.go`、`cmd/opstool/ui_followup_sql_*` 与 `reports/deepseek/ui-followup-20261123/`；未触碰 GLM 审计/共享历史表与其它模块。
-

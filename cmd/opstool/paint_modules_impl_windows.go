@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
@@ -159,22 +160,26 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 	rows := d.auditRows()
 	inner := box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16))
-	// ui-followup-20261123 · 只读详情：打开时按身份键重解析；原记录消失明确收起。
-	d.auditDetailMaybeCollapse()
-	if snap, ok := d.auditDetailResolve(); ok {
+	a := &d.app.audit
+	a.paintedRows = rows
+	if a.detailOpen && !slices.Contains(rows, a.detail) {
+		a.detailOpen, a.restoreFocus = false, true
+	}
+	if a.detailOpen {
 		detR := auditDetailRect(r, px)
-		inner = box(r.Left+px(20), y+px(8), detR.Left-px(12)-(r.Left+px(20)), r.Bottom-y-px(16))
-		if inner.Right-inner.Left < px(220) {
-			inner = box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16))
-			detR = box(r.Right, r.Top, 0, 0)
+		if width := detR.Left - px(12) - inner.Left; width >= px(640) {
+			inner.Right = inner.Left + width
+			d.paintHistoryTable(dc, inner, rows)
+		} else {
+			a.paintedRows = nil
+			detR = inner
 		}
-		d.paintHistoryTable(dc, inner, rows)
-		if detR.Right > detR.Left {
-			d.paintAuditDetail(dc, detR, snap)
-		}
+		d.paintAuditDetail(dc, detR, a.detail)
+		d.restoreAuditFocus()
 		return
 	}
 	d.paintHistoryTable(dc, inner, rows)
+	d.restoreAuditFocus()
 }
 
 func (d *nativeWindow) auditRows() []historyEntry {

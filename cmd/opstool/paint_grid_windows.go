@@ -483,7 +483,11 @@ func (d *nativeWindow) paintHistoryTable(dc uintptr, r wapi.RECT, rows []history
 			}
 			x += wbuf[j]
 		}
-		d.hits.add(lineR, act("histrow", "", i), "历史 "+row.title)
+		if d.app.module == moduleAudit {
+			d.hits.addFocus(lineR, act("histrow", "", i), "查看审计详情 "+row.title)
+		} else {
+			d.hits.add(lineR, act("histrow", "", i), "历史 "+row.title)
+		}
 		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}
 }

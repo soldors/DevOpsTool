@@ -5,7 +5,7 @@ package main
 // 覆盖：
 //   - resultRowCopyText：当前会话/当前排序/筛选选中行原值，原列顺序、NULL 与空串区分、
 //     长中文值未截断、多标签使用当前标签、结果替换后选择消失则不可复制、非结果集标签不可复制。
-//   - copySelectedRowOriginal / copyResultRowAction：经可注入 clipboardWriter 覆盖成功与失败，
+//   - copyResultRowAction：经可注入 clipboardWriter 覆盖成功与失败，
 //     失败时有反馈且返回 false；成功取原值文本。
 //   - 复用既有结果快照（不触发新 SQL 执行；runningSession 不变）。
 
@@ -151,8 +151,8 @@ func TestFollowupCopySuccessWritesText(t *testing.T) {
 	s.view.selected = 0
 	cap, restore := withClipboard(t, true)
 	defer restore()
-	if !d.copySelectedRowOriginal() {
-		t.Fatal("copySelectedRowOriginal=false want true")
+	if !d.copyResultRowAction() {
+		t.Fatal("copyResultRowAction=false want true")
 	}
 	if *cap != "ORD-1\tNULL" {
 		t.Fatalf("clipboard text=%q want ORD-1\\tNULL", *cap)
@@ -168,9 +168,6 @@ func TestFollowupCopyFailureReturnsFalse(t *testing.T) {
 	s.view.selected = 0
 	_, restore := withClipboard(t, false)
 	defer restore()
-	if d.copySelectedRowOriginal() {
-		t.Fatal("copySelectedRowOriginal=true want false (clipboard failed)")
-	}
 	// 动作入口：失败给反馈且返回 false。
 	if d.copyResultRowAction() {
 		t.Fatal("copyResultRowAction=true want false on clipboard failure")
@@ -205,12 +202,28 @@ func TestFollowupCopyDoesNotRunSQL(t *testing.T) {
 	before := d.app.runningSession
 	cap, restore := withClipboard(t, true)
 	defer restore()
-	d.copySelectedRowOriginal()
+	d.copyResultRowAction()
 	if d.app.runningSession != before {
 		t.Fatal("copy changed running state (must reuse snapshot, not run SQL)")
 	}
 	if *cap == "" {
 		t.Fatal("clipboard captured empty")
+	}
+}
+
+func TestFollowupCopyThroughButtonEnter(t *testing.T) {
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	s := d.app.currentSession()
+	s.result = buildNullFixture()
+	s.result.status = statusDone
+	s.view = defaultView()
+	s.view.selected = 0
+	d.hits.addFocus(box(0, 0, 150, 28), act("result-copy-row", "", 0), "复制本行原值")
+	d.focusIndex = 0
+	copied, restore := withClipboard(t, true)
+	defer restore()
+	if !d.onKeyDown(vkReturn) || *copied != "ORD-1\tNULL" {
+		t.Fatalf("Enter did not copy the selected row: %q", *copied)
 	}
 }
 
@@ -224,7 +237,9 @@ func TestFollowupInspectorButtonRendersWhenSelected(t *testing.T) {
 	defer d.painter.release()
 
 	dc, _, _ := getDC.Call(0)
-	if dc == 0 { t.Skip("no DC") }
+	if dc == 0 {
+		t.Skip("no DC")
+	}
 	defer releaseDC.Call(0, dc)
 
 	// 选中一行（buildNullFixture 3 行）。
@@ -241,20 +256,28 @@ func TestFollowupInspectorButtonRendersWhenSelected(t *testing.T) {
 		d.paintInspector(dc, l)
 		for i := 0; i < d.hits.focusCount(); i++ {
 			if r, ok := d.hits.focusRect(i); ok && r.action.kind == "result-copy-row" {
-				if r.label != "复制本行原值" { t.Fatalf("label=%q", r.label) }
+				if r.label != "复制本行原值" {
+					t.Fatalf("label=%q", r.label)
+				}
 				return true
 			}
 		}
 		return false
 	}
-	if !paint() { t.Fatal("selected row: result-copy-row not registered") }
+	if !paint() {
+		t.Fatal("selected row: result-copy-row not registered")
+	}
 
 	// 无选中 → 收起。
 	s.view.selected = -1
-	if paint() { t.Fatal("no selection: result-copy-row should be hidden") }
+	if paint() {
+		t.Fatal("no selection: result-copy-row should be hidden")
+	}
 
 	// 消息标签 → 收起。
 	s.view.selected = 1
 	s.view.resultTab = 1
-	if paint() { t.Fatal("messages tab: result-copy-row should be hidden") }
+	if paint() {
+		t.Fatal("messages tab: result-copy-row should be hidden")
+	}
 }

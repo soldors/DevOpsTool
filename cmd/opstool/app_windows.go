@@ -716,12 +716,10 @@ type auditState struct {
 	search       string
 	moduleFilter string
 	selected     int
-	// 只读详情（ui-followup-20261123）：打开时快照 + 稳定身份键。
-	// detail 仅存已证实脱敏的摘要字段；凭据/请求头/终端内容/原始载荷
-	// 不在 historyEntry 结构内，天然留在受保护边界之外。
-	detailOpen bool
-	detail     historyEntry
-	detailKey  string
+	detailOpen   bool
+	detail       historyEntry
+	paintedRows  []historyEntry
+	restoreFocus bool
 }
 
 type traceState struct {

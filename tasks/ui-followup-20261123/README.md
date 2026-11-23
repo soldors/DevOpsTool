@@ -10,3 +10,5 @@
 分别打开工作树，把对应 TXT 全文发给 Agent。两边在各自范围交付功能、回归和最小共享接线建议。Codex 负责 `interaction_windows.go`、共享历史表 `paint_grid_windows.go`、跨模块焦点路由、合并和复验。报告目录分别为 `reports/deepseek/ui-followup-20261123/` 与 `reports/glm/ui-followup-20261123/`。
 
 [联审裁决](../night-20261123/integration-review.md#codex-裁决) · [界面设计规范](../../docs/ui-design-spec.md)
+
+[本轮合并与复验](integration-review.md)

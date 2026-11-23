@@ -116,7 +116,14 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		if s.view.selected < len(order) {
 			abs := order[s.view.selected]
 			sectionTitle("记录详情")
+			btn := box(x, y, min(px(150), innerW), px(28))
+			drawSecondaryButton(dc, p, c, btn, "复制本行原值", true, d.hoverIn(btn))
+			d.hits.addFocus(btn, act("result-copy-row", "", 0), "复制本行原值")
+			y += px(34)
 			for _, col := range s.result.columns {
+				if y+px(24) > r.Bottom {
+					return
+				}
 				// D56：NULL 显式显示为 "NULL"，与空串（空白）区分。
 				val, isNull := cellOriginal(s.result, abs, col.key)
 				if isNull {
@@ -125,16 +132,6 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 					prop(col.label, val)
 				}
 			}
-			// 「复制本行原值」按钮：与 Ctrl+C 共用 copySelectedRowOriginal()。
-			// 动作 ID result-copy-row 由 Codex 在 interaction_windows.go 接线；
-			// 未接线前点击命中此区但 dispatch 无对应 case（见 INTEGRATION 接线建议）。
-			y += px(6)
-			btn := box(x, y, px(150), px(28))
-			p.roundRect(dc, btn, px(radiusControl), c.Raised)
-			p.roundFrame(dc, btn, px(radiusControl), c.Border, 1)
-			p.textCenter(dc, btn, p.body, c.Text, "复制本行原值")
-			d.hits.addFocus(btn, act("result-copy-row", "", 0), "复制本行原值")
-			y += px(34)
 		}
 	}
 
