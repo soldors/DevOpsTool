@@ -1,0 +1,10 @@
+=== RUN   TestFollowupSQLHistoryKeepsOriginalMouseAction
+--- PASS: TestFollowupSQLHistoryKeepsOriginalMouseAction (0.01s)
+=== RUN   TestD1HistoryDetailMetadata
+--- PASS: TestD1HistoryDetailMetadata (0.00s)
+=== RUN   TestD1HistoryDetailPrependKeepsRecord
+--- PASS: TestD1HistoryDetailPrependKeepsRecord (0.00s)
+=== RUN   TestD1HistoryDetailCloseRefocus
+--- PASS: TestD1HistoryDetailCloseRefocus (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.038s
