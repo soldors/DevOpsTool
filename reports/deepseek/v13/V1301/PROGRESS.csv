@@ -14,3 +14,8 @@
 "D1723","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1723 Win7 first frame (no Win7)"
 "D1724","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1724 Win7 drag/exit (no Win7)"
 "D1725","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1725 Win7 DLL/exit (no Win7)"
+"D1726","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1726 real 32-bit/WOW64 (no Win7)"
+"D1727","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1727 x86 edit/session (no Win7)"
+"D1728","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1728 low-res ops (no Win7)"
+"D1729","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1729 Win7 font (no Win7)"
+"D1730","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1730 x86 limits (no Win7)"
