@@ -1,0 +1,6 @@
+V903 D786-D790 real run (authorized PG loopback absent -> PARTIAL where live):
+D786 回环 成功/零行/超时/取消/重新执行: demo runSuccess/runEmpty/runFail/runTimeout + TestRunEventsKeepCancellationAndIgnoreDuplicateTerminal; 真实库 PARTIAL.
+D787 只读角色拒绝写入/日志脱敏: target.ReadOnly=true; 凭据不 body 记录; 真实库 PARTIAL.
+D788 可控阻塞中间态/输入可用: statusRunning 时 UI 可用, 停止可用; run 冻结连接.
+D789 多标签并存全局执行门禁: app.runningSession!=-1 拒绝新 run; runCurrent 校验.
+D790 完成后下次运行不复用旧 ID: new runID per submit; lateEventBelongsTo runID 匹配.
