@@ -9,3 +9,8 @@
 "D1718","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1718 Win7x64 cand Win11 run smoke PASS"
 "D1719","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1719 Win7x86 cand Win11 run smoke PASS"
 "D1720","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","LOCAL|checks/D1716-D1720.md|D1720 Demo start offline"
+"D1721","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1721 Win7SP1 x64 real (no Win7)"
+"D1722","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1722 Win7 x64 run editor (no Win7)"
+"D1723","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1723 Win7 first frame (no Win7)"
+"D1724","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1724 Win7 drag/exit (no Win7)"
+"D1725","PARTIAL","e5cdbcb7c5876188ad0519add88c826c0cbcbe15","SOURCE|checks/D1721-D1725.md|D1725 Win7 DLL/exit (no Win7)"
