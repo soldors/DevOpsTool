@@ -1,0 +1,6 @@
+V903 D806-D810 delivery:
+D806 真实只读测试命令/结果: OPSTOOL_PG_LIVE=1 go test -tags live ./internal/adapters/postgres (env absent -> PARTIAL); 离线: go test ./cmd/opstool -run 'TestV903|TestD26|TestV701'.
+D807 外部授权机器待验条件: 授权只读 PG 角色 + 回环 DSN.
+D808 50 轮提交/所有权核对: 10 组 SHA 见 CSV; 仅本线文件.
+D809 标签恢复/取消终态前后证据: 判定函数 + 既有测试.
+D810 封存起止引用进入后包: v9-V903-end.
