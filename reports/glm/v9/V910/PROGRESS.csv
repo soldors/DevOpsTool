@@ -1,11 +1,11 @@
 Round,Status,Commit,Evidence
-G911-G915,PASS,PLACEHOLDER,four-package alignment + v7/v8 carry-forward
-G916-G920,PASS,PLACEHOLDER,SSH close baselines (TestV710G534/G536/G538)
-G921-G925,PASS,PLACEHOLDER,API draft/response isolation (TestV810G686)
-G926-G930,PASS,PLACEHOLDER,SFTP one-fail-other-continues (TestV810G688)
-G931-G935,PASS,PLACEHOLDER,long list prepend stress (TestV810G691)
-G936-G940,PASS,PLACEHOLDER,same-name detail toggle + form/test isolation
-G941-G945,PASS,PLACEHOLDER,zero-resource paths + unwritable dir gate (TestV710G541)
-G946-G950,PASS,PLACEHOLDER,gate inventory + boundary (TestV710G546)
-G951-G955,PASS,PLACEHOLDER,150+50-round ledger; SHA continuity; CSV completeness
-G956-G960,PASS,PLACEHOLDER,250-round final; v9-V910-end tag
+G911-G915,PASS,edbf4b8,four-package alignment + v7/v8 carry-forward
+G916-G920,PASS,edbf4b8,SSH close baselines (TestV710G534/G536/G538)
+G921-G925,PASS,edbf4b8,API draft/response isolation (TestV810G686)
+G926-G930,PASS,edbf4b8,SFTP one-fail-other-continues (TestV810G688)
+G931-G935,PASS,edbf4b8,long list prepend stress (TestV810G691)
+G936-G940,PASS,edbf4b8,same-name detail toggle + form/test isolation
+G941-G945,PASS,edbf4b8,zero-resource paths + unwritable dir gate (TestV710G541)
+G946-G950,PASS,edbf4b8,gate inventory + boundary (TestV710G546)
+G951-G955,PASS,edbf4b8,150+50-round ledger; SHA continuity; CSV completeness
+G956-G960,PASS,edbf4b8,250-round final; v9-V910-end tag
