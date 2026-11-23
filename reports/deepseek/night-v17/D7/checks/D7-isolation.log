@@ -1,0 +1,6 @@
+dir=C:\Users\admin\AppData\Local\Temp\v17A_2034530834 exit=0 last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+dir=C:\Users\admin\AppData\Local\Temp\v17B_676651258 exit=0 last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+live+smoke exit=1 stderr=真实连接模式需使用 GDI，且不支持模拟自检和自动运行
+dirA files: ssh_hosts.json
+dirB files: 
+dirA=C:\Users\admin\AppData\Local\Temp\v17A_2034530834 dirB=C:\Users\admin\AppData\Local\Temp\v17B_676651258

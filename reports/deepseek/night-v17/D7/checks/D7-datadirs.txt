@@ -1,0 +1,2 @@
+d1=C:\Users\admin\AppData\Local\Temp\v17dirA_519348264
+d2=C:\Users\admin\AppData\Local\Temp\v17dirB_161238938
