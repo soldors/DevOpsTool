@@ -1,0 +1,6 @@
+V809 D706-D710 merge delivery:
+D706 scope 语义修改/v7 代码恢复位置: 本线 v8 改动仅 ui_v8_sql_*/shell_*/a11y_* + native_windows.go 字段; v7 代码未恢复改动(沿用).
+D707 五包各 30 编号 + 六段证据: V801/V803/V805/V807/V809 各 30 行 + 6 组 SHA.
+D708 Git 截图与报告数量对账: V801/V803/V805 shots 实际; V809 截图因锁屏阻塞(如实记录, 不虚增).
+D709 用户可见入口待跨线接线: catalog-refresh / find 键盘路由 / UIA WM_GETOBJECT (见各包 INTEGRATION).
+D710 归档五包 150 轮 + 候选哈希 + 待验清单: 本表 + FINAL.
