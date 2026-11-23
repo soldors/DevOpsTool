@@ -1,0 +1,6 @@
+V905 D851-D855 review contract:
+D851 DevTools 原子写入/可见索引(R03 WriteAtomic/VisibleDataIndices): writeCSV temp+rename; buildExportSnapshot order.
+D852 不改只读/导出公式保护: writeCSV csvEscape 前置 ' for =+-@; ReadOnly 保留.
+D853 共享 ops 路由/终态/状态栏最小改动: exportCSV liveExport Cancel + events; 见 INTEGRATION.
+D854 窗口冒烟/输出检查: GDI PASS.
+D855 Codex 手测路线(失败/取消/成功): 见 FINAL/INTEGRATION.
