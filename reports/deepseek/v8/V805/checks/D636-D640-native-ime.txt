@@ -1,0 +1,6 @@
+V805 D636-D640 native editor + real IME:
+D636 Scintilla 选区/复制/F5/Ctrl+Enter: Pane.Selection/SetSelection; runCurrent/editor windowProc (Codex).
+D637 查找搜索高亮 vs 主动选择独立: runIgnoresFindHighlightInExec + clearFindSelection; TestV805RunIgnoresFindHighlight.
+D638 有/无输入法启动交互: 无 IME 时 handleIME ime.active=false, 普通字符直入; shots/D638-dark.png.
+D639 授权 Win11 前台实输拼音+截图: 本会话 headless 无真实 IME → PARTIAL (见 FINAL, 复现步骤).
+D640 Win7/10 实输: 无 Win7/10 环境 → PARTIAL; 模拟消息(TestV805*)与真机分列.
