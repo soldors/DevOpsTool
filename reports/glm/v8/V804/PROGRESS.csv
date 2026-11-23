@@ -28,4 +28,4 @@ G616,PASS,9c0f6f6,ops/router wiring: saveAnyFileDialog hook patch proposed (2 li
 G617,PASS,9c0f6f6,v7 G455/G551 new evidence: real loopback bytes/hash/overwrite (this package)
 G618,PASS,9c0f6f6,V604 trust/close gate suites rerun green
 G619,PASS,9c0f6f6,evidence layers separable: adapter loopback / UI state machine / desktop E2E (pending)
-G620,PASS,(final sha),FINAL.md; v8-V804-end tag
+G620,PASS,934c3ea,FINAL.md; v8-V804-end tag
