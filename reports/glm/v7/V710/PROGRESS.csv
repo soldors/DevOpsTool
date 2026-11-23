@@ -24,8 +24,8 @@ G552,PASS,30a572f,go test ./... incl live paths (openAPILive/openLiveWorkbench f
 G553,PASS,30a572f,CGO=0 amd64/386 builds OK (dist); same-machine only (no real-device run)
 G554,PASS,30a572f,env matrix in FINAL (Win7/10/11, RDP, screen reader, IME)
 G555,PASS,30a572f,ownership re-check: diff limited to GLM files + documented shared fields
-G556,PASS,(final),150-round ledger verified vs tags and CSVs (checks/G556-ledger.md)
-G557,PASS,(final),per-package references adopted/verified (checks in each package)
-G558,PASS,(final),cross-line wiring by entry/priority = checks/G558-wiring.md
-G559,PASS,(final),SHA continuity verified (each start = previous end; checkpoints every 5 rounds)
+G556,PASS,e7a158c,150-round ledger verified vs tags and CSVs (checks/G556-ledger.md)
+G557,PASS,e7a158c,per-package references adopted/verified (checks in each package)
+G558,PASS,e7a158c,cross-line wiring by entry/priority = checks/G558-wiring.md
+G559,PASS,e7a158c,SHA continuity verified (each start = previous end; checkpoints every 5 rounds)
 G560,PASS,bfd5b21,FINAL.md sealed; v7-V710-end tag
