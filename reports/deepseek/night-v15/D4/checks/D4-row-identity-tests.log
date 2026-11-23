@@ -1,0 +1,10 @@
+=== RUN   TestD4SelectionTracksAbsRowAcrossSort
+--- PASS: TestD4SelectionTracksAbsRowAcrossSort (0.00s)
+=== RUN   TestD4FilterHidesSelectedInvalidates
+--- PASS: TestD4FilterHidesSelectedInvalidates (0.00s)
+=== RUN   TestD4StableSortEqualKeys
+--- PASS: TestD4StableSortEqualKeys (0.00s)
+=== RUN   TestD4NullVsEmptyPreserved
+--- PASS: TestD4NullVsEmptyPreserved (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.042s
