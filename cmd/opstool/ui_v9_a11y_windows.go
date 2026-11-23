@@ -1,15 +1,6 @@
 package main
 
-// ui_v9_a11y_windows.go · V907 实验性 UIA 原生桥的“provider 导航”可测补充。
-//
-// v8 已有 enumerateA11y()（根/子/runtimeID/Name/Role/Enabled/Selected/Focused/bounds）
-// 与 -uia-probe（DLL 探测）。真实 COM IRawElementProviderSimple + WM_GETOBJECT 由 Codex 接线；
-// 本文件把 provider 需要的行为提成可独立单测的纯逻辑：
-//   - a11yParent：按 RuntimeID 找父（Navigate Parent）。
-//   - a11yChildAt / a11yChildCount：Navigate children 顺序。
-//   - a11yScreenBounds：client rect + 窗口原点 → 屏幕坐标（Bounds 属性）。
-//   - a11yVisibleTree：移除零矩形/隐藏节点后的可访问树（隐藏区域不暴露，D878）。
-//   - a11yScaleRect：按 DPI 缩放矩形（模拟高 DPI 校对，D879）。
+import "math"
 
 // a11yParent 返回 parentRuntimeID 对应的父节点；根(ok=false 表示无父)。
 func a11yParent(root a11yNode, target []int) (a11yNode, bool) {
@@ -69,25 +60,21 @@ func a11yScreenBounds(n a11yNode, winX, winY int32) a11yNode {
 
 // a11yVisibleTree 返回移除零矩形（隐藏/未布局）节点后的可访问树。
 // 零面积节点不暴露给客户端（D878 隐藏区域移除焦点/不可选元素）。
-func a11yVisibleTree(n a11yNode) (a11yNode, bool) {
-	if n.W <= 0 || n.H <= 0 {
-		// 根即便零矩形也保留（窗口根总能被查询）；仅子节点剔除。
-	}
+func a11yVisibleTree(n a11yNode) a11yNode {
 	out := n
 	out.Children = nil
 	for _, ch := range n.Children {
 		if ch.W <= 0 || ch.H <= 0 {
 			continue
 		}
-		vc, _ := a11yVisibleTree(ch)
-		out.Children = append(out.Children, vc)
+		out.Children = append(out.Children, a11yVisibleTree(ch))
 	}
-	return out, true
+	return out
 }
 
 // a11yScaleRect 按 dpi/96 缩放节点矩形（模拟高 DPI 校对）。
 func a11yScaleRect(n a11yNode, dpi int32) a11yNode {
-	s := func(v int32) int32 { return int32((int64(v)*int64(dpi) + 48) / 96) }
+	s := func(v int32) int32 { return int32(math.Round(float64(v) * float64(dpi) / 96)) }
 	n.X, n.Y, n.W, n.H = s(n.X), s(n.Y), s(n.W), s(n.H)
 	return n
 }

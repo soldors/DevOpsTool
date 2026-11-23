@@ -31,9 +31,9 @@ G789,PASS,ba3a36f,TestV704G447 (background close keeps foreground input)
 G790,PASS,ba3a36f,night G461 (terminal display + hit consistency)
 G791,PASS,ba3a36f,adapter CancelAtSubsystemPhase/ReadPhase (precise cancel)
 G792,PASS,ba3a36f,adapter read/confirm/commit boundary suites
-G793,PASS,ba3a36f,TestV904G793ResourceRecycle (server zero, time cap)
+G793,PASS,ba3a36f,"TestV904G793ResourceRecycle (server zero, time cap)"
 G794,PASS,ba3a36f,TestV710G534 (two parallel sessions close entire window)
-G795,PASS,ba3a36f,TestV904G795WindowCloseAudit (close: no dup audit, no temp files)
+G795,PASS,ba3a36f,"TestV904G795WindowCloseAudit (close: no dup audit, no temp files)"
 G796,PASS,ba3a36f,save-as/overwrite/Esc/refocus with foreground = PARTIAL (desktop needed)
 G797,PASS,ba3a36f,real dialog error path continuity = adapter error suites
 G798,PASS,ba3a36f,night G798 (DPI/dark/compact reachability)

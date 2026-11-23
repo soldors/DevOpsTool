@@ -24,12 +24,12 @@ G732,PASS,1134c65,TestV902G732OrphanInheritOnce
 G733,PASS,1134c65,TestV702G417PurgeDeleted (deleted -> drafts cleaned)
 G734,PASS,1134c65,TestV602G271 (create collection: no content bleed to new item)
 G735,PASS,1134c65,TestV902G735EnvSwitchNoDraftChange
-G736,PASS,1134c65,save via temp dir reopen (V602 G273 suites, D62)
+G736,PASS,1134c65,"save via temp dir reopen (V602 G273 suites, D62)"
 G737,PASS,1134c65,write failure keeps edit+position (V702 G416 chmod-only on Windows = validation fail path)
 G738,PASS,1134c65,restore write -> retry persisted (TestV702G416)
 G739,PASS,1134c65,old version file compat (internal/core/apicfg suites)
 G740,PASS,1134c65,reference-only credential handling (TestD62SaveReopenProtectedRequestNoPlaintext)
-G741,PASS,1134c65,TestV902G741SendSnapshotFrozen (edit during send, frozen backend content)
+G741,PASS,1134c65,"TestV902G741SendSnapshotFrozen (edit during send, frozen backend content)"
 G742,PASS,1134c65,TestV602G148 (switch request: old response not masking current)
 G743,PASS,1134c65,cancel/timeout/cert three recovery paths (V602 D31/D32 suites)
 G744,PASS,1134c65,D60NoCredentialZeroOutbound (forbidden config = zero requests)

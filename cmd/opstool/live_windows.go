@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -266,22 +265,7 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			d.setToast(ev.Err.Message)
 		}
 	case core.EventExport:
-		if d.liveExport != core.TransferID(ev.ID) {
-			return
-		}
-		if ev.Err != nil {
-			d.setToast(ev.Err.Message)
-		}
-		switch ev.State {
-		case "succeeded":
-			if out, ok := ev.Payload.(*export.Outcome); ok {
-				d.setToast(fmt.Sprintf("已导出 %d 行", out.RowsWritten))
-			}
-			d.liveExport = ""
-		case "failed", "canceled":
-			d.liveExport = ""
-		}
-		d.invalidate()
+		d.onExportEvent(ev)
 	}
 }
 

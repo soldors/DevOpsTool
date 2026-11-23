@@ -177,7 +177,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 	if s == nil {
 		return // 会话已关闭
 	}
-	if s.runID == "" || s.runID != e.runID {
+	if !lateEventBelongsTo(e.sessionID, e.runID, s.id, s.runID) {
 		return // 迟到的旧事件
 	}
 	switch e.kind {
@@ -259,51 +259,68 @@ func (d *nativeWindow) cancelRun(s *session) {
 
 // exportCSV 用当前结果快照 + 筛选/排序顺序导出。
 func (d *nativeWindow) exportCSV() {
-	if d.live != nil && d.liveExport != "" {
-		d.live.exports.Cancel(d.liveExport)
-		d.setToast("正在取消导出")
+	if d.exportUI.busy() {
+		d.cancelExport()
 		return
 	}
 	s := d.app.currentSession()
-	if s == nil || s.result == nil || s.result.status != statusDone {
+	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 {
 		return
 	}
 	snap := *s.result
-	assetName := snap.assetID
 	view := buildExportSnapshot(s.result, s.view)
+	d.exportUI = exportProgress{phase: exportChoosing}
+	d.invalidate()
 	path := d.saveFileDialog("导出 CSV", "查询结果.csv")
+	if d.closed {
+		return
+	}
 	if path == "" {
-		d.setToast("已取消导出")
+		d.exportUI.phase = exportCanceled
+		d.setToast(exportProgressLabel(d.exportUI))
 		d.invalidate()
 		return
 	}
 	if d.live != nil && snap.raw != nil {
-		id, err := d.live.exports.Start(d.live.ctx, export.Request{
+		service := d.live.exports
+		id, err := service.Start(d.live.ctx, export.Request{
 			TargetPath: path, Snapshot: snap.raw, Order: view.Order, IncludeHeader: true,
 		})
 		if err != nil {
-			d.setToast(err.Error())
+			d.exportUI.phase = exportFailed
+			d.setToast("导出失败：" + err.Error())
+			d.invalidate()
 			return
 		}
-		d.liveExport = id
-		d.setToast(fmt.Sprintf("正在导出 %d 行…", len(view.Order)))
+		d.exportUI = exportProgress{id: id, phase: exportRunning, rowsTotal: int64(len(view.Order)),
+			cancel: func() { service.Cancel(id) }}
 		d.invalidate()
 		return
 	}
-	displayRows := view.Rows
-	runID := snap.runID
-	d.setToast(fmt.Sprintf("正在导出 %d 行…", len(displayRows)))
+	d.startDemoExport(snap, view.Rows, path)
+}
+
+func (d *nativeWindow) startDemoExport(snap resultSnapshot, rows []cellRow, path string) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	id := core.NewTransferID()
+	d.exportUI = exportProgress{id: id, phase: exportRunning, rowsTotal: -1, cancel: cancel, done: done}
 	d.invalidate()
+	service := d.mock
 	go func() {
-		_, err := d.mock.Export(context.Background(), snap, displayRows, path)
-		d.postToUI(func() {
-			if err != nil {
-				d.setToast("导出失败：" + err.Error())
-			} else {
-				d.setToast(fmt.Sprintf("已导出 %d 行（目标 %s，执行 %s）", len(displayRows), assetName, runID))
-			}
-			d.invalidate()
-		})
+		defer close(done)
+		defer cancel()
+		_, err := service.Export(ctx, snap, rows, path)
+		ev := core.Event{ID: string(id), State: "succeeded",
+			Payload: &export.Outcome{RowsWritten: int64(len(rows))}}
+		switch {
+		case errors.Is(err, context.Canceled):
+			ev.State = "canceled"
+		case err != nil:
+			ev.State = "failed"
+			ev.Err = core.NewError(core.ErrStorage, "export.demo", "无法写入目标文件", err)
+		}
+		d.postToUI(func() { d.onExportEvent(ev) })
 	}()
 }
 
@@ -406,6 +423,9 @@ func csvEscape(v string) string {
 
 // saveFileDialog 调 Win32 另存为对话框；失败返回空串（视为取消）。
 func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
+	if d.exportDialogTarget != nil {
+		return d.exportDialogTarget(title, defaultName)
+	}
 	return wutil.SaveFileEx(wutil.OpenFileOption{
 		HwndOwner:   d.hwnd,
 		Title:       title,

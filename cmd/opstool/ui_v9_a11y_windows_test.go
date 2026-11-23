@@ -56,7 +56,7 @@ func TestV907ScreenBounds(t *testing.T) {
 
 func TestV907VisibleTreeRemovesZeroRect(t *testing.T) {
 	root := v907Tree()
-	vis, _ := a11yVisibleTree(root)
+	vis := a11yVisibleTree(root)
 	// 隐藏占位(42,1) 应被移除；模块导航保留。
 	if _, ok := a11yFindByRuntimeID(vis, []int{42, 1}); ok {
 		t.Fatal("zero-rect node should be removed from visible tree")
@@ -67,10 +67,10 @@ func TestV907VisibleTreeRemovesZeroRect(t *testing.T) {
 }
 
 func TestV907ScaleRect(t *testing.T) {
-	n := a11yNode{X: 10, Y: 10, W: 100, H: 30}
+	n := a11yNode{X: -10, Y: 10, W: 100, H: 30}
 	// 144 DPI → ×1.5。
 	s := a11yScaleRect(n, 144)
-	if s.W != 150 || s.H != 45 || s.X != 15 || s.Y != 15 {
+	if s.W != 150 || s.H != 45 || s.X != -15 || s.Y != 15 {
 		t.Fatalf("scaled=%+v", s)
 	}
 }

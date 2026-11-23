@@ -152,11 +152,10 @@ func (d *nativeWindow) imeReadString(gcs uintptr) string {
 	}
 	buf := make([]uint16, int(n)/2+1)
 	read, _, _ := procImmGetCompositionStringW.Call(himc, gcs, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)*2))
-	if int32(read) <= 0 {
+	if int32(read) <= 0 || read%2 != 0 || read/2 > uintptr(len(buf)) {
 		return ""
 	}
-	length := min(int(read)/2, len(buf))
-	return syscall.UTF16ToString(buf[:length])
+	return decodeIMEText(buf[:read/2])
 }
 
 // positionCompositionWindow 把 IME 组合窗口移到当前聚焦文本框附近（光标处）。

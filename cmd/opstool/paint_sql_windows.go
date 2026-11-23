@@ -593,17 +593,22 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	}
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
-	if d.liveExport != "" {
-		exportLabel = "取消导出"
-		canExport = true
+	switch d.exportUI.phase {
+	case exportChoosing:
+		exportLabel, canExport = "选择文件…", false
+	case exportRunning:
+		exportLabel, canExport = "取消导出", true
+	case exportCanceling:
+		exportLabel, canExport = "正在取消…", false
 	}
 	drawSecondaryButton(dc, p, c, exportR, exportLabel, canExport, d.hoverIn(exportR))
-	// 导出图标（同源）叠加在按钮左侧；文案保持右侧。
-	ecol := c.Text
-	if !canExport {
-		ecol = c.DisabledText
+	if !d.exportUI.busy() {
+		ecol := c.Text
+		if !canExport {
+			ecol = c.DisabledText
+		}
+		iconExport(dc, p, box(exportR.Left+px(10), exportR.Top+(exportR.Bottom-exportR.Top-px(14))/2, px(14), px(14)), ecol)
 	}
-	iconExport(dc, p, box(exportR.Left+px(10), exportR.Top+(exportR.Bottom-exportR.Top-px(14))/2, px(14), px(14)), ecol)
 	if canExport {
 		d.hits.addFocus(exportR, act("export", "", 0), exportLabel)
 	}

@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -215,7 +216,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
-			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row",
+			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export",
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
@@ -590,7 +591,6 @@ func (d *nativeWindow) dispatch(a action) {
 	case "settings":
 		d.showThemeSettings()
 	case "tab":
-		d.saveSessionView()
 		d.activateSession(a.n)
 	case "tab-cycle":
 		d.cycleTab(a.n)
@@ -1026,21 +1026,20 @@ func (d *nativeWindow) saveSessionView() {
 func (d *nativeWindow) newSession() {
 	id := d.app.nextID
 	d.app.nextID++
-	assetID := "orders-prod"
+	assetID, browseID := "orders-prod", "orders-prod"
 	if d.live != nil {
-		assetID = ""
+		assetID, browseID = "", ""
 	}
 	if s := d.app.currentSession(); s != nil {
-		assetID = s.browse
+		assetID, browseID = s.assetID, s.browse
 	}
 	s := &session{
 		id: id, name: fmt.Sprintf("新建查询 %d.sql", id),
-		text: sampleQueryFor(assetID), assetID: assetID, browse: assetID,
+		text: sampleQueryFor(assetID), assetID: assetID, browse: browseID,
 		view: defaultView(),
 	}
 	d.app.sessions = append(d.app.sessions, s)
-	d.app.active = len(d.app.sessions) - 1
-	d.activateSession(d.app.active)
+	d.activateSession(len(d.app.sessions) - 1)
 }
 
 func (d *nativeWindow) openSessionFor(assetID string) {
@@ -1055,8 +1054,7 @@ func (d *nativeWindow) openSessionFor(assetID string) {
 	d.app.nextID++
 	s := &session{id: id, name: fmt.Sprintf("查询 %s.sql", assetID), text: sampleQueryFor(assetID), assetID: assetID, browse: assetID, view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s)
-	d.app.active = len(d.app.sessions) - 1
-	d.activateSession(d.app.active)
+	d.activateSession(len(d.app.sessions) - 1)
 }
 
 func sampleQueryFor(assetID string) string {
@@ -1070,22 +1068,36 @@ func sampleQueryFor(assetID string) string {
 }
 
 func (d *nativeWindow) closeSession(index int) {
+	d.closeQuerySession(index, func() bool {
+		answer := wapi.MessageBoxW(d.hwnd, "是否取消正在执行的查询并关闭标签？", windowTitle,
+			wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
+		return answer == wapi.ID_YES
+	})
+}
+
+func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
 	s := d.app.sessions[index]
-	if s.closeAfterRun {
+	if s.closeAfterRun || d.queryClosePrompt {
 		return
 	}
-	if s.runID != "" {
-		answer := wapi.MessageBoxW(d.hwnd, "是否取消正在执行的查询并关闭标签？", windowTitle,
-			wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
-		if answer != wapi.ID_YES {
+	if runID := s.runID; runID != "" {
+		d.queryClosePrompt = true
+		confirmed := confirm()
+		d.queryClosePrompt = false
+		// A native dialog pumps messages. Reacquire the original tab after
+		// it closes and never cancel a newer run on the same tab.
+		index = slices.Index(d.app.sessions, s)
+		if d.closed || !confirmed || index < 0 {
 			return
 		}
 		if s.runID != "" {
-			s.closeAfterRun = true
-			d.cancelRun(s)
+			if s.runID == runID {
+				s.closeAfterRun = true
+				d.cancelRun(s)
+			}
 			return
 		}
 	}
@@ -1093,19 +1105,27 @@ func (d *nativeWindow) closeSession(index int) {
 }
 
 func (d *nativeWindow) removeQuerySession(index int) {
+	wasActive := d.app.active == index
+	if wasActive {
+		d.cancelInputComposition()
+		d.finishSQLFind()
+		d.focusAfterPaint = action{}
+		d.connPicker = connPickerState{}
+	}
 	d.cancelLiveBrowse(d.app.sessions[index])
 	d.releasePane(d.app.sessions[index].id)
-	d.app.sessions = append(d.app.sessions[:index], d.app.sessions[index+1:]...)
-	if len(d.app.sessions) == 0 {
+	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
+	next := activeAfterRemove(d.app.active, index, len(d.app.sessions))
+	if wasActive && d.app.module == moduleSQL && next >= 0 {
 		d.app.active = -1
-		d.invalidate()
+		d.activateSession(next)
 		return
 	}
-	active := d.app.active
-	if active > index {
-		active--
+	d.app.active = next
+	if wasActive && d.app.module == moduleSQL {
+		d.relayout()
 	}
-	d.activateSession(min(active, len(d.app.sessions)-1))
+	d.invalidate()
 }
 
 // ---------- 浏览与绑定 ----------

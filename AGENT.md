@@ -1,12 +1,12 @@
 # OpsTool Agent 开发指南
 
-OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。当前集成版支持 PostgreSQL 只读查询、受保护 API、SSH/SFTP 以及本地审计。当前 v9 工作聚焦实际窗口交互、模块恢复、实验无障碍和双架构实机验收。 [v8 联合评审](tasks/long-run-v8/integration-review.md)
+OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。当前集成版支持 PostgreSQL 只读查询、受保护 API、SSH/SFTP 以及本地审计。当前集成版 v9 接通 SQL 标签关闭、CSV 导出进度与取消，并复核中文输入和实验无障碍。 [v9 联合评审](tasks/long-run-v9/integration-review.md)
 
 ## 先读哪些文件
 
 | 文件 | 用途 |
 | --- | --- |
-| [v9 五包长任务](tasks/long-run-v9/README.md) | 每条线 250 轮，含任务单、总提示词和收件检查 |
+| [v9 五包长任务](tasks/long-run-v9/README.md) | 每条线 250 轮，含任务单、总提示词和收件检查。见 [v9 联审](tasks/long-run-v9/integration-review.md) |
 | [v8 五包长任务](tasks/long-run-v8/README.md) | 每线 150 轮，含任务单、总提示词、实机与收件检查。见 [v8 联审](tasks/long-run-v8/integration-review.md) |
 | [v7 五包长任务](tasks/long-run-v7/README.md) | 每线 150 轮、两份总提示词和收件检查。见 [v7 联审](tasks/long-run-v7/integration-review.md) |
 | [v6 五包长任务](tasks/long-run-v6/README.md) | 两线各 150 轮，以 SQL、原生交互和五模块业务闭环为重点 |

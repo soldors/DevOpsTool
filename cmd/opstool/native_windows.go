@@ -18,7 +18,6 @@ import (
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
-	"opstool/internal/core"
 	"opstool/internal/core/credentials"
 	"opstool/internal/editor"
 )
@@ -39,42 +38,44 @@ var (
 )
 
 type nativeWindow struct {
-	hwnd            uintptr
-	dpi             int32
-	thread          uint32
-	instance        uintptr
-	painter         nativePainter
-	app             *appState
-	hits            hitRegistry
-	popupHits       hitRegistry
-	windowBuffer    paintBuffer
-	popupBuffer     paintBuffer
-	windowHover     hoverState
-	popupHover      hoverState
-	paintHover      *hoverState
-	layout          layout
-	editorLib       *editor.Library
-	panes           map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
-	mock            *mockService
-	live            *liveWorkbench
-	liveExport      core.TransferID
-	popup           uintptr
-	popupKind       string
-	uiaExperimental bool // V807 原生无障碍实验 provider 开关（默认关闭，走 GDI）
-	popupFocus      int
-	conn            *connDialogState
-	startSize       string
-	autorunMode     string
-	ime             imeState       // D52 IME 组合态
-	authProv        authProvider   // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
-	sshLive         *sshLive       // D63 -live SSH/SFTP 桥
-	sshPendingToken map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
-	sshHostsErr     error
-	liveDataDir     string // -live 数据目录（SSH 主机持久化）
-	focusAfterPaint action
-	apiURL          apiURLGeometry
-	connPicker      connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
-	find            findState       // V605 编辑器轻量查找
+	hwnd               uintptr
+	dpi                int32
+	thread             uint32
+	instance           uintptr
+	painter            nativePainter
+	app                *appState
+	hits               hitRegistry
+	popupHits          hitRegistry
+	windowBuffer       paintBuffer
+	popupBuffer        paintBuffer
+	windowHover        hoverState
+	popupHover         hoverState
+	paintHover         *hoverState
+	layout             layout
+	editorLib          *editor.Library
+	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
+	mock               *mockService
+	live               *liveWorkbench
+	exportUI           exportProgress
+	exportDialogTarget func(title, defaultName string) string
+	queryClosePrompt   bool
+	popup              uintptr
+	popupKind          string
+	uiaExperimental    bool // V807 原生无障碍实验 provider 开关（默认关闭，走 GDI）
+	popupFocus         int
+	conn               *connDialogState
+	startSize          string
+	autorunMode        string
+	ime                imeState       // D52 IME 组合态
+	authProv           authProvider   // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
+	sshLive            *sshLive       // D63 -live SSH/SFTP 桥
+	sshPendingToken    map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
+	sshHostsErr        error
+	liveDataDir        string // -live 数据目录（SSH 主机持久化）
+	focusAfterPaint    action
+	apiURL             apiURLGeometry
+	connPicker         connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
+	find               findState       // V605 编辑器轻量查找
 
 	// 交互状态
 	focusIndex       int
@@ -163,6 +164,12 @@ func runNative(opts startOptions) error {
 	dumpFontResolutions()
 	d.mock = newMockService()
 	d.mock.emitToUI = d.postToUI
+	defer func() {
+		d.cancelExport()
+		if done := d.exportUI.done; done != nil {
+			<-done
+		}
+	}()
 	defer func() { d.painter.release() }()
 	defer d.windowBuffer.release()
 	defer d.popupBuffer.release()
@@ -374,9 +381,13 @@ func (d *nativeWindow) activateSession(index int) {
 	}
 	d.cancelInputComposition()
 	d.finishSQLFind()
+	d.saveSessionView()
 	d.focusAfterPaint = action{}
 	d.connPicker = connPickerState{}
 	d.app.active = index
+	if d.hwnd == 0 || d.app.module != moduleSQL {
+		return
+	}
 	s := d.app.sessions[index]
 	_ = d.ensurePane(s)
 	for _, other := range d.app.sessions {

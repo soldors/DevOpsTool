@@ -180,6 +180,15 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		}
 		p.textLeft(dc, box(x, bar.Top, px(220), bar.Bottom-bar.Top), p.status, c.Muted, taskText)
 		x += px(220)
+		if d.exportUI.busy() {
+			if text := exportProgressLabel(d.exportUI); text != "" {
+				w := min(px(160), max(0, bar.Right-x-px(12)))
+				if w > 0 {
+					p.textLeft(dc, box(x, bar.Top, w, bar.Bottom-bar.Top), p.status, c.Muted, text)
+					x += w
+				}
+			}
+		}
 	}
 	if d.app.statusMsg != "" && d.started.IsZero() {
 		p.textLeft(dc, box(x, bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
