@@ -48,4 +48,4 @@ G1056,PASS,efd42f1,"dual-server bytes/hash"
 G1057,PASS,efd42f1,"cancel no target"
 G1058,PASS,efd42f1,"multi-session attribution"
 G1059,PASS,efd42f1,"trust/gate verified"
-G1060,PASS,efd42f1,"resource release final"
+G1060,PASS,185dcef,50-row ledger sealed; v10-V1004-end tag
