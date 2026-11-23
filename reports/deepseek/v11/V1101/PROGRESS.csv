@@ -1,0 +1,6 @@
+"Round","Status","Commit","Evidence"
+"D1211","PASS","ac902f1","LOCAL|checks/D1211-D1215.md|D1211 root provider externally read as OpsTool工作台/Window"
+"D1212","PASS","ac902f1","SOURCE|checks/D1211-D1215.md|D1212 SDK Simple/Fragment/FragmentRoot defs mapped"
+"D1213","PASS","ac902f1","INJECT|checks/D1211-D1215-tests.log|D1213 six nav + run/stop derived (whitelist test)"
+"D1214","PASS","ac902f1","SOURCE|checks/D1211-D1215.md|D1214 hit/layout same px source"
+"D1215","PASS","ac902f1","INJECT|checks/D1211-D1215-tests.log|D1215 minimal role/text whitelist frozen"
