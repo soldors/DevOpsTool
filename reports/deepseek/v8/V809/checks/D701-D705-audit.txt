@@ -1,0 +1,6 @@
+V809 D701-D705 handtest/measure/scope/fulltests/priority:
+D701 依赖缺失项逐步手测+预期画面: Win7 -GoExe; 真机 DPI; 真实 IME; 原生对话框 (见 FINAL 待验).
+D702 窗口/命中最小量测前后对照: 锚点 top46/session40/toolstrip32/shared48/sidebar268·208/status28/row34/detail320 (V801).
+D703 发布候选 vs 产品码/说明/第三方声明: 候选构建哈希见 D681-D690; 说明文件由发布方(用户); 第三方 THIRD_PARTY_NOTICES 未改.
+D704 Go 全量测试+默认/live vet+协议回环: go test ./... FAIL=0; go vet ./... 0; API loopback TestD31* PASS(既有).
+D705 联审优先顺序+自动回归触发: 见 INTEGRATION.
