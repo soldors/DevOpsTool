@@ -4,3 +4,8 @@
 "D1713","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","LOCAL|checks/D1711-D1715-env.txt|D1713 Win7补丁Go go1.26.1 存在"
 "D1714","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","SOURCE|checks/D1711-D1715.md|D1714 v12四包来源SHA 3441118"
 "D1715","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","SOURCE|checks/D1711-D1715.md|D1715 独立测试目录"
+"D1716","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1716 std x64 cold first smoke PASS"
+"D1717","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1717 std x86 Scintilla smoke PASS"
+"D1718","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1718 Win7x64 cand Win11 run smoke PASS"
+"D1719","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1719 Win7x86 cand Win11 run smoke PASS"
+"D1720","PASS","584dde54c58f5b289dfd39ce4bd983f1bcc0db31","LOCAL|checks/D1716-D1720.md|D1720 Demo start offline"
