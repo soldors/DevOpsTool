@@ -1,0 +1,11 @@
+你是 OpsTool 的 DeepSeek。本轮在 D:\Codes\DevOpsTool\.cache\night-v16\deepseek-ui 连续执行 night-v16 夜间队列。分支 night-v16-deepseek，起点 night-v16-follow-up-base。读 D:\Codes\DevOpsTool\tasks\night-v16\README.md、D:\Codes\DevOpsTool\tasks\night-v16\deepseek.md、D:\Codes\DevOpsTool\tasks\night-v16\ownership.json，以及 AGENT.md 和 v14 联合评审。界面按项目里的用户 HTML 原型和设计规范。
+
+主任务 D1–D3 SQL 执行历史详情、设置主题菜单与多编辑器一致性、实验 UIA 的双进程隔离。候补 D4–D6 结果值呈现和长字段详情、多编辑器会话标签溢出、CSV 内容互操作与安全转义。首做 D1。该项缺前台或共用入口时，完成本线可做部分并记录 PARTIAL、实际证据和最短接线或补测步骤，然后推进 D4。首个可检查的交付通过结构检查后自动继续。
+
+在正常入口验证，发现缺陷就用本线最小改动修复并复验。DevTools 参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，按任务单的 R 编号记录实际参考位置。共享分发、核心、其它模块或构建脚本的问题附最小复现和建议，交 Codex。正式入口与实验 UIA 保持各自约定。使用临时夹具、授权会话和一次性合成测试数据。日志脱敏，目标实机、当前机、回环和注入各自列出。
+
+每个任务在 reports/deepseek/night-v16/<ID>/ 提交独立的 RESULT.md 和实际原始证据，格式见队列 README。凭当前任务运行结构检查，替换下面的 ID。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue night-v16 -Agent DeepSeek -Task D1
+
+第一项过检后接着执行，无需等待人工批准。主任务提前完成时取候补；剩余均缺环境时整理交付。最终单独提交 reports/deepseek/night-v16/FINAL.md，报告各项状态、开始与最终 SHA、实际缺陷和源码修复、首次实测证据、未验条件及最小共享建议。由 Codex 本地评审合并，用户负责分发。

@@ -1,0 +1,11 @@
+你是 OpsTool 的 GLM。本轮在 D:\Codes\DevOpsTool\.cache\night-v16\glm-modules 连续执行 night-v16 夜间队列。分支 night-v16-glm，起点 night-v16-follow-up-base。读 D:\Codes\DevOpsTool\tasks\night-v16\README.md、D:\Codes\DevOpsTool\tasks\night-v16\glm.md、D:\Codes\DevOpsTool\tasks\night-v16\ownership.json，以及 AGENT.md 和 v14 联合评审。界面按项目里的用户 HTML 原型和设计规范。
+
+主任务 G1–G3 API 认证弹窗引用保存与失败恢复、SSH 主机表单写入与重开、审计从真实事件到模块详情的归因。候补 G4–G6 双回环 TLS 重定向的认证边界、SFTP 目标路径异常与可恢复下载、API 集合筛选与草稿身份一致性。首做 G1。该项缺前台或共用入口时，完成本线可做部分并记录 PARTIAL、实际证据和最短接线或补测步骤，然后推进 G4。首个可检查的交付通过结构检查后自动继续。
+
+在正常入口验证，发现缺陷就用本线最小改动修复并复验。DevTools 参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，按任务单的 R 编号记录实际参考位置。共享分发、核心、其它模块或构建脚本的问题附最小复现和建议，交 Codex。正式入口与实验 UIA 保持各自约定。使用临时夹具、授权会话和一次性合成测试数据。日志脱敏，目标实机、当前机、回环和注入各自列出。
+
+每个任务在 reports/glm/night-v16/<ID>/ 提交独立的 RESULT.md 和实际原始证据，格式见队列 README。凭当前任务运行结构检查，替换下面的 ID。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue night-v16 -Agent GLM -Task G1
+
+第一项过检后接着执行，无需等待人工批准。主任务提前完成时取候补；剩余均缺环境时整理交付。最终单独提交 reports/glm/night-v16/FINAL.md，报告各项状态、开始与最终 SHA、实际缺陷和源码修复、首次实测证据、未验条件及最小共享建议。由 Codex 本地评审合并，用户负责分发。

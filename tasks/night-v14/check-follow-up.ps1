@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM')][string]$Agent,
     [Parameter(Mandatory)][ValidatePattern('^[DG][1-6]$')][string]$Task,
     [string]$WorktreesRoot,
-    [ValidateSet('night-v14', 'night-v15')][string]$Queue = 'night-v14'
+    [ValidateSet('night-v14', 'night-v15', 'night-v16')][string]$Queue = 'night-v14'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ if ($branch -cne "$Queue-$($lane.Slug)") { throw "Wrong branch: $branch." }
 $base = Invoke-ProjectGit @('rev-parse', '--verify', "refs/tags/$Queue-follow-up-base^{commit}")
 Invoke-ProjectGit @('merge-base', '--is-ancestor', $base, 'HEAD')
 
-$ownershipRules = if ($Queue -eq 'night-v14') { 'tasks/long-run-v14/ownership.json' } else { 'tasks/night-v15/ownership.json' }
+$ownershipRules = if ($Queue -eq 'night-v14') { 'tasks/long-run-v14/ownership.json' } else { "tasks/$Queue/ownership.json" }
 $ownershipPath = Join-Path $project $ownershipRules
 $source = (Get-Content -LiteralPath $ownershipPath -Raw | ConvertFrom-Json -AsHashtable)[$Agent]
 $report = "reports/$($lane.Slug)/$Queue"
