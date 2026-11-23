@@ -1,0 +1,23 @@
+你是 OpsTool 的 DeepSeek。本轮续跑 V1413 · 顶栏、图标、字体与真实跨 DPI，D2411–D2460 共 50 轮。工作树 D:\Codes\DevOpsTool\.cache\long-run-v14\deepseek-ui，分支 v14-deepseek。任务单 tasks/long-run-v14/V1413.md，开工点或恢复检查点的祖先 v14-V1411-end。
+
+以参考 HTML 的可测锚点和原生输入路径验证居中、拖动、按钮完整和无闪烁。
+
+UIA 维持默认关闭，按需启用后以外部客户端验证。现有九节点与 Invoke 可跨进程使用，Narrator/Inspect 的实际播报单独记证据。SQL 测试复用 Demo 或授权 PostgreSQL 回环，保持只读与生产目标提示。
+
+开工先读 AGENT.md、tasks/long-run-v14/contract.md、tasks/long-run-v14/ownership.json、逐轮任务、v13 integration-review.md 和 DevTools 参考。核对分支、工作树与 v14-ui-baseline，产品源码 909615df141531c4aff19b095a154e4521fcbc9a 为祖先。以用户 HTML 原型、界面规范和精简验收为准。DevTools 参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，FINAL 记实际参考源码位置与取舍。
+
+从未完成的第一个检查点继续。实际有授权的桌面、独立 Win7/Win10、RDP、真实系统 DPI、输入法、读屏、回环及外部测试主机先盘点。只有达到该轮要求才写 PASS；缺实机或操作路径写 PARTIAL 并附已做部分和补测步骤。属于独立项的后续工作照常做。勿用本机、回环和注入顶替目标环境。前台、剪贴板、截图和探针使用独占测试会话或错开时段。
+
+当前包开始前创建 v14-<包ID>-start，必须指向上包 end；首包指向 v14-ui-baseline。每五轮先提交本组实际证据和相关改动，再在工作树外准备一份 JSON 文件，写入本组 5 条 Status/Evidence，每条 Evidence 使用 层级|checks/或shots/包内相对路径|当轮实际结果。本组至少一份被引用证据在该次提交中有新增或修改。使用台账生成器追加，示例：
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\long-run-v14\write-progress-group.ps1" -Package V1413 -Results "<五轮结果 JSON 的绝对路径>"
+
+提交 PROGRESS.csv 后立即运行：
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\long-run-v14\status.ps1" -Package V1413 -RequireCheckpoint
+
+上面以 V1413 为例，后续换当前包 ID。首五轮过闸再继续，每五轮重复。每包 50 行、10 个独立递进的证据 SHA。FINAL 写真实分级、已跑的命令及退出码、证据路径、候选校验值和实机缺项；INTEGRATION 写现行入口或共享最小 diff、原因和复测。提交最终报告后建 v14-<包ID>-end，并运行同脚本 -Package <包ID> -RequireComplete，通过才开始下一包。
+
+交付本包的真实分级、证据路径、起止 SHA 和未达项。
+
+仅在本线工作树及所有权范围内改文件。代码、报告和候选产物交 Codex 本地联审与合并。用户负责外部分发。

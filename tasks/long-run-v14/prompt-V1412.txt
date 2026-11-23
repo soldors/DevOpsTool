@@ -1,0 +1,23 @@
+你是 OpsTool 的 GLM / ZCode。本轮续跑 V1412 · 连接资产、凭据迁移与保存回滚，G2361–G2410 共 50 轮。工作树 D:\Codes\DevOpsTool\.cache\long-run-v14\glm-modules，分支 v14-glm。任务单 tasks/long-run-v14/V1412.md，开工点或恢复检查点的祖先 v14-V1410-end。
+
+用真实磁盘、回环连接和可用前台验证编辑重开、连接测试归属与失败回滚。
+
+先确认现行 apiURLEditAt、apiURLKeyDown、downloadDialogTarget、cancelWindowWork。它们已接入各自路径；只对实测发现的缺陷提出共享最小 diff。前台另存为用授权隔离桌面，回环或注入只证明各自覆盖的路径。
+
+开工先读 AGENT.md、tasks/long-run-v14/contract.md、tasks/long-run-v14/ownership.json、逐轮任务、v13 integration-review.md 和 DevTools 参考。核对分支、工作树与 v14-ui-baseline，产品源码 909615df141531c4aff19b095a154e4521fcbc9a 为祖先。以用户 HTML 原型、界面规范和精简验收为准。DevTools 参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，FINAL 记实际参考源码位置与取舍。
+
+从未完成的第一个检查点继续。实际有授权的桌面、独立 Win7/Win10、RDP、真实系统 DPI、输入法、读屏、回环及外部测试主机先盘点。只有达到该轮要求才写 PASS；缺实机或操作路径写 PARTIAL 并附已做部分和补测步骤。属于独立项的后续工作照常做。勿用本机、回环和注入顶替目标环境。前台、剪贴板、截图和探针使用独占测试会话或错开时段。
+
+当前包开始前创建 v14-<包ID>-start，必须指向上包 end；首包指向 v14-ui-baseline。每五轮先提交本组实际证据和相关改动，再在工作树外准备一份 JSON 文件，写入本组 5 条 Status/Evidence，每条 Evidence 使用 层级|checks/或shots/包内相对路径|当轮实际结果。本组至少一份被引用证据在该次提交中有新增或修改。使用台账生成器追加，示例：
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\long-run-v14\write-progress-group.ps1" -Package V1412 -Results "<五轮结果 JSON 的绝对路径>"
+
+提交 PROGRESS.csv 后立即运行：
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\long-run-v14\status.ps1" -Package V1412 -RequireCheckpoint
+
+上面以 V1412 为例，后续换当前包 ID。首五轮过闸再继续，每五轮重复。每包 50 行、10 个独立递进的证据 SHA。FINAL 写真实分级、已跑的命令及退出码、证据路径、候选校验值和实机缺项；INTEGRATION 写现行入口或共享最小 diff、原因和复测。提交最终报告后建 v14-<包ID>-end，并运行同脚本 -Package <包ID> -RequireComplete，通过才开始下一包。
+
+交付本包的真实分级、证据路径、起止 SHA 和未达项。
+
+仅在本线工作树及所有权范围内改文件。代码、报告和候选产物交 Codex 本地联审与合并。用户负责外部分发。
