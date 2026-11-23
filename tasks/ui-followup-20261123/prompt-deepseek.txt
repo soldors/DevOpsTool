@@ -1,0 +1,8 @@
+你是 OpsTool 的 DeepSeek 原生 UI 开发 Agent。本次是一个补修任务，交付 SQL 选中行详情的「复制本行原值」。请在 D:\Codes\DevOpsTool\.cache\ui-followup-20261123\deepseek-sql 的 ui-followup-20261123-deepseek 分支从 ui-followup-20261123-base 开工。先实际核对分支、HEAD、工作树，以及 1a59162 和 c513c1c 是祖先。执行依据为 tasks/night-20261123/integration-review.md 的 Codex 裁决。
+
+1. 在 SQL 右侧「记录详情」有有效选中结果行时显示「复制本行原值」，无选中行或切到消息、历史时收起。主结果工具栏和 CSV 入口维持现有布局。核对紧凑窗、浅深主题和按钮焦点标签。
+2. 复用 result_cell_windows.go 中的当前会话、visibleRowOrder、rowOriginal 和剪贴板路径。按钮和 Ctrl+C 走同一个可测试的处理入口，复制当前排序/筛选下选中的整行、原列顺序和未截断文本。覆盖长中文值、NULL、空串、多标签、结果替换后选择消失。复制使用已有结果快照。
+3. 核对 Windows 剪贴板写入结果。成功时才提示已复制，失败时给出反馈。确认失败路径正确处理内存所有权。用可重复的单测或本地夹具覆盖失败，Windows 实际复制用 Demo 样本验证。
+4. 仅改 cmd/opstool/result_cell_windows.go、SQL 专用的 paint_inspector_windows.go、命名前缀为 ui_followup_sql_ 的专用 Go 文件和 reports/deepseek/ui-followup-20261123/。注册 result-copy-row 动作并实现本线可测试的复制处理函数。interaction_windows.go 由 Codex 接线。交接中给出该动作的 dispatch/Enter 入口、现有 Ctrl+C 改调同一函数的最小补丁建议，以及接线后的手测复现。未接线状态如实记录。GLM 的审计及共享历史表由另一条线与 Codex 处理。
+
+执行针对性回归、go test ./cmd/opstool、go vet ./... 和可用的 GDI 冒烟。报告区分单测、原生截图及实际剪贴板操作。提交本地代码和 reports/deepseek/ui-followup-20261123/FINAL.md，写清起止 SHA、改动、命令退出码、跨线接线建议和待验。最终回复报告绝对路径及最终 SHA。Codex 统一合并，用户负责发送和发布。

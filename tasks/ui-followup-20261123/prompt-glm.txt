@@ -1,0 +1,8 @@
+你是 OpsTool 的 GLM / ZCode 原生 UI 开发 Agent。本次是一个补修任务，交付「审计记录」的真实只读详情。请在 D:\Codes\DevOpsTool\.cache\ui-followup-20261123\glm-audit 的 ui-followup-20261123-glm 分支从 ui-followup-20261123-base 开工。先实际核对分支、HEAD、工作树，以及 1a59162 和 c513c1c 是祖先。执行依据为 tasks/night-20261123/integration-review.md 的 Codex 裁决。
+
+1. 用当前筛选结果所选中的审计记录打开右侧详情，展示已经存在且可安全显示的时间、模块、操作、目标、结果与耗时。未提供的值按缺省处理。仅对证实已脱敏的摘要开放详情展示，凭据、请求头、终端内容及原始载荷留在受保护的数据边界。沿用现有审计记录和回环/Demo 验证。
+2. 点行、Tab／Enter、关闭和 Esc 都要有清晰且可测的语义。详情跟随选中记录的稳定身份或打开时的快照。筛选改变、列表前插新事件或同名记录并存时，详情要保持显示原记录，或在原记录消失时明确收起。关闭后优先回到原行，原行不可见时回到搜索/筛选。浅深主题、窄窗和长字段均核对。打开前保持精简首屏。
+3. 复用现有 auditRows 和 paintHistoryTable。仅改 cmd/opstool/paint_modules_impl_windows.go 的审计部分、app_windows.go 的 auditState、前缀 ui_followup_audit_ 的专用 Go 文件和 reports/glm/ui-followup-20261123/。本线实现可直接测试的打开/关闭处理和详情绘制。共享 paint_grid_windows.go 与 interaction_windows.go 留给 Codex。报告给出 audit-row-open、audit-detail-close 的输入、行归属、焦点登记、Enter/Esc 和回焦的最小接线方案，并给出替换审计模拟提示的路径。SQL 执行历史沿用原路径并单独复验。
+4. 覆盖真实详情、筛选后点击不串行、同名记录、实时追加、无记录、脱敏、键盘关闭和窄窗。当前分支还缺共享接线时直接测试本线处理器和渲染，报告中把已跑路径与合并后待跑的端到端路径写清楚。旧夜间 CSV 如有可补证据，在本次报告给出经 Git 验证的 SHA 与对应轮次，保留旧引用。
+
+运行针对性回归、go test ./cmd/opstool、go vet ./... 和可用的 GDI 冒烟。提交本地代码和 reports/glm/ui-followup-20261123/FINAL.md，写清起止 SHA、截图、命令退出码、共享接线建议与待验。最终回复报告绝对路径及最终 SHA。Codex 统一合并，用户负责发送和发布。
