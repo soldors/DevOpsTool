@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$exe = 'D:\Codes\DevOpsTool\.cache\long-run-v8\glm-modules\dist\opstool-v706.exe'
+$exe = 'D:\Codes\DevOpsTool\.cache\long-run-v8\glm-modules\dist\opstool-v808.exe'
 $out = 'D:\Codes\DevOpsTool\.cache\long-run-v8\glm-modules\reports\glm\v8\V804\shots'
 $capt = 'D:\Codes\DevOpsTool\.cache\long-run-v8\glm-modules\reports\codex\v4\capture.ps1'
 function Shot([string]$name, [string]$module, [string]$theme, [string]$size, [int]$dpi) {
