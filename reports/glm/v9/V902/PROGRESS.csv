@@ -48,4 +48,4 @@ G756,PASS,1134c65,code scope = GLM files only; DevTools R02 adoption documented
 G757,PASS,1134c65,build/test/vet/probes PASS
 G758,PASS,1134c65,real window vs loopback differences documented
 G759,PASS,1134c65,failure re-verify/pending/evidence archived by group
-G760,PASS,(final sha),50-row ledger sealed; v9-V902-end tag
+G760,PASS,aa6535b,50-row ledger sealed; v9-V902-end tag
