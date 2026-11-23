@@ -719,6 +719,8 @@ type auditState struct {
 	search       string
 	moduleFilter string
 	selected     int
+	page         int // V606/G336 分页（首屏外记录可达）
+	lastCap      int // 最近一次可视行容量（分页计算用，paint 时更新）
 	detailOpen   bool
 	detail       historyEntry
 	paintedRows  []historyEntry
@@ -729,6 +731,14 @@ type traceState struct {
 	search    string
 	threshold int
 	selected  int
+	// V606/G326-G339：追踪只读详情（元数据投影快照）与分页（最小共享字段 diff，
+	// 语义与 ui_followup_audit 的审计详情一致：paintedRows 帧快照 + 结构相等身份）。
+	detailOpen   bool
+	detail       historyEntry
+	paintedRows  []historyEntry
+	restoreFocus bool
+	page         int
+	lastCap      int // 最近一次可视行容量（分页计算用，paint 时更新）
 }
 
 type inventoryState struct {
