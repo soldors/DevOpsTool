@@ -1,0 +1,6 @@
+V907 D871-D875 root/subtree:
+D871 最小 root+可导航节点原型: enumerateA11y root [42] + children; provider 映射.
+D872 复用语义标签/按模块隔离当前节点: buildAccessibleTree 只当前模块节点.
+D873 当前节点身份/顺序自刷新: runtimeID 由遍历即时生成; 无缓存陈旧.
+D874 HWND 根 vs Scintilla 原生子树边界: 模型不含正文; 编辑器用原生 provider.
+D875 窗口销毁后不访问已释放: 值类型模型; 无悬挂引用.
