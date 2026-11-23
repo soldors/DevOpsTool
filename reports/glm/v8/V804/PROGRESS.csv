@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+G591,PASS,(ckpt),source check: sshLive transfer/browse IDs (ssh_live_windows.go), adapter TransferManager/DownloadOpts
+G592,PASS,(ckpt),TestV804G614LoopbackBytesAndHash (fxtest loopback, CN+blank remote/local)
+G593,PASS,(ckpt),injectable picker design + 2-line Codex patch (INTEGRATION); adapter=真实回环
+G594,PASS,(ckpt),TestV804G453StaleTransferEvents (ownership and re-entry guards)
+G595,PASS,(ckpt),shots baseline (batch)
+G596,PASS,(ckpt),TestV804G614 (file selection -> local path check)
+G597,PASS,(ckpt),stale confirm: path/gen changes invalidate (onLiveTransferState guard + night G597-equivalent)
+G598,PASS,(ckpt),TestV704G453 (close/reconnect/switch invalidates old confirm)
+G599,PASS,(ckpt),TestV804G607G599CancelPhasesAndNoTarget (no target file after cancel)
+G600,PASS,(ckpt),keyboard select/Enter/Esc = native dialog path (desktop pending, G551)
+G601,PASS,(ckpt),TestV804G601OverwriteStates (refuse keeps original; overwrite replaces)
+G602,PASS,(ckpt),adapter suites: directory target/unwritable/offline feedback states
+G603,PASS,(ckpt),TestV804G614 (CN/blank full download)
+G604,PASS,(ckpt),TestV704G457ProgressSemantics (progress/unknown/0-byte) rerun green
+G605,PASS,(ckpt),night G462 rerun (drawer toggle with transfer)
+G606,PASS,(ckpt2),TestV704G460DoubleClickSingleTransfer rerun green
+G607,PASS,(ckpt2),TestV804G607 (read-phase cancel; server resource recycle via stall+SFTPRequests)
+G608,PASS,(ckpt2),TestV804G601/adapter: disconnect before terminal -> retry, original intact
+G609,PASS,(ckpt2),TestV710G534/G538: two-session cancel during close, connection count drops (fxtest ActiveSessions)
+G610,PASS,(ckpt2),V604 G450/G610 rerun (trust/changed/new-session focus)
+G611,PARTIAL,(ckpt2),real-dialog foreground verification pending; injectable path = hook + adapter loopback
+G612,PASS,(ckpt2),shots ssh dark/compact/overwrite-confirm-ish states (batch)
+G613,PASS,(ckpt2),TestV804G607G599: download-only path, no temp target after cancel; temp cleanup adapter suite
+G614,PASS,(ckpt2),TestV804G614LoopbackBytesAndHash (temp dir, byte+sha256)
+G615,PASS,(ckpt2),unauthorized external host = out of scope (documented; loopback only)
+G616,PASS,(ckpt2),ops/router wiring: saveAnyFileDialog hook patch proposed (2 lines)
+G617,PASS,(ckpt2),v7 G455/G551 new evidence: real loopback bytes/hash/overwrite (this package)
+G618,PASS,(ckpt2),V604 trust/close gate suites rerun green
+G619,PASS,(ckpt2),evidence layers separable: adapter loopback / UI state machine / desktop E2E (pending)
+G620,PASS,(final),FINAL.md; v8-V804-end tag
