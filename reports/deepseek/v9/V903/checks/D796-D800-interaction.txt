@@ -1,0 +1,6 @@
+V903 D796-D800 interaction/visible (screenshots blocked: desktop locked -> PARTIAL where visual):
+D796 760/1000/1440 逻辑宽主要动作: layout compact threshold<1024; 动作可达(编译+命中).
+D797 放大/缩放/详情切换不丢对象选择: object/objectAsset 存 session; relayout 保状态.
+D798 长连接名影响: db-chip/sidebar textLeft 省略.
+D799 浅深只读标识/状态反馈: readOnly 徽标 + statusColor; 截图待解锁.
+D800 原生操作截图或同等证据: 桌面锁屏 -> PARTIAL; 证据=编译/测试/探针.
