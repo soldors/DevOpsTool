@@ -1,0 +1,11 @@
+你是 OpsTool 的 GLM / ZCode。执行 V1104 G1261–G1310 SSH/SFTP 原生另存为、覆盖和传输恢复。工作树 D:\Codes\DevOpsTool\.cache\long-run-v11\glm-modules，分支 v11-glm。任务单 tasks/long-run-v11/V1104.md；开工点 v11-V1102-end。
+
+两个回环主机的文件字节可对账，实际另存为、覆盖同意/拒绝、取消及断线状态有对应证据。
+
+v10 已合入模块回归，但台账与前台证明有缺口。v11 以实际程序入口、回环协议、原生对话框和重开验证为重点。从首个五轮提交就运行收件早检。
+
+先读 AGENT.md、tasks/long-run-v11/contract.md、ownership.json、任务单和 v10 联审。核对分支、工作树、v11-ui-baseline 和源基线 437673273860a0568187622d3913a0d6b84c02d4。按用户的 HTML 原型与 UI 规范核对界面。DevTools 参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，记录采用的函数与本项目落点。只修改本线所有权范围。共享动作要移交 Codex 最小 diff 和入口复现。前台操作只针对授权的测试窗口，双方共用桌面时错开。
+
+每五轮先提交真实代码或证据，再提交 CSV 台账，从 D/G 前缀的实际轮次写起。每组提交后运行 pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\long-run-v11\status.ps1 -Package <包ID> -RequireCheckpoint，早检通过才进入下一组。每包 50 行、十个不同的递进 SHA。CSV 用 UTF-8 标准序列化，固定列 Round,Status,Commit,Evidence。证据写 层级|包内路径|本轮结果，且路径已存在于引用的 SHA。不要用区间编号，也不要将模拟、回环或探针标为真实桌面/目标机通过。缺实机或接线标 PARTIAL 并继续。
+
+每包读写自己的 reports/glm/v11/<包ID>，提供 PROGRESS.csv、FINAL.md、INTEGRATION.md、checks 与有效截图或日志。开始建 v11-<包ID>-start，前包 end 就是后包 start。完成 50 轮时打 end 后用 -Package <包ID> -RequireComplete。五包结束后报告各包起止 SHA、250 轮分级、证据与构建产物绝对路径、验证命令和待裁决项。代码与产物留本地，Codex 做联调和合并，用户负责发布。
