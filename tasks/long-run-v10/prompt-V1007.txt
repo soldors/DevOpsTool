@@ -1,0 +1,11 @@
+你是 OpsTool 的 DeepSeek。现在执行 V1007 D1111–D1160 实验 UIA 原生 provider 与真实客户端。工作树 D:\Codes\DevOpsTool\.cache\long-run-v10\deepseek-ui，分支 v10-deepseek，逐轮任务 tasks/long-run-v10/V1007.md。开始条件为 v10-V1005-end。范围 公共原生窗口、SQL 页面与 Scintilla、自绘 IME、实验 UIA。你独占本轮 native/ime/main 相关变更，允许接通真实实验 UIA。默认保持 GDI，实验客户端和读屏分别取证。
+
+本包验收 实验模式下真实 UIA 客户端能从应用 HWND 读取根及控件，关闭实验后默认 GDI 正常。读屏结果单列；候选事件和默认启用由 Codex 裁决。
+
+先读 AGENT.md、tasks/long-run-v10/contract.md、ownership.json、任务单及 v9 联审。核对分支、工作树、v10-ui-baseline 与源基线 0d3570fb6fd6a4a4df8e01ea3e6c9f55bf99b0a9，续跑从上次已提交台账继续。用户指定的 HTML 原型和项目 UI 规范是视觉验收依据。参考项目 D:\Codes\DevTools\db_ops_studio_ui 已核对为 8970b93，按任务单列出的 R 编号查看实际源码。FINAL 记录采纳、手法差异和具体落点。
+
+每包 50 个轮次按顺序执行。先走现有程序入口，修复复现的问题并保留可复验记录。前台键盘、原生对话框、读屏、真实 IME 和目标机证据须分别记录。缺失环境或共享接线标 PARTIAL 并继续其他轮次。只使用独立测试目录及已授权目标。两个 Agent 共享同一实际桌面时错开前台操作。
+
+每 5 轮提交一组真实证据，共 10 个顺序独立的 SHA。先提交证据，再填 PROGRESS.csv。逐行使用 D 或 G 前缀的单轮编号，固定四列 Round,Status,Commit,Evidence，用 UTF-8 和标准 CSV 引用。Evidence 格式为 层级|包内证据相对路径|本轮结果，证据路径必须在该组 SHA 已存在。区间编号、跨包 SHA、待测标 PASS 都会导致退回。报告放在自己线路的 reports 目录，包含 FINAL.md、INTEGRATION.md、checks 和有效截图。需 Codex 接线时附实际调用点、最小 diff 和入口复验。
+
+按 v10-<包ID>-start/end 建立封包标签，下一包 start 等于上一包 end。每包封存后运行 pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\long-run-v10\status.ps1 -Package <包ID> -RequireComplete，核对当前包通过再推进。报告实际分级、起止 SHA、报告绝对路径、命令退出码、源码范围、候选校验值及待实机项。代码和产物保留本地，Codex 统一合并，用户负责发布。

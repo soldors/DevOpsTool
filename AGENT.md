@@ -6,6 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
+| [v10 五包长任务](tasks/long-run-v10/README.md) | DeepSeek 与 GLM 各 250 轮，含逐轮任务、可复制提示词、文件所有权和逐包收件检查 |
 | [v9 五包长任务](tasks/long-run-v9/README.md) | 每条线 250 轮，含任务单、总提示词和收件检查。见 [v9 联审](tasks/long-run-v9/integration-review.md) |
 | [v8 五包长任务](tasks/long-run-v8/README.md) | 每线 150 轮，含任务单、总提示词、实机与收件检查。见 [v8 联审](tasks/long-run-v8/integration-review.md) |
 | [v7 五包长任务](tasks/long-run-v7/README.md) | 每线 150 轮、两份总提示词和收件检查。见 [v7 联审](tasks/long-run-v7/integration-review.md) |
