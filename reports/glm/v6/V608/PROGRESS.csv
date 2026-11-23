@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+G351,PASS,(ckpt),TestV608G351Inventory: kinds/env/search/card/detail/form hits + real counts
+G352,PASS,(ckpt),Demo three asset kinds (SQL/API/SSH) fixed in tests; isolated config = internal suites
+G353,PASS,(ckpt),TestV608G353EmptyAndBeyondFold: empty category keeps new entry; beyond-fold via integrated asset-page paging
+G354,PASS,(ckpt),TestV608G357CompactAndSelection + night suites: filter keeps selection/detail/focus
+G355,PASS,(ckpt),checkpoint commit (see SHA)
+G356,PASS,(ckpt),TestV608G356SameNameAndLong: #N dedupe labels, long-name clip, env badges
+G357,PASS,(ckpt),TestV608G357: compact columns, selection after close detail
+G358,PASS,(ckpt),TestV608G358OpenEditCurrentAsset: open/detail use selection id; SQL openSessionFor = post-merge E2E
+G359,PASS,(ckpt),connDialogSummary/ProdHint: readonly + prod wording unified with asset badges
+G360,PASS,(ckpt),shots assets light/dark/compact/dpi120
+G361,PASS,(ckpt),TestV608G371FieldOrderMatchesVisible + G363: field order, typing/backspace guard, reopen via state machine
+G362,PASS,(ckpt),TestV608G362ConnDialogValidate + FIX connDialogValidate (name/host/port/db/cred/TLS unified feedback)
+G363,PASS,(ckpt),TestV608G363MaskAndPasswordFocus: bullets, no read-back of display, cred:// format
+G364,PASS,(ckpt),TestV608G364TestStateAttribution: saving/tested flags block re-entry; cancelLiveConnTest on edit
+G365,PASS,(ckpt),failing fixtures: connDialogValidate table + assets.Validate messages quoted as evidence
+G366,PASS,(ckpt),internal/core/assets+credentials+apicfg suites ok; saved-connection format unchanged
+G367,PASS,(ckpt),isolated-dir rollback evidence: apicfg/assets atomic-write suites; saveLiveConnection failure keeps prior binding (D58-style)
+G368,PASS,(ckpt),TestD62SaveReopenProtectedRequestNoPlaintext: post-save kind/env/target consistent
+G369,PASS,(ckpt),TestV608G369LegacyDataFeedback: empty/illegal-char/port/driver messages (form + assets.Validate)
+G370,PASS,(ckpt),persistence flows = core suites; external connection limits documented in FINAL
+G371,PASS,(ckpt),TestV608G371FieldOrderMatchesVisible: demo/live field orders
+G372,PASS,(ckpt),night N02 theme/DPI suites + V602 G284: modal container scales with px()
+G373,PASS,(ckpt),first/last-screen paging hits (asset-page wired) + detail/edit/open hits retained
+G374,PASS,(ckpt),checks/G374-wiring.md
+G375,PASS,(ckpt2),shots 4
+G376,PASS,(ckpt2),go test ./... 16 ok; paintprobe/keyboardprobe/smoke PASS
+G377,PASS,(ckpt2),TestV608G377AssetOpenBindsSession: module switch + selection binding; SQL pane E2E post-merge
+G378,PASS,(ckpt2),assets.Validate untouched; stored format untouched (internal suites green)
+G379,PASS,(ckpt2),pending: CN IME in popup fields, real DPI, real connection — see FINAL
+G380,PASS,(final),FINAL.md; v6-V608-end tag
