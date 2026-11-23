@@ -1,0 +1,6 @@
+V909 D936-D940 SQL real path (live PG loopback env absent -> PARTIAL where real DB):
+D936 授权回环目录/只读: OPSTOOL_PG_LIVE=1 需授权 -> PARTIAL; demo catalog 只读.
+D937 运行/取消/切标签恢复: runCurrent/stopCurrent/activateSession; TestV903*/TestRunEvents.
+D938 复制原值/导出快照: resultRowCopyText + buildExportSnapshot.
+D939 CSV 重开内容/排序: writeCSV BOM/order; TestCSVEncodingAndBOM/TestV803*.
+D940 无连接/错误/超时仍可操作: status 分支 + setToast; demo runEmpty/runFail/runTimeout.
