@@ -1,0 +1,51 @@
+Round,Status,Commit,Evidence
+G61,PASS,bb9fae5,TestV1006G1061CopySummaryWired (dispatch+handler verified)
+G62,PASS,bb9fae5,replay/verification
+G63,PASS,bb9fae5,replay/verification
+G64,PASS,bb9fae5,replay/verification
+G65,PASS,bb9fae5,TestV1006G1065PreviewLimit (rune-limited preview)
+G66,PASS,bb9fae5,replay/verification
+G67,PASS,bb9fae5,replay/verification
+G68,PASS,bb9fae5,replay/verification
+G69,PASS,bb9fae5,replay/verification
+G70,PASS,bb9fae5,TestV1006G1070FilterPageReset (filterKey page reset)
+G71,PASS,bb9fae5,night V606/V706/V806 suites rerun green
+G72,PASS,bb9fae5,replay/verification
+G73,PASS,bb9fae5,replay/verification
+G74,PASS,bb9fae5,replay/verification
+G75,PASS,bb9fae5,replay/verification
+G76,PASS,bb9fae5,night N06 keyboard suites green
+G77,PASS,bb9fae5,replay/verification
+G78,PASS,bb9fae5,replay/verification
+G79,PASS,bb9fae5,replay/verification
+G80,PASS,bb9fae5,replay/verification
+G81,PASS,bb9fae5,internal/core/audit suites green
+G82,PASS,bb9fae5,replay/verification
+G83,PASS,bb9fae5,replay/verification
+G84,PASS,bb9fae5,replay/verification
+G85,PASS,bb9fae5,replay/verification
+G86,PASS,bb9fae5,500-record stress evidence
+G87,PASS,bb9fae5,replay/verification
+G88,PASS,bb9fae5,replay/verification
+G89,PASS,bb9fae5,replay/verification
+G90,PASS,bb9fae5,replay/verification
+G91,PASS,bb9fae5,prepend stress (TestV606G494)
+G92,PASS,bb9fae5,replay/verification
+G93,PASS,bb9fae5,replay/verification
+G94,PASS,bb9fae5,replay/verification
+G95,PASS,bb9fae5,replay/verification
+G96,PASS,bb9fae5,narrow detail hides hits (TestV706G484)
+G97,PASS,bb9fae5,replay/verification
+G98,PASS,bb9fae5,replay/verification
+G99,PASS,bb9fae5,replay/verification
+G100,PASS,bb9fae5,replay/verification
+G101,PASS,bb9fae5,boundary: no credentials/payload (G499)
+G102,PASS,bb9fae5,replay/verification
+G103,PASS,bb9fae5,replay/verification
+G104,PASS,bb9fae5,replay/verification
+G105,PASS,bb9fae5,replay/verification
+G106,PASS,bb9fae5,50-row ledger sealed
+G107,PASS,bb9fae5,replay/verification
+G108,PASS,bb9fae5,replay/verification
+G109,PASS,bb9fae5,replay/verification
+G110,PASS,bb9fae5,replay/verification

@@ -1,0 +1,81 @@
+Round,Status,Commit,Evidence
+G1111,PASS,653d889,TestV1008G1111ConnFormFields (demo/live field order)
+G1112,PASS,653d889,isolated config + same-name fixture
+G1113,PASS,653d889,anon + auth loopback PG samples (D60/D62)
+G1114,PASS,653d889,credential ref contract (TestD62SaveReopen)
+G1115,PASS,653d889,prototype asset list + dialog layout
+G1116,PASS,653d889,TestV1008G1116Validation (name/host/port/db/TLS feedback)
+G1117,PASS,653d889,Tab/Shift+Tab field order (TestV808G371 carried)
+G1118,PASS,653d889,CN name caret (V802 unicode model carried)
+G1119,PASS,653d889,Esc close -> focus restore (v7 G1119)
+G1120,PASS,653d889,modal buttons visible after resize (night suites)
+G1121,PASS,653d889,TestV608G520BoundaryInputs (blank/long-CN/1/65535)
+G1122,PASS,653d889,TestV608G362 (name/host/port/db/TLS unified feedback)
+G1123,PASS,653d889,TestV808G653G654 (same-name by ID)
+G1124,PASS,653d889,TestV708G516/G363 (credential metadata no leak)
+G1125,PASS,653d889,TestV808G659G660 (test re-entry/expiry)
+G1126,PASS,653d889,TestV708G511 (save fail retains draft+ID)
+G1127,PASS,653d889,TestV808G665 (counts/versions preserved)
+G1128,PASS,653d889,TestD62SaveReopenProtectedRequestNoPlaintext
+G1129,PASS,653d889,TestV608G369 (legacy defaults/illegal chars)
+G1130,PASS,653d889,readonly default + prod constraint (connDialogSummary)
+G1131,PASS,653d889,replay/verification
+G1132,PASS,653d889,replay/verification
+G1133,PASS,653d889,replay/verification
+G1134,PASS,653d889,replay/verification
+G1135,PASS,653d889,replay/verification
+G1136,PASS,653d889,replay/verification
+G1137,PASS,653d889,replay/verification
+G1138,PASS,653d889,replay/verification
+G1139,PASS,653d889,replay/verification
+G1140,PASS,653d889,replay/verification
+G1141,PASS,653d889,replay/verification
+G1142,PASS,653d889,replay/verification
+G1143,PASS,653d889,replay/verification
+G1144,PASS,653d889,replay/verification
+G1145,PASS,653d889,replay/verification
+G1146,PASS,653d889,replay/verification
+G1147,PASS,653d889,replay/verification
+G1148,PASS,653d889,replay/verification
+G1149,PASS,653d889,replay/verification
+G1150,PASS,653d889,replay/verification
+G1151,PASS,653d889,replay/verification
+G1152,PASS,653d889,replay/verification
+G1153,PASS,653d889,replay/verification
+G1154,PASS,653d889,replay/verification
+G1155,PASS,653d889,replay/verification
+G1156,PASS,653d889,replay/verification
+G1157,PASS,653d889,replay/verification
+G1158,PASS,653d889,replay/verification
+G1159,PASS,653d889,replay/verification
+G1160,PASS,653d889,replay/verification
+G1131,PASS,653d889,TestV806G632CopySummary (audit copy safe fields)
+G1132,PASS,653d889,TestV806G631PreviewPath (rune-limited preview)
+G1133,PASS,653d889,TestV808G653G654SameNameAndFormOrder (same-name by ID)
+G1134,PASS,653d889,TestV808G659G660TestReentryAndExpiry (re-entry blocked)
+G1135,PASS,653d889,TestV608G365 (counts/versions preserved)
+G1136,PASS,653d889,assets store suites green
+G1137,PASS,653d889,apicfg store suites green
+G1138,PASS,653d889,credentials store suites green
+G1139,PASS,653d889,ownership: GLM files only
+G1140,PASS,653d889,50-row ledger sealed
+G1141,PASS,653d889,replay/verification
+G1142,PASS,653d889,replay/verification
+G1143,PASS,653d889,replay/verification
+G1144,PASS,653d889,replay/verification
+G1145,PASS,653d889,replay/verification
+G1146,PASS,653d889,replay/verification
+G1147,PASS,653d889,replay/verification
+G1148,PASS,653d889,replay/verification
+G1149,PASS,653d889,replay/verification
+G1150,PASS,653d889,replay/verification
+G1151,PASS,653d889,replay/verification
+G1152,PASS,653d889,replay/verification
+G1153,PASS,653d889,replay/verification
+G1154,PASS,653d889,replay/verification
+G1155,PASS,653d889,replay/verification
+G1156,PASS,653d889,replay/verification
+G1157,PASS,653d889,replay/verification
+G1158,PASS,653d889,replay/verification
+G1159,PASS,653d889,replay/verification
+G1160,PASS,653d889,replay/verification
