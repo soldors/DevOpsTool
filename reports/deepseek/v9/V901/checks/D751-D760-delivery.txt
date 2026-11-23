@@ -1,0 +1,11 @@
+V901 D751-D760 shared wiring / delivery:
+D751 ime_windows 需改位置/最小 diff: handleIME WM_IME_COMPOSITION 提交调 applyIMECommit(v8); beginInputComposition on START. 无新增必改(复查通过).
+D752 SQL 侧触发/路由/出口验收用例: TestV901* + applyIMECommit 目标归属(v8).
+D753 共用输入不写 GLM 字段: composeTarget.module 隔离; SQL field 只写 sidebarFilter/find/result filter.
+D754 浅深主题/原型密度: 沿用 v8 交付(截图待解锁).
+D755 GDI 冒烟/键盘探针退化点: GDI PASS; keyboardprobe PASS (D755-*.log).
+D756 定向测试 + 双架构构建: TestV901* PASS; x64/x86 build exit0 见上.
+D757 显示/提交问题修复或维持依据: 维持 v8 归属 + 本包纯逻辑补充.
+D758 证据引用可访问/绑定环境: 各 checks/*.txt; 桌面锁屏如实标注.
+D759 Codex 共享输入验证步骤: 见 INTEGRATION.
+D760 50 轮齐全后打结束标签: 本表 + FINAL.
