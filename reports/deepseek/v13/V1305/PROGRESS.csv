@@ -9,3 +9,8 @@
 "D1818","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","LOCAL|checks/D1821-D1825.md|D1823 repeat nav keep draft"
 "D1819","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","LOCAL|checks/D1821-D1825.md|D1824 state/enable refresh"
 "D1820","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","SOURCE|checks/D1821-D1825.md|D1825 select semantics/uncovered"
+"D1821","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","LOCAL|checks/D1826-D1830.md|D1826 Demo run/stop/cancel 3 stages"
+"D1822","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","LOCAL|checks/D1826-D1830.md|D1827 external read Enabled change"
+"D1823","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","LOCAL|checks/D1826-D1830.md|D1828 disabled reject orig query"
+"D1824","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","INJECT|checks/D1826-D1830.md|D1829 old RunID Stop no effect"
+"D1825","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","LOCAL|checks/D1826-D1830.md|D1830 new node id after cancel"
