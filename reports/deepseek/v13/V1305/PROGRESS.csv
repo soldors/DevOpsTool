@@ -4,3 +4,8 @@
 "D1813","PASS","6c80a9dec327900bab0d8fad53f7719fe432d80b","LOCAL|checks/D1816-D1820.md|D1818 SetFocus visible Run"
 "D1814","PASS","6c80a9dec327900bab0d8fad53f7719fe432d80b","LOCAL|checks/D1816-D1820.md|D1819 Scintilla native obj"
 "D1815","PASS","6c80a9dec327900bab0d8fad53f7719fe432d80b","LOCAL|checks/D1816-D1820.md|D1820 blur/switchunfocus"
+"D1816","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","LOCAL|checks/D1821-D1825.md|D1821 external switch module invoke"
+"D1817","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","LOCAL|checks/D1821-D1825.md|D1822 back SQL active module"
+"D1818","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","LOCAL|checks/D1821-D1825.md|D1823 repeat nav keep draft"
+"D1819","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","LOCAL|checks/D1821-D1825.md|D1824 state/enable refresh"
+"D1820","PASS","ddb430e9a2ee05132ce691a0dbf2d40522df8005","SOURCE|checks/D1821-D1825.md|D1825 select semantics/uncovered"
