@@ -1,0 +1,6 @@
+V909 D946-D950 stress/cleanup:
+D946 GDI/D2D 冒烟 + 空白悬停: GDI PASS, D2D PASS, paintprobe blank 200 delta=0.
+D947 重复开关窗口/休眠恢复句柄: paintprobe gdi-handles 104->103 (no leak); minimize-restore.
+D948 10k 宽表重绘/输入: -bigresult 10k; 渲染稳定.
+D949 无后台任务关闭路径: 值模型/无持有; close 干净.
+D950 候选目录/文档/第三方声明一致: 候选本地 dist(忽略); THIRD_PARTY_NOTICES 未改.
