@@ -1,0 +1,6 @@
+V809 D691-D695 window/editor/dark verify:
+D691 顶栏空白可拖/系统按钮/居中/双击还原: window_chrome Tests PASS (TestWindowCaption... / TestInitialWindowRect...).
+D692 首次启动/最小化恢复资源区: initialWindowRect + paintprobe minimize-restore; 稳定.
+D693 Scintilla 查找/原值复制/F5 执行: TestV705* / TestFollowupCopy* / runCurrent; PASS.
+D694 对象树刷新/结果页切换/长字段: TestV701* / TestD26TabSwitch / TestV803*; PASS.
+D695 暗色对比/关键图标/中文字体回读: 本机 ui=YaHei UI/mono=Consolas; 浅深截图见 V801/V805 shots.
