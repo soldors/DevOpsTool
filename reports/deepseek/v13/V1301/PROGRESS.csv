@@ -1,0 +1,6 @@
+"Round","Status","Commit","Evidence"
+"D1711","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","LOCAL|checks/D1711-D1715-env.txt|D1711 可用台机仅当前Win11"
+"D1712","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","LOCAL|checks/D1711-D1715-env.txt|D1712 OS build26300 admin DPI~150% 屏1707x1067"
+"D1713","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","LOCAL|checks/D1711-D1715-env.txt|D1713 Win7补丁Go go1.26.1 存在"
+"D1714","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","SOURCE|checks/D1711-D1715.md|D1714 v12四包来源SHA 3441118"
+"D1715","PASS","c53ddf6ebf83c8d0ab9564e494d2d99dd17cfb2b","SOURCE|checks/D1711-D1715.md|D1715 独立测试目录"
