@@ -1,0 +1,6 @@
+V803 D606-D610 read-only/browse/export-dialog:
+D606 运行中连接冻结 + 独立对象浏览: connPicker r unning-freeze; browse 独立于 assetID (TestV601).
+D607 导出对话框期间切标签/关面板/取消: exportCSV snap:=*result + order 先取; 取消 setToast (dialog 真实待桌面 -> PARTIAL).
+D608 CSV 选择源/编码/特殊字符: TestV803CSVWriteBOMQuoteFormula (BOM + quote + formula + newline + CN) 真实临时目录.
+D609 覆盖/取消写入/不可写目录旧文件字节: TestV803CSVCancelPreservesOldFile (旧字节保持 + 无残留 temp) + TestWriteCSVPreservesDestinationOnCancel.
+D610 行顺序与查询次数: TestV803ExportSnapshotOrderAndNoRerun (RunID 固定, 不触发 run).
