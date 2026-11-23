@@ -1,0 +1,11 @@
+V901 D721-D730 display/position/commit/undo (callback-layer verified; real IME desktop locked -> PARTIAL):
+D721 三类输入文字/候选锚点: positionCompositionWindow uses caret rect (font-metric based); real anchor待桌面.
+D722 空文本/省略时组合位置可见: compositionDisplay base + textLeft ellipsis; position nonzero.
+D723 右侧边缘候选可用空间: positionCompositionWindow clamps to screen (Windows adjusts).
+D724 窗口拖动/缩放客户区坐标: 均 px(logical) + ClientToScreen; 单次 DPI.
+D725 候选位置实际测量对照图: 桌面锁屏 -> 无法截取 (PARTIAL, 复现见 FINAL).
+D726 结果串空时草稿保持: imeShouldAppend("")=false; TestV901EmptyCommitKeepsDraft.
+D727 连续两次提交不吞第二词: imeConsumeTwice both true; TestV901ConsecutiveCommitsNoSwallow.
+D728 Esc 首次取消候选再次按原控件语义: handleIME cancel on Esc; 二次 Esc 走 sql-find-close/blur.
+D729 输入后查找/筛选即时刷新: sqlFindRefresh on doc change; filter visibleRowOrder recompute.
+D730 Tab失焦/主窗失焦迟到提交: applyIMECommit rejects when inputTarget changed (target != current); cancelInputComposition.
