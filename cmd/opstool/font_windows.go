@@ -23,16 +23,16 @@ import (
 var enumFontFamiliesEx = gdi32.NewProc("EnumFontFamiliesExW")
 
 type enumLogFontEx struct {
-	logFont  logFontW
-	fullName [64]uint16
-	style    [32]uint16
-	script   [32]uint16
+	logFont              logFontW
+	fullName             [64]uint16
+	style                [32]uint16
+	script               [32]uint16
 }
 
 type logFontW struct {
-	height, width, escapement, orientation, weight                                              int32
+	height, width, escapement, orientation, weight int32
 	italic, underline, strikeOut, charSet, outPrecision, clipPrecision, quality, pitchAndFamily byte
-	faceName                                                                                    [32]uint16
+	faceName                                                                                      [32]uint16
 }
 
 var (
