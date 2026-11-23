@@ -13,9 +13,8 @@ G631,PASS,13eec7c,TestV806G631PreviewPath + FIX auditDetailPreview (rune-limited
 G632,PASS,13eec7c,TestV806G632CopySummary + FIX audit-copy-summary hit in paintAuditDetail (dispatch wiring -> Codex)
 G633,PASS,13eec7c,TestV606G488G489DefaultsAndClip (zero vs missing semantics)
 G634,PASS,13eec7c,TestV606G490 + G499 boundary (synthetic secrets scrubbed/excluded)
-G635,PASS,13eec7c,TestV806G628 (narrow detail priority, close->row->search)
+G635,PASS,13eec7c,"TestV806G628 (narrow detail priority, close->row->search)"
 G636,PASS,13eec7c,TestV610G384ModuleScaleThemeState (cross-module filter retention)
-G637-G640, reserved rounds below
 G637,PASS,13eec7c,night N06 suites rerun green
 G638,PASS,13eec7c,night N02 suites rerun green
 G639,PASS,13eec7c,TestV606G491UnknownModuleCompat rerun green
@@ -29,6 +28,4 @@ G646,PASS,13eec7c,500-record light/dark shots (batch)
 G647,PASS,13eec7c,keyboard chain screenshots (probe PASS)
 G648,PASS,13eec7c,shared paintHistoryTable contract intact (SQL path untouched)
 G649,PASS,13eec7c,wiring requests: audit-copy-summary dispatch (INTEGRATION)
-G500-range reserved
-G649b,PASS,13eec7c,reserved
 G650,PASS,bbe2c30,FINAL.md; v8-V806-end tag

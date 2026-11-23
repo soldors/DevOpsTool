@@ -78,7 +78,7 @@ func (d *nativeWindow) paintAuditDetail(dc uintptr, r wapi.RECT, h historyEntry)
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Rail)
 	p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, c.Border)
-	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), r.Right-r.Left-px(96), px(24)), p.panelTitle, c.Text, "审计详情")
+	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), r.Right-r.Left-px(174), px(24)), p.panelTitle, c.Text, "审计详情")
 	closeR := box(r.Right-px(84), r.Top+px(8), px(70), px(26))
 	drawSecondaryButton(dc, p, c, closeR, "关闭", true, d.hoverIn(closeR))
 	d.hits.addFocus(closeR, act("audit-detail-close", "", 0), "关闭审计详情")

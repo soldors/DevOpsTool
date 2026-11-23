@@ -91,6 +91,7 @@ func apiAppendAPI(a *apiState, text string) {
 					rows[a.editHeader].value += text
 				}
 				a.url = apiApplyParams(a.url, rows)
+				clampCaretAfterURLRewrite(a)
 			}
 		}
 	}
@@ -122,6 +123,7 @@ func apiBackspace(a *apiState) {
 					rows[a.editHeader].value = trimLastRune(rows[a.editHeader].value)
 				}
 				a.url = apiApplyParams(a.url, rows)
+				clampCaretAfterURLRewrite(a)
 			}
 		}
 	}
@@ -162,6 +164,7 @@ func (d *nativeWindow) apiParamEditBegin(kind string, i int) {
 func (d *nativeWindow) apiParamDeleteAt(i int) {
 	a := &d.app.api
 	a.url = apiParamDelete(a.url, i)
+	clampCaretAfterURLRewrite(a)
 	rows := apiParseParams(a.url)
 	if a.editField == "pkey" || a.editField == "pval" {
 		if i >= len(rows) {
@@ -178,6 +181,7 @@ func (d *nativeWindow) apiParamDeleteAt(i int) {
 func (d *nativeWindow) apiParamAddRow() {
 	a := &d.app.api
 	a.url = apiParamAdd(a.url, "key", "")
+	clampCaretAfterURLRewrite(a)
 	a.editField, a.editHeader = "pkey", len(apiParseParams(a.url))-1
 	d.invalidate()
 }

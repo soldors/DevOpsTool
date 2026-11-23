@@ -53,7 +53,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	if filter != "" {
 		textW -= px(24) // 预留清除按钮宽度
 	}
-	p.textLeft(dc, box(searchR.Left+px(28), searchR.Top, textW, searchR.Bottom-searchR.Top), p.table, c.Text, orDefault(filter, "搜索连接或对象"))
+	p.textLeft(dc, box(searchR.Left+px(28), searchR.Top, textW, searchR.Bottom-searchR.Top), p.table, c.Text, orDefault(filter+d.compositionText("sql-obj-search"), "搜索连接或对象"))
 	// 搜索框本身可聚焦接收文本（输入路由由 Codex 在 interaction 接线，见 INTEGRATION）。
 	d.hits.addFocus(searchR, act("sql-obj-search", "", 0), "搜索连接或对象")
 	// 清除按钮（×）：有文本时显示。
@@ -506,7 +506,7 @@ func (d *nativeWindow) paintFindBar(dc uintptr, bar wapi.RECT) {
 	p.roundFrame(dc, bar, px(radiusControl), c.Border, 1)
 	// 输入区
 	inR := box(bar.Left+px(8), bar.Top+px(5), max(px(32), bar.Right-bar.Left-px(160)), barH-px(10))
-	p.textLeft(dc, box(inR.Left+px(2), inR.Top, inR.Right-inR.Left-px(4), inR.Bottom-inR.Top), p.body, condStr2(d.find.query == "", c.Muted, c.Text), orDefault(d.find.query, "查找"))
+	p.textLeft(dc, box(inR.Left+px(2), inR.Top, inR.Right-inR.Left-px(4), inR.Bottom-inR.Top), p.body, condStr2(d.find.query == "", c.Muted, c.Text), orDefault(d.find.query+d.compositionText("sql-find-input"), "查找"))
 	d.hits.addFocus(inR, act("sql-find-input", "", 0), "查找文本")
 	// 状态：当前/总数
 	st := d.sqlFindStatus()

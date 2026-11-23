@@ -71,7 +71,7 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	p.roundRect(dc, filterR, px(radiusControl), c.Raised)
 	p.roundFrame(dc, filterR, px(radiusControl), c.Border, 1)
 	drawSearchGlyph(dc, p, box(filterR.Left+px(6), filterR.Top+(filterR.Bottom-filterR.Top-px(16))/2, px(16), px(16)), c.Muted)
-	p.textLeft(dc, box(filterR.Left+px(28), filterR.Top, filterR.Right-filterR.Left-px(34), filterR.Bottom-filterR.Top), p.table, orDefaultColor(s.view.filter, c.Text, c.Muted), orDefault(s.view.filter, "筛选结果…"))
+	p.textLeft(dc, box(filterR.Left+px(28), filterR.Top, filterR.Right-filterR.Left-px(34), filterR.Bottom-filterR.Top), p.table, orDefaultColor(s.view.filter, c.Text, c.Muted), orDefault(s.view.filter+d.compositionText("filter"), "筛选结果…"))
 	d.hits.addFocus(filterR, act("filter", "", 0), "筛选结果")
 	p.hLine(dc, r.Left, tools.Bottom-1, r.Right-r.Left, c.Border)
 

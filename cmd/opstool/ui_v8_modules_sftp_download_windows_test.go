@@ -147,13 +147,13 @@ func TestV804G601OverwriteStates(t *testing.T) {
 	}
 }
 
-// TestV804G607G599CancelPhasesAndNoTarget：取消（读相位）不生成目标文件。
+// TestV804G607G599CancelPhasesAndNoTarget covers cancellation while the subsystem is opening.
 func TestV804G607G599CancelPhasesAndNoTarget(t *testing.T) {
 	srv, m, events, root := v8SFTPFixture(t)
 	if err := os.WriteFile(filepath.Join(root, "big.log"), []byte(strings.Repeat("x", 1<<20)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetStallSFTP(true) // 读相位停滞，确保取消发生在读中
+	srv.SetStallSFTP(true)
 	local := filepath.Join(t.TempDir(), "big.log")
 	var mu sync.Mutex
 	var got []core.Event
@@ -162,7 +162,13 @@ func TestV804G607G599CancelPhasesAndNoTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(150 * time.Millisecond)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && srv.SFTPRequests() == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if srv.SFTPRequests() == 0 {
+		t.Fatal("未进入 SFTP 子系统")
+	}
 	m.Cancel(id)
 	terminal := v8WaitTerminal(t, &mu, func() []core.Event { return got }, string(id), 10*time.Second)
 	if terminal.State != "canceled" {
@@ -207,7 +213,53 @@ func TestV804G453StaleTransferEvents(t *testing.T) {
 	}
 }
 
-// saveDialogHook / overwriteConfirmHook：可注入另存为与覆盖确认（V804/G593）。
-// OpsTool 现由 saveAnyFileDialog（真实 GetSaveFileName）与 MessageBoxW（覆盖确认）
-// 实现；注入点建议为同签名包级钩子，Codex 2 行补丁见 INTEGRATION。headless 测试
-// 以传输层回环覆盖下载语义（上方三个测试）。
+func TestV8DownloadUIEntryValidatesDialogAndOverwritesOnConfirmation(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	host, port := srv.HostPort()
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	name := "中文 文件.txt"
+	if err := os.WriteFile(filepath.Join(root, name), []byte("新的文件"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, b, _ := newSSHLiveWindow(t, srv)
+	defer b.close()
+	fxtest.ConfirmServer(t, b.trust, srv)
+	d.app.module = moduleSSH
+	d.app.ssh.hosts = []sshHost{{id: "test", name: "测试主机", host: host, port: itoa(port), user: "ops", credRef: "cred://ssh/test"}}
+	s := &sshSession{id: 1, hostID: "test", gen: 1, status: sshConnected, sftpOpen: true, sftpPath: "."}
+	d.app.ssh.sessions, d.app.ssh.active = []*sshSession{s}, 0
+
+	d.downloadDialogTarget = func(_, _ string) string { return "" }
+	d.dispatch(act("sftp-download", name, 0))
+	if s.sftpTrans != nil {
+		t.Fatal("cancelled dialog started a transfer")
+	}
+	target := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(target, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.downloadDialogTarget = func(_, _ string) string {
+		s.sftpGen++
+		return target
+	}
+	d.dispatch(act("sftp-download", name, 0))
+	if s.sftpTrans != nil {
+		t.Fatal("stale dialog started a transfer")
+	}
+
+	d.downloadDialogTarget = func(_, _ string) string { return target }
+	d.downloadConfirmOverwrite = func() bool { return false }
+	d.dispatch(act("sftp-download", name, 0))
+	if content, err := os.ReadFile(target); err != nil || string(content) != "old" || s.sftpTrans != nil {
+		t.Fatal("declining overwrite altered the original file")
+	}
+	d.downloadConfirmOverwrite = func() bool { return true }
+	d.dispatch(act("sftp-download", name, 0))
+	if s.sftpTrans == nil || !drainUntil(t, d, func() bool { return !s.sftpTrans.pending }, 10*time.Second) {
+		t.Fatal("download did not finish")
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "新的文件" || s.sftpTrans.err != "" {
+		t.Fatalf("overwrite failed: data=%q, read=%v, transfer=%q", got, err, s.sftpTrans.err)
+	}
+}

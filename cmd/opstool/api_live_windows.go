@@ -110,6 +110,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 	if len(a.environments) > 0 {
 		a.activeEnv = 0
 	}
+	apiURLCaretEnd(a)
 }
 
 // sendLiveAPI 冻结请求并后台发送；响应回投 UI。

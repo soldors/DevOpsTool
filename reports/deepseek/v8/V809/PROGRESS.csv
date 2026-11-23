@@ -1,31 +1,31 @@
-"Round","Status","Commit","Evidence"
-"681","PASS","05c1eb1bbca0e85778189ef66fe59f7e8360f93b","收集前四包实测/待接线/缺环境: V801/V803/V805/V807 汇总"
-"682","PASS","05c1eb1bbca0e85778189ef66fe59f7e8360f93b","v7 关键路径回归/v8 变化来源: go test ./... 0 FAIL (v7 测试全沿用); V801-V807 新测试"
-"683","PASS","05c1eb1bbca0e85778189ef66fe59f7e8360f93b","96/120/144 DPI+浅深+紧凑+标准窗口矩阵: 矩阵定义; 截图受锁屏阻塞(见 checks)"
-"684","PASS","05c1eb1bbca0e85778189ef66fe59f7e8360f93b","当前源码编译标准 amd64/386: x64=0 x86=0"
-"685","PASS","05c1eb1bbca0e85778189ef66fe59f7e8360f93b","构建参数/候选文件名/校验值/源码 SHA: x64=4A241C..6203 x86=EFC10B..A7375; HEAD"
-"686","PARTIAL","22f860a83889597f28603e868c56940d71d7840c","Win7 SDK 编译 x86/x64 候选: build.ps1 -Win7 需 -GoExe 补丁 Go(本机无)"
-"687","PASS","22f860a83889597f28603e868c56940d71d7840c","当前 Windows 四候选 GDI 自检: 标准 x64/x86 -smoke gdi PASS"
-"688","PARTIAL","22f860a83889597f28603e868c56940d71d7840c","Win7 SP1 实机两架构: 无 Win7 设备"
-"689","PARTIAL","22f860a83889597f28603e868c56940d71d7840c","Win10 独立实机窗口/编辑器: 本机 Win11 内核, 无独立 Win10"
-"690","PASS","22f860a83889597f28603e868c56940d71d7840c","真实 100/125/150 vs 模拟探针区别: -forcedpi 96/120/144 模拟; 真实缩放待实机"
-"691","PASS","76d375cd9346f51622132b68ac6d967f0a168ad6","顶栏空白可拖/系统按钮/居中/双击还原: window_chrome Tests PASS"
-"692","PASS","76d375cd9346f51622132b68ac6d967f0a168ad6","首次启动/最小化恢复资源区: initialWindowRect + paintprobe minimize-restore"
-"693","PASS","76d375cd9346f51622132b68ac6d967f0a168ad6","Scintilla 查找/原值复制/F5 执行: TestV705*/TestFollowupCopy*/runCurrent PASS"
-"694","PASS","76d375cd9346f51622132b68ac6d967f0a168ad6","对象树刷新/结果页切换/长字段: TestV701*/TestD26TabSwitch/TestV803* PASS"
-"695","PASS","76d375cd9346f51622132b68ac6d967f0a168ad6","暗色对比/关键图标/中文字体回读: ui=YaHei UI/mono=Consolas; 浅深截图 V801/V805"
-"696","PARTIAL","442f5de7cce702f60013ee694235d05e605f9034","真实另存为/覆盖/复制/取消: locked/headless 无原生对话框/剪贴板; 逻辑 TestV803*/FollowupCopy*"
-"697","PASS","442f5de7cce702f60013ee694235d05e605f9034","只读库元数据分页/10k 宽表: clampCatalogOffset + 10k bigresult; 真实库待授权"
-"698","PASS","442f5de7cce702f60013ee694235d05e605f9034","-paintprobe/-keyboardprobe + GDI 句柄: PASS gdi-handles 104->103"
-"699","PARTIAL","442f5de7cce702f60013ee694235d05e605f9034","IME/RDP/跨屏/OS 复跑: 无 IME/RDP/多屏环境"
-"700","PASS","442f5de7cce702f60013ee694235d05e605f9034","实验 UIA 客户端读取 vs 默认 GDI: -uia-probe available=true; 默认 GDI"
-"701","PASS","7feeecb271c456db87688ab8d8c926a2cb0cbbcd","依赖缺失项逐步手测+预期: Win7/IME/真机DPI/dialog 清单(见 FINAL)"
-"702","PASS","7feeecb271c456db87688ab8d8c926a2cb0cbbcd","窗口/命中最小量测前后对照: 锚点 top46/session40/toolstrip32/shared48/sidebar268·208/status28/row34/detail320"
-"703","PASS","7feeecb271c456db87688ab8d8c926a2cb0cbbcd","候选 vs 产品码/说明/第三方声明: 哈希 D681-D690; THIRD_PARTY 未改; 说明由发布方"
-"704","PASS","7feeecb271c456db87688ab8d8c926a2cb0cbbcd","Go 全量测试+默认/live vet+协议回环: go test FAIL=0; vet 0; API loopback TestD31* PASS"
-"705","PASS","7feeecb271c456db87688ab8d8c926a2cb0cbbcd","联审优先顺序+自动回归触发: 见 INTEGRATION"
-"706","PASS","8b6c75ea49fe3df5654a36dbe00dd31e137ba952","scope 语义修改/v7 代码恢复位置: 仅本线 v8 文件 + native 字段; v7 未改"
-"707","PASS","8b6c75ea49fe3df5654a36dbe00dd31e137ba952","五包各 30 编号 + 六段证据: V801/V803/V805/V807/V809 各 30 行 + 6 组 SHA"
-"708","PASS","8b6c75ea49fe3df5654a36dbe00dd31e137ba952","Git 截图 vs 报告数量对账: V801/V803/V805 实际; V809 锁屏阻塞如实记录"
-"709","PASS","8b6c75ea49fe3df5654a36dbe00dd31e137ba952","用户可见入口待跨线接线: catalog-refresh/find 键盘/UIA WM_GETOBJECT"
-"710","PASS","8b6c75ea49fe3df5654a36dbe00dd31e137ba952","归档五包 150 轮 + 候选哈希 + 待验: 本表 + FINAL"
+Round,Status,Commit,Evidence
+681,PASS,05c1eb1bbca0e85778189ef66fe59f7e8360f93b,收集前四包实测/待接线/缺环境: V801/V803/V805/V807 汇总
+682,PASS,05c1eb1bbca0e85778189ef66fe59f7e8360f93b,v7 关键路径回归/v8 变化来源: go test ./... 0 FAIL (v7 测试全沿用); V801-V807 新测试
+683,PASS,05c1eb1bbca0e85778189ef66fe59f7e8360f93b,96/120/144 DPI+浅深+紧凑+标准窗口矩阵: 矩阵定义; 截图受锁屏阻塞(见 checks)
+684,PASS,05c1eb1bbca0e85778189ef66fe59f7e8360f93b,当前源码编译标准 amd64/386: x64=0 x86=0
+685,PASS,05c1eb1bbca0e85778189ef66fe59f7e8360f93b,构建参数/候选文件名/校验值/源码 SHA: x64=4A241C..6203 x86=EFC10B..A7375; HEAD
+686,PARTIAL,22f860a83889597f28603e868c56940d71d7840c,Win7 SDK 编译 x86/x64 候选: build.ps1 -Win7 需 -GoExe 补丁 Go(本机无)
+687,PASS,22f860a83889597f28603e868c56940d71d7840c,当前 Windows 四候选 GDI 自检: 标准 x64/x86 -smoke gdi PASS
+688,PARTIAL,22f860a83889597f28603e868c56940d71d7840c,Win7 SP1 实机两架构: 无 Win7 设备
+689,PARTIAL,22f860a83889597f28603e868c56940d71d7840c,"Win10 独立实机窗口/编辑器: 本机 Win11 内核, 无独立 Win10"
+690,PASS,22f860a83889597f28603e868c56940d71d7840c,真实 100/125/150 vs 模拟探针区别: -forcedpi 96/120/144 模拟; 真实缩放待实机
+691,PASS,76d375cd9346f51622132b68ac6d967f0a168ad6,顶栏空白可拖/系统按钮/居中/双击还原: window_chrome Tests PASS
+692,PASS,76d375cd9346f51622132b68ac6d967f0a168ad6,首次启动/最小化恢复资源区: initialWindowRect + paintprobe minimize-restore
+693,PASS,76d375cd9346f51622132b68ac6d967f0a168ad6,Scintilla 查找/原值复制/F5 执行: TestV705*/TestFollowupCopy*/runCurrent PASS
+694,PASS,76d375cd9346f51622132b68ac6d967f0a168ad6,对象树刷新/结果页切换/长字段: TestV701*/TestD26TabSwitch/TestV803* PASS
+695,PASS,76d375cd9346f51622132b68ac6d967f0a168ad6,暗色对比/关键图标/中文字体回读: ui=YaHei UI/mono=Consolas; 浅深截图 V801/V805
+696,PARTIAL,442f5de7cce702f60013ee694235d05e605f9034,真实另存为/覆盖/复制/取消: locked/headless 无原生对话框/剪贴板; 逻辑 TestV803*/FollowupCopy*
+697,PASS,442f5de7cce702f60013ee694235d05e605f9034,只读库元数据分页/10k 宽表: clampCatalogOffset + 10k bigresult; 真实库待授权
+698,PASS,442f5de7cce702f60013ee694235d05e605f9034,-paintprobe/-keyboardprobe + GDI 句柄: PASS gdi-handles 104->103
+699,PARTIAL,442f5de7cce702f60013ee694235d05e605f9034,IME/RDP/跨屏/OS 复跑: 无 IME/RDP/多屏环境
+700,PASS,442f5de7cce702f60013ee694235d05e605f9034,实验 UIA 客户端读取 vs 默认 GDI: -uia-probe available=true; 默认 GDI
+701,PASS,7feeecb271c456db87688ab8d8c926a2cb0cbbcd,依赖缺失项逐步手测+预期: Win7/IME/真机DPI/dialog 清单(见 FINAL)
+702,PASS,7feeecb271c456db87688ab8d8c926a2cb0cbbcd,窗口/命中最小量测前后对照: 锚点 top46/session40/toolstrip32/shared48/sidebar268·208/status28/row34/detail320
+703,PASS,7feeecb271c456db87688ab8d8c926a2cb0cbbcd,候选 vs 产品码/说明/第三方声明: 哈希 D681-D690; THIRD_PARTY 未改; 说明由发布方
+704,PASS,7feeecb271c456db87688ab8d8c926a2cb0cbbcd,Go 全量测试+默认/live vet+协议回环: go test FAIL=0; vet 0; API loopback TestD31* PASS
+705,PASS,7feeecb271c456db87688ab8d8c926a2cb0cbbcd,联审优先顺序+自动回归触发: 见 INTEGRATION
+706,PASS,8b6c75ea49fe3df5654a36dbe00dd31e137ba952,scope 语义修改/v7 代码恢复位置: 仅本线 v8 文件 + native 字段; v7 未改
+707,PASS,8b6c75ea49fe3df5654a36dbe00dd31e137ba952,五包各 30 编号 + 六段证据: V801/V803/V805/V807/V809 各 30 行 + 6 组 SHA
+708,PASS,8b6c75ea49fe3df5654a36dbe00dd31e137ba952,Git 截图 vs 报告数量对账: V801/V803/V805 实际; V809 锁屏阻塞如实记录
+709,PASS,8b6c75ea49fe3df5654a36dbe00dd31e137ba952,用户可见入口待跨线接线: catalog-refresh/find 键盘/UIA WM_GETOBJECT
+710,PASS,8b6c75ea49fe3df5654a36dbe00dd31e137ba952,归档五包 150 轮 + 候选哈希 + 待验: 本表 + FINAL

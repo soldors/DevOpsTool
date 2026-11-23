@@ -540,6 +540,7 @@ func newAPIState() apiState {
 			{id: "req-list", name: "订单列表", method: "GET", url: "{{base_url}}/v1/orders?limit=20", body: "", headers: []apiHeader{}},
 		}},
 	}
+	apiURLCaretEnd(&a)
 	a.environments = []apiEnvironment{
 		{id: "env-test", name: "测试", vars: []apiVar{{key: "base_url", value: "https://gateway.example"}, {key: "read_token", value: "***", secret: true}}},
 		{id: "env-prod", name: "生产", vars: []apiVar{{key: "base_url", value: "https://gateway.prod.example"}, {key: "read_token", value: "***", secret: true}}},

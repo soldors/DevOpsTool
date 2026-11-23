@@ -76,6 +76,7 @@ func (a *apiState) resetWorkingFields() {
 	a.method, a.url, a.body, a.authStyle, a.credRef = "GET", "", "", "none", ""
 	a.headers, a.editField, a.editHeader = nil, "", -1
 	a.requestRowFirst = [2]int{}
+	a.urlCaret, a.urlView = 0, 0
 }
 
 // purgeDrafts 清理已删除请求的遗留工作稿（G417）。

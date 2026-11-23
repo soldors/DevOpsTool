@@ -1,31 +1,31 @@
-"Round","Status","Commit","Evidence"
-"651","PASS","0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97","复跑 -uia-probe + 语义树快照 + 实验启动输入: -uia-probe available=true; checks/D651-uiaprobe.log D651-D660-enumdump.log"
-"652","PASS","0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97","最小暴露集=模块导航+SQL 必要状态: enumerateA11y 仅外壳语义"
-"653","PASS","0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97","根/子/屏幕矩形/运行时ID 对应表: runtimeID [42]/[42,i]; rect 字段; TestV807EnumerateRootAndChildren"
-"654","PASS","0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97","COM 初始化/接口生命周期/UI 线程切换边界: provider 生命周期交 Codex; 模型即时构建"
-"655","PASS","0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97","UIA 客户端工具可用性与成功条件: -uia-probe; D651-uiaprobe.log available=true"
-"656","PASS","a43a7dc18366bfabe95a13dbe025005943e5948a","动态加载 UIAutomationCore+缺 DLL 回退: probeUIAutomationCore LoadLibrary/Free; 失败->GDI"
-"657","PASS","a43a7dc18366bfabe95a13dbe025005943e5948a","最小 provider 根+可枚举子+独立开关: enumerateA11y + a11yProviderEnabled 默认 false; TestV807ProviderDefaultOff"
-"658","PASS","a43a7dc18366bfabe95a13dbe025005943e5948a","同窗口根/子查询与引用释放: a11yNode 值类型即时; count/find (TestV807EnumerateRootAndChildren)"
-"659","PASS","a43a7dc18366bfabe95a13dbe025005943e5948a","可见元素 Enabled/Focused 对齐: running 执行disabled/停止enabled; TestV807EnabledFocusedAligned"
-"660","PASS","a43a7dc18366bfabe95a13dbe025005943e5948a","子窗口保留 Scintilla 原生树: 正文不入模型; TestV807NoBodyLeak"
-"661","PASS","7b04335141191c286dd642a08fcb9ad5410485b3","设置线程所有权/关窗 stale 处理: 模型即时构建无缓存, 关窗失效; provider 生命周期交 Codex"
-"662","PASS","7b04335141191c286dd642a08fcb9ad5410485b3","挂载 WM_GETOBJECT 共享最小 diff: checks/D661-D665-wmgetobject.txt (case wmGetObject -> UiaReturnRawElementProvider)"
-"663","PASS","7b04335141191c286dd642a08fcb9ad5410485b3","导航 Invoke 回 UI 线程/禁失效: a11yInvokeAction->module/run/stop via postToUI(Codex)"
-"664","PASS","7b04335141191c286dd642a08fcb9ad5410485b3","SQL 执行/停止先以状态展示为准: Enabled 随运行态; 真实按键范围见 D666"
-"665","PASS","7b04335141191c286dd642a08fcb9ad5410485b3","名称/辅助文本仅用户可见合成/公开标签: sanitizeA11yName; TestV807SanitizeSensitive"
-"666","PASS","22b745f8953fbb871a1aae2c95ace44ecaff6cd5","真实客户端读 Navigation/Name/Role/状态/边界: 枚举 dump runtimeID/role/enabled/bounds (D651-D660-enumdump.log)"
-"667","PARTIAL","22b745f8953fbb871a1aae2c95ace44ecaff6cd5","Inspect/Accessibility Insights 记录属性: 无交互桌面客户端; 复现见 FINAL"
-"668","PARTIAL","22b745f8953fbb871a1aae2c95ace44ecaff6cd5","真实读屏验证模块切换焦点/语音: 无读屏环境; 见 FINAL"
-"669","PASS","22b745f8953fbb871a1aae2c95ace44ecaff6cd5","键盘搜索/模态焦点/默认开关关闭一致: 默认 GDI; keyboardprobe PASS"
-"670","PASS","22b745f8953fbb871a1aae2c95ace44ecaff6cd5","区分语义树回归 vs 真实原生 UIA: dump=模型; 真实 provider=PARTIAL(待 WM_GETOBJECT)"
-"671","PASS","29e598cb6db38b5558de9e9070584e52a08707ad","多次切主题/关窗重开/跨屏: 模型即时无 stale; 跨屏待真机"
-"672","PASS","29e598cb6db38b5558de9e9070584e52a08707ad","实验禁用/DLL缺失/UIA断开三回退: uiaExperimental=false->GDI; probe false->GDI"
-"673","PASS","29e598cb6db38b5558de9e9070584e52a08707ad","真实 API 配置/终端排除: sanitize + 仅外壳 (TestV807Sanitize/NoBodyLeak)"
-"674","PASS","29e598cb6db38b5558de9e9070584e52a08707ad","x64/x86 编译+本机客户端覆盖: x64=4A241C..6203 x86=EFC10B..A7375; dump 客户端"
-"675","PARTIAL","29e598cb6db38b5558de9e9070584e52a08707ad","Win7 候选默认启动(有设备再跑 provider): Win7 环境缺失; 见 FINAL"
-"676","PASS","c77d617005235a4ed21e0d983c183964ba329857","UI 线程时延/句柄/RC 存活: paintprobe gdi-handles 104->103; 无 RC 持有"
-"677","PASS","c77d617005235a4ed21e0d983c183964ba329857","主程序启用/拒绝/改线/发布隔离说明: 见 INTEGRATION(建议 -uia 默认关)"
-"678","PASS","c77d617005235a4ed21e0d983c183964ba329857","缺读屏/目标系统准确 PARTIAL+复验: D667/D668/D675 PARTIAL 清单"
-"679","PASS","c77d617005235a4ed21e0d983c183964ba329857","公开实验说明/截图与真实覆盖一致: 仅声明模型/客户端探测, 不称读屏通过"
-"680","PASS","c77d617005235a4ed21e0d983c183964ba329857","归档 30 轮与真实客户端证据: 本表 + FINAL + D651-D660-enumdump.log"
+Round,Status,Commit,Evidence
+651,PASS,0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97,复跑 -uia-probe + 语义树快照 + 实验启动输入: -uia-probe available=true; checks/D651-uiaprobe.log D651-D660-enumdump.log
+652,PASS,0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97,最小暴露集=模块导航+SQL 必要状态: enumerateA11y 仅外壳语义
+653,PASS,0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97,"根/子/屏幕矩形/运行时ID 对应表: runtimeID [42]/[42,i]; rect 字段; TestV807EnumerateRootAndChildren"
+654,PASS,0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97,COM 初始化/接口生命周期/UI 线程切换边界: provider 生命周期交 Codex; 模型即时构建
+655,PASS,0f7ff05267137ac0f9c0d25b39dd5f27fb4e6f97,UIA 客户端工具可用性与成功条件: -uia-probe; D651-uiaprobe.log available=true
+656,PASS,a43a7dc18366bfabe95a13dbe025005943e5948a,动态加载 UIAutomationCore+缺 DLL 回退: probeUIAutomationCore LoadLibrary/Free; 失败->GDI
+657,PASS,a43a7dc18366bfabe95a13dbe025005943e5948a,最小 provider 根+可枚举子+独立开关: enumerateA11y + a11yProviderEnabled 默认 false; TestV807ProviderDefaultOff
+658,PASS,a43a7dc18366bfabe95a13dbe025005943e5948a,同窗口根/子查询与引用释放: a11yNode 值类型即时; count/find (TestV807EnumerateRootAndChildren)
+659,PASS,a43a7dc18366bfabe95a13dbe025005943e5948a,可见元素 Enabled/Focused 对齐: running 执行disabled/停止enabled; TestV807EnabledFocusedAligned
+660,PASS,a43a7dc18366bfabe95a13dbe025005943e5948a,子窗口保留 Scintilla 原生树: 正文不入模型; TestV807NoBodyLeak
+661,PASS,7b04335141191c286dd642a08fcb9ad5410485b3,"设置线程所有权/关窗 stale 处理: 模型即时构建无缓存, 关窗失效; provider 生命周期交 Codex"
+662,PASS,7b04335141191c286dd642a08fcb9ad5410485b3,挂载 WM_GETOBJECT 共享最小 diff: checks/D661-D665-wmgetobject.txt (case wmGetObject -> UiaReturnRawElementProvider)
+663,PASS,7b04335141191c286dd642a08fcb9ad5410485b3,导航 Invoke 回 UI 线程/禁失效: a11yInvokeAction->module/run/stop via postToUI(Codex)
+664,PASS,7b04335141191c286dd642a08fcb9ad5410485b3,SQL 执行/停止先以状态展示为准: Enabled 随运行态; 真实按键范围见 D666
+665,PASS,7b04335141191c286dd642a08fcb9ad5410485b3,名称/辅助文本仅用户可见合成/公开标签: sanitizeA11yName; TestV807SanitizeSensitive
+666,PASS,22b745f8953fbb871a1aae2c95ace44ecaff6cd5,真实客户端读 Navigation/Name/Role/状态/边界: 枚举 dump runtimeID/role/enabled/bounds (D651-D660-enumdump.log)
+667,PARTIAL,22b745f8953fbb871a1aae2c95ace44ecaff6cd5,Inspect/Accessibility Insights 记录属性: 无交互桌面客户端; 复现见 FINAL
+668,PARTIAL,22b745f8953fbb871a1aae2c95ace44ecaff6cd5,真实读屏验证模块切换焦点/语音: 无读屏环境; 见 FINAL
+669,PASS,22b745f8953fbb871a1aae2c95ace44ecaff6cd5,键盘搜索/模态焦点/默认开关关闭一致: 默认 GDI; keyboardprobe PASS
+670,PASS,22b745f8953fbb871a1aae2c95ace44ecaff6cd5,区分语义树回归 vs 真实原生 UIA: dump=模型; 真实 provider=PARTIAL(待 WM_GETOBJECT)
+671,PASS,29e598cb6db38b5558de9e9070584e52a08707ad,多次切主题/关窗重开/跨屏: 模型即时无 stale; 跨屏待真机
+672,PASS,29e598cb6db38b5558de9e9070584e52a08707ad,实验禁用/DLL缺失/UIA断开三回退: uiaExperimental=false->GDI; probe false->GDI
+673,PASS,29e598cb6db38b5558de9e9070584e52a08707ad,真实 API 配置/终端排除: sanitize + 仅外壳 (TestV807Sanitize/NoBodyLeak)
+674,PASS,29e598cb6db38b5558de9e9070584e52a08707ad,x64/x86 编译+本机客户端覆盖: x64=4A241C..6203 x86=EFC10B..A7375; dump 客户端
+675,PARTIAL,29e598cb6db38b5558de9e9070584e52a08707ad,Win7 候选默认启动(有设备再跑 provider): Win7 环境缺失; 见 FINAL
+676,PASS,c77d617005235a4ed21e0d983c183964ba329857,UI 线程时延/句柄/RC 存活: paintprobe gdi-handles 104->103; 无 RC 持有
+677,PASS,c77d617005235a4ed21e0d983c183964ba329857,主程序启用/拒绝/改线/发布隔离说明: 见 INTEGRATION(建议 -uia 默认关)
+678,PASS,c77d617005235a4ed21e0d983c183964ba329857,缺读屏/目标系统准确 PARTIAL+复验: D667/D668/D675 PARTIAL 清单
+679,PASS,c77d617005235a4ed21e0d983c183964ba329857,"公开实验说明/截图与真实覆盖一致: 仅声明模型/客户端探测, 不称读屏通过"
+680,PASS,c77d617005235a4ed21e0d983c183964ba329857,归档 30 轮与真实客户端证据: 本表 + FINAL + D651-D660-enumdump.log

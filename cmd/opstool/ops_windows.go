@@ -418,6 +418,9 @@ func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
 
 // saveAnyFileDialog 通用另存为（任意扩展名），用于 SFTP 下载。
 func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
+	if d.downloadDialogTarget != nil {
+		return d.downloadDialogTarget(title, defaultName)
+	}
 	return wutil.SaveFileEx(wutil.OpenFileOption{
 		HwndOwner:   d.hwnd,
 		Title:       title,
@@ -426,6 +429,14 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 		Filters:     []string{"所有文件 (*.*)", "*.*"},
 		Flags:       wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
 	})
+}
+
+func (d *nativeWindow) confirmDownloadOverwrite() bool {
+	if d.downloadConfirmOverwrite != nil {
+		return d.downloadConfirmOverwrite()
+	}
+	return wapi.MessageBoxW(d.hwnd, "目标文件已存在，是否覆盖？", windowTitle,
+		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
 }
 
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
@@ -469,9 +480,7 @@ func (d *nativeWindow) startDownload(name string) {
 		_, statErr := os.Lstat(localPath)
 		switch {
 		case statErr == nil:
-			result := wapi.MessageBoxW(d.hwnd, "目标文件已存在，是否覆盖？", windowTitle,
-				wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
-			if result != wapi.ID_YES {
+			if !d.confirmDownloadOverwrite() {
 				return
 			}
 			overwrite = true

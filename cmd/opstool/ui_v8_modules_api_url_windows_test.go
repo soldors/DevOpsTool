@@ -23,7 +23,7 @@ func v8MemoryDC(t *testing.T) (uintptr, func()) {
 	if dc == 0 {
 		t.Skip("内存 DC 创建失败")
 	}
-	return dc, func() {}
+	return dc, func() { deleteDC.Call(dc) }
 }
 
 // TestV802G566InsertAtCaret：光标处插入（中间/开头/结尾）。
@@ -119,25 +119,22 @@ func TestV802G564CaretFromX(t *testing.T) {
 
 // TestV802G570HorizontalScroll：光标超出可见窗口时横滚收敛。
 func TestV802G570HorizontalScroll(t *testing.T) {
-	a := &apiState{url: strings.Repeat("ab", 60)} // 120 runes
-	a.urlCaret = 0
-	apiURLEnsureVisible(a, 30)
-	if a.urlView != 0 {
-		t.Fatal("光标在起点时窗口应归零")
-	}
+	d := v8API()
+	a := &d.app.api
+	dc, release := v8MemoryDC(t)
+	defer release()
+	a.url = strings.Repeat("ab", 60)
+	a.editField = "url"
+	rect := wapi.RECT{Right: 100, Bottom: 24}
 	apiURLCaretEnd(a)
-	apiURLEnsureVisible(a, 30)
-	if int(a.urlView) != 120-30 {
-		t.Fatalf("尾部窗口 %d", a.urlView)
+	tail := d.measureAPIURL(dc, rect)
+	if tail.start == 0 || !strings.HasSuffix(a.url, tail.text) {
+		t.Fatalf("tail not visible: %+v", tail)
 	}
-	if got := urlVisibleText(a, 30); len([]rune(got)) != 30 {
-		t.Fatalf("可见文本 %d runes", len([]rune(got)))
-	}
-	// 光标左移出窗（89 < 窗口起点 90）→ 窗口左移至 89。
-	a.urlCaret = int32(89)
-	apiURLEnsureVisible(a, 30)
-	if int(a.urlView) != 89 {
-		t.Fatalf("左滚 %d", a.urlView)
+	a.url = "短网址"
+	g := d.measureAPIURL(dc, rect)
+	if g.start != 0 || g.text != a.url || a.urlCaret != 3 {
+		t.Fatalf("shrunk URL retained stale scroll or caret: %+v, %d", g, a.urlCaret)
 	}
 }
 
@@ -158,12 +155,12 @@ func TestV802G571SameFontMeasure(t *testing.T) {
 // TestV802G574ParamRewriteClamp：参数写回改写 URL 后光标夹取。
 func TestV704G574ParamRewriteClamp(t *testing.T) {
 	a := &apiState{url: "https://x.com/p?a=1", urlCaret: 999}
-	clampCaretAfterURLRewrite(a, "old")
+	clampCaretAfterURLRewrite(a)
 	if a.urlCaret != int32(len([]rune(a.url))) {
 		t.Fatalf("未夹取 %d", a.urlCaret)
 	}
 	a.urlCaret = 5
-	clampCaretAfterURLRewrite(a, "old")
+	clampCaretAfterURLRewrite(a)
 	if a.urlCaret != 5 {
 		t.Fatal("有效光标被改动")
 	}
@@ -243,5 +240,28 @@ func TestV802G575NarrowHits(t *testing.T) {
 	hits := nightHits(d)
 	if len(hits["api-send"]) != 1 || len(hits["api-req-save"]) != 1 {
 		t.Fatalf("窄窗发送/保存 %v", map[string]int{"send": len(hits["api-send"]), "save": len(hits["api-req-save"])})
+	}
+}
+
+func TestV8APIURLClickThenKeyboardEditAtPaintedPosition(t *testing.T) {
+	d := v8API()
+	dc, release := v8MemoryDC(t)
+	defer release()
+	a := &d.app.api
+	a.url = "https://local.invalid/🙂测试"
+	a.urlCaret, a.urlView = 0, 0
+	d.paintAPIRequest(dc, wapi.RECT{Right: 900, Bottom: 620})
+	g := d.apiURL
+	x := g.rect.Left + urlCaretX(dc, d.painter.code, g.text, 8)
+	y := (g.rect.Top + g.rect.Bottom) / 2
+	d.onMouseUp(uintptr(uint16(x)) | uintptr(uint16(y))<<16)
+	if a.urlCaret != 8 || !d.applyTextToFocus("api/") || a.url != "https://api/local.invalid/🙂测试" {
+		t.Fatalf("click did not enter the real URL field: %d %s", a.urlCaret, a.url)
+	}
+	if !d.onKeyDown(vkHome) || !d.onKeyDown(vkDelete) || !d.onKeyDown(vkEnd) {
+		t.Fatal("URL navigation keys did not use the real input route")
+	}
+	if a.url != "ttps://api/local.invalid/🙂测试" || a.urlCaret != int32(len([]rune(a.url))) {
+		t.Fatal("Home/Delete/End did not edit at a rune boundary")
 	}
 }

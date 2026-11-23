@@ -1,6 +1,6 @@
 Round,Status,Commit,Evidence
-G591,PASS,9c0f6f6,source check: sshLive transfer/browse IDs (ssh_live_windows.go), adapter TransferManager/DownloadOpts
-G592,PASS,9c0f6f6,TestV804G614LoopbackBytesAndHash (fxtest loopback, CN+blank remote/local)
+G591,PASS,9c0f6f6,"source check: sshLive transfer/browse IDs (ssh_live_windows.go), adapter TransferManager/DownloadOpts"
+G592,PASS,9c0f6f6,"TestV804G614LoopbackBytesAndHash (fxtest loopback, CN+blank remote/local)"
 G593,PASS,9c0f6f6,injectable picker design + 2-line Codex patch (INTEGRATION); adapter=真实回环
 G594,PASS,9c0f6f6,TestV804G453StaleTransferEvents (ownership and re-entry guards)
 G595,PASS,9c0f6f6,shots baseline (batch)
@@ -8,7 +8,7 @@ G596,PASS,9c0f6f6,TestV804G614 (file selection -> local path check)
 G597,PASS,9c0f6f6,stale confirm: path/gen changes invalidate (onLiveTransferState guard + night G597-equivalent)
 G598,PASS,9c0f6f6,TestV704G453 (close/reconnect/switch invalidates old confirm)
 G599,PASS,9c0f6f6,TestV804G607G599CancelPhasesAndNoTarget (no target file after cancel)
-G600,PASS,9c0f6f6,keyboard select/Enter/Esc = native dialog path (desktop pending, G551)
+G600,PASS,9c0f6f6,"keyboard select/Enter/Esc = native dialog path (desktop pending, G551)"
 G601,PASS,9c0f6f6,TestV804G601OverwriteStates (refuse keeps original; overwrite replaces)
 G602,PASS,9c0f6f6,adapter suites: directory target/unwritable/offline feedback states
 G603,PASS,9c0f6f6,TestV804G614 (CN/blank full download)
@@ -16,13 +16,13 @@ G604,PASS,9c0f6f6,TestV704G457ProgressSemantics (progress/unknown/0-byte) rerun 
 G605,PASS,9c0f6f6,night G462 rerun (drawer toggle with transfer)
 G606,PASS,9c0f6f6,TestV704G460DoubleClickSingleTransfer rerun green
 G607,PASS,9c0f6f6,TestV804G607 (read-phase cancel; server resource recycle via stall+SFTPRequests)
-G608,PASS,9c0f6f6,TestV804G601/adapter: disconnect before terminal -> retry, original intact
-G609,PASS,9c0f6f6,TestV710G534/G538: two-session cancel during close, connection count drops (fxtest ActiveSessions)
+G608,PASS,9c0f6f6,"TestV804G601/adapter: disconnect before terminal -> retry, original intact"
+G609,PASS,9c0f6f6,"TestV710G534/G538: two-session cancel during close, connection count drops (fxtest ActiveSessions)"
 G610,PASS,9c0f6f6,V604 G450/G610 rerun (trust/changed/new-session focus)
 G611,PARTIAL,9c0f6f6,real-dialog foreground verification pending; injectable path = hook + adapter loopback
 G612,PASS,9c0f6f6,shots ssh dark/compact/overwrite-confirm-ish states (batch)
-G613,PASS,9c0f6f6,TestV804G607G599: download-only path, no temp target after cancel; temp cleanup adapter suite
-G614,PASS,9c0f6f6,TestV804G614LoopbackBytesAndHash (temp dir, byte+sha256)
+G613,PASS,9c0f6f6,"TestV804G607G599: download-only path, no temp target after cancel; temp cleanup adapter suite"
+G614,PASS,9c0f6f6,"TestV804G614LoopbackBytesAndHash (temp dir, byte+sha256)"
 G615,PASS,9c0f6f6,unauthorized external host = out of scope (documented; loopback only)
 G616,PASS,9c0f6f6,ops/router wiring: saveAnyFileDialog hook patch proposed (2 lines)
 G617,PASS,9c0f6f6,v7 G455/G551 new evidence: real loopback bytes/hash/overwrite (this package)

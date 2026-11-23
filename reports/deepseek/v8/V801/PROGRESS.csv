@@ -1,31 +1,31 @@
-"Round","Status","Commit","Evidence"
-"561","PASS","db6469907b606ab653ac2f12f898ad1f2a1cf600","v7 1440x900/1000x720 客户区/顶栏/侧栏/文字基线: shots/D561-1440.png D561-1000.png D561-dark.png"
-"562","PASS","db6469907b606ab653ac2f12f898ad1f2a1cf600","原生点击测品牌/标题空白/模块导航/最小化: TestWindowCaptionKeepsTopBarControlsClickable(96/120/144,max)"
-"563","PASS","db6469907b606ab653ac2f12f898ad1f2a1cf600","对比 DevTools 窗口转换 vs OpsTool 自绘标题栏命中: hitTestClient caption=2 与控件区分离"
-"564","PASS","db6469907b606ab653ac2f12f898ad1f2a1cf600","负坐标显示器/非底部任务栏工作区夹具: TestV801CenterInNegativeCoordArea"
-"565","PASS","db6469907b606ab653ac2f12f898ad1f2a1cf600","改前截图/矩形/故障复现: shots/D561-* + D561-D588-anchors.txt"
-"566","PASS","7912676f66e7d992bbccbcd6ec045d3b06bff77a","冷启动居中+启动参数/工作区换算: initialWindowRect; TestV801CenterInNormalArea"
-"567","PASS","7912676f66e7d992bbccbcd6ec045d3b06bff77a","启动尺寸过大仍整体可见: TestV801OversizeClampedVisible(3000x2000->clamp)"
-"568","PASS","7912676f66e7d992bbccbcd6ec045d3b06bff77a","拖动 HTCAPTION 覆盖/投影交互边界: chrome hitTest caption=2, topBarControls 分离"
-"569","PASS","7912676f66e7d992bbccbcd6ec045d3b06bff77a","双击最大化还原回原位置/大小: chrome SW_RESTORE/MAXIMIZE + maximized 命中测试"
-"570","PASS","7912676f66e7d992bbccbcd6ec045d3b06bff77a","系统菜单/最小化/Shift 键盘标准窗口动作: 沿用系统 caption 行为"
-"571","PASS","9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0","顶栏设置/主题/窗口按钮墨迹与安全留白: topBarControls 中心命中=client; D571-D575-icons.txt"
-"572","PASS","9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0","窄窗品牌/导航/右按钮缩短优先级: shots/D561-1000.png + moduleNavWidth"
-"573","PASS","9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0","数据库/运行/停止关键图标辨识度: drawModuleGlyph/drawStopGlyph 尺寸一致"
-"574","PASS","9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0","图标焦点框/悬停/禁用与命中一致: keyboardprobe blank_labels=0; D586-keyboardprobe.log"
-"575","PASS","9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0","96/120/144 图标像素与颜色对比: shots/D575-dpi120.png D575-dpi144.png(模拟)"
-"576","PASS","fd02cb5d0dd688073ea39db64518f5e8bf7f3561","中文/品牌/等宽回读与回退链: ui=YaHei UI mono=Consolas brand=Segoe UI; D576-D580-fonts.txt"
-"577","PASS","fd02cb5d0dd688073ea39db64518f5e8bf7f3561","可见字号 vs 逻辑字号 + Scintilla 上下边距: fontSpecs + editor inner margin px(6)"
-"578","PASS","fd02cb5d0dd688073ea39db64518f5e8bf7f3561","文字省略/对齐/基线行高修正: 会话/表头 DT_END_ELLIPSIS 一致"
-"579","PASS","fd02cb5d0dd688073ea39db64518f5e8bf7f3561","浅深生产只读 chip/导航选中态可读: shots/D561-1440 D561-dark"
-"580","PASS","fd02cb5d0dd688073ea39db64518f5e8bf7f3561","窄窗切主题重绘截图: shots/D561-1000.png"
-"581","PASS","9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee","最小化恢复/连续拖动调整: paintprobe resize-cycles/minimize-restore D575-D585-paintprobe.log"
-"582","PARTIAL","9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee","多屏跨屏 DPI 变化/恢复: 无授权多屏环境, onDpiChanged 逻辑待真机(见 FINAL)"
-"583","PARTIAL","9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee","Win7/Win10 真实 100/125/150%: 仅 -forcedpi 模拟, 真机待验(见 FINAL)"
-"584","PARTIAL","9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee","RDP 重连/窗口缩放工作区边界: 无 RDP 环境, 复测脚本见 FINAL"
-"585","PASS","9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee","GDI 双缓冲/句柄复位: paintprobe gdi-handles 104->103, blank 200 delta=0"
-"586","PASS","536ff51fd2d14bbdebc598df49dd289e966e110a","公共布局 workArea 契约/六模块首屏输入: layout.workArea 未改; keyboardprobe 6 模块 0 空标签"
-"587","PASS","536ff51fd2d14bbdebc598df49dd289e966e110a","绘制坐标与输入坐标共享单位: 均 px(logical); D586-D590-delivery.txt"
-"588","PASS","536ff51fd2d14bbdebc598df49dd289e966e110a","改前改后锚点/仍待真机项: top46/session40/toolstrip32/shared48/sidebar268·208/status28/row34/detail320"
-"589","PASS","536ff51fd2d14bbdebc598df49dd289e966e110a","每五轮验证状态与证据提交顺序(6组): db64699 7912676 9ff8794 fd02cb5 9d0c5b8 536ff51"
-"590","PASS","536ff51fd2d14bbdebc598df49dd289e966e110a","30 轮结束标签与本包集成要点: V801-end + 本表"
+Round,Status,Commit,Evidence
+561,PASS,db6469907b606ab653ac2f12f898ad1f2a1cf600,v7 1440x900/1000x720 客户区/顶栏/侧栏/文字基线: shots/D561-1440.png D561-1000.png D561-dark.png
+562,PASS,db6469907b606ab653ac2f12f898ad1f2a1cf600,"原生点击测品牌/标题空白/模块导航/最小化: TestWindowCaptionKeepsTopBarControlsClickable(96/120/144,max)"
+563,PASS,db6469907b606ab653ac2f12f898ad1f2a1cf600,对比 DevTools 窗口转换 vs OpsTool 自绘标题栏命中: hitTestClient caption=2 与控件区分离
+564,PASS,db6469907b606ab653ac2f12f898ad1f2a1cf600,负坐标显示器/非底部任务栏工作区夹具: TestV801CenterInNegativeCoordArea
+565,PASS,db6469907b606ab653ac2f12f898ad1f2a1cf600,改前截图/矩形/故障复现: shots/D561-* + D561-D588-anchors.txt
+566,PASS,7912676f66e7d992bbccbcd6ec045d3b06bff77a,冷启动居中+启动参数/工作区换算: initialWindowRect; TestV801CenterInNormalArea
+567,PASS,7912676f66e7d992bbccbcd6ec045d3b06bff77a,启动尺寸过大仍整体可见: TestV801OversizeClampedVisible(3000x2000->clamp)
+568,PASS,7912676f66e7d992bbccbcd6ec045d3b06bff77a,"拖动 HTCAPTION 覆盖/投影交互边界: chrome hitTest caption=2, topBarControls 分离"
+569,PASS,7912676f66e7d992bbccbcd6ec045d3b06bff77a,双击最大化还原回原位置/大小: chrome SW_RESTORE/MAXIMIZE + maximized 命中测试
+570,PASS,7912676f66e7d992bbccbcd6ec045d3b06bff77a,系统菜单/最小化/Shift 键盘标准窗口动作: 沿用系统 caption 行为
+571,PASS,9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0,顶栏设置/主题/窗口按钮墨迹与安全留白: topBarControls 中心命中=client; D571-D575-icons.txt
+572,PASS,9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0,窄窗品牌/导航/右按钮缩短优先级: shots/D561-1000.png + moduleNavWidth
+573,PASS,9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0,数据库/运行/停止关键图标辨识度: drawModuleGlyph/drawStopGlyph 尺寸一致
+574,PASS,9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0,图标焦点框/悬停/禁用与命中一致: keyboardprobe blank_labels=0; D586-keyboardprobe.log
+575,PASS,9ff8794ffe6f9b452635e4d93b7b2e0124ac84b0,96/120/144 图标像素与颜色对比: shots/D575-dpi120.png D575-dpi144.png(模拟)
+576,PASS,fd02cb5d0dd688073ea39db64518f5e8bf7f3561,中文/品牌/等宽回读与回退链: ui=YaHei UI mono=Consolas brand=Segoe UI; D576-D580-fonts.txt
+577,PASS,fd02cb5d0dd688073ea39db64518f5e8bf7f3561,可见字号 vs 逻辑字号 + Scintilla 上下边距: fontSpecs + editor inner margin px(6)
+578,PASS,fd02cb5d0dd688073ea39db64518f5e8bf7f3561,文字省略/对齐/基线行高修正: 会话/表头 DT_END_ELLIPSIS 一致
+579,PASS,fd02cb5d0dd688073ea39db64518f5e8bf7f3561,浅深生产只读 chip/导航选中态可读: shots/D561-1440 D561-dark
+580,PASS,fd02cb5d0dd688073ea39db64518f5e8bf7f3561,窄窗切主题重绘截图: shots/D561-1000.png
+581,PASS,9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee,最小化恢复/连续拖动调整: paintprobe resize-cycles/minimize-restore D575-D585-paintprobe.log
+582,PARTIAL,9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee,"多屏跨屏 DPI 变化/恢复: 无授权多屏环境, onDpiChanged 逻辑待真机(见 FINAL)"
+583,PARTIAL,9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee,"Win7/Win10 真实 100/125/150%: 仅 -forcedpi 模拟, 真机待验(见 FINAL)"
+584,PARTIAL,9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee,"RDP 重连/窗口缩放工作区边界: 无 RDP 环境, 复测脚本见 FINAL"
+585,PASS,9d0c5b8109c44864b16f8d788f4afbf2a8ae68ee,"GDI 双缓冲/句柄复位: paintprobe gdi-handles 104->103, blank 200 delta=0"
+586,PASS,536ff51fd2d14bbdebc598df49dd289e966e110a,公共布局 workArea 契约/六模块首屏输入: layout.workArea 未改; keyboardprobe 6 模块 0 空标签
+587,PASS,536ff51fd2d14bbdebc598df49dd289e966e110a,绘制坐标与输入坐标共享单位: 均 px(logical); D586-D590-delivery.txt
+588,PASS,536ff51fd2d14bbdebc598df49dd289e966e110a,改前改后锚点/仍待真机项: top46/session40/toolstrip32/shared48/sidebar268·208/status28/row34/detail320
+589,PASS,536ff51fd2d14bbdebc598df49dd289e966e110a,每五轮验证状态与证据提交顺序(6组): db64699 7912676 9ff8794 fd02cb5 9d0c5b8 536ff51
+590,PASS,536ff51fd2d14bbdebc598df49dd289e966e110a,30 轮结束标签与本包集成要点: V801-end + 本表

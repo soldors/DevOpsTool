@@ -1,5 +1,5 @@
 === RUN   TestV807EvidenceDump
-    zz_v807_ev_test.go:3: 
+    zz_v807_ev_test.go:3:
         [42] OpsTool 工作台 (Group) rect=(0,0,1440,900)
           [42 0] 模块导航 (Group) rect=(0,0,0,46)
             [42 0 0] SQL 工作台 (Tab) rect=(120,0,78,46) [selected]

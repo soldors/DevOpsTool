@@ -72,6 +72,7 @@ type nativeWindow struct {
 	sshHostsErr     error
 	liveDataDir     string // -live 数据目录（SSH 主机持久化）
 	focusAfterPaint action
+	apiURL          apiURLGeometry
 	connPicker      connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find            findState       // V605 编辑器轻量查找
 
@@ -88,18 +89,20 @@ type nativeWindow struct {
 	toastTicks       int
 
 	// 自检（保留 Demo 路径）
-	started            time.Time
-	probeFn            func()
-	probe              probeResult
-	ready              bool
-	closePending       bool
-	downloadDialogOpen bool
-	smoke              bool
-	smokePassed        bool
-	maximized          bool
-	eventMu            sync.Mutex
-	pending            []func()
-	closed             bool
+	started                  time.Time
+	probeFn                  func()
+	probe                    probeResult
+	ready                    bool
+	closePending             bool
+	downloadDialogOpen       bool
+	downloadDialogTarget     func(title, defaultName string) string
+	downloadConfirmOverwrite func() bool
+	smoke                    bool
+	smokePassed              bool
+	maximized                bool
+	eventMu                  sync.Mutex
+	pending                  []func()
+	closed                   bool
 
 	// D22 重绘诊断计数（仅 OPS_DEBUG_PAINT 时输出）。
 	paintCount   int64
@@ -369,6 +372,7 @@ func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
+	d.cancelInputComposition()
 	d.finishSQLFind()
 	d.focusAfterPaint = action{}
 	d.connPicker = connPickerState{}
@@ -623,7 +627,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_PAINT:
 		d.paintWindow(hwnd, false)
 		return 0
-	case wmImeSetContext, wmImeStartComposition, wmImeComposition, wmImeEndComposition:
+	case wapi.WM_KILLFOCUS:
+		d.cancelInputComposition()
+	case wmImeSetContext, wmImeStartComposition, wmImeComposition, wmImeEndComposition, wmImeChar:
 		// D52：IME 组合态处理。未消费时交系统默认。
 		if d.handleIME(message, wParam, lParam) {
 			return 0
@@ -702,6 +708,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.closed = true
 		d.pending = nil
 		d.eventMu.Unlock()
+		d.ime = imeState{}
 		d.cancelWindowWork()
 		d.releaseAllPanes()
 		wapi.PostQuitMessage(0)

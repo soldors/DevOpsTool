@@ -1,12 +1,12 @@
 Round,Status,Commit,Evidence
 G561,PASS,3dbe8fe,repro: v7 G423 end-only caret (TestV602G266 legacy) — baseline recorded
 G562,PASS,3dbe8fe,repro samples: same-name/env-var/auth-modal (TestV602G415/G276/G278 rerun green)
-G563,PASS,3dbe8fe,caret model defined: urlCaret(rune)+urlView, per-request via apiWorkingDraft (ui_v8_modules_api_url_windows.go)
-G564,PASS,3dbe8fe,TestV802G564CaretFromX (real memory DC, nearest rune boundary)
+G563,PASS,3dbe8fe,"caret model defined: urlCaret(rune)+urlView, per-request via apiWorkingDraft (ui_v8_modules_api_url_windows.go)"
+G564,PASS,3dbe8fe,"TestV802G564CaretFromX (real memory DC, nearest rune boundary)"
 G565,PASS,3dbe8fe,TestV802G566InsertAtCaret (bound canvas + draft id repro)
 G566,PASS,3dbe8fe,TestV802G566InsertAtCaret (middle/start/end insert)
-G567,PASS,3dbe8fe,TestV802G567MoveAndUnicode (Home/End/Left/Right, combining chars, boundaries)
-G568,PASS,3dbe8fe,TestV802G568BackspaceAtCaret (mid-string backspace, start-safe)
+G567,PASS,3dbe8fe,"TestV802G567MoveAndUnicode (Home/End/Left/Right, combining chars, boundaries)"
+G568,PASS,3dbe8fe,"TestV802G568BackspaceAtCaret (mid-string backspace, start-safe)"
 G569,PASS,3dbe8fe,TestV802G569DraftCaretRestore (per-request caret restore via working draft) + FIX loadWorkingDraft caret reset
 G570,PASS,3dbe8fe,TestV802G570HorizontalScroll (view window converge/left-shift) + paint visible-window (fitRunes)
 G571,PASS,3dbe8fe,TestV802G571SameFontMeasure (caret vs text same font/DPI)
@@ -19,14 +19,13 @@ G577,PASS,3dbe8fe,V602 G278 + auth modal suites rerun (refocus after modal)
 G578,PASS,3dbe8fe,TestV602G263/G274 (per-ID draft across collections; empty-draft boundary)
 G579,PASS,3dbe8fe,TestV702G416/G411 (store updated only on explicit save; failure keeps caret+input)
 G580,PARTIAL,3dbe8fe,foreground URL entry+save+reopen E2E needs desktop; caret unit+E2E pending wiring (G436)
-G581,G590 reserved rows below
 G581,PASS,3dbe8fe,V602 replay suites green (edit/save/cancel)
 G582,PASS,3dbe8fe,night N02/N04 replay suites green (layout/attribution)
 G583,PASS,3dbe8fe,short status feedback unchanged (save toasts)
 G584,PASS,3dbe8fe,D32Truncation + non-2xx layouts rerun green
 G585,PASS,3dbe8fe,TestV702G411/G415 full loop: switch->edit->return->save/send
 G586,PASS,3dbe8fe,go test ./... 16 ok; vet clean; probes PASS
-G587,PASS,3dbe8fe,shots api-{light,dark,compact,dpi125} (v8 build)
+G587,PASS,3dbe8fe,"shots api-{light,dark,compact,dpi125} (v8 build)"
 G588,PASS,3dbe8fe,D60/D31/D32/D62 loopback rerun green
 G589,PASS,3dbe8fe,pending: real-device dark 125/150 (simulated done)
 G590,PASS,7e51830,FINAL.md; v8-V802-end tag

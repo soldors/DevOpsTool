@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
@@ -22,6 +23,9 @@ const (
 	vkReturn         = 0x0D
 	vkUp             = 0x26
 	vkDown           = 0x28
+	vkHome           = 0x24
+	vkEnd            = 0x23
+	vkDelete         = 0x2E
 	vkLeft           = 0x25
 	vkRight          = 0x27
 	vkF5Key          = 0x74
@@ -102,9 +106,14 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		d.connPickerClose()
 	}
 	if ok {
+		d.cancelInputComposition()
 		d.focusIndex = d.hits.focusIndex(x, y)
 		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
-		d.dispatch(r.action)
+		if d.app.module == moduleAPI && !d.app.api.authModal && r.action.kind == "api-url" {
+			d.apiURLEditAt(x, y)
+		} else {
+			d.dispatch(r.action)
+		}
 	}
 }
 
@@ -177,6 +186,19 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	d.ime.echo = nil
+	if d.ime.active {
+		switch wParam {
+		case vkEscape:
+			d.cancelInputComposition()
+			return true
+		case vkReturn, vkUp, vkDown, vkLeft, vkRight, vkHome, vkEnd, vkBack, vkDelete:
+			return false
+		}
+	}
+	if d.apiURLKeyDown(wParam) {
+		return true
+	}
 	if wParam == vkFind && ctrlDown() && d.app.module == moduleSQL {
 		d.sqlFindOpen()
 		return true
@@ -205,7 +227,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "sql-find-input":
 				d.sqlFindMove(!shiftDown())
 				return true
-			case "histrow", "audit-detail-close":
+			case "histrow", "audit-detail-close", "audit-copy-summary":
 				if d.app.module == moduleAudit {
 					d.dispatch(r.action)
 					return true
@@ -229,6 +251,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
 	case vkTabKey:
+		d.cancelInputComposition()
 		if ctrlDown() {
 			if shiftDown() {
 				d.cycleTab(-1)
@@ -322,11 +345,21 @@ func (d *nativeWindow) currentRatio() float64 {
 }
 
 func (d *nativeWindow) onChar(wParam uintptr) bool {
-	// 退格：删除当前聚焦文本框末字符。
-	if wParam == 8 {
+	t := d.inputTarget()
+	high := d.ime.high
+	d.ime.high = 0
+	switch {
+	case wParam == vkBack:
 		return d.applyBackspaceToFocus()
+	case wParam >= 0xD800 && wParam <= 0xDBFF:
+		d.ime.high, d.ime.highTarget = uint16(wParam), t
+		return t.field.kind != ""
+	case wParam >= 0xDC00 && wParam <= 0xDFFF:
+		if high != 0 && d.ime.highTarget == t && t.field.kind != "" {
+			return d.applyTextToFocus(string(utf16.DecodeRune(rune(high), rune(wParam))))
+		}
+		return t.field.kind != ""
 	}
-	// 把输入转发到当前焦点的文本框（模拟输入）。
 	text := DSHInput(wParam)
 	if text == "" {
 		return false
@@ -664,6 +697,8 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "audit-detail-close":
 		d.auditDetailClose(true)
+	case "audit-copy-summary":
+		d.auditCopySummary()
 	case "asset-new":
 		d.openConnectionDialog()
 	case "asset-detail":
@@ -734,8 +769,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-cancel":
 		d.cancelAPI()
 	case "api-url":
-		d.app.api.editField = "url"
-		d.invalidate()
+		d.apiURLEditEnter()
 	case "api-body":
 		d.app.api.editField = "body"
 		d.invalidate()
@@ -957,6 +991,7 @@ func lastSlash(s string) int {
 // ---------- 会话与标签 ----------
 
 func (d *nativeWindow) switchModule(m module) {
+	d.cancelInputComposition()
 	if d.app.module == moduleSQL && m != moduleSQL {
 		d.finishSQLFind()
 		d.connPicker = connPickerState{}

@@ -82,6 +82,7 @@ func (d *nativeWindow) sqlFindOpen() {
 
 // sqlFindClose 关闭查找（不清除查询，便于再次打开）。
 func (d *nativeWindow) sqlFindClose() {
+	d.cancelInputComposition()
 	d.finishSQLFind()
 	d.focusAfterPaint = action{}
 	d.relayout()

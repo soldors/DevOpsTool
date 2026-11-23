@@ -33,7 +33,7 @@ func TestV806G632CopySummary(t *testing.T) {
 	d.app.module = moduleAudit
 	d.app.history = []historyEntry{{
 		time: "14:59:42", title: "打开查询", target: "orders-prod", module: "SQL",
-		status: statusDone, elapsed: 48 * time.Millisecond, detail: "SELECT count(*)",
+		status: statusDone, elapsed: 48 * time.Millisecond, detail: "SELECT count(*) /* sk-fixture */",
 	}}
 	d.auditRowOpen(d.app.history[0])
 	area := v5WorkArea(1000, 720)
@@ -43,16 +43,14 @@ func TestV806G632CopySummary(t *testing.T) {
 	saved := clipboardWriter
 	clipboardWriter = func(owner uintptr, text string) bool { captured = text; return true }
 	defer func() { clipboardWriter = saved }()
-	if !d.auditCopySummary() {
-		t.Fatal("复制失败")
-	}
-	for _, need := range []string{"14:59:42", "打开查询", "orders-prod", "SELECT count(*)"} {
+	d.dispatch(act("audit-copy-summary", "", 0))
+	for _, need := range []string{"14:59:42", "打开查询", "orders-prod", "48 ms"} {
 		if !strings.Contains(captured, need) {
 			t.Fatalf("复制内容缺 %q: %q", need, captured)
 		}
 	}
-	// 凭据样文本即使出现在 detail 也应已在上游脱敏；此处验证复制文本不含合成秘密。
-	if strings.Contains(captured, "sk-") {
+	// Legacy detail must not be copied, even if it includes SQL or a secret.
+	if strings.Contains(captured, "sk-") || strings.Contains(captured, "SELECT") {
 		t.Fatal("复制泄漏秘密样例")
 	}
 	// 未打开详情时拒绝。

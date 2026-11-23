@@ -1,5 +1,7 @@
 package main
 
+import "github.com/twgh/xcgui/wapi"
+
 // V802 · G561–G590 API URL 定位编辑（补齐 v7 G423）。
 //
 // 光标模型：apiState.urlCaret（rune 下标，int32 存储）+ urlView（可见窗口起始
@@ -104,40 +106,8 @@ func urlCaretFromX(dc uintptr, font uintptr, u string, relX int32) int {
 	return caret
 }
 
-// apiURLEnsureVisible 调整可见窗口使光标可见（G569/G570）。
-func apiURLEnsureVisible(a *apiState, visibleRunes int) {
-	runes := urlRunes(a.url)
-	caret := clampCaretInt(a.url, int(a.urlCaret))
-	if visibleRunes < 8 {
-		visibleRunes = 8
-	}
-	if caret < int(a.urlView) {
-		a.urlView = int32(caret)
-	}
-	if caret > int(a.urlView)+visibleRunes {
-		a.urlView = int32(caret - visibleRunes)
-	}
-	if a.urlView > int32(len(runes)-visibleRunes) && len(runes) >= visibleRunes {
-		a.urlView = int32(len(runes) - visibleRunes)
-	}
-	if a.urlView < 0 {
-		a.urlView = 0
-	}
-}
-
-// urlVisibleText 返回可见窗口内的文本（横向滚动裁剪）。
-func urlVisibleText(a *apiState, visibleRunes int) string {
-	runes := urlRunes(a.url)
-	apiURLEnsureVisible(a, visibleRunes)
-	end := int(a.urlView) + visibleRunes
-	if end > len(runes) {
-		end = len(runes)
-	}
-	return string(runes[int(a.urlView):end])
-}
-
 // clampCaretAfterURLRewrite 参数/转义写回改写 URL 后夹取光标（G574）。
-func clampCaretAfterURLRewrite(a *apiState, oldURL string) {
+func clampCaretAfterURLRewrite(a *apiState) {
 	newRunes := len([]rune(a.url))
 	if a.urlCaret > int32(newRunes) {
 		a.urlCaret = int32(newRunes)
@@ -145,7 +115,7 @@ func clampCaretAfterURLRewrite(a *apiState, oldURL string) {
 	if a.urlCaret < 0 {
 		a.urlCaret = 0
 	}
-	_ = oldURL
+	a.urlView = min(max(a.urlView, 0), int32(newRunes))
 }
 
 // apiURLIsRuneBoundary UTF-8 rune 边界判定（G567 辅助）。
@@ -174,11 +144,90 @@ func fitRunes(dc uintptr, font uintptr, s string, maxW int32) int {
 	return lo
 }
 
-// apiURLEditEnter 进入 URL 编辑：编辑位 + 光标默认到末尾（点击定位由
-// apiURLEditStartAt 覆盖）。接线：interaction case "api-url" 调用本方法。
-func (d *nativeWindow) apiURLEditEnter() {
+type apiURLGeometry struct {
+	url, text string
+	start     int
+	rect      wapi.RECT
+}
+
+func (d *nativeWindow) measureAPIURL(dc uintptr, rect wapi.RECT) apiURLGeometry {
 	a := &d.app.api
-	a.editField = "url"
-	a.urlCaret = int32(len([]rune(a.url)))
+	clampCaretAfterURLRewrite(a)
+	runes := []rune(a.url)
+	caret := int(a.urlCaret)
+	start := int(a.urlView)
+	width := max(0, rect.Right-rect.Left-d.px(2))
+	font := d.painter.code
+	fitStart := func(end int) int {
+		lo, hi := 0, end
+		for lo < hi {
+			mid := (lo + hi) / 2
+			if textWidth(dc, font, string(runes[mid:end])) <= width {
+				hi = mid
+			} else {
+				lo = mid + 1
+			}
+		}
+		return lo
+	}
+	if a.editField == "url" {
+		start = min(start, caret)
+		if textWidth(dc, font, string(runes[start:caret])) > width {
+			start = fitStart(caret)
+		}
+	}
+	if start > 0 && textWidth(dc, font, string(runes[start:])) < width {
+		start = min(start, fitStart(len(runes)))
+	}
+	a.urlView = int32(start)
+	remaining := string(runes[start:])
+	n := fitRunes(dc, font, remaining, width)
+	return apiURLGeometry{url: a.url, text: string(runes[start : start+n]), start: start, rect: rect}
+}
+
+func (d *nativeWindow) apiURLEditEnter() {
+	d.app.api.editField = "url"
 	d.invalidate()
+}
+
+func (d *nativeWindow) apiURLEditAt(x, y int32) {
+	d.apiURLEditEnter()
+	g := d.apiURL
+	if g.url != d.app.api.url || !inside(g.rect, max(g.rect.Left, min(x, g.rect.Right-1)), y) {
+		return
+	}
+	dc, _, _ := getDC.Call(d.hwnd)
+	if dc == 0 {
+		return
+	}
+	defer releaseDC.Call(d.hwnd, dc)
+	offset := urlCaretFromX(dc, d.painter.code, g.text, x-g.rect.Left)
+	d.app.api.urlCaret = int32(g.start + offset)
+}
+
+func (d *nativeWindow) apiURLKeyDown(key uintptr) bool {
+	if d.app.module != moduleAPI || d.app.api.authModal {
+		return false
+	}
+	h, ok := d.hits.focusRect(d.focusIndex)
+	if !ok || h.action.kind != "api-url" {
+		return false
+	}
+	a := &d.app.api
+	switch key {
+	case vkLeft:
+		apiURLCaretMove(a, -1)
+	case vkRight:
+		apiURLCaretMove(a, 1)
+	case vkHome:
+		apiURLCaretHome(a)
+	case vkEnd:
+		apiURLCaretEnd(a)
+	case vkDelete:
+		apiURLDeleteAt(a)
+	default:
+		return false
+	}
+	d.apiURLEditEnter()
+	return true
 }

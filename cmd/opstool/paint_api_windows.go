@@ -270,6 +270,7 @@ func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR
 }
 
 func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
+	d.apiURL = apiURLGeometry{}
 	p, c, px := d.painter, d.painter.col(), d.px
 	api := &d.app.api
 	p.fillRect(dc, r, c.Canvas)
@@ -284,16 +285,18 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	if urlR.Right > urlR.Left {
 		p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
-		// V802/G570：横向可见窗口——从 urlView 起、按宽度拟合可见 rune 数。
-		textOrigin := inset(urlR, px(10), 0)
-		visW := urlR.Right - urlR.Left - px(20)
-		visibleRunes := fitRunes(dc, p.code, string([]rune(api.url)[int(api.urlView):]), visW)
-		visText := urlVisibleText(api, visibleRunes)
-		p.textLeft(dc, textOrigin, p.code, c.Text, visText)
-		// V802/G566：编辑焦点时在光标位置绘制竖线（点击定位 G564）。
+		textRect := inset(urlR, px(10), 0)
+		d.apiURL = d.measureAPIURL(dc, textRect)
+		text := d.apiURL.text
+		if preedit := d.compositionText("api-url"); preedit != "" {
+			runes := []rune(text)
+			offset := min(max(0, int(api.urlCaret)-d.apiURL.start), len(runes))
+			text = string(runes[:offset]) + preedit + string(runes[offset:])
+		}
+		p.textLeft(dc, textRect, p.code, c.Text, text)
 		if api.editField == "url" {
-			caretRel := int(api.urlCaret) - int(api.urlView)
-			caretX := textOrigin.Left + urlCaretX(dc, p.code, visText, caretRel) + px(1)
+			caretRel := int(api.urlCaret) - d.apiURL.start
+			caretX := textRect.Left + urlCaretX(dc, p.code, d.apiURL.text, caretRel) + px(1)
 			if caretX < urlR.Right-px(8) {
 				caretY := (urlR.Top + urlR.Bottom) / 2
 				p.vLine(dc, caretX, caretY-px(8), px(16), c.Accent)
