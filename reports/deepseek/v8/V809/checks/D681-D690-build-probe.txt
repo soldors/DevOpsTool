@@ -1,0 +1,9 @@
+V809 candidate/build evidence (Win11 kernel AMD64, Go1.26.1, 本机150%=144DPI, HEAD at V809-start=bf80c7c):
+- go build ./... = 0; go vet ./... = 0; go test ./... FAIL=0
+- -smoke -render gdi PASS; -smoke -render d2d PASS
+- -paintprobe RESULT=PASS blank-cursor-moves=200 delta=0 gdi-handles 104->103
+- -keyboardprobe RESULT=PASS SQL focus_regions=27 blank_labels=0
+- x64 build exit0 sha256=4A241CB1D61FD6E94094506A1A6F36230BFC2BBC7B0D3840DF81DD0EF1862032
+- x86 build exit0 sha256=EFC10B6DA7DBCB021D71DDB8C27AA57592A15BF8FCE0506E04E721D309FA7375
+- Win7 SDK present (C:\Program Files (x86)\Windows Kits\10\bin, scripts\build.ps1) but build.ps1 -Win7 requires -GoExe (patched Go) -> NOT available -> Win7 build/realrun PARTIAL
+SCREENSHOT NOTE: desktop session is LOCKED (lock screen at 12:37-12:38); foreground native screenshots blocked this pass. Valid UI screenshots already captured earlier this session in V801/V803/V805 shots (real rendered UI). V809 matrix recapture = manual step when unlocked.
