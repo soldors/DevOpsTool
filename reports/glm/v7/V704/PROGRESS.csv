@@ -1,32 +1,32 @@
 Round,Status,Commit,Evidence
-G441,PASS,(ckpt),TestV704G441Inventory (two sessions/drawer/trust/gate)
-G442,PASS,(ckpt),checks/G442-devtools.md (closeTab/Shutdown/copyAware read)
-G443,PASS,(ckpt),fixture: in-process fxtest suites (30-file adapter run ok) + two dirs via TestBrowseEmptyAndChineseAndFailure
-G444,PASS,(ckpt),lifecycle documented in checks/G442-devtools.md (connect/auth/browse/save/transfer/disconnect)
-G445,PASS,(ckpt),TestV704G453StaleConfirmCannotStart + adapter GenerationSupersedes (old-gen order)
-G446,PASS,(ckpt),TestV704G446CloseActiveNeighborFocus (neighbor focus, stale actions withdrawn)
-G447,PASS,(ckpt),TestV704G447CloseBackgroundKeepsActive (active unchanged, bg browse cancelled)
-G448,PASS,(ckpt),TestV704G448IdempotentDisconnect + V610 double-close; audit-once via adapter RecordForSSH suites
-G449,PASS,(ckpt),disconnect non-blocking (Close bounded in adapter); multi-exit = per-session cancel (aggregation = shell, Codex)
-G450,PASS,(ckpt),V604 G450/G451 (trust confirm/blocked/auth-before) rerun green
-G451,PASS,(ckpt2),save-as cancel: demo path keeps nothing started (chrome guarded); state machine covered; desktop E2E pending
-G452,PASS,(ckpt2),freeze: transfer records remote/name/local at start (startDownload); gen frozen at transfer creation
-G453,PASS,(ckpt2),TestV704G453StaleConfirmCannotStart (closed session/stale tid dropped)
-G454,PASS,(ckpt2),adapter TestDownloadOverwriteExistingTarget: explicit overwrite vs cancel/error/original
-G455,PARTIAL,(ckpt2),save-dialog injection needs desktop harness; adapter+state-machine coverage done (see FINAL)
-G456,PASS,(ckpt2),adapter TestCancelAtDial/Subsystem/Read + ProgressAndCancel (queued/started/read/pre-commit phases)
-G457,PASS,(ckpt2),TestV704G457ProgressSemantics: unknown total indeterminate, ratio, 0-byte completes
-G458,PASS,(ckpt2),TestV704G458DisconnectTerminalStates: UI scene kept, new-gen retry
-G459,PASS,(ckpt2),TestV604G459CNPaths (CN+blank navigation) + adapter CN suites
-G460,PASS,(ckpt2),TestV704G460DoubleClickSingleTransfer (pending blocks second; wrong-tid dropped)
-G461,PASS,(ckpt2),night G156/G314: input to current session; synthetic bytes paint clean
-G462,PASS,(ckpt2),TestV704G462DrawerWithTransfer (hide/reopen keeps transfer, controls restored)
-G463,PASS,(ckpt2),TestV704G463NarrowMinimums (800x600 input/drawer/host minimums)
-G464,PASS,(ckpt2),night N08 G226 + states: trust-blocked/disconnected/no-dir/unwritable feedback distinct
-G465,PASS,(ckpt2),adapter loopback suites: file checksums and old-event timeline (GenerationSupersedes/Echo)
+G441,PASS,7dd7032,TestV704G441Inventory (two sessions/drawer/trust/gate)
+G442,PASS,7dd7032,checks/G442-devtools.md (closeTab/Shutdown/copyAware read)
+G443,PASS,7dd7032,fixture: in-process fxtest suites (30-file adapter run ok) + two dirs via TestBrowseEmptyAndChineseAndFailure
+G444,PASS,7dd7032,lifecycle documented in checks/G442-devtools.md (connect/auth/browse/save/transfer/disconnect)
+G445,PASS,7dd7032,TestV704G453StaleConfirmCannotStart + adapter GenerationSupersedes (old-gen order)
+G446,PASS,7dd7032,TestV704G446CloseActiveNeighborFocus (neighbor focus, stale actions withdrawn)
+G447,PASS,7dd7032,TestV704G447CloseBackgroundKeepsActive (active unchanged, bg browse cancelled)
+G448,PASS,7dd7032,TestV704G448IdempotentDisconnect + V610 double-close; audit-once via adapter RecordForSSH suites
+G449,PASS,7dd7032,disconnect non-blocking (Close bounded in adapter); multi-exit = per-session cancel (aggregation = shell, Codex)
+G450,PASS,7dd7032,V604 G450/G451 (trust confirm/blocked/auth-before) rerun green
+G451,PASS,7dd7032,save-as cancel: demo path keeps nothing started (chrome guarded); state machine covered; desktop E2E pending
+G452,PASS,7dd7032,freeze: transfer records remote/name/local at start (startDownload); gen frozen at transfer creation
+G453,PASS,7dd7032,TestV704G453StaleConfirmCannotStart (closed session/stale tid dropped)
+G454,PASS,7dd7032,adapter TestDownloadOverwriteExistingTarget: explicit overwrite vs cancel/error/original
+G455,PARTIAL,7dd7032,save-dialog injection needs desktop harness; adapter+state-machine coverage done (see FINAL)
+G456,PASS,7dd7032,adapter TestCancelAtDial/Subsystem/Read + ProgressAndCancel (queued/started/read/pre-commit phases)
+G457,PASS,7dd7032,TestV704G457ProgressSemantics: unknown total indeterminate, ratio, 0-byte completes
+G458,PASS,7dd7032,TestV704G458DisconnectTerminalStates: UI scene kept, new-gen retry
+G459,PASS,7dd7032,TestV604G459CNPaths (CN+blank navigation) + adapter CN suites
+G460,PASS,7dd7032,TestV704G460DoubleClickSingleTransfer (pending blocks second; wrong-tid dropped)
+G461,PASS,7dd7032,night G156/G314: input to current session; synthetic bytes paint clean
+G462,PASS,7dd7032,TestV704G462DrawerWithTransfer (hide/reopen keeps transfer, controls restored)
+G463,PASS,7dd7032,TestV704G463NarrowMinimums (800x600 input/drawer/host minimums)
+G464,PASS,7dd7032,night N08 G226 + states: trust-blocked/disconnected/no-dir/unwritable feedback distinct
+G465,PASS,7dd7032,adapter loopback suites: file checksums and old-event timeline (GenerationSupersedes/Echo)
 G466,G470 spacer rows removed per contract? kept as reserved rounds below
-G466,PARTIAL,(ckpt2),native save-as dialog needs interactive desktop; headless = state machine + adapter phases; E2E steps in FINAL
-G467,PASS,(ckpt2),night N02 theme/DPI suites + TestV704G441 two-session; no-leak evidence = adapter no-plaintext/no-secret suites green
-G468,PASS,(ckpt2),checks/G468-window-close.md (window-close handoff, before/after wiring proof)
-G469,PASS,(ckpt2),real-host/permission conditions listed in FINAL (download-only scope preserved)
-G470,PASS,(final),FINAL.md + INTEGRATION.md; v7-V704-end tag
+G466,PARTIAL,7dd7032,native save-as dialog needs interactive desktop; headless = state machine + adapter phases; E2E steps in FINAL
+G467,PASS,7dd7032,night N02 theme/DPI suites + TestV704G441 two-session; no-leak evidence = adapter no-plaintext/no-secret suites green
+G468,PASS,7dd7032,checks/G468-window-close.md (window-close handoff, before/after wiring proof)
+G469,PASS,7dd7032,real-host/permission conditions listed in FINAL (download-only scope preserved)
+G470,PASS,1c4bb98,FINAL.md + INTEGRATION.md; v7-V704-end tag
