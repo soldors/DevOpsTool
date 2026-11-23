@@ -1,0 +1,5 @@
+D581 min/restore + continuous resize: paintprobe resize-cycles=12 minimize-restore paintCount ok (D575-D585-paintprobe.log).
+D582 cross-screen DPI: multi-monitor real env absent → PARTIAL (see FINAL); logic onDpiChanged rebuilds fonts+layout.
+D583 real 100/125/150: only simulated (-forcedpi) on this machine; real scaling待实机 → PARTIAL.
+D584 RDP/workspace: env absent → PARTIAL; repro script recorded.
+D585 GDI double-buffer/handles: paintprobe gdi-handles 104->103 delta=-1, blank-cursor-moves=200 delta=0.
