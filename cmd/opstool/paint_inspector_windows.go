@@ -110,8 +110,8 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	p.textLeft(dc, box(card.Left+px(120), card.Top+px(54), px(90), px(24)), p.metric, c.Text, elapsedVal)
 	y += cardH + px(14)
 
-	// 选中记录详情
-	if s.result != nil && s.view.selected >= 0 {
+	// 选中记录详情（仅结果集标签且结果成功时有有效选中行）
+	if s.result != nil && s.view.selected >= 0 && s.view.resultTab == 0 && s.result.status == statusDone {
 		order := visibleRowOrder(s.result, s.view)
 		if s.view.selected < len(order) {
 			abs := order[s.view.selected]
@@ -125,7 +125,16 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 					prop(col.label, val)
 				}
 			}
-			y += px(8)
+			// 「复制本行原值」按钮：与 Ctrl+C 共用 copySelectedRowOriginal()。
+			// 动作 ID result-copy-row 由 Codex 在 interaction_windows.go 接线；
+			// 未接线前点击命中此区但 dispatch 无对应 case（见 INTEGRATION 接线建议）。
+			y += px(6)
+			btn := box(x, y, px(150), px(28))
+			p.roundRect(dc, btn, px(radiusControl), c.Raised)
+			p.roundFrame(dc, btn, px(radiusControl), c.Border, 1)
+			p.textCenter(dc, btn, p.body, c.Text, "复制本行原值")
+			d.hits.addFocus(btn, act("result-copy-row", "", 0), "复制本行原值")
+			y += px(34)
 		}
 	}
 
