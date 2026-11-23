@@ -42,18 +42,24 @@ func TestV1004G1011DualServerBytes(t *testing.T) {
 	srv1 := fxtest.NewSSHServer(t, "ops", "pw")
 	root1 := t.TempDir()
 	srv1.SetSFTPRoot(root1)
-	os.WriteFile(filepath.Join(root1, "data.txt"), []byte("host1-data"), 0600)
+	if err := os.WriteFile(filepath.Join(root1, "data.txt"), []byte("host1-data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	srv2 := fxtest.NewSSHServer(t, "ops", "pw")
 	root2 := t.TempDir()
 	srv2.SetSFTPRoot(root2)
-	os.WriteFile(filepath.Join(root2, "data.txt"), []byte("host2-data"), 0600)
+	if err := os.WriteFile(filepath.Join(root2, "data.txt"), []byte("host2-data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	store, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, srv := range []*fxtest.SSHServer{srv1, srv2} {
 		h, p := srv.HostPort()
-		store.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint())
+		if err := store.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	events := core.NewDispatcher()
 	m := ssh.NewTransferManager(store, events)
@@ -64,31 +70,43 @@ func TestV1004G1011DualServerBytes(t *testing.T) {
 	dir := t.TempDir()
 	for i, srv := range []*fxtest.SSHServer{srv1, srv2} {
 		want := "host" + string(rune('1'+i)) + "-data"
-		id, _ := m.Download(context.Background(), core.Target{Host: hostOf(srv), Port: portOf(srv), ConnectUser: "ops"}, core.Secrets{"username": "ops", "password": "pw"}, "data.txt", filepath.Join(dir, want), nil)
+		host, port := srv.HostPort()
+		target := core.Target{Host: host, Port: port, ConnectUser: "ops"}
+		id, err := m.Download(context.Background(), target, core.Secrets{"username": "ops", "password": "pw"}, "data.txt", filepath.Join(dir, want), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
 		term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(id), 10*time.Second)
 		if term.State != "succeeded" {
 			t.Fatalf("srv%d 下载失败 %+v", i+1, term)
 		}
-		b, _ := os.ReadFile(filepath.Join(dir, want))
+		b, err := os.ReadFile(filepath.Join(dir, want))
+		if err != nil {
+			t.Fatal(err)
+		}
 		if string(b) != want {
 			t.Fatalf("srv%d 字节不符 %q", i+1, b)
 		}
 	}
 }
 
-func hostOf(srv *fxtest.SSHServer) string { h, _ := srv.HostPort(); return h }
-func portOf(srv *fxtest.SSHServer) int    { _, p := srv.HostPort(); return p }
-
 // TestV1004G1015CancelNoTarget：取消后不生成目标文件。
 func TestV1004G1015CancelNoTarget(t *testing.T) {
 	srv := fxtest.NewSSHServer(t, "ops", "pw")
 	root := t.TempDir()
 	srv.SetSFTPRoot(root)
-	os.WriteFile(filepath.Join(root, "big.log"), []byte(strings.Repeat("x", 1<<20)), 0600)
+	if err := os.WriteFile(filepath.Join(root, "big.log"), []byte(strings.Repeat("x", 1<<20)), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	srv.SetStallSFTP(true)
-	store, _ := sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
+	store, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	h, p := srv.HostPort()
-	store.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint())
+	if err := store.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
 	events := core.NewDispatcher()
 	m := ssh.NewTransferManager(store, events)
 	t.Cleanup(m.Close)
@@ -96,8 +114,17 @@ func TestV1004G1015CancelNoTarget(t *testing.T) {
 	var got []core.Event
 	events.Subscribe(func(e core.Event) { mu.Lock(); got = append(got, e); mu.Unlock() })
 	local := filepath.Join(t.TempDir(), "big.log")
-	id, _ := m.Download(context.Background(), core.Target{Host: h, Port: p, ConnectUser: "ops"}, core.Secrets{"username": "ops", "password": "pw"}, "big.log", local, nil)
-	time.Sleep(100 * time.Millisecond)
+	id, err := m.Download(context.Background(), core.Target{Host: h, Port: p, ConnectUser: "ops"}, core.Secrets{"username": "ops", "password": "pw"}, "big.log", local, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for srv.SFTPRequests() == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if srv.SFTPRequests() == 0 {
+		t.Fatal("下载未进入 SFTP 子系统阶段")
+	}
 	m.Cancel(id)
 	term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(id), 10*time.Second)
 	if term.State != "canceled" {
@@ -167,9 +194,11 @@ func TestV1004G1040ResourceRelease(t *testing.T) {
 	s0 := ss[0]
 	s0.sftpOpen = true
 	s0.sftpTrans = &sftpTransfer{name: "a", pending: true, id: "t1"}
+	calls := 0
+	s0.sftpCancel = func() { calls++ }
 	d.closeSSHSession(0)
-	if s0.sftpCancel != nil {
-		t.Fatal("取消句柄未清理")
+	if calls != 1 || s0.sftpCancel != nil {
+		t.Fatalf("目录任务取消次数 %d，或取消句柄未清理", calls)
 	}
 	if len(d.app.ssh.sessions) != 1 {
 		t.Fatal("剩余会话数异常")

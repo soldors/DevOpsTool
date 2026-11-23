@@ -3,11 +3,13 @@ package main
 // V1010 · G1161–G1210 非 SQL 联合联调、关窗恢复与交付终验。
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"opstool/internal/core"
+	"opstool/internal/core/assets"
 )
 
 // TestV1010G1166APIEntryReplay：API 入口重放（请求选择→编辑→发送→切标签）。
@@ -25,12 +27,7 @@ func TestV1010G1166APIEntryReplay(t *testing.T) {
 	a.url = "/a?final"
 	a.editField = "url"
 	a.urlCaret = int32(len([]rune(a.url)))
-	d.mock = newMockService()
-	d.sendAPI()
-	deadline := time.Now().Add(2 * time.Second)
-	for a.pending && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	runV10DemoAPI(t, d)
 	if a.response == nil || a.response.code != 200 {
 		t.Fatalf("发送失败 %+v", a.response)
 	}
@@ -88,7 +85,11 @@ func TestV1010G1170AssetLifecycleReplay(t *testing.T) {
 	if err := wb.persistConnection(rec, fields); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := wb.assets.Get(rec.ID)
+	reopened, err := assets.Open(filepath.Join(d.liveDataDir, "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := reopened.Get(rec.ID)
 	if !ok || got.Database != "orders" || !got.ReadOnly {
 		t.Fatalf("保存/重开不符 %+v", got)
 	}

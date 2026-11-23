@@ -31,13 +31,14 @@ func main() {
 	sshState2 := flag.String("sshstate", "", "回归用：预置 SSH 状态（prompt/form/sftp/disconnected）")
 	keyboardProbe := flag.Bool("keyboardprobe", false, "无障碍回归：遍历各模块检查焦点链与可读标签后退出")
 	apiAuth := flag.String("apiauth", "", "回归用：启动即打开认证弹窗（值可为 apikey/basic/bearer），预置一条已存引用")
+	uiaExperimental := flag.Bool("uia-experimental", false, "实验性 UIA 窗口根节点（默认关闭）")
 	uiaProbe := flag.Bool("uia-probe", false, "检查本机 UIAutomationCore 入口并退出")
 	flag.Parse()
 	if *uiaProbe {
 		fmt.Printf("UIAutomationCore provider API available: %t\n", probeUIAutomationCore())
 		return
 	}
-	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab, apiPreset: *apiPreset, sshState: *sshState2, keyboardProbe: *keyboardProbe, apiAuth: *apiAuth}
+	opts := startOptions{render: *render, smoke: *smoke, theme: *theme, module: *module, inspector: *inspector, size: *size, autorun: *autorun, open: *open, live: *live, dataDir: *dataDir, paintProbe: *paintProbe, forceDPI: int32(*forcedpi), bigResult: *bigResult, apiTab: *apiTab, apiRespTab: *apiRespTab, apiPreset: *apiPreset, sshState: *sshState2, keyboardProbe: *keyboardProbe, apiAuth: *apiAuth, uiaExperimental: *uiaExperimental}
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
@@ -48,25 +49,26 @@ func main() {
 }
 
 type startOptions struct {
-	render        string
-	smoke         bool
-	theme         string
-	module        string
-	inspector     bool
-	size          string
-	autorun       string
-	open          string
-	live          bool
-	dataDir       string
-	paintProbe    bool
-	forceDPI      int32
-	bigResult     bool
-	apiTab        int
-	apiRespTab    int
-	apiPreset     string
-	sshState      string
-	keyboardProbe bool
-	apiAuth       string
+	render          string
+	smoke           bool
+	theme           string
+	module          string
+	inspector       bool
+	size            string
+	autorun         string
+	open            string
+	live            bool
+	dataDir         string
+	paintProbe      bool
+	forceDPI        int32
+	bigResult       bool
+	apiTab          int
+	apiRespTab      int
+	apiPreset       string
+	sshState        string
+	keyboardProbe   bool
+	apiAuth         string
+	uiaExperimental bool
 }
 
 func run(opts startOptions) error {

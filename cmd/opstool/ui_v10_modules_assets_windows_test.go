@@ -3,8 +3,11 @@ package main
 // V1008 · G1111–G1160 连接资产、原生表单、测试与重开终验。
 
 import (
+	"net"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"opstool/internal/core"
 )
@@ -57,13 +60,19 @@ func TestV1008G1116Validation(t *testing.T) {
 // TestV1008G1120FormVsTestAttribution：表单编辑 vs 测试结果归属终验。
 func TestV1008G1120FormVsTestAttribution(t *testing.T) {
 	d, _ := v708Live(t)
-	c := &connDialogState{live: true, name: "n", host: "127.0.0.1", port: "5432", db: "orders",
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+	c := &connDialogState{live: true, name: "n", host: "127.0.0.1", port: port, db: "orders",
 		tlsMode: "prefer", username: "ops", password: "synthetic-only"}
 	d.conn = c
 	d.testLiveConnection(c)
 	id := c.testID
 	if id == "" {
-		t.Skip("测试服务不可用")
+		t.Fatalf("连接测试未启动: %q", c.tested)
 	}
 	// 编辑 → 旧结果过期。
 	d.connTypeChar('x')
@@ -72,7 +81,7 @@ func TestV1008G1120FormVsTestAttribution(t *testing.T) {
 	}
 	// 迟到终态不覆盖新表单。
 	d.onLiveConnectionTest(core.Event{Kind: core.EventConnectTest, ID: string(id), State: string(core.TestSucceeded),
-		Payload: &core.TestOutcome{Elapsed: 12000000, Info: &core.ServerInfo{Permission: core.PermissionReadOnly}}})
+		Payload: &core.TestOutcome{Elapsed: 12 * time.Millisecond, Info: &core.ServerInfo{Permission: core.PermissionReadOnly}}})
 	if strings.Contains(c.tested, "连接成功") {
 		t.Fatal("过期成功终态被应用")
 	}

@@ -8,7 +8,7 @@ Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools
 
 ## 启动与验证
 
-1. 双击 `dist/long-run-v9/OpsTool-Demo-x64.exe` 查看工作台演示。32 位系统使用同目录的 x86 版，Win7 使用该目录下的 `win7` 候选包。窗口在显示器工作区内居中启动。拖动左侧产品名或顶栏空白处可以移动窗口，双击可以最大化或还原。
+1. 双击 `dist/long-run-v10/OpsTool-Demo-x64.exe` 查看工作台演示。32 位系统使用同目录的 x86 版，Win7 使用该目录下的 `win7` 候选包。窗口在显示器工作区内居中启动。拖动左侧产品名或顶栏空白处可以移动窗口，双击可以最大化或还原。
 2. 用 `Ctrl+Tab` 切换查询。按 `F5` 或 `Ctrl+Enter` 运行选中的单条语句，未选中文本时运行光标所在语句。
 3. 缩小窗口，检查执行目标、结果区和状态栏。点选对象树时，核对当前标签的执行目标保持独立。
 
@@ -24,6 +24,8 @@ Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools
 API 支持匿名请求及 Bearer、Basic、API Key 三种认证方式。SSH 主机使用已有凭据引用，首次连接需要人工核对指纹，指纹变更会阻断连接。SFTP 下载到已有文件时必须确认覆盖。 [第 51–80 轮联合评审](tasks/long-run-v3/integration-review.md)
 
 第 81–110 轮更新了工作台视觉样式和 API 导航。SQL 表格按列内容与可见空间排版，API 详情使用请求已采集的计时。 [视觉联审与六模块截图](tasks/long-run-v4/integration-review.md)
+
+实验性窗口 UIA 根节点可通过 GDI 启动参数 `-uia-experimental` 启用，默认关闭。已验证 Windows UI Automation 客户端能读取窗口名称和帮助文本。
 
 ## 从源码构建
 

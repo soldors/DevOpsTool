@@ -113,28 +113,40 @@ func TestV1002G971G973ParamsHeaders(t *testing.T) {
 	}
 }
 
-// TestV1002G975G979SendEcho：发送到回显验证方法/路径归属（mock 路径）。
-func TestV1002G975G979SendEcho(t *testing.T) {
+func TestV1002G975G979DemoSend(t *testing.T) {
 	d := v10API()
 	a := &d.app.api
 	a.method = "POST"
 	a.url = "https://api.example.com/orders"
 	a.body = `{"id":42}`
 	a.headers = []apiHeader{{key: "Content-Type", value: "application/json"}}
-	d.mock = newMockService()
 	a.editField = "body"
-	d.sendAPI()
-	if !a.pending {
-		t.Fatal("未进入 pending")
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for a.pending && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	runV10DemoAPI(t, d)
 	if a.response == nil || a.response.code != 200 {
 		t.Fatalf("发送完成 %+v", a.response)
 	}
 	if a.body != `{"id":42}` {
 		t.Fatal("发送后正文被改写")
+	}
+}
+
+func runV10DemoAPI(t *testing.T, d *nativeWindow) {
+	t.Helper()
+	callbacks := make(chan func(), 2)
+	d.mock = newMockService()
+	d.mock.emitToUI = func(fn func()) { callbacks <- fn }
+	d.sendAPI()
+	if !d.app.api.pending {
+		t.Fatal("未进入 pending")
+	}
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	for d.app.api.pending {
+		select {
+		case fn := <-callbacks:
+			fn()
+		case <-timer.C:
+			t.Fatal("等待 API 终态超时")
+		}
 	}
 }

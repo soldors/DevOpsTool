@@ -18,6 +18,8 @@ import (
 // a11yRole 是元素角色（映射 UIA ControlType 的语义子集）。
 type a11yRole string
 
+const a11yWindowName = "OpsTool 工作台"
+
 const (
 	roleTab      a11yRole = "Tab"      // 顶栏模块导航项
 	roleButton   a11yRole = "Button"   // 执行/停止
@@ -28,14 +30,14 @@ const (
 
 // a11yElement 是可访问元素。
 type a11yElement struct {
-	Name     string        `json:"name"`
-	Role     a11yRole      `json:"role"`
-	Enabled  bool          `json:"enabled"`
-	Selected bool          `json:"selected,omitempty"`
-	Focused  bool          `json:"focused,omitempty"`
-	Value    string        `json:"value,omitempty"` // 仅非敏感文本
+	Name       string   `json:"name"`
+	Role       a11yRole `json:"role"`
+	Enabled    bool     `json:"enabled"`
+	Selected   bool     `json:"selected,omitempty"`
+	Focused    bool     `json:"focused,omitempty"`
+	Value      string   `json:"value,omitempty"` // 仅非敏感文本
 	X, Y, W, H int32
-	Children []a11yElement `json:"children,omitempty"`
+	Children   []a11yElement `json:"children,omitempty"`
 }
 
 // accessibleTree 是当前 UI 的语义树（根为窗口分组）。
@@ -47,7 +49,7 @@ type accessibleTree struct {
 func (d *nativeWindow) buildAccessibleTree() accessibleTree {
 	px := d.px
 	w := d.px(1440)
-	root := a11yElement{Name: "OpsTool 工作台", Role: roleGroup, Enabled: true, X: 0, Y: 0, W: w, H: d.px(900)}
+	root := a11yElement{Name: a11yWindowName, Role: roleGroup, Enabled: true, X: 0, Y: 0, W: w, H: d.px(900)}
 
 	// 顶栏导航分组（D353）：各模块 Tab，活动项 Selected。
 	nav := a11yElement{Name: "模块导航", Role: roleGroup, Enabled: true, Y: d.px(0), H: d.px(46)}

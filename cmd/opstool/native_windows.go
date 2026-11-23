@@ -61,7 +61,8 @@ type nativeWindow struct {
 	queryClosePrompt   bool
 	popup              uintptr
 	popupKind          string
-	uiaExperimental    bool // V807 原生无障碍实验 provider 开关（默认关闭，走 GDI）
+	uiaExperimental    bool
+	uiaRoot            *uiaWindowProvider
 	popupFocus         int
 	conn               *connDialogState
 	startSize          string
@@ -122,6 +123,11 @@ func runNative(opts startOptions) error {
 	d := &nativeWindow{
 		dpi: systemDPI(), thread: windows.GetCurrentThreadId(), smoke: smoke,
 		editorLib: lib, panes: map[int]*editor.Pane{},
+	}
+	if opts.uiaExperimental && startUIAApartment() {
+		d.setUIAExperimental(true)
+		defer uiaCoUninitialize.Call()
+		defer d.closeUIARoot()
 	}
 	if opts.forceDPI > 0 {
 		d.dpi = opts.forceDPI
@@ -635,6 +641,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return wapi.DefWindowProc(hwnd, message, wParam, lParam)
 	}
 	switch message {
+	case wmGetObject:
+		if result := d.returnUIARoot(hwnd, wParam, lParam); result != 0 {
+			return result
+		}
 	case wapi.WM_PAINT:
 		d.paintWindow(hwnd, false)
 		return 0
@@ -719,6 +729,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.closed = true
 		d.pending = nil
 		d.eventMu.Unlock()
+		d.closeUIARoot()
 		d.ime = imeState{}
 		d.cancelWindowWork()
 		d.releaseAllPanes()

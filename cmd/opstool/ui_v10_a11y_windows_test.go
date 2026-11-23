@@ -1,57 +1,57 @@
 package main
 
-// V1007 · UIA provider activation gate + WM_GETOBJECT decision regression.
+import (
+	"syscall"
+	"testing"
+	"unsafe"
 
-import "testing"
-
-func TestV1007ProviderGate(t *testing.T) {
-	d := &nativeWindow{dpi: 96, app: newAppState()}
-	// Default: experimental off -> provider not active (GDI).
-	if d.providerShouldActivate() {
-		t.Fatal("provider should be inactive by default")
-	}
-	// Turn on: gate depends on DLL availability (probe). On this host probe=true.
-	d.setUIAExperimental(true)
-	got := d.providerShouldActivate()
-	if got != probeUIAutomationCore() {
-		t.Fatalf("gate=%v want == probe(%v)", got, probeUIAutomationCore())
-	}
-	d.setUIAExperimental(false)
-}
+	"golang.org/x/sys/windows"
+)
 
 func TestV1007HandleGetObject(t *testing.T) {
-	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d := &nativeWindow{}
 	const uiaRoot = uintptr(0xFFFFFFE7)
 	const objClient = uintptr(0xFFFFFFFC)
-	// Off -> never route.
-	if d.handleGetObject(0, uiaRoot) {
-		t.Fatal("off should not route WM_GETOBJECT")
+	if d.handleGetObject(uiaRoot) {
+		t.Fatal("default window opted into UIA")
 	}
 	d.setUIAExperimental(true)
-	if probeUIAutomationCore() {
-		if !d.handleGetObject(0, uiaRoot) {
-			t.Fatal("on+DLL should route UiaRootObjectId")
-		}
-		if !d.handleGetObject(0, objClient) {
-			t.Fatal("on+DLL should route OBJID_CLIENT")
-		}
-		if d.handleGetObject(0, 12345) {
-			t.Fatal("other object id should not route")
-		}
+	signExtendedRoot := int32(uiaRootObjectID)
+	if d.handleGetObject(uintptr(signExtendedRoot)) != providerAvailable() ||
+		d.handleGetObject(uiaRoot) != providerAvailable() {
+		t.Fatal("the 32-bit object ID should match with or without sign extension")
 	}
-	d.setUIAExperimental(false)
-}
-
-func TestV1007NilSafe(t *testing.T) {
-	var d *nativeWindow
-	if d.handleGetObject(0, uintptr(0xFFFFFFE7)) {
-		t.Fatal("nil window must not route")
+	if d.handleGetObject(objClient) || d.handleGetObject(12345) || (*nativeWindow)(nil).handleGetObject(uiaRoot) {
+		t.Fatal("non-UIA requests or nil windows must use the default path")
 	}
 }
 
-func TestV1007SupportedClients(t *testing.T) {
-	list := providerSupportedClients()
-	if len(list) == 0 {
-		t.Fatal("supported clients list empty")
+func TestV1007NativeProviderABI(t *testing.T) {
+	root := newUIARoot(1)
+	defer uiaRelease(root)
+	this := uintptr(unsafe.Pointer(root))
+	var result *uiaWindowProvider
+	h, _, _ := syscall.SyscallN(root.vtable[0], this, uintptr(unsafe.Pointer(&uiaRawElementProviderIID)), uintptr(unsafe.Pointer(&result)))
+	if uint32(h) != uiaSOK || result != root {
+		t.Fatalf("QueryInterface returned %#x, %p", h, result)
+	}
+	h, _, _ = syscall.SyscallN(root.vtable[2], this)
+	if h != 1 {
+		t.Fatalf("Release returned %d, want 1", h)
+	}
+	unsupported := windows.GUID{Data1: 1}
+	h, _, _ = syscall.SyscallN(root.vtable[0], this, uintptr(unsafe.Pointer(&unsupported)), uintptr(unsafe.Pointer(&result)))
+	if uint32(h) != uiaENoInterface || result != nil {
+		t.Fatalf("unsupported QueryInterface returned %#x, %p", h, result)
+	}
+	var v uiaVariant
+	h, _, _ = syscall.SyscallN(root.vtable[5], this, uiaControlType, uintptr(unsafe.Pointer(&v)))
+	if uint32(h) != uiaSOK || v.kind != variantI4 || v.value[0] != uiaWindowControl {
+		t.Fatalf("ControlType returned %#x, %+v", h, v)
+	}
+	root.hwnd.Store(0) // A client may still own a reference after teardown.
+	h, _, _ = syscall.SyscallN(root.vtable[5], this, uiaControlType, uintptr(unsafe.Pointer(&v)))
+	if uint32(h) != uiaEElementUnavailable || v != (uiaVariant{}) {
+		t.Fatalf("detached provider returned %#x, %+v", h, v)
 	}
 }
