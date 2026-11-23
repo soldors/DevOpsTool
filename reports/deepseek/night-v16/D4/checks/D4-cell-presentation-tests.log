@@ -1,0 +1,10 @@
+=== RUN   TestD4NumberPrecisionPreserved
+--- PASS: TestD4NumberPrecisionPreserved (0.00s)
+=== RUN   TestD4NullVsEmptyTypeSemantics
+--- PASS: TestD4NullVsEmptyTypeSemantics (0.00s)
+=== RUN   TestD4LongValueDetailFull
+--- PASS: TestD4LongValueDetailFull (0.00s)
+=== RUN   TestD4HeaderDataConsistency
+--- PASS: TestD4HeaderDataConsistency (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.028s
