@@ -1,0 +1,6 @@
+V909 D951-D955 review prep:
+D951 全部 SQL/窗口失效回调归属: closeSession/runCurrent/onLiveBrowse/onDpiChanged 属 Codex/native; 本线提纯判定.
+D952 共享接线/合并后复验顺序: 见 INTEGRATION.
+D953 每目标实机缺失最短复现: Win7(-GoExe)/真实DPI/RDP/跨屏/IME/读屏/授权PG (见 FINAL).
+D954 截图确为运行窗口且对应源码: 本会话锁屏; 有效截图来自前序 V801/V805 shots(真实渲染).
+D955 合并风险/可回退点: uiaExperimental默认关; 新增仅纯逻辑+测试; 可整体回退 ui_v9_* 文件.
