@@ -1,0 +1,6 @@
+V805 D641-D645 combine + shared wiring:
+D641 GDI 自绘文字/焦点环不扫过候选窗: 候选窗为独立系统 UI 层, 自绘在客户区; 无越界.
+D642 长编辑文本/窄窗稳定提交: textLeft 省略 + 追加逻辑不依赖宽度; applyTextToFocus 追加.
+D643 关窗期间未提交状态释放: shouldCancelComposition(window-close)=true; d.ime 随窗口销毁.
+D644 两自绘输入切换旧消息交错: commitCompose 焦点不一致即丢弃; composeTarget 身份隔离.
+D645 共享 ime/interaction 最小接线+复验: 见 INTEGRATION(组合提交经 applyTextToFocus; imeCompose 复用).
