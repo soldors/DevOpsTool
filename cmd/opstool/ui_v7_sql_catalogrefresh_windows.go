@@ -15,29 +15,14 @@ package main
 
 import "opstool/internal/core/browse"
 
-// catalogLayerKey 返回当前 catalog 层的身份键（Kind|Database|Schema|Relation|Offset）。
-// 用于刷新冻结与同一目标去重，不包含连接 ID（连接由 session.browse/assetID 归属）。
-func catalogLayerKey(st liveCatalogState) string {
-	r := st.req
-	return string(r.Kind) + "|" + r.Database + "|" + r.Schema + "|" + r.Relation + "|" + itoaI(r.Page.Offset)
-}
-
-// catalogRefreshFreeze 冻结当前层刷新所需的身份/偏移（D416）。
-type catalogRefreshFreeze struct {
-	key string
-	req browse.BrowseRequest
-}
-
-// freezeCatalogLevel 记录当前层刷新请求的冻结快照。
-func freezeCatalogLevel(s *session) catalogRefreshFreeze {
-	return catalogRefreshFreeze{key: catalogLayerKey(s.catalog), req: s.catalog.req}
-}
-
 // clampCatalogOffset 把 offset 夹到合法页边界：total 减少时回退到最后一个有效页；
 // 空集合返回 0。pageSize<=1 时仅夹到 0<=offset<total。
 func clampCatalogOffset(total int64, offset int, pageSize int) int {
-	if total <= 0 || offset < 0 {
+	if total == 0 || offset < 0 {
 		return 0
+	}
+	if total < 0 {
+		return offset
 	}
 	if int64(offset) < total {
 		return offset
@@ -57,10 +42,6 @@ func catalogRefreshRequested(s *session) bool {
 	if s.catalog.id != "" || s.catalog.columnID != "" {
 		return false // 同层在途，去重
 	}
-	if s.catalog.req.Kind == "" && s.catalog.result == nil {
-		// 未展开过任何层：以数据库层为起点刷新。
-		return true
-	}
 	return true
 }
 
@@ -70,40 +51,17 @@ func (d *nativeWindow) refreshCatalogLevel(s *session) bool {
 	if d.live == nil || s == nil {
 		return false
 	}
-	frozen := freezeCatalogLevel(s)
-	if frozen.req.Kind == "" {
-		frozen.req.Kind = browse.KindDatabases
+	req := s.catalog.req
+	if req.Kind == "" {
+		req.Kind = browse.KindDatabases
 	}
 	if !catalogRefreshRequested(s) {
 		return false
 	}
 	// 夹紧偏移到当前已知 total（若有），避免空页请求。
 	if s.catalog.result != nil {
-		frozen.req.Page.Offset = clampCatalogOffset(s.catalog.result.Page.Total, frozen.req.Page.Offset, catalogPageSize)
+		req.Page.Offset = clampCatalogOffset(s.catalog.result.Page.Total, req.Page.Offset, catalogPageSize)
 	}
-	d.loadLiveCatalog(s, frozen.req)
-	return true
-}
-
-// itoaI 简易 int→string（避免引入额外依赖）。
-func itoaI(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
+	d.requestLiveCatalog(s, req, true)
+	return s.catalog.id != ""
 }

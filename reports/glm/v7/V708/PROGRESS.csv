@@ -6,7 +6,7 @@ G504,PASS,14d37b7,fixtures: duplicate-name store refusal + no-ref + old values (
 G505,PASS,14d37b7,TestV708G506 (dialog identity and snapshot-leave conditions)
 G506,PASS,14d37b7,TestV708G506EditByIDNoBleed (editLiveConnection by AssetID)
 G507,PASS,14d37b7,TestV608G362 + G508 port/host/db/TLS feedback and focus
-G508,PASS,14d37b7,TestV708G508TestSnapshotAndRetry (snapshot submit, editing cancels test, retry editable)
+G508,PASS,14d37b7,"TestV708G508TestSnapshotAndRetry (snapshot submit, editing cancels test, retry editable)"
 G509,PASS,14d37b7,TestV708G508 (edit expires old result); close/reopen = fresh connDialogState
 G510,PASS,14d37b7,TestV708G508 loopback (httptest target; no target-db write — read-only session enforced)
 G511,PASS,14d37b7,TestV708G511SaveFailRetainRetry (validation failure retains; retry same ID no dup) + persistConnection rollback review

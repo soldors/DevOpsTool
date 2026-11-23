@@ -214,8 +214,8 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				a.body = spec.body
 				a.headers = append([]apiHeader(nil), spec.headers...)
 				a.authStyle, a.credRef = spec.auth, spec.credRef
-				a.loadWorkingDraft(reqID)
 				a.requestRowFirst = [2]int{}
+				a.loadWorkingDraft(reqID)
 				a.respTab = 0
 				a.viewID++
 				a.response, a.sent = nil, false
@@ -251,6 +251,7 @@ func (d *nativeWindow) addAPICollection() {
 	a.rememberAPIDraft()
 	a.collections = append(a.collections, coll)
 	a.activeColl, a.activeReq = len(a.collections)-1, -1
+	a.resetWorkingFields()
 	d.addAPIRequest()
 }
 

@@ -6,7 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
-| [v7 五包长任务](tasks/long-run-v7/README.md) | 每线 150 轮、两份总提示词和收件检查 |
+| [v7 五包长任务](tasks/long-run-v7/README.md) | 每线 150 轮、两份总提示词和收件检查。见 [v7 联审](tasks/long-run-v7/integration-review.md) |
 | [v6 五包长任务](tasks/long-run-v6/README.md) | 两线各 150 轮，以 SQL、原生交互和五模块业务闭环为重点 |
 | [2026-11-23 夜间任务](tasks/night-20261123/README.md) | 每个 Agent 各 5 个 30 轮任务包、总提示词、夜间工作树和收件检查 |
 | [v5 原型精简与派发](tasks/long-run-v5/README.md) | 以用户指定的 HTML 为页面基准，两条线各自执行删减和原生验收 |

@@ -3,28 +3,17 @@ package main
 // V701 · 对象树局部刷新/分页恢复回归（身份键、页夹紧、去重、冻结、刷新入口命中）。
 
 import (
+	"context"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 
+	"opstool/internal/core"
+	"opstool/internal/core/assets"
 	"opstool/internal/core/browse"
 )
-
-func TestV701CatalogLayerKey(t *testing.T) {
-	a := liveCatalogState{req: browse.BrowseRequest{Kind: browse.KindRelations, Database: "db1", Schema: "s1", Relation: "t1"}}
-	if catalogLayerKey(a) != "relations|db1|s1|t1|0" {
-		t.Fatalf("key=%q", catalogLayerKey(a))
-	}
-	b := liveCatalogState{req: browse.BrowseRequest{Kind: browse.KindSchemas, Database: "db1"}}
-	if catalogLayerKey(b) != "schemas|db1|||0" {
-		t.Fatalf("key=%q", catalogLayerKey(b))
-	}
-	// 偏移进入键，便于同层不同页区分。
-	b.req.Page.Offset = 12
-	if catalogLayerKey(b) != "schemas|db1|||12" {
-		t.Fatalf("key=%q", catalogLayerKey(b))
-	}
-}
 
 func TestV701ClampCatalogOffset(t *testing.T) {
 	// 未越界保持不变。
@@ -61,20 +50,6 @@ func TestV701RefreshDedup(t *testing.T) {
 	s.catalog.id = ""
 	if !catalogRefreshRequested(s) {
 		t.Fatal("should request when idle")
-	}
-}
-
-func TestV701FreezePreservesIdentity(t *testing.T) {
-	s := &session{}
-	s.catalog.req = browse.BrowseRequest{Kind: browse.KindRelations, Database: "db", Schema: "sch", Relation: ""}
-	s.catalog.req.Page.Offset = 18
-	f := freezeCatalogLevel(s)
-	if f.req.Database != "db" || f.req.Schema != "sch" || f.req.Page.Offset != 18 {
-		t.Fatalf("freeze=%+v", f.req)
-	}
-	// 键应包含偏移。
-	if f.key != "relations|db|sch||18" {
-		t.Fatalf("freeze key=%q", f.key)
 	}
 }
 
@@ -117,5 +92,65 @@ func TestV701RefreshEntryRenders(t *testing.T) {
 	paint()
 	if find() {
 		t.Fatal("catalog-refresh should be hidden while loading")
+	}
+}
+
+type v7CatalogCredentials struct{}
+
+func (v7CatalogCredentials) Resolve(context.Context, core.CredentialRef) (core.Secrets, error) {
+	return core.Secrets{}, nil
+}
+
+type v7ShrunkenDirectory struct{ core.CatalogReader }
+
+func (v7ShrunkenDirectory) Relations(_ context.Context, _ core.Target, _ core.Secrets, _, _ string, p core.Paging) ([]core.RelationInfo, core.Paging, error) {
+	p.Total = 7
+	if p.Offset >= 7 {
+		return nil, p, nil
+	}
+	return []core.RelationInfo{{Name: "剩余对象"}}, p, nil
+}
+
+func TestV7CatalogRefreshReadsLastValidPage(t *testing.T) {
+	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.Save(assets.Record{ID: "browser", Name: "Local", Environment: core.EnvTesting, Driver: core.DriverPostgres,
+		Host: "localhost", Port: 5432, Database: "local", CredentialRef: "fixture", ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := core.NewDispatcher()
+	terminals := make(chan core.Event, 8)
+	defer events.Subscribe(func(e core.Event) {
+		if core.BrowseState(e.State).Terminal() {
+			terminals <- e
+		}
+	})()
+	catalog := browse.NewService(events, v7CatalogCredentials{})
+	defer catalog.Close()
+	catalog.RegisterReader(core.DriverPostgres, v7ShrunkenDirectory{})
+	d := &nativeWindow{app: newAppState(), live: &liveWorkbench{ctx: context.Background(), assets: store, catalog: catalog}}
+	s := d.app.currentSession()
+	s.browse = "browser"
+	target := s.assetID
+	s.catalog.req = browse.BrowseRequest{Kind: browse.KindRelations, Database: "local", Schema: "public", Page: core.Paging{Offset: 18}}
+	original := &browse.BrowseResult{Kind: browse.KindRelations, Page: core.Paging{Offset: 18, Total: 22}}
+	s.catalog.result = original
+	d.dispatch(act("catalog-refresh", "", 0))
+	if s.catalog.id == "" || s.catalog.result != original {
+		t.Fatal("refresh did not keep last page while loading")
+	}
+	for i := 0; i < 2; i++ {
+		select {
+		case e := <-terminals:
+			d.onLiveBrowse(e)
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for catalog result")
+		}
+	}
+	if s.assetID != target || s.catalog.req.Page.Offset != 6 || s.catalog.result == nil || len(s.catalog.result.Relations) != 1 {
+		t.Fatalf("did not retrieve last nonempty page: %+v", s.catalog)
 	}
 }

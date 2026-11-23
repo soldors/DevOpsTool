@@ -270,7 +270,7 @@ func (d *nativeWindow) exportCSV() {
 	}
 	snap := *s.result
 	assetName := snap.assetID
-	order := visibleRowOrder(s.result, s.view)
+	view := buildExportSnapshot(s.result, s.view)
 	path := d.saveFileDialog("导出 CSV", "查询结果.csv")
 	if path == "" {
 		d.setToast("已取消导出")
@@ -279,21 +279,18 @@ func (d *nativeWindow) exportCSV() {
 	}
 	if d.live != nil && snap.raw != nil {
 		id, err := d.live.exports.Start(d.live.ctx, export.Request{
-			TargetPath: path, Snapshot: snap.raw, Order: order, IncludeHeader: true,
+			TargetPath: path, Snapshot: snap.raw, Order: view.Order, IncludeHeader: true,
 		})
 		if err != nil {
 			d.setToast(err.Error())
 			return
 		}
 		d.liveExport = id
-		d.setToast(fmt.Sprintf("正在导出 %d 行…", len(order)))
+		d.setToast(fmt.Sprintf("正在导出 %d 行…", len(view.Order)))
 		d.invalidate()
 		return
 	}
-	displayRows := make([]cellRow, len(order))
-	for i, row := range order {
-		displayRows[i] = snap.rows[row]
-	}
+	displayRows := view.Rows
 	runID := snap.runID
 	d.setToast(fmt.Sprintf("正在导出 %d 行…", len(displayRows)))
 	d.invalidate()
@@ -435,13 +432,20 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 
 func (d *nativeWindow) startDownload(name string) {
 	sess := d.app.ssh.activeSession()
-	if sess == nil || (sess.sftpTrans != nil && sess.sftpTrans.pending) {
+	if d.downloadDialogOpen || sess == nil || (sess.sftpTrans != nil && sess.sftpTrans.pending) {
 		return
 	}
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\:") {
 		d.setToast("文件名不能用作本地下载名称")
 		d.invalidate()
 		return
+	}
+	d.downloadDialogOpen = true
+	defer func() { d.downloadDialogOpen = false }()
+	gen, directoryGen, directory := sess.gen, sess.sftpGen, sess.sftpPath
+	stillCurrent := func() bool {
+		return !d.closed && d.sshSessionByID(sess.id) == sess &&
+			sess.gen == gen && sess.sftpGen == directoryGen && sess.sftpPath == directory
 	}
 	if d.sshLive != nil {
 		host := d.sshHostByID(sess.hostID)
@@ -450,11 +454,15 @@ func (d *nativeWindow) startDownload(name string) {
 			d.invalidate()
 			return
 		}
+		remote := strings.TrimRight(directory, "/") + "/" + name
 		// D70：用户先经原生另存为选择目标并确认；取消不发起下载。
 		localPath := d.saveAnyFileDialog("下载文件 "+name, name)
 		if localPath == "" {
 			d.setToast("已取消下载")
 			d.invalidate()
+			return
+		}
+		if !stillCurrent() {
 			return
 		}
 		overwrite := false
@@ -472,14 +480,9 @@ func (d *nativeWindow) startDownload(name string) {
 			d.invalidate()
 			return
 		}
-		if sess.status != sshConnected {
+		if !stillCurrent() || sess.status != sshConnected {
 			return
 		}
-		remote := sess.sftpPath
-		if remote != "/" {
-			remote += "/"
-		}
-		remote += name
 		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
 		if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
 			sess.sftpTrans.pending = false
@@ -496,6 +499,9 @@ func (d *nativeWindow) startDownload(name string) {
 	if localPath == "" {
 		d.setToast("已取消下载")
 		d.invalidate()
+		return
+	}
+	if !stillCurrent() {
 		return
 	}
 	transfer := &sftpTransfer{name: name, pending: true, localPath: localPath}

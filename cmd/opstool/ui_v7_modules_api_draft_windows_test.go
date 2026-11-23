@@ -320,3 +320,33 @@ func TestV702G424BareKeysConsistency(t *testing.T) {
 		t.Fatalf("清空为显式空值失败 %q", a.url)
 	}
 }
+
+// hasWorkingDraft 报告该请求是否有未保存工作稿（保存按钮/标记可用）。
+func (a *apiState) hasWorkingDraft(id string) bool {
+	return a.draftsByID != nil && a.draftsByID[id] != nil
+}
+
+// draftOf 返回请求 ID 的工作稿副本（不存在时 nil）。
+func (a *apiState) draftOf(id string) *apiRequestSpec {
+	if dr := a.draftsByID[id]; dr != nil {
+		cp := dr.spec
+		return &cp
+	}
+	return nil
+}
+
+func TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft(t *testing.T) {
+	d := v6APIWindow()
+	a := &d.app.api
+	a.collections = []apiCollection{{id: "old", reqs: []apiRequestSpec{{id: "r1", method: "GET", url: "/saved"}}}}
+	a.activeColl, a.activeReq = 0, 0
+	a.method, a.url = "POST", "/draft"
+	d.addAPICollection()
+	if a.method != "GET" || a.url != "" || a.orphanDraft != nil {
+		t.Fatal("new collection inherited another request's work")
+	}
+	d.selectAPIRequest("old", "r1")
+	if a.method != "POST" || a.url != "/draft" || a.collections[0].reqs[0].url != "/saved" {
+		t.Fatal("original work and saved request no longer remain separate")
+	}
+}

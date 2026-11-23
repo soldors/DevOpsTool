@@ -31,22 +31,18 @@ func visibleIndexOfAbs(order []int, abs int) int {
 	return -1
 }
 
-// relocateSelection 在视图重排后恢复选择：优先保持同一绝对行；若该行被过滤掉则
-// 收敛到最近的合法下标（clamp），无行返回 -1。
-func relocateSelection(order []int, abs, fallbackVisible int) int {
-	if len(order) == 0 {
-		return -1
+// updateResultOrder preserves a visible selected record across sort and filter changes.
+func (d *nativeWindow) updateResultOrder(s *session, next viewState) {
+	previous := s.view
+	next.page, next.selected = 1, -1
+	if previous.selected >= 0 {
+		abs := absRowAt(visibleRowOrder(s.result, previous), previous.selected)
+		next.selected = visibleIndexOfAbs(visibleRowOrder(s.result, next), abs)
+		if next.selected >= 0 {
+			next.page = next.selected/d.currentResultPageSize() + 1
+		}
 	}
-	if i := visibleIndexOfAbs(order, abs); i >= 0 {
-		return i
-	}
-	if fallbackVisible < 0 {
-		return 0
-	}
-	if fallbackVisible >= len(order) {
-		return len(order) - 1
-	}
-	return fallbackVisible
+	s.view = next
 }
 
 // exportSnapshot 冻结导出所需：列与原值行（按当前可见顺序），并携带 runID 作为快照标识。

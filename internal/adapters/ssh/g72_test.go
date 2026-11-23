@@ -81,12 +81,13 @@ func TestCancelAtSubsystemPhase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 事件边界：running 发布于拨号前，拨号完成后进入子系统阻塞。
-	waitForEvent(t, &mu, func() []core.Event {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]core.Event(nil), got...)
-	}, string(id), func(ev core.Event) bool { return ev.State == "running" }, 5*time.Second)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && srv.SFTPRequests() == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if srv.SFTPRequests() == 0 {
+		t.Fatal("未进入子系统应答阶段")
+	}
 	m.Cancel(id)
 	terminal := waitTerminal71(t, &mu, func() []core.Event {
 		mu.Lock()
@@ -95,6 +96,10 @@ func TestCancelAtSubsystemPhase(t *testing.T) {
 	}, string(id), 10*time.Second)
 	if terminal.State != "canceled" {
 		t.Fatalf("子系统阶段取消应 canceled: %+v", terminal)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && (srv.ActiveSessions() != 0 || srv.ConnCount() != 0) {
+		time.Sleep(5 * time.Millisecond)
 	}
 	if srv.ActiveSessions() != 0 || srv.ConnCount() != 0 {
 		t.Fatalf("连接未回收: sessions=%d conns=%d", srv.ActiveSessions(), srv.ConnCount())

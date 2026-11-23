@@ -101,7 +101,11 @@ func (d *nativeWindow) paintAuditDetail(dc uintptr, r wapi.RECT, h historyEntry)
 	y := r.Top + px(52)
 	y = row("时间", h.time, true, y)
 	y = row("模块", h.module, false, y)
-	y = row("操作", h.title, false, y)
+	title := h.title
+	if title != "" {
+		title = auditDetailPreview(title, 160)
+	}
+	y = row("操作", title, false, y)
 	y = row("目标", h.target, true, y)
 	y = row("结果", h.status.label(), false, y)
 	y = row("耗时", fmt.Sprintf("%d ms", h.elapsed.Milliseconds()), true, y)

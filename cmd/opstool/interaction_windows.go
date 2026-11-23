@@ -199,7 +199,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				return true
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear",
 				"trace-row", "trace-detail-close", "trace-threshold", "trace-page-prev", "trace-page-next",
-				"audit-module", "audit-page-prev", "audit-page-next":
+				"audit-module", "audit-page-prev", "audit-page-next", "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh", "ssh-sess-close":
 				d.dispatch(r.action)
 				return true
 			case "sql-find-input":
@@ -349,8 +349,9 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 		switch r.action.kind {
 		case "filter":
 			if s := d.app.currentSession(); s != nil {
-				s.view.filter += text
-				s.view.page, s.view.selected = 1, -1
+				next := s.view
+				next.filter += text
+				d.updateResultOrder(s, next)
 			}
 			d.invalidate()
 			return true
@@ -421,8 +422,9 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			return true
 		case "filter":
 			if s := d.app.currentSession(); s != nil {
-				s.view.filter = trimLastRune(s.view.filter)
-				s.view.page, s.view.selected = 1, -1
+				next := s.view
+				next.filter = trimLastRune(next.filter)
+				d.updateResultOrder(s, next)
 			}
 			d.invalidate()
 			return true
@@ -576,7 +578,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.newSession()
 	case "browse":
 		d.browseAsset(a.a)
-	case "catalog-item", "catalog-up", "catalog-page", "catalog-retry":
+	case "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh":
 		if s := d.app.currentSession(); d.live != nil && s != nil {
 			d.catalogAction(s, a)
 		}
@@ -626,13 +628,13 @@ func (d *nativeWindow) dispatch(a action) {
 		// 聚焦文本框
 	case "sort":
 		if s := d.app.currentSession(); s != nil {
-			if s.view.sortKey == a.a {
-				s.view.sortAsc = !s.view.sortAsc
+			next := s.view
+			if next.sortKey == a.a {
+				next.sortAsc = !next.sortAsc
 			} else {
-				s.view.sortKey = a.a
-				s.view.sortAsc = true
+				next.sortKey, next.sortAsc = a.a, true
 			}
-			s.view.page, s.view.selected = 1, -1
+			d.updateResultOrder(s, next)
 		}
 		d.invalidate()
 	case "row":
@@ -815,8 +817,7 @@ func (d *nativeWindow) dispatch(a action) {
 		api.viewID++
 		api.response, api.sent = nil, false
 		api.activeColl, api.activeReq = a.n, -1
-		api.method, api.url, api.body, api.authStyle, api.credRef = "GET", "", "", "none", ""
-		api.headers, api.editField = nil, ""
+		api.resetWorkingFields()
 		d.invalidate()
 	case "api-req":
 		d.selectAPIRequest(a.a, a.b)
@@ -957,8 +958,7 @@ func lastSlash(s string) int {
 
 func (d *nativeWindow) switchModule(m module) {
 	if d.app.module == moduleSQL && m != moduleSQL {
-		d.clearFindSelection()
-		d.find.open = false
+		d.finishSQLFind()
 		d.connPicker = connPickerState{}
 	}
 	d.focusAfterPaint = action{}

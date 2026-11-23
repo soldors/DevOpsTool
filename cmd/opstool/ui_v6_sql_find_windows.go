@@ -15,6 +15,8 @@ type findState struct {
 	document     string
 	selection    [2]int
 	hasSelection bool
+	originalSel  [2]int
+	originalText string
 }
 
 // findMatches returns non-overlapping literal matches in original UTF-8 offsets.
@@ -60,16 +62,15 @@ func (d *nativeWindow) sqlFindText() string {
 // sqlFindOpen 打开查找并立即对当前查询执行一次匹配。
 func (d *nativeWindow) sqlFindOpen() {
 	d.connPicker = connPickerState{}
-	// V705：记录打开前的用户显式选区，关闭时恢复（避免用查找高亮替换用户选择）。
-	d.findHadUserSel = false
-	if pane, ok := d.panes[d.sessionID()]; ok {
-		if st, en := pane.Selection(); en > st {
-			d.findSavedSel = [2]int{st, en}
-			d.findHadUserSel = true
+	if !d.find.open {
+		d.find.open = true
+		d.find.originalText = d.sqlFindText()
+		if pane := d.panes[d.sessionID()]; pane != nil {
+			start, end := pane.Selection()
+			d.find.originalSel = [2]int{start, end}
 		}
+		d.sqlFindRefresh()
 	}
-	d.find.open = true
-	d.sqlFindRefresh()
 	d.focusAfterPaint = act("sql-find-input", "", 0)
 	d.keyboardFocus = true
 	d.relayout()
@@ -81,20 +82,26 @@ func (d *nativeWindow) sqlFindOpen() {
 
 // sqlFindClose 关闭查找（不清除查询，便于再次打开）。
 func (d *nativeWindow) sqlFindClose() {
-	d.clearFindSelection()
-	d.find.open = false
-	d.find.current = -1
+	d.finishSQLFind()
 	d.focusAfterPaint = action{}
-	// V705：关闭时若打开前有用户显式选区，恢复该选区（否则把光标留在当前处）。
-	if sel, ok := selectionAfterFindClose(d.findHadUserSel, d.findSavedSel); ok {
-		if pane, pok := d.panes[d.sessionID()]; pok {
-			pane.SetSelection(sel[0], sel[1])
-		}
-	}
-	d.findHadUserSel = false
 	d.relayout()
 	d.restoreEditorFocusIfSQL()
 	d.invalidate()
+}
+
+func (d *nativeWindow) finishSQLFind() {
+	if !d.find.open {
+		return
+	}
+	if d.clearFindSelection() {
+		if pane := d.panes[d.sessionID()]; pane != nil {
+			start, end := d.find.originalSel[0], d.find.originalSel[1]
+			if start < end && pane.GetText() == d.find.originalText && utf8RangeValid(d.find.originalText, start, end) {
+				pane.SetSelection(start, end)
+			}
+		}
+	}
+	d.find = findState{query: d.find.query, current: -1}
 }
 
 // sqlFindAppend 追加查找文本。
@@ -163,17 +170,19 @@ func (d *nativeWindow) sqlFindApply() {
 }
 
 // A search highlight must never be mistaken for explicitly selected SQL.
-func (d *nativeWindow) clearFindSelection() {
+func (d *nativeWindow) clearFindSelection() bool {
 	if !d.find.hasSelection {
-		return
+		return false
 	}
 	d.find.hasSelection = false
 	if pane := d.panes[d.sessionID()]; pane != nil {
 		start, end := pane.Selection()
 		if d.find.selection == [2]int{start, end} {
 			pane.SetSelection(end, end)
+			return true
 		}
 	}
+	return false
 }
 
 // restoreEditorFocusIfSQL 在 SQL 模块把焦点还给当前编辑器（关闭查找后回焦）。

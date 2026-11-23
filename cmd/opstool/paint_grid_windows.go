@@ -81,6 +81,11 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 		return
 	}
 	perPage := d.resultRowsPerPage(r)
+	if old := s.view.gridPageSize; old > 0 && old != perPage && s.view.page > 1 {
+		start := (s.view.page - 1) * old
+		s.view.page = start/perPage + 1
+	}
+	s.view.gridPageSize = perPage
 	pages := max(1, (len(order)+perPage-1)/perPage)
 	s.view.page = max(1, min(s.view.page, pages))
 	start := (s.view.page - 1) * perPage

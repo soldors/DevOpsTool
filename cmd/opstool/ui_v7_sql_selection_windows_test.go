@@ -49,9 +49,7 @@ func TestV703SelectionStableAcrossSort(t *testing.T) {
 	if idx := visibleIndexOfAbs(order2, abs); idx != 2 {
 		t.Fatalf("A visible after sort=%d want 2 (order=%v)", idx, order2)
 	}
-	if got := relocateSelection(order2, abs, 0); got != 2 {
-		t.Fatalf("relocate=%d want 2", got)
-	}
+
 }
 
 // TestV703FilteredOutFallsBack 选中行被过滤掉时收敛到合法下标。
@@ -63,14 +61,7 @@ func TestV703FilteredOutFallsBack(t *testing.T) {
 	if visibleIndexOfAbs(order, 0) != -1 {
 		t.Fatal("A should be filtered out")
 	}
-	got := relocateSelection(order, 0, 0)
-	if got < 0 || got >= len(order) {
-		t.Fatalf("fallback=%d out of range (len=%d)", got, len(order))
-	}
-	// 无行时返回 -1。
-	if relocateSelection(nil, 0, 0) != -1 {
-		t.Fatal("empty -> -1")
-	}
+
 }
 
 // TestV703ExportSnapshotFrozen 导出快照按当前顺序冻结行与原值，不重跑（runID 不变）。

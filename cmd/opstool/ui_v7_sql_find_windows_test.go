@@ -25,30 +25,9 @@ func TestV705FindMatchesUTF8ByteRange(t *testing.T) {
 	}
 }
 
-func TestV705SelectionAfterFindClose(t *testing.T) {
-	// 有用户选区：恢复。
-	if sel, ok := selectionAfterFindClose(true, [2]int{5, 12}); !ok || sel != [2]int{5, 12} {
-		t.Fatalf("should restore user sel: %v %v", sel, ok)
-	}
-	// 无用户选区：不恢复。
-	if _, ok := selectionAfterFindClose(false, [2]int{5, 12}); ok {
-		t.Fatal("should not restore when no user sel")
-	}
-	// 退化空选区：不恢复。
-	if _, ok := selectionAfterFindClose(true, [2]int{5, 5}); ok {
-		t.Fatal("empty saved sel should not restore")
-	}
-}
-
-func TestV705RunIgnoresFindHighlight(t *testing.T) {
-	// 查找高亮 (findSel) 存在但无用户选区 → 不作为执行片段。
-	if _, _, ok := runUsesUserSelection(true, [2]int{10, 20}, [2]int{0, 0}); ok {
-		t.Fatal("find highlight must not be treated as user selection")
-	}
-	// 有用户选区 → 用之。
-	s, e, ok := runUsesUserSelection(true, [2]int{10, 20}, [2]int{30, 42})
-	if !ok || s != 30 || e != 42 {
-		t.Fatalf("user sel %d-%d ok=%v", s, e, ok)
+func TestV705UTF8RangeRejectsSplitRune(t *testing.T) {
+	if utf8RangeValid("中文", 1, 3) || utf8RangeValid("中文", 0, 4) || !utf8RangeValid("中文", 0, 3) {
+		t.Fatal("invalid UTF-8 boundary classification")
 	}
 }
 

@@ -73,9 +73,6 @@ type nativeWindow struct {
 	focusAfterPaint action
 	connPicker      connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find            findState       // V605 编辑器轻量查找
-	findSavedSel    [2]int          // V705 打开查找前用户显式选区（关闭时恢复）
-	findHadUserSel  bool            // V705 打开查找前是否有显式选区
-	uiaExperimental bool            // V707 原生无障碍实验入口（默认关闭，走 GDI）
 
 	// 交互状态
 	focusIndex       int
@@ -90,17 +87,18 @@ type nativeWindow struct {
 	toastTicks       int
 
 	// 自检（保留 Demo 路径）
-	started      time.Time
-	probeFn      func()
-	probe        probeResult
-	ready        bool
-	closePending bool
-	smoke        bool
-	smokePassed  bool
-	maximized    bool
-	eventMu      sync.Mutex
-	pending      []func()
-	closed       bool
+	started            time.Time
+	probeFn            func()
+	probe              probeResult
+	ready              bool
+	closePending       bool
+	downloadDialogOpen bool
+	smoke              bool
+	smokePassed        bool
+	maximized          bool
+	eventMu            sync.Mutex
+	pending            []func()
+	closed             bool
 
 	// D22 重绘诊断计数（仅 OPS_DEBUG_PAINT 时输出）。
 	paintCount   int64
@@ -370,8 +368,7 @@ func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
-	d.clearFindSelection()
-	d.find.open = false
+	d.finishSQLFind()
 	d.focusAfterPaint = action{}
 	d.connPicker = connPickerState{}
 	d.app.active = index
@@ -508,6 +505,14 @@ func (d *nativeWindow) verifySQLControls() error {
 	if d.find.open || start != end {
 		return fmt.Errorf("关闭查找后仍残留查找选区")
 	}
+	pane.SetSelection(0, 3)
+	d.shortcut(editor.Find)
+	d.shortcut(editor.Find)
+	d.onKeyDown(vkEscape)
+	if start, end = pane.Selection(); start != 0 || end != 3 {
+		return fmt.Errorf("关闭查找后未恢复原始选区")
+	}
+	pane.SetSelection(0, 0)
 	return nil
 }
 
@@ -696,6 +701,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.closed = true
 		d.pending = nil
 		d.eventMu.Unlock()
+		d.cancelWindowWork()
 		d.releaseAllPanes()
 		wapi.PostQuitMessage(0)
 		return 0

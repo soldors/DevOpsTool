@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"opstool/internal/core"
 	"opstool/internal/adapters/ssh"
+	"opstool/internal/core"
 )
 
 func osWriteFile(path string, data []byte) error {
@@ -23,9 +23,7 @@ func TestV710G534ShutdownBaselines(t *testing.T) {
 	d := makeAnchorWindow()
 	d.paintHover = &hoverState{}
 	// 空状态：零会话关闭为 nil。
-	if err := sshShutdownAll(d, time.Second); err != nil {
-		t.Fatal(err)
-	}
+	d.cancelWindowWork()
 	// 单会话 + API 发送中 + SFTP 传输同时收尾。
 	d.app.module = moduleAPI
 	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
@@ -58,16 +56,14 @@ func TestV710G534ShutdownBaselines(t *testing.T) {
 	sess.sftpTrans = &sftpTransfer{name: "a.log", pending: true, id: "t1"}
 	// 并发收尾（窗口关闭处理器）。
 	start := time.Now()
-	if err := sshShutdownAll(d, 3*time.Second); err != nil {
-		t.Fatal(err)
-	}
+	d.cancelWindowWork()
 	if el := time.Since(start); el > 3*time.Second {
 		t.Fatalf("收尾超时 %v", el)
 	}
 	// API 请求被取消（bridge close 取消运行上下文）。
 	d.live.api.close()
-	if a.pending {
-		t.Log("pending 标志由 UI 事件清位；传输上下文已随 close 取消（D30 套件佐证）")
+	if a.pending || bridge.ctx.Err() == nil {
+		t.Fatal("窗口关闭后 API 请求未取消")
 	}
 	// SSH 会话句柄已清理。
 	if sess.sftpCancel != nil {
@@ -125,7 +121,7 @@ func TestV710G541UnwritableDir(t *testing.T) {
 // TestV710G546GateInventory：既有门禁测试清点（引用既有套件名）。
 func TestV710G546GateInventory(t *testing.T) {
 	must := map[string]string{
-		"api_live_test.go":         "TestD31LoopbackStatuses",
+		"api_live_test.go":             "TestD31LoopbackStatuses",
 		"d60_api_live_windows_test.go": "TestD60NoCredentialZeroOutbound",
 		"d62_api_flow_windows_test.go": "TestD62SaveReopenProtectedRequestNoPlaintext",
 	}
@@ -153,13 +149,13 @@ func TestV710G538DownloadIntegrity(t *testing.T) {
 	sess.sftpTrans = &sftpTransfer{name: "target.log", pending: true, id: "t1"}
 	// 中断（关窗收尾）：取消句柄清理；目标文件保护由适配层
 	// CancelKeepsUserFileReadable/OriginalFileDuringAnyPhase 套件出证。
-	if err := sshShutdownAll(d, time.Second); err != nil {
-		t.Fatal(err)
-	}
+	d.cancelWindowWork()
 	if sess.sftpCancel != nil {
 		t.Fatal("取消句柄未清理")
 	}
 	// 终态事件迟到：归属守卫丢弃（不覆盖本地文件状态描述）。
 	d.onLiveTransferState(sess.id, "t1", "succeeded", &ssh.TransferOutcome{LocalPath: "C:\\target.log"}, nil, nil)
-	_ = sess
+	if sess.sftpTrans != nil {
+		t.Fatal("关闭窗口后接收了旧传输回调")
+	}
 }

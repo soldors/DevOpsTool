@@ -8,7 +8,7 @@ Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools
 
 ## 启动与验证
 
-1. 双击 `dist/long-run-v4-smoothing/OpsTool-Demo-x64.exe` 查看工作台演示。32 位系统使用同目录的 x86 版，Win7 使用该目录下的 `win7` 候选包。窗口在显示器工作区内居中启动。拖动左侧产品名或顶栏空白处可以移动窗口，双击可以最大化或还原。
+1. 双击 `dist/long-run-v7/OpsTool-Demo-x64.exe` 查看工作台演示。32 位系统使用同目录的 x86 版，Win7 使用该目录下的 `win7` 候选包。窗口在显示器工作区内居中启动。拖动左侧产品名或顶栏空白处可以移动窗口，双击可以最大化或还原。
 2. 用 `Ctrl+Tab` 切换查询。按 `F5` 或 `Ctrl+Enter` 运行选中的单条语句，未选中文本时运行光标所在语句。
 3. 缩小窗口，检查执行目标、结果区和状态栏。点选对象树时，核对当前标签的执行目标保持独立。
 
@@ -37,7 +37,7 @@ API 支持匿名请求及 Bearer、Basic、API Key 三种认证方式。SSH 主�
 .\scripts\build.ps1 -Win7 -GoExe 'C:\SDK\go-win7\bin\go.exe'
 ```
 
-Win7 测试包输出到 `dist/win7`。双击后，底部显示 `GDI 自绘`。手测使用已更新的 Win7 SP1，DLL 加载需要 KB2533623 提供的功能。Win7 兼容性以目标镜像上的实测为准。 [微软 DLL 加载说明](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)
+Win7 测试包输出到 `dist/win7`。双击后打开原生 GDI 工作台。手测使用已更新的 Win7 SP1，DLL 加载需要 KB2533623 提供的功能。Win7 兼容性以目标镜像上的实测为准。 [微软 DLL 加载说明](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)
 
 `-smoke` 会检查两个编辑区的 SQL 高亮，切换两个标签，并验证 3,000 次后台回调的线程归属。GDI 模式还会检查工具栏和状态栏的可见性及尺寸。以下命令从源码运行，便于直接查看输出和退出码。
 

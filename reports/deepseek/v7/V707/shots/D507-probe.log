@@ -1,6 +1,6 @@
 === RUN   TestV707ProbeEvidence
     zz_v707_evidence_test.go:3: UIAutomationCore available=true freshlyLoaded=true
-    zz_v707_evidence_test.go:3: 
+    zz_v707_evidence_test.go:3:
         OpsTool 工作台 (Group)
           模块导航 (Group)
             SQL 工作台 (Tab) [selected]

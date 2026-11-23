@@ -322,9 +322,11 @@ func (m *Manager) Close() {
 		sessions = append(sessions, s)
 	}
 	m.mu.Unlock()
+	var closes sync.WaitGroup
 	for _, s := range sessions {
-		s.Close()
+		closes.Go(func() { _ = s.Close() })
 	}
+	closes.Wait()
 	m.wg.Wait()
 }
 

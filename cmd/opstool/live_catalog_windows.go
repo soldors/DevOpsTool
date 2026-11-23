@@ -20,6 +20,7 @@ type liveCatalogState struct {
 	columnID      core.BrowseID
 	columns       []core.ColumnInfo
 	columnMessage string
+	parents       []browse.BrowseRequest
 }
 
 func (d *nativeWindow) cancelLiveBrowse(s *session) {
@@ -36,6 +37,11 @@ func (d *nativeWindow) cancelLiveBrowse(s *session) {
 }
 
 func (d *nativeWindow) loadLiveCatalog(s *session, req browse.BrowseRequest) {
+	d.requestLiveCatalog(s, req, false)
+}
+
+// A refresh preserves the last page while the same layer is being reloaded.
+func (d *nativeWindow) requestLiveCatalog(s *session, req browse.BrowseRequest, refresh bool) {
 	asset, ok := d.live.assets.Get(core.AssetID(s.browse))
 	if !ok {
 		return
@@ -46,8 +52,12 @@ func (d *nativeWindow) loadLiveCatalog(s *session, req browse.BrowseRequest) {
 		}
 		s.catalog.columns, s.catalog.columnMessage = nil, "正在读取字段…"
 	} else {
-		d.cancelLiveBrowse(s)
-		s.object, s.objectAsset = "", ""
+		if !refresh {
+			parents := s.catalog.parents
+			d.cancelLiveBrowse(s)
+			s.catalog.parents = parents
+			s.object, s.objectAsset = "", ""
+		}
 		req.Page.Limit = catalogPageSize
 		s.catalog.req, s.catalog.message = req, "正在读取对象…"
 	}
@@ -83,14 +93,25 @@ func (d *nativeWindow) onLiveBrowse(ev core.Event) {
 		}
 		switch core.BrowseID(ev.ID) {
 		case s.catalog.id:
-			s.catalog.id, s.catalog.result = "", result
-			s.catalog.message = ""
+			s.catalog.id, s.catalog.message = "", ""
 			if ev.Err != nil {
 				s.catalog.message = ev.Err.Message
 			} else if result != nil {
-				// V701：数据减少时把偏移回退到最后一个有效页（D422/D423）。
-				if clamped := clampCatalogOffset(result.Page.Total, s.catalog.req.Page.Offset, catalogPageSize); clamped != s.catalog.req.Page.Offset {
-					s.catalog.req.Page.Offset = clamped
+				req := s.catalog.req
+				if offset := clampCatalogOffset(result.Page.Total, req.Page.Offset, catalogPageSize); offset != req.Page.Offset && d.live != nil {
+					req.Page.Offset = offset
+					d.requestLiveCatalog(s, req, true)
+					return
+				}
+				s.catalog.result = result
+				if req.Kind == browse.KindRelations && s.object != "" {
+					found := false
+					for _, item := range result.Relations {
+						found = found || item.Name == s.object
+					}
+					if !found {
+						s.object, s.objectAsset, s.catalog.columns = "", "", nil
+					}
 				}
 			}
 		case s.catalog.columnID:
@@ -138,14 +159,16 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 	switch a.kind {
 	case "catalog-item":
 		names := catalogNames(s.catalog.result)
-		if a.n < 0 || a.n >= len(names) {
+		if s.catalog.id != "" || a.n < 0 || a.n >= len(names) {
 			return
 		}
 		name := names[a.n]
 		switch req.Kind {
 		case browse.KindDatabases:
+			s.catalog.parents = append(s.catalog.parents, req)
 			req = browse.BrowseRequest{Kind: browse.KindSchemas, Database: name}
 		case browse.KindSchemas:
+			s.catalog.parents = append(s.catalog.parents, req)
 			req = browse.BrowseRequest{Kind: browse.KindRelations, Database: req.Database, Schema: name}
 		case browse.KindRelations:
 			s.object, s.objectAsset = name, s.browse
@@ -154,12 +177,17 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 			req = browse.BrowseRequest{Kind: browse.KindColumns, Database: req.Database, Schema: req.Schema, Relation: name}
 		}
 	case "catalog-up":
-		if req.Kind == browse.KindRelations {
+		if i := len(s.catalog.parents) - 1; i >= 0 {
+			req, s.catalog.parents = s.catalog.parents[i], s.catalog.parents[:i]
+		} else if req.Kind == browse.KindRelations {
 			req = browse.BrowseRequest{Kind: browse.KindSchemas, Database: req.Database}
 		} else {
 			req = browse.BrowseRequest{Kind: browse.KindDatabases}
 		}
 	case "catalog-page":
+		if s.catalog.id != "" {
+			return
+		}
 		req.Page.Offset = max(0, req.Page.Offset+a.n*catalogPageSize)
 	case "catalog-refresh":
 		// V701：局部刷新当前层，冻结身份/偏移，去重同目标。
@@ -185,7 +213,7 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 	// V701：当前层局部刷新入口（不影响执行目标与结果；busy 时显示忙态）。
 	if s.catalog.id != "" {
 		row("刷新本层…（读取中）", "", 0)
-	} else {
+	} else if s.catalog.columnID == "" {
 		row("↻ 刷新本层", "catalog-refresh", 0)
 	}
 	if req.Kind == browse.KindSchemas || req.Kind == browse.KindRelations {
@@ -203,6 +231,9 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 		}
 		return y
 	}
+	if s.catalog.id == "" && s.catalog.message != "" {
+		row(s.catalog.message, "", 0)
+	}
 	names := catalogNames(result)
 	if len(names) == 0 {
 		row("没有可显示的对象", "", 0)
@@ -210,17 +241,25 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 	matched := 0
 	for i, name := range names {
 		if sqlObjObjectMatches(name, d.app.sidebarFilter) {
-			row(name, "catalog-item", i)
+			event := "catalog-item"
+			if s.catalog.id != "" {
+				event = ""
+			}
+			row(name, event, i)
 			matched++
 		}
 	}
 	if len(names) > 0 && matched == 0 {
 		row("本页无匹配对象", "", 0)
 	}
+	if s.catalog.id != "" {
+		return y
+	}
 	if req.Page.Offset > 0 {
 		row("‹ 上一页", "catalog-page", -1)
 	}
-	if int64(req.Page.Offset+len(names)) < result.Page.Total {
+	if int64(req.Page.Offset+len(names)) < result.Page.Total ||
+		(result.Page.Total < 0 && len(names) == catalogPageSize) {
 		row(fmt.Sprintf("下一页 ›  共 %d 个", result.Page.Total), "catalog-page", 1)
 	}
 	return y

@@ -171,6 +171,7 @@ type viewState struct {
 	sortAsc                      bool
 	page                         int
 	selected                     int
+	gridPageSize                 int
 	gridScrollX, gridScrollLimit int32
 }
 
