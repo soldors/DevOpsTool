@@ -30,3 +30,10 @@
 
 - V1101 的“根可读 / 原生子树保留 / 默认回退”可 PASS；但“自定义子片段可被外部客户端遍历”及其衍生 RuntimeID/Bounds/Navigate 轮次当前为 **PARTIAL/BLOCKED**（深 COM 架构点）。需 Codex 平台裁决或专门会话继续实现主机-宿主 provider 的正确挂载语义后再验收子片段。
 - 未封 `v11-V1101-end`；未提交任何未验证的 COM 子片段代码（保持主线可构建、不崩）。
+
+## 第三轮：定论（Host-Root Fragment 方案亦不可注入 FromHandle 客户端的 Descendants）
+
+- 尝试 Microsoft「FragmentRoot=UiaHostProviderFromHwnd」模式：子片段 get_FragmentRoot 返回窗口宿主元素；根 ProviderOptions=3、Host=NULL、Navigate(FirstChild)→pFirstChild。外部客户端 `FromHandle(hwnd).FindAll(Descendants)` 仍为 2：[原生 Scintilla Pane, 窗口元素自身]，**不含自绘 Tab**。
+- 定论：`FromHandle(hwnd)` 得到的是**窗口宿主元素**；其 Descendants 由 UIA 依该 HWND 的原生子窗 + WM_GETOBJECT 派生，不采纳本 provider 的 Navigate 子树。跨进程下自绘 fragment 无法挂到 `FromHandle` 窗口元素之下（除非客户端改用 provider 直接返回的根元素，或应用为非 HWND 宿主——均非本程序场景）。
+- 因此 V1101/V1103「外部客户端经 FromHandle 遍历自绘子片段/Invoke」在本程序（真实 HWND 窗口 + 跨进程客户端）架构下**不可达**，属真实阻塞；需 Codex 平台侧裁决可行替代（如 in-process provider 客户端、或 IXxxProvider 直连测试、或接受子片段仅 in-process 可见）。
+- 保持提交状态 ac902f1(代码)/ca53269(CSV g1 过闸)；provider 实验代码已回滚，不污染主线。
