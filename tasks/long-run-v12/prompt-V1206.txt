@@ -1,0 +1,9 @@
+你是 OpsTool 的 GLM / ZCode。本次执行 V1206 G1561–G1610 审计追踪、事件持久化和系统剪贴板。工作树 D:\Codes\DevOpsTool\.cache\long-run-v12\glm-modules，分支 v12-glm，开工点 v12-V1204-end。逐轮任务单 tasks/long-run-v12/V1206.md。
+
+真实服务事件可落盘、重开、检索及复制允许字段，系统剪贴板读回须独立提供证据。
+
+先读 AGENT.md、tasks/long-run-v12/contract.md、ownership.json、相关任务单和 v11 联审。核对当前分支、干净工作树、v12-ui-baseline 与源码 9adbbdf64cc5a532568c3bb4a609cc6591a4ceed。对照用户指定的 HTML 原型与 UI 规范。DevTools 参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，按任务单查看源码，记下具体复用方法或差异。只改本线所有权范围，必要共享接线在 INTEGRATION 写最小 diff 和真实入口复验。
+
+每五轮先提交该组代码/证据，再把真实 SHA 写进 5 行 CSV 台账并提交。首组完成立即运行 pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\long-run-v12\status.ps1 -Package <包ID> -RequireCheckpoint，后续每组同样执行，失败先修本组。台账 UTF-8，固定 Round,Status,Commit,Evidence。Evidence 用 层级|checks/或shots/包内路径|本轮观测，每组证据提交至少新建或更新其中一份引用的证据文件。50 个实际轮次有序填写，十组 SHA 独立递进。真实环境未取得的目标标 PARTIAL，附复现步骤并继续其他项。前台和剪贴板只使用授权测试会话。
+
+为每包建立 v12-<包ID>-start/end。下一包 start 等于上一包 end。每包 50 轮完成且 FINAL.md、INTEGRATION.md 齐备后打 end，再执行 pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\long-run-v12\status.ps1 -Package <包ID> -RequireComplete。续跑从最后通过的五轮组继续。最终输出五包的实际 PASS/PARTIAL/BLOCKED、起止 SHA、证据与构建产物绝对路径、命令退出码和发布阻塞。代码和候选产物留本地，由 Codex 联审和合并。
