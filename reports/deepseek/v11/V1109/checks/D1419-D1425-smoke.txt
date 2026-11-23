@@ -1,0 +1,4 @@
+cand1 (dist\opstool-v11-x64.exe): PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed exit=0
+cand2 (dist\opstool-v11-x86.exe): PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed exit=0
+cand3 (dist\win7\OpsTool-Win7-x64.exe): PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed exit=0
+cand4 (dist\win7\OpsTool-Win7-x86.exe): PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed exit=0

@@ -1,0 +1,327 @@
+=== RUN   TestLiveLoopbackCatalogPaging
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackCatalogPaging1050246304/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCatalogPaging1050246304^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCatalogPaging1050246304^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 18:13:26.342 CST [238332] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 18:13:26.347 CST [238332] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55432
+2026-11-23 18:13:26.349 CST [238332] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55432
+2026-11-23 18:13:26.397 CST [348084] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 18:13:25 CST
+2026-11-23 18:13:26.410 CST [238332] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-23 18:13:27.432 CST [238332] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 18:13:27.434 CST [238332] ��־:  �ж��κμ�������
+2026-11-23 18:13:27.435 CST [362576] 致命错误:  由于管理员命令中断联接
+2026-11-23 18:13:27.440 CST [238332] ��־:  ��̨�������� "logical replication launcher" (PID 355480) ���˳�, �˳����� 1
+2026-11-23 18:13:27.442 CST [359908] ��־:  ���ڹر�
+2026-11-23 18:13:27.443 CST [359908] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 18:13:27.814 CST [359908] ��־:  checkpoint complete: wrote 1001 buffers (6.1%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.028 s, sync=0.336 s, total=0.373 s; sync files=372, longest=0.003 s, average=0.001 s; distance=4861 kB, estimate=4861 kB; lsn=0/1A37698, redo lsn=0/1A37698
+2026-11-23 18:13:27.830 CST [238332] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackCatalogPaging (8.36s)
+=== RUN   TestLiveLoopbackWideAndRetry
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackWideAndRetry1401480829/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackWideAndRetry1401480829^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackWideAndRetry1401480829^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 18:13:35.730 CST [362756] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 18:13:35.736 CST [362756] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55532
+2026-11-23 18:13:35.737 CST [362756] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55532
+2026-11-23 18:13:35.797 CST [362856] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 18:13:34 CST
+2026-11-23 18:13:35.810 CST [362756] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-23 18:13:36.515 CST [362500] 错误:  由于用户请求而正在取消查询
+2026-11-23 18:13:36.515 CST [362500] 语句:  SELECT id, label, amount FROM live_schema.wide ORDER BY id
+2026-11-23 18:13:36.710 CST [352556] 错误:  由于用户请求而正在取消查询
+2026-11-23 18:13:36.710 CST [352556] 语句:  SELECT pg_sleep(2)
+2026-11-23 18:13:36.739 CST [362756] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 18:13:36.742 CST [362756] ��־:  �ж��κμ�������
+2026-11-23 18:13:36.743 CST [352572] 致命错误:  由于管理员命令中断联接
+2026-11-23 18:13:36.748 CST [362756] ��־:  ��̨�������� "logical replication launcher" (PID 362928) ���˳�, �˳����� 1
+2026-11-23 18:13:36.749 CST [362808] ��־:  ���ڹر�
+2026-11-23 18:13:36.750 CST [362808] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 18:13:37.093 CST [362808] ��־:  checkpoint complete: wrote 1047 buffers (6.4%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.022 s, sync=0.313 s, total=0.344 s; sync files=315, longest=0.003 s, average=0.001 s; distance=5370 kB, estimate=5370 kB; lsn=0/1AB6AE8, redo lsn=0/1AB6AE8
+2026-11-23 18:13:37.111 CST [362756] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackWideAndRetry (9.36s)
+=== RUN   TestLiveLoopbackCSVConsistency
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackCSVConsistency2105646936/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCSVConsistency2105646936^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCSVConsistency2105646936^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 18:13:44.898 CST [362748] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 18:13:44.902 CST [362748] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55832
+2026-11-23 18:13:44.904 CST [362748] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55832
+2026-11-23 18:13:44.961 CST [362660] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 18:13:43 CST
+2026-11-23 18:13:44.973 CST [362748] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-23 18:13:45.582 CST [362748] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 18:13:45.586 CST [362748] ��־:  �ж��κμ�������
+2026-11-23 18:13:45.587 CST [361836] 致命错误:  由于管理员命令中断联接
+2026-11-23 18:13:45.591 CST [362748] ��־:  ��̨�������� "logical replication launcher" (PID 358840) ���˳�, �˳����� 1
+2026-11-23 18:13:45.592 CST [362868] ��־:  ���ڹر�
+2026-11-23 18:13:45.594 CST [362868] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 18:13:45.921 CST [362868] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.019 s, sync=0.301 s, total=0.329 s; sync files=312, longest=0.003 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 18:13:45.936 CST [362748] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackCSVConsistency (8.79s)
+=== RUN   TestLiveLoopbackPing
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackPing1606693205/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackPing1606693205^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackPing1606693205^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 18:13:53.844 CST [362820] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 18:13:53.849 CST [362820] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55632
+2026-11-23 18:13:53.851 CST [362820] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55632
+2026-11-23 18:13:53.906 CST [358592] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 18:13:52 CST
+2026-11-23 18:13:53.918 CST [362820] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+    loopback_live_test.go:105: loopback PG: PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit permission=read-only tls=false
+2026-11-23 18:13:54.408 CST [362820] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 18:13:54.411 CST [362820] ��־:  �ж��κμ�������
+2026-11-23 18:13:54.412 CST [320784] 致命错误:  由于管理员命令中断联接
+2026-11-23 18:13:54.418 CST [362820] ��־:  ��̨�������� "logical replication launcher" (PID 362544) ���˳�, �˳����� 1
+2026-11-23 18:13:54.419 CST [328280] ��־:  ���ڹر�
+2026-11-23 18:13:54.420 CST [328280] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 18:13:54.757 CST [328280] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.021 s, sync=0.309 s, total=0.339 s; sync files=312, longest=0.003 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 18:13:54.772 CST [362820] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackPing (8.88s)
+=== RUN   TestLiveLoopbackReadOnlySelect
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackReadOnlySelect1094131961/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackReadOnlySelect1094131961^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackReadOnlySelect1094131961^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 18:14:02.522 CST [330220] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 18:14:02.528 CST [330220] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55732
+2026-11-23 18:14:02.531 CST [330220] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55732
+2026-11-23 18:14:02.585 CST [181176] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 18:14:01 CST
+2026-11-23 18:14:02.597 CST [330220] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-23 18:14:03.188 CST [330220] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 18:14:03.191 CST [330220] ��־:  �ж��κμ�������
+2026-11-23 18:14:03.192 CST [363436] 致命错误:  由于管理员命令中断联接
+2026-11-23 18:14:03.196 CST [330220] ��־:  ��̨�������� "logical replication launcher" (PID 363248) ���˳�, �˳����� 1
+2026-11-23 18:14:03.198 CST [363328] ��־:  ���ڹر�
+2026-11-23 18:14:03.200 CST [363328] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 18:14:03.531 CST [363328] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.028 s, sync=0.298 s, total=0.333 s; sync files=312, longest=0.003 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 18:14:03.546 CST [330220] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackReadOnlySelect (8.83s)
+=== RUN   TestLiveLoopbackWriteDenied
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackWriteDenied1458966986/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackWriteDenied1458966986^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackWriteDenied1458966986^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 18:14:11.638 CST [309524] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 18:14:11.643 CST [309524] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 56132
+2026-11-23 18:14:11.645 CST [309524] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 56132
+2026-11-23 18:14:11.703 CST [362984] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 18:14:10 CST
+2026-11-23 18:14:11.720 CST [309524] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+    loopback_live_test.go:152: 写拒绝: postgres.fetch: permission: 结果读取中断，连接异常: 只读会话拒绝写入，操作被服务器回滚
+2026-11-23 18:14:12.161 CST [359916] 错误:  不能在一个只读模式的事务中执行CREATE TABLE
+2026-11-23 18:14:12.161 CST [359916] 语句:  CREATE TABLE live_schema.probe(id int)
+2026-11-23 18:14:12.208 CST [363436] 错误:  不能在一个只读模式的事务中执行INSERT
+2026-11-23 18:14:12.208 CST [363436] 语句:  INSERT INTO live_schema.servers VALUES (9,'x','y')
+2026-11-23 18:14:12.274 CST [309524] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 18:14:12.277 CST [309524] ��־:  �ж��κμ�������
+2026-11-23 18:14:12.278 CST [363208] 致命错误:  由于管理员命令中断联接
+2026-11-23 18:14:12.283 CST [309524] ��־:  ��̨�������� "logical replication launcher" (PID 228660) ���˳�, �˳����� 1
+2026-11-23 18:14:12.285 CST [362584] ��־:  ���ڹر�
+2026-11-23 18:14:12.286 CST [362584] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 18:14:12.623 CST [362584] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.020 s, sync=0.309 s, total=0.339 s; sync files=312, longest=0.004 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 18:14:12.640 CST [309524] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackWriteDenied (9.05s)
+=== RUN   TestLiveLoopbackMetadata
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackMetadata381433498/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackMetadata381433498^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackMetadata381433498^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 18:14:20.529 CST [362812] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 18:14:20.534 CST [362812] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55432
+2026-11-23 18:14:20.535 CST [362812] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55432
+2026-11-23 18:14:20.591 CST [328280] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 18:14:19 CST
+2026-11-23 18:14:20.603 CST [362812] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-23 18:14:21.156 CST [362812] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 18:14:21.159 CST [362812] ��־:  �ж��κμ�������
+2026-11-23 18:14:21.160 CST [357696] 致命错误:  由于管理员命令中断联接
+2026-11-23 18:14:21.164 CST [362812] ��־:  ��̨�������� "logical replication launcher" (PID 363180) ���˳�, �˳����� 1
+2026-11-23 18:14:21.165 CST [363128] ��־:  ���ڹر�
+2026-11-23 18:14:21.167 CST [363128] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 18:14:21.506 CST [363128] ��־:  checkpoint complete: wrote 983 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.020 s, sync=0.312 s, total=0.340 s; sync files=313, longest=0.004 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 18:14:21.519 CST [362812] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackMetadata (8.80s)
+PASS
+ok  	opstool/internal/adapters/postgres	62.094s
