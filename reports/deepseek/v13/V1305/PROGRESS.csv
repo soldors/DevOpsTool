@@ -14,3 +14,8 @@
 "D1823","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","LOCAL|checks/D1826-D1830.md|D1828 disabled reject orig query"
 "D1824","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","INJECT|checks/D1826-D1830.md|D1829 old RunID Stop no effect"
 "D1825","PASS","d576b5bf300947e0d65094167f0f6afd528e84aa","LOCAL|checks/D1826-D1830.md|D1830 new node id after cancel"
+"D1826","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","LOCAL|checks/D1851-D1855.md|D1851 scan virtual name/help"
+"D1827","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","LOCAL|checks/D1851-D1855.md|D1852 SQL body/cred/terminal boundary"
+"D1828","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","LOCAL|checks/D1851-D1855.md|D1853 modal blocked action unavailable"
+"D1829","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","LOCAL|checks/D1851-D1855.md|D1854 default rerun standard controls"
+"D1830","PASS","29fa66b99d9c4efe77b315d7ee1b06ffcd1fac3e","SOURCE|checks/D1851-D1855.md|D1855 enable experiment release impact"
