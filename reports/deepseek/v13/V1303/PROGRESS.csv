@@ -14,3 +14,8 @@
 "D1773","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","LOCAL|checks/D1786-D1790.md|D1788 compact scroll"
 "D1774","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","LOCAL|checks/D1786-D1790.md|D1789 no overlap"
 "D1775","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","SOURCE|checks/D1786-D1790.md|D1790 fix clip"
+"D1776","PASS","84e565c8617716b89a9b03604fd5badb7e49ac38","INJECT|checks/D1791-D1795-paintprobe.log|D1791 light redraw"
+"D1777","PASS","84e565c8617716b89a9b03604fd5badb7e49ac38","INJECT|checks/D1791-D1795-paintprobe.log|D1792 dark probe"
+"D1778","PASS","84e565c8617716b89a9b03604fd5badb7e49ac38","LOCAL|checks/D1791-D1795.md|D1793 resize"
+"D1779","PASS","84e565c8617716b89a9b03604fd5badb7e49ac38","LOCAL|checks/D1791-D1795.md|D1794 min restore"
+"D1780","PASS","84e565c8617716b89a9b03604fd5badb7e49ac38","INJECT|checks/D1791-D1795-paintprobe.log|D1795 GDI reconcile"
