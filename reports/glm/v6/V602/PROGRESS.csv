@@ -8,18 +8,22 @@ G266,PASS,70a63f6,TestV602G266URLCaretModel: end-caret paint + rune backspace; m
 G267,PASS,70a63f6,TestV602G267ParamModel + ParamEditingFlow: order/dup/bare params, escape roundtrip, hits api-pkey/pval/pdel/padd, typing writes URL
 G268,PASS,70a63f6,TestV602G268HeaderDeleteAndMask: apiHeaderDeleteAt clamps edit index, dup keys kept, protected mask reused
 G269,PASS,70a63f6,TestV602G269BodyRoundtrip: multiline body verbatim in snapshot and after send
-G270,PASS,70a63f6,shots wide/narrow before-after (pending capture batch)G271,PASS,(ckpt3),TestV602G271EmptyPaths: no-collection -> addAPICollection auto-creates first request + enters URL edit; empty-draft save; refuse without collection
-G272,PASS,(ckpt3),TestV602G272SaveVisibility: save hit gated by activeRequestSpec/unavailable/width
-G273,PASS,(ckpt3),TestD62SaveReopenProtectedRequestNoPlaintext + apicfg Reload suites ok (workspace reopen, protected no-plaintext)
-G274,PASS,(ckpt3),TestV602G274SameNameAndMultiEnv: same-name drafts isolated, env switch keeps {{var}} draft
-G275,PASS,(ckpt3),persistence evidence: D62 suites + internal/core/apicfg ok; failure feedback = toasts (save guards)
-G276,PASS,(ckpt3),TestV602G276VarHintsInParams: {{var}} shown raw in param rows, resolved preview + missing list (G88 badge path)
-G277,PASS,(ckpt3),TestV602G277EnvSwitchKeepsSnapshot: env switch during pending keeps snapshot
-G278,PASS,(ckpt3),TestV602G278AuthModalFocusRestore + D57/D58 suites: cancel/commit restore url focus
-G279,PASS,(ckpt3),D60 loopback suites (bearer/no-cred/basic/cancel/isolation) + D31/D32 (statuses/truncation/timeout/stale/audit-once) ok
-G280,PASS,(ckpt3),D62 protected-request compat (save-reopen no plaintext, cancel) ok
-G281,PASS,(ckpt3),integrated stacked request bar (url separate row) + TestV602G238-equivalent reachability in N02 suites; wide/narrow shots
-G282,PASS,(ckpt3),response headers/long body: N04/N08 suites (truncation note, masking) still green in full run
-G283,PASS,(ckpt3),TestV602G283TypingRouting: focus+editField typing/backspace via applyTextToFocus; note: typing requires editField set (click-first semantic)
-G284,PASS,(ckpt3),TestV602G284ThemeDPIDraftRetention: theme/DPI switch preserves draft/selection
-G285,PASS,(ckpt3),checks/G285-wiring.md
+G270,PASS,70a63f6,shots wide/narrow before-after (pending capture batch)G271,PASS,07021fc,TestV602G271EmptyPaths: no-collection -> addAPICollection auto-creates first request + enters URL edit; empty-draft save; refuse without collection
+G272,PASS,07021fc,TestV602G272SaveVisibility: save hit gated by activeRequestSpec/unavailable/width
+G273,PASS,07021fc,TestD62SaveReopenProtectedRequestNoPlaintext + apicfg Reload suites ok (workspace reopen, protected no-plaintext)
+G274,PASS,07021fc,TestV602G274SameNameAndMultiEnv: same-name drafts isolated, env switch keeps {{var}} draft
+G275,PASS,07021fc,persistence evidence: D62 suites + internal/core/apicfg ok; failure feedback = toasts (save guards)
+G276,PASS,07021fc,TestV602G276VarHintsInParams: {{var}} shown raw in param rows, resolved preview + missing list (G88 badge path)
+G277,PASS,07021fc,TestV602G277EnvSwitchKeepsSnapshot: env switch during pending keeps snapshot
+G278,PASS,07021fc,TestV602G278AuthModalFocusRestore + D57/D58 suites: cancel/commit restore url focus
+G279,PASS,07021fc,D60 loopback suites (bearer/no-cred/basic/cancel/isolation) + D31/D32 (statuses/truncation/timeout/stale/audit-once) ok
+G280,PASS,07021fc,D62 protected-request compat (save-reopen no plaintext, cancel) ok
+G281,PASS,07021fc,integrated stacked request bar (url separate row) + TestV602G238-equivalent reachability in N02 suites; wide/narrow shots
+G282,PASS,07021fc,response headers/long body: N04/N08 suites (truncation note, masking) still green in full run
+G283,PASS,07021fc,TestV602G283TypingRouting: focus+editField typing/backspace via applyTextToFocus; note: typing requires editField set (click-first semantic)
+G284,PASS,07021fc,TestV602G284ThemeDPIDraftRetention: theme/DPI switch preserves draft/selection
+G285,PASS,07021fc,checks/G285-wiring.mdG286,PASS,07021fc,go build/vet 0; go test ./... 16 ok; smoke/paintprobe/keyboardprobe PASS; x64 OK
+G287,PASS,07021fc,shots api-{wide,narrow,dark}-before.png; open-detail E2E pending wiring (headless-paint covered)
+G288,PASS,07021fc,D60/D31/D32/D62 loopback+persistence suites green after edits (G273/G279/G280)
+G289,PASS,07021fc,checks/G285-wiring.md + pending list: real -live store roundtrip on authorized env; mouse caret
+G290,PASS,(final),FINAL.md + CSV complete; v6-V602-end tag
