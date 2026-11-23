@@ -275,8 +275,10 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	if readOnly {
 		badge := box(chip.Right-badgeW, chip.Top+px(2), badgeW-px(4), chip.Bottom-chip.Top-px(4))
 		drawMiniBadge(dc, p, c, badge, "只读", c.Success)
+		d.uiaSQL.readOnly = badge
 	}
 
+	d.uiaSQL.run = runR
 	runLabel := "执行"
 	if st == statusRunning || st == statusConnecting {
 		runLabel = "运行中"
@@ -404,6 +406,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	}
 	stopW := textWidth(dc, p.table, stopLabel) + px(40)
 	stopR := box(x, btnY, stopW, btnH)
+	d.uiaSQL.stop = stopR
 	drawSecondaryButton(dc, p, c, stopR, stopLabel, stopEnabled, d.hoverIn(stopR))
 	drawStopGlyph(dc, p, box(stopR.Left+px(10), stopR.Top+(btnH-px(12))/2, px(12), px(12)), cond(!stopEnabled, c.DisabledText, c.Danger))
 	if stopEnabled {

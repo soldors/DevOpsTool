@@ -28,29 +28,29 @@ func TestV1007HandleGetObject(t *testing.T) {
 
 func TestV1007NativeProviderABI(t *testing.T) {
 	root := newUIARoot(1)
-	defer uiaRelease(root)
-	this := uintptr(unsafe.Pointer(root))
-	var result *uiaWindowProvider
-	h, _, _ := syscall.SyscallN(root.vtable[0], this, uintptr(unsafe.Pointer(&uiaRawElementProviderIID)), uintptr(unsafe.Pointer(&result)))
-	if uint32(h) != uiaSOK || result != root {
+	defer uiaRelease(&root.simple)
+	this := uintptr(unsafe.Pointer(&root.simple))
+	var result *uiaInterface
+	h, _, _ := syscall.SyscallN(uiaSimpleTable[0], this, uintptr(unsafe.Pointer(&uiaRawElementProviderIID)), uintptr(unsafe.Pointer(&result)))
+	if uint32(h) != uiaSOK || result != &root.simple {
 		t.Fatalf("QueryInterface returned %#x, %p", h, result)
 	}
-	h, _, _ = syscall.SyscallN(root.vtable[2], this)
+	h, _, _ = syscall.SyscallN(uiaSimpleTable[2], this)
 	if h != 1 {
 		t.Fatalf("Release returned %d, want 1", h)
 	}
 	unsupported := windows.GUID{Data1: 1}
-	h, _, _ = syscall.SyscallN(root.vtable[0], this, uintptr(unsafe.Pointer(&unsupported)), uintptr(unsafe.Pointer(&result)))
+	h, _, _ = syscall.SyscallN(uiaSimpleTable[0], this, uintptr(unsafe.Pointer(&unsupported)), uintptr(unsafe.Pointer(&result)))
 	if uint32(h) != uiaENoInterface || result != nil {
 		t.Fatalf("unsupported QueryInterface returned %#x, %p", h, result)
 	}
 	var v uiaVariant
-	h, _, _ = syscall.SyscallN(root.vtable[5], this, uiaControlType, uintptr(unsafe.Pointer(&v)))
+	h, _, _ = syscall.SyscallN(uiaSimpleTable[5], this, uiaControlType, uintptr(unsafe.Pointer(&v)))
 	if uint32(h) != uiaSOK || v.kind != variantI4 || v.value[0] != uiaWindowControl {
 		t.Fatalf("ControlType returned %#x, %+v", h, v)
 	}
-	root.hwnd.Store(0) // A client may still own a reference after teardown.
-	h, _, _ = syscall.SyscallN(root.vtable[5], this, uiaControlType, uintptr(unsafe.Pointer(&v)))
+	root.window.hwnd.Store(0) // A client may still own a reference after teardown.
+	h, _, _ = syscall.SyscallN(uiaSimpleTable[5], this, uiaControlType, uintptr(unsafe.Pointer(&v)))
 	if uint32(h) != uiaEElementUnavailable || v != (uiaVariant{}) {
 		t.Fatalf("detached provider returned %#x, %+v", h, v)
 	}

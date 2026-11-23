@@ -1,6 +1,6 @@
 # OpsTool Agent 开发指南
 
-OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。当前集成版支持 PostgreSQL 只读查询、受保护 API、SSH/SFTP 以及本地审计。v10 联审复核 SQL 和非 SQL 回归，并接通可选的实验 UIA 窗口根节点。 [v10 联合评审](tasks/long-run-v10/integration-review.md)
+OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scintilla。当前集成版支持 PostgreSQL 只读查询、受保护 API、SSH/SFTP 以及本地审计。v11 联审接通可选的 UIA 子树及导航、SQL 运行和停止动作。 [v11 联合评审](tasks/long-run-v11/integration-review.md)
 
 ## 先读哪些文件
 

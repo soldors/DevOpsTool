@@ -223,6 +223,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		return
 	}
 	d.hits.reset()
+	d.uiaSQL = uiaSQLRegions{}
 	c := d.painter.col()
 	// 单次 DPI 换算后的布局。
 	l := d.computeLayout(rect)

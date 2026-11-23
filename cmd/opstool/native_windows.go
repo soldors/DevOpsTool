@@ -63,6 +63,7 @@ type nativeWindow struct {
 	popupKind          string
 	uiaExperimental    bool
 	uiaRoot            *uiaWindowProvider
+	uiaSQL             uiaSQLRegions
 	popupFocus         int
 	conn               *connDialogState
 	startSize          string
@@ -647,9 +648,13 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wapi.WM_PAINT:
 		d.paintWindow(hwnd, false)
+		d.refreshUIA()
 		return 0
+	case wapi.WM_MOVE, wapi.WM_SETFOCUS:
+		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
 		d.cancelInputComposition()
+		d.refreshUIA()
 	case wmImeSetContext, wmImeStartComposition, wmImeComposition, wmImeEndComposition, wmImeChar:
 		// D52：IME 组合态处理。未消费时交系统默认。
 		if d.handleIME(message, wParam, lParam) {
@@ -669,6 +674,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.maximized = wParam == wapi.SIZE_MAXIMIZED
 			d.relayout()
 		}
+		d.refreshUIA()
 	case wmDpiChanged:
 		d.onDpiChanged(lParam)
 		return 0

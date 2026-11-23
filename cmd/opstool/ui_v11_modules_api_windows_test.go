@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -21,13 +20,13 @@ func v11API() *nativeWindow {
 
 // v11EchoServer 创建回显服务器记录方法/路径/查询/头/正文（G1214）。
 type v11Echo struct {
-	srv     *httptest.Server
-	method  atomic.Value
-	path    atomic.Value
-	query   atomic.Value
-	body    atomic.Value
-	header  atomic.Value
-	hits    atomic.Int64
+	srv    *httptest.Server
+	method atomic.Value
+	path   atomic.Value
+	query  atomic.Value
+	body   atomic.Value
+	header atomic.Value
+	hits   atomic.Int64
 }
 
 func newV11Echo() *v11Echo {
@@ -49,42 +48,23 @@ func newV11Echo() *v11Echo {
 // TestV1102G1214EchoFixture：回环夹具方法/路径/查询/头/正文回显。
 func TestV1102G1214EchoFixture(t *testing.T) {
 	e := newV11Echo()
-	defer e.srv.Close()
-	d := v11API()
+	t.Cleanup(e.srv.Close)
+	d, bridge, _ := newLiveSendWindow(t)
 	a := &d.app.api
 	a.method = "PUT"
 	a.url = e.srv.URL + "/api/v2/items?filter=active&sort=desc"
 	a.body = `{"name":"test","count":3}`
 	a.headers = []apiHeader{{key: "X-Tag", value: "v11-echo"}}
-	d.mock = newMockService()
-	// mock 发送走不同路径，此处直接调用 http 验证回环。
-	_ = d
-	// 用 http 客户端验证回显。
-	client := &http.Client{Timeout: 5 * time.Second}
-	req, _ := http.NewRequest("PUT", e.srv.URL+"/api/v2/items?filter=active&sort=desc", strings.NewReader(`{"name":"test","count":3}`))
-	req.Header.Set("X-Tag", "v11-echo")
-	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
+	d.sendAPI()
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != http.StatusOK {
+		t.Fatalf("应用未收到回环响应: %+v", a.response)
 	}
-	resp.Body.Close()
-	if e.method.Load() != "PUT" {
-		t.Fatalf("方法 %v", e.method.Load())
-	}
-	if e.path.Load() != "/api/v2/items" {
-		t.Fatalf("路径 %v", e.path.Load())
-	}
-	if !strings.Contains(e.query.Load().(string), "filter=active") {
-		t.Fatalf("查询 %v", e.query.Load())
-	}
-	if !strings.Contains(e.body.Load().(string), `"count":3`) {
-		t.Fatalf("正文 %v", e.body.Load())
-	}
-	if e.header.Load() != "v11-echo" {
-		t.Fatalf("头 %v", e.header.Load())
-	}
-	if e.hits.Load() != 1 {
-		t.Fatalf("请求数 %d", e.hits.Load())
+	if e.method.Load() != "PUT" || e.path.Load() != "/api/v2/items" ||
+		e.query.Load() != "filter=active&sort=desc" || e.body.Load() != a.body ||
+		e.header.Load() != "v11-echo" || e.hits.Load() != 1 {
+		t.Fatal("服务端请求与应用发送快照不一致")
 	}
 }
 
@@ -105,28 +85,26 @@ func TestV1102G1216UnicodeClickEdit(t *testing.T) {
 func TestV1102G1219TabFocusMutex(t *testing.T) {
 	d := v11API()
 	a := &d.app.api
+	a.url = "https://local.invalid/?first=one"
 	a.editField = "url"
 	a.urlCaret = 5
-	// 切到参数编辑：URL 编辑位清空。
-	a.editField = "pkey"
-	a.editHeader = 0
-	if a.editField == "url" {
-		t.Fatal("编辑位未互斥")
+	d.dispatch(act("api-pkey", "", 0))
+	if a.editField != "pkey" || a.editHeader != 0 {
+		t.Fatalf("参数编辑焦点 %q/%d", a.editField, a.editHeader)
 	}
 }
 
 // TestV1102G1221DupQueryOrder：重复 query 键按顺序发出。
 func TestV1102G1221DupQueryOrder(t *testing.T) {
 	e := newV11Echo()
-	defer e.srv.Close()
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get(e.srv.URL + "/check?tag=first&tag=second&tag=third")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	q := e.query.Load().(string)
-	if !strings.Contains(q, "tag=first") || !strings.Contains(q, "tag=second") || !strings.Contains(q, "tag=third") {
+	t.Cleanup(e.srv.Close)
+	d, bridge, _ := newLiveSendWindow(t)
+	d.app.api.url = e.srv.URL + "/check?tag=first&tag=second&tag=third"
+	d.app.api.method = "GET"
+	d.sendAPI()
+	bridge.wg.Wait()
+	d.drainPending()
+	if q := e.query.Load(); q != "tag=first&tag=second&tag=third" {
 		t.Fatalf("重复键顺序 %q", q)
 	}
 }
@@ -158,19 +136,16 @@ func TestV1102G1222SameNameDraftRetention(t *testing.T) {
 // TestV1102G1224JSONBodyRoundtrip：JSON 正文照实发送。
 func TestV1102G1224JSONBodyRoundtrip(t *testing.T) {
 	e := newV11Echo()
-	defer e.srv.Close()
-	body := `{"items":[{"sku":"中文-A","qty":3}],"total":3}`
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Post(e.srv.URL+"/batch", "application/json", strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if !strings.Contains(e.body.Load().(string), `"sku":"中文-A"`) {
-		t.Fatalf("中文正文 %q", e.body.Load())
-	}
-	if !strings.Contains(e.body.Load().(string), `"total":3`) {
-		t.Fatal("数字正文缺失")
+	t.Cleanup(e.srv.Close)
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	a.url, a.method = e.srv.URL+"/batch", "POST"
+	a.body = `{"items":[{"sku":"中文-A","qty":3}],"total":3}`
+	d.sendAPI()
+	bridge.wg.Wait()
+	d.drainPending()
+	if body := e.body.Load(); body != a.body {
+		t.Fatalf("JSON 正文改写: %q", body)
 	}
 }
 
@@ -178,96 +153,99 @@ func TestV1102G1224JSONBodyRoundtrip(t *testing.T) {
 func TestV1102G1236SingleRequestPerClick(t *testing.T) {
 	d := v11API()
 	a := &d.app.api
-	a.url = "https://api.example.com/slow"
-	d.mock = newMockService()
+	a.url = "https://api.example.com/health"
+	events := v11DemoEvents(d)
 	d.sendAPI()
-	if !a.pending {
+	if !a.pending || a.reqID == 0 {
 		t.Fatal("未进入 pending")
 	}
-	// 连续第二次点击：pending 守卫阻断。
+	id := a.reqID
 	d.sendAPI()
-	if a.pending != true {
-		t.Fatal("重复点击不应发第二个请求")
+	if a.reqID != id {
+		t.Fatal("重复点击发起第二次请求")
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for a.pending && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if a.pending {
-		t.Fatal("请求未完成")
-	}
+	waitV11API(t, d, events)
 }
 
 // TestV1102G1237SnapshotFrozen：发送前冻结 URL/头，切标签不改。
 func TestV1102G1237SnapshotFrozen(t *testing.T) {
-	d := v11API()
+	e := newV11Echo()
+	t.Cleanup(e.srv.Close)
+	d, bridge, _ := newLiveSendWindow(t)
 	a := &d.app.api
-	a.url = "https://api.example.com/frozen"
-	a.headers = []apiHeader{{key: "X-Frozen", value: "yes"}}
-	d.mock = newMockService()
+	a.url, a.method = e.srv.URL+"/frozen", "GET"
+	a.headers = []apiHeader{{key: "X-Tag", value: "original"}}
 	d.sendAPI()
-	// 切标签不改已发送快照。
-	a.url = "/changed"
-	a.headers[0].value = "no"
-	deadline := time.Now().Add(2 * time.Second)
-	for a.pending && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if a.response == nil || a.response.code != 200 {
-		t.Fatalf("快照发送 %+v", a.response)
+	a.url, a.headers[0].value = "/changed", "changed"
+	bridge.wg.Wait()
+	d.drainPending()
+	if e.path.Load() != "/frozen" || e.header.Load() != "original" {
+		t.Fatal("实际请求使用了已修改的草稿")
 	}
 }
 
 // TestV1102G1238OutOfOrderResponses：sendID/viewID 双守卫（直调 onAPIEvent）。
 func TestV1102G1238OutOfOrderResponses(t *testing.T) {
-	a := &apiState{url: "/first"}
-	a.activeSendID = 1
-	a.sendViewID = 1
-	a.viewID = 1
-	// 场景 1：sendID 不匹配 → 不应用。
-	d := &nativeWindow{app: &appState{api: *a}}
-	d.onAPIEvent(apiEvent{reqID: 99, kind: apiEvtDone, resp: &apiResponse{reqID: 99, code: 200}}, 1)
-	// a.response 不变（初始为 nil）。
-	// 场景 2：sendID 匹配但 viewID 不匹配 → 不应用。
-	a2 := &apiState{activeSendID: 2, sendViewID: 1, viewID: 2, url: "/second"}
-	d2 := &nativeWindow{app: &appState{api: *a2}}
-	d2.onAPIEvent(apiEvent{reqID: 2, kind: apiEvtDone, resp: &apiResponse{reqID: 2, code: 200}}, 2)
-	// 场景 3：sendID+viewID 均匹配 → 应用。
-	a3 := &apiState{activeSendID: 3, sendViewID: 3, viewID: 3}
-	d3 := &nativeWindow{app: &appState{api: *a3}}
-	d3.onAPIEvent(apiEvent{reqID: 3, kind: apiEvtDone, resp: &apiResponse{reqID: 3, code: 201, status: "201 Created"}}, 3)
-}
-
-// TestV1102G1239CancelTimeoutTruncation：取消、超时、截断和下一次成功。
-func TestV1102G1239CancelTimeoutTruncation(t *testing.T) {
 	d := v11API()
 	a := &d.app.api
-	d.mock = newMockService()
-	// 超时。
+	a.activeSendID, a.sendViewID, a.viewID, a.pending = 2, 1, 2, true
+	a.response = nil
+	d.onAPIEvent(apiEvent{reqID: 1, kind: apiEvtDone, resp: &apiResponse{code: 200}}, 1)
+	if !a.pending || a.response != nil {
+		t.Fatal("过期发送修改了当前请求")
+	}
+	d.onAPIEvent(apiEvent{reqID: 2, kind: apiEvtDone, resp: &apiResponse{code: 200}}, 2)
+	if a.pending || a.response != nil {
+		t.Fatal("旧视图响应覆盖了当前视图")
+	}
+	a.activeSendID, a.sendViewID = 3, 2
+	d.onAPIEvent(apiEvent{reqID: 3, kind: apiEvtDone, resp: &apiResponse{code: 201}}, 3)
+	if a.response == nil || a.response.code != 201 {
+		t.Fatal("匹配请求的终态未应用")
+	}
+}
+
+// TestV1102G1239CancelTimeoutRetry：超时、取消和重试。
+func TestV1102G1239CancelTimeoutRetry(t *testing.T) {
+	d := v11API()
+	a := &d.app.api
+	events := v11DemoEvents(d)
 	a.url = "https://api.example.com/timeout"
 	d.sendAPI()
-	wait := time.Now().Add(4 * time.Second)
-	for a.pending && time.Now().Before(wait) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitV11API(t, d, events)
 	if a.response == nil || a.response.err == "" {
 		t.Fatal("超时未产生错误")
 	}
-	// 取消。
 	a.url = "https://api.example.com/health"
 	d.sendAPI()
 	d.cancelAPI()
 	if a.pending {
 		t.Fatal("取消失败")
 	}
-	// 下一次成功。
-	a.url = "https://api.example.com/health"
 	d.sendAPI()
-	wait = time.Now().Add(2 * time.Second)
-	for a.pending && time.Now().Before(wait) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitV11API(t, d, events)
 	if a.response == nil || a.response.code != 200 {
-		t.Fatalf("取消后重发失败 %+v", a.response)
+		t.Fatal("取消后重发失败")
+	}
+}
+
+func v11DemoEvents(d *nativeWindow) <-chan func() {
+	events := make(chan func(), 8)
+	d.mock = newMockService()
+	d.mock.emitToUI = func(fn func()) { events <- fn }
+	return events
+}
+
+func waitV11API(t *testing.T, d *nativeWindow, events <-chan func()) {
+	t.Helper()
+	timeout := time.NewTimer(4 * time.Second)
+	defer timeout.Stop()
+	for d.app.api.pending {
+		select {
+		case fn := <-events:
+			fn()
+		case <-timeout.C:
+			t.Fatal("等待 API 终态超时")
+		}
 	}
 }

@@ -72,4 +72,3 @@ func TestV1101RoleToControlType(t *testing.T) {
 		t.Fatal("button mapping")
 	}
 }
-
