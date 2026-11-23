@@ -1,0 +1,3 @@
+V901 group8 (D756-D757 directed test + maintain rationale):
+- go test -run 'TestV901|TestV805|TestV807|TestD52|TestD56' => PASS.
+- Maintain rationale: v8 归属 + 本包 pure helpers; no production behavior change (avoid regressions), evidence at callback/injection layer; real IME deferred.
