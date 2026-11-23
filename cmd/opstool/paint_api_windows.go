@@ -369,12 +369,13 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		p.textLeft(dc, box(bodyR.Left+px(8), bodyR.Top, (bodyR.Right-bodyR.Left)/2, headerH), p.tableHead, c.Muted, "键")
 		p.textLeft(dc, box(bodyR.Left+(bodyR.Right-bodyR.Left)/2, bodyR.Top, (bodyR.Right-bodyR.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
 		yy := bodyR.Top + headerH
-		params := parseQueryParams(api.url)
+		params := apiParseParams(api.url)
+		first, last := d.apiEditWindow(bodyR, len(params), 0)
 		if len(params) == 0 {
 			p.textLeft(dc, box(bodyR.Left+px(8), yy, bodyR.Right-bodyR.Left-px(16), px(20)), p.table, c.Muted, "（无查询参数）")
 		}
-		// V602/G267 · 参数可编辑：键/值命中 + 行删除 + 新增（本线动作，dispatch 接线见报告）。
-		for pi, kv := range params {
+		for pi := first; pi < last; pi++ {
+			kv := params[pi]
 			rowR := box(bodyR.Left, yy, bodyR.Right-bodyR.Left-px(64), px(30))
 			keyW := (rowR.Right - rowR.Left) / 2
 			// 长值省略：由 textLeft 按 GDI 裁剪；键列用 code 字体、值列 Muted。
@@ -382,25 +383,20 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			vR := inset(box(rowR.Left+keyW, yy, rowR.Right-rowR.Left-keyW-px(8), px(30)), px(8), 0)
 			kb := api.editField == "pkey" && api.editHeader == pi
 			vb := api.editField == "pval" && api.editHeader == pi
-			p.textLeft(dc, kR, p.code, condU32(kb, c.Accent, c.Text), kv[0])
-			p.textLeft(dc, vR, p.code, condU32(vb, c.Accent, c.Muted), kv[1])
+			p.textLeft(dc, kR, p.code, condU32(kb, c.Accent, c.Text), kv.key)
+			p.textLeft(dc, vR, p.code, condU32(vb, c.Accent, c.Muted), kv.value)
 			if kb || vb {
 				p.roundFrame(dc, box(kR.Left-px(6), yy+px(3), rowR.Right-rowR.Left-px(12), px(24)), px(4), c.Accent, 1)
 			}
-			d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv[0])
-			d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv[0])
+			d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv.key)
+			d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv.key)
 			delR := box(bodyR.Right-px(58), yy+px(3), px(26), px(24))
 			drawSecondaryButton(dc, p, c, delR, "删", true, d.hoverIn(delR))
-			d.hits.addFocus(delR, act("api-pdel", "", pi), "删除参数 "+kv[0])
+			d.hits.addFocus(delR, act("api-pdel", "", pi), "删除参数 "+kv.key)
 			p.hLine(dc, rowR.Left, yy+px(30)-1, rowR.Right-rowR.Left, c.Border)
 			yy += px(30)
 		}
-		if yy+px(28) < bodyR.Bottom {
-			addPR := box(bodyR.Left, yy+px(4), px(110), px(26))
-			drawSecondaryButton(dc, p, c, addPR, "+ 添加参数", true, d.hoverIn(addPR))
-			d.hits.addFocus(addPR, act("api-padd", "", 0), "新增查询参数")
-			yy += px(32)
-		}
+		d.paintAPIEditFooter(dc, bodyR, first, last, len(params), false)
 	case 1:
 		// 请求头：可编辑键值对
 		d.paintAPIHeaders(dc, bodyR)
@@ -425,9 +421,12 @@ func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
 	p.textLeft(dc, box(r.Left+px(8), r.Top, (r.Right-r.Left)/2, headerH), p.tableHead, c.Muted, "键")
 	p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
 	y := r.Top + headerH
-	for i, h := range api.headers {
-		keyR := box(r.Left, y, (r.Right-r.Left)/2, px(30))
-		valR := box(r.Left+(r.Right-r.Left)/2, y, (r.Right-r.Left)/2-px(8), px(30))
+	first, last := d.apiEditWindow(r, len(api.headers), 1)
+	for i := first; i < last; i++ {
+		h := api.headers[i]
+		width := r.Right - r.Left - px(36)
+		keyR := box(r.Left, y, width/2, px(30))
+		valR := box(keyR.Right, y, width-width/2, px(30))
 		for _, cell := range []struct {
 			rect  wapi.RECT
 			field string
@@ -450,12 +449,55 @@ func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
 		}
 		d.hits.addFocus(keyR, act("api-hkey", "", i), "请求头键")
 		d.hits.addFocus(valR, act("api-hval", "", i), "请求头值")
+		delR := box(valR.Right+px(4), y+px(3), px(26), px(24))
+		drawSecondaryButton(dc, p, c, delR, "删", true, d.hoverIn(delR))
+		d.hits.addFocus(delR, act("api-hdel", "", i), "删除请求头")
 		y += px(30)
 	}
-	// 添加行
-	addR := box(r.Left, y+px(2), px(100), px(26))
-	drawSecondaryButton(dc, p, c, addR, "+ 添加", true, d.hoverIn(addR))
-	d.hits.addFocus(addR, act("api-hadd", "", 0), "添加请求头")
+	d.paintAPIEditFooter(dc, r, first, last, len(api.headers), true)
+}
+
+func (d *nativeWindow) apiEditWindow(r wapi.RECT, count, tab int) (int, int) {
+	space := r.Bottom - r.Top - d.px(60)
+	capacity := max(1, int(space/d.px(30)))
+	first := min(max(0, count-capacity), max(0, d.app.api.requestRowFirst[tab]))
+	d.app.api.requestRowFirst[tab] = first
+	return first, min(count, first+capacity)
+}
+
+func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, count int, headers bool) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	if r.Bottom-r.Top < px(60) {
+		return
+	}
+	label, kind, group := "+ 参数", "api-padd", "params"
+	if headers {
+		label, kind, group = "+ 请求头", "api-hadd", "headers"
+	}
+	y := min(r.Bottom-px(28), r.Top+px(30)+int32(max(1, last-first))*px(30))
+	width := min(px(82), (r.Right-r.Left)/2)
+	add := box(r.Left, y, width, px(26))
+	drawSecondaryButton(dc, p, c, add, label, true, d.hoverIn(add))
+	d.hits.addFocus(add, act(kind, "", 0), label)
+	pageSize := max(1, last-first)
+	for _, button := range []struct {
+		label   string
+		dir     int
+		enabled bool
+	}{{"上一组", -1, first > 0}, {"下一组", 1, last < count}} {
+		if !button.enabled {
+			continue
+		}
+		x := r.Right - px(50)
+		if button.dir < 0 {
+			x -= px(52)
+		}
+		btn := box(max(add.Right, x), y, min(px(48), r.Right-max(add.Right, x)), px(26))
+		if btn.Right > btn.Left {
+			drawSecondaryButton(dc, p, c, btn, button.label, true, d.hoverIn(btn))
+			d.hits.addFocus(btn, action{kind: "api-edit-page", b: group, n: button.dir * pageSize}, button.label)
+		}
+	}
 }
 
 // paintAPIResponse 绘制右侧响应区。
@@ -612,28 +654,6 @@ func truncateStr(s string, max int) string {
 		return s
 	}
 	return string(r[:max]) + "…"
-}
-
-// parseQueryParams 从 URL 提取查询参数（简单解析）。
-func parseQueryParams(url string) [][2]string {
-	out := [][2]string{}
-	i := strings.IndexByte(url, '?')
-	if i < 0 {
-		return out
-	}
-	q := url[i+1:]
-	for _, part := range strings.Split(q, "&") {
-		if part == "" {
-			continue
-		}
-		kv := strings.SplitN(part, "=", 2)
-		if len(kv) == 2 {
-			out = append(out, [2]string{kv[0], kv[1]})
-		} else {
-			out = append(out, [2]string{kv[0], ""})
-		}
-	}
-	return out
 }
 
 // drawCodeBlockScroll 绘制可滚动代码块（按行偏移）。

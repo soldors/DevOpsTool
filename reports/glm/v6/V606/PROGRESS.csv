@@ -13,7 +13,7 @@ G331,PASS,8936d7f,TestV606G331FilterEmptyReset
 G332,PASS,8936d7f,toolbar priority unchanged (N02 rects)
 G333,PASS,8936d7f,long fields clipped in detail rows
 G334,PASS,8936d7f,TestV606G334IndexOffset
-G335,PASS,8936d7f,shots trace/audit light+dark, audit compact
+G335,PASS,8936d7f,"shots trace/audit light+dark, audit compact"
 G336,PASS,8936d7f,TestV606G336PagerReachability
 G337,PASS,8936d7f,pager buttons focusable
 G338,PASS,8936d7f,TestV606G338AppendPolicy

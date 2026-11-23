@@ -77,11 +77,8 @@ func TestV601ConnPickerRendersRows(t *testing.T) {
 	}
 	defer releaseDC.Call(0, dc)
 
-	// 设定布局（工具栏区）以便 pickerRect 有位置。
-	d.layout = layout{
-		toolbar: wapi.RECT{Left: 268, Top: 106, Right: d.px(1440), Bottom: d.px(106) + d.px(32)},
-	}
 	d.connPicker.open = true
+	d.layout = d.computeLayout(wapi.RECT{Right: 1440, Bottom: 900})
 	d.hits.reset()
 	d.paintConnPicker(dc)
 

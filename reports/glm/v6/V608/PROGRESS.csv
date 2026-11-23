@@ -4,14 +4,14 @@ G352,PASS,ef5c3a4,Demo three asset kinds (SQL/API/SSH) fixed in tests; isolated 
 G353,PASS,ef5c3a4,TestV608G353EmptyAndBeyondFold: empty category keeps new entry; beyond-fold via integrated asset-page paging
 G354,PASS,ef5c3a4,TestV608G357CompactAndSelection + night suites: filter keeps selection/detail/focus
 G355,PASS,ef5c3a4,checkpoint commit (see SHA)
-G356,PASS,ef5c3a4,TestV608G356SameNameAndLong: #N dedupe labels, long-name clip, env badges
-G357,PASS,ef5c3a4,TestV608G357: compact columns, selection after close detail
+G356,PASS,ef5c3a4,"TestV608G356SameNameAndLong: #N dedupe labels, long-name clip, env badges"
+G357,PASS,ef5c3a4,"TestV608G357: compact columns, selection after close detail"
 G358,PASS,ef5c3a4,TestV608G358OpenEditCurrentAsset: open/detail use selection id; SQL openSessionFor = post-merge E2E
 G359,PASS,ef5c3a4,connDialogSummary/ProdHint: readonly + prod wording unified with asset badges
 G360,PASS,ef5c3a4,shots assets light/dark/compact/dpi120
-G361,PASS,ef5c3a4,TestV608G371FieldOrderMatchesVisible + G363: field order, typing/backspace guard, reopen via state machine
+G361,PASS,ef5c3a4,"TestV608G371FieldOrderMatchesVisible + G363: field order, typing/backspace guard, reopen via state machine"
 G362,PASS,ef5c3a4,TestV608G362ConnDialogValidate + FIX connDialogValidate (name/host/port/db/cred/TLS unified feedback)
-G363,PASS,ef5c3a4,TestV608G363MaskAndPasswordFocus: bullets, no read-back of display, cred:// format
+G363,PASS,ef5c3a4,"TestV608G363MaskAndPasswordFocus: bullets, no read-back of display, cred:// format"
 G364,PASS,ef5c3a4,TestV608G364TestStateAttribution: saving/tested flags block re-entry; cancelLiveConnTest on edit
 G365,PASS,ef5c3a4,failing fixtures: connDialogValidate table + assets.Validate messages quoted as evidence
 G366,PASS,ef5c3a4,internal/core/assets+credentials+apicfg suites ok; saved-connection format unchanged
@@ -27,5 +27,5 @@ G375,PASS,ef5c3a4,shots 4
 G376,PASS,ef5c3a4,go test ./... 16 ok; paintprobe/keyboardprobe/smoke PASS
 G377,PASS,ef5c3a4,TestV608G377AssetOpenBindsSession: module switch + selection binding; SQL pane E2E post-merge
 G378,PASS,ef5c3a4,assets.Validate untouched; stored format untouched (internal suites green)
-G379,PASS,ef5c3a4,pending: CN IME in popup fields, real DPI, real connection — see FINAL
+G379,PASS,ef5c3a4,"pending: CN IME in popup fields, real DPI, real connection — see FINAL"
 G380,PASS,d33be9f,FINAL.md; v6-V608-end tag

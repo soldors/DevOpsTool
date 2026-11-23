@@ -1,26 +1,22 @@
 package main
 
-// ui_v6_sql_connpicker_windows.go · V601 SQL 连接选择下拉（本线原型）。
-//
-// 现状：执行目标由工具栏 `conn` 选择器循环切换（cycleConnection，Codex 接线）。
-// 本线新增可浏览的连接下拉，展示每个 SQL 连接的环境、数据库和只读状态，支持长名省略，
-// 选中后绑定执行目标并重置当前标签结果（复用现有会话状态语义）。
-//
-// 输入/动作路由由 Codex 接线（见 V601/INTEGRATION.md）：
-//   - 打开：act("conn-open")  → d.connPickerOpen()
-//   - 选择：act("conn-pick", idx) → d.connPickerChoose(idx)
-//   - 关闭：act("conn-close") → d.connPickerClose()
-// 绘制与选择在本线可独立测试（不依赖 dispatch）。
-
 import "github.com/twgh/xcgui/wapi"
 
 type connPickerState struct {
-	open bool
-	// scroll 预留下拉滚动偏移（连接较多时）。
-	scroll int32
+	open   bool
+	offset int
 }
 
-// sqlConnOptions 返回可选的 SQL 连接（kind==SQL），按现有资产顺序。
+func (d *nativeWindow) sqlConnCount() int {
+	n := 0
+	for _, a := range d.app.assets {
+		if a.kind == moduleSQL {
+			n++
+		}
+	}
+	return n
+}
+
 func (d *nativeWindow) sqlConnOptions() []*asset {
 	var out []*asset
 	for i := range d.app.assets {
@@ -31,76 +27,94 @@ func (d *nativeWindow) sqlConnOptions() []*asset {
 	return out
 }
 
-// connPickerOpen 打开下拉。
-func (d *nativeWindow) connPickerOpen() { d.connPicker.open = true; d.invalidate() }
-
-// connPickerClose 关闭下拉。
-func (d *nativeWindow) connPickerClose() { d.connPicker.open = false; d.invalidate() }
-
-// connPickerToggle 切换下拉。
-func (d *nativeWindow) connPickerToggle() {
-	d.connPicker.open = !d.connPicker.open
-	d.invalidate()
+func (d *nativeWindow) connPickerOpen() {
+	s := d.app.currentSession()
+	if s == nil || sqlConnectionFrozen(s.status) || d.sqlConnCount() == 0 {
+		return
+	}
+	if d.find.open {
+		d.sqlFindClose()
+		if d.hwnd != 0 {
+			wapi.SetFocus(d.hwnd)
+		}
+	}
+	d.connPicker = connPickerState{open: true}
+	d.relayout()
 }
 
-// connPickerChoose 绑定第 idx 个 SQL 连接为当前标签执行目标，重置结果；运行中冻结时拒绝。
+func (d *nativeWindow) connPickerClose() {
+	d.connPicker = connPickerState{}
+	d.relayout()
+}
+
+func (d *nativeWindow) connPickerToggle() {
+	if d.connPicker.open {
+		d.connPickerClose()
+	} else {
+		d.connPickerOpen()
+	}
+}
+
+func sqlConnectionFrozen(s status) bool {
+	return s == statusRunning || s == statusConnecting || s == statusCanceling
+}
+
 func (d *nativeWindow) connPickerChoose(idx int) bool {
 	opts := d.sqlConnOptions()
-	if idx < 0 || idx >= len(opts) {
-		return false
-	}
 	s := d.app.currentSession()
-	if s == nil {
+	if idx < 0 || idx >= len(opts) || s == nil {
 		return false
 	}
-	// 运行中冻结：连接切换被拒绝（与 cycleConnection 一致）。
-	if s.status == statusRunning || s.status == statusConnecting || s.status == statusCanceling {
+	if sqlConnectionFrozen(s.status) {
 		d.setToast("查询运行中，连接已冻结")
-		d.connPicker.open = false
-		d.invalidate()
+		d.connPickerClose()
 		return false
 	}
-	s.assetID = opts[idx].id
-	s.browse = opts[idx].id
-	s.result = nil
-	s.status = statusIdle
-	s.view = defaultView()
-	d.connPicker.open = false
-	d.invalidate()
+	if s.assetID != opts[idx].id {
+		s.assetID, s.result, s.status, s.view = opts[idx].id, nil, statusIdle, defaultView()
+		d.setToast("执行目标已切换到 " + opts[idx].name)
+	}
+	d.connPickerClose()
 	return true
 }
 
-// paintConnPicker 绘制连接下拉浮层（覆盖在工具栏下方，优先级最高）。
+func (d *nativeWindow) connPickerPageSize(count int) int {
+	r := d.layout.connPicker
+	h := r.Bottom - r.Top
+	if h >= int32(count)*d.px(40)+d.px(8) {
+		return max(1, count)
+	}
+	return max(1, int((h-d.px(34))/d.px(40)))
+}
+
+func (d *nativeWindow) connPickerShift(dir int) {
+	n := d.sqlConnCount()
+	size := d.connPickerPageSize(n)
+	d.connPicker.offset = max(0, min(n-size, d.connPicker.offset+dir*size))
+	d.invalidate()
+}
+
 func (d *nativeWindow) paintConnPicker(dc uintptr) {
-	if !d.connPicker.open {
+	panel := d.layout.connPicker
+	if !d.connPicker.open || panel.Bottom <= panel.Top {
 		return
 	}
 	p, c, px := d.painter, d.painter.col(), d.px
-	l := d.layout
 	opts := d.sqlConnOptions()
-	if len(opts) == 0 {
-		return
-	}
-	// 锚定在工具栏右侧连接选择器下方（与 paintToolbar selR 对齐）。
-	selW := min(px(200), (l.toolbar.Right-l.toolbar.Left)/3)
-	anchorRight := l.toolbar.Right - px(12)
-	selLeft := anchorRight - selW
-	rowH := px(40)
-	listH := int32(len(opts))*rowH + px(8)
-	panel := box(selLeft, l.toolbar.Bottom+px(2), px(280), listH)
-	// 阴影底（轻边）
+	size := d.connPickerPageSize(len(opts))
+	start := max(0, min(len(opts)-size, d.connPicker.offset))
+	d.connPicker.offset = start
 	p.roundRect(dc, panel, px(radiusPanel), c.Panel)
 	p.roundFrame(dc, panel, px(radiusPanel), c.Border, 1)
-	y := panel.Top + px(4)
-	for i, a := range opts {
+	rowH, y := px(40), panel.Top+px(4)
+	for i := start; i < min(len(opts), start+size); i++ {
+		a := opts[i]
 		row := box(panel.Left+px(4), y, panel.Right-panel.Left-px(8), rowH)
-		if d.hoverIn(row) {
-			p.roundRect(dc, row, px(radiusControl), c.Hover)
-		}
-		cur := false
-		if s := d.app.currentSession(); s != nil && s.assetID == a.id {
-			cur = true
+		cur := d.app.currentSession() != nil && d.app.currentSession().assetID == a.id
+		if cur {
 			p.roundRect(dc, row, px(radiusControl), c.Selected)
+		} else if d.hoverIn(row) {
+			p.roundRect(dc, row, px(radiusControl), c.Hover)
 		}
 		// 环境点 + 名称
 		dotColor := c.Success
@@ -122,21 +136,26 @@ func (d *nativeWindow) paintConnPicker(dc uintptr) {
 		if cur {
 			p.textRight(dc, box(row.Right-px(24), row.Top, px(18), rowH), p.status, c.Accent, "✓")
 		}
-		d.hits.addFocus(row, act("conn-pick", "", i), a.name)
+		d.hits.addFocus(row, act("conn-pick", a.id, i), a.name)
 		y += rowH
 	}
-	_ = anchorRight
+	if size < len(opts) {
+		for _, button := range []struct {
+			label   string
+			dir     int
+			enabled bool
+		}{{"上一组", -1, start > 0}, {"下一组", 1, start+size < len(opts)}} {
+			x := panel.Left + px(4)
+			if button.dir == 1 {
+				x += px(76)
+			}
+			r := box(x, y+px(2), px(72), px(24))
+			drawSecondaryButton(dc, p, c, r, button.label, button.enabled, d.hoverIn(r))
+			if button.enabled {
+				d.hits.addFocus(r, act("conn-page", "", button.dir), button.label)
+			}
+		}
+	}
 }
 
-// connPickerRect 返回下拉面板矩形（供命中/测试）。
-func (d *nativeWindow) connPickerRect() wapi.RECT {
-	l := d.layout
-	rowH := d.px(40)
-	n := int32(len(d.sqlConnOptions()))
-	if n == 0 {
-		n = 1
-	}
-	selW := min(d.px(200), (l.toolbar.Right-l.toolbar.Left)/3)
-	selLeft := l.toolbar.Right - d.px(12) - selW
-	return box(selLeft, l.toolbar.Bottom+d.px(2), d.px(280), n*rowH+d.px(8))
-}
+func (d *nativeWindow) connPickerRect() wapi.RECT { return d.layout.connPicker }

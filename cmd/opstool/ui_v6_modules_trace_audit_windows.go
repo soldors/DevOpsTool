@@ -121,6 +121,19 @@ func historyVisibleCap(r wapi.RECT, px func(int32) int32) int {
 	return cap
 }
 
+func historyPage(inner wapi.RECT, px func(int32) int32, rows []historyEntry, page int) (wapi.RECT, []historyEntry, int, int, int) {
+	table := inner
+	capacity := historyVisibleCap(table, px)
+	if len(rows) > capacity {
+		table.Bottom -= px(34)
+		capacity = historyVisibleCap(table, px)
+	}
+	pages := max(1, (len(rows)+capacity-1)/capacity)
+	page = min(max(0, page), pages-1)
+	first := page * capacity
+	return table, rows[first:min(len(rows), first+capacity)], page, pages, capacity
+}
+
 func (d *nativeWindow) tracePageShift(dir int) {
 	a := &d.app.trace
 	rows := d.traceRows()

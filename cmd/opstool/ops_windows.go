@@ -88,6 +88,10 @@ func (d *nativeWindow) runCurrent() {
 		d.invalidate()
 		return
 	}
+	d.clearFindSelection()
+	if d.connPicker.open {
+		d.connPickerClose()
+	}
 	sqlText := s.text
 	start, end := s.cursor, s.cursor
 	if pane, ok := d.panes[s.id]; ok {
@@ -528,6 +532,7 @@ func (d *nativeWindow) cycleTraceThreshold() {
 		}
 	}
 	d.app.trace.threshold = vals[(cur+1)%len(vals)]
+	d.app.trace.page = 0
 	d.invalidate()
 }
 
@@ -540,6 +545,7 @@ func (d *nativeWindow) cycleAuditModule() {
 		}
 	}
 	d.app.audit.moduleFilter = vals[(cur+1)%len(vals)]
+	d.app.audit.page = 0
 	d.invalidate()
 }
 

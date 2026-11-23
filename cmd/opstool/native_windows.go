@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -69,6 +70,7 @@ type nativeWindow struct {
 	sshPendingToken map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
 	sshHostsErr     error
 	liveDataDir     string // -live 数据目录（SSH 主机持久化）
+	focusAfterPaint action
 	connPicker      connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find            findState       // V605 编辑器轻量查找
 
@@ -228,6 +230,12 @@ func runNative(opts startOptions) error {
 			return err
 		}
 		d.selectTabForSmoke()
+		if d.app.module == moduleSQL {
+			if err := d.verifySQLControls(); err != nil {
+				wapi.DestroyWindow(d.hwnd)
+				return err
+			}
+		}
 		d.startProbe()
 	}
 
@@ -359,6 +367,10 @@ func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
+	d.clearFindSelection()
+	d.find.open = false
+	d.focusAfterPaint = action{}
+	d.connPicker = connPickerState{}
 	d.app.active = index
 	s := d.app.sessions[index]
 	_ = d.ensurePane(s)
@@ -418,7 +430,7 @@ func (d *nativeWindow) invalidate() {
 	}
 }
 
-func (d *nativeWindow) shortcut(sc editor.Shortcut) {
+func (d *nativeWindow) shortcut(sc editor.Shortcut) bool {
 	switch sc {
 	case editor.TestShortcut, editor.RunQuery:
 		d.runCurrent()
@@ -426,7 +438,17 @@ func (d *nativeWindow) shortcut(sc editor.Shortcut) {
 		d.cycleTab(1)
 	case editor.PreviousTab:
 		d.cycleTab(-1)
+	case editor.Find:
+		d.sqlFindOpen()
+	case editor.Escape:
+		if !d.find.open && !d.connPicker.open {
+			return false
+		}
+		return d.onKeyDown(vkEscape)
+	default:
+		return false
 	}
+	return true
 }
 
 func (d *nativeWindow) cycleTab(delta int) {
@@ -453,6 +475,35 @@ func (d *nativeWindow) verifyControls() error {
 		if !pane.HasSQLHighlight() {
 			return fmt.Errorf("会话 %s 的 SQL 关键字未高亮", s.name)
 		}
+	}
+	return nil
+}
+
+// verifySQLControls exercises the assembled window and real Scintilla selection.
+func (d *nativeWindow) verifySQLControls() error {
+	d.dispatch(act("conn-open", "", 0))
+	if r := d.layout.connPicker; !d.connPicker.open || r.Bottom <= r.Top || r.Bottom > d.layout.editor.Top {
+		return fmt.Errorf("连接选择区未出现在编辑器上方")
+	}
+	d.dispatch(act("conn-open", "", 0))
+
+	pane := d.panes[d.sessionID()]
+	d.shortcut(editor.Find)
+	wapi.UpdateWindow(d.hwnd)
+	if r, ok := d.hits.focusRect(d.focusIndex); !ok || r.action.kind != "sql-find-input" {
+		return fmt.Errorf("查找条未取得输入焦点")
+	}
+	d.find.query = ""
+	d.applyTextToFocus("SELECT")
+	start, end := pane.Selection()
+	text := pane.GetText()
+	if start < 0 || end > len(text) || start >= end || !strings.EqualFold(text[start:end], "SELECT") {
+		return fmt.Errorf("Scintilla 查找选区未定位到 SELECT")
+	}
+	d.onKeyDown(vkEscape)
+	start, end = pane.Selection()
+	if d.find.open || start != end {
+		return fmt.Errorf("关闭查找后仍残留查找选区")
 	}
 	return nil
 }

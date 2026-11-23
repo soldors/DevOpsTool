@@ -417,6 +417,7 @@ type apiState struct {
 	headers                           []apiHeader
 	editField                         string // 当前编辑字段：url/body/header-key-N/header-val-N
 	editHeader                        int
+	requestRowFirst                   [2]int
 	liveMode                          bool   // -live：接 apicfg/httpsvc
 	activeSendID                      int    // 本地发送标识（与后端 RequestID 映射）
 	viewID                            uint64 // 切换草稿时使当前发送的响应失效

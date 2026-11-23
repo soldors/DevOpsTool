@@ -234,7 +234,7 @@ func (d *demoWindow) selectTab(index int) {
 	d.setStatus(d2dReadyStatus)
 }
 
-func (d *demoWindow) onShortcut(shortcut editor.Shortcut) {
+func (d *demoWindow) onShortcut(shortcut editor.Shortcut) bool {
 	switch shortcut {
 	case editor.TestShortcut:
 		d.testBridge(nil)
@@ -242,7 +242,10 @@ func (d *demoWindow) onShortcut(shortcut editor.Shortcut) {
 		d.selectTab((d.active + 1) % len(d.panes))
 	case editor.PreviousTab:
 		d.selectTab((d.active + len(d.panes) - 1) % len(d.panes))
+	default:
+		return false
 	}
+	return true
 }
 
 func (d *demoWindow) testBridge(complete func(bool)) {

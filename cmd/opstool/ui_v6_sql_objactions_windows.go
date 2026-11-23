@@ -44,11 +44,36 @@ func (d *nativeWindow) sqlObjVisibleAssets(env environment) []asset {
 		if a.env != env {
 			continue
 		}
-		if filter == "" || assetMatches(a, filter) {
+		if filter == "" || assetMatches(a, filter) || d.loadedObjectMatches(a, filter) {
 			out = append(out, a)
 		}
 	}
 	return out
+}
+
+func (d *nativeWindow) loadedObjectMatches(a asset, filter string) bool {
+	s := d.app.currentSession()
+	if s == nil || s.browse != a.id {
+		return false
+	}
+	if d.live != nil {
+		if s.catalog.result == nil {
+			return false
+		}
+		for _, name := range catalogNames(s.catalog.result) {
+			if sqlObjObjectMatches(name, filter) {
+				return true
+			}
+		}
+		// Keep the active connection visible so other loaded pages remain reachable.
+		return true
+	}
+	for _, name := range catalogFor(a.id) {
+		if sqlObjObjectMatches(name, filter) {
+			return true
+		}
+	}
+	return false
 }
 
 // sqlObjSearchHasResults 报告当前搜索是否至少有可显示资产（用于无匹配空态判断）。

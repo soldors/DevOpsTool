@@ -215,6 +215,7 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				a.headers = append([]apiHeader(nil), spec.headers...)
 				a.authStyle, a.credRef = spec.auth, spec.credRef
 				a.editField = ""
+				a.requestRowFirst = [2]int{}
 				a.respTab = 0
 				a.viewID++
 				a.response, a.sent = nil, false

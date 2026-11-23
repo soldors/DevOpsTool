@@ -17,10 +17,13 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.paintSessionBar(dc, l)
 	d.paintTargetBar(dc, l)
 	d.paintToolbar(dc, l)
+	d.paintConnPicker(dc)
+	if d.find.open {
+		d.paintFindBar(dc, l.findBar)
+	}
 	d.paintEditorFrame(dc, l)
 	d.paintSplitter(dc, l)
 	d.paintResults(dc, l)
-	d.paintConnPicker(dc) // V601 连接下拉浮层（置于最上层）
 }
 
 // ---------- 对象浏览器（D04） ----------
@@ -414,13 +417,8 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	selW := min(px(200), (r.Right-r.Left)/3)
 	selR := box(x, btnY, selW, btnH)
 	drawSelect(dc, p, c, selR, connectionLabel(d.app), running, d.hoverIn(selR))
-	d.hits.addFocus(selR, act("conn", "", 0), "查询连接")
-	// V601 连接下拉按钮（本线原型）：展示各连接环境/库/只读并可浏览选择。
-	opn := box(selR.Right+px(4), btnY, px(28), btnH)
-	drawSecondaryButton(dc, p, c, opn, "", !running, d.hoverIn(opn))
-	drawChevron(dc, p, (opn.Left+opn.Right)/2, (opn.Top+opn.Bottom)/2, px(4), true, cond(running, c.DisabledText, c.Muted))
 	if !running {
-		d.hits.addFocus(opn, act("conn-open", "", 0), "选择连接（浏览）")
+		d.hits.addFocus(selR, act("conn-open", "", 0), "选择执行连接")
 	}
 
 	// 右侧：光标位置（唯一一处）。编码不再常驻（编码在编辑器内 Superseded，见原值）。
@@ -498,21 +496,16 @@ func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
 	p.fillRect(dc, r, c.Canvas)
 	// 仅保留外框；标题、编码、光标已合并到会话条/工具带。
 	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
-	// V605 轻量查找条（打开时覆盖编辑器顶部，不遮挡 Scintilla 主体，可回焦编辑器）。
-	if d.find.open {
-		d.paintFindBar(dc, r)
-	}
 }
 
 // paintFindBar 在编辑器顶部绘制查找条：输入、当前/总数、上一个/下一个、关闭。
-func (d *nativeWindow) paintFindBar(dc uintptr, editor wapi.RECT) {
+func (d *nativeWindow) paintFindBar(dc uintptr, bar wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	barH := px(34)
-	bar := box(editor.Right-px(360)-px(8), editor.Top+px(4), px(360), barH)
+	barH := bar.Bottom - bar.Top
 	p.roundRect(dc, bar, px(radiusControl), c.Panel)
 	p.roundFrame(dc, bar, px(radiusControl), c.Border, 1)
 	// 输入区
-	inR := box(bar.Left+px(8), bar.Top+px(5), px(200), barH-px(10))
+	inR := box(bar.Left+px(8), bar.Top+px(5), max(px(32), bar.Right-bar.Left-px(160)), barH-px(10))
 	p.textLeft(dc, box(inR.Left+px(2), inR.Top, inR.Right-inR.Left-px(4), inR.Bottom-inR.Top), p.body, condStr2(d.find.query == "", c.Muted, c.Text), orDefault(d.find.query, "查找"))
 	d.hits.addFocus(inR, act("sql-find-input", "", 0), "查找文本")
 	// 状态：当前/总数

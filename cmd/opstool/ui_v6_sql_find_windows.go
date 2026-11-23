@@ -1,45 +1,32 @@
 package main
 
-// ui_v6_sql_find_windows.go · V605 编辑器轻量查找（本线原型）。
-//
-// 纯查找逻辑 findMatches 可独立单测（中文/空串/换行/长语句/大小写/环绕）。UI 状态
-// findState 保存查询与当前匹配序号；sqlFindNext/Prev 在当前会话文档中定位并把 Scintilla
-// 选区设为匹配区间（Pane.SetSelection）。打开/关闭/退格等输入路由由 Codex 接线（见
-// V605/INTEGRATION.md），本线提供处理器并直接测试。
-
 import (
+	"regexp"
 	"strconv"
-	"strings"
+
+	"github.com/twgh/xcgui/wapi"
 )
 
 type findState struct {
-	open    bool
-	query   string
-	matches []int // 匹配起始偏移（字节）
-	current int   // 当前匹配索引；-1 表示无
+	open         bool
+	query        string
+	matches      [][]int // 原文中的字节区间
+	current      int
+	document     string
+	selection    [2]int
+	hasSelection bool
 }
 
-// findMatches 返回 text 中 query 的所有匹配起始字节偏移（大小写不敏感，非重叠）。
-// query 为空返回 nil。支持中文/换行等 UTF-8 内容（按字节匹配，子串语义）。
-func findMatches(text, query string) []int {
+// findMatches returns non-overlapping literal matches in original UTF-8 offsets.
+func findMatches(text, query string) [][]int {
 	if query == "" {
 		return nil
 	}
-	lt, lq := strings.ToLower(text), strings.ToLower(query)
-	var out []int
-	from := 0
-	for {
-		i := strings.Index(lt[from:], lq)
-		if i < 0 {
-			break
-		}
-		out = append(out, from+i)
-		from += i + len(lq)
-		if from > len(lt) {
-			break
-		}
+	pattern, err := regexp.Compile("(?i)" + regexp.QuoteMeta(query))
+	if err != nil {
+		return nil
 	}
-	return out
+	return pattern.FindAllStringIndex(text, -1)
 }
 
 // findStep 在给定匹配集合与当前索引下按 forward 求下一个索引（环绕）。
@@ -72,15 +59,25 @@ func (d *nativeWindow) sqlFindText() string {
 
 // sqlFindOpen 打开查找并立即对当前查询执行一次匹配。
 func (d *nativeWindow) sqlFindOpen() {
+	d.connPicker = connPickerState{}
 	d.find.open = true
 	d.sqlFindRefresh()
+	d.focusAfterPaint = act("sql-find-input", "", 0)
+	d.keyboardFocus = true
+	d.relayout()
+	if d.hwnd != 0 {
+		wapi.SetFocus(d.hwnd)
+	}
 	d.invalidate()
 }
 
 // sqlFindClose 关闭查找（不清除查询，便于再次打开）。
 func (d *nativeWindow) sqlFindClose() {
+	d.clearFindSelection()
 	d.find.open = false
 	d.find.current = -1
+	d.focusAfterPaint = action{}
+	d.relayout()
 	d.restoreEditorFocusIfSQL()
 	d.invalidate()
 }
@@ -101,7 +98,9 @@ func (d *nativeWindow) sqlFindBackspace() {
 
 // sqlFindRefresh 重新计算匹配并把当前项定位到第一个（或保留最近位置）。
 func (d *nativeWindow) sqlFindRefresh() {
-	d.find.matches = findMatches(d.sqlFindText(), d.find.query)
+	d.clearFindSelection()
+	d.find.document = d.sqlFindText()
+	d.find.matches = findMatches(d.find.document, d.find.query)
 	if len(d.find.matches) == 0 {
 		d.find.current = -1
 		return
@@ -114,20 +113,21 @@ func (d *nativeWindow) sqlFindRefresh() {
 
 // sqlFindNext / sqlFindPrev：环绕到下一个/上一个匹配并高亮。
 func (d *nativeWindow) sqlFindNext() bool {
-	if len(d.find.matches) == 0 {
-		return false
-	}
-	d.find.current = findStep(len(d.find.matches), d.find.current, true)
-	d.sqlFindApply()
-	d.invalidate()
-	return true
+	return d.sqlFindMove(true)
 }
 
 func (d *nativeWindow) sqlFindPrev() bool {
+	return d.sqlFindMove(false)
+}
+
+func (d *nativeWindow) sqlFindMove(forward bool) bool {
+	if d.sqlFindText() != d.find.document {
+		d.sqlFindRefresh()
+	}
 	if len(d.find.matches) == 0 {
 		return false
 	}
-	d.find.current = findStep(len(d.find.matches), d.find.current, false)
+	d.find.current = findStep(len(d.find.matches), d.find.current, forward)
 	d.sqlFindApply()
 	d.invalidate()
 	return true
@@ -139,10 +139,25 @@ func (d *nativeWindow) sqlFindApply() {
 	if idx < 0 || idx >= len(d.find.matches) {
 		return
 	}
-	start := d.find.matches[idx]
-	end := start + len(d.find.query)
+	match := d.find.matches[idx]
 	if pane, ok := d.panes[d.sessionID()]; ok {
-		pane.SetSelection(start, end)
+		pane.SetSelection(match[0], match[1])
+		d.find.selection = [2]int{match[0], match[1]}
+		d.find.hasSelection = true
+	}
+}
+
+// A search highlight must never be mistaken for explicitly selected SQL.
+func (d *nativeWindow) clearFindSelection() {
+	if !d.find.hasSelection {
+		return
+	}
+	d.find.hasSelection = false
+	if pane := d.panes[d.sessionID()]; pane != nil {
+		start, end := pane.Selection()
+		if d.find.selection == [2]int{start, end} {
+			pane.SetSelection(end, end)
+		}
 	}
 }
 

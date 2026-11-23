@@ -13,60 +13,71 @@ import (
 )
 
 type apiParamRow struct {
-	key, value string
-	bare       bool // 原始形态无 "="（如 &flag）
+	key, value       string
+	rawKey, rawValue string
+	bare             bool
 }
 
-// apiParseParams 按原始顺序解析查询参数（保留重复键与裸键）。
+func decodeQueryPart(part string) string {
+	value, err := url.QueryUnescape(part)
+	if err != nil {
+		return part
+	}
+	return value
+}
+
 func apiParseParams(rawURL string) []apiParamRow {
+	withoutFragment, _, _ := strings.Cut(rawURL, "#")
+	_, query, _ := strings.Cut(withoutFragment, "?")
 	var rows []apiParamRow
-	q := rawURL
-	if i := strings.Index(q, "?"); i >= 0 {
-		q = q[i+1:]
-	} else {
-		return rows
-	}
-	q = strings.TrimSuffix(q, "#")
-	if h := strings.Index(q, "#"); h >= 0 {
-		q = q[:h]
-	}
-	if q == "" {
-		return rows
-	}
-	for _, part := range strings.Split(q, "&") {
+	for _, part := range strings.Split(query, "&") {
 		if part == "" {
 			continue
 		}
-		if eq := strings.Index(part, "="); eq >= 0 {
-			k, _ := url.QueryUnescape(part[:eq])
-			v, _ := url.QueryUnescape(part[eq+1:])
-			rows = append(rows, apiParamRow{key: k, value: v})
-		} else {
-			k, _ := url.QueryUnescape(part)
-			rows = append(rows, apiParamRow{key: k, bare: true})
-		}
+		key, value, hasValue := strings.Cut(part, "=")
+		rows = append(rows, apiParamRow{
+			key: decodeQueryPart(key), value: decodeQueryPart(value),
+			rawKey: key, rawValue: value, bare: !hasValue,
+		})
 	}
 	return rows
 }
 
-// apiApplyParams 以原始顺序写回查询串（保留非查询部分与裸键）。
-func apiApplyParams(rawURL string, rows []apiParamRow) string {
-	head := rawURL
-	if i := strings.Index(head, "?"); i >= 0 {
-		head = head[:i]
+func encodeAPIQueryPart(value, raw string) string {
+	if value == decodeQueryPart(raw) {
+		return raw
 	}
+	var encoded strings.Builder
+	pos := 0
+	for _, match := range varRefPattern.FindAllStringIndex(value, -1) {
+		encoded.WriteString(url.QueryEscape(value[pos:match[0]]))
+		encoded.WriteString(value[match[0]:match[1]])
+		pos = match[1]
+	}
+	encoded.WriteString(url.QueryEscape(value[pos:]))
+	return encoded.String()
+}
+
+// apiApplyParams keeps the fragment, unchanged encodings and variable references.
+func apiApplyParams(rawURL string, rows []apiParamRow) string {
+	withoutFragment, fragment, hasFragment := strings.Cut(rawURL, "#")
+	head, _, _ := strings.Cut(withoutFragment, "?")
 	parts := make([]string, 0, len(rows))
 	for _, r := range rows {
+		key := encodeAPIQueryPart(r.key, r.rawKey)
 		if r.bare && r.value == "" {
-			parts = append(parts, url.QueryEscape(r.key))
-			continue
+			parts = append(parts, key)
+		} else {
+			parts = append(parts, key+"="+encodeAPIQueryPart(r.value, r.rawValue))
 		}
-		parts = append(parts, url.QueryEscape(r.key)+"="+url.QueryEscape(r.value))
 	}
-	if len(parts) == 0 {
-		return head
+	if len(parts) > 0 {
+		head += "?" + strings.Join(parts, "&")
 	}
-	return head + "?" + strings.Join(parts, "&")
+	if hasFragment {
+		head += "#" + fragment
+	}
+	return head
 }
 
 // apiParamEdit 写回第 i 个参数的新键值（越界返回原文）。

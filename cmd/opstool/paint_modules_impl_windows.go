@@ -38,52 +38,28 @@ func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 
 	rows := d.traceRows()
-	// V606/G326-G339：详情（paintedRows 帧快照 + 结构相等身份）+ 分页切片。
 	a := &d.app.trace
-	a.paintedRows = rows
 	if a.detailOpen && !slices.Contains(rows, a.detail) {
 		a.detailOpen, a.restoreFocus = false, true
 	}
-	detR := box(r.Right, r.Top, 0, 0)
-	tableW := r.Right - r.Left - px(40)
-	cap := historyVisibleCap(box(r.Left+px(20), y, tableW, r.Bottom-y-px(16)), px)
-	a.lastCap = cap
-	page := a.page
-	pages := (len(rows) + cap - 1) / cap
-	if pages < 1 {
-		pages = 1
-	}
-	if page >= pages {
-		page = pages - 1
-		a.page = page
-	}
-	if page > 0 {
-		rows = rows[page*cap:]
-	}
-	if len(rows) > cap {
-		rows = rows[:cap]
-	}
-	a.paintedRows = rows
-	inner := box(r.Left+px(20), y, tableW, r.Bottom-y-px(16))
-	if pages > 1 {
-		inner = box(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-px(34))
-	}
+	inner := box(r.Left+px(20), y, r.Right-r.Left-px(40), r.Bottom-px(16)-(y))
+	detail := d.traceDetailRect(r, px)
 	if a.detailOpen {
-		detR = d.traceDetailRect(r, px)
-		if width := detR.Left - px(12) - inner.Left; width >= px(640) {
-			inner = box(inner.Left, inner.Top, width, inner.Bottom-px(34))
-			d.paintTraceTable(dc, inner, rows)
-			d.paintTraceDetail(dc, detR, a.detail)
+		if detail.Left-px(12)-inner.Left < px(640) {
+			a.paintedRows = nil
+			d.paintTraceDetail(dc, inner, a.detail)
 			d.restoreTraceFocus()
 			return
 		}
-		d.paintTraceTable(dc, inner, rows)
-		d.paintTraceDetail(dc, box(r.Left+px(20), y, r.Right-r.Left-px(40), r.Bottom-y-px(16)), a.detail)
-		d.restoreTraceFocus()
-		return
+		inner.Right = detail.Left - px(12)
 	}
-	d.paintTraceTable(dc, inner, rows)
-	d.drawHistoryPager(dc, box(r.Left+px(20), y, r.Right-r.Left-px(40), r.Bottom-y-px(16)), page, pages, "trace-page-prev", "trace-page-next")
+	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page)
+	a.page, a.lastCap, a.paintedRows = page, capacity, visible
+	d.paintTraceTable(dc, table, visible)
+	d.drawHistoryPager(dc, inner, page, pages, "trace-page-prev", "trace-page-next")
+	if a.detailOpen {
+		d.paintTraceDetail(dc, detail, a.detail)
+	}
 	d.restoreTraceFocus()
 }
 
@@ -160,7 +136,7 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 		h := rows[i]
 		ry := r.Top + headerH + int32(i)*rowH
 		lineR := box(r.Left, ry, r.Right-r.Left, rowH)
-		if i == d.app.trace.selected {
+		if d.app.trace.detailOpen && h == d.app.trace.detail {
 			p.fillRect(dc, lineR, c.Selected)
 		} else if d.hoverIn(lineR) {
 			p.fillRect(dc, lineR, c.Hover)
@@ -204,49 +180,28 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	y := tool.Bottom
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 	rows := d.auditRows()
-	inner := box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16))
 	a := &d.app.audit
-	a.paintedRows = rows
 	if a.detailOpen && !slices.Contains(rows, a.detail) {
 		a.detailOpen, a.restoreFocus = false, true
 	}
-	// V606/G336：分页切片（详情打开时保持合并版布局语义）。
-	cap := historyVisibleCap(inner, px)
-	a.lastCap = cap
-	page := a.page
-	pages := (len(rows) + cap - 1) / cap
-	if pages < 1 {
-		pages = 1
-	}
-	if page >= pages {
-		page = pages - 1
-		a.page = page
-	}
-	if page > 0 {
-		rows = rows[page*cap:]
-	}
-	if len(rows) > cap {
-		rows = rows[:cap]
-	}
-	a.paintedRows = rows
-	if pages > 1 {
-		inner = box(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-px(34))
-	}
+	inner := box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-px(16)-(y+px(8)))
+	detail := auditDetailRect(r, px)
 	if a.detailOpen {
-		detR := auditDetailRect(r, px)
-		if width := detR.Left - px(12) - inner.Left; width >= px(640) {
-			inner.Right = inner.Left + width
-			d.paintHistoryTable(dc, inner, rows)
-		} else {
+		if detail.Left-px(12)-inner.Left < px(640) {
 			a.paintedRows = nil
-			detR = inner
+			d.paintAuditDetail(dc, inner, a.detail)
+			d.restoreAuditFocus()
+			return
 		}
-		d.paintAuditDetail(dc, detR, a.detail)
-		d.restoreAuditFocus()
-		return
+		inner.Right = detail.Left - px(12)
 	}
-	d.paintHistoryTable(dc, inner, rows)
-	d.drawHistoryPager(dc, box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16)), page, pages, "audit-page-prev", "audit-page-next")
+	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page)
+	a.page, a.lastCap, a.paintedRows = page, capacity, visible
+	d.paintHistoryTable(dc, table, visible)
+	d.drawHistoryPager(dc, inner, page, pages, "audit-page-prev", "audit-page-next")
+	if a.detailOpen {
+		d.paintAuditDetail(dc, detail, a.detail)
+	}
 	d.restoreAuditFocus()
 }
 

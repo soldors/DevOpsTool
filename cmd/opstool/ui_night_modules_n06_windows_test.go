@@ -439,24 +439,27 @@ func TestN06G188RowSelectionSemantics(t *testing.T) {
 	d.app.history = nil
 	d.app.inspector = false
 	area := v5WorkArea(800, 600)
-	// 零行：UI 无 trace-row 命中（paint 按行登记），键盘/鼠标均无入口；
-	// 合成 dispatch 仅验证不崩溃（inspector 打开空详情为守卫外合成场景，记入报告）。
 	d.hits.reset()
 	d.paintTrace(0, area)
 	if len(nightHits(d)["trace-row"]) != 0 {
 		t.Fatal("零行不应有行命中")
 	}
 	d.dispatch(act("trace-row", "", 0))
-	// 一行/多行。
-	d.app.history = []historyEntry{{title: "a.sql", module: "SQL", status: statusDone}}
-	d.dispatch(act("trace-row", "", 0))
-	if !d.app.inspector {
-		t.Fatal("单行选择未打开详情")
+	if d.app.trace.detailOpen {
+		t.Fatal("空列表打开了详情")
 	}
-	d.app.inspector = false
+	d.app.history = []historyEntry{{title: "a.sql", module: "SQL", status: statusDone}}
+	d.paintTrace(0, area)
+	d.dispatch(act("trace-row", "", 0))
+	if !d.app.trace.detailOpen || d.app.trace.detail.title != "a.sql" {
+		t.Fatal("单行选择未打开对应详情")
+	}
+	d.dispatch(act("trace-detail-close", "", 0))
 	d.app.history = append(d.app.history, historyEntry{title: "b.sql", module: "SQL", status: statusDone})
+	d.paintTrace(0, area)
+	want := d.app.trace.paintedRows[1]
 	d.dispatch(act("trace-row", "", 1))
-	if d.app.trace.selected != 1 {
+	if d.app.trace.detail != want {
 		t.Fatal("多行选择未更新")
 	}
 }

@@ -48,8 +48,8 @@ const (
 	sciGotoPos                = 2027
 	sciSetSel                 = 2160
 	sciGetCurrentPos          = 2008
-	sciGetSelectionStart      = 2141
-	sciGetSelectionEnd        = 2143
+	sciGetSelectionStart      = 2143
+	sciGetSelectionEnd        = 2145
 	sciLineFromPosition       = 2166
 	sciGetColumn              = 2129
 	sciSetFirstVisibleLine    = 2613
@@ -66,6 +66,8 @@ const (
 	vkControl   = 0x11
 	vkTab       = 0x09
 	vkF5        = 0x74
+	vkF         = 0x46
+	vkEscape    = 0x1B
 	vkEnter     = 0x0D
 )
 
@@ -76,6 +78,8 @@ const (
 	NextTab
 	PreviousTab
 	RunQuery // F5 与 Ctrl+Enter 转发同一运行意图
+	Find
+	Escape
 )
 
 var (
@@ -118,11 +122,11 @@ func Load() (*Library, error) {
 
 type Pane struct {
 	hwnd     uintptr
-	shortcut func(Shortcut)
+	shortcut func(Shortcut) bool
 	bounds   wapi.RECT
 }
 
-func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut)) (*Pane, error) {
+func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut) bool) (*Pane, error) {
 	hwnd := wapi.CreateWindowEx(0, "Scintilla", "SQL editor", xcc.WS_CHILD|xcc.WS_TABSTOP|xcc.WS_CLIPSIBLINGS,
 		0, 0, 0, 0, parent, 0, uintptr(lib.module), 0)
 	if hwnd == 0 {
@@ -276,7 +280,7 @@ func (p *Pane) SetCaret(pos int) { p.send(sciGotoPos, uintptr(pos), 0) }
 
 // SetSelection 设置选区（字节偏移，anchor→caret），并把光标定位到 end。用于 V605 查找高亮。
 func (p *Pane) SetSelection(start, end int) {
-	p.send(sciSetSel, uintptr(end), uintptr(start)) // wParam=caret, lParam=anchor
+	p.send(sciSetSel, uintptr(start), uintptr(end))
 }
 
 // FirstVisibleLine 读取顶部可见行。
@@ -335,6 +339,10 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 	case wmKeyDown:
 		var shortcut Shortcut
 		switch {
+		case wParam == vkF && keyDown(vkControl):
+			shortcut = Find
+		case wParam == vkEscape:
+			shortcut = Escape
 		case wParam == vkF5:
 			shortcut = TestShortcut
 		case wParam == vkEnter && keyDown(vkControl):
@@ -346,13 +354,15 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 			}
 		}
 		if pane := panes[hwnd]; shortcut != 0 && pane != nil {
-			if lParam&(1<<30) == 0 {
-				pane.shortcut(shortcut)
+			if lParam&(1<<30) == 0 && pane.shortcut(shortcut) {
+				return 0
 			}
-			return 0
+			if shortcut != Escape && lParam&(1<<30) != 0 {
+				return 0
+			}
 		}
 	case wmChar:
-		if wParam == vkTab && keyDown(vkControl) {
+		if (wParam == vkTab || wParam == 6) && keyDown(vkControl) {
 			return 0
 		}
 	case wmNCDestroy:

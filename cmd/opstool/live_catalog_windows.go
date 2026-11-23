@@ -192,8 +192,15 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 	if len(names) == 0 {
 		row("没有可显示的对象", "", 0)
 	}
+	matched := 0
 	for i, name := range names {
-		row(name, "catalog-item", i)
+		if sqlObjObjectMatches(name, d.app.sidebarFilter) {
+			row(name, "catalog-item", i)
+			matched++
+		}
+	}
+	if len(names) > 0 && matched == 0 {
+		row("本页无匹配对象", "", 0)
 	}
 	if req.Page.Offset > 0 {
 		row("‹ 上一页", "catalog-page", -1)

@@ -18,6 +18,8 @@ type layout struct {
 	sessionBar  wapi.RECT // 会话标签
 	targetBar   wapi.RECT // 执行目标条
 	toolbar     wapi.RECT // 执行工具栏
+	connPicker  wapi.RECT
+	findBar     wapi.RECT
 	editor      wapi.RECT // 编辑器
 	splitter    wapi.RECT // 分栏拖动条
 	results     wapi.RECT // 结果区
@@ -92,11 +94,30 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	content := wapi.RECT{Left: main.Left, Top: l.toolbar.Bottom, Right: main.Right, Bottom: main.Bottom}
 	pad := p(12)
 	inner := wapi.RECT{Left: content.Left + pad, Top: content.Top + p(8), Right: content.Right - pad, Bottom: content.Bottom - pad}
-	avail := inner.Bottom - inner.Top
 	splitH := p(splitterSize)
-
 	resMin := p(resultsMinHeight)
 	edMin := p(editorMinHeight)
+	spare := inner.Bottom - inner.Top - splitH - resMin - edMin
+	if d.connPicker.open && d.sqlConnCount() > 0 {
+		count := d.sqlConnCount()
+		// Leave the editor and result grid their minimum heights. Show paging
+		// controls when the full connection list cannot fit.
+		n := min(count, int(max(1, (spare-p(8))/p(40))))
+		h := int32(n)*p(40) + p(8)
+		if n < count {
+			n = max(1, int((spare-p(34))/p(40)))
+			h = int32(n)*p(40) + p(34)
+		}
+		left := min(inner.Left+p(112), max(inner.Left, inner.Right-p(288)))
+		l.connPicker = box(left, inner.Top, min(p(288), inner.Right-left), h)
+		inner.Top = l.connPicker.Bottom + p(2)
+	}
+	if d.find.open {
+		w := min(p(360), inner.Right-inner.Left)
+		l.findBar = box(inner.Right-w, inner.Top, w, p(34))
+		inner.Top = l.findBar.Bottom + p(6)
+	}
+	avail := inner.Bottom - inner.Top
 	// 结果区目标高度：默认 350 逻辑，短屏 295；比例拖动优先。
 	resH := p(resultsDefaultH)
 	if avail < p(560) {

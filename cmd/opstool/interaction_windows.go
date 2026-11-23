@@ -27,6 +27,7 @@ const (
 	vkF5Key          = 0x74
 	vkBack           = 0x08
 	vkCKey           = 0x43
+	vkFind           = 0x46
 	wmCaptureChanged = 0x0215
 )
 
@@ -69,7 +70,11 @@ func clampF(v, lo, hi float64) float64 {
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
-	if r, ok := d.hits.at(x, y); ok && r.action.kind == "splitter" {
+	r, ok := d.hits.at(x, y)
+	if ok && r.focus && d.hwnd != 0 {
+		wapi.SetFocus(d.hwnd)
+	}
+	if ok && r.action.kind == "splitter" {
 		d.dragSplit = true
 		d.dragStartY = y
 		// 记录当前结果区比例
@@ -92,7 +97,11 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		return
 	}
 	x, y := msgX(lParam), msgY(lParam)
-	if r, ok := d.hits.at(x, y); ok {
+	r, ok := d.hits.at(x, y)
+	if d.connPicker.open && r.action.kind != "conn-open" && !inside(d.layout.connPicker, x, y) {
+		d.connPickerClose()
+	}
+	if ok {
 		d.focusIndex = d.hits.focusIndex(x, y)
 		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
 		d.dispatch(r.action)
@@ -135,7 +144,9 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	if d.app.module == moduleSQL && d.windowHover.active {
 		l := d.layout
 		x, y := d.windowHover.x, d.windowHover.y
-		if inside(l.sidebar, x, y) {
+		if d.connPicker.open && inside(l.connPicker, x, y) {
+			d.connPickerShift(-int(delta) / 120)
+		} else if inside(l.sidebar, x, y) {
 			maxScroll := max(0, d.app.sidebarBottomY-l.sidebar.Bottom+d.app.sidebarScroll)
 			next := min(maxScroll, max(0, d.app.sidebarScroll-int32(delta)*d.px(64)/120))
 			if next != d.app.sidebarScroll {
@@ -166,6 +177,10 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	if wParam == vkFind && ctrlDown() && d.app.module == moduleSQL {
+		d.sqlFindOpen()
+		return true
+	}
 	// 全局运行快捷键：主窗获得焦点（点过空白/非编辑器区域）时 F5 / Ctrl+Enter 运行。
 	if wParam == vkF5Key || (wParam == vkReturn && ctrlDown()) {
 		d.runCurrent()
@@ -182,12 +197,21 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
+			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear",
+				"trace-row", "trace-detail-close", "trace-threshold", "trace-page-prev", "trace-page-next",
+				"audit-module", "audit-page-prev", "audit-page-next":
+				d.dispatch(r.action)
+				return true
+			case "sql-find-input":
+				d.sqlFindMove(!shiftDown())
+				return true
 			case "histrow", "audit-detail-close":
 				if d.app.module == moduleAudit {
 					d.dispatch(r.action)
 					return true
 				}
-			case "api-coll-toggle", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab":
+			case "api-coll-toggle", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
+				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
 					return true
@@ -219,6 +243,21 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		d.invalidate()
 		return true
 	case vkEscape:
+		if d.app.module == moduleSQL {
+			if d.connPicker.open {
+				d.connPickerClose()
+				d.focusAfterPaint = act("conn-open", "", 0)
+				return true
+			}
+			if d.find.open {
+				d.sqlFindClose()
+				return true
+			}
+		}
+		if d.app.module == moduleTrace && d.app.trace.detailOpen {
+			d.traceDetailClose(true)
+			return true
+		}
 		// D57：认证弹窗优先响应 Esc（取消，不改绑定）。
 		if d.app.module == moduleAPI && d.app.api.authModal {
 			d.cancelAuthModal()
@@ -320,12 +359,14 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			d.app.api.sidebarScroll = 0
 			d.invalidate()
 			return true
-		case "api-url":
-			apiAppendAPI(&d.app.api, text)
-			d.invalidate()
+		case "sql-obj-search":
+			d.sqlObjSearchAppend(text)
 			return true
-		case "api-body", "api-hkey", "api-hval":
-			// 焦点已在对应字段上，追加到 editField 指定的目标。
+		case "sql-find-input":
+			d.sqlFindAppend(text)
+			return true
+		case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval":
+			d.app.api.editField, d.app.api.editHeader = strings.TrimPrefix(r.action.kind, "api-"), r.action.n
 			apiAppendAPI(&d.app.api, text)
 			d.invalidate()
 			return true
@@ -341,10 +382,12 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			return true
 		case "trace-search":
 			d.app.trace.search += text
+			d.app.trace.page = 0
 			d.invalidate()
 			return true
 		case "audit-search":
 			d.app.audit.search += text
+			d.app.audit.page = 0
 			d.invalidate()
 			return true
 		case "inv-search":
@@ -368,6 +411,7 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 		switch r.action.kind {
 		case "audit-search":
 			d.app.audit.search = trimLastRune(d.app.audit.search)
+			d.app.audit.page = 0
 			d.invalidate()
 			return true
 		case "inv-search":
@@ -387,7 +431,19 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			d.app.api.sidebarScroll = 0
 			d.invalidate()
 			return true
-		case "api-url", "api-body", "api-hkey", "api-hval":
+		case "sql-obj-search":
+			d.sqlObjSearchBackspace()
+			return true
+		case "sql-find-input":
+			d.sqlFindBackspace()
+			return true
+		case "trace-search":
+			d.app.trace.search = trimLastRune(d.app.trace.search)
+			d.app.trace.page = 0
+			d.invalidate()
+			return true
+		case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval":
+			d.app.api.editField, d.app.api.editHeader = strings.TrimPrefix(r.action.kind, "api-"), r.action.n
 			apiBackspace(&d.app.api)
 			d.invalidate()
 			return true
@@ -542,6 +598,27 @@ func (d *nativeWindow) dispatch(a action) {
 		d.stopCurrent()
 	case "conn":
 		d.cycleConnection()
+	case "conn-open":
+		d.connPickerToggle()
+	case "conn-pick":
+		if d.connPicker.open {
+			opts := d.sqlConnOptions()
+			if a.n >= 0 && a.n < len(opts) && opts[a.n].id == a.a {
+				d.connPickerChoose(a.n)
+				d.focusAfterPaint = act("conn-open", "", 0)
+			}
+		}
+	case "conn-page":
+		d.connPickerShift(a.n)
+	case "sql-obj-search-clear":
+		d.sqlObjSearchClear()
+		d.focusAfterPaint = act("sql-obj-search", "", 0)
+	case "sql-find-prev":
+		d.sqlFindPrev()
+	case "sql-find-next":
+		d.sqlFindNext()
+	case "sql-find-close":
+		d.sqlFindClose()
 	case "inspector":
 		d.app.inspector = !d.app.inspector
 		d.relayout()
@@ -613,9 +690,17 @@ func (d *nativeWindow) dispatch(a action) {
 	case "trace-threshold":
 		d.cycleTraceThreshold()
 	case "trace-row":
-		d.app.trace.selected = a.n
-		d.app.inspector = true
-		d.invalidate()
+		d.traceRowOpenByIndex(a.n)
+	case "trace-detail-close":
+		d.traceDetailClose(true)
+	case "trace-page-prev":
+		d.tracePageShift(-1)
+	case "trace-page-next":
+		d.tracePageShift(1)
+	case "audit-page-prev":
+		d.auditPageShift(-1)
+	case "audit-page-next":
+		d.auditPageShift(1)
 	case "audit-module":
 		d.cycleAuditModule()
 	case "inv-kind":
@@ -664,6 +749,25 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.headers = append(d.app.api.headers, apiHeader{key: "", value: ""})
 		d.app.api.editField = "hkey"
 		d.app.api.editHeader = len(d.app.api.headers) - 1
+		d.app.api.requestRowFirst[1] = d.app.api.editHeader
+		d.focusAfterPaint = act("api-hkey", "", d.app.api.editHeader)
+		d.invalidate()
+	case "api-hdel":
+		d.apiHeaderDeleteAt(a.n)
+	case "api-pkey", "api-pval":
+		d.apiParamEditBegin(strings.TrimPrefix(a.kind, "api-"), a.n)
+	case "api-pdel":
+		d.apiParamDeleteAt(a.n)
+	case "api-padd":
+		d.apiParamAddRow()
+		d.app.api.requestRowFirst[0] = d.app.api.editHeader
+		d.focusAfterPaint = act("api-pkey", "", d.app.api.editHeader)
+	case "api-edit-page":
+		if a.b == "headers" && d.app.api.tab == 1 {
+			d.app.api.requestRowFirst[1] += a.n
+		} else if a.b == "params" && d.app.api.tab == 0 {
+			d.app.api.requestRowFirst[0] += a.n
+		}
 		d.invalidate()
 	case "api-env":
 		d.cycleAPIEnv()
@@ -852,6 +956,12 @@ func lastSlash(s string) int {
 // ---------- 会话与标签 ----------
 
 func (d *nativeWindow) switchModule(m module) {
+	if d.app.module == moduleSQL && m != moduleSQL {
+		d.clearFindSelection()
+		d.find.open = false
+		d.connPicker = connPickerState{}
+	}
+	d.focusAfterPaint = action{}
 	d.app.module = m
 	if m == moduleSQL {
 		if p, ok := d.panes[d.sessionID()]; ok {

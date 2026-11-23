@@ -9,10 +9,10 @@ import (
 )
 
 func TestV605FindMatchesBasic(t *testing.T) {
-	if got := findMatches("abcABCabc", "abc"); len(got) != 3 || got[0] != 0 || got[1] != 3 || got[2] != 6 {
+	if got := findMatches("abcABCabc", "abc"); len(got) != 3 || got[0][0] != 0 || got[1][0] != 3 || got[2][0] != 6 {
 		t.Fatalf("case-insensitive matches=%v", got)
 	}
-	if got := findMatches("aaa", "aa"); len(got) != 1 || got[0] != 0 {
+	if got := findMatches("aaa", "aa"); len(got) != 1 || got[0][0] != 0 {
 		t.Fatalf("non-overlap matches=%v want [0]", got)
 	}
 	if findMatches("abc", "") != nil {
@@ -127,20 +127,27 @@ func TestV605FindBarRendersHits(t *testing.T) {
 	d.paintHover = &d.windowHover
 	defer d.painter.release()
 	dc, _, _ := getDC.Call(0)
-	if dc == 0 { t.Skip("no DC") }
+	if dc == 0 {
+		t.Skip("no DC")
+	}
 	defer releaseDC.Call(0, dc)
 	d.app.currentSession().text = "SELECT 1; SELECT 2;"
 	d.find = findState{open: true, query: "select"}
 	d.find.matches = findMatches(d.app.currentSession().text, d.find.query)
 	d.hits.reset()
-	l := layout{editor: wapi.RECT{Left: 268, Top: 150, Right: d.px(1440), Bottom: d.px(500)}}
-	d.paintEditorFrame(dc, l)
+	l := d.computeLayout(wapi.RECT{Right: 1440, Bottom: 900})
+	d.paintFindBar(dc, l.findBar)
 	want := map[string]bool{"sql-find-input": false, "sql-find-prev": false, "sql-find-next": false, "sql-find-close": false}
 	for i := 0; i < d.hits.focusCount(); i++ {
 		if r, ok := d.hits.focusRect(i); ok {
-			if _, exists := want[r.action.kind]; exists { want[r.action.kind] = true }
+			if _, exists := want[r.action.kind]; exists {
+				want[r.action.kind] = true
+			}
 		}
 	}
-	for k, v := range want { if !v { t.Fatalf("find bar hit %q not registered", k) } }
+	for k, v := range want {
+		if !v {
+			t.Fatalf("find bar hit %q not registered", k)
+		}
+	}
 }
-

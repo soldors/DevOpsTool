@@ -5,6 +5,8 @@ package main
 
 import (
 	"runtime"
+
+	"opstool/internal/core"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -242,6 +244,16 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 	}
 	d.paintToast(dc, l)
+	if target := d.focusAfterPaint; target.kind != "" {
+		for i := 0; i < d.hits.focusCount(); i++ {
+			r, _ := d.hits.focusRect(i)
+			if r.action == target {
+				d.focusIndex = i
+				break
+			}
+		}
+		d.focusAfterPaint = action{}
+	}
 	if d.keyboardFocus {
 		d.paintFocusRing(dc)
 	}
@@ -537,8 +549,8 @@ func (d *nativeWindow) dispatchPopup(a action) {
 			break
 		}
 		if cd != nil {
-			if cd.name == "" {
-				cd.tested = "请填写连接名称"
+			if problem := connDialogValidate(cd); problem != "" {
+				cd.tested = problem
 				break
 			}
 			env := envTest
@@ -546,7 +558,7 @@ func (d *nativeWindow) dispatchPopup(a action) {
 				env = envProd
 			}
 			d.app.assets = append(d.app.assets, asset{
-				id: cd.name + "-new", name: cd.name, env: env, driver: cd.driver,
+				id: core.NewID("asset"), name: cd.name, env: env, driver: cd.driver,
 				host: cd.host, port: cd.port, db: cd.db, kind: moduleSQL, readOnly: cd.readOnly,
 			})
 			d.setToast("已保存连接 " + cd.name)

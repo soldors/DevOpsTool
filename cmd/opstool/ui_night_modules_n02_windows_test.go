@@ -525,11 +525,14 @@ func TestN02G129CompactListFocus(t *testing.T) {
 			t.Fatalf("%v 紧凑窗列表行命中 0（kind=%s）", m, kind)
 		}
 	}
-	// 选择行为：trace-row 打开 inspector 详情。
+	// trace-row opens the record captured in the painted frame.
 	d.app.module = moduleTrace
+	d.hits.reset()
+	d.paintTrace(0, v5WorkArea(800, 600))
+	want := d.app.trace.paintedRows[0]
 	d.dispatch(act("trace-row", "", 0))
-	if !d.app.inspector {
-		t.Fatal("trace-row 未打开 inspector 详情")
+	if !d.app.trace.detailOpen || d.app.trace.detail != want {
+		t.Fatal("trace-row 未打开对应记录的详情")
 	}
 }
 

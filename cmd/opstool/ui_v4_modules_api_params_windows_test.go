@@ -41,14 +41,14 @@ func TestG85ProtectedHeaderBadgeForKnownHeaders(t *testing.T) {
 
 func TestG85ParamParsingEdgeCases(t *testing.T) {
 	// 中文值、空值、编码值。
-	params := parseQueryParams("https://h/p?name=北辰&flag=&enc=a%20b")
+	params := apiParseParams("https://h/p?name=北辰&flag=&enc=a%20b")
 	if len(params) != 3 {
 		t.Fatalf("参数数: %d", len(params))
 	}
-	if params[0][0] != "name" || params[0][1] != "北辰" {
+	if params[0].key != "name" || params[0].value != "北辰" {
 		t.Fatalf("中文参数: %v", params[0])
 	}
-	if params[1][1] != "" {
+	if params[1].value != "" {
 		t.Fatalf("空值参数: %v", params[1])
 	}
 }

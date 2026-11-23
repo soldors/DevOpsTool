@@ -1,5 +1,5 @@
 === RUN   TestV607DumpForEvidence
-    ui_v6_a11y_windows_test.go:97: 
+    ui_v6_a11y_windows_test.go:97:
         OpsTool 工作台 (Group)
           模块导航 (Group)
             SQL 工作台 (Tab) [selected]
