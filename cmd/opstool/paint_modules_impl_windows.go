@@ -159,6 +159,21 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 	rows := d.auditRows()
 	inner := box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16))
+	// ui-followup-20261123 · 只读详情：打开时按身份键重解析；原记录消失明确收起。
+	d.auditDetailMaybeCollapse()
+	if snap, ok := d.auditDetailResolve(); ok {
+		detR := auditDetailRect(r, px)
+		inner = box(r.Left+px(20), y+px(8), detR.Left-px(12)-(r.Left+px(20)), r.Bottom-y-px(16))
+		if inner.Right-inner.Left < px(220) {
+			inner = box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16))
+			detR = box(r.Right, r.Top, 0, 0)
+		}
+		d.paintHistoryTable(dc, inner, rows)
+		if detR.Right > detR.Left {
+			d.paintAuditDetail(dc, detR, snap)
+		}
+		return
+	}
 	d.paintHistoryTable(dc, inner, rows)
 }
 
