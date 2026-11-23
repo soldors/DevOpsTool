@@ -1,0 +1,6 @@
+=== RUN   TestWindowCaptionKeepsTopBarControlsClickable
+--- PASS: TestWindowCaptionKeepsTopBarControlsClickable (0.00s)
+=== RUN   TestInitialWindowRectCenteredInWorkArea
+--- PASS: TestInitialWindowRectCenteredInWorkArea (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.038s
