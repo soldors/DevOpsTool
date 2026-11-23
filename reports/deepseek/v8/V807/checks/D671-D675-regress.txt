@@ -1,0 +1,6 @@
+V807 D671-D675 regression:
+D671 多次切主题/关窗重开/跨屏矩形连接: 模型即时构建无 stale; 跨屏待真机.
+D672 实验禁用/DLL缺失/UIA会话断开三种默认回退: uiaExperimental=false -> GDI; probeUIAutomationCore() false -> GDI; 断开会话交 Codex.
+D673 真实 API 配置/终端信息排除: sanitizeA11yName + 树仅外壳 (TestV807SanitizeSensitive/NoBodyLeak).
+D674 x64/x86 编译+本机客户端覆盖: 见 FINAL x64/x86 构建哈希; dump 客户端.
+D675 Win7 候选默认启动: Win7 环境缺失 -> PARTIAL; 有目标设备再跑 provider.
