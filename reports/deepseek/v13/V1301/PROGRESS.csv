@@ -24,3 +24,8 @@
 "D1733","PASS","10ea55bed19b0e5555817f3510f81c72a035faa3","LOCAL|checks/D1731-D1735.md|D1733 Scintilla first frame"
 "D1734","PASS","10ea55bed19b0e5555817f3510f81c72a035faa3","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1734 std GDI smoke PASS"
 "D1735","PASS","10ea55bed19b0e5555817f3510f81c72a035faa3","SOURCE|checks/D1731-D1735.md|D1735 v12 inherited diff"
+"D1736","PASS","e145bdaf6b669b09c774694d3eadd6291e31af5b","LOCAL|shots/D1712-win11-light.png|D1736 Win11 display mode"
+"D1737","PASS","e145bdaf6b669b09c774694d3eadd6291e31af5b","LOCAL|shots/D1737-dark.png|D1737 light/dark same content"
+"D1738","PASS","e145bdaf6b669b09c774694d3eadd6291e31af5b","SOURCE|checks/D1736-D1740.md|D1738 Win7/Win11 GDI anchors"
+"D1739","PASS","e145bdaf6b669b09c774694d3eadd6291e31af5b","LOCAL|checks/D1736-D1740.md|D1739 shrink/clip"
+"D1740","PASS","e145bdaf6b669b09c774694d3eadd6291e31af5b","SOURCE|checks/D1736-D1740.md|D1740 platform font vs product"
