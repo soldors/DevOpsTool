@@ -44,12 +44,24 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	p.roundRect(dc, searchR, px(radiusControl), c.Panel)
 	p.roundFrame(dc, searchR, px(radiusControl), c.Border, 1)
 	drawSearchGlyph(dc, p, box(searchR.Left+px(6), searchR.Top+px(6), px(16), px(16)), c.Muted)
-	s := d.app.currentSession()
-	filter := ""
-	if s != nil {
-		filter = d.app.sidebarFilter
+	filter := d.app.sidebarFilter
+	textW := searchR.Right - searchR.Left - px(34)
+	if filter != "" {
+		textW -= px(24) // 预留清除按钮宽度
 	}
-	p.textLeft(dc, box(searchR.Left+px(28), searchR.Top, searchR.Right-searchR.Left-px(34), searchR.Bottom-searchR.Top), p.table, c.Muted, orDefault(filter, "搜索连接或对象"))
+	p.textLeft(dc, box(searchR.Left+px(28), searchR.Top, textW, searchR.Bottom-searchR.Top), p.table, c.Text, orDefault(filter, "搜索连接或对象"))
+	// 搜索框本身可聚焦接收文本（输入路由由 Codex 在 interaction 接线，见 INTEGRATION）。
+	d.hits.addFocus(searchR, act("sql-obj-search", "", 0), "搜索连接或对象")
+	// 清除按钮（×）：有文本时显示。
+	if filter != "" {
+		clr := box(searchR.Right-px(26), searchR.Top+(searchR.Bottom-searchR.Top-px(20))/2, px(20), px(20))
+		if d.hoverIn(clr) {
+			p.roundRect(dc, clr, px(4), c.Hover)
+		}
+		p.stroke(dc, clr.Left+px(6), clr.Top+px(6), clr.Right-px(6), clr.Bottom-px(6), c.Muted)
+		p.stroke(dc, clr.Left+px(6), clr.Bottom-px(6), clr.Right-px(6), clr.Top+px(6), c.Muted)
+		d.hits.addFocus(clr, act("sql-obj-search-clear", "", 0), "清除搜索")
+	}
 
 	content := r
 	content.Top = searchR.Bottom + px(8)
@@ -61,16 +73,13 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	y := content.Top - d.app.sidebarScroll
 	// 生产 / 测试 分组
 	active := d.app.currentSession()
+	renderedAny := false
 	for _, env := range []environment{envProd, envTest} {
-		var items []asset
-		for _, a := range d.app.assets {
-			if a.env == env && (filter == "" || assetMatches(a, filter)) {
-				items = append(items, a)
-			}
-		}
+		items := d.sqlObjVisibleAssets(env)
 		if len(items) == 0 {
 			continue
 		}
+		renderedAny = true
 		groupH := px(26)
 		p.textLeft(dc, box(r.Left+px(16), y, r.Right-r.Left-px(28), groupH), p.tableHead, c.Muted, env.label())
 		y += groupH
@@ -115,7 +124,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 					continue
 				}
 				for _, obj := range catalogFor(a.id) {
-					if filter != "" && !strings.Contains(strings.ToLower(obj), strings.ToLower(filter)) {
+					if !sqlObjObjectMatches(obj, filter) {
 						continue
 					}
 					orow := box(r.Left+px(28), y, r.Right-r.Left-px(36), px(30))
@@ -135,6 +144,14 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 			}
 		}
 		y += px(8)
+	}
+	// 无匹配空态：搜索文本非空且没有任何可见资产时给出明确提示。
+	if !renderedAny && filter != "" {
+		ex := box(content.Left+px(16), content.Top+px(12), content.Right-content.Left-px(32), px(22))
+		p.textLeft(dc, ex, p.table, c.Muted, "没有匹配的连接或对象")
+		if note := sqlObjSearchScopeNote(filter); note != "" {
+			p.textLeft(dc, box(content.Left+px(16), content.Top+px(36), content.Right-content.Left-px(32), px(18)), p.status, c.DisabledText, note)
+		}
 	}
 	d.app.sidebarBottomY = y
 	if maxScroll := max(0, y-content.Bottom+d.app.sidebarScroll); d.app.sidebarScroll > maxScroll {
