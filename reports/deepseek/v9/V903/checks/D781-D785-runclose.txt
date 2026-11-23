@@ -1,0 +1,6 @@
+V903 D781-D785 run-close:
+D781 运行中点关闭确认入口: closeSession runID!="" -> MessageBox YesNo.
+D782 放弃关闭 vs 继续取消两分支: decideCloseRunning(running, conf) -> closeCanceled/closeAfterConfirm.
+D783 取消期间保持归属/控件状态: s.closeAfterRun=true 延迟; runID 保留.
+D784 终态后只关原标签: removeQuerySession(index) 单选; activeAfterRemove.
+D785 迟到事件不误关其他标签: lateEventBelongsTo(sessionID+runID); TestV903LateEventOwnership.
