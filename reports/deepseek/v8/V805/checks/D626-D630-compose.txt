@@ -1,0 +1,6 @@
+V805 D626-D630 composition target identity (offline verified):
+D626 三输入控件组合起始稳定目标: beginCompose(kind) 记录 控件kind+session; TestV805CommitAppendsOnceToOrigin.
+D627 组合更新可见性(焦点/宽度/裁切): compositionDisplay 叠加临时串; paintFindBar/搜索框 textLeft 省略.
+D628 提交只追加发起控件一次: commitCompose 焦点一致才允许一次; TestV805CommitAppendsOnceToOrigin.
+D629 失焦/切模块/关查找/切标签取消未提交: shouldCancelComposition(blur/module-switch/find-close/tab-switch); TestV805CancelCompositionOnContextChange.
+D630 真假 WM_CHAR 重复确定性去重: dedupWMChar(prev,cur,isRepeat); TestV805DedupWMChar.
