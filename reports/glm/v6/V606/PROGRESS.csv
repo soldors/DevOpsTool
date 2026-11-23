@@ -28,4 +28,4 @@ G346,PASS,8936d7f,filter/reachability/append green
 G347,PASS,8936d7f,go test ./... 16 ok; probes PASS
 G348,PASS,8936d7f,source labels verified
 G349,PASS,8936d7f,INTEGRATION re-verify order
-G350,PASS,(final sha),FINAL.md; v6-V606-end tag
+G350,PASS,88d89eb,FINAL.md; v6-V606-end tag
