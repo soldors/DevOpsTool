@@ -69,7 +69,8 @@ func isProtectedAPIHeader(h apiHeader) bool {
 func apiAppendAPI(a *apiState, text string) {
 	switch a.editField {
 	case "url":
-		a.url += text
+		// V802/G566：URL 在光标处插入（rune 安全，IME/打字共用）。
+		apiURLInsertAt(a, text)
 	case "body":
 		a.body += text
 	case "hkey":
@@ -100,7 +101,8 @@ func apiBackspace(a *apiState) {
 	del := func(s string) string { return trimLastRune(s) }
 	switch a.editField {
 	case "url":
-		a.url = del(a.url)
+		// V802/G568：退格删除光标前一 rune。
+		apiURLDeleteBefore(a)
 	case "body":
 		a.body = del(a.body)
 	case "hkey":

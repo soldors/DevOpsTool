@@ -284,10 +284,16 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	if urlR.Right > urlR.Left {
 		p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
-		p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
-		// V602/G266：编辑焦点时在文本末尾绘制光标（约 2px 竖线；鼠标定位光标为跨线项）。
+		// V802/G570：横向可见窗口——从 urlView 起、按宽度拟合可见 rune 数。
+		textOrigin := inset(urlR, px(10), 0)
+		visW := urlR.Right - urlR.Left - px(20)
+		visibleRunes := fitRunes(dc, p.code, string([]rune(api.url)[int(api.urlView):]), visW)
+		visText := urlVisibleText(api, visibleRunes)
+		p.textLeft(dc, textOrigin, p.code, c.Text, visText)
+		// V802/G566：编辑焦点时在光标位置绘制竖线（点击定位 G564）。
 		if api.editField == "url" {
-			caretX := inset(urlR, px(10), 0).Left + textWidth(dc, p.code, api.url) + px(1)
+			caretRel := int(api.urlCaret) - int(api.urlView)
+			caretX := textOrigin.Left + urlCaretX(dc, p.code, visText, caretRel) + px(1)
 			if caretX < urlR.Right-px(8) {
 				caretY := (urlR.Top + urlR.Bottom) / 2
 				p.vLine(dc, caretX, caretY-px(8), px(16), c.Accent)

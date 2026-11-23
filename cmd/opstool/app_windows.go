@@ -431,6 +431,10 @@ type apiState struct {
 	// V702/G413：按请求 ID 的内存工作稿（R02 tab identity：ID 为唯一键，
 	// 切换互不串行；显式保存才落到 spec/store；失败保留重试）。
 	draftsByID map[string]*apiWorkingDraft
+	// V802/G563：URL 光标（rune 下标）与可见窗口起始（rune）——当前请求的
+	// 定位编辑状态；每请求恢复经工作稿（V802/G569）。
+	urlCaret int32
+	urlView  int32
 	// 响应分页/滚动
 	respScroll int
 	respTab    int    // 0 正文 1 响应头
