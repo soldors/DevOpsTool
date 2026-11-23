@@ -22,6 +22,8 @@
 
 ## 收件
 
+本轮的实际收件、代码复核和实机缺项见 [v12 联审](integration-review.md)。
+
 - 每五轮提交证据和台账后，运行 `pwsh -NoProfile -File .\tasks\long-run-v12\status.ps1 -Package V1201 -RequireCheckpoint`。第一组先通过，后续每组按同样方式校验。
 - 每包 end 后使用 `-Package V1201 -RequireComplete`。验单线使用 `-Agent DeepSeek -RequireComplete` 或 `-Agent GLM -RequireComplete`。验全部十包只传 `-RequireComplete`。
 - 真实目标缺失按 `PARTIAL` 记录。Agent 完成后，Codex 对原始收件、实测与产品代码分别联审，两线交齐后合并。 [边界和证据格式](contract.md)
