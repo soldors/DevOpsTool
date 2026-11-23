@@ -1,0 +1,10 @@
+UIA_CLIENT PASS x64/default
+UIA x64 controls=9, root=OpsTool 工作台, run=42,1114300,4,7, bounds=1898,342,114,42
+UIA_CLIENT PASS x64/invoke
+UIA x64 canceled in 30 ms
+UIA_CLIENT PASS x64/cancel
+UIA_CLIENT PASS x86/default
+UIA x86 controls=9, root=OpsTool 工作台, run=42,1310908,4,7, bounds=1898,342,114,42
+UIA_CLIENT PASS x86/invoke
+UIA x86 canceled in 37 ms
+UIA_CLIENT PASS x86/cancel

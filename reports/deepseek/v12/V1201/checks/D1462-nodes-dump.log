@@ -1,0 +1,10 @@
+ROOT name=OpsTool 工作台 type=ControlType.Window
+NODE type=ControlType.TabItem enabled=True name='SQL 工作台' bounds=749,264 117x69
+NODE type=ControlType.TabItem enabled=True name='API 调试' bounds=866,264 111x69
+NODE type=ControlType.TabItem enabled=True name='SSH 终端' bounds=977,264 111x69
+NODE type=ControlType.TabItem enabled=True name='SQL 追踪' bounds=1088,264 117x69
+NODE type=ControlType.TabItem enabled=True name='审计记录' bounds=1205,264 117x69
+NODE type=ControlType.TabItem enabled=True name='资产' bounds=1322,264 111x69
+NODE type=ControlType.Button enabled=True name='执行查询' bounds=1898,342 114x42
+NODE type=ControlType.Button enabled=False name='停止' bounds=860,399 96x36
+NODE type=ControlType.Text enabled=True name='只读连接' bounds=1823,350 54x27
