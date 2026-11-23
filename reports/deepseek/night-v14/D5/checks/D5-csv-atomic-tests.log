@@ -1,0 +1,8 @@
+=== RUN   TestD5WideTableRealFile
+--- PASS: TestD5WideTableRealFile (0.01s)
+=== RUN   TestD5MidWriteCancelLeavesOldAndNoTemp
+--- PASS: TestD5MidWriteCancelLeavesOldAndNoTemp (0.00s)
+=== RUN   TestD5CommitFailureLockedTargetKeepsOldAndRetries
+--- PASS: TestD5CommitFailureLockedTargetKeepsOldAndRetries (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.052s
