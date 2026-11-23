@@ -28,4 +28,4 @@ G496,PASS,7dd7032,window-entry steps in INTEGRATION (pager/detail/Esc/refocus)
 G497,PASS,7dd7032,shared paintHistoryTable contract intact (SQL history path untouched)
 G498,PASS,7dd7032,wiring requests in INTEGRATION (trace-row/trace-detail-close/pager/Esc)
 G499,PASS,7dd7032,checks/G499-boundary.md (payload/paths invisible in deliverables)
-G500,PASS,(final sha),FINAL.md; v7-V706-end tag
+G500,PASS,d978dba,FINAL.md; v7-V706-end tag
