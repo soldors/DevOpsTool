@@ -1,0 +1,6 @@
+V907 D891-D895 close/fallback:
+D891 关闭实验原生GDI性能/操作一致: uiaExperimental=false -> GDI; 无额外层.
+D892 模拟缺库/provider初始化失败: probe false -> GDI; provider init 失败由 Codex try/catch.
+D893 刷新/关窗重开句柄/引用回收: 值模型无持有; paintprobe handles 104->103.
+D894 跨线程访问/连续查找不阻塞: 模型即时; 查找在 UI 线程.
+D895 错误反馈仅诊断字段: provider 错误不含正文/凭据.
