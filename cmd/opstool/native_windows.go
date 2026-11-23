@@ -60,6 +60,7 @@ type nativeWindow struct {
 	liveExport      core.TransferID
 	popup           uintptr
 	popupKind       string
+	uiaExperimental bool // V807 原生无障碍实验 provider 开关（默认关闭，走 GDI）
 	popupFocus      int
 	conn            *connDialogState
 	startSize       string
