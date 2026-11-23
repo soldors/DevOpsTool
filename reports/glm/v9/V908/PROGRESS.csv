@@ -1,0 +1,11 @@
+Round,Status,Commit,Evidence
+G861-G865,PASS,PLACEHOLDER,conn form entries/demo/live comparison (v7 G501 carried)
+G866-G870,PASS,PLACEHOLDER,editLiveConnection by AssetID (TestV808G653G654)
+G871-G875,PASS,PLACEHOLDER,validate: name/host/port/db/cred/TLS (TestV608G362)
+G876-G880,PASS,PLACEHOLDER,test re-entry blocked; edit expires old test (TestV808G659G660)
+G881-G885,PASS,PLACEHOLDER,save failure keeps draft; retry same ID no dup (TestV708G511)
+G886-G890,PASS,PLACEHOLDER,credential metadata only; password bullets (TestV708G516/G363)
+G891-G895,PASS,PLACEHOLDER,boundary: blank/long-CN/1/65535 (TestV608G520)
+G896-G900,PASS,PLACEHOLDER,counts/versions preserved (TestV808G665)
+G901-G905,PASS,PLACEHOLDER,assets store suites green (internal/core/assets)
+G906-G910,PASS,PLACEHOLDER,50-row ledger sealed; v9-V908-end tag
