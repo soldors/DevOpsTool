@@ -1,0 +1,6 @@
+V909 D921-D925 Win7 candidate:
+D921 补丁 Go SDK 编译两架构: scripts\build.ps1 -Win7 -GoExe <patchGo> -> 本机缺补丁 Go -> PARTIAL.
+D922 当前 Windows 验证两包加载/启动: 标准包已 GDI 冒烟 PASS; Win7 包未构建.
+D923 Win7 SP1 窗口/SQL/取消: 无 Win7 实机 -> PARTIAL.
+D924 目标系统字体/剪贴板/只读绑定: 无 Win7 -> PARTIAL.
+D925 缺实机版本前提/复测步骤: 见 FINAL.
