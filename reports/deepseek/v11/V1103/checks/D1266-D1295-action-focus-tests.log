@@ -1,0 +1,52 @@
+=== RUN   TestD51FocusAnchor
+--- PASS: TestD51FocusAnchor (0.00s)
+=== RUN   TestD53ModalFocusScopeTrapsTab
+--- PASS: TestD53ModalFocusScopeTrapsTab (0.00s)
+=== RUN   TestD53ChangedFingerprintScopeHasOnlyClose
+--- PASS: TestD53ChangedFingerprintScopeHasOnlyClose (0.00s)
+=== RUN   TestD53ModalFocusLabelsNonBlank
+--- PASS: TestD53ModalFocusLabelsNonBlank (0.00s)
+=== RUN   TestD53EscapeRejectsHostKeyAndReturnsFocus
+--- PASS: TestD53EscapeRejectsHostKeyAndReturnsFocus (0.00s)
+=== RUN   TestV1007HandleGetObject
+--- PASS: TestV1007HandleGetObject (0.00s)
+=== RUN   TestV1007NativeProviderABI
+--- PASS: TestV1007NativeProviderABI (0.00s)
+=== RUN   TestV601ConnPickerChooseBindsAndResets
+--- PASS: TestV601ConnPickerChooseBindsAndResets (0.00s)
+=== RUN   TestV601ConnPickerFrozenWhileRunning
+--- PASS: TestV601ConnPickerFrozenWhileRunning (0.00s)
+=== RUN   TestV601ConnPickerOpenClose
+--- PASS: TestV601ConnPickerOpenClose (0.00s)
+=== RUN   TestV601ConnPickerRendersRows
+--- PASS: TestV601ConnPickerRendersRows (0.03s)
+=== RUN   TestV601SearchAppendBackspaceClear
+--- PASS: TestV601SearchAppendBackspaceClear (0.00s)
+=== RUN   TestV601SearchFilteringAndNoMatch
+--- PASS: TestV601SearchFilteringAndNoMatch (0.00s)
+=== RUN   TestV601ObjectMatchIncludesCatalog
+--- PASS: TestV601ObjectMatchIncludesCatalog (0.00s)
+=== RUN   TestV601SearchScopeNote
+--- PASS: TestV601SearchScopeNote (0.00s)
+=== RUN   TestV601SidebarRegistersSearchHits
+--- PASS: TestV601SidebarRegistersSearchHits (0.42s)
+=== RUN   TestV807EnumerateRootAndChildren
+--- PASS: TestV807EnumerateRootAndChildren (0.00s)
+=== RUN   TestV807ProviderDefaultOff
+--- PASS: TestV807ProviderDefaultOff (0.00s)
+=== RUN   TestV807EnabledFocusedAligned
+--- PASS: TestV807EnabledFocusedAligned (0.00s)
+=== RUN   TestV807SanitizeSensitive
+--- PASS: TestV807SanitizeSensitive (0.00s)
+=== RUN   TestV807NoBodyLeak
+--- PASS: TestV807NoBodyLeak (0.00s)
+=== RUN   TestV903ActiveAfterRemove
+--- PASS: TestV903ActiveAfterRemove (0.00s)
+=== RUN   TestV903LateEventOwnership
+--- PASS: TestV903LateEventOwnership (0.00s)
+=== RUN   TestV903CloseDialogReacquiresTabAndKeepsActiveInput
+--- PASS: TestV903CloseDialogReacquiresTabAndKeepsActiveInput (0.01s)
+=== RUN   TestV903NewTabDoesNotInheritBrowseAsExecutionTarget
+--- PASS: TestV903NewTabDoesNotInheritBrowseAsExecutionTarget (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.503s
