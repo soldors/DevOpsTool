@@ -1,0 +1,11 @@
+你是 OpsTool 的 GLM。在 D:\Codes\DevOpsTool\.cache\night-v17\glm-modules 执行 night-v17 夜间长任务。分支 night-v17-glm，共同起点 night-v17-follow-up-base。读 D:\Codes\DevOpsTool\tasks\night-v17\README.md、D:\Codes\DevOpsTool\tasks\night-v17\glm.md、D:\Codes\DevOpsTool\tasks\night-v17\ownership.json、AGENT.md 与 v14 联合评审。用户 HTML 原型及界面规范用于前台验收。
+
+主任务 G1–G5 API 环境变量预览与缺项门禁、SSH 双会话指纹确认归属、SFTP 双传输进度与单项取消、生产资产 TLS 与只读状态联动、审计存储故障与界面恢复。候补 G6–G10 API 方法切换与正文草稿边界、SSH 终端文本显示与内容隔离、资产分类筛选和详情回焦、追踪耗时阈值和缺省值、API 环境旧数据的秘密迁移与回滚。首做 G1。缺目标机、前台或其它资源时，实测能验证的部分，记录 PARTIAL 与补测条件，转 G6 或能执行的下一个任务。
+
+从用户正常入口复现，发现缺陷时只在本线范围最小修复并复跑同一动作。DevTools 参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，对照任务单 R 编号。已有报告可作为基线证据，新交付说明新增观察或修复。共享模块给 Codex 最小复现和建议。使用隔离、授权的测试环境和合成数据，保留项目现行只读、保护凭据、TLS、指纹和覆盖确认策略。原生当前机、目标系统、回环、模拟、注入分层汇报。
+
+每项用独立提交收录 reports/glm/night-v17/<任务ID>/RESULT.md 与对应实际证据。提交后运行以下命令，把任务 ID 替换为当前项。首项结构过检后继续，无需等待人工批准。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue night-v17 -Agent GLM -Task G1
+
+主任务与可执行候补处理完，或只剩环境阻塞时，单独提交 reports/glm/night-v17/FINAL.md，汇总每项实测结果、各自证据与检查点、前后源码 SHA、涉及共享的最小变更与待实机项。Codex 负责本地联审合并，用户负责分发。

@@ -6,6 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
+| [night-v17 夜间任务](tasks/night-v17/README.md) | 两线各 5 主 5 候补，按独立交付件收件 |
 | [night-v16 夜间任务](tasks/night-v16/README.md) | 两线各 3 主 3 候补，补 SQL 历史详情及非 SQL 真实路径 |
 | [night-v15 夜间任务](tasks/night-v15/README.md) | 两线各 3 个主任务、3 个候补，首项过检后连续执行 |
 | [v14 夜间开发队列](tasks/night-v14/README.md) | 两线各 3 个主任务、3 个候补，续用 v14 工作树与收件 |
