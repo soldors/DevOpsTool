@@ -31,4 +31,4 @@ G648,PASS,13eec7c,shared paintHistoryTable contract intact (SQL path untouched)
 G649,PASS,13eec7c,wiring requests: audit-copy-summary dispatch (INTEGRATION)
 G500-range reserved
 G649b,PASS,13eec7c,reserved
-G650,PASS,(final sha),FINAL.md; v8-V806-end tag
+G650,PASS,bbe2c30,FINAL.md; v8-V806-end tag
