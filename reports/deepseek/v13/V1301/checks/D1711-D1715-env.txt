@@ -1,0 +1,7 @@
+OS: Microsoft Windows NT 10.0.26300.0
+Build: 26300
+Go(std): go version go1.26.1 windows/amd64
+Go(win7): go version go1.26.1 windows/amd64
+Win7GoPath: D:\Codes\DevOpsTool\.cache\go-win7-local-1.26.1\bin\go.exe
+User: admin
+Screen: 1707x1067
