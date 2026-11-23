@@ -1,0 +1,12 @@
+=== RUN   TestD5ActivateAndCycle
+--- PASS: TestD5ActivateAndCycle (0.00s)
+=== RUN   TestD5CloseNeighborFallback
+--- PASS: TestD5CloseNeighborFallback (0.00s)
+=== RUN   TestD5PerEditorDraftCaretPreserved
+--- PASS: TestD5PerEditorDraftCaretPreserved (0.00s)
+=== RUN   TestD5SessionCountTracksPanes
+--- PASS: TestD5SessionCountTracksPanes (0.00s)
+=== RUN   TestV903ActiveAfterRemove
+--- PASS: TestV903ActiveAfterRemove (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.031s
