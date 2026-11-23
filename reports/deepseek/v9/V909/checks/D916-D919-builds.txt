@@ -1,0 +1,10 @@
+V909 candidate/build evidence (Win11 kernel AMD64, Go1.26.1, 本机150%=144DPI, HEAD at V909-start=da771d7):
+- go build ./... = 0; go vet ./... = 0; go test ./... FAIL=0
+- -smoke -render gdi PASS; -smoke -render d2d PASS
+- -paintprobe RESULT=PASS gdi-handles 104->103; -keyboardprobe RESULT=PASS
+- -uia-probe: UIAutomationCore provider API available: true
+- x64 build exit0 sha256=A90F4852F8F8B111DA64AAAFFA6D9D2FCAB45C8A1CE4A533BCB7F81CDF17B12F
+- x86 build exit0 sha256=CCCE05845A2BAB1D8B41C479CDB552DABE989A8060D7E5061890C0A1A84F5DA6
+- Win7 build: scripts\build.ps1 -Win7 需 -GoExe(补丁 Go) -> 本机无 -> PARTIAL
+- SCOPE: only cmd/opstool/ui_v9_* + reports (owned); no GLM/shared files touched.
+SCREENSHOTS: desktop LOCKED (lock screen) -> native foreground screenshots blocked; UI screenshots captured earlier this session exist only where unlocked; V909 matrix recapture = manual step.
