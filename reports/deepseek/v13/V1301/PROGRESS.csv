@@ -44,3 +44,8 @@
 "D1753","PASS","cf3a4922d804addab540085f71262251287b6af6","LOCAL|checks/D1751-D1755.md|D1753 synthetic first screen"
 "D1754","PASS","cf3a4922d804addab540085f71262251287b6af6","INJECT|checks/D1754-paintprobe.log|D1754 GDI+D2D smoke PASS"
 "D1755","PASS","cf3a4922d804addab540085f71262251287b6af6","SOURCE|checks/D1751-D1755.md|D1755 shared build diff"
+"D1756","PASS","854417c55d3d718ffa6dd29f0dcc8404a5c4fe33","LOCAL|checks/D1756-D1760.md|D1756 rerun key paths"
+"D1757","PASS","854417c55d3d718ffa6dd29f0dcc8404a5c4fe33","SOURCE|checks/D1716-D1719-candidates-pe.txt|D1757 four candidates status"
+"D1758","PASS","854417c55d3d718ffa6dd29f0dcc8404a5c4fe33","SOURCE|checks/D1756-D1760.md|D1758 retain target/patch diff"
+"D1759","PASS","854417c55d3d718ffa6dd29f0dcc8404a5c4fe33","SOURCE|checks/D1756-D1760.md|D1759 accept script"
+"D1760","PASS","854417c55d3d718ffa6dd29f0dcc8404a5c4fe33","SOURCE|checks/D1756-D1760.md|D1760 seal 50 + matrix"
