@@ -23,4 +23,4 @@ G671,PASS,1421f1c,boundary: blank/long-CN/1/65535 (TestV608G520 rerun green)
 G672,PASS,1421f1c,narrow popup reachability = chrome shared; validate messages via tested
 G673,PASS,1421f1c,keyboard Tab/Enter/Esc order = field order test
 G674,PASS,1421f1c,save-failure/dup-name evidence archived
-G675,PASS,(final sha),FINAL.md; v8-V808-end tag
+G675,PASS,0063220,FINAL.md; v8-V808-end tag
