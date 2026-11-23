@@ -1,0 +1,5 @@
+V801 window/DPI anchor ledger (Win11 kernel AMD64, Go1.26.1, 本机150%=144DPI)
+top bar=46 / session bar=40 / sql toolstrip=32 / sidebar=268 (compact 208) / status=28 / row=34 / detail=320 / radius 6/8
+D562 caption hit: title-blank/brand/nav/window-buttons via hitTestClient (TestWindowCaptionKeepsTopBarControlsClickable) 96/120/144 x maximized
+D566 center: initialWindowRect center in work area; D567 oversize clamped visible (TestV801OversizeClampedVisible)
+DPI samples: shots/D561-1440@96, D561-1000@96, D561-dark@96, D575-dpi120(实际1500x950,模拟), D575-dpi144(实际1500x1000,模拟)
