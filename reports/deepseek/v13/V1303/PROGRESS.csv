@@ -9,3 +9,8 @@
 "D1768","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","SIM_DPI|shots/D1768-dpi120.png|D1768 pixel hit rect"
 "D1769","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","LOCAL|checks/D1766-D1770.md|D1769 visual center"
 "D1770","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","LOCAL|checks/D1766-D1770.md|D1770 narrow clickable"
+"D1771","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","LOCAL|checks/D1786-D1790.md|D1786 logical width"
+"D1772","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","LOCAL|checks/D1786-D1790.md|D1787 drag split tab"
+"D1773","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","LOCAL|checks/D1786-D1790.md|D1788 compact scroll"
+"D1774","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","LOCAL|checks/D1786-D1790.md|D1789 no overlap"
+"D1775","PASS","9d97357f5296bdf3becdce04ddef5e646b128a49","SOURCE|checks/D1786-D1790.md|D1790 fix clip"
