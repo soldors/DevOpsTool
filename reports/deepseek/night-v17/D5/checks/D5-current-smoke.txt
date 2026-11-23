@@ -1,0 +1,3 @@
+dist\win7\OpsTool-Win7-x86.exe exit=0
+dist\win7\OpsTool-Win7-x64.exe exit=0
+dist\opstool-v17-x86.exe exit=0
