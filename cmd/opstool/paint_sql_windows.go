@@ -20,6 +20,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.paintEditorFrame(dc, l)
 	d.paintSplitter(dc, l)
 	d.paintResults(dc, l)
+	d.paintConnPicker(dc) // V601 连接下拉浮层（置于最上层）
 }
 
 // ---------- 对象浏览器（D04） ----------
@@ -414,6 +415,13 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	selR := box(x, btnY, selW, btnH)
 	drawSelect(dc, p, c, selR, connectionLabel(d.app), running, d.hoverIn(selR))
 	d.hits.addFocus(selR, act("conn", "", 0), "查询连接")
+	// V601 连接下拉按钮（本线原型）：展示各连接环境/库/只读并可浏览选择。
+	opn := box(selR.Right+px(4), btnY, px(28), btnH)
+	drawSecondaryButton(dc, p, c, opn, "", !running, d.hoverIn(opn))
+	drawChevron(dc, p, (opn.Left+opn.Right)/2, (opn.Top+opn.Bottom)/2, px(4), true, cond(running, c.DisabledText, c.Muted))
+	if !running {
+		d.hits.addFocus(opn, act("conn-open", "", 0), "选择连接（浏览）")
+	}
 
 	// 右侧：光标位置（唯一一处）。编码不再常驻（编码在编辑器内 Superseded，见原值）。
 	ln, col := 1, 1

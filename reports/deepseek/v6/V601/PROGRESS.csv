@@ -1,0 +1,6 @@
+"Round","Status","Commit","Evidence"
+"261","PASS","8c3b3997dac5acb7ddff632e2219c2a8d3b38721","核对基线对象树/执行目标/连接三路径; shots/D261-baseline.png (1440x900@96 模拟)"
+"262","PASS","8c3b3997dac5acb7ddff632e2219c2a8d3b38721","复现:搜索框此前无焦点/无输入路由(缺口); 现登记 sql-obj-search 焦点命中; TestV601SidebarRegistersSearchHits"
+"263","PASS","8c3b3997dac5acb7ddff632e2219c2a8d3b38721","实现搜索文字/清除/无匹配态: sqlObjSearchAppend/Backspace/Clear + 无匹配空态; shots/D263-searchbox.png; TestV601*"
+"264","PASS","8c3b3997dac5acb7ddff632e2219c2a8d3b38721","搜索范围=已加载资产+已展开catalog; sqlObjSearchScopeNote 区分未加载服务端对象; TestV601ObjectMatchIncludesCatalog"
+"265","PASS","8c3b3997dac5acb7ddff632e2219c2a8d3b38721","搜索输入/清除/空态最小回归: TestV601SearchAppendBackspaceClear/SearchFilteringAndNoMatch"
