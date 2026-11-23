@@ -28,4 +28,4 @@ G376,PASS,ef5c3a4,go test ./... 16 ok; paintprobe/keyboardprobe/smoke PASS
 G377,PASS,ef5c3a4,TestV608G377AssetOpenBindsSession: module switch + selection binding; SQL pane E2E post-merge
 G378,PASS,ef5c3a4,assets.Validate untouched; stored format untouched (internal suites green)
 G379,PASS,ef5c3a4,pending: CN IME in popup fields, real DPI, real connection — see FINAL
-G380,PASS,(final sha),FINAL.md; v6-V608-end tag
+G380,PASS,d33be9f,FINAL.md; v6-V608-end tag
