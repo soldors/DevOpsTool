@@ -28,6 +28,8 @@
 
 ## 收件
 
+实际提交核对及候选结果见 [v13 联审](integration-review.md)。
+
 复制该线总提示词即可开始八包。开工记录实际授权的桌面、独立 Win7/Win10、缩放、读屏/IME 和回环库可用性。缺目标环境的轮次按实际结果标记并继续。
 
 每五轮在自己的工作树提交证据，使用 [台账生成工具](write-progress-group.ps1) 或标准 CSV 追加五行。以 `-Package V1301 -RequireCheckpoint` 检查当前组；该包完成后用 `-Package V1301 -RequireComplete`，通过后进入下一包。单线收件 `pwsh -NoProfile -File .\tasks\long-run-v13\status.ps1 -Agent DeepSeek -RequireComplete`，GLM 将 Agent 改为 `GLM`。两条线交齐后由 Codex 联审复测和本地合并。 [详细所有权与证据格式](contract.md)

@@ -9,4 +9,3 @@ Line |
  124 |  … -or $process.ExitCode -ne 0) { throw "Close failed for $arch/$mode" }
      |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
      | Close failed for x86/default
-
