@@ -1,6 +1,6 @@
 "Round","Status","Commit","Evidence"
 "D1511","PASS","703c9d9","SOURCE|checks/D1511-D1515.md|D1511 v11 IME host/entry"
-"D1512","PASS","703c9d9","INJECT|checks/D1548-ime-modal-tests.log|D1512 CN/fullwidth/surrogate samples"
+"D1512","PASS","703c9d9","INJECT|checks/D1511-D1515.md|D1512 CN/fullwidth/surrogate samples"
 "D1513","PASS","703c9d9","SOURCE|checks/D1511-D1515.md|D1513 authorized session/IME premise"
 "D1514","PARTIAL","703c9d9","SOURCE|checks/D1511-D1515.md|D1514 real IME name/scaling (no real IME)"
 "D1515","PASS","703c9d9","SOURCE|checks/D1511-D1515.md|D1515 PID foreground repro"
