@@ -1,0 +1,6 @@
+V903 D791-D795 catalog recovery (live PARTIAL):
+D791 schema 返回上层/刷新/末页变化: catalog-up + clampCatalogOffset (TestV701ClampCatalogOffset).
+D792 保留有效层级/父节点位置: req.Kind/DB/Schema 保持; catalog-up 逐层降.
+D793 切浏览连接旧目录任务取消: browseAsset -> cancelLiveBrowse(s).
+D794 连接资产变化安全回退: assetFor 缺失 -> 未绑定文本; object 撤.
+D795 失败提示/重试入口: catalog-retry + message.
