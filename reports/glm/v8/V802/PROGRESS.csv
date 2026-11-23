@@ -29,4 +29,4 @@ G586,PASS,3dbe8fe,go test ./... 16 ok; vet clean; probes PASS
 G587,PASS,3dbe8fe,shots api-{light,dark,compact,dpi125} (v8 build)
 G588,PASS,3dbe8fe,D60/D31/D32/D62 loopback rerun green
 G589,PASS,3dbe8fe,pending: real-device dark 125/150 (simulated done)
-G590,PASS,(final sha),FINAL.md; v8-V802-end tag
+G590,PASS,7e51830,FINAL.md; v8-V802-end tag
