@@ -28,4 +28,4 @@ G556,PASS,(final),150-round ledger verified vs tags and CSVs (checks/G556-ledger
 G557,PASS,(final),per-package references adopted/verified (checks in each package)
 G558,PASS,(final),cross-line wiring by entry/priority = checks/G558-wiring.md
 G559,PASS,(final),SHA continuity verified (each start = previous end; checkpoints every 5 rounds)
-G560,PASS,(final sha),FINAL.md sealed; v7-V710-end tag
+G560,PASS,bfd5b21,FINAL.md sealed; v7-V710-end tag
