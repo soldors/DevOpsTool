@@ -1,0 +1,11 @@
+Round,Status,Commit,Evidence
+G261,PASS,(ckpt),checks/G261-relations.md
+G262,PASS,(ckpt),v6APISamples in ui_v6_modules_api_edit_windows_test.go (long URL/dup headers/empty/secret)
+G263,PASS,(ckpt),TestV602G263DraftOwnership + FIX: orphanDraft (app_windows/api_ops) no-selection edits kept and inherited by addAPIRequest
+G264,PASS,(ckpt),TestV602G264FocusRetention: send/cancel/preset keep editField+content; reselect resets
+G265,PASS,(ckpt),checkpoint: go build/vet ok, full cmd/opstool suite ok
+G266,PASS,(ckpt2),TestV602G266URLCaretModel: end-caret paint + rune backspace; mouse-position caret = cross-line (G285)
+G267,PASS,(ckpt2),TestV602G267ParamModel + ParamEditingFlow: order/dup/bare params, escape roundtrip, hits api-pkey/pval/pdel/padd, typing writes URL
+G268,PASS,(ckpt2),TestV602G268HeaderDeleteAndMask: apiHeaderDeleteAt clamps edit index, dup keys kept, protected mask reused
+G269,PASS,(ckpt2),TestV602G269BodyRoundtrip: multiline body verbatim in snapshot and after send
+G270,PASS,(ckpt2),shots wide/narrow before-after (pending capture batch)
