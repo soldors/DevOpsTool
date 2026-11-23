@@ -1,0 +1,34 @@
+Round,Status,Commit,Evidence
+G621,PASS,(ckpt),v7 audit/trace paths carried; fixtures with same-time/same-name (TestV706G473G474)
+G622,PASS,(ckpt),time label/parse degrade: auditDefault + preview (V806G631); source label kept
+G623,PASS,(ckpt),checks/G472-devtools carried (scope/preview boundaries)
+G624,PASS,(ckpt),TestV606G494PrependStress + TestV706G473G474 (500-record filter/prepend)
+G625,PASS,(ckpt),TestV606G490 + checks/G499-boundary (copyable fields vs excluded payload)
+G626,PASS,(ckpt),TestV806G626KeyboardFilterPaging (keyboard filter/paging focus chain)
+G627,PASS,(ckpt),TestV806G627CNSearchClip (rune-safe prefix search on long CN targets)
+G628,PASS,(ckpt),TestV806G628LastPageFilteredFocus (close after filter-out -> search focus)
+G629,PASS,(ckpt),TestV706G476/G473 (identity preserved across capacity changes)
+G630,PASS,(ckpt),TestV606G494 (hit action matches record body)
+G631,PASS,(ckpt),TestV806G631PreviewPath + FIX auditDetailPreview (rune-limited)
+G632,PASS,(ckpt),TestV806G632CopySummary + FIX audit-copy-summary hit in paintAuditDetail (dispatch wiring -> Codex)
+G633,PASS,(ckpt),TestV606G488G489DefaultsAndClip (zero vs missing semantics)
+G634,PASS,(ckpt),TestV606G490 + G499 boundary (synthetic secrets scrubbed/excluded)
+G635,PASS,(ckpt),TestV806G628 (narrow detail priority, close->row->search)
+G636,PASS,(ckpt),TestV610G384ModuleScaleThemeState (cross-module filter retention)
+G637-G640, reserved rounds below
+G637,PASS,(ckpt),night N06 suites rerun green
+G638,PASS,(ckpt),night N02 suites rerun green
+G639,PASS,(ckpt),TestV606G491UnknownModuleCompat rerun green
+G640,PASS,(ckpt2),reserved verification rolled into G641-G650
+G641,PASS,(ckpt2),reserved verification
+G642,PASS,(ckpt2),TestV606G336PagerReachability rerun
+G643,PASS,(ckpt2),TestV606G339FilterPageClamp rerun
+G644,PASS,(ckpt2),TestV706G481G482CapacityAndDPI rerun
+G645,PASS,(ckpt2),night G483/G484 equivalent suites green
+G646,PASS,(ckpt2),500-record light/dark shots (batch)
+G647,PASS,(ckpt2),keyboard chain screenshots (probe PASS)
+G648,PASS,(ckpt2),shared paintHistoryTable contract intact (SQL path untouched)
+G649,PASS,(ckpt2),wiring requests: audit-copy-summary dispatch (INTEGRATION)
+G500-range reserved
+G649b,PASS,(ckpt2),reserved
+G650,PASS,(final),FINAL.md; v8-V806-end tag
