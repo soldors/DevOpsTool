@@ -1,0 +1,5 @@
+请以 DeepSeek 在 D:\Codes\DevOpsTool\.cache\long-run-v8\deepseek-ui 的 v8-deepseek 分支完成 V807 D651–D680，共 30 轮。
+
+先读 D:\Codes\DevOpsTool\tasks\long-run-v8\V807.md、contract.md、ownership.json，核对 Git 当前分支、工作树和 SHA。全新开工以 v8-V805-end 为起点，续跑按本包开始标签与已提交证据继续。任务目标是在隔离实验入口做真实无障碍客户端枚举，验证线程、生命周期与回退。 验收目标为公共导航和必要状态可由 Windows 客户端真实读取，默认继续使用现有 GDI 路径。
+
+按任务单顺序实施。每 5 轮提交一组实质证据，使用当组独立的已提交 SHA。共享文件由 Codex 接线。用 reports/deepseek/v8/V807/PROGRESS.csv 记录 30 轮，使用 UTF-8 CSV 序列化。先提交证据，再写 SHA。真实窗口、回环、注入测试和目标环境分别记账，写清尚未完成的验收。准备 FINAL.md、INTEGRATION.md 和证据后，创建 v8-V807-end。开始标签为 v8-V807-start。保留本地分支供统一联审。

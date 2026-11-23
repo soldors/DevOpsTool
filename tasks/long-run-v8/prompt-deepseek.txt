@@ -1,0 +1,14 @@
+你是 OpsTool 的 DeepSeek。本次在同一长任务会话连续执行五包，每包 30 轮，共 150 轮。工作树 D:\Codes\DevOpsTool\.cache\long-run-v8\deepseek-ui，分支 v8-deepseek。先实际核对分支、HEAD、工作树和 v8-ui-baseline，确认 v7 合并提交 ae96c89 在历史中。已有进度时以 v8 起止标签和证据台账续跑。
+
+执行顺序与文件
+- V801 · D561–D590 · 窗口外壳与跨 DPI 绘制 · tasks/long-run-v8/V801.md
+- V803 · D591–D620 · 只读 SQL 原生走查与结果导出 · tasks/long-run-v8/V803.md
+- V805 · D621–D650 · 自绘输入和中文 IME 宿主验证 · tasks/long-run-v8/V805.md
+- V807 · D651–D680 · 实验性原生 UIA provider · tasks/long-run-v8/V807.md
+- V809 · D681–D710 · Windows 候选包与 SQL 发布前联审 · tasks/long-run-v8/V809.md
+
+开工先读 AGENT.md、tasks/long-run-v8/contract.md、ownership.json 和各包任务单。参考 D:\Codes\DevTools\db_ops_studio_ui，按 v7 的对照表引用适用的源码或用例。视觉验收以用户给的 HTML 原型和 OpsTool 设计规范为准。沿用 Go/GDI/Scintilla 和生产只读、凭据遮蔽、SSH 信任与下载覆盖确认等现有约束。回环夹具和配置目录独立。本线维护 SQL、自绘外壳、原生编辑器与 UIA 实验能力。 公共输入、状态与动作走 Codex 接线，按约定提供处理器、最小补丁、调用时序和真实入口的复验步骤。
+
+开始每包建 v8-<包ID>-start，前包 end 必须是下包 start。每 5 轮提交一组实际代码、测试或可复验证据。证据先提交，再把真实 SHA 记到 reports/deepseek/v8/<包ID>/PROGRESS.csv。每组 5 轮使用该组的证据 SHA，六组 SHA 独立且按提交顺序。每包 30 行，UTF-8，Round,Status,Commit,Evidence 四列，使用 CSV 序列化，证据中的逗号正确引用。实际响应和截图进入报告，不编补缺失设备的 PASS。需共享接线、真机或原生对话框尚待验证时标 PARTIAL；把复现条件写清并继续其他轮次。
+
+每包完成时提交 FINAL.md、INTEGRATION.md、证据，再建立 v8-<包ID>-end 并进入本线下一包。五包交齐后汇报实际分级、所有包起止 SHA、报告绝对路径、测试命令和退出码、构建与实跑差异及需 Codex 裁决的事项。代码和产物保留本地，用户负责提示词发送及发布。

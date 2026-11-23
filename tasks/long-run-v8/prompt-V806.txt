@@ -1,0 +1,5 @@
+请以 GLM / ZCode 在 D:\Codes\DevOpsTool\.cache\long-run-v8\glm-modules 的 v8-glm 分支完成 V806 G621–G650，共 30 轮。
+
+先读 D:\Codes\DevOpsTool\tasks\long-run-v8\V806.md、contract.md、ownership.json，核对 Git 当前分支、工作树和 SHA。全新开工以 v8-V804-end 为起点，续跑按本包开始标签与已提交证据继续。任务目标是打磨长列表搜索、摘要复制与错误恢复，保持本地记录和生产凭据边界。 验收目标为长列表可定位、翻页和返回对应原记录；实际显示和复制只使用允许的脱敏字段。
+
+按任务单顺序实施。每 5 轮提交一组实质证据，使用当组独立的已提交 SHA。共享文件由 Codex 接线。用 reports/glm/v8/V806/PROGRESS.csv 记录 30 轮，使用 UTF-8 CSV 序列化。先提交证据，再写 SHA。真实窗口、回环、注入测试和目标环境分别记账，写清尚未完成的验收。准备 FINAL.md、INTEGRATION.md 和证据后，创建 v8-V806-end。开始标签为 v8-V806-start。保留本地分支供统一联审。

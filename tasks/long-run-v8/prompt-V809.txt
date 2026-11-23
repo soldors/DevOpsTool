@@ -1,0 +1,5 @@
+请以 DeepSeek 在 D:\Codes\DevOpsTool\.cache\long-run-v8\deepseek-ui 的 v8-deepseek 分支完成 V809 D681–D710，共 30 轮。
+
+先读 D:\Codes\DevOpsTool\tasks\long-run-v8\V809.md、contract.md、ownership.json，核对 Git 当前分支、工作树和 SHA。全新开工以 v8-V807-end 为起点，续跑按本包开始标签与已提交证据继续。任务目标是收口前四包并完成同一源码 SHA 的窗口、SQL、IME 和兼容矩阵。 验收目标为构建与实跑分列；每个交付结果关联候选包、设备/系统、探针或最低复现。
+
+按任务单顺序实施。每 5 轮提交一组实质证据，使用当组独立的已提交 SHA。共享文件由 Codex 接线。用 reports/deepseek/v8/V809/PROGRESS.csv 记录 30 轮，使用 UTF-8 CSV 序列化。先提交证据，再写 SHA。真实窗口、回环、注入测试和目标环境分别记账，写清尚未完成的验收。准备 FINAL.md、INTEGRATION.md 和证据后，创建 v8-V809-end。开始标签为 v8-V809-start。保留本地分支供统一联审。

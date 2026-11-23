@@ -1,0 +1,178 @@
+param([switch]$RequireComplete)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$worktrees = Join-Path $root '.cache/long-run-v8'
+$packages = Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'packages.csv')
+$stamp = 'v8'
+$issues = [System.Collections.Generic.List[string]]::new()
+$ownership = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ownership.json') -Raw | ConvertFrom-Json -AsHashtable
+
+function Read-ProgressCsv([string]$Text, [string]$Id) {
+    $parser = [Microsoft.VisualBasic.FileIO.TextFieldParser]::new([System.IO.StringReader]::new($Text))
+    $parser.SetDelimiters(',')
+    $parser.HasFieldsEnclosedInQuotes = $true
+    try {
+        if ($parser.EndOfData -or (($parser.ReadFields()) -join ',') -cne 'Round,Status,Commit,Evidence') {
+            $issues.Add("$Id invalid CSV header")
+            return
+        }
+        while (!$parser.EndOfData) {
+            $line = $parser.LineNumber
+            $fields = $parser.ReadFields()
+            if ($fields.Count -ne 4 -or @($fields | Where-Object { $_ -match '[\r\n]' }).Count) {
+                $issues.Add("$Id malformed CSV record at line $line")
+                continue
+            }
+            [pscustomobject]@{ Round = $fields[0]; Status = $fields[1]; Commit = $fields[2]; Evidence = $fields[3] }
+        }
+    } catch [Microsoft.VisualBasic.FileIO.MalformedLineException] {
+        $issues.Add("$Id malformed CSV near line $($parser.ErrorLineNumber)")
+    } finally {
+        $parser.Dispose()
+    }
+}
+
+$rows = foreach ($pkg in $packages) {
+    $id = $pkg.Package
+    $tree = Join-Path $worktrees $pkg.Worktree
+    if (-not (Test-Path -LiteralPath $tree -PathType Container)) {
+        [pscustomobject]@{ Package = $id; State = 'NO_WORKTREE'; Recorded = '0/30'; Pending = 30; Partial = 0; Blocked = 0; Unverified = 0; Head = ''; Changed = 0; Dirty = 0 }
+        continue
+    }
+
+    $issueCount = $issues.Count
+    $branch = git -C $tree branch --show-current
+    if ($branch -ne $pkg.Branch) { $issues.Add("$id branch $branch, expected $($pkg.Branch)") }
+    $head = git -C $tree rev-parse --short HEAD
+    $dirty = @(git -C $tree status --porcelain)
+    $start = git -C $tree rev-parse --verify --quiet "refs/tags/$stamp-$id-start"
+    $end = git -C $tree rev-parse --verify --quiet "refs/tags/$stamp-$id-end"
+    $expected = @(([int]$pkg.Start)..([int]$pkg.End) | ForEach-Object { "$($pkg.Prefix)$_" })
+    $rangeEnd = if ($end) { $end } else { 'HEAD' }
+    $changed = @()
+    $records = @()
+    $seen = @{}
+    $checked = @{}
+
+    if ($start) {
+        $previous = if ($pkg.Previous) { "refs/tags/$stamp-$($pkg.Previous)-end" } else { "refs/tags/v8-ui-baseline" }
+        $expectedStart = git -C $tree rev-parse --verify --quiet $previous
+        if ($start -ne $expectedStart) { $issues.Add("$id start differs from the prior handoff") }
+        git -C $tree merge-base --is-ancestor $start $rangeEnd
+        if ($LASTEXITCODE -ne 0) { $issues.Add("$id review range is not descended from start") }
+        git -C $tree merge-base --is-ancestor $rangeEnd HEAD
+        if ($LASTEXITCODE -ne 0) { $issues.Add("$id end is outside the active branch") }
+        $changed = @(git -C $tree diff --name-status --no-renames "$start..$rangeEnd")
+        $source = $ownership[$pkg.Agent]
+        foreach ($entry in $changed) {
+            $file = ($entry -split [char]9, 2)[1]
+            if ($file -and $file -notmatch $source -and -not $file.StartsWith("$($pkg.Report)/")) {
+                $issues.Add("$id path outside ownership: $file")
+            }
+        }
+    } elseif ($end) {
+        $issues.Add("$id end exists without start")
+    }
+
+    if ($end) {
+        foreach ($name in 'PROGRESS.csv', 'FINAL.md', 'INTEGRATION.md') {
+            git -C $tree cat-file -e ('{0}:{1}/{2}' -f $end, $pkg.Report, $name) 2>$null
+            if ($LASTEXITCODE -ne 0) { $issues.Add("$id missing $name in end commit") }
+        }
+        $content = @(git -C $tree show ('{0}:{1}/PROGRESS.csv' -f $end, $pkg.Report) 2>$null)
+        if ($LASTEXITCODE -eq 0) { $records = @(Read-ProgressCsv ($content -join [Environment]::NewLine) $id) }
+    } else {
+        $working = Join-Path $tree "$($pkg.Report)/PROGRESS.csv"
+        if (Test-Path -LiteralPath $working -PathType Leaf) {
+            $records = @(Read-ProgressCsv (Get-Content -LiteralPath $working -Raw -Encoding UTF8) $id)
+        }
+    }
+
+    if ($end -and $RequireComplete) {
+        if ($dirty.Count) { $issues.Add("$id branch has $($dirty.Count) dirty paths") }
+        if ($id -in 'V809','V810' -and (git -C $tree rev-parse HEAD) -ne $end) {
+            $issues.Add("$id final tag differs from branch HEAD")
+        }
+    }
+    $unverified = 0
+    foreach ($record in $records) {
+        $round = $record.Round
+        if ($round -cmatch '^\d+$') { $round = "$($pkg.Prefix)$round" }
+        if ($round -cnotin $expected) { $issues.Add("$id unexpected round '$round'"); continue }
+        if ($seen.ContainsKey($round)) { $issues.Add("$id duplicate round $round"); continue }
+        $seen[$round] = $record
+        if ($record.Status -cnotin 'PASS', 'PARTIAL', 'BLOCKED') { $issues.Add("$id $round invalid status"); continue }
+        if ($record.Status -ne 'PASS') { $unverified++ }
+        if (-not $record.Evidence) { $issues.Add("$id $round missing evidence") }
+        $sha = $record.Commit
+        if ($sha -notmatch '^[0-9a-f]{7,40}$') { $issues.Add("$id $round missing or invalid checkpoint SHA"); continue }
+        if (-not $checked.ContainsKey($sha)) {
+            $full = git -C $tree rev-parse --verify --quiet "$sha^{commit}"
+            $valid = $false
+            if ($start -and $full -and $full -ne $start) {
+                git -C $tree merge-base --is-ancestor $start $full
+                if ($LASTEXITCODE -eq 0) {
+                    git -C $tree merge-base --is-ancestor $full $rangeEnd
+                    $valid = $LASTEXITCODE -eq 0
+                }
+            }
+            $checked[$sha] = if ($valid) { $full } else { $null }
+        }
+        if (-not $checked[$sha]) { $issues.Add("$id $round checkpoint outside package: $sha") }
+    }
+
+    $missing = @($expected | Where-Object { -not $seen.ContainsKey($_) })
+    if ($end -and $missing.Count) { $issues.Add("$id missing rounds: $($missing -join ', ')") }
+    if ($end -and $missing.Count -eq 0) {
+        $priorCheckpoint = $null
+        for ($offset = 0; $offset -lt 30; $offset += 5) {
+            $group = @($expected[$offset..($offset+4)])
+            $checkpoint = @($group | ForEach-Object { $checked[$seen[$_].Commit] } | Sort-Object -Unique)
+            if ($checkpoint.Count -ne 1 -or !$checkpoint[0]) {
+                $issues.Add("$id $($group[0])-$($group[-1]) needs one valid evidence commit for its five rounds")
+                continue
+            }
+            $full = $checkpoint[0]
+            $paths = @(git -C $tree diff-tree --no-commit-id --name-only -r $full)
+            if (!$paths.Count) { $issues.Add("$id $($group[0])-$($group[-1]) has no changed evidence or code") }
+            if ($priorCheckpoint) {
+                git -C $tree merge-base --is-ancestor $priorCheckpoint $full
+                if ($LASTEXITCODE -ne 0 -or $priorCheckpoint -eq $full) {
+                    $issues.Add("$id $($group[0])-$($group[-1]) checkpoint must follow the previous group")
+                }
+            }
+            $priorCheckpoint = $full
+        }
+    }
+    $state = if ($issues.Count -gt $issueCount) {
+        'REVIEW_GAP'
+    } elseif ($end -and $unverified) {
+        'READY_WITH_OPEN_ITEMS'
+    } elseif ($end) {
+        'READY_FOR_REVIEW'
+    } elseif ($start) {
+        'IN_PROGRESS'
+    } else {
+        'QUEUED'
+    }
+    [pscustomobject]@{
+        Package = $id
+        State = $state
+        Recorded = "$($seen.Count)/30"
+        Pending = $missing.Count
+        Partial = @($seen.Values | Where-Object Status -eq 'PARTIAL').Count
+        Blocked = @($seen.Values | Where-Object Status -eq 'BLOCKED').Count
+        Unverified = $unverified
+        Head = $head
+        Changed = $changed.Count
+        Dirty = $dirty.Count
+    }
+}
+$rows | Format-Table Package,State,Recorded,Pending,Partial,Blocked,Head,Changed,Dirty -AutoSize
+if ($RequireComplete -and @($rows | Where-Object State -notin 'READY_FOR_REVIEW','READY_WITH_OPEN_ITEMS').Count) {
+    $issues.Add('One or more packages are not ready for review')
+}
+$issues | ForEach-Object { Write-Warning $_ }
+
+if ($RequireComplete -and $issues.Count) { exit 1 }
