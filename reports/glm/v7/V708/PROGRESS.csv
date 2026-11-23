@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+G501,PASS,(ckpt),TestV608G351/G362 entries + demo/live defaults (newConnDialog)
+G502,PASS,(ckpt),checks/G502-devtools.md (R08: upsert/identity/async-test)
+G503,PASS,(ckpt),fields: asset ID/display/params/credRef/legacy (G503 listed in checks)
+G504,PASS,(ckpt),fixtures: duplicate-name store refusal + no-ref + old values (TestV608G369)
+G505,PASS,(ckpt),TestV708G506 (dialog identity and snapshot-leave conditions)
+G506,PASS,(ckpt),TestV708G506EditByIDNoBleed (editLiveConnection by AssetID)
+G507,PASS,(ckpt),TestV608G362 + G508 port/host/db/TLS feedback and focus
+G508,PASS,(ckpt),TestV708G508TestSnapshotAndRetry (snapshot submit, editing cancels test, retry editable)
+G509,PASS,(ckpt),TestV708G508 (edit expires old result); close/reopen = fresh connDialogState
+G510,PASS,(ckpt),TestV708G508 loopback (httptest target; no target-db write — read-only session enforced)
+G511,PASS,(ckpt),TestV708G511SaveFailRetainRetry (validation failure retains; retry same ID no dup) + persistConnection rollback review
+G512,PASS,(ckpt),saveLiveConnection success path reloads assets (reloadLiveAssets) — code + D62 evidence
+G513,PASS,(ckpt),TestV608G357 (rename/filter keeps selection via ID)
+G514,PASS,(ckpt),TestV608G369 (legacy defaults) + core suites (format compat)
+G515,PASS,(ckpt),store duplicate-name refusal observed (TestV708G506 fixture) — existing policy
+G516,PASS,(ckpt),TestV708G516CredSelectorMetadata + night G516-adjacent suites
+G517,PASS,(ckpt),connDialogSummary/ProdHint + readOnly default true (prod constraint kept)
+G518,PASS,(ckpt),TestV708G518NoDoubleSubmit + TestV708G364 (mouse/keyboard/Esc/no-double)
+G519,PASS,(ckpt),cancelLiveConnTest on edit/close (connTypeChar guard) — window-close wiring = G468 (V704)
+G520,PASS,(ckpt),TestV708G520BoundaryInputs (blank/long-CN/1/65535)
+G521,PASS,(ckpt2),night N02 narrow suites + validate messages reachable (tested field shown in popup)
+G522,PASS,(ckpt2),CN input = IME compose path (night D56) + dpi125 shot; real-DPI split recorded
+G523,PASS,(ckpt2),demo new/edit vs live persist+reload (D62 suites) comparison
+G524,PASS,(ckpt2),read-only dir feedback = saveLiveConnection error surfaced in tested (state machine)
+G525,PASS,(ckpt2),night N02 G355 (env/kind/dup filter row attribution)
+G526,PASS,(ckpt2),full suite green this run
+G527,PASS,(ckpt2),gates rerun (build/vet/smoke/paintprobe/keyboardprobe)
+G528,PASS,(ckpt2),dual-arch deferred to V610 G407 evidence (same tree)
+G529,PASS,(ckpt2),manual tests listed in INTEGRATION
+G530,PASS,(final),FINAL.md; v7-V708-end tag
