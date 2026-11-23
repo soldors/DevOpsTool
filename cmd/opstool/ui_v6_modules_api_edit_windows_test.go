@@ -397,3 +397,114 @@ func TestV602G277EnvSwitchKeepsSnapshot(t *testing.T) {
 		t.Fatal("发送未按原快照完成")
 	}
 }
+
+// TestV602G276VarHintsInParams：未解析变量在参数行/预览的就地提示。
+func TestV602G276VarHintsInParams(t *testing.T) {
+	d := v6APIWindow()
+	a := &d.app.api
+	a.environments = []apiEnvironment{{id: "e1", name: "测试", vars: []apiVar{{key: "base_url", value: "https://gateway.example.com"}}}}
+	a.activeEnv = 0
+	a.url = "{{base_url}}/orders?q={{term}}&flag"
+	area := v5WorkArea(1000, 720)
+	d.paintAPIRequest(0, area)
+	rows := apiParseParams(a.url)
+	// 路径中的 {{base_url}} 不属于查询；参数行 = q 与 flag。
+	if len(rows) != 2 || rows[0].key != "q" || rows[0].value != "{{term}}" || rows[1].key != "flag" {
+		t.Fatalf("变量在参数行显示异常 %+v", rows)
+	}
+	resolved, missing := a.resolveAPIVars(a.url)
+	if len(missing) != 1 || missing[0] != "term" {
+		t.Fatalf("缺失变量 %v", missing)
+	}
+	if !strings.Contains(resolved, "https://gateway.example.com") {
+		t.Fatalf("已解析预览失败 %q", resolved)
+	}
+	// 缺失变量徽标路径绘制（G88 语义）不 panic。
+	d.paintAPIRequest(0, area)
+}
+
+// TestV602G278AuthModalFocusRestore：认证弹窗关闭后请求字段焦点恢复。
+func TestV602G278AuthModalFocusRestore(t *testing.T) {
+	d := v6APIWindow()
+	a := &d.app.api
+	a.editField = "url"
+	a.url = "https://api.example.com/health"
+	d.openAuthModal()
+	d.dispatch(act("api-auth-cancel", "", 0))
+	if a.authModal {
+		t.Fatal("弹窗未关闭")
+	}
+	if a.editField != "url" || a.url != "https://api.example.com/health" {
+		t.Fatal("关闭后请求字段焦点/内容丢失")
+	}
+	// 提交后同样恢复（D58 语义复验）。
+	a.credRef = ""
+	d.openAuthModal()
+	a.authDraftRef = ""
+	a.authStyle = "none"
+	d.dispatch(act("api-auth-save", "", 0))
+	if a.authModal {
+		t.Fatal("提交未关闭")
+	}
+	if a.editField != "url" {
+		t.Fatal("提交后焦点未恢复")
+	}
+}
+
+// TestV602G283TypingRouting：既有键盘路由下 URL/请求头/正文打字与退格。
+func TestV602G283TypingRouting(t *testing.T) {
+	d := v6APIWindow()
+	a := &d.app.api
+	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
+	a.activeColl, a.activeReq = 0, 0
+	a.url = "https://api.example.com"
+	area := v5WorkArea(1000, 720)
+	d.paintAPI(0, area)
+	d.focusIndex = 0
+	// 找到 URL 焦点位并打字。
+	for i := 0; i < d.hits.focusCount(); i++ {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "api-url" {
+			d.focusIndex = i
+			break
+		}
+	}
+	a.editField = "url" // 点击 URL（dispatch api-url）后的状态
+	if !d.applyTextToFocus("/x") {
+		t.Fatal("URL 打字路由失效")
+	}
+	if !strings.HasSuffix(a.url, "/x") {
+		t.Fatalf("URL 内容异常 %q", a.url)
+	}
+	if !d.applyBackspaceToFocus() {
+		t.Fatal("退格路由失效")
+	}
+	// 请求头编辑路由。
+	a.editField, a.editHeader = "hval", 0
+	d.applyTextToFocus("v1")
+	if len(a.headers) == 0 || a.headers[0].value == "" {
+		t.Fatal("请求头打字路由失效")
+	}
+}
+
+// TestV602G284ThemeDPIDraftRetention：主题/DPI 切换不触碰草稿与选择。
+func TestV602G284ThemeDPIDraftRetention(t *testing.T) {
+	d := v6APIWindow()
+	a := &d.app.api
+	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "POST", url: "/x"}}}}
+	a.activeColl, a.activeReq = 0, 0
+	a.url = "/draft"
+	a.editField = "url"
+	for _, theme := range []bool{true, false} {
+		d.app.theme = newTheme(theme)
+		d.painter = newNativePainter(d.dpi, d.app.theme)
+		d.paintAPIRequest(0, v5WorkArea(1000, 720))
+	}
+	for _, dpi := range []int32{120, 144} {
+		d.dpi = dpi
+		d.painter = newNativePainter(d.dpi, d.app.theme)
+		d.paintAPIRequest(0, v5WorkArea(1200, 800))
+	}
+	if a.url != "/draft" || a.editField != "url" || a.activeReq != 0 || a.collections[0].reqs[0].method != "POST" {
+		t.Fatal("主题/DPI 切换破坏草稿或选择")
+	}
+}
