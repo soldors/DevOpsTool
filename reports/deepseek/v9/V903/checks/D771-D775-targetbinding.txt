@@ -1,0 +1,6 @@
+V903 D771-D775 target binding:
+D771 未绑定执行入口反馈: runCurrent "请先选择执行目标连接"; statusbar 未绑定连接.
+D772 换执行目标结果清理边界: connPickerChoose -> s.result=nil, view reset.
+D773 生产/测试/只读并列显示: db-chip 生产琥珀+只读徽标; paintSidebar readonly.
+D774 运行时拒绝换目标允许浏览: connPicker running-freeze; browseAsset 独立.
+D775 浏览目录层非隐式执行目标: browseAsset 只改 s.browse 不改 s.assetID.
