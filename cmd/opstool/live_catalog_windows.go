@@ -87,6 +87,11 @@ func (d *nativeWindow) onLiveBrowse(ev core.Event) {
 			s.catalog.message = ""
 			if ev.Err != nil {
 				s.catalog.message = ev.Err.Message
+			} else if result != nil {
+				// V701：数据减少时把偏移回退到最后一个有效页（D422/D423）。
+				if clamped := clampCatalogOffset(result.Page.Total, s.catalog.req.Page.Offset, catalogPageSize); clamped != s.catalog.req.Page.Offset {
+					s.catalog.req.Page.Offset = clamped
+				}
 			}
 		case s.catalog.columnID:
 			s.catalog.columnID, s.catalog.columnMessage = "", ""
@@ -156,6 +161,10 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 		}
 	case "catalog-page":
 		req.Page.Offset = max(0, req.Page.Offset+a.n*catalogPageSize)
+	case "catalog-refresh":
+		// V701：局部刷新当前层，冻结身份/偏移，去重同目标。
+		d.refreshCatalogLevel(s)
+		return
 	}
 	d.loadLiveCatalog(s, req)
 }
@@ -173,6 +182,12 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 		y = br.Bottom
 	}
 	req, result := s.catalog.req, s.catalog.result
+	// V701：当前层局部刷新入口（不影响执行目标与结果；busy 时显示忙态）。
+	if s.catalog.id != "" {
+		row("刷新本层…（读取中）", "", 0)
+	} else {
+		row("↻ 刷新本层", "catalog-refresh", 0)
+	}
 	if req.Kind == browse.KindSchemas || req.Kind == browse.KindRelations {
 		row("‹ "+req.Database+" "+req.Schema, "catalog-up", 0)
 	}
