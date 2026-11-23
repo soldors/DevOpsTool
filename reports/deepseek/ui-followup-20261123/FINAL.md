@@ -5,7 +5,7 @@
 - 工作树：`D:\Codes\DevOpsTool\.cache\ui-followup-20261123\deepseek-sql`，分支 `ui-followup-20261123-deepseek`
 - 起始 SHA：`ui-followup-20261123-base` = `4bb178c515e323d669cd42cf5be5edbeb3c930d0`（HEAD 一致；`1a59162`、`c513c1c` 均为祖先，已核对）
 - 执行依据：`tasks/night-20261123/integration-review.md` Codex 裁决「SQL 结果原值复制」——在右侧选中行详情提供「复制本行原值」，与 `Ctrl+C` 共用复制逻辑，取当前会话当前排序/筛选选中行原值，保留长值、列顺序、NULL 与空串区分，剪贴板失败给反馈。
-- 最终代码 SHA：见结项提交（本文件随后小改仅文档）。
+- 最终代码 SHA：`3ca1214c0751ba719ca39d8e70db40c499c62471`（代码+报告提交；本行随后文档小改不改变行为）
 
 ## 改动清单
 
@@ -73,3 +73,4 @@
 ## 范围
 
 仅改 `cmd/opstool/result_cell_windows.go`、`cmd/opstool/paint_inspector_windows.go`、`cmd/opstool/ui_followup_sql_*` 与 `reports/deepseek/ui-followup-20261123/`；未触碰 GLM 审计/共享历史表与其它模块。
+
