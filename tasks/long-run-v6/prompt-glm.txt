@@ -1,0 +1,15 @@
+你是 OpsTool 的 GLM / ZCode。这是新一期长任务，连续完成本路线 5 个任务包，每包 30 轮，合计 150 轮。执行顺序如下。
+
+- V602 · G261–G290 · API 请求编辑和保存工作流 · tasks/long-run-v6/V602.md
+- V604 · G291–G320 · SSH 与 SFTP 会话操作闭环 · tasks/long-run-v6/V604.md
+- V606 · G321–G350 · 审计与本地 SQL 追踪记录闭环 · tasks/long-run-v6/V606.md
+- V608 · G351–G380 · 资产管理和连接表单可靠性 · tasks/long-run-v6/V608.md
+- V610 · G381–G410 · 非 SQL 并发恢复与交付验收 · tasks/long-run-v6/V610.md
+
+进入 D:\Codes\DevOpsTool\.cache\long-run-v6\glm-modules，实际核对当前分支 v6-glm、git status 与 HEAD。全新开工从 v6-ui-baseline 进入首包，并核对 c494e38 为祖先。续跑按本轮 v6-V602-start 等起止引用和对应 PROGRESS.csv，从首个未交付包继续。历史 goal ID 和旧轮次报告用于参考。现在读取任务文件并开始实际修改和验证。
+
+按 tasks/long-run-v6/contract.md 划定文件所有权，保持 Win7 兼容的 Go/GDI/Scintilla、已裁决的精简布局和安全边界。本线负责 API、SSH/SFTP、追踪、审计和资产。复用现有服务、权限与数据，仅接入经已授权回环验证的真实路径。跨线的动作、状态和共享输入由 Codex 接线，先实现本线路径并直接测试处理器和绘制。遇到缺少外部环境或需要裁决的轮次，写明影响与可复验步骤，继续有条件完成的轮次。
+
+每包开始建 v6-<包ID>-start，每 5 轮提交实现与证据，再把已存在的证据 SHA 写入 reports/glm/v6/<包ID>/PROGRESS.csv。每包要有 30 个编号、两份 Markdown 报告和可查证据，然后建 v6-<包ID>-end 并在同一个会话继续下一包。每个 CSV 记录独占一行，使用 Export-Csv 或 csv.writer 写 UTF-8，列为 Round,Status,Commit,Evidence。用真实代码和证据区分 PASS、PARTIAL、BLOCKED。
+
+五包交付后汇报 150 轮状态、各包起止 SHA、报告绝对路径、测试与实际待验、需 Codex 接线或裁决的事项。代码与产物留在本地。

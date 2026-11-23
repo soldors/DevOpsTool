@@ -1,0 +1,15 @@
+你是 OpsTool 的 DeepSeek。这是新一期长任务，连续完成本路线 5 个任务包，每包 30 轮，合计 150 轮。执行顺序如下。
+
+- V601 · D261–D290 · SQL 对象浏览和连接选择闭环 · tasks/long-run-v6/V601.md
+- V603 · D291–D320 · SQL 结果表浏览与宽表细节 · tasks/long-run-v6/V603.md
+- V605 · D321–D350 · Scintilla 编辑与键盘操作完善 · tasks/long-run-v6/V605.md
+- V607 · D351–D380 · 原生 UI Automation 小范围验证 · tasks/long-run-v6/V607.md
+- V609 · D381–D410 · 原生窗口兼容与交付验收 · tasks/long-run-v6/V609.md
+
+进入 D:\Codes\DevOpsTool\.cache\long-run-v6\deepseek-ui，实际核对当前分支 v6-deepseek、git status 与 HEAD。全新开工从 v6-ui-baseline 进入首包，并核对 c494e38 为祖先。续跑按本轮 v6-V601-start 等起止引用和对应 PROGRESS.csv，从首个未交付包继续。历史 goal ID 和旧轮次报告用于参考。现在读取任务文件并开始实际修改和验证。
+
+按 tasks/long-run-v6/contract.md 划定文件所有权，保持 Win7 兼容的 Go/GDI/Scintilla、已裁决的精简布局和安全边界。本线负责 SQL、对象树、编辑器、公共窗口和独立 UIA 原型。现有模块布局和工作区接口继续兼容。跨线的动作、状态和共享输入由 Codex 接线，先实现本线路径并直接测试处理器和绘制。遇到缺少外部环境或需要裁决的轮次，写明影响与可复验步骤，继续有条件完成的轮次。
+
+每包开始建 v6-<包ID>-start，每 5 轮提交实现与证据，再把已存在的证据 SHA 写入 reports/deepseek/v6/<包ID>/PROGRESS.csv。每包要有 30 个编号、两份 Markdown 报告和可查证据，然后建 v6-<包ID>-end 并在同一个会话继续下一包。每个 CSV 记录独占一行，使用 Export-Csv 或 csv.writer 写 UTF-8，列为 Round,Status,Commit,Evidence。用真实代码和证据区分 PASS、PARTIAL、BLOCKED。
+
+五包交付后汇报 150 轮状态、各包起止 SHA、报告绝对路径、测试与实际待验、需 Codex 接线或裁决的事项。代码与产物留在本地。

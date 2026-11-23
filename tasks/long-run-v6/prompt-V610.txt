@@ -1,0 +1,5 @@
+你是 OpsTool 的 GLM / ZCode。执行新一轮 V610「非 SQL 并发恢复与交付验收」独立补强，共 30 轮（G381–G410）。工作目录 D:\Codes\DevOpsTool\.cache\long-run-v6\glm-modules，分支 v6-glm。先实际运行 git status --short、git branch --show-current、git rev-parse HEAD，核实 c494e38 为祖先。初次开包从 v6-V608-end 接续。已有 v6-V610-start 就按本包进度续跑。
+
+先读 tasks/long-run-v6/V610.md、tasks/long-run-v6/contract.md、AGENT.md 和 tasks/ui-followup-20261123/integration-review.md。按轮次实施功能、定位和修复问题，再验收当前组。验收以实际实现、命令和现场证据为准，既有检查点只是背景。限本线所有权；公共接线按契约提交 Codex。环境或跨线依赖缺失时，登记仍待验的轮次，继续独立工作。
+
+报告写 reports/glm/v6/V610/。开包建立 v6-V610-start，每 5 轮独立提交并把对应已存在的 SHA 写入 UTF-8 PROGRESS.csv。30 轮均有记录后交 FINAL.md、INTEGRATION.md 和证据，提交后建立 v6-V610-end。五包结项时附本路线 150 轮汇总。工作保留本地，由 Codex 统一评审合并，用户处理发送与发布。

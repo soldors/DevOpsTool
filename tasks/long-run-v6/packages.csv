@@ -1,0 +1,11 @@
+Package,Agent,Worktree,Branch,Prefix,Start,End,Previous,Report
+V601,DeepSeek,deepseek-ui,v6-deepseek,D,261,290,,reports/deepseek/v6/V601
+V602,GLM,glm-modules,v6-glm,G,261,290,,reports/glm/v6/V602
+V603,DeepSeek,deepseek-ui,v6-deepseek,D,291,320,V601,reports/deepseek/v6/V603
+V604,GLM,glm-modules,v6-glm,G,291,320,V602,reports/glm/v6/V604
+V605,DeepSeek,deepseek-ui,v6-deepseek,D,321,350,V603,reports/deepseek/v6/V605
+V606,GLM,glm-modules,v6-glm,G,321,350,V604,reports/glm/v6/V606
+V607,DeepSeek,deepseek-ui,v6-deepseek,D,351,380,V605,reports/deepseek/v6/V607
+V608,GLM,glm-modules,v6-glm,G,351,380,V606,reports/glm/v6/V608
+V609,DeepSeek,deepseek-ui,v6-deepseek,D,381,410,V607,reports/deepseek/v6/V609
+V610,GLM,glm-modules,v6-glm,G,381,410,V608,reports/glm/v6/V610
