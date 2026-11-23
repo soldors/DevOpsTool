@@ -1,0 +1,11 @@
+你是 OpsTool 的 GLM / ZCode。执行 V1306 G1811–G1860 SSH 信任、终端多会话与重连退出。工作树 D:\Codes\DevOpsTool\.cache\long-run-v13\glm-modules，分支 v13-glm，开工点 v13-V1304-end。逐轮任务单 tasks/long-run-v13/V1306.md。
+
+授权 SSH 双回环从应用走信任和多会话，核对断开、重连、关窗释放与旧代次处理。
+
+先读 AGENT.md、tasks/long-run-v13/contract.md、ownership.json、任务单和 v12 联审。核对分支、工作树、v13-ui-baseline 和源码 68f32bdb2e43cb6748b5e9fa2fe2560e8a30804b。按用户提供 HTML 与 UI 规范核对窗口。DevTools 实际参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，FINAL 写明采用点。本线范围依 ownership.json，必要共享动作交 Codex 最小 diff 和真实复验。
+
+开工时盘点实际可用的授权前台、Win7 SP1、独立 Win10、RDP、多屏、真实 DPI、中文 IME、读屏和回环环境。本机协议回环、模拟参数、真实桌面及目标机证据分列。缺目标环境按 PARTIAL 记录已验证部分和补测方式，继续能独立完成的任务。
+
+每五轮先提交实际证据，再用 pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\long-run-v13\write-progress-group.ps1 -Package <包ID> -Results <五轮结果.json> 生成逐轮台账，或用标准 CSV 正确追加。Evidence 写 层级|包内路径|本轮结果。每组 SHA 至少新增或修改一个被引用的证据文件。台账提交后执行 pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\long-run-v13\status.ps1 -Package <包ID> -RequireCheckpoint，首组当场运行，之后每组复跑。每包正好 50 行、10 个独立递进的证据 SHA。
+
+每包创建 v13-<包ID>-start/end，下一包 start 等于前包 end。提交 PROGRESS.csv、FINAL.md、INTEGRATION.md 后建 end，并运行 -Package <包ID> -RequireComplete。可在已通过的组续跑。八包结束后提交 400 轮真实分级、各包起止 SHA、证据路径、命令和候选校验值，运行 -Agent GLM -RequireComplete。代码和可复验产物保留本地，Codex 联审与合并。
