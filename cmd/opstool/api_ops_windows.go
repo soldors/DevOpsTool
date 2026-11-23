@@ -80,6 +80,18 @@ func apiAppendAPI(a *apiState, text string) {
 		if a.editHeader >= 0 && a.editHeader < len(a.headers) {
 			a.headers[a.editHeader].value += text
 		}
+	case "pkey", "pval":
+		// V602/G267：参数编辑——editHeader 复用为参数索引，打字即时写回 URL。
+		if a.editHeader >= 0 {
+			if rows := apiParseParams(a.url); a.editHeader < len(rows) {
+				if a.editField == "pkey" {
+					rows[a.editHeader].key += text
+				} else {
+					rows[a.editHeader].value += text
+				}
+				a.url = apiApplyParams(a.url, rows)
+			}
+		}
 	}
 }
 
@@ -99,7 +111,73 @@ func apiBackspace(a *apiState) {
 		if a.editHeader >= 0 && a.editHeader < len(a.headers) {
 			a.headers[a.editHeader].value = del(a.headers[a.editHeader].value)
 		}
+	case "pkey", "pval":
+		if a.editHeader >= 0 {
+			if rows := apiParseParams(a.url); a.editHeader < len(rows) {
+				if a.editField == "pkey" {
+					rows[a.editHeader].key = trimLastRune(rows[a.editHeader].key)
+				} else {
+					rows[a.editHeader].value = trimLastRune(rows[a.editHeader].value)
+				}
+				a.url = apiApplyParams(a.url, rows)
+			}
+		}
 	}
+}
+
+// apiHeaderDeleteAt 删除请求头行并校正编辑位（V602/G268）。
+func (d *nativeWindow) apiHeaderDeleteAt(i int) {
+	a := &d.app.api
+	if i < 0 || i >= len(a.headers) {
+		return
+	}
+	a.headers = append(a.headers[:i], a.headers[i+1:]...)
+	switch {
+	case len(a.headers) == 0:
+		a.editField, a.editHeader = "", -1
+	case a.editHeader > i:
+		a.editHeader--
+	case a.editHeader == i:
+		if a.editHeader >= len(a.headers) {
+			a.editHeader = len(a.headers) - 1
+		}
+	}
+	d.invalidate()
+}
+
+// apiParamEditBegin 进入参数键/值编辑（kind: pkey/pval，i 为参数索引）。
+func (d *nativeWindow) apiParamEditBegin(kind string, i int) {
+	a := &d.app.api
+	rows := apiParseParams(a.url)
+	if i < 0 || i >= len(rows) {
+		return
+	}
+	a.editField, a.editHeader = kind, i
+	d.invalidate()
+}
+
+// apiParamDeleteAt 删除第 i 个查询参数并校正编辑位（V602/G267）。
+func (d *nativeWindow) apiParamDeleteAt(i int) {
+	a := &d.app.api
+	a.url = apiParamDelete(a.url, i)
+	rows := apiParseParams(a.url)
+	if a.editField == "pkey" || a.editField == "pval" {
+		if i >= len(rows) {
+			if len(rows) == 0 {
+				a.editField = ""
+			}
+			a.editHeader = len(rows) - 1
+		}
+	}
+	d.invalidate()
+}
+
+// apiParamAddRow 追加空参数并聚焦新键（V602/G267）。
+func (d *nativeWindow) apiParamAddRow() {
+	a := &d.app.api
+	a.url = apiParamAdd(a.url, "key", "")
+	a.editField, a.editHeader = "pkey", len(apiParseParams(a.url))-1
+	d.invalidate()
 }
 
 // cycleAPIEnv 切换环境：只影响下一次发送（D34）。
@@ -153,6 +231,17 @@ func (a *apiState) rememberAPIDraft() {
 		spec.method, spec.url, spec.body = a.method, a.url, a.body
 		spec.headers = append([]apiHeader(nil), a.headers...)
 		spec.auth, spec.credRef = a.authStyle, a.credRef
+		return
+	}
+	// V602/G263：无选中请求时把编辑存入未挂靠草稿，切换请求不再静默丢弃；
+	// 新建请求（addAPIRequest）时会应用该草稿。
+	if a.method != "" || a.url != "" || a.body != "" || len(a.headers) > 0 {
+		if a.orphanDraft == nil {
+			a.orphanDraft = &apiRequestSpec{}
+		}
+		a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body = a.method, a.url, a.body
+		a.orphanDraft.headers = append([]apiHeader(nil), a.headers...)
+		a.orphanDraft.auth, a.orphanDraft.credRef = a.authStyle, a.credRef
 	}
 }
 
@@ -183,6 +272,13 @@ func (d *nativeWindow) addAPIRequest() {
 	}
 	coll := &a.collections[a.activeColl]
 	req := apiRequestSpec{id: core.NewID("apireq"), name: fmt.Sprintf("请求 %d", len(coll.reqs)+1), method: "GET", auth: "none"}
+	// V602/G263：新建请求继承未挂靠草稿（此前被静默丢弃的编辑）。
+	if a.orphanDraft != nil {
+		req.method, req.url, req.body = a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body
+		req.headers = append([]apiHeader(nil), a.orphanDraft.headers...)
+		req.auth, req.credRef = a.orphanDraft.auth, a.orphanDraft.credRef
+		a.orphanDraft = nil
+	}
 	coll.reqs = append(coll.reqs, req)
 	d.selectAPIRequest(coll.id, req.id)
 	a.editField = "url"

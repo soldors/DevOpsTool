@@ -285,6 +285,14 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
 		p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
 		p.textLeft(dc, inset(urlR, px(10), 0), p.code, c.Text, api.url)
+		// V602/G266：编辑焦点时在文本末尾绘制光标（约 2px 竖线；鼠标定位光标为跨线项）。
+		if api.editField == "url" {
+			caretX := inset(urlR, px(10), 0).Left + textWidth(dc, p.code, api.url) + px(1)
+			if caretX < urlR.Right-px(8) {
+				caretY := (urlR.Top + urlR.Bottom) / 2
+				p.vLine(dc, caretX, caretY-px(8), px(16), c.Accent)
+			}
+		}
 		d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
 	}
 	// 发送或取消：请求进行中同一按钮切换为「取消」，不再重复画取消。
@@ -365,14 +373,33 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		if len(params) == 0 {
 			p.textLeft(dc, box(bodyR.Left+px(8), yy, bodyR.Right-bodyR.Left-px(16), px(20)), p.table, c.Muted, "（无查询参数）")
 		}
-		for _, kv := range params {
-			rowR := box(bodyR.Left, yy, bodyR.Right-bodyR.Left, px(30))
+		// V602/G267 · 参数可编辑：键/值命中 + 行删除 + 新增（本线动作，dispatch 接线见报告）。
+		for pi, kv := range params {
+			rowR := box(bodyR.Left, yy, bodyR.Right-bodyR.Left-px(64), px(30))
 			keyW := (rowR.Right - rowR.Left) / 2
 			// 长值省略：由 textLeft 按 GDI 裁剪；键列用 code 字体、值列 Muted。
-			p.textLeft(dc, inset(box(rowR.Left, yy, keyW, px(30)), px(8), 0), p.code, c.Text, kv[0])
-			p.textLeft(dc, inset(box(rowR.Left+keyW, yy, rowR.Right-rowR.Left-keyW-px(8), px(30)), px(8), 0), p.code, c.Muted, kv[1])
+			kR := inset(box(rowR.Left, yy, keyW, px(30)), px(8), 0)
+			vR := inset(box(rowR.Left+keyW, yy, rowR.Right-rowR.Left-keyW-px(8), px(30)), px(8), 0)
+			kb := api.editField == "pkey" && api.editHeader == pi
+			vb := api.editField == "pval" && api.editHeader == pi
+			p.textLeft(dc, kR, p.code, condU32(kb, c.Accent, c.Text), kv[0])
+			p.textLeft(dc, vR, p.code, condU32(vb, c.Accent, c.Muted), kv[1])
+			if kb || vb {
+				p.roundFrame(dc, box(kR.Left-px(6), yy+px(3), rowR.Right-rowR.Left-px(12), px(24)), px(4), c.Accent, 1)
+			}
+			d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv[0])
+			d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv[0])
+			delR := box(bodyR.Right-px(58), yy+px(3), px(26), px(24))
+			drawSecondaryButton(dc, p, c, delR, "删", true, d.hoverIn(delR))
+			d.hits.addFocus(delR, act("api-pdel", "", pi), "删除参数 "+kv[0])
 			p.hLine(dc, rowR.Left, yy+px(30)-1, rowR.Right-rowR.Left, c.Border)
 			yy += px(30)
+		}
+		if yy+px(28) < bodyR.Bottom {
+			addPR := box(bodyR.Left, yy+px(4), px(110), px(26))
+			drawSecondaryButton(dc, p, c, addPR, "+ 添加参数", true, d.hoverIn(addPR))
+			d.hits.addFocus(addPR, act("api-padd", "", 0), "新增查询参数")
+			yy += px(32)
 		}
 	case 1:
 		// 请求头：可编辑键值对

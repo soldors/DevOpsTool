@@ -423,6 +423,9 @@ type apiState struct {
 	sendViewID                        uint64
 	unavailable                       string
 	selectedHeader                    int
+	// V602/G263：无选中请求时的未挂靠草稿（最小共享字段 diff，
+	// 归属见 reports/glm/v6/V602/INTEGRATION.md）。
+	orphanDraft *apiRequestSpec
 	// 响应分页/滚动
 	respScroll int
 	respTab    int    // 0 正文 1 响应头
