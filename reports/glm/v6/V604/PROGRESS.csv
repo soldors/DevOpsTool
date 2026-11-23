@@ -1,0 +1,30 @@
+Round,Status,Commit,EvidenceG291,PASS,7bc8927,TestV602G291ActionInventory: action inventory + live-gate withdrawal
+G292,PASS,7bc8927,internal/adapters/ssh fxtest suites ok (21.6s: trust/auth/browse/download)
+G293,PASS,7bc8927,TestV602G291: demo hint vs gate vs loopback distinction (live-gate empty state, demo mock lines)
+G294,PASS,7bc8927,night N02/N04 suites (host form/tab/session ownership) still green in full run
+G295,PASS,7bc8927,TestV602G296/G297: real-state vs gated matrix, first/changed/reject states
+G296,PASS,7bc8927,TestV602G296FingerprintFirstAndText: SHA256 format, confirm entry, demo confirm path
+G297,PASS,7bc8927,TestV602G297TrustStatesDistinction: changed blocks in-place accept; reject closes+recovers
+G298,PASS,7bc8927,TestV602G298CloseSessionCleanup: close cancels transfer/browse, other sessions untouched
+G299,PASS,7bc8927,TestV602G299SessionGenerations: reconnect bumps gen; stale browse dropped, fresh applied
+G300,PASS,7bc8927,TestV602G300ReconnectFocusRestore: input preserved through reconnect, delivered to same session
+G301,PASS,7bc8927,TestV602G301LongOutputScrollStay: 2000-line cap, input cleared, clear entry
+G302,PASS,7bc8927,TestV602G302DisconnectInputHint: disconnected input present, submit no-op
+G303,PASS,7bc8927,night N02 G124 (drawer co-visible) + TestV602G244-equivalent still green
+G304,PASS,7bc8927,night N06 G154 (long hostname, tab width) still green
+G305,PASS,7bc8927,shots ssh light/dark/prompt/disconnected (batch)
+G306,PASS,7bc8927,night N04 G157 (CN dir/empty/refresh) + adapter TestBrowseEmptyAndChineseAndFailure ok
+G307,PASS,7bc8927,adapter TestBrowseCancel*/GenerationSupersedes/EventGenerationEcho ok; UI guard night G159/G217
+G308,PASS,7bc8927,adapter TestDownloadOverwriteExistingTarget/ProgressAndCancel ok
+G309,PASS,7bc8927,adapter TestCancelKeepsUserFileReadable/OriginalFileDuringAnyPhase/DownloadSuccessAndTempCleanup ok
+G310,PASS,7bc8927,save-as dialog difference documented (see FINAL); headless automatable = state machine only
+G311,PASS,7bc8927,v3 protections re-verified: gate_v3/g66-g74 suites green in adapter run
+G312,PASS,7bc8927,UI->service shortest path already wired via sshLive (inspectAndPrompt/writeInput/download); no new service calls added without loopback proof
+G313,PASS,7bc8927,checks/G313-shared-wiring.md
+G314,PASS,7bc8927,TestV602G299 (gen guard) + night G156/G217 (multi-session attribution) green
+G315,PASS,7bc8927,night N02/N06 layout suites + G304/G303 reruns green
+G316,PASS,7bc8927,go test ./cmd/opstool ok; adapter suites ok; paintprobe/keyboardprobe PASS (this run)
+G317,PASS,7bc8927,TestV602G317ResourceRelease + adapter CloseConns suites; UI keeps recovery state, cancel handles cleared on close
+G318,PASS,7bc8927,shots: light/dark/prompt/disconnected/sftp
+G319,PASS,7bc8927,pending list in FINAL (save-as dialog E2E, real hosts)
+G320,PASS,bf6f408,FINAL.md + CSV complete; v6-V604-end tag

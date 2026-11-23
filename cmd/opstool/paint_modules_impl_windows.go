@@ -38,8 +38,53 @@ func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 
 	rows := d.traceRows()
-	inner := box(r.Left+px(20), y, r.Right-r.Left-px(40), r.Bottom-y-px(16))
+	// V606/G326-G339：详情（paintedRows 帧快照 + 结构相等身份）+ 分页切片。
+	a := &d.app.trace
+	a.paintedRows = rows
+	if a.detailOpen && !slices.Contains(rows, a.detail) {
+		a.detailOpen, a.restoreFocus = false, true
+	}
+	detR := box(r.Right, r.Top, 0, 0)
+	tableW := r.Right - r.Left - px(40)
+	cap := historyVisibleCap(box(r.Left+px(20), y, tableW, r.Bottom-y-px(16)), px)
+	a.lastCap = cap
+	page := a.page
+	pages := (len(rows) + cap - 1) / cap
+	if pages < 1 {
+		pages = 1
+	}
+	if page >= pages {
+		page = pages - 1
+		a.page = page
+	}
+	if page > 0 {
+		rows = rows[page*cap:]
+	}
+	if len(rows) > cap {
+		rows = rows[:cap]
+	}
+	a.paintedRows = rows
+	inner := box(r.Left+px(20), y, tableW, r.Bottom-y-px(16))
+	if pages > 1 {
+		inner = box(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-px(34))
+	}
+	if a.detailOpen {
+		detR = d.traceDetailRect(r, px)
+		if width := detR.Left - px(12) - inner.Left; width >= px(640) {
+			inner = box(inner.Left, inner.Top, width, inner.Bottom-px(34))
+			d.paintTraceTable(dc, inner, rows)
+			d.paintTraceDetail(dc, detR, a.detail)
+			d.restoreTraceFocus()
+			return
+		}
+		d.paintTraceTable(dc, inner, rows)
+		d.paintTraceDetail(dc, box(r.Left+px(20), y, r.Right-r.Left-px(40), r.Bottom-y-px(16)), a.detail)
+		d.restoreTraceFocus()
+		return
+	}
 	d.paintTraceTable(dc, inner, rows)
+	d.drawHistoryPager(dc, box(r.Left+px(20), y, r.Right-r.Left-px(40), r.Bottom-y-px(16)), page, pages, "trace-page-prev", "trace-page-next")
+	d.restoreTraceFocus()
 }
 
 func traceThresholdLabel(t int) string {
@@ -165,6 +210,28 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	if a.detailOpen && !slices.Contains(rows, a.detail) {
 		a.detailOpen, a.restoreFocus = false, true
 	}
+	// V606/G336：分页切片（详情打开时保持合并版布局语义）。
+	cap := historyVisibleCap(inner, px)
+	a.lastCap = cap
+	page := a.page
+	pages := (len(rows) + cap - 1) / cap
+	if pages < 1 {
+		pages = 1
+	}
+	if page >= pages {
+		page = pages - 1
+		a.page = page
+	}
+	if page > 0 {
+		rows = rows[page*cap:]
+	}
+	if len(rows) > cap {
+		rows = rows[:cap]
+	}
+	a.paintedRows = rows
+	if pages > 1 {
+		inner = box(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-px(34))
+	}
 	if a.detailOpen {
 		detR := auditDetailRect(r, px)
 		if width := detR.Left - px(12) - inner.Left; width >= px(640) {
@@ -179,6 +246,7 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 		return
 	}
 	d.paintHistoryTable(dc, inner, rows)
+	d.drawHistoryPager(dc, box(r.Left+px(20), y+px(8), r.Right-r.Left-px(40), r.Bottom-y-px(16)), page, pages, "audit-page-prev", "audit-page-next")
 	d.restoreAuditFocus()
 }
 
@@ -378,4 +446,11 @@ func auditToolbarRects(tool wapi.RECT, px func(int32) int32) (searchR, modR wapi
 	searchR = box(tool.Left+pad, top, searchW, h)
 	modR = box(searchR.Right+px(12), top, px(120), h)
 	return
+}
+
+func historyPageRows(rows []historyEntry, cap int) []historyEntry {
+	if len(rows) > cap {
+		return rows[:cap]
+	}
+	return rows
 }

@@ -274,6 +274,11 @@ func (p *Pane) CaretLineCol() (int, int) {
 // SetCaret 恢复光标位置。
 func (p *Pane) SetCaret(pos int) { p.send(sciGotoPos, uintptr(pos), 0) }
 
+// SetSelection 设置选区（字节偏移，anchor→caret），并把光标定位到 end。用于 V605 查找高亮。
+func (p *Pane) SetSelection(start, end int) {
+	p.send(sciSetSel, uintptr(end), uintptr(start)) // wParam=caret, lParam=anchor
+}
+
 // FirstVisibleLine 读取顶部可见行。
 func (p *Pane) FirstVisibleLine() int { return int(p.send(sciGetFirstVisibleLine, 0, 0)) }
 

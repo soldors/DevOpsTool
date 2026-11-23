@@ -1,0 +1,19 @@
+=== RUN   TestV607DumpForEvidence
+    ui_v6_a11y_windows_test.go:97: 
+        OpsTool 工作台 (Group)
+          模块导航 (Group)
+            SQL 工作台 (Tab) [selected]
+            API 调试 (Tab)
+            SSH 终端 (Tab)
+            SQL 追踪 (Tab)
+            审计记录 (Tab)
+            资产 (Tab)
+          查询操作 (Group)
+            执行查询 (Button)
+            停止 (Button) [disabled]
+          生产环境 (Text) = orders-prod
+          只读连接 (Text)
+          执行目标 (Text) = orders-prod / orders
+--- PASS: TestV607DumpForEvidence (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.026s
