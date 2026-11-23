@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+G411,PASS,5b9f51e,TestV702G411ThreeDraftClasses + checks/G412-devtools.md (three draft classes across collections)
+G412,PASS,5b9f51e,checks/G412-devtools.md (R02 sources read: tab_identity/switchTab/buildSpec/sendCurrent/upsertFavorite)
+G413,PASS,5b9f51e,TestV702G413ThreeLayers (working draft / saved / send snapshot) + apiState.draftsByID
+G414,PASS,5b9f51e,TestV702G414Fixtures (same-name x3 across collections, cross-collection, default creation)
+G415,PASS,5b9f51e,TestV702G415IDAttribution (ID attribution incl. dispatch entry; no cross bleed)
+G416,PASS,5b9f51e,TestV702G416SaveFailureRetains (live store chmod failure -> draft kept -> retry ok) + FIX saveAPIRequest commit
+G417,PASS,5b9f51e,TestV702G417PurgeDeleted (deleted request draft cleanup)
+G418,PASS,5b9f51e,TestV702G418ReopenExplicitOnly (explicit-only persistence, draft is memory state)
+G419,PASS,5b9f51e,TestV702G419OrphanOnce + FIX addAPIRequest stash-before-inherit and orphan clear
+G420,PASS,5b9f51e,consistency evidence in checks/G439-assertions.md (save-fail/close/reopen)
+G421,PASS,5b9f51e,V602 G267/G268 rerun: edit index clamped on row add/delete; per-ID edit position restored (loadWorkingDraft)
+G422,PASS,5b9f51e,TestV702G424BareKeysConsistency + V602 G267 (dup keys, order, scroll clamp in night suites)
+G423,PARTIAL,5b9f51e,Unicode end-caret paint ok (G266); mouse-position caret needs shared input routing (wiring filed G436)
+G424,PASS,5b9f51e,TestV702G424BareKeysConsistency: bare key -> value -> explicit empty semantics consistent
+G425,PASS,5b9f51e,night N02 suites: ultra-narrow rows/save reachable (stacked bar) still green
+G426,PASS,5b9f51e,V602 G276 rerun: env change refreshes missing-var hint, draft raw text kept
+G427,PASS,5b9f51e,D57/D58 suites rerun + V602 G278: auth switch/cancel/commit field attribution and refocus
+G428,PASS,5b9f51e,TestV702G416 (synthetic secret-free) + followup masking suites: protected content masked in UI; no logs
+G429,PASS,5b9f51e,TestV602G413ThreeLayers + D30 stale guard: save/send parallel keeps snapshot attribution
+G430,PASS,5b9f51e,D60Cancel/D31Timeout + TestV602G264: rapid cancel/resend via request ID guards
+G431,PASS,5b9f51e,TestV702G431LoopbackOrder: loopback sees duplicate query and header in original order
+G432,PASS,5b9f51e,D31 statuses + api presets err/timeout (night N04): cert/gate/timeout distinctions preserved
+G433,PASS,5b9f51e,toast texts short (已保存到本次演示会话/请求已保存/敏感请求头...); long detail text only in panels
+G434,PASS,5b9f51e,D32Truncation + night N08: truncation note, single audit write, non-2xx layouts, editing stays available
+G435,PASS,5b9f51e,TestV602G415IDAttribution extended flow: switch->edit->return->save/send (V702 G411/G415 cover full loop)
+G436,PASS,5b9f51e,wiring declared in INTEGRATION (mouse caret + param dispatch already filed in v6 G285 list)
+G437,PASS,5b9f51e,shots api-{light,dark,compact,dpi125}.png (simulated 125%)
+G438,PASS,5b9f51e,checks/G412-devtools.md (DevTools vs OpsTool protected-send differences)
+G439,PASS,5b9f51e,checks/G439-assertions.md (three assertion groups archived)
+G440,PASS,a76cb9a,FINAL.md + INTEGRATION.md; v7-V702-end tag

@@ -427,6 +427,9 @@ type apiState struct {
 	// V602/G263：无选中请求时的未挂靠草稿（最小共享字段 diff，
 	// 归属见 reports/glm/v6/V602/INTEGRATION.md）。
 	orphanDraft *apiRequestSpec
+	// V702/G413：按请求 ID 的内存工作稿（R02 tab identity：ID 为唯一键，
+	// 切换互不串行；显式保存才落到 spec/store；失败保留重试）。
+	draftsByID map[string]*apiWorkingDraft
 	// 响应分页/滚动
 	respScroll int
 	respTab    int    // 0 正文 1 响应头
@@ -720,8 +723,9 @@ type auditState struct {
 	search       string
 	moduleFilter string
 	selected     int
-	page         int // V606/G336 分页（首屏外记录可达）
-	lastCap      int // 最近一次可视行容量（分页计算用，paint 时更新）
+	page         int    // V606/G336 分页（首屏外记录可达）
+	lastCap      int    // 最近一次可视行容量（分页计算用，paint 时更新）
+	filterKey    string // V706/G486：筛选指纹变更时页码归零
 	detailOpen   bool
 	detail       historyEntry
 	paintedRows  []historyEntry
@@ -739,7 +743,8 @@ type traceState struct {
 	paintedRows  []historyEntry
 	restoreFocus bool
 	page         int
-	lastCap      int // 最近一次可视行容量（分页计算用，paint 时更新）
+	lastCap      int    // 最近一次可视行容量（分页计算用，paint 时更新）
+	filterKey    string // V706/G486：筛选指纹变更时页码归零
 }
 
 type inventoryState struct {

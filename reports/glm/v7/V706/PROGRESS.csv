@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+G471,PASS,7dd7032,checks/G321-sources (v6) carried; v7 capacity calc = historyPage (actual table rect)
+G472,PASS,7dd7032,checks/G472-devtools.md (R06 preview/time/scope adopted or documented)
+G473,PASS,7dd7032,TestV706G473G474FiveHundred (500 records, cross-module, same-name, same-time)
+G474,PASS,7dd7032,TestV706G473G474FiveHundred (select during painted frame)
+G475,PASS,7dd7032,night G475 contract: list order/detail identity/visible slice/refocus pinned by V606+V706 suites
+G476,PASS,7dd7032,TestV706G476PrependKeepsDetail
+G477,PASS,7dd7032,structural: no native ID in historyEntry -> full-field identity (G328/G342), no fake IDs
+G478,PASS,7dd7032,TestV706G473G474FiveHundred (identical records render equivalently)
+G479,PASS,7dd7032,merged fallback: narrow detail hides rows + paintedRows=nil; focus falls back to search
+G480,PASS,7dd7032,TestV706G476PrependKeepsDetail + G486 (filter-out collapse) + G339 (last-page)
+G481,PASS,7dd7032,TestV706G481G482CapacityAndDPI (capacity from actual rect, no skipped rows)
+G482,PASS,7dd7032,TestV706G481G482CapacityAndDPI (96/120/144/96 convergence, no out-of-range)
+G483,PASS,7dd7032,wide detail: pager inside main table columns (historyPage table rect)
+G484,PASS,7dd7032,TestV706G484NarrowDetailHidesHits (covered rows/pager removed)
+G485,PASS,7dd7032,TestV606G330CloseAndFocusReturn rerun (close->row->search->threshold)
+G486,PASS,7dd7032,TestV706G486FilterReset + FIX filterKey page reset (trace+audit)
+G487,PASS,7dd7032,applyTextToFocus/Backspace trace-search routing unchanged (night N06)
+G488,PASS,7dd7032,TestV606G488G489DefaultsAndClip (zero vs missing distinct)
+G489,PASS,7dd7032,TestV606G488G489DefaultsAndClip + auditDetailPreview for oversize summary
+G490,PASS,7dd7032,TestV606G490SyntheticSecretBoundary (synthetic secret; statement excluded)
+G491,PASS,7dd7032,TestV606G491UnknownModuleCompat
+G492,PASS,7dd7032,internal/core/audit suites (dedup/single writer) green
+G493,PASS,7dd7032,trace=module SQL only; audit=all — labels kept (source rows + 数据来源 label)
+G494,PASS,7dd7032,TestV606G494PrependStress (50 prepends, same record via keys/mouse)
+G495,PASS,7dd7032,shots trace/audit light+dark, compact, dpi125 (500-record state unit-painted)
+G496,PASS,7dd7032,window-entry steps in INTEGRATION (pager/detail/Esc/refocus)
+G497,PASS,7dd7032,shared paintHistoryTable contract intact (SQL history path untouched)
+G498,PASS,7dd7032,wiring requests in INTEGRATION (trace-row/trace-detail-close/pager/Esc)
+G499,PASS,7dd7032,checks/G499-boundary.md (payload/paths invisible in deliverables)
+G500,PASS,d978dba,FINAL.md; v7-V706-end tag

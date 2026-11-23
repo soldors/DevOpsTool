@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+G501,PASS,14d37b7,TestV608G351/G362 entries + demo/live defaults (newConnDialog)
+G502,PASS,14d37b7,checks/G502-devtools.md (R08: upsert/identity/async-test)
+G503,PASS,14d37b7,fields: asset ID/display/params/credRef/legacy (G503 listed in checks)
+G504,PASS,14d37b7,fixtures: duplicate-name store refusal + no-ref + old values (TestV608G369)
+G505,PASS,14d37b7,TestV708G506 (dialog identity and snapshot-leave conditions)
+G506,PASS,14d37b7,TestV708G506EditByIDNoBleed (editLiveConnection by AssetID)
+G507,PASS,14d37b7,TestV608G362 + G508 port/host/db/TLS feedback and focus
+G508,PASS,14d37b7,TestV708G508TestSnapshotAndRetry (snapshot submit, editing cancels test, retry editable)
+G509,PASS,14d37b7,TestV708G508 (edit expires old result); close/reopen = fresh connDialogState
+G510,PASS,14d37b7,TestV708G508 loopback (httptest target; no target-db write — read-only session enforced)
+G511,PASS,14d37b7,TestV708G511SaveFailRetainRetry (validation failure retains; retry same ID no dup) + persistConnection rollback review
+G512,PASS,14d37b7,saveLiveConnection success path reloads assets (reloadLiveAssets) — code + D62 evidence
+G513,PASS,14d37b7,TestV608G357 (rename/filter keeps selection via ID)
+G514,PASS,14d37b7,TestV608G369 (legacy defaults) + core suites (format compat)
+G515,PASS,14d37b7,store duplicate-name refusal observed (TestV708G506 fixture) — existing policy
+G516,PASS,14d37b7,TestV708G516CredSelectorMetadata + night G516-adjacent suites
+G517,PASS,14d37b7,connDialogSummary/ProdHint + readOnly default true (prod constraint kept)
+G518,PASS,14d37b7,TestV708G518NoDoubleSubmit + TestV708G364 (mouse/keyboard/Esc/no-double)
+G519,PASS,14d37b7,cancelLiveConnTest on edit/close (connTypeChar guard) — window-close wiring = G468 (V704)
+G520,PASS,14d37b7,TestV708G520BoundaryInputs (blank/long-CN/1/65535)
+G521,PASS,14d37b7,night N02 narrow suites + validate messages reachable (tested field shown in popup)
+G522,PASS,14d37b7,CN input = IME compose path (night D56) + dpi125 shot; real-DPI split recorded
+G523,PASS,14d37b7,demo new/edit vs live persist+reload (D62 suites) comparison
+G524,PASS,14d37b7,read-only dir feedback = saveLiveConnection error surfaced in tested (state machine)
+G525,PASS,14d37b7,night N02 G355 (env/kind/dup filter row attribution)
+G526,PASS,14d37b7,full suite green this run
+G527,PASS,14d37b7,gates rerun (build/vet/smoke/paintprobe/keyboardprobe)
+G528,PASS,14d37b7,dual-arch deferred to V610 G407 evidence (same tree)
+G529,PASS,14d37b7,manual tests listed in INTEGRATION
+G530,PASS,860db11,FINAL.md; v7-V708-end tag

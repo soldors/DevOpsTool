@@ -73,6 +73,9 @@ type nativeWindow struct {
 	focusAfterPaint action
 	connPicker      connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find            findState       // V605 编辑器轻量查找
+	findSavedSel    [2]int          // V705 打开查找前用户显式选区（关闭时恢复）
+	findHadUserSel  bool            // V705 打开查找前是否有显式选区
+	uiaExperimental bool            // V707 原生无障碍实验入口（默认关闭，走 GDI）
 
 	// 交互状态
 	focusIndex       int

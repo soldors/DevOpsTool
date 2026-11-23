@@ -50,14 +50,30 @@ func TestV602G263DraftOwnership(t *testing.T) {
 	if a.collections[0].reqs[0].url == "https://api.example.com/draft-only" {
 		t.Fatal("未挂靠编辑串入 r1")
 	}
-	// 场景 2：切换回 r1 再切 r2，编辑各归各（已有 remember 语义）。
+	// 场景 2（V702 显式保存语义）：切换回 r1 再切 r2——编辑进各自工作稿，
+	// 已保存请求在显式保存前不变。
 	a.url = "/health?v=2"
 	d.selectAPIRequest("c1", "r2")
-	if a.collections[0].reqs[0].url != "/health?v=2" {
-		t.Fatalf("r1 草稿归属丢失 %q", a.collections[0].reqs[0].url)
+	if a.collections[0].reqs[0].url != "/health" {
+		t.Fatalf("显式保存前 spec 被改写 %q", a.collections[0].reqs[0].url)
+	}
+	if dr := a.draftOf("r1"); dr == nil || dr.url != "/health?v=2" {
+		t.Fatalf("r1 工作稿丢失 %+v", dr)
 	}
 	if a.url != "/orders" {
 		t.Fatal("切换加载 r2 失败")
+	}
+	// 显式保存 r1：切回 → 编辑内容已在工作稿中恢复 → 保存落 spec。
+	d.selectAPIRequest("c1", "r1")
+	if a.url != "/health?v=2" {
+		t.Fatalf("切回未恢复工作稿 %q", a.url)
+	}
+	d.saveAPIRequest()
+	if a.collections[0].reqs[0].url != "/health?v=2" {
+		t.Fatalf("显式保存未落盘 %q", a.collections[0].reqs[0].url)
+	}
+	if a.hasWorkingDraft("r1") {
+		t.Fatal("保存后工作稿未清除")
 	}
 	// 场景 3：新建请求继承未挂靠草稿。
 	a.activeColl = 0
@@ -355,12 +371,15 @@ func TestV602G274SameNameAndMultiEnv(t *testing.T) {
 		{id: "e2", name: "生产", vars: []apiVar{{key: "base_url", value: "https://prod.example.com"}}},
 	}
 	a.activeColl, a.activeReq = 0, 0
-	// 编辑 r1（未保存），切 r2：编辑留在 r1（remember），r2 加载自身。
+	// 编辑 r1（未保存），切 r2：编辑留在 r1 工作稿（V702 显式保存），r2 加载自身。
 	d.selectAPIRequest("c1", "r1")
 	a.url = "/a?patched=1"
 	d.selectAPIRequest("c1", "r2")
-	if a.collections[0].reqs[0].url != "/a?patched=1" || a.collections[0].reqs[1].url != "/b" {
-		t.Fatal("同名请求草稿串行")
+	if a.collections[0].reqs[0].url != "/a" || a.collections[0].reqs[1].url != "/b" {
+		t.Fatal("显式保存前 spec 被改写")
+	}
+	if dr := a.draftOf("r1"); dr == nil || dr.url != "/a?patched=1" {
+		t.Fatalf("r1 工作稿丢失 %+v", dr)
 	}
 	// 环境切换不改变 URL 草稿（变量在发送时解析）。
 	d.selectAPIRequest("c1", "r1")
