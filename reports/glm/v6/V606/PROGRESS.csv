@@ -1,31 +1,31 @@
 Round,Status,Commit,Evidence
-G321,PASS,(ckpt),checks/G321-sources.md
-G322,PASS,(ckpt),ui_followup_audit suites rerun ok
-G323,PASS,(ckpt),TestV606G323TraceSelectionGap
-G324,PASS,(ckpt),TestV606G342NoCredentialsInDetail
-G325,PASS,(ckpt),v6TARows samples
-G326,PASS,(ckpt),TestV606G323 same-source
-G327,PASS,(ckpt),TestV606G327TraceDetailDefaults
-G328,PASS,(ckpt),TestV606G342 projection exclusion
-G329,PASS,(ckpt),TestV606G329SameNameAndPrepend
-G330,PASS,(ckpt),TestV606G330CloseAndFocusReturn + FIX restoreTraceFocus on non-detail path
-G331,PASS,(ckpt),TestV606G331FilterEmptyReset
-G332,PASS,(ckpt),toolbar priority unchanged (N02 rects)
-G333,PASS,(ckpt),long fields clipped in detail rows
-G334,PASS,(ckpt),TestV606G334IndexOffset
-G335,PASS,(ckpt2),shots trace/audit light+dark, audit compact
-G336,PASS,(ckpt2),TestV606G336PagerReachability
-G337,PASS,(ckpt2),pager buttons focusable
-G338,PASS,(ckpt2),TestV606G338AppendPolicy
-G339,PASS,(ckpt2),TestV606G339FilterPageClamp
-G340,PASS,(ckpt2),40+80 record evidence
-G341,PASS,(ckpt2),internal/core/audit suites ok
-G342,PASS,(ckpt2),TestV606G342
-G343,PASS,(ckpt2),TestFollowup rerun green
-G344,PASS,(ckpt2),units/defaults verified
-G345,PASS,(ckpt2),checks/G345-wiring.md
-G346,PASS,(ckpt2),filter/reachability/append green
-G347,PASS,(ckpt2),go test ./... 16 ok; probes PASS
-G348,PASS,(ckpt2),source labels verified
-G349,PASS,(ckpt2),INTEGRATION re-verify order
-G350,PASS,(final),FINAL.md; v6-V606-end tag
+G321,PASS,8936d7f,checks/G321-sources.md
+G322,PASS,8936d7f,ui_followup_audit suites rerun ok
+G323,PASS,8936d7f,TestV606G323TraceSelectionGap
+G324,PASS,8936d7f,TestV606G342NoCredentialsInDetail
+G325,PASS,8936d7f,v6TARows samples
+G326,PASS,8936d7f,TestV606G323 same-source
+G327,PASS,8936d7f,TestV606G327TraceDetailDefaults
+G328,PASS,8936d7f,TestV606G342 projection exclusion
+G329,PASS,8936d7f,TestV606G329SameNameAndPrepend
+G330,PASS,8936d7f,TestV606G330CloseAndFocusReturn + FIX restoreTraceFocus on non-detail path
+G331,PASS,8936d7f,TestV606G331FilterEmptyReset
+G332,PASS,8936d7f,toolbar priority unchanged (N02 rects)
+G333,PASS,8936d7f,long fields clipped in detail rows
+G334,PASS,8936d7f,TestV606G334IndexOffset
+G335,PASS,8936d7f,shots trace/audit light+dark, audit compact
+G336,PASS,8936d7f,TestV606G336PagerReachability
+G337,PASS,8936d7f,pager buttons focusable
+G338,PASS,8936d7f,TestV606G338AppendPolicy
+G339,PASS,8936d7f,TestV606G339FilterPageClamp
+G340,PASS,8936d7f,40+80 record evidence
+G341,PASS,8936d7f,internal/core/audit suites ok
+G342,PASS,8936d7f,TestV606G342
+G343,PASS,8936d7f,TestFollowup rerun green
+G344,PASS,8936d7f,units/defaults verified
+G345,PASS,8936d7f,checks/G345-wiring.md
+G346,PASS,8936d7f,filter/reachability/append green
+G347,PASS,8936d7f,go test ./... 16 ok; probes PASS
+G348,PASS,8936d7f,source labels verified
+G349,PASS,8936d7f,INTEGRATION re-verify order
+G350,PASS,(final sha),FINAL.md; v6-V606-end tag
