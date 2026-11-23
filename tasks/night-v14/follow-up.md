@@ -1,18 +1,26 @@
-# v14 联审后的派发方式
+# v14 后续夜间长任务
 
-每次给一个明确的场景与验收件，先跑正常程序入口。已有功能通过就提交新的对应证据；真实缺陷给复现、最小修复与同路径复测。仍可安排跨夜时段，但第一项通过人工或实际门禁核对后才授予后续队列。目标环境缺失时按任务单启用一个已授权候补。 [v14 联合评审](../long-run-v14/integration-review.md)
+两条线各 3 个主任务和 3 个候补。共同基线 `night-v14-follow-up-base` 包含 v14 联合评审。现役 v14 分支和原始收件留存。 [v14 联合评审](../long-run-v14/integration-review.md) · [文件所有权](../long-run-v14/ownership.json)
 
-## 接收确认
+| 线路 | 分支 | 任务单 | 可复制长任务提示词 |
+| --- | --- | --- | --- |
+| DeepSeek | `night-v14-deepseek` | [D1–D6](follow-up-deepseek.md) | [DeepSeek](prompt-next-deepseek.txt) |
+| GLM | `night-v14-glm` | [G1–G6](follow-up-glm.md) | [GLM](prompt-next-glm.txt) |
 
-| 步骤 | 可核对内容 |
-| --- | --- |
-| 开工 | 新任务的工作树、分支、基线 SHA、实际入口与前台或回环可用性 |
-| 首项交接 | 独立起止 SHA、实际运行输入、输出或前后文件、命令与退出码、一次可复跑的动作序列 |
-| 放行 | 同一任务的证据能在其提交中找到，报告的测试层与实际动作一致；沿用 v14 台账格式的任务须提交实际 `-RequireCheckpoint` 输出 |
-| 缺环境 | `PARTIAL`，附目前完成的范围、待实测动作及具体所缺环境 |
-| 最终 | 汇总实际验证、实测缺项与共享修复建议，输出 Codex 可验证的落点 |
+从首项正常入口取得实际证据。实际缺前台可以先交 `PARTIAL` 与环境核对记录，接着跑候补。前台共用时，DeepSeek 优先 SQL 原生保存，GLM 同时跑 API 回环，前台释放后 GLM 实测 SFTP。各队列独立前进。
 
-真实桌面截图或窗句柄/对话框日志用于证明前台路径；独立测试进程的剪贴板读回用于证明系统复制；退出码、进程退出和回环资源回收用于证明实际关窗；独立 Windows 证据需包含实际系统与架构。模型测试、源码断言和候选文件存在各自有证据范围。
+## 按任务收件
 
-- [DeepSeek 后续提示词](prompt-next-deepseek.txt)
-- [GLM / ZCode 后续提示词](prompt-next-glm.txt)
+在 `reports/<线路>/night-v14/<任务ID>/` 写 `RESULT.md`，附当前任务的实际证据。记录实际 OS、架构、来源、用户动作、期待、实际观察、命令和退出码或文件哈希。层级沿用 v14。结果文件包含以下两个字段，证据路径相对任务目录。此示例适用于已通过当前机实际桌面验证的任务。
+
+```text
+Status: PASS
+Evidence: LOCAL|checks/save-operation.log
+```
+
+每项用独立提交保存其结果、该任务新增或更新的证据和本线修复；检查脚本核对分支基线、文件归属、结果和证据提交。机器通过表示交付结构可复查，实际环境和效果以原始证据为准。首项过检后继续执行。结束时每线交 `FINAL.md`，列实际交付、修复和剩余缺项，Codex 据此统一联审。
+
+```powershell
+pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1 -Agent DeepSeek -Task D1
+pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1 -Agent GLM -Task G1
+```

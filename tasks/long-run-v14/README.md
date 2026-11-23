@@ -34,4 +34,4 @@
 
 ## 联审结果
 
-原始 v14 派发已收件。后续使用单项交付与首项核对。 [联合评审](integration-review.md) · [后续提示词](../night-v14/follow-up.md)
+原始 v14 派发已收件。后续夜间队列按交付件收件，首项过检后连续推进。 [联合评审](integration-review.md) · [后续提示词](../night-v14/follow-up.md)

@@ -1,9 +1,9 @@
-你是 OpsTool GLM / ZCode。第一项验收是 SFTP 真实原生另存为。使用授权专用前台和隔离回环主机，从真实文件行点击下载，分别走取消、覆盖拒绝与同意，记录对话框、源文件和目标哈希及临时文件。缺前台时标该路径 PARTIAL，本次候补只做 API 显式保存、关闭后重新打开磁盘配置、两条同名不同 ID 的请求回环读回。
+你负责 OpsTool GLM 本轮夜间长任务。工作树 D:\Codes\DevOpsTool\.cache\night-v14\glm-modules，分支 night-v14-glm，共同起点 night-v14-follow-up-base。读 D:\Codes\DevOpsTool\tasks\night-v14\follow-up-glm.md、D:\Codes\DevOpsTool\tasks\night-v14\follow-up.md 和 v14 联合评审。沿用 v14 文件所有权、用户 HTML 原型和现行路由。
 
-开工使用派发消息指定的新任务工作树、分支与基线 SHA，先核对 git status、实际入口和可使用的环境。阅读 D:\Codes\DevOpsTool\tasks\night-v14\follow-up.md 以及 D:\Codes\DevOpsTool\tasks\long-run-v14\integration-review.md。v14 原标签、提交和已封存证据保留，后续在新任务中提交补测。
+主任务 G1–G3 SFTP 原生保存与断线恢复、API 请求真实编辑与重开、跨模块真实进程关窗。候补 G4–G6 受保护 API 回环及故障恢复、SSH/SFTP 双会话资源回收、资产迁移与审计持久化。先执行 G1。缺授权前台时单独记录 PARTIAL 和已确认的环境，然后转 G4 做独立实证。
 
-只领取本次获准的用户路径。通过正常入口复现后提交实际结果；有缺陷就在本线最小修复并走同一路径复验，涉及共享入口写最小 diff 交 Codex。结果注明实际 OS、候选架构与 SHA、证据层、命令及退出码。原生前台用可核对的实际动作记录，文件场景附读回或 SHA256。缺环境标 PARTIAL 并给出缺什么、已验到哪里、如何补测。真实候选目录、文件夹具和日志使用合成测试数据。
+每项先走正常入口并收集原始证据；实测发现缺陷才在本线最小修复，复跑原路径。文件、窗体、实际进程和外部客户端使用相应层级。共享入口缺陷在 RESULT.md 写调用点、最小 diff 和复现。每个任务提交一次独立的 RESULT.md 与本次新增的原始证据，路径 reports/glm/night-v14/<任务ID>/。提交后运行以下命令，后续将任务 ID 换为实际值。
 
-首项交付一个独立边界，提交中可找到实际原始证据，报告写起止 SHA、复现步骤、预期与实际、失败条件。若采用逐轮台账，先跑实际 -RequireCheckpoint 并附原始退出结果。回报首项后由 Codex 核对，再领取下一项。
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Agent GLM -Task G1
 
-先在当前源码核对 apiURLEditAt、apiURLKeyDown、downloadDialogTarget 和 cancelWindowWork，这四处已接入正常代码路径。报告现行位置、实际异常与复现。沿用现有所有权、信任门禁与覆盖确认。
+首个检查点过检后继续下一项，无需等待人工确认。把能做的主任务和候补依次完成，证据不足时补采或按真实层级降低状态。每项看任务单的验收件，不设轮数或最低运行时间。主任务和可执行候补结束，或剩余均缺环境时，在 reports/glm/night-v14/FINAL.md 单独提交最终汇总，包含源码起止 SHA、各项状态、证据路径、修复提交与剩余环境缺项。代码与产物本地留存，由 Codex 联审，用户负责外部分发。
