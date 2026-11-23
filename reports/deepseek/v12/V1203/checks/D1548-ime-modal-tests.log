@@ -1,0 +1,50 @@
+=== RUN   TestD52ImeComposeUpdate
+--- PASS: TestD52ImeComposeUpdate (0.00s)
+=== RUN   TestD52ImeComposeCommit
+--- PASS: TestD52ImeComposeCommit (0.00s)
+=== RUN   TestD52ImeComposeCancel
+--- PASS: TestD52ImeComposeCancel (0.00s)
+=== RUN   TestD52ApplyTextToFocusApiUrl
+--- PASS: TestD52ApplyTextToFocusApiUrl (0.00s)
+=== RUN   TestD52BackspaceDeletesRune
+--- PASS: TestD52BackspaceDeletesRune (0.00s)
+=== RUN   TestD53ModalFocusScopeTrapsTab
+--- PASS: TestD53ModalFocusScopeTrapsTab (0.00s)
+=== RUN   TestD53ChangedFingerprintScopeHasOnlyClose
+--- PASS: TestD53ChangedFingerprintScopeHasOnlyClose (0.00s)
+=== RUN   TestD53ModalFocusLabelsNonBlank
+--- PASS: TestD53ModalFocusLabelsNonBlank (0.00s)
+=== RUN   TestD53EscapeRejectsHostKeyAndReturnsFocus
+--- PASS: TestD53EscapeRejectsHostKeyAndReturnsFocus (0.00s)
+=== RUN   TestV605FindMatchesBasic
+--- PASS: TestV605FindMatchesBasic (0.00s)
+=== RUN   TestV605FindMatchesCNAndNewline
+--- PASS: TestV605FindMatchesCNAndNewline (0.00s)
+=== RUN   TestV605FindStepWrap
+--- PASS: TestV605FindStepWrap (0.00s)
+=== RUN   TestV605FindHandlerOnDraft
+--- PASS: TestV605FindHandlerOnDraft (0.00s)
+=== RUN   TestV605FindNoMatchAndBackspace
+--- PASS: TestV605FindNoMatchAndBackspace (0.00s)
+=== RUN   TestV605FindOpenClose
+--- PASS: TestV605FindOpenClose (0.00s)
+=== RUN   TestV605FindBarRendersHits
+--- PASS: TestV605FindBarRendersHits (0.05s)
+=== RUN   TestV705FindMatchesUTF8ByteRange
+--- PASS: TestV705FindMatchesUTF8ByteRange (0.00s)
+=== RUN   TestV705UTF8RangeRejectsSplitRune
+--- PASS: TestV705UTF8RangeRejectsSplitRune (0.00s)
+=== RUN   TestV705FindDocChangeRefreshes
+--- PASS: TestV705FindDocChangeRefreshes (0.00s)
+=== RUN   TestV705FindStatusStates
+--- PASS: TestV705FindStatusStates (0.00s)
+=== RUN   TestV805IMECommitOwnsInputAndConsumesOnce
+--- PASS: TestV805IMECommitOwnsInputAndConsumesOnce (0.00s)
+=== RUN   TestV805OrdinaryRepeatedCharsAndSurrogates
+--- PASS: TestV805OrdinaryRepeatedCharsAndSurrogates (0.00s)
+=== RUN   TestV901DecodeIMEText
+--- PASS: TestV901DecodeIMEText (0.00s)
+=== RUN   TestV901SequentialIMECommitsAndEmptyResult
+--- PASS: TestV901SequentialIMECommitsAndEmptyResult (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.084s
