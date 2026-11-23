@@ -1,0 +1,8 @@
+采用选项（2）和（3）。接受 V1101 的阶段成果，DeepSeek 从本地 v11-deepseek 的 ec9a45f 继续。保留 ac902f1、ca53269、D1211–D1215 五条 PASS 与原诊断笔记。先读取 D:\Codes\DevOpsTool\tasks\long-run-v11\decision-v1101.md。续跑顺序保持 V1101 → V1103 → V1105 → V1107 → V1109，可在包结束或五轮检查点分段续跑。
+
+1. 从 D1216 继续 V1101，核对实际绘制矩形、稳定身份、可见性和白名单，复测默认 GDI。OpsTool Go 产品尚未打通的跨进程虚拟子节点、导航、RuntimeID 与 Bounds 客户端验收标 PARTIAL，说明已验证部分和阻塞。
+2. V1103 继续现有导航、查询运行/取消、模态焦点与会话代次的可独立复验项。依赖外部 UIA Invoke、Inspect 或读屏且尚无本应用证据的项目标 PARTIAL。Codex 独立处理正式 COM 接线。本轮保留跨进程验收目标。
+3. 继续 V1105 中文 IME/查找、V1107 SQL 真库/CSV、V1109 Win7 和候选构建。真实环境缺项标 PARTIAL，纯逻辑、回环、独立参考样例与实际 OpsTool 客户端分别描述。
+4. 每五轮一个独立证据 SHA，台账按轮次更新。使用 pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\long-run-v11\status.ps1 -Package <包ID> -RequireCheckpoint 验收；50 轮和 FINAL/INTEGRATION 齐备后打 end，运行同命令的 -RequireComplete。前包 end = 下包 start。需要分会话时报告最后一个通过的 SHA 和下一轮。
+
+补充实测：Codex 的独立 C++ 参考在 x64/x86 均从 HWND 根跨进程枚举到 HWND=0 虚拟按钮。样例在 D:\Codes\DevOpsTool\tasks\long-run-v11\uia-hwnd-reference。ServerSideProvider=0x2，UseComThreading=0x20；原生 Simple、Fragment、FragmentRoot 是三个独立的 IUnknown 接口。该证据证明平台方案可行，OpsTool Go 子树和 Invoke 的验收须另做。
