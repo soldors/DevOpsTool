@@ -1,0 +1,6 @@
+V807 D666-D670 client read / inspect / read-screen:
+D666 真实客户端读 Navigation/Name/Role/状态/边界: 枚举模型 dump 含 runtimeID/role/enabled/selected/bounds (D651-D660-enumdump.log).
+D667 Inspect/Accessibility Insights 记录属性: 需交互桌面+客户端工具; 本会话无 -> PARTIAL (复现见 FINAL).
+D668 读屏验证模块切换焦点/语音: 无读屏环境 -> PARTIAL.
+D669 键盘搜索/模态焦点/默认开关关闭一致: 默认 GDI (uiaExperimental=false); keyboardprobe PASS.
+D670 区分语义树回归 vs 真实原生 UIA 验收: dump=模型回归; 真实 provider 客户端=PARTIAL(待 Codex WM_GETOBJECT).
