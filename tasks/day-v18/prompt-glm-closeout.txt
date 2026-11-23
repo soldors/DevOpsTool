@@ -1,0 +1,9 @@
+继续 OpsTool 的 night-v17 GLM 任务收尾。工作树 D:\Codes\DevOpsTool\.cache\night-v17\glm-modules，分支 night-v17-glm，基线 night-v17-follow-up-base。原交付 2eeeb83 的检查点不能按任务验收。先处理 G1，首项通过后继续至 G10。保留历史，追加修复提交。
+
+把本线测试文件归入所有权命名，例如 cmd/opstool/ui_v17_modules_followup_windows_test.go。逐项运行真实路径或明确的定向测例。每项独立提交 reports/glm/night-v17/<ID>/RESULT.md 与该项实际产出的原始证据。RESULT.md 必须包含一条独占行 Status: PASS、Status: PARTIAL 或 Status: BLOCKED，以及例如 Evidence: LOOPBACK|checks/G1-run.log 的有效路径引用。原始证据要在本次独立任务提交中建立或更新。记录观察值、命令/退出码和真实验证层级。仅覆盖状态机、缺前台/目标机/协议步骤时填写 PARTIAL，附补测步骤。
+
+每项提交后执行，G1 换成当前任务 ID。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue night-v17 -Agent GLM -Task G1
+
+G1–G10 验证后独立更新 FINAL.md，真实列出证据路径、每项提交 SHA、实际分级及前台缺项。只改本线所有文件；共享修改提最小复现。结果交 Codex 统一评审。
