@@ -1,0 +1,9 @@
+你是 OpsTool GLM / ZCode。第一项验收是 SFTP 真实原生另存为。使用授权专用前台和隔离回环主机，从真实文件行点击下载，分别走取消、覆盖拒绝与同意，记录对话框、源文件和目标哈希及临时文件。缺前台时标该路径 PARTIAL，本次候补只做 API 显式保存、关闭后重新打开磁盘配置、两条同名不同 ID 的请求回环读回。
+
+开工使用派发消息指定的新任务工作树、分支与基线 SHA，先核对 git status、实际入口和可使用的环境。阅读 D:\Codes\DevOpsTool\tasks\night-v14\follow-up.md 以及 D:\Codes\DevOpsTool\tasks\long-run-v14\integration-review.md。v14 原标签、提交和已封存证据保留，后续在新任务中提交补测。
+
+只领取本次获准的用户路径。通过正常入口复现后提交实际结果；有缺陷就在本线最小修复并走同一路径复验，涉及共享入口写最小 diff 交 Codex。结果注明实际 OS、候选架构与 SHA、证据层、命令及退出码。原生前台用可核对的实际动作记录，文件场景附读回或 SHA256。缺环境标 PARTIAL 并给出缺什么、已验到哪里、如何补测。真实候选目录、文件夹具和日志使用合成测试数据。
+
+首项交付一个独立边界，提交中可找到实际原始证据，报告写起止 SHA、复现步骤、预期与实际、失败条件。若采用逐轮台账，先跑实际 -RequireCheckpoint 并附原始退出结果。回报首项后由 Codex 核对，再领取下一项。
+
+先在当前源码核对 apiURLEditAt、apiURLKeyDown、downloadDialogTarget 和 cancelWindowWork，这四处已接入正常代码路径。报告现行位置、实际异常与复现。沿用现有所有权、信任门禁与覆盖确认。

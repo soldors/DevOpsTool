@@ -31,3 +31,7 @@
 每线复制一份总提示词即可。已知 v13 产品基线包含现行 API URL 鼠标/键盘入口、下载目标注入和窗口退出清理，需在实际入口验证，发现缺陷才修。GLM v13 的测试差异已复核，原台账未通过逐包证据检查。
 
 每五轮提交实际证据后用 [台账生成器](write-progress-group.ps1) 追加，提交台账后执行 [检查脚本](status.ps1) 的 `-Package <包ID> -RequireCheckpoint`。独立完成的包用 `-RequireComplete`，整线用 `-Agent DeepSeek -RequireComplete` 或 `-Agent GLM -RequireComplete`。独立 Win7/Win10、真实 DPI/RDP、中文 IME、读屏、系统剪贴板和前台原生对话框按实际环境记录。 [交付约定](contract.md)
+
+## 联审结果
+
+原始 v14 派发已收件。后续使用单项交付与首项核对。 [联合评审](integration-review.md) · [后续提示词](../night-v14/follow-up.md)

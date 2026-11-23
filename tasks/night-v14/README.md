@@ -19,3 +19,7 @@ DeepSeek 和 GLM 各有 3 个主任务、3 个候补。以可验收的修复、�
 ## 交付
 
 夜间补测和总交接放在工作树外，DeepSeek 使用 `D:\Codes\DevOpsTool\.cache\night-v14\handoff\deepseek`，GLM 使用 `D:\Codes\DevOpsTool\.cache\night-v14\handoff\glm`。复制 [夜间交接模板](handoff.md) 成为本线的 `FINAL.md`，每项记录对应包、证据路径、起止 SHA、待补测和最小共享接口建议。隔夜结束由 Codex 对照 Git 差异核对已修复缺陷、首次取得的真实桌面证据与交付缺项。
+
+## v14 联审后的提示词
+
+本页保留已派发的夜间队列。基于收件结果的单项派发和两份新提示词见 [后续派发方式](follow-up.md)。
