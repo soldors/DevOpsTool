@@ -1,0 +1,13 @@
+V807 D661-D665 thread/lifecycle/WM_GETOBJECT minimal diff:
+D661 设置线程所有权/关窗 stale 元素: 模型即时构建无缓存, 关窗即失效; provider 生命周期交 Codex.
+D662 挂载 WM_GETOBJECT 共享最小 diff (交 Codex):
+  在 native_windows.go 窗口过程增:
+    case wmGetObject:
+        if d.uiaProviderEnabled() && probeUIAutomationCore() {
+            return uiaReturnRawElementProvider(hwnd, wParam, lParam, providerFromEnum(d.enumerateA11y()))
+        }
+        // 否则默认 DefWindowProc (GDI 不变)
+  providerFromEnum 由 enumerateA11y() 节点映射 IRawElementProviderSimple (Codex 侧实现).
+D663 导航 Invoke 回 UI 线程/禁失效控件: a11yInvokeAction 映射 module/run/stop 经既有 postToUI (Codex).
+D664 SQL 执行/停止先以状态展示为准: enumerate Enabled 随运行态; 真实按键范围见 D666.
+D665 名称/辅助文本仅用户可见合成/公开标签: sanitizeA11yName 过滤 password/secret/token/postgres:// (TestV807SanitizeSensitive).

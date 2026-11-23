@@ -1,0 +1,6 @@
+V801 D586-D590 combination/merge delivery record (Win11 kernel AMD64, Go1.26.1, 本机150%=144DPI):
+D586 workArea contract: layout.workArea + paintModule + paintHistoryTable unchanged; six modules first-screen render (keyboardprobe 6 modules, 0 blank labels).
+D587 draw/input shared units: all bounds via px(logical) single conversion; hitTestClient uses same px rects as painters.
+D588 before/after anchors: top=46 session=40 toolstrip=32 shared=48 sidebar=268/208 status=28 row=34 detail=320 radius6/8 (unchanged from v7; no visual regression).
+D589 evidence order (6 groups): db64699(D561-565) 7912676(D566-570) 9ff8794(D571-575) fd02cb5(D576-580) 9d0c5b8(D581-585) <band6>(D586-590).
+D590 verdict: V801 window shell/cross-DPI PASS on 本机 (GDI/paintprobe/keyboardprobe PASS, geometry+centering+negative+oversize tests PASS); cross-screen/RDP/real-DPI = PARTIAL (env absent).

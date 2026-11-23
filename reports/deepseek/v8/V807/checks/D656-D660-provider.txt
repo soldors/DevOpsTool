@@ -1,0 +1,6 @@
+V807 D656-D660 provider load/lifecycle (offline verified):
+D656 动态加载 UIAutomationCore + 缺 DLL 回退: probeUIAutomationCore() LoadLibrary/FreeLibrary, 失败返回 false -> GDI (DLL 缺失路径见 D672); -uia-probe available=true (D651-uiaprobe.log).
+D657 最小 provider 根+可枚举子节点+独立开关: enumerateA11y() 根 runtimeID [42] + 子 [42,i..]; a11yProviderEnabled 默认 false (TestV807EnumerateRootAndChildren/ProviderDefaultOff).
+D658 同窗口根/子查询与引用释放: a11yNode 值类型即时构建, 无持有引用; count/find 遍历 (TestV807EnumerateRootAndChildren).
+D659 可见元素 Enabled/Focused 对齐: running 时 执行 disabled/停止 enabled (TestV807EnabledFocusedAligned).
+D660 子窗口保留 Scintilla 原生树: 语义树仅外壳, Scintilla 正文不入模型 (TestV807NoBodyLeak).

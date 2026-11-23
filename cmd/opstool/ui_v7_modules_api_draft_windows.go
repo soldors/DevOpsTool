@@ -19,6 +19,8 @@ type apiWorkingDraft struct {
 	editField       string
 	editHeader      int
 	requestRowFirst [2]int
+	urlCaret        int32 // V802/G569：每请求 URL 光标
+	urlView         int32 // V802/G570：可见窗口起始
 }
 
 // stashWorkingDraft 把当前编辑保存到对应请求 ID 的工作稿（切换时调用）。
@@ -47,6 +49,8 @@ func (a *apiState) stashWorkingDraft() {
 		editField:       a.editField,
 		editHeader:      a.editHeader,
 		requestRowFirst: a.requestRowFirst,
+		urlCaret:        a.urlCaret,
+		urlView:         a.urlView,
 	}
 }
 
@@ -58,8 +62,12 @@ func (a *apiState) loadWorkingDraft(id string) {
 		a.authStyle, a.credRef = dr.spec.auth, dr.spec.credRef
 		a.editField, a.editHeader = dr.editField, dr.editHeader
 		a.requestRowFirst = dr.requestRowFirst
+		a.urlCaret, a.urlView = dr.urlCaret, dr.urlView
 		return
 	}
+	// V802/G569：无工作稿时回落已保存请求——光标落在末尾（打字即追加）。
+	a.urlCaret = int32(len([]rune(a.url)))
+	a.urlView = 0
 	a.editField, a.editHeader = "", -1
 }
 

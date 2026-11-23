@@ -1,0 +1,6 @@
+V809 D696-D700 native dialog/clipboard/UIA:
+D696 真实另存为/覆盖/复制/取消验收: headless/locked 桌面无法驱动原生对话框与系统剪贴板 -> PARTIAL (复现见 FINAL; 逻辑 TestV803* + TestFollowupCopy* 已验).
+D697 只读数据库元数据分页/10k 宽表: TestV701Clamp/clampCatalogOffset + 10k bigresult (D697-wide-10k 计划; 真实库待授权).
+D698 -paintprobe/-keyboardprobe + GDI 句柄: PASS, gdi-handles 104->103 (D681-D690-build-probe.txt).
+D699 IME/RDP/跨屏/OS 复跑: 无 IME/RDP/多屏 -> PARTIAL.
+D700 实验 UIA 客户端读取 vs 默认 GDI: -uia-probe available=true; 默认 GDI; 真实 provider=PARTIAL(V807).

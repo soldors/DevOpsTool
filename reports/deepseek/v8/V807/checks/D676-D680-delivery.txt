@@ -1,0 +1,6 @@
+V807 D676-D680 delivery:
+D676 UI 线程时延/句柄/RC 存活: paintprobe gdi-handles 104->103 (no leak); 模型即时构建无 RC 持有.
+D677 主程序启用/拒绝/改线/发布隔离: 建议 -uia 或设置项默认关; 关闭即 GDI; 发布隔离由 Codex 决定(见 INTEGRATION).
+D678 缺读屏/目标系统准确 PARTIAL + 复验: D667 Inspect / D668 读屏 / D675 Win7 = PARTIAL(见 FINAL).
+D679 公开实验说明/截图与真实覆盖一致: 本节仅声明 dump=模型/客户端探测, 不声称真实读屏通过.
+D680 归档 30 轮与真实客户端证据: 本表 + FINAL + D651-D660-enumdump.log.

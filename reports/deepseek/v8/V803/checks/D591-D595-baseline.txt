@@ -1,0 +1,7 @@
+V803 D591-D595 baseline (Win11 kernel AMD64, Go1.26.1, 本机150%):
+D591 独立回环/夹具: SQL -live 需已保存 PostgreSQL 连接, 本会话无授权库; Demo/mock 提供 126 行与 -bigresult 10k 宽表 (shots/D591-result-126.png, D612-wide-10k.png).
+D592 只读角色: target.ReadOnly=true 固定; 不接触用户实际库(Demo/mock 无网络).
+D593 鼠标/键盘走连接选择/对象树/执行/结果: keyboardprobe + 既有 UI 交互测试 (conn/browse/run/result).
+D594 局部刷新期间返回/换目标: v7 refreshCatalogLevel 冻结+去重 (TestV701*), live 真机待验.
+D595 目录末页数量变化/错误/成功样本: clampCatalogOffset 数据减少回退 (TestV7CatalogRefreshReadsLastValidPage / TestV701ClampCatalogOffset).
+NOTE: real PostgreSQL loopback absent -> live walkthrough PARTIAL (D592/D615, see FINAL).

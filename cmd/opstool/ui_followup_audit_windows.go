@@ -82,6 +82,7 @@ func (d *nativeWindow) paintAuditDetail(dc uintptr, r wapi.RECT, h historyEntry)
 	closeR := box(r.Right-px(84), r.Top+px(8), px(70), px(26))
 	drawSecondaryButton(dc, p, c, closeR, "关闭", true, d.hoverIn(closeR))
 	d.hits.addFocus(closeR, act("audit-detail-close", "", 0), "关闭审计详情")
+	d.paintAuditCopyButton(dc, r)
 	p.hLine(dc, r.Left, r.Top+px(40), r.Right-r.Left, c.Border)
 
 	row := func(label, value string, mono bool, y int32) int32 {

@@ -128,6 +128,7 @@ func TestV602G266URLCaretModel(t *testing.T) {
 	a := &d.app.api
 	a.editField = "url"
 	a.url = "https://api.example.com"
+	a.urlCaret = int32(len([]rune(a.url))) // V802：进入编辑光标在末尾
 	apiAppendAPI(a, "/orders?page=")
 	if a.url != "https://api.example.com/orders?page=" {
 		t.Fatalf("插入失败 %q", a.url)
@@ -138,12 +139,14 @@ func TestV602G266URLCaretModel(t *testing.T) {
 	}
 	// 中文/多字节末尾退格按 rune 移除「单」。
 	a.url = "https://api.example.com/订单"
+	a.urlCaret = int32(len([]rune(a.url)))
 	apiBackspace(a)
 	if a.url != "https://api.example.com/订" {
 		t.Fatalf("多字节退格异常 %q", a.url)
 	}
 	// 空字段退格安全。
 	a.url = ""
+	a.urlCaret = 0
 	apiBackspace(a)
 	if a.url != "" {
 		t.Fatal("空字段退格异常")
@@ -488,6 +491,7 @@ func TestV602G283TypingRouting(t *testing.T) {
 		}
 	}
 	a.editField = "url" // 点击 URL（dispatch api-url）后的状态
+	a.urlCaret = int32(len([]rune(a.url)))
 	if !d.applyTextToFocus("/x") {
 		t.Fatal("URL 打字路由失效")
 	}

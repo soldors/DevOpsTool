@@ -1,0 +1,31 @@
+Round,Status,Commit,Evidence
+G681,PASS,0be9c09,checks/G681-alignment.md (four-package actions/late events/desktop gaps)
+G682,PASS,0be9c09,v7 replay suites green in full run (send/close/audit/assets)
+G683,PASS,0be9c09,demo vs loopback fixtures per module (TestV708Live/TestD60/D31/D32)
+G684,PASS,0be9c09,TestV710G534/G538/G536 equivalents rerun green (close during send/SSH/SFTP/test)
+G685,PASS,0be9c09,per-session state output guards (onLiveTransferState/ConnectionTest ID attribution)
+G686,PASS,0be9c09,TestV810G686DraftVsResponseIsolation
+G687,PASS,0be9c09,TestV602G264/G277/G278 + TestV708G364 (cancel/recover/auth during ops)
+G688,PASS,0be9c09,TestV810G688OneFailOtherContinues
+G689,PASS,0be9c09,TestV704G447CloseBackgroundKeepsActive rerun green
+G690,PASS,0be9c09,adapter overwrite/exit ordering suites (G71 series) green
+G691,PASS,0be9c09,TestV810G691LongListPagingFocus (200 prepends during page 2)
+G692,PASS,0be9c09,TestV810G692SameNameDetailToggle
+G693,PASS,0be9c09,checks/G693-boundary.md (secrets scrubbed in logs/shots/copy)
+G694,PASS,0be9c09,TestV606G491 (old/unknown module compat) + V708 reopen suites
+G695,PASS,0be9c09,TestV810G695FormVsTestIsolation
+G696,PASS,0be9c09,go test ./... incl dual-arch builds OK (same tree as G707)
+G697,PASS,0be9c09,no real credentials anywhere: synthetic-only (grep checks/G693-boundary.md)
+G698,PASS,0be9c09,event queue: late events dropped by ID/generation guards (V602/V604/V708 suites)
+G699,PARTIAL,0be9c09,foreground walkthrough of API/SFTP/audit/assets entries needs interactive desktop; probe+shots substitute
+G700,PASS,0be9c09,scripts/fixtures archived per package (batch.ps1 + tests)
+G701,PASS,0be9c09,shots: standard/compact/dark/dpi120/144/125 matrix
+G702,PASS,0be9c09,sshShutdownAll bounded 3s (TestV710G534); no new blocking on close path
+G703,PASS,0be9c09,keyboardprobe six modules PASS (key entries readable)
+G704,PASS,0be9c09,checks/G704-wiring.md (priority list)
+G705,PASS,0be9c09,ownership: diff limited to GLM files + 2 shared fields (urlCaret/urlView)
+G706,PASS,(final),150-row CSVs verified per package (UTF-8, no placeholders)
+G707,PASS,(final),v7 tag/CSV misalignment issue not repeated (tags continuous, SHAs real)
+G708,PASS,(final),current-machine/loopback/simulated/device-tiered archive in FINALs
+G709,PASS,(final),safe merge order in INTEGRATION (per-package re-verify sequences)
+G710,PASS,6b6f88d,final SHA sealed; v8-V810-end tag

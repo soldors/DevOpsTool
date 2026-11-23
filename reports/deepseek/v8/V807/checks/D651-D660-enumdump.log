@@ -1,0 +1,19 @@
+=== RUN   TestV807EvidenceDump
+    zz_v807_ev_test.go:3: 
+        [42] OpsTool 工作台 (Group) rect=(0,0,1440,900)
+          [42 0] 模块导航 (Group) rect=(0,0,0,46)
+            [42 0 0] SQL 工作台 (Tab) rect=(120,0,78,46) [selected]
+            [42 0 1] API 调试 (Tab) rect=(198,0,74,46)
+            [42 0 2] SSH 终端 (Tab) rect=(272,0,74,46)
+            [42 0 3] SQL 追踪 (Tab) rect=(346,0,78,46)
+            [42 0 4] 审计记录 (Tab) rect=(424,0,78,46)
+            [42 0 5] 资产 (Tab) rect=(502,0,74,46)
+          [42 1] 查询操作 (Group) rect=(0,106,0,32)
+            [42 1 0] 执行查询 (Button) rect=(0,0,0,0)
+            [42 1 1] 停止 (Button) rect=(0,0,0,0) [disabled]
+          [42 2] 生产环境 (Text) rect=(0,0,0,0)
+          [42 3] 只读连接 (Text) rect=(0,0,0,0)
+          [42 4] 执行目标 (Text) rect=(0,0,0,0)
+--- PASS: TestV807EvidenceDump (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.025s

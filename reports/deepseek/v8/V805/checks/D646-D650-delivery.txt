@@ -1,0 +1,6 @@
+V805 D646-D650 security/regression/archive:
+D646 保密字段组合无正文日志/截图: 凭据字段不 body 记日志(既有 API 掩码); 本包不新增正文日志.
+D647 失败归因(消息顺序/焦点/环境)+最小复现: dedupWMChar/commitCompose 覆盖消息顺序与焦点; 环境(真IME)见 FINAL.
+D648 原生冒烟/键盘探针/Unicode 定向: GDI PASS; keyboardprobe PASS; TestV805* + TestD52* 通过.
+D649 前台 IME 受影响路径与记账: 仅候选窗位置/前台焦点依赖真实 IME(待 D639/D640).
+D650 归档报告/截图或缺项 + 30 轮引用: 本表 + FINAL/INTEGRATION.

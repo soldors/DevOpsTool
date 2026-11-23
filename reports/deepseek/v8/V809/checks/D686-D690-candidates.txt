@@ -1,0 +1,6 @@
+V809 D686-D690 candidate & DPI matrix:
+D686 Win7 SDK 编译 x86/x64: build.ps1 -Win7 需 -GoExe 补丁 Go, 本机无 -> PARTIAL (复现: 提供补丁 Go 后 .\scripts\build.ps1 -Win7).
+D687 当前 Windows 四候选 GDI 自检: 标准 x64/x86 本机 -smoke gdi PASS (Win7 候选未构建).
+D688 Win7 SP1 实机两架构: 无 Win7 设备 -> PARTIAL.
+D689 Win10 独立实机窗口/编辑器: 本机 Win11内核, 无独立 Win10 -> PARTIAL.
+D690 真实 100/125/150 vs 模拟探针区别: -forcedpi 96/120/144 模拟(D690-dpi144 计划); 真实缩放待实机.

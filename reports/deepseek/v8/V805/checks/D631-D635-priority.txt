@@ -1,0 +1,6 @@
+V805 D631-D635 key priority / candidate pos / boundary:
+D631 Enter/Esc/方向键优先顺序: 查找条焦点时 Enter=sql-find-next/prev, Esc=sql-find-close; 候选窗 Enter 提交优先(系统 IME).
+D632 中文候选窗位于文本光标附近并避开屏幕边界: positionCompositionWindow + imeScsSetCandPos (Codex ime); 真实待桌面(D639).
+D633 缩放/主题/窗口移动后候选位置重算: 每次 COMPOSITION 重定位(ime_windows); shots/D633-dpi144.png(模拟).
+D634 普通直接键入/退格在组合结束后恢复: applyTextToFocus/applyBackspaceToFocus 在 ime.active=false 时生效.
+D635 按字节与字符边界保存/恢复原查找选区: findSavedSel [2]int 字节偏移 + trimLastRune(字符); TestV705SelectionAfterFindClose + findMatches 字节区间.
