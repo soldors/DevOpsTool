@@ -27,4 +27,4 @@ G316,PASS,7bc8927,go test ./cmd/opstool ok; adapter suites ok; paintprobe/keyboa
 G317,PASS,7bc8927,TestV602G317ResourceRelease + adapter CloseConns suites; UI keeps recovery state, cancel handles cleared on close
 G318,PASS,7bc8927,shots: light/dark/prompt/disconnected/sftp
 G319,PASS,7bc8927,pending list in FINAL (save-as dialog E2E, real hosts)
-G320,PASS,(final sha),FINAL.md + CSV complete; v6-V604-end tag
+G320,PASS,bf6f408,FINAL.md + CSV complete; v6-V604-end tag
