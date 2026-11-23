@@ -9,6 +9,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -200,4 +201,27 @@ func (d *nativeWindow) drawHistoryPager(dc uintptr, r wapi.RECT, page, pages int
 	}
 	p.textLeft(dc, box(nextR.Right+px(10), r.Bottom-px(26), px(120), px(20)), p.status, c.Muted,
 		fmt.Sprintf("第 %d / %d 页", page+1, pages))
+}
+
+// historyFilterKey 计算筛选指纹（V706/G486：筛选变更 → 页码归零）。
+func historyFilterKey(parts ...string) string {
+	return strings.Join(parts, "")
+}
+
+// auditDetailPreview 长摘要的限长预览（R06 historyStatementPreview 语义：
+// 首个非空行、按 rune 截断加 …，空 → 占位）。OpsTool 详情面板默认整块
+// 展示；超过 limit 时改用预览避免超大绘制。
+func auditDetailPreview(detail string, maxRunes int) string {
+	for _, line := range strings.Split(detail, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		runes := []rune(line)
+		if len(runes) > maxRunes {
+			return string(runes[:maxRunes]) + "…"
+		}
+		return line
+	}
+	return "（空摘要）"
 }

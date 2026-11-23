@@ -723,8 +723,9 @@ type auditState struct {
 	search       string
 	moduleFilter string
 	selected     int
-	page         int // V606/G336 分页（首屏外记录可达）
-	lastCap      int // 最近一次可视行容量（分页计算用，paint 时更新）
+	page         int    // V606/G336 分页（首屏外记录可达）
+	lastCap      int    // 最近一次可视行容量（分页计算用，paint 时更新）
+	filterKey    string // V706/G486：筛选指纹变更时页码归零
 	detailOpen   bool
 	detail       historyEntry
 	paintedRows  []historyEntry
@@ -742,7 +743,8 @@ type traceState struct {
 	paintedRows  []historyEntry
 	restoreFocus bool
 	page         int
-	lastCap      int // 最近一次可视行容量（分页计算用，paint 时更新）
+	lastCap      int    // 最近一次可视行容量（分页计算用，paint 时更新）
+	filterKey    string // V706/G486：筛选指纹变更时页码归零
 }
 
 type inventoryState struct {

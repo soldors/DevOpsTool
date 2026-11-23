@@ -39,6 +39,10 @@ func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 
 	rows := d.traceRows()
 	a := &d.app.trace
+	// V706/G486：筛选指纹变更 → 页码归零（搜索文本或门槛变化）。
+	if fk := historyFilterKey(a.search, traceThresholdLabel(a.threshold)); fk != a.filterKey {
+		a.filterKey, a.page = fk, 0
+	}
 	if a.detailOpen && !slices.Contains(rows, a.detail) {
 		a.detailOpen, a.restoreFocus = false, true
 	}
@@ -181,6 +185,10 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
 	rows := d.auditRows()
 	a := &d.app.audit
+	// V706/G486：筛选指纹变更 → 页码归零（搜索文本或模块筛选变化）。
+	if fk := historyFilterKey(a.search, a.moduleFilter); fk != a.filterKey {
+		a.filterKey, a.page = fk, 0
+	}
 	if a.detailOpen && !slices.Contains(rows, a.detail) {
 		a.detailOpen, a.restoreFocus = false, true
 	}
