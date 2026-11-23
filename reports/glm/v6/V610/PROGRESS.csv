@@ -1,31 +1,31 @@
 Round,Status,Commit,Evidence
-G381,PASS,(ckpt),checks/G381-alignment.md (five-package alignment)
-G382,PASS,(ckpt),shots final-{api,ssh,trace,audit,assets}-light.png same-condition matrix
-G383,PASS,(ckpt),completion criteria per module in FINAL (demo/loopback runnable)
-G384,PASS,(ckpt),TestV610G384ModuleScaleThemeState
-G385,PASS,(ckpt),checks/G381-alignment.md (action/data ownership matrix)
-G386,PASS,(ckpt),V602 suites rerun (edit/save/protected/cancel) green
-G387,PASS,(ckpt),TestV610G387PendingSwitchEnvReturn: pending across page/env/return, cancel+resend on new env
-G388,PASS,(ckpt),night N08 G227 + TestV602 suites: fail/timeout/cancel/success distinction green
-G389,PASS,(ckpt),TestV610G389LongInputPath: 750-char typing, 120 backspaces, clipped paint
-G390,PASS,(ckpt),no new API reset/recovery defects found (V602 fixes held across replay)
-G391,PASS,(ckpt),V604 suites rerun (fingerprint first/changed/reject, reconnect, multi-session) green
-G392,PASS,(ckpt),V604/adapter suites rerun (browse/overwrite/cancel/temp cleanup) green
-G393,PASS,(ckpt),night G156/G217/G314 rerun: terminal & file actions bound to session across modules
-G394,PASS,(ckpt),TestV602G291 (gate) + live hints; real-mode gate preserved
-G395,PASS,(ckpt),checks/G381-alignment.md (G395 loopback vs external)
-G396,PASS,(ckpt),V606 suites rerun (pager/filter/select/detail/focus) green
-G397,PASS,(ckpt),TestV606G329/G338 rerun: prepend keeps detail/selection
-G398,PASS,(ckpt),V608 suites rerun (filter/new/edit/validate/reopen) green
-G399,PASS,(ckpt),night N02 G238 + V602 G238-equivalent + TestV608G357: narrow consistent
-G400,PASS,(ckpt),no new cross-page regressions found in replay (fixes held)
-G401,PASS,(ckpt2),readability: two themes + simulated 96/120/144 probes and shots
-G402,PASS,(ckpt2),TestV610G402DoubleCloseSafety: double close/session/detail safe, cancel handles cleared
-G403,PASS,(ckpt2),G403 evidence: D62 no-plaintext + followup masking + assets.Validate suites green
-G404,PASS,(ckpt2),TestV610G404ZeroResourcePaths: zero-resource/failed/missing-data paths paint clean
-G405,PASS,(ckpt2),checks/G405-codex.md (merge priority)
-G406,PASS,(ckpt2),go test ./... 16 ok; smoke/paintprobe/keyboardprobe (light+dark) PASS
-G407,PASS,(ckpt2),CGO=0 x64/x86 OK (dist); Win7 SP1 real-device boundary recorded
-G408,PASS,(ckpt2),checks/G381-alignment.md (G408 150-round ledger verified vs tags)
-G409,PASS,(ckpt2),merge checklist in INTEGRATION + manual tests listed
-G410,PASS,(final),FINAL.md; v6-V610-end tag
+G381,PASS,54de045,checks/G381-alignment.md (five-package alignment)
+G382,PASS,54de045,shots final-{api,ssh,trace,audit,assets}-light.png same-condition matrix
+G383,PASS,54de045,completion criteria per module in FINAL (demo/loopback runnable)
+G384,PASS,54de045,TestV610G384ModuleScaleThemeState
+G385,PASS,54de045,checks/G381-alignment.md (action/data ownership matrix)
+G386,PASS,54de045,V602 suites rerun (edit/save/protected/cancel) green
+G387,PASS,54de045,TestV610G387PendingSwitchEnvReturn: pending across page/env/return, cancel+resend on new env
+G388,PASS,54de045,night N08 G227 + TestV602 suites: fail/timeout/cancel/success distinction green
+G389,PASS,54de045,TestV610G389LongInputPath: 750-char typing, 120 backspaces, clipped paint
+G390,PASS,54de045,no new API reset/recovery defects found (V602 fixes held across replay)
+G391,PASS,54de045,V604 suites rerun (fingerprint first/changed/reject, reconnect, multi-session) green
+G392,PASS,54de045,V604/adapter suites rerun (browse/overwrite/cancel/temp cleanup) green
+G393,PASS,54de045,night G156/G217/G314 rerun: terminal & file actions bound to session across modules
+G394,PASS,54de045,TestV602G291 (gate) + live hints; real-mode gate preserved
+G395,PASS,54de045,checks/G381-alignment.md (G395 loopback vs external)
+G396,PASS,54de045,V606 suites rerun (pager/filter/select/detail/focus) green
+G397,PASS,54de045,TestV606G329/G338 rerun: prepend keeps detail/selection
+G398,PASS,54de045,V608 suites rerun (filter/new/edit/validate/reopen) green
+G399,PASS,54de045,night N02 G238 + V602 G238-equivalent + TestV608G357: narrow consistent
+G400,PASS,54de045,no new cross-page regressions found in replay (fixes held)
+G401,PASS,54de045,readability: two themes + simulated 96/120/144 probes and shots
+G402,PASS,54de045,TestV610G402DoubleCloseSafety: double close/session/detail safe, cancel handles cleared
+G403,PASS,54de045,G403 evidence: D62 no-plaintext + followup masking + assets.Validate suites green
+G404,PASS,54de045,TestV610G404ZeroResourcePaths: zero-resource/failed/missing-data paths paint clean
+G405,PASS,54de045,checks/G405-codex.md (merge priority)
+G406,PASS,54de045,go test ./... 16 ok; smoke/paintprobe/keyboardprobe (light+dark) PASS
+G407,PASS,54de045,CGO=0 x64/x86 OK (dist); Win7 SP1 real-device boundary recorded
+G408,PASS,54de045,checks/G381-alignment.md (G408 150-round ledger verified vs tags)
+G409,PASS,54de045,merge checklist in INTEGRATION + manual tests listed
+G410,PASS,(final sha),FINAL.md; v6-V610-end tag
