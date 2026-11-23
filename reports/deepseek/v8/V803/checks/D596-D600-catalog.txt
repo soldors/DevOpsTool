@@ -1,0 +1,6 @@
+V803 D596-D600 application-layer catalog (offline verified):
+D596 同一目录末页缩减后刷新: clampCatalogOffset(total,offset,pageSize) 回退最后有效页 (TestV701ClampCatalogOffset; TestV7CatalogRefreshReadsLastValidPage).
+D597 响应晚于切标签/换目录的失效丢弃: onLiveBrowse 按 sessionID+BrowseID 匹配, 旧 id 丢弃; session.view per-tab (TestD26TabSwitchKeepsIndependentView).
+D598 列详情/对象名/分页/只读标签绘制: paintInspector + paintLiveCatalog (compile+render verified).
+D599 目录失败重试/回退/筛选清空: catalog-retry 行 + sqlObjSearchClear; TestV601*.
+D600 名称带点/引号/中日韩原身份显示: catalogLayerKey 字节保真 (TestV701CatalogLayerKey 中文/空格).
