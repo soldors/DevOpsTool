@@ -498,6 +498,55 @@ func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
 	p.fillRect(dc, r, c.Canvas)
 	// 仅保留外框；标题、编码、光标已合并到会话条/工具带。
 	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
+	// V605 轻量查找条（打开时覆盖编辑器顶部，不遮挡 Scintilla 主体，可回焦编辑器）。
+	if d.find.open {
+		d.paintFindBar(dc, r)
+	}
+}
+
+// paintFindBar 在编辑器顶部绘制查找条：输入、当前/总数、上一个/下一个、关闭。
+func (d *nativeWindow) paintFindBar(dc uintptr, editor wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	barH := px(34)
+	bar := box(editor.Right-px(360)-px(8), editor.Top+px(4), px(360), barH)
+	p.roundRect(dc, bar, px(radiusControl), c.Panel)
+	p.roundFrame(dc, bar, px(radiusControl), c.Border, 1)
+	// 输入区
+	inR := box(bar.Left+px(8), bar.Top+px(5), px(200), barH-px(10))
+	p.textLeft(dc, box(inR.Left+px(2), inR.Top, inR.Right-inR.Left-px(4), inR.Bottom-inR.Top), p.body, condStr2(d.find.query == "", c.Muted, c.Text), orDefault(d.find.query, "查找"))
+	d.hits.addFocus(inR, act("sql-find-input", "", 0), "查找文本")
+	// 状态：当前/总数
+	st := d.sqlFindStatus()
+	p.textLeft(dc, box(inR.Right+px(4), inR.Top, px(52), inR.Bottom-inR.Top), p.status, c.Muted, st)
+	// 上一个 / 下一个
+	x := inR.Right + px(58)
+	for _, b := range []struct {
+		kind, label string
+		down        bool
+	}{{"sql-find-prev", "上一个", false}, {"sql-find-next", "下一个", true}} {
+		btn := box(x, bar.Top+px(6), px(26), barH-px(12))
+		if d.hoverIn(btn) {
+			p.roundRect(dc, btn, px(4), c.Hover)
+		}
+		drawChevron(dc, p, (btn.Left+btn.Right)/2, (btn.Top+btn.Bottom)/2, px(4), b.down, c.Muted)
+		d.hits.addFocus(btn, act(b.kind, "", 0), b.label)
+		x += px(28)
+	}
+	// 关闭 ×
+	clr := box(bar.Right-px(26), bar.Top+px(7), px(20), px(20))
+	if d.hoverIn(clr) {
+		p.roundRect(dc, clr, px(4), c.Hover)
+	}
+	p.stroke(dc, clr.Left+px(6), clr.Top+px(6), clr.Right-px(6), clr.Bottom-px(6), c.Muted)
+	p.stroke(dc, clr.Left+px(6), clr.Bottom-px(6), clr.Right-px(6), clr.Top+px(6), c.Muted)
+	d.hits.addFocus(clr, act("sql-find-close", "", 0), "关闭查找")
+}
+
+func condStr2(cond bool, a, b uint32) uint32 {
+	if cond {
+		return a
+	}
+	return b
 }
 
 func (d *nativeWindow) paintSplitter(dc uintptr, l layout) {

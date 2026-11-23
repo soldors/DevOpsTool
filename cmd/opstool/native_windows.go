@@ -70,6 +70,7 @@ type nativeWindow struct {
 	sshHostsErr     error
 	liveDataDir     string // -live 数据目录（SSH 主机持久化）
 	connPicker      connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
+	find            findState       // V605 编辑器轻量查找
 
 	// 交互状态
 	focusIndex       int
