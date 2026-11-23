@@ -1,0 +1,6 @@
+V905 D826-D830 export prep:
+D826 按过滤顺序冻结+来源ID: buildExportSnapshot(Order+RunID).
+D827 另存取消保留窗口位置/行选择: exportCSV 取消 setToast, 不改 s.view; dialog 真实待桌面.
+D828 导出期切标签不改工作快照: snap:=*result + order 先取; session 隔离.
+D829 注入可写/不可写/覆盖路径: TestV803CSVCancelPreservesOldFile + TestWriteCSVPreservesDestinationOnCancel.
+D830 导出记录数清晰: setToast "正在导出 N 行…"/"已导出 N 行".
