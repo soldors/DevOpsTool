@@ -1,0 +1,6 @@
+V905 D846-D850 desktop regression (screenshots/clipboard blocked: locked -> PARTIAL):
+D846 前台试剪贴板/另存为/回焦: 桌面锁屏 -> PARTIAL(复现见 FINAL); 逻辑 TestV905*/TestV803*.
+D847 标准/紧凑/浅深/实际DPI: 仅 -forcedpi 模拟; 实际缩放待真机.
+D848 多标签同时编辑导出状态归属: liveExport 单一 id + runID 归属; 多标签各自 session.
+D849 授权回环 CSV 原始字节对照: TestCSVEncodingAndBOM (export pkg) 字节级; 真实回环 PARTIAL.
+D850 系统前台缺席项标记: 本表 PARTIAL 清单.
