@@ -1,0 +1,3 @@
+V901 group9 (D758-D759 evidence accessibility + Codex verify steps):
+- Evidence files under reports/deepseek/v9/V901/checks/*.txt accessible; each binds environment (本机 Win11 内核 headless / locked desktop for IME/foreground).
+- Codex 共享输入复验步骤: (1) go test -run 'TestV901|TestD52|TestV805'; (2) 交互桌面启用微软拼音, 在 sql-obj-search/sql-find-input/filter 组合输入 -> 提交一次/取消/Esc; (3) 核对候选窗位置随光标; (4) 失焦/切标签不残留.
