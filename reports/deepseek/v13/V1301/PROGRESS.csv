@@ -19,3 +19,8 @@
 "D1728","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1728 low-res ops (no Win7)"
 "D1729","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1729 Win7 font (no Win7)"
 "D1730","PARTIAL","ef0b91cf358368f395360e916d326ad1d40af2d8","SOURCE|checks/D1726-D1730.md|D1730 x86 limits (no Win7)"
+"D1731","PARTIAL","10ea55bed19b0e5555817f3510f81c72a035faa3","SOURCE|checks/D1731-D1735.md|D1731 independent Win10 (no Win10)"
+"D1732","PASS","10ea55bed19b0e5555817f3510f81c72a035faa3","LOCAL|checks/D1731-D1735.md|D1732 titlebar mouse ops"
+"D1733","PASS","10ea55bed19b0e5555817f3510f81c72a035faa3","LOCAL|checks/D1731-D1735.md|D1733 Scintilla first frame"
+"D1734","PASS","10ea55bed19b0e5555817f3510f81c72a035faa3","TARGET|checks/D1716-D1719-candidates-smoke.txt|D1734 std GDI smoke PASS"
+"D1735","PASS","10ea55bed19b0e5555817f3510f81c72a035faa3","SOURCE|checks/D1731-D1735.md|D1735 v12 inherited diff"
