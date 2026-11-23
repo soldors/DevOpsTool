@@ -1,0 +1,142 @@
+=== RUN   TestLiveLoopbackCSVConsistency
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackCSVConsistency3645581249/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCSVConsistency3645581249^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCSVConsistency3645581249^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 15:27:36.752 CST [316856] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 15:27:36.759 CST [316856] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55432
+2026-11-23 15:27:36.761 CST [316856] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55432
+2026-11-23 15:27:36.832 CST [315848] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 15:27:35 CST
+2026-11-23 15:27:36.849 CST [316856] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-23 15:27:37.460 CST [316856] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 15:27:37.463 CST [316856] ��־:  �ж��κμ�������
+2026-11-23 15:27:37.464 CST [320732] 致命错误:  由于管理员命令中断联接
+2026-11-23 15:27:37.471 CST [316856] ��־:  ��̨�������� "logical replication launcher" (PID 316244) ���˳�, �˳����� 1
+2026-11-23 15:27:37.473 CST [314544] ��־:  ���ڹر�
+2026-11-23 15:27:37.474 CST [314544] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 15:27:37.804 CST [314544] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.032 s, sync=0.289 s, total=0.332 s; sync files=312, longest=0.004 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 15:27:37.828 CST [316856] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackCSVConsistency (11.22s)
+=== RUN   TestLiveLoopbackReadOnlySelect
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackReadOnlySelect3153430961/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackReadOnlySelect3153430961^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackReadOnlySelect3153430961^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 15:27:48.981 CST [311348] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 15:27:48.988 CST [311348] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 56032
+2026-11-23 15:27:48.990 CST [311348] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 56032
+2026-11-23 15:27:49.069 CST [317832] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 15:27:47 CST
+2026-11-23 15:27:49.087 CST [311348] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-23 15:27:49.872 CST [311348] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 15:27:49.875 CST [311348] ��־:  �ж��κμ�������
+2026-11-23 15:27:49.877 CST [322220] 致命错误:  由于管理员命令中断联接
+2026-11-23 15:27:49.882 CST [311348] ��־:  ��̨�������� "logical replication launcher" (PID 321692) ���˳�, �˳����� 1
+2026-11-23 15:27:49.884 CST [316288] ��־:  ���ڹر�
+2026-11-23 15:27:49.886 CST [316288] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 15:27:50.182 CST [316288] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.030 s, sync=0.259 s, total=0.298 s; sync files=312, longest=0.003 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 15:27:50.199 CST [311348] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackReadOnlySelect (12.17s)
+=== RUN   TestLiveLoopbackWriteDenied
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackWriteDenied2516942294/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackWriteDenied2516942294^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackWriteDenied2516942294^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-23 15:28:01.070 CST [321972] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-23 15:28:01.079 CST [321972] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 55832
+2026-11-23 15:28:01.081 CST [321972] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 55832
+2026-11-23 15:28:01.170 CST [305688] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-23 15:27:59 CST
+2026-11-23 15:28:01.189 CST [321972] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+    loopback_live_test.go:152: 写拒绝: postgres.fetch: permission: 结果读取中断，连接异常: 只读会话拒绝写入，操作被服务器回滚
+2026-11-23 15:28:01.797 CST [316600] 错误:  不能在一个只读模式的事务中执行CREATE TABLE
+2026-11-23 15:28:01.797 CST [316600] 语句:  CREATE TABLE live_schema.probe(id int)
+2026-11-23 15:28:01.862 CST [322920] 错误:  不能在一个只读模式的事务中执行INSERT
+2026-11-23 15:28:01.862 CST [322920] 语句:  INSERT INTO live_schema.servers VALUES (9,'x','y')
+2026-11-23 15:28:01.950 CST [321972] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-23 15:28:01.953 CST [321972] ��־:  �ж��κμ�������
+2026-11-23 15:28:01.955 CST [323436] 致命错误:  由于管理员命令中断联接
+2026-11-23 15:28:01.960 CST [321972] ��־:  ��̨�������� "logical replication launcher" (PID 318604) ���˳�, �˳����� 1
+2026-11-23 15:28:01.962 CST [314388] ��־:  ���ڹر�
+2026-11-23 15:28:01.964 CST [314388] ��־:  checkpoint starting: shutdown immediate
+2026-11-23 15:28:02.315 CST [314388] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.030 s, sync=0.313 s, total=0.354 s; sync files=312, longest=0.003 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-23 15:28:02.335 CST [321972] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackWriteDenied (12.14s)
+PASS
+ok  	opstool/internal/adapters/postgres	35.559s
