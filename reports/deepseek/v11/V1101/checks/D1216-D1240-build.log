@@ -1,0 +1,11 @@
+build=0
+=== RUN   TestV1101ExposedChildrenWhitelist
+--- PASS: TestV1101ExposedChildrenWhitelist (0.00s)
+=== RUN   TestV1101RuntimeIDStable
+--- PASS: TestV1101RuntimeIDStable (0.00s)
+=== RUN   TestV1101ScreenRectSingleConversion
+--- PASS: TestV1101ScreenRectSingleConversion (0.00s)
+=== RUN   TestV1101RoleToControlType
+--- PASS: TestV1101RoleToControlType (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
