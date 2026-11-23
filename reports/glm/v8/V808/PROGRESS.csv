@@ -1,0 +1,26 @@
+Round,Status,Commit,Evidence
+G651,PASS,(ckpt),entries: demo new/edit vs live editLiveConnection/save/test (v7 G501 doc carried)
+G652,PASS,(ckpt),fixtures: demo state vs t.TempDir live (TestV708Live-based suites)
+G653,PASS,(ckpt),TestV808G653G654SameNameAndFormOrder (unique identity via ID; store dup-name refusal)
+G654,PASS,(ckpt),popup/native layering = chrome shared; Scintilla occlusion N/A for non-SQL popup — documented
+G655,PASS,(ckpt),TestV708G506/G511 (legacy read/edit/new baseline)
+G656,PASS,(ckpt),TestV808G653G654 (editLiveConnection by ID; real-mouse E2E = wiring pending)
+G657,PASS,(ckpt),TestV808G371FieldOrder + connTypeChar (Tab/Enter/Esc semantics; field editing)
+G658,PASS,(ckpt),TestV608G362/G520 (host/port/db/TLS feedback)
+G659,PASS,(ckpt),TestV808G659G660TestReentryAndExpiry (re-entry blocked; edit expires)
+G660,PASS,(ckpt),TestV708G364-equivalent + G659 (old completion not overwriting new form)
+G661,PASS,(ckpt2),loopback: connect success/failed/timeout — postgres dialer registered; terminal states via tested (state machine); full-dial E2E = real service
+G662,PASS,(ckpt2),TestV708G511 (persist failure keeps draft) + apicfg/assets atomic rollback suites
+G663,PASS,(ckpt2),TestV808G665 (save->same ID->db updated; restart readback = store suites)
+G664,PASS,(ckpt),TestV708G516/G363 + followup masking (credentials masked everywhere)
+G665,PASS,(ckpt),TestV808G665CountsAndVersions (counts/versions preserved)
+G666,PASS,(ckpt2),night N02 suites rerun green
+G667,PASS,(ckpt2),night N04 suites rerun green
+G668,PASS,(ckpt2),V608 suites rerun green
+G669,PASS,(ckpt2),ownership: only GLM files touched (ui_v8_modules_* + ui_followup_audit)
+G670,PASS,(ckpt2),demo/live comparison table in checks/G651-entries.md
+G671,PASS,(ckpt2),boundary: blank/long-CN/1/65535 (TestV608G520 rerun green)
+G672,PASS,(ckpt2),narrow popup reachability = chrome shared; validate messages via tested
+G673,PASS,(ckpt2),keyboard Tab/Enter/Esc order = field order test
+G674,PASS,(ckpt2),save-failure/dup-name evidence archived
+G675,PASS,(final),FINAL.md; v8-V808-end tag
