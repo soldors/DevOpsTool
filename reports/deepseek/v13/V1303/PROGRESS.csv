@@ -4,3 +4,8 @@
 "D1763","PASS","beca462eb42823d7788b626f2b2a6310233f2459","LOCAL|checks/D1761-D1765.md|D1763 button table"
 "D1764","PASS","beca462eb42823d7788b626f2b2a6310233f2459","SOURCE|checks/D1761-D1765.md|D1764 divergence"
 "D1765","PASS","beca462eb42823d7788b626f2b2a6310233f2459","SOURCE|checks/D1761-D1765.md|D1765 scope"
+"D1766","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","LOCAL|checks/D1766-D1770.md|D1766 brand gap"
+"D1767","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","LOCAL|checks/D1766-D1770.md|D1767 strokes"
+"D1768","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","SIM_DPI|shots/D1768-dpi120.png|D1768 pixel hit rect"
+"D1769","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","LOCAL|checks/D1766-D1770.md|D1769 visual center"
+"D1770","PASS","129dcea23286afaa660f29cc874c6ecb16466bc8","LOCAL|checks/D1766-D1770.md|D1770 narrow clickable"
