@@ -1,0 +1,8 @@
+PID=83412 HWND=3015754
+batch1: wsBytes=25415680 handles=222
+batch2: wsBytes=25415680 handles=222
+batch3: wsBytes=25415680 handles=222
+batch4: wsBytes=25415680 handles=222
+batch5: wsBytes=25415680 handles=222
+HANDLE_TREND first=222 last=222
+D6_STRESS_DONE
