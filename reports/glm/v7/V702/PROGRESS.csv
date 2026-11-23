@@ -28,4 +28,4 @@ G436,PASS,5b9f51e,wiring declared in INTEGRATION (mouse caret + param dispatch a
 G437,PASS,5b9f51e,shots api-{light,dark,compact,dpi125}.png (simulated 125%)
 G438,PASS,5b9f51e,checks/G412-devtools.md (DevTools vs OpsTool protected-send differences)
 G439,PASS,5b9f51e,checks/G439-assertions.md (three assertion groups archived)
-G440,PASS,(final sha),FINAL.md + INTEGRATION.md; v7-V702-end tag
+G440,PASS,a76cb9a,FINAL.md + INTEGRATION.md; v7-V702-end tag
