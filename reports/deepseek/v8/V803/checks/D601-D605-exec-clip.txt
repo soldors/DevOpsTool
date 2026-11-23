@@ -1,0 +1,6 @@
+V803 D601-D605 execution/selection/clipboard:
+D601 显式选区执行 vs 光标整句: runCurrent 用 pane.Selection()→sqltext.Locate (ops_windows.go); clearFindSelection 先清高亮.
+D602 运行/停止/重试选区与目标冻结: runCurrent clearFindSelection + assetID 校验; connPicker running-freeze (TestV601ConnPickerFrozen).
+D603 排序筛选后详情行命中原值: abs-row 稳定身份 + buildExportSnapshot (TestV703SelectionStableAcrossSort / ExportSnapshotFrozen).
+D604 结果缩放/横滚/屏切换可达行: resultColumnWidths/gridScrollX + pagination (TestV603ColumnWidths / TestV4ResultPagination).
+D605 原生剪贴板长串/NULL/空串读回: resultRowCopyText/rowOriginal (NULL 记 NULL, 空串空) TestFollowupCopyNullVsEmpty/ResultRowCopyTextLongCN; 真实系统剪贴板待桌面(注: 详见 V809 D696).
