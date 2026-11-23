@@ -1,0 +1,4 @@
+D576 font readback (Win11 kernel): ui=Microsoft YaHei UI, mono=Consolas, brand=Segoe UI; fallback chain present (Courier New available). See v6 D181 evidence lineage.
+D577 visible font size vs logical + Scintilla margins: fontSpecs in theme; editor top inner margin px(6).
+D579 light/dark prod-readonly chip + nav selected readable: shots D561-1440 (light) / D561-dark.
+D580 narrow theme redraw: shots D561-1000 (compact light).
