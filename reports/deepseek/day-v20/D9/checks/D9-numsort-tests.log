@@ -1,0 +1,12 @@
+=== RUN   TestD20NumberDisplayExact
+--- PASS: TestD20NumberDisplayExact (0.00s)
+=== RUN   TestD20SharedCompareBigIntPrecisionRepro
+    ui_v20_a11y_numsort_windows_test.go:42: bigint compare(2^53+1, 2^53) = 0 (want +1, 0 indicates float64 precision loss)
+    ui_v20_a11y_numsort_windows_test.go:44: REPRO(min->Codex): shared result CompareCells loses bigint precision (ParseFloat64)
+    ui_v20_a11y_numsort_windows_test.go:50: decimal compare(0.10000000000000001, 0.1) = 0 (0 indicates precision loss)
+    ui_v20_a11y_numsort_windows_test.go:52: REPRO(min->Codex): shared result CompareCells loses high-precision decimal
+--- PASS: TestD20SharedCompareBigIntPrecisionRepro (0.00s)
+=== RUN   TestD20SharedCompareNormalOk
+--- PASS: TestD20SharedCompareNormalOk (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
