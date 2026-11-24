@@ -13,3 +13,5 @@ Evidence: LOCAL|checks/G6-probe-cleanup.log
 - 探针超时自清理：TestNV19G5SaveFileProbe 显式门控（DAY19_PROBE=1）+ go test 超时兜底。
 
 （检查点前移：独立提交。）
+
+（检查点同步。）
