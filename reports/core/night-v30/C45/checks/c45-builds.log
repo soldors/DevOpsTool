@@ -1,0 +1,9 @@
+=== live compile 386 ===
+ok  	opstool/internal/adapters/postgres	0.032s [no tests to run]
+ok  	opstool/internal/core/result	0.034s [no tests to run]
+ok  	opstool/internal/core/sqltext	0.034s [no tests to run]
+exit=0
+=== build amd64 ===
+exit=0
+=== build 386 ===
+exit=0

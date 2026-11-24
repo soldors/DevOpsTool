@@ -1,0 +1,1 @@
+race_default=2 race_cgo=1
