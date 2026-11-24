@@ -12,6 +12,7 @@ package sqltext
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -105,8 +106,12 @@ func locateAtCursor(stmts []Statement, offset int) (Statement, bool) {
 	return last, true
 }
 
-func isIdentChar(c byte) bool {
-	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+func isIdentStartRune(r rune) bool {
+	return r == '_' || unicode.IsLetter(r)
+}
+
+func isIdentContinueRune(r rune) bool {
+	return isIdentStartRune(r) || unicode.IsDigit(r)
 }
 
 func scan(script string) []Statement {
@@ -258,14 +263,15 @@ func escapeEnabled(script string, i int) bool {
 	if i == 0 {
 		return false
 	}
-	prev := script[i-1]
-	if prev != 'E' && prev != 'e' {
+	eIndex := i - 1
+	if script[eIndex] != 'E' && script[eIndex] != 'e' {
 		return false
 	}
-	if i-1 == 0 || !isIdentChar(script[i-2]) {
+	if eIndex == 0 {
 		return true
 	}
-	return false
+	previous, _ := utf8.DecodeLastRuneInString(script[:eIndex])
+	return !isIdentContinueRune(previous)
 }
 
 // skipQuotedIdent 扫描双引号标识符（"" 转义）。
@@ -286,25 +292,41 @@ func skipQuotedIdent(script string, i int) int {
 
 // dollarTagLen 检查位置 i 是否为 dollar quote 开始。
 // 返回 "$tag$" 的总长度；非 dollar quote 返回 -1。
-// tag 须符合标识符规则（字母/下划线开头）或为空（$$）。
+// tag 须符合 PostgreSQL 标识符规则（Unicode 字母/下划线开头）或为空（$$）；
+// 紧邻标识符的 $ 属于该标识符，不作为 dollar quote 起点。
 func dollarTagLen(script string, i int) int {
 	if i >= len(script) || script[i] != '$' {
 		return -1
 	}
-	j := i + 1
-	for j < len(script) && isIdentChar(script[j]) {
-		j++
-	}
-	if j >= len(script) || script[j] != '$' {
-		return -1
-	}
-	tag := script[i+1 : j]
-	for k := 0; k < len(tag); k++ {
-		if k == 0 && (tag[k] >= '0' && tag[k] <= '9') {
-			return -1 // $1$ 是参数占位符，不是 dollar quote
+	if i > 0 {
+		previous, _ := utf8.DecodeLastRuneInString(script[:i])
+		if isIdentContinueRune(previous) {
+			return -1
 		}
 	}
-	return j - i + 1
+	j := i + 1
+	if j >= len(script) {
+		return -1
+	}
+	first, size := utf8.DecodeRuneInString(script[j:])
+	if first == '$' {
+		return 2
+	}
+	if !isIdentStartRune(first) {
+		return -1
+	}
+	j += size
+	for j < len(script) {
+		r, size := utf8.DecodeRuneInString(script[j:])
+		if r == '$' {
+			return j - i + 1
+		}
+		if !isIdentContinueRune(r) {
+			return -1
+		}
+		j += size
+	}
+	return -1
 }
 
 // skipDollar 跳过 "$tag$ ... $tag$"，返回结束位置之后。

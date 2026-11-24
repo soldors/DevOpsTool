@@ -1,0 +1,6 @@
+unicode_dollar_tag=ok value="半;分号" column="value" statements=2
+identifier_adjacent_dollar=ok value="1" column="foo$bar$" statements=2
+unicode_identifier_dollar=ok value="1" column="表$名$" statements=2
+escape_string=ok value="a'b;c" column="value" statements=2
+nested_comments=ok value="1" column="value" statements=2
+position_parameters=ok statements=2
