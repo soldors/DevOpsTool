@@ -1,0 +1,15 @@
+[16:10:05.223] children: A pid=157776 B pid=151512
+[16:10:05.287] check: REJECT pid=151512 want=157776
+[16:10:05.321] check: ACCEPT pid=157776 root=33165324
+[16:10:05.326] SCENARIO-A: ACCEPTED own dialog hwnd=33165324 (B rejected by pid check)
+[16:10:05.332] check: REJECT pid=151512 want=999999
+[16:10:05.334] check: REJECT pid=157776 want=999999
+[16:10:05.382] SCENARIO-B: REJECTED wrong pid (zero input)
+[16:10:05.392] check: REJECT pid=151512 want=157776
+[16:10:05.394] check: REJECT owner-root=33165324
+[16:10:05.437] SCENARIO-C: REJECTED wrong owner (zero input)
+[16:10:05.498] SCENARIO-D: timeout/zero-hit in 49ms
+[16:10:05.823] SCENARIO-E: invisible/unconfirmable REJECT safe exit (simulated; real lock-screen listed separately)
+[16:10:05.831] FINAL input-count=0 (拒绝分支零输入断言)
+[16:10:06.362] cleaned test pids: 157776,151512
+[16:10:06.364] G1 DRIVER COMPLETE
