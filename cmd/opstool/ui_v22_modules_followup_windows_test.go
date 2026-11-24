@@ -2511,7 +2511,7 @@ func TestNV22G10TerminalAuditAndGenerations(t *testing.T) {
 	root := t.TempDir()
 	srv.SetSFTPRoot(root)
 	content10 := strings.Repeat("G10 断连恢复 ", 800000) // ~10MB
-if err := os.WriteFile(filepath.Join(root, "g10-done.log"), []byte(content10), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "g10-done.log"), []byte(content10), 0600); err != nil {
 		t.Fatal(err)
 	}
 	store, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
