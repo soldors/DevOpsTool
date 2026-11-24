@@ -1,0 +1,8 @@
+=== RUN   TestD28FindEditThenCloseKeepsUser
+--- PASS: TestD28FindEditThenCloseKeepsUser (0.02s)
+=== RUN   TestD28FindActiveSelectionNotCleared
+--- PASS: TestD28FindActiveSelectionNotCleared (0.02s)
+=== RUN   TestD28FindUTF8Bounds
+--- PASS: TestD28FindUTF8Bounds (0.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
