@@ -1,0 +1,12 @@
+=== RUN   TestD18SaveCancelKeepsOldFileAndFocus
+--- PASS: TestD18SaveCancelKeepsOldFileAndFocus (0.00s)
+=== RUN   TestD28ExportCancelRefuse
+--- PASS: TestD28ExportCancelRefuse (0.00s)
+=== RUN   TestD28ExportConfirmAndEnterReopen
+--- PASS: TestD28ExportConfirmAndEnterReopen (0.33s)
+=== RUN   TestD28ExportSnapshotSwapWritesOld
+--- PASS: TestD28ExportSnapshotSwapWritesOld (0.33s)
+=== RUN   TestD28ExportClosedAborts
+--- PASS: TestD28ExportClosedAborts (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.710s
