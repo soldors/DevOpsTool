@@ -1,0 +1,5 @@
+=== RUN   TestN30ThreeEditorsIsolation
+    ui_night30_shell_editors3_windows_test.go:60: 3-editor isolation: reverse sel [14,8], firstVisible isolated, middle-close isolated
+--- PASS: TestN30ThreeEditorsIsolation (0.08s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
