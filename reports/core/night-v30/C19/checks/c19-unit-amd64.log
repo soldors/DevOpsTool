@@ -1,0 +1,4 @@
+=== RUN   TestNight30C19UnknownOIDDoesNotGuessType
+--- PASS: TestNight30C19UnknownOIDDoesNotGuessType (0.00s)
+PASS
+ok  	opstool/internal/adapters/postgres	0.015s
