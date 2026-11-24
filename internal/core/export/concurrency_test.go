@@ -29,6 +29,9 @@ func TestC9SameTargetControlledCommitOwnership(t *testing.T) {
 	svc, events := c9NewService()
 	entered := make(chan struct{})
 	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseFirst := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseFirst()
 	var commits atomic.Int32
 	svc.replaceFile = func(from, to string) error {
 		if commits.Add(1) == 1 {
@@ -61,7 +64,7 @@ func TestC9SameTargetControlledCommitOwnership(t *testing.T) {
 		t.Fatalf("second outcome bytes = %d, file = %d", bOutcome.Bytes, len(bData))
 	}
 
-	close(release)
+	releaseFirst()
 	aEvent := c9WaitTerminal(t, events, aID)
 	if aEvent.State != "succeeded" {
 		t.Fatalf("first commit = %+v", aEvent)
@@ -99,15 +102,21 @@ func TestC9DifferentTargetsCancelIsolation(t *testing.T) {
 	svc, events := c9NewService()
 	svc.progressEvery = 1
 	started := make(chan core.TransferID, 2)
+	cancelDecision := make(chan bool, 2)
+	ctxA, cancelA := context.WithCancel(context.Background())
+	defer cancelA()
+	defer close(cancelDecision)
 	events.dispatcher.Subscribe(func(ev core.Event) {
 		if ev.Kind == core.EventExport && ev.State == "running" {
 			if progress, ok := ev.Payload.(*Progress); ok && progress.RowsWritten == 1 {
-				started <- core.TransferID(ev.ID)
+				id := core.TransferID(ev.ID)
+				started <- id
+				if <-cancelDecision {
+					cancelA()
+				}
 			}
 		}
 	})
-	ctxA, cancelA := context.WithCancel(context.Background())
-	defer cancelA()
 	aID, err := svc.Start(ctxA, Request{TargetPath: aPath, Snapshot: large, IncludeHeader: true})
 	if err != nil {
 		t.Fatal(err)
@@ -118,13 +127,14 @@ func TestC9DifferentTargetsCancelIsolation(t *testing.T) {
 	}
 	seen := map[core.TransferID]bool{}
 	for len(seen) < 2 {
-		seen[c9WaitID(t, started)] = true
+		id := c9WaitID(t, started)
+		seen[id] = true
+		cancelDecision <- id == aID
 	}
 	if !seen[aID] || !seen[bID] {
 		t.Fatalf("started IDs = %v, want %v and %v", seen, aID, bID)
 	}
 	svc.Cancel("xfers-not-a-task")
-	cancelA()
 	aEvent := c9WaitTerminal(t, events, aID)
 	bEvent := c9WaitTerminal(t, events, bID)
 	if aEvent.State != "canceled" || !core.IsKind(aEvent.Err, core.ErrCanceled) {
@@ -147,10 +157,15 @@ func TestC9CloseCancelsRunningAndRejectsNewTasks(t *testing.T) {
 	svc, events := c9NewService()
 	svc.progressEvery = 1
 	started := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseProgress := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseProgress()
 	events.dispatcher.Subscribe(func(ev core.Event) {
 		if ev.Kind == core.EventExport && ev.State == "running" {
 			if progress, ok := ev.Payload.(*Progress); ok && progress.RowsWritten == 1 {
 				close(started)
+				<-release
 			}
 		}
 	})
@@ -164,6 +179,8 @@ func TestC9CloseCancelsRunningAndRejectsNewTasks(t *testing.T) {
 		svc.Close()
 		close(closed)
 	}()
+	c9WaitClosed(t, svc)
+	releaseProgress()
 	c9WaitSignal(t, closed, "service close")
 	ev := c9WaitTerminal(t, events, id)
 	if ev.State != "canceled" || !core.IsKind(ev.Err, core.ErrCanceled) {
@@ -187,6 +204,9 @@ func TestC9CloseDuringCommitKeepsSuccess(t *testing.T) {
 	svc, events := c9NewService()
 	entered := make(chan struct{})
 	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseCommit := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseCommit()
 	svc.replaceFile = func(from, to string) error {
 		close(entered)
 		<-release
@@ -203,7 +223,7 @@ func TestC9CloseDuringCommitKeepsSuccess(t *testing.T) {
 		close(closed)
 	}()
 	c9WaitClosed(t, svc)
-	close(release)
+	releaseCommit()
 	c9WaitSignal(t, closed, "service close")
 	ev := c9WaitTerminal(t, events, id)
 	if ev.State != "succeeded" {
@@ -222,6 +242,10 @@ func TestC9StartCloseRaceTerminals(t *testing.T) {
 	svc, events := c9NewService()
 	svc.progressEvery = 1
 	started := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseProgress := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseProgress()
 	events.dispatcher.Subscribe(func(ev core.Event) {
 		if ev.Kind == core.EventExport && ev.State == "running" {
 			if progress, ok := ev.Payload.(*Progress); ok && progress.RowsWritten == 1 {
@@ -230,6 +254,7 @@ func TestC9StartCloseRaceTerminals(t *testing.T) {
 				default:
 					close(started)
 				}
+				<-release
 			}
 		}
 	})
@@ -268,6 +293,8 @@ func TestC9StartCloseRaceTerminals(t *testing.T) {
 	close(gate)
 	starts.Wait()
 	close(results)
+	c9WaitClosed(t, svc)
+	releaseProgress()
 	c9WaitSignal(t, closed, "racing close")
 
 	accepted := map[core.TransferID]bool{firstID: true}

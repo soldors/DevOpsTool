@@ -1,0 +1,377 @@
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.02s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-8dad91b9724c18e39120162a SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:39.9277199 +0800 CST m=+0.013476001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032b80}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-98e245a5a50de22e0763e7f6 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:39.9922955 +0800 CST m=+0.078051601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-95f27105fd4808122afcda92 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.0201834 +0800 CST m=+0.105939501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-37282a5094833b5f0a8da680 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.0444775 +0800 CST m=+0.130233601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-d3e55364a57f01f183286d1e SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.0976869 +0800 CST m=+0.183443001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-3fad83a9cb5cf6f0c330962c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.1505636 +0800 CST m=+0.236319701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-456c05c23b412dde2113831a SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.1936724 +0800 CST m=+0.279428501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-2ee3c8dd37bee6a621e634d7 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.221359 +0800 CST m=+0.307115101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-5bba8b63bf92aba6f643ac9c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.2472656 +0800 CST m=+0.333021701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-4a8930221323a0ab9161d359 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.2688211 +0800 CST m=+0.354577201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-1fee7cfcbca0765536fcba6c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.300708 +0800 CST m=+0.386464101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032940}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-e7b8ba1558479d64ba8c4cfc SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.3300418 +0800 CST m=+0.415797901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-be2789819462414ddc1124a4 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.3535125 +0800 CST m=+0.439268601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-62becd471bd79a7d295af6d0 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.3653897 +0800 CST m=+0.451145801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-c3e3bb12b8f209dea9e786a8 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.3873597 +0800 CST m=+0.473115801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-16b6dfede150fd38dea38d56 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.4130378 +0800 CST m=+0.498793901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-feb47a7f1ff2904eac7ead97 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.459245 +0800 CST m=+0.545001101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-b7616b2ebced4cf563b04f3b SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.4855763 +0800 CST m=+0.571332401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-d6ea20110657b5af8e334106 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.5205956 +0800 CST m=+0.606351701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-df2b568d321935cc51fa9f4e SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.5479871 +0800 CST m=+0.633743201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-3d86aa1ccca41a5cf7b8eba3 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.5818195 +0800 CST m=+0.667575601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-99c5cda73e2f71e76cd4a575 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.6115625 +0800 CST m=+0.697318601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-1b315f2c354cc4098e6b5df0 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.6381357 +0800 CST m=+0.723891801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032ac0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-414951ed38e902f25474f9a3 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.6598114 +0800 CST m=+0.745567501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-9d6d57874eca133b3f7aa3d0 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.6820945 +0800 CST m=+0.767850601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-7e15e5e4ba9b16a5f00cae9a SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.6942202 +0800 CST m=+0.779976301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-b0a6156454226d6649fcd811 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.7389568 +0800 CST m=+0.824712901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032ac0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-5f13206368c29ab67f7c2fae SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.7650313 +0800 CST m=+0.850787401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-fdf406e5acbece0b46ab5002 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.7926619 +0800 CST m=+0.878418001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-b7bf0ecf2b5d1c8c143bf3a7 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.8181552 +0800 CST m=+0.903911301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-4f7fed216a153ec9c53d5dea SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.8539154 +0800 CST m=+0.939671501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-050020963c1d4f848f543c82 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.8820943 +0800 CST m=+0.967850401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-66e2a286d0bc9661f46a244b SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.9162126 +0800 CST m=+1.001968701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-95b8080af22080e5efec4cee SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:40.9603598 +0800 CST m=+1.046115901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-d442f5b40738d94a236da65d SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:40.9715286 +0800 CST m=+1.057284701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-e42380b0b91117bb4aa1bae3 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.0319153 +0800 CST m=+1.117671401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-500106804f37afff5cc431b7 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.0441133 +0800 CST m=+1.129869401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9StartCloseRaceTerminals (0.03s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-7ee26e812a3f59e54083d654 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.0953026 +0800 CST m=+1.181058701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-e4b6825101b814e6be1ef72c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.1082498 +0800 CST m=+1.194005901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-9e32a3be1ca0bd8d36828b68 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.1530931 +0800 CST m=+1.238849201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-7422d1030db83f78201776c0 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.1780904 +0800 CST m=+1.263846501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-101888096fb0de5adc62aa93 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.2071258 +0800 CST m=+1.292881901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-e10c0985c4dcad7544879065 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.2278918 +0800 CST m=+1.313647901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-6d62da7f563e1a853f2ce36c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.2684155 +0800 CST m=+1.354171601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-34d8324923ada7576365a6d0 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.2933254 +0800 CST m=+1.379081501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-7c5ec76c376e6ca4bb969870 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.3282907 +0800 CST m=+1.414046801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-acff150891f37ecef7955784 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.354154 +0800 CST m=+1.439910101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-0e079c203d34a18f673d51ef SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.3794611 +0800 CST m=+1.465217201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032a80}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-244d387eae2afce37135e591 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.4016626 +0800 CST m=+1.487418701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-7ab77706afc4d3deb3f92fcb SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.4254535 +0800 CST m=+1.511209601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-d880db3aebf8d4dd9405ed7a SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.4384224 +0800 CST m=+1.524178501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-68bdea36bbd4573626ef1e19 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.4926559 +0800 CST m=+1.578412001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-a99964ac968e7f913fccad3a SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.519597 +0800 CST m=+1.605353101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-208140e99d5c17c416aae077 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.555279 +0800 CST m=+1.641035101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.02s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-7560863da46b74a3976accf7 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.6249706 +0800 CST m=+1.710726701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-878ceed4ef50232e96bc2da8 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.6530118 +0800 CST m=+1.738767901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-4a3eb3b8fb33258bb0ab6097 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.6768053 +0800 CST m=+1.762561401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-f21e7a1350b3f3cd83bb98fb SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.6896548 +0800 CST m=+1.775410901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-b152f4156e91d4998d62b2f5 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.7154229 +0800 CST m=+1.801179001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-c0450ca55c78b1ff28990591 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.7494212 +0800 CST m=+1.835177301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-a0d52a7fa9258c904a20d8a1 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.8018077 +0800 CST m=+1.887563801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-cdfa2b5a67639b39b82ca773 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.8282891 +0800 CST m=+1.914045201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-0e4eb28d779855db1b745371 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.8545964 +0800 CST m=+1.940352501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-e544120dac7d67e7b7c0a496 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.8791459 +0800 CST m=+1.964902001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.03s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-8408f41b2be1bd9ca7650238 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.9103226 +0800 CST m=+1.996078701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-5961112cf20f1e244e01ce6e SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.9214508 +0800 CST m=+2.007206901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032b40}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-a95249432b49d404778c106c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:41.9713259 +0800 CST m=+2.057082001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-9d8a700e90168ec4330337fa SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:41.9919032 +0800 CST m=+2.077659301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-02e33458f2faaaba4d3567f4 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.0217398 +0800 CST m=+2.107495901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-65a031b5cfd062df64943490 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.0635425 +0800 CST m=+2.149298601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-596d780d1a42e0af0159fb22 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.0771539 +0800 CST m=+2.162910001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-b5f9c19490c48fa0ea64a57e SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.0996318 +0800 CST m=+2.185387901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-dd8a8e267b6833fe2f3ae982 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.1328264 +0800 CST m=+2.218582501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-7e46eb11531a8769414ff45b SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.1862575 +0800 CST m=+2.272013601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-c0b807227c7091d91ead886c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.248328 +0800 CST m=+2.334084101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-bc74d0646d9ad7166a90d88e SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.2699421 +0800 CST m=+2.355698201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-3968b05509b101e0395e47fe SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.2934773 +0800 CST m=+2.379233401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-a8b1f6096beb4d4683493069 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.3052026 +0800 CST m=+2.390958701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-37a6cd04c0bebf231b72bc1d SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.3278223 +0800 CST m=+2.413578401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-b88d96289762a7f75998c765 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.3635046 +0800 CST m=+2.449260701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032940}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-1695d4c0cf371b627c04c07b SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.4257522 +0800 CST m=+2.511508301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-f1415fc81247d794bea0d17f SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.4531796 +0800 CST m=+2.538935701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-949a82b0854bd5e92c4227eb SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.4797284 +0800 CST m=+2.565484501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032a80}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-1afac125f6498fb6c9849f62 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.4999348 +0800 CST m=+2.585690901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-386d803853839e3349ee9974 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.5302296 +0800 CST m=+2.615985701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-da5c77fb860829a6b24ad630 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.5721984 +0800 CST m=+2.657954501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-8dc45238a9a908f716b877bc SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.5859509 +0800 CST m=+2.671707001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-5eda020f480987ff116f6cdd SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.6288721 +0800 CST m=+2.714628201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0333c0}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-f939df4c95708f5b8c5942fe SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.6633281 +0800 CST m=+2.749084201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-08b876ea24ef3020bff5b849 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.6763274 +0800 CST m=+2.762083501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-2b8ec3e64906f57d111a2485 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.6971702 +0800 CST m=+2.782926301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-ce7c18d8f0adfc26b0edc14c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.724565 +0800 CST m=+2.810321101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-85e4e33cd89d2d70a7612ebf SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.7750595 +0800 CST m=+2.860815601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-757678f4391584f50d42c778 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.8013551 +0800 CST m=+2.887111201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-cf2e5c84aa75249b0cba3743 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.8242744 +0800 CST m=+2.910030501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-70d1f272f89a0e775dbe5bc9 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.8359407 +0800 CST m=+2.921696801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-6bce6174a128524d9268d8e9 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.8717086 +0800 CST m=+2.957464701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-2d7db665a1a02e6ab396fcb7 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.8844633 +0800 CST m=+2.970219401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-bdbf45eaf65f975195ea5d92 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.9047612 +0800 CST m=+2.990517301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-998af9bbdd216ce345c48a64 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.9280045 +0800 CST m=+3.013760601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-8c5290a360fa16ebf4fc7e03 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.9405238 +0800 CST m=+3.026279901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-3fca9f8e8275b5054ecc2151 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.9616408 +0800 CST m=+3.047396901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-86654301a1e041fbebf9705c SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:42.9848257 +0800 CST m=+3.070581801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-e25cbf524ae6266372be3f09 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:42.9969272 +0800 CST m=+3.082683301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-a65bd04a5c7d75321a8f9389 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.0164699 +0800 CST m=+3.102226001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-63a70f092546a4a4411f1e2f SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.0403419 +0800 CST m=+3.126098001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-1782964bb066f780ed3d4b1c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.0542699 +0800 CST m=+3.140026001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-fbae97821c57551fb34ba8e5 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.0763252 +0800 CST m=+3.162081301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-d5761173a9c78e86819088c4 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.0991106 +0800 CST m=+3.184866701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-b1ad4a056850a2ffde0fd725 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.110218 +0800 CST m=+3.195974101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-fac255d5b5f27df7d213bf6e SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.1312281 +0800 CST m=+3.216984201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-4108b76f8f0420016f9b264e SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.1535058 +0800 CST m=+3.239261901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-60c129326f9eacb5fd5503f8 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.1660375 +0800 CST m=+3.251793601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-e2fbb586d2e6ae829b9e3ccb SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.2119759 +0800 CST m=+3.297732001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-e50f778e12fcbe5192b21d3a SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.2372309 +0800 CST m=+3.322987001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-a09d2affde7d3e2f9f3528f7 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.263473 +0800 CST m=+3.349229101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032a80}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-a581fb4944ad144064ae24b2 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.284979 +0800 CST m=+3.370735101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-5345889a21d70d07842eb112 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.3125788 +0800 CST m=+3.398334901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-d4e67f67142ab20e5cd2eb86 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.3393517 +0800 CST m=+3.425107801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-d59ef0bb5b059101a44e5d17 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.3630049 +0800 CST m=+3.448761001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032d40}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-6c644b759e049b98b6d2fd91 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.3756969 +0800 CST m=+3.461453001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-2a128af582c53fd3b7e1ee6b SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.4242174 +0800 CST m=+3.509973501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-40115d13fd518e2dfb495655 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.4455061 +0800 CST m=+3.531262201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-43663b09b3c40ecddb408707 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.4815413 +0800 CST m=+3.567297401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-6465e9d2fa8e94e9ff771555 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.5391552 +0800 CST m=+3.624911301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-097e6a5dcfd7b4ee9c5b975c SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.5666586 +0800 CST m=+3.652414701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-e012e297aea3c54387ac6aaf SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.6007569 +0800 CST m=+3.686513001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-b86a606fc4f88e80eb7d2157 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.6293553 +0800 CST m=+3.715111401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-182db9d9016c532063494f74 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.6581395 +0800 CST m=+3.743895601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032a80}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-ece3aba8429b0df1f7684eef SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.6800419 +0800 CST m=+3.765798001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-a319b5195c31ac2eeda31763 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.7151525 +0800 CST m=+3.800908601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-037fb73e02892dcbb476b7db SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.7391605 +0800 CST m=+3.824916601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-9bd74dbafe637be4dd8bf061 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.7636744 +0800 CST m=+3.849430501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-7ce270994765057248488445 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.7750649 +0800 CST m=+3.860821001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-4784f1faf5886e9fc1455bfc SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.801487 +0800 CST m=+3.887243101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-ee6a5c7442d4c5e2b344cdd6 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.838084 +0800 CST m=+3.923840101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9StartCloseRaceTerminals (0.03s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-fa5381d37d615a54df8d9f06 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.8780945 +0800 CST m=+3.963850601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-5357e2256ab48c716494e6a5 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.89169 +0800 CST m=+3.977446101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-65acdcdbe69d214552811df4 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.9138626 +0800 CST m=+3.999618701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-466422685d326e08f3c50303 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.9388041 +0800 CST m=+4.024560201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-0994e9a9ef2483d5a251d735 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:43.9508677 +0800 CST m=+4.036623801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-de44eeb6707cbfbf4e8bc42f SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:43.9714921 +0800 CST m=+4.057248201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-eb129afe3f603078ba9a03af SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.0170317 +0800 CST m=+4.102787801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-81e92bbf4114f9a2df085202 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.0569699 +0800 CST m=+4.142726001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.02s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-33b60d6b3aeea02a4d885a38 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.0748874 +0800 CST m=+4.160643501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9StartCloseRaceTerminals (0.03s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-84c57398ace2c7bea81e94fc SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.1263395 +0800 CST m=+4.212095601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-ba7b0d9105bb769da03094ec SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.1387481 +0800 CST m=+4.224504201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-4bcad2db9b23bb2bb66bd156 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.175775 +0800 CST m=+4.261531101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-32d6bdd7f10daeb5b31ffcee SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.2475544 +0800 CST m=+4.333310501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-0dc0786ea345157c57cffca0 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.2937365 +0800 CST m=+4.379492601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032ac0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-286b0c4d9909c11aaa739dfa SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.3158325 +0800 CST m=+4.401588601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-77d1933662a668382baf6caf SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.3383821 +0800 CST m=+4.424138201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-7a89285383e08d963ec95750 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.3507862 +0800 CST m=+4.436542301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-587f94d6a73033cf73abae4b SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.3718701 +0800 CST m=+4.457626201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-a2de4a0f8cf77853e4b6a7ca SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.3957589 +0800 CST m=+4.481515001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032d40}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-b8be53363393f35249d5be46 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.4091885 +0800 CST m=+4.494944601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-029bbe140c4b3e055f4e651d SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.4594806 +0800 CST m=+4.545236701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-8af8f30a772463c05f351b9f SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.4832118 +0800 CST m=+4.568967901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-468fe00615a61f1b04b29fad SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.5128722 +0800 CST m=+4.598628301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-20b30b5c0cca4e384cf02dcb SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.5870675 +0800 CST m=+4.672823601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-0b9ec180a0c2f2de37a7e0a9 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.6131944 +0800 CST m=+4.698950501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-82a18a48f4e0fe2314f6dc5b SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.6480198 +0800 CST m=+4.733775901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-36a23538bdba43733f80e997 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.7105984 +0800 CST m=+4.796354501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9StartCloseRaceTerminals (0.03s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-799a778ec6ed7d61b3c70d49 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.7561355 +0800 CST m=+4.841891601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-e7adcea63dbc19b1ea493461 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.7675562 +0800 CST m=+4.853312301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-c593ab0d6f502b5dc8dc3808 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.8252912 +0800 CST m=+4.911047301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-6e9fa631be566d8bda23b8eb SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.8477263 +0800 CST m=+4.933482401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-f188013e16f007318c5caf6e SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.8826919 +0800 CST m=+4.968448001 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-42ecd430d108482c3021e086 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.9082976 +0800 CST m=+4.994053701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-1ce56e9f3214583ccfd85ae7 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:44.9334794 +0800 CST m=+5.019235501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-6fd7d2c4fdc730e38f890699 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.946283 +0800 CST m=+5.032039101 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-4d192b723c9dde318dddba02 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:44.9959334 +0800 CST m=+5.081689501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-23a162080de7accdb744f385 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.0490225 +0800 CST m=+5.134778601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-1b8f63d979efae52addbd6cd SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.1043407 +0800 CST m=+5.190096801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-bc70ca92fcbef98252c8ae9c SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.1445795 +0800 CST m=+5.230335601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-55ee0a0a91113707294caad7 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:45.1687262 +0800 CST m=+5.254482301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-c0efc19a1c4528442668d67f SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.1961463 +0800 CST m=+5.281902401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-ea2e535b05604420665c6706 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:45.2404791 +0800 CST m=+5.326235201 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-33ec7b966d1cf386dd6974a6 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.2528505 +0800 CST m=+5.338606601 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e033080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-02b1228fcb6269c5dd753d66 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.2991048 +0800 CST m=+5.384860901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-9cffe33829a95346ae31cfd5 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:45.3546216 +0800 CST m=+5.440377701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-96083e4c6a8360fafbd978f4 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.3668934 +0800 CST m=+5.452649501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-efe20cd0663bf9991fe21f92 SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.4256407 +0800 CST m=+5.511396801 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032980}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.03s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-3caebb5a23fb368833e68333 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:45.4536313 +0800 CST m=+5.539387401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9DifferentTargetsCancelIsolation (0.01s)
+    concurrency_test.go:131: canceled task = {Kind:export ID:xfers-a2ff90d2e9a4ba6205e55e3e SessionID: Generation:0 Seq:20002 At:2026-11-24 22:31:45.4854482 +0800 CST m=+5.571204301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e0330c0}
+--- FAIL: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+    concurrency_test.go:170: close terminal = {Kind:export ID:xfers-3944beb59f4304f340ee1a56 SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:45.5063428 +0800 CST m=+5.592098901 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+--- FAIL: TestC9StartCloseRaceTerminals (0.02s)
+    concurrency_test.go:293: initial task should be canceled by Close: {Kind:export ID:xfers-fff83648e053ec7e0538ff0f SessionID: Generation:0 Seq:50002 At:2026-11-24 22:31:45.5302223 +0800 CST m=+5.615978401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:succeeded Err:<nil> Payload:0x3c3c4e032080}
+FAIL
+FAIL	opstool/internal/core/export	5.632s
+FAIL
