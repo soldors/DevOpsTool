@@ -1,0 +1,4 @@
+=== RUN   TestN30TitlebarButtonsDPI
+--- PASS: TestN30TitlebarButtonsDPI (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.029s
