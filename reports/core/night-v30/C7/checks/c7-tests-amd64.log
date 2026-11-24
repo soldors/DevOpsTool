@@ -1,0 +1,4 @@
+=== RUN   TestC9SameTargetControlledCommitOwnership
+--- PASS: TestC9SameTargetControlledCommitOwnership (0.01s)
+PASS
+ok  	opstool/internal/core/export	0.032s
