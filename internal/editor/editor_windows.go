@@ -45,7 +45,7 @@ const (
 	sciEmptyUndoBuffer        = 2175
 	sciGetStyleAt             = 2010
 	sciColourise              = 4003
-	sciGotoPos                = 2027
+	sciGotoPos                = 2025
 	sciSetSel                 = 2160
 	sciGetCurrentPos          = 2008
 	sciGetSelectionStart      = 2143
@@ -291,6 +291,9 @@ func (p *Pane) SetFirstVisibleLine(line int) { p.send(sciSetFirstVisibleLine, ui
 
 // Destroy 销毁面板（释放编辑资源）。
 func (p *Pane) Destroy() { wapi.DestroyWindow(p.hwnd) }
+
+// Hwnd returns the Scintilla child window handle.
+func (p *Pane) Hwnd() uintptr { return p.hwnd }
 
 func indexByte(buf []byte, b byte) int {
 	for i, c := range buf {

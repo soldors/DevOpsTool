@@ -267,13 +267,19 @@ func (d *nativeWindow) exportCSV() {
 	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 {
 		return
 	}
-	snap := *s.result
-	view := buildExportSnapshot(s.result, s.view)
+	result := s.result
+	snap := *result
+	view := buildExportSnapshot(result, s.view)
 	d.exportUI = exportProgress{phase: exportChoosing}
 	d.invalidate()
 	path := d.saveFileDialog("导出 CSV", "查询结果.csv")
 	if d.closed {
 		return
+	}
+	// The picker pumps paint messages while the export button is disabled.
+	if d.app.module == moduleSQL && d.popup == 0 && d.app.currentSession() == s &&
+		s.result == result && s.view.resultTab == 0 {
+		d.focusAfterPaint = act("export", "", 0)
 	}
 	if path == "" {
 		d.exportUI.phase = exportCanceled
