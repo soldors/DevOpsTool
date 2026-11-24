@@ -1,0 +1,6 @@
+=== RUN   TestD7CloseDuringChoosingNoOrphan
+--- PASS: TestD7CloseDuringChoosingNoOrphan (0.01s)
+=== RUN   TestD7CancelThenNewExportCorrect
+--- PASS: TestD7CancelThenNewExportCorrect (0.33s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
