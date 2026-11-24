@@ -26,3 +26,7 @@ pwsh -NoProfile -File D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1 -Q
 ```
 
 结束时独立提交本线 `FINAL.md`，按任务列实际结论、证据和源码 SHA，需要 Codex 的共享修复给最短复现。
+
+## 联审结果
+
+两线受审回归已合入，UIA 通知与实机补测留存。 [day-v19 联审](integration-review.md)

@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV19G3DualTransferProgress|TestNV19G5AuditCopySummaryMasked' -v -timeout 120s
+=== RUN   TestNV19G5AuditCopySummaryMasked
+    ui_v19_modules_followup_windows_test.go:736: G5 摘要 "审计 13:13:15 · API · http-request · GET http://127.0.0.1:11312 · 成功 · 1 ms"
+--- PASS: TestNV19G5AuditCopySummaryMasked (0.03s)
+PASS
+ok  	opstool/cmd/opstool	0.061s
+exit=0
+
+（日志校验行。）

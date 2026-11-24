@@ -1,0 +1,10 @@
+=== RUN   TestD6RepeatedSameStateNoEvents
+--- PASS: TestD6RepeatedSameStateNoEvents (0.00s)
+=== RUN   TestD6ValidStateSwitchExact
+--- PASS: TestD6ValidStateSwitchExact (0.00s)
+=== RUN   TestD6CloseBoundaryNoFocus
+--- PASS: TestD6CloseBoundaryNoFocus (0.00s)
+=== RUN   TestD6NodeIDChangeAsStructure
+--- PASS: TestD6NodeIDChangeAsStructure (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

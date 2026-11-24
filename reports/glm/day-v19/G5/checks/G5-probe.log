@@ -1,0 +1,7 @@
+[13:05:05.772] app pid=108764
+[13:05:06.216] hwnd=856696
+[13:05:10.467] connected
+[13:05:17.799] download clicked; modal should be open
+[13:05:17.856] EnumWindows for pid: 20 windows
+[13:05:17.864] FindWindow chain: 1 entries
+[13:05:18.187] PROBE COMPLETE

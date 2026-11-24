@@ -1,0 +1,12 @@
+$ go test ./cmd/opstool/ -run 'TestNV19G2' -v -timeout 120s
+=== RUN   TestNV19G2TwoRequestDiskDigest
+    ui_v19_modules_followup_windows_test.go:327: G2 api.json sha256=48ef35f52e4e94400161e0a0e2c43fd2c9a64b4bb5cc4376f2dafdab3737170b requests=[req-g2-1 req-g2-2]
+--- PASS: TestNV19G2TwoRequestDiskDigest (0.00s)
+=== RUN   TestNV19G2AuthBindingLoopback
+    ui_v19_modules_followup_windows_test.go:384: G2 回环实收 [GET /day18-g2-r1 auth="Bearer ***（已脱敏）" bodylen=0 POST /day18-g2-r2 auth="Bearer ***（已脱敏）" bodylen=7]
+--- PASS: TestNV19G2AuthBindingLoopback (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.040s
+exit=0
+
+（日志校验行。）

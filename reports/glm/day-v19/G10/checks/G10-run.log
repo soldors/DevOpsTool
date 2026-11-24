@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV19G10SameNameAcrossDirs' -v -timeout 120s
+=== RUN   TestNV19G10SameNameAcrossDirs
+    ui_v19_modules_followup_windows_test.go:1257: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确
+--- PASS: TestNV19G10SameNameAcrossDirs (0.06s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
+
+（日志校验行。）
