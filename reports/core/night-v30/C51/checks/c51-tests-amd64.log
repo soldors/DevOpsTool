@@ -1,0 +1,10 @@
+=== RUN   TestNight30C51SparseProgress
+=== RUN   TestNight30C51SparseProgress/rows_1_every_1
+=== RUN   TestNight30C51SparseProgress/rows_1000_every_1000
+=== RUN   TestNight30C51SparseProgress/rows_2500_every_1000
+--- PASS: TestNight30C51SparseProgress (0.01s)
+    --- PASS: TestNight30C51SparseProgress/rows_1_every_1 (0.00s)
+    --- PASS: TestNight30C51SparseProgress/rows_1000_every_1000 (0.00s)
+    --- PASS: TestNight30C51SparseProgress/rows_2500_every_1000 (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.023s
