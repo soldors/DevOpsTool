@@ -1,0 +1,6 @@
+=== RUN   TestN30LongValueDisplayCopy
+--- PASS: TestN30LongValueDisplayCopy (0.00s)
+=== RUN   TestN30NullVsEmpty
+--- PASS: TestN30NullVsEmpty (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
