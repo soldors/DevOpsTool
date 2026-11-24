@@ -1,0 +1,10 @@
+=== RUN   TestD30CaptureLossResets
+--- PASS: TestD30CaptureLossResets (0.01s)
+=== RUN   TestD30NoDragNoop
+--- PASS: TestD30NoDragNoop (0.00s)
+=== RUN   TestD30RatioAdjustableAfterRecover
+--- PASS: TestD30RatioAdjustableAfterRecover (0.00s)
+=== RUN   TestD30TitlebarHitAfterRecover
+--- PASS: TestD30TitlebarHitAfterRecover (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
