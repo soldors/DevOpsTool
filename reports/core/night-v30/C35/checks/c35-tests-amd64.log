@@ -1,0 +1,4 @@
+=== RUN   TestNight30C35DateRangeAndInvalidBoundary
+--- PASS: TestNight30C35DateRangeAndInvalidBoundary (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.020s
