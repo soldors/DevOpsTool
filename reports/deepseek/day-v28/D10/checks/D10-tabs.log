@@ -1,0 +1,10 @@
+=== RUN   TestD28TabCycleWrap
+--- PASS: TestD28TabCycleWrap (0.00s)
+=== RUN   TestD28TabCloseNeighbourFallback
+--- PASS: TestD28TabCloseNeighbourFallback (0.00s)
+=== RUN   TestD28TabRemoveKeepsActiveValid
+--- PASS: TestD28TabRemoveKeepsActiveValid (0.00s)
+=== RUN   TestD28TabShortLabels
+--- PASS: TestD28TabShortLabels (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
