@@ -1,0 +1,182 @@
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1148032967\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1148032967\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2783182849\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2783182849\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4220214323\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4220214323\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1076014932\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1076014932\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1818389175\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1818389175\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3264899310\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3264899310\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability309144108\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability309144108\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1884618882\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1884618882\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3530586569\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3530586569\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4175790724\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4175790724\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2997286622\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2997286622\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability91111895\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability91111895\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability107452877\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability107452877\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3967228944\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3967228944\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1666038838\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1666038838\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2831323153\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2831323153\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability258378682\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability258378682\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2344094731\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2344094731\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2877968827\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2877968827\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability599601963\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability599601963\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2412014476\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2412014476\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability576406203\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability576406203\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability609664790\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability609664790\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1577389116\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1577389116\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2493399664\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2493399664\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1195328083\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1195328083\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2011000507\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2011000507\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability995735312\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability995735312\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1093137658\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1093137658\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3553592793\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3553592793\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2698152164\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2698152164\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4239437240\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4239437240\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2341153960\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2341153960\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability229995992\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability229995992\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2373442862\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2373442862\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1048198267\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1048198267\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2776653318\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2776653318\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3878878324\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3878878324\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3881061131\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3881061131\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2518651140\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2518651140\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2183247651\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2183247651\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability270951858\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability270951858\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability386973633\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability386973633\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1763280147\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1763280147\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3991428070\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3991428070\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability887537328\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability887537328\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability240850933\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability240850933\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1582573951\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1582573951\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1474623114\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1474623114\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability35416255\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability35416255\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2508890098\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2508890098\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1267059801\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1267059801\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1491974047\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1491974047\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2467760622\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2467760622\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1259461884\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1259461884\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2125958651\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2125958651\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3719717774\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3719717774\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability167218437\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability167218437\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1697615339\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1697615339\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:198: complete_open_reader=true replace_with_reader=rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2546793657\001\.replace-one C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2546793657\001\atomic.csv: Access is denied. immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.207s

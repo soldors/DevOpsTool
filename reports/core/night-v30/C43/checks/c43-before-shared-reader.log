@@ -1,0 +1,123 @@
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.02s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1984230799\001\.replace-35 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1984230799\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3645186519\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2754010468\001\.replace-5 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2754010468\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.05s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1298281984\001\.replace-66 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1298281984\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2094551780\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3129270005\001\.replace-17 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3129270005\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability325115376\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2800184616\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2364531312\001\.replace-17 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2364531312\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability535981927\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.02s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3076068753\001\.replace-15 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3076068753\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1173224231\001\.replace-14 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1173224231\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability125728237\001\.replace-15 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability125728237\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2056590909\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2220122894\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.04s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability82735762\001\.replace-51 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability82735762\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1856874703\001\.replace-13 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1856874703\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3951183441\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2678041521\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3144299745\001\.replace-7 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3144299745\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability875007788\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability875007788\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability478764944\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability371397319\001\.replace-1 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability371397319\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability238474165\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability238474165\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2270055991\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability961866385\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability961866385\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2102645532\001\.replace-1 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2102645532\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2368152626\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1431031178\001\.replace-1 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1431031178\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1567223987\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability598724370\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability598724370\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3467898360\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability284071771\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability438829126\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability438829126\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1163616547\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2593165890\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1678161050\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3651907314\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3651907314\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.05s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability857587451\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1383934032\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3709894211\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3709894211\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability845039721\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.05s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability164701681\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2860046244\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.10s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4199937294\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1727695535\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1788541966\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1522480149\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1522480149\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4208671524\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability4095560871\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3436551133\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.01s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2335621566\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2335621566\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1031027819\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1031027819\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.05s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3652630463\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3401383826\001\.replace-1 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3401383826\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.06s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability682884907\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.07s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability2667849100\001\atomic.csv: The process cannot access the file because it is being used by another process.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3353155732\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3353155732\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.00s)
+    night30_csv_stress_test.go:173: rename C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1245662636\001\.replace-0 C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability1245662636\001\atomic.csv: Access is denied.
+--- FAIL: TestNight30C43AtomicReplaceReadability (0.05s)
+    night30_csv_stress_test.go:178: open C:\Users\admin\AppData\Local\Temp\TestNight30C43AtomicReplaceReadability3862016973\001\atomic.csv: The process cannot access the file because it is being used by another process.
+FAIL
+FAIL	opstool/internal/core/export	2.327s
+FAIL
