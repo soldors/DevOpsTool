@@ -1,0 +1,4 @@
+=== RUN   TestN30PaintBufferRecover
+--- PASS: TestN30PaintBufferRecover (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
