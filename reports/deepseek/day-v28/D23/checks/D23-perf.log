@@ -1,0 +1,5 @@
+=== RUN   TestD23WideAllocs
+    ui_v28_sql_perf_windows_test.go:42: wide 20x2000 allocs/op: visibleRowOrder=3 rowOriginal=2 cellText=0 buildExportSnapshot=4
+--- PASS: TestD23WideAllocs (0.08s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
