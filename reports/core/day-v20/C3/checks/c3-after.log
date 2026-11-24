@@ -1,0 +1,10 @@
+=== RUN   TestC3SelectionEndInsideUTF8
+--- PASS: TestC3SelectionEndInsideUTF8 (0.00s)
+=== RUN   TestC3SelectionStartInsideUTF8
+--- PASS: TestC3SelectionStartInsideUTF8 (0.00s)
+=== RUN   TestC3CursorAndLegacyBounds
+--- PASS: TestC3CursorAndLegacyBounds (0.00s)
+=== RUN   TestC3CommentSelectionFallback
+--- PASS: TestC3CommentSelectionFallback (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.015s

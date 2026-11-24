@@ -10,7 +10,10 @@
 //   - 不处理 U& 转义串与 psql 反斜杠命令（首期无此需求）。
 package sqltext
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Statement 是脚本中的一条语句。
 type Statement struct {
@@ -31,6 +34,8 @@ func SplitAll(script string) []Statement {
 //     退回光标语义（以 selStart 为光标）。
 //   - selEnd <= selStart 表示无选区：返回光标 selStart 所在语句；
 //     光标在注释或空白中时，返回其后的第一条语句，没有则返回之前的一条。
+//   - 端点先夹取到脚本范围，再向下/向上对齐到 UTF-8 边界，避免切开字符。
+//   - selEnd <= selStart 仍按光标处理，不交换反向选区。
 //   - 脚本无语句时返回 false。
 func Locate(script string, selStart, selEnd int) (Statement, bool) {
 	if selStart < 0 {
@@ -39,7 +44,13 @@ func Locate(script string, selStart, selEnd int) (Statement, bool) {
 	if selStart > len(script) {
 		selStart = len(script)
 	}
-	if selEnd > selStart {
+	hasSelection := selEnd > selStart
+	selStart = utf8Floor(script, selStart)
+	if hasSelection {
+		if selEnd > len(script) {
+			selEnd = len(script)
+		}
+		selEnd = utf8Ceil(script, selEnd)
 		return locateInSelection(script, selStart, selEnd)
 	}
 	stmts := scan(script)
@@ -47,6 +58,20 @@ func Locate(script string, selStart, selEnd int) (Statement, bool) {
 		return Statement{}, false
 	}
 	return locateAtCursor(stmts, selStart)
+}
+
+func utf8Floor(script string, offset int) int {
+	for offset > 0 && offset < len(script) && !utf8.RuneStart(script[offset]) {
+		offset--
+	}
+	return offset
+}
+
+func utf8Ceil(script string, offset int) int {
+	for offset < len(script) && !utf8.RuneStart(script[offset]) {
+		offset++
+	}
+	return offset
 }
 
 func locateInSelection(script string, selStart, selEnd int) (Statement, bool) {

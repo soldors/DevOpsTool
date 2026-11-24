@@ -1,0 +1,13 @@
+=== RUN   TestC3SelectionEndInsideUTF8
+    utf8_selection_test.go:17: selection end split a UTF-8 rune: "SELECT '中\xf0"
+--- FAIL: TestC3SelectionEndInsideUTF8 (0.00s)
+=== RUN   TestC3SelectionStartInsideUTF8
+    utf8_selection_test.go:34: selection start split a UTF-8 rune: "\x9f\x98\x80'"
+--- FAIL: TestC3SelectionStartInsideUTF8 (0.00s)
+=== RUN   TestC3CursorAndLegacyBounds
+--- PASS: TestC3CursorAndLegacyBounds (0.00s)
+=== RUN   TestC3CommentSelectionFallback
+--- PASS: TestC3CommentSelectionFallback (0.00s)
+FAIL
+FAIL	opstool/internal/core/sqltext	0.013s
+FAIL
