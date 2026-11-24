@@ -1,7 +1,7 @@
 === RUN   TestC9SameTargetControlledCommitOwnership
 --- PASS: TestC9SameTargetControlledCommitOwnership (0.00s)
 === RUN   TestC9DifferentTargetsCancelIsolation
---- PASS: TestC9DifferentTargetsCancelIsolation (0.00s)
+--- PASS: TestC9DifferentTargetsCancelIsolation (0.01s)
 === RUN   TestC9CloseCancelsRunningAndRejectsNewTasks
 --- PASS: TestC9CloseCancelsRunningAndRejectsNewTasks (0.01s)
 === RUN   TestC9CloseDuringCommitKeepsSuccess
@@ -9,4 +9,4 @@
 === RUN   TestC9StartCloseRaceTerminals
 --- PASS: TestC9StartCloseRaceTerminals (0.01s)
 PASS
-ok  	opstool/internal/core/export	0.046s
+ok  	opstool/internal/core/export	0.047s

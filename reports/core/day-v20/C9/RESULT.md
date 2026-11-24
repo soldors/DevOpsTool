@@ -10,7 +10,7 @@ Evidence: BUILD|checks/c9-vet-amd64.log
 
 ## 结论
 
-C9 为纯验收项，未发现需要修改生产代码的缺陷。`internal/core/export/concurrency_test.go` 新增五组可控时序断言；所有文件均在临时目录中，使用合成快照。
+C9 为纯验收项，未发现需要修改生产代码的缺陷。`internal/core/export/concurrency_test.go` 新增五组可控时序断言；所有文件均在临时目录中，使用合成快照。证据字段修正后已重新生成 `checks/c9-tests-amd64.log`，以下结论仍以该次复跑为准。
 
 - 同目标两个任务：暂停第一个任务在重命名提交点，让第二个任务先提交并核实完整 CSV；释放第一个后，最终文件完整变为第一个任务的内容。两个任务均成功，`Outcome.TransferID/Path/RowsWritten/Bytes` 各自归属正确，无 `.part` 残留。当前契约是“最后一次成功提交获胜”，不是同目标互斥。
 - 不同目标：取消任务 A 的父 context，并取消一个不存在的 ID；A 保留旧目标且终态 canceled，B 不受影响并 succeeded。
