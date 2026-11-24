@@ -5,7 +5,7 @@
 //   - 每行有稳定行标识 RowID，排序/筛选/分页不改变标识。
 //   - 比较规则（冻结）：
 //     NULL 恒为最小（升序最前、降序最后）；
-//     数值列按精确十进制比较，解析失败回退文本比较；
+//     数值列按精确十进制比较；可解析值排在不可解析值前，后者按文本比较；
 //     时间列尝试常见格式后比较，失败回退文本；
 //     文本按 UTF-8 字节序（中文稳定），筛选默认大小写不敏感。
 //   - 排序稳定：同值行保持快照原始顺序。
@@ -196,7 +196,8 @@ func (v *View) RowIndexOf(id string) (int, bool) {
 
 // CompareCells 冻结比较规则：
 // NULL < 一切；数值列按精确十进制比较；时间列解析常见格式；
-// 失败回退 UTF-8 字节序文本比较。返回 -1/0/1。
+// 数值解析失败时，可解析值小于不可解析值，不可解析值按 UTF-8 字节序比较。
+// 返回 -1/0/1。
 func CompareCells(a, b core.Cell, typeName string) int {
 	aNull, bNull := a.Value == nil, b.Value == nil
 	switch {
@@ -208,9 +209,7 @@ func CompareCells(a, b core.Cell, typeName string) int {
 		return 1
 	}
 	if isNumericType(typeName) {
-		if cmp, ok := compareNumericText(a.Text, b.Text); ok {
-			return cmp
-		}
+		return compareNumericTextTotal(a.Text, b.Text)
 	}
 	if isTimeType(typeName) {
 		at, aok := parseTime(a.Text)
@@ -230,7 +229,8 @@ func CompareCells(a, b core.Cell, typeName string) int {
 }
 
 // MatchCell 冻结筛选规则：NULL 只响应 IsNull/IsNotNull；
-// 文本类匹配默认大小写不敏感；数值比较两侧均可解析才参与。
+// 文本类匹配默认大小写不敏感；数值关系比较沿用排序总序，
+// 不可解析数值的等值匹配保留大小写不敏感。
 func MatchCell(c core.Cell, typeName string, f Filter) bool {
 	switch f.Op {
 	case OpIsNull:
@@ -262,17 +262,16 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 		return strings.HasPrefix(strings.ToLower(c.Text), strings.ToLower(f.Value))
 	case OpGt, OpGe, OpLt, OpLe:
 		if isNumericType(typeName) {
-			if cmp, ok := compareNumericText(c.Text, f.Value); ok {
-				switch f.Op {
-				case OpGt:
-					return cmp > 0
-				case OpGe:
-					return cmp >= 0
-				case OpLt:
-					return cmp < 0
-				case OpLe:
-					return cmp <= 0
-				}
+			cmp := compareNumericTextTotal(c.Text, f.Value)
+			switch f.Op {
+			case OpGt:
+				return cmp > 0
+			case OpGe:
+				return cmp >= 0
+			case OpLt:
+				return cmp < 0
+			case OpLe:
+				return cmp <= 0
 			}
 		}
 		if isTimeType(typeName) {
@@ -347,6 +346,29 @@ func compareNumericText(a, b string) (int, bool) {
 		return 0, false
 	}
 	return av.Cmp(bv), true
+}
+
+func compareNumericTextTotal(a, b string) int {
+	if cmp, ok := compareNumericText(a, b); ok {
+		return cmp
+	}
+	aNumeric, bNumeric := isNumericText(a), isNumericText(b)
+	switch {
+	case aNumeric && !bNumeric:
+		return -1
+	case !aNumeric && bNumeric:
+		return 1
+	default:
+		return strings.Compare(a, b)
+	}
+}
+
+func isNumericText(text string) bool {
+	if _, ok := parseDecimal(text); ok {
+		return true
+	}
+	_, ok := parseNumeric(text)
+	return ok
 }
 
 type decimalValue struct {

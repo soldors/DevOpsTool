@@ -1,0 +1,21 @@
+=== RUN   TestC8NumericOrderingProperties
+    mixed_numeric_test.go:38: transitivity "2" <= "10" <= "1x"
+    mixed_numeric_test.go:38: transitivity "2" <= "1e2" <= "1x"
+    mixed_numeric_test.go:38: transitivity "1x" <= "2" <= "10"
+    mixed_numeric_test.go:38: transitivity "1x" <= "2" <= "1e2"
+    mixed_numeric_test.go:38: transitivity "10" <= "1x" <= "2"
+    mixed_numeric_test.go:38: transitivity "-Inf" <= "0.0" <= "-0"
+    mixed_numeric_test.go:38: transitivity "-Inf" <= "0.0" <= "+0"
+    mixed_numeric_test.go:38: transitivity "1e2" <= "1x" <= "2"
+    mixed_numeric_test.go:38: transitivity "0.0" <= "-0" <= "-Inf"
+    mixed_numeric_test.go:38: transitivity "0.0" <= "+0" <= "-Inf"
+    mixed_numeric_test.go:46: numeric ordering violations: 10
+--- FAIL: TestC8NumericOrderingProperties (0.00s)
+=== RUN   TestC8MixedNumericSortAndFilter
+    mixed_numeric_test.go:69: mixed sort = ["<NULL>" "" "  " "-10" "-0" "-Inf" "0.0" "+0" "0.1" "1/2" "1x" "2" "10" "1e2" "9007199254740993" "Inf" "NaN" "abc"], want ["<NULL>" "-10" "-0" "0.0" "+0" "0.1" "2" "10" "1e2" "9007199254740993" "" "  " "-Inf" "1/2" "1x" "Inf" "NaN" "abc"]
+--- FAIL: TestC8MixedNumericSortAndFilter (0.00s)
+=== RUN   TestC8InvalidNumericEqualityRemainsCaseInsensitive
+--- PASS: TestC8InvalidNumericEqualityRemainsCaseInsensitive (0.00s)
+FAIL
+FAIL	opstool/internal/core/result	0.017s
+FAIL

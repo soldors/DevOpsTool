@@ -1,0 +1,10 @@
+=== RUN   TestC8NumericOrderingProperties
+--- PASS: TestC8NumericOrderingProperties (0.00s)
+=== RUN   TestC8MixedNumericSortAndFilter
+--- PASS: TestC8MixedNumericSortAndFilter (0.00s)
+=== RUN   TestC8InvalidNumericEqualityRemainsCaseInsensitive
+--- PASS: TestC8InvalidNumericEqualityRemainsCaseInsensitive (0.00s)
+=== RUN   TestC8NonNumericFallbackUnchanged
+--- PASS: TestC8NonNumericFallbackUnchanged (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.017s
