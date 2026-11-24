@@ -1,0 +1,12 @@
+=== RUN   TestD56KeyboardRowSelection
+--- PASS: TestD56KeyboardRowSelection (0.00s)
+=== RUN   TestD28RowKeyBlockedInTextInput
+--- PASS: TestD28RowKeyBlockedInTextInput (0.01s)
+=== RUN   TestD28RowKeyBlockedInSidebar
+--- PASS: TestD28RowKeyBlockedInSidebar (0.00s)
+=== RUN   TestD28RowKeyMovesUnderGridFocus
+--- PASS: TestD28RowKeyMovesUnderGridFocus (0.00s)
+=== RUN   TestD28RowKeyEmptyOrOtherTab
+--- PASS: TestD28RowKeyEmptyOrOtherTab (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.050s

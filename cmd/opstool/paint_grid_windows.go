@@ -91,7 +91,14 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	s.view.page = max(1, min(s.view.page, pages))
 	start := (s.view.page - 1) * perPage
 	end := min(start+perPage, len(order))
-	d.paintGridTable(dc, box(r.Left, tools.Bottom, r.Right-r.Left, tableBottom-tools.Bottom), s, res, order[start:end], start, headerH)
+	tableR := box(r.Left, tools.Bottom, r.Right-r.Left, tableBottom-tools.Bottom)
+	// D1(day-v28)：结果网格作为单一可 Tab 焦点位（body 区，避开表头排序命中），
+	// 使键盘可经自然 Tab 进入结果区后由上下键移动选中行。
+	if tableR.Bottom-tableR.Top > headerH {
+		gridFocus := box(tableR.Left, tableR.Top+headerH, tableR.Right-tableR.Left, tableR.Bottom-tableR.Top-headerH)
+		d.hits.addFocus(gridFocus, act("result-grid", "", 0), "结果网格")
+	}
+	d.paintGridTable(dc, tableR, s, res, order[start:end], start, headerH)
 	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), s.view.page, pages, start, end, len(order))
 }
 

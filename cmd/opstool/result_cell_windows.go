@@ -112,7 +112,8 @@ func setClipboardText(owner uintptr, text string) bool {
 	return true
 }
 
-// onResultRowKey 处理结果区上下键移动选中行（D56）。仅在当前会话有结果、结果标签激活时生效。
+// onResultRowKey 处理结果区上下键移动选中行（D56）。仅在当前会话有结果、结果标签激活、且焦点不在
+// 文本输入（查找/资源搜索/结果筛选）或侧栏导航控件时生效（D1 day-v28：隔离输入/侧栏，避免误动结果行）。
 func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 	s := d.app.currentSession()
 	if d.app.module != moduleSQL || s == nil || s.result == nil {
@@ -120,6 +121,17 @@ func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 	}
 	if s.view.resultTab != 0 {
 		return false
+	}
+	// 焦点在文本输入（查找/资源搜索/结果筛选/API 字段）→ 不触发行选择。
+	if d.inputTarget().field.kind != "" {
+		return false
+	}
+	// 焦点在侧栏浏览/对象等导航控件 → 不抢占上下键。
+	if r, ok := d.hits.focusRect(d.focusIndex); ok {
+		switch r.action.kind {
+		case "browse", "catalog-item", "object", "catalog-up", "catalog-page", "sql-obj-search":
+			return false
+		}
 	}
 	order := visibleRowOrder(s.result, s.view)
 	if len(order) == 0 {
