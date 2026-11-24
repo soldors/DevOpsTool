@@ -1,0 +1,8 @@
+=== RUN   TestD25StaleRowNoWrongOpen
+--- PASS: TestD25StaleRowNoWrongOpen (0.00s)
+=== RUN   TestD25IdentityResolvesAfterReorder
+--- PASS: TestD25IdentityResolvesAfterReorder (0.00s)
+=== RUN   TestD25NormalHitByLine
+--- PASS: TestD25NormalHitByLine (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

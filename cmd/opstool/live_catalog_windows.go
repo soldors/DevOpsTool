@@ -42,6 +42,9 @@ func (d *nativeWindow) loadLiveCatalog(s *session, req browse.BrowseRequest) {
 
 // A refresh preserves the last page while the same layer is being reloaded.
 func (d *nativeWindow) requestLiveCatalog(s *session, req browse.BrowseRequest, refresh bool) {
+	if d.live == nil {
+		return // 无 live 工作台（Demo/离线）时无目录请求；保持无操作，避免空引用
+	}
 	asset, ok := d.live.assets.Get(core.AssetID(s.browse))
 	if !ok {
 		return
@@ -159,10 +162,28 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 	switch a.kind {
 	case "catalog-item":
 		names := catalogNames(s.catalog.result)
-		if s.catalog.id != "" || a.n < 0 || a.n >= len(names) {
+		if s.catalog.id != "" || a.n < 0 {
 			return
 		}
-		name := names[a.n]
+		// D3：优先按行身份（名称）在当前结果中定位；旧行号 a.n 仅在无身份时回退。
+		idx := -1
+		if a.b != "" {
+			for i, nm := range names {
+				if nm == a.b {
+					idx = i
+					break
+				}
+			}
+			if idx < 0 {
+				return // 过期行：原对象已不在当前可见结果，不打开错误详情
+			}
+		} else {
+			if a.n >= len(names) {
+				return
+			}
+			idx = a.n
+		}
+		name := names[idx]
 		switch req.Kind {
 		case browse.KindDatabases:
 			s.catalog.parents = append(s.catalog.parents, req)
@@ -205,8 +226,13 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 			p.textLeft(dc, br, p.table, c.Muted, label)
 			if event != "" {
 				hit := act(event, "", arg)
-				if event == "catalog-item" && s.catalog.req.Kind == browse.KindRelations {
-					hit.a, hit.b = s.browse, label
+				if event == "catalog-item" {
+					// D3: 捕获行的稳定身份（名称，relations 层再带 browse 资产），供动作按身份解析，
+					// 避免异步分页/筛选/刷新重排后按旧行号命中过期对象。
+					hit.b = label
+					if s.catalog.req.Kind == browse.KindRelations {
+						hit.a = s.browse
+					}
 				}
 				d.hits.addFocus(br, hit, label)
 			}
