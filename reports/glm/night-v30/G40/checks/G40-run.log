@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G5AuditCopySummaryMasked' -v
+=== RUN   TestNV30G5AuditCopySummaryMasked
+    ui_night30_modules_followup_windows_test.go:756: G5 摘要 "审计 01:33:55 · API · http-request · GET http://127.0.0.1:11087 · 成功 · 2 ms"
+--- PASS: TestNV30G5AuditCopySummaryMasked (0.04s)
+PASS
+ok  	opstool/cmd/opstool	0.075s
+exit=0
