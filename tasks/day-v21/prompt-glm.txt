@@ -1,0 +1,20 @@
+你是 OpsTool 的 GLM。进入 D:\Codes\DevOpsTool\.cache\day-v21\glm-modules，在分支 day-v21-glm 从 day-v21-follow-up-base 连续执行 day-v21 的 5 个主任务和 5 个候补。先核对工作树、分支、提交与祖先，读取 D:\Codes\DevOpsTool\AGENT.md、D:\Codes\DevOpsTool\tasks\day-v21\README.md、glm.md、ownership.json 和上一轮 day-v20/integration-review.md。首项 G1 过机检后继续可执行任务。任务清单是：
+
+G1（主）补 G6 并交付可复用的隔离驱动
+G2（主）慢 API + SSH + 挂起 SFTP 同窗关停
+G3（主）真实 SFTP 同路径竞争
+G4（主）同名 API 请求独立编辑、保存和重开
+G5（主）SFTP 原生交互的回焦与收尾
+G6（候补）损坏 SSH 配置与健康 API/资产共存
+G7（候补）终态审计的崩溃与重开一致性
+G8（候补）API 失败恢复后的页面提示
+G9（候补）SFTP 传输中断、重连与重试
+G10（候补）非 SQL 紧凑页面与键盘走查
+
+按 day-v20 联审留下的行为缺口执行。所有操作锁定本轮启动的测试进程。除非明确取得独占前台，优先执行真实环回与注入；把已有文件和桌面的用户操作留在夹具之外。 确认缺陷后做最小产品修复并复跑原路径。参考 D:\Codes\DevTools\db_ops_studio_ui 的当前可读版本，写实际采纳的源码路径和函数。界面按项目 HTML 原型与 UI 规范执行。保持 day-v20 Core 的 result、export、sqltext 工作范围，跨线文件按所有权交 Codex。只测试合成数据、隔离目录和授权回环服务。本轮共享桌面默认不操作，只有明确授权独占且测试 PID/HWND 及 owner 一致才走前台；缺条件先做注入、回环或下一项。各项分别记录验证层级，S_OK、编译、模拟和真实客户端接收分开，环境缺项标 PARTIAL。
+
+每项独立提交 reports/glm/day-v21/<ID>/RESULT.md 和本项新证据，机器字段 Status: <实际状态> 及 Evidence: <层级>|checks/<实际文件>。证据记录具体触发、命令、退出码、系统及架构。提交后运行下列命令，把 G1 换为当前任务号。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v21 -Agent GLM -Task G1
+
+可执行任务处理完毕后，独立提交 reports/glm/day-v21/FINAL.md，列十项结果、检查点、证据、产品修复、缺环境和 Codex 联调项。逐项核对报告和机检一致。代码、证据和候选留本地。

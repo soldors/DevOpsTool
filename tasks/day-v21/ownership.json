@@ -1,0 +1,4 @@
+{
+  "DeepSeek": "^(?:cmd/opstool/(?:ui_v(?:20_a11y|21_(?:sql|shell|a11y))_[^/]+\\.(?:go|s)|(?:ui_v10_a11y|ui_v11_a11y_fragment|ui_v11_a11y_view|native|chrome|layout|font|icons|ime|paint_shell|paint_sql|paint_inspector)_windows\\.go)|internal/editor/editor_windows\\.go)$",
+  "GLM": "^(?:cmd/opstool/(?:ui_v21_modules_[^/]+\\.go|(?:api_ops|api_auth|api_live|conn_dialog|live_connection|paint_api|paint_ssh|paint_modules|paint_modules_impl|ssh_ops|ssh_live|ssh_live_ui|ui_followup_audit|ui_v6_modules_trace_audit|ui_v6_modules_assets_forms)_windows\\.go)|internal/adapters/ssh/ui_v21_sftp_[^/]+_test\\.go|tasks/day-v21/drivers/glm/[^/]+\\.(?:ps1|md|cs))$"
+}

@@ -1,0 +1,20 @@
+你是 OpsTool 的 DeepSeek。进入 D:\Codes\DevOpsTool\.cache\day-v21\deepseek-ui，在分支 day-v21-deepseek 从 day-v21-follow-up-base 连续执行 day-v21 的 5 个主任务和 5 个候补。先核对工作树、分支、提交与祖先，读取 D:\Codes\DevOpsTool\AGENT.md、D:\Codes\DevOpsTool\tasks\day-v21\README.md、deepseek.md、ownership.json 和上一轮 day-v20/integration-review.md。首项 D1 过机检后继续可执行任务。任务清单是：
+
+D1（主）可独立运行的 UIA 阳性对照
+D2（主）OpsTool UIA 真实投递与参数
+D3（主）事件监听时的引用回收和重入
+D4（主）SQL 原生另存为和焦点闭环
+D5（主）Scintilla 中文 IME 和自绘查找焦点
+D6（候补）跨 DPI 与远程桌面恢复
+D7（候补）Win7 x86 目标机验收
+D8（候补）真实读屏和前台焦点
+D9（候补）原型对齐与文字图标实像素
+D10（候补）SQL 客户工作区关闭重开压力
+
+从 day-v20 联审后的实际实现开始。D1/D2 要区分接收方看到的事件与 Raise 返回值。D4 只验证窗口与保存焦点，结果排序、导出服务和 SQL 定位与仍在执行的 Core 保持隔离。 确认缺陷后做最小产品修复并复跑原路径。参考 D:\Codes\DevTools\db_ops_studio_ui 的当前可读版本，写实际采纳的源码路径和函数。界面按项目 HTML 原型与 UI 规范执行。保持 day-v20 Core 的 result、export、sqltext 工作范围，跨线文件按所有权交 Codex。只测试合成数据、隔离目录和授权回环服务。本轮共享桌面默认不操作，只有明确授权独占且测试 PID/HWND 及 owner 一致才走前台；缺条件先做注入、回环或下一项。各项分别记录验证层级，S_OK、编译、模拟和真实客户端接收分开，环境缺项标 PARTIAL。
+
+每项独立提交 reports/deepseek/day-v21/<ID>/RESULT.md 和本项新证据，机器字段 Status: <实际状态> 及 Evidence: <层级>|checks/<实际文件>。证据记录具体触发、命令、退出码、系统及架构。提交后运行下列命令，把 D1 换为当前任务号。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v21 -Agent DeepSeek -Task D1
+
+可执行任务处理完毕后，独立提交 reports/deepseek/day-v21/FINAL.md，列十项结果、检查点、证据、产品修复、缺环境和 Codex 联调项。逐项核对报告和机检一致。代码、证据和候选留本地。
