@@ -1,0 +1,18 @@
+继续 OpsTool day-v28。采用方案 1，每次交付 5 个新任务。这次完成 D6–D10，并补两个已复现的 D1/D2 缺口。全部 20 个主任务和 20 个候补仍在计划内。本次达到检查点后交接下一批。
+
+进入 D:/Codes/DevOpsTool/.cache/day-v28/deepseek-ui，使用 day-v28-deepseek。确认 day-v28-expanded-base 指向 f3bc816；本次续跑入口是 f3c41de。已有后续提交时先核对其身份、内容和工作树状态，再按实际进度续接。保留已完成的 D1–D5 检查点、报告和证据。读取 tasks/day-v28/deepseek.md、ownership.json 以及 D1–D5 的 RESULT.md。
+
+Codex 已复跑 D1–D5 收件，原有定向测试也通过。以下两个场景通过临时 Go overlay 调用正常键鼠入口独立复现，工作树未改。
+
+1. D1 增量。准备已返回多行结果的 SQL 结果页，在实际绘制的焦点链中让「导出」聚焦，再从 onKeyDown(vkDown) 进入。当前代码将行从未选中改为第 0 行。只让合法的结果网格焦点和鼠标选行路径处理上下键，覆盖导出及分页焦点，并回归键盘 Tab 进入网格、输入焦点、鼠标选行、确认层。
+2. D2 增量。打开结果详情，用实际绘制的「复制本行原值」坐标按下鼠标，在释放前将当前结果替换为新快照、准备另一行并重绘。经 onMouseUp 触发后，注入剪贴板写到了新快照的内容。检查按钮按下与释放之间的会话、快照和选中源行，失效时无写入；同一记录的正常点击、Enter 和 Ctrl+C 分别复验。每个补修使用独立提交，更新对应 RESULT.md 并在同提交加入本项新证据，逐项过检。
+
+D6–D10 依次执行 SQL 历史详情身份、消息页与运行状态恢复、三个真实 Scintilla 子窗隔离、编辑后查找命中失效、紧凑多会话导航。严格按任务书的输入入口与文件边界操作。D4 的 PG16 目录测试与 UI 身份测试已有分层证据，完整真库回投到绘制命中可在 D20 串联。D5 的原生前台仍是 PARTIAL，留到有专用桌面并具备 D19 驱动时复验。
+
+复用已有夹具和有效用例。每项针对不同的验收断言，保存实际命令和新证据。一个已覆盖的正常路径可以用定向复跑取证，遇到新缺陷才建立对应的回归。全量 go test ./...、go vet ./... 和双架构构建按批合跑一次，沿用现有脚本。需要目标环境且缺失的项标 PARTIAL 或 BLOCKED，写清具体步骤，继续可执行的同批项。
+
+逐项独立提交 reports/deepseek/day-v28/<ID>/RESULT.md 与本项新证据。使用 Status: PASS、Status: PARTIAL 或 Status: BLOCKED，证据使用原约定的层级。用下列命令逐项核对，将 D6 替换为实际任务 ID。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue day-v28 -Agent DeepSeek -Task D6
+
+本批结束时回复 D1/D2 补修、D6–D10 各项状态与 SHA、最终 HEAD、证据位置、批量验证退出码、需 Codex 联调事项。FINAL.md 留给 D40 整队结项。后续各批从前一批的实际 HEAD 新开对话续跑，依次为 D11–D15、D16–D20、D21–D25、D26–D30、D31–D35、D36–D40。代码与候选留在本地，统一交 Codex 联审。
