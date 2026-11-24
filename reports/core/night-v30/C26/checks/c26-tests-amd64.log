@@ -1,0 +1,4 @@
+=== RUN   TestNight30C26PathErrors
+--- PASS: TestNight30C26PathErrors (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.018s
