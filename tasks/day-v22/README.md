@@ -4,6 +4,8 @@ DeepSeek 从联审提交 `84cb187` 的产品代码开工。派发标签 `day-v22
 
 GLM 从集成提交 `97cc80c` 的产品代码开工。派发标签 `day-v22-glm-follow-up-base`，分支 `day-v22-glm`，工作树 `.cache/day-v22/glm-modules`。本线先做驱动门禁，再做关窗、断连与审计恢复。 [GLM 联审](../day-v21/glm-review.md) · [GLM 任务书](glm.md) · [复制 GLM 提示词](prompt-glm.txt)
 
+[GLM day-v22 联审与复验](glm-review.md)
+
 两线各 5 个主任务、5 个候补。Core 继续 day-v20。独占前台的测试分开执行，回环和注入可并行。
 
 ## 开工与收件

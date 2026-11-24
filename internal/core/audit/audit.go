@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,12 +120,35 @@ func (s *Store) ensureOpen() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法创建历史目录", err)
 	}
-	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法打开历史文件", err)
 	}
+	if err := terminateAuditTail(f); err != nil {
+		f.Close()
+		return core.NewError(core.ErrStorage, "audit.open", "无法修复历史文件尾行", err)
+	}
 	s.file = f
 	return nil
+}
+
+// terminateAuditTail separates a record interrupted by an earlier write from the next append.
+func terminateAuditTail(f *os.File) error {
+	info, err := f.Stat()
+	if err != nil || info.Size() == 0 {
+		return err
+	}
+	var last [1]byte
+	if _, err := f.ReadAt(last[:], info.Size()-1); err != nil {
+		return err
+	}
+	if last[0] == '\n' {
+		return nil
+	}
+	if _, err := f.WriteString("\n"); err != nil {
+		return err
+	}
+	return f.Sync()
 }
 
 // Append 追加一条记录并落盘。
@@ -153,8 +177,15 @@ func (s *Store) appendLocked(rec Record) error {
 	if write == nil {
 		write = s.file.Write
 	}
-	if _, err := write(append(data, '\n')); err != nil {
+	data = append(data, '\n')
+	written, err := write(data)
+	if err == nil && written != len(data) {
+		err = io.ErrShortWrite
+	}
+	if err != nil {
 		s.activeKeys = nil
+		s.file.Close()
+		s.file = nil // Reopening also separates any partial record before the next append.
 		return core.NewError(core.ErrStorage, "audit.append", "审计写入失败", err)
 	}
 	if err := s.file.Sync(); err != nil {

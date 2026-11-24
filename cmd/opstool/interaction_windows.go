@@ -217,11 +217,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
-			case "sftp-download":
+			case "ssh-toggle", "sftp-toggle", "sftp-download":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
-					if sess := ssh.activeSession(); sess != nil && sess.sftpOpen {
+					if sess := ssh.activeSession(); sess != nil && (r.action.kind != "sftp-download" || sess.sftpOpen) {
 						d.dispatch(r.action)
 						return true
 					}
