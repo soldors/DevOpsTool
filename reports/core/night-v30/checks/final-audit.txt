@@ -1,0 +1,77 @@
+branch=night-v30-core
+source_head=0ea850afb78503ce532617fd967a3dc6cd4cdf2e
+index_head=bfa51e9e65b1a58a95c6723152caeb5ea27686ab
+round2_head=c115675dee787eabd4287cb255edeff2672d25ca
+dispatch_base=e6ab5bb84fe4cc1f509ec43ea0902fb4ef2e068b
+product_baseline=f210da4acbe800ac356a85655c1d5278d624f053
+status_counts=PASS:57 PARTIAL:3 BLOCKED:0 total:60
+unique_checkpoints=60
+machine_ready=60/60
+ownership_violations=0
+changed_internal_files=26
+production_files=internal/adapters/postgres/snapshot.go,internal/adapters/postgres/adapter.go
+local_artifacts=.build-night30/opstool-amd64.exe,.build-night30/opstool-386.exe
+push=none
+deploy=none
+
+=== checkpoint table ===
+| C1 | PASS | `94fae6664a28302de378f41be9f26355f3ae1f56` | 快照形状异常 |
+| C2 | PASS | `c4ed8c96538ce830f21376edad621a2c6d61e2a3` | 同时刻多表示 |
+| C3 | PASS | `fabd571b7b981b0f211307fa645d4d7131b94909` | 时间与非法值总序 |
+| C4 | PASS | `c4314d0f7ce18d454be32ccf70930ebb22336f52` | 精确数值比较 |
+| C5 | PASS | `55ce0e3db33f34f8dd51e7a0fc247050c099b1e2` | CSV 提交流程 |
+| C6 | PASS | `93d9fbacf0029d0f1143647bbc2182369f9039c1` | CSV 取消截止 |
+| C7 | PASS | `9269fde795a425aea9ff5d2a2a0b72d011efa958` | 同目标导出竞争 |
+| C8 | PASS | `90d72e489c35c3855bff48cce0a1f554e291a5e7` | 结果快照冻结 |
+| C9 | PASS | `8670d410999337abb47326d8e79577fb855d45c5` | PostgreSQL 标识符与 dollar quote |
+| C10 | PASS | `c61fe1b6b8c202de1c07d2bf9ee32e66c70ad299` | SQL 字符串与注释 |
+| C11 | PASS | `994c4263555930c028b67e2028eedaac831bd2db` | 跨 UTF-8 光标定位 |
+| C12 | PASS | `e750afb664c34316c01d88c19e4755972c798429` | PostgreSQL 预览边界 |
+| C13 | PASS | `7d98111ae2a08103521c3f9e5cf198e94645cdf7` | 可取消的真库查询 |
+| C14 | PASS | `82d8601cd08ee7f29034406c3bdbdec6a564c3a0` | 参数与类型元数据 |
+| C15 | PASS | `ee500cae8c825180d249f3b99239bd67c2b6b452` | 第一轮组合验收 |
+| C16 | PASS | `d7141f27f8861f5627b97461de706b4f830e399f` | PostgreSQL 元数据名称边界 |
+| C17 | PASS | `84ea9c0f789c6d4231a8c28c02e79dbbe9a14f0e` | 目录页边界 |
+| C18 | PASS | `bdb04edb2c5fcf9dbb0c81cd8b3a1807efeccf54` | 日期与时间列透传 |
+| C19 | PASS | `1be12fb0075580ddfbe14847eaefe8a822466338` | PostgreSQL 类型缺省策略 |
+| C20 | PASS | `75a71aa6f8c43246156c7c82758c9b2087cd065a` | 数值排序热点 |
+| C21 | PASS | `be42ebcae4d1d0b8cdce1599a41f1fcfd3fec184` | 多键排序与稳定行号 |
+| C22 | PASS | `2e51ae4e42a3d8f4aed06e59c08710842115a8bc` | 视图分页重算 |
+| C23 | PASS | `d79ffdb5562386e76e1ccc2f5b4718b03d1695b0` | CSV 多次导出状态隔离 |
+| C24 | PASS | `da0146ae660d66d9fd8be512e3047987a8296bbd` | CSV 编码互操作 |
+| C25 | PASS | `0967acece2d5f04ecdf8b367e3bf27e12586d3ff` | CSV 投影与公式防护 |
+| C26 | PASS | `f191aa8703fe51a6c2112d53d30527b4e7f1ce2d` | CSV 路径错误与保旧 |
+| C27 | PASS | `ea162cc9a18c7e368ce9ac1f1b363571d381e690` | SQL 声明序列和光标边界 |
+| C28 | PASS | `9f03807842614ca00096243a77d9796df4cfac86` | 分词速度与内存 |
+| C29 | PASS | `f938b4f85255c18a46e74bdc1cebd539597a0c57` | 双架构的 CSV/比较一致性 |
+| C30 | PASS | `b68ba853bdc710b002f21c270ed5318d39fe8be0` | 第二轮 Core 终验 |
+| C31 | PASS | `c0dd87271335133b53195d2c182377195d71b97d` | 分类异常可区分 |
+| C32 | PASS | `9a690b6b28b4136a52fe21cb945deba9cb8c1417` | 连接超时后的重试 |
+| C33 | PASS | `0f4da776bfb2aca2efcffb93371d1c4d280de0be` | 无行结果 |
+| C34 | PASS | `815a1048761d7812cee504547a3122aa63d724f3` | 文本筛选 |
+| C35 | PASS | `c2b972d3d80171c5d295999db941302162a0163d` | 日期范围边界 |
+| C36 | PASS | `44d5bf2446581b04155df76f914ab4db3fcc96ff` | 数字误判语料 |
+| C37 | PASS | `335075e4737fca3867bdc72b1b76a99229660383` | 指数极值 |
+| C38 | PASS | `2f554c79d09e678af51f3d7a0c9e9c13e1fc298d` | 注释空选区 |
+| C39 | PASS | `83ef883b62c91e87a6a72690a97bfe769bfb57fe` | 空标记和位置参数 |
+| C40 | PASS | `bf4f1a8dda2b680c7a602e6b28347b29bf1b4b37` | CSV 首行为空字段 |
+| C41 | PASS | `dce5eeee3ea0a7170d505518f3cdf08f4e6d914d` | CSV 高并发取消压力 |
+| C42 | PASS | `55838f5c05f3d6e2716096c89b9ac1db34ef0af0` | 宽表 CSV 界限 |
+| C43 | PARTIAL | `76b7086c2ddacfc2bb2ccc09873ddfe2f18fdd41` | 原子替换后的可读性 |
+| C44 | PARTIAL | `553784800eacc4ddf4b36f5156f4bfa9913ef3c7` | 结果类型跨版本 |
+| C45 | PARTIAL | `0e1c84e26c77d7e9bd2d571ac20a6dd04fc666c0` | 第一轮构建补验 |
+| C46 | PASS | `7135c019bf82ddb65f88cf9ac87fcd21de6bc09c` | 目录中列的排序 |
+| C47 | PASS | `afb3f3be7d630c8c655892efcdbcf63f677ee864` | 特殊名称和 CSV |
+| C48 | PASS | `d322f7ef63b59427da0a83d219b630f17f7aae72` | 时间偏移异常用例 |
+| C49 | PASS | `15baf2b3bdc5afdf3cbacfebfe2bf9136315bd0d` | 数值负零 |
+| C50 | PASS | `c20d63ae9814a74cb6b94432f0a75064a3f7505e` | 终态订阅归属 |
+| C51 | PASS | `a8bfa05f3bda3fd873160bdcbaeacd00e544075f` | 进度稀疏边界 |
+| C52 | PASS | `44b90fa854fd3bfd250e0e946c12cf170880d0e2` | 同步失败与异步并发 |
+| C53 | PASS | `811cff1b9d811c7ea1c988381b46775194332e1a` | 只读权限与取消联合 |
+| C54 | PASS | `6467feec44aef24cd70342fa4a618b449d4ac53a` | PG 池关闭后重开 |
+| C55 | PASS | `0e17a3fe60ddca48bef5bb6b3d982a4b92f3c1e3` | Fuzz 回归种子 |
+| C56 | PASS | `16f91556ecd604a8aa0d35936b70cd28caa784af` | 中英分号与空白 |
+| C57 | PASS | `669acba73fe9faa692c4bbe85f99fddb11d3038f` | CSV 注入防护范围 |
+| C58 | PASS | `73b7e3bab002e65da1cca84ddb798adf30bff6a6` | 故障恢复的磁盘摘要 |
+| C59 | PASS | `6ae234d22de808a20b38293c6ab546dd795c75e6` | 复跑耗时测量 |
+| C60 | PASS | `0ea850afb78503ce532617fd967a3dc6cd4cdf2e` | 终版 Core 交接 |
