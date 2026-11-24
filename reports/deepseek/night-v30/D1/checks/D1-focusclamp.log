@@ -1,0 +1,8 @@
+=== RUN   TestN30FocusClampAfterShrink
+--- PASS: TestN30FocusClampAfterShrink (0.01s)
+=== RUN   TestN30FocusClampEmptyAndNegative
+--- PASS: TestN30FocusClampEmptyAndNegative (0.00s)
+=== RUN   TestN30FocusClampPreserves
+--- PASS: TestN30FocusClampPreserves (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

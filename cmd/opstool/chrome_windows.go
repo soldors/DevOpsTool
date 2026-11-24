@@ -264,6 +264,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 		d.focusAfterPaint = action{}
 	}
+	d.clampFocusIndex()
 	if d.keyboardFocus {
 		d.paintFocusRing(dc)
 	}
@@ -646,3 +647,15 @@ func (d *nativeWindow) restoreFocus() {
 func (d *nativeWindow) drawControl(item *drawItem) {}
 
 var _ = runtime.KeepAlive
+
+
+// clampFocusIndex 在重绘后把键盘焦点索引夹紧到当前焦点链有效范围（D1 night-v30）。
+func (d *nativeWindow) clampFocusIndex() {
+	if n := d.hits.focusCount(); n == 0 {
+		d.focusIndex = -1
+	} else if d.focusIndex >= n {
+		d.focusIndex = n - 1
+	} else if d.focusIndex < 0 {
+		d.focusIndex = 0
+	}
+}
