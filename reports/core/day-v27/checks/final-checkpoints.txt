@@ -1,0 +1,135 @@
+branch=day-v27-core
+product_baseline=623cdc97ad1fcc243f9930af892cf3887dc5f5b5
+validation_base=87b6eb5539bfa98a029a1ac7e66bcb5c74f4243f
+=== checkpoints ===
+ea94741430e3e0b63d211e6186ae70002d88058a Handle short result rows as null cells
+7b4dbb35e165d3864c4d6ee83e46ced044145d8f Sync CSV temporary files before atomic replacement
+c023d99e5d1428c2503e2b9b10231e5fd2ab182e Recognize PostgreSQL Unicode dollar quote boundaries
+4aae3085343e8ca946283e0f11bdc23159be8601 Compare parseable timestamps by instant for equality
+74d1f911950c8aac44eab0fd6e325b262d4634d1 Verify export cancellation timeout and commit stages
+e20564ef8df53fb6dd6f29eb613112598f230de8 Avoid repeated parsing in mixed numeric comparisons
+fabbc6fc8813b9fcafa7016842cb83eefbf67dcb Add SQL tokenizer corpus and range properties
+bcffceb74e8002f97b0af3c1a3d2b7233823a770 Verify CSV output with an independent byte reader
+95bcfab7dff4f7a2d5d9ec9dfcdb6cc358563a9f Reproduce PostgreSQL timestamptz timezone text loss
+87b6eb5539bfa98a029a1ac7e66bcb5c74f4243f Verify cross-architecture builds and cancellation stress
+=== changed paths from product baseline ===
+AGENT.md
+internal/core/export/byte_interop_test.go
+internal/core/export/commit_order_test.go
+internal/core/export/export.go
+internal/core/export/stage_boundary_test.go
+internal/core/result/error_wide_benchmark_test.go
+internal/core/result/postgres_types_live_test.go
+internal/core/result/short_row_test.go
+internal/core/result/time_equality_test.go
+internal/core/result/view.go
+internal/core/sqltext/corpus_property_test.go
+internal/core/sqltext/dialect_boundary_test.go
+internal/core/sqltext/postgres_dialect_live_test.go
+internal/core/sqltext/sqltext.go
+reports/core/day-v27/C1/RESULT.md
+reports/core/day-v27/C1/checks/c1-after-386.log
+reports/core/day-v27/C1/checks/c1-after-amd64.log
+reports/core/day-v27/C1/checks/c1-before-amd64.log
+reports/core/day-v27/C1/checks/c1-env.txt
+reports/core/day-v27/C1/checks/c1-package-amd64.log
+reports/core/day-v27/C1/checks/c1-vet-amd64.log
+reports/core/day-v27/C10/RESULT.md
+reports/core/day-v27/C10/checks/c10-builds.log
+reports/core/day-v27/C10/checks/c10-env.txt
+reports/core/day-v27/C10/checks/c10-full-tests-amd64.log
+reports/core/day-v27/C10/checks/c10-package-amd64.log
+reports/core/day-v27/C10/checks/c10-race-attempt.log
+reports/core/day-v27/C10/checks/c10-race-cgo-attempt.log
+reports/core/day-v27/C10/checks/c10-stress-386.log
+reports/core/day-v27/C10/checks/c10-stress-cpu-matrix.log
+reports/core/day-v27/C10/checks/c10-vet-amd64.log
+reports/core/day-v27/C2/RESULT.md
+reports/core/day-v27/C2/checks/c2-after-amd64.log
+reports/core/day-v27/C2/checks/c2-before-amd64.log
+reports/core/day-v27/C2/checks/c2-env.txt
+reports/core/day-v27/C2/checks/c2-package-386.log
+reports/core/day-v27/C2/checks/c2-package-amd64.log
+reports/core/day-v27/C2/checks/c2-regression-386.log
+reports/core/day-v27/C2/checks/c2-regression-amd64.log
+reports/core/day-v27/C2/checks/c2-stress-amd64.log
+reports/core/day-v27/C2/checks/c2-success-summary.txt
+reports/core/day-v27/C2/checks/c2-vet-amd64.log
+reports/core/day-v27/C3/RESULT.md
+reports/core/day-v27/C3/checks/c3-after-amd64.log
+reports/core/day-v27/C3/checks/c3-before-amd64.log
+reports/core/day-v27/C3/checks/c3-env.txt
+reports/core/day-v27/C3/checks/c3-loopback-amd64.log.b64
+reports/core/day-v27/C3/checks/c3-loopback-summary.txt
+reports/core/day-v27/C3/checks/c3-package-386.log
+reports/core/day-v27/C3/checks/c3-package-amd64.log
+reports/core/day-v27/C3/checks/c3-stress-amd64.log
+reports/core/day-v27/C3/checks/c3-vet-amd64.log
+reports/core/day-v27/C3/checks/c3-vet-live-amd64.log
+reports/core/day-v27/C4/RESULT.md
+reports/core/day-v27/C4/checks/c4-after-amd64.log
+reports/core/day-v27/C4/checks/c4-before-amd64.log
+reports/core/day-v27/C4/checks/c4-env.txt
+reports/core/day-v27/C4/checks/c4-package-386.log
+reports/core/day-v27/C4/checks/c4-package-amd64.log
+reports/core/day-v27/C4/checks/c4-stress-amd64.log
+reports/core/day-v27/C4/checks/c4-vet-amd64.log
+reports/core/day-v27/C5/RESULT.md
+reports/core/day-v27/C5/checks/c5-env.txt
+reports/core/day-v27/C5/checks/c5-package-386.log
+reports/core/day-v27/C5/checks/c5-package-amd64.log
+reports/core/day-v27/C5/checks/c5-stress-1cpu.log
+reports/core/day-v27/C5/checks/c5-stress-cpu-matrix.log
+reports/core/day-v27/C5/checks/c5-tests-386.log
+reports/core/day-v27/C5/checks/c5-tests-amd64.log
+reports/core/day-v27/C5/checks/c5-vet-amd64.log
+reports/core/day-v27/C6/RESULT.md
+reports/core/day-v27/C6/checks/c6-after-386.log
+reports/core/day-v27/C6/checks/c6-after-amd64.log
+reports/core/day-v27/C6/checks/c6-benchmark-after-386.log
+reports/core/day-v27/C6/checks/c6-benchmark-after-amd64.log
+reports/core/day-v27/C6/checks/c6-benchmark-before-amd64.log
+reports/core/day-v27/C6/checks/c6-env.txt
+reports/core/day-v27/C6/checks/c6-fixture-amd64.log
+reports/core/day-v27/C6/checks/c6-package-amd64.log
+reports/core/day-v27/C6/checks/c6-stress-amd64.log
+reports/core/day-v27/C6/checks/c6-vet-amd64.log
+reports/core/day-v27/C7/RESULT.md
+reports/core/day-v27/C7/checks/c7-env.txt
+reports/core/day-v27/C7/checks/c7-fuzz-amd64.log
+reports/core/day-v27/C7/checks/c7-package-386.log
+reports/core/day-v27/C7/checks/c7-package-amd64.log
+reports/core/day-v27/C7/checks/c7-stress-amd64.log
+reports/core/day-v27/C7/checks/c7-tests-386.log
+reports/core/day-v27/C7/checks/c7-tests-amd64.log
+reports/core/day-v27/C7/checks/c7-vet-amd64.log
+reports/core/day-v27/C8/RESULT.md
+reports/core/day-v27/C8/checks/c8-duplicate.csv.b64
+reports/core/day-v27/C8/checks/c8-empty-bom.csv.b64
+reports/core/day-v27/C8/checks/c8-empty-columns.csv.b64
+reports/core/day-v27/C8/checks/c8-empty-header.csv.b64
+reports/core/day-v27/C8/checks/c8-env.txt
+reports/core/day-v27/C8/checks/c8-formula.csv.b64
+reports/core/day-v27/C8/checks/c8-package-386.log
+reports/core/day-v27/C8/checks/c8-package-amd64.log
+reports/core/day-v27/C8/checks/c8-stress-amd64.log
+reports/core/day-v27/C8/checks/c8-tests-386.log
+reports/core/day-v27/C8/checks/c8-tests-amd64.log
+reports/core/day-v27/C8/checks/c8-truncated.csv.b64
+reports/core/day-v27/C8/checks/c8-unicode.csv.b64
+reports/core/day-v27/C8/checks/c8-vet-amd64.log
+reports/core/day-v27/C9/RESULT.md
+reports/core/day-v27/C9/checks/c9-env.txt
+reports/core/day-v27/C9/checks/c9-loopback-amd64.log.b64
+reports/core/day-v27/C9/checks/c9-loopback-summary.txt
+reports/core/day-v27/C9/checks/c9-loopback.csv.b64
+reports/core/day-v27/C9/checks/c9-package-386.log
+reports/core/day-v27/C9/checks/c9-package-amd64.log
+reports/core/day-v27/C9/checks/c9-vet-live-amd64.log
+tasks/day-v27/README.md
+tasks/day-v27/core.md
+tasks/day-v27/ownership.json
+tasks/day-v27/prompt-core.txt
+tasks/night-v14/check-follow-up.ps1
+=== status before FINAL ===
+?? reports/core/day-v27/checks/
