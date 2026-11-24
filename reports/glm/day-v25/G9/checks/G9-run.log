@@ -7,3 +7,5 @@ $ go test ./cmd/opstool/ -run 'TestNV25G9EnvAssetSaveRecover' -v -timeout 180s
 PASS
 ok  	opstool/cmd/opstool	0.037s
 exit=0
+
+（日志校验行。）
