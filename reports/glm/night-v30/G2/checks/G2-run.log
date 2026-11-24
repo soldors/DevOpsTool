@@ -1,0 +1,5 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G2SaveAsSessionPathOwnership' -v -timeout 120s
+testing: warning: no tests to run
+PASS
+ok  	opstool/cmd/opstool	0.042s [no tests to run]
+exit=0
