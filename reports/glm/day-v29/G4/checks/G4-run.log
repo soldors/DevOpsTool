@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV29G4ProtectedCancelRetry' -v -timeout 120s
+=== RUN   TestNV29G4ProtectedCancelRetry
+    ui_v29_modules_followup_windows_test.go:3385: G4 三终态审计 RefID 唯一；B 响应保持 reqID=3
+--- PASS: TestNV29G4ProtectedCancelRetry (30.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
