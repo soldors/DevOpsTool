@@ -1,0 +1,5 @@
+=== RUN   TestD22ScintillaPaneLifecycle
+    ui_v22_shell_scintilla_lifecycle_test.go:94: Scintilla lifecycle: 3 real distinct HWNDs, middle-close isolated, neighbours live+text; gdi base=0 after=0 delta=0
+--- PASS: TestD22ScintillaPaneLifecycle (0.04s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

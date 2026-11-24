@@ -292,6 +292,9 @@ func (p *Pane) SetFirstVisibleLine(line int) { p.send(sciSetFirstVisibleLine, ui
 // Destroy 销毁面板（释放编辑资源）。
 func (p *Pane) Destroy() { wapi.DestroyWindow(p.hwnd) }
 
+// Hwnd returns the underlying Scintilla child window handle (real HWND), for lifecycle tests/tools.
+func (p *Pane) Hwnd() uintptr { return p.hwnd }
+
 func indexByte(buf []byte, b byte) int {
 	for i, c := range buf {
 		if c == b {
