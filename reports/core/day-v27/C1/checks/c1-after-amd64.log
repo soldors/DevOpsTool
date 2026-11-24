@@ -1,0 +1,8 @@
+=== RUN   TestC1ShortRowsSortFilterPageAndExport
+--- PASS: TestC1ShortRowsSortFilterPageAndExport (0.00s)
+=== RUN   TestC1MissingCellsBehaveAsNull
+--- PASS: TestC1MissingCellsBehaveAsNull (0.00s)
+=== RUN   TestC1AmountSortTreatsMissingAsNull
+--- PASS: TestC1AmountSortTreatsMissingAsNull (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.015s

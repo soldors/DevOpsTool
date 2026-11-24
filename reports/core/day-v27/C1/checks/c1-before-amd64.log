@@ -1,0 +1,83 @@
+=== RUN   TestC1ExactNumericCompare
+=== RUN   TestC1ExactNumericCompare/bigint_above_2^53
+=== RUN   TestC1ExactNumericCompare/bigint_reverse
+=== RUN   TestC1ExactNumericCompare/high_precision_decimal
+=== RUN   TestC1ExactNumericCompare/decimal_reverse
+=== RUN   TestC1ExactNumericCompare/scientific_notation
+=== RUN   TestC1ExactNumericCompare/negative_scientific
+=== RUN   TestC1ExactNumericCompare/same_integer_representation
+=== RUN   TestC1ExactNumericCompare/same_decimal_representation
+=== RUN   TestC1ExactNumericCompare/ordinary_numeric_order
+=== RUN   TestC1ExactNumericCompare/invalid_numeric_falls_back_to_text
+--- PASS: TestC1ExactNumericCompare (0.00s)
+    --- PASS: TestC1ExactNumericCompare/bigint_above_2^53 (0.00s)
+    --- PASS: TestC1ExactNumericCompare/bigint_reverse (0.00s)
+    --- PASS: TestC1ExactNumericCompare/high_precision_decimal (0.00s)
+    --- PASS: TestC1ExactNumericCompare/decimal_reverse (0.00s)
+    --- PASS: TestC1ExactNumericCompare/scientific_notation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/negative_scientific (0.00s)
+    --- PASS: TestC1ExactNumericCompare/same_integer_representation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/same_decimal_representation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/ordinary_numeric_order (0.00s)
+    --- PASS: TestC1ExactNumericCompare/invalid_numeric_falls_back_to_text (0.00s)
+=== RUN   TestC1ExactNumericFilter
+=== RUN   TestC1ExactNumericFilter/bigint_greater
+=== RUN   TestC1ExactNumericFilter/bigint_not_less
+=== RUN   TestC1ExactNumericFilter/bigint_equal
+=== RUN   TestC1ExactNumericFilter/bigint_not_equal
+=== RUN   TestC1ExactNumericFilter/decimal_greater
+=== RUN   TestC1ExactNumericFilter/decimal_range_upper
+=== RUN   TestC1ExactNumericFilter/decimal_equal_representation
+=== RUN   TestC1ExactNumericFilter/scientific_range
+=== RUN   TestC1ExactNumericFilter/negative_range
+--- PASS: TestC1ExactNumericFilter (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_greater (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_not_less (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_equal (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_not_equal (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_greater (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_range_upper (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_equal_representation (0.00s)
+    --- PASS: TestC1ExactNumericFilter/scientific_range (0.00s)
+    --- PASS: TestC1ExactNumericFilter/negative_range (0.00s)
+=== RUN   TestC1ExactNumericSortAndSnapshot
+=== RUN   TestC1ExactNumericSortAndSnapshot/bigint
+=== RUN   TestC1ExactNumericSortAndSnapshot/decimal_stable_equal_representations
+--- PASS: TestC1ExactNumericSortAndSnapshot (0.00s)
+    --- PASS: TestC1ExactNumericSortAndSnapshot/bigint (0.00s)
+    --- PASS: TestC1ExactNumericSortAndSnapshot/decimal_stable_equal_representations (0.00s)
+=== RUN   TestC1ExactNumericViewFilter
+=== RUN   TestC1ExactNumericViewFilter/bigint
+=== RUN   TestC1ExactNumericViewFilter/decimal
+--- PASS: TestC1ExactNumericViewFilter (0.00s)
+    --- PASS: TestC1ExactNumericViewFilter/bigint (0.00s)
+    --- PASS: TestC1ExactNumericViewFilter/decimal (0.00s)
+=== RUN   TestC1ShortRowsSortFilterPageAndExport
+--- FAIL: TestC1ShortRowsSortFilterPageAndExport (0.00s)
+panic: runtime error: index out of range [0] with length 0 [recovered, repanicked]
+
+goroutine 45 [running]:
+testing.tRunner.func1.2({0x7ff6805cc5c0, 0x30f9e6c26078})
+	C:/Program Files/Go/src/testing/testing.go:1974 +0x239
+testing.tRunner.func1()
+	C:/Program Files/Go/src/testing/testing.go:1977 +0x349
+panic({0x7ff6805cc5c0?, 0x30f9e6c26078?})
+	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
+opstool/internal/core/result.(*View).Sort.func2(0x7ff6804cd9d7?, 0x6?)
+	D:/Codes/DevOpsTool/.cache/day-v27/core/internal/core/result/view.go:111 +0x1c7
+sort.insertionSort_func({0x30f9e6b29b90?, 0x30f9e6c10380?}, 0x0, 0x6)
+	C:/Program Files/Go/src/sort/zsortfunc.go:12 +0xa6
+sort.stable_func({0x30f9e6b29b90?, 0x30f9e6c10380?}, 0x6)
+	C:/Program Files/Go/src/sort/zsortfunc.go:343 +0x75
+sort.SliceStable({0x7ff6805a4420?, 0x30f9e6c201e0?}, 0x30f9e6b29b90)
+	C:/Program Files/Go/src/sort/slice.go:44 +0xb1
+opstool/internal/core/result.(*View).Sort(0x30f9e6b29d58, {0x30f9e6b29cb0?, 0x12?, 0x2})
+	D:/Codes/DevOpsTool/.cache/day-v27/core/internal/core/result/view.go:108 +0x133
+opstool/internal/core/result.TestC1ShortRowsSortFilterPageAndExport(0x30f9e6c1d600)
+	D:/Codes/DevOpsTool/.cache/day-v27/core/internal/core/result/short_row_test.go:19 +0xeb
+testing.tRunner(0x30f9e6c1d600, 0x7ff6805f0278)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+FAIL	opstool/internal/core/result	0.024s
+FAIL

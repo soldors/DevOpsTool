@@ -8,6 +8,7 @@
 //     数值列按精确十进制比较；可解析值排在不可解析值前，后者按文本比较；
 //     时间列按实际时刻比较；可解析值排在不可解析文本前；
 //     文本按 UTF-8 字节序（中文稳定），筛选默认大小写不敏感。
+//   - 行缺少某列时按 NULL 参与比较和筛选，不修改快照；导出的缺字段仍为空。
 //   - 排序稳定：同值行保持快照原始顺序。
 //   - 快照本体只读，视图只维护顺序与子集。
 package result
@@ -108,7 +109,7 @@ func (v *View) Sort(keys []SortKey) error {
 	sort.SliceStable(v.order, func(x, y int) bool {
 		a, b := v.snap.Rows[v.order[x]], v.snap.Rows[v.order[y]]
 		for _, k := range keys {
-			c := CompareCells(a[k.Column], b[k.Column], typeName(k.Column))
+			c := CompareCells(cellAt(a, k.Column), cellAt(b, k.Column), typeName(k.Column))
 			if c == 0 {
 				continue
 			}
@@ -139,7 +140,7 @@ func (v *View) Filter(filters []Filter) error {
 	for _, rowIdx := range v.order {
 		ok := true
 		for _, f := range filters {
-			if !MatchCell(v.snap.Rows[rowIdx][f.Column], typeName(f.Column), f) {
+			if !MatchCell(cellAt(v.snap.Rows[rowIdx], f.Column), typeName(f.Column), f) {
 				ok = false
 				break
 			}
@@ -192,6 +193,13 @@ func (v *View) RowIndexOf(id string) (int, bool) {
 		}
 	}
 	return -1, false
+}
+
+func cellAt(row core.Row, column int) core.Cell {
+	if column < 0 || column >= len(row) {
+		return core.Cell{}
+	}
+	return row[column]
 }
 
 // CompareCells 冻结比较规则：
