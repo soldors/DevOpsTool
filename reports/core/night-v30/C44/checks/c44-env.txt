@@ -1,0 +1,5 @@
+authorized_local_postgres=16.3 only
+other_local_major_versions=none
+go version go1.26.1 windows/amd64
+amd64
+windows
