@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV22G8CancelLateResponseIsolation|TestNV30G3S
 PASS
 ok  	opstool/cmd/opstool	0.614s
 exit=0
+
+（日志校验行。）

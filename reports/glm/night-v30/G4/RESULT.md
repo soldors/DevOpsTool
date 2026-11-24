@@ -11,3 +11,5 @@ Evidence: LOOPBACK|checks/G4-run.log
 ## 命令与退出码
 
 `go test ./cmd/opstool/ -run 'TestNV22G8CancelLateResponseIsolation|TestNV30G3SlowAPICancelOnClose' -v` → exit 0。
+
+（检查点前移。）
