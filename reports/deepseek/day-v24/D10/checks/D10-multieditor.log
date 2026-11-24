@@ -1,0 +1,5 @@
+=== RUN   TestD24ThreeEditorsReorderThemeRegression
+    ui_v24_shell_multieditor_windows_test.go:84: 3-editor reorder/theme/close/rebuild: HWND ok, middle-close isolated, text+selection independent; gdi base=0 after=0
+--- PASS: TestD24ThreeEditorsReorderThemeRegression (0.06s)
+PASS
+ok  	opstool/cmd/opstool	0.085s
