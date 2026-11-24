@@ -1,0 +1,22 @@
+你是 OpsTool 的 DeepSeek。进入 D:\Codes\DevOpsTool\.cache\day-v22\deepseek-ui，在 day-v22-deepseek 从 day-v22-follow-up-base 开工。核对 HEAD、分支与工作树，阅读 D:\Codes\DevOpsTool\AGENT.md、D:\Codes\DevOpsTool\tasks\day-v22\README.md、deepseek.md、ownership.json 和 D:\Codes\DevOpsTool\tasks\day-v21\deepseek-review.md。GLM 和 Core 的现行队列同时进行，本线独立交付。
+
+D1（主）原生 UIA 外部接收器
+D2（主）修复 UIA 虚拟子树参考夹具
+D3（主）定位 OpsTool 事件断点并最小修复
+D4（主）真实 Scintilla 多编辑器 HWND 生命周期
+D5（主）SQL 保存模态结束后的焦点恢复
+D6（候补）中文输入和查找状态
+D7（候补）仅采集本应用窗口的 DPI 样本
+D8（候补）Win7/Win10 候选独立目标机取证
+D9（候补）异 DPI/RDP 与读屏复核
+D10（候补）GDI 缩放重排与重绘性能
+
+首做 D1 与 D2。把上一轮的 PowerShell STA 路径作为对照，交付原生 C++ MTA 事件接收器，订阅后握手再触发。修正参考夹具实际属性与子树状态、ChildAdded 来源和 RuntimeID 参数，先证明独立对照中真实收到回调，再定位 OpsTool 的发布或投递。服务端 HRESULT、初态查询、客户端新值和实际回调计数分别记。关闭退出失败、零回调和目标架构缺测按实际记录。对照受阻仍继续 D4/D5 的隔离测试和候补。优先修复可重复的产品缺陷。
+
+遵守机器所有权，共有路由及 Core 的 result/export/sqltext 保留给 Codex 和 Core。独立使用合成数据与测试进程。前台得到明确独占授权且能核对测试 PID/HWND/owner 时才操作，截图只保留本应用窗口。Win7 独立目标机、模拟 DPI 和当前机冒烟分别登记。实验 UIA 默认关闭。参考 D:\Codes\DevTools\db_ops_studio_ui 中与本线相关的实现，记录实际采纳点。
+
+每项独立提交 reports/deepseek/day-v22/<ID>/RESULT.md 和本次新增证据。写一行 Status: PASS、Status: PARTIAL 或 Status: BLOCKED，和一行或多行 Evidence: 层级|checks/<实际文件>。写清架构、命令、退出码、前后观察与待测条件。首项过机检后继续其余可执行项。下面命令中的 D1 替换成当前任务号。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v22 -Agent DeepSeek -Task D1
+
+完成主任务及可执行候补后，独立提交 reports/deepseek/day-v22/FINAL.md。列各任务检查点 SHA、实测证据、产品修复、待实机与 Codex 联调，运行定向测试及现有全量门禁并记录实际结果。代码和候选留本地。
