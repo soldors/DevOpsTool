@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G8CancelLateResponseIsolation|TestNV30G3SlowAPICancelOnClose' -v -timeout 120s
+=== RUN   TestNV30G3SlowAPICancelOnClose
+    ui_night30_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）
+--- PASS: TestNV30G3SlowAPICancelOnClose (0.56s)
+PASS
+ok  	opstool/cmd/opstool	0.614s
+exit=0
