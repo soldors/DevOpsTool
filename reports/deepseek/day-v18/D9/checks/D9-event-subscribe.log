@@ -1,0 +1,4 @@
+PID=60024 HWND=1511100 root=OpsTool 工作台
+prop-sub-err: 找不到“AddAutomationPropertyChangedEventHandler”的参数计数为“3”的重载。
+EVENT_COUNTS focus=0 property=0 structure=0
+EVENTS_FIRED=False
