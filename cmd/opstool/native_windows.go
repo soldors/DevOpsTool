@@ -643,7 +643,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return d.popupProc(hwnd, message, wParam, lParam)
 	}
 	if d != nil && message == wmGetMinMaxInfo && (d.hwnd == 0 || d.hwnd == hwnd) {
-		d.setWindowLimits(hwnd, lParam)
+		d.setWindowLimits(hwnd, messagePointer[minMaxInfo](lParam))
 		return 0
 	}
 	if d == nil || d.hwnd != hwnd || !d.ready {
@@ -687,7 +687,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.onDpiChanged(lParam)
 		return 0
 	case wapi.WM_GETMINMAXINFO:
-		d.setWindowLimits(hwnd, lParam)
+		d.setWindowLimits(hwnd, messagePointer[minMaxInfo](lParam))
 		return 0
 	case wapi.WM_LBUTTONDOWN:
 		d.onMouseDown(lParam)

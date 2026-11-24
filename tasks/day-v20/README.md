@@ -8,6 +8,8 @@ day-v19 已审回归合入 `901fbe6`，双架构全量测试通过。DeepSeek �
 | GLM / ZCode | `day-v20-glm` | [G1–G10](glm.md) | [复制 GLM](prompt-glm.txt) |
 | Core / 数据服务 | `day-v20-core` | [C1–C10](core.md) | [复制 Core](prompt-core.txt) |
 
+[Core day-v20 联审与复验](core-review.md)
+
 DeepSeek 从 UIA 通知的架构调用问题开始，引用回收、结构事件及实际投递各独立验收。GLM 重点完成 SFTP 原生覆盖两条路径和进程关窗。Core 接手 D9 已复现的排序精度缺陷，并开发结果视图、SQL 字节定位和 CSV 服务。以用户实际入口和现有隔离证据为准。 [UIA Win32 参考夹具](../long-run-v11/uia-hwnd-reference/README.md) · [用户 HTML 原型](../long-run-v4/reference/deepseek_html_20261121_a12ad3.html) · [界面规范](../../docs/ui-design-spec.md)
 
 ## 所有权和执行

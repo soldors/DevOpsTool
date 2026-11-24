@@ -5,8 +5,8 @@
 //   - 每行有稳定行标识 RowID，排序/筛选/分页不改变标识。
 //   - 比较规则（冻结）：
 //     NULL 恒为最小（升序最前、降序最后）；
-//     数值列按 float64 比较，解析失败回退文本比较；
-//     时间列尝试常见格式后比较，失败回退文本；
+//     数值列按精确十进制比较；可解析值排在不可解析值前，后者按文本比较；
+//     时间列按实际时刻比较；可解析值排在不可解析文本前；
 //     文本按 UTF-8 字节序（中文稳定），筛选默认大小写不敏感。
 //   - 排序稳定：同值行保持快照原始顺序。
 //   - 快照本体只读，视图只维护顺序与子集。
@@ -14,6 +14,7 @@ package result
 
 import (
 	"fmt"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -160,9 +161,9 @@ func (v *View) Page(offset, limit int) []PageRow {
 	if limit <= 0 || offset >= len(v.order) {
 		return nil
 	}
-	end := offset + limit
-	if end > len(v.order) {
-		end = len(v.order)
+	end := len(v.order)
+	if limit < len(v.order)-offset {
+		end = offset + limit
 	}
 	out := make([]PageRow, 0, end-offset)
 	for _, rowIdx := range v.order[offset:end] {
@@ -194,8 +195,9 @@ func (v *View) RowIndexOf(id string) (int, bool) {
 }
 
 // CompareCells 冻结比较规则：
-// NULL < 一切；数值列解析为 float64；时间列解析常见格式；
-// 失败回退 UTF-8 字节序文本比较。返回 -1/0/1。
+// NULL < 一切；数值列按精确十进制比较；时间列按实际时刻比较。
+// 可解析值小于不可解析值，不可解析值按 UTF-8 字节序比较。
+// 返回 -1/0/1。
 func CompareCells(a, b core.Cell, typeName string) int {
 	aNull, bNull := a.Value == nil, b.Value == nil
 	switch {
@@ -207,38 +209,17 @@ func CompareCells(a, b core.Cell, typeName string) int {
 		return 1
 	}
 	if isNumericType(typeName) {
-		af, aok := parseNumeric(a.Text)
-		bf, bok := parseNumeric(b.Text)
-		if aok && bok {
-			switch {
-			case af < bf:
-				return -1
-			case af > bf:
-				return 1
-			default:
-				return 0
-			}
-		}
+		return compareNumericTextTotal(a.Text, b.Text)
 	}
 	if isTimeType(typeName) {
-		at, aok := parseTime(a.Text)
-		bt, bok := parseTime(b.Text)
-		if aok && bok {
-			switch {
-			case at.Before(bt):
-				return -1
-			case at.After(bt):
-				return 1
-			default:
-				return 0
-			}
-		}
+		return compareTimeText(a.Text, b.Text)
 	}
 	return strings.Compare(a.Text, b.Text)
 }
 
 // MatchCell 冻结筛选规则：NULL 只响应 IsNull/IsNotNull；
-// 文本类匹配默认大小写不敏感；数值比较两侧均可解析才参与。
+// 文本类匹配默认大小写不敏感；数值与时间的关系比较沿用排序总序，
+// 不可解析数值的等值匹配保留大小写不敏感。
 func MatchCell(c core.Cell, typeName string, f Filter) bool {
 	switch f.Op {
 	case OpIsNull:
@@ -252,13 +233,11 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 	switch f.Op {
 	case OpEq, OpNe:
 		if isNumericType(typeName) {
-			af, aok := parseNumeric(c.Text)
-			bf, bok := parseNumeric(f.Value)
-			if aok && bok {
+			if cmp, ok := compareNumericText(c.Text, f.Value); ok {
 				if f.Op == OpEq {
-					return af == bf
+					return cmp == 0
 				}
-				return af != bf
+				return cmp != 0
 			}
 		}
 		eq := strings.EqualFold(c.Text, f.Value)
@@ -271,39 +250,15 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 	case OpPrefix:
 		return strings.HasPrefix(strings.ToLower(c.Text), strings.ToLower(f.Value))
 	case OpGt, OpGe, OpLt, OpLe:
-		if isNumericType(typeName) {
-			af, aok := parseNumeric(c.Text)
-			bf, bok := parseNumeric(f.Value)
-			if aok && bok {
-				switch f.Op {
-				case OpGt:
-					return af > bf
-				case OpGe:
-					return af >= bf
-				case OpLt:
-					return af < bf
-				case OpLe:
-					return af <= bf
-				}
-			}
+		var cmp int
+		switch {
+		case isNumericType(typeName):
+			cmp = compareNumericTextTotal(c.Text, f.Value)
+		case isTimeType(typeName):
+			cmp = compareTimeText(c.Text, f.Value)
+		default:
+			cmp = strings.Compare(c.Text, f.Value)
 		}
-		if isTimeType(typeName) {
-			at, aok := parseTime(c.Text)
-			bt, bok := parseTime(f.Value)
-			if aok && bok {
-				switch f.Op {
-				case OpGt:
-					return at.After(bt)
-				case OpGe:
-					return !at.Before(bt)
-				case OpLt:
-					return at.Before(bt)
-				case OpLe:
-					return !at.After(bt)
-				}
-			}
-		}
-		cmp := strings.Compare(c.Text, f.Value)
 		switch f.Op {
 		case OpGt:
 			return cmp > 0
@@ -335,9 +290,266 @@ func isTimeType(typeName string) bool {
 		typeName == "interval"
 }
 
-func parseNumeric(text string) (float64, bool) {
-	f, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
-	return f, err == nil
+func compareTimeText(a, b string) int {
+	at, aok := parseTime(a)
+	bt, bok := parseTime(b)
+	switch {
+	case aok && bok:
+		return at.Compare(bt)
+	case aok:
+		return -1
+	case bok:
+		return 1
+	default:
+		return strings.Compare(a, b)
+	}
+}
+
+func compareNumericText(a, b string) (int, bool) {
+	av, aok := parseDecimal(a)
+	if !aok {
+		return 0, false
+	}
+	bv, bok := parseDecimal(b)
+	if !bok {
+		return 0, false
+	}
+	return av.compare(bv), true
+}
+
+func compareNumericTextTotal(a, b string) int {
+	if cmp, ok := compareNumericText(a, b); ok {
+		return cmp
+	}
+	aNumeric, bNumeric := isNumericText(a), isNumericText(b)
+	switch {
+	case aNumeric && !bNumeric:
+		return -1
+	case !aNumeric && bNumeric:
+		return 1
+	default:
+		return strings.Compare(a, b)
+	}
+}
+
+func isNumericText(text string) bool {
+	_, ok := parseDecimal(text)
+	return ok
+}
+
+type decimalValue struct {
+	negative bool
+	zero     bool
+	whole    string
+	frac     string
+	order    int64
+	orderBig *big.Int
+}
+
+func parseDecimal(text string) (decimalValue, bool) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return decimalValue{}, false
+	}
+	negative := false
+	if text[0] == '+' || text[0] == '-' {
+		negative = text[0] == '-'
+		text = text[1:]
+		if text == "" {
+			return decimalValue{}, false
+		}
+	}
+	mantissa := text
+	var exponent int64
+	var exponentBig *big.Int
+	if index := strings.IndexAny(text, "eE"); index >= 0 {
+		mantissa = text[:index]
+		exponentText := text[index+1:]
+		parsed, err := strconv.ParseInt(exponentText, 10, 64)
+		if err == nil {
+			exponent = parsed
+		} else {
+			if !isDecimalExponent(exponentText) {
+				return decimalValue{}, false
+			}
+			exponentBig, _ = new(big.Int).SetString(exponentText, 10)
+		}
+	}
+	if strings.Count(mantissa, ".") > 1 {
+		return decimalValue{}, false
+	}
+	whole, frac := mantissa, ""
+	if index := strings.IndexByte(mantissa, '.'); index >= 0 {
+		whole, frac = mantissa[:index], mantissa[index+1:]
+	}
+	if whole == "" && frac == "" {
+		return decimalValue{}, false
+	}
+	for i := 0; i < len(mantissa); i++ {
+		if c := mantissa[i]; c != '.' && (c < '0' || c > '9') {
+			return decimalValue{}, false
+		}
+	}
+
+	originalFracLen := len(frac)
+	whole = strings.TrimLeft(whole, "0")
+	if whole == "" {
+		frac = strings.TrimLeft(frac, "0")
+	}
+	if whole == "" && frac == "" {
+		return decimalValue{zero: true}, true
+	}
+
+	trimmedFrac := strings.TrimRight(frac, "0")
+	removed := len(frac) - len(trimmedFrac)
+	frac = trimmedFrac
+	if whole != "" && frac == "" {
+		trimmedWhole := strings.TrimRight(whole, "0")
+		removed += len(whole) - len(trimmedWhole)
+		whole = trimmedWhole
+	}
+	value := decimalValue{
+		negative: negative,
+		whole:    whole,
+		frac:     frac,
+	}
+	digits := int64(len(whole) + len(frac))
+	fraction := int64(originalFracLen)
+	trimmed := int64(removed)
+	if exponentBig != nil {
+		value.orderBig = decimalOrder(exponent, exponentBig, digits, fraction, trimmed)
+		return value, true
+	}
+	order, ok := addInt64(exponent, digits)
+	if ok {
+		order, ok = subInt64(order, fraction)
+	}
+	if ok {
+		order, ok = addInt64(order, trimmed)
+	}
+	if ok {
+		value.order = order
+	} else {
+		value.orderBig = decimalOrder(exponent, nil, digits, fraction, trimmed)
+	}
+	return value, true
+}
+
+func isDecimalExponent(text string) bool {
+	if text == "" {
+		return false
+	}
+	index := 0
+	if text[0] == '+' || text[0] == '-' {
+		index++
+	}
+	start := index
+	for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+		index++
+	}
+	return index > start && index == len(text)
+}
+
+func decimalOrder(exponent int64, exponentBig *big.Int, digits, fraction, trimmed int64) *big.Int {
+	order := new(big.Int)
+	if exponentBig != nil {
+		order.Set(exponentBig)
+	} else {
+		order.SetInt64(exponent)
+	}
+	order.Add(order, big.NewInt(digits))
+	order.Sub(order, big.NewInt(fraction))
+	order.Add(order, big.NewInt(trimmed))
+	return order
+}
+
+func addInt64(a, b int64) (int64, bool) {
+	const maxInt64 = int64(1<<63 - 1)
+	const minInt64 = -maxInt64 - 1
+	if b > 0 && a > maxInt64-b || b < 0 && a < minInt64-b {
+		return 0, false
+	}
+	return a + b, true
+}
+
+func subInt64(a, b int64) (int64, bool) {
+	const maxInt64 = int64(1<<63 - 1)
+	const minInt64 = -maxInt64 - 1
+	if b > 0 && a < minInt64+b || b < 0 && a > maxInt64+b {
+		return 0, false
+	}
+	return a - b, true
+}
+
+func compareDecimalOrder(a, b decimalValue) int {
+	switch {
+	case a.orderBig != nil && b.orderBig != nil:
+		return a.orderBig.Cmp(b.orderBig)
+	case a.orderBig != nil:
+		return -big.NewInt(b.order).Cmp(a.orderBig)
+	case b.orderBig != nil:
+		return big.NewInt(a.order).Cmp(b.orderBig)
+	case a.order < b.order:
+		return -1
+	case a.order > b.order:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func (a decimalValue) compare(b decimalValue) int {
+	if a.zero || b.zero {
+		switch {
+		case a.zero && b.zero:
+			return 0
+		case a.zero:
+			if b.negative {
+				return 1
+			}
+			return -1
+		default:
+			if a.negative {
+				return -1
+			}
+			return 1
+		}
+	}
+	if a.negative != b.negative {
+		if a.negative {
+			return -1
+		}
+		return 1
+	}
+	cmp := compareDecimalOrder(a, b)
+	if cmp == 0 {
+		length := max(len(a.whole)+len(a.frac), len(b.whole)+len(b.frac))
+		for i := 0; i < length; i++ {
+			left, right := a.digit(i), b.digit(i)
+			if left < right {
+				cmp = -1
+				break
+			}
+			if left > right {
+				cmp = 1
+				break
+			}
+		}
+	}
+	if a.negative {
+		return -cmp
+	}
+	return cmp
+}
+
+func (a decimalValue) digit(index int) byte {
+	if index >= len(a.whole)+len(a.frac) {
+		return '0'
+	}
+	if index < len(a.whole) {
+		return a.whole[index]
+	}
+	return a.frac[index-len(a.whole)]
 }
 
 var timeFormats = []string{

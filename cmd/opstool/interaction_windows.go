@@ -205,8 +205,8 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		d.sqlFindOpen()
 		return true
 	}
-	// 全局运行快捷键：主窗获得焦点（点过空白/非编辑器区域）时 F5 / Ctrl+Enter 运行。
-	if wParam == vkF5Key || (wParam == vkReturn && ctrlDown()) {
+	// 在 SQL 工作台内，主窗和编辑器均可通过 F5 / Ctrl+Enter 运行。
+	if d.app.module == moduleSQL && (wParam == vkF5Key || (wParam == vkReturn && ctrlDown())) {
 		d.runCurrent()
 		return true
 	}

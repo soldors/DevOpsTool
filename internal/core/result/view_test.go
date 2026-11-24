@@ -119,6 +119,43 @@ func TestTimeSort(t *testing.T) {
 	}
 }
 
+func TestMixedTimeOrderingAndRangeFilter(t *testing.T) {
+	const earlier = "2024-01-01T00:30:00+01:00"
+	const later = "2024-01-01T00:00:00Z"
+	const malformed = "2024-01-01T00:15:00Z-invalid"
+	const malformedLater = "invalid"
+	const typeName = "timestamptz"
+	asCell := func(text string) core.Cell { return core.Cell{Value: text, Text: text} }
+
+	ordered := []string{earlier, later, malformed, malformedLater}
+	for i, a := range ordered {
+		for _, b := range ordered[i+1:] {
+			if CompareCells(asCell(a), asCell(b), typeName) >= 0 || CompareCells(asCell(b), asCell(a), typeName) <= 0 {
+				t.Errorf("time order expected %q before %q", a, b)
+			}
+			if !MatchCell(asCell(a), typeName, Filter{Op: OpLt, Value: b}) ||
+				!MatchCell(asCell(b), typeName, Filter{Op: OpGt, Value: a}) {
+				t.Errorf("time range filter disagrees with expected sort order for %q and %q", a, b)
+			}
+		}
+	}
+	const sameInstant = "2023-12-31T23:30:00Z"
+	view := New(buildSnapshot([][]string{{malformed}, {later}, {earlier}, {sameInstant}, {"␀"}}, col("ts", typeName)))
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"", earlier, sameInstant, later, malformed}
+	rows := view.Page(0, len(want))
+	if len(rows) != len(want) {
+		t.Fatalf("sorted time rows = %d, want %d", len(rows), len(want))
+	}
+	for i, row := range rows {
+		if row.Cells[0].Text != want[i] {
+			t.Errorf("time row %d = %q, want %q", i, row.Cells[0].Text, want[i])
+		}
+	}
+}
+
 func TestNumericFallbackToText(t *testing.T) {
 	snap := buildSnapshot([][]string{
 		{"abc"}, {"12"}, {"AB"}, {"3"},
@@ -128,7 +165,7 @@ func TestNumericFallbackToText(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := v.Page(0, 10)
-	// 双方可解析的行内按数值比较（3 < 12）；跨组按文本回退（"12" < "AB" < "abc"）。
+	// 可解析数值在不可解析文本之前，组内分别按数值和文本排序。
 	want := []string{"3", "12", "AB", "abc"}
 	for i, w := range want {
 		if rows[i].Cells[0].Text != w {

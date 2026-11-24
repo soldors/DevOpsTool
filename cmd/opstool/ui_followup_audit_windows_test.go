@@ -107,6 +107,9 @@ func TestFollowupAuditDistinctSameNameRecords(t *testing.T) {
 
 func TestFollowupAuditCompactKeyboardOpenAndClose(t *testing.T) {
 	d := followupWindow()
+	if d.onKeyDown(vkF5Key) {
+		t.Fatal("audit must not dispatch SQL run shortcuts")
+	}
 	d.app.theme = newTheme(true)
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	defer d.painter.release()

@@ -300,8 +300,7 @@ func monitorInfo(hwnd uintptr) wapi.MONITORINFO {
 	return info
 }
 
-func (d *nativeWindow) setWindowLimits(hwnd, lParam uintptr) {
-	limits := messagePointer[minMaxInfo](lParam)
+func (d *nativeWindow) setWindowLimits(hwnd uintptr, limits *minMaxInfo) {
 	if limits == nil {
 		return
 	}

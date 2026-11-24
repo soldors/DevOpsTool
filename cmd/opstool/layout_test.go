@@ -3,12 +3,20 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
 )
+
+func parseFloat(s string) float64 {
+	var f float64
+	fmt.Sscanf(strings.ReplaceAll(s, ",", ""), "%f", &f)
+	return f
+}
 
 func TestVisibleRowsFilterSort(t *testing.T) {
 	res := &resultSnapshot{columns: orderColumns(), rows: orderRows()}

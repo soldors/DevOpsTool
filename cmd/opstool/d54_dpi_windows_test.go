@@ -11,7 +11,6 @@ package main
 
 import (
 	"testing"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -22,7 +21,7 @@ func TestD54WindowLimitsClampToWorkArea(t *testing.T) {
 	gDPI = 144
 	defer func() { gDPI = old }()
 	var limits minMaxInfo
-	d.setWindowLimits(0, uintptr(unsafe.Pointer(&limits)))
+	d.setWindowLimits(0, &limits)
 	if limits.maxSize.X <= 0 || limits.maxSize.Y <= 0 {
 		t.Fatalf("maxSize not set: %+v", limits.maxSize)
 	}

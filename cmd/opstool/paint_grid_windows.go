@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"opstool/internal/core"
 	coreview "opstool/internal/core/result"
 
 	"github.com/twgh/xcgui/wapi"
@@ -138,19 +139,13 @@ func visibleRowOrder(res *resultSnapshot, v viewState) []int {
 		}
 		sort.SliceStable(order, func(i, j int) bool {
 			left, right := order[i], order[j]
-			a, b := res.rows[left][col.key], res.rows[right][col.key]
 			var cmp int
 			if res.raw != nil {
 				cmp = coreview.CompareCells(res.raw.Rows[left][index], res.raw.Rows[right][index], res.raw.Columns[index].TypeName)
 			} else if col.typ == colNumber {
-				x, y := parseFloat(a), parseFloat(b)
-				if x < y {
-					cmp = -1
-				} else if x > y {
-					cmp = 1
-				}
+				cmp = coreview.CompareCells(displayNumericCell(res, left, col.key), displayNumericCell(res, right, col.key), "numeric")
 			} else {
-				cmp = strings.Compare(a, b)
+				cmp = strings.Compare(res.rows[left][col.key], res.rows[right][col.key])
 			}
 			if v.sortAsc {
 				return cmp < 0
@@ -162,10 +157,12 @@ func visibleRowOrder(res *resultSnapshot, v viewState) []int {
 	return order
 }
 
-func parseFloat(s string) float64 {
-	var f float64
-	fmt.Sscanf(strings.ReplaceAll(s, ",", ""), "%f", &f)
-	return f
+func displayNumericCell(res *resultSnapshot, index int, key string) core.Cell {
+	if res.isNull(index, key) {
+		return core.Cell{}
+	}
+	text := strings.ReplaceAll(res.rows[index][key], ",", "")
+	return core.Cell{Value: text, Text: text}
 }
 
 func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *resultSnapshot, order []int, offset int, headerH int32) {
