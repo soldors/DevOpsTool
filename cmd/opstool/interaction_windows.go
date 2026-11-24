@@ -226,7 +226,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 						return true
 					}
 				}
-			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export",
+			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
@@ -331,8 +331,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			return true
 		}
 		if d.app.inspector {
-			d.app.inspector = false
-			d.relayout()
+			d.closeInspector()
 			return true
 		}
 		if d.keyboardFocus {
@@ -683,8 +682,12 @@ func (d *nativeWindow) dispatch(a action) {
 	case "sql-find-close":
 		d.sqlFindClose()
 	case "inspector":
-		d.app.inspector = !d.app.inspector
-		d.relayout()
+		if d.app.inspector {
+			d.closeInspector()
+		} else {
+			d.app.inspector = true
+			d.relayout()
+		}
 	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search", "api-sidebar-search":
 		// 聚焦文本框
 	case "sort":
@@ -1181,6 +1184,15 @@ func (d *nativeWindow) removeQuerySession(index int) {
 }
 
 // ---------- 浏览与绑定 ----------
+
+func (d *nativeWindow) closeInspector() {
+	if s := d.app.currentSession(); d.app.module == moduleSQL && s != nil && s.object != "" && s.objectAsset != "" {
+		d.focusAfterPaint = act2("object", s.objectAsset, s.object)
+		d.keyboardFocus = true
+	}
+	d.app.inspector = false
+	d.relayout()
+}
 
 func (d *nativeWindow) browseAsset(id string) {
 	// 只改变浏览上下文，不改变执行目标。

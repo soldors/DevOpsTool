@@ -204,7 +204,11 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 		if br.Top >= r.Top && br.Bottom <= r.Bottom {
 			p.textLeft(dc, br, p.table, c.Muted, label)
 			if event != "" {
-				d.hits.addFocus(br, act(event, "", arg), label)
+				hit := act(event, "", arg)
+				if event == "catalog-item" && s.catalog.req.Kind == browse.KindRelations {
+					hit.a, hit.b = s.browse, label
+				}
+				d.hits.addFocus(br, hit, label)
 			}
 		}
 		y = br.Bottom

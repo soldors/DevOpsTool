@@ -5,6 +5,8 @@ import (
 	"strconv"
 
 	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/editor"
 )
 
 type findState struct {
@@ -14,9 +16,12 @@ type findState struct {
 	current      int
 	document     string
 	selection    [2]int
+	selectionTop int
 	hasSelection bool
+	pane         *editor.Pane
 	originalSel  [2]int
 	originalText string
+	originalTop  int
 }
 
 // findMatches returns non-overlapping literal matches in original UTF-8 offsets.
@@ -66,8 +71,10 @@ func (d *nativeWindow) sqlFindOpen() {
 		d.find.open = true
 		d.find.originalText = d.sqlFindText()
 		if pane := d.panes[d.sessionID()]; pane != nil {
-			start, end := pane.Selection()
-			d.find.originalSel = [2]int{start, end}
+			anchor, caret := pane.SelectionEndpoints()
+			d.find.pane = pane
+			d.find.originalSel = [2]int{anchor, caret}
+			d.find.originalTop = pane.FirstVisibleLine()
 		}
 		d.sqlFindRefresh()
 	}
@@ -94,15 +101,30 @@ func (d *nativeWindow) finishSQLFind() {
 	if !d.find.open {
 		return
 	}
-	if d.clearFindSelection() {
-		if pane := d.panes[d.sessionID()]; pane != nil {
-			start, end := d.find.originalSel[0], d.find.originalSel[1]
-			if start < end && pane.GetText() == d.find.originalText && utf8RangeValid(d.find.originalText, start, end) {
-				pane.SetSelection(start, end)
-			}
-		}
-	}
+	d.restoreFindView()
 	d.find = findState{query: d.find.query, current: -1}
+}
+
+func (d *nativeWindow) restoreFindView() {
+	pane := d.findHighlightPane()
+	d.find.hasSelection = false
+	if pane == nil {
+		return
+	}
+	top := pane.FirstVisibleLine()
+	anchor, caret := d.find.originalSel[0], d.find.originalSel[1]
+	if d.find.document == d.find.originalText &&
+		utf8RangeValid(d.find.originalText, min(anchor, caret), max(anchor, caret)) {
+		if top == d.find.selectionTop {
+			top = d.find.originalTop
+		}
+		pane.SetSelection(anchor, caret)
+	} else {
+		end := d.find.selection[1]
+		pane.SetSelection(end, end)
+	}
+	// SetSelection scrolls the caret into view. The saved first visible line may be zero.
+	pane.SetFirstVisibleLine(top)
 }
 
 // sqlFindAppend 追加查找文本。
@@ -121,13 +143,15 @@ func (d *nativeWindow) sqlFindBackspace() {
 
 // sqlFindRefresh 重新计算匹配并把当前项定位到第一个（或保留最近位置）。
 func (d *nativeWindow) sqlFindRefresh() {
-	d.clearFindSelection()
-	d.find.document = d.sqlFindText()
-	d.find.matches = findMatches(d.find.document, d.find.query)
+	text := d.sqlFindText()
+	d.find.matches = findMatches(text, d.find.query)
 	if len(d.find.matches) == 0 {
+		d.restoreFindView()
+		d.find.document = text
 		d.find.current = -1
 		return
 	}
+	d.find.document = text
 	if d.find.current < 0 || d.find.current >= len(d.find.matches) {
 		d.find.current = 0
 	}
@@ -166,24 +190,35 @@ func (d *nativeWindow) sqlFindApply() {
 	if pane, ok := d.panes[d.sessionID()]; ok {
 		pane.SetSelection(match[0], match[1])
 		d.find.selection = [2]int{match[0], match[1]}
+		d.find.selectionTop = pane.FirstVisibleLine()
 		d.find.hasSelection = true
 	}
 }
 
 // A search highlight must never be mistaken for explicitly selected SQL.
-func (d *nativeWindow) clearFindSelection() bool {
-	if !d.find.hasSelection {
-		return false
-	}
+func (d *nativeWindow) clearFindSelection() {
+	pane := d.findHighlightPane()
 	d.find.hasSelection = false
-	if pane := d.panes[d.sessionID()]; pane != nil {
-		start, end := pane.Selection()
-		if d.find.selection == [2]int{start, end} {
-			pane.SetSelection(end, end)
-			return true
-		}
+	if pane == nil {
+		return
 	}
-	return false
+	end := d.find.selection[1]
+	pane.SetSelection(end, end)
+}
+
+func (d *nativeWindow) findHighlightPane() *editor.Pane {
+	if !d.find.hasSelection {
+		return nil
+	}
+	pane := d.panes[d.sessionID()]
+	if pane == nil || pane != d.find.pane {
+		return nil
+	}
+	anchor, caret := pane.SelectionEndpoints()
+	if d.find.selection != [2]int{anchor, caret} || pane.GetText() != d.find.document {
+		return nil
+	}
+	return pane
 }
 
 // restoreEditorFocusIfSQL 在 SQL 模块把焦点还给当前编辑器（关闭查找后回焦）。
