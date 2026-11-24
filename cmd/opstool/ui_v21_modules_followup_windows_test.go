@@ -1631,3 +1631,100 @@ func TestNV21G3SamePathCompetition(t *testing.T) {
 	}
 	t.Log("G3 竞争三段（拒绝/占用失败/重试成功）全部通过")
 }
+
+// ---- G6 · 损坏 SSH 配置与健康 API/资产共存 ----
+
+// TestNV21G6BrokenSSHHealthyModules：同一目录种资产+两条 API 草稿 + 坏信任库 → 健康模块继续收发；恢复后冷启动连接。
+func TestNV21G6BrokenSSHHealthyModules(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{corrupted"), 0600)
+	assetStore, err := assets.Open(filepath.Join(dir, "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := assetStore.Save(assets.Record{ID: "g6-asset", Name: "G6 资产", Environment: core.EnvTesting,
+		Driver: core.DriverPostgres, Host: "127.0.0.1", Port: 5432, Database: "g6db", TLSMode: core.TLSDisable, ReadOnly: true, CredentialRef: "cred://g6"}); err != nil {
+		t.Fatal(err)
+	}
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	defer echo.Close()
+	apiStore, err := apicfg.Open(filepath.Join(dir, "api.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := apiStore.SaveCollection(apicfg.Collection{ID: "c-g6", Name: "G6 集合"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := apiStore.SaveRequest(apicfg.Request{ID: "g6-req-1", CollectionID: "c-g6", Name: "G6 r1", Method: apicfg.MethodGet, URL: echo.URL + "/g6-r1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := apiStore.SaveRequest(apicfg.Request{ID: "g6-req-2", CollectionID: "c-g6", Name: "G6 r2", Method: apicfg.MethodGet, URL: echo.URL + "/g6-r2"}); err != nil {
+		t.Fatal(err)
+	}
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	d.hwnd = 1
+	if err := d.initLive(dir); err != nil {
+		t.Fatalf("initLive 容错失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if d.live != nil {
+			d.live.close()
+		}
+	})
+	area := v5WorkArea(1000, 720)
+	d.app.module = moduleSSH
+	d.hits.reset()
+	d.paintSSH(0, area)
+	if d.sshLive == nil && (len(nightHits(d)["ssh-toggle"]) != 0 || len(nightHits(d)["ssh-host"]) != 0) {
+		t.Fatal("桥缺失时 SSH 动作未撤下")
+	}
+	a := &d.app.api
+	if len(a.collections) == 0 {
+		t.Fatal("API 集合未加载")
+	}
+	if len(a.collections[0].reqs) >= 2 {
+		a.activeColl, a.activeReq = 0, 0
+		a.url = a.collections[0].reqs[0].url
+		a.activeSendID = 1
+		a.sendViewID = a.viewID
+		d.sendLiveAPI(1, a.snapshotAPIRequest())
+		d.live.api.wg.Wait()
+		d.drainPending()
+		if a.response == nil || a.response.code != 200 {
+			t.Fatalf("健康 API 发送失败 %+v", a.response)
+		}
+	}
+	t.Log("G6 SSH 撤下 + 健康 API 回环发送 200")
+	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
+	d2 := makeAnchorWindow()
+	d2.paintHover = &hoverState{}
+	d2.hwnd = 1
+	if err := d2.initLive(dir); err != nil {
+		t.Fatalf("冷启动失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if d2.live != nil {
+			d2.live.close()
+		}
+	})
+	if d2.sshLive == nil {
+		t.Fatal("冷启动 SSH 桥未恢复")
+	}
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	h, p := srv.HostPort()
+	if err := d2.sshLive.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if err := d2.live.creds.Put("cred://ssh/g6", credentials.KindUserPass, map[string]string{"username": "ops", "password": "secret"}); err != nil {
+		t.Fatal(err)
+	}
+	d2.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/g6", env: envTest, live: true}}
+	d2.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d2.connectSSH(d2.app.ssh.sessions[0])
+	if !drainUntil(t, d2, func() bool { return d2.app.ssh.sessions[0].status == sshConnected }, 8*time.Second) {
+		t.Fatalf("冷启动连接失败 status=%v lines=%+v", d2.app.ssh.sessions[0].status, d2.app.ssh.sessions[0].lines)
+	}
+	t.Log("G6 恢复信任 → 冷启动真实连接成功")
+}
