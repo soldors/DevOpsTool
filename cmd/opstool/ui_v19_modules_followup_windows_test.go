@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 
 	"opstool/internal/adapters/fxtest"
 	"opstool/internal/core"
+	"opstool/internal/core/credentials"
 )
 
 func TestNV19G8CancelLateResponseIsolation(t *testing.T) {
@@ -72,18 +74,22 @@ func TestNV19G8CancelLateResponseIsolation(t *testing.T) {
 }
 
 func TestNV19G9SSHBridgeInitFailureRecovery(t *testing.T) {
+	server := fxtest.NewSSHServer(t, "ops", "secret")
+	defer server.Close()
+	host, port := server.HostPort()
 	dir := t.TempDir()
 	trust := filepath.Join(dir, "ssh_trust.json")
 	if err := os.WriteFile(trust, []byte("{broken-json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosts := filepath.Join(dir, "ssh_hosts.json")
-	if err := os.WriteFile(hosts, []byte(`[{"id":"h1","name":"worker","host":"127.0.0.1","port":"22","user":"ops","credRef":"cred://ssh/test","env":"test"}]`), 0o600); err != nil {
+	if err := os.WriteFile(hosts, []byte(fmt.Sprintf(`[{"id":"h1","name":"worker","host":%q,"port":%q,"user":"ops","credRef":"cred://ssh/test","env":"test"}]`, host, itoa(port))), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	useSSHPage := func() *nativeWindow {
 		t.Helper()
 		d := makeAnchorWindow()
+		d.hwnd = 1
 		t.Cleanup(d.painter.release)
 		d.paintHover = &hoverState{}
 		d.app.module = moduleSSH
@@ -99,6 +105,15 @@ func TestNV19G9SSHBridgeInitFailureRecovery(t *testing.T) {
 		t.Fatal("corrupt trust file unexpectedly initialized the SSH bridge")
 	}
 	area := v5WorkArea(1000, 720)
+	d.paintSSH(0, area)
+	d.app.module = moduleAssets
+	d.hits.reset()
+	d.paintAssets(0, area)
+	if len(nightHits(d)) == 0 {
+		t.Fatal("asset module unavailable after SSH bridge initialization failed")
+	}
+	d.app.module = moduleSSH
+	d.hits.reset()
 	d.paintSSH(0, area)
 	d.live.close()
 	if len(nightHits(d)["ssh-host"]) != 0 || len(nightHits(d)["ssh-toggle"]) != 0 {
@@ -117,6 +132,19 @@ func TestNV19G9SSHBridgeInitFailureRecovery(t *testing.T) {
 	if len(nightHits(reopened)["ssh-host"]) == 0 {
 		t.Fatal("saved host was not available after restart")
 	}
+	if err := reopened.sshLive.trust.Confirm(host, port, server.KeyAlgorithm(), server.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if err := reopened.live.creds.Put("cred://ssh/test", credentials.KindUserPass, map[string]string{"username": "ops", "password": "secret"}); err != nil {
+		t.Fatal(err)
+	}
+	session := &sshSession{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}
+	reopened.app.ssh.sessions = []*sshSession{session}
+	reopened.connectSSH(session)
+	if !drainUntil(t, reopened, func() bool { return session.status == sshConnected }, 5*time.Second) {
+		t.Fatalf("reopened window did not connect to the fixture: status=%v", session.status)
+	}
+
 }
 
 func TestNV19G4LiveSSHFailureRecovery(t *testing.T) {

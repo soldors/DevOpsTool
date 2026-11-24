@@ -124,6 +124,8 @@ func (d *nativeWindow) closeUIARoot() {
 	window := root.window
 	window.post.Store(nil)
 	window.view.Store(nil)
+	// V20: release cached event providers so repeated open/close does not leak pinned objects.
+	window.u20ReleaseEventProviders()
 	hwnd := window.hwnd.Swap(0)
 	if uiaDisconnectProvider.Find() == nil {
 		uiaDisconnectProvider.Call(uintptr(unsafe.Pointer(&root.simple)))

@@ -34,6 +34,9 @@ type uiaWindow struct {
 	view   atomic.Pointer[uiaView]
 	post   atomic.Pointer[func(uiaItem, bool)]
 	nextID int32 // written by the window thread
+	// V20: event provider cache (item id → provider held with one extra ref for raising events).
+	// Guarded by UI-thread use; released in closeUIARoot so repeated open/close does not leak pins.
+	eventProviders map[int32]*uiaWindowProvider
 }
 
 type uiaView struct {
@@ -96,6 +99,10 @@ func (window *uiaWindow) publish(view *uiaView) {
 		}
 	}
 	window.view.Store(view)
+	window.u20DropRemovedEventProviders(view)
+	// V20: raise corrected UIA events for the old→new view diff (no-op without a listening client;
+	// recover-protected so raise failures never affect GDI painting).
+	u20RaiseOnPublish(window, old, view)
 }
 
 func (window *uiaWindow) rootRef(out **uiaInterface, fragmentRoot bool) uintptr {
