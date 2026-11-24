@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV22G8ScreenshotIsolation' -v -timeout 60s
 PASS
 ok  	opstool/cmd/opstool	(cached)
 exit=0
+
+（检查点同步：引用修正。）

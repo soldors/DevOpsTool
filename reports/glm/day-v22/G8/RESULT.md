@@ -17,3 +17,5 @@ Evidence: INJECT|checks/G8-run.log
 ## 补测条件
 
 无（异常目标不写文件的断言以前置校验实现）。
+
+（检查点同步提交。）
