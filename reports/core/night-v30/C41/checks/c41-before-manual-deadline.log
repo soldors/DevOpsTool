@@ -1,0 +1,12 @@
+--- FAIL: TestNight30C6DeadlineStageBoundaries (0.19s)
+    --- FAIL: TestNight30C6DeadlineStageBoundaries/entered_commit (0.06s)
+        night30_stage_test.go:70: commit deadline ownership = err export.write: timeout: 导出已超时，临时文件已清理, event {Kind:export ID:xfers-3b2c28067c4da46576927368 SessionID: Generation:0 Seq:12 At:2026-11-25 01:51:58.3406923 +0800 CST m=+40.414856401 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:failed Err:export.write: timeout: 导出已超时，临时文件已清理 Payload:<nil>}
+--- FAIL: TestNight30C6DeadlineStageBoundaries (0.26s)
+    --- FAIL: TestNight30C6DeadlineStageBoundaries/entered_commit (0.08s)
+        night30_stage_test.go:70: commit deadline ownership = err export.write: timeout: 导出已超时，临时文件已清理, event {Kind:export ID:xfers-fd4359c156824fe81508bd2f SessionID: Generation:0 Seq:12 At:2026-11-25 01:52:27.8300024 +0800 CST m=+69.904166501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:failed Err:export.write: timeout: 导出已超时，临时文件已清理 Payload:<nil>}
+--- FAIL: TestNight30C6DeadlineStageBoundaries (0.34s)
+    --- FAIL: TestNight30C6DeadlineStageBoundaries/entered_commit (0.08s)
+        night30_stage_test.go:70: commit deadline ownership = err export.write: timeout: 导出已超时，临时文件已清理, event {Kind:export ID:xfers-526e50a262cd908a89e2d0b4 SessionID: Generation:0 Seq:12 At:2026-11-25 01:52:28.2705234 +0800 CST m=+70.344687501 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:<nil> State:failed Err:export.write: timeout: 导出已超时，临时文件已清理 Payload:<nil>}
+FAIL
+FAIL	opstool/internal/core/export	81.218s
+FAIL

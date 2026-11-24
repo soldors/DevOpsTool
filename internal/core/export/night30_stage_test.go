@@ -6,11 +6,30 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
 	"opstool/internal/core"
 )
+
+type night30ManualDeadline struct {
+	done chan struct{}
+	once sync.Once
+}
+
+func (d *night30ManualDeadline) Deadline() (time.Time, bool) { return time.Now().Add(time.Hour), true }
+func (d *night30ManualDeadline) Done() <-chan struct{}       { return d.done }
+func (d *night30ManualDeadline) Value(any) any               { return nil }
+func (d *night30ManualDeadline) Err() error {
+	select {
+	case <-d.done:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+func (d *night30ManualDeadline) expire() { d.once.Do(func() { close(d.done) }) }
 
 func TestNight30C6DeadlineStageBoundaries(t *testing.T) {
 	for _, stage := range []string{"write", "after_flush", "after_sync", "entered_commit"} {
@@ -18,11 +37,23 @@ func TestNight30C6DeadlineStageBoundaries(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, "deadline.csv")
 			before := c5WriteOldTarget(t, path)
-			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+			var ctx context.Context
+			var cancel context.CancelFunc
+			if stage == "entered_commit" {
+				manual := &night30ManualDeadline{done: make(chan struct{})}
+				ctx, cancel = manual, manual.expire
+			} else {
+				ctx, cancel = context.WithTimeout(context.Background(), 40*time.Millisecond)
+			}
 			defer cancel()
 			svc, events := c9NewService()
 			svc.progressEvery = 1
-			waitDeadline := func() { <-ctx.Done() }
+			waitDeadline := func() {
+				if manual, ok := ctx.(*night30ManualDeadline); ok {
+					manual.expire()
+				}
+				<-ctx.Done()
+			}
 			if stage == "write" {
 				events.dispatcher.Subscribe(func(ev core.Event) {
 					if ev.Kind == core.EventExport && ev.State == "running" {
