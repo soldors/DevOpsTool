@@ -12,9 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"opstool/internal/adapters/fxtest"
 	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
+	"opstool/internal/core/sshcfg"
 )
 
 // ---- G1 · API 环境变量预览与缺项门禁 ----
@@ -128,50 +130,98 @@ func TestNV17G1EnvVarPreviewAndGate(t *testing.T) {
 
 // ---- G2 · SSH 双会话指纹确认归属 ----
 
-// TestNV17G2DualSessionFingerprint：双会话指纹确认归属/变更阻断。
+// TestNV17G2DualSessionFingerprint：双回环主机真实指纹确认归属/确认前零认证/变更阻断。
 func TestNV17G2DualSessionFingerprint(t *testing.T) {
-	d := makeAnchorWindow()
-	d.paintHover = &hoverState{}
-	d.app.module = moduleSSH
+	srv0 := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv0.Close()
+	srv1 := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv1.Close()
+	d, sl, _ := newSSHLiveWindow(t, srv0)
+	defer sl.close()
+	h0, p0 := srv0.HostPort()
+	h1, p1 := srv1.HostPort()
 	d.app.ssh.hosts = []sshHost{
-		{id: "h1", name: "worker", host: "worker.example", port: "22", env: envTest},
-		{id: "h2", name: "bastion", host: "bastion.example", port: "22", env: envProd},
+		{id: "h1", name: "worker", host: h0, port: itoa(p0), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true},
+		{id: "h2", name: "bastion", host: h1, port: itoa(p1), user: "ops", credRef: "cred://ssh/test", env: envProd, live: true},
 	}
-	nightResetSSH(d)
-	d.newSSHSession("h1")
-	d.newSSHSession("h2")
-	// 两个会话各自打开指纹确认。
-	p := &d.app.ssh.prompt
-	p.open = true
-	p.session = 0
-	p.hostID = "h1"
-	p.fingerprint = "SHA256:HOST1"
-	area := v5WorkArea(1000, 720)
-	d.hits.reset()
-	d.paintSSH(0, area)
-	if len(nightHits(d)["hostkey-confirm"]) != 1 {
-		t.Fatal("会话 0 确认入口缺失")
+	d.app.ssh.sessions = []*sshSession{
+		{id: 1, hostID: "h1", gen: 1, status: sshDisconnected},
+		{id: 2, hostID: "h2", gen: 1, status: sshDisconnected},
 	}
-	// 接受会话 0。
-	d.confirmHostKey()
-	if p.open {
-		t.Fatal("确认后弹层未关闭")
+	d.app.ssh.active = 0
+
+	// 会话 1 首次信任：真实指纹卡，服务器认证次数 0（确认前认证=0）。
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open && d.app.ssh.prompt.session == 1 }, 5*time.Second) {
+		t.Fatalf("会话 1 指纹卡未弹出 lines=%+v", d.app.ssh.sessions[0].lines)
 	}
-	// 打开会话 1 的指纹确认。
-	p.open = true
-	p.session = 1
-	p.hostID = "h2"
-	p.fingerprint = "SHA256:HOST2"
-	d.hits.reset()
-	d.paintSSH(0, area)
+	if d.app.ssh.prompt.fingerprint != srv0.Fingerprint() || d.app.ssh.prompt.algorithm != srv0.KeyAlgorithm() {
+		t.Fatalf("指纹摘要不符 %q/%q", d.app.ssh.prompt.fingerprint, d.app.ssh.prompt.algorithm)
+	}
+	if srv0.AuthAttempts() != 0 || srv1.AuthAttempts() != 0 {
+		t.Fatalf("确认前出现认证 %d/%d", srv0.AuthAttempts(), srv1.AuthAttempts())
+	}
+	// 切标签连接会话 2：指纹卡归属让渡到会话 2。
+	d.connectSSH(d.app.ssh.sessions[1])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open && d.app.ssh.prompt.session == 2 }, 5*time.Second) {
+		t.Fatal("会话 2 指纹卡未弹出")
+	}
+	if d.app.ssh.prompt.fingerprint != srv1.Fingerprint() {
+		t.Fatalf("会话 2 指纹归属不符 %q", d.app.ssh.prompt.fingerprint)
+	}
+	// 拒绝会话 2：终态断开、无信任记录、零认证。
 	d.rejectHostKey()
-	// 变更阻断。
-	p.open = true
-	p.changed = true
-	d.hits.reset()
-	d.paintSSH(0, area)
-	if len(nightHits(d)["hostkey-confirm"]) != 0 {
-		t.Fatal("变更阻断不应提供接受")
+	if d.app.ssh.prompt.open || d.app.ssh.sessions[1].status == sshConnected {
+		t.Fatal("拒绝后会话 2 终态不符")
+	}
+	if st, rec := sl.trust.Check(h1, p1); st != sshcfg.TrustUnknown || rec.Fingerprint != "" {
+		t.Fatalf("拒绝主机不应有信任记录 %v %+v", st, rec)
+	}
+	if srv1.AuthAttempts() != 0 {
+		t.Fatalf("拒绝后服务器出现认证 %d", srv1.AuthAttempts())
+	}
+	// 接受会话 1：确认后才认证并真实连接。
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open && d.app.ssh.prompt.session == 1 }, 5*time.Second) {
+		t.Fatal("会话 1 指纹卡未重新弹出")
+	}
+	if srv0.AuthAttempts() != 0 {
+		t.Fatalf("接受前出现认证 %d", srv0.AuthAttempts())
+	}
+	d.confirmHostKey()
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatalf("确认后连接失败 status=%v", d.app.ssh.sessions[0].status)
+	}
+	if srv0.AuthAttempts() < 1 {
+		t.Fatal("确认后未发生认证")
+	}
+	st, rec := sl.trust.Check(h0, p0)
+	if st != sshcfg.TrustConfirmed || rec.Fingerprint != srv0.Fingerprint() {
+		t.Fatalf("信任记录不符 %v %+v", st, rec)
+	}
+	oldFp := srv0.Fingerprint()
+	t.Logf("G2 接受会话 session=%d fp=%s auth0=%d auth1=%d", 1, oldFp, srv0.AuthAttempts(), srv1.AuthAttempts())
+
+	// 变更阻断：轮换真实主机密钥后重连 → changed 卡、无就地接受、存储保持旧摘要。
+	if err := srv0.RotateKey(); err != nil {
+		t.Fatal(err)
+	}
+	sess := &sshSession{id: 3, hostID: "h1", gen: 1, status: sshDisconnected}
+	d.app.ssh.sessions = append(d.app.ssh.sessions, sess)
+	d.connectSSH(sess)
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open && d.app.ssh.prompt.changed }, 5*time.Second) {
+		t.Fatalf("变更卡未弹出 lines=%+v", sess.lines)
+	}
+	d.confirmHostKey() // changed → 不进入接受分支
+	if !d.app.ssh.prompt.open {
+		t.Fatal("变更卡不应被确认入口关闭")
+	}
+	if _, rec2 := sl.trust.Check(h0, p0); rec2.Fingerprint != oldFp || rec2.Fingerprint == srv0.Fingerprint() {
+		t.Fatalf("变更阻断后存储被更新 %q（应保持 %q）", rec2.Fingerprint, oldFp)
+	}
+	d.rejectHostKey()
+	if d.app.ssh.prompt.open {
+		t.Fatal("变更卡关闭失败")
 	}
 }
 
