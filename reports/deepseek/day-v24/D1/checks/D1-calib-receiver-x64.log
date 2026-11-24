@@ -1,0 +1,14 @@
+receiver arch=x64 MTA coinit=0x00000000
+fixture hwnd=0000000000BB1078 pid=193928
+old root name="fixture root"
+old child enabled=1
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+GO signaled
+PROP#1 pid=193928 Name new="nav-1"
+PROP#2 pid=193928 IsEnabled new=0 (variant=0)
+STRUCT#1 pid=193928 type=1 rt=[42,12259448,4,42]
+STRUCT#2 pid=0 type=1 rt=[42,12259448]
+STRUCT#3 pid=0 type=1 rt=[42,12259448]
+COUNTS prop=2 struct=3 focus=0
+NONZERO_PROP_OR_STRUCT=1
+EXIT
