@@ -1,0 +1,102 @@
+branch=night-v30-core
+product_baseline=f210da4acbe800ac356a85655c1d5278d624f053
+pre_c60_head=6ae234d22de808a20b38293c6ab546dd795c75e6
+status_counts=PASS:57 PARTIAL:3 BLOCKED:0 total:60
+=== checkpoints ===
+e6ab5bb84fe4cc1f509ec43ea0902fb4ef2e068b Dispatch night-v30 two-round three-agent queue
+94fae6664a28302de378f41be9f26355f3ae1f56 Reject inconsistent PostgreSQL snapshot row shapes
+c4ed8c96538ce830f21376edad621a2c6d61e2a3 Verify PG16 timestamp representations through CSV
+fabd571b7b981b0f211307fa645d4d7131b94909 Add time and numeric total-order properties
+c4314d0f7ce18d454be32ccf70930ebb22336f52 Record precise numeric comparison baseline
+55ce0e3db33f34f8dd51e7a0fc247050c099b1e2 Verify durable CSV stages on both architectures
+3833dd5a434f5c8ecbaf618ea44b17f1e7d319f3 Index first five night-v30 Core checkpoints
+93d9fbacf0029d0f1143647bbc2182369f9039c1 Gate CSV deadlines at write and commit stages
+9269fde795a425aea9ff5d2a2a0b72d011efa958 Verify interleaved same-target CSV ownership
+90d72e489c35c3855bff48cce0a1f554e291a5e7 Freeze export view order and preview rows
+8670d410999337abb47326d8e79577fb855d45c5 Cross-check Unicode dollar boundaries with PG16
+c61fe1b6b8c202de1c07d2bf9ee32e66c70ad299 Verify SQL string comment and selection boundaries
+f1d0a1608dfa4efc2708313ea41e6586d2e9740a Index night-v30 Core items six through ten
+994c4263555930c028b67e2028eedaac831bd2db Exercise every UTF-8 cursor and selection boundary
+e750afb664c34316c01d88c19e4755972c798429 Add isolated PG16 preview and query fixtures
+7d98111ae2a08103521c3f9e5cf198e94645cdf7 Verify cancellable PG16 queries release connections
+82d8601cd08ee7f29034406c3bdbdec6a564c3a0 Compare prepared and literal PostgreSQL type mapping
+ee500cae8c825180d249f3b99239bd67c2b6b452 Validate PG16 snapshot view and CSV pipeline
+f0713d53dbec1351e71d5f11281d1d9e7c7b7038 Index night-v30 Core items eleven through fifteen
+c0dd87271335133b53195d2c182377195d71b97d Classify PostgreSQL errors and scrub credentials
+9a690b6b28b4136a52fe21cb945deba9cb8c1417 Retry healthy PostgreSQL after stalled handshake
+0f4da776bfb2aca2efcffb93371d1c4d280de0be Verify empty result and CSV contracts
+815a1048761d7812cee504547a3122aa63d724f3 Cover Unicode text filters and date extremes
+c2b972d3d80171c5d295999db941302162a0163d Verify date range and invalid boundaries
+44d5bf2446581b04155df76f914ab4db3fcc96ff Record numeric misclassification corpus
+335075e4737fca3867bdc72b1b76a99229660383 Verify thousand-digit exponent ordering
+2f554c79d09e678af51f3d7a0c9e9c13e1fc298d Verify comment-only selection fallback
+83ef883b62c91e87a6a72690a97bfe769bfb57fe Verify empty dollar tags and positional parameters
+bf4f1a8dda2b680c7a602e6b28347b29bf1b4b37 Verify empty CSV records with independent reader
+dce5eeee3ea0a7170d505518f3cdf08f4e6d914d Make commit deadline stress deterministic
+55838f5c05f3d6e2716096c89b9ac1db34ef0af0 Measure wide CSV output and cancellation
+76b7086c2ddacfc2bb2ccc09873ddfe2f18fdd41 Record Windows open-reader replacement limit
+553784800eacc4ddf4b36f5156f4bfa9913ef3c7 Preserve single-version PostgreSQL type sample
+0e1c84e26c77d7e9bd2d571ac20a6dd04fc666c0 Verify dual-architecture builds and race gap
+a12bc0effbfa36db3d924669743193e094a23757 Index first-round Core results and validation gates
+d692fb867fa5ff9747cd479bb2a66583894f0e7e Hand off night-v30 Core first-round checkpoints
+d7141f27f8861f5627b97461de706b4f830e399f Verify PostgreSQL metadata name boundaries
+84ea9c0f789c6d4231a8c28c02e79dbbe9a14f0e Verify catalog paging and canceled snapshot ownership
+bdb04edb2c5fcf9dbb0c81cd8b3a1807efeccf54 Preserve PostgreSQL timestamp fractional precision
+1be12fb0075580ddfbe14847eaefe8a822466338 Keep unknown and custom PostgreSQL types textual
+75a71aa6f8c43246156c7c82758c9b2087cd065a Benchmark pure numeric wide-table hotspots
+be42ebcae4d1d0b8cdce1599a41f1fcfd3fec184 Verify multi-key sort and stable row identity
+2e51ae4e42a3d8f4aed06e59c08710842115a8bc Verify pagination recalculation after filtering
+d79ffdb5562386e76e1ccc2f5b4718b03d1695b0 Verify export ID isolation and service close
+da0146ae660d66d9fd8be512e3047987a8296bbd Verify CSV encoding with independent reader
+0967acece2d5f04ecdf8b367e3bf27e12586d3ff Verify CSV projection and formula protection
+f191aa8703fe51a6c2112d53d30527b4e7f1ce2d Cover export path progress and recovery states
+ea162cc9a18c7e368ce9ac1f1b363571d381e690 Verify declaration sequences and tokenizer properties
+9f03807842614ca00096243a77d9796df4cfac86 Record tokenizer benchmark and bounded fuzz
+f938b4f85255c18a46e74bdc1cebd539597a0c57 Match CSV and ordering digests across architectures
+b68ba853bdc710b002f21c270ed5318d39fe8be0 Run second-round Core validation gates
+7135c019bf82ddb65f88cf9ac87fcd21de6bc09c Record C46 second-round candidate evidence
+afb3f3be7d630c8c655892efcdbcf63f677ee864 Record C47 second-round candidate evidence
+d322f7ef63b59427da0a83d219b630f17f7aae72 Record C48 second-round candidate evidence
+15baf2b3bdc5afdf3cbacfebfe2bf9136315bd0d Record C49 second-round candidate evidence
+c20d63ae9814a74cb6b94432f0a75064a3f7505e Record C50 second-round candidate evidence
+a4380d34fd06f1ee3b5a2ee9240414df5558943d Index second-round Core items sixteen through fifty
+a8bfa05f3bda3fd873160bdcbaeacd00e544075f Record C51 second-round candidate evidence
+44b90fa854fd3bfd250e0e946c12cf170880d0e2 Record C52 second-round candidate evidence
+811cff1b9d811c7ea1c988381b46775194332e1a Record C53 second-round candidate evidence
+6467feec44aef24cd70342fa4a618b449d4ac53a Record C54 second-round candidate evidence
+0e17a3fe60ddca48bef5bb6b3d982a4b92f3c1e3 Fuzz numeric order and SQL ranges with night-v30 seeds
+2d78ca581a8d2ac5e52f35f98374b6bf734884f9 Index night-v30 Core items fifty-one through fifty-five
+16f91556ecd604a8aa0d35936b70cd28caa784af Record C56 second-round candidate evidence
+669acba73fe9faa692c4bbe85f99fddb11d3038f Record C57 second-round candidate evidence
+73b7e3bab002e65da1cca84ddb798adf30bff6a6 Record C58 second-round candidate evidence
+6ae234d22de808a20b38293c6ab546dd795c75e6 Record C59 second-round candidate evidence
+=== changed production files ===
+internal/adapters/postgres/adapter.go
+internal/adapters/postgres/night30_catalog_live_test.go
+internal/adapters/postgres/night30_errors_test.go
+internal/adapters/postgres/night30_live_test.go
+internal/adapters/postgres/night30_retry_live_test.go
+internal/adapters/postgres/night30_snapshot_test.go
+internal/adapters/postgres/night30_type_policy_test.go
+internal/adapters/postgres/night30_types_live_test.go
+internal/adapters/postgres/postgres_test.go
+internal/adapters/postgres/snapshot.go
+internal/core/export/night30_csv_stress_test.go
+internal/core/export/night30_export2_test.go
+internal/core/export/night30_freeze_test.go
+internal/core/export/night30_shared_read_other_test.go
+internal/core/export/night30_shared_read_windows_test.go
+internal/core/export/night30_stage_test.go
+internal/core/result/night30_compare_test.go
+internal/core/result/night30_filter_extreme_test.go
+internal/core/result/night30_fuzz_test.go
+internal/core/result/night30_perf_test.go
+internal/core/result/night30_view2_test.go
+internal/core/sqltext/night30_boundary_test.go
+internal/core/sqltext/night30_comment_test.go
+internal/core/sqltext/night30_fuzz_test.go
+internal/core/sqltext/night30_round2_test.go
+internal/core/sqltext/night30_selection_test.go
+=== working tree before C60 ===
+?? .build-night30/
+?? reports/core/night-v30/C60/

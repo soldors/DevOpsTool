@@ -1,0 +1,20 @@
+ok  	opstool/cmd/opstool	22.542s
+?   	opstool/internal/adapters/fxtest	[no test files]
+ok  	opstool/internal/adapters/postgres	0.041s
+ok  	opstool/internal/adapters/ssh	12.277s
+ok  	opstool/internal/core	0.242s
+ok  	opstool/internal/core/apicfg	0.283s
+ok  	opstool/internal/core/assets	0.079s
+ok  	opstool/internal/core/audit	0.385s
+ok  	opstool/internal/core/browse	0.564s
+ok  	opstool/internal/core/connect	0.079s
+ok  	opstool/internal/core/credentials	0.113s
+ok  	opstool/internal/core/exec	5.568s
+ok  	opstool/internal/core/export	0.737s
+ok  	opstool/internal/core/httpsvc	2.792s
+ok  	opstool/internal/core/result	0.553s
+ok  	opstool/internal/core/sqltext	0.024s
+ok  	opstool/internal/core/sshcfg	1.194s
+?   	opstool/internal/editor	[no test files]
+?   	opstool/internal/winruntime	[no test files]
+exit=0
