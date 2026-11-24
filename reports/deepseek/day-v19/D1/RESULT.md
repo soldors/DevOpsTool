@@ -30,7 +30,7 @@ Evidence: INJECT|checks/D1-event-probe.ps1
 ## 预期 vs 实际
 
 - 预期：验证订阅+回调有效（阳性对照窗口产生通知）→ 再对 OpsTool 触发焦点/状态/子树切换。
-- 实际：订阅 API 修复、两架构订阅成功；**阳性对照缺有效事件（会话无真实焦点迁移）**；OpsTool 触发后 0 计数（不结论，待交互终端阳性对照）。`n
+- 实际：订阅 API 修复、两架构订阅成功；**阳性对照缺有效事件（会话无真实焦点迁移）**；OpsTool 触发后 0 计数（不结论，待交互终端阳性对照）。
 ## 失败条件 / 缺什么 / 补测步骤（最短）
 
 - 缺：**能真实取得键盘焦点的交互终端**（独占测试桌面），使任一标准控件实际获焦 → 触发标准 UIA FocusChanged 作阳性对照。补测：
@@ -49,4 +49,5 @@ pwsh checks/D1-event-probe.ps1 -Exe dist/opstool-day19-x86.exe  # 0：同上（x
 ## 源码改动（本线所有权内）
 
 - 无产品源码改动。证据脚本 `checks/D1-event-probe.ps1`、`checks/D1-posctrl.ps1` + 三份日志。
+
 
