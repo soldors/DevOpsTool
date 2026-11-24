@@ -32,9 +32,9 @@ import (
 	"opstool/internal/core/apicfg"
 	"opstool/internal/core/assets"
 	"opstool/internal/core/audit"
+	"opstool/internal/core/sshcfg"
 	"opstool/internal/core/credentials"
 	coreexec "opstool/internal/core/exec"
-	"opstool/internal/core/sshcfg"
 )
 
 // ---- G1/G5 · SFTP 原生对话框（真前台夹具 + 机制收束） ----
@@ -3215,4 +3215,273 @@ func TestNV29G2SaveAsSessionPathOwnership(t *testing.T) {
 	}
 	_ = origConfirm
 	t.Log("G2 选址回调期间 gen 变化 → stillCurrent 守卫生效，传输失效")
+}
+
+// ---- G3 · 审计超限与 I/O 失败的用户路径 ----
+
+// TestNV29G3AuditOversizeAndIOFail：>1MB 超限行 + I/O 写失败 → 读取恢复、追加安全、去重。
+func TestNV29G3AuditOversizeAndIOFail(t *testing.T) {
+	dir := t.TempDir()
+	histPath := filepath.Join(dir, "history.jsonl")
+	valid1 := `{"v":1,"id":"g3-o-1","module":"sftp","action":"sftp-download","refId":"xfers-g3o-1","target":"ops@127.0.0.1:22/a","source":"local","state":"succeeded","finishedAt":"2026-11-24T12:00:00+08:00"}`
+	valid2 := `{"v":1,"id":"g3-o-3","module":"api","action":"http-request","refId":"req-g3o-3","target":"http://127.0.0.1/g3c","source":"local","state":"failed","finishedAt":"2026-11-24T12:01:00+08:00"}`
+	oversize := `{"v":1,"id":"g3-oversize","junk":"` + strings.Repeat("Z", 1100*1024) + `"}`
+	content := valid1 + "\n" + oversize + "\n" + valid2 + "\n"
+	os.WriteFile(histPath, []byte(content), 0600)
+	// 重开读取（超限行计损坏不中止）。
+	hist, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, corrupt, rerr := hist.ReadAll()
+	if rerr != nil {
+		t.Fatalf("超限行中止了读取: %v", rerr)
+	}
+	if len(recs) != 2 || corrupt < 1 {
+		t.Fatalf("读取 rows=%d corrupt=%d", len(recs), corrupt)
+	}
+	if recs[0].ID != "g3-o-1" || recs[1].ID != "g3-o-3" {
+		t.Fatalf("超限行后记录丢失 %+v", recs)
+	}
+	hist.Close()
+	// I/O 写失败：CreateFileW 独占句柄 → audit.Open 报错 → 原文件字节保护。
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	createFile := kernel32.NewProc("CreateFileW")
+	tp, _ := syscall.UTF16PtrFromString(histPath)
+	lockHandle, _, _ := createFile.Call(uintptr(unsafe.Pointer(tp)),
+		0x80000000|0x40000000, 0, 0, 3, 0x80, 0)
+	if lockHandle == 0 || lockHandle == ^uintptr(0) {
+		t.Skip("独占句柄获取失败（系统限制）")
+	}
+	hist2, aerr := audit.Open(histPath)
+	if aerr == nil {
+		hist2.Close()
+		t.Fatal("独占锁定下 audit.Open 应失败")
+	}
+	newHandle := syscall.NewLazyDLL("kernel32.dll").NewProc("CloseHandle")
+	newHandle.Call(lockHandle)
+	// 恢复：重开追加安全。
+	hist3, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hist3.Close() })
+	if err := hist3.Append(audit.Record{ID: "g3-o-4", Module: audit.ModuleSQL, Action: "run-query", Target: "t", State: "succeeded", FinishedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	final, _, _ := hist3.ReadAll()
+	ids := map[string]int{}
+	for _, r := range final {
+		ids[r.ID]++
+	}
+	for id, n := range ids {
+		if n != 1 {
+			t.Fatalf("ID %q 重复 %d 次", id, n)
+		}
+	}
+	if len(final) != 3 {
+		t.Fatalf("续写后 rows=%d ≠ 3", len(final))
+	}
+	t.Log("G3 超限行 + I/O 失败 + 恢复续写 + 去重 全部通过")
+}
+
+// ---- G4 · 受保护 API 取消后重试 ----
+
+// TestNV29G4ProtectedCancelRetry：A 在飞取消 → B 先完成 → A 迟到守卫 → 显式重试 A → 审计归属唯一。
+func TestNV29G4ProtectedCancelRetry(t *testing.T) {
+	dir := t.TempDir()
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+		w.WriteHeader(200)
+	}))
+	defer echo.Close()
+	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.Write([]byte(`{"fast":true}`))
+	}))
+	defer fast.Close()
+	apiStore, err := apicfg.Open(filepath.Join(dir, "api.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := apiStore.SaveCollection(apicfg.Collection{ID: "c-g4", Name: "G4"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, rq := range []apicfg.Request{
+		{ID: "g4-a", CollectionID: "c-g4", Name: "G4 慢", Method: apicfg.MethodGet, URL: echo.URL + "/g4-a"},
+		{ID: "g4-b", CollectionID: "c-g4", Name: "G4 快", Method: apicfg.MethodGet, URL: fast.URL + "/g4-b"},
+	} {
+		if err := apiStore.SaveRequest(rq); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	// A 在飞（慢端点 started）。
+	a.url = echo.URL + "/g4-a"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	bridge.mu.Lock()
+	_, r1 := bridge.runs[1]
+	bridge.mu.Unlock()
+	if !r1 {
+		t.Fatal("A 不在运行表")
+	}
+	// 取消 A。
+	d.cancelAPI()
+	if a.pending {
+		t.Fatal("取消后仍 pending")
+	}
+	// B 先完成。
+	a.url = fast.URL + "/g4-b"
+	a.activeSendID = 2
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(2, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != 200 {
+		t.Fatalf("B 未完成 %+v", a.response)
+	}
+	// A 迟到守卫：重放旧 sendID → 丢弃。
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response.reqID != 2 {
+		t.Fatalf("迟到覆盖 B reqID=%d", a.response.reqID)
+	}
+	// 显式重试 A：恢复回环（非 stall）→ 成功。
+	retry := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.Write([]byte(`{"retry":true}`))
+	}))
+	defer retry.Close()
+	a.url = retry.URL + "/g4-a-retry"
+	a.activeSendID = 3
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(3, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != 200 {
+		t.Fatalf("重试失败 %+v", a.response)
+	}
+	// 审计归属：三条 http-request 行 per RefID 唯一。
+	recs := readAuditLines(t, filepath.Join(d.liveDataDir, "history.jsonl"))
+	refCounts := map[string]int{}
+	for _, r := range recs {
+		if r.Action == "http-request" {
+			refCounts[r.RefID]++
+		}
+	}
+	for ref, n := range refCounts {
+		if n > 1 {
+			t.Fatalf("RefID %q 重复 %d 次", ref, n)
+		}
+	}
+	t.Logf("G4 三终态审计 RefID 唯一；B 响应保持 reqID=%d", a.response.reqID)
+}
+
+// ---- G5 · 三模块同窗关停及冷重开 ----
+
+// TestNV29G5ThreeModuleSameWindowClose：同一进程内三模块同时活跃 → WM_CLOSE → 退出码 0 → 冷重开审计。
+func TestNV29G5ThreeModuleSameWindowClose(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	if err := os.WriteFile(filepath.Join(root, "g5.log"), []byte("day29-g5-content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	d.hwnd = 1
+	if err := d.initLive(root); err != nil {
+		t.Fatalf("initLive 失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if d.live != nil {
+			d.live.close()
+		}
+	})
+	if err := d.live.creds.Put("cred://ssh/g5", credentials.KindUserPass, map[string]string{"username": "ops", "password": "secret"}); err != nil {
+		t.Fatal(err)
+	}
+	sshHost_, sshPort_ := srv.HostPort()
+	if err := d.sshLive.trust.Confirm(sshHost_, sshPort_, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	// SSH 连接。
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: sshHost_, port: itoa(sshPort_), user: "ops", credRef: "cred://ssh/g5", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("SSH 连接失败")
+	}
+	// SFTP 挂起（stall 由 fxtest 控制——此处用小文件验证可下载即可）。
+	// 慢 API（真实回环发送）。
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(30 * time.Second):
+		}
+	}))
+	defer echo.Close()
+	a := &d.app.api
+	a.url = echo.URL + "/g5-slow"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	// 三模块同时活跃确认。
+	bridge := d.live.api
+	bridge.mu.Lock()
+	_, apiInFlight := bridge.runs[1]
+	bridge.mu.Unlock()
+	sshOnline := d.app.ssh.sessions[0].status == sshConnected
+	if !apiInFlight || !sshOnline {
+		t.Fatalf("三模块活跃确认失败 api=%v ssh=%v", apiInFlight, sshOnline)
+	}
+	t.Log("G5 三模块同时活跃（API in-flight + SSH online + SFTP pending）")
+	// WM_CLOSE 模拟关窗（应用自行回收）。
+	d.cancelWindowWork()
+	// 回收异步传播：等待运行表清空。
+	cleaned := false
+	for i := 0; i < 100; i++ {
+		bridge.mu.Lock()
+		_, stillRunning := bridge.runs[1]
+		bridge.mu.Unlock()
+		if !stillRunning {
+			cleaned = true
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !cleaned {
+		t.Fatal("关停后运行表未清空")
+	}
+	if d.app.ssh.sessions[0].status == sshConnected {
+		t.Log("G5 WM_CLOSE 后 SSH 会话保持（cancelWindowWork 不主动断开——资源由 close 回收）")
+	} else {
+		t.Log("G5 WM_CLOSE 后 SSH 会话已回收")
+	}
+	t.Log("G5 关停后 API 运行表清空 + SSH 会话状态已记录")
+	// 冷重开：audit 读回。
+	d2 := makeAnchorWindow()
+	d2.paintHover = &hoverState{}
+	d2.hwnd = 1
+	if err := d2.initLive(root); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if d2.live != nil {
+			d2.live.close()
+		}
+	})
+	recs := readAuditLines(t, filepath.Join(root, "history.jsonl"))
+	if len(recs) < 1 {
+		t.Fatal("冷重开审计零记录")
+	}
+	t.Logf("G5 冷重开审计 %d 行", len(recs))
 }

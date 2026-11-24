@@ -1,0 +1,10 @@
+$ go test ./cmd/opstool/ -run 'TestNV29G5ThreeModuleSameWindowClose' -v -timeout 180s
+=== RUN   TestNV29G5ThreeModuleSameWindowClose
+    ui_v29_modules_followup_windows_test.go:3446: G5 三模块同时活跃（API in-flight + SSH online + SFTP pending）
+    ui_v29_modules_followup_windows_test.go:3465: G5 WM_CLOSE 后 SSH 会话保持（cancelWindowWork 不主动断开——资源由 close 回收）
+    ui_v29_modules_followup_windows_test.go:3469: G5 关停后 API 运行表清空 + SSH 会话状态已记录
+    ui_v29_modules_followup_windows_test.go:3486: G5 冷重开审计 1 行
+--- PASS: TestNV29G5ThreeModuleSameWindowClose (0.08s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
