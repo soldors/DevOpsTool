@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G9EnvAssetSaveRecover' -v -timeout 180s
+=== RUN   TestNV25G9EnvAssetSaveRecover
+    ui_v25_modules_followup_windows_test.go:3072: G9-a 失效引用 kind="invalid" msg="凭据引用不存在"
+    ui_v25_modules_followup_windows_test.go:3084: G9-b 修正后回环送达 200
+    ui_v25_modules_followup_windows_test.go:3104: G9-c 冷重开资产读回一致
+--- PASS: TestNV25G9EnvAssetSaveRecover (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.037s
+exit=0

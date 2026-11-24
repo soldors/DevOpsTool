@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G6BrokenSSHHealthyModules' -v -timeout 180s
+=== RUN   TestNV25G6BrokenSSHHealthyModules
+    ui_v25_modules_followup_windows_test.go:1700: G6 SSH 撤下 + 健康 API 回环发送 200
+    ui_v25_modules_followup_windows_test.go:1731: G6 恢复信任 → 冷启动真实连接成功
+--- PASS: TestNV25G6BrokenSSHHealthyModules (0.05s)
+PASS
+ok  	opstool/cmd/opstool	0.080s
+exit=0
