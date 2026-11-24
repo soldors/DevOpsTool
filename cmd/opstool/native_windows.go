@@ -372,6 +372,8 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	}
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
+	// D2: 面板重建时恢复该会话保存的选区/光标/首可见行。
+	d.restoreSessionView(s)
 	return nil
 }
 
@@ -414,6 +416,8 @@ func (d *nativeWindow) activateSession(index int) {
 	if pane, ok := d.panes[s.id]; ok {
 		pane.Focus()
 	}
+	// D2: 恢复本标签的选区方向/光标/首可见行（切标签后）。
+	d.restoreSessionView(s)
 	d.invalidate()
 }
 

@@ -1039,14 +1039,50 @@ func (d *nativeWindow) switchModule(m module) {
 }
 
 func (d *nativeWindow) saveSessionView() {
-	// 从编辑器读回当前草稿与光标，保证切标签恢复。
+	// 从编辑器读回当前草稿与光标/选区/首可见行，保证切标签/重建恢复（D2）。
 	if s := d.app.currentSession(); s != nil {
 		if pane, ok := d.panes[s.id]; ok {
 			s.text = pane.GetText()
-			start, _ := pane.Selection()
+			start, end := pane.Selection()
+			s.selStart, s.selEnd = start, end
 			s.cursor = start
 			s.scrollTop = pane.FirstVisibleLine()
 		}
+	}
+}
+
+// restoreSessionView 把会话保存的光标/选区/首可见行写回其编辑器面板（D2：切标签/重建/主题后恢复）。
+// 位置按当前文本长度夹紧，避免全文变化后越界。
+func (d *nativeWindow) restoreSessionView(s *session) {
+	if s == nil {
+		return
+	}
+	pane, ok := d.panes[s.id]
+	if !ok {
+		return
+	}
+	n := len(s.text)
+	cs := s.selStart
+	ce := s.selEnd
+	if cs < 0 {
+		cs = 0
+	}
+	if cs > n {
+		cs = n
+	}
+	if ce < 0 {
+		ce = 0
+	}
+	if ce > n {
+		ce = n
+	}
+	if cs != ce {
+		pane.SetSelection(cs, ce)
+	} else {
+		pane.SetCaret(cs)
+	}
+	if s.scrollTop > 0 {
+		pane.SetFirstVisibleLine(s.scrollTop)
 	}
 }
 

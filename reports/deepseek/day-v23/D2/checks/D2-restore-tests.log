@@ -1,0 +1,9 @@
+=== RUN   TestD22ScintillaPaneLifecycle
+--- PASS: TestD22ScintillaPaneLifecycle (0.11s)
+=== RUN   TestD23ScintillaSelectionViewRestore
+    ui_v23_scintilla_restore_windows_test.go:67: restore ok: sel=[22,34] firstVisible=2 (CJK+supp plane)
+--- PASS: TestD23ScintillaSelectionViewRestore (0.03s)
+=== RUN   TestD23ScintillaRestoreClampAfterShrink
+--- PASS: TestD23ScintillaRestoreClampAfterShrink (0.02s)
+PASS
+ok  	opstool/cmd/opstool	0.200s

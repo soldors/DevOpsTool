@@ -183,6 +183,8 @@ type session struct {
 	name          string
 	text          string
 	cursor        int
+	selStart      int // D2: 选区起点（anchor，UTF-8 字节）
+	selEnd        int // D2: 选区终点（caret，UTF-8 字节）；等于 cursor 时无选区
 	scrollTop     int
 	assetID       string // 绑定的执行目标
 	browse        string // 浏览上下文（对象树当前展开的连接）；与执行目标分离
