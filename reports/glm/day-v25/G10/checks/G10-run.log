@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G10CandidateVerification' -v -timeout 120s
+=== RUN   TestNV25G10CandidateVerification
+    ui_v25_modules_followup_windows_test.go:3165: G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过
+--- PASS: TestNV25G10CandidateVerification (0.18s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

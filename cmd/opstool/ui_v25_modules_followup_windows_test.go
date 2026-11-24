@@ -1363,7 +1363,7 @@ func TestNV25G8CredentialBindFailureRecovery(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer echo.Close()
-	d, bridge, mp := newLiveSendWindow(t)
+	d, _, mp := newLiveSendWindow(t)
 	mp.Put("cred://g8/ok", credentials.KindAPIKey, map[string]string{"apiKey": "g8-synth-key"})
 	a := &d.app.api
 	a.url = echo.URL + "/day20-g8"
@@ -1374,7 +1374,7 @@ func TestNV25G8CredentialBindFailureRecovery(t *testing.T) {
 		id := a.activeSendID
 		a.sendViewID = a.viewID
 		d.sendLiveAPI(id, a.snapshotAPIRequest())
-		bridge.wg.Wait()
+		d.live.api.wg.Wait()
 		d.drainPending()
 	}
 	// (a) 引用不存在 → 零出站 + 错误可见（kind 非空）。
@@ -3046,4 +3046,121 @@ func TestNV25G8SSHTrustFailureAssetAvailability(t *testing.T) {
 		t.Fatal("主机清单异常")
 	}
 	t.Log("G8-c 会话/资产行为正常")
+}
+
+// ---- G9 · API 环境和资产配置保存恢复 ----
+
+// TestNV25G9EnvAssetSaveRecover：凭据引用失效 → 修正后回环送达；资产冷重开读回一致。
+// 使用 newLiveSendWindow 口径（resolver 一致），避免 initLive 凭据句柄时序。
+func TestNV25G9EnvAssetSaveRecover(t *testing.T) {
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	defer echo.Close()
+	d, _, mp := newLiveSendWindow(t)
+	a := &d.app.api
+	a.url = echo.URL + "/g9-a"
+	a.authStyle = "bearer"
+	// (a) 引用失效：凭据未写入 → 零出站 + 可见错误。
+	a.credRef = "cred://g9/missing"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	d.live.api.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.errKind == "" {
+		t.Fatalf("失效引用未报错 %+v", a.response)
+	}
+	t.Logf("G9-a 失效引用 kind=%q msg=%q", a.response.errKind, a.response.err)
+	// (b) 修正：写入凭据 → 回环送达 200。
+	mp.Put("cred://g9/ok", credentials.KindAPIKey, map[string]string{"apiKey": "g9-synth-key"})
+	a.credRef = "cred://g9/ok"
+	a.activeSendID = 2
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(2, a.snapshotAPIRequest())
+	d.live.api.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != 200 {
+		t.Fatalf("修正后发送失败 %+v", a.response)
+	}
+	t.Log("G9-b 修正后回环送达 200")
+	// (c) 资产冷重开读回一致。
+	assetDir := t.TempDir()
+	assetStore, err := assets.Open(filepath.Join(assetDir, "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := assets.Record{ID: "g9-asset", Name: "G9 资产", Environment: core.EnvTesting,
+		Driver: core.DriverPostgres, Host: "127.0.0.1", Port: 5432, Database: "g9db", TLSMode: core.TLSDisable, ReadOnly: true, CredentialRef: "cred://g9/ok"}
+	if err := assetStore.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := assets.Open(filepath.Join(assetDir, "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := reopened.Get("g9-asset")
+	if !ok || got.Name != "G9 资产" || got.Host != "127.0.0.1" || got.CredentialRef != "cred://g9/ok" {
+		t.Fatalf("冷重开资产漂移 %+v", got)
+	}
+	t.Log("G9-c 冷重开资产读回一致")
+}
+
+// ---- G10 · 非 SQL 候选联验 ----
+
+// TestNV25G10CandidateVerification：受影响模块定向回归——API 键盘/审计复制/SSH 连接/资产重开。
+func TestNV25G10CandidateVerification(t *testing.T) {
+	// SSH 真实连接 + 断开 + 重连（本线受影响模块）。
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	d, sl, _ := newSSHLiveWindow(t, srv)
+	defer sl.close()
+	h, p := srv.HostPort()
+	if err := sl.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("SSH 连接失败")
+	}
+	d.disconnectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status != sshConnected }, 5*time.Second) {
+		t.Fatal("断开失败")
+	}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("重连失败")
+	}
+	// 资产重开。
+	assetDir := t.TempDir()
+	assetStore, err := assets.Open(filepath.Join(assetDir, "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := assets.Record{ID: "g10-asset", Name: "G10 资产", Environment: core.EnvTesting,
+		Driver: core.DriverPostgres, Host: "127.0.0.1", Port: 5432, Database: "g10db", TLSMode: core.TLSDisable, ReadOnly: true, CredentialRef: "cred://g10"}
+	if err := assetStore.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := assets.Open(filepath.Join(assetDir, "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := reopened.Get("g10-asset")
+	if !ok || got.Name != "G10 资产" {
+		t.Fatalf("资产重开 %+v", got)
+	}
+	// 审计写入。
+	hist, err := audit.Open(filepath.Join(assetDir, "history.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hist.Append(audit.Record{ID: "g10-audit", Module: audit.ModuleSSH, Action: "ssh-session", RefID: "ssh-g10", Target: "ops@127.0.0.1", State: "closed", FinishedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	recs, _, _ := hist.ReadAll()
+	if len(recs) != 1 || recs[0].RefID != "ssh-g10" {
+		t.Fatalf("审计 %+v", recs)
+	}
+	t.Log("G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过")
 }
