@@ -1,0 +1,4 @@
+=== RUN   TestN30PageButtons
+--- PASS: TestN30PageButtons (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.030s
