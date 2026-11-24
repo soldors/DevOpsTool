@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV18G5AuditCopySummaryMasked' -v -timeout 120s
+=== RUN   TestNV18G5AuditCopySummaryMasked
+    ui_v18_modules_followup_windows_test.go:757: G5 摘要 "审计 11:21:21 · API · http-request · GET http://127.0.0.1:12391 · 成功 · 2 ms"
+--- PASS: TestNV18G5AuditCopySummaryMasked (0.03s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

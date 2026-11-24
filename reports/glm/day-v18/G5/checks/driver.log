@@ -1,0 +1,19 @@
+[11:23:49.913] fixture up ssh=127.0.0.1:6357
+[11:23:49.929] app pid=79296
+[11:23:54.627] ssh connected
+[11:24:06.609] G5: dialog auto-returned
+[11:24:10.816] shot 01-download-done
+[11:24:10.820] clipboard baseline set
+[11:24:11.038] instance-1 exited=True code=0
+[11:24:11.048] history records: 2
+[11:24:11.055] audit instance pid=81892
+[11:24:13.182] shot 02-audit-reopened
+[11:24:14.755] shot 03-searched
+[11:24:14.756] searched sftp
+[11:24:16.051] shot 04-detail-open
+[11:24:16.052] detail opened
+[11:24:17.357] shot 05-copied
+[11:24:17.361] clipboard readback: 审计 11:24:07 · SFTP · sftp-download · 127.0.0.1:6357 · 成功 · 11 ms
+[11:24:17.366] CLIPBOARD OK (审计摘要格式)
+[11:24:17.686] fixture exited=True code=0
+[11:24:17.688] DRIVER COMPLETE

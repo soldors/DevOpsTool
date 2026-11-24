@@ -1,0 +1,6 @@
+=== RUN   TestDayV18G1Serve
+    ui_v18_modules_followup_windows_test.go:104: G1 夹具就绪 host=127.0.0.1 port=6357 fp=SHA256:hW/xTyAWhsNZSGfcANypszzSQqW9Jlgzy2I+wzwGQ44 root=C:\Users\admin\AppData\Local\Temp\TestDayV18G1Serve828863342\001 dataDir=C:\Users\admin\AppData\Local\Temp\TestDayV18G1Serve828863342\002
+    ui_v18_modules_followup_windows_test.go:109: G1 驱动完成：SFTP 请求数 2，认证次数 4
+--- PASS: TestDayV18G1Serve (27.67s)
+PASS
+ok  	opstool/cmd/opstool	27.701s

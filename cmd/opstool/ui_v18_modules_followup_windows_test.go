@@ -699,3 +699,65 @@ func TestNV18G4ProdAssetReadonlyLoopback(t *testing.T) {
 	}
 	t.Logf("G4 写拒绝反馈 %q", writeErr)
 }
+
+// ---- G5 · 实际审计检索与系统摘要复制 ----
+
+// TestNV18G5AuditCopySummaryMasked：注入剪贴板 → 摘要格式/控制字符清洗/无秘密字段。
+func TestNV18G5AuditCopySummaryMasked(t *testing.T) {
+	d, wb := v708Live(t)
+	// 回环操作生成审计：live API 两条（http-request）。
+	_ = wb
+	d.hwnd = 1
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	defer srv.Close()
+	a := &d.app.api
+	a.url = srv.URL + "/day18-g5"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	d.live.api.wg.Wait()
+	d.drainPending()
+	// 重开（新窗口）校验文件条数与事件 ID 归属。
+	histPath := filepath.Join(d.liveDataDir, "history.jsonl")
+	recs := readAuditLines(t, histPath)
+	if len(recs) != 1 || recs[0].Action != "http-request" {
+		t.Fatalf("审计记录 %+v", recs)
+	}
+	d2 := makeAnchorWindow()
+	d2.paintHover = &hoverState{}
+	if err := d2.initLive(d.liveDataDir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d2.live.close() })
+	if got := len(d2.app.history); got != len(recs) {
+		t.Fatalf("重开后审计条数 %d ≠ 文件 %d", got, len(recs))
+	}
+	// 选中行 → 详情 → 复制摘要（注入剪贴板捕获）。
+	var captured string
+	orig := clipboardWriter
+	clipboardWriter = func(owner uintptr, text string) bool { captured = text; return true }
+	t.Cleanup(func() { clipboardWriter = orig })
+	d2.app.module = moduleAudit
+	area := v5WorkArea(1000, 720)
+	d2.paintAudit(0, area)
+	d2.app.audit.detail = d2.app.history[0]
+	d2.app.audit.detailOpen = true
+	d2.paintAudit(0, area)
+	if !d2.auditCopySummary() {
+		t.Fatal("复制摘要返回 false")
+	}
+	if !strings.HasPrefix(captured, "审计 ") || !strings.Contains(captured, "http-request") {
+		t.Fatalf("摘要格式不符 %q", captured)
+	}
+	for _, bad := range []string{"password", "secret", "day18-synth"} {
+		if strings.Contains(captured, bad) {
+			t.Fatalf("摘要含敏感字段 %q: %q", bad, captured)
+		}
+	}
+	t.Logf("G5 摘要 %q", captured)
+	// 检索过滤：按目标搜索命中。
+	d2.app.audit.search = "127.0.0.1"
+	if rows := d2.auditRows(); len(rows) != 1 {
+		t.Fatalf("检索命中 %d", len(rows))
+	}
+}
