@@ -1,0 +1,10 @@
+=== RUN   TestD26CatalogReorderByIdentity
+--- PASS: TestD26CatalogReorderByIdentity (0.00s)
+=== RUN   TestD26CatalogStaleOldPageNoop
+--- PASS: TestD26CatalogStaleOldPageNoop (0.00s)
+=== RUN   TestD26CatalogCrossSchemaSameName
+--- PASS: TestD26CatalogCrossSchemaSameName (0.00s)
+=== RUN   TestD26CatalogFilteredStaleNoop
+--- PASS: TestD26CatalogFilteredStaleNoop (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
