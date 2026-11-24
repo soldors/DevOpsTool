@@ -216,6 +216,15 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
+			case "sftp-download":
+				ssh := &d.app.ssh
+				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
+					(d.live == nil || d.sshLive != nil) {
+					if sess := ssh.activeSession(); sess != nil && sess.sftpOpen {
+						d.dispatch(r.action)
+						return true
+					}
+				}
 			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export",
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
