@@ -32,6 +32,26 @@
 | 06 | C43 | PARTIAL | `76b7086c2ddacfc2bb2ccc09873ddfe2f18fdd41` |
 | 06 | C44 | PARTIAL | `553784800eacc4ddf4b36f5156f4bfa9913ef3c7` |
 | 06 | C45 | PARTIAL | `0e1c84e26c77d7e9bd2d571ac20a6dd04fc666c0` |
+| 07 | C16 | PASS | `d7141f27f8861f5627b97461de706b4f830e399f` |
+| 07 | C17 | PASS | `84ea9c0f789c6d4231a8c28c02e79dbbe9a14f0e` |
+| 07 | C18 | PASS | `bdb04edb2c5fcf9dbb0c81cd8b3a1807efeccf54` |
+| 07 | C19 | PASS | `1be12fb0075580ddfbe14847eaefe8a822466338` |
+| 07 | C20 | PASS | `75a71aa6f8c43246156c7c82758c9b2087cd065a` |
+| 08 | C21 | PASS | `be42ebcae4d1d0b8cdce1599a41f1fcfd3fec184` |
+| 08 | C22 | PASS | `2e51ae4e42a3d8f4aed06e59c08710842115a8bc` |
+| 08 | C23 | PASS | `d79ffdb5562386e76e1ccc2f5b4718b03d1695b0` |
+| 08 | C24 | PASS | `da0146ae660d66d9fd8be512e3047987a8296bbd` |
+| 08 | C25 | PASS | `0967acece2d5f04ecdf8b367e3bf27e12586d3ff` |
+| 09 | C26 | PASS | `f191aa8703fe51a6c2112d53d30527b4e7f1ce2d` |
+| 09 | C27 | PASS | `ea162cc9a18c7e368ce9ac1f1b363571d381e690` |
+| 09 | C28 | PASS | `9f03807842614ca00096243a77d9796df4cfac86` |
+| 09 | C29 | PASS | `f938b4f85255c18a46e74bdc1cebd539597a0c57` |
+| 09 | C30 | PASS | `b68ba853bdc710b002f21c270ed5318d39fe8be0` |
+| 10 | C46 | PASS | `7135c019bf82ddb65f88cf9ac87fcd21de6bc09c` |
+| 10 | C47 | PASS | `afb3f3be7d630c8c655892efcdbcf63f677ee864` |
+| 10 | C48 | PASS | `d322f7ef63b59427da0a83d219b630f17f7aae72` |
+| 10 | C49 | PASS | `15baf2b3bdc5afdf3cbacfebfe2bf9136315bd0d` |
+| 10 | C50 | PASS | `c20d63ae9814a74cb6b94432f0a75064a3f7505e` |
 
 ## 复用夹具
 
@@ -42,4 +62,7 @@
 - postgres：`night30_live_test.go` 的共享隔离 PG16 预览、取消、prepared 与组合链路夹具；`night30_retry_live_test.go` 的握手超时；`night30_errors_test.go` 的分类/脱敏。
 - export：`night30_csv_stress_test.go` 的空行、宽表与 Windows 打开读取者边界；`night30_stage_test.go` 的手动提交 deadline。
 
-第一轮 30 项已完成；下一轮从 C16 开始。所有证据与报告留本地。
+- postgres：`night30_catalog_live_test.go` 的目录名称/分页/零列/只读/池重开；`night30_types_live_test.go` 的微秒、自定义类型与半小时偏移；C18 修复无时区时间小数精度。
+- result/export/sqltext：第二轮新增性能、视图身份、进度/终态/恢复、声明序列、全角分号与双架构摘要夹具。
+
+下一项：C51。所有证据与报告留本地。
