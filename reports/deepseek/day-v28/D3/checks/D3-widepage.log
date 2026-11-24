@@ -1,0 +1,8 @@
+=== RUN   TestD28WidePageClampOnResize
+    ui_v28_sql_widetable_page_windows_test.go:53: perPage big=6 small=3; last big page 1667 -> clamped small page 3333/3334
+--- PASS: TestD28WidePageClampOnResize (0.01s)
+=== RUN   TestD28KeyboardCrossPage
+    ui_v28_sql_widetable_page_windows_test.go:81: cross-page ok: selected=7 page=2 sourceIndex=7
+--- PASS: TestD28KeyboardCrossPage (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
