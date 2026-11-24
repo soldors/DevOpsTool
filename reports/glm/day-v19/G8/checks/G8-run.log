@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV19G8CancelLateResponseIsolation' -v -timeout 180s
+=== RUN   TestNV19G8CancelLateResponseIsolation
+    ui_v19_modules_followup_windows_test.go:1127: G8 迟到响应被丢弃，B 的响应保持
+--- PASS: TestNV19G8CancelLateResponseIsolation (30.01s)
+PASS
+ok  	opstool/cmd/opstool	30.033s
+exit=0
