@@ -3,7 +3,6 @@
 Status: PASS
 
 Evidence: INJECT|checks/G8-run.log
-Evidence: LOCAL|checks/G8-driver-screens.png
 
 ## 结论
 
