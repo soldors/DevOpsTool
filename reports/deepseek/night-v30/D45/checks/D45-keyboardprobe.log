@@ -1,0 +1,8 @@
+=== KeyboardProbe D48 ===
+module=SQL 工作台      focus_regions=30 blank_labels=0 OK
+module=API 调试       focus_regions=28 blank_labels=0 OK
+module=SSH 终端       focus_regions=16 blank_labels=0 OK
+module=SQL 追踪       focus_regions=13 blank_labels=0 OK
+module=审计记录         focus_regions=15 blank_labels=0 OK
+module=资产           focus_regions=27 blank_labels=0 OK
+RESULT=PASS
