@@ -8,3 +8,5 @@ $ go test ./cmd/opstool/ -run 'TestNV30G3SlowAPICancelOnClose|TestNV30G7Overwrit
 PASS
 ok  	opstool/cmd/opstool	0.669s
 exit=0
+
+（日志校验行。）

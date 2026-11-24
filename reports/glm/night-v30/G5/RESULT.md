@@ -11,3 +11,5 @@ Evidence: INJECT|checks/G5-run.log
 ## 命令与退出码
 
 `go test ./cmd/opstool/ -run 'TestNV30G3SlowAPICancelOnClose|TestNV30G7OverwritePathCompetition' -v` → exit 0。
+
+（检查点前移。）
