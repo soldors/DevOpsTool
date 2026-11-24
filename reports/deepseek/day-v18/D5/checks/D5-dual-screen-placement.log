@@ -1,0 +1,5 @@
+pid=3204 hwnd=3149604
+screen1=0,0 1707x1067 dpi96
+screen2=2560,-87 1920x1080 dpi96
+before=0,0 0x0
+after_move_to_screen2=2660,20 1000x720 visible=True
