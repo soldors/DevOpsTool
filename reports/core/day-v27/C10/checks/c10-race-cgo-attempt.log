@@ -1,0 +1,7 @@
+# runtime/cgo
+cgo: C compiler "gcc" not found: exec: "gcc": executable file not found in %PATH%
+FAIL	opstool/internal/core/result [build failed]
+FAIL	opstool/internal/core/export [build failed]
+FAIL	opstool/internal/core/sqltext [build failed]
+FAIL
+exit=1

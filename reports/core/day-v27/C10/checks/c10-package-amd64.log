@@ -1,0 +1,8 @@
+ok  	opstool/internal/core/result	0.503s
+ok  	opstool/internal/core/export	0.412s
+ok  	opstool/internal/core/sqltext	0.018s
+ok  	opstool/internal/core/result	0.697s
+ok  	opstool/internal/core/export	0.449s
+ok  	opstool/internal/core/sqltext	0.024s
+amd64_exit=0
+386_exit=0
