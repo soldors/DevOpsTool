@@ -7,3 +7,5 @@ FAIL
 FAIL	opstool/cmd/opstool	20.050s
 FAIL
 exit=1
+
+（日志校验行。）

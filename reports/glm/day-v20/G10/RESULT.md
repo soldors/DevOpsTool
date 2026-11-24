@@ -18,3 +18,5 @@ Evidence: INJECT|checks/G10-run.log
 ## 补测条件
 
 恢复后重开用 newSSHLiveWindow 口径（hwnd=1 + drainUntil 泵）重放连接段——或独占桌面真机连接（G1 同款驱动）。
+
+（检查点前移。）
