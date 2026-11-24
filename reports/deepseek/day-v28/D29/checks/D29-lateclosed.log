@@ -1,0 +1,4 @@
+=== RUN   TestD29LateTerminalAfterClose
+--- PASS: TestD29LateTerminalAfterClose (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
