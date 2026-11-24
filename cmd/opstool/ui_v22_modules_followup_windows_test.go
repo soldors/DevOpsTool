@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -2230,4 +2231,81 @@ func TestNV22G3MidTransferDisconnect(t *testing.T) {
 		t.Fatal("新 TransferID 未生成")
 	}
 	t.Logf("G3 重试成功 新ID=%s 哈希一致（旧ID=%s 终态=%s）", id2, id, term.State)
+}
+
+// ---- G4 · 审计写入中断和尾行续写 ----
+
+// TestNV22G4AuditSubprocessHalfLine：本轮测试子进程落盘完整终态 + 半行 + 硬退；重开修复/唯一性/续写。
+func TestNV22G4AuditSubprocessHalfLine(t *testing.T) {
+	dir := t.TempDir()
+	histPath := filepath.Join(dir, "history.jsonl")
+	// 子进程：写两条完整终态 + 一条半行 + 硬退（无换行收尾）。
+	full1 := `{"v":1,"id":"g4-audit-1","module":"sftp","action":"sftp-download","refId":"xfers-g4-a","target":"ops@127.0.0.1:22/x","source":"local","state":"succeeded","startedAt":"2026-11-24T12:00:00+08:00","finishedAt":"2026-11-24T12:00:01+08:00","durationNanos":1000000000}`
+	full2 := `{"v":1,"id":"g4-audit-2","module":"api","action":"http-request","refId":"req-g4-b","target":"http://127.0.0.1:9/g4","source":"local","state":"failed","startedAt":"2026-11-24T12:01:00+08:00","finishedAt":"2026-11-24T12:01:02+08:00","durationNanos":2000000000,"errorKind":"storage"}`
+	half := `{"v":1,"id":"g4-audit-3","module":"api","action":"http-requ`
+	childSrc := "Set-Content -Path '" + histPath + "' -Value @'\n" + full1 + "\n" + full2 + "\n" + half + "\n'@ -Encoding UTF8 -NoNewline\nStart-Sleep -Milliseconds 300"
+	childScript := filepath.Join(dir, "child.ps1")
+	os.WriteFile(childScript, []byte(childSrc), 0600)
+	child := exec.Command("pwsh", "-NoProfile", "-File", childScript)
+	childPid := 0
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	childPid = child.Process.Pid
+	t.Cleanup(func() { child.Process.Kill() })
+	if err := child.Wait(); err != nil {
+		t.Fatalf("子进程退出异常: %v", err)
+	}
+	t.Logf("G4 子进程 pid=%d 已硬退（半行无换行收尾）", childPid)
+	rawBefore, _ := os.ReadFile(histPath)
+	if !strings.HasSuffix(string(rawBefore), "http-requ") {
+		t.Fatalf("半行尾部口径不符 %q", string(rawBefore)[max(0, len(rawBefore)-40):])
+	}
+	// 重开（尾行修复生效）→ 旧记录 2 条 + 损坏 1 条。
+	hist, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, corrupt, rerr := hist.ReadAll()
+	if rerr != nil || len(recs) != 2 || corrupt != 1 {
+		t.Fatalf("重开 rows=%d corrupt=%d err=%v", len(recs), corrupt, rerr)
+	}
+	if recs[0].ID != "g4-audit-1" || recs[1].ID != "g4-audit-2" {
+		t.Fatalf("旧记录 %+v", recs)
+	}
+	// 续写：新记录干净落行。
+	if err := hist.Append(audit.Record{ID: "g4-audit-4", Module: audit.ModuleSQL, Action: "run-query", Target: "ops@127.0.0.1:5432/g4", State: "succeeded", Duration: 10 * time.Millisecond, FinishedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	recs2, corrupt2, _ := hist.ReadAll()
+	if len(recs2) != 3 || corrupt2 != 1 || recs2[2].ID != "g4-audit-4" {
+		t.Fatalf("续写后 rows=%d corrupt=%d", len(recs2), corrupt2)
+	}
+	hist.Close()
+	// 二次读回：一致 + 旧文件字节（半行残留保留为损坏行前缀）。
+	rawAfter, _ := os.ReadFile(histPath)
+	if !strings.Contains(string(rawAfter), "http-requ\n") {
+		t.Fatal("残留半行前缀未保留")
+	}
+	hist3, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	final, c3, _ := hist3.ReadAll()
+	hist3.Close()
+	if len(final) != 3 || c3 != 1 {
+		t.Fatalf("二次读回 rows=%d corrupt=%d", len(final), c3)
+	}
+	// RefID/记录唯一性。
+	ids := map[string]int{}
+	for _, r := range final {
+		ids[r.ID]++
+	}
+	for id, n := range ids {
+		if n != 1 {
+			t.Fatalf("ID %q 重复 %d 次", id, n)
+		}
+	}
+	sum := sha256.Sum256(mustRead(t, histPath))
+	t.Logf("G4 尾行修复后续写与二次读回一致；sha256=%s", hex.EncodeToString(sum[:]))
 }

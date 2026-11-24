@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,9 +120,23 @@ func (s *Store) ensureOpen() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法创建历史目录", err)
 	}
-	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法打开历史文件", err)
+	}
+	// day-v22 G4 尾行修复：崩溃/中断残留的半行以换行终结，
+	// 避免与后续追加合并成损坏行；残留半行在 ReadAll 计为损坏行（既有契约）。
+	if info, serr := f.Stat(); serr == nil && info.Size() > 0 {
+		if _, serr := f.Seek(-1, io.SeekEnd); serr == nil {
+			var last [1]byte
+			if _, rerr := f.Read(last[:]); rerr == nil && last[0] != '\n' {
+				if _, werr := f.Write([]byte("\n")); werr != nil {
+					f.Close()
+					return core.NewError(core.ErrStorage, "audit.open", "尾行修复写入失败", werr)
+				}
+				_ = f.Sync()
+			}
+		}
 	}
 	s.file = f
 	return nil

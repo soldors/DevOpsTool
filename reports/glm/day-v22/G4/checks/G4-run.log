@@ -1,0 +1,10 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G4AuditSubprocessHalfLine' -v -timeout 120s
+=== RUN   TestNV22G4AuditSubprocessHalfLine
+    ui_v22_modules_followup_windows_test.go:2259: G4 子进程 pid=188788 已硬退（半行无换行收尾）
+    ui_v22_modules_followup_windows_test.go:2310: G4 尾行修复后续写与二次读回一致；sha256=bbfa18d00326d7513c4204c6d82398cae669a06e4e978b4135c2564b39f8bd7c
+--- PASS: TestNV22G4AuditSubprocessHalfLine (0.94s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
+--- audit 包回归
+ok  	opstool/internal/core/audit	(cached)
