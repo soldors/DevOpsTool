@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "collections": [
+    {
+      "id": "c-g4",
+      "name": "G4 集合",
+      "createdAt": "2026-11-24T08:31:03Z",
+      "updatedAt": "2026-11-24T08:31:03Z"
+    }
+  ],
+  "environments": null,
+  "requests": [
+    {
+      "id": "g4-req-1",
+      "collectionId": "c-g4",
+      "name": "day21-g4-A",
+      "method": "GET",
+      "url": "http://127.0.0.1:6591/day21-g4-a?名=值\u0026esc=%2F",
+      "headers": null,
+      "body": "",
+      "timeoutSec": 0,
+      "createdAt": "2026-11-24T08:31:03Z",
+      "updatedAt": "2026-11-24T08:31:12Z"
+    },
+    {
+      "id": "g4-req-2",
+      "collectionId": "c-g4",
+      "name": "day21-g4-B",
+      "method": "GET",
+      "url": "http://127.0.0.1:6591/day21-g4-b",
+      "headers": null,
+      "body": "",
+      "timeoutSec": 0,
+      "createdAt": "2026-11-24T08:31:03Z",
+      "updatedAt": "2026-11-24T08:31:21Z"
+    }
+  ]
+}

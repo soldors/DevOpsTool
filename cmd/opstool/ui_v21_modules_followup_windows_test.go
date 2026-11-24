@@ -264,6 +264,22 @@ func TestDayV21G2Serve(t *testing.T) {
 	if err := creds.Put("cred://api/test", credentials.KindAPIKey, map[string]string{"apiKey": "day18-synth-key-777"}); err != nil {
 		t.Fatal(err)
 	}
+	// G4 种子：同名不同 ID 两条请求（应用启动即加载）。
+	store, serr := apicfg.Open(filepath.Join(dataDir, "api.json"))
+	if serr != nil {
+		t.Fatal(serr)
+	}
+	if err := store.SaveCollection(apicfg.Collection{ID: "c-g4", Name: "G4 集合"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, rq := range []apicfg.Request{
+		{ID: "g4-req-1", CollectionID: "c-g4", Name: "day21-g4-A", Method: apicfg.MethodGet, URL: echo.URL + "/g4-seed-1"},
+		{ID: "g4-req-2", CollectionID: "c-g4", Name: "day21-g4-B", Method: apicfg.MethodGet, URL: echo.URL + "/g4-seed-2"},
+	} {
+		if err := store.SaveRequest(rq); err != nil {
+			t.Fatal(err)
+		}
+	}
 	stopFile := filepath.Join(t.TempDir(), "stop")
 	mu.Lock()
 	callsSnapshot := append([]string(nil), calls...)

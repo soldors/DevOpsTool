@@ -1,0 +1,16 @@
+[16:31:03.903] fixture up echo=http://127.0.0.1:6591
+[16:31:03.939] app pid=165516
+[16:31:05.447] shot 01-api-start 1280x800
+[16:31:10.233] shot 02-url1-typed 1280x800
+[16:31:10.235] url1 typed (中文+转义参数)
+[16:31:12.849] shot 03-sent-r1 1280x800
+[16:31:12.851] r1 sent
+[16:31:13.861] r1 saved
+[16:31:21.265] shot 04-sent-r2 1280x800
+[16:31:22.285] r2 saved
+[16:31:22.297] api.json sha256=ee77b77aff061ef19f3e397e9061adb4b246f667ec232c90c7de2fd3ab00d9d9
+[16:31:25.244] shot 06-reopened 1280x800
+[16:31:25.245] reopened (侧栏应含两条 day21-g4 请求)
+[16:31:27.457] fixture:     ui_v21_modules_followup_windows_test.go:305: G2 回环实收: GET /day21-g4-a?名=值&esc=%2F auth="" bodylen=0
+[16:31:27.459] fixture:     ui_v21_modules_followup_windows_test.go:305: G2 回环实收: GET /day21-g4-b auth="" bodylen=0
+[16:31:27.460] DRIVER COMPLETE
