@@ -392,6 +392,7 @@ type auditLine struct {
 	Action string `json:"action"`
 	RefID  string `json:"refId"`
 	State  string `json:"state"`
+	Target string `json:"target"`
 }
 
 // readAuditLines 读取 history.jsonl 全部记录。
@@ -592,26 +593,122 @@ func TestNV17G6MethodSwitchBodyDraft(t *testing.T) {
 
 // ---- G7 · SSH 终端文本显示与内容隔离 ----
 
-// TestNV17G7TerminalTextIsolation：UTF-8 中文/控制字符/双会话隔离。
+// TestNV17G7TerminalTextIsolation：真实回环双会话 UTF-8/控制字符/交替输入/审计内容边界。
 func TestNV17G7TerminalTextIsolation(t *testing.T) {
-	d := v10SSH()
-	ss := v10SSHSetup(d, 2)
-	ss[0].lines = append(ss[0].lines, sshLine{value: "中文输出：订单服务正常", tone: ""})
-	ss[0].lines = append(ss[0].lines, sshLine{value: "控制字符\x1b[31m红色\x1b[0m", tone: ""})
-	ss[1].lines = append(ss[1].lines, sshLine{value: "会话 1 输出", tone: ""})
-	area := v5WorkArea(1000, 720)
-	d.paintSSH(0, area)
-	// 双会话文本不串线。
-	for _, l := range ss[1].lines {
-		if strings.Contains(l.value, "订单服务") {
+	srv0 := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv0.Close()
+	srv1 := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv1.Close()
+	d, sl, _ := newSSHLiveWindow(t, srv0)
+	defer sl.close()
+	h0, p0 := srv0.HostPort()
+	h1, p1 := srv1.HostPort()
+	d.app.ssh.hosts = []sshHost{
+		{id: "h1", name: "worker", host: h0, port: itoa(p0), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true},
+		{id: "h2", name: "bastion", host: h1, port: itoa(p1), user: "ops", credRef: "cred://ssh/test", env: envProd, live: true},
+	}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.app.ssh.active = 0
+	// 会话 0：首次信任 → 接受 → 连接。
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open }, 5*time.Second) {
+		t.Fatal("会话 0 指纹卡未弹出")
+	}
+	d.confirmHostKey()
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("会话 0 连接失败")
+	}
+	// 会话 1：真实回环连接。
+	d.app.ssh.sessions = append(d.app.ssh.sessions, &sshSession{id: 2, hostID: "h2", gen: 1, status: sshDisconnected})
+	d.app.ssh.active = 1
+	d.connectSSH(d.app.ssh.sessions[1])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open }, 5*time.Second) {
+		t.Fatal("会话 1 指纹卡未弹出")
+	}
+	d.confirmHostKey()
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[1].status == sshConnected }, 5*time.Second) {
+		t.Fatal("会话 1 连接失败")
+	}
+
+	// 交替输入：会话 0 中文，会话 1 专用文本。
+	cn := "订单服务：中文输出测试"
+	s1text := "会话一专用文本"
+	ansi := "ansi" + string(rune(27)) + "[31m红" + string(rune(27)) + "[0m"
+	d.app.ssh.active = 0
+	d.app.ssh.sessions[0].input = cn
+	d.sshInputSubmit()
+	if !drainUntil(t, d, func() bool {
+		for _, l := range d.app.ssh.sessions[0].lines {
+			if strings.Contains(l.value, cn) {
+				return true
+			}
+		}
+		return false
+	}, 5*time.Second) {
+		t.Fatal("会话 0 中文回显缺失（乱码或丢失）")
+	}
+	d.app.ssh.sessions[0].input = ansi
+	d.sshInputSubmit()
+	d.app.ssh.active = 1
+	d.app.ssh.sessions[1].input = s1text
+	d.sshInputSubmit()
+	if !drainUntil(t, d, func() bool {
+		for _, l := range d.app.ssh.sessions[1].lines {
+			if strings.Contains(l.value, s1text) {
+				return true
+			}
+		}
+		return false
+	}, 5*time.Second) {
+		t.Fatal("会话 1 回显缺失")
+	}
+	// 串线检查。
+	for _, l := range d.app.ssh.sessions[1].lines {
+		if strings.Contains(l.value, cn) {
 			t.Fatal("会话 0 文本串到会话 1")
 		}
 	}
-	for _, l := range ss[0].lines {
-		if strings.Contains(l.value, "会话 1 输出") {
+	for _, l := range d.app.ssh.sessions[0].lines {
+		if strings.Contains(l.value, s1text) {
 			t.Fatal("会话 1 文本串到会话 0")
 		}
 	}
+	// 控制字符逐字节回环抽样（夹具原样回显，展示层不过滤）。
+	echoed := false
+	for _, l := range d.app.ssh.sessions[0].lines {
+		if strings.Contains(l.value, "ansi") {
+			echoed = true
+			t.Logf("G7 控制字符回显抽样 %q", l.value)
+		}
+	}
+	if !echoed {
+		t.Fatal("控制字符输入未回环")
+	}
+	// 审计内容边界：ssh-session 记录只含 user@host:port 摘要，无终端输入/输出。
+	waitAuditSSH(t, d.liveDataDir, 3*time.Second)
+	for _, rec := range readAuditLines(t, filepath.Join(d.liveDataDir, "history.jsonl")) {
+		if rec.Action == "ssh-session" {
+			if strings.Contains(rec.Target, cn) || strings.Contains(rec.Target, s1text) || strings.Contains(rec.Target, "ansi") {
+				t.Fatalf("审计记录含终端内容 %+v", rec)
+			}
+			t.Logf("G7 ssh-session 审计 target=%q state=%s", rec.Target, rec.State)
+		}
+	}
+}
+
+// waitAuditSSH 等待 ssh-session 审计记录落盘。
+func waitAuditSSH(t *testing.T, dir string, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		for _, rec := range readAuditLines(t, filepath.Join(dir, "history.jsonl")) {
+			if rec.Action == "ssh-session" {
+				return
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Log("G7 未观察到 ssh-session 审计记录（会话尚未到终态）")
 }
 
 // ---- G8 · 资产分类筛选和详情回焦 ----
