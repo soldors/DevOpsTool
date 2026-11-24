@@ -1,0 +1,6 @@
+=== RUN   TestN30FontStacks
+--- PASS: TestN30FontStacks (0.01s)
+=== RUN   TestN30IconBounds
+--- PASS: TestN30IconBounds (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
