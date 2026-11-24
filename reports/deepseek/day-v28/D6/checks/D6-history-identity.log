@@ -1,0 +1,10 @@
+=== RUN   TestD28HistInsertKeepsDetail
+--- PASS: TestD28HistInsertKeepsDetail (0.00s)
+=== RUN   TestD28HistSameNameReplaceKeeps
+--- PASS: TestD28HistSameNameReplaceKeeps (0.00s)
+=== RUN   TestD28HistCloseRestoreFocus
+--- PASS: TestD28HistCloseRestoreFocus (0.00s)
+=== RUN   TestD28HistStatusesSummaries
+--- PASS: TestD28HistStatusesSummaries (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
