@@ -1,0 +1,13 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G8FailureRecoveryPrompts' -v -timeout 180s
+=== RUN   TestNV30G8FailureRecoveryPrompts
+    ui_night30_modules_followup_windows_test.go:1832: G8 超时页面错误 kind="timeout"
+    ui_night30_modules_followup_windows_test.go:1841: G8 证书页面错误 kind="cert"
+2026/11/25 01:32:12 http: TLS handshake error from 127.0.0.1:6364: remote error: tls: bad certificate
+2026/11/25 01:32:12 http: TLS handshake error from 127.0.0.1:6363: remote error: tls: bad certificate
+    ui_night30_modules_followup_windows_test.go:1876: G8 三终态页面错误 + 守卫 + 重试恢复全部通过
+--- PASS: TestNV30G8FailureRecoveryPrompts (60.09s)
+PASS
+ok  	opstool/cmd/opstool	60.139s
+exit=0
+
+（日志校验行。）
