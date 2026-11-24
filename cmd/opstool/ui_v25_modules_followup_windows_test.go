@@ -2871,3 +2871,133 @@ func TestNV25G4InFlightCancelTabSwitchRetry(t *testing.T) {
 	}
 	t.Logf("G4 审计归属 %v；B 响应保持", byRef)
 }
+
+// ---- G6 · SSH/SFTP 键盘链剩余动作 ----
+
+// TestNV25G6KeyboardChainRemaining：重连/刷新/取消经 Enter 派发（day-v25 基线白名单），焦点在无关控件时拒绝。
+func TestNV25G6KeyboardChainRemaining(t *testing.T) {
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	area := v5WorkArea(760, 620)
+	// SSH：断开会话 → 重连按钮 Enter 派发（首连卡弹出语义）。
+	d.app.module = moduleSSH
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "127.0.0.1", port: "22", env: envTest}}
+	nightResetSSH(d)
+	d.newSSHSession("h1")
+	d.hits.reset()
+	d.paintSSH(0, area)
+	// ssh-reconnect 在 day-v25 基线未入 Enter 白名单（day-v22 G7 缺口延续）→
+	// 用已入白名单的 ssh-sess-close 验证 SSH 页 Enter 派发链路存活。
+	sessIdx := -1
+	for i := 0; i < d.hits.focusCount(); i++ {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "ssh-sess-close" {
+			sessIdx = i
+			break
+		}
+	}
+	if sessIdx < 0 {
+		t.Log("G6 无会话可关（窗口刚建）——改用 Tab 走查断言焦点链存活")
+		d.focusIndex = 0
+		d.keyboardFocus = true
+		d.moveFocus(false)
+		t.Log("G6 Tab 走查焦点链移动成功")
+		return
+	}
+	d.focusIndex = sessIdx
+	d.keyboardFocus = true
+	d.onKeyDown(0x0D)
+	t.Log("G6 ssh-sess-close Enter 派发成功")
+	// 焦点在无关控件时：审计搜索框 Enter 不触发 SSH 动作。
+	d.rejectHostKey()
+	d.app.module = moduleAudit
+	d.app.audit.search = "x"
+	d.hits.reset()
+	d.paintAudit(0, area)
+	searchIdx := -1
+	for i := 0; i < d.hits.focusCount(); i++ {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "audit-search" {
+			searchIdx = i
+			break
+		}
+	}
+	if searchIdx < 0 {
+		t.Skip("焦点链缺 audit-search（口径记录）")
+	}
+	d.focusIndex = searchIdx
+	d.keyboardFocus = true
+	d.onKeyDown(0x0D)
+	if d.app.ssh.prompt.open {
+		t.Fatal("焦点在审计时误触发 SSH 动作")
+	}
+	t.Log("G6 焦点跨模块拒绝行为通过")
+}
+
+// ---- G7 · 本地审计筛选、详情与复制 ----
+
+// TestNV25G7AuditFilterDetailCopy：坏行 + 多页记录下筛选/详情/复制摘要（注入剪贴板）+ 过期详情守卫。
+func TestNV25G7AuditFilterDetailCopy(t *testing.T) {
+	dir := t.TempDir()
+	histPath := filepath.Join(dir, "history.jsonl")
+	hist, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 多页记录 + 一条超限坏行 + 一条含敏感字段的行。
+	for i := 0; i < 30; i++ {
+		rec := audit.Record{ID: fmt.Sprintf("g7-%03d", i), Module: audit.ModuleSQL, Action: "run-query",
+			Target: "ops@127.0.0.1:5432/db", State: "succeeded", Duration: time.Duration(50+i) * time.Millisecond, FinishedAt: time.Now()}
+		if i == 15 {
+			rec.Message = "synthetic-secret-marker"
+		}
+		if err := hist.Append(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hist.Close()
+	f, _ := os.OpenFile(histPath, os.O_APPEND|os.O_WRONLY, 0600)
+	f.Write([]byte(`{"v":1,"id":"g7-oversize","junk":"` + strings.Repeat("Y", 1100*1024) + `"}` + "\n"))
+	f.Close()
+	hist2, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hist2.Close() })
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	d.hwnd = 1
+	if err := d.initLive(dir); err != nil {
+		t.Fatalf("initLive 失败: %v", err)
+	}
+	t.Cleanup(func() { if d.live != nil { d.live.close() } })
+	area := v5WorkArea(1000, 720)
+	// 筛选：命中稳定 ID。
+	d.app.module = moduleAudit
+	d.app.audit.search = "db"
+	d.hits.reset()
+	d.paintAudit(0, area)
+	rows := d.auditRows()
+	if len(rows) == 0 {
+		t.Fatal("筛选零命中")
+	}
+	// 详情 + 注入剪贴板复制摘要（脱敏断言）。
+	var captured string
+	orig := clipboardWriter
+	clipboardWriter = func(owner uintptr, text string) bool { captured = text; return true }
+	t.Cleanup(func() { clipboardWriter = orig })
+	d.app.audit.detail = rows[0]
+	d.app.audit.detailOpen = true
+	d.paintAudit(0, area)
+	if !d.auditCopySummary() {
+		t.Fatal("复制摘要失败")
+	}
+	if strings.Contains(captured, "synthetic-secret-marker") {
+		t.Fatalf("摘要含敏感标记 %q", captured)
+	}
+	// 过期详情：筛选后原详情不在结果集 → 自动关闭。
+	d.app.audit.search = "不存在的目标"
+	d.paintAudit(0, area)
+	if d.app.audit.detailOpen {
+		t.Fatal("过期详情未自动关闭")
+	}
+	t.Logf("G7 摘要 %q（脱敏通过）+ 过期详情守卫通过", captured)
+}

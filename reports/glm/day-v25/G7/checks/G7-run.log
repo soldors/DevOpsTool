@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G7AuditFilterDetailCopy' -v -timeout 120s
+=== RUN   TestNV25G7AuditFilterDetailCopy
+    ui_v25_modules_followup_windows_test.go:3002: G7 摘要 "审计 23:06:30 · SQL · run-query · ops@127.0.0.1:5432/db · 成功 · 79 ms"（脱敏通过）+ 过期详情守卫通过
+--- PASS: TestNV25G7AuditFilterDetailCopy (0.07s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
