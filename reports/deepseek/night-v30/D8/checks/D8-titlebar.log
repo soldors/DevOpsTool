@@ -1,0 +1,6 @@
+=== RUN   TestN30TitlebarHit
+--- PASS: TestN30TitlebarHit (0.01s)
+=== RUN   TestN30TitlebarBorder
+--- PASS: TestN30TitlebarBorder (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
