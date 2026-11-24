@@ -11,3 +11,5 @@ Evidence: INJECT|checks/G3-run.log
 ## 命令与退出码
 
 `go test ./cmd/opstool/ -run 'TestNV30G3AuditOversizeAndIOFail' -v` → exit 0。
+
+（检查点前移。）
