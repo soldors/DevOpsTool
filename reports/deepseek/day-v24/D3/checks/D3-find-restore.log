@@ -1,0 +1,13 @@
+=== RUN   TestD24FindRestoreReverseSelection
+--- PASS: TestD24FindRestoreReverseSelection (0.04s)
+=== RUN   TestD24FindRestoreCaretNoSelection
+--- PASS: TestD24FindRestoreCaretNoSelection (0.02s)
+=== RUN   TestD24FindRestoreViewport
+--- PASS: TestD24FindRestoreViewport (0.02s)
+=== RUN   TestD24FindNoOverrideUserChange
+--- PASS: TestD24FindNoOverrideUserChange (0.02s)
+=== RUN   TestD24OldLogicReproducesLoss
+    ui_v24_sql_findrestore_windows_test.go:167: 修前逻辑把反向(anchor=9,caret=5)恢复成正向(anchor=5,caret=9)（复现方向丢失）；修后保反向 a=9 c=5
+--- PASS: TestD24OldLogicReproducesLoss (0.02s)
+PASS
+ok  	opstool/cmd/opstool	0.181s

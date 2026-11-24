@@ -17,6 +17,7 @@ type findState struct {
 	hasSelection bool
 	originalSel  [2]int
 	originalText string
+	originalScroll int // D3: 打开查找前的首可见行，关闭时恢复视口
 }
 
 // findMatches returns non-overlapping literal matches in original UTF-8 offsets.
@@ -66,8 +67,10 @@ func (d *nativeWindow) sqlFindOpen() {
 		d.find.open = true
 		d.find.originalText = d.sqlFindText()
 		if pane := d.panes[d.sessionID()]; pane != nil {
-			start, end := pane.Selection()
-			d.find.originalSel = [2]int{start, end}
+			// D3: 保存完整选区端点（anchor,caret，保留反向/空选）与首可见行。
+			anchor, caret := pane.SelectionEndpoints()
+			d.find.originalSel = [2]int{anchor, caret}
+			d.find.originalScroll = pane.FirstVisibleLine()
 		}
 		d.sqlFindRefresh()
 	}
@@ -94,11 +97,21 @@ func (d *nativeWindow) finishSQLFind() {
 	if !d.find.open {
 		return
 	}
+	// 仅当当前选区/文档仍是本查找产生的、未被用户改动时，恢复原选区方向、光标与视口（D3）。
 	if d.clearFindSelection() {
 		if pane := d.panes[d.sessionID()]; pane != nil {
-			start, end := d.find.originalSel[0], d.find.originalSel[1]
-			if start < end && pane.GetText() == d.find.originalText && utf8RangeValid(d.find.originalText, start, end) {
-				pane.SetSelection(start, end)
+			anchor, caret := d.find.originalSel[0], d.find.originalSel[1]
+			if pane.GetText() == d.find.originalText &&
+				utf8RangeValid(d.find.originalText, anchor, anchor) &&
+				utf8RangeValid(d.find.originalText, caret, caret) {
+				if anchor == caret {
+					pane.SetCaret(anchor) // 无初始选区：光标回到原位（不停在查找命中）
+				} else {
+					pane.SetSelection(anchor, caret) // 保留反向/正向方向（anchor→caret）
+				}
+				if d.find.originalScroll > 0 {
+					pane.SetFirstVisibleLine(d.find.originalScroll) // 恢复视口
+				}
 			}
 		}
 	}
