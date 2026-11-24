@@ -1,0 +1,16 @@
+[14:18:06.303] fixture up echo=http://127.0.0.1:12309
+[14:18:06.349] app pid=127104
+[14:18:07.863] shot 01-api-start 1280x800
+[14:18:12.768] shot 02-url1-typed 1280x800
+[14:18:12.770] url1 typed (中文+转义参数)
+[14:18:15.380] shot 03-sent-r1 1280x800
+[14:18:15.382] r1 sent
+[14:18:16.398] r1 saved
+[14:18:23.903] shot 04-sent-r2 1280x800
+[14:18:24.951] r2 saved
+[14:18:24.983] api.json sha256=d592e27bb7786d726b6d1f1510a9ad5c85dccdf0282aa4ccc6f56059f11f59aa
+[14:18:27.985] shot 05-reopened 1280x800
+[14:18:27.989] reopened (侧栏应含两条 day20-g3 请求)
+[14:18:30.210] fixture:     ui_v20_modules_followup_windows_test.go:287: G2 回环实收: GET /day20-g3-a?名=值&esc=%2F auth="" bodylen=0
+[14:18:30.214] fixture:     ui_v20_modules_followup_windows_test.go:287: G2 回环实收: GET /day20-g3-b auth="" bodylen=0
+[14:18:30.216] DRIVER COMPLETE

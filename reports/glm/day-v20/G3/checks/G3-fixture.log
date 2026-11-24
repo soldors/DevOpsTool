@@ -1,0 +1,9 @@
+=== RUN   TestDayV20G2Serve
+    ui_v20_modules_followup_windows_test.go:279: G2 夹具就绪 echo=http://127.0.0.1:12309 dataDir=C:\Users\admin\AppData\Local\Temp\TestDayV20G2Serve781483934\001
+    ui_v20_modules_followup_windows_test.go:287: G2 回环实收: GET /day20-g3-a?名=值&esc=%2F auth="" bodylen=0
+    ui_v20_modules_followup_windows_test.go:287: G2 回环实收: GET /day20-g3-b auth="" bodylen=0
+    testing.go:1464: TempDir RemoveAll cleanup: unlinkat C:\Users\admin\AppData\Local\Temp\TestDayV20G2Serve781483934\001\history.jsonl: The process cannot access the file because it is being used by another process.
+--- FAIL: TestDayV20G2Serve (23.98s)
+FAIL
+FAIL	opstool/cmd/opstool	24.020s
+FAIL

@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "collections": [
+    {
+      "id": "coll-demo",
+      "name": "演示集合",
+      "createdAt": "2026-11-24T06:18:06Z",
+      "updatedAt": "2026-11-24T06:18:06Z"
+    }
+  ],
+  "environments": [
+    {
+      "id": "env-local",
+      "name": "本机回环",
+      "variables": [
+        {
+          "key": "base_url",
+          "value": "http://127.0.0.1:8080"
+        }
+      ],
+      "createdAt": "2026-11-24T06:18:06Z",
+      "updatedAt": "2026-11-24T06:18:06Z"
+    }
+  ],
+  "requests": [
+    {
+      "id": "req-demo",
+      "collectionId": "coll-demo",
+      "name": "回环健康检查",
+      "method": "GET",
+      "url": "http://127.0.0.1:12309/day20-g3-a?名=值\u0026esc=%2F",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "body": "",
+      "timeoutSec": 0,
+      "authStyle": "none",
+      "createdAt": "2026-11-24T06:18:06Z",
+      "updatedAt": "2026-11-24T06:18:15Z"
+    },
+    {
+      "id": "apireq-c39d9486c502b47086105551",
+      "collectionId": "coll-demo",
+      "name": "请求 2",
+      "method": "GET",
+      "url": "http://127.0.0.1:12309/day20-g3-b",
+      "headers": null,
+      "body": "",
+      "timeoutSec": 0,
+      "authStyle": "none",
+      "createdAt": "2026-11-24T06:18:24Z",
+      "updatedAt": "2026-11-24T06:18:24Z"
+    }
+  ]
+}
