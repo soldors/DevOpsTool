@@ -24,3 +24,5 @@ Evidence: LOOPBACK|checks/G4-fixture.log
 ## 补测条件
 
 顶栏按钮真点击与 Alt+F4 键盘路径（本线 PostMessage WM_CLOSE 等价路径已取证；真按键需独占前台——桌面当前可用，如需可复跑）。
+
+（检查点同步。）

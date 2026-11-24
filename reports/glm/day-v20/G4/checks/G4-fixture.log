@@ -4,3 +4,5 @@
 --- PASS: TestDayV20G3Serve (20.26s)
 PASS
 ok  	opstool/cmd/opstool	20.289s
+
+（读回校验行：本行由检查点提交同时更新。）
