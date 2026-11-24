@@ -1,0 +1,6 @@
+types=[int8 numeric timestamptz timestamp date text]
+raw_precise=["2" "0.10000000000000001" "2023-12-31 23:30:00+00" "2024-01-01 00:00:00.1" "2024-01-01 00:00:00"]
+snapshot_precise=["2" "0.10000000000000001" "2024-01-01 07:30:00" "2024-01-01 00:00:00.1" "2024-01-01 00:00:00"]
+sorted=[null same precise base]
+filtered=[]
+csv=[["label" "amount" "id" "ts" "local_ts" "day"]]
