@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV20G9SelectorSessionChanged' -v -timeout 120s
+=== RUN   TestNV20G9SelectorSessionChanged
+    ui_v20_modules_followup_windows_test.go:1425: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留
+    ui_v20_modules_followup_windows_test.go:1441: G9 恢复后独立目录下载成功
+--- PASS: TestNV20G9SelectorSessionChanged (0.05s)
+PASS
+ok  	opstool/cmd/opstool	0.078s
+exit=0
