@@ -1,0 +1,11 @@
+你负责 OpsTool day-v27 Core 长任务。进入 D:/Codes/DevOpsTool/.cache/day-v27/core，核对分支 day-v27-core、起点标签 day-v27-core-follow-up-base 及产品基线 623cdc9。先读 AGENT.md、tasks/day-v27/README.md、core.md、ownership.json 和 day-v20 Core 联审。
+
+连续执行 C1–C10，共 5 个主任务、5 个候补。优先复现并修复短结果行导致的排序或筛选越界。补齐 CSV 临时文件 Flush、Sync、Close 到原子替换的提交顺序，验证失败和取消时原目标、临时文件及终态。随后用回环 PG16 核查 SQL 分词边界，统一可解析时间的等值语义，并验证导出取消、超时和提交的阶段边界。候补覆盖宽表性能、分词语料、CSV 独立读回、PG16 类型联验和多架构压力。
+
+生产改动限 internal/core/result、internal/core/export、internal/core/sqltext。记录修复前失败与修复后通过的正常入口证据，复用同类测试和 DevTools 已有实现。跨线问题交 Codex 可复跑的最小复现。环境缺项记录证据、命令及退出码，并继续其他任务。
+
+每项单独提交 reports/core/day-v27/<ID>/RESULT.md 和本项新证据。写 Status: PASS、Status: PARTIAL 或 Status: BLOCKED。每项证据写 Evidence: 层级|checks/实际文件。附命令、退出码、架构、环境和可复跑步骤。逐项提交后替换下行的任务 ID。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue day-v27 -Agent Core -Task C1
+
+完成后运行三包定向、全量 go test ./...、go vet ./...、amd64/386 构建及 C5/C10 压力验证。独立提交 reports/core/day-v27/FINAL.md，回报每项状态、实际修复、检查点、最终 SHA、原始证据和待 Codex 联调项。代码与产物留本地。
