@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV20G8CredentialBindFailureRecovery' -v -timeout 120s
+=== RUN   TestNV20G8CredentialBindFailureRecovery
+    ui_v20_modules_followup_windows_test.go:1365: G8 缺失引用 kind="invalid" msg="凭据引用不存在"
+    ui_v20_modules_followup_windows_test.go:1372: G8 字段不符 kind="invalid" msg="凭据缺少字段: password"
+    ui_v20_modules_followup_windows_test.go:1384: G8 三类回环计数与恢复发送全部通过
+--- PASS: TestNV20G8CredentialBindFailureRecovery (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.039s
+exit=0
