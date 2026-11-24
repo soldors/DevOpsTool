@@ -1,0 +1,4 @@
+case1_GO exit=0 line=LASTLINE GO hwnd=0x1B0A7E pid=25816 class='GDI+ Hook Window Class' title='GDI+ Window (d19decoy.exe)' actions=0 verify=ok
+case2_PIDMISMATCH exit=2 line=LASTLINE REFUSE reason=pid_mismatch found=25816 want=77572 actions=0
+case3_GONE exit=2 line=LASTLINE REFUSE reason=gone(timeout: no matching window) actions=0
+SELFTEST_RESULT=True
