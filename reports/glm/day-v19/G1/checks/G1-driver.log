@@ -1,0 +1,32 @@
+[12:58:50.173] fixture up ssh=127.0.0.1:12470
+[12:58:50.189] launched test app PID=108128
+[12:58:50.647] verified: MainWindowHandle=5902804 belongs to PID=108128 process=day19-glm path=D:\Codes\DevOpsTool\.cache\day-v19\day19-glm.exe
+[12:58:51.837] shot 01-startup 1280x800
+[12:58:55.299] ssh connected
+[12:58:59.421] shot 02-drawer-listed 1280x800
+[12:58:59.998] PATH-A: dialog open
+[12:59:00.227] shot 03A-dialog-cancel 1279x799
+[12:59:00.788] clicked button 取消
+[12:59:00.790] PATH-A: cancel clicked
+[12:59:01.606] PATH-A result: file=ABSENT tempfiles=0
+[12:59:01.780] shot 04A-after-cancel failed: 调用“CopyFromScreen”并传入“5”个参数时发生异常：“句柄无效。”
+[12:59:02.191] PATH-B: dialog open
+[12:59:02.201] filename set via WM_SETTEXT: D:\Codes\DevOpsTool\.cache\day-v19\g1-evidence\downloads\g1-decline.log
+[12:59:02.747] clicked button 保存(&S)
+[12:59:02.748] PATH-B: save clicked (target exists)
+[12:59:08.847] PATH-B: no overwrite prompt
+[12:59:09.657] PATH-B result: unchanged=True
+[12:59:09.815] shot 06B-after-decline failed: 调用“CopyFromScreen”并传入“5”个参数时发生异常：“句柄无效。”
+[12:59:10.234] PATH-C: dialog open
+[12:59:10.237] filename set via WM_SETTEXT: D:\Codes\DevOpsTool\.cache\day-v19\g1-evidence\downloads\g1-accept.log
+[12:59:10.772] clicked button 保存(&S)
+[12:59:10.774] PATH-C: save clicked
+[12:59:16.777] PATH-C: no overwrite prompt
+[12:59:31.853] PATH-C result: sha-after=599df737d54409adca08e5597cff569be4e8bed06bff13d6540f1220d5fa337c source=d58fe00ee1b47dbe59570d157bb28274f8bf5b3507d5dc46ba60863ec0b57c14 match=False changed=False
+[12:59:32.085] shot 08C-after-accept 1280x800
+[12:59:32.094] FOCUS RETURNED (Enter re-opened save dialog)
+[12:59:32.312] shot 09-focus-reopen 1279x799
+[12:59:32.860] clicked button 取消
+[12:59:32.867] final tempfiles=2
+[12:59:33.204] fixture exited=True code=0
+[12:59:33.205] DRIVER COMPLETE

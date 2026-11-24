@@ -1,0 +1,14 @@
+$ go test ./cmd/opstool/ -run 'TestNV19G1DownloadInjectedDialog' -v -timeout 120s
+=== RUN   TestNV19G1DownloadInjectedDialog
+[day19-g5] dialog opening (deferred path)
+[day19-g5] saveAnyFileDialog returned "" in 0s
+[day19-g5] dialog opening (deferred path)
+[day19-g5] saveAnyFileDialog returned "C:\\Users\\admin\\AppData\\Local\\Temp\\TestNV19G1DownloadInjectedDialog3849991773\\003\\day18-g1.log" in 0s
+[day19-g5] dialog opening (deferred path)
+[day19-g5] saveAnyFileDialog returned "C:\\Users\\admin\\AppData\\Local\\Temp\\TestNV19G1DownloadInjectedDialog3849991773\\003\\day18-g1.log" in 0s
+[day19-g5] dialog opening (deferred path)
+[day19-g5] saveAnyFileDialog returned "C:\\Users\\admin\\AppData\\Local\\Temp\\TestNV19G1DownloadInjectedDialog3849991773\\003\\day18-g1.log" in 0s
+--- PASS: TestNV19G1DownloadInjectedDialog (0.05s)
+PASS
+ok  	opstool/cmd/opstool	0.072s
+exit=0

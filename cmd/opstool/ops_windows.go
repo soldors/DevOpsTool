@@ -486,40 +486,54 @@ func (d *nativeWindow) startDownload(name string) {
 			return
 		}
 		remote := strings.TrimRight(directory, "/") + "/" + name
-		// D70：用户先经原生另存为选择目标并确认；取消不发起下载。
-		localPath := d.saveAnyFileDialog("下载文件 "+name, name)
-		if localPath == "" {
-			d.setToast("已取消下载")
-			d.invalidate()
-			return
-		}
-		if !stillCurrent() {
-			return
-		}
-		overwrite := false
-		_, statErr := os.Lstat(localPath)
-		switch {
-		case statErr == nil:
-			if !d.confirmDownloadOverwrite() {
+		// day-v19 G5：原生另存为在消息处理器内重入打开会瞬间以默认名返回（无 UI）——
+		// 延迟到当前消息处理完成后再打开（wmUserEvent 队列），与真实用户消息节奏一致。
+		// D70 语义不变：用户先经原生另存为选择目标并确认；取消不发起下载。
+		d.downloadDialogOpen = false
+		d.postToUI(func() {
+			if d.closed || d.downloadDialogOpen || !stillCurrent() || sess.status != sshConnected {
 				return
 			}
-			overwrite = true
-		case !errors.Is(statErr, os.ErrNotExist):
-			d.setToast("无法检查本地目标文件")
+			d.downloadDialogOpen = true
+			dbgStart := time.Now()
+			fmt.Fprintf(os.Stderr, "[day19-g5] dialog opening (deferred path)\n")
+			localPath := d.saveAnyFileDialog("下载文件 "+name, name)
+			d.downloadDialogOpen = false
+			fmt.Fprintf(os.Stderr, "[day19-g5] saveAnyFileDialog returned %q in %s\n", localPath, time.Since(dbgStart))
+			if localPath == "" {
+				d.setToast("已取消下载")
+				d.invalidate()
+				return
+			}
+			if !stillCurrent() {
+				return
+			}
+			overwrite := false
+			_, statErr := os.Lstat(localPath)
+			switch {
+			case statErr == nil:
+				if !d.confirmDownloadOverwrite() {
+					return
+				}
+				overwrite = true
+			case !errors.Is(statErr, os.ErrNotExist):
+				d.setToast("无法检查本地目标文件")
+				d.invalidate()
+				return
+			}
+			if !stillCurrent() || sess.status != sshConnected {
+				return
+			}
+			sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
+			if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
+				sess.sftpTrans.pending = false
+				sess.sftpTrans.err = sshErrText(err)
+				d.invalidate()
+				return
+			}
+			d.setToast("开始下载 " + name)
 			d.invalidate()
-			return
-		}
-		if !stillCurrent() || sess.status != sshConnected {
-			return
-		}
-		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
-		if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
-			sess.sftpTrans.pending = false
-			sess.sftpTrans.err = sshErrText(err)
-			d.invalidate()
-			return
-		}
-		d.setToast("开始下载 " + name)
+		})
 		d.invalidate()
 		return
 	}
