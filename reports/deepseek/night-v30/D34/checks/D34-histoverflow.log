@@ -1,0 +1,4 @@
+=== RUN   TestN30HistoryOverflow
+--- PASS: TestN30HistoryOverflow (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.027s
