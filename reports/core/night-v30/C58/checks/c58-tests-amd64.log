@@ -1,0 +1,5 @@
+=== RUN   TestNight30C58FailureRecoveryDiskDigest
+    night30_export2_test.go:226: old_sha256=4daaa4062f126c8074e6ff58931458325faf55a50141034206f359f96dc0c231 recovered_sha256=3eb4ba25c8a82a0f4c2cd071e8942ea567bf7f13a399e399eab3856626eb3f82 bytes=11 records=[["v"] ["new"]]
+--- PASS: TestNight30C58FailureRecoveryDiskDigest (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.017s
