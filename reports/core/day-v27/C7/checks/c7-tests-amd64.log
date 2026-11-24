@@ -1,0 +1,34 @@
+=== RUN   TestDay27C7DeterministicCorpus
+=== RUN   TestDay27C7DeterministicCorpus/empty
+=== RUN   TestDay27C7DeterministicCorpus/comments_only
+=== RUN   TestDay27C7DeterministicCorpus/simple
+=== RUN   TestDay27C7DeterministicCorpus/quoted_strings
+=== RUN   TestDay27C7DeterministicCorpus/escape_string
+=== RUN   TestDay27C7DeterministicCorpus/unicode_dollar
+=== RUN   TestDay27C7DeterministicCorpus/empty_dollar
+=== RUN   TestDay27C7DeterministicCorpus/identifier_dollar
+=== RUN   TestDay27C7DeterministicCorpus/parameters
+=== RUN   TestDay27C7DeterministicCorpus/nested_comments
+=== RUN   TestDay27C7DeterministicCorpus/line_comments
+=== RUN   TestDay27C7DeterministicCorpus/unclosed_string
+=== RUN   TestDay27C7DeterministicCorpus/unclosed_dollar
+=== RUN   TestDay27C7DeterministicCorpus/unclosed_comment
+--- PASS: TestDay27C7DeterministicCorpus (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/empty (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/comments_only (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/simple (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/quoted_strings (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/escape_string (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/unicode_dollar (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/empty_dollar (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/identifier_dollar (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/parameters (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/nested_comments (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/line_comments (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/unclosed_string (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/unclosed_dollar (0.00s)
+    --- PASS: TestDay27C7DeterministicCorpus/unclosed_comment (0.00s)
+=== RUN   TestDay27C7BoundedRandomScripts
+--- PASS: TestDay27C7BoundedRandomScripts (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.016s
