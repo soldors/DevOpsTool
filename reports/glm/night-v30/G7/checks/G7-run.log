@@ -1,0 +1,11 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G7CompactKeyboardDispatch' -v -timeout 120s
+=== RUN   TestNV30G7CompactKeyboardDispatch
+    ui_night30_modules_followup_windows_test.go:2355: G7 sftp-download Enter 派发成功（97cc80c 修复复验）
+    ui_night30_modules_followup_windows_test.go:2378: G7 ssh-toggle Enter 白名单已生效（上游采纳 day-v22 建议）
+    ui_night30_modules_followup_windows_test.go:2387: G7 审计 Esc 回焦通过
+--- PASS: TestNV30G7CompactKeyboardDispatch (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.051s
+exit=0
+
+（日志校验行。）
