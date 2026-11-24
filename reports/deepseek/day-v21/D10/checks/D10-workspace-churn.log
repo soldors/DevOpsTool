@@ -1,0 +1,5 @@
+=== RUN   TestD21WorkspaceChurnNoLeak
+    ui_v21_a11y_workspacechurn_windows_test.go:61: churn done: sessions base=2 after=2; pinned base=0 after=0 (no leak)
+--- PASS: TestD21WorkspaceChurnNoLeak (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
