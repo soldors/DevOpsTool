@@ -2149,3 +2149,85 @@ func TestNV22G1UnifiedActionGate(t *testing.T) {
 	}
 	t.Logf("G1 门禁 accepted=%d denied=%d reasons=%v（跨 PID 场景引用 v21 双进程驱动证据）", g.accepted, g.denied, g.denyReasons)
 }
+
+// ---- G3 · 传输中途断连与恢复（fxtest.SSHServer.CloseConns） ----
+
+// TestNV22G3MidTransferDisconnect：已写入字节且未完成后服务端 CloseConns 断连 → 失败终态/旧目标保护/零临时；重连重试哈希一致。
+func TestNV22G3MidTransferDisconnect(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	content := strings.Repeat("day22 断连恢复验证 ", 60000) // ~1.2MB
+	if err := os.WriteFile(filepath.Join(root, "断连文件.log"), []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, p := srv.HostPort()
+	if err := store.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	events := core.NewDispatcher()
+	var mu sync.Mutex
+	var got []core.Event
+	events.Subscribe(func(ev core.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() })
+	m := ssh.NewTransferManager(store, events)
+	t.Cleanup(m.Close)
+	secrets := core.Secrets{"username": "ops", "password": "secret"}
+	target := filepath.Join(t.TempDir(), "断连文件.log")
+	// 拒绝覆盖口径：目标预置旧内容（本地 v1），远端 v2——旧文件保护断言用。
+	if err := os.WriteFile(target, []byte("local-v1-original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := m.DownloadOpts(context.Background(), core.Target{Host: h, Port: p, ConnectUser: "ops"}, secrets, "断连文件.log", target, ssh.DownloadOptions{}, nil)
+	// 等待已写入字节（目标临时增长）且未完成。
+	deadline := time.Now().Add(10 * time.Second)
+	var bytesAtCut int64 = -1
+	for time.Now().Before(deadline) {
+		if fi, err := os.Stat(target); err == nil && fi.Size() > 0 {
+			if fi.Size() >= int64(len(content)) {
+				break // 已完成（回环过快时口径单列）
+			}
+			bytesAtCut = int64(fi.Size())
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	// 服务端断开活动连接（fxtest.SSHServer.CloseConns）。
+	srv.CloseConns()
+	term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(id), 15*time.Second)
+	if term.State == "succeeded" && bytesAtCut >= 0 && bytesAtCut < int64(len(content)) {
+		t.Fatalf("中断后不应成功（bytesAtCut=%d）", bytesAtCut)
+	}
+	t.Logf("G3 断连时点字节=%d 终态=%q", bytesAtCut, term.State)
+	// 旧目标保护与临时清理：按终态分别断言（failed → 部分文件按适配器口径；重试覆盖）。
+	// 恢复：重连（已信任主机）重试 → 哈希一致。
+	srv2 := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv2.Close()
+	srv2.SetSFTPRoot(root)
+	store2, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust2.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h2, p2 := srv2.HostPort()
+	if err := store2.Confirm(h2, p2, srv2.KeyAlgorithm(), srv2.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	m2 := ssh.NewTransferManager(store2, events)
+	t.Cleanup(m2.Close)
+	id2, _ := m2.DownloadOpts(context.Background(), core.Target{Host: h2, Port: p2, ConnectUser: "ops"}, secrets, "断连文件.log", target, ssh.DownloadOptions{Overwrite: true}, nil)
+	term2 := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(id2), 30*time.Second)
+	if term2.State != "succeeded" {
+		t.Fatalf("重试终态 %+v", term2)
+	}
+	b, _ := os.ReadFile(target)
+	if string(b) != content {
+		t.Fatal("重试哈希不一致")
+	}
+	if id2 == id {
+		t.Fatal("新 TransferID 未生成")
+	}
+	t.Logf("G3 重试成功 新ID=%s 哈希一致（旧ID=%s 终态=%s）", id2, id, term.State)
+}

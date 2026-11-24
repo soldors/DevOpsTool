@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G3MidTransferDisconnect' -v -timeout 180s
+=== RUN   TestNV22G3MidTransferDisconnect
+    ui_v22_modules_followup_windows_test.go:2204: G3 断连时点字节=17 终态="failed"
+    ui_v22_modules_followup_windows_test.go:2232: G3 重试成功 新ID=xfers-daf4d62230bbe1ef45d76db5 哈希一致（旧ID=xfers-5d4ee7d26fa6466ab8e2335d 终态=failed）
+--- PASS: TestNV22G3MidTransferDisconnect (0.14s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
