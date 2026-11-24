@@ -1,0 +1,47 @@
+--- FAIL: TestFollowupAuditCompactKeyboardOpenAndClose (0.00s)
+panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+[signal 0xc0000005 code=0x1 addr=0x8 pc=0x7ff6c007226d]
+
+goroutine 355 [running]:
+testing.tRunner.func1.2({0x7ff6c028ec00, 0x7ff6c0a41cf0})
+	C:/Program Files/Go/src/testing/testing.go:1974 +0x239
+testing.tRunner.func1()
+	C:/Program Files/Go/src/testing/testing.go:1977 +0x349
+panic({0x7ff6c028ec00?, 0x7ff6c0a41cf0?})
+	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
+internal/sync.(*Mutex).Lock(...)
+	C:/Program Files/Go/src/internal/sync/mutex.go:63
+sync.(*Mutex).Lock(...)
+	C:/Program Files/Go/src/sync/mutex.go:46
+opstool/cmd/opstool.(*mockService).Submit(0x0, {0x7ff6c03f9958?, 0x7ff6c0aba280?}, {0x1, {0x7ff6c0393c0c, 0xb}, {0x0, 0x0}, {0x7ff6c03d82e0, 0xae}, ...}, ...)
+	D:/Codes/DevOpsTool/.cache/day-v20/core/cmd/opstool/service_windows.go:115 +0x12d
+opstool/cmd/opstool.(*nativeWindow).runCurrent(0xcc2aa348808)
+	D:/Codes/DevOpsTool/.cache/day-v20/core/cmd/opstool/ops_windows.go:131 +0x3f3
+opstool/cmd/opstool.(*nativeWindow).onKeyDown(0xcc2aa348808, 0xd)
+	D:/Codes/DevOpsTool/.cache/day-v20/core/cmd/opstool/interaction_windows.go:209 +0x209
+opstool/cmd/opstool.TestFollowupAuditCompactKeyboardOpenAndClose(0xcc2a91f0c00)
+	D:/Codes/DevOpsTool/.cache/day-v20/core/cmd/opstool/ui_followup_audit_windows_test.go:118 +0x44f
+testing.tRunner(0xcc2a91f0c00, 0x7ff6c03e3700)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+FAIL	opstool/cmd/opstool	3.931s
+?   	opstool/internal/adapters/fxtest	[no test files]
+ok  	opstool/internal/adapters/postgres	0.084s
+ok  	opstool/internal/adapters/ssh	22.871s
+ok  	opstool/internal/core	0.388s
+ok  	opstool/internal/core/apicfg	0.483s
+ok  	opstool/internal/core/assets	0.242s
+ok  	opstool/internal/core/audit	0.519s
+ok  	opstool/internal/core/browse	0.630s
+ok  	opstool/internal/core/connect	0.107s
+ok  	opstool/internal/core/credentials	0.271s
+ok  	opstool/internal/core/exec	0.609s
+ok  	opstool/internal/core/export	0.522s
+ok  	opstool/internal/core/httpsvc	3.095s
+ok  	opstool/internal/core/result	0.783s
+ok  	opstool/internal/core/sqltext	0.038s
+ok  	opstool/internal/core/sshcfg	1.347s
+?   	opstool/internal/editor	[no test files]
+?   	opstool/internal/winruntime	[no test files]
+FAIL

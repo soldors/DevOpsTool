@@ -1,0 +1,217 @@
+=== RUN   TestC8NumericOrderingProperties
+--- PASS: TestC8NumericOrderingProperties (0.01s)
+=== RUN   TestC8MixedNumericSortAndFilter
+--- PASS: TestC8MixedNumericSortAndFilter (0.00s)
+=== RUN   TestC8InvalidNumericEqualityRemainsCaseInsensitive
+--- PASS: TestC8InvalidNumericEqualityRemainsCaseInsensitive (0.00s)
+=== RUN   TestC8ExtremeDecimalOrder
+--- PASS: TestC8ExtremeDecimalOrder (0.00s)
+=== RUN   TestC8NonNumericFallbackUnchanged
+--- PASS: TestC8NonNumericFallbackUnchanged (0.00s)
+=== RUN   TestC1ExactNumericCompare
+=== RUN   TestC1ExactNumericCompare/bigint_above_2^53
+=== RUN   TestC1ExactNumericCompare/bigint_reverse
+=== RUN   TestC1ExactNumericCompare/high_precision_decimal
+=== RUN   TestC1ExactNumericCompare/decimal_reverse
+=== RUN   TestC1ExactNumericCompare/scientific_notation
+=== RUN   TestC1ExactNumericCompare/negative_scientific
+=== RUN   TestC1ExactNumericCompare/same_integer_representation
+=== RUN   TestC1ExactNumericCompare/same_decimal_representation
+=== RUN   TestC1ExactNumericCompare/ordinary_numeric_order
+=== RUN   TestC1ExactNumericCompare/invalid_numeric_falls_back_to_text
+--- PASS: TestC1ExactNumericCompare (0.00s)
+    --- PASS: TestC1ExactNumericCompare/bigint_above_2^53 (0.00s)
+    --- PASS: TestC1ExactNumericCompare/bigint_reverse (0.00s)
+    --- PASS: TestC1ExactNumericCompare/high_precision_decimal (0.00s)
+    --- PASS: TestC1ExactNumericCompare/decimal_reverse (0.00s)
+    --- PASS: TestC1ExactNumericCompare/scientific_notation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/negative_scientific (0.00s)
+    --- PASS: TestC1ExactNumericCompare/same_integer_representation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/same_decimal_representation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/ordinary_numeric_order (0.00s)
+    --- PASS: TestC1ExactNumericCompare/invalid_numeric_falls_back_to_text (0.00s)
+=== RUN   TestC1ExactNumericFilter
+=== RUN   TestC1ExactNumericFilter/bigint_greater
+=== RUN   TestC1ExactNumericFilter/bigint_not_less
+=== RUN   TestC1ExactNumericFilter/bigint_equal
+=== RUN   TestC1ExactNumericFilter/bigint_not_equal
+=== RUN   TestC1ExactNumericFilter/decimal_greater
+=== RUN   TestC1ExactNumericFilter/decimal_range_upper
+=== RUN   TestC1ExactNumericFilter/decimal_equal_representation
+=== RUN   TestC1ExactNumericFilter/scientific_range
+=== RUN   TestC1ExactNumericFilter/negative_range
+--- PASS: TestC1ExactNumericFilter (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_greater (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_not_less (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_equal (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_not_equal (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_greater (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_range_upper (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_equal_representation (0.00s)
+    --- PASS: TestC1ExactNumericFilter/scientific_range (0.00s)
+    --- PASS: TestC1ExactNumericFilter/negative_range (0.00s)
+=== RUN   TestC1ExactNumericSortAndSnapshot
+=== RUN   TestC1ExactNumericSortAndSnapshot/bigint
+=== RUN   TestC1ExactNumericSortAndSnapshot/decimal_stable_equal_representations
+--- PASS: TestC1ExactNumericSortAndSnapshot (0.00s)
+    --- PASS: TestC1ExactNumericSortAndSnapshot/bigint (0.00s)
+    --- PASS: TestC1ExactNumericSortAndSnapshot/decimal_stable_equal_representations (0.00s)
+=== RUN   TestC1ExactNumericViewFilter
+=== RUN   TestC1ExactNumericViewFilter/bigint
+=== RUN   TestC1ExactNumericViewFilter/decimal
+--- PASS: TestC1ExactNumericViewFilter (0.00s)
+    --- PASS: TestC1ExactNumericViewFilter/bigint (0.00s)
+    --- PASS: TestC1ExactNumericViewFilter/decimal (0.00s)
+=== RUN   TestRegressionWideTableStableOrder
+--- PASS: TestRegressionWideTableStableOrder (0.32s)
+=== RUN   TestRegressionTransientMemoryNotRetained
+--- PASS: TestRegressionTransientMemoryNotRetained (0.34s)
+=== RUN   TestC2PageOffsetLimitOverflow
+--- PASS: TestC2PageOffsetLimitOverflow (0.00s)
+=== RUN   TestC2SortFilterPageRowsIdentity
+--- PASS: TestC2SortFilterPageRowsIdentity (0.00s)
+=== RUN   TestC2EmptyViewAndReset
+--- PASS: TestC2EmptyViewAndReset (0.00s)
+=== RUN   TestNumericSortWithNulls
+--- PASS: TestNumericSortWithNulls (0.00s)
+=== RUN   TestStableSameValueOrder
+--- PASS: TestStableSameValueOrder (0.00s)
+=== RUN   TestTextSortChinese
+--- PASS: TestTextSortChinese (0.00s)
+=== RUN   TestTimeSort
+--- PASS: TestTimeSort (0.00s)
+=== RUN   TestNumericFallbackToText
+--- PASS: TestNumericFallbackToText (0.00s)
+=== RUN   TestFilterOps
+--- PASS: TestFilterOps (0.00s)
+=== RUN   TestFilterSortChainAndReset
+--- PASS: TestFilterSortChainAndReset (0.00s)
+=== RUN   TestPaginationBoundaries
+--- PASS: TestPaginationBoundaries (0.00s)
+=== RUN   TestRowIDStability
+--- PASS: TestRowIDStability (0.00s)
+=== RUN   TestSnapshotImmutable
+--- PASS: TestSnapshotImmutable (0.00s)
+=== RUN   TestInvalidColumnsRejected
+--- PASS: TestInvalidColumnsRejected (0.00s)
+=== RUN   TestWideTablePerformance
+--- PASS: TestWideTablePerformance (0.09s)
+=== RUN   TestC6WideExactAssertions
+    wide_benchmark_test.go:64: exact decimal positions r00003=1 r00001=2; float64 baseline r00001=1 r00003=3
+--- PASS: TestC6WideExactAssertions (0.22s)
+=== RUN   TestC6DecimalFastPathMatchesRat
+--- PASS: TestC6DecimalFastPathMatchesRat (0.00s)
+PASS
+ok  	opstool/internal/core/result	1.019s
+=== RUN   TestC9SameTargetControlledCommitOwnership
+--- PASS: TestC9SameTargetControlledCommitOwnership (0.00s)
+=== RUN   TestC9DifferentTargetsCancelIsolation
+--- PASS: TestC9DifferentTargetsCancelIsolation (0.01s)
+=== RUN   TestC9CloseCancelsRunningAndRejectsNewTasks
+--- PASS: TestC9CloseCancelsRunningAndRejectsNewTasks (0.02s)
+=== RUN   TestC9CloseDuringCommitKeepsSuccess
+--- PASS: TestC9CloseDuringCommitKeepsSuccess (0.00s)
+=== RUN   TestC9StartCloseRaceTerminals
+--- PASS: TestC9StartCloseRaceTerminals (0.01s)
+=== RUN   TestCSVEncodingAndBOM
+--- PASS: TestCSVEncodingAndBOM (0.00s)
+=== RUN   TestOrderAndColumnSelection
+--- PASS: TestOrderAndColumnSelection (0.00s)
+=== RUN   TestCancelCleansTempAndNoTarget
+--- PASS: TestCancelCleansTempAndNoTarget (0.04s)
+=== RUN   TestTargetFailureKeepsOldFile
+--- PASS: TestTargetFailureKeepsOldFile (0.00s)
+=== RUN   TestSuccessAtomicReplace
+--- PASS: TestSuccessAtomicReplace (0.00s)
+=== RUN   TestProgressEvents
+--- PASS: TestProgressEvents (0.00s)
+=== RUN   TestValidation
+--- PASS: TestValidation (0.00s)
+=== RUN   TestCloseWaits
+--- PASS: TestCloseWaits (0.00s)
+=== RUN   TestExportPerformance
+--- PASS: TestExportPerformance (0.08s)
+=== RUN   TestC5CancelBeforeCommitPreservesTarget
+--- PASS: TestC5CancelBeforeCommitPreservesTarget (0.00s)
+=== RUN   TestC5CancelAfterCommitKeepsSuccess
+--- PASS: TestC5CancelAfterCommitKeepsSuccess (0.00s)
+=== RUN   TestC5CancelDuringCommitCommitWins
+--- PASS: TestC5CancelDuringCommitCommitWins (0.00s)
+=== RUN   TestC5TimeoutPreservesTarget
+--- PASS: TestC5TimeoutPreservesTarget (0.00s)
+=== RUN   TestC5RenameFailureAndImmediateRetry
+--- PASS: TestC5RenameFailureAndImmediateRetry (0.00s)
+=== RUN   TestC5SuccessOverwriteWindowsEvidence
+--- PASS: TestC5SuccessOverwriteWindowsEvidence (0.00s)
+=== RUN   TestC4StartFreezesOrderAndColumns
+--- PASS: TestC4StartFreezesOrderAndColumns (0.00s)
+=== RUN   TestC4ViewIndicesDriveRealCSV
+--- PASS: TestC4ViewIndicesDriveRealCSV (0.00s)
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/nil_means_all
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_order_writes_header_only
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_columns_writes_zero-field_records
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/duplicates_and_specified_column_order
+--- PASS: TestC4NilEmptyDuplicateAndColumnOrder (0.01s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/nil_means_all (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_order_writes_header_only (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_columns_writes_zero-field_records (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/duplicates_and_specified_column_order (0.00s)
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/sync_invalid_row
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/async_invalid_row
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/invalid_column_rejected_before_start
+--- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/sync_invalid_row (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/async_invalid_row (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/invalid_column_rejected_before_start (0.00s)
+=== RUN   TestC10CSVIndependentReader
+--- PASS: TestC10CSVIndependentReader (0.00s)
+=== RUN   TestC10FormulaGuardAndNegativeOriginals
+--- PASS: TestC10FormulaGuardAndNegativeOriginals (0.00s)
+=== RUN   TestC10NullAndEmptyRemainIndistinguishable
+--- PASS: TestC10NullAndEmptyRemainIndistinguishable (0.00s)
+=== RUN   TestRegressionFormulaGuardMatrix
+--- PASS: TestRegressionFormulaGuardMatrix (0.00s)
+=== RUN   TestRegressionTargetExistsAndCancel
+--- PASS: TestRegressionTargetExistsAndCancel (0.10s)
+=== RUN   TestRegressionCSVDoesNotMutateSnapshot
+--- PASS: TestRegressionCSVDoesNotMutateSnapshot (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.377s
+=== RUN   TestSimpleMultiStatement
+--- PASS: TestSimpleMultiStatement (0.00s)
+=== RUN   TestSemicolonInsideString
+--- PASS: TestSemicolonInsideString (0.00s)
+=== RUN   TestEscapedQuoteAndEString
+--- PASS: TestEscapedQuoteAndEString (0.00s)
+=== RUN   TestDoubleQuotedIdentifier
+--- PASS: TestDoubleQuotedIdentifier (0.00s)
+=== RUN   TestDollarQuotes
+--- PASS: TestDollarQuotes (0.00s)
+=== RUN   TestParameterPlaceholderIsNotDollarQuote
+--- PASS: TestParameterPlaceholderIsNotDollarQuote (0.00s)
+=== RUN   TestComments
+--- PASS: TestComments (0.00s)
+=== RUN   TestNestedBlockComment
+--- PASS: TestNestedBlockComment (0.00s)
+=== RUN   TestUTF8Offsets
+--- PASS: TestUTF8Offsets (0.00s)
+=== RUN   TestSelectionPriority
+--- PASS: TestSelectionPriority (0.00s)
+=== RUN   TestCursorBetweenStatements
+--- PASS: TestCursorBetweenStatements (0.00s)
+=== RUN   TestEdgePositions
+--- PASS: TestEdgePositions (0.00s)
+=== RUN   TestTrailingWhitespaceAndSemicolonTrimmed
+--- PASS: TestTrailingWhitespaceAndSemicolonTrimmed (0.00s)
+=== RUN   TestC3SelectionEndInsideUTF8
+--- PASS: TestC3SelectionEndInsideUTF8 (0.00s)
+=== RUN   TestC3SelectionStartInsideUTF8
+--- PASS: TestC3SelectionStartInsideUTF8 (0.00s)
+=== RUN   TestC3CursorAndLegacyBounds
+--- PASS: TestC3CursorAndLegacyBounds (0.00s)
+=== RUN   TestC3CommentSelectionFallback
+--- PASS: TestC3CommentSelectionFallback (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.034s
