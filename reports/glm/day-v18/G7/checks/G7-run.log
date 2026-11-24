@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV18G7ReconnectGenerationFocus' -v -timeout 1
 PASS
 ok  	opstool/cmd/opstool	0.084s
 exit=0
+
+（日志校验行。）
