@@ -1,0 +1,7 @@
+candidate=dist\win7\OpsTool-Win7-x86.exe
+pe=i386
+sha256=D53EF937884FCB2ABEC2F43810E82831A77F2A80839548D06AB4E40F11EADB44
+buildGo=go_version_go1.26.1_windows/amd64
+localSmokeExit=0
+last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+hostOS=Win11 build26300
