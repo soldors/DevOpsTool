@@ -1,0 +1,13 @@
+tree[initial] root_children=1 child_present=1 child_name=nav-0 child_enabled=1
+ready class=OpsToolDay22UiaFixture pid=153872
+post_ready_sleep=3000ms (receiver subscribe window)
+tree[after_name_change] root_children=1 child_present=1 child_name=nav-1 child_enabled=1
+raise Name hr=0x00000000 old="nav-0" new="nav-1"
+tree[after_enabled_change] root_children=1 child_present=1 child_name=nav-1 child_enabled=0
+raise IsEnabled hr=0x00000000 old=TRUE new=FALSE
+tree[after_child_remove] root_children=0 child_present=0 child_name=nav-1 child_enabled=0
+raise ChildRemoved(from root) hr=0x00000000 rt=[3,42]
+tree[after_child_add] root_children=1 child_present=1 child_name=nav-1 child_enabled=0
+raise ChildAdded(from child) hr=0x00000000 rt=null len=0
+STEPS_DONE
+EXIT

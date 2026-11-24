@@ -1,0 +1,12 @@
+receiver arch=x64 MTA coinit=0x00000000
+fixture hwnd=00000000005211FA pid=153872
+old root name="fixture root"
+old child enabled=1
+FOCUS#1 pid=16212
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+GO signaled
+STRUCT#1 pid=0 type=1 rt=[]
+STRUCT#2 pid=0 type=1 rt=[]
+COUNTS prop=0 struct=2 focus=1
+NONZERO_PROP_OR_STRUCT=1
+EXIT
