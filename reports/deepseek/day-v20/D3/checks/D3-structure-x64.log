@@ -1,0 +1,11 @@
+=== RUN   TestD20StructureAddRemoveShrink
+--- PASS: TestD20StructureAddRemoveShrink (0.00s)
+=== RUN   TestD20StructureIdenticalZeroDup
+--- PASS: TestD20StructureIdenticalZeroDup (0.00s)
+=== RUN   TestD20StructureRuntimeIDOwner
+--- PASS: TestD20StructureRuntimeIDOwner (0.00s)
+=== RUN   TestD20RaiseStructureFromRootSOK
+    ui_v20_a11y_structure_windows_test.go:67: arch=amd64 structure raise-from-root ok hr=0x0
+--- PASS: TestD20RaiseStructureFromRootSOK (0.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
