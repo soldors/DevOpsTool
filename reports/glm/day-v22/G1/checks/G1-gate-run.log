@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G1UnifiedActionGate' -v -timeout 120s
+=== RUN   TestNV22G1UnifiedActionGate
+    ui_v22_modules_followup_windows_test.go:2150: G1 门禁 accepted=1 denied=5 reasons=[permission-missing permission-missing title-not-target invisible-lock-or-hidden title-not-target]（跨 PID 场景引用 v21 双进程驱动证据）
+--- PASS: TestNV22G1UnifiedActionGate (0.34s)
+PASS
+ok  	opstool/cmd/opstool	0.383s
+exit=0
