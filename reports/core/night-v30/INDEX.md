@@ -57,6 +57,11 @@
 | 11 | C53 | PASS | `811cff1b9d811c7ea1c988381b46775194332e1a` |
 | 11 | C54 | PASS | `6467feec44aef24cd70342fa4a618b449d4ac53a` |
 | 11 | C55 | PASS | `0e17a3fe60ddca48bef5bb6b3d982a4b92f3c1e3` |
+| 12 | C56 | PASS | `16f91556ecd604a8aa0d35936b70cd28caa784af` |
+| 12 | C57 | PASS | `669acba73fe9faa692c4bbe85f99fddb11d3038f` |
+| 12 | C58 | PASS | `73b7e3bab002e65da1cca84ddb798adf30bff6a6` |
+| 12 | C59 | PASS | `6ae234d22de808a20b38293c6ab546dd795c75e6` |
+| 12 | C60 | PASS | `0ea850afb78503ce532617fd967a3dc6cd4cdf2e` |
 
 ## 复用夹具
 
@@ -70,4 +75,4 @@
 - postgres：`night30_catalog_live_test.go` 的目录名称/分页/零列/只读/池重开；`night30_types_live_test.go` 的微秒、自定义类型与半小时偏移；C18 修复无时区时间小数精度。
 - result/export/sqltext：第二轮新增性能、视图身份、进度/终态/恢复、声明序列、全角分号与双架构摘要夹具。
 
-下一项：C56。所有证据与报告留本地。
+60 项均已有独立检查点；汇总见 `FINAL.md`。所有证据与报告留本地。
