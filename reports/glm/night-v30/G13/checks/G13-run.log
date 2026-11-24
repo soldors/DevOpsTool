@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G9SSHBridgeInitFailureRecovery' -v
+=== RUN   TestNV30G9SSHBridgeInitFailureRecovery
+    ui_night30_modules_followup_windows_test.go:1163: G9 initLive 容错返回 nil（桥降级路径）
+    ui_night30_modules_followup_windows_test.go:1175: G9 SSH 桥初始化失败 → SSH 动作撤下（门禁语义）
+    ui_night30_modules_followup_windows_test.go:1210: G9 重建有效配置 → 重开 SSH 动作恢复
+--- PASS: TestNV30G9SSHBridgeInitFailureRecovery (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
