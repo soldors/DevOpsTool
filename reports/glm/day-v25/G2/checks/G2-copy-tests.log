@@ -1,0 +1,17 @@
+$ go test ./internal/adapters/ssh/ -run 'TestNV25G2' -v -timeout 60s（修后通过）
+=== RUN   TestNV25G2ShortWriteRejected
+    ui_v25_sftp_copy_test.go:52: G2 短写错误 "本地短写入，文件不完整"
+--- PASS: TestNV25G2ShortWriteRejected (0.00s)
+=== RUN   TestNV25G2EarlyEOFRejected
+    ui_v25_sftp_copy_test.go:66: G2 提前 EOF 错误 "远端提前关闭，文件不完整" written=42
+--- PASS: TestNV25G2EarlyEOFRejected (0.00s)
+=== RUN   TestNV25G2FullReadSucceeds
+--- PASS: TestNV25G2FullReadSucceeds (0.00s)
+PASS
+ok  	opstool/internal/adapters/ssh	(cached)
+exit=0
+--- 修前失败取证（stash 修复后复跑）
+--- PASS: TestNV25G2ShortWriteRejected (0.00s)
+--- PASS: TestNV25G2EarlyEOFRejected (0.00s)
+--- PASS: TestNV25G2FullReadSucceeds (0.00s)
+（修复已恢复）

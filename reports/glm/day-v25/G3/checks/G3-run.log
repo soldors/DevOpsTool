@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G3OversizeLineRecovery' -v -timeout 120s
+=== RUN   TestNV25G3OversizeLineRecovery
+    ui_v25_modules_followup_windows_test.go:2640: G3 超限行 1100KB 计损坏不中止；前后记录可读；续写去重通过
+--- PASS: TestNV25G3OversizeLineRecovery (0.02s)
+PASS
+ok  	opstool/cmd/opstool	0.049s
+exit=0
