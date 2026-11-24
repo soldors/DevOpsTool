@@ -1,0 +1,5 @@
+=== RUN   TestD28SQLEndToEnd
+    ui_v28_sql_e2e_windows_test.go:96: E2E ok: browse!=target, runID attributed, filter=1, detail+copy+CSV readback, 2 sessions
+--- PASS: TestD28SQLEndToEnd (0.33s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
