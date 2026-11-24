@@ -1,0 +1,12 @@
+=== RUN   TestDay27C7BoundedRandomScripts
+--- PASS: TestDay27C7BoundedRandomScripts (0.00s)
+=== RUN   TestNight30C11UTF8SelectionMatrix
+--- PASS: TestNight30C11UTF8SelectionMatrix (0.00s)
+=== RUN   TestC3SelectionEndInsideUTF8
+--- PASS: TestC3SelectionEndInsideUTF8 (0.00s)
+=== RUN   TestC3SelectionStartInsideUTF8
+--- PASS: TestC3SelectionStartInsideUTF8 (0.00s)
+=== RUN   TestC3CursorAndLegacyBounds
+--- PASS: TestC3CursorAndLegacyBounds (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.035s
