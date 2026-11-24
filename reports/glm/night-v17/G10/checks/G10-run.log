@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G10SecretMigrationRollback' -v -timeout 120s
+=== RUN   TestNV17G10SecretMigrationRollback
+    ui_v17_modules_followup_windows_test.go:988: G10 迁移条数 1 ref=apivar:e1:token key=token（值不记录）
+--- PASS: TestNV17G10SecretMigrationRollback (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

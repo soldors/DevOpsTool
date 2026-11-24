@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -911,35 +912,113 @@ func TestNV17G9TraceThresholdDefaults(t *testing.T) {
 
 // ---- G10 · API 环境旧数据的秘密迁移与回滚 ----
 
-// TestNV17G10SecretMigrationRollback：旧数据秘密迁移/回滚（apicfg）。
+// TestNV17G10SecretMigrationRollback：v1 旧明文秘密迁移/失败回滚/恢复再迁移/匿名请求不变。
 func TestNV17G10SecretMigrationRollback(t *testing.T) {
 	dir := t.TempDir()
-	store, err := apicfg.Open(filepath.Join(dir, "api.json"))
+	path := filepath.Join(dir, "api.json")
+	// 一次性合成秘密；证据日志不记录其原文。
+	secretValue := "synth-token-" + time.Now().Format("150405.000")
+	legacyJSON := "{" +
+		"\"version\": 1," +
+		"\"environments\": [{\"id\": \"e1\", \"name\": \"旧环境\", \"variables\": [" +
+		"{\"key\": \"token\", \"value\": \"" + secretValue + "\", \"secret\": true}," +
+		"{\"key\": \"base_url\", \"value\": \"http://127.0.0.1:8080\"}" +
+		"]}]," +
+		"\"requests\": [{\"id\": \"r1\", \"name\": \"匿名请求\", \"method\": \"GET\", \"url\": \"/orders\", \"headers\": [{\"key\": \"X-Tag\", \"value\": \"anon\"}]}]" +
+		"}"
+	if err := os.WriteFile(path, []byte(legacyJSON), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rawBefore, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveEnvironment(apicfg.Environment{
-		ID: "e1", Name: "旧环境",
-		Variables: []apicfg.Variable{
-			{Key: "token", Secret: true, CredentialRef: "cred://api/token"},
-		},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	// 重开读回：秘密保留但值不泄漏到界面。
-	store2, err := apicfg.Open(filepath.Join(dir, "api.json"))
+	// 旧配置摘要：打开即隔离明文（常规读取不返回秘密值）。
+	store, err := apicfg.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	envs := store2.ListEnvironments()
-	if len(envs) != 1 || len(envs[0].Variables) != 1 {
-		t.Fatalf("重开环境 %+v", envs)
+	pending := store.PendingLegacySecrets()
+	if len(pending) != 1 || pending[0].EnvID != "e1" || pending[0].Key != "token" {
+		t.Fatalf("旧配置摘要 %+v", pending)
 	}
-	v := envs[0].Variables[0]
-	if !v.Secret {
-		t.Fatal("秘密标记丢失")
+	envs := store.ListEnvironments()
+	for _, v := range envs[0].Variables {
+		if v.Key == "token" && v.Value != "" {
+			t.Fatal("常规读取回填了秘密明文")
+		}
 	}
-	if v.CredentialRef != "cred://api/token" {
-		t.Fatalf("凭据引用丢失 %q", v.CredentialRef)
+	// (a) 失败回滚：受保护存储写入失败 → 配置文件未改动，可重试。
+	calls := 0
+	_, err = store.MigrateLegacySecrets(func(ref core.CredentialRef, key, value string) error {
+		calls++
+		return errors.New("synthetic-protected-store-failure")
+	})
+	if err == nil || calls != 1 {
+		t.Fatalf("失败迁移 err=%v calls=%d", err, calls)
+	}
+	rawAfter, _ := os.ReadFile(path)
+	if string(rawBefore) != string(rawAfter) {
+		t.Fatal("失败迁移改动了配置文件（应保持原样）")
+	}
+	// (b) 重开：待迁移状态保留。
+	store2, err := apicfg.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(store2.PendingLegacySecrets()) != 1 {
+		t.Fatal("重开后待迁移状态丢失")
+	}
+	// (c) 恢复后再迁移：引用保留、明文移除、匿名请求不变。
+	var gotRef core.CredentialRef
+	var gotKey, gotValue string
+	n, err := store2.MigrateLegacySecrets(func(ref core.CredentialRef, key, value string) error {
+		gotRef, gotKey, gotValue = ref, key, value
+		return nil
+	})
+	if err != nil || n != 1 {
+		t.Fatalf("恢复迁移 n=%d err=%v", n, err)
+	}
+	if gotRef != "apivar:e1:token" || gotKey != "token" {
+		t.Fatalf("安全引用元数据 ref=%q key=%q", gotRef, gotKey)
+	}
+	if gotValue != secretValue {
+		t.Fatal("迁移传入值与旧配置不一致")
+	}
+	t.Logf("G10 迁移条数 %d ref=%s key=%s（值不记录）", n, gotRef, gotKey)
+	// (d) 磁盘重开核对：秘密仅引用；公开变量与匿名请求原样。
+	store3, err := apicfg.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := store3.PendingLegacySecrets(); len(p) != 0 {
+		t.Fatalf("迁移后仍报待迁移 %+v", p)
+	}
+	rawFinal, _ := os.ReadFile(path)
+	if strings.Contains(string(rawFinal), secretValue) {
+		t.Fatal("磁盘仍含明文秘密")
+	}
+	envs3 := store3.ListEnvironments()
+	var tokenVar, pubVar *apicfg.Variable
+	for i := range envs3[0].Variables {
+		switch envs3[0].Variables[i].Key {
+		case "token":
+			tokenVar = &envs3[0].Variables[i]
+		case "base_url":
+			pubVar = &envs3[0].Variables[i]
+		}
+	}
+	if tokenVar == nil || !tokenVar.Secret || tokenVar.Value != "" || tokenVar.CredentialRef != "apivar:e1:token" {
+		t.Fatalf("秘密引用元数据 %+v", tokenVar)
+	}
+	if pubVar == nil || pubVar.Value != "http://127.0.0.1:8080" {
+		t.Fatalf("公开变量被改变 %+v", pubVar)
+	}
+	reqs := store3.ListRequests("")
+	if len(reqs) != 1 || reqs[0].URL != "/orders" {
+		t.Fatalf("匿名请求 %+v", reqs)
+	}
+	if !strings.Contains(string(rawFinal), "X-Tag") || !strings.Contains(string(rawFinal), "/orders") {
+		t.Fatal("匿名请求头/URL 丢失")
 	}
 }
