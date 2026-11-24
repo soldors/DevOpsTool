@@ -3,9 +3,12 @@ package main
 // night-v17 · G1-G10 夜间任务回归（跨包合并终验）。
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,8 +19,9 @@ import (
 
 // ---- G1 · API 环境变量预览与缺项门禁 ----
 
-// TestNV17G1EnvVarPreviewAndGate：双环境切换预览/缺项定位/零出站。
+// TestNV17G1EnvVarPreviewAndGate：双环境预览/缺项定位/发送门控零出站/补齐回环收包。
 func TestNV17G1EnvVarPreviewAndGate(t *testing.T) {
+	// (a) Demo 内存态：双环境切换预览与缺失定位。
 	a := &apiState{
 		environments: []apiEnvironment{
 			{id: "e1", name: "测试", vars: []apiVar{{key: "base_url", value: "https://t.example.com"}}},
@@ -30,17 +34,95 @@ func TestNV17G1EnvVarPreviewAndGate(t *testing.T) {
 	if len(missing) != 0 || !strings.Contains(resolved, "https://t.example.com") {
 		t.Fatalf("e1 解析 %q %v", resolved, missing)
 	}
-	// 切环境 → 预览变。
 	a.activeEnv = 1
 	resolved, _ = a.resolveAPIVars(a.url)
 	if !strings.Contains(resolved, "https://p.example.com") {
 		t.Fatalf("e2 解析 %q", resolved)
 	}
-	// 缺项：URL 引用不存在的变量。
 	a.url = "{{missing_var}}/x"
 	_, missing = a.resolveAPIVars(a.url)
 	if len(missing) != 1 || missing[0] != "missing_var" {
 		t.Fatalf("缺失定位 %v", missing)
+	}
+
+	// (b) Live 隔离回环：缺项门控零收包；补齐后经正常入口 sendAPI 真实收包。
+	var mu sync.Mutex
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.URL.Path)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+
+	d, bridge, _ := newLiveSendWindow(t)
+	for _, env := range []apicfg.Environment{
+		{ID: "e1", Name: "测试", Variables: []apicfg.Variable{{Key: "base_url", Value: srv.URL}}},
+		{ID: "e2", Name: "生产", Variables: []apicfg.Variable{{Key: "base_url", Value: srv.URL}}},
+	} {
+		if err := bridge.store.SaveEnvironment(env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a = &d.app.api
+	a.environments = []apiEnvironment{
+		{id: "e1", name: "测试", vars: []apiVar{{key: "base_url", value: srv.URL}}},
+		{id: "e2", name: "生产", vars: []apiVar{{key: "base_url", value: srv.URL}}},
+	}
+	a.activeEnv = 0
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+
+	// 缺项发送 → freeze 拒绝（ErrInvalid）→ 服务器零收包。
+	a.url = "{{missing_var}}/x"
+	d.sendAPI()
+	bridge.wg.Wait()
+	d.drainPending()
+	mu.Lock()
+	hits := len(paths)
+	mu.Unlock()
+	if hits != 0 {
+		t.Fatalf("缺项请求到达服务器 %d 次", hits)
+	}
+	if a.response == nil || a.response.errKind == "" {
+		t.Fatalf("缺项门控未产生错误响应 %+v", a.response)
+	}
+	t.Logf("缺项门控错误: errKind=%q", a.response.errKind)
+
+	// 补齐后重发 → 回环收包 /orders。
+	a.url = "{{base_url}}/orders"
+	d.sendAPI()
+	bridge.wg.Wait()
+	d.drainPending()
+	mu.Lock()
+	hits, first := len(paths), ""
+	if len(paths) > 0 {
+		first = paths[0]
+	}
+	mu.Unlock()
+	if hits != 1 || first != "/orders" {
+		t.Fatalf("补齐后收包 %d %q", hits, first)
+	}
+	if a.response == nil || a.response.code != 200 {
+		t.Fatalf("回环响应 %+v", a.response)
+	}
+
+	// 切环境（e2）再发：预览跟随，收包次序第二条。
+	a.activeEnv = 1
+	resolved2, missing2 := a.resolveAPIVars(a.url)
+	if missing2 != nil || !strings.Contains(resolved2, srv.URL) {
+		t.Fatalf("e2 解析 %q %v", resolved2, missing2)
+	}
+	d.sendAPI()
+	bridge.wg.Wait()
+	d.drainPending()
+	mu.Lock()
+	hits, seq := len(paths), append([]string(nil), paths...)
+	mu.Unlock()
+	if hits != 2 || seq[1] != "/orders" {
+		t.Fatalf("收包次序 %v", seq)
 	}
 }
 
