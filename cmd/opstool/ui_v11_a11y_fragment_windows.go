@@ -99,6 +99,9 @@ func (window *uiaWindow) publish(view *uiaView) {
 		}
 	}
 	window.view.Store(view)
+	// V20: raise corrected UIA events for the old→new view diff (no-op without a listening client;
+	// recover-protected so raise failures never affect GDI painting).
+	u20RaiseOnPublish(window, old, view)
 }
 
 func (window *uiaWindow) rootRef(out **uiaInterface, fragmentRoot bool) uintptr {
@@ -296,3 +299,4 @@ func uiaRequest(obj *uiaWindowProvider, focus bool) uintptr {
 	(*post)(item, focus)
 	return uiaSOK
 }
+

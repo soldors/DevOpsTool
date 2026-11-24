@@ -1,0 +1,4 @@
+=== POSITIVE CONTROL (standard EDIT via notepad-free: use OpsTool default non-experimental native child) ===
+POSCTRL subStruct=ok structEvents=0
+MATRIX arch=x64 subFocus=ok subProp=ok subStruct=ok counts focus=0 prop=0 struct=0 runFound=False
+D4_DONE
