@@ -1,0 +1,4 @@
+=== RUN   TestNight30C21MultiKeyStableIdentity
+--- PASS: TestNight30C21MultiKeyStableIdentity (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.013s
