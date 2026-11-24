@@ -1,0 +1,11 @@
+你是 OpsTool GLM。在 D:\Codes\DevOpsTool\.cache\day-v19\glm-modules 执行 day-v19 白天长任务。分支 day-v19-glm，起点 day-v19-follow-up-base。先读 D:\Codes\DevOpsTool\tasks\day-v19\README.md、本线 glm.md、ownership.json、AGENT.md、day-v18 联审、原型和界面规范。
+
+主任务 G1–G5 SFTP 原生保存对话框三步、API 真实编辑到回环收包、真实进程关窗与挂起传输、新可用的 live SSH 页面失败恢复、收束 SFTP 默认路径异常。候补 G6–G10 前台夹具限定进程与清理、取消下载的审计关联与重开、API 取消后的跨标签迟到响应、SSH 桥初始化失败后恢复、目录切换后的同名文件下载。先执行 G1。缺独占前台、目标机、有效探针或共享接线时，记录可验证部分与 PARTIAL、最短补测，然后做 G6 或下一项具备条件的任务。首个检查点通过后连续推进，无需等人工确认。
+
+先复现实际路径，遇到缺陷时仅改本线范围并复跑原动作。共享入口交 Codex 最短复现、实际证据与最小 diff。DevTools 本地参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，记录参考的实际源码位置。使用授权回环和隔离合成数据，保持只读、TLS、凭据保护、指纹和覆盖确认。实验 UIA 默认关闭。前台操作只在明确分配的独占测试桌面执行，并先确认目标窗口属于本次启动的测试 PID；共用桌面可做隔离回环或注入。系统剪贴板测试只在有授权的独占会话显式启用。仅记录测试窗口和合成数据，清理以记录的测试 PID 和目录为准。
+
+每项独立提交 reports/glm/day-v19/<ID>/RESULT.md 与该项新增或更新的原始证据。提交后运行下面的命令，换成当前任务 ID。结构机检与实测结论分别记录。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v19 -Agent GLM -Task G1
+
+主任务和可执行候补处理完，或剩余全缺环境时，独立提交 reports/glm/day-v19/FINAL.md，逐项列出检查点 SHA、实际证据、修复和复测条件。Codex 负责本地联审，用户负责转发与分发。
