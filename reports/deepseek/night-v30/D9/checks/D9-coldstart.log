@@ -1,0 +1,12 @@
+=== RUN   TestN30ColdStartCentered
+--- PASS: TestN30ColdStartCentered (0.00s)
+=== RUN   TestN30ColdStartOversize
+--- PASS: TestN30ColdStartOversize (0.00s)
+=== RUN   TestN30MaximizeRestoreRect
+--- PASS: TestN30MaximizeRestoreRect (0.00s)
+=== RUN   TestV801CenterInNormalArea
+--- PASS: TestV801CenterInNormalArea (0.00s)
+=== RUN   TestV801CenterInNegativeCoordArea
+--- PASS: TestV801CenterInNegativeCoordArea (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
