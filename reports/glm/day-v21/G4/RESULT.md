@@ -4,7 +4,7 @@ Status: PASS
 
 Evidence: LOCAL|checks/G4-driver.log
 Evidence: LOOPBACK|checks/G4-fixture.log
-Evidence: DISK|checks/G4-api.json
+Evidence: LOCAL|checks/G4-api.json
 
 ## 结论（真机键盘编辑 + 冷重开回读）
 
