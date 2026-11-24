@@ -22,6 +22,7 @@ import (
 	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
+	"opstool/internal/core/assets"
 	"opstool/internal/core/sshcfg"
 )
 
@@ -713,19 +714,20 @@ func waitAuditSSH(t *testing.T, dir string, timeout time.Duration) {
 
 // ---- G8 · 资产分类筛选和详情回焦 ----
 
-// TestNV17G8AssetFilterDetailFocus：同名不同 ID 筛选/详情/回焦。
+// TestNV17G8AssetFilterDetailFocus：UI 同名去歧义 + 真实资产库筛选作用域/详情身份/编辑回环/回落。
 func TestNV17G8AssetFilterDetailFocus(t *testing.T) {
-	d := v10API()
-	d.app.module = moduleAssets
-	d.app.assets = []asset{
+	// (a) UI 级同名不同 ID（store 按 G515 拒绝重名，展示层去歧义语义在此验证）。
+	syn := makeAnchorWindow()
+	syn.paintHover = &hoverState{}
+	syn.app.module = moduleAssets
+	syn.app.assets = []asset{
 		{id: "same-1", name: "同名资产", kind: moduleSQL, env: envProd},
 		{id: "same-2", name: "同名资产", kind: moduleAPI, env: envTest},
 	}
 	area := v5WorkArea(1000, 720)
-	d.hits.reset()
-	d.paintAssets(0, area)
-	// 同名标签去歧义。
-	labels := nightHits(d)["asset-select"]
+	syn.hits.reset()
+	syn.paintAssets(0, area)
+	labels := nightHits(syn)["asset-select"]
 	seen := map[string]bool{}
 	for _, l := range labels {
 		if seen[l] {
@@ -733,12 +735,79 @@ func TestNV17G8AssetFilterDetailFocus(t *testing.T) {
 		}
 		seen[l] = true
 	}
-	// 筛选 → 详情 → 回焦。
-	d.app.inventory.kind = "sql"
+	if len(labels) != 2 {
+		t.Fatalf("卡片数 %d 不符 %v", len(labels), labels)
+	}
+	syn.app.inventory.kind = "sql"
+	syn.hits.reset()
+	syn.paintAssets(0, area)
+	if len(nightHits(syn)["asset-select"]) != 1 {
+		t.Fatal("kind=sql 筛选应剩 1 卡")
+	}
+
+	// (b) 真实资产库：同前缀两资产，筛选作用域/详情身份/编辑回环。
+	d, wb := v708Live(t)
+	for _, rec := range []assets.Record{
+		{ID: "nv17-g8-1", Name: "同名资产-生产", Environment: core.EnvProduction, Driver: core.DriverPostgres,
+			Host: "127.0.0.1", Port: 5432, Database: "orders", TLSMode: core.TLSVerifyFull, ReadOnly: true, CredentialRef: "cred://x"},
+		{ID: "nv17-g8-2", Name: "同名资产-测试", Environment: core.EnvTesting, Driver: core.DriverPostgres,
+			Host: "127.0.0.2", Port: 5433, Database: "orders", TLSMode: core.TLSPrefer, ReadOnly: true, CredentialRef: "cred://y"},
+	} {
+		if err := wb.assets.Save(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.reloadLiveAssets()
+	d.app.module = moduleAssets
 	d.hits.reset()
 	d.paintAssets(0, area)
+	if rows := d.assetRowsFiltered(); len(rows) != 2 {
+		t.Fatalf("全部资产 %d 不符", len(rows))
+	}
+	// 筛选作用域：环境=生产 → 仅 a1；搜索 host 片段 → 仅 a2。
+	d.app.inventory.env = "prod"
+	if rows := d.assetRowsFiltered(); len(rows) != 1 || rows[0].id != "nv17-g8-1" {
+		t.Fatalf("env=prod 筛选 %+v", rows)
+	}
+	d.app.inventory.env = "all"
+	d.app.inventory.search = "127.0.0.2"
+	if rows := d.assetRowsFiltered(); len(rows) != 1 || rows[0].id != "nv17-g8-2" {
+		t.Fatalf("host 搜索 %+v", rows)
+	}
+	d.app.inventory.search = ""
+	// 详情身份：打开 a1 并核对字段。
+	d.editLiveConnection("nv17-g8-1")
+	if d.conn == nil || d.conn.id != "nv17-g8-1" {
+		t.Fatalf("详情身份不符 %+v", d.conn)
+	}
+	if d.conn.getField("host") != "127.0.0.1" {
+		t.Fatalf("详情字段未载入 %q", d.conn.getField("host"))
+	}
+	// 编辑其中一项并保存（异步落盘），另一项不受波及。
+	d.conn.setField("db", "orders-v2")
+	d.hwnd = 1
+	d.saveLiveConnection(d.conn)
+	if !drainUntil(t, d, func() bool {
+		rec, ok := wb.assets.Get("nv17-g8-1")
+		return ok && rec.Database == "orders-v2"
+	}, 5*time.Second) {
+		t.Fatal("编辑未落盘")
+	}
+	got2, _ := wb.assets.Get("nv17-g8-2")
+	if got2.Database != "orders" || got2.Host != "127.0.0.2" {
+		t.Fatalf("另一资产被波及 %+v", got2)
+	}
+	// 返回滤镜：重载后 env=prod 仍 1 卡且身份一致（键盘回落：命中区重新注册）。
+	d.reloadLiveAssets()
+	d.app.inventory.env = "prod"
+	d.hits.reset()
+	d.paintAssets(0, area)
+	rows := d.assetRowsFiltered()
+	if len(rows) != 1 || rows[0].id != "nv17-g8-1" || rows[0].db != "orders-v2" {
+		t.Fatalf("返回滤镜身份不符 %+v", rows)
+	}
 	if len(nightHits(d)["asset-select"]) != 1 {
-		t.Fatal("SQL 筛选后卡片数不符")
+		t.Fatal("回落命中缺失")
 	}
 }
 

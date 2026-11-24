@@ -1,0 +1,6 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G8AssetFilterDetailFocus' -v -timeout 120s
+=== RUN   TestNV17G8AssetFilterDetailFocus
+--- PASS: TestNV17G8AssetFilterDetailFocus (0.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
