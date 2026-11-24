@@ -1,0 +1,10 @@
+=== RUN   TestN30BrowseVsExecBinding
+--- PASS: TestN30BrowseVsExecBinding (0.00s)
+=== RUN   TestN30ProdReadOnlyFlag
+--- PASS: TestN30ProdReadOnlyFlag (0.00s)
+=== RUN   TestN30RunGate
+--- PASS: TestN30RunGate (0.00s)
+=== RUN   TestN30EmptyTargetRejected
+--- PASS: TestN30EmptyTargetRejected (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
