@@ -1,0 +1,11 @@
+你是 OpsTool 第三条开发线 Core Agent。到 D:\Codes\DevOpsTool\.cache\day-v20\core 工作，分支 day-v20-core，起点 day-v20-core-follow-up-base。先核对 HEAD、分支与工作区，阅读 D:\Codes\DevOpsTool\tasks\day-v20\core.md、ownership.json、README.md 和 D:\Codes\DevOpsTool\AGENT.md。方案参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，记录实际参考的文件、函数和用途。
+
+执行 5 个主任务 C1 高精度排序和筛选、C2 视图分页边界和行身份、C3 SQL UTF-8 选区定位、C4 CSV 冻结行序和列投影、C5 文件提交/取消/恢复；随后推进可执行候补 C6 万行基准、C7 PostgreSQL 回环类型对照、C8 混合数值比较、C9 导出争用和关闭、C10 CSV 文本互操作。首做 C1。DeepSeek D9 已复现 2^53+1 与 2^53、0.10000000000000001 与 0.1 被比较为相等。读取 core.md 指向的 D9 证据，从正常核心入口复现，修复后用同一输入证明排序与数值筛选正确。D9 的旧错误预期测试交 Codex 在联审时对齐。
+
+只修改 internal/core/result、internal/core/export、internal/core/sqltext 的直属 Go 文件与 reports/core/day-v20。保留公共接口、快照契约、SQL 执行权限与现有安全行为。独立使用合成数据、临时目录和授权隔离的回环库。遇到需改窗口、路由、适配器或共有接口的情况，记录最小复现与建议 diff 给 Codex，继续本线可执行工作。参考实现先核对本项目契约。前台交互由现有线路处理。
+
+每项从真实入口或直接调用该服务的夹具验证。修复类任务保留修复前失败与修复后通过的证据；纯验收项提供新的可复跑断言或原始证据。每个任务独立提交 reports/core/day-v20/<ID>/RESULT.md 和本次真实新增或更新的证据。写一行 Status: PASS、Status: PARTIAL 或 Status: BLOCKED，并用 Evidence: INJECT|checks/<真实文件> 等机器字段按实际层级登记。缺环境、只完成部分时写 PARTIAL 并附已验证范围、补测步骤或替代证据。提交后运行机检并将 C1 替换为当前任务号。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v20 -Agent Core -Task C1
+
+首项过检后无需等待，持续执行剩余主任务及可执行候补。运行三个核心包定向测试和 go test ./...、go vet ./...，分别记录结果与架构。各项处理完或剩余项均缺环境后，单独提交 reports/core/day-v20/FINAL.md。列每项状态、检查点 SHA、修复、命令/退出码、证据、待测条件和 Codex 联调清单。代码与证据留本地，供 Codex 评审和联调。

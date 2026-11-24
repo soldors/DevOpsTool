@@ -1,6 +1,6 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM')][string]$Agent,
-    [Parameter(Mandatory)][ValidatePattern('^[DG](?:[1-9]|10)$')][string]$Task,
+    [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM', 'Core')][string]$Agent,
+    [Parameter(Mandatory)][ValidatePattern('^[DGC](?:[1-9]|10)$')][string]$Task,
     [string]$WorktreesRoot,
     [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18', 'day-v19', 'day-v20')][string]$Queue = 'night-v14'
 )
@@ -8,10 +8,15 @@ param(
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (!$WorktreesRoot) { $WorktreesRoot = Join-Path $project ".cache/$Queue" }
+if ($Agent -eq 'Core' -and $Queue -ne 'day-v20') {
+    throw "Core does not have a lane in $Queue."
+}
 $lane = if ($Agent -eq 'DeepSeek') {
     @{ Prefix = 'D'; Slug = 'deepseek'; Tree = 'deepseek-ui' }
-} else {
+} elseif ($Agent -eq 'GLM') {
     @{ Prefix = 'G'; Slug = 'glm'; Tree = 'glm-modules' }
+} else {
+    @{ Prefix = 'C'; Slug = 'core'; Tree = 'core' }
 }
 if (!$Task.StartsWith($lane.Prefix, [StringComparison]::Ordinal)) {
     throw "Task $Task does not belong to $Agent."
@@ -28,7 +33,8 @@ function Invoke-ProjectGit([string[]]$Arguments) {
 
 $branch = Invoke-ProjectGit @('branch', '--show-current')
 if ($branch -cne "$Queue-$($lane.Slug)") { throw "Wrong branch: $branch." }
-$base = Invoke-ProjectGit @('rev-parse', '--verify', "refs/tags/$Queue-follow-up-base^{commit}")
+$baseTag = if ($Agent -eq 'Core') { "$Queue-core-follow-up-base" } else { "$Queue-follow-up-base" }
+$base = Invoke-ProjectGit @('rev-parse', '--verify', "refs/tags/${baseTag}^{commit}")
 Invoke-ProjectGit @('merge-base', '--is-ancestor', $base, 'HEAD')
 
 $ownershipRules = if ($Queue -eq 'night-v14') { 'tasks/long-run-v14/ownership.json' } else { "tasks/$Queue/ownership.json" }

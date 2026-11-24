@@ -6,7 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
-| [day-v20 长任务](tasks/day-v20/README.md) | 两线各 5 主 5 候补，双架构 UIA 和原生覆盖收口 |
+| [day-v20 长任务](tasks/day-v20/README.md) | 三线各 5 主 5 候补，UIA、原生覆盖和核心数据 |
 | [day-v19 白天队列](tasks/day-v19/README.md) | 两线各 5 主 5 候补，UIA 事件、原生对话框及进程收尾 |
 | [day-v18 白天队列](tasks/day-v18/README.md) | 已交付，两线各 5 主 5 候补 |
 | [night-v17 夜间任务](tasks/night-v17/README.md) | 两线各 5 主 5 候补，按独立交付件收件 |
