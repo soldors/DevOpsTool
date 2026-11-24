@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV18G8ZeroByteAndUnicodeDownload' -v -timeout
 PASS
 ok  	opstool/cmd/opstool	(cached)
 exit=0
+
+（日志校验行。）
