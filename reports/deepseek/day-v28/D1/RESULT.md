@@ -49,3 +49,17 @@ go test ./cmd/opstool/ -run 'TestD28RowKeyBlockedInTextInput|TestD28RowKeyBlocke
 - `cmd/opstool/result_cell_windows.go`：`onResultRowKey` 加输入/侧栏焦点守卫。
 - `cmd/opstool/paint_grid_windows.go`：结果网格登记 `result-grid` 单一焦点区。
 - 新增 `cmd/opstool/ui_v28_sql_resultkeys_windows_test.go`（4 用例）。
+
+## 增量（day-v28 批次2 · Codex 复现补修）
+
+Codex 复现：导出按钮聚焦时从 `onKeyDown(vkDown)` 进入，当前代码把行从「未选中(-1)」改为第 0 行。根因：上一版守卫仅黑名单文本输入/侧栏，未拦导出/分页等其它焦点。**修复**：改为**白名单**——仅当焦点为 `result-grid`/`row`/`result-copy-row` 或无可定位焦点(鼠标选行后) 时处理上下键；导出、分页、筛选、主题/设置、确认层等其它焦点一律不触发。回归 Tab 进入网格、输入焦点、鼠标选行、复制按钮焦点。
+
+Evidence: INJECT|checks/D1-increment.log
+
+- `TestD28IncExportFocusNoRowMove`：导出焦点 + vkDown → 不处理、selected 保持 -1（修前会置 0）。
+- `TestD28IncPageFocusNoRowMove`：分页焦点 → 不处理、selected 不变。
+- `TestD28IncMouseSelectedThenKey`：无定位焦点(鼠标选 2)+Down → 移到 3（正常）。
+- `TestD28IncCopyButtonFocusAllows`：复制按钮焦点 → Down 选 0（结果区内允许）。
+
+命令：`go test ./cmd/opstool/ -run 'TestD28IncExportFocusNoRowMove|TestD28IncPageFocusNoRowMove|TestD28IncMouseSelectedThenKey|TestD28IncCopyButtonFocusAllows' -v`（exit 0，4 PASS）。
+源码：`cmd/opstool/result_cell_windows.go onResultRowKey`（白名单守卫）；新增 `cmd/opstool/ui_v28_sql_resultkeys_inc_windows_test.go`。

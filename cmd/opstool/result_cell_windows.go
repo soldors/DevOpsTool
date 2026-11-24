@@ -126,10 +126,13 @@ func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 	if d.inputTarget().field.kind != "" {
 		return false
 	}
-	// 焦点在侧栏浏览/对象等导航控件 → 不抢占上下键。
+	// D1(day-v28 增量)：仅当焦点为结果网格/行/复制按钮（或无可定位焦点，即鼠标已选行后的空白/主窗）
+	// 时处理上下键；导出、分页、筛选、侧栏、主题/设置、确认层等其它焦点一律不抢占上下键。
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
-		case "browse", "catalog-item", "object", "catalog-up", "catalog-page", "sql-obj-search":
+		case "result-grid", "row", "result-copy-row", "":
+			// 允许：结果网格焦点或行内/复制按钮
+		default:
 			return false
 		}
 	}

@@ -1,0 +1,10 @@
+=== RUN   TestD28IncExportFocusNoRowMove
+--- PASS: TestD28IncExportFocusNoRowMove (0.00s)
+=== RUN   TestD28IncPageFocusNoRowMove
+--- PASS: TestD28IncPageFocusNoRowMove (0.00s)
+=== RUN   TestD28IncMouseSelectedThenKey
+--- PASS: TestD28IncMouseSelectedThenKey (0.00s)
+=== RUN   TestD28IncCopyButtonFocusAllows
+--- PASS: TestD28IncCopyButtonFocusAllows (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
