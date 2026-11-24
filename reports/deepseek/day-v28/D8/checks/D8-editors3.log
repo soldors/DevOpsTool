@@ -1,0 +1,5 @@
+=== RUN   TestD28ThreeEditorsViewIsolation
+    ui_v28_shell_editors3_windows_test.go:57: 3-editor isolation ok: reverse sel [14,8], firstVisible isolated, middle-close isolated, neighbours intact
+--- PASS: TestD28ThreeEditorsViewIsolation (0.04s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
