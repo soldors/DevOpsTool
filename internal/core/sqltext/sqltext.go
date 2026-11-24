@@ -105,8 +105,12 @@ func locateAtCursor(stmts []Statement, offset int) (Statement, bool) {
 	return last, true
 }
 
-func isIdentChar(c byte) bool {
-	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+func isIdentStart(c byte) bool {
+	return c == '_' || c >= 0x80 || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+func isTagContinue(c byte) bool {
+	return isIdentStart(c) || c >= '0' && c <= '9'
 }
 
 func scan(script string) []Statement {
@@ -149,7 +153,7 @@ func scan(script string) []Statement {
 			if stmtStart < 0 {
 				stmtStart = i
 			}
-			i = skipString(script, i, escapeEnabled(script, i))
+			i = skipString(script, i, false)
 		case '"':
 			if stmtStart < 0 {
 				stmtStart = i
@@ -174,7 +178,19 @@ func scan(script string) []Statement {
 			if stmtStart < 0 && !isSpace(c) {
 				stmtStart = i
 			}
+			if !isIdentStart(c) {
+				i++
+				continue
+			}
+			if (c == 'e' || c == 'E') && i+1 < len(script) && script[i+1] == '\'' {
+				i = skipString(script, i+1, true)
+				continue
+			}
+			// PostgreSQL consumes the whole identifier, including embedded dollar signs.
 			i++
+			for i < len(script) && (isTagContinue(script[i]) || script[i] == '$') {
+				i++
+			}
 		}
 	}
 	flush(len(script))
@@ -253,21 +269,6 @@ func skipString(script string, i int, escape bool) int {
 	return i
 }
 
-// escapeEnabled 判断位置 i 的单引号是否属于 E” 转义字符串。
-func escapeEnabled(script string, i int) bool {
-	if i == 0 {
-		return false
-	}
-	prev := script[i-1]
-	if prev != 'E' && prev != 'e' {
-		return false
-	}
-	if i-1 == 0 || !isIdentChar(script[i-2]) {
-		return true
-	}
-	return false
-}
-
 // skipQuotedIdent 扫描双引号标识符（"" 转义）。
 func skipQuotedIdent(script string, i int) int {
 	i++
@@ -286,25 +287,27 @@ func skipQuotedIdent(script string, i int) int {
 
 // dollarTagLen 检查位置 i 是否为 dollar quote 开始。
 // 返回 "$tag$" 的总长度；非 dollar quote 返回 -1。
-// tag 须符合标识符规则（字母/下划线开头）或为空（$$）。
+// PostgreSQL 允许非 ASCII 字节出现在标签中，$ 只能用作标签分隔符。
 func dollarTagLen(script string, i int) int {
 	if i >= len(script) || script[i] != '$' {
 		return -1
 	}
 	j := i + 1
-	for j < len(script) && isIdentChar(script[j]) {
-		j++
-	}
-	if j >= len(script) || script[j] != '$' {
+	if j >= len(script) {
 		return -1
 	}
-	tag := script[i+1 : j]
-	for k := 0; k < len(tag); k++ {
-		if k == 0 && (tag[k] >= '0' && tag[k] <= '9') {
-			return -1 // $1$ 是参数占位符，不是 dollar quote
-		}
+	if script[j] == '$' {
+		return 2
 	}
-	return j - i + 1
+	if !isIdentStart(script[j]) {
+		return -1
+	}
+	for j++; j < len(script) && isTagContinue(script[j]); j++ {
+	}
+	if j < len(script) && script[j] == '$' {
+		return j - i + 1
+	}
+	return -1
 }
 
 // skipDollar 跳过 "$tag$ ... $tag$"，返回结束位置之后。

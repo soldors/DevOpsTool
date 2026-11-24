@@ -188,6 +188,9 @@ func cellFrom(v any, typeName string) core.Cell {
 	case []byte:
 		return core.Cell{Value: value, Text: string(value)}
 	case time.Time:
+		if typeName == "timestamptz" {
+			return core.Cell{Value: value, Text: value.UTC().Format(time.RFC3339Nano)}
+		}
 		return core.Cell{Value: value, Text: value.Format("2006-01-02 15:04:05.999")}
 	case pgtype.Numeric:
 		// numeric 保持字符串形式，避免精度丢失；排序在视图层解析。

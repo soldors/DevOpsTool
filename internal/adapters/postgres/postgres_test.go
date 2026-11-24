@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -175,5 +176,27 @@ func TestCellFormatting(t *testing.T) {
 	}
 	if cell := cellFrom([]byte("字节"), "bytea"); cell.Text != "字节" {
 		t.Fatalf("字节格式化错误: %+v", cell)
+	}
+}
+
+func TestCellFormattingPreservesTimestamptzInstant(t *testing.T) {
+	offset := time.FixedZone("UTC+08", 8*60*60)
+	stamp := time.Date(2024, 1, 1, 7, 30, 0, 123456000, offset)
+	cases := []struct {
+		typeName string
+		value    time.Time
+		want     string
+	}{
+		{"timestamptz", stamp, "2023-12-31T23:30:00.123456Z"},
+		{"timestamp", stamp, "2024-01-01 07:30:00.123"},
+		{"date", time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), "2024-01-01 00:00:00"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.typeName, func(t *testing.T) {
+			cell := cellFrom(tc.value, tc.typeName)
+			if cell.Value != tc.value || cell.Text != tc.want {
+				t.Fatalf("cell = %+v, want original value and text %q", cell, tc.want)
+			}
+		})
 	}
 }

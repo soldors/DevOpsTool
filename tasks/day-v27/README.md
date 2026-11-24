@@ -11,3 +11,5 @@ pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" 
 ```
 
 [开发文档](../../docs/development.md) · [DevTools 参考索引](../long-run-v7/devtools-reference.md)
+
+[Core day-v27 联审与 C9 复跑结果](core-review.md)
