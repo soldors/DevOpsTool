@@ -1,0 +1,11 @@
+ready class=OpsToolDay21UiaPosCtrl title=OpsTool day21 UIA positive control pid=153188 pid=153188
+clientslistening=1
+step1 property_IsEnabled hr=0x00000000 old=-1 new=0
+clientslistening=1
+step2 property_Name hr=0x00000000
+clientslistening=1
+step3 structure_ChildRemoved(from root) hr=0x00000000 rt=[3,42]
+clientslistening=1
+step4 structure_ChildAdded(from root) hr=0x00000000 rt=[3,42]
+clientslistening=1
+step5 automation_FocusChanged hr=0x00000000

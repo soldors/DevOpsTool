@@ -1,0 +1,8 @@
+BOUND client_pid=154604 server_pid=151100 root='posctrl root' isEnabled=True
+SUBSCRIBE prop=ok struct=ok focus=ok
+RECEIVED property=0 structure=0 focus=0
+PROP_NAMES=
+STRUCT_TYPES=
+POSITIVE_NONZERO_PROP_OR_STRUCT=False
+SERVER_EXIT=True
+D1_DONE
