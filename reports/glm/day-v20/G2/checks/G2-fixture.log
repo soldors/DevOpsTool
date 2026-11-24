@@ -1,0 +1,7 @@
+[14:15:05.543] fixture PID=126724 (只关闭本进程窗口)
+[14:15:06.617] S1 dialog-new: matched own window hwnd=1838802 pid=126724
+[14:15:06.626] S2 foreign-probe: matcher for dialog pattern ignores foreign window title (hit-for-foreign=True)
+[14:15:06.634] S2 not-operable: foreign window never intercepted by dialog matcher
+[14:15:06.999] S3 canceled/timeout: no match after dialog closed (safe zero)
+[14:15:07.375] S4 cleanup: own windows closed (foreign closed by its owner)
+[14:15:07.377] FIXTURE COMPLETE
