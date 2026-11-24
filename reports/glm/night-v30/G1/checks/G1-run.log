@@ -1,0 +1,10 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G1' -v -timeout 600s
+=== RUN   TestNV30G1DownloadInjectedDialog
+--- PASS: TestNV30G1DownloadInjectedDialog (0.06s)
+=== RUN   TestNV30G10SameNameAcrossDirs
+--- PASS: TestNV30G10SameNameAcrossDirs (0.04s)
+=== RUN   TestNV30G10BrokenSSHConfigIsolation
+--- SKIP: TestNV30G10BrokenSSHConfigIsolation (20.02s)
+=== RUN   TestNV30G10CompactKeyboardWalkthrough
+--- PASS: TestNV30G10CompactKeyboardWalkthrough (0.00s)
+exit=0
