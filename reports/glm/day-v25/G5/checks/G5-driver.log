@@ -1,0 +1,15 @@
+[23:00:12.589] fixture up ssh=127.0.0.1:12160
+[23:00:12.642] app pid=31220
+[23:00:20.873] shot 02-api-slow-active
+[23:00:20.875] slow API sent (in-flight)
+[23:00:26.139] ssh connected
+[23:00:34.734] shot 03b-drawer-listed
+[23:00:34.863] stall set
+[23:00:36.146] save dialog driven (BM_CLICK 保存)
+[23:00:40.860] shot 04-transfer-pending
+[23:00:40.862] pending transfer initiated
+[23:00:40.863] WM_CLOSE posted
+[23:00:40.981] app exited=True exitcode=0
+[23:00:43.340] shot 05-reopened-audit
+[23:00:43.673] fixture:     ui_v25_modules_followup_windows_test.go:494: G3 慢 echo 开始 1 完成 0（关窗取消后完成应为 0）；SSH 会话 0 SFTP 2 认证 4
+[23:00:43.676] DRIVER COMPLETE
