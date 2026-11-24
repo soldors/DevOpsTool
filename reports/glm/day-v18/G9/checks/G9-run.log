@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV18G9AssetCredentialReopen' -v -timeout 120s
+=== RUN   TestNV18G9AssetCredentialReopen
+    ui_v18_modules_followup_windows_test.go:999: G9 assets.json sha256=bfbff7211b791373192248cdf8ac038047339f096e781e49ff06f2dd3ba570c4 引用/目标重开一致
+--- PASS: TestNV18G9AssetCredentialReopen (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

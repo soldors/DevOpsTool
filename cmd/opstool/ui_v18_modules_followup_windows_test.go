@@ -24,6 +24,7 @@ import (
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
+	"opstool/internal/core/assets"
 	"opstool/internal/core/credentials"
 	coreexec "opstool/internal/core/exec"
 	"opstool/internal/core/sshcfg"
@@ -936,4 +937,64 @@ func TestNV18G8ZeroByteAndUnicodeDownload(t *testing.T) {
 		t.Fatalf("零字节文件 size=%d err=%v", fi.Size(), err)
 	}
 	t.Log("G8 中文与零字节下载终态/字节/目录收尾全部通过")
+}
+
+// ---- G9 · 资产与凭据重开证据 ----
+
+// TestNV18G9AssetCredentialReopen：隔离 DPAPI 凭据 + 资产落盘重开——引用有效/目标不漂移/损坏输入可恢复。
+func TestNV18G9AssetCredentialReopen(t *testing.T) {
+	dir := t.TempDir()
+	// 凭据（DPAPI 当前用户）落盘。
+	creds, err := credentials.Open(filepath.Join(dir, "credentials.json"), credentials.SystemProtector())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := creds.Put("cred://g9/ro", credentials.KindUserPass, map[string]string{"username": "opstool_ro", "password": "synthetic-ro-pw"}); err != nil {
+		t.Fatal(err)
+	}
+	// 资产落盘（引用 + 目标字段）。
+	assetsPath := filepath.Join(dir, "assets.json")
+	assetStore, err := assets.Open(assetsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := assets.Record{ID: "g9-asset", Name: "G9 资产", Environment: core.EnvTesting, Driver: core.DriverPostgres,
+		Host: "127.0.0.1", Port: 55432, Database: "opstool_test", TLSMode: core.TLSDisable,
+		ReadOnly: true, CredentialRef: "cred://g9/ro"}
+	if err := assetStore.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	rawBefore, _ := os.ReadFile(assetsPath)
+	// 损坏输入恢复：写入损坏 JSON → Open 报错 → 原文件未被破坏（保留副本重开成功）。
+	badPath := filepath.Join(dir, "assets-bad.json")
+	os.WriteFile(badPath, append([]byte("{broken"), rawBefore...), 0600)
+	if _, err := assets.Open(badPath); err == nil {
+		t.Fatal("损坏 JSON 应报错")
+	}
+	// 重开：引用有效 + 目标不漂移。
+	creds2, err := credentials.Open(filepath.Join(dir, "credentials.json"), credentials.SystemProtector())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := creds2.ValidateRef("cred://g9/ro", credentials.KindUserPass); err != nil {
+		t.Fatalf("重开后凭据引用失效: %v", err)
+	}
+	sec, err := creds2.Resolve(context.Background(), "cred://g9/ro")
+	if err != nil || sec["username"] != "opstool_ro" || sec["password"] == "" {
+		t.Fatalf("重开解析凭据失败 err=%v keys=%v", err, sec != nil)
+	}
+	assetStore2, err := assets.Open(assetsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := assetStore2.Get("g9-asset")
+	if !ok || got.Host != "127.0.0.1" || got.Port != 55432 || got.Database != "opstool_test" || got.CredentialRef != "cred://g9/ro" {
+		t.Fatalf("重开目标漂移 %+v", got)
+	}
+	rawAfter, _ := os.ReadFile(assetsPath)
+	if string(rawBefore) != string(rawAfter) {
+		t.Fatal("落盘摘要漂移")
+	}
+	sum := sha256.Sum256(rawAfter)
+	t.Logf("G9 assets.json sha256=%s 引用/目标重开一致", hex.EncodeToString(sum[:]))
 }
