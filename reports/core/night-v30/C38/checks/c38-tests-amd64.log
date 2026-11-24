@@ -1,0 +1,4 @@
+=== RUN   TestNight30C38CommentOnlySelections
+--- PASS: TestNight30C38CommentOnlySelections (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.017s
