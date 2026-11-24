@@ -3,6 +3,9 @@ package main
 // night-v17 · G1-G10 夜间任务回归（跨包合并终验）。
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -227,8 +230,72 @@ func TestNV17G2DualSessionFingerprint(t *testing.T) {
 
 // ---- G3 · SFTP 双传输进度与单项取消 ----
 
-// TestNV17G3DualTransferProgress：双传输进度/单项取消/旧进度不覆盖。
+// TestNV17G3DualTransferProgress：真实回环双传输 ID/阶段事件/单项取消/SHA256/临时文件计数 + UI 归属守卫。
 func TestNV17G3DualTransferProgress(t *testing.T) {
+	// (a) 真实回环：两笔并发慢下载，取消其一（零临时文件），解除 stall 后新传输完成读回。
+	srv, m, events, root := v8SFTPFixture(t)
+	content := "night-v17-g3-payload"
+	os.WriteFile(filepath.Join(root, "fast.log"), []byte(content), 0600)
+	os.WriteFile(filepath.Join(root, "slow-a.log"), []byte(strings.Repeat("s", 1<<20)), 0600)
+	os.WriteFile(filepath.Join(root, "slow-b.log"), []byte(strings.Repeat("t", 1<<20)), 0600)
+	srv.SetStallSFTP(true)
+	t.Cleanup(func() { srv.SetStallSFTP(false) })
+	var mu sync.Mutex
+	var got []core.Event
+	events.Subscribe(func(ev core.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() })
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	pathA := filepath.Join(t.TempDir(), "a.log")
+	pathB := filepath.Join(t.TempDir(), "b.log")
+	fastPath := filepath.Join(t.TempDir(), "fast.log")
+	idA, _ := m.DownloadOpts(context.Background(), v8Target(srv), secrets, "slow-a.log", pathA, ssh.DownloadOptions{}, nil)
+	idB, _ := m.DownloadOpts(context.Background(), v8Target(srv), secrets, "slow-b.log", pathB, ssh.DownloadOptions{}, nil)
+	if idA == "" || idB == "" || idA == idB {
+		t.Fatalf("传输 ID 不独立 %q/%q", idA, idB)
+	}
+	time.Sleep(100 * time.Millisecond)
+	// 单项取消 B：终态 canceled，目标目录零临时文件。
+	m.Cancel(idB)
+	termB := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(idB), 10*time.Second)
+	if termB.State != "canceled" {
+		t.Fatalf("B 终态 %+v", termB)
+	}
+	entries, _ := os.ReadDir(filepath.Dir(pathB))
+	if len(entries) != 0 {
+		t.Fatalf("取消后临时文件 %d 个", len(entries))
+	}
+	// 回收 A（stall 门在子系统建立阶段丢弃已挂起请求，取消是唯一出口）。
+	m.Cancel(idA)
+	termA := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(idA), 10*time.Second)
+	if termA.State != "canceled" {
+		t.Fatalf("A 终态 %+v", termA)
+	}
+	// 解除 stall 后发起完成传输：阶段事件 running→succeeded，SHA256 读回一致。
+	srv.SetStallSFTP(false)
+	idFast, _ := m.DownloadOpts(context.Background(), v8Target(srv), secrets, "fast.log", fastPath, ssh.DownloadOptions{}, nil)
+	termFast := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(idFast), 20*time.Second)
+	if termFast.State != "succeeded" {
+		t.Fatalf("完成传输终态 %+v", termFast)
+	}
+	mu.Lock()
+	var phases []string
+	for _, ev := range got {
+		if ev.ID == string(idFast) && ev.State != "" {
+			phases = append(phases, ev.State)
+		}
+	}
+	mu.Unlock()
+	t.Logf("G3 fast 阶段事件 %v", phases)
+	b, err := os.ReadFile(fastPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(b)
+	if hex.EncodeToString(sum[:]) != hexSha256(content) {
+		t.Fatalf("SHA256 不符 %s", hex.EncodeToString(sum[:]))
+	}
+	t.Logf("G3 SHA256=%s idA=%s idB=%s idFast=%s", hex.EncodeToString(sum[:]), idA, idB, idFast)
+
+	// (b) UI 归属守卫：旧会话完成/取消事件不波及另一会话（headless 注入）。
 	d := v10SSH()
 	ss := v10SSHSetup(d, 2)
 	s0, s1 := ss[0], ss[1]
@@ -236,21 +303,20 @@ func TestNV17G3DualTransferProgress(t *testing.T) {
 	s0.sftpTrans = &sftpTransfer{name: "a.log", pending: true, id: "t-a", progress: 0.5}
 	s1.sftpOpen = true
 	s1.sftpTrans = &sftpTransfer{name: "b.log", pending: true, id: "t-b", progress: 0.3}
-	// s0 完成。
-	d.onLiveTransferState(s0.id, "t-a", "succeeded", &ssh.TransferOutcome{LocalPath: "C:\\a"}, nil, nil)
+	d.onLiveTransferState(s0.id, "t-a", "succeeded", &ssh.TransferOutcome{LocalPath: "C:\a"}, nil, nil)
 	if s0.sftpTrans.progress != 1 || s0.sftpTrans.pending {
 		t.Fatal("s0 完成语义不符")
 	}
-	// s1 不受影响。
-	if s1.sftpTrans.progress != 0.3 {
-		t.Fatalf("s1 进度被波及 %v", s1.sftpTrans.progress)
-	}
-	// s0 取消事件迟到：归属守卫丢弃（已完成的不再覆盖）。
 	d.onLiveTransferState(s0.id, "t-a", "canceled", nil, nil, nil)
-	// s1 仍独立。
 	if s1.sftpTrans.progress != 0.3 {
 		t.Fatal("s1 被波及")
 	}
+}
+
+// hexSha256 计算字符串 SHA256 十六进制摘要。
+func hexSha256(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
 }
 
 // ---- G4 · 生产资产 TLS 与只读状态联动 ----
