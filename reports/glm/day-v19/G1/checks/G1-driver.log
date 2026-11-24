@@ -30,3 +30,5 @@
 [12:59:32.867] final tempfiles=2
 [12:59:33.204] fixture exited=True code=0
 [12:59:33.205] DRIVER COMPLETE
+
+（检查点同步： EnumWindows 检测修复与共享入口撤销记录。）

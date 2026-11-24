@@ -27,3 +27,5 @@ Evidence: LOCAL|checks/G1-app-instrument.err
 独占授权桌面（解锁状态）复跑 checks/G1-driver-script.ps1——PATH-B/C 逻辑已就绪（WM_SETTEXT 写路径 + BM_CLICK 保存 + MessageBox 否/是 + 前后 SHA256）。
 
 （检查点前移：ops_windows.go 共享入口改动撤销，修复建议移交 G5/Codex。）
+
+（检查点同步提交。）
