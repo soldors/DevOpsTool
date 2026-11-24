@@ -1,0 +1,52 @@
+=== RUN   TestC9SameTargetControlledCommitOwnership
+--- PASS: TestC9SameTargetControlledCommitOwnership (0.00s)
+=== RUN   TestC9DifferentTargetsCancelIsolation
+--- PASS: TestC9DifferentTargetsCancelIsolation (0.01s)
+=== RUN   TestC9CloseCancelsRunningAndRejectsNewTasks
+--- PASS: TestC9CloseCancelsRunningAndRejectsNewTasks (0.01s)
+=== RUN   TestC9CloseDuringCommitKeepsSuccess
+--- PASS: TestC9CloseDuringCommitKeepsSuccess (0.00s)
+=== RUN   TestC9StartCloseRaceTerminals
+--- PASS: TestC9StartCloseRaceTerminals (0.01s)
+=== RUN   TestC5CancelBeforeCommitPreservesTarget
+--- PASS: TestC5CancelBeforeCommitPreservesTarget (0.00s)
+=== RUN   TestC5CancelAfterCommitKeepsSuccess
+--- PASS: TestC5CancelAfterCommitKeepsSuccess (0.00s)
+=== RUN   TestC5CancelDuringCommitCommitWins
+--- PASS: TestC5CancelDuringCommitCommitWins (0.00s)
+=== RUN   TestC5TimeoutPreservesTarget
+--- PASS: TestC5TimeoutPreservesTarget (0.00s)
+=== RUN   TestC5RenameFailureAndImmediateRetry
+--- PASS: TestC5RenameFailureAndImmediateRetry (0.00s)
+=== RUN   TestC5SuccessOverwriteWindowsEvidence
+--- PASS: TestC5SuccessOverwriteWindowsEvidence (0.00s)
+=== RUN   TestC4StartFreezesOrderAndColumns
+--- PASS: TestC4StartFreezesOrderAndColumns (0.00s)
+=== RUN   TestC4ViewIndicesDriveRealCSV
+--- PASS: TestC4ViewIndicesDriveRealCSV (0.00s)
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/nil_means_all
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_order_writes_header_only
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_columns_writes_zero-field_records
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/duplicates_and_specified_column_order
+--- PASS: TestC4NilEmptyDuplicateAndColumnOrder (0.01s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/nil_means_all (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_order_writes_header_only (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_columns_writes_zero-field_records (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/duplicates_and_specified_column_order (0.00s)
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/sync_invalid_row
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/async_invalid_row
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/invalid_column_rejected_before_start
+--- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/sync_invalid_row (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/async_invalid_row (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/invalid_column_rejected_before_start (0.00s)
+=== RUN   TestC10CSVIndependentReader
+--- PASS: TestC10CSVIndependentReader (0.00s)
+=== RUN   TestC10FormulaGuardAndNegativeOriginals
+--- PASS: TestC10FormulaGuardAndNegativeOriginals (0.00s)
+=== RUN   TestC10NullAndEmptyRemainIndistinguishable
+--- PASS: TestC10NullAndEmptyRemainIndistinguishable (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.097s

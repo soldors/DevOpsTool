@@ -390,9 +390,45 @@ func formulaGuard(text string) string {
 	case '=', '+', '@', '\t', '\r', '\n':
 		return "'" + text
 	case '-':
-		if _, err := strconv.ParseFloat(trimmed, 64); err != nil {
+		if _, err := strconv.ParseFloat(trimmed, 64); err != nil && !isDecimalNumber(trimmed) {
 			return "'" + text
 		}
 	}
 	return text
+}
+
+func isDecimalNumber(text string) bool {
+	index := 0
+	if text[index] == '+' || text[index] == '-' {
+		index++
+	}
+	digits := 0
+	for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+		index++
+		digits++
+	}
+	if index < len(text) && text[index] == '.' {
+		index++
+		for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+			index++
+			digits++
+		}
+	}
+	if digits == 0 {
+		return false
+	}
+	if index < len(text) && (text[index] == 'e' || text[index] == 'E') {
+		index++
+		if index < len(text) && (text[index] == '+' || text[index] == '-') {
+			index++
+		}
+		exponentStart := index
+		for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+			index++
+		}
+		if index == exponentStart {
+			return false
+		}
+	}
+	return index == len(text)
 }
