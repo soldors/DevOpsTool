@@ -1,0 +1,6 @@
+=== RUN   TestV11FragmentPointABI
+--- PASS: TestV11FragmentPointABI (0.00s)
+=== RUN   TestD28UiaPointMultiItem
+--- PASS: TestD28UiaPointMultiItem (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
