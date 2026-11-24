@@ -1,0 +1,13 @@
+goos: windows
+goarch: amd64
+pkg: opstool/internal/core/result
+cpu: 12th Gen Intel(R) Core(TM) i7-12700H
+BenchmarkNight30C20PureSort-20           	       8	  27110800 ns/op	   81976 B/op	       3 allocs/op
+BenchmarkNight30C20PureSort-20           	       8	  27843075 ns/op	   82613 B/op	       3 allocs/op
+BenchmarkNight30C20PureSort-20           	       8	  27890088 ns/op	   81976 B/op	       3 allocs/op
+BenchmarkNight30C20PureRangeFilter-20    	      98	   2501364 ns/op	   81920 B/op	       1 allocs/op
+BenchmarkNight30C20PureRangeFilter-20    	      87	   2663303 ns/op	   81920 B/op	       1 allocs/op
+BenchmarkNight30C20PureRangeFilter-20    	      84	   2538107 ns/op	   81920 B/op	       1 allocs/op
+PASS
+ok  	opstool/internal/core/result	2.057s
+exit=0
