@@ -1,0 +1,10 @@
+=== RUN   TestD21DismissRefocusObject
+--- PASS: TestD21DismissRefocusObject (0.00s)
+=== RUN   TestD21DismissFallbackSearch
+--- PASS: TestD21DismissFallbackSearch (0.00s)
+=== RUN   TestD21DismissNoTargetKeepsFocus
+--- PASS: TestD21DismissNoTargetKeepsFocus (0.00s)
+=== RUN   TestD21DismissInvalidates
+--- PASS: TestD21DismissInvalidates (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

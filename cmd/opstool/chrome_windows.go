@@ -245,25 +245,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 	}
 	d.paintToast(dc, l)
-	if target := d.focusAfterPaint; target.kind != "" {
-		fallback := -1
-		for i := 0; i < d.hits.focusCount(); i++ {
-			r, _ := d.hits.focusRect(i)
-			if r.action == target || target.kind == "object" &&
-				r.action.kind == "catalog-item" && r.action.catalog.isRelation() &&
-				r.action.a == target.a && r.action.b == target.b {
-				fallback = i
-				break
-			}
-			if target.kind == "object" && r.action.kind == "sql-obj-search" {
-				fallback = i
-			}
-		}
-		if fallback >= 0 {
-			d.focusIndex = fallback
-		}
-		d.focusAfterPaint = action{}
-	}
+	d.applyFocusAfterPaint()
 	if d.keyboardFocus {
 		d.paintFocusRing(dc)
 	}
@@ -646,3 +628,30 @@ func (d *nativeWindow) restoreFocus() {
 func (d *nativeWindow) drawControl(item *drawItem) {}
 
 var _ = runtime.KeepAlive
+
+// applyFocusAfterPaint 在重绘后按 focusAfterPaint 恢复键盘焦点：精确命中优先；对象目标在两处匹配——
+// (a) 直接 action 相等，(b) 目录 relations 行按资产+对象名身份匹配；若无对象命中则回退到资源搜索框。
+// D21(day-v28)：详情关闭后对象已移出可见目录时回退搜索框，旧详情失效；执行目标不在此变动。
+func (d *nativeWindow) applyFocusAfterPaint() {
+	target := d.focusAfterPaint
+	if target.kind == "" {
+		return
+	}
+	fallback := -1
+	for i := 0; i < d.hits.focusCount(); i++ {
+		r, _ := d.hits.focusRect(i)
+		if r.action == target || target.kind == "object" &&
+			r.action.kind == "catalog-item" && r.action.catalog.isRelation() &&
+			r.action.a == target.a && r.action.b == target.b {
+			fallback = i
+			break
+		}
+		if target.kind == "object" && r.action.kind == "sql-obj-search" {
+			fallback = i
+		}
+	}
+	if fallback >= 0 {
+		d.focusIndex = fallback
+	}
+	d.focusAfterPaint = action{}
+}
