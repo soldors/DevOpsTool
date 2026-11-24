@@ -1,0 +1,18 @@
+{
+  "tool": "candidate-acceptance.ps1",
+  "tsUtc": "2026-11-24T02:01:41.2679397Z",
+  "hostOs": "Microsoft Windows 11 专业版 build 26300",
+  "hostArch": "64 位",
+  "hostDpi": 96,
+  "render": "gdi",
+  "candidate": "D:\\Codes\\DevOpsTool\\.cache\\day-v18\\deepseek-ui\\dist\\opstool-day-x64.exe",
+  "peArch": "x86-64",
+  "sha256": "128E663B52EA795FA77499F8849047CB05FF14A80CD57A7BEAEEE1DCEFE12445",
+  "sizeBytes": 25256448,
+  "launchExitCode": 0,
+  "launchMs": 717,
+  "smokeResult": "PASS",
+  "smokeLastLine": "PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed",
+  "note": "TARGET only if run on target Win10; on build machine this is LOCAL"
+}
+WROTE reports\deepseek\day-v18\D6\checks\acceptance-opstool-day-x64-20261124T020141Z.json
