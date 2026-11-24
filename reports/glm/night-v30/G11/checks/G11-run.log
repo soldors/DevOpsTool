@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G7ReconnectGenerationFocus' -v
+=== RUN   TestNV30G7ReconnectGenerationFocus
+    ui_night30_modules_followup_windows_test.go:884: G7 gen 2→3，双机往返与焦点回落通过
+--- PASS: TestNV30G7ReconnectGenerationFocus (0.08s)
+PASS
+ok  	opstool/cmd/opstool	0.147s
+exit=0
