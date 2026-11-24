@@ -24,3 +24,5 @@ Evidence: LOOPBACK|checks/G3-fixture.log
 ## 补测条件
 
 独占桌面复跑 `checks/G3-driver-script.ps1`（含后置 stall 协议：抽屉列表确认后写 stall-on → 新子系统请求挂起 → 下载 pending → WM_CLOSE → 退出码/会话计数/重开）。
+
+（证据补遗：driver.log/fixture-run.log 更名对齐 Evidence 引用。）
