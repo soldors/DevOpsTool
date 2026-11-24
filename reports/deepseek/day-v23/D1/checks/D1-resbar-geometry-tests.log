@@ -1,0 +1,7 @@
+=== RUN   TestD23ResBarTextBadgeNoOverlap
+--- PASS: TestD23ResBarTextBadgeNoOverlap (0.00s)
+=== RUN   TestD23ResBarOldLayoutReproducesOverlap
+    ui_v23_sql_resbar_windows_test.go:85: 旧布局重叠配置数=6（修前失败复现）；新布局 TestD23ResBarTextBadgeNoOverlap 全不重叠（修后成功）
+--- PASS: TestD23ResBarOldLayoutReproducesOverlap (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

@@ -101,19 +101,28 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 			}
 			iconR := box(row.Left+px(10), row.Top+px(13), px(16), px(16))
 			drawModuleGlyph(dc, p, iconR, a.kind, c.Muted)
-			p.textLeft(dc, box(iconR.Right+px(8), row.Top+px(5), row.Right-iconR.Right-px(30), px(18)), p.body, c.Text, a.name)
+			// D1: 徽标与文字共用布局——先算徽标占用宽度（已绑定/只读），文字区只到徽标左侧，
+			// 长名称按可用宽度省略（drawNativeText 已带 DT_END_ELLIPSIS），完整名仍经 hit 标签保留。
+			badgeW := int32(0)
+			if target {
+				badgeW = px(46) + px(10) // 已绑定徽标宽 + 间距
+			} else if a.readOnly && a.env == envProd {
+				badgeW = px(36) + px(10) // 只读徽标宽 + 间距
+			}
+			textR := box(iconR.Right+px(8), row.Top+px(5), row.Right-iconR.Right-px(12)-badgeW, px(18))
+			p.textLeft(dc, textR, p.body, c.Text, a.name)
 			sub := a.driver
 			if a.kind == moduleSQL {
 				sub += "  /  " + a.db
 			}
-			p.textLeft(dc, box(iconR.Right+px(8), row.Top+px(23), row.Right-iconR.Right-px(30), px(16)), p.status, c.Muted, sub)
-			// 已绑定 / 只读标记
+			p.textLeft(dc, box(iconR.Right+px(8), row.Top+px(23), row.Right-iconR.Right-px(12)-badgeW, px(16)), p.status, c.Muted, sub)
+			// 已绑定 / 只读标记（右对齐到 row 内边距，宽度与上方保留一致）
 			if target {
-				bt := box(row.Right-px(56), row.Top+px(13), px(46), px(18))
+				bt := box(row.Right-px(8)-px(46), row.Top+px(13), px(46), px(18))
 				p.roundRect(dc, bt, px(9), c.Selected)
 				p.textCenter(dc, bt, p.status, c.Accent, "已绑定")
 			} else if a.readOnly && a.env == envProd {
-				bt := box(row.Right-px(46), row.Top+px(13), px(36), px(18))
+				bt := box(row.Right-px(8)-px(36), row.Top+px(13), px(36), px(18))
 				p.roundRect(dc, bt, px(9), c.WarningBg)
 				p.textCenter(dc, bt, p.status, c.Warning, "只读")
 			}
