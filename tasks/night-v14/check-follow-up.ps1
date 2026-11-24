@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM', 'Core')][string]$Agent,
     [Parameter(Mandatory)][ValidatePattern('^[DGC](?:[1-9]|10)$')][string]$Task,
     [string]$WorktreesRoot,
-    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18', 'day-v19', 'day-v20', 'day-v21', 'day-v22', 'day-v23', 'day-v24')][string]$Queue = 'night-v14'
+    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18', 'day-v19', 'day-v20', 'day-v21', 'day-v22', 'day-v23', 'day-v24', 'day-v25')][string]$Queue = 'night-v14'
 )
 
 $ErrorActionPreference = 'Stop'

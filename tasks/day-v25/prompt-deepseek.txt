@@ -1,0 +1,11 @@
+你负责 OpsTool day-v25 DeepSeek 线路。进入 D:/Codes/DevOpsTool/.cache/day-v25/deepseek-ui，分支 day-v25-deepseek，起点 day-v25-follow-up-base，产品 SHA 09b5c08。核对工作树后读取 AGENT.md、tasks/day-v25/README.md、deepseek.md、ownership.json 与 README 链接的两份联审记录。连续完成 5 个主任务、5 个候补。
+
+先推进 D3 真库资源树过期行动作与稳定回焦、D2 查找与执行后的编辑器状态、D1 同一实例完整 UIA RuntimeID 与双实例并发。随后完成宽表焦点、SQL 原生另存为及候补。UIA 并发需要 A/B 各有真实事件和触发重叠证据。
+
+按任务书的入口和证据要求执行。可复现缺陷提交修前失败、修后通过的证据。确需跨线的改动提交最小复现与建议。使用合成数据、隔离回环与本轮测试窗口。独占前台条件或目标机暂不可用时，记下未完成步骤和复跑命令，继续其余任务。记录实际查看的 DevTools 文件、函数和采用点。
+
+每项单独提交 reports/deepseek/day-v25/<ID>/RESULT.md 及本项新证据。写一行 Status: PASS、Status: PARTIAL 或 Status: BLOCKED，每项证据用 Evidence: 层级|checks/实际文件 或 Evidence: 层级|shots/实际文件。附系统、架构、命令和退出码。提交后将下行的任务 ID 换成本项。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue day-v25 -Agent DeepSeek -Task D1
+
+完成后运行 go test ./...、go vet ./...、x64/x86 构建和本轮定向回归，单独提交 reports/deepseek/day-v25/FINAL.md。回复 10 项状态、各检查点与最终 SHA、实际修复、证据路径、待实机项和共享联调点。代码与候选留本地，由 Codex 联审。
