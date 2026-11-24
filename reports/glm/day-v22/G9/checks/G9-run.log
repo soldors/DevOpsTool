@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV22G9RenameConflictDraftRecovery' -v -timeou
 PASS
 ok  	opstool/cmd/opstool	(cached)
 exit=0
+
+（日志校验行。）

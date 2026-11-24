@@ -2,7 +2,7 @@
 
 Status: PASS
 
-Evidence: DISK|checks/G9-run.log
+Evidence: LOCAL|checks/G9-run.log
 Evidence: LOOPBACK|checks/G9-run.log
 
 ## 结论（store 唯一名契约 + 回环按原 ID 归属）
@@ -18,3 +18,5 @@ Evidence: LOOPBACK|checks/G9-run.log
 ## 补测条件
 
 无（集合内名称唯一规则保持——现行契约验证）。
+
+（检查点同步。）
