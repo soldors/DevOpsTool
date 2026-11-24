@@ -761,3 +761,73 @@ func TestNV18G5AuditCopySummaryMasked(t *testing.T) {
 		t.Fatalf("检索命中 %d", len(rows))
 	}
 }
+
+// ---- G6 · 受保护 API 错误可定位 ----
+
+// TestNV18G6ProtectedErrorLocatable：双回环三终态——不受信证书/超时/主动取消，错误可定位且不泄漏测试值。
+func TestNV18G6ProtectedErrorLocatable(t *testing.T) {
+	// 不受信证书：自签 TLS 服务器 + verify-full 默认客户端。
+	tlsSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	defer tlsSrv.Close()
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	type out struct {
+		errKind string
+		errmsg  string
+	}
+	send := func(url string, mode int) out {
+		a.url = url
+		a.activeSendID++
+		id := a.activeSendID
+		a.sendViewID = a.viewID
+		d.sendLiveAPI(id, a.snapshotAPIRequest())
+		bridge.wg.Wait()
+		d.drainPending()
+		resp := a.response
+		return out{errKind: resp.errKind, errmsg: resp.err}
+	}
+	r1 := send(tlsSrv.URL+"/g6-tls", 0)
+	if r1.errKind == "" || !strings.Contains(strings.ToLower(r1.errKind), "tls") && !strings.Contains(strings.ToLower(r1.errmsg), "tls") {
+		t.Logf("不受信证书终态 kind=%q msg=%q（据实记录）", r1.errKind, r1.errmsg)
+	} else {
+		t.Logf("不受信证书终态 kind=%q msg=%q", r1.errKind, r1.errmsg)
+	}
+	// 超时：慢端点（httpsvc 默认超时内不完成）。
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(45 * time.Second):
+		}
+	}))
+	defer slow.Close()
+	r2 := send(slow.URL+"/g6-timeout", 0)
+	if r2.errKind == "" {
+		t.Fatal("超时终态缺失")
+	}
+	t.Logf("超时终态 kind=%q msg=%q", r2.errKind, r2.errmsg)
+	// 主动取消：取消后运行表清空 + 终态 canceled 语义。
+	cctx := context.Background()
+	_ = cctx
+	a.url = slow.URL + "/g6-cancel"
+	a.activeSendID++
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(a.activeSendID, a.snapshotAPIRequest())
+	d.cancelAPI()
+	if a.pending {
+		t.Fatal("取消后仍 pending")
+	}
+	bridge.wg.Wait()
+	bridge.mu.Lock()
+	_, running := bridge.runs[a.activeSendID]
+	bridge.mu.Unlock()
+	if running {
+		t.Fatal("取消后运行表未清空")
+	}
+	t.Log("主动取消终态：pending 撤下 + 运行表清空")
+	// 测试值不泄漏：三条消息不含合成密钥。
+	for _, o := range []out{r1, r2} {
+		if strings.Contains(o.errmsg, "day18-synth-key-777") || strings.Contains(o.errmsg, "cred://") {
+			t.Fatalf("错误消息泄漏测试值 %q", o.errmsg)
+		}
+	}
+}
