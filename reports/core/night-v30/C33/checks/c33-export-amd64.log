@@ -1,0 +1,8 @@
+=== RUN   TestDay27C8IndependentCSVProjections
+=== RUN   TestDay27C8IndependentCSVProjections/empty_data_header
+=== RUN   TestDay27C8IndependentCSVProjections/empty_data_no_header
+--- PASS: TestDay27C8IndependentCSVProjections (0.01s)
+    --- PASS: TestDay27C8IndependentCSVProjections/empty_data_header (0.00s)
+    --- PASS: TestDay27C8IndependentCSVProjections/empty_data_no_header (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.026s

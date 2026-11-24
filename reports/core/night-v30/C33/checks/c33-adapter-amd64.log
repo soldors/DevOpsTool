@@ -1,0 +1,6 @@
+=== RUN   TestZeroRowsIsLegal
+--- PASS: TestZeroRowsIsLegal (0.00s)
+=== RUN   TestCommandOnlyResult
+--- PASS: TestCommandOnlyResult (0.00s)
+PASS
+ok  	opstool/internal/adapters/postgres	0.026s
