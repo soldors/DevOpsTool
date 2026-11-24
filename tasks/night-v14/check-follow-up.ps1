@@ -11,9 +11,6 @@ if (!$WorktreesRoot) { $WorktreesRoot = Join-Path $project ".cache/$Queue" }
 if ($Agent -eq 'Core' -and $Queue -ne 'day-v20') {
     throw "Core does not have a lane in $Queue."
 }
-if ($Queue -eq 'day-v22' -and $Agent -ne 'DeepSeek') {
-    throw "$Agent does not have a lane in $Queue."
-}
 $lane = if ($Agent -eq 'DeepSeek') {
     @{ Prefix = 'D'; Slug = 'deepseek'; Tree = 'deepseek-ui' }
 } elseif ($Agent -eq 'GLM') {
@@ -36,7 +33,11 @@ function Invoke-ProjectGit([string[]]$Arguments) {
 
 $branch = Invoke-ProjectGit @('branch', '--show-current')
 if ($branch -cne "$Queue-$($lane.Slug)") { throw "Wrong branch: $branch." }
-$baseTag = if ($Agent -eq 'Core') { "$Queue-core-follow-up-base" } else { "$Queue-follow-up-base" }
+$baseTag = if ($Agent -eq 'Core' -or ($Agent -eq 'GLM' -and $Queue -eq 'day-v22')) {
+    "$Queue-$($lane.Slug)-follow-up-base"
+} else {
+    "$Queue-follow-up-base"
+}
 $base = Invoke-ProjectGit @('rev-parse', '--verify', "refs/tags/${baseTag}^{commit}")
 Invoke-ProjectGit @('merge-base', '--is-ancestor', $base, 'HEAD')
 

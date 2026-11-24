@@ -1,0 +1,22 @@
+你是 OpsTool 的 GLM / ZCode。进入 D:\Codes\DevOpsTool\.cache\day-v22\glm-modules，在 day-v22-glm 从 day-v22-glm-follow-up-base 开工。产品起点是 97cc80c，已含 SFTP 下载按钮 Enter 修复。核对分支、工作树和祖先，阅读 D:\Codes\DevOpsTool\AGENT.md、D:\Codes\DevOpsTool\tasks\day-v22\README.md、glm.md、ownership.json 和 D:\Codes\DevOpsTool\tasks\day-v21\glm-review.md。DeepSeek 和 Core 各自在现有工作树继续。
+
+G1（主）统一前台驱动的动作门禁
+G2（主）同一进程三模块同时活跃并关停
+G3（主）传输中途断连与恢复
+G4（主）审计写入中断和尾行续写
+G5（主）SFTP 真实原生回焦
+G6（候补）API 请求在飞时取消和迟到终态
+G7（候补）非 SQL 紧凑页实际键盘触发
+G8（候补）测试窗口截图隔离
+G9（候补）API 重名保存失败和草稿恢复
+G10（候补）SFTP 终态审计与会话代次
+
+首做 G1，通过收件检查后继续剩余主任务和可执行候补。G2 等三个活动信号齐备后再关窗，明确在同一进程的同一时点，并实测 HTTP 取消回执。G3 优先复用 fxtest.SSHServer.CloseConns，确定写入字节后从服务器断开。G4 用本轮测试子进程和真实半行写入重现尾行恢复。G5 走 Enter 的正常按键入口并取得实际焦点。没有独占前台时优先完成 G3/G4 和其他可复跑工作。原生截图只包含验证过的测试窗口。
+
+按机器所有权修改，遇到公共路由或其他模块变化给 Codex 最小复现和建议。保持只读、TLS、可信指纹、未确认覆盖保护和集合内请求名称唯一。只使用合成数据、隔离目录、授权回环服务及本次启动的进程。前台动作只在取得明确独占授权且目标 PID/HWND/owner 校验通过后执行。参考 D:\Codes\DevTools\db_ops_studio_ui，按实际采用的 R02/R04/R06/R08/R10 记录源码路径。UI 样式沿用项目规范。
+
+每项独立提交 reports/glm/day-v22/<ID>/RESULT.md 和本项新证据。写一次 Status: PASS、Status: PARTIAL 或 Status: BLOCKED，并写 Evidence: <层级>|checks/<实际文件>。附系统/架构、命令和退出码，以及实际前后状态。注入与真实前台分列，缺环境写明未覆盖步骤。提交后运行下列命令，把 G1 替换为当前任务号。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v22 -Agent GLM -Task G1
+
+处理完全部可执行项后，独立提交 reports/glm/day-v22/FINAL.md，列实际状态、检查点、产品修复、证据、待验条件、Codex 联调项。复跑定向和现有全量门禁，代码、证据及候选留本地。
