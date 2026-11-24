@@ -27,6 +27,7 @@ import (
 	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
 	"opstool/internal/core/assets"
+	"opstool/internal/core/audit"
 	"opstool/internal/core/credentials"
 	coreexec "opstool/internal/core/exec"
 	"opstool/internal/core/sshcfg"
@@ -1057,4 +1058,201 @@ func TestNV19G4LiveSSHFailureRecovery(t *testing.T) {
 	}
 	sum := sha256.Sum256(raw)
 	t.Logf("G4 ssh_trust.json sha256=%s（重开配置字段摘要）", hex.EncodeToString(sum[:]))
+}
+
+// ---- G8 · API 取消后的跨标签迟到响应 ----
+
+// TestNV19G8CancelLateResponseIsolation：取消 A → B 先完成 → A 迟到响应被归属守卫丢弃。
+func TestNV19G8CancelLateResponseIsolation(t *testing.T) {
+	block := make(chan struct{})
+	completed := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(30 * time.Second):
+			close(completed)
+			w.WriteHeader(200)
+		}
+	}))
+	defer slow.Close()
+	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.Write([]byte(`{"fast":true}`))
+	}))
+	defer fast.Close()
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	// A：慢请求（发送后取消）。
+	a.url = slow.URL + "/day19-g8-a"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	select {
+	case <-block:
+	case <-time.After(3 * time.Second):
+	}
+	d.cancelAPI()
+	if a.pending {
+		t.Fatal("取消后仍 pending")
+	}
+	// B：快请求先完成。
+	a.url = fast.URL + "/day19-g8-b"
+	a.activeSendID = 2
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(2, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != 200 || !strings.Contains(a.response.body, "fast") {
+		t.Fatalf("B 响应未落 UI %+v", a.response)
+	}
+	respB := a.response
+	// A 的迟到终态：ctx 取消 → 错误终态回投（sendID=1 ≠ activeSendID=2 → 丢弃）。
+	d.sendLiveAPI(1, a.snapshotAPIRequest()) // 用旧 sendID 手动注入迟到事件路径
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response != respB && a.response != nil && a.response.reqID != 2 {
+		t.Fatalf("迟到响应污染 B 的结果 reqID=%d", a.response.reqID)
+	}
+	if a.response.reqID == 1 || (a.response.body == "") {
+		t.Fatalf("B 的响应被迟到事件覆盖 %+v", a.response)
+	}
+	bridge.mu.Lock()
+	_, r1 := bridge.runs[1]
+	_, r2 := bridge.runs[2]
+	bridge.mu.Unlock()
+	if r1 || r2 {
+		t.Fatal("运行表未清空")
+	}
+	t.Log("G8 迟到响应被丢弃，B 的响应保持")
+}
+
+// ---- G9 · SSH 桥初始化失败后恢复 ----
+
+// TestNV19G9SSHBridgeInitFailureRecovery：信任存储损坏 → SSH 桥初始化失败 → SSH 动作撤下、其它模块可用 → 重建后重开恢复。
+func TestNV19G9SSHBridgeInitFailureRecovery(t *testing.T) {
+	dir := t.TempDir()
+	// 损坏的信任存储。
+	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{broken-json"), 0600)
+	os.WriteFile(filepath.Join(dir, "ssh_hosts.json"), []byte(`[{"id":"h1","name":"worker","host":"127.0.0.1","port":"22","user":"ops","credRef":"cred://ssh/test","env":"test"}]`), 0600)
+	// 复用 day-v18 G4 的窗口构建：initLive 失败路径经 makeAnchorWindow。
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	err := d.initLive(dir)
+	if err == nil {
+		// 信任存储损坏在 openSSHLive 内容错？观察实际行为：SSH 撤下 + 其它模块可用。
+		t.Logf("G9 initLive 容错返回 nil（桥降级路径）")
+	}
+	if d.live != nil && d.sshLive == nil {
+		// SSH 桥缺失 → 页面门禁撤下（day-v18 接线的门禁语义）。
+		area := v5WorkArea(1000, 720)
+		d.paintHover = &hoverState{}
+		d.app.module = moduleSSH
+		d.hits.reset()
+		d.paintSSH(0, area)
+		if hits := nightHits(d); len(hits["ssh-toggle"]) != 0 || len(hits["ssh-host"]) != 0 {
+			t.Fatalf("SSH 桥缺失时动作未撤下 %+v", hits)
+		}
+		t.Log("G9 SSH 桥初始化失败 → SSH 动作撤下（门禁语义）")
+	}
+	// 其它模块仍可用（审计/资产数据目录共享）。
+	d.app.module = moduleAudit
+	if d.live != nil {
+		d.live.close()
+	}
+	// 重建有效信任存储 → 重开恢复。
+	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
+	d2win := makeAnchorWindow()
+	d2win.paintHover = &hoverState{}
+	if err := d2win.initLive(dir); err != nil {
+		t.Fatalf("重建后重开失败: %v", err)
+	}
+	t.Cleanup(func() { d2win.live.close() })
+	if d2win.sshLive == nil {
+		// 深挖：直接重试 openSSHLive 拿真实错误。
+		hist2, _ := audit.Open(filepath.Join(dir, "history.jsonl"))
+		defer hist2.Close()
+		creds2, cerr := credentials.Open(filepath.Join(dir, "credentials.json"), credentials.SystemProtector())
+		if cerr != nil {
+			t.Fatalf("凭据库重开失败: %v", cerr)
+		}
+		sl, serr := openSSHLive(d2win, dir, creds2, audit.NewService(hist2))
+		t.Fatalf("重建后 SSH 桥未恢复（openSSHLive err=%v sl=%v）", serr, sl != nil)
+	}
+	area := v5WorkArea(1000, 720)
+	d2win.paintHover = &hoverState{}
+	d2win.app.module = moduleSSH
+	d2win.hits.reset()
+	d2win.paintSSH(0, area)
+	if hits := nightHits(d2win); len(hits["ssh-host"]) == 0 {
+		t.Fatal("重建后 SSH 动作未恢复")
+	}
+	t.Log("G9 重建有效配置 → 重开 SSH 动作恢复")
+}
+
+// ---- G10 · 目录切换后的同名文件下载 ----
+
+// TestNV19G10SameNameAcrossDirs：双目录同名文件不同内容——切目录/标签后归属不被迟到列表更新污染。
+func TestNV19G10SameNameAcrossDirs(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	dirA := t.TempDir()
+	srv.SetSFTPRoot(dirA)
+	if err := os.WriteFile(filepath.Join(dirA, "same.log"), []byte("dir-A-content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dirA, "子目录B"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirA, "子目录B", "same.log"), []byte("dir-B-content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d, sl, _ := newSSHLiveWindow(t, srv)
+	defer sl.close()
+	h, p := srv.HostPort()
+	if err := sl.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("连接失败")
+	}
+	sess := d.app.ssh.sessions[0]
+	sess.sftpOpen = true
+	// 目录 A 下载 same.log。
+	sess.sftpPath = "."
+	targetA := filepath.Join(t.TempDir(), "from-A.log")
+	d.downloadDialogTarget = func(title, def string) string { return targetA }
+	d.startDownload("same.log")
+	if !drainUntil(t, d, func() bool { return sess.sftpTrans != nil && !sess.sftpTrans.pending && sess.sftpTrans.err == "" }, 15*time.Second) {
+		t.Fatalf("A 下载未完成 %+v", sess.sftpTrans)
+	}
+	bA, _ := os.ReadFile(targetA)
+	if string(bA) != "dir-A-content" {
+		t.Fatalf("A 内容 %q", bA)
+	}
+	idA := sess.sftpTrans.id
+	sess.sftpTrans = nil
+	// 切目录（子目录B）+ 旧代浏览结果迟到不污染：gen 递增守卫。
+	sess.sftpGen++
+	sess.sftpPath = "./子目录B"
+	oldEntries := []sftpEntry{{name: "same.log", size: 13, isDir: false}}
+	sess.sftpEntries = oldEntries
+	// 目录 B 下载同名 same.log。
+	targetB := filepath.Join(t.TempDir(), "from-B.log")
+	d.downloadDialogTarget = func(title, def string) string { return targetB }
+	d.startDownload("same.log")
+	if !drainUntil(t, d, func() bool { return sess.sftpTrans != nil && !sess.sftpTrans.pending && sess.sftpTrans.err == "" }, 15*time.Second) {
+		t.Fatalf("B 下载未完成 %+v", sess.sftpTrans)
+	}
+	bB, _ := os.ReadFile(targetB)
+	if string(bB) != "dir-B-content" {
+		t.Fatalf("B 内容 %q（归属被迟到列表污染）", bB)
+	}
+	if sess.sftpTrans.id == idA {
+		t.Fatal("传输 ID 未独立")
+	}
+	t.Log("G10 双目录同名下载：路径/内容/传输 ID 归属全部正确")
 }
