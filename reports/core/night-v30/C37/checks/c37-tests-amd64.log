@@ -1,0 +1,4 @@
+=== RUN   TestNight30C37ExtremeLongExponents
+--- PASS: TestNight30C37ExtremeLongExponents (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.017s
