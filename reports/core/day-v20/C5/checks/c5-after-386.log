@@ -1,0 +1,14 @@
+=== RUN   TestC5CancelBeforeCommitPreservesTarget
+--- PASS: TestC5CancelBeforeCommitPreservesTarget (0.00s)
+=== RUN   TestC5CancelAfterCommitKeepsSuccess
+--- PASS: TestC5CancelAfterCommitKeepsSuccess (0.00s)
+=== RUN   TestC5CancelDuringCommitCommitWins
+--- PASS: TestC5CancelDuringCommitCommitWins (0.00s)
+=== RUN   TestC5TimeoutPreservesTarget
+--- PASS: TestC5TimeoutPreservesTarget (0.00s)
+=== RUN   TestC5RenameFailureAndImmediateRetry
+--- PASS: TestC5RenameFailureAndImmediateRetry (0.00s)
+=== RUN   TestC5SuccessOverwriteWindowsEvidence
+--- PASS: TestC5SuccessOverwriteWindowsEvidence (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.034s
