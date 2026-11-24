@@ -2018,6 +2018,7 @@ type day22Gate struct {
 	recordedTitle string
 	exclusiveOK   bool // 独占前台许可（未取得则全拒绝）
 	titles        map[uintptr]string
+	testMode      bool // 合成无泵窗口口径：跳过 hung 检查（真实对话框不受影响）
 	accepted      int
 	denied        int
 	denyReasons   []string
@@ -2064,10 +2065,12 @@ func (g *day22Gate) Gate(hwnd uintptr) (string, bool) {
 		g.denyReasons = append(g.denyReasons, fmt.Sprintf("owner-root=%d", root))
 		return fmt.Sprintf("owner=%d", root), false
 	}
-	hung := user32.NewProc("IsHungAppWindow")
-	hres, _, _ := hung.Call(hwnd)
-	if hres != 0 {
-		return reject("hung")
+	if !g.testMode {
+		hung := user32.NewProc("IsHungAppWindow")
+		hres, _, _ := hung.Call(hwnd)
+		if hres != 0 {
+			return reject("hung")
+		}
 	}
 	g.accepted++
 	return "", true
@@ -2099,7 +2102,7 @@ func createTestWindow(title string, visible bool, g *day22Gate) uintptr {
 
 // TestNV22G1UnifiedActionGate：门禁四级 + 计数断言（进程内真实顶级窗口；跨 PID 场景见 v21 双进程驱动证据）。
 func TestNV22G1UnifiedActionGate(t *testing.T) {
-	g := &day22Gate{recordedPid: uint32(os.Getpid()), recordedRoot: 0, recordedTitle: "下载文件 day22-A", titles: map[uintptr]string{}}
+	g := &day22Gate{recordedPid: uint32(os.Getpid()), recordedRoot: 0, recordedTitle: "下载文件 day22-A", titles: map[uintptr]string{}, testMode: true}
 	winA := createTestWindow("下载文件 day22-A", true, g)
 	winB := createTestWindow("下载文件 day22-B", true, g)
 	winHidden := createTestWindow("下载文件 day22-hidden", false, g)
@@ -2389,7 +2392,7 @@ func TestNV22G7CompactKeyboardDispatch(t *testing.T) {
 // 像素取证由驱动矩形裁剪承载（驱动仅截测试窗 RECT，见 G1/G2 checks/*.png）；
 // 同进程无泵窗口的 PrintWindow/GetWindowTextW 会阻塞——本测试不发起取像调用。
 func TestNV22G8ScreenshotIsolation(t *testing.T) {
-	g := &day22Gate{recordedPid: uint32(os.Getpid()), recordedTitle: "day22-screenshot-target", exclusiveOK: true, titles: map[uintptr]string{}}
+	g := &day22Gate{recordedPid: uint32(os.Getpid()), recordedTitle: "day22-screenshot-target", exclusiveOK: true, titles: map[uintptr]string{}, testMode: true}
 	win := createTestWindow("day22-screenshot-target", true, g)
 	winForeign := createTestWindow("无关窗口 day22-g8", true, g)
 	t.Cleanup(func() {

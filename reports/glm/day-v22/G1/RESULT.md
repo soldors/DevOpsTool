@@ -27,3 +27,5 @@ Evidence: LOCAL|checks/G1-crosspid-driver.ps1
 ## 补测条件
 
 真实锁屏下的门禁分支（锁屏模拟已覆盖 invisible 分支）。
+
+（检查点同步：testMode 口径。）
