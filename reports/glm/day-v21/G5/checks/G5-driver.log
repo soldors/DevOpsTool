@@ -1,0 +1,36 @@
+[16:35:31.106] fixture up ssh=127.0.0.1:3927
+[16:35:31.121] launched test app PID=163264
+[16:35:31.565] verified: MainWindowHandle=8589432 belongs to PID=163264 process=day21-glm path=D:\Codes\DevOpsTool\.cache\day-v21\day21-glm.exe
+[16:35:32.637] shot 01-startup 1280x800
+[16:35:36.084] ssh connected
+[16:35:40.202] shot 02-drawer-listed 1280x800
+[16:35:40.966] PATH-A: dialog open
+[16:35:41.171] shot 03A-dialog-cancel 1278x798
+[16:35:41.743] clicked button 取消
+[16:35:41.745] PATH-A: cancel clicked
+[16:35:42.570] PATH-A result: file=ABSENT tempfiles=0
+[16:35:42.755] shot 04A-after-cancel 1280x800
+[16:35:43.338] PATH-B: dialog open
+[16:35:43.359] filename set via WM_SETTEXT: D:\Codes\DevOpsTool\.cache\day-v21\g5-evidence\downloads\g1-decline.log
+[16:35:43.917] clicked button 保存(&S)
+[16:35:43.919] PATH-B: save clicked (target exists)
+[16:35:45.423] shot 05B-overwrite-prompt 392x260
+[16:35:45.968] clicked button 否(&N)
+[16:35:45.969] PATH-B: declined
+[16:35:46.789] PATH-B result: unchanged=True
+[16:35:46.972] shot 06B-after-decline 1280x800
+[16:35:47.521] PATH-C: dialog open
+[16:35:47.540] filename set via WM_SETTEXT: D:\Codes\DevOpsTool\.cache\day-v21\g5-evidence\downloads\g1-accept.log
+[16:35:48.082] clicked button 保存(&S)
+[16:35:48.084] PATH-C: save clicked
+[16:35:48.267] shot 07C-overwrite-prompt 392x260
+[16:35:48.826] clicked button 是(&Y)
+[16:35:48.827] PATH-C: accepted
+[16:35:48.832] PATH-C result: sha-after=d58fe00ee1b47dbe59570d157bb28274f8bf5b3507d5dc46ba60863ec0b57c14 source=d58fe00ee1b47dbe59570d157bb28274f8bf5b3507d5dc46ba60863ec0b57c14 match=True changed=True
+[16:35:49.022] shot 08C-after-accept 1280x800
+[16:35:55.073] Enter did not reopen dialog
+[16:36:01.092] ESC-return: reopen failed
+[16:36:01.909] close-path: main window WM_CLOSE → exited=True code=0
+[16:36:01.912] final tempfiles=2
+[16:36:02.231] fixture exited=True code=0
+[16:36:02.232] DRIVER COMPLETE
