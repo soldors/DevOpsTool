@@ -5,7 +5,7 @@
 //   - 每行有稳定行标识 RowID，排序/筛选/分页不改变标识。
 //   - 比较规则（冻结）：
 //     NULL 恒为最小（升序最前、降序最后）；
-//     数值列按 float64 比较，解析失败回退文本比较；
+//     数值列按精确十进制比较，解析失败回退文本比较；
 //     时间列尝试常见格式后比较，失败回退文本；
 //     文本按 UTF-8 字节序（中文稳定），筛选默认大小写不敏感。
 //   - 排序稳定：同值行保持快照原始顺序。
@@ -14,8 +14,8 @@ package result
 
 import (
 	"fmt"
+	"math/big"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -194,7 +194,7 @@ func (v *View) RowIndexOf(id string) (int, bool) {
 }
 
 // CompareCells 冻结比较规则：
-// NULL < 一切；数值列解析为 float64；时间列解析常见格式；
+// NULL < 一切；数值列按精确十进制比较；时间列解析常见格式；
 // 失败回退 UTF-8 字节序文本比较。返回 -1/0/1。
 func CompareCells(a, b core.Cell, typeName string) int {
 	aNull, bNull := a.Value == nil, b.Value == nil
@@ -207,17 +207,8 @@ func CompareCells(a, b core.Cell, typeName string) int {
 		return 1
 	}
 	if isNumericType(typeName) {
-		af, aok := parseNumeric(a.Text)
-		bf, bok := parseNumeric(b.Text)
-		if aok && bok {
-			switch {
-			case af < bf:
-				return -1
-			case af > bf:
-				return 1
-			default:
-				return 0
-			}
+		if cmp, ok := compareNumericText(a.Text, b.Text); ok {
+			return cmp
 		}
 	}
 	if isTimeType(typeName) {
@@ -252,13 +243,11 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 	switch f.Op {
 	case OpEq, OpNe:
 		if isNumericType(typeName) {
-			af, aok := parseNumeric(c.Text)
-			bf, bok := parseNumeric(f.Value)
-			if aok && bok {
+			if cmp, ok := compareNumericText(c.Text, f.Value); ok {
 				if f.Op == OpEq {
-					return af == bf
+					return cmp == 0
 				}
-				return af != bf
+				return cmp != 0
 			}
 		}
 		eq := strings.EqualFold(c.Text, f.Value)
@@ -272,18 +261,16 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 		return strings.HasPrefix(strings.ToLower(c.Text), strings.ToLower(f.Value))
 	case OpGt, OpGe, OpLt, OpLe:
 		if isNumericType(typeName) {
-			af, aok := parseNumeric(c.Text)
-			bf, bok := parseNumeric(f.Value)
-			if aok && bok {
+			if cmp, ok := compareNumericText(c.Text, f.Value); ok {
 				switch f.Op {
 				case OpGt:
-					return af > bf
+					return cmp > 0
 				case OpGe:
-					return af >= bf
+					return cmp >= 0
 				case OpLt:
-					return af < bf
+					return cmp < 0
 				case OpLe:
-					return af <= bf
+					return cmp <= 0
 				}
 			}
 		}
@@ -335,9 +322,25 @@ func isTimeType(typeName string) bool {
 		typeName == "interval"
 }
 
-func parseNumeric(text string) (float64, bool) {
-	f, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
-	return f, err == nil
+func parseNumeric(text string) (*big.Rat, bool) {
+	text = strings.TrimSpace(text)
+	if strings.Contains(text, "/") {
+		return nil, false
+	}
+	value, ok := new(big.Rat).SetString(text)
+	return value, ok
+}
+
+func compareNumericText(a, b string) (int, bool) {
+	av, aok := parseNumeric(a)
+	if !aok {
+		return 0, false
+	}
+	bv, bok := parseNumeric(b)
+	if !bok {
+		return 0, false
+	}
+	return av.Cmp(bv), true
 }
 
 var timeFormats = []string{

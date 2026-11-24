@@ -1,0 +1,21 @@
+DevTools reference: db_ops_studio_ui @ 8970b93a09a03c877a8a8fedff5a75b55bf39013
+
+Actually read:
+- internal/exportio/exportio.go
+  - WriteAtomic: same-directory temporary file, context check before Sync, Sync -> Close -> Rename, close before remove on failure.
+  - Sink.Write: check context before each write.
+  - probeTarget: detect an unusable existing target without truncating it.
+  Use: C5 file commit/cancel/recovery reference. OpsTool already follows the same ordering; no code copied for C1.
+- internal/modules/sql_query/script_exec.go
+  - executionSQLScript: capture editor text and selection before background execution.
+  - byteOffsetOfRune / lineColumnAt: explicit conversion between editor rune offsets and SQL byte offsets.
+  - splitSQLStatementSpansDialect: preserve source byte positions while splitting statements.
+  Use: C3 endpoint-unit and source-slice reference. OpsTool Scintilla contract is already byte-based, so rune conversion is not imported.
+- internal/ui/components/datagrid_filter.go
+  - VisibleDataIndices: return view-ordered original row indices as a fresh copy; distinguish nil identity mapping from an explicit empty result inside the grid.
+  Use: C2/C4 stable row identity and frozen export order reference.
+- internal/ui/components/datagrid_visible_indices_test.go
+  - TestVisibleDataIndicesTiers / TestVisibleDataIndicesAreACopy: executable examples for identity, empty, sort order and copy ownership.
+  Use: C2/C4 assertion design reference.
+
+C1 numeric comparison is implemented from the OpsTool core.Target/ResultSnapshot contracts and D9 evidence; no DevTools numeric comparator was adopted.

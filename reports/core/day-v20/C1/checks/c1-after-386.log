@@ -1,0 +1,56 @@
+=== RUN   TestC1ExactNumericCompare
+=== RUN   TestC1ExactNumericCompare/bigint_above_2^53
+=== RUN   TestC1ExactNumericCompare/bigint_reverse
+=== RUN   TestC1ExactNumericCompare/high_precision_decimal
+=== RUN   TestC1ExactNumericCompare/decimal_reverse
+=== RUN   TestC1ExactNumericCompare/scientific_notation
+=== RUN   TestC1ExactNumericCompare/negative_scientific
+=== RUN   TestC1ExactNumericCompare/same_integer_representation
+=== RUN   TestC1ExactNumericCompare/same_decimal_representation
+=== RUN   TestC1ExactNumericCompare/ordinary_numeric_order
+=== RUN   TestC1ExactNumericCompare/invalid_numeric_falls_back_to_text
+--- PASS: TestC1ExactNumericCompare (0.00s)
+    --- PASS: TestC1ExactNumericCompare/bigint_above_2^53 (0.00s)
+    --- PASS: TestC1ExactNumericCompare/bigint_reverse (0.00s)
+    --- PASS: TestC1ExactNumericCompare/high_precision_decimal (0.00s)
+    --- PASS: TestC1ExactNumericCompare/decimal_reverse (0.00s)
+    --- PASS: TestC1ExactNumericCompare/scientific_notation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/negative_scientific (0.00s)
+    --- PASS: TestC1ExactNumericCompare/same_integer_representation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/same_decimal_representation (0.00s)
+    --- PASS: TestC1ExactNumericCompare/ordinary_numeric_order (0.00s)
+    --- PASS: TestC1ExactNumericCompare/invalid_numeric_falls_back_to_text (0.00s)
+=== RUN   TestC1ExactNumericFilter
+=== RUN   TestC1ExactNumericFilter/bigint_greater
+=== RUN   TestC1ExactNumericFilter/bigint_not_less
+=== RUN   TestC1ExactNumericFilter/bigint_equal
+=== RUN   TestC1ExactNumericFilter/bigint_not_equal
+=== RUN   TestC1ExactNumericFilter/decimal_greater
+=== RUN   TestC1ExactNumericFilter/decimal_range_upper
+=== RUN   TestC1ExactNumericFilter/decimal_equal_representation
+=== RUN   TestC1ExactNumericFilter/scientific_range
+=== RUN   TestC1ExactNumericFilter/negative_range
+--- PASS: TestC1ExactNumericFilter (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_greater (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_not_less (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_equal (0.00s)
+    --- PASS: TestC1ExactNumericFilter/bigint_not_equal (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_greater (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_range_upper (0.00s)
+    --- PASS: TestC1ExactNumericFilter/decimal_equal_representation (0.00s)
+    --- PASS: TestC1ExactNumericFilter/scientific_range (0.00s)
+    --- PASS: TestC1ExactNumericFilter/negative_range (0.00s)
+=== RUN   TestC1ExactNumericSortAndSnapshot
+=== RUN   TestC1ExactNumericSortAndSnapshot/bigint
+=== RUN   TestC1ExactNumericSortAndSnapshot/decimal_stable_equal_representations
+--- PASS: TestC1ExactNumericSortAndSnapshot (0.00s)
+    --- PASS: TestC1ExactNumericSortAndSnapshot/bigint (0.00s)
+    --- PASS: TestC1ExactNumericSortAndSnapshot/decimal_stable_equal_representations (0.00s)
+=== RUN   TestC1ExactNumericViewFilter
+=== RUN   TestC1ExactNumericViewFilter/bigint
+=== RUN   TestC1ExactNumericViewFilter/decimal
+--- PASS: TestC1ExactNumericViewFilter (0.00s)
+    --- PASS: TestC1ExactNumericViewFilter/bigint (0.00s)
+    --- PASS: TestC1ExactNumericViewFilter/decimal (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.020s
