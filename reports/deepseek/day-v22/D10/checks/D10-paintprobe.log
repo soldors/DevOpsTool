@@ -1,0 +1,7 @@
+=== PaintProbe D22 ===
+full-repaints requests=20 paintCount_delta=20 buffered_hits=21
+blank-cursor-moves=200 paintCount_delta=0 (期望 0)
+resize-cycles=12 paintCount=33
+minimize-restore paintCount=36
+gdi-handles start=104 end=103 delta=-1
+RESULT=PASS

@@ -1,0 +1,5 @@
+=== RUN   TestD22ResizeThemeRepaintNoLeak
+    ui_v22_shell_repaint_windows_test.go:40: resize/theme repaint: sizes=4 themes=3; gdi base=15 after=15
+--- PASS: TestD22ResizeThemeRepaintNoLeak (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.049s
