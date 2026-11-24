@@ -1,0 +1,6 @@
+=== RUN   TestD28TitlebarHitRegions
+--- PASS: TestD28TitlebarHitRegions (0.00s)
+=== RUN   TestD28TitlebarBorderResize
+--- PASS: TestD28TitlebarBorderResize (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
