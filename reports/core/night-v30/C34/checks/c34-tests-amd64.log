@@ -1,0 +1,4 @@
+=== RUN   TestNight30C34TextFilterUnicodeAndNull
+--- PASS: TestNight30C34TextFilterUnicodeAndNull (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.021s
