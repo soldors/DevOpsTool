@@ -6,3 +6,5 @@ $ go test ./cmd/opstool/ -run 'TestNV20G9SelectorSessionChanged' -v -timeout 120
 PASS
 ok  	opstool/cmd/opstool	0.078s
 exit=0
+
+（日志校验行。）
