@@ -1,0 +1,6 @@
+xarch=x64 sizeof(VARIANT)=24
+offset boolVal=8 offset bstrVal=8 VARIANT_TRUE=-1
+host_provider_hr=0x00000000 provider=0000022C94C45E30
+raise_bool_hr=0x00000000 old=-1 new=0
+raise_name_hr=0x00000000
+raise_structure_hr=0x00000000

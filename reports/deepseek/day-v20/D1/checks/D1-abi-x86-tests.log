@@ -1,0 +1,14 @@
+=== RUN   TestD20VariantLayoutMatchesNative
+    ui_v20_a11y_notify_windows_test.go:65: arch=386 sizeof(VARIANT)=16 offset=8 VARIANT_TRUE=-1 (matches native ref)
+--- PASS: TestD20VariantLayoutMatchesNative (0.00s)
+=== RUN   TestD20RaisePropertyBoolSOK
+    ui_v20_a11y_notify_windows_test.go:75: arch=386 raise_bool_hr=0x0 (S_OK, VARIANT_TRUE=-1)
+--- PASS: TestD20RaisePropertyBoolSOK (0.02s)
+=== RUN   TestD20RaisePropertyNameSOK
+    ui_v20_a11y_notify_windows_test.go:85: arch=386 raise_name_hr=0x0 (S_OK, BSTR lifetime ok)
+--- PASS: TestD20RaisePropertyNameSOK (0.01s)
+=== RUN   TestD20RaiseStructureSOK
+    ui_v20_a11y_notify_windows_test.go:95: arch=386 raise_structure_hr=0x0 (S_OK, 4-arg dedicated API)
+--- PASS: TestD20RaiseStructureSOK (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.084s
