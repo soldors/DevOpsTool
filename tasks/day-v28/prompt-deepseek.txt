@@ -1,8 +1,8 @@
-你负责 OpsTool day-v28 DeepSeek 长任务。进入 D:/Codes/DevOpsTool/.cache/day-v28/deepseek-ui，核对分支 day-v28-deepseek、派发标签 day-v28-follow-up-base 与产品基线 5bdd45c。先读 AGENT.md、tasks/day-v28/README.md、deepseek.md、ownership.json，以及 tasks/day-v26/deepseek-review.md。以前一轮已合入的 SQL 结果修复为起点。
+你负责 OpsTool day-v28 DeepSeek 的 40 项长任务。进入 D:/Codes/DevOpsTool/.cache/day-v28/deepseek-ui，核对分支 day-v28-deepseek、派发标签 day-v28-expanded-base 与产品基线 5bdd45c。先读 AGENT.md、tasks/day-v28/README.md、deepseek.md、ownership.json，以及 tasks/day-v26/deepseek-review.md。按此扩展版执行。
 
-连续执行 D1–D10，共 5 个主任务和 5 个候补。先用正常键盘入口完成 D1 结果区上下键焦点路由，随后做 D2 详情和复制的快照归属、D3 10,000 行宽表翻页与窗口变化。D4 把回环 PG16、UI 回投、实际绘制命中连成一条证据链。D5 验证 CSV 原生另存为、覆盖三态和回焦。D6–D10 继续对象详情与回焦、双实例 UIA、宽表性能、IME、候选与目标机收口。严格区分实际串联与分层验证，环境缺项不影响其余任务推进。
+连续处理 D1–D40。D1–D20 为主任务，D21–D40 为候补。先做 D1–D5 的结果焦点、复制、宽表、PG16 目录和原生另存为；再做 SQL 历史、编辑器、标题栏、DPI、GDI、UIA 与正常入口串联。主任务遇到专用桌面或目标机缺项时记录已完成层级，继续可执行主任务或独立候补。主任务做完后接着处理候补。每 5 项核对实际操作、新证据和独立检查点，无需逐组等确认。
 
-从产品正常入口确认问题，有缺陷就交修复、修前修后证据和针对性回归。保留 SQL 只读、默认 GDI、实验 UIA、原型样式与原值复制格式。仅按 ownership 修改本线文件，interaction/hit 与共享绘制仅动任务指定的 SQL 范围。Core day-v27 和 GLM 文件由各自线路处理；跨线问题写复现和最小建议。参考 D:/Codes/DevTools/db_ops_studio_ui 的 R01/R03/R05/R07/R09 相关实现。
+从产品正常入口确认问题，有缺陷就交修复、修前修后证据和针对性回归。保留 SQL 只读、默认 GDI、实验 UIA、原型样式与原值复制格式。仅按 ownership 修改本线文件，interaction/hit 与共享模块绘制仅动任务指定的 SQL 范围。Core day-v27 和 GLM 文件由各自线路处理。跨线问题写复现和最小建议。参考 D:/Codes/DevTools/db_ops_studio_ui 的 R01/R03/R05/R07/R09 相关实现。
 
 使用本轮隔离窗口、临时目录、合成数据和本地回环服务。前台对话框驱动先核对进程、窗口、owner 和标题，桌面不可用或窗口失配时记录 PARTIAL。真实 IME、剪贴板、异 DPI、RDP 与 Narrator 分别记录实际环境，模拟日志单列。候选产物和代码留在本地。
 
@@ -10,4 +10,4 @@
 
 pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue day-v28 -Agent DeepSeek -Task D1
 
-结项前跑 go test ./...、go vet ./...、x64/x86 构建和任务相关探针。最后独立提交 reports/deepseek/day-v28/FINAL.md，回报 D1–D10 状态与各项检查点、最终 SHA、实际修复、证据路径及需 Codex 联调的问题。跨线和最终合并交 Codex。
+结项前跑 go test ./...、go vet ./...、x64/x86 构建和任务相关探针。最后独立提交 reports/deepseek/day-v28/FINAL.md，回报 20 主、20 候补的逐项状态、各项检查点、最终 SHA、实际修复、证据路径及需 Codex 联调的问题。跨线和最终合并交 Codex。

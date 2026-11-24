@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM', 'Core')][string]$Agent,
-    [Parameter(Mandatory)][ValidatePattern('^[DGC](?:[1-9]|10)$')][string]$Task,
+    [Parameter(Mandatory)][ValidatePattern('^[DGC](?:[1-9]|[1-3][0-9]|40)$')][string]$Task,
     [string]$WorktreesRoot,
     [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18', 'day-v19', 'day-v20', 'day-v21', 'day-v22', 'day-v23', 'day-v24', 'day-v25', 'day-v26', 'day-v27', 'day-v28')][string]$Queue = 'night-v14'
 )
@@ -27,8 +27,9 @@ $lane = if ($Agent -eq 'DeepSeek') {
 if (!$Task.StartsWith($lane.Prefix, [StringComparison]::Ordinal)) {
     throw "Task $Task does not belong to $Agent."
 }
-if ($Queue -in 'night-v14', 'night-v15', 'night-v16' -and [int]$Task.Substring(1) -gt 6) {
-    throw "Task $Task is outside the six-item scope of $Queue."
+$taskLimit = if ($Queue -eq 'day-v28') { 40 } elseif ($Queue -in 'night-v14', 'night-v15', 'night-v16') { 6 } else { 10 }
+if ([int]$Task.Substring(1) -gt $taskLimit) {
+    throw "Task $Task is outside the $taskLimit-item scope of $Queue."
 }
 $tree = Join-Path $WorktreesRoot $lane.Tree
 function Invoke-ProjectGit([string[]]$Arguments) {
@@ -39,7 +40,9 @@ function Invoke-ProjectGit([string[]]$Arguments) {
 
 $branch = Invoke-ProjectGit @('branch', '--show-current')
 if ($branch -cne "$Queue-$($lane.Slug)") { throw "Wrong branch: $branch." }
-$baseTag = if ($Agent -eq 'Core' -or ($Agent -eq 'GLM' -and $Queue -eq 'day-v22')) {
+$baseTag = if ($Queue -eq 'day-v28') {
+    'day-v28-expanded-base'
+} elseif ($Agent -eq 'Core' -or ($Agent -eq 'GLM' -and $Queue -eq 'day-v22')) {
     "$Queue-$($lane.Slug)-follow-up-base"
 } else {
     "$Queue-follow-up-base"
