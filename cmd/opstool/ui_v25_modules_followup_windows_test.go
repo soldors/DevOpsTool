@@ -3162,5 +3162,6 @@ func TestNV25G10CandidateVerification(t *testing.T) {
 	if len(recs) != 1 || recs[0].RefID != "ssh-g10" {
 		t.Fatalf("审计 %+v", recs)
 	}
+	hist.Close()
 	t.Log("G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过")
 }
