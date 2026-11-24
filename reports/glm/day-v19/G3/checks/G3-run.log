@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV19G3SlowAPICancelOnClose' -v -timeout 60s
 PASS
 ok  	opstool/cmd/opstool	0.582s
 exit=0
+
+（日志校验行。）
