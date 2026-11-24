@@ -1,0 +1,6 @@
+=== RUN   TestDayV18G3Serve
+    ui_v18_modules_followup_windows_test.go:469: G3 夹具就绪 ssh=127.0.0.1:12849 slow=http://127.0.0.1:12850
+    ui_v18_modules_followup_windows_test.go:489: G3 慢 echo 开始 0 完成 0（关窗取消后完成应为 0）；SSH 会话 0 SFTP 1 认证 3
+--- PASS: TestDayV18G3Serve (16.46s)
+PASS
+ok  	opstool/cmd/opstool	16.486s

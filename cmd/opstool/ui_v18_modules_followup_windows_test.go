@@ -398,3 +398,150 @@ func TestNV18G2AuthBindingLoopback(t *testing.T) {
 	}
 	t.Logf("G2 回环实收 %v", got)
 }
+
+// ---- G3 · 原生关窗时多个模块资源回收 ----
+
+// TestDayV18G3Serve G3 夹具：SSH（供 stall 传输）+ 慢 echo（记录开始/完成，取消即 0 完成）。
+func TestDayV18G3Serve(t *testing.T) {
+	if os.Getenv("DAY18_SERVE") != "1" {
+		t.Skip("仅真前台驱动时启用")
+	}
+	statePath := os.Getenv("DAY18_STATE")
+	if statePath == "" {
+		t.Fatal("DAY18_STATE 未指定")
+	}
+	srv := fxtest.NewSSHServer(t, "ops", "day18-secret")
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	if err := os.WriteFile(filepath.Join(root, "day18-g3.log"), []byte(strings.Repeat("g", 1<<20)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetStallSFTP(true)
+	var mu sync.Mutex
+	var slowStarted, slowCompleted int
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		slowStarted++
+		mu.Unlock()
+		select {
+		case <-r.Context().Done():
+			return // 客户端取消：不完成
+		case <-time.After(30 * time.Second):
+		}
+		mu.Lock()
+		slowCompleted++
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer slow.Close()
+	defer srv.SetStallSFTP(false)
+
+	dataDir := t.TempDir()
+	creds, err := credentials.Open(filepath.Join(dataDir, "credentials.json"), credentials.SystemProtector())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := creds.Put("cred://ssh/worker", credentials.KindUserPass, map[string]string{"username": "ops", "password": "day18-secret"}); err != nil {
+		t.Fatal(err)
+	}
+	trust, err := sshcfg.Open(filepath.Join(dataDir, "ssh_trust.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, p := srv.HostPort()
+	if err := trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	hosts := []map[string]string{{"id": "h1", "name": "worker-loopback", "host": h, "port": fmt.Sprint(p), "user": "ops", "credRef": "cred://ssh/worker", "env": "test"}}
+	hb, _ := json.Marshal(hosts)
+	if err := os.WriteFile(filepath.Join(dataDir, "ssh_hosts.json"), hb, 0600); err != nil {
+		t.Fatal(err)
+	}
+	stopFile := filepath.Join(t.TempDir(), "stop")
+	st := map[string]string{
+		"sshHost": h, "sshPort": fmt.Sprint(p), "fp": srv.Fingerprint(),
+		"slowURL": slow.URL, "root": root, "dataDir": dataDir, "stopFile": stopFile,
+	}
+	sb, _ := json.MarshalIndent(st, "", "  ")
+	if err := os.WriteFile(statePath, sb, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("G3 夹具就绪 ssh=%s:%d slow=%s", h, p, slow.URL)
+	// 后置 stall 协议：驱动确认抽屉列表完成后写 stall-on，夹具置 stall 并回写 stall-set。
+	stallOn := filepath.Join(filepath.Dir(statePath), "stall-on")
+	stallSet := filepath.Join(filepath.Dir(statePath), "stall-set")
+	go func() {
+		for i := 0; i < 600; i++ {
+			if _, err := os.Stat(stallOn); err == nil {
+				srv.SetStallSFTP(true)
+				os.WriteFile(stallSet, []byte("ok"), 0600)
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}()
+	deadline := time.Now().Add(10 * time.Minute)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(stopFile); err == nil {
+			mu.Lock()
+			s, c := slowStarted, slowCompleted
+			mu.Unlock()
+			t.Logf("G3 慢 echo 开始 %d 完成 %d（关窗取消后完成应为 0）；SSH 会话 %d SFTP %d 认证 %d",
+				s, c, srv.ActiveSessions(), srv.SFTPRequests(), srv.AuthAttempts())
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatal("驱动超时未收到停止文件")
+}
+
+// TestNV18G3SlowAPICancelOnClose：慢 API 送达中 → cancelWindowWork 逐函数回收 → pending 撤下、echo 0 完成。
+func TestNV18G3SlowAPICancelOnClose(t *testing.T) {
+	started := make(chan struct{})
+	completed := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(30 * time.Second):
+			close(completed)
+		}
+	}))
+	defer slow.Close()
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	a.url = slow.URL + "/day18-g3-slow"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("慢请求未发出")
+	}
+	// 关窗回收路径（WM_DESTROY → cancelWindowWork）。
+	d.cancelWindowWork()
+	// 取消异步传播：等待运行表清空（finishLiveSend 删除条目）。
+	empty := false
+	for i := 0; i < 100; i++ {
+		bridge.mu.Lock()
+		_, stillRunning := bridge.runs[1]
+		bridge.mu.Unlock()
+		if !stillRunning {
+			empty = true
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !empty {
+		t.Fatal("回收后运行表未清空")
+	}
+	select {
+	case <-completed:
+		t.Fatal("取消后慢请求不应完成")
+	case <-time.After(500 * time.Millisecond):
+	}
+	bridge.wg.Wait()
+	t.Log("G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）")
+}

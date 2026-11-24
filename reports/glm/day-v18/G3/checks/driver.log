@@ -1,0 +1,18 @@
+[11:11:34.227] fixture up ssh=127.0.0.1:12849
+[11:11:34.247] app pid=77460
+[11:11:39.178] shot 03-connected
+[11:11:39.180] ssh connected (pre-confirmed trust)
+[11:11:43.278] shot 03b-drawer-listed
+[11:11:43.401] stall set for new subsystem requests
+[11:11:47.831] shot 04-transfer-pending
+[11:11:47.833] stalled transfer initiated (pending)
+[11:11:47.839] WM_CLOSE posted
+[11:11:48.058] app exited=True exitcode=0
+[11:11:48.094] relaunched pid=55424 (audit 模块校验重开)
+[11:11:50.445] shot 05-reopened-audit
+[11:11:50.776] fixture exited=True code=0
+[11:11:50.792] fixture: === RUN   TestDayV18G3Serve
+[11:11:50.794] fixture:     ui_v18_modules_followup_windows_test.go:469: G3 夹具就绪 ssh=127.0.0.1:12849 slow=http://127.0.0.1:12850
+[11:11:50.797] fixture:     ui_v18_modules_followup_windows_test.go:489: G3 慢 echo 开始 0 完成 0（关窗取消后完成应为 0）；SSH 会话 0 SFTP 1 认证 3
+[11:11:50.798] fixture: --- PASS: TestDayV18G3Serve (16.46s)
+[11:11:50.799] DRIVER COMPLETE
