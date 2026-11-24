@@ -1,0 +1,12 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G7ReconnectGenerationFocus|TestNV30G7OverwritePathCompetition' -v -timeout 120s
+=== RUN   TestNV30G7ReconnectGenerationFocus
+    ui_night30_modules_followup_windows_test.go:884: G7 gen 2→3，双机往返与焦点回落通过
+--- PASS: TestNV30G7ReconnectGenerationFocus (0.05s)
+=== RUN   TestNV30G7OverwritePathCompetition
+    ui_night30_modules_followup_windows_test.go:1346: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过
+--- PASS: TestNV30G7OverwritePathCompetition (0.05s)
+PASS
+ok  	opstool/cmd/opstool	0.146s
+exit=0
+
+（日志校验行。）
