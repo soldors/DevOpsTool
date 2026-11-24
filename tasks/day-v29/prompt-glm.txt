@@ -1,0 +1,13 @@
+你负责 OpsTool day-v29 GLM 长任务，共 20 个主任务、20 个候补。采用每次会话交付 5 项的方式。当前会话只执行第一批 G1–G5，批末报告后从实际 HEAD 新开会话续跑。
+
+进入 D:/Codes/DevOpsTool/.cache/day-v29/glm-modules，核对分支 day-v29-glm、派发标签 day-v29-follow-up-base、产品基线 139753f。先读 AGENT.md、tasks/day-v29/README.md、glm.md、ownership.json 与 tasks/day-v25/glm-review.md。若已有检查点，按实际进度从下一未完成任务续接，保留已提交证据。
+
+第一批完成 G1 SFTP 截断全链路、G2 另存为期间会话与路径归属、G3 审计超限与 I/O 失败的用户路径、G4 受保护 API 取消重试、G5 三模块同窗关停。后续分批 G6–G10、G11–G15、G16–G20、G21–G25、G26–G30、G31–G35、G36–G40。每批开工从上一批实际 HEAD 恢复，先读上次的不足和复跑命令。目标环境缺失时标 PARTIAL 或 BLOCKED，继续当批可执行任务。
+
+在正常产品入口确认缺陷并留修前修后证据。使用隔离回环、临时目录、合成账户和自有测试窗。仅按 ownership 修改 API、SSH/SFTP、审计追踪、资产与其配套服务文件。共享交互、窗口、SQL 工作台、Core 结果／CSV／分词交 Codex 协调。参考 D:/Codes/DevTools/db_ops_studio_ui 的 R02/R04/R06/R08/R10。沿用现有 UI 规范和信任、脱敏、只读契约。
+
+每项独立提交 reports/glm/day-v29/<ID>/RESULT.md 和本项新增证据。使用一行 Status: PASS、Status: PARTIAL 或 Status: BLOCKED；使用 Evidence: 层级|checks/文件 或 Evidence: 层级|shots/文件，层级限 SOURCE、BUILD、INJECT、LOOPBACK、SIM_DPI、LOCAL、TARGET。复跑已有覆盖优先，有新缺陷时补针对性回归。前台、目标机、回环、注入各自记录，每批末合跑 go test ./...、go vet ./... 与 x64/x86 构建。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue day-v29 -Agent GLM -Task G1
+
+将命令中的 G1 换成当项 ID。批末回报各项状态与检查点、最终 HEAD、实际修复、证据、验证退出码、联调与待验。最后一批独立提交 reports/glm/day-v29/FINAL.md 并对账 40 项。代码、证据和候选留本地，统一交 Codex 联审合并。
