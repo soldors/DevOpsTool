@@ -19,3 +19,5 @@ Evidence: LOCAL|checks/G2-mouseedit-attempt.txt
 ## 命令与退出码
 
 `go test ./cmd/opstool/ -run 'TestNV19G2' -v` → exit 0。
+
+（检查点前移：独立提交。）

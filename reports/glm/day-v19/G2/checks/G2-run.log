@@ -8,3 +8,5 @@ $ go test ./cmd/opstool/ -run 'TestNV19G2' -v -timeout 120s
 PASS
 ok  	opstool/cmd/opstool	0.040s
 exit=0
+
+（日志校验行。）
