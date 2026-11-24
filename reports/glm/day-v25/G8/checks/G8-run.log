@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G8SSHTrustFailureAssetAvailability' -v -timeout 120s
+=== RUN   TestNV25G8SSHTrustFailureAssetAvailability
+    ui_v25_modules_followup_windows_test.go:3032: G8-a 指纹变更阻断 + 信任库保持旧值
+    ui_v25_modules_followup_windows_test.go:3043: G8-b 修正指纹后连接成功
+    ui_v25_modules_followup_windows_test.go:3048: G8-c 会话/资产行为正常
+--- PASS: TestNV25G8SSHTrustFailureAssetAvailability (0.04s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

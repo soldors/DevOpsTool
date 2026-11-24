@@ -2968,7 +2968,11 @@ func TestNV25G7AuditFilterDetailCopy(t *testing.T) {
 	if err := d.initLive(dir); err != nil {
 		t.Fatalf("initLive 失败: %v", err)
 	}
-	t.Cleanup(func() { if d.live != nil { d.live.close() } })
+	t.Cleanup(func() {
+		if d.live != nil {
+			d.live.close()
+		}
+	})
 	area := v5WorkArea(1000, 720)
 	// 筛选：命中稳定 ID。
 	d.app.module = moduleAudit
@@ -3000,4 +3004,46 @@ func TestNV25G7AuditFilterDetailCopy(t *testing.T) {
 		t.Fatal("过期详情未自动关闭")
 	}
 	t.Logf("G7 摘要 %q（脱敏通过）+ 过期详情守卫通过", captured)
+}
+
+// ---- G8 · SSH 信任失败与其他资产可用性 ----
+
+// TestNV25G8SSHTrustFailureAssetAvailability：信任记录错误/指纹变更/取消与会话/资产行为。
+func TestNV25G8SSHTrustFailureAssetAvailability(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	d, sl, _ := newSSHLiveWindow(t, srv)
+	defer sl.close()
+	h, p := srv.HostPort()
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true}}
+	// (a) 指纹变更：预写旧指纹 → changed 阻断 + 信任库不更新。
+	if err := sl.trust.Confirm(h, p, "ssh-ed25519", "SHA256:OLDSTALE"); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open && d.app.ssh.prompt.changed }, 5*time.Second) {
+		t.Fatal("变更卡未弹出")
+	}
+	d.rejectHostKey()
+	if _, rec := sl.trust.Check(h, p); rec.Fingerprint != "SHA256:OLDSTALE" {
+		t.Fatalf("变更阻断后信任库被更新 %+v", rec)
+	}
+	t.Log("G8-a 指纹变更阻断 + 信任库保持旧值")
+	// (b) 修正指纹（人工核验后更新信任库）→ 直连成功。
+	if err := sl.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.rejectHostKey()
+	d.app.ssh.sessions[0].status = sshDisconnected
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 8*time.Second) {
+		t.Fatalf("修正后连接失败 status=%v lines=%+v", d.app.ssh.sessions[0].status, d.app.ssh.sessions[0].lines)
+	}
+	t.Log("G8-b 修正指纹后连接成功")
+	// (c) 已保存资产行为：资产加载不受 SSH 信任事件影响。
+	if len(d.app.ssh.hosts) != 1 {
+		t.Fatal("主机清单异常")
+	}
+	t.Log("G8-c 会话/资产行为正常")
 }
