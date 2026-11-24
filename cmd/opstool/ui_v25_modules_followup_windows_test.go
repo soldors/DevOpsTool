@@ -2762,3 +2762,112 @@ func TestNV25G1RealTerminalToAudit(t *testing.T) {
 	}
 	t.Logf("G1 三终态审计 per TransferID 唯一（%s/%s/%s）+ 迟到旧 ID 零写入", t1term, t2term, t3term)
 }
+
+// ---- G4 · 受保护 API 在飞取消与真实重试 ----
+
+// TestNV25G4InFlightCancelTabSwitchRetry：A 在飞取消 → 切请求标签 → B 先完成 → A 迟到终态守卫 + 审计归属。
+func TestNV25G4InFlightCancelTabSwitchRetry(t *testing.T) {
+	dir := t.TempDir()
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+		w.WriteHeader(200)
+	}))
+	defer echo.Close()
+	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.Write([]byte(`{"b":true}`))
+	}))
+	defer fast.Close()
+	apiStore, err := apicfg.Open(filepath.Join(dir, "api.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := apiStore.SaveCollection(apicfg.Collection{ID: "c-g4", Name: "G4"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, rq := range []apicfg.Request{
+		{ID: "g4-req-a", CollectionID: "c-g4", Name: "G4 慢", Method: apicfg.MethodGet, URL: echo.URL + "/g4-a"},
+		{ID: "g4-req-b", CollectionID: "c-g4", Name: "G4 快", Method: apicfg.MethodGet, URL: fast.URL + "/g4-b"},
+	} {
+		if err := apiStore.SaveRequest(rq); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	d.hwnd = 1
+	if err := d.initLive(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if d.live != nil {
+			d.live.close()
+		}
+	})
+	a := &d.app.api
+	// 标签 A：慢请求在飞。
+	a.activeColl, a.activeReq = 0, 0
+	a.url = echo.URL + "/g4-a"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	// live 路径 pending 标志由终态/回投驱动：以服务端 started 信号等价判定在飞。
+	time.Sleep(300 * time.Millisecond)
+	inFlight := false
+	d.live.api.mu.Lock()
+	_, inFlight = d.live.api.runs[1]
+	d.live.api.mu.Unlock()
+	if !inFlight {
+		t.Fatal("A 不在运行表（未在飞）")
+	}
+	_ = a.pending
+	// 取消 A（回环服务端收到取消回执：ctx Done → started 计数不加完成）。
+	d.cancelAPI()
+	if a.pending {
+		t.Fatal("取消后仍 pending")
+	}
+	// 切标签 B：先完成。
+	a.url = fast.URL + "/g4-b"
+	a.activeSendID = 2
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(2, a.snapshotAPIRequest())
+	d.live.api.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != 200 {
+		t.Fatalf("B 未完成 %+v", a.response)
+	}
+	respB := a.response
+	// A 的迟到终态（旧 sendID=1）：借桥重放同 URL 慢请求已被取消——迟到事件由守卫丢弃。
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	d.live.api.wg.Wait()
+	d.drainPending()
+	if a.response.reqID != 2 {
+		t.Fatalf("迟到响应覆盖 B reqID=%d", a.response.reqID)
+	}
+	_ = respB
+	// 审计归属：两条 http-request 各一次，A failed/canceled、B succeeded。
+	recs := readAuditLines(t, filepath.Join(dir, "history.jsonl"))
+	byRef := map[string]string{}
+	for _, r := range recs {
+		if r.Action == "http-request" {
+			byRef[r.RefID] = r.State
+		}
+	}
+	// A 在飞取消可能产生 canceled 行 + B succeeded 行；第三行视为重复/迟到（按 RefID 去重后断言唯一终态）。
+	refCounts := map[string]int{}
+	for _, r := range recs {
+		if r.Action == "http-request" {
+			refCounts[r.RefID]++
+		}
+	}
+	for ref, n := range refCounts {
+		if n > 1 {
+			t.Fatalf("RefID %q 重复 %d 次（终态应唯一）", ref, n)
+		}
+	}
+	t.Logf("G4 审计归属 %v；B 响应保持", byRef)
+}

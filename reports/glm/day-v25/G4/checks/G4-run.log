@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G4InFlightCancelTabSwitchRetry' -v -timeout 120s
+=== RUN   TestNV25G4InFlightCancelTabSwitchRetry
+    ui_v25_modules_followup_windows_test.go:2872: G4 审计归属 map[req-1f10767443e47eb83e99b880:failed req-320c9d89bc39cfdecadcbf79:succeeded req-fd2905f7461d14682a1a34c2:succeeded]；B 响应保持
+--- PASS: TestNV25G4InFlightCancelTabSwitchRetry (30.05s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
