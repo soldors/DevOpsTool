@@ -1,0 +1,4 @@
+=== RUN   TestN30LightContrastTokens
+--- PASS: TestN30LightContrastTokens (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.033s
