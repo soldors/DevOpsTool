@@ -18,3 +18,5 @@ Evidence: LOOPBACK|checks/G7-run.log
 ## 命令与退出码
 
 `go test ./cmd/opstool/ -run 'TestNV19G3DualTransferProgress' -v` → exit 0（真实双传输+取消）。
+
+（检查点前移：独立提交。）

@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV19G3DualTransferProgress|TestNV19G5AuditCop
 PASS
 ok  	opstool/cmd/opstool	0.061s
 exit=0
+
+（日志校验行。）
