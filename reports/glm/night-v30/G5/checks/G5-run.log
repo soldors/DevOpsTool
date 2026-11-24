@@ -1,0 +1,10 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G3SlowAPICancelOnClose|TestNV30G7OverwritePathCompetition' -v -timeout 180s
+=== RUN   TestNV30G3SlowAPICancelOnClose
+    ui_night30_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）
+--- PASS: TestNV30G3SlowAPICancelOnClose (0.56s)
+=== RUN   TestNV30G7OverwritePathCompetition
+    ui_night30_modules_followup_windows_test.go:1346: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过
+--- PASS: TestNV30G7OverwritePathCompetition (0.07s)
+PASS
+ok  	opstool/cmd/opstool	0.669s
+exit=0
