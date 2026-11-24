@@ -3,7 +3,6 @@
 Status: PASS
 
 Evidence: INJECT|checks/D20-e2e.log
-Evidence: LOOPBACK|(见 D4)checks/../D4/checks/D4-loopback.log
 
 ## 结论
 
