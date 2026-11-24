@@ -37,15 +37,19 @@ type layout struct {
 func (d *nativeWindow) computeLayout(rect wapi.RECT) layout {
 	p := d.px
 	l := layout{client: rect}
-	l.width = d.unpx(rect.Right - rect.Left)
+	// D10(night-v30)：布局以客户区左上为原点(0,0)，用宽高而非绝对坐标——修复负坐标显示器(Left<0)下
+	// 右侧/底部按绝对坐标计算的退化(负宽/负高)。命中和绘制均按客户区相对坐标。
+	w := rect.Right - rect.Left
+	h := rect.Bottom - rect.Top
+	l.width = d.unpx(w)
 	// 紧凑阈值：1024 逻辑像素以下。
 	l.compact = l.width < 1024
 
 	topH := p(topBarHeight)
 	statusH := p(statusBarHeight)
-	l.topBar = wapi.RECT{Left: 0, Top: 0, Right: rect.Right, Bottom: topH}
-	l.statusBar = wapi.RECT{Left: 0, Top: rect.Bottom - statusH, Right: rect.Right, Bottom: rect.Bottom}
-	body := wapi.RECT{Left: 0, Top: topH, Right: rect.Right, Bottom: rect.Bottom - statusH}
+	l.topBar = wapi.RECT{Left: 0, Top: 0, Right: w, Bottom: topH}
+	l.statusBar = wapi.RECT{Left: 0, Top: h - statusH, Right: w, Bottom: h}
+	body := wapi.RECT{Left: 0, Top: topH, Right: w, Bottom: h - statusH}
 
 	if d.app.module == moduleSQL {
 		d.layoutSQL(&l, body)

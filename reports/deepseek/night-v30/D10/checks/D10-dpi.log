@@ -1,0 +1,8 @@
+=== RUN   TestN30DPISameFrame
+--- PASS: TestN30DPISameFrame (0.01s)
+=== RUN   TestN30DPINegativeInvariant
+--- PASS: TestN30DPINegativeInvariant (0.00s)
+=== RUN   TestN30DPIPxMonotonic
+--- PASS: TestN30DPIPxMonotonic (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
