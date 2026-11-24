@@ -1,0 +1,4 @@
+=== RUN   TestN30CompactLayout
+--- PASS: TestN30CompactLayout (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
