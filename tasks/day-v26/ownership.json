@@ -1,0 +1,3 @@
+{
+  "DeepSeek": "^(?:cmd/opstool/(?:ui_v26_(?:sql|a11y|shell)_[^/]+\\.(?:go|s)|(?:ui_v7_sql_selection|ui_followup_sql_rowcopy|result_cell|paint_sql|paint_grid|paint_inspector|live_catalog|interaction|hit|layout|paint_buffer|native|ime)_windows\\.go)|internal/editor/editor_windows\\.go|tasks/day-v(?:22|26)/drivers/deepseek/[^/]+\\.(?:cpp|h|ps1|md))$"
+}

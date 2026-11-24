@@ -1,0 +1,11 @@
+你负责 OpsTool day-v26 DeepSeek 长任务。进入 D:/Codes/DevOpsTool/.cache/day-v26/deepseek-ui，核对分支 day-v26-deepseek、标签 day-v26-follow-up-base 和产品基线 ec1a6e0。先读 AGENT.md、tasks/day-v26/README.md、deepseek.md、ownership.json 及 day-v25 联审。
+
+连续执行 5 个主任务和 5 个候补。先完成 D1 复制快捷键焦点归属、D2 结果换代后的旧行防串、D3 PG16 回环真库目录联验。随后用主线接收器的逐事件时间戳核对 UIA 双实例实际回调区间，再验证导出选择期间结果替换及关窗。候补覆盖真实微软拼音、独立 Win7/Win10、异 DPI/RDP、Narrator、宽表绘制资源。
+
+可复现的缺陷交正常入口修复与修前修后证据。共享交互仅修改 SQL 结果区按键和行操作。共享 SQL 执行、CSV 写入、Core 或 GLM 路径的问题交复现和最小建议。参考 DevTools 中的 R01/R03/R05/R07/R09。使用合成数据、隔离回环及本轮测试窗口。前台或目标环境缺席时记录具体缺项、证据层级和复跑命令，继续其他任务。
+
+每项单独提交 reports/deepseek/day-v26/<ID>/RESULT.md 及本项新证据。写 Status: PASS、Status: PARTIAL 或 Status: BLOCKED。证据写 Evidence: 层级|checks/实际文件 或 Evidence: 层级|shots/实际文件。附架构、系统、命令和退出码。逐项替换下行任务 ID 并运行收件。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue day-v26 -Agent DeepSeek -Task D1
+
+最终运行全量 Go 测试、静态检查、x64/x86 构建与定向回归。独立提交 FINAL.md 并回复 10 项状态、检查点及最终 SHA、实际修复、证据位置与待 Codex 联调项。保留本地代码和候选。
