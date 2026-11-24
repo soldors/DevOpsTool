@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV21G3SamePathCompetition' -v -timeout 120s
+=== RUN   TestNV21G3SamePathCompetition
+    ui_v21_modules_followup_windows_test.go:1573: G3-a 未授权覆盖 → 拒绝保护，原文件字节不变
+    ui_v21_modules_followup_windows_test.go:1593: G3-b 占用提交失败 err="写入目标文件失败，原文件未改动"
+    ui_v21_modules_followup_windows_test.go:1616: G3 竞争三段（拒绝/占用失败/重试成功）全部通过
+--- PASS: TestNV21G3SamePathCompetition (0.06s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
