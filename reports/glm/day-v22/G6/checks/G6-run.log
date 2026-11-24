@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G8CancelLateResponseIsolation' -v -timeout 120s
+=== RUN   TestNV22G8CancelLateResponseIsolation
+    ui_v22_modules_followup_windows_test.go:1146: G8 迟到响应被丢弃，B 的响应保持
+--- PASS: TestNV22G8CancelLateResponseIsolation (30.01s)
+PASS
+ok  	opstool/cmd/opstool	30.034s
+exit=0
