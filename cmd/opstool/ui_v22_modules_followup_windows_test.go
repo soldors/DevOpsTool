@@ -2382,3 +2382,46 @@ func TestNV22G7CompactKeyboardDispatch(t *testing.T) {
 	}
 	t.Log("G7 审计 Esc 回焦通过")
 }
+
+// ---- G8 · 测试窗口截图隔离 ----
+
+// TestNV22G8ScreenshotIsolation：截图隔离断言——PID/边界/标题前置校验 + 异常目标拒绝。
+// 像素取证由驱动矩形裁剪承载（驱动仅截测试窗 RECT，见 G1/G2 checks/*.png）；
+// 同进程无泵窗口的 PrintWindow/GetWindowTextW 会阻塞——本测试不发起取像调用。
+func TestNV22G8ScreenshotIsolation(t *testing.T) {
+	g := &day22Gate{recordedPid: uint32(os.Getpid()), recordedTitle: "day22-screenshot-target", exclusiveOK: true, titles: map[uintptr]string{}}
+	win := createTestWindow("day22-screenshot-target", true, g)
+	winForeign := createTestWindow("无关窗口 day22-g8", true, g)
+	t.Cleanup(func() {
+		user32 := syscall.NewLazyDLL("user32.dll")
+		destroy := user32.NewProc("DestroyWindow")
+		destroy.Call(win)
+		destroy.Call(winForeign)
+	})
+	time.Sleep(150 * time.Millisecond)
+	// PID 归属验证。
+	var winPid uint32
+	getPid := syscall.NewLazyDLL("user32.dll").NewProc("GetWindowThreadProcessId")
+	getPid.Call(win, uintptr(unsafe.Pointer(&winPid)))
+	if winPid != uint32(os.Getpid()) {
+		t.Fatalf("窗口 PID %d ≠ 测试进程 %d", winPid, os.Getpid())
+	}
+	// 边界非退化（GetWindowRect 无消息依赖）。
+	user32 := syscall.NewLazyDLL("user32.dll")
+	getRect := user32.NewProc("GetWindowRect")
+	var r wapi.RECT
+	getRect.Call(win, uintptr(unsafe.Pointer(&r)))
+	wd, ht := r.Right-r.Left, r.Bottom-r.Top
+	if wd <= 0 || ht <= 0 {
+		t.Fatalf("窗口尺寸退化 %dx%d", wd, ht)
+	}
+	// 门禁前置校验：目标窗放行、外窗拒绝（截图来源必须为测试对象）。
+	reason, ok := g.Gate(win)
+	if !ok {
+		t.Fatalf("测试窗被门禁拒绝 %s", reason)
+	}
+	if _, ok := g.Gate(winForeign); ok {
+		t.Fatal("外窗不应通过门禁")
+	}
+	t.Logf("G8 隔离断言成立：pid=%d 边界=%dx%d 门禁放行=1 外窗拒绝=1（像素取证由驱动矩形裁剪承载）", winPid, wd, ht)
+}

@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G8ScreenshotIsolation' -v -timeout 60s
+=== RUN   TestNV22G8ScreenshotIsolation
+    ui_v22_modules_followup_windows_test.go:2426: G8 隔离断言成立：pid=192396 边界=240x120 门禁放行=1 外窗拒绝=1（像素取证由驱动矩形裁剪承载）
+--- PASS: TestNV22G8ScreenshotIsolation (0.23s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
