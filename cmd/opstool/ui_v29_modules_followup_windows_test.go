@@ -3165,3 +3165,54 @@ func TestNV29G10CandidateVerification(t *testing.T) {
 	hist.Close()
 	t.Log("G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过")
 }
+
+// ---- G2 · 另存为期间的会话与路径归属 ----
+
+// TestNV29G2SaveAsSessionPathOwnership：选址回调期间断开会话/切路径 → 原操作失效（stillCurrent 守卫）。
+func TestNV29G2SaveAsSessionPathOwnership(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	if err := os.WriteFile(filepath.Join(root, "g2.log"), []byte("g2-content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d, sl, _ := newSSHLiveWindow(t, srv)
+	defer sl.close()
+	h, p := srv.HostPort()
+	if err := sl.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("连接失败")
+	}
+	sess := d.app.ssh.sessions[0]
+	sess.sftpPath = "."
+	// 注入选址回调：返回前递增 gen（模拟会话代次变化）。
+	target := filepath.Join(t.TempDir(), "g2.log")
+	targetChosen := false
+	d.downloadDialogTarget = func(title, def string) string {
+		targetChosen = true
+		sess.gen++ // 模拟另存为期间断开/重连
+		return target
+	}
+	origConfirm := d.downloadConfirmOverwrite
+	d.downloadConfirmOverwrite = func() bool { return true }
+	d.startDownload("g2.log")
+	if !targetChosen {
+		t.Fatal("选址回调未调用")
+	}
+	time.Sleep(500 * time.Millisecond)
+	// stillCurrent 守卫：gen 变化后传输不应发起（sftpTrans 应为 nil）
+	if sess.sftpTrans != nil {
+		t.Fatalf("会话变化后传输不应发起 %+v", sess.sftpTrans)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatal("会话变化后目标文件不应存在")
+	}
+	_ = origConfirm
+	t.Log("G2 选址回调期间 gen 变化 → stillCurrent 守卫生效，传输失效")
+}

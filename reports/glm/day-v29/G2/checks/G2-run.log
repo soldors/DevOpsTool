@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV29G2SaveAsSessionPathOwnership' -v -timeout 120s
+=== RUN   TestNV29G2SaveAsSessionPathOwnership
+    ui_v29_modules_followup_windows_test.go:3217: G2 选址回调期间 gen 变化 → stillCurrent 守卫生效，传输失效
+--- PASS: TestNV29G2SaveAsSessionPathOwnership (0.54s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
