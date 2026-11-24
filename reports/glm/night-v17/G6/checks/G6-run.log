@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G6MethodSwitchBodyDraft' -v -timeout 120s
+=== RUN   TestNV17G6MethodSwitchBodyDraft
+    ui_v17_modules_followup_windows_test.go:590: G6 回环体长 38 SHA256=9046c4a1b29de48f25f62b29bcc147d621ed1925064175d2c91e8080a8d24e88
+--- PASS: TestNV17G6MethodSwitchBodyDraft (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

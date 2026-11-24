@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -528,8 +529,10 @@ func TestNV17G5AuditStorageFailure(t *testing.T) {
 
 // ---- G6 · API 方法切换与正文草稿边界 ----
 
-// TestNV17G6MethodSwitchBodyDraft：GET/POST 切换 + 多行正文草稿保持。
+// TestNV17G6MethodSwitchBodyDraft：GET/POST 切换草稿边界 + 切回后真实发送回环体长摘要一致。
 func TestNV17G6MethodSwitchBodyDraft(t *testing.T) {
+	// (a) 草稿边界：多行中文正文随请求 ID 隔离，切换不串稿。
+	body := "{\n  \"order\": \"中文值\",\n  \"qty\": 3\n}"
 	d := v11API()
 	a := &d.app.api
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{
@@ -538,19 +541,53 @@ func TestNV17G6MethodSwitchBodyDraft(t *testing.T) {
 	}}}
 	a.activeColl, a.activeReq = 0, 0
 	a.method = "POST"
-	a.body = "{\n  \"key\": \"中文值\"\n}"
+	a.body = body
 	a.stashWorkingDraft()
 	d.selectAPIRequest("c1", "r2")
 	if a.body != "" {
 		t.Fatal("切换后正文串入 r2")
 	}
 	d.selectAPIRequest("c1", "r1")
-	if a.body != "{\n  \"key\": \"中文值\"\n}" {
-		t.Fatalf("r1 正文丢失 %q", a.body)
+	if a.body != body || a.method != "POST" {
+		t.Fatalf("r1 正文/方法丢失 %q %q", a.body, a.method)
 	}
-	if a.method != "POST" {
-		t.Fatal("方法丢失")
+	// (b) 真实发送：切回 r1 后 POST 多行正文 → 回环收到的体长与 SHA256 一致。
+	var mu sync.Mutex
+	var gotLen int
+	var gotSum string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		sum := sha256.Sum256(b)
+		mu.Lock()
+		gotLen, gotSum = len(b), hex.EncodeToString(sum[:])
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	live, bridge, _ := newLiveSendWindow(t)
+	la := &live.app.api
+	la.method = "POST"
+	la.url = srv.URL
+	la.body = body
+	la.activeSendID = 1
+	la.sendViewID = la.viewID
+	live.sendLiveAPI(1, la.snapshotAPIRequest())
+	bridge.wg.Wait()
+	live.drainPending()
+	mu.Lock()
+	echoLen, echoSum := gotLen, gotSum
+	mu.Unlock()
+	if echoLen != len(body) {
+		t.Fatalf("服务端体长 %d ≠ %d", echoLen, len(body))
 	}
+	if echoSum != hexSha256(body) {
+		t.Fatalf("服务端摘要 %s ≠ %s", echoSum, hexSha256(body))
+	}
+	if la.response == nil || la.response.code != 200 {
+		t.Fatalf("回环响应 %+v", la.response)
+	}
+	t.Logf("G6 回环体长 %d SHA256=%s", echoLen, echoSum)
 }
 
 // ---- G7 · SSH 终端文本显示与内容隔离 ----
