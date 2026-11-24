@@ -1,0 +1,4 @@
+testing: warning: no tests to run
+PASS
+ok  	opstool/internal/core/sqltext	0.013s [no tests to run]
+exit=0
