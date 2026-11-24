@@ -1,0 +1,6 @@
+=== RUN   TestD23TitlebarControlsNormalAndCompact
+--- PASS: TestD23TitlebarControlsNormalAndCompact (0.01s)
+=== RUN   TestD23FirstLaunchCenter
+--- PASS: TestD23FirstLaunchCenter (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
