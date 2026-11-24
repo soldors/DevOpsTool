@@ -1,0 +1,14 @@
+=== RUN   TestNight30C31ErrorClassificationAndScrub
+=== RUN   TestNight30C31ErrorClassificationAndScrub/canceled
+=== RUN   TestNight30C31ErrorClassificationAndScrub/deadline
+=== RUN   TestNight30C31ErrorClassificationAndScrub/auth
+=== RUN   TestNight30C31ErrorClassificationAndScrub/permission
+=== RUN   TestNight30C31ErrorClassificationAndScrub/read_only
+--- PASS: TestNight30C31ErrorClassificationAndScrub (0.00s)
+    --- PASS: TestNight30C31ErrorClassificationAndScrub/canceled (0.00s)
+    --- PASS: TestNight30C31ErrorClassificationAndScrub/deadline (0.00s)
+    --- PASS: TestNight30C31ErrorClassificationAndScrub/auth (0.00s)
+    --- PASS: TestNight30C31ErrorClassificationAndScrub/permission (0.00s)
+    --- PASS: TestNight30C31ErrorClassificationAndScrub/read_only (0.00s)
+PASS
+ok  	opstool/internal/adapters/postgres	0.020s

@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -281,12 +280,4 @@ func night30WaitActivityCount(t *testing.T, live *night30Live, baseline int) {
 		runtime.Gosched()
 	}
 	t.Fatalf("connections not released: baseline %d current %d", baseline, night30Activity(t, live))
-}
-
-func TestNight30C13ErrorMessagesScrubSecrets(t *testing.T) {
-	secrets := core.Secrets{"username": "postgres", "password": "loopback-pw"}
-	err := classify(fmt.Errorf("password loopback-pw failed for postgres"), "postgres.test", secrets)
-	if err == nil || strings.Contains(err.Error(), "loopback-pw") || strings.Contains(err.Error(), "postgres") {
-		t.Fatalf("secret scrub failed: %v", err)
-	}
 }
