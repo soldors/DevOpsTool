@@ -41,15 +41,26 @@ func TestV602G291ActionInventory(t *testing.T) {
 			t.Fatalf("缺动作 %s", k)
 		}
 	}
-	// 门禁：live 模式动作整体撤下（真实模式门禁保留）。
-	live := &liveWorkbench{}
-	d.live = live
+	d.live = &liveWorkbench{}
 	d.hits.reset()
 	d.paintSSH(0, area)
 	if len(d.hits.regions) != 0 {
-		t.Fatal("门禁态存在残留命中")
+		t.Fatal("live mode without an SSH bridge must not expose Demo actions")
+	}
+	d.sshLive = &sshLive{}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker-live", host: "127.0.0.1", port: "22", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", title: "h1", status: sshDisconnected, gen: 1}}
+	d.app.ssh.active = 0
+	d.hits.reset()
+	d.paintSSH(0, area)
+	hitsLive := nightHits(d)
+	for _, k := range []string{"ssh-host", "ssh-toggle", "sftp-toggle", "ssh-input"} {
+		if len(hitsLive[k]) == 0 {
+			t.Fatalf("live 页缺动作 %s", k)
+		}
 	}
 	d.live = nil
+	d.sshLive = nil
 }
 
 // TestV602G296FingerprintFirstAndText：首次指纹确认路径与确认文本。

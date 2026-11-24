@@ -1,0 +1,10 @@
+$ go test ./cmd/opstool/ -run 'TestNV18G6ProtectedErrorLocatable' -v -timeout 180s
+=== RUN   TestNV18G6ProtectedErrorLocatable
+    ui_v18_modules_followup_windows_test.go:793: 不受信证书终态 kind="cert" msg="TLS/证书校验失败，请检查服务器证书"
+2026/11/24 11:28:16 http: TLS handshake error from 127.0.0.1:14480: remote error: tls: bad certificate
+    ui_v18_modules_followup_windows_test.go:807: 超时终态 kind="timeout" msg="请求超时"
+    ui_v18_modules_followup_windows_test.go:826: 主动取消终态：pending 撤下 + 运行表清空
+--- PASS: TestNV18G6ProtectedErrorLocatable (60.05s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

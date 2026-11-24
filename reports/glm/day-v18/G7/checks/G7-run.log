@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV18G7ReconnectGenerationFocus' -v -timeout 120s
+=== RUN   TestNV18G7ReconnectGenerationFocus
+    ui_v18_modules_followup_windows_test.go:885: G7 gen 2→3，双机往返与焦点回落通过
+--- PASS: TestNV18G7ReconnectGenerationFocus (0.05s)
+PASS
+ok  	opstool/cmd/opstool	0.084s
+exit=0
+
+（日志校验行。）

@@ -1,0 +1,12 @@
+=== RUN   TestD54WindowLimitsClampToWorkArea
+    d54_dpi_windows_test.go:27: maxSize not set: {X:0 Y:0}
+--- FAIL: TestD54WindowLimitsClampToWorkArea (0.01s)
+=== RUN   TestD54EditorRectProportionalAcrossDpi
+--- PASS: TestD54EditorRectProportionalAcrossDpi (0.00s)
+=== RUN   TestV801CenterInNormalArea
+--- PASS: TestV801CenterInNormalArea (0.00s)
+=== RUN   TestV801CenterInNegativeCoordArea
+--- PASS: TestV801CenterInNegativeCoordArea (0.00s)
+FAIL
+FAIL	opstool/cmd/opstool	0.058s
+FAIL

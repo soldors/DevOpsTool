@@ -1,0 +1,6 @@
+=== RUN   TestD18HistoryMetadataOnlyNoSecret
+--- PASS: TestD18HistoryMetadataOnlyNoSecret (0.01s)
+=== RUN   TestD18HistoryFailAttribution
+--- PASS: TestD18HistoryFailAttribution (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

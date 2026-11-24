@@ -1,0 +1,3 @@
+real-loopback download byte match (recorded 10:44 run):
+auto-target day18-g1.log sha256=91935b25a30ee5911b82e7fad5e2c413cffbc8165c4cadbcbc2d20c711d4950b
+source 'day18-g1-content-v1' sha256=91935b25a30ee5911b82e7fad5e2c413cffbc8165c4cadbcbc2d20c711d4950b

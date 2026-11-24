@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV18G8ZeroByteAndUnicodeDownload' -v -timeout 120s
+=== RUN   TestNV18G8ZeroByteAndUnicodeDownload
+    ui_v18_modules_followup_windows_test.go:938: G8 中文与零字节下载终态/字节/目录收尾全部通过
+--- PASS: TestNV18G8ZeroByteAndUnicodeDownload (0.06s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
+
+（日志校验行。）

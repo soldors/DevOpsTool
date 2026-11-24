@@ -15,10 +15,11 @@ import (
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	px := d.px
 	// G-v5：去掉大标题与功能说明行，主机列表+会话条+终端占满工作区。
-	if d.live != nil {
+	// When SSH initialization fails in live mode, keep Demo actions out of the page.
+	if d.live != nil && d.sshLive == nil {
 		p, c := d.painter, d.painter.col()
 		p.fillRect(dc, r, c.Panel)
-		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 尚未启用", "演示模式可试用主机确认、终端及传输界面。")
+		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 服务未就绪", "数据目录 SSH 服务初始化失败，请检查日志后重启。")
 		return
 	}
 	body := r
