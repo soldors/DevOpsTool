@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -384,11 +385,43 @@ func TestNV17G4ProdTLSReadOnly(t *testing.T) {
 
 // ---- G5 · 审计存储故障与界面恢复 ----
 
-// TestNV17G5AuditStorageFailure：不可写目录 → initLive 失败 → 门禁。
+// auditLine 摘出断言所需的最小审计字段。
+type auditLine struct {
+	ID     string `json:"id"`
+	Action string `json:"action"`
+	RefID  string `json:"refId"`
+	State  string `json:"state"`
+}
+
+// readAuditLines 读取 history.jsonl 全部记录。
+func readAuditLines(t *testing.T, path string) []auditLine {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		t.Fatal(err)
+	}
+	var out []auditLine
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var rec auditLine
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("审计行解析 %q: %v", line, err)
+		}
+		out = append(out, rec)
+	}
+	return out
+}
+
+// TestNV17G5AuditStorageFailure：占用路径/只读历史文件故障 → 人可读错误 → 恢复重开记录不丢不重。
 func TestNV17G5AuditStorageFailure(t *testing.T) {
+	// (a) 文件冒充目录 → initLive 报错且不挂载，SSH 门禁态仍可绘制。
 	d := makeAnchorWindow()
 	d.paintHover = &hoverState{}
-	// 用一个文件路径冒充目录 → openLiveWorkbench 打开失败。
 	blocked := t.TempDir() + "\\occupied"
 	os.WriteFile(blocked, []byte("x"), 0644)
 	err := d.initLive(blocked)
@@ -398,10 +431,99 @@ func TestNV17G5AuditStorageFailure(t *testing.T) {
 	if d.live != nil {
 		t.Fatal("失败后不应挂载 live")
 	}
-	// 就地反馈：SSH 门禁态仍可绘制。
 	d.app.module = moduleSSH
 	area := v5WorkArea(1000, 720)
 	d.paintSSH(0, area)
+
+	// (b) 正常 live：两条 API 回环事件各落一条审计（相同终态不重复）。
+	d2, wb := v708Live(t)
+	if wb.api == nil {
+		t.Skip("live API 桥不可用")
+	}
+	d2.hwnd = 1
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	send := func(n int) {
+		for i := 0; i < n; i++ {
+			a := &d2.app.api
+			a.activeSendID++
+			a.sendViewID = a.viewID
+			d2.sendLiveAPI(a.activeSendID, a.snapshotAPIRequest())
+		}
+		wb.api.wg.Wait()
+		d2.drainPending()
+	}
+	a := &d2.app.api
+	a.url = srv.URL
+	a.method = "GET"
+	send(2)
+	histPath := filepath.Join(d2.liveDataDir, "history.jsonl")
+	recs := readAuditLines(t, histPath)
+	if len(recs) != 2 || hits != 2 {
+		t.Fatalf("回环命中 %d，审计 %d 条 %+v", hits, len(recs), recs)
+	}
+	for _, rec := range recs {
+		if rec.Action != "http-request" || rec.State != "succeeded" {
+			t.Fatalf("审计字段不符 %+v", rec)
+		}
+	}
+	if recs[0].ID == recs[1].ID || recs[0].RefID == recs[1].RefID {
+		t.Fatal("审计记录/引用 ID 应独立")
+	}
+	preIDs := map[string]bool{recs[0].ID: true, recs[1].ID: true}
+	wb.close()
+	d2.live = nil // 模拟重开前的空窗口（close 后指针清空，避免旧句柄干扰断言）
+
+	// (c) 故障：历史文件置只读 → 重开失败（ErrStorage 人可读），不挂载。
+	if err := os.Chmod(histPath, 0444); err != nil {
+		t.Fatal(err)
+	}
+	err = d2.initLive(d2.liveDataDir)
+	if err == nil || d2.live != nil {
+		t.Fatalf("只读历史文件未阻断重开 err=%v live=%v", err, d2.live != nil)
+	}
+	t.Logf("G5 只读故障反馈 %q", err.Error())
+
+	// (d) 恢复：解除只读 → 重开成功，前次已提交记录重载；新事件只增一条。
+	if err := os.Chmod(histPath, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := d2.initLive(d2.liveDataDir); err != nil {
+		t.Fatal(err)
+	}
+	got := readAuditLines(t, histPath)
+	if len(got) != 2 {
+		t.Fatalf("恢复后记录数 %d ≠ 2", len(got))
+	}
+	for _, rec := range got {
+		if !preIDs[rec.ID] {
+			t.Fatalf("前次记录丢失/变化 %+v", rec)
+		}
+	}
+	a = &d2.app.api
+	a.url = srv.URL
+	a.activeSendID++
+	a.sendViewID = a.viewID
+	d2.sendLiveAPI(a.activeSendID, a.snapshotAPIRequest())
+	d2.live.api.wg.Wait()
+	d2.drainPending()
+	got = readAuditLines(t, histPath)
+	if len(got) != 3 || hits != 3 {
+		t.Fatalf("恢复后新增命中 %d，记录 %d", hits, len(got))
+	}
+	seen := map[string]int{}
+	for _, rec := range got {
+		seen[rec.ID]++
+	}
+	for id, n := range seen {
+		if n != 1 {
+			t.Fatalf("审计 ID %q 重复 %d 次（相同终态应不重复）", id, n)
+		}
+	}
 }
 
 // ---- G6 · API 方法切换与正文草稿边界 ----

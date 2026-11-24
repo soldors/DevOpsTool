@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G5AuditStorageFailure' -v -timeout 120s
+=== RUN   TestNV17G5AuditStorageFailure
+    ui_v17_modules_followup_windows_test.go:489: G5 只读故障反馈 "audit.open: storage: 无法打开历史文件"
+--- PASS: TestNV17G5AuditStorageFailure (0.03s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
