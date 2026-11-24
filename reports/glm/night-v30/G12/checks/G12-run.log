@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G8ZeroByteAndUnicodeDownload' -v
+=== RUN   TestNV30G8ZeroByteAndUnicodeDownload
+    ui_night30_modules_followup_windows_test.go:937: G8 中文与零字节下载终态/字节/目录收尾全部通过
+--- PASS: TestNV30G8ZeroByteAndUnicodeDownload (0.07s)
+PASS
+ok  	opstool/cmd/opstool	0.104s
+exit=0
