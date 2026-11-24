@@ -1,0 +1,5 @@
+=== RUN   TestD25ThreeEditorsResourceRegression
+    ui_v25_shell_threeeditors_windows_test.go:57: 3-editor reorder/theme/close/rebuild: HWND ok, middle isolated, text+selection independent; gdi base=0 after=0
+--- PASS: TestD25ThreeEditorsResourceRegression (0.04s)
+PASS
+ok  	opstool/cmd/opstool	0.062s
