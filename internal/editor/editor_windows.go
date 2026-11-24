@@ -17,7 +17,7 @@ import (
 const (
 	sciSetText                = 2181
 	sciGetText                = 2182
-	sciGetTextLength          = 2007
+	sciGetTextLength          = 2183
 	sciSetCodePage            = 2037
 	sciSetILexer              = 4033
 	sciSetKeywords            = 4005
@@ -48,6 +48,7 @@ const (
 	sciGotoPos                = 2025
 	sciSetSel                 = 2160
 	sciGetCurrentPos          = 2008
+	sciGetAnchor              = 2009
 	sciGetSelectionStart      = 2143
 	sciGetSelectionEnd        = 2145
 	sciLineFromPosition       = 2166
@@ -265,6 +266,11 @@ func (p *Pane) SetText(text string) { p.sendString(sciSetText, 0, text) }
 // Selection 返回选区起止（字节偏移）。
 func (p *Pane) Selection() (int, int) {
 	return int(p.send(sciGetSelectionStart, 0, 0)), int(p.send(sciGetSelectionEnd, 0, 0))
+}
+
+// SelectionEndpoints returns the anchor and caret as byte offsets, preserving direction.
+func (p *Pane) SelectionEndpoints() (anchor, caret int) {
+	return int(p.send(sciGetAnchor, 0, 0)), int(p.send(sciGetCurrentPos, 0, 0))
 }
 
 // CaretLineCol 返回光标行列（1 基）。

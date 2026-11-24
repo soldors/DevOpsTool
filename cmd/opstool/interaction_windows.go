@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
@@ -234,6 +235,12 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				"audit-module", "audit-page-prev", "audit-page-next", "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh", "ssh-sess-close":
 				d.dispatch(r.action)
 				return true
+			case "browse", "object":
+				if d.app.module == moduleSQL && d.app.currentSession() != nil && !d.connPicker.open && !d.queryClosePrompt {
+					d.focusAfterPaint = r.action
+					d.dispatch(r.action)
+					return true
+				}
 			case "sql-find-input":
 				d.sqlFindMove(!shiftDown())
 				return true
@@ -1039,15 +1046,32 @@ func (d *nativeWindow) switchModule(m module) {
 }
 
 func (d *nativeWindow) saveSessionView() {
-	// 从编辑器读回当前草稿与光标，保证切标签恢复。
+	// Capture the directional selection and viewport for pane recreation.
 	if s := d.app.currentSession(); s != nil {
 		if pane, ok := d.panes[s.id]; ok {
 			s.text = pane.GetText()
-			start, _ := pane.Selection()
-			s.cursor = start
+			s.anchor, s.cursor = pane.SelectionEndpoints()
 			s.scrollTop = pane.FirstVisibleLine()
+			s.viewSaved = true
 		}
 	}
+}
+
+func (d *nativeWindow) restoreSessionView(s *session) {
+	if !s.viewSaved {
+		return
+	}
+	clampPosition := func(pos int) int {
+		pos = min(len(s.text), max(0, pos))
+		for pos > 0 && pos < len(s.text) && !utf8.RuneStart(s.text[pos]) {
+			pos--
+		}
+		return pos
+	}
+	pane := d.panes[s.id]
+	pane.SetSelection(clampPosition(s.anchor), clampPosition(s.cursor))
+	// SetSelection scrolls the caret into view, even when the saved viewport starts at line zero.
+	pane.SetFirstVisibleLine(max(0, s.scrollTop))
 }
 
 func (d *nativeWindow) newSession() {

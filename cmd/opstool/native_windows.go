@@ -400,6 +400,7 @@ func (d *nativeWindow) activateSession(index int) {
 		return
 	}
 	s := d.app.sessions[index]
+	recreated := d.panes[s.id] == nil
 	_ = d.ensurePane(s)
 	for _, other := range d.app.sessions {
 		if pane, ok := d.panes[other.id]; ok {
@@ -412,6 +413,9 @@ func (d *nativeWindow) activateSession(index int) {
 	}
 	d.relayout()
 	if pane, ok := d.panes[s.id]; ok {
+		if recreated {
+			d.restoreSessionView(s)
+		}
 		pane.Focus()
 	}
 	d.invalidate()

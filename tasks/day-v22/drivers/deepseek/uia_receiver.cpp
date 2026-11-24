@@ -62,9 +62,35 @@ public:
     HRESULT STDMETHODCALLTYPE HandleStructureChangedEvent(IUIAutomationElement* sender, StructureChangeType type, SAFEARRAY* pRuntimeId) override {
         long c=++gStruct;
         int pid=0; if(sender){ int p=0; if(SUCCEEDED(sender->get_CurrentProcessId(&p))) pid=p; }
-        int rid[8]; int n=0;
-        if(pRuntimeId){ LONG lo=0,hi=-1; SafeArrayGetLBound(pRuntimeId,0,&lo); SafeArrayGetUBound(pRuntimeId,0,&hi); for(LONG i=lo;i<=hi&&n<8;i++){int v=0;SafeArrayGetElement(pRuntimeId,&i,&v);rid[n++]=v;} }
-        printf("STRUCT#%ld pid=%d type=%d rt=",c,pid,(int)type); PrintRid(rid,n); printf("\n"); fflush(stdout);
+        constexpr int MaxRuntimeIdParts = 8;
+        int rid[MaxRuntimeIdParts]{};
+        int count = 0;
+        HRESULT readResult = S_OK;
+        bool truncated = false;
+        if (pRuntimeId) {
+            LONG lower = 0, upper = -1;
+            readResult = SafeArrayGetLBound(pRuntimeId, 1, &lower);
+            if (SUCCEEDED(readResult)) readResult = SafeArrayGetUBound(pRuntimeId, 1, &upper);
+            if (SUCCEEDED(readResult)) {
+                for (LONG index = lower; index <= upper; ++index) {
+                    if (count == MaxRuntimeIdParts) {
+                        truncated = true;
+                        break;
+                    }
+                    readResult = SafeArrayGetElement(pRuntimeId, &index, &rid[count]);
+                    if (FAILED(readResult)) break;
+                    ++count;
+                    if (index == upper) break;
+                }
+            }
+        }
+        printf("STRUCT#%ld pid=%d type=%d rt=", c, pid, (int)type);
+        PrintRid(rid, count);
+        if (!pRuntimeId) printf(" rt_status=null");
+        else if (FAILED(readResult)) printf(" rt_status=error:0x%08lx", (unsigned long)readResult);
+        else if (truncated) printf(" rt_status=truncated");
+        printf("\n");
+        fflush(stdout);
         return S_OK;
     }
 };

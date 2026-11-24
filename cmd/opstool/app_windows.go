@@ -183,6 +183,8 @@ type session struct {
 	name          string
 	text          string
 	cursor        int
+	anchor        int
+	viewSaved     bool
 	scrollTop     int
 	assetID       string // 绑定的执行目标
 	browse        string // 浏览上下文（对象树当前展开的连接）；与执行目标分离

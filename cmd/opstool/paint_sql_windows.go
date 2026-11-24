@@ -6,7 +6,6 @@ package main
 
 import (
 	"fmt"
-
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
@@ -99,23 +98,27 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 			} else if d.hoverIn(row) {
 				p.roundRect(dc, row, px(radiusControl), c.Hover)
 			}
-			iconR := box(row.Left+px(10), row.Top+px(13), px(16), px(16))
-			drawModuleGlyph(dc, p, iconR, a.kind, c.Muted)
-			p.textLeft(dc, box(iconR.Right+px(8), row.Top+px(5), row.Right-iconR.Right-px(30), px(18)), p.body, c.Text, a.name)
+			var badgeWidth int32
+			var badgeText string
+			var badgeBackground, badgeForeground uint32
+			if target {
+				badgeWidth, badgeText = 46, "已绑定"
+				badgeBackground, badgeForeground = c.Selected, c.Accent
+			} else if a.readOnly && a.env == envProd {
+				badgeWidth, badgeText = 36, "只读"
+				badgeBackground, badgeForeground = c.WarningBg, c.Warning
+			}
+			icon, title, detail, badge := d.sidebarAssetRowGeometry(row, badgeWidth)
+			drawModuleGlyph(dc, p, icon, a.kind, c.Muted)
+			p.textLeft(dc, title, p.body, c.Text, a.name)
 			sub := a.driver
 			if a.kind == moduleSQL {
 				sub += "  /  " + a.db
 			}
-			p.textLeft(dc, box(iconR.Right+px(8), row.Top+px(23), row.Right-iconR.Right-px(30), px(16)), p.status, c.Muted, sub)
-			// 已绑定 / 只读标记
-			if target {
-				bt := box(row.Right-px(56), row.Top+px(13), px(46), px(18))
-				p.roundRect(dc, bt, px(9), c.Selected)
-				p.textCenter(dc, bt, p.status, c.Accent, "已绑定")
-			} else if a.readOnly && a.env == envProd {
-				bt := box(row.Right-px(46), row.Top+px(13), px(36), px(18))
-				p.roundRect(dc, bt, px(9), c.WarningBg)
-				p.textCenter(dc, bt, p.status, c.Warning, "只读")
+			p.textLeft(dc, detail, p.status, c.Muted, sub)
+			if badgeText != "" {
+				p.roundRect(dc, badge, px(9), badgeBackground)
+				p.textCenter(dc, badge, p.status, badgeForeground, badgeText)
 			}
 			if row.Top >= content.Top && row.Bottom <= content.Bottom {
 				d.hits.addFocus(row, act2("browse", a.id, ""), a.name)
@@ -141,7 +144,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 					drawTableGlyph(dc, p, box(orow.Left+px(8), orow.Top+px(8), px(14), px(14)), c.Muted)
 					p.textLeft(dc, box(orow.Left+px(28), orow.Top, orow.Right-orow.Left-px(34), orow.Bottom-orow.Top), p.table, c.Text, obj)
 					if orow.Top >= content.Top && orow.Bottom <= content.Bottom {
-						d.hits.add(orow, act2("object", a.id, obj), obj)
+						d.hits.addFocus(orow, act2("object", a.id, obj), obj)
 					}
 					y += px(30)
 				}
@@ -162,6 +165,21 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		d.app.sidebarScroll = maxScroll
 		d.invalidate()
 	}
+}
+
+func (d *nativeWindow) sidebarAssetRowGeometry(row wapi.RECT, badgeWidth int32) (icon, title, detail, badge wapi.RECT) {
+	px := d.px
+	icon = box(row.Left+px(10), row.Top+px(13), px(16), px(16))
+	right := row.Right - px(8)
+	if badgeWidth > 0 {
+		badge = box(right-px(badgeWidth), row.Top+px(13), px(badgeWidth), px(18))
+		right = badge.Left - px(6)
+	}
+	left := icon.Right + px(8)
+	width := max(0, right-left)
+	title = box(left, row.Top+px(5), width, px(18))
+	detail = box(left, row.Top+px(23), width, px(16))
+	return
 }
 
 func orDefault(s, def string) string {
