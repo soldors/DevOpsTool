@@ -247,22 +247,42 @@ func readRecords(path string) (records []Record, corruptLines int, err error) {
 		return nil, 0, core.NewError(core.ErrStorage, "audit.read", "无法读取历史文件", err)
 	}
 	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if len(strings.TrimSpace(string(line))) == 0 {
+	// day-v25 G3：改用 Reader 逐行读取——超限（>1MB）行不再中止扫描，
+	// 按损坏行计数并跳过到换行，保证其后完整记录仍可读取。
+	reader := bufio.NewReaderSize(f, 64*1024)
+	const maxLine = 1 << 20
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		trimmed := line
+		if len(trimmed) > 0 && trimmed[len(trimmed)-1] == '\n' {
+			trimmed = trimmed[:len(trimmed)-1]
+		}
+		if len(strings.TrimSpace(string(trimmed))) == 0 {
+			if readErr != nil {
+				break
+			}
+			continue
+		}
+		if len(trimmed) > maxLine {
+			// 超限行：计为损坏并丢弃内容（不进 json.Unmarshal）。
+			corruptLines++
+			if readErr != nil {
+				break
+			}
 			continue
 		}
 		var rec Record
-		if jsonErr := json.Unmarshal(line, &rec); jsonErr != nil {
+		if jsonErr := json.Unmarshal(trimmed, &rec); jsonErr != nil {
 			corruptLines++
+			if readErr != nil {
+				break
+			}
 			continue
 		}
 		records = append(records, rec)
-	}
-	if serr := scanner.Err(); serr != nil {
-		return records, corruptLines, core.NewError(core.ErrStorage, "audit.read", "读取历史失败", serr)
+		if readErr != nil {
+			break
+		}
 	}
 	return records, corruptLines, nil
 }

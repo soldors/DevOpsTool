@@ -307,10 +307,17 @@ func copyWithProgress(ctx context.Context, dst io.Writer, src io.Reader, total i
 			if writeErr != nil {
 				return current, core.NewError(core.ErrStorage, "sftp.download", "本地写入失败", writeErr)
 			}
+			// day-v25 G2：短写防御（io.Writer 契约允许 n<len）。
+			if written < n {
+				return current, core.NewError(core.ErrStorage, "sftp.download", "本地短写入，文件不完整", nil)
+			}
 			onTick(current)
 		}
 		if readErr == io.EOF {
-			_ = total
+			// day-v25 G2：远端提前 EOF（stat 尺寸 > 实际读取）→ 截断文件不得按成功提交。
+			if total > 0 && current < total {
+				return current, core.NewError(core.ErrStorage, "sftp.download", "远端提前关闭，文件不完整", nil)
+			}
 			return current, nil
 		}
 		if readErr != nil {

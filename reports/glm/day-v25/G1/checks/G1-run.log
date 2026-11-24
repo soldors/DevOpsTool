@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G1RealTerminalToAudit' -v -timeout 180s
+=== RUN   TestNV25G1RealTerminalToAudit
+    ui_v25_modules_followup_windows_test.go:2763: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入
+--- PASS: TestNV25G1RealTerminalToAudit (0.25s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
