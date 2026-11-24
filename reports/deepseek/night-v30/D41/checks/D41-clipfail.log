@@ -1,0 +1,4 @@
+=== RUN   TestN30ClipboardFailRetry
+--- PASS: TestN30ClipboardFailRetry (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
