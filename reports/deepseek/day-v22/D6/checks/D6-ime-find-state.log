@@ -1,0 +1,23 @@
+=== RUN   TestD52ImeComposeUpdate
+--- PASS: TestD52ImeComposeUpdate (0.00s)
+=== RUN   TestD52ImeComposeCommit
+--- PASS: TestD52ImeComposeCommit (0.00s)
+=== RUN   TestD52ImeComposeCancel
+--- PASS: TestD52ImeComposeCancel (0.00s)
+=== RUN   TestD20ImeCommitOnceNoDup
+--- PASS: TestD20ImeCommitOnceNoDup (0.00s)
+=== RUN   TestD20ImeBlurCancelNoCommit
+--- PASS: TestD20ImeBlurCancelNoCommit (0.00s)
+=== RUN   TestD20ImeSequentialUpdatesSingleCommit
+--- PASS: TestD20ImeSequentialUpdatesSingleCommit (0.00s)
+=== RUN   TestD22RealEditorCJKTextAndSelection
+    ui_v22_ime_findstate_windows_test.go:46: real editor CJK: text roundtrip ok, selection=[24,30] on '数据'
+--- PASS: TestD22RealEditorCJKTextAndSelection (0.04s)
+=== RUN   TestV705FindMatchesUTF8ByteRange
+--- PASS: TestV705FindMatchesUTF8ByteRange (0.00s)
+=== RUN   TestV705FindDocChangeRefreshes
+--- PASS: TestV705FindDocChangeRefreshes (0.00s)
+=== RUN   TestV705FindStatusStates
+--- PASS: TestV705FindStatusStates (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.091s
