@@ -1,0 +1,5 @@
+=== RUN   TestD23PaintLoopRealDCHandleStable
+    ui_v23_shell_paintloop_windows_test.go:24: memory DC unavailable in this session
+--- SKIP: TestD23PaintLoopRealDCHandleStable (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
