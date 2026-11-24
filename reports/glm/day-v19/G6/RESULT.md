@@ -11,3 +11,5 @@ Evidence: LOCAL|checks/G6-probe-cleanup.log
 - **剪贴板不动**：本线驱动不读写剪贴板（day-v18 G5 的剪贴板用例已按联审口径移出）。
 - **清理**：每驱动结束 Stop-File → 夹具退出 + Stop-Process 仅限记录的测试 PID；遗留进程按 PID 清理（本线运行日志可见 PID 53348/99668/100448/103480/106068/101068/107964 清理记录）。
 - 探针超时自清理：TestNV19G5SaveFileProbe 显式门控（DAY19_PROBE=1）+ go test 超时兜底。
+
+（检查点前移：独立提交。）
