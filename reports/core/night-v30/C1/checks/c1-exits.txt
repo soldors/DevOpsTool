@@ -1,0 +1,1 @@
+target_amd64=0 target_386=0 package=0 vet=0

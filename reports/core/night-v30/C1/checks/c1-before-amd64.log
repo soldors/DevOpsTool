@@ -1,0 +1,24 @@
+=== RUN   TestNight30C1SnapshotShapes
+=== RUN   TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot
+--- FAIL: TestNight30C1SnapshotShapes (0.00s)
+    --- FAIL: TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot (0.00s)
+panic: runtime error: index out of range [1] with length 1 [recovered, repanicked]
+
+goroutine 9 [running]:
+testing.tRunner.func1.2({0x7ff74d7c45c0, 0x1b0f21e08480})
+	C:/Program Files/Go/src/testing/testing.go:1974 +0x239
+testing.tRunner.func1()
+	C:/Program Files/Go/src/testing/testing.go:1977 +0x349
+panic({0x7ff74d7c45c0?, 0x1b0f21e08480?})
+	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
+opstool/internal/adapters/postgres.buildSnapshot({0x7ff74d81d6c0, 0x1b0f21e9d570}, 0xa, {{0x1b0f21e06a00, 0x1e}, {0x0, 0x0}, {0x0, 0x0}, {0x7ff74d7f132e, ...}, ...}, ...)
+	D:/Codes/DevOpsTool/.cache/night-v30/core/internal/adapters/postgres/snapshot.go:60 +0x813
+opstool/internal/adapters/postgres.TestNight30C1SnapshotShapes.func3(0x1b0f21de2600)
+	D:/Codes/DevOpsTool/.cache/night-v30/core/internal/adapters/postgres/night30_snapshot_test.go:46 +0x312
+testing.tRunner(0x1b0f21de2600, 0x7ff74d8106f0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 8
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+FAIL	opstool/internal/adapters/postgres	0.027s
+FAIL
+exit=1

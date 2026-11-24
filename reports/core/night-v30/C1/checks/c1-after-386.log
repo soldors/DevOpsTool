@@ -1,0 +1,14 @@
+=== RUN   TestNight30C1SnapshotShapes
+=== RUN   TestNight30C1SnapshotShapes/short_row_is_padded_with_null
+=== RUN   TestNight30C1SnapshotShapes/empty_row_preserves_columns
+=== RUN   TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot
+=== RUN   TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot
+=== RUN   TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot
+--- PASS: TestNight30C1SnapshotShapes (0.00s)
+    --- PASS: TestNight30C1SnapshotShapes/short_row_is_padded_with_null (0.00s)
+    --- PASS: TestNight30C1SnapshotShapes/empty_row_preserves_columns (0.00s)
+    --- PASS: TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot (0.00s)
+    --- PASS: TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot (0.00s)
+    --- PASS: TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot (0.00s)
+PASS
+ok  	opstool/internal/adapters/postgres	0.038s
