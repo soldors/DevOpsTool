@@ -1,0 +1,86 @@
+$ go test ./internal/core/audit/ -v
+=== RUN   TestAppendReadAllRoundTrip
+--- PASS: TestAppendReadAllRoundTrip (0.02s)
+=== RUN   TestRecordOnceIdempotent
+--- PASS: TestRecordOnceIdempotent (0.01s)
+=== RUN   TestRecordOnceRetryAfterWriteFailure
+--- PASS: TestRecordOnceRetryAfterWriteFailure (0.00s)
+=== RUN   TestRestartQuery
+--- PASS: TestRestartQuery (0.01s)
+=== RUN   TestCorruptLineSkipped
+--- PASS: TestCorruptLineSkipped (0.00s)
+=== RUN   TestRotation
+--- PASS: TestRotation (0.11s)
+=== RUN   TestDescribeTargetNoSecrets
+--- PASS: TestDescribeTargetNoSecrets (0.00s)
+=== RUN   TestSQLPreviewUTF8Boundary
+--- PASS: TestSQLPreviewUTF8Boundary (0.00s)
+=== RUN   TestSameNameDownloadsTrackedIndependently
+--- PASS: TestSameNameDownloadsTrackedIndependently (0.01s)
+=== RUN   TestReconnectGenerationsTrackedIndependently
+--- PASS: TestReconnectGenerationsTrackedIndependently (0.01s)
+=== RUN   TestAuditContentExclusions
+--- PASS: TestAuditContentExclusions (0.01s)
+=== RUN   TestPreSendFailureAudited
+--- PASS: TestPreSendFailureAudited (0.01s)
+=== RUN   TestReopenDoesNotDoubleCount
+--- PASS: TestReopenDoesNotDoubleCount (0.00s)
+=== RUN   TestSensitivePathHandling
+--- PASS: TestSensitivePathHandling (0.00s)
+=== RUN   TestRecordForHTTPSanitization
+--- PASS: TestRecordForHTTPSanitization (0.01s)
+=== RUN   TestRecordForHTTPFailureAndCancelTraceable
+--- PASS: TestRecordForHTTPFailureAndCancelTraceable (0.01s)
+=== RUN   TestSanitizeHTTPURLCases
+--- PASS: TestSanitizeHTTPURLCases (0.00s)
+=== RUN   TestQueryFilters
+=== RUN   TestQueryFilters/全部
+=== RUN   TestQueryFilters/仅_SQL
+=== RUN   TestQueryFilters/仅成功
+=== RUN   TestQueryFilters/超时错误
+=== RUN   TestQueryFilters/生产资产
+=== RUN   TestQueryFilters/测试环境
+=== RUN   TestQueryFilters/时间窗
+=== RUN   TestQueryFilters/最短耗时
+=== RUN   TestQueryFilters/最长耗时
+=== RUN   TestQueryFilters/自由文本
+=== RUN   TestQueryFilters/本地来源
+=== RUN   TestQueryFilters/组合
+--- PASS: TestQueryFilters (0.01s)
+    --- PASS: TestQueryFilters/全部 (0.00s)
+    --- PASS: TestQueryFilters/仅_SQL (0.00s)
+    --- PASS: TestQueryFilters/仅成功 (0.00s)
+    --- PASS: TestQueryFilters/超时错误 (0.00s)
+    --- PASS: TestQueryFilters/生产资产 (0.00s)
+    --- PASS: TestQueryFilters/测试环境 (0.00s)
+    --- PASS: TestQueryFilters/时间窗 (0.00s)
+    --- PASS: TestQueryFilters/最短耗时 (0.00s)
+    --- PASS: TestQueryFilters/最长耗时 (0.00s)
+    --- PASS: TestQueryFilters/自由文本 (0.00s)
+    --- PASS: TestQueryFilters/本地来源 (0.00s)
+    --- PASS: TestQueryFilters/组合 (0.00s)
+=== RUN   TestQueryNewestFirstAndPaging
+--- PASS: TestQueryNewestFirstAndPaging (0.01s)
+=== RUN   TestGetDetail
+--- PASS: TestGetDetail (0.01s)
+=== RUN   TestAuditCountMatchesExecution
+--- PASS: TestAuditCountMatchesExecution (0.09s)
+=== RUN   TestCodexPreflightAuditDedupeAfterRotation
+--- PASS: TestCodexPreflightAuditDedupeAfterRotation (0.01s)
+=== RUN   TestSSHAndSFTPAuditTraceableAndIdempotent
+--- PASS: TestSSHAndSFTPAuditTraceableAndIdempotent (0.01s)
+=== RUN   TestAuditNeverContainsSensitiveContent
+--- PASS: TestAuditNeverContainsSensitiveContent (0.01s)
+=== RUN   TestG22AuditAppendAfterIncompleteWrite
+=== RUN   TestG22AuditAppendAfterIncompleteWrite/retry_on_same_store
+=== RUN   TestG22AuditAppendAfterIncompleteWrite/reopen_after_interrupted_write
+--- PASS: TestG22AuditAppendAfterIncompleteWrite (0.02s)
+    --- PASS: TestG22AuditAppendAfterIncompleteWrite/retry_on_same_store (0.01s)
+    --- PASS: TestG22AuditAppendAfterIncompleteWrite/reopen_after_interrupted_write (0.01s)
+=== RUN   TestAuditReadAllSkipsOversizedLinesAndRecoversKeys
+--- PASS: TestAuditReadAllSkipsOversizedLinesAndRecoversKeys (0.05s)
+=== RUN   TestAuditReadReportsIOFailureWhileDiscardingLine
+--- PASS: TestAuditReadReportsIOFailureWhileDiscardingLine (0.00s)
+PASS
+ok  	opstool/internal/core/audit	0.462s
+exit=0
