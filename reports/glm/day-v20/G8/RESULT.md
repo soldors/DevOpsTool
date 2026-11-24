@@ -14,3 +14,5 @@ Evidence: INJECT|checks/G8-run.log
 ## 命令与退出码
 
 `go test ./cmd/opstool/ -run 'TestNV20G8CredentialBindFailureRecovery' -v` → exit 0。
+
+（检查点前移。）

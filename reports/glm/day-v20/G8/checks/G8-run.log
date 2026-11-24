@@ -7,3 +7,5 @@ $ go test ./cmd/opstool/ -run 'TestNV20G8CredentialBindFailureRecovery' -v -time
 PASS
 ok  	opstool/cmd/opstool	0.039s
 exit=0
+
+（日志校验行。）
