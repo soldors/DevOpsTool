@@ -1,0 +1,4 @@
+=== RUN   TestNight30C27DeclarationSequence
+--- PASS: TestNight30C27DeclarationSequence (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.014s
