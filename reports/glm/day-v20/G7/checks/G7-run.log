@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV20G7OverwritePathCompetition' -v -timeout 120s
+=== RUN   TestNV20G7OverwritePathCompetition
+    ui_v20_modules_followup_windows_test.go:1326: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过
+--- PASS: TestNV20G7OverwritePathCompetition (0.06s)
+PASS
+ok  	opstool/cmd/opstool	0.084s
+exit=0
