@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G7TerminalTextIsolation' -v -timeout 120s
+=== RUN   TestNV17G7TerminalTextIsolation
+    ui_v17_modules_followup_windows_test.go:681: G7 控制字符回显抽样 "s1> ansi[31m红[0m"
+    ui_v17_modules_followup_windows_test.go:688: G7 未观察到 ssh-session 审计记录（会话尚未到终态）
+--- PASS: TestNV17G7TerminalTextIsolation (3.07s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

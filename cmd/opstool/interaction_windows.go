@@ -228,6 +228,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "sql-find-input":
 				d.sqlFindMove(!shiftDown())
 				return true
+			case "sql-histrow", "hist-detail-close":
+				if d.sqlHistoryVisible() {
+					d.dispatch(r.action)
+					return true
+				}
 			case "histrow", "audit-detail-close", "audit-copy-summary":
 				if d.app.module == moduleAudit {
 					d.dispatch(r.action)
@@ -275,6 +280,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			}
 			if d.find.open {
 				d.sqlFindClose()
+				return true
+			}
+			if d.sqlHistoryVisible() && d.sqlHistory.detailOpen {
+				d.sqlHistoryDetailClose(true)
 				return true
 			}
 		}
@@ -624,6 +633,9 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "restab":
 		if s := d.app.currentSession(); s != nil {
+			if a.n != s.view.resultTab {
+				d.sqlHistory = sqlHistoryState{}
+			}
 			s.view.resultTab = a.n
 			d.invalidate()
 		}
@@ -691,9 +703,14 @@ func (d *nativeWindow) dispatch(a action) {
 	case "histrow":
 		if d.app.module == moduleAudit {
 			d.auditRowOpenByIndex(a.n)
-		} else {
-			d.setToast("查看历史详情（模拟）")
-			d.invalidate()
+		}
+	case "sql-histrow":
+		if d.sqlHistoryVisible() {
+			d.sqlHistoryOpenByIndex(a.n)
+		}
+	case "hist-detail-close":
+		if d.sqlHistoryVisible() && d.sqlHistory.detailOpen {
+			d.sqlHistoryDetailClose(true)
 		}
 	case "audit-detail-close":
 		d.auditDetailClose(true)
@@ -993,6 +1010,7 @@ func lastSlash(s string) int {
 func (d *nativeWindow) switchModule(m module) {
 	d.cancelInputComposition()
 	if d.app.module == moduleSQL && m != moduleSQL {
+		d.sqlHistory = sqlHistoryState{}
 		d.finishSQLFind()
 		d.connPicker = connPickerState{}
 	}
@@ -1107,6 +1125,7 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 func (d *nativeWindow) removeQuerySession(index int) {
 	wasActive := d.app.active == index
 	if wasActive {
+		d.sqlHistory = sqlHistoryState{}
 		d.cancelInputComposition()
 		d.finishSQLFind()
 		d.focusAfterPaint = action{}

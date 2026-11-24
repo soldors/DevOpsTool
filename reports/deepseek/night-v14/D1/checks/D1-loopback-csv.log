@@ -1,0 +1,47 @@
+=== RUN   TestLiveLoopbackCSVConsistency
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "Chinese (Simplified)_China.936".
+Encoding "GBK" implied by locale is not allowed as a server-side encoding.
+The default database encoding will be set to "UTF8" instead.
+initdb: could not find suitable text search configuration for locale "Chinese (Simplified)_China.936"
+The default text search configuration will be set to "simple".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/TestLiveLoopbackCSVConsistency1811699200/001/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCSVConsistency1811699200^\002^\pgruntime^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\TestLiveLoopbackCSVConsistency1811699200^\001^\pgdata^" -l logfile start
+
+waiting for server to start....2026-11-24 01:59:30.369 CST [80468] ��־:  �������� PostgreSQL 16.3, compiled by Visual C++ build 1938, 64-bit
+2026-11-24 01:59:30.373 CST [80468] ��־:  ���ڼ���IPv6��ַ"::1"���˿� 56132
+2026-11-24 01:59:30.374 CST [80468] ��־:  ���ڼ���IPv4��ַ"127.0.0.1"���˿� 56132
+2026-11-24 01:59:30.422 CST [81424] ��־:  ���ݿ��ϴιر�ʱ��Ϊ 2026-11-24 01:59:29 CST
+2026-11-24 01:59:30.436 CST [80468] ��־:  ���ݿ�ϵͳ׼����������
+ done
+server started
+2026-11-24 01:59:30.886 CST [80468] ��־:  ���յ����� (fast) ֹͣ����
+waiting for server to shut down....2026-11-24 01:59:30.890 CST [80468] ��־:  �ж��κμ�������
+2026-11-24 01:59:30.891 CST [75148] 致命错误:  由于管理员命令中断联接
+2026-11-24 01:59:30.894 CST [80468] ��־:  ��̨�������� "logical replication launcher" (PID 80980) ���˳�, �˳����� 1
+2026-11-24 01:59:30.896 CST [81708] ��־:  ���ڹر�
+2026-11-24 01:59:30.897 CST [81708] ��־:  checkpoint starting: shutdown immediate
+2026-11-24 01:59:31.190 CST [81708] ��־:  checkpoint complete: wrote 982 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.018 s, sync=0.267 s, total=0.294 s; sync files=312, longest=0.003 s, average=0.001 s; distance=4579 kB, estimate=4579 kB; lsn=0/19F0FB8, redo lsn=0/19F0FB8
+2026-11-24 01:59:31.203 CST [80468] ��־:  ���ݿ�ϵͳ�ѹر�
+ done
+server stopped
+--- PASS: TestLiveLoopbackCSVConsistency (6.53s)
+PASS
+ok  	opstool/internal/adapters/postgres	6.547s

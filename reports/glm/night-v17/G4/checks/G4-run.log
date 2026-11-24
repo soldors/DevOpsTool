@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G4ProdTLSReadOnly' -v -timeout 120s
+=== RUN   TestNV17G4ProdTLSReadOnly
+    ui_v17_modules_followup_windows_test.go:358: G4 重开摘要 env=production tls=verify-full readonly=true
+    ui_v17_modules_followup_windows_test.go:382: G4 回环错误反馈 "连接失败 · 无法连接到服务器，请检查地址、端口与网络"
+--- PASS: TestNV17G4ProdTLSReadOnly (0.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G2DualSessionFingerprint' -v -timeout 120s
+=== RUN   TestNV17G2DualSessionFingerprint
+    ui_v17_modules_followup_windows_test.go:203: G2 接受会话 session=1 fp=SHA256:5EVnOIZWOx3dCKLyfDatJcVyANkeOrzPWEgYfWsn4tU auth0=1 auth1=0
+--- PASS: TestNV17G2DualSessionFingerprint (0.04s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

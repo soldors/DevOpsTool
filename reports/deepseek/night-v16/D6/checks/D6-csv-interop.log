@@ -1,0 +1,5 @@
+=== RUN   TestD6CSVInteropAndFormulaGuard
+    ui_v16_sql_csvinterop_windows_test.go:70: D6 csv sha256=37ac041ea37e20a82a53ed321926b5841bbf10d41bd22f58bc43069d3f72ca85 records=6
+--- PASS: TestD6CSVInteropAndFormulaGuard (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

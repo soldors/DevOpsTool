@@ -1,0 +1,6 @@
+=== RUN   TestD1CatalogStatesDistinct
+--- PASS: TestD1CatalogStatesDistinct (0.00s)
+=== RUN   TestD1BrowseFailureKeepsExecTargetAndLayer
+--- PASS: TestD1BrowseFailureKeepsExecTargetAndLayer (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)

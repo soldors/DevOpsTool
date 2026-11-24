@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G1EnvVarPreviewAndGate' -v -timeout 120s
+=== RUN   TestNV17G1EnvVarPreviewAndGate
+    ui_v17_modules_followup_windows_test.go:92: 缺项门控错误: errKind="invalid"
+--- PASS: TestNV17G1EnvVarPreviewAndGate (0.02s)
+PASS
+ok  	opstool/cmd/opstool	0.048s
+exit=0

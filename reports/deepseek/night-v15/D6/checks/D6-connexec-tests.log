@@ -1,0 +1,16 @@
+=== RUN   TestD6BrowseExecBindingSeparate
+--- PASS: TestD6BrowseExecBindingSeparate (0.00s)
+=== RUN   TestD6FrozenWhileActive
+--- PASS: TestD6FrozenWhileActive (0.00s)
+=== RUN   TestD6RebindAfterStop
+--- PASS: TestD6RebindAfterStop (0.00s)
+=== RUN   TestD6TerminalStatesDistinct
+--- PASS: TestD6TerminalStatesDistinct (0.00s)
+=== RUN   TestV601ConnPickerChooseBindsAndResets
+--- PASS: TestV601ConnPickerChooseBindsAndResets (0.00s)
+=== RUN   TestV601ConnPickerFrozenWhileRunning
+--- PASS: TestV601ConnPickerFrozenWhileRunning (0.00s)
+=== RUN   TestV601ConnPickerOpenClose
+--- PASS: TestV601ConnPickerOpenClose (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.039s

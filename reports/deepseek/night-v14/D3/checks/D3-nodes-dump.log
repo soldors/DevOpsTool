@@ -1,0 +1,11 @@
+ROOT name=OpsTool 工作台 type=ControlType.Window
+NODE[1] type=ControlType.TabItem enabled=True offscreen=False name='SQL 工作台' rid=42.3279312.4.1
+NODE[2] type=ControlType.TabItem enabled=True offscreen=False name='API 调试' rid=42.3279312.4.2
+NODE[3] type=ControlType.TabItem enabled=True offscreen=False name='SSH 终端' rid=42.3279312.4.3
+NODE[4] type=ControlType.TabItem enabled=True offscreen=False name='SQL 追踪' rid=42.3279312.4.4
+NODE[5] type=ControlType.TabItem enabled=True offscreen=False name='审计记录' rid=42.3279312.4.5
+NODE[6] type=ControlType.TabItem enabled=True offscreen=False name='资产' rid=42.3279312.4.6
+NODE[7] type=ControlType.Button enabled=True offscreen=False name='执行查询' rid=42.3279312.4.7
+NODE[8] type=ControlType.Button enabled=False offscreen=False name='停止' rid=42.3279312.4.8
+NODE[9] type=ControlType.Text enabled=True offscreen=False name='只读连接' rid=42.3279312.4.9
+TOTAL=9

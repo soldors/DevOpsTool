@@ -134,15 +134,20 @@ func TestFollowupAuditCompactKeyboardOpenAndClose(t *testing.T) {
 	}
 }
 
-func TestFollowupSQLHistoryKeepsOriginalMouseAction(t *testing.T) {
+func TestFollowupSQLHistoryUsesSeparateAction(t *testing.T) {
 	d := followupWindow()
 	d.app.module = moduleSQL
-	d.paintHistoryTable(0, box(0, 0, 760, 400), d.app.history)
-	if auditFocusIndex(d, "histrow", -1) >= 0 {
-		t.Fatal("SQL history unexpectedly joined audit focus route")
+	d.app.currentSession().view.resultTab = 2
+	d.paintResultHistory(0, box(0, 0, 760, 400))
+	if auditFocusIndex(d, "histrow", -1) >= 0 || auditFocusIndex(d, "sql-histrow", 0) < 0 {
+		t.Fatal("SQL history must have its own focus action")
 	}
 	d.dispatch(act("histrow", "", 0))
-	if d.app.audit.detailOpen || !strings.Contains(d.app.toast, "查看历史详情") {
+	if d.app.audit.detailOpen || d.sqlHistory.detailOpen {
+		t.Fatal("audit action unexpectedly opened SQL history")
+	}
+	d.dispatch(act("sql-histrow", "", 0))
+	if d.app.audit.detailOpen || !d.sqlHistory.detailOpen {
 		t.Fatal("SQL history was routed to audit")
 	}
 }

@@ -78,6 +78,7 @@ type nativeWindow struct {
 	apiURL             apiURLGeometry
 	connPicker         connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find               findState       // V605 编辑器轻量查找
+	sqlHistory         sqlHistoryState // D1 SQL 执行历史只读详情（ui_v16_sql_historydetail）
 
 	// 交互状态
 	focusIndex       int
@@ -391,6 +392,9 @@ func (d *nativeWindow) activateSession(index int) {
 	d.saveSessionView()
 	d.focusAfterPaint = action{}
 	d.connPicker = connPickerState{}
+	if index != d.app.active {
+		d.sqlHistory = sqlHistoryState{}
+	}
 	d.app.active = index
 	if d.hwnd == 0 || d.app.module != moduleSQL {
 		return

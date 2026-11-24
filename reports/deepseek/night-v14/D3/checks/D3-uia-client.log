@@ -1,0 +1,11 @@
+UIA_CLIENT PASS x64/default
+UIA x64 controls=9, root=OpsTool 工作台, run=42,15139122,4,7, bounds=1898,342,114,42
+UIA_CLIENT PASS x64/invoke
+UIA x64 canceled in 37 ms
+UIA_CLIENT PASS x64/cancel
+UIA_CLIENT PASS x86/default
+Exception: D:\Codes\DevOpsTool\.cache\night-v14\deepseek-ui\tasks\long-run-v11\check-uia-fragments.ps1:86
+Line |
+  86 |  … sqlName]) { throw "Virtual controls missing: $($nodes.Keys -join ', ' …
+     |                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Virtual controls missing: Text Area

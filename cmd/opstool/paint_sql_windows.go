@@ -677,7 +677,22 @@ func resultMessage(s *session) string {
 }
 
 func (d *nativeWindow) paintResultHistory(dc uintptr, r wapi.RECT) {
-	d.paintHistoryTable(dc, r, d.app.history)
+	sh := &d.sqlHistory
+	// 帧快照：登记当前可见历史行为 paintedRows，供命中与详情按帧身份定位（前插不漂移）。
+	sh.paintedRows = append(sh.paintedRows[:0], d.app.history...)
+	if sh.detailOpen {
+		detail := r
+		if r.Right-r.Left >= d.px(980) && r.Bottom-r.Top >= d.px(222) {
+			detail.Left = r.Right - d.px(320)
+			table := r
+			table.Right = detail.Left
+			d.paintHistoryTable(dc, table, sh.paintedRows)
+		}
+		d.paintSQLHistoryDetail(dc, detail, sh.detail)
+		return
+	}
+	d.paintHistoryTable(dc, r, sh.paintedRows)
+	d.restoreSQLHistoryFocus()
 }
 
 func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, title, detail string) {

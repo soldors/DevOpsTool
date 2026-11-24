@@ -1,0 +1,16 @@
+{
+  "tool": "candidate-acceptance.ps1",
+  "timestampUtc": "2026-11-23T18:01:58.5403230Z",
+  "hostOs": "Microsoft Windows 11 专业版 build 26300",
+  "hostArch": "64 位",
+  "hostDpi": 96,
+  "render": "gdi",
+  "candidate": "D:\\Codes\\DevOpsTool\\.cache\\night-v14\\deepseek-ui\\dist\\opstool-night-x64.exe",
+  "candidatePeArch": "x86-64",
+  "candidateSha256": "F0C707E01AAEB4B643EC9FCE5276865E7C44E88062F39B900AB07154F4E735A6",
+  "candidateSizeBytes": 25242624,
+  "launchExitCode": 0,
+  "launchMs": 949,
+  "smokeResult": "PASS",
+  "smokeLastLine": "PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+}

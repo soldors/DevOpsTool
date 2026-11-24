@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G3DualTransferProgress' -v -timeout 120s
+=== RUN   TestNV17G3DualTransferProgress
+    ui_v17_modules_followup_windows_test.go:287: G3 fast 阶段事件 [running succeeded]
+    ui_v17_modules_followup_windows_test.go:296: G3 SHA256=105dcac4d9b386755f5721e1d43f65acfd4d560b5467bea18bc03b557975d0ce idA=xfers-2c1f721b5fd7d11d08099c48 idB=xfers-669732c37c0286a6a83e0103 idFast=xfers-9668071d9585191f97811293
+--- PASS: TestNV17G3DualTransferProgress (0.15s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

@@ -316,21 +316,48 @@ func (d *nativeWindow) resultColumnWidths(dc uintptr, res *resultSnapshot, avail
 }
 
 func formatNumber(s string) string {
-	f := parseFloat(s)
 	if s == "" {
 		return s
 	}
-	// 金额两位小数 + 千分位（简单实现）
-	if strings.Contains(s, ".") {
-		return withThousands(fmt.Sprintf("%.2f", f))
+	// D4：仅对整数部分加千分位，**保留原始小数位**（不 parseFloat、不强制两位、不四舍五入），
+	// 避免 DECIMAL/大整数/极小负数被 float64 与 %.2f 破坏精度（如 0.123456→0.12、
+	// 9999999999999999999.5→1e19、-0.001→-0.00）。非数值文本（如时间）原样返回。
+	if !isNumericLiteral(s) {
+		return s
 	}
-	return s
+	return withThousands(s)
+}
+
+// isNumericLiteral 报告 s 是否为纯十进制数字字面量（可选符号、数字与单个小数点，可含前置负号）。
+func isNumericLiteral(s string) bool {
+	if s == "" {
+		return false
+	}
+	i := 0
+	if s[0] == '-' || s[0] == '+' {
+		i++
+	}
+	digits, dot := 0, 0
+	for ; i < len(s); i++ {
+		c := s[i]
+		if c >= '0' && c <= '9' {
+			digits++
+		} else if c == '.' {
+			dot++
+			if dot > 1 {
+				return false
+			}
+		} else {
+			return false
+		}
+	}
+	return digits > 0
 }
 
 func withThousands(s string) string {
-	neg := strings.HasPrefix(s, "-")
-	if neg {
-		s = s[1:]
+	sign := ""
+	if strings.HasPrefix(s, "-") || strings.HasPrefix(s, "+") {
+		sign, s = s[:1], s[1:]
 	}
 	intPart, frac := s, ""
 	if i := strings.IndexByte(s, '.'); i >= 0 {
@@ -344,11 +371,7 @@ func withThousands(s string) string {
 		}
 		b.WriteByte(intPart[i])
 	}
-	out := b.String() + frac
-	if neg {
-		out = "-" + out
-	}
-	return out
+	return sign + b.String() + frac
 }
 
 func (d *nativeWindow) drawStatusBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, val string) {
@@ -491,7 +514,7 @@ func (d *nativeWindow) paintHistoryTable(dc uintptr, r wapi.RECT, rows []history
 		if d.app.module == moduleAudit {
 			d.hits.addFocus(lineR, act("histrow", "", i), "查看审计详情 "+row.title)
 		} else {
-			d.hits.add(lineR, act("histrow", "", i), "历史 "+row.title)
+			d.hits.addFocus(lineR, act("sql-histrow", "", i), "查看执行历史详情 "+row.title)
 		}
 		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}

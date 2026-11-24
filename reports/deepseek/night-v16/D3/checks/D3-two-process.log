@@ -1,0 +1,11 @@
+=== Launch A and B (experimental) ===
+PID_A=85724 HWND_A=13633996
+PID_B=83904 HWND_B=2230738
+A controls=9 rootA='OpsTool 工作台'
+B controls=9 rootB='OpsTool 工作台'
+A Run -> A_stop_enabled=True B_stop_enabled=False (isolation: A true, B false)
+A closed; old_ref_unavailable=False
+B still functional: controls=9 sql_present=True
+=== default mode ===
+C(default) virtual_controls=0 run_present=False
+D3_TWO_PROCESS PASS

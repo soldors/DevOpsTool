@@ -1,0 +1,10 @@
+=== RUN   TestD2NewThemeTokens
+--- PASS: TestD2NewThemeTokens (0.00s)
+=== RUN   TestD2NativeThemeToggleIdempotent
+--- PASS: TestD2NativeThemeToggleIdempotent (0.00s)
+=== RUN   TestD2RepeatedToggleStable
+--- PASS: TestD2RepeatedToggleStable (0.00s)
+=== RUN   TestD2MenuOptionMark
+--- PASS: TestD2MenuOptionMark (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.027s

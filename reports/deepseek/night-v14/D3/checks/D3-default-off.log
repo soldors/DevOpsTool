@@ -1,0 +1,7 @@
+=: D:\Codes\DevOpsTool\.cache\night-v14\deepseek-ui\reports\deepseek\night-v14\D3\checks\_dd.ps1:10
+Line |
+  10 |  $i=0; =''
+     |        ~~~
+     | 术语 '=' 不会被识别为 cmdlet、函数、脚本文件或可执行程序的名称。 请检查名称的拼写或验证路径是否正确(如果包含路径)，然后重试。
+
+DEFAULT_OFF virtual_nodes=0 runstop= root=OpsTool
