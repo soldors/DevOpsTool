@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV19G9SSHBridgeInitFailureRecovery' -v -timeout 180s
+=== RUN   TestNV19G9SSHBridgeInitFailureRecovery
+    ui_v19_modules_followup_windows_test.go:1144: G9 initLive 容错返回 nil（桥降级路径）
+    ui_v19_modules_followup_windows_test.go:1156: G9 SSH 桥初始化失败 → SSH 动作撤下（门禁语义）
+    ui_v19_modules_followup_windows_test.go:1190: G9 重建有效配置 → 重开 SSH 动作恢复
+--- PASS: TestNV19G9SSHBridgeInitFailureRecovery (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.033s
+exit=0
