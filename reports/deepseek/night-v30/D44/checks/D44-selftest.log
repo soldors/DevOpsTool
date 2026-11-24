@@ -1,0 +1,4 @@
+go exit=0 LASTLINE GO hwnd=0x15204C8 pid=87332 class='WindowsForms10.Window.8.app.0.34f5582_r6_ad1' title='N30Fake 同名测试窗' captures=0 verify=ok
+pidmismatch exit=2 LASTLINE REFUSE reason=pid_mismatch found=87332 want=1 captures=0
+gone exit=2 LASTLINE REFUSE reason=gone(timeout) captures=0
+SELFTEST_RESULT=True
