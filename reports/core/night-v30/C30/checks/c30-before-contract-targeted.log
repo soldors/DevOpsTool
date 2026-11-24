@@ -1,0 +1,10 @@
+ok  	opstool/internal/core/result	0.468s
+ok  	opstool/internal/core/export	0.641s
+ok  	opstool/internal/core/sqltext	0.017s
+--- FAIL: TestCellFormattingPreservesTimestamptzInstant (0.00s)
+    --- FAIL: TestCellFormattingPreservesTimestamptzInstant/timestamp (0.00s)
+        postgres_test.go:198: cell = {Value:2024-01-01 07:30:00.123456 +0800 UTC+08 Text:2024-01-01 07:30:00.123456}, want original value and text "2024-01-01 07:30:00.123"
+FAIL
+FAIL	opstool/internal/adapters/postgres	0.018s
+FAIL
+exit=1

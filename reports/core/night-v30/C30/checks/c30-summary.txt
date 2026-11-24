@@ -1,0 +1,2 @@
+preview_rows=3 truncated=true sorted_filtered=[same precise base] csv_sha256=d56d6615b5b7d5af73fb39ce9b38c47fda99172d908c3ba7591d777b23e07fe3 csv_bytes=142
+csv=[["label" "amount" "id" "ts"] ["same" "1.00" "3" "2023-12-31T23:30:00Z"] ["precise" "0.10000000000000001" "2" "2023-12-31T23:30:00Z"] ["base" "0.1" "1" "2023-12-31T23:30:00Z"]]

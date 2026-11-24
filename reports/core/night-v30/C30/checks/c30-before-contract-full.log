@@ -1,0 +1,25 @@
+ok  	opstool/cmd/opstool	22.543s
+?   	opstool/internal/adapters/fxtest	[no test files]
+--- FAIL: TestCellFormattingPreservesTimestamptzInstant (0.00s)
+    --- FAIL: TestCellFormattingPreservesTimestamptzInstant/timestamp (0.00s)
+        postgres_test.go:198: cell = {Value:2024-01-01 07:30:00.123456 +0800 UTC+08 Text:2024-01-01 07:30:00.123456}, want original value and text "2024-01-01 07:30:00.123"
+FAIL
+FAIL	opstool/internal/adapters/postgres	0.022s
+ok  	opstool/internal/adapters/ssh	12.400s
+ok  	opstool/internal/core	0.227s
+ok  	opstool/internal/core/apicfg	0.278s
+ok  	opstool/internal/core/assets	0.073s
+ok  	opstool/internal/core/audit	0.376s
+ok  	opstool/internal/core/browse	0.575s
+ok  	opstool/internal/core/connect	0.090s
+ok  	opstool/internal/core/credentials	0.109s
+ok  	opstool/internal/core/exec	5.572s
+ok  	opstool/internal/core/export	0.734s
+ok  	opstool/internal/core/httpsvc	2.765s
+ok  	opstool/internal/core/result	0.580s
+ok  	opstool/internal/core/sqltext	0.040s
+ok  	opstool/internal/core/sshcfg	1.207s
+?   	opstool/internal/editor	[no test files]
+?   	opstool/internal/winruntime	[no test files]
+FAIL
+exit=1
