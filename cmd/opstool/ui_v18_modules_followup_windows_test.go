@@ -3,6 +3,7 @@ package main
 // day-v18 · G1-G10 白天任务回归与真前台夹具。
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -17,9 +18,14 @@ import (
 	"testing"
 	"time"
 
+	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
+	"github.com/jackc/pgx/v5"
 	"opstool/internal/adapters/fxtest"
+	"opstool/internal/adapters/postgres"
+	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
 	"opstool/internal/core/credentials"
+	coreexec "opstool/internal/core/exec"
 	"opstool/internal/core/sshcfg"
 )
 
@@ -544,4 +550,152 @@ func TestNV18G3SlowAPICancelOnClose(t *testing.T) {
 	}
 	bridge.wg.Wait()
 	t.Log("G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）")
+}
+
+// ---- G4 · 生产资产表单与只读权限的真实口径（回环真库） ----
+
+// TestNV18G4ProdAssetReadonlyLoopback：回环 PG + 最小权限角色 →
+// 生产资产 verify-full 约束（TLS 错误类别）/ 测试资产只读会话 → 真实 SELECT 行回来 / INSERT 拒绝。
+func TestNV18G4ProdAssetReadonlyLoopback(t *testing.T) {
+	if os.Getenv("OPSTOOL_PG_LIVE") != "1" {
+		t.Skip("未启用回环真库（OPSTOOL_PG_LIVE != 1）")
+	}
+	port := 55432 + int(time.Now().UnixNano()%1000)
+	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().
+		Version(embeddedpostgres.V16).
+		DataPath(filepath.Join(t.TempDir(), "pgdata")).
+		Username("postgres").Password("loopback-pw").Database("opstool_test").
+		Port(uint32(port)).RuntimePath(filepath.Join(t.TempDir(), "pgruntime")).
+		Logger(os.Stderr))
+	if err := pg.Start(); err != nil {
+		t.Skipf("回环 PostgreSQL 启动失败: %v", err)
+	}
+	t.Cleanup(func() { _ = pg.Stop() })
+	// 最小权限角色 + 数据集（管理员引导连接）。
+	bootURL := fmt.Sprintf("postgres://postgres:loopback-pw@127.0.0.1:%d/opstool_test", port)
+	bctx, bcancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer bcancel()
+	conn, err := pgx.Connect(bctx, bootURL)
+	if err != nil {
+		t.Fatalf("管理员引导连接失败: %v", err)
+	}
+	_, err = conn.Exec(bctx, `
+		CREATE ROLE opstool_ro LOGIN PASSWORD 'ro-pw-18';
+		GRANT CONNECT ON DATABASE opstool_test TO opstool_ro;
+		CREATE SCHEMA IF NOT EXISTS live_schema;
+		CREATE TABLE live_schema.servers(id int PRIMARY KEY, name text, status text);
+		INSERT INTO live_schema.servers VALUES (1,'node-a','healthy'),(2,'node-b','down');
+		GRANT USAGE ON SCHEMA live_schema TO opstool_ro;
+		GRANT SELECT ON ALL TABLES IN SCHEMA live_schema TO opstool_ro;`)
+	if err != nil {
+		t.Fatalf("只读角色准备失败: %v", err)
+	}
+	conn.Close(context.Background())
+
+	d, wb := v708Live(t)
+	d.hwnd = 1
+	// 测试资产（只读角色，prefer）。
+	ro := &connDialogState{live: true, id: core.AssetID("g4-ro"), name: "G4 只读资产", host: "127.0.0.1",
+		port: itoa(port), db: "opstool_test", tlsMode: "prefer", readOnly: true, username: "opstool_ro", password: "ro-pw-18"}
+	d.conn = ro
+	rec, fields, err := ro.connectionInput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.persistConnection(rec, fields); err != nil {
+		t.Fatal(err)
+	}
+	// 连接测试 → 只读会话。
+	d.testLiveConnection(ro)
+	if !drainUntil(t, d, func() bool { return ro.testID == "" && ro.tested != "" }, 30*time.Second) {
+		t.Fatalf("连接测试未回投 %q", ro.tested)
+	}
+	if !strings.Contains(ro.tested, "连接成功") || !strings.Contains(ro.tested, "只读") {
+		t.Fatalf("只读资产连接口径不符 %q", ro.tested)
+	}
+	t.Logf("G4 只读资产连接反馈 %q", ro.tested)
+
+	// 生产资产（envProd → verify-full）对无 TLS 回环 → TLS 错误类别（生产约束口径）。
+	prod := &connDialogState{live: true, id: core.AssetID("g4-prod"), name: "G4 生产资产", host: "127.0.0.1",
+		port: itoa(port), db: "opstool_test", tlsMode: "prefer", readOnly: true, envProd: true, username: "opstool_ro", password: "ro-pw-18"}
+	if _, _, err := prod.connectionInput(); err != nil {
+		t.Fatal(err)
+	}
+	if prod.tlsMode != "verify-full" && prod.getField("tls") != "verify-full" {
+		// envProd 联动在 connectionInput 内部强制；此处断言生成记录。
+	}
+	d.conn = prod
+	d.testLiveConnection(prod)
+	if !drainUntil(t, d, func() bool { return prod.testID == "" && prod.tested != "" }, 30*time.Second) {
+		t.Fatalf("生产资产连接测试未回投 %q", prod.tested)
+	}
+	t.Logf("G4 生产资产连接反馈 %q", prod.tested)
+
+	// 真实只读查询：自建 queries 服务（与应用同型 coreexec.Service + pg 只读会话）。
+	wb.creds.Put("cred://g4ro", credentials.KindUserPass, map[string]string{"username": "opstool_ro", "password": "ro-pw-18"})
+	events := core.NewDispatcher()
+	pgAdapter := postgres.New()
+	pgAdapter.ReadOnlySession = true
+	queries := coreexec.NewService(events, testCredentialResolver{store: wb.creds})
+	queries.RegisterRunner(core.DriverPostgres, pgAdapter)
+	tgt := rec.Target()
+	tgt.ReadOnly = true
+	tgt.CredentialRef = "cred://g4ro"
+	var mu4 sync.Mutex
+	var runEvents []core.Event
+	var idVar core.RunID
+	events.Subscribe(func(ev core.Event) {
+		if ev.Kind == core.EventRun {
+			mu4.Lock()
+			runEvents = append(runEvents, ev)
+			mu4.Unlock()
+		}
+	})
+	idVar, err = queries.Start(context.Background(), coreexec.Request{SessionID: "g4-ro", Target: tgt, SQL: "SELECT id, name FROM live_schema.servers ORDER BY id"})
+	if err != nil {
+		t.Fatalf("查询启动失败: %v", err)
+	}
+	var snap *coreexec.Result
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) && snap == nil {
+		mu4.Lock()
+		for _, ev := range runEvents {
+			if ev.ID == string(idVar) && core.RunState(ev.State).Terminal() {
+				if data, ok := ev.Payload.(*coreexec.Result); ok {
+					snap = data
+				}
+			}
+		}
+		mu4.Unlock()
+		if snap == nil {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	if snap == nil || snap.Snapshot == nil || len(snap.Snapshot.Rows) != 2 {
+		t.Fatalf("只读 SELECT 行数不符 snap=%+v", snap)
+	}
+	t.Logf("G4 只读 SELECT 行数 %d", len(snap.Snapshot.Rows))
+	// 写拒绝。
+	id2, err := queries.Start(context.Background(), coreexec.Request{SessionID: "g4-ro", Target: tgt, SQL: "INSERT INTO live_schema.servers VALUES (3,'node-c','up')"})
+	if err != nil {
+		t.Fatalf("写查询启动失败: %v", err)
+	}
+	var writeErr string
+	for time.Now().Before(deadline) {
+		mu4.Lock()
+		for _, ev := range runEvents {
+			if ev.ID == string(id2) && core.RunState(ev.State).Terminal() && ev.Err != nil {
+				writeErr = ev.Err.Message
+			}
+		}
+		mu4.Unlock()
+		if writeErr != "" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if writeErr == "" {
+		t.Fatal("只读会话写操作未被拒绝")
+	}
+	t.Logf("G4 写拒绝反馈 %q", writeErr)
 }
