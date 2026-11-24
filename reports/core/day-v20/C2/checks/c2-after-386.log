@@ -1,0 +1,8 @@
+=== RUN   TestC2PageOffsetLimitOverflow
+--- PASS: TestC2PageOffsetLimitOverflow (0.00s)
+=== RUN   TestC2SortFilterPageRowsIdentity
+--- PASS: TestC2SortFilterPageRowsIdentity (0.00s)
+=== RUN   TestC2EmptyViewAndReset
+--- PASS: TestC2EmptyViewAndReset (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.025s

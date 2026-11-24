@@ -160,9 +160,9 @@ func (v *View) Page(offset, limit int) []PageRow {
 	if limit <= 0 || offset >= len(v.order) {
 		return nil
 	}
-	end := offset + limit
-	if end > len(v.order) {
-		end = len(v.order)
+	end := len(v.order)
+	if limit < len(v.order)-offset {
+		end = offset + limit
 	}
 	out := make([]PageRow, 0, end-offset)
 	for _, rowIdx := range v.order[offset:end] {
