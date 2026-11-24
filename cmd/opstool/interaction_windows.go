@@ -636,7 +636,8 @@ func (d *nativeWindow) dispatch(a action) {
 	case "browse":
 		d.browseAsset(a.a)
 	case "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh":
-		if s := d.app.currentSession(); d.live != nil && s != nil {
+		if s := d.app.currentSession(); d.app.module == moduleSQL && !d.connPicker.open &&
+			!d.queryClosePrompt && d.live != nil && s != nil {
 			d.catalogAction(s, a)
 		}
 	case "object":

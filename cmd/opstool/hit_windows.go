@@ -9,9 +9,10 @@ import "github.com/twgh/xcgui/wapi"
 
 // action 由一个种类和若干参数组成，用字符串编码便于调试。
 type action struct {
-	kind string
-	a, b string
-	n    int
+	kind    string
+	a, b    string
+	n       int
+	catalog catalogRowScope
 }
 
 func act(kind string, a string, n int) action { return action{kind: kind, a: a, n: n} }

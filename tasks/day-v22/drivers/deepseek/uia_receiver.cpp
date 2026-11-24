@@ -12,16 +12,46 @@
 #include <cstdio>
 #include <cwchar>
 #include <atomic>
+#include <string>
 
 static DWORD gTargetPid=0;
 
 static std::atomic<long> gProp{0}, gStruct{0}, gFocus{0};
 static IUIAutomation* gAuto=nullptr;
 
-static void PrintRid(const int* rid, int n){
-    printf("[");
-    for(int i=0;i<n;i++) printf("%s%d", i?",":"", rid[i]);
-    printf("]");
+static std::string FormatRuntimeId(SAFEARRAY* array) {
+    if (!array) return "[] rt_status=null";
+    if (SafeArrayGetDim(array) != 1) return "[] rt_status=invalid_dimensions";
+
+    LONG lower = 0, upper = -1;
+    HRESULT hr = SafeArrayGetLBound(array, 1, &lower);
+    if (SUCCEEDED(hr)) hr = SafeArrayGetUBound(array, 1, &upper);
+    std::string id = "[";
+    constexpr int MaxRuntimeIdParts = 8;
+    bool truncated = false;
+    if (SUCCEEDED(hr)) {
+        for (LONG index = lower, count = 0; index <= upper; ++index, ++count) {
+            if (count == MaxRuntimeIdParts) {
+                truncated = true;
+                break;
+            }
+            LONG part = 0;
+            hr = SafeArrayGetElement(array, &index, &part);
+            if (FAILED(hr)) break;
+            if (count) id += ',';
+            id += std::to_string(part);
+            if (index == upper) break;
+        }
+    }
+    id += ']';
+    if (FAILED(hr)) {
+        char status[40]{};
+        snprintf(status, sizeof(status), " rt_status=error:0x%08lx", static_cast<unsigned long>(hr));
+        id += status;
+    } else if (truncated) {
+        id += " rt_status=truncated";
+    }
+    return id;
 }
 class PropHandler : public IUIAutomationPropertyChangedEventHandler {
 public:
@@ -60,36 +90,11 @@ public:
     ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
     ULONG STDMETHODCALLTYPE Release() override { ULONG r=--refs; if(r==0) delete this; return r; }
     HRESULT STDMETHODCALLTYPE HandleStructureChangedEvent(IUIAutomationElement* sender, StructureChangeType type, SAFEARRAY* pRuntimeId) override {
+        auto tick = GetTickCount64();
         long c=++gStruct;
         int pid=0; if(sender){ int p=0; if(SUCCEEDED(sender->get_CurrentProcessId(&p))) pid=p; }
-        constexpr int MaxRuntimeIdParts = 8;
-        int rid[MaxRuntimeIdParts]{};
-        int count = 0;
-        HRESULT readResult = S_OK;
-        bool truncated = false;
-        if (pRuntimeId) {
-            LONG lower = 0, upper = -1;
-            readResult = SafeArrayGetLBound(pRuntimeId, 1, &lower);
-            if (SUCCEEDED(readResult)) readResult = SafeArrayGetUBound(pRuntimeId, 1, &upper);
-            if (SUCCEEDED(readResult)) {
-                for (LONG index = lower; index <= upper; ++index) {
-                    if (count == MaxRuntimeIdParts) {
-                        truncated = true;
-                        break;
-                    }
-                    readResult = SafeArrayGetElement(pRuntimeId, &index, &rid[count]);
-                    if (FAILED(readResult)) break;
-                    ++count;
-                    if (index == upper) break;
-                }
-            }
-        }
-        printf("STRUCT#%ld pid=%d type=%d rt=", c, pid, (int)type);
-        PrintRid(rid, count);
-        if (!pRuntimeId) printf(" rt_status=null");
-        else if (FAILED(readResult)) printf(" rt_status=error:0x%08lx", (unsigned long)readResult);
-        else if (truncated) printf(" rt_status=truncated");
-        printf("\n");
+        printf("STRUCT#%ld pid=%d type=%d rt=%s tick_ms=%llu\n",
+               c, pid, static_cast<int>(type), FormatRuntimeId(pRuntimeId).c_str(), tick);
         fflush(stdout);
         return S_OK;
     }
@@ -180,23 +185,59 @@ int wmain(int argc, wchar_t** argv){
     HRESULT hf=gAuto->AddFocusChangedEventHandler(cache,fh);
     printf("SUBSCRIBED prop=0x%08lx struct=0x%08lx focus=0x%08lx\n",(unsigned long)hp,(unsigned long)hs,(unsigned long)hf); fflush(stdout);
     bool ready=SUCCEEDED(hp) && SUCCEEDED(hs) && SUCCEEDED(hf);
+    bool invoked=false;
+    if(ready && (wantInvoke || fixture)){
+        IUIAutomationCondition* cond=nullptr; gAuto->CreateTrueCondition(&cond);
+        IUIAutomationElementArray* arr=nullptr;
+        if(cond && SUCCEEDED(root->FindAll(TreeScope_Descendants,cond,&arr)) && arr){
+            int n=0; arr->get_Length(&n);
+            for (int i = 0; i < n; ++i) {
+                IUIAutomationElement* element = nullptr;
+                if (FAILED(arr->GetElement(i, &element)) || !element) continue;
+                int pid = 0;
+                if (SUCCEEDED(element->get_CurrentProcessId(&pid)) && static_cast<DWORD>(pid) == gTargetPid) {
+                    SAFEARRAY* id = nullptr;
+                    HRESULT hr = element->GetRuntimeId(&id);
+                    if (SUCCEEDED(hr)) {
+                        printf("PRE_ENUM pid=%d rt=%s\n", pid, FormatRuntimeId(id).c_str());
+                    } else {
+                        printf("PRE_ENUM pid=%d rt_get_error=0x%08lx\n", pid, static_cast<unsigned long>(hr));
+                    }
+                    if (id) SafeArrayDestroy(id);
+                }
+                element->Release();
+            }
+            fflush(stdout);
+            for (int i = 0; wantInvoke && !invoked && i < n; ++i) {
+                IUIAutomationElement* element = nullptr;
+                if (FAILED(arr->GetElement(i, &element)) || !element) continue;
+                int pid = 0;
+                if (SUCCEEDED(element->get_CurrentProcessId(&pid)) && static_cast<DWORD>(pid) == gTargetPid) {
+                    BSTR name = nullptr;
+                    if (SUCCEEDED(element->get_CurrentName(&name)) && name &&
+                        wcscmp(name, L"\u6267\u884c\u67e5\u8be2") == 0) {
+                        IUIAutomationInvokePattern* pattern = nullptr;
+                        if (SUCCEEDED(element->GetCurrentPattern(UIA_InvokePatternId, reinterpret_cast<IUnknown**>(&pattern))) && pattern) {
+                            HRESULT hr = pattern->Invoke();
+                            invoked = SUCCEEDED(hr);
+                            printf("INVOKE hr=0x%08lx\n", static_cast<unsigned long>(hr));
+                            pattern->Release();
+                        }
+                    }
+                    SysFreeString(name);
+                }
+                element->Release();
+            }
+            arr->Release();
+        }
+        if(cond) cond->Release();
+    }
     if(ready && fixture){
         wchar_t eventName[64]; swprintf_s(eventName,L"OpsToolDay22_Go_%lu",gTargetPid);
         HANDLE go=OpenEventW(EVENT_MODIFY_STATE,FALSE,eventName);
         ready=go && SetEvent(go);
         if(go) CloseHandle(go);
         printf(ready?"GO signaled\n":"FAIL GO handshake\n"); fflush(stdout);
-    }
-    bool invoked=false;
-    if(ready && wantInvoke){
-        IUIAutomationCondition* cond=nullptr; gAuto->CreateTrueCondition(&cond);
-        IUIAutomationElementArray* arr=nullptr;
-        if(cond && SUCCEEDED(root->FindAll(TreeScope_Descendants,cond,&arr)) && arr){
-            int n=0; arr->get_Length(&n);
-            for(int i=0;i<n;i++){ IUIAutomationElement* e=nullptr; if(SUCCEEDED(arr->GetElement(i,&e))&&e){ BSTR nm=nullptr; if(SUCCEEDED(e->get_CurrentName(&nm))&&nm){ int pid=0; if(!invoked && SUCCEEDED(e->get_CurrentProcessId(&pid)) && static_cast<DWORD>(pid)==gTargetPid && wcscmp(nm,L"\u6267\u884c\u67e5\u8be2")==0){ IUIAutomationInvokePattern* ip=nullptr; if(SUCCEEDED(e->GetCurrentPattern(UIA_InvokePatternId,(IUnknown**)&ip))&&ip){ HRESULT hr=ip->Invoke(); invoked=SUCCEEDED(hr); printf("INVOKE hr=0x%08lx\n",(unsigned long)hr); ip->Release(); } } SysFreeString(nm);} e->Release(); } }
-            arr->Release();
-        }
-        if(cond) cond->Release();
     }
     ready=ready && (!wantInvoke || invoked);
     ULONGLONG t1=GetTickCount64();

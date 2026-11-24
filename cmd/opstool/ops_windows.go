@@ -88,7 +88,6 @@ func (d *nativeWindow) runCurrent() {
 		d.invalidate()
 		return
 	}
-	d.clearFindSelection()
 	if d.connPicker.open {
 		d.connPickerClose()
 	}
@@ -98,6 +97,10 @@ func (d *nativeWindow) runCurrent() {
 		s.text = pane.GetText()
 		sqlText = s.text
 		start, end = pane.Selection()
+		// A find match provides a cursor position without consuming the temporary highlight.
+		if d.findHighlightPane() == pane {
+			start = end
+		}
 	}
 	if start >= 0 && start < end && end <= len(sqlText) && len(sqltext.SplitAll(sqlText[start:end])) != 1 {
 		d.setToast("请选择一条 SQL 语句后再运行")

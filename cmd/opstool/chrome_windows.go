@@ -250,7 +250,8 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		for i := 0; i < d.hits.focusCount(); i++ {
 			r, _ := d.hits.focusRect(i)
 			if r.action == target || target.kind == "object" &&
-				r.action.kind == "catalog-item" && r.action.a == target.a && r.action.b == target.b {
+				r.action.kind == "catalog-item" && r.action.catalog.isRelation() &&
+				r.action.a == target.a && r.action.b == target.b {
 				fallback = i
 				break
 			}

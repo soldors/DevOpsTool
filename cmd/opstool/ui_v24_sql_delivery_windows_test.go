@@ -105,12 +105,18 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	}
 
 	d.activateSession(1)
+	secondPane := d.panes[second.id]
+	secondPane.SetSelection(6, 0)
 	d.sqlFindOpen()
 	d.sqlFindAppend("第二会话")
 	if !d.shortcut(editor.RunQuery) {
 		t.Fatal("Ctrl+Enter's editor action was not handled")
 	}
 	checkRun(second, secondSQL, firstID)
+	d.sqlFindClose()
+	if anchor, caret := secondPane.SelectionEndpoints(); anchor != 6 || caret != 0 {
+		t.Fatalf("find view after execution lost the original anchor/caret: %d/%d", anchor, caret)
+	}
 	if first.result == nil || first.result.runID != firstID {
 		t.Fatal("running the second session overwrote the first result")
 	}

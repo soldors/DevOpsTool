@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/twgh/xcgui/wapi"
@@ -11,6 +12,22 @@ import (
 )
 
 const catalogPageSize = 6
+
+type catalogRowScope struct {
+	sessionID        int
+	kind             browse.BrowseKind
+	database, schema string
+}
+
+func (scope catalogRowScope) isRelation() bool { return scope.kind == browse.KindRelations }
+
+func (s *session) catalogRowScope() catalogRowScope {
+	req := s.catalog.req
+	if req.Kind == "" {
+		req.Kind = browse.KindDatabases
+	}
+	return catalogRowScope{s.id, req.Kind, req.Database, req.Schema}
+}
 
 type liveCatalogState struct {
 	req           browse.BrowseRequest
@@ -158,11 +175,13 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 	}
 	switch a.kind {
 	case "catalog-item":
-		names := catalogNames(s.catalog.result)
-		if s.catalog.id != "" || a.n < 0 || a.n >= len(names) {
+		if s.catalog.id != "" || s.catalog.result == nil || s.catalog.result.Kind != req.Kind ||
+			a.a != s.browse || a.catalog != s.catalogRowScope() ||
+			!sqlObjObjectMatches(a.b, d.app.sidebarFilter) ||
+			!slices.Contains(catalogNames(s.catalog.result), a.b) {
 			return
 		}
-		name := names[a.n]
+		name := a.b
 		switch req.Kind {
 		case browse.KindDatabases:
 			s.catalog.parents = append(s.catalog.parents, req)
@@ -205,8 +224,9 @@ func (d *nativeWindow) paintLiveCatalog(dc uintptr, r wapi.RECT, y int32, s *ses
 			p.textLeft(dc, br, p.table, c.Muted, label)
 			if event != "" {
 				hit := act(event, "", arg)
-				if event == "catalog-item" && s.catalog.req.Kind == browse.KindRelations {
+				if event == "catalog-item" {
 					hit.a, hit.b = s.browse, label
+					hit.catalog = s.catalogRowScope()
 				}
 				d.hits.addFocus(br, hit, label)
 			}

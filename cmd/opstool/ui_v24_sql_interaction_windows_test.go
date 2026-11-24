@@ -134,6 +134,9 @@ func TestD24ObjectInspectorReturnsFocusToPaintedTree(t *testing.T) {
 				t.Fatal("inspector close was not handled")
 			}
 			d.paintFrame(0, frame, false)
+			if tt.live {
+				tt.want.catalog = s.catalogRowScope()
+			}
 			if focus, ok := d.hits.focusRect(d.focusIndex); !ok || focus.action != tt.want {
 				t.Fatalf("painted focus = %+v, want %+v", focus.action, tt.want)
 			}

@@ -195,17 +195,6 @@ func (d *nativeWindow) sqlFindApply() {
 	}
 }
 
-// A search highlight must never be mistaken for explicitly selected SQL.
-func (d *nativeWindow) clearFindSelection() {
-	pane := d.findHighlightPane()
-	d.find.hasSelection = false
-	if pane == nil {
-		return
-	}
-	end := d.find.selection[1]
-	pane.SetSelection(end, end)
-}
-
 func (d *nativeWindow) findHighlightPane() *editor.Pane {
 	if !d.find.hasSelection {
 		return nil
