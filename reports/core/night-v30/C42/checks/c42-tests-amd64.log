@@ -1,0 +1,6 @@
+=== RUN   TestNight30C42WideCSVAndCancel
+    night30_csv_stress_test.go:99: wide rows=10000 cols=20 bytes=1887874 elapsed=28.3809ms
+    night30_csv_stress_test.go:129: cancel_terminal=canceled cancel_elapsed=0s
+--- PASS: TestNight30C42WideCSVAndCancel (0.08s)
+PASS
+ok  	opstool/internal/core/export	0.100s
