@@ -19,3 +19,5 @@ Evidence: LOOPBACK|checks/G3-fixture.log
 ## 命令与退出码
 
 `pwsh -NoProfile -File G3-driver-script.ps1 ...` → exit 0。
+
+（证据更名/补齐；检查点前移。）
