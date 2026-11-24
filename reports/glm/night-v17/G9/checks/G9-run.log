@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV17G9TraceThresholdDefaults' -v -timeout 120s
+=== RUN   TestNV17G9TraceThresholdDefaults
+    ui_v17_modules_followup_windows_test.go:909: G9 边界记录 7 条，阈值/搜索/缺省值/两态全部取证
+--- PASS: TestNV17G9TraceThresholdDefaults (0.04s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

@@ -21,6 +21,7 @@ import (
 	"opstool/internal/adapters/fxtest"
 	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
+	"opstool/internal/core/audit"
 	"opstool/internal/core/apicfg"
 	"opstool/internal/core/assets"
 	"opstool/internal/core/sshcfg"
@@ -813,32 +814,99 @@ func TestNV17G8AssetFilterDetailFocus(t *testing.T) {
 
 // ---- G9 · 追踪耗时阈值和缺省值 ----
 
-// TestNV17G9TraceThresholdDefaults：耗时阈值边界/缺省值/零值区分。
+// TestNV17G9TraceThresholdDefaults：真实本地审计种子 → 阈值边界/搜索/缺省值/两种前台状态。
 func TestNV17G9TraceThresholdDefaults(t *testing.T) {
-	d := v7TA()
-	d.app.history = []historyEntry{
-		{title: "快.sql", module: "SQL", status: statusDone, elapsed: 30 * time.Millisecond},
-		{title: "中.sql", module: "SQL", status: statusDone, elapsed: 300 * time.Millisecond},
-		{title: "慢.sql", module: "SQL", status: statusDone, elapsed: 1200 * time.Millisecond},
-		{title: "零耗时", module: "SQL", status: statusDone, elapsed: 0, rows: 0},
+	dir := t.TempDir()
+	hist, err := audit.Open(filepath.Join(dir, "history.jsonl"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	// 阈值边界。
+	mk := func(id, target string, module audit.Module, dur time.Duration) audit.Record {
+		return audit.Record{ID: id, Module: module, Action: "run-query", Target: target,
+			State: "succeeded", Duration: dur, FinishedAt: time.Now()}
+	}
+	seed := []audit.Record{
+		mk("t-99", "ops@127.0.0.1:5432/boundary-99", audit.ModuleSQL, 99*time.Millisecond),
+		mk("t-100", "ops@127.0.0.1:5432/boundary-100", audit.ModuleSQL, 100*time.Millisecond),
+		mk("t-101", "ops@127.0.0.1:5432/boundary-101", audit.ModuleSQL, 101*time.Millisecond),
+		mk("t-500", "ops@127.0.0.1:5432/boundary-500", audit.ModuleSQL, 500*time.Millisecond),
+		mk("t-501", "ops@127.0.0.1:5432/boundary-501", audit.ModuleSQL, 501*time.Millisecond),
+		mk("t-zero", "ops@127.0.0.1:5432/boundary-zero", audit.ModuleSQL, 0),
+		mk("t-api", "http://127.0.0.1/boundary-api", audit.ModuleAPI, 900*time.Millisecond),
+	}
+	for _, rec := range seed {
+		if err := hist.Append(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hist.Close()
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	if err := d.initLive(dir); err != nil {
+		t.Fatal(err)
+	}
+	wb := d.live
+	t.Cleanup(func() { wb.close() })
+	if len(d.app.history) != 7 {
+		t.Fatalf("本地审计载入 %d ≠ 7", len(d.app.history))
+	}
+	// 阈值边界：>= 阈值可见（含恰好等于），SQL 模块限定。
 	d.app.trace.threshold = 100
-	if rows := d.traceRows(); len(rows) != 2 {
-		t.Fatalf("阈值 100 应 2 行，实 %d", len(rows))
+	if rows := d.traceRows(); len(rows) != 4 {
+		t.Fatalf("阈值 100 应 4 行（100/101/500/501），实 %d", len(rows))
 	}
-	d.app.trace.threshold = 500
-	if rows := d.traceRows(); len(rows) != 1 {
-		t.Fatalf("阈值 500 应 1 行，实 %d", len(rows))
+	d.app.trace.threshold = 501
+	if rows := d.traceRows(); len(rows) != 1 || rows[0].elapsed != 501*time.Millisecond {
+		t.Fatalf("阈值 501 边界 %+v", rows)
 	}
 	d.app.trace.threshold = 0
-	// 零耗时 vs 缺省值。
-	if d.app.history[3].elapsed != 0 {
-		t.Fatal("零耗时应保持")
+	rows0 := d.traceRows()
+	if len(rows0) != 6 {
+		t.Fatalf("阈值 0 应 6 行 SQL，实 %d", len(rows0))
 	}
-	if d.app.history[3].rows != 0 {
-		t.Fatal("零行数应保持")
+	// 排序：initLive 最新在前（零耗时记录最后落盘 → 追踪首行）。
+	if !strings.HasSuffix(rows0[0].target, "boundary-zero") || rows0[0].elapsed != 0 || rows0[0].rows != 0 {
+		t.Fatalf("排序/缺省值 %+v", rows0[0])
 	}
+	// 计时单位：原值毫秒保持。
+	if rows0[1].elapsed != 501*time.Millisecond {
+		t.Fatalf("501ms 原值 %v", rows0[1].elapsed)
+	}
+	// 搜索匹配条数。
+	d.app.trace.search = "boundary-501"
+	if rows := d.traceRows(); len(rows) != 1 {
+		t.Fatalf("搜索匹配 %d", len(rows))
+	}
+	d.app.trace.search = "boundary-99"
+	d.app.trace.threshold = 100
+	if rows := d.traceRows(); len(rows) != 0 {
+		t.Fatalf("阈值+搜索叠加 %d", len(rows))
+	}
+	d.app.trace.search = ""
+	d.app.trace.threshold = 0
+	// 两种前台状态 1：明/暗主题 headless 绘制。
+	area := v5WorkArea(1000, 720)
+	d.hits.reset()
+	d.paintTrace(0, area)
+	d.app.theme = newTheme(true)
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.hits.reset()
+	d.paintTrace(0, area)
+	d.app.theme = newTheme(false)
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	// 两种前台状态 2：详情开/关。
+	target := d.traceRows()[0]
+	d.traceRowOpen(target)
+	if !d.app.trace.detailOpen {
+		t.Fatal("详情未打开")
+	}
+	d.hits.reset()
+	d.paintTrace(0, area)
+	d.traceDetailClose(true)
+	if d.app.trace.detailOpen {
+		t.Fatal("详情未关闭")
+	}
+	t.Logf("G9 边界记录 7 条，阈值/搜索/缺省值/两态全部取证")
 }
 
 // ---- G10 · API 环境旧数据的秘密迁移与回滚 ----
