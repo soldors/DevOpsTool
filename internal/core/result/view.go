@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"math/big"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -332,6 +333,11 @@ func parseNumeric(text string) (*big.Rat, bool) {
 }
 
 func compareNumericText(a, b string) (int, bool) {
+	if av, ok := parseDecimal(a); ok {
+		if bv, ok := parseDecimal(b); ok {
+			return av.compare(bv), true
+		}
+	}
 	av, aok := parseNumeric(a)
 	if !aok {
 		return 0, false
@@ -341,6 +347,135 @@ func compareNumericText(a, b string) (int, bool) {
 		return 0, false
 	}
 	return av.Cmp(bv), true
+}
+
+type decimalValue struct {
+	negative bool
+	zero     bool
+	whole    string
+	frac     string
+	order    int64
+}
+
+func parseDecimal(text string) (decimalValue, bool) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return decimalValue{}, false
+	}
+	negative := false
+	if text[0] == '+' || text[0] == '-' {
+		negative = text[0] == '-'
+		text = text[1:]
+		if text == "" {
+			return decimalValue{}, false
+		}
+	}
+	mantissa := text
+	var exponent int64
+	if index := strings.IndexAny(text, "eE"); index >= 0 {
+		mantissa = text[:index]
+		parsed, err := strconv.ParseInt(text[index+1:], 10, 64)
+		if err != nil {
+			return decimalValue{}, false
+		}
+		exponent = parsed
+	}
+	whole, frac := mantissa, ""
+	if index := strings.IndexByte(mantissa, '.'); index >= 0 {
+		whole, frac = mantissa[:index], mantissa[index+1:]
+	}
+	if whole == "" && frac == "" {
+		return decimalValue{}, false
+	}
+	for i := 0; i < len(mantissa); i++ {
+		if c := mantissa[i]; c != '.' && (c < '0' || c > '9') {
+			return decimalValue{}, false
+		}
+	}
+
+	originalFracLen := len(frac)
+	whole = strings.TrimLeft(whole, "0")
+	if whole == "" {
+		frac = strings.TrimLeft(frac, "0")
+	}
+	if whole == "" && frac == "" {
+		return decimalValue{zero: true}, true
+	}
+
+	trimmedFrac := strings.TrimRight(frac, "0")
+	removed := len(frac) - len(trimmedFrac)
+	frac = trimmedFrac
+	if whole != "" && frac == "" {
+		trimmedWhole := strings.TrimRight(whole, "0")
+		removed += len(whole) - len(trimmedWhole)
+		whole = trimmedWhole
+	}
+	scale := exponent - int64(originalFracLen) + int64(removed)
+	order := int64(len(whole)+len(frac)) + scale
+	return decimalValue{
+		negative: negative,
+		whole:    whole,
+		frac:     frac,
+		order:    order,
+	}, true
+}
+
+func (a decimalValue) compare(b decimalValue) int {
+	if a.zero || b.zero {
+		switch {
+		case a.zero && b.zero:
+			return 0
+		case a.zero:
+			if b.negative {
+				return 1
+			}
+			return -1
+		default:
+			if a.negative {
+				return -1
+			}
+			return 1
+		}
+	}
+	if a.negative != b.negative {
+		if a.negative {
+			return -1
+		}
+		return 1
+	}
+	cmp := 0
+	if a.order < b.order {
+		cmp = -1
+	} else if a.order > b.order {
+		cmp = 1
+	} else {
+		length := max(len(a.whole)+len(a.frac), len(b.whole)+len(b.frac))
+		for i := 0; i < length; i++ {
+			left, right := a.digit(i), b.digit(i)
+			if left < right {
+				cmp = -1
+				break
+			}
+			if left > right {
+				cmp = 1
+				break
+			}
+		}
+	}
+	if a.negative {
+		return -cmp
+	}
+	return cmp
+}
+
+func (a decimalValue) digit(index int) byte {
+	if index >= len(a.whole)+len(a.frac) {
+		return '0'
+	}
+	if index < len(a.whole) {
+		return a.whole[index]
+	}
+	return a.frac[index-len(a.whole)]
 }
 
 var timeFormats = []string{

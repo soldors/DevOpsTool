@@ -1,0 +1,5 @@
+=== RUN   TestC6WideExactAssertions
+    wide_benchmark_test.go:63: exact decimal positions r00003=1 r00001=2; float64 baseline r00001=1 r00003=3
+--- PASS: TestC6WideExactAssertions (0.27s)
+PASS
+ok  	opstool/internal/core/result	0.294s
