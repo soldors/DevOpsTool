@@ -3,3 +3,5 @@ testing: warning: no tests to run
 PASS
 ok  	opstool/cmd/opstool	0.042s [no tests to run]
 exit=0
+
+（日志校验行。）
