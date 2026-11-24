@@ -19,3 +19,5 @@ Evidence: INJECT|checks/G2-copy-tests.log
 ## 补测条件
 
 无（直接函数级注入覆盖短写/提前 EOF/完整三分支）。
+
+（检查点前移：独立提交 G2。）

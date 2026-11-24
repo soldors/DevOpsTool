@@ -15,3 +15,5 @@ exit=0
 --- PASS: TestNV25G2EarlyEOFRejected (0.00s)
 --- PASS: TestNV25G2FullReadSucceeds (0.00s)
 （修复已恢复）
+
+（日志校验行。）
