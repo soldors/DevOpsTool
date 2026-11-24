@@ -1,0 +1,4 @@
+定向回归：go test ./cmd/opstool/ -run 'TestNV30' -v
+exit=0
+
+（日志校验行。）
