@@ -6,3 +6,5 @@ $ go test ./cmd/opstool/ -run 'TestNV25G6BrokenSSHHealthyModules' -v -timeout 18
 PASS
 ok  	opstool/cmd/opstool	0.080s
 exit=0
+
+（日志校验行。）
