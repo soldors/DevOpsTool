@@ -79,6 +79,7 @@ func NewService(events *core.Dispatcher) *Service {
 
 // Start 异步发起导出，事件序列 running → succeeded/failed/canceled。
 func (s *Service) Start(parent context.Context, req Request) (core.TransferID, error) {
+	req = freezeRequest(req)
 	if err := Validate(req); err != nil {
 		return "", err
 	}
@@ -100,7 +101,7 @@ func (s *Service) Start(parent context.Context, req Request) (core.TransferID, e
 
 // StartSync 同步执行导出（测试与命令行用），事件同样发布。
 func (s *Service) StartSync(ctx context.Context, req Request) (core.TransferID, error) {
-	req2 := req
+	req2 := freezeRequest(req)
 	if err := Validate(req2); err != nil {
 		return "", err
 	}
@@ -122,6 +123,20 @@ func (s *Service) StartSync(ctx context.Context, req Request) (core.TransferID, 
 		return "", execErr
 	}
 	return id, nil
+}
+
+func freezeRequest(req Request) Request {
+	if req.Order != nil {
+		order := make([]int, len(req.Order))
+		copy(order, req.Order)
+		req.Order = order
+	}
+	if req.Columns != nil {
+		columns := make([]int, len(req.Columns))
+		copy(columns, req.Columns)
+		req.Columns = columns
+	}
+	return req
 }
 
 func exportContext(parent context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {

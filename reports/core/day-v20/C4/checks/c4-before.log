@@ -1,0 +1,28 @@
+=== RUN   TestC4StartFreezesOrderAndColumns
+    freeze_test.go:73: frozen order/columns changed:
+         got=[["c1" "c0"] ["b1" "a1"] ["b0" "a0"]]
+        want=[["c2" "c0"] ["c2" "c0"] ["a2" "a0"]]
+--- FAIL: TestC4StartFreezesOrderAndColumns (0.00s)
+=== RUN   TestC4ViewIndicesDriveRealCSV
+--- PASS: TestC4ViewIndicesDriveRealCSV (0.00s)
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/nil_means_all
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_order_writes_header_only
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_columns_writes_zero-field_records
+=== RUN   TestC4NilEmptyDuplicateAndColumnOrder/duplicates_and_specified_column_order
+--- PASS: TestC4NilEmptyDuplicateAndColumnOrder (0.01s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/nil_means_all (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_order_writes_header_only (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/explicit_empty_columns_writes_zero-field_records (0.00s)
+    --- PASS: TestC4NilEmptyDuplicateAndColumnOrder/duplicates_and_specified_column_order (0.00s)
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/sync_invalid_row
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/async_invalid_row
+=== RUN   TestC4InvalidIndicesKeepTargetAndCleanTemp/invalid_column_rejected_before_start
+--- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/sync_invalid_row (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/async_invalid_row (0.00s)
+    --- PASS: TestC4InvalidIndicesKeepTargetAndCleanTemp/invalid_column_rejected_before_start (0.00s)
+FAIL
+FAIL	opstool/internal/core/export	0.027s
+FAIL
