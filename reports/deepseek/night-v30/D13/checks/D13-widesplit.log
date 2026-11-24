@@ -1,0 +1,4 @@
+=== RUN   TestN30WidePageAndSplitter
+--- PASS: TestN30WidePageAndSplitter (0.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
