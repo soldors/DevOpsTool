@@ -1,0 +1,18 @@
+[10:58:57.831] fixture up echo=http://127.0.0.1:4385
+[10:58:57.858] app pid=75192
+[10:58:59.323] shot 01-api-start
+[10:59:01.658] shot 02-url-typed
+[10:59:01.660] url typed: http://127.0.0.1:4385/day18-g2-r1
+[10:59:04.264] shot 03-sent
+[10:59:04.286] send clicked
+[10:59:05.488] shot 04-saved-r1
+[10:59:05.490] r1 saved
+[10:59:11.084] shot 05-sent-r2
+[10:59:12.297] shot 06-saved-r2
+[10:59:12.299] r2 saved
+[10:59:12.306] api.json sha256=4ed570f493b72338c4223e9023993d35a9830a1a757065a0518215859e44ff4f
+[10:59:13.151] app relaunched pid=65004
+[10:59:14.987] shot 07-reopened
+[10:59:14.990] reopened
+[10:59:16.587] fixture exited=True code=1
+[10:59:16.594] DRIVER COMPLETE

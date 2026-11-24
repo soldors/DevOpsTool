@@ -1,0 +1,7 @@
+=== RUN   TestDayV18G2Serve
+    ui_v18_modules_followup_windows_test.go:292: G2 夹具就绪 echo=http://127.0.0.1:4385 dataDir=C:\Users\admin\AppData\Local\Temp\TestDayV18G2Serve3260844778\001
+    testing.go:1464: TempDir RemoveAll cleanup: unlinkat C:\Users\admin\AppData\Local\Temp\TestDayV18G2Serve3260844778\001\history.jsonl: The process cannot access the file because it is being used by another process.
+--- FAIL: TestDayV18G2Serve (18.67s)
+FAIL
+FAIL	opstool/cmd/opstool	18.695s
+FAIL

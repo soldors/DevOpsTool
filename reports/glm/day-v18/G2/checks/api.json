@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "collections": [
+    {
+      "id": "coll-demo",
+      "name": "演示集合",
+      "createdAt": "2026-11-24T02:58:58Z",
+      "updatedAt": "2026-11-24T02:58:58Z"
+    }
+  ],
+  "environments": [
+    {
+      "id": "env-local",
+      "name": "本机回环",
+      "variables": [
+        {
+          "key": "base_url",
+          "value": "http://127.0.0.1:8080"
+        }
+      ],
+      "createdAt": "2026-11-24T02:58:58Z",
+      "updatedAt": "2026-11-24T02:58:58Z"
+    }
+  ],
+  "requests": [
+    {
+      "id": "req-demo",
+      "collectionId": "coll-demo",
+      "name": "回环健康检查",
+      "method": "GET",
+      "url": "{{base_url}}/health",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "body": "",
+      "timeoutSec": 0,
+      "authStyle": "none",
+      "createdAt": "2026-11-24T02:58:58Z",
+      "updatedAt": "2026-11-24T02:58:58Z"
+    }
+  ]
+}

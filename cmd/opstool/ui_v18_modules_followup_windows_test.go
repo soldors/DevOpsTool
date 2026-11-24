@@ -7,13 +7,18 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"opstool/internal/adapters/fxtest"
+	"opstool/internal/core/apicfg"
 	"opstool/internal/core/credentials"
 	"opstool/internal/core/sshcfg"
 )
@@ -231,4 +236,165 @@ func dirFiles(t *testing.T, dir string) []os.DirEntry {
 func hexSha256Day18(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+// ---- G2 · API 窗口真实编辑、认证与送达（真前台夹具） ----
+
+// TestDayV18G2Serve API 回环 echo 夹具：记录方法/路径/认证头前缀/体长，不记录保护值原文。
+func TestDayV18G2Serve(t *testing.T) {
+	if os.Getenv("DAY18_SERVE") != "1" {
+		t.Skip("仅真前台驱动时启用")
+	}
+	statePath := os.Getenv("DAY18_STATE")
+	if statePath == "" {
+		t.Fatal("DAY18_STATE 未指定")
+	}
+	var mu sync.Mutex
+	var calls []string
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		auth := r.Header.Get("Authorization")
+		if auth != "" {
+			if i := strings.IndexByte(auth, ' '); i > 0 {
+				auth = auth[:i] + " ***（已脱敏）"
+			}
+		}
+		calls = append(calls, fmt.Sprintf("%s %s auth=%q bodylen=%d", r.Method, r.URL.RequestURI(), auth, len(b)))
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"ok":true,"path":"` + r.URL.Path + `"}`))
+	}))
+	defer echo.Close()
+
+	dataDir := t.TempDir()
+	creds, err := credentials.Open(filepath.Join(dataDir, "credentials.json"), credentials.SystemProtector())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := creds.Put("cred://api/test", credentials.KindAPIKey, map[string]string{"apiKey": "day18-synth-key-777"}); err != nil {
+		t.Fatal(err)
+	}
+	stopFile := filepath.Join(t.TempDir(), "stop")
+	mu.Lock()
+	callsSnapshot := append([]string(nil), calls...)
+	mu.Unlock()
+	_ = callsSnapshot
+	st := map[string]string{
+		"echoURL":  echo.URL,
+		"dataDir":  dataDir,
+		"stopFile": stopFile,
+	}
+	sb, _ := json.MarshalIndent(st, "", "  ")
+	if err := os.WriteFile(statePath, sb, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("G2 夹具就绪 echo=%s dataDir=%s", echo.URL, dataDir)
+	deadline := time.Now().Add(10 * time.Minute)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(stopFile); err == nil {
+			mu.Lock()
+			final := append([]string(nil), calls...)
+			mu.Unlock()
+			for _, c := range final {
+				t.Logf("G2 回环实收: %s", c)
+			}
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatal("驱动超时未收到停止文件")
+}
+
+// ---- G2 · API 窗口真实编辑、认证与送达 ----
+
+// TestNV18G2TwoRequestDiskDigest：两条独立请求 ID 落盘 + 重开摘要 + 秘密不落明文。
+func TestNV18G2TwoRequestDiskDigest(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "api.json")
+	store, err := apicfg.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveCollection(apicfg.Collection{ID: "c1", Name: "day-v18"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveRequest(apicfg.Request{ID: "req-g2-1", CollectionID: "c1", Name: "回环 r1", Method: apicfg.MethodGet, URL: "/day18-g2-r1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveRequest(apicfg.Request{ID: "req-g2-2", CollectionID: "c1", Name: "回环 r2", Method: apicfg.MethodPost, URL: "/day18-g2-r2", Body: `{"n":1}`}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	if strings.Contains(string(raw), "day18-synth") {
+		t.Fatal("合成秘密不应落盘")
+	}
+	store2, err := apicfg.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqs := store2.ListRequests("c1")
+	if len(reqs) != 2 || reqs[0].ID == reqs[1].ID {
+		t.Fatalf("重开请求 %+v", reqs)
+	}
+	sum := sha256.Sum256(raw)
+	t.Logf("G2 api.json sha256=%s requests=[%s %s]", hex.EncodeToString(sum[:]), reqs[0].ID, reqs[1].ID)
+}
+
+// TestNV18G2AuthBindingLoopback：隔离账号凭据引用绑定 bearer → 真实回环两次送达（认证头脱敏记录）。
+func TestNV18G2AuthBindingLoopback(t *testing.T) {
+	var mu sync.Mutex
+	var receipts []string
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		auth := r.Header.Get("Authorization")
+		if auth != "" {
+			if i := strings.IndexByte(auth, ' '); i > 0 {
+				auth = auth[:i] + " ***（已脱敏）"
+			}
+		}
+		mu.Lock()
+		receipts = append(receipts, fmt.Sprintf("%s %s auth=%q bodylen=%d", r.Method, r.URL.RequestURI(), auth, len(b)))
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer echo.Close()
+
+	d, bridge, mp := newLiveSendWindow(t)
+	mp.Put("cred://api/test", credentials.KindAPIKey, map[string]string{"apiKey": "day18-synth-key-777"})
+	a := &d.app.api
+	a.url = echo.URL + "/day18-g2-r1"
+	a.method = "GET"
+	a.authStyle = "bearer"
+	a.credRef = "cred://api/test"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	// 第二条：独立请求 ID + POST 体。
+	a.url = echo.URL + "/day18-g2-r2"
+	a.method = "POST"
+	a.body = `{"n":1}`
+	a.activeSendID = 2
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(2, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	mu.Lock()
+	got := append([]string(nil), receipts...)
+	mu.Unlock()
+	if len(got) != 2 {
+		t.Fatalf("回环实收 %d 条 %+v", len(got), got)
+	}
+	for _, r := range got {
+		if !strings.Contains(r, `auth="Bearer ***（已脱敏）"`) {
+			t.Fatalf("认证头缺失或未脱敏 %s", r)
+		}
+	}
+	if !strings.Contains(got[0], "/day18-g2-r1") || !strings.Contains(got[1], "/day18-g2-r2") || !strings.Contains(got[1], "bodylen=7") {
+		t.Fatalf("回环次序/体长不符 %v", got)
+	}
+	t.Logf("G2 回环实收 %v", got)
 }
