@@ -1,0 +1,3 @@
+cand=dist\opstool-day19-x64.exe arch=x86-64 sha256=EC7B22B33C176872906527F49024BA844B45D7FF67E3E0BF46AB0B45EA171A7E cleanDir=C:\Users\admin\AppData\Local\Temp\v19dd_ac3c0c firstLaunchExit=0 last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+cand=dist\win7\OpsTool-Win7-x86.exe arch=i386 sha256=D4A7387F7DF1FEED17344F6A705199F806BB74BC6AAA6495828F79A5E9E2F3FE cleanDir=C:\Users\admin\AppData\Local\Temp\v19dd_3a2729 firstLaunchExit=0 last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+failure-diag(truncated-exe) exit=launch-error stderr=[]
