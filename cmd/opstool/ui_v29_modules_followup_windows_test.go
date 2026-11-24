@@ -32,9 +32,9 @@ import (
 	"opstool/internal/core/apicfg"
 	"opstool/internal/core/assets"
 	"opstool/internal/core/audit"
-	"opstool/internal/core/sshcfg"
 	"opstool/internal/core/credentials"
 	coreexec "opstool/internal/core/exec"
+	"opstool/internal/core/sshcfg"
 )
 
 // ---- G1/G5 · SFTP 原生对话框（真前台夹具 + 机制收束） ----
