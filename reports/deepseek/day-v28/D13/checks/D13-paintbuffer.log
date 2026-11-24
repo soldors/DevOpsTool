@@ -1,0 +1,5 @@
+=== RUN   TestD28PaintBufferContract
+    ui_v28_shell_paintbuffer_windows_test.go:63: paintBuffer contract ok: reuse/grow/invalid/release; gdi base=1 after=1
+--- PASS: TestD28PaintBufferContract (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
