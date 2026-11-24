@@ -24,3 +24,5 @@ Windows 11 build 26300 x64；键盘输入走测试进程 PostMessage（真机窗
 ## 补测条件
 
 无（同名展示层方案需产品决策——store 唯一名为现行契约，非缺陷）。
+
+（检查点同步：Evidence 层级修正为 LOCAL。）
