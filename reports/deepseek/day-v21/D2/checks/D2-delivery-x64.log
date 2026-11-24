@@ -1,0 +1,6 @@
+SUBSCRIBE prop=ok struct=ok focus=ok
+TRIGGER runFound=True invoke=invoked
+RECEIVED property=0 structure=0 focus=0
+PROP_NAMES=
+STRUCT_TYPES=
+D2_DONE
