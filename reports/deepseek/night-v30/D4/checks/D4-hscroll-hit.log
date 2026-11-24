@@ -1,0 +1,8 @@
+=== RUN   TestN30HeaderBodyColumnAlign
+--- PASS: TestN30HeaderBodyColumnAlign (0.01s)
+=== RUN   TestN30ScrollClampNarrow
+--- PASS: TestN30ScrollClampNarrow (0.00s)
+=== RUN   TestN30ScrollPerSession
+--- PASS: TestN30ScrollPerSession (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
