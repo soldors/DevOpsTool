@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G10SameNameAcrossDirs' -v
+=== RUN   TestNV30G10SameNameAcrossDirs
+    ui_night30_modules_followup_windows_test.go:1277: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确
+--- PASS: TestNV30G10SameNameAcrossDirs (0.06s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
