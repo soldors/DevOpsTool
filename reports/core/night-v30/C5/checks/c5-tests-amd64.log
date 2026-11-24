@@ -1,0 +1,40 @@
+=== RUN   TestDay27C2CommitOrderAndOverwrite
+--- PASS: TestDay27C2CommitOrderAndOverwrite (0.01s)
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/flush
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/sync
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/close
+--- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry (0.02s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/flush (0.01s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/sync (0.01s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/close (0.01s)
+=== RUN   TestDay27C2CancelAroundSync
+=== RUN   TestDay27C2CancelAroundSync/before_sync
+=== RUN   TestDay27C2CancelAroundSync/after_sync
+--- PASS: TestDay27C2CancelAroundSync (0.01s)
+    --- PASS: TestDay27C2CancelAroundSync/before_sync (0.00s)
+    --- PASS: TestDay27C2CancelAroundSync/after_sync (0.00s)
+=== RUN   TestDay27C5AlreadyCanceledSyncAndAsync
+=== RUN   TestDay27C5AlreadyCanceledSyncAndAsync/async
+=== RUN   TestDay27C5AlreadyCanceledSyncAndAsync/sync
+--- PASS: TestDay27C5AlreadyCanceledSyncAndAsync (0.01s)
+    --- PASS: TestDay27C5AlreadyCanceledSyncAndAsync/async (0.00s)
+    --- PASS: TestDay27C5AlreadyCanceledSyncAndAsync/sync (0.00s)
+=== RUN   TestDay27C5DeadlineDuringWrite
+--- PASS: TestDay27C5DeadlineDuringWrite (0.05s)
+=== RUN   TestDay27C5AsyncCancelAroundSyncAndRetry
+=== RUN   TestDay27C5AsyncCancelAroundSyncAndRetry/after_flush
+=== RUN   TestDay27C5AsyncCancelAroundSyncAndRetry/after_sync
+--- PASS: TestDay27C5AsyncCancelAroundSyncAndRetry (0.01s)
+    --- PASS: TestDay27C5AsyncCancelAroundSyncAndRetry/after_flush (0.01s)
+    --- PASS: TestDay27C5AsyncCancelAroundSyncAndRetry/after_sync (0.01s)
+=== RUN   TestDay27C5CancelEnteringReplaceCommits
+=== RUN   TestDay27C5CancelEnteringReplaceCommits/async
+=== RUN   TestDay27C5CancelEnteringReplaceCommits/sync
+--- PASS: TestDay27C5CancelEnteringReplaceCommits (0.01s)
+    --- PASS: TestDay27C5CancelEnteringReplaceCommits/async (0.01s)
+    --- PASS: TestDay27C5CancelEnteringReplaceCommits/sync (0.00s)
+=== RUN   TestDay27C5CloseWaitsForActiveTask
+--- PASS: TestDay27C5CloseWaitsForActiveTask (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.141s
