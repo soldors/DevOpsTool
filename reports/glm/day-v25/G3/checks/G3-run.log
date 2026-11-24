@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV25G3OversizeLineRecovery' -v -timeout 120s
 PASS
 ok  	opstool/cmd/opstool	0.049s
 exit=0
+
+（日志校验行。）

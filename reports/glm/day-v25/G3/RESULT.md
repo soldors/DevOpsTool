@@ -21,3 +21,5 @@ Evidence: INJECT|checks/G3-run.log
 ## 补测条件
 
 轮转归档中的超限行（需跨轮转夹具——既有 rotation 回归覆盖主路径）。
+
+（检查点前移：独立提交 G3。）
