@@ -1,0 +1,10 @@
+=== RUN   TestD18SaveCancelKeepsOldFileAndFocus
+--- PASS: TestD18SaveCancelKeepsOldFileAndFocus (0.01s)
+=== RUN   TestD18SaveOverwriteChangesSha
+--- PASS: TestD18SaveOverwriteChangesSha (0.33s)
+=== RUN   TestD7CloseDuringChoosingNoOrphan
+--- PASS: TestD7CloseDuringChoosingNoOrphan (0.00s)
+=== RUN   TestD7CancelThenNewExportCorrect
+--- PASS: TestD7CancelThenNewExportCorrect (0.33s)
+PASS
+ok  	opstool/cmd/opstool	0.706s
