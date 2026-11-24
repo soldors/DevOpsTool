@@ -1,0 +1,4 @@
+=== RUN   TestN30ScintillaCJKBytes
+--- PASS: TestN30ScintillaCJKBytes (0.04s)
+PASS
+ok  	opstool/cmd/opstool	0.074s
