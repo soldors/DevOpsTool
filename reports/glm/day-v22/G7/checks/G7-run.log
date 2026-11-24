@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G7CompactKeyboardDispatch' -v -timeout 120s
+=== RUN   TestNV22G7CompactKeyboardDispatch
+    ui_v22_modules_followup_windows_test.go:2352: G7 sftp-download Enter 派发成功（97cc80c 修复复验）
+    ui_v22_modules_followup_windows_test.go:2374: G7 缺口复现：ssh-toggle 不在 Enter 白名单（interaction_windows.go 为共享入口——建议交 Codex）
+    ui_v22_modules_followup_windows_test.go:2383: G7 审计 Esc 回焦通过
+--- PASS: TestNV22G7CompactKeyboardDispatch (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

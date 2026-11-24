@@ -2309,3 +2309,76 @@ func TestNV22G4AuditSubprocessHalfLine(t *testing.T) {
 	sum := sha256.Sum256(mustRead(t, histPath))
 	t.Logf("G4 尾行修复后续写与二次读回一致；sha256=%s", hex.EncodeToString(sum[:]))
 }
+
+// ---- G7 · 非 SQL 紧凑页实际键盘触发 ----
+
+// TestNV22G7CompactKeyboardDispatch：紧凑窗 760px 焦点链 Enter 派发——sftp-download 修复复验 + ssh-toggle 缺口复现。
+func TestNV22G7CompactKeyboardDispatch(t *testing.T) {
+	d := makeAnchorWindow()
+	d.paintHover = &hoverState{}
+	d.hwnd = 1
+	area := v5WorkArea(760, 620)
+	// (a) SFTP 下载：焦点定位 sftp-download → Enter → 97cc80c 白名单派发 startDownload。
+	d.app.module = moduleSSH
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "127.0.0.1", port: "22", env: envTest}}
+	nightResetSSH(d)
+	d.newSSHSession("h1")
+	sess := d.app.ssh.sessions[0]
+	sess.status = sshConnected
+	sess.sftpOpen = true
+	sess.sftpPath = "."
+	sess.sftpEntries = []sftpEntry{{name: "g7.log", size: 10, isDir: false}}
+	target := filepath.Join(t.TempDir(), "g7.log")
+	gated := false
+	d.downloadDialogTarget = func(title, def string) string { gated = true; return target }
+	d.hits.reset()
+	d.paintSSH(0, area)
+	dlIdx := -1
+	for i := 0; i < d.hits.focusCount(); i++ {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "sftp-download" {
+			dlIdx = i
+			break
+		}
+	}
+	if dlIdx < 0 {
+		t.Fatal("焦点链缺 sftp-download")
+	}
+	d.focusIndex = dlIdx
+	d.keyboardFocus = true
+	d.onKeyDown(0x0D)
+	if !gated {
+		t.Fatal("Enter 未派发 sftp-download（97cc80c 修复回归）")
+	}
+	t.Log("G7 sftp-download Enter 派发成功（97cc80c 修复复验）")
+	// (b) ssh-toggle 缺口复现：Enter 白名单无 ssh-toggle → 不派发（共享入口交 Codex）。
+	d.rejectHostKey()
+	d.app.ssh.sessions[0].status = sshDisconnected
+	d.hits.reset()
+	d.paintSSH(0, area)
+	togIdx := -1
+	for i := 0; i < d.hits.focusCount(); i++ {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "ssh-toggle" {
+			togIdx = i
+			break
+		}
+	}
+	if togIdx < 0 {
+		t.Fatal("焦点链缺 ssh-toggle")
+	}
+	d.focusIndex = togIdx
+	d.keyboardFocus = true
+	d.onKeyDown(0x0D)
+	if d.app.ssh.prompt.open || d.app.ssh.sessions[0].status == sshConnected {
+		t.Fatal("ssh-toggle 竟被派发（白名单应缺失）")
+	}
+	t.Log("G7 缺口复现：ssh-toggle 不在 Enter 白名单（interaction_windows.go 为共享入口——建议交 Codex）")
+	// (c) 审计 Esc 回焦。
+	d.app.module = moduleAudit
+	d.app.audit.detailOpen = true
+	d.app.audit.detail = historyEntry{}
+	d.onKeyDown(0x1B)
+	if d.app.audit.detailOpen {
+		t.Fatal("Esc 未关闭审计详情")
+	}
+	t.Log("G7 审计 Esc 回焦通过")
+}
