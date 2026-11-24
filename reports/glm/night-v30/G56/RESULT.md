@@ -2,7 +2,7 @@
 
 Status: PASS
 
-Evidence: DISK|checks/G56-run.log
+Evidence: LOCAL|checks/G56-run.log
 
 ## 结论
 
@@ -13,3 +13,5 @@ Evidence: DISK|checks/G56-run.log
 定向回归：`TestNV25G2TwoRequestDiskDigest` → exit 0。
 
 （检查点前移。）
+
+（检查点同步。）
