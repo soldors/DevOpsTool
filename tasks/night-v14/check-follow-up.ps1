@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM', 'Core')][string]$Agent,
     [Parameter(Mandatory)][ValidatePattern('^[DGC](?:[1-9]|10)$')][string]$Task,
     [string]$WorktreesRoot,
-    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18', 'day-v19', 'day-v20', 'day-v21', 'day-v22', 'day-v23')][string]$Queue = 'night-v14'
+    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18', 'day-v19', 'day-v20', 'day-v21', 'day-v22', 'day-v23', 'day-v24')][string]$Queue = 'night-v14'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,7 +11,7 @@ if (!$WorktreesRoot) { $WorktreesRoot = Join-Path $project ".cache/$Queue" }
 if ($Agent -eq 'Core' -and $Queue -ne 'day-v20') {
     throw "Core does not have a lane in $Queue."
 }
-if ($Queue -eq 'day-v23' -and $Agent -ne 'DeepSeek') {
+if ($Queue -in 'day-v23', 'day-v24' -and $Agent -ne 'DeepSeek') {
     throw "$Agent does not have a lane in $Queue."
 }
 $lane = if ($Agent -eq 'DeepSeek') {

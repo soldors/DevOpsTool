@@ -1,0 +1,22 @@
+你负责 OpsTool 的 day-v24 DeepSeek 线。在 D:\Codes\DevOpsTool\.cache\day-v24\deepseek-ui 开工，分支 day-v24-deepseek，起点 day-v24-follow-up-base，产品基线 77047bd。先检查分支、HEAD、工作区，再读该工作树内的 AGENT.md、tasks/day-v24/README.md、deepseek.md、ownership.json 和 tasks/day-v23/deepseek-review.md。
+
+本轮 5 主 5 候补，连续执行。
+D1 OpsTool x64/x86 的 UIA ChildRemoved RuntimeID 真参数与正常事件链。
+D2 双实例均真实发事件，按 PID 隔离并验证一个实例关闭后另一个继续收事件。
+D3 修复普通查找结束后的原选区方向、光标和视口，保护用户后续修改。
+D4 真实 Scintilla 读回长草稿，验证 F5/Ctrl+Enter 送达 SQL 与会话归属。
+D5 SQL 原生另存为取消、拒绝覆盖、确认覆盖、Enter 再开和回焦。
+D6 微软拼音候选、提交、取消和会话隔离。
+D7 资源树筛选、分页、刷新与详情关闭后的键盘回焦。
+D8 Win7 SP1 x86 优先、Win10 随后的独立目标机首帧与焦点核对。
+D9 异 DPI、RDP 重连与 Narrator。
+D10 三个真实编辑器重排、换主题、关闭重开后的 HWND/GDI 资源回归。
+
+优先 D1、D3、D4。D1 先跑上一批修正后的 C++ 原生接收器和离屏参考夹具。D2 在 A 和 B 都有可归属事件后判定隔离。记录回调的 RuntimeID、被移除节点原 ID 和事件来源。D3/D4 优先走真实子窗和正常用户入口，发现缺陷提交修前失败与修后通过。遇到缺桌面或目标设备的步骤，留可复跑证据并推进其他任务。仅具备独占授权并确认本轮测试 PID/HWND/owner 时执行前台动作。只采本次测试窗和合成数据。
+按 ownership.json 工作。共享执行、CSV、Core 或 GLM 路径有问题，交复现和最小建议。沿用只读权限、默认 GDI 和 UIA 实验开关。参考 D:\Codes\DevTools\db_ops_studio_ui 的 R01/R05/R07，按任务记录实际采用点。
+
+每项独立提交 reports/deepseek/day-v24/<ID>/RESULT.md 和本项新证据。各项一行 Status: PASS、Status: PARTIAL 或 Status: BLOCKED，以及 Evidence: 层级|checks/实际文件 或 Evidence: 层级|shots/实际文件。附命令、退出码、系统和架构。注入、回环、真实目标和模拟缩放分别记录；仅有 S_OK 或未发事件的第二实例时保留对应缺项。每项提交后将下行 D1 换为实际任务 ID 运行。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v24 -Agent DeepSeek -Task D1
+
+完成可执行项后运行 go test ./...、go vet ./...、x64/x86 构建和本轮定向回归。独立提交 reports/deepseek/day-v24/FINAL.md，列 10 项状态、SHA、实际修复、证据、未达环境及共享联调点。最终把工作树、分支、起止 SHA 和报告绝对路径回给我。提交和产物留本地，联审由 Codex 负责。
