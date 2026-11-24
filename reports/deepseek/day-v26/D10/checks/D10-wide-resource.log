@@ -1,0 +1,5 @@
+=== RUN   TestD26WideMultiSessionResource
+    ui_v26_shell_widetable_resource_windows_test.go:88: wide multi-session: 5 rounds sort/filter/page/theme + 3 editors close/rebuild; gdi base=0 after=0 (delta=0)
+--- PASS: TestD26WideMultiSessionResource (0.05s)
+PASS
+ok  	opstool/cmd/opstool	0.093s
