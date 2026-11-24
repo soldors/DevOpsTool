@@ -1,0 +1,6 @@
+=== RUN   TestD28FontStackCJK
+--- PASS: TestD28FontStackCJK (0.01s)
+=== RUN   TestD28IconScaleBounds
+--- PASS: TestD28IconScaleBounds (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
