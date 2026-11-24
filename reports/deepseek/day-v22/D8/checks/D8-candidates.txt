@@ -1,0 +1,4 @@
+dist\win7\OpsTool-Win7-x86.exe arch=i386 sha256=FA2895455B6410096EA48749E464521E5265DAABEAECBB8C244829E2CC53B792 localSmokeExit=0 last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+dist\win10-x64.exe arch=x86-64 sha256=9CE1D53DA63CF8E4223C530E309F5AE28590AB80832403013D159ED38263B505 localSmokeExit=0 last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+buildGo=go version go1.26.1 windows/amd64
+hostOS=Win11 build26300
