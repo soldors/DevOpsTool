@@ -1,0 +1,8 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/196 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 196/196 completed, now fuzzing with 20 workers
+fuzz: elapsed: 3s, execs: 536728 (178887/sec), new interesting: 103 (total: 299)
+fuzz: elapsed: 6s, execs: 683768 (48902/sec), new interesting: 122 (total: 318)
+fuzz: elapsed: 9s, execs: 792903 (36462/sec), new interesting: 124 (total: 320)
+fuzz: elapsed: 11s, execs: 802073 (4484/sec), new interesting: 125 (total: 321)
+PASS
+ok  	opstool/internal/core/sqltext	11.107s

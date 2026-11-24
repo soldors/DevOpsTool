@@ -1,0 +1,4 @@
+=== RUN   TestNight30C28FixedScriptRanges
+--- PASS: TestNight30C28FixedScriptRanges (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.012s

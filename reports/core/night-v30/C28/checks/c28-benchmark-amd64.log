@@ -1,0 +1,9 @@
+goos: windows
+goarch: amd64
+pkg: opstool/internal/core/sqltext
+cpu: 12th Gen Intel(R) Core(TM) i7-12700H
+BenchmarkNight30C28Scan-20    	    6140	     38673 ns/op	   70208 B/op	      10 allocs/op
+BenchmarkNight30C28Scan-20    	    6033	     39720 ns/op	   70208 B/op	      10 allocs/op
+BenchmarkNight30C28Scan-20    	    6397	     42427 ns/op	   70209 B/op	      10 allocs/op
+PASS
+ok  	opstool/internal/core/sqltext	0.931s
