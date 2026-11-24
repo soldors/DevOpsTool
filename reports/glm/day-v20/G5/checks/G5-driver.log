@@ -1,0 +1,24 @@
+[14:37:15.708] fixture up ssh=127.0.0.1:7259
+[14:37:15.731] app pid=134644
+[14:37:20.662] ssh connected
+[14:37:29.334] shot 03b-drawer-listed
+[14:37:32.956] shot 02b-first-done
+[14:37:32.958] first download completed (audit succeeded)
+[14:37:33.404] G5-done: dialog open
+[14:37:34.009] G5-done: save clicked target=D:\Codes\DevOpsTool\.cache\day-v20\g5-evidence\g5-done.log
+[14:37:34.826] done file=True
+[14:37:35.036] shot 02b-first-done
+[14:37:35.160] stall set
+[14:37:39.587] shot 04-transfer-pending
+[14:37:39.589] pending visible; now cancel via drawer
+[14:37:39.590] pending transfer initiated
+[14:37:39.591] canceled transfer via drawer button
+[14:37:42.227] shot 05-canceled
+[14:37:42.231] WM_CLOSE posted
+[14:37:42.355] app exited=True exitcode=0
+[14:37:42.370] history lines=3
+[14:37:44.729] shot 06-reopened-audit
+[14:37:46.400] shot 07-audit-searched
+[14:37:46.401] audit reopened + searched sftp
+[14:37:46.736] fixture:     ui_v20_modules_followup_windows_test.go:474: G3 慢 echo 开始 0 完成 0（关窗取消后完成应为 0）；SSH 会话 0 SFTP 3 认证 5
+[14:37:46.738] DRIVER COMPLETE
