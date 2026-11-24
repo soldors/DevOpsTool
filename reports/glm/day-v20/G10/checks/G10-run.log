@@ -1,0 +1,9 @@
+$ go test ./cmd/opstool/ -run 'TestNV20G10BrokenSSHConfigIsolation' -v -timeout 120s
+=== RUN   TestNV20G10BrokenSSHConfigIsolation
+    ui_v20_modules_followup_windows_test.go:1477: G10 资产为空（种子口径）——可用性以命中区判定
+    ui_v20_modules_followup_windows_test.go:1517: 恢复后连接失败 status=1 同步探针 info={ssh-ed25519 SHA256:PtvgWC7to2OZT1ZLdy7AzJdeXKSEOhIuKl6+vONaOgk} state=confirmed err=<nil>
+--- FAIL: TestNV20G10BrokenSSHConfigIsolation (20.02s)
+FAIL
+FAIL	opstool/cmd/opstool	20.050s
+FAIL
+exit=1
