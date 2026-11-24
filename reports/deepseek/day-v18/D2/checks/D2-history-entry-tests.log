@@ -1,0 +1,10 @@
+=== RUN   TestD2HistoryDetailViaDispatch
+--- PASS: TestD2HistoryDetailViaDispatch (0.00s)
+=== RUN   TestD2HistoryPrependKeepsRecord
+--- PASS: TestD2HistoryPrependKeepsRecord (0.00s)
+=== RUN   TestD2HistoryHiddenOnSessionOrTab
+--- PASS: TestD2HistoryHiddenOnSessionOrTab (0.00s)
+=== RUN   TestD18SaveCancelKeepsOldFileAndFocus
+--- PASS: TestD18SaveCancelKeepsOldFileAndFocus (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.040s
