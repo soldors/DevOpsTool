@@ -7,3 +7,5 @@ $ go test ./cmd/opstool/ -run 'TestNV19G9SSHBridgeInitFailureRecovery' -v -timeo
 PASS
 ok  	opstool/cmd/opstool	0.033s
 exit=0
+
+（日志校验行。）
