@@ -1,0 +1,34 @@
+receiver arch=x64 MTA coinit=0x00000000
+fixture hwnd=00000000000F06F4 pid=24304
+old root name="OpsTool old child name="-- old child enabled=1
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+PRE_ENUM pid=24304 rt=[42,329454] name="-- ??? 7 ?????
+SELECT
+    order_id, customer_name, status, total_amount, updated_at
+FROM sales.orders
+WHERE updated_at >= CURRENT_DATE - INTERVAL '7 days'
+ORDER BY updated_at DESC
+LIMIT 500;"
+PRE_ENUM pid=24304 rt=[42,984820,4,1] name="SQL ???"
+PRE_ENUM pid=24304 rt=[42,984820,4,2] name="API ??"
+PRE_ENUM pid=24304 rt=[42,984820,4,3] name="SSH ??"
+PRE_ENUM pid=24304 rt=[42,984820,4,4] name="SQL ??"
+PRE_ENUM pid=24304 rt=[42,984820,4,5] name="????"
+PRE_ENUM pid=24304 rt=[42,984820,4,6] name="??"
+PRE_ENUM pid=24304 rt=[42,984820,4,7] name="????"
+PRE_ENUM pid=24304 rt=[42,984820,4,8] name="??"
+PRE_ENUM pid=24304 rt=[42,984820,4,9] name="????"
+INVOKE hr=0x00000000
+FOCUS#1 pid=24304
+FOCUS#2 pid=24304
+STRUCT#1 pid=24304 type=0 rt=[]
+STRUCT#2 pid=24304 type=1 rt=[42,984820,4,8]
+PROP#1 pid=24304 IsEnabled new=0 (variant=0)
+FOCUS#3 pid=24304
+STRUCT#3 pid=24304 type=0 rt=[]
+STRUCT#4 pid=24304 type=1 rt=[42,984820,4,10]
+PROP#2 pid=24304 IsEnabled new=1 (variant=-1)
+FOCUS#4 pid=24304
+COUNTS prop=2 struct=4 focus=4
+NONZERO_PROP_OR_STRUCT=1
+EXIT

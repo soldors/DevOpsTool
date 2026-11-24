@@ -193,7 +193,46 @@ int wmain(int argc, wchar_t** argv){
         IUIAutomationElementArray* arr=nullptr;
         if(cond && SUCCEEDED(root->FindAll(TreeScope_Descendants,cond,&arr)) && arr){
             int n=0; arr->get_Length(&n);
-            for(int i=0;i<n;i++){ IUIAutomationElement* e=nullptr; if(SUCCEEDED(arr->GetElement(i,&e))&&e){ BSTR nm=nullptr; if(SUCCEEDED(e->get_CurrentName(&nm))&&nm){ int pid=0; if(!invoked && SUCCEEDED(e->get_CurrentProcessId(&pid)) && static_cast<DWORD>(pid)==gTargetPid && wcscmp(nm,L"\u6267\u884c\u67e5\u8be2")==0){ IUIAutomationInvokePattern* ip=nullptr; if(SUCCEEDED(e->GetCurrentPattern(UIA_InvokePatternId,(IUnknown**)&ip))&&ip){ HRESULT hr=ip->Invoke(); invoked=SUCCEEDED(hr); printf("INVOKE hr=0x%08lx\n",(unsigned long)hr); ip->Release(); } } SysFreeString(nm);} e->Release(); } }
+            // D1: 触发前枚举同一 PID/HWND 子节点完整 RuntimeID 快照，供与被移除回调对照。
+            for(int i=0;i<n;i++){
+                IUIAutomationElement* e=nullptr;
+                if(!SUCCEEDED(arr->GetElement(i,&e)) || !e) continue;
+                int pid=0;
+                if(SUCCEEDED(e->get_CurrentProcessId(&pid)) && static_cast<DWORD>(pid)==gTargetPid){
+                    BSTR nm=nullptr;
+                    if(SUCCEEDED(e->get_CurrentName(&nm)) && nm){
+                        SAFEARRAY* rid=nullptr; int rb[8]{}; int rc=0;
+                        if(SUCCEEDED(e->GetRuntimeId(&rid)) && rid){
+                            LONG lo=0,hi=-1; SafeArrayGetLBound(rid,1,&lo); SafeArrayGetUBound(rid,1,&hi);
+                            for(LONG k=lo;k<=hi && rc<8;k++){ int v=0; SafeArrayGetElement(rid,&k,&v); rb[rc++]=v; }
+                            SafeArrayDestroy(rid);
+                        }
+                        printf("PRE_ENUM pid=%d rt=", pid); PrintRid(rb,rc);
+                        printf(" name=\""); wprintf(L"%ls", nm); printf("\"\n");
+                        SysFreeString(nm);
+                    }
+                }
+                e->Release();
+            }
+            fflush(stdout);
+            // 触发：Invoke 目标 PID 的「执行查询」按钮。
+            for(int i=0;i<n;i++){
+                IUIAutomationElement* e=nullptr;
+                if(!SUCCEEDED(arr->GetElement(i,&e)) || !e) continue;
+                BSTR nm=nullptr;
+                if(SUCCEEDED(e->get_CurrentName(&nm)) && nm){
+                    int pid=0;
+                    if(!invoked && SUCCEEDED(e->get_CurrentProcessId(&pid)) && static_cast<DWORD>(pid)==gTargetPid && wcscmp(nm,L"\u6267\u884c\u67e5\u8be2")==0){
+                        IUIAutomationInvokePattern* ip=nullptr;
+                        if(SUCCEEDED(e->GetCurrentPattern(UIA_InvokePatternId,(IUnknown**)&ip)) && ip){
+                            HRESULT hr=ip->Invoke(); invoked=SUCCEEDED(hr);
+                            printf("INVOKE hr=0x%08lx\n",(unsigned long)hr); ip->Release();
+                        }
+                    }
+                    SysFreeString(nm);
+                }
+                e->Release();
+            }
             arr->Release();
         }
         if(cond) cond->Release();
