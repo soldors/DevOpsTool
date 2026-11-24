@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV21G7AuditCrashReopenConsistency' -v -timeout 120s
+=== RUN   TestNV21G7AuditCrashReopenConsistency
+    ui_v21_modules_followup_windows_test.go:1786: G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=4b39ee369b53e005e8589b6c7118db94f1033eb9b7f5ad1b8fde60e3138b59a3
+--- PASS: TestNV21G7AuditCrashReopenConsistency (0.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

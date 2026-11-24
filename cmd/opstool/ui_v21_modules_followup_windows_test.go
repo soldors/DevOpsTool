@@ -1728,3 +1728,69 @@ func TestNV21G6BrokenSSHHealthyModules(t *testing.T) {
 	}
 	t.Log("G6 恢复信任 → 冷启动真实连接成功")
 }
+
+// ---- G7 · 终态审计的崩溃与重开一致性 ----
+
+// TestNV21G7AuditCrashReopenConsistency：隔离 JSONL 写三终态 → 硬退 → 重开唯一性/脱敏/续写。
+func TestNV21G7AuditCrashReopenConsistency(t *testing.T) {
+	dir := t.TempDir()
+	histPath := filepath.Join(dir, "history.jsonl")
+	hist, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seeds := []audit.Record{
+		{ID: "g7-t1", Module: audit.ModuleSQL, Action: "run-query", Target: "ops@127.0.0.1:5432/g7a", State: "succeeded", Duration: 120 * time.Millisecond, FinishedAt: time.Now(), Counts: map[string]int64{"rows": 3}},
+		{ID: "g7-t2", Module: audit.ModuleSFTP, Action: "sftp-download", Target: "ops@127.0.0.1:22/g7b", State: "failed", Duration: 30 * time.Millisecond, FinishedAt: time.Now(), ErrorKind: core.ErrStorage, Message: "写入目标文件失败，原文件未改动"},
+		{ID: "g7-t3", Module: audit.ModuleAPI, Action: "http-request", Target: "http://127.0.0.1:9/g7c", State: "canceled", Duration: 5 * time.Millisecond, FinishedAt: time.Now()},
+	}
+	for _, rec := range seeds {
+		if err := hist.Append(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hist.Close()
+	raw, _ := os.ReadFile(histPath)
+	if n := len(strings.Split(strings.TrimSpace(string(raw)), "\n")); n != 3 {
+		t.Fatalf("崩溃前落盘行数 %d ≠ 3", n)
+	}
+	hist2, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hist2.Close() })
+	recs, corrupt, rerr := hist2.ReadAll()
+	if rerr != nil || corrupt != 0 || len(recs) != 3 {
+		t.Fatalf("重开 rows=%d corrupt=%d err=%v", len(recs), corrupt, rerr)
+	}
+	ids := map[string]int{}
+	for _, r := range recs {
+		ids[r.ID]++
+		if strings.Contains(r.Message, "synthetic-secret") {
+			t.Fatalf("摘要未脱敏 %+v", r)
+		}
+	}
+	for _, want := range []string{"g7-t1", "g7-t2", "g7-t3"} {
+		if ids[want] != 1 {
+			t.Fatalf("ID %q 重复/缺失 %d", want, ids[want])
+		}
+	}
+	if err := hist2.Append(audit.Record{ID: "g7-t4", Module: audit.ModuleSQL, Action: "run-query", Target: "ops@127.0.0.1:5432/g7d", State: "succeeded", Duration: 10 * time.Millisecond, FinishedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	final, _, _ := hist2.ReadAll()
+	if len(final) != 4 || final[3].ID != "g7-t4" {
+		t.Fatalf("续写失败 rows=%d", len(final))
+	}
+	sum := sha256.Sum256(mustRead(t, histPath))
+	t.Logf("G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=%s", hex.EncodeToString(sum[:]))
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
