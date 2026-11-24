@@ -1,0 +1,14 @@
+=== RUN   TestC4StartFreezesOrderAndColumns
+--- PASS: TestC4StartFreezesOrderAndColumns (0.01s)
+=== RUN   TestC4ViewIndicesDriveRealCSV
+--- PASS: TestC4ViewIndicesDriveRealCSV (0.00s)
+=== RUN   TestNight30C8FrozenViewAndPreview
+=== RUN   TestNight30C8FrozenViewAndPreview/view_changes_do_not_alter_started_export
+=== RUN   TestNight30C8FrozenViewAndPreview/empty_filtered_view_writes_header_only
+=== RUN   TestNight30C8FrozenViewAndPreview/truncated_preview_exports_only_frozen_rows
+--- PASS: TestNight30C8FrozenViewAndPreview (0.02s)
+    --- PASS: TestNight30C8FrozenViewAndPreview/view_changes_do_not_alter_started_export (0.01s)
+    --- PASS: TestNight30C8FrozenViewAndPreview/empty_filtered_view_writes_header_only (0.01s)
+    --- PASS: TestNight30C8FrozenViewAndPreview/truncated_preview_exports_only_frozen_rows (0.01s)
+PASS
+ok  	opstool/internal/core/export	0.064s
