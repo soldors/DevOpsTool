@@ -1,0 +1,12 @@
+=== RUN   TestNight30C6DeadlineStageBoundaries
+=== RUN   TestNight30C6DeadlineStageBoundaries/write
+=== RUN   TestNight30C6DeadlineStageBoundaries/after_flush
+=== RUN   TestNight30C6DeadlineStageBoundaries/after_sync
+=== RUN   TestNight30C6DeadlineStageBoundaries/entered_commit
+--- PASS: TestNight30C6DeadlineStageBoundaries (0.18s)
+    --- PASS: TestNight30C6DeadlineStageBoundaries/write (0.05s)
+    --- PASS: TestNight30C6DeadlineStageBoundaries/after_flush (0.04s)
+    --- PASS: TestNight30C6DeadlineStageBoundaries/after_sync (0.04s)
+    --- PASS: TestNight30C6DeadlineStageBoundaries/entered_commit (0.04s)
+PASS
+ok  	opstool/internal/core/export	0.203s
