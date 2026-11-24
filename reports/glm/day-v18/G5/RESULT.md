@@ -23,3 +23,5 @@ Evidence: INJECT|checks/G5-inject-run.log
 无（真机对话框出现时由 UIA 驱动"保存"完成真实下载；复跑脚本 checks/G5-driver-script.ps1）。
 
 （证据补遗：日志更名对齐 Evidence 引用。）
+
+（证据补遗：clipboard.txt 补交。）
