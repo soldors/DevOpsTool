@@ -261,7 +261,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			}
 			cx += widths[i]
 		}
-		d.hits.add(lineR, act("row", "", abs), fmt.Sprintf("第 %d 行", abs+1))
+		d.hits.add(lineR, act("row", resultStamp(res), abs), fmt.Sprintf("第 %d 行", abs+1))
 		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}
 	// 截断提示
@@ -558,4 +558,31 @@ func minInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// D2(day-v26)：结果身份戳——区分“换代”后的同序号行，避免旧绘制帧的行动作误作用到新结果。
+// 组合 runID + 行数 + 首行内容指纹（在 resultSnapshot 层面稳定，无需改 session 结构）。
+func resultStamp(res *resultSnapshot) string {
+	if res == nil {
+		return ""
+	}
+	first := ""
+	if len(res.rows) > 0 {
+		var sb strings.Builder
+		for _, c := range res.columns {
+			sb.WriteString(res.rows[0][c.key])
+			sb.WriteByte('\x1f')
+		}
+		first = sb.String()
+	}
+	return res.runID + "|" + itoaSimpleInt(len(res.rows)) + "|" + first
+}
+
+func itoaSimpleInt(n int) string {
+	if n == 0 { return "0" }
+	neg := n < 0; if neg { n = -n }
+	var b []byte
+	for n > 0 { b = append([]byte{byte('0' + n%10)}, b...); n /= 10 }
+	if neg { b = append([]byte{'-'}, b...) }
+	return string(b)
 }

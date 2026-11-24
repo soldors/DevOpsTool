@@ -708,6 +708,13 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "row":
 		if s := d.app.currentSession(); s != nil {
+			// D2(day-v26)：行身份戳校验——旧绘制帧的行动作(含排队输入)若指向已换代的结果，忽略不误开同序号行。
+			if a.a != "" && resultStamp(s.result) != a.a {
+				return
+			}
+			if a.n < 0 || s.result == nil || a.n >= len(visibleRowOrder(s.result, s.view)) {
+				return
+			}
 			s.view.selected = a.n
 			d.app.inspector = true
 			d.relayout()
