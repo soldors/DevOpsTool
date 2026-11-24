@@ -1,0 +1,12 @@
+=== RUN   TestNight30C40EmptyFirstRecords
+=== RUN   TestNight30C40EmptyFirstRecords/single_empty_header
+=== RUN   TestNight30C40EmptyFirstRecords/single_empty_no_header
+=== RUN   TestNight30C40EmptyFirstRecords/multi_empty
+=== RUN   TestNight30C40EmptyFirstRecords/empty_projection
+--- PASS: TestNight30C40EmptyFirstRecords (0.01s)
+    --- PASS: TestNight30C40EmptyFirstRecords/single_empty_header (0.00s)
+    --- PASS: TestNight30C40EmptyFirstRecords/single_empty_no_header (0.00s)
+    --- PASS: TestNight30C40EmptyFirstRecords/multi_empty (0.00s)
+    --- PASS: TestNight30C40EmptyFirstRecords/empty_projection (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.034s
