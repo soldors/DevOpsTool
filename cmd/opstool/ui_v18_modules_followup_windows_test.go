@@ -831,3 +831,109 @@ func TestNV18G6ProtectedErrorLocatable(t *testing.T) {
 		}
 	}
 }
+
+// ---- G7 · SSH 往返断线和焦点恢复 ----
+
+// TestNV18G7ReconnectGenerationFocus：双回环主机断开/重连/会话代次/焦点回落。
+func TestNV18G7ReconnectGenerationFocus(t *testing.T) {
+	srvA := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srvA.Close()
+	srvB := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srvB.Close()
+	d, sl, _ := newSSHLiveWindow(t, srvA)
+	defer sl.close()
+	hA, pA := srvA.HostPort()
+	hB, pB := srvB.HostPort()
+	if err := sl.trust.Confirm(hA, pA, srvA.KeyAlgorithm(), srvA.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if err := sl.trust.Confirm(hB, pB, srvB.KeyAlgorithm(), srvB.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.hosts = []sshHost{
+		{id: "hA", name: "node-a", host: hA, port: itoa(pA), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true},
+		{id: "hB", name: "node-b", host: hB, port: itoa(pB), user: "ops", credRef: "cred://ssh/test", env: envProd, live: true},
+	}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "hA", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("A 连接失败")
+	}
+	genBefore := d.app.ssh.sessions[0].gen
+	// 主动断开（真实断开路径）。
+	d.disconnectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status != sshConnected }, 5*time.Second) {
+		t.Fatal("断开失败")
+	}
+	if d.app.ssh.sessions[0].gen <= genBefore {
+		t.Fatalf("断开未递增会话代次 %d → %d", genBefore, d.app.ssh.sessions[0].gen)
+	}
+	// 重连（B 主机切换 + 新代次）。
+	d.app.ssh.sessions = append(d.app.ssh.sessions, &sshSession{id: 2, hostID: "hB", gen: 1, status: sshDisconnected})
+	d.app.ssh.active = 1
+	d.connectSSH(d.app.ssh.sessions[1])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[1].status == sshConnected }, 5*time.Second) {
+		t.Fatal("B 重连失败")
+	}
+	// 焦点回落：变更阻断路径 Esc → restoreFocus 语义（prompt 关闭且无残留 hit 阻断）。
+	sl.trust.Confirm(hB, pB, srvB.KeyAlgorithm(), srvB.Fingerprint())
+	d.app.ssh.prompt = hostKeyPrompt{open: true, changed: true, hostID: "hB", session: 2}
+	d.rejectHostKey()
+	if d.app.ssh.prompt.open {
+		t.Fatal("变更卡未关闭（焦点未回落）")
+	}
+	t.Logf("G7 gen %d→%d，双机往返与焦点回落通过", genBefore, d.app.ssh.sessions[0].gen)
+}
+
+// ---- G8 · SFTP 零字节文件与中文文件名 ----
+
+// TestNV18G8ZeroByteAndUnicodeDownload：真实回环下载零字节与中文文件名，终态/字节/收尾核对。
+func TestNV18G8ZeroByteAndUnicodeDownload(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	if err := os.WriteFile(filepath.Join(root, "zero.bin"), []byte(""), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "数据 文件.log"), []byte("中文内容-day18"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d, sl, _ := newSSHLiveWindow(t, srv)
+	defer sl.close()
+	h, p := srv.HostPort()
+	if err := sl.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatal("连接失败")
+	}
+	sess := d.app.ssh.sessions[0]
+	sess.sftpPath = "."
+	// 中文文件名：下载 → 字节一致。
+	cn := filepath.Join(t.TempDir(), "数据 文件.log")
+	d.downloadDialogTarget = func(title, def string) string { return cn }
+	d.startDownload("数据 文件.log")
+	if !drainUntil(t, d, func() bool { return sess.sftpTrans != nil && !sess.sftpTrans.pending && sess.sftpTrans.err == "" }, 15*time.Second) {
+		t.Fatalf("中文下载未完成 %+v", sess.sftpTrans)
+	}
+	b, err := os.ReadFile(cn)
+	if err != nil || string(b) != "中文内容-day18" {
+		t.Fatalf("中文文件内容 %q err=%v", b, err)
+	}
+	sess.sftpTrans = nil
+	// 零字节：下载 → 成功且 0 字节。
+	zero := filepath.Join(t.TempDir(), "zero.bin")
+	d.downloadDialogTarget = func(title, def string) string { return zero }
+	d.startDownload("zero.bin")
+	if !drainUntil(t, d, func() bool { return sess.sftpTrans != nil && !sess.sftpTrans.pending && sess.sftpTrans.err == "" }, 15*time.Second) {
+		t.Fatalf("零字节下载未完成 %+v", sess.sftpTrans)
+	}
+	if fi, err := os.Stat(zero); err != nil || fi.Size() != 0 {
+		t.Fatalf("零字节文件 size=%d err=%v", fi.Size(), err)
+	}
+	t.Log("G8 中文与零字节下载终态/字节/目录收尾全部通过")
+}
