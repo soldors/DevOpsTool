@@ -1,0 +1,16 @@
+=== RUN   TestDay27C8IndependentCSVProjections
+=== RUN   TestDay27C8IndependentCSVProjections/duplicate_columns
+=== RUN   TestDay27C8IndependentCSVProjections/empty_columns
+=== RUN   TestDay27C8IndependentCSVProjections/empty_data_header
+=== RUN   TestDay27C8IndependentCSVProjections/empty_data_no_header
+=== RUN   TestDay27C8IndependentCSVProjections/truncated_preview
+=== RUN   TestDay27C8IndependentCSVProjections/unicode_crlf_formula_null
+--- PASS: TestDay27C8IndependentCSVProjections (0.03s)
+    --- PASS: TestDay27C8IndependentCSVProjections/duplicate_columns (0.01s)
+    --- PASS: TestDay27C8IndependentCSVProjections/empty_columns (0.00s)
+    --- PASS: TestDay27C8IndependentCSVProjections/empty_data_header (0.00s)
+    --- PASS: TestDay27C8IndependentCSVProjections/empty_data_no_header (0.00s)
+    --- PASS: TestDay27C8IndependentCSVProjections/truncated_preview (0.01s)
+    --- PASS: TestDay27C8IndependentCSVProjections/unicode_crlf_formula_null (0.01s)
+PASS
+ok  	opstool/internal/core/export	0.048s
