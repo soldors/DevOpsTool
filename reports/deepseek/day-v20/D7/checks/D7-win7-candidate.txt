@@ -1,0 +1,1 @@
+candidate=dist\win7\OpsTool-Win7-x86.exe pe=i386 sha256=8F4EFC8FE81EB7B2180EC5209D8B1B7493AD19BDB6D9B71DB3D37A92363B58B7 localSmokeExit=0 last=PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed hostOS=Win11 build26300
