@@ -1,0 +1,4 @@
+=== RUN   TestNight30C50TerminalSubscriptionOwnership
+--- PASS: TestNight30C50TerminalSubscriptionOwnership (0.01s)
+PASS
+ok  	opstool/internal/core/export	0.027s
