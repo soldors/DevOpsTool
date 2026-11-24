@@ -150,6 +150,18 @@ int wmain(int argc, wchar_t** argv){
     // HANDSHAKE: signal GO to fixture, then bounded wait for callbacks.
     HANDLE go=OpenEventW(EVENT_MODIFY_STATE,FALSE,kGoEvt); if(!go) go=CreateEventW(nullptr,TRUE,FALSE,kGoEvt); if(go) SetEvent(go);
     printf("GO signaled\n"); fflush(stdout);
+    // Optional trigger: if arg contains --invoke, invoke the 执行查询 button to change state.
+    bool wantInvoke=false; for(int i=1;i<argc;i++){ if(wcscmp(argv[i],L"--invoke")==0) wantInvoke=true; }
+    if(wantInvoke){
+        IUIAutomationCondition* cond=nullptr; gAuto->CreateTrueCondition(&cond);
+        IUIAutomationElementArray* arr=nullptr;
+        if(cond && SUCCEEDED(root->FindAll(TreeScope_Descendants,cond,&arr)) && arr){
+            int n=0; arr->get_Length(&n);
+            for(int i=0;i<n;i++){ IUIAutomationElement* e=nullptr; if(SUCCEEDED(arr->GetElement(i,&e))&&e){ BSTR nm=nullptr; if(SUCCEEDED(e->get_CurrentName(&nm))&&nm){ if(wcscmp(nm,L"\u6267\u884c\u67e5\u8be2")==0){ IUIAutomationInvokePattern* ip=nullptr; if(SUCCEEDED(e->GetCurrentPattern(UIA_InvokePatternId,(IUnknown**)&ip))&&ip){ ip->Invoke(); printf("INVOKED run button\n"); ip->Release(); } } SysFreeString(nm);} e->Release(); } }
+            arr->Release();
+        }
+        if(cond) cond->Release();
+    }
     ULONGLONG t1=GetTickCount64();
     while(GetTickCount64()-t1<5000){ MSG msg; while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);} Sleep(30); }
     printf("COUNTS prop=%ld struct=%ld focus=%ld\n",(long)gProp,(long)gStruct,(long)gFocus); fflush(stdout);
@@ -163,5 +175,6 @@ int wmain(int argc, wchar_t** argv){
     printf("EXIT\n"); fflush(stdout);
     return nonzero?0:1;
 }
+
 
 
