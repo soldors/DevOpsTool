@@ -1,0 +1,4 @@
+=== RUN   TestNight30C56ASCIIAndFullwidthSemicolons
+--- PASS: TestNight30C56ASCIIAndFullwidthSemicolons (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.012s
