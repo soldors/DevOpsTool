@@ -1,0 +1,11 @@
+你是 OpsTool DeepSeek。在 D:\Codes\DevOpsTool\.cache\day-v20\deepseek-ui 执行 day-v20 长任务。分支 day-v20-deepseek，共同起点 day-v20-follow-up-base。先读 D:\Codes\DevOpsTool\tasks\day-v20\README.md、本线 deepseek.md、ownership.json、AGENT.md 和 day-v19 联审。界面按用户 HTML 和项目规范。DevTools 本地参考 D:\Codes\DevTools\db_ops_studio_ui @8970b93，按 R 编号记录实际采用点。
+
+主任务 D1–D5 UIA 属性通知双架构调用验证、事件 provider 引用与窗口结束、结构事件与重复通知处理、UIA 真实接收双架构矩阵、SQL 导出真实对话框与关闭回焦。候补 D6–D10 UIA API 不可用与 GDI 回退、Win7 x86 独立目标机补测、IME 与焦点竞争回归、高精度数值排序与结果显示对照、SQL 历史详情与主题工作区。首做 D1。缺目标机、独占前台、正确的外部对照或其他依赖时，在本项记录实际做到的范围和 PARTIAL，推进候补或下一个可执行任务。
+
+从正常入口复现并收集证据，确认缺陷才在本线做最小修复，同一路径复跑。共用路由、应用状态、核心服务及构建由 Codex 处理，附最小复现与建议。保持原有只读、TLS、指纹与覆盖确认。只使用授权隔离环境和合成测试数据。实际桌面驱动须有独占授予，先确认测试 PID 与真实 owner；桌面共享或锁定时用隔离回环与注入。截图仅包含本次测试对象，剪贴板写入须单独获准。实验 UIA 保持默认关闭，阳性对照、架构、通知类型各自举证。
+
+每项独立提交 reports/deepseek/day-v20/<ID>/RESULT.md 和实际新增或更新的原始证据。提交后运行实际机检，换入当前 ID。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v20 -Agent DeepSeek -Task D1
+
+首项过检后连续执行，无需人工放行。主任务与可执行候补都已处理，或余项全缺环境时，独立提交 reports/deepseek/day-v20/FINAL.md，写每项实际结果、证据、修复 SHA、共享问题和待实机条件。用户负责转发，Codex 负责本地联审。
