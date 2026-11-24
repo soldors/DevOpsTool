@@ -1,0 +1,6 @@
+=== RUN   TestD54EditorRectProportionalAcrossDpi
+--- PASS: TestD54EditorRectProportionalAcrossDpi (0.00s)
+=== RUN   TestV801CenterInNegativeCoordArea
+--- PASS: TestV801CenterInNegativeCoordArea (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.039s
