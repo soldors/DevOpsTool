@@ -50,4 +50,3 @@ pwsh checks/D1-event-probe.ps1 -Exe dist/opstool-day19-x86.exe  # 0：同上（x
 
 - 无产品源码改动。证据脚本 `checks/D1-event-probe.ps1`、`checks/D1-posctrl.ps1` + 三份日志。
 
-
