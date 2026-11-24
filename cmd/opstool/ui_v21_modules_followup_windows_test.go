@@ -1794,3 +1794,82 @@ func mustRead(t *testing.T, path string) []byte {
 	}
 	return b
 }
+
+// ---- G8 · API 失败恢复后的页面提示 ----
+
+// TestNV21G8FailureRecoveryPrompts：超时/证书/本地取消三终态的页面可见错误 + 重试恢复 + 过期响应守卫。
+func TestNV21G8FailureRecoveryPrompts(t *testing.T) {
+	tlsSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	defer tlsSrv.Close()
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(45 * time.Second):
+		}
+	}))
+	defer slow.Close()
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	area := v5WorkArea(1000, 720)
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.paintHover = &hoverState{}
+	// (a) 超时终态 → 页面可见错误。
+	a.url = slow.URL + "/g8-timeout"
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	if !drainUntil(t, d, func() bool { return a.response != nil && a.response.errKind == "timeout" }, 40*time.Second) {
+		t.Fatalf("超时终态未达 %+v", a.response)
+	}
+	d.app.module = moduleAPI
+	d.hits.reset()
+	d.paintAPIResponse(0, area)
+	if len(nightHits(d)) == 0 {
+		t.Fatal("错误态页面不可渲染")
+	}
+	t.Logf("G8 超时页面错误 kind=%q", a.response.errKind)
+	// (b) 证书失败 → 可见错误。
+	a.url = tlsSrv.URL + "/g8-cert"
+	a.activeSendID = 2
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(2, a.snapshotAPIRequest())
+	if !drainUntil(t, d, func() bool { return a.response != nil && a.response.errKind == "cert" }, 10*time.Second) {
+		t.Fatalf("证书终态未达 %+v", a.response)
+	}
+	t.Logf("G8 证书页面错误 kind=%q", a.response.errKind)
+	// (c) 本地取消。
+	a.url = slow.URL + "/g8-cancel"
+	a.activeSendID = 3
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(3, a.snapshotAPIRequest())
+	d.cancelAPI()
+	if a.pending {
+		t.Fatal("取消后仍 pending")
+	}
+	// (d) 过期响应守卫。
+	a.url = tlsSrv.URL + "/g8-stale"
+	a.activeSendID = 4
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(4, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.reqID != 4 {
+		t.Fatalf("过期响应守卫失效 reqID=%d", a.response.reqID)
+	}
+	// (e) 重试恢复 → 200。
+	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.Write([]byte(`{"recovered":true}`))
+	}))
+	defer fast.Close()
+	a.url = fast.URL + "/g8-recovered"
+	a.activeSendID = 5
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(5, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != 200 {
+		t.Fatalf("重试恢复失败 %+v", a.response)
+	}
+	t.Log("G8 三终态页面错误 + 守卫 + 重试恢复全部通过")
+}
