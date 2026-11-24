@@ -1,0 +1,5 @@
+=== RUN   TestNight30C29CrossArchDigest
+    night30_export2_test.go:254: digest=13e774e9676936a315c491b835a56ad54f54df36168a9ed4436decad48901136 rows=505 bytes=6587 first=924 last=30
+--- PASS: TestNight30C29CrossArchDigest (0.01s)
+PASS
+ok  	opstool/internal/core/export	0.023s
