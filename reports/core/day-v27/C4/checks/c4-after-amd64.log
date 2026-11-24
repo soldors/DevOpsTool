@@ -1,0 +1,10 @@
+=== RUN   TestDay27C4TimeEqualityUsesInstant
+--- PASS: TestDay27C4TimeEqualityUsesInstant (0.01s)
+=== RUN   TestDay27C4TimeNotEqualAndFractionalPrecision
+--- PASS: TestDay27C4TimeNotEqualAndFractionalPrecision (0.00s)
+=== RUN   TestDay27C4InvalidTimeTextKeepsCaseFoldedEquality
+--- PASS: TestDay27C4InvalidTimeTextKeepsCaseFoldedEquality (0.00s)
+=== RUN   TestDay27C4TimeNullAndRangeSemantics
+--- PASS: TestDay27C4TimeNullAndRangeSemantics (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.022s

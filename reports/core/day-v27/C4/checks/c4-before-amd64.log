@@ -1,0 +1,13 @@
+=== RUN   TestDay27C4TimeEqualityUsesInstant
+    time_equality_test.go:23: instant equality = [utc], want [offset utc east west]
+--- FAIL: TestDay27C4TimeEqualityUsesInstant (0.01s)
+=== RUN   TestDay27C4TimeNotEqualAndFractionalPrecision
+    time_equality_test.go:42: instant inequality = [offset east west frac1 frac2 NOT-A-TIME not-a-time], want [frac1 frac2 NOT-A-TIME not-a-time]
+--- FAIL: TestDay27C4TimeNotEqualAndFractionalPrecision (0.00s)
+=== RUN   TestDay27C4InvalidTimeTextKeepsCaseFoldedEquality
+--- PASS: TestDay27C4InvalidTimeTextKeepsCaseFoldedEquality (0.00s)
+=== RUN   TestDay27C4TimeNullAndRangeSemantics
+--- PASS: TestDay27C4TimeNullAndRangeSemantics (0.00s)
+FAIL
+FAIL	opstool/internal/core/result	0.031s
+FAIL

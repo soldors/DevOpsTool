@@ -7,6 +7,7 @@
 //     NULL 恒为最小（升序最前、降序最后）；
 //     数值列按精确十进制比较；可解析值排在不可解析值前，后者按文本比较；
 //     时间列按实际时刻比较；可解析值排在不可解析文本前；
+//     可解析时间的等值筛选按实际时刻，非法时间文本保留大小写不敏感匹配；
 //     文本按 UTF-8 字节序（中文稳定），筛选默认大小写不敏感。
 //   - 行缺少某列时按 NULL 参与比较和筛选，不修改快照；导出的缺字段仍为空。
 //   - 排序稳定：同值行保持快照原始顺序。
@@ -227,7 +228,7 @@ func CompareCells(a, b core.Cell, typeName string) int {
 
 // MatchCell 冻结筛选规则：NULL 只响应 IsNull/IsNotNull；
 // 文本类匹配默认大小写不敏感；数值与时间的关系比较沿用排序总序，
-// 不可解析数值的等值匹配保留大小写不敏感。
+// 可解析时间等值按实际时刻，不可解析文本等值保留大小写不敏感。
 func MatchCell(c core.Cell, typeName string, f Filter) bool {
 	switch f.Op {
 	case OpIsNull:
@@ -242,6 +243,17 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 	case OpEq, OpNe:
 		if isNumericType(typeName) {
 			if cmp, ok := compareNumericText(c.Text, f.Value); ok {
+				if f.Op == OpEq {
+					return cmp == 0
+				}
+				return cmp != 0
+			}
+		}
+		if isTimeType(typeName) {
+			at, aok := parseTime(c.Text)
+			bt, bok := parseTime(f.Value)
+			if aok && bok {
+				cmp := at.Compare(bt)
 				if f.Op == OpEq {
 					return cmp == 0
 				}
