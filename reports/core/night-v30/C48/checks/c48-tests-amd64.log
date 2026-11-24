@@ -1,0 +1,4 @@
+=== RUN   TestNight30C48HalfHourOffsets
+--- PASS: TestNight30C48HalfHourOffsets (0.01s)
+PASS
+ok  	opstool/internal/adapters/postgres	0.026s
