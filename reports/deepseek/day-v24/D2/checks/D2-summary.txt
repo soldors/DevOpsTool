@@ -1,0 +1,2 @@
+PID_A=122100 PID_B=181292
+A_exited=True B_exited=False

@@ -1,0 +1,18 @@
+receiver arch=x64 MTA coinit=0x00000000
+fixture hwnd=00000000014A0F36 pid=122100
+old root name="OpsTool old child name="-- old child enabled=1
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+INVOKE hr=0x00000000
+FOCUS#1 pid=122100
+FOCUS#2 pid=122100
+STRUCT#1 pid=122100 type=0 rt=[]
+STRUCT#2 pid=122100 type=1 rt=[42,21630774,4,8]
+PROP#1 pid=122100 IsEnabled new=0 (variant=0)
+FOCUS#3 pid=122100
+STRUCT#3 pid=122100 type=0 rt=[]
+STRUCT#4 pid=122100 type=1 rt=[42,21630774,4,10]
+PROP#2 pid=122100 IsEnabled new=1 (variant=-1)
+FOCUS#4 pid=122100
+COUNTS prop=2 struct=4 focus=4
+NONZERO_PROP_OR_STRUCT=1
+EXIT
