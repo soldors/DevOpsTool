@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV19G4LiveSSHFailureRecovery' -v -timeout 120s
+=== RUN   TestNV19G4LiveSSHFailureRecovery
+    ui_v19_modules_followup_windows_test.go:1029: G4 失效凭据终态 status=sshFailed（人可读反馈行数 3）
+    ui_v19_modules_followup_windows_test.go:1059: G4 ssh_trust.json sha256=f579369ef34aca9a478f7378b8a00710d0cc2e5a06f497e66ebfa1d6f1eaf7f2（重开配置字段摘要）
+--- PASS: TestNV19G4LiveSSHFailureRecovery (0.05s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

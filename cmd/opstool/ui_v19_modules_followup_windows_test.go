@@ -1004,3 +1004,57 @@ func TestNV19G5SaveFileProbe(t *testing.T) {
 		t.Logf("probe: 无 UI 直接返回路径 → 默认名自动确认机制成立（最短复现=本探针命令）")
 	}
 }
+
+// ---- G4 · 新可用的 live SSH 页面失败恢复 ----
+
+// TestNV19G4LiveSSHFailureRecovery：凭据失效 → 确认后失败终态可读；首次信任取消阻断；恢复重试成功；信任落盘摘要。
+func TestNV19G4LiveSSHFailureRecovery(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	d, sl, _ := newSSHLiveWindow(t, srv)
+	defer sl.close()
+	h, p := srv.HostPort()
+	if err := sl.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	// (a) 凭据引用失效（信任已确认）：指向不存在的引用 → 认证失败 → sshFailed + 人可读反馈。
+	d.app.ssh.hosts[0].credRef = "cred://ssh/missing"
+	d.connectSSH(d.app.ssh.sessions[0])
+	// 信任已确认 → 直连认证 → 失败。
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshFailed }, 6*time.Second) {
+		t.Fatalf("失效凭据未产生失败终态 status=%v", d.app.ssh.sessions[0].status)
+	}
+	t.Logf("G4 失效凭据终态 status=sshFailed（人可读反馈行数 %d）", len(d.app.ssh.sessions[0].lines))
+	// (b) 恢复凭据 → 重试成功。
+	d.app.ssh.hosts[0].credRef = "cred://ssh/test"
+	d.app.ssh.sessions[0].status = sshDisconnected
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 6*time.Second) {
+		t.Fatalf("恢复后重连失败 status=%v", d.app.ssh.sessions[0].status)
+	}
+	// (c) 首次信任取消：第二台未确认主机 → 卡弹出 → 拒绝 → 不建立连接。
+	srv2 := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv2.Close()
+	h2, p2 := srv2.HostPort()
+	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{id: "h2", name: "node-b", host: h2, port: itoa(p2), user: "ops", credRef: "cred://ssh/test", env: envProd, live: true})
+	d.app.ssh.sessions = append(d.app.ssh.sessions, &sshSession{id: 2, hostID: "h2", gen: 1, status: sshDisconnected})
+	d.app.ssh.active = 1
+	d.connectSSH(d.app.ssh.sessions[1])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.prompt.open && d.app.ssh.prompt.session == 2 }, 5*time.Second) {
+		t.Fatal("首次信任卡未弹出")
+	}
+	d.rejectHostKey()
+	if d.app.ssh.sessions[1].status == sshConnected {
+		t.Fatal("取消信任后会话不应连接")
+	}
+	// (d) 信任落盘摘要（重开配置字段）。
+	trustPath := filepath.Join(d.liveDataDir, "ssh_trust.json")
+	raw, err := os.ReadFile(trustPath)
+	if err != nil || !strings.Contains(string(raw), h) {
+		t.Fatalf("信任记录缺失 err=%v", err)
+	}
+	sum := sha256.Sum256(raw)
+	t.Logf("G4 ssh_trust.json sha256=%s（重开配置字段摘要）", hex.EncodeToString(sum[:]))
+}
