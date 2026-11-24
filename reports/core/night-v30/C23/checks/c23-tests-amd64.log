@@ -1,0 +1,8 @@
+=== RUN   TestC9DifferentTargetsCancelIsolation
+--- PASS: TestC9DifferentTargetsCancelIsolation (0.01s)
+=== RUN   TestC9CloseCancelsRunningAndRejectsNewTasks
+--- PASS: TestC9CloseCancelsRunningAndRejectsNewTasks (0.01s)
+=== RUN   TestC9StartCloseRaceTerminals
+--- PASS: TestC9StartCloseRaceTerminals (0.01s)
+PASS
+ok  	opstool/internal/core/export	0.034s
