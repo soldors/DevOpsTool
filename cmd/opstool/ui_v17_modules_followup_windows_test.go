@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -321,10 +322,19 @@ func hexSha256(s string) string {
 
 // ---- G4 · 生产资产 TLS 与只读状态联动 ----
 
-// TestNV17G4ProdTLSReadOnly：生产 TLS/只读联动 + 保存失败重试。
+// TestNV17G4ProdTLSReadOnly：生产 TLS/只读联动 + 字段校验 + 回环连接错误类别 + 保存/重开。
 func TestNV17G4ProdTLSReadOnly(t *testing.T) {
 	d, wb := v708Live(t)
-	// 生产环境：TLS 升级为 verify-full。
+	// (a) 用户可见字段校验：端口非法 / 凭据缺失。
+	bad := &connDialogState{live: true, name: "x", host: "127.0.0.1", port: "70000", db: "orders", tlsMode: "prefer"}
+	if _, _, err := bad.connectionInput(); err == nil || !strings.Contains(err.Error(), "端口") {
+		t.Fatalf("端口校验 %v", err)
+	}
+	nocred := &connDialogState{live: true, name: "x", host: "127.0.0.1", port: "5432", db: "orders", tlsMode: "prefer"}
+	if _, _, err := nocred.connectionInput(); err == nil || !strings.Contains(err.Error(), "用户名") {
+		t.Fatalf("凭据校验 %v", err)
+	}
+	// (b) 生产环境：TLS 升级为 verify-full + 只读，保存后重开读回。
 	c := &connDialogState{live: true, id: core.AssetID("nv17-g4"), name: "prod-asset", host: "127.0.0.1", port: "5432",
 		db: "orders", tlsMode: "prefer", readOnly: true, envProd: true, username: "ops", password: "synthetic"}
 	d.conn = c
@@ -335,8 +345,8 @@ func TestNV17G4ProdTLSReadOnly(t *testing.T) {
 	if rec.TLSMode != core.TLSVerifyFull {
 		t.Fatalf("生产 TLS %q ≠ verify-full", rec.TLSMode)
 	}
-	if !rec.ReadOnly {
-		t.Fatal("生产资产应为只读")
+	if !rec.ReadOnly || rec.Environment != core.EnvProduction {
+		t.Fatalf("生产只读/环境不符 %+v", rec)
 	}
 	if err := wb.persistConnection(rec, fields); err != nil {
 		t.Fatal(err)
@@ -345,6 +355,31 @@ func TestNV17G4ProdTLSReadOnly(t *testing.T) {
 	if !ok || got.TLSMode != core.TLSVerifyFull || !got.ReadOnly {
 		t.Fatalf("保存/重开不符 %+v", got)
 	}
+	t.Logf("G4 重开摘要 env=%s tls=%s readonly=%v", got.Environment, got.TLSMode, got.ReadOnly)
+
+	// (c) 回环连接错误类别：关闭端口 → testLiveConnection → 用户可见"连接失败"。
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedPort := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	ct := &connDialogState{live: true, id: core.AssetID("nv17-g4-t"), name: "prod-test", host: "127.0.0.1",
+		port: itoa(closedPort), db: "orders", tlsMode: "prefer", readOnly: true, envProd: true,
+		username: "ops", password: "synthetic-only"}
+	d.conn = ct
+	d.hwnd = 1 // v708Live 锚窗 hwnd=0 会丢弃 postToUI 回调；置 1 使 live 事件入队（D60/D63 同口径）
+	d.testLiveConnection(ct)
+	if ct.testID == "" {
+		t.Fatalf("测试未启动 %q", ct.tested)
+	}
+	if !drainUntil(t, d, func() bool { return ct.testID == "" && ct.tested != "" }, 35*time.Second) {
+		t.Fatalf("连接测试未回投 tested=%q", ct.tested)
+	}
+	if !strings.HasPrefix(ct.tested, "连接失败 · ") {
+		t.Fatalf("错误类别不符 %q", ct.tested)
+	}
+	t.Logf("G4 回环错误反馈 %q", ct.tested)
 }
 
 // ---- G5 · 审计存储故障与界面恢复 ----
