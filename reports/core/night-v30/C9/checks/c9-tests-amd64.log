@@ -1,0 +1,36 @@
+=== RUN   TestDay27C3PostgresDialectBoundaries
+=== RUN   TestDay27C3PostgresDialectBoundaries/unicode_dollar_tag
+=== RUN   TestDay27C3PostgresDialectBoundaries/identifier_adjacent_dollar
+=== RUN   TestDay27C3PostgresDialectBoundaries/position_parameters
+=== RUN   TestDay27C3PostgresDialectBoundaries/escape_string
+=== RUN   TestDay27C3PostgresDialectBoundaries/nested_comments
+=== RUN   TestDay27C3PostgresDialectBoundaries/unicode_identifier_dollar
+=== RUN   TestDay27C3PostgresDialectBoundaries/identifier_with_adjacent_dollar_signs
+=== RUN   TestDay27C3PostgresDialectBoundaries/unicode_symbol_in_dollar_tag
+--- PASS: TestDay27C3PostgresDialectBoundaries (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/unicode_dollar_tag (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/identifier_adjacent_dollar (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/position_parameters (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/escape_string (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/nested_comments (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/unicode_identifier_dollar (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/identifier_with_adjacent_dollar_signs (0.00s)
+    --- PASS: TestDay27C3PostgresDialectBoundaries/unicode_symbol_in_dollar_tag (0.00s)
+=== RUN   TestDay27C3LocateInsideUnicodeDollarTag
+--- PASS: TestDay27C3LocateInsideUnicodeDollarTag (0.00s)
+=== RUN   TestNight30C9DollarBoundaries
+=== RUN   TestNight30C9DollarBoundaries/combining_tag
+=== RUN   TestNight30C9DollarBoundaries/continuous_dollars
+=== RUN   TestNight30C9DollarBoundaries/non_ascii_symbol
+=== RUN   TestNight30C9DollarBoundaries/case_sensitive_and_similar
+=== RUN   TestNight30C9DollarBoundaries/fullwidth_lookalike
+=== RUN   TestNight30C9DollarBoundaries/identifier_dollar
+--- PASS: TestNight30C9DollarBoundaries (0.00s)
+    --- PASS: TestNight30C9DollarBoundaries/combining_tag (0.00s)
+    --- PASS: TestNight30C9DollarBoundaries/continuous_dollars (0.00s)
+    --- PASS: TestNight30C9DollarBoundaries/non_ascii_symbol (0.00s)
+    --- PASS: TestNight30C9DollarBoundaries/case_sensitive_and_similar (0.00s)
+    --- PASS: TestNight30C9DollarBoundaries/fullwidth_lookalike (0.00s)
+    --- PASS: TestNight30C9DollarBoundaries/identifier_dollar (0.00s)
+PASS
+ok  	opstool/internal/core/sqltext	0.032s
