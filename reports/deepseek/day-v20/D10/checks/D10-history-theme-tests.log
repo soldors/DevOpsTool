@@ -1,0 +1,8 @@
+=== RUN   TestD20HistoryThemeTokens
+--- PASS: TestD20HistoryThemeTokens (0.01s)
+=== RUN   TestD20HistoryShrinkOpenClose
+--- PASS: TestD20HistoryShrinkOpenClose (0.00s)
+=== RUN   TestD20HistoryPrependLongText
+--- PASS: TestD20HistoryPrependLongText (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
