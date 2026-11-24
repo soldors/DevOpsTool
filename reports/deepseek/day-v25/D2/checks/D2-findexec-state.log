@@ -1,0 +1,8 @@
+=== RUN   TestD25UserSelectionBeatsFindHighlight
+--- PASS: TestD25UserSelectionBeatsFindHighlight (0.03s)
+=== RUN   TestD25FindHighlightRunsItsStatement
+--- PASS: TestD25FindHighlightRunsItsStatement (0.01s)
+=== RUN   TestD25EscFindRestoresSelection
+--- PASS: TestD25EscFindRestoresSelection (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
