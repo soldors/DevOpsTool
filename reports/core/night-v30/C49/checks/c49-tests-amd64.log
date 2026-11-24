@@ -1,0 +1,4 @@
+=== RUN   TestNight30C49NegativeZero
+--- PASS: TestNight30C49NegativeZero (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.012s
