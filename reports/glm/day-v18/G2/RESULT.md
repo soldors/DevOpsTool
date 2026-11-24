@@ -24,3 +24,5 @@ Evidence: LOCAL|checks/G2-driver.log
 ## 补测条件
 
 独占授权前台后复跑 `checks/G2-driver-script.ps1`：URL 条点击聚焦 → WM_CHAR 逐字输入两条 URL → 发送 → 保存 → 杀进程重开校验。回环 echo 夹具（TestDayV18G2Serve）已随本线交付。
+
+（证据补遗：driver.log 更名 G2-driver.log 并补 03-sent 截图。）
