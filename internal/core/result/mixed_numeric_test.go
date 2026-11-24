@@ -15,6 +15,11 @@ func TestC8NumericOrderingProperties(t *testing.T) {
 		c8NumericCell("1e2"), c8NumericCell("-10"), c8NumericCell("  "),
 		c8NumericCell("1/2"), c8NumericCell("9007199254740993"),
 		c8NumericCell("-0"), c8NumericCell("0.0"), c8NumericCell("+0"), {},
+		c8NumericCell("2.."), c8NumericCell("1p4"), c8NumericCell("0x10"),
+		c8NumericCell("1e"), c8NumericCell("1e+"),
+		c8NumericCell("-2000e9223372036854775807"),
+		c8NumericCell("1e-9223372036854775809"), c8NumericCell("1e-9223372036854775808"),
+		c8NumericCell("1e9223372036854775808"), c8NumericCell("2000e9223372036854775807"),
 	}
 	failures := 0
 	for _, a := range cells {
@@ -50,6 +55,9 @@ func TestC8MixedNumericSortAndFilter(t *testing.T) {
 	values := []string{
 		"2", "1x", "NaN", "10", "", "Inf", "0.1", "-Inf", "abc", "1e2",
 		"-10", "  ", "1/2", "9007199254740993", "-0", "0.0", "+0", "<NULL>",
+		"2..", "1p4", "0x10", "1e", "1e+",
+		"-2000e9223372036854775807", "1e-9223372036854775809",
+		"1e-9223372036854775808", "1e9223372036854775808", "2000e9223372036854775807",
 	}
 	rows := make([]core.Row, len(values))
 	for i, value := range values {
@@ -61,8 +69,10 @@ func TestC8MixedNumericSortAndFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"<NULL>", "-10", "-0", "0.0", "+0", "0.1", "2", "10", "1e2", "9007199254740993",
-		"", "  ", "-Inf", "1/2", "1x", "Inf", "NaN", "abc",
+		"<NULL>", "-2000e9223372036854775807", "-10", "-0", "0.0", "+0",
+		"1e-9223372036854775809", "1e-9223372036854775808", "0.1", "2", "10", "1e2", "9007199254740993",
+		"1e9223372036854775808", "2000e9223372036854775807",
+		"", "  ", "-Inf", "0x10", "1/2", "1e", "1e+", "1p4", "1x", "2..", "Inf", "NaN", "abc",
 	}
 	if got := c8ViewValues(view.Rows()); !reflect.DeepEqual(got, want) {
 		t.Errorf("mixed sort = %q, want %q", got, want)
@@ -129,6 +139,31 @@ func TestC8InvalidNumericEqualityRemainsCaseInsensitive(t *testing.T) {
 	}
 	if MatchCell(a, "numeric", Filter{Op: OpNe, Value: b.Text}) {
 		t.Fatal("invalid numeric inequality must retain text case folding")
+	}
+}
+
+func TestC8ExtremeDecimalOrder(t *testing.T) {
+	for _, invalid := range []string{"2..", "1p4", "0x10", "1e", "1e+", "1/2"} {
+		if _, ok := parseDecimal(invalid); ok {
+			t.Errorf("parseDecimal(%q) accepted non-decimal syntax", invalid)
+		}
+	}
+	ordered := []string{
+		"-2000e9223372036854775807", "-10", "0", "1e-9223372036854775809",
+		"1e-9223372036854775808", "0.1", "1e9223372036854775808", "2000e9223372036854775807",
+	}
+	for i := 0; i+1 < len(ordered); i++ {
+		if got := CompareCells(c8NumericCell(ordered[i]), c8NumericCell(ordered[i+1]), "numeric"); got != -1 {
+			t.Errorf("extreme order %q < %q = %d", ordered[i], ordered[i+1], got)
+		}
+	}
+	for _, pair := range [][2]string{
+		{"2000e9223372036854775807", "2e9223372036854775810"},
+		{"1e-9223372036854775808", "10e-9223372036854775809"},
+	} {
+		if got := CompareCells(c8NumericCell(pair[0]), c8NumericCell(pair[1]), "numeric"); got != 0 {
+			t.Errorf("extreme equality %q == %q = %d", pair[0], pair[1], got)
+		}
 	}
 }
 

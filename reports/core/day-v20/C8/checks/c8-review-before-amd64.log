@@ -1,0 +1,34 @@
+=== RUN   TestC8NumericOrderingProperties
+    mixed_numeric_test.go:42: transitivity "2" <= "1p4" <= "2.."
+    mixed_numeric_test.go:42: transitivity "2" <= "1p4" <= "2000e9223372036854775807"
+    mixed_numeric_test.go:42: transitivity "2" <= "0x10" <= "2.."
+    mixed_numeric_test.go:42: transitivity "2" <= "0x10" <= "1e-9223372036854775808"
+    mixed_numeric_test.go:42: transitivity "2" <= "0x10" <= "2000e9223372036854775807"
+    mixed_numeric_test.go:42: transitivity "10" <= "1p4" <= "2.."
+    mixed_numeric_test.go:42: transitivity "10" <= "1p4" <= "2000e9223372036854775807"
+    mixed_numeric_test.go:42: transitivity "10" <= "0x10" <= "2.."
+    mixed_numeric_test.go:42: transitivity "10" <= "0x10" <= "1e-9223372036854775808"
+    mixed_numeric_test.go:42: transitivity "10" <= "0x10" <= "2000e9223372036854775807"
+    mixed_numeric_test.go:42: transitivity "0.1" <= "1p4" <= "2000e9223372036854775807"
+    mixed_numeric_test.go:42: transitivity "0.1" <= "0x10" <= "1e-9223372036854775808"
+    mixed_numeric_test.go:42: transitivity "0.1" <= "0x10" <= "2000e9223372036854775807"
+    mixed_numeric_test.go:42: transitivity "2.." <= "2" <= "1p4"
+    mixed_numeric_test.go:42: transitivity "2.." <= "2" <= "0x10"
+    mixed_numeric_test.go:42: transitivity "2.." <= "10" <= "1p4"
+    mixed_numeric_test.go:42: transitivity "2.." <= "10" <= "0x10"
+    mixed_numeric_test.go:42: transitivity "1p4" <= "2.." <= "2"
+    mixed_numeric_test.go:42: transitivity "1p4" <= "2.." <= "10"
+    mixed_numeric_test.go:42: transitivity "1p4" <= "0x10" <= "1e-9223372036854775808"
+    mixed_numeric_test.go:50: numeric ordering violations: 41
+--- FAIL: TestC8NumericOrderingProperties (0.02s)
+=== RUN   TestC8ExtremeDecimalOrder
+    mixed_numeric_test.go:148: parseDecimal("2..") accepted non-decimal syntax
+    mixed_numeric_test.go:157: extreme order "-2000e9223372036854775807" < "-10" = 1
+    mixed_numeric_test.go:157: extreme order "1e-9223372036854775809" < "1e-9223372036854775808" = 1
+    mixed_numeric_test.go:157: extreme order "1e9223372036854775808" < "2000e9223372036854775807" = 1
+    mixed_numeric_test.go:165: extreme equality "2000e9223372036854775807" == "2e9223372036854775810" = -1
+    mixed_numeric_test.go:165: extreme equality "1e-9223372036854775808" == "10e-9223372036854775809" = -1
+--- FAIL: TestC8ExtremeDecimalOrder (0.00s)
+FAIL
+FAIL	opstool/internal/core/result	0.030s
+FAIL

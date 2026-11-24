@@ -2,6 +2,7 @@ package result
 
 import (
 	"fmt"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,6 +62,15 @@ func TestC6WideExactAssertions(t *testing.T) {
 		t.Fatalf("baseline should demonstrate collapsed decimal order: r00001=%d r00003=%d", base01, base03)
 	}
 	t.Logf("exact decimal positions r00003=%d r00001=%d; float64 baseline r00001=%d r00003=%d", pos03, pos01, base01, base03)
+}
+
+func parseNumeric(text string) (*big.Rat, bool) {
+	text = strings.TrimSpace(text)
+	if strings.Contains(text, "/") {
+		return nil, false
+	}
+	value, ok := new(big.Rat).SetString(text)
+	return value, ok
 }
 
 func TestC6DecimalFastPathMatchesRat(t *testing.T) {

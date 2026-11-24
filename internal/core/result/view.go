@@ -322,30 +322,16 @@ func isTimeType(typeName string) bool {
 		typeName == "interval"
 }
 
-func parseNumeric(text string) (*big.Rat, bool) {
-	text = strings.TrimSpace(text)
-	if strings.Contains(text, "/") {
-		return nil, false
-	}
-	value, ok := new(big.Rat).SetString(text)
-	return value, ok
-}
-
 func compareNumericText(a, b string) (int, bool) {
-	if av, ok := parseDecimal(a); ok {
-		if bv, ok := parseDecimal(b); ok {
-			return av.compare(bv), true
-		}
-	}
-	av, aok := parseNumeric(a)
+	av, aok := parseDecimal(a)
 	if !aok {
 		return 0, false
 	}
-	bv, bok := parseNumeric(b)
+	bv, bok := parseDecimal(b)
 	if !bok {
 		return 0, false
 	}
-	return av.Cmp(bv), true
+	return av.compare(bv), true
 }
 
 func compareNumericTextTotal(a, b string) int {
@@ -364,10 +350,7 @@ func compareNumericTextTotal(a, b string) int {
 }
 
 func isNumericText(text string) bool {
-	if _, ok := parseDecimal(text); ok {
-		return true
-	}
-	_, ok := parseNumeric(text)
+	_, ok := parseDecimal(text)
 	return ok
 }
 
@@ -377,6 +360,7 @@ type decimalValue struct {
 	whole    string
 	frac     string
 	order    int64
+	orderBig *big.Int
 }
 
 func parseDecimal(text string) (decimalValue, bool) {
@@ -394,13 +378,22 @@ func parseDecimal(text string) (decimalValue, bool) {
 	}
 	mantissa := text
 	var exponent int64
+	var exponentBig *big.Int
 	if index := strings.IndexAny(text, "eE"); index >= 0 {
 		mantissa = text[:index]
-		parsed, err := strconv.ParseInt(text[index+1:], 10, 64)
-		if err != nil {
-			return decimalValue{}, false
+		exponentText := text[index+1:]
+		parsed, err := strconv.ParseInt(exponentText, 10, 64)
+		if err == nil {
+			exponent = parsed
+		} else {
+			if !isDecimalExponent(exponentText) {
+				return decimalValue{}, false
+			}
+			exponentBig, _ = new(big.Int).SetString(exponentText, 10)
 		}
-		exponent = parsed
+	}
+	if strings.Count(mantissa, ".") > 1 {
+		return decimalValue{}, false
 	}
 	whole, frac := mantissa, ""
 	if index := strings.IndexByte(mantissa, '.'); index >= 0 {
@@ -432,14 +425,94 @@ func parseDecimal(text string) (decimalValue, bool) {
 		removed += len(whole) - len(trimmedWhole)
 		whole = trimmedWhole
 	}
-	scale := exponent - int64(originalFracLen) + int64(removed)
-	order := int64(len(whole)+len(frac)) + scale
-	return decimalValue{
+	value := decimalValue{
 		negative: negative,
 		whole:    whole,
 		frac:     frac,
-		order:    order,
-	}, true
+	}
+	digits := int64(len(whole) + len(frac))
+	fraction := int64(originalFracLen)
+	trimmed := int64(removed)
+	if exponentBig != nil {
+		value.orderBig = decimalOrder(exponent, exponentBig, digits, fraction, trimmed)
+		return value, true
+	}
+	order, ok := addInt64(exponent, digits)
+	if ok {
+		order, ok = subInt64(order, fraction)
+	}
+	if ok {
+		order, ok = addInt64(order, trimmed)
+	}
+	if ok {
+		value.order = order
+	} else {
+		value.orderBig = decimalOrder(exponent, nil, digits, fraction, trimmed)
+	}
+	return value, true
+}
+
+func isDecimalExponent(text string) bool {
+	if text == "" {
+		return false
+	}
+	index := 0
+	if text[0] == '+' || text[0] == '-' {
+		index++
+	}
+	start := index
+	for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+		index++
+	}
+	return index > start && index == len(text)
+}
+
+func decimalOrder(exponent int64, exponentBig *big.Int, digits, fraction, trimmed int64) *big.Int {
+	order := new(big.Int)
+	if exponentBig != nil {
+		order.Set(exponentBig)
+	} else {
+		order.SetInt64(exponent)
+	}
+	order.Add(order, big.NewInt(digits))
+	order.Sub(order, big.NewInt(fraction))
+	order.Add(order, big.NewInt(trimmed))
+	return order
+}
+
+func addInt64(a, b int64) (int64, bool) {
+	const maxInt64 = int64(1<<63 - 1)
+	const minInt64 = -maxInt64 - 1
+	if b > 0 && a > maxInt64-b || b < 0 && a < minInt64-b {
+		return 0, false
+	}
+	return a + b, true
+}
+
+func subInt64(a, b int64) (int64, bool) {
+	const maxInt64 = int64(1<<63 - 1)
+	const minInt64 = -maxInt64 - 1
+	if b > 0 && a < minInt64+b || b < 0 && a > maxInt64+b {
+		return 0, false
+	}
+	return a - b, true
+}
+
+func compareDecimalOrder(a, b decimalValue) int {
+	switch {
+	case a.orderBig != nil && b.orderBig != nil:
+		return a.orderBig.Cmp(b.orderBig)
+	case a.orderBig != nil:
+		return -big.NewInt(b.order).Cmp(a.orderBig)
+	case b.orderBig != nil:
+		return big.NewInt(a.order).Cmp(b.orderBig)
+	case a.order < b.order:
+		return -1
+	case a.order > b.order:
+		return 1
+	default:
+		return 0
+	}
 }
 
 func (a decimalValue) compare(b decimalValue) int {
@@ -465,12 +538,8 @@ func (a decimalValue) compare(b decimalValue) int {
 		}
 		return 1
 	}
-	cmp := 0
-	if a.order < b.order {
-		cmp = -1
-	} else if a.order > b.order {
-		cmp = 1
-	} else {
+	cmp := compareDecimalOrder(a, b)
+	if cmp == 0 {
 		length := max(len(a.whole)+len(a.frac), len(b.whole)+len(b.frac))
 		for i := 0; i < length; i++ {
 			left, right := a.digit(i), b.digit(i)
