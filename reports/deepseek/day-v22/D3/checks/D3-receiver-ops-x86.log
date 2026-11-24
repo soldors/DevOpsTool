@@ -1,0 +1,20 @@
+receiver arch=x86 MTA coinit=0x00000000
+fixture hwnd=009C112E pid=175176
+old root name="OpsTool old child name="-- old child enabled=1
+FOCUS#1 pid=16212
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+GO signaled
+INVOKED run button
+FOCUS#2 pid=175176
+FOCUS#3 pid=175176
+STRUCT#1 pid=175176 type=0 rt=[]
+STRUCT#2 pid=175176 type=1 rt=[]
+PROP#1 pid=175176 IsEnabled new=0 (variant=0)
+FOCUS#4 pid=175176
+STRUCT#3 pid=175176 type=0 rt=[]
+STRUCT#4 pid=175176 type=1 rt=[]
+PROP#2 pid=175176 IsEnabled new=1 (variant=-1)
+FOCUS#5 pid=175176
+COUNTS prop=2 struct=4 focus=5
+NONZERO_PROP_OR_STRUCT=1
+EXIT
