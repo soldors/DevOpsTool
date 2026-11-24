@@ -1,0 +1,5 @@
+=== RUN   TestN30FirstRoundE2E
+    ui_night30_sql_e2e_windows_test.go:76: E2E ok: titlebar/run/filter/detail/copy/csv/2 sessions
+--- PASS: TestN30FirstRoundE2E (0.33s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
