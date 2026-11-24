@@ -25,3 +25,5 @@ Evidence: INJECT|checks/G5-inject-run.log
 （证据补遗：日志更名对齐 Evidence 引用。）
 
 （证据补遗：clipboard.txt 补交。）
+
+（检查点前移至当前 HEAD：全部 Evidence 文件就位。）
