@@ -1,0 +1,5 @@
+=== RUN   TestNight30C4PreciseNumericTotalOrder
+    night30_compare_test.go:111: baseline numeric compare allocs/op=0
+--- PASS: TestNight30C4PreciseNumericTotalOrder (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.037s
