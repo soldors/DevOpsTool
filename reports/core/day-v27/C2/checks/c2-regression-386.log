@@ -1,0 +1,40 @@
+=== RUN   TestDay27C2CommitOrderAndOverwrite
+--- PASS: TestDay27C2CommitOrderAndOverwrite (0.00s)
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/flush
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/sync
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/close
+--- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry (0.01s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/flush (0.00s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/sync (0.00s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/close (0.01s)
+=== RUN   TestDay27C2CancelAroundSync
+=== RUN   TestDay27C2CancelAroundSync/before_sync
+=== RUN   TestDay27C2CancelAroundSync/after_sync
+--- PASS: TestDay27C2CancelAroundSync (0.00s)
+    --- PASS: TestDay27C2CancelAroundSync/before_sync (0.00s)
+    --- PASS: TestDay27C2CancelAroundSync/after_sync (0.00s)
+=== RUN   TestC9SameTargetControlledCommitOwnership
+--- PASS: TestC9SameTargetControlledCommitOwnership (0.01s)
+=== RUN   TestC9DifferentTargetsCancelIsolation
+--- PASS: TestC9DifferentTargetsCancelIsolation (0.01s)
+=== RUN   TestC9CloseCancelsRunningAndRejectsNewTasks
+--- PASS: TestC9CloseCancelsRunningAndRejectsNewTasks (0.01s)
+=== RUN   TestC9CloseDuringCommitKeepsSuccess
+--- PASS: TestC9CloseDuringCommitKeepsSuccess (0.00s)
+=== RUN   TestC9StartCloseRaceTerminals
+--- PASS: TestC9StartCloseRaceTerminals (0.01s)
+=== RUN   TestC5CancelBeforeCommitPreservesTarget
+--- PASS: TestC5CancelBeforeCommitPreservesTarget (0.00s)
+=== RUN   TestC5CancelAfterCommitKeepsSuccess
+--- PASS: TestC5CancelAfterCommitKeepsSuccess (0.00s)
+=== RUN   TestC5CancelDuringCommitCommitWins
+--- PASS: TestC5CancelDuringCommitCommitWins (0.00s)
+=== RUN   TestC5TimeoutPreservesTarget
+--- PASS: TestC5TimeoutPreservesTarget (0.00s)
+=== RUN   TestC5RenameFailureAndImmediateRetry
+--- PASS: TestC5RenameFailureAndImmediateRetry (0.01s)
+=== RUN   TestC5SuccessOverwriteWindowsEvidence
+--- PASS: TestC5SuccessOverwriteWindowsEvidence (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.095s

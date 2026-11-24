@@ -1,0 +1,5 @@
+before_sha256=4daaa4062f126c8074e6ff58931458325faf55a50141034206f359f96dc0c231
+after_sha256=653a3e19837ba1049f17a27347384b1f3870cd67ac011b0ad15caa0ed817b9d0
+rows=2
+bytes=24
+stages=flush,sync,close,rename

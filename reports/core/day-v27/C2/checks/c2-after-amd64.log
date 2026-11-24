@@ -1,0 +1,18 @@
+=== RUN   TestDay27C2CommitOrderAndOverwrite
+--- PASS: TestDay27C2CommitOrderAndOverwrite (0.01s)
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/flush
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/sync
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/close
+--- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry (0.02s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/flush (0.00s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/sync (0.00s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/close (0.01s)
+=== RUN   TestDay27C2CancelAroundSync
+=== RUN   TestDay27C2CancelAroundSync/before_sync
+=== RUN   TestDay27C2CancelAroundSync/after_sync
+--- PASS: TestDay27C2CancelAroundSync (0.01s)
+    --- PASS: TestDay27C2CancelAroundSync/before_sync (0.00s)
+    --- PASS: TestDay27C2CancelAroundSync/after_sync (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.049s

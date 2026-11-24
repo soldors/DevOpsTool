@@ -1,0 +1,23 @@
+=== RUN   TestDay27C2CommitOrderAndOverwrite
+    commit_order_test.go:34: commit stages = [flush close rename], want [flush sync close rename]
+--- FAIL: TestDay27C2CommitOrderAndOverwrite (0.00s)
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/flush
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/sync
+    commit_order_test.go:76: sync failure = <nil>, want storage error
+=== RUN   TestDay27C2StageFailuresPreserveTargetAndRetry/close
+    commit_order_test.go:90: close failure stages = [flush close], want [flush sync close]
+--- FAIL: TestDay27C2StageFailuresPreserveTargetAndRetry (0.00s)
+    --- PASS: TestDay27C2StageFailuresPreserveTargetAndRetry/flush (0.00s)
+    --- FAIL: TestDay27C2StageFailuresPreserveTargetAndRetry/sync (0.00s)
+    --- FAIL: TestDay27C2StageFailuresPreserveTargetAndRetry/close (0.00s)
+=== RUN   TestDay27C2CancelAroundSync
+=== RUN   TestDay27C2CancelAroundSync/before_sync
+=== RUN   TestDay27C2CancelAroundSync/after_sync
+    commit_order_test.go:135: cancel at sync = <nil>, want canceled
+--- FAIL: TestDay27C2CancelAroundSync (0.00s)
+    --- PASS: TestDay27C2CancelAroundSync/before_sync (0.00s)
+    --- FAIL: TestDay27C2CancelAroundSync/after_sync (0.00s)
+FAIL
+FAIL	opstool/internal/core/export	0.025s
+FAIL

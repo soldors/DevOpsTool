@@ -6,8 +6,8 @@
 //     内部引号翻倍；行结束符 \r\n；
 //   - 公式防护：以 =、+、@ 或 Tab 开头的单元格前置单引号
 //     （负号数字保持数值语义，见报告裁决点）；
-//   - 写入目标目录临时文件，成功后原子重命名为目标；取消或失败时
-//     清理临时文件且不改动既有目标文件；
+//   - 写入目标目录临时文件，Flush、Sync、Close 成功后原子重命名为目标；
+//     取消或失败时清理临时文件且不改动既有目标文件；
 //   - 进度事件按行数批量发布；取消只作用于本次导出。
 package export
 
@@ -65,6 +65,9 @@ type Service struct {
 	closed bool
 	// replaceFile 供测试注入重命名失败；生产实现为 os.Rename。
 	replaceFile   func(from, to string) error
+	flushWriter   func(*bufio.Writer) error
+	syncFile      func(*os.File) error
+	closeFile     func(*os.File) error
 	progressEvery int64
 }
 
@@ -73,6 +76,9 @@ func NewService(events *core.Dispatcher) *Service {
 		events:        events,
 		tasks:         make(map[core.TransferID]*exportTask),
 		replaceFile:   os.Rename,
+		flushWriter:   func(w *bufio.Writer) error { return w.Flush() },
+		syncFile:      func(f *os.File) error { return f.Sync() },
+		closeFile:     func(f *os.File) error { return f.Close() },
 		progressEvery: 1000,
 	}
 }
@@ -225,31 +231,32 @@ func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) 
 		}
 	})
 	if werr == nil {
-		if ferr := writer.Flush(); ferr != nil {
+		if ferr := s.flushWriter(writer); ferr != nil {
 			werr = core.NewError(core.ErrStorage, "export.write", "写入失败", ferr)
 		}
 	}
-	closeErr := temp.Close()
+	if werr == nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			werr = exportInterruptedError(ctxErr)
+		} else if serr := s.syncFile(temp); serr != nil {
+			werr = core.NewError(core.ErrStorage, "export.sync", "临时文件同步失败", serr)
+		}
+	}
+	closeErr := s.closeFile(temp)
 	if werr == nil {
 		if closeErr != nil {
 			werr = core.NewError(core.ErrStorage, "export.write", "临时文件关闭失败", closeErr)
+		}
+	}
+	if werr == nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			werr = exportInterruptedError(ctxErr)
 		}
 	}
 	if werr != nil {
 		cleanup()
 		s.fail(ctx, id, werr)
 		return nil, werr
-	}
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		// 取消或超时：清理临时文件。
-		cleanup()
-		state, kind := "canceled", core.ErrCanceled
-		if ctxErr == context.DeadlineExceeded {
-			state, kind = "failed", core.ErrTimeout
-		}
-		ce := core.NewError(kind, "export.write", "导出已取消，临时文件已清理", ctxErr)
-		s.publish(id, state, nil, ce)
-		return nil, ce
 	}
 	if err := s.replaceFile(tempName, req.TargetPath); err != nil {
 		cleanup()
@@ -266,6 +273,13 @@ func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) 
 	}
 	s.publish(id, "succeeded", outcome, nil)
 	return outcome, nil
+}
+
+func exportInterruptedError(err error) *core.Error {
+	if err == context.DeadlineExceeded {
+		return core.NewError(core.ErrTimeout, "export.write", "导出已超时，临时文件已清理", err)
+	}
+	return core.NewError(core.ErrCanceled, "export.write", "导出已取消，临时文件已清理", err)
 }
 
 func (s *Service) fail(ctx context.Context, id core.TransferID, err *core.Error) {
