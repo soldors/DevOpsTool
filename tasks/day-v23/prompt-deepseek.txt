@@ -1,0 +1,22 @@
+你是 OpsTool 的 DeepSeek。进入 D:\Codes\DevOpsTool\.cache\day-v23\deepseek-ui，分支 day-v23-deepseek，从 day-v23-follow-up-base 开工，集成产品基线 3461596。先核对分支、HEAD 与工作区，读取 D:\Codes\DevOpsTool\AGENT.md、D:\Codes\DevOpsTool\tasks\day-v23\README.md、deepseek.md、ownership.json 和 D:\Codes\DevOpsTool\tasks\day-v22\deepseek-review.md。GLM 和 Core 使用各自现行基线。
+
+D1（主）SQL 资源栏文字与徽标分区
+D2（主）Scintilla 选区和视口恢复
+D3（主）SQL 资源树键盘可达与目标隔离
+D4（主）UIA 双进程归属与结构参数验收
+D5（主）SQL 另存为原生回焦验收
+D6（候补）微软拼音组合和查找交互
+D7（候补）标题栏图标与紧凑布局
+D8（候补）Win7 SP1 和 Win10 独立验收
+D9（候补）跨 DPI、RDP 与读屏
+D10（候补）真实 GDI 绘制循环与资源
+
+首做 D1。沿当前界面原型复现 SQL 资源栏长文本与徽标的布局竞争，落实际修复并提交修前/修后证据。D2 走正常会话入口与真实 Scintilla 子窗，D3 验证真实键盘分发并保持浏览和执行目标分离。D4 用指定 PID 的已合入原生接收器复验双进程归属，D5 验证 3461596 的原生另存为回焦。缺环境时继续其他可执行项，已有证据仅作为基线。参考 D:\Codes\DevTools\db_ops_studio_ui，记录实际使用的 R01/R05/R07 对应实现。
+
+按机器所有权开发，app_windows.go 只允许 D2 的 SQL 编辑器视图字段，interaction_windows.go 只允许 D2 记视图与 D3 资源树按键。Core 保留结果、导出服务与 SQL 定位。其他共享问题交 Codex。保留只读权限、实验 UIA 开关和默认 GDI。只使用合成数据、测试窗口与隔离回环。前台操作须先取得独占授权并验证测试 PID/HWND/owner。截图仅含测试窗口，独立机器与模拟 DPI 分开记。
+
+每项独立提交 reports/deepseek/day-v23/<ID>/RESULT.md 及本项新证据。写一行 Status: PASS、Status: PARTIAL 或 Status: BLOCKED；写 Evidence: 层级|checks/<实际文件>。附修复前后、命令和退出码、系统与架构。首项验收结构通过后连续执行，把命令中的 D1 换成当前任务。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v23 -Agent DeepSeek -Task D1
+
+完成全部可执行项后独立提交 reports/deepseek/day-v23/FINAL.md。列每项状态、检查点、修复、可复跑证据、待实机和 Codex 联调项。运行定向与全量门禁，保留本地源码、证据与候选。
