@@ -1,0 +1,20 @@
+B148A vis=False class=Auto-Suggest Dropdown title=
+B1494 vis=False class=tooltips_class32 title=
+F146E vis=False class=Auto-Suggest Dropdown title=
+171458 vis=False class=tooltips_class32 title=
+C1474 vis=False class=tooltips_class32 title=
+9143A vis=False class=tooltips_class32 title=
+C145E vis=False class=tooltips_class32 title=
+D01338 vis=False class=_SearchEditBoxFakeWindow title=
+D130C vis=False class=tooltips_class32 title=
+641254 vis=False class=tooltips_class32 title=
+5711D6 vis=False class=tooltips_class32 title=
+C1486 vis=False class=ComboLBox title=
+BE12F0 vis=True class=#32770 title=下载文件 day18-g1.log
+D1278 vis=True class=OpsToolWorkbench title=OpsTool
+F1444 vis=False class=WorkerW title=
+E1472 vis=False class=ComboLBox title=
+C146A vis=False class=ComboLBox title=
+D1270 vis=True class=PseudoConsoleWindow title=
+D1408 vis=False class=IME title=Default IME
+181286 vis=False class=MSCTFIME UI title=MSCTFIME UI

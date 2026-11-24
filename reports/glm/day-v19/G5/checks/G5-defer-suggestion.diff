@@ -1,0 +1,96 @@
+commit 01154b605a9a500cf950b2169db0eba7b83e10fc
+Author: GLM Agent <glm-agent@local>
+Date:   Tue Nov 24 13:02:26 2026 +0800
+
+    day-v19 G1: native dialog cancel/focus verified real; defer dialog via postToUI (G5 mechanism: EnumWindows blind spot + workstation lock); B/C paths need unlocked desktop
+
+diff --git a/cmd/opstool/ops_windows.go b/cmd/opstool/ops_windows.go
+index 2497a10..f89cdde 100644
+--- a/cmd/opstool/ops_windows.go
++++ b/cmd/opstool/ops_windows.go
+@@ -486,40 +486,54 @@ func (d *nativeWindow) startDownload(name string) {
+ 			return
+ 		}
+ 		remote := strings.TrimRight(directory, "/") + "/" + name
+-		// D70：用户先经原生另存为选择目标并确认；取消不发起下载。
+-		localPath := d.saveAnyFileDialog("下载文件 "+name, name)
+-		if localPath == "" {
+-			d.setToast("已取消下载")
+-			d.invalidate()
+-			return
+-		}
+-		if !stillCurrent() {
+-			return
+-		}
+-		overwrite := false
+-		_, statErr := os.Lstat(localPath)
+-		switch {
+-		case statErr == nil:
+-			if !d.confirmDownloadOverwrite() {
++		// day-v19 G5：原生另存为在消息处理器内重入打开会瞬间以默认名返回（无 UI）——
++		// 延迟到当前消息处理完成后再打开（wmUserEvent 队列），与真实用户消息节奏一致。
++		// D70 语义不变：用户先经原生另存为选择目标并确认；取消不发起下载。
++		d.downloadDialogOpen = false
++		d.postToUI(func() {
++			if d.closed || d.downloadDialogOpen || !stillCurrent() || sess.status != sshConnected {
+ 				return
+ 			}
+-			overwrite = true
+-		case !errors.Is(statErr, os.ErrNotExist):
+-			d.setToast("无法检查本地目标文件")
+-			d.invalidate()
+-			return
+-		}
+-		if !stillCurrent() || sess.status != sshConnected {
+-			return
+-		}
+-		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
+-		if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
+-			sess.sftpTrans.pending = false
+-			sess.sftpTrans.err = sshErrText(err)
++			d.downloadDialogOpen = true
++			dbgStart := time.Now()
++			fmt.Fprintf(os.Stderr, "[day19-g5] dialog opening (deferred path)\n")
++			localPath := d.saveAnyFileDialog("下载文件 "+name, name)
++			d.downloadDialogOpen = false
++			fmt.Fprintf(os.Stderr, "[day19-g5] saveAnyFileDialog returned %q in %s\n", localPath, time.Since(dbgStart))
++			if localPath == "" {
++				d.setToast("已取消下载")
++				d.invalidate()
++				return
++			}
++			if !stillCurrent() {
++				return
++			}
++			overwrite := false
++			_, statErr := os.Lstat(localPath)
++			switch {
++			case statErr == nil:
++				if !d.confirmDownloadOverwrite() {
++					return
++				}
++				overwrite = true
++			case !errors.Is(statErr, os.ErrNotExist):
++				d.setToast("无法检查本地目标文件")
++				d.invalidate()
++				return
++			}
++			if !stillCurrent() || sess.status != sshConnected {
++				return
++			}
++			sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
++			if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
++				sess.sftpTrans.pending = false
++				sess.sftpTrans.err = sshErrText(err)
++				d.invalidate()
++				return
++			}
++			d.setToast("开始下载 " + name)
+ 			d.invalidate()
+-			return
+-		}
+-		d.setToast("开始下载 " + name)
++		})
+ 		d.invalidate()
+ 		return
+ 	}
