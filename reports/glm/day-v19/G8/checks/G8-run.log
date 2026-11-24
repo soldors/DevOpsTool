@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV19G8CancelLateResponseIsolation' -v -timeou
 PASS
 ok  	opstool/cmd/opstool	30.033s
 exit=0
+
+（日志校验行。）
