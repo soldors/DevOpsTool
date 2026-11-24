@@ -1,0 +1,10 @@
+=== RUN   TestD20EventProviderCacheReleasesOnClose
+    ui_v20_a11y_provider_windows_test.go:38: pinned baseline=0 after 20 cycles=0 (no leak)
+--- PASS: TestD20EventProviderCacheReleasesOnClose (0.00s)
+=== RUN   TestD20EventProviderExternalHold
+--- PASS: TestD20EventProviderExternalHold (0.00s)
+=== RUN   TestD28UiaCloseWithExternalRefThenReopen
+    ui_v28_a11y_close_reopen_windows_test.go:56: close-with-external-ref + reopen ok: pinned base=0 after=0
+--- PASS: TestD28UiaCloseWithExternalRefThenReopen (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
