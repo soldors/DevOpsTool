@@ -1,0 +1,8 @@
+goos: windows
+goarch: 386
+pkg: opstool/internal/core/result
+cpu: 12th Gen Intel(R) Core(TM) i7-12700H
+BenchmarkDay27C6MixedSort-20           	       3	  54633800 ns/op	 2142997 B/op	  104749 allocs/op
+BenchmarkDay27C6MixedRangeFilter-20    	       3	   4623300 ns/op	  302170 B/op	   13002 allocs/op
+PASS
+ok  	opstool/internal/core/result	0.361s

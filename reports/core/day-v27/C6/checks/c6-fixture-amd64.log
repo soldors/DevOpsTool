@@ -1,0 +1,4 @@
+=== RUN   TestDay27C6MixedFixtureAssertions
+--- PASS: TestDay27C6MixedFixtureAssertions (0.06s)
+PASS
+ok  	opstool/internal/core/result	0.077s

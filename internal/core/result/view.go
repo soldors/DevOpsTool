@@ -338,23 +338,19 @@ func compareNumericText(a, b string) (int, bool) {
 }
 
 func compareNumericTextTotal(a, b string) int {
-	if cmp, ok := compareNumericText(a, b); ok {
-		return cmp
+	av, aok := parseDecimal(a)
+	bv, bok := parseDecimal(b)
+	if aok && bok {
+		return av.compare(bv)
 	}
-	aNumeric, bNumeric := isNumericText(a), isNumericText(b)
 	switch {
-	case aNumeric && !bNumeric:
+	case aok && !bok:
 		return -1
-	case !aNumeric && bNumeric:
+	case !aok && bok:
 		return 1
 	default:
 		return strings.Compare(a, b)
 	}
-}
-
-func isNumericText(text string) bool {
-	_, ok := parseDecimal(text)
-	return ok
 }
 
 type decimalValue struct {
