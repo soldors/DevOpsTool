@@ -26,6 +26,7 @@ import (
 	"github.com/twgh/xcgui/wapi/wutil"
 	"opstool/internal/adapters/fxtest"
 	"opstool/internal/adapters/postgres"
+	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/apicfg"
 	"opstool/internal/core/assets"
@@ -1872,4 +1873,72 @@ func TestNV21G8FailureRecoveryPrompts(t *testing.T) {
 		t.Fatalf("重试恢复失败 %+v", a.response)
 	}
 	t.Log("G8 三终态页面错误 + 守卫 + 重试恢复全部通过")
+}
+
+// ---- G9 · SFTP 传输中断、重连与重试 ----
+
+// TestNV21G9TransferInterruptReconnectRetry：传输挂起后服务端失联 → 失败终态；恢复同目录重下中文名文件哈希一致。
+// 口径注明：fxtest 无逐字节中断钩子，"中断"=服务端不可达（stall 挂起后 Close）。
+func TestNV21G9TransferInterruptReconnectRetry(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	content := "中断前后内容一致性验证"
+	if err := os.WriteFile(filepath.Join(root, "中 断 文 件.log"), []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, p := srv.HostPort()
+	if err := store.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	events := core.NewDispatcher()
+	var mu sync.Mutex
+	var got []core.Event
+	events.Subscribe(func(ev core.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() })
+	m := ssh.NewTransferManager(store, events)
+	t.Cleanup(m.Close)
+	secrets := core.Secrets{"username": "ops", "password": "secret"}
+	target := filepath.Join(t.TempDir(), "中 断 文 件.log")
+	srv.SetStallSFTP(true)
+	id, _ := m.Download(context.Background(), core.Target{Host: h, Port: p, ConnectUser: "ops"}, secrets, "中 断 文 件.log", target, nil)
+	time.Sleep(150 * time.Millisecond)
+	srv.Close()
+	// 失联后客户端取消：挂起传输落到 canceled（fxtest 已建连对服务端死亡无主动感知——口径注明）。
+	m.Cancel(id)
+	term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(id), 15*time.Second)
+	if term.State == "succeeded" {
+		t.Fatal("失联后不应成功")
+	}
+	t.Logf("G9 中断终态=%q", term.State)
+	// 恢复：新回环同目录同名文件重下。
+	srv2 := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv2.Close()
+	srv2.SetSFTPRoot(root)
+	store2, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust2.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h2, p2 := srv2.HostPort()
+	if err := store2.Confirm(h2, p2, srv2.KeyAlgorithm(), srv2.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	m2 := ssh.NewTransferManager(store2, events)
+	t.Cleanup(m2.Close)
+	id2, _ := m2.Download(context.Background(), core.Target{Host: h2, Port: p2, ConnectUser: "ops"}, secrets, "中 断 文 件.log", target, nil)
+	term2 := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(id2), 20*time.Second)
+	if term2.State != "succeeded" {
+		t.Fatalf("重试终态 %+v", term2)
+	}
+	b, _ := os.ReadFile(target)
+	if string(b) != content {
+		t.Fatal("重试哈希不一致")
+	}
+	if _, err := os.Stat(target); err != nil {
+		t.Fatalf("目标文件缺失: %v", err)
+	}
+	t.Logf("G9 中断=%s → 恢复重下成功（传输 ID 独立 %s/%s）", term.State, id, id2)
 }

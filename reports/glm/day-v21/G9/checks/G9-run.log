@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV21G9TransferInterruptReconnectRetry' -v -timeout 180s
+=== RUN   TestNV21G9TransferInterruptReconnectRetry
+    ui_v21_modules_followup_windows_test.go:1916: G9 中断终态="canceled"
+    ui_v21_modules_followup_windows_test.go:1943: G9 中断=canceled → 恢复重下成功（传输 ID 独立 xfers-7993a9ea02b57e951b297c01/xfers-0017e322baa7a1c2c48d462f）
+--- PASS: TestNV21G9TransferInterruptReconnectRetry (0.18s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
