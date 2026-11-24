@@ -12,3 +12,5 @@ pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" 
 ```
 
 [HTML 原型](../long-run-v4/reference/deepseek_html_20261121_a12ad3.html) · [界面规范](../../docs/ui-design-spec.md) · [DevTools 参考索引](../long-run-v7/devtools-reference.md)
+
+[day-v26 联审记录](deepseek-review.md)

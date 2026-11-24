@@ -258,7 +258,9 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			}
 			cx += widths[i]
 		}
-		d.hits.add(lineR, act("row", "", abs), fmt.Sprintf("第 %d 行", abs+1))
+		hit := act("row", "", abs)
+		hit.resultRow = resultRowHit{snapshot: res, sessionID: s.id, sourceIndex: sourceRow}
+		d.hits.add(lineR, hit, fmt.Sprintf("第 %d 行", abs+1))
 		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}
 	// 截断提示

@@ -84,6 +84,7 @@ type nativeWindow struct {
 	focusIndex       int
 	keyboardFocus    bool // 键盘导航中（显示焦点环）；鼠标点击后清除
 	mouseDown        bool
+	pressedResultRow action
 	dragSplit        bool
 	splitterCaptured bool
 	dragStartY       int32

@@ -20,6 +20,20 @@ func (d *nativeWindow) resultRowCopyText() (text string, ok bool) {
 // clipboardWriter 为可注入的剪贴板写入（默认 setClipboardText），供失败路径单测替换。
 var clipboardWriter = func(owner uintptr, text string) bool { return setClipboardText(owner, text) }
 
+func (d *nativeWindow) copyResultRowShortcut() bool {
+	s := d.app.currentSession()
+	if d.app.module != moduleSQL || s == nil || s.view.resultTab != 0 || s.view.selected < 0 ||
+		d.connPicker.open || d.queryClosePrompt || d.popup != 0 || d.inputTarget().field.kind != "" {
+		return false
+	}
+	if focus, ok := d.hits.focusRect(d.focusIndex); ok && focus.action.kind != "result-copy-row" &&
+		!inside(d.layout.results, focus.rect.Left, focus.rect.Top) {
+		return false
+	}
+	d.copyResultRowAction()
+	return true
+}
+
 // copyResultRowAction shares feedback between the detail button and Ctrl+C.
 func (d *nativeWindow) copyResultRowAction() bool {
 	text, ok := d.resultRowCopyText()

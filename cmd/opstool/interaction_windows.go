@@ -77,7 +77,11 @@ func clampF(v, lo, hi float64) float64 {
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	r, ok := d.hits.at(x, y)
-	if ok && r.focus && d.hwnd != 0 {
+	d.pressedResultRow = action{}
+	if ok && r.action.kind == "row" {
+		d.pressedResultRow = r.action
+	}
+	if ok && (r.focus || r.action.kind == "row") && d.hwnd != 0 {
 		wapi.SetFocus(d.hwnd)
 	}
 	if ok && r.action.kind == "splitter" {
@@ -98,12 +102,17 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	pressedRow := d.pressedResultRow
+	d.pressedResultRow = action{}
 	if d.dragSplit {
 		d.endSplitDrag()
 		return
 	}
 	x, y := msgX(lParam), msgY(lParam)
 	r, ok := d.hits.at(x, y)
+	if pressedRow.kind == "row" && (!ok || r.action != pressedRow) {
+		return
+	}
 	if d.connPicker.open && r.action.kind != "conn-open" && !inside(d.layout.connPicker, x, y) {
 		d.connPickerClose()
 	}
@@ -264,11 +273,8 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		}
 	}
 	// D56：结果表格键盘操作（Ctrl+C 复制选中行原值；上下键移动选中行）。
-	if wParam == vkCKey && ctrlDown() && d.app.module == moduleSQL {
-		if s := d.app.currentSession(); s != nil && s.view.resultTab == 0 && s.view.selected >= 0 {
-			d.copyResultRowAction()
-			return true
-		}
+	if wParam == vkCKey && ctrlDown() && d.copyResultRowShortcut() {
+		return true
 	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
 	switch wParam {
@@ -703,7 +709,15 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.invalidate()
 	case "row":
-		if s := d.app.currentSession(); s != nil {
+		s := d.app.currentSession()
+		if d.app.module == moduleSQL && !d.connPicker.open && !d.queryClosePrompt &&
+			s != nil && s.view.resultTab == 0 && s.result != nil && s.result.status == statusDone &&
+			a.resultRow.snapshot == s.result && a.resultRow.sessionID == s.id &&
+			a.n >= 0 && a.n/d.currentResultPageSize()+1 == s.view.page {
+			order := visibleRowOrder(s.result, s.view)
+			if a.n >= len(order) || order[a.n] != a.resultRow.sourceIndex {
+				return
+			}
 			s.view.selected = a.n
 			d.app.inspector = true
 			d.relayout()

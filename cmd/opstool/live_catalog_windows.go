@@ -59,6 +59,9 @@ func (d *nativeWindow) loadLiveCatalog(s *session, req browse.BrowseRequest) {
 
 // A refresh preserves the last page while the same layer is being reloaded.
 func (d *nativeWindow) requestLiveCatalog(s *session, req browse.BrowseRequest, refresh bool) {
+	if d.live == nil {
+		return
+	}
 	asset, ok := d.live.assets.Get(core.AssetID(s.browse))
 	if !ok {
 		return

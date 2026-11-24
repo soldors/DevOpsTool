@@ -9,10 +9,17 @@ import "github.com/twgh/xcgui/wapi"
 
 // action 由一个种类和若干参数组成，用字符串编码便于调试。
 type action struct {
-	kind    string
-	a, b    string
-	n       int
-	catalog catalogRowScope
+	kind      string
+	a, b      string
+	n         int
+	catalog   catalogRowScope
+	resultRow resultRowHit
+}
+
+type resultRowHit struct {
+	snapshot    *resultSnapshot
+	sessionID   int
+	sourceIndex int
 }
 
 func act(kind string, a string, n int) action { return action{kind: kind, a: a, n: n} }
@@ -30,7 +37,10 @@ type hitRegistry struct {
 	regions []hitRegion
 }
 
-func (h *hitRegistry) reset() { h.regions = h.regions[:0] }
+func (h *hitRegistry) reset() {
+	clear(h.regions)
+	h.regions = h.regions[:0]
+}
 
 func (h *hitRegistry) add(rect wapi.RECT, a action, label string) {
 	h.regions = append(h.regions, hitRegion{rect: rect, action: a, label: label})
