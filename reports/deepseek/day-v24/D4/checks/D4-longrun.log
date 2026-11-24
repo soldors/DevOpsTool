@@ -1,0 +1,10 @@
+=== RUN   TestD24LongDraftDeliveredStatement
+    ui_v24_sql_longrun_windows_test.go:71: draft=2596B caretStmt starts="SELECT 2 AS 第二句, '" (delivered single statement, full text no truncation)
+--- PASS: TestD24LongDraftDeliveredStatement (0.03s)
+=== RUN   TestD24MultiStatementSelectionRejected
+--- PASS: TestD24MultiStatementSelectionRejected (0.00s)
+=== RUN   TestD24LongRunSessionAttribution
+    ui_v24_sql_longrun_windows_test.go:117: session id=1 runID="run-1-1795516188869808100" running=1 (attribution ok)
+--- PASS: TestD24LongRunSessionAttribution (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
