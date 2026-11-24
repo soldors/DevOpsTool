@@ -331,6 +331,13 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			return true
 		}
 		if d.app.inspector {
+			// D7: 关闭对象详情后，键盘回焦到原对象行（若仍可见）；否则回到可操作的树入口。
+			if s := d.app.currentSession(); s != nil && s.object != "" {
+				d.focusAfterPaint = act2("object", s.objectAsset, s.object)
+			} else {
+				d.focusAfterPaint = act("sql-obj-search", "", 0)
+			}
+			d.keyboardFocus = true
 			d.app.inspector = false
 			d.relayout()
 			return true

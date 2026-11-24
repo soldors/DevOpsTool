@@ -1,0 +1,6 @@
+=== RUN   TestD24TreeNavKeepsTarget
+--- PASS: TestD24TreeNavKeepsTarget (0.01s)
+=== RUN   TestD24InspectorCloseRefocus
+--- PASS: TestD24InspectorCloseRefocus (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
