@@ -1,6 +1,6 @@
-# DeepSeek 白天队列草案
+# DeepSeek 白天队列
 
-待 night-v17 双线收件、review、合并与测试完成后派发。负责原生 SQL 工作区、GDI 外壳与 Scintilla。 [派发条件与报告格式](README.md)
+以已联审的 day-v18 共同基线开工。负责原生 SQL 工作区、GDI 外壳与 Scintilla。 [派发条件与报告格式](README.md)
 
 | ID | 优先级 | 任务 | 用户入口与实操 | 验收件 |
 | --- | --- | --- | --- | --- |

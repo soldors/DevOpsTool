@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM')][string]$Agent,
     [Parameter(Mandatory)][ValidatePattern('^[DG](?:[1-9]|10)$')][string]$Task,
     [string]$WorktreesRoot,
-    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17')][string]$Queue = 'night-v14'
+    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18')][string]$Queue = 'night-v14'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +16,7 @@ $lane = if ($Agent -eq 'DeepSeek') {
 if (!$Task.StartsWith($lane.Prefix, [StringComparison]::Ordinal)) {
     throw "Task $Task does not belong to $Agent."
 }
-if ($Queue -ne 'night-v17' -and [int]$Task.Substring(1) -gt 6) {
+if ($Queue -in 'night-v14', 'night-v15', 'night-v16' -and [int]$Task.Substring(1) -gt 6) {
     throw "Task $Task is outside the six-item scope of $Queue."
 }
 $tree = Join-Path $WorktreesRoot $lane.Tree

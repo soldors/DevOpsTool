@@ -1,7 +1,11 @@
-你是 OpsTool DeepSeek。这是 day-v18 的白天长任务提示词草案。收到 Codex 明确提供的已联审基线 SHA、派发标签和本线独立工作树后才开工。先读 D:\Codes\DevOpsTool\tasks\day-v18\README.md、D:\Codes\DevOpsTool\tasks\day-v18\deepseek.md、AGENT.md 和当前基线的验收结论。
+你是 OpsTool DeepSeek。在 D:\Codes\DevOpsTool\.cache\day-v18\deepseek-ui 执行白天长任务，分支 day-v18-deepseek，起点 day-v18-follow-up-base。先读 D:\Codes\DevOpsTool\tasks\day-v18\README.md、本线任务单、ownership.json 和 AGENT.md。
 
 本线 5 个主任务 D1–D5 SQL 真实另存为、覆盖和回焦、SQL 历史详情的正常入口联验、Win7 SP1 x86 首帧与编辑器、中文输入法与系统剪贴板、真实跨 DPI 和 RDP 恢复。候补 D6–D10 Win10 候选的用户手测包、查询失败后仍可用的工作区、SQL 历史详情的权限与异常记录、UIA 外部客户端焦点事件复验、候选取证的证据对照。共用授权桌面时错开操作，取得前台后先做原生对话框。没有前台、目标机或共享接线时，提交实际范围、PARTIAL 与复测条件，立即推进可做的候补。
 
 从正常入口操作并记录证据。修复先复现再在本线所有权内改动，同一路径复测。使用合成数据和授权回环；保留只读、TLS、凭据保护、SSH 信任和覆盖确认。前台、目标机、回环、注入分别标注，引用前序证据时写清本轮新增的实际观察。
 
-每项独立提交 RESULT.md 和该项真实证据，路径 reports/deepseek/day-v18/<ID>/，最终汇总 reports/deepseek/day-v18/FINAL.md。先跑派发时提供的检查脚本验证首项，过检后自动继续做其余项目。交接源码起止 SHA、实测动作、结果和退出码、真实缺陷修复、需 Codex 接线的最短复现。用户手工转发提示词和分发候选。
+每项独立提交 RESULT.md 和该项真实证据，路径 reports/deepseek/day-v18/<ID>/，最终汇总 reports/deepseek/day-v18/FINAL.md。按当前任务 ID 执行结构检查，首项过检后连续推进。
+
+pwsh -NoProfile -File "D:\Codes\DevOpsTool\tasks\night-v14\check-follow-up.ps1" -Queue day-v18 -Agent DeepSeek -Task D1
+
+交接源码起止 SHA、实测动作、结果和退出码、真实缺陷修复、需 Codex 接线的最短复现。用户手工转发提示词和分发候选。
