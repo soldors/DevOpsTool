@@ -1,0 +1,9 @@
+你负责 OpsTool night-v30 Core 夜间开发。进入 D:/Codes/DevOpsTool/.cache/night-v30/core，核对分支 night-v30-core、标签 night-v30-follow-up-base、产品基线 f210da4。读 AGENT.md、tasks/night-v30/contract.md、core.md、ownership.json 和 tasks/day-v27/core-review.md。
+
+在同一工作树连续执行两轮。第一轮 C1–C15 主任务、C31–C45 候补；第二轮 C16–C30 主任务、C46–C60 候补。先做 C1–C5 的快照形状、时区及精确比较、CSV 落盘。按每五项更新文件索引，第一轮结束记录实际 HEAD 并直接继续第二轮。遇到 PG16、工具链或共享接口缺项时先记录具体证据，再推进下一项。优先复用夹具。所有前台或跨线授权问题留给 Codex。
+
+实行静默交付。聊天中不提问，不发送阶段进度、完成回复或通知，也无需等待用户决策。只通过本地 reports/core/night-v30/ 写 RESULT、每轮交接、最终报告与待裁决。确需真人的操作暂停该项并转入候补。只操作隔离回环、临时文件、合成数据与本线工作树。
+
+Core 修改限结果视图、CSV、SQL 分词和 PostgreSQL 适配器。共享桌面、GLM 文件及无授权外部服务不在执行范围内。每项独立提交 RESULT.md 与本次证据，调用 check-follow-up 过检。每轮末合跑全量 go test、go vet 和 x64/x86 构建。因会话预算结束时提交 RESUME.md 和实际 HEAD，继续会话时从最后一个已提交的检查点恢复。第二轮结束写 FINAL.md，并对账 60 个编号的实际状态。代码与报告留本地，早上由 Codex 联审。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue night-v30 -Agent Core -Task C1

@@ -1,14 +1,14 @@
 param(
     [Parameter(Mandatory)][ValidateSet('DeepSeek', 'GLM', 'Core')][string]$Agent,
-    [Parameter(Mandatory)][ValidatePattern('^[DGC](?:[1-9]|[1-3][0-9]|40)$')][string]$Task,
+    [Parameter(Mandatory)][ValidatePattern('^[DGC](?:[1-9]|[1-5][0-9]|60)$')][string]$Task,
     [string]$WorktreesRoot,
-    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'day-v18', 'day-v19', 'day-v20', 'day-v21', 'day-v22', 'day-v23', 'day-v24', 'day-v25', 'day-v26', 'day-v27', 'day-v28', 'day-v29')][string]$Queue = 'night-v14'
+    [ValidateSet('night-v14', 'night-v15', 'night-v16', 'night-v17', 'night-v30', 'day-v18', 'day-v19', 'day-v20', 'day-v21', 'day-v22', 'day-v23', 'day-v24', 'day-v25', 'day-v26', 'day-v27', 'day-v28', 'day-v29')][string]$Queue = 'night-v14'
 )
 
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (!$WorktreesRoot) { $WorktreesRoot = Join-Path $project ".cache/$Queue" }
-if ($Agent -eq 'Core' -and $Queue -notin 'day-v20', 'day-v27') {
+if ($Agent -eq 'Core' -and $Queue -notin 'day-v20', 'day-v27', 'night-v30') {
     throw "Core does not have a lane in $Queue."
 }
 if ($Queue -eq 'day-v27' -and $Agent -ne 'Core') {
@@ -30,7 +30,15 @@ $lane = if ($Agent -eq 'DeepSeek') {
 if (!$Task.StartsWith($lane.Prefix, [StringComparison]::Ordinal)) {
     throw "Task $Task does not belong to $Agent."
 }
-$taskLimit = if ($Queue -in 'day-v28', 'day-v29') { 40 } elseif ($Queue -in 'night-v14', 'night-v15', 'night-v16') { 6 } else { 10 }
+$taskLimit = if ($Queue -eq 'night-v30') {
+    60
+} elseif ($Queue -in 'day-v28', 'day-v29') {
+    40
+} elseif ($Queue -in 'night-v14', 'night-v15', 'night-v16') {
+    6
+} else {
+    10
+}
 if ([int]$Task.Substring(1) -gt $taskLimit) {
     throw "Task $Task is outside the $taskLimit-item scope of $Queue."
 }
@@ -45,6 +53,8 @@ $branch = Invoke-ProjectGit @('branch', '--show-current')
 if ($branch -cne "$Queue-$($lane.Slug)") { throw "Wrong branch: $branch." }
 $baseTag = if ($Queue -eq 'day-v28') {
     'day-v28-expanded-base'
+} elseif ($Queue -eq 'night-v30') {
+    'night-v30-follow-up-base'
 } elseif ($Agent -eq 'Core' -or ($Agent -eq 'GLM' -and $Queue -eq 'day-v22')) {
     "$Queue-$($lane.Slug)-follow-up-base"
 } else {

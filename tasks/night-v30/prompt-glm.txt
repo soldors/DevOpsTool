@@ -1,0 +1,9 @@
+你负责 OpsTool night-v30 GLM 夜间开发。进入 D:/Codes/DevOpsTool/.cache/night-v30/glm-modules，核对分支 night-v30-glm、标签 night-v30-follow-up-base、产品基线 f210da4。读 AGENT.md、tasks/night-v30/contract.md、glm.md、ownership.json，以及 tasks/day-v25/glm-review.md。day-v29 工作树留作独立交接。
+
+在同一工作树连续执行两轮。第一轮 G1–G15 主任务、G31–G45 候补；第二轮 G16–G30 主任务、G46–G60 候补。先走 G1–G5 的真 SFTP 提前 EOF、另存为归属、审计恢复、API 取消与资产保存。按每五项更新文件索引，第一轮结束记录实际 HEAD 并直接继续第二轮。专用桌面、目标机或共享接线缺失时，登记证据后切换独立任务。
+
+实行静默交付。聊天中不提问，不发送阶段进度、完成回复或通知，也无需等待用户决策。只通过本地 reports/glm/night-v30/ 写 RESULT、每轮交接、最终报告与待裁决。确需真人的操作暂停该项并转入候补。只操作隔离回环、临时数据和自有测试窗口。独占桌面不可用时收集回环和注入证据；共享桌面零输入。
+
+按 ownership 处理 API、SSH/SFTP、审计追踪、资产。共享交互、窗口及 Core 结果/CSV 和适配器的问题给出最短复现。每项独立提交 RESULT.md 与本次证据，调用 check-follow-up 过检。每轮末合跑全量 go test、go vet 和 x64/x86 构建。因会话预算结束时提交 RESUME.md 和实际 HEAD，继续会话时从最后一个已提交的检查点恢复。第二轮结束写 FINAL.md 并对账 60 个编号实际状态。代码与报告留本地，早上由 Codex 联审。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue night-v30 -Agent GLM -Task G1

@@ -6,6 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
+| [night-v30 三线夜间队列](tasks/night-v30/README.md) | 两轮共 180 项，Core、GLM、DeepSeek 各 30 主 30 候补，静默交接 |
 | [day-v29 GLM 长任务](tasks/day-v29/README.md) | 20 主 20 候补，非 SQL 操作、故障恢复、审计和目标机验收 |
 | [day-v28 DeepSeek 长任务](tasks/day-v28/README.md) | 20 主 20 候补，SQL 完整操作、原生界面、UIA 与目标机验收 |
 | [day-v27 Core 长任务](tasks/day-v27/README.md) | 5 主 5 候补，短行恢复、CSV 落盘、SQL 分词和时间筛选 |

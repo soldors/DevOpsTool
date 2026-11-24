@@ -1,0 +1,9 @@
+你负责 OpsTool night-v30 DeepSeek 夜间开发。进入 D:/Codes/DevOpsTool/.cache/night-v30/deepseek-ui，核对分支 night-v30-deepseek、标签 night-v30-follow-up-base、产品基线 f210da4。读 AGENT.md、tasks/night-v30/contract.md、deepseek.md、ownership.json 及指定 HTML、界面规范。day-v28 工作树留作独立交接。
+
+在同一工作树连续执行两轮。第一轮 D1–D15 主任务、D31–D45 候补；第二轮 D16–D30 主任务、D46–D60 候补。先做 D1–D5 的结果焦点、复制归属、长值、宽表横移和执行目标。按每五项更新文件索引，第一轮结束记录实际 HEAD 并直接继续第二轮。独占前台、真实 IME、系统缩放、目标机或外部自有读屏环境缺失时，保存实际证据并切换独立任务。
+
+实行静默交付。聊天中不提问，不发送阶段进度、完成回复或通知，也无需等待用户决策。只通过本地 reports/deepseek/night-v30/ 写 RESULT、每轮交接、最终报告与待裁决。确需真人的操作暂停该项并转入候补。只操作隔离运行和本线窗口，遵守本项目的原型、字体、图标与默认 GDI 以及实验 UIA 契约。
+
+按 ownership 处理 SQL 工作台、Scintilla、窗口外壳、绘制与实验 UIA。公共交互、Core 与 GLM 所有权问题给出最短复现。每项独立提交 RESULT.md 与本项证据，调用 check-follow-up 过检。每轮末合跑全量 go test、go vet 和 x64/x86 构建。因会话预算结束时提交 RESUME.md 和实际 HEAD，继续会话时从最后一个已提交的检查点恢复。第二轮结束写 FINAL.md 并对账 60 个编号实际状态。代码与报告留本地，早上由 Codex 联审。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue night-v30 -Agent DeepSeek -Task D1
