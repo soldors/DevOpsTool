@@ -1,0 +1,8 @@
+=== RUN   TestN30CopyFollowsVisibleOrder
+--- PASS: TestN30CopyFollowsVisibleOrder (0.01s)
+=== RUN   TestN30OldRowActionInvalid
+--- PASS: TestN30OldRowActionInvalid (0.00s)
+=== RUN   TestN30HistoryInsertKeepsDetail
+--- PASS: TestN30HistoryInsertKeepsDetail (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
