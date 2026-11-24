@@ -1,0 +1,8 @@
+=== RUN   TestN30CatalogRefreshIdentity
+--- PASS: TestN30CatalogRefreshIdentity (0.00s)
+=== RUN   TestN30CatalogOldPageNoop
+--- PASS: TestN30CatalogOldPageNoop (0.00s)
+=== RUN   TestN30CatalogSchemaSwitchNoop
+--- PASS: TestN30CatalogSchemaSwitchNoop (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
