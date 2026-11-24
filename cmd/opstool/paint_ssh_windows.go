@@ -15,10 +15,13 @@ import (
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	px := d.px
 	// G-v5：去掉大标题与功能说明行，主机列表+会话条+终端占满工作区。
-	if d.live != nil {
+	// day-v18 G1：live 且 SSH 桥可用（d.sshLive != nil）时与其他 live 模块一致渲染真实页——
+	// live 分支动作层（ssh-toggle/sftp-download）已接线，状态模型与 Demo 相同。
+	// live 但桥缺失（openSSHLive 失败）时保持门禁撤下，避免 Demo 模拟动作混入真实会话。
+	if d.live != nil && d.sshLive == nil {
 		p, c := d.painter, d.painter.col()
 		p.fillRect(dc, r, c.Panel)
-		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 尚未启用", "演示模式可试用主机确认、终端及传输界面。")
+		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 服务未就绪", "数据目录 SSH 服务初始化失败，请检查日志后重启。")
 		return
 	}
 	body := r

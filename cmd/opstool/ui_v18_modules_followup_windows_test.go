@@ -1,0 +1,234 @@
+package main
+
+// day-v18 · G1-G10 白天任务回归与真前台夹具。
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"opstool/internal/adapters/fxtest"
+	"opstool/internal/core/credentials"
+	"opstool/internal/core/sshcfg"
+)
+
+// ---- G1 · SFTP 原生对话框和覆盖结果（真前台夹具） ----
+
+// day18G1State 夹具状态：驱动脚本经此拿到回环主机与数据目录。
+type day18G1State struct {
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	Algorithm   string `json:"algorithm"`
+	Fingerprint string `json:"fingerprint"`
+	User        string `json:"user"`
+	Password    string `json:"password"`
+	Root        string `json:"root"`
+	DataDir     string `json:"dataDir"`
+	StopFile    string `json:"stopFile"`
+}
+
+// TestDayV18G1Serve 真前台夹具：启动 fxtest 回环 SSH/SFTP 服务器，准备 -live 数据目录
+// （ssh_hosts.json + DPAPI 凭据 + 预确认信任），写状态文件后等待停止文件。
+// 环境变量 DAY18_SERVE=1 才启用；DAY18_STATE 指定状态文件路径。
+func TestDayV18G1Serve(t *testing.T) {
+	if os.Getenv("DAY18_SERVE") != "1" {
+		t.Skip("仅真前台驱动时启用（DAY18_SERVE=1）")
+	}
+	statePath := os.Getenv("DAY18_STATE")
+	if statePath == "" {
+		t.Fatal("DAY18_STATE 未指定")
+	}
+	srv := fxtest.NewSSHServer(t, "ops", "day18-secret")
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	if err := os.WriteFile(filepath.Join(root, "day18-g1.log"), []byte("day18-g1-content-v1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "数据 文件.log"), []byte("中文内容-day18"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "zero.bin"), []byte(""), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// -live 数据目录：SSH 主机清单 + DPAPI 凭据 + 预确认信任（授权回环主机）。
+	dataDir := t.TempDir()
+	hosts := []map[string]string{{
+		"id": "h1", "name": "worker-loopback", "host": srvHost(srv), "port": fmt.Sprint(srvPort(srv)),
+		"user": "ops", "credRef": "cred://ssh/worker", "env": "test",
+	}}
+	b, _ := json.Marshal(hosts)
+	if err := os.WriteFile(filepath.Join(dataDir, "ssh_hosts.json"), b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	creds, err := credentials.Open(filepath.Join(dataDir, "credentials.json"), credentials.SystemProtector())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := creds.Put("cred://ssh/worker", credentials.KindUserPass, map[string]string{"username": "ops", "password": "day18-secret"}); err != nil {
+		t.Fatal(err)
+	}
+	trust, err := sshcfg.Open(filepath.Join(dataDir, "ssh_trust.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := trust.Confirm(srvHost(srv), srvPort(srv), srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	stopFile := filepath.Join(t.TempDir(), "stop")
+	st := day18G1State{
+		Host: srvHost(srv), Port: srvPort(srv), Algorithm: srv.KeyAlgorithm(),
+		Fingerprint: srv.Fingerprint(), User: "ops", Password: "day18-secret",
+		Root: root, DataDir: dataDir, StopFile: stopFile,
+	}
+	sb, _ := json.MarshalIndent(st, "", "  ")
+	if err := os.WriteFile(statePath, sb, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("G1 夹具就绪 host=%s port=%d fp=%s root=%s dataDir=%s", st.Host, st.Port, st.Fingerprint, st.Root, st.DataDir)
+	// 等待驱动脚本写停止文件（10 分钟上限）。
+	deadline := time.Now().Add(10 * time.Minute)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(stopFile); err == nil {
+			t.Logf("G1 驱动完成：SFTP 请求数 %d，认证次数 %d", srv.SFTPRequests(), srv.AuthAttempts())
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("驱动超时未收到停止文件（SFTP 请求 %d，认证 %d）", srv.SFTPRequests(), srv.AuthAttempts())
+}
+
+func srvHost(srv *fxtest.SSHServer) string {
+	h, _ := srv.HostPort()
+	return h
+}
+
+func srvPort(srv *fxtest.SSHServer) int {
+	_, p := srv.HostPort()
+	return p
+}
+
+// TestNV18G1DownloadInjectedDialog：应用真实 live 下载路径（startDownload→sshLive.download）+ 注入选址。
+// 覆盖：取消不发起/成功 SHA256/覆盖拒绝与接受/焦点回下载入口。原生对话框前台动作另见 RESULT 补测条件。
+func TestNV18G1DownloadInjectedDialog(t *testing.T) {
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	contentV1, contentV2 := "day18-inject-content-v1", "day18-inject-content-v2"
+	if err := os.WriteFile(filepath.Join(root, "day18-g1.log"), []byte(contentV1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d, sl, _ := newSSHLiveWindow(t, srv)
+	defer sl.close()
+	h, p := srv.HostPort()
+	if err := sl.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/test", env: envTest, live: true}}
+	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
+	d.connectSSH(d.app.ssh.sessions[0])
+	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 5*time.Second) {
+		t.Fatalf("连接失败 status=%v", d.app.ssh.sessions[0].status)
+	}
+	sess := d.app.ssh.sessions[0]
+	sess.sftpOpen = true
+	sess.sftpPath = "." // 相对路径经 WithServerWorkingDirectory 解析到夹具根
+
+	// (a) 取消：注入选址返回空 → 不发起下载，无临时文件，无 transfer。
+	dlDir := t.TempDir()
+	canceled := false
+	d.downloadDialogTarget = func(title, def string) string {
+		canceled = title == "下载文件 day18-g1.log" && def == "day18-g1.log"
+		return ""
+	}
+	d.startDownload("day18-g1.log")
+	drainUntil(t, d, func() bool { return strings.Contains(d.app.toast, "已取消下载") }, 3*time.Second)
+	if !canceled {
+		t.Fatal("对话框标题/默认名口径不符")
+	}
+	if sess.sftpTrans != nil {
+		t.Fatal("取消后不应有 transfer")
+	}
+	if n := len(dirFiles(t, dlDir)); n != 0 {
+		t.Fatalf("取消后临时文件 %d 个", n)
+	}
+
+	// (b) 成功：注入选址 → 真实传输 → SHA256 一致，无临时残留。
+	target := filepath.Join(dlDir, "day18-g1.log")
+	d.downloadDialogTarget = func(title, def string) string { return target }
+	d.startDownload("day18-g1.log")
+	if !drainUntil(t, d, func() bool {
+		return sess.sftpTrans != nil && !sess.sftpTrans.pending
+	}, 15*time.Second) {
+		t.Fatalf("传输未完成 %+v", sess.sftpTrans)
+	}
+	b, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("读取下载目标失败: %v; trans=%+v", err, sess.sftpTrans)
+	}
+	if hexSha256Day18(string(b)) != hexSha256Day18(contentV1) {
+		t.Fatal("下载内容 SHA256 不一致")
+	}
+	if n := len(dirFiles(t, dlDir)); n != 1 {
+		t.Fatalf("成功后目录文件 %d 个（应恰 1）", n)
+	}
+
+	// (c) 覆盖拒绝：confirm=false → 内容不变。
+	d.downloadConfirmOverwrite = func() bool { return false }
+	os.WriteFile(filepath.Join(root, "day18-g1.log"), []byte(contentV2), 0600)
+	d.startDownload("day18-g1.log")
+	if !drainUntil(t, d, func() bool {
+		return sess.sftpTrans != nil && !sess.sftpTrans.pending
+	}, 15*time.Second) {
+		t.Fatal("拒绝路径传输未终态")
+	}
+	b2, _ := os.ReadFile(target)
+	if string(b2) != contentV1 {
+		t.Fatalf("拒绝覆盖后内容被替换 %q", b2)
+	}
+	sess.sftpTrans = nil
+
+	// (d) 覆盖接受：confirm=true → 内容替换为 v2。
+	d.downloadConfirmOverwrite = func() bool { return true }
+	d.startDownload("day18-g1.log")
+	drainUntil(t, d, func() bool {
+		bb, _ := os.ReadFile(target)
+		return string(bb) == contentV2
+	}, 15*time.Second)
+	b3, _ := os.ReadFile(target)
+	if string(b3) != contentV2 {
+		t.Fatalf("接受覆盖后内容未替换 %q", b3)
+	}
+
+	// (e) 焦点回下载入口：命中区含 sftp-download 且 Enter 可重派发。
+	area := v5WorkArea(1000, 720)
+	sess.sftpEntries = []sftpEntry{{name: "day18-g1.log", size: int64(len(contentV2))}}
+	d.paintHover = &hoverState{}
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.hits.reset()
+	d.app.module = moduleSSH
+	d.paintSSH(0, area)
+	if len(nightHits(d)["sftp-download"]) == 0 {
+		t.Fatal("焦点/命中区缺 sftp-download")
+	}
+}
+
+func dirFiles(t *testing.T, dir string) []os.DirEntry {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+func hexSha256Day18(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}

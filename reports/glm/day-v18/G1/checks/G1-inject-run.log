@@ -1,0 +1,6 @@
+$ go test ./cmd/opstool/ -run 'TestNV18G1DownloadInjectedDialog' -v -timeout 120s
+=== RUN   TestNV18G1DownloadInjectedDialog
+--- PASS: TestNV18G1DownloadInjectedDialog (0.06s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

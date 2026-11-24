@@ -1,0 +1,2 @@
+=== RUN   TestDayV18G1Serve
+    ui_v18_modules_followup_windows_test.go:90: G1 夹具就绪 host=127.0.0.1 port=13946 fp=SHA256:DIT9liGESpq5C3387/stZL9mXDXoro3HJV7wRJHPcVc root=C:\Users\admin\AppData\Local\Temp\TestDayV18G1Serve580016470\001 dataDir=C:\Users\admin\AppData\Local\Temp\TestDayV18G1Serve580016470\002
