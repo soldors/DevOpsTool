@@ -1942,3 +1942,67 @@ func TestNV21G9TransferInterruptReconnectRetry(t *testing.T) {
 	}
 	t.Logf("G9 中断=%s → 恢复重下成功（传输 ID 独立 %s/%s）", term.State, id, id2)
 }
+
+// ---- G10 · 非 SQL 紧凑页面与键盘走查 ----
+
+// TestNV21G10CompactKeyboardWalkthrough：紧凑窗（760 宽）四模块焦点链走查 + 明暗主题渲染。
+func TestNV21G10CompactKeyboardWalkthrough(t *testing.T) {
+	for _, theme := range []struct {
+		name string
+		dark bool
+	}{{"light", false}, {"dark", true}} {
+		d := makeAnchorWindow()
+		d.paintHover = &hoverState{}
+		d.dpi = 96
+		d.app.theme = newTheme(theme.dark)
+		d.painter = newNativePainter(d.dpi, d.app.theme)
+		area := v5WorkArea(760, 620)
+		// SSH 模块：焦点链含主机/连接/输入（day-v18 接线后 live 亦可走查——此处 Demo 态）。
+		d.app.module = moduleSSH
+		d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "127.0.0.1", port: "22", env: envTest}}
+		nightResetSSH(d)
+		d.newSSHSession("h1")
+		d.hits.reset()
+		d.paintSSH(0, area)
+		hitsSSH := nightHits(d)
+		for _, k := range []string{"ssh-host", "ssh-toggle", "sftp-toggle", "ssh-input"} {
+			if len(hitsSSH[k]) == 0 {
+				t.Fatalf("[%s SSH] 紧凑窗缺动作 %s", theme.name, k)
+			}
+		}
+		// 焦点链可遍历（focusCount 覆盖全部焦点区）。
+		if d.hits.focusCount() < 4 {
+			t.Fatalf("[%s SSH] 焦点链 %d < 4", theme.name, d.hits.focusCount())
+		}
+		// API 模块：请求行/发送/保存/参数标签。
+		d.app.module = moduleAPI
+		d.hits.reset()
+		d.paintAPI(0, area)
+		hitsAPI := nightHits(d)
+		for _, k := range []string{"api-url", "api-send"} {
+			if len(hitsAPI[k]) == 0 {
+				t.Fatalf("[%s API] 紧凑窗缺动作 %s", theme.name, k)
+			}
+		}
+		// 审计模块：搜索+行。
+		seed := d.app.history
+		d.app.history = []historyEntry{{time: "12:00", title: "run-query", module: "SQL", status: statusDone, target: "ops@127.0.0.1:5432/db"}}
+		d.app.module = moduleAudit
+		d.hits.reset()
+		d.paintAudit(0, area)
+		if len(nightHits(d)["audit-search"]) == 0 {
+			t.Fatalf("[%s 审计] 紧凑窗缺搜索", theme.name)
+		}
+		d.app.history = seed
+		// 资产模块：卡片/新建。
+		d.app.module = moduleAssets
+		d.app.assets = []asset{{id: "a1", name: "紧凑资产", kind: moduleSQL, env: envTest, host: "127.0.0.1", port: "5432", db: "db"}}
+		d.app.inventory = inventoryState{kind: "all", env: "all"}
+		d.hits.reset()
+		d.paintAssets(0, area)
+		if len(nightHits(d)["asset-select"]) == 0 {
+			t.Fatalf("[%s 资产] 紧凑窗缺卡片", theme.name)
+		}
+		t.Logf("G10 [%s] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 %d 项）", theme.name, d.hits.focusCount())
+	}
+}

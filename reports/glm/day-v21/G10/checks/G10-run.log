@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV21G10CompactKeyboardWalkthrough' -v -timeout 120s
+=== RUN   TestNV21G10CompactKeyboardWalkthrough
+    ui_v21_modules_followup_windows_test.go:2006: G10 [light] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）
+    ui_v21_modules_followup_windows_test.go:2006: G10 [dark] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）
+--- PASS: TestNV21G10CompactKeyboardWalkthrough (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
