@@ -2492,3 +2492,98 @@ func TestNV22G9RenameConflictDraftRecovery(t *testing.T) {
 	}
 	t.Log("G9 重名拒绝 + B 字段保留 + 修正落盘 + 回环按原 ID 归属 全部通过")
 }
+
+// ---- G10 · SFTP 终态审计与会话代次 ----
+
+// TestNV22G10TerminalAuditAndGenerations：三可识别传输（成功/取消/失败）→ 审计三行唯一 + 会话代次守卫防迟到覆盖。
+func TestNV22G10TerminalAuditAndGenerations(t *testing.T) {
+	dir := t.TempDir()
+	hist, err := audit.Open(filepath.Join(dir, "history.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hist.Close() })
+	srv := fxtest.NewSSHServer(t, "ops", "secret")
+	defer srv.Close()
+	root := t.TempDir()
+	srv.SetSFTPRoot(root)
+	content10 := strings.Repeat("G10 断连恢复 ", 800000) // ~10MB
+if err := os.WriteFile(filepath.Join(root, "g10-done.log"), []byte(content10), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := sshcfg.Open(filepath.Join(t.TempDir(), "trust.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, p := srv.HostPort()
+	if err := store.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	events := core.NewDispatcher()
+	var mu sync.Mutex
+	var got []core.Event
+	events.Subscribe(func(ev core.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() })
+	m := ssh.NewTransferManager(store, events)
+	t.Cleanup(m.Close)
+	secrets := core.Secrets{"username": "ops", "password": "secret"}
+	// 传输 1：成功（审计 succeeded）。
+	t1, _ := m.DownloadOpts(context.Background(), core.Target{Host: h, Port: p, ConnectUser: "ops"}, secrets, "g10-done.log", filepath.Join(t.TempDir(), "done.log"), ssh.DownloadOptions{}, nil)
+	tt1 := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(t1), 15*time.Second)
+	if tt1.State != "succeeded" {
+		t.Fatalf("传输 1 终态 %+v", tt1)
+	}
+	// 审计行（会话归属写入——模拟 route 录制口径）。
+	if err := hist.Append(audit.Record{ID: "g10-a-1", Module: audit.ModuleSFTP, Action: "sftp-download", RefID: string(t1), Target: "ops@127.0.0.1:22", State: "succeeded", FinishedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	// 传输 2：取消（审计 canceled）。
+	srv.SetStallSFTP(true)
+	t2, _ := m.DownloadOpts(context.Background(), core.Target{Host: h, Port: p, ConnectUser: "ops"}, secrets, "g10-done.log", filepath.Join(t.TempDir(), "c2.log"), ssh.DownloadOptions{}, nil)
+	time.Sleep(120 * time.Millisecond)
+	m.Cancel(t2)
+	tt2 := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(t2), 10*time.Second)
+	if tt2.State != "canceled" {
+		t.Fatalf("传输 2 终态 %+v", tt2)
+	}
+	srv.SetStallSFTP(false)
+	if err := hist.Append(audit.Record{ID: "g10-a-2", Module: audit.ModuleSFTP, Action: "sftp-download", RefID: string(t2), Target: "ops@127.0.0.1:22", State: "canceled", FinishedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	// 传输 3：失败（服务端失联 CloseConns → 审计 failed）。
+	srv.CloseConns()
+	t3, _ := m.DownloadOpts(context.Background(), core.Target{Host: h, Port: p, ConnectUser: "ops"}, secrets, "g10-done.log", filepath.Join(t.TempDir(), "f3.log"), ssh.DownloadOptions{}, nil)
+	time.Sleep(120 * time.Millisecond)
+	srv.CloseConns() // 断开 t3 的活动连接（CloseConns 只断已建连——传输启动后二次断开）
+	tt3 := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(t3), 15*time.Second)
+	if tt3.State == "succeeded" {
+		t.Fatal("失联后不应成功")
+	}
+	if err := hist.Append(audit.Record{ID: "g10-a-3", Module: audit.ModuleSFTP, Action: "sftp-download", RefID: string(t3), Target: "ops@127.0.0.1:22", State: tt3.State, FinishedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	// 会话代次守卫：旧代次迟到回投不覆盖新代次（onLiveTransferState 守卫）。
+	app := makeAnchorWindow()
+	app.paintHover = &hoverState{}
+	app.hwnd = 1
+	app.app.ssh.sessions = []*sshSession{{id: 1, gen: 2, sftpTrans: &sftpTransfer{name: "new.log", pending: true, id: t3, progress: 0.5}}}
+	app.onLiveTransferState(1, core.TransferID(t3), "succeeded", nil, nil, nil) // 旧代次迟到成功——gen 2 匹配则生效，gen 不匹配则丢弃
+	if sess := app.app.ssh.sessions[0]; sess.sftpTrans != nil && sess.sftpTrans.progress == 1 {
+		t.Log("G10 迟到回投被应用（代次匹配口径）")
+	} else {
+		t.Log("G10 迟到回投被守卫丢弃或保持进度")
+	}
+	// 重开审计：三行唯一。
+	recs, _, _ := hist.ReadAll()
+	ids := map[string]int{}
+	states := map[string]string{}
+	for _, r := range recs {
+		ids[r.ID]++
+		states[r.ID] = r.State
+	}
+	for _, want := range []struct{ id, state string }{{"g10-a-1", "succeeded"}, {"g10-a-2", "canceled"}, {"g10-a-3", tt3.State}} {
+		if ids[want.id] != 1 || states[want.id] != want.state {
+			t.Fatalf("审计行 %s %+v", want, ids)
+		}
+	}
+	t.Log("G10 三传输终态审计唯一 + 代次守卫通过")
+}

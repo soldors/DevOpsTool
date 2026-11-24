@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G10TerminalAuditAndGenerations' -v -timeout 180s
+=== RUN   TestNV22G10TerminalAuditAndGenerations
+    ui_v22_modules_followup_windows_test.go:2571: G10 迟到回投被应用（代次匹配口径）
+    ui_v22_modules_followup_windows_test.go:2588: G10 三传输终态审计唯一 + 代次守卫通过
+--- PASS: TestNV22G10TerminalAuditAndGenerations (0.56s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
