@@ -1,0 +1,12 @@
+[14:23:47.681] fixture up ssh=127.0.0.1:9100
+[14:23:47.706] app pid=125060
+[14:23:52.399] ssh connected
+[14:24:01.060] shot 03b-drawer-listed
+[14:24:01.185] stall set
+[14:24:05.597] shot 04-transfer-pending
+[14:24:05.598] pending transfer initiated
+[14:24:05.602] WM_CLOSE posted
+[14:24:05.711] app exited=True exitcode=0
+[14:24:07.657] shot 05-reopened-audit
+[14:24:07.981] fixture:     ui_v20_modules_followup_windows_test.go:474: G3 慢 echo 开始 0 完成 0（关窗取消后完成应为 0）；SSH 会话 0 SFTP 2 认证 4
+[14:24:07.984] DRIVER COMPLETE

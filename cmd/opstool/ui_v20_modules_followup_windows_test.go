@@ -402,7 +402,6 @@ func TestDayV20G3Serve(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "day18-g3.log"), []byte(strings.Repeat("g", 1<<20)), 0600); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetStallSFTP(true)
 	var mu sync.Mutex
 	var slowStarted, slowCompleted int
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
