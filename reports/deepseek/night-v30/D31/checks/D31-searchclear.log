@@ -1,0 +1,6 @@
+=== RUN   TestN30SearchClearKeepsFocus
+--- PASS: TestN30SearchClearKeepsFocus (0.01s)
+=== RUN   TestN30FilterClearKeepsFocus
+--- PASS: TestN30FilterClearKeepsFocus (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
