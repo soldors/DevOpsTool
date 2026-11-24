@@ -31,3 +31,5 @@ Evidence: LOCAL|checks/G1-sha256.txt
 - 真实驱动：`pwsh -NoProfile -File G1-driver-script.ps1 ...` → 各阶段日志（G1-driver.log）
 - 注入回归：`go test ./cmd/opstool/ -run 'TestNV18G1DownloadInjectedDialog' -v` → exit 0
 - 全套：`go test ./...` → 15 包 ok
+
+（证据补遗：G1-sha256.txt 于本提交补齐。）
