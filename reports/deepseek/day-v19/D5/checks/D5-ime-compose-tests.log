@@ -1,0 +1,20 @@
+=== RUN   TestD52ImeComposeUpdate
+--- PASS: TestD52ImeComposeUpdate (0.00s)
+=== RUN   TestD52ImeComposeCommit
+--- PASS: TestD52ImeComposeCommit (0.00s)
+=== RUN   TestD52ImeComposeCancel
+--- PASS: TestD52ImeComposeCancel (0.00s)
+=== RUN   TestV705FindMatchesUTF8ByteRange
+--- PASS: TestV705FindMatchesUTF8ByteRange (0.00s)
+=== RUN   TestV705UTF8RangeRejectsSplitRune
+--- PASS: TestV705UTF8RangeRejectsSplitRune (0.00s)
+=== RUN   TestV705FindDocChangeRefreshes
+--- PASS: TestV705FindDocChangeRefreshes (0.00s)
+=== RUN   TestV705FindStatusStates
+--- PASS: TestV705FindStatusStates (0.00s)
+=== RUN   TestV901DecodeIMEText
+--- PASS: TestV901DecodeIMEText (0.00s)
+=== RUN   TestV901SequentialIMECommitsAndEmptyResult
+--- PASS: TestV901SequentialIMECommitsAndEmptyResult (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.072s
