@@ -231,7 +231,8 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				return true
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear",
 				"trace-row", "trace-detail-close", "trace-threshold", "trace-page-prev", "trace-page-next",
-				"audit-module", "audit-page-prev", "audit-page-next", "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh", "ssh-sess-close":
+				"audit-module", "audit-page-prev", "audit-page-next", "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh", "ssh-sess-close",
+				"browse", "object": // D3: 资源树键盘 Enter 激活连接(浏览,不改执行目标)与对象(详情)
 				d.dispatch(r.action)
 				return true
 			case "sql-find-input":

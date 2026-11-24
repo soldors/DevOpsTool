@@ -1,0 +1,9 @@
+=== RUN   TestD23TreeEnterBrowseKeepsTarget
+--- PASS: TestD23TreeEnterBrowseKeepsTarget (0.00s)
+=== RUN   TestD23TreeEnterObjectKeepsTarget
+--- PASS: TestD23TreeEnterObjectKeepsTarget (0.00s)
+=== RUN   TestD23TreeRowsInFocusChain
+    ui_v23_sql_tree_keyboard_windows_test.go:85: focus chain reached action kind="browse" at index 1
+--- PASS: TestD23TreeRowsInFocusChain (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
