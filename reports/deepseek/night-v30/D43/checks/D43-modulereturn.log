@@ -1,0 +1,4 @@
+=== RUN   TestN30ModuleReturnFocus
+--- PASS: TestN30ModuleReturnFocus (0.03s)
+PASS
+ok  	opstool/cmd/opstool	0.057s
