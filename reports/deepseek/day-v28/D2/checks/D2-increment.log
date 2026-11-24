@@ -1,0 +1,8 @@
+=== RUN   TestD28CopySwapBetweenPressRelease
+--- PASS: TestD28CopySwapBetweenPressRelease (0.00s)
+=== RUN   TestD28CopyNormalClickWrites
+--- PASS: TestD28CopyNormalClickWrites (0.00s)
+=== RUN   TestD28CopyCtrlCAndEnter
+--- PASS: TestD28CopyCtrlCAndEnter (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.037s

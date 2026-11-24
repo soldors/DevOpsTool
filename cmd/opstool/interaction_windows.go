@@ -78,8 +78,21 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	r, ok := d.hits.at(x, y)
 	d.pressedResultRow = action{}
+	d.pressedCopyValid = false
 	if ok && r.action.kind == "row" {
 		d.pressedResultRow = r.action
+	}
+	// D2：按下复制按钮时记录当前会话/快照/选中源行，释放时校验一致才写入。
+	if ok && r.action.kind == "result-copy-row" {
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.selected >= 0 {
+			order := visibleRowOrder(s.result, s.view)
+			if s.view.selected < len(order) {
+				d.pressedCopyValid = true
+				d.pressedCopySession = s.id
+				d.pressedCopySnap = s.result
+				d.pressedCopySource = order[s.view.selected]
+			}
+		}
 	}
 	if ok && (r.focus || r.action.kind == "row") && d.hwnd != 0 {
 		wapi.SetFocus(d.hwnd)
@@ -120,6 +133,23 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		d.cancelInputComposition()
 		d.focusIndex = d.hits.focusIndex(x, y)
 		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
+		// D2：复制按钮按下→释放之间若结果换代/切会话/选中源行变化，则失效不写入。
+		if r.action.kind == "result-copy-row" {
+			s := d.app.currentSession()
+			valid := d.pressedCopyValid && s != nil && s.result == d.pressedCopySnap &&
+				s.id == d.pressedCopySession && s.view.selected >= 0
+			if valid {
+				order := visibleRowOrder(s.result, s.view)
+				valid = s.view.selected < len(order) && order[s.view.selected] == d.pressedCopySource
+			}
+			d.pressedCopyValid = false
+			if !valid {
+				d.invalidate()
+				return
+			}
+			d.copyResultRowAction()
+			return
+		}
 		if d.app.module == moduleAPI && !d.app.api.authModal && r.action.kind == "api-url" {
 			d.apiURLEditAt(x, y)
 		} else {

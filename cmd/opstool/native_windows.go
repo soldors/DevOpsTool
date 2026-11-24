@@ -85,6 +85,12 @@ type nativeWindow struct {
 	keyboardFocus    bool // 键盘导航中（显示焦点环）；鼠标点击后清除
 	mouseDown        bool
 	pressedResultRow action
+	// D2(day-v28 增量)：复制按钮按下时记录的归属身份（会话/快照/源行）；释放时校验一致才写入，
+	// 避免按下与释放之间结果换代导致复制到新快照内容。
+	pressedCopyValid   bool
+	pressedCopySession int
+	pressedCopySnap    *resultSnapshot
+	pressedCopySource  int
 	dragSplit        bool
 	splitterCaptured bool
 	dragStartY       int32

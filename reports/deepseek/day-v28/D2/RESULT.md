@@ -40,3 +40,16 @@ go test ./cmd/opstool/ -run 'TestD28RowApplySameSnapshot|TestD28RowStaleAfterSwa
 ## 源码改动（本线所有权）
 
 - 无产品源码改动（现身份机制已正确）。新增 `cmd/opstool/ui_v28_sql_rowidentity_windows_test.go`（4 用例）。
+
+## 增量（day-v28 批次2 · Codex 复现补修）
+
+Codex 复现：打开结果详情，按下「复制本行原值」按钮后、释放前把当前结果替换为新快照并重绘；释放(`onMouseUp`)后 `copyResultRowAction` 读**当前(新)快照**内容写入。根因：`onMouseUp` 只记忆 `row` 的 pressedResultRow，复制按钮按下无归属校验。**修复**：`onMouseDown` 对 `result-copy-row` 记录 `{会话 id, 快照指针, 选中源行 sourceIndex}`；`onMouseUp` 复制分支校验当前会话/快照指针/源行一致才写入，否则失效无写入。
+
+Evidence: INJECT|checks/D2-increment.log
+
+- `TestD28CopySwapBetweenPressRelease`：按下复制→换代(新快照)→释放 → **无写入**(writes=0)（修前会写新快照）。
+- `TestD28CopyNormalClickWrites`：同记录按下→释放 → 写 1 次、内容=ROW1。
+- `TestD28CopyCtrlCAndEnter`：Ctrl+C 与复制按钮 dispatch 各写 1 次（同一记录正常）。
+
+命令：`go test ./cmd/opstool/ -run 'TestD28CopySwapBetweenPressRelease|TestD28CopyNormalClickWrites|TestD28CopyCtrlCAndEnter' -v`（exit 0，3 PASS）。
+源码：`cmd/opstool/native_windows.go`（pressedCopy 字段）、`cmd/opstool/interaction_windows.go`（onMouseDown 记录 / onMouseUp 校验）；新增 `cmd/opstool/ui_v28_sql_copy_mouseinc_windows_test.go`。
