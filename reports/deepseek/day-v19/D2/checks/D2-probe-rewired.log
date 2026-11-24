@@ -1,0 +1,7 @@
+=== POSITIVE CONTROL (Notepad) ===
+POSCTRL_SKIP notepad-window-not-found
+=== SUBJECT (OpsTool -uia-experimental) ===
+SUBJECT focusSub=ok propSub=ok structSub=ok
+SUBJECT_EVENT_COUNTS focus=0 property=0 structure=0
+SUBJECT_EVENTS_FIRED=False
+D1_PROBE_DONE

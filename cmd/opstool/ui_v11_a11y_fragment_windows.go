@@ -29,11 +29,14 @@ var (
 )
 
 type uiaWindow struct {
-	hwnd   atomic.Uintptr
-	root   *uiaWindowProvider
-	view   atomic.Pointer[uiaView]
-	post   atomic.Pointer[func(uiaItem, bool)]
-	nextID int32 // written by the window thread
+	hwnd     atomic.Uintptr
+	root     *uiaWindowProvider
+	view     atomic.Pointer[uiaView]
+	post     atomic.Pointer[func(uiaItem, bool)]
+	nextID   int32 // written by the window thread
+	// V19: stable per-item provider objects for raising UIA events (id → provider). Guarded by
+	// the window thread only (publish/raise run on the UI thread).
+	providers map[int32]*uiaWindowProvider
 }
 
 type uiaView struct {
@@ -96,6 +99,9 @@ func (window *uiaWindow) publish(view *uiaView) {
 		}
 	}
 	window.view.Store(view)
+	// V19: raise UIA events for the diff between the previous and current view (no-op when no
+	// client is listening; wrapped in recover so a raise failure never affects GDI painting).
+	uiaRaiseViewDiff(window, old, view)
 }
 
 func (window *uiaWindow) rootRef(out **uiaInterface, fragmentRoot bool) uintptr {

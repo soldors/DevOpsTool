@@ -1,0 +1,8 @@
+=== RUN   TestD2NoChangeNoEvents
+--- PASS: TestD2NoChangeNoEvents (0.00s)
+=== RUN   TestD2NameEnabledFocusStructure
+--- PASS: TestD2NameEnabledFocusStructure (0.00s)
+=== RUN   TestD2ProviderCacheStable
+--- PASS: TestD2ProviderCacheStable (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
