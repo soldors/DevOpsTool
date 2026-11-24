@@ -1,0 +1,4 @@
+=== RUN   TestN30DarkVsLightTheme
+--- PASS: TestN30DarkVsLightTheme (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.029s
