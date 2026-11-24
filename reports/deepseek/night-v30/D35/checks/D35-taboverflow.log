@@ -1,0 +1,8 @@
+=== RUN   TestN30TabCycle
+--- PASS: TestN30TabCycle (0.00s)
+=== RUN   TestN30TabCloseNeighbour
+--- PASS: TestN30TabCloseNeighbour (0.00s)
+=== RUN   TestN30TabRemoveActiveValid
+--- PASS: TestN30TabRemoveActiveValid (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.035s
