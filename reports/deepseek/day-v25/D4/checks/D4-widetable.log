@@ -1,0 +1,10 @@
+=== RUN   TestD25RowOriginalNullVsEmpty
+--- PASS: TestD25RowOriginalNullVsEmpty (0.00s)
+=== RUN   TestD25CopyUsesVisibleOrder
+--- PASS: TestD25CopyUsesVisibleOrder (0.00s)
+=== RUN   TestD25ResultReplacementInvalidatesSelection
+--- PASS: TestD25ResultReplacementInvalidatesSelection (0.01s)
+=== RUN   TestD25DualSessionSelectionIndependent
+--- PASS: TestD25DualSessionSelectionIndependent (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
