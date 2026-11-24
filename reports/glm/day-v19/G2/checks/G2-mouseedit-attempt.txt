@@ -1,0 +1,2 @@
+桌面状态：锁屏（day-v19 G1 运行中 08C 截图捕获锁屏界面）；鼠标定位光标编辑未执行。
+回环 echo 夹具：TestDayV19G2Serve（本线 ui_v19_modules_followup_windows_test.go）。
