@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV22G9RenameConflictDraftRecovery' -v -timeout 120s
+=== RUN   TestNV22G9RenameConflictDraftRecovery
+    ui_v22_modules_followup_windows_test.go:2493: G9 重名拒绝 + B 字段保留 + 修正落盘 + 回环按原 ID 归属 全部通过
+--- PASS: TestNV22G9RenameConflictDraftRecovery (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

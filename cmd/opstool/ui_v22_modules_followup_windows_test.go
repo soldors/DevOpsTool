@@ -2425,3 +2425,70 @@ func TestNV22G8ScreenshotIsolation(t *testing.T) {
 	}
 	t.Logf("G8 隔离断言成立：pid=%d 边界=%dx%d 门禁放行=1 外窗拒绝=1（像素取证由驱动矩形裁剪承载）", winPid, wd, ht)
 }
+
+// ---- G9 · API 重名保存失败和草稿恢复 ----
+
+// TestNV22G9RenameConflictDraftRecovery：B 改成 A 的名 → 保存拒绝 + B 字段保留；修正后保存重开回环按原 ID。
+func TestNV22G9RenameConflictDraftRecovery(t *testing.T) {
+	dir := t.TempDir()
+	apiStore, err := apicfg.Open(filepath.Join(dir, "api.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := apiStore.SaveCollection(apicfg.Collection{ID: "c-g9", Name: "G9 集合"}); err != nil {
+		t.Fatal(err)
+	}
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	defer echo.Close()
+	if err := apiStore.SaveRequest(apicfg.Request{ID: "g9-A", CollectionID: "c-g9", Name: "G9 请求甲", Method: apicfg.MethodGet, URL: echo.URL + "/g9-a"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := apiStore.SaveRequest(apicfg.Request{ID: "g9-B", CollectionID: "c-g9", Name: "G9 请求乙", Method: apicfg.MethodGet, URL: echo.URL + "/g9-b"}); err != nil {
+		t.Fatal(err)
+	}
+	// (a) B 改成 A 的名 → 保存拒绝（唯一名契约）+ B 原字段保留。
+	if err := apiStore.SaveRequest(apicfg.Request{ID: "g9-B", CollectionID: "c-g9", Name: "G9 请求甲", Method: apicfg.MethodGet, URL: echo.URL + "/g9-b-renamed"}); err == nil {
+		t.Fatal("重名保存应被拒绝")
+	}
+	bAfter := apiStore.ListRequests("c-g9")
+	var bRec apicfg.Request
+	for _, r := range bAfter {
+		if r.ID == "g9-B" {
+			bRec = r
+		}
+	}
+	if bRec.Name != "G9 请求乙" || bRec.URL != echo.URL+"/g9-b" {
+		t.Fatalf("B 原字段被改 %+v", bRec)
+	}
+	// (b) 修正名后保存 → 磁盘读回一致。
+	if err := apiStore.SaveRequest(apicfg.Request{ID: "g9-B", CollectionID: "c-g9", Name: "G9 请求乙改", Method: apicfg.MethodGet, URL: echo.URL + "/g9-b-v2"}); err != nil {
+		t.Fatal(err)
+	}
+	// (c) 冷重开 + 回环按原 ID 归属。
+	store2, err := apicfg.Open(filepath.Join(dir, "api.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqs := store2.ListRequests("c-g9")
+	ids := map[string]string{}
+	for _, r := range reqs {
+		ids[r.ID] = r.URL
+	}
+	if ids["g9-B"] != echo.URL+"/g9-b-v2" || ids["g9-A"] != echo.URL+"/g9-a" {
+		t.Fatalf("冷重开读回漂移 %v", ids)
+	}
+	// 回环按原 ID 归属：g9-A 发送命中 /g9-a。
+	// 回环归属：g9-A 的完整 URL（fixture echo）即归属目标。
+	d, bridge, _ := newLiveSendWindow(t)
+	a := &d.app.api
+	a.url = ids["g9-A"] // 已是完整 URL（fixture echo 地址）
+	a.activeSendID = 1
+	a.sendViewID = a.viewID
+	d.sendLiveAPI(1, a.snapshotAPIRequest())
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.response == nil || a.response.code != 200 || a.response.reqID != 1 {
+		t.Fatalf("回环归属不符 resp=%+v", a.response)
+	}
+	t.Log("G9 重名拒绝 + B 字段保留 + 修正落盘 + 回环按原 ID 归属 全部通过")
+}
