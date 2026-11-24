@@ -1,0 +1,14 @@
+=== RUN   TestD52ImeComposeUpdate
+--- PASS: TestD52ImeComposeUpdate (0.00s)
+=== RUN   TestD52ImeComposeCommit
+--- PASS: TestD52ImeComposeCommit (0.00s)
+=== RUN   TestD52ImeComposeCancel
+--- PASS: TestD52ImeComposeCancel (0.00s)
+=== RUN   TestD4SetClipboardSynthetic
+    ui_v18_sql_clipboard_windows_test.go:17: clipboard set: "夜测合成值行1\t中文,值\n第二行 \"q\""
+--- PASS: TestD4SetClipboardSynthetic (0.00s)
+=== RUN   TestD4CopyResultRowWritesClipboard
+    ui_v18_sql_clipboard_windows_test.go:31: copied row to clipboard
+--- PASS: TestD4CopyResultRowWritesClipboard (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.049s

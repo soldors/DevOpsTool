@@ -1,0 +1,15 @@
+copyRowTest:
+=== RUN   TestD4CopyResultRowWritesClipboard
+    ui_v18_sql_clipboard_windows_test.go:31: copied row to clipboard
+--- PASS: TestD4CopyResultRowWritesClipboard (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.026s
+readback1=[合成中文	42]
+setTest:
+=== RUN   TestD4SetClipboardSynthetic
+    ui_v18_sql_clipboard_windows_test.go:17: clipboard set: "夜测合成值行1\t中文,值\n第二行 \"q\""
+--- PASS: TestD4SetClipboardSynthetic (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.028s
+readback2=[夜测合成值行1	中文,值
+第二行 "q"]
