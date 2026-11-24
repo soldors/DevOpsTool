@@ -1,0 +1,2 @@
+dual-screen: display1=0,0 1707x1067; display2=2560,-87 1920x1080; both DPI 96
+moved_to_screen2 rect=2660,20 1000x720 visible=True
