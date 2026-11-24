@@ -34,6 +34,9 @@ type uiaWindow struct {
 	view   atomic.Pointer[uiaView]
 	post   atomic.Pointer[func(uiaItem, bool)]
 	nextID int32 // written by the window thread
+	// V20: event provider cache (item id → provider held with one extra ref for raising events).
+	// Guarded by UI-thread use; released in closeUIARoot so repeated open/close does not leak pins.
+	eventProviders map[int32]*uiaWindowProvider
 }
 
 type uiaView struct {
