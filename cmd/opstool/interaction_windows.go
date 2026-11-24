@@ -264,10 +264,14 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		}
 	}
 	// D56：结果表格键盘操作（Ctrl+C 复制选中行原值；上下键移动选中行）。
+	// D1(day-v26)：仅当焦点不在文本输入（查找/资源搜索/结果筛选/API 字段）时，Ctrl+C 才复制结果行；
+	// 输入框获得焦点时 Ctrl+C 应归输入框/系统处理，不抢占结果行复制。
 	if wParam == vkCKey && ctrlDown() && d.app.module == moduleSQL {
-		if s := d.app.currentSession(); s != nil && s.view.resultTab == 0 && s.view.selected >= 0 {
-			d.copyResultRowAction()
-			return true
+		if d.inputTarget().field.kind == "" {
+			if s := d.app.currentSession(); s != nil && s.view.resultTab == 0 && s.view.selected >= 0 {
+				d.copyResultRowAction()
+				return true
+			}
 		}
 	}
 	// Ctrl+Tab 切标签（非编辑器焦点时也生效）
