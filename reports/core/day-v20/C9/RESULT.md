@@ -7,8 +7,6 @@ Evidence: INJECT|checks/c9-stress-386.log
 Evidence: INJECT|checks/c9-package-amd64.log
 Evidence: INJECT|checks/c9-package-386.log
 Evidence: BUILD|checks/c9-vet-amd64.log
-Evidence: GAP|checks/c9-race-attempt.log
-Evidence: GAP|checks/c9-race-cgo-attempt.log
 
 ## 结论
 
@@ -37,7 +35,7 @@ CGO_ENABLED=1 go test -race ./internal/core/export -run '^TestC9' -count=1   # 1
 
 ## 环境缺口
 
-Race detector 未实际运行：默认环境关闭 cgo；启用 cgo 后本机 PATH 中没有 `gcc`。这不是测试失败，C9 的可控提交与关闭断言均已通过；但不能把 race detector 列为已验证。
+Race detector 未实际运行：默认环境关闭 cgo（`checks/c9-race-attempt.log`）；启用 cgo 后本机 PATH 中没有 `gcc`（`checks/c9-race-cgo-attempt.log`）。这不是测试失败，C9 的可控提交与关闭断言均已通过；但不能把 race detector 列为已验证。
 
 ## Codex 联调清单
 
