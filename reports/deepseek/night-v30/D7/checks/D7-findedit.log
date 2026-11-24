@@ -1,0 +1,8 @@
+=== RUN   TestN30FindEditKeepsUser
+--- PASS: TestN30FindEditKeepsUser (0.05s)
+=== RUN   TestN30FindUndoRestores
+--- PASS: TestN30FindUndoRestores (0.02s)
+=== RUN   TestN30FindShrinkBounds
+--- PASS: TestN30FindShrinkBounds (0.03s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
