@@ -1,0 +1,4 @@
+=== RUN   TestC10FormulaGuardAndNegativeOriginals
+--- PASS: TestC10FormulaGuardAndNegativeOriginals (0.00s)
+PASS
+ok  	opstool/internal/core/export	0.013s
