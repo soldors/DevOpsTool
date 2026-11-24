@@ -1,0 +1,11 @@
+=== RUN   TestD21EventProviderChurn
+    ui_v21_a11y_refreentry_windows_test.go:37: pinned base=0 peak=9 after=0 (no leak)
+--- PASS: TestD21EventProviderChurn (0.00s)
+=== RUN   TestD21ExternalHoldReopen
+--- PASS: TestD21ExternalHoldReopen (0.00s)
+=== RUN   TestD21CloseDuringRaiseSafe
+--- PASS: TestD21CloseDuringRaiseSafe (0.01s)
+=== RUN   TestD21GdiHandlesAvailable
+--- PASS: TestD21GdiHandlesAvailable (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
