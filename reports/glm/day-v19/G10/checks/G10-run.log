@@ -5,3 +5,5 @@ $ go test ./cmd/opstool/ -run 'TestNV19G10SameNameAcrossDirs' -v -timeout 120s
 PASS
 ok  	opstool/cmd/opstool	(cached)
 exit=0
+
+（日志校验行。）

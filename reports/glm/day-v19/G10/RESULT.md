@@ -13,3 +13,5 @@ Evidence: LOOPBACK|checks/G10-run.log
 ## 命令与退出码
 
 `go test ./cmd/opstool/ -run 'TestNV19G10SameNameAcrossDirs' -v` → exit 0。
+
+（检查点前移。）
