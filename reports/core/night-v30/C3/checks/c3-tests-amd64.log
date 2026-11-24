@@ -1,0 +1,6 @@
+=== RUN   TestNight30C3TimeTotalOrder
+--- PASS: TestNight30C3TimeTotalOrder (0.01s)
+=== RUN   TestNight30C3TimeInvalidEquality
+--- PASS: TestNight30C3TimeInvalidEquality (0.00s)
+PASS
+ok  	opstool/internal/core/result	0.045s
