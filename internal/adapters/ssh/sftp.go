@@ -307,10 +307,15 @@ func copyWithProgress(ctx context.Context, dst io.Writer, src io.Reader, total i
 			if writeErr != nil {
 				return current, core.NewError(core.ErrStorage, "sftp.download", "本地写入失败", writeErr)
 			}
+			if written != n {
+				return current, core.NewError(core.ErrStorage, "sftp.download", "本地短写入，文件不完整", io.ErrShortWrite)
+			}
 			onTick(current)
 		}
 		if readErr == io.EOF {
-			_ = total
+			if current < total {
+				return current, core.NewError(core.ErrStorage, "sftp.download", "远端文件提前结束，下载不完整", io.ErrUnexpectedEOF)
+			}
 			return current, nil
 		}
 		if readErr != nil {

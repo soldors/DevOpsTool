@@ -11,6 +11,7 @@ package audit
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -247,24 +248,51 @@ func readRecords(path string) (records []Record, corruptLines int, err error) {
 		return nil, 0, core.NewError(core.ErrStorage, "audit.read", "无法读取历史文件", err)
 	}
 	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if len(strings.TrimSpace(string(line))) == 0 {
+	return scanRecords(f)
+}
+
+const maxRecordLineBytes = 1 << 20
+
+func scanRecords(input io.Reader) (records []Record, corruptLines int, err error) {
+	reader := bufio.NewReaderSize(input, 64*1024)
+	var fragments []byte
+	oversized := false
+	for {
+		line, readErr := reader.ReadSlice('\n')
+		line = bytes.TrimSuffix(line, []byte{'\n'})
+		if !oversized {
+			// Keep at most one record plus the optional CR from a CRLF line ending.
+			if len(fragments)+len(line) > maxRecordLineBytes+1 {
+				oversized = true
+			} else if readErr == bufio.ErrBufferFull || len(fragments) > 0 {
+				fragments = append(fragments, line...)
+				line = fragments
+			}
+		}
+		if readErr == bufio.ErrBufferFull {
 			continue
 		}
-		var rec Record
-		if jsonErr := json.Unmarshal(line, &rec); jsonErr != nil {
+		line = bytes.TrimSuffix(line, []byte{'\r'})
+		switch {
+		case oversized, len(line) > maxRecordLineBytes:
 			corruptLines++
-			continue
+		case len(bytes.TrimSpace(line)) != 0:
+			var rec Record
+			if jsonErr := json.Unmarshal(line, &rec); jsonErr != nil {
+				corruptLines++
+			} else {
+				records = append(records, rec)
+			}
 		}
-		records = append(records, rec)
+		fragments = fragments[:0]
+		oversized = false
+		if readErr != nil {
+			if readErr == io.EOF {
+				return records, corruptLines, nil
+			}
+			return records, corruptLines, core.NewError(core.ErrStorage, "audit.read", "读取历史失败", readErr)
+		}
 	}
-	if serr := scanner.Err(); serr != nil {
-		return records, corruptLines, core.NewError(core.ErrStorage, "audit.read", "读取历史失败", serr)
-	}
-	return records, corruptLines, nil
 }
 
 // Close 关闭文件句柄。
