@@ -1,0 +1,7 @@
+$ go test ./cmd/opstool/ -run 'TestNV29G3AuditOversizeAndIOFail' -v -timeout 120s
+=== RUN   TestNV29G3AuditOversizeAndIOFail
+    ui_v29_modules_followup_windows_test.go:3286: G3 超限行 + I/O 失败 + 恢复续写 + 去重 全部通过
+--- PASS: TestNV29G3AuditOversizeAndIOFail (0.02s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
