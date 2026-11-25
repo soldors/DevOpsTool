@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3551,PASS,f1f5a530f36f20e688572554b03050eb90bd1e93,LOOPBACK,checks/C3551-C3555-startup-config.jsonl,TestV33C3551StartupConfig/C3551,PG16 normal asset returned database identity and forced read-only permission.
+C3552,PASS,f1f5a530f36f20e688572554b03050eb90bd1e93,LOOPBACK,checks/C3551-C3555-startup-config.jsonl,TestV33C3551StartupConfig/C3552,Missing database returned ErrNotFound without exposing credentials.
+C3553,PASS,f1f5a530f36f20e688572554b03050eb90bd1e93,LOOPBACK,checks/C3551-C3555-startup-config.jsonl,TestV33C3551StartupConfig/C3553,Stopped server returned ErrAddress and restart restored Ping.
+C3554,PASS,f1f5a530f36f20e688572554b03050eb90bd1e93,LOOPBACK,checks/C3551-C3555-startup-config.jsonl,TestV33C3551StartupConfig/C3554,Missing role returned ErrAuth and the password stayed redacted.
+C3555,PASS,f1f5a530f36f20e688572554b03050eb90bd1e93,LOOPBACK,checks/C3551-C3555-startup-config.jsonl,TestV33C3551StartupConfig/C3555,Invalid port returned ErrInvalid through the normal Ping entry.
