@@ -1,0 +1,19 @@
+PID=29900 root='OpsTool 工作台' type=ControlType.Window
+NODE_COUNT=10
+ANNOT name='-- 核验近 7 天订单状态
+SELECT
+    order_id, customer_name, status, total_amount, updated_at
+FROM sales.orders
+WHERE updated_at >= CURRENT_DATE - INTERVAL '7 days'
+ORDER BY updated_at DESC
+LIMIT 500;' type=ControlType.Pane bounds=878,462,1116,278
+ANNOT name='SQL 工作台' type=ControlType.TabItem bounds=749,264,117,69
+ANNOT name='API 调试' type=ControlType.TabItem bounds=866,264,111,69
+ANNOT name='SSH 终端' type=ControlType.TabItem bounds=977,264,111,69
+ANNOT name='SQL 追踪' type=ControlType.TabItem bounds=1088,264,117,69
+ANNOT name='审计记录' type=ControlType.TabItem bounds=1205,264,117,69
+ANNOT name='资产' type=ControlType.TabItem bounds=1322,264,111,69
+ANNOT name='执行查询' type=ControlType.Button bounds=1898,342,114,42
+ANNOT name='停止' type=ControlType.Button bounds=860,399,96,36
+ANNOT name='只读连接' type=ControlType.Text bounds=1823,350,54,27
+D20_DONE
