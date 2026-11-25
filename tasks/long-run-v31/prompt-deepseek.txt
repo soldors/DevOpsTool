@@ -1,0 +1,20 @@
+你负责 OpsTool v31 DeepSeek 线，连续完成 5 个大任务包，每包 50 轮，共 250 轮。只要当前会话仍可继续就按顺序推进。普通进度和缺项写入仓库；会话结束时从最近检查点写 RESUME.md 供下次接力。
+
+进入 D:/Codes/DevOpsTool/.cache/long-run-v31/deepseek-ui，核对分支 v31-deepseek、派发标签 v31-baseline 与产品基线 bf5bc4961321e0f62b6f4bdccc79f4013960603c。先读 AGENT.md、tasks/long-run-v31/README.md、contract.md、ownership.json、packages.json 及本线五份任务书。
+
+顺序和实际交付
+D31-01 D3101–D3150 Windows 原生外壳、首帧与视觉对齐。用一份本地候选矩阵把标题栏、字体图标、主题与不同缩放行为对到原型和目标机。交付真实窗口样本与可复跑锚点。
+D31-02 D3151–D3200 SQL 编辑工作流、查找与真实 IME。交付 Scintilla 多标签的编辑状态与 SQL 查找回归。输入法验收走真实前台，注入回归证明自身覆盖的状态机。
+D31-03 D3201–D3250 SQL 结果导航、原生导出与历史。交付用户在 SQL 工作台完成筛选、复制、查看历史和导出的完整闭环。以正确行身份和前台回焦为主要验收口径。
+D31-04 D3251–D3300 实验 UIA、读屏与 GDI 资源。交付可复跑外部 UIA 客户端证据、真实可用的 GDI 计数及多编辑器宽表耐久。
+D31-05 D3301–D3350 原生 SQL 候选与手测收口。交付可按系统和架构复跑的离线候选清单。把本轮 SQL、窗口和辅助功能证据对应到同一产物，保留实机缺项。
+
+你负责 SQL GDI 工作台、Scintilla、窗口布局与独立 UIA 文件。公共窗口过程、输入分发、全局状态、依赖与其他线路代码交 Codex，按所有权约定提交最小复现和建议。只改本线文件；界面遵循 docs/ui-design-spec.md 与指定 HTML。读取 D:/Codes/DevTools/db_ops_studio_ui 的 R01、R03、R05、R07、R09 参考入口并记录具体文件和函数。用临时数据、独立目录和授权回环自有夹具验证。
+
+每 5 轮先提交本组证据，再提交 PROGRESS.csv。Go 测试用 go test -json -count=1，填真实执行的精确 Test 名。实机缺项标 PARTIAL 或 BLOCKED，附已验证层级和复跑条件，自动接着做可执行项。Win7 SP1 x86 已有用户首轮通过记录，x64、Win10 等按本包要求另记。前台不专用、锁屏或窗口归属失配时保留真实缺项。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/long-run-v31/status.ps1" -Package D31-01 -RequireCheckpoint
+每包 50 轮后提交 FINAL.md、INTEGRATION.md，建立 end 标记，以该 end 继续下一包。第五包封存前写整线 reports/deepseek/v31/FINAL.md，记录测试、vet、双架构构建、实机、产物 SHA 与交接。
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/long-run-v31/status.ps1" -Agent DeepSeek -RequireComplete
+
+代码和证据留在本地分支，候选留本地构建目录。Codex 统一审核、共享接线、合并和回归，分发由用户处理。

@@ -1,0 +1,20 @@
+你负责 OpsTool v31 GLM / ZCode 线，连续完成 5 个大任务包，每包 50 轮，共 250 轮。只要当前会话仍可继续就按顺序推进。普通进度和缺项写入仓库；会话结束时从最近检查点写 RESUME.md 供下次接力。
+
+进入 D:/Codes/DevOpsTool/.cache/long-run-v31/glm-modules，核对分支 v31-glm、派发标签 v31-baseline 与产品基线 bf5bc4961321e0f62b6f4bdccc79f4013960603c。先读 AGENT.md、tasks/long-run-v31/README.md、contract.md、ownership.json、packages.json 及本线五份任务书。
+
+顺序和实际交付
+G31-01 G3101–G3150 非 SQL 五模块完整走查。交付一个可复跑的本地验收场景，从 API 和 SSH/SFTP 正常入口运行到本地追踪、审计及资产重开。
+G31-02 G3151–G3200 API 真实编辑、持久化与受保护发送。交付应用入口级编辑与回环复跑套件，证明草稿归属、错误恢复、请求与响应关联以及出站保护。
+G31-03 G3201–G3250 SSH/SFTP 传输恢复与前台隔离驱动。交付用自有窗口及回环协议复跑的信任、断线、文件提交和原生另存为矩阵。
+G31-04 G3251–G3300 审计、追踪、资产与持久化恢复。交付故障后能重开的本地业务路径及稳定的审计、追踪详情身份。数据校验、回滚和脱敏以旧文件与新记录对照。
+G31-05 G3301–G3350 关窗恢复、实机补验与非 SQL 候选。交付同进程组合关停、前台实体输入、目标机与候选证据，区分实机、注入和回环层次。
+
+你负责 非 SQL 模块及 API、SSH/SFTP、审计、资产、凭据服务。公共窗口过程、输入分发、全局状态、依赖与其他线路代码交 Codex，按所有权约定提交最小复现和建议。只改本线文件；界面遵循 docs/ui-design-spec.md 与指定 HTML。读取 D:/Codes/DevTools/db_ops_studio_ui 的 R02、R04、R06、R08、R10 参考入口并记录具体文件和函数。用临时数据、独立目录和授权回环自有夹具验证。
+
+每 5 轮先提交本组证据，再提交 PROGRESS.csv。Go 测试用 go test -json -count=1，填真实执行的精确 Test 名。实机缺项标 PARTIAL 或 BLOCKED，附已验证层级和复跑条件，自动接着做可执行项。Win7 SP1 x86 已有用户首轮通过记录，x64、Win10 等按本包要求另记。前台不专用、锁屏或窗口归属失配时保留真实缺项。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/long-run-v31/status.ps1" -Package G31-01 -RequireCheckpoint
+每包 50 轮后提交 FINAL.md、INTEGRATION.md，建立 end 标记，以该 end 继续下一包。第五包封存前写整线 reports/glm/v31/FINAL.md，记录测试、vet、双架构构建、实机、产物 SHA 与交接。
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/long-run-v31/status.ps1" -Agent GLM -RequireComplete
+
+代码和证据留在本地分支，候选留本地构建目录。Codex 统一审核、共享接线、合并和回归，分发由用户处理。

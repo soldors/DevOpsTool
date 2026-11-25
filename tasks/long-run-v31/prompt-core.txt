@@ -1,0 +1,20 @@
+你负责 OpsTool v31 Core 线，连续完成 5 个大任务包，每包 50 轮，共 250 轮。只要当前会话仍可继续就按顺序推进。普通进度和缺项写入仓库；会话结束时从最近检查点写 RESUME.md 供下次接力。
+
+进入 D:/Codes/DevOpsTool/.cache/long-run-v31/core，核对分支 v31-core、派发标签 v31-baseline 与产品基线 bf5bc4961321e0f62b6f4bdccc79f4013960603c。先读 AGENT.md、tasks/long-run-v31/README.md、contract.md、ownership.json、packages.json 及本线五份任务书。
+
+顺序和实际交付
+C31-01 C3101–C3150 PostgreSQL 目录、连接与分页契约。交付能在 PG15.3／16.3 复跑的目录夹具与跨版本对照。目录取消后可立即重试，返回的对象身份能被桌面稳定引用。
+C31-02 C3151–C3200 SQL 分词、选区与实际方言。交付定位语料及 PG15／16 对照。语法歧义、客户端不支持的声明和 Unicode 偏移给出一致的行为或明确提示。
+C31-03 C3201–C3250 结果比较、视图与宽表性能。交付精确排序、筛选、行身份及内存基线。性能改动以同数据预后对照和语义不变为验收。
+C31-04 C3251–C3300 CSV 原子提交、并发与磁盘故障。交付 Windows 文件覆盖矩阵、阶段闩锁及独立 CSV 回读。验证失败保旧、在途取消和追踪一致。
+C31-05 C3301–C3350 只读任务生命周期与 Core 终验。交付 PG15／16 目标权限、取消时序、结果、文件和关停的统一回归说明，按实际竞态工具链给证据。
+
+你负责 internal/core/{result,export,sqltext,exec,browse,connect} 和 internal/adapters/postgres。公共窗口过程、输入分发、全局状态、依赖与其他线路代码交 Codex，按所有权约定提交最小复现和建议。只改本线文件；界面遵循 docs/ui-design-spec.md 与指定 HTML。读取 D:/Codes/DevTools/db_ops_studio_ui 的 R01、R03、R05 参考入口并记录具体文件和函数。用临时数据、独立目录和授权回环自有夹具验证。
+
+每 5 轮先提交本组证据，再提交 PROGRESS.csv。Go 测试用 go test -json -count=1，填真实执行的精确 Test 名。实机缺项标 PARTIAL 或 BLOCKED，附已验证层级和复跑条件，自动接着做可执行项。Win7 SP1 x86 已有用户首轮通过记录，x64、Win10 等按本包要求另记。前台不专用、锁屏或窗口归属失配时保留真实缺项。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/long-run-v31/status.ps1" -Package C31-01 -RequireCheckpoint
+每包 50 轮后提交 FINAL.md、INTEGRATION.md，建立 end 标记，以该 end 继续下一包。第五包封存前写整线 reports/core/v31/FINAL.md，记录测试、vet、双架构构建、实机、产物 SHA 与交接。
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/long-run-v31/status.ps1" -Agent Core -RequireComplete
+
+代码和证据留在本地分支，候选留本地构建目录。Codex 统一审核、共享接线、合并和回归，分发由用户处理。
