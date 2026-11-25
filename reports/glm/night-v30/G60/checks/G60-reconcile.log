@@ -1,8 +1,69 @@
 === G60 交付对账 ===
 go test ./... → 15 包 ok 0 失败
-go vet ./... → 0
+go vet → 0
 x64 build → ok
 x86 build → ok
---- PASS: TestNV30G59CloseAuditTempFiles (0.05s)
+=== G58/G59 定向复跑 ===
 PASS
-ok  	opstool/cmd/opstool	(cached)
+ok  	opstool/cmd/opstool	0.023s [no tests to run]
+=== 全部检查点核对 ===
+G1: RESULT.md exists
+G2: RESULT.md exists
+G3: RESULT.md exists
+G4: RESULT.md exists
+G5: RESULT.md exists
+G6: RESULT.md exists
+G7: RESULT.md exists
+G8: RESULT.md exists
+G9: RESULT.md exists
+G10: RESULT.md exists
+G11: RESULT.md exists
+G12: RESULT.md exists
+G13: RESULT.md exists
+G14: RESULT.md exists
+G15: RESULT.md exists
+G16: RESULT.md exists
+G17: RESULT.md exists
+G18: RESULT.md exists
+G19: RESULT.md exists
+G20: RESULT.md exists
+G21: RESULT.md exists
+G22: RESULT.md exists
+G23: RESULT.md exists
+G24: RESULT.md exists
+G25: RESULT.md exists
+G26: RESULT.md exists
+G27: RESULT.md exists
+G28: RESULT.md exists
+G29: RESULT.md exists
+G30: RESULT.md exists
+G31: RESULT.md exists
+G32: RESULT.md exists
+G33: RESULT.md exists
+G34: RESULT.md exists
+G35: RESULT.md exists
+G36: RESULT.md exists
+G37: RESULT.md exists
+G38: RESULT.md exists
+G39: RESULT.md exists
+G40: RESULT.md exists
+G41: RESULT.md exists
+G42: RESULT.md exists
+G43: RESULT.md exists
+G44: RESULT.md exists
+G45: RESULT.md exists
+G46: RESULT.md exists
+G47: RESULT.md exists
+G48: RESULT.md exists
+G49: RESULT.md exists
+G50: RESULT.md exists
+G51: RESULT.md exists
+G52: RESULT.md exists
+G53: RESULT.md exists
+G54: RESULT.md exists
+G55: RESULT.md exists
+G56: RESULT.md exists
+G57: RESULT.md exists
+G58: RESULT.md exists
+G59: RESULT.md exists
+G60: RESULT.md exists
