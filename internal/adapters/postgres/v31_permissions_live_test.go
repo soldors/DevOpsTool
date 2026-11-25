@@ -202,7 +202,9 @@ func (r v31ExecResolver) Resolve(context.Context, core.CredentialRef) (core.Secr
 }
 
 func v31ExecRequest(target core.Target, sql string) exec.Request {
-	target.AssetID = core.NewAssetID()
+	if target.AssetID == "" {
+		target.AssetID = core.NewAssetID()
+	}
 	target.CredentialRef = "v31-synthetic-credential"
 	return exec.Request{SessionID: core.NewSessionID(), Generation: 1, Target: target, SQL: sql, Preview: 10000, Timeout: 10 * time.Second}
 }
