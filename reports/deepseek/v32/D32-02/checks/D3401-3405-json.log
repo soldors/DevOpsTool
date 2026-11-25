@@ -1,0 +1,27 @@
+{"Time":"2026-11-25T22:09:35.5358209+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:09:35.5824722+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32SQLThreeDrafts"}
+{"Time":"2026-11-25T22:09:35.5824722+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLThreeDrafts","Output":"=== RUN   TestV32SQLThreeDrafts\n"}
+{"Time":"2026-11-25T22:09:35.6213082+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLThreeDrafts","Output":"    ui_v32_sql_editor_windows_test.go:64: pane=0 hwnd=0x4096C session=200\n"}
+{"Time":"2026-11-25T22:09:35.6213082+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLThreeDrafts","Output":"    ui_v32_sql_editor_windows_test.go:64: pane=1 hwnd=0x60798 session=201\n"}
+{"Time":"2026-11-25T22:09:35.6213082+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLThreeDrafts","Output":"    ui_v32_sql_editor_windows_test.go:64: pane=2 hwnd=0x60934 session=202\n"}
+{"Time":"2026-11-25T22:09:35.6282546+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLThreeDrafts","Output":"--- PASS: TestV32SQLThreeDrafts (0.05s)\n"}
+{"Time":"2026-11-25T22:09:35.6282546+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32SQLThreeDrafts","Elapsed":0.05}
+{"Time":"2026-11-25T22:09:35.6287875+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32SQLTabSwitchKeepsState"}
+{"Time":"2026-11-25T22:09:35.6287875+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLTabSwitchKeepsState","Output":"=== RUN   TestV32SQLTabSwitchKeepsState\n"}
+{"Time":"2026-11-25T22:09:35.6533675+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLTabSwitchKeepsState","Output":"--- PASS: TestV32SQLTabSwitchKeepsState (0.02s)\n"}
+{"Time":"2026-11-25T22:09:35.6533675+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32SQLTabSwitchKeepsState","Elapsed":0.02}
+{"Time":"2026-11-25T22:09:35.6533675+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32SQLCloseMiddle"}
+{"Time":"2026-11-25T22:09:35.6533675+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLCloseMiddle","Output":"=== RUN   TestV32SQLCloseMiddle\n"}
+{"Time":"2026-11-25T22:09:35.6760574+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLCloseMiddle","Output":"--- PASS: TestV32SQLCloseMiddle (0.02s)\n"}
+{"Time":"2026-11-25T22:09:35.6760574+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32SQLCloseMiddle","Elapsed":0.02}
+{"Time":"2026-11-25T22:09:35.6760574+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32SQLRebuildRestoresTextAndSelection"}
+{"Time":"2026-11-25T22:09:35.6760574+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLRebuildRestoresTextAndSelection","Output":"=== RUN   TestV32SQLRebuildRestoresTextAndSelection\n"}
+{"Time":"2026-11-25T22:09:35.7194736+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLRebuildRestoresTextAndSelection","Output":"--- PASS: TestV32SQLRebuildRestoresTextAndSelection (0.04s)\n"}
+{"Time":"2026-11-25T22:09:35.7194736+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32SQLRebuildRestoresTextAndSelection","Elapsed":0.04}
+{"Time":"2026-11-25T22:09:35.7194736+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32SQLShrinkClampsToRuneBoundary"}
+{"Time":"2026-11-25T22:09:35.7194736+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLShrinkClampsToRuneBoundary","Output":"=== RUN   TestV32SQLShrinkClampsToRuneBoundary\n"}
+{"Time":"2026-11-25T22:09:35.7476108+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SQLShrinkClampsToRuneBoundary","Output":"--- PASS: TestV32SQLShrinkClampsToRuneBoundary (0.03s)\n"}
+{"Time":"2026-11-25T22:09:35.7476108+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32SQLShrinkClampsToRuneBoundary","Elapsed":0.03}
+{"Time":"2026-11-25T22:09:35.7540293+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:09:35.7610125+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.224s\n"}
+{"Time":"2026-11-25T22:09:35.7610125+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.225}
