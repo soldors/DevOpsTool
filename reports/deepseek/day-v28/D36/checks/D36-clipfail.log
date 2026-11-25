@@ -1,0 +1,4 @@
+=== RUN   TestD28ClipboardFailRetry
+--- PASS: TestD28ClipboardFailRetry (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.028s
