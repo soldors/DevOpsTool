@@ -29,3 +29,8 @@ D3627,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33MaxRestoreIconSwitc
 D3628,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33ThemeIconColors,切深色释放浅色缓存且至少一个图标颜色随主题变化
 D3629,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33Virtual200IconBounds,192DPI下图标位图不小于edge且窗控在顶栏内
 D3630,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33ThemeRoundTripResources,六轮主题往返GDI峰值有界且同状态重绘不增长
+D3631,PASS,4d884e67,INJECT,checks/D3631-3635-json.log,TestV33InWindowFindOwnership,查找条获得焦点且next/prev/close命中存在 矩形不越客户区
+D3632,PARTIAL,4d884e67,LOCAL,checks/D3632-native-dialog.md,,原生另存为归属与取消回焦需前台 窗口内查找归属已验
+D3633,PASS,4d884e67,INJECT,checks/D3631-3635-json.log,TestV33ThemeMenuEntry,主题入口切换后焦点仍在theme且可往返
+D3634,PASS,4d884e67,INJECT,checks/D3631-3635-json.log,TestV33MultiEditorReflow,1280/900/760重排后两编辑器HWND有效且文本不串
+D3635,PASS,4d884e67,INJECT,checks/D3631-3635-json.log,TestV33MaskExit,连接选择器遮罩Esc退出后命中表无残留项且回焦conn-open
