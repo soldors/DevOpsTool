@@ -34,3 +34,8 @@ D3232,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31FrontInsertKeepsIde
 D3233,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31SameNameDifferentItem,同名记录索引0与4可分别打开(时间不同)
 D3234,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31FilterInvalidatesDetail,过滤失效安全回退 restab
 D3235,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31KeyboardCloseRefocus,键盘关闭回焦原历史行
+D3236,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31LongTitleKeepsStatus,长标题限长展示但status保留
+D3237,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31NoSecretInSummary,摘要仅脱敏字段 无原始SQL/秘密
+D3238,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31DetailCompactNav,紧凑布局编辑/结果可达 详情挤压保持导航
+D3239,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31FailRetryKeepsDraft,失败后重试保留原草稿
+D3240,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31TabsIndependent,结果/消息/历史 resultTab 独立切换
