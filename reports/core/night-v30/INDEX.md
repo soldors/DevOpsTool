@@ -29,9 +29,9 @@
 | 05 | C40 | PASS | `bf4f1a8dda2b680c7a602e6b28347b29bf1b4b37` |
 | 06 | C41 | PASS | `dce5eeee3ea0a7170d505518f3cdf08f4e6d914d` |
 | 06 | C42 | PASS | `55838f5c05f3d6e2716096c89b9ac1db34ef0af0` |
-| 06 | C43 | PARTIAL | `76b7086c2ddacfc2bb2ccc09873ddfe2f18fdd41` |
-| 06 | C44 | PARTIAL | `553784800eacc4ddf4b36f5156f4bfa9913ef3c7` |
-| 06 | C45 | PARTIAL | `0e1c84e26c77d7e9bd2d571ac20a6dd04fc666c0` |
+| 06 | C43 | PASS | `352badf27fd5287eb34affa2ded3905318b4f66c` |
+| 06 | C44 | PARTIAL | `f590c67de9228a8a7db2cf58897fadd25d1cb138` |
+| 06 | C45 | PASS | `e29bb85b6bcdfc92b05a4f9db4247980a384e0f0` |
 | 07 | C16 | PASS | `d7141f27f8861f5627b97461de706b4f830e399f` |
 | 07 | C17 | PASS | `84ea9c0f789c6d4231a8c28c02e79dbbe9a14f0e` |
 | 07 | C18 | PASS | `bdb04edb2c5fcf9dbb0c81cd8b3a1807efeccf54` |
@@ -70,7 +70,7 @@
 - export：`commit_order_test.go` 的阶段注入；`stage_boundary_test.go` 的取消/截止/提交闩锁；`night30_stage_test.go` 的 deadline 阶段；`night30_freeze_test.go` 的视图冻结。
 - sqltext：`night30_boundary_test.go` 的 dollar/字符串/注释边界；`corpus_property_test.go` 的 UTF-8 区间属性；`night30_selection_test.go` 的全偏移选区矩阵。
 - postgres：`night30_live_test.go` 的共享隔离 PG16 预览、取消、prepared 与组合链路夹具；`night30_retry_live_test.go` 的握手超时；`night30_errors_test.go` 的分类/脱敏。
-- export：`night30_csv_stress_test.go` 的空行、宽表与 Windows 打开读取者边界；`night30_stage_test.go` 的手动提交 deadline。
+- export：`night30_csv_stress_test.go` 的空行、宽表与 Windows `ReplaceFileW` 打开读取者替换；`night30_stage_test.go` 的手动提交 deadline。
 
 - postgres：`night30_catalog_live_test.go` 的目录名称/分页/零列/只读/池重开；`night30_types_live_test.go` 的微秒、自定义类型与半小时偏移；C18 修复无时区时间小数精度。
 - result/export/sqltext：第二轮新增性能、视图身份、进度/终态/恢复、声明序列、全角分号与双架构摘要夹具。
