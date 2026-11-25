@@ -11,4 +11,6 @@ G16-G30 主任务全部 READY PASS（含 API 工作稿/截断/双 TLS/空集合�
 `go test ./...` 15 包 ok 0 失败；`go vet ./...` 0。
 
 ## 剩余
-G58-G60 候补未独立提交（G52/G53 覆盖主口径）；FINAL.md 已在本轮末提交。
+G58 候选验收（BUILD PASS：x64/x86 SHA256+PE架构+冒烟 exit 0）
+G59 关窗审计与临时文件（LOOPBACK PASS：TransferID/RequestID 唯一+零残留）
+G60 交付对账（BUILD PASS：全量测试 0 失败+双架构+60 项核对）
