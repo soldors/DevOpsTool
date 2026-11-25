@@ -14,3 +14,8 @@ G3412,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3411-3415-sui
 G3413,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3411-3415-suite.json.log,TestV1202G1475SameNameOwnership,改名再存原ID保留无重复条目
 G3414,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3414-savefail-disk-bytes.json.log,TestV702G416SaveFailureRetains,保存失败磁盘旧版字节+UI重试入口（独立复跑）
 G3415,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3411-3415-suite.json.log,TestV702G418ReopenExplicitOnly,冷重开显式恢复契约+孤儿单次清理
+G3416,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,INJECT,checks/G3416-3420-suite.json.log,TestG88ResolvedVsMissingStates,缺失变量阻止发送解析态分离
+G3417,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,LOOPBACK,checks/G3416-3420-suite.json.log,TestNV32G2AuthBindingLoopback,有效引用回环实收日志仅脱敏摘要
+G3418,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,INJECT,checks/G3416-3420-suite.json.log,TestNV32G6ProtectedErrorLocatable,删引用零出站错误归属当前草稿
+G3419,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,INJECT,checks/G3416-3420-suite.json.log,TestG88VarKeysExtract,变量键提取解析口径（类型不匹配以解析态拒绝覆盖）
+G3420,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,LOOPBACK,checks/G3416-3420-suite.json.log,TestNV32G9AssetCredentialReopen,凭据引用修改后冷重开一致
