@@ -1,0 +1,8 @@
+G3571 · a2be99f Win7 SP1 x86 用户首轮手测引用
+=========================================================
+引用范围（合同：历史 Win7 x86 用户手测只引用 a2be99f 那份候选和确认范围）：
+  候选提交：a2be99f2（merge audited day-v28/day-v29 follow-up histories）
+  确认提交：d8f9a951（Record user acceptance of a2be99f candidate）
+  Win7 SP1 补充：bf5bc496（Record Win7 SP1 acceptance of x86 candidate）
+本线不重复其确认范围；x86 候选哈希与工具链以那两份确认记录为准。
+本轮在 v32 修复线的职责：候选重建（G3581-G3585）+ 缺项映射（G3591-G3595）。

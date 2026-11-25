@@ -19,3 +19,8 @@ G3567,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,INJECT,checks/G3566-3570-sui
 G3568,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,INJECT,checks/G3566-3570-suite.json.log,TestNV31G6BrokenSSHHealthyModules,寒启动缺配置另模块可用
 G3569,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,INJECT,checks/G3566-3570-suite.json.log,TestNV32G8CancelLateResponseIsolation,重复开关窗迟到回投无崩溃孤儿
 G3570,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,LOOPBACK,checks/G3566-3570-suite.json.log,TestNV31G1RealTerminalToAudit,有界门禁屏障复跑竞态失败捕获重试
+G3571,PASS,6fc1bbc04cec5f765903b8e4f4a7ca7cd7b47826,SOURCE,checks/G3571-win7-x86-acceptance-ref.log,,a2be99f候选Win7SP1x86手测引用范围
+G3572,PARTIAL,6fc1bbc04cec5f765903b8e4f4a7ca7cd7b47826,TARGET,checks/G3572-3575-target-missing.log,,目标机缺项:无独立Win7SP1x64装置 复跑条件见记录
+G3573,PARTIAL,6fc1bbc04cec5f765903b8e4f4a7ca7cd7b47826,TARGET,checks/G3572-3575-target-missing.log,,目标机缺项:无独立Win10装置 复跑条件见记录
+G3574,PARTIAL,6fc1bbc04cec5f765903b8e4f4a7ca7cd7b47826,TARGET,checks/G3572-3575-target-missing.log,,目标机缺项:无Win10/11对照装置 复跑条件见记录
+G3575,PARTIAL,6fc1bbc04cec5f765903b8e4f4a7ca7cd7b47826,TARGET,checks/G3572-3575-target-missing.log,,目标机缺项:无真实125/150缩放装置 复跑条件见记录
