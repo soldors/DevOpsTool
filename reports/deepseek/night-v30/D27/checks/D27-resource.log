@@ -1,0 +1,5 @@
+=== RUN   TestN30MultiEditorResource
+    ui_night30_shell_resource_windows_test.go:39: multi-editor stress: 5 rounds x3 panes; gdi base=0 after=0
+--- PASS: TestN30MultiEditorResource (0.14s)
+PASS
+ok  	opstool/cmd/opstool	0.175s
