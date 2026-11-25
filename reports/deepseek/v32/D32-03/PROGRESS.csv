@@ -4,3 +4,8 @@ D3452,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32WideHScrollColumnMa
 D3453,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32WideFilterSortSourceIDs,筛选订单99仅命中含99行 降序首行sourceIndex=9999
 D3454,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32WideCrossPageSelection,跨页下移保持选区内 末页再下移不越界
 D3455,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32SmallWindowTabsReachable,900x600紧凑下结果/消息/历史切换且顶栏与主操作可达
+D3456,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32PressThenResultUpdate,换代后旧快照的row/copy动作均被拒绝 无写入
+D3457,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32FilterKeepsExistingDropsMissing,筛选后仍存在行保留选择 不存在行被移除且钳制在可见集
+D3458,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32TwoTabsSameIndexDifferentData,两标签同序号不同数据按会话与快照复制各自正确
+D3459,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32ResultFocusKeyboardRouting,网格下键移动行 搜索/查找/过滤焦点均不移动行
+D3460,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32DetailOpenThenNewResult,详情打开后新结果到达 选择清空且详情不指向越界行
