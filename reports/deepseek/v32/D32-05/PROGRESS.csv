@@ -14,11 +14,11 @@ D3562,PARTIAL,72f8b46d,TARGET,checks/D3562-win7x64-target.md,,Win7x64实机冷�
 D3563,PARTIAL,72f8b46d,TARGET,checks/D3563-win7x64-child.md,,Win7x64实机子窗输入与最小化恢复缺
 D3564,PARTIAL,72f8b46d,TARGET,checks/D3564-win10-target.md,,独立Win10冷启动与重开缺
 D3565,PARTIAL,72f8b46d,TARGET,checks/D3565-win10-compare.md,,Win10与Win11同主题控件对照缺 Win11侧已备
-D3566,PARTIAL,ceefd719,TARGET,checks/D3566-win10-launch.md,,独立Win10启动落点与标题栏路径缺 当前机落点已备
-D3567,PARTIAL,ceefd719,TARGET,checks/D3567-win10-pixels.md,,Win10/Win11像素与字体对照缺 Win11侧已备
-D3568,PARTIAL,ceefd719,TARGET,checks/D3568-target-windowstate.md,,目标机最大化/还原/最小化恢复HWND缺 模型与当前机已验
-D3569,PASS,ceefd719,LOCAL,checks/D3569-host-path.md,,本机Win11窗口/主题/渲染路径记录(类/矩形/主题/GPUpaintprobe)
-D3570,PASS,ceefd719,SOURCE,checks/D3570-manual-sequence.md,,四候选哈希+源码SHA+系统+手测操作序列
+D3566,PARTIAL,1475ce48,TARGET,checks/D3566-win10-launch.md,,独立Win10启动落点与标题栏路径缺 当前机落点已备
+D3567,PARTIAL,1475ce48,TARGET,checks/D3567-win10-pixels.md,,Win10/Win11像素与字体对照缺 Win11侧已备
+D3568,PARTIAL,1475ce48,TARGET,checks/D3568-target-windowstate.md,,目标机最大化/还原/最小化恢复HWND缺 模型与当前机已验
+D3569,PASS,1475ce48,LOCAL,checks/D3569-host-path.md,,本机Win11窗口/主题/渲染路径记录(类/矩形/主题/GPUpaintprobe)
+D3570,PASS,1475ce48,SOURCE,checks/D3570-manual-sequence.md,,四候选哈希+源码SHA+系统+手测操作序列
 D3571,PARTIAL,96c4aff7,TARGET,checks/D3571-target-scaling.md,,目标机125%/150%实机导航与查找缺 SIM_DPI与150%本机已备
 D3572,PARTIAL,96c4aff7,TARGET,checks/D3572-target-dpichanged.md,,异DPI双屏WM_DPICHANGED实测缺 重排逻辑已验
 D3573,PARTIAL,96c4aff7,TARGET,checks/D3573-target-negative-screen.md,,负坐标屏真实落点缺 平移不变模型已验
