@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3301,PASS,05e7369e,SOURCE,checks/D3301-provenance.md,,产品SHA bf5bc496 与报告HEAD 分别记录
+D3302,PASS,05e7369e,BUILD,checks/D3302-build-x64.md,,标准x64 PE=x86-64 sha256=7375A459..FE855 冒烟exit0
+D3303,PASS,05e7369e,BUILD,checks/D3303-build-x86.md,,标准x86 PE=i386 sha256=C8FD107C..EB41E 冒烟exit0
+D3304,PASS,05e7369e,BUILD,checks/D3304-build-win7x64.md,,Win7x64 PE=x86-64 sha256=94DE2952..A32D6 补丁Go 冒烟exit0
+D3305,PASS,05e7369e,BUILD,checks/D3305-build-win7x86.md,,Win7x86 PE=i386 sha256=F56FBF7C..DB31F 补丁Go 冒烟exit0
