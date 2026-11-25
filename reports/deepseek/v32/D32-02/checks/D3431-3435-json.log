@@ -1,0 +1,16 @@
+{"Time":"2026-11-25T22:23:02.3217615+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:23:02.3549009+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32CtrlCIsolatedFromInputFocus"}
+{"Time":"2026-11-25T22:23:02.3554536+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CtrlCIsolatedFromInputFocus","Output":"=== RUN   TestV32CtrlCIsolatedFromInputFocus\n"}
+{"Time":"2026-11-25T22:23:02.3586967+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CtrlCIsolatedFromInputFocus","Output":"--- PASS: TestV32CtrlCIsolatedFromInputFocus (0.00s)\n"}
+{"Time":"2026-11-25T22:23:02.3586967+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32CtrlCIsolatedFromInputFocus","Elapsed":0}
+{"Time":"2026-11-25T22:23:02.3586967+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32SurrogateFullwidthBackspace"}
+{"Time":"2026-11-25T22:23:02.3586967+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SurrogateFullwidthBackspace","Output":"=== RUN   TestV32SurrogateFullwidthBackspace\n"}
+{"Time":"2026-11-25T22:23:02.3779078+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SurrogateFullwidthBackspace","Output":"--- PASS: TestV32SurrogateFullwidthBackspace (0.02s)\n"}
+{"Time":"2026-11-25T22:23:02.3779078+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32SurrogateFullwidthBackspace","Elapsed":0.02}
+{"Time":"2026-11-25T22:23:02.3779078+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32KeysActOnFocusedControl"}
+{"Time":"2026-11-25T22:23:02.3779078+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32KeysActOnFocusedControl","Output":"=== RUN   TestV32KeysActOnFocusedControl\n"}
+{"Time":"2026-11-25T22:23:02.3784193+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32KeysActOnFocusedControl","Output":"--- PASS: TestV32KeysActOnFocusedControl (0.00s)\n"}
+{"Time":"2026-11-25T22:23:02.3784193+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32KeysActOnFocusedControl","Elapsed":0}
+{"Time":"2026-11-25T22:23:02.382078+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:23:02.3871317+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.065s\n"}
+{"Time":"2026-11-25T22:23:02.3871317+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.065}
