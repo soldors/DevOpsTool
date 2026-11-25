@@ -47,8 +47,8 @@ D3142,PASS,af131f20,INJECT,checks/D3141-3147-json.log,TestV31DarkCompactAnchors,
 D3143,PASS,af131f20,INJECT,checks/D3141-3147-json.log,TestV31HighDPITopbarSpacing,144DPI 顶栏高>=96DPI(px缩放单调)
 D3144,PASS,af131f20,INJECT,checks/D3141-3147-json.log,TestV31NoStrayStatus,空结果无伪造行 选中=-1
 D3145,PASS,af131f20,INJECT,checks/D3141-3147-json.log,TestV31ThemeSwitchRebuild,两主题 painter 重建且 Text 不同
-D3146,PASS,af131f20,INJECT,checks/D3141-3147-json.log,TestV31FailureHitRect,失败指示矩形(状态栏)有效
-D3147,PASS,af131f20,INJECT,checks/D3141-3147-json.log,TestV31KeyCasesRerun,首屏锚点+初始居中关键用例复跑通过
-D3148,PASS,af131f20,BUILD,checks/D3148-builds.txt,,amd64 与 386 go build ./... 均 exit0 入口 cmd/opstool
-D3149,PASS,af131f20,LOCAL,checks/D3149-shotindex.md,,截图索引: D3130 1440x900 96DPI amd64 light
-D3150,PASS,af131f20,SOURCE,checks/D3150-prototypediff.md,,原型差异表(顶栏/侧栏/紧凑/字体/图标一致)+跨线界面需求体
+D3146,PASS,d23b7589,INJECT,checks/D3141-3147-json.log,TestV31FailureHitRect,失败指示矩形(状态栏)有效
+D3147,PASS,d23b7589,INJECT,checks/D3141-3147-json.log,TestV31KeyCasesRerun,首屏锚点+初始居中关键用例复跑通过
+D3148,PASS,d23b7589,BUILD,checks/D3148-builds.txt,,amd64 与 386 go build ./... 均 exit0 入口 cmd/opstool
+D3149,PASS,d23b7589,LOCAL,checks/D3149-shotindex.md,,截图索引: D3130 1440x900 96DPI amd64 light
+D3150,PASS,d23b7589,SOURCE,checks/D3150-prototypediff.md,,原型差异表(顶栏/侧栏/紧凑/字体/图标一致)+跨线界面需求体
