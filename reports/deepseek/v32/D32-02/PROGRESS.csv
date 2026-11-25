@@ -39,3 +39,8 @@ D3437,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32StaleEventDoesNotRe
 D3438,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32ReadonlyTargetVsBrowseView,浏览生产连接不改执行目标 只读标记存在
 D3439,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32EditorUsableAfterTerminalStates,成功/失败/取消后编辑器仍可写且可再次运行
 D3440,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32CloseRunningTabThenReopen,关闭运行中标签立即重开 旧事件不泄漏且草稿不变
+D3441,PASS,fc663dc3,INJECT,checks/D3441-3443-json.log,TestV32RepeatTabsResources,三轮各三标签+切模块+销毁后GDI增量有界
+D3442,PASS,fc663dc3,INJECT,checks/D3441-3443-json.log,TestV32OwnWindowDraftLifecycle,仅自有窗口与临时数据 草稿输入/重建/关闭生命周期完整
+D3443,PASS,fc663dc3,SIM_DPI,checks/D3441-3443-json.log,TestV32DPIReflowFocusSelectionMirror,模拟96/120/144重排后选区与焦点独立镜像一致
+D3444,PASS,fc663dc3,SOURCE,checks/D3444-local-fixes.md,,记录本包无产品改动并复跑沿用修复与正确路径
+D3445,PASS,fc663dc3,SOURCE,checks/D3445-devtools-r05.md,,DevTools R05 选区/视口/焦点采用范围与未采用项
