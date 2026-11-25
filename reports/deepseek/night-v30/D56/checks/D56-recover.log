@@ -1,0 +1,4 @@
+=== RUN   TestN30EmptyErrorRecover
+--- PASS: TestN30EmptyErrorRecover (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.029s
