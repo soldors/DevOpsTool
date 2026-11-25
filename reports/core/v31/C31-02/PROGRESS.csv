@@ -19,3 +19,8 @@ C3167,PASS,877bdc4064da7b7ab108acc66e982f57fe409ec2,INJECT,checks/C3167-C3170.js
 C3168,PASS,877bdc4064da7b7ab108acc66e982f57fe409ec2,INJECT,checks/C3167-C3170.jsonl,TestV31C31SQL/C3168,相似但不同的 $tagX$ 不提前关闭 $tag$。
 C3169,PASS,877bdc4064da7b7ab108acc66e982f57fe409ec2,INJECT,checks/C3167-C3170.jsonl,TestV31C31SQL/C3169,位置参数与 quoted 文本内的 $2 均保持原样。
 C3170,PASS,877bdc4064da7b7ab108acc66e982f57fe409ec2,INJECT,checks/C3167-C3170.jsonl,TestV31C31SQL/C3170,Diagnose 报告四类未闭合词法构造的字节范围，SplitAll 行为不变。
+C3171,PASS,b6ffc366aadc3736fc50212ebea7729b179ef6e8,INJECT,checks/C3171-C3175.jsonl,TestV31C31SQL/C3171,两层嵌套块注释整体保护。
+C3172,PASS,b6ffc366aadc3736fc50212ebea7729b179ef6e8,INJECT,checks/C3171-C3175.jsonl,TestV31C31SQL/C3172,块注释内的字符串/标识符/dollar 样式仍按注释处理。
+C3173,PASS,b6ffc366aadc3736fc50212ebea7729b179ef6e8,INJECT,checks/C3171-C3175.jsonl,TestV31C31SQL/C3173,行注释在 CRLF 后正确结束，下一语句 Start 指向 SELECT 2。
+C3174,PASS,b6ffc366aadc3736fc50212ebea7729b179ef6e8,LOOPBACK,checks/C3174.jsonl,TestV31C31Dialect/C3174,PG15/PG16 忽略 hint 风格注释，查询返回值仍为 1。
+C3175,PASS,b6ffc366aadc3736fc50212ebea7729b179ef6e8,INJECT,checks/C3171-C3175.jsonl,TestV31C31SQL/C3175,WITH 复合语句保持单条，不按内部 SELECT 拆分。
