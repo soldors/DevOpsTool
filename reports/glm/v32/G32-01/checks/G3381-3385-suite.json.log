@@ -1,0 +1,32 @@
+{"Time":"2026-11-25T16:27:52.5160148+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:27:52.5359582+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough"}
+{"Time":"2026-11-25T16:27:52.5359582+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"=== RUN   TestNV31G10CompactKeyboardWalkthrough\n"}
+{"Time":"2026-11-25T16:27:52.5408587+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_v31audit_windows_test.go:1635: G10 [light] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-25T16:27:52.5472298+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_v31audit_windows_test.go:1635: G10 [dark] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-25T16:27:52.5477517+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"--- PASS: TestNV31G10CompactKeyboardWalkthrough (0.01s)\n"}
+{"Time":"2026-11-25T16:27:52.5477517+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Elapsed":0.01}
+{"Time":"2026-11-25T16:27:52.5477517+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate"}
+{"Time":"2026-11-25T16:27:52.5477517+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"=== RUN   TestNV31G1UnifiedActionGate\n"}
+{"Time":"2026-11-25T16:27:52.8249825+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"    ui_v32_modules_v31audit_windows_test.go:1782: G1 门禁 accepted=1 denied=5 reasons=[permission-missing permission-missing title-not-target invisible-lock-or-hidden title-not-target]（跨 PID 场景引用 v21 双进程驱动证据）\n"}
+{"Time":"2026-11-25T16:27:52.8249825+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"--- PASS: TestNV31G1UnifiedActionGate (0.28s)\n"}
+{"Time":"2026-11-25T16:27:52.8249825+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Elapsed":0.28}
+{"Time":"2026-11-25T16:27:52.8249825+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect"}
+{"Time":"2026-11-25T16:27:52.8249825+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"=== RUN   TestNV31G3MidTransferDisconnect\n"}
+{"Time":"2026-11-25T16:27:52.8739859+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"    ui_v32_modules_v31audit_windows_test.go:1836: G3 断连时点字节=17 终态=\"failed\"\n"}
+{"Time":"2026-11-25T16:27:52.9069265+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"    ui_v32_modules_v31audit_windows_test.go:1864: G3 重试成功 新ID=xfers-1327c7fd39ef68e5a8a4bcdd 哈希一致（旧ID=xfers-66c017bb60c848371c1c1f64 终态=failed）\n"}
+{"Time":"2026-11-25T16:27:52.9098954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"--- PASS: TestNV31G3MidTransferDisconnect (0.08s)\n"}
+{"Time":"2026-11-25T16:27:52.9098954+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Elapsed":0.08}
+{"Time":"2026-11-25T16:27:52.9098954+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9RenameConflictDraftRecovery"}
+{"Time":"2026-11-25T16:27:52.9098954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9RenameConflictDraftRecovery","Output":"=== RUN   TestNV31G9RenameConflictDraftRecovery\n"}
+{"Time":"2026-11-25T16:27:52.9168311+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9RenameConflictDraftRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:2125: G9 重名拒绝 + B 字段保留 + 修正落盘 + 回环按原 ID 归属 全部通过\n"}
+{"Time":"2026-11-25T16:27:52.9173598+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9RenameConflictDraftRecovery","Output":"--- PASS: TestNV31G9RenameConflictDraftRecovery (0.01s)\n"}
+{"Time":"2026-11-25T16:27:52.9178808+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9RenameConflictDraftRecovery","Elapsed":0.01}
+{"Time":"2026-11-25T16:27:52.9178808+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations"}
+{"Time":"2026-11-25T16:27:52.9178808+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"=== RUN   TestNV31G10TerminalAuditAndGenerations\n"}
+{"Time":"2026-11-25T16:27:53.2667248+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2203: G10 迟到回投被应用（代次匹配口径）\n"}
+{"Time":"2026-11-25T16:27:53.2667248+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2220: G10 三传输终态审计唯一 + 代次守卫通过\n"}
+{"Time":"2026-11-25T16:27:53.2716968+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"--- PASS: TestNV31G10TerminalAuditAndGenerations (0.35s)\n"}
+{"Time":"2026-11-25T16:27:53.2716968+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Elapsed":0.35}
+{"Time":"2026-11-25T16:27:53.2716968+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:27:53.2872439+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.771s\n"}
+{"Time":"2026-11-25T16:27:53.2872439+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.771}
