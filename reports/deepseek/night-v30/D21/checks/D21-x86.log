@@ -1,0 +1,27 @@
+PID_A=42728 PID_B=9540
+BOTH_SUBSCRIBED_AND_WAITING=True
+A_exit=0 B_exit=0
+B_ALIVE_AFTER_A_CLOSE=True
+=== A LOG ===
+
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+BARRIER_WAIT tick_ms=894093
+BARRIER_GO tick_ms=894140 wait=0
+INVOKE hr=0x00000000
+STRUCT#1 pid=42728 type=0 rt=[] tick_ms=894218
+STRUCT#2 pid=42728 type=1 rt=[42,1968262,4,8] tick_ms=894250
+STRUCT#3 pid=42728 type=0 rt=[] tick_ms=894390
+STRUCT#4 pid=42728 type=1 rt=[42,1968262,4,10] tick_ms=894421
+COUNTS prop=2 struct=4 focus=4
+=== B LOG ===
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+BARRIER_WAIT tick_ms=894078
+BARRIER_GO tick_ms=894140 wait=0
+INVOKE hr=0x00000000
+STRUCT#1 pid=9540 type=0 rt=[] tick_ms=894218
+STRUCT#2 pid=9540 type=1 rt=[42,266048,4,8] tick_ms=894250
+STRUCT#3 pid=9540 type=0 rt=[] tick_ms=894390
+STRUCT#4 pid=9540 type=1 rt=[42,266048,4,10] tick_ms=894421
+COUNTS prop=2 struct=4 focus=4
+D22_DONE
+
