@@ -24,3 +24,8 @@ D3122,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31FontFallback,缺失
 D3123,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31MixedCJKLatin,中文+拉丁混排 rune=15 字节>rune(基线)
 D3124,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31SelectedDisabledContrast,选中Accent与禁用DisabledText互异非零
 D3125,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31ProdFlagCompact,生产Warning/WarningBg存在;紧凑顶栏非退化
+D3126,PASS,c75136ed,INJECT,checks/D3126-3129-json.log,TestV31RunStatesDistinct,运行中/取消中/失败/取消 标签非空且互异
+D3127,PASS,c75136ed,INJECT,checks/D3126-3129-json.log,TestV31ThemeSwitchIconCache,切深浅主题Rail/Text不同;Accent定义
+D3128,PASS,c75136ed,INJECT,checks/D3126-3129-json.log,TestV31TwoThemeSameDPI,同96DPI两主题Rail不同
+D3129,PASS,c75136ed,INJECT,checks/D3126-3129-json.log,TestV31FocusRingNotClipped,焦点目标在客户区内不裁切
+D3130,PASS,c75136ed,LOCAL,shots/D3130-sql-1440x900-96dpi.png,,真实应用SQL 1440x900 96DPI 浅色截图(57481B)
