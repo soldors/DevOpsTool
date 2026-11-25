@@ -1,0 +1,36 @@
+{"Time":"2026-11-25T22:39:23.1312958+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:39:23.1667585+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine"}
+{"Time":"2026-11-25T22:39:23.1667585+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"=== RUN   TestNV32G4AuditSubprocessHalfLine\n"}
+{"Time":"2026-11-25T22:39:24.0787778+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_followup_windows_test.go:2262: G4 子进程 pid=35200 已硬退（半行无换行收尾）\n"}
+{"Time":"2026-11-25T22:39:24.0979078+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_followup_windows_test.go:2313: G4 尾行修复后续写与二次读回一致；sha256=27d98585ccc7987b59d51ff8cc24cdc34dab7d7a04e4a94fa1d1c9ce359b2523\n"}
+{"Time":"2026-11-25T22:39:24.0984433+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"--- PASS: TestNV32G4AuditSubprocessHalfLine (0.93s)\n"}
+{"Time":"2026-11-25T22:39:24.0989793+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Elapsed":0.93}
+{"Time":"2026-11-25T22:39:24.0989793+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery"}
+{"Time":"2026-11-25T22:39:24.0989793+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Output":"=== RUN   TestNV32G3OversizeLineRecovery\n"}
+{"Time":"2026-11-25T22:39:24.1093488+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Output":"    ui_v32_modules_followup_windows_test.go:2640: G3 超限行 1100KB 计损坏不中止；前后记录可读；续写去重通过\n"}
+{"Time":"2026-11-25T22:39:24.1104891+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Output":"--- PASS: TestNV32G3OversizeLineRecovery (0.01s)\n"}
+{"Time":"2026-11-25T22:39:24.1110049+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Elapsed":0.01}
+{"Time":"2026-11-25T22:39:24.1110049+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency"}
+{"Time":"2026-11-25T22:39:24.1110049+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Output":"=== RUN   TestNV31G7AuditCrashReopenConsistency\n"}
+{"Time":"2026-11-25T22:39:24.1185845+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Output":"    ui_v32_modules_v31audit_windows_test.go:1416: G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=f6094c0ec29fac71657febd5a947e97de6a7f7ec2d7ecb3d66b8b0061e179f88\n"}
+{"Time":"2026-11-25T22:39:24.119121+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Output":"--- PASS: TestNV31G7AuditCrashReopenConsistency (0.01s)\n"}
+{"Time":"2026-11-25T22:39:24.119121+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Elapsed":0.01}
+{"Time":"2026-11-25T22:39:24.119121+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine"}
+{"Time":"2026-11-25T22:39:24.119121+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"=== RUN   TestNV31G4AuditSubprocessHalfLine\n"}
+{"Time":"2026-11-25T22:39:24.9468521+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1890: G4 子进程 pid=34200 已硬退（半行无换行收尾）\n"}
+{"Time":"2026-11-25T22:39:24.9527745+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1941: G4 尾行修复后续写与二次读回一致；sha256=20681bffb8e5f505f42c96cb192e2577040f63aede6ef58e308672e946fcbc6f\n"}
+{"Time":"2026-11-25T22:39:24.9532908+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"--- PASS: TestNV31G4AuditSubprocessHalfLine (0.83s)\n"}
+{"Time":"2026-11-25T22:39:24.9532908+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Elapsed":0.83}
+{"Time":"2026-11-25T22:39:24.9532908+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:39:24.9603055+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.828s\n"}
+{"Time":"2026-11-25T22:39:24.9603055+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.829}
+{"Time":"2026-11-25T22:39:55.0531707+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:39:55.0778482+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles"}
+{"Time":"2026-11-25T22:39:55.0778482+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"=== RUN   TestNV31G59CloseAuditTempFiles\n"}
+{"Time":"2026-11-25T22:39:55.2637306+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"    ui_v32_modules_v31audit_windows_test.go:2862: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）\n"}
+{"Time":"2026-11-25T22:39:55.7657132+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"    ui_v32_modules_v31audit_windows_test.go:2894: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）\n"}
+{"Time":"2026-11-25T22:39:55.7674263+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"--- PASS: TestNV31G59CloseAuditTempFiles (0.69s)\n"}
+{"Time":"2026-11-25T22:39:55.7674263+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Elapsed":0.69}
+{"Time":"2026-11-25T22:39:55.7674263+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:39:55.7727283+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.720s\n"}
+{"Time":"2026-11-25T22:39:55.7727283+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.72}
