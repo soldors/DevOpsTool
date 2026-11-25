@@ -29,3 +29,8 @@ D3277,PARTIAL,30f054b5,LOCAL,checks/D3277-occlusion.md,,遮挡外部命中需前
 D3278,PASS,30f054b5,INJECT,checks/D3278-3279-json.log,TestV31TreeNoDraftCredential,实验树白名单无SQL正文/凭据
 D3279,PASS,30f054b5,INJECT,checks/D3278-3279-json.log,TestV31GDIKeyboardFocus,默认GDI键盘焦点链可用
 D3280,PASS,30f054b5,SOURCE,checks/D3280-default.md,,实验UIA默认关闭需架构裁决 本线不改默认
+D3281,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31GDIWarmBaseline,GDI计数API可读非负 基线建立
+D3282,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31ThreeRealTabs,3真实Scintilla标签HWND有效
+D3283,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31Wide10kSortScroll,10k降序ord首=9999 顺序稳定
+D3284,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31DetailKeepSelected,详情开关保持同一选中行
+D3285,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31ThemeKeepsHWND,切主题pane HWND不变
