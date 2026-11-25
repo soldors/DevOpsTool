@@ -264,6 +264,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 		d.focusAfterPaint = action{}
 	}
+	d.clampFocusIndex()
 	if d.keyboardFocus {
 		d.paintFocusRing(dc)
 	}
@@ -646,3 +647,8 @@ func (d *nativeWindow) restoreFocus() {
 func (d *nativeWindow) drawControl(item *drawItem) {}
 
 var _ = runtime.KeepAlive
+
+// clampFocusIndex 修复焦点链缩短后的索引，保留 -1 表示没有控件焦点。
+func (d *nativeWindow) clampFocusIndex() {
+	d.focusIndex = max(-1, min(d.focusIndex, d.hits.focusCount()-1))
+}

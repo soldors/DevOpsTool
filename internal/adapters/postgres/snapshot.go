@@ -55,9 +55,12 @@ func buildSnapshot(src rowSource, limit int, t core.Target, sql string, permissi
 			ce.Message = "结果读取中断，连接异常: " + ce.Message
 			return nil, ce
 		}
-		row := make(core.Row, len(values))
-		for i, v := range values {
-			row[i] = cellFrom(v, columns[i].TypeName)
+		if len(values) > len(columns) {
+			return nil, core.NewError(core.ErrInternal, "postgres.fetch", "结果读取中断，列数与字段定义不一致", nil)
+		}
+		row := make(core.Row, len(columns))
+		for i, value := range values {
+			row[i] = cellFrom(value, columns[i].TypeName)
 		}
 		rows = append(rows, row)
 	}

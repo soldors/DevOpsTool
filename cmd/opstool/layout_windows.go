@@ -36,16 +36,19 @@ type layout struct {
 // computeLayout 计算当前模块布局。
 func (d *nativeWindow) computeLayout(rect wapi.RECT) layout {
 	p := d.px
-	l := layout{client: rect}
-	l.width = d.unpx(rect.Right - rect.Left)
+	// 命中、绘制与提示统一使用客户区原点。
+	w := rect.Right - rect.Left
+	h := rect.Bottom - rect.Top
+	l := layout{client: wapi.RECT{Right: w, Bottom: h}}
+	l.width = d.unpx(w)
 	// 紧凑阈值：1024 逻辑像素以下。
 	l.compact = l.width < 1024
 
 	topH := p(topBarHeight)
 	statusH := p(statusBarHeight)
-	l.topBar = wapi.RECT{Left: 0, Top: 0, Right: rect.Right, Bottom: topH}
-	l.statusBar = wapi.RECT{Left: 0, Top: rect.Bottom - statusH, Right: rect.Right, Bottom: rect.Bottom}
-	body := wapi.RECT{Left: 0, Top: topH, Right: rect.Right, Bottom: rect.Bottom - statusH}
+	l.topBar = wapi.RECT{Left: 0, Top: 0, Right: w, Bottom: topH}
+	l.statusBar = wapi.RECT{Left: 0, Top: h - statusH, Right: w, Bottom: h}
+	body := wapi.RECT{Left: 0, Top: topH, Right: w, Bottom: h - statusH}
 
 	if d.app.module == moduleSQL {
 		d.layoutSQL(&l, body)

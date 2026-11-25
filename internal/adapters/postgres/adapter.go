@@ -191,7 +191,7 @@ func cellFrom(v any, typeName string) core.Cell {
 		if typeName == "timestamptz" {
 			return core.Cell{Value: value, Text: value.UTC().Format(time.RFC3339Nano)}
 		}
-		return core.Cell{Value: value, Text: value.Format("2006-01-02 15:04:05.999")}
+		return core.Cell{Value: value, Text: value.Format("2006-01-02 15:04:05.999999999")}
 	case pgtype.Numeric:
 		// numeric 保持字符串形式，避免精度丢失；排序在视图层解析。
 		if b, err := value.MarshalJSON(); err == nil {

@@ -1,5 +1,7 @@
 # night-v30 明早联审
 
+[night-v30 三线联审结果](integration-review.md)
+
 从同一项目读取三条夜间工作树的实际 HEAD、任务报告与证据。先运行收件摘要，再核对 `ROUND-1.md`、`ROUND-2.md`、`FINAL.md` 或 `RESUME.md`。
 
 ```powershell

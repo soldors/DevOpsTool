@@ -14,6 +14,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"sync"
@@ -35,6 +36,7 @@ type SSHServer struct {
 	activeSessions int32
 	sessionSeq     int32
 	sftpRoot       string
+	sftpGate       *sftpOutputGate
 	stallSFTP      atomic.Bool
 	sftpRequests   atomic.Int32
 	authCounter    *int32 // 认证回调计数（G65 阶段边界验证）
@@ -192,7 +194,11 @@ func (s *SSHServer) serveSFTP(channel gossh.Channel) {
 		channel.Close()
 		return
 	}
-	server, err := sftp.NewServer(channel, sftp.WithServerWorkingDirectory(s.sftpRoot))
+	var transport io.ReadWriteCloser = channel
+	if s.sftpGate != nil {
+		transport = &gatedSFTPChannel{ReadWriteCloser: channel, remaining: s.sftpGate.bytes, release: s.sftpGate.release}
+	}
+	server, err := sftp.NewServer(transport, sftp.WithServerWorkingDirectory(s.sftpRoot))
 	if err != nil {
 		channel.Close()
 		return
@@ -201,6 +207,35 @@ func (s *SSHServer) serveSFTP(channel gossh.Channel) {
 		s.t.Logf("sftp server exit: %v", serveErr)
 	}
 	channel.Close()
+}
+
+type sftpOutputGate struct {
+	bytes   int
+	release <-chan struct{}
+}
+
+type gatedSFTPChannel struct {
+	io.ReadWriteCloser
+	mu        sync.Mutex
+	remaining int
+	release   <-chan struct{}
+}
+
+func (c *gatedSFTPChannel) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.remaining <= 0 {
+		<-c.release
+	}
+	n, err := c.ReadWriteCloser.Write(p)
+	c.remaining -= n
+	return n, err
+}
+
+// GateSFTPOutput pauses writes after a byte budget. Configure it before connecting
+// and close release during test cleanup.
+func (s *SSHServer) GateSFTPOutput(bytes int, release <-chan struct{}) {
+	s.sftpGate = &sftpOutputGate{bytes: bytes, release: release}
 }
 
 // SetStallSFTP 开启握手后阻塞（子系统请求不应答）夹具（G69）。

@@ -188,7 +188,7 @@ func TestCellFormattingPreservesTimestamptzInstant(t *testing.T) {
 		want     string
 	}{
 		{"timestamptz", stamp, "2023-12-31T23:30:00.123456Z"},
-		{"timestamp", stamp, "2024-01-01 07:30:00.123"},
+		{"timestamp", stamp, "2024-01-01 07:30:00.123456"},
 		{"date", time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), "2024-01-01 00:00:00"},
 	}
 	for _, tc := range cases {
