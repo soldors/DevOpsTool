@@ -39,3 +39,8 @@ D3287,PASS,696f328c,INJECT,checks/D3286-3290-json.log,TestV31CloseMiddleRemain,�
 D3288,PASS,696f328c,INJECT,checks/D3286-3290-json.log,TestV31CloseAllReread,关整窗后重复读计数稳定
 D3289,PASS,696f328c,LOCAL,checks/D3289-paintprobe.log,,空白悬停200次delta=0 GDI104->103 RESULT=PASS
 D3290,PASS,696f328c,INJECT,checks/D3286-3290-json.log,TestV31CountZeroGrading,计数API负值判失败 0为无DC分级
+D3291,PARTIAL,b09c2b17,LOCAL,checks/D3291-dualarch-ext.md,,双架构外部客户端事件需外部客户端;注入计数同源
+D3292,PARTIAL,b09c2b17,LOCAL,checks/D3292-samedpi.md,,同DPI屏幕边界需外部客户端+前台
+D3293,PASS,b09c2b17,SOURCE,checks/D3293-hidpi-link.md,,异DPI链接D31-01设备数据(D3136-38 PARTIAL/SIM_DPI D3120)
+D3294,PASS,b09c2b17,INJECT,checks/D3294-3295-json.log,TestV31DefaultOffGDISmoke,默认关闭GDI布局命中正常
+D3295,PASS,b09c2b17,INJECT,checks/D3294-3295-json.log,TestV31ExperimentalGDICompare,实验启用GDI句柄增量有界
