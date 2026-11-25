@@ -1,0 +1,3 @@
+receiver mode=from-point coinit=0x00000000
+from_point pid=39180 target_pid=41540 hit=1
+POINT name="D:\Codes\DevOpsTool\.cache\long-run-v32\deepseek-ui\dist\v32-x64.exe" ct=50020 rt=[42,723168,4,3] bounds=[203,243,1356,819]

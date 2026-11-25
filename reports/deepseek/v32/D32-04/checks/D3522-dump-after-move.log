@@ -1,0 +1,19 @@
+receiver mode=dump-tree coinit=0x00000000
+ROOT name="OpsTool 工作台" ct=50032 rt=[42,1509620] bounds=[487,296,1620,963]
+CHILD name="-- 核验近 7 天订单状态
+SELECT
+    order_id, customer_name, status, total_amount, updated_at
+FROM sales.orders
+WHERE updated_at >= CURRENT_DATE - INTERVAL '7 days'
+ORDER BY updated_at DESC
+LIMIT 500;" ct=50033 rt=[42,2492016] bounds=[779,428,1596,613]
+CHILD name="SQL 工作台" ct=50019 rt=[42,1509620,4,1] bounds=[633,296,711,342]
+CHILD name="API 调试" ct=50019 rt=[42,1509620,4,2] bounds=[711,296,785,342]
+CHILD name="SSH 终端" ct=50019 rt=[42,1509620,4,3] bounds=[785,296,859,342]
+CHILD name="SQL 追踪" ct=50019 rt=[42,1509620,4,4] bounds=[859,296,937,342]
+CHILD name="审计记录" ct=50019 rt=[42,1509620,4,5] bounds=[937,296,1015,342]
+CHILD name="资产" ct=50019 rt=[42,1509620,4,6] bounds=[1015,296,1089,342]
+CHILD name="执行查询" ct=50000 rt=[42,1509620,4,7] bounds=[1533,348,1609,376]
+CHILD name="停止" ct=50000 rt=[42,1509620,4,8] bounds=[767,386,831,410]
+CHILD name="只读连接" ct=50020 rt=[42,1509620,4,9] bounds=[1483,353,1519,371]
+DUMP children=10

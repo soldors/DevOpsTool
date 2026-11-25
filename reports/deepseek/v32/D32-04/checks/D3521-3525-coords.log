@@ -1,0 +1,10 @@
+D3521 pid=41540 hwnd=0x1708F4 window=[287,176,1420,843] client=1133x666
+D3521 root=ROOT name="OpsTool 工作台" ct=50032 rt=[42,1509620] bounds=[287,176,1420,843]
+D3521 root_center=(854,510)
+D3522 before_move receiver mode=from-point coinit=0x00000000 | from_point pid=39180 target_pid=41540 hit=1 | POINT name="D:\Codes\DevOpsTool\.cache\long-run-v32\deepseek-ui\dist\v32-x64.exe" ct=50020 rt=[42,723168,4,3] bounds=[203,243,1356,819]
+D3522 moved_window=[487,296,1620,963]
+D3522 root_after_move=ROOT name="OpsTool 工作台" ct=50032 rt=[42,1509620] bounds=[487,296,1620,963]
+D3522 after_move receiver mode=from-point coinit=0x00000000 | from_point pid=39180 target_pid=41540 hit=1 | POINT name="D:\Codes\DevOpsTool\.cache\long-run-v32\deepseek-ui\dist\v32-x64.exe" ct=50020 rt=[42,723168,4,3] bounds=[203,243,1356,819]
+D3523 minimized receiver mode=from-point coinit=0x00000000 | from_point pid=39180 target_pid=41540 hit=1 | POINT name="D:\Codes\DevOpsTool\.cache\long-run-v32\deepseek-ui\dist\v32-x64.exe" ct=50020 rt=[42,723168,4,3] bounds=[203,243,1356,819]
+D3524 restored_window=[487,296,1620,963] root=ROOT name="OpsTool 工作台" ct=50032 rt=[42,1509620] bounds=[487,296,1620,963]
+D3525 occluded receiver mode=from-point coinit=0x00000000 | from_point pid=41540 target_pid=41540 hit=1 | POINT name="OpsTool 工作台" ct=50032 rt=[42,1509620] bounds=[487,296,1620,963]
