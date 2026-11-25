@@ -91,7 +91,13 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	s.view.page = max(1, min(s.view.page, pages))
 	start := (s.view.page - 1) * perPage
 	end := min(start+perPage, len(order))
-	d.paintGridTable(dc, box(r.Left, tools.Bottom, r.Right-r.Left, tableBottom-tools.Bottom), s, res, order[start:end], start, headerH)
+	table := box(r.Left, tools.Bottom, r.Right-r.Left, tableBottom-tools.Bottom)
+	if end > start && table.Bottom > table.Top+headerH {
+		body := table
+		body.Top += headerH
+		d.hits.addFocus(body, act("result-grid", "", 0), "结果网格")
+	}
+	d.paintGridTable(dc, table, s, res, order[start:end], start, headerH)
 	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), s.view.page, pages, start, end, len(order))
 }
 

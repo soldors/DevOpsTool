@@ -7,12 +7,12 @@ import "testing"
 func buildNullFixture() *resultSnapshot {
 	cols := []column{{"c0", "订单号", colText}, {"c7", "备注", colText}}
 	rows := []cellRow{
-		{"c0": "ORD-1", "c7": ""},  // row0: c7 NULL
-		{"c0": "ORD-2", "c7": ""},  // row1: c7 空串
+		{"c0": "ORD-1", "c7": ""},   // row0: c7 NULL
+		{"c0": "ORD-2", "c7": ""},   // row1: c7 空串
 		{"c0": "ORD-3", "c7": "备注"}, // row2: 正常值
 	}
 	nulls := []map[string]bool{{"c7": true}, {}, {}}
-	return &resultSnapshot{columns: cols, rows: rows, nulls: nulls}
+	return &resultSnapshot{status: statusDone, columns: cols, rows: rows, nulls: nulls}
 }
 
 func TestD56NullVsEmpty(t *testing.T) {

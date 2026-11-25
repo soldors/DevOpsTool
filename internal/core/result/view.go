@@ -297,7 +297,7 @@ func isNumericType(typeName string) bool {
 	switch {
 	case strings.HasPrefix(typeName, "int"), strings.HasPrefix(typeName, "float"),
 		strings.HasPrefix(typeName, "numeric"), strings.HasPrefix(typeName, "decimal"),
-		typeName == "serial", typeName == "bigserial", typeName == "money", typeName == "oid":
+		typeName == "bigint", typeName == "serial", typeName == "bigserial", typeName == "money", typeName == "oid":
 		return true
 	}
 	return false

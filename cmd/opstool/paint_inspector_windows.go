@@ -111,26 +111,22 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	y += cardH + px(14)
 
 	// 选中记录详情（仅结果集标签且结果成功时有有效选中行）
-	if s.result != nil && s.view.selected >= 0 && s.view.resultTab == 0 && s.result.status == statusDone {
-		order := visibleRowOrder(s.result, s.view)
-		if s.view.selected < len(order) {
-			abs := order[s.view.selected]
-			sectionTitle("记录详情")
-			btn := box(x, y, min(px(150), innerW), px(28))
-			drawSecondaryButton(dc, p, c, btn, "复制本行原值", true, d.hoverIn(btn))
-			d.hits.addFocus(btn, act("result-copy-row", "", 0), "复制本行原值")
-			y += px(34)
-			for _, col := range s.result.columns {
-				if y+px(24) > r.Bottom {
-					return
-				}
-				// D56：NULL 显式显示为 "NULL"，与空串（空白）区分。
-				val, isNull := cellOriginal(s.result, abs, col.key)
-				if isNull {
-					prop(col.label, nullMarker)
-				} else {
-					prop(col.label, val)
-				}
+	if row := selectedResultRow(s); row.snapshot != nil {
+		sectionTitle("记录详情")
+		btn := box(x, y, min(px(150), innerW), px(28))
+		drawSecondaryButton(dc, p, c, btn, "复制本行原值", true, d.hoverIn(btn))
+		d.hits.addFocus(btn, action{kind: "result-copy-row", resultRow: row}, "复制本行原值")
+		y += px(34)
+		for _, col := range s.result.columns {
+			if y+px(24) > r.Bottom {
+				return
+			}
+			// NULL 显式显示为 "NULL"，空串保持空白。
+			val, isNull := cellOriginal(row.snapshot, row.sourceIndex, col.key)
+			if isNull {
+				prop(col.label, nullMarker)
+			} else {
+				prop(col.label, val)
 			}
 		}
 	}

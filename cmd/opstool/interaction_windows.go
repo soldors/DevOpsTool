@@ -77,9 +77,9 @@ func clampF(v, lo, hi float64) float64 {
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	r, ok := d.hits.at(x, y)
-	d.pressedResultRow = action{}
-	if ok && r.action.kind == "row" {
-		d.pressedResultRow = r.action
+	d.pressedResultAction = action{}
+	if ok && (r.action.kind == "row" || r.action.kind == "result-copy-row") {
+		d.pressedResultAction = r.action
 	}
 	if ok && (r.focus || r.action.kind == "row") && d.hwnd != 0 {
 		wapi.SetFocus(d.hwnd)
@@ -102,15 +102,15 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
-	pressedRow := d.pressedResultRow
-	d.pressedResultRow = action{}
+	pressed := d.pressedResultAction
+	d.pressedResultAction = action{}
 	if d.dragSplit {
 		d.endSplitDrag()
 		return
 	}
 	x, y := msgX(lParam), msgY(lParam)
 	r, ok := d.hits.at(x, y)
-	if pressedRow.kind == "row" && (!ok || r.action != pressedRow) {
+	if (pressed.kind != "" || r.action.kind == "result-copy-row") && (!ok || r.action != pressed) {
 		return
 	}
 	if d.connPicker.open && r.action.kind != "conn-open" && !inside(d.layout.connPicker, x, y) {
@@ -733,7 +733,9 @@ func (d *nativeWindow) dispatch(a action) {
 	case "export":
 		d.exportCSV()
 	case "result-copy-row":
-		d.copyResultRowAction()
+		if a.resultRow.snapshot == nil || a.resultRow == selectedResultRow(d.app.currentSession()) {
+			d.copyResultRowAction()
+		}
 	case "histrow":
 		if d.app.module == moduleAudit {
 			d.auditRowOpenByIndex(a.n)

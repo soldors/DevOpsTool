@@ -3,18 +3,25 @@ package main
 // resultRowCopyText 返回当前会话在当前排序/筛选选中行的原值文本（纯函数，便于单测）。
 // 仅在 SQL 模块、结果成功、结果标签激活（resultTab==0）、有有效选中行时返回 ok。
 func (d *nativeWindow) resultRowCopyText() (text string, ok bool) {
-	s := d.app.currentSession()
-	if d.app.module != moduleSQL || s == nil || s.result == nil || s.view.resultTab != 0 || s.view.selected < 0 {
+	if d.app.module != moduleSQL {
 		return "", false
 	}
-	if s.result.status != statusDone {
+	row := selectedResultRow(d.app.currentSession())
+	if row.snapshot == nil {
 		return "", false
+	}
+	return rowOriginal(row.snapshot, row.sourceIndex, row.snapshot.columns), true
+}
+
+func selectedResultRow(s *session) resultRowHit {
+	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 || s.view.selected < 0 {
+		return resultRowHit{}
 	}
 	order := visibleRowOrder(s.result, s.view)
 	if s.view.selected >= len(order) {
-		return "", false
+		return resultRowHit{}
 	}
-	return rowOriginal(s.result, order[s.view.selected], s.result.columns), true
+	return resultRowHit{snapshot: s.result, sessionID: s.id, sourceIndex: order[s.view.selected]}
 }
 
 // clipboardWriter 为可注入的剪贴板写入（默认 setClipboardText），供失败路径单测替换。

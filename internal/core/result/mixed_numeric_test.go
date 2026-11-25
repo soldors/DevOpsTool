@@ -218,3 +218,14 @@ func c8ViewValues(rows []PageRow) []string {
 	}
 	return values
 }
+func TestBigintTypeAliasUsesNumericOrder(t *testing.T) {
+	less := core.Cell{Value: "9007199254740992", Text: "9007199254740992"}
+	greater := core.Cell{Value: "9007199254740993", Text: "9007199254740993"}
+	if CompareCells(less, greater, "bigint") >= 0 ||
+		CompareCells(core.Cell{Value: "9", Text: "9"}, core.Cell{Value: "10", Text: "10"}, "bigint") >= 0 {
+		t.Fatal("bigint alias must use exact numeric order")
+	}
+	if !MatchCell(greater, "bigint", Filter{Op: OpGt, Value: less.Text}) {
+		t.Fatal("bigint alias must use exact numeric range filtering")
+	}
+}

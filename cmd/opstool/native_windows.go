@@ -81,17 +81,17 @@ type nativeWindow struct {
 	sqlHistory         sqlHistoryState // D1 SQL 执行历史只读详情（ui_v16_sql_historydetail）
 
 	// 交互状态
-	focusIndex       int
-	keyboardFocus    bool // 键盘导航中（显示焦点环）；鼠标点击后清除
-	mouseDown        bool
-	pressedResultRow action
-	dragSplit        bool
-	splitterCaptured bool
-	dragStartY       int32
-	dragStartR       float64
-	dragScroll       int32
-	pendingEdit      int
-	toastTicks       int
+	focusIndex          int
+	keyboardFocus       bool // 键盘导航中（显示焦点环）；鼠标点击后清除
+	mouseDown           bool
+	pressedResultAction action
+	dragSplit           bool
+	splitterCaptured    bool
+	dragStartY          int32
+	dragStartR          float64
+	dragScroll          int32
+	pendingEdit         int
+	toastTicks          int
 
 	// 自检（保留 Demo 路径）
 	started                  time.Time
@@ -697,6 +697,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.onMouseUp(lParam)
 		return 0
 	case wmCaptureChanged:
+		d.pressedResultAction = action{}
 		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
 		d.endSplitDrag()
 		return 0

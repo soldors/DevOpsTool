@@ -112,14 +112,19 @@ func setClipboardText(owner uintptr, text string) bool {
 	return true
 }
 
-// onResultRowKey 处理结果区上下键移动选中行（D56）。仅在当前会话有结果、结果标签激活时生效。
+// onResultRowKey 在活动结果表中移动选中行。
 func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 	s := d.app.currentSession()
-	if d.app.module != moduleSQL || s == nil || s.result == nil {
+	if d.app.module != moduleSQL || s == nil || s.result == nil || s.result.status != statusDone ||
+		s.view.resultTab != 0 || d.connPicker.open || d.queryClosePrompt || d.popup != 0 || d.inputTarget().field.kind != "" {
 		return false
 	}
-	if s.view.resultTab != 0 {
-		return false
+	if focus, ok := d.hits.focusRect(d.focusIndex); ok {
+		switch focus.action.kind {
+		case "result-grid", "row", "result-copy-row":
+		default:
+			return false
+		}
 	}
 	order := visibleRowOrder(s.result, s.view)
 	if len(order) == 0 {
