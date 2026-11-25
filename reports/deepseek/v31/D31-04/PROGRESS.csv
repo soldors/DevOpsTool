@@ -24,3 +24,8 @@ D3272,PARTIAL,7e7ff398,LOCAL,checks/D3272.md,,Narrator/Inspect专用前台缺失
 D3273,PARTIAL,7e7ff398,LOCAL,checks/D3273.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
 D3274,PARTIAL,7e7ff398,LOCAL,checks/D3274.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
 D3275,PARTIAL,7e7ff398,LOCAL,checks/D3275.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
+D3276,PASS,30f054b5,SOURCE,checks/D3276-separate.md,,程序化UIA事件与读屏分别归档
+D3277,PARTIAL,30f054b5,LOCAL,checks/D3277-occlusion.md,,遮挡外部命中需前台;FromPoint逻辑已测
+D3278,PASS,30f054b5,INJECT,checks/D3278-3279-json.log,TestV31TreeNoDraftCredential,实验树白名单无SQL正文/凭据
+D3279,PASS,30f054b5,INJECT,checks/D3278-3279-json.log,TestV31GDIKeyboardFocus,默认GDI键盘焦点链可用
+D3280,PASS,30f054b5,SOURCE,checks/D3280-default.md,,实验UIA默认关闭需架构裁决 本线不改默认
