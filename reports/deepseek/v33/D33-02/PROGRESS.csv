@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3651,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogSameNameTableAndView,同名表先打开orders 层推进到columns后旧orders_view动作被拒
+D3652,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogSameNameAcrossSchema,同名跨schema按db/schema scope区分 旧scope被拒当前scope可开
+D3653,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogOldPageClick,翻页后对象不在当前集合时旧页动作被拒
+D3654,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogParentRefresh,父层刷新parents递减 读取中弹层被拒(修前会误弹层)
+D3655,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogRetryEntry,失败重试不改请求身份 读取中重试被拒
