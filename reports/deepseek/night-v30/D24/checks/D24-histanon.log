@@ -1,0 +1,4 @@
+=== RUN   TestN30HistoryAnon
+--- PASS: TestN30HistoryAnon (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
