@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T23:25:28.3319082+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:25:28.3573188+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIANoDraftOrCredentials"}
+{"Time":"2026-11-25T23:25:28.3579453+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIANoDraftOrCredentials","Output":"=== RUN   TestV32UIANoDraftOrCredentials\n"}
+{"Time":"2026-11-25T23:25:28.3616801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIANoDraftOrCredentials","Output":"--- PASS: TestV32UIANoDraftOrCredentials (0.00s)\n"}
+{"Time":"2026-11-25T23:25:28.3616801+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIANoDraftOrCredentials","Elapsed":0}
+{"Time":"2026-11-25T23:25:28.3616801+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIADisabledNodeRejectsInvoke"}
+{"Time":"2026-11-25T23:25:28.3616801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIADisabledNodeRejectsInvoke","Output":"=== RUN   TestV32UIADisabledNodeRejectsInvoke\n"}
+{"Time":"2026-11-25T23:25:28.4860188+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIADisabledNodeRejectsInvoke","Output":"--- PASS: TestV32UIADisabledNodeRejectsInvoke (0.12s)\n"}
+{"Time":"2026-11-25T23:25:28.4860188+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIADisabledNodeRejectsInvoke","Elapsed":0.12}
+{"Time":"2026-11-25T23:25:28.4860188+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAProdReadOnlyMinimal"}
+{"Time":"2026-11-25T23:25:28.4860188+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAProdReadOnlyMinimal","Output":"=== RUN   TestV32UIAProdReadOnlyMinimal\n"}
+{"Time":"2026-11-25T23:25:28.4860188+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAProdReadOnlyMinimal","Output":"--- PASS: TestV32UIAProdReadOnlyMinimal (0.00s)\n"}
+{"Time":"2026-11-25T23:25:28.4860188+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAProdReadOnlyMinimal","Elapsed":0}
+{"Time":"2026-11-25T23:25:28.4866179+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIARapidStartStopSequence"}
+{"Time":"2026-11-25T23:25:28.4866179+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIARapidStartStopSequence","Output":"=== RUN   TestV32UIARapidStartStopSequence\n"}
+{"Time":"2026-11-25T23:25:28.4866179+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIARapidStartStopSequence","Output":"--- PASS: TestV32UIARapidStartStopSequence (0.00s)\n"}
+{"Time":"2026-11-25T23:25:28.4866179+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIARapidStartStopSequence","Elapsed":0}
+{"Time":"2026-11-25T23:25:28.4866179+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAClosedClientNoCrossInstance"}
+{"Time":"2026-11-25T23:25:28.4866179+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAClosedClientNoCrossInstance","Output":"=== RUN   TestV32UIAClosedClientNoCrossInstance\n"}
+{"Time":"2026-11-25T23:25:28.4893609+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAClosedClientNoCrossInstance","Output":"--- PASS: TestV32UIAClosedClientNoCrossInstance (0.00s)\n"}
+{"Time":"2026-11-25T23:25:28.4893609+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAClosedClientNoCrossInstance","Elapsed":0}
+{"Time":"2026-11-25T23:25:28.4963154+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:25:28.5030941+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.171s\n"}
+{"Time":"2026-11-25T23:25:28.5030941+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.171}
