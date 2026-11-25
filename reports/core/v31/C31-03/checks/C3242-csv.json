@@ -1,0 +1,62 @@
+{
+  "pg15": {
+    "csv": [
+      [
+        "id",
+        "amount",
+        "label",
+        "happened_at"
+      ],
+      [
+        "2",
+        "1.2300",
+        "Alpha-Precise",
+        "2024-01-01T00:00:01Z"
+      ],
+      [
+        "8",
+        "10",
+        "ALPHA-ten",
+        "2024-01-01T00:00:07Z"
+      ]
+    ],
+    "labels": [
+      "Alpha-Precise",
+      "ALPHA-ten"
+    ],
+    "source_indices": [
+      1,
+      7
+    ]
+  },
+  "pg16": {
+    "csv": [
+      [
+        "id",
+        "amount",
+        "label",
+        "happened_at"
+      ],
+      [
+        "2",
+        "1.2300",
+        "Alpha-Precise",
+        "2024-01-01T00:00:01Z"
+      ],
+      [
+        "8",
+        "10",
+        "ALPHA-ten",
+        "2024-01-01T00:00:07Z"
+      ]
+    ],
+    "labels": [
+      "Alpha-Precise",
+      "ALPHA-ten"
+    ],
+    "source_indices": [
+      1,
+      7
+    ]
+  }
+}

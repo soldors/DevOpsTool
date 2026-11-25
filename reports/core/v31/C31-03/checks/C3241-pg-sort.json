@@ -1,0 +1,46 @@
+{
+  "pg15": {
+    "labels": [
+      "null-amount",
+      "negative",
+      "alpha-base",
+      "Alpha-Precise",
+      "beta",
+      "ALPHA-ten",
+      "big",
+      "exponent"
+    ],
+    "source_indices": [
+      5,
+      3,
+      0,
+      1,
+      6,
+      7,
+      4,
+      2
+    ]
+  },
+  "pg16": {
+    "labels": [
+      "null-amount",
+      "negative",
+      "alpha-base",
+      "Alpha-Precise",
+      "beta",
+      "ALPHA-ten",
+      "big",
+      "exponent"
+    ],
+    "source_indices": [
+      5,
+      3,
+      0,
+      1,
+      6,
+      7,
+      4,
+      2
+    ]
+  }
+}

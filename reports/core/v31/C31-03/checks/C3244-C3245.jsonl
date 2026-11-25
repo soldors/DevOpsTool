@@ -1,0 +1,18 @@
+{"Time":"2026-11-25T16:33:00.3863428+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-25T16:33:00.4124402+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Integration"}
+{"Time":"2026-11-25T16:33:00.4124402+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration","Output":"=== RUN   TestV31C31Integration\n"}
+{"Time":"2026-11-25T16:33:00.4129854+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3244"}
+{"Time":"2026-11-25T16:33:00.4129854+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3244","Output":"=== RUN   TestV31C31Integration/C3244\n"}
+{"Time":"2026-11-25T16:33:00.4201881+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3244","Output":"    v31_integration_test.go:92: request_snapshot=original replacement_rows=2 exported_rows=3 labels=old-c,old-a,old-b\n"}
+{"Time":"2026-11-25T16:33:00.4201881+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3244","Output":"--- PASS: TestV31C31Integration/C3244 (0.01s)\n"}
+{"Time":"2026-11-25T16:33:00.4201881+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3244","Elapsed":0.01}
+{"Time":"2026-11-25T16:33:00.4201881+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3245"}
+{"Time":"2026-11-25T16:33:00.4201881+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3245","Output":"=== RUN   TestV31C31Integration/C3245\n"}
+{"Time":"2026-11-25T16:33:00.4201881+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3245","Output":"    v31_integration_test.go:108: goos=windows cgo=disabled consumer=core.ResultSnapshot hwnd=none gdi=none rows=2 row_ids=r2,r0\n"}
+{"Time":"2026-11-25T16:33:00.4201881+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3245","Output":"--- PASS: TestV31C31Integration/C3245 (0.00s)\n"}
+{"Time":"2026-11-25T16:33:00.4207374+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Integration/C3245","Elapsed":0}
+{"Time":"2026-11-25T16:33:00.4207374+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Integration","Output":"--- PASS: TestV31C31Integration (0.01s)\n"}
+{"Time":"2026-11-25T16:33:00.4207374+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Integration","Elapsed":0.01}
+{"Time":"2026-11-25T16:33:00.4207374+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-25T16:33:00.4212644+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.034s\n"}
+{"Time":"2026-11-25T16:33:00.4212644+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.035}
