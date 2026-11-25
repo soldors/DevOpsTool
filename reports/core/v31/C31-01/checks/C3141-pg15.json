@@ -1,0 +1,170 @@
+{
+  "Databases": [
+    {
+      "name": "v31_test",
+      "owner": "postgres"
+    }
+  ],
+  "Schemas": [
+    {
+      "name": "v31_alpha",
+      "owner": "postgres"
+    },
+    {
+      "name": "v31_beta",
+      "owner": "postgres"
+    }
+  ],
+  "Relations": [
+    {
+      "schema": "v31_alpha",
+      "name": "CaseTable",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "casetable",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "same_materialized",
+      "kind": "view"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "same_name",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "same_partition_0",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "same_partitioned",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "same_view",
+      "kind": "view"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "typical",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "zero_col",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "中文表",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_alpha",
+      "name": "带点.表",
+      "kind": "table"
+    },
+    {
+      "schema": "v31_beta",
+      "name": "same_name",
+      "kind": "table"
+    }
+  ],
+  "Columns": [
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "id",
+      "typeName": "bigint",
+      "nullable": false,
+      "position": 1
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "amount",
+      "typeName": "numeric(30,10)",
+      "nullable": true,
+      "position": 2
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "label",
+      "typeName": "text",
+      "nullable": true,
+      "position": 3
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "happened_at",
+      "typeName": "timestamp with time zone",
+      "nullable": true,
+      "position": 4
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "day",
+      "typeName": "date",
+      "nullable": true,
+      "position": 5
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "payload",
+      "typeName": "jsonb",
+      "nullable": true,
+      "position": 6
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "token",
+      "typeName": "uuid",
+      "nullable": true,
+      "position": 7
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "enabled",
+      "typeName": "boolean",
+      "nullable": true,
+      "position": 8
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "raw",
+      "typeName": "bytea",
+      "nullable": true,
+      "position": 9
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "带\"引号",
+      "typeName": "text",
+      "nullable": true,
+      "position": 11
+    },
+    {
+      "schema": "v31_alpha",
+      "table": "typical",
+      "name": "换\n行",
+      "typeName": "text",
+      "nullable": true,
+      "position": 12
+    }
+  ]
+}
