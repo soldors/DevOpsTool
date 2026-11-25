@@ -339,6 +339,119 @@ func TestV33C3376HealthRecoveryLive(t *testing.T) {
 	})
 }
 
+type v33ComparableCatalog struct {
+	Relations []string
+	Columns   map[string]string
+}
+
+func v33SeedComparison(t *testing.T, pg *v33PG) {
+	t.Helper()
+	pg.exec(t, `
+		CREATE SCHEMA compare_catalog;
+		GRANT USAGE ON SCHEMA compare_catalog TO v33_ro;
+		CREATE TABLE compare_catalog.same_name(id bigint, amount numeric(30,10), happened_at timestamptz, label text);
+		CREATE TABLE compare_catalog."CaseTable"(id integer);
+		CREATE TABLE compare_catalog."casetable"(id integer);
+		CREATE TABLE compare_catalog."中文表"(id integer);
+		CREATE VIEW compare_catalog.same_name_view AS SELECT id, label FROM compare_catalog.same_name;
+		GRANT SELECT ON compare_catalog.same_name, compare_catalog."CaseTable", compare_catalog."casetable", compare_catalog."中文表", compare_catalog.same_name_view TO v33_ro;
+		CREATE SCHEMA compare_page;
+		GRANT USAGE ON SCHEMA compare_page TO v33_ro;
+	`)
+	for i := 1; i <= 12; i++ {
+		pg.exec(t, fmt.Sprintf(`CREATE TABLE %s(id integer); GRANT SELECT ON %s TO v33_ro`, QuoteQualified("compare_page", fmt.Sprintf("p%02d", i)), QuoteQualified("compare_page", fmt.Sprintf("p%02d", i))))
+	}
+}
+
+func v33CaptureComparison(t *testing.T, pg *v33PG) v33ComparableCatalog {
+	t.Helper()
+	relations, _ := v33ReadRelations(t, pg, "compare_catalog")
+	names := v33RelationNames(relations)
+	sort.Strings(names)
+	columns := make(map[string]string)
+	for _, relation := range []string{"same_name", "same_name_view"} {
+		rows, _ := v33ReadColumns(t, pg, "compare_catalog", relation)
+		for _, row := range rows {
+			columns[relation+"/"+row.Name] = row.TypeName
+		}
+	}
+	return v33ComparableCatalog{Relations: names, Columns: columns}
+}
+
+func v33ServerVersion(t *testing.T, pg *v33PG) string {
+	t.Helper()
+	var version string
+	if err := pg.conn.QueryRow(context.Background(), `SHOW server_version_num`).Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	return version
+}
+
+func TestV33C3386CrossVersion(t *testing.T) {
+	pg15 := newV33PG(t, 15)
+	pg16 := newV33PG(t, 16)
+	v33SeedComparison(t, pg15)
+	v33SeedComparison(t, pg16)
+	snapshot15 := v33CaptureComparison(t, pg15)
+	snapshot16 := v33CaptureComparison(t, pg16)
+	version15 := v33ServerVersion(t, pg15)
+	version16 := v33ServerVersion(t, pg16)
+	t.Run("C3386", func(t *testing.T) {
+		if !strings.HasPrefix(version15, "15") || !reflect.DeepEqual(snapshot15, snapshot16) {
+			t.Fatalf("PG15 catalog mismatch: version=%s snapshot=%+v other=%+v", version15, snapshot15, snapshot16)
+		}
+	})
+	t.Run("C3387", func(t *testing.T) {
+		if !strings.HasPrefix(version16, "16") || !reflect.DeepEqual(snapshot16, snapshot15) {
+			t.Fatalf("PG16 catalog mismatch: version=%s snapshot=%+v other=%+v", version16, snapshot16, snapshot15)
+		}
+	})
+	t.Run("C3388", func(t *testing.T) {
+		for _, pg := range []*v33PG{pg15, pg16} {
+			target, _ := pg.target()
+			badSecrets := core.Secrets{"username": v33ROUser, "password": "definitely-wrong"}
+			if _, err := New().Ping(context.Background(), target, badSecrets); !core.IsKind(err, core.ErrAuth) {
+				t.Fatalf("PG%d auth classification = %v", pg.major, err)
+			}
+			rows, page := v33ReadRelations(t, pg, "no_usage")
+			if len(rows) != 0 || page.Total != 0 {
+				t.Fatalf("PG%d permission projection leaked: %+v %+v", pg.major, rows, page)
+			}
+		}
+	})
+	t.Run("C3389", func(t *testing.T) {
+		for _, pg := range []*v33PG{pg15, pg16} {
+			all, allPage := v33ReadRelations(t, pg, "compare_page")
+			var paged []string
+			for offset := 0; offset < 12; offset += 5 {
+				target, secrets := pg.target()
+				rows, page, err := New().Relations(context.Background(), target, secrets, v33Database, "compare_page", core.Paging{Offset: offset, Limit: 5})
+				if err != nil || page.Total != 12 {
+					t.Fatalf("PG%d page offset=%d page=%+v err=%v", pg.major, offset, page, err)
+				}
+				paged = append(paged, v33RelationNames(rows)...)
+			}
+			if allPage.Total != 12 || !reflect.DeepEqual(paged, v33RelationNames(all)) || !sort.StringsAreSorted(paged) {
+				t.Fatalf("PG%d paged order mismatch: paged=%v all=%v", pg.major, paged, v33RelationNames(all))
+			}
+		}
+	})
+	t.Run("C3390", func(t *testing.T) {
+		for _, pg := range []*v33PG{pg15, pg16} {
+			target, secrets := pg.target()
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			if _, _, err := New().Relations(ctx, target, secrets, v33Database, "compare_catalog", core.Paging{}); !core.IsKind(err, core.ErrCanceled) {
+				t.Fatalf("PG%d canceled classification = %v", pg.major, err)
+			}
+			rows, page := v33ReadRelations(t, pg, "compare_catalog")
+			if len(rows) != 5 || page.Total != 5 {
+				t.Fatalf("PG%d recovery rows=%+v page=%+v", pg.major, rows, page)
+			}
+		}
+	})
+}
+
 func TestV33C3381FieldMapping(t *testing.T) {
 	pg := newV33PG(t, 16)
 	pg.exec(t, `
