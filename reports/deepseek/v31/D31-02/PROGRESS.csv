@@ -44,3 +44,8 @@ D3192,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31CtrlEnterReverseSel
 D3193,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31FailKeepsView,失败后保留草稿与旧结果视图
 D3194,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31CancelSwitchAttribution,取消时切标签 终态归原会话
 D3195,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31ReadonlyProdIndependent,浏览≠执行绑定 只读标志独立
+D3196,PASS,68354730,INJECT,checks/D3196-3199-json.log,TestV31StaleEventIgnored,过期旧runID终态不改当前run/状态
+D3197,PASS,68354730,INJECT,checks/D3196-3199-json.log,TestV31EmptyResultEditable,空结果后仍可继续编辑草稿
+D3198,PASS,68354730,INJECT,checks/D3196-3199-json.log,TestV31SQLCorpusOffset,中文偏移 sqltext.Locate 正确且不越界
+D3199,PASS,68354730,INJECT,checks/D3196-3199-json.log,TestV31ReopenKeepsDraft,重开验证现行草稿保留
+D3200,PASS,68354730,SOURCE,checks/D3200-matrix.md,,交付快捷键(注入PASS)+实机IME(PARTIAL)证据矩阵
