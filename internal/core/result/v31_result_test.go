@@ -18,6 +18,16 @@ func TestV31C31Result(t *testing.T) {
 	t.Run("C3207", func(t *testing.T) { testV31C3207(t) })
 	t.Run("C3208", func(t *testing.T) { testV31C3208(t) })
 	t.Run("C3209", func(t *testing.T) { testV31C3209(t) })
+	t.Run("C3211", func(t *testing.T) { testV31C3211(t) })
+	t.Run("C3212", func(t *testing.T) { testV31C3212(t) })
+	t.Run("C3213", func(t *testing.T) { testV31C3213(t) })
+	t.Run("C3214", func(t *testing.T) { testV31C3214(t) })
+	t.Run("C3215", func(t *testing.T) { testV31C3215(t) })
+	t.Run("C3216", func(t *testing.T) { testV31C3216(t) })
+	t.Run("C3217", func(t *testing.T) { testV31C3217(t) })
+	t.Run("C3218", func(t *testing.T) { testV31C3218(t) })
+	t.Run("C3219", func(t *testing.T) { testV31C3219(t) })
+	t.Run("C3220", func(t *testing.T) { testV31C3220(t) })
 }
 
 func testV31C3201(t *testing.T) {
@@ -224,6 +234,228 @@ func testV31C3209(t *testing.T) {
 		t.Fatal("non-numeric text predicates changed")
 	}
 	t.Logf("bool_and_text_use_utf8=true numeric_looking_10_before_2=true case_fold_eq=true")
+}
+
+func testV31C3211(t *testing.T) {
+	values := []string{
+		"2024-01-01T00:30:00+01:00",
+		"2023-12-31T23:30:00Z",
+		"2024-01-01T07:30:00+08:00",
+		"2023-12-31T18:30:00-05:00",
+	}
+	for _, left := range values {
+		for _, right := range values {
+			if CompareCells(v31Cell(left), v31Cell(right), "timestamptz") != 0 {
+				t.Fatalf("same instant differs: %q and %q", left, right)
+			}
+		}
+		if !MatchCell(v31Cell(left), "timestamptz", Filter{Op: OpEq, Value: values[1]}) {
+			t.Fatalf("same-instant equality missed %q", left)
+		}
+	}
+	assertV31Sorted(t, values, "timestamptz", values)
+	t.Logf("offset_representations=%d instant_equal=true stable=true", len(values))
+}
+
+func testV31C3212(t *testing.T) {
+	values := []string{
+		"2024-01-01 00:00:00.099999999",
+		"2024-01-01 00:00:00.1",
+		"2024-01-01 00:00:00.100000000",
+		"2024-01-01 00:00:00.100000001",
+	}
+	assertV31Sorted(t, []string{values[3], values[1], values[0], values[2]}, "timestamp", values)
+	if CompareCells(v31Cell(values[1]), v31Cell(values[2]), "timestamp") != 0 {
+		t.Fatal("equivalent fractional representations must compare equal")
+	}
+	if CompareCells(v31Cell(values[2]), v31Cell(values[3]), "timestamp") >= 0 {
+		t.Fatal("nanosecond tail was lost")
+	}
+	if !MatchCell(v31Cell(values[3]), "timestamp", Filter{Op: OpGt, Value: values[2]}) {
+		t.Fatal("fractional range filter mismatch")
+	}
+	t.Logf("fraction_digits=9 tail_delta=1ns exact=true")
+}
+
+func testV31C3213(t *testing.T) {
+	assertV31Sorted(t, []string{"2024-01-03", "2024-01-01", "2024-01-02"}, "date",
+		[]string{"2024-01-01", "2024-01-02", "2024-01-03"})
+	assertV31Sorted(t, []string{"2024-01-01 10:00:00", "2024-01-01 09:00:00", "2024-01-01 08:00:00"}, "timestamp",
+		[]string{"2024-01-01 08:00:00", "2024-01-01 09:00:00", "2024-01-01 10:00:00"})
+	if CompareCells(v31Cell("2024-01-01"), v31Cell("2024-01-02"), "date") >= 0 ||
+		CompareCells(v31Cell("2024-01-01 09:00:00"), v31Cell("2024-01-01 10:00:00"), "timestamp") >= 0 {
+		t.Fatal("date/timestamp type-specific order mismatch")
+	}
+	t.Logf("date_order=calendar_day timestamp_without_timezone=wall_clock exact=true")
+}
+
+func testV31C3214(t *testing.T) {
+	values := []string{
+		"2024-01-01T00:00:00Z",
+		"2024-01-01T01:00:00+01:00",
+		"invalid",
+		"2024-01-01T00:00:00Z-bad",
+		"NOT-A-TIME",
+	}
+	assertV31Sorted(t, values, "timestamptz", []string{values[0], values[1], values[3], values[4], values[2]})
+	for i, a := range values {
+		for j, b := range values {
+			ab := CompareCells(v31Cell(a), v31Cell(b), "timestamptz")
+			if ab != -CompareCells(v31Cell(b), v31Cell(a), "timestamptz") {
+				t.Fatalf("time antisymmetry violated at [%d,%d]", i, j)
+			}
+			for k, c := range values {
+				if ab <= 0 && CompareCells(v31Cell(b), v31Cell(c), "timestamptz") <= 0 &&
+					CompareCells(v31Cell(a), v31Cell(c), "timestamptz") > 0 {
+					t.Fatalf("time transitivity violated at [%d,%d,%d]", i, j, k)
+				}
+			}
+		}
+	}
+	t.Logf("valid_time_instants=2 invalid_text=3 valid_before_invalid=true transitivity=true")
+}
+
+func testV31C3215(t *testing.T) {
+	snapshot := buildSnapshot([][]string{
+		{"2024-01-01"}, {"2024-01-02"}, {"2024-01-03"}, {"2024-01-04"}, {"2024-01-05"},
+	}, col("day", "date"))
+	cases := []struct {
+		op   CompareOp
+		want []int
+	}{
+		{OpGe, []int{3, 4}},
+		{OpLe, []int{0, 1, 2, 3}},
+		{OpGt, []int{4}},
+		{OpLt, []int{0, 1, 2}},
+	}
+	for _, tc := range cases {
+		view := New(snapshot)
+		if err := view.Filter([]Filter{{Column: 0, Op: tc.op, Value: "2024-01-04"}}); err != nil {
+			t.Fatal(err)
+		}
+		assertV31Indices(t, view.Rows(), tc.want)
+	}
+	t.Logf("lower=2024-01-04 upper=2024-01-04 inclusive=ge,le exclusive=gt,lt")
+}
+
+func testV31C3216(t *testing.T) {
+	rows := [][]string{{"␀"}, {""}, {"2024-01-01T00:00:00Z"}}
+	snapshot := buildSnapshot(rows, col("ts", "timestamptz"))
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	page := view.Rows()
+	if len(page) != 3 || page[0].Cells[0].Value != nil || page[1].Cells[0].Text != "2024-01-01T00:00:00Z" || page[2].Cells[0].Value == nil || page[2].Cells[0].Text != "" {
+		t.Fatalf("NULL/empty/time display order = %+v", page)
+	}
+	view.Reset()
+	if err := view.Filter([]Filter{{Column: 0, Op: OpEq, Value: ""}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{1})
+	view.Reset()
+	if err := view.Filter([]Filter{{Column: 0, Op: OpIsNull}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{0})
+	t.Logf("NULL_distinct_from_empty=true empty_invalid_time_sort_last=true")
+}
+
+func testV31C3217(t *testing.T) {
+	snapshot := buildSnapshot([][]string{{"中文"}, {"😀"}, {"中文"}, {"😀"}}, col("label", "text"))
+	for value, want := range map[string][]int{"中文": {0, 2}, "😀": {1, 3}} {
+		view := New(snapshot)
+		if err := view.Filter([]Filter{{Column: 0, Op: OpEq, Value: value}}); err != nil {
+			t.Fatal(err)
+		}
+		assertV31Indices(t, view.Rows(), want)
+		for _, row := range view.Rows() {
+			if pos, ok := view.RowIndexOf(row.RowID); !ok || pos < 0 || row.RowID != RowID(row.Index) {
+				t.Fatalf("Unicode row identity mismatch: %+v pos=%d ok=%v", row, pos, ok)
+			}
+		}
+	}
+	t.Logf("chinese_source_indices=[0,2] supplementary_source_indices=[1,3] row_ids_stable=true")
+}
+
+func testV31C3218(t *testing.T) {
+	cell := v31Cell("Alpha-beta 中文")
+	for _, value := range []string{"ALPHA", "BETA", "中文"} {
+		if !MatchCell(cell, "text", Filter{Op: OpContains, Value: value}) {
+			t.Fatalf("case-insensitive contains missed %q", value)
+		}
+	}
+	if !MatchCell(cell, "text", Filter{Op: OpPrefix, Value: "ALPHA-"}) ||
+		!MatchCell(cell, "text", Filter{Op: OpEq, Value: "ALPHA-BETA 中文"}) {
+		t.Fatal("prefix/equality case folding mismatch")
+	}
+	if MatchCell(v31Cell("Straße"), "text", Filter{Op: OpContains, Value: "STRASSE"}) {
+		t.Fatal("contains unexpectedly performed full Unicode expansion")
+	}
+	t.Logf("contains=lowercase_substring prefix=lowercase_prefix equality=simple_unicode_fold")
+}
+
+func testV31C3219(t *testing.T) {
+	values := []string{"\u00a0value", "\u2003value", "\tvalue", " value"}
+	snapshot := buildSnapshot([][]string{{values[0]}, {values[1]}, {values[2]}, {values[3]}}, col("raw", "text"))
+	before := append([]string(nil), values...)
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := view.Filter([]Filter{{Column: 0, Op: OpContains, Value: "value"}}); err != nil {
+		t.Fatal(err)
+	}
+	if view.Total() != len(values) {
+		t.Fatalf("whitespace rows filtered: %d", view.Total())
+	}
+	for i, value := range before {
+		if snapshot.Rows[i][0].Text != value {
+			t.Fatalf("source whitespace changed at %d: %q", i, snapshot.Rows[i][0].Text)
+		}
+	}
+	t.Logf("special_whitespace=NBSP,EM_SPACE,TAB,SPACE rows=4 raw_preserved=true")
+}
+
+func testV31C3220(t *testing.T) {
+	snapshot := buildSnapshot([][]string{
+		{"A", "10", "Alpha"},
+		{"B", "20", "beta"},
+		{"A", "5", "alphabet"},
+		{"A", "20", "ALPINE"},
+		{"B", "30", "gamma"},
+		{"A", "20", "alpha"},
+	}, col("category", "text"), col("score", "int4"), col("label", "text"))
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 1, Desc: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := view.Filter([]Filter{
+		{Column: 0, Op: OpEq, Value: "a"},
+		{Column: 1, Op: OpGe, Value: "10"},
+		{Column: 2, Op: OpContains, Value: "ALPH"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{5, 0})
+	for _, row := range view.Rows() {
+		if row.RowID != RowID(row.Index) {
+			t.Fatalf("multi-predicate identity mismatch: %+v", row)
+		}
+	}
+	t.Logf("predicates=3 expected_source_indices=[5,0] visible_order=[r5,r0]")
+}
+
+func assertV31Indices(t *testing.T, rows []PageRow, want []int) {
+	t.Helper()
+	got := make([]int, len(rows))
+	for i, row := range rows {
+		got[i] = row.Index
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("source indices = %v, want %v", got, want)
+	}
 }
 
 func v31Cell(text string) core.Cell {
