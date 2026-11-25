@@ -1,0 +1,56 @@
+{"Time":"2026-11-26T03:39:04.6898044+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T03:39:04.7041231+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership"}
+{"Time":"2026-11-26T03:39:04.7041231+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"=== RUN   TestV33C3566RecoveryAndOwnership\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"\r\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"\r\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T03:39:04.7421711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"\r\n"}
+{"Time":"2026-11-26T03:39:04.7428399+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v33-pg16-1320871446/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T03:39:04.7464961+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T03:39:04.7464961+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T03:39:04.7706431+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T03:39:04.8010642+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T03:39:04.8022748+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T03:39:04.8061134+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T03:39:05.0633194+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T03:39:05.7060933+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T03:39:06.5596026+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T03:39:06.5596026+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"\r\n"}
+{"Time":"2026-11-26T03:39:06.5596026+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T03:39:06.5596026+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"\r\n"}
+{"Time":"2026-11-26T03:39:06.5596026+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"    ^\"D^:^\\Codes^\\DevOpsTool^\\^.cache^\\night^-v30^\\c44^-integration^\\pg16^-binaries^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v33^-pg16^-1320871446^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T03:39:06.5596026+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"\r\n"}
+{"Time":"2026-11-26T03:39:06.7151355+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T03:39:06.7151355+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"server started\r\n"}
+{"Time":"2026-11-26T03:39:06.8866907+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"    v33_recovery_live_test.go:18: PG16 server_version_num=160003 bind=127.0.0.1 port=3927\n"}
+{"Time":"2026-11-26T03:39:06.887195+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3566"}
+{"Time":"2026-11-26T03:39:06.887195+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3566","Output":"=== RUN   TestV33C3566RecoveryAndOwnership/C3566\n"}
+{"Time":"2026-11-26T03:39:06.9054282+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3566","Output":"--- PASS: TestV33C3566RecoveryAndOwnership/C3566 (0.02s)\n"}
+{"Time":"2026-11-26T03:39:06.9054282+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3566","Elapsed":0.02}
+{"Time":"2026-11-26T03:39:06.905961+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3567"}
+{"Time":"2026-11-26T03:39:06.905961+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3567","Output":"=== RUN   TestV33C3566RecoveryAndOwnership/C3567\n"}
+{"Time":"2026-11-26T03:39:06.9240761+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3567","Output":"--- PASS: TestV33C3566RecoveryAndOwnership/C3567 (0.02s)\n"}
+{"Time":"2026-11-26T03:39:06.9240761+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3567","Elapsed":0.02}
+{"Time":"2026-11-26T03:39:06.9240761+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3568"}
+{"Time":"2026-11-26T03:39:06.9240761+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3568","Output":"=== RUN   TestV33C3566RecoveryAndOwnership/C3568\n"}
+{"Time":"2026-11-26T03:39:06.9592928+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3568","Output":"--- PASS: TestV33C3566RecoveryAndOwnership/C3568 (0.03s)\n"}
+{"Time":"2026-11-26T03:39:06.9592928+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3568","Elapsed":0.03}
+{"Time":"2026-11-26T03:39:06.9592928+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3569"}
+{"Time":"2026-11-26T03:39:06.9592928+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3569","Output":"=== RUN   TestV33C3566RecoveryAndOwnership/C3569\n"}
+{"Time":"2026-11-26T03:39:06.9965283+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3569","Output":"--- PASS: TestV33C3566RecoveryAndOwnership/C3569 (0.04s)\n"}
+{"Time":"2026-11-26T03:39:06.9965283+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3569","Elapsed":0.04}
+{"Time":"2026-11-26T03:39:06.9965283+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3570"}
+{"Time":"2026-11-26T03:39:06.9965283+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3570","Output":"=== RUN   TestV33C3566RecoveryAndOwnership/C3570\n"}
+{"Time":"2026-11-26T03:39:06.9983407+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3570","Output":"--- PASS: TestV33C3566RecoveryAndOwnership/C3570 (0.00s)\n"}
+{"Time":"2026-11-26T03:39:06.9983407+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership/C3570","Elapsed":0}
+{"Time":"2026-11-26T03:39:07.3389386+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T03:39:07.339655+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T03:39:07.4196569+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Output":"--- PASS: TestV33C3566RecoveryAndOwnership (2.72s)\n"}
+{"Time":"2026-11-26T03:39:07.4201705+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3566RecoveryAndOwnership","Elapsed":2.72}
+{"Time":"2026-11-26T03:39:07.4201705+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T03:39:07.4226474+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t2.733s\n"}
+{"Time":"2026-11-26T03:39:07.4226474+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":2.733}
