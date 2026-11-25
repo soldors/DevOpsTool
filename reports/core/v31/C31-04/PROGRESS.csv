@@ -44,3 +44,8 @@ C3292,PASS,71330f4b1207b996434e7b3008f00e5ff5fbff3d,LOOPBACK,checks/C3291-C3293.
 C3293,PASS,71330f4b1207b996434e7b3008f00e5ff5fbff3d,LOOPBACK,checks/C3291-C3293.jsonl,TestV31C31ExportLive/C3293,"筛选 amount>=9998 后投影 label,id；独立 reader 两版本均读回 10000,9999,9998 且摘要一致。"
 C3294,PASS,71330f4b1207b996434e7b3008f00e5ff5fbff3d,INJECT,checks/C3294.jsonl,TestV31C31ProductChain/C3294,"首次 Close 注入失败保旧并清理；立即重试成功且字节精确等于 BOM+value+retry，SHA256 fe3b91bc...a5f67。"
 C3295,PASS,71330f4b1207b996434e7b3008f00e5ff5fbff3d,SIM_DPI,checks/C3295-ui-scale-contract.md,,"100%/125% 应用调用均只传 path,snap.raw,view.Order,IncludeHeader；无 DPI 参数且未改窗口，属契约模拟非实机 DPI。"
+C3296,PASS,0bc39728b1aad74afa45a8a99a551d123ab2c2e7,TARGET,checks/C3296.jsonl,TestV31C31WindowsFS/C3296,"真实旧句柄共享删除下替换成功；旧句柄 SHA a9e15aec...c6dd、新路径 SHA 36c13ce1...c6e，均完整且无临时残留。"
+C3297,PASS,0bc39728b1aad74afa45a8a99a551d123ab2c2e7,INJECT,checks/C3297-sync-async.jsonl,TestV31C31Concurrency,"同步异步并发套件 JSON 中 5 个子用例及父用例均 PASS；无 fail、skip 或缓存结果。"
+C3298,BLOCKED,0bc39728b1aad74afa45a8a99a551d123ab2c2e7,BUILD,checks/C3298-race.jsonl,,"Windows amd64 实跑 Race 在 runtime/cgo 构建失败：PATH 无 gcc/clang；未进入测试。复跑需受支持工具链提供 gcc 并启用 CGO。"
+C3299,PASS,0bc39728b1aad74afa45a8a99a551d123ab2c2e7,BUILD,checks/C3299-build-amd64.txt,,"Windows amd64/386 均构建成功；SHA 分别为 edb6db5b...2a70 与 d28e0746...af7a，候选留本地 C31-04 目录。"
+C3300,PASS,0bc39728b1aad74afa45a8a99a551d123ab2c2e7,LOCAL,checks/C3300-rerun.txt,,"交接脚本实跑退出 0：导出 48、result/postgres 144、真库 4 个命名用例全 PASS；vet 空输出，异常表与 CSV 字节预期已交付。"
