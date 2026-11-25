@@ -9,3 +9,8 @@ D3257,PARTIAL,8c3a3511,LOCAL,checks/D3257-bounds.md,,移动后Bounds变化需外
 D3258,PARTIAL,8c3a3511,LOCAL,checks/D3258-minimize.md,,最小化外部命中需外部客户端+前台;FromPoint逻辑已测
 D3259,PARTIAL,8c3a3511,LOCAL,checks/D3259-restore.md,,恢复后命中原节点需外部客户端+前台
 D3260,PASS,8c3a3511,INJECT,checks/D3256-3260-json.log,TestV31ThemeStableIdentity,切主题重建view后item名/id稳定
+D3261,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31PropertyNotifiedOnRun,运行前后属性provider状态可读
+D3262,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31StopOnlyApplicable,停止/禁用态provider缓存可读不误释放
+D3263,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31StructureParentID,结构ChildAdded源provider非nil
+D3264,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31NoDuplicateOnSameSnapshot,同快照re-drop保留provider不新增
+D3265,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31TwoInstanceIsolation,双实例缓存独立 A关B不受影响
