@@ -39,3 +39,8 @@ C3587,PASS,754d0a30a3cc4fd5225c159682f964cbdbfe6cdd,SOURCE,checks/C3586-C3590-co
 C3588,PASS,754d0a30a3cc4fd5225c159682f964cbdbfe6cdd,LOOPBACK,checks/C3586-C3590-consumer-contracts.jsonl,TestV33C3586ConsumerContracts/C3588,Cell example preserves NULL int64 numeric and formula-prefixed text with display text.
 C3589,PASS,754d0a30a3cc4fd5225c159682f964cbdbfe6cdd,LOOPBACK,checks/C3586-C3590-consumer-contracts.jsonl,TestV33C3586ConsumerContracts/C3589,Export example publishes sequenced running and succeeded events with a 22-byte outcome.
 C3590,PASS,754d0a30a3cc4fd5225c159682f964cbdbfe6cdd,SOURCE,checks/C3586-C3590-consumer-contracts.jsonl,TestV33C3586ConsumerContracts/C3590,Closed exec export and browse services return ErrState with their own start operation.
+C3591,PASS,7b06703e8070ed3e8577d67ca0a1e1cd2df6d3cf,LOCAL,checks/C3591-pg-binaries.md,,PG15.3 and PG16.3 x86-64 binaries include real paths versions hashes and rerun inputs.
+C3592,PASS,7b06703e8070ed3e8577d67ca0a1e1cd2df6d3cf,BUILD,checks/C3592-candidate-source.md,,AMD64 and x86 candidates record source SHA PE architecture SHA256 and successful GDI smoke output.
+C3593,PASS,7b06703e8070ed3e8577d67ca0a1e1cd2df6d3cf,LOCAL,checks/C3593-ledger-contract.csv,,The 50-row package ledger contract is frozen with 40 committed rows and the final ten explicitly pending.
+C3594,PASS,7b06703e8070ed3e8577d67ca0a1e1cd2df6d3cf,LOCAL,checks/C3594-reconciliation-250.csv,,The 250-row reconciliation covers every round with 240 committed receipts and ten final rows pending.
+C3595,PASS,7b06703e8070ed3e8577d67ca0a1e1cd2df6d3cf,LOCAL,checks/C3595-cross-line-changes.md,,Cross-line list identifies the connecting event fix and confirms shared UI dependencies and entry points are untouched.
