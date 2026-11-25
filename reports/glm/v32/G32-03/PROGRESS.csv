@@ -9,3 +9,8 @@ G3457,PASS,8bf48f086109ef0b978999e2b24ff5371d8d81f3,INJECT,checks/G3456-3460-sui
 G3458,PASS,8bf48f086109ef0b978999e2b24ff5371d8d81f3,INJECT,checks/G3456-3460-suite.json.log,TestNV32G10CompactKeyboardWalkthrough,标签关闭后焦点走查活会话保持
 G3459,PASS,8bf48f086109ef0b978999e2b24ff5371d8d81f3,INJECT,checks/G3456-3460-suite.json.log,TestNV32G8CancelLateResponseIsolation,旧代次消息重放界面不变
 G3460,PASS,8bf48f086109ef0b978999e2b24ff5371d8d81f3,LOOPBACK,checks/G3456-3460-suite.json.log,TestNV32G3SlowAPICancelOnClose,回执计数与退出顺序
+G3461,PASS,a9c9071053d8f4a5f718e6db683e57f266b33354,LOOPBACK,checks/G3461-3465-suite.json.log,TestNV32G10SameNameAcrossDirs,中文空目录同名标签与真实路径
+G3462,PASS,a9c9071053d8f4a5f718e6db683e57f266b33354,INJECT,checks/G3461-3465-suite.json.log,TestNV32G9SelectorSessionChanged,慢目录页丢弃后B目录代次归属
+G3463,PASS,a9c9071053d8f4a5f718e6db683e57f266b33354,LOOPBACK,checks/G3461-3465-suite.json.log,TestNV32G3SamePathCompetition,并发列举同名目录分别归属
+G3464,PASS,a9c9071053d8f4a5f718e6db683e57f266b33354,INJECT,checks/G3461-3465-suite.json.log,TestNV31G9SelectorSessionChanged,过期目录点击不启动错误传输
+G3465,PASS,a9c9071053d8f4a5f718e6db683e57f266b33354,LOOPBACK,checks/G3461-3465-suite.json.log,TestNV31G9TransferInterruptReconnectRetry,断线旧结果不覆盖重连刷新
