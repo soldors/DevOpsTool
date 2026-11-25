@@ -1,0 +1,3 @@
+receiver mode=from-point coinit=0x00000000
+from_point pid=50848 target_pid=50848 hit=1
+POINT name="SQL 工作台" ct=50019 rt=[42,13240590,4,10] bounds=[593,266,671,312]
