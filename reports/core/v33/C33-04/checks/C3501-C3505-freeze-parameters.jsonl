@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:57:19.6726944+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T02:57:19.6853554+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters"}
+{"Time":"2026-11-26T02:57:19.6853554+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters","Output":"=== RUN   TestV33C3501FrozenParameters\n"}
+{"Time":"2026-11-26T02:57:19.6853554+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3501"}
+{"Time":"2026-11-26T02:57:19.6853554+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3501","Output":"=== RUN   TestV33C3501FrozenParameters/C3501\n"}
+{"Time":"2026-11-26T02:57:19.6891664+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3501","Output":"--- PASS: TestV33C3501FrozenParameters/C3501 (0.00s)\n"}
+{"Time":"2026-11-26T02:57:19.6891664+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3501","Elapsed":0}
+{"Time":"2026-11-26T02:57:19.6891664+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3502"}
+{"Time":"2026-11-26T02:57:19.6891664+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3502","Output":"=== RUN   TestV33C3501FrozenParameters/C3502\n"}
+{"Time":"2026-11-26T02:57:19.6919229+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3502","Output":"--- PASS: TestV33C3501FrozenParameters/C3502 (0.00s)\n"}
+{"Time":"2026-11-26T02:57:19.6919229+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3502","Elapsed":0}
+{"Time":"2026-11-26T02:57:19.6919229+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3503"}
+{"Time":"2026-11-26T02:57:19.6919229+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3503","Output":"=== RUN   TestV33C3501FrozenParameters/C3503\n"}
+{"Time":"2026-11-26T02:57:19.694753+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3503","Output":"--- PASS: TestV33C3501FrozenParameters/C3503 (0.00s)\n"}
+{"Time":"2026-11-26T02:57:19.694753+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3503","Elapsed":0}
+{"Time":"2026-11-26T02:57:19.694753+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3504"}
+{"Time":"2026-11-26T02:57:19.694753+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3504","Output":"=== RUN   TestV33C3501FrozenParameters/C3504\n"}
+{"Time":"2026-11-26T02:57:19.6974371+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3504","Output":"--- PASS: TestV33C3501FrozenParameters/C3504 (0.00s)\n"}
+{"Time":"2026-11-26T02:57:19.6974371+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3504","Elapsed":0}
+{"Time":"2026-11-26T02:57:19.6974371+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3505"}
+{"Time":"2026-11-26T02:57:19.6974371+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3505","Output":"=== RUN   TestV33C3501FrozenParameters/C3505\n"}
+{"Time":"2026-11-26T02:57:19.7002089+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3505","Output":"--- PASS: TestV33C3501FrozenParameters/C3505 (0.00s)\n"}
+{"Time":"2026-11-26T02:57:19.7002089+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters/C3505","Elapsed":0}
+{"Time":"2026-11-26T02:57:19.7002089+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters","Output":"--- PASS: TestV33C3501FrozenParameters (0.02s)\n"}
+{"Time":"2026-11-26T02:57:19.7002089+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3501FrozenParameters","Elapsed":0.02}
+{"Time":"2026-11-26T02:57:19.7002089+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T02:57:19.7024158+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.030s\n"}
+{"Time":"2026-11-26T02:57:19.7024158+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.03}
