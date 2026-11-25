@@ -1,0 +1,5 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G3SamePathCompetition' -v -timeout 180s
+testing: warning: no tests to run
+PASS
+ok  	opstool/cmd/opstool	0.028s [no tests to run]
+exit=0
