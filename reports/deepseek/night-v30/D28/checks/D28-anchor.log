@@ -1,0 +1,4 @@
+=== RUN   TestN30PixelAnchorStructure
+--- PASS: TestN30PixelAnchorStructure (0.01s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
