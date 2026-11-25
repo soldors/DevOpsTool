@@ -9,3 +9,8 @@ G3407,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,LOOPBACK,checks/G3406-3410-s
 G3408,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,INJECT,checks/G3406-3410-suite.json.log,TestV702G424BareKeysConsistency,裸键一致性（中文正文切标签由G3402覆盖）
 G3409,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,LOOPBACK,checks/G3406-3410-suite.json.log,TestNV32G2TwoRequestDiskDigest,发送快照冻结后字段独立编辑
 G3410,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,LOOPBACK,checks/G3406-3410-suite.json.log,TestV1202G1471EchoServerReceived,回环实收顺序编码与冻结快照对照
+G3411,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3411-3415-suite.json.log,TestV702G415IDAttribution,未挂靠草稿新建保存首次生成ID
+G3412,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3411-3415-suite.json.log,TestV702G416SaveFailureRetains,同集合重名保存拒绝字段与编辑位保留
+G3413,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3411-3415-suite.json.log,TestV1202G1475SameNameOwnership,改名再存原ID保留无重复条目
+G3414,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3414-savefail-disk-bytes.json.log,TestV702G416SaveFailureRetains,保存失败磁盘旧版字节+UI重试入口（独立复跑）
+G3415,PASS,1a329cb56c5ef15ec1ede4fbb1055494ad762f36,INJECT,checks/G3411-3415-suite.json.log,TestV702G418ReopenExplicitOnly,冷重开显式恢复契约+孤儿单次清理
