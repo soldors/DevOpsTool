@@ -23,5 +23,11 @@
 ## 验收与待实机
 
 - 全量 `go test -count=1 ./...`、普通和 `live` 标签的 `go vet`、x64/x86 定向回归、PG16 真库联验全部通过。
-- Core C44 保留旧版 PostgreSQL 环境项。GLM G46–G51、DeepSeek 的 13 个 PARTIAL 依原报告保留，涉及独立 Win7/Win10/Win11，真实中文输入法、异 DPI、RDP、Narrator、前台原生对话框和物理快捷键等。当前机验证与目标机结果分别记录。
+- GLM G46–G51、DeepSeek 的 13 个 PARTIAL 依原报告保留，涉及独立 Win7/Win10/Win11，真实中文输入法、异 DPI、RDP、Narrator、前台原生对话框和物理快捷键等。当前机验证与目标机结果分别记录。
 - 审定代码与针对性回归纳入本地集成线，三条原分支和完整证据保留供追溯。日间 `day-v28-deepseek` 和 `day-v29-glm` 按各自范围独立对账。
+
+## Core 补验（2026-11-25）
+
+- C44 在产品源码 `72a3530` 上由 Codex 补验为 PASS。发现本机已安装 PostgreSQL 15.3 的独立二进制，与本地缓存的 16.3 在各自临时回环实例对照。两版的类型映射、时间精度、NULL 与空串、只读状态、截断和排序一致，142 字节的 CSV 哈希相同。原来源分支的 PARTIAL 保留为交接时点记录，Core 集成验收为 60 PASS。
+- C45 在同一产品源码上复跑 Windows amd64 四包 race，`result`、`export`、`sqltext` 和 PostgreSQL 适配器均通过，覆盖集成线采用的 CSV 实现。
+- 可复跑夹具和日志保存在项目根的 `.cache/night-v30/c44-integration/` 与 `.cache/night-v30/c45-integration/`。本次补验只更新联审记录，四份候选继续对应源码 `72a3530`。
