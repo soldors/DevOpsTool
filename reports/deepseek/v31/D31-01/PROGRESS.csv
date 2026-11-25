@@ -1,0 +1,7 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3101,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31SQLFirstScreenAnchors,顶栏Top=0/侧栏Left=0/编辑区在侧栏右侧 均正矩形
+D3102,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31InitialPosition96,1440x900 96DPI 初始窗口居中(±2px)且在工作区内
+D3103,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31CompactMainOps,1000x720 编辑区/结果区/分栏非空在窗内
+D3104,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31MinWidthReachable,760 宽编辑区/结果区正且分栏在两者间
+D3105,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31ColdStartWithDetail,详情冷启动 inspectorOn=true 主区不重叠 inspector
+
