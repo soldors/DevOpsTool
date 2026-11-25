@@ -104,6 +104,9 @@ func pickAvailable(stack []string) string {
 			}
 		}
 	}
+	if len(stack) == 0 {
+		return "Segoe UI"
+	}
 	return stack[len(stack)-1]
 }
 

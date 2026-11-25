@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T11:39:44.3467247+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:39:44.3855533+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31RealFontQuery"}
+{"Time":"2026-11-25T11:39:44.3860753+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RealFontQuery","Output":"=== RUN   TestV31RealFontQuery\n"}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RealFontQuery","Output":"--- PASS: TestV31RealFontQuery (0.01s)\n"}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31RealFontQuery","Elapsed":0.01}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FontFallback"}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FontFallback","Output":"=== RUN   TestV31FontFallback\n"}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FontFallback","Output":"--- PASS: TestV31FontFallback (0.00s)\n"}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31FontFallback","Elapsed":0}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31MixedCJKLatin"}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31MixedCJKLatin","Output":"=== RUN   TestV31MixedCJKLatin\n"}
+{"Time":"2026-11-25T11:39:44.3910407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31MixedCJKLatin","Output":"--- PASS: TestV31MixedCJKLatin (0.00s)\n"}
+{"Time":"2026-11-25T11:39:44.3915828+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31MixedCJKLatin","Elapsed":0}
+{"Time":"2026-11-25T11:39:44.3915828+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31SelectedDisabledContrast"}
+{"Time":"2026-11-25T11:39:44.3915828+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31SelectedDisabledContrast","Output":"=== RUN   TestV31SelectedDisabledContrast\n"}
+{"Time":"2026-11-25T11:39:44.3915828+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31SelectedDisabledContrast","Output":"--- PASS: TestV31SelectedDisabledContrast (0.00s)\n"}
+{"Time":"2026-11-25T11:39:44.3915828+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31SelectedDisabledContrast","Elapsed":0}
+{"Time":"2026-11-25T11:39:44.3915828+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ProdFlagCompact"}
+{"Time":"2026-11-25T11:39:44.3915828+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ProdFlagCompact","Output":"=== RUN   TestV31ProdFlagCompact\n"}
+{"Time":"2026-11-25T11:39:44.3920937+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ProdFlagCompact","Output":"--- PASS: TestV31ProdFlagCompact (0.00s)\n"}
+{"Time":"2026-11-25T11:39:44.3920937+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ProdFlagCompact","Elapsed":0}
+{"Time":"2026-11-25T11:39:44.3986893+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:39:44.4049998+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.058s\n"}
+{"Time":"2026-11-25T11:39:44.4049998+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.058}
