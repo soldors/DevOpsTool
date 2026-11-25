@@ -19,3 +19,8 @@ D3667,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33ReverseSelectionSta
 D3668,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33CursorStatement,多语句中间光标定位到SELECT 2
 D3669,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33NoHitKeepsSelection,无命中关闭保留原选择6..10
 D3670,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33RunWithHighlightKeepsIt,查找高亮存在时执行不消费高亮也不关闭查找
+D3671,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33ThreeTabsSync,三标签新建后三个HWND有效且会话与面板一一绑定
+D3672,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33CloseMiddleLifecycle,关中间标签仅该HWND失效 邻居有效且会话/面板同步为2
+D3673,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33ThemeLifecycle,深浅主题往返后HWND不变且文本不变
+D3674,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33ShrinkLifecycle,缩短多字节草稿后选择夹紧且停在rune边界
+D3675,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33RebuildColdRestore,销毁重建后文本/选区/首可见行冷恢复
