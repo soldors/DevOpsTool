@@ -1,0 +1,28 @@
+{"Time":"2026-11-25T14:04:53.6820405+08:00","Action":"start","Package":"opstool/internal/core/sqltext"}
+{"Time":"2026-11-25T14:04:53.6968817+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL"}
+{"Time":"2026-11-25T14:04:53.6968817+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL","Output":"=== RUN   TestV31C31SQL\n"}
+{"Time":"2026-11-25T14:04:53.6974044+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3171"}
+{"Time":"2026-11-25T14:04:53.6974044+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3171","Output":"=== RUN   TestV31C31SQL/C3171\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3171","Output":"    v31_sqltext_test.go:279: nested_block_depth=2 protected=true\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3171","Output":"--- PASS: TestV31C31SQL/C3171 (0.00s)\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3171","Elapsed":0}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3172"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3172","Output":"=== RUN   TestV31C31SQL/C3172\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3172","Output":"    v31_sqltext_test.go:289: quote_styles_inside_block_comment=ignored\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3172","Output":"--- PASS: TestV31C31SQL/C3172 (0.00s)\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3172","Elapsed":0}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3173"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3173","Output":"=== RUN   TestV31C31SQL/C3173\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3173","Output":"    v31_sqltext_test.go:301: crlf_line_comment next_start=22\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3173","Output":"--- PASS: TestV31C31SQL/C3173 (0.00s)\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3173","Elapsed":0}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3175"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3175","Output":"=== RUN   TestV31C31SQL/C3175\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3175","Output":"    v31_sqltext_test.go:311: with_composite=single_statement\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3175","Output":"--- PASS: TestV31C31SQL/C3175 (0.00s)\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3175","Elapsed":0}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL","Output":"--- PASS: TestV31C31SQL (0.00s)\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL","Elapsed":0}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"PASS\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"ok  \topstool/internal/core/sqltext\t0.023s\n"}
+{"Time":"2026-11-25T14:04:53.704678+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Elapsed":0.023}

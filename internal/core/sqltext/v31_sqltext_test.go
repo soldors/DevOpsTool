@@ -25,6 +25,11 @@ func TestV31C31SQL(t *testing.T) {
 	t.Run("C3168", func(t *testing.T) { testV31C3168(t) })
 	t.Run("C3169", func(t *testing.T) { testV31C3169(t) })
 	t.Run("C3170", func(t *testing.T) { testV31C3170(t) })
+	t.Run("C3171", func(t *testing.T) { testV31C3171(t) })
+	t.Run("C3172", func(t *testing.T) { testV31C3172(t) })
+	t.Run("C3173", func(t *testing.T) { testV31C3173(t) })
+	t.Run("C3175", func(t *testing.T) { testV31C3175(t) })
+	t.Run("C3178", func(t *testing.T) { testV31C3178(t) })
 }
 
 func v31Texts(stmts []Statement) []string {
@@ -262,4 +267,55 @@ func testV31C3170(t *testing.T) {
 		}
 	}
 	t.Logf("unclosed_diagnostics=4 split_behavior=unchanged")
+}
+
+func testV31C3171(t *testing.T) {
+	script := "SELECT /* 外 /* 内 ; */ 外 ; */ 1; SELECT 2;"
+	stmts := SplitAll(script)
+	want := []string{"SELECT /* 外 /* 内 ; */ 外 ; */ 1", "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("nested comment = %q, want %q", got, want)
+	}
+	t.Logf("nested_block_depth=2 protected=true")
+}
+
+func testV31C3172(t *testing.T) {
+	script := "SELECT /* 'string;' \"ident;\" $$dollar;$$ */ 1; SELECT 2;"
+	stmts := SplitAll(script)
+	want := []string{"SELECT /* 'string;' \"ident;\" $$dollar;$$ */ 1", "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("comment string styles = %q, want %q", got, want)
+	}
+	t.Logf("quote_styles_inside_block_comment=ignored")
+}
+
+func testV31C3173(t *testing.T) {
+	script := "SELECT 1; -- 注释;\r\nSELECT 2;"
+	stmts := SplitAll(script)
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, []string{"SELECT 1", "SELECT 2"}) {
+		t.Fatalf("CRLF line comment = %q", got)
+	}
+	if stmts[1].Start != strings.Index(script, "SELECT 2") {
+		t.Fatalf("next statement start = %d", stmts[1].Start)
+	}
+	t.Logf("crlf_line_comment next_start=%d", stmts[1].Start)
+}
+
+func testV31C3175(t *testing.T) {
+	script := "WITH x AS (SELECT 1 AS n) SELECT n FROM x; SELECT 2;"
+	stmts := SplitAll(script)
+	want := []string{"WITH x AS (SELECT 1 AS n) SELECT n FROM x", "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("WITH statement = %q, want %q", got, want)
+	}
+	t.Logf("with_composite=single_statement")
+}
+
+func testV31C3178(t *testing.T) {
+	script := ";;;SELECT 1;;;;SELECT 2;;"
+	stmts := SplitAll(script)
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, []string{"SELECT 1", "SELECT 2"}) {
+		t.Fatalf("empty statements = %q", got)
+	}
+	t.Logf("empty_statements=omitted output=2")
 }
