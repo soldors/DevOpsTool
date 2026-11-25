@@ -34,3 +34,8 @@ C3332,PASS,63e778708d32bc7936cfa5c1717d98d651119bd1,BUILD,checks/C3332-cpu-matri
 C3333,BLOCKED,63e778708d32bc7936cfa5c1717d98d651119bd1,BUILD,checks/C3333-race-amd64-zig.jsonl,,"amd64 Race 先因 gcc 缺失失败；改用 zig cc 后链接缺 WaitOnAddress/WakeByAddressSingle/All，未进入测试。需完整 MinGW/Windows SDK Race 链接工具链。"
 C3334,BLOCKED,63e778708d32bc7936cfa5c1717d98d651119bd1,BUILD,checks/C3334-race-386.jsonl,,"GOARCH=386 实际编译明确返回 -race is not supported on windows/386；该架构无受支持 Race 检测器可执行。"
 C3335,PASS,63e778708d32bc7936cfa5c1717d98d651119bd1,LOOPBACK,checks/C3335-live.jsonl,TestV31C31PermissionsLive,"live 标签三组真库测试共 22 个命名用例全部命中并通过；独立 vet 输出为 0 字节。"
+C3336,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,BUILD,checks/C3336-amd64.jsonl,TestV31C31Integration/C3243,"512 行同数据在 amd64/386 均通过；顺序 SHA c42a43d6...b0b446、CSV SHA 3e0b9a1e...4fd42 完全一致。"
+C3337,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,SOURCE,checks/C3337-target-files.md,,"已核对 build.ps1 的 -Win7/-GoExe/双架构入口与 README SP1/KB2533623 说明；当前无 Win7 目标机，未声称新实机结果。"
+C3338,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,LOCAL,checks/C3338-log-audit.txt,,"审计 16 份可执行测试 JSONL：每份均有命名 run/pass，0 fail、0 skip、0 no-tests；Race 构建探针单列。"
+C3339,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,SOURCE,checks/C3339-fixture-index.md,,"新增三组真库入口均复用 newV31CatalogFixture；exec/export 复用既有 runner/hooks，未新增集群启动器。"
+C3340,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,SOURCE,checks/C3340-source-compare.txt,,"相对 C31-05 起点仅 5 个测试文件变化、生产代码 0 改动；既有性能与原子提交收益同源保持，无重复删除。"
