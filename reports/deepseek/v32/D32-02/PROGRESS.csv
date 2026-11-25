@@ -34,3 +34,8 @@ D3432,PASS,57665256,INJECT,checks/D3431-3435-json.log,TestV32SurrogateFullwidthB
 D3433,PARTIAL,57665256,LOCAL,checks/D3433-entity-keys.md,,实体Ctrl+Enter/F5送达未取证 注入层语句定位与目标冻结已验
 D3434,PARTIAL,57665256,LOCAL,checks/D3434-clipboard-paste.md,,真实剪贴板多行粘贴与回焦未取证 注入字节完整已验
 D3435,PASS,57665256,INJECT,checks/D3431-3435-json.log,TestV32KeysActOnFocusedControl,焦点转移后Esc关查找/方向键移行/Enter作用于复制控件/搜索焦点不动行
+D3436,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32CancelAfterSwitchSingleTerminal,切会话后取消 原runID单次终态 重复投递不改状态 不泄漏他会话
+D3437,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32StaleEventDoesNotReplaceCurrent,新查询启动后旧回投不替换runID与状态
+D3438,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32ReadonlyTargetVsBrowseView,浏览生产连接不改执行目标 只读标记存在
+D3439,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32EditorUsableAfterTerminalStates,成功/失败/取消后编辑器仍可写且可再次运行
+D3440,PASS,dff8308d,INJECT,checks/D3436-3440-json.log,TestV32CloseRunningTabThenReopen,关闭运行中标签立即重开 旧事件不泄漏且草稿不变
