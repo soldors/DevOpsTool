@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T17:11:03.4274104+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:11:03.4630235+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FailureRetryHitRegistered"}
+{"Time":"2026-11-25T17:11:03.4630235+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FailureRetryHitRegistered","Output":"=== RUN   TestV32FailureRetryHitRegistered\n"}
+{"Time":"2026-11-25T17:11:03.4810098+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FailureRetryHitRegistered","Output":"--- PASS: TestV32FailureRetryHitRegistered (0.02s)\n"}
+{"Time":"2026-11-25T17:11:03.4810098+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FailureRetryHitRegistered","Elapsed":0.02}
+{"Time":"2026-11-25T17:11:03.4810098+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32RetryDispatchAttribution"}
+{"Time":"2026-11-25T17:11:03.4810098+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RetryDispatchAttribution","Output":"=== RUN   TestV32RetryDispatchAttribution\n"}
+{"Time":"2026-11-25T17:11:03.482613+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RetryDispatchAttribution","Output":"--- PASS: TestV32RetryDispatchAttribution (0.00s)\n"}
+{"Time":"2026-11-25T17:11:03.482613+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32RetryDispatchAttribution","Elapsed":0}
+{"Time":"2026-11-25T17:11:03.482613+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FocusRingWithinClient"}
+{"Time":"2026-11-25T17:11:03.482613+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FocusRingWithinClient","Output":"=== RUN   TestV32FocusRingWithinClient\n"}
+{"Time":"2026-11-25T17:11:04.291461+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FocusRingWithinClient","Output":"--- PASS: TestV32FocusRingWithinClient (0.81s)\n"}
+{"Time":"2026-11-25T17:11:04.291461+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FocusRingWithinClient","Elapsed":0.81}
+{"Time":"2026-11-25T17:11:04.291461+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32RefocusThenKeyboardDispatch"}
+{"Time":"2026-11-25T17:11:04.291461+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RefocusThenKeyboardDispatch","Output":"=== RUN   TestV32RefocusThenKeyboardDispatch\n"}
+{"Time":"2026-11-25T17:11:05.2525862+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RefocusThenKeyboardDispatch","Output":"--- PASS: TestV32RefocusThenKeyboardDispatch (0.96s)\n"}
+{"Time":"2026-11-25T17:11:05.2525862+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32RefocusThenKeyboardDispatch","Elapsed":0.96}
+{"Time":"2026-11-25T17:11:05.2525862+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32StatusTextsDistinct"}
+{"Time":"2026-11-25T17:11:05.2525862+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32StatusTextsDistinct","Output":"=== RUN   TestV32StatusTextsDistinct\n"}
+{"Time":"2026-11-25T17:11:05.2525862+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32StatusTextsDistinct","Output":"--- PASS: TestV32StatusTextsDistinct (0.00s)\n"}
+{"Time":"2026-11-25T17:11:05.2525862+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32StatusTextsDistinct","Elapsed":0}
+{"Time":"2026-11-25T17:11:05.2598623+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:11:05.2680838+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.841s\n"}
+{"Time":"2026-11-25T17:11:05.2680838+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.841}
