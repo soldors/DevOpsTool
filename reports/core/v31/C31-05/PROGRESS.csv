@@ -39,3 +39,8 @@ C3337,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,SOURCE,checks/C3337-target-f
 C3338,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,LOCAL,checks/C3338-log-audit.txt,,"审计 16 份可执行测试 JSONL：每份均有命名 run/pass，0 fail、0 skip、0 no-tests；Race 构建探针单列。"
 C3339,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,SOURCE,checks/C3339-fixture-index.md,,"新增三组真库入口均复用 newV31CatalogFixture；exec/export 复用既有 runner/hooks，未新增集群启动器。"
 C3340,PASS,263a902ea420596070bc5652d2b6aef2d0c0ce8b,SOURCE,checks/C3340-source-compare.txt,,"相对 C31-05 起点仅 5 个测试文件变化、生产代码 0 改动；既有性能与原子提交收益同源保持，无重复删除。"
+C3341,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,SOURCE,checks/C3341-column-contract.md,,"已定位 Column、View.Columns、export.Request.Columns 与 ops_windows.go:295 调用方；本包无列 schema 变更或共享窗口改动。"
+C3342,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,SOURCE,checks/C3342-source-sha.txt,,"起点 05915575、树 999cac64 与终验前 b44fc3da、树 86cc04b1 已记录；非测试 Core/PostgreSQL 生产差异为 0。"
+C3343,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,BUILD,checks/C3343-core-tests.jsonl,TestV31C31Lifecycle,"全量 Core/PostgreSQL 14 包、611 个命名用例 run/pass，0 fail、0 skip；总 vet 输出 0 字节。"
+C3344,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,SOURCE,checks/C3344-windows-fallback.md,,"已归纳 SetFileInformationByHandle 主路径、四类 API 不支持错误 fallback 与占用/ACL/磁盘错误边界；未改生产代码。"
+C3345,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,LOOPBACK,checks/C3345-pg-comparison.md,,"PG15.3/PG16.3 权限、数值时间、CSV、截断、取消和池恢复语义一致；未观察版本差异，未外推全部生产权限。"
