@@ -34,3 +34,8 @@ G3532,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,INJECT,checks/G3531-3535-sui
 G3533,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,INJECT,checks/G3531-3535-suite.json.log,TestNV31G6BrokenSSHHealthyModules,人工损坏单模块其它模块可启动写入
 G3534,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,LOOPBACK,checks/G3531-3535-suite.json.log,TestNight30G59CloseAuditsLiveTransfers,关窗期间回投安全不写旧显示会话
 G3535,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,INJECT,checks/G3531-3535-suite.json.log,TestNV32G8ScreenshotIsolation,资产审计追踪最小数据快照组合
+G3536,PASS,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,SIM_DPI,checks/G3536-3540-suite.json.log,TestG107DarkThemeTokens,760与1000宽暗色表单可达
+G3537,PARTIAL,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,LOCAL,checks/G3537-real-asset-form-cjk.log,,连接表单中文输入尝试:桌面被外部应用(微信弹窗)遮挡截图含非自有窗口 按合同停止前台 已验资产页切换与Tab走查 复跑条件:独占桌面
+G3538,PASS,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,INJECT,checks/G3536-3540-suite.json.log,TestNV32G8ScreenshotIsolation,两数据目录实例分别显示资产不抢焦点
+G3539,PASS,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,LOCAL,checks/G3539-real-theme-shots.log,,同DPI深浅审计追踪截图仅自有窗口边界 两张均干净
+G3540,PASS,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,SIM_DPI,checks/G3536-3540-suite.json.log,TestG107DPIScalingMatrix,96/120/144DPI筛选翻页详情命中
