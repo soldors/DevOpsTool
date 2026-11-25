@@ -29,14 +29,15 @@ D3127,PASS,c75136ed,INJECT,checks/D3126-3129-json.log,TestV31ThemeSwitchIconCach
 D3128,PASS,c75136ed,INJECT,checks/D3126-3129-json.log,TestV31TwoThemeSameDPI,同96DPI两主题Rail不同
 D3129,PASS,c75136ed,INJECT,checks/D3126-3129-json.log,TestV31FocusRingNotClipped,焦点目标在客户区内不裁切
 D3130,PASS,c75136ed,LOCAL,shots/D3130-sql-1440x900-96dpi.png,,真实应用SQL 1440x900 96DPI 浅色截图(57481B)
-D3131,PARTIAL,2af0fa43,TARGET,checks/D3131.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3132,PARTIAL,2af0fa43,TARGET,checks/D3132.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3133,PARTIAL,2af0fa43,TARGET,checks/D3133.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3134,PARTIAL,2af0fa43,TARGET,checks/D3134.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3135,PARTIAL,2af0fa43,TARGET,checks/D3135.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3136,PARTIAL,2af0fa43,TARGET,checks/D3136.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3137,PARTIAL,2af0fa43,TARGET,checks/D3137.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3138,PARTIAL,2af0fa43,TARGET,checks/D3138.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3139,PARTIAL,2af0fa43,TARGET,checks/D3139.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
-D3140,PARTIAL,2af0fa43,TARGET,checks/D3140.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3131,PARTIAL,TOUCHSHA,TARGET,checks/D3131.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3132,PARTIAL,TOUCHSHA,TARGET,checks/D3132.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3133,PARTIAL,TOUCHSHA,TARGET,checks/D3133.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3134,PARTIAL,TOUCHSHA,TARGET,checks/D3134.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3135,PARTIAL,TOUCHSHA,TARGET,checks/D3135.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3136,PARTIAL,TOUCHSHA,TARGET,checks/D3136.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3137,PARTIAL,TOUCHSHA,TARGET,checks/D3137.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3138,PARTIAL,TOUCHSHA,TARGET,checks/D3138.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3139,PARTIAL,TOUCHSHA,TARGET,checks/D3139.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+D3140,PARTIAL,TOUCHSHA,TARGET,checks/D3140.md,,环境缺失;已登记范围或模拟几何;复跑见该文件
+
 
