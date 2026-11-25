@@ -4,3 +4,8 @@ D3252,PASS,ab3bf1a4,SOURCE,checks/D3252-arch.md,,记录目标架构amd64/386构�
 D3253,PASS,ab3bf1a4,INJECT,checks/D3253-3255-json.log,TestV31DefaultOffKeepsUI,默认关闭实验树providerShouldActivate=false 界面正常
 D3254,PASS,ab3bf1a4,INJECT,checks/D3253-3255-json.log,TestV31ExperimentalWhitelist,实验启用发布白名单2项
 D3255,PASS,ab3bf1a4,INJECT,checks/D3253-3255-json.log,TestV31FullRuntimeIDPreEnum,9虚拟节点event provider可枚举count=9
+D3256,PASS,8c3a3511,INJECT,checks/D3256-3260-json.log,TestV31RootControlSameProcess,root/view/item同window hwnd归属一致
+D3257,PARTIAL,8c3a3511,LOCAL,checks/D3257-bounds.md,,移动后Bounds变化需外部客户端+前台
+D3258,PARTIAL,8c3a3511,LOCAL,checks/D3258-minimize.md,,最小化外部命中需外部客户端+前台;FromPoint逻辑已测
+D3259,PARTIAL,8c3a3511,LOCAL,checks/D3259-restore.md,,恢复后命中原节点需外部客户端+前台
+D3260,PASS,8c3a3511,INJECT,checks/D3256-3260-json.log,TestV31ThemeStableIdentity,切主题重建view后item名/id稳定
