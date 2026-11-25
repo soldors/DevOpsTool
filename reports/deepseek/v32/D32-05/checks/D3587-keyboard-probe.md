@@ -3,3 +3,4 @@
 日志：checks/D3587-keyboard-*.log。
 <!-- group8 -->
 <!-- g8b -->
+<!-- handoff 3586 -->

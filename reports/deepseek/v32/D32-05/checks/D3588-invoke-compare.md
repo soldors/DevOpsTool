@@ -8,3 +8,4 @@
 日志：checks/D3588-invoke-x64.log、D3588-invoke-x86.log。
 <!-- group8 -->
 <!-- g8b -->
+<!-- handoff 3586 -->
