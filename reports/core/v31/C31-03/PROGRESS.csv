@@ -19,3 +19,8 @@ C3217,PASS,5e4438db3bc6f1a7232d1cd5687cc08ec6f712d6,INJECT,checks/C3216-C3220.js
 C3218,PASS,5e4438db3bc6f1a7232d1cd5687cc08ec6f712d6,INJECT,checks/C3216-C3220.jsonl,TestV31C31Result/C3218,contains/prefix 使用小写子串与前缀语义，eq 使用简单 Unicode 折叠；未把 Straße 展开匹配 STRASSE。
 C3219,PASS,5e4438db3bc6f1a7232d1cd5687cc08ec6f712d6,INJECT,checks/C3216-C3220.jsonl,TestV31C31Result/C3219,NBSP、EM SPACE、Tab 和普通空格四行均参与筛选；排序筛选后快照原始空白文本未改变。
 C3220,PASS,5e4438db3bc6f1a7232d1cd5687cc08ec6f712d6,INJECT,checks/C3216-C3220.jsonl,TestV31C31Result/C3220,"三类谓词同时启用后独立核算源索引为 [5,0]；当前可见顺序 r5,r0 且稳定行身份不变。"
+C3221,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3221,"同值行保持源顺序 [0,2,3]，RowID 始终为 r0/r2/r3 且对应原始索引。"
+C3222,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3222,"两键升序+降序得到 [0,2,3,4,1]；改为降序+升序得到 [1,4,3,0,2]。"
+C3223,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3223,短行缺列按 NULL 参与排序与 IsNull 筛选；无越界 panic且快照内容保持不变。
+C3224,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3224,"重复列名 dup 按位置 0/1 分别排序和筛选，最终源索引 1 的单元为 2,y,b。"
+C3225,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3225,"排序筛选后 Reset 恢复 Total=3、源索引 [0,1,2] 与标签 c,a,b。"
