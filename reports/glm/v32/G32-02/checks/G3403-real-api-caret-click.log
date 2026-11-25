@@ -1,0 +1,12 @@
+[16:58:43.085] phase begin
+[16:58:43.571] hwnd=788540 pid=166372 owner-verified path=D:\Codes\DevOpsTool\.cache\v32-glm-repair\app-local\opstool.exe
+[16:58:44.755] shot shots/g3403-01-startup.png 1280x800
+[16:58:45.495] URL bar clicked at client (455,72)
+[16:58:45.687] shot shots/g3403-02-url-focused.png 1280x800
+[16:58:45.788] typed 'v32' via WM_CHAR (3 chars)
+[16:58:46.453] URL bar clicked mid-position at client (530,72) — caret should move into text
+[16:58:46.651] shot shots/g3403-03-caret-mid.png 1280x800
+[16:58:46.749] typed '-本地' via WM_CHAR (3 chars incl CJK)
+[16:58:46.960] shot shots/g3403-04-after-input.png 1280x800
+[16:58:47.076] G3403: exited=True exitcode=0
+[16:58:47.080] PHASE-G3403 COMPLETE

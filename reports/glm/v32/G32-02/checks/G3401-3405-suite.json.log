@@ -1,0 +1,16 @@
+{"Time":"2026-11-25T16:59:38.1928277+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:59:38.2175822+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft"}
+{"Time":"2026-11-25T16:59:38.2175822+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft","Output":"=== RUN   TestV1202G1474MultilineUnicodeDraft\n"}
+{"Time":"2026-11-25T16:59:38.2241607+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft","Output":"--- PASS: TestV1202G1474MultilineUnicodeDraft (0.01s)\n"}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft","Elapsed":0.01}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft"}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft","Output":"=== RUN   TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft\n"}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft","Output":"--- PASS: TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft (0.00s)\n"}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft","Elapsed":0}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore"}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore","Output":"=== RUN   TestV802G569DraftCaretRestore\n"}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore","Output":"--- PASS: TestV802G569DraftCaretRestore (0.00s)\n"}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore","Elapsed":0}
+{"Time":"2026-11-25T16:59:38.2310037+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:59:38.2322151+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.039s\n"}
+{"Time":"2026-11-25T16:59:38.2322151+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.039}
