@@ -1,0 +1,2 @@
+D:/Codes/DevOpsTool/.cache/v33-core-build/C33-03/opstool-amd64.exe: PE32+ executable for MS Windows 6.01 (console), x86-64, 16 sections
+D:/Codes/DevOpsTool/.cache/v33-core-build/C33-03/opstool-x86.exe:   PE32 executable for MS Windows 6.01 (console), Intel i386, 14 sections
