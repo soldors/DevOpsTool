@@ -135,30 +135,31 @@ func testV31C3117(t *testing.T, f *v31CatalogFixture) {
 		for _, schema := range []string{"v31_group_a", "v31_group_b"} {
 			v31CreateTables(t, f, major, schema, 6, "same_%02d")
 		}
-		var identities []string
+		var combined []core.RelationInfo
 		for _, schema := range []string{"v31_group_a", "v31_group_b"} {
 			for offset := 0; offset < 6; offset += 2 {
 				rows, page := v31RelationsPage(t, f, major, schema, core.Paging{Limit: 2, Offset: offset})
 				if len(rows) != 2 || page.Total != 6 {
 					t.Fatalf("PG%d %s offset=%d rows=%d page=%+v", major, schema, offset, len(rows), page)
 				}
-				for _, row := range rows {
-					identities = append(identities, row.Schema+"\x00"+row.Name)
-				}
+				combined = append(combined, rows...)
 			}
 		}
-		sort.Strings(identities)
-		for i := 0; i < len(identities); i += 2 {
-			if i+1 >= len(identities) || identities[i] == identities[i+1] {
-				t.Fatalf("PG%d duplicate grouping identities=%q", major, identities)
+		sort.Slice(combined, func(i, j int) bool {
+			if combined[i].Name != combined[j].Name {
+				return combined[i].Name < combined[j].Name
 			}
-			left := identities[i][len("v31_group_a\x00"):]
-			right := identities[i+1][len("v31_group_a\x00"):]
-			if left != right {
-				t.Fatalf("PG%d same-name pair split: %q / %q", major, identities[i], identities[i+1])
+			return combined[i].Schema < combined[j].Schema
+		})
+		for i := 0; i < len(combined); i += 2 {
+			if i+1 >= len(combined) {
+				t.Fatalf("PG%d odd identity count at %d: %+v", major, i, combined[i])
+			}
+			if combined[i].Name != combined[i+1].Name || combined[i].Schema == combined[i+1].Schema {
+				t.Fatalf("PG%d same-name pair split at %d: %+v / %+v", major, i, combined[i], combined[i+1])
 			}
 		}
-		t.Logf("PG%d cross_page_identities=%d duplicate_pairs=6", major, len(identities))
+		t.Logf("PG%d cross_page_identities=%d duplicate_pairs=6", major, len(combined))
 	}
 }
 
