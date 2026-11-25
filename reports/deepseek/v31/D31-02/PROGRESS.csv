@@ -9,3 +9,8 @@ D3157,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31ShrinkClampFocus,�
 D3158,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31MultiLineSelectionTabSwitch,多行选区切标签后保持 独立
 D3159,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31ModuleReturnActiveEditor,切模块返回 活动会话与模块保持
 D3160,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31HiddenTabNoInput,隐藏标签不收到活动输入
+D3161,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindOpenSavesCursor,Ctrl+F 打开保存原光标 3,3
+D3162,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindCJKNext,中文甲 3 次匹配且有序
+D3163,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindPrevWrap,上一个从首回绕到末 current=2
+D3164,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindNoHitKeepsSel,无命中关闭保留原选区 2..6
+D3165,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindCloseRestoresReverse,关闭恢复反向选区方向
