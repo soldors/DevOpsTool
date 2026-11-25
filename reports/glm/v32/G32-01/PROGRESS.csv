@@ -4,3 +4,8 @@ G3352,PASS,d924c9a27c2f3001074e089ddf3fd472f3b59b03,SOURCE,checks/G3352-old-evid
 G3353,PASS,d924c9a27c2f3001074e089ddf3fd472f3b59b03,SOURCE,checks/G3353-gap-takeover.log,,旧G3151-G3350仅20行：180空位由G3351起重建承接
 G3354,PASS,d924c9a27c2f3001074e089ddf3fd472f3b59b03,LOOPBACK,checks/G3354-v31-tests-rerun.json.log,TestNV31G1RealTerminalToAudit,三项旧PASS复跑绿+门禁64KB断连途中负例确定性failed
 G3355,PASS,d924c9a27c2f3001074e089ddf3fd472f3b59b03,SOURCE,checks/G3355-round-xref-table.md,,旧新轮次证据层级待补对照表落盘
+G3356,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,INJECT,checks/G3356-3360-suite.json.log,TestNV32G1DownloadInjectedDialog,旧G3102注入隔离：两套配置不共享凭据
+G3357,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-suite.json.log,TestNV31G2AuthBindingLoopback,旧G3103/3106回环认证：受保护引用有效/无效实收
+G3358,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-suite.json.log,TestNV31G1RealTerminalToAudit,旧G3104/3121回环SSH三终态审计唯一
+G3359,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-suite.json.log,TestNV31G2TwoRequestDiskDigest,旧G3105/3111/3120双请求落盘+冷重开摘要
+G3360,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-suite.json.log,TestNV31G8ZeroByteAndUnicodeDownload,旧G3107零字节与Unicode下载
