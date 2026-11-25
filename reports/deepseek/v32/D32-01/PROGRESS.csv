@@ -34,3 +34,8 @@ D3382,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32RetryDispatchAttrib
 D3383,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32FocusRingWithinClient,760x560最小窗口焦点环目标矩形在客户区内
 D3384,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32RefocusThenKeyboardDispatch,详情关闭回焦对象且重绘后焦点索引可解析
 D3385,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32StatusTextsDistinct,运行中/取消中/失败三种状态文案互异
+D3386,PASS,ef4d9a62,INJECT,checks/D3386-3390-json.log,TestV32BufferSubregionInvalidate,内存双缓冲句柄/尺寸有效且可绘制子区域
+D3387,PASS,ef4d9a62,INJECT,checks/D3386-3390-json.log,TestV32EditorPaneClippedToEditor,编辑器区不与侧栏/分栏重叠 子窗矩形在编辑区内
+D3388,PASS,ef4d9a62,INJECT,checks/D3386-3390-json.log,TestV32SplitterCaptureLossRecover,失去分栏捕获后状态复位且键盘仍可调整
+D3389,PASS,ef4d9a62,LOCAL,checks/D3389-paintprobe.log,,修复合并回归后 paintprobe delta=0 RESULT=PASS 归因见D3389-regression.md
+D3390,PASS,ef4d9a62,LOCAL,checks/D3390-theme-capture.log,,真实窗口浅/深主题各截一张 记录AppliedDPI=144 150% 与工作区
