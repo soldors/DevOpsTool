@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3151,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,SOURCE,checks/C3151-source.md,,已记录 SplitAll/Locate、编辑器 Selection 与执行入口调用；口径为 UTF-8 字节偏移。
+C3152,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,LOOPBACK,checks/C3152.jsonl,TestV31C31Dialect/C3152,PG15/PG16 实际执行三条合法片段，值为 1、x;y、半;分号。
+C3153,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,INJECT,checks/C3153-C3157.jsonl,TestV31C31SQL/C3153,正向选区保留原始字节片段，Text 与 script[Start:End] 一致。
+C3154,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,INJECT,checks/C3153-C3157.jsonl,TestV31C31SQL/C3154,现行契约不交换反向选区，较高端点作为光标，示例返回下一条。
+C3155,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,INJECT,checks/C3153-C3157.jsonl,TestV31C31SQL/C3155,CRLF 边界前后偏移均返回有效 UTF-8 语句区间。
