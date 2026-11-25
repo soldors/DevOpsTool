@@ -4,3 +4,8 @@ D3652,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogSameNameAcro
 D3653,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogOldPageClick,翻页后对象不在当前集合时旧页动作被拒
 D3654,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogParentRefresh,父层刷新parents递减 读取中弹层被拒(修前会误弹层)
 D3655,PASS,cd7b587f,INJECT,checks/D3651-3655-json.log,TestV33CatalogRetryEntry,失败重试不改请求身份 读取中重试被拒
+D3656,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33BrowseDoesNotChangeTarget,浏览inventory-staging不改执行目标 执行仍发orders-prod
+D3657,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33ReadonlyBinding,只读资产标签含只读且不阻止只读查询
+D3658,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33IdleTargetSwitchResets,空闲换目标后结果清空 状态idle 选择重置
+D3659,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33RunningRefusesTargetSwitch,运行态与取消态均拒绝换目标
+D3660,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33NewTabIndependentTarget,新标签独立目标 B换目标不影响A A执行仍用自身目标
