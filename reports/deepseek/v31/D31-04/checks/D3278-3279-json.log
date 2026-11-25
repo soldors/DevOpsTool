@@ -1,0 +1,12 @@
+{"Time":"2026-11-25T12:02:35.2186826+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T12:02:35.2420327+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TreeNoDraftCredential"}
+{"Time":"2026-11-25T12:02:35.2420327+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TreeNoDraftCredential","Output":"=== RUN   TestV31TreeNoDraftCredential\n"}
+{"Time":"2026-11-25T12:02:35.2458299+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TreeNoDraftCredential","Output":"--- PASS: TestV31TreeNoDraftCredential (0.00s)\n"}
+{"Time":"2026-11-25T12:02:35.2458299+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TreeNoDraftCredential","Elapsed":0}
+{"Time":"2026-11-25T12:02:35.2458299+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31GDIKeyboardFocus"}
+{"Time":"2026-11-25T12:02:35.2458299+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31GDIKeyboardFocus","Output":"=== RUN   TestV31GDIKeyboardFocus\n"}
+{"Time":"2026-11-25T12:02:35.2493067+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31GDIKeyboardFocus","Output":"--- PASS: TestV31GDIKeyboardFocus (0.00s)\n"}
+{"Time":"2026-11-25T12:02:35.2493067+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31GDIKeyboardFocus","Elapsed":0}
+{"Time":"2026-11-25T12:02:35.2514025+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T12:02:35.2555384+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.037s\n"}
+{"Time":"2026-11-25T12:02:35.2555384+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.037}
