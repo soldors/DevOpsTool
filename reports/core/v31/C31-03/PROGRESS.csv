@@ -44,3 +44,8 @@ C3242,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,LOOPBACK,checks/C3241-C3242.
 C3243,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,LOCAL,checks/C3243.jsonl,TestV31C31Integration/C3243,"amd64/386 的 512 行顺序摘要均为 c42a43d6...b0b446，CSV SHA256 均为 3e0b9a1e...4fd42。"
 C3244,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,INJECT,checks/C3244-C3245.jsonl,TestV31C31Integration/C3244,"导出请求捕获旧快照后替换当前快照；CSV 仍为 old-c,old-a,old-b 三行而非新快照内容。"
 C3245,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,LOCAL,checks/C3244-C3245.jsonl,TestV31C31Integration/C3245,"CGO_ENABLED=0 的 Windows 无窗口消费端完成排序筛选分页；输入仅 core.ResultSnapshot，HWND/GDI 均未使用。"
+C3246,PASS,c5c373f8644a12f903356b2301a7b41a8236042b,INJECT,checks/C3246-C3247.jsonl,TestV31C31Integration/C3246,"两个 View 共享快照但顺序状态隔离：first=1,2,0,3,4，second=0,2,3,4；Reset 不互相影响且快照未变。"
+C3247,PASS,c5c373f8644a12f903356b2301a7b41a8236042b,INJECT,checks/C3246-C3247.jsonl,TestV31C31Integration/C3247,"固定 seed=12786691 的 100 轮、每轮 40 行随机排序/筛选组合全部保持身份、谓词、总序与快照不变；摘要 190662b0...66b97c。"
+C3248,PASS,c5c373f8644a12f903356b2301a7b41a8236042b,LOCAL,checks/C3248-allocs.jsonl,TestV31C31Performance/C3232,"本包未改生产热点；基线证据 SHA=2b4cd6c189d5a3975980e28981c57618783e440e，复跑纯数值排序 allocs/op=3、B/op=81976。"
+C3249,PASS,c5c373f8644a12f903356b2301a7b41a8236042b,SOURCE,checks/C3249-ui-input-types.md,,已列出零基 column、SortKey/Filter JSON、PostgreSQL TypeName 分类与重复列/RowID 接线约束，交接 DeepSeek。
+C3250,PASS,c5c373f8644a12f903356b2301a7b41a8236042b,LOCAL,checks/C3250.jsonl,TestV31C31Integration/C3250,"最终同输入性能表：pure_numeric ns=34761566/B=81976/allocs=3；mixed ns=10148275/B=81976/allocs=3；time ns=39974233/B=27669312/allocs=689645；语义摘要不变。"
