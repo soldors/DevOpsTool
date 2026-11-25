@@ -39,3 +39,8 @@ D3487,PARTIAL,6f89c1f7,LOOPBACK,checks/D3487-loopback-retry.md,,真实回环故�
 D3488,PASS,6f89c1f7,INJECT,checks/D3488-pairs-json.log,TestV32PressThenResultUpdate,模型到UI五组配对用例复跑pass(换代/原值/选择器/导出/历史)
 D3489,PASS,6f89c1f7,LOOPBACK,checks/D3489-loopback-csv.log,TestLiveLoopbackCSVConsistency,授权回环CSV一致性与Ping用例pass(Core服务口径)
 D3490,PASS,6f89c1f7,SOURCE,checks/D3490-temp-only.md,,导出仅写临时目录 关窗无孤儿 取消不改旧字节
+D3491,PASS,a74d158f,LOCAL,checks/D3491-paintprobe.log,,宽表滚动筛选详情开关三轮后GDI有界 探针delta=0 RESULT=PASS
+D3492,PASS,a74d158f,INJECT,checks/D3491-3492-json.log,TestV32RepeatThemeTabZoomFocus,四轮切主题/切标签/缩放后搜索焦点保持且草稿不变
+D3493,PASS,a74d158f,LOOPBACK,checks/D3493-core-reuse.md,,复用Core回环Ping/CSV一致性用例并说明服务口径
+D3494,PASS,a74d158f,SOURCE,checks/D3494-prototype.md,,筛选条/导出按钮/状态信息与原型核对无结构偏离
+D3495,PASS,a74d158f,SOURCE,checks/D3495-devtools-r03.md,,DevTools R03 原始行/可见行/导出顺序采用范围
