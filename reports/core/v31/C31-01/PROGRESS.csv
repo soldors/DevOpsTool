@@ -4,3 +4,8 @@ C3102,PASS,cdac15a0271212078b467abf74a21e442c75532e,LOOPBACK,checks/C3101-C3105.
 C3103,PASS,cdac15a0271212078b467abf74a21e442c75532e,LOOPBACK,checks/C3101-C3105.jsonl,TestV31C31Catalog/C3103,隔离 PG16.3 server_version_num=160003，绑定 127.0.0.1，data/runtime 均位于本次临时根目录。
 C3104,PASS,cdac15a0271212078b467abf74a21e442c75532e,LOOPBACK,checks/C3101-C3105.jsonl,TestV31C31Catalog/C3104,PG15/PG16 的 v31_alpha.same_name 与 v31_beta.same_name OID 均不同；目录按 schema+name 正确定位。
 C3105,PASS,cdac15a0271212078b467abf74a21e442c75532e,LOOPBACK,checks/C3101-C3105.jsonl,TestV31C31Catalog/C3105,PG15/PG16 返回一致的大小写敏感序列，并原样保留中文与带点名称。
+C3106,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3106,PG15/PG16 空 schema 均返回 0 项、Total=0，下一页提示为 false。
+C3107,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3107,PG15/PG16 将分区表/分区子表映射为 table，视图与物化视图映射为 view。
+C3108,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3108,PG15/PG16 零列表对象均返回空列页，系统目录可见列数=0。
+C3109,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3109,归一化样本完全一致：1 库、4 schema、12 关系、11 列。
+C3110,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3110,种子 SHA256=3e09fd6bc5421d59bd985e5396ed0b1f6d36281b554e2098c657d99d78df5f88；两库临时根目录均已删除。
