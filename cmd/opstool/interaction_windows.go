@@ -266,11 +266,6 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "api-coll-toggle", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
 				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page":
 				if !d.app.api.authModal {
-					// G3435：URL 编辑态下 Enter 触发发送（修前仅聚焦；鼠标点击路径不受影响）。
-					if r.action.kind == "api-url" && d.app.api.editField == "url" {
-						d.apiURLEnterSend()
-						return true
-					}
 					d.dispatch(r.action)
 					return true
 				}
@@ -387,11 +382,6 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 	switch {
 	case wParam == vkBack:
 		return d.applyBackspaceToFocus()
-	// G3435：Return 的发送仅由 WM_KEYDOWN 通道接线（apiURLEnterSend）。
-	// WM_CHAR 不重复触发——真实键盘一次按键会先后到达两条消息，双通道都会
-	// 处理就会一次 Enter 发两条请求（已在门禁负例中证伪）。
-	case wParam == vkReturn:
-		return false
 	case wParam >= 0xD800 && wParam <= 0xDBFF:
 		d.ime.high, d.ime.highTarget = uint16(wParam), t
 		return t.field.kind != ""

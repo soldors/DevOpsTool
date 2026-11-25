@@ -239,6 +239,13 @@ func (d *nativeWindow) apiURLKeyDown(key uintptr) bool {
 		apiURLCaretEnd(a)
 	case vkDelete:
 		apiURLDeleteAt(a)
+	case vkReturn:
+		// G3435：URL 编辑态 Enter 触发发送（修前仅聚焦、回环零出站）。
+		// 未编辑态返回 false 交回派发链聚焦；WM_CHAR 通道不处理，防一次按键双发。
+		if d.apiURLEnterSend() {
+			return true
+		}
+		return false
 	default:
 		return false
 	}

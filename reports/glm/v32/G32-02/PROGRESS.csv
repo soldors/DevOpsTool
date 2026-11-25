@@ -29,3 +29,8 @@ G3427,PASS,00a53e87620763e2d3e24bedf5bb07e642585bca,INJECT,checks/G3426-3430-sui
 G3428,PASS,00a53e87620763e2d3e24bedf5bb07e642585bca,LOOPBACK,checks/G3426-3430-suite.json.log,TestAnonymousRedirectFollowedWithinPolicy,匿名重定向按策略转发 认证重定向不跟随
 G3429,PASS,00a53e87620763e2d3e24bedf5bb07e642585bca,INJECT,checks/G3426-3430-suite.json.log,TestD32Truncation,部分响应截断字节上限与终态ID
 G3430,PASS,00a53e87620763e2d3e24bedf5bb07e642585bca,INJECT,checks/G3426-3430-suite.json.log,TestNV32G8FailureRecoveryPrompts,匿名请求同类失败恢复后正常发送
+G3431,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,LOOPBACK,checks/G3431-3435-suite.json.log,TestD31Timeout,服务端屏障超时UI反馈一次终态
+G3432,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,LOOPBACK,checks/G3431-3435-suite.json.log,TestD31LoopbackStatuses,HTTP状态可读+正文保留
+G3433,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,INJECT,checks/G3431-3435-suite.json.log,TestV1102G1239CancelTimeoutRetry,返回重试成功历史只追加新ID
+G3434,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,INJECT,checks/G3431-3435-suite.json.log,TestV1202G1482DarkErrorOkUnavailable,空响应与空错误提示可分辨
+G3435,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,LOCAL,checks/G3435-real-api-enter-send.log,,真机Enter发送修后回环实收1+审计1行 修前零出站 键盘探针六模块零空白

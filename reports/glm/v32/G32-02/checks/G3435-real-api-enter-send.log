@@ -1,26 +1,26 @@
-[17:37:23.264] phase begin
-[17:37:24.389] fixture echo=http://127.0.0.1:9192 dataDir=C:\Users\admin\AppData\Local\Temp\TestNight31G2Serve2586612701\001
-[17:37:24.843] hwnd=7672504 pid=177268
-[17:37:26.086] shot shots/g3435-01-startup.png 1280x800
-[17:37:28.846] cleared URL field (END + 60 backspaces)
-[17:37:30.040] typed clean loopback URL (38 chars)
-[17:37:30.227] shot shots/g3435-02-url-typed.png 1280x800
-[17:37:30.334] Enter sent via WM_KEYDOWN 0x0D
-[17:37:32.532] shot shots/g3435-03-after-enter.png 1280x800
-[17:37:33.468] refocused URL bar and typed '-focus'
-[17:37:33.653] shot shots/g3435-04-refocused.png 1280x800
-[17:37:33.981] keyboardprobe exited=True code=0
-[17:37:33.986] probe: === KeyboardProbe D48 ===
-[17:37:33.987] probe: module=SQL 工作台      focus_regions=31 blank_labels=0 OK
-[17:37:33.988] probe: module=API 调试       focus_regions=28 blank_labels=0 OK
-[17:37:33.989] probe: module=SSH 终端       focus_regions=16 blank_labels=0 OK
-[17:37:33.990] probe: module=SQL 追踪       focus_regions=13 blank_labels=0 OK
-[17:37:33.991] probe: module=审计记录         focus_regions=15 blank_labels=0 OK
-[17:37:33.992] probe: module=资产           focus_regions=27 blank_labels=0 OK
-[17:37:33.992] probe: RESULT=PASS
-[17:37:34.107] app exited=True exitcode=0
-[17:37:34.114] stop file written
-[17:37:34.431] fixture exited=True code=0
-[17:37:34.442]     ui_v32_modules_followup_windows_test.go:307: G2 回环实收: GET /g3435-enter-send auth="" bodylen=0
-[17:37:34.452] audit-row: {"v":1,"id":"audit-09f9696b0a1278abaf824ab2","module":"api","action":"http-request","refId":"req-e6beb666b3328a573ebf4eed","target":"GET http://127.0.0.1:9192","source":"local","state":"succeeded","startedAt":"2026-11-25
-[17:37:34.455] PHASE-G3435 COMPLETE
+[17:39:13.987] phase begin
+[17:39:15.106] fixture echo=http://127.0.0.1:5485 dataDir=C:\Users\admin\AppData\Local\Temp\TestNight31G2Serve3829510426\001
+[17:39:15.582] hwnd=3150534 pid=180960
+[17:39:16.844] shot shots/g3435-01-startup.png 1280x800
+[17:39:19.703] cleared URL field (END + 60 backspaces)
+[17:39:20.900] typed clean loopback URL (38 chars)
+[17:39:21.089] shot shots/g3435-02-url-typed.png 1280x800
+[17:39:21.194] Enter sent via WM_KEYDOWN 0x0D
+[17:39:23.390] shot shots/g3435-03-after-enter.png 1280x800
+[17:39:24.314] refocused URL bar and typed '-focus'
+[17:39:24.517] shot shots/g3435-04-refocused.png 1280x800
+[17:39:24.840] keyboardprobe exited=True code=0
+[17:39:24.844] probe: === KeyboardProbe D48 ===
+[17:39:24.845] probe: module=SQL 工作台      focus_regions=31 blank_labels=0 OK
+[17:39:24.846] probe: module=API 调试       focus_regions=28 blank_labels=0 OK
+[17:39:24.847] probe: module=SSH 终端       focus_regions=16 blank_labels=0 OK
+[17:39:24.848] probe: module=SQL 追踪       focus_regions=13 blank_labels=0 OK
+[17:39:24.849] probe: module=审计记录         focus_regions=15 blank_labels=0 OK
+[17:39:24.850] probe: module=资产           focus_regions=27 blank_labels=0 OK
+[17:39:24.851] probe: RESULT=PASS
+[17:39:24.963] app exited=True exitcode=0
+[17:39:24.969] stop file written
+[17:39:25.290] fixture exited=True code=0
+[17:39:25.299]     ui_v32_modules_followup_windows_test.go:307: G2 回环实收: GET /g3435-enter-send auth="" bodylen=0
+[17:39:25.308] audit-row: {"v":1,"id":"audit-2e257f7b4f5cbd3cd27f1b6f","module":"api","action":"http-request","refId":"req-7500f7ae2eeb9f5c3df8b8d0","target":"GET http://127.0.0.1:5485","source":"local","state":"succeeded","startedAt":"2026-11-25
+[17:39:25.311] PHASE-G3435 COMPLETE
