@@ -9,3 +9,8 @@ C3257,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.js
 C3258,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3258,"重复列名按位置投影 2,0,2,1，行序 1,0；独立 reader 字段顺序与重复次数完全一致。"
 C3259,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3259,10 个公式防护样本按现行口径处理：危险前缀加单引号，负号十进制保留，非法负号文本加单引号。
 C3260,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3260,"负号大整数、小数、科学计数及前导空格负值保留原样；+5/+1.20 按公式防护加单引号。"
+C3261,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3261,新路径首次提交后立即读回完整 29 字节 CSV；Outcome.RowsWritten=2，SHA256=56a63373...4528af。
+C3262,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3262,带 FILE_SHARE_DELETE 的旧读取句柄继续读旧字节；目标路径立即可读完整新 CSV，旧新 SHA 不同。
+C3263,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3263,两个新读取句柄均读完整 19 字节新文件；SHA256=25580b02...5fb85，无半文件观察。
+C3264,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3264,目标被独占读取时导出返回 ErrStorage；原文件字节不变且临时文件残留为 0。
+C3265,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3265,临时目录 ACL 拒绝写入后导出返回 ErrStorage；旧目标不变、零临时残留，ACL 已复位后清理。
