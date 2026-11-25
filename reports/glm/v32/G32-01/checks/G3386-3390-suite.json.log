@@ -1,0 +1,15 @@
+{"Time":"2026-11-25T16:50:58.4971195+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:50:58.5148338+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen"}
+{"Time":"2026-11-25T16:50:58.5148338+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"=== RUN   TestNV31G9AssetCredentialReopen\n"}
+{"Time":"2026-11-25T16:50:58.5200759+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"    ui_v32_modules_v31audit_windows_test.go:625: G9 assets.json sha256=25bd00e008d7984109f112e2df69ad43366962cb6e9d71fbe611032b71a74e41 引用/目标重开一致\n"}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"--- PASS: TestNV31G9AssetCredentialReopen (0.01s)\n"}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Elapsed":0.01}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G6KeyboardChainRemaining"}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6KeyboardChainRemaining","Output":"=== RUN   TestNV31G6KeyboardChainRemaining\n"}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6KeyboardChainRemaining","Output":"    ui_v32_modules_v31audit_windows_test.go:2531: G6 无会话可关（窗口刚建）——改用 Tab 走查断言焦点链存活\n"}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6KeyboardChainRemaining","Output":"    ui_v32_modules_v31audit_windows_test.go:2535: G6 Tab 走查焦点链移动成功\n"}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6KeyboardChainRemaining","Output":"--- PASS: TestNV31G6KeyboardChainRemaining (0.00s)\n"}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G6KeyboardChainRemaining","Elapsed":0}
+{"Time":"2026-11-25T16:50:58.5269724+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:50:58.529103+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.032s\n"}
+{"Time":"2026-11-25T16:50:58.529103+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.032}

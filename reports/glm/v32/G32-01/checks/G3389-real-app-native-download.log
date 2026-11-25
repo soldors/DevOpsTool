@@ -1,0 +1,17 @@
+[16:50:16.935] phase begin
+[16:50:18.213] fixture up ssh=127.0.0.1:7089 dataDir=C:\Users\admin\AppData\Local\Temp\TestNight31G1Serve3301340736\002
+[16:50:18.222] seeded root file sha=b793fd2ba19c5a32327da13996c1541225f367e12c49a0ec18c33f7c2875f2f7
+[16:50:18.223] fixture first-row day18-g1.log sha=91935b25a30ee5911b82e7fad5e2c413cffbc8165c4cadbcbc2d20c711d4950b
+[16:50:18.439] app hwnd=15273282 pid=166660
+[16:50:22.902] ssh connect clicked
+[16:50:31.313] drawer refresh clicked
+[16:50:31.314] remote listing sanity: seed present=True
+[16:50:32.270] save dialog open title=下载文件 day18-g1.log
+[16:50:32.287] filename set: D:\Codes\DevOpsTool\.cache\v32-glm-repair\glm-modules\reports\glm\v32\G32-01\checks\_localwork\g3389-dl\v32-g3389.log
+[16:50:32.297] BM_CLICK save
+[16:50:32.562] download target sha=91935b25a30ee5911b82e7fad5e2c413cffbc8165c4cadbcbc2d20c711d4950b match-first-row=True tempfiles=0
+[16:50:32.667] G3389-app: exited=True exitcode=0
+[16:50:34.105] cold-reopen audit sftp-download rows=1
+[16:50:34.222] G3389-audit: exited=True exitcode=0
+[16:50:34.550] fixture exited=True code=0
+[16:50:34.551] PHASE-C COMPLETE

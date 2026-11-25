@@ -1,0 +1,14 @@
+[16:50:09.213] phase begin
+[16:50:09.475] module sql: hwnd=84545794 pid=169644 visible-window ok
+[16:50:10.493] module sql: exited=True exitcode=0
+[16:50:10.716] module api: hwnd=14683458 pid=167124 visible-window ok
+[16:50:11.741] module api: exited=True exitcode=0
+[16:50:12.175] module ssh: hwnd=17960932 pid=168984 visible-window ok
+[16:50:13.199] module ssh: exited=True exitcode=0
+[16:50:13.417] module ssh-sftp: hwnd=67635244 pid=169188 visible-window ok
+[16:50:14.441] module ssh-sftp: exited=True exitcode=0
+[16:50:14.657] module audit: hwnd=45025276 pid=161112 visible-window ok
+[16:50:15.690] module audit: exited=True exitcode=0
+[16:50:15.908] module assets: hwnd=60297764 pid=135736 visible-window ok
+[16:50:16.931] module assets: exited=True exitcode=0
+[16:50:16.933] PHASE-B COMPLETE

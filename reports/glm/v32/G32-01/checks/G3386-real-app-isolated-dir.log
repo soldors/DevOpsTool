@@ -1,0 +1,8 @@
+[16:50:07.580] phase begin
+[16:50:07.835] hwnd=89130132 pid=162860 owner-verified path=D:\Codes\DevOpsTool\.cache\v32-glm-repair\app-local\opstool.exe
+[16:50:07.848] process name=opstool
+[16:50:09.080] isolated dataDir file count=2
+[16:50:09.085] datafile: .\api.json
+[16:50:09.087] datafile: .\history.jsonl
+[16:50:09.208] G3386: exited=True exitcode=0
+[16:50:09.210] PHASE-A COMPLETE
