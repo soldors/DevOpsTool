@@ -34,3 +34,8 @@ C3282,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.js
 C3283,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3283,一个替换失败一个成功；失败任务归 ErrStorage且旧文件不变，成功任务 ID/文件内容独立正确。
 C3284,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3284,一个任务写入中取消、另一个成功；取消旧目标保持、成功文件完整且临时文件全部清理。
 C3285,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3285,异步任务阻塞提交时同步任务先完成；两者 ID 不同、Path 归属正确且各自仅一个终态。
+C3286,PASS,6c2e0dd16ba9eced1d95de5d4ceabf91eca4f628,INJECT,checks/C3286-C3290.jsonl,TestV31C31Capacity/C3286,固定 10000 行×20 列导出三次；中位耗时 31856200 ns、3610074 字节且摘要一致。
+C3287,PASS,6c2e0dd16ba9eced1d95de5d4ceabf91eca4f628,INJECT,checks/C3286-C3290.jsonl,TestV31C31Capacity/C3287,20 次替换与 4 个共享删除读者并发；1825 次读取只命中完整版本且最终为 v20。
+C3288,PASS,6c2e0dd16ba9eced1d95de5d4ceabf91eca4f628,INJECT,checks/C3286-C3290.jsonl,TestV31C31Capacity/C3288,GOMAXPROCS 1/2/4 各执行 20 个任务；Flush/Sync/Close/Rename 均真实发生 20 次。
+C3289,PASS,6c2e0dd16ba9eced1d95de5d4ceabf91eca4f628,INJECT,checks/C3286-C3290.jsonl,TestV31C31Capacity/C3289,5 个任务各 50 行；按 ID 收齐 250 个单调进度和 5 个终态且重复计数为 0。
+C3290,PASS,6c2e0dd16ba9eced1d95de5d4ceabf91eca4f628,INJECT,checks/C3286-C3290.jsonl,TestV31C31Capacity/C3290,关停回收在途任务后旧句柄仍可读旧字节；目标未变且无 .part 残留。
