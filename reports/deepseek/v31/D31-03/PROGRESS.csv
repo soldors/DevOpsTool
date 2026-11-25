@@ -14,3 +14,8 @@ D3212,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31LongCopyNoTrunc,长
 D3213,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31PressThenSwitchInvalid,按下后切会话 旧行action失效
 D3214,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31PressThenSwapNoWrite,换代后复制写当前快照(非旧)
 D3215,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31CopyButtonEnter,复制按钮dispatch复制当前行一次
+D3216,PASS,988a8f6c,INJECT,checks/D3216-3220-json.log,TestV31CtrlCInputNoConflict,输入焦点 Ctrl+C 不复制结果行
+D3217,PASS,988a8f6c,INJECT,checks/D3216-3220-json.log,TestV31ClipFailRetry,剪贴板失败返回false 恢复写一次
+D3218,PARTIAL,988a8f6c,LOCAL,checks/D3218-clipboard.md,,系统剪贴板独立读回需专用会话;注入路径已验
+D3219,PASS,988a8f6c,INJECT,checks/D3216-3220-json.log,TestV31DetailCloseRefocus,关闭详情回焦对象(focusAfterPaint=object)
+D3220,PASS,988a8f6c,INJECT,checks/D3216-3220-json.log,TestV31CopyNoQuery,复制不触发查询 runningSession 不变
