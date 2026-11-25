@@ -1,0 +1,84 @@
+{"Time":"2026-11-26T02:12:06.0952465+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T02:12:06.1133771+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer"}
+{"Time":"2026-11-26T02:12:06.1133771+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"=== RUN   TestV33C3406ComplexLexer\n"}
+{"Time":"2026-11-26T02:12:06.165932+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T02:12:06.165932+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T02:12:06.165932+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:06.1671737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T02:12:06.1671737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T02:12:06.1671737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:06.1671737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T02:12:06.1671737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:06.1677051+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v33-pg15-3826494782/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T02:12:06.1707051+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T02:12:06.1711126+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T02:12:06.2019534+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T02:12:06.2373371+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T02:12:06.2391135+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T02:12:06.2422531+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T02:12:06.5300169+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T02:12:07.1208283+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T02:12:08.0166046+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T02:12:08.0166046+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:08.0166046+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T02:12:08.0166046+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:08.0166046+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"    ^\"C^:^\\Program^ Files^\\PostgreSQL^\\15^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v33^-pg15^-3826494782^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T02:12:08.0166046+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:08.1727877+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T02:12:08.1733095+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"server started\r\n"}
+{"Time":"2026-11-26T02:12:08.3435126+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"    v33_sqltext_live_test.go:15: PG15 server_version_num=150003 bind=127.0.0.1 port=13680\n"}
+{"Time":"2026-11-26T02:12:08.3851484+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T02:12:08.3851484+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T02:12:08.3851484+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:08.3861329+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T02:12:08.3861329+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T02:12:08.3861329+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:08.3861329+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T02:12:08.3861329+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:08.3866831+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v33-pg16-1324322471/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T02:12:08.3900116+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T02:12:08.3904816+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T02:12:08.4178126+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T02:12:08.447172+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T02:12:08.4482269+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T02:12:08.4542563+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T02:12:08.7018965+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T02:12:09.3801384+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T02:12:10.4360457+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T02:12:10.4370032+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:10.4370032+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T02:12:10.4370032+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:10.4370032+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"    ^\"D^:^\\Codes^\\DevOpsTool^\\^.cache^\\night^-v30^\\c44^-integration^\\pg16^-binaries^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v33^-pg16^-1324322471^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T02:12:10.4370032+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"\r\n"}
+{"Time":"2026-11-26T02:12:10.591318+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T02:12:10.5916994+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"server started\r\n"}
+{"Time":"2026-11-26T02:12:10.7740289+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"    v33_sqltext_live_test.go:16: PG16 server_version_num=160003 bind=127.0.0.1 port=1990\n"}
+{"Time":"2026-11-26T02:12:10.7740289+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3406"}
+{"Time":"2026-11-26T02:12:10.7740289+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3406","Output":"=== RUN   TestV33C3406ComplexLexer/C3406\n"}
+{"Time":"2026-11-26T02:12:10.8131542+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3406","Output":"--- PASS: TestV33C3406ComplexLexer/C3406 (0.04s)\n"}
+{"Time":"2026-11-26T02:12:10.8131542+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3406","Elapsed":0.04}
+{"Time":"2026-11-26T02:12:10.8131542+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3407"}
+{"Time":"2026-11-26T02:12:10.8131542+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3407","Output":"=== RUN   TestV33C3406ComplexLexer/C3407\n"}
+{"Time":"2026-11-26T02:12:10.8492861+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3407","Output":"--- PASS: TestV33C3406ComplexLexer/C3407 (0.04s)\n"}
+{"Time":"2026-11-26T02:12:10.8492861+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3407","Elapsed":0.04}
+{"Time":"2026-11-26T02:12:10.8492861+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3408"}
+{"Time":"2026-11-26T02:12:10.8492861+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3408","Output":"=== RUN   TestV33C3406ComplexLexer/C3408\n"}
+{"Time":"2026-11-26T02:12:10.8867599+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3408","Output":"--- PASS: TestV33C3406ComplexLexer/C3408 (0.04s)\n"}
+{"Time":"2026-11-26T02:12:10.8867599+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3408","Elapsed":0.04}
+{"Time":"2026-11-26T02:12:10.8867599+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3409"}
+{"Time":"2026-11-26T02:12:10.8867599+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3409","Output":"=== RUN   TestV33C3406ComplexLexer/C3409\n"}
+{"Time":"2026-11-26T02:12:10.9277648+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3409","Output":"--- PASS: TestV33C3406ComplexLexer/C3409 (0.04s)\n"}
+{"Time":"2026-11-26T02:12:10.9277648+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3409","Elapsed":0.04}
+{"Time":"2026-11-26T02:12:10.9277648+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3410"}
+{"Time":"2026-11-26T02:12:10.9277648+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3410","Output":"=== RUN   TestV33C3406ComplexLexer/C3410\n"}
+{"Time":"2026-11-26T02:12:10.9661677+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3410","Output":"--- PASS: TestV33C3406ComplexLexer/C3410 (0.04s)\n"}
+{"Time":"2026-11-26T02:12:10.9661677+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer/C3410","Elapsed":0.04}
+{"Time":"2026-11-26T02:12:11.4135064+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T02:12:11.4135064+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T02:12:11.9600406+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T02:12:11.9600406+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T02:12:12.0641089+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Output":"--- PASS: TestV33C3406ComplexLexer (5.95s)\n"}
+{"Time":"2026-11-26T02:12:12.0641089+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3406ComplexLexer","Elapsed":5.95}
+{"Time":"2026-11-26T02:12:12.0641089+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T02:12:12.0668121+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t5.971s\n"}
+{"Time":"2026-11-26T02:12:12.0668121+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":5.9719999999999995}
