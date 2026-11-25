@@ -1,0 +1,20 @@
+{"Time":"2026-11-25T22:13:03.0914896+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:13:03.1122683+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindFromObjectSearchCompact"}
+{"Time":"2026-11-25T22:13:03.1122683+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindFromObjectSearchCompact","Output":"=== RUN   TestV32FindFromObjectSearchCompact\n"}
+{"Time":"2026-11-25T22:13:03.8618706+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindFromObjectSearchCompact","Output":"--- PASS: TestV32FindFromObjectSearchCompact (0.75s)\n"}
+{"Time":"2026-11-25T22:13:03.8618706+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindFromObjectSearchCompact","Elapsed":0.75}
+{"Time":"2026-11-25T22:13:03.8618706+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindControlSurvivesReflow"}
+{"Time":"2026-11-25T22:13:03.8618706+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindControlSurvivesReflow","Output":"=== RUN   TestV32FindControlSurvivesReflow\n"}
+{"Time":"2026-11-25T22:13:05.4044293+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindControlSurvivesReflow","Output":"--- PASS: TestV32FindControlSurvivesReflow (1.54s)\n"}
+{"Time":"2026-11-25T22:13:05.4048561+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindControlSurvivesReflow","Elapsed":1.54}
+{"Time":"2026-11-25T22:13:05.4048561+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindCloseFocusesEditor"}
+{"Time":"2026-11-25T22:13:05.4048561+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindCloseFocusesEditor","Output":"=== RUN   TestV32FindCloseFocusesEditor\n"}
+{"Time":"2026-11-25T22:13:05.4200323+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindCloseFocusesEditor","Output":"--- PASS: TestV32FindCloseFocusesEditor (0.02s)\n"}
+{"Time":"2026-11-25T22:13:05.4200323+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindCloseFocusesEditor","Elapsed":0.02}
+{"Time":"2026-11-25T22:13:05.4200323+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindInputThemesMixedText"}
+{"Time":"2026-11-25T22:13:05.4200323+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindInputThemesMixedText","Output":"=== RUN   TestV32FindInputThemesMixedText\n"}
+{"Time":"2026-11-25T22:13:06.7678723+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindInputThemesMixedText","Output":"--- PASS: TestV32FindInputThemesMixedText (1.35s)\n"}
+{"Time":"2026-11-25T22:13:06.7678723+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindInputThemesMixedText","Elapsed":1.35}
+{"Time":"2026-11-25T22:13:06.7727491+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:13:06.7800747+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t3.689s\n"}
+{"Time":"2026-11-25T22:13:06.7800747+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":3.689}
