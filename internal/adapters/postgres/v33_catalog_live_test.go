@@ -1,0 +1,309 @@
+//go:build live && windows
+
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"opstool/internal/core"
+)
+
+const (
+	v33Database  = "v33_test"
+	v33AdminPW   = "v33-admin-pw"
+	v33ROPW      = "v33-ro-pw"
+	v33ROUser    = "v33_ro"
+	v33TargetKey = "asset-v33"
+)
+
+type v33PG struct {
+	major   int
+	binDir  string
+	rootDir string
+	dataDir string
+	logPath string
+	port    int
+	conn    *pgx.Conn
+}
+
+func newV33PG(t *testing.T, major int) *v33PG {
+	t.Helper()
+	if os.Getenv("OPSTOOL_PG_LIVE") != "1" {
+		t.Skip("OPSTOOL_PG_LIVE != 1")
+	}
+	envName := fmt.Sprintf("OPSTOOL_V33_PG%d", major)
+	binDir := os.Getenv(envName)
+	if binDir == "" {
+		if major == 15 {
+			binDir = `C:\Program Files\PostgreSQL\15\bin`
+		} else {
+			binDir = `D:\Codes\DevOpsTool\.cache\night-v30\c44-integration\pg16-binaries\bin`
+		}
+	}
+	for _, name := range []string{"initdb.exe", "pg_ctl.exe", "postgres.exe"} {
+		if _, err := os.Stat(filepath.Join(binDir, name)); err != nil {
+			t.Skipf("%s missing %s: %v", envName, name, err)
+		}
+	}
+	root, err := os.MkdirTemp("", fmt.Sprintf("opstool-v33-pg%d-", major))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg := &v33PG{
+		major: major, binDir: binDir, rootDir: root,
+		dataDir: filepath.Join(root, "pgdata"), logPath: filepath.Join(root, "server.log"),
+		port: v33FreePort(t),
+	}
+	t.Cleanup(func() { pg.close(t) })
+	pwFile := filepath.Join(root, "pwfile")
+	if err := os.WriteFile(pwFile, []byte(v33AdminPW), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if out, err := v33PGCommand(ctx, filepath.Join(binDir, "initdb.exe"), "-D", pg.dataDir,
+		"--username=postgres", "--auth=scram-sha-256", "--pwfile="+pwFile, "--encoding=UTF8", "--no-locale"); err != nil {
+		t.Fatalf("PG%d initdb: %v\n%s", major, err, out)
+	}
+	conf, err := os.OpenFile(filepath.Join(pg.dataDir, "postgresql.conf"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, writeErr := fmt.Fprintf(conf, "\nlisten_addresses = '127.0.0.1'\nport = %d\ntimezone = 'UTC'\nmax_connections = 50\n", pg.port)
+	closeErr := conf.Close()
+	if writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if out, err := v33PGCommand(ctx, filepath.Join(binDir, "pg_ctl.exe"), "start", "-D", pg.dataDir,
+		"-w", "-t", "20", "-l", pg.logPath); err != nil {
+		t.Fatalf("PG%d start: %v\n%s", major, err, out)
+	}
+	admin, err := pgx.Connect(ctx, pg.dsn("postgres", "postgres", v33AdminPW))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, `CREATE DATABASE `+v33Database); err != nil {
+		_ = admin.Close(context.Background())
+		t.Fatal(err)
+	}
+	if err := admin.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	pg.conn, err = pgx.Connect(ctx, pg.dsn(v33Database, "postgres", v33AdminPW))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.conn.Exec(ctx, v33PermissionSeed); err != nil {
+		t.Fatalf("PG%d seed: %v", major, err)
+	}
+	var version string
+	if err := pg.conn.QueryRow(ctx, `SHOW server_version_num`).Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("PG%d server_version_num=%s bind=127.0.0.1 port=%d", major, version, pg.port)
+	return pg
+}
+
+const v33PermissionSeed = `
+CREATE ROLE v33_ro LOGIN PASSWORD 'v33-ro-pw';
+GRANT CONNECT ON DATABASE v33_test TO v33_ro;
+CREATE SCHEMA no_usage;
+CREATE TABLE no_usage.hidden(id integer);
+CREATE SCHEMA select_only;
+CREATE TABLE select_only.table_without_usage(id integer);
+GRANT SELECT ON select_only.table_without_usage TO v33_ro;
+CREATE SCHEMA mixed;
+CREATE TABLE mixed.visible(id integer);
+CREATE TABLE mixed.hidden(id integer);
+CREATE TABLE mixed.partial(allowed integer, hidden text);
+GRANT USAGE ON SCHEMA mixed TO v33_ro;
+GRANT SELECT ON mixed.visible TO v33_ro;
+GRANT SELECT (allowed) ON mixed.partial TO v33_ro;
+CREATE SCHEMA revoke_restore;
+CREATE TABLE revoke_restore.item(id integer);
+GRANT USAGE ON SCHEMA revoke_restore TO v33_ro;
+GRANT SELECT ON revoke_restore.item TO v33_ro;
+`
+
+func v33FreePort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return port
+}
+
+func v33PGCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = filepath.Dir(name)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	err := cmd.Run()
+	return nil, err
+}
+
+func (pg *v33PG) dsn(database, user, password string) string {
+	return fmt.Sprintf("postgres://%s:%s@127.0.0.1:%d/%s?sslmode=disable", user, password, pg.port, database)
+}
+
+func (pg *v33PG) target() (core.Target, core.Secrets) {
+	return core.Target{
+		Driver: core.DriverPostgres, AssetID: v33TargetKey, Host: "127.0.0.1", Port: pg.port,
+		Database: v33Database, TLSMode: core.TLSDisable, ReadOnly: true,
+	}, core.Secrets{"username": v33ROUser, "password": v33ROPW}
+}
+
+func (pg *v33PG) exec(t *testing.T, statement string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if _, err := pg.conn.Exec(ctx, statement); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (pg *v33PG) close(t *testing.T) {
+	if pg.conn != nil {
+		if err := pg.conn.Close(context.Background()); err != nil {
+			t.Errorf("PG%d close fixture connection: %v", pg.major, err)
+		}
+	}
+	if _, err := os.Stat(pg.dataDir); err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		out, stopErr := v33PGCommand(ctx, filepath.Join(pg.binDir, "pg_ctl.exe"), "stop", "-D", pg.dataDir,
+			"-w", "-t", "15", "-m", "fast")
+		cancel()
+		if stopErr != nil {
+			t.Errorf("PG%d stop: %v\n%s", pg.major, stopErr, out)
+			return
+		}
+	}
+	if err := os.RemoveAll(pg.rootDir); err != nil {
+		t.Errorf("PG%d remove fixture root: %v", pg.major, err)
+	}
+}
+
+func v33RelationNames(rows []core.RelationInfo) []string {
+	names := make([]string, len(rows))
+	for i := range rows {
+		names[i] = rows[i].Name
+	}
+	return names
+}
+
+func v33ColumnNames(rows []core.ColumnInfo) []string {
+	names := make([]string, len(rows))
+	for i := range rows {
+		names[i] = rows[i].Name
+	}
+	return names
+}
+
+func v33ReadRelations(t *testing.T, pg *v33PG, schema string) ([]core.RelationInfo, core.Paging) {
+	t.Helper()
+	target, secrets := pg.target()
+	rows, page, err := New().Relations(context.Background(), target, secrets, v33Database, schema, core.Paging{Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows, page
+}
+
+func v33ReadColumns(t *testing.T, pg *v33PG, schema, relation string) ([]core.ColumnInfo, core.Paging) {
+	t.Helper()
+	target, secrets := pg.target()
+	rows, page, err := New().Columns(context.Background(), target, secrets, v33Database, schema, relation, core.Paging{Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows, page
+}
+
+func TestV33C3366Permissions(t *testing.T) {
+	pg := newV33PG(t, 16)
+	t.Run("C3366", func(t *testing.T) {
+		target, secrets := pg.target()
+		schemas, page, err := New().Schemas(context.Background(), target, secrets, v33Database, core.Paging{Limit: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, schema := range schemas {
+			if schema.Name == "no_usage" {
+				t.Fatalf("schema without USAGE leaked: %+v", schemas)
+			}
+		}
+		rows, relationPage := v33ReadRelations(t, pg, "no_usage")
+		columns, columnPage := v33ReadColumns(t, pg, "no_usage", "hidden")
+		if len(rows) != 0 || relationPage.Total != 0 || len(columns) != 0 || columnPage.Total != 0 || page.Total < 1 {
+			t.Fatalf("no-USAGE projection leaked objects: schemas=%+v relations=%+v columns=%+v", schemas, rows, columns)
+		}
+	})
+	t.Run("C3367", func(t *testing.T) {
+		target, secrets := pg.target()
+		schemas, _, err := New().Schemas(context.Background(), target, secrets, v33Database, core.Paging{Limit: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, schema := range schemas {
+			if schema.Name == "select_only" {
+				t.Fatalf("table SELECT without schema USAGE leaked schema: %+v", schemas)
+			}
+		}
+		rows, page := v33ReadRelations(t, pg, "select_only")
+		if len(rows) != 0 || page.Total != 0 {
+			t.Fatalf("table SELECT without schema USAGE leaked relation: %+v page=%+v", rows, page)
+		}
+	})
+	t.Run("C3368", func(t *testing.T) {
+		rows, page := v33ReadRelations(t, pg, "mixed")
+		names := v33RelationNames(rows)
+		sort.Strings(names)
+		if !reflect.DeepEqual(names, []string{"partial", "visible"}) || page.Total != 2 {
+			t.Fatalf("mixed relation projection = %v page=%+v", names, page)
+		}
+		columns, columnPage := v33ReadColumns(t, pg, "mixed", "partial")
+		if !reflect.DeepEqual(v33ColumnNames(columns), []string{"allowed"}) || columnPage.Total != 1 {
+			t.Fatalf("partial column projection = %+v page=%+v", columns, columnPage)
+		}
+	})
+	t.Run("C3369", func(t *testing.T) {
+		before, beforePage := v33ReadRelations(t, pg, "revoke_restore")
+		if !reflect.DeepEqual(v33RelationNames(before), []string{"item"}) || beforePage.Total != 1 {
+			t.Fatalf("initial grant missing: %+v page=%+v", before, beforePage)
+		}
+		pg.exec(t, `REVOKE SELECT ON revoke_restore.item FROM v33_ro`)
+		after, afterPage := v33ReadRelations(t, pg, "revoke_restore")
+		columns, columnPage := v33ReadColumns(t, pg, "revoke_restore", "item")
+		if len(after) != 0 || afterPage.Total != 0 || len(columns) != 0 || columnPage.Total != 0 {
+			t.Fatalf("revoked relation remained visible: %+v %+v %+v %+v", after, afterPage, columns, columnPage)
+		}
+	})
+	t.Run("C3370", func(t *testing.T) {
+		pg.exec(t, `GRANT SELECT ON revoke_restore.item TO v33_ro`)
+		rows, page := v33ReadRelations(t, pg, "revoke_restore")
+		columns, columnPage := v33ReadColumns(t, pg, "revoke_restore", "item")
+		if !reflect.DeepEqual(v33RelationNames(rows), []string{"item"}) || page.Total != 1 ||
+			!reflect.DeepEqual(v33ColumnNames(columns), []string{"id"}) || columnPage.Total != 1 {
+			t.Fatalf("restored grant not visible after reopen: %+v %+v %+v %+v", rows, page, columns, columnPage)
+		}
+	})
+}
