@@ -9,11 +9,9 @@
 - Core 识别 `bigint` 列类型别名。排序和范围筛选沿用精确十进制比较。
 - day-v28 的负坐标布局和对象详情回焦由现有主线处理。night-v30 的焦点夹紧、结果快照、Windows CSV 安全替换以及 GLM 真回环关窗复验沿用已审定实现。 [night-v30 联审](night-v30/integration-review.md)
 
-## 尚未交付和实机项
+## day-v28 与 day-v29 收尾
 
-- day-v28 DeepSeek 收件 30 项，26 PASS、4 PARTIAL。D31–D40 尚无提交。
-- day-v29 GLM 收件 G1–G5，5 PASS，交付内容为回归测试。主线已有会话换代阻止下载、文件保护、审计恢复、API 取消和组合关窗用例。G6–G40 尚无提交。
-- 历史报告的结构缺口和实机 PARTIAL 仍按原证据记录。独立 Win7/Win10、中文输入法、异 DPI、RDP、读屏及前台原生交互继续保留实机验收。
+两条线各 40 份 RESULT 已收件。新交付的复跑、证据缺项和采纳决定见 [收尾联审](day-v28-v29-final-review.md)。
 
 ## 验收
 
