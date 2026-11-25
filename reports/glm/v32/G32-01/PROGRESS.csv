@@ -34,3 +34,8 @@ G3382,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,LOOPBACK,checks/G3381-3385-s
 G3383,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,LOOPBACK,checks/G3381-3385-suite.json.log,TestNV31G10TerminalAuditAndGenerations,终端审计与代次
 G3384,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,INJECT,checks/G3381-3385-suite.json.log,TestNV31G9RenameConflictDraftRecovery,改名冲突草稿恢复
 G3385,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,INJECT,checks/G3381-3385-suite.json.log,TestNV31G10CompactKeyboardWalkthrough,紧凑键盘走查
+G3386,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,LOCAL,checks/G3386-real-app-isolated-dir.log,,真机隔离数据目录 api.json+history.jsonl PID/HWND归属 退出码0
+G3387,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,LOCAL,checks/G3387-real-app-five-modules.log,,真机五模块走查 sql/api/ssh/sftp/audit/assets 逐一拉起退出码0
+G3388,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,LOOPBACK,checks/G3386-3390-suite.json.log,TestNV31G9AssetCredentialReopen,资产凭据重开恢复
+G3389,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,LOCAL,checks/G3389-real-app-native-download.log,,真机原生对话框下载 day18-g1.log SHA一致 零临时 审计冷重开1行
+G3390,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,INJECT,checks/G3386-3390-suite.json.log,TestNV31G6KeyboardChainRemaining,键盘链剩余路由
