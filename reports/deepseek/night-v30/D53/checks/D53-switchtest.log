@@ -1,0 +1,4 @@
+=== RUN   TestN30UIAOffDefaultsGDI
+--- PASS: TestN30UIAOffDefaultsGDI (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
