@@ -4,3 +4,8 @@ G3402,PASS,27ecd514701ce0bc431b56c18143415f6efd20f2,INJECT,checks/G3401-3405-sui
 G3403,PASS,27ecd514701ce0bc431b56c18143415f6efd20f2,LOCAL,checks/G3403-real-api-caret-click.log,,真机光标落点：URL中部点击后v32与-本地插入所见即所得 截图4张
 G3404,PASS,27ecd514701ce0bc431b56c18143415f6efd20f2,LOCAL,checks/G3404-real-api-keyedit.log,,真机Home/End/方向/Delete编辑混合字符 键码序列+截图3张
 G3405,PASS,27ecd514701ce0bc431b56c18143415f6efd20f2,INJECT,checks/G3401-3405-suite.json.log,TestV802G569DraftCaretRestore,离开返回编辑位保留
+G3406,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,INJECT,checks/G3406-3410-suite.json.log,TestG85ParamParsingEdgeCases,重复/裸键/空值/转义参数往返
+G3407,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,LOOPBACK,checks/G3406-3410-suite.json.log,TestV1202G1473HeadersAndBodyBytes,同名头与正文按条目身份定位 实收字节
+G3408,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,INJECT,checks/G3406-3410-suite.json.log,TestV702G424BareKeysConsistency,裸键一致性（中文正文切标签由G3402覆盖）
+G3409,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,LOOPBACK,checks/G3406-3410-suite.json.log,TestNV32G2TwoRequestDiskDigest,发送快照冻结后字段独立编辑
+G3410,PASS,7a50e4017a7db4732cf1bd7625021f352d8edc00,LOOPBACK,checks/G3406-3410-suite.json.log,TestV1202G1471EchoServerReceived,回环实收顺序编码与冻结快照对照
