@@ -9,3 +9,8 @@ C3107,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.
 C3108,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3108,PG15/PG16 零列表对象均返回空列页，系统目录可见列数=0。
 C3109,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3109,归一化样本完全一致：1 库、4 schema、12 关系、11 列。
 C3110,PASS,d074af403f97da1bcc3fef71f1270cb341ac9c5c,LOOPBACK,checks/C3106-C3110.jsonl,TestV31C31Catalog/C3110,种子 SHA256=3e09fd6bc5421d59bd985e5396ed0b1f6d36281b554e2098c657d99d78df5f88；两库临时根目录均已删除。
+C3111,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3111,PG15/PG16 对象数=页长=5 时 Total=5，has_next=false。
+C3112,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3112,12 个对象按 11+1 分页，合并序列与整页完全一致。
+C3113,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3113,末页恰好 6 项且 Total=12，无虚假下一页。
+C3114,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3114,offset=10000 返回空项，Total=12，生效 Limit/Offset 正确回填。
+C3115,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3115,零页长按默认 200 执行并回填 Page.Limit=200；单元回归 TestPageDefaults 通过。
