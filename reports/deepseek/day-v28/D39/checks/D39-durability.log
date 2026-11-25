@@ -1,0 +1,5 @@
+=== RUN   TestD28Durability
+    ui_v28_shell_durability_windows_test.go:48: durability 6 rounds: base=0 peak=0 after=0
+--- PASS: TestD28Durability (0.12s)
+PASS
+ok  	opstool/cmd/opstool	0.150s
