@@ -19,3 +19,8 @@ D3467,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVPathSwapUsesFroz
 D3468,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVPathModuleSwitch,选择路径期间切模块 不回焦旧模块
 D3469,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVPathCloseNoOrphan,选择路径期间关窗 目录无孤儿临时文件
 D3470,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVSortFilterReadback,排序后导出 独立CSV读回列顺序与升序首尾行
+D3471,PARTIAL,4f920a38,LOCAL,checks/D3471-native-cancel.md,,原生另存为取消与回焦未取证 注入选择器路径已验
+D3472,PARTIAL,4f920a38,LOCAL,checks/D3472-native-reject-overwrite.md,,实体拒绝覆盖后原文件字节保留未取证
+D3473,PARTIAL,4f920a38,LOCAL,checks/D3473-native-accept-overwrite.md,,实体接受覆盖后行序与摘要对比未取证
+D3474,PARTIAL,4f920a38,LOCAL,checks/D3474-native-enter-reopen.md,,实体Enter重开对话框与归属未取证
+D3475,PARTIAL,4f920a38,LOCAL,checks/D3475-native-attribution.md,,对话框PID/owner/标题/退出时刻与失配零输入未取证
