@@ -223,10 +223,21 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		return
 	}
 	target := d.focusAfterPaint
-	if target.kind == "" && d.app.module == moduleSQL && d.find.open && d.keyboardFocus {
-		// Resizing can reorder focus regions ahead of the open find bar.
-		if previous, ok := d.hits.focusRect(d.focusIndex); ok && previous.action.kind == "sql-find-input" {
-			target = previous.action
+	// D33-01：记录上一帧焦点项，并检测活动会话切换（按稳定会话身份）。
+	prevFocus, hadPrev := d.hits.focusRect(d.focusIndex)
+	switched := v33SessionSwitched(d)
+	if target.kind == "" {
+		switch {
+		case d.app.module == moduleSQL && d.find.open && d.keyboardFocus && hadPrev &&
+			prevFocus.action.kind == "sql-find-input":
+			// Resizing can reorder focus regions ahead of the open find bar.
+			target = prevFocus.action
+		case switched && d.keyboardFocus:
+			// 切标签后回访该会话上次的焦点位置。
+			target = v33RecalledFocus(d)
+		case hadPrev && d.keyboardFocus:
+			// 同会话重排：按原动作重新定位，避免落到首个命中项。
+			target = prevFocus.action
 		}
 	}
 	d.hits.reset()
@@ -253,23 +264,15 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 	}
 	d.paintToast(dc, l)
 	if target.kind != "" {
-		fallback := -1
-		for i := 0; i < d.hits.focusCount(); i++ {
-			r, _ := d.hits.focusRect(i)
-			if r.action == target || target.kind == "object" &&
-				r.action.kind == "catalog-item" && r.action.catalog.isRelation() &&
-				r.action.a == target.a && r.action.b == target.b {
-				fallback = i
-				break
-			}
-			if target.kind == "object" && r.action.kind == "sql-obj-search" {
-				fallback = i
-			}
-		}
-		if fallback >= 0 {
-			d.focusIndex = fallback
+		if resolved := d.v33ResolveFocus(target); resolved.kind != "" && d.keyboardFocus {
+			v33RememberFocus(d, resolved)
 		}
 		d.focusAfterPaint = action{}
+	} else if d.keyboardFocus {
+		// 无显式目标时，记录当前实际焦点供会话切换回访。
+		if r, ok := d.hits.focusRect(d.focusIndex); ok {
+			v33RememberFocus(d, r.action)
+		}
 	}
 	d.clampFocusIndex()
 	if d.keyboardFocus {
