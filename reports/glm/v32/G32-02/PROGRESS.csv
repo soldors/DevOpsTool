@@ -34,3 +34,8 @@ G3432,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,LOOPBACK,checks/G3431-3435-s
 G3433,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,INJECT,checks/G3431-3435-suite.json.log,TestV1102G1239CancelTimeoutRetry,返回重试成功历史只追加新ID
 G3434,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,INJECT,checks/G3431-3435-suite.json.log,TestV1202G1482DarkErrorOkUnavailable,空响应与空错误提示可分辨
 G3435,PASS,3957e90813e6c69d383de079ed4264cc2cb0b024,LOCAL,checks/G3435-real-api-enter-send.log,,真机Enter发送修后回环实收1+审计1行 修前零出站 键盘探针六模块零空白
+G3436,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,INJECT,checks/G3436-3440-suite.json.log,TestV1202G1469CompactReachable,760宽度发送保存仍可点击
+G3437,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,INJECT,checks/G3436-3440-suite.json.log,TestV802G575NarrowHits,窄宽度命中与滚动位置
+G3438,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,SIM_DPI,checks/G3436-3440-suite.json.log,TestG107DPIScalingMatrix,深浅主题与144DPI缩放矩阵
+G3439,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,INJECT,checks/G3436-3440-suite.json.log,TestNV32G6KeyboardChainRemaining,焦点链无重复与遮挡绕过
+G3440,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,LOCAL,checks/G3440-real-api-ime-composition.log,,真机中文组合进URL与正文 提交/取消归属 截图4张
