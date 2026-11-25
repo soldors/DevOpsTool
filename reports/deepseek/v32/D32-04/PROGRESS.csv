@@ -19,3 +19,8 @@ D3517,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIACloseAKeepBEvent
 D3518,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIAExternalHoldDuringClose,外部持有关闭后内部缓存清零且外部引用保留
 D3519,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIARestartNewIdentity,重启后新provider与新窗口标识 不复用旧实例
 D3520,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIACloseDuringInvokeBounded,关闭与Invoke并发五轮 GDI回基线增量<=8
+D3521,PASS,0b85a57a,LOCAL,checks/D3521-bounds.md,,窗口GetWindowRect[287,176,1420,843]与UIA ROOT bounds逐值一致
+D3522,PARTIAL,0b85a57a,LOCAL,checks/D3522-frompoint-move.md,,移动后ROOT bounds随窗口更新 但FromPoint被控制台窗口(pid39180)占用
+D3523,PARTIAL,0b85a57a,LOCAL,checks/D3523-minimized.md,,最小化后FromPoint返回前台控制台 桌面非独占无法判定归属
+D3524,PASS,0b85a57a,LOCAL,checks/D3524-restore.md,,恢复后窗口[487,296,1620,963]与ROOT bounds一致 RuntimeID不变
+D3525,PARTIAL,0b85a57a,LOCAL,checks/D3525-occlusion.md,,遮挡顺序被其他进程占用 未取得负向命中 已给独占桌面复跑步骤
