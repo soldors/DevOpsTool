@@ -34,3 +34,8 @@ D3282,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31ThreeRealTabs,3真�
 D3283,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31Wide10kSortScroll,10k降序ord首=9999 顺序稳定
 D3284,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31DetailKeepSelected,详情开关保持同一选中行
 D3285,PASS,8c93c890,INJECT,checks/D3281-3285-json.log,TestV31ThemeKeepsHWND,切主题pane HWND不变
+D3286,PASS,696f328c,INJECT,checks/D3286-3290-json.log,TestV31CyclePeak,循环换标签/缩放/重排后GDI有界无泄漏
+D3287,PASS,696f328c,INJECT,checks/D3286-3290-json.log,TestV31CloseMiddleRemain,关中间剩余两HWND有效
+D3288,PASS,696f328c,INJECT,checks/D3286-3290-json.log,TestV31CloseAllReread,关整窗后重复读计数稳定
+D3289,PASS,696f328c,LOCAL,checks/D3289-paintprobe.log,,空白悬停200次delta=0 GDI104->103 RESULT=PASS
+D3290,PASS,696f328c,INJECT,checks/D3286-3290-json.log,TestV31CountZeroGrading,计数API负值判失败 0为无DC分级
