@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T01:33:37.9042054+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:33:37.9289292+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ThreeTabsSync"}
+{"Time":"2026-11-26T01:33:37.9289292+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ThreeTabsSync","Output":"=== RUN   TestV33ThreeTabsSync\n"}
+{"Time":"2026-11-26T01:33:37.9535398+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ThreeTabsSync","Output":"--- PASS: TestV33ThreeTabsSync (0.02s)\n"}
+{"Time":"2026-11-26T01:33:37.9535398+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ThreeTabsSync","Elapsed":0.02}
+{"Time":"2026-11-26T01:33:37.9535398+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33CloseMiddleLifecycle"}
+{"Time":"2026-11-26T01:33:37.9535398+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33CloseMiddleLifecycle","Output":"=== RUN   TestV33CloseMiddleLifecycle\n"}
+{"Time":"2026-11-26T01:33:37.9683411+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33CloseMiddleLifecycle","Output":"--- PASS: TestV33CloseMiddleLifecycle (0.01s)\n"}
+{"Time":"2026-11-26T01:33:37.9683411+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33CloseMiddleLifecycle","Elapsed":0.01}
+{"Time":"2026-11-26T01:33:37.9683411+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ThemeLifecycle"}
+{"Time":"2026-11-26T01:33:37.9683411+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ThemeLifecycle","Output":"=== RUN   TestV33ThemeLifecycle\n"}
+{"Time":"2026-11-26T01:33:37.9819736+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ThemeLifecycle","Output":"--- PASS: TestV33ThemeLifecycle (0.01s)\n"}
+{"Time":"2026-11-26T01:33:37.9819736+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ThemeLifecycle","Elapsed":0.01}
+{"Time":"2026-11-26T01:33:37.9819736+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ShrinkLifecycle"}
+{"Time":"2026-11-26T01:33:37.9819736+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ShrinkLifecycle","Output":"=== RUN   TestV33ShrinkLifecycle\n"}
+{"Time":"2026-11-26T01:33:38.0004615+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ShrinkLifecycle","Output":"--- PASS: TestV33ShrinkLifecycle (0.02s)\n"}
+{"Time":"2026-11-26T01:33:38.0015704+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ShrinkLifecycle","Elapsed":0.02}
+{"Time":"2026-11-26T01:33:38.0015704+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33RebuildColdRestore"}
+{"Time":"2026-11-26T01:33:38.0015704+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33RebuildColdRestore","Output":"=== RUN   TestV33RebuildColdRestore\n"}
+{"Time":"2026-11-26T01:33:38.0202169+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33RebuildColdRestore","Output":"--- PASS: TestV33RebuildColdRestore (0.02s)\n"}
+{"Time":"2026-11-26T01:33:38.0202169+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33RebuildColdRestore","Elapsed":0.02}
+{"Time":"2026-11-26T01:33:38.0279199+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:33:38.0340597+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.130s\n"}
+{"Time":"2026-11-26T01:33:38.0340597+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.13}
