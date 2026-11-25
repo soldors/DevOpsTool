@@ -35,6 +35,7 @@ type v33PG struct {
 	logPath string
 	port    int
 	conn    *pgx.Conn
+	stopped bool
 }
 
 func newV33PG(t *testing.T, major int) *v33PG {
@@ -63,7 +64,7 @@ func newV33PG(t *testing.T, major int) *v33PG {
 	pg := &v33PG{
 		major: major, binDir: binDir, rootDir: root,
 		dataDir: filepath.Join(root, "pgdata"), logPath: filepath.Join(root, "server.log"),
-		port: v33FreePort(t),
+		port: v33FreePort(t), stopped: true,
 	}
 	t.Cleanup(func() { pg.close(t) })
 	pwFile := filepath.Join(root, "pwfile")
@@ -88,9 +89,8 @@ func newV33PG(t *testing.T, major int) *v33PG {
 	if closeErr != nil {
 		t.Fatal(closeErr)
 	}
-	if out, err := v33PGCommand(ctx, filepath.Join(binDir, "pg_ctl.exe"), "start", "-D", pg.dataDir,
-		"-w", "-t", "20", "-l", pg.logPath); err != nil {
-		t.Fatalf("PG%d start: %v\n%s", major, err, out)
+	if err := pg.start(); err != nil {
+		t.Fatalf("PG%d start: %v", major, err)
 	}
 	admin, err := pgx.Connect(ctx, pg.dsn("postgres", "postgres", v33AdminPW))
 	if err != nil {
@@ -161,6 +161,42 @@ func v33PGCommand(ctx context.Context, name string, args ...string) ([]byte, err
 	return nil, err
 }
 
+func (pg *v33PG) start() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := v33PGCommand(ctx, filepath.Join(pg.binDir, "pg_ctl.exe"), "start", "-D", pg.dataDir,
+		"-w", "-t", "20", "-l", pg.logPath)
+	if err == nil {
+		pg.stopped = false
+	}
+	return err
+}
+
+func (pg *v33PG) stop() error {
+	if pg.stopped {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err := v33PGCommand(ctx, filepath.Join(pg.binDir, "pg_ctl.exe"), "stop", "-D", pg.dataDir,
+		"-w", "-t", "15", "-m", "fast")
+	if err == nil {
+		pg.stopped = true
+	}
+	return err
+}
+
+func (pg *v33PG) reconnect(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, pg.dsn(v33Database, "postgres", v33AdminPW))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg.conn = conn
+}
+
 func (pg *v33PG) dsn(database, user, password string) string {
 	return fmt.Sprintf("postgres://%s:%s@127.0.0.1:%d/%s?sslmode=disable", user, password, pg.port, database)
 }
@@ -187,13 +223,9 @@ func (pg *v33PG) close(t *testing.T) {
 			t.Errorf("PG%d close fixture connection: %v", pg.major, err)
 		}
 	}
-	if _, err := os.Stat(pg.dataDir); err == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		out, stopErr := v33PGCommand(ctx, filepath.Join(pg.binDir, "pg_ctl.exe"), "stop", "-D", pg.dataDir,
-			"-w", "-t", "15", "-m", "fast")
-		cancel()
-		if stopErr != nil {
-			t.Errorf("PG%d stop: %v\n%s", pg.major, stopErr, out)
+	if !pg.stopped {
+		if err := pg.stop(); err != nil {
+			t.Errorf("PG%d stop: %v", pg.major, err)
 			return
 		}
 	}
@@ -236,6 +268,74 @@ func v33ReadColumns(t *testing.T, pg *v33PG, schema, relation string) ([]core.Co
 		t.Fatal(err)
 	}
 	return rows, page
+}
+
+func TestV33C3376HealthRecoveryLive(t *testing.T) {
+	pg := newV33PG(t, 16)
+	t.Run("C3376", func(t *testing.T) {
+		target, secrets := pg.target()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+		defer cancel()
+		if _, err := New().Ping(ctx, target, secrets); !core.IsKind(err, core.ErrTimeout) {
+			t.Fatalf("dial deadline classification = %v", err)
+		}
+		healthyCtx, healthyCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer healthyCancel()
+		if _, err := New().Ping(healthyCtx, target, secrets); err != nil {
+			t.Fatalf("local retry after dial deadline: %v", err)
+		}
+	})
+	t.Run("C3378", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		roleConn, err := pgx.Connect(ctx, pg.dsn(v33Database, v33ROUser, v33ROPW))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pid int
+		if err := roleConn.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pg.conn.Exec(ctx, `SELECT pg_terminate_backend($1)`, pid); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(3 * time.Second)
+		var terminatedErr error
+		for time.Now().Before(deadline) {
+			var one int
+			terminatedErr = roleConn.QueryRow(ctx, `SELECT 1`).Scan(&one)
+			if terminatedErr != nil {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if terminatedErr == nil {
+			t.Fatalf("terminated backend %d still accepted queries", pid)
+		}
+		_ = roleConn.Close(context.Background())
+		target, secrets := pg.target()
+		if _, err := New().Ping(ctx, target, secrets); err != nil {
+			t.Fatalf("fresh connection after termination: %v", err)
+		}
+	})
+	t.Run("C3379", func(t *testing.T) {
+		before, _ := v33ReadRelations(t, pg, "mixed")
+		if err := pg.conn.Close(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		pg.conn = nil
+		if err := pg.stop(); err != nil {
+			t.Fatal(err)
+		}
+		if err := pg.start(); err != nil {
+			t.Fatal(err)
+		}
+		pg.reconnect(t)
+		after, page := v33ReadRelations(t, pg, "mixed")
+		if !reflect.DeepEqual(v33RelationNames(before), v33RelationNames(after)) || page.Total != 2 {
+			t.Fatalf("catalog changed across service restart: before=%v after=%v page=%+v", v33RelationNames(before), v33RelationNames(after), page)
+		}
+	})
 }
 
 func TestV33C3366Permissions(t *testing.T) {

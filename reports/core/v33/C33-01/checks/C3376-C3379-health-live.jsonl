@@ -1,0 +1,52 @@
+{"Time":"2026-11-26T02:00:15.17821+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T02:00:15.1931899+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive"}
+{"Time":"2026-11-26T02:00:15.1931899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"=== RUN   TestV33C3376HealthRecoveryLive\n"}
+{"Time":"2026-11-26T02:00:15.2366222+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T02:00:15.2366222+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T02:00:15.2366222+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"\r\n"}
+{"Time":"2026-11-26T02:00:15.2371235+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T02:00:15.2371235+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T02:00:15.2371235+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"\r\n"}
+{"Time":"2026-11-26T02:00:15.2371235+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T02:00:15.2371235+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"\r\n"}
+{"Time":"2026-11-26T02:00:15.2378346+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v33-pg16-3933351419/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T02:00:15.2405195+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T02:00:15.241435+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T02:00:15.2696312+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T02:00:15.3005764+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T02:00:15.301419+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T02:00:15.3055788+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T02:00:15.5449916+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T02:00:16.3596405+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T02:00:17.2394791+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T02:00:17.2394791+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"\r\n"}
+{"Time":"2026-11-26T02:00:17.2394791+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T02:00:17.2394791+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"\r\n"}
+{"Time":"2026-11-26T02:00:17.2394791+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"    ^\"D^:^\\Codes^\\DevOpsTool^\\^.cache^\\night^-v30^\\c44^-integration^\\pg16^-binaries^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v33^-pg16^-3933351419^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T02:00:17.2394791+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"\r\n"}
+{"Time":"2026-11-26T02:00:17.391274+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T02:00:17.3917033+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"server started\r\n"}
+{"Time":"2026-11-26T02:00:17.5674712+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"    v33_catalog_live_test.go:274: PG16 server_version_num=160003 bind=127.0.0.1 port=10369\n"}
+{"Time":"2026-11-26T02:00:17.5684703+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3376"}
+{"Time":"2026-11-26T02:00:17.5684703+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3376","Output":"=== RUN   TestV33C3376HealthRecoveryLive/C3376\n"}
+{"Time":"2026-11-26T02:00:17.5877834+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3376","Output":"--- PASS: TestV33C3376HealthRecoveryLive/C3376 (0.02s)\n"}
+{"Time":"2026-11-26T02:00:17.5877834+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3376","Elapsed":0.02}
+{"Time":"2026-11-26T02:00:17.5877834+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3378"}
+{"Time":"2026-11-26T02:00:17.5877834+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3378","Output":"=== RUN   TestV33C3376HealthRecoveryLive/C3378\n"}
+{"Time":"2026-11-26T02:00:17.624528+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3378","Output":"--- PASS: TestV33C3376HealthRecoveryLive/C3378 (0.04s)\n"}
+{"Time":"2026-11-26T02:00:17.624528+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3378","Elapsed":0.04}
+{"Time":"2026-11-26T02:00:17.624528+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379"}
+{"Time":"2026-11-26T02:00:17.624528+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379","Output":"=== RUN   TestV33C3376HealthRecoveryLive/C3379\n"}
+{"Time":"2026-11-26T02:00:17.9812902+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T02:00:17.9812902+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T02:00:18.1226406+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T02:00:18.1226406+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379","Output":"server started\r\n"}
+{"Time":"2026-11-26T02:00:18.171228+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379","Output":"--- PASS: TestV33C3376HealthRecoveryLive/C3379 (0.55s)\n"}
+{"Time":"2026-11-26T02:00:18.1722779+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive/C3379","Elapsed":0.55}
+{"Time":"2026-11-26T02:00:18.2940848+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T02:00:18.2946691+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T02:00:18.4312487+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Output":"--- PASS: TestV33C3376HealthRecoveryLive (3.24s)\n"}
+{"Time":"2026-11-26T02:00:18.4312487+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3376HealthRecoveryLive","Elapsed":3.24}
+{"Time":"2026-11-26T02:00:18.4312487+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T02:00:18.4325063+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t3.254s\n"}
+{"Time":"2026-11-26T02:00:18.4325063+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":3.254}
