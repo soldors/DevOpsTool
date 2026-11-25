@@ -29,11 +29,11 @@ D3577,PARTIAL,115274ec,LOCAL,checks/D3577-local-overwrite.md,,实体拒绝/接�
 D3578,PARTIAL,115274ec,LOCAL,checks/D3578-local-ime.md,,真实IME在查找与编辑器会话隔离缺 组合状态机已验
 D3579,PARTIAL,115274ec,LOCAL,checks/D3579-local-clipboard.md,,系统剪贴板读回与焦点恢复缺 注入原值/失败重试已验
 D3580,PARTIAL,115274ec,LOCAL,checks/D3580-local-narrator.md,,Narrator实际播报缺 程序化树与属性计划已备
-D3581,PARTIAL,39bbc13f,INJECT,checks/D3581-e2e-browse-run.md,,浏览器与执行目标分离且runID达终态 真实回环结果需PG环境
-D3582,PASS,39bbc13f,INJECT,checks/D3581-3584-json.log,TestV32E2EFilterCopyCSVHistory,筛选→原值复制→CSV读回→历史一条线
-D3583,PASS,39bbc13f,INJECT,checks/D3581-3584-json.log,TestV32E2ECancelFailDraftRetry,失败后草稿保留且立即重试产生新run并达终态
-D3584,PASS,39bbc13f,INJECT,checks/D3581-3584-json.log,TestV32E2EColdReopenContract,冷重开按契约恢复模块与目标 草稿契约不持久
-D3585,PASS,39bbc13f,SOURCE,checks/D3585-timeline.md,,从HWND与日志生成进程→窗口→操作→终态时间线
+D3581,PARTIAL,8b4efb15,INJECT,checks/D3581-e2e-browse-run.md,,浏览器与执行目标分离且runID达终态 真实回环结果需PG环境
+D3582,PASS,8b4efb15,INJECT,checks/D3581-3584-json.log,TestV32E2EFilterCopyCSVHistory,筛选→原值复制→CSV读回→历史一条线
+D3583,PASS,8b4efb15,INJECT,checks/D3581-3584-json.log,TestV32E2ECancelFailDraftRetry,失败后草稿保留且立即重试产生新run并达终态
+D3584,PASS,8b4efb15,INJECT,checks/D3581-3584-json.log,TestV32E2EColdReopenContract,冷重开按契约恢复模块与目标 草稿契约不持久
+D3585,PASS,8b4efb15,SOURCE,checks/D3585-timeline.md,,从HWND与日志生成进程→窗口→操作→终态时间线
 D3586,PASS,70961f75,LOCAL,checks/D3586-gdi-probe.md,,双架构候选paintprobe delta=0 GDI104到103 RESULT=PASS
 D3587,PASS,70961f75,LOCAL,checks/D3587-keyboard-probe.md,,双架构键盘探针六模块焦点链SQL31/API28/SSH16 空标签0 全OK
 D3588,PASS,70961f75,LOCAL,checks/D3588-invoke-compare.md,,x64/x86外部Invoke均订阅S_OK prop2 struct4 focus4 非零1 退出0
