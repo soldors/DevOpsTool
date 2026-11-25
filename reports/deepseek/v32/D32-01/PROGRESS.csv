@@ -19,3 +19,8 @@ D3367,PASS,c87849f5,INJECT,checks/D3366-3368-json.log,TestV32ControlRectsDisjoin
 D3368,PASS,c87849f5,INJECT,checks/D3366-3368-json.log,TestV32MaximizeEdgeAndRestore,非最大化边缘缩放方位 最大化角落属标题栏 恢复矩形在工作区
 D3369,PARTIAL,c87849f5,LOCAL,checks/D3369-doubleclick.md,,实体双击标题栏未取证(需独占前台)；命中/恢复矩形已INJECT验证
 D3370,PARTIAL,c87849f5,LOCAL,checks/D3370-drag-restore.md,,实体拖动落点与还原未取证(需独占前台)；夹紧/恢复模型已验证
+D3371,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32ActualFontFamilies,UI=Microsoft YaHei UI 品牌=Segoe UI 等宽=Consolas 均为已装族
+D3372,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32FontFallbackMatrix,缺失首选回退次选 空栈取默认 全缺失取末位且不panic
+D3373,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32TextMeasurement,内存GDI测拉丁/中文/补充平面/混排宽度 CJK宽于拉丁
+D3374,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32CompactBadgeEllipsis,紧凑徽标可用宽>0且长名超出触发省略边界
+D3375,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32ScaledLayoutAndText,96/120/144/192 侧栏宽匹配当前档位且文字宽度单调
