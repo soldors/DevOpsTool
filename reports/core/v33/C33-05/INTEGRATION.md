@@ -33,3 +33,4 @@
 - 共享窗口过程、输入分发、全局状态、依赖与其他线路代码不在本线变更内。
 - C3535 Win7 TARGET 仍缺授权目标机；前台对话框、网格与剪贴板未由 Core 操作。
 - 候选源码、PE、SHA256 和实际冒烟见 `checks/C3592-candidate-source.md`；不得代用户分发。
+- 整线 `-RequireComplete` 已通过，C33-05 为 READY 50/50；end 标签在最终文档提交后同步到 HEAD。

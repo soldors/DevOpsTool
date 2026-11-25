@@ -25,7 +25,7 @@
 pwsh -NoProfile -File tasks/long-run-v33/status.ps1 -Agent Core -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v33" -RequireComplete
 ```
 
-封存标签：`v33-C33-05-end`。最终标签 SHA 与实际机检输出在封存提交和整线 FINAL 中补记。
+封存标签：`v33-C33-05-end`。首次机检已通过，标签 SHA 为 `bf0800ecf2d78cf2aacaceeda3360af3afa347a2`；最终文档提交后标签同步到新 HEAD 并再次执行同一机检。
 
 ## 保留缺口
 
