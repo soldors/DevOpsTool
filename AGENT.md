@@ -6,6 +6,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 
 | 文件 | 用途 |
 | --- | --- |
+| [v34 三线后续开发](tasks/long-run-v34/README.md) | v33 联审后启用，每线新增 5 包 × 50 轮 |
 | [v33 下一批三线长任务](tasks/long-run-v33/README.md) | 原队列联审后启用，每线新增 5 包 × 50 轮 |
 | [v32 DeepSeek 长任务](tasks/long-run-v32/README-deepseek.md) | DeepSeek 5 包 × 50 轮，覆盖窗口、SQL、实验 UIA 和目标机补验 |
 | [v32 GLM 长任务](tasks/long-run-v32/README.md) | GLM 5 包 × 50 轮，含 v31 证据复核、业务回归、关停与候选验收 |

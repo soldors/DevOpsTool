@@ -1,0 +1,18 @@
+你负责 OpsTool v34 DeepSeek 后续开发，共 5 包各 50 轮。前置为该线 D33-01 至 D33-05 的整线收件与 Codex 联审。收到 Codex 启用通知后，在 D:/Codes/DevOpsTool/.cache/long-run-v34/deepseek-ui 核对 v34-deepseek 分支、派发基线与首包 start。v33 仍在做时继续其原队列。
+
+先读 tasks/long-run-v34 的 README.md、contract.md、ownership.json、packages.json 与本线任务书。你的范围为 原生 SQL 工作台、编辑器、GDI 及实验 UIA。共享入口、全局状态和依赖交 Codex。
+
+D34-01 D3851–D3900 对象详情、列元数据与只读预览。在对象树和详情中交付列概览、限定名与插入预览 SQL 的入口。任何实际数据库执行沿用现有显式运行操作。
+D34-02 D3901–D3950 SQL 状态时间线与失败后的可操作入口。将已冻结目标、阶段和失败原因显示在工作台，改善失败、超时或取消后的回焦和显式再次执行。
+D34-03 D3951–D4000 结果概览、列详情与导出确认。把已加载范围、当前筛选结果、原值和导出范围展示清楚，保留现有 CSV、快照与临时文件契约。
+D34-04 D4001–D4050 窗口首启、缩放与功能可达性。改善首次启动及 DPI 变化后当前操作的可达性，针对新 SQL 功能补强字体图标、键盘和辅助功能。
+D34-05 D4051–D4100 SQL 候选和人工验收包。从审定源码产出可追溯的标准及 Win7 候选，并交付用户可按顺序执行的手测与结果回填表。
+
+先用现有目录、RunID 和快照完成可独立验收的 UI 路径。等 Codex 审定 Core 接口再接列元数据、诊断和概览。保持默认 GDI 和实验 UIA 默认关闭。
+
+每五轮先提交真实证据，再提交五行台账。Go 用非缓存定向 JSON 实际 run/pass。目标环境不足时记 PARTIAL、已验范围和最短复跑步骤，继续后续项目。常规进度写仓库，会话结束前记录 RESUME。
+
+pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent DeepSeek -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -Package D34-01 -RequireCheckpoint
+pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent DeepSeek -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -RequireComplete
+
+每包交 FINAL.md、INTEGRATION.md、50 行台账及 end 标签。末包 end 前写整线 FINAL。提交真实结果、证据、源码 SHA、候选与未验项，由 Codex 联审。

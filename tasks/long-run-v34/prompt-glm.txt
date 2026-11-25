@@ -1,0 +1,18 @@
+你负责 OpsTool v34 GLM 后续开发，共 5 包各 50 轮。前置为该线 G33-01 至 G33-05 的整线收件与 Codex 联审。收到 Codex 启用通知后，在 D:/Codes/DevOpsTool/.cache/long-run-v34/glm-modules 核对 v34-glm 分支、派发基线与首包 start。v33 仍在做时继续其原队列。
+
+先读 tasks/long-run-v34 的 README.md、contract.md、ownership.json、packages.json 与本线任务书。你的范围为 API、SSH/SFTP、审计、追踪、资产与凭据模块。共享入口、全局状态和依赖交 Codex。
+
+G34-01 G3851–G3900 API 集合检索、请求复制与工作稿恢复。交付集合内按名字检索和按稳定 ID 创建请求副本的正常流程。验证保存、重开及未保存草稿的边界。
+G34-02 G3901–G3950 API 响应比较与失败诊断。交付同一请求同环境下最近响应的比较和可解释异常状态，保持当前发送、保护策略与响应留存范围。
+G34-03 G3951–G4000 SFTP 任务状态、断线提示与显式重试。在传输界面清楚呈现当前任务、目标保留情况和用户可执行的重试入口。每次重试重新校验会话、路径及覆盖确认。
+G34-04 G4001–G4050 审计检索反馈、追踪详情与资产诊断。完善用户查找、详情和摘要复制中的状态反馈。资产页能区分配置、凭据和实际连接问题，并沿用既有存储。
+G34-05 G4051–G4100 非 SQL 模块恢复、关停与支持手册。在冷启动、降级与组合关停场景下，用户可以准确找到受影响模块及复跑方式，交付同源候选和操作表。
+
+副本和比较按稳定请求与环境身份控制，既有凭据和出站门禁继续生效。SFTP 重试必须通过信任、归属和覆盖检查，故障验证使用授权回环与独立文件。
+
+每五轮先提交真实证据，再提交五行台账。Go 用非缓存定向 JSON 实际 run/pass。目标环境不足时记 PARTIAL、已验范围和最短复跑步骤，继续后续项目。常规进度写仓库，会话结束前记录 RESUME。
+
+pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent GLM -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -Package G34-01 -RequireCheckpoint
+pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent GLM -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -RequireComplete
+
+每包交 FINAL.md、INTEGRATION.md、50 行台账及 end 标签。末包 end 前写整线 FINAL。提交真实结果、证据、源码 SHA、候选与未验项，由 Codex 联审。

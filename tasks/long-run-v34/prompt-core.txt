@@ -1,0 +1,18 @@
+你负责 OpsTool v34 Core 后续开发，共 5 包各 50 轮。前置为该线 C33-01 至 C33-05 的整线收件与 Codex 联审。收到 Codex 启用通知后，在 D:/Codes/DevOpsTool/.cache/long-run-v34/core 核对 v34-core 分支、派发基线与首包 start。v33 仍在做时继续其原队列。
+
+先读 tasks/long-run-v34 的 README.md、contract.md、ownership.json、packages.json 与本线任务书。你的范围为 PostgreSQL 适配、列目录、SQL 诊断、结果和导出核心服务。共享入口、全局状态和依赖交 Codex。
+
+C34-01 C3601–C3650 PostgreSQL 列目录与只读预览契约。交付从已选对象读取列元数据、生成受限 SELECT 预览文本的服务契约。通过现有只读执行入口验证文本。
+C34-02 C3651–C3700 执行阶段诊断与显式重试。为 SQL UI 提供已脱敏阶段诊断，明确同次运行的连接、执行与返回结果；验证用户请求会创建独立的重试任务。
+C34-03 C3701–C3750 结果概览、预览与列统计。交付仅基于既有结果快照的行数、截断和列概览接口，以独立算例核对原值和展示口径。
+C34-04 C3751–C3800 CSV 导出准备、进度与可解释失败。交付导出前预览信息、当前快照和文件状态的明确契约，保持原子提交、取消保旧和已有 CSV 格式。
+C34-05 C3801–C3850 SQL 服务交接与故障演练。交付供 UI 正常入口复用的完整回环场景、错误映射、资源记录和跨版本验收数据。
+
+优先发布列目录／诊断／概览三份消费说明。SQL 预览文本与现行只读执行路径对照。使用已核对的 PG15/PG16 授权回环夹具。
+
+每五轮先提交真实证据，再提交五行台账。Go 用非缓存定向 JSON 实际 run/pass。目标环境不足时记 PARTIAL、已验范围和最短复跑步骤，继续后续项目。常规进度写仓库，会话结束前记录 RESUME。
+
+pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent Core -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -Package C34-01 -RequireCheckpoint
+pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent Core -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -RequireComplete
+
+每包交 FINAL.md、INTEGRATION.md、50 行台账及 end 标签。末包 end 前写整线 FINAL。提交真实结果、证据、源码 SHA、候选与未验项，由 Codex 联审。
