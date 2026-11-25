@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3451,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32Wide10kSourceIdentity,10k行合成表可见行的sourceIndex均可取回原始id身份
+D3452,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32WideHScrollColumnMatch,水平滚动后表头与行用同一列偏移 列中心落在列区间
+D3453,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32WideFilterSortSourceIDs,筛选订单99仅命中含99行 降序首行sourceIndex=9999
+D3454,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32WideCrossPageSelection,跨页下移保持选区内 末页再下移不越界
+D3455,PASS,e148b881,INJECT,checks/D3451-3455-json.log,TestV32SmallWindowTabsReachable,900x600紧凑下结果/消息/历史切换且顶栏与主操作可达
