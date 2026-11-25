@@ -34,3 +34,13 @@ G3582,PASS,62620e83e7ed68f9d4fb03db5645f03cae007a9b,BUILD,checks/G3582-build-x86
 G3583,PARTIAL,62620e83e7ed68f9d4fb03db5645f03cae007a9b,BUILD,checks/G3583-win7-toolchain-gap.log,,Win7补丁工具链缺项报告 复跑条件见记录
 G3584,PASS,62620e83e7ed68f9d4fb03db5645f03cae007a9b,BUILD,checks/G3584-artifact-sha256.log,,产物SHA256源码架构工具链路径清单
 G3585,PASS,62620e83e7ed68f9d4fb03db5645f03cae007a9b,LOCAL,checks/G3585-gdi-smoke-both.log,,当前机逐个GDI冒烟双产物退出码0
+G3586,PASS,7c748df065947d97fe4635907fabb807fa4ac955,INJECT,checks/G3586-3590-suite.json.log,TestNV32G10CandidateVerification,独立目录候选清单与空目录冷启动复跑
+G3587,PASS,7c748df065947d97fe4635907fabb807fa4ac955,LOOPBACK,checks/G3586-3590-suite.json.log,TestNV32G4InFlightCancelTabSwitchRetry,API取消重试SSH断流审计重开资产保存定向复跑(同日志多用例)
+G3588,PASS,7c748df065947d97fe4635907fabb807fa4ac955,INJECT,checks/G3586-3590-suite.json.log,TestNV32G59CloseAuditTempFiles,命中跳过零匹配失败区分(日志含BrokenSSHConfig skip口径)
+G3589,PASS,7c748df065947d97fe4635907fabb807fa4ac955,LOOPBACK,checks/G3586-3590-suite.json.log,TestNV32G1RealTerminalToAudit,x64/x86定向回归回环层(窗口层冒烟见G3585)
+G3590,PASS,7c748df065947d97fe4635907fabb807fa4ac955,SOURCE,checks/G3586-3590-suite.json.log,TestNV32G3SlowAPICancelOnClose,DevTools R10停机预算与退出策略采用点
+G3591,PASS,b6a795e0063090250dd74268ad778b510a6765f5,SOURCE,checks/G3591-v31-v32-mapping.log,,按本批实测更新完成与缺项映射
+G3592,PASS,b6a795e0063090250dd74268ad778b510a6765f5,SOURCE,checks/G3592-g58-audit.log,,G58候选脚本版本与产物哈希一致
+G3593,PASS,b6a795e0063090250dd74268ad778b510a6765f5,SOURCE,checks/G3593-g59-proof-split.log,,G59证明按屏障ID文件终态分开
+G3594,PASS,b6a795e0063090250dd74268ad778b510a6765f5,SOURCE,checks/G3594-g60-reconciliation.log,,G60对账实际run/pass逐轮核对
+G3595,PASS,b6a795e0063090250dd74268ad778b510a6765f5,SOURCE,checks/G3595-v31-gaps-retained.log,,v31缺项保留与补测入口

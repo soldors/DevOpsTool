@@ -1,0 +1,6 @@
+G3593 · G59 路由审计证明按维度分开记录
+=========================================================
+活动屏障：GateSFTPOutput 64KB 门禁（G32-01 G3354/G32-03 E4）——断连确定性落在途中。
+ID：TransferID 三终态各一条（TestNV32G1RealTerminalToAudit / G59 家族）。
+文件：history.jsonl 独立读回（TestNV32G7AuditCrashReopenConsistency / 半行续写）。
+终态：canceled/succeeded/failed 三态唯一 + 迟到旧 ID 零写入（TestNV32G4InFlight 等）。

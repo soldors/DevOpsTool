@@ -1,0 +1,7 @@
+G3595 · v31 缺项保留与补测入口
+=========================================================
+- TARGET 八轮：补测入口 = 各自 G357x-target-missing.log 复跑条件。
+- LOCAL 桌面占用两轮：入口 = G32-04 驱动（clipboard-assets-theme.ps1）+ 独占桌面。
+- Win7 补丁工具链：入口 = scripts/build.ps1 -Win7 -GoExe <补丁go>。
+- 键盘派发两处（Enter 重开/另存为）：入口 = Codex 联审（interaction_windows.go）。
+- 迁移中断专项：入口 = 资产迁移注入用例（缺位，G3529 观察）。
