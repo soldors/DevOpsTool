@@ -39,3 +39,8 @@ C3137,PASS,313197d741e1a559d03eab5851da70085674cd0a,LOOPBACK,checks/C3136-C3140.
 C3138,PASS,313197d741e1a559d03eab5851da70085674cd0a,LOOPBACK,checks/C3136-C3140.jsonl,TestV31C31Columns/C3138,切到缺失库后旧载荷丢弃、新代 not-found，恢复有效库重试 ready。
 C3139,PASS,313197d741e1a559d03eab5851da70085674cd0a,INJECT,checks/C3136-C3140.jsonl,TestV31C31Columns/C3139,两列扫描到一个目标的注入错误分类 ErrInternal，无 panic 且秘密脱敏。
 C3140,PASS,313197d741e1a559d03eab5851da70085674cd0a,LOOPBACK,checks/C3136-C3140.jsonl,TestV31C31Columns/C3140,旧/新页身份列表与对象等长，分页位移后共同对象键不变。
+C3141,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3141,真实 PG15 目录展开保存为 C3141-pg15.json：1 库、2 schema、12 关系、11 列。
+C3142,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3142,同输入 PG16 保存为 C3142-pg16.json，归一化差异为空。
+C3143,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3143,两库目录取消后立即重试成功，前后额外活动会话均为 0。
+C3144,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3144,撤销 beta 的 USAGE/SELECT 后最小角色只见 alpha，beta 关系页为空。
+C3145,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3145,11 个典型列类型在 PG15/PG16 一致，排序清单保存为 C3145-types.json。
