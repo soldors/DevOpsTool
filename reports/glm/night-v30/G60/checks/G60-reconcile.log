@@ -1,0 +1,8 @@
+=== G60 交付对账 ===
+go test ./... → 15 包 ok 0 失败
+go vet ./... → 0
+x64 build → ok
+x86 build → ok
+--- PASS: TestNV30G59CloseAuditTempFiles (0.05s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
