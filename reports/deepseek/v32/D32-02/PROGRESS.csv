@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3401,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLThreeDrafts,三标签HWND/会话ID/中文草稿各异且映射正确
+D3402,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLTabSwitchKeepsState,切标签后反向5/2与正向1/4保持 首可见行保持
+D3403,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLCloseMiddle,关中间仅中间HWND销毁 邻居HWND与中文文本保留
+D3404,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLRebuildRestoresTextAndSelection,重建后草稿文本与选区端点恢复
+D3405,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLShrinkClampsToRuneBoundary,缩短多字节草稿后选区夹紧且停在完整rune边界
