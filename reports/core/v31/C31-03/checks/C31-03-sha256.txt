@@ -1,0 +1,2 @@
+edb6db5b50d042f1280409796158274b8440d41b9009b2dad923dcef0bfb2a70 *D:/Codes/DevOpsTool/.cache/v31-core-build/C31-03/opstool-amd64.exe
+d28e07468326080cc614f17cb17646a3f665c82a1ff8104ee1a34564b1beaf7a *D:/Codes/DevOpsTool/.cache/v31-core-build/C31-03/opstool-x86.exe

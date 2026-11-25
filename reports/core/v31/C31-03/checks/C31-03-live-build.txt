@@ -1,0 +1,2 @@
+ok  	opstool/internal/core/result	0.027s [no tests to run]
+ok  	opstool/internal/adapters/postgres	0.027s [no tests to run]
