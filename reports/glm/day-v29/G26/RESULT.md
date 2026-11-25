@@ -2,7 +2,7 @@
 
 Status: PASS
 
-Evidence: DISK|checks/G26-run.log
+Evidence: LOCAL|checks/G26-run.log
 
 ## 结论
 
@@ -15,3 +15,5 @@ Evidence: DISK|checks/G26-run.log
 `go test ./cmd/opstool/ -run 'TestNV25G2TwoRequestDiskDigest' -v` → exit 0。
 
 （检查点前移。）
+
+（检查点同步。）
