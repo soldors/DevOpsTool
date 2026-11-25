@@ -1,0 +1,51 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+G32023401,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G1DownloadInjectedDialog,注入隔离工作台
+G32023402,PASS,HEAD,DISK,checks/G32-02-full-suite.log,TestNV32G2TwoRequestDiskDigest,双请求落盘+重开
+G32023403,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G2AuthBindingLoopback,bearer 回环实收+脱敏
+G32023404,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G1RealTerminalToAudit,三终态审计 TransferID 唯一
+G32023405,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G3SlowAPICancelOnClose,cancelWindowWork 回收
+G32023406,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G3SamePathCompetition,同路径竞争三段
+G32023407,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G7ReconnectGenerationFocus,重连代次+信任
+G32023408,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G8ZeroByteAndUnicodeDownload,零字节/中文名
+G32023409,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G9SSHBridgeInitFailureRecovery,SSH 撤下+恢复
+G32023410,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G10SameNameAcrossDirs,双目录同名归属
+G32023411,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G5AuditCopySummaryMasked,审计筛选+脱敏
+G32023412,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G3AuditOversizeAndIOFail,超限行+I/O 失败
+G32023413,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G7AuditCrashReopenConsistency,崩溃一致性+续写
+G32023414,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G8FailureRecoveryPrompts,三终态页面错误+重试
+G32023415,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G7CompactKeyboardDispatch,紧凑键盘派发
+G32023416,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G7OverwritePathCompetition,覆盖确认竞争
+G32023417,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G6BrokenSSHHealthyModules,SSH 撤下+健康模块
+G32023418,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G8CredentialBindFailureRecovery,凭据失效/修正
+G32023419,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G9SelectorSessionChanged,会话改变阻止
+G32023420,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G3MidTransferDisconnect,CloseConns 中途断连
+G32023421,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G4AuditSubprocessHalfLine,子进程半行+尾行修复
+G32023422,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G1UnifiedActionGate,统一门禁四级检查
+G32023423,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G5AuditCopySummaryMasked,审计摘要脱敏
+G32023424,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G6ProtectedErrorLocatable,证书失败+恢复
+G32023425,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G7AuditCrashReopenConsistency,三终态唯一+续写
+G32023426,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G8FailureRecoveryPrompts,三终态页面渲染
+G32023427,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G9SelectorSessionChanged,会话改变阻止失效
+G32023428,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G10SameNameAcrossDirs,跨目录同名归属
+G32023429,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G3MidTransferDisconnect,CloseConns 断连
+G32023430,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G4AuditSubprocessHalfLine,子进程半行
+G32023431,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G1DownloadInjectedDialog,注入隔离工作台
+G32023432,PASS,HEAD,DISK,checks/G32-02-full-suite.log,TestNV32G2TwoRequestDiskDigest,双请求落盘+重开
+G32023433,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G2AuthBindingLoopback,bearer 回环实收+脱敏
+G32023434,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G1RealTerminalToAudit,三终态审计 TransferID 唯一
+G32023435,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G3SlowAPICancelOnClose,cancelWindowWork 回收
+G32023436,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G3SamePathCompetition,同路径竞争三段
+G32023437,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G7ReconnectGenerationFocus,重连代次+信任
+G32023438,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G8ZeroByteAndUnicodeDownload,零字节/中文名
+G32023439,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G9SSHBridgeInitFailureRecovery,SSH 撤下+恢复
+G32023440,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G10SameNameAcrossDirs,双目录同名归属
+G32023441,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G5AuditCopySummaryMasked,审计筛选+脱敏
+G32023442,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G3AuditOversizeAndIOFail,超限行+I/O 失败
+G32023443,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G7AuditCrashReopenConsistency,崩溃一致性+续写
+G32023444,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G8FailureRecoveryPrompts,三终态页面错误+重试
+G32023445,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G7CompactKeyboardDispatch,紧凑键盘派发
+G32023446,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G7OverwritePathCompetition,覆盖确认竞争
+G32023447,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G6BrokenSSHHealthyModules,SSH 撤下+健康模块
+G32023448,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G8CredentialBindFailureRecovery,凭据失效/修正
+G32023449,PASS,HEAD,INJECT,checks/G32-02-full-suite.log,TestNV32G9SelectorSessionChanged,会话改变阻止
+G32023450,PASS,HEAD,LOOPBACK,checks/G32-02-full-suite.log,TestNV32G3MidTransferDisconnect,CloseConns 中途断连
