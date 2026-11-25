@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3501,PASS,e6dfb017f0fdad9af03a8ab6adcf5f54a614a166,SOURCE,checks/C3501-C3505-freeze-parameters.jsonl,TestV33C3501FrozenParameters/C3501,A new path exports the frozen row and column projection with the original transfer identity.
+C3502,PASS,e6dfb017f0fdad9af03a8ab6adcf5f54a614a166,SOURCE,checks/C3501-C3505-freeze-parameters.jsonl,TestV33C3501FrozenParameters/C3502,A filtered view exports its visible row order and explicit columns after caller slices change.
+C3503,PASS,e6dfb017f0fdad9af03a8ab6adcf5f54a614a166,SOURCE,checks/C3501-C3505-freeze-parameters.jsonl,TestV33C3501FrozenParameters/C3503,A reordered view exports stable sorted rows and the frozen column sequence.
+C3504,PASS,e6dfb017f0fdad9af03a8ab6adcf5f54a614a166,SOURCE,checks/C3501-C3505-freeze-parameters.jsonl,TestV33C3501FrozenParameters/C3504,An explicit empty row range remains empty and writes only the requested header.
+C3505,PASS,e6dfb017f0fdad9af03a8ab6adcf5f54a614a166,SOURCE,checks/C3501-C3505-freeze-parameters.jsonl,TestV33C3501FrozenParameters/C3505,A truncated preview exports only loaded snapshot rows and retains its truncation metadata.
