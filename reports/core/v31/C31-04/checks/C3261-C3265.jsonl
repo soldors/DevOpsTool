@@ -1,0 +1,33 @@
+{"Time":"2026-11-25T17:14:44.5217243+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-25T17:14:44.5395687+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS"}
+{"Time":"2026-11-25T17:14:44.5395687+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"=== RUN   TestV31C31WindowsFS\n"}
+{"Time":"2026-11-25T17:14:44.5395687+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3261"}
+{"Time":"2026-11-25T17:14:44.5395687+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3261","Output":"=== RUN   TestV31C31WindowsFS/C3261\n"}
+{"Time":"2026-11-25T17:14:44.5429712+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3261","Output":"    v31_windows_test.go:39: new_path=true immediate_read=complete rows=2 bytes=29 sha256=56a63373056ac61d63f7d46b5d0adb2a877c64bcf1cac5e4d27b00c0894528af\n"}
+{"Time":"2026-11-25T17:14:44.5440307+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3261","Output":"--- PASS: TestV31C31WindowsFS/C3261 (0.00s)\n"}
+{"Time":"2026-11-25T17:14:44.5440307+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3261","Elapsed":0}
+{"Time":"2026-11-25T17:14:44.5440307+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3262"}
+{"Time":"2026-11-25T17:14:44.5440307+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3262","Output":"=== RUN   TestV31C31WindowsFS/C3262\n"}
+{"Time":"2026-11-25T17:14:44.5477352+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3262","Output":"    v31_windows_test.go:61: share_delete=true old_handle=old_bytes current_path=new_csv old_sha=59613fbee52fea1694772d105fe65c3ee29ccdc1ca2a6beebbc221487b859c64 new_sha=36c13ce1d8cdcfa306a944adea34d99dd844f7262987933fe83a7a9d02c1ec6e\n"}
+{"Time":"2026-11-25T17:14:44.548779+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3262","Output":"--- PASS: TestV31C31WindowsFS/C3262 (0.00s)\n"}
+{"Time":"2026-11-25T17:14:44.548779+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3262","Elapsed":0}
+{"Time":"2026-11-25T17:14:44.548779+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3263"}
+{"Time":"2026-11-25T17:14:44.548779+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3263","Output":"=== RUN   TestV31C31WindowsFS/C3263\n"}
+{"Time":"2026-11-25T17:14:44.5526789+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3263","Output":"    v31_windows_test.go:77: new_readers=2 complete=true sha256=25580b02f3b1d849763f4ca4094908f18d26a4372bc1e3c096106fb833b5fb85 bytes=19\n"}
+{"Time":"2026-11-25T17:14:44.5532034+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3263","Output":"--- PASS: TestV31C31WindowsFS/C3263 (0.00s)\n"}
+{"Time":"2026-11-25T17:14:44.5532034+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3263","Elapsed":0}
+{"Time":"2026-11-25T17:14:44.5532034+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3264"}
+{"Time":"2026-11-25T17:14:44.5532034+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3264","Output":"=== RUN   TestV31C31WindowsFS/C3264\n"}
+{"Time":"2026-11-25T17:14:44.5573094+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3264","Output":"    v31_windows_test.go:100: exclusive_target=true export_error=storage old_file=unchanged temp_residue=0\n"}
+{"Time":"2026-11-25T17:14:44.5578144+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3264","Output":"--- PASS: TestV31C31WindowsFS/C3264 (0.00s)\n"}
+{"Time":"2026-11-25T17:14:44.5578144+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3264","Elapsed":0}
+{"Time":"2026-11-25T17:14:44.5578144+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3265"}
+{"Time":"2026-11-25T17:14:44.5578144+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3265","Output":"=== RUN   TestV31C31WindowsFS/C3265\n"}
+{"Time":"2026-11-25T17:14:44.5852693+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3265","Output":"    v31_windows_test.go:142: parent_acl_deny_write=true error_kind=storage old_file=unchanged temp_residue=0\n"}
+{"Time":"2026-11-25T17:14:44.5860405+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3265","Output":"--- PASS: TestV31C31WindowsFS/C3265 (0.03s)\n"}
+{"Time":"2026-11-25T17:14:44.5860405+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3265","Elapsed":0.03}
+{"Time":"2026-11-25T17:14:44.5860405+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"--- PASS: TestV31C31WindowsFS (0.05s)\n"}
+{"Time":"2026-11-25T17:14:44.5865592+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Elapsed":0.05}
+{"Time":"2026-11-25T17:14:44.5865592+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-25T17:14:44.5897515+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.067s\n"}
+{"Time":"2026-11-25T17:14:44.5897515+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.068}
