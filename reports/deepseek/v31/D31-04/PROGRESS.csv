@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3251,PARTIAL,ab3bf1a4,LOCAL,checks/D3251-external.md,,外部UIA客户端阳性对照需独立进程;provider事件已注入验
+D3252,PASS,ab3bf1a4,SOURCE,checks/D3252-arch.md,,记录目标架构amd64/386构建 外部客户端架构待登记
+D3253,PASS,ab3bf1a4,INJECT,checks/D3253-3255-json.log,TestV31DefaultOffKeepsUI,默认关闭实验树providerShouldActivate=false 界面正常
+D3254,PASS,ab3bf1a4,INJECT,checks/D3253-3255-json.log,TestV31ExperimentalWhitelist,实验启用发布白名单2项
+D3255,PASS,ab3bf1a4,INJECT,checks/D3253-3255-json.log,TestV31FullRuntimeIDPreEnum,9虚拟节点event provider可枚举count=9
