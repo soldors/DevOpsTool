@@ -1,0 +1,14 @@
+script=checks/rerun-c31-05.sh
+script_lines=42
+script_exit=0
+elapsed_seconds=90
+output_root=D:/Codes/DevOpsTool/.cache/v31-core-build/C31-05/script-check
+targeted_jsonl_bytes=11753 named_run=11 named_pass=11 fail=0 skip=0
+core_tests_jsonl_bytes=475920 named_run=611 named_pass=611 fail=0 skip=0 packages=14
+live_jsonl_bytes=58011 named_run=22 named_pass=22 fail=0 skip=0
+vet_bytes=0
+amd64_sha256=edb6db5b50d042f1280409796158274b8440d41b9009b2dad923dcef0bfb2a70
+x86_sha256=d28e07468326080cc614f17cb17646a3f665c82a1ff8104ee1a34564b1beaf7a
+race_amd64=BLOCKED zig cc Race link failed
+race_386=BLOCKED windows/386 Race unsupported
+rerun_order=targeted,core,live,vet,amd64 build,x86 build,SHA256,Race probes
