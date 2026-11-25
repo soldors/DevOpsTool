@@ -39,3 +39,8 @@ D3337,PASS,5582afe7,INJECT,checks/D3336-3338-json.log,TestV31CloseAndRestart,关
 D3338,PASS,5582afe7,INJECT,checks/D3336-3338-json.log,TestV31DurabilityPositiveCount,复用窗口5轮布局主题 GDI基线后增量<=8
 D3339,PASS,5582afe7,SOURCE,checks/D3339-win7x86-diff.md,,基线Win7x86与news候选(SHA F56FBF7C)差异说明
 D3340,PASS,5582afe7,SOURCE,checks/D3340-target-status.md,,独立目标按能力增量登记(实测/SIM/缺口分列)
+D3341,PASS,63ea656e,BUILD,checks/D3341-final-gates.log,,go test ./... + vet + x64/x86 build 全 exit0
+D3342,PASS,63ea656e,SOURCE,checks/D3342-chain.log,,五包 start/end 链连续(D31-05 end待建)
+D3343,PASS,63ea656e,SOURCE,checks/D3343-250-count.log,,五包行数合计(截至本组240,末组补至250)
+D3344,PASS,63ea656e,SOURCE,checks/D3344-changes.md,,两处产品改动+修前复现(font panic/find焦点)
+D3345,PASS,63ea656e,SOURCE,checks/D3345-prototype-diff.md,,原型差异与接受依据 无未接受偏离
