@@ -14,3 +14,8 @@ G3362,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,LOOPBACK,checks/G3361-3365-s
 G3363,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,INJECT,checks/G3361-3365-suite.json.log,TestNV31G6ProtectedErrorLocatable,旧G3117/3145错误引用零出站+证书失败恢复
 G3364,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,LOOPBACK,checks/G3361-3365-suite.json.log,TestNV31G3SlowAPICancelOnClose,旧G3118慢请求关窗取消服务端回执
 G3365,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,LOOPBACK,checks/G3361-3365-suite.json.log,TestNV31G7ReconnectGenerationFocus,旧G3122/3146信任确认与重连代次
+G3366,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,LOOPBACK,checks/G3366-3370-suite.json.log,TestNV31G2AuthBindingLoopback,旧G3116受保护引用回环实收
+G3367,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,LOOPBACK,checks/G3366-3370-suite.json.log,TestNV31G10SameNameAcrossDirs,旧G3125同名文件跨目录归属
+G3368,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,INJECT,checks/G3366-3370-suite.json.log,TestNV31G7CompactKeyboardDispatch,旧G3126/3127键盘路由sftp-download+无关焦点拒绝
+G3369,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,INJECT,checks/G3366-3370-suite.json.log,TestNV31G9SelectorSessionChanged,旧G3124/3128/3149选择器会话改变阻止失效传输
+G3370,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,INJECT,checks/G3366-3370-suite.json.log,TestNV31G9SSHBridgeInitFailureRecovery,旧G3129/3147坏信任库桥初始化失败恢复
