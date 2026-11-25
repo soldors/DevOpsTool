@@ -1,0 +1,25 @@
+{"Time":"2026-11-25T22:12:15.3761745+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:12:15.4003511+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindOpenFromEditorAndResults"}
+{"Time":"2026-11-25T22:12:15.4003511+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindOpenFromEditorAndResults","Output":"=== RUN   TestV32FindOpenFromEditorAndResults\n"}
+{"Time":"2026-11-25T22:12:15.4232223+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindOpenFromEditorAndResults","Output":"    ui_v32_sql_find2_windows_test.go:71: find opened outside SQL module (module=5)\n"}
+{"Time":"2026-11-25T22:12:15.4263531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindOpenFromEditorAndResults","Output":"--- PASS: TestV32FindOpenFromEditorAndResults (0.03s)\n"}
+{"Time":"2026-11-25T22:12:15.4263531+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindOpenFromEditorAndResults","Elapsed":0.03}
+{"Time":"2026-11-25T22:12:15.4263531+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindCJKNextPrevWrap"}
+{"Time":"2026-11-25T22:12:15.4263531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindCJKNextPrevWrap","Output":"=== RUN   TestV32FindCJKNextPrevWrap\n"}
+{"Time":"2026-11-25T22:12:15.440958+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindCJKNextPrevWrap","Output":"--- PASS: TestV32FindCJKNextPrevWrap (0.01s)\n"}
+{"Time":"2026-11-25T22:12:15.440958+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindCJKNextPrevWrap","Elapsed":0.01}
+{"Time":"2026-11-25T22:12:15.440958+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindNoHitRestoresCursorSelectionView"}
+{"Time":"2026-11-25T22:12:15.440958+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindNoHitRestoresCursorSelectionView","Output":"=== RUN   TestV32FindNoHitRestoresCursorSelectionView\n"}
+{"Time":"2026-11-25T22:12:15.4514573+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindNoHitRestoresCursorSelectionView","Output":"--- PASS: TestV32FindNoHitRestoresCursorSelectionView (0.01s)\n"}
+{"Time":"2026-11-25T22:12:15.4514573+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindNoHitRestoresCursorSelectionView","Elapsed":0.01}
+{"Time":"2026-11-25T22:12:15.4514573+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindKeepsUserSelectionChange"}
+{"Time":"2026-11-25T22:12:15.4514573+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindKeepsUserSelectionChange","Output":"=== RUN   TestV32FindKeepsUserSelectionChange\n"}
+{"Time":"2026-11-25T22:12:15.4606705+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindKeepsUserSelectionChange","Output":"--- PASS: TestV32FindKeepsUserSelectionChange (0.01s)\n"}
+{"Time":"2026-11-25T22:12:15.4606705+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindKeepsUserSelectionChange","Elapsed":0.01}
+{"Time":"2026-11-25T22:12:15.4606705+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindHighlightNotLeakedAcrossTab"}
+{"Time":"2026-11-25T22:12:15.4606705+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindHighlightNotLeakedAcrossTab","Output":"=== RUN   TestV32FindHighlightNotLeakedAcrossTab\n"}
+{"Time":"2026-11-25T22:12:15.471255+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindHighlightNotLeakedAcrossTab","Output":"--- PASS: TestV32FindHighlightNotLeakedAcrossTab (0.01s)\n"}
+{"Time":"2026-11-25T22:12:15.471255+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindHighlightNotLeakedAcrossTab","Elapsed":0.01}
+{"Time":"2026-11-25T22:12:15.479575+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:12:15.4855657+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.109s\n"}
+{"Time":"2026-11-25T22:12:15.4855657+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.109}
