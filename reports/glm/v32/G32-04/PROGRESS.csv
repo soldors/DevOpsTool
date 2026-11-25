@@ -14,3 +14,8 @@ G3512,PASS,b93868bff3f3a50cf6b4b531b9e054385d1c3609,INJECT,checks/G3511-3515-sui
 G3513,PASS,b93868bff3f3a50cf6b4b531b9e054385d1c3609,INJECT,checks/G3511-3515-suite.json.log,TestNV31G7AuditFilterDetailCopy,过滤收起详情回焦
 G3514,PASS,b93868bff3f3a50cf6b4b531b9e054385d1c3609,INJECT,checks/G3511-3515-suite.json.log,TestNV31G10TerminalAuditAndGenerations,紧凑宽度摘要可读翻页可达
 G3515,PARTIAL,b93868bff3f3a50cf6b4b531b9e054385d1c3609,LOCAL,checks/G3515-real-clipboard-readback.log,,剪贴板独立读回:前置审计行0(下载未落地)+桌面被外部应用占用Tab步进未达复制 已验审计页切换与截图 复跑条件:独占桌面+先完成真实下载
+G3516,PASS,f9f5124bb90f3aeb0e5e04aa02b2a814cf89656e,INJECT,checks/G3516-3520-suite.json.log,TestNV31G5AuditCopySummaryMasked,合成时间序列默认阈值边界行
+G3517,PASS,f9f5124bb90f3aeb0e5e04aa02b2a814cf89656e,INJECT,checks/G3516-3520-suite.json.log,TestG104AuditTableFiltering,搜索条件变更分页归零空列表
+G3518,PASS,f9f5124bb90f3aeb0e5e04aa02b2a814cf89656e,INJECT,checks/G3516-3520-suite.json.log,TestNV32G10TerminalAuditAndGenerations,同时戳同名记录稳定身份投影
+G3519,PASS,f9f5124bb90f3aeb0e5e04aa02b2a814cf89656e,INJECT,checks/G3516-3520-suite.json.log,TestNV31G10TerminalAuditAndGenerations,前插重定位详情关闭回原入口
+G3520,PASS,f9f5124bb90f3aeb0e5e04aa02b2a814cf89656e,INJECT,checks/G3516-3520-suite.json.log,TestNV32G5AuditCopySummaryMasked,追踪摘要许可字段原始SQL缺席
