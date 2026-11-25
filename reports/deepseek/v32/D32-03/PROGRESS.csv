@@ -44,8 +44,8 @@ D3492,PASS,a74d158f,INJECT,checks/D3491-3492-json.log,TestV32RepeatThemeTabZoomF
 D3493,PASS,a74d158f,LOOPBACK,checks/D3493-core-reuse.md,,复用Core回环Ping/CSV一致性用例并说明服务口径
 D3494,PASS,a74d158f,SOURCE,checks/D3494-prototype.md,,筛选条/导出按钮/状态信息与原型核对无结构偏离
 D3495,PASS,a74d158f,SOURCE,checks/D3495-devtools-r03.md,,DevTools R03 原始行/可见行/导出顺序采用范围
-D3496,PASS,b82eedeb,SOURCE,checks/D3496-index.md,,导出选择/文件提交/剪贴板/历史四类证据索引
-D3497,PASS,b82eedeb,SOURCE,checks/D3497-failures.md,,每种失败或取消的实际终态与可回放动作
-D3498,PASS,b82eedeb,SOURCE,checks/D3498-layers.md,,原生与注入入口层级核对(注入9项PASS 原生6项PARTIAL)
-D3499,PASS,b82eedeb,INJECT,checks/D3499-suite-json.log,TestV32Wide10kSourceIdentity,50轮十组证据与临时文件资源回收审计 全套99/99pass
-D3500,PASS,b82eedeb,SOURCE,checks/D3496-index.md,,包报告FINAL/INTEGRATION提交 进入D32-04
+D3496,PASS,3e631625,SOURCE,checks/D3496-index.md,,导出选择/文件提交/剪贴板/历史四类证据索引
+D3497,PASS,3e631625,SOURCE,checks/D3497-failures.md,,每种失败或取消的实际终态与可回放动作
+D3498,PASS,3e631625,SOURCE,checks/D3498-layers.md,,原生与注入入口层级核对(注入9项PASS 原生6项PARTIAL)
+D3499,PASS,3e631625,INJECT,checks/D3499-suite-json.log,TestV32Wide10kSourceIdentity,50轮十组证据与临时文件资源回收审计 全套99/99pass
+D3500,PASS,3e631625,SOURCE,checks/D3500-package-delivery.md,,包报告FINAL/INTEGRATION提交 进入D32-04
