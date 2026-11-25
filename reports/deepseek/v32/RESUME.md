@@ -2,14 +2,14 @@
 
 ## 最后一已验证检查点
 - 工作树 `D:\Codes\DevOpsTool\.cache\long-run-v32\deepseek-ui` · 分支 `v32-deepseek` · 基线标签 `v32-deepseek-baseline` = `1ca823b1`。
-- **D32-01 已完成**：`-Package D32-01 -RequireComplete` = `READY_WITH_GAPS 50/50 PASS=46 PARTIAL=4 BLOCKED=0`。
+- **D32-01/D32-02 已完成**：`-Package D32-01 -RequireComplete` = `READY_WITH_GAPS 50/50 PASS=46 PARTIAL=4 BLOCKED=0`。
 - 最近两个 SHA：
-  - `a587a79e` = 分支 HEAD = 标签 `v32-D32-01-end`（同时是 `v32-D32-02-start`）。
-  - `2d7c462c` = D3396–D3400 证据组提交。
+  - `8fcf7bab` = 分支 HEAD = 标签 `v32-D32-02-end`（= `v32-D32-03-start`）。
+  - `8fcf7bab` 之前的 D3446–D3450 证据组提交。
 - 工作树干净。
 
 ## 下一轮
-- **D3401**（D32-02 首轮：SQL 编辑、查找与真实 IME 的旧证据换算段），从 `a587a79e` 继续。
+- **D3401**（D32-02 首轮：SQL 编辑、查找与真实 IME 的旧证据换算段），从 `8fcf7bab` 继续。
 - 之后 D32-03（D3451–）、D32-04（D3501–）、D32-05（D3551–）。
 
 ## 本轮已交付（D32-01）
@@ -37,3 +37,4 @@ go build -o dist/v32-x64.exe ./cmd/opstool; ./dist/v32-x64.exe -render gdi -pain
 - 真实窗口探针：按 PID + 类名 `OpsToolWorkbench` 过滤可见窗口再取 GetWindowRect（否则拿到 0 尺寸辅助窗）。
 - `paintFrame` 测试需 `paintHover = &d.windowHover` 并用 `acquireDC(0)`，否则空指针 panic。
 - `paintLiveCatalog` 只有 `d.live != nil` 时由侧栏调用；测试可直接调用它来验证目录失败重试行注册。
+
