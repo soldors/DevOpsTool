@@ -4,3 +4,8 @@ D3152,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31AnchorCaretDirectio
 D3153,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31FirstVisiblePerTab,首可见行 2/1 各标签独立
 D3154,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31CloseMiddleHWND,关中间仅中窗失效 邻居活
 D3155,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31ThemeKeepsText,切深色主题后文本不变
+D3156,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31RebuildKeepsSelection,重建编辑器后重设选区端点一致
+D3157,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31ShrinkClampFocus,缩短文本后光标夹到 0..len 内
+D3158,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31MultiLineSelectionTabSwitch,多行选区切标签后保持 独立
+D3159,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31ModuleReturnActiveEditor,切模块返回 活动会话与模块保持
+D3160,PASS,dc78d9a5,INJECT,checks/D3156-3160-json.log,TestV31HiddenTabNoInput,隐藏标签不收到活动输入
