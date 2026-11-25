@@ -1,0 +1,28 @@
+{"Time":"2026-11-25T11:56:14.3030999+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:56:14.3306334+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ExportSnapshotFrozen"}
+{"Time":"2026-11-25T11:56:14.3311656+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportSnapshotFrozen","Output":"=== RUN   TestV31ExportSnapshotFrozen\n"}
+{"Time":"2026-11-25T11:56:14.6595869+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportSnapshotFrozen","Output":"--- PASS: TestV31ExportSnapshotFrozen (0.33s)\n"}
+{"Time":"2026-11-25T11:56:14.6595869+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ExportSnapshotFrozen","Elapsed":0.33}
+{"Time":"2026-11-25T11:56:14.6595869+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ExportClosedNoFile"}
+{"Time":"2026-11-25T11:56:14.6595869+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportClosedNoFile","Output":"=== RUN   TestV31ExportClosedNoFile\n"}
+{"Time":"2026-11-25T11:56:14.6601156+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportClosedNoFile","Output":"--- PASS: TestV31ExportClosedNoFile (0.00s)\n"}
+{"Time":"2026-11-25T11:56:14.6601156+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ExportClosedNoFile","Elapsed":0}
+{"Time":"2026-11-25T11:56:14.6601156+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ExportRowOrder"}
+{"Time":"2026-11-25T11:56:14.6601156+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportRowOrder","Output":"=== RUN   TestV31ExportRowOrder\n"}
+{"Time":"2026-11-25T11:56:14.986531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportRowOrder","Output":"--- PASS: TestV31ExportRowOrder (0.33s)\n"}
+{"Time":"2026-11-25T11:56:14.986531+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ExportRowOrder","Elapsed":0.33}
+{"Time":"2026-11-25T11:56:14.986531+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ExportBOM"}
+{"Time":"2026-11-25T11:56:14.986531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportBOM","Output":"=== RUN   TestV31ExportBOM\n"}
+{"Time":"2026-11-25T11:56:15.3178131+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportBOM","Output":"--- PASS: TestV31ExportBOM (0.33s)\n"}
+{"Time":"2026-11-25T11:56:15.3178131+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ExportBOM","Elapsed":0.33}
+{"Time":"2026-11-25T11:56:15.3178131+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ExportSwitchModuleNoStaleFocus"}
+{"Time":"2026-11-25T11:56:15.3178131+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportSwitchModuleNoStaleFocus","Output":"=== RUN   TestV31ExportSwitchModuleNoStaleFocus\n"}
+{"Time":"2026-11-25T11:56:15.3188629+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportSwitchModuleNoStaleFocus","Output":"--- PASS: TestV31ExportSwitchModuleNoStaleFocus (0.00s)\n"}
+{"Time":"2026-11-25T11:56:15.3188629+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ExportSwitchModuleNoStaleFocus","Elapsed":0}
+{"Time":"2026-11-25T11:56:15.3188629+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ExportCancelThenRetry"}
+{"Time":"2026-11-25T11:56:15.3188629+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportCancelThenRetry","Output":"=== RUN   TestV31ExportCancelThenRetry\n"}
+{"Time":"2026-11-25T11:56:15.6523077+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExportCancelThenRetry","Output":"--- PASS: TestV31ExportCancelThenRetry (0.33s)\n"}
+{"Time":"2026-11-25T11:56:15.652848+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ExportCancelThenRetry","Elapsed":0.33}
+{"Time":"2026-11-25T11:56:15.6595245+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:56:15.6637388+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.360s\n"}
+{"Time":"2026-11-25T11:56:15.6637388+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.361}
