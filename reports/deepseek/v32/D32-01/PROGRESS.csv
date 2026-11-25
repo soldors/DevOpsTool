@@ -39,3 +39,8 @@ D3387,PASS,ef4d9a62,INJECT,checks/D3386-3390-json.log,TestV32EditorPaneClippedTo
 D3388,PASS,ef4d9a62,INJECT,checks/D3386-3390-json.log,TestV32SplitterCaptureLossRecover,失去分栏捕获后状态复位且键盘仍可调整
 D3389,PASS,ef4d9a62,LOCAL,checks/D3389-paintprobe.log,,修复合并回归后 paintprobe delta=0 RESULT=PASS 归因见D3389-regression.md
 D3390,PASS,ef4d9a62,LOCAL,checks/D3390-theme-capture.log,,真实窗口浅/深主题各截一张 记录AppliedDPI=144 150% 与工作区
+D3391,PASS,4a159aee,SOURCE,checks/D3391-html-anchors.md,,标题栏/侧栏/首帧留白/主要按钮与指定HTML逐项对照
+D3392,PARTIAL,4a159aee,INJECT,checks/D3392-darkprimary.md,TestV32ContrastTokens,明暗正文与浅色主按钮/警示/禁用达标 深色主按钮2.27<3.0已登记交Codex
+D3393,PASS,4a159aee,SIM_DPI,checks/D3392-3393-json.log,TestV32SimulatedDPI1200144,模拟120/144 DPI顶栏高按px递增且编辑器无裁剪
+D3394,PARTIAL,4a159aee,TARGET,checks/D3394-target-dpi.md,,独立目标机真实DPI/双屏缺项 已记录复跑格式
+D3395,PASS,4a159aee,SOURCE,checks/D3395-devtools-r09.md,,DevTools R09 对照入口与差异(命中/最大化/DPI/图标缓存)
