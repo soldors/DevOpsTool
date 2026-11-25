@@ -1,0 +1,6 @@
+=== RUN   TestN30RunCancelPage
+--- PASS: TestN30RunCancelPage (0.01s)
+=== RUN   TestN30RunSwitchTabAttribution
+--- PASS: TestN30RunSwitchTabAttribution (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
