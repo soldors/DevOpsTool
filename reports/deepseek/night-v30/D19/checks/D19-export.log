@@ -1,0 +1,10 @@
+=== RUN   TestN30ExportCancelRefuse
+--- PASS: TestN30ExportCancelRefuse (0.01s)
+=== RUN   TestN30ExportConfirmReopen
+--- PASS: TestN30ExportConfirmReopen (0.33s)
+=== RUN   TestN30ExportSnapshotSwap
+--- PASS: TestN30ExportSnapshotSwap (0.32s)
+=== RUN   TestN30ExportClosed
+--- PASS: TestN30ExportClosed (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
