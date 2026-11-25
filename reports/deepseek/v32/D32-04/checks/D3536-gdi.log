@@ -1,0 +1,9 @@
+idle pid=51176 gdi=0 user=0
+active1 pid=51176 gdi=0 user=0
+active2 pid=51176 gdi=0 user=0
+active3 pid=51176 gdi=0 user=0
+active4 pid=51176 gdi=0 user=0
+active5 pid=51176 gdi=0 user=0
+active6 pid=51176 gdi=0 user=0
+SUMMARY samples=7 gdi_min=0 gdi_max=0 delta=0
+POSITIVE_COUNT=0
