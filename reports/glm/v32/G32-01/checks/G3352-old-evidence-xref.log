@@ -1,0 +1,15 @@
+G3352 · 旧 G3101–G3150 证据引用交叉核对
+=========================================================
+引用口径：旧 G31-01 全部 50 行的证据列均为 checks/G3101-full-suite.log（48 行文本日志）。
+1) 日志缺失：无——G31-01/checks/G3101-full-suite.log 在 v31-glm@7f7e055a 在库（48 行）；
+   G31-02..05 的 checks/G31-0X-full-suite.log 各 45 行亦在库；G31-05 另有 G59-route-audit.log。
+2) 测试名匹配：旧 50 行引用 19 个不同测试名，全部能对上 v31 测试源文件中的
+   func TestNV31G* 声明（移植后为 ui_v32_modules_v31audit_windows_test.go，41 个用例）。
+   未发现日志中不存在或拼写不一致的测试名。
+3) 可复跑项：2026-11-25 在 v32-glm 修复树实际复跑 TestNV31G 全量 40 例（204.8s 全绿，
+   详见 G3354 三项精跑 JSON 流）。移植期间修正两处假通过口径：
+   a. TestNV31G1RealTerminalToAudit 断连负例原先在回环速度下必然落空（1.8MB 在 CloseConns
+      前已完成）——v31 台账该行实为未触达负例的 PASS；修复树改为 GateSFTPOutput 门禁
+      64KB 后断开，确定性落在途中（bytesAtCut=65536 → failed）。
+   b. 旧日志为 -v 文本流而非 JSON 事件流，无 run/pass 事件可核，旧 PASS 不可机检。
+4) 复跑条件：本机 Windows 11、Go 工具链、回环 fxtest 夹具；无需目标机。

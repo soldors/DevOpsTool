@@ -1,0 +1,15 @@
+{"Time":"2026-11-25T16:14:52.8323885+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:14:52.8636788+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest"}
+{"Time":"2026-11-25T16:14:52.8636788+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"=== RUN   TestNV31G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-25T16:14:52.869189+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"    ui_v32_modules_v31audit_windows_test.go:71: G2 api.json sha256=804a25662c7852ef6031181b2f6203d86b92a2fd308b4e0c4684c08628a51ad2 requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-25T16:14:52.8762794+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"--- PASS: TestNV31G2TwoRequestDiskDigest (0.01s)\n"}
+{"Time":"2026-11-25T16:14:52.8762794+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Elapsed":0.01}
+{"Time":"2026-11-25T16:14:52.8762794+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit"}
+{"Time":"2026-11-25T16:14:52.8762794+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"=== RUN   TestNV31G1RealTerminalToAudit\n"}
+{"Time":"2026-11-25T16:14:53.1460242+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2347: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-25T16:14:53.1623218+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2395: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-25T16:14:53.1649609+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"--- PASS: TestNV31G1RealTerminalToAudit (0.29s)\n"}
+{"Time":"2026-11-25T16:14:53.1649609+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Elapsed":0.29}
+{"Time":"2026-11-25T16:14:53.1682195+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:14:53.174377+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.341s\n"}
+{"Time":"2026-11-25T16:14:53.174377+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.342}
