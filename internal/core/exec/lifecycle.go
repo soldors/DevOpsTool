@@ -46,11 +46,12 @@ func (s *Service) Start(parent context.Context, req Request) (core.RunID, error)
 	}
 	id := core.NewRunID()
 	ctx, cancel := context.WithTimeout(parent, timeoutOf(req))
-	active := &activeRun{id: id, req: req, cancel: cancel, state: core.RunConnecting, started: time.Now()}
+	active := &activeRun{id: id, req: req, cancel: cancel, started: time.Now()}
 	s.active = active
 	s.wg.Add(1)
 	s.mu.Unlock()
 
+	s.transition(active, core.RunConnecting, nil, nil)
 	go s.runTask(ctx, active, runner)
 	return id, nil
 }
@@ -143,7 +144,8 @@ func (s *Service) fail(active *activeRun, err *core.Error) {
 // 非法迁移（如终态后再迁移）视为过期事件直接丢弃。
 func (s *Service) transition(active *activeRun, to core.RunState, payload any, err *core.Error) {
 	s.mu.Lock()
-	if !core.RunCanTransition(active.state, to) {
+	initial := active.state == "" && to == core.RunConnecting
+	if !initial && !core.RunCanTransition(active.state, to) {
 		s.mu.Unlock()
 		return
 	}
