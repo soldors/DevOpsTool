@@ -1,0 +1,91 @@
+{"Time":"2026-11-26T00:14:27.4287354+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T00:14:27.4456201+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive"}
+{"Time":"2026-11-26T00:14:27.4456201+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"=== RUN   TestV31C31PermissionsLive\n"}
+{"Time":"2026-11-26T00:14:27.5053022+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v31-pg15-3778836054/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T00:14:27.5122737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T00:14:27.5440987+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T00:14:27.5839706+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T00:14:27.5858807+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T00:14:27.5915331+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T00:14:27.8612574+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T00:14:28.4310126+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T00:14:29.4531375+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T00:14:29.4531375+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:29.4531375+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T00:14:29.4531375+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:29.4531375+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"    ^\"C^:^\\Program^ Files^\\PostgreSQL^\\15^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v31^-pg15^-3778836054^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T00:14:29.4531375+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:29.7110287+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T00:14:29.7110287+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"server started\r\n"}
+{"Time":"2026-11-26T00:14:29.761868+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T00:14:29.761868+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T00:14:29.761868+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:29.7626422+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T00:14:29.7626422+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T00:14:29.7626422+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:29.7626422+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T00:14:29.7626422+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:29.763147+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v31-pg16-2973650250/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T00:14:29.7651997+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T00:14:29.7659429+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T00:14:29.8027658+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T00:14:29.8399772+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T00:14:29.8411812+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T00:14:29.8449652+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T00:14:30.1405807+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T00:14:30.8936755+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T00:14:31.9018498+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T00:14:31.9023708+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:31.9023708+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T00:14:31.9023708+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:31.9023708+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"    ^\"D^:^\\Codes^\\DevOpsTool^\\^.cache^\\night^-v30^\\c44^-integration^\\pg16^-binaries^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v31^-pg16^-2973650250^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T00:14:31.9023708+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"\r\n"}
+{"Time":"2026-11-26T00:14:32.0479719+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T00:14:32.0485385+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"server started\r\n"}
+{"Time":"2026-11-26T00:14:32.466517+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3301"}
+{"Time":"2026-11-26T00:14:32.4670214+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3301","Output":"=== RUN   TestV31C31PermissionsLive/C3301\n"}
+{"Time":"2026-11-26T00:14:32.4885918+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3301","Output":"    v31_permissions_live_test.go:39: PG15 role=v31_ro select=returned rows=0 permission=read-only\n"}
+{"Time":"2026-11-26T00:14:32.509608+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3301","Output":"    v31_permissions_live_test.go:39: PG16 role=v31_ro select=returned rows=0 permission=read-only\n"}
+{"Time":"2026-11-26T00:14:32.509608+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3301","Output":"--- PASS: TestV31C31PermissionsLive/C3301 (0.04s)\n"}
+{"Time":"2026-11-26T00:14:32.509608+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3301","Elapsed":0.04}
+{"Time":"2026-11-26T00:14:32.509608+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3302"}
+{"Time":"2026-11-26T00:14:32.509608+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3302","Output":"=== RUN   TestV31C31PermissionsLive/C3302\n"}
+{"Time":"2026-11-26T00:14:32.5547718+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3302","Output":"    v31_permissions_live_test.go:61: PG15 sqlstate=42501 adapter_kind=permission inserted_rows=0\n"}
+{"Time":"2026-11-26T00:14:32.596544+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3302","Output":"    v31_permissions_live_test.go:61: PG16 sqlstate=42501 adapter_kind=permission inserted_rows=0\n"}
+{"Time":"2026-11-26T00:14:32.596544+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3302","Output":"--- PASS: TestV31C31PermissionsLive/C3302 (0.09s)\n"}
+{"Time":"2026-11-26T00:14:32.596544+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3302","Elapsed":0.09}
+{"Time":"2026-11-26T00:14:32.596544+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3303"}
+{"Time":"2026-11-26T00:14:32.596544+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3303","Output":"=== RUN   TestV31C31PermissionsLive/C3303\n"}
+{"Time":"2026-11-26T00:14:32.7310629+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3303","Output":"    v31_permissions_live_test.go:84: PG15 transaction_read_only=on\n"}
+{"Time":"2026-11-26T00:14:32.750486+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3303","Output":"    v31_permissions_live_test.go:84: PG16 transaction_read_only=on\n"}
+{"Time":"2026-11-26T00:14:32.750486+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3303","Output":"--- PASS: TestV31C31PermissionsLive/C3303 (0.15s)\n"}
+{"Time":"2026-11-26T00:14:32.750486+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3303","Elapsed":0.15}
+{"Time":"2026-11-26T00:14:32.750486+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3304"}
+{"Time":"2026-11-26T00:14:32.750486+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3304","Output":"=== RUN   TestV31C31PermissionsLive/C3304\n"}
+{"Time":"2026-11-26T00:14:32.7724889+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3304","Output":"    v31_permissions_live_test.go:95: PG15 kind=permission secret_scrubbed=true hidden_rows=0\n"}
+{"Time":"2026-11-26T00:14:32.9007577+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3304","Output":"    v31_permissions_live_test.go:95: PG16 kind=permission secret_scrubbed=true hidden_rows=0\n"}
+{"Time":"2026-11-26T00:14:32.9016441+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3304","Output":"--- PASS: TestV31C31PermissionsLive/C3304 (0.15s)\n"}
+{"Time":"2026-11-26T00:14:32.9016441+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3304","Elapsed":0.15}
+{"Time":"2026-11-26T00:14:32.9016441+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3305"}
+{"Time":"2026-11-26T00:14:32.9016441+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3305","Output":"=== RUN   TestV31C31PermissionsLive/C3305\n"}
+{"Time":"2026-11-26T00:14:32.9634266+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3305","Output":"    v31_permissions_live_test.go:100: PG15 normal=42 error=internal retry=43 run_ids_distinct=true\n"}
+{"Time":"2026-11-26T00:14:32.9634266+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3305","Output":"--- PASS: TestV31C31PermissionsLive/C3305 (0.06s)\n"}
+{"Time":"2026-11-26T00:14:32.9634266+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive/C3305","Elapsed":0.06}
+{"Time":"2026-11-26T00:14:33.3023104+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T00:14:33.3023104+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T00:14:33.847577+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T00:14:33.847577+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T00:14:33.9404829+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Output":"--- PASS: TestV31C31PermissionsLive (6.49s)\n"}
+{"Time":"2026-11-26T00:14:33.9410281+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31PermissionsLive","Elapsed":6.49}
+{"Time":"2026-11-26T00:14:33.9410281+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T00:14:33.9430947+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t6.514s\n"}
+{"Time":"2026-11-26T00:14:33.9437787+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":6.515}
