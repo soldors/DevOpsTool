@@ -9,3 +9,8 @@ D3207,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31MouseSelectThenCopy
 D3208,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31SortKeepsSourceIndex,降序order首=sourceIndex4 身份不变
 D3209,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31SwapOldRowInvalid,换快照旧行action失效不打开
 D3210,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31TitlebarWideCompact,标题栏+宽表紧凑主操作可达
+D3211,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31NullEmptyDisplay,NULL显示为NULL 空串显示空 区分
+D3212,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31LongCopyNoTrunc,长订单号+𝕏😀 复制不截断
+D3213,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31PressThenSwitchInvalid,按下后切会话 旧行action失效
+D3214,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31PressThenSwapNoWrite,换代后复制写当前快照(非旧)
+D3215,PASS,1a3b4da8,INJECT,checks/D3211-3215-json.log,TestV31CopyButtonEnter,复制按钮dispatch复制当前行一次
