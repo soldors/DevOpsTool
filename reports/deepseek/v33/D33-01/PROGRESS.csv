@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3601,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33SessionStableFocusRestore,切标签往返后焦点按会话身份回到result-grid 修前对照落到首个命中项
+D3602,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33FindStatePerSession,查找状态按会话隔离 切回后命中数仍按A文档为2 B为0
+D3603,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33ReflowKeepsFocus,1280到900紧凑再回1280 run按钮焦点保持
+D3604,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33ReverseSelectionPerSession,反向选区5/2跨标签往返保持
+D3605,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33FirstVisiblePerSession,各会话首可见行3与1跨标签往返保持
