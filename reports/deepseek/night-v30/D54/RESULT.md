@@ -26,3 +26,4 @@ Evidence: INJECT|checks/D54-env.txt
 ```
 pwsh reports/deepseek/night-v30/D20/checks/d20-probe.ps1 -Exe dist/n30.exe   # 节点 Bounds（隐藏/遮挡比对待前台）
 ```
+
