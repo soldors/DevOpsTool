@@ -29,3 +29,8 @@ D3427,PARTIAL,8fee53fb,LOCAL,checks/D3427-realime-find.md,,真实IME查找框提
 D3428,PARTIAL,8fee53fb,LOCAL,checks/D3428-realime-search.md,,真实IME搜索后回编辑器键入位置未取证
 D3429,PARTIAL,8fee53fb,LOCAL,checks/D3429-realime-tab.md,,前台两标签切换旧组合不写入未取证 注入清理已验
 D3430,PARTIAL,8fee53fb,TARGET,checks/D3430-target-ime.md,,异DPI目标环境候选锚点与视口未取证 模拟层已验
+D3431,PASS,57665256,INJECT,checks/D3431-3435-json.log,TestV32CtrlCIsolatedFromInputFocus,输入焦点Ctrl+C不复制结果行 网格焦点复制一次
+D3432,PASS,57665256,INJECT,checks/D3431-3435-json.log,TestV32SurrogateFullwidthBackspace,代理对/全角往返完整 连续退格始终合法UTF-8
+D3433,PARTIAL,57665256,LOCAL,checks/D3433-entity-keys.md,,实体Ctrl+Enter/F5送达未取证 注入层语句定位与目标冻结已验
+D3434,PARTIAL,57665256,LOCAL,checks/D3434-clipboard-paste.md,,真实剪贴板多行粘贴与回焦未取证 注入字节完整已验
+D3435,PASS,57665256,INJECT,checks/D3431-3435-json.log,TestV32KeysActOnFocusedControl,焦点转移后Esc关查找/方向键移行/Enter作用于复制控件/搜索焦点不动行
