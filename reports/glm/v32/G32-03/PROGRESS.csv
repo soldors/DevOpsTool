@@ -29,8 +29,13 @@ G3477,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,INJECT,checks/G3476-3480-sui
 G3478,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,LOCAL,checks/G3478-real-dialog-cancel-focus.log,,真机取消对话框零文件 焦点归位截图
 G3479,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,LOCAL,checks/G3479-real-overwrite-prompt-hash.log,,真机覆盖拒绝SHA不变接受SHA一致零临时
 G3480,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,INJECT,checks/G3476-3480-suite.json.log,TestNV31G1UnifiedActionGate,窗口门禁owner失效窗口零输入
-G3486,PASS,MISSING,SIM_DPI,checks/G3486-3490-suite.json.log,TestG107DarkThemeTokens,760宽暗色终端抽屉可达
-G3487,PASS,MISSING,INJECT,checks/G3486-3490-suite.json.log,TestNV32G7CompactKeyboardDispatch,键盘分发连接断开抽屉取消
-G3488,PARTIAL,MISSING,LOCAL,checks/G3488-real-enter-reopen.log,,Enter重开另存为当前树不复现(day-v20行为缺失) 已验取消后点击重开与G3479全矩阵 复跑条件:上游确认sftp-download键盘派发(记Codex)
-G3489,PASS,MISSING,INJECT,checks/G3486-3490-suite.json.log,TestNV32G3SlowAPICancelOnClose,Esc与关窗边界记录(关窗慢取消终态;Esc路径见G3490转录)
-G3490,PASS,MISSING,LOCAL,checks/G3490-real-terminal-ime.log,,真机IME组合到终端输入栏截图 会话隔离由E2回环覆盖
+G3481,PASS,49755c71bc9021ad6467d9d77731668f874cc300,LOOPBACK,checks/G3481-3485-suite.json.log,TestNV32G3MidTransferDisconnect,实际字节后断连失败保旧
+G3482,PASS,49755c71bc9021ad6467d9d77731668f874cc300,LOOPBACK,checks/G3481-3485-suite.json.log,TestNV31G9TransferInterruptReconnectRetry,断连重建新TransferID哈希一致
+G3483,PASS,49755c71bc9021ad6467d9d77731668f874cc300,INJECT,checks/G3481-3485-suite.json.log,TestNV32G8CancelLateResponseIsolation,落盘后迟到旧进度状态文件不变
+G3484,PASS,49755c71bc9021ad6467d9d77731668f874cc300,INJECT,checks/G3481-3485-suite.json.log,TestNV31G8CancelLateResponseIsolation,旧会话取消不终止新代次
+G3485,PASS,49755c71bc9021ad6467d9d77731668f874cc300,LOOPBACK,checks/G3481-3485-suite.json.log,TestNV32G10SameNameAcrossDirs,两目录同名断线重试各自哈希
+G3486,PASS,63686fd8688f87757ec295bea653e3c7877122f2,SIM_DPI,checks/G3486-3490-suite.json.log,TestG107DarkThemeTokens,760宽暗色终端抽屉可达
+G3487,PASS,63686fd8688f87757ec295bea653e3c7877122f2,INJECT,checks/G3486-3490-suite.json.log,TestNV32G7CompactKeyboardDispatch,键盘分发连接断开抽屉取消
+G3488,PARTIAL,63686fd8688f87757ec295bea653e3c7877122f2,LOCAL,checks/G3488-real-enter-reopen.log,,Enter重开另存为当前树不复现(day-v20行为缺失) 已验取消后点击重开与G3479全矩阵 复跑条件:上游确认sftp-download键盘派发(记Codex)
+G3489,PASS,63686fd8688f87757ec295bea653e3c7877122f2,INJECT,checks/G3486-3490-suite.json.log,TestNV32G3SlowAPICancelOnClose,Esc与关窗边界记录(关窗慢取消终态;Esc路径见G3490转录)
+G3490,PASS,63686fd8688f87757ec295bea653e3c7877122f2,LOCAL,checks/G3490-real-terminal-ime.log,,真机IME组合到终端输入栏截图 会话隔离由E2回环覆盖
