@@ -4,3 +4,4 @@
 - 工具架构：接收器 x64/x86 各一份（	asks/long-run-v32/drivers/deepseek/uia_receiver.cpp，VS2022 /utf-8 构建）；
   夹具 x64/x86；坐标探针与 GDI 采样为 PowerShell（不注入输入）。
 - 资源闭环：D3537–D3540 峰值有界、provider 归零、GDI 回基线；进程外 GetGuiResources 记工具缺项。
+<!-- reopen 3546 -->
