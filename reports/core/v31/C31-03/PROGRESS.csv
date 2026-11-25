@@ -42,5 +42,5 @@ C3240,PASS,2bfd15a9be5c4e10fc2e781c0ac38e8620c90718,LOCAL,checks/C3240.jsonl,Tes
 C3241,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,LOOPBACK,checks/C3241-C3242.jsonl,TestV31C31ResultLive/C3241,"PG15.3/PG16.3 真库 8 行快照排序均得到源索引 [5,3,0,1,6,7,4,2]，与数据库 ORDER BY amount NULLS FIRST 一致。"
 C3242,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,LOOPBACK,checks/C3241-C3242.jsonl,TestV31C31ResultLive/C3242,"同样本 amount>=1 且 label 含 alpha 得源索引 [1,7]；两版导出 CSV 独立回读均为 Alpha-Precise、ALPHA-ten 两行。"
 C3243,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,LOCAL,checks/C3243.jsonl,TestV31C31Integration/C3243,"amd64/386 的 512 行顺序摘要均为 c42a43d6...b0b446，CSV SHA256 均为 3e0b9a1e...4fd42。"
-C3244,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,INJECT,checks/C3244-C3245.jsonl,TestV31C31Integration/C3244,导出请求捕获旧快照后替换当前快照；CSV 仍为 old-c,old-a,old-b 三行而非新快照内容。
+C3244,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,INJECT,checks/C3244-C3245.jsonl,TestV31C31Integration/C3244,"导出请求捕获旧快照后替换当前快照；CSV 仍为 old-c,old-a,old-b 三行而非新快照内容。"
 C3245,PASS,56bdffcfebb9e316f51d0f0c2360ba3621996240,LOCAL,checks/C3244-C3245.jsonl,TestV31C31Integration/C3245,"CGO_ENABLED=0 的 Windows 无窗口消费端完成排序筛选分页；输入仅 core.ResultSnapshot，HWND/GDI 均未使用。"
