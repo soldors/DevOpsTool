@@ -29,3 +29,8 @@ C3277,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.js
 C3278,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3278,写入中 Close 取消活动任务并拒绝新异步/同步请求；旧目标不变且零临时残留。
 C3279,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3279,同一目标首次替换失败后立即重试成功；两次尝试各自终态且最终内容为 second。
 C3280,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3280,100 行导出产生 100 个单调进度事件并收敛到 100；每任务仅 1 个终态，Outcome 行数字节一致。
+C3281,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3281,两个不同目标并发进入提交后均成功；事件 ID/Path 各自隔离且两个 CSV 都是完整版本。
+C3282,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3282,"同一目标交错提交先观察到完整 b 版本、释放后观察到完整 a 版本；共 2 次提交且无混合文件。"
+C3283,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3283,一个替换失败一个成功；失败任务归 ErrStorage且旧文件不变，成功任务 ID/文件内容独立正确。
+C3284,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3284,一个任务写入中取消、另一个成功；取消旧目标保持、成功文件完整且临时文件全部清理。
+C3285,PASS,ed26379560384c3c3b71621ca0a5d16a67bfd615,INJECT,checks/C3281-C3285.jsonl,TestV31C31Concurrency/C3285,异步任务阻塞提交时同步任务先完成；两者 ID 不同、Path 归属正确且各自仅一个终态。
