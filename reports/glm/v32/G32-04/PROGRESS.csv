@@ -29,3 +29,8 @@ G3527,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-sui
 G3528,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV31G8CredentialBindFailureRecovery,凭据缺失与损坏错误类别
 G3529,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV32G9AssetCredentialReopen,中断口径以重开引用稳定验证(迁移专项注入记G3550补测)
 G3530,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV31G10SameNameAcrossDirs,解除故障重试幂等引用稳定
+G3531,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,INJECT,checks/G3531-3535-suite.json.log,TestNV32G10SameNameAcrossDirs,两独立目录并行写同名无串读
+G3532,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,INJECT,checks/G3531-3535-suite.json.log,TestNV31G10SameNameAcrossDirs,同目录更新冲突与重开结果契约
+G3533,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,INJECT,checks/G3531-3535-suite.json.log,TestNV31G6BrokenSSHHealthyModules,人工损坏单模块其它模块可启动写入
+G3534,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,LOOPBACK,checks/G3531-3535-suite.json.log,TestNight30G59CloseAuditsLiveTransfers,关窗期间回投安全不写旧显示会话
+G3535,PASS,ec72e38c3fff64f3edff46644591b14c00a5eefa,INJECT,checks/G3531-3535-suite.json.log,TestNV32G8ScreenshotIsolation,资产审计追踪最小数据快照组合
