@@ -1,0 +1,19 @@
+receiver arch=x64 MTA coinit=0x00000000
+fixture hwnd=00000000000D0962 pid=36752
+old root name="fixture root"
+old child enabled=1
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+PRE_ENUM pid=36752 rt=[42,854370,3,-2147483647,854370,-2,0]
+PRE_ENUM pid=36752 rt=[42,854370,3,-2147483647,854370,-2,2]
+PRE_ENUM pid=36752 rt=[42,854370,3,-2147483647,854370,-2,3]
+PRE_ENUM pid=36752 rt=[42,854370,3,-2147483647,854370,-2,5]
+PRE_ENUM pid=36752 rt=[42,854370,4,42]
+GO signaled
+PROP#1 pid=36752 Name new="nav-1"
+PROP#2 pid=36752 IsEnabled new=0 (variant=0)
+STRUCT#1 pid=36752 type=1 rt=[42,854370,4,42] tick_ms=4038625
+STRUCT#2 pid=0 type=1 rt=[42,854370] tick_ms=4038625
+STRUCT#3 pid=0 type=1 rt=[42,854370] tick_ms=4038640
+COUNTS prop=2 struct=3 focus=0
+NONZERO_PROP_OR_STRUCT=1
+EXIT

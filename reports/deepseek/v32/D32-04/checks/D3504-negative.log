@@ -1,0 +1,2 @@
+receiver arch=x64 MTA coinit=0x00000000
+FAIL fixture window not found
