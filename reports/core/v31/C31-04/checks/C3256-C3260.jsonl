@@ -1,0 +1,33 @@
+{"Time":"2026-11-25T17:09:11.5765716+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-25T17:09:11.5918098+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31Export"}
+{"Time":"2026-11-25T17:09:11.5923617+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export","Output":"=== RUN   TestV31C31Export\n"}
+{"Time":"2026-11-25T17:09:11.5923617+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3256"}
+{"Time":"2026-11-25T17:09:11.5923617+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3256","Output":"=== RUN   TestV31C31Export/C3256\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3256","Output":"    v31_export_test.go:121: records=4 fields_per_record=3 empty_data_fields=6 standard_reader=true\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3256","Output":"--- PASS: TestV31C31Export/C3256 (0.00s)\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3256","Elapsed":0}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3257"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3257","Output":"=== RUN   TestV31C31Export/C3257\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3257","Output":"    v31_export_test.go:136: columns=0 raw_records=3 CRLF_records=3 outcome_rows=2 bytes=9\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3257","Output":"--- PASS: TestV31C31Export/C3257 (0.00s)\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3257","Elapsed":0}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3258"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3258","Output":"=== RUN   TestV31C31Export/C3258\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3258","Output":"    v31_export_test.go:151: column_positions=2,0,2,1 row_order=1,0 duplicate_names=positional true\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3258","Output":"--- PASS: TestV31C31Export/C3258 (0.00s)\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3258","Elapsed":0}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3259"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3259","Output":"=== RUN   TestV31C31Export/C3259\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3259","Output":"    v31_export_test.go:172: formula_samples=10 dangerous_prefixes=guarded negative_decimal=preserved invalid_negative_text=guarded\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3259","Output":"--- PASS: TestV31C31Export/C3259 (0.00s)\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3259","Elapsed":0}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3260"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3260","Output":"=== RUN   TestV31C31Export/C3260\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3260","Output":"    v31_export_test.go:190: negative_numeric=original positive_plus=formula_guarded leading_space_negative=original samples=9\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3260","Output":"--- PASS: TestV31C31Export/C3260 (0.00s)\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31Export/C3260","Elapsed":0}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31Export","Output":"--- PASS: TestV31C31Export (0.02s)\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31Export","Elapsed":0.02}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.065s\n"}
+{"Time":"2026-11-25T17:09:11.6416771+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.065}
