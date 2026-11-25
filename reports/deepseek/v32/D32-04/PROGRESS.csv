@@ -24,3 +24,8 @@ D3522,PARTIAL,0b85a57a,LOCAL,checks/D3522-frompoint-move.md,,移动后ROOT bound
 D3523,PARTIAL,0b85a57a,LOCAL,checks/D3523-minimized.md,,最小化后FromPoint返回前台控制台 桌面非独占无法判定归属
 D3524,PASS,0b85a57a,LOCAL,checks/D3524-restore.md,,恢复后窗口与ROOT bounds一致 RuntimeID不变
 D3525,PARTIAL,0b85a57a,LOCAL,checks/D3525-occlusion.md,,遮挡顺序被其他进程占用 未取得负向命中 已给独占桌面复跑步骤
+D3526,PARTIAL,b5c5e37c,INJECT,checks/D3526-privacy.md,TestV32UIANoDraftOrCredentials,本侧视图与属性计划无草稿凭据 但原生Scintilla子窗Pane名仍暴露正文(跨线交Codex)
+D3527,PASS,b5c5e37c,INJECT,checks/D3526-3530-json.log,TestV32UIADisabledNodeRejectsInvoke,运行中再次执行被拒 空闲停止不产生新run
+D3528,PASS,b5c5e37c,INJECT,checks/D3526-3530-json.log,TestV32UIAProdReadOnlyMinimal,生产只读树仅暴露环境/只读/目标 无SQL正文与凭据
+D3529,PASS,b5c5e37c,INJECT,checks/D3526-3530-json.log,TestV32UIARapidStartStopSequence,瞬时启停产生双向计划 首尾相同零计划(中间态合并)
+D3530,PASS,b5c5e37c,INJECT,checks/D3526-3530-json.log,TestV32UIAClosedClientNoCrossInstance,关闭实例provider不与存活实例同一直且视图数据不串
