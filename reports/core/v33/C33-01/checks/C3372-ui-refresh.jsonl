@@ -1,0 +1,8 @@
+{"Time":"2026-11-26T01:55:38.597202+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:55:38.6117955+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV7CatalogRefreshReadsLastValidPage"}
+{"Time":"2026-11-26T01:55:38.6124015+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV7CatalogRefreshReadsLastValidPage","Output":"=== RUN   TestV7CatalogRefreshReadsLastValidPage\n"}
+{"Time":"2026-11-26T01:55:38.6142267+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV7CatalogRefreshReadsLastValidPage","Output":"--- PASS: TestV7CatalogRefreshReadsLastValidPage (0.00s)\n"}
+{"Time":"2026-11-26T01:55:38.6142267+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV7CatalogRefreshReadsLastValidPage","Elapsed":0}
+{"Time":"2026-11-26T01:55:38.6142267+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:55:38.6167238+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.020s\n"}
+{"Time":"2026-11-26T01:55:38.6167238+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.02}
