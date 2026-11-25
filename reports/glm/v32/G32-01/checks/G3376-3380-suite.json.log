@@ -1,0 +1,32 @@
+{"Time":"2026-11-25T16:26:38.7796875+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:26:38.7994867+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition"}
+{"Time":"2026-11-25T16:26:38.7994867+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Output":"=== RUN   TestNV31G7OverwritePathCompetition\n"}
+{"Time":"2026-11-25T16:26:38.8520391+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:974: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过\n"}
+{"Time":"2026-11-25T16:26:38.8586865+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Output":"--- PASS: TestNV31G7OverwritePathCompetition (0.06s)\n"}
+{"Time":"2026-11-25T16:26:38.8586865+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Elapsed":0.06}
+{"Time":"2026-11-25T16:26:38.8586865+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition"}
+{"Time":"2026-11-25T16:26:38.8586865+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"=== RUN   TestNV31G3SamePathCompetition\n"}
+{"Time":"2026-11-25T16:26:38.8717565+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:1219: G3-a 未授权覆盖 → 拒绝保护，原文件字节不变\n"}
+{"Time":"2026-11-25T16:26:38.8825686+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:1239: G3-b 占用提交失败 err=\"写入目标文件失败，原文件未改动\"\n"}
+{"Time":"2026-11-25T16:26:38.8937011+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:1262: G3 竞争三段（拒绝/占用失败/重试成功）全部通过\n"}
+{"Time":"2026-11-25T16:26:38.896378+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"--- PASS: TestNV31G3SamePathCompetition (0.04s)\n"}
+{"Time":"2026-11-25T16:26:38.896378+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Elapsed":0.04}
+{"Time":"2026-11-25T16:26:38.896378+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine"}
+{"Time":"2026-11-25T16:26:38.896378+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"=== RUN   TestNV31G4AuditSubprocessHalfLine\n"}
+{"Time":"2026-11-25T16:26:39.685089+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1890: G4 子进程 pid=146568 已硬退（半行无换行收尾）\n"}
+{"Time":"2026-11-25T16:26:39.6962346+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1941: G4 尾行修复后续写与二次读回一致；sha256=1229dc25d5226ad1c9bdafe749fa54bdd6c81fac2e567e254c586e5c1cfffbb4\n"}
+{"Time":"2026-11-25T16:26:39.6967705+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"--- PASS: TestNV31G4AuditSubprocessHalfLine (0.80s)\n"}
+{"Time":"2026-11-25T16:26:39.6967705+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Elapsed":0.8}
+{"Time":"2026-11-25T16:26:39.6972864+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8ScreenshotIsolation"}
+{"Time":"2026-11-25T16:26:39.6972864+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8ScreenshotIsolation","Output":"=== RUN   TestNV31G8ScreenshotIsolation\n"}
+{"Time":"2026-11-25T16:26:39.8945629+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8ScreenshotIsolation","Output":"    ui_v32_modules_v31audit_windows_test.go:2058: G8 隔离断言成立：pid=161584 边界=240x120 门禁放行=1 外窗拒绝=1（像素取证由驱动矩形裁剪承载）\n"}
+{"Time":"2026-11-25T16:26:39.8945629+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8ScreenshotIsolation","Output":"--- PASS: TestNV31G8ScreenshotIsolation (0.20s)\n"}
+{"Time":"2026-11-25T16:26:39.8945629+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8ScreenshotIsolation","Elapsed":0.2}
+{"Time":"2026-11-25T16:26:39.8945629+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G4InFlightCancelTabSwitchRetry"}
+{"Time":"2026-11-25T16:26:39.8945629+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4InFlightCancelTabSwitchRetry","Output":"=== RUN   TestNV31G4InFlightCancelTabSwitchRetry\n"}
+{"Time":"2026-11-25T16:27:09.9345614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4InFlightCancelTabSwitchRetry","Output":"    ui_v32_modules_v31audit_windows_test.go:2504: G4 审计归属 map[req-56e937b6348771f5931f3955:succeeded req-a7fa15cce2b96e52d03c82c7:failed req-f1a6f3ea90e0b608cd25a9e1:succeeded]；B 响应保持\n"}
+{"Time":"2026-11-25T16:27:09.9377537+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4InFlightCancelTabSwitchRetry","Output":"--- PASS: TestNV31G4InFlightCancelTabSwitchRetry (30.04s)\n"}
+{"Time":"2026-11-25T16:27:09.9382824+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G4InFlightCancelTabSwitchRetry","Elapsed":30.04}
+{"Time":"2026-11-25T16:27:09.9387607+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:27:09.9664328+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t31.187s\n"}
+{"Time":"2026-11-25T16:27:09.9664328+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":31.187}
