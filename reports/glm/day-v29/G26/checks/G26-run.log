@@ -1,0 +1,5 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G2TwoRequestDiskDigest' -v -timeout 180s
+testing: warning: no tests to run
+PASS
+ok  	opstool/cmd/opstool	(cached) [no tests to run]
+exit=0
