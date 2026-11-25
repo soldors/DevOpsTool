@@ -1,0 +1,12 @@
+{"Time":"2026-11-25T22:52:14.7077284+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:52:14.757076+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32WideScrollFilterDetailPeak"}
+{"Time":"2026-11-25T22:52:14.757076+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32WideScrollFilterDetailPeak","Output":"=== RUN   TestV32WideScrollFilterDetailPeak\n"}
+{"Time":"2026-11-25T22:52:14.7791317+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32WideScrollFilterDetailPeak","Output":"--- PASS: TestV32WideScrollFilterDetailPeak (0.02s)\n"}
+{"Time":"2026-11-25T22:52:14.7791317+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32WideScrollFilterDetailPeak","Elapsed":0.02}
+{"Time":"2026-11-25T22:52:14.7796467+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32RepeatThemeTabZoomFocus"}
+{"Time":"2026-11-25T22:52:14.7796467+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RepeatThemeTabZoomFocus","Output":"=== RUN   TestV32RepeatThemeTabZoomFocus\n"}
+{"Time":"2026-11-25T22:52:14.7801522+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RepeatThemeTabZoomFocus","Output":"--- PASS: TestV32RepeatThemeTabZoomFocus (0.00s)\n"}
+{"Time":"2026-11-25T22:52:14.7801522+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32RepeatThemeTabZoomFocus","Elapsed":0}
+{"Time":"2026-11-25T22:52:14.7845579+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:52:14.7939911+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.086s\n"}
+{"Time":"2026-11-25T22:52:14.7939911+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.086}
