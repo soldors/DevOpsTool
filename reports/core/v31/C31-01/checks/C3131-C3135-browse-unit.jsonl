@@ -1,0 +1,40 @@
+{"Time":"2026-11-25T13:30:46.2486437+08:00","Action":"start","Package":"opstool/internal/core/browse"}
+{"Time":"2026-11-25T13:30:46.2604281+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestReadyFlowAndPayload"}
+{"Time":"2026-11-25T13:30:46.2604281+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestReadyFlowAndPayload","Output":"=== RUN   TestReadyFlowAndPayload\n"}
+{"Time":"2026-11-25T13:30:46.2711415+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestReadyFlowAndPayload","Output":"--- PASS: TestReadyFlowAndPayload (0.01s)\n"}
+{"Time":"2026-11-25T13:30:46.2778707+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestReadyFlowAndPayload","Elapsed":0.01}
+{"Time":"2026-11-25T13:30:46.2778707+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestGenerationSupersedesOldLoad"}
+{"Time":"2026-11-25T13:30:46.2778707+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestGenerationSupersedesOldLoad","Output":"=== RUN   TestGenerationSupersedesOldLoad\n"}
+{"Time":"2026-11-25T13:30:46.7255899+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestGenerationSupersedesOldLoad","Output":"--- PASS: TestGenerationSupersedesOldLoad (0.45s)\n"}
+{"Time":"2026-11-25T13:30:46.7255899+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestGenerationSupersedesOldLoad","Elapsed":0.45}
+{"Time":"2026-11-25T13:30:46.7255899+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestCancelLifecycle"}
+{"Time":"2026-11-25T13:30:46.7255899+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestCancelLifecycle","Output":"=== RUN   TestCancelLifecycle\n"}
+{"Time":"2026-11-25T13:30:46.7666338+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestCancelLifecycle","Output":"--- PASS: TestCancelLifecycle (0.04s)\n"}
+{"Time":"2026-11-25T13:30:46.7666338+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestCancelLifecycle","Elapsed":0.04}
+{"Time":"2026-11-25T13:30:46.7666338+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestFailureCarriesClassifiedError"}
+{"Time":"2026-11-25T13:30:46.7666338+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestFailureCarriesClassifiedError","Output":"=== RUN   TestFailureCarriesClassifiedError\n"}
+{"Time":"2026-11-25T13:30:46.7771463+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestFailureCarriesClassifiedError","Output":"--- PASS: TestFailureCarriesClassifiedError (0.01s)\n"}
+{"Time":"2026-11-25T13:30:46.7771463+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestFailureCarriesClassifiedError","Elapsed":0.01}
+{"Time":"2026-11-25T13:30:46.7771463+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestResolverFailure"}
+{"Time":"2026-11-25T13:30:46.7771463+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestResolverFailure","Output":"=== RUN   TestResolverFailure\n"}
+{"Time":"2026-11-25T13:30:46.7878285+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestResolverFailure","Output":"--- PASS: TestResolverFailure (0.01s)\n"}
+{"Time":"2026-11-25T13:30:46.7878285+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestResolverFailure","Elapsed":0.01}
+{"Time":"2026-11-25T13:30:46.7878285+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestUnknownDriverAndKind"}
+{"Time":"2026-11-25T13:30:46.7878285+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestUnknownDriverAndKind","Output":"=== RUN   TestUnknownDriverAndKind\n"}
+{"Time":"2026-11-25T13:30:46.7984568+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestUnknownDriverAndKind","Output":"--- PASS: TestUnknownDriverAndKind (0.01s)\n"}
+{"Time":"2026-11-25T13:30:46.7984568+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestUnknownDriverAndKind","Elapsed":0.01}
+{"Time":"2026-11-25T13:30:46.7984568+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough"}
+{"Time":"2026-11-25T13:30:46.7984568+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough","Output":"=== RUN   TestPagingPassthrough\n"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough","Output":"--- PASS: TestPagingPassthrough (0.01s)\n"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough","Elapsed":0.01}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestCloseWaitsForLoads"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestCloseWaitsForLoads","Output":"=== RUN   TestCloseWaitsForLoads\n"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestCloseWaitsForLoads","Output":"--- PASS: TestCloseWaitsForLoads (0.00s)\n"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestCloseWaitsForLoads","Elapsed":0}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe","Output":"=== RUN   TestIdentityKeysAreStableAndLengthSafe\n"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe","Output":"--- PASS: TestIdentityKeysAreStableAndLengthSafe (0.00s)\n"}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe","Elapsed":0}
+{"Time":"2026-11-25T13:30:46.8090775+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"PASS\n"}
+{"Time":"2026-11-25T13:30:46.8114355+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"ok  \topstool/internal/core/browse\t0.563s\n"}
+{"Time":"2026-11-25T13:30:46.8114355+08:00","Action":"pass","Package":"opstool/internal/core/browse","Elapsed":0.563}

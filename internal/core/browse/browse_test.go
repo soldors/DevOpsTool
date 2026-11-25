@@ -142,6 +142,9 @@ func TestReadyFlowAndPayload(t *testing.T) {
 	if result.Page.Total != 7 || len(result.Relations) != 1 || result.Relations[0].Name != "服务器清单" {
 		t.Fatalf("分页与内容不符: %+v", result)
 	}
+	if len(result.Identities) != 1 || result.Identities[0].Key == "" || result.Identities[0].Schema != "public" || result.Identities[0].Relation != "服务器清单" {
+		t.Fatalf("对象身份不符: %+v", result.Identities)
+	}
 	if terminal.Generation != 1 || terminal.SessionID != "sess-1" {
 		t.Fatalf("代次/会话归属错误: %+v", terminal)
 	}
@@ -314,5 +317,28 @@ func TestCloseWaitsForLoads(t *testing.T) {
 	_, err = s.Start(context.Background(), testTarget, "sess", 2, BrowseRequest{Kind: KindSchemas})
 	if !core.IsKind(err, core.ErrState) {
 		t.Fatalf("关闭后应拒绝: %v", err)
+	}
+}
+
+func TestIdentityKeysAreStableAndLengthSafe(t *testing.T) {
+	req := BrowseRequest{Kind: KindRelations, Database: "db:中文", Schema: "a:b", Page: core.Paging{Limit: 1, Offset: 0}}
+	first := &BrowseResult{Relations: []core.RelationInfo{{Schema: "a:b", Name: "c", Kind: core.RelationTable}}}
+	second := &BrowseResult{Relations: []core.RelationInfo{{Schema: "a:b", Name: "c", Kind: core.RelationTable}}}
+	a, b := resultIdentities(req, first, "ignored"), resultIdentities(req, second, "ignored")
+	if len(a) != 1 || len(b) != 1 || a[0].Key != b[0].Key {
+		t.Fatalf("分页身份不稳定: %+v / %+v", a, b)
+	}
+	ambiguous := &BrowseResult{Relations: []core.RelationInfo{{Schema: "a", Name: "b:c", Kind: core.RelationTable}}}
+	if resultIdentities(req, ambiguous, "ignored")[0].Key == a[0].Key {
+		t.Fatal("长度前缀未能区分边界不同的名称")
+	}
+	columnsReq := BrowseRequest{Kind: KindColumns, Database: "db", Schema: "s", Relation: "t"}
+	columns := &BrowseResult{Columns: []core.ColumnInfo{
+		{Schema: "s", Table: "t", Name: "dup", Position: 1},
+		{Schema: "s", Table: "t", Name: "dup", Position: 2},
+	}}
+	ids := resultIdentities(columnsReq, columns, "ignored")
+	if len(ids) != 2 || ids[0].Key == ids[1].Key {
+		t.Fatalf("重名列身份未按 ordinal 区分: %+v", ids)
 	}
 }
