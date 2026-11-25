@@ -1,0 +1,34 @@
+{"Time":"2026-11-25T16:52:58.0287142+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:52:58.0540817+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules"}
+{"Time":"2026-11-25T16:52:58.0540817+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"=== RUN   TestNV31G6BrokenSSHHealthyModules\n"}
+{"Time":"2026-11-25T16:52:58.0815222+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"    ui_v32_modules_v31audit_windows_test.go:1328: G6 SSH 撤下 + 健康 API 回环发送 200\n"}
+{"Time":"2026-11-25T16:52:58.1014019+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"    ui_v32_modules_v31audit_windows_test.go:1359: G6 恢复信任 → 冷启动真实连接成功\n"}
+{"Time":"2026-11-25T16:52:58.1030165+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"--- PASS: TestNV31G6BrokenSSHHealthyModules (0.05s)\n"}
+{"Time":"2026-11-25T16:52:58.1030165+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Elapsed":0.05}
+{"Time":"2026-11-25T16:52:58.1030165+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3OversizeLineRecovery"}
+{"Time":"2026-11-25T16:52:58.1030165+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3OversizeLineRecovery","Output":"=== RUN   TestNV31G3OversizeLineRecovery\n"}
+{"Time":"2026-11-25T16:52:58.1115817+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3OversizeLineRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:2268: G3 超限行 1100KB 计损坏不中止；前后记录可读；续写去重通过\n"}
+{"Time":"2026-11-25T16:52:58.1121141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3OversizeLineRecovery","Output":"--- PASS: TestNV31G3OversizeLineRecovery (0.01s)\n"}
+{"Time":"2026-11-25T16:52:58.1121141+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3OversizeLineRecovery","Elapsed":0.01}
+{"Time":"2026-11-25T16:52:58.1121141+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy"}
+{"Time":"2026-11-25T16:52:58.1121141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Output":"=== RUN   TestNV31G7AuditFilterDetailCopy\n"}
+{"Time":"2026-11-25T16:52:58.1522058+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Output":"    ui_v32_modules_v31audit_windows_test.go:2638: G7 摘要 \"审计 16:52:58 · SQL · run-query · ops@127.0.0.1:5432/db · 成功 · 79 ms\"（脱敏通过）+ 过期详情守卫通过\n"}
+{"Time":"2026-11-25T16:52:58.1532917+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Output":"--- PASS: TestNV31G7AuditFilterDetailCopy (0.04s)\n"}
+{"Time":"2026-11-25T16:52:58.1532917+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Elapsed":0.04}
+{"Time":"2026-11-25T16:52:58.1532917+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8SSHTrustFailureAssetAvailability"}
+{"Time":"2026-11-25T16:52:58.1532917+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8SSHTrustFailureAssetAvailability","Output":"=== RUN   TestNV31G8SSHTrustFailureAssetAvailability\n"}
+{"Time":"2026-11-25T16:52:58.1632162+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8SSHTrustFailureAssetAvailability","Output":"    ui_v32_modules_v31audit_windows_test.go:2664: G8-a 指纹变更阻断 + 信任库保持旧值\n"}
+{"Time":"2026-11-25T16:52:58.1753298+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8SSHTrustFailureAssetAvailability","Output":"    ui_v32_modules_v31audit_windows_test.go:2675: G8-b 修正指纹后连接成功\n"}
+{"Time":"2026-11-25T16:52:58.1753298+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8SSHTrustFailureAssetAvailability","Output":"    ui_v32_modules_v31audit_windows_test.go:2680: G8-c 会话/资产行为正常\n"}
+{"Time":"2026-11-25T16:52:58.1781053+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8SSHTrustFailureAssetAvailability","Output":"--- PASS: TestNV31G8SSHTrustFailureAssetAvailability (0.02s)\n"}
+{"Time":"2026-11-25T16:52:58.1786258+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8SSHTrustFailureAssetAvailability","Elapsed":0.02}
+{"Time":"2026-11-25T16:52:58.1786258+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover"}
+{"Time":"2026-11-25T16:52:58.1786258+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"=== RUN   TestNV31G9EnvAssetSaveRecover\n"}
+{"Time":"2026-11-25T16:52:58.1803007+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2704: G9-a 失效引用 kind=\"invalid\" msg=\"凭据引用不存在\"\n"}
+{"Time":"2026-11-25T16:52:58.1808228+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2716: G9-b 修正后回环送达 200\n"}
+{"Time":"2026-11-25T16:52:58.1818953+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2736: G9-c 冷重开资产读回一致\n"}
+{"Time":"2026-11-25T16:52:58.1825351+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"--- PASS: TestNV31G9EnvAssetSaveRecover (0.00s)\n"}
+{"Time":"2026-11-25T16:52:58.1825351+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Elapsed":0}
+{"Time":"2026-11-25T16:52:58.1830597+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:52:58.1888187+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.160s\n"}
+{"Time":"2026-11-25T16:52:58.1888187+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.16}
