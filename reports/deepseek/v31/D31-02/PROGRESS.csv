@@ -24,3 +24,8 @@ D3172,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31FilterUpDownBoundar
 D3173,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31ComposeAttribution,组合归属按 inputTarget field=sql-obj-search
 D3174,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31ComposeDedupe,连续两次提交追加两次(单事件一次语义)
 D3175,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31EmptyComposeKeepsDraft,空组合提交不改草稿
+D3176,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31CancelThenNewInput,取消组合后新输入不吞字
+D3177,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31EscFindOldCommitIgnored,Esc关闭查找后旧查询状态重置
+D3178,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31DetailOpenComposeFocus,详情关闭回焦对象(组合切焦点恢复)
+D3179,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31ComposeEndOnClose,窗口关停组合安全结束不panic
+D3180,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31NoSurrogateSplit,代理对解码为单rune 往返一致
