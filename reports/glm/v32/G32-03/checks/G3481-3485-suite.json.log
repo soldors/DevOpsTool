@@ -1,0 +1,31 @@
+{"Time":"2026-11-25T22:29:55.7823455+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:29:55.7973483+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation"}
+{"Time":"2026-11-25T22:29:55.7973483+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"=== RUN   TestNV32G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-25T22:30:25.802645+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1146: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-25T22:30:25.8522164+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"--- PASS: TestNV32G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-25T22:30:25.8522164+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-25T22:30:25.8522164+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs"}
+{"Time":"2026-11-25T22:30:25.8522164+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"=== RUN   TestNV32G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-25T22:30:25.858597+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"    ui_v32_modules_followup_windows_test.go:1277: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-25T22:30:25.8613398+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"--- PASS: TestNV32G10SameNameAcrossDirs (0.06s)\n"}
+{"Time":"2026-11-25T22:30:25.8613398+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Elapsed":0.06}
+{"Time":"2026-11-25T22:30:25.8613398+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect"}
+{"Time":"2026-11-25T22:30:25.8613398+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"=== RUN   TestNV32G3MidTransferDisconnect\n"}
+{"Time":"2026-11-25T22:30:25.8963468+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2208: G3 断连时点字节=17 终态=\"failed\"\n"}
+{"Time":"2026-11-25T22:30:25.9300219+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2236: G3 重试成功 新ID=xfers-a39c9df252854c482545dfb1 哈希一致（旧ID=xfers-a926b7075689b94c3a6295ed 终态=failed）\n"}
+{"Time":"2026-11-25T22:30:25.9315711+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"--- PASS: TestNV32G3MidTransferDisconnect (0.07s)\n"}
+{"Time":"2026-11-25T22:30:25.9315711+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Elapsed":0.07}
+{"Time":"2026-11-25T22:30:25.9315711+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation"}
+{"Time":"2026-11-25T22:30:25.9315711+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"=== RUN   TestNV31G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-25T22:30:55.9348189+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"    ui_v32_modules_v31audit_windows_test.go:774: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-25T22:30:55.93602+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"--- PASS: TestNV31G8CancelLateResponseIsolation (30.00s)\n"}
+{"Time":"2026-11-25T22:30:55.93602+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Elapsed":30}
+{"Time":"2026-11-25T22:30:55.93602+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry"}
+{"Time":"2026-11-25T22:30:55.93602+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"=== RUN   TestNV31G9TransferInterruptReconnectRetry\n"}
+{"Time":"2026-11-25T22:30:56.100366+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_v31audit_windows_test.go:1545: G9 中断终态=\"canceled\"\n"}
+{"Time":"2026-11-25T22:30:56.1238351+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_v31audit_windows_test.go:1572: G9 中断=canceled → 恢复重下成功（传输 ID 独立 xfers-86d34b7ffd3dd34e3b50b271/xfers-3640e26266cfb971ffcd6244）\n"}
+{"Time":"2026-11-25T22:30:56.1254113+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"--- PASS: TestNV31G9TransferInterruptReconnectRetry (0.19s)\n"}
+{"Time":"2026-11-25T22:30:56.1254113+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Elapsed":0.19}
+{"Time":"2026-11-25T22:30:56.1254113+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:30:56.1291046+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t60.347s\n"}
+{"Time":"2026-11-25T22:30:56.1302094+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":60.348}
