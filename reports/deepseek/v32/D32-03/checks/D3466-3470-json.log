@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T22:43:10.4652174+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:43:10.5043442+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32CSVSelectorCancel"}
+{"Time":"2026-11-25T22:43:10.5049+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVSelectorCancel","Output":"=== RUN   TestV32CSVSelectorCancel\n"}
+{"Time":"2026-11-25T22:43:10.5135472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVSelectorCancel","Output":"--- PASS: TestV32CSVSelectorCancel (0.01s)\n"}
+{"Time":"2026-11-25T22:43:10.5135472+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32CSVSelectorCancel","Elapsed":0.01}
+{"Time":"2026-11-25T22:43:10.5135472+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathSwapUsesFrozen"}
+{"Time":"2026-11-25T22:43:10.5135472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathSwapUsesFrozen","Output":"=== RUN   TestV32CSVPathSwapUsesFrozen\n"}
+{"Time":"2026-11-25T22:43:10.8455489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathSwapUsesFrozen","Output":"--- PASS: TestV32CSVPathSwapUsesFrozen (0.33s)\n"}
+{"Time":"2026-11-25T22:43:10.8455489+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathSwapUsesFrozen","Elapsed":0.33}
+{"Time":"2026-11-25T22:43:10.8455489+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathModuleSwitch"}
+{"Time":"2026-11-25T22:43:10.8455489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathModuleSwitch","Output":"=== RUN   TestV32CSVPathModuleSwitch\n"}
+{"Time":"2026-11-25T22:43:10.8482792+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathModuleSwitch","Output":"--- PASS: TestV32CSVPathModuleSwitch (0.00s)\n"}
+{"Time":"2026-11-25T22:43:10.8482792+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathModuleSwitch","Elapsed":0}
+{"Time":"2026-11-25T22:43:10.8482792+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathCloseNoOrphan"}
+{"Time":"2026-11-25T22:43:10.8482792+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathCloseNoOrphan","Output":"=== RUN   TestV32CSVPathCloseNoOrphan\n"}
+{"Time":"2026-11-25T22:43:10.8504173+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathCloseNoOrphan","Output":"--- PASS: TestV32CSVPathCloseNoOrphan (0.00s)\n"}
+{"Time":"2026-11-25T22:43:10.8504173+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32CSVPathCloseNoOrphan","Elapsed":0}
+{"Time":"2026-11-25T22:43:10.8504173+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32CSVSortFilterReadback"}
+{"Time":"2026-11-25T22:43:10.8504173+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVSortFilterReadback","Output":"=== RUN   TestV32CSVSortFilterReadback\n"}
+{"Time":"2026-11-25T22:43:11.1783935+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CSVSortFilterReadback","Output":"--- PASS: TestV32CSVSortFilterReadback (0.33s)\n"}
+{"Time":"2026-11-25T22:43:11.1783935+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32CSVSortFilterReadback","Elapsed":0.33}
+{"Time":"2026-11-25T22:43:11.1886936+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:43:11.1939623+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.729s\n"}
+{"Time":"2026-11-25T22:43:11.1939623+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.729}
