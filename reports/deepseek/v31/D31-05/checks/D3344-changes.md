@@ -9,3 +9,4 @@
    -  修: 无 focusAfterPaint 且 SQL 查找打开且 keyboardFocus 时，保留前一帧 `sql-find-input` 焦点目标。
    -  修前复现: 隐藏 Scintilla 子窗注入最小化/恢复 + 重排，焦点不在查找输入。
 ## 其余为测试与报告（36 文件 2368 插入），无其他产品行为变更。
+# group9 evidence

@@ -8,3 +8,4 @@
 | 结果区 | 行身份/复制/NULL 区别 | resultRow 身份、rowOriginal | D31-03 D3201-D3240 |
 | 无障碍 | 实验 UIA 默认关 | provider 生命周期/降级 GDI | D31-04 D3253-D3300 |
 差异与偏离：无未接受的界面偏离；实机项(目标机/异DPI/RDP/IME/Narrator)列为缺口，不作接受。
+# group9 evidence
