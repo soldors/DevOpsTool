@@ -1,0 +1,5 @@
+host appliedDPI=144 scale=150%
+v32-win-x64.exe OK pid=44552 hwnd=0x30AC0 window=[287,176,1420,843] client=1133x666
+v32-win-x86.exe OK pid=45828 hwnd=0x40AC0 window=[287,176,1420,843] client=1133x666
+OpsTool-Win7-x64.exe OK pid=58060 hwnd=0x50AC0 window=[287,176,1420,843] client=1133x666
+OpsTool-Win7-x86.exe OK pid=56452 hwnd=0x60AC0 window=[287,176,1420,843] client=1133x666
