@@ -1,0 +1,5 @@
+night-v30 DeepSeek env snapshot (host)
+hostOS=Windows 11 Pro build 26300 x64
+Go=go1.26.1 windows/amd64 ; Win7 patch go available
+Scintilla=embedded ; PG16=embedded loopback available
+missing: exclusive foreground desktop, real Microsoft Pinyin IME, different-DPI 2nd display, RDP session, Narrator, standalone Win7SP1 x86 / Win10 target machine
