@@ -24,3 +24,8 @@ G3522,PASS,b23bf7df95c1b876e4910a912fd4b83315bd6966,INJECT,checks/G3521-3525-sui
 G3523,PASS,b23bf7df95c1b876e4910a912fd4b83315bd6966,LOOPBACK,checks/G3521-3525-suite.json.log,TestNV32G8CancelLateResponseIsolation,测试期间编辑目标旧代次不覆盖
 G3524,PASS,b23bf7df95c1b876e4910a912fd4b83315bd6966,LOOPBACK,checks/G3521-3525-suite.json.log,TestNV32G4ProdAssetReadonlyLoopback,生产测试资产各自口径嵌入PG只读
 G3525,PASS,b23bf7df95c1b876e4910a912fd4b83315bd6966,INJECT,checks/G3521-3525-suite.json.log,TestNV32G9EnvAssetSaveRecover,同路径冷重开保留只读环境驱动
+G3526,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV31G9AssetCredentialReopen,旧版本合成配置加载引用所有权
+G3527,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV31G9EnvAssetSaveRecover,DPAPI独立临时目录冷重开可解析
+G3528,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV31G8CredentialBindFailureRecovery,凭据缺失与损坏错误类别
+G3529,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV32G9AssetCredentialReopen,中断口径以重开引用稳定验证(迁移专项注入记G3550补测)
+G3530,PASS,d3027f738d5cac18aa2d00bac413b072c3ff5f4c,INJECT,checks/G3526-3530-suite.json.log,TestNV31G10SameNameAcrossDirs,解除故障重试幂等引用稳定
