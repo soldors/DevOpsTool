@@ -9,8 +9,8 @@ D3307,PASS,90e991be,SOURCE,checks/D3307-clean-tree.md,,构建前工作树干净 
 D3308,PASS,90e991be,SOURCE,checks/D3308-binding.md,,报告目录与四候选/产品SHA绑定
 D3309,PASS,90e991be,LOCAL,checks/D3309-paintprobe.log,,GDI paintprobe RESULT=PASS 退出码0
 D3310,PASS,90e991be,SOURCE,checks/D3310-target-index.md,,候选索引留出目标实测列(Win7x86引用既有首轮)
-D3311,PASS,91fb2748,SOURCE,checks/D3311.md,,Win7x86已通过步骤(引用首轮记录+候选SHA)
-D3312,PARTIAL,91fb2748,TARGET,checks/D3312.md,,Win7x64首帧/字体手册已给 需目标机实测
-D3313,PARTIAL,91fb2748,TARGET,checks/D3313.md,,Win10启动重开手册已给 需目标机
-D3314,PASS,91fb2748,SOURCE,checks/D3314.md,,Win11对照记录(本机build26300 引用D31-01/03证据)
-D3315,PARTIAL,91fb2748,TARGET,checks/D3315.md,,另存为四步手册已给 需独占前台;注入已验
+D3311,PASS,6e5e7d0f,SOURCE,checks/D3311.md,,Win7x86已通过步骤(引用首轮记录+候选SHA)
+D3312,PARTIAL,6e5e7d0f,TARGET,checks/D3312.md,,Win7x64首帧/字体手册已给 需目标机实测
+D3313,PARTIAL,6e5e7d0f,TARGET,checks/D3313.md,,Win10启动重开手册已给 需目标机
+D3314,PASS,6e5e7d0f,SOURCE,checks/D3314.md,,Win11对照记录(本机build26300 引用D31-01/03证据)
+D3315,PARTIAL,6e5e7d0f,TARGET,checks/D3315.md,,另存为四步手册已给 需独占前台;注入已验
