@@ -13,6 +13,7 @@
 #include <cwchar>
 #include <atomic>
 #include <string>
+#include <cstdlib>
 
 static DWORD gTargetPid=0;
 
@@ -126,7 +127,93 @@ static HWND FindByClassPid(const wchar_t* cls, DWORD pid){
     return ctx.found;
 }
 
+static std::string ToUtf8(const wchar_t* w) {
+    if (!w) return "";
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+    if (n <= 1) return "";
+    std::string s((size_t)n - 1, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, &s[0], n, nullptr, nullptr);
+    return s;
+}
+
+static std::string RuntimeIdText(IUIAutomationElement* e) {
+    if (!e) return "[]";
+    SAFEARRAY* a = nullptr;
+    if (FAILED(e->GetRuntimeId(&a))) return "[]";
+    std::string s = FormatRuntimeId(a);
+    SafeArrayDestroy(a);
+    return s;
+}
+
+static void PrintElement(const char* tag, IUIAutomationElement* e) {
+    if (!e) { printf("%s <null>\n", tag); return; }
+    BSTR name = nullptr; e->get_CurrentName(&name);
+    CONTROLTYPEID ct = 0; e->get_CurrentControlType(&ct);
+    RECT r{}; e->get_CurrentBoundingRectangle(&r);
+    printf("%s name=\"%s\" ct=%d rt=%s bounds=[%ld,%ld,%ld,%ld]\n", tag,
+           ToUtf8(name).c_str(), (int)ct, RuntimeIdText(e).c_str(),
+           (long)r.left, (long)r.top, (long)r.right, (long)r.bottom);
+    if (name) SysFreeString(name);
+}
+
+// --dump-tree <pid>: 外部枚举根与子树（最多 24 个节点），用于实验 UIA 启用后的验收。
+static int DumpTree(DWORD pid) {
+    HWND hw = FindByClassPid(L"OpsToolWorkbench", pid);
+    if (!hw) { printf("FAIL workbench window not found pid=%lu\n", pid); return 4; }
+    IUIAutomationElement* root = nullptr;
+    if (FAILED(gAuto->ElementFromHandle(hw, &root)) || !root) { printf("FAIL ElementFromHandle\n"); return 5; }
+    PrintElement("ROOT", root);
+    IUIAutomationTreeWalker* w = nullptr;
+    gAuto->get_ControlViewWalker(&w);
+    if (!w) { printf("FAIL walker\n"); return 5; }
+    IUIAutomationElement* child = nullptr;
+    if (SUCCEEDED(w->GetFirstChildElement(root, &child)) && child) {
+        int n = 0;
+        while (child && n < 24) {
+            PrintElement("CHILD", child);
+            IUIAutomationElement* next = nullptr;
+            w->GetNextSiblingElement(child, &next);
+            child->Release();
+            child = next;
+            n++;
+        }
+        printf("DUMP children=%d\n", n);
+    } else {
+        printf("DUMP children=0\n");
+    }
+    w->Release();
+    root->Release();
+    return 0;
+}
+
+// --from-point <pid> <x> <y>: 外部 FromPoint 命中节点。
+static int FromPoint(DWORD pid, int x, int y) {
+    POINT pt{x, y};
+    IUIAutomationElement* e = nullptr;
+    if (FAILED(gAuto->ElementFromPoint(pt, &e)) || !e) { printf("FAIL ElementFromPoint\n"); return 6; }
+    int ep = 0; e->get_CurrentProcessId(&ep);
+    printf("from_point pid=%d target_pid=%lu hit=1\n", ep, (unsigned long)pid);
+    PrintElement("POINT", e);
+    e->Release();
+    return 0;
+}
 int wmain(int argc, wchar_t** argv){
+    if (argc >= 3 && wcscmp(argv[1], L"--dump-tree") == 0) {
+        HRESULT co0 = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        printf("receiver mode=dump-tree coinit=0x%08lx\n", (unsigned long)co0);
+        if (FAILED(co0)) return 3;
+        if (FAILED(CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IUIAutomation), (void**)&gAuto))) { printf("FAIL CoCreateInstance CUIAutomation\n"); return 3; }
+        int rc = DumpTree(wcstoul(argv[2], nullptr, 10));
+        gAuto->Release(); CoUninitialize(); return rc;
+    }
+    if (argc >= 5 && wcscmp(argv[1], L"--from-point") == 0) {
+        HRESULT co0 = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        printf("receiver mode=from-point coinit=0x%08lx\n", (unsigned long)co0);
+        if (FAILED(co0)) return 3;
+        if (FAILED(CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IUIAutomation), (void**)&gAuto))) { printf("FAIL CoCreateInstance CUIAutomation\n"); return 3; }
+        int rc = FromPoint(wcstoul(argv[2], nullptr, 10), _wtoi(argv[3]), _wtoi(argv[4]));
+        gAuto->Release(); CoUninitialize(); return rc;
+    }
     if(argc<3 || argc>4 || (argc==4 && wcscmp(argv[3],L"--invoke")!=0)){
         fprintf(stderr,"Usage: uia_receiver.exe <fixture-class> <test-pid> [--invoke]\n");
         return 2;
@@ -253,3 +340,7 @@ int wmain(int argc, wchar_t** argv){
     printf("EXIT\n"); fflush(stdout);
     return ready && nonzero?0:1;
 }
+
+
+
+
