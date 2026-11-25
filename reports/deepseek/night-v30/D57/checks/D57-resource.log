@@ -1,0 +1,5 @@
+=== RUN   TestN30LongWideResource
+    ui_night30_sql_longwide_resource_windows_test.go:32: 10k x10 sort: elapsed=131.6283ms gdi base=0 after=0
+--- PASS: TestN30LongWideResource (0.14s)
+PASS
+ok  	opstool/cmd/opstool	0.162s
