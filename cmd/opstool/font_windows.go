@@ -81,12 +81,12 @@ func recordFont(role, requested, actual string) {
 
 // pickAvailable 按字体栈挑选第一个实际安装的族；都没有则返回栈末作为兜底。
 func pickAvailable(stack []string) string {
+	if len(stack) == 0 {
+		return "Segoe UI"
+	}
 	installed := loadInstalledFonts()
 	if len(installed) == 0 {
-		if len(stack) > 0 {
-			return stack[0]
-		}
-		return "Segoe UI"
+		return stack[0]
 	}
 	for _, name := range stack {
 		if installed[strings.ToLower(name)] {
