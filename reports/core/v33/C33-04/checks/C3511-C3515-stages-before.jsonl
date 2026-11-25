@@ -1,0 +1,18 @@
+{"Time":"2026-11-26T02:59:34.3328257+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T02:59:34.3452246+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages"}
+{"Time":"2026-11-26T02:59:34.3452246+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages","Output":"=== RUN   TestV33C3511TempStages\n"}
+{"Time":"2026-11-26T02:59:34.3452246+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3513"}
+{"Time":"2026-11-26T02:59:34.3452246+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3513","Output":"=== RUN   TestV33C3511TempStages/C3513\n"}
+{"Time":"2026-11-26T02:59:34.3528395+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3513","Output":"    v33_stage_failure_test.go:28: flush terminal = {Kind:export ID:xfers-06b9ffe3a0b3e74e77bd9310 SessionID: Generation:0 Seq:2 At:2026-11-26 02:59:34.3462518 +0800 CST m=+0.003094301 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:\u003cnil\u003e State:failed Err:export.write: storage: 写入失败 Payload:\u003cnil\u003e}\n"}
+{"Time":"2026-11-26T02:59:34.3533796+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3513","Output":"--- FAIL: TestV33C3511TempStages/C3513 (0.01s)\n"}
+{"Time":"2026-11-26T02:59:34.3533796+08:00","Action":"fail","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3513","Elapsed":0.01}
+{"Time":"2026-11-26T02:59:34.3533796+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3515"}
+{"Time":"2026-11-26T02:59:34.3533796+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3515","Output":"=== RUN   TestV33C3511TempStages/C3515\n"}
+{"Time":"2026-11-26T02:59:34.3564232+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3515","Output":"    v33_stage_failure_test.go:49: close terminal = {Kind:export ID:xfers-652ef7844c6efab7b52e6973 SessionID: Generation:0 Seq:2 At:2026-11-26 02:59:34.3564232 +0800 CST m=+0.013265701 StartedAt:0001-01-01 00:00:00 +0000 UTC Target:\u003cnil\u003e State:failed Err:export.write: storage: 临时文件关闭失败 Payload:\u003cnil\u003e}\n"}
+{"Time":"2026-11-26T02:59:34.3582893+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3515","Output":"--- FAIL: TestV33C3511TempStages/C3515 (0.00s)\n"}
+{"Time":"2026-11-26T02:59:34.3582893+08:00","Action":"fail","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages/C3515","Elapsed":0}
+{"Time":"2026-11-26T02:59:34.3582893+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages","Output":"--- FAIL: TestV33C3511TempStages (0.01s)\n"}
+{"Time":"2026-11-26T02:59:34.3582893+08:00","Action":"fail","Package":"opstool/internal/core/export","Test":"TestV33C3511TempStages","Elapsed":0.01}
+{"Time":"2026-11-26T02:59:34.3582893+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"FAIL\n"}
+{"Time":"2026-11-26T02:59:34.3608969+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"FAIL\topstool/internal/core/export\t0.028s\n"}
+{"Time":"2026-11-26T02:59:34.3608969+08:00","Action":"fail","Package":"opstool/internal/core/export","Elapsed":0.028}

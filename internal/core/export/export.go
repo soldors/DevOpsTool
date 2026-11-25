@@ -63,7 +63,8 @@ type Service struct {
 	tasks  map[core.TransferID]*exportTask
 	wg     sync.WaitGroup
 	closed bool
-	// replaceFile 供测试注入提交失败；生产实现按平台保证目标替换。
+	// 文件阶段钩子供测试注入故障；生产实现使用系统调用。
+	createTemp    func(dir, pattern string) (*os.File, error)
 	replaceFile   func(from, to string) error
 	flushWriter   func(*bufio.Writer) error
 	syncFile      func(*os.File) error
@@ -75,6 +76,7 @@ func NewService(events *core.Dispatcher) *Service {
 	return &Service{
 		events:        events,
 		tasks:         make(map[core.TransferID]*exportTask),
+		createTemp:    os.CreateTemp,
 		replaceFile:   replaceTarget,
 		flushWriter:   func(w *bufio.Writer) error { return w.Flush() },
 		syncFile:      func(f *os.File) error { return f.Sync() },
@@ -215,7 +217,7 @@ func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) 
 		s.fail(ctx, id, ce)
 		return nil, ce
 	}
-	temp, err := os.CreateTemp(dir, ".export-*.csv.part")
+	temp, err := s.createTemp(dir, ".export-*.csv.part")
 	if err != nil {
 		ce := core.NewError(core.ErrStorage, "export.temp", "无法创建临时文件", err)
 		s.fail(ctx, id, ce)
@@ -232,7 +234,7 @@ func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) 
 	})
 	if werr == nil {
 		if ferr := s.flushWriter(writer); ferr != nil {
-			werr = core.NewError(core.ErrStorage, "export.write", "写入失败", ferr)
+			werr = core.NewError(core.ErrStorage, "export.flush", "临时文件刷新失败", ferr)
 		}
 	}
 	if werr == nil {
@@ -245,7 +247,7 @@ func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) 
 	closeErr := s.closeFile(temp)
 	if werr == nil {
 		if closeErr != nil {
-			werr = core.NewError(core.ErrStorage, "export.write", "临时文件关闭失败", closeErr)
+			werr = core.NewError(core.ErrStorage, "export.close", "临时文件关闭失败", closeErr)
 		}
 	}
 	if werr == nil {
