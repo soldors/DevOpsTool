@@ -1,0 +1,20 @@
+{"Time":"2026-11-25T22:33:13.2006822+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:33:13.21952+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose"}
+{"Time":"2026-11-25T22:33:13.21952+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"=== RUN   TestNV32G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-25T22:33:13.7788797+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"    ui_v32_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"--- PASS: TestNV32G3SlowAPICancelOnClose (0.56s)\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Elapsed":0.56}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"=== RUN   TestNV32G7CompactKeyboardDispatch\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"    ui_v32_modules_followup_windows_test.go:2355: G7 sftp-download Enter 派发成功（97cc80c 修复复验）\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"    ui_v32_modules_followup_windows_test.go:2378: G7 ssh-toggle Enter 白名单已生效（上游采纳 day-v22 建议）\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"    ui_v32_modules_followup_windows_test.go:2387: G7 审计 Esc 回焦通过\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"--- PASS: TestNV32G7CompactKeyboardDispatch (0.00s)\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Elapsed":0}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens","Output":"=== RUN   TestG107DarkThemeTokens\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens","Output":"--- PASS: TestG107DarkThemeTokens (0.00s)\n"}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens","Elapsed":0}
+{"Time":"2026-11-25T22:33:13.785954+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:33:13.787167+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.586s\n"}
+{"Time":"2026-11-25T22:33:13.787167+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.586}
