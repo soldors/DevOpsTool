@@ -24,3 +24,8 @@ D3672,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33CloseMiddleLifecycl
 D3673,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33ThemeLifecycle,深浅主题往返后HWND不变且文本不变
 D3674,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33ShrinkLifecycle,缩短多字节草稿后选择夹紧且停在rune边界
 D3675,PASS,007199bb,INJECT,checks/D3671-3675-json.log,TestV33RebuildColdRestore,销毁重建后文本/选区/首可见行冷恢复
+D3676,PASS,208f6700,INJECT,checks/D3676-3678-json.log,TestV33IMEToFind,搜索域提交甲后切查找提交乙 两字段互不污染
+D3677,PASS,208f6700,INJECT,checks/D3676-3678-json.log,TestV33IMEToFilter,查找域提交查后切过滤提交丙 各写各字段
+D3678,PASS,208f6700,INJECT,checks/D3676-3678-json.log,TestV33IMECancelKeepsInput,取消组合保留原过滤词 新字可继续输入
+D3679,PARTIAL,208f6700,LOCAL,checks/D3679-real-ime.md,,真实微软拼音候选窗与提交需独占前台 注入归属已验
+D3680,PARTIAL,208f6700,LOCAL,checks/D3680-real-ime-tabs.md,,真实多标签未提交组合落点需独占前台
