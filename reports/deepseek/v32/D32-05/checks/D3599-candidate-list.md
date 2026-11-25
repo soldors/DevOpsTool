@@ -7,3 +7,4 @@
 | 冒烟 | 四者 smoke=0、paintprobe PASS、keyboardprobe 六模块 OK |
 | 整线计数 | 250 行（PASS 205 / PARTIAL 45 / BLOCKED 0，见 D3598-chain.log 与 D3600 台账） |
 说明：报告提交不改变候选字节（构建源固定为 ba299bb3）。
+<!-- group10 -->
