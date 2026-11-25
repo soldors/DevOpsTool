@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3151,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31ThreeTabsCJK,三标签中文+𝕏😀 文本往返完整 HWND 有效
+D3152,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31AnchorCaretDirection,反向[5,2]/正向[1,4]方向独立保持
+D3153,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31FirstVisiblePerTab,首可见行 2/1 各标签独立
+D3154,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31CloseMiddleHWND,关中间仅中窗失效 邻居活
+D3155,PASS,b67efd44,INJECT,checks/D3151-3155-json.log,TestV31ThemeKeepsText,切深色主题后文本不变
