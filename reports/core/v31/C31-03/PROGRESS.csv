@@ -24,3 +24,8 @@ C3222,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.js
 C3223,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3223,短行缺列按 NULL 参与排序与 IsNull 筛选；无越界 panic且快照内容保持不变。
 C3224,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3224,"重复列名 dup 按位置 0/1 分别排序和筛选，最终源索引 1 的单元为 2,y,b。"
 C3225,PASS,b4962eada01b66118011a85b6a90ce040ee4b46f,INJECT,checks/C3221-C3225.jsonl,TestV31C31Result/C3225,"排序筛选后 Reset 恢复 Total=3、源索引 [0,1,2] 与标签 c,a,b。"
+C3226,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3226,"选中 r1 被筛掉后 RowIndexOf 返回 -1,false；消费端已冻结 PageRow 仍保留原行数据。"
+C3227,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3227,"23 行按 10,10,3 分页；末页 limit=100 仍收敛为 3 行，越尾 offset=23 返回空。"
+C3228,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3228,"选中 r7 后页长从 5 增至 20；RowID、源索引 7 和单元文本归属保持不变。"
+C3229,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3229,全行筛除后 Total=0、Rows/Page 为 nil且无行身份；Reset 恢复 3 行源序。
+C3230,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3230,"冻结旧顺序 [3,2,1,0] 后改为升序；独立 CSV 回读仍为 d,c,b,a，复用旧索引未被改序污染。"
