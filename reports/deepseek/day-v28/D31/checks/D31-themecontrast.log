@@ -1,0 +1,4 @@
+=== RUN   TestD28ThemeContrast
+--- PASS: TestD28ThemeContrast (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
