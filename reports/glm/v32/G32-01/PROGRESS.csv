@@ -24,3 +24,8 @@ G3372,PASS,b875367d53135f5469e430707ba4096e52ddb51c,LOOPBACK,checks/G3371-3375-s
 G3373,PASS,b875367d53135f5469e430707ba4096e52ddb51c,INJECT,checks/G3371-3375-suite.json.log,TestNV31G7AuditCrashReopenConsistency,旧G3139/3140三终态唯一+尾行恢复去重
 G3374,PASS,b875367d53135f5469e430707ba4096e52ddb51c,LOOPBACK,checks/G3371-3375-suite.json.log,TestNV31G8FailureRecoveryPrompts,旧G3141-3144页面可见错误+重试恢复+本地取消
 G3375,PASS,b875367d53135f5469e430707ba4096e52ddb51c,INJECT,checks/G3371-3375-suite.json.log,TestNV31G8CredentialBindFailureRecovery,旧G3148凭据引用失效恢复
+G3376,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,LOOPBACK,checks/G3376-3380-suite.json.log,TestNV31G4InFlightCancelTabSwitchRetry,在飞取消+B先完成+迟到守卫审计唯一
+G3377,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,LOOPBACK,checks/G3376-3380-suite.json.log,TestNV31G3SamePathCompetition,真实SFTP同路径竞争
+G3378,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,LOOPBACK,checks/G3376-3380-suite.json.log,TestNV31G7OverwritePathCompetition,覆盖确认路径竞争旧字节保护
+G3379,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,INJECT,checks/G3376-3380-suite.json.log,TestNV31G8ScreenshotIsolation,截图隔离工作台
+G3380,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,LOOPBACK,checks/G3376-3380-suite.json.log,TestNV31G4AuditSubprocessHalfLine,子进程半行审计修复
