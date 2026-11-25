@@ -1,0 +1,2 @@
+224f31d4632049e3b8fba459643d936fbe5e5486b4580f984543eda1246b1907 *D:/Codes/DevOpsTool/.cache/v31-core-build/C31-02/sqltext-amd64.test.exe
+64b7ae6119f89daadfdd9137b7657dee59f52fad9f41ba9403f97556ef6c92ba *D:/Codes/DevOpsTool/.cache/v31-core-build/C31-02/sqltext-x86.test.exe

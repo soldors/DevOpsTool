@@ -1,0 +1,6 @@
+=== RUN   TestV31C31SQL
+=== RUN   TestV31C31SQL/C3189
+    v31_sqltext_test.go:458: arch_summary=0:8:SELECT 1;10:18:SELECT 2;|0:17:SELECT '中😀;';19:49:SELECT $标签$甲;乙$标签$;|0:20:SELECT 1 AS foo$bar$;43:51:SELECT 2;|0:16:SELECT E'a\'b;c';18:27:SELECT $1;|
+--- PASS: TestV31C31SQL (0.00s)
+    --- PASS: TestV31C31SQL/C3189 (0.00s)
+PASS
