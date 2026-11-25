@@ -19,3 +19,8 @@ G3367,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,LOOPBACK,checks/G3366-3370-s
 G3368,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,INJECT,checks/G3366-3370-suite.json.log,TestNV31G7CompactKeyboardDispatch,旧G3126/3127键盘路由sftp-download+无关焦点拒绝
 G3369,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,INJECT,checks/G3366-3370-suite.json.log,TestNV31G9SelectorSessionChanged,旧G3124/3128/3149选择器会话改变阻止失效传输
 G3370,PASS,e6d9a5726e2d1eb64993eb6b293aa0c5505f41ab,INJECT,checks/G3366-3370-suite.json.log,TestNV31G9SSHBridgeInitFailureRecovery,旧G3129/3147坏信任库桥初始化失败恢复
+G3371,PASS,b875367d53135f5469e430707ba4096e52ddb51c,LOOPBACK,checks/G3371-3375-suite.json.log,TestNV31G9TransferInterruptReconnectRetry,旧G3130传输中断+恢复重试哈希一致
+G3372,PASS,b875367d53135f5469e430707ba4096e52ddb51c,LOOPBACK,checks/G3371-3375-suite.json.log,TestNV31G4ProdAssetReadonlyLoopback,旧G3109资产只读回环（嵌入PG最小权限角色）
+G3373,PASS,b875367d53135f5469e430707ba4096e52ddb51c,INJECT,checks/G3371-3375-suite.json.log,TestNV31G7AuditCrashReopenConsistency,旧G3139/3140三终态唯一+尾行恢复去重
+G3374,PASS,b875367d53135f5469e430707ba4096e52ddb51c,LOOPBACK,checks/G3371-3375-suite.json.log,TestNV31G8FailureRecoveryPrompts,旧G3141-3144页面可见错误+重试恢复+本地取消
+G3375,PASS,b875367d53135f5469e430707ba4096e52ddb51c,INJECT,checks/G3371-3375-suite.json.log,TestNV31G8CredentialBindFailureRecovery,旧G3148凭据引用失效恢复
