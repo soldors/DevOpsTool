@@ -1,0 +1,9 @@
+OpsTool-Win7-x64.exe | arch=x86-64 | sha256=63EAFB4FDD9C472FFD6507721749E84AC9EA2B5AEE00E41528D3A64C85B115F3 | size=25334272 | smoke=0 | keyboardprobe=0
+OpsTool-Win7-x86.exe | arch=i386 | sha256=E3831BA74C86D87BB50CB9E360899B77C289E7476A94CFB3708C02FC27505F86 | size=23203840 | smoke=0 | keyboardprobe=0
+v32-win-x64.exe | arch=x86-64 | sha256=508408C50E31BBD9F6C82B04163301F468F9C2F7BE01935D771CBF4BBFE737ED | size=25332736 | smoke=0 | keyboardprobe=0
+v32-win-x86.exe | arch=i386 | sha256=4F03467C5BC06105675D08A7D9D5D5C3FB8FECF28730D89F1CD00DE3EF723554 | size=23202816 | smoke=0 | keyboardprobe=0
+sourceSHA=ba299bb313d5229da8ae1f4b8ff182a80f91955a
+branch=v32-deepseek
+hostOS=Win11 build26300 x64
+buildGo=go version go1.26.1 windows/amd64
+win7Go=go version go1.26.1 windows/amd64
