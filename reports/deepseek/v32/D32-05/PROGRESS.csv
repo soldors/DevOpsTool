@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3551,PASS,22aa3db6,SOURCE,checks/D3551-provenance.md,,四候选由同一源码SHA构建 分支与报告目录与本地dist绑定
+D3552,PASS,22aa3db6,BUILD,checks/D3552-build-x64.md,,标准x64 PE=x86-64 冒烟0 键盘探针0
+D3553,PASS,22aa3db6,BUILD,checks/D3553-build-x86.md,,标准x86 PE=i386 冒烟0 键盘探针0
+D3554,PASS,22aa3db6,BUILD,checks/D3554-build-win7.md,,Win7x64/x86用补丁Go构建 架构正确 冒烟0
+D3555,PASS,22aa3db6,BUILD,checks/D3555-dualarch-smoke.md,,四候选双架构冒烟与键盘探针均退出0
