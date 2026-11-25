@@ -1,0 +1,25 @@
+{"Time":"2026-11-25T17:00:20.3544881+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:00:20.373738+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived"}
+{"Time":"2026-11-25T17:00:20.3742778+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Output":"=== RUN   TestV1202G1471EchoServerReceived\n"}
+{"Time":"2026-11-25T17:00:20.3798734+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Output":"--- PASS: TestV1202G1471EchoServerReceived (0.01s)\n"}
+{"Time":"2026-11-25T17:00:20.3869283+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Elapsed":0.01}
+{"Time":"2026-11-25T17:00:20.3869283+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1473HeadersAndBodyBytes"}
+{"Time":"2026-11-25T17:00:20.3869283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1473HeadersAndBodyBytes","Output":"=== RUN   TestV1202G1473HeadersAndBodyBytes\n"}
+{"Time":"2026-11-25T17:00:20.3869283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1473HeadersAndBodyBytes","Output":"--- PASS: TestV1202G1473HeadersAndBodyBytes (0.00s)\n"}
+{"Time":"2026-11-25T17:00:20.3869283+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1473HeadersAndBodyBytes","Elapsed":0}
+{"Time":"2026-11-25T17:00:20.3869283+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest"}
+{"Time":"2026-11-25T17:00:20.3869283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"=== RUN   TestNV32G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-25T17:00:20.3898305+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"    ui_v32_modules_followup_windows_test.go:348: G2 api.json sha256=7a4d7892255ca48e6ac59f7c431830043acd1bc040da2d3d22b7173c7d04780d requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"--- PASS: TestNV32G2TwoRequestDiskDigest (0.01s)\n"}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Elapsed":0.01}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG85ParamParsingEdgeCases"}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85ParamParsingEdgeCases","Output":"=== RUN   TestG85ParamParsingEdgeCases\n"}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85ParamParsingEdgeCases","Output":"--- PASS: TestG85ParamParsingEdgeCases (0.00s)\n"}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG85ParamParsingEdgeCases","Elapsed":0}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G424BareKeysConsistency"}
+{"Time":"2026-11-25T17:00:20.3903681+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G424BareKeysConsistency","Output":"=== RUN   TestV702G424BareKeysConsistency\n"}
+{"Time":"2026-11-25T17:00:20.3920056+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G424BareKeysConsistency","Output":"--- PASS: TestV702G424BareKeysConsistency (0.00s)\n"}
+{"Time":"2026-11-25T17:00:20.3920056+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G424BareKeysConsistency","Elapsed":0}
+{"Time":"2026-11-25T17:00:20.3920056+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:00:20.3973079+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.042s\n"}
+{"Time":"2026-11-25T17:00:20.3973079+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.043}
