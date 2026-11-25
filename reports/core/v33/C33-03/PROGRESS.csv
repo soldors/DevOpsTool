@@ -14,3 +14,8 @@ C3462,PASS,6fa35cd8be96744b05c0c6c75a5afcadd66c58f8,SOURCE,checks/C3461-C3465-ti
 C3463,PASS,6fa35cd8be96744b05c0c6c75a5afcadd66c58f8,SOURCE,checks/C3461-C3465-time.jsonl,TestV33C3461TimeComparison/C3463,Nanosecond fractional differences remain ordered while equivalent scale representations compare equal.
 C3464,PASS,6fa35cd8be96744b05c0c6c75a5afcadd66c58f8,SOURCE,checks/C3461-C3465-time.jsonl,TestV33C3461TimeComparison/C3464,A date equals midnight UTC and sorts before a timestamp one nanosecond later.
 C3465,PASS,6fa35cd8be96744b05c0c6c75a5afcadd66c58f8,SOURCE,checks/C3461-C3465-time.jsonl,TestV33C3461TimeComparison/C3465,Valid times sort before invalid text which retains byte order and case-insensitive equality.
+C3466,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3466,Equal-value rows retain their original snapshot order through stable sorting.
+C3467,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3467,Multi-column ascending and descending specifications produce the expected total order.
+C3468,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3468,Switching from ascending to descending preserves stable order within equal values.
+C3469,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3469,An old RowID selection remains locatable after sorting and filtering.
+C3470,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3470,A replacement snapshot gets an isolated view and does not inherit old row identities.
