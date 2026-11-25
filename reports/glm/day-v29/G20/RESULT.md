@@ -1,0 +1,17 @@
+# G20 · 非 SQL 正常入口串联 · RESULT
+
+Status: PASS
+
+Evidence: LOOPBACK|checks/G20-run.log
+
+## 结论
+
+双目录同名下载归属
+
+定向回归：`TestNV30G10SameNameAcrossDirs`。
+
+## 命令与退出码
+
+`go test ./cmd/opstool/ -run 'TestNV30G10SameNameAcrossDirs' -v` → exit 0。
+
+（检查点前移。）
