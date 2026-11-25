@@ -1,0 +1,17 @@
+{"Time":"2026-11-25T23:28:45.5117866+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:28:45.544827+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation"}
+{"Time":"2026-11-25T23:28:45.544827+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Output":"=== RUN   TestNV32G8ScreenshotIsolation\n"}
+{"Time":"2026-11-25T23:28:45.7768997+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Output":"    ui_v32_modules_followup_windows_test.go:2430: G8 隔离断言成立：pid=47452 边界=240x120 门禁放行=1 外窗拒绝=1（像素取证由驱动矩形裁剪承载）\n"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Output":"--- PASS: TestNV32G8ScreenshotIsolation (0.23s)\n"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Elapsed":0.23}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens","Output":"=== RUN   TestG107DarkThemeTokens\n"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens","Output":"--- PASS: TestG107DarkThemeTokens (0.00s)\n"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG107DarkThemeTokens","Elapsed":0}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix","Output":"=== RUN   TestG107DPIScalingMatrix\n"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix","Output":"--- PASS: TestG107DPIScalingMatrix (0.00s)\n"}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix","Elapsed":0}
+{"Time":"2026-11-25T23:28:45.7843005+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:28:45.8005202+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.288s\n"}
+{"Time":"2026-11-25T23:28:45.8005202+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.289}

@@ -1,0 +1,8 @@
+[23:23:27.148] phase begin
+[23:23:28.908] shot shots/g3539-01-dark-audit.png 1280x800
+[23:23:29.019] dark-audit: exited=True exitcode=0
+[23:23:30.771] shot shots/g3539-02-light-trace.png 1280x800
+[23:23:30.884] light-trace: exited=True exitcode=0
+[23:23:30.887] own-window CopyFromScreen only (GetWindowRect bounds of own hwnd)
+[23:23:31.221] fixture exited=True code=0
+[23:23:31.223] ALL PHASES COMPLETE
