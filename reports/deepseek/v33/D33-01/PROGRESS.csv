@@ -19,3 +19,8 @@ D3617,PASS,9b0dd857,INJECT,checks/D3616-3618-json.log,TestV33SettingsExclusive,t
 D3618,PASS,9b0dd857,INJECT,checks/D3616-3618-json.log,TestV33RestoreButtonWhenMaximized,最大化时中间窗控语义切为还原且角落属标题栏
 D3619,PARTIAL,9b0dd857,LOCAL,checks/D3619-doubleclick.md,,实体双击最大化/还原落点未取证 命中与还原语义已INJECT验证
 D3620,PARTIAL,9b0dd857,LOCAL,checks/D3620-drag.md,,实体拖动落点未取证 拖动区命中与控件互斥已INJECT验证
+D3621,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33UIFontMissingFallback,UI首选缺失回退已装族且中英混排宽度可测
+D3622,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33MonoFallback,等宽栈解析为已装族且iiii/MMMM宽度可测
+D3623,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33BrandFont,品牌字体族已装且标题宽度为正
+D3624,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33MixedBaseline,中文/拉丁/补充平面混排宽度可测且不小于各部分
+D3625,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33HighDPINameEllipsis,144/192DPI超长名称页签宽度受220上限且不越客户区
