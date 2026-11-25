@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T11:23:24.5287311+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:23:24.5557044+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31BrandBlankDrag"}
+{"Time":"2026-11-25T11:23:24.5557044+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31BrandBlankDrag","Output":"=== RUN   TestV31BrandBlankDrag\n"}
+{"Time":"2026-11-25T11:23:24.5606227+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31BrandBlankDrag","Output":"--- PASS: TestV31BrandBlankDrag (0.00s)\n"}
+{"Time":"2026-11-25T11:23:24.5606227+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31BrandBlankDrag","Elapsed":0}
+{"Time":"2026-11-25T11:23:24.5606227+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSettingsNoDrag"}
+{"Time":"2026-11-25T11:23:24.5606227+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSettingsNoDrag","Output":"=== RUN   TestV31ThemeSettingsNoDrag\n"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSettingsNoDrag","Output":"--- PASS: TestV31ThemeSettingsNoDrag (0.00s)\n"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSettingsNoDrag","Elapsed":0}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31WindowButtonsInBar"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31WindowButtonsInBar","Output":"=== RUN   TestV31WindowButtonsInBar\n"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31WindowButtonsInBar","Output":"--- PASS: TestV31WindowButtonsInBar (0.00s)\n"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31WindowButtonsInBar","Elapsed":0}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31NavMargins"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31NavMargins","Output":"=== RUN   TestV31NavMargins\n"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31NavMargins","Output":"--- PASS: TestV31NavMargins (0.00s)\n"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31NavMargins","Elapsed":0}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31MaximizedNoBorder"}
+{"Time":"2026-11-25T11:23:24.5611767+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31MaximizedNoBorder","Output":"=== RUN   TestV31MaximizedNoBorder\n"}
+{"Time":"2026-11-25T11:23:24.5626233+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31MaximizedNoBorder","Output":"--- PASS: TestV31MaximizedNoBorder (0.00s)\n"}
+{"Time":"2026-11-25T11:23:24.5626233+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31MaximizedNoBorder","Elapsed":0}
+{"Time":"2026-11-25T11:23:24.5658143+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:23:24.5706214+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.042s\n"}
+{"Time":"2026-11-25T11:23:24.5706214+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.042}
