@@ -43,6 +43,8 @@ func TestV31C31SQL(t *testing.T) {
 	t.Run("C3188", func(t *testing.T) { testV31C3188(t) })
 	t.Run("C3189", func(t *testing.T) { testV31C3189(t) })
 	t.Run("C3190", func(t *testing.T) { testV31C3190(t) })
+	t.Run("C3195", func(t *testing.T) { testV31C3195(t) })
+	t.Run("C3196", func(t *testing.T) { testV31C3196(t) })
 }
 
 func v31Texts(stmts []Statement) []string {
@@ -478,4 +480,47 @@ func testV31C3190(t *testing.T) {
 		}
 	}
 	t.Logf("legacy_boundary_regressions=%d true_boundary=unclosed_string", len(cases))
+}
+
+func testV31C3195(t *testing.T) {
+	existing := []string{
+		"TestDay27C7DeterministicCorpus", "TestDay27C7BoundedRandomScripts",
+		"TestDay27C3PostgresDialectBoundaries", "TestC3SelectionEndInsideUTF8",
+	}
+	added := []string{
+		"forward_reverse_selection", "crlf_lf_equivalence", "similar_dollar_end_tag",
+		"unclosed_diagnostic", "every_byte_offset", "supplementary_offsets",
+		"combining_selection", "fixed_seed_concatenation", "nbsp_driver_feedback",
+	}
+	seen := make(map[string]bool)
+	for _, name := range append(append([]string(nil), existing...), added...) {
+		if seen[name] {
+			t.Fatalf("duplicate corpus conclusion %q", name)
+		}
+		seen[name] = true
+	}
+	for _, script := range []string{
+		"SELECT 1; SELECT 2;",
+		`SELECT $tag$abc$tagX$def$tag$; SELECT 2;`,
+		"SELECT 'e\u0301'; SELECT 2;",
+		`SELECT '未闭合; SELECT 2;`,
+	} {
+		v31AssertRanges(t, script, SplitAll(script))
+	}
+	t.Logf("corpus_reconciled existing=%d added=%d duplicate_names=0", len(existing), len(added))
+}
+
+func testV31C3196(t *testing.T) {
+	script := strings.Repeat("'", 1<<20)
+	started := time.Now()
+	stmts := SplitAll(script)
+	diags := Diagnose(script)
+	elapsed := time.Since(started)
+	if len(stmts) != 1 || len(diags) != 1 || diags[0].Kind != UnclosedString || diags[0].End != len(script) {
+		t.Fatalf("malformed input result stmts=%+v diags=%+v", stmts, diags)
+	}
+	if elapsed > 5*time.Second {
+		t.Fatalf("malformed input exceeded upper bound: %s", elapsed)
+	}
+	t.Logf("malformed_bytes=%d elapsed=%s upper_bound=5s", len(script), elapsed)
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,6 +23,9 @@ func TestV31C31Dialect(t *testing.T) {
 	t.Run("C3177", func(t *testing.T) { testV31C3177(t, f) })
 	t.Run("C3179", func(t *testing.T) { testV31C3179(t, f) })
 	t.Run("C3180", func(t *testing.T) { testV31C3180(t, f) })
+	t.Run("C3191", func(t *testing.T) { testV31C3191(t, f) })
+	t.Run("C3192", func(t *testing.T) { testV31C3192(t, f) })
+	t.Run("C3194", func(t *testing.T) { testV31C3194(t, f) })
 }
 
 func testV31C3152(t *testing.T, f *v31CatalogFixture) {
@@ -161,6 +165,63 @@ func testV31C3180(t *testing.T, f *v31CatalogFixture) {
 			t.Fatalf("PG%d driver unexpectedly accepted NBSP", major)
 		}
 		t.Logf("PG%d client_preserves_nbsp=true driver_error=%s", major, errKind(err))
+	}
+}
+
+func testV31C3191(t *testing.T, f *v31CatalogFixture) {
+	script := "SELECT 1; SELECT '选中;值' AS value; SELECT 99;"
+	start := strings.Index(script, "SELECT '选中;值'")
+	end := start + len("SELECT '选中;值' AS value")
+	st, ok := sqltext.Locate(script, start, end)
+	if !ok {
+		t.Fatal("selection not located")
+	}
+	var value string
+	if err := f.conn(t, 15).QueryRow(context.Background(), st.Text).Scan(&value); err != nil {
+		t.Fatal(err)
+	}
+	if value != "选中;值" {
+		t.Fatalf("PG15 value=%q", value)
+	}
+	t.Logf("PG15 locate_range=[%d,%d) value=%q", st.Start, st.End, value)
+}
+
+func testV31C3192(t *testing.T, f *v31CatalogFixture) {
+	script := "SELECT 1; SELECT '选中;值' AS value; SELECT 99;"
+	start := strings.Index(script, "SELECT '选中;值'")
+	end := start + len("SELECT '选中;值' AS value")
+	st, ok := sqltext.Locate(script, start, end)
+	if !ok {
+		t.Fatal("selection not located")
+	}
+	var value string
+	if err := f.conn(t, 16).QueryRow(context.Background(), st.Text).Scan(&value); err != nil {
+		t.Fatal(err)
+	}
+	if value != "选中;值" {
+		t.Fatalf("PG16 value=%q", value)
+	}
+	t.Logf("PG16 locate_range=[%d,%d) value=%q", st.Start, st.End, value)
+}
+
+func testV31C3194(t *testing.T, f *v31CatalogFixture) {
+	script := "SELEC 1; SELECT 2 AS value;"
+	stmts := sqltext.SplitAll(script)
+	if len(stmts) != 2 {
+		t.Fatalf("recovery split = %+v", stmts)
+	}
+	for _, major := range []int{15, 16} {
+		if _, err := f.conn(t, major).Exec(context.Background(), stmts[0].Text); err == nil {
+			t.Fatalf("PG%d invalid fragment unexpectedly succeeded", major)
+		}
+		var value int
+		if err := f.conn(t, major).QueryRow(context.Background(), stmts[1].Text).Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		if value != 2 {
+			t.Fatalf("PG%d recovery value=%d", major, value)
+		}
+		t.Logf("PG%d failed_fragment=separate recovery_value=2", major)
 	}
 }
 

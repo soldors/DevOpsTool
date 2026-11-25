@@ -1,0 +1,13 @@
+{"Time":"2026-11-25T14:29:01.0038161+08:00","Action":"start","Package":"opstool/internal/core/sqltext"}
+{"Time":"2026-11-25T14:29:01.0248876+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL"}
+{"Time":"2026-11-25T14:29:01.0248876+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL","Output":"=== RUN   TestV31C31SQL\n"}
+{"Time":"2026-11-25T14:29:01.0248876+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3195"}
+{"Time":"2026-11-25T14:29:01.0248876+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3195","Output":"=== RUN   TestV31C31SQL/C3195\n"}
+{"Time":"2026-11-25T14:29:01.0259655+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3195","Output":"    v31_sqltext_test.go:510: corpus_reconciled existing=4 added=9 duplicate_names=0\n"}
+{"Time":"2026-11-25T14:29:01.0259655+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3195","Output":"--- PASS: TestV31C31SQL/C3195 (0.00s)\n"}
+{"Time":"2026-11-25T14:29:01.0259655+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL/C3195","Elapsed":0}
+{"Time":"2026-11-25T14:29:01.0259655+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL","Output":"--- PASS: TestV31C31SQL (0.00s)\n"}
+{"Time":"2026-11-25T14:29:01.0259655+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV31C31SQL","Elapsed":0}
+{"Time":"2026-11-25T14:29:01.0259655+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"PASS\n"}
+{"Time":"2026-11-25T14:29:01.0281806+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"ok  \topstool/internal/core/sqltext\t0.023s\n"}
+{"Time":"2026-11-25T14:29:01.0281806+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Elapsed":0.024}
