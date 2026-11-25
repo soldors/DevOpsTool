@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:13:01.947386+08:00","Action":"start","Package":"opstool/internal/core/sqltext"}
+{"Time":"2026-11-26T02:13:01.9606369+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries"}
+{"Time":"2026-11-26T02:13:01.9606369+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries","Output":"=== RUN   TestV33C3411UTF8Boundaries\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3411"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3411","Output":"=== RUN   TestV33C3411UTF8Boundaries/C3411\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3411","Output":"--- PASS: TestV33C3411UTF8Boundaries/C3411 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3411","Elapsed":0}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3412"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3412","Output":"=== RUN   TestV33C3411UTF8Boundaries/C3412\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3412","Output":"--- PASS: TestV33C3411UTF8Boundaries/C3412 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3412","Elapsed":0}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3413"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3413","Output":"=== RUN   TestV33C3411UTF8Boundaries/C3413\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3413","Output":"--- PASS: TestV33C3411UTF8Boundaries/C3413 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3413","Elapsed":0}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3414"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3414","Output":"=== RUN   TestV33C3411UTF8Boundaries/C3414\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3414","Output":"--- PASS: TestV33C3411UTF8Boundaries/C3414 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3414","Elapsed":0}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3415"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3415","Output":"=== RUN   TestV33C3411UTF8Boundaries/C3415\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3415","Output":"--- PASS: TestV33C3411UTF8Boundaries/C3415 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries/C3415","Elapsed":0}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries","Output":"--- PASS: TestV33C3411UTF8Boundaries (0.00s)\n"}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3411UTF8Boundaries","Elapsed":0}
+{"Time":"2026-11-26T02:13:01.9611632+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"PASS\n"}
+{"Time":"2026-11-26T02:13:01.9632719+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"ok  \topstool/internal/core/sqltext\t0.016s\n"}
+{"Time":"2026-11-26T02:13:01.9632719+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Elapsed":0.016}
