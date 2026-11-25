@@ -5,3 +5,8 @@ D3103,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31CompactMainOps,1000
 D3104,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31MinWidthReachable,760 宽编辑区/结果区正且分栏在两者间
 D3105,PASS,6f8dd53f,INJECT,checks/D3101-3105-json.log,TestV31ColdStartWithDetail,详情冷启动 inspectorOn=true 主区不重叠 inspector
 
+D3106,PASS,b0a5fba1,INJECT,checks/D3106-3108-json.log,TestV31NegativeCoordInvariant,负坐标与原点同尺寸编辑区宽度一致(平移不变)
+D3107,PASS,b0a5fba1,INJECT,checks/D3106-3108-json.log,TestV31CenterSmallScreen,800x600 小屏初始窗口在工作区内
+D3108,PASS,b0a5fba1,INJECT,checks/D3106-3108-json.log,TestV31RestoreFirstEditor,恢复后编辑区矩形有效
+D3109,PASS,b0a5fba1,LOCAL,checks/D3109-paintprobe.log,,空白悬停200次 paintCount_delta=0;GDI 104->103;RESULT=PASS
+D3110,PASS,b0a5fba1,SOURCE,checks/D3110-firstframe-diff.md,,正常/紧凑首帧差异:仅侧栏与内容区压缩,顶栏/状态栏/分栏结构一致
