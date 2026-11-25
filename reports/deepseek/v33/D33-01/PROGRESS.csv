@@ -44,8 +44,8 @@ D3642,PARTIAL,624484e6,TARGET,checks/D3642-win7x64.md,,Win7x64实机冷启动/�
 D3643,PARTIAL,624484e6,TARGET,checks/D3643-win10.md,,独立Win10同尺寸布局对照缺 Win11数值已记录
 D3644,PARTIAL,624484e6,TARGET,checks/D3644-target-dpi.md,,异DPI真实命中与WM_DPICHANGED缺 SIM_DPI与本机150%已备
 D3645,PARTIAL,624484e6,TARGET,checks/D3645-rdp.md,,RDP重连后文本/焦点/几何缺
-D3646,PASS,9472d6a7,LOCAL,checks/D3646-window-rect.log,,候选启动窗口287-1420x843客户区1133x666 记录SHA与实际冒烟
-D3647,PASS,9472d6a7,SOURCE,checks/D3647-focus-table.md,,焦点事件表(切标签/模块/提示/详情/查找/模态/重排)与对应用例
-D3648,PASS,9472d6a7,LOCAL,checks/D3648-shot-index.md,,截图索引 1280x800 light 96DPI amd64
-D3649,PASS,9472d6a7,SOURCE,checks/D3649-negative-scope.md,,负例(焦点落空/模块往返)与仅注入覆盖范围及待验项
-D3650,PASS,9472d6a7,SOURCE,checks/D3646-window-record.md,,包FINAL/INTEGRATION与复跑输入已提交 交接D33-02
+D3646,PASS,aaa88063,LOCAL,checks/D3646-window-rect.log,,候选启动窗口287-1420x843客户区1133x666 记录SHA与实际冒烟
+D3647,PASS,aaa88063,SOURCE,checks/D3647-focus-table.md,,焦点事件表(切标签/模块/提示/详情/查找/模态/重排)与对应用例
+D3648,PASS,aaa88063,LOCAL,checks/D3648-shot-index.md,,截图索引 1280x800 light 96DPI amd64
+D3649,PASS,aaa88063,SOURCE,checks/D3649-negative-scope.md,,负例(焦点落空/模块往返)与仅注入覆盖范围及待验项
+D3650,PASS,aaa88063,SOURCE,checks/D3646-window-record.md,,包FINAL/INTEGRATION与复跑输入已提交 交接D33-02
