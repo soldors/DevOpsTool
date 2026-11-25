@@ -28,6 +28,11 @@ func TestV31C31Result(t *testing.T) {
 	t.Run("C3218", func(t *testing.T) { testV31C3218(t) })
 	t.Run("C3219", func(t *testing.T) { testV31C3219(t) })
 	t.Run("C3220", func(t *testing.T) { testV31C3220(t) })
+	t.Run("C3221", func(t *testing.T) { testV31C3221(t) })
+	t.Run("C3222", func(t *testing.T) { testV31C3222(t) })
+	t.Run("C3223", func(t *testing.T) { testV31C3223(t) })
+	t.Run("C3224", func(t *testing.T) { testV31C3224(t) })
+	t.Run("C3225", func(t *testing.T) { testV31C3225(t) })
 }
 
 func testV31C3201(t *testing.T) {
@@ -445,6 +450,121 @@ func testV31C3220(t *testing.T) {
 		}
 	}
 	t.Logf("predicates=3 expected_source_indices=[5,0] visible_order=[r5,r0]")
+}
+
+func testV31C3221(t *testing.T) {
+	snapshot := buildSnapshot([][]string{
+		{"1", "a"}, {"2", "b"}, {"1", "c"}, {"1", "d"},
+	}, col("n", "int4"), col("label", "text"))
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{0, 2, 3, 1})
+	for i, row := range view.Rows() {
+		if row.RowID != RowID(row.Index) || row.Index != []int{0, 2, 3, 1}[i] {
+			t.Fatalf("stable row identity changed: %+v", row)
+		}
+	}
+	t.Logf("equal_value_source_order=[0,2,3] row_ids=[r0,r2,r3] stable=true")
+}
+
+func testV31C3222(t *testing.T) {
+	snapshot := buildSnapshot([][]string{
+		{"A", "2", "x"},
+		{"B", "1", "y"},
+		{"A", "2", "z"},
+		{"A", "1", "w"},
+		{"B", "2", "v"},
+	}, col("group", "text"), col("n", "int4"), col("label", "text"))
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0}, {Column: 1, Desc: true}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{0, 2, 3, 4, 1})
+	view.Reset()
+	if err := view.Sort([]SortKey{{Column: 0, Desc: true}, {Column: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{1, 4, 3, 0, 2})
+	t.Logf("asc_desc_indices=[0,2,3,4,1] desc_asc_indices=[1,4,3,0,2]")
+}
+
+func testV31C3223(t *testing.T) {
+	snapshot := &core.ResultSnapshot{
+		Columns: []core.Column{{Name: "n", TypeName: "int4"}, {Name: "label", TypeName: "text"}, {Name: "amount", TypeName: "numeric"}},
+		Rows: []core.Row{
+			{},
+			{{Value: "2", Text: "2"}},
+			{{Value: "1", Text: "1"}, {Value: nil, Text: ""}, {Value: "", Text: ""}},
+			{{Value: "2", Text: "2"}, {Value: "b", Text: "b"}, {Value: "10", Text: "10"}},
+			{{Value: "2", Text: "2"}, {Value: "a", Text: "a"}, {Value: "2", Text: "2"}},
+		},
+	}
+	before := make([]core.Row, len(snapshot.Rows))
+	for i, row := range snapshot.Rows {
+		before[i] = make(core.Row, len(row))
+		copy(before[i], row)
+	}
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{0, 1, 4, 3, 2})
+	view.Reset()
+	if err := view.Filter([]Filter{{Column: 2, Op: OpIsNull}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{0, 1})
+	if !reflect.DeepEqual(snapshot.Rows, before) {
+		t.Fatalf("short rows mutated: got=%+v want=%+v", snapshot.Rows, before)
+	}
+	t.Logf("short_rows=2 missing_amount_as_null=true no_panic=true snapshot_unchanged=true")
+}
+
+func testV31C3224(t *testing.T) {
+	snapshot := &core.ResultSnapshot{
+		Columns: []core.Column{
+			{Name: "dup", TypeName: "int4"},
+			{Name: "dup", TypeName: "text"},
+			{Name: "tail", TypeName: "text"},
+		},
+		Rows: []core.Row{
+			{{Value: "10", Text: "10"}, {Value: "x", Text: "x"}, {Value: "a", Text: "a"}},
+			{{Value: "2", Text: "2"}, {Value: "y", Text: "y"}, {Value: "b", Text: "b"}},
+		},
+	}
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{1, 0})
+	if err := view.Filter([]Filter{{Column: 1, Op: OpEq, Value: "Y"}}); err != nil {
+		t.Fatal(err)
+	}
+	rows := view.Rows()
+	if len(rows) != 1 || rows[0].Index != 1 || rows[0].Cells[0].Text != "2" || rows[0].Cells[1].Text != "y" || rows[0].Cells[2].Text != "b" {
+		t.Fatalf("duplicate-name positional projection = %+v", rows)
+	}
+	t.Logf("duplicate_column_name=dup positions=0,1 selected_source_index=1 cells=2,y,b")
+}
+
+func testV31C3225(t *testing.T) {
+	snapshot := buildSnapshot([][]string{{"3", "c"}, {"1", "a"}, {"2", "b"}}, col("n", "int4"), col("label", "text"))
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0, Desc: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := view.Filter([]Filter{{Column: 0, Op: OpGe, Value: "2"}}); err != nil {
+		t.Fatal(err)
+	}
+	assertV31Indices(t, view.Rows(), []int{0, 2})
+	view.Reset()
+	assertV31Indices(t, view.Rows(), []int{0, 1, 2})
+	if got := []string{view.Rows()[0].Cells[1].Text, view.Rows()[1].Cells[1].Text, view.Rows()[2].Cells[1].Text}; !reflect.DeepEqual(got, []string{"c", "a", "b"}) {
+		t.Fatalf("reset labels = %q", got)
+	}
+	t.Logf("reset_total=3 source_indices=[0,1,2] labels=c,a,b")
 }
 
 func assertV31Indices(t *testing.T, rows []PageRow, want []int) {
