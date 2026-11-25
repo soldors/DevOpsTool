@@ -2,6 +2,8 @@
 
 先读 tasks/long-run-v33/README.md、contract.md、ownership.json、packages.json 和本线五份任务书。你的责任范围是 PostgreSQL、目录、SQL 分词、结果、执行与 CSV Core，共享入口交 Codex。
 
+开工时读取 tasks/long-run-v31/integration-review-core.md。目录分页、列级 SELECT、跨资产对象身份及词法诊断已进基线，C33-01/02 在现有入口补齐任务书中的场景。amd64 Race 可复用联审的 Zig 加 Windows SDK 链接方式，审计沿用最少数据投影。
+
 C33-01 C3351–C3400 PostgreSQL 目录身份与分页恢复。统一目录身份和页换代，落实旧页丢弃、当前层刷新和同层重试。
 C33-02 C3401–C3450 SQL 选择、诊断与重复执行契约。完善 SQL 定位诊断的范围与分类，保留旧入口的选区语义。
 C33-03 C3451–C3500 结果快照、总序与宽表消费。完善混合数据精度和行身份，测量并减少排序热路径的重复解析。
