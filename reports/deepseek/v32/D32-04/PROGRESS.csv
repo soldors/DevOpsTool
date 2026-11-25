@@ -14,3 +14,8 @@ D3512,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIAPlanNameChange,N
 D3513,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIAPlanStructure,结构计划含ChildAdded/Removed且移除片段携带被移除id
 D3514,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIANoPlanOnSameView,重复发布相同视图不产生属性/结构计划(无重复通知)
 D3515,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIAFocusMatchesKeyboardFocus,UIA focused节点与自绘键盘焦点动作种类一致且唯一
+D3516,PASS,243ceaf4,LOCAL,checks/D3516-receiverB.log,,双fixture(41748/47012)接收器绑定B 事件源均为47012 A未混入
+D3517,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIACloseAKeepBEvents,关A后B继续发布新视图并可取新provider
+D3518,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIAExternalHoldDuringClose,外部持有关闭后内部缓存清零且外部引用保留
+D3519,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIARestartNewIdentity,重启后新provider与新窗口标识 不复用旧实例
+D3520,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIACloseDuringInvokeBounded,关闭与Invoke并发五轮 GDI回基线增量<=8
