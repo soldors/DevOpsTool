@@ -9,3 +9,8 @@ D3107,PASS,b0a5fba1,INJECT,checks/D3106-3108-json.log,TestV31CenterSmallScreen,8
 D3108,PASS,b0a5fba1,INJECT,checks/D3106-3108-json.log,TestV31RestoreFirstEditor,恢复后编辑区矩形有效
 D3109,PASS,b0a5fba1,LOCAL,checks/D3109-paintprobe.log,,空白悬停200次 paintCount_delta=0;GDI 104->103;RESULT=PASS
 D3110,PASS,b0a5fba1,SOURCE,checks/D3110-firstframe-diff.md,,"正常/紧凑首帧差异:仅侧栏与内容区压缩;顶栏/状态栏/分栏结构一致"
+D3111,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31BrandBlankDrag,品牌/空白拖动区命中 hitCaption
+D3112,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31ThemeSettingsNoDrag,主题/设置按钮命中 hitClient 不拖动
+D3113,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31WindowButtonsInBar,最小/最大/关闭均在顶栏内不裁切
+D3114,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31NavMargins,模块 tab 非空且在主题控件左侧内(有效边距)
+D3115,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31MaximizedNoBorder,最大化无边框角落命中 hitCaption
