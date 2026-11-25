@@ -14,3 +14,8 @@ G3562,PARTIAL,4ff584b8837c3274e05f167f370a50043fe445cb,LOCAL,checks/G3562-real-i
 G3563,PARTIAL,4ff584b8837c3274e05f167f370a50043fe445cb,LOCAL,checks/G3563-real-esc-vs-close.log,,对话框打开时WM_KEYDOWN Esc未关闭(通道不复现) Alt+F4等效关闭应用退出码0 复跑条件:真键盘Esc通道确认
 G3564,PASS,4ff584b8837c3274e05f167f370a50043fe445cb,LOCAL,checks/G3564-real-dual-instance.log,,双实例只关一方另一方继续工作截图
 G3565,PASS,4ff584b8837c3274e05f167f370a50043fe445cb,INJECT,checks/G3561-3565-suite.json.log,TestNV31G3SlowAPICancelOnClose,实体按键注入WM_CLOSE与直接清理入口证据差异(逐函数回收)
+G3566,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,LOOPBACK,checks/G3566-3570-suite.json.log,TestNV32G59CloseAuditTempFiles,完成与在飞交错关停终态不重复
+G3567,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,INJECT,checks/G3566-3570-suite.json.log,TestNV31G4AuditSubprocessHalfLine,磁盘占用关停旧文件审计可读
+G3568,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,INJECT,checks/G3566-3570-suite.json.log,TestNV31G6BrokenSSHHealthyModules,寒启动缺配置另模块可用
+G3569,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,INJECT,checks/G3566-3570-suite.json.log,TestNV32G8CancelLateResponseIsolation,重复开关窗迟到回投无崩溃孤儿
+G3570,PASS,f0e5d5df070af3bd9fc0304d1a25702320c47695,LOOPBACK,checks/G3566-3570-suite.json.log,TestNV31G1RealTerminalToAudit,有界门禁屏障复跑竞态失败捕获重试
