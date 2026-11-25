@@ -1,0 +1,16 @@
+{"Time":"2026-11-25T22:25:31.6119311+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:25:31.6314547+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32RepeatTabsResources"}
+{"Time":"2026-11-25T22:25:31.6314547+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RepeatTabsResources","Output":"=== RUN   TestV32RepeatTabsResources\n"}
+{"Time":"2026-11-25T22:25:31.6687114+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32RepeatTabsResources","Output":"--- PASS: TestV32RepeatTabsResources (0.04s)\n"}
+{"Time":"2026-11-25T22:25:31.6687114+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32RepeatTabsResources","Elapsed":0.04}
+{"Time":"2026-11-25T22:25:31.6687114+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32OwnWindowDraftLifecycle"}
+{"Time":"2026-11-25T22:25:31.6687114+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32OwnWindowDraftLifecycle","Output":"=== RUN   TestV32OwnWindowDraftLifecycle\n"}
+{"Time":"2026-11-25T22:25:31.6831491+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32OwnWindowDraftLifecycle","Output":"--- PASS: TestV32OwnWindowDraftLifecycle (0.01s)\n"}
+{"Time":"2026-11-25T22:25:31.6831491+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32OwnWindowDraftLifecycle","Elapsed":0.01}
+{"Time":"2026-11-25T22:25:31.6831491+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32DPIReflowFocusSelectionMirror"}
+{"Time":"2026-11-25T22:25:31.6831491+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32DPIReflowFocusSelectionMirror","Output":"=== RUN   TestV32DPIReflowFocusSelectionMirror\n"}
+{"Time":"2026-11-25T22:25:31.6943536+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32DPIReflowFocusSelectionMirror","Output":"--- PASS: TestV32DPIReflowFocusSelectionMirror (0.01s)\n"}
+{"Time":"2026-11-25T22:25:31.6943536+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32DPIReflowFocusSelectionMirror","Elapsed":0.01}
+{"Time":"2026-11-25T22:25:31.6970673+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:25:31.7017466+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.090s\n"}
+{"Time":"2026-11-25T22:25:31.7017466+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.09}
