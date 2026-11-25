@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:13:35.0510186+08:00","Action":"start","Package":"opstool/internal/core/sqltext"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics","Output":"=== RUN   TestV33C3416SelectionSemantics\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3416"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3416","Output":"=== RUN   TestV33C3416SelectionSemantics/C3416\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3416","Output":"--- PASS: TestV33C3416SelectionSemantics/C3416 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3416","Elapsed":0}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3417"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3417","Output":"=== RUN   TestV33C3416SelectionSemantics/C3417\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3417","Output":"--- PASS: TestV33C3416SelectionSemantics/C3417 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3417","Elapsed":0}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3418"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3418","Output":"=== RUN   TestV33C3416SelectionSemantics/C3418\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3418","Output":"--- PASS: TestV33C3416SelectionSemantics/C3418 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3418","Elapsed":0}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3419"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3419","Output":"=== RUN   TestV33C3416SelectionSemantics/C3419\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3419","Output":"--- PASS: TestV33C3416SelectionSemantics/C3419 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3419","Elapsed":0}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3420"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3420","Output":"=== RUN   TestV33C3416SelectionSemantics/C3420\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3420","Output":"--- PASS: TestV33C3416SelectionSemantics/C3420 (0.00s)\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics/C3420","Elapsed":0}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics","Output":"--- PASS: TestV33C3416SelectionSemantics (0.00s)\n"}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3416SelectionSemantics","Elapsed":0}
+{"Time":"2026-11-26T02:13:35.0621683+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"PASS\n"}
+{"Time":"2026-11-26T02:13:35.0640772+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"ok  \topstool/internal/core/sqltext\t0.013s\n"}
+{"Time":"2026-11-26T02:13:35.0640772+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Elapsed":0.013}
