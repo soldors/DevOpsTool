@@ -1,0 +1,17 @@
+继续 OpsTool v32 DeepSeek 线，执行五包共 250 轮。只读引用 v31 来源 9257f81f 和联审结论。环境或权限缺项如实标注后继续可执行项，普通进度写入仓库，会话边界用 RESUME.md 接力。
+
+进入 D:/Codes/DevOpsTool/.cache/long-run-v32/deepseek-ui，核对分支 v32-deepseek、v32-deepseek-baseline 和首包 start 标签。产品修复源自 2d550349，派发基于 main bf4d6de4。读 AGENT.md、tasks/long-run-v32/README-deepseek.md、contract-deepseek.md、ownership.json、packages.json 与 D32-01 至 D32-05。
+
+D32-01 D3351–D3400 原生外壳、绘制与 v31 补证。补齐真实编辑器 HWND、主题切换图标缓存和失败动作命中这三项证据，交付顶栏、字体与跨尺寸回归。
+D32-02 D3401–D3450 SQL 编辑、查找与真实 IME。从正常快捷键和 Scintilla 多标签入口验证选区、视口、复合字符与查找归属。用真实中文前台补足注入范围。
+D32-03 D3451–D3500 SQL 结果身份、文件导出和历史。交付宽表导航、结果换代、原值复制、CSV 提交与历史详情的完整链路。结果服务和导出核心归 Core，界面端复用现有契约。
+D32-04 D3501–D3550 实验 UIA、外部客户端与窗口资源。保留实验 UIA 默认关闭，用原生 MTA 客户端验证真实 RuntimeID、属性与结构事件、双实例隔离。模型测试与实机读屏各自取证。
+D32-05 D3551–D3600 Win7/Win10 候选、跨屏与整线终验。建立包含审定修复的新四候选，记录源码、PE、SHA256、实际冒烟与各目标机缺项。沿统一产物运行 SQL、窗口、输入法和 UIA 回归。
+
+第一包优先补旧 D3108 的 HWND、D3127 的缓存释放、D3146 的正常失败动作。UIA 包补 D3255/D3261 的原生外部 RuntimeID 和实际回调。建立 v31 49 项 PARTIAL 对照索引。模型、回环、SIM_DPI、LOCAL、TARGET 分层记证据。真实前台、IME、原生对话框、系统剪贴板、异 DPI/RDP、读屏和目标机缺失时写复跑条件，不暂停可执行工作。
+
+只改 DeepSeek 所有权范围内文件。保持默认 GDI 与实验 UIA 默认关闭，原型和规范按项目文档。公共窗口过程、交互路由、GLM 或 Core 缺陷附最小复现交 Codex。DevTools 参考 R01/R03/R05/R07/R09。测试使用自有窗口、合成临时数据和授权回环。
+
+每五轮提交代码和真实证据，再提交追加五行的 PROGRESS.csv。Go 用 go test -json -count=1，记录实际 run/pass 的精确测试名。每包 50 轮封存并生成 FINAL.md/INTEGRATION.md。候选与证据落盘后回报来源 SHA 和实测范围，发布由用户处理。
+
+每包使用 pwsh -NoProfile -File tasks/long-run-v32/status.ps1 -Agent DeepSeek -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v32" -Package D32-01 -RequireCheckpoint，后续替换包名。各包完成跑 -RequireComplete。第五包 end 前写整线 FINAL，最后同入口执行整线 -RequireComplete，向 Codex 提供五包状态、最终 SHA 和证据目录。

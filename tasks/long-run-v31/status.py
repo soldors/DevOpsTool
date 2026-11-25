@@ -144,7 +144,8 @@ def inspect_package(package, worktrees, checkpoint, complete, issues, *, version
     local = []
     if git(tree, "branch", "--show-current").strip() != package["branch"]:
         local.append("unexpected branch")
-    baseline = rev(tree, f"refs/tags/{version}-baseline")
+    baseline_tag = package.get("baselineTag", f"{version}-baseline")
+    baseline = rev(tree, f"refs/tags/{baseline_tag}")
     head = rev(tree, "HEAD")
     start = rev(tree, f"refs/tags/{version}-{ident}-start", optional=True)
     end = rev(tree, f"refs/tags/{version}-{ident}-end", optional=True)

@@ -16,6 +16,8 @@ v31 首包留有 50 条台账，后四包各 5 条，且部分已有行的引用
 
 [复制整线提示词](prompt-glm.txt) · [执行约定](contract.md) · [机检包定义](packages.json) · [文件所有权](ownership.json)
 
+[同批 DeepSeek 队列](README-deepseek.md)
+
 ## 查看进度
 
 ```powershell
