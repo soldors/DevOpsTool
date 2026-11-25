@@ -1,0 +1,29 @@
+{"Time":"2026-11-25T16:19:45.5604508+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:19:45.5884388+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G1DownloadInjectedDialog"}
+{"Time":"2026-11-25T16:19:45.5884388+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1DownloadInjectedDialog","Output":"=== RUN   TestNV32G1DownloadInjectedDialog\n"}
+{"Time":"2026-11-25T16:19:45.6534035+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1DownloadInjectedDialog","Output":"--- PASS: TestNV32G1DownloadInjectedDialog (0.07s)\n"}
+{"Time":"2026-11-25T16:19:45.7027382+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G1DownloadInjectedDialog","Elapsed":0.07}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"=== RUN   TestNV31G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"    ui_v32_modules_v31audit_windows_test.go:71: G2 api.json sha256=ac8fbe6800dc6ac60ca599f0b864a548066a8d765e1c4639401f41a9c04b5603 requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"--- PASS: TestNV31G2TwoRequestDiskDigest (0.00s)\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Elapsed":0}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"=== RUN   TestNV31G2AuthBindingLoopback\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"    ui_v32_modules_v31audit_windows_test.go:128: G2 回环实收 [GET /day18-g2-r1 auth=\"Bearer ***（已脱敏）\" bodylen=0 POST /day18-g2-r2 auth=\"Bearer ***（已脱敏）\" bodylen=7]\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"--- PASS: TestNV31G2AuthBindingLoopback (0.01s)\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Elapsed":0.01}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8ZeroByteAndUnicodeDownload"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8ZeroByteAndUnicodeDownload","Output":"=== RUN   TestNV31G8ZeroByteAndUnicodeDownload\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8ZeroByteAndUnicodeDownload","Output":"    ui_v32_modules_v31audit_windows_test.go:565: G8 中文与零字节下载终态/字节/目录收尾全部通过\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8ZeroByteAndUnicodeDownload","Output":"--- PASS: TestNV31G8ZeroByteAndUnicodeDownload (0.03s)\n"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8ZeroByteAndUnicodeDownload","Elapsed":0.03}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit"}
+{"Time":"2026-11-25T16:19:45.7032927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"=== RUN   TestNV31G1RealTerminalToAudit\n"}
+{"Time":"2026-11-25T16:19:45.9816034+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2347: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-25T16:19:45.9861245+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2395: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-25T16:19:45.9887166+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"--- PASS: TestNV31G1RealTerminalToAudit (0.29s)\n"}
+{"Time":"2026-11-25T16:19:45.9887166+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Elapsed":0.29}
+{"Time":"2026-11-25T16:19:45.9887166+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:19:45.9965692+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.436s\n"}
+{"Time":"2026-11-25T16:19:45.9965692+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.436}
