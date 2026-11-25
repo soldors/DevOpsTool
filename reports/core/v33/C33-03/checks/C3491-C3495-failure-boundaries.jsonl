@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:48:30.0372681+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries"}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries","Output":"=== RUN   TestV33C3491FailureBoundaries\n"}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3491"}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3491","Output":"=== RUN   TestV33C3491FailureBoundaries/C3491\n"}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3491","Output":"--- PASS: TestV33C3491FailureBoundaries/C3491 (0.00s)\n"}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3491","Elapsed":0}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3492"}
+{"Time":"2026-11-26T02:48:30.0509571+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3492","Output":"=== RUN   TestV33C3491FailureBoundaries/C3492\n"}
+{"Time":"2026-11-26T02:48:30.0525563+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3492","Output":"--- PASS: TestV33C3491FailureBoundaries/C3492 (0.00s)\n"}
+{"Time":"2026-11-26T02:48:30.0525563+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3492","Elapsed":0}
+{"Time":"2026-11-26T02:48:30.0525563+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3493"}
+{"Time":"2026-11-26T02:48:30.0525563+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3493","Output":"=== RUN   TestV33C3491FailureBoundaries/C3493\n"}
+{"Time":"2026-11-26T02:48:30.0541253+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3493","Output":"--- PASS: TestV33C3491FailureBoundaries/C3493 (0.00s)\n"}
+{"Time":"2026-11-26T02:48:30.0541253+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3493","Elapsed":0}
+{"Time":"2026-11-26T02:48:30.0541253+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3494"}
+{"Time":"2026-11-26T02:48:30.0541253+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3494","Output":"=== RUN   TestV33C3491FailureBoundaries/C3494\n"}
+{"Time":"2026-11-26T02:48:30.0702511+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3494","Output":"--- PASS: TestV33C3491FailureBoundaries/C3494 (0.02s)\n"}
+{"Time":"2026-11-26T02:48:30.0702511+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3494","Elapsed":0.02}
+{"Time":"2026-11-26T02:48:30.0702511+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3495"}
+{"Time":"2026-11-26T02:48:30.0702511+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3495","Output":"=== RUN   TestV33C3491FailureBoundaries/C3495\n"}
+{"Time":"2026-11-26T02:48:30.0734376+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3495","Output":"--- PASS: TestV33C3491FailureBoundaries/C3495 (0.00s)\n"}
+{"Time":"2026-11-26T02:48:30.0734376+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries/C3495","Elapsed":0}
+{"Time":"2026-11-26T02:48:30.0734376+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries","Output":"--- PASS: TestV33C3491FailureBoundaries (0.02s)\n"}
+{"Time":"2026-11-26T02:48:30.0734376+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3491FailureBoundaries","Elapsed":0.02}
+{"Time":"2026-11-26T02:48:30.0734376+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-26T02:48:30.0763327+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.039s\n"}
+{"Time":"2026-11-26T02:48:30.0763327+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.039}
