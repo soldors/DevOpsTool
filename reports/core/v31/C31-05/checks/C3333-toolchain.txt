@@ -1,0 +1,5 @@
+/c/Users/admin/AppData/Local/Microsoft/WinGet/Links/zig
+windows
+amd64
+0
+gcc

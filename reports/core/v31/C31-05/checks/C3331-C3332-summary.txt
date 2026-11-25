@@ -1,0 +1,5 @@
+C3331 GOMAXPROCS=1 rounds=3 package_invocations=6 named_run=33 named_pass=33 fail=0 skip=0 exit=0
+C3332 GOMAXPROCS=1,2,4 invocations=3 package_invocations=6 named_run=33 named_pass=33 fail=0 skip=0 exit=0
+per_invocation_named_tests=11
+suite=TestV31C31Lifecycle+TestV31C31EndToEnd
+convergence=all terminal/progress/cleanup assertions passed in every invocation

@@ -1,0 +1,9 @@
+{"ImportPath":"runtime/cgo","Action":"build-output","Output":"# runtime/cgo\n"}
+{"ImportPath":"runtime/cgo","Action":"build-output","Output":"cgo: C compiler \"gcc\" not found: exec: \"gcc\": executable file not found in %PATH%\n"}
+{"ImportPath":"runtime/cgo","Action":"build-fail"}
+{"Time":"2026-11-26T00:46:56.3830804+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T00:46:56.3830804+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"FAIL\topstool/internal/core/exec [build failed]\n"}
+{"Time":"2026-11-26T00:46:56.3830804+08:00","Action":"fail","Package":"opstool/internal/core/exec","Elapsed":0,"FailedBuild":"runtime/cgo"}
+{"Time":"2026-11-26T00:46:56.945135+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T00:46:56.945662+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"FAIL\topstool/internal/core/export [build failed]\n"}
+{"Time":"2026-11-26T00:46:56.945662+08:00","Action":"fail","Package":"opstool/internal/core/export","Elapsed":0.001,"FailedBuild":"runtime/cgo"}
