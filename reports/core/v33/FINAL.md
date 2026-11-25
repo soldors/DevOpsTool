@@ -5,6 +5,7 @@
 - 责任范围：PostgreSQL、目录、SQL 分词、结果、执行与 CSV Core；轮次 C3351–C3600，共 250 轮。
 - C33-01：50 PASS；C33-02：50 PASS；C33-03：50 PASS；C33-04：49 PASS、1 PARTIAL（C3535 无授权 Win7 目标机）。
 - C33-05：50 PASS；可运行夹具、失败复现、权限说明、消费者契约和封存机检均已完成。
+- 实际 250 行对账见 `reports/core/v33/RECONCILIATION.csv:1`：249 PASS、1 PARTIAL（C3535）。
 - 代码、证据与候选全部留本地；未推送、合并、部署或分发。
 
 ## 生产变更与证据
