@@ -24,3 +24,8 @@ C3572,PASS,0ded9b1646fd25f57544490fbc42f8527ff2d9e7,LOOPBACK,checks/C3571-C3575-
 C3573,PASS,0ded9b1646fd25f57544490fbc42f8527ff2d9e7,LOOPBACK,checks/C3571-C3575-result-export-paths.jsonl,TestV33C3571ResultExportPaths/C3573,Canceled file export publishes canceled and preserves the previous target.
 C3574,PASS,0ded9b1646fd25f57544490fbc42f8527ff2d9e7,LOOPBACK,checks/C3571-C3575-result-export-paths.jsonl,TestV33C3571ResultExportPaths/C3574,Canceled replacement leaves the old bytes and no temporary file behind.
 C3575,PASS,0ded9b1646fd25f57544490fbc42f8527ff2d9e7,LOOPBACK,checks/C3571-C3575-result-export-paths.jsonl,TestV33C3571ResultExportPaths/C3575,A later query succeeds with a new RunID while the prior snapshot remains unchanged.
+C3576,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3576-full-regression.jsonl,TestV33InitialConnectingEvent,Uncached full suite passed 1509 named events across 19 packages with zero failures.
+C3577,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3577-single-core-pressure.jsonl,TestV33C3577LifecyclePressure,One hundred immediate Start and Close cycles passed with GOMAXPROCS pinned to one.
+C3578,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3578-multi-core-pressure.jsonl,TestV33C3578LifecyclePressure,Eight workers completed forty cycles each at CPU settings 1 2 and 4.
+C3579,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3579-race.jsonl,TestV33C3578LifecyclePressure,Race passed 444 named events across all seven owned packages.
+C3580,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3580-x86.jsonl,TestV33C3436CounterexamplesAndProperties/C3436,x86 targeted suite passed 444 named events after portable int-boundary correction.
