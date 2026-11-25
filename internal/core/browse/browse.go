@@ -59,11 +59,23 @@ type BrowseResult struct {
 	Page       core.Paging         `json:"page"`
 }
 
+type browseScope struct {
+	sessionID core.SessionID
+	assetID   core.AssetID
+	driver    core.Driver
+	kind      BrowseKind
+	database  string
+	schema    string
+	relation  string
+}
+
 type browseLoad struct {
 	id         core.BrowseID
 	sessionID  core.SessionID
 	generation uint64
+	scope      browseScope
 	cancel     context.CancelFunc
+	canceled   bool
 }
 
 // Service 编排对象树浏览任务。
@@ -71,21 +83,23 @@ type Service struct {
 	events   *core.Dispatcher
 	resolver core.CredentialResolver
 
-	mu     sync.Mutex
-	frags  map[core.Driver]core.CatalogReader
-	loads  map[core.BrowseID]*browseLoad
-	latest map[core.SessionID]core.BrowseID // 每个会话当前代次的浏览
-	wg     sync.WaitGroup
-	closed bool
+	mu          sync.Mutex
+	frags       map[core.Driver]core.CatalogReader
+	loads       map[core.BrowseID]*browseLoad
+	latest      map[browseScope]core.BrowseID
+	generations map[core.SessionID]uint64
+	wg          sync.WaitGroup
+	closed      bool
 }
 
 func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Service {
 	return &Service{
-		events:   events,
-		resolver: resolver,
-		frags:    make(map[core.Driver]core.CatalogReader),
-		loads:    make(map[core.BrowseID]*browseLoad),
-		latest:   make(map[core.SessionID]core.BrowseID),
+		events:      events,
+		resolver:    resolver,
+		frags:       make(map[core.Driver]core.CatalogReader),
+		loads:       make(map[core.BrowseID]*browseLoad),
+		latest:      make(map[browseScope]core.BrowseID),
+		generations: make(map[core.SessionID]uint64),
 	}
 }
 
@@ -94,6 +108,20 @@ func (s *Service) RegisterReader(driver core.Driver, r core.CatalogReader) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.frags[driver] = r
+}
+
+func browseScopeFor(target core.Target, sessionID core.SessionID, req BrowseRequest) browseScope {
+	database := req.Database
+	if database == "" {
+		database = target.Database
+	}
+	if req.Kind == KindDatabases {
+		database = ""
+	}
+	return browseScope{
+		sessionID: sessionID, assetID: target.AssetID, driver: target.Driver,
+		kind: req.Kind, database: database, schema: req.Schema, relation: req.Relation,
+	}
 }
 
 // Start 发起浏览。同一 SessionID 的新一代请求会取消旧代加载。
@@ -115,17 +143,31 @@ func (s *Service) Start(parent context.Context, target core.Target, sessionID co
 		}
 		return "", core.NewError(core.ErrTimeout, "browse.start", "浏览超时", err)
 	}
-	// 取消同会话旧代加载。
-	if oldID, ok := s.latest[sessionID]; ok {
-		if old, exists := s.loads[oldID]; exists && old.generation != generation {
+	scope := browseScopeFor(target, sessionID, req)
+	if current, ok := s.generations[sessionID]; ok && generation < current {
+		s.mu.Unlock()
+		return "", core.NewError(core.ErrState, "browse.start", "浏览代次已过期", nil)
+	}
+	if current, ok := s.generations[sessionID]; !ok || generation > current {
+		for _, load := range s.loads {
+			if load.sessionID == sessionID && load.generation != generation {
+				load.canceled = true
+				load.cancel()
+			}
+		}
+		s.generations[sessionID] = generation
+	}
+	if oldID, ok := s.latest[scope]; ok {
+		if old, exists := s.loads[oldID]; exists {
+			old.canceled = true
 			old.cancel()
 		}
 	}
 	id := core.NewBrowseID()
 	ctx, cancel := context.WithCancel(parent)
-	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, cancel: cancel}
+	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, scope: scope, cancel: cancel}
 	s.loads[id] = load
-	s.latest[sessionID] = id
+	s.latest[scope] = id
 	s.wg.Add(1)
 	s.mu.Unlock()
 
@@ -137,10 +179,23 @@ func (s *Service) Start(parent context.Context, target core.Target, sessionID co
 func (s *Service) Cancel(id core.BrowseID) {
 	s.mu.Lock()
 	load, ok := s.loads[id]
-	s.mu.Unlock()
 	if ok {
+		load.canceled = true
 		load.cancel()
 	}
+	s.mu.Unlock()
+}
+
+// CancelSession 取消一个会话的全部目录层，不影响其他会话。
+func (s *Service) CancelSession(sessionID core.SessionID) {
+	s.mu.Lock()
+	for _, load := range s.loads {
+		if load.sessionID == sessionID {
+			load.canceled = true
+			load.cancel()
+		}
+	}
+	s.mu.Unlock()
 }
 
 // Close 取消全部浏览并等待退出。
@@ -148,6 +203,7 @@ func (s *Service) Close() {
 	s.mu.Lock()
 	s.closed = true
 	for _, load := range s.loads {
+		load.canceled = true
 		load.cancel()
 	}
 	s.mu.Unlock()
@@ -182,6 +238,9 @@ func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, t
 		if err == nil {
 			result.Identities = resultIdentities(req, result, target)
 		}
+	}
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err()
 	}
 	s.finish(load, id, result, err)
 }
@@ -229,12 +288,16 @@ func identityKey(kind BrowseKind, parts ...string) string {
 // 保证旧数据不会进入新的浏览来源。
 func (s *Service) finish(load *browseLoad, id core.BrowseID, result *BrowseResult, err error) {
 	s.mu.Lock()
-	superseded := s.latest[load.sessionID] != id
+	superseded := s.generations[load.sessionID] != load.generation || s.latest[load.scope] != id
+	canceled := load.canceled
 	s.mu.Unlock()
 
 	ce := wrapBrowse(err)
 	state := core.BrowseReady
 	payload := result
+	if canceled && ce == nil {
+		ce = core.NewError(core.ErrCanceled, "browse.run", "浏览已取消", nil)
+	}
 	if ce != nil {
 		switch ce.Kind {
 		case core.ErrCanceled:
@@ -246,7 +309,7 @@ func (s *Service) finish(load *browseLoad, id core.BrowseID, result *BrowseResul
 		}
 		payload = nil
 	}
-	if superseded || state == core.BrowseCanceled {
+	if superseded || canceled || state == core.BrowseCanceled {
 		payload = nil
 	}
 	s.publish(load, id, state, payload, ce)
