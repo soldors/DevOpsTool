@@ -24,3 +24,8 @@ D3422,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMEComposeTargetSwi
 D3423,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMECommitDedupeVsRepeat,同一组合事件重复投递只写一次 新事件合法重复写入甲甲
 D3424,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMECancelKeepsDraftThenTypes,取消保留原稿 空提交不写入 新字可输入
 D3425,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMEComposeCleanupOnSwitch,切模块/切标签/关窗清理组合且旧字符不串入字段
+D3426,PARTIAL,8fee53fb,LOCAL,checks/D3426-realime-editor.md,,真实前台中文输入与候选窗位置未取证 注入组合状态机已验
+D3427,PARTIAL,8fee53fb,LOCAL,checks/D3427-realime-find.md,,真实IME查找框提交与取消未取证 注入路径已验
+D3428,PARTIAL,8fee53fb,LOCAL,checks/D3428-realime-search.md,,真实IME搜索后回编辑器键入位置未取证
+D3429,PARTIAL,8fee53fb,LOCAL,checks/D3429-realime-tab.md,,前台两标签切换旧组合不写入未取证 注入清理已验
+D3430,PARTIAL,8fee53fb,TARGET,checks/D3430-target-ime.md,,异DPI目标环境候选锚点与视口未取证 模拟层已验
