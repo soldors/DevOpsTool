@@ -1,0 +1,34 @@
+{"Time":"2026-11-25T17:48:58.7299895+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:48:58.7564713+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs"}
+{"Time":"2026-11-25T17:48:58.7564713+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"=== RUN   TestNV32G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-25T17:48:58.8133832+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"    ui_v32_modules_followup_windows_test.go:1277: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-25T17:48:58.8203941+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"--- PASS: TestNV32G10SameNameAcrossDirs (0.06s)\n"}
+{"Time":"2026-11-25T17:48:58.8203941+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Elapsed":0.06}
+{"Time":"2026-11-25T17:48:58.8203941+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged"}
+{"Time":"2026-11-25T17:48:58.8203941+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"=== RUN   TestNV32G9SelectorSessionChanged\n"}
+{"Time":"2026-11-25T17:48:58.8354076+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"    ui_v32_modules_followup_windows_test.go:1445: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留\n"}
+{"Time":"2026-11-25T17:48:58.8574757+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"    ui_v32_modules_followup_windows_test.go:1461: G9 恢复后独立目录下载成功\n"}
+{"Time":"2026-11-25T17:48:58.8623267+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"--- PASS: TestNV32G9SelectorSessionChanged (0.04s)\n"}
+{"Time":"2026-11-25T17:48:58.8623267+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Elapsed":0.04}
+{"Time":"2026-11-25T17:48:58.8623267+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3SamePathCompetition"}
+{"Time":"2026-11-25T17:48:58.8623267+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SamePathCompetition","Output":"=== RUN   TestNV32G3SamePathCompetition\n"}
+{"Time":"2026-11-25T17:48:58.8800504+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SamePathCompetition","Output":"    ui_v32_modules_followup_windows_test.go:1591: G3-a 未授权覆盖 → 拒绝保护，原文件字节不变\n"}
+{"Time":"2026-11-25T17:48:58.8910432+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SamePathCompetition","Output":"    ui_v32_modules_followup_windows_test.go:1611: G3-b 占用提交失败 err=\"写入目标文件失败，原文件未改动\"\n"}
+{"Time":"2026-11-25T17:48:58.9053778+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SamePathCompetition","Output":"    ui_v32_modules_followup_windows_test.go:1634: G3 竞争三段（拒绝/占用失败/重试成功）全部通过\n"}
+{"Time":"2026-11-25T17:48:58.9107575+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SamePathCompetition","Output":"--- PASS: TestNV32G3SamePathCompetition (0.05s)\n"}
+{"Time":"2026-11-25T17:48:58.9107575+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3SamePathCompetition","Elapsed":0.05}
+{"Time":"2026-11-25T17:48:58.9107575+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged"}
+{"Time":"2026-11-25T17:48:58.9107575+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"=== RUN   TestNV31G9SelectorSessionChanged\n"}
+{"Time":"2026-11-25T17:48:58.9320084+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"    ui_v32_modules_v31audit_windows_test.go:1073: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留\n"}
+{"Time":"2026-11-25T17:48:58.9593172+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"    ui_v32_modules_v31audit_windows_test.go:1089: G9 恢复后独立目录下载成功\n"}
+{"Time":"2026-11-25T17:48:58.9643327+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"--- PASS: TestNV31G9SelectorSessionChanged (0.05s)\n"}
+{"Time":"2026-11-25T17:48:58.9643327+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Elapsed":0.05}
+{"Time":"2026-11-25T17:48:58.9643327+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry"}
+{"Time":"2026-11-25T17:48:58.9643327+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"=== RUN   TestNV31G9TransferInterruptReconnectRetry\n"}
+{"Time":"2026-11-25T17:48:59.1303746+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_v31audit_windows_test.go:1545: G9 中断终态=\"canceled\"\n"}
+{"Time":"2026-11-25T17:48:59.1440504+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_v31audit_windows_test.go:1572: G9 中断=canceled → 恢复重下成功（传输 ID 独立 xfers-13668c03d6fcd175a1bfc7e8/xfers-ab3244e63c7200ca534f7d0a）\n"}
+{"Time":"2026-11-25T17:48:59.1458543+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Output":"--- PASS: TestNV31G9TransferInterruptReconnectRetry (0.18s)\n"}
+{"Time":"2026-11-25T17:48:59.1458543+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9TransferInterruptReconnectRetry","Elapsed":0.18}
+{"Time":"2026-11-25T17:48:59.1463894+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:48:59.1539129+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.424s\n"}
+{"Time":"2026-11-25T17:48:59.1539129+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.424}
