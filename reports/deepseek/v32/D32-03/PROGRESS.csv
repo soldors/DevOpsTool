@@ -24,3 +24,8 @@ D3472,PARTIAL,4f920a38,LOCAL,checks/D3472-native-reject-overwrite.md,,实体拒�
 D3473,PARTIAL,4f920a38,LOCAL,checks/D3473-native-accept-overwrite.md,,实体接受覆盖后行序与摘要对比未取证
 D3474,PARTIAL,4f920a38,LOCAL,checks/D3474-native-enter-reopen.md,,实体Enter重开对话框与归属未取证
 D3475,PARTIAL,4f920a38,LOCAL,checks/D3475-native-attribution.md,,对话框PID/owner/标题/退出时刻与失配零输入未取证
+D3476,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportBOMCRLFEscape,独立CSV读取器确认UTF-8 BOM/CRLF/引号逗号与内嵌换行转义
+D3477,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportPrecisionFormulaNull,高精度不float化 公式前缀被保护 空串不写成NULL
+D3478,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportIDAttribution,旧任务终态不关闭新导出任务 导出ID不被覆盖
+D3479,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportCancelKeepsOldBytes,取消导出不修改已存在旧文件字节
+D3480,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportNoRerun,导出不触发查询 runningSession与结果runID不变
