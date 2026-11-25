@@ -1,0 +1,4 @@
+=== RUN   TestD28DualDataDirIsolation
+--- PASS: TestD28DualDataDirIsolation (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
