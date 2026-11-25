@@ -1,0 +1,30 @@
+=== RUN   TestN30FocusClampAfterShrink
+--- PASS: TestN30FocusClampAfterShrink (0.01s)
+=== RUN   TestN30FocusClampPreservesNoControlFocus
+--- PASS: TestN30FocusClampPreservesNoControlFocus (0.00s)
+=== RUN   TestN30FocusClampPreserves
+--- PASS: TestN30FocusClampPreserves (0.00s)
+=== RUN   TestN30MouseSelectedRowCopyAfterRepaint
+--- PASS: TestN30MouseSelectedRowCopyAfterRepaint (0.00s)
+=== RUN   TestDay26ResultShortcutRespectsFocus
+--- PASS: TestDay26ResultShortcutRespectsFocus (0.00s)
+=== RUN   TestDay26ResultRowIgnoresStaleHits
+=== RUN   TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row
+=== RUN   TestDay26ResultRowIgnoresStaleHits/sort
+=== RUN   TestDay26ResultRowIgnoresStaleHits/filter
+=== RUN   TestDay26ResultRowIgnoresStaleHits/page
+=== RUN   TestDay26ResultRowIgnoresStaleHits/message_tab
+=== RUN   TestDay26ResultRowIgnoresStaleHits/other_session
+--- PASS: TestDay26ResultRowIgnoresStaleHits (0.01s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/sort (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/filter (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/page (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/message_tab (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/other_session (0.00s)
+=== RUN   TestDay26ResultRowCannotRetargetClickDuringRepaint
+--- PASS: TestDay26ResultRowCannotRetargetClickDuringRepaint (0.00s)
+=== RUN   TestDay26ResultExportUsesOriginalSnapshotAfterPicker
+--- PASS: TestDay26ResultExportUsesOriginalSnapshotAfterPicker (0.45s)
+PASS
+ok  	opstool/cmd/opstool	0.587s

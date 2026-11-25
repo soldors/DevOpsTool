@@ -2,32 +2,27 @@
 
 Status: PASS
 
-Evidence: INJECT|checks/D1-focusclamp.log
+Evidence: INJECT|checks/D1-focus-copy-review.log
 
 ## 结论
 
-- **复现并修复结果焦点悬空**（`chrome_windows.go`，本线所有权）：
-  - **修前**：每次重绘 `d.hits.reset()` 重建焦点链，但 `focusIndex` **不重新夹紧**。换页/切消息/关闭详情后控件数减少时，`focusIndex >= focusCount`，`focusRect(focusIndex)` 越界 → 当前控件无权接收键（焦点悬空）。
-  - **修后**：重绘末 `d.clampFocusIndex()` 把 `focusIndex` 夹紧到 `[0, focusCount-1]`（空链→-1，负值→0），复用 focusAfterPaint 回焦后仍落在有效控件。
-- 实测（INJECT，3 PASS）：
-  - `TestN30FocusClampAfterShrink`：旧 focusIndex=10、链仅 2 项 → 夹到 1 且可解析。
-  - `TestN30FocusClampEmptyAndNegative`：空链→-1；负值→0。
-  - `TestN30FocusClampPreserves`：有效 focusIndex 保持、控件正确。
-- 全 `cmd/opstool` 回归 23.7s 通过（无副作用）。
-- **共享路由**：焦点恢复的 `focusAfterPaint` 应用与 closeInspector 位于 `interaction_windows.go`/chrome 内联；本项仅在 chrome（本线）加夹紧，未改 interaction 公共路由。如需在 interaction 层统一重建焦点策略，交 Codex（最小复现：focusIndex 超越 focusCount 后 onKeyDown 无效）。
+- 换页、切消息或关闭详情导致控件减少时，重绘将过界焦点索引夹紧到最后一个有效控件。
+- 联审复现了原夹紧实现的回归。鼠标选中结果行后使用 `-1` 表示无 Tab 控件焦点；重绘将其置为 0，复制快捷键因此按顶栏模块焦点处理。当前夹紧保留 `-1`，并沿用现有的 `focusAfterPaint` 回焦。
+- 四个 D1 定向用例覆盖焦点链缩短、空链、无控件焦点及有效索引。复制用例从绘制登记的行矩形走鼠标按下和释放，重绘后调用 Ctrl+C 的处理分支，用注入剪贴板断言仅写入一次且内容是该行原值。
 
 ## 实际环境
 
 - OS：Windows 11 专业版 build 26300；Arch 64；Go go1.26.1；默认 GDI；合成焦点链。
 
-## 已验（INJECT，`checks/D1-focusclamp.log`，3 PASS）
+## 已验（INJECT，`checks/D1-focus-copy-review.log`）
 
-- 见上：悬空夹紧、空/负夹紧、有效保持。
+- 四个 D1 用例及既有 Day26 SQL 结果、行命中与导出定向用例通过。
+- 原始夹紧的早期证据留在 `checks/D1-focusclamp.log`。
 
 ## 修复前后
 
-- 修前：焦点链缩短后 focusIndex 越界 → 焦点悬空。
-- 修后：clampFocusIndex 夹紧到有效范围。
+- 修前：复制组合用例失败，重绘后的焦点动作是 `module`，剪贴板写入次数为 0。
+- 修后：保留无控件焦点，选中结果行在重绘后仍可复制。焦点链缩短的越界保护通过复验。
 
 ## 参考（R03/R05 结果焦点）
 
@@ -36,11 +31,10 @@ Evidence: INJECT|checks/D1-focusclamp.log
 ## 命令与退出码
 
 ```
-go test ./cmd/opstool/ -run 'TestN30FocusClampAfterShrink|TestN30FocusClampEmptyAndNegative|TestN30FocusClampPreserves' -v   # 0，3 PASS
-go test ./cmd/opstool/   # 0，ok 23.7s
+go test ./cmd/opstool -run '^(TestN30FocusClamp|TestN30MouseSelectedRowCopyAfterRepaint|TestDay26Result)' -count=1 -v
 ```
 
 ## 源码改动（本线所有权）
 
-- `cmd/opstool/chrome_windows.go`：新增 `clampFocusIndex()` 并在 paint 末调用。
-- 新增 `cmd/opstool/ui_night30_sql_focuslifecycle_windows_test.go`（3 用例）。
+- `cmd/opstool/chrome_windows.go`：保留无控件焦点的约定，并在重绘末修正过界索引。
+- `cmd/opstool/ui_night30_sql_focuslifecycle_windows_test.go`：包含点击结果行、重绘与复制组合回归。

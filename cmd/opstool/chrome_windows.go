@@ -648,14 +648,7 @@ func (d *nativeWindow) drawControl(item *drawItem) {}
 
 var _ = runtime.KeepAlive
 
-
-// clampFocusIndex 在重绘后把键盘焦点索引夹紧到当前焦点链有效范围（D1 night-v30）。
+// clampFocusIndex 修复焦点链缩短后的索引，保留 -1 表示没有控件焦点。
 func (d *nativeWindow) clampFocusIndex() {
-	if n := d.hits.focusCount(); n == 0 {
-		d.focusIndex = -1
-	} else if d.focusIndex >= n {
-		d.focusIndex = n - 1
-	} else if d.focusIndex < 0 {
-		d.focusIndex = 0
-	}
+	d.focusIndex = max(-1, min(d.focusIndex, d.hits.focusCount()-1))
 }

@@ -3,7 +3,7 @@ package main
 // ui_night30_sql_focuslifecycle_windows_test.go · night-v30 D1: SQL 结果焦点的生命周期。
 //
 // 重绘后焦点链重建，clampFocusIndex 夹紧 focusIndex 到有效范围：控件数减少(换页/切消息/关闭详情)后焦点
-// 不悬空、仍落在有效可接收键的控件；空焦点链→-1；负值→0。配合 focusAfterPaint 回焦。
+// 不悬空、仍落在有效可接收键的控件。空焦点链和无控件焦点均保留 -1。
 import (
 	"testing"
 
@@ -33,8 +33,7 @@ func TestN30FocusClampAfterShrink(t *testing.T) {
 	}
 }
 
-// 空焦点链 → -1；负值→0。
-func TestN30FocusClampEmptyAndNegative(t *testing.T) {
+func TestN30FocusClampPreservesNoControlFocus(t *testing.T) {
 	d := n30Win()
 	d.hits.reset()
 	d.focusIndex = 5
@@ -45,8 +44,8 @@ func TestN30FocusClampEmptyAndNegative(t *testing.T) {
 	d.hits.addFocus(box(0, 0, 60, 20), act("filter", "", 0), "筛选")
 	d.focusIndex = -1
 	d.clampFocusIndex()
-	if d.focusIndex != 0 {
-		t.Fatalf("negative focus should clamp to 0, got %d", d.focusIndex)
+	if d.focusIndex != -1 {
+		t.Fatalf("repaint assigned a control despite no control focus: %d", d.focusIndex)
 	}
 }
 
@@ -63,5 +62,29 @@ func TestN30FocusClampPreserves(t *testing.T) {
 	}
 	if r, ok := d.hits.focusRect(d.focusIndex); !ok || r.action.kind != "page" {
 		t.Fatalf("focus control wrong after clamp")
+	}
+}
+
+func TestN30MouseSelectedRowCopyAfterRepaint(t *testing.T) {
+	d, s, frame := day26ResultWindow(t)
+	row := day26FirstRow(t, d)
+	point := uintptr(row.rect.Left+4) | uintptr(row.rect.Top+4)<<16
+	d.onMouseDown(point)
+	d.onMouseUp(point)
+	if s.view.selected != 0 {
+		t.Fatalf("mouse should select the first row, got %d", s.view.selected)
+	}
+	d.paintFrame(0, frame, false)
+
+	writer := clipboardWriter
+	t.Cleanup(func() { clipboardWriter = writer })
+	var copied []string
+	clipboardWriter = func(_ uintptr, value string) bool {
+		copied = append(copied, value)
+		return true
+	}
+	if !d.copyResultRowShortcut() || len(copied) != 1 || copied[0] != s.result.rows[0]["c"] {
+		focus, _ := d.hits.focusRect(d.focusIndex)
+		t.Fatalf("result copy after repaint: focus=%q copied=%q", focus.action.kind, copied)
 	}
 }
