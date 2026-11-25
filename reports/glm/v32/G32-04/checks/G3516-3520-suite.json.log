@@ -1,0 +1,30 @@
+{"Time":"2026-11-25T23:00:56.8536332+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:00:56.8891603+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked"}
+{"Time":"2026-11-25T23:00:56.8891603+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"=== RUN   TestNV32G5AuditCopySummaryMasked\n"}
+{"Time":"2026-11-25T23:00:56.9213817+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"    ui_v32_modules_followup_windows_test.go:756: G5 摘要 \"审计 23:00:56 · API · http-request · GET http://127.0.0.1:12003 · 成功 · 2 ms\"\n"}
+{"Time":"2026-11-25T23:00:56.9280525+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"--- PASS: TestNV32G5AuditCopySummaryMasked (0.03s)\n"}
+{"Time":"2026-11-25T23:00:56.9280525+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Elapsed":0.03}
+{"Time":"2026-11-25T23:00:56.9280525+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations"}
+{"Time":"2026-11-25T23:00:56.9280525+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"=== RUN   TestNV32G10TerminalAuditAndGenerations\n"}
+{"Time":"2026-11-25T23:00:57.3146159+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_followup_windows_test.go:2575: G10 迟到回投被应用（代次匹配口径）\n"}
+{"Time":"2026-11-25T23:00:57.3153519+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_followup_windows_test.go:2592: G10 三传输终态审计唯一 + 代次守卫通过\n"}
+{"Time":"2026-11-25T23:00:57.3208887+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"--- PASS: TestNV32G10TerminalAuditAndGenerations (0.40s)\n"}
+{"Time":"2026-11-25T23:00:57.3208887+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Elapsed":0.4}
+{"Time":"2026-11-25T23:00:57.3208887+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked"}
+{"Time":"2026-11-25T23:00:57.3208887+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"=== RUN   TestNV31G5AuditCopySummaryMasked\n"}
+{"Time":"2026-11-25T23:00:57.333521+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"    ui_v32_modules_v31audit_windows_test.go:384: G5 摘要 \"审计 23:00:57 · API · http-request · GET http://127.0.0.1:12010 · 成功 · 1 ms\"\n"}
+{"Time":"2026-11-25T23:00:57.3345775+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"--- PASS: TestNV31G5AuditCopySummaryMasked (0.01s)\n"}
+{"Time":"2026-11-25T23:00:57.3345775+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Elapsed":0.01}
+{"Time":"2026-11-25T23:00:57.3345775+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations"}
+{"Time":"2026-11-25T23:00:57.3345775+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"=== RUN   TestNV31G10TerminalAuditAndGenerations\n"}
+{"Time":"2026-11-25T23:00:57.7133983+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2203: G10 迟到回投被应用（代次匹配口径）\n"}
+{"Time":"2026-11-25T23:00:57.7139663+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2220: G10 三传输终态审计唯一 + 代次守卫通过\n"}
+{"Time":"2026-11-25T23:00:57.721967+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"--- PASS: TestNV31G10TerminalAuditAndGenerations (0.39s)\n"}
+{"Time":"2026-11-25T23:00:57.721967+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Elapsed":0.39}
+{"Time":"2026-11-25T23:00:57.721967+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG104AuditTableFiltering"}
+{"Time":"2026-11-25T23:00:57.721967+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG104AuditTableFiltering","Output":"=== RUN   TestG104AuditTableFiltering\n"}
+{"Time":"2026-11-25T23:00:57.7225003+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG104AuditTableFiltering","Output":"--- PASS: TestG104AuditTableFiltering (0.00s)\n"}
+{"Time":"2026-11-25T23:00:57.7225003+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG104AuditTableFiltering","Elapsed":0}
+{"Time":"2026-11-25T23:00:57.7225003+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:00:57.7285641+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.874s\n"}
+{"Time":"2026-11-25T23:00:57.7285641+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.875}
