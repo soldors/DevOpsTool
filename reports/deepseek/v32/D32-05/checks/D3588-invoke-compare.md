@@ -7,3 +7,4 @@
 - Invoke 触发后 `PROP#2 IsEnabled new=1`、`STRUCT#3/4`、`FOCUS#3/4` 均到达外部客户端。
 日志：checks/D3588-invoke-x64.log、D3588-invoke-x86.log。
 <!-- group8 -->
+<!-- g8b -->

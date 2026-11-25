@@ -6,3 +6,4 @@
 - 候选关闭后无残留进程（D3559）。
 日志：checks/D3589-resource-json.log。
 <!-- group8 -->
+<!-- g8b -->
