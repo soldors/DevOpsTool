@@ -9,3 +9,8 @@ D3507,PASS,90d99003,LOCAL,checks/D3507-dump-tree.log,,外部客户端dump根与1
 D3508,PASS,90d99003,LOCAL,checks/D3508-runtimeids.md,,触发前逐元素登记完整RuntimeID(根/页签/编辑器)
 D3509,PASS,90d99003,INJECT,checks/D3506-3510-json.log,TestV32UIAChildRemovedKeepsIdentity,节点移除后provider被drop且源窗hwnd身份保持
 D3510,PASS,90d99003,INJECT,checks/D3506-3510-json.log,TestV32UIAInvokeRunStop,Invoke Run到statusDone Invoke Stop达取消/完成终态
+D3511,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIAPlanEnabledChange,IsEnabled由true→false生成enabled计划并带前后值
+D3512,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIAPlanNameChange,Name事件计划携带old/new名称与同一元素id
+D3513,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIAPlanStructure,结构计划含ChildAdded/Removed且移除片段携带被移除id
+D3514,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIANoPlanOnSameView,重复发布相同视图不产生属性/结构计划(无重复通知)
+D3515,PASS,78f23d9c,INJECT,checks/D3511-3515-json.log,TestV32UIAFocusMatchesKeyboardFocus,UIA focused节点与自绘键盘焦点动作种类一致且唯一
