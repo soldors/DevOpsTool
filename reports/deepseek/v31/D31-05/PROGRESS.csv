@@ -34,3 +34,8 @@ D3332,PASS,acb859c1,INJECT,checks/D3331-3335-json.log,TestV31DefaultFocusHitRang
 D3333,PASS,acb859c1,INJECT,checks/D3331-3335-json.log,TestV31ThemeKeepsResultTree,切主题后对象树宽度与结果可用
 D3334,PARTIAL,acb859c1,LOCAL,checks/D3334-ime.md,,IME候选配对需专用前台;组合状态机已验
 D3335,PASS,acb859c1,INJECT,checks/D3331-3335-json.log,TestV31SplitterRecoverAdjust,分栏失捕获后可继续键盘调整
+D3336,PASS,5582afe7,INJECT,checks/D3336-3338-json.log,TestV31SaveAsBlurRestore,另存为返回后回焦导出且文件落盘
+D3337,PASS,5582afe7,INJECT,checks/D3336-3338-json.log,TestV31CloseAndRestart,关窗closed置位 重启新窗口布局可用
+D3338,PASS,5582afe7,INJECT,checks/D3336-3338-json.log,TestV31DurabilityPositiveCount,复用窗口5轮布局主题 GDI基线后增量<=8
+D3339,PASS,5582afe7,SOURCE,checks/D3339-win7x86-diff.md,,基线Win7x86与news候选(SHA F56FBF7C)差异说明
+D3340,PASS,5582afe7,SOURCE,checks/D3340-target-status.md,,独立目标按能力增量登记(实测/SIM/缺口分列)
