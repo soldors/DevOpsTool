@@ -1,0 +1,38 @@
+{"Time":"2026-11-25T17:06:38.5685084+08:00","Action":"start","Package":"opstool/internal/core/httpsvc"}
+{"Time":"2026-11-25T17:06:38.5868536+08:00","Action":"run","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy"}
+{"Time":"2026-11-25T17:06:38.5868536+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy","Output":"=== RUN   TestAnonymousRedirectFollowedWithinPolicy\n"}
+{"Time":"2026-11-25T17:06:38.5924752+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy","Output":"--- PASS: TestAnonymousRedirectFollowedWithinPolicy (0.01s)\n"}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy","Elapsed":0.01}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"run","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed"}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed","Output":"=== RUN   TestCredentialledRedirectNeverFollowed\n"}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed","Output":"--- PASS: TestCredentialledRedirectNeverFollowed (0.00s)\n"}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed","Elapsed":0}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"run","Package":"opstool/internal/core/httpsvc","Test":"TestSystemCertificateValidationDefault"}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestSystemCertificateValidationDefault","Output":"=== RUN   TestSystemCertificateValidationDefault\n"}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestSystemCertificateValidationDefault","Output":"--- PASS: TestSystemCertificateValidationDefault (0.00s)\n"}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Test":"TestSystemCertificateValidationDefault","Elapsed":0}
+{"Time":"2026-11-25T17:06:38.5985419+08:00","Action":"run","Package":"opstool/internal/core/httpsvc","Test":"TestFailureClassificationMatrix"}
+{"Time":"2026-11-25T17:06:38.599124+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestFailureClassificationMatrix","Output":"=== RUN   TestFailureClassificationMatrix\n"}
+{"Time":"2026-11-25T17:06:38.6261544+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:06:38.6452158+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD32Truncation"}
+{"Time":"2026-11-25T17:06:38.6452158+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"=== RUN   TestD32Truncation\n"}
+{"Time":"2026-11-25T17:06:38.6484679+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"--- PASS: TestD32Truncation (0.00s)\n"}
+{"Time":"2026-11-25T17:06:38.6484679+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Elapsed":0}
+{"Time":"2026-11-25T17:06:38.6484679+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts"}
+{"Time":"2026-11-25T17:06:38.6484679+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"=== RUN   TestNV32G8FailureRecoveryPrompts\n"}
+{"Time":"2026-11-25T17:06:38.8999983+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestFailureClassificationMatrix","Output":"2026/11/25 17:06:38 http: TLS handshake error from 127.0.0.1:4932: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-25T17:06:38.9005162+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestFailureClassificationMatrix","Output":"--- PASS: TestFailureClassificationMatrix (0.30s)\n"}
+{"Time":"2026-11-25T17:06:38.9005162+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Test":"TestFailureClassificationMatrix","Elapsed":0.3}
+{"Time":"2026-11-25T17:06:38.9005162+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Output":"PASS\n"}
+{"Time":"2026-11-25T17:06:38.9046651+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Output":"ok  \topstool/internal/core/httpsvc\t0.336s\n"}
+{"Time":"2026-11-25T17:06:38.9046651+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Elapsed":0.336}
+{"Time":"2026-11-25T17:07:08.6604301+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1832: G8 超时页面错误 kind=\"timeout\"\n"}
+{"Time":"2026-11-25T17:07:08.6925545+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1841: G8 证书页面错误 kind=\"cert\"\n"}
+{"Time":"2026-11-25T17:07:08.6986372+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/25 17:07:08 http: TLS handshake error from 127.0.0.1:5505: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-25T17:07:08.6986372+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/25 17:07:08 http: TLS handshake error from 127.0.0.1:5507: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-25T17:07:38.6958514+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1876: G8 三终态页面错误 + 守卫 + 重试恢复全部通过\n"}
+{"Time":"2026-11-25T17:07:38.6975234+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"--- PASS: TestNV32G8FailureRecoveryPrompts (60.05s)\n"}
+{"Time":"2026-11-25T17:07:38.6975234+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Elapsed":60.05}
+{"Time":"2026-11-25T17:07:38.6975234+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:07:38.7031097+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t60.077s\n"}
+{"Time":"2026-11-25T17:07:38.7031097+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":60.077}
