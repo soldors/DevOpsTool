@@ -19,3 +19,8 @@ D3567,PARTIAL,ceefd719,TARGET,checks/D3567-win10-pixels.md,,Win10/Win11像素与
 D3568,PARTIAL,ceefd719,TARGET,checks/D3568-target-windowstate.md,,目标机最大化/还原/最小化恢复HWND缺 模型与当前机已验
 D3569,PASS,ceefd719,LOCAL,checks/D3569-host-path.md,,本机Win11窗口/主题/渲染路径记录(类/矩形/主题/GPUpaintprobe)
 D3570,PASS,ceefd719,SOURCE,checks/D3570-manual-sequence.md,,四候选哈希+源码SHA+系统+手测操作序列
+D3571,PARTIAL,96c4aff7,TARGET,checks/D3571-target-scaling.md,,目标机125%/150%实机导航与查找缺 SIM_DPI与150%本机已备
+D3572,PARTIAL,96c4aff7,TARGET,checks/D3572-target-dpichanged.md,,异DPI双屏WM_DPICHANGED实测缺 重排逻辑已验
+D3573,PARTIAL,96c4aff7,TARGET,checks/D3573-target-negative-screen.md,,负坐标屏真实落点缺 平移不变模型已验
+D3574,PARTIAL,96c4aff7,TARGET,checks/D3574-target-rdp.md,,RDP重连后编辑器/焦点/UIA缺
+D3575,PASS,96c4aff7,SOURCE,checks/D3575-dpi-separation.md,,模拟DPI与真实DPI证据分列 不互相替代
