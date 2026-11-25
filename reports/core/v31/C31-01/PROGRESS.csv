@@ -14,3 +14,8 @@ C3112,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.
 C3113,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3113,末页恰好 6 项且 Total=12，无虚假下一页。
 C3114,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3114,offset=10000 返回空项，Total=12，生效 Limit/Offset 正确回填。
 C3115,PASS,a16a3e04b7016e1e4c6a2ca0cce75075e5ad68df,LOOPBACK,checks/C3111-C3115.jsonl,TestV31C31Paging/C3115,零页长按默认 200 执行并回填 Page.Limit=200；单元回归 TestPageDefaults 通过。
+C3116,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3116,1005 个对象请求最大整数页长，PG15/PG16 均夹紧到 1000 且 Total=1005。
+C3117,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3117,两 schema 各 6 个同名对象跨 2 项页读取，归一后 6 对身份连续且可区分。
+C3118,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3118,目录从 12 缩至 9 后旧 offset=10 返回空页和最新 Total=9。
+C3119,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3119,独立重载插入 p05b，现有排序契约为 relname，新对象位于 p05 与 p06 之间。
+C3120,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3120,同一页重复运行的 schema/name/kind 身份序列完全一致。
