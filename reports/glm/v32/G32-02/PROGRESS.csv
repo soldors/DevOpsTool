@@ -44,3 +44,8 @@ G3442,PASS,95d9494fe945d6533cb217938444e7983dfff820,INJECT,checks/G3441-3445-sui
 G3443,PASS,95d9494fe945d6533cb217938444e7983dfff820,INJECT,checks/G3441-3445-suite.json.log,TestNV32G2TwoRequestDiskDigest,并发保存两数据目录摘要隔离
 G3444,PASS,95d9494fe945d6533cb217938444e7983dfff820,INJECT,checks/G3441-3445-suite.json.log,TestV702G419OrphanOnce,失败与恢复版本重放不污染旧样本
 G3445,PASS,95d9494fe945d6533cb217938444e7983dfff820,SOURCE,checks/G3441-3445-suite.json.log,TestV702G414Fixtures,DevTools R02请求身份与采纳点固件
+G3446,PASS,c373d9d901d2387be7c6508c54597a1859a5ff0b,LOOPBACK,checks/G3446-3450-suite.json.log,TestV1202G1471EchoServerReceived,正常入口回环ACK实际收包可复跑
+G3447,PASS,c373d9d901d2387be7c6508c54597a1859a5ff0b,INJECT,checks/G3446-3450-suite.json.log,TestNV32G3435EnterSendWiring,真实缺陷修前零出站修后Enter发送（G3435转录）
+G3448,PASS,c373d9d901d2387be7c6508c54597a1859a5ff0b,LOOPBACK,checks/G3446-3450-suite.json.log,TestNV18G2AuthBindingLoopback,归属范围内接线修复回环验证
+G3449,PASS,c373d9d901d2387be7c6508c54597a1859a5ff0b,INJECT,checks/G3446-3450-suite.json.log,TestNV32G5AuditCopySummaryMasked,日志有效凭据脱敏五组差异核对
+G3450,PASS,c373d9d901d2387be7c6508c54597a1859a5ff0b,INJECT,checks/G3446-3450-suite.json.log,TestNV32G10CandidateVerification,包报告提交50轮机检收口
