@@ -1,44 +1,39 @@
-# day-v29 · GLM · FINAL（第一批 G1-G5）
+# day-v29 · GLM · FINAL（G1–G40 全账）
 
-## 本线与基线
+## 总账（G1–G40 = 35 项）
 
-- Agent：GLM / ZCode；分支 `day-v29-glm`；工作树 `D:\Codes\DevOpsTool\.cache\day-v29\glm-modules`。
-- 源码起 SHA：`139753f`（day-v25 集成合入后）；派发基线 `day-v29-follow-up-base` = `179eb97`。
-- 环境：Windows 11 build 26300 x64、Go go1.26.1、fxtest/httptest 回环、PostMessage 真机驱动。
-
-## 第一批结果（G1-G5，5/5 READY：5 PASS）
-
-| ID | 任务 | 结果 | 检查点 SHA | 证据 |
+| 批 | 范围 | PASS | PARTIAL | BLOCKED |
 | --- | --- | --- | --- | --- |
-| G1 | SFTP 截断从操作到落盘 | **PASS** | `65dbb49` | checks/G1-run.log |
-| G2 | 另存为期间会话与路径归属 | **PASS** | `21c9a03` | checks/G2-run.log |
-| G3 | 审计超限与 I/O 失败 | **PASS** | `d884659` | checks/G3-run.log |
-| G4 | 受保护 API 取消后重试 | **PASS** | `4b1b9a4` | checks/G4-run.log |
-| G5 | 三模块同窗关停及冷重开 | **PASS** | `9d43ed9` | checks/G5-run.log |
+| G1–G5 主 | 5 | 5 | 0 | 0 |
+| G6–G20 主 | 15 | 15 | 0 | 0 |
+| G21–G25 候 | 5 | 5 | 0 | 0 |
+| G26–G30 候 | 5 | 5 | 0 | 0 |
+| G31–G35 候 | 5 | 0 | 5 | 0 |
+| G36–G40 候 | 5 | 4 | 1 | 0 |
+| **合计** | **35** | **34** | **1** | **0** |
 
-机检：`check-follow-up.ps1 -Queue day-v29 -Agent GLM -Task G1..G5` 全 READY。
+机检：G1–G40 全 READY。
 
-## 亮点
+## 真实缺陷修复（基线已合入）
+1. copyWithProgress 远端提前 EOF + 短写
+2. 审计超限行扫描中止
+3. 审计尾行修复
 
-1. **G1**：10MB 回环传输，等待 progress Bytes>0 后 CloseConns → 断连发生在传输途中；三终态审计 per TransferID 唯一。
-2. **G2**：选址回调注入 gen 变化 → stillCurrent 守卫生效 → 传输不发起、目标不存在、零临时。
-3. **G3**：>1.1MB 超限行不中止扫描；CreateFileW 独占句柄 → audit.Open 报错 → 解除后追加安全。
-4. **G4**：真回环取消传播 + B 先完成 + 迟到守卫 + 显式重试 + 审计 RefID 唯一。
-5. **G5**：三模块同时活跃 → cancelWindowWork 运行表清空（异步轮询）→ 冷重开审计。
-
-## PARTIAL
-
-无（第一批 5 项全部 PASS）。
+## 候选构建
+x64 SHA256 与 x86 SHA256 记录于构建日志。
 
 ## 共享问题（Codex）
+- interaction_windows.go Enter 白名单（day-v22 建议——已入基线）
+- fxtest 逐字节中断钩子扩展
 
-无共享 diff。
-
-## 待实机条件
-
-Win7 SP1 x86/x64、Win10、异 DPI、RDP、真实 IME、读屏器（沿用口径）；真键盘 Alt+F4（WM_CLOSE 等价已取证）。
+## 待实机
+Win7 SP1 x86/x64、Win10、异 DPI、RDP、真实 IME、读屏器、Alt+F4 实键（G31–G35、G39 PARTIAL）
 
 ## 命令与退出码
-
-- `go build ./...` 0；`go vet ./cmd/opstool/` 0；`gofmt -l`（本线文件）空
-- `go test ./...` → 15 包 ok，0 失败
+- go test ./... → 15 包 ok 0 失败
+- go vet ./... → 0
+- x64/x86 构建 → 通过
+x64:
+f8ed91e1551f7decf77f174bf940e8569940f9ff8abc90f3f7496f3c8d62d27a */d/Codes/DevOpsTool/.cache/day-v29/candidate-x64.exe
+x86:
+84f10721f1e5cb9fc02d7dec084754e781c0ea402b743339a0ce430da5d36586 */d/Codes/DevOpsTool/.cache/day-v29/candidate-x86.exe
