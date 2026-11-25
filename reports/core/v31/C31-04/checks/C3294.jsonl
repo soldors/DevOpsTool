@@ -1,0 +1,13 @@
+{"Time":"2026-11-25T23:28:25.2393812+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-25T23:28:25.2629568+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain"}
+{"Time":"2026-11-25T23:28:25.2636143+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain","Output":"=== RUN   TestV31C31ProductChain\n"}
+{"Time":"2026-11-25T23:28:25.2636143+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain/C3294"}
+{"Time":"2026-11-25T23:28:25.2636143+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain/C3294","Output":"=== RUN   TestV31C31ProductChain/C3294\n"}
+{"Time":"2026-11-25T23:28:25.2735623+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain/C3294","Output":"    v31_product_test.go:64: failed_id=xfers-d193d5b2b54bd402b0b1eca1 retry_id=xfers-b9973da5d7590ee38f056b0a close_calls=2 old_preserved=true retry_sha256=fe3b91bce9a3681ab384bdcc8190259f319028cc267669e062ee67e1066a5f67\n"}
+{"Time":"2026-11-25T23:28:25.2746562+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain/C3294","Output":"--- PASS: TestV31C31ProductChain/C3294 (0.01s)\n"}
+{"Time":"2026-11-25T23:28:25.2746562+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain/C3294","Elapsed":0.01}
+{"Time":"2026-11-25T23:28:25.2746562+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain","Output":"--- PASS: TestV31C31ProductChain (0.01s)\n"}
+{"Time":"2026-11-25T23:28:25.2746562+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31ProductChain","Elapsed":0.01}
+{"Time":"2026-11-25T23:28:25.2746562+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-25T23:28:25.2770276+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.037s\n"}
+{"Time":"2026-11-25T23:28:25.2770276+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.038}
