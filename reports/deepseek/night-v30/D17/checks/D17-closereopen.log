@@ -1,0 +1,4 @@
+=== RUN   TestN30CloseReopenMultiSession
+--- PASS: TestN30CloseReopenMultiSession (0.05s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
