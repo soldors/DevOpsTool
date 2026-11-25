@@ -14,3 +14,8 @@ D3362,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32MinimizeRestoreKeep
 D3363,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32ActiveInputNotLeaked,活动标签输入未泄漏到非活动编辑器
 D3364,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32FindRestoreAcrossSizes,紧凑与常规尺寸下查找关闭恢复原光标且匹配数不变
 D3365,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32ExplicitRefocusAfterLayout,布局改变后焦点夹紧有效 查找输入优先级保持
+D3366,PASS,c87849f5,INJECT,checks/D3366-3368-json.log,TestV32HitTypesAcrossDPI,96/120/144/192 品牌空白区命中hitCaption 导航命中hitClient
+D3367,PASS,c87849f5,INJECT,checks/D3366-3368-json.log,TestV32ControlRectsDisjoint,主题/设置/三窗控矩形互不覆盖且都在顶栏内
+D3368,PASS,c87849f5,INJECT,checks/D3366-3368-json.log,TestV32MaximizeEdgeAndRestore,非最大化边缘缩放方位 最大化角落属标题栏 恢复矩形在工作区
+D3369,PARTIAL,c87849f5,LOCAL,checks/D3369-doubleclick.md,,实体双击标题栏未取证(需独占前台)；命中/恢复矩形已INJECT验证
+D3370,PARTIAL,c87849f5,LOCAL,checks/D3370-drag-restore.md,,实体拖动落点与还原未取证(需独占前台)；夹紧/恢复模型已验证
