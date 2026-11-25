@@ -1,0 +1,16 @@
+你负责 OpsTool v33 GLM 下一批开发，5 包、每包 50 轮，共 250 新轮次。前置为 GLM v32 修复仓库中的 G3351–G3600。前置尚在执行时继续原队列。收到 Codex 联审启用和工作树已建立的通知后，进入 D:/Codes/DevOpsTool/.cache/long-run-v33/glm-modules，核对 v33-glm、v33-glm-baseline 与首包 start。
+
+先读 tasks/long-run-v33/README.md、contract.md、ownership.json、packages.json 和本线五份任务书。你的责任范围是 API、SSH/SFTP、审计、追踪、资产与凭据模块，共享入口交 Codex。
+
+G33-01 G3601–G3650 API 工作稿、参数编辑与保存恢复。完善请求编辑、保存失败恢复和字段焦点，验证工作稿与磁盘版本归属。
+G33-02 G3651–G3700 API 运行状态、故障恢复与出站保护。完善 API 失败诊断、截断响应和重试，按实际请求 ID 对照审计。
+G33-03 G3701–G3750 SSH/SFTP 可靠性、文件与键盘路径。完善 SFTP 断线恢复、实际目标文件保护和键盘回焦。
+G33-04 G3751–G3800 审计、追踪和连接资产的可信读回。完善审计与追踪检索的稳定身份和摘要可读性，补实资产迁移的旧状态保护。
+G33-05 G3801–G3850 并发关窗、非 SQL 候选与整线验收。收敛非 SQL 模块的真实关停、异常后冷重开和同一来源的候选验收。
+
+按业务正常入口实现和复验。每五轮先提交实际证据，再提交五行台账并过检。Go 测试保存精确用例的 run/pass。附最小复现、修前修后结果和未验条件。缺前台、目标机或工具链时登记 PARTIAL 并继续其他项。普通进度写仓库，跨会话写 RESUME。
+
+pwsh -NoProfile -File tasks/long-run-v33/status.ps1 -Agent GLM -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v33" -Package G33-01 -RequireCheckpoint
+pwsh -NoProfile -File tasks/long-run-v33/status.ps1 -Agent GLM -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v33" -RequireComplete
+
+每包交 FINAL、INTEGRATION、50 行台账与 end 标签。末包 end 前写整线 FINAL。候选若有则记录源码 SHA、PE、哈希及实际冒烟状态。代码、证据和候选留本地，交 Codex 统一联审。

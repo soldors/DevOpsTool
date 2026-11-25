@@ -1,0 +1,16 @@
+你负责 OpsTool v33 Core 下一批开发，5 包、每包 50 轮，共 250 新轮次。前置为 v31-core 的 C3101–C3350。前置尚在执行时继续原队列。收到 Codex 联审启用和工作树已建立的通知后，进入 D:/Codes/DevOpsTool/.cache/long-run-v33/core，核对 v33-core、v33-core-baseline 与首包 start。
+
+先读 tasks/long-run-v33/README.md、contract.md、ownership.json、packages.json 和本线五份任务书。你的责任范围是 PostgreSQL、目录、SQL 分词、结果、执行与 CSV Core，共享入口交 Codex。
+
+C33-01 C3351–C3400 PostgreSQL 目录身份与分页恢复。统一目录身份和页换代，落实旧页丢弃、当前层刷新和同层重试。
+C33-02 C3401–C3450 SQL 选择、诊断与重复执行契约。完善 SQL 定位诊断的范围与分类，保留旧入口的选区语义。
+C33-03 C3451–C3500 结果快照、总序与宽表消费。完善混合数据精度和行身份，测量并减少排序热路径的重复解析。
+C33-04 C3501–C3550 CSV 导出阶段、并发提交与落盘诊断。落实文件阶段错误和取消终态的可辨性，修稳同目标竞争和保旧路径。
+C33-05 C3551–C3600 只读服务联调、故障预算与交付。交付下游可直接复用的只读查询、执行、结果、导出与退出联合夹具。
+
+按业务正常入口实现和复验。每五轮先提交实际证据，再提交五行台账并过检。Go 测试保存精确用例的 run/pass。附最小复现、修前修后结果和未验条件。缺前台、目标机或工具链时登记 PARTIAL 并继续其他项。普通进度写仓库，跨会话写 RESUME。
+
+pwsh -NoProfile -File tasks/long-run-v33/status.ps1 -Agent Core -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v33" -Package C33-01 -RequireCheckpoint
+pwsh -NoProfile -File tasks/long-run-v33/status.ps1 -Agent Core -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v33" -RequireComplete
+
+每包交 FINAL、INTEGRATION、50 行台账与 end 标签。末包 end 前写整线 FINAL。候选若有则记录源码 SHA、PE、哈希及实际冒烟状态。代码、证据和候选留本地，交 Codex 统一联审。

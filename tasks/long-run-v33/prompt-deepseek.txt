@@ -1,0 +1,16 @@
+你负责 OpsTool v33 DeepSeek 下一批开发，5 包、每包 50 轮，共 250 新轮次。前置为 v32-deepseek 的 D3351–D3600。前置尚在执行时继续原队列。收到 Codex 联审启用和工作树已建立的通知后，进入 D:/Codes/DevOpsTool/.cache/long-run-v33/deepseek-ui，核对 v33-deepseek、v33-deepseek-baseline 与首包 start。
+
+先读 tasks/long-run-v33/README.md、contract.md、ownership.json、packages.json 和本线五份任务书。你的责任范围是 原生外壳、SQL UI、Scintilla、实验 UIA，共享入口交 Codex。
+
+D33-01 D3601–D3650 SQL 工作台恢复与缩放交互。完善工作台焦点恢复，处理切标签、模态和窄窗重排后的当前操作位置。
+D33-02 D3651–D3700 SQL 目录、编辑与执行入口闭环。完善资源树键盘导航，处理旧命中和重试后的浏览与执行状态错位。
+D33-03 D3701–D3750 结果检索、复制、历史和导出反馈。完善宽表、原值复制和历史反馈，统一结果换代后的交互和导出回焦。
+D33-04 D3751–D3800 实验 UIA 语义、通知与隐私。扩展实验 UIA 的关键 SQL 控件语义与状态通知，验证外部事件及隐私边界。
+D33-05 D3801–D3850 Windows 手测包、用户路径与回归收口。交付新候选检查工具与目标机手册，修复本线确认的原生兼容回归。
+
+按业务正常入口实现和复验。每五轮先提交实际证据，再提交五行台账并过检。Go 测试保存精确用例的 run/pass。附最小复现、修前修后结果和未验条件。缺前台、目标机或工具链时登记 PARTIAL 并继续其他项。普通进度写仓库，跨会话写 RESUME。
+
+pwsh -NoProfile -File tasks/long-run-v33/status.ps1 -Agent DeepSeek -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v33" -Package D33-01 -RequireCheckpoint
+pwsh -NoProfile -File tasks/long-run-v33/status.ps1 -Agent DeepSeek -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v33" -RequireComplete
+
+每包交 FINAL、INTEGRATION、50 行台账与 end 标签。末包 end 前写整线 FINAL。候选若有则记录源码 SHA、PE、哈希及实际冒烟状态。代码、证据和候选留本地，交 Codex 统一联审。
