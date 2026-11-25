@@ -44,3 +44,8 @@ G3392,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,LOOPBACK,checks/G3391-3395-s
 G3393,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,INJECT,checks/G3391-3395-suite.json.log,TestNV31G9EnvAssetSaveRecover,环境资产保存恢复
 G3394,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,INJECT,checks/G3391-3395-suite.json.log,TestNV31G6BrokenSSHHealthyModules,坏SSH配置下健康模块隔离
 G3395,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,INJECT,checks/G3391-3395-suite.json.log,TestNV31G7AuditFilterDetailCopy,审计筛选详情复制脱敏
+G3396,PASS,f8d157f56f8cc84e5b952549cd2d6768943650c3,LOOPBACK,checks/G3396-3400-suite.json.log,TestNV32G59CloseAuditTempFiles,v32主线关停审计零临时 TransferID/RequestID断言
+G3397,PASS,f8d157f56f8cc84e5b952549cd2d6768943650c3,LOOPBACK,checks/G3396-3400-suite.json.log,TestNV31G59CloseAuditTempFiles,移植版关停对照（移植保真）
+G3398,PASS,f8d157f56f8cc84e5b952549cd2d6768943650c3,LOOPBACK,checks/G3396-3400-suite.json.log,TestNight30G59CloseAuditsLiveTransfers,主线关停夹具复用 旧字节+零临时
+G3399,PASS,f8d157f56f8cc84e5b952549cd2d6768943650c3,LOOPBACK,checks/G3396-3400-suite.json.log,TestNV31G4LiveSSHFailureRecovery,SSH失败恢复
+G3400,PASS,f8d157f56f8cc84e5b952549cd2d6768943650c3,INJECT,checks/G3396-3400-suite.json.log,TestNV32G10CandidateVerification,候选验证五模块基线收口
