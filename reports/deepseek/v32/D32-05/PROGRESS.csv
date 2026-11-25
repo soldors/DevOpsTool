@@ -44,8 +44,8 @@ D3592,PASS,cf2f4cb1,SOURCE,checks/D3592-recheck.md,,D3108/D3127/D3146补验结�
 D3593,PASS,cf2f4cb1,SOURCE,checks/D3593-win7-ledger.md,,Win7x86历史验收与本轮新候选分别入账不迁移
 D3594,PASS,cf2f4cb1,SOURCE,checks/D3594-shared-gaps.md,,共享缺口最小复现/最短工序/工具链登记
 D3595,PASS,cf2f4cb1,SOURCE,checks/D3595-matrix.md,,目标机待验与当前机已验及候选文件对照表
-D3596,PASS,9ebd9843,BUILD,checks/D3596-gates.log,,全量1444pass 0fail 10skip 双架构build0 vet0 候选paintprobe PASS keyboardprobe六模块OK
-D3597,PASS,9ebd9843,SOURCE,checks/D3597-skips.md,,skip均为环境门控未计PASS 零匹配核对 间歇失败已修
-D3598,PASS,9ebd9843,SOURCE,checks/D3598-chain.log,,五包start/end链与250行计数(PASS205 PARTIAL45 BLOCKED0)
-D3599,PASS,9ebd9843,SOURCE,checks/D3599-candidate-list.md,,候选清单与整线状态 构建源与报告提交分列
-D3600,PASS,9ebd9843,SOURCE,checks/D3598-chain.log,,封存末包并运行整线RequireComplete 回报真实交付状态
+D3596,PASS,b956d704,BUILD,checks/D3596-gates.log,,全量1444pass 0fail 10skip 双架构build0 vet0 候选探针PASS
+D3597,PASS,b956d704,SOURCE,checks/D3597-skips.md,,skip均为环境门控未计PASS 零匹配核对 间歇失败已修
+D3598,PASS,b956d704,SOURCE,checks/D3598-chain.log,,五包start/end链与250行计数(PASS205 PARTIAL45 BLOCKED0)
+D3599,PASS,b956d704,SOURCE,checks/D3599-candidate-list.md,,候选清单与整线状态 构建源与报告提交分列
+D3600,PASS,b956d704,SOURCE,checks/D3600-seal.md,,封存末包并运行整线RequireComplete 回报真实交付状态
