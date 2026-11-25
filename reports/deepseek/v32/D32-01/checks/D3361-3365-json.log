@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T16:20:12.1425341+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:20:12.219978+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ThreePanesIdentity"}
+{"Time":"2026-11-25T16:20:12.2205163+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ThreePanesIdentity","Output":"=== RUN   TestV32ThreePanesIdentity\n"}
+{"Time":"2026-11-25T16:20:12.3425883+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ThreePanesIdentity","Output":"--- PASS: TestV32ThreePanesIdentity (0.12s)\n"}
+{"Time":"2026-11-25T16:20:12.3425883+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ThreePanesIdentity","Elapsed":0.12}
+{"Time":"2026-11-25T16:20:12.3425883+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32MinimizeRestoreKeepsFirstHwnd"}
+{"Time":"2026-11-25T16:20:12.3425883+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32MinimizeRestoreKeepsFirstHwnd","Output":"=== RUN   TestV32MinimizeRestoreKeepsFirstHwnd\n"}
+{"Time":"2026-11-25T16:20:12.6713174+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32MinimizeRestoreKeepsFirstHwnd","Output":"--- PASS: TestV32MinimizeRestoreKeepsFirstHwnd (0.33s)\n"}
+{"Time":"2026-11-25T16:20:12.6713174+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32MinimizeRestoreKeepsFirstHwnd","Elapsed":0.33}
+{"Time":"2026-11-25T16:20:12.6713174+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ActiveInputNotLeaked"}
+{"Time":"2026-11-25T16:20:12.6713174+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ActiveInputNotLeaked","Output":"=== RUN   TestV32ActiveInputNotLeaked\n"}
+{"Time":"2026-11-25T16:20:12.8760687+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ActiveInputNotLeaked","Output":"--- PASS: TestV32ActiveInputNotLeaked (0.20s)\n"}
+{"Time":"2026-11-25T16:20:12.8760687+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ActiveInputNotLeaked","Elapsed":0.2}
+{"Time":"2026-11-25T16:20:12.8760687+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FindRestoreAcrossSizes"}
+{"Time":"2026-11-25T16:20:12.8760687+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindRestoreAcrossSizes","Output":"=== RUN   TestV32FindRestoreAcrossSizes\n"}
+{"Time":"2026-11-25T16:20:12.9558588+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FindRestoreAcrossSizes","Output":"--- PASS: TestV32FindRestoreAcrossSizes (0.08s)\n"}
+{"Time":"2026-11-25T16:20:12.9564622+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FindRestoreAcrossSizes","Elapsed":0.08}
+{"Time":"2026-11-25T16:20:12.9564622+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ExplicitRefocusAfterLayout"}
+{"Time":"2026-11-25T16:20:12.9564622+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExplicitRefocusAfterLayout","Output":"=== RUN   TestV32ExplicitRefocusAfterLayout\n"}
+{"Time":"2026-11-25T16:20:13.0327392+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExplicitRefocusAfterLayout","Output":"--- PASS: TestV32ExplicitRefocusAfterLayout (0.08s)\n"}
+{"Time":"2026-11-25T16:20:13.0327392+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ExplicitRefocusAfterLayout","Elapsed":0.08}
+{"Time":"2026-11-25T16:20:13.051111+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:20:13.0771873+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.933s\n"}
+{"Time":"2026-11-25T16:20:13.0771873+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.935}
