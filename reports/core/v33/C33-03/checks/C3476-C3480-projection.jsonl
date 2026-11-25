@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:39:34.1424976+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-26T02:39:34.1555031+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection"}
+{"Time":"2026-11-26T02:39:34.1555031+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection","Output":"=== RUN   TestV33C3476Projection\n"}
+{"Time":"2026-11-26T02:39:34.1555031+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3476"}
+{"Time":"2026-11-26T02:39:34.1555031+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3476","Output":"=== RUN   TestV33C3476Projection/C3476\n"}
+{"Time":"2026-11-26T02:39:34.1593165+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3476","Output":"--- PASS: TestV33C3476Projection/C3476 (0.00s)\n"}
+{"Time":"2026-11-26T02:39:34.1593165+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3476","Elapsed":0}
+{"Time":"2026-11-26T02:39:34.1593165+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3477"}
+{"Time":"2026-11-26T02:39:34.1593165+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3477","Output":"=== RUN   TestV33C3476Projection/C3477\n"}
+{"Time":"2026-11-26T02:39:34.1625942+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3477","Output":"--- PASS: TestV33C3476Projection/C3477 (0.00s)\n"}
+{"Time":"2026-11-26T02:39:34.1625942+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3477","Elapsed":0}
+{"Time":"2026-11-26T02:39:34.1625942+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3478"}
+{"Time":"2026-11-26T02:39:34.1625942+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3478","Output":"=== RUN   TestV33C3476Projection/C3478\n"}
+{"Time":"2026-11-26T02:39:34.1658483+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3478","Output":"--- PASS: TestV33C3476Projection/C3478 (0.00s)\n"}
+{"Time":"2026-11-26T02:39:34.1658483+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3478","Elapsed":0}
+{"Time":"2026-11-26T02:39:34.1658483+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3479"}
+{"Time":"2026-11-26T02:39:34.1658483+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3479","Output":"=== RUN   TestV33C3476Projection/C3479\n"}
+{"Time":"2026-11-26T02:39:34.1692373+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3479","Output":"--- PASS: TestV33C3476Projection/C3479 (0.00s)\n"}
+{"Time":"2026-11-26T02:39:34.1692373+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3479","Elapsed":0}
+{"Time":"2026-11-26T02:39:34.1692373+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3480"}
+{"Time":"2026-11-26T02:39:34.1692373+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3480","Output":"=== RUN   TestV33C3476Projection/C3480\n"}
+{"Time":"2026-11-26T02:39:34.1727618+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3480","Output":"--- PASS: TestV33C3476Projection/C3480 (0.00s)\n"}
+{"Time":"2026-11-26T02:39:34.1727618+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection/C3480","Elapsed":0}
+{"Time":"2026-11-26T02:39:34.1727618+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection","Output":"--- PASS: TestV33C3476Projection (0.02s)\n"}
+{"Time":"2026-11-26T02:39:34.1727618+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3476Projection","Elapsed":0.02}
+{"Time":"2026-11-26T02:39:34.1727618+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-26T02:39:34.174709+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.031s\n"}
+{"Time":"2026-11-26T02:39:34.174709+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.032}
