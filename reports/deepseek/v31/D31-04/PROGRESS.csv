@@ -44,3 +44,8 @@ D3292,PARTIAL,b09c2b17,LOCAL,checks/D3292-samedpi.md,,同DPI屏幕边界需外�
 D3293,PASS,b09c2b17,SOURCE,checks/D3293-hidpi-link.md,,异DPI链接D31-01设备数据(D3136-38 PARTIAL/SIM_DPI D3120)
 D3294,PASS,b09c2b17,INJECT,checks/D3294-3295-json.log,TestV31DefaultOffGDISmoke,默认关闭GDI布局命中正常
 D3295,PASS,b09c2b17,INJECT,checks/D3294-3295-json.log,TestV31ExperimentalGDICompare,实验启用GDI句柄增量有界
+D3296,PASS,baebed9b,INJECT,checks/D3296-json.log,TestV31RestoreContinueRunCopy,恢复后继续运行与复制成功
+D3297,PASS,baebed9b,SOURCE,checks/D3297-fault.md,,故障最短复现(未激活/负值计数/外持有关闭)
+D3298,PASS,baebed9b,SOURCE,checks/D3298-threelayers.md,,读屏/注入/外部ABI三类证据分别标明
+D3299,PASS,baebed9b,SOURCE,checks/D3299-gdicurve.md,,GDI计数曲线与口径(paintprobe+循环delta)
+D3300,PASS,baebed9b,SOURCE,checks/D3300-index.md,,实验UIA完整复跑索引
