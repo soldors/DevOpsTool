@@ -1,0 +1,32 @@
+{"Time":"2026-11-25T16:53:37.6958905+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:53:37.7140799+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers"}
+{"Time":"2026-11-25T16:53:37.7140799+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"=== RUN   TestNight30G59CloseAuditsLiveTransfers\n"}
+{"Time":"2026-11-25T16:53:37.7570964+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 196608 bytes, preserved existing file, and reopened both terminal audit records\n"}
+{"Time":"2026-11-25T16:53:37.7636918+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.05s)\n"}
+{"Time":"2026-11-25T16:53:37.7642115+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Elapsed":0.05}
+{"Time":"2026-11-25T16:53:37.7642115+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification"}
+{"Time":"2026-11-25T16:53:37.7642115+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"=== RUN   TestNV32G10CandidateVerification\n"}
+{"Time":"2026-11-25T16:53:37.7931697+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"    ui_v32_modules_followup_windows_test.go:3166: G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过\n"}
+{"Time":"2026-11-25T16:53:37.7959309+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"--- PASS: TestNV32G10CandidateVerification (0.04s)\n"}
+{"Time":"2026-11-25T16:53:37.7959309+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Elapsed":0.04}
+{"Time":"2026-11-25T16:53:37.7959309+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles"}
+{"Time":"2026-11-25T16:53:37.7959309+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"=== RUN   TestNV32G59CloseAuditTempFiles\n"}
+{"Time":"2026-11-25T16:53:37.9701394+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3230: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）\n"}
+{"Time":"2026-11-25T16:53:38.4712034+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3262: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）\n"}
+{"Time":"2026-11-25T16:53:38.4729333+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"--- PASS: TestNV32G59CloseAuditTempFiles (0.68s)\n"}
+{"Time":"2026-11-25T16:53:38.4729333+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Elapsed":0.68}
+{"Time":"2026-11-25T16:53:38.4729333+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G4LiveSSHFailureRecovery"}
+{"Time":"2026-11-25T16:53:38.4729333+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4LiveSSHFailureRecovery","Output":"=== RUN   TestNV31G4LiveSSHFailureRecovery\n"}
+{"Time":"2026-11-25T16:53:38.4887256+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4LiveSSHFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:677: G4 失效凭据终态 status=sshFailed（人可读反馈行数 3）\n"}
+{"Time":"2026-11-25T16:53:38.5075597+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4LiveSSHFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:707: G4 ssh_trust.json sha256=584b6c66ca7c73eb4fea9d9ee60b890241ad6a0f6276aa9148705971908a128d（重开配置字段摘要）\n"}
+{"Time":"2026-11-25T16:53:38.5237384+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4LiveSSHFailureRecovery","Output":"--- PASS: TestNV31G4LiveSSHFailureRecovery (0.05s)\n"}
+{"Time":"2026-11-25T16:53:38.5237384+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G4LiveSSHFailureRecovery","Elapsed":0.05}
+{"Time":"2026-11-25T16:53:38.5237384+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles"}
+{"Time":"2026-11-25T16:53:38.5237384+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"=== RUN   TestNV31G59CloseAuditTempFiles\n"}
+{"Time":"2026-11-25T16:53:38.6949444+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"    ui_v32_modules_v31audit_windows_test.go:2862: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）\n"}
+{"Time":"2026-11-25T16:53:39.1957181+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"    ui_v32_modules_v31audit_windows_test.go:2894: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）\n"}
+{"Time":"2026-11-25T16:53:39.1976227+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Output":"--- PASS: TestNV31G59CloseAuditTempFiles (0.67s)\n"}
+{"Time":"2026-11-25T16:53:39.1976227+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G59CloseAuditTempFiles","Elapsed":0.67}
+{"Time":"2026-11-25T16:53:39.1976227+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:53:39.2059583+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.510s\n"}
+{"Time":"2026-11-25T16:53:39.2059583+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.51}
