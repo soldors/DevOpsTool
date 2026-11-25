@@ -1,0 +1,13 @@
+{"Time":"2026-11-25T16:53:10.7037671+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-25T16:53:10.7221025+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Performance"}
+{"Time":"2026-11-25T16:53:10.7221025+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance","Output":"=== RUN   TestV31C31Performance\n"}
+{"Time":"2026-11-25T16:53:10.7221025+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3232"}
+{"Time":"2026-11-25T16:53:10.7221025+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3232","Output":"=== RUN   TestV31C31Performance/C3232\n"}
+{"Time":"2026-11-25T16:53:11.5046428+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3232","Output":"    v31_performance_test.go:66: pure_numeric_sort median_runs=3 ns_per_op=40299466 bytes_per_op=81976 allocs_per_op=3 order_sha256=88152db0e041a1cf2338da543a7f4d68eec5259f09fddfb6315c1d53f7450d67\n"}
+{"Time":"2026-11-25T16:53:11.5046428+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3232","Output":"--- PASS: TestV31C31Performance/C3232 (0.78s)\n"}
+{"Time":"2026-11-25T16:53:11.5046428+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3232","Elapsed":0.78}
+{"Time":"2026-11-25T16:53:11.5046428+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance","Output":"--- PASS: TestV31C31Performance (0.78s)\n"}
+{"Time":"2026-11-25T16:53:11.5046428+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Performance","Elapsed":0.78}
+{"Time":"2026-11-25T16:53:11.5046428+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-25T16:53:11.511092+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.807s\n"}
+{"Time":"2026-11-25T16:53:11.511092+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.807}
