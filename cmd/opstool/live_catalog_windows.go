@@ -199,6 +199,10 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 			req = browse.BrowseRequest{Kind: browse.KindColumns, Database: req.Database, Schema: req.Schema, Relation: name}
 		}
 	case "catalog-up":
+		// 读取中禁止弹层：父层出栈会让在途响应落到错误的层（D3654）。
+		if s.catalog.id != "" {
+			return
+		}
 		if i := len(s.catalog.parents) - 1; i >= 0 {
 			req, s.catalog.parents = s.catalog.parents[i], s.catalog.parents[:i]
 		} else if req.Kind == browse.KindRelations {
