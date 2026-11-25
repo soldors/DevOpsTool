@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:58:25.8376886+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T02:58:25.8538903+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol"}
+{"Time":"2026-11-26T02:58:25.8538903+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol","Output":"=== RUN   TestV33C3506FileProtocol\n"}
+{"Time":"2026-11-26T02:58:25.8538903+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3506"}
+{"Time":"2026-11-26T02:58:25.8538903+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3506","Output":"=== RUN   TestV33C3506FileProtocol/C3506\n"}
+{"Time":"2026-11-26T02:58:25.8577183+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3506","Output":"--- PASS: TestV33C3506FileProtocol/C3506 (0.00s)\n"}
+{"Time":"2026-11-26T02:58:25.8577183+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3506","Elapsed":0}
+{"Time":"2026-11-26T02:58:25.8577183+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3507"}
+{"Time":"2026-11-26T02:58:25.8577183+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3507","Output":"=== RUN   TestV33C3506FileProtocol/C3507\n"}
+{"Time":"2026-11-26T02:58:25.8605487+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3507","Output":"--- PASS: TestV33C3506FileProtocol/C3507 (0.00s)\n"}
+{"Time":"2026-11-26T02:58:25.8605487+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3507","Elapsed":0}
+{"Time":"2026-11-26T02:58:25.8605487+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3508"}
+{"Time":"2026-11-26T02:58:25.8605487+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3508","Output":"=== RUN   TestV33C3506FileProtocol/C3508\n"}
+{"Time":"2026-11-26T02:58:25.8645669+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3508","Output":"--- PASS: TestV33C3506FileProtocol/C3508 (0.00s)\n"}
+{"Time":"2026-11-26T02:58:25.8645669+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3508","Elapsed":0}
+{"Time":"2026-11-26T02:58:25.8645669+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3509"}
+{"Time":"2026-11-26T02:58:25.8645669+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3509","Output":"=== RUN   TestV33C3506FileProtocol/C3509\n"}
+{"Time":"2026-11-26T02:58:25.8678311+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3509","Output":"--- PASS: TestV33C3506FileProtocol/C3509 (0.00s)\n"}
+{"Time":"2026-11-26T02:58:25.8678311+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3509","Elapsed":0}
+{"Time":"2026-11-26T02:58:25.8678311+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3510"}
+{"Time":"2026-11-26T02:58:25.8678311+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3510","Output":"=== RUN   TestV33C3506FileProtocol/C3510\n"}
+{"Time":"2026-11-26T02:58:25.8708383+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3510","Output":"--- PASS: TestV33C3506FileProtocol/C3510 (0.00s)\n"}
+{"Time":"2026-11-26T02:58:25.8708383+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol/C3510","Elapsed":0}
+{"Time":"2026-11-26T02:58:25.8708383+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol","Output":"--- PASS: TestV33C3506FileProtocol (0.02s)\n"}
+{"Time":"2026-11-26T02:58:25.8708383+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3506FileProtocol","Elapsed":0.02}
+{"Time":"2026-11-26T02:58:25.8708383+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T02:58:25.8730104+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.035s\n"}
+{"Time":"2026-11-26T02:58:25.8730104+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.035}
