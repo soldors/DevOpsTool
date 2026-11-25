@@ -15,6 +15,6 @@
 
 [执行约定](contract.md) · [文件所有权](ownership.json) · [明早联审入口](morning-review.md)
 
-[GLM G58–G60 续跑提示词](prompt-glm-closeout.txt)从已收件的 `412569b` 接续。当前 G46–G51 为实机待验，G58–G60 待独立提交。
+[GLM G58–G60 补交记录](prompt-glm-closeout.txt)用于追溯原派发。[GLM 联审补证提示词](prompt-glm-review-fixes.txt)从 `6e0bc67` 接续，处理候选来源、关停证据与总账。G46–G51 依实际环境验收。
 
 夜间静默工作。所有进度、决策、缺项以及需要 Codex 判断的内容写入分支报告，白天未合并的 day-v28／day-v29 队列保留各自工作树。

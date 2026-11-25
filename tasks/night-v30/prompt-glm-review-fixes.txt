@@ -1,0 +1,12 @@
+继续 OpsTool night-v30 GLM 联审补证。使用 D:/Codes/DevOpsTool/.cache/night-v30/glm-modules 的 night-v30-glm 分支，从 6e0bc67 或其已核实的后续提交续跑。派发基线仍为 e6ab5bb。保留 G1–G57 与 G58–G60 现有历史，使用新提交更新受影响的 RESULT 和证据。按 G59、G58、G60 的顺序完成。阅读 tasks/night-v30/ownership.json、本轮任务书和 D:/Codes/DevOpsTool/.cache/night-v30/intake-glm-6e0bc67.md。
+
+G59 · 修正关停验收。现有用例的非缓存复跑输出 sftp=0、api=0，文件存在性检查使用了不同的临时目录。请复用已有回环夹具，从真实下载入口或 sshLive.download 建立会话与 TransferID 的归属，HTTP 使用正常提交路径获得请求 ID。用有界握手、进度或服务端 ACK 证明 SFTP 已写入且关停触发时仍在途，API 服务端已实际收到请求。用现有关闭流程取消并等待后台服务收尾。重开同一数据目录，按两个实际 ID 断言终态记录存在且各一条，并验证旧目标字节、下载临时文件和已保存草稿。保存开始与结束 ACK、实际 ID、记录数和目标校验结果。只调用受控关停函数时标为注入，真实窗口消息及 Alt+F4 各自记录。现有契约若导致无法取得终态，保留最小复现并标 PARTIAL 或 BLOCKED。
+
+G58 · 验证本轮候选。G58 已归档二进制的哈希和架构正确，日志注明源码为 09b5c08。以修正 G59 后的同一已提交源码 SHA 构建 Windows amd64/386，把候选放在本轮工作树外的隔离产物目录，分别记录构建命令、源码 SHA、架构、哈希和本机 GDI 冒烟退出码。实际跑脚本的成功与失败分支，覆盖候选缺失、哈希不符与架构不符。提交本次验证日志和摘要，候选 exe 留本地产物目录。
+
+G60 · 重写最终总账。当前 FINAL.md 标题与正文是 ROUND-2。按实际 G1–G60 的收件输出逐项汇总状态、最新检查点、两轮起止 SHA、测试命令与退出码、实际产品改动及待实机项。G46–G51 只按目标与前台证据更新；缺环境就保留 PARTIAL。历史 end 标签原样保留，在交接中记录旧标签与最新 HEAD。分开提交 G60 的 RESULT 与新证据，再提交真正的 FINAL.md 和更正后的 ROUND-2.md。
+
+范围限于 GLM 所有权内的回归、驱动和证据。前台未获独占时，用可复跑的回环与注入验证继续。每项收件须独立通过，在本轮末运行全量测试、vet、x64/x86 构建和相关定向。过程静默，只通过本地代码与报告交付，遇到待裁决事项留记录。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue night-v30 -Agent GLM -Task G59
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v30/review-status.ps1" -Agent GLM -RequireReady
