@@ -19,3 +19,8 @@ C3117,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.
 C3118,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3118,目录从 12 缩至 9 后旧 offset=10 返回空页和最新 Total=9。
 C3119,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3119,独立重载插入 p05b，现有排序契约为 relname，新对象位于 p05 与 p06 之间。
 C3120,PASS,29fb91be74078d45ef093b6130329f13702f1a01,LOOPBACK,checks/C3116-C3120.jsonl,TestV31C31Paging/C3120,同一页重复运行的 schema/name/kind 身份序列完全一致。
+C3121,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3121,PG15/PG16 回环拒绝均分类 ErrAddress，错误中无密码。
+C3122,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3122,TCP 接受但 PostgreSQL 握手不完成，120ms 上下文超时分类 ErrTimeout 并及时返回。
+C3123,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3123,取消握手后立即重试真实 PG15/PG16 均成功。
+C3124,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3124,修复目录权限过滤；最小角色只见 1 个授权库，不可访问 schema/relation/column 均空页。
+C3125,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3125,最小只读角色可见 alpha/beta，私有 schema 的关系与列均不可见。
