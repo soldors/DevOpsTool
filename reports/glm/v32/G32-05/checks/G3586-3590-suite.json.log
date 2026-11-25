@@ -1,0 +1,55 @@
+{"Time":"2026-11-25T23:55:58.3756087+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:55:58.4033978+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose"}
+{"Time":"2026-11-25T23:55:58.4040429+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"=== RUN   TestNV32G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-25T23:55:58.9622362+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"    ui_v32_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-25T23:55:59.0130213+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"--- PASS: TestNV32G3SlowAPICancelOnClose (0.56s)\n"}
+{"Time":"2026-11-25T23:55:59.0130213+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Elapsed":0.56}
+{"Time":"2026-11-25T23:55:59.0130213+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation"}
+{"Time":"2026-11-25T23:55:59.0130213+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"=== RUN   TestNV32G10BrokenSSHConfigIsolation\n"}
+{"Time":"2026-11-25T23:55:59.0130213+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1497: G10 资产为空（种子口径）——可用性以命中区判定\n"}
+{"Time":"2026-11-25T23:56:18.9970653+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1538: 恢复后连接窗口口径缺口 status=1 同步探针 info={ssh-ed25519 SHA256:6zkrmrJtkB875MSJGRypAyh564l06a7sC9ZCbb9imjA} state=confirmed err=\u003cnil\u003e（底层就绪）\n"}
+{"Time":"2026-11-25T23:56:19.0004351+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"--- SKIP: TestNV32G10BrokenSSHConfigIsolation (20.04s)\n"}
+{"Time":"2026-11-25T23:56:19.0004351+08:00","Action":"skip","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Elapsed":20.04}
+{"Time":"2026-11-25T23:56:19.0004351+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency"}
+{"Time":"2026-11-25T23:56:19.0004351+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"=== RUN   TestNV32G7AuditCrashReopenConsistency\n"}
+{"Time":"2026-11-25T23:56:19.0307672+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"    ui_v32_modules_followup_windows_test.go:1788: G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=3cc16c8b52b28c087466f178cfec36d319629aeb68f6f7537d6f5e98b1a29796\n"}
+{"Time":"2026-11-25T23:56:19.0323915+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"--- PASS: TestNV32G7AuditCrashReopenConsistency (0.03s)\n"}
+{"Time":"2026-11-25T23:56:19.0323915+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Elapsed":0.03}
+{"Time":"2026-11-25T23:56:19.0323915+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect"}
+{"Time":"2026-11-25T23:56:19.0323915+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"=== RUN   TestNV32G3MidTransferDisconnect\n"}
+{"Time":"2026-11-25T23:56:19.1274351+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2208: G3 断连时点字节=17 终态=\"failed\"\n"}
+{"Time":"2026-11-25T23:56:19.1981424+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2236: G3 重试成功 新ID=xfers-9c3b59816809d517a5a633de 哈希一致（旧ID=xfers-df25bdf6e0afbe3275818ff6 终态=failed）\n"}
+{"Time":"2026-11-25T23:56:19.2034542+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"--- PASS: TestNV32G3MidTransferDisconnect (0.17s)\n"}
+{"Time":"2026-11-25T23:56:19.2034542+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Elapsed":0.17}
+{"Time":"2026-11-25T23:56:19.2034542+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit"}
+{"Time":"2026-11-25T23:56:19.2034542+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"=== RUN   TestNV32G1RealTerminalToAudit\n"}
+{"Time":"2026-11-25T23:56:19.5881124+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2719: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-25T23:56:19.5970273+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2767: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-25T23:56:19.6027+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"--- PASS: TestNV32G1RealTerminalToAudit (0.40s)\n"}
+{"Time":"2026-11-25T23:56:19.6027+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Elapsed":0.4}
+{"Time":"2026-11-25T23:56:19.6027+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry"}
+{"Time":"2026-11-25T23:56:19.6027+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"=== RUN   TestNV32G4InFlightCancelTabSwitchRetry\n"}
+{"Time":"2026-11-25T23:56:49.6416564+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"    ui_v32_modules_followup_windows_test.go:2876: G4 审计归属 map[req-6266d9abf9f5f34c66e8627f:succeeded req-ad5a3d6fb7a8b8c7fa7f1f63:failed req-aed58347c9f152ae359e8c52:succeeded]；B 响应保持\n"}
+{"Time":"2026-11-25T23:56:49.6450457+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"--- PASS: TestNV32G4InFlightCancelTabSwitchRetry (30.04s)\n"}
+{"Time":"2026-11-25T23:56:49.6450457+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Elapsed":30.04}
+{"Time":"2026-11-25T23:56:49.6450457+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9EnvAssetSaveRecover"}
+{"Time":"2026-11-25T23:56:49.6450457+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9EnvAssetSaveRecover","Output":"=== RUN   TestNV32G9EnvAssetSaveRecover\n"}
+{"Time":"2026-11-25T23:56:49.6480577+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9EnvAssetSaveRecover","Output":"    ui_v32_modules_followup_windows_test.go:3076: G9-a 失效引用 kind=\"invalid\" msg=\"凭据引用不存在\"\n"}
+{"Time":"2026-11-25T23:56:49.6498317+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9EnvAssetSaveRecover","Output":"    ui_v32_modules_followup_windows_test.go:3088: G9-b 修正后回环送达 200\n"}
+{"Time":"2026-11-25T23:56:49.6525436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9EnvAssetSaveRecover","Output":"    ui_v32_modules_followup_windows_test.go:3108: G9-c 冷重开资产读回一致\n"}
+{"Time":"2026-11-25T23:56:49.6543036+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9EnvAssetSaveRecover","Output":"--- PASS: TestNV32G9EnvAssetSaveRecover (0.01s)\n"}
+{"Time":"2026-11-25T23:56:49.654867+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9EnvAssetSaveRecover","Elapsed":0.01}
+{"Time":"2026-11-25T23:56:49.654867+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification"}
+{"Time":"2026-11-25T23:56:49.654867+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"=== RUN   TestNV32G10CandidateVerification\n"}
+{"Time":"2026-11-25T23:56:49.6899399+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"    ui_v32_modules_followup_windows_test.go:3170: G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过\n"}
+{"Time":"2026-11-25T23:56:49.6949847+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"--- PASS: TestNV32G10CandidateVerification (0.04s)\n"}
+{"Time":"2026-11-25T23:56:49.6949847+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Elapsed":0.04}
+{"Time":"2026-11-25T23:56:49.6949847+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles"}
+{"Time":"2026-11-25T23:56:49.6949847+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"=== RUN   TestNV32G59CloseAuditTempFiles\n"}
+{"Time":"2026-11-25T23:56:49.8719638+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3234: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）\n"}
+{"Time":"2026-11-25T23:56:50.3724125+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3266: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）\n"}
+{"Time":"2026-11-25T23:56:50.3769384+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"--- PASS: TestNV32G59CloseAuditTempFiles (0.68s)\n"}
+{"Time":"2026-11-25T23:56:50.3769384+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Elapsed":0.68}
+{"Time":"2026-11-25T23:56:50.3769384+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:56:50.3858208+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t52.010s\n"}
+{"Time":"2026-11-25T23:56:50.3858208+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":52.01}
