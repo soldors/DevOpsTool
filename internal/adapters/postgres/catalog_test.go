@@ -45,4 +45,8 @@ func TestPageDefaults(t *testing.T) {
 	if limit != 5 || offset != 0 {
 		t.Fatalf("负偏移应归零: %d/%d", limit, offset)
 	}
+	limit, offset = pageOf(core.Paging{Limit: maxCatalogPage + 1})
+	if limit != maxCatalogPage || offset != 0 {
+		t.Fatalf("最大页长应夹紧: %d/%d", limit, offset)
+	}
 }

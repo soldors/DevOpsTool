@@ -44,12 +44,18 @@ func useDatabase(t core.Target, database string) core.Target {
 	return clone
 }
 
-const defaultCatalogPage = 200
+const (
+	defaultCatalogPage = 200
+	maxCatalogPage     = 1000
+)
 
 func pageOf(p core.Paging) (limit, offset int) {
 	limit, offset = p.Limit, p.Offset
 	if limit <= 0 {
 		limit = defaultCatalogPage
+	}
+	if limit > maxCatalogPage {
+		limit = maxCatalogPage
 	}
 	if offset < 0 {
 		offset = 0
@@ -60,6 +66,7 @@ func pageOf(p core.Paging) (limit, offset int) {
 // Databases 列出可连接的数据库。
 func (a *Adapter) Databases(ctx context.Context, t core.Target, s core.Secrets, page core.Paging) ([]core.DatabaseInfo, core.Paging, error) {
 	limit, offset := pageOf(page)
+	page.Limit, page.Offset = limit, offset
 	var total int64
 	var out []core.DatabaseInfo
 	err := a.withConn(ctx, useDatabase(t, ""), s, "", func(conn *pgx.Conn) error {
@@ -96,6 +103,7 @@ func (a *Adapter) Databases(ctx context.Context, t core.Target, s core.Secrets, 
 // Schemas 列出指定库中的 schema（排除临时与 toast）。
 func (a *Adapter) Schemas(ctx context.Context, t core.Target, s core.Secrets, database string, page core.Paging) ([]core.SchemaInfo, core.Paging, error) {
 	limit, offset := pageOf(page)
+	page.Limit, page.Offset = limit, offset
 	var total int64
 	var out []core.SchemaInfo
 	err := a.withConn(ctx, useDatabase(t, database), s, database, func(conn *pgx.Conn) error {
@@ -137,6 +145,7 @@ func (a *Adapter) Relations(ctx context.Context, t core.Target, s core.Secrets, 
 		return nil, core.Paging{}, core.NewError(core.ErrInvalid, "postgres.catalog", "缺少 schema 名称", nil)
 	}
 	limit, offset := pageOf(page)
+	page.Limit, page.Offset = limit, offset
 	var total int64
 	var out []core.RelationInfo
 	err := a.withConn(ctx, useDatabase(t, database), s, database, func(conn *pgx.Conn) error {
@@ -190,6 +199,7 @@ func (a *Adapter) Columns(ctx context.Context, t core.Target, s core.Secrets, da
 		return nil, core.Paging{}, core.NewError(core.ErrInvalid, "postgres.catalog", "缺少 schema 或关系名称", nil)
 	}
 	limit, offset := pageOf(page)
+	page.Limit, page.Offset = limit, offset
 	var total int64
 	var out []core.ColumnInfo
 	err := a.withConn(ctx, useDatabase(t, database), s, database, func(conn *pgx.Conn) error {

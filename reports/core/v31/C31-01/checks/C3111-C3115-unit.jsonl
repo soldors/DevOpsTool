@@ -1,0 +1,8 @@
+{"Time":"2026-11-25T13:16:49.4350018+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-25T13:16:49.4507208+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults"}
+{"Time":"2026-11-25T13:16:49.4512667+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults","Output":"=== RUN   TestPageDefaults\n"}
+{"Time":"2026-11-25T13:16:49.4512667+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults","Output":"--- PASS: TestPageDefaults (0.00s)\n"}
+{"Time":"2026-11-25T13:16:49.4512667+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults","Elapsed":0}
+{"Time":"2026-11-25T13:16:49.4512667+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-25T13:16:49.4533896+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t0.018s\n"}
+{"Time":"2026-11-25T13:16:49.4533896+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":0.018}

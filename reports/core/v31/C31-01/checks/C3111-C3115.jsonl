@@ -1,0 +1,92 @@
+{"Time":"2026-11-25T13:16:50.3965709+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-25T13:16:50.4215018+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging"}
+{"Time":"2026-11-25T13:16:50.4215018+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"=== RUN   TestV31C31Paging\n"}
+{"Time":"2026-11-25T13:16:50.472179+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-25T13:16:50.4730904+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-25T13:16:50.4730904+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:50.4730904+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-25T13:16:50.4730904+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-25T13:16:50.4730904+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:50.4730904+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-25T13:16:50.4730904+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:50.4736309+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v31-pg15-3122028488/pgdata ... ok\r\n"}
+{"Time":"2026-11-25T13:16:50.477545+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-25T13:16:50.477545+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-25T13:16:50.508567+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-25T13:16:50.5466587+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-25T13:16:50.5482311+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-25T13:16:50.5527557+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-25T13:16:50.8546696+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-25T13:16:51.4897711+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-25T13:16:52.3281606+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-25T13:16:52.3281606+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:52.3281606+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-25T13:16:52.3281606+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:52.3281606+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"    ^\"C^:^\\Program^ Files^\\PostgreSQL^\\15^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v31^-pg15^-3122028488^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-25T13:16:52.3281606+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:52.5837748+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-25T13:16:52.5837748+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"server started\r\n"}
+{"Time":"2026-11-25T13:16:52.6443737+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-25T13:16:52.6455308+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-25T13:16:52.6455308+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:52.6455308+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-25T13:16:52.6455308+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-25T13:16:52.6455308+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:52.6455308+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-25T13:16:52.6455308+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:52.6465481+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v31-pg16-3088490849/pgdata ... ok\r\n"}
+{"Time":"2026-11-25T13:16:52.6496736+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-25T13:16:52.6503356+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-25T13:16:52.6807273+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-25T13:16:52.7173246+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-25T13:16:52.7185924+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-25T13:16:52.7229671+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-25T13:16:53.003908+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-25T13:16:53.7653297+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-25T13:16:54.6079812+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-25T13:16:54.6084981+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:54.6084981+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-25T13:16:54.6084981+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:54.6084981+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"    ^\"D^:^\\Codes^\\DevOpsTool^\\^.cache^\\night^-v30^\\c44^-integration^\\pg16^-binaries^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v31^-pg16^-3088490849^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-25T13:16:54.6084981+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"\r\n"}
+{"Time":"2026-11-25T13:16:54.8759259+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-25T13:16:54.8759259+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"server started\r\n"}
+{"Time":"2026-11-25T13:16:55.338159+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3111"}
+{"Time":"2026-11-25T13:16:55.338159+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3111","Output":"=== RUN   TestV31C31Paging/C3111\n"}
+{"Time":"2026-11-25T13:16:55.3678121+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3111","Output":"    v31_catalog_paging_live_test.go:75: PG15 objects=5 limit=5 total=5 has_next=false\n"}
+{"Time":"2026-11-25T13:16:55.3982303+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3111","Output":"    v31_catalog_paging_live_test.go:75: PG16 objects=5 limit=5 total=5 has_next=false\n"}
+{"Time":"2026-11-25T13:16:55.3982303+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3111","Output":"--- PASS: TestV31C31Paging/C3111 (0.06s)\n"}
+{"Time":"2026-11-25T13:16:55.3982303+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3111","Elapsed":0.06}
+{"Time":"2026-11-25T13:16:55.3982303+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3112"}
+{"Time":"2026-11-25T13:16:55.3982303+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3112","Output":"=== RUN   TestV31C31Paging/C3112\n"}
+{"Time":"2026-11-25T13:16:55.4765546+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3112","Output":"    v31_catalog_paging_live_test.go:88: PG15 page_plus_one first=11 second=1 merged=12\n"}
+{"Time":"2026-11-25T13:16:55.5521947+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3112","Output":"    v31_catalog_paging_live_test.go:88: PG16 page_plus_one first=11 second=1 merged=12\n"}
+{"Time":"2026-11-25T13:16:55.5521947+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3112","Output":"--- PASS: TestV31C31Paging/C3112 (0.15s)\n"}
+{"Time":"2026-11-25T13:16:55.5521947+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3112","Elapsed":0.15}
+{"Time":"2026-11-25T13:16:55.5521947+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3113"}
+{"Time":"2026-11-25T13:16:55.5521947+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3113","Output":"=== RUN   TestV31C31Paging/C3113\n"}
+{"Time":"2026-11-25T13:16:55.5782262+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3113","Output":"    v31_catalog_paging_live_test.go:98: PG15 last_page rows=6 total=12 has_next=false\n"}
+{"Time":"2026-11-25T13:16:55.6057867+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3113","Output":"    v31_catalog_paging_live_test.go:98: PG16 last_page rows=6 total=12 has_next=false\n"}
+{"Time":"2026-11-25T13:16:55.6057867+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3113","Output":"--- PASS: TestV31C31Paging/C3113 (0.05s)\n"}
+{"Time":"2026-11-25T13:16:55.6057867+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3113","Elapsed":0.05}
+{"Time":"2026-11-25T13:16:55.6057867+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3114"}
+{"Time":"2026-11-25T13:16:55.6057867+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3114","Output":"=== RUN   TestV31C31Paging/C3114\n"}
+{"Time":"2026-11-25T13:16:55.6330635+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3114","Output":"    v31_catalog_paging_live_test.go:108: PG15 out_of_range rows=0 total=12 offset=10000\n"}
+{"Time":"2026-11-25T13:16:55.6579775+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3114","Output":"    v31_catalog_paging_live_test.go:108: PG16 out_of_range rows=0 total=12 offset=10000\n"}
+{"Time":"2026-11-25T13:16:55.6579775+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3114","Output":"--- PASS: TestV31C31Paging/C3114 (0.05s)\n"}
+{"Time":"2026-11-25T13:16:55.6579775+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3114","Elapsed":0.05}
+{"Time":"2026-11-25T13:16:55.6579775+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3115"}
+{"Time":"2026-11-25T13:16:55.6579775+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3115","Output":"=== RUN   TestV31C31Paging/C3115\n"}
+{"Time":"2026-11-25T13:16:55.6876482+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3115","Output":"    v31_catalog_paging_live_test.go:118: PG15 zero_limit effective_limit=200 rows=12\n"}
+{"Time":"2026-11-25T13:16:55.7141932+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3115","Output":"    v31_catalog_paging_live_test.go:118: PG16 zero_limit effective_limit=200 rows=12\n"}
+{"Time":"2026-11-25T13:16:55.7141932+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3115","Output":"--- PASS: TestV31C31Paging/C3115 (0.06s)\n"}
+{"Time":"2026-11-25T13:16:55.7141932+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging/C3115","Elapsed":0.06}
+{"Time":"2026-11-25T13:16:56.488839+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-25T13:16:56.488839+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"server stopped\r\n"}
+{"Time":"2026-11-25T13:16:57.0623412+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-25T13:16:57.0623412+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"server stopped\r\n"}
+{"Time":"2026-11-25T13:16:57.2427108+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Output":"--- PASS: TestV31C31Paging (6.82s)\n"}
+{"Time":"2026-11-25T13:16:57.2427108+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Paging","Elapsed":6.82}
+{"Time":"2026-11-25T13:16:57.2427108+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-25T13:16:57.2459504+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t6.842s\n"}
+{"Time":"2026-11-25T13:16:57.2459504+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":6.849}
