@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3351,PASS,1a2ef369601d998d905bf2119cab78f7d2bd4352,SOURCE,checks/C3351-C3355-identity.jsonl,TestV33C3351SchemaIdentityAcrossDatabases,Two databases with the same schema display name produce distinct database-qualified keys.
+C3352,PASS,1a2ef369601d998d905bf2119cab78f7d2bd4352,SOURCE,checks/C3351-C3355-identity.jsonl,TestV33C3352RelationIdentityIncludesKind,Table and view replacements with the same name produce distinct kind-qualified keys.
+C3353,PASS,1a2ef369601d998d905bf2119cab78f7d2bd4352,SOURCE,checks/C3351-C3355-identity.jsonl,TestV33C3353QuotedIdentityPreservesCase,Quoted names remain case-sensitive and retain their original relation text.
+C3354,PASS,1a2ef369601d998d905bf2119cab78f7d2bd4352,SOURCE,checks/C3351-C3355-identity.jsonl,TestV33C3354NonASCIIIdentityIsByteExact,Chinese and supplementary-plane names retain byte-exact distinct identities.
+C3355,PASS,1a2ef369601d998d905bf2119cab78f7d2bd4352,SOURCE,checks/C3351-C3355-identity.jsonl,TestV33C3355IdentityIncludesAsset,The same database reached through two assets produces distinct stable keys.
