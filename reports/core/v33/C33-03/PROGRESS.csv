@@ -19,3 +19,8 @@ C3467,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-st
 C3468,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3468,Switching from ascending to descending preserves stable order within equal values.
 C3469,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3469,An old RowID selection remains locatable after sorting and filtering.
 C3470,PASS,a070ca19abf56f5113382d356cd538abba97c83b,SOURCE,checks/C3466-C3470-stable-sort.jsonl,TestV33C3466StableSort/C3470,A replacement snapshot gets an isolated view and does not inherit old row identities.
+C3471,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3471,An empty filter produces zero rows and reset restores the full view.
+C3472,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3472,A narrowed last page returns the remaining single row with its original identity.
+C3473,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3473,Exclusive and inclusive numeric range bounds produce the expected visible order.
+C3474,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3474,Two-character greater-or-equal and less-or-equal operators include both boundaries.
+C3475,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3475,Reset clears filters and restores the snapshot's original row order.
