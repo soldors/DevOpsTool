@@ -17,3 +17,5 @@ Evidence: LOCAL|checks/G26-run.log
 （检查点前移。）
 
 （检查点同步。）
+
+（检查点同步：Evidence 层级修正。）
