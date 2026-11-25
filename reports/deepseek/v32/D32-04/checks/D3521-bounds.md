@@ -4,3 +4,4 @@
 - 窗口 `GetWindowRect = [287,176,1420,843]`，客户区 1133x666；UIA `ROOT bounds = [287,176,1420,843]` → 完全一致。
 - ROOT RuntimeID `[42,1509620]`（hwnd 派生），控件类型 50032（Window）。
 结论：外部 UIA Bounds 与真实窗口屏幕矩形对齐。
+<!-- reopen-group5 -->
