@@ -44,3 +44,8 @@ C3342,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,SOURCE,checks/C3342-source-s
 C3343,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,BUILD,checks/C3343-core-tests.jsonl,TestV31C31Lifecycle,"全量 Core/PostgreSQL 14 包、611 个命名用例 run/pass，0 fail、0 skip；总 vet 输出 0 字节。"
 C3344,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,SOURCE,checks/C3344-windows-fallback.md,,"已归纳 SetFileInformationByHandle 主路径、四类 API 不支持错误 fallback 与占用/ACL/磁盘错误边界；未改生产代码。"
 C3345,PASS,226252af2cac62ee3a28308b77255e42b390dcb3,LOOPBACK,checks/C3345-pg-comparison.md,,"PG15.3/PG16.3 权限、数值时间、CSV、截断、取消和池恢复语义一致；未观察版本差异，未外推全部生产权限。"
+C3346,PASS,0be2e677f5c6c1f32d6d542de463e3b4e71624da,SOURCE,checks/C3346-recovery-list.md,,"已归纳取消、超时、Flush/Sync/Close/Replace、池断线、会话退出等失败注入与恢复入口及旧文件/临时文件断言。"
+C3347,PASS,0be2e677f5c6c1f32d6d542de463e3b4e71624da,LOCAL,checks/C3347-evidence-audit.md,,"50 轮审计为 PASS48/BLOCKED2；层级 LOOPBACK21、INJECT11、BUILD6、SOURCE8、LOCAL4，未覆盖环境逐项列明。"
+C3348,PASS,0be2e677f5c6c1f32d6d542de463e3b4e71624da,LOCAL,checks/C3348-tag-continuity.txt,,"baseline 与 C31-01..05 各 start/end 已逐一核对；后四包 start 均等于前包 end，C31-05 start 为 05915575。"
+C3349,PASS,0be2e677f5c6c1f32d6d542de463e3b4e71624da,LOCAL,checks/C3349-rerun-index.txt,,"42 行复跑脚本实跑退出 0、耗时 90s；定向 11、全量 611、live 22 个命名用例通过并记录日志字节与双架构 SHA。"
+C3350,PASS,0be2e677f5c6c1f32d6d542de463e3b4e71624da,SOURCE,checks/C3350-codex-handoff.md,,"已交付 Core 终验状态、两项 Race 缺项、Win7/UI 边界、审计跨线最小复现及 Codex 合并回归建议。"
