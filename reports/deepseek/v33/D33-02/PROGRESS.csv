@@ -14,3 +14,8 @@ D3662,PARTIAL,7766e009,INJECT,checks/D3662-tree-item-enter.md,,目录项打开�
 D3663,PASS,7766e009,INJECT,checks/D3661-3665-json.log,TestV33PagingKeepsFocus,分页控件回车后焦点不丢(仍在可聚焦项)
 D3664,PASS,7766e009,INJECT,checks/D3661-3665-json.log,TestV33CloseDetailFocus,关闭对象详情后焦点回到对象相关入口
 D3665,PASS,7766e009,INJECT,checks/D3661-3665-json.log,TestV33EscFromDetail,详情打开时Esc退回且焦点不留在详情内
+D3666,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33CJKLoopFind,三处中文匹配循环选择与实际字节区间一致并回到起点
+D3667,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33ReverseSelectionStatement,反向选区归一化后定位第二条语句
+D3668,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33CursorStatement,多语句中间光标定位到SELECT 2
+D3669,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33NoHitKeepsSelection,无命中关闭保留原选择6..10
+D3670,PASS,7facc936,INJECT,checks/D3666-3670-json.log,TestV33RunWithHighlightKeepsIt,查找高亮存在时执行不消费高亮也不关闭查找
