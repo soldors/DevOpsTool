@@ -2647,7 +2647,8 @@ func TestNV32G1RealTerminalToAudit(t *testing.T) {
 	srv := fxtest.NewSSHServer(t, "ops", "secret")
 	root := t.TempDir()
 	srv.SetSFTPRoot(root)
-	if err := os.WriteFile(filepath.Join(root, "g1.log"), []byte(strings.Repeat("day25-g1 ", 150000)), 0600); err != nil { // ~1.8MB
+	g1Content := strings.Repeat("day25-g1 ", 400000) // ~3.6MB：保证 CloseConns 可落在传输途中（G3 门禁口径）
+	if err := os.WriteFile(filepath.Join(root, "g1.log"), []byte(g1Content), 0600); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -2689,30 +2690,33 @@ func TestNV32G1RealTerminalToAudit(t *testing.T) {
 		t.Fatalf("t2 %q", t2term)
 	}
 	srv.SetStallSFTP(false)
-	t3, _ := m.DownloadOpts(context.Background(), tgt, secrets, "g1.log", filepath.Join(t.TempDir(), "f3.log"), ssh.DownloadOptions{}, nil)
-	// 等待传输进入 running 且已有字节（断连发生在传输途中）。
+	// 门禁：服务端发出 64KB 后暂停输出——CloseConns 确定性落在传输途中（负例口径成立）。
+	release := make(chan struct{})
+	defer close(release)
+	srv.GateSFTPOutput(64*1024, release)
+	t3dst := filepath.Join(t.TempDir(), "f3.log")
+	t3, _ := m.DownloadOpts(context.Background(), tgt, secrets, "g1.log", t3dst, ssh.DownloadOptions{}, nil)
+	// 等待客户端收到门禁前字节（临时文件 .sftpdl-* 部分写入可见且未完成）。
 	bytesDeadline := time.Now().Add(10 * time.Second)
+	var bytesAtCut int64 = -1
 	for time.Now().Before(bytesDeadline) {
-		mu.Lock()
-		progressing := false
-		for _, ev := range got {
-			if ev.ID == string(t3) && ev.State == "running" {
-				if pr, ok := ev.Payload.(*ssh.TransferProgress); ok && pr.Bytes > 0 {
-					progressing = true
-				}
+		if tmps, _ := filepath.Glob(filepath.Join(filepath.Dir(t3dst), ".sftpdl-*")); len(tmps) == 1 {
+			if fi, err := os.Stat(tmps[0]); err == nil && fi.Size() > 0 && fi.Size() < int64(len(g1Content)) {
+				bytesAtCut = int64(fi.Size())
+				break
 			}
 		}
-		mu.Unlock()
-		if progressing {
-			break
-		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if bytesAtCut < 0 {
+		t.Fatal("门禁前字节未到——断连负例口径未成立")
 	}
 	srv.CloseConns()
 	t3term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(t3), 15*time.Second).State
 	if t3term == "succeeded" {
-		t.Fatal("失联后不应成功")
+		t.Fatalf("失联后不应成功（bytesAtCut=%d）", bytesAtCut)
 	}
+	t.Logf("G1 断连时点字节=%d 终态=%q", bytesAtCut, t3term)
 	// 审计写入方：同一事件流经 audit.RecordForSFTPAsset → JSONL。逐条重放事件到审计写入器。
 	hist, err := audit.Open(filepath.Join(dir, "history.jsonl"))
 	if err != nil {
