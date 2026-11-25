@@ -29,3 +29,8 @@ D3377,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32IconCacheFilledBefo
 D3378,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32ThemeSwitchReleasesCache,修复后切主题释放旧缓存为0并按新主题色重建(修前基线不释放)
 D3379,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32DPIChangeRebuildsCache,rebuildFonts(144)释放旧缓存并按edge=36重建
 D3380,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32ThemeLoopNoSustainedGrowth,六轮切主题峰值有界且同状态重绘不增长
+D3381,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32FailureRetryHitRegistered,真实目录失败消息绘制后 catalog-retry 动作已注册到hit
+D3382,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32RetryDispatchAttribution,分发重试命中后执行目标与RunID归属不变
+D3383,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32FocusRingWithinClient,760x560最小窗口焦点环目标矩形在客户区内
+D3384,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32RefocusThenKeyboardDispatch,详情关闭回焦对象且重绘后焦点索引可解析
+D3385,PASS,2a13da17,INJECT,checks/D3381-3385-json.log,TestV32StatusTextsDistinct,运行中/取消中/失败三种状态文案互异
