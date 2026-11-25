@@ -4,3 +4,8 @@ D3202,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31HScrollColHit,表�
 D3203,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31PageLenClamp,窄窗760页容量<=宽窗1440且正
 D3204,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31LastPageArrowNoOverrun,末页方向键 selected 不越界
 D3205,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31FilterArrowNoRow,筛选焦点方向键不改选中行
+D3206,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31TabIntoGridMove,Tab进网格上下键移动 selected 0->1
+D3207,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31MouseSelectThenCopy,鼠标选行重绘后复制取当前行
+D3208,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31SortKeepsSourceIndex,降序order首=sourceIndex4 身份不变
+D3209,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31SwapOldRowInvalid,换快照旧行action失效不打开
+D3210,PASS,eef88490,INJECT,checks/D3206-3210-json.log,TestV31TitlebarWideCompact,标题栏+宽表紧凑主操作可达
