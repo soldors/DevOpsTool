@@ -19,3 +19,8 @@ C3267,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,LOCAL,checks/C3266-C3269.jso
 C3268,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,INJECT,checks/C3266-C3269.jsonl,TestV31C31WindowsFS/C3268,注入 os.Rename 旧 API 回退路径后旧文件被完整替换且新文件可读；零临时残留，未声称真实旧版系统触发。
 C3269,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,LOCAL,checks/C3266-C3269.jsonl,TestV31C31WindowsFS/C3269,临时目录拒绝写入使临时文件创建失败并归 ErrStorage；目标不存在且恢复 ACL 后目录项为 0。
 C3270,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,LOCAL,checks/C3270.jsonl,TestV31C31WindowsFS/C3270,amd64/386 均成功替换为 15 字节 CSV；SHA256 同为 36c13ce1...1ec6e，Outcome 行数与字节数一致。
+C3271,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3271,首行前取消返回 ErrCanceled并发布 canceled 终态；旧目标不变且零临时残留。
+C3272,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3272,写入第 5 行后取消归 canceled；旧目标保持、临时文件删除且每任务仅一个终态。
+C3273,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3273,"Flush 注入失败归 ErrStorage/failed；阶段为 flush,close，旧目标不变且无临时残留。"
+C3274,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3274,"Sync 注入失败归 ErrStorage/failed；阶段为 flush,sync,close，旧目标不变且无临时残留。"
+C3275,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3275,"Close 注入失败后旧目标保持；同路径立即重试成功写入 retry，阶段 flush,sync,close 且零残留。"
