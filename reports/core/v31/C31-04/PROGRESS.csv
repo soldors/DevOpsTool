@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3251,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3251,"UTF-8 BOM 为 EFBBBF，首行原始字节为 名称,值 CRLF；标准 reader 读回表头及 2 行数据，Outcome 字节数与文件一致。"
+C3252,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3252,记录分隔符为 CRLF；内嵌 LF 与 CRLF 在原始字节中保留，标准 reader 将内嵌 CRLF 规范为 LF。
+C3253,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3253,中文、补充平面 😀、逗号字段和双写引号均通过独立 CSV reader 原样读回。
+C3254,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3254,CSV 中 NULL 与空串都读回空字段；快照内 Value=nil 与 Value="" 的区别保持且未被修改。
+C3255,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3255,"IncludeHeader=false 时 BOM 后首记录直接为 a,1；独立 reader 仅读回 2 行数据且 Outcome.RowsWritten=2。"
