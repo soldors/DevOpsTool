@@ -44,3 +44,8 @@ D3342,PASS,c8354942,SOURCE,checks/D3342-chain.log,,五包 start/end 链连续 D3
 D3343,PASS,c8354942,SOURCE,checks/D3343-250-count.log,,五包行数截至本组240 末组补至250
 D3344,PASS,c8354942,SOURCE,checks/D3344-changes.md,,两处产品改动与修前复现(font panic/find焦点)
 D3345,PASS,c8354942,SOURCE,checks/D3345-prototype-diff.md,,原型差异与接受依据 无未接受偏离
+D3346,PASS,632fb99e,SOURCE,checks/D3346-interfaces.md,,跨线接口与唯一调用方(未新增公共调用方)
+D3347,PASS,632fb99e,SOURCE,checks/D3347-gaps-retry.md,,真实设备缺项与一键复跑入口
+D3348,PASS,632fb99e,SOURCE,checks/D3348-reports-scope.md,,报告与截图仅本应用客户区 无他窗
+D3349,PASS,632fb99e,BUILD,checks/D3349-four-hashes.md,,四候选 SHA256 与产品源码 SHA 汇总
+D3350,PASS,632fb99e,SOURCE,checks/D3350-final-merge.md,,FINAL 与 Codex 合并建议
