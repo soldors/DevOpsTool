@@ -29,3 +29,8 @@ D3477,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportPrecisionForm
 D3478,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportIDAttribution,旧任务终态不关闭新导出任务 导出ID不被覆盖
 D3479,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportCancelKeepsOldBytes,取消导出不修改已存在旧文件字节
 D3480,PASS,262636f0,INJECT,checks/D3476-3480-json.log,TestV32ExportNoRerun,导出不触发查询 runningSession与结果runID不变
+D3481,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryFourEntries,成功/空结果/失败/取消四入口详情状态与标题对应
+D3482,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryInsertSameNameIdentity,前插后详情身份不变 同名记录按索引取各自时间
+D3483,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryRecordRemovedCollapse,记录删除后收起并回焦restab或历史行
+D3484,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryNoSecrets,历史不含草稿字面量/密码键/原始SQL载荷
+D3485,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryRetryEntry,失败历史详情存在可点击入口且命中已注册
