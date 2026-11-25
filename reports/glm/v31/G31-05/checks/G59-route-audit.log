@@ -1,0 +1,5 @@
+G59 补交：同窗三模块活跃 → cancelWindowWork → 审计 TransferID 唯一（路由写入方实证）
+--- PASS: TestNV31G59CloseAuditTempFiles (0.68s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0

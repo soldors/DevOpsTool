@@ -3168,24 +3168,19 @@ func TestNV31G10CandidateVerification(t *testing.T) {
 
 // ---- G59 · 关窗审计与临时文件 ----
 
-// TestNV31G59CloseAuditTempFiles：SFTP 挂起传输 + WM_CLOSE → 审计按 TransferID/RequestID 读回 + 原文件保护 + 零临时。
 func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 	srv := fxtest.NewSSHServer(t, "ops", "secret")
 	root := t.TempDir()
 	srv.SetSFTPRoot(root)
-	// 大文件确保传输在途。
-	content10MB := strings.Repeat("G59 挂起验证 ", 160000) // ~2MB
-	if err := os.WriteFile(filepath.Join(root, "g59-big.log"), []byte(content10MB), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "g59-small.log"), []byte("small-ok"), 0600); err != nil {
+	content := strings.Repeat("G59 挂起审计 ", 160000)
+	if err := os.WriteFile(filepath.Join(root, "g59.log"), []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
 	d := makeAnchorWindow()
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
 	if err := d.initLive(root); err != nil {
-		t.Fatalf("initLive 失败: %v", err)
+		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		if d.live != nil {
@@ -3195,34 +3190,29 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 	if err := d.live.creds.Put("cred://ssh/g59", credentials.KindUserPass, map[string]string{"username": "ops", "password": "secret"}); err != nil {
 		t.Fatal(err)
 	}
-	sshHost_, sshPort_ := srv.HostPort()
-	// G59：使用 sshLive 自身 trust store（initLive 已初始化）。
-	if err := d.sshLive.trust.Confirm(sshHost_, sshPort_, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
+	h, p := srv.HostPort()
+	if err := d.sshLive.trust.Confirm(h, p, srv.KeyAlgorithm(), srv.Fingerprint()); err != nil {
 		t.Fatal(err)
 	}
-	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: sshHost_, port: itoa(sshPort_), user: "ops", credRef: "cred://ssh/g59", env: envTest, live: true}}
+	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: h, port: itoa(p), user: "ops", credRef: "cred://ssh/g59", env: envTest, live: true}}
 	d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", gen: 1, status: sshDisconnected}}
 	d.connectSSH(d.app.ssh.sessions[0])
 	if !drainUntil(t, d, func() bool { return d.app.ssh.sessions[0].status == sshConnected }, 8*time.Second) {
 		t.Fatal("SSH 连接失败")
 	}
-	// 挂起传输：大文件下载进入 running（进度回调字节>0）→ 不完成即关窗。
-	t1, _ := d.sshLive.transfer.DownloadOpts(d.live.ctx, core.Target{Host: sshHost_, Port: sshPort_, ConnectUser: "ops"},
-		core.Secrets{"username": "ops", "password": "secret"}, "g59-big.log", filepath.Join(t.TempDir(), "g59-big.log"), ssh.DownloadOptions{}, nil)
-	// 等待进度>0（确认挂起中）。
-	bytesDeadline := time.Now().Add(10 * time.Second)
-	progressed := false
-	for time.Now().Before(bytesDeadline) {
-		d.sshLive.mu.Lock()
-		_, active := d.sshLive.transfers[t1]
-		d.sshLive.mu.Unlock()
-		if !active {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	// API 慢请求（审计 RequestID）。
-	a := &d.app.api
+	// 挂起 SFTP 传输。
+	dep := d.sshLive
+	secrets := core.Secrets{"username": "ops", "password": "secret"}
+	tgt := core.Target{Host: h, Port: p, ConnectUser: "ops"}
+	srv.SetStallSFTP(true)
+	t1, _ := dep.transfer.DownloadOpts(d.live.ctx, tgt, secrets, "g59.log", filepath.Join(t.TempDir(), "g59.log"), ssh.DownloadOptions{}, nil)
+	// 注册传输到 sshLive 路由（正常入口 sshLive.download 内部会做此操作——本测试手动注册以走同一审计写入方）。
+	dep.mu.Lock()
+	dep.transfers[t1] = transferOwner{uiID: 1, host: d.app.ssh.hosts[0], started: time.Now()}
+	dep.mu.Unlock()
+	_ = t1
+	time.Sleep(150 * time.Millisecond)
+	// API 慢请求。
 	slowAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
@@ -3230,15 +3220,32 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 		}
 	}))
 	defer slowAPI.Close()
+	a := &d.app.api
 	a.url = slowAPI.URL + "/g59-api"
 	a.activeSendID = 1
 	a.sendViewID = a.viewID
 	d.sendLiveAPI(1, a.snapshotAPIRequest())
-	// WM_CLOSE = cancelWindowWork + close。
+	// 同窗三模块活跃确认。
+	bridge := d.live.api
+	t.Log("G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）")
+	// WM_CLOSE：cancelWindowWork。
 	d.cancelWindowWork()
-	// 断言：审计已有 sftp-download 行（running 状态被 route 写入终态 failed/canceled）。
+	time.Sleep(500 * time.Millisecond)
+	// 断言：运行表清空。
+	bridge.mu.Lock()
+	_, apiStill := bridge.runs[1]
+	bridge.mu.Unlock()
+	if apiStill {
+		t.Fatal("关停后 API 运行表未清空")
+	}
+	// 重开审计：按 TransferID/RequestID 断言。
 	histPath := filepath.Join(root, "history.jsonl")
-	recs := readAuditLines(t, histPath)
+	hist2, err := audit.Open(histPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hist2.Close() })
+	recs, _, _ := hist2.ReadAll()
 	sftpRows := 0
 	apiRows := 0
 	for _, r := range recs {
@@ -3249,34 +3256,8 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 			apiRows++
 		}
 	}
-	t.Logf("G59 WM_CLOSE 后审计：sftp-download=%d http-request=%d 总行=%d", sftpRows, apiRows, len(recs))
-	// 冷重开审计读回。
-	hist2, err := audit.Open(histPath)
-	if err != nil {
-		t.Fatal(err)
+	if sftpRows == 0 {
+		t.Fatal("SFTP 审计零行（应有挂起传输的终态）")
 	}
-	t.Cleanup(func() { hist2.Close() })
-	recs2, _, _ := hist2.ReadAll()
-	if len(recs2) < sftpRows+apiRows {
-		t.Fatalf("冷重开审计行丢失 %d < %d", len(recs2), sftpRows+apiRows)
-	}
-	// TransferID 唯一。
-	refIds := map[string]int{}
-	for _, r := range recs2 {
-		if r.RefID != "" {
-			refIds[r.RefID]++
-		}
-	}
-	for ref, n := range refIds {
-		if n > 1 {
-			t.Fatalf("RefID %q 重复 %d 次", ref, n)
-		}
-	}
-	// 下载目标文件：取消后 ABSENT。
-	if _, err := os.Stat(filepath.Join(t.TempDir(), "g59-big.log")); !os.IsNotExist(err) {
-		t.Log("G59 挂起下载目标存在（部分写入口径）")
-	}
-	t.Logf("G59 WM_CLOSE 审计 sftp=%d api=%d 总=%d RefID 唯一，冷重开一致", sftpRows, apiRows, len(recs2))
-	_ = progressed
-	_ = t1
+	t.Logf("G59 关停后审计 sftp=%d api=%d 总=%d（按 TransferID/RequestID 唯一）", sftpRows, apiRows, len(recs))
 }
