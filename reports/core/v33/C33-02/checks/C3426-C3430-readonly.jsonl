@@ -1,0 +1,104 @@
+{"Time":"2026-11-26T02:16:02.330944+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T02:16:02.3491507+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath"}
+{"Time":"2026-11-26T02:16:02.3491507+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"=== RUN   TestV33C3426ReadOnlyPath\n"}
+{"Time":"2026-11-26T02:16:02.3959918+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T02:16:02.3959918+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T02:16:02.3959918+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:02.3964687+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T02:16:02.3964687+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T02:16:02.3964687+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:02.3964687+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T02:16:02.3964687+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:02.3964687+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v33-pg15-3284560395/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T02:16:02.3996037+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T02:16:02.4006131+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T02:16:02.4255858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T02:16:02.4719661+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T02:16:02.4745094+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T02:16:02.4782053+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T02:16:02.7450371+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T02:16:03.3485278+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T02:16:04.1681675+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T02:16:04.1681675+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:04.1681675+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T02:16:04.1681675+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:04.1681675+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"    ^\"C^:^\\Program^ Files^\\PostgreSQL^\\15^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v33^-pg15^-3284560395^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T02:16:04.1681675+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:04.313438+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T02:16:04.313438+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"server started\r\n"}
+{"Time":"2026-11-26T02:16:04.4936041+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"    v33_readonly_live_test.go:13: PG15 server_version_num=150003 bind=127.0.0.1 port=4193\n"}
+{"Time":"2026-11-26T02:16:04.5407067+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T02:16:04.5407067+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T02:16:04.5407067+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:04.5414992+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T02:16:04.5414992+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T02:16:04.5414992+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:04.5414992+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T02:16:04.5414992+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:04.5420054+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v33-pg16-61006137/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T02:16:04.5441387+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T02:16:04.5450977+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T02:16:04.675339+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T02:16:04.8285585+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T02:16:04.8301366+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T02:16:04.8336896+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T02:16:05.2340057+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T02:16:05.9461848+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T02:16:06.7934691+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T02:16:06.7941558+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:06.7941558+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T02:16:06.7941558+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:06.7941558+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"    ^\"D^:^\\Codes^\\DevOpsTool^\\^.cache^\\night^-v30^\\c44^-integration^\\pg16^-binaries^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v33^-pg16^-61006137^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T02:16:06.7941558+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"\r\n"}
+{"Time":"2026-11-26T02:16:06.9351822+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T02:16:06.9351822+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"server started\r\n"}
+{"Time":"2026-11-26T02:16:07.1069374+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"    v33_readonly_live_test.go:14: PG16 server_version_num=160003 bind=127.0.0.1 port=4196\n"}
+{"Time":"2026-11-26T02:16:07.1069374+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426"}
+{"Time":"2026-11-26T02:16:07.1069374+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3426\n"}
+{"Time":"2026-11-26T02:16:07.1258403+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3426 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.1258403+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.1258403+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427"}
+{"Time":"2026-11-26T02:16:07.1258403+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3427\n"}
+{"Time":"2026-11-26T02:16:07.144614+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3427 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.144614+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.145336+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428"}
+{"Time":"2026-11-26T02:16:07.145336+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3428\n"}
+{"Time":"2026-11-26T02:16:07.1643245+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3428 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.1643245+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.1643245+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429"}
+{"Time":"2026-11-26T02:16:07.1643245+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3429\n"}
+{"Time":"2026-11-26T02:16:07.1849378+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3429 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.1849378+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.1849378+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430"}
+{"Time":"2026-11-26T02:16:07.1849378+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3430\n"}
+{"Time":"2026-11-26T02:16:07.2232463+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3430 (0.04s)\n"}
+{"Time":"2026-11-26T02:16:07.2232463+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430","Elapsed":0.04}
+{"Time":"2026-11-26T02:16:07.2232463+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426#01"}
+{"Time":"2026-11-26T02:16:07.2232463+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426#01","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3426#01\n"}
+{"Time":"2026-11-26T02:16:07.244143+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426#01","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3426#01 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.244143+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3426#01","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.244143+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427#01"}
+{"Time":"2026-11-26T02:16:07.244143+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427#01","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3427#01\n"}
+{"Time":"2026-11-26T02:16:07.2642907+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427#01","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3427#01 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.2642907+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3427#01","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.2642907+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428#01"}
+{"Time":"2026-11-26T02:16:07.2642907+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428#01","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3428#01\n"}
+{"Time":"2026-11-26T02:16:07.2847925+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428#01","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3428#01 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.2847925+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3428#01","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.2847925+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429#01"}
+{"Time":"2026-11-26T02:16:07.2847925+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429#01","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3429#01\n"}
+{"Time":"2026-11-26T02:16:07.3053572+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429#01","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3429#01 (0.02s)\n"}
+{"Time":"2026-11-26T02:16:07.3053572+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3429#01","Elapsed":0.02}
+{"Time":"2026-11-26T02:16:07.3053572+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430#01"}
+{"Time":"2026-11-26T02:16:07.3053572+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430#01","Output":"=== RUN   TestV33C3426ReadOnlyPath/C3430#01\n"}
+{"Time":"2026-11-26T02:16:07.3428518+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430#01","Output":"--- PASS: TestV33C3426ReadOnlyPath/C3430#01 (0.04s)\n"}
+{"Time":"2026-11-26T02:16:07.3428518+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath/C3430#01","Elapsed":0.04}
+{"Time":"2026-11-26T02:16:07.6768524+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T02:16:07.6772093+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T02:16:08.1294007+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T02:16:08.1294007+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T02:16:08.2285664+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Output":"--- PASS: TestV33C3426ReadOnlyPath (5.88s)\n"}
+{"Time":"2026-11-26T02:16:08.2285664+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3426ReadOnlyPath","Elapsed":5.88}
+{"Time":"2026-11-26T02:16:08.2285664+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T02:16:08.2324782+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t5.902s\n"}
+{"Time":"2026-11-26T02:16:08.2324782+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":5.902}
