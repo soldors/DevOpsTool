@@ -1,0 +1,12 @@
+baseline=v31-C31-05-start
+changed_owned_files=5
+internal/adapters/postgres/v31_e2e_live_test.go
+internal/adapters/postgres/v31_permissions_live_test.go
+internal/adapters/postgres/v31_runtime_live_test.go
+internal/core/exec/v31_lifecycle_test.go
+internal/core/export/v31_endtoend_test.go
+production_changes=0
+prior_result_benchmarks=unchanged same source and fixture
+prior_export_atomic_commit=unchanged same source and stage hooks
+deleted_duplicate_helpers=0
+reason=no production benefit item changed; no duplicate removal warranted in C31-05

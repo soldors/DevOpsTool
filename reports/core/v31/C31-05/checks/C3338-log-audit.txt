@@ -1,0 +1,18 @@
+scope=C31-05 executable test JSONL; Race build probes C3333/C3334 excluded from test-hit audit
+C3301-C3305.jsonl run=6 pass=6 fail=0 skip=0 no_tests=false
+C3306-C3308-C3310.jsonl run=5 pass=5 fail=0 skip=0 no_tests=false
+C3309-audit.jsonl run=14 pass=14 fail=0 skip=0 no_tests=false
+C3311-C3312-C3317-C3318.jsonl run=5 pass=5 fail=0 skip=0 no_tests=false
+C3313-C3316-C3319-C3320.jsonl run=7 pass=7 fail=0 skip=0 no_tests=false
+C3316-C3319-C3320-unit.jsonl run=4 pass=4 fail=0 skip=0 no_tests=false
+C3317-C3318-live.jsonl run=3 pass=3 fail=0 skip=0 no_tests=false
+C3321-C3325.jsonl run=6 pass=6 fail=0 skip=0 no_tests=false
+C3326-C3329-C3330.jsonl run=4 pass=4 fail=0 skip=0 no_tests=false
+C3327.jsonl run=2 pass=2 fail=0 skip=0 no_tests=false
+C3328-readonly.jsonl run=2 pass=2 fail=0 skip=0 no_tests=false
+C3331-single-core.jsonl run=33 pass=33 fail=0 skip=0 no_tests=false
+C3332-cpu-matrix.jsonl run=33 pass=33 fail=0 skip=0 no_tests=false
+C3335-live.jsonl run=22 pass=22 fail=0 skip=0 no_tests=false
+C3336-amd64.jsonl run=2 pass=2 fail=0 skip=0 no_tests=false
+C3336-x86.jsonl run=2 pass=2 fail=0 skip=0 no_tests=false
+summary=16 files; every executable log has named run/pass; zero fail/skip/no-tests
