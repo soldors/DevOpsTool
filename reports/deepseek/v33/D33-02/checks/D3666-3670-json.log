@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T01:31:55.6989247+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:31:55.7250065+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33CJKLoopFind"}
+{"Time":"2026-11-26T01:31:55.7250065+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33CJKLoopFind","Output":"=== RUN   TestV33CJKLoopFind\n"}
+{"Time":"2026-11-26T01:31:55.7560391+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33CJKLoopFind","Output":"--- PASS: TestV33CJKLoopFind (0.03s)\n"}
+{"Time":"2026-11-26T01:31:55.7560391+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33CJKLoopFind","Elapsed":0.03}
+{"Time":"2026-11-26T01:31:55.7560391+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ReverseSelectionStatement"}
+{"Time":"2026-11-26T01:31:55.7560391+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ReverseSelectionStatement","Output":"=== RUN   TestV33ReverseSelectionStatement\n"}
+{"Time":"2026-11-26T01:31:55.7688759+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ReverseSelectionStatement","Output":"--- PASS: TestV33ReverseSelectionStatement (0.01s)\n"}
+{"Time":"2026-11-26T01:31:55.7688759+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ReverseSelectionStatement","Elapsed":0.01}
+{"Time":"2026-11-26T01:31:55.7688759+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33CursorStatement"}
+{"Time":"2026-11-26T01:31:55.7688759+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33CursorStatement","Output":"=== RUN   TestV33CursorStatement\n"}
+{"Time":"2026-11-26T01:31:55.7799851+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33CursorStatement","Output":"--- PASS: TestV33CursorStatement (0.01s)\n"}
+{"Time":"2026-11-26T01:31:55.7799851+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33CursorStatement","Elapsed":0.01}
+{"Time":"2026-11-26T01:31:55.7799851+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33NoHitKeepsSelection"}
+{"Time":"2026-11-26T01:31:55.7799851+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33NoHitKeepsSelection","Output":"=== RUN   TestV33NoHitKeepsSelection\n"}
+{"Time":"2026-11-26T01:31:55.7902346+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33NoHitKeepsSelection","Output":"--- PASS: TestV33NoHitKeepsSelection (0.01s)\n"}
+{"Time":"2026-11-26T01:31:55.7902346+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33NoHitKeepsSelection","Elapsed":0.01}
+{"Time":"2026-11-26T01:31:55.7902346+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33RunWithHighlightKeepsIt"}
+{"Time":"2026-11-26T01:31:55.7902346+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33RunWithHighlightKeepsIt","Output":"=== RUN   TestV33RunWithHighlightKeepsIt\n"}
+{"Time":"2026-11-26T01:31:55.9283209+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33RunWithHighlightKeepsIt","Output":"--- PASS: TestV33RunWithHighlightKeepsIt (0.14s)\n"}
+{"Time":"2026-11-26T01:31:55.9283209+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33RunWithHighlightKeepsIt","Elapsed":0.14}
+{"Time":"2026-11-26T01:31:55.9338684+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:31:55.9392354+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.240s\n"}
+{"Time":"2026-11-26T01:31:55.9397481+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.241}
