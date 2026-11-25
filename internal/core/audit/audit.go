@@ -219,9 +219,7 @@ func (s *Store) rotateLocked() error {
 		s.file = nil
 	}
 	archive := s.path + ".1"
-	if err := os.Remove(archive); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法移除旧归档", err)
-	}
+	// Rename replaces the archive on success. Keep its contents until then.
 	if err := s.replaceFile(s.path, archive); err != nil {
 		s.activeKeys = nil
 		return core.NewError(core.ErrStorage, "audit.rotate", "历史轮转失败", err)

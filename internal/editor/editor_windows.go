@@ -139,6 +139,7 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 		return nil, fmt.Errorf("注册编辑器快捷键: %w", err)
 	}
 	panes[hwnd] = pane
+	nameEditor(hwnd)
 	name, _ := windows.BytePtrFromString("sql")
 	lexer, _, _ := syscall.SyscallN(lib.createLexer, uintptr(unsafe.Pointer(name)))
 	runtime.KeepAlive(name)
