@@ -14,3 +14,8 @@ D3162,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindCJKNext,中文�
 D3163,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindPrevWrap,上一个从首回绕到末 current=2
 D3164,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindNoHitKeepsSel,无命中关闭保留原选区 2..6
 D3165,PASS,d0ef3071,INJECT,checks/D3161-3165-json.log,TestV31FindCloseRestoresReverse,关闭恢复反向选区方向
+D3166,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31UserEditNotOverwritten,用户编辑后关闭查找不覆盖用户光标
+D3167,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31HighlightVsQuerySel,查找高亮与用户选区隔离 不清用户选区
+D3168,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31CrossLineByteBounds,跨行文本 sqltext.Locate 字节边界正确
+D3169,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31RunCurrentCursor,运行当前光标语句抓取正确 SQL
+D3170,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31TwoSessionFindIsolation,两会话查找隔离 旧高亮不串
