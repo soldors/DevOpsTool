@@ -19,3 +19,8 @@ C3317,PASS,bcd2b3dd2a818f653fe86edfd0a3318c6265bb30,LOOPBACK,checks/C3317-C3318-
 C3318,PASS,bcd2b3dd2a818f653fe86edfd0a3318c6265bb30,LOOPBACK,checks/C3317-C3318-live.jsonl,TestV31C31RuntimeLive/C3318,"真库终止旧后端后两版本均第 2 次尝试取得新 PID 并返回查询；连接数 1 低于基线 2，无泄漏。"
 C3319,PASS,bcd2b3dd2a818f653fe86edfd0a3318c6265bb30,INJECT,checks/C3316-C3319-C3320-unit.jsonl,TestV31C31Lifecycle/C3319,"同库两个 SessionID/Generation 的事件按各自 RunID 归属；RunID 不同且每任务恰一个终态。"
 C3320,PASS,bcd2b3dd2a818f653fe86edfd0a3318c6265bb30,INJECT,checks/C3316-C3319-C3320-unit.jsonl,TestV31C31Lifecycle/C3320,"同一 RunID 连续取消 20 次只产生 1 个 canceled 终态。"
+C3321,PASS,d2c78818559601f6006cf0c747a835d32afdce73,LOOPBACK,checks/C3321-C3325.jsonl,TestV31C31E2ELive/C3321,"PG15/PG16 从固定 asset-v31-synthetic 冻结目标；快照 RunID 非空、资产和数据库字段与请求一致。"
+C3322,PASS,d2c78818559601f6006cf0c747a835d32afdce73,LOOPBACK,checks/C3321-C3325.jsonl,TestV31C31E2ELive/C3322,"PG15 三行大整数、28 位小数、UTC 时间及 NULL 均符合预期；语义摘要 bab15cf7...4b3。"
+C3323,PASS,d2c78818559601f6006cf0c747a835d32afdce73,LOOPBACK,checks/C3321-C3325.jsonl,TestV31C31E2ELive/C3323,"PG16 同数据同语句输出与 PG15 逐字段一致；数值、时间、NULL 语义摘要相同。"
+C3324,PASS,d2c78818559601f6006cf0c747a835d32afdce73,LOOPBACK,checks/C3321-C3325.jsonl,TestV31C31E2ELive/C3324,"两版本原序 10000 行与筛选序 3 行独立回读正确；原序 SHA 40c82510...ab880、筛选 SHA 6ca935b9...7fb9。"
+C3325,PASS,d2c78818559601f6006cf0c747a835d32afdce73,LOOPBACK,checks/C3321-C3325.jsonl,TestV31C31E2ELive/C3325,"源 10001 行截断为 10000；Notice 含上限，Outcome.RowsWritten=10000、CSV 10001 条记录、58901 字节。"
