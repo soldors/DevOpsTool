@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T11:50:44.3227588+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:50:44.3480431+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31CancelThenNewInput"}
+{"Time":"2026-11-25T11:50:44.3480431+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31CancelThenNewInput","Output":"=== RUN   TestV31CancelThenNewInput\n"}
+{"Time":"2026-11-25T11:50:44.3518467+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31CancelThenNewInput","Output":"--- PASS: TestV31CancelThenNewInput (0.00s)\n"}
+{"Time":"2026-11-25T11:50:44.3518467+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31CancelThenNewInput","Elapsed":0}
+{"Time":"2026-11-25T11:50:44.3518467+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31EscFindOldCommitIgnored"}
+{"Time":"2026-11-25T11:50:44.3518467+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31EscFindOldCommitIgnored","Output":"=== RUN   TestV31EscFindOldCommitIgnored\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31EscFindOldCommitIgnored","Output":"--- PASS: TestV31EscFindOldCommitIgnored (0.00s)\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31EscFindOldCommitIgnored","Elapsed":0}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31DetailOpenComposeFocus"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31DetailOpenComposeFocus","Output":"=== RUN   TestV31DetailOpenComposeFocus\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31DetailOpenComposeFocus","Output":"--- PASS: TestV31DetailOpenComposeFocus (0.00s)\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31DetailOpenComposeFocus","Elapsed":0}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ComposeEndOnClose"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ComposeEndOnClose","Output":"=== RUN   TestV31ComposeEndOnClose\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ComposeEndOnClose","Output":"--- PASS: TestV31ComposeEndOnClose (0.00s)\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ComposeEndOnClose","Elapsed":0}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31NoSurrogateSplit"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31NoSurrogateSplit","Output":"=== RUN   TestV31NoSurrogateSplit\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31NoSurrogateSplit","Output":"--- PASS: TestV31NoSurrogateSplit (0.00s)\n"}
+{"Time":"2026-11-25T11:50:44.3523614+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31NoSurrogateSplit","Elapsed":0}
+{"Time":"2026-11-25T11:50:44.3591689+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:50:44.3637873+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.041s\n"}
+{"Time":"2026-11-25T11:50:44.3637873+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.041}
