@@ -29,3 +29,13 @@ D3177,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31EscFindOldCommitIgn
 D3178,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31DetailOpenComposeFocus,详情关闭回焦对象(组合切焦点恢复)
 D3179,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31ComposeEndOnClose,窗口关停组合安全结束不panic
 D3180,PASS,7b11e311,INJECT,checks/D3176-3180-json.log,TestV31NoSurrogateSplit,代理对解码为单rune 往返一致
+D3181,PARTIAL,a6793cc5,LOCAL,checks/D3181.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3182,PARTIAL,a6793cc5,LOCAL,checks/D3182.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3183,PARTIAL,a6793cc5,LOCAL,checks/D3183.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3184,PARTIAL,a6793cc5,LOCAL,checks/D3184.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3185,PARTIAL,a6793cc5,LOCAL,checks/D3185.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3186,PARTIAL,a6793cc5,LOCAL,checks/D3186.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3187,PARTIAL,a6793cc5,TARGET,checks/D3187.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3188,PARTIAL,a6793cc5,LOCAL,checks/D3188.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3189,PARTIAL,a6793cc5,LOCAL,checks/D3189.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3190,PARTIAL,a6793cc5,SOURCE,checks/D3190.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
