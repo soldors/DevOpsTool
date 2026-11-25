@@ -39,3 +39,8 @@ G3487,PASS,63686fd8688f87757ec295bea653e3c7877122f2,INJECT,checks/G3486-3490-sui
 G3488,PARTIAL,63686fd8688f87757ec295bea653e3c7877122f2,LOCAL,checks/G3488-real-enter-reopen.log,,Enter重开另存为当前树不复现(day-v20行为缺失) 已验取消后点击重开与G3479全矩阵 复跑条件:上游确认sftp-download键盘派发(记Codex)
 G3489,PASS,63686fd8688f87757ec295bea653e3c7877122f2,INJECT,checks/G3486-3490-suite.json.log,TestNV32G3SlowAPICancelOnClose,Esc与关窗边界记录(关窗慢取消终态;Esc路径见G3490转录)
 G3490,PASS,63686fd8688f87757ec295bea653e3c7877122f2,LOCAL,checks/G3490-real-terminal-ime.log,,真机IME组合到终端输入栏截图 会话隔离由E2回环覆盖
+G3491,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,LOOPBACK,checks/G3491-3495-suite.json.log,TestNV32G59CloseAuditTempFiles,真实传输ID完成取消失败各一审计
+G3492,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,INJECT,checks/G3491-3495-suite.json.log,TestNV32G5AuditCopySummaryMasked,失败取消审计仅脱敏字段
+G3493,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,LOOPBACK,checks/G3491-3495-suite.json.log,TestNight30G59CloseAuditsLiveTransfers,关停终态唯一写入方落盘
+G3494,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,LOOPBACK,checks/G3491-3495-suite.json.log,TestNV32G1RealTerminalToAudit,冷重开按传输ID查同状态
+G3495,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,INJECT,checks/G3491-3495-suite.json.log,TestNV31G7AuditFilterDetailCopy,DevTools R04 copyAware审计筛选采纳
