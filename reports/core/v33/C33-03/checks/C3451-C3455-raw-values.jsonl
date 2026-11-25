@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:27:10.8418804+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues","Output":"=== RUN   TestV33C3451RawValues\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3451"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3451","Output":"=== RUN   TestV33C3451RawValues/C3451\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3451","Output":"--- PASS: TestV33C3451RawValues/C3451 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3451","Elapsed":0}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3452"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3452","Output":"=== RUN   TestV33C3451RawValues/C3452\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3452","Output":"--- PASS: TestV33C3451RawValues/C3452 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3452","Elapsed":0}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3453"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3453","Output":"=== RUN   TestV33C3451RawValues/C3453\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3453","Output":"--- PASS: TestV33C3451RawValues/C3453 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3453","Elapsed":0}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3454"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3454","Output":"=== RUN   TestV33C3451RawValues/C3454\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3454","Output":"--- PASS: TestV33C3451RawValues/C3454 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3454","Elapsed":0}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3455"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3455","Output":"=== RUN   TestV33C3451RawValues/C3455\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3455","Output":"--- PASS: TestV33C3451RawValues/C3455 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues/C3455","Elapsed":0}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues","Output":"--- PASS: TestV33C3451RawValues (0.00s)\n"}
+{"Time":"2026-11-26T02:27:10.8542991+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3451RawValues","Elapsed":0}
+{"Time":"2026-11-26T02:27:10.8548117+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-26T02:27:10.8563921+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.015s\n"}
+{"Time":"2026-11-26T02:27:10.8563921+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.015}
