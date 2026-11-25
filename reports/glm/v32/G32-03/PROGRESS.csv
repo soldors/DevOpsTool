@@ -24,3 +24,8 @@ G3472,PASS,7bf4f3d44ae7bcf453aaf8f1d942515d88d76206,LOOPBACK,checks/G3471-3475-s
 G3473,PASS,7bf4f3d44ae7bcf453aaf8f1d942515d88d76206,LOOPBACK,checks/G3471-3475-suite.json.log,TestNV31G10SameNameAcrossDirs,跨目录目标旧字节保全
 G3474,PASS,7bf4f3d44ae7bcf453aaf8f1d942515d88d76206,LOOPBACK,checks/G3471-3475-suite.json.log,TestNV31G3SamePathCompetition,两笔争同路径终态与完整字节
 G3475,PASS,7bf4f3d44ae7bcf453aaf8f1d942515d88d76206,LOOPBACK,checks/G3471-3475-suite.json.log,TestNV32G8ZeroByteAndUnicodeDownload,零字节Unicode摘要独立对照
+G3476,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,INJECT,checks/G3476-3480-suite.json.log,TestNV32G9SelectorSessionChanged,对话框对应会话与目录代次
+G3477,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,INJECT,checks/G3476-3480-suite.json.log,TestNV32G7OverwritePathCompetition,选择期间过期传输防护
+G3478,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,LOCAL,checks/G3478-real-dialog-cancel-focus.log,,真机取消对话框零文件 焦点归位截图
+G3479,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,LOCAL,checks/G3479-real-overwrite-prompt-hash.log,,真机覆盖拒绝SHA不变接受SHA一致零临时
+G3480,PASS,2b3bf30bce659ef9cc904cbbadd180cf844d329b,INJECT,checks/G3476-3480-suite.json.log,TestNV31G1UnifiedActionGate,窗口门禁owner失效窗口零输入
