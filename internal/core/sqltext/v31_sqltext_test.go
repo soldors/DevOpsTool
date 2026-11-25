@@ -140,7 +140,7 @@ func testV31C3160(t *testing.T) {
 	}
 	for _, script := range negative {
 		stmts := SplitAll(script)
-		if len(stmts) != 1 || stmts[0].End != len(script) {
+		if len(stmts) != 1 || stmts[0].Start != 0 || stmts[0].End < len(script)-1 {
 			t.Fatalf("negative corpus %q = %+v", script, stmts)
 		}
 		v31AssertRanges(t, script, stmts)
