@@ -3,12 +3,12 @@
 ## 最后一已验证检查点
 - 工作树 `D:\Codes\DevOpsTool\.cache\long-run-v32\deepseek-ui` · 分支 `v32-deepseek` · 基线 `1ca823b1`。
 - **D32-01 / D32-02 / D32-03 已完成**（各 50/50 READY_WITH_GAPS，end `a587a79e` / `8fcf7bab` / `c2417c97`）。
-- **D32-04 进行中 10/50**（PASS=10）：`-Package D32-04 -RequireCheckpoint` 通过。
-- 最近 SHA：`ecee3f0a` = 分支 HEAD（D32-04 D3506–D3510 台账）；`D32-04 start` = `c2417c97`。
+- **D32-04 进行中 25/50**（PASS=22 PARTIAL=3）：D3501–D3525 已交付（外部 UIA 接收器、树枚举、坐标/FromPoint、实例隔离）。
+- 最近 SHA：`6f3336c8` = 分支 HEAD（D32-04 D3521–D3525 台账）；`D32-04 start` = `c2417c97`。
 - 工作树干净。
 
 ## 下一轮
-- **D3511**（D32-04 第三组：UIA 属性与状态通知），从 `ecee3f0a` 继续。
+- **D3526**（D32-04 第六组：事件边界与敏感信息，含 UIA 编辑器 Name 暴露草稿的修复），从 `6f3336c8` 继续。
 
 ## D32-04 已完成（D3501–D3510，全部真实外部证据）
 - 原生 MTA 接收器（`tasks/long-run-v32/drivers/deepseek/uia_receiver.cpp`）x64/x86 构建，正向对照：`prop=2 struct=3 focus=0 NONZERO=1 EXIT`，退出码 0。
