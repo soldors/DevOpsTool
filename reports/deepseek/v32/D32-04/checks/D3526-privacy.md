@@ -8,3 +8,4 @@
   修它需要改变原生子窗托管方式（包裹层窗口 + 自绘可访问名）或拦截 legacy IAccessible 桥，属公共窗口过程/主窗口结构范畴。
 处置：作为跨线问题交 Codex（已附最小复现与建议方案），本线 provider 侧保持无草稿暴露。
 复跑：`uia_receiver_x64.exe --dump-tree <pid>` 后检查是否仍有含 SQL 正文的节点。
+<!-- reopen 3526 -->
