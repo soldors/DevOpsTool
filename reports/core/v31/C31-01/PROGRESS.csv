@@ -24,3 +24,8 @@ C3122,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.
 C3123,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3123,取消握手后立即重试真实 PG15/PG16 均成功。
 C3124,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3124,修复目录权限过滤；最小角色只见 1 个授权库，不可访问 schema/relation/column 均空页。
 C3125,PASS,5e8240bf118630903f0aeae6955c423f53b346b5,LOOPBACK,checks/C3121-C3125.jsonl,TestV31C31Connect/C3125,最小只读角色可见 alpha/beta，私有 schema 的关系与列均不可见。
+C3126,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3126,服务端未启用 SSL 时 require 模式在 PG15/PG16 均分类 ErrTLS 且脱敏。
+C3127,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3127,Ping 前后 IP、资产标签、数据库名按值冻结，展示原值未被连接过程改写。
+C3128,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3128,数据库名 v31 db;中文 经 URL 转义后往返一致。
+C3129,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3129,取消池内查询并关闭池后，目标库活动会话归零。
+C3130,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3130,PG15/PG16 认证、缺库、TLS 错误分别稳定映射 auth/not-found/tls，消息一致。
