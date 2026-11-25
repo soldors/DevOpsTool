@@ -44,8 +44,8 @@ D3242,PASS,8739bf18,INJECT,checks/D3241-3245-json.log,TestV31SortThenExportNoRer
 D3243,PASS,8739bf18,INJECT,checks/D3243-json.log,TestV31ExportThenReturnEditor,导出后切历史再回编辑器 resultTab回0
 D3244,PARTIAL,8739bf18,LOCAL,checks/D3244-saveas.md,,真实另存为按候选SHA对账需独占前台;注入路径已验
 D3245,PASS,8739bf18,INJECT,checks/D3241-3245-json.log,TestV31DualArchWindowModel,x64/x86 窗口命中布局等价稳定
-D3246,PARTIAL,06f32d95,LOCAL,checks/D3246-dpi-picker.md,,切DPI后选择器回焦需异DPI+前台;注入回焦已验
-D3247,PASS,06f32d95,SOURCE,checks/D3247-clipdiff.md,,系统剪贴板(CF_UNICODETEXT)与注入(clipboardWriter)差别归档
-D3248,PASS,06f32d95,INJECT,checks/D3248-json.log,TestV31OldFocusFixEffective,旧版clampFocusIndex焦点修复仍生效
-D3249,PASS,06f32d95,BUILD,checks/D3249-dualarch.md,,x64/386 build exit0 双架构同源定向回归
-D3250,PASS,988d4b72,SOURCE,checks/D3250-matrix.md,,文件矩阵/状态归属/正常入口复跑清单
+D3246,PARTIAL,eb1db4d9,LOCAL,checks/D3246-dpi-picker.md,,切DPI后选择器回焦需异DPI+前台;注入回焦已验
+D3247,PASS,eb1db4d9,SOURCE,checks/D3247-clipdiff.md,,系统剪贴板(CF_UNICODETEXT)与注入(clipboardWriter)差别归档
+D3248,PASS,eb1db4d9,INJECT,checks/D3248-json.log,TestV31OldFocusFixEffective,旧版clampFocusIndex焦点修复仍生效
+D3249,PASS,eb1db4d9,BUILD,checks/D3249-dualarch.md,,x64/386 build exit0 双架构同源定向回归
+D3250,PASS,eb1db4d9,SOURCE,checks/D3250-matrix.md,,文件矩阵/状态归属/正常入口复跑清单
