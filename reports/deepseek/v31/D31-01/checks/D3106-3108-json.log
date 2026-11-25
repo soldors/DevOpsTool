@@ -1,0 +1,16 @@
+{"Time":"2026-11-25T11:22:40.7627222+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:22:40.7862416+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31NegativeCoordInvariant"}
+{"Time":"2026-11-25T11:22:40.7862416+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31NegativeCoordInvariant","Output":"=== RUN   TestV31NegativeCoordInvariant\n"}
+{"Time":"2026-11-25T11:22:40.7911527+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31NegativeCoordInvariant","Output":"--- PASS: TestV31NegativeCoordInvariant (0.00s)\n"}
+{"Time":"2026-11-25T11:22:40.7911527+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31NegativeCoordInvariant","Elapsed":0}
+{"Time":"2026-11-25T11:22:40.7911527+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31CenterSmallScreen"}
+{"Time":"2026-11-25T11:22:40.7911527+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31CenterSmallScreen","Output":"=== RUN   TestV31CenterSmallScreen\n"}
+{"Time":"2026-11-25T11:22:40.7917301+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31CenterSmallScreen","Output":"--- PASS: TestV31CenterSmallScreen (0.00s)\n"}
+{"Time":"2026-11-25T11:22:40.7917301+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31CenterSmallScreen","Elapsed":0}
+{"Time":"2026-11-25T11:22:40.7917301+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31RestoreFirstEditor"}
+{"Time":"2026-11-25T11:22:40.7917301+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RestoreFirstEditor","Output":"=== RUN   TestV31RestoreFirstEditor\n"}
+{"Time":"2026-11-25T11:22:40.7923082+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RestoreFirstEditor","Output":"--- PASS: TestV31RestoreFirstEditor (0.00s)\n"}
+{"Time":"2026-11-25T11:22:40.7923082+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31RestoreFirstEditor","Elapsed":0}
+{"Time":"2026-11-25T11:22:40.7944545+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:22:40.7994631+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.036s\n"}
+{"Time":"2026-11-25T11:22:40.7994631+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.037}
