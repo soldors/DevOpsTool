@@ -1,9 +1,9 @@
 Round,Status,Commit,Layer,Evidence,Test,Observation
-D3551,PASS,22aa3db6,SOURCE,checks/D3551-provenance.md,,四候选由同一源码SHA构建 分支与报告目录与本地dist绑定
-D3552,PASS,22aa3db6,BUILD,checks/D3552-build-x64.md,,标准x64 PE=x86-64 冒烟0 键盘探针0
-D3553,PASS,22aa3db6,BUILD,checks/D3553-build-x86.md,,标准x86 PE=i386 冒烟0 键盘探针0
-D3554,PASS,22aa3db6,BUILD,checks/D3554-build-win7.md,,Win7x64/x86用补丁Go构建 架构正确 冒烟0
-D3555,PASS,22aa3db6,BUILD,checks/D3555-dualarch-smoke.md,,四候选双架构冒烟与键盘探针均退出0
+D3551,PASS,e3c2637b,SOURCE,checks/D3551-provenance.md,,四候选由同一源码SHA构建 分支与报告目录与本地dist绑定
+D3552,PASS,e3c2637b,BUILD,checks/D3552-build-x64.md,,标准x64 PE=x86-64 冒烟0 键盘探针0
+D3553,PASS,e3c2637b,BUILD,checks/D3553-build-x86.md,,标准x86 PE=i386 冒烟0 键盘探针0
+D3554,PASS,e3c2637b,BUILD,checks/D3554-build-win7.md,,Win7x64/x86用补丁Go构建 架构正确 冒烟0
+D3555,PASS,e3c2637b,BUILD,checks/D3555-dualarch-smoke.md,,四候选双架构冒烟与键盘探针均退出0
 D3556,PASS,1919c854,LOCAL,checks/D3556-runtime.log,,四候选在150%缩放下均启动到首帧 窗口1133x666居中
 D3557,PASS,1919c854,LOCAL,checks/D3556-runtime.md,,x64与x86候选窗口矩形/客户区/类名一致 冒烟探针均0
 D3558,PASS,1919c854,LOCAL,checks/D3558-win7-compat.md,,Win7x64/x86补丁候选在当前机可运行(非Win7实机结论)
