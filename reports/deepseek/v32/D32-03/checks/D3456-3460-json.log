@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T22:40:12.1725215+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:40:12.225868+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32PressThenResultUpdate"}
+{"Time":"2026-11-25T22:40:12.225868+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32PressThenResultUpdate","Output":"=== RUN   TestV32PressThenResultUpdate\n"}
+{"Time":"2026-11-25T22:40:12.2323379+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32PressThenResultUpdate","Output":"--- PASS: TestV32PressThenResultUpdate (0.01s)\n"}
+{"Time":"2026-11-25T22:40:12.2323379+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32PressThenResultUpdate","Elapsed":0.01}
+{"Time":"2026-11-25T22:40:12.2323379+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FilterKeepsExistingDropsMissing"}
+{"Time":"2026-11-25T22:40:12.2323379+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FilterKeepsExistingDropsMissing","Output":"=== RUN   TestV32FilterKeepsExistingDropsMissing\n"}
+{"Time":"2026-11-25T22:40:12.2329472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FilterKeepsExistingDropsMissing","Output":"--- PASS: TestV32FilterKeepsExistingDropsMissing (0.00s)\n"}
+{"Time":"2026-11-25T22:40:12.2329472+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FilterKeepsExistingDropsMissing","Elapsed":0}
+{"Time":"2026-11-25T22:40:12.2329472+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32TwoTabsSameIndexDifferentData"}
+{"Time":"2026-11-25T22:40:12.2329472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TwoTabsSameIndexDifferentData","Output":"=== RUN   TestV32TwoTabsSameIndexDifferentData\n"}
+{"Time":"2026-11-25T22:40:12.2334921+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TwoTabsSameIndexDifferentData","Output":"--- PASS: TestV32TwoTabsSameIndexDifferentData (0.00s)\n"}
+{"Time":"2026-11-25T22:40:12.2334921+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32TwoTabsSameIndexDifferentData","Elapsed":0}
+{"Time":"2026-11-25T22:40:12.2334921+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ResultFocusKeyboardRouting"}
+{"Time":"2026-11-25T22:40:12.2334921+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ResultFocusKeyboardRouting","Output":"=== RUN   TestV32ResultFocusKeyboardRouting\n"}
+{"Time":"2026-11-25T22:40:12.2340367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ResultFocusKeyboardRouting","Output":"--- PASS: TestV32ResultFocusKeyboardRouting (0.00s)\n"}
+{"Time":"2026-11-25T22:40:12.2340367+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ResultFocusKeyboardRouting","Elapsed":0}
+{"Time":"2026-11-25T22:40:12.2340367+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32DetailOpenThenNewResult"}
+{"Time":"2026-11-25T22:40:12.2340367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32DetailOpenThenNewResult","Output":"=== RUN   TestV32DetailOpenThenNewResult\n"}
+{"Time":"2026-11-25T22:40:12.2444194+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32DetailOpenThenNewResult","Output":"--- PASS: TestV32DetailOpenThenNewResult (0.01s)\n"}
+{"Time":"2026-11-25T22:40:12.2444194+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32DetailOpenThenNewResult","Elapsed":0.01}
+{"Time":"2026-11-25T22:40:12.2565395+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:40:12.2619796+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.089s\n"}
+{"Time":"2026-11-25T22:40:12.2619796+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.089}
