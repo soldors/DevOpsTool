@@ -34,3 +34,8 @@ C3132,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.
 C3133,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3133,Nullable 元数据与 SQL NULL 单元格分别验证，NULL 为 Value=nil、Text 空。
 C3134,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3134,内嵌双引号与换行列名在目录和查询结果中原样保留。
 C3135,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3135,慢目录页取消终态无载荷，同会话新一代立即重试成功。
+C3136,PASS,313197d741e1a559d03eab5851da70085674cd0a,LOOPBACK,checks/C3136-C3140.jsonl,TestV31C31Columns/C3136,旧代迟到完成时新代已先 ready，旧代 canceled 且无载荷。
+C3137,PASS,313197d741e1a559d03eab5851da70085674cd0a,LOOPBACK,checks/C3136-C3140.jsonl,TestV31C31Columns/C3137,跨 schema 同名枚举 OID 不同，标签集合分别保持真实顺序。
+C3138,PASS,313197d741e1a559d03eab5851da70085674cd0a,LOOPBACK,checks/C3136-C3140.jsonl,TestV31C31Columns/C3138,切到缺失库后旧载荷丢弃、新代 not-found，恢复有效库重试 ready。
+C3139,PASS,313197d741e1a559d03eab5851da70085674cd0a,INJECT,checks/C3136-C3140.jsonl,TestV31C31Columns/C3139,两列扫描到一个目标的注入错误分类 ErrInternal，无 panic 且秘密脱敏。
+C3140,PASS,313197d741e1a559d03eab5851da70085674cd0a,LOOPBACK,checks/C3136-C3140.jsonl,TestV31C31Columns/C3140,旧/新页身份列表与对象等长，分页位移后共同对象键不变。
