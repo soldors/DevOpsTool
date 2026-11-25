@@ -29,3 +29,8 @@ D3227,PASS,ed022bdf,INJECT,checks/D3225-3230-json.log,TestV31ExportClosedNoFile,
 D3228,PASS,ed022bdf,INJECT,checks/D3226-3230-all.log,TestV31ExportRowOrder,导出后CSV首尾行顺序一致 1..3
 D3229,PASS,ed022bdf,INJECT,checks/D3226-3229-json.log,TestV31ExportCancelThenRetry,取消后同一路径重试成功写入
 D3230,PASS,ed022bdf,INJECT,checks/D3226-3230-all.log,TestV31ExportBOM,导出含UTF-8 BOM且reader解析通过
+D3231,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31FourDetailEntries,成功/空/失败/取消 四详情均打开且状态对应
+D3232,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31FrontInsertKeepsIdentity,前插新记录后详情仍为原记录
+D3233,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31SameNameDifferentItem,同名记录索引0与4可分别打开(时间不同)
+D3234,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31FilterInvalidatesDetail,过滤失效安全回退 restab
+D3235,PASS,46dcc184,INJECT,checks/D3231-3235-json.log,TestV31KeyboardCloseRefocus,键盘关闭回焦原历史行
