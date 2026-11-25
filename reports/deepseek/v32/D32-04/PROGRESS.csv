@@ -39,3 +39,8 @@ D3537,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDIEditAndScrollPea
 D3538,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDIThemeCloseMiddle,主题往返GDI增量<=20且关中间仅该HWND失效
 D3539,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32RepeatOpenCloseBaseline,六轮开关每轮provider归零且GDI回基线<=8
 D3540,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDICountGrading,API不可用/无回调/真实无泄漏三结论分级明确
+D3541,PASS,b91b5a64,INJECT,checks/D3541-3543-json.log,TestV32UIAUnavailableFallsBackToGDI,未启用provider不激活 GDI顶栏命中可用 启停可回退
+D3542,PASS,b91b5a64,INJECT,checks/D3541-3543-json.log,TestV32UIAX86BoolAndStructure,x86 BOOL属性false非-1 结构移除片段为二元RuntimeID
+D3543,PASS,b91b5a64,INJECT,checks/D3541-3543-json.log,TestV32UIAX64Semantics,x64同断言集语义一致(x86外部日志D3505佐证)
+D3544,PASS,b91b5a64,INJECT,checks/D3544-timeout.md,,接收器有界退出仅清本次实例 退出码0/4诊断归档 产品侧并发关闭回基线
+D3545,PASS,b91b5a64,SOURCE,checks/D3545-devtools-r07.md,,DevTools R07 可读名/坐标/焦点采用范围与未采用项
