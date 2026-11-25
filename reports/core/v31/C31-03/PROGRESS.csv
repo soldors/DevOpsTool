@@ -29,3 +29,8 @@ C3227,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.js
 C3228,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3228,"选中 r7 后页长从 5 增至 20；RowID、源索引 7 和单元文本归属保持不变。"
 C3229,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3229,全行筛除后 Total=0、Rows/Page 为 nil且无行身份；Reset 恢复 3 行源序。
 C3230,PASS,edfe4a438d930cdc26d772b71aface8790b17e22,INJECT,checks/C3226-C3230.jsonl,TestV31C31Result/C3230,"冻结旧顺序 [3,2,1,0] 后改为升序；独立 CSV 回读仍为 d,c,b,a，复用旧索引未被改序污染。"
+C3231,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3231,"固定 10000 行 x 12 列；7 数值/1 时间/4 文本，NULL 单元 224、非法数值 4236、可解析时间 9900、文本单元 40000。"
+C3232,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3232,"纯数值排序 3 次中位：ns/op=55127950、B/op=81984、allocs/op=3；顺序摘要 88152db0...7450d67。"
+C3233,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3233,"混型数值排序 5 次同输入中位：ns/op=13518287、B/op=81976、allocs/op=3；顺序摘要 2f862f2f...581cb。"
+C3234,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3234,"9900 个可解析时间重复解析排序 3 次中位：ns/op=53423566、B/op=27667613、allocs/op=689643；顺序校验通过。"
+C3235,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3235,"10000 行全文本 contains 筛选 3 次中位：ns/op=2140138、B/op=321920、allocs/op=20001；实测 HeapAlloc 增长 321920 字节。"
