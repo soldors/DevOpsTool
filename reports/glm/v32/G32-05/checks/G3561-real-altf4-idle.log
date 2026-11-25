@@ -1,0 +1,5 @@
+[23:47:18.381] phase begin
+[23:47:18.877] hwnd=68252 pid=56196 owner=D:\Codes\DevOpsTool\.cache\v32-glm-repair\app-local\opstool.exe
+[23:47:19.824] G3561: SC_CLOSE exited=True exitcode=0
+[23:47:19.828] PHASE-G3561 COMPLETE
+[23:47:56.231] fixture exited=True code=0

@@ -1,0 +1,5 @@
+[23:47:19.834] phase begin
+[23:47:36.195] download started (in-flight)
+[23:47:36.322] G3562: SC_CLOSE exited=True exitcode=0
+[23:47:37.151] audit canceled=0 succeeded=1
+[23:47:37.152] PHASE-G3562 COMPLETE

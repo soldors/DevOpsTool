@@ -1,0 +1,7 @@
+[23:47:52.956] phase begin
+[23:47:53.622] two instances pid1=54744 pid2=57756
+[23:47:53.744] instance1: SC_CLOSE exited=True exitcode=0
+[23:47:54.557] instance2 alive after closing 1: True
+[23:47:55.779] shot shots/g3564-01-instance2-alive.png 1280x800
+[23:47:55.906] instance2: exited=True exitcode=0
+[23:47:55.908] PHASE-G3564 COMPLETE
