@@ -19,3 +19,8 @@ G3417,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,LOOPBACK,checks/G3416-3420-s
 G3418,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,INJECT,checks/G3416-3420-suite.json.log,TestNV32G6ProtectedErrorLocatable,删引用零出站错误归属当前草稿
 G3419,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,INJECT,checks/G3416-3420-suite.json.log,TestG88VarKeysExtract,变量键提取解析口径（类型不匹配以解析态拒绝覆盖）
 G3420,PASS,10bb2ee1617a3336cc1e08e66e46461b2c02deb7,LOOPBACK,checks/G3416-3420-suite.json.log,TestNV32G9AssetCredentialReopen,凭据引用修改后冷重开一致
+G3421,PASS,35b64a863ad21cb17578c86fc3a0cc42c8c8440f,LOOPBACK,checks/G3421-3425-suite.json.log,TestNV32G3SlowAPICancelOnClose,回环取消后服务端确认上下文结束
+G3422,PASS,35b64a863ad21cb17578c86fc3a0cc42c8c8440f,LOOPBACK,checks/G3421-3425-suite.json.log,TestNV32G4InFlightCancelTabSwitchRetry,A取消期间B响应与ID不被覆盖
+G3423,PASS,35b64a863ad21cb17578c86fc3a0cc42c8c8440f,LOOPBACK,checks/G3421-3425-suite.json.log,TestNV32G8CancelLateResponseIsolation,旧ID迟到终态不覆盖当前展示与审计
+G3424,PASS,35b64a863ad21cb17578c86fc3a0cc42c8c8440f,LOOPBACK,checks/G3421-3425-suite.json.log,TestV702G431LoopbackOrder,回环顺序与终态次数逐条记录
+G3425,PASS,35b64a863ad21cb17578c86fc3a0cc42c8c8440f,INJECT,checks/G3421-3425-suite.json.log,TestNV32G10TerminalAuditAndGenerations,关闭再新建旧事件不写入新请求
