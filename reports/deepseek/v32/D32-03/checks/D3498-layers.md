@@ -5,3 +5,4 @@
 | 对话框回焦 | focusAfterPaint=export | 实体 Enter 重开（D3474） |
 | 剪贴板 | clipboardWriter 注入（D3461–D3464） | 系统 CF_UNICODETEXT 独立读回（D3465） |
 结论：注入层 9 项全 PASS；原生 6 项 PARTIAL（独占前台缺失），已附逐项复跑步骤。
+<!-- group10 -->
