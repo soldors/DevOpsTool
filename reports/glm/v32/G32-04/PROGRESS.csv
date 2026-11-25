@@ -9,3 +9,8 @@ G3507,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-sui
 G3508,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV31G59CloseAuditTempFiles,坏行追加损坏计数去重(超限IO用例并入Oversize)
 G3509,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV31G4AuditSubprocessHalfLine,Windows占用触发失败释放后恢复
 G3510,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV31G7AuditCrashReopenConsistency,空文件坏行尾行三类旧文件独立结果
+G3511,PASS,b93868bff3f3a50cf6b4b531b9e054385d1c3609,INJECT,checks/G3511-3515-suite.json.log,TestNV32G7AuditFilterDetailCopy,混合模块时间状态筛选与页码
+G3512,PASS,b93868bff3f3a50cf6b4b531b9e054385d1c3609,INJECT,checks/G3511-3515-suite.json.log,TestNV31G5AuditCopySummaryMasked,前插同名详情保持原身份
+G3513,PASS,b93868bff3f3a50cf6b4b531b9e054385d1c3609,INJECT,checks/G3511-3515-suite.json.log,TestNV31G7AuditFilterDetailCopy,过滤收起详情回焦
+G3514,PASS,b93868bff3f3a50cf6b4b531b9e054385d1c3609,INJECT,checks/G3511-3515-suite.json.log,TestNV31G10TerminalAuditAndGenerations,紧凑宽度摘要可读翻页可达
+G3515,PARTIAL,b93868bff3f3a50cf6b4b531b9e054385d1c3609,LOCAL,checks/G3515-real-clipboard-readback.log,,剪贴板独立读回:前置审计行0(下载未落地)+桌面被外部应用占用Tab步进未达复制 已验审计页切换与截图 复跑条件:独占桌面+先完成真实下载
