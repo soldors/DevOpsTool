@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T23:15:19.4538447+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:15:19.4786529+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanEnabledChange"}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanEnabledChange","Output":"=== RUN   TestV32UIAPlanEnabledChange\n"}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanEnabledChange","Output":"--- PASS: TestV32UIAPlanEnabledChange (0.00s)\n"}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanEnabledChange","Elapsed":0}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanNameChange"}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanNameChange","Output":"=== RUN   TestV32UIAPlanNameChange\n"}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanNameChange","Output":"--- PASS: TestV32UIAPlanNameChange (0.00s)\n"}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanNameChange","Elapsed":0}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanStructure"}
+{"Time":"2026-11-25T23:15:19.4792657+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanStructure","Output":"=== RUN   TestV32UIAPlanStructure\n"}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanStructure","Output":"--- PASS: TestV32UIAPlanStructure (0.00s)\n"}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAPlanStructure","Elapsed":0}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIANoPlanOnSameView"}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIANoPlanOnSameView","Output":"=== RUN   TestV32UIANoPlanOnSameView\n"}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIANoPlanOnSameView","Output":"--- PASS: TestV32UIANoPlanOnSameView (0.00s)\n"}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIANoPlanOnSameView","Elapsed":0}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAFocusMatchesKeyboardFocus"}
+{"Time":"2026-11-25T23:15:19.4829391+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAFocusMatchesKeyboardFocus","Output":"=== RUN   TestV32UIAFocusMatchesKeyboardFocus\n"}
+{"Time":"2026-11-25T23:15:19.4845111+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAFocusMatchesKeyboardFocus","Output":"--- PASS: TestV32UIAFocusMatchesKeyboardFocus (0.00s)\n"}
+{"Time":"2026-11-25T23:15:19.4845111+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAFocusMatchesKeyboardFocus","Elapsed":0}
+{"Time":"2026-11-25T23:15:19.4921348+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:15:19.4961859+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.042s\n"}
+{"Time":"2026-11-25T23:15:19.4961859+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.042}
