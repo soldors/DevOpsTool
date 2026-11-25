@@ -14,3 +14,8 @@ D3612,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33Compact1000Reachabl
 D3613,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33DetailExpandedReachable,详情展开后主按钮仍可达且编辑区不与详情重叠
 D3614,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33LongLabelOverflow,超长会话名下tab/tab-close/tab-new仍在客户区内
 D3615,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33SplitterCaptureLossReachable,失去分栏捕获后splitter与主按钮可达且键盘可继续调整
+D3616,PASS,9b0dd857,INJECT,checks/D3616-3618-json.log,TestV33BrandHitCaption,品牌空白区命中hitCaption 模块页签中心解析为module
+D3617,PASS,9b0dd857,INJECT,checks/D3616-3618-json.log,TestV33SettingsExclusive,theme/settings/三窗控矩形互不覆盖且中心命中各自动作
+D3618,PASS,9b0dd857,INJECT,checks/D3616-3618-json.log,TestV33RestoreButtonWhenMaximized,最大化时中间窗控语义切为还原且角落属标题栏
+D3619,PARTIAL,9b0dd857,LOCAL,checks/D3619-doubleclick.md,,实体双击最大化/还原落点未取证 命中与还原语义已INJECT验证
+D3620,PARTIAL,9b0dd857,LOCAL,checks/D3620-drag.md,,实体拖动落点未取证 拖动区命中与控件互斥已INJECT验证
