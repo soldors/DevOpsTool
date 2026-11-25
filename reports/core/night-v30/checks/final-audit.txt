@@ -1,15 +1,18 @@
 branch=night-v30-core
-source_head=0ea850afb78503ce532617fd967a3dc6cd4cdf2e
-index_head=bfa51e9e65b1a58a95c6723152caeb5ea27686ab
+source_head=352badf27fd5287eb34affa2ded3905318b4f66c
+index_head=f6c2b80f4a8f0aaccf87d61fd6d7dd6e7276488a
 round2_head=c115675dee787eabd4287cb255edeff2672d25ca
+pre_final_head=f6c2b80f4a8f0aaccf87d61fd6d7dd6e7276488a
 dispatch_base=e6ab5bb84fe4cc1f509ec43ea0902fb4ef2e068b
 product_baseline=f210da4acbe800ac356a85655c1d5278d624f053
-status_counts=PASS:57 PARTIAL:3 BLOCKED:0 total:60
+status_counts=PASS:59 PARTIAL:1 BLOCKED:0 total:60
 unique_checkpoints=60
 machine_ready=60/60
 ownership_violations=0
-changed_internal_files=26
-production_files=internal/adapters/postgres/snapshot.go,internal/adapters/postgres/adapter.go
+changed_internal_files=29
+production_files=internal/adapters/postgres/snapshot.go,internal/adapters/postgres/adapter.go,internal/core/export/export.go,internal/core/export/replace_windows.go,internal/core/export/replace_other.go
+race_packages=internal/core/result,internal/core/export,internal/core/sqltext,internal/adapters/postgres
+race_result=0
 local_artifacts=.build-night30/opstool-amd64.exe,.build-night30/opstool-386.exe
 push=none
 deploy=none
@@ -57,9 +60,9 @@ deploy=none
 | C40 | PASS | `bf4f1a8dda2b680c7a602e6b28347b29bf1b4b37` | CSV 首行为空字段 |
 | C41 | PASS | `dce5eeee3ea0a7170d505518f3cdf08f4e6d914d` | CSV 高并发取消压力 |
 | C42 | PASS | `55838f5c05f3d6e2716096c89b9ac1db34ef0af0` | 宽表 CSV 界限 |
-| C43 | PARTIAL | `76b7086c2ddacfc2bb2ccc09873ddfe2f18fdd41` | 原子替换后的可读性 |
-| C44 | PARTIAL | `553784800eacc4ddf4b36f5156f4bfa9913ef3c7` | 结果类型跨版本 |
-| C45 | PARTIAL | `0e1c84e26c77d7e9bd2d571ac20a6dd04fc666c0` | 第一轮构建补验 |
+| C43 | PASS | `352badf27fd5287eb34affa2ded3905318b4f66c` | 原子替换后的可读性 |
+| C44 | PARTIAL | `f590c67de9228a8a7db2cf58897fadd25d1cb138` | 结果类型跨版本 |
+| C45 | PASS | `e29bb85b6bcdfc92b05a4f9db4247980a384e0f0` | 第一轮构建补验 |
 | C46 | PASS | `7135c019bf82ddb65f88cf9ac87fcd21de6bc09c` | 目录中列的排序 |
 | C47 | PASS | `afb3f3be7d630c8c655892efcdbcf63f677ee864` | 特殊名称和 CSV |
 | C48 | PASS | `d322f7ef63b59427da0a83d219b630f17f7aae72` | 时间偏移异常用例 |
