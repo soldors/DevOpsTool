@@ -44,3 +44,8 @@ C3142,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.
 C3143,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3143,两库目录取消后立即重试成功，前后额外活动会话均为 0。
 C3144,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3144,撤销 beta 的 USAGE/SELECT 后最小角色只见 alpha，beta 关系页为空。
 C3145,PASS,07d319c0e60f1f0d2ab528ab956de0d6cfa4b7e0,LOOPBACK,checks/C3141-C3145.jsonl,TestV31C31Final/C3145,11 个典型列类型在 PG15/PG16 一致，排序清单保存为 C3145-types.json。
+C3146,PASS,e38c465e5486b29c9c8532dba83e7ee95b5ffccd,LOOPBACK,checks/C3146-C3147.jsonl,TestV31C31Final/C3146,1005 对象目录页读 1000 项：PG15 34.3799ms、PG16 31.458ms，详见 C3146-timings.json。
+C3147,PASS,e38c465e5486b29c9c8532dba83e7ee95b5ffccd,LOOPBACK,checks/C3146-C3147.jsonl,TestV31C31Final/C3147,基线 5e55a30 重放返回 3 个数据库并失败；现行权限过滤后 PG15/PG16 均只返回 1 个授权库。
+C3148,PASS,e38c465e5486b29c9c8532dba83e7ee95b5ffccd,BUILD,checks/C3148-summary.md,,7 个 Core 包共 253 个命名测试/子测试通过，vet 无输出；原始 JSON 为 C3148-tests.jsonl。
+C3149,PASS,e38c465e5486b29c9c8532dba83e7ee95b5ffccd,BUILD,checks/C3149-summary.md,,Windows amd64/386 全程序编译成功，候选与 SHA256 留在工作树外本地目录。
+C3150,PASS,e38c465e5486b29c9c8532dba83e7ee95b5ffccd,SOURCE,checks/C3150-handoff.md,,已封存双版本夹具入口、二进制覆盖变量、临时目录清理规则、测试入口与候选 SHA256。
