@@ -4,3 +4,8 @@ G3502,PASS,33212102a2ab7e4dbc25d69b4f77d8494f1361a8,LOOPBACK,checks/G3501-3505-s
 G3503,PASS,33212102a2ab7e4dbc25d69b4f77d8494f1361a8,LOOPBACK,checks/G3501-3505-suite.json.log,TestNV32G59CloseAuditTempFiles,成功失败取消归属各一次非空集
 G3504,PASS,33212102a2ab7e4dbc25d69b4f77d8494f1361a8,INJECT,checks/G3501-3505-suite.json.log,TestNV32G7AuditCrashReopenConsistency,旧任务回投磁盘条目数与终态
 G3505,PASS,33212102a2ab7e4dbc25d69b4f77d8494f1361a8,INJECT,checks/G3501-3505-suite.json.log,TestNV32G5AuditCopySummaryMasked,独立读取器复核字段无合成敏感标记
+G3506,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV32G4AuditSubprocessHalfLine,半行未完成重开续写完整可读
+G3507,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV32G3OversizeLineRecovery,超限坏行夹合法记录不丢
+G3508,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV31G59CloseAuditTempFiles,坏行追加损坏计数去重(超限IO用例并入Oversize)
+G3509,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV31G4AuditSubprocessHalfLine,Windows占用触发失败释放后恢复
+G3510,PASS,12795a542f7b95979a1c14e6db361d8ef8b7a415,INJECT,checks/G3506-3510-suite.json.log,TestNV31G7AuditCrashReopenConsistency,空文件坏行尾行三类旧文件独立结果
