@@ -24,3 +24,8 @@ D3372,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32FontFallbackMatrix,
 D3373,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32TextMeasurement,内存GDI测拉丁/中文/补充平面/混排宽度 CJK宽于拉丁
 D3374,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32CompactBadgeEllipsis,紧凑徽标可用宽>0且长名超出触发省略边界
 D3375,PASS,802aa5da,INJECT,checks/D3371-3375-json.log,TestV32ScaledLayoutAndText,96/120/144/192 侧栏宽匹配当前档位且文字宽度单调
+D3376,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32IconPixelsInTargetRects,四图标绘制后缓存键edge=24且位图尺寸不小于edge 句柄非空
+D3377,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32IconCacheFilledBeforeSwitch,切主题前已填充6条真实缓存并记录键/句柄/颜色
+D3378,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32ThemeSwitchReleasesCache,修复后切主题释放旧缓存为0并按新主题色重建(修前基线不释放)
+D3379,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32DPIChangeRebuildsCache,rebuildFonts(144)释放旧缓存并按edge=36重建
+D3380,PASS,f6081de5,INJECT,checks/D3376-3380-json.log,TestV32ThemeLoopNoSustainedGrowth,六轮切主题峰值有界且同状态重绘不增长
