@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T03:01:47.7213807+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T03:01:47.7352999+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths"}
+{"Time":"2026-11-26T03:01:47.7352999+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths","Output":"=== RUN   TestV33C3516CommitPaths\n"}
+{"Time":"2026-11-26T03:01:47.7358345+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3516"}
+{"Time":"2026-11-26T03:01:47.7358345+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3516","Output":"=== RUN   TestV33C3516CommitPaths/C3516\n"}
+{"Time":"2026-11-26T03:01:47.740857+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3516","Output":"--- PASS: TestV33C3516CommitPaths/C3516 (0.01s)\n"}
+{"Time":"2026-11-26T03:01:47.740857+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3516","Elapsed":0.01}
+{"Time":"2026-11-26T03:01:47.740857+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3517"}
+{"Time":"2026-11-26T03:01:47.740857+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3517","Output":"=== RUN   TestV33C3516CommitPaths/C3517\n"}
+{"Time":"2026-11-26T03:01:47.7447729+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3517","Output":"--- PASS: TestV33C3516CommitPaths/C3517 (0.00s)\n"}
+{"Time":"2026-11-26T03:01:47.7447729+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3517","Elapsed":0}
+{"Time":"2026-11-26T03:01:47.7447729+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3518"}
+{"Time":"2026-11-26T03:01:47.7447729+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3518","Output":"=== RUN   TestV33C3516CommitPaths/C3518\n"}
+{"Time":"2026-11-26T03:01:47.7458202+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3518","Output":"--- PASS: TestV33C3516CommitPaths/C3518 (0.00s)\n"}
+{"Time":"2026-11-26T03:01:47.7458202+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3518","Elapsed":0}
+{"Time":"2026-11-26T03:01:47.7458202+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3519"}
+{"Time":"2026-11-26T03:01:47.7458202+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3519","Output":"=== RUN   TestV33C3516CommitPaths/C3519\n"}
+{"Time":"2026-11-26T03:01:47.74902+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3519","Output":"--- PASS: TestV33C3516CommitPaths/C3519 (0.00s)\n"}
+{"Time":"2026-11-26T03:01:47.74902+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3519","Elapsed":0}
+{"Time":"2026-11-26T03:01:47.74902+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3520"}
+{"Time":"2026-11-26T03:01:47.74902+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3520","Output":"=== RUN   TestV33C3516CommitPaths/C3520\n"}
+{"Time":"2026-11-26T03:01:47.754579+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3520","Output":"--- PASS: TestV33C3516CommitPaths/C3520 (0.01s)\n"}
+{"Time":"2026-11-26T03:01:47.754579+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths/C3520","Elapsed":0.01}
+{"Time":"2026-11-26T03:01:47.754579+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths","Output":"--- PASS: TestV33C3516CommitPaths (0.02s)\n"}
+{"Time":"2026-11-26T03:01:47.754579+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3516CommitPaths","Elapsed":0.02}
+{"Time":"2026-11-26T03:01:47.754579+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T03:01:47.756602+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.035s\n"}
+{"Time":"2026-11-26T03:01:47.756602+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.035}
