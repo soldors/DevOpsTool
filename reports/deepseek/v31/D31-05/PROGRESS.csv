@@ -14,3 +14,8 @@ D3312,PARTIAL,6e5e7d0f,TARGET,checks/D3312.md,,Win7x64首帧/字体手册已给 
 D3313,PARTIAL,6e5e7d0f,TARGET,checks/D3313.md,,Win10启动重开手册已给 需目标机
 D3314,PASS,6e5e7d0f,SOURCE,checks/D3314.md,,Win11对照记录(本机build26300 引用D31-01/03证据)
 D3315,PARTIAL,6e5e7d0f,TARGET,checks/D3315.md,,另存为四步手册已给 需独占前台;注入已验
+D3316,PARTIAL,6a7eca45,TARGET,checks/D3316.md,,中文IME手册已给 需专用前台;注入状态机已验
+D3317,PARTIAL,6a7eca45,TARGET,checks/D3317.md,,多屏DPI记录格式已给 需异DPI双屏
+D3318,PARTIAL,6a7eca45,TARGET,checks/D3318.md,,RDP重连记录项已给 无RDP环境
+D3319,PARTIAL,6a7eca45,TARGET,checks/D3319.md,,读屏转述项已给 需Narrator前台;程序注解已备
+D3320,PASS,6a7eca45,SOURCE,checks/D3320.md,,各手册仅用候选+隔离目录+本应用前台 已核对
