@@ -1,60 +1,60 @@
-{"Time":"2026-11-26T00:14:49.2666619+08:00","Action":"start","Package":"opstool/internal/core/audit"}
-{"Time":"2026-11-26T00:14:49.2836071+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters"}
-{"Time":"2026-11-26T00:14:49.2836071+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters","Output":"=== RUN   TestQueryFilters\n"}
-{"Time":"2026-11-26T00:14:49.2899667+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部"}
-{"Time":"2026-11-26T00:14:49.2899667+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部","Output":"=== RUN   TestQueryFilters/全部\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部","Output":"--- PASS: TestQueryFilters/全部 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL","Output":"=== RUN   TestQueryFilters/仅_SQL\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL","Output":"--- PASS: TestQueryFilters/仅_SQL (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功","Output":"=== RUN   TestQueryFilters/仅成功\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功","Output":"--- PASS: TestQueryFilters/仅成功 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误","Output":"=== RUN   TestQueryFilters/超时错误\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误","Output":"--- PASS: TestQueryFilters/超时错误 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产","Output":"=== RUN   TestQueryFilters/生产资产\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产","Output":"--- PASS: TestQueryFilters/生产资产 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境","Output":"=== RUN   TestQueryFilters/测试环境\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境","Output":"--- PASS: TestQueryFilters/测试环境 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗"}
-{"Time":"2026-11-26T00:14:49.2911447+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗","Output":"=== RUN   TestQueryFilters/时间窗\n"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗","Output":"--- PASS: TestQueryFilters/时间窗 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时","Output":"=== RUN   TestQueryFilters/最短耗时\n"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时","Output":"--- PASS: TestQueryFilters/最短耗时 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时","Output":"=== RUN   TestQueryFilters/最长耗时\n"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时","Output":"--- PASS: TestQueryFilters/最长耗时 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本"}
-{"Time":"2026-11-26T00:14:49.2918195+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本","Output":"=== RUN   TestQueryFilters/自由文本\n"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本","Output":"--- PASS: TestQueryFilters/自由文本 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源","Output":"=== RUN   TestQueryFilters/本地来源\n"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源","Output":"--- PASS: TestQueryFilters/本地来源 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合","Output":"=== RUN   TestQueryFilters/组合\n"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合","Output":"--- PASS: TestQueryFilters/组合 (0.00s)\n"}
-{"Time":"2026-11-26T00:14:49.2923523+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合","Elapsed":0}
-{"Time":"2026-11-26T00:14:49.2928741+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters","Output":"--- PASS: TestQueryFilters (0.01s)\n"}
-{"Time":"2026-11-26T00:14:49.2928741+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters","Elapsed":0.01}
-{"Time":"2026-11-26T00:14:49.2928741+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution"}
-{"Time":"2026-11-26T00:14:49.2928741+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution","Output":"=== RUN   TestAuditCountMatchesExecution\n"}
-{"Time":"2026-11-26T00:14:49.3759679+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution","Output":"--- PASS: TestAuditCountMatchesExecution (0.08s)\n"}
-{"Time":"2026-11-26T00:14:49.3759679+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution","Elapsed":0.08}
-{"Time":"2026-11-26T00:14:49.3759679+08:00","Action":"output","Package":"opstool/internal/core/audit","Output":"PASS\n"}
-{"Time":"2026-11-26T00:14:49.3798363+08:00","Action":"output","Package":"opstool/internal/core/audit","Output":"ok  \topstool/internal/core/audit\t0.112s\n"}
-{"Time":"2026-11-26T00:14:49.3798363+08:00","Action":"pass","Package":"opstool/internal/core/audit","Elapsed":0.113}
+{"Time":"2026-11-26T00:16:37.5045917+08:00","Action":"start","Package":"opstool/internal/core/audit"}
+{"Time":"2026-11-26T00:16:37.5192228+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters"}
+{"Time":"2026-11-26T00:16:37.5192228+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters","Output":"=== RUN   TestQueryFilters\n"}
+{"Time":"2026-11-26T00:16:37.5251655+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部"}
+{"Time":"2026-11-26T00:16:37.5251655+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部","Output":"=== RUN   TestQueryFilters/全部\n"}
+{"Time":"2026-11-26T00:16:37.5251655+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部","Output":"--- PASS: TestQueryFilters/全部 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5251655+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/全部","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL"}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL","Output":"=== RUN   TestQueryFilters/仅_SQL\n"}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL","Output":"--- PASS: TestQueryFilters/仅_SQL (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅_SQL","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功"}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功","Output":"=== RUN   TestQueryFilters/仅成功\n"}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功","Output":"--- PASS: TestQueryFilters/仅成功 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/仅成功","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误"}
+{"Time":"2026-11-26T00:16:37.5257088+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误","Output":"=== RUN   TestQueryFilters/超时错误\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误","Output":"--- PASS: TestQueryFilters/超时错误 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/超时错误","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产","Output":"=== RUN   TestQueryFilters/生产资产\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产","Output":"--- PASS: TestQueryFilters/生产资产 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/生产资产","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境","Output":"=== RUN   TestQueryFilters/测试环境\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境","Output":"--- PASS: TestQueryFilters/测试环境 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/测试环境","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗","Output":"=== RUN   TestQueryFilters/时间窗\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗","Output":"--- PASS: TestQueryFilters/时间窗 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/时间窗","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时"}
+{"Time":"2026-11-26T00:16:37.5262313+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时","Output":"=== RUN   TestQueryFilters/最短耗时\n"}
+{"Time":"2026-11-26T00:16:37.526817+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时","Output":"--- PASS: TestQueryFilters/最短耗时 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.526817+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最短耗时","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.526817+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时"}
+{"Time":"2026-11-26T00:16:37.526817+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时","Output":"=== RUN   TestQueryFilters/最长耗时\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时","Output":"--- PASS: TestQueryFilters/最长耗时 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/最长耗时","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本","Output":"=== RUN   TestQueryFilters/自由文本\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本","Output":"--- PASS: TestQueryFilters/自由文本 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/自由文本","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源","Output":"=== RUN   TestQueryFilters/本地来源\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源","Output":"--- PASS: TestQueryFilters/本地来源 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/本地来源","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合","Output":"=== RUN   TestQueryFilters/组合\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合","Output":"--- PASS: TestQueryFilters/组合 (0.00s)\n"}
+{"Time":"2026-11-26T00:16:37.5273365+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters/组合","Elapsed":0}
+{"Time":"2026-11-26T00:16:37.5280132+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestQueryFilters","Output":"--- PASS: TestQueryFilters (0.01s)\n"}
+{"Time":"2026-11-26T00:16:37.5280132+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestQueryFilters","Elapsed":0.01}
+{"Time":"2026-11-26T00:16:37.5285338+08:00","Action":"run","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution"}
+{"Time":"2026-11-26T00:16:37.5285338+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution","Output":"=== RUN   TestAuditCountMatchesExecution\n"}
+{"Time":"2026-11-26T00:16:37.6121604+08:00","Action":"output","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution","Output":"--- PASS: TestAuditCountMatchesExecution (0.08s)\n"}
+{"Time":"2026-11-26T00:16:37.6121604+08:00","Action":"pass","Package":"opstool/internal/core/audit","Test":"TestAuditCountMatchesExecution","Elapsed":0.08}
+{"Time":"2026-11-26T00:16:37.6121604+08:00","Action":"output","Package":"opstool/internal/core/audit","Output":"PASS\n"}
+{"Time":"2026-11-26T00:16:37.6150619+08:00","Action":"output","Package":"opstool/internal/core/audit","Output":"ok  \topstool/internal/core/audit\t0.110s\n"}
+{"Time":"2026-11-26T00:16:37.6159326+08:00","Action":"pass","Package":"opstool/internal/core/audit","Elapsed":0.111}
