@@ -1,10 +1,10 @@
 # DeepSeek v32 · 交付状态（整线完成）
 
 ## 结论
-- 分支 `v32-deepseek`，基线 `1ca823b1`，**250/250 轮完成**：
+- 分支 `v32-deepseek`，基线 `1ca823b1`，**250/250 轮完成**：PASS 207 / PARTIAL 43 / BLOCKED 0；五包均 `READY_WITH_GAPS`。
   PASS 205 / PARTIAL 45 / BLOCKED 0；五包均 `READY_WITH_GAPS`。
 - 整线 `-Agent DeepSeek -RequireComplete` **退出码 0**。
-- HEAD = `f1f4a580` = `v32-D32-05-end`；工作树干净。
+- HEAD = `2d2739e8` = `v32-D32-05-end`；工作树干净。
 
 ## 包与标签
 | 包 | 状态 | start | end |
@@ -12,8 +12,8 @@
 | D32-01 | 46 PASS / 4 PARTIAL | `1ca823b1` | `a587a79e` |
 | D32-02 | 42 PASS / 8 PARTIAL | `a587a79e` | `8fcf7bab` |
 | D32-03 | 42 PASS / 8 PARTIAL | `8fcf7bab` | `c2417c97` |
-| D32-04 | 42 PASS / 8 PARTIAL | `c2417c97` | `ba299bb3` |
-| D32-05 | 33 PASS / 17 PARTIAL | `ba299bb3` | `f1f4a580` |
+| D32-04 | 44 PASS / 6 PARTIAL | `c2417c97` | `c605ea0a` |
+| D32-05 | 33 PASS / 17 PARTIAL | `c605ea0a` | `2d2739e8` |
 
 ## 产品改动（所有权内，2 处 + 1 处修正）
 1. `topbar_menu_windows.go setNativeTheme` 释放图标位图缓存。
