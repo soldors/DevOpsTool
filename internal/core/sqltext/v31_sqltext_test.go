@@ -16,6 +16,15 @@ func TestV31C31SQL(t *testing.T) {
 	t.Run("C3158", func(t *testing.T) { testV31C3158(t) })
 	t.Run("C3159", func(t *testing.T) { testV31C3159(t) })
 	t.Run("C3160", func(t *testing.T) { testV31C3160(t) })
+	t.Run("C3161", func(t *testing.T) { testV31C3161(t) })
+	t.Run("C3162", func(t *testing.T) { testV31C3162(t) })
+	t.Run("C3163", func(t *testing.T) { testV31C3163(t) })
+	t.Run("C3164", func(t *testing.T) { testV31C3164(t) })
+	t.Run("C3165", func(t *testing.T) { testV31C3165(t) })
+	t.Run("C3167", func(t *testing.T) { testV31C3167(t) })
+	t.Run("C3168", func(t *testing.T) { testV31C3168(t) })
+	t.Run("C3169", func(t *testing.T) { testV31C3169(t) })
+	t.Run("C3170", func(t *testing.T) { testV31C3170(t) })
 }
 
 func v31Texts(stmts []Statement) []string {
@@ -146,4 +155,111 @@ func testV31C3160(t *testing.T) {
 		v31AssertRanges(t, script, stmts)
 	}
 	t.Logf("corpus positive=%d negative=%d expected_source=postgresql_lexical_rules", len(positive), len(negative))
+}
+
+func testV31C3161(t *testing.T) {
+	script := `SELECT 'a;b' AS value; SELECT 2;`
+	stmts := SplitAll(script)
+	want := []string{`SELECT 'a;b' AS value`, "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("ordinary string = %q, want %q", got, want)
+	}
+	v31AssertRanges(t, script, stmts)
+	t.Logf("ordinary_string_semicolon=protected")
+}
+
+func testV31C3162(t *testing.T) {
+	script := `SELECT E'a\'b;c' AS value; SELECT 2;`
+	stmts := SplitAll(script)
+	want := []string{`SELECT E'a\'b;c' AS value`, "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("escape string = %q, want %q", got, want)
+	}
+	if len(Diagnose(script)) != 0 {
+		t.Fatalf("closed escape string diagnosed: %+v", Diagnose(script))
+	}
+	t.Logf("escape_string_quote=protected")
+}
+
+func testV31C3163(t *testing.T) {
+	script := `SELECT 1 AS "a;""b"; SELECT 2;`
+	stmts := SplitAll(script)
+	want := []string{`SELECT 1 AS "a;""b"`, "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("quoted identifier = %q, want %q", got, want)
+	}
+	t.Logf("quoted_identifier_semicolon_and_doubled_quote=protected")
+}
+
+func testV31C3164(t *testing.T) {
+	script := `SELECT 1 AS 表😀名; SELECT 2;`
+	stmts := SplitAll(script)
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, []string{`SELECT 1 AS 表😀名`, "SELECT 2"}) {
+		t.Fatalf("unicode identifier = %q", got)
+	}
+	v31AssertRanges(t, script, stmts)
+	t.Logf("unicode_identifier=表😀名")
+}
+
+func testV31C3165(t *testing.T) {
+	script := "SELECT $$甲;\n乙$$ AS value; SELECT 2;"
+	stmts := SplitAll(script)
+	want := []string{"SELECT $$甲;\n乙$$ AS value", "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("empty dollar = %q, want %q", got, want)
+	}
+	t.Logf("empty_dollar_multiline=protected")
+}
+
+func testV31C3167(t *testing.T) {
+	script := `SELECT 1 AS foo$bar$, 2 AS foo$$bar$; SELECT 3;`
+	stmts := SplitAll(script)
+	want := []string{`SELECT 1 AS foo$bar$, 2 AS foo$$bar$`, "SELECT 3"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("identifier dollar = %q, want %q", got, want)
+	}
+	t.Logf("identifier_adjacent_dollars=preserved")
+}
+
+func testV31C3168(t *testing.T) {
+	script := `SELECT $tag$abc$tagX$def$tag$ AS value; SELECT 2;`
+	stmts := SplitAll(script)
+	want := []string{`SELECT $tag$abc$tagX$def$tag$ AS value`, "SELECT 2"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("similar dollar tag = %q, want %q", got, want)
+	}
+	t.Logf("similar_end_tag_does_not_close=true")
+}
+
+func testV31C3169(t *testing.T) {
+	script := `SELECT $1, 'x;$2;y', $2; SELECT 3;`
+	stmts := SplitAll(script)
+	want := []string{`SELECT $1, 'x;$2;y', $2`, "SELECT 3"}
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("parameters = %q, want %q", got, want)
+	}
+	t.Logf("position_parameters_and_quoted_text=preserved")
+}
+
+func testV31C3170(t *testing.T) {
+	cases := []struct {
+		script string
+		kind   DiagnosticKind
+		start  int
+	}{
+		{`SELECT '未闭合; SELECT 2;`, UnclosedString, len("SELECT ")},
+		{`SELECT $标签$未闭合; SELECT 2;`, UnclosedDollarQuote, len("SELECT ")},
+		{`SELECT "未闭合; SELECT 2;`, UnclosedIdentifier, len("SELECT ")},
+		{`SELECT 1 /* 未闭合; SELECT 2;`, UnclosedBlockComment, len("SELECT 1 ")},
+	}
+	for _, tc := range cases {
+		diags := Diagnose(tc.script)
+		if len(diags) != 1 || diags[0].Kind != tc.kind || diags[0].Start != tc.start || diags[0].End != len(tc.script) {
+			t.Fatalf("Diagnose(%q) = %+v", tc.script, diags)
+		}
+		if stmts := SplitAll(tc.script); len(stmts) != 1 {
+			t.Fatalf("SplitAll behavior changed for %q: %+v", tc.script, stmts)
+		}
+	}
+	t.Logf("unclosed_diagnostics=4 split_behavior=unchanged")
 }

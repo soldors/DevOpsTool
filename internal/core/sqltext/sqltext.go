@@ -22,6 +22,30 @@ type Statement struct {
 	Text  string // script[Start:End]
 }
 
+// DiagnosticKind 标识客户端可明确提示的词法问题。
+type DiagnosticKind string
+
+const (
+	UnclosedString       DiagnosticKind = "unclosed_string"
+	UnclosedIdentifier   DiagnosticKind = "unclosed_identifier"
+	UnclosedDollarQuote  DiagnosticKind = "unclosed_dollar_quote"
+	UnclosedBlockComment DiagnosticKind = "unclosed_block_comment"
+)
+
+// Diagnostic 使用与 Statement 相同的 UTF-8 字节偏移。
+type Diagnostic struct {
+	Kind    DiagnosticKind `json:"kind"`
+	Start   int            `json:"start"`
+	End     int            `json:"end"`
+	Message string         `json:"message"`
+}
+
+// Diagnose 返回未闭合词法构造；它不改变 SplitAll/Locate 的既有切片行为。
+func Diagnose(script string) []Diagnostic {
+	_, diagnostics := scanScript(script, true)
+	return diagnostics
+}
+
 // SplitAll 扫描全部语句。
 func SplitAll(script string) []Statement {
 	return scan(script)
@@ -114,7 +138,13 @@ func isTagContinue(c byte) bool {
 }
 
 func scan(script string) []Statement {
+	stmts, _ := scanScript(script, false)
+	return stmts
+}
+
+func scanScript(script string, collectDiagnostics bool) ([]Statement, []Diagnostic) {
 	var stmts []Statement
+	var diagnostics []Diagnostic
 	stmtStart := -1 // 当前语句起点；-1 表示尚未开始
 
 	flush := func(end int) {
@@ -124,6 +154,12 @@ func scan(script string) []Statement {
 				stmts = append(stmts, Statement{Start: start, End: stop, Text: script[start:stop]})
 			}
 			stmtStart = -1
+		}
+	}
+
+	report := func(kind DiagnosticKind, start int, message string) {
+		if collectDiagnostics {
+			diagnostics = append(diagnostics, Diagnostic{Kind: kind, Start: start, End: len(script), Message: message})
 		}
 	}
 
@@ -142,7 +178,12 @@ func scan(script string) []Statement {
 			i++
 		case '/':
 			if i+1 < len(script) && script[i+1] == '*' {
-				i = skipBlockComment(script, i)
+				start := i
+				var closed bool
+				i, closed = skipBlockComment(script, i)
+				if !closed {
+					report(UnclosedBlockComment, start, "块注释未闭合")
+				}
 				continue
 			}
 			if stmtStart < 0 {
@@ -153,18 +194,33 @@ func scan(script string) []Statement {
 			if stmtStart < 0 {
 				stmtStart = i
 			}
-			i = skipString(script, i, false)
+			start := i
+			var closed bool
+			i, closed = skipString(script, i, false)
+			if !closed {
+				report(UnclosedString, start, "字符串未闭合")
+			}
 		case '"':
 			if stmtStart < 0 {
 				stmtStart = i
 			}
-			i = skipQuotedIdent(script, i)
+			start := i
+			var closed bool
+			i, closed = skipQuotedIdent(script, i)
+			if !closed {
+				report(UnclosedIdentifier, start, "引号标识符未闭合")
+			}
 		case '$':
 			if tagLen := dollarTagLen(script, i); tagLen >= 0 {
 				if stmtStart < 0 {
 					stmtStart = i
 				}
-				i = skipDollar(script, i, tagLen)
+				start := i
+				var closed bool
+				i, closed = skipDollar(script, i, tagLen)
+				if !closed {
+					report(UnclosedDollarQuote, start, "dollar 引用未闭合")
+				}
 				continue
 			}
 			if stmtStart < 0 {
@@ -183,7 +239,12 @@ func scan(script string) []Statement {
 				continue
 			}
 			if (c == 'e' || c == 'E') && i+1 < len(script) && script[i+1] == '\'' {
-				i = skipString(script, i+1, true)
+				start := i
+				var closed bool
+				i, closed = skipString(script, i+1, true)
+				if !closed {
+					report(UnclosedString, start, "转义字符串未闭合")
+				}
 				continue
 			}
 			// PostgreSQL consumes the whole identifier, including embedded dollar signs.
@@ -194,7 +255,7 @@ func scan(script string) []Statement {
 		}
 	}
 	flush(len(script))
-	return stmts
+	return stmts, diagnostics
 }
 
 func isSpace(c byte) bool {
@@ -227,7 +288,7 @@ func skipLineComment(script string, i int) int {
 }
 
 // skipBlockComment 处理可嵌套块注释，返回结束位置之后。
-func skipBlockComment(script string, i int) int {
+func skipBlockComment(script string, i int) (int, bool) {
 	depth := 0
 	for i < len(script) {
 		if i+1 < len(script) && script[i] == '/' && script[i+1] == '*' {
@@ -239,17 +300,17 @@ func skipBlockComment(script string, i int) int {
 			depth--
 			i += 2
 			if depth == 0 {
-				return i
+				return i, true
 			}
 			continue
 		}
 		i++
 	}
-	return i
+	return i, false
 }
 
 // skipString 扫描单引号字符串；escape 为 true 时处理反斜杠转义（E”）。
-func skipString(script string, i int, escape bool) int {
+func skipString(script string, i int, escape bool) (int, bool) {
 	i++ // 跳过开头引号
 	for i < len(script) {
 		c := script[i]
@@ -262,15 +323,15 @@ func skipString(script string, i int, escape bool) int {
 				i += 2 // '' 转义
 				continue
 			}
-			return i + 1
+			return i + 1, true
 		}
 		i++
 	}
-	return i
+	return i, false
 }
 
 // skipQuotedIdent 扫描双引号标识符（"" 转义）。
-func skipQuotedIdent(script string, i int) int {
+func skipQuotedIdent(script string, i int) (int, bool) {
 	i++
 	for i < len(script) {
 		if script[i] == '"' {
@@ -278,11 +339,11 @@ func skipQuotedIdent(script string, i int) int {
 				i += 2
 				continue
 			}
-			return i + 1
+			return i + 1, true
 		}
 		i++
 	}
-	return i
+	return i, false
 }
 
 // dollarTagLen 检查位置 i 是否为 dollar quote 开始。
@@ -311,11 +372,11 @@ func dollarTagLen(script string, i int) int {
 }
 
 // skipDollar 跳过 "$tag$ ... $tag$"，返回结束位置之后。
-func skipDollar(script string, i int, tagLen int) int {
+func skipDollar(script string, i int, tagLen int) (int, bool) {
 	opening := script[i : i+tagLen]
 	next := strings.Index(script[i+tagLen:], opening)
 	if next < 0 {
-		return len(script) // 未闭合：消费到结尾
+		return len(script), false // 未闭合：消费到结尾
 	}
-	return i + tagLen + next + tagLen
+	return i + tagLen + next + tagLen, true
 }
