@@ -1,0 +1,53 @@
+{"Time":"2026-11-25T23:26:22.6734035+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:26:22.7185539+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation"}
+{"Time":"2026-11-25T23:26:22.7185539+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"=== RUN   TestNV32G10BrokenSSHConfigIsolation\n"}
+{"Time":"2026-11-25T23:26:22.7381623+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1497: G10 资产为空（种子口径）——可用性以命中区判定\n"}
+{"Time":"2026-11-25T23:26:42.7588553+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1538: 恢复后连接窗口口径缺口 status=1 同步探针 info={ssh-ed25519 SHA256:MSmqWqL/RSjYs9WeM/VVlA0b2wwWPe+9bmhXoTRab5M} state=confirmed err=\u003cnil\u003e（底层就绪）\n"}
+{"Time":"2026-11-25T23:26:42.7607737+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"--- SKIP: TestNV32G10BrokenSSHConfigIsolation (20.04s)\n"}
+{"Time":"2026-11-25T23:26:42.7607737+08:00","Action":"skip","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Elapsed":20.04}
+{"Time":"2026-11-25T23:26:42.7607737+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen"}
+{"Time":"2026-11-25T23:26:42.7607737+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"=== RUN   TestNV31G9AssetCredentialReopen\n"}
+{"Time":"2026-11-25T23:26:42.7670091+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"    ui_v32_modules_v31audit_windows_test.go:625: G9 assets.json sha256=4f3611c3189fbcfe77783b5dd6d0e7cd2be00fee39d87c71f0b7f274767f9efe 引用/目标重开一致\n"}
+{"Time":"2026-11-25T23:26:42.7681463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"--- PASS: TestNV31G9AssetCredentialReopen (0.01s)\n"}
+{"Time":"2026-11-25T23:26:42.7681463+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Elapsed":0.01}
+{"Time":"2026-11-25T23:26:42.7681463+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs"}
+{"Time":"2026-11-25T23:26:42.7681463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"=== RUN   TestNV31G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-25T23:26:42.8753691+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"    ui_v32_modules_v31audit_windows_test.go:905: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-25T23:26:42.8856581+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"--- PASS: TestNV31G10SameNameAcrossDirs (0.12s)\n"}
+{"Time":"2026-11-25T23:26:42.8856581+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Elapsed":0.12}
+{"Time":"2026-11-25T23:26:42.8856581+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery"}
+{"Time":"2026-11-25T23:26:42.8856581+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"=== RUN   TestNV31G8CredentialBindFailureRecovery\n"}
+{"Time":"2026-11-25T23:26:42.8903185+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:1013: G8 缺失引用 kind=\"invalid\" msg=\"凭据引用不存在\"\n"}
+{"Time":"2026-11-25T23:26:42.8903185+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:1020: G8 字段不符 kind=\"invalid\" msg=\"凭据缺少字段: password\"\n"}
+{"Time":"2026-11-25T23:26:42.8922433+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:1032: G8 三类回环计数与恢复发送全部通过\n"}
+{"Time":"2026-11-25T23:26:42.8933021+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"--- PASS: TestNV31G8CredentialBindFailureRecovery (0.01s)\n"}
+{"Time":"2026-11-25T23:26:42.8938813+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Elapsed":0.01}
+{"Time":"2026-11-25T23:26:42.8938813+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover"}
+{"Time":"2026-11-25T23:26:42.8938813+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"=== RUN   TestNV31G9EnvAssetSaveRecover\n"}
+{"Time":"2026-11-25T23:26:42.8983529+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2704: G9-a 失效引用 kind=\"invalid\" msg=\"凭据引用不存在\"\n"}
+{"Time":"2026-11-25T23:26:42.9000119+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2716: G9-b 修正后回环送达 200\n"}
+{"Time":"2026-11-25T23:26:42.9013309+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2736: G9-c 冷重开资产读回一致\n"}
+{"Time":"2026-11-25T23:26:42.9042718+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"--- PASS: TestNV31G9EnvAssetSaveRecover (0.01s)\n"}
+{"Time":"2026-11-25T23:26:42.9042718+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Elapsed":0.01}
+{"Time":"2026-11-25T23:26:42.9042718+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:26:42.9116314+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t20.237s\n"}
+{"Time":"2026-11-25T23:26:42.9116314+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":20.238}
+{"Time":"2026-11-25T23:26:56.3289388+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:26:56.3594264+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10BrokenSSHConfigIsolation"}
+{"Time":"2026-11-25T23:26:56.3600282+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10BrokenSSHConfigIsolation","Output":"=== RUN   TestNV31G10BrokenSSHConfigIsolation\n"}
+{"Time":"2026-11-25T23:26:56.3762429+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_v31audit_windows_test.go:1125: G10 资产为空（种子口径）——可用性以命中区判定\n"}
+{"Time":"2026-11-25T23:27:16.3944361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_v31audit_windows_test.go:1166: 恢复后连接窗口口径缺口 status=1 同步探针 info={ssh-ed25519 SHA256:3CtsOZqVJIWm9mzLVAqKGQ5CDtJc8jddOvhH2F/aVlw} state=confirmed err=\u003cnil\u003e（底层就绪）\n"}
+{"Time":"2026-11-25T23:27:16.3977939+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10BrokenSSHConfigIsolation","Output":"--- SKIP: TestNV31G10BrokenSSHConfigIsolation (20.04s)\n"}
+{"Time":"2026-11-25T23:27:16.3977939+08:00","Action":"skip","Package":"opstool/cmd/opstool","Test":"TestNV31G10BrokenSSHConfigIsolation","Elapsed":20.04}
+{"Time":"2026-11-25T23:27:16.3977939+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:27:16.4042861+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t20.075s\n"}
+{"Time":"2026-11-25T23:27:16.4042861+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":20.075}
+{"Time":"2026-11-25T23:27:41.9865478+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:27:42.0146312+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9AssetCredentialReopen"}
+{"Time":"2026-11-25T23:27:42.0146312+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9AssetCredentialReopen","Output":"=== RUN   TestNV32G9AssetCredentialReopen\n"}
+{"Time":"2026-11-25T23:27:42.0211992+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9AssetCredentialReopen","Output":"    ui_v32_modules_followup_windows_test.go:997: G9 assets.json sha256=d86d4b9ba4469c806e85d562acd56c161119e4b86782d13c92e39937bf935c8b 引用/目标重开一致\n"}
+{"Time":"2026-11-25T23:27:42.0222962+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9AssetCredentialReopen","Output":"--- PASS: TestNV32G9AssetCredentialReopen (0.01s)\n"}
+{"Time":"2026-11-25T23:27:42.0222962+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9AssetCredentialReopen","Elapsed":0.01}
+{"Time":"2026-11-25T23:27:42.0222962+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:27:42.0266505+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.040s\n"}
+{"Time":"2026-11-25T23:27:42.0266505+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.04}
