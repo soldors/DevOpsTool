@@ -3,8 +3,8 @@
 ## 已交付
 - 分支 `v33-deepseek` · 基线 `v33-deepseek-baseline` = `41bbc911`（= `v33-D33-01-start`）。
 - **D33-01 完成**：`-Package D33-01 -RequireComplete` = `READY_WITH_GAPS 50/50 PASS=42 PARTIAL=8`，end `7eab9dee`（= `v33-D33-02-start`）。
-- **D33-02 进行中 20/50**（PASS 19 / PARTIAL 1）：`-Package D33-02 -RequireCheckpoint` 通过。
-- 当前 HEAD `d853559b`；工作树干净。
+- **D33-02 进行中 30/50**（PASS 27 / PARTIAL 3）：`-Package D33-02 -RequireCheckpoint` 通过。
+- 当前 HEAD `b1193713`；工作树干净。
 
 ## D33-01 产品改动（所有权内）
 1. 新增 `cmd/opstool/ui_v33_shell_focus_windows.go`：按 (hwnd, module, session) 记忆并回访键盘焦点，
@@ -17,10 +17,10 @@
   修前读取中按“上一层”会把父层出栈导致在途响应落错层（D3654 修前/修后对照）。
 
 ## 下一轮
-- **D3671**（D33-02 第五组：编辑器生命周期）从 `d853559b` 继续；其后 D3676–D3700，再 D33-03/D33-04/D33-05。
+- **D3681**（D33-02 第七组：执行回投）从 `b1193713` 继续。
 
 ## 环境缺项（当前累计 9 项 PARTIAL）
-D3619/D3620（实体双击/拖动）、D3632（原生另存为归属）、D3641–D3645（Win7 x86/x64、Win10、异 DPI、RDP）、D3662（Enter 打开目录项需 live 回环）。
+D3619/D3620（实体双击/拖动）、D3632（原生另存为归属）、D3641–D3645（Win7 x86/x64、Win10、异 DPI、RDP）、D3662（Enter 打开目录项需 live 回环）、D3679/D3680（真实微软拼音）。
 
 ## 复跑命令
 ```powershell
