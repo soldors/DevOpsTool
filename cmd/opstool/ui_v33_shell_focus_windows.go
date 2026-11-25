@@ -15,14 +15,23 @@ package main
 // v33FocusKey 以窗口 + 会话身份定位，避免多窗口/多会话互相串用记忆。
 type v33FocusKey struct {
 	hwnd    uintptr
+	module  module
 	session int
 }
 
 var (
 	v33FocusMemo    = map[v33FocusKey]action{}
 	v33LastSession  = map[uintptr]int{}
+	v33LastModule   = map[uintptr]module{}
 	v33FocusMemoMax = 64
 )
+
+// v33ModuleSwitched 报告自上次绘制后活动模块是否变化，并记录当前模块。
+func v33ModuleSwitched(d *nativeWindow) bool {
+	prev, seen := v33LastModule[d.hwnd]
+	v33LastModule[d.hwnd] = d.app.module
+	return seen && prev != d.app.module
+}
 
 // v33SessionSwitched 报告自上次绘制后活动会话是否变化，并记录当前会话。
 func v33SessionSwitched(d *nativeWindow) bool {
@@ -43,12 +52,12 @@ func v33RememberFocus(d *nativeWindow, a action) {
 	if len(v33FocusMemo) > v33FocusMemoMax {
 		clear(v33FocusMemo)
 	}
-	v33FocusMemo[v33FocusKey{d.hwnd, d.sessionID()}] = a
+	v33FocusMemo[v33FocusKey{d.hwnd, d.app.module, d.sessionID()}] = a
 }
 
 // v33RecalledFocus 返回该会话记忆的焦点动作（无记忆或会话不一致时为空）。
 func v33RecalledFocus(d *nativeWindow) action {
-	return v33FocusMemo[v33FocusKey{d.hwnd, d.sessionID()}]
+	return v33FocusMemo[v33FocusKey{d.hwnd, d.app.module, d.sessionID()}]
 }
 
 // v33ResolveFocus 在绘制完成后按优先级解析焦点索引：
@@ -101,4 +110,6 @@ func (d *nativeWindow) v33ResolveFocus(target action) action {
 	}
 	return action{}
 }
+
+
 

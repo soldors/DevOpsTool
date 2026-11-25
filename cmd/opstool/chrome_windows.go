@@ -226,13 +226,14 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 	// D33-01：记录上一帧焦点项，并检测活动会话切换（按稳定会话身份）。
 	prevFocus, hadPrev := d.hits.focusRect(d.focusIndex)
 	switched := v33SessionSwitched(d)
+	moduleSwitched := v33ModuleSwitched(d)
 	if target.kind == "" {
 		switch {
 		case d.app.module == moduleSQL && d.find.open && d.keyboardFocus && hadPrev &&
 			prevFocus.action.kind == "sql-find-input":
 			// Resizing can reorder focus regions ahead of the open find bar.
 			target = prevFocus.action
-		case switched && d.keyboardFocus:
+		case (switched || moduleSwitched) && d.keyboardFocus:
 			// 切标签后回访该会话上次的焦点位置。
 			target = v33RecalledFocus(d)
 		case hadPrev && d.keyboardFocus:
@@ -662,3 +663,4 @@ var _ = runtime.KeepAlive
 func (d *nativeWindow) clampFocusIndex() {
 	d.focusIndex = max(-1, min(d.focusIndex, d.hits.focusCount()-1))
 }
+

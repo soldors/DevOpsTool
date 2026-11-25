@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T01:10:52.1658945+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:10:52.1964456+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus"}
+{"Time":"2026-11-26T01:10:52.1964456+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus","Output":"=== RUN   TestV33ModuleSwitchRestoresFocus\n"}
+{"Time":"2026-11-26T01:10:54.1931943+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus","Output":"--- PASS: TestV33ModuleSwitchRestoresFocus (2.00s)\n"}
+{"Time":"2026-11-26T01:10:54.1931943+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus","Elapsed":2}
+{"Time":"2026-11-26T01:10:54.1931943+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33TargetInfoKeepsFocus"}
+{"Time":"2026-11-26T01:10:54.1931943+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33TargetInfoKeepsFocus","Output":"=== RUN   TestV33TargetInfoKeepsFocus\n"}
+{"Time":"2026-11-26T01:10:55.843531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33TargetInfoKeepsFocus","Output":"--- PASS: TestV33TargetInfoKeepsFocus (1.65s)\n"}
+{"Time":"2026-11-26T01:10:55.843531+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33TargetInfoKeepsFocus","Elapsed":1.65}
+{"Time":"2026-11-26T01:10:55.843531+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33DetailCloseRefocusSessionSafe"}
+{"Time":"2026-11-26T01:10:55.843531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33DetailCloseRefocusSessionSafe","Output":"=== RUN   TestV33DetailCloseRefocusSessionSafe\n"}
+{"Time":"2026-11-26T01:10:58.4089169+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33DetailCloseRefocusSessionSafe","Output":"--- PASS: TestV33DetailCloseRefocusSessionSafe (2.57s)\n"}
+{"Time":"2026-11-26T01:10:58.4089169+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33DetailCloseRefocusSessionSafe","Elapsed":2.57}
+{"Time":"2026-11-26T01:10:58.4089169+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33FindCloseRefocus"}
+{"Time":"2026-11-26T01:10:58.4089169+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33FindCloseRefocus","Output":"=== RUN   TestV33FindCloseRefocus\n"}
+{"Time":"2026-11-26T01:11:00.1445254+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33FindCloseRefocus","Output":"--- PASS: TestV33FindCloseRefocus (1.74s)\n"}
+{"Time":"2026-11-26T01:11:00.1445254+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33FindCloseRefocus","Elapsed":1.74}
+{"Time":"2026-11-26T01:11:00.1445254+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ModalExitRefocus"}
+{"Time":"2026-11-26T01:11:00.1445254+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ModalExitRefocus","Output":"=== RUN   TestV33ModalExitRefocus\n"}
+{"Time":"2026-11-26T01:11:02.5837942+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ModalExitRefocus","Output":"--- PASS: TestV33ModalExitRefocus (2.44s)\n"}
+{"Time":"2026-11-26T01:11:02.5837942+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ModalExitRefocus","Elapsed":2.44}
+{"Time":"2026-11-26T01:11:02.5940644+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:11:02.6043121+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t10.438s\n"}
+{"Time":"2026-11-26T01:11:02.6043121+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":10.438}
