@@ -44,8 +44,8 @@ D3442,PASS,fc663dc3,INJECT,checks/D3441-3443-json.log,TestV32OwnWindowDraftLifec
 D3443,PASS,fc663dc3,SIM_DPI,checks/D3441-3443-json.log,TestV32DPIReflowFocusSelectionMirror,模拟96/120/144重排后选区与焦点独立镜像一致
 D3444,PASS,fc663dc3,SOURCE,checks/D3444-local-fixes.md,,记录本包无产品改动并复跑沿用修复与正确路径
 D3445,PASS,fc663dc3,SOURCE,checks/D3445-devtools-r05.md,,DevTools R05 选区/视口/焦点采用范围与未采用项
-D3446,PASS,e9600ff4,INJECT,checks/D3446-suite-json.log,TestV32FindOpenFromEditorAndResults,同一工作流快捷键/IME/会话归属合并 全套68用例复跑pass
-D3447,PASS,e9600ff4,SOURCE,checks/D3447-phases.md,,查询绑定/回环/失败恢复三阶段用例汇总
-D3448,PASS,e9600ff4,SOURCE,checks/D3448-env-gaps.md,,前台不足记录系统/已验层级/逐项复跑命令
-D3449,PASS,e9600ff4,SOURCE,checks/D3449-audit.md,,50条证据层级分布与可复验性审计
-D3450,PASS,e9600ff4,SOURCE,checks/D3449-audit.md,,包报告FINAL/INTEGRATION已提交 交接D32-03
+D3446,PASS,3617e30c,INJECT,checks/D3446-suite-json.log,TestV32FindOpenFromEditorAndResults,同一工作流快捷键/IME/会话归属合并 全套68用例复跑pass
+D3447,PASS,3617e30c,SOURCE,checks/D3447-phases.md,,查询绑定/回环/失败恢复三阶段用例汇总
+D3448,PASS,3617e30c,SOURCE,checks/D3448-env-gaps.md,,前台不足记录系统/已验层级/逐项复跑命令
+D3449,PASS,3617e30c,SOURCE,checks/D3449-audit.md,,50条证据层级分布与可复验性审计
+D3450,PASS,3617e30c,SOURCE,checks/D3450-package-delivery.md,,包报告FINAL/INTEGRATION已提交 交接D32-03
