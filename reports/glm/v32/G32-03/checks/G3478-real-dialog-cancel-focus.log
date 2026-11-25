@@ -1,0 +1,32 @@
+[17:53:36.726] hwnd=2626178 pid=183820
+[17:53:49.611] ssh connected + drawer listed
+[17:53:49.841] shot shots/g3478-01-before.png 1280x800
+[17:53:50.501] dialog open title=下载文件 day18-g1.log
+[17:53:50.711] shot shots/g3478-02-dialog.png 1278x798
+[17:53:50.734] BM_CLICK 取消
+[17:53:51.562] files after cancel: 0
+[17:54:00.943] G3478-app: exited=True exitcode=0
+[17:54:01.262] fixture exited=True code=0
+[17:54:01.264] PHASE COMPLETE
+[17:54:22.384] hwnd=6229426 pid=184568
+[17:54:35.253] ssh connected + drawer listed
+[17:54:35.502] shot shots/g3478-01-before.png 1280x800
+[17:54:43.937] FAIL dialog absent
+[17:54:43.951] files after cancel: 1
+[22:09:18.026] hwnd=133446 pid=21620
+[22:09:30.923] ssh connected + drawer listed
+[22:09:31.236] shot shots/g3478-01-before.png 1280x800
+[22:09:31.899] dialog open title=下载文件 day18-g1.log
+[22:09:32.110] shot shots/g3478-02-dialog.png 1278x798
+[22:09:32.141] BM_CLICK 取消
+[22:09:32.978] files after cancel: 0
+[22:09:42.226] G3478-app: exited=True exitcode=0
+[22:09:42.550] fixture exited=True code=0
+[22:09:42.551] PHASE COMPLETE
+[22:10:01.322] hwnd=264402 pid=28312
+[22:10:14.227] ssh connected + drawer listed
+[22:10:14.451] shot shots/g3478-01-before.png 1280x800
+[22:10:14.889] dialog open title=下载文件 day18-g1.log
+[22:10:15.083] shot shots/g3478-02-dialog.png 1278x798
+[22:10:15.105] BM_CLICK 取消
+[22:10:15.928] files after cancel: 0

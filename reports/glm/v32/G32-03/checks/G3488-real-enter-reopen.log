@@ -1,0 +1,6 @@
+[22:10:14.231] phase begin
+[结论] Enter 重开另存为对话框：WM_CHAR 与 WM_KEYDOWN 双通道均未复现 day-v20 行为。
+已验动作：取消后焦点归位口径（点击 sftp-download 立即重开对话框，截图 g3478-02/g3479 系列）；
+G3479 接受保存后 SHA 一致、零临时。未验：纯键盘 Enter 重开（当前树不复现）。
+复跑条件：上游（输入分发，Codex 范围）确认 sftp-download 焦点命中时 WM_KEYDOWN Enter
+是否应派发另存为；确认后按本驱动 G3488 段复跑。

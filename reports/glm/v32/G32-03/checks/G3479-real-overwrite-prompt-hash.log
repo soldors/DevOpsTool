@@ -1,0 +1,15 @@
+[22:10:14.229] phase begin
+[22:10:15.936] preset target sha=f44e25c63547522a113d0c078739dc47778a1184edd1012a9d4933442237e7a7 (local-v1); remote set to v1
+[22:10:16.355] WM_SETTEXT filename: D:\Codes\DevOpsTool\.cache\v32-glm-repair\glm-modules\reports\glm\v32\G32-03\checks\_dlgwork\downloads\g3479-target.log
+[22:10:16.360] BM_CLICK 保存(&S)
+[22:10:16.701] shot shots/g3479-01-prompt.png 392x260
+[22:10:16.706] BM_CLICK 否(&N)
+[22:10:16.707] declined overwrite
+[22:10:17.530] after decline sha unchanged=True
+[22:10:17.532] remote set to v2 sha=38f12b2814f1da77b104e062a15409940d4574a4c0d8ea58532adc8378ef1e60
+[22:10:17.957] WM_SETTEXT filename: D:\Codes\DevOpsTool\.cache\v32-glm-repair\glm-modules\reports\glm\v32\G32-03\checks\_dlgwork\downloads\g3479-target.log
+[22:10:17.962] BM_CLICK 保存(&S)
+[22:10:18.292] shot shots/g3479-02-prompt-accept.png 392x260
+[22:10:18.296] BM_CLICK 是(&Y)
+[22:10:18.298] accepted overwrite
+[22:10:18.559] final sha=38f12b2814f1da77b104e062a15409940d4574a4c0d8ea58532adc8378ef1e60 match-remote-v2=True tempfiles=0

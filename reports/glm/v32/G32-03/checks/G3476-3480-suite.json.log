@@ -1,0 +1,20 @@
+{"Time":"2026-11-25T22:29:13.220656+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:29:13.2374861+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition"}
+{"Time":"2026-11-25T22:29:13.2374861+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Output":"=== RUN   TestNV32G7OverwritePathCompetition\n"}
+{"Time":"2026-11-25T22:29:13.2898378+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Output":"    ui_v32_modules_followup_windows_test.go:1346: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过\n"}
+{"Time":"2026-11-25T22:29:13.2971307+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Output":"--- PASS: TestNV32G7OverwritePathCompetition (0.06s)\n"}
+{"Time":"2026-11-25T22:29:13.2971307+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Elapsed":0.06}
+{"Time":"2026-11-25T22:29:13.2971307+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged"}
+{"Time":"2026-11-25T22:29:13.2971307+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"=== RUN   TestNV32G9SelectorSessionChanged\n"}
+{"Time":"2026-11-25T22:29:13.3082143+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"    ui_v32_modules_followup_windows_test.go:1445: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留\n"}
+{"Time":"2026-11-25T22:29:13.3293569+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"    ui_v32_modules_followup_windows_test.go:1461: G9 恢复后独立目录下载成功\n"}
+{"Time":"2026-11-25T22:29:13.3330664+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"--- PASS: TestNV32G9SelectorSessionChanged (0.04s)\n"}
+{"Time":"2026-11-25T22:29:13.3330664+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Elapsed":0.04}
+{"Time":"2026-11-25T22:29:13.3330664+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate"}
+{"Time":"2026-11-25T22:29:13.3330664+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"=== RUN   TestNV31G1UnifiedActionGate\n"}
+{"Time":"2026-11-25T22:29:13.5772436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"    ui_v32_modules_v31audit_windows_test.go:1782: G1 门禁 accepted=1 denied=5 reasons=[permission-missing permission-missing title-not-target invisible-lock-or-hidden title-not-target]（跨 PID 场景引用 v21 双进程驱动证据）\n"}
+{"Time":"2026-11-25T22:29:13.5772436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"--- PASS: TestNV31G1UnifiedActionGate (0.24s)\n"}
+{"Time":"2026-11-25T22:29:13.5772436+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Elapsed":0.24}
+{"Time":"2026-11-25T22:29:13.5772436+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:29:13.5877111+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.367s\n"}
+{"Time":"2026-11-25T22:29:13.5877111+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.367}
