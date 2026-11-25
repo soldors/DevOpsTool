@@ -1,0 +1,25 @@
+{"Time":"2026-11-25T22:20:39.0597346+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:20:39.086776+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32IMECompositionAnchorBelongsToField"}
+{"Time":"2026-11-25T22:20:39.0873102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMECompositionAnchorBelongsToField","Output":"=== RUN   TestV32IMECompositionAnchorBelongsToField\n"}
+{"Time":"2026-11-25T22:20:39.0904275+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMECompositionAnchorBelongsToField","Output":"--- PASS: TestV32IMECompositionAnchorBelongsToField (0.00s)\n"}
+{"Time":"2026-11-25T22:20:39.0909471+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32IMECompositionAnchorBelongsToField","Elapsed":0}
+{"Time":"2026-11-25T22:20:39.0909471+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeTargetSwitch"}
+{"Time":"2026-11-25T22:20:39.0909471+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeTargetSwitch","Output":"=== RUN   TestV32IMEComposeTargetSwitch\n"}
+{"Time":"2026-11-25T22:20:39.0909471+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeTargetSwitch","Output":"--- PASS: TestV32IMEComposeTargetSwitch (0.00s)\n"}
+{"Time":"2026-11-25T22:20:39.0909471+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeTargetSwitch","Elapsed":0}
+{"Time":"2026-11-25T22:20:39.0909471+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32IMECommitDedupeVsRepeat"}
+{"Time":"2026-11-25T22:20:39.0909471+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMECommitDedupeVsRepeat","Output":"=== RUN   TestV32IMECommitDedupeVsRepeat\n"}
+{"Time":"2026-11-25T22:20:39.0914685+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMECommitDedupeVsRepeat","Output":"--- PASS: TestV32IMECommitDedupeVsRepeat (0.00s)\n"}
+{"Time":"2026-11-25T22:20:39.0914685+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32IMECommitDedupeVsRepeat","Elapsed":0}
+{"Time":"2026-11-25T22:20:39.0914685+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32IMECancelKeepsDraftThenTypes"}
+{"Time":"2026-11-25T22:20:39.0914685+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMECancelKeepsDraftThenTypes","Output":"=== RUN   TestV32IMECancelKeepsDraftThenTypes\n"}
+{"Time":"2026-11-25T22:20:39.0919836+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMECancelKeepsDraftThenTypes","Output":"    ui_v32_sql_ime_windows_test.go:126: empty commit consumed without write\n"}
+{"Time":"2026-11-25T22:20:39.0919836+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMECancelKeepsDraftThenTypes","Output":"--- PASS: TestV32IMECancelKeepsDraftThenTypes (0.00s)\n"}
+{"Time":"2026-11-25T22:20:39.0919836+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32IMECancelKeepsDraftThenTypes","Elapsed":0}
+{"Time":"2026-11-25T22:20:39.0919836+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeCleanupOnSwitch"}
+{"Time":"2026-11-25T22:20:39.0919836+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeCleanupOnSwitch","Output":"=== RUN   TestV32IMEComposeCleanupOnSwitch\n"}
+{"Time":"2026-11-25T22:20:39.0924971+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeCleanupOnSwitch","Output":"--- PASS: TestV32IMEComposeCleanupOnSwitch (0.00s)\n"}
+{"Time":"2026-11-25T22:20:39.0924971+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32IMEComposeCleanupOnSwitch","Elapsed":0}
+{"Time":"2026-11-25T22:20:39.0967197+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:20:39.1005527+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.041s\n"}
+{"Time":"2026-11-25T22:20:39.1005527+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.041}
