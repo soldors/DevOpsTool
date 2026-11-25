@@ -1,0 +1,3 @@
+receiver mode=from-point coinit=0x00000000
+from_point pid=58796 target_pid=58796 hit=1
+POINT name="OpsTool 工作台" ct=50032 rt=[42,461400] bounds=[287,176,1420,843]

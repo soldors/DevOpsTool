@@ -1,0 +1,5 @@
+product pid=58796 hwnd=0x70A58 rect=[287,176,1420,843]
+uncovered(1300,216) receiver mode=from-point coinit=0x00000000 from_point pid=58796 target_pid=58796 hit=1 POINT name="OpsTool 工作台" ct=50032 rt=[42,461400] bounds=[287,176,1420,843]
+fixture pid=63404 hwnd=0xAE08C4 visible=True rect=[347,583,1107,1103]
+covered(407,643) receiver mode=from-point coinit=0x00000000 from_point pid=58796 target_pid=58796 hit=1 POINT name="OpsTool 工作台" ct=50032 rt=[42,461400] bounds=[287,176,1420,843]
+covered_point_after_remove(407,643) receiver mode=from-point coinit=0x00000000 from_point pid=58796 target_pid=58796 hit=1 POINT name="OpsTool 工作台" ct=50032 rt=[42,461400] bounds=[287,176,1420,843]

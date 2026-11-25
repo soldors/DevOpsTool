@@ -1,0 +1,6 @@
+D3522 window=[287,176,1420,843] root=ROOT name="OpsTool 工作台" ct=50032 rt=[42,13240590] bounds=[287,176,1420,843]
+D3522 sample=(472,199) receiver mode=from-point coinit=0x00000000 | from_point pid=50848 target_pid=50848 hit=1 | POINT name="SQL 工作台" ct=50019 rt=[42,13240590,4,1] bounds=[433,176,511,222]
+D3522 moved=[447,266,1580,933] sample=(632,289) receiver mode=from-point coinit=0x00000000 | from_point pid=50848 target_pid=50848 hit=1 | POINT name="SQL 工作台" ct=50019 rt=[42,13240590,4,1] bounds=[593,266,671,312]
+D3523 minimized receiver mode=from-point coinit=0x00000000 | from_point pid=52868 target_pid=50848 hit=1 | POINT name="D:\Codes\DevOpsTool\.cache\long-run-v32\deepseek-ui\dist\cand\v32-win-x64.exe" ct=50020 rt=[42,16648664,4,3] bounds=[76,117,1229,693]
+D3525 occluded cov_pid=36304 receiver mode=from-point coinit=0x00000000 | from_point pid=50848 target_pid=50848 hit=1 | POINT name="SQL 工作台" ct=50019 rt=[42,13240590,4,10] bounds=[593,266,671,312]
+D3525 uncovered receiver mode=from-point coinit=0x00000000 | from_point pid=50848 target_pid=50848 hit=1 | POINT name="SQL 工作台" ct=50019 rt=[42,13240590,4,10] bounds=[593,266,671,312]
