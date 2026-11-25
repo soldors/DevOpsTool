@@ -14,3 +14,8 @@ C3262,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jso
 C3263,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3263,两个新读取句柄均读完整 19 字节新文件；SHA256=25580b02...5fb85，无半文件观察。
 C3264,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3264,目标被独占读取时导出返回 ErrStorage；原文件字节不变且临时文件残留为 0。
 C3265,PASS,f0f6de674e6b7456a3442a4fcc716fc88ae03d69,LOCAL,checks/C3261-C3265.jsonl,TestV31C31WindowsFS/C3265,临时目录 ACL 拒绝写入后导出返回 ErrStorage；旧目标不变、零临时残留，ACL 已复位后清理。
+C3266,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,LOCAL,checks/C3266-C3269.jsonl,TestV31C31WindowsFS/C3266,实际写入 283 字符的 Unicode 长路径并读回 31 字节 CSV；路径超过 248 字符长路径门槛且中文/😀 保留。
+C3267,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,LOCAL,checks/C3266-C3269.jsonl,TestV31C31WindowsFS/C3267,"目标卷实测大小写不敏感：Case.csv 与 case.csv 指向同一文件，目录仅 1 个 CSV 项且两别名读回新 SHA。"
+C3268,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,INJECT,checks/C3266-C3269.jsonl,TestV31C31WindowsFS/C3268,注入 os.Rename 旧 API 回退路径后旧文件被完整替换且新文件可读；零临时残留，未声称真实旧版系统触发。
+C3269,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,LOCAL,checks/C3266-C3269.jsonl,TestV31C31WindowsFS/C3269,临时目录拒绝写入使临时文件创建失败并归 ErrStorage；目标不存在且恢复 ACL 后目录项为 0。
+C3270,PASS,a0df25f93164f743c5ac8bb18531631ee04ff2a6,LOCAL,checks/C3270.jsonl,TestV31C31WindowsFS/C3270,amd64/386 均成功替换为 15 字节 CSV；SHA256 同为 36c13ce1...1ec6e，Outcome 行数与字节数一致。
