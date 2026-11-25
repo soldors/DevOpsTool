@@ -4,3 +4,4 @@
 | 本轮新候选 Win7 x86 | OpsTool-Win7-x86.exe | E3831BA7…5F86 | 当前机启动/冒烟/探针通过；**Win7 实机未验** |
 | 本轮新候选 Win7 x64 | OpsTool-Win7-x64.exe | 63EAFB4F…15F3 | 当前机通过；Win7 实机未验 |
 原则：历史通过不迁移到新 SHA；新候选需目标机复跑后单独入账。
+<!-- handoff 3591 -->

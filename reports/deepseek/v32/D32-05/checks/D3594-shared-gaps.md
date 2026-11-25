@@ -5,3 +5,4 @@
 | FromPoint 归属受桌面干扰 | `--from-point` 返回他进程 pid | 独占桌面重跑 | 接收器 |
 | UI 回环全链路 | 缺 OPSTOOL_PG_* | 注入五变量后跑 live 用例 | Go + PG 夹具 |
 | Narrator/Inspect | 缺设备/独占桌面 | 按 D3531–D3535 步骤 | 系统读屏工具 |
+<!-- handoff 3591 -->

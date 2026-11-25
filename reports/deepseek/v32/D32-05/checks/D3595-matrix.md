@@ -6,3 +6,4 @@
 | 目标机待验 | Win7 x64 / Win10 冷启动、跨 DPI、RDP | D3562–D3574 | PARTIAL |
 | 前台待验 | 原生另存为、真实 IME、剪贴板、Narrator | D3576–D3580 | PARTIAL |
 | 候选文件 | dist/cand/{v32-win-x64,v32-win-x86,OpsTool-Win7-x64,OpsTool-Win7-x86}.exe | D3551-3555-candidates.log | 本地保留 |
+<!-- handoff 3591 -->
