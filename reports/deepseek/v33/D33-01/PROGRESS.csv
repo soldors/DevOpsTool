@@ -24,3 +24,8 @@ D3622,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33MonoFallback,等宽
 D3623,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33BrandFont,品牌字体族已装且标题宽度为正
 D3624,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33MixedBaseline,中文/拉丁/补充平面混排宽度可测且不小于各部分
 D3625,PASS,54e9749c,INJECT,checks/D3621-3625-json.log,TestV33HighDPINameEllipsis,144/192DPI超长名称页签宽度受220上限且不越客户区
+D3626,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33NavIconBounds,六模块导航图标均可绘制 缓存键edge在1..64且句柄非空
+D3627,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33MaxRestoreIconSwitch,最大化后图标缓存不缩减且含max/restore形状
+D3628,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33ThemeIconColors,切深色释放浅色缓存且至少一个图标颜色随主题变化
+D3629,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33Virtual200IconBounds,192DPI下图标位图不小于edge且窗控在顶栏内
+D3630,PASS,ee7ad109,INJECT,checks/D3626-3630-json.log,TestV33ThemeRoundTripResources,六轮主题往返GDI峰值有界且同状态重绘不增长
