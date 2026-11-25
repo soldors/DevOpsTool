@@ -34,3 +34,6 @@ D3582,PASS,39bbc13f,INJECT,checks/D3581-3584-json.log,TestV32E2EFilterCopyCSVHis
 D3583,PASS,39bbc13f,INJECT,checks/D3581-3584-json.log,TestV32E2ECancelFailDraftRetry,失败后草稿保留且立即重试产生新run并达终态
 D3584,PASS,39bbc13f,INJECT,checks/D3581-3584-json.log,TestV32E2EColdReopenContract,冷重开按契约恢复模块与目标 草稿契约不持久
 D3585,PASS,39bbc13f,SOURCE,checks/D3585-timeline.md,,从HWND与日志生成进程→窗口→操作→终态时间线
+D3586,PASS,2a6c3603,LOCAL,checks/D3586-gdi-probe.md,,双架构候选paintprobe delta=0 GDI104到103 RESULT=PASS
+D3587,PASS,2a6c3603,LOCAL,checks/D3587-keyboard-probe.md,,双架构键盘探针六模块焦点链SQL31/API28/SSH16 空标签0 全OK
+D3588,PASS,2a6c3603,LOCAL,checks/D3588-invoke-compare.md,,x64/x86外部Invoke均订阅S_OK prop2 struct4 focus4 非零1 退出0
