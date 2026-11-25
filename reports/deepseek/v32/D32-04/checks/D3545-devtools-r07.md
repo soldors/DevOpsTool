@@ -7,3 +7,4 @@
 | 事件 | 属性/结构分类型 | name/enabled + ChildAdded/Removed | D3511–D3513 |
 未采用：R07 的虚拟化子树懒加载（本应用一次性发布白名单节点）。
 入口：`cmd/opstool/ui_v6_a11y_windows.go buildAccessibleTree`、`ui_v11_a11y_view_windows.go`、`ui_v20_a11y_publish_windows.go`。
+<!-- reopen 3541 -->
