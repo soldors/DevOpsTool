@@ -1,0 +1,5 @@
+$ go test ./cmd/opstool/ -run 'TestNV25G2AuthBindingLoopback' -v -timeout 180s
+testing: warning: no tests to run
+PASS
+ok  	opstool/cmd/opstool	0.025s [no tests to run]
+exit=0
