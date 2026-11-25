@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T01:32:36.3963052+08:00","Action":"start","Package":"opstool/internal/core/browse"}
+{"Time":"2026-11-26T01:32:36.4084976+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestV33C3356EmptyPageMatchesTotal"}
+{"Time":"2026-11-26T01:32:36.4084976+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3356EmptyPageMatchesTotal","Output":"=== RUN   TestV33C3356EmptyPageMatchesTotal\n"}
+{"Time":"2026-11-26T01:32:36.4292348+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3356EmptyPageMatchesTotal","Output":"--- PASS: TestV33C3356EmptyPageMatchesTotal (0.02s)\n"}
+{"Time":"2026-11-26T01:32:36.4297094+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestV33C3356EmptyPageMatchesTotal","Elapsed":0.02}
+{"Time":"2026-11-26T01:32:36.4297094+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestV33C3357ExactPageBoundary"}
+{"Time":"2026-11-26T01:32:36.4297094+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3357ExactPageBoundary","Output":"=== RUN   TestV33C3357ExactPageBoundary\n"}
+{"Time":"2026-11-26T01:32:36.4504839+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3357ExactPageBoundary","Output":"--- PASS: TestV33C3357ExactPageBoundary (0.02s)\n"}
+{"Time":"2026-11-26T01:32:36.4504839+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestV33C3357ExactPageBoundary","Elapsed":0.02}
+{"Time":"2026-11-26T01:32:36.4504839+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestV33C3358OneExtraRowNeedsSecondPage"}
+{"Time":"2026-11-26T01:32:36.4504839+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3358OneExtraRowNeedsSecondPage","Output":"=== RUN   TestV33C3358OneExtraRowNeedsSecondPage\n"}
+{"Time":"2026-11-26T01:32:36.4711712+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3358OneExtraRowNeedsSecondPage","Output":"--- PASS: TestV33C3358OneExtraRowNeedsSecondPage (0.02s)\n"}
+{"Time":"2026-11-26T01:32:36.4711712+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestV33C3358OneExtraRowNeedsSecondPage","Elapsed":0.02}
+{"Time":"2026-11-26T01:32:36.4711712+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestV33C3359DuplicateDisplayNamesAcrossPages"}
+{"Time":"2026-11-26T01:32:36.4711712+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3359DuplicateDisplayNamesAcrossPages","Output":"=== RUN   TestV33C3359DuplicateDisplayNamesAcrossPages\n"}
+{"Time":"2026-11-26T01:32:36.4925137+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3359DuplicateDisplayNamesAcrossPages","Output":"--- PASS: TestV33C3359DuplicateDisplayNamesAcrossPages (0.02s)\n"}
+{"Time":"2026-11-26T01:32:36.4925137+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestV33C3359DuplicateDisplayNamesAcrossPages","Elapsed":0.02}
+{"Time":"2026-11-26T01:32:36.4925137+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestV33C3360TailDeletionRequiresCurrentPageSnapshot"}
+{"Time":"2026-11-26T01:32:36.4925137+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3360TailDeletionRequiresCurrentPageSnapshot","Output":"=== RUN   TestV33C3360TailDeletionRequiresCurrentPageSnapshot\n"}
+{"Time":"2026-11-26T01:32:36.5135591+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3360TailDeletionRequiresCurrentPageSnapshot","Output":"--- PASS: TestV33C3360TailDeletionRequiresCurrentPageSnapshot (0.02s)\n"}
+{"Time":"2026-11-26T01:32:36.5135591+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestV33C3360TailDeletionRequiresCurrentPageSnapshot","Elapsed":0.02}
+{"Time":"2026-11-26T01:32:36.5135591+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"PASS\n"}
+{"Time":"2026-11-26T01:32:36.5150538+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"ok  \topstool/internal/core/browse\t0.119s\n"}
+{"Time":"2026-11-26T01:32:36.5150538+08:00","Action":"pass","Package":"opstool/internal/core/browse","Elapsed":0.119}
