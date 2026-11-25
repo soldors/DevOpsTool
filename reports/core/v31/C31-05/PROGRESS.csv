@@ -1,0 +1,11 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3301,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3301-C3305.jsonl,TestV31C31PermissionsLive/C3301,"PG15.3/PG16.3 最小 v31_ro 角色真实 SELECT 均返回；快照权限为 read-only。"
+C3302,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3301-C3305.jsonl,TestV31C31PermissionsLive/C3302,"同角色写入两版本均返回 SQLSTATE 42501；适配器分类 ErrPermission 且插入行数 0。"
+C3303,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3301-C3305.jsonl,TestV31C31PermissionsLive/C3303,"只读事务内 current_setting('transaction_read_only') 两版本实际值均为 on。"
+C3304,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3301-C3305.jsonl,TestV31C31PermissionsLive/C3304,"无表权限角色查询隐藏表返回 ErrPermission；安全摘要不含合成密码且 hidden_rows=0。"
+C3305,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3301-C3305.jsonl,TestV31C31PermissionsLive/C3305,"PG15 正常查询 42、缺表错误 Internal、立即重试 43；两次 RunID 不同。"
+C3306,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3306-C3308-C3310.jsonl,TestV31C31PermissionsLive/C3306,"PG16 同语句同数据复跑：42、Internal、43，重试 RunID 与首次不同。"
+C3307,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3306-C3308-C3310.jsonl,TestV31C31PermissionsLive/C3307,"两版本各并发绑定 v31_test/postgres；current_database 与请求一致且 RunID 隔离。"
+C3308,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3306-C3308-C3310.jsonl,TestV31C31PermissionsLive/C3308,"旧服务关停后重新绑定 postgres 库；旧 RunID/快照数据库保持 v31_test，新 RunID 独立。"
+C3309,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,INJECT,checks/C3309-audit.jsonl,TestAuditCountMatchesExecution,"固定成功/失败/取消样本投影 3 条审计；RefID、SessionID、rows、ErrorKind、Source 一致；筛选回归通过。"
+C3310,PASS,782bd6c135f5e139195ae826f31f3369b2ae1307,LOOPBACK,checks/C3306-C3308-C3310.jsonl,TestV31C31PermissionsLive/C3310,"双版本认证失败均分类 Auth 且合成密码已脱敏；证据只保留目标、状态、种类、行数和耗时。"
