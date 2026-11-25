@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3401,PASS,2595e138d5bc70ea41fa7e8a4c461c9a45a463b4,SOURCE,checks/C3401-C3405-default-selection.jsonl,TestV33C3401DefaultSelection/C3401,Empty whitespace-only and comment-only scripts return no statement and no split fragments.
+C3402,PASS,2595e138d5bc70ea41fa7e8a4c461c9a45a463b4,SOURCE,checks/C3401-C3405-default-selection.jsonl,TestV33C3401DefaultSelection/C3402,Leading whitespace is excluded from the exact statement byte range and delivered text.
+C3403,PASS,2595e138d5bc70ea41fa7e8a4c461c9a45a463b4,SOURCE,checks/C3401-C3405-default-selection.jsonl,TestV33C3401DefaultSelection/C3403,A cursor immediately before the semicolon locates the preceding statement.
+C3404,PASS,2595e138d5bc70ea41fa7e8a4c461c9a45a463b4,SOURCE,checks/C3401-C3405-default-selection.jsonl,TestV33C3401DefaultSelection/C3404,A cursor immediately after the semicolon locates the next statement.
+C3405,PASS,2595e138d5bc70ea41fa7e8a4c461c9a45a463b4,SOURCE,checks/C3401-C3405-default-selection.jsonl,TestV33C3401DefaultSelection/C3405,A cursor in a trailing line comment falls back to the last executable statement.
