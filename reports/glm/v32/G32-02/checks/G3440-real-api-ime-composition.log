@@ -1,0 +1,12 @@
+[17:42:13.122] phase begin
+[17:42:13.392] hwnd=57086554 pid=180788 apitab=2(body preset)
+[17:42:14.663] shot shots/g3440-01-startup.png 1280x800
+[17:42:18.194] URL composed CJK (25 chars)
+[17:42:18.415] shot shots/g3440-02-url-cjk.png 1280x800
+[17:42:19.228] body tab clicked
+[17:42:20.907] body composed CJK multiline via WM_CHAR
+[17:42:21.114] shot shots/g3440-03-body-cjk.png 1280x800
+[17:42:21.238] VK_ESCAPE posted (cancel path)
+[17:42:21.936] shot shots/g3440-04-after-esc.png 1280x800
+[17:42:22.066] app exited=True exitcode=0
+[17:42:22.069] PHASE-G3440 COMPLETE

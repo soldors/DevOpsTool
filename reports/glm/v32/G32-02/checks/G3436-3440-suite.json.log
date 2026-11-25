@@ -1,0 +1,26 @@
+{"Time":"2026-11-25T17:41:22.4959508+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:41:22.5206355+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable"}
+{"Time":"2026-11-25T17:41:22.5212348+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable","Output":"=== RUN   TestV1202G1469CompactReachable\n"}
+{"Time":"2026-11-25T17:41:22.5260211+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable","Output":"--- PASS: TestV1202G1469CompactReachable (0.00s)\n"}
+{"Time":"2026-11-25T17:41:22.5322766+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable","Elapsed":0}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"=== RUN   TestNV32G6KeyboardChainRemaining\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2899: G6 无会话可关（窗口刚建）——改用 Tab 走查断言焦点链存活\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2903: G6 Tab 走查焦点链移动成功\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"--- PASS: TestNV32G6KeyboardChainRemaining (0.00s)\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Elapsed":0}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix","Output":"=== RUN   TestG107DPIScalingMatrix\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix","Output":"--- PASS: TestG107DPIScalingMatrix (0.00s)\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG107DPIScalingMatrix","Elapsed":0}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV802G576IMECommitAfterCaret"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G576IMECommitAfterCaret","Output":"=== RUN   TestV802G576IMECommitAfterCaret\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G576IMECommitAfterCaret","Output":"--- PASS: TestV802G576IMECommitAfterCaret (0.00s)\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV802G576IMECommitAfterCaret","Elapsed":0}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits","Output":"=== RUN   TestV802G575NarrowHits\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits","Output":"--- PASS: TestV802G575NarrowHits (0.00s)\n"}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits","Elapsed":0}
+{"Time":"2026-11-25T17:41:22.5328556+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:41:22.5345595+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.038s\n"}
+{"Time":"2026-11-25T17:41:22.5345595+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.039}
