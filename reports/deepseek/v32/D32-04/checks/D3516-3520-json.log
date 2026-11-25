@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T23:16:16.2898292+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:16:16.3131105+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIADualInstanceIsolation"}
+{"Time":"2026-11-25T23:16:16.3131105+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIADualInstanceIsolation","Output":"=== RUN   TestV32UIADualInstanceIsolation\n"}
+{"Time":"2026-11-25T23:16:16.3131105+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIADualInstanceIsolation","Output":"--- PASS: TestV32UIADualInstanceIsolation (0.00s)\n"}
+{"Time":"2026-11-25T23:16:16.3131105+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIADualInstanceIsolation","Elapsed":0}
+{"Time":"2026-11-25T23:16:16.3131105+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseAKeepBEvents"}
+{"Time":"2026-11-25T23:16:16.3131105+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseAKeepBEvents","Output":"=== RUN   TestV32UIACloseAKeepBEvents\n"}
+{"Time":"2026-11-25T23:16:16.3175928+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseAKeepBEvents","Output":"--- PASS: TestV32UIACloseAKeepBEvents (0.00s)\n"}
+{"Time":"2026-11-25T23:16:16.3175928+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseAKeepBEvents","Elapsed":0}
+{"Time":"2026-11-25T23:16:16.3175928+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAExternalHoldDuringClose"}
+{"Time":"2026-11-25T23:16:16.3175928+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAExternalHoldDuringClose","Output":"=== RUN   TestV32UIAExternalHoldDuringClose\n"}
+{"Time":"2026-11-25T23:16:16.3175928+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAExternalHoldDuringClose","Output":"--- PASS: TestV32UIAExternalHoldDuringClose (0.00s)\n"}
+{"Time":"2026-11-25T23:16:16.3175928+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAExternalHoldDuringClose","Elapsed":0}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIARestartNewIdentity"}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIARestartNewIdentity","Output":"=== RUN   TestV32UIARestartNewIdentity\n"}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIARestartNewIdentity","Output":"--- PASS: TestV32UIARestartNewIdentity (0.00s)\n"}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIARestartNewIdentity","Elapsed":0}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseDuringInvokeBounded"}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseDuringInvokeBounded","Output":"=== RUN   TestV32UIACloseDuringInvokeBounded\n"}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseDuringInvokeBounded","Output":"--- PASS: TestV32UIACloseDuringInvokeBounded (0.00s)\n"}
+{"Time":"2026-11-25T23:16:16.3181367+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIACloseDuringInvokeBounded","Elapsed":0}
+{"Time":"2026-11-25T23:16:16.3302158+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:16:16.334649+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.045s\n"}
+{"Time":"2026-11-25T23:16:16.334649+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.045}
