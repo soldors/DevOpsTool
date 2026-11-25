@@ -44,3 +44,8 @@ G3492,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,INJECT,checks/G3491-3495-sui
 G3493,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,LOOPBACK,checks/G3491-3495-suite.json.log,TestNight30G59CloseAuditsLiveTransfers,关停终态唯一写入方落盘
 G3494,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,LOOPBACK,checks/G3491-3495-suite.json.log,TestNV32G1RealTerminalToAudit,冷重开按传输ID查同状态
 G3495,PASS,3b234e15affecc67fd7c59a27e5281f61a99b060,INJECT,checks/G3491-3495-suite.json.log,TestNV31G7AuditFilterDetailCopy,DevTools R04 copyAware审计筛选采纳
+G3496,PASS,eeee771b90add25860bc780cc8f08a7543e4aa95,LOOPBACK,checks/G3496-3500-suite.json.log,TestNV32G3MidTransferDisconnect,注入点与真实协议证据分界
+G3497,PASS,eeee771b90add25860bc780cc8f08a7543e4aa95,INJECT,checks/G3496-3500-suite.json.log,TestNV31G1UnifiedActionGate,门禁拒绝示例零输入零读取外部窗口
+G3498,PASS,eeee771b90add25860bc780cc8f08a7543e4aa95,LOOPBACK,checks/G3496-3500-suite.json.log,TestNV31G3MidTransferDisconnect,断连取消同目标竞争复跑附时序
+G3499,PASS,eeee771b90add25860bc780cc8f08a7543e4aa95,LOOPBACK,checks/G3496-3500-suite.json.log,TestNV32G59CloseAuditTempFiles,SHA输出目录运行表零临时断言
+G3500,PASS,eeee771b90add25860bc780cc8f08a7543e4aa95,INJECT,checks/G3496-3500-suite.json.log,TestNV32G10CandidateVerification,候选补测路线与包报告机检收口
