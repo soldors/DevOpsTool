@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T11:48:37.1647729+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:48:37.1954431+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ThreeTabsCJK"}
+{"Time":"2026-11-25T11:48:37.1954431+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThreeTabsCJK","Output":"=== RUN   TestV31ThreeTabsCJK\n"}
+{"Time":"2026-11-25T11:48:37.2279383+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThreeTabsCJK","Output":"--- PASS: TestV31ThreeTabsCJK (0.03s)\n"}
+{"Time":"2026-11-25T11:48:37.2279383+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ThreeTabsCJK","Elapsed":0.03}
+{"Time":"2026-11-25T11:48:37.2279383+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31AnchorCaretDirection"}
+{"Time":"2026-11-25T11:48:37.2279383+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31AnchorCaretDirection","Output":"=== RUN   TestV31AnchorCaretDirection\n"}
+{"Time":"2026-11-25T11:48:37.2462306+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31AnchorCaretDirection","Output":"--- PASS: TestV31AnchorCaretDirection (0.02s)\n"}
+{"Time":"2026-11-25T11:48:37.2462306+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31AnchorCaretDirection","Elapsed":0.02}
+{"Time":"2026-11-25T11:48:37.2462306+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FirstVisiblePerTab"}
+{"Time":"2026-11-25T11:48:37.2462306+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FirstVisiblePerTab","Output":"=== RUN   TestV31FirstVisiblePerTab\n"}
+{"Time":"2026-11-25T11:48:37.2692045+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FirstVisiblePerTab","Output":"--- PASS: TestV31FirstVisiblePerTab (0.02s)\n"}
+{"Time":"2026-11-25T11:48:37.2702132+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31FirstVisiblePerTab","Elapsed":0.02}
+{"Time":"2026-11-25T11:48:37.2702132+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31CloseMiddleHWND"}
+{"Time":"2026-11-25T11:48:37.2702132+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31CloseMiddleHWND","Output":"=== RUN   TestV31CloseMiddleHWND\n"}
+{"Time":"2026-11-25T11:48:37.2931468+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31CloseMiddleHWND","Output":"--- PASS: TestV31CloseMiddleHWND (0.02s)\n"}
+{"Time":"2026-11-25T11:48:37.2931468+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31CloseMiddleHWND","Elapsed":0.02}
+{"Time":"2026-11-25T11:48:37.2931468+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsText"}
+{"Time":"2026-11-25T11:48:37.2931468+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsText","Output":"=== RUN   TestV31ThemeKeepsText\n"}
+{"Time":"2026-11-25T11:48:37.3166859+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsText","Output":"--- PASS: TestV31ThemeKeepsText (0.02s)\n"}
+{"Time":"2026-11-25T11:48:37.3166859+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsText","Elapsed":0.02}
+{"Time":"2026-11-25T11:48:37.3233241+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:48:37.3308894+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.166s\n"}
+{"Time":"2026-11-25T11:48:37.3308894+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.166}
