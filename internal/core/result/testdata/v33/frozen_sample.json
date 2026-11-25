@@ -1,0 +1,34 @@
+{
+  "runId": "run-v33-frozen",
+  "columns": [
+    {"name": "id", "typeName": "int8"},
+    {"name": "label", "typeName": "text"},
+    {"name": "amount", "typeName": "numeric"}
+  ],
+  "rows": [
+    [
+      {"value": "2", "text": "2"},
+      {"value": "=公式", "text": "=公式"},
+      {"value": "0.10000000000000001", "text": "0.10000000000000001"}
+    ],
+    [
+      {"value": null, "text": ""},
+      {"value": "null", "text": "null"},
+      {"value": null, "text": ""}
+    ],
+    [
+      {"value": "1", "text": "1"},
+      {"value": "", "text": ""},
+      {"value": "", "text": ""}
+    ],
+    [
+      {"value": "2", "text": "2"},
+      {"value": "a", "text": "a"},
+      {"value": "10", "text": "10"}
+    ],
+    [
+      {"value": "2", "text": "2"},
+      {"value": "a", "text": "a"}
+    ]
+  ]
+}

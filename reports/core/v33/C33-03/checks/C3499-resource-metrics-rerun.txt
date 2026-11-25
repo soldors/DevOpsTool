@@ -1,0 +1,19 @@
+=== RUN   TestV33C3486WidePerformance
+=== RUN   TestV33C3486WidePerformance/C3486
+    v33_performance_test.go:43: thousand-row baseline legacy ns/op=2592673 B/op=319505 allocs/op=11600; current ns/op=416235 B/op=49906 allocs/op=818; speedup=6.23x
+=== RUN   TestV33C3486WidePerformance/C3487
+    v33_performance_test.go:65: ten-thousand-row sort legacy ns/op=31146015 B/op=3419398 allocs/op=122998; current ns/op=2153556 B/op=254296 allocs/op=40; speedup=14.46x
+=== RUN   TestV33C3486WidePerformance/C3488
+    v33_performance_test.go:87: ten-thousand-row filter legacy ns/op=2859694 B/op=81920 allocs/op=1; current ns/op=2576692 B/op=81920 allocs/op=1; speedup=1.11x
+=== RUN   TestV33C3486WidePerformance/C3489
+    v33_performance_test.go:107: repeated paging legacy ns/op=390796 B/op=203293 allocs/op=9907; current ns/op=397934 B/op=203292 allocs/op=9907; speedup=0.98x
+=== RUN   TestV33C3486WidePerformance/C3490
+    v33_performance_test.go:137: continuous view replacement legacy ns/op=21301966 B/op=2510541 allocs/op=86996; current ns/op=1619155 B/op=353654 allocs/op=736; speedup=13.16x
+--- PASS: TestV33C3486WidePerformance (14.60s)
+    --- PASS: TestV33C3486WidePerformance/C3486 (2.74s)
+    --- PASS: TestV33C3486WidePerformance/C3487 (2.77s)
+    --- PASS: TestV33C3486WidePerformance/C3488 (3.92s)
+    --- PASS: TestV33C3486WidePerformance/C3489 (2.45s)
+    --- PASS: TestV33C3486WidePerformance/C3490 (2.72s)
+PASS
+ok  	opstool/internal/core/result	14.622s

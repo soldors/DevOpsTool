@@ -1,0 +1,46 @@
+{
+  "sample": {"rows": 10000, "columns": 20},
+  "script": "reports/core/v33/C33-03/checks/C3499-resource-metrics.ps1",
+  "scenarios": {
+    "C3486": {
+      "legacyNsPerOp": 2693008,
+      "legacyBytesPerOp": 319535,
+      "legacyAllocsPerOp": 11600,
+      "currentNsPerOp": 407551,
+      "currentBytesPerOp": 49906,
+      "currentAllocsPerOp": 818
+    },
+    "C3487": {
+      "legacyNsPerOp": 30963811,
+      "legacyBytesPerOp": 3418995,
+      "legacyAllocsPerOp": 122998,
+      "currentNsPerOp": 2277471,
+      "currentBytesPerOp": 254307,
+      "currentAllocsPerOp": 40
+    },
+    "C3488": {
+      "legacyNsPerOp": 2186683,
+      "legacyBytesPerOp": 81920,
+      "legacyAllocsPerOp": 1,
+      "currentNsPerOp": 2021472,
+      "currentBytesPerOp": 81920,
+      "currentAllocsPerOp": 1
+    },
+    "C3489": {
+      "legacyNsPerOp": 375774,
+      "legacyBytesPerOp": 203296,
+      "legacyAllocsPerOp": 9907,
+      "currentNsPerOp": 392573,
+      "currentBytesPerOp": 203292,
+      "currentAllocsPerOp": 9907
+    },
+    "C3490": {
+      "legacyNsPerOp": 19843183,
+      "legacyBytesPerOp": 2510480,
+      "legacyAllocsPerOp": 86996,
+      "currentNsPerOp": 1436005,
+      "currentBytesPerOp": 353668,
+      "currentAllocsPerOp": 736
+    }
+  }
+}
