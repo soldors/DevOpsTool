@@ -14,3 +14,8 @@ D3112,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31ThemeSettingsNoDrag
 D3113,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31WindowButtonsInBar,最小/最大/关闭均在顶栏内不裁切
 D3114,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31NavMargins,模块 tab 非空且在主题控件左侧内(有效边距)
 D3115,PASS,3ed95009,INJECT,checks/D3111-3115-json.log,TestV31MaximizedNoBorder,最大化无边框角落命中 hitCaption
+D3116,PARTIAL,884a6cbd551dd080bad77161652fc58a38724fde,INJECT,checks/D3116-doubleclick.md,,品牌区与最大化命中已验证，缺独占前台双击及矩形对照
+D3117,PARTIAL,884a6cbd551dd080bad77161652fc58a38724fde,INJECT,checks/D3117-drag-restore.md,,标题栏与主题设置命中已验证，缺独占前台拖动落点和还原矩形
+D3118,PASS,884a6cbd551dd080bad77161652fc58a38724fde,INJECT,checks/D3118-3120-json.log,TestV31FindCaretAfterMinimizeRestore,隐藏 Scintilla 注入最小化和恢复，修复重排后焦点误跳连接，保留匹配及原光标
+D3119,PASS,884a6cbd551dd080bad77161652fc58a38724fde,INJECT,checks/D3118-3120-json.log,TestV31LongLabelsAcrossModuleSwitch,760/1000 宽度切换六模块并返回，长标签限宽，完整焦点标签和入口可达
+D3120,PASS,884a6cbd551dd080bad77161652fc58a38724fde,SIM_DPI,checks/D3118-3120-json.log,TestV31TopBarIconPixelBounds,内存 GDI 验证 96/120/144/192 与明暗两主题，图标有像素且无越界
