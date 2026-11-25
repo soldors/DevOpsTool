@@ -5,7 +5,7 @@ D3503,PASS,6ad05458,LOCAL,checks/D3503-arch-pid-hwnd.md,,记录客户端x64/x86�
 D3504,PASS,6ad05458,LOCAL,checks/D3504-negative.log,,错误PID对照 FAIL fixture window not found 退出码4 无任何事件
 D3505,PASS,6ad05458,LOCAL,checks/D3505-receiver-x86.log,,x64与x86肯定路径原始回调一致 prop=2 struct=3 非零1 退出0
 D3506,PASS,90d99003,INJECT,checks/D3506-3510-json.log,TestV32UIADefaultOffGDIAvailable,默认路径实验UIA关闭 provider不激活 GDI布局可用且计数可读
-D3507,PASS,90d99003,LOCAL,checks/D3507-dump-tree.log,,外部客户端dump根rt=[42,1443716]与10个子节点含名称/控件类型/边界
+D3507,PASS,90d99003,LOCAL,checks/D3507-dump-tree.log,,
 D3508,PASS,90d99003,LOCAL,checks/D3508-runtimeids.md,,触发前逐元素登记完整RuntimeID(根/页签/编辑器)
 D3509,PASS,90d99003,INJECT,checks/D3506-3510-json.log,TestV32UIAChildRemovedKeepsIdentity,节点移除后provider被drop且源窗hwnd身份保持
 D3510,PASS,90d99003,INJECT,checks/D3506-3510-json.log,TestV32UIAInvokeRunStop,Invoke Run到statusDone Invoke Stop达取消/完成终态
