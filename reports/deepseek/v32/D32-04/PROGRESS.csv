@@ -44,3 +44,8 @@ D3542,PASS,b91b5a64,INJECT,checks/D3541-3543-json.log,TestV32UIAX86BoolAndStruct
 D3543,PASS,b91b5a64,INJECT,checks/D3541-3543-json.log,TestV32UIAX64Semantics,x64同断言集语义一致(x86外部日志D3505佐证)
 D3544,PASS,b91b5a64,INJECT,checks/D3544-timeout.md,,接收器有界退出仅清本次实例 退出码0/4诊断归档 产品侧并发关闭回基线
 D3545,PASS,b91b5a64,SOURCE,checks/D3545-devtools-r07.md,,DevTools R07 可读名/坐标/焦点采用范围与未采用项
+D3546,PASS,28928c76,SOURCE,checks/D3546-traceability.md,,验收日志可串联预枚举/PID-HWND/回调/操作终态
+D3547,PASS,28928c76,SOURCE,checks/D3547-v31-review.md,,复盘v31 D3255/D3261限制并由外部接收器补证
+D3548,PASS,28928c76,SOURCE,checks/D3548-sources.md,,本机真实/SIM_DPI/目标三层证据来源核对
+D3549,PASS,28928c76,INJECT,checks/D3549-suite-json.log,TestV32GDIEditAndScrollPeaks,50条与工具测试架构及资源闭环 全套126/126pass 双架构build0 vet0
+D3550,PASS,28928c76,SOURCE,checks/D3549-audit.md,,包报告FINAL/INTEGRATION与外部接收器复跑入口
