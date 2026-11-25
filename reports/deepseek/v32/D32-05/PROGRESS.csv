@@ -39,3 +39,8 @@ D3587,PASS,70961f75,LOCAL,checks/D3587-keyboard-probe.md,,双架构键盘探针�
 D3588,PASS,70961f75,LOCAL,checks/D3588-invoke-compare.md,,x64/x86外部Invoke均订阅S_OK prop2 struct4 focus4 非零1 退出0
 D3589,PASS,70961f75,INJECT,checks/D3589-resource-json.log,TestV32RepeatTabsResources,多标签/宽表交错峰值有界且关闭后provider归零无残留
 D3590,PASS,70961f75,SOURCE,checks/D3590-boundaries.md,,模型结论与真实客户端结果边界及复现入口归档
+D3591,PASS,cf2f4cb1,SOURCE,checks/D3591-v31-map.md,,v31 49项PARTIAL逐条映射到v32证据并保留原报告
+D3592,PASS,cf2f4cb1,SOURCE,checks/D3592-recheck.md,,D3108/D3127/D3146补验结果与外部UIA证据
+D3593,PASS,cf2f4cb1,SOURCE,checks/D3593-win7-ledger.md,,Win7x86历史验收与本轮新候选分别入账不迁移
+D3594,PASS,cf2f4cb1,SOURCE,checks/D3594-shared-gaps.md,,共享缺口最小复现/最短工序/工具链登记
+D3595,PASS,cf2f4cb1,SOURCE,checks/D3595-matrix.md,,目标机待验与当前机已验及候选文件对照表
