@@ -9,3 +9,8 @@ D3657,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33ReadonlyBinding,只
 D3658,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33IdleTargetSwitchResets,空闲换目标后结果清空 状态idle 选择重置
 D3659,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33RunningRefusesTargetSwitch,运行态与取消态均拒绝换目标
 D3660,PASS,513098e3,INJECT,checks/D3656-3660-json.log,TestV33NewTabIndependentTarget,新标签独立目标 B换目标不影响A A执行仍用自身目标
+D3661,PASS,7766e009,INJECT,checks/D3661-3665-json.log,TestV33ObjectSearchFilters,搜索焦点输入inv后过滤仅剩invoices且焦点域为sql-obj-search
+D3662,PARTIAL,7766e009,INJECT,checks/D3662-tree-item-enter.md,,目录项打开动作已验 但Enter到dispatch需live回环 已给复跑
+D3663,PASS,7766e009,INJECT,checks/D3661-3665-json.log,TestV33PagingKeepsFocus,分页控件回车后焦点不丢(仍在可聚焦项)
+D3664,PASS,7766e009,INJECT,checks/D3661-3665-json.log,TestV33CloseDetailFocus,关闭对象详情后焦点回到对象相关入口
+D3665,PASS,7766e009,INJECT,checks/D3661-3665-json.log,TestV33EscFromDetail,详情打开时Esc退回且焦点不留在详情内
