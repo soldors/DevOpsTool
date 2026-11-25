@@ -1,0 +1,12 @@
+{"Time":"2026-11-25T17:39:47.7007365+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:39:47.7325849+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ContrastTokens"}
+{"Time":"2026-11-25T17:39:47.7325849+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ContrastTokens","Output":"=== RUN   TestV32ContrastTokens\n"}
+{"Time":"2026-11-25T17:39:47.7331395+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ContrastTokens","Output":"--- PASS: TestV32ContrastTokens (0.00s)\n"}
+{"Time":"2026-11-25T17:39:47.7331395+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ContrastTokens","Elapsed":0}
+{"Time":"2026-11-25T17:39:47.7331395+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32SimulatedDPI1200144"}
+{"Time":"2026-11-25T17:39:47.7331395+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SimulatedDPI1200144","Output":"=== RUN   TestV32SimulatedDPI1200144\n"}
+{"Time":"2026-11-25T17:39:47.7412024+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32SimulatedDPI1200144","Output":"--- PASS: TestV32SimulatedDPI1200144 (0.01s)\n"}
+{"Time":"2026-11-25T17:39:47.7412024+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32SimulatedDPI1200144","Elapsed":0.01}
+{"Time":"2026-11-25T17:39:47.7433324+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:39:47.7491767+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.048s\n"}
+{"Time":"2026-11-25T17:39:47.7491767+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.048}
