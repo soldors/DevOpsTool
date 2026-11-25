@@ -1,4 +1,4 @@
-Round,Status,d356f66b,Layer,Evidence,Test,Observation
+Round,Status,Commit,Layer,Evidence,Test,Observation
 D3501,PASS,6ad05458,SOURCE,checks/D3501-mta-com.md,,MTA CoInitialize S_OK 三事件订阅S_OK 同线程Remove后CoUninitialize 退出0
 D3502,PASS,6ad05458,LOCAL,checks/D3502-receiver.log,,参考窗口结构事件struct=3 prop=2 RuntimeID非零 NONZERO=1 退出0
 D3503,PASS,6ad05458,LOCAL,checks/D3503-arch-pid-hwnd.md,,记录客户端x64/x86与目标pid/hwnd 按PID绑定避免订错实例
