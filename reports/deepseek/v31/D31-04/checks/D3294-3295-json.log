@@ -1,0 +1,12 @@
+{"Time":"2026-11-25T12:04:03.2184546+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T12:04:03.2429376+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31DefaultOffGDISmoke"}
+{"Time":"2026-11-25T12:04:03.2429376+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31DefaultOffGDISmoke","Output":"=== RUN   TestV31DefaultOffGDISmoke\n"}
+{"Time":"2026-11-25T12:04:03.2477557+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31DefaultOffGDISmoke","Output":"--- PASS: TestV31DefaultOffGDISmoke (0.00s)\n"}
+{"Time":"2026-11-25T12:04:03.2477557+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31DefaultOffGDISmoke","Elapsed":0}
+{"Time":"2026-11-25T12:04:03.2477557+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ExperimentalGDICompare"}
+{"Time":"2026-11-25T12:04:03.2477557+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExperimentalGDICompare","Output":"=== RUN   TestV31ExperimentalGDICompare\n"}
+{"Time":"2026-11-25T12:04:03.2503678+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ExperimentalGDICompare","Output":"--- PASS: TestV31ExperimentalGDICompare (0.00s)\n"}
+{"Time":"2026-11-25T12:04:03.2503678+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ExperimentalGDICompare","Elapsed":0}
+{"Time":"2026-11-25T12:04:03.2530306+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T12:04:03.2594186+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.041s\n"}
+{"Time":"2026-11-25T12:04:03.2594186+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.041}
