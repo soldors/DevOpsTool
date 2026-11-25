@@ -6,3 +6,4 @@
 | OpsTool-Win7-x64 | OK | 同上 | 1133x666 |
 | OpsTool-Win7-x86 | OK | 同上 | 1133x666 |
 四者均以同一 `-size 1200x800` 启动、窗口类 `OpsToolWorkbench`、默认居中且尺寸一致（DPI 缩放后 1133x666）。
+<!-- handoff 3556 -->

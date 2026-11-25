@@ -17,3 +17,4 @@ CHILD name="执行查询" ct=50000 rt=[42,1312984,4,7] bounds=[1332,228,1408,256
 CHILD name="停止" ct=50000 rt=[42,1312984,4,8] bounds=[567,266,631,290]
 CHILD name="只读连接" ct=50020 rt=[42,1312984,4,9] bounds=[1282,233,1318,251]
 DUMP children=10
+<!-- handoff 3556 -->
