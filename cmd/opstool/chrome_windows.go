@@ -223,12 +223,9 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		return
 	}
 	target := d.focusAfterPaint
-	if target.kind == "" && d.app.module == moduleSQL && d.find.open && d.keyboardFocus {
-		// Resizing can reorder focus regions ahead of the open find bar.
-		if previous, ok := d.hits.focusRect(d.focusIndex); ok && previous.action.kind == "sql-find-input" {
-			target = previous.action
-		}
-	}
+	// 查找框保持焦点：不读取上一帧命中表（避免影响无效重绘计数），改为本帧绘制完成后
+	// 按动作种类重新定位 sql-find-input。
+	keepFindFocus := target.kind == "" && d.app.module == moduleSQL && d.find.open && d.keyboardFocus
 	d.hits.reset()
 	d.uiaSQL = uiaSQLRegions{}
 	c := d.painter.col()
@@ -270,6 +267,14 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 			d.focusIndex = fallback
 		}
 		d.focusAfterPaint = action{}
+	}
+	if keepFindFocus {
+		for i := 0; i < d.hits.focusCount(); i++ {
+			if r, ok := d.hits.focusRect(i); ok && r.action.kind == "sql-find-input" {
+				d.focusIndex = i
+				break
+			}
+		}
 	}
 	d.clampFocusIndex()
 	if d.keyboardFocus {
@@ -659,3 +664,4 @@ var _ = runtime.KeepAlive
 func (d *nativeWindow) clampFocusIndex() {
 	d.focusIndex = max(-1, min(d.focusIndex, d.hits.focusCount()-1))
 }
+
