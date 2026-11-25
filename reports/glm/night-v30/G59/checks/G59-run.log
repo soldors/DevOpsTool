@@ -1,0 +1,8 @@
+$ go test ./cmd/opstool/ -run 'TestNV30G59CloseAuditTempFiles' -v -timeout 180s
+=== RUN   TestNV30G59CloseAuditTempFiles
+    ui_night30_modules_followup_windows_test.go:3252: G59 WM_CLOSE 后审计：sftp-download=0 http-request=0 总行=0
+    ui_night30_modules_followup_windows_test.go:3279: G59 WM_CLOSE 审计 sftp=0 api=0 总=0 RefID 唯一，冷重开一致
+--- PASS: TestNV30G59CloseAuditTempFiles (0.05s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
+exit=0
