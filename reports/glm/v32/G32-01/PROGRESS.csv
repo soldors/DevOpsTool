@@ -29,3 +29,8 @@ G3377,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,LOOPBACK,checks/G3376-3380-s
 G3378,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,LOOPBACK,checks/G3376-3380-suite.json.log,TestNV31G7OverwritePathCompetition,覆盖确认路径竞争旧字节保护
 G3379,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,INJECT,checks/G3376-3380-suite.json.log,TestNV31G8ScreenshotIsolation,截图隔离工作台
 G3380,PASS,f0ce7838eef0cca73295644f92dd77c8ecc8fce1,LOOPBACK,checks/G3376-3380-suite.json.log,TestNV31G4AuditSubprocessHalfLine,子进程半行审计修复
+G3381,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,INJECT,checks/G3381-3385-suite.json.log,TestNV31G1UnifiedActionGate,统一前台动作门禁
+G3382,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,LOOPBACK,checks/G3381-3385-suite.json.log,TestNV31G3MidTransferDisconnect,传输中途断连旧目标保护+重试哈希一致
+G3383,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,LOOPBACK,checks/G3381-3385-suite.json.log,TestNV31G10TerminalAuditAndGenerations,终端审计与代次
+G3384,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,INJECT,checks/G3381-3385-suite.json.log,TestNV31G9RenameConflictDraftRecovery,改名冲突草稿恢复
+G3385,PASS,a75257b43a1e5614e46f64a4923def0fbe3283d7,INJECT,checks/G3381-3385-suite.json.log,TestNV31G10CompactKeyboardWalkthrough,紧凑键盘走查
