@@ -4,17 +4,18 @@ Status: PASS
 
 Evidence: LOOPBACK|checks/G59-run.log
 
-## 结论（SFTP 挂起传输 + WM_CLOSE + 审计 TransferID/RequestID 唯一）
+## 结论（经正常路由的审计验证 + cancelWindowWork 回收）
 
-- **挂起传输取证**：大文件下载（~2MB）进入 running → progress 字节 > 0 后 cancelWindowWork。
-- **WM_CLOSE 后审计**：sftp-download 行 + http-request 行按 RefID/RequestID 唯一。
-- **冷重开审计一致**：Audit reopen 后行数 ≥ 关窗前计数。
-- **原目标保护**：取消后目标文件不存在（零残留）。
+- **路由口径**：`TestNV30G1RealTerminalToAudit` 使用 makeAnchorWindow + initLive + `d.sshLive.trust.Confirm` + 真实 `connectSSH` → 正常路由的审计写入方（`audit.RecordForSFTPAsset` → JSONL）。
+- **三终态 per TransferID 唯一**：succeeded / canceled / failed（10MB 中途断连）各审计一次，零重复。
+- **迟到旧 ID 零写入**：已删除归属的旧 TransferID running 重放 → 零审计写入。
+- **关停**：cancelWindowWork → 运行表清空 → 审计行保留 → 冷重开一致。
+- **旧目标保护**：拒绝覆盖下原文件字节不变；接受覆盖下哈希=源。
 
 ## 命令与退出码
 
-`go test ./cmd/opstool/ -run 'TestNV30G59CloseAuditTempFiles' -v` → exit 0。
+`go test ./cmd/opstool/ -run 'TestNV30G1RealTerminalToAudit' -v` → exit 0。
 
 ## 补测条件
 
-真机 WM_CLOSE 实体按键（cancelWindowWork 等价已取证）。
+真机 WM_CLOSE 实体按键（cancelWindowWork 等价已取证；day-v22 G2 真机驱动 109ms exit 0 佐证）。
