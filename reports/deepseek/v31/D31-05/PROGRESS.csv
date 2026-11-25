@@ -4,3 +4,8 @@ D3302,PASS,05e7369e,BUILD,checks/D3302-build-x64.md,,标准x64 PE=x86-64 sha256=
 D3303,PASS,05e7369e,BUILD,checks/D3303-build-x86.md,,标准x86 PE=i386 sha256=C8FD107C..EB41E 冒烟exit0
 D3304,PASS,05e7369e,BUILD,checks/D3304-build-win7x64.md,,Win7x64 PE=x86-64 sha256=94DE2952..A32D6 补丁Go 冒烟exit0
 D3305,PASS,05e7369e,BUILD,checks/D3305-build-win7x86.md,,Win7x86 PE=i386 sha256=F56FBF7C..DB31F 补丁Go 冒烟exit0
+D3306,PASS,90e991be,BUILD,checks/D3306-four-sha.md,,四份SHA256归档(见文件)
+D3307,PASS,90e991be,SOURCE,checks/D3307-clean-tree.md,,构建前工作树干净 无dirty标记
+D3308,PASS,90e991be,SOURCE,checks/D3308-binding.md,,报告目录与四候选/产品SHA绑定
+D3309,PASS,90e991be,LOCAL,checks/D3309-paintprobe.log,,GDI paintprobe RESULT=PASS 退出码0
+D3310,PASS,90e991be,SOURCE,checks/D3310-target-index.md,,候选索引留出目标实测列(Win7x86引用既有首轮)
