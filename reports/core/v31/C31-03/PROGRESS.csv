@@ -4,3 +4,8 @@ C3202,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.js
 C3203,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3203,1、1.0、1.00、10e-1、0.1e1 比较相等；稳定排序保留原序且等值筛选一致。
 C3204,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3204,100 位正负指数参与 big.Int 十进制总序；7 值全组合传递性与等价指数表示均通过。
 C3205,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3205,-0、+0、0.0 与负零科学计数均等于正规零；等值筛选保留 4 个零行及稳定顺序。
+C3206,PASS,7b5cbc65dfeb5e84a280f1eae63f82a9fae94563,INJECT,checks/C3206-C3209.jsonl,TestV31C31Result/C3206,28 位小数尾部差异保持精确顺序；1.2300 与 1.23 等值且保留输入稳定序和原始字段。
+C3207,PASS,7b5cbc65dfeb5e84a280f1eae63f82a9fae94563,INJECT,checks/C3206-C3209.jsonl,TestV31C31Result/C3207,NULL 最小、可解析十进制其次、NaN/Inf 等不可解析文本按 UTF-8 排在其后；非法文本等值仍大小写不敏感。
+C3208,PASS,7b5cbc65dfeb5e84a280f1eae63f82a9fae94563,INJECT,checks/C3206-C3209.jsonl,TestV31C31Result/C3208,9 个混型数值文本全组合通过反对称与传递性；有效数值统一先于非法文本且非法组按字节序。
+C3209,PASS,7b5cbc65dfeb5e84a280f1eae63f82a9fae94563,INJECT,checks/C3206-C3209.jsonl,TestV31C31Result/C3209,bool/boolean/text 均不误分类为数值；数字样式按 UTF-8 排序使 10 在 2 前，文本谓词保留大小写折叠。
+C3210,PASS,7b5cbc65dfeb5e84a280f1eae63f82a9fae94563,LOOPBACK,checks/C3210.jsonl,TestV31C31ResultLive/C3210,PG15.3/PG16.3 的 bigint/numeric 原样文本与直接 ::text 完全一致；1.2300 和 1e100 原值已写入 C3210-raw-values.json。
