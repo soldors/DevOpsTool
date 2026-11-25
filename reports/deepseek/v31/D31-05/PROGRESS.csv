@@ -29,3 +29,8 @@ D3327,PASS,21f0ecb4,SOURCE,checks/D3327-nofocus.md,,脚本不用SetForegroundWin
 D3328,PASS,21f0ecb4,LOCAL,checks/D3328-systemdpi.log,,脚本输出 os=Win11 build26300 arch=x86-64 dpi=144(150%)
 D3329,PASS,21f0ecb4,SOURCE,checks/D3329-dpi-separate.md,,系统实测144DPI与模拟DPI单列不混用
 D3330,PASS,21f0ecb4,BUILD,checks/D3330-emptydir.log,,空目录复制候选+脚本 exit=0 最短使用说明验证
+D3331,PASS,acb859c1,INJECT,checks/D3331-3335-json.log,TestV31ChainQueryCopyCSV,首屏→查询→复制→CSV读回 全链路
+D3332,PASS,acb859c1,INJECT,checks/D3331-3335-json.log,TestV31DefaultFocusHitRange,默认焦点链可解析 命中在窗内
+D3333,PASS,acb859c1,INJECT,checks/D3331-3335-json.log,TestV31ThemeKeepsResultTree,切主题后对象树宽度与结果可用
+D3334,PARTIAL,acb859c1,LOCAL,checks/D3334-ime.md,,IME候选配对需专用前台;组合状态机已验
+D3335,PASS,acb859c1,INJECT,checks/D3331-3335-json.log,TestV31SplitterRecoverAdjust,分栏失捕获后可继续键盘调整
