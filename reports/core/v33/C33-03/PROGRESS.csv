@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3451,PASS,d81ae3b061b691b0860f656827cb41abe4aea9ec,SOURCE,checks/C3451-C3455-raw-values.jsonl,TestV33C3451RawValues/C3451,Short-row sort filter and page operations leave every source cell and row unchanged.
+C3452,PASS,d81ae3b061b691b0860f656827cb41abe4aea9ec,SOURCE,checks/C3451-C3455-raw-values.jsonl,TestV33C3451RawValues/C3452,Empty strings remain distinct from NULL before and after sorting.
+C3453,PASS,d81ae3b061b691b0860f656827cb41abe4aea9ec,SOURCE,checks/C3451-C3455-raw-values.jsonl,TestV33C3451RawValues/C3453,An explicit NULL retains its original display text while IsNull still selects it.
+C3454,PASS,d81ae3b061b691b0860f656827cb41abe4aea9ec,SOURCE,checks/C3451-C3455-raw-values.jsonl,TestV33C3451RawValues/C3454,A fifty-thousand-rune Chinese string survives sorting and paging byte-for-byte.
+C3455,PASS,d81ae3b061b691b0860f656827cb41abe4aea9ec,SOURCE,checks/C3451-C3455-raw-values.jsonl,TestV33C3451RawValues/C3455,Duplicate column display names remain distinct by ordinal and retain metadata order.
