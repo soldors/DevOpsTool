@@ -1,0 +1,26 @@
+{"Time":"2026-11-25T16:37:46.5204354+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:37:46.5541694+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32IconPixelsInTargetRects"}
+{"Time":"2026-11-25T16:37:46.5541694+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IconPixelsInTargetRects","Output":"=== RUN   TestV32IconPixelsInTargetRects\n"}
+{"Time":"2026-11-25T16:37:46.5590968+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IconPixelsInTargetRects","Output":"--- PASS: TestV32IconPixelsInTargetRects (0.01s)\n"}
+{"Time":"2026-11-25T16:37:46.5590968+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32IconPixelsInTargetRects","Elapsed":0.01}
+{"Time":"2026-11-25T16:37:46.5590968+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32IconCacheFilledBeforeSwitch"}
+{"Time":"2026-11-25T16:37:46.5590968+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IconCacheFilledBeforeSwitch","Output":"=== RUN   TestV32IconCacheFilledBeforeSwitch\n"}
+{"Time":"2026-11-25T16:37:46.5607719+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IconCacheFilledBeforeSwitch","Output":"    ui_v32_shell_icons_windows_test.go:80: filled 6 icon cache entries before theme switch\n"}
+{"Time":"2026-11-25T16:37:46.5607719+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32IconCacheFilledBeforeSwitch","Output":"--- PASS: TestV32IconCacheFilledBeforeSwitch (0.00s)\n"}
+{"Time":"2026-11-25T16:37:46.5607719+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32IconCacheFilledBeforeSwitch","Elapsed":0}
+{"Time":"2026-11-25T16:37:46.5607719+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ThemeSwitchReleasesCache"}
+{"Time":"2026-11-25T16:37:46.5607719+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ThemeSwitchReleasesCache","Output":"=== RUN   TestV32ThemeSwitchReleasesCache\n"}
+{"Time":"2026-11-25T16:37:46.5618327+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ThemeSwitchReleasesCache","Output":"--- PASS: TestV32ThemeSwitchReleasesCache (0.00s)\n"}
+{"Time":"2026-11-25T16:37:46.5618327+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ThemeSwitchReleasesCache","Elapsed":0}
+{"Time":"2026-11-25T16:37:46.5618327+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32DPIChangeRebuildsCache"}
+{"Time":"2026-11-25T16:37:46.5618327+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32DPIChangeRebuildsCache","Output":"=== RUN   TestV32DPIChangeRebuildsCache\n"}
+{"Time":"2026-11-25T16:37:46.5629458+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32DPIChangeRebuildsCache","Output":"--- PASS: TestV32DPIChangeRebuildsCache (0.00s)\n"}
+{"Time":"2026-11-25T16:37:46.5629458+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32DPIChangeRebuildsCache","Elapsed":0}
+{"Time":"2026-11-25T16:37:46.5629458+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ThemeLoopNoSustainedGrowth"}
+{"Time":"2026-11-25T16:37:46.5629458+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ThemeLoopNoSustainedGrowth","Output":"=== RUN   TestV32ThemeLoopNoSustainedGrowth\n"}
+{"Time":"2026-11-25T16:37:46.5662636+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ThemeLoopNoSustainedGrowth","Output":"    ui_v32_shell_icons_windows_test.go:161: theme loop gdi base=98 peak=98 stable=110 again=110\n"}
+{"Time":"2026-11-25T16:37:46.5668257+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ThemeLoopNoSustainedGrowth","Output":"--- PASS: TestV32ThemeLoopNoSustainedGrowth (0.00s)\n"}
+{"Time":"2026-11-25T16:37:46.5668257+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ThemeLoopNoSustainedGrowth","Elapsed":0}
+{"Time":"2026-11-25T16:37:46.5755026+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:37:46.5821032+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.062s\n"}
+{"Time":"2026-11-25T16:37:46.5821032+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.062}

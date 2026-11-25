@@ -1,0 +1,2 @@
+baseline(1ca823b1) setNativeTheme contains releaseIconBitmaps? False
+=> 修前：切主题不释放旧图标位图缓存(仅达 128 上限才回收)；修后：切换到新主题释放并按新色重建。
