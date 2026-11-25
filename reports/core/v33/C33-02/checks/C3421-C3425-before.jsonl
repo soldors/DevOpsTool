@@ -1,0 +1,30 @@
+{"Time":"2026-11-26T02:14:25.3234729+08:00","Action":"start","Package":"opstool/internal/core/sqltext"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics","Output":"=== RUN   TestV33C3421Diagnostics\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3421"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3421","Output":"=== RUN   TestV33C3421Diagnostics/C3421\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3421","Output":"--- PASS: TestV33C3421Diagnostics/C3421 (0.00s)\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3421","Elapsed":0}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3422"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3422","Output":"=== RUN   TestV33C3421Diagnostics/C3422\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3422","Output":"--- PASS: TestV33C3421Diagnostics/C3422 (0.00s)\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3422","Elapsed":0}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3423"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3423","Output":"=== RUN   TestV33C3421Diagnostics/C3423\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3423","Output":"--- PASS: TestV33C3421Diagnostics/C3423 (0.00s)\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3423","Elapsed":0}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3424"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3424","Output":"=== RUN   TestV33C3421Diagnostics/C3424\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3424","Output":"    v33_diagnostics_test.go:50: empty-statement diagnostics = []\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3424","Output":"--- FAIL: TestV33C3421Diagnostics/C3424 (0.00s)\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"fail","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3424","Elapsed":0}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3425"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3425","Output":"=== RUN   TestV33C3421Diagnostics/C3425\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3425","Output":"    v33_diagnostics_test.go:66: diagnostics = [], want one unknown_directive\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3425","Output":"--- FAIL: TestV33C3421Diagnostics/C3425 (0.00s)\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"fail","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics/C3425","Elapsed":0}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics","Output":"--- FAIL: TestV33C3421Diagnostics (0.00s)\n"}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"fail","Package":"opstool/internal/core/sqltext","Test":"TestV33C3421Diagnostics","Elapsed":0}
+{"Time":"2026-11-26T02:14:25.3352445+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"FAIL\n"}
+{"Time":"2026-11-26T02:14:25.3367984+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"FAIL\topstool/internal/core/sqltext\t0.013s\n"}
+{"Time":"2026-11-26T02:14:25.3367984+08:00","Action":"fail","Package":"opstool/internal/core/sqltext","Elapsed":0.013}
