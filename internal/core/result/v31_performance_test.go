@@ -3,6 +3,7 @@ package result
 import (
 	"crypto/sha256"
 	"fmt"
+	"math/big"
 	"runtime"
 	"sort"
 	"testing"
@@ -28,6 +29,10 @@ func TestV31C31Performance(t *testing.T) {
 	t.Run("C3233", func(t *testing.T) { testV31C3233(t) })
 	t.Run("C3234", func(t *testing.T) { testV31C3234(t) })
 	t.Run("C3235", func(t *testing.T) { testV31C3235(t) })
+	t.Run("C3236", func(t *testing.T) { testV31C3236(t) })
+	t.Run("C3237", func(t *testing.T) { testV31C3237(t) })
+	t.Run("C3239", func(t *testing.T) { testV31C3239(t) })
+	t.Run("C3240", func(t *testing.T) { testV31C3240(t) })
 }
 
 func testV31C3231(t *testing.T) {
@@ -134,6 +139,142 @@ func testV31C3235(t *testing.T) {
 	growth := int64(after.HeapAlloc) - int64(before.HeapAlloc)
 	t.Logf("full_text_filter rows=%d median_runs=3 ns_per_op=%d bytes_per_op=%d allocs_per_op=%d heap_growth_bytes=%d",
 		view.Total(), bench.NsPerOp(), bench.AllocedBytesPerOp(), bench.AllocsPerOp(), growth)
+}
+
+func testV31C3236(t *testing.T) {
+	snapshot, _ := v31BuildPerfSnapshot()
+	runtime.GC()
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	peak := before.HeapAlloc
+	var last *View
+	for i := 0; i < 20; i++ {
+		last = New(snapshot)
+		if err := last.Sort([]SortKey{{Column: 1}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := last.Filter([]Filter{{Column: 4, Op: OpContains, Value: "ROW"}}); err != nil {
+			t.Fatal(err)
+		}
+		_ = last.Page(0, 50)
+		var current runtime.MemStats
+		runtime.ReadMemStats(&current)
+		if current.HeapAlloc > peak {
+			peak = current.HeapAlloc
+		}
+	}
+	runtime.KeepAlive(last)
+	runtime.GC()
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	peakGrowth := int64(peak) - int64(before.HeapAlloc)
+	retained := int64(after.HeapAlloc) - int64(before.HeapAlloc)
+	if peakGrowth > 32*1024*1024 || retained > 4*1024*1024 {
+		t.Fatalf("repeated filtering memory too high: peak_growth=%d retained=%d", peakGrowth, retained)
+	}
+	t.Logf("repeated_views=20 peak_heap_growth_bytes=%d retained_after_gc_bytes=%d limits=32MiB,4MiB", peakGrowth, retained)
+}
+
+func testV31C3237(t *testing.T) {
+	values := v31NegativeExponentValues()
+	exact := v31MedianBenchmark(t, 3, func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			for _, text := range values {
+				value, ok := parseDecimal(text)
+				if !ok || !value.negative || value.zero {
+					b.Fatalf("invalid negative exponent value %q", text)
+				}
+			}
+			v31BenchmarkSink = len(values)
+		}
+	})
+	rational := v31MedianBenchmark(t, 3, func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			for _, text := range values {
+				if _, ok := new(big.Rat).SetString(text); !ok {
+					b.Fatalf("Rat rejected %q", text)
+				}
+			}
+			v31BenchmarkSink = len(values)
+		}
+	})
+	for i := 0; i < 100; i++ {
+		leftText, rightText := values[i], values[(i*37)%len(values)]
+		left, leftOK := parseDecimal(leftText)
+		right, rightOK := parseDecimal(rightText)
+		leftRat, leftRatOK := new(big.Rat).SetString(leftText)
+		rightRat, rightRatOK := new(big.Rat).SetString(rightText)
+		if !leftOK || !rightOK || !leftRatOK || !rightRatOK || left.compare(right) != leftRat.Cmp(rightRat) {
+			t.Fatalf("negative exponent oracle mismatch at %d", i)
+		}
+	}
+	t.Logf("negative_exponent_values=%d parse_calls_per_op=%d exact_ns=%d exact_allocs=%d rat_ns=%d rat_allocs=%d oracle_pairs=100",
+		len(values), len(values), exact.NsPerOp(), exact.AllocsPerOp(), rational.NsPerOp(), rational.AllocsPerOp())
+}
+
+func testV31C3239(t *testing.T) {
+	values := make([]string, 200)
+	for i := range values {
+		sign := ""
+		if i%2 == 0 {
+			sign = "-"
+		}
+		values[i] = fmt.Sprintf("%s%d.%03de%d", sign, i%97+1, i%997, (i%41)-20)
+	}
+	hash := sha256.New()
+	for _, leftText := range values {
+		left, leftOK := parseDecimal(leftText)
+		leftRat, leftRatOK := new(big.Rat).SetString(leftText)
+		if !leftOK || !leftRatOK {
+			t.Fatalf("property parser rejected %q", leftText)
+		}
+		for _, rightText := range values {
+			right, rightOK := parseDecimal(rightText)
+			rightRat, rightRatOK := new(big.Rat).SetString(rightText)
+			if !rightOK || !rightRatOK {
+				t.Fatalf("property parser rejected %q", rightText)
+			}
+			got, want := left.compare(right), leftRat.Cmp(rightRat)
+			if got != want {
+				t.Fatalf("property mismatch %q vs %q: %d != %d", leftText, rightText, got, want)
+			}
+			hash.Write([]byte{byte(got + 1)})
+		}
+	}
+	t.Logf("hotspot_change=none oracle=big.Rat values=%d pairs=%d comparison_sha256=%x",
+		len(values), len(values)*len(values), hash.Sum(nil))
+}
+
+func testV31C3240(t *testing.T) {
+	snapshot, _ := v31BuildPerfSnapshot()
+	bench := v31MedianBenchmark(t, 3, func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			view := New(snapshot)
+			if err := view.Sort([]SortKey{{Column: 2}}); err != nil {
+				b.Fatal(err)
+			}
+			v31BenchmarkSink = view.Total()
+		}
+	})
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	digest := v31OrderDigest(view)
+	const wantDigest = "88152db0e041a1cf2338da543a7f4d68eec5259f09fddfb6315c1d53f7450d67"
+	if digest != wantDigest {
+		t.Fatalf("cross-architecture order digest = %s, want %s", digest, wantDigest)
+	}
+	t.Logf("arch=%s pure_numeric_sort median_runs=3 ns_per_op=%d bytes_per_op=%d allocs_per_op=%d order_sha256=%s",
+		runtime.GOARCH, bench.NsPerOp(), bench.AllocedBytesPerOp(), bench.AllocsPerOp(), digest)
+}
+
+func v31NegativeExponentValues() []string {
+	values := make([]string, 10_000)
+	for i := range values {
+		values[i] = fmt.Sprintf("-%de-%d", 1+i%9, 1000+i)
+	}
+	return values
 }
 
 func v31BuildPerfSnapshot() (*core.ResultSnapshot, v31PerfStats) {

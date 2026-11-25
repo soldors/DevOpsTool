@@ -1,0 +1,14 @@
+{"Time":"2026-11-25T16:22:27.099991+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-25T16:22:27.1164613+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview"}
+{"Time":"2026-11-25T16:22:27.1164613+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview","Output":"=== RUN   TestV31C31Preview\n"}
+{"Time":"2026-11-25T16:22:27.1164613+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview/C3238"}
+{"Time":"2026-11-25T16:22:27.1164613+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview/C3238","Output":"=== RUN   TestV31C31Preview/C3238\n"}
+{"Time":"2026-11-25T16:22:27.1233933+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview/C3238","Output":"    v31_preview_test.go:52: source_rows=10000 preview_rows=10000 read_rows=10000 truncated=false last_index=9999\n"}
+{"Time":"2026-11-25T16:22:27.1233933+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview/C3238","Output":"    v31_preview_test.go:52: source_rows=10001 preview_rows=10000 read_rows=10000 truncated=true last_index=9999\n"}
+{"Time":"2026-11-25T16:22:27.1233933+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview/C3238","Output":"--- PASS: TestV31C31Preview/C3238 (0.00s)\n"}
+{"Time":"2026-11-25T16:22:27.1233933+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview/C3238","Elapsed":0}
+{"Time":"2026-11-25T16:22:27.1233933+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview","Output":"--- PASS: TestV31C31Preview (0.00s)\n"}
+{"Time":"2026-11-25T16:22:27.1233933+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV31C31Preview","Elapsed":0}
+{"Time":"2026-11-25T16:22:27.1233933+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-25T16:22:27.1243676+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t0.024s\n"}
+{"Time":"2026-11-25T16:22:27.1243676+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":0.024}

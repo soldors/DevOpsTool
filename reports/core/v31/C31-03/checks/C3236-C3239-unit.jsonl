@@ -1,0 +1,23 @@
+{"Time":"2026-11-25T16:18:53.8251697+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-25T16:18:53.8448858+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Performance"}
+{"Time":"2026-11-25T16:18:53.8448858+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance","Output":"=== RUN   TestV31C31Performance\n"}
+{"Time":"2026-11-25T16:18:53.8448858+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3236"}
+{"Time":"2026-11-25T16:18:53.8448858+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3236","Output":"=== RUN   TestV31C31Performance/C3236\n"}
+{"Time":"2026-11-25T16:18:54.1742363+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3236","Output":"    v31_performance_test.go:175: repeated_views=20 peak_heap_growth_bytes=5861512 retained_after_gc_bytes=-7748016 limits=32MiB,4MiB\n"}
+{"Time":"2026-11-25T16:18:54.1745394+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3236","Output":"--- PASS: TestV31C31Performance/C3236 (0.33s)\n"}
+{"Time":"2026-11-25T16:18:54.1745394+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3236","Elapsed":0.33}
+{"Time":"2026-11-25T16:18:54.1745394+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3237"}
+{"Time":"2026-11-25T16:18:54.1745394+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3237","Output":"=== RUN   TestV31C31Performance/C3237\n"}
+{"Time":"2026-11-25T16:18:55.3960281+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3237","Output":"    v31_performance_test.go:211: negative_exponent_values=10000 parse_calls_per_op=10000 exact_ns=554694 exact_allocs=0 rat_ns=187345500 rat_allocs=187595 oracle_pairs=100\n"}
+{"Time":"2026-11-25T16:18:55.396429+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3237","Output":"--- PASS: TestV31C31Performance/C3237 (1.22s)\n"}
+{"Time":"2026-11-25T16:18:55.396429+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3237","Elapsed":1.22}
+{"Time":"2026-11-25T16:18:55.3969356+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3239"}
+{"Time":"2026-11-25T16:18:55.3969356+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3239","Output":"=== RUN   TestV31C31Performance/C3239\n"}
+{"Time":"2026-11-25T16:18:55.4289128+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3239","Output":"    v31_performance_test.go:244: hotspot_change=none oracle=big.Rat values=200 pairs=40000 comparison_sha256=c88ae549c24436684cff33227f2a43fc9bdd716897e79da6a7473ae9ebd3f692\n"}
+{"Time":"2026-11-25T16:18:55.4292137+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3239","Output":"--- PASS: TestV31C31Performance/C3239 (0.03s)\n"}
+{"Time":"2026-11-25T16:18:55.4292137+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Performance/C3239","Elapsed":0.03}
+{"Time":"2026-11-25T16:18:55.4292137+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV31C31Performance","Output":"--- PASS: TestV31C31Performance (1.58s)\n"}
+{"Time":"2026-11-25T16:18:55.4292137+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV31C31Performance","Elapsed":1.58}
+{"Time":"2026-11-25T16:18:55.4292137+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-25T16:18:55.4335109+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t1.608s\n"}
+{"Time":"2026-11-25T16:18:55.4335109+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":1.608}
