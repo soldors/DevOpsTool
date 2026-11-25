@@ -4,3 +4,8 @@ C3252,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.js
 C3253,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3253,中文、补充平面 😀、逗号字段和双写引号均通过独立 CSV reader 原样读回。
 C3254,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3254,CSV 中 NULL 与空串都读回空字段；快照内 Value=nil 与 Value="" 的区别保持且未被修改。
 C3255,PASS,9d4361c78558094d98f70bb028c0645aa223c122,INJECT,checks/C3251-C3255.jsonl,TestV31C31Export/C3255,"IncludeHeader=false 时 BOM 后首记录直接为 a,1；独立 reader 仅读回 2 行数据且 Outcome.RowsWritten=2。"
+C3256,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3256,标准 reader 读回 4 条记录且每条 3 字段；数据行空字段总数 6，多空字段行结构稳定。
+C3257,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3257,空列投影在 BOM 后产生 3 个 CRLF 零字段记录；Outcome.RowsWritten=2 且字节数与文件一致。
+C3258,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3258,"重复列名按位置投影 2,0,2,1，行序 1,0；独立 reader 字段顺序与重复次数完全一致。"
+C3259,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3259,10 个公式防护样本按现行口径处理：危险前缀加单引号，负号十进制保留，非法负号文本加单引号。
+C3260,PASS,fc4a64f1c69b174d381eeb922519d37a74ce3306,INJECT,checks/C3256-C3260.jsonl,TestV31C31Export/C3260,"负号大整数、小数、科学计数及前导空格负值保留原样；+5/+1.20 按公式防护加单引号。"
