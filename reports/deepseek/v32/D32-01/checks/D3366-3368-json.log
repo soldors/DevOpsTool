@@ -1,0 +1,16 @@
+{"Time":"2026-11-25T16:21:33.4300124+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:21:33.4589352+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32HitTypesAcrossDPI"}
+{"Time":"2026-11-25T16:21:33.4596604+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HitTypesAcrossDPI","Output":"=== RUN   TestV32HitTypesAcrossDPI\n"}
+{"Time":"2026-11-25T16:21:33.4677129+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HitTypesAcrossDPI","Output":"--- PASS: TestV32HitTypesAcrossDPI (0.01s)\n"}
+{"Time":"2026-11-25T16:21:33.4677129+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32HitTypesAcrossDPI","Elapsed":0.01}
+{"Time":"2026-11-25T16:21:33.4677129+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ControlRectsDisjoint"}
+{"Time":"2026-11-25T16:21:33.4677129+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ControlRectsDisjoint","Output":"=== RUN   TestV32ControlRectsDisjoint\n"}
+{"Time":"2026-11-25T16:21:33.4698786+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ControlRectsDisjoint","Output":"--- PASS: TestV32ControlRectsDisjoint (0.00s)\n"}
+{"Time":"2026-11-25T16:21:33.4698786+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ControlRectsDisjoint","Elapsed":0}
+{"Time":"2026-11-25T16:21:33.4698786+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32MaximizeEdgeAndRestore"}
+{"Time":"2026-11-25T16:21:33.4698786+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32MaximizeEdgeAndRestore","Output":"=== RUN   TestV32MaximizeEdgeAndRestore\n"}
+{"Time":"2026-11-25T16:21:33.4716778+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32MaximizeEdgeAndRestore","Output":"--- PASS: TestV32MaximizeEdgeAndRestore (0.00s)\n"}
+{"Time":"2026-11-25T16:21:33.4716778+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32MaximizeEdgeAndRestore","Elapsed":0}
+{"Time":"2026-11-25T16:21:33.4746894+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:21:33.4813875+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.051s\n"}
+{"Time":"2026-11-25T16:21:33.4813875+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.051}
