@@ -31,6 +31,7 @@ func TestV31C31WindowsFS(t *testing.T) {
 	t.Run("C3268", func(t *testing.T) { testV31C3268(t) })
 	t.Run("C3269", func(t *testing.T) { testV31C3269(t) })
 	t.Run("C3270", func(t *testing.T) { testV31C3270(t) })
+	t.Run("C3296", func(t *testing.T) { testV31C3296(t) })
 }
 
 func testV31C3261(t *testing.T) {
@@ -273,6 +274,43 @@ func testV31C3270(t *testing.T) {
 		t.Fatalf("architecture replacement = %q outcome=%+v", data, outcome)
 	}
 	t.Logf("arch=%s replacement=success rows=1 bytes=%d sha256=%s", runtime.GOARCH, len(data), v31WindowsHash(data))
+}
+
+func testV31C3296(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "shared.csv")
+	old := []byte("old-shared-version")
+	if err := os.WriteFile(path, old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader := v31WindowsOpen(t, path, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE)
+	service := NewService(core.NewDispatcher())
+	_, err := service.StartSync(context.Background(), Request{
+		TargetPath: path, Snapshot: snap([][]string{{"new"}}, core.Column{Name: "value"}), IncludeHeader: true,
+	})
+	service.Close()
+	if err != nil {
+		reader.Close()
+		t.Fatal(err)
+	}
+	if _, err := reader.Seek(0, io.SeekStart); err != nil {
+		reader.Close()
+		t.Fatal(err)
+	}
+	oldData, err := io.ReadAll(reader)
+	if err != nil {
+		reader.Close()
+		t.Fatal(err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	newData := c9ReadFile(t, path)
+	if !bytes.Equal(oldData, old) || bytes.Equal(oldData, newData) || !bytes.Contains(newData, []byte("new")) {
+		t.Fatalf("shared replacement old=%q new=%q", oldData, newData)
+	}
+	c5AssertNoPart(t, dir)
+	t.Logf("old_handle_shared_delete=true old_sha256=%s new_sha256=%s old_handle_complete=true new_path_complete=true", v31WindowsHash(oldData), v31WindowsHash(newData))
 }
 
 func v31WindowsOpen(t *testing.T, path string, share uint32) *os.File {

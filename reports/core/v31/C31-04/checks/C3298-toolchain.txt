@@ -1,0 +1,4 @@
+windows
+amd64
+0
+gcc

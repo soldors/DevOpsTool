@@ -1,0 +1,10 @@
+script=checks/rerun-c31-04.sh
+script_exit=0
+output_root=D:/Codes/DevOpsTool/.cache/v31-core-build/C31-04/script-check
+export_named_run=48 export_named_pass=48 fail=0 skip=0
+result_postgres_named_run=144 result_postgres_named_pass=144 fail=0 skip=0
+export_live_named_run=4 export_live_named_pass=4 fail=0 skip=0
+vet_output_bytes=0
+amd64_sha256=edb6db5b50d042f1280409796158274b8440d41b9009b2dad923dcef0bfb2a70
+x86_sha256=d28e07468326080cc614f17cb17646a3f665c82a1ff8104ee1a34564b1beaf7a
+race_status=BLOCKED gcc not found; Race was not executed
