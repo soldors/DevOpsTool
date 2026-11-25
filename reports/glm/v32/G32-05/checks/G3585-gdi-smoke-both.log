@@ -1,0 +1,7 @@
+G3585 · 当前机逐个 GDI 冒烟
+OpsTool-Demo-x64.exe -smoke
+  PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+  exit code: 0
+OpsTool-Demo-x86.exe -smoke
+  PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
+  exit code: 0

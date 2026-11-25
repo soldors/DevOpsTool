@@ -1,0 +1,4 @@
+G3584 · 产物 SHA256 / 源码 / 架构 / 工具链 / 路径清单
+源码：本工作树 HEAD；工具链：go1.26.1 CGO_ENABLED=0 GOTOOLCHAIN=local
+candidates/OpsTool-Demo-x64.exe  amd64 (PE32+)  sha256: 756a7991fd7811fd1ece296e386d598320edff6f22a5f07081657f8be6fe0726
+candidates/OpsTool-Demo-x86.exe  386  (PE32)   sha256: 79f106a5c7619812e7b03eb6703baa89eba0a5e0ae28086d1c04c97d0817a4fc

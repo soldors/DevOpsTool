@@ -1,0 +1,5 @@
+G3583 · Win7 补丁工具链候选产出或缺项报告
+缺项：本机未安装 Windows 7 补丁版 Go 工具链（go7/win7 patched go.exe 检索无果）。
+现状：标准 x86 候选（PE32 i386, 6.01 GUI）已产出并可冒烟，但 Win7 补丁工具链不在机。
+历史口径：a2be99f 时代的 Win7 SP1 x86 候选由用户手测确认（d8f9a951/bf5bc496）。
+复跑条件：提供 win7 patched go.exe 后按 scripts/build.ps1 -Win7 -GoExe <路径> 产出并补 SHA256。

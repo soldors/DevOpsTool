@@ -1,0 +1,8 @@
+G3581/G3582 · 干净源码双架构构建（G3581 x64 / G3582 x86）
+=========================================================
+工具链：go1.26.1 windows/amd64（GOTOOLCHAIN=local, CGO_ENABLED=0）
+构建入口：scripts/build.ps1 -Arch all（-H=windowsgui -s -w）
+产物：
+  dist/OpsTool-Demo-x64.exe  PE32+ x86-64, 6.01 GUI, 8 sections（x64 验证 ✓）
+  dist/OpsTool-Demo-x86.exe  PE32 Intel i386, 6.01 GUI, 6 sections（x86 验证 ✓）
+同源：两产物均来自本工作树同一提交源码（无 vendor/依赖改动）。

@@ -1,0 +1,5 @@
+G3581 · 干净源码 x64 构建
+工具链：go1.26.1 windows/amd64（GOTOOLCHAIN=local, CGO_ENABLED=0）
+入口：scripts/build.ps1 -Arch all（-H=windowsgui -s -w）
+产物：D:/Codes/DevOpsTool/.cache/v32-glm-repair/candidates/OpsTool-Demo-x64.exe
+  PE32+ x86-64, 6.01 GUI, 8 sections

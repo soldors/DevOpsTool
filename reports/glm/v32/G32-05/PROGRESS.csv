@@ -24,3 +24,13 @@ G3572,PARTIAL,6e26df08b5a5c56ccfc8bbb57ca1d237634ed058,TARGET,checks/G3572-targe
 G3573,PARTIAL,6e26df08b5a5c56ccfc8bbb57ca1d237634ed058,TARGET,checks/G3573-target-missing.log,,目标机缺项:无独立Win10装置 复跑条件见记录
 G3574,PARTIAL,6e26df08b5a5c56ccfc8bbb57ca1d237634ed058,TARGET,checks/G3574-target-missing.log,,目标机缺项:无Win10/11对照装置 复跑条件见记录
 G3575,PARTIAL,6e26df08b5a5c56ccfc8bbb57ca1d237634ed058,TARGET,checks/G3575-target-missing.log,,目标机缺项:无真实125/150缩放装置 复跑条件见记录
+G3576,PARTIAL,16f36167958926cb7468be4a3b7f91797d53a12c,TARGET,checks/G3576-target-missing.log,,异DPI双屏缺项 复跑条件见记录
+G3577,PARTIAL,16f36167958926cb7468be4a3b7f91797d53a12c,TARGET,checks/G3577-target-missing.log,,RDP会话缺项 复跑条件见记录
+G3578,PARTIAL,16f36167958926cb7468be4a3b7f91797d53a12c,LOCAL,checks/G3578-real-ime-partial.log,,真实拼音需真人键入 WM_CHAR组合通道已验 复跑条件见记录
+G3579,PARTIAL,16f36167958926cb7468be4a3b7f91797d53a12c,TARGET,checks/G3579-target-missing.log,,读屏装置缺项 复跑条件见记录
+G3580,PASS,16f36167958926cb7468be4a3b7f91797d53a12c,SOURCE,checks/G3580-manual-test-steps.log,,各环境最短手测步骤与停止条件汇总
+G3581,PASS,1ef9dc57c7def0072ce819315e886b5c777c7bf0,BUILD,checks/G3581-3582-build-both-arch.log,,干净源码x64构建工具链记录
+G3582,PASS,1ef9dc57c7def0072ce819315e886b5c777c7bf0,BUILD,checks/G3581-3582-build-both-arch.log,,同源x86构建PE32架构核对
+G3583,PARTIAL,1ef9dc57c7def0072ce819315e886b5c777c7bf0,BUILD,checks/G3583-win7-toolchain-gap.log,,Win7补丁工具链缺项报告 历史口径引a2be99f 复跑条件见记录
+G3584,PASS,1ef9dc57c7def0072ce819315e886b5c777c7bf0,BUILD,checks/G3584-artifact-sha256.log,,产物SHA256源码架构工具链路径清单
+G3585,PASS,1ef9dc57c7def0072ce819315e886b5c777c7bf0,LOCAL,checks/G3585-gdi-smoke-both.log,,当前机逐个GDI冒烟双产物退出码0
