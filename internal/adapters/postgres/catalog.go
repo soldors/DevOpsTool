@@ -71,14 +71,15 @@ func (a *Adapter) Databases(ctx context.Context, t core.Target, s core.Secrets, 
 	var out []core.DatabaseInfo
 	err := a.withConn(ctx, useDatabase(t, ""), s, "", func(conn *pgx.Conn) error {
 		if err := conn.QueryRow(ctx,
-			`SELECT count(*) FROM pg_catalog.pg_database d WHERE d.datallowconn`).Scan(&total); err != nil {
+			`SELECT count(*) FROM pg_catalog.pg_database d
+			 WHERE d.datallowconn AND pg_catalog.has_database_privilege(d.oid, 'CONNECT')`).Scan(&total); err != nil {
 			return err
 		}
 		rows, err := conn.Query(ctx, `
 			SELECT d.datname, pg_catalog.pg_get_userbyid(d.datdba),
 			       COALESCE(pg_catalog.shobj_description(d.oid, 'pg_database'), '')
 			FROM pg_catalog.pg_database d
-			WHERE d.datallowconn
+			WHERE d.datallowconn AND pg_catalog.has_database_privilege(d.oid, 'CONNECT')
 			ORDER BY d.datname LIMIT $1 OFFSET $2`, limit, offset)
 		if err != nil {
 			return err
@@ -109,7 +110,8 @@ func (a *Adapter) Schemas(ctx context.Context, t core.Target, s core.Secrets, da
 	err := a.withConn(ctx, useDatabase(t, database), s, database, func(conn *pgx.Conn) error {
 		if err := conn.QueryRow(ctx, `
 			SELECT count(*) FROM pg_catalog.pg_namespace n
-			WHERE n.nspname NOT LIKE 'pg\_temp\_%' AND n.nspname NOT LIKE 'pg\_toast\_%'`).Scan(&total); err != nil {
+			WHERE n.nspname NOT LIKE 'pg\_temp\_%' AND n.nspname NOT LIKE 'pg\_toast\_%'
+			  AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')`).Scan(&total); err != nil {
 			return err
 		}
 		rows, err := conn.Query(ctx, `
@@ -117,6 +119,7 @@ func (a *Adapter) Schemas(ctx context.Context, t core.Target, s core.Secrets, da
 			       COALESCE(pg_catalog.obj_description(n.oid, 'pg_namespace'), '')
 			FROM pg_catalog.pg_namespace n
 			WHERE n.nspname NOT LIKE 'pg\_temp\_%' AND n.nspname NOT LIKE 'pg\_toast\_%'
+			  AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')
 			ORDER BY n.nspname LIMIT $1 OFFSET $2`, limit, offset)
 		if err != nil {
 			return err
@@ -152,7 +155,9 @@ func (a *Adapter) Relations(ctx context.Context, t core.Target, s core.Secrets, 
 		if err := conn.QueryRow(ctx, `
 			SELECT count(*) FROM pg_catalog.pg_class c
 			JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-			WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p')`, schema).Scan(&total); err != nil {
+			WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p')
+			  AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')
+			  AND pg_catalog.has_table_privilege(c.oid, 'SELECT')`, schema).Scan(&total); err != nil {
 			return err
 		}
 		rows, err := conn.Query(ctx, `
@@ -160,6 +165,8 @@ func (a *Adapter) Relations(ctx context.Context, t core.Target, s core.Secrets, 
 			FROM pg_catalog.pg_class c
 			JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 			WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p')
+			  AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')
+			  AND pg_catalog.has_table_privilege(c.oid, 'SELECT')
 			ORDER BY c.relname LIMIT $2 OFFSET $3`, schema, limit, offset)
 		if err != nil {
 			return err
@@ -207,7 +214,9 @@ func (a *Adapter) Columns(ctx context.Context, t core.Target, s core.Secrets, da
 			SELECT count(*) FROM pg_catalog.pg_attribute a
 			JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
 			JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-			WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped`, schema, relation).Scan(&total); err != nil {
+			WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped
+			  AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')
+			  AND pg_catalog.has_table_privilege(c.oid, 'SELECT')`, schema, relation).Scan(&total); err != nil {
 			return err
 		}
 		rows, err := conn.Query(ctx, `
@@ -221,6 +230,8 @@ func (a *Adapter) Columns(ctx context.Context, t core.Target, s core.Secrets, da
 			JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 			LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
 			WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped
+			  AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')
+			  AND pg_catalog.has_table_privilege(c.oid, 'SELECT')
 			ORDER BY a.attnum LIMIT $3 OFFSET $4`, schema, relation, limit, offset)
 		if err != nil {
 			return err
