@@ -1,0 +1,50 @@
+Pkg,Round,Layer,v31Evidence,Observation,ThisRoundPlan
+D31-01,D3116,INJECT,checks/D3116-doubleclick.md,"品牌区与最大化命中已验证，缺独占前台双击及矩形对照",need exclusive foreground
+D31-01,D3117,INJECT,checks/D3117-drag-restore.md,"标题栏与主题设置命中已验证，缺独占前台拖动落点和还原矩形",need exclusive foreground
+D31-01,D3131,TARGET,checks/D3131.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3132,TARGET,checks/D3132.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3133,TARGET,checks/D3133.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3134,TARGET,checks/D3134.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3135,TARGET,checks/D3135.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3136,TARGET,checks/D3136.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3137,TARGET,checks/D3137.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3138,TARGET,checks/D3138.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3139,TARGET,checks/D3139.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-01,D3140,TARGET,checks/D3140.md,"环境缺失;已登记范围或模拟几何;复跑见该文件",need target machine / real DPI / RDP
+D31-02,D3181,LOCAL,checks/D3181.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3182,LOCAL,checks/D3182.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3183,LOCAL,checks/D3183.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3184,LOCAL,checks/D3184.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3185,LOCAL,checks/D3185.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3186,LOCAL,checks/D3186.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3187,TARGET,checks/D3187.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need target machine / real DPI / RDP
+D31-02,D3188,LOCAL,checks/D3188.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3189,LOCAL,checks/D3189.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-02,D3190,SOURCE,checks/D3190.md,"环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件",need real IME foreground
+D31-03,D3218,LOCAL,checks/D3218-clipboard.md,"系统剪贴板独立读回需专用会话;注入路径已验",need dedicated clipboard session
+D31-03,D3221,LOCAL,checks/D3221.md,"前台导出取消无文件需独占前台;注入快照/关窗已覆",need exclusive foreground
+D31-03,D3222,LOCAL,checks/D3222.md,"前台拒绝覆盖需独占前台",need exclusive foreground
+D31-03,D3223,LOCAL,checks/D3223.md,"前台接受覆盖独立读回需独占前台",need exclusive foreground
+D31-03,D3224,LOCAL,checks/D3224.md,"关闭原生保存Enter重开需独占前台+实体键",need exclusive foreground
+D31-03,D3244,LOCAL,checks/D3244-saveas.md,"真实另存为按候选SHA对账需独占前台;注入路径已验",need exclusive foreground
+D31-03,D3246,LOCAL,checks/D3246-dpi-picker.md,"切DPI后选择器回焦需异DPI+前台;注入回焦已验",need exclusive foreground
+D31-04,D3251,LOCAL,checks/D3251-external.md,"外部UIA客户端阳性对照需独立进程;provider事件已注入验",need exclusive foreground
+D31-04,D3257,LOCAL,checks/D3257-bounds.md,"移动后Bounds变化需外部客户端+前台",need exclusive foreground
+D31-04,D3258,LOCAL,checks/D3258-minimize.md,"最小化外部命中需外部客户端+前台;FromPoint逻辑已测",need exclusive foreground
+D31-04,D3259,LOCAL,checks/D3259-restore.md,"恢复后命中原节点需外部客户端+前台",need exclusive foreground
+D31-04,D3271,LOCAL,checks/D3271.md,"Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件",need Narrator/Inspect foreground
+D31-04,D3272,LOCAL,checks/D3272.md,"Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件",need Narrator/Inspect foreground
+D31-04,D3273,LOCAL,checks/D3273.md,"Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件",need Narrator/Inspect foreground
+D31-04,D3274,LOCAL,checks/D3274.md,"Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件",need Narrator/Inspect foreground
+D31-04,D3275,LOCAL,checks/D3275.md,"Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件",need Narrator/Inspect foreground
+D31-04,D3277,LOCAL,checks/D3277-occlusion.md,"遮挡外部命中需前台;FromPoint逻辑已测",need exclusive foreground
+D31-04,D3291,LOCAL,checks/D3291-dualarch-ext.md,"双架构外部客户端事件需外部客户端;注入计数同源",need exclusive foreground
+D31-04,D3292,LOCAL,checks/D3292-samedpi.md,"同DPI屏幕边界需外部客户端+前台",need exclusive foreground
+D31-05,D3312,TARGET,checks/D3312.md,"Win7x64首帧/字体手册已给 需目标机实测",need target machine / real DPI / RDP
+D31-05,D3313,TARGET,checks/D3313.md,"Win10启动重开手册已给 需目标机",need target machine / real DPI / RDP
+D31-05,D3315,TARGET,checks/D3315.md,"另存为四步手册已给 需独占前台;注入已验",need target machine / real DPI / RDP
+D31-05,D3316,TARGET,checks/D3316.md,"中文IME手册已给 需专用前台;注入状态机已验",need target machine / real DPI / RDP
+D31-05,D3317,TARGET,checks/D3317.md,"多屏DPI记录格式已给 需异DPI双屏",need target machine / real DPI / RDP
+D31-05,D3318,TARGET,checks/D3318.md,"RDP重连记录项已给 无RDP环境",need target machine / real DPI / RDP
+D31-05,D3319,TARGET,checks/D3319.md,"读屏转述项已给 需Narrator前台;程序注解已备",need target machine / real DPI / RDP
+D31-05,D3334,LOCAL,checks/D3334-ime.md,"IME候选配对需专用前台;组合状态机已验",need real IME foreground

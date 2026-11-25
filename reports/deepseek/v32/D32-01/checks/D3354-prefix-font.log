@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T16:08:15.3178711+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:08:15.341573+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics"}
+{"Time":"2026-11-25T16:08:15.3421103+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"=== RUN   TestPrefixReproEmptyStackPanics\n"}
+{"Time":"2026-11-25T16:08:15.3486926+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"--- FAIL: TestPrefixReproEmptyStackPanics (0.01s)\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"panic: runtime error: index out of range [-1] [recovered, repanicked]\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"goroutine 8 [running]:\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"testing.tRunner.func1.2({0x7ff634628a20, 0xa53253d4c48})\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\tC:/Program Files/Go/src/testing/testing.go:1974 +0x239\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"testing.tRunner.func1()\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\tC:/Program Files/Go/src/testing/testing.go:1977 +0x349\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"panic({0x7ff634628a20?, 0xa53253d4c48?})\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\tC:/Program Files/Go/src/runtime/panic.go:860 +0x13a\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"opstool/cmd/opstool.pickAvailable({0x0, 0x0, 0xa5325321f48?})\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\tC:/Users/admin/AppData/Local/Temp/v32-prefix-5f0a9ab5b28c4ac9babade40b2d1be4d/cmd/opstool/font_windows.go:107 +0x22b\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"opstool/cmd/opstool.TestPrefixReproEmptyStackPanics(0xa5325262400?)\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\tC:/Users/admin/AppData/Local/Temp/v32-prefix-5f0a9ab5b28c4ac9babade40b2d1be4d/cmd/opstool/zz_prefix_repro_test.go:7 +0x1a\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"testing.tRunner(0xa5325262400, 0x7ff6346d06e0)\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\tC:/Program Files/Go/src/testing/testing.go:2036 +0xc3\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-11-25T16:08:15.3508404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Output":"\tC:/Program Files/Go/src/testing/testing.go:2101 +0x4a9\n"}
+{"Time":"2026-11-25T16:08:15.3553435+08:00","Action":"fail","Package":"opstool/cmd/opstool","Test":"TestPrefixReproEmptyStackPanics","Elapsed":0.01}
+{"Time":"2026-11-25T16:08:15.3553435+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t0.037s\n"}
+{"Time":"2026-11-25T16:08:15.3553435+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":0.037}

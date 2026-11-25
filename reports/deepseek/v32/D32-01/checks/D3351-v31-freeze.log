@@ -1,0 +1,14 @@
+v31 HEAD = 9257f81f135d58e6e0ea2812715495e1e2eb24ca
+v31 tag chain:
+  D31-01 start=5e55a30b5ce668dd4b6d45ec660fbbe94e134068 end=4a968944736023871a26b7d8561cd3461c97e968
+  D31-02 start=4a968944736023871a26b7d8561cd3461c97e968 end=46c6f39eebe8a186fe05e7a0779dbd149847d33c
+  D31-03 start=46c6f39eebe8a186fe05e7a0779dbd149847d33c end=d90c0538e72d6a910cb6c36d7ecb3321d1b46c98
+  D31-04 start=d90c0538e72d6a910cb6c36d7ecb3321d1b46c98 end=6e944241a2d8037035ff506ab8c406300f62711f
+  D31-05 start=6e944241a2d8037035ff506ab8c406300f62711f end=9257f81f135d58e6e0ea2812715495e1e2eb24ca
+
+current main fixes (v32 branch):
+  1ca823b1 Prepare DeepSeek v32 task queue from reviewed integration
+  bf4d6de4 Record audited v31 DeepSeek scope and candidate provenance
+  2d550349 Preserve SQL find focus and handle empty font fallbacks
+
+v32 baseline tag: 1ca823b1d611eadca539a89ae1b4507e53a10ad0
