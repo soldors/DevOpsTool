@@ -1,0 +1,20 @@
+{"Time":"2026-11-25T14:28:15.0437372+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T14:28:15.0747215+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ChainQueryCopyCSV"}
+{"Time":"2026-11-25T14:28:15.0747215+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ChainQueryCopyCSV","Output":"=== RUN   TestV31ChainQueryCopyCSV\n"}
+{"Time":"2026-11-25T14:28:15.4195459+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ChainQueryCopyCSV","Output":"--- PASS: TestV31ChainQueryCopyCSV (0.35s)\n"}
+{"Time":"2026-11-25T14:28:15.4195459+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ChainQueryCopyCSV","Elapsed":0.35}
+{"Time":"2026-11-25T14:28:15.4195459+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31DefaultFocusHitRange"}
+{"Time":"2026-11-25T14:28:15.4195459+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31DefaultFocusHitRange","Output":"=== RUN   TestV31DefaultFocusHitRange\n"}
+{"Time":"2026-11-25T14:28:15.4200601+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31DefaultFocusHitRange","Output":"--- PASS: TestV31DefaultFocusHitRange (0.00s)\n"}
+{"Time":"2026-11-25T14:28:15.4200601+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31DefaultFocusHitRange","Elapsed":0}
+{"Time":"2026-11-25T14:28:15.4200601+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsResultTree"}
+{"Time":"2026-11-25T14:28:15.4200601+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsResultTree","Output":"=== RUN   TestV31ThemeKeepsResultTree\n"}
+{"Time":"2026-11-25T14:28:15.4205915+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsResultTree","Output":"--- PASS: TestV31ThemeKeepsResultTree (0.00s)\n"}
+{"Time":"2026-11-25T14:28:15.4205915+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ThemeKeepsResultTree","Elapsed":0}
+{"Time":"2026-11-25T14:28:15.4205915+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31SplitterRecoverAdjust"}
+{"Time":"2026-11-25T14:28:15.4205915+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31SplitterRecoverAdjust","Output":"=== RUN   TestV31SplitterRecoverAdjust\n"}
+{"Time":"2026-11-25T14:28:15.4211193+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31SplitterRecoverAdjust","Output":"--- PASS: TestV31SplitterRecoverAdjust (0.00s)\n"}
+{"Time":"2026-11-25T14:28:15.4211193+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31SplitterRecoverAdjust","Elapsed":0}
+{"Time":"2026-11-25T14:28:15.4281427+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T14:28:15.4335727+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.390s\n"}
+{"Time":"2026-11-25T14:28:15.4335727+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.39}
