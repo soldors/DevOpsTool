@@ -1,0 +1,33 @@
+{"Time":"2026-11-26T02:21:01.1644282+08:00","Action":"start","Package":"opstool/internal/core/sqltext"}
+{"Time":"2026-11-26T02:21:01.176139+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline"}
+{"Time":"2026-11-26T02:21:01.176139+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline","Output":"=== RUN   TestV33C3441Baseline\n"}
+{"Time":"2026-11-26T02:21:01.176139+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3441"}
+{"Time":"2026-11-26T02:21:01.176139+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3441","Output":"=== RUN   TestV33C3441Baseline/C3441\n"}
+{"Time":"2026-11-26T02:21:01.176139+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3441","Output":"    v33_baseline_test.go:26: short bytes=9 allocations_per_run=1.00\n"}
+{"Time":"2026-11-26T02:21:01.176139+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3442"}
+{"Time":"2026-11-26T02:21:01.176139+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3442","Output":"=== RUN   TestV33C3441Baseline/C3442\n"}
+{"Time":"2026-11-26T02:21:01.1766822+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3442","Output":"    v33_baseline_test.go:31: multiline bytes=51 allocations_per_run=1.00\n"}
+{"Time":"2026-11-26T02:21:01.1766822+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3443"}
+{"Time":"2026-11-26T02:21:01.1766822+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3443","Output":"=== RUN   TestV33C3441Baseline/C3443\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3443","Output":"    v33_baseline_test.go:36: long_comment bytes=7184 allocations_per_run=1.00\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3444"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3444","Output":"=== RUN   TestV33C3441Baseline/C3444\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3444","Output":"    v33_baseline_test.go:45: cjk_statements=3 bytes=63 allocations_per_run=2.00\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3445"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3445","Output":"=== RUN   TestV33C3441Baseline/C3445\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3445","Output":"    v33_baseline_test.go:50: stale_selection bytes=13 allocations_per_run=1.00\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline","Output":"--- PASS: TestV33C3441Baseline (0.00s)\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3441","Output":"    --- PASS: TestV33C3441Baseline/C3441 (0.00s)\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3441","Elapsed":0}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3442","Output":"    --- PASS: TestV33C3441Baseline/C3442 (0.00s)\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3442","Elapsed":0}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3443","Output":"    --- PASS: TestV33C3441Baseline/C3443 (0.00s)\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3443","Elapsed":0}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3444","Output":"    --- PASS: TestV33C3441Baseline/C3444 (0.00s)\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3444","Elapsed":0}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3445","Output":"    --- PASS: TestV33C3441Baseline/C3445 (0.00s)\n"}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline/C3445","Elapsed":0}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3441Baseline","Elapsed":0}
+{"Time":"2026-11-26T02:21:01.1771977+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"PASS\n"}
+{"Time":"2026-11-26T02:21:01.1793343+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"ok  \topstool/internal/core/sqltext\t0.015s\n"}
+{"Time":"2026-11-26T02:21:01.1793343+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Elapsed":0.015}
