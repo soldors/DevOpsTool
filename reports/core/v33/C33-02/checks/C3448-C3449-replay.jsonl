@@ -1,0 +1,52 @@
+{"Time":"2026-11-26T02:22:36.0924417+08:00","Action":"start","Package":"opstool/internal/core/sqltext"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties","Output":"=== RUN   TestV33C3436CounterexamplesAndProperties\n"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3436"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3436","Output":"=== RUN   TestV33C3436CounterexamplesAndProperties/C3436\n"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3436","Output":"--- PASS: TestV33C3436CounterexamplesAndProperties/C3436 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3436","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3437"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3437","Output":"=== RUN   TestV33C3436CounterexamplesAndProperties/C3437\n"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3437","Output":"--- PASS: TestV33C3436CounterexamplesAndProperties/C3437 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3437","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3438"}
+{"Time":"2026-11-26T02:22:36.1030482+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3438","Output":"=== RUN   TestV33C3436CounterexamplesAndProperties/C3438\n"}
+{"Time":"2026-11-26T02:22:36.105452+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3438","Output":"--- PASS: TestV33C3436CounterexamplesAndProperties/C3438 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.105452+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3438","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.105452+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3439"}
+{"Time":"2026-11-26T02:22:36.105452+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3439","Output":"=== RUN   TestV33C3436CounterexamplesAndProperties/C3439\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3439","Output":"--- PASS: TestV33C3436CounterexamplesAndProperties/C3439 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3439","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3440"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3440","Output":"=== RUN   TestV33C3436CounterexamplesAndProperties/C3440\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3440","Output":"--- PASS: TestV33C3436CounterexamplesAndProperties/C3440 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties/C3440","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties","Output":"--- PASS: TestV33C3436CounterexamplesAndProperties (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3436CounterexamplesAndProperties","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection","Output":"=== RUN   TestV33C3401DefaultSelection\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3401"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3401","Output":"=== RUN   TestV33C3401DefaultSelection/C3401\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3401","Output":"--- PASS: TestV33C3401DefaultSelection/C3401 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3401","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3402"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3402","Output":"=== RUN   TestV33C3401DefaultSelection/C3402\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3402","Output":"--- PASS: TestV33C3401DefaultSelection/C3402 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3402","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3403"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3403","Output":"=== RUN   TestV33C3401DefaultSelection/C3403\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3403","Output":"--- PASS: TestV33C3401DefaultSelection/C3403 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3403","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3404"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3404","Output":"=== RUN   TestV33C3401DefaultSelection/C3404\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3404","Output":"--- PASS: TestV33C3401DefaultSelection/C3404 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3404","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"run","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3405"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3405","Output":"=== RUN   TestV33C3401DefaultSelection/C3405\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3405","Output":"--- PASS: TestV33C3401DefaultSelection/C3405 (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection/C3405","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection","Output":"--- PASS: TestV33C3401DefaultSelection (0.00s)\n"}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Test":"TestV33C3401DefaultSelection","Elapsed":0}
+{"Time":"2026-11-26T02:22:36.106009+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"PASS\n"}
+{"Time":"2026-11-26T02:22:36.1076623+08:00","Action":"output","Package":"opstool/internal/core/sqltext","Output":"ok  \topstool/internal/core/sqltext\t0.015s\n"}
+{"Time":"2026-11-26T02:22:36.1076623+08:00","Action":"pass","Package":"opstool/internal/core/sqltext","Elapsed":0.015}
