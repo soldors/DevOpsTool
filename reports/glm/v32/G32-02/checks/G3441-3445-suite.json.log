@@ -1,0 +1,30 @@
+{"Time":"2026-11-25T17:43:04.1441066+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:43:04.1642805+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest"}
+{"Time":"2026-11-25T17:43:04.1642805+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"=== RUN   TestNV32G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-25T17:43:04.1680996+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"    ui_v32_modules_followup_windows_test.go:348: G2 api.json sha256=0d7fec238442081462734f1943bee3e621414758f67b367abe55b2997123113d requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-25T17:43:04.1752267+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"--- PASS: TestNV32G2TwoRequestDiskDigest (0.00s)\n"}
+{"Time":"2026-11-25T17:43:04.1752267+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Elapsed":0}
+{"Time":"2026-11-25T17:43:04.1752267+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry"}
+{"Time":"2026-11-25T17:43:04.1752267+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"=== RUN   TestNV32G4InFlightCancelTabSwitchRetry\n"}
+{"Time":"2026-11-25T17:43:34.2051558+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"    ui_v32_modules_followup_windows_test.go:2872: G4 审计归属 map[req-668ec86fa3af72c1232ee1c1:failed req-7c48eb44f1f098dca0a3fcf5:succeeded req-cf104530468ee562e5e2ce6f:succeeded]；B 响应保持\n"}
+{"Time":"2026-11-25T17:43:34.2061782+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"--- PASS: TestNV32G4InFlightCancelTabSwitchRetry (30.04s)\n"}
+{"Time":"2026-11-25T17:43:34.2061782+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Elapsed":30.04}
+{"Time":"2026-11-25T17:43:34.2067461+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G411ThreeDraftClasses"}
+{"Time":"2026-11-25T17:43:34.2067461+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G411ThreeDraftClasses","Output":"=== RUN   TestV702G411ThreeDraftClasses\n"}
+{"Time":"2026-11-25T17:43:34.2072685+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G411ThreeDraftClasses","Output":"--- PASS: TestV702G411ThreeDraftClasses (0.00s)\n"}
+{"Time":"2026-11-25T17:43:34.2072685+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G411ThreeDraftClasses","Elapsed":0}
+{"Time":"2026-11-25T17:43:34.2072685+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce"}
+{"Time":"2026-11-25T17:43:34.2072685+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce","Output":"=== RUN   TestV702G419OrphanOnce\n"}
+{"Time":"2026-11-25T17:43:34.2072685+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce","Output":"--- PASS: TestV702G419OrphanOnce (0.00s)\n"}
+{"Time":"2026-11-25T17:43:34.2072685+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce","Elapsed":0}
+{"Time":"2026-11-25T17:43:34.2072685+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:43:34.2131292+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t30.068s\n"}
+{"Time":"2026-11-25T17:43:34.2131292+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":30.069}
+{"Time":"2026-11-25T17:44:02.3698368+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:44:02.3894869+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G414Fixtures"}
+{"Time":"2026-11-25T17:44:02.3894869+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G414Fixtures","Output":"=== RUN   TestV702G414Fixtures\n"}
+{"Time":"2026-11-25T17:44:02.3940232+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G414Fixtures","Output":"--- PASS: TestV702G414Fixtures (0.00s)\n"}
+{"Time":"2026-11-25T17:44:02.3940232+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G414Fixtures","Elapsed":0}
+{"Time":"2026-11-25T17:44:02.3940232+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:44:02.39722+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.027s\n"}
+{"Time":"2026-11-25T17:44:02.39722+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.027}
