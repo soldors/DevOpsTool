@@ -1,0 +1,6 @@
+[23:23:13.668] phase begin
+[23:23:13.673] real download audit rows=0 (prerequisite)
+[23:23:15.489] shot shots/g3515-01-audit-rows.png 237x39
+[23:23:16.977] shot shots/g3515-02-detail.png 237x39
+[23:23:23.257] clipboard never populated - Tab/Enter walk did not reach copy action (recorded)
+[23:23:23.396] G3515-app: exited=True exitcode=0
