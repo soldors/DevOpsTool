@@ -39,8 +39,8 @@ C3187,PASS,e419b70c300cf1088269035d9b09f26ca31825e3,INJECT,checks/C3186-C3190.js
 C3188,PASS,e419b70c300cf1088269035d9b09f26ca31825e3,INJECT,checks/C3186-C3190.jsonl,TestV31C31SQL/C3188,固定种子 3188、200 条串联语句文本顺序与偏移递增正确。
 C3189,PASS,e419b70c300cf1088269035d9b09f26ca31825e3,BUILD,checks/C3189-arch-compare.md,,amd64/x86 测试二进制输出同一区间摘要，原始输出与 SHA256 已保留。
 C3190,PASS,e419b70c300cf1088269035d9b09f26ca31825e3,INJECT,checks/C3186-C3190.jsonl,TestV31C31SQL/C3190,未闭合字符串、标识符 dollar、Unicode dollar、嵌套注释旧边界回归通过。
-C3191,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,LOOPBACK,checks/C3191-C3194-live.jsonl,TestV31C31Dialect/C3191,PG15 执行 Locate 的 [10,38) 片段，返回 选中;值。
-C3192,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,LOOPBACK,checks/C3191-C3194-live.jsonl,TestV31C31Dialect/C3192,PG16 同输入同区间，返回 选中;值。
+C3191,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,LOOPBACK,checks/C3191-C3194-live.jsonl,TestV31C31Dialect/C3191,"PG15 执行 Locate 的 [10,38) 片段，返回 选中;值。"
+C3192,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,LOOPBACK,checks/C3191-C3194-live.jsonl,TestV31C31Dialect/C3192,"PG16 同输入同区间，返回 选中;值。"
 C3193,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,SOURCE,checks/C3193-deepseek.md,,已给出 Scintilla 字节选区、SplitAll 校验、Locate 与反向选区契约的最小例。
 C3194,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,LOOPBACK,checks/C3191-C3194-live.jsonl,TestV31C31Dialect/C3194,SELEC 1 失败片段与后续 SELECT 2 分开，PG15/PG16 均恢复执行。
 C3195,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,INJECT,checks/C3195.jsonl,TestV31C31SQL/C3195,既有 4 组语料与新增 9 个变体对账，命名无重复。
