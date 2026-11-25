@@ -4,7 +4,7 @@
 - 工作树 `D:\Codes\DevOpsTool\.cache\night-v30\deepseek-ui` · 分支 `night-v30-deepseek`。
 - 起点 `night-v30-follow-up-base` = `e6ab5bb`（产品基线 `f210da4`）。
 - 两轮连续执行：第一轮 D1–D15 主 + D31–D45 候补；第二轮 D16–D30 主 + D46–D60 候补。
-- 最终 HEAD：见提交后 `git rev-parse HEAD`（本 FINAL 提交）。
+- 两轮原交接点为 `3b8587e`；D1 联审补修检查点为 `72cd049`。当前交付 HEAD 以分支为准。
 
 ## 60 项逐项状态（47 PASS / 13 PARTIAL / 0 BLOCKED）
 
@@ -34,7 +34,7 @@
 （逐项检查点 SHA 见 `D60/RESULT.md` 对账表与各 `D<ID>/RESULT.md`。）
 
 ## 累积实际产品改动（本线 ownership 内真实缺陷修复）
-- **D1** `cmd/opstool/chrome_windows.go clampFocusIndex` — 重绘后焦点索引夹紧到有效范围，修复换页/切消息/关闭详情后焦点悬空。
+- **D1** `cmd/opstool/chrome_windows.go clampFocusIndex` — 重绘后修正过界焦点索引，保留鼠标选中结果行时的无控件焦点，避免顶栏获得焦点导致 Ctrl+C 失效。修复前后用鼠标点击、重绘及注入剪贴板复测。定向测试、全量 Go 测试、vet 和 x64/x86 构建均通过。
 - **D10** `cmd/opstool/layout_windows.go computeLayout` — 以宽高从原点布局，修复负坐标显示器负宽/负高退化。
 - 其余项为既有行为正向验证 + 定向回归；drivers 新增 `uia_receiver.cpp`(--barrier)/`d21_common_trigger.ps1`/`capture_attribution.ps1`/`verify_offline.ps1` 等（本线 drivers）。
 
