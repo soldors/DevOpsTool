@@ -19,11 +19,11 @@ D3517,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIACloseAKeepBEvent
 D3518,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIAExternalHoldDuringClose,外部持有关闭后内部缓存清零且外部引用保留
 D3519,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIARestartNewIdentity,重启后新provider与新窗口标识 不复用旧实例
 D3520,PASS,243ceaf4,INJECT,checks/D3516-3520-json.log,TestV32UIACloseDuringInvokeBounded,关闭与Invoke并发五轮 GDI回基线增量<=8
-D3521,PASS,0b85a57a,LOCAL,checks/D3521-bounds.md,,窗口矩形287x176-1420x843与UIA ROOT bounds逐值一致
-D3522,PARTIAL,0b85a57a,LOCAL,checks/D3522-frompoint-move.md,,移动后ROOT bounds随窗口更新 但FromPoint被控制台窗口pid=39180占用
-D3523,PARTIAL,0b85a57a,LOCAL,checks/D3523-minimized.md,,最小化后FromPoint返回前台控制台 桌面非独占无法判定归属
-D3524,PASS,0b85a57a,LOCAL,checks/D3524-restore.md,,恢复后窗口与ROOT bounds一致 RuntimeID不变
-D3525,PARTIAL,0b85a57a,LOCAL,checks/D3525-occlusion.md,,遮挡顺序被其他进程占用 未取得负向命中 已给独占桌面复跑步骤
+D3521,PASS,c2b34e8e,LOCAL,checks/D3521-bounds.md,,窗口GetWindowRect[287,176,1420,843]与UIA ROOT bounds逐值一致
+D3522,PASS,c2b34e8e,LOCAL,checks/D3522-frompoint-move.md,,置顶后FromPoint命中同一RuntimeID[42,13240590,4,1] 移动后bounds随窗平移
+D3523,PASS,c2b34e8e,LOCAL,checks/D3523-minimized.md,,最小化后同点命中他进程pid52868 产品节点不参与命中且身份未变
+D3524,PASS,c2b34e8e,LOCAL,checks/D3524-restore.md,,恢复后窗口[447,266,1580,933]与ROOT bounds一致 RuntimeID不变
+D3525,PARTIAL,c2b34e8e,LOCAL,checks/D3525-occlusion.md,,fixture与第二实例置顶覆盖均仍命中产品 遮挡口径需人工前台复核
 D3526,PARTIAL,b5c5e37c,INJECT,checks/D3526-privacy.md,TestV32UIANoDraftOrCredentials,本侧视图与属性计划无草稿凭据 但原生Scintilla子窗Pane名仍暴露正文(跨线交Codex)
 D3527,PASS,b5c5e37c,INJECT,checks/D3526-3530-json.log,TestV32UIADisabledNodeRejectsInvoke,运行中再次执行被拒 空闲停止不产生新run
 D3528,PASS,b5c5e37c,INJECT,checks/D3526-3530-json.log,TestV32UIAProdReadOnlyMinimal,生产只读树仅暴露环境/只读/目标 无SQL正文与凭据
