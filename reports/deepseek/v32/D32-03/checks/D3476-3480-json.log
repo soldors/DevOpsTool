@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T22:45:54.3606653+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:45:54.4158042+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ExportBOMCRLFEscape"}
+{"Time":"2026-11-25T22:45:54.4158042+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportBOMCRLFEscape","Output":"=== RUN   TestV32ExportBOMCRLFEscape\n"}
+{"Time":"2026-11-25T22:45:54.758311+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportBOMCRLFEscape","Output":"--- PASS: TestV32ExportBOMCRLFEscape (0.34s)\n"}
+{"Time":"2026-11-25T22:45:54.758311+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ExportBOMCRLFEscape","Elapsed":0.34}
+{"Time":"2026-11-25T22:45:54.758311+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ExportPrecisionFormulaNull"}
+{"Time":"2026-11-25T22:45:54.758311+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportPrecisionFormulaNull","Output":"=== RUN   TestV32ExportPrecisionFormulaNull\n"}
+{"Time":"2026-11-25T22:45:55.0985161+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportPrecisionFormulaNull","Output":"--- PASS: TestV32ExportPrecisionFormulaNull (0.34s)\n"}
+{"Time":"2026-11-25T22:45:55.0985161+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ExportPrecisionFormulaNull","Elapsed":0.34}
+{"Time":"2026-11-25T22:45:55.0985161+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ExportIDAttribution"}
+{"Time":"2026-11-25T22:45:55.0985161+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportIDAttribution","Output":"=== RUN   TestV32ExportIDAttribution\n"}
+{"Time":"2026-11-25T22:45:55.4327921+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportIDAttribution","Output":"--- PASS: TestV32ExportIDAttribution (0.33s)\n"}
+{"Time":"2026-11-25T22:45:55.4327921+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ExportIDAttribution","Elapsed":0.33}
+{"Time":"2026-11-25T22:45:55.4327921+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ExportCancelKeepsOldBytes"}
+{"Time":"2026-11-25T22:45:55.4327921+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportCancelKeepsOldBytes","Output":"=== RUN   TestV32ExportCancelKeepsOldBytes\n"}
+{"Time":"2026-11-25T22:45:55.4366245+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportCancelKeepsOldBytes","Output":"--- PASS: TestV32ExportCancelKeepsOldBytes (0.00s)\n"}
+{"Time":"2026-11-25T22:45:55.4371948+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ExportCancelKeepsOldBytes","Elapsed":0}
+{"Time":"2026-11-25T22:45:55.4371948+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ExportNoRerun"}
+{"Time":"2026-11-25T22:45:55.4371948+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportNoRerun","Output":"=== RUN   TestV32ExportNoRerun\n"}
+{"Time":"2026-11-25T22:45:55.7692634+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ExportNoRerun","Output":"--- PASS: TestV32ExportNoRerun (0.33s)\n"}
+{"Time":"2026-11-25T22:45:55.7692634+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ExportNoRerun","Elapsed":0.33}
+{"Time":"2026-11-25T22:45:55.7777573+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:45:55.7849057+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.424s\n"}
+{"Time":"2026-11-25T22:45:55.7849057+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.424}
