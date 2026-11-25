@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3201,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31BigVisiblePage,10k末页可见 sourceIndex=9999 页容量正
+D3202,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31HScrollColHit,表头/正文列左偏移一致 共用scrollX+widths
+D3203,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31PageLenClamp,窄窗760页容量<=宽窗1440且正
+D3204,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31LastPageArrowNoOverrun,末页方向键 selected 不越界
+D3205,PASS,2fefac8b,INJECT,checks/D3201-3205-json.log,TestV31FilterArrowNoRow,筛选焦点方向键不改选中行
