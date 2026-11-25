@@ -19,3 +19,8 @@ D3117,PARTIAL,884a6cbd551dd080bad77161652fc58a38724fde,INJECT,checks/D3117-drag-
 D3118,PASS,884a6cbd551dd080bad77161652fc58a38724fde,INJECT,checks/D3118-3120-json.log,TestV31FindCaretAfterMinimizeRestore,隐藏 Scintilla 注入最小化和恢复，修复重排后焦点误跳连接，保留匹配及原光标
 D3119,PASS,884a6cbd551dd080bad77161652fc58a38724fde,INJECT,checks/D3118-3120-json.log,TestV31LongLabelsAcrossModuleSwitch,760/1000 宽度切换六模块并返回，长标签限宽，完整焦点标签和入口可达
 D3120,PASS,884a6cbd551dd080bad77161652fc58a38724fde,SIM_DPI,checks/D3118-3120-json.log,TestV31TopBarIconPixelBounds,内存 GDI 验证 96/120/144/192 与明暗两主题，图标有像素且无越界
+D3121,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31RealFontQuery,UI/品牌/等宽字体均解析为已安装族
+D3122,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31FontFallback,缺失首选回退次选;并修复 pickAvailable 空栈越界 panic
+D3123,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31MixedCJKLatin,中文+拉丁混排 rune=15 字节>rune(基线)
+D3124,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31SelectedDisabledContrast,选中Accent与禁用DisabledText互异非零
+D3125,PASS,933879b2,INJECT,checks/D3121-3125-json.log,TestV31ProdFlagCompact,生产Warning/WarningBg存在;紧凑顶栏非退化
