@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3201,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3201,bigint 与 int8 在 2^53 两侧均保持精确顺序；筛选边界正确且快照原样保留 9007199254740993。
+C3202,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3202,int4 的 -2147483648/2147483647 与 int8 的 -9223372036854775808/9223372036854775807 排序和范围筛选精确。
+C3203,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3203,1、1.0、1.00、10e-1、0.1e1 比较相等；稳定排序保留原序且等值筛选一致。
+C3204,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3204,100 位正负指数参与 big.Int 十进制总序；7 值全组合传递性与等价指数表示均通过。
+C3205,PASS,cfe0c178c859b2f3e579e5a3ba8dcc4bd89fbe87,INJECT,checks/C3201-C3205.jsonl,TestV31C31Result/C3205,-0、+0、0.0 与负零科学计数均等于正规零；等值筛选保留 4 个零行及稳定顺序。
