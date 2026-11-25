@@ -7,4 +7,6 @@
 | 查找关闭 | Esc | 离开 sql-find-input | TestV33FindCloseRefocus |
 | 模态退出 | 连接选择器 Esc | conn-open | TestV33ModalExitRefocus |
 | 重排 | 1280→900→1280 | run 保持 | TestV33ReflowKeepsFocus |
-复跑：`go test ./cmd/opstool -run 'TestV33' -json -count=1`
+复跑：按本表逐行运行对应 TestV33 用例（命令见 FINAL 门禁段）
+
+<!-- group10 -->
