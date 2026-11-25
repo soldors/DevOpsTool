@@ -9,3 +9,8 @@ D3457,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32FilterKeepsExisting
 D3458,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32TwoTabsSameIndexDifferentData,两标签同序号不同数据按会话与快照复制各自正确
 D3459,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32ResultFocusKeyboardRouting,网格下键移动行 搜索/查找/过滤焦点均不移动行
 D3460,PASS,a5962080,INJECT,checks/D3456-3460-json.log,TestV32DetailOpenThenNewResult,详情打开后新结果到达 选择清空且详情不指向越界行
+D3461,PASS,d2b888dc,INJECT,checks/D3461-3464-json.log,TestV32OriginalValueKinds,NULL/空串/长中文/高精度显示与原值区分且整行TSV四列
+D3462,PASS,d2b888dc,INJECT,checks/D3461-3464-json.log,TestV32MultilineTabValue,含换行与制表的长值原值输出不截断不变形
+D3463,PASS,d2b888dc,INJECT,checks/D3461-3464-json.log,TestV32ClipboardFailThenRetry,剪贴板失败提示可见并立即重试写入一次
+D3464,PASS,d2b888dc,INJECT,checks/D3461-3464-json.log,TestV32InterleavedTabsCopyNoCross,多标签与旧结果交错复制不跨会话
+D3465,PARTIAL,d2b888dc,LOCAL,checks/D3465-clipboard-real.md,,真实系统剪贴板独立进程读回未取证 注入路径已验
