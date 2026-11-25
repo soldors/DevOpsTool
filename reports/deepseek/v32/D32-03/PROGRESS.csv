@@ -14,3 +14,8 @@ D3462,PASS,d2b888dc,INJECT,checks/D3461-3464-json.log,TestV32MultilineTabValue,�
 D3463,PASS,d2b888dc,INJECT,checks/D3461-3464-json.log,TestV32ClipboardFailThenRetry,剪贴板失败提示可见并立即重试写入一次
 D3464,PASS,d2b888dc,INJECT,checks/D3461-3464-json.log,TestV32InterleavedTabsCopyNoCross,多标签与旧结果交错复制不跨会话
 D3465,PARTIAL,d2b888dc,LOCAL,checks/D3465-clipboard-real.md,,真实系统剪贴板独立进程读回未取证 注入路径已验
+D3466,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVSelectorCancel,选择器取消后回焦导出且目标路径无文件
+D3467,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVPathSwapUsesFrozen,选择路径期间替换结果 导出仍用冻结快照
+D3468,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVPathModuleSwitch,选择路径期间切模块 不回焦旧模块
+D3469,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVPathCloseNoOrphan,选择路径期间关窗 目录无孤儿临时文件
+D3470,PASS,51254d86,INJECT,checks/D3466-3470-json.log,TestV32CSVSortFilterReadback,排序后导出 独立CSV读回列顺序与升序首尾行
