@@ -39,3 +39,8 @@ D3237,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31NoSecretInSummary,�
 D3238,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31DetailCompactNav,紧凑布局编辑/结果可达 详情挤压保持导航
 D3239,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31FailRetryKeepsDraft,失败后重试保留原草稿
 D3240,PASS,041e0107,INJECT,checks/D3236-3240-json.log,TestV31TabsIndependent,结果/消息/历史 resultTab 独立切换
+D3241,PASS,8739bf18,INJECT,checks/D3241-3245-json.log,TestV31RunFilterDetailCopy,同会话 运行→筛选→详情→复制 闭环
+D3242,PASS,8739bf18,INJECT,checks/D3241-3245-json.log,TestV31SortThenExportNoRerun,排序后导出不重跑 runningSession不变
+D3243,PASS,8739bf18,INJECT,checks/D3243-json.log,TestV31ExportThenReturnEditor,导出后切历史再回编辑器 resultTab回0
+D3244,PARTIAL,8739bf18,LOCAL,checks/D3244-saveas.md,,真实另存为按候选SHA对账需独占前台;注入路径已验
+D3245,PASS,8739bf18,INJECT,checks/D3241-3245-json.log,TestV31DualArchWindowModel,x64/x86 窗口命中布局等价稳定
