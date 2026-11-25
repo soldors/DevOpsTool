@@ -1,0 +1,8 @@
+{"Time":"2026-11-25T12:04:27.2443088+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T12:04:27.2616668+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31RestoreContinueRunCopy"}
+{"Time":"2026-11-25T12:04:27.2616668+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RestoreContinueRunCopy","Output":"=== RUN   TestV31RestoreContinueRunCopy\n"}
+{"Time":"2026-11-25T12:04:27.2862049+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RestoreContinueRunCopy","Output":"--- PASS: TestV31RestoreContinueRunCopy (0.02s)\n"}
+{"Time":"2026-11-25T12:04:27.2862049+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31RestoreContinueRunCopy","Elapsed":0.02}
+{"Time":"2026-11-25T12:04:27.2862049+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T12:04:27.2904764+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.046s\n"}
+{"Time":"2026-11-25T12:04:27.2904764+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.046}
