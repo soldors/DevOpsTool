@@ -1,0 +1,29 @@
+{"Time":"2026-11-25T17:03:11.1077503+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:03:11.1331183+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose"}
+{"Time":"2026-11-25T17:03:11.1331183+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"=== RUN   TestNV32G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-25T17:03:11.6904558+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"    ui_v32_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-25T17:03:11.6972484+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"--- PASS: TestNV32G3SlowAPICancelOnClose (0.56s)\n"}
+{"Time":"2026-11-25T17:03:11.6972484+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Elapsed":0.56}
+{"Time":"2026-11-25T17:03:11.6972484+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation"}
+{"Time":"2026-11-25T17:03:11.6972484+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"=== RUN   TestNV32G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-25T17:03:41.6957469+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1146: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-25T17:03:41.69858+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"--- PASS: TestNV32G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-25T17:03:41.69858+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-25T17:03:41.69858+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations"}
+{"Time":"2026-11-25T17:03:41.69858+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"=== RUN   TestNV32G10TerminalAuditAndGenerations\n"}
+{"Time":"2026-11-25T17:03:42.1474518+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_followup_windows_test.go:2575: G10 迟到回投被应用（代次匹配口径）\n"}
+{"Time":"2026-11-25T17:03:42.1474518+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_followup_windows_test.go:2592: G10 三传输终态审计唯一 + 代次守卫通过\n"}
+{"Time":"2026-11-25T17:03:42.1573723+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"--- PASS: TestNV32G10TerminalAuditAndGenerations (0.46s)\n"}
+{"Time":"2026-11-25T17:03:42.1573723+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Elapsed":0.46}
+{"Time":"2026-11-25T17:03:42.1573723+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry"}
+{"Time":"2026-11-25T17:03:42.1573723+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"=== RUN   TestNV32G4InFlightCancelTabSwitchRetry\n"}
+{"Time":"2026-11-25T17:04:12.1816743+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"    ui_v32_modules_followup_windows_test.go:2872: G4 审计归属 map[req-6e9d1869ebaaaf6d835702cc:failed req-a0e86af734231bc3cd6d7377:succeeded req-d84ec5acd985b5ccd3c62ef5:succeeded]；B 响应保持\n"}
+{"Time":"2026-11-25T17:04:12.1829302+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"--- PASS: TestNV32G4InFlightCancelTabSwitchRetry (30.03s)\n"}
+{"Time":"2026-11-25T17:04:12.1829302+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Elapsed":30.03}
+{"Time":"2026-11-25T17:04:12.1829302+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G431LoopbackOrder"}
+{"Time":"2026-11-25T17:04:12.1829302+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G431LoopbackOrder","Output":"=== RUN   TestV702G431LoopbackOrder\n"}
+{"Time":"2026-11-25T17:04:15.1931402+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G431LoopbackOrder","Output":"--- PASS: TestV702G431LoopbackOrder (3.01s)\n"}
+{"Time":"2026-11-25T17:04:15.1931402+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G431LoopbackOrder","Elapsed":3.01}
+{"Time":"2026-11-25T17:04:15.1935542+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:04:15.1989369+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t64.091s\n"}
+{"Time":"2026-11-25T17:04:15.1989369+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":64.091}
