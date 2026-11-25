@@ -1,9 +1,12 @@
 package sqltext
 
 import (
+	"fmt"
+	"math/rand"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -30,6 +33,16 @@ func TestV31C31SQL(t *testing.T) {
 	t.Run("C3173", func(t *testing.T) { testV31C3173(t) })
 	t.Run("C3175", func(t *testing.T) { testV31C3175(t) })
 	t.Run("C3178", func(t *testing.T) { testV31C3178(t) })
+	t.Run("C3181", func(t *testing.T) { testV31C3181(t) })
+	t.Run("C3182", func(t *testing.T) { testV31C3182(t) })
+	t.Run("C3183", func(t *testing.T) { testV31C3183(t) })
+	t.Run("C3184", func(t *testing.T) { testV31C3184(t) })
+	t.Run("C3185", func(t *testing.T) { testV31C3185(t) })
+	t.Run("C3186", func(t *testing.T) { testV31C3186(t) })
+	t.Run("C3187", func(t *testing.T) { testV31C3187(t) })
+	t.Run("C3188", func(t *testing.T) { testV31C3188(t) })
+	t.Run("C3189", func(t *testing.T) { testV31C3189(t) })
+	t.Run("C3190", func(t *testing.T) { testV31C3190(t) })
 }
 
 func v31Texts(stmts []Statement) []string {
@@ -318,4 +331,151 @@ func testV31C3178(t *testing.T) {
 		t.Fatalf("empty statements = %q", got)
 	}
 	t.Logf("empty_statements=omitted output=2")
+}
+
+func testV31C3181(t *testing.T) {
+	script := "-- 中😀\r\nSELECT 'a;b', $标签$x;y$标签$; /* 外 /* 内; */ */ SELECT 2;"
+	stmts := SplitAll(script)
+	v31AssertRanges(t, script, stmts)
+	c7AssertEveryCursor(t, script, stmts)
+	t.Logf("every_byte_offset=0..%d canonical=true", len(script))
+}
+
+func testV31C3182(t *testing.T) {
+	script := "SELECT '前😀后'; SELECT 2;"
+	emoji := strings.Index(script, "😀")
+	for offset := emoji; offset <= emoji+len("😀"); offset++ {
+		st, ok := Locate(script, offset, offset)
+		if !ok || st.Text != "SELECT '前😀后'" || !utf8.ValidString(st.Text) {
+			t.Fatalf("supplementary offset %d = %+v", offset, st)
+		}
+	}
+	t.Logf("supplementary_offsets=%d..%d valid=true", emoji, emoji+len("😀"))
+}
+
+func testV31C3183(t *testing.T) {
+	script := "SELECT 'e\u0301' AS 值; SELECT 2;"
+	start := strings.Index(script, "SELECT 'e\u0301'")
+	end := start + len("SELECT 'e\u0301' AS 值")
+	st, ok := Locate(script, start, end)
+	if !ok || st.Text != script[start:end] || !utf8.ValidString(st.Text) {
+		t.Fatalf("combining selection = %+v", st)
+	}
+	t.Logf("combining_bytes=[%d,%d) preserved=true", start, end)
+}
+
+func testV31C3184(t *testing.T) {
+	script := "SELECT 1; /* short */ SELECT 2;"
+	start := strings.Index(script, "/*")
+	st, ok := Locate(script, start, start+2)
+	if !ok || st.Text != "SELECT 2" {
+		t.Fatalf("short comment selection = %+v", st)
+	}
+	t.Logf("one_byte_comment_selection_fallback=%q", st.Text)
+}
+
+func testV31C3185(t *testing.T) {
+	const count = 2000
+	script := strings.Repeat("SELECT $tag$甲;乙$tag$ AS value;\n", count)
+	started := time.Now()
+	stmts := SplitAll(script)
+	elapsed := time.Since(started)
+	if len(stmts) != count {
+		t.Fatalf("long script statements=%d want=%d", len(stmts), count)
+	}
+	v31AssertRanges(t, script, stmts)
+	t.Logf("long_script bytes=%d statements=%d elapsed=%s", len(script), len(stmts), elapsed)
+}
+
+func testV31C3186(t *testing.T) {
+	script := `SELECT E'` + strings.Repeat(`a\';`, 1024) + `'; SELECT 2;`
+	allocs := testing.AllocsPerRun(20, func() { _ = SplitAll(script) })
+	if len(SplitAll(script)) != 2 {
+		t.Fatal("dense escape string split changed")
+	}
+	t.Logf("dense_escape bytes=%d allocs_per_run=%.1f", len(script), allocs)
+}
+
+func testV31C3187(t *testing.T) {
+	tokens := []string{"SELECT", " ", "\n", "1", ";", "'", "''", "\\", "\"", "列", "😀", "$标签$", "$$", "$1", "--", "/*", "*/", "E", "=", "(", ")", ",", "foo$bar$"}
+	rng := rand.New(rand.NewSource(20261125))
+	for iteration := 0; iteration < 500; iteration++ {
+		var script strings.Builder
+		count := 1 + rng.Intn(24)
+		for i := 0; i < count; i++ {
+			script.WriteString(tokens[rng.Intn(len(tokens))])
+		}
+		text := script.String()
+		if len(text) > 512 || !utf8.ValidString(text) {
+			t.Fatalf("bounded fuzz seed %d produced invalid input %q", iteration, text)
+		}
+		stmts := SplitAll(text)
+		v31AssertRanges(t, text, stmts)
+		c7AssertEveryCursor(t, text, stmts)
+	}
+	t.Logf("bounded_fuzz seed=20261125 iterations=500 failures=0")
+}
+
+func testV31C3188(t *testing.T) {
+	parts := []string{"SELECT 1", `SELECT '中;😀'`, `SELECT $标签$甲;乙$标签$`, "SELECT /* 外 /* 内; */ */ 2"}
+	rng := rand.New(rand.NewSource(3188))
+	var script strings.Builder
+	var want []string
+	for i := 0; i < 200; i++ {
+		part := parts[rng.Intn(len(parts))]
+		script.WriteString(part)
+		script.WriteString(";\r\n")
+		want = append(want, part)
+	}
+	stmts := SplitAll(script.String())
+	if got := v31Texts(stmts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("concatenated split mismatch: got %d want %d", len(got), len(want))
+	}
+	previous := 0
+	for _, st := range stmts {
+		if st.Start < previous || st.End <= st.Start {
+			t.Fatalf("non-increasing offsets: %+v after %d", st, previous)
+		}
+		previous = st.End
+	}
+	t.Logf("fixed_seed=3188 statements=%d offsets_increasing=true", len(stmts))
+}
+
+func testV31C3189(t *testing.T) {
+	corpus := []string{
+		"SELECT 1; SELECT 2;",
+		`SELECT '中😀;'; SELECT $标签$甲;乙$标签$;`,
+		`SELECT 1 AS foo$bar$; /* 外 /* 内; */ */ SELECT 2;`,
+		`SELECT E'a\'b;c'; SELECT $1;`,
+	}
+	var summary strings.Builder
+	for _, script := range corpus {
+		for _, st := range SplitAll(script) {
+			fmt.Fprintf(&summary, "%d:%d:%s;", st.Start, st.End, st.Text)
+		}
+		summary.WriteByte('|')
+	}
+	t.Logf("arch_summary=%s", summary.String())
+}
+
+func testV31C3190(t *testing.T) {
+	cases := []struct {
+		script string
+		want   []string
+		diags  int
+	}{
+		{`SELECT '甲;乙; SELECT 2;`, []string{`SELECT '甲;乙; SELECT 2`}, 1},
+		{`SELECT 1 AS foo$bar$; SELECT 2;`, []string{`SELECT 1 AS foo$bar$`, "SELECT 2"}, 0},
+		{`SELECT $标签$甲;乙$标签$; SELECT 2;`, []string{`SELECT $标签$甲;乙$标签$`, "SELECT 2"}, 0},
+		{`SELECT /* 外; /* 内; */ 外; */ 1; SELECT 2;`, []string{`SELECT /* 外; /* 内; */ 外; */ 1`, "SELECT 2"}, 0},
+	}
+	for _, tc := range cases {
+		if got := v31Texts(SplitAll(tc.script)); !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("regression %q = %q want %q", tc.script, got, tc.want)
+		}
+		if got := len(Diagnose(tc.script)); got != tc.diags {
+			t.Fatalf("regression diagnostics %q = %d want %d", tc.script, got, tc.diags)
+		}
+	}
+	t.Logf("legacy_boundary_regressions=%d true_boundary=unclosed_string", len(cases))
 }
