@@ -1,0 +1,20 @@
+{"Time":"2026-11-25T11:40:22.6326769+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31RunStatesDistinct"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RunStatesDistinct","Output":"=== RUN   TestV31RunStatesDistinct\n"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31RunStatesDistinct","Output":"--- PASS: TestV31RunStatesDistinct (0.00s)\n"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31RunStatesDistinct","Elapsed":0}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSwitchIconCache"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSwitchIconCache","Output":"=== RUN   TestV31ThemeSwitchIconCache\n"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSwitchIconCache","Output":"--- PASS: TestV31ThemeSwitchIconCache (0.00s)\n"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31ThemeSwitchIconCache","Elapsed":0}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TwoThemeSameDPI"}
+{"Time":"2026-11-25T11:40:22.6689102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TwoThemeSameDPI","Output":"=== RUN   TestV31TwoThemeSameDPI\n"}
+{"Time":"2026-11-25T11:40:22.6745015+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TwoThemeSameDPI","Output":"--- PASS: TestV31TwoThemeSameDPI (0.01s)\n"}
+{"Time":"2026-11-25T11:40:22.6745015+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TwoThemeSameDPI","Elapsed":0.01}
+{"Time":"2026-11-25T11:40:22.6745015+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FocusRingNotClipped"}
+{"Time":"2026-11-25T11:40:22.6745015+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FocusRingNotClipped","Output":"=== RUN   TestV31FocusRingNotClipped\n"}
+{"Time":"2026-11-25T11:40:22.6750418+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FocusRingNotClipped","Output":"--- PASS: TestV31FocusRingNotClipped (0.00s)\n"}
+{"Time":"2026-11-25T11:40:22.6750418+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31FocusRingNotClipped","Elapsed":0}
+{"Time":"2026-11-25T11:40:22.6799473+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:40:22.686293+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.054s\n"}
+{"Time":"2026-11-25T11:40:22.686293+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.054}
