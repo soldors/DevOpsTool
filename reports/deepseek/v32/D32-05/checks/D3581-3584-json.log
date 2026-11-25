@@ -1,0 +1,20 @@
+{"Time":"2026-11-25T23:52:02.7155173+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:52:02.7700297+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32E2EBrowseThenRun"}
+{"Time":"2026-11-25T23:52:02.7700297+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2EBrowseThenRun","Output":"=== RUN   TestV32E2EBrowseThenRun\n"}
+{"Time":"2026-11-25T23:52:02.910588+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2EBrowseThenRun","Output":"--- PASS: TestV32E2EBrowseThenRun (0.14s)\n"}
+{"Time":"2026-11-25T23:52:02.910588+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32E2EBrowseThenRun","Elapsed":0.14}
+{"Time":"2026-11-25T23:52:02.910588+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32E2EFilterCopyCSVHistory"}
+{"Time":"2026-11-25T23:52:02.910588+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2EFilterCopyCSVHistory","Output":"=== RUN   TestV32E2EFilterCopyCSVHistory\n"}
+{"Time":"2026-11-25T23:52:03.2449398+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2EFilterCopyCSVHistory","Output":"--- PASS: TestV32E2EFilterCopyCSVHistory (0.33s)\n"}
+{"Time":"2026-11-25T23:52:03.2449398+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32E2EFilterCopyCSVHistory","Elapsed":0.33}
+{"Time":"2026-11-25T23:52:03.2449398+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32E2ECancelFailDraftRetry"}
+{"Time":"2026-11-25T23:52:03.2449398+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2ECancelFailDraftRetry","Output":"=== RUN   TestV32E2ECancelFailDraftRetry\n"}
+{"Time":"2026-11-25T23:52:03.4983902+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2ECancelFailDraftRetry","Output":"--- PASS: TestV32E2ECancelFailDraftRetry (0.25s)\n"}
+{"Time":"2026-11-25T23:52:03.4983902+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32E2ECancelFailDraftRetry","Elapsed":0.25}
+{"Time":"2026-11-25T23:52:03.4983902+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32E2EColdReopenContract"}
+{"Time":"2026-11-25T23:52:03.4983902+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2EColdReopenContract","Output":"=== RUN   TestV32E2EColdReopenContract\n"}
+{"Time":"2026-11-25T23:52:03.5023436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32E2EColdReopenContract","Output":"--- PASS: TestV32E2EColdReopenContract (0.00s)\n"}
+{"Time":"2026-11-25T23:52:03.5029368+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32E2EColdReopenContract","Elapsed":0}
+{"Time":"2026-11-25T23:52:03.5091342+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:52:03.5171306+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.801s\n"}
+{"Time":"2026-11-25T23:52:03.5171306+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.802}
