@@ -1,0 +1,16 @@
+{"Time":"2026-11-25T23:31:01.2752163+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T23:31:01.3193715+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAUnavailableFallsBackToGDI"}
+{"Time":"2026-11-25T23:31:01.3193715+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAUnavailableFallsBackToGDI","Output":"=== RUN   TestV32UIAUnavailableFallsBackToGDI\n"}
+{"Time":"2026-11-25T23:31:01.3301466+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAUnavailableFallsBackToGDI","Output":"--- PASS: TestV32UIAUnavailableFallsBackToGDI (0.01s)\n"}
+{"Time":"2026-11-25T23:31:01.3306857+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAUnavailableFallsBackToGDI","Elapsed":0.01}
+{"Time":"2026-11-25T23:31:01.3306857+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAX86BoolAndStructure"}
+{"Time":"2026-11-25T23:31:01.3306857+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAX86BoolAndStructure","Output":"=== RUN   TestV32UIAX86BoolAndStructure\n"}
+{"Time":"2026-11-25T23:31:01.3334392+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAX86BoolAndStructure","Output":"--- PASS: TestV32UIAX86BoolAndStructure (0.00s)\n"}
+{"Time":"2026-11-25T23:31:01.3334392+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAX86BoolAndStructure","Elapsed":0}
+{"Time":"2026-11-25T23:31:01.3334392+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32UIAX64Semantics"}
+{"Time":"2026-11-25T23:31:01.3334392+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAX64Semantics","Output":"=== RUN   TestV32UIAX64Semantics\n"}
+{"Time":"2026-11-25T23:31:01.3334392+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32UIAX64Semantics","Output":"--- PASS: TestV32UIAX64Semantics (0.00s)\n"}
+{"Time":"2026-11-25T23:31:01.3334392+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32UIAX64Semantics","Elapsed":0}
+{"Time":"2026-11-25T23:31:01.3401124+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T23:31:01.3460302+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.071s\n"}
+{"Time":"2026-11-25T23:31:01.3460302+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.071}
