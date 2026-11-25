@@ -1,0 +1,12 @@
+{"Time":"2026-11-26T00:43:23.5816282+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T00:43:23.5949549+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestReadOnlySelectSucceeds"}
+{"Time":"2026-11-26T00:43:23.5949549+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestReadOnlySelectSucceeds","Output":"=== RUN   TestReadOnlySelectSucceeds\n"}
+{"Time":"2026-11-26T00:43:23.5949549+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestReadOnlySelectSucceeds","Output":"--- PASS: TestReadOnlySelectSucceeds (0.00s)\n"}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestReadOnlySelectSucceeds","Elapsed":0}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestWriteDeniedMapsToPermission"}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestWriteDeniedMapsToPermission","Output":"=== RUN   TestWriteDeniedMapsToPermission\n"}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestWriteDeniedMapsToPermission","Output":"--- PASS: TestWriteDeniedMapsToPermission (0.00s)\n"}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestWriteDeniedMapsToPermission","Elapsed":0}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.021s\n"}
+{"Time":"2026-11-26T00:43:23.602213+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.021}
