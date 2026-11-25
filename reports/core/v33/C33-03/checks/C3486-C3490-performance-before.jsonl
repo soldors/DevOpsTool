@@ -1,0 +1,33 @@
+{"Time":"2026-11-26T02:42:59.3214782+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-26T02:42:59.3350408+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance"}
+{"Time":"2026-11-26T02:42:59.3350408+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance","Output":"=== RUN   TestV33C3486WidePerformance\n"}
+{"Time":"2026-11-26T02:42:59.3350408+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3486"}
+{"Time":"2026-11-26T02:42:59.3350408+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3486","Output":"=== RUN   TestV33C3486WidePerformance/C3486\n"}
+{"Time":"2026-11-26T02:43:02.3593011+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3486","Output":"    v33_performance_test.go:43: thousand-row baseline legacy ns/op=2695210 B/op=319535 allocs/op=11600; current ns/op=2736412 B/op=319511 allocs/op=11600; speedup=0.98x\n"}
+{"Time":"2026-11-26T02:43:02.3593011+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3486","Output":"--- PASS: TestV33C3486WidePerformance/C3486 (3.02s)\n"}
+{"Time":"2026-11-26T02:43:02.3593011+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3486","Elapsed":3.02}
+{"Time":"2026-11-26T02:43:02.3593011+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3487"}
+{"Time":"2026-11-26T02:43:02.3593011+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3487","Output":"=== RUN   TestV33C3486WidePerformance/C3487\n"}
+{"Time":"2026-11-26T02:43:06.2730184+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3487","Output":"    v33_performance_test.go:65: ten-thousand-row sort legacy ns/op=29680871 B/op=3418876 allocs/op=122998; current ns/op=30665242 B/op=3419141 allocs/op=122998; speedup=0.97x\n"}
+{"Time":"2026-11-26T02:43:06.2730184+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3487","Output":"--- PASS: TestV33C3486WidePerformance/C3487 (3.91s)\n"}
+{"Time":"2026-11-26T02:43:06.2730184+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3487","Elapsed":3.91}
+{"Time":"2026-11-26T02:43:06.2730184+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3488"}
+{"Time":"2026-11-26T02:43:06.2730184+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3488","Output":"=== RUN   TestV33C3486WidePerformance/C3488\n"}
+{"Time":"2026-11-26T02:43:10.1445204+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3488","Output":"    v33_performance_test.go:87: ten-thousand-row filter legacy ns/op=2009957 B/op=81920 allocs/op=1; current ns/op=1925994 B/op=81920 allocs/op=1; speedup=1.04x\n"}
+{"Time":"2026-11-26T02:43:10.1445204+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3488","Output":"--- PASS: TestV33C3486WidePerformance/C3488 (3.87s)\n"}
+{"Time":"2026-11-26T02:43:10.1445204+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3488","Elapsed":3.87}
+{"Time":"2026-11-26T02:43:10.1445204+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3489"}
+{"Time":"2026-11-26T02:43:10.1445204+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3489","Output":"=== RUN   TestV33C3486WidePerformance/C3489\n"}
+{"Time":"2026-11-26T02:43:12.6887568+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3489","Output":"    v33_performance_test.go:107: repeated paging legacy ns/op=390579 B/op=203292 allocs/op=9907; current ns/op=385868 B/op=203292 allocs/op=9907; speedup=1.01x\n"}
+{"Time":"2026-11-26T02:43:12.6887568+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3489","Output":"--- PASS: TestV33C3486WidePerformance/C3489 (2.55s)\n"}
+{"Time":"2026-11-26T02:43:12.6887568+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3489","Elapsed":2.55}
+{"Time":"2026-11-26T02:43:12.6887568+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3490"}
+{"Time":"2026-11-26T02:43:12.6887568+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3490","Output":"=== RUN   TestV33C3486WidePerformance/C3490\n"}
+{"Time":"2026-11-26T02:43:15.9316045+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3490","Output":"    v33_performance_test.go:137: continuous view replacement legacy ns/op=19665462 B/op=2510471 allocs/op=86996; current ns/op=20511581 B/op=2510561 allocs/op=86997; speedup=0.96x\n"}
+{"Time":"2026-11-26T02:43:15.9316045+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3490","Output":"--- PASS: TestV33C3486WidePerformance/C3490 (3.24s)\n"}
+{"Time":"2026-11-26T02:43:15.9316045+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance/C3490","Elapsed":3.24}
+{"Time":"2026-11-26T02:43:15.9316045+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance","Output":"--- PASS: TestV33C3486WidePerformance (16.60s)\n"}
+{"Time":"2026-11-26T02:43:15.9316045+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3486WidePerformance","Elapsed":16.6}
+{"Time":"2026-11-26T02:43:15.9316045+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-26T02:43:15.9341542+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t16.613s\n"}
+{"Time":"2026-11-26T02:43:15.9341542+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":16.613}

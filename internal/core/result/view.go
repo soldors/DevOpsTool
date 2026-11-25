@@ -101,27 +101,135 @@ func (v *View) Sort(keys []SortKey) error {
 			return core.NewError(core.ErrInvalid, "result.sort", "排序列不存在", nil)
 		}
 	}
-	typeName := func(col int) string {
-		if col < len(v.snap.Columns) {
-			return v.snap.Columns[col].TypeName
-		}
-		return ""
+	if len(keys) == 0 {
+		return nil
 	}
-	sort.SliceStable(v.order, func(x, y int) bool {
-		a, b := v.snap.Rows[v.order[x]], v.snap.Rows[v.order[y]]
-		for _, k := range keys {
-			c := CompareCells(cellAt(a, k.Column), cellAt(b, k.Column), typeName(k.Column))
-			if c == 0 {
-				continue
+	// 等价数值与时间共享秩，避免排序比较器重复解析文本。
+	ranksByKey := make([][]int, len(keys))
+	for keyIndex, key := range keys {
+		typeName := v.snap.Columns[key.Column].TypeName
+		unique := make(map[sortCellKey]int)
+		values := make([]preparedSortValue, 0)
+		ranks := make([]int, len(v.order))
+		for position, rowIndex := range v.order {
+			cell := cellAt(v.snap.Rows[rowIndex], key.Column)
+			cellKey := sortCellKey{text: cell.Text, null: cell.Value == nil}
+			valueIndex, ok := unique[cellKey]
+			if !ok {
+				valueIndex = len(values)
+				unique[cellKey] = valueIndex
+				values = append(values, prepareSortValue(cell, typeName))
 			}
-			if k.Desc {
-				return c > 0
-			}
-			return c < 0
+			ranks[position] = valueIndex
 		}
-		return false
-	})
+		valueOrder := make([]int, len(values))
+		for i := range valueOrder {
+			valueOrder[i] = i
+		}
+		sort.Slice(valueOrder, func(i, j int) bool {
+			return comparePreparedSortValues(values[valueOrder[i]], values[valueOrder[j]]) < 0
+		})
+		equivalenceRanks := make([]int, len(values))
+		rank := 0
+		for i, valueIndex := range valueOrder {
+			if i > 0 && comparePreparedSortValues(values[valueOrder[i-1]], values[valueIndex]) != 0 {
+				rank++
+			}
+			equivalenceRanks[valueIndex] = rank
+		}
+		for position := range ranks {
+			ranks[position] = equivalenceRanks[ranks[position]]
+		}
+		ranksByKey[keyIndex] = ranks
+	}
+	sort.Stable(rankedOrder{order: v.order, ranks: ranksByKey, keys: keys})
 	return nil
+}
+
+type rankedOrder struct {
+	order []int
+	ranks [][]int
+	keys  []SortKey
+}
+
+func (r rankedOrder) Len() int { return len(r.order) }
+
+func (r rankedOrder) Less(x, y int) bool {
+	for keyIndex, key := range r.keys {
+		left, right := r.ranks[keyIndex][x], r.ranks[keyIndex][y]
+		if left == right {
+			continue
+		}
+		if key.Desc {
+			return left > right
+		}
+		return left < right
+	}
+	return false
+}
+
+func (r rankedOrder) Swap(x, y int) {
+	r.order[x], r.order[y] = r.order[y], r.order[x]
+	for _, ranks := range r.ranks {
+		ranks[x], ranks[y] = ranks[y], ranks[x]
+	}
+}
+
+type sortCellKey struct {
+	text string
+	null bool
+}
+
+type preparedSortValue struct {
+	text      string
+	null      bool
+	numeric   decimalValue
+	numericOK bool
+	instant   time.Time
+	instantOK bool
+}
+
+func prepareSortValue(cell core.Cell, typeName string) preparedSortValue {
+	value := preparedSortValue{text: cell.Text, null: cell.Value == nil}
+	if value.null {
+		return value
+	}
+	if isNumericType(typeName) {
+		value.numeric, value.numericOK = parseDecimal(cell.Text)
+	} else if isTimeType(typeName) {
+		value.instant, value.instantOK = parseTime(cell.Text)
+	}
+	return value
+}
+
+func comparePreparedSortValues(a, b preparedSortValue) int {
+	switch {
+	case a.null && b.null:
+		return 0
+	case a.null:
+		return -1
+	case b.null:
+		return 1
+	}
+	if a.numericOK && b.numericOK {
+		return a.numeric.compare(b.numeric)
+	}
+	if a.numericOK {
+		return -1
+	}
+	if b.numericOK {
+		return 1
+	}
+	if a.instantOK && b.instantOK {
+		return a.instant.Compare(b.instant)
+	}
+	if a.instantOK {
+		return -1
+	}
+	if b.instantOK {
+		return 1
+	}
+	return strings.Compare(a.text, b.text)
 }
 
 // Filter 串联追加筛选（作用于当前顺序的子集）。
