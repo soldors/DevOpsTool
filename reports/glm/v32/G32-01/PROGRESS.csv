@@ -9,3 +9,8 @@ G3357,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-s
 G3358,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-suite.json.log,TestNV31G1RealTerminalToAudit,旧G3104/3121回环SSH三终态审计唯一
 G3359,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-suite.json.log,TestNV31G2TwoRequestDiskDigest,旧G3105/3111/3120双请求落盘+冷重开摘要
 G3360,PASS,b4bb58bedcf3de2ee116f9068e80ed428ea74b0f,LOOPBACK,checks/G3356-3360-suite.json.log,TestNV31G8ZeroByteAndUnicodeDownload,旧G3107零字节与Unicode下载
+G3361,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,LOOPBACK,checks/G3361-3365-suite.json.log,TestNV31G5AuditCopySummaryMasked,旧G3108/3131-33审计复制摘要脱敏
+G3362,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,LOOPBACK,checks/G3361-3365-suite.json.log,TestNV31G8CancelLateResponseIsolation,旧G3115/3119切标签后响应归原请求
+G3363,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,INJECT,checks/G3361-3365-suite.json.log,TestNV31G6ProtectedErrorLocatable,旧G3117/3145错误引用零出站+证书失败恢复
+G3364,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,LOOPBACK,checks/G3361-3365-suite.json.log,TestNV31G3SlowAPICancelOnClose,旧G3118慢请求关窗取消服务端回执
+G3365,PASS,d03c9a08e40ddddc5c872a66bcb06b92fcf686a6,LOOPBACK,checks/G3361-3365-suite.json.log,TestNV31G7ReconnectGenerationFocus,旧G3122/3146信任确认与重连代次
