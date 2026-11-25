@@ -28,3 +28,4 @@ D3576,PARTIAL,6c085ef0,LOCAL,checks/D3576-local-saveas-cancel.md,,实体原生�
 D3577,PARTIAL,6c085ef0,LOCAL,checks/D3577-local-overwrite.md,,实体拒绝/接受覆盖摘要对照缺 注入BOM/精度/字节已验
 D3578,PARTIAL,6c085ef0,LOCAL,checks/D3578-local-ime.md,,真实IME在查找与编辑器会话隔离缺 组合状态机已验
 D3579,PARTIAL,6c085ef0,LOCAL,checks/D3579-local-clipboard.md,,系统剪贴板读回与焦点恢复缺 注入原值/失败重试已验
+D3580,PARTIAL,e9b08f88,LOCAL,checks/D3580-local-narrator.md,,Narrator实际播报缺 程序化树与属性计划已备
