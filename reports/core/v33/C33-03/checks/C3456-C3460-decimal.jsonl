@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:27:43.7269671+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-26T02:27:43.7406093+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison","Output":"=== RUN   TestV33C3456DecimalComparison\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3456"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3456","Output":"=== RUN   TestV33C3456DecimalComparison/C3456\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3456","Output":"--- PASS: TestV33C3456DecimalComparison/C3456 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3456","Elapsed":0}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3457"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3457","Output":"=== RUN   TestV33C3456DecimalComparison/C3457\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3457","Output":"--- PASS: TestV33C3456DecimalComparison/C3457 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3457","Elapsed":0}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3458"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3458","Output":"=== RUN   TestV33C3456DecimalComparison/C3458\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3458","Output":"--- PASS: TestV33C3456DecimalComparison/C3458 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3458","Elapsed":0}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3459"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3459","Output":"=== RUN   TestV33C3456DecimalComparison/C3459\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3459","Output":"--- PASS: TestV33C3456DecimalComparison/C3459 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3459","Elapsed":0}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3460"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3460","Output":"=== RUN   TestV33C3456DecimalComparison/C3460\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3460","Output":"--- PASS: TestV33C3456DecimalComparison/C3460 (0.00s)\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison/C3460","Elapsed":0}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison","Output":"--- PASS: TestV33C3456DecimalComparison (0.00s)\n"}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestV33C3456DecimalComparison","Elapsed":0}
+{"Time":"2026-11-26T02:27:43.7411325+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-26T02:27:43.7427139+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.016s\n"}
+{"Time":"2026-11-26T02:27:43.7427139+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.016}
