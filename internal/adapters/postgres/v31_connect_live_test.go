@@ -302,8 +302,7 @@ func testV31C3130(t *testing.T, f *v31CatalogFixture) {
 	collect := func(major int) map[string]v31ErrorPair {
 		target, secrets := f.target(major, "postgres", v31AdminPassword)
 		out := make(map[string]v31ErrorPair)
-		auth := secrets
-		auth["password"] = "wrong-secret"
+		auth := core.Secrets{"username": "postgres", "password": "wrong-secret"}
 		_, err := New().Ping(context.Background(), target, auth)
 		out["auth"] = v31ErrorPair{errKind(err), err.Error()}
 		missing := target
