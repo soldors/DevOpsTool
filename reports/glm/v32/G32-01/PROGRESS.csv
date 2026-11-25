@@ -39,3 +39,8 @@ G3387,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,LOCAL,checks/G3387-real-app-
 G3388,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,LOOPBACK,checks/G3386-3390-suite.json.log,TestNV31G9AssetCredentialReopen,资产凭据重开恢复
 G3389,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,LOCAL,checks/G3389-real-app-native-download.log,,真机原生对话框下载 day18-g1.log SHA一致 零临时 审计冷重开1行
 G3390,PASS,d7b028019e7ca1900f91e2e0d28eaf2c6b252931,INJECT,checks/G3386-3390-suite.json.log,TestNV31G6KeyboardChainRemaining,键盘链剩余路由
+G3391,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,INJECT,checks/G3391-3395-suite.json.log,TestNV31G3OversizeLineRecovery,审计超限行恢复读取
+G3392,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,LOOPBACK,checks/G3391-3395-suite.json.log,TestNV31G8SSHTrustFailureAssetAvailability,信任失败下资产可用性隔离
+G3393,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,INJECT,checks/G3391-3395-suite.json.log,TestNV31G9EnvAssetSaveRecover,环境资产保存恢复
+G3394,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,INJECT,checks/G3391-3395-suite.json.log,TestNV31G6BrokenSSHHealthyModules,坏SSH配置下健康模块隔离
+G3395,PASS,e6860c97bff3beb5b303ce91a2a643366937334b,INJECT,checks/G3391-3395-suite.json.log,TestNV31G7AuditFilterDetailCopy,审计筛选详情复制脱敏
