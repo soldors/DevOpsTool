@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T17:00:58.0667387+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:00:58.0854765+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1475SameNameOwnership"}
+{"Time":"2026-11-25T17:00:58.0854765+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1475SameNameOwnership","Output":"=== RUN   TestV1202G1475SameNameOwnership\n"}
+{"Time":"2026-11-25T17:00:58.0893766+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1475SameNameOwnership","Output":"--- PASS: TestV1202G1475SameNameOwnership (0.00s)\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1475SameNameOwnership","Elapsed":0}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G415IDAttribution"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G415IDAttribution","Output":"=== RUN   TestV702G415IDAttribution\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G415IDAttribution","Output":"--- PASS: TestV702G415IDAttribution (0.00s)\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G415IDAttribution","Elapsed":0}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains","Output":"=== RUN   TestV702G416SaveFailureRetains\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains","Output":"--- PASS: TestV702G416SaveFailureRetains (0.00s)\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains","Elapsed":0}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G418ReopenExplicitOnly"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G418ReopenExplicitOnly","Output":"=== RUN   TestV702G418ReopenExplicitOnly\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G418ReopenExplicitOnly","Output":"--- PASS: TestV702G418ReopenExplicitOnly (0.00s)\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G418ReopenExplicitOnly","Elapsed":0}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce","Output":"=== RUN   TestV702G419OrphanOnce\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce","Output":"--- PASS: TestV702G419OrphanOnce (0.00s)\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G419OrphanOnce","Elapsed":0}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.071s\n"}
+{"Time":"2026-11-25T17:00:58.138328+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.072}

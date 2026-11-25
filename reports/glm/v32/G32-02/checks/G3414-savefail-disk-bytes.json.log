@@ -1,0 +1,8 @@
+{"Time":"2026-11-25T17:00:59.167019+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:00:59.1868631+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains"}
+{"Time":"2026-11-25T17:00:59.1868631+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains","Output":"=== RUN   TestV702G416SaveFailureRetains\n"}
+{"Time":"2026-11-25T17:00:59.1928209+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains","Output":"--- PASS: TestV702G416SaveFailureRetains (0.01s)\n"}
+{"Time":"2026-11-25T17:00:59.1993058+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV702G416SaveFailureRetains","Elapsed":0.01}
+{"Time":"2026-11-25T17:00:59.1998745+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:00:59.1998745+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.032s\n"}
+{"Time":"2026-11-25T17:00:59.1998745+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.033}
