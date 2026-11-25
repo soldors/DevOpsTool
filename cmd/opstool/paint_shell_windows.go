@@ -19,7 +19,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 
 	// 产品标识
 	iconR := box(bar.Left+px(14), bar.Top+(bar.Bottom-bar.Top-px(20))/2, px(20), px(20))
-	drawBrandGlyph(dc, p, iconR, c.Accent, c.PrimaryText)
+	drawBrandGlyph(dc, p, iconR, c.Primary, c.PrimaryText)
 	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.brand, c.Text, "OpsTool")
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)

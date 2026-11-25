@@ -20,6 +20,9 @@ func (d *nativeWindow) setNativeTheme(dark bool) {
 	}
 	d.app.theme = newTheme(dark)
 	d.painter.theme = d.app.theme
+	// 主题切换后图标位图缓存键(shape,edge,color)中的 color 已全部失效，释放旧位图避免
+	// 仅在达到上限时才回收；随后按新主题色按需重建。
+	d.painter.releaseIconBitmaps()
 	for _, pane := range d.panes {
 		pane.ApplyTheme(dark, d.dpi)
 	}

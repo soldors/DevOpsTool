@@ -1,0 +1,47 @@
+package main
+
+import "testing"
+
+func TestV32APIBodyEnterInsertsOneNewline(t *testing.T) {
+	d := &nativeWindow{app: newAppState()}
+	d.app.module = moduleAPI
+	d.hits.addFocus(box(0, 0, 100, 30), act("api-body", "", 0), "Request body")
+	d.focusIndex = 0
+	api := &d.app.api
+	api.body = "first"
+	previousRequest := api.reqID
+	d.onKeyDown(vkReturn)
+	if !d.onChar(vkReturn) {
+		t.Fatal("focused request body did not consume WM_CHAR Return")
+	}
+	if api.body != "first\n" || api.reqID != previousRequest {
+		t.Fatalf("Enter produced body %q and request ID %d", api.body, api.reqID)
+	}
+	d.ime.active = true
+	if d.onChar(vkReturn) || api.body != "first\n" {
+		t.Fatal("IME confirmation should not insert a body newline")
+	}
+}
+
+func TestV32ThemeChangeRecreatesIconBitmap(t *testing.T) {
+	d := makeAnchorWindow()
+	t.Cleanup(d.painter.release)
+	frame, _, ok := newIconBitmap(0, 48)
+	if !ok {
+		t.Fatal("could not allocate icon test surface")
+	}
+	t.Cleanup(frame.release)
+	icon := box(8, 8, 24, 24)
+	drawSearchGlyph(frame.dc, d.painter, icon, d.painter.col().Text)
+	if len(d.painter.iconBitmaps) != 1 {
+		t.Fatal("expected a cached search icon")
+	}
+	d.setNativeTheme(!d.app.theme.dark)
+	if len(d.painter.iconBitmaps) != 0 {
+		t.Fatal("theme change retained the old icon bitmap")
+	}
+	drawSearchGlyph(frame.dc, d.painter, icon, d.painter.col().Text)
+	if _, ok := d.painter.iconBitmaps[iconBitmapKey{shapeSearch, 24, d.painter.col().Text}]; !ok {
+		t.Fatal("search icon was not rebuilt using the new theme color")
+	}
+}

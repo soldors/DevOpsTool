@@ -391,6 +391,11 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 		}
 		return t.field.kind != ""
 	}
+	if wParam == vkReturn && d.app.module == moduleAPI && !d.app.api.authModal && !d.ime.active {
+		if field, ok := d.hits.focusRect(d.focusIndex); ok && field.action.kind == "api-body" {
+			return d.applyTextToFocus("\n")
+		}
+	}
 	text := DSHInput(wParam)
 	if text == "" {
 		return false

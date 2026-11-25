@@ -88,6 +88,11 @@ func TestV31FindCaretAfterMinimizeRestore(t *testing.T) {
 	if hit, ok := d.hits.focusRect(d.focusIndex); !ok || hit.action.kind != "conn-open" {
 		t.Fatalf("restoring find focus overrode the explicit target: %+v", hit)
 	}
+	// A further paint must preserve the user's move away from the find field.
+	d.paintFrame(0, d.layout.client, false)
+	if hit, ok := d.hits.focusRect(d.focusIndex); !ok || hit.action.kind != "conn-open" {
+		t.Fatalf("subsequent paint stole focus from the connection picker: %+v", hit)
+	}
 	d.sqlFindClose()
 	if anchor, gotCaret = pane.SelectionEndpoints(); anchor != caret || gotCaret != caret {
 		t.Fatalf("closing find left selection %d..%d, want original caret %d", anchor, gotCaret, caret)

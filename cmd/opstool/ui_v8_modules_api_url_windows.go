@@ -225,6 +225,13 @@ func (d *nativeWindow) apiURLKeyDown(key uintptr) bool {
 		apiURLCaretEnd(a)
 	case vkDelete:
 		apiURLDeleteAt(a)
+	case vkReturn:
+		// Return sends only when the URL field is being edited.
+		if a.editField != "url" {
+			return false
+		}
+		d.sendAPI()
+		return true
 	default:
 		return false
 	}
