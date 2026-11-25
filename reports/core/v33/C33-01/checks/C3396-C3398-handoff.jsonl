@@ -1,0 +1,16 @@
+{"Time":"2026-11-26T02:06:36.3510983+08:00","Action":"start","Package":"opstool/internal/core/browse"}
+{"Time":"2026-11-26T02:06:36.3623966+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough"}
+{"Time":"2026-11-26T02:06:36.3623966+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough","Output":"=== RUN   TestPagingPassthrough\n"}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough","Output":"--- PASS: TestPagingPassthrough (0.01s)\n"}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestPagingPassthrough","Elapsed":0.01}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe"}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe","Output":"=== RUN   TestIdentityKeysAreStableAndLengthSafe\n"}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe","Output":"--- PASS: TestIdentityKeysAreStableAndLengthSafe (0.00s)\n"}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestIdentityKeysAreStableAndLengthSafe","Elapsed":0}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestV33C3351SchemaIdentityAcrossDatabases"}
+{"Time":"2026-11-26T02:06:36.3731875+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3351SchemaIdentityAcrossDatabases","Output":"=== RUN   TestV33C3351SchemaIdentityAcrossDatabases\n"}
+{"Time":"2026-11-26T02:06:36.3941967+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestV33C3351SchemaIdentityAcrossDatabases","Output":"--- PASS: TestV33C3351SchemaIdentityAcrossDatabases (0.02s)\n"}
+{"Time":"2026-11-26T02:06:36.3941967+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestV33C3351SchemaIdentityAcrossDatabases","Elapsed":0.02}
+{"Time":"2026-11-26T02:06:36.3941967+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"PASS\n"}
+{"Time":"2026-11-26T02:06:36.3958985+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"ok  \topstool/internal/core/browse\t0.044s\n"}
+{"Time":"2026-11-26T02:06:36.3958985+08:00","Action":"pass","Package":"opstool/internal/core/browse","Elapsed":0.045}
