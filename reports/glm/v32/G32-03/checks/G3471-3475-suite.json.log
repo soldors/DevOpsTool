@@ -1,0 +1,31 @@
+{"Time":"2026-11-25T17:51:48.1127047+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:51:48.1364118+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload"}
+{"Time":"2026-11-25T17:51:48.1364118+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Output":"=== RUN   TestNV32G8ZeroByteAndUnicodeDownload\n"}
+{"Time":"2026-11-25T17:51:48.191707+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Output":"    ui_v32_modules_followup_windows_test.go:937: G8 中文与零字节下载终态/字节/目录收尾全部通过\n"}
+{"Time":"2026-11-25T17:51:48.1991805+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Output":"--- PASS: TestNV32G8ZeroByteAndUnicodeDownload (0.06s)\n"}
+{"Time":"2026-11-25T17:51:48.1991805+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Elapsed":0.06}
+{"Time":"2026-11-25T17:51:48.1991805+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition"}
+{"Time":"2026-11-25T17:51:48.1991805+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Output":"=== RUN   TestNV32G7OverwritePathCompetition\n"}
+{"Time":"2026-11-25T17:51:48.235658+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Output":"    ui_v32_modules_followup_windows_test.go:1346: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过\n"}
+{"Time":"2026-11-25T17:51:48.2378666+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Output":"--- PASS: TestNV32G7OverwritePathCompetition (0.04s)\n"}
+{"Time":"2026-11-25T17:51:48.2378666+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7OverwritePathCompetition","Elapsed":0.04}
+{"Time":"2026-11-25T17:51:48.2378666+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs"}
+{"Time":"2026-11-25T17:51:48.2378666+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"=== RUN   TestNV31G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-25T17:51:48.2774006+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"    ui_v32_modules_v31audit_windows_test.go:905: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-25T17:51:48.2806717+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"--- PASS: TestNV31G10SameNameAcrossDirs (0.04s)\n"}
+{"Time":"2026-11-25T17:51:48.2806717+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Elapsed":0.04}
+{"Time":"2026-11-25T17:51:48.2806717+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition"}
+{"Time":"2026-11-25T17:51:48.2806717+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Output":"=== RUN   TestNV31G7OverwritePathCompetition\n"}
+{"Time":"2026-11-25T17:51:48.319984+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:974: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过\n"}
+{"Time":"2026-11-25T17:51:48.3223178+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Output":"--- PASS: TestNV31G7OverwritePathCompetition (0.04s)\n"}
+{"Time":"2026-11-25T17:51:48.3223178+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7OverwritePathCompetition","Elapsed":0.04}
+{"Time":"2026-11-25T17:51:48.3223178+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition"}
+{"Time":"2026-11-25T17:51:48.3223178+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"=== RUN   TestNV31G3SamePathCompetition\n"}
+{"Time":"2026-11-25T17:51:48.3397999+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:1219: G3-a 未授权覆盖 → 拒绝保护，原文件字节不变\n"}
+{"Time":"2026-11-25T17:51:48.3511984+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:1239: G3-b 占用提交失败 err=\"写入目标文件失败，原文件未改动\"\n"}
+{"Time":"2026-11-25T17:51:48.3623983+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"    ui_v32_modules_v31audit_windows_test.go:1262: G3 竞争三段（拒绝/占用失败/重试成功）全部通过\n"}
+{"Time":"2026-11-25T17:51:48.3658418+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Output":"--- PASS: TestNV31G3SamePathCompetition (0.04s)\n"}
+{"Time":"2026-11-25T17:51:48.3658418+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3SamePathCompetition","Elapsed":0.04}
+{"Time":"2026-11-25T17:51:48.3658418+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:51:48.3710144+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.258s\n"}
+{"Time":"2026-11-25T17:51:48.3710144+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.258}
