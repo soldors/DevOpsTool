@@ -1,0 +1,32 @@
+{"Time":"2026-11-25T17:47:57.7710955+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:47:57.7925724+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose"}
+{"Time":"2026-11-25T17:47:57.7925724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"=== RUN   TestNV32G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-25T17:47:58.3499243+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"    ui_v32_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-25T17:47:58.3995737+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Output":"--- PASS: TestNV32G3SlowAPICancelOnClose (0.56s)\n"}
+{"Time":"2026-11-25T17:47:58.3995737+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3SlowAPICancelOnClose","Elapsed":0.56}
+{"Time":"2026-11-25T17:47:58.3995737+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation"}
+{"Time":"2026-11-25T17:47:58.3995737+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"=== RUN   TestNV32G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-25T17:48:28.3567727+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1146: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-25T17:48:28.3578525+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"--- PASS: TestNV32G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-25T17:48:28.3578525+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-25T17:48:28.3578525+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough"}
+{"Time":"2026-11-25T17:48:28.3578525+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"=== RUN   TestNV32G10CompactKeyboardWalkthrough\n"}
+{"Time":"2026-11-25T17:48:28.3611628+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_followup_windows_test.go:2007: G10 [light] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-25T17:48:28.361725+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_followup_windows_test.go:2007: G10 [dark] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-25T17:48:28.361725+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"--- PASS: TestNV32G10CompactKeyboardWalkthrough (0.00s)\n"}
+{"Time":"2026-11-25T17:48:28.361725+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Elapsed":0}
+{"Time":"2026-11-25T17:48:28.361725+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations"}
+{"Time":"2026-11-25T17:48:28.361725+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"=== RUN   TestNV32G10TerminalAuditAndGenerations\n"}
+{"Time":"2026-11-25T17:48:28.7906607+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_followup_windows_test.go:2575: G10 迟到回投被应用（代次匹配口径）\n"}
+{"Time":"2026-11-25T17:48:28.79121+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_followup_windows_test.go:2592: G10 三传输终态审计唯一 + 代次守卫通过\n"}
+{"Time":"2026-11-25T17:48:28.7962167+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Output":"--- PASS: TestNV32G10TerminalAuditAndGenerations (0.43s)\n"}
+{"Time":"2026-11-25T17:48:28.7962167+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10TerminalAuditAndGenerations","Elapsed":0.43}
+{"Time":"2026-11-25T17:48:28.7967427+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining"}
+{"Time":"2026-11-25T17:48:28.7967427+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"=== RUN   TestNV32G6KeyboardChainRemaining\n"}
+{"Time":"2026-11-25T17:48:28.7967427+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2899: G6 无会话可关（窗口刚建）——改用 Tab 走查断言焦点链存活\n"}
+{"Time":"2026-11-25T17:48:28.797276+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2903: G6 Tab 走查焦点链移动成功\n"}
+{"Time":"2026-11-25T17:48:28.797276+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"--- PASS: TestNV32G6KeyboardChainRemaining (0.00s)\n"}
+{"Time":"2026-11-25T17:48:28.797276+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Elapsed":0}
+{"Time":"2026-11-25T17:48:28.797276+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:48:28.8040672+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t31.032s\n"}
+{"Time":"2026-11-25T17:48:28.8040672+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":31.033}
