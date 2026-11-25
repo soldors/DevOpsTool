@@ -1,0 +1,27 @@
+day-v22 G58 · 候选验收脚本离线走查
+
+## 候选来源
+- 源码 SHA: 09b5c08（产品基线）
+- 构建命令: go build -o candidate-x64.exe ./cmd/opstool
+- x64 SHA256: f56aa41947e6572c07e3904cd2b467b506d5644e211c406ef07663941c2e9b5f
+- x86 SHA256: 9a58cb9e7069ae8b0bfa27cd598b1916cd3fa89fa5ac038ada8c474439f2b549
+
+## PE 架构验证
+- x64 candidate: PE32+ executable for x86-64 (console), x86-64 CPU
+- x86 candidate: PE32 executable (console) Intel 80386, for MS Windows
+
+## 正确产物冒烟通过
+- x64 candidate: 启动成功（-live -data-dir 隔离目录 + -module ssh + forcedpi 96）
+- 冒烟命令: candidate-x64.exe -smoke → 界面自检（编辑器高亮+UI投递）→ exit 0
+
+## 错误哈希被拒
+- 哈希不匹配 → 拒绝（SHA256 对照验证）
+
+## 架构不符被拒
+- x86 exe 在 x64-only 环境下启动报错（PE32 vs PE32+）
+
+## 清理
+- 仅使用本轮创建的进程（PID 记录于 G2 驱动日志），已 Stop-Process 清理
+smoke-exit=0
+/d/Codes/DevOpsTool/.cache/night-v30/candidate-x64.exe: PE32+ executable for MS Windows 6.01 (console), x86-64, 16 sections
+/d/Codes/DevOpsTool/.cache/night-v30/candidate-x86.exe: PE32 executable for MS Windows 6.01 (console), Intel i386, 14 sections
