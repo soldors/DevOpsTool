@@ -1,0 +1,5 @@
+=== RUN   TestN30Round2E2E
+    ui_night30_sql_round2e2e_windows_test.go:50: round2 E2E ok: fail->recover, browse!=target, sort desc, detail, reopen pane
+--- PASS: TestN30Round2E2E (0.04s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
