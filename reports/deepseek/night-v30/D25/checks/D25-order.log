@@ -1,0 +1,4 @@
+=== RUN   TestN30OrderConsistency
+--- PASS: TestN30OrderConsistency (0.00s)
+PASS
+ok  	opstool/cmd/opstool	(cached)
