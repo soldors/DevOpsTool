@@ -29,3 +29,8 @@ C3127,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.
 C3128,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3128,数据库名 v31 db;中文 经 URL 转义后往返一致。
 C3129,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3129,取消池内查询并关闭池后，目标库活动会话归零。
 C3130,PASS,55521004d389ece3743944f30d8be61ee2e69df0,LOOPBACK,checks/C3126-C3130.jsonl,TestV31C31Connect/C3130,PG15/PG16 认证、缺库、TLS 错误分别稳定映射 auth/not-found/tls，消息一致。
+C3131,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3131,PG15/PG16 列 ordinal 均为 1..9、11、12，删除列保留 attnum=10 间隙。
+C3132,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3132,重复列标签 dup/dup 保留在驱动列描述中，值按位置对应。
+C3133,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3133,Nullable 元数据与 SQL NULL 单元格分别验证，NULL 为 Value=nil、Text 空。
+C3134,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3134,内嵌双引号与换行列名在目录和查询结果中原样保留。
+C3135,PASS,d8e3f96d3d9dfcf842f1d6febc57270ccd4a1144,LOOPBACK,checks/C3131-C3135.jsonl,TestV31C31Columns/C3135,慢目录页取消终态无载荷，同会话新一代立即重试成功。
