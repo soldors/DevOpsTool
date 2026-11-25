@@ -17,9 +17,10 @@ func v33AssertScriptProperties(t *testing.T, script string) {
 func TestV33C3436CounterexamplesAndProperties(t *testing.T) {
 	t.Run("C3436", func(t *testing.T) {
 		script := "SELECT 1; SELECT 2;"
-		statement, ok := Locate(script, 1<<30, 1<<31)
+		halfMaxInt := int(^uint(0)>>1) / 2
+		statement, ok := Locate(script, halfMaxInt, halfMaxInt*2)
 		v33AssertStatement(t, script, statement, ok, "SELECT 2")
-		statement, ok = Locate(script, -(1 << 30), 1<<30)
+		statement, ok = Locate(script, -halfMaxInt, halfMaxInt)
 		v33AssertStatement(t, script, statement, ok, "SELECT 1")
 		v33AssertScriptProperties(t, script)
 	})

@@ -1,0 +1,16 @@
+{"Time":"2026-11-26T03:42:56.680395+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T03:42:56.6925375+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure"}
+{"Time":"2026-11-26T03:42:56.6925375+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Output":"=== RUN   TestV33C3578LifecyclePressure\n"}
+{"Time":"2026-11-26T03:42:56.6941499+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Output":"--- PASS: TestV33C3578LifecyclePressure (0.00s)\n"}
+{"Time":"2026-11-26T03:42:56.6941499+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Elapsed":0}
+{"Time":"2026-11-26T03:42:56.6941499+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure"}
+{"Time":"2026-11-26T03:42:56.6941499+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Output":"=== RUN   TestV33C3578LifecyclePressure\n"}
+{"Time":"2026-11-26T03:42:56.6952346+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Output":"--- PASS: TestV33C3578LifecyclePressure (0.00s)\n"}
+{"Time":"2026-11-26T03:42:56.6952346+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Elapsed":0}
+{"Time":"2026-11-26T03:42:56.6952346+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure"}
+{"Time":"2026-11-26T03:42:56.6952346+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Output":"=== RUN   TestV33C3578LifecyclePressure\n"}
+{"Time":"2026-11-26T03:42:56.6957794+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Output":"--- PASS: TestV33C3578LifecyclePressure (0.00s)\n"}
+{"Time":"2026-11-26T03:42:56.6962965+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestV33C3578LifecyclePressure","Elapsed":0}
+{"Time":"2026-11-26T03:42:56.6962965+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
+{"Time":"2026-11-26T03:42:56.6983152+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.017s\n"}
+{"Time":"2026-11-26T03:42:56.6983152+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.018}
