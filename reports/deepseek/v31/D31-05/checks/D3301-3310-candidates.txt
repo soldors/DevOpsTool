@@ -1,0 +1,11 @@
+dist\v31-win-x64.exe | arch=x86-64 | sha256=7375A45980A8C71EAAD09808A4D8D10565063F26C04A74EFDD0EC6BC74BFE855 | smokeExit=0 | toolchain=go1.26.1
+dist\v31-win-x86.exe | arch=i386 | sha256=C8FD107CB4184486D2E57B06065969E93F27FA26C6F66E3F55D1CFBA83AEB41E | smokeExit=0 | toolchain=go1.26.1
+dist\win7\OpsTool-Win7-x64.exe | arch=x86-64 | sha256=94DE295219CF75F5FB834A4DD1ACCBE593AD671FDD76BBB402F6CE2E261A32D6 | smokeExit=0 | toolchain=win7-local-1.26.1
+dist\win7\OpsTool-Win7-x86.exe | arch=i386 | sha256=F56FBF7C23CA98F2BB4F9E2E9FEA4D4A1ACE396842117D4B88FB2CFF637DB31F | smokeExit=0 | toolchain=win7-local-1.26.1
+productSHA=bf5bc4961321e0f62b6f4bdccc79f4013960603c
+dispatchTag=v31-baseline (5e55a30b)
+buildGo=go version go1.26.1 windows/amd64
+win7Go=go version go1.26.1 windows/amd64
+hostOS=Win11 build26300 x64
+repoHead=6e944241a2d8037035ff506ab8c406300f62711f
+dirty=False

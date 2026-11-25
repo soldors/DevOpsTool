@@ -1,0 +1,3 @@
+# D3302 标准 x64 构建
+dist\v31-win-x64.exe | arch=x86-64 | sha256=7375A45980A8C71EAAD09808A4D8D10565063F26C04A74EFDD0EC6BC74BFE855 | smokeExit=0 | toolchain=go1.26.1
+PE=x86-64; 冒烟 exit0。
