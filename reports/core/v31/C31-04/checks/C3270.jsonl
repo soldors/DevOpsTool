@@ -1,0 +1,26 @@
+{"Time":"2026-11-25T17:19:33.5599613+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-25T17:19:33.5773816+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS"}
+{"Time":"2026-11-25T17:19:33.5773816+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"=== RUN   TestV31C31WindowsFS\n"}
+{"Time":"2026-11-25T17:19:33.5779659+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270"}
+{"Time":"2026-11-25T17:19:33.5779659+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Output":"=== RUN   TestV31C31WindowsFS/C3270\n"}
+{"Time":"2026-11-25T17:19:33.5850239+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Output":"    v31_windows_test.go:275: arch=amd64 replacement=success rows=1 bytes=15 sha256=36c13ce1d8cdcfa306a944adea34d99dd844f7262987933fe83a7a9d02c1ec6e\n"}
+{"Time":"2026-11-25T17:19:33.5853616+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Output":"--- PASS: TestV31C31WindowsFS/C3270 (0.00s)\n"}
+{"Time":"2026-11-25T17:19:33.5853616+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Elapsed":0}
+{"Time":"2026-11-25T17:19:33.5853616+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"--- PASS: TestV31C31WindowsFS (0.00s)\n"}
+{"Time":"2026-11-25T17:19:33.5853616+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Elapsed":0}
+{"Time":"2026-11-25T17:19:33.5853616+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-25T17:19:33.5853616+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.025s\n"}
+{"Time":"2026-11-25T17:19:33.5853616+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.025}
+{"Time":"2026-11-25T17:19:34.393756+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-25T17:19:34.420345+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS"}
+{"Time":"2026-11-25T17:19:34.420345+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"=== RUN   TestV31C31WindowsFS\n"}
+{"Time":"2026-11-25T17:19:34.420345+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270"}
+{"Time":"2026-11-25T17:19:34.420345+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Output":"=== RUN   TestV31C31WindowsFS/C3270\n"}
+{"Time":"2026-11-25T17:19:34.4245443+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Output":"    v31_windows_test.go:275: arch=386 replacement=success rows=1 bytes=15 sha256=36c13ce1d8cdcfa306a944adea34d99dd844f7262987933fe83a7a9d02c1ec6e\n"}
+{"Time":"2026-11-25T17:19:34.4255886+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Output":"--- PASS: TestV31C31WindowsFS/C3270 (0.01s)\n"}
+{"Time":"2026-11-25T17:19:34.4255886+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3270","Elapsed":0.01}
+{"Time":"2026-11-25T17:19:34.4255886+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"--- PASS: TestV31C31WindowsFS (0.01s)\n"}
+{"Time":"2026-11-25T17:19:34.4255886+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Elapsed":0.01}
+{"Time":"2026-11-25T17:19:34.4255886+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-25T17:19:34.428159+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.034s\n"}
+{"Time":"2026-11-25T17:19:34.428159+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.034}

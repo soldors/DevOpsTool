@@ -1,0 +1,28 @@
+{"Time":"2026-11-25T17:19:20.8262952+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-25T17:19:20.8454372+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS"}
+{"Time":"2026-11-25T17:19:20.8454372+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"=== RUN   TestV31C31WindowsFS\n"}
+{"Time":"2026-11-25T17:19:20.8459829+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3266"}
+{"Time":"2026-11-25T17:19:20.8459829+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3266","Output":"=== RUN   TestV31C31WindowsFS/C3266\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3266","Output":"    v31_windows_test.go:175: path_chars=283 unicode=true actual_target=\"C:\\\\Users\\\\admin\\\\AppData\\\\Local\\\\Temp\\\\TestV31C31WindowsFSC32663112098375\\\\001\\\\目录😀-长路径-段\\\\目录😀-长路径-段\\\\目录😀-长路径-段\\\\目录😀-长路径-段\\\\目录😀-长路径-段\\\\目录😀-长路径-段\\\\目录😀-长路径-段\\\\目录😀-长路径-段\\\\结果.csv\" bytes=31\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3266","Output":"--- PASS: TestV31C31WindowsFS/C3266 (0.01s)\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3266","Elapsed":0.01}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3267"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3267","Output":"=== RUN   TestV31C31WindowsFS/C3267\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3267","Output":"    v31_windows_test.go:205: target_volume_case_insensitive=true aliases=Case.csv,case.csv directory_csv_entries=1 sha256=36c13ce1d8cdcfa306a944adea34d99dd844f7262987933fe83a7a9d02c1ec6e\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3267","Output":"--- PASS: TestV31C31WindowsFS/C3267 (0.00s)\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3267","Elapsed":0}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3268"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3268","Output":"=== RUN   TestV31C31WindowsFS/C3268\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3268","Output":"    v31_windows_test.go:226: injected_legacy_api=os.Rename old_replaced=true new_readable=true temp_residue=0\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3268","Output":"--- PASS: TestV31C31WindowsFS/C3268 (0.00s)\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3268","Elapsed":0}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3269"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3269","Output":"=== RUN   TestV31C31WindowsFS/C3269\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3269","Output":"    v31_windows_test.go:262: temp_create_denied=true error_kind=storage target_absent=true directory_entries=0\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3269","Output":"--- PASS: TestV31C31WindowsFS/C3269 (0.03s)\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS/C3269","Elapsed":0.03}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Output":"--- PASS: TestV31C31WindowsFS (0.04s)\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV31C31WindowsFS","Elapsed":0.04}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.068s\n"}
+{"Time":"2026-11-25T17:19:20.8950987+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.069}
