@@ -1,0 +1,6 @@
+tests_pass=1444 tests_fail=0 skips=10
+build64=0
+build86=0
+vet=0
+paintprobe=RESULT=PASS
+keyboardprobe_ok=6
