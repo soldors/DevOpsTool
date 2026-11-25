@@ -4,3 +4,8 @@ C3152,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,LOOPBACK,checks/C3152.jsonl,
 C3153,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,INJECT,checks/C3153-C3157.jsonl,TestV31C31SQL/C3153,正向选区保留原始字节片段，Text 与 script[Start:End] 一致。
 C3154,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,INJECT,checks/C3153-C3157.jsonl,TestV31C31SQL/C3154,现行契约不交换反向选区，较高端点作为光标，示例返回下一条。
 C3155,PASS,ab6b19a0819b9148a6d49a847957bc0efa2d4bed,INJECT,checks/C3153-C3157.jsonl,TestV31C31SQL/C3155,CRLF 边界前后偏移均返回有效 UTF-8 语句区间。
+C3156,PASS,d84f9a69bac0e61cd5758ca55525d6a010e6baab,INJECT,checks/C3156-C3160.jsonl,TestV31C31SQL/C3156,CRLF 与 LF 脚本的语句文本和顺序一致。
+C3157,PASS,d84f9a69bac0e61cd5758ca55525d6a010e6baab,INJECT,checks/C3156-C3160.jsonl,TestV31C31SQL/C3157,分号前取当前语句，分号上或之后取下一条。
+C3158,PASS,d84f9a69bac0e61cd5758ca55525d6a010e6baab,INJECT,checks/C3156-C3160.jsonl,TestV31C31SQL/C3158,纯注释选区回退光标语义并返回下一条合法语句。
+C3159,PASS,d84f9a69bac0e61cd5758ca55525d6a010e6baab,INJECT,checks/C3156-C3160.jsonl,TestV31C31SQL/C3159,无结尾分号的合法语句返回单片段，End 到脚本末尾。
+C3160,PASS,d84f9a69bac0e61cd5758ca55525d6a010e6baab,INJECT,checks/C3156-C3160.jsonl,TestV31C31SQL/C3160,正负语料范围自洽；未闭合引号/dollar/注释均消费为单片段。
