@@ -40,3 +40,4 @@ dist\drivers\uia_receiver_x64.exe --from-point <product-pid> <x> <y>
 - CSV 观察字段禁止英文逗号（会多字段）；`uiaItem` 的稳定身份是 `key` 而非 `id`（publish 会重排 id）。
 - 外部 UIA 打印中文必须 `WideCharToMultiByte` 转 UTF-8，否则按 ANSI 码页会截断整行。
 - `status.ps1` 扫描包内全部提交的 ownership；改所有权外文件会使校验失败。
+
