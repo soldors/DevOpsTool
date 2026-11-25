@@ -19,3 +19,8 @@ D3317,PARTIAL,6a7eca45,TARGET,checks/D3317.md,,多屏DPI记录格式已给 需�
 D3318,PARTIAL,6a7eca45,TARGET,checks/D3318.md,,RDP重连记录项已给 无RDP环境
 D3319,PARTIAL,6a7eca45,TARGET,checks/D3319.md,,读屏转述项已给 需Narrator前台;程序注解已备
 D3320,PASS,6a7eca45,SOURCE,checks/D3320.md,,各手册仅用候选+隔离目录+本应用前台 已核对
+D3321,PASS,18af7b5d,BUILD,checks/D3321-3324-diagnostics.log,,脚本正常退出码OK=0 实测
+D3322,PASS,18af7b5d,BUILD,checks/D3321-3324-diagnostics.log,,文件缺失 exit=3 MISSING 诊断可识别
+D3323,PASS,18af7b5d,BUILD,checks/D3321-3324-diagnostics.log,,错误哈希 exit=4 HASH_MISMATCH 可识别
+D3324,PASS,18af7b5d,BUILD,checks/D3321-3324-diagnostics.log,,错误PE架构 exit=5 ARCH_MISMATCH 可识别
+D3325,PASS,18af7b5d,BUILD,checks/D3325-smokefail.log,,冒烟失败 exit=6 SMOKE_FAIL 保留日志路径
