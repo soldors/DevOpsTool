@@ -1,0 +1,32 @@
+{"Time":"2026-11-25T16:20:30.6021265+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:20:30.6211782+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose"}
+{"Time":"2026-11-25T16:20:30.6211782+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"=== RUN   TestNV31G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-25T16:20:31.1777791+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"    ui_v32_modules_v31audit_windows_test.go:179: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-25T16:20:31.1851994+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"--- PASS: TestNV31G3SlowAPICancelOnClose (0.56s)\n"}
+{"Time":"2026-11-25T16:20:31.1851994+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Elapsed":0.56}
+{"Time":"2026-11-25T16:20:31.1851994+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked"}
+{"Time":"2026-11-25T16:20:31.1851994+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"=== RUN   TestNV31G5AuditCopySummaryMasked\n"}
+{"Time":"2026-11-25T16:20:31.2117934+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"    ui_v32_modules_v31audit_windows_test.go:384: G5 摘要 \"审计 16:20:31 · API · http-request · GET http://127.0.0.1:8415 · 成功 · 1 ms\"\n"}
+{"Time":"2026-11-25T16:20:31.2128625+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"--- PASS: TestNV31G5AuditCopySummaryMasked (0.03s)\n"}
+{"Time":"2026-11-25T16:20:31.2128625+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Elapsed":0.03}
+{"Time":"2026-11-25T16:20:31.2128625+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable"}
+{"Time":"2026-11-25T16:20:31.2128625+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"=== RUN   TestNV31G6ProtectedErrorLocatable\n"}
+{"Time":"2026-11-25T16:20:31.2619824+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"2026/11/25 16:20:31 http: TLS handshake error from 127.0.0.1:8422: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-25T16:20:31.2619824+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"    ui_v32_modules_v31audit_windows_test.go:420: 不受信证书终态 kind=\"cert\" msg=\"TLS/证书校验失败，请检查服务器证书\"\n"}
+{"Time":"2026-11-25T16:21:01.2648613+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"    ui_v32_modules_v31audit_windows_test.go:434: 超时终态 kind=\"timeout\" msg=\"请求超时\"\n"}
+{"Time":"2026-11-25T16:21:31.2652659+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"    ui_v32_modules_v31audit_windows_test.go:453: 主动取消终态：pending 撤下 + 运行表清空\n"}
+{"Time":"2026-11-25T16:21:31.2671374+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"--- PASS: TestNV31G6ProtectedErrorLocatable (60.05s)\n"}
+{"Time":"2026-11-25T16:21:31.2671374+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Elapsed":60.05}
+{"Time":"2026-11-25T16:21:31.2671374+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7ReconnectGenerationFocus"}
+{"Time":"2026-11-25T16:21:31.2671374+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7ReconnectGenerationFocus","Output":"=== RUN   TestNV31G7ReconnectGenerationFocus\n"}
+{"Time":"2026-11-25T16:21:31.3123139+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7ReconnectGenerationFocus","Output":"    ui_v32_modules_v31audit_windows_test.go:512: G7 gen 2→3，双机往返与焦点回落通过\n"}
+{"Time":"2026-11-25T16:21:31.3197651+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7ReconnectGenerationFocus","Output":"--- PASS: TestNV31G7ReconnectGenerationFocus (0.05s)\n"}
+{"Time":"2026-11-25T16:21:31.3197651+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7ReconnectGenerationFocus","Elapsed":0.05}
+{"Time":"2026-11-25T16:21:31.3197651+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation"}
+{"Time":"2026-11-25T16:21:31.3197651+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"=== RUN   TestNV31G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-25T16:22:01.327105+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"    ui_v32_modules_v31audit_windows_test.go:774: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-25T16:22:01.3282842+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"--- PASS: TestNV31G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-25T16:22:01.3282842+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-25T16:22:01.3282842+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:22:01.3353304+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t90.733s\n"}
+{"Time":"2026-11-25T16:22:01.3353304+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":90.733}
