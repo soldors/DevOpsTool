@@ -19,3 +19,8 @@ D3217,PASS,988a8f6c,INJECT,checks/D3216-3220-json.log,TestV31ClipFailRetry,剪�
 D3218,PARTIAL,988a8f6c,LOCAL,checks/D3218-clipboard.md,,系统剪贴板独立读回需专用会话;注入路径已验
 D3219,PASS,988a8f6c,INJECT,checks/D3216-3220-json.log,TestV31DetailCloseRefocus,关闭详情回焦对象(focusAfterPaint=object)
 D3220,PASS,988a8f6c,INJECT,checks/D3216-3220-json.log,TestV31CopyNoQuery,复制不触发查询 runningSession 不变
+D3221,PARTIAL,38bc232a,LOCAL,checks/D3221.md,,前台导出取消无文件需独占前台;注入快照/关窗已覆
+D3222,PARTIAL,38bc232a,LOCAL,checks/D3222.md,,前台拒绝覆盖需独占前台
+D3223,PARTIAL,38bc232a,LOCAL,checks/D3223.md,,前台接受覆盖独立读回需独占前台
+D3224,PARTIAL,38bc232a,LOCAL,checks/D3224.md,,关闭原生保存Enter重开需独占前台+实体键
+D3225,PASS,38bc232a,INJECT,checks/D3225-3230-json.log,TestV31ExportSnapshotFrozen,保存期间换结果写原快照(冻结)
