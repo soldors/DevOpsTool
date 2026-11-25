@@ -39,3 +39,8 @@ D3637,PASS,fc08bbb1,INJECT,checks/D3636-3640-json.log,TestV33LoadingHintVisible,
 D3638,PASS,fc08bbb1,INJECT,checks/D3636-3640-json.log,TestV33ReadonlyStateSurfaced,只读目标在胶囊与可访问树中均暴露只读状态
 D3639,PASS,fc08bbb1,INJECT,checks/D3636-3640-json.log,TestV33CanceledResultEditorUsable,取消终态后编辑器仍可写且状态标签非空
 D3640,PASS,fc08bbb1,INJECT,checks/D3636-3640-json.log,TestV33FailureIsolatedAcrossSessions,失败不泄漏到新会话且新会话可独立重试
+D3641,PARTIAL,624484e6,TARGET,checks/D3641-win7x86.md,,Win7x86实机缺 历史通过仅对应a2be99f候选
+D3642,PARTIAL,624484e6,TARGET,checks/D3642-win7x64.md,,Win7x64实机冷启动/子窗/恢复缺
+D3643,PARTIAL,624484e6,TARGET,checks/D3643-win10.md,,独立Win10同尺寸布局对照缺 Win11数值已记录
+D3644,PARTIAL,624484e6,TARGET,checks/D3644-target-dpi.md,,异DPI真实命中与WM_DPICHANGED缺 SIM_DPI与本机150%已备
+D3645,PARTIAL,624484e6,TARGET,checks/D3645-rdp.md,,RDP重连后文本/焦点/几何缺
