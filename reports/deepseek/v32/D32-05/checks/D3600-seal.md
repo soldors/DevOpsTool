@@ -4,3 +4,4 @@
 - 整线 FINAL：`reports/deepseek/v32/FINAL.md`（含四候选哈希与构建源 `ba299bb3`）。
 - 机检：`-Agent DeepSeek -RequireComplete` 结果按实际运行记录回报。
 <!-- group10 -->
+<!-- handoff 3596 -->

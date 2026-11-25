@@ -6,3 +6,4 @@
 - 间歇失败：本会话曾见 D32-01 早期 `paintprobe delta=1`，已定位为合并修复引入并修复（D3389-regression.md），修复后连续 PASS。
 
 <!-- group10 -->
+<!-- handoff 3596 -->
