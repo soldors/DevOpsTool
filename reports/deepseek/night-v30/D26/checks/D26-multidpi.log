@@ -1,0 +1,4 @@
+=== RUN   TestN30MultiScreenGeometry
+--- PASS: TestN30MultiScreenGeometry (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.044s
