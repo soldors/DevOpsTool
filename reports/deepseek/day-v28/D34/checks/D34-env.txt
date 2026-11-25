@@ -1,0 +1,1 @@
+night-v30/day-v28 env: host Win11 build26300 x64; candidates built from 0b2610c (D40/checks/D40-candidates.txt: x64 BE3DB0E2..E320, x86 D38437B8..7A21, Win7x86 8FDAA956..50C5E, Win7x64 D9633D56..852D3); missing: standalone Win7SP1 x86/Win10 target, dedicated Narrator/Inspect session.
