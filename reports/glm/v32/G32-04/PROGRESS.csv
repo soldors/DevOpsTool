@@ -44,3 +44,8 @@ G3542,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,INJECT,checks/G3541-3545-sui
 G3543,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,INJECT,checks/G3541-3545-suite.json.log,TestNV32G3OversizeLineRecovery,多次坏行恢复冷重开近邻可读
 G3544,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,INJECT,checks/G3541-3545-suite.json.log,TestNV32G5AuditCopySummaryMasked,证据脱敏扫描审计摘要许可字段
 G3545,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,SOURCE,checks/G3541-3545-suite.json.log,TestNV32G4AuditSubprocessHalfLine,DevTools R06/R08记录来源AssetID采纳点
+G3546,PASS,bdcfc00d3175e5b2580ad7e1a9ee4efc25c1ad07,INJECT,checks/G3546-3550-suite.json.log,TestNV32G7AuditCrashReopenConsistency,每个持久化用例旧快照与读回摘要
+G3547,PASS,bdcfc00d3175e5b2580ad7e1a9ee4efc25c1ad07,LOOPBACK,checks/G3546-3550-suite.json.log,TestNV32G4ProdAssetReadonlyLoopback,失败保护迁移复跑定向实际命中数
+G3548,PASS,bdcfc00d3175e5b2580ad7e1a9ee4efc25c1ad07,INJECT,checks/G3546-3550-suite.json.log,TestNV31G5AuditCopySummaryMasked,独立读回前台注入证据归类
+G3549,PASS,bdcfc00d3175e5b2580ad7e1a9ee4efc25c1ad07,INJECT,checks/G3546-3550-suite.json.log,TestNV32G6ProtectedErrorLocatable,SQL/Core共享路由跨线事项定位
+G3550,PASS,bdcfc00d3175e5b2580ad7e1a9ee4efc25c1ad07,INJECT,checks/G3546-3550-suite.json.log,TestNV32G10CandidateVerification,包报告完成50轮机检与补测路线
