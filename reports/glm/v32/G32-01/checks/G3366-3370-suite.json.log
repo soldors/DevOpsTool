@@ -1,0 +1,34 @@
+{"Time":"2026-11-25T16:22:34.1803304+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:22:34.1995616+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback"}
+{"Time":"2026-11-25T16:22:34.1995616+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"=== RUN   TestNV31G2AuthBindingLoopback\n"}
+{"Time":"2026-11-25T16:22:34.206023+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"    ui_v32_modules_v31audit_windows_test.go:128: G2 回环实收 [GET /day18-g2-r1 auth=\"Bearer ***（已脱敏）\" bodylen=0 POST /day18-g2-r2 auth=\"Bearer ***（已脱敏）\" bodylen=7]\n"}
+{"Time":"2026-11-25T16:22:34.2070531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"--- PASS: TestNV31G2AuthBindingLoopback (0.01s)\n"}
+{"Time":"2026-11-25T16:22:34.2070531+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Elapsed":0.01}
+{"Time":"2026-11-25T16:22:34.2070531+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9SSHBridgeInitFailureRecovery"}
+{"Time":"2026-11-25T16:22:34.2070531+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SSHBridgeInitFailureRecovery","Output":"=== RUN   TestNV31G9SSHBridgeInitFailureRecovery\n"}
+{"Time":"2026-11-25T16:22:34.2135765+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SSHBridgeInitFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:791: G9 initLive 容错返回 nil（桥降级路径）\n"}
+{"Time":"2026-11-25T16:22:34.2135765+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SSHBridgeInitFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:803: G9 SSH 桥初始化失败 → SSH 动作撤下（门禁语义）\n"}
+{"Time":"2026-11-25T16:22:34.2146264+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SSHBridgeInitFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:838: G9 重建有效配置 → 重开 SSH 动作恢复\n"}
+{"Time":"2026-11-25T16:22:34.2156715+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SSHBridgeInitFailureRecovery","Output":"--- PASS: TestNV31G9SSHBridgeInitFailureRecovery (0.01s)\n"}
+{"Time":"2026-11-25T16:22:34.2156715+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9SSHBridgeInitFailureRecovery","Elapsed":0.01}
+{"Time":"2026-11-25T16:22:34.2156715+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs"}
+{"Time":"2026-11-25T16:22:34.2156715+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"=== RUN   TestNV31G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-25T16:22:34.2658132+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"    ui_v32_modules_v31audit_windows_test.go:905: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-25T16:22:34.2689859+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"--- PASS: TestNV31G10SameNameAcrossDirs (0.05s)\n"}
+{"Time":"2026-11-25T16:22:34.2689859+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Elapsed":0.05}
+{"Time":"2026-11-25T16:22:34.2689859+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged"}
+{"Time":"2026-11-25T16:22:34.2689859+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"=== RUN   TestNV31G9SelectorSessionChanged\n"}
+{"Time":"2026-11-25T16:22:34.2841396+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"    ui_v32_modules_v31audit_windows_test.go:1073: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留\n"}
+{"Time":"2026-11-25T16:22:34.3055369+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"    ui_v32_modules_v31audit_windows_test.go:1089: G9 恢复后独立目录下载成功\n"}
+{"Time":"2026-11-25T16:22:34.3091705+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Output":"--- PASS: TestNV31G9SelectorSessionChanged (0.04s)\n"}
+{"Time":"2026-11-25T16:22:34.3091705+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9SelectorSessionChanged","Elapsed":0.04}
+{"Time":"2026-11-25T16:22:34.3096938+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7CompactKeyboardDispatch"}
+{"Time":"2026-11-25T16:22:34.3096938+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7CompactKeyboardDispatch","Output":"=== RUN   TestNV31G7CompactKeyboardDispatch\n"}
+{"Time":"2026-11-25T16:22:34.3112692+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7CompactKeyboardDispatch","Output":"    ui_v32_modules_v31audit_windows_test.go:1983: G7 sftp-download Enter 派发成功（97cc80c 修复复验）\n"}
+{"Time":"2026-11-25T16:22:34.3112692+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7CompactKeyboardDispatch","Output":"    ui_v32_modules_v31audit_windows_test.go:2006: G7 ssh-toggle Enter 白名单已生效（上游采纳 day-v22 建议）\n"}
+{"Time":"2026-11-25T16:22:34.3112692+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7CompactKeyboardDispatch","Output":"    ui_v32_modules_v31audit_windows_test.go:2015: G7 审计 Esc 回焦通过\n"}
+{"Time":"2026-11-25T16:22:34.3117852+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7CompactKeyboardDispatch","Output":"--- PASS: TestNV31G7CompactKeyboardDispatch (0.00s)\n"}
+{"Time":"2026-11-25T16:22:34.3117852+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7CompactKeyboardDispatch","Elapsed":0}
+{"Time":"2026-11-25T16:22:34.3117852+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:22:34.3188683+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.138s\n"}
+{"Time":"2026-11-25T16:22:34.3188683+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.139}
