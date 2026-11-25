@@ -39,3 +39,8 @@ D3187,PARTIAL,fd20c656,TARGET,checks/D3187.md,,环境缺失(真实前台/IME/异
 D3188,PARTIAL,fd20c656,LOCAL,checks/D3188.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
 D3189,PARTIAL,fd20c656,LOCAL,checks/D3189.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
 D3190,PARTIAL,fd20c656,SOURCE,checks/D3190.md,,环境缺失(真实前台/IME/异DPI);注入状态机已验(D3171-80);复跑见该文件
+D3191,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31F5KeepsTarget,F5 执行当前语句 绑定目标保持
+D3192,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31CtrlEnterReverseSel,Ctrl+Enter 反向选区定位同一语句
+D3193,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31FailKeepsView,失败后保留草稿与旧结果视图
+D3194,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31CancelSwitchAttribution,取消时切标签 终态归原会话
+D3195,PASS,38e85b73,INJECT,checks/D3191-3195-json.log,TestV31ReadonlyProdIndependent,浏览≠执行绑定 只读标志独立
