@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T03:07:07.013195+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T03:07:07.0267454+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery"}
+{"Time":"2026-11-26T03:07:07.0267454+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery","Output":"=== RUN   TestV33C3536CloseRecovery\n"}
+{"Time":"2026-11-26T03:07:07.0267454+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3536"}
+{"Time":"2026-11-26T03:07:07.0267454+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3536","Output":"=== RUN   TestV33C3536CloseRecovery/C3536\n"}
+{"Time":"2026-11-26T03:07:07.0277738+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3536","Output":"--- PASS: TestV33C3536CloseRecovery/C3536 (0.00s)\n"}
+{"Time":"2026-11-26T03:07:07.0277738+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3536","Elapsed":0}
+{"Time":"2026-11-26T03:07:07.0277738+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3537"}
+{"Time":"2026-11-26T03:07:07.0277738+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3537","Output":"=== RUN   TestV33C3536CloseRecovery/C3537\n"}
+{"Time":"2026-11-26T03:07:07.0298345+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3537","Output":"--- PASS: TestV33C3536CloseRecovery/C3537 (0.00s)\n"}
+{"Time":"2026-11-26T03:07:07.0298345+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3537","Elapsed":0}
+{"Time":"2026-11-26T03:07:07.0298345+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3538"}
+{"Time":"2026-11-26T03:07:07.0298345+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3538","Output":"=== RUN   TestV33C3536CloseRecovery/C3538\n"}
+{"Time":"2026-11-26T03:07:07.0331106+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3538","Output":"--- PASS: TestV33C3536CloseRecovery/C3538 (0.00s)\n"}
+{"Time":"2026-11-26T03:07:07.0331106+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3538","Elapsed":0}
+{"Time":"2026-11-26T03:07:07.0331106+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3539"}
+{"Time":"2026-11-26T03:07:07.0331106+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3539","Output":"=== RUN   TestV33C3536CloseRecovery/C3539\n"}
+{"Time":"2026-11-26T03:07:07.0365692+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3539","Output":"--- PASS: TestV33C3536CloseRecovery/C3539 (0.00s)\n"}
+{"Time":"2026-11-26T03:07:07.0365692+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3539","Elapsed":0}
+{"Time":"2026-11-26T03:07:07.0365692+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3540"}
+{"Time":"2026-11-26T03:07:07.0365692+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3540","Output":"=== RUN   TestV33C3536CloseRecovery/C3540\n"}
+{"Time":"2026-11-26T03:07:07.0426284+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3540","Output":"--- PASS: TestV33C3536CloseRecovery/C3540 (0.01s)\n"}
+{"Time":"2026-11-26T03:07:07.0426284+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery/C3540","Elapsed":0.01}
+{"Time":"2026-11-26T03:07:07.0426284+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery","Output":"--- PASS: TestV33C3536CloseRecovery (0.02s)\n"}
+{"Time":"2026-11-26T03:07:07.0426284+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3536CloseRecovery","Elapsed":0.02}
+{"Time":"2026-11-26T03:07:07.0426284+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T03:07:07.0446839+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.030s\n"}
+{"Time":"2026-11-26T03:07:07.0446839+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.031}
