@@ -1,0 +1,33 @@
+{"Time":"2026-11-25T17:47:11.8848163+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:47:11.9058307+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7ReconnectGenerationFocus"}
+{"Time":"2026-11-25T17:47:11.9058307+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7ReconnectGenerationFocus","Output":"=== RUN   TestNV32G7ReconnectGenerationFocus\n"}
+{"Time":"2026-11-25T17:47:11.9524744+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7ReconnectGenerationFocus","Output":"    ui_v32_modules_followup_windows_test.go:884: G7 gen 2→3，双机往返与焦点回落通过\n"}
+{"Time":"2026-11-25T17:47:11.9542322+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7ReconnectGenerationFocus","Output":"--- PASS: TestNV32G7ReconnectGenerationFocus (0.05s)\n"}
+{"Time":"2026-11-25T17:47:11.9542322+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7ReconnectGenerationFocus","Elapsed":0.05}
+{"Time":"2026-11-25T17:47:11.9542322+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged"}
+{"Time":"2026-11-25T17:47:11.9542322+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"=== RUN   TestNV32G9SelectorSessionChanged\n"}
+{"Time":"2026-11-25T17:47:11.9710387+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"    ui_v32_modules_followup_windows_test.go:1445: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留\n"}
+{"Time":"2026-11-25T17:47:11.9928634+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"    ui_v32_modules_followup_windows_test.go:1461: G9 恢复后独立目录下载成功\n"}
+{"Time":"2026-11-25T17:47:11.9975981+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Output":"--- PASS: TestNV32G9SelectorSessionChanged (0.04s)\n"}
+{"Time":"2026-11-25T17:47:11.9975981+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9SelectorSessionChanged","Elapsed":0.04}
+{"Time":"2026-11-25T17:47:11.9975981+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry"}
+{"Time":"2026-11-25T17:47:11.9975981+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"=== RUN   TestNV32G9TransferInterruptReconnectRetry\n"}
+{"Time":"2026-11-25T17:47:12.1619927+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_followup_windows_test.go:1917: G9 中断终态=\"canceled\"\n"}
+{"Time":"2026-11-25T17:47:12.1752292+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_followup_windows_test.go:1944: G9 中断=canceled → 恢复重下成功（传输 ID 独立 xfers-0e683c877ed302961747e898/xfers-9f15bc73eb016b288f85e104）\n"}
+{"Time":"2026-11-25T17:47:12.1768006+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"--- PASS: TestNV32G9TransferInterruptReconnectRetry (0.18s)\n"}
+{"Time":"2026-11-25T17:47:12.1768006+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Elapsed":0.18}
+{"Time":"2026-11-25T17:47:12.1768006+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit"}
+{"Time":"2026-11-25T17:47:12.1768006+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"=== RUN   TestNV32G1RealTerminalToAudit\n"}
+{"Time":"2026-11-25T17:47:12.4116724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2763: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-25T17:47:12.4133099+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"--- PASS: TestNV32G1RealTerminalToAudit (0.24s)\n"}
+{"Time":"2026-11-25T17:47:12.4133099+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Elapsed":0.24}
+{"Time":"2026-11-25T17:47:12.4133099+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8SSHTrustFailureAssetAvailability"}
+{"Time":"2026-11-25T17:47:12.4133099+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8SSHTrustFailureAssetAvailability","Output":"=== RUN   TestNV32G8SSHTrustFailureAssetAvailability\n"}
+{"Time":"2026-11-25T17:47:12.4212809+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8SSHTrustFailureAssetAvailability","Output":"    ui_v32_modules_followup_windows_test.go:3032: G8-a 指纹变更阻断 + 信任库保持旧值\n"}
+{"Time":"2026-11-25T17:47:12.433515+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8SSHTrustFailureAssetAvailability","Output":"    ui_v32_modules_followup_windows_test.go:3043: G8-b 修正指纹后连接成功\n"}
+{"Time":"2026-11-25T17:47:12.433515+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8SSHTrustFailureAssetAvailability","Output":"    ui_v32_modules_followup_windows_test.go:3048: G8-c 会话/资产行为正常\n"}
+{"Time":"2026-11-25T17:47:12.4370204+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8SSHTrustFailureAssetAvailability","Output":"--- PASS: TestNV32G8SSHTrustFailureAssetAvailability (0.02s)\n"}
+{"Time":"2026-11-25T17:47:12.4370204+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8SSHTrustFailureAssetAvailability","Elapsed":0.02}
+{"Time":"2026-11-25T17:47:12.4370204+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:47:12.4428735+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.556s\n"}
+{"Time":"2026-11-25T17:47:12.4428735+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.558}
