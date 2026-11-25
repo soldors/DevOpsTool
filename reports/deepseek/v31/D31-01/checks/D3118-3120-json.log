@@ -1,0 +1,53 @@
+{"Time":"2026-11-25T11:34:33.8676881+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:34:33.8891876+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore"}
+{"Time":"2026-11-25T11:34:33.8891876+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Output":"=== RUN   TestV31FindCaretAfterMinimizeRestore\n"}
+{"Time":"2026-11-25T11:34:33.9682013+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Output":"    ui_v31_shell_restore_windows_test.go:95: injected WM_SIZE: match=45..51, find focus retained, original caret=8\n"}
+{"Time":"2026-11-25T11:34:33.9931893+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Output":"--- PASS: TestV31FindCaretAfterMinimizeRestore (0.10s)\n"}
+{"Time":"2026-11-25T11:34:33.9931893+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Elapsed":0.1}
+{"Time":"2026-11-25T11:34:33.9931893+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch"}
+{"Time":"2026-11-25T11:34:33.9931893+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch","Output":"=== RUN   TestV31LongLabelsAcrossModuleSwitch\n"}
+{"Time":"2026-11-25T11:34:34.0218601+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch","Output":"    ui_v31_shell_restore_windows_test.go:174: width=760 label=1248px tab=198px nav=6\n"}
+{"Time":"2026-11-25T11:34:34.0448874+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch","Output":"    ui_v31_shell_restore_windows_test.go:174: width=760 label=1248px tab=198px nav=6\n"}
+{"Time":"2026-11-25T11:34:34.0492706+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch","Output":"    ui_v31_shell_restore_windows_test.go:174: width=1000 label=1248px tab=220px nav=6\n"}
+{"Time":"2026-11-25T11:34:34.0624216+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch","Output":"    ui_v31_shell_restore_windows_test.go:174: width=1000 label=1248px tab=220px nav=6\n"}
+{"Time":"2026-11-25T11:34:34.0629656+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch","Output":"--- PASS: TestV31LongLabelsAcrossModuleSwitch (0.07s)\n"}
+{"Time":"2026-11-25T11:34:34.0629656+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31LongLabelsAcrossModuleSwitch","Elapsed":0.07}
+{"Time":"2026-11-25T11:34:34.0629656+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds"}
+{"Time":"2026-11-25T11:34:34.0629656+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds","Output":"=== RUN   TestV31TopBarIconPixelBounds\n"}
+{"Time":"2026-11-25T11:34:34.0629656+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darkfalse"}
+{"Time":"2026-11-25T11:34:34.0629656+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darkfalse","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi96-darkfalse\n"}
+{"Time":"2026-11-25T11:34:34.0661413+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darkfalse","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi96-darkfalse (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0661413+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darkfalse","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0661413+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darktrue"}
+{"Time":"2026-11-25T11:34:34.0661413+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darktrue","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi96-darktrue\n"}
+{"Time":"2026-11-25T11:34:34.0682285+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darktrue","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi96-darktrue (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0682285+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi96-darktrue","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0682285+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darkfalse"}
+{"Time":"2026-11-25T11:34:34.0682285+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darkfalse","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi120-darkfalse\n"}
+{"Time":"2026-11-25T11:34:34.0714739+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darkfalse","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi120-darkfalse (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0714739+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darkfalse","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0714739+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darktrue"}
+{"Time":"2026-11-25T11:34:34.0714739+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darktrue","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi120-darktrue\n"}
+{"Time":"2026-11-25T11:34:34.0741067+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darktrue","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi120-darktrue (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0741067+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi120-darktrue","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0741067+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darkfalse"}
+{"Time":"2026-11-25T11:34:34.0741067+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darkfalse","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi144-darkfalse\n"}
+{"Time":"2026-11-25T11:34:34.0768052+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darkfalse","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi144-darkfalse (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0768052+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darkfalse","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0768052+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darktrue"}
+{"Time":"2026-11-25T11:34:34.0768052+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darktrue","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi144-darktrue\n"}
+{"Time":"2026-11-25T11:34:34.0789287+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darktrue","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi144-darktrue (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0789287+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi144-darktrue","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0789287+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darkfalse"}
+{"Time":"2026-11-25T11:34:34.0789287+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darkfalse","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi192-darkfalse\n"}
+{"Time":"2026-11-25T11:34:34.0826523+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darkfalse","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi192-darkfalse (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0826523+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darkfalse","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0826523+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darktrue"}
+{"Time":"2026-11-25T11:34:34.0826523+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darktrue","Output":"=== RUN   TestV31TopBarIconPixelBounds/dpi192-darktrue\n"}
+{"Time":"2026-11-25T11:34:34.0865841+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darktrue","Output":"--- PASS: TestV31TopBarIconPixelBounds/dpi192-darktrue (0.00s)\n"}
+{"Time":"2026-11-25T11:34:34.0865841+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds/dpi192-darktrue","Elapsed":0}
+{"Time":"2026-11-25T11:34:34.0865841+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds","Output":"--- PASS: TestV31TopBarIconPixelBounds (0.02s)\n"}
+{"Time":"2026-11-25T11:34:34.0865841+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31TopBarIconPixelBounds","Elapsed":0.02}
+{"Time":"2026-11-25T11:34:34.0865841+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:34:34.0959156+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.228s\n"}
+{"Time":"2026-11-25T11:34:34.0959156+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.228}

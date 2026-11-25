@@ -1,0 +1,9 @@
+{"Time":"2026-11-25T11:34:30.5751217+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:34:30.5948913+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore"}
+{"Time":"2026-11-25T11:34:30.5948913+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Output":"=== RUN   TestV31FindCaretAfterMinimizeRestore\n"}
+{"Time":"2026-11-25T11:34:30.6610532+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Output":"    ui_v31_shell_restore_windows_test.go:76: find input lost keyboard focus: {rect:{Left:310 Top:90 Right:510 Bottom:114} action:{kind:conn-open a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:\u003cnil\u003e sessionID:0 sourceIndex:0}} focus:true label:选择执行连接}\n"}
+{"Time":"2026-11-25T11:34:30.6832908+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Output":"--- FAIL: TestV31FindCaretAfterMinimizeRestore (0.09s)\n"}
+{"Time":"2026-11-25T11:34:30.6832908+08:00","Action":"fail","Package":"opstool/cmd/opstool","Test":"TestV31FindCaretAfterMinimizeRestore","Elapsed":0.09}
+{"Time":"2026-11-25T11:34:30.6832908+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\n"}
+{"Time":"2026-11-25T11:34:30.7006487+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t0.126s\n"}
+{"Time":"2026-11-25T11:34:30.7006487+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":0.126}

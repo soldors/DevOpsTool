@@ -222,6 +222,13 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 		return
 	}
+	target := d.focusAfterPaint
+	if target.kind == "" && d.app.module == moduleSQL && d.find.open && d.keyboardFocus {
+		// Resizing can reorder focus regions ahead of the open find bar.
+		if previous, ok := d.hits.focusRect(d.focusIndex); ok && previous.action.kind == "sql-find-input" {
+			target = previous.action
+		}
+	}
 	d.hits.reset()
 	d.uiaSQL = uiaSQLRegions{}
 	c := d.painter.col()
@@ -245,7 +252,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 	}
 	d.paintToast(dc, l)
-	if target := d.focusAfterPaint; target.kind != "" {
+	if target.kind != "" {
 		fallback := -1
 		for i := 0; i < d.hits.focusCount(); i++ {
 			r, _ := d.hits.focusRect(i)
