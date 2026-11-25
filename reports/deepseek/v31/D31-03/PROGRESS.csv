@@ -24,3 +24,8 @@ D3222,PARTIAL,38bc232a,LOCAL,checks/D3222.md,,前台拒绝覆盖需独占前台
 D3223,PARTIAL,38bc232a,LOCAL,checks/D3223.md,,前台接受覆盖独立读回需独占前台
 D3224,PARTIAL,38bc232a,LOCAL,checks/D3224.md,,关闭原生保存Enter重开需独占前台+实体键
 D3225,PASS,38bc232a,INJECT,checks/D3225-3230-json.log,TestV31ExportSnapshotFrozen,保存期间换结果写原快照(冻结)
+D3226,PASS,ed022bdf,INJECT,checks/D3226-3229-json.log,TestV31ExportSwitchModuleNoStaleFocus,另存为期间切模块 不遗留export回焦
+D3227,PASS,ed022bdf,INJECT,checks/D3225-3230-json.log,TestV31ExportClosedNoFile,选择文件期间关窗 不遗留孤儿写入
+D3228,PASS,ed022bdf,INJECT,checks/D3226-3230-all.log,TestV31ExportRowOrder,导出后CSV首尾行顺序一致 1..3
+D3229,PASS,ed022bdf,INJECT,checks/D3226-3229-json.log,TestV31ExportCancelThenRetry,取消后同一路径重试成功写入
+D3230,PASS,ed022bdf,INJECT,checks/D3226-3230-all.log,TestV31ExportBOM,导出含UTF-8 BOM且reader解析通过
