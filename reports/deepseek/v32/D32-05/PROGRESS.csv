@@ -19,11 +19,11 @@ D3567,PARTIAL,1475ce48,TARGET,checks/D3567-win10-pixels.md,,Win10/Win11像素与
 D3568,PARTIAL,1475ce48,TARGET,checks/D3568-target-windowstate.md,,目标机最大化/还原/最小化恢复HWND缺 模型与当前机已验
 D3569,PASS,1475ce48,LOCAL,checks/D3569-host-path.md,,本机Win11窗口/主题/渲染路径记录(类/矩形/主题/GPUpaintprobe)
 D3570,PASS,1475ce48,SOURCE,checks/D3570-manual-sequence.md,,四候选哈希+源码SHA+系统+手测操作序列
-D3571,PARTIAL,96c4aff7,TARGET,checks/D3571-target-scaling.md,,目标机125%/150%实机导航与查找缺 SIM_DPI与150%本机已备
-D3572,PARTIAL,96c4aff7,TARGET,checks/D3572-target-dpichanged.md,,异DPI双屏WM_DPICHANGED实测缺 重排逻辑已验
-D3573,PARTIAL,96c4aff7,TARGET,checks/D3573-target-negative-screen.md,,负坐标屏真实落点缺 平移不变模型已验
-D3574,PARTIAL,96c4aff7,TARGET,checks/D3574-target-rdp.md,,RDP重连后编辑器/焦点/UIA缺
-D3575,PASS,96c4aff7,SOURCE,checks/D3575-dpi-separation.md,,模拟DPI与真实DPI证据分列 不互相替代
+D3571,PARTIAL,368d9927,TARGET,checks/D3571-target-scaling.md,,目标机125%/150%实机导航与查找缺 SIM_DPI与150%本机已备
+D3572,PARTIAL,368d9927,TARGET,checks/D3572-target-dpichanged.md,,异DPI双屏WM_DPICHANGED实测缺 重排逻辑已验
+D3573,PARTIAL,368d9927,TARGET,checks/D3573-target-negative-screen.md,,负坐标屏真实落点缺 平移不变模型已验
+D3574,PARTIAL,368d9927,TARGET,checks/D3574-target-rdp.md,,RDP重连后编辑器/焦点/UIA缺
+D3575,PASS,368d9927,SOURCE,checks/D3575-dpi-separation.md,,模拟DPI与真实DPI证据分列 不互相替代
 D3576,PARTIAL,0b36541f,LOCAL,checks/D3576-local-saveas-cancel.md,,实体原生另存为取消与回焦缺 注入路径已验
 D3577,PARTIAL,0b36541f,LOCAL,checks/D3577-local-overwrite.md,,实体拒绝/接受覆盖摘要对照缺 注入BOM/精度/字节已验
 D3578,PARTIAL,0b36541f,LOCAL,checks/D3578-local-ime.md,,真实IME在查找与编辑器会话隔离缺 组合状态机已验
