@@ -1,0 +1,9 @@
+{"Time":"2026-11-25T22:49:14.4966287+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:49:14.5396207+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestLiveWorkbenchPostgreSQL"}
+{"Time":"2026-11-25T22:49:14.5396207+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestLiveWorkbenchPostgreSQL","Output":"=== RUN   TestLiveWorkbenchPostgreSQL\n"}
+{"Time":"2026-11-25T22:49:14.5481616+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestLiveWorkbenchPostgreSQL","Output":"    live_workbench_windows_test.go:42: 端口必须是 1–65535 之间的整数\n"}
+{"Time":"2026-11-25T22:49:14.5492322+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestLiveWorkbenchPostgreSQL","Output":"--- FAIL: TestLiveWorkbenchPostgreSQL (0.01s)\n"}
+{"Time":"2026-11-25T22:49:14.5492322+08:00","Action":"fail","Package":"opstool/cmd/opstool","Test":"TestLiveWorkbenchPostgreSQL","Elapsed":0.01}
+{"Time":"2026-11-25T22:49:14.5497793+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\n"}
+{"Time":"2026-11-25T22:49:14.5552509+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t0.058s\n"}
+{"Time":"2026-11-25T22:49:14.5556751+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":0.059}
