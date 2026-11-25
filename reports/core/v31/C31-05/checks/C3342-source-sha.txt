@@ -1,0 +1,9 @@
+baseline_tag=v31-C31-05-start
+baseline_commit=059155759b1bc1d7c9a2b1bb4f2dd29dad62b89f
+baseline_tree=999cac64b4589c6b70b75f95038c180df332fb86
+pre_final_commit=b44fc3da5aff9a81565a304121b1c0c0b3c56335
+pre_final_tree=86cc04b1818eb39a3ce4d3510682667aa6327ad8
+production_diff_files=0
+changed_owned_files=5 all _test.go
+artifact_source=production tree unchanged from baseline; report/evidence commits do not alter binary input
+clean_baseline_check=git diff --name-only baseline..pre_final on non-test Core/PostgreSQL files returned empty
