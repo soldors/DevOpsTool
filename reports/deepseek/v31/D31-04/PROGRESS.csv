@@ -19,3 +19,8 @@ D3267,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31ExternalHoldRelease
 D3268,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31ReopenNewInstance,重开获取新provider实例(非旧)
 D3269,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31CallbackFallbackGDI,provider未激活GDI布局命中正常
 D3270,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31DualArchEventModel,x64/x86 provider事件计数同源一致
+D3271,PARTIAL,7e7ff398,LOCAL,checks/D3271.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
+D3272,PARTIAL,7e7ff398,LOCAL,checks/D3272.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
+D3273,PARTIAL,7e7ff398,LOCAL,checks/D3273.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
+D3274,PARTIAL,7e7ff398,LOCAL,checks/D3274.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
+D3275,PARTIAL,7e7ff398,LOCAL,checks/D3275.md,,Narrator/Inspect专用前台缺失;程序化UIA注解已备;复跑见文件
