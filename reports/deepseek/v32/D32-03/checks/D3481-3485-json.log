@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T22:47:34.3109379+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T22:47:34.3672535+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32HistoryFourEntries"}
+{"Time":"2026-11-25T22:47:34.3672535+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryFourEntries","Output":"=== RUN   TestV32HistoryFourEntries\n"}
+{"Time":"2026-11-25T22:47:34.3746237+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryFourEntries","Output":"--- PASS: TestV32HistoryFourEntries (0.01s)\n"}
+{"Time":"2026-11-25T22:47:34.3752227+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32HistoryFourEntries","Elapsed":0.01}
+{"Time":"2026-11-25T22:47:34.3752227+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32HistoryInsertSameNameIdentity"}
+{"Time":"2026-11-25T22:47:34.3752227+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryInsertSameNameIdentity","Output":"=== RUN   TestV32HistoryInsertSameNameIdentity\n"}
+{"Time":"2026-11-25T22:47:34.3762853+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryInsertSameNameIdentity","Output":"--- PASS: TestV32HistoryInsertSameNameIdentity (0.00s)\n"}
+{"Time":"2026-11-25T22:47:34.3762853+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32HistoryInsertSameNameIdentity","Elapsed":0}
+{"Time":"2026-11-25T22:47:34.3762853+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRecordRemovedCollapse"}
+{"Time":"2026-11-25T22:47:34.3762853+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRecordRemovedCollapse","Output":"=== RUN   TestV32HistoryRecordRemovedCollapse\n"}
+{"Time":"2026-11-25T22:47:34.3773849+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRecordRemovedCollapse","Output":"--- PASS: TestV32HistoryRecordRemovedCollapse (0.00s)\n"}
+{"Time":"2026-11-25T22:47:34.3773849+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRecordRemovedCollapse","Elapsed":0}
+{"Time":"2026-11-25T22:47:34.3773849+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32HistoryNoSecrets"}
+{"Time":"2026-11-25T22:47:34.3773849+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryNoSecrets","Output":"=== RUN   TestV32HistoryNoSecrets\n"}
+{"Time":"2026-11-25T22:47:34.3904484+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryNoSecrets","Output":"--- PASS: TestV32HistoryNoSecrets (0.01s)\n"}
+{"Time":"2026-11-25T22:47:34.3904484+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32HistoryNoSecrets","Elapsed":0.01}
+{"Time":"2026-11-25T22:47:34.3904484+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRetryEntry"}
+{"Time":"2026-11-25T22:47:34.3904484+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRetryEntry","Output":"=== RUN   TestV32HistoryRetryEntry\n"}
+{"Time":"2026-11-25T22:47:35.3253995+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRetryEntry","Output":"--- PASS: TestV32HistoryRetryEntry (0.94s)\n"}
+{"Time":"2026-11-25T22:47:35.3259436+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32HistoryRetryEntry","Elapsed":0.94}
+{"Time":"2026-11-25T22:47:35.3456487+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T22:47:35.3624259+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.051s\n"}
+{"Time":"2026-11-25T22:47:35.3624259+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.051}
