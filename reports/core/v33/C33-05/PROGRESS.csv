@@ -29,3 +29,8 @@ C3577,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3577-single-co
 C3578,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3578-multi-core-pressure.jsonl,TestV33C3578LifecyclePressure,Eight workers completed forty cycles each at CPU settings 1 2 and 4.
 C3579,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3579-race.jsonl,TestV33C3578LifecyclePressure,Race passed 444 named events across all seven owned packages.
 C3580,PASS,26bdd5a0dad8b986be54907ed11113b671b8456f,BUILD,checks/C3580-x86.jsonl,TestV33C3436CounterexamplesAndProperties/C3436,x86 targeted suite passed 444 named events after portable int-boundary correction.
+C3581,PASS,74be3e09938bb170b089a57f7c6d53b55e7597ac,LOOPBACK,checks/C3581-C3585-resource-metrics.jsonl,TestV33C3581ResourceMetrics/C3581,A 100-row query allocated 120792 bytes and returned the backend count from 0 to 0.
+C3582,PASS,74be3e09938bb170b089a57f7c6d53b55e7597ac,LOOPBACK,checks/C3581-C3585-resource-metrics.jsonl,TestV33C3581ResourceMetrics/C3582,A 10000 by 64 snapshot held 640000 cells with 54909120 heap bytes after GC.
+C3583,PASS,74be3e09938bb170b089a57f7c6d53b55e7597ac,LOOPBACK,checks/C3581-C3585-resource-metrics.jsonl,TestV33C3581ResourceMetrics/C3583,Wide CSV close wrote 15806954 bytes in 93.9 ms and left no temporary file.
+C3584,PASS,74be3e09938bb170b089a57f7c6d53b55e7597ac,LOOPBACK,checks/C3581-C3585-resource-metrics.jsonl,TestV33C3581ResourceMetrics/C3584,Twenty-five tasks returned 2500 rows in 671.1 ms with no retained backend.
+C3585,PASS,74be3e09938bb170b089a57f7c6d53b55e7597ac,LOOPBACK,checks/C3581-C3585-resource-metrics.jsonl,TestV33C3581ResourceMetrics/C3585,Twenty failures followed by twenty successes reached steady state in 1017.4 ms.
