@@ -13,9 +13,9 @@ C3211,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.js
 C3212,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3212,9 位小数精度保留；.1 与 .100000000 等值，.100000001 与其相差 1ns 且范围筛选正确。
 C3213,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3213,date 按日历日排序；无时区 timestamp 按墙钟时刻排序，两类均保持精确顺序。
 C3214,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3214,2 个可解析同刻与 3 个非法时间文本形成总序；全组合反对称和传递性通过，非法文本按 UTF-8 排序。
-C3215,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3215,以 2024-01-04 为界：ge 保留 [3,4]、le 保留 [0,1,2,3]、gt 保留 [4]、lt 保留 [0,1,2]。
+C3215,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3215,"以 2024-01-04 为界：ge 保留 [3,4]、le 保留 [0,1,2,3]、gt 保留 [4]、lt 保留 [0,1,2]。"
 C3216,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3216,NULL 与空字符串严格区分；NULL 最小，空字符串作为非法时间排最后且只匹配空串等值条件。
-C3217,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3217,中文重复值保留源索引 [0,2]，补充平面 😀 保留 [1,3]；筛选后 RowID 与原始索引一致。
+C3217,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3217,"中文重复值保留源索引 [0,2]，补充平面 😀 保留 [1,3]；筛选后 RowID 与原始索引一致。"
 C3218,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3218,contains/prefix 使用小写子串与前缀语义，eq 使用简单 Unicode 折叠；未把 Straße 展开匹配 STRASSE。
 C3219,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3219,NBSP、EM SPACE、Tab 和普通空格四行均参与筛选；排序筛选后快照原始空白文本未改变。
-C3220,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3220,三类谓词同时启用后独立核算源索引为 [5,0]；当前可见顺序 r5,r0 且稳定行身份不变。
+C3220,PASS,4dfe25b1d4a550d423e56c3e20176326dc10223b,INJECT,checks/C3211-C3220.jsonl,TestV31C31Result/C3220,"三类谓词同时启用后独立核算源索引为 [5,0]；当前可见顺序 r5,r0 且稳定行身份不变。"
