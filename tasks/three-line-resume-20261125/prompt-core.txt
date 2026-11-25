@@ -1,0 +1,13 @@
+继续 OpsTool Core v31 五包任务，收口剩余 60 轮。
+
+进入 D:/Codes/DevOpsTool/.cache/long-run-v31/core，核对 v31-core。派发时 HEAD b3f9e088，C31-01～03 已封存，C31-04 40/50。读取 tasks/long-run-v31 下的 C31-04.md、C31-05.md 和 ownership.json。从 C3291 接力，若已有后续有效检查点则继续其后。
+
+C3291–C3300 完成 PG 回环宽表、RunID 与冻结导出顺序联验。用独立 CSV reader 验证真实字节，覆盖目标已有文件、读者仍持句柄和关停重试。保留已确认的 Windows 文件保护契约。race 使用可用工具链实际运行，架构和未支持条件另记。
+C3301–C3350 完成 PG15.3 和 PG16.3 只读权限、取消及超时后重试、并发会话或迟到终态、关闭与文件回收。复用已就绪的隔离二进制和测试夹具。服务端 ACK、实际错误分类、独立 ID、预期终态次数和资源回收做实断言。
+
+从本工作树执行检查点：pwsh -NoProfile -File tasks/long-run-v31/status.ps1 -Agent Core -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v31" -Package C31-04 -RequireCheckpoint
+整线收件：pwsh -NoProfile -File tasks/long-run-v31/status.ps1 -Agent Core -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v31" -RequireComplete
+
+先核对本线最新已提交且机检通过的位置。派发快照后的新进度保留，续跑时从第一个未过机检的轮次开始。现有未提交文件先查归属和用途，保留可用取证，生成物留在 Git 忽略目录。普通进度落仓库；会话用尽时写 RESUME.md，列当前 HEAD、最近证据 SHA、当前包及下一轮。
+按原任务书所有权执行，使用临时合成数据和授权回环。每五轮先提交证据，再提交五行台账并过检查点。已有测试可复用，证据用实际 run/pass 和精确测试名。同一个结果只能支持实际覆盖的断言。缺环境记 PARTIAL 和复跑步骤后继续，真实失败或共享缺陷按实际状态和影响面交 Codex。
+每包封存前提交 FINAL.md、INTEGRATION.md 和实际台账。整线 FINAL 先于末包 end 标签。完成后跑整线 -RequireComplete，并报告分包状态、最终 SHA、实际回归与候选哈希（如有）。代码和证据留本地。

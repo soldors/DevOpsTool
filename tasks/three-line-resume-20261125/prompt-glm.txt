@@ -1,0 +1,13 @@
+继续 OpsTool GLM v32 五包修复交付，收口剩余 90 轮。
+
+只在独立修复仓库 D:/Codes/DevOpsTool/.cache/v32-glm-repair/glm-modules 工作。核对本地分支 v32-glm。派发时 HEAD 31f47dc1，G32-01～03 已封存，G32-04 10/50。现有 G3511–G3520 日志和前台脚本先验明真实性，再从 G3511 接力。
+
+G32-04 先复查 G3508/G3509 已记证据。关窗测试无法证明坏行续写与去重，半行测试的断言也没有实际占用目标文件。分别复跑坏行后追加和独占句柄故障，记录真实损坏计数、去重与释放后恢复。检查点已经推进时在复核说明中追加实际证据并交 Codex 核对台账修订。随后完成 G3511–G3550 的审计、追踪、资产、DPAPI 迁移回滚和冷重开。
+G32-05 G3551–G3600 复用主线 TestNight30G59CloseAuditsLiveTransfers，证明同窗关停前 HTTP 已获服务端 ACK、SFTP 已写部分字节、SSH 在线。关停后按实际 RequestID 与 TransferID 各断言一个终态，并验证同一目标的旧文件和无临时残留。记录 G3488 的 Enter 正常分发复现交 Codex，前台实证遵循所属窗口和独占条件。后续只按修复仓库重新建立的标签链封存。
+
+在修复仓库运行检查点：pwsh -NoProfile -File tasks/long-run-v32/status.ps1 -WorktreesRoot "D:/Codes/DevOpsTool/.cache/v32-glm-repair" -Package G32-04 -RequireCheckpoint
+整线收件：pwsh -NoProfile -File tasks/long-run-v32/status.ps1 -WorktreesRoot "D:/Codes/DevOpsTool/.cache/v32-glm-repair" -RequireComplete
+
+先核对本线最新已提交且机检通过的位置。派发快照后的新进度保留，续跑时从第一个未过机检的轮次开始。现有未提交文件先查归属和用途，保留可用取证，生成物留在 Git 忽略目录。普通进度落仓库；会话用尽时写 RESUME.md，列当前 HEAD、最近证据 SHA、当前包及下一轮。
+按原任务书所有权执行，使用临时合成数据和授权回环。每五轮先提交证据，再提交五行台账并过检查点。已有测试可复用，证据用实际 run/pass 和精确测试名。同一个结果只能支持实际覆盖的断言。缺环境记 PARTIAL 和复跑步骤后继续，真实失败或共享缺陷按实际状态和影响面交 Codex。
+每包封存前提交 FINAL.md、INTEGRATION.md 和实际台账。整线 FINAL 先于末包 end 标签。完成后跑整线 -RequireComplete，并报告分包状态、最终 SHA、实际回归与候选哈希（如有）。代码和证据留本地。
