@@ -14,3 +14,8 @@ D3412,PASS,f2019fbb,INJECT,checks/D3411-3414-json.log,TestV32FindControlSurvives
 D3413,PASS,f2019fbb,INJECT,checks/D3411-3414-json.log,TestV32FindCloseFocusesEditor,关闭查找恢复编辑器光标7且首次键入进编辑器
 D3414,PASS,f2019fbb,INJECT,checks/D3411-3414-json.log,TestV32FindInputThemesMixedText,明暗主题下混排文本查找框在客户区内且中心命中为查找输入
 D3415,PARTIAL,f2019fbb,LOCAL,checks/D3415-foreground.md,,前台最小化恢复后查找光标与命中同步需独占前台 已给复跑步骤
+D3416,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunF5FreezesTarget,光标在第二条语句时F5执行成功且目标冻结 跨语句选区被拒绝
+D3417,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunReverseSelection,反向选区归一化定位到第二条语句且执行成功
+D3418,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunWithFindHighlight,查找高亮存在时执行成功且高亮匹配集未被消费
+D3419,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunCursorBoundariesCorpus,行注释/块注释/美元引用/字符串内分号 四类语料光标边界定位正确
+D3420,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunFailThenRetrySameDraft,失败后同草稿同目标重试产生新runID并达终态 草稿目标不变
