@@ -4,3 +4,4 @@
 已证：Core 侧授权回环 CSV/一致性用例通过（见 D3489-loopback-csv.log，`TestLiveLoopbackCSVConsistency`、`TestLiveLoopbackPing` pass）。
 缺项：UI 工作台在回环上的 SQL 会话→结果→历史 ID 串联。
 复跑：注入 OPSTOOL_PG_* 五个变量后运行上述目录，记录 session/runID/历史 time+title。
+<!-- group8 unification -->

@@ -97,3 +97,4 @@
 {"Time":"2026-11-25T22:49:43.8177764+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
 {"Time":"2026-11-25T22:49:43.8265077+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t27.299s\n"}
 {"Time":"2026-11-25T22:49:43.8265077+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":27.3}
+<!-- group8 unification -->

@@ -7,3 +7,4 @@
 {"Time":"2026-11-25T22:49:14.5497793+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\n"}
 {"Time":"2026-11-25T22:49:14.5552509+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t0.058s\n"}
 {"Time":"2026-11-25T22:49:14.5556751+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":0.059}
+<!-- group8 unification -->
