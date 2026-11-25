@@ -1,0 +1,3 @@
+{
+  "GLM": "(?:cmd/opstool/(?:ui_v32_modules_[^/]+\\.go|(?:api_auth|api_env|api_live|api_ops|conn_dialog|live_connection|paint_api|paint_ssh|paint_modules|paint_modules_impl|ssh_ops|ssh_live|ssh_live_ui|ui_followup_audit|ui_v8_modules_audit|ui_v8_modules_api_url|ui_v7_modules_api_draft|ui_v6_modules_trace_audit|ui_v6_modules_assets_forms|ui_v6_modules_api_edit|ui_v5_modules_assets|ui_v4_modules_api_nav)_windows\\.go)|internal/adapters/(?:ssh/[^/]+\\.go|fxtest/[^/]+\\.go)|internal/core/(?:audit|apicfg|assets|sshcfg|httpsvc|credentials)/(?:[^/]+\\.go|testdata/.+\\.(?:txt|csv|json))|tasks/long-run-v32/drivers/glm/[^/]+\\.(?:ps1|cs|md))"
+}

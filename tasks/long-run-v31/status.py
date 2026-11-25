@@ -1,4 +1,4 @@
-"""Validate OpsTool v31 checkpoints and committed evidence."""
+"""Validate OpsTool development checkpoints and committed evidence."""
 
 import argparse
 import csv
@@ -133,7 +133,7 @@ def paired_evidence(package, entries, tree, start, end, issues):
                 issues.append(f"{item}: Go evidence needs an executed test name and JSON log")
 
 
-def inspect_package(package, worktrees, checkpoint, complete, issues):
+def inspect_package(package, worktrees, checkpoint, complete, issues, *, version, packages, ownership):
     ident = package["id"]
     tree = worktrees / package["tree"]
     if not tree.is_dir():
@@ -144,28 +144,27 @@ def inspect_package(package, worktrees, checkpoint, complete, issues):
     local = []
     if git(tree, "branch", "--show-current").strip() != package["branch"]:
         local.append("unexpected branch")
-    baseline = rev(tree, "refs/tags/v31-baseline")
+    baseline = rev(tree, f"refs/tags/{version}-baseline")
     head = rev(tree, "HEAD")
-    start = rev(tree, f"refs/tags/v31-{ident}-start", optional=True)
-    end = rev(tree, f"refs/tags/v31-{ident}-end", optional=True)
+    start = rev(tree, f"refs/tags/{version}-{ident}-start", optional=True)
+    end = rev(tree, f"refs/tags/{version}-{ident}-end", optional=True)
     if not start and not end and not checkpoint and not complete:
         if local:
             issues.extend(f"{ident}: {text}" for text in local)
         return f"{ident}: PENDING 0/50"
     predecessor = package["previous"]
-    expected_start = rev(tree, f"refs/tags/v31-{predecessor}-end", optional=True) if predecessor else baseline
+    expected_start = rev(tree, f"refs/tags/{version}-{predecessor}-end", optional=True) if predecessor else baseline
     if not start or start != expected_start:
         local.append("start tag differs from the previous package handoff")
     end_ref = end or head
     if start and not check_ancestor(tree, start, end_ref) or not check_ancestor(tree, end_ref, head):
         local.append("invalid start/end ancestry")
 
-    ownership = json.loads((TASKS / "ownership.json").read_text(encoding="utf-8-sig"))
     if not check_ancestor(tree, baseline, head):
         local.append("HEAD is outside the dispatch baseline")
     for path in git(tree, "diff", "--name-only", "-z", "--no-renames", f"{baseline}..{head}").split("\0"):
         if path and not (
-            path.startswith(f"reports/{package['slug']}/v31/") or re.fullmatch(ownership[package["agent"]], path)
+            path.startswith(f"reports/{package['slug']}/{version}/") or re.fullmatch(ownership[package["agent"]], path)
         ):
             local.append(f"outside ownership: {path}")
 
@@ -192,10 +191,10 @@ def inspect_package(package, worktrees, checkpoint, complete, issues):
                 local.append(f"missing {report}")
     if complete and git(tree, "status", "--porcelain").strip():
         local.append("worktree is dirty")
-    if complete and not any(p["previous"] == ident for p in PACKAGES):
+    if complete and not any(p["previous"] == ident for p in packages):
         if end != head:
             local.append("last package end must be the branch HEAD")
-        line_final = f"reports/{package['slug']}/v31/FINAL.md"
+        line_final = f"reports/{package['slug']}/{version}/FINAL.md"
         if not git(tree, "show", f"{end_ref}:{line_final}", optional=True):
             local.append("missing line FINAL.md")
 
@@ -216,13 +215,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package")
     parser.add_argument("--agent", choices=["Core", "DeepSeek", "GLM"])
-    parser.add_argument("--worktrees-root", type=Path, default=TASKS.parents[1] / ".cache" / "long-run-v31")
+    parser.add_argument("--queue-dir", type=Path, default=TASKS)
+    parser.add_argument("--version", default="v31")
+    parser.add_argument("--worktrees-root", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--require-checkpoint", action="store_true")
     mode.add_argument("--require-complete", action="store_true")
     args = parser.parse_args()
+    if not re.fullmatch(r"v[0-9]+", args.version):
+        parser.error("version must look like v31")
+    queue = args.queue_dir.resolve()
+    worktrees = args.worktrees_root or queue.parents[1] / ".cache" / f"long-run-{args.version}"
+    try:
+        packages = json.loads((queue / "packages.json").read_text(encoding="utf-8-sig"))
+        ownership = json.loads((queue / "ownership.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     selected = [
-        item for item in PACKAGES
+        item for item in packages
         if (not args.package or args.package == item["id"]) and (not args.agent or args.agent == item["agent"])
     ]
     if not selected or args.require_checkpoint and len(selected) != 1:
@@ -230,15 +240,16 @@ def main():
     issues = []
     for package in selected:
         try:
-            print(inspect_package(package, args.worktrees_root, args.require_checkpoint, args.require_complete, issues))
+            print(inspect_package(
+                package, worktrees, args.require_checkpoint, args.require_complete, issues,
+                version=args.version, packages=packages, ownership=ownership,
+            ))
         except (ValueError, OSError, csv.Error) as exc:
             issues.append(f"{package['id']}: {exc}")
     for issue in issues:
         print(issue, file=sys.stderr)
     return int(bool(issues))
 
-
-PACKAGES = json.loads((TASKS / "packages.json").read_text(encoding="utf-8-sig"))
 
 if __name__ == "__main__":
     sys.exit(main())

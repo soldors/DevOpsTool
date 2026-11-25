@@ -1,0 +1,17 @@
+你负责 OpsTool v32 的 GLM / ZCode 线。连续完成五包、每包 50 轮，共 250 轮。普通进度写进仓库，环境缺项登记后继续，遇会话边界写 RESUME.md 供后续接力。代码、候选与证据留本地，交 Codex 联审。
+
+进入 D:/Codes/DevOpsTool/.cache/long-run-v32/glm-modules，核对分支 v32-glm 和标签 v32-baseline。产品基线是 5e55a30b5ce668dd4b6d45ec660fbbe94e134068，派发提交在它之后。先读 AGENT.md 与 tasks/long-run-v32/README.md、contract.md、ownership.json、packages.json 及五份任务书。v31 旧交付 7f7e055a0fd92078d1159e9556871ea78288c31b 只用于取证，旧轮次、标签和报告保留。
+
+G32-01 G3351–G3400 v31 证据复核与五模块验收夹具。交付 v31 旧证据的逐轮映射、可复跑隔离工作台和五模块基线。优先修复测试假通过与泄漏，保留真实证据缺项。
+G32-02 G3401–G3450 API 编辑、请求快照与持久化恢复。沿用户正常入口交付工作稿、保存、受保护发送、响应归属与失败恢复。回环夹具须记录真正收到的内容和取消 ACK。
+G32-03 G3451–G3500 SSH/SFTP 生命周期与文件提交。交付信任、目录代次、分阶段取消、原子文件提交与原生另存为矩阵。失败路径以旧目标字节、临时文件及实际终态为断言。
+G32-04 G3501–G3550 审计、SQL 追踪与资产耐久恢复。交付可冷重开的记录、稳定详情身份、真实摘要复制，以及 AssetID 与凭据迁移回滚。持久化证据使用独立读回与旧字节校验。
+G32-05 G3551–G3600 多模块关停、目标机和候选收口。从同窗真实应用入口证明 API、SSH、SFTP 同时活跃后的关停、冷重开和审计唯一性。交付明确到源码、架构和环境的候选。
+
+第一包对 v31 的 250 轮建立旧证据映射，标明 70 条账本行的实证情况与 180 个空位。后续每包回填实际覆盖的旧轮次，末包交统一映射。修前失败、修后验证、范围和未验条件分别记。复用主线 TestNight30G59CloseAuditsLiveTransfers，检验 v31 补报仍缺的断言。传输进度、服务端 ACK、真实 ID 和原文件路径必须有明确断言。
+
+只改本线所有权内文件，公共窗口、输入分发、Core/SQL 和构建依赖交 Codex。参照 D:/Codes/DevTools/db_ops_studio_ui 的 R02/R04/R06/R08/R10。沿用 GDI、只读、脱敏与现有文件保护。测试数据用临时目录，协议用授权的自有回环夹具。前台归属检查未通过时保留 PARTIAL 和复跑条件，继续可验证项。
+
+每五轮提交真实证据后再提交 PROGRESS.csv，五行引用同一个固定证据 SHA。Go 证据用 go test -json -count=1，填写实际 run/pass 的 Test 名，零匹配和跳过均如实登记。每包 50 轮后提交 FINAL 和 INTEGRATION，打 end，过包机检。起点标签 v32-G32-01-start 已由 Codex 准备。
+
+从本工作树运行 pwsh -NoProfile -File tasks/long-run-v32/status.ps1 -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v32" -Package G32-01 -RequireCheckpoint，后续替换包名。最后提交 reports/glm/v32/FINAL.md，运行同一脚本的 -RequireComplete，并只汇报实际状态、证据位置、最终 SHA 与环境缺项。

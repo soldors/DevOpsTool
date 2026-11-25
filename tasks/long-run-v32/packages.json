@@ -1,0 +1,108 @@
+[
+  {
+    "id": "G32-01",
+    "agent": "GLM",
+    "slug": "glm",
+    "prefix": "G",
+    "tree": "glm-modules",
+    "branch": "v32-glm",
+    "previous": null,
+    "start": 3351,
+    "end": 3400,
+    "report": "reports/glm/v32/G32-01",
+    "minimumLayer": {
+      "G3386": "LOCAL",
+      "G3387": "LOCAL",
+      "G3389": "LOCAL"
+    },
+    "title": "v31 证据复核与五模块验收夹具",
+    "deliverable": "交付 v31 旧证据的逐轮映射、可复跑隔离工作台和五模块基线。优先修复测试假通过与泄漏，保留真实证据缺项。"
+  },
+  {
+    "id": "G32-02",
+    "agent": "GLM",
+    "slug": "glm",
+    "prefix": "G",
+    "tree": "glm-modules",
+    "branch": "v32-glm",
+    "previous": "G32-01",
+    "start": 3401,
+    "end": 3450,
+    "report": "reports/glm/v32/G32-02",
+    "minimumLayer": {
+      "G3403": "LOCAL",
+      "G3404": "LOCAL",
+      "G3435": "LOCAL",
+      "G3440": "LOCAL"
+    },
+    "title": "API 编辑、请求快照与持久化恢复",
+    "deliverable": "沿用户正常入口交付工作稿、保存、受保护发送、响应归属与失败恢复。回环夹具须记录真正收到的内容和取消 ACK。"
+  },
+  {
+    "id": "G32-03",
+    "agent": "GLM",
+    "slug": "glm",
+    "prefix": "G",
+    "tree": "glm-modules",
+    "branch": "v32-glm",
+    "previous": "G32-02",
+    "start": 3451,
+    "end": 3500,
+    "report": "reports/glm/v32/G32-03",
+    "minimumLayer": {
+      "G3478": "LOCAL",
+      "G3479": "LOCAL",
+      "G3488": "LOCAL",
+      "G3490": "LOCAL"
+    },
+    "title": "SSH/SFTP 生命周期与文件提交",
+    "deliverable": "交付信任、目录代次、分阶段取消、原子文件提交与原生另存为矩阵。失败路径以旧目标字节、临时文件及实际终态为断言。"
+  },
+  {
+    "id": "G32-04",
+    "agent": "GLM",
+    "slug": "glm",
+    "prefix": "G",
+    "tree": "glm-modules",
+    "branch": "v32-glm",
+    "previous": "G32-03",
+    "start": 3501,
+    "end": 3550,
+    "report": "reports/glm/v32/G32-04",
+    "minimumLayer": {
+      "G3515": "LOCAL",
+      "G3537": "LOCAL",
+      "G3539": "LOCAL"
+    },
+    "title": "审计、SQL 追踪与资产耐久恢复",
+    "deliverable": "交付可冷重开的记录、稳定详情身份、真实摘要复制，以及 AssetID 与凭据迁移回滚。持久化证据使用独立读回与旧字节校验。"
+  },
+  {
+    "id": "G32-05",
+    "agent": "GLM",
+    "slug": "glm",
+    "prefix": "G",
+    "tree": "glm-modules",
+    "branch": "v32-glm",
+    "previous": "G32-04",
+    "start": 3551,
+    "end": 3600,
+    "report": "reports/glm/v32/G32-05",
+    "minimumLayer": {
+      "G3561": "LOCAL",
+      "G3562": "LOCAL",
+      "G3563": "LOCAL",
+      "G3564": "LOCAL",
+      "G3572": "TARGET",
+      "G3573": "TARGET",
+      "G3574": "TARGET",
+      "G3575": "TARGET",
+      "G3576": "TARGET",
+      "G3577": "TARGET",
+      "G3578": "LOCAL",
+      "G3579": "TARGET"
+    },
+    "title": "多模块关停、目标机和候选收口",
+    "deliverable": "从同窗真实应用入口证明 API、SSH、SFTP 同时活跃后的关停、冷重开和审计唯一性。交付明确到源码、架构和环境的候选。"
+  }
+]
