@@ -14,3 +14,8 @@ D3262,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31StopOnlyApplicable,
 D3263,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31StructureParentID,结构ChildAdded源provider非nil
 D3264,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31NoDuplicateOnSameSnapshot,同快照re-drop保留provider不新增
 D3265,PASS,aa775de7,INJECT,checks/D3261-3265-json.log,TestV31TwoInstanceIsolation,双实例缓存独立 A关B不受影响
+D3266,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31CloseAKeepB,关A后B provider保留仍可通知
+D3267,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31ExternalHoldRelease,外部持有关闭 内部释放外部保留
+D3268,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31ReopenNewInstance,重开获取新provider实例(非旧)
+D3269,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31CallbackFallbackGDI,provider未激活GDI布局命中正常
+D3270,PASS,386df8ed,INJECT,checks/D3266-3270-json.log,TestV31DualArchEventModel,x64/x86 provider事件计数同源一致
