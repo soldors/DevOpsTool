@@ -5,3 +5,4 @@
 - `TestV32RepeatOpenCloseBaseline`（6 轮开关）：provider 归零、GDI 回基线。
 - 候选关闭后无残留进程（D3559）。
 日志：checks/D3589-resource-json.log。
+<!-- group8 -->

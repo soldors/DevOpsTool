@@ -5,3 +5,4 @@
 | 产品树/坐标 | `--dump-tree` / `--from-point` | 需 `-uia-experimental` | 同上 |
 | 资源 | 进程内 paintprobe / 外部 GetGuiResources | 外部口径本机返回 0 | `-paintprobe`；`gdi_probe.ps1` |
 原则：模型结论只能证明状态机；真实客户端结论需给出订阅成功、源 pid、计数与退出码。
+<!-- group8 -->
