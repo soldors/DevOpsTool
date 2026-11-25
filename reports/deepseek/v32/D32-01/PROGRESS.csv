@@ -9,3 +9,8 @@ D3357,PASS,45bfdaaf,INJECT,checks/D3357-3360-json.log,TestV32SmallWorkareaClamp,
 D3358,PASS,45bfdaaf,INJECT,checks/D3357-3360-json.log,TestV32NegativeOriginAllRects,零原点与负原点六个主要矩形尺寸完全一致
 D3359,PASS,45bfdaaf,INJECT,checks/D3357-3360-json.log,TestV32ThreeWidthsVisibleEntries,紧凑/常规/宽屏下侧栏/编辑器/结果/分栏均可见
 D3360,PASS,45bfdaaf,INJECT,checks/D3357-3360-json.log,TestV32DetailFirstLayoutRestore,详情首帧布局有效 关闭后编辑区与结果区几何恢复
+D3361,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32ThreePanesIdentity,三真实子窗 HWND/文本/会话映射与活动会话正确
+D3362,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32MinimizeRestoreKeepsFirstHwnd,自有父窗最小化恢复后三编辑器HWND仍有效且文本不变
+D3363,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32ActiveInputNotLeaked,活动标签输入未泄漏到非活动编辑器
+D3364,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32FindRestoreAcrossSizes,紧凑与常规尺寸下查找关闭恢复原光标且匹配数不变
+D3365,PASS,e3d1a4a3,INJECT,checks/D3361-3365-json.log,TestV32ExplicitRefocusAfterLayout,布局改变后焦点夹紧有效 查找输入优先级保持
