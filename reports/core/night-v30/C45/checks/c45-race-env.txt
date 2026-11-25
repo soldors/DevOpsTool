@@ -1,0 +1,12 @@
+date=2026-11-25
+os=windows
+arch=amd64
+go=go1.26.1
+cgo_enabled=1
+cc_wrapper=reports/core/night-v30/C45/checks/c45-race-zig-wrapper.go
+zig_version=0.13.0
+windows_sdk=10.0.26100.0
+sync_library=C:/Program Files (x86)/Windows Kits/10/Lib/10.0.26100.0/um/x64/synchronization.lib
+linkmode=external
+race_result=0
+race_packages=internal/core/result,internal/core/export,internal/core/sqltext,internal/adapters/postgres

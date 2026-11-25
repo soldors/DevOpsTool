@@ -1,0 +1,5 @@
+ok  	opstool/internal/core/result	5.097s
+ok  	opstool/internal/core/export	3.265s
+ok  	opstool/internal/core/sqltext	1.057s
+ok  	opstool/internal/adapters/postgres	1.068s
+exit=0
