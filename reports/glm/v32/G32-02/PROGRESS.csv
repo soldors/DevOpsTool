@@ -39,3 +39,8 @@ G3437,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,INJECT,checks/G3436-3440-sui
 G3438,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,SIM_DPI,checks/G3436-3440-suite.json.log,TestG107DPIScalingMatrix,深浅主题与144DPI缩放矩阵
 G3439,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,INJECT,checks/G3436-3440-suite.json.log,TestNV32G6KeyboardChainRemaining,焦点链无重复与遮挡绕过
 G3440,PASS,a5c0b45e87e88b5de08d0c5bb51087056b5626a3,LOCAL,checks/G3440-real-api-ime-composition.log,,真机中文组合进URL与正文 提交/取消归属 截图4张
+G3441,PASS,95d9494fe945d6533cb217938444e7983dfff820,LOOPBACK,checks/G3441-3445-suite.json.log,TestNV32G4InFlightCancelTabSwitchRetry,短窗切标签取消新请求四阶段ID记录
+G3442,PASS,95d9494fe945d6533cb217938444e7983dfff820,INJECT,checks/G3441-3445-suite.json.log,TestV702G411ThreeDraftClasses,三类草稿在途冻结与新ID边界
+G3443,PASS,95d9494fe945d6533cb217938444e7983dfff820,INJECT,checks/G3441-3445-suite.json.log,TestNV32G2TwoRequestDiskDigest,并发保存两数据目录摘要隔离
+G3444,PASS,95d9494fe945d6533cb217938444e7983dfff820,INJECT,checks/G3441-3445-suite.json.log,TestV702G419OrphanOnce,失败与恢复版本重放不污染旧样本
+G3445,PASS,95d9494fe945d6533cb217938444e7983dfff820,SOURCE,checks/G3441-3445-suite.json.log,TestV702G414Fixtures,DevTools R02请求身份与采纳点固件
