@@ -48,3 +48,4 @@ D3396,PASS,aa4228f3,INJECT,checks/D3396-v32suite-json.log,TestV32MinimizeRestore
 D3397,PASS,aa4228f3,SOURCE,checks/D3397-ledger-audit.md,,台账型号/证据层级/实拍来源逐段审计
 D3398,PASS,aa4228f3,SOURCE,checks/D3398-negative-controls.md,,三个负例会失败(空栈panic/探针回归/深色对比)
 D3399,PASS,aa4228f3,SOURCE,checks/D3399-package-audit.md,,本包50轮十组证据与所有权核对(45行截至本组)
+D3400,PASS,a2e72440,SOURCE,checks/D3399-package-audit.md,,提交包报告FINAL/INTEGRATION与跨线说明后进入D32-02
