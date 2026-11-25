@@ -1,0 +1,10 @@
+x64 go build ./... exit=0
+x86 go build ./... exit=0
+go vet ./... exit=0
+go test ./... exit=0
+ok  	opstool/internal/core/httpsvc	2.854s
+ok  	opstool/internal/core/result	0.769s
+ok  	opstool/internal/core/sqltext	0.062s
+ok  	opstool/internal/core/sshcfg	1.217s
+?   	opstool/internal/editor	[no test files]
+?   	opstool/internal/winruntime	[no test files]
