@@ -44,3 +44,8 @@ C3192,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,LOOPBACK,checks/C3191-C3194-
 C3193,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,SOURCE,checks/C3193-deepseek.md,,已给出 Scintilla 字节选区、SplitAll 校验、Locate 与反向选区契约的最小例。
 C3194,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,LOOPBACK,checks/C3191-C3194-live.jsonl,TestV31C31Dialect/C3194,SELEC 1 失败片段与后续 SELECT 2 分开，PG15/PG16 均恢复执行。
 C3195,PASS,17a8464cba9769995a96b08c7cea0d6ff424ca6d,INJECT,checks/C3195.jsonl,TestV31C31SQL/C3195,既有 4 组语料与新增 9 个变体对账，命名无重复。
+C3196,PASS,1e50794ceed6c40a6d58860f5322f0dad19efbb7,INJECT,checks/C3196.jsonl,TestV31C31SQL/C3196,1048577 字节未闭合字符串扫描与诊断合计 1.0555ms，低于 5s 上界。
+C3197,PASS,1e50794ceed6c40a6d58860f5322f0dad19efbb7,BUILD,checks/C3196-C3197.md,,sqltext 全包 83 个命名测试/子测试通过，vet 无输出。
+C3198,PASS,1e50794ceed6c40a6d58860f5322f0dad19efbb7,BUILD,checks/C3198-summary.md,,sqltext/postgres live 标签测试二进制编译成功；未设门控运行时明确 SKIP。
+C3199,PASS,1e50794ceed6c40a6d58860f5322f0dad19efbb7,BUILD,checks/C3199-summary.md,,当前 Windows amd64/386 全程序构建成功，SHA256 已保留。
+C3200,PASS,1e50794ceed6c40a6d58860f5322f0dad19efbb7,SOURCE,checks/C3200-handoff.md,,已交付语料入口、PG15/PG16 对照矩阵与未支持声明清单。
