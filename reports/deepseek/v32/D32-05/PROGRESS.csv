@@ -9,3 +9,8 @@ D3557,PASS,1919c854,LOCAL,checks/D3556-runtime.md,,x64与x86候选窗口矩形/�
 D3558,PASS,1919c854,LOCAL,checks/D3558-win7-compat.md,,Win7x64/x86补丁候选在当前机可运行(非Win7实机结论)
 D3559,PASS,1919c854,LOCAL,checks/D3559-close-cleanup.md,,四候选关闭后无残留进程 超时兜底仅杀本进程
 D3560,PASS,1919c854,LOCAL,checks/D3560-cand-dump.log,,候选x64实验UIA外部枚举成功 ROOT rt/bounds与窗口一致 退出0
+D3561,PASS,969223ec,SOURCE,checks/D3561-win7x86-history.md,,Win7x86历史通过仅限a2be99f候选 本轮新SHA不得沿用
+D3562,PARTIAL,969223ec,TARGET,checks/D3562-win7x64-target.md,,Win7x64实机冷启动首帧缺 候选构建与当前机启动已备
+D3563,PARTIAL,969223ec,TARGET,checks/D3563-win7x64-child.md,,Win7x64实机子窗输入与最小化恢复缺
+D3564,PARTIAL,969223ec,TARGET,checks/D3564-win10-target.md,,独立Win10冷启动与重开缺
+D3565,PARTIAL,969223ec,TARGET,checks/D3565-win10-compare.md,,Win10与Win11同主题控件对照缺 Win11侧已备
