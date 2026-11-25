@@ -11,9 +11,9 @@
 | D32-01 原生外壳、绘制与 v31 补证 | D3351–D3400 | 46 | 4 | 0 | `1ca823b1` | `a587a79e` |
 | D32-02 SQL 编辑、查找与真实 IME | D3401–D3450 | 42 | 8 | 0 | `a587a79e` | `8fcf7bab` |
 | D32-03 结果身份、文件导出与历史 | D3451–D3500 | 42 | 8 | 0 | `8fcf7bab` | `c2417c97` |
-| D32-04 实验 UIA、外部客户端与资源 | D3501–D3550 | 42 | 8 | 0 | `c2417c97` | `ba299bb3` |
+| D32-04 实验 UIA、外部客户端与资源 | D3501–D3550 | 44 | 6 | 0 | `c2417c97` | `c605ea0a` |
 | D32-05 候选、跨屏与整线终验 | D3551–D3600 | 33 | 17 | 0 | `ba299bb3` | 见 `v32-D32-05-end` |
-| **合计** | **250** | **205** | **45** | **0** | | |
+| **合计** | **250** | **207** | **43** | **0** | | |
 
 机检：五包 `-Package <ID> -RequireComplete` 均 `READY_WITH_GAPS`；整线 `-Agent DeepSeek -RequireComplete` 见 D3600。
 
@@ -41,7 +41,7 @@
 | OpsTool-Win7-x64.exe | x86-64 | 63EAFB4FDD9C472FFD6507721749E84AC9EA2B5AEE00E41528D3A64C85B115F3 | `ba299bb3` | 0 |
 | OpsTool-Win7-x86.exe | i386 | E3831BA74C86D87BB50CB9E360899B77C289E7476A94CFB3708C02FC27505F86 | `ba299bb3` | 0 |
 
-## 45 项 PARTIAL（全部环境缺项，非产品缺陷）
+## 43 项 PARTIAL（全部环境缺项，非产品缺陷）
 - **独占前台（24 项）**：实体双击/拖动、真实微软拼音、实体键、真实剪贴板、原生另存为四路径、FromPoint/最小化/遮挡、Narrator/Inspect/焦点顺序、对话框归属。
 - **目标机（19 项）**：Win7 SP1 x64、独立 Win10、异 DPI 双屏、负坐标屏、RDP 重连、异 DPI 读屏。
 - **回环（2 项）**：UI 工作台全链路需注入 `OPSTOOL_PG_HOST/PORT/DB/USER/PASS`（Core 回环 CSV 用例已 pass）。
@@ -58,3 +58,11 @@
 - 合并建议：审核 2 个产品文件（`topbar_menu_windows.go`、`chrome_windows.go`）+ 新增 `ui_v32_*` 测试与 `tasks/long-run-v32/drivers/deepseek/*`；
   两条跨线发现（深色对比、Scintilla 名称）由 Codex 在主干裁决。
 - Win7 SP1 x86 历史通过记录仅对应 `a2be99f` 候选；本轮新候选需目标机复跑后单独入账。
+
+## 追加验证（本轮重开 D32-04）
+
+- D3522（窗口移动后 FromPoint 同一节点）与 D3523（最小化后命中归属）已由置顶 FromPoint 实测升级为 **PASS(LOCAL)**：
+  见 `D32-04/checks/D3522-topmost.log`、`D3522-frompoint-moved.log`、`D3523-frompoint-minimized.log`、`ADDENDUM-D3522-D3523.md`。
+- D32-04 因此由 42/8 变为 **44 PASS / 6 PARTIAL**；整线由 205/45 变为 **207 PASS / 43 PARTIAL**。
+- 仍未闭环：D3525（遮挡口径需人工前台）、D3465/D3579（系统剪贴板需 SelectionItem+Invoke 驱动能力）。
+- 因重开 D32-04，`v32-D32-04-end` 与 `v32-D32-05-start` 已顺延（当前 end04 = start05 = `c605ea0a`），D32-05 的十组证据 SHA 已随之推进。
