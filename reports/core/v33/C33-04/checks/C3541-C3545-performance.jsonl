@@ -1,0 +1,32 @@
+{"Time":"2026-11-26T03:08:29.4988562+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T03:08:29.5107734+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance"}
+{"Time":"2026-11-26T03:08:29.5107734+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance","Output":"=== RUN   TestV33C3541WidePerformance\n"}
+{"Time":"2026-11-26T03:08:29.5107734+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3541"}
+{"Time":"2026-11-26T03:08:29.5107734+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3541","Output":"=== RUN   TestV33C3541WidePerformance/C3541\n"}
+{"Time":"2026-11-26T03:08:31.6932247+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3541","Output":"    v33_performance_test.go:38: 10k wide export ns/op=15244241 B/op=10492339 allocs/op=70048 bytes=2210074\n"}
+{"Time":"2026-11-26T03:08:31.6937697+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3541","Output":"--- PASS: TestV33C3541WidePerformance/C3541 (2.18s)\n"}
+{"Time":"2026-11-26T03:08:31.6937697+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3541","Elapsed":2.18}
+{"Time":"2026-11-26T03:08:31.6937697+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3542"}
+{"Time":"2026-11-26T03:08:31.6937697+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3542","Output":"=== RUN   TestV33C3541WidePerformance/C3542\n"}
+{"Time":"2026-11-26T03:08:33.7607914+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3542","Output":"    v33_performance_test.go:62: 4MiB cell export ns/op=8326584 B/op=8405905 allocs/op=32 bytes=4194316\n"}
+{"Time":"2026-11-26T03:08:33.7621019+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3542","Output":"--- PASS: TestV33C3541WidePerformance/C3542 (2.07s)\n"}
+{"Time":"2026-11-26T03:08:33.7621019+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3542","Elapsed":2.07}
+{"Time":"2026-11-26T03:08:33.7621019+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3543"}
+{"Time":"2026-11-26T03:08:33.7621019+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3543","Output":"=== RUN   TestV33C3541WidePerformance/C3543\n"}
+{"Time":"2026-11-26T03:08:33.7734174+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3543","Output":"    v33_performance_test.go:98: cancel-to-terminal latency=782.2µs\n"}
+{"Time":"2026-11-26T03:08:33.7738972+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3543","Output":"--- PASS: TestV33C3541WidePerformance/C3543 (0.01s)\n"}
+{"Time":"2026-11-26T03:08:33.7738972+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3543","Elapsed":0.01}
+{"Time":"2026-11-26T03:08:33.7742018+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3544"}
+{"Time":"2026-11-26T03:08:33.7742018+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3544","Output":"=== RUN   TestV33C3541WidePerformance/C3544\n"}
+{"Time":"2026-11-26T03:08:33.8728971+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3544","Output":"    v33_performance_test.go:134: 4-way concurrent export elapsed=67.1484ms total_bytes=8840296\n"}
+{"Time":"2026-11-26T03:08:33.8756597+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3544","Output":"--- PASS: TestV33C3541WidePerformance/C3544 (0.10s)\n"}
+{"Time":"2026-11-26T03:08:33.8756597+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3544","Elapsed":0.1}
+{"Time":"2026-11-26T03:08:33.8756597+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3545"}
+{"Time":"2026-11-26T03:08:33.8756597+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3545","Output":"=== RUN   TestV33C3541WidePerformance/C3545\n"}
+{"Time":"2026-11-26T03:08:33.8874619+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3545","Output":"--- PASS: TestV33C3541WidePerformance/C3545 (0.01s)\n"}
+{"Time":"2026-11-26T03:08:33.8874619+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance/C3545","Elapsed":0.01}
+{"Time":"2026-11-26T03:08:33.8874619+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance","Output":"--- PASS: TestV33C3541WidePerformance (4.38s)\n"}
+{"Time":"2026-11-26T03:08:33.8874619+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3541WidePerformance","Elapsed":4.38}
+{"Time":"2026-11-26T03:08:33.8874619+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T03:08:33.8930677+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t4.394s\n"}
+{"Time":"2026-11-26T03:08:33.8930677+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":4.394}
