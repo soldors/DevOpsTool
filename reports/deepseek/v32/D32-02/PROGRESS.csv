@@ -19,3 +19,8 @@ D3417,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunReverseSelection
 D3418,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunWithFindHighlight,查找高亮存在时执行成功且高亮匹配集未被消费
 D3419,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunCursorBoundariesCorpus,行注释/块注释/美元引用/字符串内分号 四类语料光标边界定位正确
 D3420,PASS,6c9fbb13,INJECT,checks/D3416-3420-json.log,TestV32RunFailThenRetrySameDraft,失败后同草稿同目标重试产生新runID并达终态 草稿目标不变
+D3421,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMECompositionAnchorBelongsToField,组合开始后候选锚归sql-obj-search且记录会话ID 更新不写入字段
+D3422,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMEComposeTargetSwitch,搜索→查找→筛选切换时组合归属随之切换并各写正确字段
+D3423,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMECommitDedupeVsRepeat,同一组合事件重复投递只写一次 新事件合法重复写入甲甲
+D3424,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMECancelKeepsDraftThenTypes,取消保留原稿 空提交不写入 新字可输入
+D3425,PASS,60f41426,INJECT,checks/D3421-3425-json.log,TestV32IMEComposeCleanupOnSwitch,切模块/切标签/关窗清理组合且旧字符不串入字段
