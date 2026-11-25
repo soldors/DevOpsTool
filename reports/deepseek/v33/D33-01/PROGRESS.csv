@@ -4,3 +4,8 @@ D3602,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33FindStatePerSession
 D3603,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33ReflowKeepsFocus,1280到900紧凑再回1280 run按钮焦点保持
 D3604,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33ReverseSelectionPerSession,反向选区5/2跨标签往返保持
 D3605,PASS,d69e40ba,INJECT,checks/D3601-3605-json.log,TestV33FirstVisiblePerSession,各会话首可见行3与1跨标签往返保持
+D3606,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33ModuleSwitchRestoresFocus,切模块往返后按模块+会话记忆回到run按钮(修前落到module页签)
+D3607,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33TargetInfoKeepsFocus,状态提示toast产生后焦点仍停在sql-target-info胶囊
+D3608,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33DetailCloseRefocusSessionSafe,详情关闭回焦对象相关控件 换会话后不指向他会话对象
+D3609,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33FindCloseRefocus,查找关闭后焦点不停留于已关闭查找输入
+D3610,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33ModalExitRefocus,连接选择器Esc退出后回焦conn-open
