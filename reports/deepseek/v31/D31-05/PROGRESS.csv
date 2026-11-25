@@ -24,3 +24,8 @@ D3322,PASS,27efcf2a,BUILD,checks/D3322-missing.log,,文件缺失 exit=3 MISSING 
 D3323,PASS,27efcf2a,BUILD,checks/D3323-hash.log,,错误哈希 exit=4 HASH_MISMATCH 可识别
 D3324,PASS,27efcf2a,BUILD,checks/D3324-arch.log,,错误PE架构 exit=5 ARCH_MISMATCH 可识别
 D3325,PASS,27efcf2a,BUILD,checks/D3325-smokefail.log,,冒烟失败 exit=6 SMOKE_FAIL 保留日志路径
+D3326,PASS,21f0ecb4,BUILD,checks/D3326-timeout.log,,冒烟超时 exit=7 仅清理本次PID(验证130000已gone)
+D3327,PASS,21f0ecb4,SOURCE,checks/D3327-nofocus.md,,脚本不用SetForegroundWindow/EndInput 默认不夺前台
+D3328,PASS,21f0ecb4,LOCAL,checks/D3328-systemdpi.log,,脚本输出 os=Win11 build26300 arch=x86-64 dpi=144(150%)
+D3329,PASS,21f0ecb4,SOURCE,checks/D3329-dpi-separate.md,,系统实测144DPI与模拟DPI单列不混用
+D3330,PASS,21f0ecb4,BUILD,checks/D3330-emptydir.log,,空目录复制候选+脚本 exit=0 最短使用说明验证
