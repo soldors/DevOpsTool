@@ -1,0 +1,8 @@
+{"Time":"2026-11-25T11:57:52.5857539+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:57:52.6051403+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31OldFocusFixEffective"}
+{"Time":"2026-11-25T11:57:52.6051403+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31OldFocusFixEffective","Output":"=== RUN   TestV31OldFocusFixEffective\n"}
+{"Time":"2026-11-25T11:57:52.6089102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31OldFocusFixEffective","Output":"--- PASS: TestV31OldFocusFixEffective (0.00s)\n"}
+{"Time":"2026-11-25T11:57:52.6089102+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31OldFocusFixEffective","Elapsed":0}
+{"Time":"2026-11-25T11:57:52.6089102+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:57:52.61285+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.027s\n"}
+{"Time":"2026-11-25T11:57:52.61285+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.027}

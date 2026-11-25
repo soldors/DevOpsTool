@@ -82,3 +82,13 @@ func TestV31ExportThenReturnEditor(t *testing.T) {
 	s.view.resultTab = 2; s.view.resultTab = 0
 	if s.text == "" && s.view.resultTab != 0 { t.Fatalf("return editor failed") }
 }
+
+// D3248: 查看旧版焦点修复是否仍生效(day-v28 clampFocusIndex 仍存在并夹紧)。
+func TestV31OldFocusFixEffective(t *testing.T) {
+	d := makeAnchorWindow(); d.app.module = moduleSQL
+	d.hits.reset()
+	d.hits.addFocus(box(0, 0, 60, 20), act("filter", "", 0), "筛选")
+	d.focusIndex = 99
+	d.clampFocusIndex()
+	if d.focusIndex != 0 { t.Fatalf("clampFocusIndex not effective: %d", d.focusIndex) }
+}
