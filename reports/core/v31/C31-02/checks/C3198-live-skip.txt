@@ -1,0 +1,4 @@
+=== RUN   TestV31C31Dialect
+    v31_sqltext_live_test.go:18: OPSTOOL_PG_LIVE != 1
+--- SKIP: TestV31C31Dialect (0.00s)
+PASS

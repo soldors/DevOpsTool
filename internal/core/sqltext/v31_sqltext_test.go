@@ -511,7 +511,7 @@ func testV31C3195(t *testing.T) {
 }
 
 func testV31C3196(t *testing.T) {
-	script := strings.Repeat("'", 1<<20)
+	script := strings.Repeat("'", (1<<20)+1)
 	started := time.Now()
 	stmts := SplitAll(script)
 	diags := Diagnose(script)
