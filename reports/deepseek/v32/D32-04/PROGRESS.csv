@@ -34,3 +34,8 @@ D3532,PARTIAL,3c503f62,LOCAL,checks/D3532-inspect.md,,Inspect属性页核对缺 
 D3533,PARTIAL,3c503f62,LOCAL,checks/D3533-focus-order.md,,读屏焦点顺序缺 焦点链与UIA focused一致性已验
 D3534,PARTIAL,3c503f62,TARGET,checks/D3534-target-narrator.md,,异DPI读屏控件文本需目标机 SIM_DPI与144dpi实测已备
 D3535,PASS,3c503f62,SOURCE,checks/D3535-alternative.md,,无设备替代证据链与人工步骤及预期播报
+D3536,PASS,09cfd059,LOCAL,checks/D3536-inproc-gdi.log,,进程内paintprobe gdi=104->103正计数 进程外GetGuiResources=0记为工具缺项
+D3537,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDIEditAndScrollPeaks,3标签+10k行滚动5轮GDI峰值增量<=40
+D3538,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDIThemeCloseMiddle,主题往返GDI增量<=20且关中间仅该HWND失效
+D3539,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32RepeatOpenCloseBaseline,六轮开关每轮provider归零且GDI回基线<=8
+D3540,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDICountGrading,API不可用/无回调/真实无泄漏三结论分级明确
