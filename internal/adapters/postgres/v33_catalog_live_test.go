@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -336,6 +337,98 @@ func TestV33C3376HealthRecoveryLive(t *testing.T) {
 			t.Fatalf("catalog changed across service restart: before=%v after=%v page=%+v", v33RelationNames(before), v33RelationNames(after), page)
 		}
 	})
+}
+
+func TestV33C3381FieldMapping(t *testing.T) {
+	pg := newV33PG(t, 16)
+	pg.exec(t, `
+		CREATE SCHEMA fields;
+		GRANT USAGE ON SCHEMA fields TO v33_ro;
+		CREATE TABLE fields.types (
+			id bigint,
+			alias_source text,
+			amount numeric(30,10),
+			happened_at timestamptz,
+			day date,
+			at_time time,
+			stamp timestamp,
+			generated integer GENERATED ALWAYS AS (id + 1) STORED
+		);
+		INSERT INTO fields.types(id, alias_source, amount, happened_at, day, at_time, stamp)
+			VALUES (7, 'source', 12345678901234567890.1234567890, '2024-01-01T00:00:00Z', '2024-01-01', '12:34:56.123456', '2024-01-01 12:34:56.123456');
+		CREATE VIEW fields.view_types AS SELECT id, amount, happened_at, alias_source AS view_alias FROM fields.types;
+		GRANT SELECT ON fields.types, fields.view_types TO v33_ro;
+	`)
+	t.Run("C3381", func(t *testing.T) {
+		target, secrets := pg.target()
+		snapshot, err := New().RunQuery(context.Background(), target, secrets, `SELECT alias_source AS query_alias FROM fields.types`, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		columns, _ := v33ReadColumns(t, pg, "fields", "types")
+		if len(snapshot.Columns) != 1 || snapshot.Columns[0].Name != "query_alias" || !v33HasColumn(columns, "alias_source") || v33HasColumn(columns, "query_alias") {
+			t.Fatalf("query alias leaked into catalog: snapshot=%+v catalog=%+v", snapshot.Columns, columns)
+		}
+	})
+	t.Run("C3382", func(t *testing.T) {
+		columns, page := v33ReadColumns(t, pg, "fields", "types")
+		generated := v33ColumnByName(t, columns, "generated")
+		if generated.Position != 8 || generated.TypeName != "integer" || !strings.Contains(generated.Default, "id") || !strings.Contains(generated.Default, "1") || page.Total != 8 {
+			t.Fatalf("generated column metadata = %+v page=%+v", generated, page)
+		}
+	})
+	t.Run("C3383", func(t *testing.T) {
+		columns, _ := v33ReadColumns(t, pg, "fields", "types")
+		amount := v33ColumnByName(t, columns, "amount")
+		target, secrets := pg.target()
+		snapshot, err := New().RunQuery(context.Background(), target, secrets, `SELECT amount FROM fields.types`, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if amount.TypeName != "numeric(30,10)" || len(snapshot.Rows) != 1 || snapshot.Rows[0][0].Text != "12345678901234567890.1234567890" {
+			t.Fatalf("numeric precision mismatch: column=%+v row=%+v", amount, snapshot.Rows)
+		}
+	})
+	t.Run("C3384", func(t *testing.T) {
+		columns, _ := v33ReadColumns(t, pg, "fields", "types")
+		want := map[string]string{"happened_at": "timestamp with time zone", "day": "date", "at_time": "time without time zone", "stamp": "timestamp without time zone"}
+		for name, typeName := range want {
+			if got := v33ColumnByName(t, columns, name).TypeName; got != typeName {
+				t.Fatalf("column %s type=%q want=%q", name, got, typeName)
+			}
+		}
+	})
+	t.Run("C3385", func(t *testing.T) {
+		columns, page := v33ReadColumns(t, pg, "fields", "view_types")
+		if !reflect.DeepEqual(v33ColumnNames(columns), []string{"id", "amount", "happened_at", "view_alias"}) || page.Total != 4 {
+			t.Fatalf("view field order = %v page=%+v", v33ColumnNames(columns), page)
+		}
+		for i, column := range columns {
+			if column.Position != i+1 || column.Schema != "fields" || column.Table != "view_types" {
+				t.Fatalf("view field identity mismatch at %d: %+v", i, column)
+			}
+		}
+	})
+}
+
+func v33HasColumn(columns []core.ColumnInfo, name string) bool {
+	for _, column := range columns {
+		if column.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func v33ColumnByName(t *testing.T, columns []core.ColumnInfo, name string) core.ColumnInfo {
+	t.Helper()
+	for _, column := range columns {
+		if column.Name == name {
+			return column
+		}
+	}
+	t.Fatalf("column %q missing from %+v", name, columns)
+	return core.ColumnInfo{}
 }
 
 func TestV33C3366Permissions(t *testing.T) {
