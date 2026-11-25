@@ -34,8 +34,8 @@ D3482,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryInsertSameNa
 D3483,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryRecordRemovedCollapse,记录删除后收起并回焦restab或历史行
 D3484,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryNoSecrets,历史不含草稿字面量/密码键/原始SQL载荷
 D3485,PASS,b841b87b,INJECT,checks/D3481-3485-json.log,TestV32HistoryRetryEntry,失败历史详情存在可点击入口且命中已注册
-D3486,PARTIAL,3d689367,LOOPBACK,checks/D3486-loopback-ui.md,,UI回环需OPSTOOL_PG_*环境变量未注入;Core回环CSV用例pass
-D3487,PARTIAL,3d689367,LOOPBACK,checks/D3487-loopback-retry.md,,真实回环故障重试与错误分类未取证 注入失败重试已验
-D3488,PASS,3d689367,INJECT,checks/D3488-pairs-json.log,TestV32PressThenResultUpdate,模型到UI五组配对用例复跑pass(换代/原值/选择器/导出/历史)
-D3489,PASS,3d689367,LOOPBACK,checks/D3489-loopback-csv.log,TestLiveLoopbackCSVConsistency,授权回环CSV一致性与Ping用例pass(Core服务口径)
-D3490,PASS,3d689367,SOURCE,checks/D3490-temp-only.md,,导出仅写临时目录 关窗无孤儿 取消不改旧字节
+D3486,PARTIAL,6f89c1f7,LOOPBACK,checks/D3486-loopback-ui.md,,UI回环需OPSTOOL_PG_*环境变量未注入;Core回环CSV用例pass
+D3487,PARTIAL,6f89c1f7,LOOPBACK,checks/D3487-loopback-retry.md,,真实回环故障重试与错误分类未取证 注入失败重试已验
+D3488,PASS,6f89c1f7,INJECT,checks/D3488-pairs-json.log,TestV32PressThenResultUpdate,模型到UI五组配对用例复跑pass(换代/原值/选择器/导出/历史)
+D3489,PASS,6f89c1f7,LOOPBACK,checks/D3489-loopback-csv.log,TestLiveLoopbackCSVConsistency,授权回环CSV一致性与Ping用例pass(Core服务口径)
+D3490,PASS,6f89c1f7,SOURCE,checks/D3490-temp-only.md,,导出仅写临时目录 关窗无孤儿 取消不改旧字节
