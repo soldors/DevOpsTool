@@ -1,0 +1,35 @@
+{
+  "runId": "run-v33-export-handoff",
+  "columns": [
+    {"name": "id", "typeName": "int8"},
+    {"name": "label", "typeName": "text"},
+    {"name": "amount", "typeName": "numeric"}
+  ],
+  "rows": [
+    [
+      {"value": "2", "text": "2"},
+      {"value": "=公式", "text": "=公式"},
+      {"value": "0.10000000000000001", "text": "0.10000000000000001"}
+    ],
+    [
+      {"value": "1", "text": "1"},
+      {"value": "", "text": ""},
+      {"value": null, "text": ""}
+    ],
+    [
+      {"value": "2", "text": "2"},
+      {"value": "a", "text": "a"}
+    ]
+  ],
+  "order": [1, 2, 0],
+  "projection": [1, 0, 2],
+  "includeHeader": true,
+  "expectedRecords": [
+    ["label", "id", "amount"],
+    ["", "1", ""],
+    ["a", "2", ""],
+    ["'=公式", "2", "0.10000000000000001"]
+  ],
+  "expectedSha256": "3b9d45f5dcc4b31a45f6b1f98079f83bb6cfccf5c19c2893930bdc3709dd126a",
+  "expectedBytes": 63
+}

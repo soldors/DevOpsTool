@@ -1,0 +1,31 @@
+{"Time":"2026-11-26T03:13:02.6134871+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T03:13:02.6266211+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff"}
+{"Time":"2026-11-26T03:13:02.6266211+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff","Output":"=== RUN   TestV33C3546Handoff\n"}
+{"Time":"2026-11-26T03:13:02.6266211+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3546"}
+{"Time":"2026-11-26T03:13:02.6266211+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3546","Output":"=== RUN   TestV33C3546Handoff/C3546\n"}
+{"Time":"2026-11-26T03:13:02.6299265+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3546","Output":"    v33_handoff_test.go:54: run=run-v33-export-handoff transfer=xfers-be052cadf9dd80173768ba9f state=succeeded path=C:\\Users\\admin\\AppData\\Local\\Temp\\TestV33C3546HandoffC35462328717623\\001\\handoff.csv sha256=3b9d45f5dcc4b31a45f6b1f98079f83bb6cfccf5c19c2893930bdc3709dd126a rows=3 bytes=63\n"}
+{"Time":"2026-11-26T03:13:02.6304433+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3546","Output":"--- PASS: TestV33C3546Handoff/C3546 (0.00s)\n"}
+{"Time":"2026-11-26T03:13:02.6304433+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3546","Elapsed":0}
+{"Time":"2026-11-26T03:13:02.6304433+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3547"}
+{"Time":"2026-11-26T03:13:02.6304433+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3547","Output":"=== RUN   TestV33C3546Handoff/C3547\n"}
+{"Time":"2026-11-26T03:13:02.6337395+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3547","Output":"--- PASS: TestV33C3546Handoff/C3547 (0.00s)\n"}
+{"Time":"2026-11-26T03:13:02.6337395+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3547","Elapsed":0}
+{"Time":"2026-11-26T03:13:02.6337395+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3548"}
+{"Time":"2026-11-26T03:13:02.6337395+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3548","Output":"=== RUN   TestV33C3546Handoff/C3548\n"}
+{"Time":"2026-11-26T03:13:02.636478+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3548","Output":"    v33_handoff_test.go:104: state=failed old_sha256=4daaa4062f126c8074e6ff58931458325faf55a50141034206f359f96dc0c231 files=[preserved.csv]\n"}
+{"Time":"2026-11-26T03:13:02.636478+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3548","Output":"--- PASS: TestV33C3546Handoff/C3548 (0.00s)\n"}
+{"Time":"2026-11-26T03:13:02.636478+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3548","Elapsed":0}
+{"Time":"2026-11-26T03:13:02.636478+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3549"}
+{"Time":"2026-11-26T03:13:02.636478+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3549","Output":"=== RUN   TestV33C3546Handoff/C3549\n"}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3549","Output":"    v33_handoff_test.go:115: cross-line run=run-v33-export-handoff order=[1 2 0] columns=[1 0 2] expected_sha256=3b9d45f5dcc4b31a45f6b1f98079f83bb6cfccf5c19c2893930bdc3709dd126a\n"}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3549","Output":"--- PASS: TestV33C3546Handoff/C3549 (0.00s)\n"}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff/C3549","Elapsed":0}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff","Output":"--- PASS: TestV33C3546Handoff (0.01s)\n"}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3546Handoff","Elapsed":0.01}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"Example_csvHandoffSample"}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"Example_csvHandoffSample","Output":"=== RUN   Example_csvHandoffSample\n"}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"Example_csvHandoffSample","Output":"--- PASS: Example_csvHandoffSample (0.00s)\n"}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"Example_csvHandoffSample","Elapsed":0}
+{"Time":"2026-11-26T03:13:02.6369955+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T03:13:02.6389799+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.025s\n"}
+{"Time":"2026-11-26T03:13:02.6389799+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.025}
