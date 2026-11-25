@@ -24,3 +24,8 @@ C3272,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.js
 C3273,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3273,"Flush 注入失败归 ErrStorage/failed；阶段为 flush,close，旧目标不变且无临时残留。"
 C3274,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3274,"Sync 注入失败归 ErrStorage/failed；阶段为 flush,sync,close，旧目标不变且无临时残留。"
 C3275,PASS,41d9a1c65d65388e1e2c608a422f342d2617026e,INJECT,checks/C3271-C3275.jsonl,TestV31C31Stages/C3275,"Close 注入失败后旧目标保持；同路径立即重试成功写入 retry，阶段 flush,sync,close 且零残留。"
+C3276,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3276,提交前截止归 ErrTimeout/failed；旧目标不变、零临时残留且仅一个终态。
+C3277,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3277,替换提交后触发取消仍发布 succeeded；已提交新文件保留，取消不回滚提交。
+C3278,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3278,写入中 Close 取消活动任务并拒绝新异步/同步请求；旧目标不变且零临时残留。
+C3279,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3279,同一目标首次替换失败后立即重试成功；两次尝试各自终态且最终内容为 second。
+C3280,PASS,9c8cc2c9e8aa465a95bf6c1e737d934a4d8db053,INJECT,checks/C3276-C3280.jsonl,TestV31C31Stages/C3280,100 行导出产生 100 个单调进度事件并收敛到 100；每任务仅 1 个终态，Outcome 行数字节一致。
