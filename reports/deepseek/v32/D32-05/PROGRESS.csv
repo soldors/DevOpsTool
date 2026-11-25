@@ -37,3 +37,5 @@ D3585,PASS,39bbc13f,SOURCE,checks/D3585-timeline.md,,从HWND与日志生成进�
 D3586,PASS,2a6c3603,LOCAL,checks/D3586-gdi-probe.md,,双架构候选paintprobe delta=0 GDI104到103 RESULT=PASS
 D3587,PASS,2a6c3603,LOCAL,checks/D3587-keyboard-probe.md,,双架构键盘探针六模块焦点链SQL31/API28/SSH16 空标签0 全OK
 D3588,PASS,2a6c3603,LOCAL,checks/D3588-invoke-compare.md,,x64/x86外部Invoke均订阅S_OK prop2 struct4 focus4 非零1 退出0
+D3589,PASS,4319f218,INJECT,checks/D3589-resource-json.log,TestV32RepeatTabsResources,多标签/宽表交错峰值有界且关闭后provider归零无残留
+D3590,PASS,4319f218,SOURCE,checks/D3590-boundaries.md,,模型结论与真实客户端结果边界及复现入口归档
