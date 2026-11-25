@@ -1,0 +1,32 @@
+{"Time":"2026-11-25T16:28:24.2828664+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T16:28:24.3201766+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ActualFontFamilies"}
+{"Time":"2026-11-25T16:28:24.3201766+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ActualFontFamilies","Output":"=== RUN   TestV32ActualFontFamilies\n"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ActualFontFamilies","Output":"    ui_v32_shell_font_windows_test.go:35: role=ui requested=[Microsoft YaHei UI Microsoft YaHei Segoe UI] effective=\"Microsoft YaHei UI\"\n"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ActualFontFamilies","Output":"    ui_v32_shell_font_windows_test.go:35: role=brand requested=[Segoe UI Microsoft YaHei UI] effective=\"Segoe UI\"\n"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ActualFontFamilies","Output":"    ui_v32_shell_font_windows_test.go:35: role=mono requested=[Consolas Courier New] effective=\"Consolas\"\n"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ActualFontFamilies","Output":"--- PASS: TestV32ActualFontFamilies (0.01s)\n"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ActualFontFamilies","Elapsed":0.01}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32FontFallbackMatrix"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FontFallbackMatrix","Output":"=== RUN   TestV32FontFallbackMatrix\n"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32FontFallbackMatrix","Output":"--- PASS: TestV32FontFallbackMatrix (0.00s)\n"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32FontFallbackMatrix","Elapsed":0}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement"}
+{"Time":"2026-11-25T16:28:24.3268901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement","Output":"=== RUN   TestV32TextMeasurement\n"}
+{"Time":"2026-11-25T16:28:24.3280037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement","Output":"    ui_v32_shell_font_windows_test.go:84: latin \"SELECT 1\" width=56\n"}
+{"Time":"2026-11-25T16:28:24.3387628+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement","Output":"    ui_v32_shell_font_windows_test.go:84: cjk \"订单甲\" width=42\n"}
+{"Time":"2026-11-25T16:28:24.3404407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement","Output":"    ui_v32_shell_font_windows_test.go:84: supplementary \"𝕏😀\" width=29\n"}
+{"Time":"2026-11-25T16:28:24.3404407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement","Output":"    ui_v32_shell_font_windows_test.go:84: mixed \"订单 order 𝕏\" width=79\n"}
+{"Time":"2026-11-25T16:28:24.3404407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement","Output":"--- PASS: TestV32TextMeasurement (0.01s)\n"}
+{"Time":"2026-11-25T16:28:24.3404407+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32TextMeasurement","Elapsed":0.01}
+{"Time":"2026-11-25T16:28:24.3410015+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32CompactBadgeEllipsis"}
+{"Time":"2026-11-25T16:28:24.3410015+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CompactBadgeEllipsis","Output":"=== RUN   TestV32CompactBadgeEllipsis\n"}
+{"Time":"2026-11-25T16:28:24.3415652+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CompactBadgeEllipsis","Output":"    ui_v32_shell_font_windows_test.go:114: compact badge avail=184 need=382 =\u003e ellipsis required\n"}
+{"Time":"2026-11-25T16:28:24.3415652+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32CompactBadgeEllipsis","Output":"--- PASS: TestV32CompactBadgeEllipsis (0.00s)\n"}
+{"Time":"2026-11-25T16:28:24.3415652+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32CompactBadgeEllipsis","Elapsed":0}
+{"Time":"2026-11-25T16:28:24.3415652+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV32ScaledLayoutAndText"}
+{"Time":"2026-11-25T16:28:24.3415652+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ScaledLayoutAndText","Output":"=== RUN   TestV32ScaledLayoutAndText\n"}
+{"Time":"2026-11-25T16:28:24.3613077+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV32ScaledLayoutAndText","Output":"--- PASS: TestV32ScaledLayoutAndText (0.02s)\n"}
+{"Time":"2026-11-25T16:28:24.3613077+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV32ScaledLayoutAndText","Elapsed":0.02}
+{"Time":"2026-11-25T16:28:24.3676479+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T16:28:24.376126+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.093s\n"}
+{"Time":"2026-11-25T16:28:24.376126+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.093}
