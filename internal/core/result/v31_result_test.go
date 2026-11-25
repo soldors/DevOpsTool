@@ -1,11 +1,17 @@
 package result
 
 import (
+	"bytes"
+	"context"
+	"encoding/csv"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"opstool/internal/core"
+	"opstool/internal/core/export"
 )
 
 func TestV31C31Result(t *testing.T) {
@@ -33,6 +39,11 @@ func TestV31C31Result(t *testing.T) {
 	t.Run("C3223", func(t *testing.T) { testV31C3223(t) })
 	t.Run("C3224", func(t *testing.T) { testV31C3224(t) })
 	t.Run("C3225", func(t *testing.T) { testV31C3225(t) })
+	t.Run("C3226", func(t *testing.T) { testV31C3226(t) })
+	t.Run("C3227", func(t *testing.T) { testV31C3227(t) })
+	t.Run("C3228", func(t *testing.T) { testV31C3228(t) })
+	t.Run("C3229", func(t *testing.T) { testV31C3229(t) })
+	t.Run("C3230", func(t *testing.T) { testV31C3230(t) })
 }
 
 func testV31C3201(t *testing.T) {
@@ -565,6 +576,131 @@ func testV31C3225(t *testing.T) {
 		t.Fatalf("reset labels = %q", got)
 	}
 	t.Logf("reset_total=3 source_indices=[0,1,2] labels=c,a,b")
+}
+
+func testV31C3226(t *testing.T) {
+	snapshot := buildSnapshot([][]string{{"1", "a"}, {"2", "b"}, {"3", "c"}}, col("n", "int4"), col("label", "text"))
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	frozen := view.Rows()
+	selected := frozen[1]
+	if selected.RowID != "r1" {
+		t.Fatalf("selected RowID = %q", selected.RowID)
+	}
+	if err := view.Filter([]Filter{{Column: 0, Op: OpEq, Value: "1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if pos, ok := view.RowIndexOf(selected.RowID); ok || pos != -1 {
+		t.Fatalf("filtered selection still visible: pos=%d ok=%v", pos, ok)
+	}
+	if frozen[1].RowID != selected.RowID || frozen[1].Cells[1].Text != "b" {
+		t.Fatalf("consumer snapshot changed after filtering: %+v", frozen[1])
+	}
+	t.Logf("selected=r1 filtered_out=true RowIndexOf=-1 frozen_page_retained=true")
+}
+
+func testV31C3227(t *testing.T) {
+	rows := make([][]string, 23)
+	for i := range rows {
+		rows[i] = []string{strings.Repeat("x", i+1)}
+	}
+	view := New(buildSnapshot(rows, col("value", "text")))
+	for _, tc := range []struct {
+		offset int
+		limit  int
+		want   int
+	}{{0, 10, 10}, {10, 10, 10}, {20, 10, 3}, {20, 100, 3}, {23, 10, 0}} {
+		page := view.Page(tc.offset, tc.limit)
+		if len(page) != tc.want {
+			t.Fatalf("Page(%d,%d) len=%d, want %d", tc.offset, tc.limit, len(page), tc.want)
+		}
+		for _, row := range page {
+			if row.Index < tc.offset || row.Index >= tc.offset+tc.want {
+				t.Fatalf("page row escaped bounds: %+v", row)
+			}
+		}
+	}
+	t.Logf("total=23 page_sizes=10,10,3 oversized_last_limit_clamped=3 past_end=0")
+}
+
+func testV31C3228(t *testing.T) {
+	rows := make([][]string, 12)
+	for i := range rows {
+		rows[i] = []string{strings.Repeat("v", i+1)}
+	}
+	view := New(buildSnapshot(rows, col("value", "text")))
+	page := view.Page(5, 5)
+	selected := page[2]
+	if selected.RowID != "r7" || selected.Index != 7 {
+		t.Fatalf("selected row = %+v", selected)
+	}
+	larger := view.Page(0, 20)
+	if len(larger) != 12 || larger[7].RowID != selected.RowID || larger[7].Index != selected.Index || larger[7].Cells[0].Text != selected.Cells[0].Text {
+		t.Fatalf("larger page lost selection: selected=%+v got=%+v", selected, larger[7])
+	}
+	if pos, ok := view.RowIndexOf(selected.RowID); !ok || pos != 7 {
+		t.Fatalf("selection position after page growth = %d,%v", pos, ok)
+	}
+	t.Logf("selected=r7 index=7 old_page=5..9 new_page=0..11 affiliation_retained=true")
+}
+
+func testV31C3229(t *testing.T) {
+	snapshot := buildSnapshot([][]string{{"1"}, {"2"}, {"3"}}, col("n", "int4"))
+	view := New(snapshot)
+	if err := view.Filter([]Filter{{Column: 0, Op: OpEq, Value: "missing"}}); err != nil {
+		t.Fatal(err)
+	}
+	if view.Total() != 0 || view.Rows() != nil || view.Page(0, 10) != nil {
+		t.Fatalf("empty view returned data: total=%d rows=%+v", view.Total(), view.Rows())
+	}
+	if pos, ok := view.RowIndexOf("r0"); ok || pos != -1 {
+		t.Fatalf("empty view retained row identity: %d,%v", pos, ok)
+	}
+	view.Reset()
+	assertV31Indices(t, view.Rows(), []int{0, 1, 2})
+	t.Logf("filtered_all=true total=0 rows=nil page=nil reset_restores=3")
+}
+
+func testV31C3230(t *testing.T) {
+	snapshot := buildSnapshot([][]string{{"1", "a"}, {"2", "b"}, {"3", "c"}, {"4", "d"}}, col("n", "int4"), col("label", "text"))
+	view := New(snapshot)
+	if err := view.Sort([]SortKey{{Column: 0, Desc: true}}); err != nil {
+		t.Fatal(err)
+	}
+	frozenRows := view.Rows()
+	order := make([]int, len(frozenRows))
+	for i, row := range frozenRows {
+		order[i] = row.Index
+	}
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "frozen-view.csv")
+	service := export.NewService(core.NewDispatcher())
+	if _, err := service.StartSync(context.Background(), export.Request{
+		TargetPath: path, Snapshot: snapshot, Order: order, IncludeHeader: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	service.Close()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) < 3 || !bytes.Equal(data[:3], []byte{0xEF, 0xBB, 0xBF}) {
+		t.Fatal("export missing UTF-8 BOM")
+	}
+	records, err := csv.NewReader(bytes.NewReader(data[3:])).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"n", "label"}, {"4", "d"}, {"3", "c"}, {"2", "b"}, {"1", "a"}}
+	if !reflect.DeepEqual(records, want) {
+		t.Fatalf("frozen export = %q, want %q", records, want)
+	}
+	t.Logf("frozen_order=[3,2,1,0] live_order=[0,1,2,3] csv_rows=d,c,b,a")
 }
 
 func assertV31Indices(t *testing.T, rows []PageRow, want []int) {
