@@ -18,3 +18,4 @@
 {"Time":"2026-11-25T23:29:57.7759493+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
 {"Time":"2026-11-25T23:29:57.786373+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.151s\n"}
 {"Time":"2026-11-25T23:29:57.786373+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.152}
+<!-- reopen 3536 -->

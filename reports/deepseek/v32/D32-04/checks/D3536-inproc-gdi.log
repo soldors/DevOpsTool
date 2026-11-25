@@ -5,3 +5,4 @@ resize-cycles=12 paintCount=33
 minimize-restore paintCount=34
 gdi-handles start=104 end=103 delta=-1
 RESULT=PASS
+<!-- reopen 3536 -->
