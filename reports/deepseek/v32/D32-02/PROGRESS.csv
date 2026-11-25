@@ -9,3 +9,8 @@ D3407,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindCJKNextPrevWrap
 D3408,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindNoHitRestoresCursorSelectionView,无命中关闭恢复原光标/选区/首可见行
 D3409,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindKeepsUserSelectionChange,查找期间用户改选 关闭后保留新选择
 D3410,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindHighlightNotLeakedAcrossTab,切标签旧高亮不上屏 切回原文档可继续
+D3411,PASS,f2019fbb,INJECT,checks/D3411-3414-json.log,TestV32FindFromObjectSearchCompact,900x600紧凑下查找打开且sql-find-input在焦点链内
+D3412,PASS,f2019fbb,INJECT,checks/D3411-3414-json.log,TestV32FindControlSurvivesReflow,重排到900x600后查找控件身份仍可定位
+D3413,PASS,f2019fbb,INJECT,checks/D3411-3414-json.log,TestV32FindCloseFocusesEditor,关闭查找恢复编辑器光标7且首次键入进编辑器
+D3414,PASS,f2019fbb,INJECT,checks/D3411-3414-json.log,TestV32FindInputThemesMixedText,明暗主题下混排文本查找框在客户区内且中心命中为查找输入
+D3415,PARTIAL,f2019fbb,LOCAL,checks/D3415-foreground.md,,前台最小化恢复后查找光标与命中同步需独占前台 已给复跑步骤
