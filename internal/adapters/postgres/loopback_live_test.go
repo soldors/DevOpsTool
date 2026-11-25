@@ -192,3 +192,46 @@ func TestLiveLoopbackMetadata(t *testing.T) {
 		t.Fatal("应有关系")
 	}
 }
+
+func TestLiveLoopbackCatalogColumnGrants(t *testing.T) {
+	db := startLoopbackPostgres(t)
+	target, secrets := db.readOnlyTarget(t)
+	adapter := New()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	adminTarget := target
+	adminTarget.ReadOnly = false
+	conn, _, err := adapter.openConn(ctx, adminTarget, core.Secrets{
+		"username": "postgres",
+		"password": "loopback-pw",
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(context.Background())
+	_, err = conn.Exec(ctx, `
+		CREATE SCHEMA restricted_catalog;
+		GRANT USAGE ON SCHEMA restricted_catalog TO opstool_ro;
+		CREATE TABLE restricted_catalog.partially_visible (allowed int, hidden text);
+		CREATE TABLE restricted_catalog.fully_hidden (hidden int);
+		GRANT SELECT (allowed) ON restricted_catalog.partially_visible TO opstool_ro;
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	relations, page, err := adapter.Relations(ctx, target, secrets, db.dbName, "restricted_catalog", core.Paging{Offset: -1})
+	if err != nil || page.Total != 1 || page.Limit != defaultCatalogPage || page.Offset != 0 ||
+		len(relations) != 1 || relations[0].Name != "partially_visible" {
+		t.Fatalf("column grant must expose only its relation: rows=%+v page=%+v err=%v", relations, page, err)
+	}
+	columns, page, err := adapter.Columns(ctx, target, secrets, db.dbName, "restricted_catalog", "partially_visible", core.Paging{})
+	if err != nil || page.Total != 1 || len(columns) != 1 || columns[0].Name != "allowed" {
+		t.Fatalf("column grant must expose only the granted column: rows=%+v page=%+v err=%v", columns, page, err)
+	}
+	columns, page, err = adapter.Columns(ctx, target, secrets, db.dbName, "live_schema", "servers", core.Paging{})
+	if err != nil || page.Total != 3 || len(columns) != 3 {
+		t.Fatalf("table grant must expose all columns: rows=%+v page=%+v err=%v", columns, page, err)
+	}
+}

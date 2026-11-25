@@ -97,6 +97,21 @@ var testTarget = core.Target{
 	CredentialRef: "cred-1", ReadOnly: true,
 }
 
+func trackEvents(events *core.Dispatcher) func() []core.Event {
+	var mu sync.Mutex
+	var got []core.Event
+	events.Subscribe(func(ev core.Event) {
+		mu.Lock()
+		got = append(got, ev)
+		mu.Unlock()
+	})
+	return func() []core.Event {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]core.Event(nil), got...)
+	}
+}
+
 func waitForTerminal(t *testing.T, got func() []core.Event, id string, timeout time.Duration) core.Event {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
@@ -114,18 +129,7 @@ func waitForTerminal(t *testing.T, got func() []core.Event, id string, timeout t
 
 func TestReadyFlowAndPayload(t *testing.T) {
 	events, s, _ := fixture(t)
-	var mu sync.Mutex
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) {
-		mu.Lock()
-		got = append(got, ev)
-		mu.Unlock()
-	})
-	snapshot := func() []core.Event {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]core.Event(nil), got...)
-	}
+	snapshot := trackEvents(events)
 
 	id, err := s.Start(context.Background(), testTarget, "sess-1", 1, BrowseRequest{Kind: KindRelations, Schema: "public", Page: core.Paging{Limit: 20}})
 	if err != nil {
@@ -142,6 +146,9 @@ func TestReadyFlowAndPayload(t *testing.T) {
 	if result.Page.Total != 7 || len(result.Relations) != 1 || result.Relations[0].Name != "服务器清单" {
 		t.Fatalf("分页与内容不符: %+v", result)
 	}
+	if len(result.Identities) != 1 || result.Identities[0].Key == "" || result.Identities[0].Schema != "public" || result.Identities[0].Relation != "服务器清单" {
+		t.Fatalf("对象身份不符: %+v", result.Identities)
+	}
 	if terminal.Generation != 1 || terminal.SessionID != "sess-1" {
 		t.Fatalf("代次/会话归属错误: %+v", terminal)
 	}
@@ -150,18 +157,7 @@ func TestReadyFlowAndPayload(t *testing.T) {
 
 func TestGenerationSupersedesOldLoad(t *testing.T) {
 	events, s, reader := fixture(t)
-	var mu sync.Mutex
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) {
-		mu.Lock()
-		got = append(got, ev)
-		mu.Unlock()
-	})
-	snapshot := func() []core.Event {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]core.Event(nil), got...)
-	}
+	snapshot := trackEvents(events)
 	reader.delay = 400 * time.Millisecond
 
 	oldID, err := s.Start(context.Background(), testTarget, "sess-1", 1, BrowseRequest{Kind: KindSchemas})
@@ -193,8 +189,7 @@ func TestGenerationSupersedesOldLoad(t *testing.T) {
 
 func TestCancelLifecycle(t *testing.T) {
 	events, s, reader := fixture(t)
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 	reader.delay = 300 * time.Millisecond
 
 	id, err := s.Start(context.Background(), testTarget, "sess-1", 1, BrowseRequest{Kind: KindDatabases})
@@ -203,7 +198,7 @@ func TestCancelLifecycle(t *testing.T) {
 	}
 	time.Sleep(30 * time.Millisecond)
 	s.Cancel(id)
-	term := waitForTerminal(t, func() []core.Event { return got }, string(id), 2*time.Second)
+	term := waitForTerminal(t, snapshot, string(id), 2*time.Second)
 	if term.State != string(core.BrowseCanceled) {
 		t.Fatalf("应取消: %+v", term)
 	}
@@ -212,15 +207,14 @@ func TestCancelLifecycle(t *testing.T) {
 
 func TestFailureCarriesClassifiedError(t *testing.T) {
 	events, s, reader := fixture(t)
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 	reader.err = core.NewError(core.ErrPermission, "pg", "权限不足", nil)
 
 	id, err := s.Start(context.Background(), testTarget, "sess-1", 1, BrowseRequest{Kind: KindColumns, Schema: "public", Relation: "t"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	term := waitForTerminal(t, func() []core.Event { return got }, string(id), 2*time.Second)
+	term := waitForTerminal(t, snapshot, string(id), 2*time.Second)
 	if term.State != string(core.BrowseFailed) || term.Err == nil || term.Err.Kind != core.ErrPermission {
 		t.Fatalf("失败应携带分类错误: %+v", term)
 	}
@@ -231,13 +225,12 @@ func TestResolverFailure(t *testing.T) {
 	events := core.NewDispatcher()
 	s := NewService(events, failingResolver{})
 	s.RegisterReader(core.DriverPostgres, &fakeReader{})
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 	id, err := s.Start(context.Background(), testTarget, "sess-1", 1, BrowseRequest{Kind: KindSchemas})
 	if err != nil {
 		t.Fatal(err)
 	}
-	term := waitForTerminal(t, func() []core.Event { return got }, string(id), 2*time.Second)
+	term := waitForTerminal(t, snapshot, string(id), 2*time.Second)
 	if term.State != string(core.BrowseFailed) || term.Err.Kind != core.ErrNotFound {
 		t.Fatalf("凭据缺失应失败: %+v", term)
 	}
@@ -253,13 +246,12 @@ func TestUnknownDriverAndKind(t *testing.T) {
 	}
 	// 未知层级在终态失败。
 	events, s2, _ := fixture(t)
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 	id, err := s2.Start(context.Background(), testTarget, "sess", 1, BrowseRequest{Kind: "bogus"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	term := waitForTerminal(t, func() []core.Event { return got }, string(id), 2*time.Second)
+	term := waitForTerminal(t, snapshot, string(id), 2*time.Second)
 	if term.State != string(core.BrowseFailed) {
 		t.Fatalf("未知层级应失败: %+v", term)
 	}
@@ -269,24 +261,13 @@ func TestUnknownDriverAndKind(t *testing.T) {
 
 func TestPagingPassthrough(t *testing.T) {
 	events, s, _ := fixture(t)
-	var mu sync.Mutex
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) {
-		mu.Lock()
-		got = append(got, ev)
-		mu.Unlock()
-	})
-	get := func() []core.Event {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]core.Event(nil), got...)
-	}
+	snapshot := trackEvents(events)
 	req := BrowseRequest{Kind: KindSchemas, Database: "db-中文", Page: core.Paging{Offset: 5, Limit: 10}}
 	id, err := s.Start(context.Background(), testTarget, "sess", 9, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	term := waitForTerminal(t, get, string(id), 2*time.Second)
+	term := waitForTerminal(t, snapshot, string(id), 2*time.Second)
 	result := term.Payload.(*BrowseResult)
 	if result.Request.Page.Offset != 5 || result.Request.Page.Limit != 10 || result.Page.Total != 3 {
 		t.Fatalf("分页参数未回传: %+v", result)
@@ -314,5 +295,34 @@ func TestCloseWaitsForLoads(t *testing.T) {
 	_, err = s.Start(context.Background(), testTarget, "sess", 2, BrowseRequest{Kind: KindSchemas})
 	if !core.IsKind(err, core.ErrState) {
 		t.Fatalf("关闭后应拒绝: %v", err)
+	}
+}
+
+func TestIdentityKeysAreStableAndLengthSafe(t *testing.T) {
+	req := BrowseRequest{Kind: KindRelations, Database: "db:中文", Schema: "a:b", Page: core.Paging{Limit: 1, Offset: 0}}
+	first := &BrowseResult{Relations: []core.RelationInfo{{Schema: "a:b", Name: "c", Kind: core.RelationTable}}}
+	second := &BrowseResult{Relations: []core.RelationInfo{{Schema: "a:b", Name: "c", Kind: core.RelationTable}}}
+	target := core.Target{AssetID: "test-a", Database: "ignored"}
+	a, b := resultIdentities(req, first, target), resultIdentities(req, second, target)
+	if len(a) != 1 || len(b) != 1 || a[0].Key != b[0].Key {
+		t.Fatalf("分页身份不稳定: %+v / %+v", a, b)
+	}
+	ambiguous := &BrowseResult{Relations: []core.RelationInfo{{Schema: "a", Name: "b:c", Kind: core.RelationTable}}}
+	if resultIdentities(req, ambiguous, target)[0].Key == a[0].Key {
+		t.Fatal("长度前缀未能区分边界不同的名称")
+	}
+	otherTarget := target
+	otherTarget.AssetID = "test-b"
+	if resultIdentities(req, first, otherTarget)[0].Key == a[0].Key {
+		t.Fatal("不同连接资产的同名对象身份不应相同")
+	}
+	columnsReq := BrowseRequest{Kind: KindColumns, Database: "db", Schema: "s", Relation: "t"}
+	columns := &BrowseResult{Columns: []core.ColumnInfo{
+		{Schema: "s", Table: "t", Name: "dup", Position: 1},
+		{Schema: "s", Table: "t", Name: "dup", Position: 2},
+	}}
+	ids := resultIdentities(columnsReq, columns, target)
+	if len(ids) != 2 || ids[0].Key == ids[1].Key {
+		t.Fatalf("重名列身份未按 ordinal 区分: %+v", ids)
 	}
 }

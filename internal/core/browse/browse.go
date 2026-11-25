@@ -10,6 +10,8 @@ package browse
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"sync"
 
 	"opstool/internal/core"
@@ -34,15 +36,27 @@ type BrowseRequest struct {
 	Page     core.Paging `json:"page"`
 }
 
+// ObjectIdentity 是消费端可稳定引用的资产内目录对象键。
+type ObjectIdentity struct {
+	Key      string     `json:"key"`
+	Kind     BrowseKind `json:"kind"`
+	Database string     `json:"database,omitempty"`
+	Schema   string     `json:"schema,omitempty"`
+	Relation string     `json:"relation,omitempty"`
+	Name     string     `json:"name,omitempty"`
+	Position int        `json:"position,omitempty"`
+}
+
 // BrowseResult 是一次浏览的完整结果（不可变）。
 type BrowseResult struct {
-	Kind      BrowseKind          `json:"kind"`
-	Request   BrowseRequest       `json:"request"`
-	Databases []core.DatabaseInfo `json:"databases,omitempty"`
-	Schemas   []core.SchemaInfo   `json:"schemas,omitempty"`
-	Relations []core.RelationInfo `json:"relations,omitempty"`
-	Columns   []core.ColumnInfo   `json:"columns,omitempty"`
-	Page      core.Paging         `json:"page"`
+	Kind       BrowseKind          `json:"kind"`
+	Request    BrowseRequest       `json:"request"`
+	Databases  []core.DatabaseInfo `json:"databases,omitempty"`
+	Schemas    []core.SchemaInfo   `json:"schemas,omitempty"`
+	Relations  []core.RelationInfo `json:"relations,omitempty"`
+	Columns    []core.ColumnInfo   `json:"columns,omitempty"`
+	Identities []ObjectIdentity    `json:"identities,omitempty"`
+	Page       core.Paging         `json:"page"`
 }
 
 type browseLoad struct {
@@ -165,8 +179,50 @@ func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, t
 		default:
 			err = core.NewError(core.ErrInvalid, "browse.start", "未知浏览层级", nil)
 		}
+		if err == nil {
+			result.Identities = resultIdentities(req, result, target)
+		}
 	}
 	s.finish(load, id, result, err)
+}
+
+func resultIdentities(req BrowseRequest, result *BrowseResult, target core.Target) []ObjectIdentity {
+	database := req.Database
+	if database == "" {
+		database = target.Database
+	}
+	var out []ObjectIdentity
+	switch req.Kind {
+	case KindDatabases:
+		for _, row := range result.Databases {
+			out = append(out, ObjectIdentity{Key: identityKey(KindDatabases, string(target.AssetID), row.Name), Kind: KindDatabases, Database: row.Name, Name: row.Name})
+		}
+	case KindSchemas:
+		for _, row := range result.Schemas {
+			out = append(out, ObjectIdentity{Key: identityKey(KindSchemas, string(target.AssetID), database, row.Name), Kind: KindSchemas, Database: database, Schema: row.Name, Name: row.Name})
+		}
+	case KindRelations:
+		for _, row := range result.Relations {
+			out = append(out, ObjectIdentity{Key: identityKey(KindRelations, string(target.AssetID), database, row.Schema, row.Name, string(row.Kind)), Kind: KindRelations, Database: database, Schema: row.Schema, Relation: row.Name, Name: row.Name})
+		}
+	case KindColumns:
+		for _, row := range result.Columns {
+			out = append(out, ObjectIdentity{Key: identityKey(KindColumns, string(target.AssetID), database, row.Schema, row.Table, strconv.Itoa(row.Position)), Kind: KindColumns, Database: database, Schema: row.Schema, Relation: row.Table, Name: row.Name, Position: row.Position})
+		}
+	}
+	return out
+}
+
+func identityKey(kind BrowseKind, parts ...string) string {
+	var b strings.Builder
+	b.WriteString(string(kind))
+	for _, part := range parts {
+		b.WriteByte(':')
+		b.WriteString(strconv.Itoa(len(part)))
+		b.WriteByte(':')
+		b.WriteString(part)
+	}
+	return b.String()
 }
 
 // finish 发布终态；被新一代取代的旧代只发布取消，不带结果，

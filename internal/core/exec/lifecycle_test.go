@@ -60,8 +60,7 @@ func lifecycleFixture(t *testing.T) (*core.Dispatcher, *Service, *lifecycleRunne
 	return events, s, r
 }
 
-func TestStartEventSequenceAndRetry(t *testing.T) {
-	events, s, _ := lifecycleFixture(t)
+func trackEvents(events *core.Dispatcher) func() []core.Event {
 	var mu sync.Mutex
 	var got []core.Event
 	events.Subscribe(func(ev core.Event) {
@@ -69,11 +68,16 @@ func TestStartEventSequenceAndRetry(t *testing.T) {
 		got = append(got, ev)
 		mu.Unlock()
 	})
-	snapshot := func() []core.Event {
+	return func() []core.Event {
 		mu.Lock()
 		defer mu.Unlock()
 		return append([]core.Event(nil), got...)
 	}
+}
+
+func TestStartEventSequenceAndRetry(t *testing.T) {
+	events, s, _ := lifecycleFixture(t)
+	snapshot := trackEvents(events)
 
 	id, err := s.Start(context.Background(), request("SELECT 1"))
 	if err != nil {
@@ -237,8 +241,7 @@ func TestCancelDuringConnecting(t *testing.T) {
 	// 阻塞解析器模拟连接阶段。
 	block := make(chan struct{})
 	s.resolver = blockingResolver{block: block}
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 
 	id, err := s.Start(context.Background(), request("SELECT 1"))
 	if err != nil {
@@ -249,7 +252,7 @@ func TestCancelDuringConnecting(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	var terminal *core.Event
 	for time.Now().Before(deadline) && terminal == nil {
-		for _, ev := range got {
+		for _, ev := range snapshot() {
 			if ev.ID == string(id) && core.RunState(ev.State).Terminal() {
 				e := ev
 				terminal = &e
@@ -258,7 +261,7 @@ func TestCancelDuringConnecting(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if terminal == nil || terminal.State != string(core.RunCanceled) {
-		t.Fatalf("连接阶段取消应得到 canceled: %+v", got)
+		t.Fatalf("连接阶段取消应得到 canceled: %+v", snapshot())
 	}
 	close(block)
 	s.Close()
@@ -280,8 +283,7 @@ func (b blockingResolver) Resolve(ctx context.Context, ref core.CredentialRef) (
 func TestTimeoutProducesTimedOutState(t *testing.T) {
 	events, s, r := lifecycleFixture(t)
 	r.delay = 500 * time.Millisecond
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 	req := request("SELECT pg_sleep(1)")
 	req.Timeout = 80 * time.Millisecond
 	id, err := s.Start(context.Background(), req)
@@ -291,7 +293,7 @@ func TestTimeoutProducesTimedOutState(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	var terminal *core.Event
 	for time.Now().Before(deadline) && terminal == nil {
-		for _, ev := range got {
+		for _, ev := range snapshot() {
 			if ev.ID == string(id) && core.RunState(ev.State).Terminal() {
 				e := ev
 				terminal = &e
@@ -300,7 +302,7 @@ func TestTimeoutProducesTimedOutState(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if terminal == nil || terminal.State != string(core.RunTimedOut) {
-		t.Fatalf("应超时: %+v", got)
+		t.Fatalf("应超时: %+v", snapshot())
 	}
 	if terminal.Err == nil || terminal.Err.Kind != core.ErrTimeout {
 		t.Fatalf("超时应携带 timeout 错误: %+v", terminal.Err)
@@ -311,8 +313,7 @@ func TestTimeoutProducesTimedOutState(t *testing.T) {
 func TestFailureTerminal(t *testing.T) {
 	events, s, r := lifecycleFixture(t)
 	r.err = core.NewError(core.ErrInternal, "pg", "ERROR 语法错误", nil)
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 	id, err := s.Start(context.Background(), request("SELECT 1"))
 	if err != nil {
 		t.Fatal(err)
@@ -320,7 +321,7 @@ func TestFailureTerminal(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	var terminal *core.Event
 	for time.Now().Before(deadline) && terminal == nil {
-		for _, ev := range got {
+		for _, ev := range snapshot() {
 			if ev.ID == string(id) && core.RunState(ev.State).Terminal() {
 				e := ev
 				terminal = &e
@@ -329,7 +330,7 @@ func TestFailureTerminal(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if terminal == nil || terminal.State != string(core.RunFailed) {
-		t.Fatalf("应失败: %+v", got)
+		t.Fatalf("应失败: %+v", snapshot())
 	}
 	s.Close()
 }
@@ -364,8 +365,7 @@ func TestCancelRequestedThenDriverSuccess(t *testing.T) {
 	events, s, r := lifecycleFixture(t)
 	r.delay = 150 * time.Millisecond
 	r.ignoreCtx = true // 忽略取消，照常返回结果
-	var got []core.Event
-	events.Subscribe(func(ev core.Event) { got = append(got, ev) })
+	snapshot := trackEvents(events)
 	id, err := s.Start(context.Background(), request("SELECT 1"))
 	if err != nil {
 		t.Fatal(err)
@@ -374,7 +374,7 @@ func TestCancelRequestedThenDriverSuccess(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	var terminal *core.Event
 	for time.Now().Before(deadline) && terminal == nil {
-		for _, ev := range got {
+		for _, ev := range snapshot() {
 			if ev.ID == string(id) && core.RunState(ev.State).Terminal() {
 				e := ev
 				terminal = &e
@@ -383,7 +383,7 @@ func TestCancelRequestedThenDriverSuccess(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if terminal == nil || terminal.State != string(core.RunSucceeded) {
-		t.Fatalf("驱动先完成应确认成功: %+v", got)
+		t.Fatalf("驱动先完成应确认成功: %+v", snapshot())
 	}
 	s.Close()
 }

@@ -218,3 +218,33 @@ func TestTrailingWhitespaceAndSemicolonTrimmed(t *testing.T) {
 		t.Fatal("结尾分号应被去掉")
 	}
 }
+
+func TestDiagnoseByteRangesAndStatementCompatibility(t *testing.T) {
+	for _, sample := range []struct {
+		broken string
+		kind   DiagnosticKind
+	}{
+		{"'中文", UnclosedString},
+		{`E'中文\`, UnclosedString},
+		{`"中文`, UnclosedIdentifier},
+		{"$标签$正文", UnclosedDollarQuote},
+		{"/* 注释 /* 内层 */", UnclosedBlockComment},
+	} {
+		t.Run(sample.broken, func(t *testing.T) {
+			prefix := "SELECT '中文';\n"
+			script := prefix + sample.broken
+			diagnostics := Diagnose(script)
+			if len(diagnostics) != 1 || diagnostics[0].Kind != sample.kind ||
+				diagnostics[0].Start != len(prefix) || diagnostics[0].End != len(script) {
+				t.Fatalf("expected diagnostic for suffix at byte %d, got %+v", len(prefix), diagnostics)
+			}
+			st, ok := Locate(script, 0, 0)
+			if !ok || st.Text != "SELECT '中文'" {
+				t.Fatalf("preceding statement changed: %+v (%v)", st, ok)
+			}
+		})
+	}
+	if got := Diagnose("SELECT $标签$内容$标签$ /* 已闭合 */"); len(got) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", got)
+	}
+}
