@@ -19,3 +19,8 @@ D3167,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31HighlightVsQuerySel
 D3168,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31CrossLineByteBounds,跨行文本 sqltext.Locate 字节边界正确
 D3169,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31RunCurrentCursor,运行当前光标语句抓取正确 SQL
 D3170,PASS,efdcc66c,INJECT,checks/D3166-3170-json.log,TestV31TwoSessionFindIsolation,两会话查找隔离 旧高亮不串
+D3171,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31SearchInputNoRowSelect,资源搜索焦点上下键不动结果行
+D3172,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31FilterUpDownBoundary,结果过滤框焦点上下键不越界不动行
+D3173,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31ComposeAttribution,组合归属按 inputTarget field=sql-obj-search
+D3174,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31ComposeDedupe,连续两次提交追加两次(单事件一次语义)
+D3175,PASS,7170cbf6,INJECT,checks/D3171-3175-json.log,TestV31EmptyComposeKeepsDraft,空组合提交不改草稿
