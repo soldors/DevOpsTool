@@ -1,0 +1,56 @@
+{"Time":"2026-11-26T03:55:31.7300969+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T03:55:31.7459811+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix"}
+{"Time":"2026-11-26T03:55:31.7459811+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"=== RUN   TestV33C3561LifecycleMatrix\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"The files belonging to this database system will be owned by user \"admin\".\r\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"This user must also own the server process.\r\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"\r\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"The database cluster will be initialized with locale \"C\".\r\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"The default text search configuration will be set to \"english\".\r\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"\r\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"Data page checksums are disabled.\r\n"}
+{"Time":"2026-11-26T03:55:31.7899874+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"\r\n"}
+{"Time":"2026-11-26T03:55:31.7904931+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"creating directory C:/Users/admin/AppData/Local/Temp/opstool-v33-pg16-3843476208/pgdata ... ok\r\n"}
+{"Time":"2026-11-26T03:55:31.7942739+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"creating subdirectories ... ok\r\n"}
+{"Time":"2026-11-26T03:55:31.7947921+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"selecting dynamic shared memory implementation ... windows\r\n"}
+{"Time":"2026-11-26T03:55:31.8245546+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"selecting default max_connections ... 100\r\n"}
+{"Time":"2026-11-26T03:55:31.8561462+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"selecting default shared_buffers ... 128MB\r\n"}
+{"Time":"2026-11-26T03:55:31.8579582+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"selecting default time zone ... Asia/Shanghai\r\n"}
+{"Time":"2026-11-26T03:55:31.8614018+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"creating configuration files ... ok\r\n"}
+{"Time":"2026-11-26T03:55:32.2178548+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"running bootstrap script ... ok\r\n"}
+{"Time":"2026-11-26T03:55:32.9700395+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"performing post-bootstrap initialization ... ok\r\n"}
+{"Time":"2026-11-26T03:55:33.8246404+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"syncing data to disk ... ok\r\n"}
+{"Time":"2026-11-26T03:55:33.8246404+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"\r\n"}
+{"Time":"2026-11-26T03:55:33.8246404+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"Success. You can now start the database server using:\r\n"}
+{"Time":"2026-11-26T03:55:33.8246404+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"\r\n"}
+{"Time":"2026-11-26T03:55:33.8246404+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"    ^\"D^:^\\Codes^\\DevOpsTool^\\^.cache^\\night^-v30^\\c44^-integration^\\pg16^-binaries^\\bin^\\pg^_ctl^\" -D ^\"C^:^\\Users^\\admin^\\AppData^\\Local^\\Temp^\\opstool^-v33^-pg16^-3843476208^\\pgdata^\" -l logfile start\r\n"}
+{"Time":"2026-11-26T03:55:33.8246404+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"\r\n"}
+{"Time":"2026-11-26T03:55:33.9677097+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"waiting for server to start.... done\r\n"}
+{"Time":"2026-11-26T03:55:33.9677097+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"server started\r\n"}
+{"Time":"2026-11-26T03:55:34.1314834+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"    v33_lifecycle_live_test.go:22: PG16 server_version_num=160003 bind=127.0.0.1 port=8781\n"}
+{"Time":"2026-11-26T03:55:34.1314834+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3561"}
+{"Time":"2026-11-26T03:55:34.1314834+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3561","Output":"=== RUN   TestV33C3561LifecycleMatrix/C3561\n"}
+{"Time":"2026-11-26T03:55:34.1500058+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3561","Output":"--- PASS: TestV33C3561LifecycleMatrix/C3561 (0.02s)\n"}
+{"Time":"2026-11-26T03:55:34.1500058+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3561","Elapsed":0.02}
+{"Time":"2026-11-26T03:55:34.1500058+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3562"}
+{"Time":"2026-11-26T03:55:34.1500058+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3562","Output":"=== RUN   TestV33C3561LifecycleMatrix/C3562\n"}
+{"Time":"2026-11-26T03:55:34.1671297+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3562","Output":"--- PASS: TestV33C3561LifecycleMatrix/C3562 (0.02s)\n"}
+{"Time":"2026-11-26T03:55:34.1671297+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3562","Elapsed":0.02}
+{"Time":"2026-11-26T03:55:34.1671297+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3563"}
+{"Time":"2026-11-26T03:55:34.1671297+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3563","Output":"=== RUN   TestV33C3561LifecycleMatrix/C3563\n"}
+{"Time":"2026-11-26T03:55:34.1854913+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3563","Output":"--- PASS: TestV33C3561LifecycleMatrix/C3563 (0.02s)\n"}
+{"Time":"2026-11-26T03:55:34.1854913+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3563","Elapsed":0.02}
+{"Time":"2026-11-26T03:55:34.1854913+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3564"}
+{"Time":"2026-11-26T03:55:34.1854913+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3564","Output":"=== RUN   TestV33C3561LifecycleMatrix/C3564\n"}
+{"Time":"2026-11-26T03:55:34.1877583+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3564","Output":"--- PASS: TestV33C3561LifecycleMatrix/C3564 (0.00s)\n"}
+{"Time":"2026-11-26T03:55:34.1877583+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3564","Elapsed":0}
+{"Time":"2026-11-26T03:55:34.1877583+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3565"}
+{"Time":"2026-11-26T03:55:34.1877583+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3565","Output":"=== RUN   TestV33C3561LifecycleMatrix/C3565\n"}
+{"Time":"2026-11-26T03:55:34.4205855+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3565","Output":"--- PASS: TestV33C3561LifecycleMatrix/C3565 (0.23s)\n"}
+{"Time":"2026-11-26T03:55:34.4205855+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix/C3565","Elapsed":0.23}
+{"Time":"2026-11-26T03:55:34.7584744+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"waiting for server to shut down.... done\r\n"}
+{"Time":"2026-11-26T03:55:34.7584744+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"server stopped\r\n"}
+{"Time":"2026-11-26T03:55:34.9468212+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Output":"--- PASS: TestV33C3561LifecycleMatrix (3.20s)\n"}
+{"Time":"2026-11-26T03:55:34.9468212+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestV33C3561LifecycleMatrix","Elapsed":3.2}
+{"Time":"2026-11-26T03:55:34.9468212+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T03:55:34.9500347+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t3.219s\n"}
+{"Time":"2026-11-26T03:55:34.9500347+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":3.22}
