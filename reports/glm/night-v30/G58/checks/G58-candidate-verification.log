@@ -1,11 +1,7 @@
 x64 sha256:
-f56aa41947e6572c07e3904cd2b467b506d5644e211c406ef07663941c2e9b5f */d/Codes/DevOpsTool/.cache/night-v30/g59-candidate-x64.exe
+f56aa41947e6572c07e3904cd2b467b506d5644e211c406ef07663941c2e9b5f */d/Codes/DevOpsTool/.cache/night-v30/g59fix-candidate-x64.exe
 x86 sha256:
-9a58cb9e7069ae8b0bfa27cd598b1916cd3fa89fa5ac038ada8c474439f2b549 */d/Codes/DevOpsTool/.cache/night-v30/g59-candidate-x86.exe
-x64 file:
-/d/Codes/DevOpsTool/.cache/night-v30/g59-candidate-x64.exe: PE32+ executable for MS Windows 6.01 (console), x86-64, 16 sections
-x86 file:
-/d/Codes/DevOpsTool/.cache/night-v30/g59-candidate-x86.exe: PE32 executable for MS Windows 6.01 (console), Intel i386, 14 sections
+9a58cb9e7069ae8b0bfa27cd598b1916cd3fa89fa5ac038ada8c474439f2b549 */d/Codes/DevOpsTool/.cache/night-v30/g59fix-candidate-x86.exe
 smoke:
 PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed
 exit=0
