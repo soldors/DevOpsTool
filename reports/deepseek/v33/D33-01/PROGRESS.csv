@@ -9,3 +9,8 @@ D3607,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33TargetInfoKeepsFocu
 D3608,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33DetailCloseRefocusSessionSafe,详情关闭回焦对象相关控件 换会话后不指向他会话对象
 D3609,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33FindCloseRefocus,查找关闭后焦点不停留于已关闭查找输入
 D3610,PASS,fa35d075,INJECT,checks/D3606-3610-json.log,TestV33ModalExitRefocus,连接选择器Esc退出后回焦conn-open
+D3611,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33Compact760Reachable,760x560下run/export/filter/result-grid/tab-new/theme均命中且在客户区
+D3612,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33Compact1000Reachable,1000x720下run/export/filter/result-grid/sql-target-info可达
+D3613,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33DetailExpandedReachable,详情展开后主按钮仍可达且编辑区不与详情重叠
+D3614,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33LongLabelOverflow,超长会话名下tab/tab-close/tab-new仍在客户区内
+D3615,PASS,91bbacd1,INJECT,checks/D3611-3615-json.log,TestV33SplitterCaptureLossReachable,失去分栏捕获后splitter与主按钮可达且键盘可继续调整
