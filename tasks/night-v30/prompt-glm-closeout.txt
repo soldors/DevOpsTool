@@ -1,0 +1,17 @@
+继续 OpsTool night-v30 GLM 收尾。进入 D:/Codes/DevOpsTool/.cache/night-v30/glm-modules，使用现有分支 night-v30-glm。派发基线 night-v30-follow-up-base 为 e6ab5bb，最近核对的 HEAD 为 412569b。若已有其后的检查点，先读取提交并从下一个缺失项继续。保持现有历史和已通过的 57 项检查点。
+
+按顺序独立完成 G58、G59、G60。当前机检只有 G1–G57 READY（51 PASS、6 PARTIAL）。按 tasks/night-v30/glm.md、contract.md、ownership.json 工作。聊天全程静默，进度、缺口和交付都只写本地 reports/glm/night-v30/。遇到需要用户或 Codex 决策的事项，记录实际缺口并推进其余工作。
+
+G58 候选验收脚本离线走查。用本地候选和隔离目录实际检查 SHA256、PE 架构、冒烟命令与退出码。分别演示正确产物通过、缺失及错误哈希或架构被拒。附实际命令和输出，记录候选来源 SHA。若需要启动或清理进程，只用本轮创建且已核对 PID 的进程。已有验收脚本可复用，新增驱动限 tasks/night-v30/drivers/glm/。本机离线冒烟按 LOCAL 或 BUILD 记录。
+
+G59 关窗审计与临时文件。使用同一隔离数据目录、回环服务和现有夹具。让 SFTP 确实进入挂起传输，用服务端 ACK 或进度断言证明。发起受控关停，重开后按实际 TransferID、RequestID 读回审计，核对终态数量、原文件字节、SFTP 临时文件清理和 API 保存草稿。挂起的传输与仅在线的 SSH 会话分开取证。明确区分受控调用、真实 WM_CLOSE 和实体按键；有既有测试时复用实际覆盖到本项边界的部分，保存本次新证据。
+
+G60 交付对账。核对 G1–G60 的实际报告与检查点，复跑 go test ./...、go vet ./...、x64/x86 构建与 G58/G59 定向。先提交 G60 的 RESULT.md 与本次证据，再以实际机检输出更新 ROUND-2.md 和 FINAL.md 并单独提交。FINAL 记录全部 60 个编号的状态、检查点、产品 diff、待实机与 Codex 联调事项。G46–G51 缺真实 IME、Win7/Win10/11、异 DPI/RDP 或前台实体关窗时保留对应 PARTIAL；取得对应实证后才更新。提前 EOF、短写、审计超限和残尾修复均来自派发基线，结项时按实际 diff 区分改动与回归。ssh-toggle 和 sftp-toggle 已在主线 Enter 分支，若仍有键盘问题须提交当前入口的最短复现。
+
+每项必须独立提交 reports/glm/night-v30/<ID>/RESULT.md 和本项新增或更新的证据。使用原有 Status 和 Evidence 格式。把下面的 G58 替换为任务 ID，逐项过检。已有 G52/G53 的证据可作为参考，G58/G59/G60 仍需要各自报告和当前验收证据。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v14/check-follow-up.ps1" -Queue night-v30 -Agent GLM -Task G58
+
+最后运行本地收件摘要确认 60 项各有检查点。报告和代码留在本地分支，交 Codex 联审。
+
+pwsh -NoProfile -File "D:/Codes/DevOpsTool/tasks/night-v30/review-status.ps1" -Agent GLM -RequireReady
