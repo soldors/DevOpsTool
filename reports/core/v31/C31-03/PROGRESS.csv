@@ -34,3 +34,8 @@ C3232,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jso
 C3233,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3233,"混型数值排序 5 次同输入中位：ns/op=13518287、B/op=81976、allocs/op=3；顺序摘要 2f862f2f...581cb。"
 C3234,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3234,"9900 个可解析时间重复解析排序 3 次中位：ns/op=53423566、B/op=27667613、allocs/op=689643；顺序校验通过。"
 C3235,PASS,2b4cd6c189d5a3975980e28981c57618783e440e,LOCAL,checks/C3231-C3235.jsonl,TestV31C31Performance/C3235,"10000 行全文本 contains 筛选 3 次中位：ns/op=2140138、B/op=321920、allocs/op=20001；实测 HeapAlloc 增长 321920 字节。"
+C3236,PASS,2bfd15a9be5c4e10fc2e781c0ac38e8620c90718,LOCAL,checks/C3236-C3239-unit.jsonl,TestV31C31Performance/C3236,"20 轮排序+筛选+分页峰值 HeapAlloc 增长 5861512 字节；GC 后 delta=-7748016，无正向驻留增长。"
+C3237,PASS,2bfd15a9be5c4e10fc2e781c0ac38e8620c90718,LOCAL,checks/C3236-C3239-unit.jsonl,TestV31C31Performance/C3237,"10000 个负指数值各解析 10000 次/op：精确解析 ns=554694、allocs=0；big.Rat ns=187345500、allocs=187595，100 对 oracle 一致。"
+C3238,PASS,2bfd15a9be5c4e10fc2e781c0ac38e8620c90718,INJECT,checks/C3238.jsonl,TestV31C31Preview/C3238,"源 10000 行不截断；源 10001 行保留预览 10000 行并标记 Truncated，视图 Total 与末行索引 9999 均正确。"
+C3239,PASS,2bfd15a9be5c4e10fc2e781c0ac38e8620c90718,INJECT,checks/C3236-C3239-unit.jsonl,TestV31C31Performance/C3239,"本组未改生产热点；200 值共 40000 对与 big.Rat 完全一致，比较摘要 c88ae549...d3f692。"
+C3240,PASS,2bfd15a9be5c4e10fc2e781c0ac38e8620c90718,LOCAL,checks/C3240.jsonl,TestV31C31Performance/C3240,"amd64 ns/op=34632000、B/op=81976；386 ns/op=57909800、B/op=40992；两者 allocs/op=3 且顺序摘要均为 88152db0...7450d67。"
