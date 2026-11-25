@@ -1,0 +1,1 @@
+night-v30 D54 env note: external UIA client Bounds at D20; occluded/minimize/close Bounds vs hit needs visible foreground; desktop shared.
