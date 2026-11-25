@@ -18,3 +18,4 @@
 {"Time":"2026-11-25T23:52:03.5091342+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
 {"Time":"2026-11-25T23:52:03.5171306+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.801s\n"}
 {"Time":"2026-11-25T23:52:03.5171306+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.802}
+<!-- handoff 3581 -->
