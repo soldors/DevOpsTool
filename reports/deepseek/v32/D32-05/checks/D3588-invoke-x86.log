@@ -1,0 +1,28 @@
+receiver arch=x86 MTA coinit=0x00000000
+fixture hwnd=00FC09D8 pid=57976
+old root name="OpsTool old child name="-- old child enabled=1
+SUBSCRIBED prop=0x00000000 struct=0x00000000 focus=0x00000000
+PRE_ENUM pid=57976 rt=[42,657936]
+PRE_ENUM pid=57976 rt=[42,16517592,4,1]
+PRE_ENUM pid=57976 rt=[42,16517592,4,2]
+PRE_ENUM pid=57976 rt=[42,16517592,4,3]
+PRE_ENUM pid=57976 rt=[42,16517592,4,4]
+PRE_ENUM pid=57976 rt=[42,16517592,4,5]
+PRE_ENUM pid=57976 rt=[42,16517592,4,6]
+PRE_ENUM pid=57976 rt=[42,16517592,4,7]
+PRE_ENUM pid=57976 rt=[42,16517592,4,8]
+PRE_ENUM pid=57976 rt=[42,16517592,4,9]
+INVOKE hr=0x00000000
+FOCUS#1 pid=57976
+FOCUS#2 pid=57976
+STRUCT#1 pid=57976 type=0 rt=[] tick_ms=7061375
+STRUCT#2 pid=57976 type=1 rt=[42,16517592,4,8] tick_ms=7061390
+PROP#1 pid=57976 IsEnabled new=0 (variant=0)
+FOCUS#3 pid=57976
+STRUCT#3 pid=57976 type=0 rt=[] tick_ms=7061515
+STRUCT#4 pid=57976 type=1 rt=[42,16517592,4,10] tick_ms=7061531
+PROP#2 pid=57976 IsEnabled new=1 (variant=-1)
+FOCUS#4 pid=57976
+COUNTS prop=2 struct=4 focus=4
+NONZERO_PROP_OR_STRUCT=1
+EXIT
