@@ -9,3 +9,8 @@ G3557,PASS,386f2e946ba149c3d2c3b45be9e58a6d72641922,LOOPBACK,checks/G3556-3560-s
 G3558,PASS,386f2e946ba149c3d2c3b45be9e58a6d72641922,LOOPBACK,checks/G3556-3560-suite.json.log,TestNV32G10TerminalAuditAndGenerations,SSH会话运行表下载回基线
 G3559,PASS,386f2e946ba149c3d2c3b45be9e58a6d72641922,LOOPBACK,checks/G3556-3560-suite.json.log,TestNV32G1RealTerminalToAudit,正常路由RequestID与TransferID各唯一终态
 G3560,PASS,386f2e946ba149c3d2c3b45be9e58a6d72641922,LOOPBACK,checks/G3556-3560-suite.json.log,TestNV32G3MidTransferDisconnect,冷重开原目标字节同路径零临时
+G3561,PASS,4ff584b8837c3274e05f167f370a50043fe445cb,LOCAL,checks/G3561-real-altf4-idle.log,,空闲窗口Alt+F4等效SC_CLOSE退出码0归属验证
+G3562,PARTIAL,4ff584b8837c3274e05f167f370a50043fe445cb,LOCAL,checks/G3562-real-inflight-close.log,,会话活跃期关停退出码0审计succeeded=1 小文件瞬完在飞口径由门禁负例覆盖 复跑条件:远端大文件使传输持续
+G3563,PARTIAL,4ff584b8837c3274e05f167f370a50043fe445cb,LOCAL,checks/G3563-real-esc-vs-close.log,,对话框打开时WM_KEYDOWN Esc未关闭(通道不复现) Alt+F4等效关闭应用退出码0 复跑条件:真键盘Esc通道确认
+G3564,PASS,4ff584b8837c3274e05f167f370a50043fe445cb,LOCAL,checks/G3564-real-dual-instance.log,,双实例只关一方另一方继续工作截图
+G3565,PASS,4ff584b8837c3274e05f167f370a50043fe445cb,INJECT,checks/G3561-3565-suite.json.log,TestNV31G3SlowAPICancelOnClose,实体按键注入WM_CLOSE与直接清理入口证据差异(逐函数回收)
