@@ -1,0 +1,12 @@
+date=2026-11-25
+scope=local cache and installed toolchain audit only
+postgresql_on_path=none
+cached_distributions=1
+cached_archive=C:/Users/admin/.embedded-postgres-go/embedded-postgres-binaries-windows-amd64-16.3.0.txz
+cached_archive_bytes=22797132
+cached_major_version=16
+cached_patch_version=16.3.0
+second_authorized_major_version=none
+external_download_performed=no
+external_service_connection_performed=no
+status=PARTIAL
