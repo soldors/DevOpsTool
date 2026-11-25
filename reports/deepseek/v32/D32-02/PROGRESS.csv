@@ -4,3 +4,8 @@ D3402,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLTabSwitchKeepsSt
 D3403,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLCloseMiddle,关中间仅中间HWND销毁 邻居HWND与中文文本保留
 D3404,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLRebuildRestoresTextAndSelection,重建后草稿文本与选区端点恢复
 D3405,PASS,571acad2,INJECT,checks/D3401-3405-json.log,TestV32SQLShrinkClampsToRuneBoundary,缩短多字节草稿后选区夹紧且停在完整rune边界
+D3406,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindOpenFromEditorAndResults,编辑器Ctrl+F与编辑器命令回调两入口均打开查找
+D3407,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindCJKNextPrevWrap,三处中文命中字节区间为甲 下一个/上一个及双向回绕正确
+D3408,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindNoHitRestoresCursorSelectionView,无命中关闭恢复原光标/选区/首可见行
+D3409,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindKeepsUserSelectionChange,查找期间用户改选 关闭后保留新选择
+D3410,PASS,efe41a13,INJECT,checks/D3406-3410-json.log,TestV32FindHighlightNotLeakedAcrossTab,切标签旧高亮不上屏 切回原文档可继续
