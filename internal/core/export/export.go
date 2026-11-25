@@ -6,7 +6,7 @@
 //     内部引号翻倍；行结束符 \r\n；
 //   - 公式防护：以 =、+、@ 或 Tab 开头的单元格前置单引号
 //     （负号数字保持数值语义，见报告裁决点）；
-//   - 写入目标目录临时文件，Flush、Sync、Close 成功后原子重命名为目标；
+//   - 写入目标目录临时文件，Flush、Sync、Close 成功后原子替换为目标；
 //     取消或失败时清理临时文件且不改动既有目标文件；
 //   - 进度事件按行数批量发布；取消只作用于本次导出。
 package export
@@ -63,7 +63,7 @@ type Service struct {
 	tasks  map[core.TransferID]*exportTask
 	wg     sync.WaitGroup
 	closed bool
-	// replaceFile 供测试注入重命名失败；生产实现为 os.Rename。
+	// replaceFile 供测试注入提交失败；生产实现按平台保证目标替换。
 	replaceFile   func(from, to string) error
 	flushWriter   func(*bufio.Writer) error
 	syncFile      func(*os.File) error
@@ -75,7 +75,7 @@ func NewService(events *core.Dispatcher) *Service {
 	return &Service{
 		events:        events,
 		tasks:         make(map[core.TransferID]*exportTask),
-		replaceFile:   os.Rename,
+		replaceFile:   replaceTarget,
 		flushWriter:   func(w *bufio.Writer) error { return w.Flush() },
 		syncFile:      func(f *os.File) error { return f.Sync() },
 		closeFile:     func(f *os.File) error { return f.Close() },

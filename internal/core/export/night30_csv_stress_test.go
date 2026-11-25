@@ -8,8 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -133,67 +131,42 @@ func TestNight30C43AtomicReplaceReadability(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "atomic.csv")
 	old := []byte("old-complete")
-	next := append([]byte{0xEF, 0xBB, 0xBF}, []byte("value\r\nnew\r\n")...)
 	if err := os.WriteFile(path, old, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	observed := make(chan error, 1)
-	releaseReader := make(chan struct{})
-	readerDone := make(chan error, 1)
-	go func() {
-		file, err := night30OpenShared(path)
-		if err != nil {
-			observed <- err
-			return
-		}
-		defer file.Close()
-		data, err := io.ReadAll(file)
-		if err != nil {
-			observed <- err
-			return
-		}
-		if !bytes.Equal(data, old) {
-			observed <- fmt.Errorf("partial file observed: %q", data)
-			return
-		}
-		observed <- nil
-		<-releaseReader
-		readerDone <- nil
-	}()
-	if err := <-observed; err != nil {
-		t.Fatal(err)
-	}
-	temp := filepath.Join(dir, ".replace-one")
-	if err := os.WriteFile(temp, next, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	replaceErr := os.Rename(temp, path)
-	if replaceErr != nil && runtime.GOOS != "windows" {
-		t.Fatalf("rename with shared reader: %v", replaceErr)
-	}
-	close(releaseReader)
-	if err := <-readerDone; err != nil {
-		t.Fatal(err)
-	}
-	if replaceErr != nil {
-		if !bytes.Equal(c9ReadFile(t, path), old) {
-			t.Fatal("failed Windows replacement changed old target")
-		}
-		if err := os.Rename(temp, path); err != nil {
-			t.Fatalf("rename after reader close: %v", err)
-		}
-	}
-	if !bytes.Equal(c9ReadFile(t, path), next) {
-		t.Fatalf("final file = %q", c9ReadFile(t, path))
-	}
-	entries, err := os.ReadDir(dir)
+	reader, err := night30OpenShared(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".replace-") {
-			t.Fatalf("temporary file left: %s", entry.Name())
-		}
+	defer reader.Close()
+	before, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("complete_open_reader=true replace_with_reader=%v immediate_read=true", replaceErr)
+	if !bytes.Equal(before, old) {
+		t.Fatalf("partial file observed: %q", before)
+	}
+	if _, err := reader.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(core.NewDispatcher())
+	defer svc.Close()
+	snapshot := snap([][]string{{"new"}}, core.Column{Name: "value"})
+	if _, err := svc.StartSync(context.Background(), Request{TargetPath: path, Snapshot: snapshot, IncludeHeader: true}); err != nil {
+		t.Fatalf("export with shared reader: %v", err)
+	}
+	next := append([]byte{0xEF, 0xBB, 0xBF}, []byte("value\r\nnew\r\n")...)
+	afterOldHandle, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(afterOldHandle, old) {
+		t.Fatalf("open reader observed replaced bytes: %q", afterOldHandle)
+	}
+	if got := c9ReadFile(t, path); !bytes.Equal(got, next) {
+		t.Fatalf("final file = %q", got)
+	}
+	c5AssertNoPart(t, dir)
+	t.Logf("complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true")
 }

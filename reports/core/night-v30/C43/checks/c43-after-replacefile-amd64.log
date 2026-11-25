@@ -1,0 +1,903 @@
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.00s)
+=== RUN   TestNight30C43AtomicReplaceReadability
+    night30_csv_stress_test.go:171: complete_open_reader=true replace_with_reader=true old_handle_stable=true immediate_read=true
+--- PASS: TestNight30C43AtomicReplaceReadability (0.01s)
+PASS
+ok  	opstool/internal/core/export	1.802s
+exit=0

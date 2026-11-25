@@ -1,0 +1,12 @@
+date=2026-11-25
+os=windows
+go=go1.26.1
+architectures=amd64,386
+c43_amd64_count100_cpu1_2_4=0
+c43_386_count20_cpu1_2_4=0
+export_full=0
+full_tests=0
+full_vet=0
+build_amd64=0
+build_386=0
+cancel_commit_stress=0
