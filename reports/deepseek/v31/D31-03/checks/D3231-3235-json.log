@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T11:56:37.2057801+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T11:56:37.2302233+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FourDetailEntries"}
+{"Time":"2026-11-25T11:56:37.2302233+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FourDetailEntries","Output":"=== RUN   TestV31FourDetailEntries\n"}
+{"Time":"2026-11-25T11:56:37.2348408+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FourDetailEntries","Output":"--- PASS: TestV31FourDetailEntries (0.00s)\n"}
+{"Time":"2026-11-25T11:56:37.2348408+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31FourDetailEntries","Elapsed":0}
+{"Time":"2026-11-25T11:56:37.2348408+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FrontInsertKeepsIdentity"}
+{"Time":"2026-11-25T11:56:37.2348408+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FrontInsertKeepsIdentity","Output":"=== RUN   TestV31FrontInsertKeepsIdentity\n"}
+{"Time":"2026-11-25T11:56:37.2354295+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FrontInsertKeepsIdentity","Output":"--- PASS: TestV31FrontInsertKeepsIdentity (0.00s)\n"}
+{"Time":"2026-11-25T11:56:37.2354295+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31FrontInsertKeepsIdentity","Elapsed":0}
+{"Time":"2026-11-25T11:56:37.2359425+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31SameNameDifferentItem"}
+{"Time":"2026-11-25T11:56:37.2359425+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31SameNameDifferentItem","Output":"=== RUN   TestV31SameNameDifferentItem\n"}
+{"Time":"2026-11-25T11:56:37.2359425+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31SameNameDifferentItem","Output":"--- PASS: TestV31SameNameDifferentItem (0.00s)\n"}
+{"Time":"2026-11-25T11:56:37.2359425+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31SameNameDifferentItem","Elapsed":0}
+{"Time":"2026-11-25T11:56:37.2359425+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31FilterInvalidatesDetail"}
+{"Time":"2026-11-25T11:56:37.2359425+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FilterInvalidatesDetail","Output":"=== RUN   TestV31FilterInvalidatesDetail\n"}
+{"Time":"2026-11-25T11:56:37.2364555+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31FilterInvalidatesDetail","Output":"--- PASS: TestV31FilterInvalidatesDetail (0.00s)\n"}
+{"Time":"2026-11-25T11:56:37.2364555+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31FilterInvalidatesDetail","Elapsed":0}
+{"Time":"2026-11-25T11:56:37.2364555+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV31KeyboardCloseRefocus"}
+{"Time":"2026-11-25T11:56:37.2364555+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31KeyboardCloseRefocus","Output":"=== RUN   TestV31KeyboardCloseRefocus\n"}
+{"Time":"2026-11-25T11:56:37.2364555+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV31KeyboardCloseRefocus","Output":"--- PASS: TestV31KeyboardCloseRefocus (0.00s)\n"}
+{"Time":"2026-11-25T11:56:37.2364555+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV31KeyboardCloseRefocus","Elapsed":0}
+{"Time":"2026-11-25T11:56:37.2406665+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T11:56:37.2455003+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.040s\n"}
+{"Time":"2026-11-25T11:56:37.2455003+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.04}
