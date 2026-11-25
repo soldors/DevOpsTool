@@ -190,6 +190,20 @@ func (d *nativeWindow) apiURLEditEnter() {
 	d.invalidate()
 }
 
+// apiURLEnterSend 在 URL 编辑态触发发送（G3435 修后：真实键盘的 Return 经
+// WM_KEYDOWN 与 WM_CHAR 双通道到达，此处统一接线；修前仅聚焦、回环零出站）。
+func (d *nativeWindow) apiURLEnterSend() bool {
+	if d.app.module != moduleAPI || d.app.api.authModal {
+		return false
+	}
+	h, ok := d.hits.focusRect(d.focusIndex)
+	if !ok || h.action.kind != "api-url" || d.app.api.editField != "url" {
+		return false
+	}
+	d.sendAPI()
+	return true
+}
+
 func (d *nativeWindow) apiURLEditAt(x, y int32) {
 	d.apiURLEditEnter()
 	g := d.apiURL

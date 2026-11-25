@@ -1,0 +1,24 @@
+{"Time":"2026-11-25T17:37:51.8599057+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-25T17:37:51.8786779+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses"}
+{"Time":"2026-11-25T17:37:51.8786779+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"=== RUN   TestD31LoopbackStatuses\n"}
+{"Time":"2026-11-25T17:37:51.8832638+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"--- PASS: TestD31LoopbackStatuses (0.00s)\n"}
+{"Time":"2026-11-25T17:37:51.8906518+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Elapsed":0}
+{"Time":"2026-11-25T17:37:51.8906518+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31Timeout"}
+{"Time":"2026-11-25T17:37:51.8906518+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"=== RUN   TestD31Timeout\n"}
+{"Time":"2026-11-25T17:37:52.886035+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"--- PASS: TestD31Timeout (1.00s)\n"}
+{"Time":"2026-11-25T17:37:52.886035+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Elapsed":1}
+{"Time":"2026-11-25T17:37:52.886565+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry"}
+{"Time":"2026-11-25T17:37:52.886565+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Output":"=== RUN   TestV1102G1239CancelTimeoutRetry\n"}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Output":"--- PASS: TestV1102G1239CancelTimeoutRetry (2.30s)\n"}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Elapsed":2.3}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable"}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Output":"=== RUN   TestV1202G1482DarkErrorOkUnavailable\n"}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Output":"--- PASS: TestV1202G1482DarkErrorOkUnavailable (0.00s)\n"}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Elapsed":0}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks"}
+{"Time":"2026-11-25T17:37:55.1909732+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks","Output":"=== RUN   TestV1202G1487KeyboardProbeNoBlanks\n"}
+{"Time":"2026-11-25T17:37:55.1920854+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks","Output":"--- PASS: TestV1202G1487KeyboardProbeNoBlanks (0.00s)\n"}
+{"Time":"2026-11-25T17:37:55.1920854+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks","Elapsed":0}
+{"Time":"2026-11-25T17:37:55.1920854+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-25T17:37:55.1977041+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t3.338s\n"}
+{"Time":"2026-11-25T17:37:55.1977041+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":3.338}
