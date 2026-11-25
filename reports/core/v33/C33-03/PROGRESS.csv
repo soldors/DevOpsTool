@@ -24,3 +24,8 @@ C3472,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-fi
 C3473,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3473,Exclusive and inclusive numeric range bounds produce the expected visible order.
 C3474,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3474,Two-character greater-or-equal and less-or-equal operators include both boundaries.
 C3475,PASS,41cdd6c0dde8626eaea3043ab283a8553c29c6a4,SOURCE,checks/C3471-C3475-filter-page.jsonl,TestV33C3471FilterAndPage/C3475,Reset clears filters and restores the snapshot's original row order.
+C3476,PASS,9d50404c9d320acb03fea98a1128ffca4db135db,SOURCE,checks/C3476-C3480-projection.jsonl,TestV33C3476Projection/C3476,An explicit column projection exports only the selected header and value.
+C3477,PASS,9d50404c9d320acb03fea98a1128ffca4db135db,SOURCE,checks/C3476-C3480-projection.jsonl,TestV33C3476Projection/C3477,An explicit zero-column projection emits empty header and data records with CRLF.
+C3478,PASS,9d50404c9d320acb03fea98a1128ffca4db135db,SOURCE,checks/C3476-C3480-projection.jsonl,TestV33C3476Projection/C3478,Repeated projected fields preserve their requested order and duplicate values.
+C3479,PASS,9d50404c9d320acb03fea98a1128ffca4db135db,SOURCE,checks/C3476-C3480-projection.jsonl,TestV33C3476Projection/C3479,Nil projection preserves snapshot metadata column order.
+C3480,PASS,9d50404c9d320acb03fea98a1128ffca4db135db,SOURCE,checks/C3476-C3480-projection.jsonl,TestV33C3476Projection/C3480,Formula text is guarded in CSV while exact negative numeric text and source cells remain unchanged.
