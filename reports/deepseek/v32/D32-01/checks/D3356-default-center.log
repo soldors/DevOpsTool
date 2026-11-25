@@ -1,0 +1,6 @@
+PID=141460 HWND=0x1AD106E class=OpsToolWorkbench
+workarea=(0,)-(1707,1019)
+window=(287,176)-(1420,843) size=1133x667
+margins L=287 R=287 T=176 B=176
+centeredH=True centeredV=True
+inside=True
