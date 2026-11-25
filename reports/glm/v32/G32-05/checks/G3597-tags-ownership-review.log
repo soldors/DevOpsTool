@@ -1,0 +1,9 @@
+G3597 · 五包标签、证据提交与所有权复核
+=========================================================
+标签链：v32-baseline = v32-G32-01-start = 2a04aa46（队列基线）
+  v32-G32-01-end → v32-G32-02-start → … 依次衔接（git tag -l 可核）。
+证据提交：每包 10 组 × 5 轮，组内五行单一证据提交、组间沿历史推进（校验器逐轮核对）。
+所有权：baseline..HEAD 非 reports/glm/v32/ 路径全部命中 GLM 所有权正则
+  （cmd/opstool/ui_v32_modules_*、drivers/glm/*、ssh/fxtest、core 包）；
+  interaction_windows.go 输入分发的两处缺陷按合同记 Codex，未越权改动。
+机检：每包 -RequireCheckpoint / -RequireComplete 全部退出 0。

@@ -44,3 +44,8 @@ G3592,PASS,174437aebf953fb0ba54b9532309ea09adfdeb07,SOURCE,checks/G3592-g58-audi
 G3593,PASS,174437aebf953fb0ba54b9532309ea09adfdeb07,SOURCE,checks/G3593-g59-proof-split.log,,G59证明按屏障ID文件终态分开
 G3594,PASS,174437aebf953fb0ba54b9532309ea09adfdeb07,SOURCE,checks/G3594-g60-reconciliation.log,,G60对账实际run/pass逐轮核对
 G3595,PASS,174437aebf953fb0ba54b9532309ea09adfdeb07,SOURCE,checks/G3595-v31-gaps-retained.log,,v31缺项保留与补测入口
+G3596,PASS,723e6bb670903fc3abfe2a81e54646294b32a715,BUILD,checks/G3596-full-suite-vet-build.log,,全量16包ok vet干净双架构SHA一致
+G3597,PASS,723e6bb670903fc3abfe2a81e54646294b32a715,SOURCE,checks/G3597-tags-ownership-review.log,,五包标签链证据提交所有权复核
+G3598,PASS,89dd724425b270debd9fc12e9f9d06c43d5f3eae,SOURCE,checks/G3598-line-status-summary.log,,250行状态计数汇总至整线FINAL
+G3599,PASS,89dd724425b270debd9fc12e9f9d06c43d5f3eae,SOURCE,checks/G3599-candidate-list.log,,候选清单共享待接线未验证实机清单
+G3600,PASS,89dd724425b270debd9fc12e9f9d06c43d5f3eae,SOURCE,checks/G3598-line-status-summary.log,,整线FINAL与末包报告提交机检回报SHA

@@ -1,0 +1,8 @@
+G3598 · 250 条状态计数汇总（整线 FINAL 输入）
+=========================================================
+G32-01: 50 行 = 50 PASS（READY）
+G32-02: 50 行 = 50 PASS（READY）
+G32-03: 50 行 = 49 PASS + 1 PARTIAL（G3488，READY_WITH_GAPS）
+G32-04: 50 行 = 48 PASS + 2 PARTIAL（G3515/G3537，READY_WITH_GAPS）
+G32-05: 50 行 = 39 PASS + 11 PARTIAL（READY_WITH_GAPS；TARGET 八轮 + Win7 工具链 + 键盘派发口径等）
+整线合计：250 行 = 236 PASS + 14 PARTIAL + 0 BLOCKED

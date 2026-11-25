@@ -1,0 +1,8 @@
+G3600 · 整线 FINAL 提交与机检回报
+=========================================================
+流程：行级 reports/glm/v32/FINAL.md 随本组证据提交入库 → 末包台账 50 行提交 →
+打标签 v32-G32-05-end（指向末包台账提交）→ 运行
+status.ps1 -WorktreesRoot .cache/v32-glm-repair -RequireComplete
+（五包逐一 READY/READY_WITH_GAPS、末包 end=分支 HEAD、行级 FINAL 在库）。
+回报：各包 end 标签与整线状态计数见行级 FINAL；末包 end 哈希经
+git rev-parse v32-G32-05-end 回报（本提交之后打标，故不写死于此）。

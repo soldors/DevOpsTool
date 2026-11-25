@@ -1,0 +1,12 @@
+G3599 · 候选清单、共享待接线与未验证实机
+=========================================================
+候选（本机产物，用户手工分发）：
+  OpsTool-Demo-x64.exe  amd64 PE32+  sha256=67ce85ac1719712ab0c03dea8b80f9babbf96a77a6668ebef32caa61e34fc69f
+  OpsTool-Demo-x86.exe  386  PE32   sha256=31ae132502cb4b076875b0804e54e8d3d4073dd537bc61e3aa2221f5fcdaa40c
+  路径：D:/Codes/DevOpsTool/.cache/v32-glm-repair/candidates/
+  冒烟：双产物 -smoke 退出码 0（G3585）。
+共享待接线（记 Codex）：
+  1) interaction_windows.go 输入分发：URL 编辑态 Enter→send 的键盘派发已由
+     ui_v8_modules_api_url_windows.go 承接；另存为对话框 Enter 重开通道待上游确认。
+  2) 迁移中断专项注入用例缺位。
+未验证实机（TARGET 八轮）：Win7 SP1 x64 / Win10 / Win11 / 异 DPI 双屏 / RDP / 读屏。
