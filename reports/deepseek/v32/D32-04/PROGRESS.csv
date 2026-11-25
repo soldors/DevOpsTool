@@ -29,11 +29,11 @@ D3527,PASS,62f8a571,INJECT,checks/D3526-3530-json.log,TestV32UIADisabledNodeReje
 D3528,PASS,62f8a571,INJECT,checks/D3526-3530-json.log,TestV32UIAProdReadOnlyMinimal,生产只读树仅暴露环境/只读/目标 无SQL正文与凭据
 D3529,PASS,62f8a571,INJECT,checks/D3526-3530-json.log,TestV32UIARapidStartStopSequence,瞬时启停产生双向计划 首尾相同零计划(中间态合并)
 D3530,PASS,62f8a571,INJECT,checks/D3526-3530-json.log,TestV32UIAClosedClientNoCrossInstance,关闭实例provider不与存活实例同一直且视图数据不串
-D3531,PARTIAL,3c503f62,LOCAL,checks/D3531-narrator.md,,Narrator实际播报需独占桌面+讲述人 程序化树与焦点证据已备
-D3532,PARTIAL,3c503f62,LOCAL,checks/D3532-inspect.md,,Inspect属性页核对缺 外部客户端已取得控件类型/名称/边界/RT
-D3533,PARTIAL,3c503f62,LOCAL,checks/D3533-focus-order.md,,读屏焦点顺序缺 焦点链与UIA focused一致性已验
-D3534,PARTIAL,3c503f62,TARGET,checks/D3534-target-narrator.md,,异DPI读屏控件文本需目标机 SIM_DPI与144dpi实测已备
-D3535,PASS,3c503f62,SOURCE,checks/D3535-alternative.md,,无设备替代证据链与人工步骤及预期播报
+D3531,PARTIAL,cea4a195,LOCAL,checks/D3531-narrator.md,,Narrator实际播报需独占桌面+讲述人 程序化树与焦点证据已备
+D3532,PARTIAL,cea4a195,LOCAL,checks/D3532-inspect.md,,Inspect属性页核对缺 外部客户端已取得控件类型/名称/边界/RT
+D3533,PARTIAL,cea4a195,LOCAL,checks/D3533-focus-order.md,,读屏焦点顺序缺 焦点链与UIA focused一致性已验
+D3534,PARTIAL,cea4a195,TARGET,checks/D3534-target-narrator.md,,异DPI读屏控件文本需目标机 SIM_DPI与144dpi实测已备
+D3535,PASS,cea4a195,SOURCE,checks/D3535-alternative.md,,无设备替代证据链与人工步骤及预期播报
 D3536,PASS,09cfd059,LOCAL,checks/D3536-inproc-gdi.log,,进程内paintprobe gdi=104->103正计数 进程外GetGuiResources=0记为工具缺项
 D3537,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDIEditAndScrollPeaks,3标签+10k行滚动5轮GDI峰值增量<=40
 D3538,PASS,09cfd059,INJECT,checks/D3537-3540-json.log,TestV32GDIThemeCloseMiddle,主题往返GDI增量<=20且关中间仅该HWND失效
