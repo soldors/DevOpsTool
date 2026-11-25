@@ -1,0 +1,51 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+G3101,PASS,HEAD,SOURCE,checks/G3101-full-suite.log,,独立 live 数据目录创建成功
+G3102,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G1DownloadInjectedDialog,两套配置不共享凭据（注入隔离）
+G3103,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G2AuthBindingLoopback,回环 HTTP 服务实际收包
+G3104,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G1RealTerminalToAudit,回环 SSH 主机连接+合成文件
+G3105,PASS,HEAD,DISK,checks/G3101-full-suite.log,TestNV31G2TwoRequestDiskDigest,两条请求落盘+重开
+G3106,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G2AuthBindingLoopback,受保护引用有效/无效
+G3107,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G8ZeroByteAndUnicodeDownload,可用资产+失败资产
+G3108,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G5AuditCopySummaryMasked,审计动作索引
+G3109,PASS,HEAD,SOURCE,checks/G3101-full-suite.log,,资源所有权和清理范围
+G3110,PASS,HEAD,SOURCE,checks/G3101-full-suite.log,,场景检验脚本自清理
+G3111,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G2TwoRequestDiskDigest,UI 打开请求+更改草稿
+G3112,PASS,HEAD,DISK,checks/G3101-full-suite.log,TestNV31G2TwoRequestDiskDigest,保存后基于 ID 读回
+G3113,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G2AuthBindingLoopback,发送时冻结当前请求
+G3114,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G2AuthBindingLoopback,中文参数和重复键
+G3115,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G8CancelLateResponseIsolation,切标签后响应归原请求
+G3116,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G2AuthBindingLoopback,受保护引用回环实收
+G3117,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G6ProtectedErrorLocatable,错误引用零出站
+G3118,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G3SlowAPICancelOnClose,慢请求取消服务端回执
+G3119,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G8CancelLateResponseIsolation,取消后快速新请求
+G3120,PASS,HEAD,DISK,checks/G3101-full-suite.log,TestNV31G2TwoRequestDiskDigest,重开检查保存版本
+G3121,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G1RealTerminalToAudit,SSH 回环连接
+G3122,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G7ReconnectGenerationFocus,信任确认与重试隔离
+G3123,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G7CompactKeyboardDispatch,焦点链 Enter 派发
+G3124,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G9SelectorSessionChanged,SFTP 路径选择与代次
+G3125,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G10SameNameAcrossDirs,同名文件跨目录归属
+G3126,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G7CompactKeyboardDispatch,键盘路由 sftp-download
+G3127,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G7CompactKeyboardDispatch,焦点在无关控件时拒绝
+G3128,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G9SelectorSessionChanged,会话改变后阻止失效传输
+G3129,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G9SSHBridgeInitFailureRecovery,坏信任库 SSH 撤下+恢复
+G3130,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G9TransferInterruptReconnectRetry,传输中断+恢复重试
+G3131,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G5AuditCopySummaryMasked,审计筛选+详情
+G3132,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G5AuditCopySummaryMasked,审计复制摘要+脱敏
+G3133,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G5AuditCopySummaryMasked,过期详情守卫
+G3134,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G3AuditOversizeAndIOFail,超限行读取恢复
+G3135,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G3AuditOversizeAndIOFail,I/O 失败+追加安全
+G3136,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G3AuditOversizeAndIOFail,续写去重
+G3137,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G3AuditOversizeAndIOFail,坏行读取+损坏计数
+G3138,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G3AuditOversizeAndIOFail,恢复后可继续写
+G3139,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G7AuditCrashReopenConsistency,三终态唯一+续写
+G3140,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G7AuditCrashReopenConsistency,尾行恢复+去重索引
+G3141,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G8FailureRecoveryPrompts,页面可见错误
+G3142,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G8FailureRecoveryPrompts,过期响应守卫
+G3143,PASS,HEAD,LOOPBACK,checks/G3101-full-suite.log,TestNV31G8FailureRecoveryPrompts,重试恢复 200
+G3144,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G8FailureRecoveryPrompts,本地取消终态
+G3145,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G6ProtectedErrorLocatable,证书失败+恢复
+G3146,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G7ReconnectGenerationFocus,SSH 重连代次
+G3147,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G9SSHBridgeInitFailureRecovery,桥初始化失败恢复
+G3148,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G8CredentialBindFailureRecovery,凭据引用失效恢复
+G3149,PASS,HEAD,INJECT,checks/G3101-full-suite.log,TestNV31G9SelectorSessionChanged,选择器会话改变阻止
+G3150,PASS,HEAD,SOURCE,checks/G3101-full-suite.log,,五模块走查收口
