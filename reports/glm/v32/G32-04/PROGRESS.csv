@@ -39,3 +39,8 @@ G3537,PARTIAL,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,LOCAL,checks/G3537-real-a
 G3538,PASS,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,INJECT,checks/G3536-3540-suite.json.log,TestNV32G8ScreenshotIsolation,两数据目录实例分别显示资产不抢焦点
 G3539,PASS,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,LOCAL,checks/G3539-real-theme-shots.log,,同DPI深浅审计追踪截图仅自有窗口边界 两张均干净
 G3540,PASS,d71bece0cde5ad263b1698040c86cdf4aa1dbedf,SIM_DPI,checks/G3536-3540-suite.json.log,TestG107DPIScalingMatrix,96/120/144DPI筛选翻页详情命中
+G3541,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,INJECT,checks/G3541-3545-suite.json.log,TestNV32G7AuditFilterDetailCopy,批量合成记录首末页搜索响应
+G3542,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,INJECT,checks/G3541-3545-suite.json.log,TestNV31G10TerminalAuditAndGenerations,反复开关详情资源稳定焦点正确
+G3543,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,INJECT,checks/G3541-3545-suite.json.log,TestNV32G3OversizeLineRecovery,多次坏行恢复冷重开近邻可读
+G3544,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,INJECT,checks/G3541-3545-suite.json.log,TestNV32G5AuditCopySummaryMasked,证据脱敏扫描审计摘要许可字段
+G3545,PASS,ccf582dcd1d533ca7e147e1dd9ca10acd603daba,SOURCE,checks/G3541-3545-suite.json.log,TestNV32G4AuditSubprocessHalfLine,DevTools R06/R08记录来源AssetID采纳点
