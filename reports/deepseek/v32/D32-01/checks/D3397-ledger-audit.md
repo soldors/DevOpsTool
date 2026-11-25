@@ -12,3 +12,4 @@
 | D3386–D3390 | 缓冲/裁剪/分栏/探针/截图 | INJECT,LOCAL | repaint 测试 + paintprobe + shots |
 | D3391–D3395 | HTML/R09/对比/模拟DPI/目标 | SOURCE,INJECT,SIM_DPI,TARGET(PARTIAL) | 文档 + contrast 测试 |
 机型：本机 Win11 build26300 x64，AppliedDPI=144(150%)；无独立 Win7x64/Win10/异DPI双屏。
+<!-- group10 evidence -->

@@ -6,3 +6,4 @@
   - cmd/opstool/chrome_windows.go（修正 2d550349 跨帧读取导致的探针回归，属自有）
   - 未改 	heme_windows.go（不在所有权内，深色主按钮对比度作为发现交 Codex）
 - status.ps1 机检：CHECKPOINT/包 Complete 通过且无 outside ownership。
+<!-- group10 evidence -->
