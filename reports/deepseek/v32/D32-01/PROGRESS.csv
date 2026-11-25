@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3351,PASS,1fae05f8,SOURCE,checks/D3351-v31-freeze.log,,冻结 v31 HEAD 9257f81f 与五包标签链；记录 2d550349 两处修复
+D3352,PASS,1fae05f8,SOURCE,checks/D3352-partial-map.csv,,49 个 PARTIAL 逐项映射原轮次/层级/缺项与本轮补测计划
+D3353,PASS,1fae05f8,SOURCE,checks/D3353-assertion-gaps.md,,D3108/D3127/D3146 与任务书对照并提取缺失步骤
+D3354,PASS,1fae05f8,INJECT,checks/D3354-postfix-tests.log,TestV31EmptyFontStackUsesDefaultFace,修前 5e55a30b 空栈 panic(fail) 修后两用例 pass 归属 2d550349
+D3355,PASS,1fae05f8,SOURCE,checks/D3355-evidence-index.md,,证据索引分可直接复用/需增强/需目标环境三类
