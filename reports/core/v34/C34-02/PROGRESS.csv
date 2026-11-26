@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3651,PASS,9954a5ba7369bee727eb22df02d88e36e251167d,SOURCE,checks/C3651-C3655-stage-markers.jsonl,TestC3651QueuedStageMarker,排队诊断在首个connecting事件前且归原RunID
+C3652,PASS,9954a5ba7369bee727eb22df02d88e36e251167d,SOURCE,checks/C3651-C3655-stage-markers.jsonl,TestC3652ConnectingStageMarker,连接阶段诊断使用服务单调耗时
+C3653,PASS,9954a5ba7369bee727eb22df02d88e36e251167d,SOURCE,checks/C3651-C3655-stage-markers.jsonl,TestC3653ExecutingStageMarker,执行诊断位于running状态且顺序正确
+C3654,PASS,9954a5ba7369bee727eb22df02d88e36e251167d,SOURCE,checks/C3651-C3655-stage-markers.jsonl,TestC3654FirstRowStageMarker,首批数据诊断不改变running状态且带行数
+C3655,PASS,9954a5ba7369bee727eb22df02d88e36e251167d,SOURCE,checks/C3651-C3655-stage-markers.jsonl,TestC3655CompletedStageMarker,成功终态诊断与Result和快照RunID一致
