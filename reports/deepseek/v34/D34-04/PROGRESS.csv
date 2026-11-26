@@ -44,3 +44,8 @@ D4042,PARTIAL,c0aaf937,LOCAL,checks/D4042-win10.md,,Win10实机需目标机
 D4043,PARTIAL,c0aaf937,LOCAL,checks/D4043-rdp.md,,RDP需远程会话
 D4044,PARTIAL,c0aaf937,LOCAL,checks/D4044-narrator.md,,Narrator需独占桌面
 D4045,PASS,c0aaf937,INJECT,checks/D4045-4045-json.log,TestV34TargetFontFallback,目标字体不可用时回退族可测量
+D4046,PASS,31753041,SOURCE,checks/D4046-handoff.md,,状态对照
+D4047,PASS,31753041,SOURCE,checks/D4047-handoff.md,,命中图
+D4048,PASS,31753041,SOURCE,checks/D4048-handoff.md,,GDI 计数
+D4049,PASS,31753041,SOURCE,checks/D4049-handoff.md,,环境缺项
+D4050,PASS,31753041,SOURCE,checks/D4050-handoff.md,,包报告
