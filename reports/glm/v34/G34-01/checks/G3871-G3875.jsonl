@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T23:45:31.2634778+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:45:31.2866065+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3871FirstSave"}
+{"Time":"2026-11-26T23:45:31.2866065+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3871FirstSave","Output":"=== RUN   TestG3871FirstSave\n"}
+{"Time":"2026-11-26T23:45:31.2903426+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3871FirstSave","Output":"--- PASS: TestG3871FirstSave (0.00s)\n"}
+{"Time":"2026-11-26T23:45:31.2903426+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3871FirstSave","Elapsed":0}
+{"Time":"2026-11-26T23:45:31.2903426+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3872RepeatClick"}
+{"Time":"2026-11-26T23:45:31.2903426+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3872RepeatClick","Output":"=== RUN   TestG3872RepeatClick\n"}
+{"Time":"2026-11-26T23:45:31.2930406+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3872RepeatClick","Output":"--- PASS: TestG3872RepeatClick (0.00s)\n"}
+{"Time":"2026-11-26T23:45:31.2930406+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3872RepeatClick","Elapsed":0}
+{"Time":"2026-11-26T23:45:31.2930406+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3873TargetBusy"}
+{"Time":"2026-11-26T23:45:31.2930406+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3873TargetBusy","Output":"=== RUN   TestG3873TargetBusy\n"}
+{"Time":"2026-11-26T23:45:31.2941183+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3873TargetBusy","Output":"--- PASS: TestG3873TargetBusy (0.00s)\n"}
+{"Time":"2026-11-26T23:45:31.2941183+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3873TargetBusy","Elapsed":0}
+{"Time":"2026-11-26T23:45:31.2941183+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3874OriginalProtection"}
+{"Time":"2026-11-26T23:45:31.2941183+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3874OriginalProtection","Output":"=== RUN   TestG3874OriginalProtection\n"}
+{"Time":"2026-11-26T23:45:31.2972743+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3874OriginalProtection","Output":"--- PASS: TestG3874OriginalProtection (0.00s)\n"}
+{"Time":"2026-11-26T23:45:31.2972743+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3874OriginalProtection","Elapsed":0}
+{"Time":"2026-11-26T23:45:31.2972743+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3875RetryAfterRelease"}
+{"Time":"2026-11-26T23:45:31.2972743+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3875RetryAfterRelease","Output":"=== RUN   TestG3875RetryAfterRelease\n"}
+{"Time":"2026-11-26T23:45:31.3004186+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3875RetryAfterRelease","Output":"--- PASS: TestG3875RetryAfterRelease (0.00s)\n"}
+{"Time":"2026-11-26T23:45:31.3004186+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3875RetryAfterRelease","Elapsed":0}
+{"Time":"2026-11-26T23:45:31.30315+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:45:31.306164+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.043s\n"}
+{"Time":"2026-11-26T23:45:31.306164+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.043}
+
