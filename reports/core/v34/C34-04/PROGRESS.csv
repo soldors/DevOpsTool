@@ -14,3 +14,8 @@ C3762,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.js
 C3763,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3763FileLocked,占用/权限异常不误判为缺失
 C3764,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3764NameConflict,同名竞争不产生副作用
 C3765,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3765TooLongPath,超长路径分类正确
+C3766,PASS,f2c3878534dec59cc105d54cfd2cb9c19a65949e,SOURCE,checks/C3766-C3770.jsonl,TestC3766ProgressEvents,启动到终态事件与真实文件一致
+C3767,PASS,f2c3878534dec59cc105d54cfd2cb9c19a65949e,SOURCE,checks/C3766-C3770.jsonl,TestC3767WriteProgress,写入阶段进度含行数与字节
+C3768,PASS,f2c3878534dec59cc105d54cfd2cb9c19a65949e,SOURCE,checks/C3766-C3770.jsonl,TestC3768SyncStage,flush与sync真实发生
+C3769,PASS,f2c3878534dec59cc105d54cfd2cb9c19a65949e,SOURCE,checks/C3766-C3770.jsonl,TestC3769CommitStage,rename原子替换后目标存在
+C3770,PASS,f2c3878534dec59cc105d54cfd2cb9c19a65949e,SOURCE,checks/C3766-C3770.jsonl,TestC3770TerminalPayload,终态载荷带TransferID与路径
