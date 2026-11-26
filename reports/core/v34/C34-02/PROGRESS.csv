@@ -34,3 +34,8 @@ C3682,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-au
 C3683,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3683LegacyErrorKinds,九种旧错误枚举均有可读文案
 C3684,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3684NoProgressCallback,执行器不实现ProgressRunner仍可完成
 C3685,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3685DemoExecution,非live演示夹具可启动并到达终态
+C3686,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3686CancelVsArrival,取消与驱动到达竞态只产生一个终态
+C3687,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3687CloseVsPublish,关闭服务后不再发布成功终态
+C3688,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3688RapidRetry,快速重试生成独立RunID并记录RetryOf
+C3689,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3689SlowConsumer,慢消费者不阻塞执行且序号单调
+C3690,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3690ConsecutiveTerminals,连续终态请求只保留首个终态
