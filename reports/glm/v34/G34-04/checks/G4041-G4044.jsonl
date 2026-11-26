@@ -1,22 +1,21 @@
-{"Time":"2026-11-27T00:04:48.7321467+08:00","Action":"start","Package":"opstool/cmd/opstool"}
-{"Time":"2026-11-27T00:04:48.7551235+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels"}
-{"Time":"2026-11-27T00:04:48.7551235+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Output":"=== RUN   TestG91CompactLayoutPanels\n"}
-{"Time":"2026-11-27T00:04:48.7600301+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Output":"--- PASS: TestG91CompactLayoutPanels (0.00s)\n"}
-{"Time":"2026-11-27T00:04:48.7605504+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Elapsed":0}
-{"Time":"2026-11-27T00:04:48.7605504+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact"}
-{"Time":"2026-11-27T00:04:48.7605504+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Output":"=== RUN   TestG91SendAndAuthReachableAtCompact\n"}
-{"Time":"2026-11-27T00:04:48.7605504+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Output":"--- PASS: TestG91SendAndAuthReachableAtCompact (0.00s)\n"}
-{"Time":"2026-11-27T00:04:48.7605504+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Elapsed":0}
-{"Time":"2026-11-27T00:04:48.7605504+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract"}
-{"Time":"2026-11-27T00:04:48.7605504+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Output":"=== RUN   TestG85EditFocusBorderContract\n"}
-{"Time":"2026-11-27T00:04:48.7615836+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Output":"--- PASS: TestG85EditFocusBorderContract (0.00s)\n"}
-{"Time":"2026-11-27T00:04:48.7615836+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Elapsed":0}
-{"Time":"2026-11-27T00:04:48.7615836+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowLongURLStillLeftAligned"}
-{"Time":"2026-11-27T00:04:48.7615836+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowLongURLStillLeftAligned","Output":"=== RUN   TestG84RequestRowLongURLStillLeftAligned\n"}
-{"Time":"2026-11-27T00:04:48.7615836+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowLongURLStillLeftAligned","Output":"    ui_v4_modules_api_row_windows_test.go:86: URL 未超出可视宽度\n"}
-{"Time":"2026-11-27T00:04:48.7621008+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowLongURLStillLeftAligned","Output":"--- SKIP: TestG84RequestRowLongURLStillLeftAligned (0.00s)\n"}
-{"Time":"2026-11-27T00:04:48.7621008+08:00","Action":"skip","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowLongURLStillLeftAligned","Elapsed":0}
-{"Time":"2026-11-27T00:04:48.7674281+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
-{"Time":"2026-11-27T00:04:48.7733179+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.041s\n"}
-{"Time":"2026-11-27T00:04:48.7733179+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.041}
+{"Time":"2026-11-27T00:05:40.5559255+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:05:40.5829212+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels"}
+{"Time":"2026-11-27T00:05:40.5829212+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Output":"=== RUN   TestG91CompactLayoutPanels\n"}
+{"Time":"2026-11-27T00:05:40.5867359+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Output":"--- PASS: TestG91CompactLayoutPanels (0.00s)\n"}
+{"Time":"2026-11-27T00:05:40.5867359+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Elapsed":0}
+{"Time":"2026-11-27T00:05:40.5867359+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact"}
+{"Time":"2026-11-27T00:05:40.5867359+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Output":"=== RUN   TestG91SendAndAuthReachableAtCompact\n"}
+{"Time":"2026-11-27T00:05:40.5872513+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Output":"--- PASS: TestG91SendAndAuthReachableAtCompact (0.00s)\n"}
+{"Time":"2026-11-27T00:05:40.5872513+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Elapsed":0}
+{"Time":"2026-11-27T00:05:40.5872513+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract"}
+{"Time":"2026-11-27T00:05:40.5872513+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Output":"=== RUN   TestG85EditFocusBorderContract\n"}
+{"Time":"2026-11-27T00:05:40.5877688+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Output":"--- PASS: TestG85EditFocusBorderContract (0.00s)\n"}
+{"Time":"2026-11-27T00:05:40.5877688+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Elapsed":0}
+{"Time":"2026-11-27T00:05:40.5877688+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowNarrowNeverOverlapsSend"}
+{"Time":"2026-11-27T00:05:40.5877688+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowNarrowNeverOverlapsSend","Output":"=== RUN   TestG84RequestRowNarrowNeverOverlapsSend\n"}
+{"Time":"2026-11-27T00:05:40.5877688+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowNarrowNeverOverlapsSend","Output":"--- PASS: TestG84RequestRowNarrowNeverOverlapsSend (0.00s)\n"}
+{"Time":"2026-11-27T00:05:40.5877688+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG84RequestRowNarrowNeverOverlapsSend","Elapsed":0}
+{"Time":"2026-11-27T00:05:40.5909705+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:05:40.5951886+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.038s\n"}
+{"Time":"2026-11-27T00:05:40.5951886+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.039}
 
