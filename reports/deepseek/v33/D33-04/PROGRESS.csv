@@ -14,3 +14,8 @@ D3762,PASS,1001cd70,INJECT,checks/D3762-privacy.md,,连接引用：可访问树�
 D3763,PASS,1001cd70,INJECT,checks/D3763-privacy.md,,凭据合成标记：视图与属性计划中无 password/token 字段
 D3764,PASS,1001cd70,INJECT,checks/D3764-privacy.md,,原值与可读名分离：显示名不泄露原值，原值仅经显式复制接口获取
 D3765,PASS,1001cd70,INJECT,checks/D3765-privacy.md,,日志扫描：历史摘要与日志不含草稿字面量与原始 SQL（D3735 同源断言）
+D3766,PASS,35a8ffeb,INJECT,checks/D3766-coords.md,,空白位置：ROOT bounds 与窗口矩形逐值一致（v33 D3646 与 v32 D3521）
+D3767,PASS,35a8ffeb,LOCAL,checks/D3767-coords.md,,窗口移动：置顶后 FromPoint 命中同一 RuntimeID 且 bounds 随窗平移（v32 D3522 实测）
+D3768,PASS,35a8ffeb,LOCAL,checks/D3768-coords.md,,最小化：同点命中他进程 产品节点不参与命中且身份不变（v32 D3523 实测）
+D3769,PASS,35a8ffeb,LOCAL,checks/D3769-coords.md,,恢复：重新枚举后窗口与 ROOT bounds 一致  RuntimeID 不变（v32 D3524 实测）
+D3770,PARTIAL,35a8ffeb,TARGET,checks/D3770-coords.md,,异 DPI：需目标机双屏实测候选锚点与坐标换算
