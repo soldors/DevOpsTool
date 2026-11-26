@@ -1,0 +1,12 @@
+{"Time":"2026-11-26T12:49:21.0806966+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T12:49:21.1159382+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34IMEComposeThenRun"}
+{"Time":"2026-11-26T12:49:21.1159382+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34IMEComposeThenRun","Output":"=== RUN   TestV34IMEComposeThenRun\n"}
+{"Time":"2026-11-26T12:49:21.298303+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34IMEComposeThenRun","Output":"--- PASS: TestV34IMEComposeThenRun (0.18s)\n"}
+{"Time":"2026-11-26T12:49:21.298303+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34IMEComposeThenRun","Elapsed":0.18}
+{"Time":"2026-11-26T12:49:21.298303+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34IMECancelKeepsDraft"}
+{"Time":"2026-11-26T12:49:21.298303+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34IMECancelKeepsDraft","Output":"=== RUN   TestV34IMECancelKeepsDraft\n"}
+{"Time":"2026-11-26T12:49:21.2989265+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34IMECancelKeepsDraft","Output":"--- PASS: TestV34IMECancelKeepsDraft (0.00s)\n"}
+{"Time":"2026-11-26T12:49:21.2989265+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34IMECancelKeepsDraft","Elapsed":0}
+{"Time":"2026-11-26T12:49:21.3010147+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T12:49:21.3146635+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.233s\n"}
+{"Time":"2026-11-26T12:49:21.3146635+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.234}
