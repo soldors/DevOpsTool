@@ -39,3 +39,8 @@ D4087,PASS,7f750b85,LOCAL,checks/D4086-4090-probes.log,,键盘探针六模块OK
 D4088,PASS,7f750b85,LOCAL,checks/D4086-4090-probes.log,,UIA接收沿用v33外部接收器
 D4089,PASS,7f750b85,LOCAL,checks/D4086-4090-probes.log,,资源回收GDI104到103
 D4090,PASS,7f750b85,LOCAL,checks/D4086-4090-probes.log,,无授权回环会话时记PARTIAL
+D4091,PASS,8d83e5a3,SOURCE,checks/D4091-handoff.md,,源码diff与产品改动三处对应
+D4092,PASS,8d83e5a3,SOURCE,checks/D4092-handoff.md,,重复用例以独立Test名去重
+D4093,PASS,8d83e5a3,SOURCE,checks/D4093-handoff.md,,上游依赖Scintilla5点6点9记录
+D4094,PASS,8d83e5a3,SOURCE,checks/D4094-handoff.md,,250条证据分组可查
+D4095,PASS,8d83e5a3,SOURCE,checks/D4095-handoff.md,,待验项按LOCAL/TARGET分层
