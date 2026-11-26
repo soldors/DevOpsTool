@@ -29,3 +29,8 @@ D3827,PASS,598b0bec,INJECT,checks/D3827-userpath.md,,执行和取消：runID 单
 D3828,PASS,598b0bec,INJECT,checks/D3828-userpath.md,,复制与导出：原值与 CSV 读回（D33-03 D3706-D3710/D3726-D3730）
 D3829,PASS,598b0bec,INJECT,checks/D3829-userpath.md,,历史详情：同名/前插/脱敏（D33-03 D3731-D3735）
 D3830,PASS,598b0bec,INJECT,checks/D3830-userpath.md,,输入和读屏待验复跑：IME 注入路径已验 读屏 PARTIAL（D33-02 D3676-D3680/D33-04 D3771-D3775）
+D3831,PASS,9f5691be,LOCAL,checks/D3831-probe.md,,GDI 冒烟 exit=0
+D3832,PASS,9f5691be,LOCAL,checks/D3832-probe.md,,paintprobe RESULT=PASS 且 GDI 104->103
+D3833,PASS,9f5691be,LOCAL,checks/D3833-probe.md,,keyboardprobe 六模块 OK
+D3834,PASS,9f5691be,LOCAL,checks/D3834-probe.md,,外部 UIA 接收 dump ROOT 成功 退出0
+D3835,PASS,9f5691be,LOCAL,checks/D3835-probe.md,,关闭后无残留进程
