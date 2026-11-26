@@ -10,3 +10,4 @@ BenchmarkC3740OverviewRepeat-20       	      50	    668834 ns/op	   93657 B/op	 
 PASS
 ok  	opstool/internal/core/result	1.502s
 
+
