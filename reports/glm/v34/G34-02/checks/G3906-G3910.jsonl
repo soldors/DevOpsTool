@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T23:57:37.7478859+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:57:37.7697698+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3906StatusChange"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3906StatusChange","Output":"=== RUN   TestG3906StatusChange\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3906StatusChange","Output":"--- PASS: TestG3906StatusChange (0.00s)\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3906StatusChange","Elapsed":0}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3907ElapsedChange"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3907ElapsedChange","Output":"=== RUN   TestG3907ElapsedChange\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3907ElapsedChange","Output":"--- PASS: TestG3907ElapsedChange (0.00s)\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3907ElapsedChange","Elapsed":0}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3908SizeChange"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3908SizeChange","Output":"=== RUN   TestG3908SizeChange\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3908SizeChange","Output":"--- PASS: TestG3908SizeChange (0.00s)\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3908SizeChange","Elapsed":0}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3909HeaderChange"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3909HeaderChange","Output":"=== RUN   TestG3909HeaderChange\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3909HeaderChange","Output":"--- PASS: TestG3909HeaderChange (0.00s)\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3909HeaderChange","Elapsed":0}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3910TruncationChange"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3910TruncationChange","Output":"=== RUN   TestG3910TruncationChange\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3910TruncationChange","Output":"--- PASS: TestG3910TruncationChange (0.00s)\n"}
+{"Time":"2026-11-26T23:57:37.7703055+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3910TruncationChange","Elapsed":0}
+{"Time":"2026-11-26T23:57:37.7741999+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:57:37.7773943+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.029s\n"}
+{"Time":"2026-11-26T23:57:37.7773943+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.03}
+

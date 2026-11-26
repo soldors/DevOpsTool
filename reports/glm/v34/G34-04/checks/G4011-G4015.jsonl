@@ -1,0 +1,21 @@
+{"Time":"2026-11-27T00:03:39.6462587+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:03:39.6634077+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce"}
+{"Time":"2026-11-27T00:03:39.6634077+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"=== RUN   TestD31AuditRecordOnce\n"}
+{"Time":"2026-11-27T00:03:39.6742405+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"--- PASS: TestD31AuditRecordOnce (0.01s)\n"}
+{"Time":"2026-11-27T00:03:39.6742405+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Elapsed":0.01}
+{"Time":"2026-11-27T00:03:39.6753195+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch"}
+{"Time":"2026-11-27T00:03:39.6753195+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch","Output":"=== RUN   TestReviewAssetCategoryDispatch\n"}
+{"Time":"2026-11-27T00:03:39.6913098+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch","Output":"--- PASS: TestReviewAssetCategoryDispatch (0.02s)\n"}
+{"Time":"2026-11-27T00:03:39.6913098+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch","Elapsed":0.02}
+{"Time":"2026-11-27T00:03:39.6933524+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord"}
+{"Time":"2026-11-27T00:03:39.6933524+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord","Output":"=== RUN   TestFollowupAuditClickUsesPaintedRecord\n"}
+{"Time":"2026-11-27T00:03:39.6938725+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord","Output":"--- PASS: TestFollowupAuditClickUsesPaintedRecord (0.00s)\n"}
+{"Time":"2026-11-27T00:03:39.6938725+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord","Elapsed":0}
+{"Time":"2026-11-27T00:03:39.6944037+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery"}
+{"Time":"2026-11-27T00:03:39.6944037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"=== RUN   TestN04G159CancelFailRecovery\n"}
+{"Time":"2026-11-27T00:03:39.6949172+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"--- PASS: TestN04G159CancelFailRecovery (0.00s)\n"}
+{"Time":"2026-11-27T00:03:39.6949172+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Elapsed":0}
+{"Time":"2026-11-27T00:03:39.7018624+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:03:39.7064618+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.060s\n"}
+{"Time":"2026-11-27T00:03:39.7064618+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.06}
+

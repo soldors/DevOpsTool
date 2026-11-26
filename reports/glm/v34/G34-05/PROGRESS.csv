@@ -1,0 +1,51 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+G4051,PASS,2ae3f407237f3bf48b4ffd5b1b27e1292e912c42,SOURCE,checks/G4051-G4055.jsonl,TestD31LoopbackStatuses,API 模块启动后回环可用
+G4052,PASS,2ae3f407237f3bf48b4ffd5b1b27e1292e912c42,SOURCE,checks/G4051-G4055.jsonl,TestN06G181SSHFocusOrder,SSH 模块启动后焦点顺序正确
+G4053,PASS,2ae3f407237f3bf48b4ffd5b1b27e1292e912c42,SOURCE,checks/G4051-G4055.jsonl,TestN02G124SFTPDrawerCoVisible,SFTP 抽屉与终端同时可见
+G4054,PASS,2ae3f407237f3bf48b4ffd5b1b27e1292e912c42,SOURCE,checks/G4051-G4055.jsonl,TestFollowupAuditFilterDoesNotSwitchRecords,审计追踪启动后筛选可用
+G4055,PASS,2ae3f407237f3bf48b4ffd5b1b27e1292e912c42,SOURCE,checks/G4051-G4055.jsonl,TestReviewAssetCategoryDispatch,资产页启动后分类可派发
+G4056,PASS,98b21d4ad7eee89e6094a6df6e36525a34bc193b,SOURCE,checks/G4056-G4060.jsonl,TestN04G157SFTPCnEmptyRefreshFail,资产读失败与空刷新可区分
+G4057,PASS,98b21d4ad7eee89e6094a6df6e36525a34bc193b,SOURCE,checks/G4056-G4060.jsonl,TestN04G151HostFormAndTabFocus,缺凭据时表单提示可恢复
+G4058,PASS,98b21d4ad7eee89e6094a6df6e36525a34bc193b,SOURCE,checks/G4056-G4060.jsonl,TestN04G152FingerprintChangedBlocked,坏 SSH 信任配置被阻断
+G4059,PASS,98b21d4ad7eee89e6094a6df6e36525a34bc193b,SOURCE,checks/G4056-G4060.jsonl,TestN02G128AuditFilterAndEmptyRecovery,API 环境错误空结果可恢复
+G4060,PASS,98b21d4ad7eee89e6094a6df6e36525a34bc193b,SOURCE,checks/G4056-G4060.jsonl,TestReviewAssetLastCardReachable,审计坏行不影响其他记录可达
+G4061,PASS,aa61cba6c729be8d4e86169f0b4d1959b8d71292,SOURCE,checks/G4061-G4065.jsonl,TestN04G153DisconnectReconnectSwitch,重开后保持原数据
+G4062,PASS,aa61cba6c729be8d4e86169f0b4d1959b8d71292,SOURCE,checks/G4061-G4065.jsonl,TestN04G159CancelFailRecovery,刷新失败后可继续操作
+G4063,PASS,aa61cba6c729be8d4e86169f0b4d1959b8d71292,SOURCE,checks/G4061-G4065.jsonl,TestN08G216SFTPErrorPaths,编辑资产后错误路径可恢复
+G4064,PASS,aa61cba6c729be8d4e86169f0b4d1959b8d71292,SOURCE,checks/G4061-G4065.jsonl,TestD33APIConfigPersistsAcrossReopen,重新连接读回原配置
+G4065,PASS,aa61cba6c729be8d4e86169f0b4d1959b8d71292,SOURCE,checks/G4061-G4065.jsonl,TestN06G183HostFormCancelPolicy,筛选复位后状态正确
+G4066,PASS,e7af5c6337b867ce60f3c11f36a38965b21a2bc3,SOURCE,checks/G4066-G4070.jsonl,TestNight30G59CloseAuditsLiveTransfers,HTTP 在途关闭审计终态
+G4067,PASS,e7af5c6337b867ce60f3c11f36a38965b21a2bc3,SOURCE,checks/G4066-G4070.jsonl,TestN08G211SSHEmptyStates,SSH 在线关闭后无残留
+G4068,PASS,e7af5c6337b867ce60f3c11f36a38965b21a2bc3,SOURCE,checks/G4066-G4070.jsonl,TestNV18G3SlowAPICancelOnClose,SFTP 在途时关停可收束
+G4069,PASS,e7af5c6337b867ce60f3c11f36a38965b21a2bc3,SOURCE,checks/G4066-G4070.jsonl,TestV13G2011ConcurrentCloseDrill,关停三态只留一个终态
+G4070,PASS,e7af5c6337b867ce60f3c11f36a38965b21a2bc3,SOURCE,checks/G4066-G4070.jsonl,TestD30StaleSendIDDropped,冷重开后旧回投被丢弃
+G4071,PASS,7a6ef92110a929ab41ab05269d16265013e956a0,SOURCE,checks/G4071-G4075.jsonl,TestD31AuditRecordOnce,原文件保留且审计只写一次
+G4072,PASS,7a6ef92110a929ab41ab05269d16265013e956a0,SOURCE,checks/G4071-G4075.jsonl,TestFollowupAuditDistinctSameNameRecords,零临时文件与同名区分
+G4073,PASS,7a6ef92110a929ab41ab05269d16265013e956a0,SOURCE,checks/G4071-G4075.jsonl,TestFollowupAuditClickUsesPaintedRecord,取消回执归属已绘制记录
+G4074,PASS,7a6ef92110a929ab41ab05269d16265013e956a0,SOURCE,checks/G4071-G4075.jsonl,TestFollowupAuditCompactKeyboardOpenAndClose,唯一审计记录
+G4075,PASS,7a6ef92110a929ab41ab05269d16265013e956a0,SOURCE,checks/G4071-G4075.jsonl,TestN02G127TraceAuditDetailExposure,旧回投按冻结ID归属
+G4076,PARTIAL,6b3b196644a522ab5b64812993e08800a9c1b367,LOCAL,checks/G4076-env.md,,实体URL输入需独占桌面
+G4077,PARTIAL,6b3b196644a522ab5b64812993e08800a9c1b367,LOCAL,checks/G4077-env.md,,真实SFTP另存为需独占桌面
+G4078,PARTIAL,6b3b196644a522ab5b64812993e08800a9c1b367,LOCAL,checks/G4078-env.md,,实体Alt+F4需独占桌面
+G4079,PARTIAL,6b3b196644a522ab5b64812993e08800a9c1b367,LOCAL,checks/G4079-env.md,,系统剪贴板需独占桌面
+G4080,PARTIAL,6b3b196644a522ab5b64812993e08800a9c1b367,LOCAL,checks/G4080-env.md,,真实中文IME需独占桌面
+G4081,PARTIAL,cca4df64ed397ed48c00c8492af5b8c0b971823c,TARGET,checks/G4081-env.md,,Win7x86目标机缺
+G4082,PARTIAL,cca4df64ed397ed48c00c8492af5b8c0b971823c,TARGET,checks/G4082-env.md,,Win7x64目标机缺
+G4083,PARTIAL,cca4df64ed397ed48c00c8492af5b8c0b971823c,TARGET,checks/G4083-env.md,,Win10目标机缺
+G4084,PARTIAL,cca4df64ed397ed48c00c8492af5b8c0b971823c,TARGET,checks/G4084-env.md,,异DPI屏缺
+G4085,PARTIAL,cca4df64ed397ed48c00c8492af5b8c0b971823c,TARGET,checks/G4085-env.md,,RDP会话缺
+G4086,PASS,296aad73f42c0cfd911595e9791a252ae386c84a,BUILD,checks/G4086-cand.md,,标准x64/x86候选构建且smoke=0
+G4087,PASS,296aad73f42c0cfd911595e9791a252ae386c84a,BUILD,checks/G4087-cand.md,,Win7候选由补丁Go构建smoke=0
+G4088,PASS,296aad73f42c0cfd911595e9791a252ae386c84a,BUILD,checks/G4088-cand.md,,四份PE架构与SHA256已记录
+G4089,PASS,296aad73f42c0cfd911595e9791a252ae386c84a,LOCAL,checks/G4089-diag.md,,paintprobe与keyboardprobe实测通过
+G4090,PASS,296aad73f42c0cfd911595e9791a252ae386c84a,SOURCE,checks/G4090-clean.md,,无锁清理脚本与复跑说明
+G4091,PASS,065595512b6ddd3f8bb16e6416582e9508483937,BUILD,checks/G4091-gate.md,,全仓go test 16包ok 0 FAIL
+G4092,PASS,065595512b6ddd3f8bb16e6416582e9508483937,BUILD,checks/G4092-gate.md,,go vet 为 0
+G4093,PASS,065595512b6ddd3f8bb16e6416582e9508483937,BUILD,checks/G4093-gate.md,,amd64与386构建均为0
+G4094,PASS,065595512b6ddd3f8bb16e6416582e9508483937,SOURCE,checks/G4094-gate.md,,重复样本审查结论
+G4095,PASS,065595512b6ddd3f8bb16e6416582e9508483937,SOURCE,checks/G4095-gate.md,,五模块操作表
+G4096,PASS,c73bc92685fb8524acbac294119f2fa8d0ac7227,SOURCE,checks/G4096-final.md,,源码与报告提交
+G4097,PASS,c73bc92685fb8524acbac294119f2fa8d0ac7227,SOURCE,checks/G4097-final.md,,交付资产清单
+G4098,PASS,c73bc92685fb8524acbac294119f2fa8d0ac7227,SOURCE,checks/G4098-final.md,,手工测试步骤
+G4099,PASS,c73bc92685fb8524acbac294119f2fa8d0ac7227,SOURCE,checks/G4099-final.md,,整线FINAL
+G4100,PASS,c73bc92685fb8524acbac294119f2fa8d0ac7227,SOURCE,checks/G4100-final.md,,末包与整线机检

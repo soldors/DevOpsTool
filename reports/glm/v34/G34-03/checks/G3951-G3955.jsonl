@@ -1,0 +1,26 @@
+{"Time":"2026-11-27T00:01:50.1428691+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:01:50.1604765+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download"}
+{"Time":"2026-11-27T00:01:50.1604765+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download","Output":"=== RUN   TestD69BrowseAndD70Download\n"}
+{"Time":"2026-11-27T00:01:50.1938946+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download","Output":"--- PASS: TestD69BrowseAndD70Download (0.03s)\n"}
+{"Time":"2026-11-27T00:01:50.1938946+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download","Elapsed":0.03}
+{"Time":"2026-11-27T00:01:50.1952094+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers"}
+{"Time":"2026-11-27T00:01:50.1957338+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"=== RUN   TestNight30G59CloseAuditsLiveTransfers\n"}
+{"Time":"2026-11-27T00:01:50.2347382+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 262144 bytes, preserved existing file, and reopened both terminal audit records\n"}
+{"Time":"2026-11-27T00:01:50.236315+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.04s)\n"}
+{"Time":"2026-11-27T00:01:50.236315+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Elapsed":0.04}
+{"Time":"2026-11-27T00:01:50.2369129+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible"}
+{"Time":"2026-11-27T00:01:50.2369129+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible","Output":"=== RUN   TestN02G124SFTPDrawerCoVisible\n"}
+{"Time":"2026-11-27T00:01:50.2395589+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible","Output":"--- PASS: TestN02G124SFTPDrawerCoVisible (0.00s)\n"}
+{"Time":"2026-11-27T00:01:50.2395589+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible","Elapsed":0}
+{"Time":"2026-11-27T00:01:50.2400721+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation"}
+{"Time":"2026-11-27T00:01:50.2400721+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Output":"=== RUN   TestN04G156SFTPInputIsolation\n"}
+{"Time":"2026-11-27T00:01:50.2406006+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Output":"--- PASS: TestN04G156SFTPInputIsolation (0.00s)\n"}
+{"Time":"2026-11-27T00:01:50.2406006+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Elapsed":0}
+{"Time":"2026-11-27T00:01:50.2406006+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose"}
+{"Time":"2026-11-27T00:01:50.241154+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose","Output":"=== RUN   TestN04G158DownloadProgressClose\n"}
+{"Time":"2026-11-27T00:01:50.241154+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose","Output":"--- PASS: TestN04G158DownloadProgressClose (0.00s)\n"}
+{"Time":"2026-11-27T00:01:50.241154+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose","Elapsed":0}
+{"Time":"2026-11-27T00:01:50.2503469+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:01:50.2562673+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.113s\n"}
+{"Time":"2026-11-27T00:01:50.2562673+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.113}
+

@@ -1,0 +1,26 @@
+{"Time":"2026-11-26T23:57:59.8725244+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:57:59.8922694+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce"}
+{"Time":"2026-11-26T23:57:59.8922694+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"=== RUN   TestD31AuditRecordOnce\n"}
+{"Time":"2026-11-26T23:57:59.9066894+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"--- PASS: TestD31AuditRecordOnce (0.01s)\n"}
+{"Time":"2026-11-26T23:57:59.9066894+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Elapsed":0.01}
+{"Time":"2026-11-26T23:57:59.9104957+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic"}
+{"Time":"2026-11-26T23:57:59.9104957+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic","Output":"=== RUN   TestN08G209SlowResponseDeterministic\n"}
+{"Time":"2026-11-26T23:58:01.9201984+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic","Output":"--- PASS: TestN08G209SlowResponseDeterministic (2.01s)\n"}
+{"Time":"2026-11-26T23:58:01.9201984+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic","Elapsed":2.01}
+{"Time":"2026-11-26T23:58:01.9212575+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill"}
+{"Time":"2026-11-26T23:58:01.9212575+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill","Output":"=== RUN   TestV13G2011ConcurrentCloseDrill\n"}
+{"Time":"2026-11-26T23:58:01.9218553+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill","Output":"--- PASS: TestV13G2011ConcurrentCloseDrill (0.00s)\n"}
+{"Time":"2026-11-26T23:58:01.9218553+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill","Elapsed":0}
+{"Time":"2026-11-26T23:58:01.923601+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose"}
+{"Time":"2026-11-26T23:58:01.923601+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Output":"=== RUN   TestNV18G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-26T23:58:02.4772548+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Output":"    ui_v18_modules_followup_windows_test.go:553: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-26T23:58:02.4787168+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Output":"--- PASS: TestNV18G3SlowAPICancelOnClose (0.56s)\n"}
+{"Time":"2026-11-26T23:58:02.4787168+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Elapsed":0.56}
+{"Time":"2026-11-26T23:58:02.4821693+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG91CancelVisibleInPendingState"}
+{"Time":"2026-11-26T23:58:02.4821693+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CancelVisibleInPendingState","Output":"=== RUN   TestG91CancelVisibleInPendingState\n"}
+{"Time":"2026-11-26T23:58:02.4837569+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CancelVisibleInPendingState","Output":"--- PASS: TestG91CancelVisibleInPendingState (0.00s)\n"}
+{"Time":"2026-11-26T23:58:02.4837569+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG91CancelVisibleInPendingState","Elapsed":0}
+{"Time":"2026-11-26T23:58:02.4886669+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:58:02.4933269+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t2.621s\n"}
+{"Time":"2026-11-26T23:58:02.4933269+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":2.621}
+

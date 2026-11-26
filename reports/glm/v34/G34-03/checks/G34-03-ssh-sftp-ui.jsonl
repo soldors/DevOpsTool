@@ -1,0 +1,121 @@
+{"Time":"2026-11-26T23:59:37.2179917+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:59:37.2445201+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download"}
+{"Time":"2026-11-26T23:59:37.2445201+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download","Output":"=== RUN   TestD69BrowseAndD70Download\n"}
+{"Time":"2026-11-26T23:59:37.2819035+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download","Output":"--- PASS: TestD69BrowseAndD70Download (0.04s)\n"}
+{"Time":"2026-11-26T23:59:37.2819035+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD69BrowseAndD70Download","Elapsed":0.04}
+{"Time":"2026-11-26T23:59:37.2824193+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers"}
+{"Time":"2026-11-26T23:59:37.2824193+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"=== RUN   TestNight30G59CloseAuditsLiveTransfers\n"}
+{"Time":"2026-11-26T23:59:37.3128215+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 131072 bytes, preserved existing file, and reopened both terminal audit records\n"}
+{"Time":"2026-11-26T23:59:37.3154197+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.03s)\n"}
+{"Time":"2026-11-26T23:59:37.315956+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Elapsed":0.03}
+{"Time":"2026-11-26T23:59:37.315956+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible"}
+{"Time":"2026-11-26T23:59:37.315956+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible","Output":"=== RUN   TestN02G124SFTPDrawerCoVisible\n"}
+{"Time":"2026-11-26T23:59:37.3185746+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible","Output":"--- PASS: TestN02G124SFTPDrawerCoVisible (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3185746+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN02G124SFTPDrawerCoVisible","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3185746+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus"}
+{"Time":"2026-11-26T23:59:37.3185746+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus","Output":"=== RUN   TestN04G151HostFormAndTabFocus\n"}
+{"Time":"2026-11-26T23:59:37.3191426+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus","Output":"--- PASS: TestN04G151HostFormAndTabFocus (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3191426+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3191426+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked"}
+{"Time":"2026-11-26T23:59:37.3191426+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked","Output":"=== RUN   TestN04G152FingerprintChangedBlocked\n"}
+{"Time":"2026-11-26T23:59:37.3196564+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked","Output":"--- PASS: TestN04G152FingerprintChangedBlocked (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3196564+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3196564+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch"}
+{"Time":"2026-11-26T23:59:37.3196564+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Output":"=== RUN   TestN04G153DisconnectReconnectSwitch\n"}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Output":"--- PASS: TestN04G153DisconnectReconnectSwitch (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G154TerminalWrapAndLongTitle"}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G154TerminalWrapAndLongTitle","Output":"=== RUN   TestN04G154TerminalWrapAndLongTitle\n"}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G154TerminalWrapAndLongTitle","Output":"--- PASS: TestN04G154TerminalWrapAndLongTitle (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G154TerminalWrapAndLongTitle","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation"}
+{"Time":"2026-11-26T23:59:37.3201694+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Output":"=== RUN   TestN04G156SFTPInputIsolation\n"}
+{"Time":"2026-11-26T23:59:37.3206895+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Output":"--- PASS: TestN04G156SFTPInputIsolation (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3206895+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3206895+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail"}
+{"Time":"2026-11-26T23:59:37.3206895+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail","Output":"=== RUN   TestN04G157SFTPCnEmptyRefreshFail\n"}
+{"Time":"2026-11-26T23:59:37.3212077+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail","Output":"--- PASS: TestN04G157SFTPCnEmptyRefreshFail (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3212077+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3212077+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose"}
+{"Time":"2026-11-26T23:59:37.3212077+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose","Output":"=== RUN   TestN04G158DownloadProgressClose\n"}
+{"Time":"2026-11-26T23:59:37.3217191+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose","Output":"--- PASS: TestN04G158DownloadProgressClose (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3217191+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G158DownloadProgressClose","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3217191+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery"}
+{"Time":"2026-11-26T23:59:37.3217191+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"=== RUN   TestN04G159CancelFailRecovery\n"}
+{"Time":"2026-11-26T23:59:37.3222382+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"--- PASS: TestN04G159CancelFailRecovery (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3222382+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3227583+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G180SmallWindowDPIFocusRects"}
+{"Time":"2026-11-26T23:59:37.3227583+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G180SmallWindowDPIFocusRects","Output":"=== RUN   TestN06G180SmallWindowDPIFocusRects\n"}
+{"Time":"2026-11-26T23:59:37.3232856+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G180SmallWindowDPIFocusRects","Output":"--- PASS: TestN06G180SmallWindowDPIFocusRects (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3232856+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G180SmallWindowDPIFocusRects","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3238049+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder"}
+{"Time":"2026-11-26T23:59:37.3238049+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Output":"=== RUN   TestN06G181SSHFocusOrder\n"}
+{"Time":"2026-11-26T23:59:37.3238049+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Output":"--- PASS: TestN06G181SSHFocusOrder (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3243228+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3243228+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy"}
+{"Time":"2026-11-26T23:59:37.3243228+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Output":"=== RUN   TestN06G183HostFormCancelPolicy\n"}
+{"Time":"2026-11-26T23:59:37.3243228+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Output":"--- PASS: TestN06G183HostFormCancelPolicy (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3243228+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3243228+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G184FingerprintModalScope"}
+{"Time":"2026-11-26T23:59:37.3243228+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G184FingerprintModalScope","Output":"=== RUN   TestN06G184FingerprintModalScope\n"}
+{"Time":"2026-11-26T23:59:37.3248366+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G184FingerprintModalScope","Output":"--- PASS: TestN06G184FingerprintModalScope (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3248366+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G184FingerprintModalScope","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3248366+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable"}
+{"Time":"2026-11-26T23:59:37.3248366+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable","Output":"=== RUN   TestN06G185SFTPKeyboardReachable\n"}
+{"Time":"2026-11-26T23:59:37.3253582+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable","Output":"--- PASS: TestN06G185SFTPKeyboardReachable (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3253582+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3253582+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G186TraceCompactFocusOrder"}
+{"Time":"2026-11-26T23:59:37.3253582+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G186TraceCompactFocusOrder","Output":"=== RUN   TestN06G186TraceCompactFocusOrder\n"}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G186TraceCompactFocusOrder","Output":"--- PASS: TestN06G186TraceCompactFocusOrder (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G186TraceCompactFocusOrder","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G187AuditEmptyFocusReturn"}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G187AuditEmptyFocusReturn","Output":"=== RUN   TestN06G187AuditEmptyFocusReturn\n"}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G187AuditEmptyFocusReturn","Output":"--- PASS: TestN06G187AuditEmptyFocusReturn (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G187AuditEmptyFocusReturn","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G188RowSelectionSemantics"}
+{"Time":"2026-11-26T23:59:37.3258797+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G188RowSelectionSemantics","Output":"=== RUN   TestN06G188RowSelectionSemantics\n"}
+{"Time":"2026-11-26T23:59:37.3263989+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G188RowSelectionSemantics","Output":"--- PASS: TestN06G188RowSelectionSemantics (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3263989+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G188RowSelectionSemantics","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3263989+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G189UniqueFocusLabels"}
+{"Time":"2026-11-26T23:59:37.3263989+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G189UniqueFocusLabels","Output":"=== RUN   TestN06G189UniqueFocusLabels\n"}
+{"Time":"2026-11-26T23:59:37.3269111+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G189UniqueFocusLabels","Output":"--- PASS: TestN06G189UniqueFocusLabels (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3269111+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G189UniqueFocusLabels","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3269111+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates"}
+{"Time":"2026-11-26T23:59:37.3269111+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates","Output":"=== RUN   TestN08G211SSHEmptyStates\n"}
+{"Time":"2026-11-26T23:59:37.3274485+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates","Output":"--- PASS: TestN08G211SSHEmptyStates (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3274485+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3274485+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G212SessionLabelsDuringTransitions"}
+{"Time":"2026-11-26T23:59:37.3274485+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G212SessionLabelsDuringTransitions","Output":"=== RUN   TestN08G212SessionLabelsDuringTransitions\n"}
+{"Time":"2026-11-26T23:59:37.3285951+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G212SessionLabelsDuringTransitions","Output":"--- PASS: TestN08G212SessionLabelsDuringTransitions (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3285951+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G212SessionLabelsDuringTransitions","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3285951+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G213PromptCancelRecovery"}
+{"Time":"2026-11-26T23:59:37.3285951+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G213PromptCancelRecovery","Output":"=== RUN   TestN08G213PromptCancelRecovery\n"}
+{"Time":"2026-11-26T23:59:37.3285951+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G213PromptCancelRecovery","Output":"--- PASS: TestN08G213PromptCancelRecovery (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3285951+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G213PromptCancelRecovery","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3291044+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G214TerminalLongOutputAndError"}
+{"Time":"2026-11-26T23:59:37.3291044+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G214TerminalLongOutputAndError","Output":"=== RUN   TestN08G214TerminalLongOutputAndError\n"}
+{"Time":"2026-11-26T23:59:37.3296242+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G214TerminalLongOutputAndError","Output":"--- PASS: TestN08G214TerminalLongOutputAndError (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3296242+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G214TerminalLongOutputAndError","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3296242+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths"}
+{"Time":"2026-11-26T23:59:37.3296242+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"=== RUN   TestN08G216SFTPErrorPaths\n"}
+{"Time":"2026-11-26T23:59:37.33015+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"--- PASS: TestN08G216SFTPErrorPaths (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.33015+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.33015+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope"}
+{"Time":"2026-11-26T23:59:37.33015+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope","Output":"=== RUN   TestN08G217SFTPBusyScope\n"}
+{"Time":"2026-11-26T23:59:37.3306587+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope","Output":"--- PASS: TestN08G217SFTPBusyScope (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3306587+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3306587+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G218TransferStateMachine"}
+{"Time":"2026-11-26T23:59:37.3306587+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G218TransferStateMachine","Output":"=== RUN   TestN08G218TransferStateMachine\n"}
+{"Time":"2026-11-26T23:59:37.3311758+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G218TransferStateMachine","Output":"--- PASS: TestN08G218TransferStateMachine (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3311758+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G218TransferStateMachine","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3311758+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G219DisconnectDrawerRestore"}
+{"Time":"2026-11-26T23:59:37.3311758+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G219DisconnectDrawerRestore","Output":"=== RUN   TestN08G219DisconnectDrawerRestore\n"}
+{"Time":"2026-11-26T23:59:37.3311758+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G219DisconnectDrawerRestore","Output":"--- PASS: TestN08G219DisconnectDrawerRestore (0.00s)\n"}
+{"Time":"2026-11-26T23:59:37.3311758+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G219DisconnectDrawerRestore","Elapsed":0}
+{"Time":"2026-11-26T23:59:37.3377109+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:59:37.3453213+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.127s\n"}
+{"Time":"2026-11-26T23:59:37.3453213+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.127}
+
+
+
+

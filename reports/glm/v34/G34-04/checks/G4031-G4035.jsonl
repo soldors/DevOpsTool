@@ -1,0 +1,25 @@
+{"Time":"2026-11-27T00:03:43.2713594+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:03:43.2917849+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail"}
+{"Time":"2026-11-27T00:03:43.2917849+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail","Output":"=== RUN   TestN04G157SFTPCnEmptyRefreshFail\n"}
+{"Time":"2026-11-27T00:03:43.2951766+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail","Output":"--- PASS: TestN04G157SFTPCnEmptyRefreshFail (0.00s)\n"}
+{"Time":"2026-11-27T00:03:43.2951766+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G157SFTPCnEmptyRefreshFail","Elapsed":0}
+{"Time":"2026-11-27T00:03:43.2951766+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery"}
+{"Time":"2026-11-27T00:03:43.2951766+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"=== RUN   TestN04G159CancelFailRecovery\n"}
+{"Time":"2026-11-27T00:03:43.2957041+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"--- PASS: TestN04G159CancelFailRecovery (0.00s)\n"}
+{"Time":"2026-11-27T00:03:43.2957041+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Elapsed":0}
+{"Time":"2026-11-27T00:03:43.2962444+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates"}
+{"Time":"2026-11-27T00:03:43.2962444+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates","Output":"=== RUN   TestN08G211SSHEmptyStates\n"}
+{"Time":"2026-11-27T00:03:43.2962444+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates","Output":"--- PASS: TestN08G211SSHEmptyStates (0.00s)\n"}
+{"Time":"2026-11-27T00:03:43.2962444+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G211SSHEmptyStates","Elapsed":0}
+{"Time":"2026-11-27T00:03:43.2962444+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths"}
+{"Time":"2026-11-27T00:03:43.2962444+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"=== RUN   TestN08G216SFTPErrorPaths\n"}
+{"Time":"2026-11-27T00:03:43.296792+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"--- PASS: TestN08G216SFTPErrorPaths (0.00s)\n"}
+{"Time":"2026-11-27T00:03:43.296792+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Elapsed":0}
+{"Time":"2026-11-27T00:03:43.296792+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope"}
+{"Time":"2026-11-27T00:03:43.296792+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope","Output":"=== RUN   TestN08G217SFTPBusyScope\n"}
+{"Time":"2026-11-27T00:03:43.2973065+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope","Output":"--- PASS: TestN08G217SFTPBusyScope (0.00s)\n"}
+{"Time":"2026-11-27T00:03:43.2973065+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G217SFTPBusyScope","Elapsed":0}
+{"Time":"2026-11-27T00:03:43.3055277+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:03:43.3092386+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.037s\n"}
+{"Time":"2026-11-27T00:03:43.3092386+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.038}
+

@@ -1,0 +1,17 @@
+{"Time":"2026-11-26T23:58:05.4577995+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:58:05.4822892+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels"}
+{"Time":"2026-11-26T23:58:05.4822892+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Output":"=== RUN   TestG91CompactLayoutPanels\n"}
+{"Time":"2026-11-26T23:58:05.4854749+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Output":"--- PASS: TestG91CompactLayoutPanels (0.00s)\n"}
+{"Time":"2026-11-26T23:58:05.4854749+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG91CompactLayoutPanels","Elapsed":0}
+{"Time":"2026-11-26T23:58:05.4854749+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact"}
+{"Time":"2026-11-26T23:58:05.4854749+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Output":"=== RUN   TestG91SendAndAuthReachableAtCompact\n"}
+{"Time":"2026-11-26T23:58:05.4860032+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Output":"--- PASS: TestG91SendAndAuthReachableAtCompact (0.00s)\n"}
+{"Time":"2026-11-26T23:58:05.4860032+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG91SendAndAuthReachableAtCompact","Elapsed":0}
+{"Time":"2026-11-26T23:58:05.4860032+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG90StatusCodeColorMatrix"}
+{"Time":"2026-11-26T23:58:05.4860032+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90StatusCodeColorMatrix","Output":"=== RUN   TestG90StatusCodeColorMatrix\n"}
+{"Time":"2026-11-26T23:58:05.4865485+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90StatusCodeColorMatrix","Output":"--- PASS: TestG90StatusCodeColorMatrix (0.00s)\n"}
+{"Time":"2026-11-26T23:58:05.4865485+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG90StatusCodeColorMatrix","Elapsed":0}
+{"Time":"2026-11-26T23:58:05.4903049+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:58:05.4942666+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.036s\n"}
+{"Time":"2026-11-26T23:58:05.4942666+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.036}
+

@@ -1,0 +1,27 @@
+{"Time":"2026-11-26T23:58:06.5019084+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:58:06.5192824+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD32Truncation"}
+{"Time":"2026-11-26T23:58:06.5192824+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"=== RUN   TestD32Truncation\n"}
+{"Time":"2026-11-26T23:58:06.5230362+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"--- PASS: TestD32Truncation (0.00s)\n"}
+{"Time":"2026-11-26T23:58:06.5230362+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Elapsed":0}
+{"Time":"2026-11-26T23:58:06.5262754+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers"}
+{"Time":"2026-11-26T23:58:06.5262754+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"=== RUN   TestNight30G59CloseAuditsLiveTransfers\n"}
+{"Time":"2026-11-26T23:58:06.5666814+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 131072 bytes, preserved existing file, and reopened both terminal audit records\n"}
+{"Time":"2026-11-26T23:58:06.5682662+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.04s)\n"}
+{"Time":"2026-11-26T23:58:06.5682662+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Elapsed":0.04}
+{"Time":"2026-11-26T23:58:06.5703269+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic"}
+{"Time":"2026-11-26T23:58:06.5703269+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic","Output":"=== RUN   TestN08G209SlowResponseDeterministic\n"}
+{"Time":"2026-11-26T23:58:08.5768282+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic","Output":"--- PASS: TestN08G209SlowResponseDeterministic (2.01s)\n"}
+{"Time":"2026-11-26T23:58:08.5768282+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G209SlowResponseDeterministic","Elapsed":2.01}
+{"Time":"2026-11-26T23:58:08.5787623+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill"}
+{"Time":"2026-11-26T23:58:08.5787623+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill","Output":"=== RUN   TestV13G2011ConcurrentCloseDrill\n"}
+{"Time":"2026-11-26T23:58:08.5803413+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill","Output":"--- PASS: TestV13G2011ConcurrentCloseDrill (0.00s)\n"}
+{"Time":"2026-11-26T23:58:08.5803413+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV13G2011ConcurrentCloseDrill","Elapsed":0}
+{"Time":"2026-11-26T23:58:08.5818884+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose"}
+{"Time":"2026-11-26T23:58:08.5818884+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Output":"=== RUN   TestNV18G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-26T23:58:09.1349594+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Output":"    ui_v18_modules_followup_windows_test.go:553: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-26T23:58:09.1355973+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Output":"--- PASS: TestNV18G3SlowAPICancelOnClose (0.55s)\n"}
+{"Time":"2026-11-26T23:58:09.1355973+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV18G3SlowAPICancelOnClose","Elapsed":0.55}
+{"Time":"2026-11-26T23:58:09.1535219+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:58:09.1591451+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t2.657s\n"}
+{"Time":"2026-11-26T23:58:09.1591451+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":2.657}
+

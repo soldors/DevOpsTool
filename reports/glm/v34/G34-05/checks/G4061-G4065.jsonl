@@ -1,0 +1,25 @@
+{"Time":"2026-11-27T00:07:37.2985554+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:07:37.3155705+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen"}
+{"Time":"2026-11-27T00:07:37.3155705+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Output":"=== RUN   TestD33APIConfigPersistsAcrossReopen\n"}
+{"Time":"2026-11-27T00:07:37.3188409+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Output":"--- PASS: TestD33APIConfigPersistsAcrossReopen (0.00s)\n"}
+{"Time":"2026-11-27T00:07:37.3188409+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Elapsed":0}
+{"Time":"2026-11-27T00:07:37.3225302+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch"}
+{"Time":"2026-11-27T00:07:37.3225302+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Output":"=== RUN   TestN04G153DisconnectReconnectSwitch\n"}
+{"Time":"2026-11-27T00:07:37.3257732+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Output":"--- PASS: TestN04G153DisconnectReconnectSwitch (0.00s)\n"}
+{"Time":"2026-11-27T00:07:37.3257732+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Elapsed":0}
+{"Time":"2026-11-27T00:07:37.3257732+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery"}
+{"Time":"2026-11-27T00:07:37.3257732+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"=== RUN   TestN04G159CancelFailRecovery\n"}
+{"Time":"2026-11-27T00:07:37.3263022+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Output":"--- PASS: TestN04G159CancelFailRecovery (0.00s)\n"}
+{"Time":"2026-11-27T00:07:37.3263022+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G159CancelFailRecovery","Elapsed":0}
+{"Time":"2026-11-27T00:07:37.326841+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy"}
+{"Time":"2026-11-27T00:07:37.326841+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Output":"=== RUN   TestN06G183HostFormCancelPolicy\n"}
+{"Time":"2026-11-27T00:07:37.3278682+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Output":"--- PASS: TestN06G183HostFormCancelPolicy (0.00s)\n"}
+{"Time":"2026-11-27T00:07:37.3278682+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Elapsed":0}
+{"Time":"2026-11-27T00:07:37.3283865+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths"}
+{"Time":"2026-11-27T00:07:37.3283865+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"=== RUN   TestN08G216SFTPErrorPaths\n"}
+{"Time":"2026-11-27T00:07:37.3289631+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"--- PASS: TestN08G216SFTPErrorPaths (0.00s)\n"}
+{"Time":"2026-11-27T00:07:37.3289631+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Elapsed":0}
+{"Time":"2026-11-27T00:07:37.3447521+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:07:37.3494719+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.051s\n"}
+{"Time":"2026-11-27T00:07:37.3494719+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.051}
+

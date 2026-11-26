@@ -76,6 +76,12 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 		line("环境", env.name)
 	}
 	line("认证", authStateLabel(api))
+	if spec := api.activeRequestSpec(); spec != nil {
+		line("请求摘要", apiRequestSummary(*spec))
+		if digest := apiHeaderDigest(spec.headers); digest != "" {
+			line("头摘要", digest)
+		}
+	}
 	// Present response metadata only. URLs, headers and secret values stay
 	// behind their existing masked fields in the main request and response.
 	resp := api.response
@@ -127,13 +133,18 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	viewportTop := searchR.Bottom + px(6)
 	viewportBottom := max(viewportTop, r.Bottom-px(6))
 	contentHeight := int32(0)
-	for ci, coll := range api.collections {
-		if !apiSidebarMatches(api.sidebarSearch, coll) {
+	visibleRefs := apiVisibleRequests(api)
+	visibleByCollection := make(map[int][]int)
+	for _, ref := range visibleRefs {
+		visibleByCollection[ref.Coll] = append(visibleByCollection[ref.Coll], ref.Req)
+	}
+	for ci := range api.collections {
+		if api.sidebarSearch != "" && len(visibleByCollection[ci]) == 0 {
 			continue
 		}
 		contentHeight += px(28)
 		if api.collectionExpanded(ci) {
-			contentHeight += px(30) * int32(len(apiSidebarVisibleReqs(api.sidebarSearch, coll)))
+			contentHeight += px(30) * int32(len(visibleByCollection[ci]))
 			if ci == api.activeColl && api.sidebarSearch == "" {
 				contentHeight += px(28) + px(4)
 			}
@@ -166,7 +177,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	}
 
 	for ci, coll := range api.collections {
-		if !apiSidebarMatches(api.sidebarSearch, coll) {
+		if api.sidebarSearch != "" && len(visibleByCollection[ci]) == 0 {
 			continue // 搜索过滤：未命中的集合整组隐藏
 		}
 		collH := px(28)
@@ -198,7 +209,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		if !expanded {
 			continue
 		}
-		for _, ri := range apiSidebarVisibleReqs(api.sidebarSearch, coll) {
+		for _, ri := range visibleByCollection[ci] {
 			req := coll.reqs[ri]
 			rr := box(r.Left+px(20), y, r.Right-r.Left-px(28), px(30))
 			sel := ci == api.activeColl && ri == api.activeReq
@@ -327,6 +338,11 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		if saveEnabled {
 			d.hits.addFocus(saveR, act("api-req-save", "", 0), "保存请求")
 		}
+	}
+	dupR := box(saveR.Left-px(72), saveR.Top, px(64), saveR.Bottom-saveR.Top)
+	drawSecondaryButton(dc, p, c, dupR, "复制", api.activeRequestSpec() != nil && !api.pending, d.hoverIn(dupR))
+	if api.activeRequestSpec() != nil && !api.pending {
+		d.hits.addFocus(dupR, act("api-req-duplicate", "", 0), "复制请求")
 	}
 
 	// 子标签：参数 / 请求头 / 请求体
@@ -557,6 +573,14 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	if api.detailsOpen {
 		detLabel = "收起"
 		detFocus = "收起响应详情"
+	}
+	clearR := box(detailLeft-px(72), ty, px(64), px(26))
+	drawSecondaryButton(dc, p, c, clearR, "清空", api.response != nil && !api.pending, d.hoverIn(clearR))
+	if api.response != nil && !api.pending {
+		d.hits.addFocus(clearR, act("api-response-clear", "", 0), "清空响应")
+	}
+	if api.compareLine != "" {
+		p.textLeft(dc, box(inner.Left, ty+px(28), detailLeft-inner.Left-px(8), px(22)), p.status, c.Muted, api.compareLine)
 	}
 	detR := box(detailLeft, ty, detailW, px(26))
 	drawSecondaryButton(dc, p, c, detR, detLabel, true, d.hoverIn(detR))

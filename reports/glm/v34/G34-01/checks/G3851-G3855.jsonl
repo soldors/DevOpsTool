@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T23:42:39.508955+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3851EmptyCollection"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3851EmptyCollection","Output":"=== RUN   TestG3851EmptyCollection\n"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3851EmptyCollection","Output":"--- PASS: TestG3851EmptyCollection (0.00s)\n"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3851EmptyCollection","Elapsed":0}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3852NoMatch"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3852NoMatch","Output":"=== RUN   TestG3852NoMatch\n"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3852NoMatch","Output":"--- PASS: TestG3852NoMatch (0.00s)\n"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3852NoMatch","Elapsed":0}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3853Chinese"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3853Chinese","Output":"=== RUN   TestG3853Chinese\n"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3853Chinese","Output":"--- PASS: TestG3853Chinese (0.00s)\n"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3853Chinese","Elapsed":0}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3854NearName"}
+{"Time":"2026-11-26T23:42:39.5306283+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3854NearName","Output":"=== RUN   TestG3854NearName\n"}
+{"Time":"2026-11-26T23:42:39.5311471+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3854NearName","Output":"--- PASS: TestG3854NearName (0.00s)\n"}
+{"Time":"2026-11-26T23:42:39.5311471+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3854NearName","Elapsed":0}
+{"Time":"2026-11-26T23:42:39.5311471+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3855CrossCollection"}
+{"Time":"2026-11-26T23:42:39.5311471+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3855CrossCollection","Output":"=== RUN   TestG3855CrossCollection\n"}
+{"Time":"2026-11-26T23:42:39.5311471+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3855CrossCollection","Output":"--- PASS: TestG3855CrossCollection (0.00s)\n"}
+{"Time":"2026-11-26T23:42:39.5311471+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3855CrossCollection","Elapsed":0}
+{"Time":"2026-11-26T23:42:39.5339085+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:42:39.5369811+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.028s\n"}
+{"Time":"2026-11-26T23:42:39.5369811+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.028}
+

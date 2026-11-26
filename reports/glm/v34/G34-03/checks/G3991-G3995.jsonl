@@ -1,0 +1,10 @@
+{"Time":"2026-11-27T00:01:53.0708979+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:01:53.0876709+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers"}
+{"Time":"2026-11-27T00:01:53.0876709+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"=== RUN   TestNight30G59CloseAuditsLiveTransfers\n"}
+{"Time":"2026-11-27T00:01:53.1265422+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 131072 bytes, preserved existing file, and reopened both terminal audit records\n"}
+{"Time":"2026-11-27T00:01:53.1281756+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.04s)\n"}
+{"Time":"2026-11-27T00:01:53.1281756+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Elapsed":0.04}
+{"Time":"2026-11-27T00:01:53.1281756+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:01:53.1318976+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.061s\n"}
+{"Time":"2026-11-27T00:01:53.1318976+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.061}
+

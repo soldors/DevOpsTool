@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T23:42:40.5306482+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3856SearchClear"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3856SearchClear","Output":"=== RUN   TestG3856SearchClear\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3856SearchClear","Output":"--- PASS: TestG3856SearchClear (0.00s)\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3856SearchClear","Elapsed":0}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3857CollapseSelection"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3857CollapseSelection","Output":"=== RUN   TestG3857CollapseSelection\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3857CollapseSelection","Output":"--- PASS: TestG3857CollapseSelection (0.00s)\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3857CollapseSelection","Elapsed":0}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3858PrependSelection"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3858PrependSelection","Output":"=== RUN   TestG3858PrependSelection\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3858PrependSelection","Output":"--- PASS: TestG3858PrependSelection (0.00s)\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3858PrependSelection","Elapsed":0}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3859DeleteCurrentSelection"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3859DeleteCurrentSelection","Output":"=== RUN   TestG3859DeleteCurrentSelection\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3859DeleteCurrentSelection","Output":"--- PASS: TestG3859DeleteCurrentSelection (0.00s)\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3859DeleteCurrentSelection","Elapsed":0}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3860EnvSwitchReturn"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3860EnvSwitchReturn","Output":"=== RUN   TestG3860EnvSwitchReturn\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3860EnvSwitchReturn","Output":"--- PASS: TestG3860EnvSwitchReturn (0.00s)\n"}
+{"Time":"2026-11-26T23:42:40.552801+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3860EnvSwitchReturn","Elapsed":0}
+{"Time":"2026-11-26T23:42:40.5560307+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:42:40.5588579+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.028s\n"}
+{"Time":"2026-11-26T23:42:40.5588579+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.028}
+

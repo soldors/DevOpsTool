@@ -1,0 +1,17 @@
+{"Time":"2026-11-27T00:01:52.0626912+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:01:52.0819322+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder"}
+{"Time":"2026-11-27T00:01:52.0819322+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Output":"=== RUN   TestN06G181SSHFocusOrder\n"}
+{"Time":"2026-11-27T00:01:52.0856123+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Output":"--- PASS: TestN06G181SSHFocusOrder (0.00s)\n"}
+{"Time":"2026-11-27T00:01:52.0856123+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Elapsed":0}
+{"Time":"2026-11-27T00:01:52.0861529+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable"}
+{"Time":"2026-11-27T00:01:52.0861529+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable","Output":"=== RUN   TestN06G185SFTPKeyboardReachable\n"}
+{"Time":"2026-11-27T00:01:52.0866679+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable","Output":"--- PASS: TestN06G185SFTPKeyboardReachable (0.00s)\n"}
+{"Time":"2026-11-27T00:01:52.0866679+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G185SFTPKeyboardReachable","Elapsed":0}
+{"Time":"2026-11-27T00:01:52.0866679+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths"}
+{"Time":"2026-11-27T00:01:52.0871898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"=== RUN   TestN08G216SFTPErrorPaths\n"}
+{"Time":"2026-11-27T00:01:52.0871898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Output":"--- PASS: TestN08G216SFTPErrorPaths (0.00s)\n"}
+{"Time":"2026-11-27T00:01:52.0871898+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN08G216SFTPErrorPaths","Elapsed":0}
+{"Time":"2026-11-27T00:01:52.0920278+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:01:52.0960102+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.033s\n"}
+{"Time":"2026-11-27T00:01:52.0960102+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.033}
+

@@ -426,7 +426,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			d.invalidate()
 			return true
 		case "api-sidebar-search":
-			d.app.api.sidebarSearch += text
+			apiSetSearch(&d.app.api, d.app.api.sidebarSearch+text)
 			d.app.api.sidebarScroll = 0
 			d.invalidate()
 			return true
@@ -499,7 +499,7 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			d.invalidate()
 			return true
 		case "api-sidebar-search":
-			d.app.api.sidebarSearch = trimLastRune(d.app.api.sidebarSearch)
+			apiSetSearch(&d.app.api, trimLastRune(d.app.api.sidebarSearch))
 			d.app.api.sidebarScroll = 0
 			d.invalidate()
 			return true
@@ -894,7 +894,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.authErr = ""
 		d.invalidate()
 	case "api-coll-toggle":
-		if d.app.api.toggleCollection(a.a) {
+		if apiToggleCollection(&d.app.api, a.a) {
 			d.invalidate()
 		}
 	case "api-details":
@@ -902,7 +902,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-coll":
 		api := &d.app.api
-		if a.n < 0 || a.n >= len(api.collections) || a.n == api.activeColl {
+		if a.n < 0 || a.n >= len(api.collections) {
+			return
+		}
+		if a.n == api.activeColl && api.activeReq >= 0 {
 			return
 		}
 		coll := api.collections[a.n]
@@ -924,6 +927,12 @@ func (d *nativeWindow) dispatch(a action) {
 		d.addAPIRequest()
 	case "api-req-save":
 		d.saveAPIRequest()
+	case "api-req-duplicate":
+		d.duplicateAPIRequest()
+	case "api-response-clear":
+		apiClearResponseSession(&d.app.api)
+		d.app.api.previousResponse, d.app.api.compareLine = nil, ""
+		d.invalidate()
 	case "ssh-toggle":
 		d.toggleSSHSession()
 	case "ssh-reconnect":

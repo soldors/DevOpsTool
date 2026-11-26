@@ -81,11 +81,7 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 	for _, c := range b.store.ListCollections() {
 		ac := apiCollection{id: c.ID, name: c.Name}
 		for _, r := range b.store.ListRequests(c.ID) {
-			spec := apiRequestSpec{id: r.ID, name: r.Name, method: string(r.Method), url: r.URL, body: r.Body, auth: string(r.AuthStyle), credRef: string(r.CredentialRef)}
-			for _, h := range r.Headers {
-				spec.headers = append(spec.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret})
-			}
-			ac.reqs = append(ac.reqs, spec)
+			ac.reqs = append(ac.reqs, apiSpecFromConfig(r))
 		}
 		a.collections = append(a.collections, ac)
 	}
@@ -292,7 +288,7 @@ func (d *nativeWindow) cancelLiveAPI() {
 // onLiveAPIResult applies a response only to the request view that started it.
 func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err error) {
 	a := &d.app.api
-	if a.activeSendID != sendID {
+	if !apiLatestSendWins(a.activeSendID, sendID) {
 		return // 旧请求结果作废
 	}
 	a.pending = false
@@ -349,6 +345,7 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 			}
 		}
 	}
+	d.updateAPIResponseComparison(out)
 	a.response = out
 	if d.app.module == moduleAPI {
 		d.invalidate()

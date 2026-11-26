@@ -1,0 +1,21 @@
+{"Time":"2026-11-26T23:58:04.4733683+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:58:04.4915232+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce"}
+{"Time":"2026-11-26T23:58:04.4920731+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"=== RUN   TestD31AuditRecordOnce\n"}
+{"Time":"2026-11-26T23:58:04.506053+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"--- PASS: TestD31AuditRecordOnce (0.01s)\n"}
+{"Time":"2026-11-26T23:58:04.506053+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Elapsed":0.01}
+{"Time":"2026-11-26T23:58:04.5086817+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord"}
+{"Time":"2026-11-26T23:58:04.5086817+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord","Output":"=== RUN   TestFollowupAuditClickUsesPaintedRecord\n"}
+{"Time":"2026-11-26T23:58:04.5135456+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord","Output":"--- PASS: TestFollowupAuditClickUsesPaintedRecord (0.00s)\n"}
+{"Time":"2026-11-26T23:58:04.5135456+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditClickUsesPaintedRecord","Elapsed":0}
+{"Time":"2026-11-26T23:58:04.5135456+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords"}
+{"Time":"2026-11-26T23:58:04.5135456+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords","Output":"=== RUN   TestFollowupAuditFilterDoesNotSwitchRecords\n"}
+{"Time":"2026-11-26T23:58:04.5140724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords","Output":"--- PASS: TestFollowupAuditFilterDoesNotSwitchRecords (0.00s)\n"}
+{"Time":"2026-11-26T23:58:04.5140724+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords","Elapsed":0}
+{"Time":"2026-11-26T23:58:04.5140724+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords"}
+{"Time":"2026-11-26T23:58:04.5140724+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords","Output":"=== RUN   TestFollowupAuditDistinctSameNameRecords\n"}
+{"Time":"2026-11-26T23:58:04.5145931+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords","Output":"--- PASS: TestFollowupAuditDistinctSameNameRecords (0.00s)\n"}
+{"Time":"2026-11-26T23:58:04.5145931+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords","Elapsed":0}
+{"Time":"2026-11-26T23:58:04.5245866+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:58:04.5302561+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.056s\n"}
+{"Time":"2026-11-26T23:58:04.5302561+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.057}
+

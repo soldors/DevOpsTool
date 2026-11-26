@@ -1,0 +1,25 @@
+{"Time":"2026-11-27T00:03:37.7074176+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:03:37.7277028+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords"}
+{"Time":"2026-11-27T00:03:37.7277028+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords","Output":"=== RUN   TestFollowupAuditFilterDoesNotSwitchRecords\n"}
+{"Time":"2026-11-27T00:03:37.7314956+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords","Output":"--- PASS: TestFollowupAuditFilterDoesNotSwitchRecords (0.00s)\n"}
+{"Time":"2026-11-27T00:03:37.7314956+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditFilterDoesNotSwitchRecords","Elapsed":0}
+{"Time":"2026-11-27T00:03:37.7314956+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditCompactKeyboardOpenAndClose"}
+{"Time":"2026-11-27T00:03:37.7314956+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditCompactKeyboardOpenAndClose","Output":"=== RUN   TestFollowupAuditCompactKeyboardOpenAndClose\n"}
+{"Time":"2026-11-27T00:03:37.7325654+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditCompactKeyboardOpenAndClose","Output":"--- PASS: TestFollowupAuditCompactKeyboardOpenAndClose (0.00s)\n"}
+{"Time":"2026-11-27T00:03:37.7325654+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditCompactKeyboardOpenAndClose","Elapsed":0}
+{"Time":"2026-11-27T00:03:37.7330938+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN02G126TraceToolbarPriority"}
+{"Time":"2026-11-27T00:03:37.7330938+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G126TraceToolbarPriority","Output":"=== RUN   TestN02G126TraceToolbarPriority\n"}
+{"Time":"2026-11-27T00:03:37.7336077+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G126TraceToolbarPriority","Output":"--- PASS: TestN02G126TraceToolbarPriority (0.00s)\n"}
+{"Time":"2026-11-27T00:03:37.7336077+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN02G126TraceToolbarPriority","Elapsed":0}
+{"Time":"2026-11-27T00:03:37.7336077+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN02G127TraceAuditDetailExposure"}
+{"Time":"2026-11-27T00:03:37.7336077+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G127TraceAuditDetailExposure","Output":"=== RUN   TestN02G127TraceAuditDetailExposure\n"}
+{"Time":"2026-11-27T00:03:37.7341228+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G127TraceAuditDetailExposure","Output":"--- PASS: TestN02G127TraceAuditDetailExposure (0.00s)\n"}
+{"Time":"2026-11-27T00:03:37.7341228+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN02G127TraceAuditDetailExposure","Elapsed":0}
+{"Time":"2026-11-27T00:03:37.7341228+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN02G128AuditFilterAndEmptyRecovery"}
+{"Time":"2026-11-27T00:03:37.7341228+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G128AuditFilterAndEmptyRecovery","Output":"=== RUN   TestN02G128AuditFilterAndEmptyRecovery\n"}
+{"Time":"2026-11-27T00:03:37.7347668+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN02G128AuditFilterAndEmptyRecovery","Output":"--- PASS: TestN02G128AuditFilterAndEmptyRecovery (0.00s)\n"}
+{"Time":"2026-11-27T00:03:37.7347668+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN02G128AuditFilterAndEmptyRecovery","Elapsed":0}
+{"Time":"2026-11-27T00:03:37.7530761+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:03:37.7576597+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.050s\n"}
+{"Time":"2026-11-27T00:03:37.7576597+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.05}
+
