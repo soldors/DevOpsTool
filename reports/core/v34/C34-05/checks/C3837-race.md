@@ -3,3 +3,4 @@
 缺项：`-race` 需要 cgo 与 gcc；本机 `cgo: C compiler "gcc" not found`。
 最短复跑：安装 mingw-w64 后 `set CGO_ENABLED=1 && go test ./internal/core/... -race -count=1`。
 
+
