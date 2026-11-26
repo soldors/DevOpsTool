@@ -144,6 +144,22 @@ func freezeRequest(req Request) Request {
 		copy(columns, req.Columns)
 		req.Columns = columns
 	}
+	// 深拷贝快照：任务开始后调用方对原快照的行、列或目标变更不得影响本次导出。
+	if snap := req.Snapshot; snap != nil {
+		frozen := *snap
+		frozen.Target = snap.Target
+		if snap.Columns != nil {
+			frozen.Columns = append([]core.Column(nil), snap.Columns...)
+		}
+		if snap.Rows != nil {
+			rows := make([]core.Row, len(snap.Rows))
+			for i, row := range snap.Rows {
+				rows[i] = append(core.Row(nil), row...)
+			}
+			frozen.Rows = rows
+		}
+		req.Snapshot = &frozen
+	}
 	return req
 }
 

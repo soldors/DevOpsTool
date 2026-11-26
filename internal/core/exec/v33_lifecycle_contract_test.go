@@ -2,6 +2,7 @@ package exec
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,9 +33,10 @@ func TestStartDoesNotWaitForConnectingSubscriber(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	started := make(chan struct{})
+	var once sync.Once
 	events.Subscribe(func(event core.Event) {
 		if event.State == string(core.RunConnecting) {
-			close(started)
+			once.Do(func() { close(started) })
 			<-release
 		}
 	})

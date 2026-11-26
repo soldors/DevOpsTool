@@ -1,0 +1,6 @@
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-output","Output":"# opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]\n"}
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-output","Output":"internal\\adapters\\postgres\\v34_resources_live_test.go:130:66: err.Message undefined (type error has no field or method Message)\n"}
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-fail"}
+{"Time":"2026-11-26T12:08:46.7537032+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T12:08:46.7537032+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"FAIL\topstool/internal/adapters/postgres [build failed]\n"}
+{"Time":"2026-11-26T12:08:46.7537032+08:00","Action":"fail","Package":"opstool/internal/adapters/postgres","Elapsed":0,"FailedBuild":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]"}

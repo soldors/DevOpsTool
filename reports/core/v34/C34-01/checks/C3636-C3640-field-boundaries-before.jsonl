@@ -1,0 +1,6 @@
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-output","Output":"# opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]\n"}
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-output","Output":"internal\\adapters\\postgres\\v34_field_boundaries_live_test.go:95:27: assignment mismatch: 3 variables but New().ColumnsForRef returns 2 values\n"}
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-fail"}
+{"Time":"2026-11-26T12:01:49.6329327+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T12:01:49.6334424+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"FAIL\topstool/internal/adapters/postgres [build failed]\n"}
+{"Time":"2026-11-26T12:01:49.6334424+08:00","Action":"fail","Package":"opstool/internal/adapters/postgres","Elapsed":0.001,"FailedBuild":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]"}

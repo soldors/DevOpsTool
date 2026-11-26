@@ -1,0 +1,169 @@
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"# opstool/internal/core/exec [opstool/internal/core/exec.test]\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"internal\\core\\exec\\lifecycle.go:163:3: undefined: ce\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"internal\\core\\exec\\lifecycle.go:164:89: undefined: ce\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"internal\\core\\exec\\lifecycle.go:166:3: undefined: ce\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"internal\\core\\exec\\lifecycle.go:167:89: undefined: ce\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-fail"}
+{"Time":"2026-11-26T12:24:12.9267484+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T12:24:12.9267484+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"FAIL\topstool/internal/core/exec [build failed]\n"}
+{"Time":"2026-11-26T12:24:12.9267484+08:00","Action":"fail","Package":"opstool/internal/core/exec","Elapsed":0,"FailedBuild":"opstool/internal/core/exec [opstool/internal/core/exec.test]"}
+{"Time":"2026-11-26T12:24:13.4820283+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestQuoteIdentifier"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestQuoteIdentifier","Output":"=== RUN   TestQuoteIdentifier\n"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestQuoteIdentifier","Output":"--- PASS: TestQuoteIdentifier (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestQuoteIdentifier","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestRelationKindMapping"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRelationKindMapping","Output":"=== RUN   TestRelationKindMapping\n"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRelationKindMapping","Output":"--- PASS: TestRelationKindMapping (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestRelationKindMapping","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults","Output":"=== RUN   TestPageDefaults\n"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults","Output":"--- PASS: TestPageDefaults (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestPageDefaults","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes","Output":"=== RUN   TestNight30C1SnapshotShapes\n"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/short_row_is_padded_with_null"}
+{"Time":"2026-11-26T12:24:13.5024899+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/short_row_is_padded_with_null","Output":"=== RUN   TestNight30C1SnapshotShapes/short_row_is_padded_with_null\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/short_row_is_padded_with_null","Output":"--- PASS: TestNight30C1SnapshotShapes/short_row_is_padded_with_null (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/short_row_is_padded_with_null","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/empty_row_preserves_columns"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/empty_row_preserves_columns","Output":"=== RUN   TestNight30C1SnapshotShapes/empty_row_preserves_columns\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/empty_row_preserves_columns","Output":"--- PASS: TestNight30C1SnapshotShapes/empty_row_preserves_columns (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/empty_row_preserves_columns","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot","Output":"=== RUN   TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot","Output":"--- PASS: TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/extra_values_reject_incomplete_snapshot","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot","Output":"=== RUN   TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot","Output":"--- PASS: TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/value_failure_returns_no_partial_snapshot","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot","Output":"=== RUN   TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot","Output":"--- PASS: TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes/stream_failure_returns_no_partial_snapshot","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes","Output":"--- PASS: TestNight30C1SnapshotShapes (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C1SnapshotShapes","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C19UnknownOIDDoesNotGuessType"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C19UnknownOIDDoesNotGuessType","Output":"=== RUN   TestNight30C19UnknownOIDDoesNotGuessType\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C19UnknownOIDDoesNotGuessType","Output":"--- PASS: TestNight30C19UnknownOIDDoesNotGuessType (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNight30C19UnknownOIDDoesNotGuessType","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURL"}
+{"Time":"2026-11-26T12:24:13.5030073+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURL","Output":"=== RUN   TestBuildConnURL\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURL","Output":"--- PASS: TestBuildConnURL (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURL","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURLValidation"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURLValidation","Output":"=== RUN   TestBuildConnURLValidation\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURLValidation","Output":"--- PASS: TestBuildConnURLValidation (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestBuildConnURLValidation","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNormalTLSMode"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNormalTLSMode","Output":"=== RUN   TestNormalTLSMode\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNormalTLSMode","Output":"--- PASS: TestNormalTLSMode (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNormalTLSMode","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyServerErrors"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyServerErrors","Output":"=== RUN   TestClassifyServerErrors\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyServerErrors","Output":"--- PASS: TestClassifyServerErrors (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyServerErrors","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyContextAndTLS"}
+{"Time":"2026-11-26T12:24:13.5035243+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyContextAndTLS","Output":"=== RUN   TestClassifyContextAndTLS\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyContextAndTLS","Output":"--- PASS: TestClassifyContextAndTLS (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyContextAndTLS","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyScrubsSecrets"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyScrubsSecrets","Output":"=== RUN   TestClassifyScrubsSecrets\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyScrubsSecrets","Output":"--- PASS: TestClassifyScrubsSecrets (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestClassifyScrubsSecrets","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestEffectivePermission"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestEffectivePermission","Output":"=== RUN   TestEffectivePermission\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestEffectivePermission","Output":"--- PASS: TestEffectivePermission (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestEffectivePermission","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormatting"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormatting","Output":"=== RUN   TestCellFormatting\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormatting","Output":"--- PASS: TestCellFormatting (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormatting","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant","Output":"=== RUN   TestCellFormattingPreservesTimestamptzInstant\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamptz"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamptz","Output":"=== RUN   TestCellFormattingPreservesTimestamptzInstant/timestamptz\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamptz","Output":"--- PASS: TestCellFormattingPreservesTimestamptzInstant/timestamptz (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamptz","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamp"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamp","Output":"=== RUN   TestCellFormattingPreservesTimestamptzInstant/timestamp\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamp","Output":"--- PASS: TestCellFormattingPreservesTimestamptzInstant/timestamp (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/timestamp","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/date"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/date","Output":"=== RUN   TestCellFormattingPreservesTimestamptzInstant/date\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/date","Output":"--- PASS: TestCellFormattingPreservesTimestamptzInstant/date (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant/date","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant","Output":"--- PASS: TestCellFormattingPreservesTimestamptzInstant (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestCellFormattingPreservesTimestamptzInstant","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetEnforcesSession"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetEnforcesSession","Output":"=== RUN   TestRegressionReadOnlyTargetEnforcesSession\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetEnforcesSession","Output":"--- PASS: TestRegressionReadOnlyTargetEnforcesSession (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetEnforcesSession","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetDrivesAdapter"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetDrivesAdapter","Output":"=== RUN   TestRegressionReadOnlyTargetDrivesAdapter\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetDrivesAdapter","Output":"--- PASS: TestRegressionReadOnlyTargetDrivesAdapter (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionReadOnlyTargetDrivesAdapter","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionTLSModeMatrix"}
+{"Time":"2026-11-26T12:24:13.504044+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionTLSModeMatrix","Output":"=== RUN   TestRegressionTLSModeMatrix\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionTLSModeMatrix","Output":"--- PASS: TestRegressionTLSModeMatrix (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionTLSModeMatrix","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionChineseIdentifiersAndEmptyObjects"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionChineseIdentifiersAndEmptyObjects","Output":"=== RUN   TestRegressionChineseIdentifiersAndEmptyObjects\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionChineseIdentifiersAndEmptyObjects","Output":"--- PASS: TestRegressionChineseIdentifiersAndEmptyObjects (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestRegressionChineseIdentifiersAndEmptyObjects","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestPreviewTruncation"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestPreviewTruncation","Output":"=== RUN   TestPreviewTruncation\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestPreviewTruncation","Output":"--- PASS: TestPreviewTruncation (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestPreviewTruncation","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestExactlyAtLimitNotTruncated"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestExactlyAtLimitNotTruncated","Output":"=== RUN   TestExactlyAtLimitNotTruncated\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestExactlyAtLimitNotTruncated","Output":"--- PASS: TestExactlyAtLimitNotTruncated (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestExactlyAtLimitNotTruncated","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestZeroRowsIsLegal"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestZeroRowsIsLegal","Output":"=== RUN   TestZeroRowsIsLegal\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestZeroRowsIsLegal","Output":"--- PASS: TestZeroRowsIsLegal (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestZeroRowsIsLegal","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestNullVsEmptyString"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNullVsEmptyString","Output":"=== RUN   TestNullVsEmptyString\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestNullVsEmptyString","Output":"--- PASS: TestNullVsEmptyString (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestNullVsEmptyString","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestTypedValues"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestTypedValues","Output":"=== RUN   TestTypedValues\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestTypedValues","Output":"--- PASS: TestTypedValues (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestTypedValues","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestReadInterruption"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestReadInterruption","Output":"=== RUN   TestReadInterruption\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestReadInterruption","Output":"--- PASS: TestReadInterruption (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestReadInterruption","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestCommandOnlyResult"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCommandOnlyResult","Output":"=== RUN   TestCommandOnlyResult\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCommandOnlyResult","Output":"--- PASS: TestCommandOnlyResult (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestCommandOnlyResult","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestCompletedAtAndElapsed"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCompletedAtAndElapsed","Output":"=== RUN   TestCompletedAtAndElapsed\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestCompletedAtAndElapsed","Output":"--- PASS: TestCompletedAtAndElapsed (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestCompletedAtAndElapsed","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns","Output":"=== RUN   TestC3621PreviewAllColumns\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns","Output":"--- PASS: TestC3621PreviewAllColumns (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns","Output":"=== RUN   TestC3622PreviewExplicitColumns\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns","Output":"--- PASS: TestC3622PreviewExplicitColumns (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection","Output":"=== RUN   TestC3623PreviewEmptySelection\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection","Output":"--- PASS: TestC3623PreviewEmptySelection (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit","Output":"=== RUN   TestC3624PreviewFixedLimit\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit","Output":"--- PASS: TestC3624PreviewFixedLimit (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget","Output":"=== RUN   TestC3625PreviewWithoutUsableTarget\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget","Output":"--- PASS: TestC3625PreviewWithoutUsableTarget (0.00s)\n"}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget","Elapsed":0}
+{"Time":"2026-11-26T12:24:13.5045792+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T12:24:13.5078222+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t0.026s\n"}
+{"Time":"2026-11-26T12:24:13.5078222+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":0.026}

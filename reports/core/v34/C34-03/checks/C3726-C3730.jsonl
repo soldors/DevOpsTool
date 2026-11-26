@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T15:55:32.3082118+08:00","Action":"start","Package":"opstool/internal/core/result"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestC3726ReuseSnapshot"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3726ReuseSnapshot","Output":"=== RUN   TestC3726ReuseSnapshot\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3726ReuseSnapshot","Output":"--- PASS: TestC3726ReuseSnapshot (0.00s)\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestC3726ReuseSnapshot","Elapsed":0}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestC3727FilterSwitch"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3727FilterSwitch","Output":"=== RUN   TestC3727FilterSwitch\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3727FilterSwitch","Output":"--- PASS: TestC3727FilterSwitch (0.00s)\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestC3727FilterSwitch","Elapsed":0}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestC3728MultiTab"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3728MultiTab","Output":"=== RUN   TestC3728MultiTab\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3728MultiTab","Output":"--- PASS: TestC3728MultiTab (0.00s)\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestC3728MultiTab","Elapsed":0}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestC3729DuringReconnect"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3729DuringReconnect","Output":"=== RUN   TestC3729DuringReconnect\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3729DuringReconnect","Output":"--- PASS: TestC3729DuringReconnect (0.00s)\n"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestC3729DuringReconnect","Elapsed":0}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"run","Package":"opstool/internal/core/result","Test":"TestC3730OldRunID"}
+{"Time":"2026-11-26T15:55:32.3302488+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3730OldRunID","Output":"=== RUN   TestC3730OldRunID\n"}
+{"Time":"2026-11-26T15:55:32.3308106+08:00","Action":"output","Package":"opstool/internal/core/result","Test":"TestC3730OldRunID","Output":"--- PASS: TestC3730OldRunID (0.00s)\n"}
+{"Time":"2026-11-26T15:55:32.3308106+08:00","Action":"pass","Package":"opstool/internal/core/result","Test":"TestC3730OldRunID","Elapsed":0}
+{"Time":"2026-11-26T15:55:32.3308106+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
+{"Time":"2026-11-26T15:55:32.3343139+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.026s\n"}
+{"Time":"2026-11-26T15:55:32.3343139+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.026}

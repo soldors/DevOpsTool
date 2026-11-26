@@ -1,0 +1,7 @@
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-output","Output":"# opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]\n"}
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-output","Output":"internal\\adapters\\postgres\\v34_field_boundaries_live_test.go:96:25: invalid argument: tail (variable of struct type browse.ColumnPage) for built-in len\n"}
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-output","Output":"internal\\adapters\\postgres\\v34_field_boundaries_live_test.go:96:45: cannot index tail (variable of struct type browse.ColumnPage)\n"}
+{"ImportPath":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]","Action":"build-fail"}
+{"Time":"2026-11-26T12:02:42.494519+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T12:02:42.494519+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"FAIL\topstool/internal/adapters/postgres [build failed]\n"}
+{"Time":"2026-11-26T12:02:42.494519+08:00","Action":"fail","Package":"opstool/internal/adapters/postgres","Elapsed":0,"FailedBuild":"opstool/internal/adapters/postgres [opstool/internal/adapters/postgres.test]"}

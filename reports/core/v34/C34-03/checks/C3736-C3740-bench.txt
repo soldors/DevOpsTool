@@ -1,0 +1,13 @@
+goos: windows
+goarch: amd64
+pkg: opstool/internal/core/result
+cpu: 12th Gen Intel(R) Core(TM) i7-12700H
+BenchmarkC3736Overview1k8-20          	      50	    586902 ns/op	    6806 B/op	      29 allocs/op
+BenchmarkC3737Overview10k12-20        	      50	   8351518 ns/op	   83579 B/op	     213 allocs/op
+BenchmarkC3738OverviewMixed-20        	      50	   1040302 ns/op	    9591 B/op	      47 allocs/op
+BenchmarkC3739OverviewLongField-20    	      50	  18269024 ns/op	   15864 B/op	      87 allocs/op
+BenchmarkC3740OverviewRepeat-20       	      50	    668834 ns/op	   93657 B/op	    1775 allocs/op
+PASS
+ok  	opstool/internal/core/result	1.502s
+
+

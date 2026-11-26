@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T16:28:41.5040528+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T16:28:41.5232584+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3761ParentMissing"}
+{"Time":"2026-11-26T16:28:41.5237865+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3761ParentMissing","Output":"=== RUN   TestC3761ParentMissing\n"}
+{"Time":"2026-11-26T16:28:41.5259332+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3761ParentMissing","Output":"--- PASS: TestC3761ParentMissing (0.00s)\n"}
+{"Time":"2026-11-26T16:28:41.5259332+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3761ParentMissing","Elapsed":0}
+{"Time":"2026-11-26T16:28:41.5259332+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3762TargetIsDir"}
+{"Time":"2026-11-26T16:28:41.5259332+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3762TargetIsDir","Output":"=== RUN   TestC3762TargetIsDir\n"}
+{"Time":"2026-11-26T16:28:41.5264634+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3762TargetIsDir","Output":"--- PASS: TestC3762TargetIsDir (0.00s)\n"}
+{"Time":"2026-11-26T16:28:41.5264634+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3762TargetIsDir","Elapsed":0}
+{"Time":"2026-11-26T16:28:41.5264634+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3763FileLocked"}
+{"Time":"2026-11-26T16:28:41.5264634+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3763FileLocked","Output":"=== RUN   TestC3763FileLocked\n"}
+{"Time":"2026-11-26T16:28:41.5280865+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3763FileLocked","Output":"--- PASS: TestC3763FileLocked (0.00s)\n"}
+{"Time":"2026-11-26T16:28:41.5280865+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3763FileLocked","Elapsed":0}
+{"Time":"2026-11-26T16:28:41.5280865+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3764NameConflict"}
+{"Time":"2026-11-26T16:28:41.5280865+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3764NameConflict","Output":"=== RUN   TestC3764NameConflict\n"}
+{"Time":"2026-11-26T16:28:41.5291913+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3764NameConflict","Output":"--- PASS: TestC3764NameConflict (0.00s)\n"}
+{"Time":"2026-11-26T16:28:41.5291913+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3764NameConflict","Elapsed":0}
+{"Time":"2026-11-26T16:28:41.5291913+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3765TooLongPath"}
+{"Time":"2026-11-26T16:28:41.5291913+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3765TooLongPath","Output":"=== RUN   TestC3765TooLongPath\n"}
+{"Time":"2026-11-26T16:28:41.5297973+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3765TooLongPath","Output":"--- PASS: TestC3765TooLongPath (0.00s)\n"}
+{"Time":"2026-11-26T16:28:41.5297973+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3765TooLongPath","Elapsed":0}
+{"Time":"2026-11-26T16:28:41.5297973+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T16:28:41.5339311+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.030s\n"}
+{"Time":"2026-11-26T16:28:41.5339311+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.03}
+

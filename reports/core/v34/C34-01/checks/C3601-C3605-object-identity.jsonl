@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T11:44:40.3699709+08:00","Action":"start","Package":"opstool/internal/core/browse"}
+{"Time":"2026-11-26T11:44:40.3944829+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3601SameNameAcrossDatabases"}
+{"Time":"2026-11-26T11:44:40.3950087+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3601SameNameAcrossDatabases","Output":"=== RUN   TestC3601SameNameAcrossDatabases\n"}
+{"Time":"2026-11-26T11:44:40.4156136+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3601SameNameAcrossDatabases","Output":"    v34_object_test.go:91: database refs: object:30:asset-696bb0f43cb3f427f9af6ea5:8:postgres:4:db_a:6:public:7:servers:5:table | object:30:asset-696bb0f43cb3f427f9af6ea5:8:postgres:4:db_b:6:public:7:servers:5:table\n"}
+{"Time":"2026-11-26T11:44:40.4224248+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3601SameNameAcrossDatabases","Output":"--- PASS: TestC3601SameNameAcrossDatabases (0.02s)\n"}
+{"Time":"2026-11-26T11:44:40.4224248+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3601SameNameAcrossDatabases","Elapsed":0.02}
+{"Time":"2026-11-26T11:44:40.4224248+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3602SameNameAcrossSchemas"}
+{"Time":"2026-11-26T11:44:40.4224248+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3602SameNameAcrossSchemas","Output":"=== RUN   TestC3602SameNameAcrossSchemas\n"}
+{"Time":"2026-11-26T11:44:40.4367325+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3602SameNameAcrossSchemas","Output":"--- PASS: TestC3602SameNameAcrossSchemas (0.02s)\n"}
+{"Time":"2026-11-26T11:44:40.4367325+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3602SameNameAcrossSchemas","Elapsed":0.02}
+{"Time":"2026-11-26T11:44:40.4367325+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3603SameNameAcrossConnections"}
+{"Time":"2026-11-26T11:44:40.4367325+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3603SameNameAcrossConnections","Output":"=== RUN   TestC3603SameNameAcrossConnections\n"}
+{"Time":"2026-11-26T11:44:40.4575708+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3603SameNameAcrossConnections","Output":"--- PASS: TestC3603SameNameAcrossConnections (0.02s)\n"}
+{"Time":"2026-11-26T11:44:40.4575708+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3603SameNameAcrossConnections","Elapsed":0.02}
+{"Time":"2026-11-26T11:44:40.4575708+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3604OldObjectAfterPageSwitch"}
+{"Time":"2026-11-26T11:44:40.4575708+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3604OldObjectAfterPageSwitch","Output":"=== RUN   TestC3604OldObjectAfterPageSwitch\n"}
+{"Time":"2026-11-26T11:44:40.4680882+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3604OldObjectAfterPageSwitch","Output":"--- PASS: TestC3604OldObjectAfterPageSwitch (0.01s)\n"}
+{"Time":"2026-11-26T11:44:40.4680882+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3604OldObjectAfterPageSwitch","Elapsed":0.01}
+{"Time":"2026-11-26T11:44:40.4680882+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3605DeletedObjectKeepsReference"}
+{"Time":"2026-11-26T11:44:40.4680882+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3605DeletedObjectKeepsReference","Output":"=== RUN   TestC3605DeletedObjectKeepsReference\n"}
+{"Time":"2026-11-26T11:44:40.4783967+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3605DeletedObjectKeepsReference","Output":"--- PASS: TestC3605DeletedObjectKeepsReference (0.01s)\n"}
+{"Time":"2026-11-26T11:44:40.4783967+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3605DeletedObjectKeepsReference","Elapsed":0.01}
+{"Time":"2026-11-26T11:44:40.4783967+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"PASS\n"}
+{"Time":"2026-11-26T11:44:40.4823569+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"ok  \topstool/internal/core/browse\t0.112s\n"}
+{"Time":"2026-11-26T11:44:40.4823569+08:00","Action":"pass","Package":"opstool/internal/core/browse","Elapsed":0.112}

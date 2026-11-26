@@ -27,7 +27,7 @@ type rowSource interface {
 //   - 零行是合法结果，Columns 仍保留；
 //   - 无字段集（非查询语句）时以 Notice 返回命令标签；
 //   - 读值中断或流错误返回分类错误（结果读中断状态）。
-func buildSnapshot(src rowSource, limit int, t core.Target, sql string, permission core.PermissionState, started time.Time) (*core.ResultSnapshot, error) {
+func buildSnapshot(src rowSource, limit int, t core.Target, sql string, permission core.PermissionState, started time.Time, onFirstRow ...func()) (*core.ResultSnapshot, error) {
 	if limit <= 0 {
 		limit = core.PreviewRowLimit
 	}
@@ -63,6 +63,9 @@ func buildSnapshot(src rowSource, limit int, t core.Target, sql string, permissi
 			row[i] = cellFrom(value, columns[i].TypeName)
 		}
 		rows = append(rows, row)
+		if len(rows) == 1 && len(onFirstRow) > 0 && onFirstRow[0] != nil {
+			onFirstRow[0]()
+		}
 	}
 	if err := src.Err(); err != nil {
 		// 结果读中断：连接/流异常归为分类错误。
