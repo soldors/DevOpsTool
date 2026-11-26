@@ -24,3 +24,8 @@ D3822,PARTIAL,d1699a0c,SOURCE,checks/D3822-remote.md,,负坐标屏需目标机
 D3823,PARTIAL,d1699a0c,SOURCE,checks/D3823-remote.md,,RDP 断开需远程会话
 D3824,PARTIAL,d1699a0c,SOURCE,checks/D3824-remote.md,,RDP 重连需远程会话
 D3825,PASS,d1699a0c,SOURCE,checks/D3825-remote.md,,模拟样本对应表：SIM_DPI 96/120/144（v32 D3393）与本机 150%（D3646）与目标项逐条对应，见 D3825 表
+D3826,PASS,598b0bec,INJECT,checks/D3826-userpath.md,,会话继续编辑：多标签文本与选区保持（D33-02 D3671-D3675）
+D3827,PASS,598b0bec,INJECT,checks/D3827-userpath.md,,执行和取消：runID 单终态与取消（D33-02 D3681-D3685）
+D3828,PASS,598b0bec,INJECT,checks/D3828-userpath.md,,复制与导出：原值与 CSV 读回（D33-03 D3706-D3710/D3726-D3730）
+D3829,PASS,598b0bec,INJECT,checks/D3829-userpath.md,,历史详情：同名/前插/脱敏（D33-03 D3731-D3735）
+D3830,PASS,598b0bec,INJECT,checks/D3830-userpath.md,,输入和读屏待验复跑：IME 注入路径已验 读屏 PARTIAL（D33-02 D3676-D3680/D33-04 D3771-D3775）
