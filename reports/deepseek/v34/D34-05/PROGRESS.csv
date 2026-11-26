@@ -24,3 +24,8 @@ D4072,PARTIAL,94caf29b,TARGET,checks/D4072-env.md,,Win10需目标机
 D4073,PARTIAL,94caf29b,TARGET,checks/D4073-env.md,,Win11独立机需目标机
 D4074,PARTIAL,94caf29b,TARGET,checks/D4074-env.md,,异DPI需目标机
 D4075,PARTIAL,94caf29b,TARGET,checks/D4075-env.md,,RDP需远程会话
+D4076,PARTIAL,cdfbd0ff,LOCAL,checks/D4076-env.md,,微软拼音需独占前台
+D4077,PARTIAL,cdfbd0ff,LOCAL,checks/D4077-env.md,,系统剪贴板需独占前台
+D4078,PARTIAL,cdfbd0ff,LOCAL,checks/D4078-env.md,,原生另存为需独占前台
+D4079,PARTIAL,cdfbd0ff,LOCAL,checks/D4079-env.md,,标题栏实体按键需独占前台
+D4080,PARTIAL,cdfbd0ff,LOCAL,checks/D4080-env.md,,读屏需独占前台
