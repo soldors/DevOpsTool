@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T13:26:13.3786872+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T13:26:13.4085881+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34FontTitlebar"}
+{"Time":"2026-11-26T13:26:13.4085881+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontTitlebar","Output":"=== RUN   TestV34FontTitlebar\n"}
+{"Time":"2026-11-26T13:26:13.4151995+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontTitlebar","Output":"--- PASS: TestV34FontTitlebar (0.01s)\n"}
+{"Time":"2026-11-26T13:26:13.4151995+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34FontTitlebar","Elapsed":0.01}
+{"Time":"2026-11-26T13:26:13.4151995+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34FontPreviewButtons"}
+{"Time":"2026-11-26T13:26:13.4151995+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontPreviewButtons","Output":"=== RUN   TestV34FontPreviewButtons\n"}
+{"Time":"2026-11-26T13:26:14.3368686+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontPreviewButtons","Output":"--- PASS: TestV34FontPreviewButtons (0.92s)\n"}
+{"Time":"2026-11-26T13:26:14.3368686+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34FontPreviewButtons","Elapsed":0.92}
+{"Time":"2026-11-26T13:26:14.3368686+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34DangerIconTokens"}
+{"Time":"2026-11-26T13:26:14.3368686+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DangerIconTokens","Output":"=== RUN   TestV34DangerIconTokens\n"}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DangerIconTokens","Output":"--- PASS: TestV34DangerIconTokens (0.00s)\n"}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34DangerIconTokens","Elapsed":0}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34FontEmptyStack"}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontEmptyStack","Output":"=== RUN   TestV34FontEmptyStack\n"}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontEmptyStack","Output":"--- PASS: TestV34FontEmptyStack (0.00s)\n"}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34FontEmptyStack","Elapsed":0}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34FontCJK"}
+{"Time":"2026-11-26T13:26:14.3373902+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontCJK","Output":"=== RUN   TestV34FontCJK\n"}
+{"Time":"2026-11-26T13:26:14.3395388+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34FontCJK","Output":"--- PASS: TestV34FontCJK (0.00s)\n"}
+{"Time":"2026-11-26T13:26:14.3395388+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34FontCJK","Elapsed":0}
+{"Time":"2026-11-26T13:26:14.3494583+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T13:26:14.3581326+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.979s\n"}
+{"Time":"2026-11-26T13:26:14.3581326+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.979}
