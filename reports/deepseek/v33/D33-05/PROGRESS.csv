@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3801,PASS,736a7234,BUILD,checks/D3801-candidate.md,,标准 x64 由 12508663 构建 PE=x86-64 smoke=0
+D3802,PASS,736a7234,BUILD,checks/D3802-candidate.md,,标准 x86 PE=i386 smoke=0
+D3803,PASS,736a7234,BUILD,checks/D3803-candidate.md,,Win7 x64 用补丁 Go 构建 PE=x86-64 smoke=0
+D3804,PASS,736a7234,BUILD,checks/D3804-candidate.md,,Win7 x86 用补丁 Go 构建 PE=i386 smoke=0
+D3805,PASS,736a7234,BUILD,checks/D3805-candidate.md,,四份 SHA256 与源码 12508663 对应
