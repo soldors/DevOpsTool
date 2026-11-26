@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T23:42:41.5497053+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:42:41.5725791+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3861DuplicateAnonymous"}
+{"Time":"2026-11-26T23:42:41.5725791+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3861DuplicateAnonymous","Output":"=== RUN   TestG3861DuplicateAnonymous\n"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3861DuplicateAnonymous","Output":"--- PASS: TestG3861DuplicateAnonymous (0.00s)\n"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3861DuplicateAnonymous","Elapsed":0}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3862DuplicateIndependent"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3862DuplicateIndependent","Output":"=== RUN   TestG3862DuplicateIndependent\n"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3862DuplicateIndependent","Output":"--- PASS: TestG3862DuplicateIndependent (0.00s)\n"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3862DuplicateIndependent","Elapsed":0}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3863DuplicateSameName"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3863DuplicateSameName","Output":"=== RUN   TestG3863DuplicateSameName\n"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3863DuplicateSameName","Output":"--- PASS: TestG3863DuplicateSameName (0.00s)\n"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3863DuplicateSameName","Elapsed":0}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3864DuplicateDraftKept"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3864DuplicateDraftKept","Output":"=== RUN   TestG3864DuplicateDraftKept\n"}
+{"Time":"2026-11-26T23:42:41.5731463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3864DuplicateDraftKept","Output":"--- PASS: TestG3864DuplicateDraftKept (0.00s)\n"}
+{"Time":"2026-11-26T23:42:41.5737122+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3864DuplicateDraftKept","Elapsed":0}
+{"Time":"2026-11-26T23:42:41.5737122+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG3865DuplicateExistingConflict"}
+{"Time":"2026-11-26T23:42:41.5737122+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3865DuplicateExistingConflict","Output":"=== RUN   TestG3865DuplicateExistingConflict\n"}
+{"Time":"2026-11-26T23:42:41.5737122+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG3865DuplicateExistingConflict","Output":"--- PASS: TestG3865DuplicateExistingConflict (0.00s)\n"}
+{"Time":"2026-11-26T23:42:41.5737122+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG3865DuplicateExistingConflict","Elapsed":0}
+{"Time":"2026-11-26T23:42:41.5759062+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:42:41.5791033+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.029s\n"}
+{"Time":"2026-11-26T23:42:41.5791033+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.029}
+
