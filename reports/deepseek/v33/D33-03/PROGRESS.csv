@@ -44,8 +44,8 @@ D3742,PASS,23b8d698,INJECT,checks/D3741-3744-json.log,TestV33LongFieldCopy,40段
 D3743,PASS,23b8d698,INJECT,checks/D3741-3744-json.log,TestV33MultiPageReachable,60行三页翻页后page/result-grid/run可达
 D3744,PASS,23b8d698,INJECT,checks/D3741-3744-json.log,TestV33HighDPIReachable,144DPI下主操作可达且不越客户区
 D3745,PARTIAL,23b8d698,LOCAL,checks/D3745-narrator-status.md,,Narrator结果状态播报需独占桌面 注入层状态区分已验
-D3746,PASS,dfda75db,SOURCE,checks/D3746-source-row-sample.md,,宽表源行样本与复验命令
-D3747,PASS,dfda75db,SOURCE,checks/D3747-file-hash-sample.md,,导出文件样本(BOM+CRLF+3列)与哈希复验方式
-D3748,PASS,dfda75db,SOURCE,checks/D3748-original-readback.md,,NULL/空串/高精度/代理对原值回读样本
-D3749,PASS,dfda75db,SOURCE,checks/D3749-failure-focus.md,,七类故障与焦点证据及逐个复验命令
-D3750,PASS,e56c161b,SOURCE,checks/D3750-handoff.md,,包FINAL/INTEGRATION提交 交接D33-04
+D3746,PASS,10d017b6,SOURCE,checks/D3746-source-row-sample.md,,宽表源行样本与复验命令
+D3747,PASS,10d017b6,SOURCE,checks/D3747-file-hash-sample.md,,导出文件样本(BOM+CRLF+3列)与哈希复验方式
+D3748,PASS,10d017b6,SOURCE,checks/D3748-original-readback.md,,NULL/空串/高精度/代理对原值回读样本
+D3749,PASS,10d017b6,SOURCE,checks/D3749-failure-focus.md,,七类故障与焦点证据及逐个复验命令
+D3750,PASS,10d017b6,SOURCE,checks/D3750-handoff.md,,包FINAL/INTEGRATION提交 交接D33-04
