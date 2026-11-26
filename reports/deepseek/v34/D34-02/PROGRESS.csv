@@ -19,8 +19,8 @@ D3917,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
 D3918,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
 D3919,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
 D3920,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
-D3921,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,取消与成功竞争：晚到成功事件不覆盖已取消状态
-D3922,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,标签A切B：时间线按会话独立
-D3923,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,模块切换：状态在模块往返后保持
-D3924,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,关闭后台标签：活动会话状态不受影响
-D3925,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,快速再次执行：两次提交得到不同 RunID
+D3921,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
+D3922,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
+D3923,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
+D3924,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
+D3925,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
