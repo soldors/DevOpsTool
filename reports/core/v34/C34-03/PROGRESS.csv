@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3701,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3701OverviewEmpty,空结果概览零行且列统计为0
+C3702,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3702OverviewAtLimit,正好上限时Truncated为false
+C3703,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3703OverviewOverLimit,超上限时按快照截断标记报告
+C3704,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3704OverviewStaleResult,旧快照概览保留自身RunID不串新结果
+C3705,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3705OverviewReuseView,同一视图重复概览稳定且不改快照
