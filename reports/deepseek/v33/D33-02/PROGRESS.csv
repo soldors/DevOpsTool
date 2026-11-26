@@ -34,3 +34,8 @@ D3682,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33RunningStateLabel,�
 D3683,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33CancelingRunID,stop后runID不变并到达终态
 D3684,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33RetryNewRunID,失败后重试产生新runID且达终态
 D3685,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33LateTerminalIgnored,旧runID迟到失败事件不替换当前runID与状态
+D3686,PARTIAL,340400c0,LOCAL,checks/D3686-entity-f5.md,,实体F5送达需独占前台 提交与目标冻结已INJECT验证
+D3687,PARTIAL,340400c0,LOCAL,checks/D3687-entity-ctrlenter.md,,实体Ctrl+Enter送达需前台 反向选区归一已验
+D3688,PARTIAL,340400c0,LOCAL,checks/D3688-clipboard-multiline.md,,真实多行剪贴板粘贴需前台 字节完整与夹紧已验
+D3689,PARTIAL,340400c0,LOCAL,checks/D3689-find-close-focus.md,,实体Esc关闭查找回焦需前台 注入层已验
+D3690,PARTIAL,340400c0,TARGET,checks/D3690-target-ime-dpi.md,,异DPI IME候选位置需目标机
