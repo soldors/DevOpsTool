@@ -39,3 +39,8 @@ C3785,PASS,3fea1e516c38b358ffed4b85e672ab1900859e57,SOURCE,checks/C3781-C3785.js
 ,,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,,
 ,,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,,
 ,,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,,
+C3791,PASS,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3791-C3795.jsonl,TestC9SameTargetControlledCommitOwnership,同目标并发仅一个提交拥有者
+C3792,PASS,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3791-C3795.jsonl,TestC9DifferentTargetsCancelIsolation,不同目标取消互不影响
+C3793,PASS,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3791-C3795.jsonl,TestC9CloseCancelsRunningAndRejectsNewTasks,关停取消在途并拒绝新任务
+C3794,PASS,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3791-C3795.jsonl,TestC9StartCloseRaceTerminals,启动与关闭竞态只留单一终态
+C3795,PARTIAL,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3795-race.md,,race需cgo与gcc 本机缺失
