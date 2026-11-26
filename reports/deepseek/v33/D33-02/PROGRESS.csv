@@ -48,3 +48,4 @@ D3696,PASS,0a39bb3d,SOURCE,checks/D3696-session-attribution.md,,会话归属接�
 D3697,PASS,0a39bb3d,SOURCE,checks/D3697-shortcuts.md,,快捷键路径与本轮对应用例
 D3698,PASS,0a39bb3d,SOURCE,checks/D3698-ime-gaps.md,,IME接口已验与三项真实缺项及复跑步骤
 D3699,PASS,0a39bb3d,SOURCE,checks/D3699-negatives.md,,目录与执行六条负例含读取中弹层缺陷修复
+D3700,PASS,b535b1fa,SOURCE,checks/D3699-negatives.md,,包FINAL/INTEGRATION提交 交接D33-03
