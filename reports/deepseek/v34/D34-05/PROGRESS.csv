@@ -29,3 +29,8 @@ D4077,PARTIAL,cdfbd0ff,LOCAL,checks/D4077-env.md,,系统剪贴板需独占前台
 D4078,PARTIAL,cdfbd0ff,LOCAL,checks/D4078-env.md,,原生另存为需独占前台
 D4079,PARTIAL,cdfbd0ff,LOCAL,checks/D4079-env.md,,标题栏实体按键需独占前台
 D4080,PARTIAL,cdfbd0ff,LOCAL,checks/D4080-env.md,,读屏需独占前台
+D4081,PARTIAL,7f4e063b,LOCAL,checks/D4081-env.md,,空目录持久化需前台复验
+D4082,PASS,7f4e063b,INJECT,checks/D4082-env.md,TestV34TargetFontFallback,字体不可用时回退族可测量
+D4083,PARTIAL,7f4e063b,LOCAL,checks/D4083-env.md,,文件锁竞争需前台复验
+D4084,PARTIAL,7f4e063b,LOCAL,checks/D4084-env.md,,应用关停持久化需前台复验
+D4085,PARTIAL,7f4e063b,LOCAL,checks/D4085-env.md,,资料目录重开需前台复验
