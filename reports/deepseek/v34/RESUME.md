@@ -40,3 +40,14 @@ go test ./cmd/opstool -run 'TestV34' -json -count=1
 - 任何补写/改写前面组后，必须按顺序 bump 后续组并逐组 repoint，否则“组证据必须递增”失败。
 - 文档里不要出现 `go test` 字样；观察列不能含英文逗号。
 - `layout.targetBar` 不要放常驻 UI；状态条按钮用 `hits.add` 而非 `addFocus`。
+
+## 收件链修复记录（重新封存）
+- 原始交付保护分支：`v34-deepseek-raw-458f6ace`（= 修复前 `458f6ace`，含越权 a11y 提交，仅留档不合入）。
+- 正式收件分支 `v34-deepseek` 重置为原封存点 `a584c11f`，并在此基础上重新封存。
+- 移除的越权改动：`cmd/opstool/ui_v6_a11y_windows.go`（不在 v34 DeepSeek ownership）与 `ui_v11_a11y_view_windows.go` 的实验 UIA 节点扩展一并回退到基线；D4031/D4033 因此保持 **PARTIAL**（跨线缺口，待 Codex 在共享入口实现）。
+- 同时回退 `layout_windows.go` 的残留空行改动；`paint_sql_windows.go` 仅保留 D34-02 状态条内嵌（7 行增量）。
+- 未合入任何 Core/GLM 分支内容；`internal/core`、`interaction_windows.go` 在 `v34-deepseek-baseline..HEAD` 中无改动。
+- 标签重封：`v34-D34-04-end` = `963ca032`（D34-04 尾），`v34-D34-05-start` = `963ca032`，`v34-D34-05-end` = 当前 HEAD。
+- 五包计数：D34-01 40/10、D34-02 46/4、D34-03 45/5、D34-04 39/11、D34-05 32/18 → **202 PASS / 48 PARTIAL / 0 BLOCKED**。
+- 门禁：`go test ./...`（16 包 ok/0 FAIL，偶发 flake 用例单独运行均通过，已在交付说明中记录）、`go vet ./...`=0、`go build ./...` amd64=0/386=0。
+- 说明：本线不再包含 `ui_v6_a11y_windows.go` 的 provider 扩展；`TestV34UIAObjectDetailLabel`/`TestV34UIAExportState` 改为锁定"缺口可观察 + 不泄露草稿/路径"，用于防止为通过而扩大 ownership。

@@ -157,5 +157,3 @@ func (d *nativeWindow) unpx(value int32) int32 {
 	}
 	return value * 96 / d.dpi
 }
-
-

@@ -14,6 +14,7 @@ import (
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.paintSidebar(dc, l)
 	d.paintSessionBar(dc, l)
+	d.paintTargetBar(dc, l)
 	d.paintToolbar(dc, l)
 	d.paintConnPicker(dc)
 	if d.find.open {
@@ -389,7 +390,7 @@ func drawFileGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 
 // ---------- 执行目标条（v5 合并入会话条，保留空实现以兼容调用） ----------
 
-
+func (d *nativeWindow) paintTargetBar(dc uintptr, l layout) {}
 
 func textWidth(dc uintptr, font uintptr, s string) int32 {
 	w, _ := textSize(dc, font, s)
@@ -581,6 +582,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p.fillRect(dc, r, c.Canvas)
 	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
 	s := d.app.currentSession()
+	// D34-02：运行/失败时在结果区顶部内嵌执行状态条（内部下移，不改全局布局）。
 	if s != nil && v34TimelineVisible(s) {
 		stripH := px(v34StatusStripHeight)
 		d.v34TimelineStrip(dc, box(r.Left, r.Top, r.Right-r.Left, stripH))
@@ -724,6 +726,3 @@ func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, titl
 	p.textCenter(dc, box(r.Left, cy, r.Right-r.Left, 22), p.bodyStrong, c.Text, title)
 	p.textCenter(dc, box(r.Left, cy+22, r.Right-r.Left, 20), p.table, c.Muted, detail)
 }
-
-
-
