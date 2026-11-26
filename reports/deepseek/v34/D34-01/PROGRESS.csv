@@ -39,8 +39,8 @@ D3887,PARTIAL,fd92199b,INJECT,checks/D3887-uia.md,,列摘要的可读名称需�
 D3888,PARTIAL,fd92199b,INJECT,checks/D3888-uia.md,,预览按钮的名称需外部接收器对候选取真实控件名
 D3889,PARTIAL,fd92199b,INJECT,checks/D3889-uia.md,,错误提示的短摘要需外部接收器对候选取真实控件名
 D3890,PARTIAL,fd92199b,INJECT,checks/D3890-uia.md,,敏感标记检查需外部接收器对候选取真实控件名
-D3891,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailTabSwitch,切标签再回详情对象不变且会话A对象未被改
-D3892,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailModuleSwitch,切模块往返保留详情对象与结果选中项
-D3893,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailReflow,重排到900宽后预览语句与对象不变
-D3894,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailCloseReopen,关闭详情再打开保留选中行
-D3895,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailOldResult,旧RunID事件不改对象与当前RunID
+D3891,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailTabSwitch,切标签再回详情对象不变且会话A对象未被改
+D3892,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailModuleSwitch,切模块往返保留详情对象与结果选中项
+D3893,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailReflow,重排到900宽后预览语句与对象不变
+D3894,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailCloseReopen,关闭详情再打开保留选中行
+D3895,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailOldResult,旧RunID事件不改对象与当前RunID
