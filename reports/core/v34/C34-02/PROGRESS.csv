@@ -29,3 +29,8 @@ C3677,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-au
 C3678,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3678AuditFailure,失败终态投影仅含ErrorKind分类不含驱动原文
 C3679,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3679AuditCancel,取消终态投影为canceled且脱敏
 C3680,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3680AuditTimeout,超时终态投影为timed-out且脱敏
+C3681,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3681LegacyStageOmitted,旧消费方仅读id/state仍可解析新事件
+C3682,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3682EmptyTimeFields,缺省时间字段序列化后仍可解析
+C3683,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3683LegacyErrorKinds,九种旧错误枚举均有可读文案
+C3684,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3684NoProgressCallback,执行器不实现ProgressRunner仍可完成
+C3685,PASS,d3cbbdd2ab0e9c309e519bd916a1740cb056db4c,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3685DemoExecution,非live演示夹具可启动并到达终态
