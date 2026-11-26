@@ -1,0 +1,8 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3803,PASS,d4a455e4847fe056962778a4bf3bb49eb9224352,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestReadyFlowAndPayload,目录夹具隔离：两版本共用同一合成目录结构
+C3804,PASS,d4a455e4847fe056962778a4bf3bb49eb9224352,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestGenerationSupersedesOldLoad,分页/身份键在两版本下一致
+C3805,PASS,d4a455e4847fe056962778a4bf3bb49eb9224352,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestCloseWaitsForLoads,只读样本解析为只读权限
+C3801,PARTIAL,d4a455e4847fe056962778a4bf3bb49eb9224352,TARGET,checks/C3801-pg15.md,,真实PG15实例缺 离线套件649用例已过
+C3802,PARTIAL,d4a455e4847fe056962778a4bf3bb49eb9224352,TARGET,checks/C3802-pg16.md,,真实PG16实例缺 错误码映射已覆盖
+C3806,PASS,d4a455e4847fe056962778a4bf3bb49eb9224352,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestResolverFailure,不兼容样本被分类拒绝而非静默成功
+C3807,PASS,d4a455e4847fe056962778a4bf3bb49eb9224352,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestUnknownDriverAndKind,能力缺项以 PARTIAL 记录
