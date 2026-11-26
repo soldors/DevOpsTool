@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T16:33:28.2839247+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T16:33:28.2992113+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC9SameTargetControlledCommitOwnership"}
+{"Time":"2026-11-26T16:33:28.2992113+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9SameTargetControlledCommitOwnership","Output":"=== RUN   TestC9SameTargetControlledCommitOwnership\n"}
+{"Time":"2026-11-26T16:33:28.3056098+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9SameTargetControlledCommitOwnership","Output":"--- PASS: TestC9SameTargetControlledCommitOwnership (0.01s)\n"}
+{"Time":"2026-11-26T16:33:28.3056098+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC9SameTargetControlledCommitOwnership","Elapsed":0.01}
+{"Time":"2026-11-26T16:33:28.3056098+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC9DifferentTargetsCancelIsolation"}
+{"Time":"2026-11-26T16:33:28.3056098+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9DifferentTargetsCancelIsolation","Output":"=== RUN   TestC9DifferentTargetsCancelIsolation\n"}
+{"Time":"2026-11-26T16:33:28.3148422+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9DifferentTargetsCancelIsolation","Output":"--- PASS: TestC9DifferentTargetsCancelIsolation (0.01s)\n"}
+{"Time":"2026-11-26T16:33:28.3148422+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC9DifferentTargetsCancelIsolation","Elapsed":0.01}
+{"Time":"2026-11-26T16:33:28.3148422+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC9CloseCancelsRunningAndRejectsNewTasks"}
+{"Time":"2026-11-26T16:33:28.3148422+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9CloseCancelsRunningAndRejectsNewTasks","Output":"=== RUN   TestC9CloseCancelsRunningAndRejectsNewTasks\n"}
+{"Time":"2026-11-26T16:33:28.3282321+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9CloseCancelsRunningAndRejectsNewTasks","Output":"--- PASS: TestC9CloseCancelsRunningAndRejectsNewTasks (0.01s)\n"}
+{"Time":"2026-11-26T16:33:28.3282321+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC9CloseCancelsRunningAndRejectsNewTasks","Elapsed":0.01}
+{"Time":"2026-11-26T16:33:28.3282321+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC9CloseDuringCommitKeepsSuccess"}
+{"Time":"2026-11-26T16:33:28.3282321+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9CloseDuringCommitKeepsSuccess","Output":"=== RUN   TestC9CloseDuringCommitKeepsSuccess\n"}
+{"Time":"2026-11-26T16:33:28.3325092+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9CloseDuringCommitKeepsSuccess","Output":"--- PASS: TestC9CloseDuringCommitKeepsSuccess (0.00s)\n"}
+{"Time":"2026-11-26T16:33:28.3325092+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC9CloseDuringCommitKeepsSuccess","Elapsed":0}
+{"Time":"2026-11-26T16:33:28.3330436+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC9StartCloseRaceTerminals"}
+{"Time":"2026-11-26T16:33:28.3330436+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9StartCloseRaceTerminals","Output":"=== RUN   TestC9StartCloseRaceTerminals\n"}
+{"Time":"2026-11-26T16:33:28.3520472+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC9StartCloseRaceTerminals","Output":"--- PASS: TestC9StartCloseRaceTerminals (0.02s)\n"}
+{"Time":"2026-11-26T16:33:28.3525893+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC9StartCloseRaceTerminals","Elapsed":0.02}
+{"Time":"2026-11-26T16:33:28.3541602+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T16:33:28.3604947+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.076s\n"}
+{"Time":"2026-11-26T16:33:28.3604947+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.077}

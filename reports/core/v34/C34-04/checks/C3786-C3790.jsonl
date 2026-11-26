@@ -1,0 +1,36 @@
+{"Time":"2026-11-26T16:33:57.6202087+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T16:33:57.6373585+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader"}
+{"Time":"2026-11-26T16:33:57.6373585+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader","Output":"=== RUN   TestNight30C43WindowsReplaceWithReader\n"}
+{"Time":"2026-11-26T16:33:57.6373585+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/shared_delete"}
+{"Time":"2026-11-26T16:33:57.6373585+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/shared_delete","Output":"=== RUN   TestNight30C43WindowsReplaceWithReader/shared_delete\n"}
+{"Time":"2026-11-26T16:33:57.6422837+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/shared_delete","Output":"--- PASS: TestNight30C43WindowsReplaceWithReader/shared_delete (0.01s)\n"}
+{"Time":"2026-11-26T16:33:57.6422837+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/shared_delete","Elapsed":0.01}
+{"Time":"2026-11-26T16:33:57.6422837+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/locked_destination"}
+{"Time":"2026-11-26T16:33:57.6422837+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/locked_destination","Output":"=== RUN   TestNight30C43WindowsReplaceWithReader/locked_destination\n"}
+{"Time":"2026-11-26T16:33:57.6462121+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/locked_destination","Output":"--- PASS: TestNight30C43WindowsReplaceWithReader/locked_destination (0.00s)\n"}
+{"Time":"2026-11-26T16:33:57.6462121+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader/locked_destination","Elapsed":0}
+{"Time":"2026-11-26T16:33:57.6462121+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader","Output":"--- PASS: TestNight30C43WindowsReplaceWithReader (0.01s)\n"}
+{"Time":"2026-11-26T16:33:57.6462121+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestNight30C43WindowsReplaceWithReader","Elapsed":0.01}
+{"Time":"2026-11-26T16:33:57.6462121+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch"}
+{"Time":"2026-11-26T16:33:57.6472206+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch","Output":"=== RUN   TestV33C3531Win7Branch\n"}
+{"Time":"2026-11-26T16:33:57.6472206+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3531"}
+{"Time":"2026-11-26T16:33:57.6472206+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3531","Output":"=== RUN   TestV33C3531Win7Branch/C3531\n"}
+{"Time":"2026-11-26T16:33:57.6515831+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3531","Output":"--- PASS: TestV33C3531Win7Branch/C3531 (0.00s)\n"}
+{"Time":"2026-11-26T16:33:57.6515831+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3531","Elapsed":0}
+{"Time":"2026-11-26T16:33:57.6515831+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3532"}
+{"Time":"2026-11-26T16:33:57.6515831+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3532","Output":"=== RUN   TestV33C3531Win7Branch/C3532\n"}
+{"Time":"2026-11-26T16:33:57.655425+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3532","Output":"--- PASS: TestV33C3531Win7Branch/C3532 (0.00s)\n"}
+{"Time":"2026-11-26T16:33:57.655425+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3532","Elapsed":0}
+{"Time":"2026-11-26T16:33:57.655425+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3533"}
+{"Time":"2026-11-26T16:33:57.655425+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3533","Output":"=== RUN   TestV33C3531Win7Branch/C3533\n"}
+{"Time":"2026-11-26T16:33:57.6586282+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3533","Output":"--- PASS: TestV33C3531Win7Branch/C3533 (0.00s)\n"}
+{"Time":"2026-11-26T16:33:57.6586282+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3533","Elapsed":0}
+{"Time":"2026-11-26T16:33:57.6586282+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3534"}
+{"Time":"2026-11-26T16:33:57.6586282+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3534","Output":"=== RUN   TestV33C3531Win7Branch/C3534\n"}
+{"Time":"2026-11-26T16:33:57.6624479+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3534","Output":"--- PASS: TestV33C3531Win7Branch/C3534 (0.00s)\n"}
+{"Time":"2026-11-26T16:33:57.6624479+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch/C3534","Elapsed":0}
+{"Time":"2026-11-26T16:33:57.6624479+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch","Output":"--- PASS: TestV33C3531Win7Branch (0.02s)\n"}
+{"Time":"2026-11-26T16:33:57.6624479+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestV33C3531Win7Branch","Elapsed":0.02}
+{"Time":"2026-11-26T16:33:57.6629738+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T16:33:57.6652092+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.045s\n"}
+{"Time":"2026-11-26T16:33:57.6658755+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.046}
