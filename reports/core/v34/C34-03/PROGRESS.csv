@@ -9,3 +9,8 @@ C3707,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-ov
 C3708,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3708FilteredRowCount,筛选后概览行数等于可见行数
 C3709,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3709NoTotalClaim,未返回总数时只报已取回行数
 C3710,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3710SnapshotUpdate,快照更新产生新概览且旧概览不变
+C3711,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3711NullCount,NULL逐列计数 空串不计为NULL
+C3712,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3712EmptyString,空串单独计数且不计入文本长度
+C3713,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3713TextLength,文本长度按字符数统计 中文不按字节
+C3714,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3714NumericParse,声明数值类型下可解析与坏值分别计数
+C3715,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3715DateType,ISO日期与带时区时间戳均识别
