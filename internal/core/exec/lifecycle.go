@@ -46,7 +46,8 @@ func (s *Service) Start(parent context.Context, req Request) (core.RunID, error)
 	}
 	id := core.NewRunID()
 	ctx, cancel := context.WithTimeout(parent, timeoutOf(req))
-	active := &activeRun{id: id, req: req, cancel: cancel, state: core.RunConnecting, started: time.Now()}
+	active := &activeRun{id: id, req: req, cancel: cancel, state: core.RunConnecting, started: time.Now(), publishing: true}
+	active.appendEvent(core.RunConnecting, nil, nil)
 	s.active = active
 	s.wg.Add(1)
 	s.mu.Unlock()
@@ -98,6 +99,9 @@ func (s *Service) runTask(ctx context.Context, active *activeRun, runner core.Qu
 		}
 		s.mu.Unlock()
 	}()
+
+	s.mu.Lock()
+	s.publishPending(active)
 
 	secrets, err := s.resolver.Resolve(ctx, active.req.Target.CredentialRef)
 	if err != nil {
@@ -151,6 +155,16 @@ func (s *Service) transition(active *activeRun, to core.RunState, payload any, e
 	if to.Terminal() && s.active == active {
 		s.active = nil
 	}
+	active.appendEvent(to, payload, err)
+	if active.publishing {
+		s.mu.Unlock()
+		return
+	}
+	active.publishing = true
+	s.publishPending(active)
+}
+
+func (active *activeRun) appendEvent(to core.RunState, payload any, err *core.Error) {
 	target := active.req.Target
 	active.events = append(active.events, core.Event{
 		Kind:       core.EventRun,
@@ -163,11 +177,11 @@ func (s *Service) transition(active *activeRun, to core.RunState, payload any, e
 		Payload:    payload,
 		Err:        err,
 	})
-	if active.publishing {
-		s.mu.Unlock()
-		return
-	}
-	active.publishing = true
+}
+
+// publishPending drains a task's ordered events with the service mutex held on
+// entry. It releases the lock around subscribers and unlocks before returning.
+func (s *Service) publishPending(active *activeRun) {
 	for len(active.events) > 0 {
 		ev := active.events[0]
 		active.events[0] = core.Event{}

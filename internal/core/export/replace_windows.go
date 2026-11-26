@@ -17,6 +17,12 @@ type fileRenameInfo struct {
 }
 
 func replaceTarget(from, to string) error {
+	return replaceTargetWith(from, to, func(handle windows.Handle, class uint32, info *byte, size uint32) error {
+		return windows.SetFileInformationByHandle(handle, class, info, size)
+	}, os.Rename)
+}
+
+func replaceTargetWith(from, to string, setInfo func(windows.Handle, uint32, *byte, uint32) error, fallback func(string, string) error) error {
 	fromPath, err := exportWindowsPath(from)
 	if err != nil {
 		return err
@@ -48,13 +54,13 @@ func replaceTarget(from, to string) error {
 	info.Flags = windows.FILE_RENAME_REPLACE_IF_EXISTS | windows.FILE_RENAME_POSIX_SEMANTICS
 	info.FileNameLength = uint32(nameSize)
 	copy(unsafe.Slice(&info.FileName[0], len(toName)), toName)
-	err = windows.SetFileInformationByHandle(handle, windows.FileRenameInfoEx, &buffer[0], uint32(len(buffer)))
+	err = setInfo(handle, windows.FileRenameInfoEx, &buffer[0], uint32(len(buffer)))
 	windows.CloseHandle(handle)
 
 	switch err {
 	case windows.ERROR_INVALID_FUNCTION, windows.ERROR_NOT_SUPPORTED, windows.ERROR_INVALID_PARAMETER, windows.ERROR_INVALID_LEVEL:
 		// Older Windows versions and some filesystems support only the legacy rename.
-		return os.Rename(from, to)
+		return fallback(from, to)
 	default:
 		return err
 	}

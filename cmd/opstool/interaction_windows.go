@@ -1189,6 +1189,7 @@ func (d *nativeWindow) removeQuerySession(index int) {
 		d.focusAfterPaint = action{}
 		d.connPicker = connPickerState{}
 	}
+	delete(d.focusMemory, focusView{module: moduleSQL, session: d.app.sessions[index].id})
 	d.cancelLiveBrowse(d.app.sessions[index])
 	d.releasePane(d.app.sessions[index].id)
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)

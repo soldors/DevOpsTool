@@ -222,13 +222,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 		return
 	}
-	target := d.focusAfterPaint
-	if target.kind == "" && d.app.module == moduleSQL && d.find.open && d.keyboardFocus {
-		// Resizing can reorder focus regions ahead of the open find bar.
-		if previous, ok := d.hits.focusRect(d.focusIndex); ok && previous.action.kind == "sql-find-input" {
-			target = previous.action
-		}
-	}
+	target := d.focusTargetForPaint()
 	d.hits.reset()
 	d.uiaSQL = uiaSQLRegions{}
 	c := d.painter.col()
@@ -252,25 +246,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 	}
 	d.paintToast(dc, l)
-	if target.kind != "" {
-		fallback := -1
-		for i := 0; i < d.hits.focusCount(); i++ {
-			r, _ := d.hits.focusRect(i)
-			if r.action == target || target.kind == "object" &&
-				r.action.kind == "catalog-item" && r.action.catalog.isRelation() &&
-				r.action.a == target.a && r.action.b == target.b {
-				fallback = i
-				break
-			}
-			if target.kind == "object" && r.action.kind == "sql-obj-search" {
-				fallback = i
-			}
-		}
-		if fallback >= 0 {
-			d.focusIndex = fallback
-		}
-		d.focusAfterPaint = action{}
-	}
+	d.restorePaintedFocus(target)
 	d.clampFocusIndex()
 	if d.keyboardFocus {
 		d.paintFocusRing(dc)

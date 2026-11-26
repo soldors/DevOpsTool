@@ -30,6 +30,8 @@ const (
 	UnclosedIdentifier   DiagnosticKind = "unclosed_identifier"
 	UnclosedDollarQuote  DiagnosticKind = "unclosed_dollar_quote"
 	UnclosedBlockComment DiagnosticKind = "unclosed_block_comment"
+	EmptyStatement       DiagnosticKind = "empty_statement"
+	UnknownDirective     DiagnosticKind = "unknown_directive"
 )
 
 // Diagnostic 使用与 Statement 相同的 UTF-8 字节偏移。
@@ -227,7 +229,23 @@ func scanScript(script string, collectDiagnostics bool) ([]Statement, []Diagnost
 				stmtStart = i
 			}
 			i++
+		case '\\':
+			if collectDiagnostics && stmtStart < 0 {
+				start := i
+				for i < len(script) && script[i] != '\n' {
+					i++
+				}
+				diagnostics = append(diagnostics, Diagnostic{Kind: UnknownDirective, Start: start, End: i, Message: "无法辨识的方言指令"})
+				continue
+			}
+			if stmtStart < 0 {
+				stmtStart = i
+			}
+			i++
 		case ';':
+			if collectDiagnostics && stmtStart < 0 {
+				diagnostics = append(diagnostics, Diagnostic{Kind: EmptyStatement, Start: i, End: i + 1, Message: "空语句"})
+			}
 			flush(i)
 			i++
 		default:

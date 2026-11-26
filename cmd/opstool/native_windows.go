@@ -38,6 +38,10 @@ var (
 )
 
 type nativeWindow struct {
+	paintedFocusView    focusView
+	hasPaintedFocusView bool
+	focusMemory         map[focusView]action
+
 	hwnd               uintptr
 	dpi                int32
 	thread             uint32
@@ -417,7 +421,11 @@ func (d *nativeWindow) activateSession(index int) {
 		if recreated {
 			d.restoreSessionView(s)
 		}
-		pane.Focus()
+		if d.keyboardFocus {
+			wapi.SetFocus(d.hwnd)
+		} else {
+			pane.Focus()
+		}
 	}
 	d.invalidate()
 }
