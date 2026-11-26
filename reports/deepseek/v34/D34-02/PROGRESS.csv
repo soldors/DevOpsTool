@@ -29,3 +29,8 @@ D3927,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripCompact1000,10
 D3928,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripLongConnectionName,长连接名不挤出恢复入口
 D3929,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripDark,深色下状态条与入口可用
 D3930,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripHighDPI,192DPI状态条命中在结果区内
+D3931,PASS,748afad5,INJECT,checks/D3931-3935-json.log,TestV34FocusAfterResultInfo,点击结果信息后证据保留选区
+D3932,PASS,748afad5,INJECT,checks/D3931-3935-json.log,TestV34FocusCloseFailureDetail,关闭失败详情后编辑器可继续输入
+D3933,PASS,748afad5,INJECT,checks/D3931-3935-json.log,TestV34FocusTabAfterTerminal,终态后Tab不落在禁用执行按钮
+D3934,PASS,748afad5,INJECT,checks/D3931-3935-json.log,TestV34FocusCloseModal,关闭模态后回焦conn-open
+D3935,PASS,748afad5,INJECT,checks/D3931-3935-json.log,TestV34FocusCtrlEnterStart,Ctrl加Enter提交并保留选区
