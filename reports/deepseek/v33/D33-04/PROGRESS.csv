@@ -48,3 +48,4 @@ D3796,PASS,08795e48,SOURCE,checks/D3796-handoff.md,,参考接收器：`uia_recei
 D3797,PASS,08795e48,SOURCE,checks/D3797-handoff.md,,外部原始日志：接收器输出含订阅/计数/退出码
 D3798,PASS,08795e48,SOURCE,checks/D3798-handoff.md,,发布范围：白名单节点与语义（D3751-D3755）
 D3799,PASS,08795e48,SOURCE,checks/D3799-handoff.md,,实机缺项：读屏与异 DPI 待目标环境
+D3800,PASS,61a52ead,SOURCE,checks/D3800-handoff.md,,包FINAL/INTEGRATION提交 交接D33-05
