@@ -44,8 +44,8 @@ D3842,PASS,69500102,BUILD,checks/D3842-gate.md,,go vet ./... = 0
 D3843,PASS,69500102,BUILD,checks/D3843-gate.md,,x64与386 go build ./... = 0
 D3844,PASS,69500102,BUILD,checks/D3844-gate.md,,四候选 SHA256 与源码 12508663 对应
 D3845,PASS,69500102,SOURCE,checks/D3845-gate.md,,原型锚点摘要与整线FINAl(见下组)
-D3846,PASS,946e3b4a,SOURCE,checks/D3846-handoff.md,,候选路径与本地保留说明
-D3847,PASS,946e3b4a,SOURCE,checks/D3847-handoff.md,,源码SHA与报告提交对应
-D3848,PASS,946e3b4a,SOURCE,checks/D3848-handoff.md,,250轮计数与未验项核对
-D3849,PASS,946e3b4a,SOURCE,checks/D3849-handoff.md,,整线FINAL已提交
-D3850,PASS,9cb69192,SOURCE,checks/D3850-handoff.md,,末标签与机检 交接整线
+D3846,PASS,2dcf4629,SOURCE,checks/D3846-handoff.md,,候选路径与本地保留说明
+D3847,PASS,2dcf4629,SOURCE,checks/D3847-handoff.md,,源码SHA与报告提交对应
+D3848,PASS,2dcf4629,SOURCE,checks/D3848-handoff.md,,250轮计数与未验项核对
+D3849,PASS,2dcf4629,SOURCE,checks/D3849-handoff.md,,整线FINAL已提交
+D3850,PASS,2dcf4629,SOURCE,checks/D3850-handoff.md,,末标签与机检 交接整线
