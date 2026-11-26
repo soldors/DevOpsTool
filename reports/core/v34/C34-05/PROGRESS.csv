@@ -39,13 +39,13 @@ C3837,PARTIAL,7cf6503420d9,LOCAL,checks/C3837-race.md,,race需cgo与gcc 本机�
 C3838,PASS,7cf6503420d9,BUILD,checks/C3838-buildamd64.log,,amd64全量构建通过
 C3839,PASS,7cf6503420d9,BUILD,checks/C3839-build386.log,,386全量构建通过
 C3840,PARTIAL,7cf6503420d9,TARGET,checks/C3840-live.md,,真实PostgreSQL启动入口与凭据缺
-C3841,PASS,884110a946b3,SOURCE,checks/C3841-evidence.md,,版本矩阵与实测范围已记录
-C3842,PASS,884110a946b3,SOURCE,checks/C3842-evidence.md,,接口对照表已交付
-C3843,PASS,884110a946b3,SOURCE,checks/C3843-evidence.md,,脱敏扫描覆盖审计与诊断
-C3844,PASS,884110a946b3,SOURCE,checks/C3844-evidence.md,,变更记录向后兼容
-C3845,PASS,884110a946b3,SOURCE,checks/C3845-evidence.md,,实机条件与环境缺项已列
-C3846,PASS,814e4c9a1873,SOURCE,checks/C3846-final.md,,脚本与语料可从源码复现
-C3847,PASS,814e4c9a1873,SOURCE,checks/C3847-final.md,,候选来源归属DeepSeek UI线
-C3848,PASS,814e4c9a1873,SOURCE,checks/C3848-final.md,,250轮汇总计数一致
-C3849,PASS,814e4c9a1873,SOURCE,checks/C3849-final.md,,整线FINAL已提交
-C3850,PASS,814e4c9a1873,SOURCE,checks/C3850-final.md,,末包机检待执行
+C3841,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3841-evidence.md,,版本矩阵与实测范围已记录
+C3842,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3842-evidence.md,,接口对照表已交付
+C3843,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3843-evidence.md,,脱敏扫描覆盖审计与诊断
+C3844,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3844-evidence.md,,变更记录向后兼容
+C3845,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3845-evidence.md,,实机条件与环境缺项已列
+C3846,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3846-final.md,,脚本与语料可从源码复现
+C3847,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3847-final.md,,候选来源归属DeepSeek UI线
+C3848,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3848-final.md,,250轮汇总计数一致
+C3849,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3849-final.md,,整线FINAL已提交
+C3850,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3850-final.md,,末包机检待执行
