@@ -9,3 +9,4 @@ records, err := r.ReadAll()
 // encoding/csv 会自动剥离 CRLF，BOM 需 strings.TrimPrefix(records[0][0], "\ufeff")
 ```
 NULL 与空串在文件中均为空字段；原值以 `Cell.Text` 写入，未经本地化。
+

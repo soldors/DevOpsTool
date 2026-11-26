@@ -6,3 +6,4 @@
 | rename | 提交失败（目标被占用） | 旧目标保留 | permission/state | 释放占用后重试 |
 | 取消（写中） | Cancel | 目标不变、临时清理 | canceled | 重新发起 |
 对应用例：`TestC3771DiskAndWriteFailures`、`TestC3772`–`TestC3775`、`TestC3776`–`TestC3780`。
+

@@ -11,3 +11,4 @@
 | guarded | 公式防护命中单元格数 | 提示会被转义 |
 | problems | parent-missing / is-dir / locked / too-long / short-row | 阻断或提示 |
 同时提供 `ClassifyTarget(path)` 返回同一组分类字符串。
+
