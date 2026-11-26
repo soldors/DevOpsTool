@@ -34,3 +34,8 @@ D3832,PASS,9f5691be,LOCAL,checks/D3832-probe.md,,paintprobe RESULT=PASS 且 GDI 
 D3833,PASS,9f5691be,LOCAL,checks/D3833-probe.md,,keyboardprobe 六模块 OK
 D3834,PASS,9f5691be,LOCAL,checks/D3834-probe.md,,外部 UIA 接收 dump ROOT 成功 退出0
 D3835,PASS,9f5691be,LOCAL,checks/D3835-probe.md,,关闭后无残留进程
+D3836,PASS,6dbdc3e2,SOURCE,checks/D3836-diff.md,,现行修复触发：catalog-up 读取中拒绝（D3654）与焦点回访（D33-01 D3601/D3606）
+D3837,PASS,6dbdc3e2,SOURCE,checks/D3837-diff.md,,前台不可用：实体键/原生对话框/读屏 共 13 项 PARTIAL 附复跑
+D3838,PASS,6dbdc3e2,SOURCE,checks/D3838-diff.md,,真实系统不可用：Win7/Win10/异DPI/RDP 共 14 项 PARTIAL 附步骤
+D3839,PASS,6dbdc3e2,SOURCE,checks/D3839-diff.md,,失败和实跑日志：各检查点日志与负例（D3654/D3662/D3685）
+D3840,PASS,6dbdc3e2,SOURCE,checks/D3840-diff.md,,主线建议：合并 3 个文件（focus/chrome/live_catalog）+ 新增 ui_v33_* 测试与驱动
