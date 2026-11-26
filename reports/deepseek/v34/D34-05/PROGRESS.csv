@@ -44,8 +44,8 @@ D4092,PASS,07f22cb8,SOURCE,checks/D4092-handoff.md,,重复用例以独立Test名
 D4093,PASS,07f22cb8,SOURCE,checks/D4093-handoff.md,,上游依赖Scintilla5点6点9记录
 D4094,PASS,07f22cb8,SOURCE,checks/D4094-handoff.md,,250条证据分组可查
 D4095,PASS,07f22cb8,SOURCE,checks/D4095-handoff.md,,待验项按LOCAL/TARGET分层
-D4096,PASS,001f0f79,SOURCE,checks/D4096-handoff.md,,候选索引与四哈希
-D4097,PASS,001f0f79,SOURCE,checks/D4097-handoff.md,,用户手测操作步骤
-D4098,PASS,001f0f79,SOURCE,checks/D4098-handoff.md,,预期与结果回填表
-D4099,PASS,001f0f79,SOURCE,checks/D4099-handoff.md,,整线FINAL已提交
-D4100,PASS,001f0f79,SOURCE,checks/D4100-handoff.md,,末包机检与末标签
+D4096,PASS,5f88e56c,SOURCE,checks/D4096-handoff.md,,候选索引与四哈希
+D4097,PASS,5f88e56c,SOURCE,checks/D4097-handoff.md,,用户手测操作步骤
+D4098,PASS,5f88e56c,SOURCE,checks/D4098-handoff.md,,预期与结果回填表
+D4099,PASS,5f88e56c,SOURCE,checks/D4099-handoff.md,,整线FINAL已提交
+D4100,PASS,5f88e56c,SOURCE,checks/D4100-handoff.md,,末包机检与末标签
