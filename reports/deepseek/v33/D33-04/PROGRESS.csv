@@ -19,3 +19,8 @@ D3767,PASS,35a8ffeb,LOCAL,checks/D3767-coords.md,,窗口移动：置顶后 FromP
 D3768,PASS,35a8ffeb,LOCAL,checks/D3768-coords.md,,最小化：同点命中他进程 产品节点不参与命中且身份不变（v32 D3523 实测）
 D3769,PASS,35a8ffeb,LOCAL,checks/D3769-coords.md,,恢复：重新枚举后窗口与 ROOT bounds 一致  RuntimeID 不变（v32 D3524 实测）
 D3770,PARTIAL,35a8ffeb,TARGET,checks/D3770-coords.md,,异 DPI：需目标机双屏实测候选锚点与坐标换算
+D3771,PARTIAL,c34bb51b,LOCAL,checks/D3771-narrator.md,,标题与导航播报需独占桌面与讲述人
+D3772,PARTIAL,c34bb51b,LOCAL,checks/D3772-narrator.md,,SQL 状态播报需讲述人
+D3773,PARTIAL,c34bb51b,LOCAL,checks/D3773-narrator.md,,结果详情播报需讲述人
+D3774,PARTIAL,c34bb51b,LOCAL,checks/D3774-narrator.md,,查询失败播报需讲述人
+D3775,PARTIAL,c34bb51b,LOCAL,checks/D3775-narrator.md,,前台顺序播报需讲述人
