@@ -9,3 +9,8 @@ D4057,PASS,5b7c74c0,LOCAL,checks/D4057-quick.md,,候选内Scintilla编辑与高�
 D4058,PASS,5b7c74c0,LOCAL,checks/D4058-quick.md,,候选对象详情与预览控件可绘制
 D4059,PASS,5b7c74c0,LOCAL,checks/D4059-quick.md,,候选结果区与CSV导出可用
 D4060,PASS,5b7c74c0,LOCAL,checks/D4060-quick.md,,候选关闭后可再次启动
+D4061,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,错误文件退出3
+D4062,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,哈希不符退出4
+D4063,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,架构不符退出5
+D4064,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,冒烟失败退出6
+D4065,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,正常路径退出0
