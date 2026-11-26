@@ -14,3 +14,8 @@ D3862,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewCopyText,复
 D3863,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewInsertCurrentTab,插入当前标签拼接于光标处 光标推进到语句末尾
 D3864,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewInsertNewTab,插入新标签创建并激活新会话
 D3865,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewCapabilityFallback,无对象时预览为空且不写剪贴板
+D3866,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewKeepsBinding,浏览资产与绑定不同时预览和插入不改绑定
+D3867,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewSchemaPrefix,库与schema只进限定名 执行目标不变
+D3868,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewOldTab,旧标签对象在激活前不影响活动会话
+D3869,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewDuringRun,运行中预览不改运行态与RunID
+D3870,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewReadonlyProd,只读生产目标可预览且语句仅含只读SELECT
