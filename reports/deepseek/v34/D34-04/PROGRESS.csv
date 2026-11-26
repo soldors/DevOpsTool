@@ -4,3 +4,8 @@ D4002,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34StartupSmallScreen,
 D4003,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34StartupNegativeOrigin,负坐标工作区内窗口不越界
 D4004,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34MaximizeRestoreRect,最大化与还原间客户区尺寸可恢复
 D4005,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34StartupStalePreviousPosition,工作区外前次位置被丢弃并重新居中
+D4006,PASS,c72a1b60,INJECT,checks/D4006-4010-json.log,TestV34DraggableArea,标题栏空白命中caption
+D4007,PASS,c72a1b60,INJECT,checks/D4006-4010-json.log,TestV34SettingsButtonHit,设置按钮命中settings
+D4008,PASS,c72a1b60,INJECT,checks/D4006-4010-json.log,TestV34CloseButtonHit,关闭按钮命中caption.close
+D4009,PARTIAL,c72a1b60,LOCAL,checks/D4009-restore.md,,实体还原需独占桌面
+D4010,PARTIAL,c72a1b60,LOCAL,checks/D4010-crossscreen.md,,实体跨屏需目标机
