@@ -42,3 +42,4 @@
 {"Time":"2026-11-26T15:44:19.5749654+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"PASS\n"}
 {"Time":"2026-11-26T15:44:19.5790004+08:00","Action":"output","Package":"opstool/internal/core/result","Output":"ok  \topstool/internal/core/result\t0.027s\n"}
 {"Time":"2026-11-26T15:44:19.5790004+08:00","Action":"pass","Package":"opstool/internal/core/result","Elapsed":0.027}
+
