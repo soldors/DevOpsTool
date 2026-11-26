@@ -1,42 +1,37 @@
 # DeepSeek v34 · RESUME
 
 ## 状态
-- 分支 `v34-deepseek`，基线 `v34-deepseek-baseline` = `dd161c05`（= `v34-D34-01-start`）。
-- **D34-01 进行中 20/50**（PASS 20 / PARTIAL 0 / BLOCKED 0），4 个检查点已过。
-- HEAD 见末行；工作树干净。
+- 分支 `v34-deepseek`，基线 `v34-deepseek-baseline` = `dd161c05`。
+- **D34-01 完成**：`-Package D34-01 -RequireComplete` = `READY_WITH_GAPS 50/50 PASS=40 PARTIAL=10`，end `b0f905ac`（= `v34-D34-02-start`）。
+- **D34-02 … D34-05 未开始**（各 0/50），下一轮 **D3901**。
+- 工作树干净。
 
-## 已交付（D34-01 前四组）
-1. 新增 `cmd/opstool/ui_v34_sql_preview_windows.go`：
-   - `v34ObjectMetaFor` 汇总限定名（库.schema.对象，标识符按需加引号/大小写保形）与列概览（Position/类型/可空/默认值）；
-   - `v34PreviewSQL` 生成只读预览 `SELECT <列> FROM <限定名> LIMIT 100;`（不执行、不改目标）；
-   - `v34PreviewPanel` 在详情里绘制语句块 + 四个入口（查看/复制/插入当前标签/插入新标签）并注册命中；
-   - `v34InsertPreview` / `v34CopyPreview` 完成插入与复制（剪贴板走既有 `clipboardWriter`）。
-2. `cmd/opstool/paint_inspector_windows.go`：对象详情改为「名称 / 浏览来源 / 限定名 / 库 / schema + 列概览 + 只读预览」，无列时给能力不可用回退。
-3. 测试：`ui_v34_sql_detail_windows_test.go`（D3851–D3860）、`ui_v34_sql_preview2_windows_test.go`（D3861–D3865）、`ui_v34_sql_scope2_windows_test.go`（D3866–D3870）。
+## D34-01 交付
+1. 新增 `cmd/opstool/ui_v34_sql_preview_windows.go`：`v34ObjectMetaFor`（限定名 + 列概览模型）、`v34PreviewSQL`（只读预览语句）、`v34PreviewPanel`（详情内两行两列按钮 + 语句块）、`v34InsertPreview` / `v34CopyPreview`。
+2. `cmd/opstool/paint_inspector_windows.go`：对象详情改为「名称/浏览来源/限定名/库/schema + 列概览 + 只读预览」；无列时给能力不可用回退。
+3. 测试 4 个文件覆盖 D3851–D3860、D3861–D3865、D3866–D3870、D3876–D3885、D3891–D3895。
 
-## 关键约束（重要）
-- `paint_*`/`hit`/`chrome`/`layout` 等为 DeepSeek 所有权；`interaction_windows.go`（dispatch 分发）属共享入口，**不可改**。
-- 因此预览四入口的**点击分发**尚未接线：命中已注册、动作已装配、逻辑函数可直接测试；但 `dispatch` 需要 Codex 增加一行委派，例如：
-  ```go
-  // interaction_windows.go · dispatсh 末尾
-  default:
-      if d.dispatchV34SQL(a) { return }
-  ```
-  对应实现可放在 `ui_v34_sql_preview_windows.go` 的 `func (d *nativeWindow) dispatchV34SQL(a action) bool`。
-- 受影响轮次：D3871–D3875（"真实派发"）将按 PARTIAL 记录并附该补丁。
+## 阻塞点（需 Codex）
+- **真实派发**（D3871–D3875，10 项中的 5 项）：`interaction_windows.go` 属共享入口，需加一行
+  `default: if d.dispatchV34SQL(a) { return }`；实现建议见 `reports/deepseek/v34/D34-01/INTEGRATION.md`。
+- **外部 UIA**（D3886–D3890）：待 D34-05 候选产出后用外部接收器取真实控件名。
+- **Core C34-01**：列元数据当前取既有目录快照/演示列；契约审定后只换 `v34ObjectMetaFor` 的数据来源。
 
-## 下一轮
-- **D3871**（D34-01 第五组：键盘与焦点/真实派发）。其后 D3876–D3900 收尾，再 D34-02…D34-05。
+## 下一包建议顺序（D34-02）
+1. 先读 `tasks/long-run-v34/D34-02.md`（10 组：时间线显示/目标归属/错误内容/恢复路径/一致性/紧凑信息/焦点恢复/中文输入/性能可达/包交接）。
+2. 时间线与错误内容可用现有 `runEvent`/`status` 与 `mock` 驱动（INJECT）；D3938–D3940（LOCAL/TARGET）与 D3945（读屏）记 PARTIAL。
+3. 恢复路径里的“再次执行”可直接调 `runCurrent`（已有真实入口）；点击路径若需新动作同样受 dispatch 限制 → PARTIAL + 补丁说明。
 
 ## 复跑
 ```powershell
-pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent DeepSeek -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -Package D34-01 -RequireCheckpoint
+pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent DeepSeek -WorktreesRoot "D:/Codes/DevOpsTool/.cache/long-run-v34" -Package D34-02 -RequireCheckpoint
 go test ./cmd/opstool -run 'TestV34' -json -count=1
 ```
 
-## 避坑（v34 已验证）
-- 每组的 JSON 日志必须**独立文件**且**不含注释行**（否则机检解析失败）；五行须引用同一证据 SHA，且**逐组推进**。
-- 同一组内五行的 `(Evidence,Test)` 不得重复 → 每个场景一个独立 Test 名。
-- 台账观察列不能含英文逗号。
-- `newAppState()` 预置多个会话：切会话请用 `d.app.active = len(d.app.sessions)-1`，不要写死索引。
-- 对象名可能自带 `schema.table`：`v34ObjectMetaFor` 已按点拆分，避免整串被当标识符。
+## 避坑（本轮踩过的）
+- 每组证据必须是**独立 JSON 日志**且不含注释行；组间 commit 必须**严格递增**（重开或补提交后要重新推进后续组，逐组 repoint）。
+- 组内五行 `(Evidence,Test)` 不得重复 → 一步一个 Test 名。
+- 台账行必须按轮次递增；观察列不能含英文逗号。
+- `newAppState()` 预置多会话：用 `d.app.active = len(d.app.sessions)-1`，不要写死索引。
+- PowerShell 里含中文的长 here-string 易触发解析错误：改用 `"a" + $b` 拼接写文件。
+- 预览面板宽度有限：按钮固定“两行两列”，不要在 320 宽详情里排一行。
