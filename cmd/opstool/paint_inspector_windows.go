@@ -44,43 +44,45 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	}
 
 	if s != nil && s.object != "" && s.objectAsset != "" {
-		// 对象详情
-		a := d.app.assetFor(s.objectAsset)
+		// 对象详情：限定名 + 列概览 + 只读预览（D34-01）。
+		meta := v34ObjectMetaFor(d)
 		sectionTitle("对象属性")
-		prop("名称", s.object)
-		if d.live != nil {
-			if a != nil {
-				prop("浏览来源", a.name)
-			}
-			prop("数据库", s.catalog.req.Database)
-			prop("Schema", s.catalog.req.Schema)
-			sectionTitle("字段")
-			if s.catalog.columnMessage != "" {
-				p.textLeft(dc, box(x, y, innerW, px(22)), p.table, c.Muted, s.catalog.columnMessage)
-			}
-			for _, col := range s.catalog.columns {
-				if y+px(24) > r.Bottom {
+		prop("名称", meta.Object)
+		if meta.AssetName != "" {
+			prop("浏览来源", meta.AssetName)
+		}
+		prop("限定名", meta.Qualified)
+		if meta.Database != "" {
+			prop("数据库", meta.Database)
+		}
+		if meta.Schema != "" {
+			prop("Schema", meta.Schema)
+		}
+		y += px(4)
+		sectionTitle("列概览")
+		if len(meta.Columns) == 0 {
+			p.textLeft(dc, box(x, y, innerW, px(22)), p.table, c.Muted, meta.Capability)
+			y += px(24)
+		} else {
+			for _, col := range meta.Columns {
+				if y+px(24) > r.Bottom-px(150) {
 					break
 				}
-				prop(col.Name, col.TypeName)
+				label := fmt.Sprintf("%d. %s", col.Index, col.Name)
+				value := col.Type
+				if col.Nullable {
+					value += " · 可空"
+				}
+				prop(label, value)
 			}
-			return
 		}
-		prop("类别", "表")
-		if a != nil {
-			prop("浏览来源", a.name)
-			prop("数据库", a.db)
-		}
-		if cols := objectColumns(s.object); len(cols) > 0 {
-			y += px(8)
-			sectionTitle("列")
-			for _, col := range cols {
-				prop(col.key, col.label)
-			}
+		y += px(4)
+		y = d.v34PreviewPanel(dc, p, c, r, y, meta)
+		if meta.Capability != "" && len(meta.Columns) > 0 && y+px(22) <= r.Bottom {
+			p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, meta.Capability)
 		}
 		return
 	}
-
 	if s == nil {
 		drawEmptyState(dc, p, c, wapi.RECT{Left: r.Left, Top: y, Right: r.Right, Bottom: r.Bottom}, "暂无打开的脚本", "打开脚本后查看连接和执行详情。")
 		return
@@ -189,3 +191,4 @@ func drawMiniBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, label
 }
 
 var _ = strings.TrimSpace
+
