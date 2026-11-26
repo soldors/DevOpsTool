@@ -14,11 +14,11 @@ D3912,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrAuth,认证失�
 D3913,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrPermission,权限不足摘要与只读目标建议
 D3914,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrSyntax,SQL 语法错误摘要与定位提示
 D3915,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrTimeout,执行超时摘要与缩小范围及压缩长消息
-D3916,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,编辑选区：失败后选区仍在可直接改语句
-D3917,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,重新测试连接：再次执行走真实提交并生成新 RunID
-D3918,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,显式再运行：restab 历史入口真实分发切换
-D3919,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,打开历史：失败详情通过 inspector 动作真实打开
-D3920,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,取消后继续编辑：取消后编辑器仍可写
+D3916,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
+D3917,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
+D3918,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
+D3919,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
+D3920,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
 D3921,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,取消与成功竞争：晚到成功事件不覆盖已取消状态
 D3922,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,标签A切B：时间线按会话独立
 D3923,PASS,36ca1f5c,INJECT,checks/D3921-3925-json.log,TestV34Consistency,模块切换：状态在模块往返后保持
