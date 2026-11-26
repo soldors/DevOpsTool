@@ -44,3 +44,8 @@ D3942,PASS,6c2b2190,INJECT,checks/D3941-3944-json.log,TestV34HighFrequencyEvents
 D3943,PASS,6c2b2190,INJECT,checks/D3941-3944-json.log,TestV34DisabledButtonNotHittable,运行中状态条不再执行不注册命中
 D3944,PASS,6c2b2190,INJECT,checks/D3941-3944-json.log,TestV34DuplicateTerminalEvents,重复终态事件幂等
 D3945,PARTIAL,6c2b2190,LOCAL,checks/D3945-narrator.md,,读屏状态播报需独占桌面
+D3946,PASS,f85d556a,SOURCE,checks/D3946-handoff.md,,时序日志
+D3947,PASS,f85d556a,SOURCE,checks/D3947-handoff.md,,失败截图
+D3948,PASS,f85d556a,SOURCE,checks/D3948-handoff.md,,负例
+D3949,PASS,f85d556a,SOURCE,checks/D3949-handoff.md,,跨线字段企划
+D3950,PASS,f85d556a,SOURCE,checks/D3950-handoff.md,,包报告
