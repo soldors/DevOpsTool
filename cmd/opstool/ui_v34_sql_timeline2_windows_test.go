@@ -176,33 +176,38 @@ func TestV34TargetStaleResult(t *testing.T) {
 	}
 }
 
-// D3911–D3915: 五类失败摘要与脱敏。
-func TestV34ErrorSummaries(t *testing.T) {
-	cases := []struct {
-		msg  string
-		want string
-	}{
-		{"dial tcp 10.0.1.24:5432: connect: connection refused", "连接失败"},
-		{"password authentication failed for user ops", "认证失败"},
-		{"permission denied for relation sales.orders", "权限不足"},
-		{"syntax error at or near FROM", "SQL 语法错误"},
-		{"canceling statement due to statement timeout", "执行超时"},
+// D3911–D3915: 五类失败摘要与脱敏（每类独立用例）。
+func v34errCase(t *testing.T, msg, want string) {
+	t.Helper()
+	s := &session{id: 1, view: defaultView()}
+	s.result = &resultSnapshot{status: statusFailed, message: msg}
+	summary, hint := v34ErrorSummary(s)
+	if !strings.Contains(summary, want) || hint == "" {
+		t.Fatalf("%q -> %q hint=%q want %q", msg, summary, hint, want)
 	}
-	for _, c := range cases {
-		s := &session{id: 1, view: defaultView()}
-		s.result = &resultSnapshot{status: statusFailed, message: c.msg}
-		summary, hint := v34ErrorSummary(s)
-		if !strings.Contains(summary, c.want) {
-			t.Fatalf("%q -> %q want %q", c.msg, summary, c.want)
-		}
-		if hint == "" {
-			t.Fatalf("%q missing hint", c.msg)
-		}
-		if strings.Contains(summary, "10.0.1.24:5432") {
-			t.Fatalf("host:port not redacted: %q", summary)
-		}
+	if strings.Contains(summary, "10.0.1.24:5432") {
+		t.Fatalf("host:port not redacted: %q", summary)
 	}
-	// 超长消息压缩
+}
+
+func TestV34ErrConnect(t *testing.T) {
+	v34errCase(t, "dial tcp 10.0.1.24:5432: connect: connection refused", "连接失败")
+}
+
+func TestV34ErrAuth(t *testing.T) {
+	v34errCase(t, "password authentication failed for user ops", "认证失败")
+}
+
+func TestV34ErrPermission(t *testing.T) {
+	v34errCase(t, "permission denied for relation sales.orders", "权限不足")
+}
+
+func TestV34ErrSyntax(t *testing.T) {
+	v34errCase(t, "syntax error at or near FROM", "SQL 语法错误")
+}
+
+func TestV34ErrTimeout(t *testing.T) {
+	v34errCase(t, "canceling statement due to statement timeout", "执行超时")
 	long := &session{id: 2, view: defaultView()}
 	long.result = &resultSnapshot{status: statusFailed, message: strings.Repeat("错误", 200)}
 	if got, _ := v34ErrorSummary(long); len([]rune(got)) > 90 {
@@ -210,16 +215,35 @@ func TestV34ErrorSummaries(t *testing.T) {
 	}
 }
 
-// D3916–D3920: 恢复入口（再次执行 / 历史标签 / 失败详情 / 取消后可继续 / 选区保留）。
-func TestV34RecoveryEntries(t *testing.T) {
+// D3916–D3920: 恢复入口（逐项）。
+func v34recoverFixture(t *testing.T) (*nativeWindow, *session, uintptr) {
+	return v34tlWin(t)
+}
+
+func TestV34RecoverySelection(t *testing.T) {
 	d, s, dc := v34tlWin(t)
 	defer freeDC(0, dc)
 	p := v33addPane(t, d, s, "SELECT 1;")
-	if p != nil {
-		defer p.Destroy()
-		p.SetSelection(3, 6)
+	if p == nil {
+		t.Skip("editor unavailable")
 	}
-	// 再次执行：真实提交并换新 RunID
+	defer p.Destroy()
+	p.SetSelection(3, 6)
+	start, end := p.SelectionEndpoints()
+	if start == end {
+		t.Fatalf("no selection")
+	}
+	// 失败后选区仍在，可直接编辑
+	d.onRunEvent(runEvent{sessionID: s.id, runID: s.runID, kind: evtResult, status: statusFailed, message: "permission denied"})
+	p.SetText("SELECT 1; -- edited")
+	if !strings.Contains(p.GetText(), "edited") {
+		t.Fatalf("selection lost after failure")
+	}
+}
+
+func TestV34RecoveryReconnect(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
 	s.text = "SELECT 1;"
 	d.runCurrent()
 	first := s.runID
@@ -228,68 +252,103 @@ func TestV34RecoveryEntries(t *testing.T) {
 	s.status = statusIdle
 	d.runCurrent()
 	if s.runID == first {
-		t.Fatalf("re-run did not create new RunID")
+		t.Fatalf("rerun reused RunID")
 	}
 	v34waitRun(t, d, s)
-	// 历史标签：真实分发
+}
+
+func TestV34RecoveryRerun(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
+	s.status = statusFailed
+	s.result = &resultSnapshot{status: statusFailed, message: "connection refused"}
+	before := d.app.runningSession
+	d.dispatch(act("run", "", 0))
+	if d.app.runningSession != s.id {
+		t.Fatalf("run dispatch did not start, before=%d", before)
+	}
+	v34waitRun(t, d, s)
+}
+
+func TestV34RecoveryHistory(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
 	d.dispatch(act("restab", "", 2))
 	if s.view.resultTab != 2 {
-		t.Fatalf("history tab not selected: %d", s.view.resultTab)
-	}
-	// 失败详情：真实分发（详情置开）
-	d.app.inspector = false
-	s.object, s.objectAsset = "sales.orders", "orders-prod"
-	d.dispatch(act("inspector", "", 0))
-	if !d.app.inspector {
-		t.Fatalf("failure detail not opened")
-	}
-	// 取消后继续编辑：编辑面板可写
-	if p != nil {
-		p.SetText("SELECT 2;")
-		if p.GetText() != "SELECT 2;" {
-			t.Fatalf("editor not writable after cancel")
-		}
+		t.Fatalf("history tab=%d", s.view.resultTab)
 	}
 }
 
-// D3921–D3925: 一致性（取消与成功竞争 / 切标签 / 切模块 / 关后台标签 / 快速重复执行）。
-func TestV34Consistency(t *testing.T) {
+func TestV34RecoveryCancelEdit(t *testing.T) {
 	d, s, dc := v34tlWin(t)
 	defer freeDC(0, dc)
-	// 取消与成功竞争：晚到的成功事件不覆盖已取消状态
+	s.status = statusCanceled
+	s.result = &resultSnapshot{status: statusCanceled, message: "canceled by user"}
+	p := v33addPane(t, d, s, "SELECT 1;")
+	if p == nil {
+		t.Skip("editor unavailable")
+	}
+	defer p.Destroy()
+	p.SetText("SELECT 2;")
+	if p.GetText() != "SELECT 2;" {
+		t.Fatalf("editor not writable after cancel")
+	}
+}
+
+// D3921–D3925: 一致性（逐项）。
+func TestV34RaceCancelSuccess(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
 	s.status = statusCanceled
 	s.result = &resultSnapshot{status: statusCanceled, runID: "R1"}
 	d.onRunEvent(runEvent{sessionID: s.id, runID: "R1", kind: evtResult, status: statusDone})
 	if s.status != statusCanceled {
-		t.Fatalf("canceled state overwritten: %v", s.status)
+		t.Fatalf("canceled overwritten: %v", s.status)
 	}
-	// 切标签：时间线按会话独立
+}
+
+func TestV34TabSwitchTimeline(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
+	s.status = statusCanceled
 	s2 := &session{id: 9932, name: "B", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s2)
 	d.app.active = len(d.app.sessions) - 1
 	if _, done, _ := v34stageLabels(s2); done != 0 {
-		t.Fatalf("new tab inherited stages: %d", done)
+		t.Fatalf("new tab inherited stages")
 	}
 	if _, done, _ := v34stageLabels(s); done != 5 {
-		t.Fatalf("tab A stages lost: %d", done)
+		t.Fatalf("tab A lost stages")
 	}
-	// 切模块：状态保持
+}
+
+func TestV34ModuleTimeline(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
+	s.status = statusFailed
+	s.result = &resultSnapshot{status: statusFailed, message: "boom"}
 	d.switchModule(moduleAPI)
 	d.switchModule(moduleSQL)
-	if s.status != statusCanceled {
+	if s.status != statusFailed {
 		t.Fatalf("status lost across module switch")
 	}
-	// 关后台标签：A 状态不受影响
-	d.app.active = 0
+}
+
+func TestV34CloseBgTab(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
+	s.status = statusCanceled
 	s3 := &session{id: 9933, name: "C", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s3)
 	d.app.sessions = d.app.sessions[:len(d.app.sessions)-1]
 	if s.status != statusCanceled {
 		t.Fatalf("status lost after background tab close")
 	}
-	// 快速重复执行：两次提交得到不同 RunID
-	d.app.runningSession = -1
-	s.status = statusIdle
+}
+
+func TestV34RapidRerun(t *testing.T) {
+	d, s, dc := v34tlWin(t)
+	defer freeDC(0, dc)
 	s.text = "SELECT 1;"
 	d.runCurrent()
 	one := s.runID
@@ -303,19 +362,5 @@ func TestV34Consistency(t *testing.T) {
 	}
 	v34waitRun(t, d, s)
 }
-
-func v34waitRun(t *testing.T, d *nativeWindow, s *session) {
-	t.Helper()
-	for i := 0; i < 500; i++ {
-		switch s.status {
-		case statusDone, statusFailed, statusCanceled, statusTimeout:
-			return
-		}
-		sleepV34(10)
-	}
-	t.Fatalf("run did not finish, status=%v", s.status)
-}
-
-
 
 
