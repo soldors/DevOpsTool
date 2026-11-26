@@ -39,8 +39,8 @@ C3687,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-ra
 C3688,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3688RapidRetry,快速重试生成独立RunID并记录RetryOf
 C3689,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3689SlowConsumer,慢消费者不阻塞执行且序号单调
 C3690,PASS,08a9f06a567be401a3d82507a346ec645c77a59e,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3690ConsecutiveTerminals,连续终态请求只保留首个终态
-C3691,PARTIAL,a475987e8cc52bf8cd9b9997fe903870fbfdf156,TARGET,checks/C3691-pg15.md,,真实PG15对照需授权回环实例
-C3692,PARTIAL,a475987e8cc52bf8cd9b9997fe903870fbfdf156,TARGET,checks/C3692-pg16.md,,真实PG16对照需授权回环实例
-C3693,PASS,a475987e8cc52bf8cd9b9997fe903870fbfdf156,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3693SixteenControlledRuns,16路并发提交仅1条受理其余为状态错误
-C3694,PASS,a475987e8cc52bf8cd9b9997fe903870fbfdf156,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3694FastShutdown,运行中关闭在1秒内完成
-C3695,PARTIAL,a475987e8cc52bf8cd9b9997fe903870fbfdf156,SOURCE,checks/C3695-race-gap.md,,race需cgo与gcc 本机缺失 确定性竞态用例已过
+C3691,PARTIAL,f7a701a6f2da8bad56ccf794ce18584e7518c48d,TARGET,checks/C3691-pg15.md,,真实PG15对照需授权回环实例
+C3692,PARTIAL,f7a701a6f2da8bad56ccf794ce18584e7518c48d,TARGET,checks/C3692-pg16.md,,真实PG16对照需授权回环实例
+C3693,PASS,f7a701a6f2da8bad56ccf794ce18584e7518c48d,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3693SixteenControlledRuns,16路并发提交仅1条受理其余为状态错误
+C3694,PASS,f7a701a6f2da8bad56ccf794ce18584e7518c48d,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3694FastShutdown,运行中关闭在1秒内完成
+C3695,PARTIAL,f7a701a6f2da8bad56ccf794ce18584e7518c48d,SOURCE,checks/C3695-race-gap.md,,race需cgo与gcc 本机缺失 确定性竞态用例已过
