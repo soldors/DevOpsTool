@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T23:45:33.3554819+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:45:33.3732542+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses"}
+{"Time":"2026-11-26T23:45:33.3732542+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"=== RUN   TestD31LoopbackStatuses\n"}
+{"Time":"2026-11-26T23:45:33.3781245+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"--- PASS: TestD31LoopbackStatuses (0.00s)\n"}
+{"Time":"2026-11-26T23:45:33.3781245+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Elapsed":0}
+{"Time":"2026-11-26T23:45:33.3781245+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD32Truncation"}
+{"Time":"2026-11-26T23:45:33.3781245+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"=== RUN   TestD32Truncation\n"}
+{"Time":"2026-11-26T23:45:33.3810695+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"--- PASS: TestD32Truncation (0.00s)\n"}
+{"Time":"2026-11-26T23:45:33.3810695+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Elapsed":0}
+{"Time":"2026-11-26T23:45:33.3810695+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31Timeout"}
+{"Time":"2026-11-26T23:45:33.3810695+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"=== RUN   TestD31Timeout\n"}
+{"Time":"2026-11-26T23:45:34.3831779+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"--- PASS: TestD31Timeout (1.00s)\n"}
+{"Time":"2026-11-26T23:45:34.3831779+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Elapsed":1}
+{"Time":"2026-11-26T23:45:34.3831779+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped"}
+{"Time":"2026-11-26T23:45:34.3831779+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped","Output":"=== RUN   TestD30StaleSendIDDropped\n"}
+{"Time":"2026-11-26T23:45:34.3831779+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped","Output":"--- PASS: TestD30StaleSendIDDropped (0.00s)\n"}
+{"Time":"2026-11-26T23:45:34.3831779+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped","Elapsed":0}
+{"Time":"2026-11-26T23:45:34.3836826+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen"}
+{"Time":"2026-11-26T23:45:34.3836826+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Output":"=== RUN   TestD33APIConfigPersistsAcrossReopen\n"}
+{"Time":"2026-11-26T23:45:34.387896+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Output":"--- PASS: TestD33APIConfigPersistsAcrossReopen (0.00s)\n"}
+{"Time":"2026-11-26T23:45:34.387896+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Elapsed":0}
+{"Time":"2026-11-26T23:45:34.4041137+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:45:34.408285+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.053s\n"}
+{"Time":"2026-11-26T23:45:34.408285+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.053}
+
