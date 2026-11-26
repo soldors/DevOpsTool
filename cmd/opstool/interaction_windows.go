@@ -236,6 +236,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					}
 				}
 			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
+				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
@@ -609,6 +610,9 @@ func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
 
 // dispatch 执行命中动作。
 func (d *nativeWindow) dispatch(a action) {
+	if d.dispatchV34SQL(a) {
+		return
+	}
 	switch a.kind {
 	case "module":
 		d.switchModule(module(a.n))
