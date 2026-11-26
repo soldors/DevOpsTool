@@ -29,3 +29,8 @@ D3777,PASS,c37a8c78,INJECT,checks/D3777-timing.md,,短时间启停：启停计�
 D3778,PASS,c37a8c78,INJECT,checks/D3778-timing.md,,重复属性：同值不产生重复计划（v32 D3514）
 D3779,PASS,c37a8c78,INJECT,checks/D3779-timing.md,,切页事件：结构事件按视图差异生成（v32 D3513）
 D3780,PASS,c37a8c78,INJECT,checks/D3780-timing.md,,窗口销毁：释放后缓存归零（v32 D3530）
+D3781,PASS,24c16fc5,INJECT,checks/D3781-instance.md,,PID 过滤：双 fixture 接收器仅收绑定 PID 事件（v32 D3516 实测）
+D3782,PASS,24c16fc5,INJECT,checks/D3782-instance.md,,交错 Invoke：x64/x86 外部 Invoke 计数一致（v32 D3588）
+D3783,PASS,24c16fc5,INJECT,checks/D3783-instance.md,,关闭 A：内部缓存清零且外部引用保留（v32 D3518）
+D3784,PASS,24c16fc5,INJECT,checks/D3784-instance.md,,B 继续：关 A 后 B 仍产出新事件（v32 D3517）
+D3785,PASS,24c16fc5,INJECT,checks/D3785-instance.md,,重开旧引用：重启不复用旧 provider 与窗口身份（v32 D3519）
