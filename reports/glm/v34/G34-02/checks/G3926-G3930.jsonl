@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T23:58:03.4734732+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:58:03.4914575+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD32Truncation"}
+{"Time":"2026-11-26T23:58:03.4914575+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"=== RUN   TestD32Truncation\n"}
+{"Time":"2026-11-26T23:58:03.4941714+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"--- PASS: TestD32Truncation (0.00s)\n"}
+{"Time":"2026-11-26T23:58:03.4941714+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Elapsed":0}
+{"Time":"2026-11-26T23:58:03.4947053+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen"}
+{"Time":"2026-11-26T23:58:03.4947053+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Output":"=== RUN   TestD33APIConfigPersistsAcrossReopen\n"}
+{"Time":"2026-11-26T23:58:03.4990725+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Output":"--- PASS: TestD33APIConfigPersistsAcrossReopen (0.00s)\n"}
+{"Time":"2026-11-26T23:58:03.4990725+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD33APIConfigPersistsAcrossReopen","Elapsed":0}
+{"Time":"2026-11-26T23:58:03.4996291+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD60NoCredentialZeroOutbound"}
+{"Time":"2026-11-26T23:58:03.4996291+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD60NoCredentialZeroOutbound","Output":"=== RUN   TestD60NoCredentialZeroOutbound\n"}
+{"Time":"2026-11-26T23:58:03.5044739+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD60NoCredentialZeroOutbound","Output":"--- PASS: TestD60NoCredentialZeroOutbound (0.00s)\n"}
+{"Time":"2026-11-26T23:58:03.5044739+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD60NoCredentialZeroOutbound","Elapsed":0}
+{"Time":"2026-11-26T23:58:03.5158973+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG90PresetsProduceDistinctStates"}
+{"Time":"2026-11-26T23:58:03.5158973+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90PresetsProduceDistinctStates","Output":"=== RUN   TestG90PresetsProduceDistinctStates\n"}
+{"Time":"2026-11-26T23:58:03.5180894+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90PresetsProduceDistinctStates","Output":"--- PASS: TestG90PresetsProduceDistinctStates (0.00s)\n"}
+{"Time":"2026-11-26T23:58:03.5180894+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG90PresetsProduceDistinctStates","Elapsed":0}
+{"Time":"2026-11-26T23:58:03.5180894+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG90PendingAndUnsentStates"}
+{"Time":"2026-11-26T23:58:03.5180894+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90PendingAndUnsentStates","Output":"=== RUN   TestG90PendingAndUnsentStates\n"}
+{"Time":"2026-11-26T23:58:03.5186448+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90PendingAndUnsentStates","Output":"--- PASS: TestG90PendingAndUnsentStates (0.00s)\n"}
+{"Time":"2026-11-26T23:58:03.5186448+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG90PendingAndUnsentStates","Elapsed":0}
+{"Time":"2026-11-26T23:58:03.5256142+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:58:03.5311274+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.058s\n"}
+{"Time":"2026-11-26T23:58:03.5311274+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.058}
+
