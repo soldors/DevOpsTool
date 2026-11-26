@@ -4,3 +4,4 @@
 - 复现 3（审计泄漏 SQL 正文）：`TestC3676AuditSuccess` 断言审计投影不含 SQL；原始事件的 Snapshot 仅供 UI。
 - 复现 4（慢消费者阻塞）：`TestC3689SlowConsumer` 2ms/事件下仍能收到终态且序号单调。
 
+
