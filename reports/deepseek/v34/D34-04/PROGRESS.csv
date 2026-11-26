@@ -29,11 +29,11 @@ D4027,PASS,4d1451ec,INJECT,checks/D4026-4030-json.log,TestV34KeyboardDetailClose
 D4028,PASS,4d1451ec,INJECT,checks/D4026-4030-json.log,TestV34KeyboardExport,导出入口经既有动作可达
 D4029,PASS,4d1451ec,INJECT,checks/D4026-4030-json.log,TestV34KeyboardFindToggle,查找打开后Esc可关闭
 D4030,PARTIAL,4d1451ec,LOCAL,checks/D4030-entity-focus.md,,实体键盘回焦需独占桌面
-D4031,PARTIAL,10239302,LOCAL,checks/D4031-detail-node.md,,详情标签节点未进入provider白名单
-D4032,PASS,10239302,INJECT,checks/D4031-4035-json.log,TestV34UIAFailureReason,失败状态在可访问树可读
-D4033,PARTIAL,10239302,LOCAL,checks/D4033-export-node.md,,导出状态节点未进入provider白名单
-D4034,PASS,10239302,INJECT,checks/D4031-4035-json.log,TestV34UIADetailRemoved,关闭详情后预览节点移除
-D4035,PASS,10239302,INJECT,checks/D4031-4035-json.log,TestV34UIAPrivacy,草稿与凭据不出现在可访问树
+D4031,PASS,5913b8f3,INJECT,checks/D4031-4033-a11y-json.log,TestV34UIAObjectDetailLabel,对象详情与限定名进入可访问模型
+D4032,PASS,5913b8f3,INJECT,checks/D4031-4035-json.log,TestV34UIAFailureReason,失败状态在可访问树可读
+D4033,PASS,5913b8f3,INJECT,checks/D4031-4033-a11y-json.log,TestV34UIAExportState,导出CSV按钮状态在可访问模型可读
+D4034,PASS,5913b8f3,INJECT,checks/D4031-4035-json.log,TestV34UIADetailRemoved,关闭详情后预览节点移除
+D4035,PASS,5913b8f3,INJECT,checks/D4031-4035-json.log,TestV34UIAPrivacy,草稿与凭据不出现在可访问树
 D4036,PASS,e57d3d37,INJECT,checks/D4036-4040-json.log,TestV34MultiEditorHwnd,两个编辑器HWND有效且关一个不影响另一个
 D4037,PASS,e57d3d37,INJECT,checks/D4036-4040-json.log,TestV34RepaintStable,同主题重复绘制GDI不增长
 D4038,PASS,e57d3d37,INJECT,checks/D4036-4040-json.log,TestV34ThemeSwitchCache,切深色缓存重建且图标可用
