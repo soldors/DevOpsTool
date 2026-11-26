@@ -71,6 +71,7 @@ func (d *nativeWindow) v33ResolveFocus(target action) action {
 	exact := -1
 	sameKind := -1
 	recalled := -1
+	searchFallback := -1
 	memo := v33RecalledFocus(d)
 	for i := 0; i < d.hits.focusCount(); i++ {
 		r, ok := d.hits.focusRect(i)
@@ -83,9 +84,9 @@ func (d *nativeWindow) v33ResolveFocus(target action) action {
 				r.action.a == target.a && r.action.b == target.b) {
 				exact = i
 			}
-			if target.kind == "object" && r.action.kind == "sql-obj-search" && exact < 0 {
-				exact = i
-			}
+		}
+		if target.kind == "object" && searchFallback < 0 && r.action.kind == "sql-obj-search" {
+			searchFallback = i
 		}
 		if target.kind != "" && sameKind < 0 && r.action.kind == target.kind {
 			sameKind = i
@@ -94,7 +95,7 @@ func (d *nativeWindow) v33ResolveFocus(target action) action {
 			recalled = i
 		}
 	}
-	for _, pick := range []int{exact, sameKind, recalled} {
+	for _, pick := range []int{exact, sameKind, recalled, searchFallback} {
 		if pick >= 0 {
 			d.focusIndex = pick
 			r, _ := d.hits.focusRect(pick)
@@ -110,6 +111,7 @@ func (d *nativeWindow) v33ResolveFocus(target action) action {
 	}
 	return action{}
 }
+
 
 
 

@@ -1,0 +1,4 @@
+tests_pass=1430 fail=0 skip=10
+build64=0
+build86=0
+vet=0

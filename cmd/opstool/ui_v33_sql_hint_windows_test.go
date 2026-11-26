@@ -81,8 +81,3 @@ func TestV33SuccessHint(t *testing.T) {
 	}
 }
 
-D3716,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33WaitingHint,待执行状态无runningSession且标签与失败不同
-D3717,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33EmptyResultHint,成功零行与失败标签不同且可见行=0
-D3718,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33CanceledHint,取消标签非空且与失败不同
-D3719,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33QueryErrorHint,错误消息保留且失败标签与成功不同
-D3720,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33SuccessHint,新结果成功后可见2行且成功标签非空
