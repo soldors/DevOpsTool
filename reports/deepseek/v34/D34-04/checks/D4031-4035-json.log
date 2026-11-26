@@ -1,0 +1,26 @@
+{"Time":"2026-11-26T13:26:15.5892988+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T13:26:15.6177161+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34UIAObjectDetailLabel"}
+{"Time":"2026-11-26T13:26:15.6177161+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAObjectDetailLabel","Output":"=== RUN   TestV34UIAObjectDetailLabel\n"}
+{"Time":"2026-11-26T13:26:15.6214733+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAObjectDetailLabel","Output":"    ui_v34_shell_a11y_windows_test.go:90: detail labels missing: OpsTool 工作台|模块导航|SQL 工作台|API 调试|SSH 终端|SQL 追踪|审计记录|资产|查询操作|执行查询|停止|生产环境|只读连接|执行目标\n"}
+{"Time":"2026-11-26T13:26:15.6214733+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAObjectDetailLabel","Output":"--- FAIL: TestV34UIAObjectDetailLabel (0.00s)\n"}
+{"Time":"2026-11-26T13:26:15.6214733+08:00","Action":"fail","Package":"opstool/cmd/opstool","Test":"TestV34UIAObjectDetailLabel","Elapsed":0}
+{"Time":"2026-11-26T13:26:15.6214733+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34UIAFailureReason"}
+{"Time":"2026-11-26T13:26:15.6214733+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAFailureReason","Output":"=== RUN   TestV34UIAFailureReason\n"}
+{"Time":"2026-11-26T13:26:16.2840545+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAFailureReason","Output":"--- PASS: TestV34UIAFailureReason (0.66s)\n"}
+{"Time":"2026-11-26T13:26:16.2840545+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34UIAFailureReason","Elapsed":0.66}
+{"Time":"2026-11-26T13:26:16.2840545+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34UIAExportState"}
+{"Time":"2026-11-26T13:26:16.2840545+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAExportState","Output":"=== RUN   TestV34UIAExportState\n"}
+{"Time":"2026-11-26T13:26:17.0086303+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAExportState","Output":"    ui_v34_shell_a11y_windows_test.go:118: export not exposed: OpsTool 工作台|模块导航|SQL 工作台|API 调试|SSH 终端|SQL 追踪|审计记录|资产|查询操作|执行查询|停止|生产环境|只读连接|执行目标\n"}
+{"Time":"2026-11-26T13:26:17.0086303+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAExportState","Output":"--- FAIL: TestV34UIAExportState (0.72s)\n"}
+{"Time":"2026-11-26T13:26:17.0086303+08:00","Action":"fail","Package":"opstool/cmd/opstool","Test":"TestV34UIAExportState","Elapsed":0.72}
+{"Time":"2026-11-26T13:26:17.0086303+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34UIADetailRemoved"}
+{"Time":"2026-11-26T13:26:17.0086303+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIADetailRemoved","Output":"=== RUN   TestV34UIADetailRemoved\n"}
+{"Time":"2026-11-26T13:26:18.7253155+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIADetailRemoved","Output":"--- PASS: TestV34UIADetailRemoved (1.72s)\n"}
+{"Time":"2026-11-26T13:26:18.7253155+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34UIADetailRemoved","Elapsed":1.72}
+{"Time":"2026-11-26T13:26:18.7253155+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34UIAPrivacy"}
+{"Time":"2026-11-26T13:26:18.7253155+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAPrivacy","Output":"=== RUN   TestV34UIAPrivacy\n"}
+{"Time":"2026-11-26T13:26:18.7263572+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34UIAPrivacy","Output":"--- PASS: TestV34UIAPrivacy (0.00s)\n"}
+{"Time":"2026-11-26T13:26:18.7263572+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34UIAPrivacy","Elapsed":0}
+{"Time":"2026-11-26T13:26:18.7388767+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\n"}
+{"Time":"2026-11-26T13:26:18.7485771+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t3.159s\n"}
+{"Time":"2026-11-26T13:26:18.7485771+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":3.159}
