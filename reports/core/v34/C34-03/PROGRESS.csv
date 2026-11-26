@@ -29,3 +29,8 @@ C3727,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.js
 C3728,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3728MultiTab,两标签概览互不影响
 C3729,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3729DuringReconnect,无新快照时概览保持旧值
 C3730,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3730OldRunID,旧RunID概览不被后来者覆盖
+C3731,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3731Truncated,截断标记透传且计数仅覆盖已取回行
+C3732,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3732ShortRow,短行不panic并记录short-row问题
+C3733,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3733ExtraCells,越界单元不参与统计且不panic
+C3734,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3734CancelStatistics,统计为纯函数 取消只需停止调用
+C3735,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3735ConcurrentClose,四路并发只读概览无快照写入
