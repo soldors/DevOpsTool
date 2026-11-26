@@ -4,8 +4,8 @@ D3902,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageConnecting,连
 D3903,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageRunning,执行中前两段完成执行激活
 D3904,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageResult,成功终态五段全完成
 D3905,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageTerminal,失败终态五段完成并给出权限摘要
-D3906,PASS,,INJECT,checks/D3906-3910-json.log,TestV34TargetProdReadonly,生产只读目标显示只读与生产及短RunID
-D3907,PASS,,INJECT,checks/D3906-3910-json.log,TestV34TargetTestReadonly,测试只读不显示生产标记
-D3908,PASS,,INJECT,checks/D3906-3910-json.log,TestV34TargetBrowseIndependent,浏览资产不进冻结目标展示
-D3909,PASS,,INJECT,checks/D3906-3910-json.log,TestV34TargetPerTab,冻结目标随标签切换
-D3910,PASS,,INJECT,checks/D3906-3910-json.log,TestV34TargetStaleResult,旧RunID事件不改目标展示
+D3906,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetProdReadonly,生产只读目标显示只读与生产及短RunID
+D3907,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetTestReadonly,测试只读不显示生产标记
+D3908,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetBrowseIndependent,浏览资产不进冻结目标展示
+D3909,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetPerTab,冻结目标随标签切换
+D3910,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetStaleResult,旧RunID事件不改目标展示
