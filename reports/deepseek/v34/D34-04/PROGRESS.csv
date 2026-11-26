@@ -29,3 +29,8 @@ D4027,PASS,9625a94c,INJECT,checks/D4026-4030-json.log,TestV34KeyboardDetailClose
 D4028,PASS,9625a94c,INJECT,checks/D4026-4030-json.log,TestV34KeyboardExport,导出入口经既有动作可达
 D4029,PASS,9625a94c,INJECT,checks/D4026-4030-json.log,TestV34KeyboardFindToggle,查找打开后Esc可关闭
 D4030,PARTIAL,9625a94c,LOCAL,checks/D4030-entity-focus.md,,实体键盘回焦需独占桌面
+D4031,PARTIAL,c9bcca5c,LOCAL,checks/D4031-detail-node.md,,详情标签节点未进入provider白名单
+D4032,PASS,c9bcca5c,INJECT,checks/D4031-4035-json.log,TestV34UIAFailureReason,失败状态在可访问树可读
+D4033,PARTIAL,c9bcca5c,LOCAL,checks/D4033-export-node.md,,导出状态节点未进入provider白名单
+D4034,PASS,c9bcca5c,INJECT,checks/D4031-4035-json.log,TestV34UIADetailRemoved,关闭详情后预览节点移除
+D4035,PASS,c9bcca5c,INJECT,checks/D4031-4035-json.log,TestV34UIAPrivacy,草稿与凭据不出现在可访问树
