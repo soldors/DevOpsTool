@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3951,PASS,2f807f20,INJECT,checks/D3951-3955-json.log,TestV34SummaryEmpty,空结果可见0行且已加载0
+D3952,PASS,2f807f20,INJECT,checks/D3951-3955-json.log,TestV34SummaryPartialReturn,部分返回7行即全部已加载
+D3953,PASS,2f807f20,INJECT,checks/D3951-3955-json.log,TestV34SummaryOverLimit,1万行按已加载行数展示不虚报总量
+D3954,PASS,2f807f20,INJECT,checks/D3951-3955-json.log,TestV34SummaryFiltered,过滤后仅匹配行且数量收窄
+D3955,PASS,2f807f20,INJECT,checks/D3951-3955-json.log,TestV34SummaryTabSwitch,切结果标签不改行集合与选中
