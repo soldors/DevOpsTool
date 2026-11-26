@@ -1,4 +1,9 @@
 Round,Status,Commit,Layer,Evidence,Test,Observation
+D3871,PARTIAL,d2588595,INJECT,checks/D3871-dispatch.md,,查看预览按钮点击后应聚焦预览入口 需Codex接线dispatch
+D3872,PARTIAL,d2588595,INJECT,checks/D3872-dispatch.md,,复制 SQL 按钮点击后应写入剪贴板 需Codex接线dispatch
+D3873,PARTIAL,d2588595,INJECT,checks/D3873-dispatch.md,,插入当前标签按钮点击后应把语句插入编辑器 需Codex接线dispatch
+D3874,PARTIAL,d2588595,INJECT,checks/D3874-dispatch.md,,插入新标签按钮点击后应新建标签并插入 需Codex接线dispatch
+D3875,PARTIAL,d2588595,INJECT,checks/D3875-dispatch.md,,关闭详情按钮点击后应回焦对象树 需Codex接线dispatch
 D3851,PASS,0827dd05,INJECT,checks/D3851-3855-json.log,TestV34DetailHitTable,表的详情命中指向当前对象与资产 四个预览控件均在详情矩形内
 D3852,PASS,0827dd05,INJECT,checks/D3851-3855-json.log,TestV34DetailHitView,视图对象同样解析为对象详情且对象名一致
 D3853,PASS,0827dd05,INJECT,checks/D3851-3855-json.log,TestV34DetailSameNameCrossDatabase,同名跨库限定名带库前缀 且两会话互不串
