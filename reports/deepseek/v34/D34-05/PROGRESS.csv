@@ -19,11 +19,11 @@ D4067,PARTIAL,7605a0fe,TARGET,checks/D4067-env.md,,新包Win7x86首帧需目标�
 D4068,PARTIAL,7605a0fe,TARGET,checks/D4068-env.md,,新包中文输入需目标机
 D4069,PARTIAL,7605a0fe,TARGET,checks/D4069-env.md,,新包导出需目标机
 D4070,PARTIAL,7605a0fe,TARGET,checks/D4070-env.md,,重开与回焦需目标机
-D4071,PARTIAL,70714af4,TARGET,checks/D4071-env.md,,Win7x64需目标机
-D4072,PARTIAL,70714af4,TARGET,checks/D4072-env.md,,Win10需目标机
-D4073,PARTIAL,70714af4,TARGET,checks/D4073-env.md,,Win11独立机需目标机
-D4074,PARTIAL,70714af4,TARGET,checks/D4074-env.md,,异DPI需目标机
-D4075,PARTIAL,70714af4,TARGET,checks/D4075-env.md,,RDP需远程会话
+D4071,PARTIAL,acef0c36,TARGET,checks/D4071-env.md,,Win7x64需目标机
+D4072,PARTIAL,acef0c36,TARGET,checks/D4072-env.md,,Win10需目标机
+D4073,PARTIAL,acef0c36,TARGET,checks/D4073-env.md,,Win11独立机需目标机
+D4074,PARTIAL,acef0c36,TARGET,checks/D4074-env.md,,异DPI需目标机
+D4075,PARTIAL,acef0c36,TARGET,checks/D4075-env.md,,RDP需远程会话
 D4076,PARTIAL,fca30c64,LOCAL,checks/D4076-env.md,,微软拼音需独占前台
 D4077,PARTIAL,fca30c64,LOCAL,checks/D4077-env.md,,系统剪贴板需独占前台
 D4078,PARTIAL,fca30c64,LOCAL,checks/D4078-env.md,,原生另存为需独占前台
