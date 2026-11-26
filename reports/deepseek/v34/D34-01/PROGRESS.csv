@@ -9,3 +9,8 @@ D3857,PASS,b4218471,INJECT,checks/D3856-3860-json.log,TestV34ColumnOrderAndType,
 D3858,PASS,b4218471,INJECT,checks/D3856-3860-json.log,TestV34ColumnNullable,可空标记逐列正确 默认值原样保留
 D3859,PASS,b4218471,INJECT,checks/D3856-3860-json.log,TestV34ColumnLongName,超长列名不被截断且进入预览语句
 D3860,PASS,b4218471,INJECT,checks/D3856-3860-json.log,TestV34ColumnCJKName,中文列名原样展示并进入预览语句
+D3861,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewViewAction,查看预览动作已注册且语句为SELECT加LIMIT 100
+D3862,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewCopyText,复制写入剪贴板且含列名 不改会话状态
+D3863,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewInsertCurrentTab,插入当前标签拼接于光标处 光标推进到语句末尾
+D3864,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewInsertNewTab,插入新标签创建并激活新会话
+D3865,PASS,6b8f7893,INJECT,checks/D3861-3865-json.log,TestV34PreviewCapabilityFallback,无对象时预览为空且不写剪贴板
