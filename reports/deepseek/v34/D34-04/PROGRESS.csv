@@ -39,3 +39,8 @@ D4037,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34RepaintStable,同�
 D4038,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34ThemeSwitchCache,切深色缓存重建且图标可用
 D4039,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34SplitterReflow,分栏重排后编辑区与结果区不重叠
 D4040,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34IdleClickStable,空白点击不改变执行目标
+D4041,PARTIAL,c7a29396,LOCAL,checks/D4041-win7.md,,Win7首启需目标机
+D4042,PARTIAL,c7a29396,LOCAL,checks/D4042-win10.md,,Win10实机需目标机
+D4043,PARTIAL,c7a29396,LOCAL,checks/D4043-rdp.md,,RDP需远程会话
+D4044,PARTIAL,c7a29396,LOCAL,checks/D4044-narrator.md,,Narrator需独占桌面
+D4045,PASS,c7a29396,INJECT,checks/D4045-4045-json.log,TestV34TargetFontFallback,目标字体不可用时回退族可测量
