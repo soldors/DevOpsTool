@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3901,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageIdle,待执行时排队为当前阶段
+D3902,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageConnecting,连接中排队完成连接激活
+D3903,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageRunning,执行中前两段完成执行激活
+D3904,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageResult,成功终态五段全完成
+D3905,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageTerminal,失败终态五段完成并给出权限摘要
