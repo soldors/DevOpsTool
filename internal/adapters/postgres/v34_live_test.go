@@ -119,7 +119,14 @@ CREATE TABLE catalog.metadata (
 CREATE TABLE catalog.empty_table (id integer);
 CREATE VIEW catalog.metadata_view AS SELECT id, label FROM catalog.metadata;
 CREATE MATERIALIZED VIEW catalog.metadata_mv AS SELECT id, label FROM catalog.metadata;
-GRANT SELECT ON catalog.metadata, catalog.empty_table, catalog.metadata_view, catalog.metadata_mv TO v34_ro;
+CREATE EXTENSION postgres_fdw;
+CREATE SERVER v34_fdw FOREIGN DATA WRAPPER postgres_fdw;
+CREATE FOREIGN TABLE catalog.foreign_sample (id integer, label text) SERVER v34_fdw;
+CREATE TABLE catalog.partitioned_sample (id integer, label text) PARTITION BY RANGE (id);
+CREATE SEQUENCE catalog.unsupported_sequence;
+GRANT SELECT ON catalog.metadata, catalog.empty_table, catalog.metadata_view, catalog.metadata_mv,
+    catalog.foreign_sample, catalog.partitioned_sample TO v34_ro;
+GRANT SELECT ON SEQUENCE catalog.unsupported_sequence TO v34_ro;
 `
 
 func v34FreePort(t *testing.T) int {
