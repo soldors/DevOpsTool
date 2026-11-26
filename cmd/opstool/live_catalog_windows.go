@@ -36,6 +36,8 @@ type liveCatalogState struct {
 	message       string
 	columnID      core.BrowseID
 	columns       []core.ColumnInfo
+	columnDetails []browse.ColumnDetail
+	columnTotal   int64
 	columnMessage string
 	parents       []browse.BrowseRequest
 }
@@ -70,7 +72,8 @@ func (d *nativeWindow) requestLiveCatalog(s *session, req browse.BrowseRequest, 
 		if s.catalog.columnID != "" {
 			d.live.catalog.Cancel(s.catalog.columnID)
 		}
-		s.catalog.columns, s.catalog.columnMessage = nil, "正在读取字段…"
+		s.catalog.columns, s.catalog.columnDetails, s.catalog.columnTotal = nil, nil, 0
+		s.catalog.columnMessage = "正在读取字段…"
 	} else {
 		if !refresh {
 			parents := s.catalog.parents
@@ -83,7 +86,21 @@ func (d *nativeWindow) requestLiveCatalog(s *session, req browse.BrowseRequest, 
 	}
 	target := asset.Target()
 	target.ReadOnly = true
-	id, err := d.live.catalog.Start(d.live.ctx, target, core.SessionID(strconv.Itoa(s.id)), 0, req)
+	var id core.BrowseID
+	var err error
+	if req.Kind == browse.KindColumns {
+		kind := s.objectKind
+		if kind == "" {
+			kind = browse.ObjectTable
+		}
+		ref := browse.ObjectRef{
+			AssetID: target.AssetID, Driver: target.Driver, Database: req.Database,
+			Schema: req.Schema, Relation: req.Relation, Kind: kind,
+		}
+		id, err = d.live.catalog.StartColumns(d.live.ctx, target, core.SessionID(strconv.Itoa(s.id)), 0, ref, core.Paging{Limit: 1000})
+	} else {
+		id, err = d.live.catalog.Start(d.live.ctx, target, core.SessionID(strconv.Itoa(s.id)), 0, req)
+	}
 	if req.Kind == browse.KindColumns {
 		s.catalog.columnID = id
 		if err != nil {
@@ -107,6 +124,7 @@ func (d *nativeWindow) onLiveBrowse(ev core.Event) {
 		return
 	}
 	result, _ := ev.Payload.(*browse.BrowseResult)
+	columnPage, _ := ev.Payload.(*browse.ColumnPage)
 	for _, s := range d.app.sessions {
 		if s.id != id {
 			continue
@@ -136,7 +154,14 @@ func (d *nativeWindow) onLiveBrowse(ev core.Event) {
 			}
 		case s.catalog.columnID:
 			s.catalog.columnID, s.catalog.columnMessage = "", ""
-			if result != nil {
+			if columnPage != nil {
+				s.catalog.columnDetails = append([]browse.ColumnDetail(nil), columnPage.Columns...)
+				s.catalog.columnTotal = columnPage.Page.Total
+				s.catalog.columns = make([]core.ColumnInfo, len(columnPage.Columns))
+				for i := range columnPage.Columns {
+					s.catalog.columns[i] = columnPage.Columns[i].ColumnInfo
+				}
+			} else if result != nil {
 				s.catalog.columns = result.Columns
 			} else if ev.Err != nil {
 				s.catalog.columnMessage = ev.Err.Message
@@ -194,6 +219,18 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 			req = browse.BrowseRequest{Kind: browse.KindRelations, Database: req.Database, Schema: name}
 		case browse.KindRelations:
 			s.object, s.objectAsset = name, s.browse
+			s.objectKind = browse.ObjectTable
+			for _, relation := range s.catalog.result.Relations {
+				if relation.Name != name {
+					continue
+				}
+				if relation.Kind == core.RelationView {
+					s.objectKind = browse.ObjectView
+				}
+				break
+			}
+			req.Relation = name
+			s.catalog.req = req
 			d.app.inspector = true
 			d.relayout()
 			req = browse.BrowseRequest{Kind: browse.KindColumns, Database: req.Database, Schema: req.Schema, Relation: name}

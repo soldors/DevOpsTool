@@ -16,15 +16,18 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 
+	"opstool/internal/adapters/postgres"
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
 )
 
 // v34ColumnMeta 是详情列概览的一行。
 type v34ColumnMeta struct {
-	Index     int
-	Name      string
-	Type      string
-	Nullable  bool
-	Default   string
+	Index    int
+	Name     string
+	Type     string
+	Nullable bool
+	Default  string
 }
 
 // v34ObjectMeta 是对象详情的展示模型。
@@ -151,6 +154,47 @@ func v34PreviewSQL(meta v34ObjectMeta) string {
 	return b.String()
 }
 
+func (d *nativeWindow) v34PreviewSQLFor(meta v34ObjectMeta) string {
+	if d.live == nil {
+		return v34PreviewSQL(meta)
+	}
+	s := d.app.currentSession()
+	if s == nil || s.object == "" || s.objectAsset == "" {
+		return ""
+	}
+	if d.live.assets == nil {
+		return v34PreviewSQL(meta)
+	}
+	record, ok := d.live.assets.Get(core.AssetID(s.objectAsset))
+	if !ok || record.Driver != core.DriverPostgres {
+		return ""
+	}
+	database := s.catalog.req.Database
+	if database == "" {
+		database = record.Database
+	}
+	schema, relation := s.catalog.req.Schema, s.catalog.req.Relation
+	if schema == "" || relation == "" {
+		return ""
+	}
+	if s.catalog.columnTotal > int64(len(s.catalog.columnDetails)) {
+		return ""
+	}
+	kind := s.objectKind
+	if kind == "" {
+		kind = browse.ObjectTable
+	}
+	ref := browse.ObjectRef{
+		AssetID: record.ID, Driver: record.Driver, Database: database,
+		Schema: schema, Relation: relation, Kind: kind,
+	}
+	preview, err := postgres.BuildPreview(ref, s.catalog.columnDetails, nil, v34PreviewLimit)
+	if err != nil {
+		return ""
+	}
+	return preview.SQL
+}
+
 // v34PreviewAction 装配预览控件动作（D3861–D3865 的"控件动作"）。
 func v34PreviewAction(kind string) action {
 	return act(kind, "", 0)
@@ -162,7 +206,7 @@ var v34PreviewKinds = [...]string{"insp-preview", "insp-preview-copy", "insp-pre
 // v34InsertPreview 把预览语句插入当前标签（或新标签），返回目标会话与光标位置。
 func (d *nativeWindow) v34InsertPreview(newTab bool) (int, int, bool) {
 	meta := v34ObjectMetaFor(d)
-	sqlText := v34PreviewSQL(meta)
+	sqlText := d.v34PreviewSQLFor(meta)
 	if strings.TrimSpace(sqlText) == "" {
 		return 0, 0, false
 	}
@@ -201,7 +245,7 @@ func (d *nativeWindow) v34InsertPreview(newTab bool) (int, int, bool) {
 
 // v34CopyPreview 把预览语句写入剪贴板。
 func (d *nativeWindow) v34CopyPreview() bool {
-	sqlText := v34PreviewSQL(v34ObjectMetaFor(d))
+	sqlText := d.v34PreviewSQLFor(v34ObjectMetaFor(d))
 	if strings.TrimSpace(sqlText) == "" {
 		return false
 	}
@@ -215,7 +259,7 @@ func (d *nativeWindow) v34PreviewPanel(dc uintptr, p nativePainter, c colorToken
 	innerW := r.Right - r.Left - px(32)
 	p.textLeft(dc, box(x, y, innerW, px(20)), p.tableHead, c.Muted, "只读预览")
 	y += px(24)
-	sqlText := v34PreviewSQL(meta)
+	sqlText := d.v34PreviewSQLFor(meta)
 	if sqlText == "" {
 		p.textLeft(dc, box(x, y, innerW, px(22)), p.table, c.Muted, "选择对象后可生成预览语句")
 		return y + px(24)
@@ -251,7 +295,3 @@ func (d *nativeWindow) v34PreviewPanel(dc uintptr, p nativePainter, c colorToken
 	}
 	return y + btnH + px(10)
 }
-
-
-
-

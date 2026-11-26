@@ -179,14 +179,15 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	}
 	target := rec.Target()
 	target.ReadOnly = true
-	id, err := d.live.queries.Start(d.live.ctx, coreexec.Request{
+	req := coreexec.Request{
 		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql,
-	})
+	}
+	id, err := d.live.queries.Start(d.live.ctx, req)
 	if err != nil {
 		d.setToast(err.Error())
 		return
 	}
-	s.runID, s.status = string(id), statusConnecting
+	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
 	s.result = nil
 	d.app.runningSession = s.id
 	d.invalidate()
@@ -246,6 +247,7 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			return
 		}
 		e := runEvent{sessionID: sessionID, runID: ev.ID, kind: evtStatus, status: runStatus(ev.State)}
+		e.diagnostic, _ = ev.Payload.(*coreexec.Diagnostic)
 		if ev.Err != nil {
 			e.message = ev.Err.Message
 		}
@@ -253,6 +255,9 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			e.kind = evtResult
 			if data, ok := ev.Payload.(*coreexec.Result); ok && data.Snapshot != nil {
 				e.result = liveSnapshot(data.Snapshot)
+				e.diagnostic = data.Diagnostic
+			} else if diagnostic, ok := ev.Payload.(*coreexec.Diagnostic); ok && diagnostic.Message != "" {
+				e.message = diagnostic.Message
 			}
 		}
 		d.onRunEvent(e)

@@ -11,16 +11,19 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	coreexec "opstool/internal/core/exec"
 )
 
 // runEvent 是执行服务的状态/结果事件，携带会话与运行 ID。
 type runEvent struct {
-	sessionID int
-	runID     string
-	kind      runEventKind
-	status    status
-	result    *resultSnapshot
-	message   string
+	sessionID  int
+	runID      string
+	kind       runEventKind
+	status     status
+	result     *resultSnapshot
+	diagnostic *coreexec.Diagnostic
+	message    string
 }
 
 type runEventKind int

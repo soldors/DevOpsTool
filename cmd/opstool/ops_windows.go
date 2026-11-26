@@ -189,14 +189,18 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			return
 		}
 		s.status = e.status
+		s.diagnostic = e.diagnostic
 	case evtResult:
 		s.runID = ""
 		s.status = e.status
+		s.diagnostic = e.diagnostic
 		if e.result != nil {
+			e.result.diagnostic = e.diagnostic
 			s.result = e.result
 		} else if s.result == nil || e.status != statusDone {
 			// 失败/取消/超时：保留旧结果但记录终态到一个空快照，便于消息展示。
 			s.result = &resultSnapshot{runID: e.runID, status: e.status, message: e.message, source: s.assetID, assetID: s.assetID, columns: nil, rows: nil}
+			s.result.diagnostic = e.diagnostic
 		}
 		if s.result != nil && e.message != "" {
 			s.result.message = e.message
@@ -291,6 +295,19 @@ func (d *nativeWindow) exportCSV() {
 		return
 	}
 	if d.live != nil && snap.raw != nil {
+		if kind, prepErr := export.ClassifyTarget(path); prepErr != nil && kind != export.TargetOK {
+			d.exportUI.phase = exportFailed
+			d.setToast("导出目标不可用：" + prepErr.Error())
+			d.invalidate()
+			return
+		}
+		prep, prepErr := export.Prepare(export.Request{TargetPath: path, Snapshot: snap.raw, Order: view.Order, IncludeHeader: true})
+		if prepErr != nil {
+			d.exportUI.phase = exportFailed
+			d.setToast("导出准备失败：" + prepErr.Error())
+			d.invalidate()
+			return
+		}
 		service := d.live.exports
 		id, err := service.Start(d.live.ctx, export.Request{
 			TargetPath: path, Snapshot: snap.raw, Order: view.Order, IncludeHeader: true,
@@ -301,7 +318,7 @@ func (d *nativeWindow) exportCSV() {
 			d.invalidate()
 			return
 		}
-		d.exportUI = exportProgress{id: id, phase: exportRunning, rowsTotal: int64(len(view.Order)),
+		d.exportUI = exportProgress{id: id, phase: exportRunning, rowsTotal: int64(prep.Rows),
 			cancel: func() { service.Cancel(id) }}
 		d.invalidate()
 		return

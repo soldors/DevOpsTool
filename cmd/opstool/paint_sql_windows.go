@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
+	coreview "opstool/internal/core/result"
 )
 
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
@@ -616,6 +617,13 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	// 摘要（合并到面板头：N 行 · XX ms，仅结果集标签且成功时）。
 	if s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0 {
 		sum := fmt.Sprintf("%d 行 · %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds())
+		if s.result.raw != nil {
+			overview := coreview.BuildOverview(s.result.raw)
+			sum = fmt.Sprintf("%d 行 · %d 列 · %d ms", overview.LoadedRows, overview.Columns, s.result.elapsed.Milliseconds())
+			if overview.Truncated {
+				sum += " · 已截断"
+			}
+		}
 		sumW := textWidth(dc, p.table, sum)
 		p.textRight(dc, box(exportR.Left-px(12)-sumW, r.Top, sumW, tabH), p.table, c.Muted, sum)
 	}
@@ -668,6 +676,15 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	st := s.status
 	if s.result != nil {
 		line("连接  "+connectionLabel(d.app), p.code, c.Muted)
+	}
+	if s.diagnostic != nil {
+		stage := string(s.diagnostic.Stage)
+		if stage != "" {
+			line("阶段  "+stage, p.code, c.Muted)
+		}
+		if s.diagnostic.ErrorKind != "" {
+			line("错误分类  "+string(s.diagnostic.ErrorKind), p.code, c.Danger)
+		}
 	}
 	switch st {
 	case statusDone:

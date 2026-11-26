@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"opstool/internal/core"
+	"opstool/internal/core/browse"
+	coreexec "opstool/internal/core/exec"
 )
 
 // module 表示顶部导航的模块。
@@ -149,6 +151,7 @@ type cellRow map[string]string
 // resultSnapshot 是不可变结果快照。UI 拥有筛选/排序视图状态。
 type resultSnapshot struct {
 	raw         *core.ResultSnapshot
+	diagnostic  *coreexec.Diagnostic
 	runID       string
 	source      string // 执行目标名称
 	assetID     string
@@ -190,6 +193,8 @@ type session struct {
 	browse        string // 浏览上下文（对象树当前展开的连接）；与执行目标分离
 	object        string // 当前选中的对象
 	objectAsset   string // 选中对象所属连接
+	objectKind    browse.ObjectKind
+	diagnostic    *coreexec.Diagnostic
 	status        status
 	runID         string
 	catalog       liveCatalogState

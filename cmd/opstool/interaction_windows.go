@@ -659,6 +659,7 @@ func (d *nativeWindow) dispatch(a action) {
 		if s := d.app.currentSession(); s != nil {
 			s.object = a.b
 			s.objectAsset = a.a
+			s.objectKind = browse.ObjectTable
 			d.app.inspector = true
 			d.relayout()
 		}
