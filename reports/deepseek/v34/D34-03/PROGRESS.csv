@@ -49,3 +49,4 @@ D3997,PASS,091ee055,SOURCE,checks/D3997-handoff.md,,独立 CSV 回读
 D3998,PASS,091ee055,SOURCE,checks/D3998-handoff.md,,截图或替代证据
 D3999,PASS,091ee055,SOURCE,checks/D3999-handoff.md,,状态与重试索引
 D4000,PASS,7cfd940c,SOURCE,checks/D4000-handoff.md,,包报告
+D4000,PASS,7338aa93,SOURCE,checks/D4000-handoff.md,,包报告与交接
