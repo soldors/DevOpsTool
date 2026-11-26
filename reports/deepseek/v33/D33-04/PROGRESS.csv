@@ -39,3 +39,8 @@ D3787,PASS,fb7a0d4b,INJECT,checks/D3787-arch.md,,x64 客户端：同上语义一
 D3788,PASS,fb7a0d4b,INJECT,checks/D3788-arch.md,,UIA API 不可用：provider 不激活且 GDI 布局可用（v32 D3541）
 D3789,PASS,fb7a0d4b,INJECT,checks/D3789-arch.md,,默认不激活：默认路径实验树关闭（v32 D3506）
 D3790,PARTIAL,fb7a0d4b,TARGET,checks/D3790-arch.md,,Win7 目标机：实验开关与 GDI 共存需实机验证
+D3791,PASS,22bf2513,INJECT,checks/D3791-resource.md,,多标签：3 标签 + 10k 行滚动峰值有界（v32 D3537）
+D3792,PASS,22bf2513,INJECT,checks/D3792-resource.md,,长视图：60 行三页翻页主操作可达（v33 D3743）
+D3793,PASS,22bf2513,INJECT,checks/D3793-resource.md,,刷新：结果换代后 provider 计划正确重建（D3780）
+D3794,PASS,22bf2513,INJECT,checks/D3794-resource.md,,释放 provider：release 后计数归零（v32 D3539）
+D3795,PASS,22bf2513,INJECT,checks/D3795-resource.md,,循环关闭：六轮开关 GDI 回基线（v32 D3539）
