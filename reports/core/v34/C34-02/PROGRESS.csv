@@ -44,3 +44,8 @@ C3692,PARTIAL,cf7862dfae4ef9f446c630666afb46e956626327,TARGET,checks/C3692-pg16.
 C3693,PASS,cf7862dfae4ef9f446c630666afb46e956626327,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3693SixteenControlledRuns,16路并发提交仅1条受理其余为状态错误
 C3694,PASS,cf7862dfae4ef9f446c630666afb46e956626327,SOURCE,checks/C3686-C3695-race-stress.jsonl,TestC3694FastShutdown,运行中关闭在1秒内完成
 C3695,PARTIAL,cf7862dfae4ef9f446c630666afb46e956626327,SOURCE,checks/C3695-race-gap.md,,race需cgo与gcc 本机缺失 确定性竞态用例已过
+C3696,PASS,90688028dcfa2342fb631f75ff37a855f825e014,SOURCE,checks/C3696-event-table.md,,事件表与诊断字段清单交付
+C3697,PASS,90688028dcfa2342fb631f75ff37a855f825e014,SOURCE,checks/C3697-diagnostic-map.md,,异常定位表覆盖九类错误
+C3698,PASS,90688028dcfa2342fb631f75ff37a855f825e014,SOURCE,checks/C3698-ui-example.md,,UI消费示例与Retry调用方式
+C3699,PASS,90688028dcfa2342fb631f75ff37a855f825e014,SOURCE,checks/C3699-repro.md,,四条竞态复现记录与修复结论
+C3700,PASS,90688028dcfa2342fb631f75ff37a855f825e014,SOURCE,checks/C3696-event-table.md,,包FINAL与INTEGRATION提交
