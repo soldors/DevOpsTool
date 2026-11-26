@@ -34,3 +34,4 @@
 {"Time":"2026-11-26T16:33:57.6629738+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
 {"Time":"2026-11-26T16:33:57.6652092+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.045s\n"}
 {"Time":"2026-11-26T16:33:57.6658755+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.046}
+
