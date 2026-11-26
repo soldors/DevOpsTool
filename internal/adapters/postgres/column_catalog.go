@@ -102,6 +102,7 @@ func (a *Adapter) ColumnsForRef(ctx context.Context, t core.Target, s core.Secre
 	if err != nil {
 		return browse.ColumnPage{}, classify(err, "postgres.columns", s)
 	}
+	page.Total = total
 	return browse.ColumnPage{Object: ref, Columns: columns, Page: page}, nil
 }
 
