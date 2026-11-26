@@ -1,0 +1,5 @@
+smoke_x64=0
+paintprobe=RESULT=PASS
+keyboardprobe_ok=6
+gdi=gdi-handles start=104 end=103 delta=-1
+
