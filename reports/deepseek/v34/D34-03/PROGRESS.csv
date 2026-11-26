@@ -9,3 +9,8 @@ D3957,PASS,ee36e3bf,INJECT,checks/D3956-3960-json.log,TestV34ColumnNullState,NUL
 D3958,PASS,ee36e3bf,INJECT,checks/D3956-3960-json.log,TestV34DuplicateColumnNames,同名两列按key分别取值且整行不串
 D3959,PASS,ee36e3bf,INJECT,checks/D3956-3960-json.log,TestV34LongColumnName,超长列名不截断仍可取值
 D3960,PASS,ee36e3bf,INJECT,checks/D3956-3960-json.log,TestV34SameNameDifferentColumn,同名异列按各自快照独立
+D3961,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyBigInteger,超大整数原值完整复制
+D3962,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyDecimalValue,Decimal高精度与负小数原值不变
+D3963,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyMixedCJK,CJK与代理对混排原值完整
+D3964,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyEmptyAndNull,整行复制中NULL与空串可区分
+D3965,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyFilteredOutRow,过滤后旧行复制被拒
