@@ -14,3 +14,8 @@ D3962,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyDecimalValue,De
 D3963,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyMixedCJK,CJK与代理对混排原值完整
 D3964,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyEmptyAndNull,整行复制中NULL与空串可区分
 D3965,PASS,d770bfe3,INJECT,checks/D3961-3965-json.log,TestV34CopyFilteredOutRow,过滤后旧行复制被拒
+D3966,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportAllPreview,全部预览导出表头加3行
+D3967,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportFiltered,筛选结果导出行数与可见行一致
+D3968,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportHiddenColumn,列投影表头严格来自结果列
+D3969,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportZeroRows,零行导出仍生成表头
+D3970,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportTabSwitchKeepsSnapshot,导出期切标签仍用开始快照
