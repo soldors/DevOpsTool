@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T16:32:58.6688687+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T16:32:58.6870068+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3776CancelBeforeWrite"}
+{"Time":"2026-11-26T16:32:58.6870068+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3776CancelBeforeWrite","Output":"=== RUN   TestC3776CancelBeforeWrite\n"}
+{"Time":"2026-11-26T16:32:58.6948811+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3776CancelBeforeWrite","Output":"--- PASS: TestC3776CancelBeforeWrite (0.01s)\n"}
+{"Time":"2026-11-26T16:32:58.6948811+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3776CancelBeforeWrite","Elapsed":0.01}
+{"Time":"2026-11-26T16:32:58.6948811+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3777CancelDuringWrite"}
+{"Time":"2026-11-26T16:32:58.6948811+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3777CancelDuringWrite","Output":"=== RUN   TestC3777CancelDuringWrite\n"}
+{"Time":"2026-11-26T16:32:58.7021414+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3777CancelDuringWrite","Output":"--- PASS: TestC3777CancelDuringWrite (0.01s)\n"}
+{"Time":"2026-11-26T16:32:58.7021414+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3777CancelDuringWrite","Elapsed":0.01}
+{"Time":"2026-11-26T16:32:58.7021414+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3778CancelAtLastRow"}
+{"Time":"2026-11-26T16:32:58.7021414+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3778CancelAtLastRow","Output":"=== RUN   TestC3778CancelAtLastRow\n"}
+{"Time":"2026-11-26T16:32:58.7087659+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3778CancelAtLastRow","Output":"--- PASS: TestC3778CancelAtLastRow (0.01s)\n"}
+{"Time":"2026-11-26T16:32:58.7087659+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3778CancelAtLastRow","Elapsed":0.01}
+{"Time":"2026-11-26T16:32:58.7087659+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3779CancelBeforeCommit"}
+{"Time":"2026-11-26T16:32:58.7087659+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3779CancelBeforeCommit","Output":"=== RUN   TestC3779CancelBeforeCommit\n"}
+{"Time":"2026-11-26T16:32:58.7153343+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3779CancelBeforeCommit","Output":"--- PASS: TestC3779CancelBeforeCommit (0.01s)\n"}
+{"Time":"2026-11-26T16:32:58.7153343+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3779CancelBeforeCommit","Elapsed":0.01}
+{"Time":"2026-11-26T16:32:58.7153343+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3780CancelOnClose"}
+{"Time":"2026-11-26T16:32:58.7153343+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3780CancelOnClose","Output":"=== RUN   TestC3780CancelOnClose\n"}
+{"Time":"2026-11-26T16:32:58.7185445+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3780CancelOnClose","Output":"--- PASS: TestC3780CancelOnClose (0.00s)\n"}
+{"Time":"2026-11-26T16:32:58.7185445+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3780CancelOnClose","Elapsed":0}
+{"Time":"2026-11-26T16:32:58.7185445+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T16:32:58.7227541+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.053s\n"}
+{"Time":"2026-11-26T16:32:58.7227541+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.054}
+
