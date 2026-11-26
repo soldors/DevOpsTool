@@ -24,3 +24,8 @@ D3972,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportExistingTarge
 D3973,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportDirBusy,目录不可写时失败且无半成品
 D3974,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportInactiveResult,历史标签激活时不导出
 D3975,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportCancelThenRetry,取消不产生文件且不残留运行态
+D3981,PASS,dd503267,INJECT,checks/D3981-3985-json.log,TestV34ExportStart,开始阶段归属当前任务并进入进行中
+D3982,PASS,dd503267,INJECT,checks/D3981-3985-json.log,TestV34ExportProgressRows,进度事件更新已写行数
+D3983,PASS,dd503267,INJECT,checks/D3981-3985-json.log,TestV34ExportCancelState,取消事件后不留运行态
+D3984,PASS,dd503267,INJECT,checks/D3981-3985-json.log,TestV34ExportFailureState,失败归属当前导出且无半成品
+D3985,PASS,dd503267,INJECT,checks/D3981-3985-json.log,TestV34ExportSuccessState,成功后文件存在且状态收束
