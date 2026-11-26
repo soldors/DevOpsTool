@@ -9,11 +9,11 @@ D4057,PASS,2546b5d5,LOCAL,checks/D4057-quick.md,,候选内Scintilla编辑与高�
 D4058,PASS,2546b5d5,LOCAL,checks/D4058-quick.md,,候选对象详情与预览控件可绘制
 D4059,PASS,2546b5d5,LOCAL,checks/D4059-quick.md,,候选结果区与CSV导出可用
 D4060,PASS,2546b5d5,LOCAL,checks/D4060-quick.md,,候选关闭后可再次启动
-D4061,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,错误文件退出3
-D4062,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,哈希不符退出4
-D4063,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,架构不符退出5
-D4064,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,冒烟失败退出6
-D4065,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,正常路径退出0
+D4061,PASS,52005e9e,BUILD,checks/D4061-4065-verify.log,,错误文件退出3
+D4062,PASS,52005e9e,BUILD,checks/D4061-4065-verify.log,,哈希不符退出4
+D4063,PASS,52005e9e,BUILD,checks/D4061-4065-verify.log,,架构不符退出5
+D4064,PASS,52005e9e,BUILD,checks/D4061-4065-verify.log,,冒烟失败退出6
+D4065,PASS,52005e9e,BUILD,checks/D4061-4065-verify.log,,正常路径退出0
 D4066,PASS,d11c832c,SOURCE,checks/D4066-env.md,,旧记录范围仅对应a2be99f历史签收
 D4067,PARTIAL,d11c832c,TARGET,checks/D4067-env.md,,新包Win7x86首帧需目标机
 D4068,PARTIAL,d11c832c,TARGET,checks/D4068-env.md,,新包中文输入需目标机
