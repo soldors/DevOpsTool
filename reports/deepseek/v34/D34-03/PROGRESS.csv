@@ -19,3 +19,8 @@ D3967,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportFiltered,筛�
 D3968,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportHiddenColumn,列投影表头严格来自结果列
 D3969,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportZeroRows,零行导出仍生成表头
 D3970,PASS,f9cbbc17,INJECT,checks/D3966-3970-json.log,TestV34ExportTabSwitchKeepsSnapshot,导出期切标签仍用开始快照
+D3971,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportLegalPath,合法路径写出成功
+D3972,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportExistingTarget,已有目标被本次导出覆盖
+D3973,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportDirBusy,目录不可写时失败且无半成品
+D3974,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportInactiveResult,历史标签激活时不导出
+D3975,PASS,78589cf7,INJECT,checks/D3971-3975-json.log,TestV34ExportCancelThenRetry,取消不产生文件且不残留运行态
