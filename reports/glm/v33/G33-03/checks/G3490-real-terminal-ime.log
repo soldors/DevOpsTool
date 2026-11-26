@@ -1,0 +1,14 @@
+[02:08:37.802] phase begin
+[02:08:38.701] fixture up ssh=127.0.0.1:6492
+[02:08:38.924] hwnd=3672160 pid=93728
+[02:08:43.389] ssh connected
+[02:08:43.653] shot shots/g3490-01-connected.png 1280x800
+[02:08:44.461] terminal input focused (bottom input bar)
+[02:08:45.078] composed CJK command (18 chars)
+[02:08:45.480] shot shots/g3490-02-cjk-composed.png 1280x800
+[02:08:45.509] Enter submitted to terminal
+[02:08:47.871] shot shots/g3490-03-after-enter.png 1280x800
+[02:08:47.872] isolation note: single-session fixture - cross-session isolation covered by LOOPBACK tests (E2 G3456-G3460)
+[02:08:47.993] app exited=True exitcode=0
+[02:08:48.304] fixture exited=True code=0
+[02:08:48.305] PHASE-G3490 COMPLETE

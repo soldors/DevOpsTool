@@ -1,0 +1,33 @@
+{"Time":"2026-11-26T02:19:12.1579466+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:19:12.1750328+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation"}
+{"Time":"2026-11-26T02:19:12.1750328+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"=== RUN   TestNV32G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-26T02:19:42.1802024+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1146: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-26T02:19:42.230595+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"--- PASS: TestNV32G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-26T02:19:42.230595+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-26T02:19:42.230595+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles"}
+{"Time":"2026-11-26T02:19:42.230595+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"=== RUN   TestNV32G59CloseAuditTempFiles\n"}
+{"Time":"2026-11-26T02:19:42.3583884+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3234: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）\n"}
+{"Time":"2026-11-26T02:19:42.8589062+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3266: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）\n"}
+{"Time":"2026-11-26T02:19:42.8614634+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"--- PASS: TestNV32G59CloseAuditTempFiles (0.68s)\n"}
+{"Time":"2026-11-26T02:19:42.8614634+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Elapsed":0.68}
+{"Time":"2026-11-26T02:19:42.8614634+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules"}
+{"Time":"2026-11-26T02:19:42.8614634+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"=== RUN   TestNV31G6BrokenSSHHealthyModules\n"}
+{"Time":"2026-11-26T02:19:42.871062+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"    ui_v32_modules_v31audit_windows_test.go:1328: G6 SSH 撤下 + 健康 API 回环发送 200\n"}
+{"Time":"2026-11-26T02:19:42.8865791+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"    ui_v32_modules_v31audit_windows_test.go:1359: G6 恢复信任 → 冷启动真实连接成功\n"}
+{"Time":"2026-11-26T02:19:42.8886462+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"--- PASS: TestNV31G6BrokenSSHHealthyModules (0.03s)\n"}
+{"Time":"2026-11-26T02:19:42.8886462+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Elapsed":0.03}
+{"Time":"2026-11-26T02:19:42.8886462+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine"}
+{"Time":"2026-11-26T02:19:42.8886462+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"=== RUN   TestNV31G4AuditSubprocessHalfLine\n"}
+{"Time":"2026-11-26T02:19:43.5498747+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1890: G4 子进程 pid=71396 已硬退（半行无换行收尾）\n"}
+{"Time":"2026-11-26T02:19:43.5543942+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1941: G4 尾行修复后续写与二次读回一致；sha256=c43548a278e03eb97f15b10ced648607eabf8419d0f933f5b37459459d0e8ab9\n"}
+{"Time":"2026-11-26T02:19:43.5543942+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"--- PASS: TestNV31G4AuditSubprocessHalfLine (0.67s)\n"}
+{"Time":"2026-11-26T02:19:43.5543942+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Elapsed":0.67}
+{"Time":"2026-11-26T02:19:43.5543942+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit"}
+{"Time":"2026-11-26T02:19:43.5543942+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"=== RUN   TestNV31G1RealTerminalToAudit\n"}
+{"Time":"2026-11-26T02:19:43.8176264+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2347: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-26T02:19:43.8238819+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2395: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-26T02:19:43.8256386+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"--- PASS: TestNV31G1RealTerminalToAudit (0.27s)\n"}
+{"Time":"2026-11-26T02:19:43.8256386+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Elapsed":0.27}
+{"Time":"2026-11-26T02:19:43.8256386+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:19:43.8325061+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t31.675s\n"}
+{"Time":"2026-11-26T02:19:43.8325061+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":31.675}

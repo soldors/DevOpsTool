@@ -1,0 +1,51 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+G3701,PASS,d3142b4b11cf99eefb5faa3bc9b218656d34b292,LOOPBACK,checks/G3701-3705-suite.json.log,TestNV32G1RealTerminalToAudit,首连指纹一致
+G3702,PASS,d3142b4b11cf99eefb5faa3bc9b218656d34b292,INJECT,checks/G3701-3705-suite.json.log,TestNV32G8SSHTrustFailureAssetAvailability,拒信任后无认证
+G3703,PASS,d3142b4b11cf99eefb5faa3bc9b218656d34b292,LOOPBACK,checks/G3701-3705-suite.json.log,TestNV32G9SelectorSessionChanged,确认后连接代次绑定
+G3704,PASS,d3142b4b11cf99eefb5faa3bc9b218656d34b292,INJECT,checks/G3701-3705-suite.json.log,TestNV32G7ReconnectGenerationFocus,密钥变化阻断旧信任保留
+G3705,PASS,d3142b4b11cf99eefb5faa3bc9b218656d34b292,LOOPBACK,checks/G3701-3705-suite.json.log,TestNV32G9TransferInterruptReconnectRetry,断线重连代次一致哈希一致
+G3706,PASS,04396b6f44ddaa1c5c2a7453927176174caecf54,LOOPBACK,checks/G3706-3710-suite.json.log,TestNV32G3MidTransferDisconnect,实际字节后断连失败保旧
+G3707,PASS,04396b6f44ddaa1c5c2a7453927176174caecf54,LOOPBACK,checks/G3706-3710-suite.json.log,TestNV31G9TransferInterruptReconnectRetry,重建新TransferID
+G3708,PASS,04396b6f44ddaa1c5c2a7453927176174caecf54,INJECT,checks/G3706-3710-suite.json.log,TestNV32G8CancelLateResponseIsolation,迟到进度状态文件不变
+G3709,PASS,04396b6f44ddaa1c5c2a7453927176174caecf54,INJECT,checks/G3706-3710-suite.json.log,TestNV31G8CancelLateResponseIsolation,旧会话取消不终止新代次
+G3710,PASS,04396b6f44ddaa1c5c2a7453927176174caecf54,LOOPBACK,checks/G3706-3710-suite.json.log,TestNV32G10SameNameAcrossDirs,两目录同名重试各自哈希
+G3711,PASS,7398d527429905e73879b81ba6d3053e441441b9,INJECT,checks/G3711-3715-suite.json.log,TestNV32G7CompactKeyboardDispatch,键盘分发连接断开抽屉
+G3712,PASS,7398d527429905e73879b81ba6d3053e441441b9,LOCAL,checks/G3561-real-altf4-idle.log,,LOCAL空闲Alt+F4等效SC_CLOSE退出码0
+G3713,PASS,7398d527429905e73879b81ba6d3053e441441b9,INJECT,checks/G3711-3715-suite.json.log,TestNV32G10CompactKeyboardWalkthrough,键盘路由抽屉与下载
+G3714,PASS,7398d527429905e73879b81ba6d3053e441441b9,INJECT,checks/G3711-3715-suite.json.log,TestNV32G6KeyboardChainRemaining,焦点回发起控件链路
+G3715,PASS,7398d527429905e73879b81ba6d3053e441441b9,INJECT,checks/G3711-3715-suite.json.log,TestNV31G10CompactKeyboardWalkthrough,紧凑键盘走查
+G3716,PASS,31e9bde6c803ec5fc7378529efe916f90c11e0fc,LOCAL,checks/G3716-3718-real-inflight-audit.log,,真机连接/首读/在途/提交阶段完整遍历(接受路径成功行)
+G3717,PASS,31e9bde6c803ec5fc7378529efe916f90c11e0fc,LOCAL,checks/G3717-cancel-no-target.log,,真机保存前取消无目标文件
+G3718,PASS,31e9bde6c803ec5fc7378529efe916f90c11e0fc,LOCAL,checks/G3718-inflight-close-zero-temp.log,,真机5MB在飞Alt+F4关停audit canceled=1 零临时
+G3719,PASS,31e9bde6c803ec5fc7378529efe916f90c11e0fc,LOOPBACK,checks/G3716-3720-suite.json.log,TestNV32G3MidTransferDisconnect,提前EOF truncated归失败
+G3720,PASS,31e9bde6c803ec5fc7378529efe916f90c11e0fc,LOOPBACK,checks/G3716-3720-suite.json.log,TestNV32G9TransferInterruptReconnectRetry,失败后同路径重试成功
+G3721,PASS,f14a1969be67f925c1893bf67a68ad72eebca7fe,LOCAL,checks/G3721-decline-sha.log,,真机拒绝覆盖SHA不变
+G3722,PASS,f14a1969be67f925c1893bf67a68ad72eebca7fe,LOCAL,checks/G3722-accept-sha.log,,真机授权覆盖SHA一致零临时
+G3723,PASS,f14a1969be67f925c1893bf67a68ad72eebca7fe,INJECT,checks/G3721-3725-suite.json.log,TestNV31G4AuditSubprocessHalfLine,占用保留旧文件释放后恢复
+G3724,PASS,f14a1969be67f925c1893bf67a68ad72eebca7fe,LOOPBACK,checks/G3721-3725-suite.json.log,TestNV31G3SamePathCompetition,争同路径终态与完整字节
+G3725,PASS,f14a1969be67f925c1893bf67a68ad72eebca7fe,LOOPBACK,checks/G3721-3725-suite.json.log,TestNV32G8ZeroByteAndUnicodeDownload,零字节Unicode摘要对照
+G3726,PASS,7dc0fc41f1dba4bfd76fa743d18ad3b68481cb70,LOOPBACK,checks/G3726-3730-suite.json.log,TestNV32G10SameNameAcrossDirs,中文同名跨目录归属
+G3727,PASS,7dc0fc41f1dba4bfd76fa743d18ad3b68481cb70,INJECT,checks/G3726-3730-suite.json.log,TestNV32G9SelectorSessionChanged,慢目录页丢弃代次
+G3728,PASS,7dc0fc41f1dba4bfd76fa743d18ad3b68481cb70,LOOPBACK,checks/G3726-3730-suite.json.log,TestNV32G3SamePathCompetition,并发列举分别归属
+G3729,PASS,7dc0fc41f1dba4bfd76fa743d18ad3b68481cb70,INJECT,checks/G3726-3730-suite.json.log,TestNV31G9SelectorSessionChanged,过期点击防护
+G3730,PASS,7dc0fc41f1dba4bfd76fa743d18ad3b68481cb70,LOOPBACK,checks/G3726-3730-suite.json.log,TestNV31G9TransferInterruptReconnectRetry,旧结果不覆盖重连刷新
+G3731,PASS,0285c0b1c75569606cf9c37ff159bd124df63342,INJECT,checks/G3731-3735-suite.json.log,TestNV32G9SelectorSessionChanged,对话框对应会话与代次
+G3732,PASS,0285c0b1c75569606cf9c37ff159bd124df63342,INJECT,checks/G3731-3735-suite.json.log,TestNV32G7OverwritePathCompetition,过期选择防护
+G3733,PASS,0285c0b1c75569606cf9c37ff159bd124df63342,LOCAL,checks/G3479-real-overwrite-prompt-hash.log,,真机覆盖拒绝SHA不变接受SHA一致零临时
+G3734,PASS,0285c0b1c75569606cf9c37ff159bd124df63342,INJECT,checks/G3731-3735-suite.json.log,TestNV31G1UnifiedActionGate,门禁失效窗口零输入
+G3735,PASS,0285c0b1c75569606cf9c37ff159bd124df63342,LOCAL,checks/G3478-real-dialog-cancel-focus.log,,真机取消对话框零文件焦点归位
+G3736,PASS,cf0c5c48919c9ce1fb1940a052178319b67cadc8,LOOPBACK,checks/G3736-3740-suite.json.log,TestNV32G59CloseAuditTempFiles,三终态审计唯一
+G3737,PASS,cf0c5c48919c9ce1fb1940a052178319b67cadc8,LOCAL,checks/G3737-audit-no-secret.log,,真机审计history.jsonl无secret/password泄漏
+G3738,PASS,cf0c5c48919c9ce1fb1940a052178319b67cadc8,LOOPBACK,checks/G3736-3740-suite.json.log,TestNight30G59CloseAuditsLiveTransfers,关停唯一写入方落盘
+G3739,PARTIAL,cf0c5c48919c9ce1fb1940a052178319b67cadc8,TARGET,checks/G3736-3740-suite.json.log,TestNV32G59CloseAuditTempFiles,目标机缺项PARTIAL 已验回环审计唯一 复跑条件见G3826-3830口径
+G3740,PARTIAL,cf0c5c48919c9ce1fb1940a052178319b67cadc8,TARGET,checks/G3736-3740-suite.json.log,TestNV32G10TerminalAuditAndGenerations,目标机缺项PARTIAL 已验追踪一致 复跑条件见G3826-3830口径
+G3741,PASS,269ee731f776287acd2190d87a9693f46b505416,INJECT,checks/G3741-3745-suite.json.log,TestNV32G10TerminalAuditAndGenerations,多会话输出归属
+G3742,PASS,269ee731f776287acd2190d87a9693f46b505416,INJECT,checks/G3741-3745-suite.json.log,TestNV32G6KeyboardChainRemaining,输入仅达活动终端
+G3743,PASS,269ee731f776287acd2190d87a9693f46b505416,INJECT,checks/G3741-3745-suite.json.log,TestNV31G10CompactKeyboardWalkthrough,关闭中间标签焦点与活会话
+G3744,PASS,269ee731f776287acd2190d87a9693f46b505416,LOCAL,checks/G3490-real-terminal-ime.log,,真机终端CJK组合输入栏截图
+G3745,PASS,269ee731f776287acd2190d87a9693f46b505416,LOOPBACK,checks/G3741-3745-suite.json.log,TestNV32G3SlowAPICancelOnClose,会话计数与退出顺序
+G3746,PASS,85a05501d84f31681e6d31a2ebbebd2ba8ccb328,LOOPBACK,checks/G3746-3750-suite.json.log,TestNV32G9TransferInterruptReconnectRetry,可复跑流程
+G3747,PASS,85a05501d84f31681e6d31a2ebbebd2ba8ccb328,LOOPBACK,checks/G3746-3750-suite.json.log,TestNV32G59CloseAuditTempFiles,修前修后(断连假通过统一门禁修复)
+G3748,PASS,85a05501d84f31681e6d31a2ebbebd2ba8ccb328,INJECT,checks/G3746-3750-suite.json.log,TestNV31G1UnifiedActionGate,门禁拒绝示例
+G3749,PASS,85a05501d84f31681e6d31a2ebbebd2ba8ccb328,LOOPBACK,checks/G3746-3750-suite.json.log,TestNV32G8ZeroByteAndUnicodeDownload,SHA运行表零临时核对
+G3750,PASS,85a05501d84f31681e6d31a2ebbebd2ba8ccb328,INJECT,checks/G3746-3750-suite.json.log,TestNV32G10CandidateVerification,包报告机检

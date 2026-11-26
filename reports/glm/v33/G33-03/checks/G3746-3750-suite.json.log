@@ -1,0 +1,31 @@
+{"Time":"2026-11-26T02:09:34.3535433+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:09:34.3690704+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload"}
+{"Time":"2026-11-26T02:09:34.3690704+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Output":"=== RUN   TestNV32G8ZeroByteAndUnicodeDownload\n"}
+{"Time":"2026-11-26T02:09:34.4086293+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Output":"    ui_v32_modules_followup_windows_test.go:937: G8 中文与零字节下载终态/字节/目录收尾全部通过\n"}
+{"Time":"2026-11-26T02:09:34.4147716+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Output":"--- PASS: TestNV32G8ZeroByteAndUnicodeDownload (0.04s)\n"}
+{"Time":"2026-11-26T02:09:34.4147716+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8ZeroByteAndUnicodeDownload","Elapsed":0.04}
+{"Time":"2026-11-26T02:09:34.4147716+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry"}
+{"Time":"2026-11-26T02:09:34.4152853+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"=== RUN   TestNV32G9TransferInterruptReconnectRetry\n"}
+{"Time":"2026-11-26T02:09:34.5772429+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_followup_windows_test.go:1917: G9 中断终态=\"canceled\"\n"}
+{"Time":"2026-11-26T02:09:34.590237+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_followup_windows_test.go:1944: G9 中断=canceled → 恢复重下成功（传输 ID 独立 xfers-c2bd63f5f018927c3e226791/xfers-dbf86868cd7fb2b577301765）\n"}
+{"Time":"2026-11-26T02:09:34.5913978+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"--- PASS: TestNV32G9TransferInterruptReconnectRetry (0.18s)\n"}
+{"Time":"2026-11-26T02:09:34.5913978+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Elapsed":0.18}
+{"Time":"2026-11-26T02:09:34.5913978+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification"}
+{"Time":"2026-11-26T02:09:34.5913978+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"=== RUN   TestNV32G10CandidateVerification\n"}
+{"Time":"2026-11-26T02:09:34.6208231+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"    ui_v32_modules_followup_windows_test.go:3170: G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过\n"}
+{"Time":"2026-11-26T02:09:34.6236298+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"--- PASS: TestNV32G10CandidateVerification (0.03s)\n"}
+{"Time":"2026-11-26T02:09:34.6236298+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Elapsed":0.03}
+{"Time":"2026-11-26T02:09:34.6236298+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles"}
+{"Time":"2026-11-26T02:09:34.6236298+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"=== RUN   TestNV32G59CloseAuditTempFiles\n"}
+{"Time":"2026-11-26T02:09:34.7958215+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3234: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）\n"}
+{"Time":"2026-11-26T02:09:35.2965903+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3266: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）\n"}
+{"Time":"2026-11-26T02:09:35.2989936+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"--- PASS: TestNV32G59CloseAuditTempFiles (0.68s)\n"}
+{"Time":"2026-11-26T02:09:35.2989936+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Elapsed":0.68}
+{"Time":"2026-11-26T02:09:35.2989936+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate"}
+{"Time":"2026-11-26T02:09:35.2989936+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"=== RUN   TestNV31G1UnifiedActionGate\n"}
+{"Time":"2026-11-26T02:09:35.5320196+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"    ui_v32_modules_v31audit_windows_test.go:1782: G1 门禁 accepted=1 denied=5 reasons=[permission-missing permission-missing title-not-target invisible-lock-or-hidden title-not-target]（跨 PID 场景引用 v21 双进程驱动证据）\n"}
+{"Time":"2026-11-26T02:09:35.5320196+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Output":"--- PASS: TestNV31G1UnifiedActionGate (0.23s)\n"}
+{"Time":"2026-11-26T02:09:35.5320196+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1UnifiedActionGate","Elapsed":0.23}
+{"Time":"2026-11-26T02:09:35.5320196+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:09:35.5425788+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.189s\n"}
+{"Time":"2026-11-26T02:09:35.5425788+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.189}

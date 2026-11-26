@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T01:50:27.5432427+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:50:27.5584302+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD32Truncation"}
+{"Time":"2026-11-26T01:50:27.5584302+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"=== RUN   TestD32Truncation\n"}
+{"Time":"2026-11-26T01:50:27.5619187+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"--- PASS: TestD32Truncation (0.00s)\n"}
+{"Time":"2026-11-26T01:50:27.5619187+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Elapsed":0}
+{"Time":"2026-11-26T01:50:27.5619187+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft"}
+{"Time":"2026-11-26T01:50:27.5619187+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft","Output":"=== RUN   TestV1202G1474MultilineUnicodeDraft\n"}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft","Output":"--- PASS: TestV1202G1474MultilineUnicodeDraft (0.00s)\n"}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1474MultilineUnicodeDraft","Elapsed":0}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable"}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Output":"=== RUN   TestV1202G1482DarkErrorOkUnavailable\n"}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Output":"--- PASS: TestV1202G1482DarkErrorOkUnavailable (0.00s)\n"}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Elapsed":0}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds"}
+{"Time":"2026-11-26T01:50:27.5651141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds","Output":"=== RUN   TestG86CodeBlockScrollBounds\n"}
+{"Time":"2026-11-26T01:50:27.5656407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds","Output":"--- PASS: TestG86CodeBlockScrollBounds (0.00s)\n"}
+{"Time":"2026-11-26T01:50:27.5656407+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds","Elapsed":0}
+{"Time":"2026-11-26T01:50:27.5656407+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG90TruncatedResponseFlag"}
+{"Time":"2026-11-26T01:50:27.5656407+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90TruncatedResponseFlag","Output":"=== RUN   TestG90TruncatedResponseFlag\n"}
+{"Time":"2026-11-26T01:50:27.5661593+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90TruncatedResponseFlag","Output":"    ui_v4_modules_api_states_windows_test.go:102: errBadgeLabel: 请求失败\n"}
+{"Time":"2026-11-26T01:50:27.5661593+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG90TruncatedResponseFlag","Output":"--- PASS: TestG90TruncatedResponseFlag (0.00s)\n"}
+{"Time":"2026-11-26T01:50:27.5661593+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG90TruncatedResponseFlag","Elapsed":0}
+{"Time":"2026-11-26T01:50:27.5661593+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:50:27.5692596+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.025s\n"}
+{"Time":"2026-11-26T01:50:27.5692596+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.026}

@@ -1,0 +1,27 @@
+{"Time":"2026-11-26T02:12:05.710996+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:12:05.729567+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency"}
+{"Time":"2026-11-26T02:12:05.729567+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"=== RUN   TestNV32G7AuditCrashReopenConsistency\n"}
+{"Time":"2026-11-26T02:12:05.7474053+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"    ui_v32_modules_followup_windows_test.go:1788: G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=d4baaba40bf9741a865d1e437829c5f72498c86af37722f91be1d58f162fa457\n"}
+{"Time":"2026-11-26T02:12:05.7543131+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"--- PASS: TestNV32G7AuditCrashReopenConsistency (0.02s)\n"}
+{"Time":"2026-11-26T02:12:05.7543131+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Elapsed":0.02}
+{"Time":"2026-11-26T02:12:05.7543131+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations"}
+{"Time":"2026-11-26T02:12:05.7543131+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"=== RUN   TestNV31G10TerminalAuditAndGenerations\n"}
+{"Time":"2026-11-26T02:12:06.1128254+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2203: G10 迟到回投被应用（代次匹配口径）\n"}
+{"Time":"2026-11-26T02:12:06.1128254+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2220: G10 三传输终态审计唯一 + 代次守卫通过\n"}
+{"Time":"2026-11-26T02:12:06.1172037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"--- PASS: TestNV31G10TerminalAuditAndGenerations (0.37s)\n"}
+{"Time":"2026-11-26T02:12:06.1172037+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Elapsed":0.37}
+{"Time":"2026-11-26T02:12:06.1172037+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG101TraceToolbarAnchors"}
+{"Time":"2026-11-26T02:12:06.1172037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG101TraceToolbarAnchors","Output":"=== RUN   TestG101TraceToolbarAnchors\n"}
+{"Time":"2026-11-26T02:12:06.1177701+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG101TraceToolbarAnchors","Output":"--- PASS: TestG101TraceToolbarAnchors (0.00s)\n"}
+{"Time":"2026-11-26T02:12:06.1177701+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG101TraceToolbarAnchors","Elapsed":0}
+{"Time":"2026-11-26T02:12:06.1177701+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG102TraceTableAnchors"}
+{"Time":"2026-11-26T02:12:06.1177701+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG102TraceTableAnchors","Output":"=== RUN   TestG102TraceTableAnchors\n"}
+{"Time":"2026-11-26T02:12:06.1183066+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG102TraceTableAnchors","Output":"--- PASS: TestG102TraceTableAnchors (0.00s)\n"}
+{"Time":"2026-11-26T02:12:06.1183066+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG102TraceTableAnchors","Elapsed":0}
+{"Time":"2026-11-26T02:12:06.1183066+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG103AuditToolbarAligns"}
+{"Time":"2026-11-26T02:12:06.1183066+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG103AuditToolbarAligns","Output":"=== RUN   TestG103AuditToolbarAligns\n"}
+{"Time":"2026-11-26T02:12:06.1188267+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG103AuditToolbarAligns","Output":"--- PASS: TestG103AuditToolbarAligns (0.00s)\n"}
+{"Time":"2026-11-26T02:12:06.1188267+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG103AuditToolbarAligns","Elapsed":0}
+{"Time":"2026-11-26T02:12:06.1188267+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:12:06.1242351+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.413s\n"}
+{"Time":"2026-11-26T02:12:06.1242351+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.413}

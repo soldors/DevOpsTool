@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T02:13:22.2190396+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:13:22.235005+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen"}
+{"Time":"2026-11-26T02:13:22.235005+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"=== RUN   TestNV31G9AssetCredentialReopen\n"}
+{"Time":"2026-11-26T02:13:22.2392938+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"    ui_v32_modules_v31audit_windows_test.go:625: G9 assets.json sha256=42211b6bc4a6524f53d47d0ae45fb61362069f3b6dd9fa1e58961fcd3e7338ba 引用/目标重开一致\n"}
+{"Time":"2026-11-26T02:13:22.2453712+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Output":"--- PASS: TestNV31G9AssetCredentialReopen (0.00s)\n"}
+{"Time":"2026-11-26T02:13:22.2453712+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9AssetCredentialReopen","Elapsed":0}
+{"Time":"2026-11-26T02:13:22.2453712+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs"}
+{"Time":"2026-11-26T02:13:22.2453712+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"=== RUN   TestNV31G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-26T02:13:22.2805922+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"    ui_v32_modules_v31audit_windows_test.go:905: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-26T02:13:22.2831891+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"--- PASS: TestNV31G10SameNameAcrossDirs (0.04s)\n"}
+{"Time":"2026-11-26T02:13:22.2831891+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Elapsed":0.04}
+{"Time":"2026-11-26T02:13:22.2831891+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery"}
+{"Time":"2026-11-26T02:13:22.2831891+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"=== RUN   TestNV31G8CredentialBindFailureRecovery\n"}
+{"Time":"2026-11-26T02:13:22.2848021+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:1013: G8 缺失引用 kind=\"invalid\" msg=\"凭据引用不存在\"\n"}
+{"Time":"2026-11-26T02:13:22.2848021+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:1020: G8 字段不符 kind=\"invalid\" msg=\"凭据缺少字段: password\"\n"}
+{"Time":"2026-11-26T02:13:22.2853119+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"    ui_v32_modules_v31audit_windows_test.go:1032: G8 三类回环计数与恢复发送全部通过\n"}
+{"Time":"2026-11-26T02:13:22.2858904+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Output":"--- PASS: TestNV31G8CredentialBindFailureRecovery (0.00s)\n"}
+{"Time":"2026-11-26T02:13:22.2858904+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8CredentialBindFailureRecovery","Elapsed":0}
+{"Time":"2026-11-26T02:13:22.2864068+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover"}
+{"Time":"2026-11-26T02:13:22.2864068+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"=== RUN   TestNV31G9EnvAssetSaveRecover\n"}
+{"Time":"2026-11-26T02:13:22.2874901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2704: G9-a 失效引用 kind=\"invalid\" msg=\"凭据引用不存在\"\n"}
+{"Time":"2026-11-26T02:13:22.2885776+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2716: G9-b 修正后回环送达 200\n"}
+{"Time":"2026-11-26T02:13:22.2891017+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"    ui_v32_modules_v31audit_windows_test.go:2736: G9-c 冷重开资产读回一致\n"}
+{"Time":"2026-11-26T02:13:22.2901505+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Output":"--- PASS: TestNV31G9EnvAssetSaveRecover (0.00s)\n"}
+{"Time":"2026-11-26T02:13:22.2901505+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G9EnvAssetSaveRecover","Elapsed":0}
+{"Time":"2026-11-26T02:13:22.2901505+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:13:22.2942569+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.075s\n"}
+{"Time":"2026-11-26T02:13:22.2942569+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.075}

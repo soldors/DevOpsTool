@@ -1,0 +1,9 @@
+{"Time":"2026-11-26T02:18:07.6980001+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:18:07.7146425+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose"}
+{"Time":"2026-11-26T02:18:07.7151676+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"=== RUN   TestNV31G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-26T02:18:08.2707546+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"    ui_v32_modules_v31audit_windows_test.go:179: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-26T02:18:08.2780568+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"--- PASS: TestNV31G3SlowAPICancelOnClose (0.56s)\n"}
+{"Time":"2026-11-26T02:18:08.2780568+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Elapsed":0.56}
+{"Time":"2026-11-26T02:18:08.2780568+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:18:08.2780568+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.580s\n"}
+{"Time":"2026-11-26T02:18:08.2780568+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.58}

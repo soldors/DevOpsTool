@@ -1,0 +1,29 @@
+{"Time":"2026-11-26T02:05:22.1134377+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:05:22.1298141+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough"}
+{"Time":"2026-11-26T02:05:22.1298141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"=== RUN   TestNV32G10CompactKeyboardWalkthrough\n"}
+{"Time":"2026-11-26T02:05:22.1341595+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_followup_windows_test.go:2007: G10 [light] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-26T02:05:22.1347163+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_followup_windows_test.go:2007: G10 [dark] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-26T02:05:22.1347163+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Output":"--- PASS: TestNV32G10CompactKeyboardWalkthrough (0.00s)\n"}
+{"Time":"2026-11-26T02:05:22.1347163+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10CompactKeyboardWalkthrough","Elapsed":0}
+{"Time":"2026-11-26T02:05:22.1347163+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch"}
+{"Time":"2026-11-26T02:05:22.1347163+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"=== RUN   TestNV32G7CompactKeyboardDispatch\n"}
+{"Time":"2026-11-26T02:05:22.1357697+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"    ui_v32_modules_followup_windows_test.go:2355: G7 sftp-download Enter 派发成功（97cc80c 修复复验）\n"}
+{"Time":"2026-11-26T02:05:22.1357697+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"    ui_v32_modules_followup_windows_test.go:2378: G7 ssh-toggle Enter 白名单已生效（上游采纳 day-v22 建议）\n"}
+{"Time":"2026-11-26T02:05:22.1357697+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"    ui_v32_modules_followup_windows_test.go:2387: G7 审计 Esc 回焦通过\n"}
+{"Time":"2026-11-26T02:05:22.1362865+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Output":"--- PASS: TestNV32G7CompactKeyboardDispatch (0.00s)\n"}
+{"Time":"2026-11-26T02:05:22.1362865+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7CompactKeyboardDispatch","Elapsed":0}
+{"Time":"2026-11-26T02:05:22.1362865+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining"}
+{"Time":"2026-11-26T02:05:22.1362865+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"=== RUN   TestNV32G6KeyboardChainRemaining\n"}
+{"Time":"2026-11-26T02:05:22.1373381+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2903: G6 无会话可关（窗口刚建）——改用 Tab 走查断言焦点链存活\n"}
+{"Time":"2026-11-26T02:05:22.1373381+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2907: G6 Tab 走查焦点链移动成功\n"}
+{"Time":"2026-11-26T02:05:22.1373381+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"--- PASS: TestNV32G6KeyboardChainRemaining (0.00s)\n"}
+{"Time":"2026-11-26T02:05:22.1373381+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Elapsed":0}
+{"Time":"2026-11-26T02:05:22.1373381+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough"}
+{"Time":"2026-11-26T02:05:22.1373381+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"=== RUN   TestNV31G10CompactKeyboardWalkthrough\n"}
+{"Time":"2026-11-26T02:05:22.1379045+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_v31audit_windows_test.go:1635: G10 [light] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-26T02:05:22.1384436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"    ui_v32_modules_v31audit_windows_test.go:1635: G10 [dark] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）\n"}
+{"Time":"2026-11-26T02:05:22.1384436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Output":"--- PASS: TestNV31G10CompactKeyboardWalkthrough (0.00s)\n"}
+{"Time":"2026-11-26T02:05:22.1384436+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10CompactKeyboardWalkthrough","Elapsed":0}
+{"Time":"2026-11-26T02:05:22.1384436+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:05:22.1421893+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.029s\n"}
+{"Time":"2026-11-26T02:05:22.1421893+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.029}

@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T01:58:10.4904848+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:58:10.5056116+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived"}
+{"Time":"2026-11-26T01:58:10.5061457+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Output":"=== RUN   TestV1202G1471EchoServerReceived\n"}
+{"Time":"2026-11-26T01:58:10.5108109+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Output":"--- PASS: TestV1202G1471EchoServerReceived (0.01s)\n"}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Elapsed":0.01}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest"}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"=== RUN   TestNV32G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"    ui_v32_modules_followup_windows_test.go:348: G2 api.json sha256=37a04a13ac7f8d9f45e8b65bc2f580af52fc67e273395f284ec15db217e2a697 requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"--- PASS: TestNV32G2TwoRequestDiskDigest (0.00s)\n"}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Elapsed":0}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback"}
+{"Time":"2026-11-26T01:58:10.5170295+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Output":"=== RUN   TestNV32G2AuthBindingLoopback\n"}
+{"Time":"2026-11-26T01:58:10.5185997+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Output":"    ui_v32_modules_followup_windows_test.go:405: G2 回环实收 [GET /day18-g2-r1 auth=\"Bearer ***（已脱敏）\" bodylen=0 POST /day18-g2-r2 auth=\"Bearer ***（已脱敏）\" bodylen=7]\n"}
+{"Time":"2026-11-26T01:58:10.5191166+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Output":"--- PASS: TestNV32G2AuthBindingLoopback (0.00s)\n"}
+{"Time":"2026-11-26T01:58:10.5191166+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Elapsed":0}
+{"Time":"2026-11-26T01:58:10.5191166+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked"}
+{"Time":"2026-11-26T01:58:10.5191166+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"=== RUN   TestNV32G5AuditCopySummaryMasked\n"}
+{"Time":"2026-11-26T01:58:10.5421408+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"    ui_v32_modules_followup_windows_test.go:756: G5 摘要 \"审计 01:58:10 · API · http-request · GET http://127.0.0.1:12032 · 成功 · 0 ms\"\n"}
+{"Time":"2026-11-26T01:58:10.5432324+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"--- PASS: TestNV32G5AuditCopySummaryMasked (0.02s)\n"}
+{"Time":"2026-11-26T01:58:10.5432324+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Elapsed":0.02}
+{"Time":"2026-11-26T01:58:10.5432324+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation"}
+{"Time":"2026-11-26T01:58:10.5432324+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"=== RUN   TestNV32G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-26T01:58:40.5480251+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1146: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-26T01:58:40.5491472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"--- PASS: TestNV32G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-26T01:58:40.5491472+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-26T01:58:40.5491472+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:58:40.5538244+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t30.063s\n"}
+{"Time":"2026-11-26T01:58:40.5538244+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":30.063}

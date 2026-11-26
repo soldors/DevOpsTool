@@ -1,0 +1,16 @@
+[11:42:27.798] phase begin
+[11:42:28.491] hwnd=48303496 pid=250676
+[11:42:33.340] typed v1 URL (34 chars)
+[11:42:33.684] shot shots/g3609-01-v1-typed.png 1280x800
+[11:42:36.116] save clicked (v1)
+[11:42:36.146] disk api.json after v1 save: len=933 contains-v1=True
+[11:42:36.393] shot shots/g3609-02-after-save.png 1280x800
+[11:42:39.557] typed v2 URL (34 chars)
+[11:42:41.990] save clicked (v2)
+[11:42:41.993] disk api.json after v2 save: contains-v1=False contains-v2=True
+[11:42:42.205] shot shots/g3610-01-reopen-state.png 1280x800
+[11:42:42.317] app exited=True exitcode=0
+[11:42:42.980] cold-reopen hwnd=15536360 pid=239136
+[11:42:44.389] shot shots/g3610-02-cold-reopen.png 1280x800
+[11:42:44.501] app2 exited=True exitcode=0
+[11:42:44.503] PHASE COMPLETE

@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T01:15:59.7510716+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:15:59.7677038+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses"}
+{"Time":"2026-11-26T01:15:59.7677038+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"=== RUN   TestD31LoopbackStatuses\n"}
+{"Time":"2026-11-26T01:15:59.7726702+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"--- PASS: TestD31LoopbackStatuses (0.00s)\n"}
+{"Time":"2026-11-26T01:15:59.7790081+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Elapsed":0}
+{"Time":"2026-11-26T01:15:59.7790081+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31Timeout"}
+{"Time":"2026-11-26T01:15:59.7790081+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"=== RUN   TestD31Timeout\n"}
+{"Time":"2026-11-26T01:16:00.7741689+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"--- PASS: TestD31Timeout (1.00s)\n"}
+{"Time":"2026-11-26T01:16:00.7746715+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Elapsed":1}
+{"Time":"2026-11-26T01:16:00.7746715+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry"}
+{"Time":"2026-11-26T01:16:00.7746715+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Output":"=== RUN   TestV1102G1239CancelTimeoutRetry\n"}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Output":"--- PASS: TestV1102G1239CancelTimeoutRetry (2.30s)\n"}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Elapsed":2.3}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable"}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Output":"=== RUN   TestV1202G1482DarkErrorOkUnavailable\n"}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Output":"--- PASS: TestV1202G1482DarkErrorOkUnavailable (0.00s)\n"}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1482DarkErrorOkUnavailable","Elapsed":0}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation"}
+{"Time":"2026-11-26T01:16:03.0792312+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"=== RUN   TestNV31G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-26T01:16:33.0856725+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"    ui_v32_modules_v31audit_windows_test.go:774: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-26T01:16:33.0868116+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"--- PASS: TestNV31G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-26T01:16:33.0868116+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-26T01:16:33.0868116+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:16:33.0934386+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t33.342s\n"}
+{"Time":"2026-11-26T01:16:33.0934386+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":33.342}

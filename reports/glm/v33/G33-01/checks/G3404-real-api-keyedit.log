@@ -1,0 +1,14 @@
+[01:09:25.662] phase begin
+[01:09:26.309] hwnd=854198 pid=76648
+[01:09:28.823] seeded URL text via WM_CHAR (27 chars incl CJK)
+[01:09:29.020] shot shots/g3404-01-seeded.png 1280x800
+[01:09:29.132] VK_HOME (0x24) — caret to start
+[01:09:29.241] VK_DELETE (0x2E) — delete first char
+[01:09:29.364] VK_END (0x23) — caret to end
+[01:09:29.472] VK_LEFT (0x25) — caret left one
+[01:09:29.518] typed 'X' at caret
+[01:09:29.719] shot shots/g3404-02-after-keys.png 1280x800
+[01:09:29.826] VK_RIGHT (0x27) — caret right
+[01:09:30.016] shot shots/g3404-03-final.png 1280x800
+[01:09:30.132] G3404: exited=True exitcode=0
+[01:09:30.136] PHASE-G3404 COMPLETE

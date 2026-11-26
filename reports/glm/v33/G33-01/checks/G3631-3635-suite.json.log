@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T01:15:41.4608499+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:15:41.4778977+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1102G1219TabFocusMutex"}
+{"Time":"2026-11-26T01:15:41.4778977+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1219TabFocusMutex","Output":"=== RUN   TestV1102G1219TabFocusMutex\n"}
+{"Time":"2026-11-26T01:15:41.4818052+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1219TabFocusMutex","Output":"--- PASS: TestV1102G1219TabFocusMutex (0.00s)\n"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1102G1219TabFocusMutex","Elapsed":0}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks","Output":"=== RUN   TestV1202G1487KeyboardProbeNoBlanks\n"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks","Output":"--- PASS: TestV1202G1487KeyboardProbeNoBlanks (0.00s)\n"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1487KeyboardProbeNoBlanks","Elapsed":0}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3435EnterSendWiring"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3435EnterSendWiring","Output":"=== RUN   TestNV32G3435EnterSendWiring\n"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3435EnterSendWiring","Output":"--- PASS: TestNV32G3435EnterSendWiring (0.01s)\n"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3435EnterSendWiring","Elapsed":0.01}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Output":"=== RUN   TestG85EditFocusBorderContract\n"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Output":"--- PASS: TestG85EditFocusBorderContract (0.00s)\n"}
+{"Time":"2026-11-26T01:15:41.4883489+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG85EditFocusBorderContract","Elapsed":0}
+{"Time":"2026-11-26T01:15:41.4888881+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore"}
+{"Time":"2026-11-26T01:15:41.4888881+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore","Output":"=== RUN   TestV802G569DraftCaretRestore\n"}
+{"Time":"2026-11-26T01:15:41.4888881+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore","Output":"--- PASS: TestV802G569DraftCaretRestore (0.00s)\n"}
+{"Time":"2026-11-26T01:15:41.4888881+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV802G569DraftCaretRestore","Elapsed":0}
+{"Time":"2026-11-26T01:15:41.4888881+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:15:41.4927744+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.031s\n"}
+{"Time":"2026-11-26T01:15:41.4927744+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.032}

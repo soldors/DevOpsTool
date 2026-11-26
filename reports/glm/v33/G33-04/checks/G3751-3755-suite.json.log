@@ -1,0 +1,32 @@
+{"Time":"2026-11-26T02:10:18.2398222+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:10:18.2554051+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine"}
+{"Time":"2026-11-26T02:10:18.2554051+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"=== RUN   TestNV32G4AuditSubprocessHalfLine\n"}
+{"Time":"2026-11-26T02:10:18.9329157+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_followup_windows_test.go:2262: G4 子进程 pid=95332 已硬退（半行无换行收尾）\n"}
+{"Time":"2026-11-26T02:10:18.9456618+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_followup_windows_test.go:2313: G4 尾行修复后续写与二次读回一致；sha256=1ce14e591a53faaeff0f3f87b79b27808b06a1cd36ae033853417b001d04e373\n"}
+{"Time":"2026-11-26T02:10:18.9462368+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Output":"--- PASS: TestNV32G4AuditSubprocessHalfLine (0.69s)\n"}
+{"Time":"2026-11-26T02:10:18.9462368+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4AuditSubprocessHalfLine","Elapsed":0.69}
+{"Time":"2026-11-26T02:10:18.9462368+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery"}
+{"Time":"2026-11-26T02:10:18.9462368+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Output":"=== RUN   TestNV32G3OversizeLineRecovery\n"}
+{"Time":"2026-11-26T02:10:18.9528681+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Output":"    ui_v32_modules_followup_windows_test.go:2640: G3 超限行 1100KB 计损坏不中止；前后记录可读；续写去重通过\n"}
+{"Time":"2026-11-26T02:10:18.9539079+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Output":"--- PASS: TestNV32G3OversizeLineRecovery (0.01s)\n"}
+{"Time":"2026-11-26T02:10:18.9539079+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3OversizeLineRecovery","Elapsed":0.01}
+{"Time":"2026-11-26T02:10:18.9539079+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit"}
+{"Time":"2026-11-26T02:10:18.9539079+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"=== RUN   TestNV32G1RealTerminalToAudit\n"}
+{"Time":"2026-11-26T02:10:19.2186757+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2719: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-26T02:10:19.2240084+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2767: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-26T02:10:19.2261573+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"--- PASS: TestNV32G1RealTerminalToAudit (0.27s)\n"}
+{"Time":"2026-11-26T02:10:19.2261573+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Elapsed":0.27}
+{"Time":"2026-11-26T02:10:19.2261573+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency"}
+{"Time":"2026-11-26T02:10:19.2261573+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Output":"=== RUN   TestNV31G7AuditCrashReopenConsistency\n"}
+{"Time":"2026-11-26T02:10:19.2332647+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Output":"    ui_v32_modules_v31audit_windows_test.go:1416: G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=ed442a88c710de38d7085e3a12061b021de09d2066a12c0ed53db20cc7192222\n"}
+{"Time":"2026-11-26T02:10:19.2337821+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Output":"--- PASS: TestNV31G7AuditCrashReopenConsistency (0.01s)\n"}
+{"Time":"2026-11-26T02:10:19.2337821+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditCrashReopenConsistency","Elapsed":0.01}
+{"Time":"2026-11-26T02:10:19.2337821+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine"}
+{"Time":"2026-11-26T02:10:19.2337821+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"=== RUN   TestNV31G4AuditSubprocessHalfLine\n"}
+{"Time":"2026-11-26T02:10:19.9129786+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1890: G4 子进程 pid=93372 已硬退（半行无换行收尾）\n"}
+{"Time":"2026-11-26T02:10:19.9167079+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"    ui_v32_modules_v31audit_windows_test.go:1941: G4 尾行修复后续写与二次读回一致；sha256=5aaeeb6725a2d6d4f35cd101a7a9d0f2370cfee4a6a0f3dedf7ebd23bad92f4e\n"}
+{"Time":"2026-11-26T02:10:19.9167079+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Output":"--- PASS: TestNV31G4AuditSubprocessHalfLine (0.68s)\n"}
+{"Time":"2026-11-26T02:10:19.9172729+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G4AuditSubprocessHalfLine","Elapsed":0.68}
+{"Time":"2026-11-26T02:10:19.9172729+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:10:19.9222549+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.682s\n"}
+{"Time":"2026-11-26T02:10:19.9222549+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.682}

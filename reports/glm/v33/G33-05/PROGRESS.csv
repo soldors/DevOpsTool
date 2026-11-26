@@ -1,0 +1,51 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+G3801,PASS,8c27371e6801033e61fc37f98ce9d9a3ed27434e,LOOPBACK,checks/G3801-3805-suite.json.log,TestNight30G59CloseAuditsLiveTransfers,三模块活跃关停审计唯一
+G3802,PASS,8c27371e6801033e61fc37f98ce9d9a3ed27434e,LOOPBACK,checks/G3801-3805-suite.json.log,TestNV32G59CloseAuditTempFiles,关停审计零临时
+G3803,PASS,8c27371e6801033e61fc37f98ce9d9a3ed27434e,LOOPBACK,checks/G3801-3805-suite.json.log,TestNV31G59CloseAuditTempFiles,移植版对照保真
+G3804,PASS,8c27371e6801033e61fc37f98ce9d9a3ed27434e,LOOPBACK,checks/G3801-3805-suite.json.log,TestNV32G3SlowAPICancelOnClose,慢请求关停回执
+G3805,PASS,8c27371e6801033e61fc37f98ce9d9a3ed27434e,LOOPBACK,checks/G3801-3805-suite.json.log,TestNV32G1RealTerminalToAudit,真实路由唯一终态
+G3806,PASS,094796f935c4c4f720543b8cdf8e5cfb903418d8,INJECT,checks/G3806-3810-suite.json.log,TestNV31G3SlowAPICancelOnClose,逐函数回收耗时
+G3807,PASS,094796f935c4c4f720543b8cdf8e5cfb903418d8,LOCAL,checks/G3807-real-close-audit.log,,真机关停在飞审计canceled行+零临时
+G3808,PASS,094796f935c4c4f720543b8cdf8e5cfb903418d8,LOCAL,checks/G3808-real-esc-boundary.log,,真机对话框Esc与关窗边界记录
+G3809,PASS,094796f935c4c4f720543b8cdf8e5cfb903418d8,LOCAL,checks/G3809-real-close-exit0.log,,真机关停退出码0会话回基线
+G3810,PASS,094796f935c4c4f720543b8cdf8e5cfb903418d8,LOOPBACK,checks/G3806-3810-suite.json.log,TestNV32G3MidTransferDisconnect,冷重开原字节零临时
+G3811,PASS,bdb1e63ac1ec5fe127a5a1304dcc7d2822178ae6,LOCAL,checks/G3561-real-altf4-idle.log,,空闲Alt+F4等效退出码0归属验证
+G3812,PARTIAL,bdb1e63ac1ec5fe127a5a1304dcc7d2822178ae6,LOCAL,checks/G3562-real-inflight-close.log,,会话活跃期关停审计succeeded=1 小文件瞬完在飞口径由门禁负例覆盖
+G3813,PARTIAL,bdb1e63ac1ec5fe127a5a1304dcc7d2822178ae6,LOCAL,checks/G3563-real-esc-vs-close.log,,对话框打开时Esc通道不复现 Alt+F4等效关闭退出码0 复跑条件见记录
+G3814,PASS,bdb1e63ac1ec5fe127a5a1304dcc7d2822178ae6,LOCAL,checks/G3564-real-dual-instance.log,,双实例只关一方另一方继续工作
+G3815,PASS,bdb1e63ac1ec5fe127a5a1304dcc7d2822178ae6,INJECT,checks/G3815-suite.json.log,TestNV31G3SlowAPICancelOnClose,异常注入关停逐函数回收
+G3816,PASS,591840cb7eb7168964b1364510deb05aab406b9a,LOOPBACK,checks/G3816-3820-suite.json.log,TestNV32G59CloseAuditTempFiles,交错关停终态不重复
+G3817,PASS,591840cb7eb7168964b1364510deb05aab406b9a,INJECT,checks/G3816-3820-suite.json.log,TestNV31G4AuditSubprocessHalfLine,占用关停旧文件审计可读
+G3818,PASS,591840cb7eb7168964b1364510deb05aab406b9a,INJECT,checks/G3816-3820-suite.json.log,TestNV31G6BrokenSSHHealthyModules,缺配置模块可用
+G3819,PASS,591840cb7eb7168964b1364510deb05aab406b9a,INJECT,checks/G3816-3820-suite.json.log,TestNV32G8CancelLateResponseIsolation,迟到回投无崩溃孤儿
+G3820,PASS,591840cb7eb7168964b1364510deb05aab406b9a,LOOPBACK,checks/G3816-3820-suite.json.log,TestNV31G1RealTerminalToAudit,门禁屏障竞态复跑
+G3821,PASS,d330ae35bfbca48b560be143d009fcc6d13a6ba7,INJECT,checks/G3821-3825-suite.json.log,TestNV31G6BrokenSSHHealthyModules,损坏单模块冷重开可用
+G3822,PASS,d330ae35bfbca48b560be143d009fcc6d13a6ba7,INJECT,checks/G3821-3825-suite.json.log,TestNV32G8ScreenshotIsolation,冷重开最小快照
+G3823,PASS,d330ae35bfbca48b560be143d009fcc6d13a6ba7,INJECT,checks/G3821-3825-suite.json.log,TestNV32G59CloseAuditTempFiles,冷重开审计查询
+G3824,PASS,d330ae35bfbca48b560be143d009fcc6d13a6ba7,INJECT,checks/G3821-3825-suite.json.log,TestNV32G9AssetCredentialReopen,冷重开资产引用
+G3825,PASS,d330ae35bfbca48b560be143d009fcc6d13a6ba7,LOCAL,checks/G3515-real-clipboard-readback.log,,真机冷重开审计模块走查截图(真实行+剪贴板masked)
+G3826,PARTIAL,7d75158d24fe0e67e44d22a386d942478965f796,TARGET,checks/G3826-target-missing.log,,Win7x64装置缺项
+G3827,PARTIAL,7d75158d24fe0e67e44d22a386d942478965f796,TARGET,checks/G3827-target-missing.log,,Win10装置缺项
+G3828,PARTIAL,7d75158d24fe0e67e44d22a386d942478965f796,TARGET,checks/G3828-target-missing.log,,Win10/11对照缺项
+G3829,PARTIAL,7d75158d24fe0e67e44d22a386d942478965f796,TARGET,checks/G3829-target-missing.log,,真实缩放装置缺项
+G3830,PARTIAL,7d75158d24fe0e67e44d22a386d942478965f796,TARGET,checks/G3830-target-missing.log,,异DPI双屏缺项
+G3831,PASS,a2709434b181cf453bce26a4ac0a3e95b0a6a580,BUILD,checks/G3831-build-x64.log,,干净源码x64构建
+G3832,PASS,a2709434b181cf453bce26a4ac0a3e95b0a6a580,BUILD,checks/G3832-build-x86.log,,同源x86构建PE核对
+G3833,PARTIAL,a2709434b181cf453bce26a4ac0a3e95b0a6a580,BUILD,checks/G3833-win7-toolchain-gap.log,,Win7补丁工具链缺项 复跑条件见记录
+G3834,PASS,a2709434b181cf453bce26a4ac0a3e95b0a6a580,BUILD,checks/G3834-artifact-sha256.log,,SHA256架构路径清单
+G3835,PASS,a2709434b181cf453bce26a4ac0a3e95b0a6a580,LOCAL,checks/G3835-gdi-smoke-both.log,,逐个GDI冒烟退出码0
+G3836,PASS,3fe6941efa523ef5f8c595e3f2323db52acb5bc4,INJECT,checks/G3836-3840-suite.json.log,TestNV32G10CandidateVerification,候选清单复跑
+G3837,PASS,3fe6941efa523ef5f8c595e3f2323db52acb5bc4,LOOPBACK,checks/G3836-3840-suite.json.log,TestNV32G4InFlightCancelTabSwitchRetry,API定向取消重试
+G3838,PASS,3fe6941efa523ef5f8c595e3f2323db52acb5bc4,LOCAL,checks/G3838-real-api-send.log,,真机API定向发送回环(enter-send转录)
+G3839,PASS,3fe6941efa523ef5f8c595e3f2323db52acb5bc4,LOCAL,checks/G3839-real-sftp-dialog.log,,真机SFTP定向另存为矩阵(转录)
+G3840,PASS,3fe6941efa523ef5f8c595e3f2323db52acb5bc4,INJECT,checks/G3836-3840-suite.json.log,TestNV32G6KeyboardChainRemaining,命中跳过区分(含BrokenSSHConfig skip)键盘链复跑绿
+G3841,PASS,cb7d48f3210a75ccd4c7513901e5506c177778a9,SOURCE,checks/G3841-v32-v33-mapping.log,,按本批实测更新映射
+G3842,PASS,cb7d48f3210a75ccd4c7513901e5506c177778a9,SOURCE,checks/G3842-g58-script-consistency.log,,候选脚本版本与哈希一致
+G3843,PASS,cb7d48f3210a75ccd4c7513901e5506c177778a9,SOURCE,checks/G3843-g59-proof-dimensions.log,,G59证明按维度分开
+G3844,PASS,cb7d48f3210a75ccd4c7513901e5506c177778a9,SOURCE,checks/G3844-g60-perround-accounting.log,,逐轮对账实际记录
+G3845,PARTIAL,cb7d48f3210a75ccd4c7513901e5506c177778a9,TARGET,checks/G3845-target-final-accounting.log,,TARGET缺项终记账 层级TARGET
+G3846,PASS,de873592db8d2ed1ca2a7a2bbba0004f3b674ca8,BUILD,checks/G3846-full-suite-vet.log,,全量16包ok vet干净
+G3847,PASS,de873592db8d2ed1ca2a7a2bbba0004f3b674ca8,SOURCE,checks/G3847-tags-ownership-review.log,,标签链所有权复核
+G3848,PASS,de873592db8d2ed1ca2a7a2bbba0004f3b674ca8,SOURCE,checks/G3848-line-status-summary.log,,250行汇总224PASS 26PARTIAL
+G3849,PASS,de873592db8d2ed1ca2a7a2bbba0004f3b674ca8,SOURCE,checks/G3849-candidate-list.log,,候选清单待接线未验证实机
+G3850,PASS,de873592db8d2ed1ca2a7a2bbba0004f3b674ca8,SOURCE,checks/G3850-line-complete.log,,行级FINAL提交与RequireComplete

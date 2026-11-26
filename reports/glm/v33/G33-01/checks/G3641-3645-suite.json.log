@@ -1,0 +1,20 @@
+{"Time":"2026-11-26T01:17:00.6224486+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:17:00.641513+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable"}
+{"Time":"2026-11-26T01:17:00.641513+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable","Output":"=== RUN   TestV1202G1469CompactReachable\n"}
+{"Time":"2026-11-26T01:17:00.6465992+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable","Output":"--- PASS: TestV1202G1469CompactReachable (0.00s)\n"}
+{"Time":"2026-11-26T01:17:00.6529702+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1469CompactReachable","Elapsed":0}
+{"Time":"2026-11-26T01:17:00.6535351+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable"}
+{"Time":"2026-11-26T01:17:00.6535351+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"=== RUN   TestNV32G6ProtectedErrorLocatable\n"}
+{"Time":"2026-11-26T01:17:00.6841242+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:792: 不受信证书终态 kind=\"cert\" msg=\"TLS/证书校验失败，请检查服务器证书\"\n"}
+{"Time":"2026-11-26T01:17:00.6928877+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"2026/11/26 01:17:00 http: TLS handshake error from 127.0.0.1:11887: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:17:30.6862073+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:806: 超时终态 kind=\"timeout\" msg=\"请求超时\"\n"}
+{"Time":"2026-11-26T01:18:00.6863947+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:825: 主动取消终态：pending 撤下 + 运行表清空\n"}
+{"Time":"2026-11-26T01:18:00.6874394+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"--- PASS: TestNV32G6ProtectedErrorLocatable (60.04s)\n"}
+{"Time":"2026-11-26T01:18:00.6874394+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Elapsed":60.04}
+{"Time":"2026-11-26T01:18:00.6874394+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits"}
+{"Time":"2026-11-26T01:18:00.6874394+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits","Output":"=== RUN   TestV802G575NarrowHits\n"}
+{"Time":"2026-11-26T01:18:00.6880254+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits","Output":"--- PASS: TestV802G575NarrowHits (0.00s)\n"}
+{"Time":"2026-11-26T01:18:00.6885689+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV802G575NarrowHits","Elapsed":0}
+{"Time":"2026-11-26T01:18:00.6885689+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:18:00.6925432+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t60.070s\n"}
+{"Time":"2026-11-26T01:18:00.6925432+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":60.07}

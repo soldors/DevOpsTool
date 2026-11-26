@@ -1,0 +1,38 @@
+{"Time":"2026-11-26T01:58:59.039862+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:58:59.0558214+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable"}
+{"Time":"2026-11-26T01:58:59.0558214+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"=== RUN   TestNV32G6ProtectedErrorLocatable\n"}
+{"Time":"2026-11-26T01:58:59.0919486+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:792: 不受信证书终态 kind=\"cert\" msg=\"TLS/证书校验失败，请检查服务器证书\"\n"}
+{"Time":"2026-11-26T01:58:59.0994989+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"2026/11/26 01:58:59 http: TLS handshake error from 127.0.0.1:7419: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:59:29.0935412+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:806: 超时终态 kind=\"timeout\" msg=\"请求超时\"\n"}
+{"Time":"2026-11-26T01:59:59.0946341+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:825: 主动取消终态：pending 撤下 + 运行表清空\n"}
+{"Time":"2026-11-26T01:59:59.0966838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"--- PASS: TestNV32G6ProtectedErrorLocatable (60.04s)\n"}
+{"Time":"2026-11-26T01:59:59.0966838+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Elapsed":60.04}
+{"Time":"2026-11-26T01:59:59.0972934+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts"}
+{"Time":"2026-11-26T01:59:59.0972934+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"=== RUN   TestNV32G8FailureRecoveryPrompts\n"}
+{"Time":"2026-11-26T02:00:29.1124033+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1832: G8 超时页面错误 kind=\"timeout\"\n"}
+{"Time":"2026-11-26T02:00:29.1164304+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/26 02:00:29 http: TLS handshake error from 127.0.0.1:3959: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T02:00:29.1176901+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1841: G8 证书页面错误 kind=\"cert\"\n"}
+{"Time":"2026-11-26T02:00:29.1202659+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/26 02:00:29 http: TLS handshake error from 127.0.0.1:3960: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T02:00:59.1204701+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1876: G8 三终态页面错误 + 守卫 + 重试恢复全部通过\n"}
+{"Time":"2026-11-26T02:00:59.1227037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"--- PASS: TestNV32G8FailureRecoveryPrompts (60.03s)\n"}
+{"Time":"2026-11-26T02:00:59.1227037+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Elapsed":60.03}
+{"Time":"2026-11-26T02:00:59.1227037+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9RenameConflictDraftRecovery"}
+{"Time":"2026-11-26T02:00:59.1227037+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9RenameConflictDraftRecovery","Output":"=== RUN   TestNV32G9RenameConflictDraftRecovery\n"}
+{"Time":"2026-11-26T02:00:59.1283537+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9RenameConflictDraftRecovery","Output":"    ui_v32_modules_followup_windows_test.go:2497: G9 重名拒绝 + B 字段保留 + 修正落盘 + 回环按原 ID 归属 全部通过\n"}
+{"Time":"2026-11-26T02:00:59.1293893+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9RenameConflictDraftRecovery","Output":"--- PASS: TestNV32G9RenameConflictDraftRecovery (0.01s)\n"}
+{"Time":"2026-11-26T02:00:59.1293893+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9RenameConflictDraftRecovery","Elapsed":0.01}
+{"Time":"2026-11-26T02:00:59.1293893+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable"}
+{"Time":"2026-11-26T02:00:59.1293893+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"=== RUN   TestNV31G6ProtectedErrorLocatable\n"}
+{"Time":"2026-11-26T02:00:59.134925+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"2026/11/26 02:00:59 http: TLS handshake error from 127.0.0.1:2618: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T02:00:59.134925+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"    ui_v32_modules_v31audit_windows_test.go:420: 不受信证书终态 kind=\"cert\" msg=\"TLS/证书校验失败，请检查服务器证书\"\n"}
+{"Time":"2026-11-26T02:01:29.1361693+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"    ui_v32_modules_v31audit_windows_test.go:434: 超时终态 kind=\"timeout\" msg=\"请求超时\"\n"}
+{"Time":"2026-11-26T02:01:59.1367975+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"    ui_v32_modules_v31audit_windows_test.go:453: 主动取消终态：pending 撤下 + 运行表清空\n"}
+{"Time":"2026-11-26T02:01:59.1375684+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Output":"--- PASS: TestNV31G6ProtectedErrorLocatable (60.01s)\n"}
+{"Time":"2026-11-26T02:01:59.1375684+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G6ProtectedErrorLocatable","Elapsed":60.01}
+{"Time":"2026-11-26T02:01:59.1375684+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates"}
+{"Time":"2026-11-26T02:01:59.1375684+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates","Output":"=== RUN   TestG88ResolvedVsMissingStates\n"}
+{"Time":"2026-11-26T02:01:59.13814+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates","Output":"--- PASS: TestG88ResolvedVsMissingStates (0.00s)\n"}
+{"Time":"2026-11-26T02:01:59.13814+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates","Elapsed":0}
+{"Time":"2026-11-26T02:01:59.13814+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:01:59.1428884+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t180.103s\n"}
+{"Time":"2026-11-26T02:01:59.1428884+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":180.103}

@@ -1,0 +1,26 @@
+{"Time":"2026-11-26T01:23:32.4521277+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:23:32.4712694+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses"}
+{"Time":"2026-11-26T01:23:32.4712694+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"=== RUN   TestD31LoopbackStatuses\n"}
+{"Time":"2026-11-26T01:23:32.4755861+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"--- PASS: TestD31LoopbackStatuses (0.00s)\n"}
+{"Time":"2026-11-26T01:23:32.4819061+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Elapsed":0}
+{"Time":"2026-11-26T01:23:32.4819061+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived"}
+{"Time":"2026-11-26T01:23:32.4819061+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Output":"=== RUN   TestV1202G1471EchoServerReceived\n"}
+{"Time":"2026-11-26T01:23:32.4819061+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Output":"--- PASS: TestV1202G1471EchoServerReceived (0.00s)\n"}
+{"Time":"2026-11-26T01:23:32.4819061+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1202G1471EchoServerReceived","Elapsed":0}
+{"Time":"2026-11-26T01:23:32.4819061+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable"}
+{"Time":"2026-11-26T01:23:32.4819061+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"=== RUN   TestNV32G6ProtectedErrorLocatable\n"}
+{"Time":"2026-11-26T01:23:32.5122761+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:792: 不受信证书终态 kind=\"cert\" msg=\"TLS/证书校验失败，请检查服务器证书\"\n"}
+{"Time":"2026-11-26T01:23:32.5191789+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"2026/11/26 01:23:32 http: TLS handshake error from 127.0.0.1:2291: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:24:02.5140866+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:806: 超时终态 kind=\"timeout\" msg=\"请求超时\"\n"}
+{"Time":"2026-11-26T01:24:32.5148514+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:825: 主动取消终态：pending 撤下 + 运行表清空\n"}
+{"Time":"2026-11-26T01:24:32.515488+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"--- PASS: TestNV32G6ProtectedErrorLocatable (60.04s)\n"}
+{"Time":"2026-11-26T01:24:32.515488+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Elapsed":60.04}
+{"Time":"2026-11-26T01:24:32.515488+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit"}
+{"Time":"2026-11-26T01:24:32.515488+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"=== RUN   TestNV32G1RealTerminalToAudit\n"}
+{"Time":"2026-11-26T01:24:32.7887071+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2719: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-26T01:24:32.7942509+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2767: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-26T01:24:32.7968521+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"--- PASS: TestNV32G1RealTerminalToAudit (0.28s)\n"}
+{"Time":"2026-11-26T01:24:32.7968521+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Elapsed":0.28}
+{"Time":"2026-11-26T01:24:32.7968521+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:24:32.8022357+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t60.350s\n"}
+{"Time":"2026-11-26T01:24:32.8022357+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":60.35}

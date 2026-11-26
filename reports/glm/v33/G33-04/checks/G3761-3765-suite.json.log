@@ -1,0 +1,29 @@
+{"Time":"2026-11-26T02:11:47.8575666+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:11:47.8739807+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked"}
+{"Time":"2026-11-26T02:11:47.8739807+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"=== RUN   TestNV32G5AuditCopySummaryMasked\n"}
+{"Time":"2026-11-26T02:11:47.8938242+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"    ui_v32_modules_followup_windows_test.go:756: G5 摘要 \"审计 02:11:47 · API · http-request · GET http://127.0.0.1:10406 · 成功 · 1 ms\"\n"}
+{"Time":"2026-11-26T02:11:47.9009105+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"--- PASS: TestNV32G5AuditCopySummaryMasked (0.02s)\n"}
+{"Time":"2026-11-26T02:11:47.9009105+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Elapsed":0.02}
+{"Time":"2026-11-26T02:11:47.9009105+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked"}
+{"Time":"2026-11-26T02:11:47.9009105+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"=== RUN   TestNV31G5AuditCopySummaryMasked\n"}
+{"Time":"2026-11-26T02:11:47.9031926+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"    ui_v32_modules_v31audit_windows_test.go:384: G5 摘要 \"审计 02:11:47 · API · http-request · GET http://127.0.0.1:10408 · 成功 · 1 ms\"\n"}
+{"Time":"2026-11-26T02:11:47.9042847+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Output":"--- PASS: TestNV31G5AuditCopySummaryMasked (0.01s)\n"}
+{"Time":"2026-11-26T02:11:47.9042847+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G5AuditCopySummaryMasked","Elapsed":0.01}
+{"Time":"2026-11-26T02:11:47.9042847+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations"}
+{"Time":"2026-11-26T02:11:47.9042847+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"=== RUN   TestNV31G10TerminalAuditAndGenerations\n"}
+{"Time":"2026-11-26T02:11:48.2093361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2203: G10 迟到回投被应用（代次匹配口径）\n"}
+{"Time":"2026-11-26T02:11:48.2093361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"    ui_v32_modules_v31audit_windows_test.go:2220: G10 三传输终态审计唯一 + 代次守卫通过\n"}
+{"Time":"2026-11-26T02:11:48.2136242+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Output":"--- PASS: TestNV31G10TerminalAuditAndGenerations (0.31s)\n"}
+{"Time":"2026-11-26T02:11:48.2136242+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10TerminalAuditAndGenerations","Elapsed":0.31}
+{"Time":"2026-11-26T02:11:48.2136242+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy"}
+{"Time":"2026-11-26T02:11:48.2136242+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Output":"=== RUN   TestNV31G7AuditFilterDetailCopy\n"}
+{"Time":"2026-11-26T02:11:48.2475943+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Output":"    ui_v32_modules_v31audit_windows_test.go:2638: G7 摘要 \"审计 02:11:48 · SQL · run-query · ops@127.0.0.1:5432/db · 成功 · 79 ms\"（脱敏通过）+ 过期详情守卫通过\n"}
+{"Time":"2026-11-26T02:11:48.2481464+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Output":"--- PASS: TestNV31G7AuditFilterDetailCopy (0.03s)\n"}
+{"Time":"2026-11-26T02:11:48.2481464+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G7AuditFilterDetailCopy","Elapsed":0.03}
+{"Time":"2026-11-26T02:11:48.2481464+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds"}
+{"Time":"2026-11-26T02:11:48.2481464+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds","Output":"=== RUN   TestG86CodeBlockScrollBounds\n"}
+{"Time":"2026-11-26T02:11:48.2486701+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds","Output":"--- PASS: TestG86CodeBlockScrollBounds (0.00s)\n"}
+{"Time":"2026-11-26T02:11:48.2486701+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG86CodeBlockScrollBounds","Elapsed":0}
+{"Time":"2026-11-26T02:11:48.2486701+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:11:48.2542186+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.395s\n"}
+{"Time":"2026-11-26T02:11:48.2542186+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.397}

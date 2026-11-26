@@ -1,0 +1,7 @@
+G3847 · 五包标签、证据提交与所有权复核
+标签链：v33-glm-baseline = v33-G33-01-start = 8456ed14（队列契约提交）
+  v33-G33-01-end → v33-G33-02-start → … 依次衔接（git tag -l 可核）。
+证据提交：每包 10 组 × 5 轮，组内五行单一证据提交、组间沿历史推进。
+所有权：baseline..HEAD 非 reports/glm/v33/ 路径全部命中 GLM 所有权正则
+（ui_v33_modules_*、drivers/glm/*、队列顶层契约文件已并入正则）；
+输入分发与共享入口缺陷记 Codex，未越权改动。

@@ -1,0 +1,34 @@
+{"Time":"2026-11-26T02:06:23.31548+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:06:23.3307991+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry"}
+{"Time":"2026-11-26T02:06:23.3307991+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"=== RUN   TestNV32G9TransferInterruptReconnectRetry\n"}
+{"Time":"2026-11-26T02:06:23.4963476+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_followup_windows_test.go:1917: G9 中断终态=\"canceled\"\n"}
+{"Time":"2026-11-26T02:06:23.510198+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"    ui_v32_modules_followup_windows_test.go:1944: G9 中断=canceled → 恢复重下成功（传输 ID 独立 xfers-4a8de74afeb91997e26c40ea/xfers-73b9862445bf013760a9a3a1）\n"}
+{"Time":"2026-11-26T02:06:23.511317+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Output":"--- PASS: TestNV32G9TransferInterruptReconnectRetry (0.18s)\n"}
+{"Time":"2026-11-26T02:06:23.511317+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G9TransferInterruptReconnectRetry","Elapsed":0.18}
+{"Time":"2026-11-26T02:06:23.511317+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect"}
+{"Time":"2026-11-26T02:06:23.511317+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"=== RUN   TestNV32G3MidTransferDisconnect\n"}
+{"Time":"2026-11-26T02:06:23.5477632+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2208: G3 断连时点字节=17 终态=\"failed\"\n"}
+{"Time":"2026-11-26T02:06:23.5816325+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2236: G3 重试成功 新ID=xfers-fb9dc9dcd277aa039e718826 哈希一致（旧ID=xfers-1a7c21b4fa711a137ddf532d 终态=failed）\n"}
+{"Time":"2026-11-26T02:06:23.5831745+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"--- PASS: TestNV32G3MidTransferDisconnect (0.07s)\n"}
+{"Time":"2026-11-26T02:06:23.5831745+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Elapsed":0.07}
+{"Time":"2026-11-26T02:06:23.5831745+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit"}
+{"Time":"2026-11-26T02:06:23.5831745+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"=== RUN   TestNV32G1RealTerminalToAudit\n"}
+{"Time":"2026-11-26T02:06:23.8348193+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2719: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-26T02:06:23.8478089+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2767: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-26T02:06:23.8500517+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"--- PASS: TestNV32G1RealTerminalToAudit (0.27s)\n"}
+{"Time":"2026-11-26T02:06:23.8500517+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Elapsed":0.27}
+{"Time":"2026-11-26T02:06:23.8500517+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect"}
+{"Time":"2026-11-26T02:06:23.8500517+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"=== RUN   TestNV31G3MidTransferDisconnect\n"}
+{"Time":"2026-11-26T02:06:23.8867552+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"    ui_v32_modules_v31audit_windows_test.go:1836: G3 断连时点字节=17 终态=\"failed\"\n"}
+{"Time":"2026-11-26T02:06:23.9308389+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"    ui_v32_modules_v31audit_windows_test.go:1864: G3 重试成功 新ID=xfers-bf6f2cc64a63513620862469 哈希一致（旧ID=xfers-70d5f9df3504d2d889470b7a 终态=failed）\n"}
+{"Time":"2026-11-26T02:06:23.9329288+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Output":"--- PASS: TestNV31G3MidTransferDisconnect (0.08s)\n"}
+{"Time":"2026-11-26T02:06:23.9329288+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3MidTransferDisconnect","Elapsed":0.08}
+{"Time":"2026-11-26T02:06:23.9329288+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit"}
+{"Time":"2026-11-26T02:06:23.9329288+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"=== RUN   TestNV31G1RealTerminalToAudit\n"}
+{"Time":"2026-11-26T02:06:24.2171458+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2347: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-26T02:06:24.222481+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"    ui_v32_modules_v31audit_windows_test.go:2395: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-26T02:06:24.2241512+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Output":"--- PASS: TestNV31G1RealTerminalToAudit (0.29s)\n"}
+{"Time":"2026-11-26T02:06:24.2247197+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1RealTerminalToAudit","Elapsed":0.29}
+{"Time":"2026-11-26T02:06:24.2247197+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:06:24.2277532+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.912s\n"}
+{"Time":"2026-11-26T02:06:24.2282571+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.913}

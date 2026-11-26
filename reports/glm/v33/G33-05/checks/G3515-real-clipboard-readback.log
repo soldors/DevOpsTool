@@ -1,0 +1,8 @@
+[02:20:15.582] phase begin
+[02:20:15.585] real download audit rows=1 (prerequisite)
+[02:20:17.496] shot shots/g3515-01-audit-rows.png 1280x800
+[02:20:19.278] shot shots/g3515-02-detail.png 1280x800
+[02:20:20.351] clipboard hit on try 1: len=63 leak=False
+[02:20:20.358] clipboard head: 审计 02:20:12 · SFTP · sftp-download · 127.0.0.1:7934 · 成功 · 5 ms
+[02:20:20.359] clipboard readback OK (independent process), masked
+[02:20:20.485] G3515-app: exited=True exitcode=0
