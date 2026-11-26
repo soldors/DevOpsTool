@@ -14,3 +14,8 @@ D4012,PASS,f51953a2,INJECT,checks/D4011-4015-json.log,TestV34NewSQLControlsCompa
 D4013,PASS,f51953a2,INJECT,checks/D4011-4015-json.log,TestV34Simulated125,120DPI缩放1点25且控件可用
 D4014,PASS,f51953a2,INJECT,checks/D4011-4015-json.log,TestV34Simulated150,144DPI缩放1点5且图标缓存可用
 D4015,PARTIAL,f51953a2,LOCAL,checks/D4015-targetdpi.md,,真实异DPI需目标机
+D4016,PASS,1f551eb4,INJECT,checks/D4016-4020-json.log,TestV34FontTitlebar,标题栏品牌族宽度可测
+D4017,PASS,1f551eb4,INJECT,checks/D4016-4020-json.log,TestV34FontPreviewButtons,预览按钮文字不超按钮宽度
+D4018,PASS,1f551eb4,INJECT,checks/D4016-4020-json.log,TestV34DangerIconTokens,危险色令牌存在且与成功色不同
+D4019,PASS,1f551eb4,INJECT,checks/D4016-4020-json.log,TestV34FontEmptyStack,空字体栈回退到已装族
+D4020,PASS,1f551eb4,INJECT,checks/D4016-4020-json.log,TestV34FontCJK,CJK文本宽度非零
