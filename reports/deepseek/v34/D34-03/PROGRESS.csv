@@ -44,8 +44,8 @@ D3992,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34DarkGrid,深色主�
 D3993,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34CompactGrid,紧凑尺寸网格不越客户区
 D3994,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34MultiWindowHits,两窗口命中互不影响
 D3995,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34HighDPIGridClip,144DPI网格裁切边界正确
-D3996,PASS,34f70928,SOURCE,checks/D3996-handoff.md,,文件 SHA
-D3997,PASS,34f70928,SOURCE,checks/D3997-handoff.md,,独立 CSV 回读
-D3998,PASS,34f70928,SOURCE,checks/D3998-handoff.md,,截图或替代证据
-D3999,PASS,34f70928,SOURCE,checks/D3999-handoff.md,,状态与重试索引
+D3996,PASS,091ee055,SOURCE,checks/D3996-handoff.md,,文件 SHA
+D3997,PASS,091ee055,SOURCE,checks/D3997-handoff.md,,独立 CSV 回读
+D3998,PASS,091ee055,SOURCE,checks/D3998-handoff.md,,截图或替代证据
+D3999,PASS,091ee055,SOURCE,checks/D3999-handoff.md,,状态与重试索引
 D4000,PASS,7cfd940c,SOURCE,checks/D4000-handoff.md,,包报告
