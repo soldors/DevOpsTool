@@ -29,3 +29,8 @@ D3677,PASS,208f6700,INJECT,checks/D3676-3678-json.log,TestV33IMEToFilter,查找�
 D3678,PASS,208f6700,INJECT,checks/D3676-3678-json.log,TestV33IMECancelKeepsInput,取消组合保留原过滤词 新字可继续输入
 D3679,PARTIAL,208f6700,LOCAL,checks/D3679-real-ime.md,,真实微软拼音候选窗与提交需独占前台 注入归属已验
 D3680,PARTIAL,208f6700,LOCAL,checks/D3680-real-ime-tabs.md,,真实多标签未提交组合落点需独占前台
+D3681,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33ConnectingRunID,提交后runID非空 runningSession绑定会话 状态connecting或running
+D3682,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33RunningStateLabel,运行中保持同一runID且状态标签非空 取消可达终态
+D3683,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33CancelingRunID,stop后runID不变并到达终态
+D3684,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33RetryNewRunID,失败后重试产生新runID且达终态
+D3685,PASS,cea456ed,INJECT,checks/D3681-3685-json.log,TestV33LateTerminalIgnored,旧runID迟到失败事件不替换当前runID与状态
