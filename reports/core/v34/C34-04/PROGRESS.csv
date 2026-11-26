@@ -34,11 +34,6 @@ C3782,PASS,3fea1e516c38b358ffed4b85e672ab1900859e57,SOURCE,checks/C3781-C3785.js
 C3783,PASS,3fea1e516c38b358ffed4b85e672ab1900859e57,SOURCE,checks/C3781-C3785.jsonl,TestC3783FilterChangeFrozen,筛选变化不改变冻结请求
 C3784,PASS,3fea1e516c38b358ffed4b85e672ab1900859e57,SOURCE,checks/C3781-C3785.jsonl,TestC3784TargetRenameFrozen,目标改名不改写冻结目标
 C3785,PASS,3fea1e516c38b358ffed4b85e672ab1900859e57,SOURCE,checks/C3781-C3785.jsonl,TestC3785TempThenReplace,临时文件完成后原子替换
-,8,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,6,-
-,,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,,
-,,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,,
-,,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,,
-,,de0291a6992facd027df7620a0575a355b1ca29c,LOCAL,checks/C3786-C3790.jsonl,,
 C3791,PASS,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3791-C3795.jsonl,TestC9SameTargetControlledCommitOwnership,同目标并发仅一个提交拥有者
 C3792,PASS,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3791-C3795.jsonl,TestC9DifferentTargetsCancelIsolation,不同目标取消互不影响
 C3793,PASS,204f1e26a4bb8300a0d1dc013aebc46824b9f57c,LOCAL,checks/C3791-C3795.jsonl,TestC9CloseCancelsRunningAndRejectsNewTasks,关停取消在途并拒绝新任务
