@@ -4,3 +4,15 @@ D3902,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageConnecting,连
 D3903,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageRunning,执行中前两段完成执行激活
 D3904,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageResult,成功终态五段全完成
 D3905,PASS,e2072432,INJECT,checks/D3901-3905-json.log,TestV34StageTerminal,失败终态五段完成并给出权限摘要
+On branch v34-deepseek
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   cmd/opstool/layout_windows.go
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	reports/deepseek/v34/D34-02/PROGRESS.csv
+
+no changes added to commit (use "git add" and/or "git commit -a")
+System.Object[]
