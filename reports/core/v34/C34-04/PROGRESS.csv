@@ -44,3 +44,8 @@ C3792,PASS,a8842f8fddce2b1d12f3963d77274e0dedf234e9,LOCAL,checks/C3791-C3795.jso
 C3793,PASS,a8842f8fddce2b1d12f3963d77274e0dedf234e9,LOCAL,checks/C3791-C3795.jsonl,TestC9CloseCancelsRunningAndRejectsNewTasks,关停取消在途并拒绝新任务
 C3794,PASS,a8842f8fddce2b1d12f3963d77274e0dedf234e9,LOCAL,checks/C3791-C3795.jsonl,TestC9StartCloseRaceTerminals,启动与关闭竞态只留单一终态
 C3795,PARTIAL,a8842f8fddce2b1d12f3963d77274e0dedf234e9,LOCAL,checks/C3795-race.md,,race需cgo与gcc 本机缺失
+C3796,PASS,40f5304b141c6757fa2a5721535b11a573fc1e41,SOURCE,checks/C3796-prepare-table.md,,准备信息字段表与路径分类交付
+C3797,PASS,40f5304b141c6757fa2a5721535b11a573fc1e41,SOURCE,checks/C3797-old-target.md,,旧目标保留与原子替换摘要
+C3798,PASS,40f5304b141c6757fa2a5721535b11a573fc1e41,SOURCE,checks/C3798-csv-reader.md,,CSV 读回示例 BOM与CRLF
+C3799,PASS,40f5304b141c6757fa2a5721535b11a573fc1e41,SOURCE,checks/C3799-failures.md,,四类阶段失败对照与恢复
+C3800,PASS,40f5304b141c6757fa2a5721535b11a573fc1e41,SOURCE,checks/C3796-prepare-table.md,,包FINAL与INTEGRATION提交
