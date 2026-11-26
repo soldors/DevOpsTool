@@ -1,0 +1,56 @@
+{"Time":"2026-11-26T12:28:14.0287964+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T12:28:14.0515914+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries"}
+{"Time":"2026-11-26T12:28:14.0515914+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries","Output":"=== RUN   TestC3656DiagnosticErrorSummaries\n"}
+{"Time":"2026-11-26T12:28:14.0515914+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3656_domain"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3656_domain","Output":"=== RUN   TestC3656DiagnosticErrorSummaries/C3656_domain\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3656_domain","Output":"--- PASS: TestC3656DiagnosticErrorSummaries/C3656_domain (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3656_domain","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3657_tls"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3657_tls","Output":"=== RUN   TestC3656DiagnosticErrorSummaries/C3657_tls\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3657_tls","Output":"--- PASS: TestC3656DiagnosticErrorSummaries/C3657_tls (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3657_tls","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3658_auth"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3658_auth","Output":"=== RUN   TestC3656DiagnosticErrorSummaries/C3658_auth\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3658_auth","Output":"--- PASS: TestC3656DiagnosticErrorSummaries/C3658_auth (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3658_auth","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3659_permission"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3659_permission","Output":"=== RUN   TestC3656DiagnosticErrorSummaries/C3659_permission\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3659_permission","Output":"--- PASS: TestC3656DiagnosticErrorSummaries/C3659_permission (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3659_permission","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3660_sql"}
+{"Time":"2026-11-26T12:28:14.0586482+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3660_sql","Output":"=== RUN   TestC3656DiagnosticErrorSummaries/C3660_sql\n"}
+{"Time":"2026-11-26T12:28:14.059727+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3660_sql","Output":"--- PASS: TestC3656DiagnosticErrorSummaries/C3660_sql (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.059727+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries/C3660_sql","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.059727+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries","Output":"--- PASS: TestC3656DiagnosticErrorSummaries (0.01s)\n"}
+{"Time":"2026-11-26T12:28:14.059727+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3656DiagnosticErrorSummaries","Elapsed":0.01}
+{"Time":"2026-11-26T12:28:14.059727+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
+{"Time":"2026-11-26T12:28:14.0641743+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.035s\n"}
+{"Time":"2026-11-26T12:28:14.0641743+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.035}
+{"Time":"2026-11-26T12:28:14.3861573+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T12:28:14.409134+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification","Output":"=== RUN   TestC3656DriverErrorClassification\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3656_domain"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3656_domain","Output":"=== RUN   TestC3656DriverErrorClassification/C3656_domain\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3656_domain","Output":"--- PASS: TestC3656DriverErrorClassification/C3656_domain (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3656_domain","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3657_tls"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3657_tls","Output":"=== RUN   TestC3656DriverErrorClassification/C3657_tls\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3657_tls","Output":"--- PASS: TestC3656DriverErrorClassification/C3657_tls (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3657_tls","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3658_auth"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3658_auth","Output":"=== RUN   TestC3656DriverErrorClassification/C3658_auth\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3658_auth","Output":"--- PASS: TestC3656DriverErrorClassification/C3658_auth (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3658_auth","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3659_permission"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3659_permission","Output":"=== RUN   TestC3656DriverErrorClassification/C3659_permission\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3659_permission","Output":"--- PASS: TestC3656DriverErrorClassification/C3659_permission (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3659_permission","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3660_sql"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3660_sql","Output":"=== RUN   TestC3656DriverErrorClassification/C3660_sql\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3660_sql","Output":"--- PASS: TestC3656DriverErrorClassification/C3660_sql (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification/C3660_sql","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification","Output":"--- PASS: TestC3656DriverErrorClassification (0.00s)\n"}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3656DriverErrorClassification","Elapsed":0}
+{"Time":"2026-11-26T12:28:14.409697+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T12:28:14.413548+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t0.027s\n"}
+{"Time":"2026-11-26T12:28:14.413548+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":0.027}

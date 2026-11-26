@@ -58,6 +58,8 @@ func classifyPgError(pgErr *pgconn.PgError, op string, secrets core.Secrets) *co
 		return core.NewError(core.ErrNotFound, op, "对象不存在或预览文本已失效", core.ScrubError(pgErr, secrets))
 	case "42703": // undefined_column
 		return core.NewError(core.ErrInvalid, op, "预览列已失效，请刷新对象目录", core.ScrubError(pgErr, secrets))
+	case "42601": // syntax_error
+		return core.NewError(core.ErrInvalid, op, core.Scrub(pgErr.Severity+" "+pgErr.Message, secrets), core.ScrubError(pgErr, secrets))
 	case "57014": // query_canceled
 		if strings.Contains(strings.ToLower(pgErr.Message), "statement timeout") {
 			return core.NewError(core.ErrTimeout, op, "语句执行超时", core.ScrubError(pgErr, secrets))
