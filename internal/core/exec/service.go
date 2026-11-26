@@ -25,12 +25,15 @@ type Request struct {
 	SQL        string         `json:"sql"`        // 已定位的单条语句
 	Preview    int            `json:"preview"`    // 行数上限；<=0 用默认 10,000
 	Timeout    time.Duration  `json:"timeout"`    // <=0 用默认 30s
+	Attempt    int            `json:"attempt,omitempty"`
+	RetryOf    core.RunID     `json:"retryOf,omitempty"`
 }
 
 // Result 是一次成功执行的结果。
 type Result struct {
-	RunID    core.RunID
-	Snapshot *core.ResultSnapshot
+	RunID      core.RunID
+	Snapshot   *core.ResultSnapshot
+	Diagnostic *Diagnostic `json:"diagnostic,omitempty"`
 }
 
 // Service 编排执行任务。G08 提供同步 Run；G09 增加全局单任务并发规则、
@@ -39,18 +42,21 @@ type Service struct {
 	events   *core.Dispatcher
 	resolver core.CredentialResolver
 
-	mu      sync.Mutex
-	runners map[core.Driver]core.QueryRunner
-	active  *activeRun // 全局当前任务（首期一条）
-	closed  bool
-	wg      sync.WaitGroup
+	mu        sync.Mutex
+	runners   map[core.Driver]core.QueryRunner
+	active    *activeRun // 全局当前任务（首期一条）
+	completed map[core.RunID]Request
+	history   []core.RunID
+	closed    bool
+	wg        sync.WaitGroup
 }
 
 func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Service {
 	return &Service{
-		events:   events,
-		resolver: resolver,
-		runners:  make(map[core.Driver]core.QueryRunner),
+		events:    events,
+		resolver:  resolver,
+		runners:   make(map[core.Driver]core.QueryRunner),
+		completed: make(map[core.RunID]Request),
 	}
 }
 
@@ -74,6 +80,8 @@ func Validate(req Request) *core.Error {
 		return core.NewError(core.ErrInvalid, "exec.run", "执行目标缺少凭据引用", nil)
 	case req.SQL == "":
 		return core.NewError(core.ErrInvalid, "exec.run", "语句为空", nil)
+	case req.Attempt < 0:
+		return core.NewError(core.ErrInvalid, "exec.run", "重试次数不能为负数", nil)
 	}
 	return nil
 }
