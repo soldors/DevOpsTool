@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D4051,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,标准x64由963ca032构建 PE=x86-64 smoke=0
+D4052,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,标准x86 PE=i386 smoke=0
+D4053,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,Win7x64补丁Go构建 smoke=0
+D4054,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,Win7x86 PE=i386 smoke=0
+D4055,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,四份SHA256与源码963ca032对应
