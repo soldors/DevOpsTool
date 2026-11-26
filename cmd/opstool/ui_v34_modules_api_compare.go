@@ -115,11 +115,5 @@ func apiResponseReleased(a *apiState) bool {
 
 // apiLatestSendWins 判断到达的 sendID 是否为最新在飞请求（旧响应必须丢弃）。
 func apiLatestSendWins(current, arrived int) bool {
-	if arrived <= 0 {
-		return false
-	}
-	if current <= 0 {
-		return true
-	}
-	return arrived >= current
+	return current > 0 && arrived > 0 && arrived == current
 }

@@ -395,17 +395,19 @@ func mockHistory() []historyEntry {
 // ---- API / SSH / audit / trace / inventory 模块状态（后续轮次填充细节） ----
 
 type apiState struct {
-	method   string
-	url      string
-	tab      int // 0 参数, 1 请求头, 2 请求体
-	body     string
-	region   string
-	token    string
-	sent     bool
-	pending  bool
-	response *apiResponse
-	reqID    int
-	draft    string
+	method           string
+	url              string
+	tab              int // 0 参数, 1 请求头, 2 请求体
+	body             string
+	region           string
+	token            string
+	sent             bool
+	pending          bool
+	response         *apiResponse
+	previousResponse *apiResponse
+	compareLine      string
+	reqID            int
+	draft            string
 
 	// D27+ 集合/环境/请求结构（原型三分栏）
 	collections                       []apiCollection
@@ -560,6 +562,20 @@ func (a *apiState) activeRequestSpec() *apiRequestSpec {
 		return nil
 	}
 	return &c.reqs[a.activeReq]
+}
+
+func (a *apiState) activeRequestID() string {
+	if spec := a.activeRequestSpec(); spec != nil {
+		return spec.id
+	}
+	return ""
+}
+
+func (a *apiState) activeEnvironmentID() string {
+	if env := a.activeEnvironment(); env != nil {
+		return env.id
+	}
+	return ""
 }
 
 // activeEnvironment 返回当前环境（可能为 nil）。

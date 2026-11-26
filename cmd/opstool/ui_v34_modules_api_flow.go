@@ -9,6 +9,7 @@ package main
 // 边界：仅操作现有 apiState 字段；新逻辑全部集中在本文件，避免侵入共享入口。
 
 import (
+	"net/url"
 	"strings"
 
 	"opstool/internal/core"
@@ -82,6 +83,12 @@ func apiSetSearch(a *apiState, query string) int {
 	if a == nil {
 		return 0
 	}
+	if a.expandedCollections == nil {
+		a.expandedCollections = make(map[string]bool, len(a.collections))
+		for i, coll := range a.collections {
+			a.expandedCollections[coll.id] = a.collectionExpanded(i)
+		}
+	}
 	a.sidebarSearch = query
 	apiClampSelection(a)
 	return len(apiVisibleRequests(a))
@@ -92,17 +99,31 @@ func apiToggleCollection(a *apiState, collID string) bool {
 	if a == nil || collID == "" {
 		return false
 	}
-	if a.expandedCollections == nil {
-		a.expandedCollections = map[string]bool{}
+	if !a.toggleCollection(collID) {
+		return false
 	}
-	a.expandedCollections[collID] = !a.expandedCollections[collID]
-	apiClampSelection(a)
-	return a.expandedCollections[collID]
+	if len(apiVisibleRequests(a)) > 0 {
+		apiClampSelection(a)
+	}
+	for index, coll := range a.collections {
+		if coll.id == collID {
+			return a.collectionExpanded(index)
+		}
+	}
+	return false
 }
 
 // apiCollectionCollapsed 报告集合是否折叠。
 func apiCollectionCollapsed(a *apiState, collID string) bool {
 	if a == nil || a.expandedCollections == nil {
+		if a == nil {
+			return false
+		}
+		for index, coll := range a.collections {
+			if coll.id == collID {
+				return index != a.activeColl
+			}
+		}
 		return false
 	}
 	return !a.expandedCollections[collID]
@@ -180,7 +201,7 @@ func apiRequestSummary(req apiRequestSpec) string {
 	if method == "" {
 		method = "GET"
 	}
-	parts := []string{method, req.url}
+	parts := []string{method, apiSafeURL(req.url)}
 	if len(req.headers) > 0 {
 		parts = append(parts, "头 "+itoa(len(req.headers)))
 	}
@@ -191,6 +212,30 @@ func apiRequestSummary(req apiRequestSpec) string {
 		parts = append(parts, "凭据 ref")
 	}
 	return strings.Join(parts, " · ")
+}
+
+func apiSafeURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || len(u.Query()) == 0 {
+		return raw
+	}
+	q := u.Query()
+	for key := range q {
+		if isSensitiveAPIQueryKey(key) {
+			q.Set(key, "***")
+		}
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func isSensitiveAPIQueryKey(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case "token", "access_token", "api_key", "apikey", "key", "secret", "password", "passwd", "authorization":
+		return true
+	default:
+		return false
+	}
 }
 
 // apiHeaderDigest 把请求头折叠为摘要，secret 值不参与。

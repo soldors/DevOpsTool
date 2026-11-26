@@ -293,9 +293,9 @@ func (d *nativeWindow) saveAPIRequest() {
 		return
 	}
 	snap := a.snapshotAPIRequest()
-	req := snap.request()
-	req.ID, req.Name = spec.id, spec.name
-	req.CollectionID = a.collections[a.activeColl].id
+	current := apiRequestSpec{id: spec.id, name: spec.name, method: snap.method, url: snap.url,
+		body: snap.body, headers: append([]apiHeader(nil), snap.headers...), auth: snap.auth, credRef: snap.credRef}
+	req := apiConfigFromSpec(a.collections[a.activeColl].id, current)
 	for _, h := range snap.headers {
 		if isProtectedAPIHeader(h) {
 			d.setToast("敏感请求头请使用受保护凭据配置")
@@ -323,6 +323,39 @@ func (d *nativeWindow) saveAPIRequest() {
 	if a.draftsByID != nil {
 		delete(a.draftsByID, spec.id)
 	}
+}
+
+func (d *nativeWindow) duplicateAPIRequest() {
+	a := &d.app.api
+	spec := a.activeRequestSpec()
+	if spec == nil {
+		return
+	}
+	ref, ok := apiDuplicateRequest(a, spec.id)
+	if !ok {
+		return
+	}
+	copySpec := a.collections[ref.Coll].reqs[ref.Req]
+	a.activeColl, a.activeReq = ref.Coll, ref.Req
+	a.method, a.url, a.body = copySpec.method, copySpec.url, copySpec.body
+	a.headers = append([]apiHeader(nil), copySpec.headers...)
+	a.authStyle, a.credRef = copySpec.auth, copySpec.credRef
+	a.viewID++
+	a.response, a.sent, a.pending = nil, false, false
+	d.setToast("已复制请求：" + copySpec.name)
+	d.invalidate()
+}
+
+func (d *nativeWindow) updateAPIResponseComparison(resp *apiResponse) {
+	a := &d.app.api
+	if resp == nil || a.previousResponse == nil {
+		a.compareLine = ""
+		return
+	}
+	key := apiCompareScope(a.activeRequestID(), a.activeEnvironmentID())
+	a.compareLine = apiCompareLine(apiCompareResponses(
+		apiSummarizeResponse(key, a.previousResponse),
+		apiSummarizeResponse(key, resp)))
 }
 
 // cancelAPI 取消进行中的请求（按本地 sendID 映射）。
@@ -364,6 +397,10 @@ func (d *nativeWindow) sendAPI() {
 		return
 	}
 	snap := a.snapshotAPIRequest()
+	if a.response != nil {
+		a.previousResponse = a.response
+	}
+	a.compareLine = ""
 	a.reqID++
 	sendID := a.reqID
 	a.activeSendID = sendID
@@ -395,7 +432,7 @@ func (d *nativeWindow) sendAPI() {
 // onAPIEvent 处理 mock 响应，按 sendID 归属（旧响应不污染新请求）。
 func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 	a := &d.app.api
-	if a.activeSendID != sendID {
+	if !apiLatestSendWins(a.activeSendID, sendID) {
 		return
 	}
 	switch e.kind {
@@ -408,6 +445,7 @@ func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 			a.sent = true
 			a.response = e.resp
 			a.response.reqID = sendID
+			d.updateAPIResponseComparison(a.response)
 		}
 	}
 	if d.app.module == moduleAPI {
