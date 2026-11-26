@@ -44,8 +44,8 @@ C3842,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3842-evidence
 C3843,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3843-evidence.md,,脱敏扫描覆盖审计与诊断
 C3844,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3844-evidence.md,,变更记录向后兼容
 C3845,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3845-evidence.md,,实机条件与环境缺项已列
-C3846,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3846-final.md,,脚本与语料可从源码复现
-C3847,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3847-final.md,,候选来源归属DeepSeek UI线
-C3848,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3848-final.md,,250轮汇总计数一致
-C3849,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3849-final.md,,整线FINAL已提交
-C3850,PASS,278d0994aee093f15914e7097bd3e9281e865615,SOURCE,checks/C3850-final.md,,末包机检待执行
+C3846,PASS,c2cadd56c38e7d6c975d8c05844c21c8e22bfc09,SOURCE,checks/C3846-final.md,,脚本与语料可从源码复现
+C3847,PASS,c2cadd56c38e7d6c975d8c05844c21c8e22bfc09,SOURCE,checks/C3847-final.md,,候选来源归属DeepSeek UI线
+C3848,PASS,c2cadd56c38e7d6c975d8c05844c21c8e22bfc09,SOURCE,checks/C3848-final.md,,250轮汇总计数一致
+C3849,PASS,c2cadd56c38e7d6c975d8c05844c21c8e22bfc09,SOURCE,checks/C3849-final.md,,整线FINAL已提交
+C3850,PASS,c2cadd56c38e7d6c975d8c05844c21c8e22bfc09,SOURCE,checks/C3850-final.md,,末包机检待执行
