@@ -1,0 +1,4 @@
+smoke=0
+paintprobe=RESULT=PASS gdi-handles start=104 end=103 delta=-1
+keyboardprobe_ok=6
+source=a01c5042
