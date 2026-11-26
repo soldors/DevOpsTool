@@ -24,3 +24,8 @@ D4022,PASS,3f59e9f0,INJECT,checks/D4021-4025-json.log,TestV34ModalConnPicker,连
 D4023,PASS,3f59e9f0,INJECT,checks/D4021-4025-json.log,TestV34ModalResultDetail,结果详情内复制行动作存在
 D4024,PARTIAL,3f59e9f0,LOCAL,checks/D4024-native-dialog.md,,原生对话框需独占桌面
 D4025,PASS,3f59e9f0,INJECT,checks/D4021-4025-json.log,TestV34ModalCancelOnReflow,重排后模态可取消无残留
+D4026,PASS,9625a94c,INJECT,checks/D4026-4030-json.log,TestV34KeyboardPreviewTarget,预览入口可聚焦
+D4027,PASS,9625a94c,INJECT,checks/D4026-4030-json.log,TestV34KeyboardDetailClose,详情关闭后焦点离开预览
+D4028,PASS,9625a94c,INJECT,checks/D4026-4030-json.log,TestV34KeyboardExport,导出入口经既有动作可达
+D4029,PASS,9625a94c,INJECT,checks/D4026-4030-json.log,TestV34KeyboardFindToggle,查找打开后Esc可关闭
+D4030,PARTIAL,9625a94c,LOCAL,checks/D4030-entity-focus.md,,实体键盘回焦需独占桌面
