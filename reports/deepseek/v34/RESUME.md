@@ -1,26 +1,30 @@
 # DeepSeek v34 · RESUME
 
-## 状态
-- 分支 `v34-deepseek`，基线 `v34-deepseek-baseline` = `dd161c05`。
-- **D34-01 完成**：`-Package D34-01 -RequireComplete` = `READY_WITH_GAPS 50/50 PASS=40 PARTIAL=10`，end `b0f905ac`（= `v34-D34-02-start`）。
-- **D34-02 … D34-05 未开始**（各 0/50），下一轮 **D3901**。
-- 工作树干净。
+## 状态（本轮）
+- 分支 `v34-deepseek`，基线 `dd161c05`。
+- **D34-01 完成**：50/50，40 PASS / 10 PARTIAL，end `b0f905ac`。
+- **D34-02 进行中 25/50**（PASS 25 / PARTIAL 0）：前五个检查点已过；下一轮 **D3926**。
+- 工作树干净；HEAD 见提交历史末条。
 
-## D34-01 交付
-1. 新增 `cmd/opstool/ui_v34_sql_preview_windows.go`：`v34ObjectMetaFor`（限定名 + 列概览模型）、`v34PreviewSQL`（只读预览语句）、`v34PreviewPanel`（详情内两行两列按钮 + 语句块）、`v34InsertPreview` / `v34CopyPreview`。
-2. `cmd/opstool/paint_inspector_windows.go`：对象详情改为「名称/浏览来源/限定名/库/schema + 列概览 + 只读预览」；无列时给能力不可用回退。
-3. 测试 4 个文件覆盖 D3851–D3860、D3861–D3865、D3866–D3870、D3876–D3885、D3891–D3895。
+## D34-02 已交付（D3901–D3925）
+1. 新增 `cmd/opstool/ui_v34_sql_timeline_windows.go`：五段状态推导（排队/连接/执行/返回/终态）、
+   冻结目标展示（名称 + 短 RunID + 只读/生产）、失败摘要与脱敏（host:port → ***、password***、60 字截断）、
+   状态条绘制与三个恢复入口（再次执行 = `run`、执行历史 = `restab` 2、失败详情 = `inspector`，均复用既有动作）。
+2. `cmd/opstool/paint_sql_windows.go`：在结果区顶部内嵌状态条（内部偏移，不改全局布局），
+   避免影响既有输入路由与弹层几何（否则 v6/v31 用例回归）。
+3. 测试：`ui_v34_sql_timeline2_windows_test.go`（15 个独立用例覆盖 D3901–D3925）+ `ui_v34_sql_sleep_windows_test.go`（等待夹具）。
 
-## 阻塞点（需 Codex）
-- **真实派发**（D3871–D3875，10 项中的 5 项）：`interaction_windows.go` 属共享入口，需加一行
-  `default: if d.dispatchV34SQL(a) { return }`；实现建议见 `reports/deepseek/v34/D34-01/INTEGRATION.md`。
-- **外部 UIA**（D3886–D3890）：待 D34-05 候选产出后用外部接收器取真实控件名。
-- **Core C34-01**：列元数据当前取既有目录快照/演示列；契约审定后只换 `v34ObjectMetaFor` 的数据来源。
+## 关键教训（很重要）
+- 不要在 `layout_windows.go` 里给 `targetBar` 增高来放状态条：会让 `conn-picker`/工具栏位置变化，
+  触发 `TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate` 与 `TestV31LongLabelsAcrossModuleSwitch` 回归。
+  正确做法：在 `paintResults` 内部把 `r.Top` 下移（本包已采用）。
+- 状态条按钮用 `hits.add`（非 `addFocus`），否则新增可聚焦项会打乱既有焦点链索引（v6 用例按索引取控件）。
+- 重复的 `run` 动作 kind 会被 v31 用例扫到（它按 kind 找唯一 run），所以状态条不要再注册第二个 `run`。
 
-## 下一包建议顺序（D34-02）
-1. 先读 `tasks/long-run-v34/D34-02.md`（10 组：时间线显示/目标归属/错误内容/恢复路径/一致性/紧凑信息/焦点恢复/中文输入/性能可达/包交接）。
-2. 时间线与错误内容可用现有 `runEvent`/`status` 与 `mock` 驱动（INJECT）；D3938–D3940（LOCAL/TARGET）与 D3945（读屏）记 PARTIAL。
-3. 恢复路径里的“再次执行”可直接调 `runCurrent`（已有真实入口）；点击路径若需新动作同样受 dispatch 限制 → PARTIAL + 补丁说明。
+## 下一轮
+- **D3926**（D34-02 第六组：紧凑信息 760/1000/长连接名/深色/模拟200%）。建议：
+  - 复用 `v34tlWin` + `v34paintAt`；断言状态条在窄窗不挤占冻结目标、深色下颜色令牌可用、144/192 DPI 命中不越界；
+  - 每轮一个独立 Test 名，一张独立 JSON 日志。
 
 ## 复跑
 ```powershell
@@ -28,10 +32,8 @@ pwsh -NoProfile -File tasks/long-run-v34/status.ps1 -Agent DeepSeek -WorktreesRo
 go test ./cmd/opstool -run 'TestV34' -json -count=1
 ```
 
-## 避坑（本轮踩过的）
-- 每组证据必须是**独立 JSON 日志**且不含注释行；组间 commit 必须**严格递增**（重开或补提交后要重新推进后续组，逐组 repoint）。
-- 组内五行 `(Evidence,Test)` 不得重复 → 一步一个 Test 名。
-- 台账行必须按轮次递增；观察列不能含英文逗号。
-- `newAppState()` 预置多会话：用 `d.app.active = len(d.app.sessions)-1`，不要写死索引。
-- PowerShell 里含中文的长 here-string 易触发解析错误：改用 `"a" + $b` 拼接写文件。
-- 预览面板宽度有限：按钮固定“两行两列”，不要在 320 宽详情里排一行。
+## 台账坑（本轮又踩到）
+- 行必须按轮次递增；`[int]$r.Substring(1)` 取轮号，别用 Substring(4) 算偏移。
+- 一个组内五行 `(Evidence,Test)` 不能重复 → 每轮独立 Test 名。
+- 组证据 commit 必须严格递增：新增/修改日志后要重新 bump 该组日志并 repoint 该组五行。
+- 观察列不能含英文逗号；`append(x[:n])` 这种写法会被 vet 拒绝。
