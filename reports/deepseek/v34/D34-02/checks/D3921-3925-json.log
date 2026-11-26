@@ -1,0 +1,8 @@
+{"Time":"2026-11-26T12:40:57.035224+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T12:40:57.0601445+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34Consistency"}
+{"Time":"2026-11-26T12:40:57.0601445+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34Consistency","Output":"=== RUN   TestV34Consistency\n"}
+{"Time":"2026-11-26T12:40:57.3174349+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34Consistency","Output":"--- PASS: TestV34Consistency (0.26s)\n"}
+{"Time":"2026-11-26T12:40:57.3174349+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34Consistency","Elapsed":0.26}
+{"Time":"2026-11-26T12:40:57.3174349+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T12:40:57.3238991+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.289s\n"}
+{"Time":"2026-11-26T12:40:57.3238991+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.289}

@@ -1,0 +1,8 @@
+{"Time":"2026-11-26T12:40:53.6792379+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T12:40:53.7022712+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34ErrorSummaries"}
+{"Time":"2026-11-26T12:40:53.7022712+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ErrorSummaries","Output":"=== RUN   TestV34ErrorSummaries\n"}
+{"Time":"2026-11-26T12:40:53.7022712+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ErrorSummaries","Output":"--- PASS: TestV34ErrorSummaries (0.00s)\n"}
+{"Time":"2026-11-26T12:40:53.7022712+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34ErrorSummaries","Elapsed":0}
+{"Time":"2026-11-26T12:40:53.7022712+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T12:40:53.7063518+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.027s\n"}
+{"Time":"2026-11-26T12:40:53.7063518+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.027}
