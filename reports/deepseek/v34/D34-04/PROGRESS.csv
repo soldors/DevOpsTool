@@ -34,3 +34,8 @@ D4032,PASS,c9bcca5c,INJECT,checks/D4031-4035-json.log,TestV34UIAFailureReason,�
 D4033,PARTIAL,c9bcca5c,LOCAL,checks/D4033-export-node.md,,导出状态节点未进入provider白名单
 D4034,PASS,c9bcca5c,INJECT,checks/D4031-4035-json.log,TestV34UIADetailRemoved,关闭详情后预览节点移除
 D4035,PASS,c9bcca5c,INJECT,checks/D4031-4035-json.log,TestV34UIAPrivacy,草稿与凭据不出现在可访问树
+D4036,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34MultiEditorHwnd,两个编辑器HWND有效且关一个不影响另一个
+D4037,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34RepaintStable,同主题重复绘制GDI不增长
+D4038,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34ThemeSwitchCache,切深色缓存重建且图标可用
+D4039,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34SplitterReflow,分栏重排后编辑区与结果区不重叠
+D4040,PASS,d953648c,INJECT,checks/D4036-4040-json.log,TestV34IdleClickStable,空白点击不改变执行目标
