@@ -19,3 +19,8 @@ D3867,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewSchemaPrefix
 D3868,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewOldTab,旧标签对象在激活前不影响活动会话
 D3869,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewDuringRun,运行中预览不改运行态与RunID
 D3870,PASS,cd8f3831,INJECT,checks/D3866-3870-json.log,TestV34PreviewReadonlyProd,只读生产目标可预览且语句仅含只读SELECT
+D3876,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsLoadingState,列目录忙碌时保留对象并给出读取中提示 预览控件仍可达
+D3877,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsPermissionDenied,权限不足给出短摘要且对象归属不变
+D3878,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsDisconnected,连接断开后预览仍可生成且不发起执行
+D3879,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsLateResponse,切换对象后旧列不覆盖新对象
+D3880,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsReloaded,重载后列恢复且失效提示清除
