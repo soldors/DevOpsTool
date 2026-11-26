@@ -39,11 +39,11 @@ D4087,PASS,5ac28f01,LOCAL,checks/D4087-probe.md,,键盘探针六模块OK
 D4088,PASS,5ac28f01,LOCAL,checks/D4088-probe.md,,UIA接收沿用v33外部接收器
 D4089,PASS,5ac28f01,LOCAL,checks/D4089-probe.md,,资源回收GDI104到103
 D4090,PASS,5ac28f01,LOCAL,checks/D4090-probe.md,,无授权回环会话时记PARTIAL
-D4091,PASS,07f22cb8,SOURCE,checks/D4091-handoff.md,,源码diff与产品改动三处对应
-D4092,PASS,07f22cb8,SOURCE,checks/D4092-handoff.md,,重复用例以独立Test名去重
-D4093,PASS,07f22cb8,SOURCE,checks/D4093-handoff.md,,上游依赖Scintilla5点6点9记录
-D4094,PASS,07f22cb8,SOURCE,checks/D4094-handoff.md,,250条证据分组可查
-D4095,PASS,07f22cb8,SOURCE,checks/D4095-handoff.md,,待验项按LOCAL/TARGET分层
+D4091,PASS,76691f2f,SOURCE,checks/D4091-handoff.md,,源码diff与产品改动三处对应
+D4092,PASS,76691f2f,SOURCE,checks/D4092-handoff.md,,重复用例以独立Test名去重
+D4093,PASS,76691f2f,SOURCE,checks/D4093-handoff.md,,上游依赖Scintilla5点6点9记录
+D4094,PASS,76691f2f,SOURCE,checks/D4094-handoff.md,,250条证据分组可查
+D4095,PASS,76691f2f,SOURCE,checks/D4095-handoff.md,,待验项按LOCAL/TARGET分层
 D4096,PASS,5f88e56c,SOURCE,checks/D4096-handoff.md,,候选索引与四哈希
 D4097,PASS,5f88e56c,SOURCE,checks/D4097-handoff.md,,用户手测操作步骤
 D4098,PASS,5f88e56c,SOURCE,checks/D4098-handoff.md,,预期与结果回填表
