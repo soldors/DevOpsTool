@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3851,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailHitTable,表的详情命中指向当前对象与资产 四个预览控件均在详情矩形内
+D3852,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailHitView,视图对象同样解析为对象详情且对象名一致
+D3853,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailSameNameCrossDatabase,同名跨库限定名带库前缀 且两会话互不串
+D3854,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailAfterReorder,结果排序重排后详情对象与限定名不变
+D3855,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailStaleObject,目录换层后列清空并给出失效提示
