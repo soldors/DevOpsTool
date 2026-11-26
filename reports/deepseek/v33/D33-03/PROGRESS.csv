@@ -24,3 +24,8 @@ D3722,PARTIAL,f4c696cb,LOCAL,checks/D3722-reject-overwrite.md,,实体拒绝覆�
 D3723,PARTIAL,f4c696cb,LOCAL,checks/D3723-accept-overwrite.md,,实体接受覆盖后行序与摘要需前台
 D3724,PARTIAL,f4c696cb,LOCAL,checks/D3724-enter-reopen.md,,实体Enter重开对话框需前台 回焦前提已验
 D3725,PARTIAL,f4c696cb,LOCAL,checks/D3725-close-cleanup.md,,真实关停时原生对话框清理需前台 注入关窗无孤儿已验
+D3726,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportVisibleColumns,表头三列顺序与可见列一致 升序首行1末行3
+D3727,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportDuplicateColumns,同名两列按位置分别导出 A1/B1不串
+D3728,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportFormulaGuard,=前缀值被保护 导出单元格不以=开头
+D3729,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportTimezonePrecision,带时区时间戳原样保留未本地化
+D3730,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportEmptyProjection,零行导出仍生成表头且不崩溃
