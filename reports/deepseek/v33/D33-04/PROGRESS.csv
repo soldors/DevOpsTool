@@ -34,3 +34,8 @@ D3782,PASS,24c16fc5,INJECT,checks/D3782-instance.md,,交错 Invoke：x64/x86 外
 D3783,PASS,24c16fc5,INJECT,checks/D3783-instance.md,,关闭 A：内部缓存清零且外部引用保留（v32 D3518）
 D3784,PASS,24c16fc5,INJECT,checks/D3784-instance.md,,B 继续：关 A 后 B 仍产出新事件（v32 D3517）
 D3785,PASS,24c16fc5,INJECT,checks/D3785-instance.md,,重开旧引用：重启不复用旧 provider 与窗口身份（v32 D3519）
+D3786,PASS,fb7a0d4b,INJECT,checks/D3786-arch.md,,x86 客户端：外部 Invoke 订阅三项 S_OK 且计数一致（v32 D3588）
+D3787,PASS,fb7a0d4b,INJECT,checks/D3787-arch.md,,x64 客户端：同上语义一致
+D3788,PASS,fb7a0d4b,INJECT,checks/D3788-arch.md,,UIA API 不可用：provider 不激活且 GDI 布局可用（v32 D3541）
+D3789,PASS,fb7a0d4b,INJECT,checks/D3789-arch.md,,默认不激活：默认路径实验树关闭（v32 D3506）
+D3790,PARTIAL,fb7a0d4b,TARGET,checks/D3790-arch.md,,Win7 目标机：实验开关与 GDI 共存需实机验证
