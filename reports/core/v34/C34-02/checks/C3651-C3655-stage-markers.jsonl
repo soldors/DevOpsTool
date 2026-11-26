@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T12:26:44.5803563+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T12:26:44.5926762+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker"}
+{"Time":"2026-11-26T12:26:44.5926762+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker","Output":"=== RUN   TestC3651QueuedStageMarker\n"}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker","Output":"--- PASS: TestC3651QueuedStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker"}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker","Output":"=== RUN   TestC3652ConnectingStageMarker\n"}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker","Output":"--- PASS: TestC3652ConnectingStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker"}
+{"Time":"2026-11-26T12:26:44.5937956+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker","Output":"=== RUN   TestC3653ExecutingStageMarker\n"}
+{"Time":"2026-11-26T12:26:44.6250329+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker","Output":"--- PASS: TestC3653ExecutingStageMarker (0.03s)\n"}
+{"Time":"2026-11-26T12:26:44.6250329+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker","Elapsed":0.03}
+{"Time":"2026-11-26T12:26:44.6250329+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker"}
+{"Time":"2026-11-26T12:26:44.6250329+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker","Output":"=== RUN   TestC3654FirstRowStageMarker\n"}
+{"Time":"2026-11-26T12:26:44.6264825+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker","Output":"--- PASS: TestC3654FirstRowStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:26:44.6264825+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:26:44.6264825+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker"}
+{"Time":"2026-11-26T12:26:44.6264825+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker","Output":"=== RUN   TestC3655CompletedStageMarker\n"}
+{"Time":"2026-11-26T12:26:44.6275922+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker","Output":"--- PASS: TestC3655CompletedStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:26:44.6275922+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:26:44.6275922+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
+{"Time":"2026-11-26T12:26:44.6304807+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.050s\n"}
+{"Time":"2026-11-26T12:26:44.6304807+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.05}

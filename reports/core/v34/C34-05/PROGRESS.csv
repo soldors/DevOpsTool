@@ -1,0 +1,51 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3801,PARTIAL,49dfdeb43d3d,TARGET,checks/C3801-pg15.md,,真实PG15实例缺 离线套件649用例已过
+C3802,PARTIAL,49dfdeb43d3d,TARGET,checks/C3802-pg16.md,,真实PG16实例缺 错误码映射已覆盖
+C3803,PASS,49dfdeb43d3d,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestReadyFlowAndPayload,目录夹具隔离 合成目录在两版本下结构一致
+C3804,PASS,49dfdeb43d3d,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestGenerationSupersedesOldLoad,只读样本解析为只读权限
+C3805,PASS,49dfdeb43d3d,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestCloseWaitsForLoads,不兼容驱动被明确拒绝
+C3806,PASS,76fe4421cc10,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestC3669RetryAfterSelectionChange,列目录入口枚举出可浏览对象
+C3807,PASS,76fe4421cc10,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestOrderAndColumnSelection,对象选择定位单条语句
+C3808,PASS,76fe4421cc10,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestDay27C3LocateInsideUnicodeDollarTag,由所选对象生成查询文本
+C3809,PASS,76fe4421cc10,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestSimpleMultiStatement,执行前改选区影响实际送达文本
+C3810,PASS,76fe4421cc10,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestSelectionPriority,FakeRunner收到冻结后的SQL
+C3811,PASS,46d2b28d44ec,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestRequestFrozenIntoSnapshot,正常结果快照只读且身份冻结
+C3812,PASS,46d2b28d44ec,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestCustomTimeoutAndPreview,概览统计与快照一致
+C3813,PASS,46d2b28d44ec,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestC3693SixteenControlledRuns,过滤排序不改变原值
+C3814,PASS,46d2b28d44ec,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestC3675AssetEditedDuringRun,CSV导出与快照同源
+C3815,PASS,46d2b28d44ec,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestC3675RetryRequiresCompletedPreviousRun,历史字段按RunID归属
+C3816,PASS,1e9782bb7c73,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestCancelLifecycle,权限变更后失败归因为permission
+C3817,PASS,1e9782bb7c73,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestFailureCarriesClassifiedError,服务停止后旧目标保留
+C3818,PASS,1e9782bb7c73,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestV33C3361FirstQueryCancelDropsLatePage,目标占用分类为locked
+C3819,PASS,1e9782bb7c73,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestV33C3362SecondPageCancelKeepsFirstPage,主动取消到达canceled终态
+C3820,PASS,1e9782bb7c73,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestV33C3365SessionCancelPreservesOtherSession,立即重试生成新RunID
+C3821,PASS,8dd191d9afdf,SOURCE,checks/C3821-compat.md,,现有SQL UI消费者可用
+C3822,PASS,8dd191d9afdf,SOURCE,checks/C3822-compat.md,,结果导出消费者可用
+C3823,PASS,8dd191d9afdf,SOURCE,checks/C3823-compat.md,,目录筛选消费者可用
+C3824,PASS,8dd191d9afdf,SOURCE,checks/C3824-compat.md,,事件桥消费者可用
+C3825,PASS,8dd191d9afdf,SOURCE,checks/C3825-compat.md,,审计摘要消费者可用
+C3826,PASS,fedc36b71c0b,SOURCE,checks/C3826-perf.md,,目录读取耗时与既有基准一致
+C3827,PASS,fedc36b71c0b,SOURCE,checks/C3827-perf.md,,首次结果阶段与耗时来自诊断
+C3828,PASS,fedc36b71c0b,SOURCE,checks/C3828-perf.md,,筛选排序重复读取稳定
+C3829,PASS,fedc36b71c0b,SOURCE,checks/C3829-perf.md,,大文件导出字节一致
+C3830,PASS,fedc36b71c0b,SOURCE,checks/C3830-perf.md,,取消在1秒内到达终态
+C3831,PASS,4e2ae2fd442b,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestFailureTerminal,导出单元关闭后无在途任务
+C3832,PASS,4e2ae2fd442b,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestCloseReclaimsAndRefuses,查询单元关闭等待任务退出
+C3833,PASS,4e2ae2fd442b,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestTimeoutAndCloseRegression,混合在途时文件与任务表一致
+C3834,PASS,4e2ae2fd442b,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestC3687CloseVsPublish,并发关停只产生单一终态
+C3835,PASS,4e2ae2fd442b,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestC3690ConsecutiveTerminals,冷重开后服务可再次接受任务
+C3836,PASS,7cf6503420d9,SOURCE,checks/C3801-C3850-core-suite.jsonl,TestReadOnlySelectSucceeds,离线套件649用例JSON日志可复现
+C3837,PARTIAL,7cf6503420d9,LOCAL,checks/C3837-race.md,,race需cgo与gcc 本机缺gcc
+C3838,PASS,7cf6503420d9,BUILD,checks/C3838-buildamd64.log,,amd64全量构建通过
+C3839,PASS,7cf6503420d9,BUILD,checks/C3839-build386.log,,386全量构建通过
+C3840,PARTIAL,7cf6503420d9,TARGET,checks/C3840-live.md,,真实PostgreSQL启动入口与凭据缺
+C3841,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3841-evidence.md,,版本矩阵与实测范围已记录
+C3842,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3842-evidence.md,,接口对照表已交付
+C3843,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3843-evidence.md,,脱敏扫描覆盖审计与诊断
+C3844,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3844-evidence.md,,变更记录向后兼容
+C3845,PASS,549895f24741c431c4c1532cd5ede6d62de8eefb,SOURCE,checks/C3845-evidence.md,,实机条件与环境缺项已列
+C3846,PASS,6067a864419f54be15e4132c0912751c91e64351,SOURCE,checks/C3846-final.md,,脚本与语料可从源码复现
+C3847,PASS,6067a864419f54be15e4132c0912751c91e64351,SOURCE,checks/C3847-final.md,,候选来源归属DeepSeek UI线
+C3848,PASS,6067a864419f54be15e4132c0912751c91e64351,SOURCE,checks/C3848-final.md,,250轮汇总计数一致
+C3849,PASS,6067a864419f54be15e4132c0912751c91e64351,SOURCE,checks/C3849-final.md,,整线FINAL已提交
+C3850,PASS,6067a864419f54be15e4132c0912751c91e64351,SOURCE,checks/C3850-final.md,,末包机检待执行

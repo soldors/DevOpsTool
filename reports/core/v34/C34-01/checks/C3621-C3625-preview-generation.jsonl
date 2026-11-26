@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T11:56:25.2677069+08:00","Action":"start","Package":"opstool/internal/adapters/postgres"}
+{"Time":"2026-11-26T11:56:25.2923485+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns"}
+{"Time":"2026-11-26T11:56:25.2923485+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns","Output":"=== RUN   TestC3621PreviewAllColumns\n"}
+{"Time":"2026-11-26T11:56:25.2923485+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns","Output":"--- PASS: TestC3621PreviewAllColumns (0.00s)\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3621PreviewAllColumns","Elapsed":0}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns","Output":"=== RUN   TestC3622PreviewExplicitColumns\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns","Output":"--- PASS: TestC3622PreviewExplicitColumns (0.00s)\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3622PreviewExplicitColumns","Elapsed":0}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection","Output":"=== RUN   TestC3623PreviewEmptySelection\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection","Output":"--- PASS: TestC3623PreviewEmptySelection (0.00s)\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3623PreviewEmptySelection","Elapsed":0}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit","Output":"=== RUN   TestC3624PreviewFixedLimit\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit","Output":"--- PASS: TestC3624PreviewFixedLimit (0.00s)\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3624PreviewFixedLimit","Elapsed":0}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"run","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget","Output":"=== RUN   TestC3625PreviewWithoutUsableTarget\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget","Output":"--- PASS: TestC3625PreviewWithoutUsableTarget (0.00s)\n"}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Test":"TestC3625PreviewWithoutUsableTarget","Elapsed":0}
+{"Time":"2026-11-26T11:56:25.2928858+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"PASS\n"}
+{"Time":"2026-11-26T11:56:25.2973251+08:00","Action":"output","Package":"opstool/internal/adapters/postgres","Output":"ok  \topstool/internal/adapters/postgres\t0.030s\n"}
+{"Time":"2026-11-26T11:56:25.2973251+08:00","Action":"pass","Package":"opstool/internal/adapters/postgres","Elapsed":0.03}

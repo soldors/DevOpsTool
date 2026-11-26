@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T12:25:45.1279936+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T12:25:45.143839+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker"}
+{"Time":"2026-11-26T12:25:45.1443742+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker","Output":"=== RUN   TestC3651QueuedStageMarker\n"}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker","Output":"--- PASS: TestC3651QueuedStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3651QueuedStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker"}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker","Output":"=== RUN   TestC3652ConnectingStageMarker\n"}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker","Output":"--- PASS: TestC3652ConnectingStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3652ConnectingStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker"}
+{"Time":"2026-11-26T12:25:45.1459629+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker","Output":"=== RUN   TestC3653ExecutingStageMarker\n"}
+{"Time":"2026-11-26T12:25:45.1766802+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker","Output":"--- PASS: TestC3653ExecutingStageMarker (0.03s)\n"}
+{"Time":"2026-11-26T12:25:45.1766802+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3653ExecutingStageMarker","Elapsed":0.03}
+{"Time":"2026-11-26T12:25:45.1766802+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker"}
+{"Time":"2026-11-26T12:25:45.1766802+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker","Output":"=== RUN   TestC3654FirstRowStageMarker\n"}
+{"Time":"2026-11-26T12:25:45.1782967+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker","Output":"    v34_diagnostic_test.go:117: stages=[queued connecting executing first-row] want=[queued connecting executing first-row completed]\n"}
+{"Time":"2026-11-26T12:25:45.1782967+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker","Output":"--- FAIL: TestC3654FirstRowStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:25:45.1782967+08:00","Action":"fail","Package":"opstool/internal/core/exec","Test":"TestC3654FirstRowStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:25:45.1782967+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker"}
+{"Time":"2026-11-26T12:25:45.1782967+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker","Output":"=== RUN   TestC3655CompletedStageMarker\n"}
+{"Time":"2026-11-26T12:25:45.1799233+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker","Output":"--- PASS: TestC3655CompletedStageMarker (0.00s)\n"}
+{"Time":"2026-11-26T12:25:45.1799233+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3655CompletedStageMarker","Elapsed":0}
+{"Time":"2026-11-26T12:25:45.1799233+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"FAIL\n"}
+{"Time":"2026-11-26T12:25:45.1826299+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"FAIL\topstool/internal/core/exec\t0.054s\n"}
+{"Time":"2026-11-26T12:25:45.1826299+08:00","Action":"fail","Package":"opstool/internal/core/exec","Elapsed":0.055}

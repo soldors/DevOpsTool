@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T14:47:31.0041956+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T14:47:31.0207623+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3661CancelBeforeConnect"}
+{"Time":"2026-11-26T14:47:31.0207623+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3661CancelBeforeConnect","Output":"=== RUN   TestC3661CancelBeforeConnect\n"}
+{"Time":"2026-11-26T14:47:31.0207623+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3661CancelBeforeConnect","Output":"--- PASS: TestC3661CancelBeforeConnect (0.00s)\n"}
+{"Time":"2026-11-26T14:47:31.0269599+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3661CancelBeforeConnect","Elapsed":0}
+{"Time":"2026-11-26T14:47:31.0275432+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3662DeadlineBeforeConnected"}
+{"Time":"2026-11-26T14:47:31.0275432+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3662DeadlineBeforeConnected","Output":"=== RUN   TestC3662DeadlineBeforeConnected\n"}
+{"Time":"2026-11-26T14:47:31.0536905+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3662DeadlineBeforeConnected","Output":"--- PASS: TestC3662DeadlineBeforeConnected (0.03s)\n"}
+{"Time":"2026-11-26T14:47:31.0536905+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3662DeadlineBeforeConnected","Elapsed":0.03}
+{"Time":"2026-11-26T14:47:31.0536905+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3663ServerCancellation"}
+{"Time":"2026-11-26T14:47:31.0536905+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3663ServerCancellation","Output":"=== RUN   TestC3663ServerCancellation\n"}
+{"Time":"2026-11-26T14:47:31.0555431+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3663ServerCancellation","Output":"--- PASS: TestC3663ServerCancellation (0.00s)\n"}
+{"Time":"2026-11-26T14:47:31.0555431+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3663ServerCancellation","Elapsed":0}
+{"Time":"2026-11-26T14:47:31.0555431+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3664ExecutionTimeout"}
+{"Time":"2026-11-26T14:47:31.0555431+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3664ExecutionTimeout","Output":"=== RUN   TestC3664ExecutionTimeout\n"}
+{"Time":"2026-11-26T14:47:31.0863953+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3664ExecutionTimeout","Output":"--- PASS: TestC3664ExecutionTimeout (0.03s)\n"}
+{"Time":"2026-11-26T14:47:31.0863953+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3664ExecutionTimeout","Elapsed":0.03}
+{"Time":"2026-11-26T14:47:31.0863953+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3665ReadInterruption"}
+{"Time":"2026-11-26T14:47:31.0863953+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3665ReadInterruption","Output":"=== RUN   TestC3665ReadInterruption\n"}
+{"Time":"2026-11-26T14:47:31.0881521+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3665ReadInterruption","Output":"--- PASS: TestC3665ReadInterruption (0.00s)\n"}
+{"Time":"2026-11-26T14:47:31.0881521+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3665ReadInterruption","Elapsed":0}
+{"Time":"2026-11-26T14:47:31.0881521+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
+{"Time":"2026-11-26T14:47:31.0912975+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.087s\n"}
+{"Time":"2026-11-26T14:47:31.0912975+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.087}

@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T15:01:52.3498492+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T15:01:52.3690609+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3666RetryAfterNetworkRecovery"}
+{"Time":"2026-11-26T15:01:52.3690609+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3666RetryAfterNetworkRecovery","Output":"=== RUN   TestC3666RetryAfterNetworkRecovery\n"}
+{"Time":"2026-11-26T15:01:52.3722572+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3666RetryAfterNetworkRecovery","Output":"--- PASS: TestC3666RetryAfterNetworkRecovery (0.00s)\n"}
+{"Time":"2026-11-26T15:01:52.3722572+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3666RetryAfterNetworkRecovery","Elapsed":0}
+{"Time":"2026-11-26T15:01:52.3722572+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3667RetryAfterAuthenticationRecovery"}
+{"Time":"2026-11-26T15:01:52.3722572+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3667RetryAfterAuthenticationRecovery","Output":"=== RUN   TestC3667RetryAfterAuthenticationRecovery\n"}
+{"Time":"2026-11-26T15:01:52.3749763+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3667RetryAfterAuthenticationRecovery","Output":"--- PASS: TestC3667RetryAfterAuthenticationRecovery (0.00s)\n"}
+{"Time":"2026-11-26T15:01:52.3749763+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3667RetryAfterAuthenticationRecovery","Elapsed":0}
+{"Time":"2026-11-26T15:01:52.3749763+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3668RetryAfterTimeout"}
+{"Time":"2026-11-26T15:01:52.3749763+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3668RetryAfterTimeout","Output":"=== RUN   TestC3668RetryAfterTimeout\n"}
+{"Time":"2026-11-26T15:01:52.4017653+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3668RetryAfterTimeout","Output":"--- PASS: TestC3668RetryAfterTimeout (0.03s)\n"}
+{"Time":"2026-11-26T15:01:52.4017653+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3668RetryAfterTimeout","Elapsed":0.03}
+{"Time":"2026-11-26T15:01:52.4017653+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3669RetryAfterSelectionChange"}
+{"Time":"2026-11-26T15:01:52.4017653+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3669RetryAfterSelectionChange","Output":"=== RUN   TestC3669RetryAfterSelectionChange\n"}
+{"Time":"2026-11-26T15:01:52.4050221+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3669RetryAfterSelectionChange","Output":"--- PASS: TestC3669RetryAfterSelectionChange (0.00s)\n"}
+{"Time":"2026-11-26T15:01:52.4050221+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3669RetryAfterSelectionChange","Elapsed":0}
+{"Time":"2026-11-26T15:01:52.4050221+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3670RetryAfterUserCancel"}
+{"Time":"2026-11-26T15:01:52.4050221+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3670RetryAfterUserCancel","Output":"=== RUN   TestC3670RetryAfterUserCancel\n"}
+{"Time":"2026-11-26T15:01:52.4073492+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3670RetryAfterUserCancel","Output":"--- PASS: TestC3670RetryAfterUserCancel (0.00s)\n"}
+{"Time":"2026-11-26T15:01:52.4073492+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3670RetryAfterUserCancel","Elapsed":0}
+{"Time":"2026-11-26T15:01:52.4073492+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
+{"Time":"2026-11-26T15:01:52.4155442+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.066s\n"}
+{"Time":"2026-11-26T15:01:52.4155442+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.066}

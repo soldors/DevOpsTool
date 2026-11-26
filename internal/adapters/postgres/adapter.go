@@ -130,6 +130,18 @@ func effectivePermission(row serverInfoRow) core.PermissionState {
 // RunQuery 实现 core.QueryRunner（G05 初版；G07/G08/G10 深化）。
 // 使用独立连接：取消或超时直接断开；会话固定只读（a.ReadOnlySession）。
 func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, sql string, limit int) (*core.ResultSnapshot, error) {
+	return a.runQuery(ctx, t, s, sql, limit, nil)
+}
+
+func (a *Adapter) RunQueryWithProgress(ctx context.Context, t core.Target, s core.Secrets, sql string, limit int, report func(int, bool)) (*core.ResultSnapshot, error) {
+	var onFirstRow func()
+	if report != nil {
+		onFirstRow = func() { report(1, false) }
+	}
+	return a.runQuery(ctx, t, s, sql, limit, onFirstRow)
+}
+
+func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, sql string, limit int, onFirstRow func()) (*core.ResultSnapshot, error) {
 	statements := sqltext.SplitAll(sql)
 	if len(statements) != 1 {
 		return nil, core.NewError(core.ErrInvalid, "postgres.run", "每次需要执行一条 SQL 语句", nil)
@@ -168,7 +180,7 @@ func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, s
 		return nil, classify(err, "postgres.run", s)
 	}
 	defer rows.Close()
-	snap, err := buildSnapshot(rows, limit, t, sql, permission, started)
+	snap, err := buildSnapshot(rows, limit, t, sql, permission, started, onFirstRow)
 	if err != nil {
 		return nil, classify(err, "postgres.fetch", s)
 	}

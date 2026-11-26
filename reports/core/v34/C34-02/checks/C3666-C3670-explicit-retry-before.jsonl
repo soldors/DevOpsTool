@@ -1,0 +1,7 @@
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"# opstool/internal/core/exec [opstool/internal/core/exec.test]\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"internal\\core\\exec\\v34_retry_test.go:99:12: runner.lastSQL undefined (type *lifecycleRunner has no field or method lastSQL)\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-output","Output":"internal\\core\\exec\\v34_retry_test.go:100:35: runner.lastSQL undefined (type *lifecycleRunner has no field or method lastSQL)\n"}
+{"ImportPath":"opstool/internal/core/exec [opstool/internal/core/exec.test]","Action":"build-fail"}
+{"Time":"2026-11-26T15:00:58.3625083+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T15:00:58.3625083+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"FAIL\topstool/internal/core/exec [build failed]\n"}
+{"Time":"2026-11-26T15:00:58.3625083+08:00","Action":"fail","Package":"opstool/internal/core/exec","Elapsed":0,"FailedBuild":"opstool/internal/core/exec [opstool/internal/core/exec.test]"}

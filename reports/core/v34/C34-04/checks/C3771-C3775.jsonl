@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T16:31:51.5918723+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T16:31:51.6103263+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3771DiskAndWriteFailures"}
+{"Time":"2026-11-26T16:31:51.6103263+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3771DiskAndWriteFailures","Output":"=== RUN   TestC3771DiskAndWriteFailures\n"}
+{"Time":"2026-11-26T16:31:51.6239415+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3771DiskAndWriteFailures","Output":"--- PASS: TestC3771DiskAndWriteFailures (0.01s)\n"}
+{"Time":"2026-11-26T16:31:51.6239415+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3771DiskAndWriteFailures","Elapsed":0.01}
+{"Time":"2026-11-26T16:31:51.6239415+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3772WriteError"}
+{"Time":"2026-11-26T16:31:51.6239415+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3772WriteError","Output":"=== RUN   TestC3772WriteError\n"}
+{"Time":"2026-11-26T16:31:51.6304506+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3772WriteError","Output":"--- PASS: TestC3772WriteError (0.01s)\n"}
+{"Time":"2026-11-26T16:31:51.6304506+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3772WriteError","Elapsed":0.01}
+{"Time":"2026-11-26T16:31:51.6304506+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3773SyncError"}
+{"Time":"2026-11-26T16:31:51.6304506+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3773SyncError","Output":"=== RUN   TestC3773SyncError\n"}
+{"Time":"2026-11-26T16:31:51.6364349+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3773SyncError","Output":"--- PASS: TestC3773SyncError (0.01s)\n"}
+{"Time":"2026-11-26T16:31:51.6370279+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3773SyncError","Elapsed":0.01}
+{"Time":"2026-11-26T16:31:51.6370279+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3774CommitFailure"}
+{"Time":"2026-11-26T16:31:51.6370279+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3774CommitFailure","Output":"=== RUN   TestC3774CommitFailure\n"}
+{"Time":"2026-11-26T16:31:51.6431188+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3774CommitFailure","Output":"--- PASS: TestC3774CommitFailure (0.01s)\n"}
+{"Time":"2026-11-26T16:31:51.6431188+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3774CommitFailure","Elapsed":0.01}
+{"Time":"2026-11-26T16:31:51.6431188+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3775RetryAfterFailure"}
+{"Time":"2026-11-26T16:31:51.6431188+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3775RetryAfterFailure","Output":"=== RUN   TestC3775RetryAfterFailure\n"}
+{"Time":"2026-11-26T16:31:51.654621+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3775RetryAfterFailure","Output":"--- PASS: TestC3775RetryAfterFailure (0.01s)\n"}
+{"Time":"2026-11-26T16:31:51.654621+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3775RetryAfterFailure","Elapsed":0.01}
+{"Time":"2026-11-26T16:31:51.6551405+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T16:31:51.6591727+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.067s\n"}
+{"Time":"2026-11-26T16:31:51.6591727+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.067}
+

@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T12:00:34.9036367+08:00","Action":"start","Package":"opstool/internal/core/browse"}
+{"Time":"2026-11-26T12:00:34.921061+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3631SlowColumnCatalogCancellation"}
+{"Time":"2026-11-26T12:00:34.9215838+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3631SlowColumnCatalogCancellation","Output":"=== RUN   TestC3631SlowColumnCatalogCancellation\n"}
+{"Time":"2026-11-26T12:00:34.931978+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3631SlowColumnCatalogCancellation","Output":"--- PASS: TestC3631SlowColumnCatalogCancellation (0.01s)\n"}
+{"Time":"2026-11-26T12:00:34.9381938+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3631SlowColumnCatalogCancellation","Elapsed":0.01}
+{"Time":"2026-11-26T12:00:34.9381938+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3632SwitchObjectCancelsOldColumns"}
+{"Time":"2026-11-26T12:00:34.9381938+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3632SwitchObjectCancelsOldColumns","Output":"=== RUN   TestC3632SwitchObjectCancelsOldColumns\n"}
+{"Time":"2026-11-26T12:00:34.9423252+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3632SwitchObjectCancelsOldColumns","Output":"--- PASS: TestC3632SwitchObjectCancelsOldColumns (0.01s)\n"}
+{"Time":"2026-11-26T12:00:34.9423252+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3632SwitchObjectCancelsOldColumns","Elapsed":0.01}
+{"Time":"2026-11-26T12:00:34.9423252+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3633SwitchDatabaseCancelsOldColumns"}
+{"Time":"2026-11-26T12:00:34.9423252+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3633SwitchDatabaseCancelsOldColumns","Output":"=== RUN   TestC3633SwitchDatabaseCancelsOldColumns\n"}
+{"Time":"2026-11-26T12:00:34.9526675+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3633SwitchDatabaseCancelsOldColumns","Output":"--- PASS: TestC3633SwitchDatabaseCancelsOldColumns (0.01s)\n"}
+{"Time":"2026-11-26T12:00:34.9526675+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3633SwitchDatabaseCancelsOldColumns","Elapsed":0.01}
+{"Time":"2026-11-26T12:00:34.9526675+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3634RefreshStructureSupersedesSameScope"}
+{"Time":"2026-11-26T12:00:34.9526675+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3634RefreshStructureSupersedesSameScope","Output":"=== RUN   TestC3634RefreshStructureSupersedesSameScope\n"}
+{"Time":"2026-11-26T12:00:35.202898+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3634RefreshStructureSupersedesSameScope","Output":"--- PASS: TestC3634RefreshStructureSupersedesSameScope (0.25s)\n"}
+{"Time":"2026-11-26T12:00:35.2036312+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3634RefreshStructureSupersedesSameScope","Elapsed":0.25}
+{"Time":"2026-11-26T12:00:35.2036312+08:00","Action":"run","Package":"opstool/internal/core/browse","Test":"TestC3635ContinuousColumnRetries"}
+{"Time":"2026-11-26T12:00:35.2036312+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3635ContinuousColumnRetries","Output":"=== RUN   TestC3635ContinuousColumnRetries\n"}
+{"Time":"2026-11-26T12:00:35.3282501+08:00","Action":"output","Package":"opstool/internal/core/browse","Test":"TestC3635ContinuousColumnRetries","Output":"--- PASS: TestC3635ContinuousColumnRetries (0.12s)\n"}
+{"Time":"2026-11-26T12:00:35.3282501+08:00","Action":"pass","Package":"opstool/internal/core/browse","Test":"TestC3635ContinuousColumnRetries","Elapsed":0.12}
+{"Time":"2026-11-26T12:00:35.3282501+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"PASS\n"}
+{"Time":"2026-11-26T12:00:35.3335519+08:00","Action":"output","Package":"opstool/internal/core/browse","Output":"ok  \topstool/internal/core/browse\t0.429s\n"}
+{"Time":"2026-11-26T12:00:35.3335519+08:00","Action":"pass","Package":"opstool/internal/core/browse","Elapsed":0.43}

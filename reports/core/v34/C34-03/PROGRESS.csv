@@ -1,0 +1,51 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3701,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3701OverviewEmpty,空结果概览零行且列统计为0
+C3702,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3702OverviewAtLimit,正好上限时Truncated为false
+C3703,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3703OverviewOverLimit,超上限时按快照截断标记报告
+C3704,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3704OverviewStaleResult,旧快照概览保留自身RunID不串新结果
+C3705,PASS,01940b5bf95a4316ff0e303c9d3723ace657f625,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3705OverviewReuseView,同一视图重复概览稳定且不改快照
+C3706,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3706DisplayedRowCount,概览行数等于快照实际行数
+C3707,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3707PreviewGranularity,概览不越过快照边界
+C3708,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3708FilteredRowCount,筛选后概览行数等于可见行数
+C3709,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3709NoTotalClaim,未返回总数时只报已取回行数
+C3710,PASS,b9b7d6616ff4d105473ff5844e2ae20fa4810a97,SOURCE,checks/C3701-C3710-overview.jsonl,TestC3710SnapshotUpdate,快照更新产生新概览且旧概览不变
+C3711,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3711NullCount,NULL逐列计数 空串不计为NULL
+C3712,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3712EmptyString,空串单独计数且不计入文本长度
+C3713,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3713TextLength,文本长度按字符数统计 中文不按字节
+C3714,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3714NumericParse,声明数值类型下可解析与坏值分别计数
+C3715,PASS,e6004ed0f61c72ad160dfec6fc18a95ad4449df6,SOURCE,checks/C3711-C3715.jsonl,TestC3715DateType,ISO日期与带时区时间戳均识别
+C3716,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3716DecimalPreserved,Decimal原值与精度不变
+C3717,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3717BigIntegerPreserved,30位超大整数原样保留
+C3718,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3718TimezonePreserved,带时区时间戳文本不变
+C3719,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3719InvalidNumeric,无效数值不panic并计入坏值
+C3720,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3720JSONString,JSON可识别且原值不变
+C3721,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3721VisibleOnly,筛选后概览只统计可见行
+C3722,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3722FullPreview,未筛选时统计全部已取回行
+C3723,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3723Projection,列投影后概览只含保留列
+C3724,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3724DuplicateColumn,重复列名独立统计且身份唯一
+C3725,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3725SortFilterMix,排序筛选混合后概览与页一致
+C3726,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3726ReuseSnapshot,重复概览不修改快照可安全复用
+C3727,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3727FilterSwitch,连续切换筛选不重复统计旧状态
+C3728,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3728MultiTab,两标签概览互不影响
+C3729,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3729DuringReconnect,无新快照时概览保持旧值
+C3730,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3730OldRunID,旧RunID概览不被后来者覆盖
+C3731,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3731Truncated,截断标记透传且计数仅覆盖已取回行
+C3732,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3732ShortRow,短行不panic并记录short-row问题
+C3733,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3733ExtraCells,越界单元不参与统计且不panic
+C3734,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3734CancelStatistics,统计为纯函数 取消只需停止调用
+C3735,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3735ConcurrentClose,四路并发只读概览无快照写入
+C3736,PASS,44f0fe4c61e4d9f292d82366f4b438c22546b747,SOURCE,checks/C3736-bench.md,,1k×8 50次 587us/op 6.8KB 29档
+C3737,PASS,44f0fe4c61e4d9f292d82366f4b438c22546b747,SOURCE,checks/C3737-bench.md,,10k×12 50次 8.35ms/op 83.6KB 213档
+C3738,PASS,44f0fe4c61e4d9f292d82366f4b438c22546b747,SOURCE,checks/C3738-bench.md,,混合类型2k×6 1.04ms/op 9.6KB 47档
+C3739,PASS,44f0fe4c61e4d9f292d82366f4b438c22546b747,SOURCE,checks/C3739-bench.md,,超长字段2k×4 18.3ms/op 15.9KB 87档
+C3740,PASS,44f0fe4c61e4d9f292d82366f4b438c22546b747,SOURCE,checks/C3740-bench.md,,同视图重复读取 669us/op 93.7KB 1775档
+C3741,PASS,23050f4ee5477f898821ffb2339a288652248885,SOURCE,checks/C3741-consume.md,,NULL 表消费语义与SQL读回一致
+C3742,PASS,23050f4ee5477f898821ffb2339a288652248885,SOURCE,checks/C3742-consume.md,,空数据消费语义与SQL读回一致
+C3743,PASS,23050f4ee5477f898821ffb2339a288652248885,SOURCE,checks/C3743-consume.md,,过滤态消费语义与SQL读回一致
+C3744,PASS,23050f4ee5477f898821ffb2339a288652248885,SOURCE,checks/C3744-consume.md,,截断态消费语义与SQL读回一致
+C3745,PASS,23050f4ee5477f898821ffb2339a288652248885,SOURCE,checks/C3745-consume.md,,独立读回消费语义与SQL读回一致
+C3746,PASS,a5113468ec988235a0d2584a81561a6c7d79f84c,SOURCE,checks/C3746-scope.md,,概览接口范围与统计口径已统一
+C3747,PASS,a5113468ec988235a0d2584a81561a6c7d79f84c,SOURCE,checks/C3747-perf.md,,性能表五项实测数据
+C3748,PASS,a5113468ec988235a0d2584a81561a6c7d79f84c,SOURCE,checks/C3748-compat.md,,兼容报告 快照契约未变
+C3749,PASS,a5113468ec988235a0d2584a81561a6c7d79f84c,SOURCE,checks/C3749-corpus.md,,异常语料覆盖短行越界截断NULL重复列
+C3750,PASS,a5113468ec988235a0d2584a81561a6c7d79f84c,SOURCE,checks/C3750-package.md,,包FINAL与INTEGRATION提交

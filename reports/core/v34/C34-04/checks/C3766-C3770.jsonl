@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T16:29:51.6033119+08:00","Action":"start","Package":"opstool/internal/core/export"}
+{"Time":"2026-11-26T16:29:51.618651+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3766ProgressEvents"}
+{"Time":"2026-11-26T16:29:51.618651+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3766ProgressEvents","Output":"=== RUN   TestC3766ProgressEvents\n"}
+{"Time":"2026-11-26T16:29:51.6256495+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3766ProgressEvents","Output":"--- PASS: TestC3766ProgressEvents (0.01s)\n"}
+{"Time":"2026-11-26T16:29:51.6256495+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3766ProgressEvents","Elapsed":0.01}
+{"Time":"2026-11-26T16:29:51.6256495+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3767WriteProgress"}
+{"Time":"2026-11-26T16:29:51.6256495+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3767WriteProgress","Output":"=== RUN   TestC3767WriteProgress\n"}
+{"Time":"2026-11-26T16:29:51.6324371+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3767WriteProgress","Output":"--- PASS: TestC3767WriteProgress (0.01s)\n"}
+{"Time":"2026-11-26T16:29:51.6324371+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3767WriteProgress","Elapsed":0.01}
+{"Time":"2026-11-26T16:29:51.6324371+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3768SyncStage"}
+{"Time":"2026-11-26T16:29:51.6324371+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3768SyncStage","Output":"=== RUN   TestC3768SyncStage\n"}
+{"Time":"2026-11-26T16:29:51.6384823+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3768SyncStage","Output":"--- PASS: TestC3768SyncStage (0.01s)\n"}
+{"Time":"2026-11-26T16:29:51.6384823+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3768SyncStage","Elapsed":0.01}
+{"Time":"2026-11-26T16:29:51.6384823+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3769CommitStage"}
+{"Time":"2026-11-26T16:29:51.6384823+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3769CommitStage","Output":"=== RUN   TestC3769CommitStage\n"}
+{"Time":"2026-11-26T16:29:51.6440252+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3769CommitStage","Output":"--- PASS: TestC3769CommitStage (0.01s)\n"}
+{"Time":"2026-11-26T16:29:51.6440252+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3769CommitStage","Elapsed":0.01}
+{"Time":"2026-11-26T16:29:51.6447349+08:00","Action":"run","Package":"opstool/internal/core/export","Test":"TestC3770TerminalPayload"}
+{"Time":"2026-11-26T16:29:51.6447349+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3770TerminalPayload","Output":"=== RUN   TestC3770TerminalPayload\n"}
+{"Time":"2026-11-26T16:29:51.6508161+08:00","Action":"output","Package":"opstool/internal/core/export","Test":"TestC3770TerminalPayload","Output":"--- PASS: TestC3770TerminalPayload (0.01s)\n"}
+{"Time":"2026-11-26T16:29:51.6508161+08:00","Action":"pass","Package":"opstool/internal/core/export","Test":"TestC3770TerminalPayload","Elapsed":0.01}
+{"Time":"2026-11-26T16:29:51.6508161+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"PASS\n"}
+{"Time":"2026-11-26T16:29:51.6543026+08:00","Action":"output","Package":"opstool/internal/core/export","Output":"ok  \topstool/internal/core/export\t0.051s\n"}
+{"Time":"2026-11-26T16:29:51.6543026+08:00","Action":"pass","Package":"opstool/internal/core/export","Elapsed":0.051}
+
