@@ -2658,3 +2658,4 @@
 {"Time":"2026-11-26T16:43:44.454733+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
 {"Time":"2026-11-26T16:43:44.4591027+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t5.984s\n"}
 {"Time":"2026-11-26T16:43:44.4591027+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":5.984}
+
