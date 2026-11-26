@@ -44,3 +44,7 @@ D3792,PASS,22bf2513,INJECT,checks/D3792-resource.md,,长视图：60 行三页翻
 D3793,PASS,22bf2513,INJECT,checks/D3793-resource.md,,刷新：结果换代后 provider 计划正确重建（D3780）
 D3794,PASS,22bf2513,INJECT,checks/D3794-resource.md,,释放 provider：release 后计数归零（v32 D3539）
 D3795,PASS,22bf2513,INJECT,checks/D3795-resource.md,,循环关闭：六轮开关 GDI 回基线（v32 D3539）
+D3796,PASS,08795e48,SOURCE,checks/D3796-handoff.md,,参考接收器：`uia_receiver.cpp` 可复跑（v32 驱动）
+D3797,PASS,08795e48,SOURCE,checks/D3797-handoff.md,,外部原始日志：接收器输出含订阅/计数/退出码
+D3798,PASS,08795e48,SOURCE,checks/D3798-handoff.md,,发布范围：白名单节点与语义（D3751-D3755）
+D3799,PASS,08795e48,SOURCE,checks/D3799-handoff.md,,实机缺项：读屏与异 DPI 待目标环境
