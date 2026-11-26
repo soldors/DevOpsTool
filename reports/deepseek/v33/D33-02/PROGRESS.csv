@@ -39,3 +39,8 @@ D3687,PARTIAL,340400c0,LOCAL,checks/D3687-entity-ctrlenter.md,,实体Ctrl+Enter�
 D3688,PARTIAL,340400c0,LOCAL,checks/D3688-clipboard-multiline.md,,真实多行剪贴板粘贴需前台 字节完整与夹紧已验
 D3689,PARTIAL,340400c0,LOCAL,checks/D3689-find-close-focus.md,,实体Esc关闭查找回焦需前台 注入层已验
 D3690,PARTIAL,340400c0,TARGET,checks/D3690-target-ime-dpi.md,,异DPI IME候选位置需目标机
+D3691,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33LongSQLLabelKeepsOps,超长SQL标签页签宽度封顶且run/export/result-grid仍在客户区
+D3692,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33EmptyDraftRefused,空草稿拒绝执行并提示SQL为空 界面run仍可达
+D3693,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33FailureMessageMultiline,失败消息含换行可保存 状态标签非空 消息页签可选
+D3694,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33ProdReadonlyBadges,生产/只读徽标在可访问树体现且不泄露SELECT正文
+D3695,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33ActionLinkageText,运行中执行按钮名称随状态变化且含运行中字样
