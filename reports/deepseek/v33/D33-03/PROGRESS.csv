@@ -19,3 +19,8 @@ D3717,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33EmptyResultHint,成
 D3718,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33CanceledHint,取消标签非空且与失败不同
 D3719,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33QueryErrorHint,错误消息保留且失败标签与成功不同
 D3720,PASS,1a71037c,INJECT,checks/D3716-3720-json.log,TestV33SuccessHint,新结果成功后可见2行且成功标签非空
+D3721,PARTIAL,f4c696cb,LOCAL,checks/D3721-native-cancel.md,,原生另存为取消后目标文件状态需前台 注入路径已验
+D3722,PARTIAL,f4c696cb,LOCAL,checks/D3722-reject-overwrite.md,,实体拒绝覆盖后旧文件哈希不变需前台
+D3723,PARTIAL,f4c696cb,LOCAL,checks/D3723-accept-overwrite.md,,实体接受覆盖后行序与摘要需前台
+D3724,PARTIAL,f4c696cb,LOCAL,checks/D3724-enter-reopen.md,,实体Enter重开对话框需前台 回焦前提已验
+D3725,PARTIAL,f4c696cb,LOCAL,checks/D3725-close-cleanup.md,,真实关停时原生对话框清理需前台 注入关窗无孤儿已验
