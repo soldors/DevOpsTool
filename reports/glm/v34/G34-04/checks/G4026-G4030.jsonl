@@ -1,0 +1,25 @@
+{"Time":"2026-11-27T00:03:42.36283+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:03:42.3847839+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus"}
+{"Time":"2026-11-27T00:03:42.3847839+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus","Output":"=== RUN   TestN04G151HostFormAndTabFocus\n"}
+{"Time":"2026-11-27T00:03:42.389132+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus","Output":"--- PASS: TestN04G151HostFormAndTabFocus (0.00s)\n"}
+{"Time":"2026-11-27T00:03:42.389132+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G151HostFormAndTabFocus","Elapsed":0}
+{"Time":"2026-11-27T00:03:42.389132+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked"}
+{"Time":"2026-11-27T00:03:42.389132+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked","Output":"=== RUN   TestN04G152FingerprintChangedBlocked\n"}
+{"Time":"2026-11-27T00:03:42.3896543+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked","Output":"--- PASS: TestN04G152FingerprintChangedBlocked (0.00s)\n"}
+{"Time":"2026-11-27T00:03:42.3896543+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G152FingerprintChangedBlocked","Elapsed":0}
+{"Time":"2026-11-27T00:03:42.3896543+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch"}
+{"Time":"2026-11-27T00:03:42.3896543+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Output":"=== RUN   TestN04G153DisconnectReconnectSwitch\n"}
+{"Time":"2026-11-27T00:03:42.3901769+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Output":"--- PASS: TestN04G153DisconnectReconnectSwitch (0.00s)\n"}
+{"Time":"2026-11-27T00:03:42.3901769+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G153DisconnectReconnectSwitch","Elapsed":0}
+{"Time":"2026-11-27T00:03:42.3906926+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder"}
+{"Time":"2026-11-27T00:03:42.3906926+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Output":"=== RUN   TestN06G181SSHFocusOrder\n"}
+{"Time":"2026-11-27T00:03:42.3912141+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Output":"--- PASS: TestN06G181SSHFocusOrder (0.00s)\n"}
+{"Time":"2026-11-27T00:03:42.3917441+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G181SSHFocusOrder","Elapsed":0}
+{"Time":"2026-11-27T00:03:42.3917441+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy"}
+{"Time":"2026-11-27T00:03:42.3917441+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Output":"=== RUN   TestN06G183HostFormCancelPolicy\n"}
+{"Time":"2026-11-27T00:03:42.3917441+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Output":"--- PASS: TestN06G183HostFormCancelPolicy (0.00s)\n"}
+{"Time":"2026-11-27T00:03:42.3917441+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN06G183HostFormCancelPolicy","Elapsed":0}
+{"Time":"2026-11-27T00:03:42.4094834+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:03:42.4149722+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.052s\n"}
+{"Time":"2026-11-27T00:03:42.4149722+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.052}
+
