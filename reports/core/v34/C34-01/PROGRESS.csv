@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3601,PASS,8e38d837f53096e01bd9396f2146114952d0a3d4,SOURCE,checks/C3601-C3605-object-identity.jsonl,TestC3601SameNameAcrossDatabases,跨库同名引用在请求与成功/失败事件中保持一致
+C3602,PASS,8e38d837f53096e01bd9396f2146114952d0a3d4,SOURCE,checks/C3601-C3605-object-identity.jsonl,TestC3602SameNameAcrossSchemas,跨 schema 同名引用及权限错误归属一致
+C3603,PASS,8e38d837f53096e01bd9396f2146114952d0a3d4,SOURCE,checks/C3601-C3605-object-identity.jsonl,TestC3603SameNameAcrossConnections,跨连接同名键与响应引用保持独立
+C3604,PASS,8e38d837f53096e01bd9396f2146114952d0a3d4,SOURCE,checks/C3601-C3605-object-identity.jsonl,TestC3604OldObjectAfterPageSwitch,换代取消旧页且旧页不携带列结果
+C3605,PASS,8e38d837f53096e01bd9396f2146114952d0a3d4,SOURCE,checks/C3601-C3605-object-identity.jsonl,TestC3605DeletedObjectKeepsReference,删除对象返回 not-found 并回显原引用
