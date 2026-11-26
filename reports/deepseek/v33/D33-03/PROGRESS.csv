@@ -29,3 +29,8 @@ D3727,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportDuplicateColu
 D3728,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportFormulaGuard,=前缀值被保护 导出单元格不以=开头
 D3729,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportTimezonePrecision,带时区时间戳原样保留未本地化
 D3730,PASS,61a0bbc7,INJECT,checks/D3726-3730-json.log,TestV33ExportEmptyProjection,零行导出仍生成表头且不崩溃
+D3731,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistSameNameNewEntry,同名前插后原详情身份不变 按新索引打开新条目
+D3732,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistPrependKeepsOld,前插后原失败条目按时间身份保留
+D3733,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistFilteredAway,记录删除后回焦restab或历史行
+D3734,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistFailureRefocus,失败历史详情打开后入口命中仍注册
+D3735,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistRedactedSummary,历史摘要不含草稿字面量与原始SELECT
