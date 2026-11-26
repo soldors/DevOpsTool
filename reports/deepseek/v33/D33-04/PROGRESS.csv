@@ -4,8 +4,8 @@ D3752,PASS,00416698,SOURCE,checks/D3752-control.md,,执行查询按钮在外部�
 D3753,PASS,00416698,SOURCE,checks/D3753-control.md,,停止按钮在外部枚举白名单内
 D3754,PASS,00416698,SOURCE,checks/D3754-control.md,,结果网格与详情入口在外部枚举白名单内
 D3755,PASS,00416698,SOURCE,checks/D3755-control.md,,查找文本控件在外部枚举白名单内
-D3756,PASS,7ec92efe,SOURCE,checks/D3756-identity.md,,provider 视图发布后 key 稳定且外部 dump 取得完整 RuntimeID
-D3757,PASS,7ec92efe,SOURCE,checks/D3757-identity.md,,结构计划含 ChildAdded 且 id 正确
-D3758,PASS,7ec92efe,SOURCE,checks/D3758-identity.md,,移除片段为 appendRuntimeId 与被移除 id 的二元组
-D3759,PASS,7ec92efe,SOURCE,checks/D3759-identity.md,,enabled 计划携带 true 到 false 前后值
-D3760,PASS,7ec92efe,SOURCE,checks/D3760-identity.md,,UIA focused 与自绘键盘焦点动作种类一致
+D3756,PASS,25707a76,SOURCE,checks/D3756-identity.md,,provider 视图发布后 key 稳定且外部 dump 取得完整 RuntimeID
+D3757,PASS,25707a76,SOURCE,checks/D3757-identity.md,,结构计划含 ChildAdded 且 id 正确
+D3758,PASS,25707a76,SOURCE,checks/D3758-identity.md,,移除片段为 appendRuntimeId 与被移除 id 的二元组
+D3759,PASS,25707a76,SOURCE,checks/D3759-identity.md,,enabled 计划携带 true 到 false 前后值
+D3760,PASS,25707a76,SOURCE,checks/D3760-identity.md,,UIA focused 与自绘键盘焦点动作种类一致
