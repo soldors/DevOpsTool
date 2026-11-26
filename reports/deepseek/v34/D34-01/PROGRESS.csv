@@ -4,8 +4,8 @@ D3852,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailHitView,视�
 D3853,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailSameNameCrossDatabase,同名跨库限定名带库前缀 且两会话互不串
 D3854,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailAfterReorder,结果排序重排后详情对象与限定名不变
 D3855,PASS,df29f2ce,INJECT,checks/D3851-3860-json.log,TestV34DetailStaleObject,目录换层后列清空并给出失效提示
-D3856,PASS,e4867d47,INJECT,checks/D3851-3860-json.log,TestV34EmptyColumnMetadata,空列元数据给出能力不可用提示 预览回退为SELECT * LIMIT 100
-D3857,PASS,e4867d47,INJECT,checks/D3851-3860-json.log,TestV34ColumnOverview,四列按Position排序 类型与可空标记逐列正确
-D3858,PASS,e4867d47,INJECT,checks/D3851-3860-json.log,TestV34ColumnOverview,带默认值列按现有元数据呈现 无生成列推断
-D3859,PASS,e4867d47,INJECT,checks/D3851-3860-json.log,TestV34ColumnOverview,超长列名不截断保留完整名称
-D3860,PASS,e4867d47,INJECT,checks/D3851-3860-json.log,TestV34ColumnOverview,中文列名可按原样展示与限定
+D3856,PASS,02fa3808,INJECT,checks/D3851-3860-json.log,TestV34EmptyColumnMetadata,空列元数据给出能力不可用提示 预览回退为SELECT * LIMIT 100
+D3857,PASS,02fa3808,INJECT,checks/D3851-3860-json.log,TestV34ColumnOrderAndType,三列按Position排序且类型保留numeric精度
+D3858,PASS,02fa3808,INJECT,checks/D3851-3860-json.log,TestV34ColumnNullable,可空标记逐列正确 默认值原样保留
+D3859,PASS,02fa3808,INJECT,checks/D3851-3860-json.log,TestV34ColumnLongName,超长列名不被截断且进入预览语句
+D3860,PASS,02fa3808,INJECT,checks/D3851-3860-json.log,TestV34ColumnCJKName,中文列名原样展示并进入预览语句
