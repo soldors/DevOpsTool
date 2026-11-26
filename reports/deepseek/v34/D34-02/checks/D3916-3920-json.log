@@ -1,9 +1,25 @@
-{"Time":"2026-11-26T12:40:55.1492478+08:00","Action":"start","Package":"opstool/cmd/opstool"}
-{"Time":"2026-11-26T12:40:55.1783606+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryEntries"}
-{"Time":"2026-11-26T12:40:55.1783606+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryEntries","Output":"=== RUN   TestV34RecoveryEntries\n"}
-{"Time":"2026-11-26T12:40:55.491703+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryEntries","Output":"--- PASS: TestV34RecoveryEntries (0.31s)\n"}
-{"Time":"2026-11-26T12:40:55.491703+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryEntries","Elapsed":0.31}
-{"Time":"2026-11-26T12:40:55.491703+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
-{"Time":"2026-11-26T12:40:55.5055922+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.356s\n"}
-{"Time":"2026-11-26T12:40:55.5055922+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.356}
+{"Time":"2026-11-26T12:43:56.5702383+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T12:43:56.6083464+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34RecoverySelection"}
+{"Time":"2026-11-26T12:43:56.6083464+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoverySelection","Output":"=== RUN   TestV34RecoverySelection\n"}
+{"Time":"2026-11-26T12:43:56.6537406+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoverySelection","Output":"--- PASS: TestV34RecoverySelection (0.05s)\n"}
+{"Time":"2026-11-26T12:43:56.6537406+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34RecoverySelection","Elapsed":0.05}
+{"Time":"2026-11-26T12:43:56.654256+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryReconnect"}
+{"Time":"2026-11-26T12:43:56.654256+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryReconnect","Output":"=== RUN   TestV34RecoveryReconnect\n"}
+{"Time":"2026-11-26T12:43:56.9049463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryReconnect","Output":"--- PASS: TestV34RecoveryReconnect (0.25s)\n"}
+{"Time":"2026-11-26T12:43:56.9049463+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryReconnect","Elapsed":0.25}
+{"Time":"2026-11-26T12:43:56.9049463+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryRerun"}
+{"Time":"2026-11-26T12:43:56.9049463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryRerun","Output":"=== RUN   TestV34RecoveryRerun\n"}
+{"Time":"2026-11-26T12:43:57.0305109+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryRerun","Output":"--- PASS: TestV34RecoveryRerun (0.13s)\n"}
+{"Time":"2026-11-26T12:43:57.0312473+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryRerun","Elapsed":0.13}
+{"Time":"2026-11-26T12:43:57.0312473+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryHistory"}
+{"Time":"2026-11-26T12:43:57.0312473+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryHistory","Output":"=== RUN   TestV34RecoveryHistory\n"}
+{"Time":"2026-11-26T12:43:57.0323131+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryHistory","Output":"--- PASS: TestV34RecoveryHistory (0.00s)\n"}
+{"Time":"2026-11-26T12:43:57.0323131+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryHistory","Elapsed":0}
+{"Time":"2026-11-26T12:43:57.0323131+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryCancelEdit"}
+{"Time":"2026-11-26T12:43:57.0323131+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryCancelEdit","Output":"=== RUN   TestV34RecoveryCancelEdit\n"}
+{"Time":"2026-11-26T12:43:57.0577583+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryCancelEdit","Output":"--- PASS: TestV34RecoveryCancelEdit (0.02s)\n"}
+{"Time":"2026-11-26T12:43:57.0577583+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34RecoveryCancelEdit","Elapsed":0.02}
+{"Time":"2026-11-26T12:43:57.0640763+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T12:43:57.0755655+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.505s\n"}
+{"Time":"2026-11-26T12:43:57.0755655+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.505}
 
