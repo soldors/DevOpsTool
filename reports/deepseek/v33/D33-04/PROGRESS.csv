@@ -4,3 +4,8 @@ D3752,PASS,00416698,SOURCE,checks/D3752-control.md,,dump/视图白名单含 执�
 D3753,PASS,00416698,SOURCE,checks/D3753-control.md,,视图白名单含 停止（按钮语义）
 D3754,PASS,00416698,SOURCE,checks/D3754-control.md,,视图白名单含 结果网格/详情入口
 D3755,PASS,00416698,SOURCE,checks/D3755-control.md,,视图白名单含 查找文本（sql-find-input）
+D3756,PASS,7ec92efe,SOURCE,checks/D3756-identity.md,,provider 视图发布后 key 稳定，外部 dump 取得完整 RT（[42,<hwnd>,4,N]）
+D3757,PASS,7ec92efe,SOURCE,checks/D3757-identity.md,,结构计划含 changeType=ChildAdded 且 id 正确（v32 D3513）
+D3758,PASS,7ec92efe,SOURCE,checks/D3758-identity.md,,移除片段 [appendRuntimeId, id] 二元（v32 D3513）
+D3759,PASS,7ec92efe,SOURCE,checks/D3759-identity.md,,enabled 计划携带 true→false 前后值（v32 D3511）
+D3760,PASS,7ec92efe,SOURCE,checks/D3760-identity.md,,UIA focused 与自绘键盘焦点动作种类一致（v32 D3515）
