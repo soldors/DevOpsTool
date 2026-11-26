@@ -1,0 +1,25 @@
+{"Time":"2026-11-27T00:03:44.1437067+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-27T00:03:44.1612028+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce"}
+{"Time":"2026-11-27T00:03:44.1612028+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"=== RUN   TestD31AuditRecordOnce\n"}
+{"Time":"2026-11-27T00:03:44.1734526+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Output":"--- PASS: TestD31AuditRecordOnce (0.01s)\n"}
+{"Time":"2026-11-27T00:03:44.1734526+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31AuditRecordOnce","Elapsed":0.01}
+{"Time":"2026-11-27T00:03:44.1745204+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch"}
+{"Time":"2026-11-27T00:03:44.1745204+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch","Output":"=== RUN   TestReviewAssetCategoryDispatch\n"}
+{"Time":"2026-11-27T00:03:44.1903791+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch","Output":"--- PASS: TestReviewAssetCategoryDispatch (0.02s)\n"}
+{"Time":"2026-11-27T00:03:44.1903791+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestReviewAssetCategoryDispatch","Elapsed":0.02}
+{"Time":"2026-11-27T00:03:44.1907309+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestReviewAssetLastCardReachable"}
+{"Time":"2026-11-27T00:03:44.1907309+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestReviewAssetLastCardReachable","Output":"=== RUN   TestReviewAssetLastCardReachable\n"}
+{"Time":"2026-11-27T00:03:44.2014736+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestReviewAssetLastCardReachable","Output":"--- PASS: TestReviewAssetLastCardReachable (0.01s)\n"}
+{"Time":"2026-11-27T00:03:44.2014736+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestReviewAssetLastCardReachable","Elapsed":0.01}
+{"Time":"2026-11-27T00:03:44.202056+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords"}
+{"Time":"2026-11-27T00:03:44.202056+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords","Output":"=== RUN   TestFollowupAuditDistinctSameNameRecords\n"}
+{"Time":"2026-11-27T00:03:44.2025754+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords","Output":"--- PASS: TestFollowupAuditDistinctSameNameRecords (0.00s)\n"}
+{"Time":"2026-11-27T00:03:44.2025754+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestFollowupAuditDistinctSameNameRecords","Elapsed":0}
+{"Time":"2026-11-27T00:03:44.2031657+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation"}
+{"Time":"2026-11-27T00:03:44.2031657+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Output":"=== RUN   TestN04G156SFTPInputIsolation\n"}
+{"Time":"2026-11-27T00:03:44.2031657+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Output":"--- PASS: TestN04G156SFTPInputIsolation (0.00s)\n"}
+{"Time":"2026-11-27T00:03:44.2036998+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestN04G156SFTPInputIsolation","Elapsed":0}
+{"Time":"2026-11-27T00:03:44.2146617+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-27T00:03:44.2190339+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.075s\n"}
+{"Time":"2026-11-27T00:03:44.2190339+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.075}
+
