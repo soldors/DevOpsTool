@@ -9,3 +9,8 @@ D3757,PASS,29c883a4,SOURCE,checks/D3757-identity.md,,结构计划含 ChildAdded 
 D3758,PASS,29c883a4,SOURCE,checks/D3758-identity.md,,移除片段为 appendRuntimeId 与被移除 id 的二元组
 D3759,PASS,29c883a4,SOURCE,checks/D3759-identity.md,,enabled 计划携带 true 到 false 前后值
 D3760,PASS,29c883a4,SOURCE,checks/D3760-identity.md,,UIA focused 与自绘键盘焦点动作种类一致
+D3761,PARTIAL,1001cd70,LOCAL,checks/D3761-privacy.md,,草稿标记未闭环：外部 dump 中 Scintilla 原生子窗 Pane 名仍为文档正文（v32 D3526 已交 Codex）；本侧 provider 视图不含草稿
+D3762,PASS,1001cd70,INJECT,checks/D3762-privacy.md,,连接引用：可访问树仅暴露目标名与库名，不含连接串或凭据引用
+D3763,PASS,1001cd70,INJECT,checks/D3763-privacy.md,,凭据合成标记：视图与属性计划中无 password/token 字段
+D3764,PASS,1001cd70,INJECT,checks/D3764-privacy.md,,原值与可读名分离：显示名不泄露原值，原值仅经显式复制接口获取
+D3765,PASS,1001cd70,INJECT,checks/D3765-privacy.md,,日志扫描：历史摘要与日志不含草稿字面量与原始 SQL（D3735 同源断言）
