@@ -9,3 +9,8 @@ C3757,PASS,caf636b20f4ccd31d51d6de375d7b40c9ed649c9,SOURCE,checks/C3756-C3760.js
 C3758,PASS,caf636b20f4ccd31d51d6de375d7b40c9ed649c9,SOURCE,checks/C3756-C3760.jsonl,TestC3758PrepareProjectionOrder,投影顺序与表头顺序一致
 C3759,PASS,caf636b20f4ccd31d51d6de375d7b40c9ed649c9,SOURCE,checks/C3756-C3760.jsonl,TestC3759PrepareNull,NULL不触发公式防护
 C3760,PASS,caf636b20f4ccd31d51d6de375d7b40c9ed649c9,SOURCE,checks/C3756-C3760.jsonl,TestC3760PrepareFormulaGuard,公式前缀单元格计入守卫
+C3761,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3761ParentMissing,父路径不存在分类正确
+C3762,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3762TargetIsDir,目标为目录分类正确
+C3763,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3763FileLocked,占用/权限异常不误判为缺失
+C3764,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3764NameConflict,同名竞争不产生副作用
+C3765,PASS,2fd00ead130fd71f1266beb2a1a3a0a8814e8e38,SOURCE,checks/C3761-C3765.jsonl,TestC3765TooLongPath,超长路径分类正确
