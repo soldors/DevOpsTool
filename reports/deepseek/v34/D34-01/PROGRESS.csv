@@ -24,3 +24,8 @@ D3877,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsPermissionDe
 D3878,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsDisconnected,连接断开后预览仍可生成且不发起执行
 D3879,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsLateResponse,切换对象后旧列不覆盖新对象
 D3880,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsReloaded,重载后列恢复且失效提示清除
+D3881,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailCompact,960x640下预览控件可达且不越客户区
+D3882,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailRegular,1280宽下四个控件固定两行两列
+D3883,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailLongQualified,超长限定名不挤掉预览控件
+D3884,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailDark,深色主题下控件仍注册且可用
+D3885,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailHighDPI,144DPI下缩放为1点5倍且控件可达
