@@ -237,23 +237,21 @@ func (d *nativeWindow) v34PreviewPanel(dc uintptr, p nativePainter, c colorToken
 	// 控件：查看 / 复制 / 插入当前标签 / 插入新标签
 	btnH := px(28)
 	gap := px(6)
-	widths := []int32{px(64), px(64), px(92), px(92)}
+	// 详情宽度约 320 逻辑像素：固定两行两列，避免换行时机随主题/宽度抖动。
+	half := (innerW - gap) / 2
 	labels := []string{"查看预览", "复制 SQL", "插入当前标签", "插入新标签"}
-	bg := cond(d.app.theme.dark, rgb(0x1B, 0x22, 0x33), rgb(0xEE, 0xEE, 0xF8))
-	_ = bg
 	for i, kind := range v34PreviewKinds {
-		w := widths[i]
-		if x+w > r.Right-px(16) {
-			x = r.Left + px(16)
-			y += btnH + gap
+		col := i % 2
+		if i == 0 || i == 2 {
+			y += gap
 		}
-		btn := box(x, y, w, btnH)
+		btn := box(x+int32(col)*(half+gap), y, half, btnH)
 		drawSecondaryButton(dc, p, c, btn, labels[i], true, d.hoverIn(btn))
 		d.hits.addFocus(btn, v34PreviewAction(kind), labels[i])
-		x = btn.Right + gap
 	}
 	return y + btnH + px(10)
 }
+
 
 
 
