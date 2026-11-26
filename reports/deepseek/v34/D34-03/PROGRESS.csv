@@ -39,8 +39,8 @@ D3987,PASS,f17aedee,INJECT,checks/D3986-3990-json.log,TestV34HistoryFailure,失�
 D3988,PASS,f17aedee,INJECT,checks/D3986-3990-json.log,TestV34HistoryPrepend,前插后旧记录仍按时间定位
 D3989,PASS,f17aedee,INJECT,checks/D3986-3990-json.log,TestV34HistoryCopyOriginal,原值复制不受历史详情影响
 D3990,PASS,f17aedee,INJECT,checks/D3986-3990-json.log,TestV34HistoryCloseFocus,关闭历史详情后入口仍可达
-D3991,PASS,3919e934,INJECT,checks/D3991-3995-json.log,TestV34WideTableReachable,万行12列宽表网格与分页可达
-D3992,PASS,3919e934,INJECT,checks/D3991-3995-json.log,TestV34DarkGrid,深色主题下结果区命中有效
-D3993,PASS,3919e934,INJECT,checks/D3991-3995-json.log,TestV34CompactGrid,紧凑尺寸网格不越客户区
-D3994,PASS,3919e934,INJECT,checks/D3991-3995-json.log,TestV34MultiWindowHits,两窗口命中互不影响
-D3995,PASS,3919e934,INJECT,checks/D3991-3995-json.log,TestV34HighDPIGridClip,144DPI网格裁切边界正确
+D3991,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34WideTableReachable,万行12列宽表网格与分页可达
+D3992,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34DarkGrid,深色主题下结果区命中有效
+D3993,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34CompactGrid,紧凑尺寸网格不越客户区
+D3994,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34MultiWindowHits,两窗口命中互不影响
+D3995,PASS,75465ebb,INJECT,checks/D3991-3995-json.log,TestV34HighDPIGridClip,144DPI网格裁切边界正确
