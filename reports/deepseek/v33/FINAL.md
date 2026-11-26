@@ -7,8 +7,8 @@
 | D33-02 | 42 | 8 | 0 |
 | D33-03 | 44 | 6 | 0 |
 | D33-04 | 42 | 8 | 0 |
-| D33-05 | 32 | 18 | 0 |
-| 合计 | 202 | 48 | 0 |
+| D33-05 | 37 | 13 | 0 |
+| 合计 | 207 | 43 | 0 |
 ## 产品改动（所有权内）
 1. 新增 `ui_v33_shell_focus_windows.go`：按 (hwnd,module,session) 记忆/回访键盘焦点；`chrome_windows.go paintFrame` 接入。
 2. `live_catalog_windows.go`：`catalog-up` 读取中拒绝（父层误出栈修复）。
@@ -23,7 +23,7 @@
 | v33-win-x86 | i386 | 0C92EE39D0FD90579E3D2BDC9331AE433CFB101FB13AFFBB9C20F35808574DA8 |
 | OpsTool-Win7-x64 | x86-64 | 5C8CAC9C9BDB550475AD2D402AD523B360D9B3C76F374AC9FC78B2C3CBC39A3D |
 | OpsTool-Win7-x86 | i386 | 7BD9DD1D618C638AAA651365E0676B81FE1D4D05F54CD71FA99AAAEDDED4F400 |
-## 48 项 PARTIAL（全部环境缺项）
+## 43 项 PARTIAL（全部环境缺项）
 独占前台：实体双击/拖动、真实 IME、实体键、剪贴板、原生另存为、Narrator、Enter 打开目录项（需 live）。
 目标机：Win7 x86/x64、Win10、Win11 独立机、异 DPI、负坐标屏、RDP。
 跨线：Scintilla 原生子窗名暴露文档正文（交 Codex）。
