@@ -39,8 +39,8 @@ D3937,PASS,38b31d40,INJECT,checks/D3936-3937-json.log,TestV34IMECancelKeepsDraft
 D3938,PARTIAL,38b31d40,LOCAL,checks/D3938-ime.md,,实体中文改SQL需独占桌面 组合语义已验
 D3939,PARTIAL,38b31d40,LOCAL,checks/D3939-f5.md,,实体F5需独占桌面 提交路径已验
 D3940,PARTIAL,38b31d40,TARGET,checks/D3940-dpi.md,,异DPI候选需目标机
-D3941,PASS,9a3622ad,INJECT,checks/D3941-3944-json.log,TestV34LongMessageCompact,超长失败消息压缩到90字内且保留提示
-D3942,PASS,9a3622ad,INJECT,checks/D3941-3944-json.log,TestV34HighFrequencyEvents,50次进度事件不推进阶段
-D3943,PASS,9a3622ad,INJECT,checks/D3941-3944-json.log,TestV34DisabledButtonNotHittable,运行中状态条不再执行不注册命中
-D3944,PASS,9a3622ad,INJECT,checks/D3941-3944-json.log,TestV34DuplicateTerminalEvents,重复终态事件幂等
-D3945,PARTIAL,14f6c50d,LOCAL,checks/D3945-narrator.md,,读屏状态播报需独占桌面
+D3941,PASS,6c2b2190,INJECT,checks/D3941-3944-json.log,TestV34LongMessageCompact,超长失败消息压缩到90字内且保留提示
+D3942,PASS,6c2b2190,INJECT,checks/D3941-3944-json.log,TestV34HighFrequencyEvents,50次进度事件不推进阶段
+D3943,PASS,6c2b2190,INJECT,checks/D3941-3944-json.log,TestV34DisabledButtonNotHittable,运行中状态条不再执行不注册命中
+D3944,PASS,6c2b2190,INJECT,checks/D3941-3944-json.log,TestV34DuplicateTerminalEvents,重复终态事件幂等
+D3945,PARTIAL,6c2b2190,LOCAL,checks/D3945-narrator.md,,读屏状态播报需独占桌面
