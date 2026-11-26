@@ -24,3 +24,8 @@ C3772,PASS,2160328f2fab9a2b45b171e894da5dbf820f146e,SOURCE,checks/C3771-C3775.js
 C3773,PASS,2160328f2fab9a2b45b171e894da5dbf820f146e,SOURCE,checks/C3771-C3775.jsonl,TestC3773SyncError,同步错误终态为失败并带错误分类
 C3774,PASS,2160328f2fab9a2b45b171e894da5dbf820f146e,SOURCE,checks/C3771-C3775.jsonl,TestC3774CommitFailure,提交阶段失败保持旧目标
 C3775,PASS,2160328f2fab9a2b45b171e894da5dbf820f146e,SOURCE,checks/C3771-C3775.jsonl,TestC3775RetryAfterFailure,释放后重试可成功写出
+C3776,PASS,575e6f59a17e1bd88f05ac8ac9a0d3ce4778fa84,SOURCE,checks/C3776-C3780.jsonl,TestC3776CancelBeforeWrite,写前取消不留目标与临时文件
+C3777,PASS,575e6f59a17e1bd88f05ac8ac9a0d3ce4778fa84,SOURCE,checks/C3776-C3780.jsonl,TestC3777CancelDuringWrite,写中取消清理part文件
+C3778,PASS,575e6f59a17e1bd88f05ac8ac9a0d3ce4778fa84,SOURCE,checks/C3776-C3780.jsonl,TestC3778CancelAtLastRow,末行阶段取消终态明确
+C3779,PASS,575e6f59a17e1bd88f05ac8ac9a0d3ce4778fa84,SOURCE,checks/C3776-C3780.jsonl,TestC3779CancelBeforeCommit,提交前取消不产生目标
+C3780,PASS,575e6f59a17e1bd88f05ac8ac9a0d3ce4778fa84,SOURCE,checks/C3776-C3780.jsonl,TestC3780CancelOnClose,关窗取消到达终态
