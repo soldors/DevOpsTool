@@ -1,0 +1,26 @@
+{"Time":"2026-11-26T23:57:57.6876573+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T23:57:57.7078963+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses"}
+{"Time":"2026-11-26T23:57:57.7078963+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"=== RUN   TestD31LoopbackStatuses\n"}
+{"Time":"2026-11-26T23:57:57.7128426+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Output":"--- PASS: TestD31LoopbackStatuses (0.00s)\n"}
+{"Time":"2026-11-26T23:57:57.7128426+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31LoopbackStatuses","Elapsed":0}
+{"Time":"2026-11-26T23:57:57.7128426+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD32Truncation"}
+{"Time":"2026-11-26T23:57:57.7128426+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"=== RUN   TestD32Truncation\n"}
+{"Time":"2026-11-26T23:57:57.7150191+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Output":"--- PASS: TestD32Truncation (0.00s)\n"}
+{"Time":"2026-11-26T23:57:57.7150191+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD32Truncation","Elapsed":0}
+{"Time":"2026-11-26T23:57:57.7150191+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD31Timeout"}
+{"Time":"2026-11-26T23:57:57.7150191+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"=== RUN   TestD31Timeout\n"}
+{"Time":"2026-11-26T23:57:58.7169149+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Output":"--- PASS: TestD31Timeout (1.00s)\n"}
+{"Time":"2026-11-26T23:57:58.7169149+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD31Timeout","Elapsed":1}
+{"Time":"2026-11-26T23:57:58.7169149+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped"}
+{"Time":"2026-11-26T23:57:58.7169149+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped","Output":"=== RUN   TestD30StaleSendIDDropped\n"}
+{"Time":"2026-11-26T23:57:58.7175208+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped","Output":"--- PASS: TestD30StaleSendIDDropped (0.00s)\n"}
+{"Time":"2026-11-26T23:57:58.7175208+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestD30StaleSendIDDropped","Elapsed":0}
+{"Time":"2026-11-26T23:57:58.7185626+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers"}
+{"Time":"2026-11-26T23:57:58.7185626+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"=== RUN   TestNight30G59CloseAuditsLiveTransfers\n"}
+{"Time":"2026-11-26T23:57:58.7626174+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 196608 bytes, preserved existing file, and reopened both terminal audit records\n"}
+{"Time":"2026-11-26T23:57:58.7648764+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.05s)\n"}
+{"Time":"2026-11-26T23:57:58.7648764+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Elapsed":0.05}
+{"Time":"2026-11-26T23:57:58.7785306+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T23:57:58.7839871+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.096s\n"}
+{"Time":"2026-11-26T23:57:58.7839871+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.096}
+
