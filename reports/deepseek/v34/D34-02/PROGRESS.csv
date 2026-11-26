@@ -14,13 +14,13 @@ D3912,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrAuth,认证失�
 D3913,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrPermission,权限不足摘要与只读目标建议
 D3914,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrSyntax,SQL 语法错误摘要与定位提示
 D3915,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrTimeout,执行超时摘要与缩小范围及压缩长消息
-D3916,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
-D3917,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
-D3918,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
-D3919,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
-D3920,PASS,baf51dee,INJECT,checks/D3916-3920-json.log,,
-D3921,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
-D3922,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
-D3923,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
-D3924,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
-D3925,PASS,0df3f452,INJECT,checks/D3921-3925-json.log,,
+D3916,PASS,63272745,INJECT,checks/D3916-3920-json.log,TestV34RecoverySelection,失败后选区仍在可直接改语句
+D3917,PASS,63272745,INJECT,checks/D3916-3920-json.log,TestV34RecoveryReconnect,再次执行走真实提交并生成新RunID
+D3918,PASS,63272745,INJECT,checks/D3916-3920-json.log,TestV34RecoveryRerun,run分发启动新运行
+D3919,PASS,63272745,INJECT,checks/D3916-3920-json.log,TestV34RecoveryHistory,历史标签真实分发切换
+D3920,PASS,63272745,INJECT,checks/D3916-3920-json.log,TestV34RecoveryCancelEdit,取消后编辑器仍可写
+D3921,PASS,b63cf877,INJECT,checks/D3921-3925-json.log,TestV34RaceCancelSuccess,晚到成功事件不覆盖已取消状态
+D3922,PASS,b63cf877,INJECT,checks/D3921-3925-json.log,TestV34TabSwitchTimeline,时间线按会话独立
+D3923,PASS,b63cf877,INJECT,checks/D3921-3925-json.log,TestV34ModuleTimeline,状态在模块往返后保持
+D3924,PASS,b63cf877,INJECT,checks/D3921-3925-json.log,TestV34CloseBgTab,关后台标签不影响活动状态
+D3925,PASS,b63cf877,INJECT,checks/D3921-3925-json.log,TestV34RapidRerun,两次提交得到不同RunID
