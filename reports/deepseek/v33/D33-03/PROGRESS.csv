@@ -9,3 +9,8 @@ D3707,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyCJKSurrogate,�
 D3708,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyDecimal,20位整数+9位小数原值不变 负小数保留
 D3709,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyAfterRowSwitch,切换选中行后两次复制各取当前行
 D3710,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyRetryAfterFail,失败返回false后立即重试写入一次
+D3711,PASS,ba22c36d,INJECT,checks/D3711-3715-json.log,TestV33StaleRowClick,换代后旧快照行点击不打开详情
+D3712,PASS,ba22c36d,INJECT,checks/D3711-3715-json.log,TestV33CopyThenSwitchSession,切会话后旧快照复制不写入
+D3713,PASS,ba22c36d,INJECT,checks/D3711-3715-json.log,TestV33DetailFocusLossRepaint,失焦重绘不关闭详情 重新聚焦仍可用
+D3714,PASS,ba22c36d,INJECT,checks/D3711-3715-json.log,TestV33RefreshPrependIdentity,前插一行后原源行索引整体+1且仍可定位
+D3715,PASS,ba22c36d,INJECT,checks/D3711-3715-json.log,TestV33SelectedRowDisappears,选中行被过滤后收敛到可见范围
