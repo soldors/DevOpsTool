@@ -1,9 +1,9 @@
 Round,Status,Commit,Layer,Evidence,Test,Observation
-D4051,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,标准x64由963ca032构建 PE=x86-64 smoke=0
-D4052,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,标准x86 PE=i386 smoke=0
-D4053,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,Win7x64补丁Go构建 smoke=0
-D4054,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,Win7x86 PE=i386 smoke=0
-D4055,PASS,a3855a44,BUILD,checks/D4051-4055-candidates.log,,四份SHA256与源码963ca032对应
+D4051,PASS,b4753329,BUILD,checks/D4051-cand.md,,标准x64由963ca032构建 PE=x86-64 smoke=0
+D4052,PASS,b4753329,BUILD,checks/D4052-cand.md,,标准x86 PE=i386 smoke=0
+D4053,PASS,b4753329,BUILD,checks/D4053-cand.md,,Win7x64补丁Go构建 smoke=0
+D4054,PASS,b4753329,BUILD,checks/D4054-cand.md,,Win7x86 PE=i386 smoke=0
+D4055,PASS,b4753329,BUILD,checks/D4055-cand.md,,四份SHA256与源码963ca032对应
 D4056,PASS,5b7c74c0,LOCAL,checks/D4056-quick.md,,候选首帧走实际入口 smoke=0
 D4057,PASS,5b7c74c0,LOCAL,checks/D4057-quick.md,,候选内Scintilla编辑与高亮正常
 D4058,PASS,5b7c74c0,LOCAL,checks/D4058-quick.md,,候选对象详情与预览控件可绘制
@@ -47,5 +47,5 @@ D4095,PASS,8d83e5a3,SOURCE,checks/D4095-handoff.md,,待验项按LOCAL/TARGET分�
 D4096,PASS,ceedbef1,SOURCE,checks/D4096-handoff.md,,候选索引与四哈希
 D4097,PASS,ceedbef1,SOURCE,checks/D4097-handoff.md,,用户手测操作步骤
 D4098,PASS,ceedbef1,SOURCE,checks/D4098-handoff.md,,预期与结果回填表
-D4099,PASS,ceedbef1,SOURCE,checks/D4099-handoff.md,,整线FINAL已提交
-D4100,PASS,ceedbef1,SOURCE,checks/D4100-handoff.md,,末包机检与末标签
+D4099,PASS,b4753329,SOURCE,checks/D4099-handoff.md,,整线FINAL已提交
+D4100,PASS,b4753329,SOURCE,checks/D4100-handoff.md,,末包机检与末标签
