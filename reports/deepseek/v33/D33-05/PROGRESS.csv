@@ -9,3 +9,8 @@ D3807,PASS,a67c9904,BUILD,checks/D3807-diag.md,,MISSING exit=3
 D3808,PASS,a67c9904,BUILD,checks/D3808-diag.md,,HASH_MISMATCH exit=4
 D3809,PASS,a67c9904,BUILD,checks/D3809-diag.md,,ARCH_MISMATCH exit=5
 D3810,PASS,a67c9904,BUILD,checks/D3810-diag.md,,SMOKE_FAIL exit=6
+D3811,PASS,7b747797,SOURCE,checks/D3811-win7.md,,Win7 x86 用户旧包范围：历史通过仅对应 a2be99f 候选 本轮新 SHA 需实机复跑
+D3812,PARTIAL,7b747797,TARGET,checks/D3812-win7.md,,Win7 x86 新版首帧需目标机
+D3813,PARTIAL,7b747797,TARGET,checks/D3813-win7.md,,Win7 x64 新版首帧需目标机
+D3814,PARTIAL,7b747797,TARGET,checks/D3814-win7.md,,Win7 编辑器输入需目标机
+D3815,PARTIAL,7b747797,TARGET,checks/D3815-win7.md,,Win7 关窗重开需目标机
