@@ -48,3 +48,4 @@ D3746,PASS,61c8fc9e,SOURCE,checks/D3746-source-row-sample.md,,宽表源行样本
 D3747,PASS,61c8fc9e,SOURCE,checks/D3747-file-hash-sample.md,,导出文件样本(BOM+CRLF+3列)与哈希复验方式
 D3748,PASS,61c8fc9e,SOURCE,checks/D3748-original-readback.md,,NULL/空串/高精度/代理对原值回读样本
 D3749,PASS,61c8fc9e,SOURCE,checks/D3749-failure-focus.md,,七类故障与焦点证据及逐个复验命令
+D3750,PASS,eec59257,SOURCE,checks/D3749-failure-focus.md,,包FINAL/INTEGRATION提交 交接D33-04
