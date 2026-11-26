@@ -34,8 +34,8 @@ C3732,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.js
 C3733,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3733ExtraCells,越界单元不参与统计且不panic
 C3734,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3734CancelStatistics,统计为纯函数 取消只需停止调用
 C3735,PASS,4a4aea78eea0549f107ac4e4ceac762aba676515,SOURCE,checks/C3731-C3735.jsonl,TestC3735ConcurrentClose,四路并发只读概览无快照写入
-C3736,PASS,3afcf5f1e6e7e40a3fb8cf466d8c0250195ac41f,SOURCE,checks/C3736-C3740-bench.log,BenchmarkC3736Overview1k8,1k×8 50次 587us/op 6.8KB 29档
-C3737,PASS,3afcf5f1e6e7e40a3fb8cf466d8c0250195ac41f,SOURCE,checks/C3736-C3740-bench.log,BenchmarkC3737Overview10k12,10k×12 50次 8.35ms/op 83.6KB 213档
-C3738,PASS,3afcf5f1e6e7e40a3fb8cf466d8c0250195ac41f,SOURCE,checks/C3736-C3740-bench.log,BenchmarkC3738OverviewMixed,混合类型2k×6 1.04ms/op 9.6KB 47档
-C3739,PASS,3afcf5f1e6e7e40a3fb8cf466d8c0250195ac41f,SOURCE,checks/C3736-C3740-bench.log,BenchmarkC3739OverviewLongField,超长字段2k×4 18.3ms/op 15.9KB 87档
-C3740,PASS,3afcf5f1e6e7e40a3fb8cf466d8c0250195ac41f,SOURCE,checks/C3736-C3740-bench.log,BenchmarkC3740OverviewRepeat,同视图重复读取 669us/op 93.7KB 1775档
+C3736,PASS,a4c341ca111268aa766aac2a734a6b0b34e40798,SOURCE,checks/C3736-C3740-bench.txt,,1k×8 50次 587us/op 6.8KB 29档
+C3737,PASS,a4c341ca111268aa766aac2a734a6b0b34e40798,SOURCE,checks/C3736-C3740-bench.txt,,10k×12 50次 8.35ms/op 83.6KB 213档
+C3738,PASS,a4c341ca111268aa766aac2a734a6b0b34e40798,SOURCE,checks/C3736-C3740-bench.txt,,混合类型2k×6 1.04ms/op 9.6KB 47档
+C3739,PASS,a4c341ca111268aa766aac2a734a6b0b34e40798,SOURCE,checks/C3736-C3740-bench.txt,,超长字段2k×4 18.3ms/op 15.9KB 87档
+C3740,PASS,a4c341ca111268aa766aac2a734a6b0b34e40798,SOURCE,checks/C3736-C3740-bench.txt,,同视图重复读取 669us/op 93.7KB 1775档
