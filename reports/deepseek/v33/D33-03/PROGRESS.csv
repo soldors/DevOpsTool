@@ -34,3 +34,8 @@ D3732,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistPrependKeepsOld
 D3733,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistFilteredAway,记录删除后回焦restab或历史行
 D3734,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistFailureRefocus,失败历史详情打开后入口命中仍注册
 D3735,PASS,fffc8adb,INJECT,checks/D3731-3735-json.log,TestV33HistRedactedSummary,历史摘要不含草稿字面量与原始SELECT
+D3736,PASS,dd533b68,INJECT,checks/D3736-3740-json.log,TestV33ExportProgress,导出进度事件可读且不触发查询 runningSession不变
+D3737,PASS,dd533b68,INJECT,checks/D3736-3740-json.log,TestV33ExportCancelResponse,取消终态更新phase且不留running
+D3738,PASS,dd533b68,INJECT,checks/D3736-3740-json.log,TestV33ExportTargetBusy,目标目录不存在时失败终态且不留半成品
+D3739,PASS,dd533b68,INJECT,checks/D3736-3740-json.log,TestV33ExportReopenDialog,取消后重开对话框再次导出成功
+D3740,PASS,dd533b68,INJECT,checks/D3736-3740-json.log,TestV33ExportOtherTabWorks,导出期间另一标签仍可执行且文件已生成
