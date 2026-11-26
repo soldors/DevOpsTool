@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D4001,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34StartupCenter,1920工作区内居中且左右留白近似相等
+D4002,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34StartupSmallScreen,800x600小屏窗口夹紧尺寸为正
+D4003,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34StartupNegativeOrigin,负坐标工作区内窗口不越界
+D4004,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34MaximizeRestoreRect,最大化与还原间客户区尺寸可恢复
+D4005,PASS,a1ab0485,INJECT,checks/D4001-4005-json.log,TestV34StartupStalePreviousPosition,工作区外前次位置被丢弃并重新居中
