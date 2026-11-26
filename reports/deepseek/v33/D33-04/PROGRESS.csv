@@ -24,3 +24,8 @@ D3772,PARTIAL,c34bb51b,LOCAL,checks/D3772-narrator.md,,SQL 状态播报需讲述
 D3773,PARTIAL,c34bb51b,LOCAL,checks/D3773-narrator.md,,结果详情播报需讲述人
 D3774,PARTIAL,c34bb51b,LOCAL,checks/D3774-narrator.md,,查询失败播报需讲述人
 D3775,PARTIAL,c34bb51b,LOCAL,checks/D3775-narrator.md,,前台顺序播报需讲述人
+D3776,PASS,c37a8c78,INJECT,checks/D3776-timing.md,,同帧合并：同一视图重复发布零计划（v32 D3514）
+D3777,PASS,c37a8c78,INJECT,checks/D3777-timing.md,,短时间启停：启停计划成对出现且首尾相同为零（v32 D3529）
+D3778,PASS,c37a8c78,INJECT,checks/D3778-timing.md,,重复属性：同值不产生重复计划（v32 D3514）
+D3779,PASS,c37a8c78,INJECT,checks/D3779-timing.md,,切页事件：结构事件按视图差异生成（v32 D3513）
+D3780,PASS,c37a8c78,INJECT,checks/D3780-timing.md,,窗口销毁：释放后缓存归零（v32 D3530）
