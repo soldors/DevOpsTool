@@ -14,3 +14,8 @@ D4062,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,哈希不符退出4
 D4063,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,架构不符退出5
 D4064,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,冒烟失败退出6
 D4065,PASS,3d2c5ab6,BUILD,checks/D4061-4065-verify.log,,正常路径退出0
+D4066,PASS,d11c832c,SOURCE,checks/D4066-env.md,,旧记录范围仅对应a2be99f历史签收
+D4067,PARTIAL,d11c832c,TARGET,checks/D4067-env.md,,新包Win7x86首帧需目标机
+D4068,PARTIAL,d11c832c,TARGET,checks/D4068-env.md,,新包中文输入需目标机
+D4069,PARTIAL,d11c832c,TARGET,checks/D4069-env.md,,新包导出需目标机
+D4070,PARTIAL,d11c832c,TARGET,checks/D4070-env.md,,重开与回焦需目标机
