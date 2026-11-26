@@ -19,3 +19,8 @@ D3817,PARTIAL,78f55460,TARGET,checks/D3817-system.md,,Win11 首帧需独立目�
 D3818,PARTIAL,78f55460,TARGET,checks/D3818-system.md,,目标机模态回焦需实机
 D3819,PARTIAL,78f55460,TARGET,checks/D3819-system.md,,目标机组合输入需实机
 D3820,PARTIAL,78f55460,TARGET,checks/D3820-system.md,,目标机 125% 对照需实机
+D3821,PARTIAL,d1699a0c,SOURCE,checks/D3821-remote.md,,跨 DPI 放置需双屏目标机
+D3822,PARTIAL,d1699a0c,SOURCE,checks/D3822-remote.md,,负坐标屏需目标机
+D3823,PARTIAL,d1699a0c,SOURCE,checks/D3823-remote.md,,RDP 断开需远程会话
+D3824,PARTIAL,d1699a0c,SOURCE,checks/D3824-remote.md,,RDP 重连需远程会话
+D3825,PASS,d1699a0c,SOURCE,checks/D3825-remote.md,,模拟样本对应表：SIM_DPI 96/120/144（v32 D3393）与本机 150%（D3646）与目标项逐条对应，见 D3825 表
