@@ -5,3 +5,4 @@
 | 结果归属 | `resultSnapshot.runID` + 会话视图 | v32 D3456/D3458，本包 D3670 |
 | 历史归属 | `addHistoryFor(s,e)` 按会话 | D3655/D3684 |
 摘要：真实发送文本 = `sqltext.Locate(text, sel)`；浏览上下文不参与发送（D3656 已断言）。
+<!-- group10 -->

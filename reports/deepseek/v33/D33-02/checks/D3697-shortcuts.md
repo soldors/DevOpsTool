@@ -4,3 +4,4 @@
 | Esc | 关闭查找/模态/详情 | D3609/D3635、D3665 |
 | Ctrl+Tab | `cycleTab` → `activateSession` | D33-01 D3601（会话稳定焦点） |
 | Enter（目录项） | `dispatch("catalog-item")` | D3662 PARTIAL（需 live） |
+<!-- group10 -->
