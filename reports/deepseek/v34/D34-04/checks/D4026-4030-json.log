@@ -1,0 +1,20 @@
+{"Time":"2026-11-26T13:25:27.2599449+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T13:25:27.2840072+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardPreviewTarget"}
+{"Time":"2026-11-26T13:25:27.2840072+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardPreviewTarget","Output":"=== RUN   TestV34KeyboardPreviewTarget\n"}
+{"Time":"2026-11-26T13:25:28.2045774+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardPreviewTarget","Output":"--- PASS: TestV34KeyboardPreviewTarget (0.92s)\n"}
+{"Time":"2026-11-26T13:25:28.2045774+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardPreviewTarget","Elapsed":0.92}
+{"Time":"2026-11-26T13:25:28.2045774+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardDetailClose"}
+{"Time":"2026-11-26T13:25:28.2045774+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardDetailClose","Output":"=== RUN   TestV34KeyboardDetailClose\n"}
+{"Time":"2026-11-26T13:25:29.935552+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardDetailClose","Output":"--- PASS: TestV34KeyboardDetailClose (1.73s)\n"}
+{"Time":"2026-11-26T13:25:29.935552+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardDetailClose","Elapsed":1.73}
+{"Time":"2026-11-26T13:25:29.935552+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardExport"}
+{"Time":"2026-11-26T13:25:29.935552+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardExport","Output":"=== RUN   TestV34KeyboardExport\n"}
+{"Time":"2026-11-26T13:25:30.6615045+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardExport","Output":"--- PASS: TestV34KeyboardExport (0.73s)\n"}
+{"Time":"2026-11-26T13:25:30.6615045+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardExport","Elapsed":0.73}
+{"Time":"2026-11-26T13:25:30.6615045+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardFindToggle"}
+{"Time":"2026-11-26T13:25:30.6615045+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardFindToggle","Output":"=== RUN   TestV34KeyboardFindToggle\n"}
+{"Time":"2026-11-26T13:25:30.6620291+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardFindToggle","Output":"--- PASS: TestV34KeyboardFindToggle (0.00s)\n"}
+{"Time":"2026-11-26T13:25:30.6620291+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardFindToggle","Elapsed":0}
+{"Time":"2026-11-26T13:25:30.670863+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T13:25:30.681306+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t3.421s\n"}
+{"Time":"2026-11-26T13:25:30.681306+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":3.421}
