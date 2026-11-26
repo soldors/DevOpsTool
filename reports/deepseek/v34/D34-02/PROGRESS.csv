@@ -24,3 +24,8 @@ D3922,PASS,341867bf,INJECT,checks/D3921-3925-json.log,TestV34TabSwitchTimeline,�
 D3923,PASS,341867bf,INJECT,checks/D3921-3925-json.log,TestV34ModuleTimeline,状态在模块往返后保持
 D3924,PASS,341867bf,INJECT,checks/D3921-3925-json.log,TestV34CloseBgTab,关后台标签不影响活动状态
 D3925,PASS,341867bf,INJECT,checks/D3921-3925-json.log,TestV34RapidRerun,两次提交得到不同RunID
+D3926,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripCompact760,760宽状态条不越结果区且入口可达
+D3927,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripCompact1000,1000宽摘要与历史入口同条可见
+D3928,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripLongConnectionName,长连接名不挤出恢复入口
+D3929,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripDark,深色下状态条与入口可用
+D3930,PASS,782785e4,INJECT,checks/D3926-3930-json.log,TestV34StripHighDPI,192DPI状态条命中在结果区内
