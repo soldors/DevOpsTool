@@ -126,38 +126,83 @@ func TestV34DetailStaleObject(t *testing.T) {
 	d.paintFrame(dc, d.layout.client, false)
 }
 
-// D3856–D3860：列概览的序号/类型/可空与来源。
-func TestV34ColumnOverview(t *testing.T) {
+// D3857: 列序与类型（按 Position 排序）。
+func TestV34ColumnOrderAndType(t *testing.T) {
+	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
+	defer freeDC(0, dc)
+	s := d.app.currentSession()
+	s.catalog.columns = []core.ColumnInfo{
+		{Name: "total_amount", TypeName: "numeric(18,2)", Position: 3},
+		{Name: "id", TypeName: "bigint", Position: 1},
+		{Name: "note", TypeName: "text", Position: 2},
+	}
+	meta := v34ObjectMetaFor(d)
+	if len(meta.Columns) != 3 {
+		t.Fatalf("columns=%d", len(meta.Columns))
+	}
+	if meta.Columns[0].Name != "total_amount" || meta.Columns[0].Type != "numeric(18,2)" {
+		t.Fatalf("col0=%+v", meta.Columns[0])
+	}
+	if meta.Columns[0].Index != 3 || meta.Columns[1].Index != 1 {
+		t.Fatalf("index not from Position: %+v %+v", meta.Columns[0], meta.Columns[1])
+	}
+}
+
+// D3858: 可空标记与默认值来源。
+func TestV34ColumnNullable(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{
 		{Name: "id", TypeName: "bigint", Nullable: false, Position: 1},
-		{Name: "订单号", TypeName: "text", Nullable: true, Position: 2},
-		{Name: "total_amount", TypeName: "numeric(18,2)", Nullable: true, Position: 3},
-		{Name: "生成列", TypeName: "text", Nullable: true, Position: 4, Default: "''::text"},
+		{Name: "note", TypeName: "text", Nullable: true, Position: 2},
+		{Name: "gen", TypeName: "text", Nullable: true, Default: "''::text", Position: 3},
 	}
 	meta := v34ObjectMetaFor(d)
-	if len(meta.Columns) != 4 {
-		t.Fatalf("columns=%d", len(meta.Columns))
+	if meta.Columns[0].Nullable {
+		t.Fatalf("id wrongly nullable")
 	}
-	if meta.Columns[0].Index != 1 || meta.Columns[0].Type != "bigint" || meta.Columns[0].Nullable {
-		t.Fatalf("col0=%+v", meta.Columns[0])
+	if !meta.Columns[1].Nullable || !meta.Columns[2].Nullable {
+		t.Fatalf("nullable flags lost")
 	}
-	if meta.Columns[1].Name != "订单号" || !meta.Columns[1].Nullable {
-		t.Fatalf("cjk col=%+v", meta.Columns[1])
-	}
-	if meta.Columns[2].Type != "numeric(18,2)" {
-		t.Fatalf("type=%q", meta.Columns[2].Type)
-	}
-	// 长字段名不丢
-	long := strings.Repeat("very_long_column_", 8)
-	s.catalog.columns = []core.ColumnInfo{{Name: long, TypeName: "text", Position: 1}}
-	if got := v34ObjectMetaFor(d); got.Columns[0].Name != long {
-		t.Fatalf("long name lost")
+	if meta.Columns[2].Default != "''::text" {
+		t.Fatalf("default lost: %q", meta.Columns[2].Default)
 	}
 }
 
+// D3859: 超长列名完整保留且可进限定预览。
+func TestV34ColumnLongName(t *testing.T) {
+	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
+	defer freeDC(0, dc)
+	long := strings.Repeat("very_long_column_", 8)
+	s := d.app.currentSession()
+	s.catalog.columns = []core.ColumnInfo{{Name: long, TypeName: "text", Position: 1}}
+	meta := v34ObjectMetaFor(d)
+	if meta.Columns[0].Name != long {
+		t.Fatalf("long name truncated")
+	}
+	if sqlText := v34PreviewSQL(meta); !strings.Contains(sqlText, long) {
+		t.Fatalf("preview missing long column: %q", sqlText)
+	}
+}
+
+// D3860: 中文列名原样展示（不加引号也可读）。
+func TestV34ColumnCJKName(t *testing.T) {
+	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
+	defer freeDC(0, dc)
+	s := d.app.currentSession()
+	s.catalog.columns = []core.ColumnInfo{
+		{Name: "订单号", TypeName: "text", Nullable: true, Position: 1},
+		{Name: "金额", TypeName: "numeric(18,2)", Position: 2},
+	}
+	meta := v34ObjectMetaFor(d)
+	if meta.Columns[0].Name != "订单号" || meta.Columns[1].Name != "金额" {
+		t.Fatalf("cjk names lost: %+v", meta.Columns)
+	}
+	if sqlText := v34PreviewSQL(meta); !strings.Contains(sqlText, "订单号") || !strings.Contains(sqlText, "金额") {
+		t.Fatalf("preview missing cjk columns: %q", sqlText)
+	}
+}
 // 空元数据：无列时给出能力不可用回退，预览仍可生成 SELECT *。
 func TestV34EmptyColumnMetadata(t *testing.T) {
 	d, dc := v34detailWin(t, "custom.unknown_table", "orders-prod")
@@ -174,5 +219,7 @@ func TestV34EmptyColumnMetadata(t *testing.T) {
 		t.Fatalf("preview=%q", sqlText)
 	}
 }
+
+
 
 
