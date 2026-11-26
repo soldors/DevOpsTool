@@ -44,3 +44,8 @@ D3892,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailModuleSwitch,
 D3893,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailReflow,重排到900宽后预览语句与对象不变
 D3894,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailCloseReopen,关闭详情再打开保留选中行
 D3895,PASS,70eba3ae,INJECT,checks/D3891-3895-json.log,TestV34DetailOldResult,旧RunID事件不改对象与当前RunID
+D3896,PASS,9c8cead5,SOURCE,checks/D3896-handoff.md,,对象树点击 → 详情（限定名/列概览）→ 预览语句 → 插入当前或新标签；最短路径 4 步，均为现有入口
+D3897,PASS,9c8cead5,SOURCE,checks/D3897-handoff.md,,未接 Core C34-01：本包只用已有目录快照与演示列；回环列元数据在 Core 契约审定后由 D34-01 消费
+D3898,PASS,9c8cead5,SOURCE,checks/D3898-handoff.md,,详情打开→预览按钮（键盘可达）→关闭详情回焦对象树；真实派发待 dispatch 委派（D3871-D3875）
+D3899,PASS,9c8cead5,SOURCE,checks/D3899-handoff.md,,需要 Core 提供：列类型/可空/默认值/注释、限定名、预览文本生成；本包 UI 已按字段就位
+D3900,PASS,9c8cead5,SOURCE,checks/D3900-handoff.md,,见 FINAL.md 与 INTEGRATION.md
