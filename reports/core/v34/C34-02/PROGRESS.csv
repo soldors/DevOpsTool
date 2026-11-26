@@ -24,3 +24,8 @@ C3672,PASS,1158422cc89e99dbb4ae873f0d9d7550b695c6bc,SOURCE,checks/C3671-C3675-ta
 C3673,PASS,1158422cc89e99dbb4ae873f0d9d7550b695c6bc,SOURCE,checks/C3671-C3675-target-binding.jsonl,TestC3673DatabaseSwitch,切数据库诊断归各自目标
 C3674,PASS,1158422cc89e99dbb4ae873f0d9d7550b695c6bc,SOURCE,checks/C3671-C3675-target-binding.jsonl,TestC3674PermissionRevoked,权限撤销失败仍归冻结目标
 C3675,PASS,1158422cc89e99dbb4ae873f0d9d7550b695c6bc,SOURCE,checks/C3671-C3675-target-binding.jsonl,TestC3675AssetEditedDuringRun,运行期编辑资产不改写事件与快照目标
+C3676,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3676AuditSuccess,成功终态投影含RunID/State/Target且不含SQL正文
+C3677,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3677AuditNoRows,无行终态投影Rows=0且脱敏
+C3678,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3678AuditFailure,失败终态投影仅含ErrorKind分类不含驱动原文
+C3679,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3679AuditCancel,取消终态投影为canceled且脱敏
+C3680,PASS,b5d32c06fa99b528f08d94904b2199bb7dcc2c65,SOURCE,checks/C3676-C3685-audit-legacy.jsonl,TestC3680AuditTimeout,超时终态投影为timed-out且脱敏
