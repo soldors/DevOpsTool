@@ -4,3 +4,8 @@ D3802,PASS,736a7234,BUILD,checks/D3802-candidate.md,,标准 x86 PE=i386 smoke=0
 D3803,PASS,736a7234,BUILD,checks/D3803-candidate.md,,Win7 x64 用补丁 Go 构建 PE=x86-64 smoke=0
 D3804,PASS,736a7234,BUILD,checks/D3804-candidate.md,,Win7 x86 用补丁 Go 构建 PE=i386 smoke=0
 D3805,PASS,736a7234,BUILD,checks/D3805-candidate.md,,四份 SHA256 与源码 12508663 对应
+D3806,PASS,a67c9904,BUILD,checks/D3806-diag.md,,OK exit=0 正常路径
+D3807,PASS,a67c9904,BUILD,checks/D3807-diag.md,,MISSING exit=3
+D3808,PASS,a67c9904,BUILD,checks/D3808-diag.md,,HASH_MISMATCH exit=4
+D3809,PASS,a67c9904,BUILD,checks/D3809-diag.md,,ARCH_MISMATCH exit=5
+D3810,PASS,a67c9904,BUILD,checks/D3810-diag.md,,SMOKE_FAIL exit=6
