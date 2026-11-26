@@ -112,6 +112,8 @@ func TestClassifyServerErrors(t *testing.T) {
 		{"28000", core.ErrAuth, "认证规格无效"},
 		{"42501", core.ErrPermission, "权限不足（只读拒绝写入）"},
 		{"3D000", core.ErrNotFound, "库不存在"},
+		{"42P01", core.ErrNotFound, "对象不存在或预览失效"},
+		{"42703", core.ErrInvalid, "预览列失效"},
 		{"57014", core.ErrCanceled, "语句取消/statement_timeout"},
 	}
 	for _, c := range cases {
