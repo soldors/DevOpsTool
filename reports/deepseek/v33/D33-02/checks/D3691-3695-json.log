@@ -1,0 +1,24 @@
+{"Time":"2026-11-26T08:39:38.8607002+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T08:39:38.9027487+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33LongSQLLabelKeepsOps"}
+{"Time":"2026-11-26T08:39:38.9027487+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33LongSQLLabelKeepsOps","Output":"=== RUN   TestV33LongSQLLabelKeepsOps\n"}
+{"Time":"2026-11-26T08:39:40.0007436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33LongSQLLabelKeepsOps","Output":"--- PASS: TestV33LongSQLLabelKeepsOps (1.10s)\n"}
+{"Time":"2026-11-26T08:39:40.0007436+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33LongSQLLabelKeepsOps","Elapsed":1.1}
+{"Time":"2026-11-26T08:39:40.0007436+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33EmptyDraftRefused"}
+{"Time":"2026-11-26T08:39:40.0007436+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33EmptyDraftRefused","Output":"=== RUN   TestV33EmptyDraftRefused\n"}
+{"Time":"2026-11-26T08:39:40.828355+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33EmptyDraftRefused","Output":"--- PASS: TestV33EmptyDraftRefused (0.83s)\n"}
+{"Time":"2026-11-26T08:39:40.828355+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33EmptyDraftRefused","Elapsed":0.83}
+{"Time":"2026-11-26T08:39:40.828355+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33FailureMessageMultiline"}
+{"Time":"2026-11-26T08:39:40.828355+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33FailureMessageMultiline","Output":"=== RUN   TestV33FailureMessageMultiline\n"}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33FailureMessageMultiline","Output":"--- PASS: TestV33FailureMessageMultiline (0.62s)\n"}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33FailureMessageMultiline","Elapsed":0.62}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ProdReadonlyBadges"}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ProdReadonlyBadges","Output":"=== RUN   TestV33ProdReadonlyBadges\n"}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ProdReadonlyBadges","Output":"--- PASS: TestV33ProdReadonlyBadges (0.00s)\n"}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ProdReadonlyBadges","Elapsed":0}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ActionLinkageText"}
+{"Time":"2026-11-26T08:39:41.4461011+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ActionLinkageText","Output":"=== RUN   TestV33ActionLinkageText\n"}
+{"Time":"2026-11-26T08:39:41.44686+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ActionLinkageText","Output":"--- PASS: TestV33ActionLinkageText (0.00s)\n"}
+{"Time":"2026-11-26T08:39:41.44686+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV33ActionLinkageText","Elapsed":0}
+{"Time":"2026-11-26T08:39:41.4525419+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T08:39:41.4598834+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t2.599s\n"}
+{"Time":"2026-11-26T08:39:41.4598834+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":2.599}
