@@ -1,0 +1,5 @@
+D3831 GDI冒烟 exit=0
+D3832 paintprobe RESULT=PASS | gdi-handles start=104 end=103 delta=-1
+D3833 keyboardprobe ok=6
+D3834 UIA接收 root=True exit=0
+D3835 关闭后残留=0
