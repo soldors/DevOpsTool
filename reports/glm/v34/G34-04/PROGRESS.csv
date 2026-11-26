@@ -44,8 +44,8 @@ G4042,PASS,4212f10934bbc0f99a2ab9cb7a554861d234a0de,SOURCE,checks/G4041-G4044.js
 G4043,PASS,4212f10934bbc0f99a2ab9cb7a554861d234a0de,SOURCE,checks/G4041-G4044.jsonl,TestG84RequestRowNarrowNeverOverlapsSend,长字段窄行下不与发送按钮重叠
 G4044,PASS,4212f10934bbc0f99a2ab9cb7a554861d234a0de,SOURCE,checks/G4041-G4044.jsonl,TestG85EditFocusBorderContract,模拟DPI下重点可见
 G4045,PARTIAL,4212f10934bbc0f99a2ab9cb7a554861d234a0de,LOCAL,checks/G4045-local.md,,资产页真实前台IME需独占桌面
-G4046,PASS,6e214188d1c8eb9276b24c5a600731eead854c11,SOURCE,checks/G4046-handoff.md,,稳定ID与正常编辑搜索证据
-G4047,PASS,6e214188d1c8eb9276b24c5a600731eead854c11,SOURCE,checks/G4047-handoff.md,,读回文件与原子写证据
-G4048,PASS,6e214188d1c8eb9276b24c5a600731eead854c11,SOURCE,checks/G4048-handoff.md,,错误定位分类证据
-G4049,PASS,6e214188d1c8eb9276b24c5a600731eead854c11,SOURCE,checks/G4049-handoff.md,,跨线接线清单
-G4050,PASS,6e214188d1c8eb9276b24c5a600731eead854c11,SOURCE,checks/G4050-handoff.md,,包FINAL与INTEGRATION提交
+G4046,PASS,d2fdc5100e46a89ea8cbc58a1661e4c363f4d985,SOURCE,checks/G4046-handoff.md,,稳定ID与正常编辑搜索证据
+G4047,PASS,d2fdc5100e46a89ea8cbc58a1661e4c363f4d985,SOURCE,checks/G4047-handoff.md,,读回文件与原子写证据
+G4048,PASS,d2fdc5100e46a89ea8cbc58a1661e4c363f4d985,SOURCE,checks/G4048-handoff.md,,错误定位分类证据
+G4049,PASS,d2fdc5100e46a89ea8cbc58a1661e4c363f4d985,SOURCE,checks/G4049-handoff.md,,跨线接线清单
+G4050,PASS,d2fdc5100e46a89ea8cbc58a1661e4c363f4d985,SOURCE,checks/G4050-handoff.md,,包FINAL与INTEGRATION提交
