@@ -1,0 +1,28 @@
+{"Time":"2026-11-26T15:04:24.2397432+08:00","Action":"start","Package":"opstool/internal/core/exec"}
+{"Time":"2026-11-26T15:04:24.2512292+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3671SessionWithTwoAssets"}
+{"Time":"2026-11-26T15:04:24.2512292+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3671SessionWithTwoAssets","Output":"=== RUN   TestC3671SessionWithTwoAssets\n"}
+{"Time":"2026-11-26T15:04:24.2538928+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3671SessionWithTwoAssets","Output":"--- PASS: TestC3671SessionWithTwoAssets (0.00s)\n"}
+{"Time":"2026-11-26T15:04:24.2599015+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3671SessionWithTwoAssets","Elapsed":0}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3672TargetNameRewrite"}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3672TargetNameRewrite","Output":"=== RUN   TestC3672TargetNameRewrite\n"}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3672TargetNameRewrite","Output":"--- PASS: TestC3672TargetNameRewrite (0.00s)\n"}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3672TargetNameRewrite","Elapsed":0}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3673DatabaseSwitch"}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3673DatabaseSwitch","Output":"=== RUN   TestC3673DatabaseSwitch\n"}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3673DatabaseSwitch","Output":"--- PASS: TestC3673DatabaseSwitch (0.00s)\n"}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3673DatabaseSwitch","Elapsed":0}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3674PermissionRevoked"}
+{"Time":"2026-11-26T15:04:24.2604172+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3674PermissionRevoked","Output":"=== RUN   TestC3674PermissionRevoked\n"}
+{"Time":"2026-11-26T15:04:24.261513+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3674PermissionRevoked","Output":"--- PASS: TestC3674PermissionRevoked (0.00s)\n"}
+{"Time":"2026-11-26T15:04:24.261513+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3674PermissionRevoked","Elapsed":0}
+{"Time":"2026-11-26T15:04:24.261513+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3675AssetEditedDuringRun"}
+{"Time":"2026-11-26T15:04:24.261513+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3675AssetEditedDuringRun","Output":"=== RUN   TestC3675AssetEditedDuringRun\n"}
+{"Time":"2026-11-26T15:04:24.2626803+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3675AssetEditedDuringRun","Output":"--- PASS: TestC3675AssetEditedDuringRun (0.00s)\n"}
+{"Time":"2026-11-26T15:04:24.2626803+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3675AssetEditedDuringRun","Elapsed":0}
+{"Time":"2026-11-26T15:04:24.2626803+08:00","Action":"run","Package":"opstool/internal/core/exec","Test":"TestC3675RetryRequiresCompletedPreviousRun"}
+{"Time":"2026-11-26T15:04:24.2626803+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3675RetryRequiresCompletedPreviousRun","Output":"=== RUN   TestC3675RetryRequiresCompletedPreviousRun\n"}
+{"Time":"2026-11-26T15:04:24.2642608+08:00","Action":"output","Package":"opstool/internal/core/exec","Test":"TestC3675RetryRequiresCompletedPreviousRun","Output":"--- PASS: TestC3675RetryRequiresCompletedPreviousRun (0.00s)\n"}
+{"Time":"2026-11-26T15:04:24.2642608+08:00","Action":"pass","Package":"opstool/internal/core/exec","Test":"TestC3675RetryRequiresCompletedPreviousRun","Elapsed":0}
+{"Time":"2026-11-26T15:04:24.2642608+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"PASS\n"}
+{"Time":"2026-11-26T15:04:24.2667921+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.027s\n"}
+{"Time":"2026-11-26T15:04:24.2667921+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.027}
