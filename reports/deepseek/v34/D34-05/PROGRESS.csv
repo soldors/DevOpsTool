@@ -14,11 +14,11 @@ D4062,PASS,7c123514,BUILD,checks/D4062-verify.md,,哈希不符退出4
 D4063,PASS,7c123514,BUILD,checks/D4063-verify.md,,架构不符退出5
 D4064,PASS,7c123514,BUILD,checks/D4064-verify.md,,冒烟失败退出6
 D4065,PASS,7c123514,BUILD,checks/D4065-verify.md,,正常路径退出0
-D4066,PASS,e6374f4c,SOURCE,checks/D4066-env.md,,旧记录范围仅对应a2be99f历史签收
-D4067,PARTIAL,e6374f4c,TARGET,checks/D4067-env.md,,新包Win7x86首帧需目标机
-D4068,PARTIAL,e6374f4c,TARGET,checks/D4068-env.md,,新包中文输入需目标机
-D4069,PARTIAL,e6374f4c,TARGET,checks/D4069-env.md,,新包导出需目标机
-D4070,PARTIAL,e6374f4c,TARGET,checks/D4070-env.md,,重开与回焦需目标机
+D4066,PASS,7605a0fe,SOURCE,checks/D4066-env.md,,旧记录范围仅对应a2be99f历史签收
+D4067,PARTIAL,7605a0fe,TARGET,checks/D4067-env.md,,新包Win7x86首帧需目标机
+D4068,PARTIAL,7605a0fe,TARGET,checks/D4068-env.md,,新包中文输入需目标机
+D4069,PARTIAL,7605a0fe,TARGET,checks/D4069-env.md,,新包导出需目标机
+D4070,PARTIAL,7605a0fe,TARGET,checks/D4070-env.md,,重开与回焦需目标机
 D4071,PARTIAL,70714af4,TARGET,checks/D4071-env.md,,Win7x64需目标机
 D4072,PARTIAL,70714af4,TARGET,checks/D4072-env.md,,Win10需目标机
 D4073,PARTIAL,70714af4,TARGET,checks/D4073-env.md,,Win11独立机需目标机
