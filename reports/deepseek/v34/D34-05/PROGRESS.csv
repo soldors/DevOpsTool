@@ -24,11 +24,11 @@ D4072,PARTIAL,acef0c36,TARGET,checks/D4072-env.md,,Win10需目标机
 D4073,PARTIAL,acef0c36,TARGET,checks/D4073-env.md,,Win11独立机需目标机
 D4074,PARTIAL,acef0c36,TARGET,checks/D4074-env.md,,异DPI需目标机
 D4075,PARTIAL,acef0c36,TARGET,checks/D4075-env.md,,RDP需远程会话
-D4076,PARTIAL,fca30c64,LOCAL,checks/D4076-env.md,,微软拼音需独占前台
-D4077,PARTIAL,fca30c64,LOCAL,checks/D4077-env.md,,系统剪贴板需独占前台
-D4078,PARTIAL,fca30c64,LOCAL,checks/D4078-env.md,,原生另存为需独占前台
-D4079,PARTIAL,fca30c64,LOCAL,checks/D4079-env.md,,标题栏实体按键需独占前台
-D4080,PARTIAL,fca30c64,LOCAL,checks/D4080-env.md,,读屏需独占前台
+D4076,PARTIAL,031a733a,LOCAL,checks/D4076-env.md,,微软拼音需独占前台
+D4077,PARTIAL,031a733a,LOCAL,checks/D4077-env.md,,系统剪贴板需独占前台
+D4078,PARTIAL,031a733a,LOCAL,checks/D4078-env.md,,原生另存为需独占前台
+D4079,PARTIAL,031a733a,LOCAL,checks/D4079-env.md,,标题栏实体按键需独占前台
+D4080,PARTIAL,031a733a,LOCAL,checks/D4080-env.md,,读屏需独占前台
 D4081,PARTIAL,659e7a81,LOCAL,checks/D4081-env.md,,空目录持久化需前台复验
 D4082,PASS,659e7a81,INJECT,checks/D4082-env.md,TestV34TargetFontFallback,字体不可用时回退族可测量
 D4083,PARTIAL,659e7a81,LOCAL,checks/D4083-env.md,,文件锁竞争需前台复验
