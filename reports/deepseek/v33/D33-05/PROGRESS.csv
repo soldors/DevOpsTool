@@ -14,3 +14,8 @@ D3812,PARTIAL,7b747797,TARGET,checks/D3812-win7.md,,Win7 x86 新版首帧需目�
 D3813,PARTIAL,7b747797,TARGET,checks/D3813-win7.md,,Win7 x64 新版首帧需目标机
 D3814,PARTIAL,7b747797,TARGET,checks/D3814-win7.md,,Win7 编辑器输入需目标机
 D3815,PARTIAL,7b747797,TARGET,checks/D3815-win7.md,,Win7 关窗重开需目标机
+D3816,PARTIAL,78f55460,TARGET,checks/D3816-system.md,,Win10 首帧需独立目标机
+D3817,PARTIAL,78f55460,TARGET,checks/D3817-system.md,,Win11 首帧需独立目标机（本机 Win11 数值已在 D3646 记录）
+D3818,PARTIAL,78f55460,TARGET,checks/D3818-system.md,,目标机模态回焦需实机
+D3819,PARTIAL,78f55460,TARGET,checks/D3819-system.md,,目标机组合输入需实机
+D3820,PARTIAL,78f55460,TARGET,checks/D3820-system.md,,目标机 125% 对照需实机
