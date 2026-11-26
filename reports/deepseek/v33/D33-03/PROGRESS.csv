@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+D3701,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33HScrollSourceRow,重绘与滚动后可见源行顺序不变
+D3702,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33LastPageKeys,末页连续下键不越界 selected始终小于可见行数
+D3703,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33SortKeepsSelection,排序后原源行仍在可见集且选择在范围内
+D3704,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33FilterClearRestores,过滤收窄后清空恢复完整行数
+D3705,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33ThemeKeepsGrid,切深色后可见行数与选择保持
