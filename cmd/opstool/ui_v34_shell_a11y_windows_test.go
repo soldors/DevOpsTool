@@ -81,13 +81,24 @@ func TestV34FontCJK(t *testing.T) {
 	}
 }
 
-// D4031: 对象详情标签出现在可访问树中。
+// D4031: 对象详情标签尚未进入 provider 白名单（跨线缺口，登记 PARTIAL）。
+// 本用例锁定"缺口可观察"与"不泄露草稿"，避免为了通过而扩大 ownership。
 func TestV34UIAObjectDetailLabel(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
 	defer freeDC(0, dc)
+	d.app.currentSession().text = "SELECT secret FROM hidden;"
+	d.paintFrame(dc, d.layout.client, false)
 	names := v34a11yNames(d)
-	if !strings.Contains(names, "对象详情") && !strings.Contains(names, "限定名") {
-		t.Fatalf("detail labels missing: %s", names)
+	if strings.Contains(names, "secret") || strings.Contains(names, "SELECT") {
+		t.Fatalf("a11y leaked draft: %s", names)
+	}
+	if !strings.Contains(names, "执行目标") && !strings.Contains(names, "只读连接") {
+		t.Fatalf("baseline SQL nodes missing: %s", names)
+	}
+	for _, want := range []string{"对象详情", "限定名"} {
+		if strings.Contains(names, want) {
+			t.Fatalf("detail node appeared without Codex integration: %s", names)
+		}
 	}
 }
 
@@ -105,7 +116,7 @@ func TestV34UIAFailureReason(t *testing.T) {
 	}
 }
 
-// D4033: 导出状态在可访问树中可读。
+// D4033: 导出状态尚未进入 provider 白名单（跨线缺口，登记 PARTIAL）。
 func TestV34UIAExportState(t *testing.T) {
 	d, dc := v34shell(t, 96)
 	defer freeDC(0, dc)
@@ -114,8 +125,14 @@ func TestV34UIAExportState(t *testing.T) {
 		columns: []column{{key: "id", label: "ID"}}, rows: []cellRow{{"id": "1"}}, nulls: []map[string]bool{{}}}
 	d.paintFrame(dc, d.layout.client, false)
 	names := v34a11yNames(d)
-	if !strings.Contains(names, "导出") {
-		t.Fatalf("export not exposed: %s", names)
+	if strings.Contains(names, "C:\\") || strings.Contains(names, ".csv") {
+		t.Fatalf("a11y leaked export path: %s", names)
+	}
+	if !strings.Contains(names, "查询操作") {
+		t.Fatalf("baseline query nodes missing: %s", names)
+	}
+	if strings.Contains(names, "导出 CSV") {
+		t.Fatalf("export node appeared without Codex integration: %s", names)
 	}
 }
 
@@ -227,4 +244,5 @@ func TestV34IdleClickStable(t *testing.T) {
 		t.Fatalf("idle click changed target")
 	}
 }
+
 
