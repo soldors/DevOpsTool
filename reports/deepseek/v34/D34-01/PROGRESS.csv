@@ -24,23 +24,23 @@ D3872,PARTIAL,d2588595,INJECT,checks/D3872-dispatch.md,,复制 SQL 按钮点击�
 D3873,PARTIAL,d2588595,INJECT,checks/D3873-dispatch.md,,插入当前标签按钮点击后应把语句插入编辑器 需Codex接线dispatch
 D3874,PARTIAL,d2588595,INJECT,checks/D3874-dispatch.md,,插入新标签按钮点击后应新建标签并插入 需Codex接线dispatch
 D3875,PARTIAL,d2588595,INJECT,checks/D3875-dispatch.md,,关闭详情按钮点击后应回焦对象树 需Codex接线dispatch
-D3876,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsLoadingState,列目录忙碌时保留对象并给出读取中提示 预览控件仍可达
-D3877,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsPermissionDenied,权限不足给出短摘要且对象归属不变
-D3878,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsDisconnected,连接断开后预览仍可生成且不发起执行
-D3879,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsLateResponse,切换对象后旧列不覆盖新对象
-D3880,PASS,30378714,INJECT,checks/D3876-3880-json.log,TestV34ColumnsReloaded,重载后列恢复且失效提示清除
-D3881,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailCompact,960x640下预览控件可达且不越客户区
-D3882,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailRegular,1280宽下四个控件固定两行两列
-D3883,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailLongQualified,超长限定名不挤掉预览控件
-D3884,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailDark,深色主题下控件仍注册且可用
-D3885,PASS,84be3bbb,INJECT,checks/D3881-3885-json.log,TestV34DetailHighDPI,144DPI下缩放为1点5倍且控件可达
-D3891,PASS,525deaf0,INJECT,checks/D3891-3895-json.log,TestV34DetailTabSwitch,切标签再回详情对象不变且会话A对象未被改
-D3892,PASS,525deaf0,INJECT,checks/D3891-3895-json.log,TestV34DetailModuleSwitch,切模块往返保留详情对象与结果选中项
-D3893,PASS,525deaf0,INJECT,checks/D3891-3895-json.log,TestV34DetailReflow,重排到900宽后预览语句与对象不变
-D3894,PASS,525deaf0,INJECT,checks/D3891-3895-json.log,TestV34DetailCloseReopen,关闭详情再打开保留选中行
-D3895,PASS,525deaf0,INJECT,checks/D3891-3895-json.log,TestV34DetailOldResult,旧RunID事件不改对象与当前RunID
+D3876,PASS,b0c83a7a,INJECT,checks/D3876-3880-json.log,TestV34ColumnsLoadingState,列目录忙碌时保留对象并给出读取中提示 预览控件仍可达
+D3877,PASS,b0c83a7a,INJECT,checks/D3876-3880-json.log,TestV34ColumnsPermissionDenied,权限不足给出短摘要且对象归属不变
+D3878,PASS,b0c83a7a,INJECT,checks/D3876-3880-json.log,TestV34ColumnsDisconnected,连接断开后预览仍可生成且不发起执行
+D3879,PASS,b0c83a7a,INJECT,checks/D3876-3880-json.log,TestV34ColumnsLateResponse,切换对象后旧列不覆盖新对象
+D3880,PASS,b0c83a7a,INJECT,checks/D3876-3880-json.log,TestV34ColumnsReloaded,重载后列恢复且失效提示清除
+D3881,PASS,01f4e27e,INJECT,checks/D3881-3885-json.log,TestV34DetailCompact,960x640下预览控件可达且不越客户区
+D3882,PASS,01f4e27e,INJECT,checks/D3881-3885-json.log,TestV34DetailRegular,1280宽下四个控件固定两行两列
+D3883,PASS,01f4e27e,INJECT,checks/D3881-3885-json.log,TestV34DetailLongQualified,超长限定名不挤掉预览控件
+D3884,PASS,01f4e27e,INJECT,checks/D3881-3885-json.log,TestV34DetailDark,深色主题下控件仍注册且可用
+D3885,PASS,01f4e27e,INJECT,checks/D3881-3885-json.log,TestV34DetailHighDPI,144DPI下缩放为1点5倍且控件可达
 D3886,PARTIAL,d0c1371f,INJECT,checks/D3886-uia.md,,详情入口的控件名称需外部接收器对候选取真实控件名
 D3887,PARTIAL,d0c1371f,INJECT,checks/D3887-uia.md,,列摘要的可读名称需外部接收器对候选取真实控件名
 D3888,PARTIAL,d0c1371f,INJECT,checks/D3888-uia.md,,预览按钮的名称需外部接收器对候选取真实控件名
 D3889,PARTIAL,d0c1371f,INJECT,checks/D3889-uia.md,,错误提示的短摘要需外部接收器对候选取真实控件名
 D3890,PARTIAL,d0c1371f,INJECT,checks/D3890-uia.md,,敏感标记检查需外部接收器对候选取真实控件名
+D3891,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailTabSwitch,切标签再回详情对象不变且会话A对象未被改
+D3892,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailModuleSwitch,切模块往返保留详情对象与结果选中项
+D3893,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailReflow,重排到900宽后预览语句与对象不变
+D3894,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailCloseReopen,关闭详情再打开保留选中行
+D3895,PASS,e6543b4a,INJECT,checks/D3891-3895-json.log,TestV34DetailOldResult,旧RunID事件不改对象与当前RunID
