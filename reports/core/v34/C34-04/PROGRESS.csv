@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+C3751,PASS,047487ece621fca4c3afffd5d8b9646bee338333,SOURCE,checks/C3751-C3755.jsonl,TestC3751PrepareNoTarget,目标不存在时准备信息标记未创建并给出行数
+C3752,PASS,047487ece621fca4c3afffd5d8b9646bee338333,SOURCE,checks/C3751-C3755.jsonl,TestC3752PrepareExisting,已有目标报告存在与大小且不改文件
+C3753,PASS,047487ece621fca4c3afffd5d8b9646bee338333,SOURCE,checks/C3751-C3755.jsonl,TestC3753PrepareEmptyRows,空行集只写表头
+C3754,PASS,047487ece621fca4c3afffd5d8b9646bee338333,SOURCE,checks/C3751-C3755.jsonl,TestC3754PrepareTruncated,截断快照透传标记不虚报行数
+C3755,PASS,047487ece621fca4c3afffd5d8b9646bee338333,SOURCE,checks/C3751-C3755.jsonl,TestC3755PrepareColumnProjection,列投影进入准备信息与表头
