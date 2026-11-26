@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
+	"strings"
 )
 
 var (
@@ -75,6 +76,30 @@ func (d *nativeWindow) uiaVisibleItems(client wapi.RECT, origin wapi.POINT) []ui
 				enabled: session.runID != "" && (session.status == statusRunning || session.status == statusConnecting)})
 			add(d.uiaSQL.readOnly, uiaItem{key: uiaItemKey{session: session.id}, name: "只读连接",
 				controlType: childControlType(roleText), enabled: true})
+			// D34-04：对象详情限定名与只读预览入口纳入白名单（仅名称，不含草稿）。
+			if d.app.inspector {
+				meta := v34ObjectMetaFor(d)
+				if meta.Qualified != "" {
+					r := d.layout.inspector
+					r.Bottom = r.Top + d.px(44)
+					add(r, uiaItem{key: uiaItemKey{session: session.id}, name: "限定名 " + meta.Qualified,
+						controlType: childControlType(roleText), enabled: true})
+				}
+				for _, hit := range d.hits.regions {
+					if strings.HasPrefix(hit.action.kind, "insp-preview") {
+						add(hit.rect, uiaItem{key: uiaItemKey{action: hit.action}, name: hit.label,
+							controlType: childControlType(roleButton), enabled: true})
+					}
+				}
+			}
+			// 导出状态：结果集可用时以按钮名暴露（原始文件路径不入树）。
+			for _, hit := range d.hits.regions {
+				if hit.action.kind == "export" {
+					add(hit.rect, uiaItem{key: uiaItemKey{action: hit.action}, name: hit.label,
+						controlType: childControlType(roleButton), enabled: true})
+					break
+				}
+			}
 		}
 	}
 	return items
