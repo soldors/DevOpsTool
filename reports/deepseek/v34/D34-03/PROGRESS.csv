@@ -48,5 +48,3 @@ D3996,PASS,74bba855,SOURCE,checks/D3996-handoff.md,,文件 SHA
 D3997,PASS,74bba855,SOURCE,checks/D3997-handoff.md,,独立 CSV 回读
 D3998,PASS,74bba855,SOURCE,checks/D3998-handoff.md,,截图或替代证据
 D3999,PASS,74bba855,SOURCE,checks/D3999-handoff.md,,状态与重试索引
-D4000,PASS,8921e9d3,SOURCE,checks/D4000-handoff.md,,包报告与交接
-D4000,PASS,f45c585a,SOURCE,checks/D4000-handoff.md,,包报告与交接
