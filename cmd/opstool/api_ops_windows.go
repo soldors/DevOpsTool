@@ -22,14 +22,15 @@ var varRefPattern = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
 
 // apiSendSnapshot 是一次发送冻结的请求（不随草稿变化）。
 type apiSendSnapshot struct {
-	sendID  int
-	method  string
-	url     string
-	headers []apiHeader
-	body    string
-	envID   string
-	auth    string
-	credRef string
+	sendID     int
+	method     string
+	url        string
+	headers    []apiHeader
+	body       string
+	envID      string
+	auth       string
+	credRef    string
+	timeoutSec int
 }
 
 // snapshotAPIRequest 从当前视图生成稳定发送快照（D29）。
@@ -39,15 +40,19 @@ func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
 		envID = env.id
 	}
 	hdrs := append([]apiHeader(nil), a.headers...)
+	timeoutSec := 0
+	if spec := a.activeRequestSpec(); spec != nil {
+		timeoutSec = spec.timeoutSec
+	}
 	return apiSendSnapshot{
 		sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
-		envID: envID, auth: a.authStyle, credRef: a.credRef,
+		envID: envID, auth: a.authStyle, credRef: a.credRef, timeoutSec: timeoutSec,
 	}
 }
 
 func (s apiSendSnapshot) request() apicfg.Request {
 	req := apicfg.Request{Method: apicfg.RequestMethod(s.method), URL: s.url, Body: s.body,
-		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef)}
+		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef), TimeoutSec: s.timeoutSec}
 	for _, h := range s.headers {
 		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})
 	}
@@ -224,14 +229,26 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				a.loadWorkingDraft(reqID)
 				a.respTab = 0
 				a.viewID++
-				a.response, a.sent = nil, false
-				a.respScroll = 0
+				apiClearResponseSession(a)
 				a.purgeDrafts()
 				d.invalidate()
 				return
 			}
 		}
 	}
+}
+
+func (d *nativeWindow) selectEmptyAPICollection(index int) {
+	a := &d.app.api
+	if a.activeColl == index && a.activeReq == -1 {
+		return
+	}
+	a.rememberAPIDraft()
+	a.viewID++
+	apiClearResponseSession(a)
+	a.activeColl, a.activeReq = index, -1
+	a.resetWorkingFields()
+	d.invalidate()
 }
 
 // rememberAPIDraft 兼容入口：V702 起语义为「保存工作稿」——编辑写入
@@ -294,7 +311,7 @@ func (d *nativeWindow) saveAPIRequest() {
 	}
 	snap := a.snapshotAPIRequest()
 	current := apiRequestSpec{id: spec.id, name: spec.name, method: snap.method, url: snap.url,
-		body: snap.body, headers: append([]apiHeader(nil), snap.headers...), auth: snap.auth, credRef: snap.credRef}
+		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, timeoutSec: snap.timeoutSec}
 	req := apiConfigFromSpec(a.collections[a.activeColl].id, current)
 	for _, h := range snap.headers {
 		if isProtectedAPIHeader(h) {
@@ -325,10 +342,11 @@ func (d *nativeWindow) saveAPIRequest() {
 	}
 }
 
-func (d *nativeWindow) duplicateAPIRequest() {
+func (d *nativeWindow) duplicateAPIRequest(collID, reqID string) {
 	a := &d.app.api
 	spec := a.activeRequestSpec()
-	if spec == nil {
+	if d.app.module != moduleAPI || a.authModal || a.pending || a.unavailable != "" ||
+		spec == nil || spec.id != reqID || a.collections[a.activeColl].id != collID {
 		return
 	}
 	ref, ok := apiDuplicateRequest(a, spec.id)
@@ -336,26 +354,9 @@ func (d *nativeWindow) duplicateAPIRequest() {
 		return
 	}
 	copySpec := a.collections[ref.Coll].reqs[ref.Req]
-	a.activeColl, a.activeReq = ref.Coll, ref.Req
-	a.method, a.url, a.body = copySpec.method, copySpec.url, copySpec.body
-	a.headers = append([]apiHeader(nil), copySpec.headers...)
-	a.authStyle, a.credRef = copySpec.auth, copySpec.credRef
-	a.viewID++
-	a.response, a.sent, a.pending = nil, false, false
+	d.selectAPIRequest(collID, copySpec.id)
 	d.setToast("已复制请求：" + copySpec.name)
 	d.invalidate()
-}
-
-func (d *nativeWindow) updateAPIResponseComparison(resp *apiResponse) {
-	a := &d.app.api
-	if resp == nil || a.previousResponse == nil {
-		a.compareLine = ""
-		return
-	}
-	key := apiCompareScope(a.activeRequestID(), a.activeEnvironmentID())
-	a.compareLine = apiCompareLine(apiCompareResponses(
-		apiSummarizeResponse(key, a.previousResponse),
-		apiSummarizeResponse(key, resp)))
 }
 
 // cancelAPI 取消进行中的请求（按本地 sendID 映射）。
@@ -375,13 +376,7 @@ func (d *nativeWindow) cancelAPI() {
 		d.invalidate()
 		return
 	}
-	a.sent = true
-	if a.response == nil {
-		a.response = &apiResponse{}
-	}
-	a.response.err = "请求已取消"
-	a.response.errKind = "canceled"
-	a.response.elapsed = 0
+	a.acceptAPIResponse(&apiResponse{err: "请求已取消", errKind: "canceled"})
 	d.setToast("已取消请求")
 	d.invalidate()
 }
@@ -397,9 +392,7 @@ func (d *nativeWindow) sendAPI() {
 		return
 	}
 	snap := a.snapshotAPIRequest()
-	if a.response != nil {
-		a.previousResponse = a.response
-	}
+	a.sendScope = apiCompareScope(a.activeRequestID(), snap.envID)
 	a.compareLine = ""
 	a.reqID++
 	sendID := a.reqID
@@ -407,9 +400,7 @@ func (d *nativeWindow) sendAPI() {
 	a.sendViewID = a.viewID
 	a.pending = true
 	a.sent = false
-	if a.response == nil || a.response.reqID != sendID {
-		a.response = nil
-	}
+	a.response = nil
 	a.respScroll = 0
 	// -live：交 apicfg/httpsvc；Demo：mockService
 	if d.live != nil && a.liveMode {
@@ -442,10 +433,8 @@ func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 		a.pending = false
 		a.activeSendID = 0
 		if a.sendViewID == a.viewID && e.resp != nil {
-			a.sent = true
-			a.response = e.resp
-			a.response.reqID = sendID
-			d.updateAPIResponseComparison(a.response)
+			e.resp.reqID = sendID
+			a.acceptAPIResponse(e.resp)
 		}
 	}
 	if d.app.module == moduleAPI {

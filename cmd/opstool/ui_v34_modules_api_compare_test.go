@@ -56,11 +56,8 @@ func TestG3905ReopenKeepsScope(t *testing.T) {
 	key := apiCompareScope("r1", "e1")
 	a := apiSummarizeResponse(key, glmResp("200", 200, 4, time.Millisecond, 0, false))
 	b := apiSummarizeResponse(key, nil) // 重开后尚无响应
-	if b.RequestKey != key {
-		t.Fatalf("reopen key=%q", b.RequestKey)
-	}
-	if d := apiCompareResponses(a, b); !d.Comparable {
-		t.Fatalf("reopen not comparable")
+	if d := apiCompareResponses(a, b); d.Comparable {
+		t.Fatal("reopened request has no response to compare")
 	}
 }
 

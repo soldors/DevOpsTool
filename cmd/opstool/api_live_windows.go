@@ -259,8 +259,8 @@ func (d *nativeWindow) rejectAPISend(sendID int, message string) {
 	frozen := apicfg.FrozenRequest{Method: apicfg.RequestMethod(a.method)}
 	err := core.NewError(core.ErrInvalid, "api.send", message, nil)
 	started := time.Now()
-	a.activeSendID, a.pending, a.sent = 0, false, true
-	a.response = &apiResponse{reqID: sendID, err: message, errKind: "invalid"}
+	a.activeSendID, a.pending = 0, false
+	a.acceptAPIResponse(&apiResponse{reqID: sendID, err: message, errKind: "invalid"})
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
@@ -297,7 +297,6 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		d.invalidate()
 		return
 	}
-	a.sent = true
 	out := &apiResponse{reqID: sendID}
 	if err != nil {
 		var ce *core.Error
@@ -345,8 +344,7 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 			}
 		}
 	}
-	d.updateAPIResponseComparison(out)
-	a.response = out
+	a.acceptAPIResponse(out)
 	if d.app.module == moduleAPI {
 		d.invalidate()
 	}

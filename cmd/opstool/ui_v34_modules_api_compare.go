@@ -7,6 +7,7 @@ package main
 // 只使用允许字段，正文与认证不进入摘要。
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
@@ -26,7 +27,7 @@ type apiResponseSummary struct {
 // apiSummarizeResponse 生成一次响应的最小摘要（不含正文）。
 func apiSummarizeResponse(requestKey string, r *apiResponse) apiResponseSummary {
 	if r == nil {
-		return apiResponseSummary{RequestKey: requestKey}
+		return apiResponseSummary{}
 	}
 	return apiResponseSummary{RequestKey: requestKey, Status: r.status, Code: r.code,
 		Size: r.size, Elapsed: r.elapsed, Headers: len(r.headers), Truncated: r.truncate, ErrKind: r.errKind}
@@ -78,9 +79,17 @@ func apiCompareLine(d apiResponseDiff) string {
 		return "不可比较：" + d.Why
 	}
 	if len(d.Changes) == 0 {
-		return "一致"
+		return "与上次响应摘要一致"
 	}
-	return "变化：" + strings.Join(d.Changes, ", ")
+	labels := map[string]string{
+		"status": "状态", "code": "状态码", "size": "大小", "elapsed": "耗时",
+		"headers": "响应头数量", "truncated": "截断", "errKind": "错误分类",
+	}
+	changes := make([]string, 0, len(d.Changes))
+	for _, key := range d.Changes {
+		changes = append(changes, labels[key])
+	}
+	return "与上次相比 " + strings.Join(changes, "、")
 }
 
 // apiCompareScope 说明比较范围；会话键由请求 ID 与环境 ID 组成。
@@ -88,10 +97,25 @@ func apiCompareScope(reqID, envID string) string {
 	if reqID == "" {
 		return ""
 	}
-	if envID == "" {
-		return reqID
+	return strconv.Itoa(len(reqID)) + ":" + reqID + envID
+}
+
+func (a *apiState) acceptAPIResponse(resp *apiResponse) {
+	a.response, a.sent = resp, true
+	current := apiSummarizeResponse(a.sendScope, resp)
+	diff := apiCompareResponses(a.lastResponse, current)
+	a.compareLine = ""
+	if diff.Comparable {
+		a.compareLine = apiCompareLine(diff)
 	}
-	return reqID + "@" + envID
+	a.lastResponse = current
+}
+
+func (a *apiState) visibleAPIComparison() string {
+	if a.pending || a.lastResponse.RequestKey != apiCompareScope(a.activeRequestID(), a.activeEnvironmentID()) {
+		return ""
+	}
+	return a.compareLine
 }
 
 // apiClearResponseSession 清空当前响应会话（保留请求选择）。
@@ -101,8 +125,9 @@ func apiClearResponseSession(a *apiState) {
 	}
 	a.response = nil
 	a.sent = false
-	a.pending = false
-	a.draft = ""
+	a.respScroll = 0
+	a.lastResponse = apiResponseSummary{}
+	a.compareLine = ""
 }
 
 // apiResponseReleased 报告响应是否已随会话释放（无响应且无发送中）。
@@ -115,5 +140,5 @@ func apiResponseReleased(a *apiState) bool {
 
 // apiLatestSendWins 判断到达的 sendID 是否为最新在飞请求（旧响应必须丢弃）。
 func apiLatestSendWins(current, arrived int) bool {
-	return current > 0 && arrived > 0 && arrived == current
+	return current > 0 && arrived == current
 }

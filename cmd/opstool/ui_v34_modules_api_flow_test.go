@@ -4,9 +4,6 @@ package main
 import (
 	"strings"
 	"testing"
-
-	"opstool/internal/core"
-	"opstool/internal/core/apicfg"
 )
 
 func glmAPIState(colls ...apiCollection) *apiState {
@@ -33,10 +30,15 @@ func glmSampleState() *apiState {
 	)
 }
 
+func glmAPIWindow(a *apiState) *nativeWindow {
+	return &nativeWindow{app: &appState{module: moduleAPI, api: *a}}
+}
+
 // G3851: 空集合检索返回零可见项且选择收敛为 -1。
 func TestG3851EmptyCollection(t *testing.T) {
-	a := glmAPIState(apiCollection{id: "c1", name: "空集合"})
-	if got := apiSetSearch(a, ""); got != 0 {
+	d := glmAPIWindow(glmAPIState(apiCollection{id: "c1", name: "空集合"}))
+	a := &d.app.api
+	if got := d.setAPISearch(""); got != 0 {
 		t.Fatalf("visible=%d", got)
 	}
 	if a.activeColl != -1 || a.activeReq != -1 {
@@ -46,8 +48,9 @@ func TestG3851EmptyCollection(t *testing.T) {
 
 // G3852: 无匹配检索隐藏全部项且不残留旧选择。
 func TestG3852NoMatch(t *testing.T) {
-	a := glmSampleState()
-	if got := apiSetSearch(a, "不存在"); got != 0 {
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
+	if got := d.setAPISearch("不存在"); got != 0 {
 		t.Fatalf("visible=%d", got)
 	}
 	if a.activeColl != -1 || a.activeReq != -1 {
@@ -57,8 +60,9 @@ func TestG3852NoMatch(t *testing.T) {
 
 // G3853: 中文检索按名称子串命中。
 func TestG3853Chinese(t *testing.T) {
-	a := glmSampleState()
-	if got := apiSetSearch(a, "订单"); got != 1 {
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
+	if got := d.setAPISearch("创建订单"); got != 1 {
 		t.Fatalf("visible=%d", got)
 	}
 	ref := apiVisibleRequests(a)[0]
@@ -69,19 +73,20 @@ func TestG3853Chinese(t *testing.T) {
 
 // G3854: 近似名（大小写不敏感 + 子串）命中。
 func TestG3854NearName(t *testing.T) {
-	a := glmSampleState()
-	if got := apiSetSearch(a, "HEALTH"); got != 0 {
-		t.Fatalf("pinyin/english expected 0, got %d", got)
+	d := glmAPIWindow(glmSampleState())
+	if got := d.setAPISearch("HEALTH"); got != 2 {
+		t.Fatalf("case-insensitive URL matches = %d, want 2", got)
 	}
-	if got := apiSetSearch(a, "健康"); got != 2 {
+	if got := d.setAPISearch("健康"); got != 2 {
 		t.Fatalf("visible=%d", got)
 	}
 }
 
 // G3855: 跨集合检索返回多集合命中且保持顺序。
 func TestG3855CrossCollection(t *testing.T) {
-	a := glmSampleState()
-	if got := apiSetSearch(a, "检查"); got != 2 {
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
+	if got := d.setAPISearch("检查"); got != 2 {
 		t.Fatalf("visible=%d", got)
 	}
 	refs := apiVisibleRequests(a)
@@ -92,10 +97,10 @@ func TestG3855CrossCollection(t *testing.T) {
 
 // G3856: 清空检索后恢复全部项并保留首个选择。
 func TestG3856SearchClear(t *testing.T) {
-	a := glmSampleState()
-	apiSetSearch(a, "创建")
-	apiClampSelection(a)
-	if got := apiSetSearch(a, ""); got != 3 {
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
+	d.setAPISearch("创建")
+	if got := d.setAPISearch(""); got != 3 {
 		t.Fatalf("visible=%d", got)
 	}
 	if a.activeColl != 0 || a.activeReq != 1 {
@@ -105,27 +110,29 @@ func TestG3856SearchClear(t *testing.T) {
 
 // G3857: 折叠集合后选择收敛到可见项。
 func TestG3857CollapseSelection(t *testing.T) {
-	a := glmSampleState()
-	apiToggleCollection(a, "c1")
-	if apiCollectionCollapsed(a, "c1") != true {
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
+	d.toggleAPICollection("c1")
+	if a.collectionExpanded(0) {
 		t.Fatalf("c1 not collapsed")
 	}
 	if a.activeColl == 0 {
 		t.Fatalf("selection stayed in collapsed collection")
 	}
-	apiToggleCollection(a, "c1")
-	if apiCollectionCollapsed(a, "c1") {
+	d.toggleAPICollection("c1")
+	if !a.collectionExpanded(0) {
 		t.Fatalf("c1 not expanded")
 	}
 }
 
 // G3858: 前插请求后索引与选择保持一致。
 func TestG3858PrependSelection(t *testing.T) {
-	a := glmSampleState()
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
 	prepended := apiRequestSpec{id: "r0", name: "新请求", method: "GET", url: "http://127.0.0.1:1/x"}
 	a.collections[0].reqs = append([]apiRequestSpec{prepended}, a.collections[0].reqs...)
 	a.activeColl, a.activeReq = 0, 2 // 原 r2 现在位于索引 2
-	apiClampSelection(a)
+	d.reconcileAPISelection()
 	if a.collections[0].reqs[a.activeReq].id != "r2" {
 		t.Fatalf("selection drifted: %+v", a.collections[0].reqs[a.activeReq])
 	}
@@ -133,12 +140,11 @@ func TestG3858PrependSelection(t *testing.T) {
 
 // G3859: 删除当前请求后选择落到相邻项。
 func TestG3859DeleteCurrentSelection(t *testing.T) {
-	a := glmSampleState()
-	a.activeColl, a.activeReq = 0, 0
-	id, ok := apiDeleteActiveRequest(a)
-	if !ok || id != "r1" {
-		t.Fatalf("delete=%q ok=%v", id, ok)
-	}
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
+	a.collections[0].reqs = a.collections[0].reqs[1:]
+	a.activeReq = -1
+	d.reconcileAPISelection()
 	if a.collections[0].reqs[0].id != "r2" {
 		t.Fatalf("remaining=%+v", a.collections[0].reqs)
 	}
@@ -149,11 +155,12 @@ func TestG3859DeleteCurrentSelection(t *testing.T) {
 
 // G3860: 切环境返回后检索与选择仍有效。
 func TestG3860EnvSwitchReturn(t *testing.T) {
-	a := glmSampleState()
+	d := glmAPIWindow(glmSampleState())
+	a := &d.app.api
 	a.environments = []apiEnvironment{{id: "e1", name: "测试"}, {id: "e2", name: "生产"}}
-	apiSetSearch(a, "健康")
+	d.setAPISearch("健康")
 	a.activeEnv = 1
-	apiClampSelection(a)
+	d.reconcileAPISelection()
 	if got := len(apiVisibleRequests(a)); got != 2 {
 		t.Fatalf("visible after env switch=%d", got)
 	}
@@ -245,8 +252,8 @@ func TestG3867ProtectedRef(t *testing.T) {
 	if dup.credRef != "cred-abc" {
 		t.Fatalf("cred ref lost: %q", dup.credRef)
 	}
-	if got := apiHeaderDigest(dup.headers); strings.Contains(got, "secret") {
-		t.Fatalf("secret leaked: %q", got)
+	if len(dup.headers) != 0 {
+		t.Fatal("copy retained a protected header")
 	}
 }
 
@@ -274,13 +281,10 @@ func TestG3869UnresolvableRef(t *testing.T) {
 
 // G3870: 摘要脱敏：头摘要里 secret 值替换为 ***。
 func TestG3870SummaryRedacted(t *testing.T) {
-	headers := []apiHeader{{key: "X-Api-Key", value: "plain", secret: true}, {key: "Accept", value: "json"}}
-	got := apiHeaderDigest(headers)
-	if strings.Contains(got, "plain") || !strings.Contains(got, "***") || !strings.Contains(got, "Accept=json") {
-		t.Fatalf("digest=%q", got)
+	spec := glmSpec("r1", "脱敏", "GET", "http://name:secret@localhost/%ZZ?other_key=secret#secret")
+	spec.headers = []apiHeader{{key: "X-Api-Key", value: "secret", secret: true}, {key: "Accept", value: "secret"}}
+	spec.body = "secret"
+	if got := apiRequestSummary(spec); strings.Contains(got, "secret") || !strings.Contains(got, "头 2") {
+		t.Fatal("request metadata omitted the count or exposed a value")
 	}
 }
-
-var _ = apicfg.Request{}
-var _ = core.CredentialRef("")
-

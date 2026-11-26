@@ -116,7 +116,7 @@ func ClassifyTarget(path string) (string, *core.Error) {
 }
 
 func orderedRows(req Request) []int {
-	if len(req.Order) > 0 {
+	if req.Order != nil {
 		out := make([]int, 0, len(req.Order))
 		for _, idx := range req.Order {
 			if idx >= 0 && idx < len(req.Snapshot.Rows) {

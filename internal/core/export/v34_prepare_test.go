@@ -57,12 +57,17 @@ func TestC3752PrepareExisting(t *testing.T) {
 // C3753: 空行集：准备信息行数为 0，仅表头。
 func TestC3753PrepareEmptyRows(t *testing.T) {
 	dir := t.TempDir()
-	prep, err := Prepare(req(filepath.Join(dir, "empty.csv"), prepSnap(nil), nil))
+	path := filepath.Join(dir, "empty.csv")
+	prep, err := Prepare(req(path, prepSnap(nil), nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if prep.Rows != 0 || len(prep.Columns) != 2 || !prep.IncludeHeader {
 		t.Fatalf("prep=%+v", prep)
+	}
+	prep, err = Prepare(req(path, prepSnap([][]string{{"hidden", "row"}}), []int{}))
+	if err != nil || prep.Rows != 0 {
+		t.Fatalf("empty filter prepared %d rows: %v", prep.Rows, err)
 	}
 }
 
@@ -411,4 +416,3 @@ func hasStage(stages []string, want string) bool {
 	}
 	return false
 }
-

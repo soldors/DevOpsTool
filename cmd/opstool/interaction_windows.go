@@ -265,7 +265,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 					return true
 				}
 			case "api-coll-toggle", "api-coll", "api-req", "api-details", "api-reqtab", "api-resptab",
-				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page":
+				"api-url", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-hdel", "api-hadd", "api-edit-page", "api-req-duplicate", "api-response-clear":
 				if !d.app.api.authModal {
 					d.dispatch(r.action)
 					return true
@@ -426,8 +426,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			d.invalidate()
 			return true
 		case "api-sidebar-search":
-			apiSetSearch(&d.app.api, d.app.api.sidebarSearch+text)
-			d.app.api.sidebarScroll = 0
+			d.setAPISearch(d.app.api.sidebarSearch + text)
 			d.invalidate()
 			return true
 		case "sql-obj-search":
@@ -499,8 +498,7 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			d.invalidate()
 			return true
 		case "api-sidebar-search":
-			apiSetSearch(&d.app.api, trimLastRune(d.app.api.sidebarSearch))
-			d.app.api.sidebarScroll = 0
+			d.setAPISearch(trimLastRune(d.app.api.sidebarSearch))
 			d.invalidate()
 			return true
 		case "sql-obj-search":
@@ -894,9 +892,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.authErr = ""
 		d.invalidate()
 	case "api-coll-toggle":
-		if apiToggleCollection(&d.app.api, a.a) {
-			d.invalidate()
-		}
+		d.toggleAPICollection(a.a)
 	case "api-details":
 		d.app.api.detailsOpen = !d.app.api.detailsOpen
 		d.invalidate()
@@ -909,16 +905,11 @@ func (d *nativeWindow) dispatch(a action) {
 			return
 		}
 		coll := api.collections[a.n]
-		if len(coll.reqs) > 0 {
-			d.selectAPIRequest(coll.id, coll.reqs[0].id)
+		if visible := apiSidebarVisibleReqs(api.sidebarSearch, coll); len(visible) > 0 {
+			d.selectAPIRequest(coll.id, coll.reqs[visible[0]].id)
 			return
 		}
-		api.rememberAPIDraft()
-		api.viewID++
-		api.response, api.sent = nil, false
-		api.activeColl, api.activeReq = a.n, -1
-		api.resetWorkingFields()
-		d.invalidate()
+		d.selectEmptyAPICollection(a.n)
 	case "api-req":
 		d.selectAPIRequest(a.a, a.b)
 	case "api-coll-new":
@@ -928,11 +919,13 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-req-save":
 		d.saveAPIRequest()
 	case "api-req-duplicate":
-		d.duplicateAPIRequest()
+		d.duplicateAPIRequest(a.a, a.b)
 	case "api-response-clear":
-		apiClearResponseSession(&d.app.api)
-		d.app.api.previousResponse, d.app.api.compareLine = nil, ""
-		d.invalidate()
+		if d.app.module == moduleAPI && !d.app.api.pending && !d.app.api.authModal {
+			apiClearResponseSession(&d.app.api)
+			d.focusAfterPaint = act("api-details", "", 0)
+			d.invalidate()
+		}
 	case "ssh-toggle":
 		d.toggleSSHSession()
 	case "ssh-reconnect":

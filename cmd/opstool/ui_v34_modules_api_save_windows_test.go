@@ -205,6 +205,3 @@ func TestG3880EmptyFields(t *testing.T) {
 		t.Fatalf("rows=%d want 1", got)
 	}
 }
-
-
-
