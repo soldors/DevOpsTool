@@ -9,11 +9,11 @@ D3907,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetTestReadonly,
 D3908,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetBrowseIndependent,浏览资产不进冻结目标展示
 D3909,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetPerTab,冻结目标随标签切换
 D3910,PASS,51f20c71,INJECT,checks/D3906-3910-json.log,TestV34TargetStaleResult,旧RunID事件不改目标展示
-D3911,PASS,223a4c65,INJECT,checks/D3911-3915-json.log,TestV34ErrorSummaries,连接失败：连接拒绝摘要与重试提示
-D3912,PASS,223a4c65,INJECT,checks/D3911-3915-json.log,TestV34ErrorSummaries,认证失败：认证失败摘要与凭据提示
-D3913,PASS,223a4c65,INJECT,checks/D3911-3915-json.log,TestV34ErrorSummaries,权限不足：权限摘要与只读目标建议
-D3914,PASS,223a4c65,INJECT,checks/D3911-3915-json.log,TestV34ErrorSummaries,SQL 语法错误：Syntax error 摘要与定位提示
-D3915,PASS,223a4c65,INJECT,checks/D3911-3915-json.log,TestV34ErrorSummaries,执行超时：超时摘要与缩小范围建议
+D3911,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrConnect,连接失败摘要与重试提示
+D3912,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrAuth,认证失败摘要与凭据提示
+D3913,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrPermission,权限不足摘要与只读目标建议
+D3914,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrSyntax,SQL 语法错误摘要与定位提示
+D3915,PASS,0cf10249,INJECT,checks/D3911-3915-json.log,TestV34ErrTimeout,执行超时摘要与缩小范围及压缩长消息
 D3916,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,编辑选区：失败后选区仍在可直接改语句
 D3917,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,重新测试连接：再次执行走真实提交并生成新 RunID
 D3918,PASS,693128fb,INJECT,checks/D3916-3920-json.log,TestV34RecoveryEntries,显式再运行：restab 历史入口真实分发切换
