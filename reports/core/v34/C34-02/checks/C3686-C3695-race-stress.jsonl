@@ -35,3 +35,4 @@
 {"Time":"2026-11-26T15:38:22.3856667+08:00","Action":"output","Package":"opstool/internal/core/exec","Output":"ok  \topstool/internal/core/exec\t0.187s\n"}
 {"Time":"2026-11-26T15:38:22.3856667+08:00","Action":"pass","Package":"opstool/internal/core/exec","Elapsed":0.187}
 
+
