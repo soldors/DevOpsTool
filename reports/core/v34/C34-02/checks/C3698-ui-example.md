@@ -16,3 +16,4 @@ events.Subscribe(func(ev core.Event) {
 })
 ```
 说明：UI 现有 `runEvent` 适配层已消费同一字段集；`Retry` 需显式调用 `service.Retry(ctx, prevRunID, req)`。
+

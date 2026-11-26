@@ -8,4 +8,4 @@
 | rowsRead / truncated | 已读行数与被截断标记 | UI 结果摘要 |
 | target | 冻结目标（assetId/assetName/database） | UI 目标条 |
 ## 复跑
-go test ./internal/core/exec -json -count=1（C3651–C3695 全部用例）
+

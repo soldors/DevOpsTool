@@ -8,3 +8,4 @@
 | 用户取消 | canceled | context.Canceled | 执行已取消 |
 | 超时 | timeout | context.DeadlineExceeded | 执行已超时 |
 | 对象/凭据缺失 | notfound | 解析器未命中 | 目标对象或凭据不存在 |
+
