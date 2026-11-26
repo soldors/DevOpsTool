@@ -24,3 +24,8 @@ C3722,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.js
 C3723,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3723Projection,列投影后概览只含保留列
 C3724,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3724DuplicateColumn,重复列名独立统计且身份唯一
 C3725,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3725SortFilterMix,排序筛选混合后概览与页一致
+C3726,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3726ReuseSnapshot,重复概览不修改快照可安全复用
+C3727,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3727FilterSwitch,连续切换筛选不重复统计旧状态
+C3728,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3728MultiTab,两标签概览互不影响
+C3729,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3729DuringReconnect,无新快照时概览保持旧值
+C3730,PASS,5bec662873f690fc9e3cd94a8b86d563382c5a65,SOURCE,checks/C3726-C3730.jsonl,TestC3730OldRunID,旧RunID概览不被后来者覆盖
