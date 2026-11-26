@@ -23,3 +23,4 @@
 {"Time":"2026-11-26T13:16:32.4823424+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.887s\n"}
 {"Time":"2026-11-26T13:16:32.4823424+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.888}
 
+
