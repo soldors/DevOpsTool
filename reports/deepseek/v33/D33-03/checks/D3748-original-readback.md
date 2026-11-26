@@ -6,3 +6,4 @@
 复验：`定向运行 ./cmd/opstool -run 'TestV33CopyNullVsEmpty|TestV33CopyCJKSurrogate|TestV33CopyDecimal' -json -count=1`。
 
 <!-- g10b -->
+<!-- g10c -->
