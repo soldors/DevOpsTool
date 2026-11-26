@@ -4,3 +4,8 @@ D3702,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33LastPageKeys,末页
 D3703,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33SortKeepsSelection,排序后原源行仍在可见集且选择在范围内
 D3704,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33FilterClearRestores,过滤收窄后清空恢复完整行数
 D3705,PASS,626e51ae,INJECT,checks/D3701-3705-json.log,TestV33ThemeKeepsGrid,切深色后可见行数与选择保持
+D3706,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyNullVsEmpty,NULL原值为NULL标记 空串无标记 整行三列可辨
+D3707,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyCJKSurrogate,复制行含代理对与补充平面字符不丢
+D3708,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyDecimal,20位整数+9位小数原值不变 负小数保留
+D3709,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyAfterRowSwitch,切换选中行后两次复制各取当前行
+D3710,PASS,e4b38fe1,INJECT,checks/D3706-3710-json.log,TestV33CopyRetryAfterFail,失败返回false后立即重试写入一次
