@@ -127,6 +127,17 @@ CREATE SEQUENCE catalog.unsupported_sequence;
 GRANT SELECT ON catalog.metadata, catalog.empty_table, catalog.metadata_view, catalog.metadata_mv,
     catalog.foreign_sample, catalog.partitioned_sample TO v34_ro;
 GRANT SELECT ON SEQUENCE catalog.unsupported_sequence TO v34_ro;
+CREATE SCHEMA "odd schema";
+GRANT USAGE ON SCHEMA "odd schema" TO v34_ro;
+CREATE TABLE "odd schema"."odd"" table" (
+    "full name" text,
+    "quote""col" text,
+    "select" integer,
+    "中文 列" text,
+    "MixedCase" text
+);
+INSERT INTO "odd schema"."odd"" table" VALUES ('space value', 'quote value', 7, 'unicode value', 'case value');
+GRANT SELECT ON "odd schema"."odd"" table" TO v34_ro;
 `
 
 func v34FreePort(t *testing.T) int {
