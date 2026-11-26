@@ -44,8 +44,8 @@ D3692,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33EmptyDraftRefused,�
 D3693,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33FailureMessageMultiline,失败消息含换行可保存 状态标签非空 消息页签可选
 D3694,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33ProdReadonlyBadges,生产/只读徽标在可访问树体现且不泄露SELECT正文
 D3695,PASS,a6fa082f,INJECT,checks/D3691-3695-json.log,TestV33ActionLinkageText,运行中执行按钮名称随状态变化且含运行中字样
-D3696,PASS,0a39bb3d,SOURCE,checks/D3696-session-attribution.md,,会话归属接口与真实发送摘要(assetID/browse/runID/历史)
-D3697,PASS,0a39bb3d,SOURCE,checks/D3697-shortcuts.md,,快捷键路径与本轮对应用例
-D3698,PASS,0a39bb3d,SOURCE,checks/D3698-ime-gaps.md,,IME接口已验与三项真实缺项及复跑步骤
-D3699,PASS,0a39bb3d,SOURCE,checks/D3699-negatives.md,,目录与执行六条负例含读取中弹层缺陷修复
-D3700,PASS,b535b1fa,SOURCE,checks/D3699-negatives.md,,包FINAL/INTEGRATION提交 交接D33-03
+D3696,PASS,b720d709,SOURCE,checks/D3696-session-attribution.md,,会话归属接口与真实发送摘要(assetID/browse/runID/历史)
+D3697,PASS,b720d709,SOURCE,checks/D3697-shortcuts.md,,快捷键路径与本轮对应用例
+D3698,PASS,b720d709,SOURCE,checks/D3698-ime-gaps.md,,IME接口已验与三项真实缺项及复跑步骤
+D3699,PASS,b720d709,SOURCE,checks/D3699-negatives.md,,目录与执行六条负例含读取中弹层缺陷修复
+D3700,PASS,b720d709,SOURCE,checks/D3700-handoff.md,,包FINAL/INTEGRATION提交 交接D33-03
