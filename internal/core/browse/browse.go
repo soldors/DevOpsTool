@@ -76,6 +76,7 @@ type browseLoad struct {
 	scope      browseScope
 	cancel     context.CancelFunc
 	canceled   bool
+	columnRef  *ObjectRef
 }
 
 // Service 编排对象树浏览任务。
@@ -175,6 +176,68 @@ func (s *Service) Start(parent context.Context, target core.Target, sessionID co
 	return id, nil
 }
 
+// StartColumns 读取显式对象引用的列详情；所有事件回显同一引用。
+func (s *Service) StartColumns(parent context.Context, target core.Target, sessionID core.SessionID, generation uint64, ref ObjectRef, page core.Paging) (core.BrowseID, error) {
+	if err := ref.Validate(); err != nil {
+		return "", err
+	}
+	if ref.AssetID != target.AssetID || ref.Driver != target.Driver {
+		return "", core.NewError(core.ErrInvalid, "browse.columns", "对象引用与目标不一致", nil)
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return "", core.NewError(core.ErrState, "browse.columns", "服务已关闭", nil)
+	}
+	reader, ok := s.frags[target.Driver]
+	if !ok {
+		s.mu.Unlock()
+		return "", core.NewError(core.ErrInvalid, "browse.columns", "该驱动的对象浏览不可用", nil)
+	}
+	columnReader, ok := reader.(ColumnCatalogReader)
+	if !ok {
+		s.mu.Unlock()
+		return "", core.NewError(core.ErrInvalid, "browse.columns", "该驱动不支持列详情", nil)
+	}
+	if err := parent.Err(); err != nil {
+		s.mu.Unlock()
+		if errors.Is(err, context.Canceled) {
+			return "", core.NewError(core.ErrCanceled, "browse.columns", "浏览已取消", err)
+		}
+		return "", core.NewError(core.ErrTimeout, "browse.columns", "浏览超时", err)
+	}
+	scope := browseScope{sessionID: sessionID, assetID: target.AssetID, driver: target.Driver, kind: KindColumns, database: ref.Database, schema: ref.Schema, relation: ref.Relation}
+	if current, exists := s.generations[sessionID]; exists && generation < current {
+		s.mu.Unlock()
+		return "", core.NewError(core.ErrState, "browse.columns", "浏览代次已过期", nil)
+	}
+	if generation > s.generations[sessionID] {
+		for _, load := range s.loads {
+			if load.sessionID == sessionID && load.generation != generation {
+				load.canceled = true
+				load.cancel()
+			}
+		}
+		s.generations[sessionID] = generation
+	}
+	if oldID, exists := s.latest[scope]; exists {
+		if old, found := s.loads[oldID]; found {
+			old.canceled = true
+			old.cancel()
+		}
+	}
+	id := core.NewBrowseID()
+	ctx, cancel := context.WithCancel(parent)
+	refCopy := ref
+	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, scope: scope, cancel: cancel, columnRef: &refCopy}
+	s.loads[id] = load
+	s.latest[scope] = id
+	s.wg.Add(1)
+	s.mu.Unlock()
+	go s.runColumns(ctx, id, load, target, ref, page, columnReader)
+	return id, nil
+}
+
 // Cancel 取消一次浏览。
 func (s *Service) Cancel(id core.BrowseID) {
 	s.mu.Lock()
@@ -247,6 +310,71 @@ func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, t
 		err = ctx.Err()
 	}
 	s.finish(load, id, result, err)
+}
+
+func (s *Service) runColumns(ctx context.Context, id core.BrowseID, load *browseLoad, target core.Target, ref ObjectRef, page core.Paging, reader ColumnCatalogReader) {
+	defer s.wg.Done()
+	defer load.cancel()
+	defer func() {
+		s.mu.Lock()
+		delete(s.loads, id)
+		if s.latest[load.scope] == id {
+			delete(s.latest, load.scope)
+		}
+		s.mu.Unlock()
+	}()
+	s.publishColumns(load, id, core.BrowseLoading, ColumnPage{Object: ref, Page: page}, nil)
+	var result ColumnPage
+	secrets, err := s.resolver.Resolve(ctx, target.CredentialRef)
+	if err == nil {
+		result, err = reader.ColumnsForRef(ctx, target, secrets, ref, page)
+		if err == nil && result.Object != ref {
+			err = core.NewError(core.ErrState, "browse.columns", "列详情返回了其他对象引用", nil)
+		}
+	}
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	s.finishColumns(load, id, ref, page, result, err)
+}
+
+func (s *Service) finishColumns(load *browseLoad, id core.BrowseID, ref ObjectRef, page core.Paging, result ColumnPage, err error) {
+	s.mu.Lock()
+	superseded := s.generations[load.sessionID] != load.generation || s.latest[load.scope] != id
+	canceled := load.canceled
+	s.mu.Unlock()
+	ce := wrapBrowse(err)
+	state := core.BrowseReady
+	if (superseded || canceled) && (ce == nil || ce.Kind != core.ErrCanceled) {
+		ce = core.NewError(core.ErrCanceled, "browse.columns", "浏览已取消", nil)
+	}
+	if ce != nil {
+		if ce.Kind == core.ErrCanceled || ce.Kind == core.ErrTimeout {
+			state = core.BrowseCanceled
+		} else {
+			state = core.BrowseFailed
+		}
+		result = ColumnPage{}
+	}
+	if state != core.BrowseReady {
+		result.Page = page
+	}
+	s.publishColumns(load, id, state, result, ce)
+}
+
+func (s *Service) publishColumns(load *browseLoad, id core.BrowseID, state core.BrowseState, page ColumnPage, err *core.Error) {
+	page.Object = load.columnRefObject()
+	s.events.Publish(core.Event{
+		Kind: core.EventBrowse, ID: string(id), SessionID: load.sessionID,
+		Generation: load.generation, State: string(state), Payload: &page, Err: err,
+	})
+}
+
+func (load *browseLoad) columnRefObject() ObjectRef {
+	if load.columnRef == nil {
+		return ObjectRef{}
+	}
+	return *load.columnRef
 }
 
 func resultIdentities(req BrowseRequest, result *BrowseResult, target core.Target) []ObjectIdentity {
