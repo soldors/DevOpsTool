@@ -19,3 +19,8 @@ C3717,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.js
 C3718,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3718TimezonePreserved,带时区时间戳文本不变
 C3719,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3719InvalidNumeric,无效数值不panic并计入坏值
 C3720,PASS,806e4afde1578b3bf8c3aa0454b80e496b4ef1e0,SOURCE,checks/C3716-C3720.jsonl,TestC3720JSONString,JSON可识别且原值不变
+C3721,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3721VisibleOnly,筛选后概览只统计可见行
+C3722,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3722FullPreview,未筛选时统计全部已取回行
+C3723,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3723Projection,列投影后概览只含保留列
+C3724,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3724DuplicateColumn,重复列名独立统计且身份唯一
+C3725,PASS,b8c54b7487407599638a3fbbce0be56aa6728e4d,SOURCE,checks/C3721-C3725.jsonl,TestC3725SortFilterMix,排序筛选混合后概览与页一致
