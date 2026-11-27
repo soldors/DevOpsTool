@@ -752,6 +752,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmMouseLeave:
 		d.windowHover.leave(hwnd)
 		return 0
+	case 0x020E: // WM_MOUSEHWHEEL（触控板/横向滚轮）
+		if d.explorerV4 && d.app.module == moduleSQL {
+			d.onMouseHWheel(wParam)
+		}
+		return 0
 	case wapi.WM_MOUSEWHEEL:
 		d.onMouseWheel(wParam)
 		return 0

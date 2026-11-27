@@ -48,6 +48,24 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
+		e := &s.explorer
+		if e.scrollDrag == 1 {
+			span := (e.vTrack.Bottom - e.vTrack.Top) - (e.vThumb.Bottom - e.vThumb.Top)
+			if span > 0 {
+				next := e.dragBase + (y-e.dragStart)*e.maxScrollY/span
+				d.app.sidebarScroll = max(0, min(e.maxScrollY, next))
+			}
+		} else {
+			span := (e.hTrack.Right - e.hTrack.Left) - (e.hThumb.Right - e.hThumb.Left)
+			if span > 0 {
+				next := e.dragBase + (x-e.dragStart)*e.maxScrollX/span
+				e.scrollX = max(0, min(e.maxScrollX, next))
+			}
+		}
+		invalidateRegion(d.hwnd, &d.layout.sidebar)
+		return
+	}
 	if d.explorerDragging {
 		d.resizeExplorer(d.unpx(x + d.explorerDragInset))
 		return
@@ -102,6 +120,38 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		setCapture.Call(d.hwnd)
 		d.splitterCaptured = true
 	}
+	if ok && (r.action.kind == "explorer-scroll-v" || r.action.kind == "explorer-scroll-h" || r.action.kind == "explorer-scroll-v-page" || r.action.kind == "explorer-scroll-h-page") {
+		if s := d.app.currentSession(); s != nil {
+			e := &s.explorer
+			switch r.action.kind {
+			case "explorer-scroll-v":
+				e.scrollDrag = 1
+				e.dragStart, e.dragBase = y, d.app.sidebarScroll
+			case "explorer-scroll-h":
+				e.scrollDrag = 2
+				e.dragStart, e.dragBase = x, e.scrollX
+			case "explorer-scroll-v-page":
+				page := max(d.px(120), d.layout.sidebar.Bottom-d.layout.sidebar.Top)
+				step := page
+				if y < e.vThumb.Top {
+					step = -page
+				}
+				d.app.sidebarScroll = max(0, min(e.maxScrollY, d.app.sidebarScroll+step))
+			case "explorer-scroll-h-page":
+				page := max(d.px(160), d.layout.sidebar.Right-d.layout.sidebar.Left)
+				step := page
+				if x < e.hThumb.Left {
+					step = -page
+				}
+				e.scrollX = max(0, min(e.maxScrollX, e.scrollX+step))
+			}
+			if e.scrollDrag != 0 {
+				setCapture.Call(d.hwnd)
+			}
+			invalidateRegion(d.hwnd, &d.layout.sidebar)
+		}
+		return
+	}
 	if ok && r.action.kind == "explorer-resize" && !d.connPicker.open && !d.queryClosePrompt {
 		d.explorerDragInset = d.layout.sidebar.Right - x
 		d.explorerDragging = true
@@ -112,6 +162,11 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
+		s.explorer.scrollDrag = 0
+		releaseCapture.Call()
+		return
+	}
 	pressed := d.pressedResultAction
 	d.pressedResultAction = action{}
 	if d.explorerDoubleClick {
@@ -186,6 +241,17 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		if d.connPicker.open && inside(l.connPicker, x, y) {
 			d.connPickerShift(-int(delta) / 120)
 		} else if inside(l.sidebar, x, y) {
+			if s := d.app.currentSession(); d.explorerV4 && s != nil {
+				e := &s.explorer
+				step := int32(delta) * d.px(64) / 120
+				if shiftDown() {
+					e.scrollX = max(0, min(e.maxScrollX, e.scrollX-step))
+				} else {
+					d.app.sidebarScroll = max(0, min(e.maxScrollY, d.app.sidebarScroll-step))
+				}
+				invalidateRegion(d.hwnd, &l.sidebar)
+				return
+			}
 			maxScroll := max(0, d.app.sidebarBottomY-l.sidebar.Bottom+d.app.sidebarScroll)
 			next := min(maxScroll, max(0, d.app.sidebarScroll-int32(delta)*d.px(64)/120))
 			if next != d.app.sidebarScroll {
@@ -1319,4 +1385,19 @@ func (d *nativeWindow) cycleConnection() {
 	s.view = defaultView()
 	d.setToast("执行目标已切换到 " + next.name)
 	d.invalidate()
+}
+
+// onMouseHWheel 处理横向滚轮（触控板双指横滑）。
+func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
+	delta := int32(int16(uint16(wParam >> 16)))
+	if delta == 0 {
+		return
+	}
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	e := &s.explorer
+	e.scrollX = max(0, min(e.maxScrollX, e.scrollX+delta*d.px(60)/120))
+	invalidateRegion(d.hwnd, &d.layout.sidebar)
 }

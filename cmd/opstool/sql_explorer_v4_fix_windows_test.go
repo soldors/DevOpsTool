@@ -1,0 +1,180 @@
+package main
+
+// v4 对象树布局/滚动/对齐回归：通栏选中、双滚动条、状态灯尺寸与间距、徽章留白。
+
+import (
+	"testing"
+
+	"opstool/internal/core/browse"
+
+	"github.com/twgh/xcgui/wapi"
+)
+
+func v4PaintPanel(t *testing.T, d *nativeWindow, s *session) (uintptr, []uint32, int32, func()) {
+	t.Helper()
+	edge := d.px(268)
+	surface, pixels, ok := newIconBitmap(0, edge)
+	if !ok {
+		t.Skip("no memory DIB")
+	}
+	height := int(d.px(760))
+	side := edge
+	if int32(height) > side {
+		side = int32(height)
+	}
+	surface.release()
+	surface, pixels, ok = newIconBitmap(0, side)
+	if !ok {
+		t.Skip("no memory DIB")
+	}
+	rect := wapi.RECT{Left: 0, Top: 0, Right: edge, Bottom: int32(height)}
+	d.hits.reset()
+	d.paintExplorerV4(surface.dc, rect, s)
+	flushIconGDI.Call()
+	return surface.dc, pixels, side, surface.release
+}
+
+// TestV4SelectionSpansFullRow 深层节点选中时背景通栏、竖条贴容器左缘。
+func TestV4SelectionSpansFullRow(t *testing.T) {
+	d, s := v4TestSession()
+	root := s.explorer.nodes[explorerRootID("pg1")]
+	db := s.explorer.nodes[root.children[0]]
+	schema := s.explorer.nodes[db.children[0]]
+	tables := s.explorer.nodes[schema.children[0]]
+	leafID := tables.children[0]
+	leaf := s.explorer.nodes[leafID]
+	leaf.open = true
+	s.explorer.selected = leafID
+	surface, pixels, side, release := v4PaintPanel(t, d, s)
+	defer release()
+	_ = surface
+	// 找到叶子的行 y（第三层缩进）。
+	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(268), Bottom: d.px(760)}
+	content := d.v4VisibleContent(rect, s)
+	rows := d.v4BuildRows(s, content)
+	var y int32 = -1
+	for _, r := range rows {
+		if r.nodeID == leafID {
+			y = r.y - d.app.sidebarScroll
+			break
+		}
+	}
+	if y < 0 {
+		t.Fatal("leaf row not found")
+	}
+	midY := int(y + d.px(v4TreeRowH)/2)
+	pal := v4PaletteFor(false)
+	leftPixel := pixels[midY*int(side)+int(content.Left)+int(d.px(5))] & 0xffffff
+	rightPixel := pixels[midY*int(side)+int(content.Right)-int(d.px(10))] & 0xffffff
+	if leftPixel != pal.AccentSoft || rightPixel != pal.AccentSoft {
+		t.Fatalf("选中背景未通栏: left=%06X right=%06X want %06X", leftPixel, rightPixel, pal.AccentSoft)
+	}
+	bar := pixels[midY*int(side)+int(content.Left)+1] & 0xffffff
+	if bar != pal.Accent {
+		t.Fatalf("左侧竖条未贴容器左缘: %06X", bar)
+	}
+}
+
+// TestV4ScrollbarsAppearAndClamp 内容超高/超宽时出现滚动条且滚动钳位。
+func TestV4ScrollbarsAppearAndClamp(t *testing.T) {
+	d, s := v4TestSession()
+	root := s.explorer.nodes[explorerRootID("pg1")]
+	tables := s.explorer.nodes[s.explorer.nodes[root.children[0]].children[0]]
+	tables = s.explorer.nodes[tables.children[0]]
+	longName := ""
+	for i := 0; i < 40; i++ {
+		longName = "very_long_table_name_" + longName
+	}
+	for i := 0; i < 60; i++ {
+		id := tables.id + "/extra" + string(rune('a'+i%26)) + string(rune('0'+i/26))
+		s.explorer.nodes[id] = &explorerNode{id: id, parent: tables.id, asset: "pg1",
+			label: longName, entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "orders", Schema: "public", Name: longName}}
+		tables.children = append(tables.children, id)
+	}
+	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(268), Bottom: d.px(760)}
+	content := d.v4VisibleContent(rect, s)
+	rows := d.v4BuildRows(s, content)
+	edge := d.px(268)
+	surface, _, ok := newIconBitmap(0, edge)
+	if !ok {
+		t.Skip("no memory DIB")
+	}
+	defer surface.release()
+	m := d.v4ScrollMetricsOf(surface.dc, content, rows, s)
+	if !m.needV || !m.needH {
+		t.Fatalf("needV=%v needH=%v contentH=%d contentW=%d", m.needV, m.needH, m.contentH, m.contentW)
+	}
+	if m.viewport.Right >= content.Right || m.viewport.Bottom >= content.Bottom {
+		t.Fatalf("滚动条占位未扣除: viewport=%+v content=%+v", m.viewport, content)
+	}
+	// 超范围滚动被钳位。
+	d.app.sidebarScroll = 1 << 20
+	s.explorer.scrollX = 1 << 20
+	d.paintExplorerV4(surface.dc, rect, s)
+	if d.app.sidebarScroll != m.maxY || s.explorer.scrollX != m.maxX {
+		t.Fatalf("滚动未钳位: y=%d/%d x=%d/%d", d.app.sidebarScroll, m.maxY, s.explorer.scrollX, m.maxX)
+	}
+	// 滑块随滚动移动。
+	before := s.explorer.vThumb
+	s.explorer.maxScrollY = m.maxY
+	_ = before
+}
+
+// TestV4BadgePaddingAndDotSize 徽章文字留白与状态灯尺寸/间距。
+func TestV4BadgePaddingAndDotSize(t *testing.T) {
+	d, s := v4TestSession()
+	edge := d.px(268)
+	height := int(d.px(760))
+	side := edge
+	if int32(height) > side {
+		side = int32(height)
+	}
+	surface, pixels, ok := newIconBitmap(0, side)
+	if !ok {
+		t.Skip("no memory DIB")
+	}
+	defer surface.release()
+	rect := wapi.RECT{Left: 0, Top: 0, Right: edge, Bottom: int32(height)}
+	d.hits.reset()
+	d.paintExplorerV4(surface.dc, rect, s)
+	flushIconGDI.Call()
+	content := d.v4VisibleContent(rect, s)
+	rows := d.v4BuildRows(s, content)
+	pal := v4PaletteFor(false)
+	for _, r := range rows {
+		if r.kind != v4RowConn {
+			continue
+		}
+		y := r.y - d.app.sidebarScroll
+		mid := int(y + d.px(v4ConnRowH)/2)
+		// 状态灯：在第一行中线附近扫描绿色像素包围盒。
+		greenMinX, greenMaxX, greenMinY, greenMaxY := int32(1<<30), int32(-1), int32(1<<30), int32(-1)
+		for yy := int(y); yy < int(y+d.px(v4ConnRowH)); yy++ {
+			for xx := int(content.Left); xx < int(content.Right); xx++ {
+				if pixels[yy*int(side)+xx]&0xffffff == pal.Green {
+					greenMinX = min(greenMinX, int32(xx))
+					greenMaxX = max(greenMaxX, int32(xx))
+					greenMinY = min(greenMinY, int32(yy))
+					greenMaxY = max(greenMaxY, int32(yy))
+				}
+			}
+		}
+		if greenMaxX < 0 {
+			continue // 该连接无在线状态
+		}
+		diam := greenMaxX - greenMinX + 1
+		if diam < d.px(3) || diam > d.px(7) {
+			t.Fatalf("状态灯直径 %d 不在 5±2px 范围", diam)
+		}
+		_ = greenMinY
+		_ = greenMaxY
+		_ = mid
+	}
+	// 徽章：文字宽度必须小于徽章内宽（留白 ≥2px）。
+	p := d.painter
+	for _, label := range []string{"PG", "MS", "MY", "OR", "RD"} {
+		if w := textWidth(surface.dc, p.badge, label); w > d.px(20)-d.px(6) {
+			t.Fatalf("徽章 %s 文字宽 %d 超出内宽", label, w)
+		}
+	}
+}

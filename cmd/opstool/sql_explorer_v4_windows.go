@@ -421,46 +421,40 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		d.hits.addFocus(search, act("sql-obj-search", "", 0), "搜索连接或对象")
 	}
 
-	// 内容
+	// 内容：计算视口与滚动范围，裁剪后只绘可视行，再绘制按需滚动条。
 	content := d.v4VisibleContent(rect, s)
+	rows := d.v4BuildRows(s, content)
+	m := d.v4ScrollMetricsOf(dc, content, rows, s)
+	e.scrollX = max(0, min(m.maxX, e.scrollX))
+	e.maxScrollX, e.maxScrollY = m.maxX, m.maxY
+	if d.app.sidebarScroll < 0 {
+		d.app.sidebarScroll = 0
+	}
+	if d.app.sidebarScroll > m.maxY {
+		d.app.sidebarScroll = m.maxY
+	}
 	saved, _, _ := gdiSaveDC.Call(dc)
 	if saved != 0 {
-		gdiIntersectClipRect.Call(dc, uintptr(content.Left-d.px(2)), uintptr(content.Top), uintptr(content.Right+d.px(2)), uintptr(content.Bottom))
-	}
-	rows := d.v4BuildRows(s, content)
-	// 虚拟滚动：按内容总高夹取滚动位置，只绘制视口内行。
-	if len(rows) > 0 {
-		last := rows[len(rows)-1]
-		total := int(last.y + last.h - content.Top)
-		maxScroll := total - int(content.Bottom-content.Top)
-		if maxScroll < 0 {
-			maxScroll = 0
-		}
-		if d.app.sidebarScroll > int32(maxScroll) {
-			d.app.sidebarScroll = int32(maxScroll)
-		}
-		if d.app.sidebarScroll < 0 {
-			d.app.sidebarScroll = 0
-		}
+		gdiIntersectClipRect.Call(dc, uintptr(m.viewport.Left), uintptr(m.viewport.Top), uintptr(m.viewport.Right), uintptr(m.viewport.Bottom))
 	}
 	scroll := d.app.sidebarScroll
 	for _, row := range rows {
 		y := row.y - scroll
-		if y+row.h <= content.Top || y >= content.Bottom {
-			continue // 视口外不绘制
+		if y+row.h <= m.viewport.Top || y >= m.viewport.Bottom {
+			continue
 		}
 		row.y = y
-		d.v4PaintRow(dc, content, row, s, pal)
+		d.v4PaintRowFixed(dc, m.viewport, row, s, pal, e.scrollX)
 	}
 	if len(rows) == 1 && rows[0].kind == v4RowHint && strings.Contains(rows[0].label, "没有匹配") {
-		midY := (content.Top + content.Bottom) / 2
-		v4SearchIcon(dc, box((content.Left+content.Right)/2-d.px(9), midY-d.px(30), d.px(18), d.px(18)), pal.Text3)
-		p.textCenter(dc, box(content.Left, midY-d.px(6), content.Right-content.Left, d.px(20)), p.status, pal.Text3, "没有匹配的对象")
+		midY := (m.viewport.Top + m.viewport.Bottom) / 2
+		v4SearchIcon(dc, box((m.viewport.Left+m.viewport.Right)/2-d.px(9), midY-d.px(30), d.px(18), d.px(18)), pal.Text3)
+		p.textCenter(dc, box(m.viewport.Left, midY-d.px(6), m.viewport.Right-m.viewport.Left, d.px(20)), p.status, pal.Text3, "没有匹配的对象")
 	}
 	if saved != 0 {
 		gdiRestoreDC.Call(dc, saved)
 	}
-
+	d.v4PaintScrollbars(dc, m, s, pal)
 	// 底部切换栏
 	p.fillRect(dc, tabbar, pal.Surface2)
 	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)
@@ -696,7 +690,7 @@ func v4DriverBadge(d *nativeWindow, dc uintptr, r wapi.RECT, driver string) {
 	label, from, to := v4DriverStyle(driver)
 	aaFillRoundRect(dc, p, r, d.px(5), from)
 	aaFillRoundRect(dc, p, box(r.Left, r.Top, r.Right-r.Left, (r.Bottom-r.Top)*2/3), d.px(5), to)
-	p.textCenter(dc, r, p.status, rgb(0xFF, 0xFF, 0xFF), label)
+	p.textCenter(dc, r, p.badge, rgb(0xFF, 0xFF, 0xFF), label)
 }
 
 func v4DriverStyle(driver string) (label string, from, to uint32) {

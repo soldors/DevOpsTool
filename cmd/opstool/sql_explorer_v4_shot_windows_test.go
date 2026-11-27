@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core/browse"
 )
 
 func TestV4ExplorerShot(t *testing.T) {
@@ -25,16 +27,18 @@ func TestV4ExplorerShot(t *testing.T) {
 		t.Fatalf("mkdir: %v", err)
 	}
 	cases := []struct {
-		name string
-		dark bool
-		dpi  int32
-		tab  int
+		name   string
+		dark   bool
+		dpi    int32
+		tab    int
+		scroll bool
 	}{
-		{"light-objects", false, 96, v4TabObjects},
-		{"dark-objects", true, 96, v4TabObjects},
-		{"light-favorites", false, 96, v4TabFavorites},
-		{"light-history", false, 96, v4TabHistory},
-		{"light-objects-150dpi", false, 144, v4TabObjects},
+		{"light-objects", false, 96, v4TabObjects, false},
+		{"dark-objects", true, 96, v4TabObjects, false},
+		{"light-favorites", false, 96, v4TabFavorites, false},
+		{"light-history", false, 96, v4TabHistory, false},
+		{"light-objects-150dpi", false, 144, v4TabObjects, false},
+		{"light-scrollbars", false, 96, v4TabObjects, true},
 	}
 	for _, tc := range cases {
 		d, s := v4TestSession()
@@ -45,6 +49,21 @@ func TestV4ExplorerShot(t *testing.T) {
 		s.explorer.selected = s.explorer.nodes[explorerRootID("pg1")].children[0]
 		for _, id := range []string{"pg1"} {
 			_ = id
+		}
+		// 滚动条场景：追加大量长名表并选中其中的字段行。
+		if tc.scroll {
+			root := s.explorer.nodes[explorerRootID("pg1")]
+			db := s.explorer.nodes[root.children[0]]
+			schema := s.explorer.nodes[db.children[0]]
+			tables := s.explorer.nodes[schema.children[0]]
+			long := "production_order_line_items_history_2023_2024_final"
+			for i := 0; i < 40; i++ {
+				id := tables.id + "/bulk" + itoaDPI(int32(i))
+				s.explorer.nodes[id] = &explorerNode{id: id, parent: tables.id, asset: "pg1", label: long,
+					entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "orders", Schema: "public", Name: long}}
+				tables.children = append(tables.children, id)
+			}
+			s.explorer.selected = tables.children[2]
 		}
 		// 收藏/历史内容
 		leafID := s.explorer.nodes[explorerRootID("pg1")].children[0] + "/schema:public/group:table/t1"
@@ -89,4 +108,3 @@ func TestV4ExplorerShot(t *testing.T) {
 		t.Logf("saved %s (%dx%d)", name, img.Bounds().Dx(), img.Bounds().Dy())
 	}
 }
-

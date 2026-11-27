@@ -68,6 +68,11 @@ type explorerSession struct {
 	hist    []explorerHistoryEntry
 	status  map[string]explorerHealth
 	started map[core.BrowseID]time.Time
+	// v4 滚动状态（纵向沿用 app.sidebarScroll；横向独立）。
+	scrollX, maxScrollX, maxScrollY int32
+	scrollDrag                      int
+	dragStart, dragBase             int32
+	vTrack, vThumb, hTrack, hThumb  wapi.RECT
 }
 
 type explorerLoad struct {

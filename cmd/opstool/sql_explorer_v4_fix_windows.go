@@ -1,0 +1,365 @@
+package main
+
+// sql_explorer_v4_fix_windows.go · 对象树对齐 / 状态灯 / 双滚动条 / 图标修正。
+//
+// 统一基准：每行以 midY = row.Top + row.h/2 垂直居中放置箭头、图标与胶囊；
+// 选中/Hover 背景通栏铺满，主题色竖条固定在容器左边缘；双滚动条按需显示并支持拖拽。
+
+import (
+	"fmt"
+
+	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core/browse"
+)
+
+// v4ScrollMetrics 描述当前视口、内容尺寸、滚动范围与滚动条几何。
+type v4ScrollMetrics struct {
+	viewport           wapi.RECT // 扣除滚动条占位后的绘制区域
+	contentH, contentW int32
+	maxY, maxX         int32
+	needV, needH       bool
+	vTrack, vThumb     wapi.RECT
+	hTrack, hThumb     wapi.RECT
+}
+
+// v4RowWidth 计算单行完整宽度（缩进 + 图标 + 文本 + 右侧信息 + 内边距）。
+func (d *nativeWindow) v4RowWidth(dc uintptr, row v4Row, s *session, content wapi.RECT) int32 {
+	p, px := d.painter, d.px
+	var w int32
+	if row.kind == v4RowConn {
+		w = px(14) + px(7) + px(20) + px(7) // 箭头 + 徽章 + 间距
+		w += textWidth(dc, p.table, row.label)
+		w += px(6) + px(10) + px(52) // 状态灯 + 延迟胶囊 + 边距
+		w += textWidth(dc, p.status, row.host+":"+row.port)
+	} else if row.kind == v4RowDir || row.kind == v4RowLeaf {
+		w = d.v4RowIndent(content, row.depth) - content.Left
+		w += px(12) + px(6) + px(13) + px(6) // 箭头 + 图标 + 间距
+		w += textWidth(dc, p.status, row.label)
+		w += px(10) + px(40) // 计数/星标 + 右边距
+	} else {
+		w = content.Right - content.Left
+	}
+	return w
+}
+
+// v4ScrollMetricsOf 依据行与视口计算滚动条是否出现及滑块位置。
+func (d *nativeWindow) v4ScrollMetricsOf(dc uintptr, content wapi.RECT, rows []v4Row, s *session) v4ScrollMetrics {
+	px := d.px
+	var m v4ScrollMetrics
+	m.viewport = content
+	if len(rows) == 0 {
+		return m
+	}
+	last := rows[len(rows)-1]
+	m.contentH = last.y + last.h - content.Top
+	for _, row := range rows {
+		if w := d.v4RowWidth(dc, row, s, content); w > m.contentW {
+			m.contentW = w
+		}
+	}
+	bar := px(9)
+	viewH := content.Bottom - content.Top
+	m.needV = m.contentH > viewH
+	if m.needV {
+		m.viewport.Right -= bar
+	}
+	m.needH = m.contentW > m.viewport.Right-m.viewport.Left
+	if m.needH {
+		m.viewport.Bottom -= bar
+	}
+	// 横向滚动条出现后再复核纵向。
+	m.needV = m.contentH > m.viewport.Bottom-m.viewport.Top
+	if m.needV && m.viewport.Right == content.Right {
+		m.viewport.Right -= bar
+	}
+	m.maxX = max(0, m.contentW-(m.viewport.Right-m.viewport.Left))
+	m.maxY = max(0, m.contentH-(m.viewport.Bottom-m.viewport.Top))
+	if m.needV {
+		m.vTrack = box(content.Right-bar, m.viewport.Top, bar, m.viewport.Bottom-m.viewport.Top)
+		thumbH := max(px(24), (m.viewport.Bottom-m.viewport.Top)*(m.viewport.Bottom-m.viewport.Top)/max(1, m.contentH))
+		thumbH = min(thumbH, m.vTrack.Bottom-m.vTrack.Top)
+		m.vThumb = box(m.vTrack.Left+px(2), m.vTrack.Top, bar-px(4), thumbH)
+	}
+	if m.needH {
+		m.hTrack = box(m.viewport.Left, content.Bottom-bar, m.viewport.Right-m.viewport.Left, bar)
+		thumbW := max(px(24), (m.viewport.Right-m.viewport.Left)*(m.viewport.Right-m.viewport.Left)/max(1, m.contentW))
+		thumbW = min(thumbW, m.hTrack.Right-m.hTrack.Left)
+		m.hThumb = box(m.hTrack.Left, m.hTrack.Top+px(2), thumbW, bar-px(4))
+	}
+	return m
+}
+
+// v4ThumbOffset 计算滑块沿轨道可移动距离并按滚动比例定位。
+func v4ThumbOffset(trackLen, thumbLen, maxScroll, scroll int32) int32 {
+	if maxScroll <= 0 || trackLen <= thumbLen {
+		return 0
+	}
+	return (trackLen - thumbLen) * scroll / maxScroll
+}
+
+// v4ScrollFromThumb 把滑块位移换算为滚动值。
+func v4ScrollFromThumb(trackLen, thumbLen, maxScroll, offset int32) int32 {
+	if trackLen <= thumbLen {
+		return 0
+	}
+	v := offset * maxScroll / (trackLen - thumbLen)
+	return max(0, min(maxScroll, v))
+}
+
+// v4PaintScrollbars 绘制按需出现的纵向/横向滚动条并注册拖拽/翻页命中。
+func (d *nativeWindow) v4PaintScrollbars(dc uintptr, m v4ScrollMetrics, s *session, pal v4Palette) {
+	p, px := d.painter, d.px
+	if m.needV {
+		aaFillRoundRect(dc, p, m.vTrack, px(4), pal.Surface3)
+		off := v4ThumbOffset(m.vTrack.Bottom-m.vTrack.Top, m.vThumb.Bottom-m.vThumb.Top, m.maxY, d.app.sidebarScroll)
+		thumb := box(m.vThumb.Left, m.vThumb.Top+off, m.vThumb.Right-m.vThumb.Left, m.vThumb.Bottom-m.vThumb.Top)
+		col := pal.BorderStrong
+		if d.hoverIn(thumb) || s.explorer.scrollDrag == 1 {
+			col = blendColor(pal.BorderStrong, pal.Text3, 0.55)
+		}
+		aaFillRoundRect(dc, p, thumb, px(4), col)
+		d.hits.addFocus(thumb, act("explorer-scroll-v", "", s.id), "拖动纵向滚动条")
+		d.hits.add(thumb, act("explorer-scroll-v", "", s.id), "拖动纵向滚动条")
+		d.hits.add(m.vTrack, act("explorer-scroll-v-page", "", s.id), "纵向翻页")
+		s.explorer.vTrack, s.explorer.vThumb = m.vTrack, thumb
+	}
+	if m.needH {
+		aaFillRoundRect(dc, p, m.hTrack, px(4), pal.Surface3)
+		off := v4ThumbOffset(m.hTrack.Right-m.hTrack.Left, m.hThumb.Right-m.hThumb.Left, m.maxX, s.explorer.scrollX)
+		thumb := box(m.hThumb.Left+off, m.hThumb.Top, m.hThumb.Right-m.hThumb.Left, m.hThumb.Bottom-m.hThumb.Top)
+		col := pal.BorderStrong
+		if d.hoverIn(thumb) || s.explorer.scrollDrag == 2 {
+			col = blendColor(pal.BorderStrong, pal.Text3, 0.55)
+		}
+		aaFillRoundRect(dc, p, thumb, px(4), col)
+		d.hits.addFocus(thumb, act("explorer-scroll-h", "", s.id), "拖动横向滚动条")
+		d.hits.add(thumb, act("explorer-scroll-h", "", s.id), "拖动横向滚动条")
+		d.hits.add(m.hTrack, act("explorer-scroll-h-page", "", s.id), "横向翻页")
+		s.explorer.hTrack, s.explorer.hThumb = m.hTrack, thumb
+	}
+}
+
+// v4ObjectIconFixed 字段用列图标、表/视图等用对象图标；表节点不再使用文件夹图标。
+func v4ObjectIconFixed(dc uintptr, r wapi.RECT, n *explorerNode, color uint32) {
+	if n == nil {
+		v4TableIcon(dc, r, color)
+		return
+	}
+	switch n.entry.Kind {
+	case browse.ExplorerColumn:
+		v4ColumnIcon(dc, r, color)
+	case browse.ExplorerTable:
+		v4TableIcon(dc, r, color)
+	case browse.ExplorerView:
+		v4ViewIcon(dc, r, color)
+	case browse.ExplorerFunction:
+		v4FunctionIcon(dc, r, color)
+	case browse.ExplorerProcedure:
+		v4ProcedureIcon(dc, r, color)
+	case browse.ExplorerTrigger:
+		v4TriggerIcon(dc, r, color)
+	case browse.ExplorerDatabase, browse.ExplorerSchema:
+		v4FolderIcon(dc, r, color)
+	default:
+		if n.request.Kind != "" || len(n.children) > 0 {
+			v4FolderIcon(dc, r, color)
+		} else {
+			v4TableIcon(dc, r, color)
+		}
+	}
+}
+
+// v4ColumnIcon 字段线框图标：三条短横线 + 左侧竖线。
+func v4ColumnIcon(dc uintptr, r wapi.RECT, color uint32) {
+	x, y, w, h := r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top
+	aaLine(dc, x+2, y, x+2, y+h, color, 1.2)
+	for i := 0; i < 3; i++ {
+		yy := y + h/4 + int32(i)*h/4
+		aaLine(dc, x+w/3, yy, x+w-1, yy, color, 1.1)
+	}
+}
+
+// v4PaintRowFixed 按统一中线绘制一行：通栏背景、左缘竖条、居中图标与文本、精确状态灯。
+func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row, s *session, pal v4Palette, scrollX int32) {
+	p, px := d.painter, d.px
+	rowR := box(viewport.Left, row.y, viewport.Right-viewport.Left, row.h)
+	midY := rowR.Top + (rowR.Bottom-rowR.Top)/2
+	hover := d.hoverIn(rowR)
+	selectedBar := func(h int32) {
+		aaFillRoundRect(dc, p, box(viewport.Left, midY-h/2, px(3), h), px(2), pal.Accent)
+	}
+
+	switch row.kind {
+	case v4RowHint:
+		p.textLeft(dc, box(rowR.Left+px(8), rowR.Top, rowR.Right-rowR.Left-px(16), rowR.Bottom-rowR.Top), p.status, pal.Text3, row.label)
+		return
+	case v4RowSection:
+		p.textLeft(dc, box(rowR.Left+px(4), rowR.Top, rowR.Right-rowR.Left-px(8), rowR.Bottom-rowR.Top), p.tableHead, pal.Text3, row.label)
+		if row.hasCount {
+			h := px(16)
+			v4CountPillAt(d, dc, rowR, midY-h/2, row.count, pal)
+		}
+		return
+	case v4RowFav, v4RowHist:
+		fill := pal.Surface
+		if hover {
+			fill = pal.Surface3
+		}
+		aaFillRoundRect(dc, p, rowR, px(6), fill)
+		iconR := box(rowR.Left+px(8), midY-px(13)/2, px(13), px(13))
+		if row.kind == v4RowFav {
+			v4StarIcon(dc, iconR, pal.Orange, true)
+		} else {
+			v4ClockIcon(dc, iconR, pal.Text3)
+		}
+		textR := box(iconR.Right+px(8), rowR.Top, rowR.Right-iconR.Right-px(90), rowR.Bottom-rowR.Top)
+		p.textLeft(dc, textR, p.status, pal.Text2, row.label)
+		if row.sub != "" {
+			pillW := textWidth(dc, p.status, row.sub) + px(10)
+			pill := box(rowR.Right-px(8)-pillW, midY-px(8), pillW, px(16))
+			aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
+			p.textCenter(dc, pill, p.status, pal.Text3, row.sub)
+		}
+		kind := "explorer-fav"
+		if row.kind == v4RowHist {
+			kind = "explorer-hist"
+		}
+		d.hits.addFocus(rowR, act(kind, favKey(row), s.id), row.label)
+		return
+	}
+
+	if row.kind == v4RowConn {
+		fill := pal.Surface
+		if s.explorer.selected == explorerRootID(row.assetID) {
+			fill = pal.AccentSoft
+		} else if hover {
+			fill = pal.Surface3
+		}
+		aaFillRoundRect(dc, p, rowR, px(7), fill)
+		if s.explorer.selected == explorerRootID(row.assetID) {
+			selectedBar(px(20))
+		}
+		chev := box(rowR.Left+px(8), midY-px(14)/2, px(14), px(14))
+		v4Chevron(dc, chev, row.open, pal.Text3)
+		badgeSize := px(20)
+		badge := box(chev.Right+px(7), midY-badgeSize/2, badgeSize, badgeSize)
+		v4DriverBadge(d, dc, badge, row.driver)
+		nameX := badge.Right + px(7)
+		firstLine := box(nameX, rowR.Top+px(6), rowR.Right-nameX-px(60), px(18))
+		// 状态灯横坐标：以实际渲染宽度为基准，且不越过延迟胶囊。
+		nameW := textWidth(dc, p.table, row.label)
+		maxNameW := firstLine.Right - nameX
+		if maxNameW < 0 {
+			maxNameW = 0
+		}
+		shownW := min(nameW, maxNameW)
+		if row.health.ok || row.health.bad {
+			// 直径约 5px：半径取 (5+1)/2=3（96 DPI 下 6px，含抗锯齿边缘视觉约 5px）。
+			dotR := max(2, (px(5)+1)/2)
+			haloR := max(dotR+2, px(5))
+			dotCX := nameX + shownW + px(6)
+			dotColor := pal.Green
+			if row.health.bad {
+				dotColor = pal.Red
+			} else if row.health.ms > 500 {
+				dotColor = pal.Orange
+			}
+			dotCY := rowR.Top + px(6) + px(9)
+			aaCircleFill(dc, dotCX, dotCY, haloR, blendColor(fill, dotColor, 0.25))
+			aaCircleFill(dc, dotCX, dotCY, dotR, dotColor)
+		}
+		p.textLeft(dc, firstLine, p.table, pal.Text, row.label)
+		host := row.host
+		if row.port != "" {
+			host += ":" + row.port
+		}
+		p.textLeft(dc, box(nameX, rowR.Top+px(24), rowR.Right-nameX-px(60), px(14)), p.status, pal.Text3, host)
+		latency := "—"
+		if row.health.ms > 0 {
+			latency = fmtIntMs(row.health.ms)
+		}
+		pillW := textWidth(dc, p.status, latency) + px(10)
+		pill := box(rowR.Right-px(8)-pillW, midY-px(8), pillW, px(16))
+		aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
+		latColor := pal.Text3
+		if s.explorer.selected == explorerRootID(row.assetID) {
+			latColor = pal.Accent
+		}
+		p.textCenter(dc, pill, p.status, latColor, latency)
+		d.hits.addFocus(rowR, act("explorer-select-conn", row.assetID, s.id), row.label)
+		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
+			d.explorerHit(s, "explorer-menu", explorerRootID(row.assetID)), row.label+" 菜单")
+		return
+	}
+
+	// 目录 / 叶子：背景通栏，内容按深度缩进。
+	fill := pal.Surface
+	selected := row.nodeID != "" && s.explorer.selected == row.nodeID
+	if selected {
+		fill = pal.AccentSoft
+	} else if hover {
+		fill = pal.Surface3
+	}
+	aaFillRoundRect(dc, p, rowR, px(6), fill)
+	if selected {
+		selectedBar(px(14))
+	}
+	x := d.v4RowIndent(viewport, row.depth) - scrollX
+	if row.expandable {
+		chev := box(x, midY-px(12)/2, px(12), px(12))
+		v4Chevron(dc, chev, row.open, pal.Text3)
+		x = chev.Right + px(6)
+	} else {
+		x += px(18)
+	}
+	iconR := box(x, midY-px(13)/2, px(13), px(13))
+	v4ObjectIconFixed(dc, iconR, s.explorer.nodes[row.nodeID], pal.Text3)
+	x = iconR.Right + px(6)
+	textColor := pal.Text3
+	if row.kind == v4RowLeaf {
+		textColor = pal.Text2
+	}
+	if selected {
+		textColor = pal.Accent
+	}
+	nameR := box(x, rowR.Top, rowR.Right-x-px(30), rowR.Bottom-rowR.Top)
+	p.textLeft(dc, nameR, p.status, textColor, row.label)
+
+	if hover {
+		star := box(rowR.Right-px(22), midY-px(9), px(18), px(18))
+		v4StarIcon(dc, box(star.Left+px(2), star.Top+px(2), px(14), px(14)), pal.Orange, row.starred)
+		d.hits.addFocus(star, act("explorer-star", row.nodeID, s.id), "收藏对象")
+	} else if row.hasCount {
+		h := px(16)
+		v4CountPillAt(d, dc, rowR, midY-h/2, row.count, pal)
+	} else if row.meta != "" {
+		p.textRight(dc, box(rowR.Left, rowR.Top, rowR.Right-rowR.Left-px(8), rowR.Bottom-rowR.Top), p.status, pal.Text3, row.meta)
+	}
+
+	if row.nodeID != "" {
+		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
+		d.hits.addFocus(rowR, bodyAction, row.label)
+		if row.expandable {
+			chevR := box(rowR.Left, rowR.Top, px(24), rowR.Bottom-rowR.Top)
+			d.hits.addFocus(chevR, bodyAction, row.label+" 展开")
+		}
+		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
+			d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")
+	}
+}
+
+// v4CountPillAt 在指定 y 绘制数量胶囊（高度 16px，垂直居中于行中线）。
+func v4CountPillAt(d *nativeWindow, dc uintptr, row wapi.RECT, top int32, count int64, pal v4Palette) {
+	if count <= 0 {
+		return
+	}
+	p, px := d.painter, d.px
+	text := formatCount(count)
+	w := textWidth(dc, p.status, text) + px(10)
+	pill := box(row.Right-px(8)-w, top, w, px(16))
+	aaFillRoundRect(dc, p, pill, px(8), pal.Surface4)
+	p.textCenter(dc, pill, p.status, pal.Text3, text)
+}
+
+func fmtIntMs(ms int64) string { return fmt.Sprintf("%dms", ms) }
