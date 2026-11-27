@@ -9,23 +9,23 @@ package main
 // 逻辑像素（96 DPI）常量。绘制时统一经 px() 换算为物理像素。
 const (
 	// 布局阈值
-	topBarHeight     = 52 // 顶栏高（原型 .titlebar：52 逻辑像素）
-	sessionBarHeight = 40 // 查询会话栏高（含 db-chip + 执行）
-	statusBarHeight  = 28 // 底部状态栏高
-	targetBarMinH    = 0  // v5 合并入会话条，不再单独目标条
-	toolbarHeight    = 48 // 共享工具带基准高（其他模块沿用；不改动以保持公共契约）
-	sqlToolStripHeight = 32 // SQL 矮工具行（v5 精简；仅 SQL 使用）
-	splitterSize     = 6  // 分栏拖动条厚
-	editorMinHeight  = 140
-	resultsMinHeight = 150
-	resultsDefaultH  = 350
-	resultsShortH    = 295
-	detailsWidth     = 320 // 执行详情抽屉宽
-	sidebarDefault   = 268 // v5 常规侧栏（参考图 268）
-	sidebarCompact   = 208
-	buttonHeight     = 32
-	iconButtonHeight = 28
-	tableRowHeight   = 34
+	topBarHeight       = 52 // 顶栏高（原型 .titlebar：52 逻辑像素）
+	sessionBarHeight   = 40 // 查询会话栏高（含 db-chip + 执行）
+	statusBarHeight    = 28 // 底部状态栏高
+	targetBarMinH      = 0  // v5 合并入会话条，不再单独目标条
+	toolbarHeight      = 48 // 共享工具带基准高（其他模块沿用；不改动以保持公共契约）
+	sqlToolStripHeight = 38 // SQL 工具栏（v5：38 逻辑像素）
+	splitterSize       = 12 // 上下卡片之间的拖拽间隙
+	editorMinHeight    = 180
+	resultsMinHeight   = 160
+	resultsDefaultH    = 350
+	resultsShortH      = 295
+	detailsWidth       = 320 // 执行详情抽屉宽
+	sidebarDefault     = 268 // v5 常规侧栏（参考图 268）
+	sidebarCompact     = 208
+	buttonHeight       = 32
+	iconButtonHeight   = 28
+	tableRowHeight     = 34
 
 	// 间距刻度
 	space4  = 4

@@ -637,10 +637,13 @@ func (d *nativeWindow) explorerOpenNode(s *session, n *explorerNode) {
 		return
 	}
 	switch {
-	case n.request.Kind != "" || len(n.children) > 0:
+	case n.request.Kind != "" || n.entry.Kind == browse.ExplorerDatabase || n.entry.Kind == browse.ExplorerSchema:
+		// 库 / Schema / 分类：双击只展开或折叠，不弹详情。
 		d.toggleExplorerNode(s, n)
 	case explorerIsRelation(n):
 		d.explorerCommand(s, n, "open")
+	case n.entry.Kind != "":
+		d.explorerCommand(s, n, "details")
 	default:
 		// 列/索引/约束等：双击只选中，不再弹出「对象详情」模态框；
 		// 需要详情时走右键菜单或工具栏。

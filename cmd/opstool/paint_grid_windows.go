@@ -15,7 +15,7 @@ import (
 )
 
 const resultPageSize = 12
-const resultTabHeight = 36
+const resultTabHeight = 43
 
 func resultBodyRect(r wapi.RECT, px func(int32) int32) wapi.RECT {
 	return wapi.RECT{Left: r.Left, Top: r.Top + px(resultTabHeight) + 1, Right: r.Right - 1, Bottom: r.Bottom - 1}

@@ -93,6 +93,11 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	}
 
 	sessionH := p(sessionBarHeight)
+	// v5：右侧工作区整体内缩 12px，两张卡片与拖拽间隙共享该边距。
+	main.Left += p(12)
+	main.Right -= p(12)
+	main.Top += p(12)
+	main.Bottom -= p(12)
 	l.sessionBar = wapi.RECT{Left: main.Left, Top: main.Top, Right: main.Right, Bottom: main.Top + sessionH}
 
 	// v5：目标条合并入会话条，这里保留空矩形以兼容既有引用。
@@ -102,8 +107,7 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	l.toolbar = wapi.RECT{Left: main.Left, Top: l.sessionBar.Bottom, Right: main.Right, Bottom: l.sessionBar.Bottom + toolbarH}
 
 	content := wapi.RECT{Left: main.Left, Top: l.toolbar.Bottom, Right: main.Right, Bottom: main.Bottom}
-	pad := p(12)
-	inner := wapi.RECT{Left: content.Left + pad, Top: content.Top + p(8), Right: content.Right - pad, Bottom: content.Bottom - pad}
+	inner := content
 	splitH := p(splitterSize)
 	resMin := p(resultsMinHeight)
 	edMin := p(editorMinHeight)

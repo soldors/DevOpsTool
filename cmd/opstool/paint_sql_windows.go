@@ -13,7 +13,20 @@ import (
 )
 
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
+	pal := d.ws()
 	d.paintSidebar(dc, l)
+	// v5：右侧工作区画布（bg）+ 两张 10px 圆角卡片；内容裁剪在卡片内。
+	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.sessionBar.Top, Right: l.client.Right, Bottom: l.client.Bottom}
+	if canvas.Bottom > l.results.Bottom {
+		canvas.Bottom = l.results.Bottom + d.px(12)
+	}
+	d.painter.fillRect(dc, canvas, pal.Bg)
+	editorCard := wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Top, Right: l.sessionBar.Right, Bottom: l.editor.Bottom}
+	resultCard := wapi.RECT{Left: l.results.Left, Top: l.results.Top, Right: l.results.Right, Bottom: l.results.Bottom}
+	d.wsCard(dc, editorCard, pal)
+	d.wsCard(dc, resultCard, pal)
+
+	restoreEditor := clipRoundRect(dc, editorCard, d.px(10))
 	d.paintSessionBar(dc, l)
 	d.paintTargetBar(dc, l)
 	d.paintToolbar(dc, l)
@@ -22,8 +35,19 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 		d.paintFindBar(dc, l.findBar)
 	}
 	d.paintEditorFrame(dc, l)
-	d.paintSplitter(dc, l)
+	restoreEditor()
+
+	d.wsSplitter(dc, l.splitter, pal, d.hoverIn(l.splitter))
+	// 拖拽热区（间隙内全部可拖）。
+	d.hits.addFocus(l.splitter, act("split", "", 0), "拖动调整上下高度")
+
+	restoreResults := clipRoundRect(dc, resultCard, d.px(10))
 	d.paintResults(dc, l)
+	restoreResults()
+
+	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖。
+	aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
+	aaStrokeRoundRect(dc, d.painter, resultCard, d.px(10), pal.Border, 1)
 }
 
 // ---------- 对象浏览器（D04） ----------
@@ -493,8 +517,9 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	stopW := textWidth(dc, p.table, stopLabel) + px(40)
 	stopR := box(x, btnY, stopW, btnH)
 	d.uiaSQL.stop = stopR
-	drawSecondaryButton(dc, p, c, stopR, stopLabel, stopEnabled, d.hoverIn(stopR))
-	drawStopGlyph(dc, p, box(stopR.Left+px(10), stopR.Top+(btnH-px(12))/2, px(12), px(12)), cond(!stopEnabled, c.DisabledText, c.Danger))
+	pal := d.ws()
+	stopLabel = "■  " + stopLabel
+	d.wsGhostButton(dc, stopR, stopLabel, stopEnabled, stopEnabled, pal)
 	if stopEnabled {
 		d.hits.addFocus(stopR, act("stop", "", 0), "停止")
 	}
@@ -504,7 +529,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	formatLabel := "格式化"
 	formatW := textWidth(dc, p.table, formatLabel) + px(28)
 	formatR := box(x, btnY, formatW, btnH)
-	drawSecondaryButton(dc, p, c, formatR, formatLabel, true, d.hoverIn(formatR))
+	d.wsGhostButton(dc, formatR, formatLabel, true, false, d.ws())
 	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL（Ctrl+Shift+F）")
 	x = formatR.Right + px(12)
 
@@ -823,8 +848,18 @@ func (d *nativeWindow) paintResultHistory(dc uintptr, r wapi.RECT) {
 }
 
 func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, title, detail string) {
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-	p.roundFrame(dc, box(cx-16, cy-38, 32, 32), 6, c.Border, 1)
-	p.textCenter(dc, box(r.Left, cy, r.Right-r.Left, 22), p.bodyStrong, c.Text, title)
-	p.textCenter(dc, box(r.Left, cy+22, r.Right-r.Left, 20), p.table, c.Muted, detail)
+	// v5：图标 → 10px → 标题 → 6px → 快捷键提示，整体垂直居中且互不重叠。
+	const icon, gap1, titleH, gap2, detailH int32 = 28, 10, 22, 6, 20
+	total := icon + gap1 + titleH + gap2 + detailH
+	cx := (r.Left + r.Right) / 2
+	cy := (r.Top+r.Bottom)/2 - total/2
+	iconR := box(cx-icon/2, cy, icon, icon)
+	p.roundFrame(dc, iconR, 7, c.SoftBorder, 1)
+	p.stroke(dc, iconR.Left+8, iconR.Top+9, iconR.Right-8, iconR.Top+9, c.Muted)
+	p.stroke(dc, iconR.Left+8, iconR.Top+14, iconR.Right-12, iconR.Top+14, c.Muted)
+	p.stroke(dc, iconR.Left+8, iconR.Top+19, iconR.Right-16, iconR.Top+19, c.Muted)
+	y := cy + icon + gap1
+	p.textCenter(dc, box(r.Left, y, r.Right-r.Left, titleH), p.bodyStrong, c.Text, title)
+	y += titleH + gap2
+	p.textCenter(dc, box(r.Left, y, r.Right-r.Left, detailH), p.table, c.Muted, detail)
 }

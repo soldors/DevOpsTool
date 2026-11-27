@@ -1,0 +1,142 @@
+package main
+
+// workspace_v5_windows.go · SQL 右侧工作区（编辑器卡片 + 结果卡片）原型重构。
+//
+// 外层画布 bg + 12px 内边距、两张 10px 圆角卡片、12px 间隔与拖拽分隔条；
+// 结果顶栏计数胶囊/摘要/复制、底部统计条、空状态垂直排版。
+// 圆角与胶囊全部走 GDI+ 抗锯齿，卡片内容用圆角裁剪避免覆盖边框。
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/twgh/xcgui/wapi"
+)
+
+// wsPalette 是工作区令牌（与对象浏览器 v4 同源，补充 bg / cyan）。
+type wsPalette struct {
+	Bg, Surface, Surface2, Surface3, Surface4 uint32
+	Border, BorderStrong                      uint32
+	Text, Text2, Text3                        uint32
+	Accent, AccentSoft                        uint32
+	Cyan                                      uint32
+	Dark                                      bool
+}
+
+func (d *nativeWindow) ws() wsPalette {
+	if d.app != nil && d.app.theme.dark {
+		return wsPalette{Bg: rgb(0x0E, 0x12, 0x18), Surface: rgb(0x16, 0x1B, 0x23),
+			Surface2: rgb(0x1B, 0x21, 0x2A), Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2E, 0x3B),
+			Border: rgb(0x25, 0x2D, 0x3A), BorderStrong: rgb(0x33, 0x3D, 0x4D),
+			Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88),
+			Accent: rgb(0x7C, 0x78, 0xF8), AccentSoft: rgb(0x22, 0x26, 0x43), Cyan: rgb(0x4D, 0xD0, 0xE1), Dark: true}
+	}
+	return wsPalette{Bg: rgb(0xEC, 0xEF, 0xF4), Surface: rgb(0xFF, 0xFF, 0xFF),
+		Surface2: rgb(0xF8, 0xF9, 0xFB), Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
+		Border: rgb(0xE4, 0xE8, 0xEE), BorderStrong: rgb(0xD3, 0xD9, 0xE2),
+		Text: rgb(0x15, 0x1B, 0x26), Text2: rgb(0x52, 0x5D, 0x6D), Text3: rgb(0x8A, 0x93, 0xA2),
+		Accent: rgb(0x4F, 0x46, 0xE5), AccentSoft: rgb(0xED, 0xEE, 0xFF), Cyan: rgb(0x0E, 0x74, 0x90)}
+}
+
+// wsCard 绘制圆角卡片底（填充 + 抗锯齿边框）。
+func (d *nativeWindow) wsCard(dc uintptr, r wapi.RECT, pal wsPalette) {
+	aaFillRoundRect(dc, d.painter, r, d.px(10), pal.Surface)
+	aaStrokeRoundRect(dc, d.painter, r, d.px(10), pal.Border, 1)
+}
+
+// clipRoundRect 把后续绘制裁剪到圆角矩形内，返回恢复函数。
+func clipRoundRect(dc uintptr, r wapi.RECT, radius int32) func() {
+	saved, _, _ := gdiSaveDC.Call(dc)
+	if saved == 0 {
+		return func() {}
+	}
+	gdiBeginPath.Call(dc)
+	gdiRoundRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom),
+		uintptr(radius*2), uintptr(radius*2))
+	gdiEndPath.Call(dc)
+	gdiSelectClip.Call(dc, 5 /*RGN_OR*/)
+	return func() { gdiRestoreDC.Call(dc, saved) }
+}
+
+// wsPill 绘制圆角计数胶囊。
+func (d *nativeWindow) wsPill(dc uintptr, r wapi.RECT, bg, fg uint32, text string) {
+	p := d.painter
+	aaFillRoundRect(dc, p, r, (r.Bottom-r.Top)/2, bg)
+	p.textCenter(dc, r, p.status, fg, text)
+}
+
+// wsGhostButton 绘制工具栏幽灵按钮（无背景，Hover 才出现底色与细边框）。
+func (d *nativeWindow) wsGhostButton(dc uintptr, r wapi.RECT, label string, enabled bool, danger bool, pal wsPalette) {
+	p := d.painter
+	fg := pal.Text2
+	if !enabled {
+		fg = pal.Text3
+	}
+	if d.hoverIn(r) && enabled {
+		bg := pal.Surface3
+		if danger {
+			bg = rgb(0xFC, 0xE9, 0xEC)
+			fg = rgb(0xDC, 0x26, 0x26)
+		}
+		aaFillRoundRect(dc, p, r, d.px(6), bg)
+		aaStrokeRoundRect(dc, p, r, d.px(6), pal.Border, 1)
+	}
+	p.textCenter(dc, r, p.table, fg, label)
+}
+
+// wsSplitter 绘制上下卡片之间的 12px 间隙与拖拽胶囊。
+func (d *nativeWindow) wsSplitter(dc uintptr, gap wapi.RECT, pal wsPalette, hover bool) {
+	p := d.painter
+	p.fillRect(dc, gap, pal.Bg)
+	cx, cy := (gap.Left+gap.Right)/2, (gap.Top+gap.Bottom)/2
+	color := pal.BorderStrong
+	w, h := d.px(32), d.px(3)
+	if hover {
+		color = pal.Accent
+		w, h = d.px(40), d.px(4)
+	}
+	aaFillRoundRect(dc, p, box(cx-w/2, cy-h/2, w, h), d.px(2), color)
+}
+
+// wsFooter 绘制结果面板底部统计条。
+func (d *nativeWindow) wsFooter(dc uintptr, r wapi.RECT, s *session, pal wsPalette) {
+	p := d.painter
+	p.fillRect(dc, r, pal.Surface2)
+	p.hLine(dc, r.Left, r.Top, r.Right-r.Left, pal.Border)
+	left := "就绪 · 暂无结果"
+	rows, pages, page := 0, 1, 1
+	if s != nil && s.result != nil && s.result.status == statusDone {
+		rows = s.result.eivedRows
+		per := resultPageSize
+		pages = max(1, (rows+per-1)/per)
+		page = min(pages, max(1, s.view.page+1))
+		left = fmt.Sprintf("共 %s 行 · 第 %d 页 / 共 %d 页 · 每页 %d 行",
+			formatCount(int64(rows)), page, pages, per)
+	}
+	p.textLeft(dc, box(r.Left+d.px(16), r.Top, (r.Right-r.Left)/2, r.Bottom-r.Top), p.status, pal.Text3, left)
+	label := "只读保护："
+	lw := textWidth(dc, p.status, label)
+	x := r.Right - d.px(16) - lw - textWidth(dc, p.bodyStrong, "开启")
+	p.textLeft(dc, box(x, r.Top, lw, r.Bottom-r.Top), p.status, pal.Text3, label)
+	p.textLeft(dc, box(x+lw, r.Top, d.px(40), r.Bottom-r.Top), p.bodyStrong, pal.Text3, "开启")
+}
+
+// wsToolbarStatus 返回工具栏右侧状态文本（编码 · 换行 · 行列）。
+func (d *nativeWindow) wsToolbarStatus() string {
+	eol := "LF"
+	ln, col := 1, 1
+	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
+		ln, col = pane.CaretLineCol()
+		if pane.EOLMode() == 0 { // SC_EOL_CRLF
+			eol = "CRLF"
+		}
+	}
+	return strings.Join([]string{"UTF-8", eol, fmt.Sprintf("第 %d 行, 第 %d 列", ln, col)}, " · ")
+}
+
+// GDI 路径裁剪入口（SelectClipPath 后的填充会落在圆角内）。
+var (
+	gdiBeginPath  = gdi32.NewProc("BeginPath")
+	gdiEndPath    = gdi32.NewProc("EndPath")
+	gdiSelectClip = gdi32.NewProc("SelectClipPath")
+)
