@@ -327,47 +327,43 @@ func TestC3767WriteProgress(t *testing.T) {
 func TestC3768SyncStage(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sync.csv")
-	events := core.NewDispatcher()
-	svc := NewService(events)
+	svc, events := c9NewService()
 	defer svc.Close()
 	stages := &[]string{}
 	c2InstallHooks(svc, stages, "", nil, "")
-	if _, err := svc.Start(context.Background(), req(path, prepSnap([][]string{{"1", "2"}}), nil)); err != nil {
+	id, err := svc.Start(context.Background(), req(path, prepSnap([][]string{{"1", "2"}}), nil))
+	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if hasStage(*stages, "flush") && hasStage(*stages, "sync") {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	if ev := c9WaitTerminal(t, events, id); ev.State != "succeeded" {
+		t.Fatalf("export terminal: %+v", ev)
 	}
-	t.Fatalf("stages=%v", *stages)
+	if !hasStage(*stages, "flush") || !hasStage(*stages, "sync") {
+		t.Fatalf("stages=%v", *stages)
+	}
 }
 
 // C3769: 提交阶段：原子替换（rename）发生且目标存在。
 func TestC3769CommitStage(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "commit.csv")
-	events := core.NewDispatcher()
-	svc := NewService(events)
+	svc, events := c9NewService()
 	defer svc.Close()
 	stages := &[]string{}
 	c2InstallHooks(svc, stages, "", nil, "")
-	if _, err := svc.Start(context.Background(), req(path, prepSnap([][]string{{"1", "2"}}), nil)); err != nil {
+	id, err := svc.Start(context.Background(), req(path, prepSnap([][]string{{"1", "2"}}), nil))
+	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if hasStage(*stages, "rename") {
-			if _, err := os.Stat(path); err != nil {
-				t.Fatalf("target missing after commit: %v", err)
-			}
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	if ev := c9WaitTerminal(t, events, id); ev.State != "succeeded" {
+		t.Fatalf("export terminal: %+v", ev)
 	}
-	t.Fatalf("stages=%v", *stages)
+	if !hasStage(*stages, "rename") {
+		t.Fatalf("stages=%v", *stages)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("target missing after commit: %v", err)
+	}
 }
 
 // C3770: 结束：终态事件载荷带 TransferID 与路径。
