@@ -352,9 +352,10 @@ func errTargetReplaced() *core.Error {
 
 // errTargetUnverifiable 是目标状态无法核验（访问拒绝/共享冲突/读取失败）
 // 的存储错误（G82）：与"目标不存在"（合法空指纹）明确区分。
+// 文案沿用既有承诺"原文件未改动"（覆盖失败两类路径共同保证）。
 func errTargetUnverifiable(err error) *core.Error {
 	return core.NewError(core.ErrStorage, "sftp.rename",
-		"无法验证目标文件状态，已中止覆盖提交，原文件保留", err)
+		"无法验证目标文件状态，已中止覆盖提交，原文件未改动", err)
 }
 
 // withAttemptMeta / withAttemptMetaOutcome 把任务恢复链元数据并入事件载荷。
