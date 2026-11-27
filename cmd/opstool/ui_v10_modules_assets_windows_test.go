@@ -46,8 +46,8 @@ func TestV1008G1116Validation(t *testing.T) {
 		t.Fatalf("非数字端口 %q", got)
 	}
 	c.setField("port", "5432")
-	if got := connDialogValidate(c); got != "请填写默认数据库" {
-		t.Fatalf("空库 %q", got)
+	if got := connDialogValidate(c); got != "" {
+		t.Fatalf("默认库可选，空库应通过：%q", got)
 	}
 	c.setField("db", "orders")
 	c.setField("username", "ops")

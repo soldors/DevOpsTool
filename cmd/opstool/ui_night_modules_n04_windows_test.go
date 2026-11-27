@@ -725,7 +725,8 @@ func TestN04G164AssetsSearchEmptySelection(t *testing.T) {
 
 // TestN04G165ConnDialogContract：连接弹窗契约（动作集 + 字段读写 + kindKey/envKey）。
 func TestN04G165ConnDialogContract(t *testing.T) {
-	actions := []string{"conn-field", "conn-env", "conn-tls", "conn-readonly", "conn-save", "conn-test"}
+	// v4：环境字段已移除，TLS 独立成行。
+	actions := []string{"conn-field", "conn-tls", "conn-readonly", "conn-save", "conn-test"}
 	src, err := os.ReadFile("conn_dialog_windows.go")
 	if err != nil {
 		t.Skip("源码不可读")

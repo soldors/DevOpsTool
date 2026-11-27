@@ -53,13 +53,15 @@ func BuildConnURL(t core.Target, s core.Secrets) (string, error) {
 	if user == "" {
 		return "", core.NewError(core.ErrInvalid, "postgres.config", "缺少数据库用户名", nil)
 	}
-	if t.Database == "" {
-		return "", core.NewError(core.ErrInvalid, "postgres.config", "缺少目标数据库", nil)
+	// v4：默认库为可选项；留空时连接服务器默认库 postgres。
+	database := t.Database
+	if strings.TrimSpace(database) == "" {
+		database = "postgres"
 	}
 	u := url.URL{
 		Scheme: "postgres",
 		Host:   net.JoinHostPort(strings.Trim(t.Host, "[]"), strconv.Itoa(t.Port)),
-		Path:   "/" + t.Database,
+		Path:   "/" + database,
 	}
 	u.User = url.UserPassword(user, s["password"])
 	q := url.Values{}

@@ -31,9 +31,6 @@ func connDialogValidate(c *connDialogState) string {
 	if err != nil || n < 1 || n > 65535 {
 		return "端口必须在 1-65535 之间"
 	}
-	if c.live && strings.TrimSpace(c.db) == "" {
-		return "请填写默认数据库"
-	}
 	if !c.live && strings.TrimSpace(c.cred) == "" {
 		return "请填写凭据引用"
 	}

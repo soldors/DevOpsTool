@@ -75,9 +75,6 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	if err := assets.Validate(rec); err != nil {
 		return assets.Record{}, nil, err
 	}
-	if rec.Database == "" {
-		return assets.Record{}, nil, fmt.Errorf("请填写默认数据库")
-	}
 	username := strings.TrimSpace(c.username)
 	if c.ref != "" && username == "" && c.password == "" {
 		return rec, nil, nil
