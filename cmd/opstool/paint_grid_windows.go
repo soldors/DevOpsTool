@@ -198,7 +198,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.Border)
 
 	// 行号表头
-	p.textLeft(dc, box(r.Left-scrollX+px(10), header.Top, indexW-px(12), headerH), p.tableHead, c.Muted, "#")
+	p.textLeft(dc, box(r.Left-scrollX+px(16), header.Top, indexW-px(18), headerH), p.tableHead, c.Muted, "#")
 
 	colX := r.Left + indexW - scrollX
 	for i, col := range res.columns {
@@ -212,7 +212,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			if sorted {
 				iconW = px(14) + px(4)
 			}
-			tr := box(maxI(colRect.Left, r.Left)+px(10), header.Top, minI(colRect.Right, r.Right)-maxI(colRect.Left, r.Left)-px(14)-iconW, headerH)
+			tr := box(maxI(colRect.Left, r.Left)+px(16), header.Top, minI(colRect.Right, r.Right)-maxI(colRect.Left, r.Left)-px(20)-iconW, headerH)
 			if alignRight {
 				p.textRight(dc, tr, p.tableHead, c.Muted, lab)
 			} else {
@@ -241,12 +241,12 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			p.fillRect(dc, lineR, c.Hover)
 		}
 		// 行号
-		p.textLeft(dc, box(r.Left-scrollX+px(10), y, indexW-px(12), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", abs+1))
+		p.textLeft(dc, box(r.Left-scrollX+px(16), y, indexW-px(18), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", abs+1))
 		cx := r.Left + indexW - scrollX
 		for i, col := range res.columns {
 			cell := box(cx, y, widths[i], rowH)
 			if cell.Right > r.Left && cell.Left < r.Right {
-				vis := box(maxI(cell.Left, r.Left)+px(10), y, minI(cell.Right, r.Right)-maxI(cell.Left, r.Left)-px(14), rowH)
+				vis := box(maxI(cell.Left, r.Left)+px(16), y, minI(cell.Right, r.Right)-maxI(cell.Left, r.Left)-px(20), rowH)
 				val := row[col.key]
 				// D56：NULL 用 Muted 色显式显示 "NULL"，与空串（空白）区分。
 				if res.isNull(sourceRow, col.key) {

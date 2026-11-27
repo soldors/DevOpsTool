@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -25,7 +26,8 @@ func TestV5WorkspaceShot(t *testing.T) {
 	for _, tc := range []struct {
 		dark bool
 		dpi  int32
-	}{{false, 96}, {true, 96}, {false, 144}} {
+		tab  int
+	}{{false, 96, 0}, {true, 96, 0}, {false, 144, 0}, {false, 96, 1}, {true, 96, 1}} {
 		dark := tc.dark
 		d, _ := v33win(t)
 		d.app.theme = newTheme(dark)
@@ -39,6 +41,14 @@ func TestV5WorkspaceShot(t *testing.T) {
 		}
 		rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(w), Bottom: d.px(h)}
 		d.layout = d.computeLayout(rect)
+		if tc.tab == 1 {
+			// 执行消息视图：构造一条成功与一条失败的诊断，渲染卡片列表。
+			sess := d.app.currentSession()
+			sess.view.resultTab = 1
+			sess.status = statusFailed
+			sess.result = &resultSnapshot{status: statusFailed, eivedRows: 0, elapsed: 38 * time.Millisecond,
+				message: "permission denied for relation orders", source: "orders-prod"}
+		}
 		d.paintFrame(surface.dc, d.layout.client, false)
 		flushIconGDI.Call()
 		img := image.NewRGBA(image.Rect(0, 0, int(d.px(w)), int(d.px(h))))
@@ -54,6 +64,12 @@ func TestV5WorkspaceShot(t *testing.T) {
 		}
 		if tc.dpi != 96 {
 			name = "light-150dpi.png"
+		}
+		if tc.tab == 1 {
+			name = "light-messages.png"
+			if dark {
+				name = "dark-messages.png"
+			}
 		}
 		f, err := os.Create(filepath.Join(out, name))
 		if err != nil {
