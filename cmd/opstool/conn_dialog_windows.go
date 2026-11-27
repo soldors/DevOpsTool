@@ -37,10 +37,10 @@ type connDialogState struct {
 	saving   bool
 
 	// v4：插入光标与驱动下拉状态。
-	caret        int   // 当前字段内的 rune 光标索引
-	caretVisible bool  // 闪烁定时器当前相位
-	caretTicks   int   // 已触发次数（调试/测试用）
-	caretAt      int64 // 上次重置时间（UnixNano）
+	caret        int  // 当前字段内的 rune 光标索引
+	caretStart   int  // 当前字段中首个可见字符
+	caretVisible bool // 闪烁定时器当前相位
+	caretHigh    uint16
 	driverOpen   bool
 	driverHover  int
 }
@@ -118,7 +118,7 @@ func connFields(cd *connDialogState) []connField {
 				}
 				return strings.Repeat("•", len([]rune(c.password)))
 			}, 0},
-			{"driver", "驱动", func(c *connDialogState) string { return c.driver + "  ▾" }, 0},
+			{"driver", "驱动", func(c *connDialogState) string { return c.driver }, 0},
 		}
 	}
 	return []connField{
@@ -201,9 +201,12 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 		}
 		val := f.value(cd)
 		col := c.Text
+		if focused && !(cd.live && f.key == "driver") && cd.getField(f.key) != "" {
+			val = string(d.connVisibleText(dc, vr, f.key))
+		}
 		if val == "" {
 			if f.key == "db" {
-				val, col = "可选 · 留空则连接默认实例", c.DisabledText
+				val, col = "可选 · 留空使用 "+connDefaultDatabase(cd.driver), c.Muted
 			} else {
 				val, col = "—", c.DisabledText
 			}
@@ -212,12 +215,9 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 		kind := "conn-field"
 		if cd.live && f.key == "driver" {
 			kind = "conn-driver"
+			drawChevron(dc, p, vr.Right-px(17), vr.Top+fieldH/2, px(4), true, c.Muted)
 		}
 		d.popupHits.addFocus(vr, act(kind, f.key, i), f.label)
-		if cd.live && f.key == "driver" && cd.driverOpen {
-			// 展开时绘制下三角标记的选中态。
-			p.textLeft(dc, inset(vr, px(10), 0), p.code, c.Accent, cd.driver)
-		}
 	}
 
 	// v4：移除「环境」表单项；TLS 独立成行并补齐左侧标签，只读勾选保留在 Demo 表单。
@@ -226,8 +226,14 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	if cd.live {
 		p.textLeft(dc, lbl, p.table, c.Muted, "TLS")
 		tlsR := box(x+labelW, rowY, px(154), fieldH)
-		drawSecondaryButton(dc, p, c, tlsR, cd.tlsMode, true, d.hoverIn(tlsR))
-		d.popupHits.add(tlsR, act("conn-tls", "", 0), "切换连接 TLS 模式")
+		mode := cd.tlsMode
+		if cd.envProd {
+			mode = core.TLSVerifyFull
+		}
+		drawSecondaryButton(dc, p, c, tlsR, mode, !cd.envProd, d.hoverIn(tlsR))
+		if !cd.envProd {
+			d.popupHits.addFocus(tlsR, act("conn-tls", "", 0), "切换连接 TLS 模式")
+		}
 	} else {
 		p.textLeft(dc, lbl, p.table, c.Muted, "只读")
 		roR := box(x+labelW, rowY, px(160), fieldH)
@@ -268,7 +274,7 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 
 // fieldTop 返回第 i 个字段的 y（与 connFieldRect 一致）。
 func fieldTop(d *nativeWindow, index int) int32 {
-	return d.px(66) + int32(index)*d.px(38)
+	return d.px(66 + int32(index)*38)
 }
 func condI32(b bool, x, y int32) int32 {
 	if b {

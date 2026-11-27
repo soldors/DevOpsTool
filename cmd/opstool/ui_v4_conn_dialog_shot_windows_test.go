@@ -30,26 +30,39 @@ func TestV4ConnDialogShot(t *testing.T) {
 		dark   bool
 		open   bool
 		driver string
+		dpi    int32
 	}{
-		{"light", false, false, "PostgreSQL"},
-		{"light-dropdown", false, true, "PostgreSQL"},
-		{"dark", true, false, "PostgreSQL"},
-		{"dark-sqlserver", true, false, "SQL Server"},
+		{"light", false, false, "PostgreSQL", 96},
+		{"light-dropdown", false, true, "PostgreSQL", 96},
+		{"dark", true, false, "PostgreSQL", 96},
+		{"dark-sqlserver", true, false, "SQL Server", 96},
+		{"light-dropdown-150pct", false, true, "PostgreSQL", 144},
 	}
 	for _, tc := range cases {
 		d, cd := v4DialogWindow(t)
 		d.app.theme = newTheme(tc.dark)
-		d.painter = newNativePainter(96, d.app.theme)
+		d.painter.release()
+		d.dpi = tc.dpi
+		d.painter = newNativePainter(tc.dpi, d.app.theme)
 		cd.driver = tc.driver
 		cd.port = connDefaultPort(tc.driver)
 		cd.host = "127.0.0.1"
+		if tc.driver == "SQL Server" {
+			cd.host = `np:\\.\pipe\sql\query`
+		}
 		cd.name = "只读连接"
 		cd.tlsMode = "prefer"
 		cd.driverOpen = tc.open
+		d.popupFocus = 0
 		if tc.open {
 			cd.driverHover = 1
+			for i, field := range connFields(cd) {
+				if field.key == "driver" {
+					d.popupFocus = i
+					break
+				}
+			}
 		}
-		d.popupFocus = 0
 		cd.caretVisible = true
 		cd.caret = 0
 		edge := d.px(520)

@@ -4,9 +4,11 @@ package main
 
 import (
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
 
 	"opstool/internal/core"
 )
@@ -14,6 +16,7 @@ import (
 func v4DialogWindow(t *testing.T) (*nativeWindow, *connDialogState) {
 	t.Helper()
 	d := makeAnchorWindow()
+	t.Cleanup(func() { d.painter.release() })
 	d.paintHover = &d.windowHover
 	cd := newConnDialog()
 	cd.live = true
@@ -55,6 +58,9 @@ func TestV4DriverPortLinkage(t *testing.T) {
 	if c.driver != "SQL Server" || c.port != "1433" {
 		t.Fatalf("default linkage failed: %q/%q", c.driver, c.port)
 	}
+	if c.host != "" {
+		t.Fatal("choosing a driver should leave the connection address to the user")
+	}
 	connSelectDriver(c, "PostgreSQL")
 	if c.port != "5432" {
 		t.Fatalf("port should follow default: %q", c.port)
@@ -63,6 +69,96 @@ func TestV4DriverPortLinkage(t *testing.T) {
 	connSelectDriver(c, "SQL Server")
 	if c.port != "15432" {
 		t.Fatalf("custom port overwritten: %q", c.port)
+	}
+}
+
+func TestV4ConnDialogProductionTLSPolicy(t *testing.T) {
+	d, cd := v4DialogWindow(t)
+	cd.envProd, cd.tlsMode = true, core.TLSVerifyFull
+	cd.id, cd.ref = "prod", "saved"
+	cd.name, cd.host = "production", "database.internal"
+	r := box(0, 0, d.px(520), d.px(connDialogHeight(cd)))
+	dc, release := v8MemoryDC(t)
+	defer release()
+	d.paintConnDialog(dc, r)
+	for _, h := range d.popupHits.regions {
+		if h.action.kind == "conn-tls" || h.action.kind == "conn-env" {
+			t.Fatalf("production connection exposes a policy-changing action: %s", h.action.kind)
+		}
+	}
+	d.dispatchPopup(act("conn-tls", "", 0))
+	saved, fields, err := cd.connectionInput()
+	if err != nil || cd.tlsMode != core.TLSVerifyFull || saved.ID != "prod" || saved.Environment != core.EnvProduction ||
+		saved.TLSMode != core.TLSVerifyFull || saved.CredentialRef != "saved" || !saved.ReadOnly || fields != nil {
+		t.Fatalf("production connection was changed: %+v, %v", saved, err)
+	}
+}
+
+func TestV4ConnDialogWindowMessages(t *testing.T) {
+	hwnd := v22CreateParent(t)
+	d, cd := v4DialogWindow(t)
+	d.popup, d.popupKind = hwnd, "conn"
+	dll := windows.NewLazySystemDLL("comctl32.dll")
+	setSubclass, remove, def := dll.NewProc("SetWindowSubclass"), dll.NewProc("RemoveWindowSubclass"), dll.NewProc("DefSubclassProc")
+	callback := syscall.NewCallback(func(hwnd, msg, wp, lp, _, _ uintptr) uintptr {
+		switch uint32(msg) {
+		case wapi.WM_KEYDOWN, wapi.WM_CHAR, wapi.WM_TIMER, wapi.WM_SETFOCUS, wapi.WM_KILLFOCUS:
+			return d.popupProc(hwnd, uint32(msg), wp, lp)
+		}
+		result, _, _ := def.Call(hwnd, msg, wp, lp)
+		return result
+	})
+	if ok, _, err := setSubclass.Call(hwnd, callback, 42, 0); ok == 0 {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		d.stopConnCaretBlink()
+		remove.Call(hwnd, callback, 42)
+	})
+	send := func(message uint32, value uintptr) { wapi.SendMessageW(hwnd, message, value, 0) }
+	cd.name = "订单A"
+	d.resetConnCaret()
+	send(wapi.WM_KEYDOWN, 0x24) // Home, Right, Delete
+	send(wapi.WM_KEYDOWN, 0x27)
+	send(wapi.WM_KEYDOWN, 0x2e)
+	send(wapi.WM_CHAR, 0xd83d)
+	send(wapi.WM_CHAR, 0xde00)
+	if cd.name != "订😀A" {
+		t.Fatalf("Unicode key editing produced %q", cd.name)
+	}
+	phase := cd.caretVisible
+	send(wapi.WM_TIMER, connCaretTimerID+1)
+	if cd.caretVisible != phase {
+		t.Fatal("an unrelated timer changed the caret")
+	}
+	send(wapi.WM_TIMER, connCaretTimerID)
+	if cd.caretVisible == phase {
+		t.Fatal("caret timer did not toggle visibility")
+	}
+	send(wapi.WM_KILLFOCUS, 0)
+	if cd.caretVisible {
+		t.Fatal("caret remained visible after losing focus")
+	}
+
+	for i, field := range connFields(cd) {
+		if field.key == "driver" {
+			d.popupFocus = i
+			break
+		}
+	}
+	send(wapi.WM_KEYDOWN, 0x20) // Space
+	if !cd.driverOpen {
+		t.Fatal("keyboard did not open the driver choices")
+	}
+	send(wapi.WM_KEYDOWN, 0x28) // Down
+	send(wapi.WM_KEYDOWN, vkReturn)
+	if cd.driverOpen || cd.driver != "SQL Server" || cd.port != "1433" {
+		t.Fatalf("keyboard choice was not applied: %q/%q", cd.driver, cd.port)
+	}
+	send(wapi.WM_KEYDOWN, vkReturn)
+	send(wapi.WM_KEYDOWN, vkEscape)
+	if cd.driverOpen || d.conn != cd {
+		t.Fatal("Escape should close only the dropdown")
 	}
 }
 
@@ -158,12 +254,12 @@ func TestV4CaretRectFollowsText(t *testing.T) {
 	cd.caretVisible = true
 	cd.name = "ab"
 	cd.caret = 0
-	first, ok := d.connCaretRect(surface.dc, rect, cd.name)
+	first, ok := d.connCaretRect(surface.dc, rect)
 	if !ok {
 		t.Fatal("caret hidden unexpectedly")
 	}
 	cd.caret = 2
-	second, _ := d.connCaretRect(surface.dc, rect, cd.name)
+	second, _ := d.connCaretRect(surface.dc, rect)
 	if second.Left <= first.Left {
 		t.Fatalf("caret did not advance: %d -> %d", first.Left, second.Left)
 	}
@@ -171,7 +267,7 @@ func TestV4CaretRectFollowsText(t *testing.T) {
 	if second.Left > field.Right || second.Bottom > field.Bottom {
 		t.Fatalf("caret outside field: %+v vs %+v", second, field)
 	}
-	if got, _ := d.connCaretRect(surface.dc, rect, cd.name); got.Bottom <= got.Top {
+	if got, _ := d.connCaretRect(surface.dc, rect); got.Bottom <= got.Top {
 		t.Fatalf("caret height invalid")
 	}
 }
@@ -192,7 +288,7 @@ func TestV4CaretVisiblePixel(t *testing.T) {
 	d.popupHits.reset()
 	d.paintConnDialog(surface.dc, rect)
 	flushIconGDI.Call()
-	caret, ok := d.connCaretRect(surface.dc, rect, cd.name)
+	caret, ok := d.connCaretRect(surface.dc, rect)
 	if !ok {
 		t.Fatal("caret rect unavailable")
 	}

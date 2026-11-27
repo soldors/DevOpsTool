@@ -9,7 +9,9 @@ package main
 
 import (
 	"math"
+	"sort"
 	"strings"
+	"sync"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -35,7 +37,8 @@ var connDriverOptions = []connDriverOption{
 // connDriverOptionFor 返回显示名对应选项；未知返回 PostgreSQL。
 func connDriverOptionFor(label string) connDriverOption {
 	for _, opt := range connDriverOptions {
-		if strings.EqualFold(strings.TrimSpace(label), opt.Label) {
+		label = strings.TrimSpace(label)
+		if strings.EqualFold(label, opt.Label) || strings.EqualFold(label, string(opt.Driver)) {
 			return opt
 		}
 	}
@@ -44,6 +47,13 @@ func connDriverOptionFor(label string) connDriverOption {
 
 // connDefaultPort 返回驱动默认端口。
 func connDefaultPort(label string) string { return connDriverOptionFor(label).DefaultPort }
+
+func connDefaultDatabase(label string) string {
+	if connDriverOptionFor(label).Driver == core.DriverMSSQL {
+		return "master"
+	}
+	return "postgres"
+}
 
 // connSelectDriver 切换驱动并按需联动端口：仅当端口为空或等于旧驱动默认值时更新。
 func connSelectDriver(c *connDialogState, label string) {
@@ -55,9 +65,6 @@ func connSelectDriver(c *connDialogState, label string) {
 	c.driver = connDriverOptionFor(label).Label
 	if port == "" || port == oldDefault {
 		c.port = connDefaultPort(c.driver)
-	}
-	if c.driver == "SQL Server" && strings.TrimSpace(c.host) == "" {
-		c.host = `np:\\.\pipe\MSSQLSERVER\sql\query`
 	}
 	c.tested = ""
 }
@@ -138,7 +145,7 @@ func connFieldRect(d *nativeWindow, rect wapi.RECT, index int) wapi.RECT {
 	px := d.px
 	labelW := px(84)
 	x := px(20)
-	y := px(66) + int32(index)*px(38)
+	y := fieldTop(d, index)
 	valW := rect.Right - x - labelW - px(20)
 	fields := connFields(d.conn)
 	if index >= 0 && index < len(fields) && fields[index].w > 0 {
@@ -149,7 +156,7 @@ func connFieldRect(d *nativeWindow, rect wapi.RECT, index int) wapi.RECT {
 
 // connRowY 返回 TLS/只读行的 y（字段之后一行）。
 func connRowY(d *nativeWindow) int32 {
-	return d.px(66) + int32(len(connFields(d.conn)))*d.px(38)
+	return fieldTop(d, len(connFields(d.conn)))
 }
 
 // ---------- 驱动下拉 ----------
@@ -211,8 +218,29 @@ func (d *nativeWindow) paintConnDriverList(dc uintptr, rect wapi.RECT) {
 
 // ---------- 输入光标 ----------
 
-// connCaretRect 按文本宽度计算光标矩形（中英文混排由 GetTextExtentPoint32W 处理）。
-func (d *nativeWindow) connCaretRect(dc uintptr, rect wapi.RECT, fieldValue string) (wapi.RECT, bool) {
+func (d *nativeWindow) connVisibleText(dc uintptr, field wapi.RECT, key string) []rune {
+	cd := d.conn
+	text := []rune(cd.getField(key))
+	if key == "password" {
+		text = []rune(strings.Repeat("•", len(text)))
+	}
+	caret := min(max(0, cd.caret), len(text))
+	maxWidth := max(0, field.Right-field.Left-d.px(22))
+	start := min(max(0, cd.caretStart), caret)
+	fits := func(begin, end int) bool {
+		return textWidth(dc, d.painter.code, string(text[begin:end])) <= maxWidth
+	}
+	if !fits(start, caret) {
+		start += sort.Search(caret-start, func(n int) bool { return fits(start+n, caret) })
+	}
+	cd.caretStart = start
+	count := sort.Search(len(text)-start+1, func(n int) bool { return !fits(start, start+n) })
+	end := min(len(text), start+max(0, count-1))
+	return text[start:end]
+}
+
+// connCaretRect uses the same text viewport as the field, including password masking.
+func (d *nativeWindow) connCaretRect(dc uintptr, rect wapi.RECT) (wapi.RECT, bool) {
 	cd := d.conn
 	if cd == nil || !cd.caretVisible || cd.saving {
 		return wapi.RECT{}, false
@@ -222,21 +250,19 @@ func (d *nativeWindow) connCaretRect(dc uintptr, rect wapi.RECT, fieldValue stri
 		return wapi.RECT{}, false
 	}
 	key := fields[d.popupFocus].key
-	if key == "driver" || (key == "password" && fieldValue == "沿用已保存凭据") {
+	if cd.live && key == "driver" {
 		return wapi.RECT{}, false
 	}
 	vr := connFieldRect(d, rect, d.popupFocus)
-	prefix := connCaretPrefix(cd.getField(key), cd.caret)
+	text := d.connVisibleText(dc, vr, key)
+	prefix := string(text[:min(len(text), max(0, cd.caret-cd.caretStart))])
 	x := vr.Left + d.px(10) + textWidth(dc, d.painter.code, prefix)
 	if x > vr.Right-d.px(6) {
 		x = vr.Right - d.px(6)
 	}
 	top := vr.Top + d.px(6)
 	// 1.5 逻辑像素宽（96 DPI 下约 2 物理像素），高 DPI 下按比例放大。
-	w := d.px(3) / 2
-	if w < 1 {
-		w = 1
-	}
+	w := max(1, (3*d.dpi+96)/192)
 	return wapi.RECT{Left: x, Top: top, Right: x + w, Bottom: vr.Bottom - d.px(6)}, true
 }
 
@@ -250,12 +276,7 @@ func (d *nativeWindow) paintConnCaret(dc uintptr, rect wapi.RECT) {
 	if d.popupFocus < 0 || d.popupFocus >= len(fields) {
 		return
 	}
-	key := fields[d.popupFocus].key
-	value := cd.getField(key)
-	if key == "password" && value != "" && cd.password == "" {
-		value = ""
-	}
-	caret, ok := d.connCaretRect(dc, rect, value)
+	caret, ok := d.connCaretRect(dc, rect)
 	if !ok {
 		return
 	}
@@ -268,10 +289,10 @@ func (d *nativeWindow) startConnCaretBlink() {
 		return
 	}
 	d.conn.caretVisible = true
-	d.conn.caretTicks = 0
-	d.conn.caretAt = 0
 	if d.popup != 0 {
-		connSetTimer.Call(d.popup, connCaretTimerID, uintptr(connCaretBlinkMs()), 0)
+		if delay := connCaretBlinkMs(); delay != 0 {
+			connSetTimer.Call(d.popup, connCaretTimerID, uintptr(delay), 0)
+		}
 	}
 }
 
@@ -287,7 +308,11 @@ func (d *nativeWindow) stopConnCaretBlink() {
 
 // connCaretBlinkMs 优先读取系统闪烁周期。
 func connCaretBlinkMs() int {
-	if v, _, _ := connGetCaretBlinkTime.Call(); int32(v) > 0 {
+	v, _, _ := connGetCaretBlinkTime.Call()
+	if uint32(v) == ^uint32(0) { // INFINITE: system caret should stay visible.
+		return 0
+	}
+	if int32(v) > 0 {
 		ms := int(int32(v))
 		if ms < 200 {
 			ms = 200
@@ -315,7 +340,6 @@ var (
 var (
 	gdiplusDLL             = windows.NewLazySystemDLL("gdiplus.dll")
 	gdiplusStartup         = gdiplusDLL.NewProc("GdiplusStartup")
-	gdiplusShutdown        = gdiplusDLL.NewProc("GdiplusShutdown")
 	gdipCreatePath         = gdiplusDLL.NewProc("GdipCreatePath")
 	gdipDeletePath         = gdiplusDLL.NewProc("GdipDeletePath")
 	gdipAddPathArc         = gdiplusDLL.NewProc("GdipAddPathArc")
@@ -333,34 +357,33 @@ var (
 
 	aaReady bool
 	aaToken uintptr
-	aaTried bool
+	aaOnce  sync.Once
 )
 
 // aaInit 一次性初始化 GDI+（失败时回退 GDI 绘制，不影响功能）。
 func aaInit() bool {
-	if aaTried {
-		return aaReady
-	}
-	aaTried = true
-	var startup struct {
-		GdiplusVersion           uint32
-		DebugEventCallback       uintptr
-		SuppressBackgroundThread uintptr
-		SuppressExternalCodecs   uintptr
-	}
-	startup.GdiplusVersion = 1
-	if ok, _, _ := gdiplusStartup.Call(uintptrOfPtr(&aaToken), uintptrOfPtr(&startup), 0); ok != 0 {
-		return false
-	}
-	aaReady = true
-	return true
+	aaOnce.Do(func() {
+		var startup struct {
+			version                            uint32
+			debugCallback                      uintptr
+			suppressBackground, suppressCodecs int32
+		}
+		startup.version = 1
+		status, _, _ := gdiplusStartup.Call(uintptr(unsafe.Pointer(&aaToken)), uintptr(unsafe.Pointer(&startup)), 0)
+		aaReady = status == 0
+	})
+	return aaReady
 }
 
 // aaRoundRectPath 构建圆角矩形路径（4 段弧），调用方负责释放。
 func aaRoundRectPath(x, y, w, h, radius float32) uintptr {
 	const pathTypeFill = 0
+	if w <= 0 || h <= 0 || radius <= 0 {
+		return 0
+	}
+	radius = min(radius, min(w, h)/2)
 	var path uintptr
-	if ok, _, _ := gdipCreatePath.Call(uintptr(pathTypeFill), uintptrOfPtr(&path)); ok != 0 || path == 0 {
+	if ok, _, _ := gdipCreatePath.Call(uintptr(pathTypeFill), uintptr(unsafe.Pointer(&path))); ok != 0 || path == 0 {
 		return 0
 	}
 	d := radius * 2
@@ -373,10 +396,16 @@ func aaRoundRectPath(x, y, w, h, radius float32) uintptr {
 	}
 	starts := [][2]float32{{180, 90}, {270, 90}, {0, 90}, {90, 90}}
 	for i, a := range arcs {
-		gdipAddPathArc.Call(path, uintptrOfFloat(a[0]), uintptrOfFloat(a[1]), uintptrOfFloat(a[2]),
-			uintptrOfFloat(a[3]), uintptrOfFloat(starts[i][0]), uintptrOfFloat(starts[i][1]))
+		if status, _, _ := gdipAddPathArc.Call(path, uintptrOfFloat(a[0]), uintptrOfFloat(a[1]), uintptrOfFloat(a[2]),
+			uintptrOfFloat(a[3]), uintptrOfFloat(starts[i][0]), uintptrOfFloat(starts[i][1])); status != 0 {
+			gdipDeletePath.Call(path)
+			return 0
+		}
 	}
-	gdipClosePathFigure.Call(path)
+	if status, _, _ := gdipClosePathFigure.Call(path); status != 0 {
+		gdipDeletePath.Call(path)
+		return 0
+	}
 	return path
 }
 
@@ -387,7 +416,7 @@ func aaFillRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, fil
 		return
 	}
 	var g uintptr
-	if ok, _, _ := gdipCreateFromHDC.Call(dc, uintptrOfPtr(&g)); ok != 0 || g == 0 {
+	if ok, _, _ := gdipCreateFromHDC.Call(dc, uintptr(unsafe.Pointer(&g))); ok != 0 || g == 0 {
 		p.roundRect(dc, r, radius, fill)
 		return
 	}
@@ -401,10 +430,13 @@ func aaFillRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, fil
 	}
 	defer gdipDeletePath.Call(path)
 	var brush uintptr
-	if ok, _, _ := gdipCreateSolidFill.Call(uintptr(argb(fill)), uintptrOfPtr(&brush)); ok == 0 && brush != 0 {
+	if ok, _, _ := gdipCreateSolidFill.Call(uintptr(argb(fill)), uintptr(unsafe.Pointer(&brush))); ok == 0 && brush != 0 {
 		defer gdipDeleteBrush.Call(brush)
-		gdipFillPath.Call(g, brush, path)
+		if status, _, _ := gdipFillPath.Call(g, brush, path); status == 0 {
+			return
+		}
 	}
+	p.roundRect(dc, r, radius, fill)
 }
 
 // aaStrokeRoundRect 抗锯齿描边圆角矩形（聚焦蓝框等）。
@@ -414,7 +446,7 @@ func aaStrokeRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, s
 		return
 	}
 	var g uintptr
-	if ok, _, _ := gdipCreateFromHDC.Call(dc, uintptrOfPtr(&g)); ok != 0 || g == 0 {
+	if ok, _, _ := gdipCreateFromHDC.Call(dc, uintptr(unsafe.Pointer(&g))); ok != 0 || g == 0 {
 		p.roundFrame(dc, r, radius, stroke, width)
 		return
 	}
@@ -429,15 +461,16 @@ func aaStrokeRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, s
 	defer gdipDeletePath.Call(path)
 	var pen uintptr
 	if ok, _, _ := gdipCreatePen1.Call(uintptr(argb(stroke)), uintptrOfFloat(float32(width)), 2, /*UnitPixel*/
-		uintptrOfPtr(&pen)); ok == 0 && pen != 0 {
+		uintptr(unsafe.Pointer(&pen))); ok == 0 && pen != 0 {
 		defer gdipDeletePen.Call(pen)
-		gdipDrawPath.Call(g, pen, path)
+		if status, _, _ := gdipDrawPath.Call(g, pen, path); status == 0 {
+			return
+		}
 	}
+	p.roundFrame(dc, r, radius, stroke, width)
 }
 
 // ---------- 少量指针/颜色辅助 ----------
-
-func uintptrOfPtr[T any](v *T) uintptr { return uintptr(unsafe.Pointer(v)) }
 
 func uintptrOfFloat(v float32) uintptr { return uintptr(math.Float32bits(v)) }
 
@@ -453,11 +486,6 @@ func popupRect(hwnd uintptr) wapi.RECT {
 	return r
 }
 
-// inPopup 判断点是否在矩形内。
-func inPopup(r wapi.RECT, x, y int32) bool {
-	return x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom
-}
-
 // resetConnCaret 把光标放到当前字段末尾并重启闪烁。
 func (d *nativeWindow) resetConnCaret() {
 	cd := d.conn
@@ -466,8 +494,9 @@ func (d *nativeWindow) resetConnCaret() {
 	}
 	fields := connFields(cd)
 	if d.popupFocus >= 0 && d.popupFocus < len(fields) {
-		cd.caret = connCaretClamp(cd.getField(fields[d.popupFocus].key), len([]rune(cd.getField(fields[d.popupFocus].key))))
+		cd.caret = len([]rune(cd.getField(fields[d.popupFocus].key)))
 	}
+	cd.caretStart, cd.caretHigh = 0, 0
 	d.startConnCaretBlink()
 }
 
@@ -482,12 +511,12 @@ func (d *nativeWindow) setConnCaretFromClick(hwnd uintptr, field wapi.RECT, x in
 		return
 	}
 	key := fields[d.popupFocus].key
-	text := []rune(cd.getField(key))
 	dc, _, _ := getDC.Call(hwnd)
 	if dc == 0 {
 		return
 	}
 	defer releaseDC.Call(hwnd, dc)
+	text := d.connVisibleText(dc, field, key)
 	best, bestDist := 0, int32(1<<30)
 	for i := 0; i <= len(text); i++ {
 		px := field.Left + d.px(10) + textWidth(dc, d.painter.code, string(text[:i]))
@@ -499,7 +528,8 @@ func (d *nativeWindow) setConnCaretFromClick(hwnd uintptr, field wapi.RECT, x in
 			best, bestDist = i, dist
 		}
 	}
-	cd.caret = best
+	cd.caret = cd.caretStart + best
+	cd.caretHigh = 0
 	d.startConnCaretBlink()
 }
 

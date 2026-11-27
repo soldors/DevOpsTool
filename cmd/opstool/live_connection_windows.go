@@ -32,25 +32,8 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	d.showConnDialog(c)
 }
 
-func (c *connDialogState) swapDriver() {
-	oldPort, newPort := "5432", "1433"
-	if c.driver == "SQL Server" {
-		c.driver = "PostgreSQL"
-		oldPort, newPort = newPort, oldPort
-	} else {
-		c.driver = "SQL Server"
-	}
-	if c.port == oldPort || strings.TrimSpace(c.port) == "" {
-		c.port = newPort
-	}
-	c.tested = ""
-}
-
 func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error) {
-	driver := core.DriverPostgres
-	if strings.EqualFold(strings.TrimSpace(c.driver), "SQL Server") || strings.EqualFold(strings.TrimSpace(c.driver), "mssql") {
-		driver = core.DriverMSSQL
-	}
+	driver := connDriverOptionFor(c.driver).Driver
 	host := strings.TrimSpace(c.host)
 	port := 1433
 	if driver != core.DriverMSSQL || !strings.Contains(strings.ToLower(host), `\pipe\`) {

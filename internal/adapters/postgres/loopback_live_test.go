@@ -86,6 +86,20 @@ func (db *loopbackDB) readOnlyTarget(t *testing.T) (core.Target, core.Secrets) {
 	}, core.Secrets{"username": "opstool_ro", "password": "ro-pw-74"}
 }
 
+func TestLiveLoopbackDefaultDatabase(t *testing.T) {
+	db := startLoopbackPostgres(t)
+	target, secrets := db.readOnlyTarget(t)
+	target.Database = ""
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	adapter := New()
+	adapter.ReadOnlySession = true
+	info, err := adapter.Ping(ctx, target, secrets)
+	if err != nil || info.Database != "postgres" || info.Permission != core.PermissionReadOnly {
+		t.Fatalf("blank database did not open a read-only session on postgres: %+v, %v", info, err)
+	}
+}
+
 func TestLiveLoopbackPing(t *testing.T) {
 	db := startLoopbackPostgres(t)
 	tgt, secs := db.readOnlyTarget(t)
