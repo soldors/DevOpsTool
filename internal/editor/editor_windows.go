@@ -55,6 +55,7 @@ const (
 	sciStyleSetFont           = 2056
 	sciTextHeight             = 2279
 	sciSetExtraAscent         = 2525
+	sciStyleSetItalic         = 2058
 	sciSetExtraDescent        = 2527
 	sciSetSelBack             = 2068
 	sciSetSelFore             = 2067
@@ -210,20 +211,19 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		functionColor                                      uint32
 	)
 	if dark {
-		fg, bg = 0xDAE2EE, 0x10141F
-		caret, selBack, selFore = 0xDBE7FA, 0x2A3850, 0xE6ECF8
-		lineBack = 0x161E2C
-		lineFg, lineBg = 0x768BA7, 0x131D2C
-		comment, number, keyword, strColor = 0x7C93AD, 0xFFCC88, 0x80B7FF, 0x99DBB3
-		functionColor = 0xC5ADFE
+		fg, bg = 0xD5DBE5, 0x12171E
+		caret, selBack, selFore = 0xD5DBE5, 0x222643, 0xE4E9F1
+		lineBack = 0x161B23
+		lineFg, lineBg = 0x3D4655, 0x141920
+		comment, number, keyword, strColor = 0x5F6A7D, 0xF78C6C, 0xC792EA, 0xC3E88D
+		functionColor = 0x82AAFF
 	} else {
-		fg, bg = 0x192236, 0xFFFFFF
-		caret, selBack, selFore = 0x192236, 0xECEEFF, 0x192236
-		lineBack = 0xF6F7FB
-		// 浅色行号与注释对比度：对 #FFFFFF 约 5.0:1、对 #F6F7FB 约 4.97:1（目标 4.5:1）。
-		lineFg, lineBg = 0x5F6C80, 0xF6F7FB
-		comment, number, keyword, strColor = 0x5F6C80, 0xB45309, 0x4338CA, 0x167356
-		functionColor = 0x7137A5
+		fg, bg = 0x383A42, 0xFFFFFF
+		caret, selBack, selFore = 0x383A42, 0xEDEEFF, 0x383A42
+		lineBack = 0xF8F9FB
+		lineFg, lineBg = 0xC6CCD6, 0xF8F9FB
+		comment, number, keyword, strColor = 0xA0A1A7, 0x986801, 0xA626A4, 0x50A14F
+		functionColor = 0x4078F2
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
@@ -275,6 +275,10 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		35: xc.RGB(0xd4, 0x45, 0x38),
 	} {
 		p.send(sciStyleSetFore, style, uintptr(color))
+	}
+	// 注释斜体（原型注释为 italic）。
+	for _, style := range []uintptr{1, 2, 3} {
+		p.send(sciStyleSetItalic, style, 1)
 	}
 	p.sendString(sciSetKeywords, 0, "as asc by desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date with values exists case when then else end top offset fetch union over partition")
 	p.sendString(sciSetKeywords, 1, "avg coalesce concat count dateadd datediff lower max min now rank row_number sum upper")

@@ -314,6 +314,8 @@ func uintptrOfPtr[T any](v *T) uintptr { return uintptr(unsafe.Pointer(v)) }
 
 // 补充 GDI+ 入口（主线已有 var 块未包含）。
 var (
-	gdipDrawLine    = gdiplusDLL.NewProc("GdipDrawLine")
-	gdipAddPathLine = gdiplusDLL.NewProc("GdipAddPathLine")
+	gdipDrawLine        = gdiplusDLL.NewProc("GdipDrawLine")
+	gdipAddPathLine     = gdiplusDLL.NewProc("GdipAddPathLine")
+	gdipSetPenDashStyle = gdiplusDLL.NewProc("GdipSetPenDashStyle")
+	gdipCreateLineBrush = gdiplusDLL.NewProc("GdipCreateLineBrush")
 )

@@ -339,10 +339,11 @@ func drawChevronIcon(dc uintptr, p nativePainter, r wapi.RECT, down bool, color 
 // ---------- 会话标签栏（合并执行目标 / db-chip / 执行） ----------
 
 func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	p, px := d.painter, d.px
+	pal := d.ws()
 	r := l.sessionBar
-	p.fillRect(dc, r, c.Rail)
-	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
+	p.fillRect(dc, r, pal.Surface2)
+	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 
 	s := d.app.currentSession()
 	var a *asset
@@ -351,58 +352,73 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 		a = d.app.assetFor(s.assetID)
 		st = s.status
 	}
-	runW := px(76)
-	runR := box(r.Right-px(12)-runW, r.Top+px(6), runW, r.Bottom-r.Top-px(12))
-	chipRight := runR.Left - px(10)
-	target, readOnly := sqlTargetCaption(a)
+	// 右侧：执行主按钮（渐变）+ 连接状态芯片。
+	runH := px(28)
+	runW := px(78)
+	runR := box(r.Right-px(10)-runW, r.Top+(r.Bottom-r.Top-runH)/2, runW, runH)
+	chipRight := runR.Left - px(8)
+	target, _ := sqlTargetCaption(a)
 	if a != nil && s.queryDatabase != "" {
 		copy := *a
 		copy.db = s.queryDatabase
-		target, readOnly = sqlTargetCaption(&copy)
+		target, _ = sqlTargetCaption(&copy)
 	}
-	badgeW := int32(0)
-	if readOnly {
-		badgeW = px(40)
-	}
-	chipLimit := max(px(80), chipRight-r.Left-px(150))
-	chipW := min(px(220), chipLimit, textWidth(dc, p.table, target)+px(16)+badgeW)
-	chip := box(chipRight-chipW, r.Top+px(9), chipW, r.Bottom-r.Top-px(18))
-	d.paintSQLSessionTabs(dc, box(r.Left+px(10), r.Top+px(6), chip.Left-r.Left-px(18), r.Bottom-r.Top-px(8)))
+	chipH := px(24)
+	chipTextW := textWidth(dc, p.table, target)
+	chipW := min(px(230), max(px(96), chipTextW+px(34)))
+	chip := box(chipRight-chipW, r.Top+(r.Bottom-r.Top-chipH)/2, chipW, chipH)
+	d.paintSQLSessionTabs(dc, box(r.Left+px(10), r.Top, chip.Left-r.Left-px(18), r.Bottom-r.Top))
 
-	chipColor := c.Muted
+	// .db-chip：surface-3 + 1px border + 状态圆点。
+	aaFillRoundRect(dc, p, chip, px(6), pal.Surface3)
+	aaStrokeRoundRect(dc, p, chip, px(6), pal.Border, 1)
+	dotColor := pal.Text3
 	if a != nil {
-		chipColor = c.Text
-		if a.env == envProd {
-			chipColor = c.Warning
-		}
-		if d.hoverIn(chip) {
-			p.roundRect(dc, chip, px(radiusControl), c.Hover)
-		}
+		dotColor = pal.Green
+	}
+	aaCircleFill(dc, chip.Left+px(12), (chip.Top+chip.Bottom)/2, px(3), dotColor)
+	ink := pal.Text2
+	if a != nil {
+		ink = pal.Text
+	}
+	p.textLeft(dc, box(chip.Left+px(21), chip.Top, chipW-px(28), chipH), p.table, ink, target)
+	if d.hoverIn(chip) {
+		aaStrokeRoundRect(dc, p, chip, px(6), pal.BorderStrong, 1)
+	}
+	if a != nil {
 		d.hits.addFocus(chip, act("sql-target-info", "", 0), "查看执行目标")
 	}
-	p.roundFrame(dc, chip, px(radiusControl), c.Border, 1)
-	p.textLeft(dc, box(chip.Left+px(8), chip.Top, chipW-px(16)-badgeW, chip.Bottom-chip.Top), p.table, chipColor, target)
-	if readOnly {
-		badge := box(chip.Right-badgeW, chip.Top+px(2), badgeW-px(4), chip.Bottom-chip.Top-px(4))
-		drawMiniBadge(dc, p, c, badge, "只读", c.Success)
-		d.uiaSQL.readOnly = badge
-	}
 
-	d.uiaSQL.run = runR
-	runLabel := "执行"
-	if st == statusRunning || st == statusConnecting {
-		runLabel = "运行中"
+	// .btn-primary：纵向渐变 + 深色描边 + 白色播放三角。
+	enabled := s != nil && d.app.runningSession == -1
+	disabled := !enabled
+
+	// 主按钮：主题紫实心（渐变在部分 GDI+ 环境取色异常，改为稳定实现）。
+	runFill := uint32(0x4F46E5)
+	if pal.Dark {
+		runFill = 0x7C78F8
 	}
-	runDisabled := s == nil || d.app.runningSession != -1
-	p.roundRect(dc, runR, px(radiusControl), cond(runDisabled, c.DisabledBg, c.Primary))
-	ink := cond(runDisabled, c.DisabledText, c.PrimaryText)
-	drawPlayGlyph(dc, p, box(runR.Left+px(8), runR.Top+(runR.Bottom-runR.Top-px(12))/2, px(12), px(12)), ink)
-	p.textLeft(dc, box(runR.Left+px(24), runR.Top, runW-px(28), runR.Bottom-runR.Top), p.bodyStrong, ink, runLabel)
-	if !runDisabled {
+	if disabled {
+		runFill = pal.Surface3
+	}
+	aaFillRoundRect(dc, p, runR, px(7), runFill)
+	aaStrokeRoundRect(dc, p, runR, px(7), blendColor(pal.Accent, rgb(0, 0, 0), 0.22), 1)
+	label := "执行"
+	if st == statusRunning || st == statusConnecting {
+		label = "执行中…"
+	}
+	runInk := rgb(0xFF, 0xFF, 0xFF)
+	if disabled {
+		runInk = pal.Text3
+	}
+	tri := box(runR.Left+px(13), (runR.Top+runR.Bottom)/2-px(5), px(10), px(10))
+	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, runInk)
+	p.textLeft(dc, box(tri.Right+px(6), runR.Top, runR.Right-tri.Right-px(8), runH), p.bodyStrong, runInk, label)
+	if enabled {
 		d.hits.addFocus(runR, act("run", "", 0), "执行查询")
 	}
+	d.uiaSQL.run = runR
 }
-
 func sqlTargetCaption(a *asset) (string, bool) {
 	if a == nil {
 		return "未绑定", false
@@ -411,71 +427,99 @@ func sqlTargetCaption(a *asset) (string, bool) {
 }
 
 func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	height := r.Bottom - r.Top
-	plus := box(r.Right-px(30), r.Top, px(30), height)
-	limit := plus.Left - px(4)
-	x := r.Left
+	p, px := d.painter, d.px
+	pal := d.ws()
+	tabH := px(31)
+	plusSize := px(26)
+	plus := box(r.Right-plusSize, r.Bottom-tabH, plusSize, plusSize)
+	limit := plus.Left - px(6)
 	sessions := d.app.sessions
 	widths := make([]int32, len(sessions))
 	var total int32
 	for i, sess := range sessions {
-		widths[i] = min(px(220), max(px(110), textWidth(dc, p.body, sess.name)+px(52)))
-		total += widths[i] + px(4)
+		widths[i] = min(px(220), max(px(120), textWidth(dc, p.body, sess.name)+px(52)))
+		total += widths[i] + px(2)
 	}
+	x := r.Left
 	first := 0
 	if len(sessions) > 1 && total > limit-x {
 		for _, control := range []struct {
 			glyph, label string
 			direction    int
 		}{{"‹", "上一个查询标签", -1}, {"›", "下一个查询标签", 1}} {
-			button := box(x, r.Top+px(3), px(22), height-px(6))
-			drawSecondaryButton(dc, p, c, button, control.glyph, true, d.hoverIn(button))
+			button := box(x, r.Bottom-tabH, px(22), tabH)
+			d.wsGhostButton(dc, button, control.glyph, true, false, pal)
 			d.hits.addFocus(button, act("tab-cycle", "", control.direction), control.label)
-			x = button.Right + px(3)
+			x = button.Right + px(2)
 		}
 		first = min(len(sessions)-1, max(0, d.app.active))
 		budget := limit - x - widths[first]
-		for first > 0 && widths[first-1]+px(4) <= budget {
+		for first > 0 && widths[first-1]+px(2) <= budget {
+			budget -= widths[first] + px(2)
 			first--
-			budget -= widths[first] + px(4)
 		}
 	}
 	for i := first; i < len(sessions) && limit-x >= px(34); i++ {
 		w := min(widths[i], limit-x)
-		tab := box(x, r.Top, w, height)
+		tab := box(x, r.Bottom-tabH, w, tabH)
 		active := i == d.app.active
-		tc := c.Muted
+		// 卡片式页签：底部与工具栏衔接，上方圆角 7。
 		if active {
-			tc = c.Text
-			p.roundRect(dc, tab, px(radiusControl), c.Canvas)
-			p.hLine(dc, tab.Left+px(6), tab.Bottom-px(3), w-px(12), c.Accent)
+			aaFillRoundRect(dc, p, tab, px(7), pal.Surface)
+			aaLine(dc, tab.Left, tab.Top+1, tab.Right, tab.Top+1, pal.Border, 1)
+			aaLine(dc, tab.Left, tab.Top+1, tab.Left, tab.Bottom, pal.Border, 1)
+			aaLine(dc, tab.Right-1, tab.Top+1, tab.Right-1, tab.Bottom, pal.Border, 1)
+			aaFillRoundRect(dc, p, box(tab.Left+px(8), tab.Top+1, w-px(16), px(2)), px(1), pal.Accent)
 		} else if d.hoverIn(tab) {
-			p.roundRect(dc, tab, px(radiusControl), c.Hover)
+			aaFillRoundRect(dc, p, box(tab.Left, tab.Top+px(3), w, tabH-px(3)), px(6), pal.Surface3)
 		}
-		nameX := tab.Left + px(8)
-		if w >= px(85) {
-			drawFileGlyph(dc, p, box(nameX, tab.Top+(height-px(14))/2, px(14), px(14)), tc)
-			nameX += px(20)
+		// 状态圆点：未激活 border-strong，激活 accent + accent-soft 光晕。
+		dot := box(tab.Left+px(11), tab.Top+(tabH-px(6))/2, px(6), px(6))
+		if active {
+			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(6), blendColor(pal.Surface, pal.AccentSoft, 0.55))
+			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(3), pal.Accent)
+		} else {
+			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(2), pal.BorderStrong)
 		}
-		closeR := box(tab.Right-px(22), tab.Top+(height-px(18))/2, px(18), px(18))
-		p.textLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(3), height), p.body, tc, sessions[i].name)
-		if d.hoverIn(closeR) {
-			p.roundRect(dc, closeR, px(4), c.Pressed)
+		nameX := dot.Right + px(7)
+		closeR := box(tab.Right-px(22), tab.Top+(tabH-px(15))/2, px(15), px(15))
+		tc := pal.Text2
+		font := p.body
+		if active {
+			tc, font = pal.Text, p.bodyStrong
 		}
-		drawCaptionIcon(dc, p, centeredSquare(closeR, px(12)), "close", c.Muted, false)
+		p.textLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(2), tabH), font, tc, sessions[i].name)
+		closeHover := d.hoverIn(closeR)
+		if closeHover {
+			aaFillRoundRect(dc, p, closeR, px(4), rgb(0xFC, 0xE9, 0xEC))
+		}
+		closeInk := pal.Text3
+		if closeHover {
+			closeInk = pal.RedHard
+		}
+		aaLine(dc, closeR.Left+px(5), closeR.Top+px(5), closeR.Right-px(5), closeR.Bottom-px(5), closeInk, 1.2)
+		aaLine(dc, closeR.Left+px(5), closeR.Bottom-px(5), closeR.Right-px(5), closeR.Top+px(5), closeInk, 1.2)
 		d.hits.addFocus(tab, act("tab", "", i), sessions[i].name)
 		d.hits.add(closeR, act("tab-close", "", i), "关闭 "+sessions[i].name)
-		x = tab.Right + px(4)
+		x = tab.Right + px(2)
 	}
-	plus = box(min(x, plus.Left), plus.Top, plus.Right-plus.Left, height)
-	if d.hoverIn(plus) {
-		p.roundRect(dc, plus, px(radiusControl), c.Hover)
+	// 新建页签：26×26 圆角 6 虚线框。
+	plus = box(min(x, plus.Left), r.Bottom-tabH+px(2), plusSize, plusSize)
+	hover := d.hoverIn(plus)
+	if hover {
+		aaFillRoundRect(dc, p, plus, px(6), pal.AccentSoft)
+		aaStrokeDashedRoundRect(dc, p, plus, px(6), pal.Accent, 1)
+	} else {
+		aaStrokeDashedRoundRect(dc, p, plus, px(6), pal.BorderStrong, 1)
 	}
-	drawPlusGlyph(dc, p, centeredSquare(plus, px(16)), c.Muted)
+	ink := pal.Text2
+	if hover {
+		ink = pal.Accent
+	}
+	aaLine(dc, plus.Left+px(9), (plus.Top+plus.Bottom)/2, plus.Right-px(9), (plus.Top+plus.Bottom)/2, ink, 1.5)
+	aaLine(dc, (plus.Left+plus.Right)/2, plus.Top+px(9), (plus.Left+plus.Right)/2, plus.Bottom-px(9), ink, 1.5)
 	d.hits.addFocus(plus, act("tab-new", "", 0), "新建查询脚本")
 }
-
 func drawFileGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	iconFile(dc, p, r, color)
 }

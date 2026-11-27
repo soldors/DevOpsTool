@@ -19,7 +19,7 @@ type wsPalette struct {
 	Border, BorderStrong                      uint32
 	Text, Text2, Text3                        uint32
 	Accent, AccentSoft                        uint32
-	Cyan                                      uint32
+	Cyan, RedHard, Green                      uint32
 	Dark                                      bool
 }
 
@@ -29,13 +29,13 @@ func (d *nativeWindow) ws() wsPalette {
 			Surface2: rgb(0x1B, 0x21, 0x2A), Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2E, 0x3B),
 			Border: rgb(0x25, 0x2D, 0x3A), BorderStrong: rgb(0x33, 0x3D, 0x4D),
 			Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88),
-			Accent: rgb(0x7C, 0x78, 0xF8), AccentSoft: rgb(0x22, 0x26, 0x43), Cyan: rgb(0x4D, 0xD0, 0xE1), Dark: true}
+			Accent: rgb(0x7C, 0x78, 0xF8), AccentSoft: rgb(0x22, 0x26, 0x43), Cyan: rgb(0x4D, 0xD0, 0xE1), RedHard: rgb(0xF8, 0x51, 0x49), Green: rgb(0x3F, 0xB9, 0x50), Dark: true}
 	}
 	return wsPalette{Bg: rgb(0xEC, 0xEF, 0xF4), Surface: rgb(0xFF, 0xFF, 0xFF),
 		Surface2: rgb(0xF8, 0xF9, 0xFB), Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
 		Border: rgb(0xE4, 0xE8, 0xEE), BorderStrong: rgb(0xD3, 0xD9, 0xE2),
 		Text: rgb(0x15, 0x1B, 0x26), Text2: rgb(0x52, 0x5D, 0x6D), Text3: rgb(0x8A, 0x93, 0xA2),
-		Accent: rgb(0x4F, 0x46, 0xE5), AccentSoft: rgb(0xED, 0xEE, 0xFF), Cyan: rgb(0x0E, 0x74, 0x90)}
+		Accent: rgb(0x4F, 0x46, 0xE5), AccentSoft: rgb(0xED, 0xEE, 0xFF), Cyan: rgb(0x0E, 0x74, 0x90), RedHard: rgb(0xDC, 0x26, 0x26), Green: rgb(0x16, 0xA3, 0x4A)}
 }
 
 // wsCard 绘制圆角卡片底（填充 + 抗锯齿边框）。
@@ -140,3 +140,54 @@ var (
 	gdiEndPath    = gdi32.NewProc("EndPath")
 	gdiSelectClip = gdi32.NewProc("SelectClipPath")
 )
+
+// aaStrokeDashedRoundRect 虚线圆角描边（新建页签的 + 按钮）。
+func aaStrokeDashedRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, stroke uint32, width int32) {
+	g, release := aaGraphics(dc)
+	if g == 0 {
+		p.roundFrame(dc, r, radius, stroke, width)
+		return
+	}
+	defer release()
+	path := aaRoundRectPath(float32(r.Left)+0.5, float32(r.Top)+0.5, float32(r.Right-r.Left)-1, float32(r.Bottom-r.Top)-1, float32(radius))
+	if path == 0 {
+		p.roundFrame(dc, r, radius, stroke, width)
+		return
+	}
+	defer gdipDeletePath.Call(path)
+	var pen uintptr
+	if ok, _, _ := gdipCreatePen1.Call(uintptr(argb(stroke)), uintptrOfFloat(float32(width)), 2, uintptrOfPtr(&pen)); ok != 0 || pen == 0 {
+		p.roundFrame(dc, r, radius, stroke, width)
+		return
+	}
+	defer gdipDeletePen.Call(pen)
+	gdipSetPenDashStyle.Call(pen, 1) // DashStyleDash
+	gdipDrawPath.Call(g, pen, path)
+}
+
+// aaFillRoundRectGradient 纵向渐变填充圆角矩形（执行主按钮）。
+func aaFillRoundRectGradient(dc uintptr, p nativePainter, r wapi.RECT, radius int32, from, to uint32) {
+	g, release := aaGraphics(dc)
+	if g == 0 {
+		p.roundRect(dc, r, radius, from)
+		return
+	}
+	defer release()
+	path := aaRoundRectPath(float32(r.Left)+0.5, float32(r.Top)+0.5, float32(r.Right-r.Left)-1, float32(r.Bottom-r.Top)-1, float32(radius))
+	if path == 0 {
+		p.roundRect(dc, r, radius, from)
+		return
+	}
+	defer gdipDeletePath.Call(path)
+	var brush uintptr
+	// 竖直渐变：起点 (0,Top)、终点 (0,Bottom)。
+	pt1 := [2]float32{0, float32(r.Top)}
+	pt2 := [2]float32{0, float32(r.Bottom)}
+	if ok, _, _ := gdipCreateLineBrush.Call(uintptrOfPtr(&pt1[0]), uintptrOfPtr(&pt2[0]),
+		uintptr(argb(from)), uintptr(argb(to)), 0 /*WrapModeTile*/, uintptrOfPtr(&brush)); ok != 0 || brush == 0 {
+		p.roundRect(dc, r, radius, from)
+		return
+	}
+	defer gdipDeleteBrush.Call(brush)
+	gdipFillPath.Call(g, brush, path)
+}
