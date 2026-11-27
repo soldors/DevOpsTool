@@ -421,6 +421,7 @@ func (d *nativeWindow) closePopup() {
 	d.popupHits.reset()
 	d.popup = 0
 	d.popupKind = ""
+	d.stopConnCaretBlink()
 	d.conn = nil
 	d.popupFocus = 0
 	wapi.SetForegroundWindow(d.hwnd)
@@ -435,21 +436,75 @@ func (d *nativeWindow) popupProc(hwnd uintptr, message uint32, wParam, lParam ui
 	case wmEraseBackground:
 		return 1
 	case wapi.WM_MOUSEMOVE:
-		d.popupHover.move(hwnd, msgX(lParam), msgY(lParam))
+		x, y := msgX(lParam), msgY(lParam)
+		d.popupHover.move(hwnd, x, y)
+		if cd := d.conn; cd != nil && cd.driverOpen {
+			idx := connDriverAt(d, connDriverListRect(d, popupRect(hwnd)), x, y)
+			if idx != cd.driverHover {
+				cd.driverHover = idx
+				invalidate(hwnd)
+			}
+		}
 		return 0
 	case wmMouseLeave:
 		d.popupHover.leave(hwnd)
 		return 0
 	case wapi.WM_LBUTTONUP:
 		x, y := msgX(lParam), msgY(lParam)
+		if cd := d.conn; cd != nil && cd.driverOpen {
+			list := connDriverListRect(d, popupRect(hwnd))
+			if idx := connDriverAt(d, list, x, y); idx >= 0 {
+				d.cancelLiveConnTest()
+				connSelectDriver(cd, connDriverOptions[idx].Label)
+				cd.driverOpen, cd.driverHover = false, -1
+				d.resetConnCaret()
+				invalidate(hwnd)
+				return 0
+			}
+			if !inPopup(list, x, y) {
+				// 点击外部：只收起下拉，不触发下方控件。
+				cd.driverOpen, cd.driverHover = false, -1
+				invalidate(hwnd)
+				if r, ok := d.popupHits.at(x, y); !ok || r.action.kind != "conn-driver" {
+					return 0
+				}
+			}
+		}
 		if r, ok := d.popupHits.at(x, y); ok {
-			if r.action.kind == "conn-field" {
+			if r.action.kind == "conn-field" || r.action.kind == "conn-driver" {
 				d.popupFocus = r.action.n
+				d.resetConnCaret()
+				d.setConnCaretFromClick(hwnd, r.rect, x)
 			}
 			d.dispatchPopup(r.action)
 		}
 		return 0
 	case wapi.WM_KEYDOWN:
+		if d.conn != nil && d.conn.driverOpen {
+			switch wParam {
+			case vkEscape:
+				d.conn.driverOpen, d.conn.driverHover = false, -1
+				invalidate(hwnd)
+				return 0
+			case 0x26: // Up
+				d.conn.driverHover = (d.conn.driverHover - 1 + len(connDriverOptions)) % len(connDriverOptions)
+				invalidate(hwnd)
+				return 0
+			case 0x28: // Down
+				d.conn.driverHover = (d.conn.driverHover + 1) % len(connDriverOptions)
+				invalidate(hwnd)
+				return 0
+			case vkReturn:
+				if d.conn.driverHover >= 0 {
+					d.cancelLiveConnTest()
+					connSelectDriver(d.conn, connDriverOptions[d.conn.driverHover].Label)
+				}
+				d.conn.driverOpen, d.conn.driverHover = false, -1
+				d.resetConnCaret()
+				invalidate(hwnd)
+				return 0
+			}
+		}
 		switch wParam {
 		case vkEscape:
 			d.closePopup()
@@ -482,6 +537,19 @@ func (d *nativeWindow) popupProc(hwnd uintptr, message uint32, wParam, lParam ui
 			d.connTypeChar(wParam)
 			return 0
 		}
+	case wapi.WM_TIMER:
+		if d.conn != nil && d.popupKind == "conn" {
+			d.conn.caretVisible = !d.conn.caretVisible
+			d.conn.caretTicks++
+			invalidate(hwnd)
+			return 0
+		}
+	case wapi.WM_SETFOCUS:
+		if d.popupKind == "conn" {
+			d.resetConnCaret()
+		}
+	case wapi.WM_KILLFOCUS:
+		d.stopConnCaretBlink()
 	case wmClose:
 		d.closePopup()
 		return 0
@@ -496,16 +564,8 @@ func (d *nativeWindow) dispatchPopup(a action) {
 	case "popup-ok", "popup-cancel":
 		d.closePopup()
 		return
-	case "conn-env":
-		if cd != nil {
-			d.cancelLiveConnTest()
-			cd.envProd = !cd.envProd
-			if cd.live && cd.envProd {
-				cd.tlsMode = "verify-full"
-			}
-		}
 	case "conn-tls":
-		if cd != nil && cd.live && !cd.envProd {
+		if cd != nil && cd.live {
 			d.cancelLiveConnTest()
 			switch cd.tlsMode {
 			case "disable":
@@ -528,7 +588,17 @@ func (d *nativeWindow) dispatchPopup(a action) {
 		if cd != nil && cd.live && !cd.saving {
 			d.cancelLiveConnTest()
 			d.popupFocus = a.n
-			cd.swapDriver()
+			cd.driverOpen = !cd.driverOpen
+			if cd.driverOpen {
+				cd.driverHover = connDriverIndexOf(cd.driver)
+			}
+		}
+	case "conn-driver-pick":
+		if cd != nil && cd.live && !cd.saving {
+			d.cancelLiveConnTest()
+			connSelectDriver(cd, a.a)
+			cd.driverOpen, cd.driverHover = false, -1
+			d.resetConnCaret()
 		}
 	case "conn-test":
 		if cd != nil && cd.live {
@@ -599,22 +669,31 @@ func (d *nativeWindow) connTypeChar(wParam uintptr) {
 	}
 	key := fields[d.popupFocus].key
 	if cd.live && key == "driver" {
-		if wParam == ' ' {
-			d.activateConnDriver()
-		}
-		return
+		return // 驱动只能通过下拉选择。
 	}
 	if wParam == 8 { // backspace
 		d.cancelLiveConnTest()
-		cd.setField(key, trimLastRune(cd.getField(key)))
+		text, caret := connBackspace(cd.getField(key), cd.caret)
+		cd.setField(key, text)
+		cd.caret = caret
+	} else if wParam == 0x7F { // Delete
+		d.cancelLiveConnTest()
+		text, caret := connDeleteAt(cd.getField(key), cd.caret)
+		cd.setField(key, text)
+		cd.caret = caret
 	} else {
 		txt := DSHInput(wParam)
 		if txt == "" {
 			return
 		}
 		d.cancelLiveConnTest()
-		cd.setField(key, cd.getField(key)+txt)
+		for _, r := range txt {
+			text, caret := connInsertRune(cd.getField(key), cd.caret, r)
+			cd.setField(key, text)
+			cd.caret = caret
+		}
 	}
+	d.startConnCaretBlink()
 	if d.popup != 0 {
 		invalidate(d.popup)
 	}

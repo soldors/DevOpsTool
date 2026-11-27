@@ -112,7 +112,8 @@ func TestConnDialogMSSQLDriver(t *testing.T) {
 			break
 		}
 	}
-	d.connTypeChar(' ')
+	pg.driverOpen = true
+	d.dispatchPopup(act("conn-driver-pick", "SQL Server", 1))
 	pg.host, pg.port = `np:\\.\pipe\sql\query`, ""
 	pipe, _, err := pg.connectionInput()
 	if err != nil || pipe.Driver != core.DriverMSSQL || pipe.Port != 1433 {

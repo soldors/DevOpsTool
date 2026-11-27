@@ -154,10 +154,10 @@ func TestV608G362ConnDialogValidate(t *testing.T) {
 	if got := connDialogValidate(c); got != "" {
 		t.Fatalf("Valid demo form feedback %q", got)
 	}
-	// live: require default database + TLS enum.
+	// live: 默认库可选（v4），仅校验 TLS 枚举。
 	c.live = true
-	if got := connDialogValidate(c); got != "请填写默认数据库" {
-		t.Fatalf("live database feedback %q", got)
+	if got := connDialogValidate(c); got != "" {
+		t.Fatalf("live empty database should pass: %q", got)
 	}
 	c.setField("db", "orders")
 	c.tlsMode = "bogus"

@@ -48,7 +48,7 @@ func TestBuildConnURLValidation(t *testing.T) {
 	}{
 		{func(t *core.Target) { t.Host = "" }, secrets(), core.ErrInvalid},
 		{func(t *core.Target) { t.Port = 0 }, secrets(), core.ErrInvalid},
-		{func(t *core.Target) { t.Database = "" }, secrets(), core.ErrInvalid},
+		// v4：默认库可留空，连接服务器默认库 postgres。
 		{func(t *core.Target) {}, core.Secrets{}, core.ErrInvalid}, // 缺用户名
 	}
 	for i, c := range cases {
@@ -58,6 +58,10 @@ func TestBuildConnURLValidation(t *testing.T) {
 		if !core.IsKind(err, c.kind) {
 			t.Fatalf("用例 %d 应返回 %s: %v", i, c.kind, err)
 		}
+	}
+	// v4：空默认库不产生非法连接参数，落到 postgres。
+	if dsn, err := BuildConnURL(core.Target{Host: "h", Port: 5432}, secrets()); err != nil || !strings.Contains(dsn, "/postgres") {
+		t.Fatalf("空默认库应回退 postgres: %v %q", err, dsn)
 	}
 	// 显式 ConnectUser 优先。
 	tgt := base

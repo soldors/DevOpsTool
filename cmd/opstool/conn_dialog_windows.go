@@ -35,12 +35,21 @@ type connDialogState struct {
 	tlsMode  string
 	testID   core.TestID
 	saving   bool
+
+	// v4：插入光标与驱动下拉状态。
+	caret        int   // 当前字段内的 rune 光标索引
+	caretVisible bool  // 闪烁定时器当前相位
+	caretTicks   int   // 已触发次数（调试/测试用）
+	caretAt      int64 // 上次重置时间（UnixNano）
+	driverOpen   bool
+	driverHover  int
 }
 
 func newConnDialog() *connDialogState {
 	return &connDialogState{
 		title: "新建数据库连接", name: "", driver: "PostgreSQL", envProd: false,
 		host: "", port: "5432", db: "", readOnly: true, cred: "cred://local/default",
+		driverHover: -1,
 	}
 }
 
@@ -71,7 +80,7 @@ func (c *connDialogState) setField(key, v string) {
 	case "name":
 		c.name = v
 	case "driver":
-		c.driver = v
+		connSelectDriver(c, v)
 	case "host":
 		c.host = v
 	case "port":
@@ -140,10 +149,7 @@ func (d *nativeWindow) showConnDialog(cd *connDialogState) {
 	d.conn = cd
 	var owner wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &owner)
-	width, height := d.px(520), d.px(457)
-	if cd.live {
-		height += d.px(42)
-	}
+	width, height := d.px(520), d.px(connDialogHeight(cd))
 	var px, py int32 = owner.Left + (owner.Right-owner.Left-width)/2, owner.Top + (owner.Bottom-owner.Top-height)/2
 	popup := wapi.CreateWindowEx(0, nativeClass, d.conn.title, xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
 		px, py, width, height, d.hwnd, 0, d.instance, 0)
@@ -179,29 +185,28 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 
 	labelW := px(84)
 	x := px(20)
-	y := px(66)
-	fieldH := px(30)
-	gap := px(12)
+	fieldH := px(28)
 	fields := connFields(cd)
 	for i, f := range fields {
-		// 环境/只读特殊行在字段后单独绘制。
-		lbl := box(x, y, labelW, fieldH)
+		lbl := box(x, fieldTop(d, i), labelW, fieldH)
 		p.textLeft(dc, lbl, p.table, c.Muted, f.label)
-		valW := rect.Right - x - labelW - px(20)
-		if f.w > 0 {
-			valW = f.w
+		vr := connFieldRect(d, rect, i)
+		focused := d.popupFocus == i
+		// v4：圆角输入框改用 GDI+ 抗锯齿路径（失败回退 GDI）。
+		aaFillRoundRect(dc, p, vr, px(radiusControl), c.Canvas)
+		if focused {
+			aaStrokeRoundRect(dc, p, vr, px(radiusControl), c.Accent, 2)
+		} else {
+			aaStrokeRoundRect(dc, p, vr, px(radiusControl), c.Border, 1)
 		}
-		vr := box(x+labelW, y, valW, fieldH)
-		border := c.Border
-		if d.popupFocus == i {
-			border = c.Accent
-		}
-		p.roundRect(dc, vr, px(radiusControl), c.Canvas)
-		p.roundFrame(dc, vr, px(radiusControl), border, condI32(d.popupFocus == i, 2, 1))
 		val := f.value(cd)
 		col := c.Text
 		if val == "" {
-			val, col = "—", c.DisabledText
+			if f.key == "db" {
+				val, col = "可选 · 留空则连接默认实例", c.DisabledText
+			} else {
+				val, col = "—", c.DisabledText
+			}
 		}
 		p.textLeft(dc, inset(vr, px(10), 0), p.code, col, val)
 		kind := "conn-field"
@@ -209,32 +214,30 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 			kind = "conn-driver"
 		}
 		d.popupHits.addFocus(vr, act(kind, f.key, i), f.label)
-		y += fieldH + gap
-	}
-	// 环境 + 只读
-	lblEnv := box(x, y, labelW, fieldH)
-	p.textLeft(dc, lblEnv, p.table, c.Muted, "环境")
-	envVal := "测试环境"
-	if cd.envProd {
-		envVal = "生产环境"
-	}
-	envR := box(x+labelW, y, px(140), fieldH)
-	p.roundRect(dc, envR, px(radiusControl), c.Raised)
-	p.roundFrame(dc, envR, px(radiusControl), c.Border, 1)
-	p.textLeft(dc, inset(envR, px(10), 0), p.body, c.Text, envVal)
-	d.popupHits.add(envR, act("conn-env", "", 0), "环境")
-	roR := box(envR.Right+px(16), y, px(120), fieldH)
-	if cd.live {
-		tlsR := box(roR.Left, roR.Top, px(154), fieldH)
-		drawSecondaryButton(dc, p, c, tlsR, "TLS "+cd.tlsMode, !cd.envProd, d.hoverIn(tlsR))
-		if !cd.envProd {
-			d.popupHits.add(tlsR, act("conn-tls", "", 0), "切换连接 TLS 模式")
+		if cd.live && f.key == "driver" && cd.driverOpen {
+			// 展开时绘制下三角标记的选中态。
+			p.textLeft(dc, inset(vr, px(10), 0), p.code, c.Accent, cd.driver)
 		}
+	}
+
+	// v4：移除「环境」表单项；TLS 独立成行并补齐左侧标签，只读勾选保留在 Demo 表单。
+	rowY := connRowY(d)
+	lbl := box(x, rowY, labelW, fieldH)
+	if cd.live {
+		p.textLeft(dc, lbl, p.table, c.Muted, "TLS")
+		tlsR := box(x+labelW, rowY, px(154), fieldH)
+		drawSecondaryButton(dc, p, c, tlsR, cd.tlsMode, true, d.hoverIn(tlsR))
+		d.popupHits.add(tlsR, act("conn-tls", "", 0), "切换连接 TLS 模式")
 	} else {
+		p.textLeft(dc, lbl, p.table, c.Muted, "只读")
+		roR := box(x+labelW, rowY, px(160), fieldH)
 		drawCheckbox(dc, p, c, roR, "只读连接", cd.readOnly)
 		d.popupHits.add(roR, act("conn-readonly", "", 0), "只读连接")
 	}
-	y += fieldH + gap
+	y := rowY + fieldH + px(10)
+
+	// 输入光标（闪烁）在字段之后、下拉之前绘制。
+	d.paintConnCaret(dc, rect)
 
 	// 测试结果
 	if cd.tested != "" {
@@ -246,20 +249,27 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	}
 
 	// 按钮区
-	btnY := rect.Bottom - px(52)
-	p.hLine(dc, 0, btnY-px(12), rect.Right, c.Border)
-	saveR := box(rect.Right-px(104), btnY, px(88), px(32))
-	p.roundRect(dc, saveR, px(radiusControl), c.Primary)
+	btnY := rect.Bottom - px(46)
+	p.hLine(dc, 0, btnY-px(10), rect.Right, c.Border)
+	saveR := box(rect.Right-px(104), btnY, px(88), px(30))
+	aaFillRoundRect(dc, p, saveR, px(radiusControl), c.Primary)
 	p.textCenter(dc, saveR, p.bodyStrong, c.PrimaryText, "保存")
 	d.popupHits.addFocus(saveR, act("conn-save", "", 0), "保存")
-	cancelR := box(rect.Right-px(200), btnY, px(88), px(32))
+	cancelR := box(rect.Right-px(200), btnY, px(88), px(30))
 	drawSecondaryButton(dc, p, c, cancelR, "取消", true, d.hoverIn(cancelR))
 	d.popupHits.addFocus(cancelR, act("popup-cancel", "", 0), "取消")
-	testR := box(rect.Left+px(20), btnY, px(96), px(32))
+	testR := box(rect.Left+px(20), btnY, px(96), px(30))
 	drawSecondaryButton(dc, p, c, testR, "测试连接", true, d.hoverIn(testR))
 	d.popupHits.addFocus(testR, act("conn-test", "", 0), "测试连接")
+
+	// 驱动下拉：最后绘制以覆盖表单，并注册更高优先级的命中区。
+	d.paintConnDriverList(dc, rect)
 }
 
+// fieldTop 返回第 i 个字段的 y（与 connFieldRect 一致）。
+func fieldTop(d *nativeWindow, index int) int32 {
+	return d.px(66) + int32(index)*d.px(38)
+}
 func condI32(b bool, x, y int32) int32 {
 	if b {
 		return x
