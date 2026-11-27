@@ -116,7 +116,7 @@ func TestCompletionQueriesAndStableIdentity(t *testing.T) {
 			}
 			query := connector.queries[0]
 			if !strings.Contains(query, "[db]]中文].sys.") || !strings.Contains(query, "TOP (@limit)") ||
-				!strings.Contains(query, "SCHEMA_NAME(SCHEMA_ID())") {
+				!strings.Contains(query, "SCHEMA_NAME(SCHEMA_ID())") || !strings.Contains(query, "ESCAPE @escape") {
 				t.Fatalf("unsafe or unbounded query: %s", query)
 			}
 			if tt.list != browse.CompletionColumns && strings.Contains(query, "@table") {
@@ -129,7 +129,7 @@ func TestCompletionQueriesAndStableIdentity(t *testing.T) {
 			for _, arg := range connector.args[0] {
 				named[arg.Name] = arg.Value
 			}
-			if named["schema"] != "销售 空间" || named["table"] != "订单" || named["pattern"] != `%订单\_\%%` || named["limit"] != int64(mssqlCompletionLimit) {
+			if named["schema"] != "销售 空间" || named["table"] != "订单" || named["pattern"] != `%订单\_\%%` || named["escape"] != `\` || named["limit"] != int64(mssqlCompletionLimit) {
 				t.Fatalf("wrong named arguments: %+v", named)
 			}
 		})

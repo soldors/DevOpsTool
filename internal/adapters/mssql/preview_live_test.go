@@ -57,7 +57,7 @@ func TestLiveObjectPreview(t *testing.T) {
 				}
 				t.Fatalf("preview %s.%s: %v", schema.Name, table.Name, err)
 			}
-			if !strings.HasPrefix(snapshot.SQL, "SELECT TOP (3) * FROM ") || snapshot.ReadRows > 2 || len(snapshot.Rows) != snapshot.ReadRows {
+			if !strings.HasPrefix(snapshot.SQL, "SELECT TOP (3) ") || !strings.Contains(snapshot.SQL, " FROM ") || snapshot.ReadRows > 2 || len(snapshot.Rows) != snapshot.ReadRows {
 				t.Fatalf("bounded preview contract: %+v", snapshot)
 			}
 			columns, err := adapter.ColumnsForRef(ctx, target, secrets, ref, core.Paging{Limit: 1024})

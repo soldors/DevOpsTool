@@ -52,6 +52,7 @@ type CompletionSource struct {
 }
 
 type CompletionContext struct {
+	Dialect           Dialect
 	Mode              CompletionMode
 	Prefix            string
 	Quoted            bool
@@ -221,10 +222,13 @@ func CompletionAt(text string, caret int) (CompletionContext, bool) {
 
 // CompletionAtDialect analyzes SQL using dialect-specific identifier rules.
 func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionContext, bool) {
+	if dialect != DialectPostgres && dialect != DialectTSQL {
+		return CompletionContext{}, false
+	}
 	if caret < 0 || caret > len(text) || (caret < len(text) && !utf8.RuneStart(text[caret])) {
 		return CompletionContext{}, false
 	}
-	result := CompletionContext{Start: caret, End: caret, Caret: caret}
+	result := CompletionContext{Dialect: dialect, Start: caret, End: caret, Caret: caret}
 	tokens, groups := completionTokens(text, caret, dialect)
 	before, group := -1, 0
 	for i, t := range tokens {
@@ -581,6 +585,9 @@ func (c CompletionContext) CompletionSources() []CompletionSource {
 var statementWords = strings.Fields("SELECT WITH VALUES EXPLAIN SHOW INSERT UPDATE DELETE CREATE ALTER DROP TRUNCATE BEGIN COMMIT ROLLBACK SET CALL")
 var expressionWords = strings.Fields("AS FROM WHERE JOIN LEFT RIGHT INNER OUTER FULL CROSS ON USING GROUP HAVING ORDER BY LIMIT OFFSET FETCH DISTINCT ALL AND OR NOT IS NULL TRUE FALSE CASE WHEN THEN ELSE END IN EXISTS BETWEEN LIKE ILIKE UNION INTERSECT EXCEPT ASC DESC NULLS FIRST LAST RETURNING OVER PARTITION FILTER")
 var postgresFunctions = strings.Fields("ABS ARRAY_AGG AVG BTRIM CAST CEIL COALESCE CONCAT CONCAT_WS COUNT CURRENT_SCHEMA DATE_PART DATE_TRUNC EXTRACT FLOOR GREATEST JSON_AGG JSON_BUILD_OBJECT JSONB_AGG JSONB_BUILD_OBJECT LAG LEAD LEAST LENGTH LOWER LPAD LTRIM MAX MIN NOW NULLIF POSITION RANK REGEXP_REPLACE REPLACE ROUND ROW_NUMBER RPAD RTRIM SPLIT_PART STRING_AGG SUBSTRING SUM TO_CHAR TO_DATE TRIM UPPER")
+var tsqlStatementWords = strings.Fields("SELECT WITH VALUES INSERT UPDATE DELETE CREATE ALTER DROP TRUNCATE BEGIN COMMIT ROLLBACK SET EXEC EXECUTE DECLARE PRINT USE DBCC GO TOP")
+var tsqlExpressionWords = strings.Fields("AS FROM WHERE JOIN LEFT RIGHT INNER OUTER FULL CROSS ON USING GROUP HAVING ORDER BY TOP OFFSET FETCH DISTINCT ALL AND OR NOT IS NULL TRUE FALSE CASE WHEN THEN ELSE END IN EXISTS BETWEEN LIKE UNION INTERSECT EXCEPT ASC DESC OUTPUT OVER PARTITION")
+var tsqlFunctions = strings.Fields("ABS AVG CAST CEILING CHARINDEX COALESCE CONVERT COUNT CURRENT_TIMESTAMP DATALENGTH DATEADD DATEDIFF DATENAME DATEPART DAY GETDATE ISNULL LAG LEN LOWER LTRIM MAX MIN MONTH NEWID NULLIF RANK REPLACE ROUND ROW_NUMBER RTRIM SOUNDEX SPACE SQRT STUFF SUBSTRING SUM SYSDATETIME SYSUTCDATETIME UPPER YEAR")
 
 // Suggest ranks exact prefixes ahead of fuzzy matches and keeps candidates
 // tied to the clause where they are valid.
@@ -607,20 +614,24 @@ func (c CompletionContext) Suggest(metadata []CompletionItem, limit int) []Compl
 		}
 	}
 	if !c.Quoted {
+		statements, expressions, functions, functionDetail := statementWords, expressionWords, postgresFunctions, "PostgreSQL"
+		if c.Dialect == DialectTSQL {
+			statements, expressions, functions, functionDetail = tsqlStatementWords, tsqlExpressionWords, tsqlFunctions, "T-SQL"
+		}
 		switch c.Mode {
 		case CompleteStatement:
-			for _, word := range statementWords {
+			for _, word := range statements {
 				all = append(all, CompletionItem{Name: word, Kind: CompletionKeyword})
 			}
 		case CompleteExpression:
-			for _, word := range expressionWords {
+			for _, word := range expressions {
 				all = append(all, CompletionItem{Name: word, Kind: CompletionKeyword})
 			}
-			for _, word := range postgresFunctions {
-				all = append(all, CompletionItem{Name: word, Kind: CompletionFunction, Detail: "PostgreSQL"})
+			for _, word := range functions {
+				all = append(all, CompletionItem{Name: word, Kind: CompletionFunction, Detail: functionDetail})
 			}
 		case CompleteRelation:
-			if len(c.Qualifiers) == 0 && c.Prefix != "" {
+			if c.Dialect == DialectPostgres && len(c.Qualifiers) == 0 && c.Prefix != "" {
 				for _, word := range []string{"LATERAL", "ONLY"} {
 					all = append(all, CompletionItem{Name: word, Kind: CompletionKeyword})
 				}
@@ -639,7 +650,7 @@ func (c CompletionContext) Suggest(metadata []CompletionItem, limit int) []Compl
 		if item.Name == "" {
 			continue
 		}
-		if !c.Quoted && item.Kind == CompletionFunction && item.Detail == "pg_catalog" {
+		if c.Dialect == DialectPostgres && !c.Quoted && item.Kind == CompletionFunction && item.Detail == "pg_catalog" {
 			upper := strings.ToUpper(item.Name)
 			for _, builtin := range postgresFunctions {
 				if builtin == upper {
@@ -721,6 +732,14 @@ func CompletionIdentifier(name string, forceQuote bool) string {
 		}
 	}
 	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+}
+
+// Identifier 按上下文方言生成合规标识符引用。
+func (c CompletionContext) Identifier(name string, forceQuote bool) string {
+	if c.Dialect == DialectTSQL {
+		return "[" + strings.ReplaceAll(name, "]", "]]") + "]"
+	}
+	return CompletionIdentifier(name, forceQuote)
 }
 
 func completionMatch(name, prefix string) int {

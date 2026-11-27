@@ -5,9 +5,11 @@ import (
 	"context"
 	"database/sql/driver"
 	"encoding/csv"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"opstool/internal/core"
@@ -80,5 +82,40 @@ func TestPreviewFilterViewExportBytes(t *testing.T) {
 	}
 	if snapshot.Rows[0][1].Text != "10.50" || snapshot.Rows[2][2].Text != "=keep\nline" {
 		t.Fatalf("export mutated frozen snapshot: %+v", snapshot.Rows)
+	}
+}
+
+func TestPreviewBudgetExportUsesProjectedText(t *testing.T) {
+	metadata := []previewColumn{{Name: "text", TypeName: "nvarchar", MaxLength: -1, ID: 1}, {Name: "raw", TypeName: "varbinary", MaxLength: -1, ID: 2}}
+	_, budgets := buildObjectPreviewProjection(metadata)
+	prefix := strings.Repeat("x", budgets[0].Limit)
+	binary := bytes.Repeat([]byte{0xAB}, budgets[1].Limit)
+	connector := &previewConnector{permission: []driver.Value{int64(42), "U", true}, metadata: metadata,
+		columns: []string{"text", "raw", "__opstool_trunc_0", "__opstool_trunc_1"}, types: []string{"nvarchar", "varbinary", "bit", "bit"},
+		values: [][]driver.Value{{prefix, binary, true, true}}}
+	snapshot, err := previewAdapter(connector).RunObjectPreview(context.Background(), previewTarget(), nil, previewRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !snapshot.Truncated || !strings.Contains(snapshot.Notice, "字段截断") {
+		t.Fatalf("missing projected truncation notice: %q", snapshot.Notice)
+	}
+	path := filepath.Join(t.TempDir(), "budget.csv")
+	exporter := export.NewService(core.NewDispatcher())
+	defer exporter.Close()
+	if _, err := exporter.StartSync(context.Background(), export.Request{TargetPath: path, Snapshot: snapshot, IncludeHeader: true}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := csv.NewReader(bytes.NewReader(data[3:])).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"text", "raw"}, {prefix, "0x" + hex.EncodeToString(binary)}}
+	if !reflect.DeepEqual(records, want) {
+		t.Fatalf("CSV did not use the same projected values: rows=%d", len(records))
 	}
 }

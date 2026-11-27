@@ -19,6 +19,25 @@ FROM %s.sys.objects o
 JOIN %s.sys.schemas s ON s.schema_id = o.schema_id
 WHERE o.is_ms_shipped = 0 AND s.name = @schema AND o.name = @relation AND (@oid = 0 OR o.object_id = @oid)`
 
+const previewColumnsQuery = `SELECT c.name, ty.name, c.max_length, c.column_id
+FROM %s.sys.columns c
+JOIN %s.sys.types ty ON ty.user_type_id = c.user_type_id
+WHERE c.object_id = @objectID ORDER BY c.column_id`
+
+const previewLargeFieldThreshold = 16 * 1024
+
+type previewColumn struct {
+	Name, TypeName string
+	MaxLength      int64
+	ID             int64
+}
+
+type previewFieldBudget struct {
+	Index int
+	Limit int
+	Kind  string
+}
+
 // RunQuery 不开放 SQL Server 任意文本执行；对象数据只通过 RunObjectPreview 读取。
 func (a *Adapter) RunQuery(context.Context, core.Target, core.Secrets, string, int) (*core.ResultSnapshot, error) {
 	return nil, core.NewError(core.ErrInvalid, "mssql.run", "SQL Server 通用文本执行未开放，请使用受限对象预览", nil)
@@ -55,7 +74,7 @@ func (a *Adapter) RunObjectPreview(ctx context.Context, target core.Target, secr
 		return nil, classify(err, "mssql.preview.authorize", secrets)
 	}
 	actualKind := browse.ObjectTable
-	switch objectType {
+	switch strings.TrimSpace(objectType) {
 	case "U":
 	case "V":
 		actualKind = browse.ObjectView
@@ -70,13 +89,46 @@ func (a *Adapter) RunObjectPreview(ctx context.Context, target core.Target, secr
 		return nil, core.NewError(core.ErrPermission, "mssql.preview", "当前账号没有对象 SELECT 权限", nil)
 	}
 
-	query := "SELECT TOP (" + strconv.Itoa(limit+1) + ") * FROM " + qualified
+	metadata, err := readPreviewColumns(ctx, db, ident, objectID, secrets)
+	if err != nil {
+		return nil, err
+	}
+	projection, budgets := buildObjectPreviewProjection(metadata)
+	columns := make([]core.Column, len(metadata))
+	for i := range metadata {
+		columns[i] = core.Column{Name: metadata[i].Name, TypeName: strings.ToLower(metadata[i].TypeName)}
+	}
+	query := "SELECT TOP (" + strconv.Itoa(limit+1) + ") " + projection + " FROM " + qualified
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, classify(err, "mssql.preview", secrets)
 	}
 	defer rows.Close()
-	return buildObjectPreviewSnapshot(ctx, rows, target, query, limit, started, secrets)
+	return buildObjectPreviewSnapshot(ctx, rows, target, query, limit, started, secrets, columns, budgets)
+}
+
+func readPreviewColumns(ctx context.Context, db *sql.DB, ident string, objectID int64, secrets core.Secrets) ([]previewColumn, error) {
+	query := fmt.Sprintf(previewColumnsQuery, ident, ident)
+	rows, err := db.QueryContext(ctx, query, sql.Named("objectID", objectID))
+	if err != nil {
+		return nil, classify(err, "mssql.preview.columns", secrets)
+	}
+	defer rows.Close()
+	var columns []previewColumn
+	for rows.Next() {
+		var column previewColumn
+		if err := rows.Scan(&column.Name, &column.TypeName, &column.MaxLength, &column.ID); err != nil {
+			return nil, classify(err, "mssql.preview.columns", secrets)
+		}
+		columns = append(columns, column)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, classify(err, "mssql.preview.columns", secrets)
+	}
+	if len(columns) == 0 {
+		return nil, core.NewError(core.ErrPermission, "mssql.preview", "无法读取对象列元数据", nil)
+	}
+	return columns, nil
 }
 
 func validateObjectPreview(target core.Target, req browse.ObjectPreviewRequest) (browse.ObjectRef, int, error) {
@@ -110,68 +162,214 @@ func validateObjectPreview(target core.Target, req browse.ObjectPreviewRequest) 
 	return ref, limit, nil
 }
 
-func buildObjectPreviewSnapshot(ctx context.Context, rows *sql.Rows, target core.Target, query string, limit int, started time.Time, secrets core.Secrets) (*core.ResultSnapshot, error) {
+func buildObjectPreviewProjection(columns []previewColumn) (string, []previewFieldBudget) {
+	headerBytes := 0
+	ordinaryBytes := 0
+	large := make([]int, 0)
+	for i, column := range columns {
+		headerBytes += len(column.Name)
+		kind, _, unit := previewLargeField(column)
+		if kind != "" {
+			large = append(large, i)
+			continue
+		}
+		if unit > 0 && column.MaxLength >= 0 {
+			ordinaryBytes += int(column.MaxLength) * unit
+			typeName := strings.ToLower(column.TypeName)
+			if typeName == "varbinary" || typeName == "binary" || typeName == "image" {
+				ordinaryBytes += int(column.MaxLength) + 2
+			}
+		} else if strings.EqualFold(column.TypeName, "xml") || column.MaxLength < 0 {
+			ordinaryBytes += core.PreviewByteLimit
+		} else {
+			ordinaryBytes += 40
+		}
+	}
+	available := core.PreviewByteLimit - headerBytes - ordinaryBytes
+	if available < 0 {
+		available = 0
+	}
+	budgets := make([]previewFieldBudget, 0, len(large))
+	limits := make(map[int]int, len(large))
+	for _, index := range large {
+		kind, weight, _ := previewLargeField(columns[index])
+		share := available / len(large)
+		limit := share / weight
+		if kind == "binary" {
+			limit = max(0, (share-2)/2)
+		}
+		limits[index] = limit
+		budgets = append(budgets, previewFieldBudget{Index: index, Limit: limit, Kind: kind})
+	}
+	parts := make([]string, 0, len(columns))
+	flags := make([]string, 0, len(budgets))
+	for i, column := range columns {
+		limit, ok := limits[i]
+		if !ok {
+			parts = append(parts, quoteIdent(column.Name))
+			continue
+		}
+		kind, _, _ := previewLargeField(column)
+		value := quoteIdent(column.Name)
+		var projected, raw string
+		switch kind {
+		case "utf16":
+			prefix := "LEFT(CONVERT(nvarchar(max), " + value + "), "
+			projected = "CONVERT(nvarchar(max), " + prefix + strconv.Itoa(limit) + "))"
+			raw = "DATALENGTH(" + prefix + strconv.Itoa(limit+1) + ")) > DATALENGTH(" + prefix + strconv.Itoa(limit) + "))"
+		case "bytes":
+			prefix := "LEFT(CONVERT(varchar(max), " + value + "), "
+			projected = "CONVERT(varchar(max), " + prefix + strconv.Itoa(limit) + "))"
+			raw = "DATALENGTH(" + prefix + strconv.Itoa(limit+1) + ")) > DATALENGTH(" + prefix + strconv.Itoa(limit) + "))"
+		case "binary":
+			projected = "CONVERT(varbinary(max), LEFT(CONVERT(varbinary(max), " + value + "), " + strconv.Itoa(limit) + "))"
+			raw = "DATALENGTH(" + value + ") > " + strconv.Itoa(limit)
+		}
+		parts = append(parts, projected+" AS "+quoteIdent(column.Name))
+		flags = append(flags, "CASE WHEN "+raw+" THEN 1 ELSE 0 END AS "+quoteIdent(fmt.Sprintf("__opstool_trunc_%d", i)))
+	}
+	return strings.Join(append(parts, flags...), ", "), budgets
+}
+
+func previewLargeField(column previewColumn) (kind string, weight, unit int) {
+	typeName := strings.ToLower(column.TypeName)
+	switch typeName {
+	case "nvarchar", "nchar", "ntext", "xml":
+		unit = 2
+		weight = 4
+		kind = "utf16"
+	case "varchar", "char", "text":
+		unit = 1
+		weight = 4
+		kind = "bytes"
+	case "varbinary", "binary", "image":
+		unit = 1
+		weight = 2
+		kind = "binary"
+	default:
+		return "", 0, 0
+	}
+	if column.MaxLength < 0 || int64(unit)*column.MaxLength > previewLargeFieldThreshold {
+		return kind, weight, unit
+	}
+	return "", 0, unit
+}
+
+func buildObjectPreviewSnapshot(ctx context.Context, rows *sql.Rows, target core.Target, query string, limit int, started time.Time, secrets core.Secrets, columns []core.Column, budgets []previewFieldBudget) (*core.ResultSnapshot, error) {
 	columnTypes, err := rows.ColumnTypes()
 	if err != nil {
 		return nil, classify(err, "mssql.preview.columns", secrets)
 	}
-	columns := make([]core.Column, len(columnTypes))
-	byteCount := 0
-	for i, columnType := range columnTypes {
-		typeName := strings.ToLower(columnType.DatabaseTypeName())
-		if typeName == "" {
-			typeName = "unknown"
-		}
-		columns[i] = core.Column{Name: columnType.Name(), TypeName: typeName}
-		byteCount += len(columns[i].Name)
+	if len(columnTypes) != len(columns)+len(budgets) {
+		return nil, core.NewError(core.ErrInternal, "mssql.preview.fetch", "预览投影列数与元数据不一致", nil)
 	}
-	values := make([]any, len(columns))
-	dest := make([]any, len(columns))
+	byteCount := 0
+	for _, column := range columns {
+		byteCount += len(column.Name)
+	}
+	values := make([]any, len(columnTypes))
+	dest := make([]any, len(columnTypes))
 	for i := range dest {
 		dest[i] = &values[i]
 	}
 	var result []core.Row
-	truncated := false
-	byteLimited := false
+	truncated, byteLimited, rowLimited, fieldTruncated := false, false, false, false
 	for rows.Next() {
 		if err := ctx.Err(); err != nil {
 			return nil, classify(err, "mssql.preview.fetch", secrets)
 		}
 		if len(result) >= limit {
-			truncated = true
+			rowLimited = true
 			break
 		}
 		if err := rows.Scan(dest...); err != nil {
 			return nil, classify(err, "mssql.preview.fetch", secrets)
 		}
-		row := make(core.Row, len(values))
+		row := make(core.Row, len(columns))
 		rowBytes := 0
-		for i, value := range values {
-			row[i] = snapshotCell(value, columns[i].TypeName)
+		for i := range columns {
+			row[i] = snapshotCell(values[i], columns[i].TypeName)
 			rowBytes += len(row[i].Text)
+		}
+		rowTruncated := false
+		for i := range budgets {
+			if previewTruncatedFlag(values[len(columns)+i]) {
+				rowTruncated = true
+			}
+		}
+		for i := range values {
 			values[i] = nil
 		}
 		if byteCount+rowBytes > core.PreviewByteLimit {
-			truncated, byteLimited = true, true
+			byteLimited = true
+			fieldTruncated = fieldTruncated || rowTruncated
 			break
 		}
 		byteCount += rowBytes
+		fieldTruncated = fieldTruncated || rowTruncated
 		result = append(result, row)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, classify(err, "mssql.preview.fetch", secrets)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, classify(err, "mssql.preview.fetch", secrets)
 	}
+	truncated = byteLimited || rowLimited || fieldTruncated
 	snapshot := &core.ResultSnapshot{
 		Target: target, Permission: core.PermissionReadOnly, SQL: query,
 		Columns: columns, Rows: result, ReadRows: len(result), Truncated: truncated,
 		Elapsed: time.Since(started), CompletedAt: time.Now(),
 	}
-	if byteLimited {
-		snapshot.Notice = "结果达到预览字节上限（1 MiB），已停止读取；导出仅包含已读取的数据"
-	} else if truncated {
-		snapshot.Notice = "结果超出预览上限，已显示前 " + strconv.Itoa(limit) + " 行；导出仅包含已读取的数据"
+	var notices []string
+	if len(budgets) > 0 {
+		notices = append(notices, "大字段服务端读取预算："+previewBudgetNotice(columns, budgets)+"；快照预算 1 MiB")
 	}
+	if byteLimited {
+		notices = append(notices, "结果达到快照字节上限（1 MiB），已停止读取")
+	}
+	if fieldTruncated {
+		notices = append(notices, "检测到字段截断（达到服务端读取预算），已显示投影前缀")
+	}
+	if rowLimited {
+		notices = append(notices, "结果超出预览上限，已显示前 "+strconv.Itoa(limit)+" 行")
+	}
+	if truncated {
+		notices = append(notices, "导出仅包含已读取的数据")
+	}
+	snapshot.Notice = strings.Join(notices, "；")
 	return snapshot, nil
+}
+
+func previewTruncatedFlag(value any) bool {
+	switch v := value.(type) {
+	case bool:
+		return v
+	case int64:
+		return v != 0
+	case int:
+		return v != 0
+	case []byte:
+		return len(v) > 0 && v[0] != 0
+	default:
+		return false
+	}
+}
+
+func previewBudgetNotice(columns []core.Column, budgets []previewFieldBudget) string {
+	parts := make([]string, len(budgets))
+	for i, budget := range budgets {
+		name := columns[budget.Index].Name
+		switch budget.Kind {
+		case "utf16":
+			parts[i] = name + "≤" + strconv.Itoa(budget.Limit) + " 字符"
+		case "bytes":
+			parts[i] = name + "≤" + strconv.Itoa(budget.Limit) + " 字符（UTF-8 文本≤" + strconv.Itoa(budget.Limit*4) + " 字节）"
+		case "binary":
+			parts[i] = name + "≤" + strconv.Itoa(budget.Limit) + " 原始字节（hex 文本≤" + strconv.Itoa(budget.Limit*2+2) + "）"
+		}
+	}
+	return strings.Join(parts, "，")
 }
 
 func snapshotCell(value any, typeName string) core.Cell {

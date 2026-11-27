@@ -18,7 +18,7 @@ const (
 )
 
 const completionSchemaFilter = ` AND s.name = COALESCE(NULLIF(@schema, N''), COALESCE(SCHEMA_NAME(SCHEMA_ID()), N'dbo'))`
-const completionPrefixFilter = ` AND (@prefix = N'' OR o.name LIKE @pattern ESCAPE '\')`
+const completionPrefixFilter = ` AND (@prefix = N'' OR o.name LIKE @pattern ESCAPE @escape)`
 
 // Complete 实现 browse.CompletionCatalogReader；目录查询沿用 SQL Server 元数据可见性与排序规则。
 func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core.Secrets, req browse.CompletionRequest) ([]sqltext.CompletionItem, error) {
@@ -71,6 +71,7 @@ func completionQuery(database string, req browse.CompletionRequest) (string, []a
 		sql.Named("schema", req.Schema),
 		sql.Named("prefix", req.Prefix),
 		sql.Named("pattern", likePattern(req.Prefix)),
+		sql.Named("escape", likeEscape),
 		sql.Named("table", req.Table),
 		sql.Named("limit", mssqlCompletionLimit),
 	}
@@ -99,7 +100,7 @@ FROM ` + ident + `.sys.columns c
 JOIN ` + ident + `.sys.objects o ON o.object_id = c.object_id
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 JOIN ` + ident + `.sys.types ty ON ty.user_type_id = c.user_type_id
-WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V') AND o.name = @table AND c.name LIKE @pattern ESCAPE '\'` + completionSchemaFilter + `
+WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V') AND o.name = @table AND c.name LIKE @pattern ESCAPE @escape` + completionSchemaFilter + `
 ORDER BY s.name, o.name, c.column_id`, args, nil
 	default:
 		return "", nil, core.NewError(core.ErrInvalid, "mssql.completion", "未知补全目录类型", nil)

@@ -18,11 +18,13 @@ type previewConnector struct {
 	queries    []string
 	args       [][]driver.NamedValue
 	permission []driver.Value
+	metadata   []previewColumn
 	columns    []string
 	types      []string
 	values     [][]driver.Value
 	queryErr   error
 	wait       bool
+	onNext     func()
 	opened     int
 }
 
@@ -57,7 +59,25 @@ func (c *previewConn) QueryContext(ctx context.Context, query string, args []dri
 		}
 		return &previewRows{columns: []string{"object_id", "type", "allowed"}, types: []string{"int", "nvarchar", "bit"}, values: values}, nil
 	}
-	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values}, nil
+	if strings.Contains(query, "sys.columns") {
+		metadata := c.owner.metadata
+		if metadata == nil {
+			metadata = make([]previewColumn, len(c.owner.columns))
+			for i := range metadata {
+				typeName := "int"
+				if i < len(c.owner.types) {
+					typeName = c.owner.types[i]
+				}
+				metadata[i] = previewColumn{Name: c.owner.columns[i], TypeName: typeName, MaxLength: 64, ID: int64(i + 1)}
+			}
+		}
+		values := make([][]driver.Value, len(metadata))
+		for i, column := range metadata {
+			values[i] = []driver.Value{column.Name, column.TypeName, column.MaxLength, column.ID}
+		}
+		return &previewRows{columns: []string{"name", "type", "max_length", "column_id"}, types: []string{"nvarchar", "nvarchar", "int", "int"}, values: values}, nil
+	}
+	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext}, nil
 }
 
 type previewRows struct {
@@ -65,11 +85,16 @@ type previewRows struct {
 	types   []string
 	values  [][]driver.Value
 	index   int
+	onNext  func()
 }
 
 func (r *previewRows) Columns() []string { return r.columns }
 func (r *previewRows) Close() error      { return nil }
 func (r *previewRows) Next(dest []driver.Value) error {
+	if r.onNext != nil {
+		r.onNext()
+		r.onNext = nil
+	}
 	if r.index >= len(r.values) {
 		return io.EOF
 	}
@@ -104,7 +129,7 @@ func previewRequest() browse.ObjectPreviewRequest {
 func TestObjectPreviewTypesPrecisionAndTruncation(t *testing.T) {
 	zone := time.FixedZone("UTC+08", 8*60*60)
 	connector := &previewConnector{
-		permission: []driver.Value{int64(42), "U", true},
+		permission: []driver.Value{int64(42), "U ", true},
 		columns:    []string{"big", "amount", "local_time", "offset_time", "flag", "text", "nullable", "empty"},
 		types:      []string{"bigint", "decimal", "datetime2", "datetimeoffset", "bit", "nvarchar", "nvarchar", "nvarchar"},
 		values: [][]driver.Value{
@@ -121,7 +146,7 @@ func TestObjectPreviewTypesPrecisionAndTruncation(t *testing.T) {
 	if len(snapshot.Rows) != 2 || snapshot.ReadRows != 2 || !snapshot.Truncated || snapshot.Notice == "" {
 		t.Fatalf("row-limit truncation: %+v", snapshot)
 	}
-	if snapshot.SQL != "SELECT TOP (3) * FROM [db]]中文].[sales 空间].[order]]s]" || len(connector.queries) != 2 {
+	if snapshot.SQL != "SELECT TOP (3) [big], [amount], [local_time], [offset_time], [flag], [text], [nullable], [empty] FROM [db]]中文].[sales 空间].[order]]s]" || len(connector.queries) != 3 {
 		t.Fatalf("unsafe preview SQL or query count: %q %+v", snapshot.SQL, connector.queries)
 	}
 	row := snapshot.Rows[0]
