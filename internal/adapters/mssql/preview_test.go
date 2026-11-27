@@ -1,0 +1,241 @@
+package mssql
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+)
+
+type previewConnector struct {
+	queries    []string
+	args       [][]driver.NamedValue
+	permission []driver.Value
+	columns    []string
+	types      []string
+	values     [][]driver.Value
+	queryErr   error
+	wait       bool
+	opened     int
+}
+
+func (c *previewConnector) Connect(context.Context) (driver.Conn, error) {
+	return &previewConn{owner: c}, nil
+}
+func (c *previewConnector) Driver() driver.Driver { return previewDriver{} }
+
+type previewDriver struct{}
+
+func (previewDriver) Open(string) (driver.Conn, error) { return nil, errors.New("use connector") }
+
+type previewConn struct{ owner *previewConnector }
+
+func (c *previewConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("not supported") }
+func (c *previewConn) Close() error                        { return nil }
+func (c *previewConn) Begin() (driver.Tx, error)           { return nil, errors.New("not supported") }
+func (c *previewConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	c.owner.queries = append(c.owner.queries, query)
+	c.owner.args = append(c.owner.args, append([]driver.NamedValue(nil), args...))
+	if c.owner.wait {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if c.owner.queryErr != nil {
+		return nil, c.owner.queryErr
+	}
+	if strings.Contains(query, "HAS_PERMS_BY_NAME") {
+		var values [][]driver.Value
+		if c.owner.permission != nil {
+			values = [][]driver.Value{c.owner.permission}
+		}
+		return &previewRows{columns: []string{"object_id", "type", "allowed"}, types: []string{"int", "nvarchar", "bit"}, values: values}, nil
+	}
+	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values}, nil
+}
+
+type previewRows struct {
+	columns []string
+	types   []string
+	values  [][]driver.Value
+	index   int
+}
+
+func (r *previewRows) Columns() []string { return r.columns }
+func (r *previewRows) Close() error      { return nil }
+func (r *previewRows) Next(dest []driver.Value) error {
+	if r.index >= len(r.values) {
+		return io.EOF
+	}
+	copy(dest, r.values[r.index])
+	r.index++
+	return nil
+}
+func (r *previewRows) ColumnTypeDatabaseTypeName(index int) string {
+	if index < len(r.types) {
+		return r.types[index]
+	}
+	return ""
+}
+
+func previewAdapter(c *previewConnector) *Adapter {
+	return &Adapter{openDB: func(context.Context, core.Target, core.Secrets) (*sql.DB, error) {
+		c.opened++
+		return sql.OpenDB(c), nil
+	}}
+}
+
+func previewTarget() core.Target {
+	return core.Target{AssetID: "asset-1", Driver: core.DriverMSSQL, Host: "127.0.0.1", Port: 1433,
+		Database: "db]中文", CredentialRef: "cred"}
+}
+
+func previewRequest() browse.ObjectPreviewRequest {
+	return browse.ObjectPreviewRequest{Object: browse.ObjectRef{AssetID: "asset-1", Driver: core.DriverMSSQL,
+		Database: "db]中文", Schema: "sales 空间", Relation: "order]s", Kind: browse.ObjectTable, OID: 42}, Limit: 2}
+}
+
+func TestObjectPreviewTypesPrecisionAndTruncation(t *testing.T) {
+	zone := time.FixedZone("UTC+08", 8*60*60)
+	connector := &previewConnector{
+		permission: []driver.Value{int64(42), "U", true},
+		columns:    []string{"big", "amount", "local_time", "offset_time", "flag", "text", "nullable", "empty"},
+		types:      []string{"bigint", "decimal", "datetime2", "datetimeoffset", "bit", "nvarchar", "nvarchar", "nvarchar"},
+		values: [][]driver.Value{
+			{int64(9223372036854775807), []byte("12345678901234567890.123456789"), time.Date(2026, 11, 27, 1, 2, 3, 123456700, time.UTC), time.Date(2026, 11, 27, 1, 2, 3, 0, zone), true, "中文", nil, ""},
+			{int64(2), []byte("-0.000000001"), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, zone), false, "second", nil, ""},
+			{int64(3), []byte("3"), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, zone), true, "extra", nil, ""},
+		},
+	}
+	adapter := previewAdapter(connector)
+	snapshot, err := adapter.RunObjectPreview(context.Background(), previewTarget(), core.Secrets{}, previewRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Rows) != 2 || snapshot.ReadRows != 2 || !snapshot.Truncated || snapshot.Notice == "" {
+		t.Fatalf("row-limit truncation: %+v", snapshot)
+	}
+	if snapshot.SQL != "SELECT TOP (3) * FROM [db]]中文].[sales 空间].[order]]s]" || len(connector.queries) != 2 {
+		t.Fatalf("unsafe preview SQL or query count: %q %+v", snapshot.SQL, connector.queries)
+	}
+	row := snapshot.Rows[0]
+	if row[0].Value != int64(9223372036854775807) || row[1].Value != "12345678901234567890.123456789" || row[1].Text != row[1].Value {
+		t.Fatalf("integer/decimal precision changed: %+v", row)
+	}
+	if _, ok := row[2].Value.(time.Time); !ok || row[2].Text != "2026-11-27 01:02:03.1234567" {
+		t.Fatalf("datetime2 mapping: %+v", row[2])
+	}
+	if _, ok := row[3].Value.(time.Time); !ok || !strings.HasSuffix(row[3].Text, "+08:00") {
+		t.Fatalf("datetimeoffset mapping: %+v", row[3])
+	}
+	if row[4].Value != true || row[5].Value != "中文" || row[6].Value != nil || row[6].Text != "" || row[7].Value != "" {
+		t.Fatalf("bit/text/NULL/empty mapping: %+v", row)
+	}
+	if len(snapshot.Columns) != 8 || snapshot.Columns[0].TypeName != "bigint" || snapshot.Permission != core.PermissionReadOnly {
+		t.Fatalf("column order or permission state changed: %+v", snapshot)
+	}
+}
+
+func TestObjectPreviewEmptyAndExactLimit(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		values    [][]driver.Value
+		truncated bool
+	}{
+		{name: "empty"},
+		{name: "exact", values: [][]driver.Value{{int64(1)}, {int64(2)}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			connector := &previewConnector{permission: []driver.Value{int64(42), "U", true},
+				columns: []string{"id"}, types: []string{"bigint"}, values: tt.values}
+			snapshot, err := previewAdapter(connector).RunObjectPreview(context.Background(), previewTarget(), nil, previewRequest())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(snapshot.Rows) != len(tt.values) || snapshot.Truncated != tt.truncated || len(snapshot.Columns) != 1 {
+				t.Fatalf("empty/exact-limit semantics: %+v", snapshot)
+			}
+		})
+	}
+}
+
+func TestObjectPreviewRejectsScopeAndTextExecution(t *testing.T) {
+	connector := &previewConnector{}
+	adapter := previewAdapter(connector)
+	if _, err := adapter.RunQuery(context.Background(), previewTarget(), nil, "SELECT 1", 1); !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("arbitrary text execution: %v", err)
+	}
+	for _, mutate := range []func(*browse.ObjectPreviewRequest){
+		func(req *browse.ObjectPreviewRequest) { req.Object.AssetID = "other" },
+		func(req *browse.ObjectPreviewRequest) { req.Object.Database = "other" },
+		func(req *browse.ObjectPreviewRequest) { req.Object.Kind = browse.ObjectMaterializedView },
+		func(req *browse.ObjectPreviewRequest) { req.Limit = core.PreviewRowLimit + 1 },
+	} {
+		req := previewRequest()
+		mutate(&req)
+		if _, err := adapter.RunObjectPreview(context.Background(), previewTarget(), nil, req); !core.IsKind(err, core.ErrInvalid) {
+			t.Fatalf("invalid preview scope accepted: %+v %v", req, err)
+		}
+	}
+	if connector.opened != 0 {
+		t.Fatalf("invalid requests opened connections: %d", connector.opened)
+	}
+}
+
+func TestObjectPreviewPermissionIdentityAndConnectionErrors(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		permission []driver.Value
+		queryErr   error
+		kind       core.ErrorKind
+	}{
+		{name: "denied", permission: []driver.Value{int64(42), "U", false}, kind: core.ErrPermission},
+		{name: "hidden", kind: core.ErrPermission},
+		{name: "wrong-kind", permission: []driver.Value{int64(42), "P", true}, kind: core.ErrInvalid},
+		{name: "wrong-oid", permission: []driver.Value{int64(43), "U", true}, kind: core.ErrInvalid},
+		{name: "disconnect", queryErr: errors.New("tcp connection reset"), kind: core.ErrAddress},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			connector := &previewConnector{permission: tt.permission, queryErr: tt.queryErr}
+			_, err := previewAdapter(connector).RunObjectPreview(context.Background(), previewTarget(), nil, previewRequest())
+			if !core.IsKind(err, tt.kind) {
+				t.Fatalf("error kind %v want %v: %v", core.KindOf(err), tt.kind, err)
+			}
+		})
+	}
+}
+
+func TestObjectPreviewCancellationAndByteBound(t *testing.T) {
+	connector := &previewConnector{wait: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := previewAdapter(connector).RunObjectPreview(ctx, previewTarget(), nil, previewRequest())
+	if !core.IsKind(err, core.ErrCanceled) {
+		t.Fatalf("cancellation: %v", err)
+	}
+
+	connector = &previewConnector{permission: []driver.Value{int64(42), "U", true},
+		columns: []string{"payload"}, types: []string{"nvarchar"}, values: [][]driver.Value{{strings.Repeat("x", core.PreviewByteLimit+1)}}}
+	snapshot, err := previewAdapter(connector).RunObjectPreview(context.Background(), previewTarget(), nil, previewRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Rows) != 0 || !snapshot.Truncated || !strings.Contains(snapshot.Notice, "字节上限") {
+		t.Fatalf("byte bound: %+v", snapshot)
+	}
+}
+
+func TestSnapshotCellUnknownBinaryAndDecimal(t *testing.T) {
+	if got := snapshotCell([]byte{0xff, 0x00}, "unknown"); got.Text != "0xff00" {
+		t.Fatalf("unknown binary degradation: %+v", got)
+	}
+	if got := snapshotCell([]byte("0.00000000000000000001"), "numeric"); got.Value != "0.00000000000000000001" {
+		t.Fatalf("numeric precision: %+v", got)
+	}
+}
