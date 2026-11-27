@@ -98,6 +98,22 @@ func (d *nativeWindow) buildAccessibleTree() accessibleTree {
 		if _, ok := d.panes[d.sessionID()]; ok {
 			root.Children = append(root.Children, a11yElement{Name: "SQL 编辑器", Role: roleDocument, Enabled: true})
 		}
+		// D34-04：对象详情（限定名 + 只读预览入口）与导出状态纳入可访问模型；
+		// 只暴露名称与状态，不包含草稿、路径或凭据。
+		if d.app.inspector && s != nil {
+			meta := v34ObjectMetaFor(d)
+			if meta.Qualified != "" {
+				root.Children = append(root.Children, a11yElement{Name: "对象详情", Role: roleGroup, Enabled: true, Value: meta.Qualified})
+			}
+			for _, hit := range d.hits.regions {
+				if strings.HasPrefix(hit.action.kind, "insp-preview") {
+					root.Children = append(root.Children, a11yElement{Name: hit.label, Role: roleButton, Enabled: true})
+				}
+			}
+		}
+		if s != nil && s.result != nil && s.view.resultTab == 0 && s.result.status == statusDone {
+			root.Children = append(root.Children, a11yElement{Name: "导出 CSV", Role: roleButton, Enabled: d.exportUI.phase == exportIdle})
+		}
 	}
 	return accessibleTree{Root: root}
 }
@@ -165,3 +181,4 @@ func (t accessibleTree) count() int {
 	walk(t.Root)
 	return n
 }
+
