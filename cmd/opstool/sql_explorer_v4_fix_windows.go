@@ -239,10 +239,12 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		if s.explorer.selected == explorerRootID(row.assetID) {
 			selectedBar(px(20))
 		}
-		chev := box(rowR.Left+px(8), midY-px(14)/2, px(14), px(14))
+		// 双行连接节点：箭头与驱动徽章对齐第一行（名称）中线，而不是整行中线。
+		line1Center := rowR.Top + px(6) + px(9)
+		chev := box(rowR.Left+px(8), line1Center-px(14)/2, px(14), px(14))
 		v4Chevron(dc, chev, row.open, pal.Text3)
 		badgeSize := px(20)
-		badge := box(chev.Right+px(7), midY-badgeSize/2, badgeSize, badgeSize)
+		badge := box(chev.Right+px(7), line1Center-badgeSize/2, badgeSize, badgeSize)
 		v4DriverBadge(d, dc, badge, row.driver)
 		nameX := badge.Right + px(7)
 		firstLine := box(nameX, rowR.Top+px(6), rowR.Right-nameX-px(60), px(18))
@@ -306,7 +308,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	}
 	x := d.v4RowIndent(viewport, row.depth) - scrollX
 	if row.expandable {
-		chev := box(x, midY-px(12)/2, px(12), px(12))
+		chev := box(x, midY-px(13)/2, px(13), px(13))
 		v4Chevron(dc, chev, row.open, pal.Text3)
 		x = chev.Right + px(6)
 	} else {
@@ -402,7 +404,7 @@ func (d *nativeWindow) v4TextLeft(dc uintptr, rect wapi.RECT, font uintptr, colo
 	h, descent := v4TextMetrics(dc, font)
 	shift := int32(0)
 	if h > 0 && descent > 0 {
-		shift = descent / 2
+		shift = max(0, descent/4) // 实测校准：纯 descent/2 会让中文偏低约 1.5px
 	}
 	r := rect
 	r.Top += shift

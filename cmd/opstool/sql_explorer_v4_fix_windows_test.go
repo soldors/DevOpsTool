@@ -250,3 +250,45 @@ func TestV4HorizontalWheelAndClamp(t *testing.T) {
 		t.Fatalf("横向滚动未钳位: %d", s.explorer.scrollX)
 	}
 }
+
+// TestV4TextInkCentered 文本墨迹中心与行中线偏差 ≤2 物理像素（96/144 DPI）。
+func TestV4TextInkCentered(t *testing.T) {
+	for _, dpi := range []int32{96, 144} {
+		d := makeAnchorWindow()
+		d.dpi = dpi
+		d.painter = newNativePainter(dpi, d.app.theme)
+		edge := d.px(200)
+		surface, pixels, ok := newIconBitmap(0, edge)
+		if !ok {
+			t.Skip("no memory DIB")
+		}
+		rowH := d.px(v4TreeRowH)
+		for _, s := range []string{"DBTEST", "orders", "单位数量", "零价金额"} {
+			for i := range pixels {
+				pixels[i] = 0xFFFFFFFF
+			}
+			row := wapi.RECT{Left: 0, Top: d.px(6), Right: edge, Bottom: d.px(6) + rowH}
+			d.v4TextLeft(surface.dc, row, d.painter.status, 0x000000, s)
+			flushIconGDI.Call()
+			mid := float64(row.Top+row.Bottom) / 2
+			var sum, n float64
+			for y := 0; y < int(edge); y++ {
+				for x := 0; x < int(edge); x++ {
+					w := 255 - float64(pixels[y*int(edge)+x]&0xFF)
+					if w > 10 {
+						sum += float64(y) * w
+						n += w
+					}
+				}
+			}
+			if n == 0 {
+				t.Fatalf("dpi=%d %q 未绘制", dpi, s)
+			}
+			delta := sum/n - mid
+			if delta < -2 || delta > 2 {
+				t.Fatalf("dpi=%d %q 墨迹中心偏差 %+.2fpx", dpi, s, delta)
+			}
+		}
+		surface.release()
+	}
+}
