@@ -382,7 +382,7 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	p.hLine(dc, header.Left, header.Bottom-1, header.Right-header.Left, pal.Border)
 	bar := box(header.Left+d.px(14), header.Top+(header.Bottom-header.Top-d.px(11))/2, d.px(3), d.px(11))
 	aaFillRoundRect(dc, p, bar, d.px(2), pal.Accent)
-	p.textLeft(dc, box(bar.Right+d.px(8), header.Top, header.Right-bar.Right-d.px(100), header.Bottom-header.Top),
+	d.v4TextLeft(dc, box(bar.Right+d.px(8), header.Top, header.Right-bar.Right-d.px(100), header.Bottom-header.Top),
 		p.panelTitle, pal.Text2, "对象浏览器")
 
 	iconSize := d.px(24)
@@ -477,7 +477,7 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		case 2:
 			v4ClockIcon(dc, iconR, fg)
 		}
-		p.textLeft(dc, box(iconR.Right+d.px(6), r.Top, r.Right-iconR.Right-d.px(6), r.Bottom-r.Top), p.status, fg, labels[i])
+		d.v4TextLeft(dc, box(iconR.Right+d.px(6), r.Top, r.Right-iconR.Right-d.px(6), r.Bottom-r.Top), p.status, fg, labels[i])
 		d.hits.addFocus(r, act("explorer-tab", labels[i], s.id), labels[i])
 	}
 }

@@ -41,6 +41,7 @@ func TestV4ExplorerShot(t *testing.T) {
 		{"light-objects-150dpi", false, 144, v4TabObjects, false, false},
 		{"light-scrollbars", false, 96, v4TabObjects, true, false},
 		{"light-columns", false, 96, v4TabObjects, false, true},
+		{"light-columns-150dpi", false, 144, v4TabObjects, false, true},
 	}
 	for _, tc := range cases {
 		d, s := v4TestSession()

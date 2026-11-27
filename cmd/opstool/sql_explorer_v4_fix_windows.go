@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -190,10 +191,10 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 
 	switch row.kind {
 	case v4RowHint:
-		p.textLeft(dc, box(rowR.Left+px(8), rowR.Top, rowR.Right-rowR.Left-px(16), rowR.Bottom-rowR.Top), p.status, pal.Text3, row.label)
+		d.v4TextLeft(dc, box(rowR.Left+px(8), rowR.Top, rowR.Right-rowR.Left-px(16), rowR.Bottom-rowR.Top), p.status, pal.Text3, row.label)
 		return
 	case v4RowSection:
-		p.textLeft(dc, box(rowR.Left+px(4), rowR.Top, rowR.Right-rowR.Left-px(8), rowR.Bottom-rowR.Top), p.tableHead, pal.Text3, row.label)
+		d.v4TextLeft(dc, box(rowR.Left+px(4), rowR.Top, rowR.Right-rowR.Left-px(8), rowR.Bottom-rowR.Top), p.tableHead, pal.Text3, row.label)
 		if row.hasCount {
 			h := px(16)
 			v4CountPillAt(d, dc, rowR, midY-h/2, row.count, pal)
@@ -212,7 +213,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 			v4ClockIcon(dc, iconR, pal.Text3)
 		}
 		textR := box(iconR.Right+px(8), rowR.Top, rowR.Right-iconR.Right-px(90), rowR.Bottom-rowR.Top)
-		p.textLeft(dc, textR, p.status, pal.Text2, row.label)
+		d.v4TextLeft(dc, textR, p.status, pal.Text2, row.label)
 		if row.sub != "" {
 			pillW := textWidth(dc, p.status, row.sub) + px(10)
 			pill := box(rowR.Right-px(8)-pillW, midY-px(8), pillW, px(16))
@@ -267,7 +268,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 			aaCircleFill(dc, dotCX, dotCY, haloR, blendColor(fill, dotColor, 0.25))
 			aaCircleFill(dc, dotCX, dotCY, dotR, dotColor)
 		}
-		p.textLeft(dc, firstLine, p.table, pal.Text, row.label)
+		d.v4TextLeft(dc, firstLine, p.table, pal.Text, row.label)
 		host := row.host
 		if row.port != "" {
 			host += ":" + row.port
@@ -327,7 +328,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		reserve = px(48)
 	}
 	nameR := box(x, rowR.Top, rowR.Right-x-reserve, rowR.Bottom-rowR.Top)
-	p.textLeft(dc, nameR, p.status, textColor, row.label)
+	d.v4TextLeft(dc, nameR, p.status, textColor, row.label)
 
 	if hover {
 		star := box(rowR.Right-px(22), midY-px(9), px(18), px(18))
@@ -366,3 +367,45 @@ func v4CountPillAt(d *nativeWindow, dc uintptr, row wapi.RECT, top int32, count 
 }
 
 func fmtIntMs(ms int64) string { return fmt.Sprintf("%dms", ms) }
+
+// v4TextMetrics 返回字体行高与下降部高度（用于 CJK 视觉居中）。
+func v4TextMetrics(dc uintptr, font uintptr) (int32, int32) {
+	if dc == 0 || font == 0 {
+		return 0, 0
+	}
+	var tm struct {
+		Height, Ascent, Descent, InternalLeading, ExternalLeading int32
+		AveCharWidth, MaxCharWidth                                int32
+		Weight, Overhang, DigitizedAspectX, DigitizedAspectY      int32
+		FirstChar, LastChar, DefaultChar, BreakChar               uint16
+		Italic, Underlined, StruckOut, PitchAndFamily             byte
+		CharSet                                                   byte
+		_                                                         [2]byte
+	}
+	prev, _, _ := selectObject.Call(dc, font)
+	if ok, _, _ := v4GetTextMetrics.Call(dc, uintptr(unsafe.Pointer(&tm))); ok == 0 {
+		if prev != 0 {
+			selectObject.Call(dc, prev)
+		}
+		return 0, 0
+	}
+	if prev != 0 {
+		selectObject.Call(dc, prev)
+	}
+	return tm.Height, tm.Descent
+}
+
+var v4GetTextMetrics = gdi32.NewProc("GetTextMetricsW")
+
+// v4TextLeft 绘制文本并按下降部下移半个下降部，使中文与图标中线对齐。
+func (d *nativeWindow) v4TextLeft(dc uintptr, rect wapi.RECT, font uintptr, color uint32, s string) {
+	h, descent := v4TextMetrics(dc, font)
+	shift := int32(0)
+	if h > 0 && descent > 0 {
+		shift = descent / 2
+	}
+	r := rect
+	r.Top += shift
+	r.Bottom += shift
+	d.painter.textLeft(dc, r, font, color, s)
+}
