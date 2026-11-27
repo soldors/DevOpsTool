@@ -137,6 +137,7 @@ func runNative(opts startOptions) error {
 	d := &nativeWindow{
 		dpi: systemDPI(), thread: windows.GetCurrentThreadId(), smoke: smoke,
 		editorLib: lib, panes: map[int]*editor.Pane{},
+		explorerV4: true, // 生产窗口启用对象浏览器 v4（原型重构）
 	}
 	if opts.uiaExperimental && startUIAApartment() {
 		d.setUIAExperimental(true)
@@ -824,3 +825,4 @@ func (d *nativeWindow) drainPending() {
 		fn()
 	}
 }
+
