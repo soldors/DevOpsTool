@@ -1,0 +1,903 @@
+package main
+
+// sql_explorer_v4_windows.go · SQL 左侧「对象浏览器」v4（按 HTML 原型重构）。
+//
+// 结构：43px 标题栏（主题竖条 + 刷新 + 新建连接）、搜索区（对象视图可见）、
+// 弹性滚动内容（对象/收藏/历史三视图）、底部三段切换栏。
+// 全部圆角/状态灯/图标走 GDI+ 抗锯齿；滚动只绘制视口内行。
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core/browse"
+)
+
+// ---------- 设计令牌 ----------
+
+type v4Palette struct {
+	Surface, Surface2, Surface3, Surface4 uint32
+	Border, BorderStrong                  uint32
+	Text, Text2, Text3                    uint32
+	Accent, AccentSoft                    uint32
+	Green, Orange, Red                    uint32
+	Dark                                  bool
+}
+
+func v4PaletteFor(dark bool) v4Palette {
+	if dark {
+		return v4Palette{Surface: rgb(0x16, 0x1b, 0x23), Surface2: rgb(0x1b, 0x21, 0x2a),
+			Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2e, 0x3b),
+			Border: rgb(0x25, 0x2d, 0x3a), BorderStrong: rgb(0x33, 0x3d, 0x4d),
+			Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88),
+			Accent: rgb(0x7C, 0x78, 0xF8), AccentSoft: rgb(0x22, 0x26, 0x43),
+			Green: rgb(0x3F, 0xB9, 0x50), Orange: rgb(0xD2, 0x99, 0x22), Red: rgb(0xF8, 0x51, 0x49), Dark: true}
+	}
+	return v4Palette{Surface: rgb(0xFF, 0xFF, 0xFF), Surface2: rgb(0xF8, 0xF9, 0xFB),
+		Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
+		Border: rgb(0xE4, 0xE8, 0xEE), BorderStrong: rgb(0xD3, 0xD9, 0xE2),
+		Text: rgb(0x15, 0x1B, 0x26), Text2: rgb(0x52, 0x5D, 0x6D), Text3: rgb(0x8A, 0x93, 0xA2),
+		Accent: rgb(0x4F, 0x46, 0xE5), AccentSoft: rgb(0xED, 0xEE, 0xFF),
+		Green: rgb(0x16, 0xA3, 0x4A), Orange: rgb(0xD9, 0x77, 0x06), Red: rgb(0xDC, 0x26, 0x26)}
+}
+
+// v4Panel 返回当前主题的令牌。
+func (d *nativeWindow) v4Panel() v4Palette { return v4PaletteFor(d.app.theme.dark) }
+
+// ---------- 状态 ----------
+
+// explorerHistoryEntry 是「历史」子视图的一项。
+type explorerHistoryEntry struct {
+	label string
+	sql   string
+	at    time.Time
+}
+
+// explorerHealth 是连接节点的在线状态与延迟。
+type explorerHealth struct {
+	ok  bool
+	bad bool
+	ms  int64
+}
+
+// v4 视图编号。
+const (
+	v4TabObjects   = 0
+	v4TabFavorites = 1
+	v4TabHistory   = 2
+)
+
+// ---------- 几何 ----------
+
+const (
+	v4HeaderH          = 43
+	v4SearchPadV       = 9
+	v4SearchPadH       = 10
+	v4SearchH          = 29
+	v4ContentPadTop    = 6
+	v4ContentPadH      = 7
+	v4ContentPadBottom = 12
+	v4TabbarPadV       = 8
+	v4TabbarPadH       = 10
+	v4TabBtnH          = 30
+	v4TabGap           = 6
+	v4ConnRowH         = 44
+	v4TreeRowH         = 28
+	v4SectionH         = 24
+	v4ItemRowH         = 30
+	v4IndentBase       = 26
+	v4IndentStep       = 16
+)
+
+// v4Geometry 是面板四个区域（logical y 以 rect.Top 为基准）。
+func (d *nativeWindow) v4Geometry(rect wapi.RECT) (header, search, content, tabbar wapi.RECT) {
+	p := d.px
+	header = box(rect.Left, rect.Top, rect.Right-rect.Left, p(v4HeaderH))
+	tabbar = box(rect.Left, rect.Bottom-p(v4TabbarPadV*2+v4TabBtnH), rect.Right-rect.Left, p(v4TabbarPadV*2+v4TabBtnH))
+	searchTop := header.Bottom
+	search = box(rect.Left+p(v4SearchPadH), searchTop+p(v4SearchPadV), rect.Right-rect.Left-p(2*v4SearchPadH), p(v4SearchH))
+	content = box(rect.Left+p(v4ContentPadH), 0, rect.Right-rect.Left-p(2*v4ContentPadH), 0)
+	content.Top = search.Bottom + p(v4SearchPadV) + p(v4ContentPadTop)
+	content.Bottom = tabbar.Top - p(v4ContentPadBottom)
+	return
+}
+
+// v4VisibleContent 在切换视图时返回内容区起点（收藏/历史隐藏搜索区）。
+func (d *nativeWindow) v4VisibleContent(rect wapi.RECT, s *session) wapi.RECT {
+	header, _, content, _ := d.v4Geometry(rect)
+	if s != nil && s.explorer.tab != v4TabObjects {
+		content.Top = header.Bottom + d.px(v4ContentPadTop)
+	}
+	return content
+}
+
+// v4TabRect 返回底部第 i 个切换按钮。
+func (d *nativeWindow) v4TabRect(rect wapi.RECT, index int) wapi.RECT {
+	p := d.px
+	padX, padY := p(v4TabbarPadH), p(v4TabbarPadV)
+	innerW := rect.Right - rect.Left - 2*padX
+	gap := p(v4TabGap)
+	btnW := (innerW - 2*gap) / 3
+	top := rect.Bottom - padY - p(v4TabBtnH)
+	return box(rect.Left+padX+int32(index)*(btnW+gap), top, btnW, p(v4TabBtnH))
+}
+
+// v4RowIndent 返回第 depth 层行内容起点。
+func (d *nativeWindow) v4RowIndent(content wapi.RECT, depth int) int32 {
+	if depth <= 0 {
+		return content.Left
+	}
+	return content.Left + d.px(v4IndentBase+int32(depth-1)*v4IndentStep)
+}
+
+// ---------- 行模型 ----------
+
+type v4RowKind int
+
+const (
+	v4RowConn v4RowKind = iota
+	v4RowDir
+	v4RowLeaf
+	v4RowSection
+	v4RowFav
+	v4RowHist
+	v4RowHint
+)
+
+type v4Row struct {
+	kind       v4RowKind
+	y, h       int32
+	depth      int
+	assetID    string
+	nodeID     string
+	label      string
+	meta       string
+	count      int64
+	hasCount   bool
+	open       bool
+	expandable bool
+	starred    bool
+	health     explorerHealth
+	driver     string
+	host       string
+	port       string
+	sub        string
+	hist       int
+}
+
+// v4BuildRows 生成当前视图的行（对象 / 收藏 / 历史）。
+func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
+	if s == nil {
+		return nil
+	}
+	e := &s.explorer
+	query := ""
+	if e.tab == v4TabObjects {
+		query = strings.ToLower(strings.TrimSpace(d.app.sidebarFilter))
+	}
+	var rows []v4Row
+	y := content.Top
+	appendRow := func(r v4Row) {
+		r.y = y
+		if r.h == 0 {
+			r.h = d.px(v4TreeRowH)
+		}
+		y += r.h
+		rows = append(rows, r)
+	}
+	switch e.tab {
+	case v4TabFavorites:
+		sections := []struct {
+			label string
+			kinds []browse.ExplorerKind
+		}{
+			{"收藏的表", []browse.ExplorerKind{browse.ExplorerTable, browse.ExplorerView}},
+			{"收藏的对象", []browse.ExplorerKind{browse.ExplorerColumn, browse.ExplorerIndex, browse.ExplorerConstraint,
+				browse.ExplorerTrigger, browse.ExplorerSequence}},
+			{"收藏的其他", []browse.ExplorerKind{browse.ExplorerDatabase, browse.ExplorerSchema, browse.ExplorerFunction,
+				browse.ExplorerProcedure}},
+		}
+		for _, sec := range sections {
+			var items []*explorerNode
+			for id := range e.fav {
+				n := e.nodes[id]
+				if n == nil {
+					continue
+				}
+				for _, k := range sec.kinds {
+					if n.entry.Kind == k {
+						items = append(items, n)
+						break
+					}
+				}
+			}
+			if len(items) == 0 {
+				continue
+			}
+			appendRow(v4Row{kind: v4RowSection, label: sec.label, count: int64(len(items)), hasCount: true, h: d.px(v4SectionH)})
+			for _, n := range items {
+				appendRow(v4Row{kind: v4RowFav, nodeID: n.id, label: n.label, meta: v4Qualified(n.entry),
+					sub: v4SourceLabel(n.entry), h: d.px(v4ItemRowH)})
+			}
+		}
+		if len(rows) == 0 {
+			appendRow(v4Row{kind: v4RowHint, label: "还没有收藏对象 · 悬停行点击 ☆ 添加", h: d.px(40)})
+		}
+		return rows
+	case v4TabHistory:
+		for i := len(e.hist) - 1; i >= 0; i-- {
+			h := e.hist[i]
+			appendRow(v4Row{kind: v4RowHist, label: h.label, meta: summarizeSQL(h.sql),
+				sub: v4ClockLabel(h.at), hist: i, h: d.px(v4ItemRowH)})
+		}
+		if len(rows) == 0 {
+			appendRow(v4Row{kind: v4RowHint, label: "还没有执行历史", h: d.px(40)})
+		}
+		return rows
+	}
+
+	// 对象视图：连接平铺在根级（无环境分组）。
+	for _, a := range d.app.assets {
+		if a.kind != moduleSQL {
+			continue
+		}
+		root := e.nodes[explorerRootID(a.id)]
+		open := root != nil && root.open
+		health := e.status[a.id]
+		conn := v4Row{kind: v4RowConn, assetID: a.id, label: a.name, driver: a.driver,
+			host: a.host, port: a.port, open: open, expandable: true, health: health, h: d.px(v4ConnRowH)}
+		if query != "" && !v4ConnMatches(d, e, a.id, root, query) {
+			continue
+		}
+		appendRow(conn)
+		if root == nil || (!open && query == "") {
+			continue
+		}
+		var walk func(n *explorerNode, depth int)
+		walk = func(n *explorerNode, depth int) {
+			for _, key := range n.children {
+				child := e.nodes[key]
+				if child == nil {
+					continue
+				}
+				hasKids := child.request.Kind != "" || len(child.children) > 0
+				if query != "" && !v4NodeMatches(child, query) && !v4SubtreeMatches(e, child, query) {
+					continue
+				}
+				row := v4Row{kind: v4RowLeaf, nodeID: child.id, label: child.label, depth: depth,
+					open: child.open, expandable: hasKids, starred: e.fav[child.id], count: child.total, hasCount: child.loaded && child.total >= 0}
+				if hasKids {
+					row.kind = v4RowDir
+				}
+				if child.load == "" && child.message != "" {
+					row.meta = "重试"
+				}
+				appendRow(row)
+				if hasKids && (child.open || query != "") && child.load == "" {
+					walk(child, depth+1)
+				}
+				if child.more && child.load == "" && (child.open || query != "") {
+					appendRow(v4Row{kind: v4RowLeaf, nodeID: child.id + "/more", label: "加载更多…", depth: depth + 1, meta: ""})
+				}
+			}
+		}
+		walk(root, 1)
+	}
+	if len(rows) == 0 {
+		appendRow(v4Row{kind: v4RowHint, label: "没有匹配的对象", h: d.px(60)})
+	}
+	return rows
+}
+
+func v4ConnMatches(d *nativeWindow, e *explorerSession, assetID string, root *explorerNode, query string) bool {
+	for _, a := range d.app.assets {
+		if a.id != assetID {
+			continue
+		}
+		if strings.Contains(strings.ToLower(a.name), query) || strings.Contains(strings.ToLower(a.host), query) {
+			return true
+		}
+	}
+	return root != nil && v4SubtreeMatches(e, root, query)
+}
+
+func v4NodeMatches(n *explorerNode, query string) bool {
+	return strings.Contains(strings.ToLower(n.label), query)
+}
+
+func v4SubtreeMatches(e *explorerSession, n *explorerNode, query string) bool {
+	for _, key := range n.children {
+		child := e.nodes[key]
+		if child == nil {
+			continue
+		}
+		if v4NodeMatches(child, query) || v4SubtreeMatches(e, child, query) {
+			return true
+		}
+	}
+	return false
+}
+
+func v4Qualified(e browse.ExplorerEntry) string {
+	parts := []string{}
+	if e.Database != "" {
+		parts = append(parts, e.Database)
+	}
+	if e.Schema != "" {
+		parts = append(parts, e.Schema)
+	}
+	if e.Name != "" {
+		parts = append(parts, e.Name)
+	}
+	return strings.Join(parts, ".")
+}
+
+func v4SourceLabel(e browse.ExplorerEntry) string {
+	if e.Database != "" {
+		return e.Database
+	}
+	if e.Schema != "" {
+		return e.Schema
+	}
+	return "对象"
+}
+
+func summarizeSQL(sql string) string {
+	s := strings.Join(strings.Fields(sql), " ")
+	if len([]rune(s)) > 46 {
+		return string([]rune(s)[:46]) + "…"
+	}
+	return s
+}
+
+func v4ClockLabel(t time.Time) string {
+	now := time.Now()
+	if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
+		return t.Format("15:04")
+	}
+	if now.Sub(t) < 48*time.Hour {
+		return "昨天 " + t.Format("15:04")
+	}
+	return t.Format("01-02")
+}
+
+// ---------- 绘制 ----------
+
+// paintExplorerV4 绘制整个 v4 面板并注册命中区。
+func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
+	p := d.painter
+	pal := d.v4Panel()
+	e := &s.explorer
+	header, search, _, tabbar := d.v4Geometry(rect)
+
+	p.fillRect(dc, rect, pal.Surface)
+	p.vLine(dc, rect.Right-1, rect.Top, rect.Bottom-rect.Top, pal.Border)
+
+	// 标题栏
+	p.fillRect(dc, header, pal.Surface2)
+	p.hLine(dc, header.Left, header.Bottom-1, header.Right-header.Left, pal.Border)
+	bar := box(header.Left+d.px(14), header.Top+(header.Bottom-header.Top-d.px(11))/2, d.px(3), d.px(11))
+	aaFillRoundRect(dc, p, bar, d.px(2), pal.Accent)
+	p.textLeft(dc, box(bar.Right+d.px(8), header.Top, header.Right-bar.Right-d.px(100), header.Bottom-header.Top),
+		p.panelTitle, pal.Text2, "对象浏览器")
+
+	iconSize := d.px(24)
+	newR := box(header.Right-d.px(10)-iconSize, header.Top+(header.Bottom-header.Top-iconSize)/2, iconSize, iconSize)
+	refR := box(newR.Left-d.px(6)-iconSize, newR.Top, iconSize, iconSize)
+	v4IconButton(d, dc, refR, pal, func(r wapi.RECT) { v4RefreshIcon(dc, r, pal.Text3) })
+	v4IconButton(d, dc, newR, pal, func(r wapi.RECT) { v4PlusIcon(dc, r, pal.Text3) })
+	d.hits.addFocus(refR, d.explorerHit(s, "explorer-refresh", ""), "刷新对象树")
+	d.hits.addFocus(newR, act("asset-new", "", 0), "新建连接")
+
+	// 搜索区（仅对象视图）
+	if e.tab == v4TabObjects {
+		focused := d.v4SearchFocused()
+		fill := pal.Surface3
+		if focused {
+			fill = pal.Surface
+		}
+		aaFillRoundRect(dc, p, search, d.px(7), fill)
+		border := pal.Border
+		if focused {
+			border = pal.Accent
+		}
+		aaStrokeRoundRect(dc, p, search, d.px(7), border, 1)
+		v4SearchIcon(dc, box(search.Left+d.px(9), search.Top+(search.Bottom-search.Top-d.px(13))/2, d.px(13), d.px(13)), pal.Text3)
+		text := d.app.sidebarFilter
+		tx := box(search.Left+d.px(28), search.Top, search.Right-search.Left-d.px(60), search.Bottom-search.Top)
+		if text == "" {
+			p.textLeft(dc, tx, p.status, pal.Text3, "筛选连接 / 表 / 视图…")
+		} else {
+			p.textLeft(dc, tx, p.status, pal.Text, text+d.compositionText("sql-obj-search"))
+			clr := box(search.Right-d.px(26), search.Top+(search.Bottom-search.Top-d.px(18))/2, d.px(18), d.px(18))
+			aaLine(dc, clr.Left+d.px(5), clr.Top+d.px(5), clr.Right-d.px(5), clr.Bottom-d.px(5), pal.Text3, 1.3)
+			aaLine(dc, clr.Left+d.px(5), clr.Bottom-d.px(5), clr.Right-d.px(5), clr.Top+d.px(5), pal.Text3, 1.3)
+			d.hits.addFocus(clr, act("sql-obj-search-clear", "", 0), "清除搜索")
+		}
+		d.hits.addFocus(search, act("sql-obj-search", "", 0), "搜索连接或对象")
+	}
+
+	// 内容
+	content := d.v4VisibleContent(rect, s)
+	saved, _, _ := gdiSaveDC.Call(dc)
+	if saved != 0 {
+		gdiIntersectClipRect.Call(dc, uintptr(content.Left-d.px(2)), uintptr(content.Top), uintptr(content.Right+d.px(2)), uintptr(content.Bottom))
+	}
+	rows := d.v4BuildRows(s, content)
+	// 虚拟滚动：按内容总高夹取滚动位置，只绘制视口内行。
+	if len(rows) > 0 {
+		last := rows[len(rows)-1]
+		total := int(last.y + last.h - content.Top)
+		maxScroll := total - int(content.Bottom-content.Top)
+		if maxScroll < 0 {
+			maxScroll = 0
+		}
+		if d.app.sidebarScroll > int32(maxScroll) {
+			d.app.sidebarScroll = int32(maxScroll)
+		}
+		if d.app.sidebarScroll < 0 {
+			d.app.sidebarScroll = 0
+		}
+	}
+	scroll := d.app.sidebarScroll
+	for _, row := range rows {
+		y := row.y - scroll
+		if y+row.h <= content.Top || y >= content.Bottom {
+			continue // 视口外不绘制
+		}
+		row.y = y
+		d.v4PaintRow(dc, content, row, s, pal)
+	}
+	if len(rows) == 1 && rows[0].kind == v4RowHint && strings.Contains(rows[0].label, "没有匹配") {
+		midY := (content.Top + content.Bottom) / 2
+		v4SearchIcon(dc, box((content.Left+content.Right)/2-d.px(9), midY-d.px(30), d.px(18), d.px(18)), pal.Text3)
+		p.textCenter(dc, box(content.Left, midY-d.px(6), content.Right-content.Left, d.px(20)), p.status, pal.Text3, "没有匹配的对象")
+	}
+	if saved != 0 {
+		gdiRestoreDC.Call(dc, saved)
+	}
+
+	// 底部切换栏
+	p.fillRect(dc, tabbar, pal.Surface2)
+	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)
+	labels := [3]string{"对象", "收藏", "历史"}
+	for i := 0; i < 3; i++ {
+		r := d.v4TabRect(rect, i)
+		active := e.tab == i
+		fill, border, fg := pal.Surface, pal.BorderStrong, pal.Text2
+		if active {
+			fill, border, fg = pal.AccentSoft, blendColor(pal.AccentSoft, pal.Accent, 0.35), pal.Accent
+		}
+		aaFillRoundRect(dc, p, r, d.px(7), fill)
+		aaStrokeRoundRect(dc, p, r, d.px(7), border, 1)
+		iconR := box(r.Left+d.px(10), r.Top+(r.Bottom-r.Top-d.px(13))/2, d.px(13), d.px(13))
+		switch i {
+		case 0:
+			v4DatabaseIcon(dc, iconR, fg)
+		case 1:
+			v4StarIcon(dc, iconR, fg, false)
+		case 2:
+			v4ClockIcon(dc, iconR, fg)
+		}
+		p.textLeft(dc, box(iconR.Right+d.px(6), r.Top, r.Right-iconR.Right-d.px(6), r.Bottom-r.Top), p.status, fg, labels[i])
+		d.hits.addFocus(r, act("explorer-tab", labels[i], s.id), labels[i])
+	}
+}
+
+// v4IconButton 绘制 24×24 图标按钮（Hover 背景 + 边框）。
+func v4IconButton(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palette, draw func(wapi.RECT)) {
+	if d.hoverIn(r) {
+		aaFillRoundRect(dc, d.painter, r, d.px(6), pal.Surface3)
+		aaStrokeRoundRect(dc, d.painter, r, d.px(6), pal.Border, 1)
+	}
+	draw(box(r.Left+d.px(5), r.Top+d.px(5), r.Right-r.Left-d.px(10), r.Bottom-r.Top-d.px(10)))
+}
+
+// v4SearchFocused 判断搜索框是否持有键盘焦点。
+func (d *nativeWindow) v4SearchFocused() bool {
+	if r, ok := d.hits.focusRect(d.focusIndex); ok {
+		return r.action.kind == "sql-obj-search"
+	}
+	return false
+}
+
+// v4PaintRow 绘制单行并注册命中。
+func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *session, pal v4Palette) {
+	p := d.painter
+	px := d.px
+	left := d.v4RowIndent(content, row.depth)
+	rowR := box(left, row.y, content.Right-left, row.h)
+	hover := d.hoverIn(rowR)
+
+	switch row.kind {
+	case v4RowSection:
+		lbl := box(content.Left+px(4), row.y, content.Right-content.Left-px(8), row.h)
+		p.textLeft(dc, lbl, p.tableHead, pal.Text3, row.label)
+		if row.hasCount {
+			v4CountPill(d, dc, rowR, row.count, pal)
+		}
+		return
+	case v4RowHint:
+		p.textLeft(dc, box(content.Left+px(8), row.y, content.Right-content.Left-px(16), row.h), p.status, pal.Text3, row.label)
+		return
+	case v4RowFav, v4RowHist:
+		fill := pal.Surface
+		if hover {
+			fill = pal.Surface3
+		}
+		aaFillRoundRect(dc, p, rowR, px(6), fill)
+		iconR := box(rowR.Left+px(8), row.y+(row.h-px(13))/2, px(13), px(13))
+		if row.kind == v4RowFav {
+			v4StarIcon(dc, iconR, pal.Orange, true)
+		} else {
+			v4ClockIcon(dc, iconR, pal.Text3)
+		}
+		textR := box(iconR.Right+px(8), row.y, rowR.Right-iconR.Right-px(90), row.h)
+		p.textLeft(dc, textR, p.status, pal.Text2, row.label)
+		if row.sub != "" {
+			pillW := textWidth(dc, p.status, row.sub) + px(10)
+			pill := box(rowR.Right-px(8)-pillW, row.y+(row.h-px(17))/2, pillW, px(17))
+			aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
+			p.textCenter(dc, pill, p.status, pal.Text3, row.sub)
+		}
+		kind := "explorer-fav"
+		if row.kind == v4RowHist {
+			kind = "explorer-hist"
+		}
+		d.hits.addFocus(rowR, act(kind, favKey(row), s.id), row.label)
+		return
+	}
+
+	if row.kind == v4RowConn {
+		fill := pal.Surface
+		if s.explorer.selected == explorerRootID(row.assetID) {
+			fill = pal.AccentSoft
+		} else if hover {
+			fill = pal.Surface3
+		}
+		connR := box(content.Left+px(0), row.y, content.Right-content.Left, row.h)
+		aaFillRoundRect(dc, p, connR, px(7), fill)
+		if s.explorer.selected == explorerRootID(row.assetID) {
+			ind := box(connR.Left, connR.Top+px(12), px(3), px(20))
+			aaFillRoundRect(dc, p, ind, px(3), pal.Accent)
+		}
+		chev := box(connR.Left+px(8), connR.Top+(connR.Bottom-connR.Top-px(14))/2, px(14), px(14))
+		v4Chevron(dc, chev, row.open, pal.Text3)
+		badge := box(chev.Right+px(7), connR.Top+(connR.Bottom-connR.Top-px(18))/2, px(18), px(18))
+		v4DriverBadge(d, dc, badge, row.driver)
+		nameX := badge.Right + px(7)
+		dotR := px(5)
+		p.textLeft(dc, box(nameX, connR.Top+px(6), connR.Right-nameX-px(56), px(18)), p.table, pal.Text, row.label)
+		if row.health.ok || row.health.bad {
+			cx := nameX + min(textWidth(dc, p.table, row.label), connR.Right-nameX-px(64)) + px(5)
+			dotColor := pal.Green
+			if row.health.bad {
+				dotColor = pal.Red
+			} else if row.health.ms > 500 {
+				dotColor = pal.Orange
+			}
+			halo := box(cx-dotR, connR.Top+px(12), dotR*2, dotR*2)
+			aaCircleFill(dc, halo.Left+dotR, halo.Top+dotR, dotR+px(2), blendColor(fill, dotColor, 0.25))
+			aaCircleFill(dc, cx, connR.Top+px(12)+dotR, dotR, dotColor)
+		}
+		host := row.host
+		if row.port != "" {
+			host += ":" + row.port
+		}
+		p.textLeft(dc, box(nameX, connR.Top+px(24), connR.Right-nameX-px(56), px(14)), p.status, pal.Text3, host)
+		latency := "—"
+		if row.health.ms > 0 {
+			latency = fmt.Sprintf("%dms", row.health.ms)
+		}
+		pillW := textWidth(dc, p.status, latency) + px(10)
+		pill := box(connR.Right-px(8)-pillW, connR.Top+(connR.Bottom-connR.Top-px(17))/2, pillW, px(17))
+		aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
+		latColor := pal.Text3
+		if s.explorer.selected == explorerRootID(row.assetID) {
+			latColor = pal.Accent
+		}
+		p.textCenter(dc, pill, p.status, latColor, latency)
+		d.hits.addFocus(connR, act("explorer-select-conn", row.assetID, s.id), row.label)
+		d.hits.addFocus(box(connR.Right-px(22), connR.Top, px(22), connR.Bottom-connR.Top),
+			d.explorerHit(s, "explorer-menu", explorerRootID(row.assetID)), row.label+" 菜单")
+		return
+	}
+
+	// 目录 / 叶子
+	fill := pal.Surface
+	selected := row.nodeID != "" && s.explorer.selected == row.nodeID
+	if selected {
+		fill = pal.AccentSoft
+	} else if hover {
+		fill = pal.Surface3
+	}
+	aaFillRoundRect(dc, p, rowR, px(6), fill)
+	if selected {
+		ind := box(rowR.Left, rowR.Top+px(7), px(3), px(14))
+		aaFillRoundRect(dc, p, ind, px(2), pal.Accent)
+	}
+	x := rowR.Left + px(4)
+	if row.expandable {
+		chev := box(x, row.y+(row.h-px(12))/2, px(12), px(12))
+		v4Chevron(dc, chev, row.open, pal.Text3)
+		x = chev.Right + px(6)
+	} else {
+		x += px(18)
+	}
+	iconR := box(x, row.y+(row.h-px(13))/2, px(13), px(13))
+	if row.kind == v4RowDir {
+		v4FolderIcon(dc, iconR, pal.Text3)
+	} else {
+		v4ObjectIcon(dc, iconR, row.nodeID, s, pal.Text3)
+	}
+	x = iconR.Right + px(6)
+	textColor := pal.Text3
+	if row.kind == v4RowLeaf {
+		textColor = pal.Text2
+	}
+	if selected {
+		textColor = pal.Accent
+	}
+	nameR := box(x, row.y, rowR.Right-x-px(8), row.h)
+	if hover && row.starred {
+		nameR.Right -= px(24)
+	} else if hover {
+		nameR.Right -= px(24)
+	}
+	p.textLeft(dc, nameR, p.status, textColor, row.label)
+
+	// 右侧：计数胶囊或行数元数据；Hover 时换成收藏按钮
+	if hover {
+		star := box(rowR.Right-px(22), row.y+(row.h-px(18))/2, px(18), px(18))
+		v4StarIcon(dc, box(star.Left+px(2), star.Top+px(2), px(14), px(14)), pal.Orange, row.starred)
+		d.hits.addFocus(star, act("explorer-star", row.nodeID, s.id), "收藏对象")
+	} else if row.hasCount {
+		v4CountPill(d, dc, rowR, row.count, pal)
+	} else if row.meta != "" {
+		p.textRight(dc, box(rowR.Left, row.y, rowR.Right-rowR.Left-px(8), row.h), p.status, pal.Text3, row.meta)
+	}
+
+	if row.nodeID != "" {
+		// 行主体：选择/展开；折叠箭头单独触发展开。
+		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
+		if row.expandable {
+			toggle := bodyAction
+			bodyAction = act("explorer-select", row.nodeID, s.id)
+			d.hits.addFocus(box(rowR.Left, row.y, px(24), row.h), toggle, row.label+" 展开")
+			d.hits.addFocus(box(rowR.Left+px(24), row.y, rowR.Right-rowR.Left-px(24), row.h), bodyAction, row.label)
+		} else {
+			d.hits.addFocus(rowR, bodyAction, row.label)
+		}
+		d.hits.addFocus(box(rowR.Right-px(22), row.y, px(22), row.h), d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")
+	}
+}
+
+func v4ConnAction(assetID string) action {
+	return act("explorer-select-conn", assetID, 0)
+}
+
+// v4CountPill 在行右侧绘制数量胶囊（无数量时不绘制）。
+func v4CountPill(d *nativeWindow, dc uintptr, row wapi.RECT, count int64, pal v4Palette) {
+	if count < 0 {
+		return
+	}
+	p, px := d.painter, d.px
+	text := formatCount(count)
+	w := textWidth(dc, p.status, text) + px(10)
+	pill := box(row.Right-px(8)-w, row.Top+(row.Bottom-row.Top-px(17))/2, w, px(17))
+	aaFillRoundRect(dc, p, pill, px(8), pal.Surface4)
+	p.textCenter(dc, pill, p.status, pal.Text3, text)
+}
+
+// v4DriverBadge 绘制驱动徽章（渐变近似：底色 + 顶部高光）。
+func v4DriverBadge(d *nativeWindow, dc uintptr, r wapi.RECT, driver string) {
+	p := d.painter
+	label, from, to := v4DriverStyle(driver)
+	aaFillRoundRect(dc, p, r, d.px(5), from)
+	aaFillRoundRect(dc, p, box(r.Left, r.Top, r.Right-r.Left, (r.Bottom-r.Top)*2/3), d.px(5), to)
+	p.textCenter(dc, r, p.status, rgb(0xFF, 0xFF, 0xFF), label)
+}
+
+func v4DriverStyle(driver string) (label string, from, to uint32) {
+	lower := strings.ToLower(driver)
+	switch {
+	case strings.Contains(lower, "mysql"):
+		return "MY", rgb(0x00, 0x75, 0x8F), rgb(0x00, 0xA3, 0xB9)
+	case strings.Contains(lower, "sql server"), strings.Contains(lower, "mssql"):
+		return "MS", rgb(0x25, 0x63, 0xEB), rgb(0x3B, 0x82, 0xF6)
+	case strings.Contains(lower, "oracle"):
+		return "OR", rgb(0xC2, 0x41, 0x0C), rgb(0xF9, 0x73, 0x16)
+	case strings.Contains(lower, "redis"):
+		return "RD", rgb(0xA9, 0x1D, 0x24), rgb(0xDC, 0x38, 0x2D)
+	default:
+		return "PG", rgb(0x33, 0x67, 0x91), rgb(0x4A, 0x86, 0xB8)
+	}
+}
+
+// v4ObjectIcon 按对象类型绘制叶子图标。
+func v4ObjectIcon(dc uintptr, r wapi.RECT, nodeID string, s *session, color uint32) {
+	var kind browse.ExplorerKind
+	if n := s.explorer.nodes[nodeID]; n != nil {
+		kind = n.entry.Kind
+	}
+	switch kind {
+	case browse.ExplorerView:
+		v4ViewIcon(dc, r, color)
+	case browse.ExplorerFunction:
+		v4FunctionIcon(dc, r, color)
+	case browse.ExplorerProcedure:
+		v4ProcedureIcon(dc, r, color)
+	case browse.ExplorerTrigger:
+		v4TriggerIcon(dc, r, color)
+	case browse.ExplorerDatabase, browse.ExplorerSchema:
+		v4DatabaseIcon(dc, r, color)
+	case browse.ExplorerColumn:
+		aaLine(dc, r.Left, r.Top+r.Bottom/2, r.Right, r.Top+r.Bottom/2, color, 1.2)
+		aaLine(dc, r.Left, r.Top+r.Bottom/2, r.Left+r.Bottom/2, r.Top, color, 1.2)
+	default:
+		v4TableIcon(dc, r, color)
+	}
+}
+
+// formatCount 把数量格式化为 1,024 / 3.6M。
+func formatCount(n int64) string {
+	switch {
+	case n >= 1_000_000:
+		return fmt.Sprintf("%.1fM", float64(n)/1_000_000)
+	case n >= 10_000:
+		return fmt.Sprintf("%.0fK", float64(n)/1_000)
+	}
+	s := fmt.Sprintf("%d", n)
+	var out []byte
+	for i, c := range []byte(s) {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, c)
+	}
+	return string(out)
+}
+
+// blendColor 按比例混合两色（用于状态灯光晕与选中边框）。
+func blendColor(a, b uint32, t float64) uint32 {
+	ar, ag, ab := float64(a>>16&0xFF), float64(a>>8&0xFF), float64(a&0xFF)
+	br, bg, bb := float64(b>>16&0xFF), float64(b>>8&0xFF), float64(b&0xFF)
+	return rgb(uint32(ar+(br-ar)*t), uint32(ag+(bg-ag)*t), uint32(ab+(bb-ab)*t))
+}
+
+// insertExplorerHistory 把历史 SQL 插入当前编辑器光标处（单步撤销）。
+func (d *nativeWindow) insertExplorerHistory(sql string) {
+	pane, ok := d.panes[d.sessionID()]
+	if !ok || pane == nil || sql == "" {
+		d.setToast("当前没有可用的 SQL 编辑器")
+		return
+	}
+	_, caret := pane.SelectionEndpoints()
+	text := sql
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	pane.UndoGroup(func() { pane.ReplaceRange(caret, caret, text) })
+	pane.Focus()
+	d.invalidate()
+}
+
+// pushExplorerHistory 记录一条可回放的历史（去重相同 SQL）。
+func (d *nativeWindow) pushExplorerHistory(s *session, label, sql string) {
+	if s == nil || strings.TrimSpace(sql) == "" {
+		return
+	}
+	e := &s.explorer
+	for _, h := range e.hist {
+		if h.sql == sql {
+			return
+		}
+	}
+	e.hist = append(e.hist, explorerHistoryEntry{label: label, sql: sql, at: time.Now()})
+	if len(e.hist) > 50 {
+		e.hist = e.hist[len(e.hist)-50:]
+	}
+}
+
+// explorerHealthOf 返回连接健康状态（未测速时为零值）。
+func (d *nativeWindow) explorerHealthOf(s *session, assetID string) explorerHealth {
+	if s == nil || s.explorer.status == nil {
+		return explorerHealth{}
+	}
+	return s.explorer.status[assetID]
+}
+
+// favKey 返回收藏/历史项的定位键（收藏用节点 ID，历史用索引）。
+func favKey(row v4Row) string {
+	if row.kind == v4RowHist {
+		return strconv.Itoa(row.hist)
+	}
+	return row.nodeID
+}
+
+// ---------- 视图动作（action 与测试共用） ----------
+
+// v4SetTab 切换底部视图（对象 / 收藏 / 历史）。
+func (d *nativeWindow) v4SetTab(s *session, label string) {
+	if s == nil {
+		return
+	}
+	switch label {
+	case "收藏":
+		s.explorer.tab = v4TabFavorites
+	case "历史":
+		s.explorer.tab = v4TabHistory
+	default:
+		s.explorer.tab = v4TabObjects
+	}
+	d.app.sidebarScroll = 0
+	d.invalidate()
+}
+
+// v4SelectNode 选中树节点（不改变展开状态）。
+func (d *nativeWindow) v4SelectNode(s *session, id string) {
+	if s == nil {
+		return
+	}
+	if n := s.explorer.nodes[id]; n != nil {
+		s.explorer.selected = n.id
+		s.browse = n.asset
+	}
+	d.invalidate()
+}
+
+// v4ToggleFavorite 切换收藏状态。
+func (d *nativeWindow) v4ToggleFavorite(s *session, id string) {
+	if s == nil || id == "" {
+		return
+	}
+	e := &s.explorer
+	if e.fav == nil {
+		e.fav = map[string]bool{}
+	}
+	if e.fav[id] {
+		delete(e.fav, id)
+	} else {
+		e.fav[id] = true
+	}
+	d.invalidate()
+}
+
+// v4JumpFavorite 从收藏定位回对象视图：选中并展开祖先。
+func (d *nativeWindow) v4JumpFavorite(s *session, id string) {
+	if s == nil {
+		return
+	}
+	e := &s.explorer
+	leaf := e.nodes[id]
+	if leaf == nil {
+		return
+	}
+	e.tab = v4TabObjects
+	e.selected = leaf.id
+	s.browse = leaf.asset
+	for cur := leaf; cur != nil && cur.parent != ""; {
+		parent := e.nodes[cur.parent]
+		if parent == nil {
+			break
+		}
+		parent.open = true
+		cur = parent
+	}
+	if root := e.nodes[explorerRootID(leaf.asset)]; root != nil {
+		root.open = true
+	}
+	d.invalidate()
+}
+
+// v4OpenHistory 把历史 SQL 插入当前编辑器。
+func (d *nativeWindow) v4OpenHistory(s *session, idx int) {
+	if s == nil || idx < 0 || idx >= len(s.explorer.hist) {
+		return
+	}
+	d.insertExplorerHistory(s.explorer.hist[idx].sql)
+}

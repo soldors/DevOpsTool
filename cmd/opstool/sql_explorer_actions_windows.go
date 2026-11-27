@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unsafe"
 
@@ -52,6 +53,32 @@ func (d *nativeWindow) explorerAction(a action) {
 		}
 		return
 	}
+	e := &s.explorer
+	switch a.kind {
+	case "explorer-tab":
+		d.v4SetTab(s, a.a)
+		return
+	case "explorer-select-conn":
+		d.explorerAsset(s, a.a)
+		return
+	case "explorer-select":
+		d.v4SelectNode(s, a.a)
+		return
+	case "explorer-star":
+		d.v4ToggleFavorite(s, a.a)
+		return
+	case "explorer-fav":
+		d.v4JumpFavorite(s, a.a)
+		return
+	case "explorer-hist":
+		idx, err := strconv.Atoi(a.a)
+		if err != nil {
+			return
+		}
+		d.v4OpenHistory(s, idx)
+		return
+	}
+	_ = e
 	n := s.explorer.nodes[a.a]
 	if n == nil {
 		return
@@ -348,6 +375,9 @@ func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
 	d.app.nextID++
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
+	if strings.TrimSpace(text) != "" {
+		d.pushExplorerHistory(d.app.currentSession(), name, text)
+	}
 }
 
 func explorerQualified(e browse.ExplorerEntry) string {

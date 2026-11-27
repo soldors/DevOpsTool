@@ -40,6 +40,11 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 			d.explorerHit(active, "explorer-toggle-pane", ""), "›", "展开对象浏览器")
 		return
 	}
+	if explorer && d.explorerV4 {
+		// v4：按 HTML 原型重构的对象浏览器（三视图 + 双行连接节点 + 底部切换栏）。
+		d.paintExplorerV4(dc, r, active)
+		return
+	}
 
 	headerH := px(46)
 	titleWidth := r.Right - r.Left - px(28)

@@ -115,6 +115,7 @@ type nativeWindow struct {
 	smokePassed              bool
 	maximized                bool
 	active                   bool
+	explorerV4               bool
 	eventMu                  sync.Mutex
 	pending                  []func()
 	closed                   bool

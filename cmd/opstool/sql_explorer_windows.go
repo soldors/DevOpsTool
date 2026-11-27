@@ -61,6 +61,13 @@ type explorerSession struct {
 	searchEpoch uint64
 	refresh     []string
 	refreshLoad core.BrowseID
+
+	// v4：三视图、收藏、历史与连接健康状态。
+	tab     int
+	fav     map[string]bool
+	hist    []explorerHistoryEntry
+	status  map[string]explorerHealth
+	started map[core.BrowseID]time.Time
 }
 
 type explorerLoad struct {
@@ -163,6 +170,10 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 		return
 	}
 	e.pending[id] = explorerLoad{node: n.id, offset: offset, command: command, cancel: cancel}
+	if e.started == nil {
+		e.started = map[core.BrowseID]time.Time{}
+	}
+	e.started[id] = time.Now()
 	n.message = ""
 	if command == "" {
 		n.load = id
@@ -187,12 +198,26 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 	}
 	delete(e.pending, id)
 	load.cancel()
+	started, hadStart := e.started[id]
+	delete(e.started, id)
 	n := e.nodes[load.node]
 	if n == nil {
 		return true
 	}
 	if load.command == "" {
 		n.load = ""
+	}
+	// v4：记录连接健康（成功/失败 + 往返延迟）。
+	if n.asset != "" {
+		if e.status == nil {
+			e.status = map[string]explorerHealth{}
+		}
+		health := explorerHealth{ok: ev.Err == nil}
+		health.bad = ev.Err != nil
+		if hadStart {
+			health.ms = time.Since(started).Milliseconds()
+		}
+		e.status[n.asset] = health
 	}
 	result, ok := ev.Payload.(*browse.BrowseResult)
 	if ev.Err != nil || !ok {

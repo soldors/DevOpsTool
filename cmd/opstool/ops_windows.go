@@ -78,6 +78,7 @@ func (d *nativeWindow) runCurrent() {
 		return
 	}
 	sqlText = statement.Text
+	d.pushExplorerHistory(s, "执行", sqlText)
 	if d.live != nil {
 		d.submitLiveQuery(s, sqlText)
 		return
