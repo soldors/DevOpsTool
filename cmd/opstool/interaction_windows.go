@@ -674,7 +674,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "browse":
 		d.browseAsset(a.a)
 	case "explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
-				"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-hist",
+		"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-hist",
 		"explorer-toggle-pane", "explorer-options":
 		d.explorerAction(a)
 	case "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh":
@@ -698,6 +698,8 @@ func (d *nativeWindow) dispatch(a action) {
 			s.view.resultTab = a.n
 			d.invalidate()
 		}
+	case "copy-result":
+		d.copyResultTSV()
 	case "run":
 		d.runCurrent()
 	case "format":
@@ -1318,4 +1320,3 @@ func (d *nativeWindow) cycleConnection() {
 	d.setToast("执行目标已切换到 " + next.name)
 	d.invalidate()
 }
-

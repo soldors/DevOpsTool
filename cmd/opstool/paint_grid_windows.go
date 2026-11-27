@@ -255,7 +255,12 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				}
 				switch col.typ {
 				case colNumber:
-					p.textRight(dc, vis, p.tableMono, c.Text, formatNumber(val))
+					// 数值列：等宽右对齐 + cyan 着色（原型 cyan-text）。
+					numColor := rgb(0x0E, 0x74, 0x90)
+					if d.app.theme.dark {
+						numColor = rgb(0x4D, 0xD0, 0xE1)
+					}
+					p.textRight(dc, vis, p.tableMono, numColor, formatNumber(val))
 				case colBadge:
 					d.drawStatusBadge(dc, p, c, vis, val)
 				default:
@@ -410,11 +415,15 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 	if start == end {
 		first = 0
 	}
-	p.textLeft(dc, box(r.Left+px(14), r.Top, px(220), r.Bottom-r.Top), p.tableMono, c.Muted, fmt.Sprintf("%d–%d / %d 行", first, end, total))
+	_ = first
+	summary := fmt.Sprintf("共 %d 行 · 第 %d 页 / 共 %d 页 · 每页 %d 行", total, page, pages, resultPageSize)
+	p.textLeft(dc, box(r.Left+px(16), r.Top, r.Right-r.Left-px(360), r.Bottom-r.Top), p.tableMono, c.Muted, summary)
+	// 右侧：只读保护状态。
+	p.textRight(dc, box(r.Right-px(150), r.Top, px(134), r.Bottom-r.Top), p.table, c.Success, "只读保护：开启")
 	// 上/下一页
 	nextW := px(28)
-	prevR := box(r.Right-px(120), r.Top, nextW, r.Bottom-r.Top)
-	nextR := box(r.Right-px(36), r.Top, nextW, r.Bottom-r.Top)
+	prevR := box(r.Right-px(260), r.Top, nextW, r.Bottom-r.Top)
+	nextR := box(r.Right-px(180), r.Top, nextW, r.Bottom-r.Top)
 	pageLbl := box(prevR.Right, r.Top, nextR.Left-prevR.Right, r.Bottom-r.Top)
 	if page > 1 {
 		if d.hoverIn(prevR) {

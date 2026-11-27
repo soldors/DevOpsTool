@@ -191,3 +191,37 @@ func aaFillRoundRectGradient(dc uintptr, p nativePainter, r wapi.RECT, radius in
 	defer gdipDeleteBrush.Call(brush)
 	gdipFillPath.Call(g, brush, path)
 }
+
+// copyResultTSV 把当前结果首页复制为 TSV（表头 + 当前页行）。
+func (d *nativeWindow) copyResultTSV() {
+	s := d.app.currentSession()
+	if s == nil || s.result == nil || s.result.raw == nil {
+		d.setToast("暂无可复制的结果")
+		return
+	}
+	res := s.result.raw
+	var b strings.Builder
+	labels := make([]string, len(res.Columns))
+	for i, col := range res.Columns {
+		labels[i] = col.Name
+	}
+	b.WriteString(strings.Join(labels, "\t"))
+	b.WriteByte('\n')
+	limit := min(len(res.Rows), resultPageSize)
+	for i := 0; i < limit; i++ {
+		row := res.Rows[i]
+		fields := make([]string, len(res.Columns))
+		for j := range res.Columns {
+			if j < len(row) {
+				fields[j] = strings.ReplaceAll(row[j].Text, "\t", " ")
+			}
+		}
+		b.WriteString(strings.Join(fields, "\t"))
+		b.WriteByte('\n')
+	}
+	if clipboardWriter(d.hwnd, b.String()) {
+		d.setToast(fmt.Sprintf("已复制 %d 行", limit))
+	} else {
+		d.setToast("无法写入剪贴板，请重试")
+	}
+}

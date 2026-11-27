@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 	coreview "opstool/internal/core/result"
@@ -590,7 +591,9 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	// Keep the readout inside the space to the right of the connection picker.
 	if pane, ok := d.panes[d.sessionID()]; ok {
 		ln, col := pane.CaretLineCol()
-		label := fmt.Sprintf("第 %d 行, 第 %d 列", ln, col)
+		_ = ln
+		_ = col
+		label := d.wsToolbarStatus()
 		if pane.Encoding() == 65001 {
 			eol := map[int]string{0: "CRLF", 1: "CR", 2: "LF"}[pane.EOLMode()]
 			full := "UTF-8 · " + eol + " · " + label
@@ -752,8 +755,15 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	if s != nil {
 		activeTab = s.view.resultTab
 	}
+	resultCount := 0
+	if s != nil && s.result != nil && s.result.status == statusDone {
+		resultCount = s.result.eivedRows
+	}
 	for i, name := range tabs {
 		w := textWidth(dc, p.bodyStrong, name) + px(28)
+		if i == 0 && resultCount > 0 {
+			w += px(26)
+		}
 		tr := box(x, r.Top+px(5), w, tabH-px(9))
 		font, tc := p.body, c.Muted
 		if i == activeTab {
@@ -762,12 +772,21 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		} else if d.hoverIn(tr) {
 			p.roundRect(dc, tr, px(radiusControl), c.Hover)
 		}
-		p.textCenter(dc, tr, font, tc, name)
+		p.textCenter(dc, box(tr.Left, tr.Top, tr.Right-tr.Left-px(22), tr.Bottom-tr.Top), font, tc, name)
+		if i == 0 && resultCount > 0 {
+			pill := box(tr.Right-px(26), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(20), px(16))
+			pillBg, pillFg := c.Raised, c.Muted
+			if i == activeTab {
+				pillBg, pillFg = blendColor(c.Selected, c.Accent, 0.16), c.Accent
+			}
+			d.wsPill(dc, pill, pillBg, pillFg, formatCount(int64(resultCount)))
+		}
 		d.hits.addFocus(tr, act("restab", "", i), name)
 		x = tr.Right + px(4)
 	}
-	// 导出按钮（结果集有数据时可用）
-	exportR := box(r.Right-px(112), r.Top+px(4), px(100), px(28))
+	// 导出 / 复制按钮（结果集有数据时可用）
+	exportR := box(r.Right-px(112), r.Top+px(7), px(100), px(28))
+	copyR := box(exportR.Left-px(84), r.Top+px(7), px(76), px(28))
 	// 摘要（合并到面板头：N 行 · XX ms，仅结果集标签且成功时）。
 	if s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0 {
 		sum := fmt.Sprintf("%d 行 · %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds())
@@ -779,7 +798,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 			}
 		}
 		sumW := textWidth(dc, p.table, sum)
-		p.textRight(dc, box(exportR.Left-px(12)-sumW, r.Top, sumW, tabH), p.table, c.Muted, sum)
+		p.textRight(dc, box(copyR.Left-px(12)-sumW, r.Top, sumW, tabH), p.table, c.Muted, sum)
 	}
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
@@ -792,6 +811,10 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		exportLabel, canExport = "正在取消…", false
 	}
 	drawSecondaryButton(dc, p, c, exportR, exportLabel, canExport, d.hoverIn(exportR))
+	drawSecondaryButton(dc, p, c, copyR, "复制", canExport, d.hoverIn(copyR))
+	if canExport {
+		d.hits.addFocus(copyR, act("copy-result", "", 0), "复制结果")
+	}
 	if !d.exportUI.busy() {
 		ecol := c.Text
 		if !canExport {
@@ -821,11 +844,19 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 		drawEmptyState(dc, p, c, r, "暂无执行消息", "运行查询后显示本次执行的反馈。")
 		return
 	}
-	pad := d.px(16)
+	pad := d.px(12)
 	y := r.Top + pad
+	pal := d.ws()
 	line := func(text string, font uintptr, color uint32) {
-		p.textLeft(dc, box(r.Left+pad, y, r.Right-r.Left-pad*2, d.px(22)), font, color, text)
-		y += d.px(24)
+		cardH := d.px(38)
+		card := box(r.Left+pad, y, r.Right-r.Left-pad*2, cardH)
+		aaFillRoundRect(dc, p, card, d.px(7), pal.Surface2)
+		aaStrokeRoundRect(dc, p, card, d.px(7), pal.Border, 1)
+		stamp := time.Now().Format("15:04:05")
+		p.textLeft(dc, box(card.Left+d.px(10), card.Top, d.px(62), cardH), p.tableMono, pal.Text3, stamp)
+		aaCircleFill(dc, card.Left+d.px(88), card.Top+cardH/2, d.px(7), color)
+		p.textLeft(dc, box(card.Left+d.px(102), card.Top, card.Right-card.Left-d.px(112), cardH), font, color, text)
+		y += cardH + d.px(8)
 	}
 	st := s.status
 	if s.result != nil {
