@@ -6,35 +6,51 @@ package mssql
 import (
 	"context"
 	"os"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/microsoft/go-mssqldb/msdsn"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
 
 func TestConnStringTCPAndDefaults(t *testing.T) {
-	target := core.Target{Host: "127.0.0.1", Port: 0, Database: "master", ConnectUser: "sa"}
-	dsn, err := ConnString(target, core.Secrets{"password": "p@ss;word"})
+	target := core.Target{Host: "127.0.0.1", Port: 0, Database: "master", ConnectUser: "test"}
+	password := ` p@ss";encrypt=disable `
+	dsn, err := ConnString(target, core.Secrets{"password": password})
 	if err != nil {
 		t.Fatalf("conn string: %v", err)
 	}
-	for _, want := range []string{"server=tcp:127.0.0.1,1433", "user id=sa", "database=master", "encrypt=true", "TrustServerCertificate=true", "ApplicationIntent=ReadOnly"} {
-		if !strings.Contains(dsn, want) {
-			t.Fatalf("dsn=%q missing %q", dsn, want)
-		}
+	config, err := msdsn.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Host != target.Host || config.Port != 1433 || config.User != target.ConnectUser ||
+		config.Password != password || config.Database != target.Database || !config.ReadOnlyIntent ||
+		config.Parameters[msdsn.Encrypt] != "true" {
+		t.Fatal("SQL Server connection parameters did not round trip")
 	}
 }
 
 func TestConnStringNamedPipe(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("named pipes require Windows")
+	}
 	for _, host := range []string{`np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query`, `\\.\pipe\MSSQLSERVER\sql\query`} {
 		dsn, err := ConnString(core.Target{Host: host, Port: 1433, Database: "master", ConnectUser: "sa"}, core.Secrets{"password": "x"})
 		if err != nil {
 			t.Fatalf("pipe host %q: %v", host, err)
 		}
-		if !strings.HasPrefix(strings.ToLower(dsn), "server=np:") {
-			t.Fatalf("pipe dsn=%q", dsn)
+		config, err := msdsn.Parse(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(config.Protocols, []string{"np"}) || config.ProtocolParameters["np"] == nil || config.Port != 0 {
+			t.Fatal("named pipe DSN did not select the pipe dialer with an explicit path")
 		}
 	}
 }
@@ -121,7 +137,7 @@ func TestLiveCatalog(t *testing.T) {
 	}
 	host := os.Getenv("OPSTOOL_MSSQL_HOST")
 	if host == "" {
-		host = `np:\\.\pipe\MSSQLSERVER\sql\query`
+		host = `np:\\.\pipe\sql\query`
 	}
 	target := core.Target{AssetID: "live-mssql", Driver: core.DriverMSSQL, Host: host, Port: 1433,
 		Database: envOr("OPSTOOL_MSSQL_DB", "master"), ConnectUser: os.Getenv("OPSTOOL_MSSQL_USER"), ReadOnly: true}
@@ -151,12 +167,29 @@ func TestLiveCatalog(t *testing.T) {
 	}
 	t.Logf("database=%s schema=%s tables=%d", target.Database, parent.Schema, len(tables))
 	if len(tables) > 0 {
-		parent.Name = tables[0].Name
+		parent = tables[0]
 		cols, _, err := adapter.Explore(ctx, target, secrets, browse.ExplorerRequest{Kind: browse.ExplorerColumn, Parent: parent}, core.Paging{Limit: 50})
 		if err != nil || len(cols) == 0 {
 			t.Fatalf("columns: %v (%d)", err, len(cols))
 		}
 		t.Logf("first table=%s columns=%d (first=%s)", parent.Name, len(cols), cols[0].Name)
+		matches, page, err := adapter.Explore(ctx, target, secrets, browse.ExplorerRequest{
+			Kind: browse.ExplorerSearch, Parent: browse.ExplorerEntry{Database: parent.Database, Schema: parent.Schema}, Search: parent.Name,
+		}, core.Paging{Limit: 1})
+		if err != nil || len(matches) != 1 || matches[0].OID != parent.OID || page.Total < 1 {
+			t.Fatalf("object search: %d matches, %v", len(matches), err)
+		}
+		ddl, _, err := adapter.Explore(ctx, target, secrets, browse.ExplorerRequest{
+			Kind: browse.ExplorerDefinition, Parent: parent,
+		}, core.Paging{})
+		if err != nil || len(ddl) != 1 || !strings.Contains(ddl[0].Detail, quoteIdent(cols[0].Name)) {
+			t.Fatalf("table structure: %v", err)
+		}
+		for _, kind := range []browse.ExplorerKind{browse.ExplorerIndex, browse.ExplorerConstraint, browse.ExplorerTrigger, browse.ExplorerPartition} {
+			if _, _, err := adapter.Explore(ctx, target, secrets, browse.ExplorerRequest{Kind: kind, Parent: parent}, core.Paging{Limit: 5}); err != nil {
+				t.Fatalf("%s: %v", kind, err)
+			}
+		}
 	}
 }
 

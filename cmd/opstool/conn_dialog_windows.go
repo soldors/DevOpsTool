@@ -109,6 +109,7 @@ func connFields(cd *connDialogState) []connField {
 				}
 				return strings.Repeat("•", len([]rune(c.password)))
 			}, 0},
+			{"driver", "驱动", func(c *connDialogState) string { return c.driver + "  ▾" }, 0},
 		}
 	}
 	return []connField{
@@ -126,7 +127,7 @@ func (d *nativeWindow) openConnDialog() {
 	c := newConnDialog()
 	if d.live != nil {
 		c.live = true
-		c.title = "新建 PostgreSQL 只读连接"
+		c.title = "新建只读数据库连接"
 		c.tlsMode = core.TLSPrefer
 	}
 	d.showConnDialog(c)
@@ -140,6 +141,9 @@ func (d *nativeWindow) showConnDialog(cd *connDialogState) {
 	var owner wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &owner)
 	width, height := d.px(520), d.px(457)
+	if cd.live {
+		height += d.px(42)
+	}
 	var px, py int32 = owner.Left + (owner.Right-owner.Left-width)/2, owner.Top + (owner.Bottom-owner.Top-height)/2
 	popup := wapi.CreateWindowEx(0, nativeClass, d.conn.title, xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
 		px, py, width, height, d.hwnd, 0, d.instance, 0)
@@ -200,7 +204,11 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 			val, col = "—", c.DisabledText
 		}
 		p.textLeft(dc, inset(vr, px(10), 0), p.code, col, val)
-		d.popupHits.addFocus(vr, act("conn-field", f.key, i), f.label)
+		kind := "conn-field"
+		if cd.live && f.key == "driver" {
+			kind = "conn-driver"
+		}
+		d.popupHits.addFocus(vr, act(kind, f.key, i), f.label)
 		y += fieldH + gap
 	}
 	// 环境 + 只读

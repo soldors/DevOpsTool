@@ -99,7 +99,9 @@ func v34ObjectMetaFor(d *nativeWindow) v34ObjectMeta {
 		}
 	}
 	meta.Qualified = strings.Join(parts, ".")
-	if s.explorer.inspected != "" && meta.Database != "" && meta.Schema != "" {
+	if d.explorerDriver(s.objectAsset) == core.DriverMSSQL {
+		meta.Qualified = mssqlQualified(meta.Database, meta.Schema, name)
+	} else if s.explorer.inspected != "" && meta.Database != "" && meta.Schema != "" {
 		meta.Qualified = postgres.QuoteQualified(meta.Database, meta.Schema, name)
 	}
 
@@ -169,7 +171,17 @@ func (d *nativeWindow) v34PreviewSQLFor(meta v34ObjectMeta) string {
 		return v34PreviewSQL(meta)
 	}
 	record, ok := d.live.assets.Get(core.AssetID(s.objectAsset))
-	if !ok || record.Driver != core.DriverPostgres {
+	if !ok {
+		return ""
+	}
+	if record.Driver == core.DriverMSSQL {
+		n := s.explorer.nodes[s.explorer.inspected]
+		if n == nil || n.asset != s.objectAsset || !explorerIsRelation(n) {
+			return ""
+		}
+		return d.explorerSQLTemplateFor(n.asset, n.entry, "open")
+	}
+	if record.Driver != core.DriverPostgres {
 		return ""
 	}
 	database := s.catalog.req.Database

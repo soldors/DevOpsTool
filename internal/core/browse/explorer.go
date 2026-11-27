@@ -18,6 +18,7 @@ const (
 	ExplorerProcedure  ExplorerKind = "procedure"
 	ExplorerTrigger    ExplorerKind = "trigger"
 	ExplorerSequence   ExplorerKind = "sequence"
+	ExplorerSynonym    ExplorerKind = "synonym"
 	ExplorerColumn     ExplorerKind = "column"
 	ExplorerIndex      ExplorerKind = "index"
 	ExplorerConstraint ExplorerKind = "constraint"

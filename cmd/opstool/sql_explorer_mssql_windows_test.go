@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -46,13 +47,13 @@ func explorerTestAssets(t *testing.T) *assets.Store {
 func TestExplorerDialectTemplates(t *testing.T) {
 	d := &nativeWindow{app: newAppState(), live: &liveWorkbench{assets: explorerTestAssets(t)}}
 	table := browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "Sales", Schema: "dbo", Name: "Order.Detail]"}
-	if got := d.explorerQualifiedFor("ms", table); got != "[dbo].[Order.Detail]]]" {
+	if got := d.explorerQualifiedFor("ms", table); got != "[Sales].[dbo].[Order.Detail]]]" {
 		t.Fatalf("mssql qualified=%q", got)
 	}
 	if got := d.explorerQualifiedFor("pg", table); got != `"dbo"."Order.Detail]"` {
 		t.Fatalf("pg qualified=%q", got)
 	}
-	if got := d.explorerSQLTemplateFor("ms", table, "rename"); got != "SELECT TOP 100 * FROM [dbo].[Order.Detail]]];\n" {
+	if got := d.explorerSQLTemplateFor("ms", table, "open"); got != "SELECT TOP 100 * FROM [Sales].[dbo].[Order.Detail]]];\n" {
 		t.Fatalf("mssql template=%q", got)
 	}
 	column := browse.ExplorerEntry{Kind: browse.ExplorerColumn, Schema: "dbo", Parent: "订单 表", Name: "金额"}
@@ -62,6 +63,11 @@ func TestExplorerDialectTemplates(t *testing.T) {
 	proc := browse.ExplorerEntry{Kind: browse.ExplorerProcedure, Schema: "dbo", Name: "usp_Do"}
 	if got := d.explorerSQLTemplateFor("ms", proc, "call"); !containsAll(got, "只读", "[dbo].[usp_Do]") {
 		t.Fatalf("mssql proc template=%q", got)
+	}
+	for _, item := range explorerNodeMenuFor(&explorerNode{entry: proc}, core.DriverMSSQL) {
+		if item.command == "run-call" || item.command == "call" || item.command == "rename" {
+			t.Fatalf("unexpected SQL Server catalog action %q", item.command)
+		}
 	}
 	pgTemplate := d.explorerSQLTemplateFor("pg", table, "rename")
 	if !containsAll(pgTemplate, "ALTER TABLE", "RENAME TO") {
@@ -97,6 +103,20 @@ func TestConnDialogMSSQLDriver(t *testing.T) {
 	pgRec, _, err := pg.connectionInput()
 	if err != nil || pgRec.Driver != core.DriverPostgres {
 		t.Fatalf("pg record=%+v err=%v", pgRec, err)
+	}
+	pg.live = true
+	d := &nativeWindow{conn: pg}
+	for i, field := range connFields(pg) {
+		if field.key == "driver" {
+			d.popupFocus = i
+			break
+		}
+	}
+	d.connTypeChar(' ')
+	pg.host, pg.port = `np:\\.\pipe\sql\query`, ""
+	pipe, _, err := pg.connectionInput()
+	if err != nil || pipe.Driver != core.DriverMSSQL || pipe.Port != 1433 {
+		t.Fatalf("select SQL Server and save a named pipe: %+v, %v", pipe, err)
 	}
 }
 
@@ -184,6 +204,105 @@ func TestExplorerMSSQLAssetExpand(t *testing.T) {
 	wait()
 	if db := s.explorer.nodes[root.children[0]]; db == nil || len(db.children) == 0 {
 		t.Fatalf("database children missing")
+	}
+}
+
+func TestLiveMSSQLObjectBrowser(t *testing.T) {
+	if os.Getenv("OPSTOOL_MSSQL_LIVE") != "1" {
+		t.Skip("set OPSTOOL_MSSQL_LIVE=1 to run the SQL Server workbench check")
+	}
+	host, database := os.Getenv("OPSTOOL_MSSQL_HOST"), os.Getenv("OPSTOOL_MSSQL_DB")
+	if host == "" || database == "" {
+		t.Fatal("set OPSTOOL_MSSQL_HOST and OPSTOOL_MSSQL_DB to a local database with a dbo table")
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	events := make(chan core.Event, 32)
+	b, err := openLiveWorkbench(t.TempDir(), func(ev core.Event) {
+		if ev.Kind == core.EventBrowse && core.BrowseState(ev.State).Terminal() ||
+			ev.Kind == core.EventConnectTest && core.TestState(ev.State).Terminal() {
+			events <- ev
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.close()
+	d := &nativeWindow{dpi: 96, app: newAppState(), live: b}
+	d.conn = &connDialogState{live: true, name: "Local SQL Server test", driver: "SQL Server", host: host, port: "1433", db: database,
+		username: os.Getenv("OPSTOOL_MSSQL_USER"), password: os.Getenv("OPSTOOL_MSSQL_PASSWORD")}
+	wait := func(kind core.EventKind) {
+		t.Helper()
+		select {
+		case ev := <-events:
+			if ev.Err != nil || ev.Kind != kind {
+				t.Fatalf("terminal event %s: %v", ev.Kind, ev.Err)
+			}
+			d.onLiveEvent(ev)
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s did not finish", kind)
+		}
+	}
+	d.dispatchPopup(act("conn-test", "", 0))
+	wait(core.EventConnectTest)
+	if !strings.Contains(d.conn.tested, "目录可读") {
+		t.Fatal(d.conn.tested)
+	}
+	record, secrets, err := d.conn.connectionInput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.ID = "ms-live"
+	if err := b.persistConnection(record, secrets); err != nil {
+		t.Fatal(err)
+	}
+	d.conn = nil
+	d.reloadLiveAssets()
+	s := d.app.currentSession()
+	originalTarget := s.assetID
+	pick := func(parent, name string) *explorerNode {
+		t.Helper()
+		n := s.explorer.nodes[parent]
+		if n != nil {
+			for _, id := range n.children {
+				if child := s.explorer.nodes[id]; child.label == name || child.entry.Name == name {
+					return child
+				}
+			}
+		}
+		t.Fatalf("node %q missing", name)
+		return nil
+	}
+	expand := func(n *explorerNode) {
+		t.Helper()
+		d.dispatch(d.explorerHit(s, "explorer-node", n.id))
+		wait(core.EventBrowse)
+	}
+	d.dispatch(act("browse", string(record.ID), 0))
+	wait(core.EventBrowse)
+	db := pick(explorerRootID(string(record.ID)), database)
+	expand(db)
+	schema := pick(db.id, "dbo")
+	d.dispatch(d.explorerHit(s, "explorer-node", schema.id))
+	tables := pick(schema.id, "表")
+	expand(tables)
+	if len(tables.children) == 0 {
+		t.Fatal("the test database must have a dbo table")
+	}
+	table := s.explorer.nodes[tables.children[0]]
+	d.explorerCommand(s, table, "details")
+	wait(core.EventBrowse)
+	preview := d.v34PreviewSQLFor(v34ObjectMetaFor(d))
+	if s.assetID != originalTarget || len(s.catalog.columns) == 0 || !strings.Contains(preview, "SELECT TOP 100") {
+		t.Fatal("table details or preview were missing, or browsing changed the execution target")
+	}
+	d.app.sidebarFilter = table.entry.Name
+	s.explorer.scope = 2
+	d.startExplorerSearch(s)
+	wait(core.EventBrowse)
+	match := pick(explorerSearchID, table.entry.Name)
+	if match.entry.OID != table.entry.OID {
+		t.Fatalf("search changed object identity: %s", strconv.FormatUint(uint64(match.entry.OID), 10))
 	}
 }
 

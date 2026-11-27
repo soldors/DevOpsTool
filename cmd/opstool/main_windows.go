@@ -20,7 +20,7 @@ func main() {
 	size := flag.String("size", "", "逻辑窗口尺寸 WxH，用于回归（例 1024x768）")
 	autorun := flag.String("autorun", "", "回归用：启动后自动触发一次运行，值 success/empty/fail/slow/timeout；slow 时 400ms 后停止")
 	open := flag.String("open", "", "回归用：启动即展开子视图，如 sftp")
-	live := flag.Bool("live", false, "使用本机保存的真实 PostgreSQL 连接")
+	live := flag.Bool("live", false, "使用本机保存的 PostgreSQL 或 SQL Server 连接")
 	dataDir := flag.String("data-dir", "", "真实工作区的数据目录")
 	paintProbe := flag.Bool("paintprobe", false, "重绘回归：运行脚本化悬停/缩放/最小化序列并打印损伤与 GDI 句柄统计后退出")
 	forcedpi := flag.Int("forcedpi", 0, "回归用：强制以指定 DPI（96/120/144/192）渲染，模拟 100%/125%/150%/200% 缩放")

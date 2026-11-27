@@ -240,7 +240,7 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		case browse.ExplorerDatabase:
 			child.request = browse.ExplorerRequest{Kind: browse.ExplorerSchema, Parent: entry}
 		case browse.ExplorerSchema, browse.ExplorerTable, browse.ExplorerView, browse.ExplorerPartition:
-			e.addGroups(child)
+			e.addGroups(child, d.explorerDriver(n.asset) == core.DriverMSSQL)
 		}
 		children = append(children, childID)
 	}
@@ -306,11 +306,14 @@ var explorerSchemaGroups = []browse.ExplorerKind{
 	browse.ExplorerProcedure, browse.ExplorerTrigger, browse.ExplorerSequence,
 }
 
-func (e *explorerSession) addGroups(n *explorerNode) {
+func (e *explorerSession) addGroups(n *explorerNode, sqlServer bool) {
 	var groups []browse.ExplorerKind
 	switch {
 	case n.entry.Kind == browse.ExplorerSchema:
 		groups = explorerSchemaGroups
+		if sqlServer {
+			groups = append(append([]browse.ExplorerKind(nil), groups...), browse.ExplorerSynonym)
+		}
 	case n.entry.RelationKind == browse.ObjectView:
 		groups = []browse.ExplorerKind{browse.ExplorerColumn, browse.ExplorerTrigger}
 	case n.entry.RelationKind == browse.ObjectMaterializedView:
@@ -352,6 +355,8 @@ func explorerKindLabel(kind browse.ExplorerKind) string {
 		return "触发器"
 	case browse.ExplorerSequence:
 		return "序列"
+	case browse.ExplorerSynonym:
+		return "同义词"
 	case browse.ExplorerColumn:
 		return "列"
 	case browse.ExplorerIndex:

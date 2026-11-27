@@ -41,11 +41,18 @@ go build ./... (386)     → 0
 截图使用可控目录夹具（4 张表/2 列/视图/函数/过程/触发器/序列），标题区标注 “SQL Server”“master” 为真实资产字段；目录内容为夹具数据，非真实实例。
 
 ## 待 Codex 复验
-1. **真实 SQL Server 2019**（本机默认实例，命名管道）：`OPSTOOL_MSSQL_LIVE=1 OPSTOOL_MSSQL_HOST='np:\\.\pipe\MSSQLSERVER\sql\query' OPSTOOL_MSSQL_USER=… OPSTOOL_MSSQL_PASSWORD=… go test ./internal/adapters/mssql -run TestLiveCatalog -v`（凭据只从环境读取，未写入仓库/日志/截图）。
-2. 未在真实实例上验证：`sys.*` 各查询的权限可见性（低权限账号）、命名管道 TLS 字段（当前 `TLSUsed=false` 为占位）、大目录分页性能。
+1. **真实 SQL Server 2019**（本机默认实例，命名管道）：`OPSTOOL_MSSQL_LIVE=1 OPSTOOL_MSSQL_HOST='np:\\.\pipe\sql\query' OPSTOOL_MSSQL_USER=… OPSTOOL_MSSQL_PASSWORD=… go test ./internal/adapters/mssql -run TestLiveCatalog -v`（凭据只从环境读取，未写入仓库/日志/截图）。
+2. 未在真实实例上验证：`sys.*` 各查询的权限可见性（低权限账号）、大目录分页性能。
 3. 右键菜单为 Win32 原生菜单，无法用 DIB 截图；菜单项由 `explorerNodeMenu` 生成，已由既有 explorer 测试覆盖可用性。
 
 ## 仍存在的视觉差异
 - 参考项目行的 “loading 占位/骨架” 与展开动画在 OpsTool 用文字 “加载中…” 与即时展开替代；
 - 参考的图标集为 SVG，OpsTool 使用现有 GDI 字形，个别类型（同义词、聚合函数）复用通用对象图标；
 - 参考的右键菜单含 DDL 入口，OpsTool 仅保留只读（属性/查看定义/复制标识符/只读预览）。
+
+## Codex 联审与本机复验
+
+- 交付点 dd5d29d2 的命名管道在 SQL Server 2019 首次实跑失败。修复驱动注册、连接参数转义、跨库对象限定和 SQL Server 位类型读取后，真实管道目录探测通过。本机默认实例管道为 `np:\\.\pipe\sql\query`，以实例实际配置为准。
+- Windows amd64 和 386 的真库适配器与工作台集成用例均通过，覆盖驱动切换、测试连接、保存临时连接资产、展开数据库和表、列详情、只读预览草稿、搜索结果与对象 ID 一致。
+- 查看定义、表列结构和对象搜索均调用真实目录。SQL Server 连接用于只读元数据与预览 SQL 草稿；查询编辑器当前的实时执行支持 PostgreSQL。
+- 前述四张截图采自交付夹具。缺少已有低权限账号、大目录压力数据和 Win7 目标机，右键菜单尚无实际桌面截图。复验没有更改数据库或 SQL Server 服务配置。

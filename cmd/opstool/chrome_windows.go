@@ -469,7 +469,9 @@ func (d *nativeWindow) popupProc(hwnd uintptr, message uint32, wParam, lParam ui
 			}
 		case vkReturn:
 			if d.popupKind == "conn" {
-				d.dispatchPopup(act("conn-save", "", 0))
+				if !d.activateConnDriver() {
+					d.dispatchPopup(act("conn-save", "", 0))
+				}
 			} else {
 				d.closePopup()
 			}
@@ -522,6 +524,12 @@ func (d *nativeWindow) dispatchPopup(a action) {
 		}
 	case "conn-field":
 		d.popupFocus = a.n
+	case "conn-driver":
+		if cd != nil && cd.live && !cd.saving {
+			d.cancelLiveConnTest()
+			d.popupFocus = a.n
+			cd.swapDriver()
+		}
 	case "conn-test":
 		if cd != nil && cd.live {
 			d.testLiveConnection(cd)
@@ -564,6 +572,18 @@ func (d *nativeWindow) dispatchPopup(a action) {
 	}
 }
 
+func (d *nativeWindow) activateConnDriver() bool {
+	if d.conn == nil || !d.conn.live {
+		return false
+	}
+	fields := connFields(d.conn)
+	if d.popupFocus < 0 || d.popupFocus >= len(fields) || fields[d.popupFocus].key != "driver" {
+		return false
+	}
+	d.dispatchPopup(act("conn-driver", "", d.popupFocus))
+	return true
+}
+
 // connTypeChar 把 WM_CHAR 输入写入当前聚焦字段。
 func (d *nativeWindow) connTypeChar(wParam uintptr) {
 	cd := d.conn
@@ -578,6 +598,12 @@ func (d *nativeWindow) connTypeChar(wParam uintptr) {
 		return
 	}
 	key := fields[d.popupFocus].key
+	if cd.live && key == "driver" {
+		if wParam == ' ' {
+			d.activateConnDriver()
+		}
+		return
+	}
 	if wParam == 8 { // backspace
 		d.cancelLiveConnTest()
 		cd.setField(key, trimLastRune(cd.getField(key)))

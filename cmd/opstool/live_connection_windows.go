@@ -17,12 +17,13 @@ func (d *nativeWindow) editLiveConnection(id string) {
 		return
 	}
 	title := "编辑 PostgreSQL 只读连接"
+	driver := "PostgreSQL"
 	if rec.Driver == core.DriverMSSQL {
-		title = "编辑 SQL Server 只读连接"
+		title, driver = "编辑 SQL Server 只读连接", "SQL Server"
 	}
 	c := &connDialogState{
 		title: title, live: true, id: rec.ID, ref: rec.CredentialRef,
-		name: rec.Name, host: rec.Host, port: strconv.Itoa(rec.Port), db: rec.Database,
+		name: rec.Name, driver: driver, host: rec.Host, port: strconv.Itoa(rec.Port), db: rec.Database,
 		envProd: rec.Environment == core.EnvProduction, readOnly: true, tlsMode: core.NormalTLSMode(rec.TLSMode),
 	}
 	if c.envProd {
@@ -31,14 +32,33 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	d.showConnDialog(c)
 }
 
-func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error) {
-	port, err := strconv.Atoi(strings.TrimSpace(c.port))
-	if err != nil {
-		return assets.Record{}, nil, fmt.Errorf("端口必须是 1–65535 之间的整数")
+func (c *connDialogState) swapDriver() {
+	oldPort, newPort := "5432", "1433"
+	if c.driver == "SQL Server" {
+		c.driver = "PostgreSQL"
+		oldPort, newPort = newPort, oldPort
+	} else {
+		c.driver = "SQL Server"
 	}
+	if c.port == oldPort || strings.TrimSpace(c.port) == "" {
+		c.port = newPort
+	}
+	c.tested = ""
+}
+
+func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error) {
 	driver := core.DriverPostgres
 	if strings.EqualFold(strings.TrimSpace(c.driver), "SQL Server") || strings.EqualFold(strings.TrimSpace(c.driver), "mssql") {
 		driver = core.DriverMSSQL
+	}
+	host := strings.TrimSpace(c.host)
+	port := 1433
+	if driver != core.DriverMSSQL || !strings.Contains(strings.ToLower(host), `\pipe\`) {
+		var err error
+		port, err = strconv.Atoi(strings.TrimSpace(c.port))
+		if err != nil {
+			return assets.Record{}, nil, fmt.Errorf("端口必须是 1–65535 之间的整数")
+		}
 	}
 	database := strings.TrimSpace(c.db)
 	if driver == core.DriverMSSQL && database == "" {
@@ -46,7 +66,7 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	}
 	rec := assets.Record{
 		ID: c.id, Name: strings.TrimSpace(c.name), Driver: driver,
-		Host: strings.TrimSpace(c.host), Port: port, Database: database,
+		Host: host, Port: port, Database: database,
 		Environment: core.EnvTesting, ReadOnly: true, CredentialRef: c.ref, TLSMode: c.tlsMode,
 	}
 	if c.envProd {
@@ -57,10 +77,6 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	}
 	if rec.Database == "" {
 		return assets.Record{}, nil, fmt.Errorf("请填写默认数据库")
-	}
-	if driver == core.DriverMSSQL && strings.Contains(rec.Host, `\\.\pipe\`) {
-		// 命名管道不走 TCP 端口；保留 1433 占位以满足资产校验，连接串忽略端口。
-		rec.Port = 1433
 	}
 	username := strings.TrimSpace(c.username)
 	if c.ref != "" && username == "" && c.password == "" {
@@ -115,6 +131,8 @@ func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
 	switch {
 	case ev.Err != nil:
 		c.tested = "连接失败 · " + ev.Err.Message
+	case out != nil && out.Info != nil && c.driver == "SQL Server":
+		c.tested = fmt.Sprintf("连接成功 · %d ms · 目录可读", out.Elapsed.Milliseconds())
 	case out != nil && out.Info != nil && out.Info.Permission == core.PermissionReadOnly:
 		c.tested = fmt.Sprintf("连接成功 · %d ms · 会话只读", out.Elapsed.Milliseconds())
 	default:

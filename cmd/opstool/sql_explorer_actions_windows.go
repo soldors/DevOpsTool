@@ -159,7 +159,7 @@ func (d *nativeWindow) trackExplorerMenu(a action, items []explorerMenuItem, loc
 }
 
 func (d *nativeWindow) showExplorerMenu(s *session, n *explorerNode, a action, point *wapi.POINT) {
-	items := explorerNodeMenu(n)
+	items := explorerNodeMenuFor(n, d.explorerDriver(n.asset))
 	choice := d.trackExplorerMenu(a, items, point)
 	if choice >= 0 && d.app.module == moduleSQL && d.app.currentSession() == s && s.explorer.nodes[n.id] == n {
 		d.explorerCommand(s, n, items[choice].command)
@@ -168,6 +168,10 @@ func (d *nativeWindow) showExplorerMenu(s *session, n *explorerNode, a action, p
 }
 
 func explorerNodeMenu(n *explorerNode) []explorerMenuItem {
+	return explorerNodeMenuFor(n, core.DriverPostgres)
+}
+
+func explorerNodeMenuFor(n *explorerNode, driver core.Driver) []explorerMenuItem {
 	var items []explorerMenuItem
 	add := func(label, command string) { items = append(items, explorerMenuItem{label: label, command: command}) }
 	if n.entry.Kind == "" {
@@ -184,14 +188,26 @@ func explorerNodeMenu(n *explorerNode) []explorerMenuItem {
 		add("为此数据库新建查询", "new-query")
 	}
 	if explorerIsRelation(n) {
-		add("新建并运行只读预览", "open")
+		if driver == core.DriverMSSQL {
+			add("新建只读预览草稿", "open")
+		} else {
+			add("新建并运行只读预览", "open")
+		}
 	}
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerPartition:
-		add("查看建表 SQL", "source")
-		add("导出表结构", "export")
-	case browse.ExplorerView, browse.ExplorerFunction, browse.ExplorerProcedure, browse.ExplorerTrigger, browse.ExplorerSequence:
+		if driver == core.DriverMSSQL {
+			add("查看列结构 SQL", "source")
+			add("导出表列结构", "export")
+		} else {
+			add("查看建表 SQL", "source")
+			add("导出表结构", "export")
+		}
+	case browse.ExplorerView, browse.ExplorerFunction, browse.ExplorerProcedure, browse.ExplorerTrigger, browse.ExplorerSequence, browse.ExplorerSynonym:
 		add("查看源码", "source")
+	}
+	if driver == core.DriverMSSQL {
+		return items
 	}
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerView, browse.ExplorerColumn, browse.ExplorerProcedure, browse.ExplorerFunction:
@@ -239,9 +255,14 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 	case "new-query":
 		d.newExplorerQuery(n.asset, e.Database, e.Name, "")
 	case "open":
-		d.inspectExplorerRelation(s, n, true)
+		if d.explorerDriver(n.asset) == core.DriverMSSQL {
+			d.newExplorerQuery(n.asset, e.Database, e.Name, d.explorerSQLTemplateFor(n.asset, e, "open"))
+		} else {
+			d.inspectExplorerRelation(s, n, true)
+		}
 	case "run-call":
-		if d.hwnd == 0 || e.Kind != browse.ExplorerProcedure || e.Signature != "" {
+		if d.hwnd == 0 || e.Kind != browse.ExplorerProcedure || e.Signature != "" ||
+			d.explorerDriver(n.asset) == core.DriverMSSQL {
 			return
 		}
 		label := postgres.QuoteQualified(e.Database, e.Schema, e.Name)
@@ -252,6 +273,9 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 			d.runCurrent()
 		}
 	case "rename", "call":
+		if d.explorerDriver(n.asset) == core.DriverMSSQL {
+			return
+		}
 		d.newExplorerQuery(n.asset, e.Database, e.Name, d.explorerSQLTemplateFor(n.asset, e, command))
 		d.setToast("已生成 SQL 模板 · 当前连接为只读")
 	}
@@ -538,11 +562,11 @@ func (d *nativeWindow) explorerQualifiedFor(assetID string, e browse.ExplorerEnt
 		case browse.ExplorerDatabase:
 			return mssqlQuote(e.Database)
 		case browse.ExplorerSchema:
-			return mssqlQuote(e.Schema)
-		case browse.ExplorerColumn, browse.ExplorerTrigger, browse.ExplorerConstraint:
-			return mssqlQuote(e.Schema) + "." + mssqlQuote(e.Parent) + "." + mssqlQuote(e.Name)
+			return mssqlQualified(e.Database, e.Schema)
+		case browse.ExplorerColumn, browse.ExplorerIndex, browse.ExplorerConstraint:
+			return mssqlQualified(e.Database, e.Schema, e.Parent, e.Name)
 		default:
-			return mssqlQuote(e.Schema) + "." + mssqlQuote(e.Name)
+			return mssqlQualified(e.Database, e.Schema, e.Name)
 		}
 	}
 	return explorerQualified(e)
@@ -553,15 +577,15 @@ func (d *nativeWindow) explorerSQLTemplateFor(assetID string, e browse.ExplorerE
 	if d.explorerDriver(assetID) != core.DriverMSSQL {
 		return explorerSQLTemplate(e, command)
 	}
-	qualified := mssqlQuote(e.Schema) + "." + mssqlQuote(e.Name)
+	qualified := mssqlQualified(e.Database, e.Schema, e.Name)
 	switch e.Kind {
 	case browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger:
 		return "-- 只读模式：不生成执行语句。使用“查看定义”读取 " + qualified + " 的源码。\n"
 	case browse.ExplorerColumn:
-		return "SELECT TOP 100 " + mssqlQuote(e.Name) + " FROM " + mssqlQuote(e.Schema) + "." + mssqlQuote(e.Parent) + ";\n"
+		return "SELECT TOP 100 " + mssqlQuote(e.Name) + " FROM " + mssqlQualified(e.Database, e.Schema, e.Parent) + ";\n"
 	}
 	if command == "call" {
-		return "-- 只读模式：不生成过程调用。\nEXEC " + qualified + " /* 参数 */;\n"
+		return ""
 	}
 	return "SELECT TOP 100 * FROM " + qualified + ";\n"
 }
@@ -569,4 +593,14 @@ func (d *nativeWindow) explorerSQLTemplateFor(assetID string, e browse.ExplorerE
 // mssqlQuote 用方括号转义标识符（] 双写）。
 func mssqlQuote(name string) string {
 	return "[" + strings.ReplaceAll(name, "]", "]]") + "]"
+}
+
+func mssqlQualified(parts ...string) string {
+	var names []string
+	for _, part := range parts {
+		if part != "" {
+			names = append(names, mssqlQuote(part))
+		}
+	}
+	return strings.Join(names, ".")
 }

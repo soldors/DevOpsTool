@@ -249,7 +249,7 @@ func (s *Store) Save(r Record) error {
 		}
 		r.CreatedAt = now
 	}
-	if r.CredentialRef == "" && r.Driver == core.DriverPostgres {
+	if r.CredentialRef == "" && supportedDrivers[r.Driver] {
 		return core.NewError(core.ErrInvalid, "assets.save", "连接缺少凭据引用", nil)
 	}
 	r.UpdatedAt = now
