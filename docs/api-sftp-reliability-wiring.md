@@ -35,6 +35,7 @@ id2, resp2, sum, err := svc.SendRetry(ctx, prev, frozen, secrets, limit,
 规则（服务端强制，UI 无需自行判断）：
 
 - 每次重试生成**独立 RequestID**；`sum.Attempt = prev.Attempt + 1`；`sum.LogicalID` 关联同一逻辑请求（冻结模板 ID）。
+- **重试绑定原始发送（G80）**：`prev.Binding`（冻结内容摘要）必须与 `frozen.Binding()` 一致。换环境、换解析后目标、方法、头、正文或受保护变量使用位置变化的重试一律拒绝（**零出站**）。`prev` 必须经 `OutcomeOf` 构建（手工构造摘要无 Binding 时退化为仅校验 LogicalID）。UI 语义：重试按钮只能对"上一次原样发送"生效；修改请求后重新发送要走新发送。
 - 副作用方法（POST/PUT/PATCH/DELETE）必须 `ConfirmSideEffect: true`（用户显式动作）；上次终态为取消/超时/失败时，错误文案自带"远端结果不确定"警示——UI 直接展示 `err.Error()` 即可。
 - `prev.LogicalID != frozen.RequestID` 时拒绝（防跨请求误重试）。
 
@@ -75,9 +76,12 @@ xferID2, err := mgr.RetryTask(ctx, spec.TaskID, secrets, onProgress)
 state, attempts, lastErr := mgr.TaskState(spec.TaskID)
 ```
 
-- 仅允许从 `canceled / failed / target-conflict` 重试；在途拒绝重复提交，成功后无需重试。
-- 重试永远从头下载（临时文件 + 原子提交，无续传）；提交前重查目标：存在且无授权 → 冲突拒绝。
-- **重做覆盖确认的时机**：任务进入 `target-conflict` 后，UI 应重新弹出覆盖确认；确认后构造 `overwrite=true` 的新 spec 提交（或对已有授权任务直接 RetryTask）。
+- 仅允许从 `canceled / failed / target-conflict` 重试；在途拒绝重复提交，成功后无需重试。并发重试恰有一次被接受。
+- **终态回调内可立即重试（G80）**：任务聚合状态在终态事件发布**之前**标记——订阅者在 `failed/canceled/succeeded` 回调内调用 `TaskState` 已读到终态，回调内 `RetryTask` 可行；旧尝试的后续清理不再改写任务状态。
+- 重试永远从头下载（临时文件 + 原子提交，无续传）。
+- **覆盖授权绑定目标内容（G81）**：提交时把授权绑定到目标当前内容指纹（SHA256；目标不存在绑定为空）。每次尝试提交前与提交边界（rename 前）复核：目标被外部新建/替换 → 明确冲突（"目标文件已变化，超出原覆盖授权"），**保留现有文件**，旧授权不覆盖新内容。同目标并发下载因此恰一成功、另一方 target-conflict。
+- **原链重新确认**：`mgr.ReconfirmOverwrite(taskID)` 把授权重新绑定到目标当前内容（仅终态可调用），随后 `RetryTask` 完整提交；UI 在 `target-conflict` 后的覆盖确认对话框应调用它而不是另建任务。
+- **提交边界并发保证（如实说明）**：指纹复核与 rename 之间存在 TOCTOU 窗口，服务提供的是"检测到授权后内容变化即放弃提交" + "rename 原子性（提交要么完整替换要么不动原文件）"；不承诺窗口内再次替换被拦截。
 
 ### 2.3 状态与验收
 
@@ -88,15 +92,16 @@ state, attempts, lastErr := mgr.TaskState(spec.TaskID)
 ### 3.1 记录
 
 ```
-// HTTP 终态事件 → 记录（成功载荷自动携带 CorrID/attempt）
+// HTTP/SFTP 终态事件 → 记录（G80：服务产生的失败/取消终态自带 CorrID/Attempt，
+// 现有映射函数直接可用，无需按终态类型区分）
 rec, ok := audit.RecordForHTTP(ev, requestURL, started)
 written, err := svc.RecordOnce(rec)                        // Module+RefID 幂等
-// 失败尝试（无载荷）→ 调用方补齐逻辑身份
-rec, ok = audit.RecordForHTTPCorrelated(ev, requestURL, frozen.RequestID, started)
-// SFTP 同理：audit.RecordForSFTP / audit.RecordForSFTPCorrelated(ev, target, taskID, started)
+// SFTP 同理：audit.RecordForSFTP(ev, target, started)
+// 兼容保留：RecordForHTTPCorrelated / RecordForSFTPCorrelated（合成事件仍可用）
 ```
 
 - `RefID` = 运行身份（RequestID / TransferID）；`CorrID` = 逻辑身份（冻结请求 ID / TaskID）；`Counts["attempt"]` = 链内序号。
+- `core.Event` 新增 `CorrID` / `Attempt` 字段（omitempty）：HTTP 与 SFTP 服务产生的**全部终态**（含失败/取消/超时/断线）自带归属，UI 也可直接按 `ev.CorrID` 分组重试链。
 - 每次尝试只记一条终态；重复终态被幂等去重。
 
 ### 3.2 查询（对账）
