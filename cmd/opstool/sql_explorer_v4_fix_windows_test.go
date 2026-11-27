@@ -178,3 +178,75 @@ func TestV4BadgePaddingAndDotSize(t *testing.T) {
 		}
 	}
 }
+
+// TestV4ScrollbarDragAndPaging 模拟滑块拖动与轨道翻页。
+func TestV4ScrollbarDragAndPaging(t *testing.T) {
+	d, s := v4TestSession()
+	root := s.explorer.nodes[explorerRootID("pg1")]
+	db := s.explorer.nodes[root.children[0]]
+	schema := s.explorer.nodes[db.children[0]]
+	tables := s.explorer.nodes[schema.children[0]]
+	for i := 0; i < 60; i++ {
+		id := tables.id + "/bulk" + itoaDPI(int32(i))
+		s.explorer.nodes[id] = &explorerNode{id: id, parent: tables.id, asset: "pg1",
+			label: "orders_2023_0123456789", entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Name: "t"}}
+		tables.children = append(tables.children, id)
+	}
+	edge := d.px(268)
+	height := int(d.px(760))
+	side := edge
+	if int32(height) > side {
+		side = int32(height)
+	}
+	surface, _, ok := newIconBitmap(0, side)
+	if !ok {
+		t.Skip("no DIB")
+	}
+	defer surface.release()
+	rect := wapi.RECT{Left: 0, Top: 0, Right: edge, Bottom: int32(height)}
+	d.hits.reset()
+	d.paintExplorerV4(surface.dc, rect, s)
+	if s.explorer.vThumb.Bottom == 0 {
+		t.Fatalf("纵向滑块缺失: %+v", s.explorer.vThumb)
+	}
+	thumb := s.explorer.vThumb
+	startY := thumb.Top + (thumb.Bottom-thumb.Top)/2
+	point := func(x, y int32) uintptr { return uintptr(x) | uintptr(y)<<16 }
+	// 拖拽：滑块下移 40px。
+	d.onMouseDown(point(thumb.Left+1, startY))
+	if s.explorer.scrollDrag != 1 {
+		t.Fatalf("未进入纵向拖拽: %d", s.explorer.scrollDrag)
+	}
+	d.onMouseMove(point(thumb.Left+1, startY+d.px(40)))
+	if d.app.sidebarScroll <= 0 {
+		t.Fatalf("拖拽未产生滚动: %d", d.app.sidebarScroll)
+	}
+	d.onMouseUp(point(thumb.Left+1, startY+d.px(40)))
+	if s.explorer.scrollDrag != 0 {
+		t.Fatalf("拖拽状态未复位")
+	}
+	// 轨道翻页：点击滑块上方 → 向上翻页（回到 0）。
+	before := d.app.sidebarScroll
+	trackTop := s.explorer.vTrack.Top + d.px(2)
+	d.onMouseDown(point(s.explorer.vTrack.Left+1, trackTop))
+	d.onMouseUp(point(s.explorer.vTrack.Left+1, trackTop))
+	if d.app.sidebarScroll == before {
+		t.Fatalf("轨道翻页未生效: %d -> %d", before, d.app.sidebarScroll)
+	}
+}
+
+// TestV4HorizontalWheelAndClamp 横向滚轮/触控板滚动并钳位。
+func TestV4HorizontalWheelAndClamp(t *testing.T) {
+	d, s := v4TestSession()
+	s.explorer.maxScrollX = d.px(120)
+	d.onMouseHWheel(uintptr(uint16(120)) << 16)
+	if s.explorer.scrollX <= 0 {
+		t.Fatalf("横向滚轮未生效: %d", s.explorer.scrollX)
+	}
+	d.onMouseHWheel(uintptr(uint16(120)) << 16)
+	d.onMouseHWheel(uintptr(uint16(120)) << 16)
+	d.onMouseHWheel(uintptr(uint16(120)) << 16)
+	if s.explorer.scrollX != d.px(120) {
+		t.Fatalf("横向滚动未钳位: %d", s.explorer.scrollX)
+	}
+}

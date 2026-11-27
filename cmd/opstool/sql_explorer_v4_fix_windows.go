@@ -119,9 +119,8 @@ func (d *nativeWindow) v4PaintScrollbars(dc uintptr, m v4ScrollMetrics, s *sessi
 			col = blendColor(pal.BorderStrong, pal.Text3, 0.55)
 		}
 		aaFillRoundRect(dc, p, thumb, px(4), col)
-		d.hits.addFocus(thumb, act("explorer-scroll-v", "", s.id), "拖动纵向滚动条")
-		d.hits.add(thumb, act("explorer-scroll-v", "", s.id), "拖动纵向滚动条")
 		d.hits.add(m.vTrack, act("explorer-scroll-v-page", "", s.id), "纵向翻页")
+		d.hits.addFocus(thumb, act("explorer-scroll-v", "", s.id), "拖动纵向滚动条")
 		s.explorer.vTrack, s.explorer.vThumb = m.vTrack, thumb
 	}
 	if m.needH {
@@ -133,9 +132,8 @@ func (d *nativeWindow) v4PaintScrollbars(dc uintptr, m v4ScrollMetrics, s *sessi
 			col = blendColor(pal.BorderStrong, pal.Text3, 0.55)
 		}
 		aaFillRoundRect(dc, p, thumb, px(4), col)
-		d.hits.addFocus(thumb, act("explorer-scroll-h", "", s.id), "拖动横向滚动条")
-		d.hits.add(thumb, act("explorer-scroll-h", "", s.id), "拖动横向滚动条")
 		d.hits.add(m.hTrack, act("explorer-scroll-h-page", "", s.id), "横向翻页")
+		d.hits.addFocus(thumb, act("explorer-scroll-h", "", s.id), "拖动横向滚动条")
 		s.explorer.hTrack, s.explorer.hThumb = m.hTrack, thumb
 	}
 }
@@ -323,7 +321,12 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	if selected {
 		textColor = pal.Accent
 	}
-	nameR := box(x, rowR.Top, rowR.Right-x-px(30), rowR.Bottom-rowR.Top)
+	// 右侧保留区：Hover 星标 / 计数胶囊 / 行数元数据，避免文字与胶囊重叠。
+	reserve := px(30)
+	if hover || row.hasCount || row.meta != "" {
+		reserve = px(48)
+	}
+	nameR := box(x, rowR.Top, rowR.Right-x-reserve, rowR.Bottom-rowR.Top)
 	p.textLeft(dc, nameR, p.status, textColor, row.label)
 
 	if hover {

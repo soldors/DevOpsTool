@@ -27,18 +27,20 @@ func TestV4ExplorerShot(t *testing.T) {
 		t.Fatalf("mkdir: %v", err)
 	}
 	cases := []struct {
-		name   string
-		dark   bool
-		dpi    int32
-		tab    int
-		scroll bool
+		name    string
+		dark    bool
+		dpi     int32
+		tab     int
+		scroll  bool
+		columns bool
 	}{
-		{"light-objects", false, 96, v4TabObjects, false},
-		{"dark-objects", true, 96, v4TabObjects, false},
-		{"light-favorites", false, 96, v4TabFavorites, false},
-		{"light-history", false, 96, v4TabHistory, false},
-		{"light-objects-150dpi", false, 144, v4TabObjects, false},
-		{"light-scrollbars", false, 96, v4TabObjects, true},
+		{"light-objects", false, 96, v4TabObjects, false, false},
+		{"dark-objects", true, 96, v4TabObjects, false, false},
+		{"light-favorites", false, 96, v4TabFavorites, false, false},
+		{"light-history", false, 96, v4TabHistory, false, false},
+		{"light-objects-150dpi", false, 144, v4TabObjects, false, false},
+		{"light-scrollbars", false, 96, v4TabObjects, true, false},
+		{"light-columns", false, 96, v4TabObjects, false, true},
 	}
 	for _, tc := range cases {
 		d, s := v4TestSession()
@@ -49,6 +51,30 @@ func TestV4ExplorerShot(t *testing.T) {
 		s.explorer.selected = s.explorer.nodes[explorerRootID("pg1")].children[0]
 		for _, id := range []string{"pg1"} {
 			_ = id
+		}
+		// 字段视图：构造一列「列」分组与中文列名，验证字段图标与通栏选中。
+		if tc.columns {
+			root := s.explorer.nodes[explorerRootID("pg1")]
+			db := s.explorer.nodes[root.children[0]]
+			schema := s.explorer.nodes[db.children[0]]
+			tables := s.explorer.nodes[schema.children[0]]
+			tableID := tables.id + "/tbl2023"
+			groupID := tableID + "/group:column"
+			s.explorer.nodes[tableID] = &explorerNode{id: tableID, parent: tables.id, asset: "pg1", label: "2023年118", open: true,
+				entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "orders", Schema: "public", Name: "2023年118"}}
+			s.explorer.nodes[groupID] = &explorerNode{id: groupID, parent: tableID, asset: "pg1", label: "列", open: true, loaded: true,
+				request: browse.ExplorerRequest{Kind: browse.ExplorerColumn}, total: 6}
+			var cols []string
+			for _, name := range []string{"单位数量", "含税单价", "零价金额", "客户编号", "创建时间", "备注"} {
+				id := groupID + "/col:" + name
+				s.explorer.nodes[id] = &explorerNode{id: id, parent: groupID, asset: "pg1", label: name,
+					entry: browse.ExplorerEntry{Kind: browse.ExplorerColumn, Name: name, Parent: "2023年118"}}
+				cols = append(cols, id)
+			}
+			s.explorer.nodes[groupID].children = cols
+			s.explorer.nodes[tableID].children = []string{groupID}
+			tables.children = append(tables.children, tableID)
+			s.explorer.selected = cols[2]
 		}
 		// 滚动条场景：追加大量长名表并选中其中的字段行。
 		if tc.scroll {
