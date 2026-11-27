@@ -16,8 +16,12 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	if !ok {
 		return
 	}
+	title := "编辑 PostgreSQL 只读连接"
+	if rec.Driver == core.DriverMSSQL {
+		title = "编辑 SQL Server 只读连接"
+	}
 	c := &connDialogState{
-		title: "编辑 PostgreSQL 只读连接", live: true, id: rec.ID, ref: rec.CredentialRef,
+		title: title, live: true, id: rec.ID, ref: rec.CredentialRef,
 		name: rec.Name, host: rec.Host, port: strconv.Itoa(rec.Port), db: rec.Database,
 		envProd: rec.Environment == core.EnvProduction, readOnly: true, tlsMode: core.NormalTLSMode(rec.TLSMode),
 	}
@@ -32,9 +36,17 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	if err != nil {
 		return assets.Record{}, nil, fmt.Errorf("端口必须是 1–65535 之间的整数")
 	}
+	driver := core.DriverPostgres
+	if strings.EqualFold(strings.TrimSpace(c.driver), "SQL Server") || strings.EqualFold(strings.TrimSpace(c.driver), "mssql") {
+		driver = core.DriverMSSQL
+	}
+	database := strings.TrimSpace(c.db)
+	if driver == core.DriverMSSQL && database == "" {
+		database = "master"
+	}
 	rec := assets.Record{
-		ID: c.id, Name: strings.TrimSpace(c.name), Driver: core.DriverPostgres,
-		Host: strings.TrimSpace(c.host), Port: port, Database: strings.TrimSpace(c.db),
+		ID: c.id, Name: strings.TrimSpace(c.name), Driver: driver,
+		Host: strings.TrimSpace(c.host), Port: port, Database: database,
 		Environment: core.EnvTesting, ReadOnly: true, CredentialRef: c.ref, TLSMode: c.tlsMode,
 	}
 	if c.envProd {
@@ -45,6 +57,10 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	}
 	if rec.Database == "" {
 		return assets.Record{}, nil, fmt.Errorf("请填写默认数据库")
+	}
+	if driver == core.DriverMSSQL && strings.Contains(rec.Host, `\\.\pipe\`) {
+		// 命名管道不走 TCP 端口；保留 1433 占位以满足资产校验，连接串忽略端口。
+		rec.Port = 1433
 	}
 	username := strings.TrimSpace(c.username)
 	if c.ref != "" && username == "" && c.password == "" {

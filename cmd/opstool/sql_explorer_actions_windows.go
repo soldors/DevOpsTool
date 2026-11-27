@@ -11,6 +11,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/adapters/postgres"
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
 
@@ -211,7 +212,7 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 	case "copy", "qualified":
 		value := e.Name
 		if command == "qualified" {
-			value = explorerQualified(e)
+			value = d.explorerQualifiedFor(n.asset, e)
 		}
 		if clipboardWriter(d.hwnd, value) {
 			d.setToast("已复制")
@@ -223,7 +224,7 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 			d.inspectExplorerRelation(s, n, false)
 			return
 		}
-		details := []string{explorerQualified(e), explorerKindLabel(e.Kind)}
+		details := []string{d.explorerQualifiedFor(n.asset, e), explorerKindLabel(e.Kind)}
 		if e.Detail != "" {
 			details = append(details, e.Detail)
 		}
@@ -251,7 +252,7 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 			d.runCurrent()
 		}
 	case "rename", "call":
-		d.newExplorerQuery(n.asset, e.Database, e.Name, explorerSQLTemplate(e, command))
+		d.newExplorerQuery(n.asset, e.Database, e.Name, d.explorerSQLTemplateFor(n.asset, e, command))
 		d.setToast("已生成 SQL 模板 · 当前连接为只读")
 	}
 }
@@ -518,4 +519,54 @@ func (d *nativeWindow) explorerKey(key uintptr) bool {
 		return false
 	}
 	return true
+}
+
+// explorerDriver 返回对象所属连接的驱动；未知资产按 PostgreSQL 处理（与既有行为一致）。
+func (d *nativeWindow) explorerDriver(assetID string) core.Driver {
+	if d.live != nil && d.live.assets != nil {
+		if rec, ok := d.live.assets.Get(core.AssetID(assetID)); ok {
+			return rec.Driver
+		}
+	}
+	return core.DriverPostgres
+}
+
+// explorerQualifiedFor 按驱动产出安全转义后的完整标识符（SQL Server 用 []）。
+func (d *nativeWindow) explorerQualifiedFor(assetID string, e browse.ExplorerEntry) string {
+	if d.explorerDriver(assetID) == core.DriverMSSQL {
+		switch e.Kind {
+		case browse.ExplorerDatabase:
+			return mssqlQuote(e.Database)
+		case browse.ExplorerSchema:
+			return mssqlQuote(e.Schema)
+		case browse.ExplorerColumn, browse.ExplorerTrigger, browse.ExplorerConstraint:
+			return mssqlQuote(e.Schema) + "." + mssqlQuote(e.Parent) + "." + mssqlQuote(e.Name)
+		default:
+			return mssqlQuote(e.Schema) + "." + mssqlQuote(e.Name)
+		}
+	}
+	return explorerQualified(e)
+}
+
+// explorerSQLTemplateFor 按驱动生成只读预览/模板；SQL Server 只生成 SELECT TOP。
+func (d *nativeWindow) explorerSQLTemplateFor(assetID string, e browse.ExplorerEntry, command string) string {
+	if d.explorerDriver(assetID) != core.DriverMSSQL {
+		return explorerSQLTemplate(e, command)
+	}
+	qualified := mssqlQuote(e.Schema) + "." + mssqlQuote(e.Name)
+	switch e.Kind {
+	case browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger:
+		return "-- 只读模式：不生成执行语句。使用“查看定义”读取 " + qualified + " 的源码。\n"
+	case browse.ExplorerColumn:
+		return "SELECT TOP 100 " + mssqlQuote(e.Name) + " FROM " + mssqlQuote(e.Schema) + "." + mssqlQuote(e.Parent) + ";\n"
+	}
+	if command == "call" {
+		return "-- 只读模式：不生成过程调用。\nEXEC " + qualified + " /* 参数 */;\n"
+	}
+	return "SELECT TOP 100 * FROM " + qualified + ";\n"
+}
+
+// mssqlQuote 用方括号转义标识符（] 双写）。
+func mssqlQuote(name string) string {
+	return "[" + strings.ReplaceAll(name, "]", "]]") + "]"
 }

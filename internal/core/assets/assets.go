@@ -54,9 +54,19 @@ func (r Record) Target() core.Target {
 	}
 }
 
+// isNamedPipeHost 判断是否为 SQL Server 命名管道地址（np:\\.\pipe\... 或 \\.\pipe\...）。
+func isNamedPipeHost(driver core.Driver, host string) bool {
+	if driver != core.DriverMSSQL {
+		return false
+	}
+	lower := strings.ToLower(strings.TrimSpace(host))
+	return strings.HasPrefix(lower, `np:\\`) || strings.HasPrefix(lower, `\\.\pipe\`) || strings.Contains(lower, `\pipe\`)
+}
+
 // supportedDrivers 是当前版本可创建的驱动；后续轮次扩展。
 var supportedDrivers = map[core.Driver]bool{
 	core.DriverPostgres: true,
+	core.DriverMSSQL:    true,
 }
 
 type envelope struct {
@@ -195,7 +205,12 @@ func Validate(r Record) error {
 	if strings.TrimSpace(r.Host) == "" {
 		return core.NewError(core.ErrInvalid, "assets.validate", "主机地址不能为空", nil)
 	}
-	if strings.ContainsAny(r.Host, ",@/\\ \t\r\n\x00") {
+	if isNamedPipeHost(r.Driver, r.Host) {
+		// 本机 SQL Server 命名管道：允许反斜杠、$、点与连字符，禁止空白与控制字符。
+		if strings.ContainsAny(r.Host, " \t\r\n\x00") {
+			return core.NewError(core.ErrInvalid, "assets.validate", "命名管道地址含非法字符", nil)
+		}
+	} else if strings.ContainsAny(r.Host, ",@/\\ \t\r\n\x00") {
 		return core.NewError(core.ErrInvalid, "assets.validate", "主机地址含非法字符", nil)
 	}
 	if r.Port < 1 || r.Port > 65535 {

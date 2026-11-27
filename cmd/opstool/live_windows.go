@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"opstool/internal/adapters/mssql"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/assets"
@@ -70,6 +71,9 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 		catalog:     browse.NewService(events, creds), queries: coreexec.NewService(events, creds),
 		exports: export.NewService(events),
 	}
+	ms := mssql.New()
+	b.connections.RegisterDialer(core.DriverMSSQL, ms)
+	b.catalog.RegisterReader(core.DriverMSSQL, ms)
 	b.connections.RegisterDialer(core.DriverPostgres, pg)
 	b.catalog.RegisterReader(core.DriverPostgres, pg)
 	b.queries.RegisterRunner(core.DriverPostgres, pg)
@@ -166,8 +170,12 @@ func (d *nativeWindow) reloadLiveAssets() {
 		if rec.Environment == core.EnvProduction {
 			env = envProd
 		}
+		label := "PostgreSQL"
+		if rec.Driver == core.DriverMSSQL {
+			label = "SQL Server"
+		}
 		d.app.assets = append(d.app.assets, asset{
-			id: string(rec.ID), name: rec.Name, env: env, driver: "PostgreSQL", host: rec.Host,
+			id: string(rec.ID), name: rec.Name, env: env, driver: label, host: rec.Host,
 			port: strconv.Itoa(rec.Port), db: rec.Database, kind: moduleSQL, readOnly: true,
 		})
 	}

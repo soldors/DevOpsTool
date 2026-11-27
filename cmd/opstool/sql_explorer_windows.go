@@ -91,7 +91,7 @@ func (d *nativeWindow) hasSQLExplorer() bool {
 
 func (d *nativeWindow) explorerAsset(s *session, assetID string) {
 	record, ok := d.live.assets.Get(core.AssetID(assetID))
-	if !ok || record.Driver != core.DriverPostgres {
+	if !ok || (record.Driver != core.DriverPostgres && record.Driver != core.DriverMSSQL) {
 		return
 	}
 	e := s.explorerState()

@@ -18,6 +18,7 @@ type Driver string
 
 const (
 	DriverPostgres Driver = "postgres"
+	DriverMSSQL    Driver = "mssql"
 	DriverHTTP     Driver = "http"
 	DriverSSH      Driver = "ssh"
 	DriverSFTP     Driver = "sftp"
