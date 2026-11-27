@@ -787,6 +787,13 @@ func TestTaskDifferentTargetsCommitIndependently(t *testing.T) {
 		}
 	}
 	localDir := t.TempDir()
+	// G83：让两份目标在授权时已存在（绑定非空指纹），走允许覆盖路径；
+	// 异目标并行性由两份提交同时到达提交点证明。
+	for _, p := range []string{filepath.Join(localDir, "a.bin"), filepath.Join(localDir, "b.bin")} {
+		if err := os.WriteFile(p, []byte("pre-existing "+filepath.Base(p)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	arrived := make(chan struct{}, 2)
 	release := make(chan struct{})
 	var once sync.Once
@@ -819,6 +826,9 @@ func TestTaskDifferentTargetsCommitIndependently(t *testing.T) {
 	for _, spec := range []TransferTaskSpec{specA, specB} {
 		if waitForTaskTerminal(t, m, spec.TaskID, 15*time.Second) != TaskSucceeded {
 			t.Fatalf("异目标任务 %s 应成功", spec.TaskID)
+		}
+		if sha256OfFile(t, spec.LocalPath) != sha256OfFile(t, filepath.Join(root, spec.RemotePath)) {
+			t.Fatalf("异目标任务 %s 提交内容应与远端一致", spec.TaskID)
 		}
 	}
 	if residue := tempResidue(t, localDir); residue != 0 {
@@ -913,5 +923,140 @@ func TestTaskCommitAbortsWhenTargetUnverifiable(t *testing.T) {
 	}
 	if residue := tempResidue(t, localDir); residue != 0 {
 		t.Fatalf("临时残留 %d", residue)
+	}
+}
+
+// G83 · 授权时目标不存在：即使 Overwrite=true 也走原子拒绝覆盖路径。
+// 无竞争场景：下载成功、字节完整、允许覆盖的提交函数调用数为 0。
+func TestTaskAbsentTargetUsesAtomicRejectCommit(t *testing.T) {
+	srv, m, _, root := sftpFixture(t)
+	src := filepath.Join(root, "absent.bin")
+	content := strings.Repeat("A83", 1<<16)
+	if err := os.WriteFile(src, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	localDir := t.TempDir()
+	local := filepath.Join(localDir, "absent.bin")
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+
+	overwriteCalls := 0
+	m.SetReplaceFileForTest(func(from, to string) error {
+		overwriteCalls++
+		return os.Rename(from, to)
+	})
+	spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "absent.bin", local, true)
+	if _, err := m.DownloadTask(context.Background(), spec, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	if waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) != TaskSucceeded {
+		t.Fatalf("无竞争新建目标应成功: %s", taskDesc(m, spec.TaskID))
+	}
+	if overwriteCalls != 0 {
+		t.Fatalf("授权时不存在应零次覆盖提交: calls=%d", overwriteCalls)
+	}
+	if sha256OfFile(t, local) != sha256OfFile(t, src) {
+		t.Fatal("最终内容应与远端一致")
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("临时残留 %d", residue)
+	}
+}
+
+// G83 · 授权时目标不存在，最终核验通过后被其他写者抢先创建：
+// commitNewFile 原子拒绝 → target-conflict，对方文件原样保留（SHA256
+// 不变），尝试恰一个终态，临时文件零残留；原链重新确认后可覆盖。
+func TestTaskAbsentTargetRacedCreationConflicts(t *testing.T) {
+	srv, m, events, root := sftpFixture(t)
+	if err := os.WriteFile(filepath.Join(root, "raced.bin"), []byte(strings.Repeat("R83", 1<<18)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	localDir := t.TempDir()
+	local := filepath.Join(localDir, "raced.bin")
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	const racer = "racer-created-after-verification"
+
+	var muE sync.Mutex
+	var gotE []core.Event
+	events.Subscribe(func(ev core.Event) { muE.Lock(); gotE = append(gotE, ev); muE.Unlock() })
+
+	// 门掣下载（连接建立前配置），提交前的探针注入"其他写者抢先创建"。
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	letGo := func() { releaseOnce.Do(func() { close(release) }) }
+	srv.GateSFTPOutput(64<<10, release)
+	t.Cleanup(letGo)
+
+	spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "raced.bin", local, true)
+	id, err := m.DownloadTask(context.Background(), spec, secrets, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 等待进入门掣传输（临时文件出现）后再配置探针，保证注入发生在
+	// 最终核验之后的提交窗口内。
+	deadline := time.Now().Add(10 * time.Second)
+	gated := false
+	for time.Now().Before(deadline) {
+		entries, _ := os.ReadDir(localDir)
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".sftpdl-") {
+				gated = true
+			}
+		}
+		if gated {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !gated {
+		t.Fatal("未进入门掣传输阶段")
+	}
+	m.SetPreCommitProbeForTest(func() {
+		if err := os.WriteFile(local, []byte(racer), 0o600); err != nil {
+			t.Errorf("探针创建失败: %v", err)
+		}
+	})
+	letGo()
+
+	if waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) != TaskConflict {
+		t.Fatalf("抢先创建应 target-conflict: %s", taskDesc(m, spec.TaskID))
+	}
+	if _, _, lastErr := m.TaskState(spec.TaskID); lastErr == nil ||
+		!core.IsKind(lastErr, core.ErrState) || !strings.Contains(lastErr.Message, "目标已被其他程序创建") {
+		t.Fatalf("应返回明确的冲突错误: %v", lastErr)
+	}
+	// 对方文件原样保留（SHA256 对照）。
+	if got, _ := os.ReadFile(local); string(got) != racer {
+		t.Fatalf("抢先创建的文件被改动: %q", got)
+	}
+	// 尝试恰一个终态。
+	terminals := 0
+	muE.Lock()
+	for _, ev := range gotE {
+		if ev.ID == string(id) {
+			switch ev.State {
+			case "succeeded", "failed", "canceled":
+				terminals++
+			}
+		}
+	}
+	muE.Unlock()
+	if terminals != 1 {
+		t.Fatalf("终态事件数 %d 不等于 1", terminals)
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("临时残留 %d", residue)
+	}
+	// 原链重新确认覆盖（绑定对方文件当前内容）→ 完整提交远端内容。
+	if err := m.ReconfirmOverwrite(spec.TaskID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.RetryTask(context.Background(), spec.TaskID, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	if waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) != TaskSucceeded {
+		t.Fatal("重新确认后应完整提交")
+	}
+	if sha256OfFile(t, local) != sha256OfFile(t, filepath.Join(root, "raced.bin")) {
+		t.Fatal("重新确认提交后 SHA256 不一致")
 	}
 }

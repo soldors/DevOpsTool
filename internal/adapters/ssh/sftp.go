@@ -117,6 +117,9 @@ type TransferManager struct {
 	// 同路径互斥、不同路径并行；下载过程不经过门控。
 	commitMu    sync.Mutex
 	commitGates map[string]*sync.Mutex
+	// preCommitProbeFn 是测试注入点（G83）：最终核验之后、提交执行之前
+	// 调用，用于确定性复现"核验后目标被外部抢先创建"。
+	preCommitProbeFn func()
 	wg          sync.WaitGroup
 	closed      bool
 	// progressEvery 每多少字节发布一次进度。
@@ -293,7 +296,13 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	// 不承诺拦截外部写者在核验之后的写入。
 	gate := m.commitGateFor(localPath)
 	gate.Lock()
+	committedOverwrite := false
 	commitErr := func() *core.Error {
+		// G83：仅当"授权时目标确已存在（绑定非空指纹）且当前指纹仍匹配"
+		// 才允许覆盖提交；授权时目标不存在（空指纹）的任务即使持有
+		// Overwrite=true 也走 commitNewFile 原子拒绝覆盖路径——核验通过
+		// 后到提交前被其他写者抢先创建的目标会被明确拒绝，绝不覆盖。
+		authorizedReplace := false
 		if opts.Overwrite {
 			actual, fpErr := fingerprintTarget(localPath)
 			if fpErr != nil {
@@ -301,20 +310,32 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 				// 提交前终止本次尝试，保留原文件。
 				return errTargetUnverifiable(fpErr)
 			}
-			if meta.taskID != "" && actual != meta.targetFingerprint {
-				return errTargetReplaced()
+			if meta.taskID != "" {
+				if actual != meta.targetFingerprint {
+					return errTargetReplaced()
+				}
+				authorizedReplace = meta.targetFingerprint != ""
+			} else {
+				authorizedReplace = true // 直发下载（无任务链）沿用覆盖语义
 			}
 		}
+		if probe := m.preCommitProbe(); probe != nil {
+			probe() // 测试注入点：最终核验之后、提交执行之前（G83 回归）
+		}
 		commit := commitNewFile
-		if opts.Overwrite {
+		if authorizedReplace {
 			commit = m.replaceFile
 		}
 		if err := commit(tempName, localPath); err != nil {
-			if !opts.Overwrite && errors.Is(err, os.ErrExist) {
+			if !authorizedReplace && errors.Is(err, os.ErrExist) {
+				if meta.taskID != "" && opts.Overwrite && meta.targetFingerprint == "" {
+					return errTargetCreatedExternally()
+				}
 				return errTargetConflict()
 			}
 			return core.NewError(core.ErrStorage, "sftp.rename", "写入目标文件失败，原文件未改动", err)
 		}
+		committedOverwrite = authorizedReplace
 		return nil
 	}()
 	gate.Unlock()
@@ -322,7 +343,11 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		cleanup()
 		return nil, m.fail(ctx, id, remotePath, commitErr, meta)
 	}
-	if !opts.Overwrite {
+	// G83：以实际选择的提交方式决定是否清理临时名——commitNewFile
+	// 成功后目标名已链接/移动，临时名必须移除（非 Windows 硬链接
+	// 成功后临时名仍在，尤其如此；Windows MoveFileEx 消费临时名，
+	// 多余清理是无害的 no-op）。
+	if !committedOverwrite {
 		cleanup()
 	}
 	outcome := &TransferOutcome{
@@ -356,6 +381,13 @@ func errTargetReplaced() *core.Error {
 func errTargetUnverifiable(err error) *core.Error {
 	return core.NewError(core.ErrStorage, "sftp.rename",
 		"无法验证目标文件状态，已中止覆盖提交，原文件未改动", err)
+}
+
+// errTargetCreatedExternally 是"授权时目标不存在、提交时已被其他写者
+// 创建"的冲突错误（G83）：对方文件保留，可在原链内重新确认覆盖。
+func errTargetCreatedExternally() *core.Error {
+	return core.NewError(core.ErrState, "sftp.rename",
+		"目标已被其他程序创建，超出本次授权（授权时目标不存在），需重新确认覆盖，对方文件保留", nil)
 }
 
 // withAttemptMeta / withAttemptMetaOutcome 把任务恢复链元数据并入事件载荷。
@@ -459,6 +491,21 @@ func (m *TransferManager) Close() {
 	}
 	m.mu.Unlock()
 	m.wg.Wait()
+}
+
+// preCommitProbe 返回当前测试注入回调（无则 nil）。
+func (m *TransferManager) preCommitProbe() func() {
+	m.commitMu.Lock()
+	defer m.commitMu.Unlock()
+	return m.preCommitProbeFn
+}
+
+// SetPreCommitProbeForTest 设置最终核验后、提交前的注入回调（G83 回归用）。
+// 传 nil 清除。生产路径为 nil。
+func (m *TransferManager) SetPreCommitProbeForTest(fn func()) {
+	m.commitMu.Lock()
+	m.preCommitProbeFn = fn
+	m.commitMu.Unlock()
 }
 
 // commitGateFor 返回按归一化目标路径的提交门控（G82）。

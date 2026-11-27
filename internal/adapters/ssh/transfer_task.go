@@ -315,5 +315,6 @@ func fingerprintTarget(path string) (string, error) {
 func isTargetConflictError(err *core.Error) bool {
 	return err != nil && core.IsKind(err, core.ErrState) &&
 		(strings.Contains(err.Message, "目标文件已存在") ||
-			strings.Contains(err.Message, "目标文件已变化"))
+			strings.Contains(err.Message, "目标文件已变化") ||
+			strings.Contains(err.Message, "目标已被其他程序创建"))
 }
