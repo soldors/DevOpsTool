@@ -130,45 +130,9 @@ func redirectPolicy(req *http.Request, via []*http.Request) error {
 }
 
 // Send 同步发送请求并返回响应；事件按 sending → 终态发布。
+// 实现体在 retry.go 的 sendOnce（Send 与 SendRetry 共用同一语义）。
 func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets core.Secrets, limit int) (core.RequestID, *Response, error) {
-	if limit <= 0 {
-		limit = core.PreviewByteLimit
-	}
-	if err := validate(frozen); err != nil {
-		return "", nil, err
-	}
-	if err := validateOutboundAuth(frozen, secrets); err != nil {
-		return "", nil, err
-	}
-	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return "", nil, core.NewError(core.ErrState, "http.send", "服务已关闭", nil)
-	}
-	if err := ctx.Err(); err != nil {
-		s.mu.Unlock()
-		return "", nil, classify("http.send", err, secrets)
-	}
-	id := core.NewRequestID()
-	timeout := timeoutOf(frozen)
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	s.tasks[string(id)] = &activeRequest{id: string(id), cancel: cancel}
-	s.wg.Add(1)
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		delete(s.tasks, string(id))
-		s.mu.Unlock()
-		s.wg.Done()
-		cancel()
-	}()
-
-	s.publish(string(id), "sending", nil, nil)
-	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit, outboundSecrets(frozen, secrets))
-	if err != nil {
-		return id, nil, err
-	}
-	return id, resp, nil
+	return s.sendOnce(ctx, frozen, secrets, limit)
 }
 
 // Cancel 取消进行中的请求。
