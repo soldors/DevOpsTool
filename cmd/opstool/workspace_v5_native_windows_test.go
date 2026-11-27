@@ -1,0 +1,130 @@
+package main
+
+// 工作区 v5 原生窗口验收：Scintilla 与卡片边距、分隔条拖动、主题即时切换。
+
+import (
+	"testing"
+
+	"github.com/twgh/xcgui/wapi"
+)
+
+func v5PaneWindow(t *testing.T) (*nativeWindow, *session) {
+	t.Helper()
+	d := d24EditorWindow(t)
+	d.painter = newNativePainter(96, d.app.theme)
+	d.paintHover = &d.windowHover
+	d.app.module = moduleSQL
+	s := d.app.currentSession()
+	if err := d.ensurePane(s); err != nil {
+		t.Fatalf("ensurePane: %v", err)
+	}
+	d.relayout()
+	return d, s
+}
+
+// TestV5PaneInsetClearsCardCorners Scintilla 与卡片圆角/边框之间无 1px 缝隙。
+func TestV5PaneInsetClearsCardCorners(t *testing.T) {
+	for _, dpi := range []int32{96, 144} {
+		d, s := v5PaneWindow(t)
+		d.dpi = dpi
+		rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(1280), Bottom: d.px(860)}
+		d.layout = d.computeLayout(rect)
+		d.relayout()
+		card := wapi.RECT{Left: d.layout.sessionBar.Left, Top: d.layout.sessionBar.Top,
+			Right: d.layout.sessionBar.Right, Bottom: d.layout.editor.Bottom}
+		pane := d.panes[s.id].Bounds()
+		inner := d.editorPaneInner(d.layout)
+		if pane != inner {
+			t.Fatalf("dpi=%d pane=%+v inner=%+v", dpi, pane, inner)
+		}
+		radius := d.px(10)
+		for _, m := range []struct {
+			name       string
+			gap, minIn int32
+		}{
+			{"left", pane.Left - card.Left, d.px(12)},
+			{"right", card.Right - pane.Right, d.px(12)},
+			{"top", pane.Top - card.Top, d.px(6)},
+			{"bottom", card.Bottom - pane.Bottom, d.px(8)},
+		} {
+			if m.gap < m.minIn {
+				t.Fatalf("dpi=%d %s gap=%d < %d", dpi, m.name, m.gap, m.minIn)
+			}
+		}
+		// 左右内缩必须大于卡片圆角半径，圆角区域才不会被方角子窗覆盖。
+		if pane.Left-card.Left <= radius || card.Right-pane.Right <= radius {
+			t.Fatalf("dpi=%d 内缩未超过圆角半径", dpi)
+		}
+		if pane.Bottom >= card.Bottom || pane.Right >= card.Right {
+			t.Fatalf("dpi=%d 子窗越出卡片", dpi)
+		}
+	}
+}
+
+// TestV5SplitterDragResizesPanesWithoutOverlap 拖动分隔条同步调整两张卡片与子窗。
+func TestV5SplitterDragResizesPanesWithoutOverlap(t *testing.T) {
+	d, s := v5PaneWindow(t)
+	// 用真实窗口尺寸驱动布局，保证 relayout 与断言同源。
+	wapi.SetWindowPos(d.hwnd, 0, 0, 0, d.px(1280), d.px(860), 0x0002|0x0004)
+	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(1280), Bottom: d.px(860)}
+	if got, ok := func() (wapi.RECT, bool) { var r wapi.RECT; return r, wapi.GetClientRect(d.hwnd, &r) }(); ok {
+		rect = got
+	}
+	d.layout = d.computeLayout(rect)
+	d.relayout()
+	surface, _, ok := newIconBitmap(0, d.px(1280))
+	if !ok {
+		t.Skip("no memory DIB")
+	}
+	defer surface.release()
+	d.paintFrame(surface.dc, d.layout.client, false) // 建立命中区（分隔条等）
+	pane := d.panes[s.id]
+	before := pane.Bounds()
+	split := d.layout.splitter
+	d.onMouseDown(uintptr(split.Left+d.px(40)) | uintptr((split.Top+(split.Bottom-split.Top)/2)<<16))
+	if !d.dragSplit {
+		t.Fatal("分隔条未进入拖动")
+	}
+	// 向上拖 80 逻辑像素：结果区变高、编辑器变矮。
+	moveY := split.Top + (split.Bottom-split.Top)/2 - d.px(80)
+	ratioBefore := d.app.resultsHeightRatio
+	d.onMouseMove(uintptr(split.Left+d.px(40)) | uintptr(moveY<<16))
+	if d.app.resultsHeightRatio <= ratioBefore {
+		t.Fatalf("拖动未改变结果区比例: %v -> %v", ratioBefore, d.app.resultsHeightRatio)
+	}
+	after := pane.Bounds()
+	if after.Bottom >= before.Bottom {
+		t.Fatalf("编辑器未变矮: %d -> %d", before.Bottom, after.Bottom)
+	}
+	if !(d.layout.splitter.Top > d.layout.editor.Top && d.layout.splitter.Bottom < d.layout.results.Bottom) {
+		t.Fatalf("分隔条跑出两张卡片之间: %+v", d.layout.splitter)
+	}
+	if d.layout.editor.Bottom != d.layout.splitter.Top || d.layout.results.Top != d.layout.splitter.Bottom {
+		t.Fatalf("卡片与间隙未对齐: editor=%d split=%d results=%d",
+			d.layout.editor.Bottom, d.layout.splitter.Top, d.layout.results.Top)
+	}
+	d.onMouseUp(uintptr(split.Left+d.px(40)) | uintptr(moveY<<16))
+	if d.dragSplit || d.splitterCaptured {
+		t.Fatal("松开后拖动状态未复位")
+	}
+}
+
+// TestV5ThemeSwitchAppliesToScintilla 深浅主题切换即时下发到每个编辑器。
+func TestV5ThemeSwitchAppliesToScintilla(t *testing.T) {
+	d, s := v5PaneWindow(t)
+	pane := d.panes[s.id]
+	if pane.Dark() {
+		t.Fatal("默认应为浅色")
+	}
+	d.setNativeTheme(true)
+	if !pane.Dark() {
+		t.Fatal("切到深色后 Scintilla 未更新")
+	}
+	if !d.app.theme.dark {
+		t.Fatal("窗口主题未更新")
+	}
+	d.setNativeTheme(false)
+	if pane.Dark() {
+		t.Fatal("切回浅色后 Scintilla 未更新")
+	}
+}

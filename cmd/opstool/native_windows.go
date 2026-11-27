@@ -426,7 +426,7 @@ func (d *nativeWindow) relayout() {
 	if d.app.module == moduleSQL {
 		pane, ok := d.panes[d.sessionID()]
 		if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
-			inner := wapi.RECT{Left: l.editor.Left + d.px(12), Top: l.editor.Top + d.px(6), Right: l.editor.Right - d.px(12), Bottom: l.editor.Bottom - d.px(8)}
+			inner := d.editorPaneInner(l)
 			if inner.Bottom > inner.Top && inner.Right > inner.Left {
 				pane.Resize(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-inner.Top)
 			}
@@ -826,3 +826,15 @@ func (d *nativeWindow) drainPending() {
 	}
 }
 
+// editorPaneInner 返回 Scintilla 子窗口相对卡片的内缩矩形。
+//
+// 约束：左右各 12px、上 6px、下 8px；卡片圆角 10px，左右内缩大于圆角半径，
+// 因此子窗口四角不会压到卡片圆角，也不会出现 1px 缝隙（边框始终可见）。
+func (d *nativeWindow) editorPaneInner(l layout) wapi.RECT {
+	return wapi.RECT{
+		Left:   l.editor.Left + d.px(12),
+		Top:    l.editor.Top + d.px(6),
+		Right:  l.editor.Right - d.px(12),
+		Bottom: l.editor.Bottom - d.px(8),
+	}
+}

@@ -159,6 +159,7 @@ type Pane struct {
 	braceCaret                                    int
 	braceRevision                                 uint64
 	braceCache                                    bool
+	dark                                          bool
 }
 
 func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut) bool) (*Pane, error) {
@@ -229,6 +230,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
 	// Scintilla converts points using its device context DPI. A forced workbench
 	// DPI changes the target size while leaving that device context unchanged.
+	p.dark = dark
 	deviceDPI := p.deviceDPI(dpi)
 	editorFontSize := scintillaPointSize(13, dpi, deviceDPI)
 	lineNumberFontSize := scintillaPointSize(11, dpi, deviceDPI)
@@ -606,3 +608,9 @@ func (p *Pane) highlightBraces() {
 	}
 	p.send(sciBraceHighlight, ^uintptr(0), ^uintptr(0))
 }
+
+// Dark 报告最近一次 ApplyTheme 使用的主题（浅/深），用于主题切换回归。
+func (p *Pane) Dark() bool { return p.dark }
+
+// Bounds 返回编辑器子窗口当前客户区矩形（父窗口坐标）。
+func (p *Pane) Bounds() wapi.RECT { return p.bounds }

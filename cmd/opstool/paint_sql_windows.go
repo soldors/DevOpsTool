@@ -40,7 +40,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 
 	d.wsSplitter(dc, l.splitter, pal, d.hoverIn(l.splitter))
 	// 拖拽热区（间隙内全部可拖）。
-	d.hits.addFocus(l.splitter, act("split", "", 0), "拖动调整上下高度")
+	d.hits.addFocus(l.splitter, act("splitter", "", 0), "拖动调整上下高度")
 
 	restoreResults := clipRoundRect(dc, resultCard, d.px(10))
 	d.paintResults(dc, l)
