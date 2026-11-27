@@ -1,141 +1,205 @@
 package main
 
-// v4 主窗口 1px 外边框：颜色/单像素/最大化隐藏/命中热区/激活切换。
-
 import (
+	"fmt"
+	"runtime"
 	"testing"
+	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
 )
 
-// TestV4OuterBorderActiveAndInactiveColors 聚焦/失焦与浅色/深色边框颜色。
+func borderTestWindow(t *testing.T, dpi int32, dark bool) *nativeWindow {
+	t.Helper()
+	d := &nativeWindow{app: newWorkbenchState(), dpi: dpi}
+	d.app.theme = newTheme(dark)
+	d.painter = newNativePainter(dpi, d.app.theme)
+	d.paintHover = &d.windowHover
+	t.Cleanup(d.painter.release)
+	return d
+}
+
 func TestV4OuterBorderActiveAndInactiveColors(t *testing.T) {
-	const w, h = 1200, 760
-	d, _ := v33win(t)
-	edge := d.px(w)
-	surface, pixels, ok := newIconBitmap(0, edge)
-	if !ok {
-		t.Skip("no memory DIB")
-	}
-	defer surface.release()
-	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(w), Bottom: d.px(h)}
-	draw := func() uint32 {
-		d.layout = d.computeLayout(rect)
-		d.paintFrame(surface.dc, d.layout.client, false)
-		flushIconGDI.Call()
-		return pixels[int(d.px(h)/2)*int(edge)+0] & 0xffffff
-	}
-	d.app.theme = newTheme(false)
-	d.painter = newNativePainter(96, d.app.theme)
-	d.active = true
-	if got := draw(); got != borderLightActive {
-		t.Fatalf("light active border=%06X want %06X", got, borderLightActive)
-	}
-	d.active = false
-	if got := draw(); got != borderLightInactive {
-		t.Fatalf("light inactive border=%06X want %06X", got, borderLightInactive)
-	}
-	d.app.theme = newTheme(true)
-	d.painter = newNativePainter(96, d.app.theme)
-	d.active = true
-	if got := draw(); got != borderDarkActive {
-		t.Fatalf("dark active border=%06X want %06X", got, borderDarkActive)
-	}
-	d.active = false
-	if got := draw(); got != borderDarkInactive {
-		t.Fatalf("dark inactive border=%06X want %06X", got, borderDarkInactive)
+	for _, tc := range []struct {
+		name         string
+		dark, active bool
+		color        uint32
+	}{
+		{"light-active", false, true, borderLightActive},
+		{"light-inactive", false, false, borderLightInactive},
+		{"dark-active", true, true, borderDarkActive},
+		{"dark-inactive", true, false, borderDarkInactive},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			d := borderTestWindow(t, 96, tc.dark)
+			d.active = tc.active
+			const width, height = 1100, 700
+			surface, pixels, ok := newIconBitmap(0, width)
+			if !ok {
+				t.Fatal("create border bitmap")
+			}
+			defer surface.release()
+			d.paintFrame(surface.dc, box(0, 0, width, height), false)
+			flushIconGDI.Call()
+			if got := pixels[height/2*width] & 0xffffff; got != tc.color {
+				t.Fatalf("border=%06X, want %06X", got, tc.color)
+			}
+		})
 	}
 }
 
-// TestV4OuterBorderIsOnePhysicalPixel 96/144/192 DPI 下均只占 1 物理像素。
 func TestV4OuterBorderIsOnePhysicalPixel(t *testing.T) {
-	for _, dpi := range []int32{96, 144, 192} {
-		d, _ := v33win(t)
-		d.dpi = dpi
-		d.painter = newNativePainter(dpi, d.app.theme)
-		d.active = true
-		const w, h = 1200, 760
-		edge := d.px(w)
-		surface, pixels, ok := newIconBitmap(0, edge)
-		if !ok {
-			t.Skip("no memory DIB")
-		}
-		rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(w), Bottom: d.px(h)}
-		d.layout = d.computeLayout(rect)
-		d.paintFrame(surface.dc, d.layout.client, false)
-		flushIconGDI.Call()
-		midX, midY := int(d.px(w)/2), int(d.px(h)/2)
-		top0 := pixels[0*int(edge)+midX] & 0xffffff
-		top1 := pixels[1*int(edge)+midX] & 0xffffff
-		left0 := pixels[midY*int(edge)+0] & 0xffffff
-		left1 := pixels[midY*int(edge)+1] & 0xffffff
-		if top0 != borderLightActive || left0 != borderLightActive {
-			t.Fatalf("dpi=%d border color top=%06X left=%06X", dpi, top0, left0)
-		}
-		if top1 == borderLightActive && left1 == borderLightActive {
-			t.Fatalf("dpi=%d border appears thicker than 1px", dpi)
-		}
-		bottom := pixels[(int(d.px(h))-1)*int(edge)+midX] & 0xffffff
-		right := pixels[midY*int(edge)+int(d.px(w))-1] & 0xffffff
-		if bottom != borderLightActive || right != borderLightActive {
-			t.Fatalf("dpi=%d bottom=%06X right=%06X", dpi, bottom, right)
-		}
-		surface.release()
+	for _, dpi := range []int32{96, 120, 144, 192} {
+		t.Run(fmt.Sprintf("%d", dpi), func(t *testing.T) {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			d := borderTestWindow(t, dpi, false)
+			d.active = true
+			w, h := d.px(1100), d.px(700)
+			surface, pixels, ok := newIconBitmap(0, w)
+			if !ok {
+				t.Fatal("create border bitmap")
+			}
+			defer surface.release()
+			d.paintFrame(surface.dc, box(0, 0, w, h), false)
+			flushIconGDI.Call()
+			for i, points := range [][2]int32{
+				{w / 2, w + w/2},
+				{h / 2 * w, h/2*w + 1},
+				{(h-1)*w + w/2, (h-2)*w + w/2},
+				{h/2*w + w - 1, h/2*w + w - 2},
+			} {
+				edge, inner := pixels[points[0]]&0xffffff, pixels[points[1]]&0xffffff
+				if edge != borderLightActive || inner == borderLightActive {
+					t.Fatalf("edge %d: got outer=%06X inner=%06X", i, edge, inner)
+				}
+			}
+		})
 	}
 }
 
-// TestV4OuterBorderHiddenWhenMaximized 最大化时不绘制外框。
 func TestV4OuterBorderHiddenWhenMaximized(t *testing.T) {
-	d, _ := v33win(t)
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d := borderTestWindow(t, 96, false)
 	d.active = true
-	d.maximized = true
-	const w, h = 1200, 760
-	edge := d.px(w)
-	surface, pixels, ok := newIconBitmap(0, edge)
+	const width, height = 1100, 700
+	surface, pixels, ok := newIconBitmap(0, width)
 	if !ok {
-		t.Skip("no memory DIB")
+		t.Fatal("create border bitmap")
 	}
 	defer surface.release()
-	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(w), Bottom: d.px(h)}
-	d.layout = d.computeLayout(rect)
-	d.paintFrame(surface.dc, d.layout.client, false)
-	flushIconGDI.Call()
-	midX := int(d.px(w) / 2)
-	if got := pixels[0*int(edge)+midX] & 0xffffff; got == borderLightActive || got == borderLightInactive {
-		t.Fatalf("maximized window still painted border %06X", got)
+	draw := func() uint32 {
+		d.paintFrame(surface.dc, box(0, 0, width, height), false)
+		flushIconGDI.Call()
+		return pixels[width/2] & 0xffffff
 	}
-	if d.outerInset() != 0 {
-		t.Fatalf("maximized inset=%d", d.outerInset())
+	d.maximized = true
+	if got := draw(); got == borderLightActive || d.outerInset() != 0 {
+		t.Fatalf("maximized border=%06X inset=%d", got, d.outerInset())
 	}
 	d.maximized = false
-	if d.outerInset() != 1 {
-		t.Fatalf("restored inset=%d", d.outerInset())
+	if got := draw(); got != borderLightActive || d.outerInset() != 1 {
+		t.Fatalf("restored border=%06X inset=%d", got, d.outerInset())
 	}
 }
 
-// TestV4ResizeHitZonesAfterBorder 边框加入后四边/四角缩放手势仍可用。
 func TestV4ResizeHitZonesAfterBorder(t *testing.T) {
-	d := makeAnchorWindow()
-	d.active = true
-	const w, h = 1200, 760
-	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(w), Bottom: d.px(h)}
-	cases := []struct {
-		name string
-		x, y int32
-		want uintptr
-	}{
-		{"left", 1, d.px(h) / 2, 10},
-		{"right", d.px(w) - 2, d.px(h) / 2, 11},
-		{"top", d.px(w) / 2, 1, 12},
-		{"bottom", d.px(w) / 2, d.px(h) - 2, 15},
-		{"top-left", 1, 1, 13},
-		{"top-right", d.px(w) - 2, 1, 14},
-		{"bottom-left", 1, d.px(h) - 2, 16},
-		{"bottom-right", d.px(w) - 2, d.px(h) - 2, 17},
-	}
-	for _, c := range cases {
-		if got := d.hitTestClient(rect, c.x, c.y); got != c.want {
-			t.Fatalf("%s hit=%d want=%d", c.name, got, c.want)
+	for _, dpi := range []int32{96, 144, 192} {
+		d := borderTestWindow(t, dpi, false)
+		w, h := d.px(1100), d.px(700)
+		rect := box(0, 0, w, h)
+		for _, c := range []struct {
+			x, y int32
+			want uintptr
+		}{
+			{1, h / 2, 10}, {w - 2, h / 2, 11},
+			{w / 2, 1, 12}, {w / 2, h - 2, 15},
+			{1, 1, 13}, {w - 2, 1, 14}, {1, h - 2, 16}, {w - 2, h - 2, 17},
+		} {
+			if got := d.hitTestClient(rect, c.x, c.y); got != c.want {
+				t.Fatalf("dpi=%d (%d,%d) hit=%d, want %d", dpi, c.x, c.y, got, c.want)
+			}
+		}
+		d.maximized = true
+		if got := d.hitTestClient(rect, 1, h/2); got != hitClient {
+			t.Fatalf("maximized left edge hit=%d", got)
 		}
 	}
+}
+
+func TestV4OuterBorderNativeWindowMessages(t *testing.T) {
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
+	d := borderTestWindow(t, 96, false)
+	// Exercise the production window procedure on a hidden window.
+	d.app.sessions = nil
+	previous := nativeUI
+	nativeUI = d
+	t.Cleanup(func() {
+		nativeUI = nil
+		if d.hwnd != 0 {
+			wapi.DestroyWindow(d.hwnd)
+		}
+		if d.instance != 0 {
+			class, _ := windows.UTF16PtrFromString(nativeClass)
+			user32.NewProc("UnregisterClassW").Call(uintptr(unsafe.Pointer(class)), d.instance)
+			runtime.KeepAlive(class)
+		}
+		nativeUI = previous
+	})
+	if err := d.create(); err != nil {
+		t.Fatal(err)
+	}
+	send := func(message uint32, value uintptr) { wapi.SendMessageW(d.hwnd, message, value, 0) }
+	send(wapi.WM_ACTIVATE, 1)
+	if !d.active {
+		t.Fatal("WM_ACTIVATE did not set the border state")
+	}
+	send(wmNCActivate, 0)
+	if d.active {
+		t.Fatal("WM_NCACTIVATE did not clear the border state")
+	}
+	send(wmNCActivate, 1)
+	send(wapi.WM_ACTIVATE, 0)
+	if d.active {
+		t.Fatal("WA_INACTIVE left the border active")
+	}
+	send(wapi.WM_SIZE, wapi.SIZE_MAXIMIZED)
+	if d.outerInset() != 0 {
+		t.Fatal("WM_SIZE maximize left the border visible")
+	}
+	send(wapi.WM_SIZE, wapi.SIZE_RESTORED)
+	if d.outerInset() != 1 {
+		t.Fatal("WM_SIZE restore did not restore the border")
+	}
+
+	if !dwmCompositionEnabled() {
+		if d.updateWindowShadow() {
+			t.Fatal("reported a DWM frame on a desktop without composition")
+		}
+		t.Log("DWM composition unavailable; pixel tests cover the fallback border")
+		return
+	}
+	if !d.updateWindowShadow() {
+		t.Fatal("DWM rejected the frame extension")
+	}
+	getAttribute := dwmapi.NewProc("DwmGetWindowAttribute")
+	if err := getAttribute.Find(); err != nil {
+		t.Fatal(err)
+	}
+	if !setDWMNonClientRendering(d.hwnd, false) {
+		t.Fatal("could not simulate a compositor configuration change")
+	}
+	send(wmDWMCompositionChanged, 0)
+	var enabled int32
+	const dwmwaNCRenderingEnabled = 1
+	status, _, _ := getAttribute.Call(d.hwnd, dwmwaNCRenderingEnabled, uintptr(unsafe.Pointer(&enabled)), unsafe.Sizeof(enabled))
+	if status != 0 || enabled == 0 {
+		t.Fatalf("composition change did not restore non-client rendering: HRESULT 0x%x, enabled=%d", status, enabled)
+	}
+	t.Log("DWM accepted the frame extension and reported non-client rendering enabled")
 }

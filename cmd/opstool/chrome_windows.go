@@ -248,13 +248,12 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 	}
 	d.paintToast(dc, l)
-	// v4：最后绘制 1px 外边框，避免被子控件遮挡。
-	d.paintOuterBorder(dc, rect)
 	d.restorePaintedFocus(target)
 	d.clampFocusIndex()
 	if d.keyboardFocus {
 		d.paintFocusRing(dc)
 	}
+	d.paintOuterBorder(dc, rect)
 }
 
 // paintFocusRing 在当前键盘焦点区域绘制 2 逻辑像素 Accent 边框（D25/D48）。
@@ -383,11 +382,23 @@ func applyDWMDecoration(hwnd uintptr) {
 	if dwmSetWindowAttr.Find() != nil {
 		return
 	}
-	nonClientPolicy := uint32(1) // DWMNCRP_DISABLED
-	dwmSetWindowAttr.Call(hwnd, 2, uintptr(unsafe.Pointer(&nonClientPolicy)), 4)
+	setDWMNonClientRendering(hwnd, false)
 	corner, border := uint32(1), uint32(0xfffffffe)
 	dwmSetWindowAttr.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
 	dwmSetWindowAttr.Call(hwnd, 34, uintptr(unsafe.Pointer(&border)), 4)
+}
+
+func setDWMNonClientRendering(hwnd uintptr, enabled bool) bool {
+	if dwmSetWindowAttr.Find() != nil {
+		return false
+	}
+	const dwmwaNCRenderingPolicy = 2
+	policy := uint32(1) // DWMNCRP_DISABLED
+	if enabled {
+		policy = 2 // DWMNCRP_ENABLED
+	}
+	status, _, _ := dwmSetWindowAttr.Call(hwnd, dwmwaNCRenderingPolicy, uintptr(unsafe.Pointer(&policy)), unsafe.Sizeof(policy))
+	return status == 0
 }
 
 // ---- 弹窗（D12 连接弹窗、SSH 主机密钥确认等复用）----

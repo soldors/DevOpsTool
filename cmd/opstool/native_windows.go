@@ -282,14 +282,14 @@ func (d *nativeWindow) create() error {
 		return fmt.Errorf("创建 Win32 主窗口失败")
 	}
 	applyDWMDecoration(d.hwnd)
-	enableDWMShadow(d.hwnd)
+	d.updateWindowShadow()
 	// 预先为初始会话创建 Scintilla 面板。
 	for _, s := range d.app.sessions {
 		if err := d.ensurePane(s); err != nil {
 			return err
 		}
 	}
-	d.active = true // 创建后前台显示，先按聚焦态绘制边框。
+	d.active = wapi.GetForegroundWindow() == d.hwnd
 	d.ready = true
 	d.relayout()
 	return nil
@@ -655,6 +655,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	}
 	if message == wmNCActivate {
+		if d != nil && d.hwnd == hwnd {
+			d.setActive(wParam != 0)
+		}
 		return 1
 	}
 	if d != nil && d.popup != 0 && d.popup == hwnd {
@@ -676,6 +679,14 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.paintWindow(hwnd, false)
 		d.refreshUIA()
 		return 0
+	case wapi.WM_ACTIVATE:
+		active := uint16(wParam) != 0 // WA_INACTIVE
+		d.setActive(active)
+		if active {
+			d.updateWindowShadow()
+		}
+	case wmDWMCompositionChanged:
+		d.updateWindowShadow()
 	case wapi.WM_MOVE, wapi.WM_SETFOCUS:
 		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
@@ -697,7 +708,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wapi.WM_SIZE:
 		if wParam != wapi.SIZE_MINIMIZED {
-			d.maximized = wParam == wapi.SIZE_MAXIMIZED
+			maximized := wParam == wapi.SIZE_MAXIMIZED
+			if maximized != d.maximized {
+				d.maximized = maximized
+				d.updateWindowShadow()
+			}
 			d.relayout()
 		}
 		d.refreshUIA()

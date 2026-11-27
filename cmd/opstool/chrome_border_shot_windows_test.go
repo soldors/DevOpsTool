@@ -28,16 +28,16 @@ func TestV4WindowBorderShot(t *testing.T) {
 		name   string
 		dark   bool
 		active bool
+		dpi    int32
 	}{
-		{"light-active", false, true},
-		{"light-inactive", false, false},
-		{"dark-active", true, true},
-		{"dark-inactive", true, false},
+		{"light-active", false, true, 96},
+		{"light-inactive", false, false, 96},
+		{"dark-active", true, true, 96},
+		{"dark-inactive", true, false, 96},
+		{"light-active-150pct", false, true, 144},
 	}
 	for _, tc := range cases {
-		d, _ := v33win(t)
-		d.app.theme = newTheme(tc.dark)
-		d.painter = newNativePainter(d.dpi, d.app.theme)
+		d := borderTestWindow(t, tc.dpi, tc.dark)
 		d.active = tc.active
 		const w, h = 1100, 700
 		edge := d.px(w)
