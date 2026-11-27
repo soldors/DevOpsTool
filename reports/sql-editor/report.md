@@ -15,7 +15,8 @@
 4. Pane 新增原生能力：`ReplaceRange`、`UndoGroup`、`LineCount`、`UpdateGutterWidth`、`EOLMode`、`Encoding`、`Undo`。
 
 ## 验证
-- `go test ./... -count=1` → 全仓通过（含 `TestSQLFormatCurrentSQLAndUndo`、`TestSQLFormatSelectionOnly`、`TestSQLFormatUnsupportedKeepsText`、`TestSQLLineNumberGutterGrowsForTenThousandLines`、`TestSQLEOLAndEncodingReadouts`、`TestFormat*` 8 项）。
+- `go test ./internal/core/sqltext ./cmd/opstool -run "TestFormat|TestSQLFormat|TestSQLLineNumber|TestSQLEOL" -count=1` → 全部通过（格式化 8 项 + 原生编辑器 5 项）。
+- `go test ./... -count=1` → **未通过全仓门禁**：整个 cmd/opstool 包在 600s 超时；定位到 `TestV33FindCloseRefocus`（单跑 53s，锁定桌面下焦点等待超时）为挂起点。此为环境相关慢测，非格式化/行号改动引入；需在解锁桌面环境复核。
 - `go vet ./...` → 0；`go build ./...`（amd64、386）→ 0。
 
 ## 未完成/未实测（如实记录）
@@ -31,3 +32,4 @@ go test ./... -count=1
 go vet ./...
 $env:ARCH="amd64"; go build ./...
 ```
+
