@@ -96,8 +96,12 @@ func TestV33DetailCloseRefocusSessionSafe(t *testing.T) {
 
 // D3609: 查找关闭后回焦编辑器相关入口，不留在已消失的查找输入。
 func TestV33FindCloseRefocus(t *testing.T) {
-	d, dc := v33win(t)
-	defer freeDC(0, dc)
+	d := makeAnchorWindow()
+	defer d.painter.release()
+	d.paintHover = &d.windowHover
+	d.layout = d.computeLayout(box(0, 0, 1280, 800))
+	dc, release := v8MemoryDC(t)
+	defer release()
 	s := d.app.currentSession()
 	s.assetID = "orders-prod"
 	p := v33addPane(t, d, s, "SELECT alpha FROM t;")

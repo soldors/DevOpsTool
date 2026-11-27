@@ -6,17 +6,17 @@ import (
 	"strings"
 	"testing"
 
-	"opstool/internal/core/sqltext"
+	"github.com/twgh/xcgui/wapi"
 )
 
 // TestSQLFormatCurrentSQLAndUndo 工具带格式化对真实 Scintilla 缓冲区生效，且一次撤销还原。
 func TestSQLFormatCurrentSQLAndUndo(t *testing.T) {
 	d, s, pane := completionTestWindow(t)
 	pane.SetText("select id, name from users where id = 1")
-	pane.SetCaret(0)
+	pane.SetCaret(7)
 	d.formatCurrentSQL()
 	got := pane.GetText()
-	if !strings.HasPrefix(got, "SELECT id, name\nFROM users") {
+	if got != "SELECT id, name\nFROM users\nWHERE id = 1" {
 		t.Fatalf("formatted text=%q", got)
 	}
 	pane.Undo()
@@ -30,23 +30,20 @@ func TestSQLFormatCurrentSQLAndUndo(t *testing.T) {
 
 // TestSQLFormatSelectionOnly 有选区时只改选区，其余内容逐字保留。
 func TestSQLFormatSelectionOnly(t *testing.T) {
-	_, _, pane := completionTestWindow(t)
+	d, _, pane := completionTestWindow(t)
 	const head = "-- 头部注释，不得改动\n"
 	const tail = "\n-- 尾部注释，不得改动\n"
 	body := "select 1\n"
 	script := head + body + tail
 	pane.SetText(script)
 	start := len(head)
-	pane.SetSelection(start, start+len(body))
-	d := &nativeWindow{app: newAppState()}
-	_ = d
-	formatted, err := sqltext.FormatSQL(pane.GetText()[start : start+len(body)])
-	if err != nil {
-		t.Fatalf("format: %v", err)
-	}
-	pane.UndoGroup(func() { pane.ReplaceRange(start, start+len(body), formatted) })
+	pane.SetSelection(start+len(body), start)
+	d.formatCurrentSQL()
 	if got := pane.GetText(); got != head+"SELECT 1\n"+tail {
 		t.Fatalf("selection format leaked outside range: %q", got)
+	}
+	if anchor, caret := pane.SelectionEndpoints(); anchor != start+len(body) || caret != start {
+		t.Fatalf("reverse selection not preserved: %d, %d", anchor, caret)
 	}
 }
 
@@ -68,14 +65,12 @@ func TestSQLFormatUnsupportedKeepsText(t *testing.T) {
 func TestSQLLineNumberGutterGrowsForTenThousandLines(t *testing.T) {
 	_, _, pane := completionTestWindow(t)
 	pane.SetText("select 1")
-	pane.UpdateGutterWidth(96)
 	small := pane.MarginWidth()
 	var b strings.Builder
 	for i := 0; i < 12000; i++ {
 		b.WriteString("select 1;\n")
 	}
 	pane.SetText(b.String())
-	pane.UpdateGutterWidth(96)
 	large := pane.MarginWidth()
 	if large <= small {
 		t.Fatalf("gutter did not grow: %d -> %d", small, large)
@@ -95,12 +90,25 @@ func TestSQLEOLAndEncodingReadouts(t *testing.T) {
 	if pane.LineCount() != 3 {
 		t.Fatalf("line count=%d", pane.LineCount())
 	}
-	if mode := pane.EOLMode(); mode != 0 && mode != 1 && mode != 2 {
+	if mode := pane.EOLMode(); mode != 0 {
 		t.Fatalf("unexpected EOL mode %d", mode)
 	}
-	if pane.Encoding() != 0 && pane.Encoding() != 65001 {
+	if pane.Encoding() != 65001 {
 		t.Fatalf("unexpected encoding %d", pane.Encoding())
+	}
+	pane.SetText("select 1\nselect 2\n")
+	if mode := pane.EOLMode(); mode != 2 {
+		t.Fatalf("LF should remain the editor's insertion mode, got %d", mode)
 	}
 }
 
-
+func TestSQLEditorAutoIndentsNativeEnter(t *testing.T) {
+	_, _, pane := completionTestWindow(t)
+	const first = "  SELECT 1"
+	pane.SetText(first)
+	pane.SetCaret(len(first))
+	wapi.SendMessageW(pane.Hwnd(), 0x0100, 0x0d, 1) // WM_KEYDOWN, VK_RETURN
+	if got := pane.GetText(); got != first+"\n  " {
+		t.Fatalf("newline lost the current indentation: %q", got)
+	}
+}

@@ -513,12 +513,22 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		d.hits.addFocus(selR, act("conn-open", "", 0), "选择执行连接")
 	}
 
-	// 右侧：光标位置（唯一一处）。编码不再常驻（编码在编辑器内 Superseded，见原值）。
-	ln, col := 1, 1
+	// Keep the readout inside the space to the right of the connection picker.
 	if pane, ok := d.panes[d.sessionID()]; ok {
-		ln, col = pane.CaretLineCol()
+		ln, col := pane.CaretLineCol()
+		label := fmt.Sprintf("第 %d 行, 第 %d 列", ln, col)
+		if pane.Encoding() == 65001 {
+			eol := map[int]string{0: "CRLF", 1: "CR", 2: "LF"}[pane.EOLMode()]
+			full := "UTF-8 · " + eol + " · " + label
+			if textWidth(dc, p.status, full) <= r.Right-selR.Right-px(20) {
+				label = full
+			}
+		}
+		left, right := selR.Right+px(8), r.Right-px(12)
+		if right > left {
+			p.textRight(dc, box(left, r.Top, right-left, r.Bottom-r.Top), p.status, c.Muted, label)
+		}
 	}
-	p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(12), r.Bottom-r.Top), p.status, c.Muted, fmt.Sprintf("第 %d 行, 第 %d 列", ln, col))
 }
 
 func connectionLabel(a *appState) string {

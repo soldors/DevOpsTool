@@ -1,24 +1,21 @@
 package main
 
-// SQL 编辑器截图：真实窗口 + 真实 Scintilla 缓冲区 + GDI 绘制，PrintWindow 抓取。
-// GLM_EDITOR_SHOT=目录 时启用；浅色/深色、常规/窄窗各一张。
+// GLM_EDITOR_SHOT=dir renders the GDI workbench and the live Scintilla child
+// to memory. The capture never reads pixels from the interactive desktop.
 
 import (
-	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
-	"runtime"
+	"strings"
 	"testing"
-	"time"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 )
 
-const editorShotSQL = `-- 订单汇总（脱敏示例）
+const editorShotSQL = `-- 查询示例（仅用于视觉验证）
 WITH recent AS (
   SELECT order_id, customer_id, amount, created_at
   FROM sales.orders
@@ -35,119 +32,97 @@ LIMIT 50;`
 func TestSQLEditorShot(t *testing.T) {
 	out := os.Getenv("GLM_EDITOR_SHOT")
 	if out == "" {
-		t.Skip("GLM_EDITOR_SHOT 未设置")
+		t.Skip("set GLM_EDITOR_SHOT to save editor renderings")
 	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	if err := os.MkdirAll(out, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
+		t.Fatal(err)
 	}
 	cases := []struct {
 		name  string
 		dark  bool
 		width int32
-		high  bool
+		dpi   int32
 	}{
-		{"light-1440", false, 1440, false},
-		{"dark-1440", true, 1440, false},
-		{"light-760", false, 760, false},
-		{"light-1440-150dpi", false, 1440, true},
+		{"light-1440", false, 1440, 96},
+		{"dark-1440", true, 1440, 96},
+		{"light-760", false, 760, 96},
+		{"light-1440-150pct", false, 1440, 144},
 	}
 	for _, tc := range cases {
-		d, _, pane := completionTestWindow(t)
-		d.app.theme = newTheme(tc.dark)
-		d.painter = newNativePainter(d.dpi, d.app.theme)
-		if tc.high {
-			d.dpi = 144
-			d.painter = newNativePainter(144, d.app.theme)
-		}
-		pane.SetText(editorShotSQL)
-		pane.SetCaret(paneLenLine(pane, 9))
-		startLine := paneLenLine(pane, 6)
-		pane.SetSelection(startLine, startLine+12)
-		d.sqlFindOpen()
-		d.find.query = "amount"
-		d.drainPending()
-		wapi.ShowWindow(d.hwnd, 1)
-		wapi.SetWindowPos(d.hwnd, 0, 20, 20, d.px(tc.width), d.px(560), 0x0004|0x0010)
-		d.invalidate()
-		wapi.UpdateWindow(d.hwnd)
-		time.Sleep(150 * time.Millisecond)
-		img := captureWindow(t, d.hwnd)
-		f, err := os.Create(filepath.Join(out, tc.name+".png"))
-		if err != nil {
-			t.Fatalf("create: %v", err)
-		}
-		if err := png.Encode(f, img); err != nil {
-			f.Close()
-			t.Fatalf("encode: %v", err)
-		}
-		f.Close()
-		t.Logf("saved %s (%dx%d)", tc.name, img.Bounds().Dx(), img.Bounds().Dy())
-	}
-}
+		t.Run(tc.name, func(t *testing.T) {
+			d, _, pane := completionTestWindow(t)
+			d.app = newWorkbenchState()
+			d.app.theme = newTheme(tc.dark)
+			d.dpi = tc.dpi
+			d.painter = newNativePainter(tc.dpi, d.app.theme)
+			defer d.painter.release()
+			d.paintHover = &d.windowHover
+			pane.ApplyTheme(tc.dark, tc.dpi)
 
-// paneLenLine 返回第 line 行（0 基）行首的字符偏移。
-func paneLenLine(pane interface{ GetText() string }, line int) int {
-	text := pane.GetText()
-	offset, current := 0, 0
-	for offset < len(text) {
-		if current == line {
-			return offset
-		}
-		if text[offset] == '\n' {
-			current++
-		}
-		offset++
-	}
-	return offset
-}
+			pane.SetText(editorShotSQL)
+			selected := strings.Index(editorShotSQL, "COUNT")
+			pane.SetSelection(selected, selected+len("COUNT"))
 
-// captureWindow 用 PrintWindow 把窗口客户区渲染到内存 DIB 并转成 RGBA。
-func captureWindow(t *testing.T, hwnd uintptr) *image.RGBA {
-	t.Helper()
-	var rect wapi.RECT
-	if !wapi.GetClientRect(hwnd, &rect) {
-		t.Fatal("GetClientRect failed")
+			d.find.open, d.find.query = true, "amount"
+			d.sqlFindRefresh()
+			width, height := d.px(tc.width), d.px(760)
+			l := d.computeLayout(box(0, 0, width, height))
+			d.layout = l
+			edge := max(width, height)
+			frame, pixels, ok := newIconBitmap(0, edge)
+			if !ok {
+				t.Fatal("create workbench bitmap")
+			}
+			defer frame.release()
+			d.paintFrame(frame.dc, l.client, false)
+
+			x, y := l.editor.Left+d.px(12), l.editor.Top+d.px(6)
+			textW, textH := l.editor.Right-d.px(12)-x, l.editor.Bottom-d.px(8)-y
+			pane.Resize(x, y, textW, textH)
+			pane.SetFirstVisibleLine(0)
+			editorEdge := max(textW, textH)
+			child, ink, ok := newIconBitmap(0, editorEdge)
+			if !ok {
+				t.Fatal("create SQL editor bitmap")
+			}
+			defer child.release()
+			const wmPrintClient = 0x0318
+			wapi.SendMessageW(pane.Hwnd(), wmPrintClient, child.dc, 0)
+			flushIconGDI.Call()
+			if ink[5*editorEdge+int32(pane.MarginWidth())+30]&0xffffff == 0 {
+				t.Fatal("Scintilla did not render its editor background")
+			}
+			changed := false
+			for yy := int32(6); yy < min(textH, 110) && !changed; yy++ {
+				for xx := int32(pane.MarginWidth() + 8); xx < min(textW, 300); xx++ {
+					if ink[yy*editorEdge+xx]&0xffffff != ink[yy*editorEdge+textW-25]&0xffffff {
+						changed = true
+						break
+					}
+				}
+			}
+			if !changed {
+				t.Fatal("no SQL glyphs in the editor capture")
+			}
+			bitBlt.Call(frame.dc, uintptr(x), uintptr(y), uintptr(textW), uintptr(textH), child.dc, 0, 0, 0x00CC0020)
+			flushIconGDI.Call()
+			region := wapi.RECT{Left: l.editor.Left, Top: l.toolbar.Top, Right: l.editor.Right, Bottom: l.editor.Bottom}
+			img := image.NewRGBA(image.Rect(0, 0, int(region.Right-region.Left), int(region.Bottom-region.Top)))
+			for row := 0; row < img.Bounds().Dy(); row++ {
+				for col := 0; col < img.Bounds().Dx(); col++ {
+					v := pixels[(int(region.Top)+row)*int(edge)+int(region.Left)+col]
+					img.SetRGBA(col, row, color.RGBA{R: uint8(v), G: uint8(v >> 8), B: uint8(v >> 16), A: 0xff})
+				}
+			}
+			f, err := os.Create(filepath.Join(out, tc.name+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = png.Encode(f, img)
+			closeErr := f.Close()
+			if err != nil || closeErr != nil {
+				t.Fatalf("save rendering: encode=%v close=%v", err, closeErr)
+			}
+		})
 	}
-	w, h := int(rect.Right), int(rect.Bottom)
-	screen, _, _ := getDC.Call(0)
-	if screen == 0 {
-		t.Skip("no screen dc")
-	}
-	defer releaseDC.Call(0, screen)
-	mem, _, _ := gdi32.NewProc("CreateCompatibleDC").Call(screen)
-	if mem == 0 {
-		t.Fatal("CreateCompatibleDC failed")
-	}
-	defer gdi32.NewProc("DeleteDC").Call(mem)
-	bitmap, _, _ := createCompatibleBitmap.Call(screen, uintptr(w), uintptr(h))
-	if bitmap == 0 {
-		t.Fatal("CreateCompatibleBitmap failed")
-	}
-	defer gdi32.NewProc("DeleteObject").Call(bitmap)
-	gdi32.NewProc("SelectObject").Call(mem, bitmap)
-	// 抓取窗口在屏幕上的实际像素（PrintWindow 对自绘窗口不可靠）。
-	var win wapi.RECT
-	wapi.GetWindowRect(hwnd, &win)
-	bitBlt.Call(mem, 0, 0, uintptr(w), uintptr(h), screen, uintptr(win.Left), uintptr(win.Top), 0x00CC0020)
-	bmi := make([]byte, 40)
-	binary.LittleEndian.PutUint32(bmi[0:], 40)
-	binary.LittleEndian.PutUint32(bmi[4:], uint32(w))
-	binary.LittleEndian.PutUint32(bmi[8:], uint32(int32(-h)))
-	binary.LittleEndian.PutUint16(bmi[12:], 1)
-	binary.LittleEndian.PutUint16(bmi[14:], 32)
-	pixels := make([]byte, w*h*4)
-	getDIBits := gdi32.NewProc("GetDIBits")
-	if ok, _, _ := getDIBits.Call(mem, bitmap, 0, uintptr(h), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&bmi[0])), 0); ok == 0 {
-		t.Fatal("GetDIBits failed")
-	}
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			i := (y*w + x) * 4
-			img.Set(x, y, color.RGBA{R: pixels[i+2], G: pixels[i+1], B: pixels[i], A: 0xFF})
-		}
-	}
-	return img
 }

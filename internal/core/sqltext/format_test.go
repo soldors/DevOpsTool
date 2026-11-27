@@ -13,7 +13,7 @@ func TestFormatUppercasesKeywordsAndBreaksClauses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("format: %v", err)
 	}
-	want := "SELECT id, name\nFROM users\nWHERE id = 1\n"
+	want := "SELECT id, name\nFROM users\nWHERE id = 1"
 	if got != want {
 		t.Fatalf("got:\n%q\nwant:\n%q", got, want)
 	}
@@ -47,8 +47,8 @@ func TestFormatPreservesDollarQuote(t *testing.T) {
 }
 
 func TestFormatPreservesBracketIdentifiers(t *testing.T) {
-	in := "select [订单].] from [dbo].[Order.Detail]]] where [col] = 1"
-	got, err := FormatSQL(in)
+	in := "select [订单] from [dbo].[Order.Detail]]] where [col] = 1"
+	got, err := FormatSQLRange(in, 0, len(in), FormatSQLServer)
 	if err != nil {
 		t.Fatalf("format: %v", err)
 	}
@@ -103,5 +103,32 @@ func TestFormatIndentsParenthesizedLines(t *testing.T) {
 	}
 	if !strings.Contains(got, "(SELECT") {
 		t.Fatalf("nested select malformed:\n%s", got)
+	}
+}
+
+func TestFormatRetainsParametersEscapesAndCRLF(t *testing.T) {
+	in := `select $1, E'it\'s', ARRAY[1,2], 1e-3 /* outer /* inner */ from */` + "\r\n" + "from t where id = $2"
+	got, err := FormatSQL(in)
+	want := `SELECT $1, E'it\'s', ARRAY[1,2], 1e-3 /* outer /* inner */ from */` + "\r\nFROM t\r\nWHERE id = $2"
+	if err != nil || got != want {
+		t.Fatalf("wanted %q, got %q, %v", want, got, err)
+	}
+}
+
+func TestFormatRejectsPartialTokenSelections(t *testing.T) {
+	in := "select 'select 字符', \"from\""
+	for _, fragment := range []string{"select 字符", "from", "elect"} {
+		start := strings.Index(in, fragment)
+		if _, err := FormatSQLRange(in, start, start+len(fragment), FormatPostgres); err == nil {
+			t.Fatalf("partial token %q was accepted", fragment)
+		}
+	}
+}
+
+func TestFormatPreservesSQLServerIdentifierCaseAndBatchSeparators(t *testing.T) {
+	in := "select @Offset, [From], dbo.Top from [T]\r\nGO\r\nselect N'汉字'"
+	got, err := FormatSQLRange(in, 0, len(in), FormatSQLServer)
+	if err != nil || got != "select @Offset, [From], dbo.Top\r\nfrom [T]\r\nGO\r\nselect N'汉字'" {
+		t.Fatalf("got %q, %v", got, err)
 	}
 }

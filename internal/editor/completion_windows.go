@@ -27,6 +27,7 @@ const (
 	sciReplaceTarget         = 2194
 
 	scnCharAdded         = 2001
+	scnUpdateUI          = 2007
 	scnModified          = 2008
 	scnUserListSelection = 2014
 	scnAutoCCancelled    = 2025
@@ -143,12 +144,19 @@ func HandleCompletionNotification(address unsafe.Pointer) {
 		if note.modificationType&scModInsertDelete != 0 {
 			p.revision++
 			// 行号栏随行数增长，万行文件不裁切。
-			p.UpdateGutterWidth(p.deviceDPI(96))
+			p.UpdateGutterWidth()
 		}
 	case scnCharAdded:
 		note := (*scintillaNotification)(address)
+		if !p.composing && (note.ch == '\n' || note.ch == '\r' && p.EOLMode() == 1) {
+			p.indentNewLine()
+		}
 		if !p.composing && (unicode.IsPrint(rune(note.ch)) || note.ch == '\n' || note.ch == '\r') {
 			p.completionEvent(CompletionTyped, "")
+		}
+	case scnUpdateUI:
+		if !p.composing {
+			p.highlightBraces()
 		}
 	case scnUserListSelection:
 		note := (*scintillaNotification)(address)

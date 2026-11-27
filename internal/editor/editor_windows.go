@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"runtime"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -24,11 +25,24 @@ const (
 	sciSetTechnology          = 2630
 	sciSetMarginWidth         = 2242
 	sciGetLineCount           = 2154
+	sciSetIndent              = 2122
+	sciSetUseTabs             = 2124
+	sciSetLineIndentation     = 2126
+	sciGetLineIndentation     = 2127
+	sciGetLineIndentPosition  = 2128
+	sciGetLineEndPosition     = 2136
+	sciSetTabIndents          = 2260
+	sciSetBackSpaceUnIndents  = 2262
+	sciGetCharAt              = 2007
+	sciBraceHighlight         = 2351
+	sciBraceBadLight          = 2352
+	sciBraceMatch             = 2353
 	sciBeginUndoAction        = 2078
 	sciEndUndoAction          = 2079
 	sciReplaceSel             = 2170
-	sciTextWidth              = 2271
+	sciTextWidth              = 2276
 	sciGetEOLMode             = 2030
+	sciSetEOLMode             = 2031
 	sciGetCodePage            = 2137
 	sciGetMarginWidth         = 2243
 	sciUndo                   = 2176
@@ -139,6 +153,11 @@ type Pane struct {
 	revision                                      uint64
 	updatingList, composing, ignoreCompletionChar bool
 	compositionRevision                           uint64
+	gutterDPI                                     int32
+	gutterDigits                                  int
+	braceCaret                                    int
+	braceRevision                                 uint64
+	braceCache                                    bool
 }
 
 func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut) bool) (*Pane, error) {
@@ -171,9 +190,13 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 		p.send(sciSetTechnology, 1, 0) // SC_TECHNOLOGY_DIRECTWRITE
 	}
 	p.send(sciSetCodePage, 65001, 0)
-	p.send(sciSetTabWidth, 4, 0)
+	p.send(sciSetTabWidth, 2, 0)
+	p.send(sciSetIndent, 2, 0)
+	p.send(sciSetUseTabs, 0, 0)
+	p.send(sciSetTabIndents, 1, 0)
+	p.send(sciSetBackSpaceUnIndents, 1, 0)
 	p.ApplyTheme(false, dpi)
-	p.sendString(sciSetText, 0, text)
+	p.SetText(text)
 	p.send(sciEmptyUndoBuffer, 0, 0)
 }
 
@@ -184,6 +207,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	var (
 		fg, bg, caret, selBack, selFore, lineBack          uint32
 		lineFg, lineBg, comment, number, keyword, strColor uint32
+		functionColor                                      uint32
 	)
 	if dark {
 		fg, bg = 0xDAE2EE, 0x10141F
@@ -191,6 +215,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		lineBack = 0x161E2C
 		lineFg, lineBg = 0x768BA7, 0x131D2C
 		comment, number, keyword, strColor = 0x7C93AD, 0xFFCC88, 0x80B7FF, 0x99DBB3
+		functionColor = 0xC5ADFE
 	} else {
 		fg, bg = 0x192236, 0xFFFFFF
 		caret, selBack, selFore = 0x192236, 0xECEEFF, 0x192236
@@ -198,6 +223,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		// 浅色行号与注释对比度：对 #FFFFFF 约 5.0:1、对 #F6F7FB 约 4.97:1（目标 4.5:1）。
 		lineFg, lineBg = 0x5F6C80, 0xF6F7FB
 		comment, number, keyword, strColor = 0x5F6C80, 0xB45309, 0x4338CA, 0x167356
+		functionColor = 0x7137A5
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
@@ -216,11 +242,13 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciStyleSetBack, styleLineNumber, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
 	p.send(sciSetExtraAscent, 0, 0)
 	p.send(sciSetExtraDescent, 0, 0)
-	linePadding := max(0, int((24*dpi+48)/96)-p.send(sciTextHeight, 0, 0))
+	linePadding := max(0, int((21*dpi+48)/96)-p.send(sciTextHeight, 0, 0))
 	p.send(sciSetExtraAscent, uintptr(linePadding/2), 0)
 	p.send(sciSetExtraDescent, uintptr(linePadding-linePadding/2), 0)
 	p.send(sciSetMarginType, 0, 1) // SC_MARGIN_NUMBER
-	p.send(sciSetMarginWidth, 0, uintptr((36*dpi+48)/96))
+	p.gutterDPI, p.gutterDigits = dpi, 0
+	p.braceCache = false
+	p.UpdateGutterWidth()
 	p.send(sciSetMarginWidth, 1, 0)
 	p.send(sciSetMarginLeft, 0, uintptr((8*dpi+48)/96))
 	p.send(sciSetMarginRight, 0, uintptr((8*dpi+48)/96))
@@ -236,16 +264,20 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetElementColour, 2, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore)))|0xFF000000)
 	p.send(sciSetElementColour, 3, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack)))|0xFF000000)
 	for style, color := range map[uintptr]uint32{
-		1: xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
-		2: xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
-		4: xc.RGB(byte(number>>16), byte(number>>8), byte(number)),
-		5: xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
-		6: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		7: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		1:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
+		2:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
+		4:  xc.RGB(byte(number>>16), byte(number>>8), byte(number)),
+		5:  xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
+		6:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		7:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		16: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+		34: xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
+		35: xc.RGB(0xd4, 0x45, 0x38),
 	} {
 		p.send(sciStyleSetFore, style, uintptr(color))
 	}
-	p.sendString(sciSetKeywords, 0, "as asc by count desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date sum")
+	p.sendString(sciSetKeywords, 0, "as asc by desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date with values exists case when then else end top offset fetch union over partition")
+	p.sendString(sciSetKeywords, 1, "avg coalesce concat count dateadd datediff lower max min now rank row_number sum upper")
 }
 
 func (p *Pane) deviceDPI(fallback int32) int32 {
@@ -280,7 +312,18 @@ func (p *Pane) GetText() string {
 }
 
 // SetText 设置正文。
-func (p *Pane) SetText(text string) { p.sendString(sciSetText, 0, text) }
+func (p *Pane) SetText(text string) {
+	mode := 2 // SC_EOL_LF
+	if i := strings.IndexAny(text, "\r\n"); i >= 0 && text[i] == '\r' {
+		mode = 1 // SC_EOL_CR
+		if i+1 < len(text) && text[i+1] == '\n' {
+			mode = 0 // SC_EOL_CRLF
+		}
+	}
+	p.send(sciSetEOLMode, uintptr(mode), 0)
+	p.sendString(sciSetText, 0, text)
+	p.UpdateGutterWidth()
+}
 
 // Selection 返回选区起止（字节偏移）。
 func (p *Pane) Selection() (int, int) {
@@ -356,10 +399,11 @@ func (p *Pane) send(message uint32, wParam, lParam uintptr) int {
 	return wapi.SendMessageW(p.hwnd, message, wParam, lParam)
 }
 
-func (p *Pane) sendString(message uint32, wParam uintptr, text string) {
+func (p *Pane) sendString(message uint32, wParam uintptr, text string) int {
 	ptr, _ := windows.BytePtrFromString(text)
-	p.send(message, wParam, uintptr(unsafe.Pointer(ptr)))
+	result := p.send(message, wParam, uintptr(unsafe.Pointer(ptr)))
 	runtime.KeepAlive(ptr)
+	return result
 }
 
 func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
@@ -425,6 +469,9 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		var shortcut Shortcut
 		switch {
 		case wParam == vkF && keyDown(vkControl) && keyDown(vkShift):
+			if pane != nil && pane.composing {
+				break
+			}
 			shortcut = FormatQuery
 		case wParam == vkF && keyDown(vkControl):
 			shortcut = Find
@@ -473,8 +520,8 @@ func (p *Pane) LineCount() int { return int(p.send(sciGetLineCount, 0, 0)) }
 // UndoGroup 把一次文档替换合并为单步撤销。
 func (p *Pane) UndoGroup(fn func()) {
 	p.send(sciBeginUndoAction, 0, 0)
+	defer p.send(sciEndUndoAction, 0, 0)
 	fn()
-	p.send(sciEndUndoAction, 0, 0)
 }
 
 // ReplaceRange 用 text 替换 [start,end) 并按选区语义保留光标。
@@ -489,13 +536,8 @@ func (p *Pane) ReplaceRange(start, end int, text string) {
 	p.sendString(sciReplaceSel, 0, text)
 }
 
-// CharWidth 返回默认样式下一个数字的像素宽度（用于行号栏宽）。
-func (p *Pane) CharWidth() int32 {
-	return int32(p.send(sciTextWidth, styleDefault, p.sendStringValue("0")))
-}
-
 // UpdateGutterWidth 按当前行数重算行号栏宽度：万行文件不裁切，窄窗保持最小宽度。
-func (p *Pane) UpdateGutterWidth(dpi int32) {
+func (p *Pane) UpdateGutterWidth() {
 	digits := 1
 	for n := p.LineCount(); n >= 10; n /= 10 {
 		digits++
@@ -503,32 +545,60 @@ func (p *Pane) UpdateGutterWidth(dpi int32) {
 	if digits < 3 {
 		digits = 3
 	}
-	// 每数字宽按 13pt Consolas 的实测比例估算；取不到字体宽度时用 8px@96DPI 兜底。
-	perDigit := p.CharWidth()
-	if perDigit <= 0 {
-		perDigit = (8*dpi + 48) / 96
+	if digits == p.gutterDigits {
+		return
 	}
-	pad := int32((12*dpi + 48) / 96)
-	w := int32(digits)*perDigit + pad
-	minW := int32((36*dpi + 48) / 96)
-	if w < minW {
-		w = minW
-	}
-	p.send(sciSetMarginWidth, 0, uintptr(w))
+	p.gutterDigits = digits
+	dpi := p.gutterDPI
+	base := p.sendString(sciTextWidth, styleLineNumber, "999")
+	characters := p.sendString(sciTextWidth, styleLineNumber, strings.Repeat("9", digits))
+	minWidth := int((48*dpi + 48) / 96)
+	p.send(sciSetMarginWidth, 0, uintptr(minWidth+max(0, characters-base)))
 }
 
 // EOLMode 与 Encoding 供状态栏读取真实编辑器状态。
 func (p *Pane) EOLMode() int  { return int(p.send(sciGetEOLMode, 0, 0)) }
 func (p *Pane) Encoding() int { return int(p.send(sciGetCodePage, 0, 0)) }
 
-// sendStringValue 把字符串临时转为 Sci_Position 参数（SCI_TEXTWIDTH 需要字符指针）。
-func (p *Pane) sendStringValue(s string) uintptr {
-	buf := append([]byte(s), 0)
-	return uintptr(unsafe.Pointer(&buf[0]))
-}
-
 // MarginWidth 返回行号栏当前宽度（测试与状态栏用）。
 func (p *Pane) MarginWidth() int { return int(p.send(sciGetMarginWidth, 0, 0)) }
 
 // Undo 触发一次原生撤销（测试验证单步撤销范围）。
 func (p *Pane) Undo() { p.send(sciUndo, 0, 0) }
+
+func (p *Pane) indentNewLine() {
+	caret := int(p.send(sciGetCurrentPos, 0, 0))
+	line := p.send(sciLineFromPosition, uintptr(caret), 0)
+	if line <= 0 || p.send(sciGetLineEndPosition, uintptr(line), 0) != caret {
+		return
+	}
+	indent := p.send(sciGetLineIndentation, uintptr(line-1), 0)
+	if indent > 0 {
+		p.send(sciSetLineIndentation, uintptr(line), uintptr(indent))
+		p.SetCaret(p.send(sciGetLineIndentPosition, uintptr(line), 0))
+	}
+}
+
+func (p *Pane) highlightBraces() {
+	caret := p.send(sciGetCurrentPos, 0, 0)
+	if p.braceCache && caret == p.braceCaret && p.revision == p.braceRevision {
+		return
+	}
+	p.braceCaret, p.braceRevision, p.braceCache = caret, p.revision, true
+	for _, pos := range []int{caret - 1, caret} {
+		if pos < 0 || p.send(sciGetStyleAt, uintptr(pos), 0) != 10 { // SCE_SQL_OPERATOR
+			continue
+		}
+		switch p.send(sciGetCharAt, uintptr(pos), 0) {
+		case '(', ')', '[', ']':
+			match := p.send(sciBraceMatch, uintptr(pos), 0)
+			if match >= 0 {
+				p.send(sciBraceHighlight, uintptr(pos), uintptr(match))
+			} else {
+				p.send(sciBraceBadLight, uintptr(pos), 0)
+			}
+			return
+		}
+	}
+	p.send(sciBraceHighlight, ^uintptr(0), ^uintptr(0))
+}

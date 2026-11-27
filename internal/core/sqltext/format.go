@@ -1,38 +1,25 @@
-// Package sqltext · 方言感知的保守 SQL 格式化。
-//
-// 目标：只重排“词法与空白”，不改写任何字面量内容。字符串、注释、PostgreSQL
-// dollar quote、双引号标识符与 SQL Server 方括号标识符按原样输出；括号不配对
-// 或字面量未闭合时返回错误，调用方保留原文并提示。
 package sqltext
 
 import (
 	"errors"
 	"strings"
+	"unicode/utf8"
 )
 
-// ErrUnsupported 表示输入含本格式化器无法安全处理的结构（未闭合字面量/注释/括号）。
-var ErrUnsupported = errors.New("sqltext: 不支持的语法，已保留原文")
+// ErrUnsupported leaves a document unchanged when a range or its surrounding syntax is unsafe to format.
+var ErrUnsupported = errors.New("sqltext: 不支持的语法或选区，已保留原文")
 
-type formatTokenKind int
+type FormatDialect uint8
 
 const (
-	tokWord formatTokenKind = iota
-	tokNumber
-	tokString
-	tokQuotedIdent
-	tokBracketIdent
-	tokDollar
-	tokLineComment
-	tokBlockComment
-	tokPunct
+	FormatPostgres FormatDialect = iota
+	FormatSQLServer
 )
 
 type formatToken struct {
-	kind formatTokenKind
-	text string
-	// spaceBefore 记录原文本中该 token 前是否有空白（用于判断是否需要分隔）。
-	spaceBefore bool
-	depth       int // 括号深度（token 开始处）
+	start, end int
+	depth      int
+	word       bool
 }
 
 var formatKeywords = map[string]bool{
@@ -45,238 +32,147 @@ var formatKeywords = map[string]bool{
 	"RETURNING": true, "TOP": true, "ASC": true, "DESC": true, "EXISTS": true, "IN": true, "IS": true,
 }
 
-// clauseStarters 在这些关键字前换行（仅 depth==0，且不是行首）。
-var clauseStarters = map[string]bool{
+var clauses = map[string]bool{
 	"SELECT": true, "FROM": true, "WHERE": true, "GROUP": true, "ORDER": true, "HAVING": true,
 	"LIMIT": true, "OFFSET": true, "UNION": true, "EXCEPT": true, "INTERSECT": true,
-	"INSERT": true, "UPDATE": true, "DELETE": true, "VALUES": true, "RETURNING": true, "WITH": true,
+	"INSERT": true, "UPDATE": true, "DELETE": true, "VALUES": true, "RETURNING": true,
 }
 
-// FormatSQL 格式化 SQL 文本；成功时返回新文本，失败时返回错误且调用方必须保留原文。
 func FormatSQL(script string) (string, error) {
-	tokens, err := lexFormat(script)
+	return FormatSQLRange(script, 0, len(script), FormatPostgres)
+}
+
+// FormatSQLRange returns only the replacement for [start,end). Offsets refer to UTF-8 bytes.
+// Existing line breaks and opaque text are copied verbatim. SQL Server keeps identifier casing
+// because a case-sensitive database can use a contextual keyword as an unquoted identifier.
+func FormatSQLRange(script string, start, end int, dialect FormatDialect) (string, error) {
+	if start < 0 || end < start || end > len(script) || !utf8.ValidString(script) ||
+		(start < len(script) && !utf8.RuneStart(script[start])) ||
+		(end < len(script) && !utf8.RuneStart(script[end])) {
+		return "", ErrUnsupported
+	}
+	tokens, err := lexFormat(script, dialect)
 	if err != nil {
 		return "", err
 	}
-	if len(tokens) == 0 {
-		return "", nil
+	eol := "\n"
+	if i := strings.IndexAny(script, "\r\n"); i >= 0 && script[i] == '\r' {
+		eol = "\r"
+		if i+1 < len(script) && script[i+1] == '\n' {
+			eol = "\r\n"
+		}
 	}
-	var b strings.Builder
-	depth := 0
-	lineStart := true
-	pendingSpace := false
-	write := func(s string) {
-		if pendingSpace && !lineStart {
-			b.WriteByte(' ')
-		}
-		pendingSpace = false
-		if lineStart {
-			if depth > 0 {
-				b.WriteString(strings.Repeat("  ", depth))
-			}
-			lineStart = false
-		}
-		b.WriteString(s)
-	}
-	newline := func(blank bool) {
-		text := strings.TrimRight(b.String(), " ")
-		b.Reset()
-		b.WriteString(text)
-		b.WriteByte('\n')
-		if blank {
-			b.WriteByte('\n')
-		}
-		lineStart = true
-		pendingSpace = false
-	}
-	for i, tok := range tokens {
-		if tok.spaceBefore {
-			pendingSpace = true
-		}
-		switch tok.kind {
-		case tokLineComment, tokBlockComment:
-			if !lineStart {
-				newline(false)
-			}
-			write(tok.text)
-			newline(false)
+	var out strings.Builder
+	out.Grow(end - start)
+	pos := start
+	previous := ""
+	for _, token := range tokens {
+		if token.end <= start || token.start >= end {
 			continue
-		case tokPunct:
-			switch tok.text {
-			case ";":
-				pendingSpace = false
-				for b.Len() > 0 && strings.HasSuffix(b.String(), " ") {
-					text := strings.TrimRight(b.String(), " ")
-					b.Reset()
-					b.WriteString(text)
+		}
+		if token.start < start || token.end > end {
+			return "", ErrUnsupported
+		}
+		raw := script[token.start:token.end]
+		gap := script[pos:token.start]
+		if token.word && len(raw) == len([]rune(raw)) {
+			upper := strings.ToUpper(raw)
+			if token.depth == 0 && previous != "" && gap != "" && !strings.ContainsAny(gap, "\r\n") {
+				if previous == ";" && dialect == FormatPostgres {
+					gap = eol + eol
+				} else if clauses[upper] && !strings.ContainsAny(previous, ".:@#") {
+					gap = eol
 				}
-				write(";")
-				last := i == len(tokens)-1
-				newline(!last)
-				depth = 0
-				continue
-			case "(":
-				write("(")
-				depth++
-				continue
-			case ")":
-				pendingSpace = false
-				depth = max(0, depth-1)
-				text := strings.TrimRight(b.String(), " ")
-				b.Reset()
-				b.WriteString(text)
-				if lineStart {
-					write(")")
-				} else {
-					b.WriteString(")")
-				}
-				continue
-			case ",":
-				text := strings.TrimRight(b.String(), " ")
-				b.Reset()
-				b.WriteString(text)
-				b.WriteString(",")
-				pendingSpace = true
-				continue
 			}
-			write(tok.text)
-			continue
-		case tokWord:
-			upper := strings.ToUpper(tok.text)
-			if clauseStarters[upper] && !lineStart && depth == 0 && !isClauseModifier(tokens, i) {
-				newline(false)
+			if dialect == FormatPostgres && formatKeywords[upper] {
+				raw = upper
 			}
-			if formatKeywords[upper] {
-				write(upper)
-				continue
-			}
-			write(tok.text)
-			continue
-		default:
-			if tok.spaceBefore {
-				pendingSpace = true
-			}
-			write(tok.text)
-			continue
 		}
+		out.WriteString(gap)
+		out.WriteString(raw)
+		previous, pos = raw, token.end
 	}
-	out := strings.TrimRight(b.String(), "\n")
-	return out + "\n", nil
+	out.WriteString(script[pos:end])
+	return out.String(), nil
 }
 
-// isClauseModifier 处理 "GROUP BY" / "ORDER BY" 这类两词结构：BY 不换行。
-func isClauseModifier(tokens []formatToken, i int) bool {
-	if i == 0 {
-		return false
-	}
-	prev := strings.ToUpper(tokens[i-1].text)
-	return prev == "GROUP" || prev == "ORDER"
-}
-
-func lexFormat(script string) ([]formatToken, error) {
+func lexFormat(script string, dialect FormatDialect) ([]formatToken, error) {
 	var tokens []formatToken
-	depth := 0
-	i := 0
-	spaceBefore := false
-	push := func(kind formatTokenKind, text string) {
-		tokens = append(tokens, formatToken{kind: kind, text: text, spaceBefore: spaceBefore, depth: depth})
-		spaceBefore = false
-	}
-	for i < len(script) {
+	var delimiters []byte
+	for i := 0; i < len(script); {
+		start, depth := i, len(delimiters)
 		c := script[i]
+		next := byte(0)
+		if i+1 < len(script) {
+			next = script[i+1]
+		}
+		word, ok := false, true
 		switch {
-		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
-			spaceBefore = true
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v':
 			i++
-		case c == '-' && i+1 < len(script) && script[i+1] == '-':
-			start := i
-			for i < len(script) && script[i] != '\n' {
+			continue
+		case c == '-' && next == '-':
+			i += 2
+			for i < len(script) && script[i] != '\r' && script[i] != '\n' {
 				i++
 			}
-			push(tokLineComment, strings.TrimRight(script[start:i], "\r"))
-		case c == '/' && i+1 < len(script) && script[i+1] == '*':
-			end := strings.Index(script[i+2:], "*/")
-			if end < 0 {
-				return nil, ErrUnsupported
-			}
-			end += i + 4
-			push(tokBlockComment, script[i:end])
-			i = end
+		case c == '/' && next == '*':
+			i, ok = skipBlockComment(script, i)
+		case dialect == FormatPostgres && (c == 'e' || c == 'E') && next == '\'':
+			i, ok = skipString(script, i+1, true)
 		case c == '\'':
-			end, ok := skipString(script, i, false)
-			if !ok {
+			i, ok = skipString(script, i, false)
+			if ok && dialect == FormatPostgres && strings.ContainsRune(script[start:i], '\\') {
 				return nil, ErrUnsupported
 			}
-			push(tokString, script[i:end])
-			i = end
 		case c == '"':
-			end, ok := skipQuotedIdent(script, i)
-			if !ok {
-				return nil, ErrUnsupported
-			}
-			push(tokQuotedIdent, script[i:end])
-			i = end
-		case c == '[':
-			end := i + 1
-			for {
-				if end >= len(script) {
-					return nil, ErrUnsupported
-				}
-				if script[end] == ']' {
-					if end+1 < len(script) && script[end+1] == ']' {
-						end += 2
-						continue
-					}
-					end++
-					break
-				}
-				end++
-			}
-			push(tokBracketIdent, script[i:end])
-			i = end
-		case c == '$':
-			tagLen := dollarTagLen(script, i)
-			if tagLen == 0 {
-				push(tokPunct, "$")
-				i++
-				continue
-			}
-			end, ok := skipDollar(script, i, tagLen)
-			if !ok {
-				return nil, ErrUnsupported
-			}
-			push(tokDollar, script[i:end])
-			i = end
-		case isIdentStart(c):
-			start := i
-			for i < len(script) && isTagContinue(script[i]) {
-				i++
-			}
-			push(tokWord, script[start:i])
-		case c >= '0' && c <= '9':
-			start := i
-			for i < len(script) && (script[i] >= '0' && script[i] <= '9' || script[i] == '.') {
-				i++
-			}
-			push(tokNumber, script[start:i])
-		case c == '(':
-			push(tokPunct, "(")
-			depth++
+			i, ok = skipQuotedIdent(script, i)
+		case c == '[' && dialect == FormatSQLServer:
+			i, ok = skipFormatBracket(script, i)
+		case c == '$' && dialect == FormatPostgres && dollarTagLen(script, i) > 0:
+			i, ok = skipDollar(script, i, dollarTagLen(script, i))
+		case c == '(' || c == '[':
+			delimiters = append(delimiters, c)
 			i++
-		case c == ')':
-			depth--
-			if depth < 0 {
+		case c == ')' || c == ']':
+			if depth == 0 || c == ')' && delimiters[depth-1] != '(' || c == ']' && delimiters[depth-1] != '[' {
 				return nil, ErrUnsupported
 			}
-			push(tokPunct, ")")
+			delimiters = delimiters[:depth-1]
 			i++
+		case c == '\\' || c == 0:
+			return nil, ErrUnsupported
+		case isTagContinue(c) || c == '$' || dialect == FormatSQLServer && (c == '@' || c == '#'):
+			word = isIdentStart(c)
+			i++
+			for i < len(script) && (isTagContinue(script[i]) || script[i] == '$' ||
+				dialect == FormatSQLServer && (script[i] == '@' || script[i] == '#')) {
+				i++
+			}
 		default:
-			push(tokPunct, string(c))
 			i++
 		}
+		if !ok {
+			return nil, ErrUnsupported
+		}
+		tokens = append(tokens, formatToken{start: start, end: i, depth: depth, word: word})
 	}
-	if depth != 0 {
+	if len(delimiters) != 0 {
 		return nil, ErrUnsupported
 	}
 	return tokens, nil
+}
+
+func skipFormatBracket(script string, start int) (int, bool) {
+	for i := start + 1; i < len(script); i++ {
+		if script[i] != ']' {
+			continue
+		}
+		if i+1 < len(script) && script[i+1] == ']' {
+			i++
+			continue
+		}
+		return i + 1, true
+	}
+	return len(script), false
 }
