@@ -20,10 +20,19 @@ import (
 )
 
 // Adapter 是 SQL Server 只读目录适配器（实现 connect.Dialer 与 browse.ExplorerCatalogReader）。
-type Adapter struct{}
+type Adapter struct {
+	openDB func(context.Context, core.Target, core.Secrets) (*sql.DB, error)
+}
 
 // New 返回只读适配器。
-func New() *Adapter { return &Adapter{} }
+func New() *Adapter { return &Adapter{openDB: open} }
+
+func (a *Adapter) open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
+	if a.openDB != nil {
+		return a.openDB(ctx, t, s)
+	}
+	return open(ctx, t, s)
+}
 
 const driverName = "sqlserver"
 
@@ -604,10 +613,12 @@ func catalogPage[T any](rows *sql.Rows, entries []T, total int64, limit, offset 
 	return entries, core.Paging{Limit: limit, Offset: offset, Total: total}, nil
 }
 
-// quoteIdent 用 T-SQL 方括号转义标识符；库名来自系统目录，仍需转义以防注入。
-func quoteIdent(name string) string {
+// QuoteIdentifier 用 T-SQL 方括号转义标识符。
+func QuoteIdentifier(name string) string {
 	return "[" + strings.ReplaceAll(name, "]", "]]") + "]"
 }
+
+func quoteIdent(name string) string { return QuoteIdentifier(name) }
 
 func qualifiedObject(entry browse.ExplorerEntry) string {
 	return quoteIdent(entry.Database) + "." + quoteIdent(entry.Schema) + "." + quoteIdent(entry.Name)

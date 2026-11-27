@@ -9,6 +9,13 @@ import (
 
 type CompletionMode uint8
 
+type Dialect uint8
+
+const (
+	DialectPostgres Dialect = iota
+	DialectTSQL
+)
+
 const (
 	CompleteStatement CompletionMode = iota
 	CompleteExpression
@@ -34,6 +41,7 @@ type CompletionItem struct {
 	Detail    string
 	Kind      CompletionKind
 	Qualifier string
+	Key       string
 }
 
 type CompletionSource struct {
@@ -47,6 +55,7 @@ type CompletionContext struct {
 	Mode              CompletionMode
 	Prefix            string
 	Quoted            bool
+	BracketQuoted     bool
 	Start, End, Caret int
 	Qualifiers        []string
 	Sources           []CompletionSource
@@ -87,7 +96,21 @@ func foldPostgresName(s string) string {
 
 func quotedName(raw string) string { return strings.ReplaceAll(raw, `""`, `"`) }
 
-func completionTokens(text string, caret int) ([]completionToken, []completionGroup) {
+func skipBracketIdent(text string, start int) (int, bool) {
+	for i := start + 1; i < len(text); i++ {
+		if text[i] != ']' {
+			continue
+		}
+		if i+1 < len(text) && text[i+1] == ']' {
+			i++
+			continue
+		}
+		return i + 1, true
+	}
+	return len(text), false
+}
+
+func completionTokens(text string, caret int, dialect Dialect) ([]completionToken, []completionGroup) {
 	var tokens []completionToken
 	groups := []completionGroup{{parent: -1, open: -1, close: len(text), query: true}}
 	group := 0
@@ -139,6 +162,14 @@ func completionTokens(text string, caret int) ([]completionToken, []completionGr
 				end--
 			}
 			t.word, t.quoted, t.name = true, true, quotedName(text[start+1:end])
+		case r == '[' && dialect == DialectTSQL:
+			var closed bool
+			i, closed = skipBracketIdent(text, i)
+			end := i
+			if closed {
+				end--
+			}
+			t.word, t.quoted, t.name = true, true, strings.ReplaceAll(text[start+1:end], "]]", "]")
 		case r == '(':
 			i++
 			group = len(groups)
@@ -183,13 +214,18 @@ func (t completionToken) keyword() string {
 	return ""
 }
 
-// CompletionAt analyzes the current statement and preserves byte offsets for Scintilla.
+// CompletionAt analyzes PostgreSQL SQL and preserves byte offsets for Scintilla.
 func CompletionAt(text string, caret int) (CompletionContext, bool) {
+	return CompletionAtDialect(text, caret, DialectPostgres)
+}
+
+// CompletionAtDialect analyzes SQL using dialect-specific identifier rules.
+func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionContext, bool) {
 	if caret < 0 || caret > len(text) || (caret < len(text) && !utf8.RuneStart(text[caret])) {
 		return CompletionContext{}, false
 	}
 	result := CompletionContext{Start: caret, End: caret, Caret: caret}
-	tokens, groups := completionTokens(text, caret)
+	tokens, groups := completionTokens(text, caret, dialect)
 	before, group := -1, 0
 	for i, t := range tokens {
 		switch {
@@ -201,11 +237,22 @@ func CompletionAt(text string, caret int) (CompletionContext, bool) {
 			result.Start, result.End, result.Quoted = t.from, t.to, t.quoted
 			typed := text[t.from:caret]
 			if t.quoted {
-				typed = strings.TrimPrefix(typed, `"`)
-				if caret == t.to && len(typed) > 0 && strings.HasSuffix(typed, `"`) {
-					typed = typed[:len(typed)-1]
+				if t.text[0] == '[' {
+					result.BracketQuoted = true
+					typed = strings.TrimPrefix(typed, "[")
+					if caret == t.to {
+						if _, closed := skipBracketIdent(text, t.from); closed {
+							typed = strings.TrimSuffix(typed, "]")
+						}
+					}
+					typed = strings.ReplaceAll(typed, "]]", "]")
+				} else {
+					typed = strings.TrimPrefix(typed, `"`)
+					if caret == t.to && len(typed) > 0 && strings.HasSuffix(typed, `"`) {
+						typed = typed[:len(typed)-1]
+					}
+					typed = quotedName(typed)
 				}
-				typed = quotedName(typed)
 			}
 			result.Prefix = typed
 			before = i - 1
@@ -583,11 +630,12 @@ func (c CompletionContext) Suggest(metadata []CompletionItem, limit int) []Compl
 	type ranked struct {
 		item            CompletionItem
 		match, priority int
+		order           int
 	}
 	prefix := strings.ToLower(c.Prefix)
 	seen := make(map[[3]string]bool)
 	matches := make([]ranked, 0, len(all))
-	for _, item := range all {
+	for order, item := range all {
 		if item.Name == "" {
 			continue
 		}
@@ -616,7 +664,11 @@ func (c CompletionContext) Suggest(metadata []CompletionItem, limit int) []Compl
 		if item.Kind == CompletionFunction && item.Detail == "PostgreSQL" {
 			keyName = strings.ToLower(item.Name)
 		}
-		key := [3]string{string(item.Kind), keyName, item.Qualifier}
+		identity := keyName
+		if item.Key != "" {
+			identity = item.Key
+		}
+		key := [3]string{string(item.Kind), identity, item.Qualifier}
 		if seen[key] {
 			continue
 		}
@@ -628,7 +680,7 @@ func (c CompletionContext) Suggest(metadata []CompletionItem, limit int) []Compl
 		case CompletionKeyword:
 			priority = 2
 		}
-		matches = append(matches, ranked{item, match, priority})
+		matches = append(matches, ranked{item: item, match: match, priority: priority, order: order})
 	}
 	sort.SliceStable(matches, func(i, j int) bool {
 		a, b := matches[i], matches[j]
@@ -637,6 +689,9 @@ func (c CompletionContext) Suggest(metadata []CompletionItem, limit int) []Compl
 		}
 		if a.priority != b.priority {
 			return a.priority < b.priority
+		}
+		if a.item.Key != "" && b.item.Key != "" {
+			return a.order < b.order
 		}
 		if a.item.Name != b.item.Name {
 			return a.item.Name < b.item.Name

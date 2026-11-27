@@ -7,11 +7,21 @@ import (
 
 func completionAtMarker(t *testing.T, script string) CompletionContext {
 	t.Helper()
+	return completionAtMarkerDialect(t, script, DialectPostgres)
+}
+
+func tsqlCompletionAtMarker(t *testing.T, script string) CompletionContext {
+	t.Helper()
+	return completionAtMarkerDialect(t, script, DialectTSQL)
+}
+
+func completionAtMarkerDialect(t *testing.T, script string, dialect Dialect) CompletionContext {
+	t.Helper()
 	caret := strings.IndexByte(script, '|')
 	if caret < 0 {
 		t.Fatal("missing caret marker")
 	}
-	ctx, ok := CompletionAt(script[:caret]+script[caret+1:], caret)
+	ctx, ok := CompletionAtDialect(script[:caret]+script[caret+1:], caret, dialect)
 	if !ok {
 		t.Fatalf("completion unexpectedly unavailable at %q", script)
 	}
@@ -59,6 +69,32 @@ func TestCompletionContextScopes(t *testing.T) {
 	}
 }
 
+func TestTSQLCompletionBracketScopes(t *testing.T) {
+	for _, tt := range []struct {
+		script                          string
+		mode                            CompletionMode
+		qualifier, schema, table, alias string
+	}{
+		{script: "SELECT * FROM [sales].[ord|", mode: CompleteRelation, qualifier: "sales"},
+		{script: "SELECT * FROM [dbo].[order]]s|", mode: CompleteRelation, qualifier: "dbo"},
+		{script: "SELECT [o].[na|me] FROM [sales].[order]]s] AS [o]", mode: CompleteMember, qualifier: "o", schema: "sales", table: "order]s", alias: "o"},
+		{script: "SELECT [o].| FROM [sales].[order]]s] AS [o]", mode: CompleteMember, qualifier: "o", schema: "sales", table: "order]s", alias: "o"},
+	} {
+		t.Run(tt.script, func(t *testing.T) {
+			ctx := tsqlCompletionAtMarker(t, tt.script)
+			if ctx.Mode != tt.mode || len(ctx.Qualifiers) == 0 || ctx.Qualifiers[0] != tt.qualifier {
+				t.Fatalf("wrong T-SQL context: %+v", ctx)
+			}
+			if tt.alias != "" {
+				sources := ctx.CompletionSources()
+				if len(sources) != 1 || sources[0].Schema != tt.schema || sources[0].Table != tt.table || sources[0].Alias != tt.alias {
+					t.Fatalf("wrong resolved source: %+v", sources)
+				}
+			}
+		})
+	}
+}
+
 func TestCompletionUTF8RangesAndOpaqueText(t *testing.T) {
 	script := `SELECT u."客户|名称" FROM customer AS u`
 	ctx := completionAtMarker(t, script)
@@ -74,6 +110,41 @@ func TestCompletionUTF8RangesAndOpaqueText(t *testing.T) {
 		if ctx, ok := CompletionAt(strings.Replace(script, "|", "", 1), caret); ok {
 			t.Errorf("completion inside %q: %+v", script, ctx)
 		}
+	}
+}
+
+func TestCompletionBracketIdentifierRanges(t *testing.T) {
+	for _, tt := range []struct {
+		script, prefix, span string
+	}{
+		{script: "SELECT * FROM [客|户 订单]", prefix: "客", span: "[客户 订单]"},
+		{script: "SELECT * FROM [order]]s|]", prefix: "order]s", span: "[order]]s]"},
+		{script: "SELECT * FROM [order|", prefix: "order", span: "[order"},
+	} {
+		ctx := tsqlCompletionAtMarker(t, tt.script)
+		text := strings.Replace(tt.script, "|", "", 1)
+		if !ctx.Quoted || !ctx.BracketQuoted || ctx.Prefix != tt.prefix || text[ctx.Start:ctx.End] != tt.span {
+			t.Fatalf("wrong bracket completion span for %q: %+v", tt.script, ctx)
+		}
+	}
+}
+
+func TestPostgresArraySubscriptIsNotBracketIdentifier(t *testing.T) {
+	ctx := completionAtMarker(t, "SELECT arr[idx|")
+	if ctx.Quoted || ctx.BracketQuoted || ctx.Prefix != "idx" {
+		t.Fatalf("PostgreSQL array subscript changed: %+v", ctx)
+	}
+}
+
+func TestCompletionStableCatalogIdentity(t *testing.T) {
+	ctx := completionAtMarker(t, "SELECT * FROM ord|")
+	items := []CompletionItem{
+		{Name: "orders", Detail: "z_schema", Kind: CompletionTable, Key: "object-2"},
+		{Name: "orders", Detail: "a_schema", Kind: CompletionTable, Key: "object-1"},
+	}
+	got := ctx.Suggest(items, 10)
+	if len(got) != 2 || got[0].Key != "object-2" || got[1].Key != "object-1" {
+		t.Fatalf("catalog order or same-name identity changed: %+v", got)
 	}
 }
 

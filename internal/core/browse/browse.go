@@ -182,6 +182,14 @@ func (s *Service) Start(parent context.Context, target core.Target, sessionID co
 		}
 		s.generations[sessionID] = generation
 	}
+	if req.Kind == KindCompletion {
+		for _, load := range s.loads {
+			if load.sessionID == sessionID && load.scope.kind == KindCompletion && load.scope.assetID != target.AssetID {
+				load.canceled = true
+				load.cancel()
+			}
+		}
+	}
 	if oldID, ok := s.latest[scope]; ok {
 		if old, exists := s.loads[oldID]; exists {
 			old.canceled = true
