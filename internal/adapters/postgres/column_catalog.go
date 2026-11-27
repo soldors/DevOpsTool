@@ -39,14 +39,15 @@ func (a *Adapter) ColumnsForRef(ctx context.Context, t core.Target, s core.Secre
 	var columns []browse.ColumnDetail
 	err := a.withConn(ctx, useDatabase(t, ref.Database), s, ref.Database, func(conn *pgx.Conn) error {
 		var actualKind string
+		var oid uint32
 		var usage, selectable bool
 		err := conn.QueryRow(ctx, `
-			SELECT c.relkind::text,
+			SELECT c.oid, c.relkind::text,
 			       pg_catalog.has_schema_privilege(n.oid, 'USAGE'),
 			       pg_catalog.has_table_privilege(c.oid, 'SELECT') OR pg_catalog.has_any_column_privilege(c.oid, 'SELECT')
 			FROM pg_catalog.pg_class c
 			JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-			WHERE n.nspname = $1 AND c.relname = $2`, ref.Schema, ref.Relation).Scan(&actualKind, &usage, &selectable)
+			WHERE n.nspname = $1 AND c.relname = $2`, ref.Schema, ref.Relation).Scan(&oid, &actualKind, &usage, &selectable)
 		if err == pgx.ErrNoRows {
 			return core.NewError(core.ErrNotFound, "postgres.columns", "对象不存在或当前账号不可见", nil)
 		}
@@ -56,14 +57,17 @@ func (a *Adapter) ColumnsForRef(ctx context.Context, t core.Target, s core.Secre
 		if postgresObjectKind(actualKind) != ref.Kind {
 			return core.NewError(core.ErrState, "postgres.columns", "对象类型已变化，请刷新对象目录", nil)
 		}
+		if ref.OID != 0 && oid != ref.OID {
+			return core.NewError(core.ErrState, "postgres.columns", "对象已重新创建，请刷新对象目录", nil)
+		}
 		if !usage || !selectable {
 			return core.NewError(core.ErrPermission, "postgres.columns", "当前账号没有读取该对象列的权限", nil)
 		}
 		if err := conn.QueryRow(ctx, `
 			SELECT count(*) FROM pg_catalog.pg_attribute a
-			WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped
+			WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped
 			  AND pg_catalog.has_column_privilege(a.attrelid, a.attnum, 'SELECT')`,
-			QuoteQualified(ref.Schema, ref.Relation)).Scan(&total); err != nil {
+			oid).Scan(&total); err != nil {
 			return err
 		}
 		rows, err := conn.Query(ctx, `
@@ -76,9 +80,9 @@ func (a *Adapter) ColumnsForRef(ctx context.Context, t core.Target, s core.Secre
 			JOIN pg_catalog.pg_type t ON t.oid = a.atttypid
 			JOIN pg_catalog.pg_type bt ON bt.oid = CASE WHEN t.typtype = 'd' THEN t.typbasetype ELSE t.oid END
 			LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-			WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped
+			WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped
 			  AND pg_catalog.has_column_privilege(a.attrelid, a.attnum, 'SELECT')
-			ORDER BY a.attnum LIMIT $2 OFFSET $3`, QuoteQualified(ref.Schema, ref.Relation), limit, offset)
+			ORDER BY a.attnum LIMIT $2 OFFSET $3`, oid, limit, offset)
 		if err != nil {
 			return err
 		}

@@ -66,6 +66,7 @@ func (d *nativeWindow) sqlFindText() string {
 
 // sqlFindOpen 打开查找并立即对当前查询执行一次匹配。
 func (d *nativeWindow) sqlFindOpen() {
+	d.dismissSQLCompletion()
 	d.connPicker = connPickerState{}
 	if !d.find.open {
 		d.find.open = true

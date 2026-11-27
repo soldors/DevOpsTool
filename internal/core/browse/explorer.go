@@ -1,0 +1,50 @@
+package browse
+
+import (
+	"context"
+	"strconv"
+
+	"opstool/internal/core"
+)
+
+type ExplorerKind string
+
+const (
+	ExplorerDatabase   ExplorerKind = "database"
+	ExplorerSchema     ExplorerKind = "schema"
+	ExplorerTable      ExplorerKind = "table"
+	ExplorerView       ExplorerKind = "view"
+	ExplorerFunction   ExplorerKind = "function"
+	ExplorerProcedure  ExplorerKind = "procedure"
+	ExplorerTrigger    ExplorerKind = "trigger"
+	ExplorerSequence   ExplorerKind = "sequence"
+	ExplorerColumn     ExplorerKind = "column"
+	ExplorerIndex      ExplorerKind = "index"
+	ExplorerConstraint ExplorerKind = "constraint"
+	ExplorerPartition  ExplorerKind = "partition"
+	ExplorerSearch     ExplorerKind = "search"
+	ExplorerDefinition ExplorerKind = "definition"
+)
+
+// ExplorerEntry carries the full scope of a row even when it comes from a search.
+type ExplorerEntry struct {
+	Kind                           ExplorerKind
+	Database, Schema, Name, Parent string
+	OID                            uint32
+	RelationKind                   ObjectKind
+	Signature, Detail, Comment     string
+}
+
+func (e ExplorerEntry) Key(asset core.AssetID) string {
+	return identityKey("explorer", string(asset), string(e.Kind), e.Database, e.Schema, e.Name, e.Parent, strconv.FormatUint(uint64(e.OID), 10))
+}
+
+type ExplorerRequest struct {
+	Kind   ExplorerKind
+	Parent ExplorerEntry
+	Search string
+}
+
+type ExplorerCatalogReader interface {
+	Explore(context.Context, core.Target, core.Secrets, ExplorerRequest, core.Paging) ([]ExplorerEntry, core.Paging, error)
+}

@@ -25,9 +25,13 @@ type ObjectRef struct {
 	Schema   string       `json:"schema"`
 	Relation string       `json:"relation"`
 	Kind     ObjectKind   `json:"kind"`
+	OID      uint32       `json:"oid,omitempty"`
 }
 
 func (r ObjectRef) Key() string {
+	if r.OID != 0 {
+		return identityKey("object", string(r.AssetID), string(r.Driver), r.Database, r.Schema, r.Relation, string(r.Kind), strconv.FormatUint(uint64(r.OID), 10))
+	}
 	return identityKey("object", string(r.AssetID), string(r.Driver), r.Database, r.Schema, r.Relation, string(r.Kind))
 }
 

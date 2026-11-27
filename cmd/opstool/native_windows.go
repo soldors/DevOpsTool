@@ -38,6 +38,13 @@ var (
 )
 
 type nativeWindow struct {
+	sqlCompletion       sqlCompletionState
+	explorerCollapsed   bool
+	explorerWidth       int32
+	explorerDragging    bool
+	explorerDragInset   int32
+	explorerPageLimit   int
+	explorerDoubleClick bool
 	paintedFocusView    focusView
 	hasPaintedFocusView bool
 	focusMemory         map[focusView]action
@@ -377,11 +384,18 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	}
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
+	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
+		d.onSQLCompletionInput(s, pane, event, label)
+	})
 	return nil
 }
 
 func (d *nativeWindow) releasePane(id int) {
 	if pane, ok := d.panes[id]; ok {
+		view, job := d.sqlCompletion.view, d.sqlCompletion.parse
+		if (view != nil && view.pane == pane) || (job != nil && job.view.pane == pane) {
+			d.dismissSQLCompletion()
+		}
 		pane.Destroy()
 		delete(d.panes, id)
 	}
@@ -392,6 +406,7 @@ func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
+	d.dismissSQLCompletion()
 	d.cancelInputComposition()
 	d.finishSQLFind()
 	d.saveSessionView()
@@ -553,6 +568,33 @@ func (d *nativeWindow) verifySQLControls() error {
 		return fmt.Errorf("关闭查找后未恢复原始选区")
 	}
 	pane.SetSelection(0, 0)
+	return d.verifySQLCompletion(pane)
+}
+
+func (d *nativeWindow) verifySQLCompletion(pane *editor.Pane) error {
+	text := pane.GetText()
+	top := pane.FirstVisibleLine()
+	defer func() {
+		d.dismissSQLCompletion()
+		pane.SetText(text)
+		pane.SetSelection(0, 0)
+		pane.SetFirstVisibleLine(top)
+	}()
+	pane.SetText("")
+	for _, ch := range "sel" {
+		wapi.SendMessageW(pane.Hwnd(), wmChar, uintptr(ch), 1)
+	}
+	d.drainPending()
+	if !pane.CompletionActive() {
+		return fmt.Errorf("输入 sel 后未显示 SQL 补全列表")
+	}
+	wapi.SendMessageW(pane.Hwnd(), wmKeyDown, vkReturn, 1)
+	wapi.SendMessageW(pane.Hwnd(), wmChar, vkReturn, 1)
+	d.drainPending()
+	if pane.GetText() != "SELECT" || pane.CompletionActive() {
+		return fmt.Errorf("SQL 补全未接受 SELECT 或残留列表")
+	}
+	fmt.Println("PASS SQL completion: typed sel, displayed list, accepted SELECT")
 	return nil
 }
 
@@ -698,14 +740,25 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_GETMINMAXINFO:
 		d.setWindowLimits(hwnd, messagePointer[minMaxInfo](lParam))
 		return 0
+	case 0x004E: // WM_NOTIFY
+		editor.HandleCompletionNotification(unsafe.Pointer(messagePointer[byte](lParam)))
 	case wapi.WM_LBUTTONDOWN:
 		d.onMouseDown(lParam)
 		return 0
 	case wapi.WM_LBUTTONUP:
 		d.onMouseUp(lParam)
 		return 0
+	case wapi.WM_RBUTTONUP:
+		if d.onExplorerMouse(lParam, true) {
+			return 0
+		}
+	case wapi.WM_LBUTTONDBLCLK:
+		if d.onExplorerMouse(lParam, false) {
+			return 0
+		}
 	case wmCaptureChanged:
 		d.pressedResultAction = action{}
+		d.explorerDragging = false
 		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
 		d.endSplitDrag()
 		return 0

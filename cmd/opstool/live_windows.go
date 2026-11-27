@@ -157,6 +157,8 @@ func auditHistoryEntry(rec audit.Record) historyEntry {
 }
 
 func (d *nativeWindow) reloadLiveAssets() {
+	d.dismissSQLCompletion()
+	d.sqlCompletion.cache = nil
 	records := d.live.assets.List()
 	d.app.assets = make([]asset, 0, len(records))
 	for _, rec := range records {
@@ -171,14 +173,28 @@ func (d *nativeWindow) reloadLiveAssets() {
 	}
 }
 
-func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
+func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
+	if d.live == nil || d.live.assets == nil {
+		return core.Target{}, false
+	}
 	rec, ok := d.live.assets.Get(core.AssetID(s.assetID))
+	if !ok {
+		return core.Target{}, false
+	}
+	target := rec.Target()
+	target.ReadOnly = true
+	if s.queryDatabase != "" {
+		target.Database = s.queryDatabase
+	}
+	return target, true
+}
+
+func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
+	target, ok := d.liveSQLTarget(s)
 	if !ok {
 		d.setToast("请先选择已保存的数据库连接")
 		return
 	}
-	target := rec.Target()
-	target.ReadOnly = true
 	req := coreexec.Request{
 		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql,
 	}

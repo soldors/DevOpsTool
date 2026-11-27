@@ -74,6 +74,7 @@ func (d *nativeWindow) triggerAutorun() {
 
 // runCurrent 运行当前会话的选中/整段 SQL。
 func (d *nativeWindow) runCurrent() {
+	d.dismissSQLCompletion()
 	s := d.app.currentSession()
 	if s == nil {
 		return

@@ -32,6 +32,7 @@ func (d *nativeWindow) connPickerOpen() {
 	if s == nil || sqlConnectionFrozen(s.status) || d.sqlConnCount() == 0 {
 		return
 	}
+	d.dismissSQLCompletion()
 	if d.find.open {
 		d.sqlFindClose()
 		if d.hwnd != 0 {
@@ -70,8 +71,9 @@ func (d *nativeWindow) connPickerChoose(idx int) bool {
 		d.connPickerClose()
 		return false
 	}
-	if s.assetID != opts[idx].id {
+	if s.assetID != opts[idx].id || s.queryDatabase != "" {
 		s.assetID, s.result, s.status, s.view = opts[idx].id, nil, statusIdle, defaultView()
+		s.queryDatabase = ""
 		d.setToast("执行目标已切换到 " + opts[idx].name)
 	}
 	d.connPickerClose()

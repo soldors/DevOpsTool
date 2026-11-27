@@ -48,6 +48,10 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	if d.explorerDragging {
+		d.resizeExplorer(d.unpx(x + d.explorerDragInset))
+		return
+	}
 	if d.dragSplit {
 		dy := y - d.dragStartY
 		splitterHeight := d.layout.splitter.Bottom - d.layout.splitter.Top
@@ -75,6 +79,7 @@ func clampF(v, lo, hi float64) float64 {
 }
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
+	d.explorerDoubleClick = false
 	x, y := msgX(lParam), msgY(lParam)
 	r, ok := d.hits.at(x, y)
 	d.pressedResultAction = action{}
@@ -97,6 +102,11 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		setCapture.Call(d.hwnd)
 		d.splitterCaptured = true
 	}
+	if ok && r.action.kind == "explorer-resize" && !d.connPicker.open && !d.queryClosePrompt {
+		d.explorerDragInset = d.layout.sidebar.Right - x
+		d.explorerDragging = true
+		setCapture.Call(d.hwnd)
+	}
 	d.mouseDown = true
 }
 
@@ -104,6 +114,15 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
 	pressed := d.pressedResultAction
 	d.pressedResultAction = action{}
+	if d.explorerDoubleClick {
+		d.explorerDoubleClick = false
+		return
+	}
+	if d.explorerDragging {
+		d.explorerDragging = false
+		releaseCapture.Call()
+		return
+	}
 	if d.dragSplit {
 		d.endSplitDrag()
 		return
@@ -210,6 +229,9 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.apiURLKeyDown(wParam) {
 		return true
 	}
+	if d.explorerKey(wParam) {
+		return true
+	}
 	if wParam == vkFind && ctrlDown() && d.app.module == moduleSQL {
 		d.sqlFindOpen()
 		return true
@@ -241,6 +263,8 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				d.dispatch(r.action)
 				return true
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear",
+				"explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
+				"explorer-toggle-pane", "explorer-options",
 				"trace-row", "trace-detail-close", "trace-threshold", "trace-page-prev", "trace-page-next",
 				"audit-module", "audit-page-prev", "audit-page-next", "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh", "ssh-sess-close":
 				d.dispatch(r.action)
@@ -648,6 +672,9 @@ func (d *nativeWindow) dispatch(a action) {
 		d.newSession()
 	case "browse":
 		d.browseAsset(a.a)
+	case "explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
+		"explorer-toggle-pane", "explorer-options":
+		d.explorerAction(a)
 	case "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh":
 		if s := d.app.currentSession(); d.app.module == moduleSQL && !d.connPicker.open &&
 			!d.queryClosePrompt && d.live != nil && s != nil {
@@ -1056,6 +1083,7 @@ func lastSlash(s string) int {
 // ---------- 会话与标签 ----------
 
 func (d *nativeWindow) switchModule(m module) {
+	d.dismissSQLCompletion()
 	d.cancelInputComposition()
 	if d.app.module == moduleSQL && m != moduleSQL {
 		d.sqlHistory = sqlHistoryState{}
@@ -1110,16 +1138,18 @@ func (d *nativeWindow) newSession() {
 	id := d.app.nextID
 	d.app.nextID++
 	assetID, browseID := "orders-prod", "orders-prod"
+	queryDatabase := ""
 	if d.live != nil {
 		assetID, browseID = "", ""
 	}
 	if s := d.app.currentSession(); s != nil {
 		assetID, browseID = s.assetID, s.browse
+		queryDatabase = s.queryDatabase
 	}
 	s := &session{
 		id: id, name: fmt.Sprintf("新建查询 %d.sql", id),
 		text: sampleQueryFor(assetID), assetID: assetID, browse: browseID,
-		view: defaultView(),
+		queryDatabase: queryDatabase, view: defaultView(),
 	}
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
@@ -1198,6 +1228,7 @@ func (d *nativeWindow) removeQuerySession(index int) {
 	}
 	delete(d.focusMemory, focusView{module: moduleSQL, session: d.app.sessions[index].id})
 	d.cancelLiveBrowse(d.app.sessions[index])
+	d.cancelExplorer(d.app.sessions[index])
 	d.releasePane(d.app.sessions[index].id)
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
 	next := activeAfterRemove(d.app.active, index, len(d.app.sessions))
@@ -1218,6 +1249,9 @@ func (d *nativeWindow) removeQuerySession(index int) {
 func (d *nativeWindow) closeInspector() {
 	if s := d.app.currentSession(); d.app.module == moduleSQL && s != nil && s.object != "" && s.objectAsset != "" {
 		d.focusAfterPaint = act2("object", s.objectAsset, s.object)
+		if key := s.explorer.inspected; key != "" {
+			d.focusAfterPaint = d.explorerHit(s, "explorer-node", key)
+		}
 		d.keyboardFocus = true
 	}
 	d.app.inspector = false
@@ -1228,6 +1262,10 @@ func (d *nativeWindow) browseAsset(id string) {
 	// 只改变浏览上下文，不改变执行目标。
 	s := d.app.currentSession()
 	if s == nil {
+		return
+	}
+	if d.hasSQLExplorer() {
+		d.explorerAsset(s, id)
 		return
 	}
 	d.cancelLiveBrowse(s)
@@ -1266,6 +1304,7 @@ func (d *nativeWindow) cycleConnection() {
 	}
 	next := sqlAssets[(cur+1)%len(sqlAssets)]
 	s.assetID = next.id
+	s.queryDatabase = ""
 	s.result = nil
 	s.status = statusIdle
 	s.view = defaultView()

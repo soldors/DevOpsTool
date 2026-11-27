@@ -122,9 +122,13 @@ func Load() (*Library, error) {
 }
 
 type Pane struct {
-	hwnd     uintptr
-	shortcut func(Shortcut) bool
-	bounds   wapi.RECT
+	hwnd                                          uintptr
+	shortcut                                      func(Shortcut) bool
+	bounds                                        wapi.RECT
+	completion                                    func(CompletionEvent, string)
+	revision                                      uint64
+	updatingList, composing, ignoreCompletionChar bool
+	compositionRevision                           uint64
 }
 
 func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut) bool) (*Pane, error) {
@@ -217,6 +221,10 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetSelFore, 1, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
 	p.send(sciSetCaretLineBack, uintptr(xc.RGB(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
 	p.send(sciShowCaretLine, 1, 0)
+	p.send(sciSetElementColour, 0, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)))|0xFF000000)
+	p.send(sciSetElementColour, 1, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg)))|0xFF000000)
+	p.send(sciSetElementColour, 2, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore)))|0xFF000000)
+	p.send(sciSetElementColour, 3, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack)))|0xFF000000)
 	for style, color := range map[uintptr]uint32{
 		1: xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
 		2: xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
@@ -345,6 +353,63 @@ func (p *Pane) sendString(message uint32, wParam uintptr, text string) {
 }
 
 func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
+	pane := panes[hwnd]
+	if pane != nil && pane.completion != nil {
+		switch message {
+		case 0x010D: // WM_IME_STARTCOMPOSITION
+			pane.composing = true
+			pane.compositionRevision = pane.revision
+			pane.completionEvent(CompletionDismiss, "")
+		case 0x010E: // WM_IME_ENDCOMPOSITION
+			result, _, _ := defSubclass.Call(hwnd, message, wParam, lParam)
+			pane.composing = false
+			if pane.compositionRevision != pane.revision {
+				pane.completionEvent(CompletionTyped, "")
+			}
+			return result
+		case wmKeyDown:
+			pane.ignoreCompletionChar = false
+			ctrl := keyDown(vkControl)
+			switch {
+			case !pane.composing && ctrl && wParam == 0x20: // Ctrl+Space
+				pane.ignoreCompletionChar = true
+				pane.completionEvent(CompletionManual, "")
+				return 0
+			case !pane.composing && !ctrl && !keyDown(vkShift) &&
+				(wParam == vkTab || wParam == vkEnter) && pane.CompletionActive():
+				pane.ignoreCompletionChar = true
+				pane.send(sciAutoCComplete, 0, 0)
+				return 0
+			case !pane.composing && wParam == vkEscape:
+				active := pane.CompletionActive()
+				pane.completionEvent(CompletionDismiss, "")
+				if active {
+					pane.HideCompletion()
+					pane.ignoreCompletionChar = true
+					return 0
+				}
+			case !pane.composing && (wParam == 0x25 || wParam == 0x27 || wParam == 0x24 || wParam == 0x23):
+				// Left, Right, Home and End move the caret away from this list.
+				pane.completionEvent(CompletionDismiss, "")
+			case wParam == 0x08 || wParam == 0x2E: // Backspace / Delete
+				before := pane.revision
+				result, _, _ := defSubclass.Call(hwnd, message, wParam, lParam)
+				if before != pane.revision && !pane.composing {
+					pane.completionEvent(CompletionTyped, "")
+				}
+				return result
+			}
+		case wmChar:
+			if pane.ignoreCompletionChar {
+				pane.ignoreCompletionChar = false
+				if wParam == 0 || wParam == 0x20 || wParam == vkTab || wParam == vkEnter || wParam == vkEscape {
+					return 0
+				}
+			}
+		case 0x0201: // WM_LBUTTONDOWN, a caret move in the editor
+			pane.completionEvent(CompletionDismiss, "")
+		}
+	}
 	switch message {
 	case wmKeyDown:
 		var shortcut Shortcut

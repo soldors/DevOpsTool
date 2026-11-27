@@ -31,11 +31,22 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	r := l.sidebar
+	active := d.app.currentSession()
+	explorer := active != nil && d.hasSQLExplorer()
 	p.fillRect(dc, r, c.Rail)
 	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
+	if explorer && d.explorerCollapsed {
+		d.paintExplorerButton(dc, box(r.Left+px(5), r.Top+px(11), px(24), px(24)),
+			d.explorerHit(active, "explorer-toggle-pane", ""), "›", "展开对象浏览器")
+		return
+	}
 
 	headerH := px(46)
-	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), r.Right-r.Left-px(28), px(26)), p.panelTitle, c.Text, "资源管理器")
+	titleWidth := r.Right - r.Left - px(28)
+	if explorer {
+		titleWidth -= px(98)
+	}
+	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), titleWidth, px(26)), p.panelTitle, c.Text, "资源管理器")
 	// 新建连接 + 搜索框
 	addR := box(r.Right-px(34), r.Top+px(11), px(22), px(22))
 	if d.hoverIn(addR) {
@@ -43,6 +54,14 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	}
 	drawPlusGlyph(dc, p, centeredSquare(addR, px(16)), c.Muted)
 	d.hits.add(addR, act("asset-new", "", 0), "新建连接")
+	if explorer {
+		refreshR := box(addR.Left-px(28), addR.Top, px(22), px(22))
+		optionsR := box(refreshR.Left-px(24), addR.Top, px(22), px(22))
+		closeR := box(optionsR.Left-px(24), addR.Top, px(22), px(22))
+		d.paintExplorerButton(dc, refreshR, d.explorerHit(active, "explorer-refresh", ""), "↻", "刷新对象树")
+		d.paintExplorerButton(dc, optionsR, d.explorerHit(active, "explorer-options", ""), "⋯", "对象树选项")
+		d.paintExplorerButton(dc, closeR, d.explorerHit(active, "explorer-toggle-pane", ""), "‹", "收起对象浏览器")
+	}
 
 	searchR := box(r.Left+px(12), r.Top+headerH, r.Right-r.Left-px(24), px(28))
 	p.roundRect(dc, searchR, px(radiusControl), c.Panel)
@@ -69,6 +88,16 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 
 	content := r
 	content.Top = searchR.Bottom + px(8)
+	if explorer && strings.TrimSpace(filter) != "" {
+		scope := box(r.Left+px(12), content.Top, r.Right-r.Left-px(105), px(25))
+		lookup := box(scope.Right+px(6), content.Top, px(75), px(25))
+		label := [...]string{"连接内全部库", "当前数据库", "当前 Schema"}[active.explorer.scope]
+		drawSecondaryButton(dc, p, c, scope, label+" ▾", true, d.hoverIn(scope))
+		drawSecondaryButton(dc, p, c, lookup, "查找对象", true, d.hoverIn(lookup))
+		d.hits.addFocus(scope, d.explorerHit(active, "explorer-scope", ""), label)
+		d.hits.addFocus(lookup, d.explorerHit(active, "explorer-search", ""), "查找服务端对象")
+		content.Top = lookup.Bottom + px(6)
+	}
 	saved, _, _ := gdiSaveDC.Call(dc)
 	if saved != 0 {
 		gdiIntersectClipRect.Call(dc, uintptr(content.Left), uintptr(content.Top), uintptr(content.Right), uintptr(content.Bottom))
@@ -76,8 +105,13 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	}
 	y := content.Top - d.app.sidebarScroll
 	// 生产 / 测试 分组
-	active := d.app.currentSession()
 	renderedAny := false
+	if explorer && active.explorer.search == strings.TrimSpace(filter) {
+		if search := active.explorer.nodes[explorerSearchID]; search != nil {
+			y = d.paintExplorerNode(dc, content, y, active, search, 1)
+			renderedAny = true
+		}
+	}
 	for _, env := range []environment{envProd, envTest} {
 		items := d.sqlObjVisibleAssets(env)
 		if len(items) == 0 {
@@ -110,7 +144,12 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 				badgeBackground, badgeForeground = c.WarningBg, c.Warning
 			}
 			icon, title, detail, badge := d.sidebarAssetRowGeometry(row, badgeWidth)
-			drawModuleGlyph(dc, p, icon, a.kind, c.Muted)
+			if explorer {
+				root := active.explorer.nodes[explorerRootID(a.id)]
+				p.textCenter(dc, icon, p.body, c.Muted, condStr(root != nil && root.open, "▾", "▸"))
+			} else {
+				drawModuleGlyph(dc, p, icon, a.kind, c.Muted)
+			}
 			p.textLeft(dc, title, p.body, c.Text, a.name)
 			sub := a.driver
 			if a.kind == moduleSQL {
@@ -125,6 +164,12 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 				d.hits.addFocus(row, act2("browse", a.id, ""), a.name)
 			}
 			y += rowH + px(2)
+			if explorer {
+				if root := active.explorer.nodes[explorerRootID(a.id)]; root != nil && root.open {
+					y = d.paintExplorerNode(dc, content, y, active, root, 0)
+				}
+				continue
+			}
 			// 展开对象（按需分页显示目录项，D04/D13）
 			if selected {
 				if d.live != nil {
@@ -157,7 +202,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	if !renderedAny && filter != "" {
 		ex := box(content.Left+px(16), content.Top+px(12), content.Right-content.Left-px(32), px(22))
 		p.textLeft(dc, ex, p.table, c.Muted, "没有匹配的连接或对象")
-		if note := sqlObjSearchScopeNote(filter); note != "" {
+		if note := sqlObjSearchScopeNote(filter); !explorer && note != "" {
 			p.textLeft(dc, box(content.Left+px(16), content.Top+px(36), content.Right-content.Left-px(32), px(18)), p.status, c.DisabledText, note)
 		}
 	}
@@ -165,6 +210,13 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	if maxScroll := max(0, y-content.Bottom+d.app.sidebarScroll); d.app.sidebarScroll > maxScroll {
 		d.app.sidebarScroll = maxScroll
 		d.invalidate()
+	}
+	if explorer {
+		sash := box(r.Right-px(4), r.Top, px(4), r.Bottom-r.Top)
+		if d.hoverIn(sash) || d.explorerDragging {
+			p.vLine(dc, r.Right-2, content.Top, content.Bottom-content.Top, c.Accent)
+		}
+		d.hits.addFocus(sash, d.explorerHit(active, "explorer-resize", ""), "调整对象浏览器宽度")
 	}
 }
 
@@ -269,6 +321,11 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	runR := box(r.Right-px(12)-runW, r.Top+px(6), runW, r.Bottom-r.Top-px(12))
 	chipRight := runR.Left - px(10)
 	target, readOnly := sqlTargetCaption(a)
+	if a != nil && s.queryDatabase != "" {
+		copy := *a
+		copy.db = s.queryDatabase
+		target, readOnly = sqlTargetCaption(&copy)
+	}
 	badgeW := int32(0)
 	if readOnly {
 		badgeW = px(40)

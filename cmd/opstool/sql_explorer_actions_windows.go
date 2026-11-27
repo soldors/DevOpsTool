@@ -1,0 +1,521 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/wapi/wutil"
+	"golang.org/x/sys/windows"
+
+	"opstool/internal/adapters/postgres"
+	"opstool/internal/core/browse"
+)
+
+type explorerMenuItem struct {
+	label, command string
+	flags          uintptr
+}
+
+func (d *nativeWindow) explorerAction(a action) {
+	s := d.app.currentSession()
+	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL ||
+		d.connPicker.open || d.queryClosePrompt || a.n != s.id {
+		return
+	}
+	switch a.kind {
+	case "explorer-toggle-pane":
+		d.explorerCollapsed = !d.explorerCollapsed
+		d.focusAfterPaint = a
+		d.relayout()
+		return
+	case "explorer-options":
+		d.showExplorerOptions(s, a)
+		return
+	case "explorer-refresh":
+		d.refreshExplorerTree(s)
+		return
+	case "explorer-search":
+		d.startExplorerSearch(s)
+		return
+	case "explorer-scope":
+		items := []explorerMenuItem{{label: "连接内全部数据库"}, {label: "当前数据库"}, {label: "当前 Schema"}}
+		items[s.explorer.scope].flags = 0x0008 // MF_CHECKED
+		if choice := d.trackExplorerMenu(a, items, nil); choice >= 0 && d.app.currentSession() == s {
+			s.explorer.scope = choice
+			d.clearExplorerSearch(s)
+			d.startExplorerSearch(s)
+			d.invalidate()
+		}
+		return
+	}
+	n := s.explorer.nodes[a.a]
+	if n == nil {
+		return
+	}
+	if a.kind == "explorer-node" || a.kind == "explorer-open" || a.kind == "explorer-expand" || a.kind == "explorer-collapse" {
+		if n.id != explorerSearchID {
+			s.explorer.selected = n.id
+			s.browse = n.asset
+		}
+	}
+	switch a.kind {
+	case "explorer-node":
+		if explorerIsRelation(n) {
+			d.inspectExplorerRelation(s, n, false)
+		}
+		if n.request.Kind != "" || len(n.children) > 0 {
+			d.toggleExplorerNode(s, n)
+		} else {
+			d.invalidate()
+		}
+	case "explorer-expand":
+		if !n.open && (n.request.Kind != "" || len(n.children) > 0) {
+			d.toggleExplorerNode(s, n)
+		}
+	case "explorer-collapse":
+		if n.open {
+			d.toggleExplorerNode(s, n)
+		} else if parent := s.explorer.nodes[n.parent]; parent != nil && parent.open {
+			s.explorer.selected = parent.id
+			d.focusAfterPaint = d.explorerHit(s, "explorer-node", parent.id)
+			d.invalidate()
+		}
+	case "explorer-open":
+		if explorerIsRelation(n) {
+			d.inspectExplorerRelation(s, n, true)
+		} else if n.entry.Kind != "" {
+			d.explorerCommand(s, n, "details")
+		}
+	case "explorer-retry":
+		d.loadExplorer(s, n, n.retryOffset, "")
+	case "explorer-more":
+		if n.more {
+			d.loadExplorer(s, n, n.nextOffset, "")
+		}
+	case "explorer-menu":
+		d.showExplorerMenu(s, n, a, nil)
+	}
+}
+
+func (d *nativeWindow) showExplorerOptions(s *session, a action) {
+	items := []explorerMenuItem{
+		{label: "每次加载 50 项"}, {label: "每次加载 100 项"}, {label: "每次加载 200 项"},
+		{label: "每次加载 500 项"}, {label: "加载全部"},
+	}
+	limits := []int{50, 100, 200, 500, -1}
+	for i, limit := range limits {
+		if (limit == 50 && d.explorerPageLimit == 0) || limit == d.explorerPageLimit {
+			items[i].flags = 0x0008 // MF_CHECKED
+		}
+	}
+	if choice := d.trackExplorerMenu(a, items, nil); choice >= 0 && d.app.currentSession() == s {
+		d.explorerPageLimit = limits[choice]
+		d.refreshExplorerTree(s)
+	}
+}
+
+func (d *nativeWindow) trackExplorerMenu(a action, items []explorerMenuItem, location *wapi.POINT) int {
+	if d.hwnd == 0 {
+		return -1
+	}
+	menu, _, _ := createThemeMenu.Call()
+	if menu == 0 {
+		return -1
+	}
+	defer destroyThemeMenu.Call(menu)
+	for i, item := range items {
+		label, err := windows.UTF16PtrFromString(item.label)
+		if err != nil {
+			return -1
+		}
+		if ok, _, _ := appendThemeMenu.Call(menu, item.flags, uintptr(i+1), uintptr(unsafe.Pointer(label))); ok == 0 {
+			return -1
+		}
+	}
+	var point wapi.POINT
+	if location != nil {
+		point = *location
+	} else {
+		for _, h := range d.hits.regions {
+			if h.action == a {
+				point = wapi.POINT{X: h.rect.Left, Y: h.rect.Bottom}
+				break
+			}
+		}
+	}
+	if !wapi.ClientToScreen(d.hwnd, &point) {
+		return -1
+	}
+	const flags = 0x0100 | 0x0080 | 0x0002 // TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON
+	selected, _, _ := trackThemeMenu.Call(menu, flags, uintptr(point.X), uintptr(point.Y), 0, d.hwnd, 0)
+	if selected == 0 || selected > uintptr(len(items)) {
+		return -1
+	}
+	return int(selected) - 1
+}
+
+func (d *nativeWindow) showExplorerMenu(s *session, n *explorerNode, a action, point *wapi.POINT) {
+	items := explorerNodeMenu(n)
+	choice := d.trackExplorerMenu(a, items, point)
+	if choice >= 0 && d.app.module == moduleSQL && d.app.currentSession() == s && s.explorer.nodes[n.id] == n {
+		d.explorerCommand(s, n, items[choice].command)
+		d.invalidate()
+	}
+}
+
+func explorerNodeMenu(n *explorerNode) []explorerMenuItem {
+	var items []explorerMenuItem
+	add := func(label, command string) { items = append(items, explorerMenuItem{label: label, command: command}) }
+	if n.entry.Kind == "" {
+		add("刷新这一层", "refresh")
+		return items
+	}
+	add("复制名称", "copy")
+	add("复制限定名", "qualified")
+	add("查看详情", "details")
+	if n.request.Kind != "" || n.parent != "" {
+		add("刷新这一层", "refresh")
+	}
+	if n.entry.Kind == browse.ExplorerDatabase || n.entry.Kind == browse.ExplorerSchema {
+		add("为此数据库新建查询", "new-query")
+	}
+	if explorerIsRelation(n) {
+		add("新建并运行只读预览", "open")
+	}
+	switch n.entry.Kind {
+	case browse.ExplorerTable, browse.ExplorerPartition:
+		add("查看建表 SQL", "source")
+		add("导出表结构", "export")
+	case browse.ExplorerView, browse.ExplorerFunction, browse.ExplorerProcedure, browse.ExplorerTrigger, browse.ExplorerSequence:
+		add("查看源码", "source")
+	}
+	switch n.entry.Kind {
+	case browse.ExplorerTable, browse.ExplorerView, browse.ExplorerColumn, browse.ExplorerProcedure, browse.ExplorerFunction:
+		add("生成重命名 SQL", "rename")
+	}
+	if n.entry.Kind == browse.ExplorerProcedure {
+		add("生成 CALL 模板", "call")
+		if n.entry.Signature == "" {
+			add("执行无参过程（只读）", "run-call")
+		}
+	}
+	return items
+}
+
+func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command string) {
+	e := n.entry
+	switch command {
+	case "copy", "qualified":
+		value := e.Name
+		if command == "qualified" {
+			value = explorerQualified(e)
+		}
+		if clipboardWriter(d.hwnd, value) {
+			d.setToast("已复制")
+		} else {
+			d.setToast("无法写入剪贴板，请重试")
+		}
+	case "details":
+		if explorerIsRelation(n) {
+			d.inspectExplorerRelation(s, n, false)
+			return
+		}
+		details := []string{explorerQualified(e), explorerKindLabel(e.Kind)}
+		if e.Detail != "" {
+			details = append(details, e.Detail)
+		}
+		if e.Comment != "" {
+			details = append(details, e.Comment)
+		}
+		wapi.MessageBoxW(d.hwnd, strings.ReplaceAll(strings.Join(details, "\n\n"), "\x00", ""), "对象详情", wapi.MB_IconInformation)
+	case "refresh":
+		d.refreshExplorerNode(s, n)
+	case "source", "export":
+		d.loadExplorer(s, n, 0, command)
+	case "new-query":
+		d.newExplorerQuery(n.asset, e.Database, e.Name, "")
+	case "open":
+		d.inspectExplorerRelation(s, n, true)
+	case "run-call":
+		if d.hwnd == 0 || e.Kind != browse.ExplorerProcedure || e.Signature != "" {
+			return
+		}
+		label := postgres.QuoteQualified(e.Database, e.Schema, e.Name)
+		if wapi.MessageBoxW(d.hwnd, "在只读事务中执行 "+label+"()？", "执行存储过程",
+			wapi.MB_YesNo|wapi.MB_DefButton2|wapi.MB_IconWarning) == wapi.ID_YES &&
+			d.app.currentSession() == s && s.explorer.nodes[n.id] == n && d.app.module == moduleSQL {
+			d.newExplorerQuery(n.asset, e.Database, e.Name, "CALL "+postgres.QuoteQualified(e.Schema, e.Name)+"();")
+			d.runCurrent()
+		}
+	case "rename", "call":
+		d.newExplorerQuery(n.asset, e.Database, e.Name, explorerSQLTemplate(e, command))
+		d.setToast("已生成 SQL 模板 · 当前连接为只读")
+	}
+}
+
+func (d *nativeWindow) refreshExplorerNode(s *session, n *explorerNode) {
+	if n.request.Kind == "" {
+		if explorerIsRelation(n) {
+			n.open = true
+			for _, key := range n.children {
+				if group := s.explorer.nodes[key]; group != nil && (group.open || group.loaded) {
+					d.loadExplorer(s, group, 0, "")
+				}
+			}
+			if s.explorer.inspected == n.id {
+				d.inspectExplorerRelation(s, n, false)
+			}
+		}
+		n = s.explorer.nodes[n.parent]
+	}
+	if n != nil && n.request.Kind != "" {
+		n.open = true
+		d.loadExplorer(s, n, 0, "")
+	}
+}
+
+func explorerIsRelation(n *explorerNode) bool {
+	return n.entry.Kind == browse.ExplorerTable || n.entry.Kind == browse.ExplorerView || n.entry.Kind == browse.ExplorerPartition
+}
+
+func (d *nativeWindow) inspectExplorerRelation(s *session, n *explorerNode, execute bool) {
+	e := n.entry
+	s.browse, s.objectAsset, s.object, s.objectKind = n.asset, n.asset, e.Name, e.RelationKind
+	s.explorer.selected, s.explorer.inspected, s.explorer.openPreview = n.id, n.id, ""
+	if execute {
+		s.explorer.openPreview = n.id
+	}
+	d.app.inspector = true
+	s.catalog.req = browse.BrowseRequest{Kind: browse.KindRelations, Database: e.Database, Schema: e.Schema, Relation: e.Name}
+	d.requestLiveCatalog(s, browse.BrowseRequest{Kind: browse.KindColumns, Database: e.Database, Schema: e.Schema, Relation: e.Name}, false)
+	if s.catalog.columnID == "" {
+		s.explorer.openPreview = ""
+	}
+	d.relayout()
+}
+
+func (d *nativeWindow) finishExplorerPreview(s *session) {
+	key := s.explorer.openPreview
+	s.explorer.openPreview = ""
+	n := s.explorer.nodes[key]
+	if n == nil || s.explorer.inspected != key || d.app.currentSession() != s || d.app.module != moduleSQL ||
+		d.connPicker.open || d.queryClosePrompt || !d.app.inspector {
+		return
+	}
+	if text := d.v34PreviewSQLFor(v34ObjectMetaFor(d)); text != "" {
+		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
+		d.runCurrent()
+	} else {
+		d.setToast("无法生成只读预览，请确认字段权限或重新加载")
+	}
+}
+
+func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
+	d.saveSessionView()
+	d.app.inspector = false
+	s := &session{
+		id: d.app.nextID, name: name + ".sql", text: text, assetID: asset, browse: asset,
+		queryDatabase: database, view: defaultView(),
+	}
+	d.app.nextID++
+	d.app.sessions = append(d.app.sessions, s)
+	d.activateSession(len(d.app.sessions) - 1)
+}
+
+func explorerQualified(e browse.ExplorerEntry) string {
+	switch e.Kind {
+	case browse.ExplorerDatabase:
+		return postgres.QuoteIdentifier(e.Database)
+	case browse.ExplorerSchema:
+		return postgres.QuoteIdentifier(e.Schema)
+	case browse.ExplorerColumn, browse.ExplorerTrigger, browse.ExplorerConstraint:
+		return postgres.QuoteQualified(e.Schema, e.Parent, e.Name)
+	default:
+		return postgres.QuoteQualified(e.Schema, e.Name)
+	}
+}
+
+func explorerSQLTemplate(e browse.ExplorerEntry, command string) string {
+	qualified := postgres.QuoteQualified(e.Schema, e.Name)
+	if command == "call" {
+		return "-- 按过程签名填写参数，并在允许执行的环境使用。\nCALL " + qualified + "(/* " +
+			strings.ReplaceAll(strings.ReplaceAll(e.Detail, "/*", "/ *"), "*/", "* /") + " */);\n"
+	}
+	target := qualified
+	kind := "TABLE"
+	switch e.Kind {
+	case browse.ExplorerView:
+		kind = "VIEW"
+		if e.RelationKind == browse.ObjectMaterializedView {
+			kind = "MATERIALIZED VIEW"
+		}
+	case browse.ExplorerColumn:
+		target = postgres.QuoteQualified(e.Schema, e.Parent) + " RENAME COLUMN " + postgres.QuoteIdentifier(e.Name)
+	case browse.ExplorerFunction:
+		kind = "FUNCTION"
+		target += "(" + e.Signature + ")"
+	case browse.ExplorerProcedure:
+		kind = "PROCEDURE"
+		target += "(" + e.Signature + ")"
+	}
+	if e.RelationKind == browse.ObjectForeignTable {
+		kind = "FOREIGN TABLE"
+	}
+	rename := " RENAME TO "
+	if e.Kind == browse.ExplorerColumn {
+		rename = " TO "
+	}
+	return "-- 替换新名称后，在允许修改目录的环境执行。\nALTER " + kind + " " + target + rename + postgres.QuoteIdentifier("新名称") + ";\n"
+}
+
+func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command string) {
+	if strings.TrimSpace(text) == "" {
+		d.setToast("当前对象没有可读取的定义")
+		return
+	}
+	if command == "source" {
+		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
+		return
+	}
+	name := strings.Map(func(r rune) rune {
+		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) {
+			return '_'
+		}
+		return r
+	}, n.entry.Name)
+	path := wutil.SaveFileEx(wutil.OpenFileOption{
+		HwndOwner: d.hwnd, Title: "导出表结构", DefFileName: "DDL-" + name + ".sql", DefExt: "sql",
+		Filters: []string{"SQL 文件 (*.sql)", "*.sql"},
+		Flags:   wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
+	})
+	if path == "" {
+		return
+	}
+	if err := writeExplorerDefinition(path, text); err != nil {
+		d.setToast("导出表结构失败，请检查文件是否被占用或目录是否可写")
+	} else {
+		d.setToast("已导出表结构")
+	}
+}
+
+func writeExplorerDefinition(path, text string) error {
+	file, err := os.CreateTemp(filepath.Dir(path), ".opstool-ddl-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	_, writeErr := file.WriteString(text)
+	closeErr := file.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	from, err := windows.UTF16PtrFromString(file.Name())
+	if err != nil {
+		return err
+	}
+	to, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	return windows.MoveFileEx(from, to, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
+}
+
+func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
+	s := d.app.currentSession()
+	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt {
+		return false
+	}
+	point := wapi.POINT{X: msgX(lParam), Y: msgY(lParam)}
+	h, ok := d.hits.at(point.X, point.Y)
+	if !ok {
+		return false
+	}
+	if h.action.kind == "browse" && right {
+		n := s.explorer.nodes[explorerRootID(h.action.a)]
+		if n == nil {
+			d.explorerAsset(s, h.action.a)
+			n = s.explorer.nodes[explorerRootID(h.action.a)]
+		}
+		if n != nil {
+			d.showExplorerMenu(s, n, h.action, &point)
+		}
+		return true
+	}
+	if h.action.n != s.id || (h.action.kind != "explorer-node" && h.action.kind != "explorer-menu") {
+		return false
+	}
+	if right {
+		if n := s.explorer.nodes[h.action.a]; n != nil {
+			d.showExplorerMenu(s, n, h.action, &point)
+		}
+	} else {
+		d.explorerDoubleClick = true
+		if h.action.kind == "explorer-node" {
+			d.explorerAction(d.explorerHit(s, "explorer-open", h.action.a))
+		}
+	}
+	return true
+}
+
+func (d *nativeWindow) explorerKey(key uintptr) bool {
+	s := d.app.currentSession()
+	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt {
+		return false
+	}
+	h, ok := d.hits.focusRect(d.focusIndex)
+	if !ok {
+		return false
+	}
+	a := h.action
+	showMenu := key == 0x5D || (key == 0x79 && shiftDown()) // Apps key / Shift+F10
+	if a.kind == "explorer-resize" && (key == vkLeft || key == vkRight) {
+		delta := int32(12)
+		if key == vkLeft {
+			delta = -delta
+		}
+		d.resizeExplorer(d.unpx(d.layout.sidebar.Right-d.layout.sidebar.Left) + delta)
+		return true
+	}
+	if key == vkReturn && a.kind == "sql-obj-search" && !ctrlDown() {
+		d.startExplorerSearch(s)
+		return true
+	}
+	if a.kind == "browse" && showMenu {
+		n := s.explorer.nodes[explorerRootID(a.a)]
+		if n == nil {
+			d.explorerAsset(s, a.a)
+			n = s.explorer.nodes[explorerRootID(a.a)]
+		}
+		if n != nil {
+			d.showExplorerMenu(s, n, a, nil)
+		}
+		return true
+	}
+	if a.n != s.id || a.kind != "explorer-node" {
+		return false
+	}
+	switch {
+	case showMenu:
+		if n := s.explorer.nodes[a.a]; n != nil {
+			d.showExplorerMenu(s, n, a, nil)
+		}
+	case key == vkLeft:
+		a.kind = "explorer-collapse"
+		d.explorerAction(a)
+	case key == vkRight:
+		a.kind = "explorer-expand"
+		d.explorerAction(a)
+	case key == vkReturn && shiftDown() && !ctrlDown():
+		a.kind = "explorer-open"
+		d.explorerAction(a)
+	default:
+		return false
+	}
+	return true
+}

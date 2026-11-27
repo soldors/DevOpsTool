@@ -86,7 +86,7 @@ func v34ObjectMetaFor(d *nativeWindow) v34ObjectMeta {
 
 	// 对象名可能已带 schema（如 sales.orders）：按点分段限定，避免把整串当标识符。
 	name := meta.Object
-	if dot := strings.Index(meta.Object, "."); dot > 0 && dot < len(meta.Object)-1 {
+	if dot := strings.Index(meta.Object, "."); s.catalog.req.Relation == "" && dot > 0 && dot < len(meta.Object)-1 {
 		if meta.Schema == "" {
 			meta.Schema = meta.Object[:dot]
 		}
@@ -99,6 +99,9 @@ func v34ObjectMetaFor(d *nativeWindow) v34ObjectMeta {
 		}
 	}
 	meta.Qualified = strings.Join(parts, ".")
+	if s.explorer.inspected != "" && meta.Database != "" && meta.Schema != "" {
+		meta.Qualified = postgres.QuoteQualified(meta.Database, meta.Schema, name)
+	}
 
 	for i, col := range s.catalog.columns {
 		idx := col.Position
@@ -188,6 +191,9 @@ func (d *nativeWindow) v34PreviewSQLFor(meta v34ObjectMeta) string {
 		AssetID: record.ID, Driver: record.Driver, Database: database,
 		Schema: schema, Relation: relation, Kind: kind,
 	}
+	if n := s.explorer.nodes[s.explorer.inspected]; n != nil {
+		ref.OID = n.entry.OID
+	}
 	preview, err := postgres.BuildPreview(ref, s.catalog.columnDetails, nil, v34PreviewLimit)
 	if err != nil {
 		return ""
@@ -215,6 +221,10 @@ func (d *nativeWindow) v34InsertPreview(newTab bool) (int, int, bool) {
 		return 0, 0, false
 	}
 	if newTab {
+		if n := s.explorer.nodes[s.explorer.inspected]; n != nil {
+			d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, sqlText)
+			return d.app.currentSession().id, len(sqlText), true
+		}
 		if pane, ok := d.panes[s.id]; ok {
 			s.text = pane.GetText()
 			s.anchor, s.cursor = pane.SelectionEndpoints()

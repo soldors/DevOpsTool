@@ -97,6 +97,9 @@ func (d *nativeWindow) requestLiveCatalog(s *session, req browse.BrowseRequest, 
 			AssetID: target.AssetID, Driver: target.Driver, Database: req.Database,
 			Schema: req.Schema, Relation: req.Relation, Kind: kind,
 		}
+		if n := s.explorer.nodes[s.explorer.inspected]; n != nil {
+			ref.OID = n.entry.OID
+		}
 		id, err = d.live.catalog.StartColumns(d.live.ctx, target, core.SessionID(strconv.Itoa(s.id)), 0, ref, core.Paging{Limit: 1000})
 	} else {
 		id, err = d.live.catalog.Start(d.live.ctx, target, core.SessionID(strconv.Itoa(s.id)), 0, req)
@@ -116,6 +119,9 @@ func (d *nativeWindow) requestLiveCatalog(s *session, req browse.BrowseRequest, 
 }
 
 func (d *nativeWindow) onLiveBrowse(ev core.Event) {
+	if d.onSQLCompletionBrowse(ev) {
+		return
+	}
 	if !core.BrowseState(ev.State).Terminal() {
 		return
 	}
@@ -128,6 +134,9 @@ func (d *nativeWindow) onLiveBrowse(ev core.Event) {
 	for _, s := range d.app.sessions {
 		if s.id != id {
 			continue
+		}
+		if d.onExplorerBrowse(s, ev) {
+			return
 		}
 		switch core.BrowseID(ev.ID) {
 		case s.catalog.id:
@@ -166,6 +175,7 @@ func (d *nativeWindow) onLiveBrowse(ev core.Event) {
 			} else if ev.Err != nil {
 				s.catalog.columnMessage = ev.Err.Message
 			}
+			d.finishExplorerPreview(s)
 		default:
 			return
 		}

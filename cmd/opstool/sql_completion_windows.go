@@ -1,0 +1,559 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+	"opstool/internal/core/sqltext"
+	"opstool/internal/editor"
+)
+
+const (
+	sqlCompletionLimit         = 24
+	sqlCompletionCacheLimit    = 160
+	sqlCompletionParallel      = 4
+	sqlCompletionAsyncDocument = 128 << 10
+	sqlCompletionDelay         = 170 * time.Millisecond
+	sqlCompletionTTL           = 90 * time.Second
+	sqlCompletionRetry         = 3 * time.Second
+)
+
+type sqlCompletionScope struct {
+	target core.Target
+	req    browse.CompletionRequest
+}
+
+type sqlCompletionCacheEntry struct {
+	items   []sqltext.CompletionItem
+	expires time.Time
+}
+
+type sqlCompletionLoad struct {
+	scope  sqlCompletionScope
+	cancel context.CancelFunc
+}
+
+type sqlCompletionView struct {
+	session  *session
+	pane     *editor.Pane
+	revision uint64
+	text     string
+	ctx      sqltext.CompletionContext
+	target   core.Target
+	requests []sqlCompletionScope
+	items    map[string]sqltext.CompletionItem
+	labels   []string
+}
+
+type sqlCompletionParse struct {
+	view   *sqlCompletionView
+	caret  int
+	manual bool
+}
+
+type sqlCompletionState struct {
+	view           *sqlCompletionView
+	timer          *time.Timer
+	loads          map[core.BrowseID]sqlCompletionLoad
+	cache          map[sqlCompletionScope]sqlCompletionCacheEntry
+	inputEpoch     uint64
+	queued, manual bool
+	parse          *sqlCompletionParse
+	parsing        bool
+}
+
+func (d *nativeWindow) onSQLCompletionInput(s *session, p *editor.Pane, event editor.CompletionEvent, label string) {
+	if d.app.currentSession() != s || d.panes[s.id] != p || d.app.module != moduleSQL {
+		return
+	}
+	state := &d.sqlCompletion
+	switch event {
+	case editor.CompletionDismiss:
+		d.dismissSQLCompletion()
+	case editor.CompletionChosen:
+		view := state.view
+		if view != nil {
+			d.postToUI(func() { d.acceptSQLCompletion(view, label) })
+		}
+	case editor.CompletionTyped, editor.CompletionManual:
+		state.manual = state.manual || event == editor.CompletionManual
+		if state.queued {
+			return
+		}
+		state.queued = true
+		epoch := state.inputEpoch
+		d.postToUI(func() {
+			if epoch != state.inputEpoch {
+				return
+			}
+			manual := state.manual
+			state.queued, state.manual = false, false
+			d.updateSQLCompletion(s, p, manual)
+		})
+	}
+}
+
+func (d *nativeWindow) dismissSQLCompletion() {
+	state := &d.sqlCompletion
+	state.inputEpoch++
+	state.queued, state.manual = false, false
+	state.parse = nil
+	if state.timer != nil {
+		state.timer.Stop()
+		state.timer = nil
+	}
+	if v := state.view; v != nil {
+		state.view = nil
+		if d.panes[v.session.id] == v.pane && v.pane.CompletionActive() {
+			v.pane.HideCompletion()
+		}
+	}
+	d.retainSQLCompletionLoads(nil)
+}
+
+func (d *nativeWindow) sqlCompletionAllowed(s *session, p *editor.Pane) bool {
+	return !d.closed && d.app.currentSession() == s && d.panes[s.id] == p && d.app.module == moduleSQL &&
+		!d.connPicker.open && !d.find.open && !d.queryClosePrompt && d.popup == 0
+}
+
+func (d *nativeWindow) updateSQLCompletion(s *session, p *editor.Pane, manual bool) {
+	if !d.sqlCompletionAllowed(s, p) {
+		d.dismissSQLCompletion()
+		return
+	}
+	caret, singleCaret := p.CompletionCaret()
+	if !singleCaret {
+		d.dismissSQLCompletion()
+		return
+	}
+	text := p.GetText()
+	view := &sqlCompletionView{session: s, pane: p, revision: p.Revision(), text: text}
+	state := &d.sqlCompletion
+	state.parse = nil
+	if len(text) >= sqlCompletionAsyncDocument {
+		d.dismissSQLCompletion()
+		state.parse = &sqlCompletionParse{view: view, caret: caret, manual: manual}
+		d.parseSQLCompletion()
+		return
+	}
+	ctx, ok := sqltext.CompletionAt(view.text, caret)
+	d.showSQLCompletionContext(view, ctx, ok, manual)
+}
+
+func (d *nativeWindow) parseSQLCompletion() {
+	state := &d.sqlCompletion
+	job := state.parse
+	if job == nil || state.parsing {
+		return
+	}
+	state.parsing = true
+	go func() {
+		v := job.view
+		ctx, ok := sqltext.CompletionAt(v.text, job.caret)
+		d.postToUI(func() {
+			state.parsing = false
+			if state.parse == job {
+				state.parse = nil
+				if d.sqlCompletionAllowed(v.session, v.pane) {
+					caret, single := v.pane.CompletionCaret()
+					if single && caret == job.caret && v.pane.Revision() == v.revision {
+						d.showSQLCompletionContext(v, ctx, ok, job.manual)
+					}
+				}
+			}
+			d.parseSQLCompletion()
+		})
+	}()
+}
+
+func (d *nativeWindow) showSQLCompletionContext(view *sqlCompletionView, ctx sqltext.CompletionContext, ok, manual bool) {
+	if !ok || (!manual && ctx.Prefix == "" && len(ctx.Qualifiers) == 0 &&
+		ctx.Mode != sqltext.CompleteRelation && ctx.Mode != sqltext.CompleteProcedure) {
+		d.dismissSQLCompletion()
+		return
+	}
+
+	state := &d.sqlCompletion
+	if state.timer != nil {
+		state.timer.Stop()
+		state.timer = nil
+	}
+	view.ctx = ctx
+	if target, ok := d.liveSQLTarget(view.session); ok {
+		view.target = target
+		if d.live.catalog != nil {
+			view.requests = sqlCompletionRequests(ctx, target, manual)
+		}
+	}
+	state.view = view
+	d.retainSQLCompletionLoads(view.requests)
+	d.paintSQLCompletion(view, false)
+	if len(view.requests) == 0 {
+		return
+	}
+	if manual {
+		d.fetchSQLCompletion(view)
+		return
+	}
+	state.timer = time.AfterFunc(sqlCompletionDelay, func() {
+		d.postToUI(func() {
+			if state.view != view {
+				return
+			}
+			state.timer = nil
+			d.fetchSQLCompletion(view)
+		})
+	})
+}
+
+func sqlCompletionRequests(c sqltext.CompletionContext, target core.Target, manual bool) []sqlCompletionScope {
+	var out []sqlCompletionScope
+	add := func(req browse.CompletionRequest) {
+		key := sqlCompletionScope{target: target, req: req}
+		if !slices.Contains(out, key) {
+			out = append(out, key)
+		}
+	}
+	schema := ""
+	if len(c.Qualifiers) > 0 {
+		schema = c.Qualifiers[len(c.Qualifiers)-1]
+	}
+	switch c.Mode {
+	case sqltext.CompleteRelation:
+		add(browse.CompletionRequest{List: browse.CompletionRelations, Schema: schema, Prefix: c.Prefix})
+	case sqltext.CompleteProcedure:
+		add(browse.CompletionRequest{List: browse.CompletionProcedures, Schema: schema, Prefix: c.Prefix})
+	case sqltext.CompleteExpression, sqltext.CompleteMember:
+		sources := c.CompletionSources()
+		for _, source := range sources {
+			if !source.Local && source.Table != "" {
+				add(browse.CompletionRequest{List: browse.CompletionColumns, Schema: source.Schema, Table: source.Table})
+			}
+		}
+		if c.Mode == sqltext.CompleteExpression && (manual || c.Prefix != "") {
+			add(browse.CompletionRequest{List: browse.CompletionFunctions, Prefix: c.Prefix})
+		} else if c.Mode == sqltext.CompleteMember && len(c.Qualifiers) == 1 {
+			bound := slices.ContainsFunc(c.Sources, func(source sqltext.CompletionSource) bool {
+				return c.Qualifiers[0] == source.Alias
+			})
+			if !bound {
+				add(browse.CompletionRequest{List: browse.CompletionFunctions, Schema: c.Qualifiers[0], Prefix: c.Prefix})
+			}
+		}
+	}
+	return out
+}
+
+func (d *nativeWindow) retainSQLCompletionLoads(keep []sqlCompletionScope) {
+	for id, load := range d.sqlCompletion.loads {
+		if slices.Contains(keep, load.scope) {
+			continue
+		}
+		load.cancel()
+		d.live.catalog.Cancel(id)
+		delete(d.sqlCompletion.loads, id)
+	}
+}
+
+func (d *nativeWindow) forgetSQLCompletionAsset(assetID string) {
+	if view := d.sqlCompletion.view; view != nil && string(view.target.AssetID) == assetID {
+		d.dismissSQLCompletion()
+	}
+	for key := range d.sqlCompletion.cache {
+		if string(key.target.AssetID) == assetID {
+			delete(d.sqlCompletion.cache, key)
+		}
+	}
+}
+
+func (d *nativeWindow) validSQLCompletion(v *sqlCompletionView) bool {
+	if d.sqlCompletion.view != v || !d.sqlCompletionAllowed(v.session, v.pane) || v.pane.Revision() != v.revision {
+		return false
+	}
+	caret, singleCaret := v.pane.CompletionCaret()
+	if !singleCaret || caret != v.ctx.Caret {
+		return false
+	}
+	target, _ := d.liveSQLTarget(v.session)
+	return target == v.target
+}
+
+func (d *nativeWindow) fetchSQLCompletion(v *sqlCompletionView) {
+	if !d.validSQLCompletion(v) {
+		return
+	}
+	state := &d.sqlCompletion
+	if state.loads == nil {
+		state.loads = make(map[core.BrowseID]sqlCompletionLoad)
+	}
+	for _, key := range v.requests {
+		if len(state.loads) >= sqlCompletionParallel {
+			return
+		}
+		if cache, ok := state.cache[key]; ok && time.Now().Before(cache.expires) {
+			continue
+		}
+		pending := false
+		for _, load := range state.loads {
+			if load.scope == key {
+				pending = true
+				break
+			}
+		}
+		if pending {
+			continue
+		}
+		req := key.req
+		ctx, cancel := context.WithTimeout(d.live.ctx, 5*time.Second)
+		id, err := d.live.catalog.Start(ctx, v.target, core.SessionID(fmt.Sprint(v.session.id)), 0,
+			browse.BrowseRequest{Kind: browse.KindCompletion, Completion: &req})
+		if err != nil {
+			cancel()
+			d.cacheSQLCompletion(key, nil, sqlCompletionRetry)
+			continue
+		}
+		state.loads[id] = sqlCompletionLoad{scope: key, cancel: cancel}
+	}
+}
+
+func (d *nativeWindow) cacheSQLCompletion(key sqlCompletionScope, items []sqltext.CompletionItem, ttl time.Duration) {
+	state := &d.sqlCompletion
+	if state.cache == nil {
+		state.cache = make(map[sqlCompletionScope]sqlCompletionCacheEntry)
+	}
+	now := time.Now()
+	oldest := key
+	ends := time.Time{}
+	for other, entry := range state.cache {
+		if !entry.expires.After(now) {
+			delete(state.cache, other)
+		} else if ends.IsZero() || entry.expires.Before(ends) {
+			oldest, ends = other, entry.expires
+		}
+	}
+	if len(state.cache) >= sqlCompletionCacheLimit {
+		delete(state.cache, oldest)
+	}
+	state.cache[key] = sqlCompletionCacheEntry{items: items, expires: now.Add(ttl)}
+}
+
+func (d *nativeWindow) onSQLCompletionBrowse(ev core.Event) bool {
+	state := &d.sqlCompletion
+	id := core.BrowseID(ev.ID)
+	load, ok := state.loads[id]
+	if !ok {
+		return false
+	}
+	if !core.BrowseState(ev.State).Terminal() {
+		return true
+	}
+	load.cancel()
+	delete(state.loads, id)
+	result, _ := ev.Payload.(*browse.BrowseResult)
+	if ev.Err != nil || result == nil || result.Request.Completion == nil || *result.Request.Completion != load.scope.req {
+		d.cacheSQLCompletion(load.scope, nil, sqlCompletionRetry)
+	} else {
+		d.cacheSQLCompletion(load.scope, result.Suggestions, sqlCompletionTTL)
+	}
+	if view := state.view; view != nil && d.validSQLCompletion(view) && slices.Contains(view.requests, load.scope) {
+		d.paintSQLCompletion(view, true)
+		if state.timer == nil {
+			d.fetchSQLCompletion(view)
+		}
+	}
+	return true
+}
+
+func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bool) {
+	var items []sqltext.CompletionItem
+	ctx := v.ctx
+	now := time.Now()
+	for _, key := range v.requests {
+		if key.req.List == browse.CompletionColumns {
+			continue
+		}
+		if cache, ok := d.sqlCompletion.cache[key]; ok && now.Before(cache.expires) {
+			items = append(items, cache.items...)
+		}
+	}
+	if d.live == nil {
+		items = append(items, demoSQLCompletion(v.session.assetID, ctx)...)
+	}
+	sources := ctx.CompletionSources()
+	for _, source := range sources {
+		if source.Local {
+			continue
+		}
+		key := sqlCompletionScope{target: v.target, req: browse.CompletionRequest{
+			List: browse.CompletionColumns, Schema: source.Schema, Table: source.Table,
+		}}
+		if cache, ok := d.sqlCompletion.cache[key]; ok && now.Before(cache.expires) {
+			for _, item := range cache.items {
+				if ctx.Mode == sqltext.CompleteExpression && len(sources) > 1 {
+					item.Qualifier = source.Alias
+				}
+				items = append(items, item)
+			}
+		}
+	}
+	suggestions := ctx.Suggest(items, sqlCompletionLimit)
+	byLabel := make(map[string]sqltext.CompletionItem, len(suggestions))
+	labels := make([]string, 0, len(suggestions))
+	for _, item := range suggestions {
+		edit, cursor, follow := sqlCompletionEdit(ctx, item, v.text)
+		if edit == v.text[ctx.Start:ctx.End] && cursor == ctx.Caret && !follow {
+			continue
+		}
+		label := sqlCompletionLabel(item)
+		if _, duplicate := byLabel[label]; !duplicate {
+			labels = append(labels, label)
+			byLabel[label] = item
+		}
+	}
+	if len(labels) == 0 {
+		v.pane.HideCompletion()
+		v.labels, v.items = nil, nil
+		return
+	}
+	if keepSelection && slices.Equal(v.labels, labels) && v.pane.CompletionActive() {
+		return
+	}
+	v.labels, v.items = labels, byLabel
+	v.pane.ShowCompletion(labels, keepSelection)
+}
+
+func demoSQLCompletion(assetID string, ctx sqltext.CompletionContext) []sqltext.CompletionItem {
+	var out []sqltext.CompletionItem
+	switch ctx.Mode {
+	case sqltext.CompleteRelation:
+		for _, object := range catalogFor(assetID) {
+			schema, object, found := strings.Cut(object, ".")
+			if !found {
+				schema, object = "", schema
+			}
+			if len(ctx.Qualifiers) == 0 {
+				if schema != "" {
+					out = append(out, sqltext.CompletionItem{Name: schema, Kind: sqltext.CompletionSchema})
+				}
+				out = append(out, sqltext.CompletionItem{Name: object, Detail: schema, Kind: sqltext.CompletionTable})
+			} else if ctx.Qualifiers[len(ctx.Qualifiers)-1] == schema {
+				out = append(out, sqltext.CompletionItem{Name: object, Detail: schema, Kind: sqltext.CompletionTable})
+			}
+		}
+	case sqltext.CompleteMember, sqltext.CompleteExpression:
+		sources := ctx.CompletionSources()
+		for _, source := range sources {
+			if source.Local {
+				continue
+			}
+			for _, object := range catalogFor(assetID) {
+				schema, name, found := strings.Cut(object, ".")
+				if !found {
+					schema, name = "", schema
+				}
+				if name != source.Table || (source.Schema != "" && schema != source.Schema) {
+					continue
+				}
+				for _, column := range objectColumns(object) {
+					item := sqltext.CompletionItem{Name: column.key, Kind: sqltext.CompletionColumn}
+					if ctx.Mode == sqltext.CompleteExpression && len(sources) > 1 {
+						item.Qualifier = source.Alias
+					}
+					out = append(out, item)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func sqlCompletionLabel(item sqltext.CompletionItem) string {
+	name := item.Name
+	if item.Qualifier != "" {
+		name = item.Qualifier + "." + name
+	}
+	kind := ""
+	switch item.Kind {
+	case sqltext.CompletionKeyword:
+		kind = "关键字"
+	case sqltext.CompletionFunction:
+		kind = "函数"
+	case sqltext.CompletionProcedure:
+		kind = "过程"
+	case sqltext.CompletionSchema:
+		kind = "Schema"
+	case sqltext.CompletionTable:
+		kind = "表 / 视图"
+	case sqltext.CompletionColumn:
+		kind = "列"
+	case sqltext.CompletionAlias:
+		kind = "别名"
+	}
+	label := name + "  ·  " + kind
+	if item.Detail != "" {
+		label += "  ·  " + item.Detail
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, label)
+}
+
+func (d *nativeWindow) acceptSQLCompletion(v *sqlCompletionView, label string) {
+	item, ok := v.items[label]
+	if !ok || !d.validSQLCompletion(v) {
+		return
+	}
+	edit, cursor, follow := sqlCompletionEdit(v.ctx, item, v.text)
+	d.dismissSQLCompletion()
+	v.pane.ReplaceCompletion(v.ctx.Start, v.ctx.End, edit, cursor)
+	if follow {
+		d.updateSQLCompletion(v.session, v.pane, true)
+	}
+}
+
+func sqlCompletionEdit(c sqltext.CompletionContext, item sqltext.CompletionItem, text string) (string, int, bool) {
+	insert := item.Name
+	if item.Kind != sqltext.CompletionKeyword && !(item.Kind == sqltext.CompletionFunction && item.Detail == "PostgreSQL") {
+		insert = sqltext.CompletionIdentifier(item.Name, c.Quoted)
+		if item.Qualifier != "" {
+			insert = sqltext.CompletionIdentifier(item.Qualifier, false) + "." + insert
+		}
+	}
+	suffix := text[c.End:]
+	cursor := c.Start + len(insert)
+	follow := false
+	switch item.Kind {
+	case sqltext.CompletionFunction, sqltext.CompletionProcedure:
+		if strings.HasPrefix(strings.TrimLeftFunc(suffix, unicode.IsSpace), "(") {
+			break
+		}
+		insert += "()"
+		cursor++
+	case sqltext.CompletionSchema, sqltext.CompletionAlias:
+		if !strings.HasPrefix(suffix, ".") {
+			insert += "."
+		}
+		cursor++
+		follow = true
+	case sqltext.CompletionKeyword:
+		// Separate a completed keyword from an adjacent token.
+		if suffix != "" {
+			next, _ := utf8.DecodeRuneInString(suffix)
+			if unicode.IsLetter(next) || unicode.IsDigit(next) || next == '"' {
+				insert += " "
+				cursor++
+			}
+		}
+	}
+	return insert, cursor, follow
+}

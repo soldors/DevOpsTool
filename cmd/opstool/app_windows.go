@@ -190,6 +190,7 @@ type session struct {
 	viewSaved     bool
 	scrollTop     int
 	assetID       string // 绑定的执行目标
+	queryDatabase string // 对象浏览器创建的查询页绑定的数据库
 	browse        string // 浏览上下文（对象树当前展开的连接）；与执行目标分离
 	object        string // 当前选中的对象
 	objectAsset   string // 选中对象所属连接
@@ -198,6 +199,7 @@ type session struct {
 	status        status
 	runID         string
 	catalog       liveCatalogState
+	explorer      explorerSession
 	closeAfterRun bool
 	result        *resultSnapshot
 	view          viewState

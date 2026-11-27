@@ -15,25 +15,30 @@ import (
 	"sync"
 
 	"opstool/internal/core"
+	"opstool/internal/core/sqltext"
 )
 
 // BrowseKind 标识浏览的层级。
 type BrowseKind string
 
 const (
-	KindDatabases BrowseKind = "databases"
-	KindSchemas   BrowseKind = "schemas"
-	KindRelations BrowseKind = "relations"
-	KindColumns   BrowseKind = "columns"
+	KindDatabases  BrowseKind = "databases"
+	KindSchemas    BrowseKind = "schemas"
+	KindRelations  BrowseKind = "relations"
+	KindColumns    BrowseKind = "columns"
+	KindExplorer   BrowseKind = "explorer"
+	KindCompletion BrowseKind = "completion"
 )
 
 // BrowseRequest 描述一次对象浏览。
 type BrowseRequest struct {
-	Kind     BrowseKind  `json:"kind"`
-	Database string      `json:"database,omitempty"`
-	Schema   string      `json:"schema,omitempty"`
-	Relation string      `json:"relation,omitempty"`
-	Page     core.Paging `json:"page"`
+	Kind       BrowseKind         `json:"kind"`
+	Database   string             `json:"database,omitempty"`
+	Schema     string             `json:"schema,omitempty"`
+	Relation   string             `json:"relation,omitempty"`
+	Page       core.Paging        `json:"page"`
+	Explorer   *ExplorerRequest   `json:"explorer,omitempty"`
+	Completion *CompletionRequest `json:"completion,omitempty"`
 }
 
 // ObjectIdentity 是消费端可稳定引用的资产内目录对象键。
@@ -49,24 +54,28 @@ type ObjectIdentity struct {
 
 // BrowseResult 是一次浏览的完整结果（不可变）。
 type BrowseResult struct {
-	Kind       BrowseKind          `json:"kind"`
-	Request    BrowseRequest       `json:"request"`
-	Databases  []core.DatabaseInfo `json:"databases,omitempty"`
-	Schemas    []core.SchemaInfo   `json:"schemas,omitempty"`
-	Relations  []core.RelationInfo `json:"relations,omitempty"`
-	Columns    []core.ColumnInfo   `json:"columns,omitempty"`
-	Identities []ObjectIdentity    `json:"identities,omitempty"`
-	Page       core.Paging         `json:"page"`
+	Kind        BrowseKind               `json:"kind"`
+	Request     BrowseRequest            `json:"request"`
+	Databases   []core.DatabaseInfo      `json:"databases,omitempty"`
+	Schemas     []core.SchemaInfo        `json:"schemas,omitempty"`
+	Relations   []core.RelationInfo      `json:"relations,omitempty"`
+	Columns     []core.ColumnInfo        `json:"columns,omitempty"`
+	Identities  []ObjectIdentity         `json:"identities,omitempty"`
+	Page        core.Paging              `json:"page"`
+	Entries     []ExplorerEntry          `json:"entries,omitempty"`
+	Suggestions []sqltext.CompletionItem `json:"suggestions,omitempty"`
 }
 
 type browseScope struct {
-	sessionID core.SessionID
-	assetID   core.AssetID
-	driver    core.Driver
-	kind      BrowseKind
-	database  string
-	schema    string
-	relation  string
+	sessionID  core.SessionID
+	assetID    core.AssetID
+	driver     core.Driver
+	kind       BrowseKind
+	database   string
+	schema     string
+	relation   string
+	explorer   ExplorerRequest
+	completion CompletionRequest
 }
 
 type browseLoad struct {
@@ -119,14 +128,29 @@ func browseScopeFor(target core.Target, sessionID core.SessionID, req BrowseRequ
 	if req.Kind == KindDatabases {
 		database = ""
 	}
-	return browseScope{
+	scope := browseScope{
 		sessionID: sessionID, assetID: target.AssetID, driver: target.Driver,
 		kind: req.Kind, database: database, schema: req.Schema, relation: req.Relation,
 	}
+	if req.Explorer != nil {
+		scope.explorer = *req.Explorer
+	}
+	if req.Completion != nil {
+		scope.completion = *req.Completion
+	}
+	return scope
 }
 
 // Start 发起浏览。同一 SessionID 的新一代请求会取消旧代加载。
 func (s *Service) Start(parent context.Context, target core.Target, sessionID core.SessionID, generation uint64, req BrowseRequest) (core.BrowseID, error) {
+	if req.Explorer != nil {
+		explorer := *req.Explorer
+		req.Explorer = &explorer
+	}
+	if req.Completion != nil {
+		completion := *req.Completion
+		req.Completion = &completion
+	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -299,6 +323,20 @@ func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, t
 			result.Relations, result.Page, err = reader.Relations(ctx, target, secrets, req.Database, req.Schema, req.Page)
 		case KindColumns:
 			result.Columns, result.Page, err = reader.Columns(ctx, target, secrets, req.Database, req.Schema, req.Relation, req.Page)
+		case KindExplorer:
+			explorer, ok := reader.(ExplorerCatalogReader)
+			if !ok || req.Explorer == nil {
+				err = core.NewError(core.ErrInvalid, "browse.explorer", "该驱动不支持对象资源浏览", nil)
+				break
+			}
+			result.Entries, result.Page, err = explorer.Explore(ctx, target, secrets, *req.Explorer, req.Page)
+		case KindCompletion:
+			completion, ok := reader.(CompletionCatalogReader)
+			if !ok || req.Completion == nil {
+				err = core.NewError(core.ErrInvalid, "browse.completion", "该驱动不支持补全目录", nil)
+				break
+			}
+			result.Suggestions, err = completion.Complete(ctx, target, secrets, *req.Completion)
 		default:
 			err = core.NewError(core.ErrInvalid, "browse.start", "未知浏览层级", nil)
 		}

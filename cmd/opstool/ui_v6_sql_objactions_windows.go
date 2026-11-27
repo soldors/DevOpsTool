@@ -18,6 +18,7 @@ func (d *nativeWindow) sqlObjSearchAppend(text string) {
 		return
 	}
 	d.app.sidebarFilter += text
+	d.explorerSearchChanged()
 	d.app.sidebarScroll = 0
 	d.invalidate()
 }
@@ -25,6 +26,7 @@ func (d *nativeWindow) sqlObjSearchAppend(text string) {
 // sqlObjSearchBackspace 删除搜索文本末尾一个 rune。
 func (d *nativeWindow) sqlObjSearchBackspace() {
 	d.app.sidebarFilter = trimLastRune(d.app.sidebarFilter)
+	d.explorerSearchChanged()
 	d.app.sidebarScroll = 0
 	d.invalidate()
 }
@@ -32,6 +34,7 @@ func (d *nativeWindow) sqlObjSearchBackspace() {
 // sqlObjSearchClear 清空搜索并保留当前浏览上下文（清除后恢复完整树）。
 func (d *nativeWindow) sqlObjSearchClear() {
 	d.app.sidebarFilter = ""
+	d.explorerSearchChanged()
 	d.app.sidebarScroll = 0
 	d.invalidate()
 }
@@ -53,6 +56,12 @@ func (d *nativeWindow) sqlObjVisibleAssets(env environment) []asset {
 
 func (d *nativeWindow) loadedObjectMatches(a asset, filter string) bool {
 	s := d.app.currentSession()
+	if s != nil && d.hasSQLExplorer() {
+		root := s.explorer.nodes[explorerRootID(a.id)]
+		if s.browse == a.id || (root != nil && root.open) || (s.browse == "" && s.assetID == a.id) {
+			return true
+		}
+	}
 	if s == nil || s.browse != a.id {
 		return false
 	}
