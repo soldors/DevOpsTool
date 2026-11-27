@@ -257,7 +257,7 @@ func TestV608G371FieldOrderMatchesVisible(t *testing.T) {
 	for _, f := range connFields(c) {
 		live = append(live, f.key)
 	}
-	if strings.Join(live, ",") != "name,host,port,db,username,password" {
+	if strings.Join(live, ",") != "name,host,port,db,username,password,driver" {
 		t.Fatalf("live field order %v", live)
 	}
 }

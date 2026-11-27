@@ -86,7 +86,7 @@ func (d *nativeWindow) explorerAction(a action) {
 		}
 	case "explorer-open":
 		if explorerIsRelation(n) {
-			d.inspectExplorerRelation(s, n, true)
+			d.explorerCommand(s, n, "open")
 		} else if n.entry.Kind != "" {
 			d.explorerCommand(s, n, "details")
 		}

@@ -27,7 +27,7 @@ func TestV1008G1111ConnFormFields(t *testing.T) {
 	for _, f := range connFields(c) {
 		liveKeys = append(liveKeys, f.key)
 	}
-	if strings.Join(liveKeys, ",") != "name,host,port,db,username,password" {
+	if strings.Join(liveKeys, ",") != "name,host,port,db,username,password,driver" {
 		t.Fatalf("live 表单字段顺序 %v", liveKeys)
 	}
 }

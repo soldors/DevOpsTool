@@ -176,7 +176,7 @@ func TestLiveCatalog(t *testing.T) {
 		matches, page, err := adapter.Explore(ctx, target, secrets, browse.ExplorerRequest{
 			Kind: browse.ExplorerSearch, Parent: browse.ExplorerEntry{Database: parent.Database, Schema: parent.Schema}, Search: parent.Name,
 		}, core.Paging{Limit: 1})
-		if err != nil || len(matches) != 1 || matches[0].OID != parent.OID || page.Total < 1 {
+		if err != nil || len(matches) != 1 || matches[0].OID != parent.OID || matches[0].Kind != parent.Kind || page.Total < 1 {
 			t.Fatalf("object search: %d matches, %v", len(matches), err)
 		}
 		ddl, _, err := adapter.Explore(ctx, target, secrets, browse.ExplorerRequest{

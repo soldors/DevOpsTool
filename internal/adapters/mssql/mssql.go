@@ -276,7 +276,7 @@ WHERE (o.type = @type OR (@type = 'P' AND o.type = 'PC') OR (@type = '' AND o.ty
 		entryKind, relationKind := kind, rel
 		if typeCode == "" {
 			entryKind, relationKind = browse.ExplorerTable, browse.ObjectTable
-			if code == "V" {
+			if strings.TrimSpace(code) == "V" {
 				entryKind, relationKind = browse.ExplorerView, browse.ObjectView
 			}
 		}

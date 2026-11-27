@@ -304,6 +304,11 @@ func TestLiveMSSQLObjectBrowser(t *testing.T) {
 	if match.entry.OID != table.entry.OID {
 		t.Fatalf("search changed object identity: %s", strconv.FormatUint(uint64(match.entry.OID), 10))
 	}
+	d.explorerAction(d.explorerHit(s, "explorer-open", match.id))
+	draft := d.app.currentSession()
+	if draft == s || draft.queryDatabase != database || draft.assetID != string(record.ID) || draft.text != preview || draft.runID != "" {
+		t.Fatal("opening a SQL Server object must create its preview SQL draft")
+	}
 }
 
 // TestExplorerShot 生产绘制路径截图：浅色/深色、常规/窄窗、展开到列并选中表。

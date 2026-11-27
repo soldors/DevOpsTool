@@ -167,7 +167,7 @@ func TestV808G653G654SameNameAndFormOrder(t *testing.T) {
 	for _, f := range connFields(d.conn) {
 		keys = append(keys, f.key)
 	}
-	if strings.Join(keys, ",") != "name,host,port,db,username,password" {
+	if strings.Join(keys, ",") != "name,host,port,db,username,password,driver" {
 		t.Fatalf("live 表单字段顺序 %v", keys)
 	}
 }

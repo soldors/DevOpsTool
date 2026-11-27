@@ -86,7 +86,7 @@ AND o.name LIKE @pattern ESCAPE '\'`
 			return nil, core.Paging{}, err
 		}
 		entry.Database, entry.OID = database, uint32(id)
-		switch code {
+		switch strings.TrimSpace(code) {
 		case "U":
 			entry.Kind, entry.RelationKind = browse.ExplorerTable, browse.ObjectTable
 		case "V":
