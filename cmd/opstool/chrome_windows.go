@@ -248,6 +248,8 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		}
 	}
 	d.paintToast(dc, l)
+	// v4：最后绘制 1px 外边框，避免被子控件遮挡。
+	d.paintOuterBorder(dc, rect)
 	d.restorePaintedFocus(target)
 	d.clampFocusIndex()
 	if d.keyboardFocus {

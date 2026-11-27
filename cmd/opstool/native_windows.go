@@ -114,6 +114,7 @@ type nativeWindow struct {
 	smoke                    bool
 	smokePassed              bool
 	maximized                bool
+	active                   bool
 	eventMu                  sync.Mutex
 	pending                  []func()
 	closed                   bool
@@ -281,12 +282,14 @@ func (d *nativeWindow) create() error {
 		return fmt.Errorf("创建 Win32 主窗口失败")
 	}
 	applyDWMDecoration(d.hwnd)
+	enableDWMShadow(d.hwnd)
 	// 预先为初始会话创建 Scintilla 面板。
 	for _, s := range d.app.sessions {
 		if err := d.ensurePane(s); err != nil {
 			return err
 		}
 	}
+	d.active = true // 创建后前台显示，先按聚焦态绘制边框。
 	d.ready = true
 	d.relayout()
 	return nil
