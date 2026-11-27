@@ -160,8 +160,8 @@ type RetryOptions struct {
 }
 
 // sendOnce 是 Send 的实现体（Send 与 SendRetry 共用，保证事件、
-// 取消、超时与资源语义完全一致）。
-func (s *Service) sendOnce(ctx context.Context, frozen apicfg.FrozenRequest, secrets core.Secrets, limit int) (core.RequestID, *Response, error) {
+// 取消、超时与资源语义完全一致）。attempt 是链内序号（独立发送为 1）。
+func (s *Service) sendOnce(ctx context.Context, frozen apicfg.FrozenRequest, secrets core.Secrets, limit int, attempt int) (core.RequestID, *Response, error) {
 	if limit <= 0 {
 		limit = core.PreviewByteLimit
 	}
@@ -195,7 +195,7 @@ func (s *Service) sendOnce(ctx context.Context, frozen apicfg.FrozenRequest, sec
 	}()
 
 	s.publish(string(id), "sending", nil, nil)
-	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit, outboundSecrets(frozen, secrets))
+	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit, outboundSecrets(frozen, secrets), attempt)
 	if err != nil {
 		return id, nil, err
 	}
@@ -222,18 +222,14 @@ func (s *Service) SendRetry(ctx context.Context, prev *SendSummary, frozen apicf
 		}
 		return "", nil, nil, core.NewError(core.ErrState, "http.retry", msg, nil)
 	}
-	id, resp, err := s.sendOnce(ctx, frozen, secrets, limit)
-	if err != nil {
-		// 失败同样产出摘要（供下一次重试链关联）。
-		attempt := 1
-		if prev != nil {
-			attempt = prev.Attempt + 1
-		}
-		return id, nil, OutcomeOf(frozen, id, nil, err, attempt), err
-	}
 	attempt := 1
 	if prev != nil {
 		attempt = prev.Attempt + 1
+	}
+	id, resp, err := s.sendOnce(ctx, frozen, secrets, limit, attempt)
+	if err != nil {
+		// 失败同样产出摘要（供下一次重试链关联）。
+		return id, nil, OutcomeOf(frozen, id, nil, err, attempt), err
 	}
 	return id, resp, OutcomeOf(frozen, id, resp, nil, attempt), nil
 }

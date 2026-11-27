@@ -42,6 +42,7 @@ type Record struct {
 	Module      Module           `json:"module"`
 	Action      string           `json:"action"` // run-query / export / test-connection / http-request / ssh-session / sftp-download
 	RefID       string           `json:"refId"`  // RunID/TransferID/RequestID/SSHID
+	CorrID      string           `json:"corrId,omitempty"` // 逻辑身份（G79：重试链共享；HTTP→冻结请求 ID，SFTP→任务 TaskID）
 	AssetID     core.AssetID     `json:"assetId,omitempty"`
 	Environment core.Environment `json:"environment,omitempty"`
 	Target      string           `json:"target"` // 已脱敏的目标描述
@@ -54,7 +55,7 @@ type Record struct {
 	StartedAt   time.Time        `json:"startedAt"`
 	FinishedAt  time.Time        `json:"finishedAt"`
 	Duration    time.Duration    `json:"durationNanos"`
-	Counts      map[string]int64 `json:"counts,omitempty"` // rows/bytes/truncated 等
+	Counts      map[string]int64 `json:"counts,omitempty"` // rows/bytes/truncated/attempt 等
 }
 
 // DescribeTarget 组装脱敏目标描述："user@host:port/db"。

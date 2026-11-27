@@ -22,6 +22,7 @@ type Filter struct {
 	States       []string           `json:"states,omitempty"`
 	ErrorKinds   []core.ErrorKind   `json:"errorKinds,omitempty"`
 	Sources      []string           `json:"sources,omitempty"`
+	CorrIDs      []string           `json:"corrIds,omitempty"` // G79：逻辑身份对账（重试链全部尝试）
 	TimeFrom     time.Time          `json:"timeFrom,omitempty"` // 按 StartedAt
 	TimeTo       time.Time          `json:"timeTo,omitempty"`
 	MinDuration  time.Duration      `json:"minDuration,omitempty"`
@@ -111,6 +112,9 @@ func (rec Record) matches(f Filter) bool {
 		!containsString(f.States, rec.State) ||
 		!containsString(f.ErrorKinds, rec.ErrorKind) ||
 		!containsString(f.Sources, rec.Source) {
+		return false
+	}
+	if !containsString(f.CorrIDs, rec.CorrID) {
 		return false
 	}
 	if !f.TimeFrom.IsZero() && rec.StartedAt.Before(f.TimeFrom) {

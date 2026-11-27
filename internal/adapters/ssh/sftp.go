@@ -97,6 +97,12 @@ type TransferOutcome struct {
 // AuditStats 供审计服务解耦读取计数与耗时。
 func (o *TransferOutcome) AuditStats() (int64, time.Duration) { return o.Bytes, o.Elapsed }
 
+// AuditCorrelation 声明任务恢复链的归属（审计对账 G79）；
+// 独立下载（无任务链）返回空 CorrID，审计侧跳过。
+func (o *TransferOutcome) AuditCorrelation() core.AttemptInfo {
+	return core.AttemptInfo{CorrID: o.TaskID, Attempt: o.AttemptIndex}
+}
+
 // TransferManager 编排 SFTP 下载任务。
 type TransferManager struct {
 	trust  *sshcfg.Store

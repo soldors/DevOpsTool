@@ -58,6 +58,15 @@ type Response struct {
 	StageTLS        time.Duration `json:"stageTlsNanos,omitempty"`
 	StageFirstByte  time.Duration `json:"stageFirstByteNanos,omitempty"`
 	StagesCollected uint32        `json:"stagesCollected,omitempty"`
+
+	// 逻辑身份与尝试序号（G79 审计对账；独立发送 Attempt=1）。
+	LogicalID string `json:"logicalId,omitempty"`
+	Attempt   int    `json:"attempt,omitempty"`
+}
+
+// AuditCorrelation 声明本次发送的归属链（审计对账 G79）。
+func (r *Response) AuditCorrelation() core.AttemptInfo {
+	return core.AttemptInfo{CorrID: r.LogicalID, Attempt: r.Attempt}
 }
 
 // StagesCollected 位标志。
@@ -132,7 +141,7 @@ func redirectPolicy(req *http.Request, via []*http.Request) error {
 // Send 同步发送请求并返回响应；事件按 sending → 终态发布。
 // 实现体在 retry.go 的 sendOnce（Send 与 SendRetry 共用同一语义）。
 func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets core.Secrets, limit int) (core.RequestID, *Response, error) {
-	return s.sendOnce(ctx, frozen, secrets, limit)
+	return s.sendOnce(ctx, frozen, secrets, limit, 1)
 }
 
 // Cancel 取消进行中的请求。
@@ -225,7 +234,7 @@ func timeoutOf(f apicfg.FrozenRequest) time.Duration {
 }
 
 // execute 构建请求、发送并读取响应。
-func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int, redact map[string]string) (*Response, error) {
+func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int, redact map[string]string, attempt int) (*Response, error) {
 	guard := buildOutboundGuard(f)
 	req, err := buildRequest(context.WithValue(ctx, redirectGuardKey{}, guard), f, secrets)
 	if err != nil {
@@ -304,6 +313,9 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
 		stages.dns, stages.connect, stages.tls, stages.firstByte
 	resp.StagesCollected = stages.mask()
+	// 逻辑身份与尝试序号（G79 审计对账）。
+	resp.LogicalID = f.RequestID
+	resp.Attempt = attempt
 	// 事件载荷的正文预览单独限幅（UI 不需要完整预览）。
 	s.publish(id, "succeeded", eventResponse(resp), nil)
 	return resp, nil

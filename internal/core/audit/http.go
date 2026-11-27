@@ -44,6 +44,7 @@ func RecordForHTTP(ev core.Event, requestURL string, started time.Time) (Record,
 		statusCode, bytes := payload.HTTPAuditStats()
 		rec.Counts = map[string]int64{"status": int64(statusCode), "bytes": bytes}
 	}
+	applyCorrelation(&rec, ev.Payload) // G79：成功载荷自带逻辑身份时自动对账
 	return rec, true
 }
 
