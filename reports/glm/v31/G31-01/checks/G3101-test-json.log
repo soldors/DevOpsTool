@@ -1,0 +1,20 @@
+{"Time":"2026-11-25T11:31:42.8389212+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G1DownloadInjectedDialog"}
+{"Time":"2026-11-25T11:31:42.8389212+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1DownloadInjectedDialog","Output":"=== RUN   TestNV31G1DownloadInjectedDialog\n"}
+{"Time":"2026-11-25T11:31:42.8848036+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G1DownloadInjectedDialog","Output":"--- PASS: TestNV31G1DownloadInjectedDialog (0.05s)\n"}
+{"Time":"2026-11-25T11:31:42.8848036+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G1DownloadInjectedDialog","Elapsed":0.05}
+{"Time":"2026-11-25T11:31:42.8848036+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest"}
+{"Time":"2026-11-25T11:31:42.8848036+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"=== RUN   TestNV31G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-25T11:31:42.8874156+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"    ui_v31_modules_followup_windows_test.go:348: G2 api.json sha256=31e0418efe246976709e19f104fce29a7c009daac3257b9254d094a0cc2bdf28 requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-25T11:31:42.8879273+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"--- PASS: TestNV31G2TwoRequestDiskDigest (0.00s)\n"}
+{"Time":"2026-11-25T11:31:42.8879273+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Elapsed":0}
+{"Time":"2026-11-25T11:31:42.8879273+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback"}
+{"Time":"2026-11-25T11:31:42.8879273+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"=== RUN   TestNV31G2AuthBindingLoopback\n"}
+{"Time":"2026-11-25T11:31:42.8905593+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"    ui_v31_modules_followup_windows_test.go:405: G2 回环实收 [GET /day18-g2-r1 auth=\"Bearer ***（已脱敏）\" bodylen=0 POST /day18-g2-r2 auth=\"Bearer ***（已脱敏）\" bodylen=7]\n"}
+{"Time":"2026-11-25T11:31:42.8915997+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Output":"--- PASS: TestNV31G2AuthBindingLoopback (0.00s)\n"}
+{"Time":"2026-11-25T11:31:42.8915997+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G2AuthBindingLoopback","Elapsed":0}
+{"Time":"2026-11-25T11:31:42.8915997+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose"}
+{"Time":"2026-11-25T11:31:42.8915997+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"=== RUN   TestNV31G3SlowAPICancelOnClose\n"}
+{"Time":"2026-11-25T11:31:43.444004+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"    ui_v31_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）\n"}
+{"Time":"2026-11-25T11:31:43.4451433+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Output":"--- PASS: TestNV31G3SlowAPICancelOnClose (0.55s)\n"}
+{"Time":"2026-11-25T11:31:43.4451433+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G3SlowAPICancelOnClose","Elapsed":0.55}
+{"Time":"2026-11-25T11:31:43.4451433+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G4ProdAssetReadonlyLoopback"}

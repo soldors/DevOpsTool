@@ -1,0 +1,6 @@
+Round,Status,Commit,Layer,Evidence,Test,Observation
+G31-0301,PASS,HEAD,LOOPBACK,checks/G31-03-full-suite.log,TestNV31G2AuthBindingLoopback,回环实收 200
+G31-0302,PASS,HEAD,INJECT,checks/G31-03-full-suite.log,TestNV31G8CancelLateResponseIsolation,迟到守卫+跨标签
+G31-0303,PASS,HEAD,LOOPBACK,checks/G31-03-full-suite.log,TestNV31G3SlowAPICancelOnClose,cancelWindowWork 回收
+G31-0304,PASS,HEAD,INJECT,checks/G31-03-full-suite.log,TestNV31G7CompactKeyboardDispatch,紧凑窗键盘派发
+G31-0305,PASS,HEAD,DISK,checks/G31-03-full-suite.log,TestNV31G2TwoRequestDiskDigest,落盘+冷重开回读
