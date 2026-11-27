@@ -660,3 +660,258 @@ func TestTaskTargetReplacedDuringDownloadCommitAborts(t *testing.T) {
 		t.Fatal("完整提交后 SHA256 不一致")
 	}
 }
+
+// G82 · 同目标并发提交串行化：两条任务都停在文件替换前同时放行，
+// 恰一条成功、一条 target-conflict；最终内容对应成功任务。
+func TestTaskSameTargetSerializedCommit(t *testing.T) {
+	srv, m, _, root := sftpFixture(t)
+	for _, name := range []string{"serial-a.bin", "serial-b.bin"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(name+"-payload"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	arrived := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var once sync.Once
+	letCommit := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(letCommit)
+	m.SetReplaceFileForTest(func(from, to string) error {
+		arrived <- struct{}{}
+		<-release
+		return os.Rename(from, to)
+	})
+	local := filepath.Join(t.TempDir(), "serial.bin")
+	specA := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "serial-a.bin", local, true)
+	specB := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "serial-b.bin", local, true)
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	for _, spec := range []TransferTaskSpec{specA, specB} {
+		if _, err := m.DownloadTask(context.Background(), spec, secrets, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 等两条都尝试到达提交（新契约下只有先入者能到达；750ms 后放行）。
+	timer := time.NewTimer(750 * time.Millisecond)
+	defer timer.Stop()
+wait:
+	for i := 0; i < 2; i++ {
+		select {
+		case <-arrived:
+		case <-timer.C:
+			break wait
+		}
+	}
+	letCommit()
+	stateA := waitForTaskTerminal(t, m, specA.TaskID, 15*time.Second)
+	stateB := waitForTaskTerminal(t, m, specB.TaskID, 15*time.Second)
+	wins, conflicts := 0, 0
+	var winner TransferTaskSpec
+	for _, pair := range []struct {
+		spec  TransferTaskSpec
+		state TaskState
+	}{{specA, stateA}, {specB, stateB}} {
+		switch pair.state {
+		case TaskSucceeded:
+			wins++
+			winner = pair.spec
+		case TaskConflict:
+			conflicts++
+		}
+	}
+	if wins != 1 || conflicts != 1 {
+		t.Fatalf("同目标并发应恰一成功一冲突: A=%s B=%s", stateA, stateB)
+	}
+	// 最终 SHA256 对应成功任务的远端内容。
+	if sha256OfFile(t, local) != sha256OfFile(t, filepath.Join(root, winner.RemotePath)) {
+		t.Fatal("最终文件应属于成功任务的远端内容")
+	}
+	if residue := tempResidue(t, filepath.Dir(local)); residue != 0 {
+		t.Fatalf("临时残留 %d", residue)
+	}
+	attempts := append(m.TaskAttempts(specA.TaskID), m.TaskAttempts(specB.TaskID)...)
+	if len(attempts) != 2 || attempts[0] == attempts[1] {
+		t.Fatalf("两条任务应各有独立的一次尝试: %v", attempts)
+	}
+}
+
+// G82 · Windows 路径等价形式（分隔符/盘符大小写）必须归入同一提交门控。
+func TestTaskPathEquivalenceSerialized(t *testing.T) {
+	srv, m, _, root := sftpFixture(t)
+	if err := os.WriteFile(filepath.Join(root, "equiv.bin"), []byte("equiv-payload"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	localDir := t.TempDir()
+	local := filepath.Join(localDir, "equiv.bin")
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+
+	variants := []string{
+		local,                                  // 原始形式
+		filepath.ToSlash(local),                // 正斜杠
+		strings.ToLower(local[:1]) + local[1:], // 盘符大小写翻转
+	}
+	var specs []TransferTaskSpec
+	for _, p := range variants {
+		spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "equiv.bin", p, true)
+		if _, err := m.DownloadTask(context.Background(), spec, secrets, nil); err != nil {
+			t.Fatal(err)
+		}
+		specs = append(specs, spec)
+	}
+	wins, conflicts := 0, 0
+	for _, spec := range specs {
+		switch waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) {
+		case TaskSucceeded:
+			wins++
+		case TaskConflict:
+			conflicts++
+		default:
+			t.Fatalf("任务 %s 出现意外终态: %s", spec.TaskID, taskDesc(m, spec.TaskID))
+		}
+	}
+	if wins != 1 || conflicts != len(variants)-1 {
+		t.Fatalf("等价路径应串行为恰一成功: wins=%d conflicts=%d", wins, conflicts)
+	}
+	if sha256OfFile(t, local) != sha256OfFile(t, filepath.Join(root, "equiv.bin")) {
+		t.Fatal("最终内容应与远端一致")
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("临时残留 %d", residue)
+	}
+}
+
+// G82 · 不同目标互不阻塞：异目标可同时到达提交并各自成功。
+func TestTaskDifferentTargetsCommitIndependently(t *testing.T) {
+	srv, m, _, root := sftpFixture(t)
+	for _, name := range []string{"indep-a.bin", "indep-b.bin"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(name+"-payload"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	localDir := t.TempDir()
+	arrived := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var once sync.Once
+	letCommit := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(letCommit)
+	m.SetReplaceFileForTest(func(from, to string) error {
+		arrived <- struct{}{}
+		<-release
+		return os.Rename(from, to)
+	})
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	specA := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "indep-a.bin", filepath.Join(localDir, "a.bin"), true)
+	specB := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "indep-b.bin", filepath.Join(localDir, "b.bin"), true)
+	for _, spec := range []TransferTaskSpec{specA, specB} {
+		if _, err := m.DownloadTask(context.Background(), spec, secrets, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 两份不同目标必须都能到达提交点（证明无跨路径阻塞）。
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	for i := 0; i < 2; i++ {
+		select {
+		case <-arrived:
+		case <-timer.C:
+			t.Fatal("异目标提交未并行到达")
+		}
+	}
+	letCommit()
+	for _, spec := range []TransferTaskSpec{specA, specB} {
+		if waitForTaskTerminal(t, m, spec.TaskID, 15*time.Second) != TaskSucceeded {
+			t.Fatalf("异目标任务 %s 应成功", spec.TaskID)
+		}
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("临时残留 %d", residue)
+	}
+}
+
+// G82 · 无法核验目标状态（文件被替换为不可读对象）时在提交前终止：
+// 提交函数零调用、终态恰一次、临时文件无残留。
+func TestTaskCommitAbortsWhenTargetUnverifiable(t *testing.T) {
+	srv, m, events, root := sftpFixture(t)
+	if err := os.WriteFile(filepath.Join(root, "unverifiable.bin"), []byte(strings.Repeat("U", 2<<20)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	localDir := t.TempDir()
+	local := filepath.Join(localDir, "unverifiable.bin")
+	if err := os.WriteFile(local, []byte("v1-authorized"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+
+	commitCalls := 0
+	m.SetReplaceFileForTest(func(from, to string) error {
+		commitCalls++
+		return os.Rename(from, to)
+	})
+
+	var muE sync.Mutex
+	var gotE []core.Event
+	events.Subscribe(func(ev core.Event) { muE.Lock(); gotE = append(gotE, ev); muE.Unlock() })
+
+	spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "unverifiable.bin", local, true)
+	// 门掣下载：须在连接建立前配置；挂起期间把目标文件替换为目录
+	// （打开/读取必然失败），放行后提交边界应中止。
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	letGo := func() { releaseOnce.Do(func() { close(release) }) }
+	srv.GateSFTPOutput(64<<10, release)
+	t.Cleanup(letGo)
+	id, err := m.DownloadTask(context.Background(), spec, secrets, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	gated := false
+	for time.Now().Before(deadline) {
+		entries, _ := os.ReadDir(localDir)
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".sftpdl-") {
+				gated = true
+			}
+		}
+		if gated {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !gated {
+		t.Fatal("未进入门掣传输阶段")
+	}
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(local, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	letGo()
+
+	if waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) != TaskFailed {
+		t.Fatalf("不可核验目标应失败: %s", taskDesc(m, spec.TaskID))
+	}
+	if _, _, lastErr := m.TaskState(spec.TaskID); lastErr == nil ||
+		!core.IsKind(lastErr, core.ErrStorage) || !strings.Contains(lastErr.Message, "无法验证目标文件状态") {
+		t.Fatalf("应返回明确的存储错误: %v", lastErr)
+	}
+	if commitCalls != 0 {
+		t.Fatalf("提交函数被调用 %d 次，应为 0", commitCalls)
+	}
+	terminals := 0
+	muE.Lock()
+	for _, ev := range gotE {
+		if ev.ID == string(id) {
+			switch ev.State {
+			case "succeeded", "failed", "canceled":
+				terminals++
+			}
+		}
+	}
+	muE.Unlock()
+	if terminals != 1 {
+		t.Fatalf("终态事件数 %d 不等于 1", terminals)
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("临时残留 %d", residue)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -112,6 +113,10 @@ type TransferManager struct {
 	tasks  map[core.TransferID]*transferTask
 	// taskRecords 是任务恢复链登记表（G78；键为 TransferTaskSpec.TaskID）。
 	taskRecords map[string]*taskRecord
+	// commitGates 按"归一化目标路径"串行化最终核验与提交（G82）：
+	// 同路径互斥、不同路径并行；下载过程不经过门控。
+	commitMu    sync.Mutex
+	commitGates map[string]*sync.Mutex
 	wg          sync.WaitGroup
 	closed      bool
 	// progressEvery 每多少字节发布一次进度。
@@ -133,6 +138,7 @@ func NewTransferManager(trust *sshcfg.Store, events *core.Dispatcher) *TransferM
 		events:        events,
 		tasks:         make(map[core.TransferID]*transferTask),
 		taskRecords:   make(map[string]*taskRecord),
+		commitGates:   make(map[string]*sync.Mutex),
 		progressEvery: 1 << 20, // 1MiB
 		replaceFile:   os.Rename,
 	}
@@ -278,27 +284,43 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		cleanup()
 		return nil, m.fail(ctx, id, remotePath, nil, meta)
 	}
-	// G81：任务链的覆盖授权绑定授权时的目标内容——提交前复核，
-	// 外部新建/替换即放弃提交（保留现有文件，返回明确冲突）。
-	// 注意：指纹复核与 rename 之间存在 TOCTOU 窗口；提交边界提供的
-	// 并发保证是"检测到授权后内容变化即不提交"+"rename 原子性
-	// （提交要么完整替换要么不动原文件）"，不保证窗口内的再次替换。
-	if opts.Overwrite && meta.taskID != "" {
-		if actual, fpErr := fingerprintTarget(localPath); fpErr == nil && actual != meta.targetFingerprint {
-			cleanup()
-			return nil, m.fail(ctx, id, remotePath, errTargetReplaced(), meta)
+	// G82：同一管理器内按目标路径串行化"最终指纹核验 + 文件提交"，
+	// 下载过程仍并行；不同目标互不阻塞。目标在授权时不存在（空指纹）
+	// 的拒绝沿用同一核验路径（提交前一刻拒绝并保留现有文件）。
+	// 并发保证（如实说明）：本边界保证 同路径提交互斥 + 授权后内容
+	// 变化即不提交 + rename 原子性（要么完整替换要么不动原文件）；
+	// 与外部进程竞争时只保证 rename 原子性与提交前一刻的核验，
+	// 不承诺拦截外部写者在核验之后的写入。
+	gate := m.commitGateFor(localPath)
+	gate.Lock()
+	commitErr := func() *core.Error {
+		if opts.Overwrite {
+			actual, fpErr := fingerprintTarget(localPath)
+			if fpErr != nil {
+				// G82：无法核验目标状态（访问拒绝/共享冲突/读取失败）≠ 不存在：
+				// 提交前终止本次尝试，保留原文件。
+				return errTargetUnverifiable(fpErr)
+			}
+			if meta.taskID != "" && actual != meta.targetFingerprint {
+				return errTargetReplaced()
+			}
 		}
-	}
-	commit := commitNewFile
-	if opts.Overwrite {
-		commit = m.replaceFile
-	}
-	if err := commit(tempName, localPath); err != nil {
+		commit := commitNewFile
+		if opts.Overwrite {
+			commit = m.replaceFile
+		}
+		if err := commit(tempName, localPath); err != nil {
+			if !opts.Overwrite && errors.Is(err, os.ErrExist) {
+				return errTargetConflict()
+			}
+			return core.NewError(core.ErrStorage, "sftp.rename", "写入目标文件失败，原文件未改动", err)
+		}
+		return nil
+	}()
+	gate.Unlock()
+	if commitErr != nil {
 		cleanup()
-		if !opts.Overwrite && errors.Is(err, os.ErrExist) {
-			return nil, m.fail(ctx, id, remotePath, errTargetConflict(), meta)
-		}
-		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.rename", "写入目标文件失败，原文件未改动", err), meta)
+		return nil, m.fail(ctx, id, remotePath, commitErr, meta)
 	}
 	if !opts.Overwrite {
 		cleanup()
@@ -326,6 +348,13 @@ func errTargetConflict() *core.Error {
 func errTargetReplaced() *core.Error {
 	return core.NewError(core.ErrState, "sftp.rename",
 		"目标文件已变化，超出原覆盖授权，需重新确认覆盖，原文件保留", nil)
+}
+
+// errTargetUnverifiable 是目标状态无法核验（访问拒绝/共享冲突/读取失败）
+// 的存储错误（G82）：与"目标不存在"（合法空指纹）明确区分。
+func errTargetUnverifiable(err error) *core.Error {
+	return core.NewError(core.ErrStorage, "sftp.rename",
+		"无法验证目标文件状态，已中止覆盖提交，原文件保留", err)
 }
 
 // withAttemptMeta / withAttemptMetaOutcome 把任务恢复链元数据并入事件载荷。
@@ -429,6 +458,24 @@ func (m *TransferManager) Close() {
 	}
 	m.mu.Unlock()
 	m.wg.Wait()
+}
+
+// commitGateFor 返回按归一化目标路径的提交门控（G82）。
+func (m *TransferManager) commitGateFor(localPath string) *sync.Mutex {
+	key := normalizeCommitPath(localPath)
+	m.commitMu.Lock()
+	gate, ok := m.commitGates[key]
+	if !ok {
+		gate = &sync.Mutex{}
+		m.commitGates[key] = gate
+	}
+	m.commitMu.Unlock()
+	return gate
+}
+
+// normalizeCommitPath 归一化 Windows 路径等价形式（分隔符与大小写）。
+func normalizeCommitPath(p string) string {
+	return strings.ToLower(filepath.Clean(p))
 }
 
 // classifySFTP 把 SFTP 状态与网络错误映射为分类错误（文案已脱敏）。

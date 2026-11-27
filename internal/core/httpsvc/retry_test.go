@@ -79,8 +79,9 @@ func TestRetrySideEffectRequiresExplicitConsent(t *testing.T) {
 	if err == nil || !core.IsKind(err, core.ErrState) {
 		t.Fatalf("POST 重试未经确认应拒绝: %v", err)
 	}
-	// 上次取消 + POST：提示必须包含结果不确定警示。
-	canceledPrev := &SendSummary{LogicalID: "cfg-1", Outcome: OutcomeCanceled, Attempt: 1, SideEffect: true}
+	// 上次取消 + POST：提示必须包含结果不确定警示（Binding 与冻结内容一致）。
+	canceledPrev := &SendSummary{LogicalID: "cfg-1", Outcome: OutcomeCanceled, Attempt: 1, SideEffect: true,
+		Binding: frozen("POST", srv.URL).Binding()}
 	_, _, _, err = s.SendRetry(context.Background(), canceledPrev, frozen("POST", srv.URL), core.Secrets{}, 0, RetryOptions{})
 	if err == nil || !strings.Contains(err.Error(), "结果不确定") {
 		t.Fatalf("取消后的副作用重试应携带不确定警示: %v", err)
@@ -460,5 +461,60 @@ func TestRetryBindingDetectsSecretSourceRelocation(t *testing.T) {
 	}
 	if a.Binding() == "" {
 		t.Fatal("绑定摘要不得为空")
+	}
+}
+
+
+// G82 · 携带上次摘要的重试必须携带 Binding：缺失即拒绝（同一内容也不放行），零出站。
+func TestRetryRejectsMissingBinding(t *testing.T) {
+	var hits atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, "hit")
+	}))
+	defer srv.Close()
+
+	_, s := fixture(t)
+	original := frozen("GET", srv.URL+"/v1")
+	id, resp, err := s.Send(context.Background(), original, core.Secrets{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := OutcomeOf(original, id, resp, nil, 1)
+	before := hits.Load()
+
+	// 缺失 Binding + 换 URL：拒绝，零出站。
+	noBinding := *prev
+	noBinding.Binding = ""
+	changed := frozen("GET", srv.URL+"/v2")
+	_, _, _, err = s.SendRetry(context.Background(), &noBinding, changed, core.Secrets{}, 0, RetryOptions{})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) || !strings.Contains(err.Error(), "缺少内容绑定") {
+		t.Fatalf("缺失 Binding 应明确拒绝: %v", err)
+	}
+	// 缺失 Binding + 同一内容：同样拒绝（无降级路径）。
+	_, _, _, err = s.SendRetry(context.Background(), &noBinding, original, core.Secrets{}, 0, RetryOptions{})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("缺失 Binding 对同内容也应拒绝: %v", err)
+	}
+	// 换环境（Binding 完整）：仍然拒绝。
+	envChanged := frozen("GET", srv.URL+"/v1")
+	envChanged.EnvironmentID = "env-b"
+	_, _, _, err = s.SendRetry(context.Background(), prev, envChanged, core.Secrets{}, 0, RetryOptions{})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("换环境应拒绝: %v", err)
+	}
+	if hits.Load() != before {
+		t.Fatalf("被拒绝的重试必须零出站: before=%d after=%d", before, hits.Load())
+	}
+	// 合法重试（原内容 + Binding 完整）：成功并生成独立 RequestID。
+	id2, _, sum, err := s.SendRetry(context.Background(), prev, original, core.Secrets{}, 0, RetryOptions{})
+	if err != nil {
+		t.Fatalf("合法重试应成功: %v", err)
+	}
+	if id2 == id || sum.Attempt != 2 || sum.Binding != prev.Binding {
+		t.Fatalf("合法重试结果不符: %+v", sum)
+	}
+	if hits.Load() != before+1 {
+		t.Fatalf("合法重试应恰好出站一次: %d -> %d", before, hits.Load())
 	}
 }

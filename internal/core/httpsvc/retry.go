@@ -207,22 +207,28 @@ func (s *Service) sendOnce(ctx context.Context, frozen apicfg.FrozenRequest, sec
 // SendRetry 显式重试入口：用已冻结请求与配置重新执行。
 //   - prev 为上次发送的摘要；nil 表示按首次发送处理；
 //   - prev.LogicalID 必须等于 frozen.RequestID，否则 ErrInvalid（防跨请求误重试）；
-//   - prev.Binding 必须等于 frozen.Binding()（G80）：换环境、换解析后
-//     目标、方法、头或正文变化的重试一律拒绝（零出站）；prev 应经
-//     OutcomeOf 构建（Binding 为空的手工摘要退化为仅校验 LogicalID）；
+//   - prev.Binding 必填且必须等于 frozen.Binding()（G82）：缺失或不一致
+//     的重试一律在网络调用前拒绝（零出站），引导用户经 Send 重新发起；
+//     prev 应经 OutcomeOf 构建，手工构造的摘要无法通过校验；
 //   - 每次重试生成独立 RequestID，摘要 Attempt = prev.Attempt + 1；
 //   - 副作用请求未经 ConfirmSideEffect 确认时拒绝；prev 结果不确定
 //     （取消/超时/失败）时错误文案固定携带"结果不确定"警示。
 func (s *Service) SendRetry(ctx context.Context, prev *SendSummary, frozen apicfg.FrozenRequest,
 	secrets core.Secrets, limit int, opts RetryOptions) (core.RequestID, *Response, *SendSummary, error) {
 
-	if prev != nil && prev.LogicalID != frozen.RequestID {
-		return "", nil, nil, core.NewError(core.ErrInvalid, "http.retry",
-			"重试目标与上次发送不属于同一逻辑请求", nil)
-	}
-	if prev != nil && prev.Binding != "" && prev.Binding != frozen.Binding() {
-		return "", nil, nil, core.NewError(core.ErrInvalid, "http.retry",
-			"重试请求与原始发送内容不一致（环境、解析后目标、方法、头或正文已变化），请重新发起发送", nil)
+	if prev != nil {
+		if prev.LogicalID != frozen.RequestID {
+			return "", nil, nil, core.NewError(core.ErrInvalid, "http.retry",
+				"重试目标与上次发送不属于同一逻辑请求", nil)
+		}
+		if prev.Binding == "" {
+			return "", nil, nil, core.NewError(core.ErrInvalid, "http.retry",
+				"上次发送摘要缺少内容绑定，无法安全重试；如需重新发送请通过发起新请求完成", nil)
+		}
+		if prev.Binding != frozen.Binding() {
+			return "", nil, nil, core.NewError(core.ErrInvalid, "http.retry",
+				"重试请求与原始发送内容不一致（环境、解析后目标、方法、头或正文已变化），请重新发起发送", nil)
+		}
 	}
 	if IsSideEffectMethod(frozen.Method) && !opts.ConfirmSideEffect {
 		msg := "该请求可能产生副作用，重试需用户显式确认"
