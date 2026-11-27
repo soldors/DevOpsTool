@@ -495,6 +495,14 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	}
 	x = stopR.Right + px(12)
 
+	// 格式化（Ctrl+Shift+F）：选区或全文，单步撤销。
+	formatLabel := "格式化"
+	formatW := textWidth(dc, p.table, formatLabel) + px(28)
+	formatR := box(x, btnY, formatW, btnH)
+	drawSecondaryButton(dc, p, c, formatR, formatLabel, true, d.hoverIn(formatR))
+	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL（Ctrl+Shift+F）")
+	x = formatR.Right + px(12)
+
 	// 连接选择器（运行期间锁定）。
 	p.textLeft(dc, box(x, r.Top, px(34), r.Bottom-r.Top), p.table, c.Muted, "连接")
 	x += px(38)

@@ -23,6 +23,16 @@ const (
 	sciSetKeywords            = 4005
 	sciSetTechnology          = 2630
 	sciSetMarginWidth         = 2242
+	sciGetLineCount           = 2154
+	sciBeginUndoAction        = 2078
+	sciEndUndoAction          = 2079
+	sciReplaceSel             = 2170
+	sciTextWidth              = 2271
+	sciGetEOLMode             = 2030
+	sciGetCodePage            = 2137
+	sciGetMarginWidth         = 2243
+	sciUndo                   = 2176
+	styleDefault              = 32
 	sciSetMarginType          = 2240
 	sciStyleClearAll          = 2050
 	sciStyleSetFore           = 2051
@@ -57,7 +67,6 @@ const (
 	sciGetFirstVisibleLine    = 2152
 	sciSetFontQuality         = 2611
 	fontQualityLCDOptimized   = 3
-	styleDefault              = 32
 	styleLineNumber           = 33
 
 	wmKeyDown   = 0x0100
@@ -81,6 +90,7 @@ const (
 	RunQuery // F5 与 Ctrl+Enter 转发同一运行意图
 	Find
 	Escape
+	FormatQuery // Ctrl+Shift+F：格式化选区或全文
 )
 
 var (
@@ -414,6 +424,8 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 	case wmKeyDown:
 		var shortcut Shortcut
 		switch {
+		case wParam == vkF && keyDown(vkControl) && keyDown(vkShift):
+			shortcut = FormatQuery
 		case wParam == vkF && keyDown(vkControl):
 			shortcut = Find
 		case wParam == vkEscape:
@@ -452,3 +464,71 @@ func keyDown(key uintptr) bool {
 	state, _, _ := getKeyState.Call(key)
 	return state&0x8000 != 0
 }
+
+// ---------- 行号栏与撤销组（v4 SQL 编辑器） ----------
+
+// LineCount 返回编辑器当前行数（含末尾空行）。
+func (p *Pane) LineCount() int { return int(p.send(sciGetLineCount, 0, 0)) }
+
+// UndoGroup 把一次文档替换合并为单步撤销。
+func (p *Pane) UndoGroup(fn func()) {
+	p.send(sciBeginUndoAction, 0, 0)
+	fn()
+	p.send(sciEndUndoAction, 0, 0)
+}
+
+// ReplaceRange 用 text 替换 [start,end) 并按选区语义保留光标。
+func (p *Pane) ReplaceRange(start, end int, text string) {
+	if start < 0 {
+		start = 0
+	}
+	if end < start {
+		end = start
+	}
+	p.SetSelection(start, end)
+	p.sendString(sciReplaceSel, 0, text)
+}
+
+// CharWidth 返回默认样式下一个数字的像素宽度（用于行号栏宽）。
+func (p *Pane) CharWidth() int32 {
+	return int32(p.send(sciTextWidth, styleDefault, p.sendStringValue("0")))
+}
+
+// UpdateGutterWidth 按当前行数重算行号栏宽度：万行文件不裁切，窄窗保持最小宽度。
+func (p *Pane) UpdateGutterWidth(dpi int32) {
+	digits := 1
+	for n := p.LineCount(); n >= 10; n /= 10 {
+		digits++
+	}
+	if digits < 3 {
+		digits = 3
+	}
+	// 每数字宽按 13pt Consolas 的实测比例估算；取不到字体宽度时用 8px@96DPI 兜底。
+	perDigit := p.CharWidth()
+	if perDigit <= 0 {
+		perDigit = (8*dpi + 48) / 96
+	}
+	pad := int32((12*dpi + 48) / 96)
+	w := int32(digits)*perDigit + pad
+	minW := int32((36*dpi + 48) / 96)
+	if w < minW {
+		w = minW
+	}
+	p.send(sciSetMarginWidth, 0, uintptr(w))
+}
+
+// EOLMode 与 Encoding 供状态栏读取真实编辑器状态。
+func (p *Pane) EOLMode() int  { return int(p.send(sciGetEOLMode, 0, 0)) }
+func (p *Pane) Encoding() int { return int(p.send(sciGetCodePage, 0, 0)) }
+
+// sendStringValue 把字符串临时转为 Sci_Position 参数（SCI_TEXTWIDTH 需要字符指针）。
+func (p *Pane) sendStringValue(s string) uintptr {
+	buf := append([]byte(s), 0)
+	return uintptr(unsafe.Pointer(&buf[0]))
+}
+
+// MarginWidth 返回行号栏当前宽度（测试与状态栏用）。
+func (p *Pane) MarginWidth() int { return int(p.send(sciGetMarginWidth, 0, 0)) }
+
+// Undo 触发一次原生撤销（测试验证单步撤销范围）。
+func (p *Pane) Undo() { p.send(sciUndo, 0, 0) }

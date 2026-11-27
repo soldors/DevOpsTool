@@ -455,6 +455,8 @@ func (d *nativeWindow) shortcut(sc editor.Shortcut) bool {
 		d.cycleTab(1)
 	case editor.PreviousTab:
 		d.cycleTab(-1)
+	case editor.FormatQuery:
+		d.formatCurrentSQL()
 	case editor.Find:
 		d.sqlFindOpen()
 	case editor.Escape:

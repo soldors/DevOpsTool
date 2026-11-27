@@ -698,6 +698,8 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "run":
 		d.runCurrent()
+	case "format":
+		d.formatCurrentSQL()
 	case "stop":
 		d.stopCurrent()
 	case "conn":
