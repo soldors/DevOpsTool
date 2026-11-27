@@ -174,3 +174,27 @@ func asExecCoreError(err error, target **core.Error) bool {
 	}
 	return false
 }
+
+// Explainer 是可选出执行计划能力的执行器（SQL Server 使用独占连接执行 SHOWPLAN）。
+type Explainer interface {
+	Explain(ctx context.Context, t core.Target, s core.Secrets, sql string) (*core.ResultSnapshot, error)
+}
+
+// Explain 为当前驱动生成执行计划（同步执行，供工具栏「解释计划」调用）。
+func (s *Service) Explain(ctx context.Context, t core.Target, sql string) (*core.ResultSnapshot, error) {
+	s.mu.Lock()
+	runner, ok := s.runners[t.Driver]
+	s.mu.Unlock()
+	if !ok {
+		return nil, core.NewError(core.ErrInvalid, "exec.explain", "该驱动的执行不可用", nil)
+	}
+	explainer, ok := runner.(Explainer)
+	if !ok {
+		return nil, core.NewError(core.ErrInvalid, "exec.explain", "该驱动暂不支持执行计划", nil)
+	}
+	secrets, err := s.resolver.Resolve(ctx, t.CredentialRef)
+	if err != nil {
+		return nil, wrapExec("exec.explain", err)
+	}
+	return explainer.Explain(ctx, t, secrets, sql)
+}

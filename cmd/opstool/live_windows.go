@@ -78,6 +78,7 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 	b.connections.RegisterDialer(core.DriverPostgres, pg)
 	b.catalog.RegisterReader(core.DriverPostgres, pg)
 	b.queries.RegisterRunner(core.DriverPostgres, pg)
+	b.queries.RegisterRunner(core.DriverMSSQL, ms)
 	apiBridge, apiErr := openAPILive(dir, events, b.records)
 	if apiErr != nil {
 		b.apiErr = apiErr
@@ -201,10 +202,6 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	target, ok := d.liveSQLTarget(s)
 	if !ok {
 		d.setToast("请先选择已保存的数据库连接")
-		return
-	}
-	if target.Driver == core.DriverMSSQL {
-		d.setToast("SQL Server 当前支持对象浏览和预览 SQL 草稿")
 		return
 	}
 	timeout := time.Duration(d.app.sqlTimeoutSec) * time.Second

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core"
 )
 
 // recordQueryDuration 记录一次真实执行耗时（最多保留 12 次）。
@@ -190,6 +192,35 @@ func (d *nativeWindow) explainCurrent() {
 	}
 	if strings.TrimSpace(text) == "" {
 		d.setToast("SQL 为空，无法解释")
+		return
+	}
+	if target, ok := d.liveSQLTarget(s); ok && target.Driver == core.DriverMSSQL && d.live != nil {
+		// SQL Server：独占连接执行 SHOWPLAN_TEXT，不占用查询管线。
+		sessionID := s.id
+		go func() {
+			snap, err := d.live.queries.Explain(d.live.ctx, target, text)
+			d.postToUI(func() {
+				cur := d.app.currentSession()
+				if cur == nil || cur.id != sessionID {
+					return
+				}
+				if err != nil {
+					d.setToast(err.Error())
+					return
+				}
+				var b strings.Builder
+				for _, row := range snap.Rows {
+					for _, cell := range row {
+						b.WriteString(cell.Text)
+						b.WriteByte(10)
+					}
+				}
+				cur.planText = b.String()
+				cur.view.resultTab = 2
+				d.setToast("已生成执行计划")
+				d.invalidate()
+			})
+		}()
 		return
 	}
 	a := d.app.assetFor(s.assetID)
