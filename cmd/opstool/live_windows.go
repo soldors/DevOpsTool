@@ -81,7 +81,7 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 	if apiErr != nil {
 		b.apiErr = apiErr
 	} else {
-		apiBridge.seedIfEmpty()
+		apiBridge.store.OmitLegacyExamples()
 		b.api = apiBridge
 	}
 	b.unsubscribe = events.Subscribe(func(ev core.Event) {
@@ -121,13 +121,12 @@ func (d *nativeWindow) initLive(dir string) error {
 		b.close()
 		return err
 	}
+	d.app = newWorkbenchState()
 	d.reloadLiveAssets()
 	d.app.history = make([]historyEntry, 0, len(records))
 	for i := len(records) - 1; i >= 0; i-- {
 		d.app.history = append(d.app.history, auditHistoryEntry(records[i]))
 	}
-	d.app.sessions = []*session{{id: 1, name: "查询 1.sql", text: "SELECT 1;\n", view: defaultView()}}
-	d.app.active, d.app.nextID = 0, 2
 	if b.api != nil {
 		b.api.loadIntoUI(&d.app.api)
 	} else {

@@ -1148,7 +1148,7 @@ func (d *nativeWindow) newSession() {
 	}
 	s := &session{
 		id: id, name: fmt.Sprintf("新建查询 %d.sql", id),
-		text: sampleQueryFor(assetID), assetID: assetID, browse: browseID,
+		text: d.initialQueryFor(assetID), assetID: assetID, browse: browseID,
 		queryDatabase: queryDatabase, view: defaultView(),
 	}
 	d.app.sessions = append(d.app.sessions, s)
@@ -1165,12 +1165,15 @@ func (d *nativeWindow) openSessionFor(assetID string) {
 	}
 	id := d.app.nextID
 	d.app.nextID++
-	s := &session{id: id, name: fmt.Sprintf("查询 %s.sql", assetID), text: sampleQueryFor(assetID), assetID: assetID, browse: assetID, view: defaultView()}
+	s := &session{id: id, name: fmt.Sprintf("查询 %s.sql", assetID), text: d.initialQueryFor(assetID), assetID: assetID, browse: assetID, view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
 }
 
-func sampleQueryFor(assetID string) string {
+func (d *nativeWindow) initialQueryFor(assetID string) string {
+	if d.live != nil {
+		return ""
+	}
 	switch assetID {
 	case "orders-prod":
 		return orderQuery

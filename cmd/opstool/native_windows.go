@@ -18,7 +18,6 @@ import (
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
-	"opstool/internal/core/credentials"
 	"opstool/internal/editor"
 )
 
@@ -78,7 +77,6 @@ type nativeWindow struct {
 	popupFocus         int
 	conn               *connDialogState
 	startSize          string
-	autorunMode        string
 	ime                imeState       // D52 IME 组合态
 	authProv           authProvider   // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
 	sshLive            *sshLive       // D63 -live SSH/SFTP 桥
@@ -146,8 +144,12 @@ func runNative(opts startOptions) error {
 	if opts.forceDPI > 0 {
 		d.dpi = opts.forceDPI
 	}
-	d.app = newAppState()
-	if opts.live {
+	if opts.verificationMode() {
+		d.app = newAppState()
+		d.authProv = newMockAuthProvider()
+		d.mock = newMockService()
+		d.mock.emitToUI = d.postToUI
+	} else {
 		if err := d.initLive(opts.dataDir); err != nil {
 			return err
 		}
@@ -155,14 +157,7 @@ func runNative(opts startOptions) error {
 		if d.sshLive != nil {
 			defer d.sshLive.close()
 		}
-		// D57：-live 下认证凭据提供者接 credentials.Store；随后把引用灌入 API 视图。
-		if d.live != nil && d.live.creds != nil {
-			d.authProv = d.live.creds
-		}
-	}
-	if d.authProv == nil {
-		// Demo：内存 mock，零联网，可复位。
-		d.authProv = newMockAuthProvider()
+		d.authProv = d.live.creds
 	}
 	d.refreshAuthRefs()
 	gDPI = d.dpi
@@ -175,15 +170,8 @@ func runNative(opts startOptions) error {
 	d.app.inspector = opts.inspector
 	d.app.api.detailsOpen = opts.inspector && d.app.module == moduleAPI
 	d.startSize = opts.size
-	if opts.open == "sftp" {
-		if sess := d.app.ssh.activeSession(); sess != nil {
-			sess.sftpOpen = true
-		}
-	}
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	dumpFontResolutions()
-	d.mock = newMockService()
-	d.mock.emitToUI = d.postToUI
 	defer func() {
 		d.cancelExport()
 		if done := d.exportUI.done; done != nil {
@@ -208,22 +196,6 @@ func runNative(opts startOptions) error {
 	if opts.apiRespTab >= 0 {
 		d.app.api.respTab = opts.apiRespTab
 	}
-	if opts.apiPreset != "" {
-		d.presetAPIResponse(opts.apiPreset)
-	}
-	if opts.apiAuth != "" {
-		// D57 回归：预置一条已存凭据引用，打开认证弹窗用于截图。
-		if mp, ok := d.authProv.(*mockAuthProvider); ok {
-			_ = mp.Put("cred://api/orders-token", credentials.KindAPIKey, map[string]string{"apiKey": "demo-secret"})
-		}
-		d.app.api.authStyle = opts.apiAuth
-		d.openAuthModal()
-		// 预填一条已存引用名，便于展示“已引用”态。
-		d.app.api.authDraftRef = "cred://api/orders-token"
-	}
-	if opts.sshState != "" {
-		d.presetSSHState(opts.sshState)
-	}
 	d.activateSession(d.app.active)
 	wapi.UpdateWindow(d.hwnd)
 	d.debugLayout()
@@ -245,16 +217,6 @@ func runNative(opts startOptions) error {
 	}
 	if opts.open == "conn" {
 		d.postToUI(d.openConnDialog)
-	}
-	if opts.bigResult {
-		d.seedBigResult()
-	}
-	if opts.autorun != "" && !smoke {
-		d.autorunMode = opts.autorun
-		go func() {
-			time.Sleep(500 * time.Millisecond)
-			d.postToUI(func() { d.triggerAutorun() })
-		}()
 	}
 	if smoke {
 		if err := d.verifyControls(); err != nil {

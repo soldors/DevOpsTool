@@ -115,7 +115,7 @@ func v34ObjectMetaFor(d *nativeWindow) v34ObjectMeta {
 			Nullable: col.Nullable, Default: col.Default,
 		})
 	}
-	if len(meta.Columns) == 0 {
+	if len(meta.Columns) == 0 && d.live == nil {
 		// 演示目录：只有名称/标签，类型与可空性未知。
 		if cols := objectColumns(s.object); len(cols) > 0 {
 			for i, col := range cols {

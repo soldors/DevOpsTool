@@ -53,7 +53,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		p.roundRect(dc, addR, px(radiusControl), c.Hover)
 	}
 	drawPlusGlyph(dc, p, centeredSquare(addR, px(16)), c.Muted)
-	d.hits.add(addR, act("asset-new", "", 0), "新建连接")
+	d.hits.addFocus(addR, act("asset-new", "", 0), "新建连接")
 	if explorer {
 		refreshR := box(addR.Left-px(28), addR.Top, px(22), px(22))
 		optionsR := box(refreshR.Left-px(24), addR.Top, px(22), px(22))
@@ -199,7 +199,12 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		y += px(8)
 	}
 	// 无匹配空态：搜索文本非空且没有任何可见资产时给出明确提示。
-	if !renderedAny && filter != "" {
+	if !renderedAny && explorer && len(d.app.assets) == 0 {
+		p.textLeft(dc, box(content.Left+px(16), content.Top+px(12), content.Right-content.Left-px(32), px(22)),
+			p.table, c.Muted, "暂无数据库连接")
+		p.textLeft(dc, box(content.Left+px(16), content.Top+px(36), content.Right-content.Left-px(32), px(20)),
+			p.status, c.Muted, "点击上方 + 添加连接")
+	} else if !renderedAny && filter != "" {
 		ex := box(content.Left+px(16), content.Top+px(12), content.Right-content.Left-px(32), px(22))
 		p.textLeft(dc, ex, p.table, c.Muted, "没有匹配的连接或对象")
 		if note := sqlObjSearchScopeNote(filter); !explorer && note != "" {

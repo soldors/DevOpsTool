@@ -215,3 +215,19 @@ func TestD33APIConfigPersistsAcrossReopen(t *testing.T) {
 		t.Fatal("loadIntoUI did not restore collections/requests")
 	}
 }
+
+func (b *apiLive) seedIfEmpty() {
+	if len(b.store.ListCollections()) > 0 {
+		return
+	}
+	_ = b.store.SaveEnvironment(apicfg.Environment{
+		ID: "env-local", Name: "本机回环",
+		Variables: []apicfg.Variable{{Key: "base_url", Value: "http://127.0.0.1:8080"}},
+	})
+	_ = b.store.SaveCollection(apicfg.Collection{ID: "coll-demo", Name: "演示集合"})
+	_ = b.store.SaveRequest(apicfg.Request{
+		ID: "req-demo", CollectionID: "coll-demo", Name: "回环健康检查", Method: apicfg.MethodGet,
+		URL: "{{base_url}}/health", Headers: []apicfg.Header{{Key: "Accept", Value: "application/json"}},
+		AuthStyle: apicfg.AuthNone,
+	})
+}

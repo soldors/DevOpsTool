@@ -435,16 +435,14 @@ type sshHostRecord struct {
 	Env     string `json:"env"`
 }
 
-// loadLiveSSHHosts 从 data dir 的 ssh_hosts.json 恢复真实主机；缺失时写入默认示例并可复位。
+// loadLiveSSHHosts 从 data dir 的 ssh_hosts.json 恢复真实主机。
 func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 	path := filepath.Join(dir, "ssh_hosts.json")
 	data, err := os.ReadFile(path)
 	var recs []sshHostRecord
+	d.sshHostsErr = nil
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		recs = []sshHostRecord{
-			{ID: "live-worker", Name: "worker-loopback", Host: "127.0.0.1", Port: "2222", User: "ops", CredRef: "cred://ssh/worker", Env: "test"},
-		}
 	case err == nil:
 		err = json.Unmarshal(data, &recs)
 		d.sshHostsErr = err
@@ -456,7 +454,12 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		d.setToast("无法读取 SSH 主机文件")
 	}
 	d.app.ssh.hosts = d.app.ssh.hosts[:0]
+	legacy := sshHostRecord{ID: "live-worker", Name: "worker-loopback", Host: "127.0.0.1",
+		Port: "2222", User: "ops", CredRef: "cred://ssh/worker", Env: "test"}
 	for _, r := range recs {
+		if r == legacy && !d.hasSavedSSHCredential(legacy.CredRef) {
+			continue
+		}
 		d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 			id: r.ID, name: r.Name, host: r.Host, port: r.Port, user: r.User,
 			credRef: r.CredRef, env: parseEnv(r.Env), live: true,
@@ -465,6 +468,17 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 	d.app.ssh.sessions = nil
 	d.app.ssh.active = -1
 	d.sshPendingToken = map[int]string{}
+}
+
+func (d *nativeWindow) hasSavedSSHCredential(ref string) bool {
+	if d.live != nil && d.live.creds != nil {
+		for _, entry := range d.live.creds.List() {
+			if string(entry.Ref) == ref {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // saveSSHHosts 原子写 ssh_hosts.json。

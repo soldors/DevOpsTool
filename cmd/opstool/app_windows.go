@@ -251,23 +251,27 @@ type appState struct {
 	gridScrollY int32
 }
 
-// newAppState 构造带模拟数据的初始状态。
-func newAppState() *appState {
-	a := &appState{
-		theme:              newTheme(false),
-		module:             moduleSQL,
-		resultsHeightRatio: 0,
-		runningSession:     -1,
+func newWorkbenchState() *appState {
+	return &appState{
+		theme:          newTheme(false),
+		module:         moduleSQL,
+		runningSession: -1,
+		audit:          auditState{moduleFilter: "全部"},
+		inventory:      inventoryState{kind: "all", env: "all"},
+		sessions:       []*session{{id: 1, name: "查询 1.sql", view: defaultView()}},
+		nextID:         2,
+		ssh:            sshState{active: -1, nextID: 1},
 	}
+}
+
+// newAppState constructs the isolated fixtures used by verification probes and tests.
+func newAppState() *appState {
+	a := newWorkbenchState()
 	a.assets = mockAssets()
 	a.history = mockHistory()
 	a.api = newAPIState()
 	a.ssh = newSSHState()
-	a.audit = auditState{moduleFilter: "全部"}
-	a.trace = traceState{threshold: 0}
-	a.inventory = inventoryState{kind: "all", env: "all"}
 	a.sessions = mockSessions()
-	a.active = 0
 	a.nextID = len(a.sessions) + 1
 	return a
 }

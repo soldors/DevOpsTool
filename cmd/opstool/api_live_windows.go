@@ -57,24 +57,6 @@ func (b *apiLive) close() {
 	b.wg.Wait()
 }
 
-// seedIfEmpty 在配置为空时写入一个演示集合/环境/匿名请求（便于首启可用）。
-func (b *apiLive) seedIfEmpty() {
-	if len(b.store.ListCollections()) > 0 {
-		return
-	}
-	_ = b.store.SaveEnvironment(apicfg.Environment{
-		ID: "env-local", Name: "本机回环",
-		Variables: []apicfg.Variable{{Key: "base_url", Value: "http://127.0.0.1:8080"}},
-	})
-	_ = b.store.SaveCollection(apicfg.Collection{ID: "coll-demo", Name: "演示集合"})
-	_ = b.store.SaveRequest(apicfg.Request{
-		ID: "req-demo", CollectionID: "coll-demo", Name: "回环健康检查",
-		Method: apicfg.MethodGet, URL: "{{base_url}}/health",
-		Headers:   []apicfg.Header{{Key: "Accept", Value: "application/json"}},
-		AuthStyle: apicfg.AuthNone,
-	})
-}
-
 // loadIntoUI 把 apicfg 的集合/环境/请求灌入 UI 视图状态。
 func (b *apiLive) loadIntoUI(a *apiState) {
 	*a = apiState{liveMode: true, method: "GET", authStyle: "none", activeColl: -1, activeReq: -1, activeEnv: -1}

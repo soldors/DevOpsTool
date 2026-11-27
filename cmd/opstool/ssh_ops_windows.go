@@ -448,30 +448,3 @@ func (d *nativeWindow) sshFormBackspace() {
 		f.credRef = del(f.credRef)
 	}
 }
-
-// presetSSHState 用于 D40/D41/D45 回归截图。
-func (d *nativeWindow) presetSSHState(kind string) {
-	s := &d.app.ssh
-	sess := s.activeSession()
-	switch kind {
-	case "prompt":
-		if sess != nil {
-			sess.status = sshAwaitTrust
-			s.prompt = hostKeyPrompt{open: true, hostID: sess.hostID, session: sess.id, host: "worker.example", port: "22", algorithm: "ssh-ed25519", fingerprint: "SHA256:9Kq2demoWorkerFingerprintAbCdEf1234567890"}
-		}
-	case "promptchanged":
-		if sess != nil {
-			s.prompt = hostKeyPrompt{open: true, changed: true, hostID: sess.hostID, session: sess.id, host: "worker.example", port: "22", algorithm: "ssh-ed25519", fingerprint: "SHA256:CHANGEDfingerprintZzZz9999999999999999"}
-		}
-	case "form":
-		s.hostForm = sshHostForm{open: true, name: "new-host", host: "10.0.0.9", port: "22", user: "ops", credRef: "cred://ssh/new", editing: "host"}
-	case "sftp":
-		if sess != nil {
-			sess.sftpOpen = true
-		}
-	case "disconnected":
-		if sess != nil {
-			sess.status = sshDisconnected
-		}
-	}
-}

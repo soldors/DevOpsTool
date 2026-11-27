@@ -36,42 +36,6 @@ func keyDownAsync(vk uintptr) bool {
 func ctrlDown() bool  { return keyDownAsync(uintptr(vkControlKey)) }
 func shiftDown() bool { return keyDownAsync(uintptr(vkShiftKey)) }
 
-// triggerAutorun 供回归自动触发一次运行（配置模拟终态）。
-func (d *nativeWindow) triggerAutorun() {
-	s := d.app.currentSession()
-	if s == nil || d.app.runningSession != -1 {
-		return
-	}
-	mode := runSuccess
-	switch d.autorunMode {
-	case "empty":
-		mode = runEmpty
-	case "fail":
-		mode = runFail
-	case "slow":
-		mode = runSlow
-	case "timeout":
-		mode = runTimeout
-	}
-	// 直接以指定 mode 提交。
-	s.status = statusConnecting
-	d.app.runningSession = s.id
-	req := runRequest{sessionID: s.id, assetID: s.assetID, sql: s.text, mode: mode}
-	runID := d.mock.Submit(context.Background(), req, func(e runEvent) { d.onRunEvent(e) })
-	s.runID = runID
-	if d.autorunMode == "slow" {
-		go func() {
-			time.Sleep(400 * time.Millisecond)
-			d.postToUI(func() {
-				if s.runID == runID {
-					d.cancelRun(s)
-				}
-			})
-		}()
-	}
-	d.invalidate()
-}
-
 // runCurrent 运行当前会话的选中/整段 SQL。
 func (d *nativeWindow) runCurrent() {
 	d.dismissSQLCompletion()
