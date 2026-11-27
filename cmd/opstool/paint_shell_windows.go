@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
@@ -227,7 +228,9 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	if connText != "" {
 		txt := box(x+px(12), bar.Top, px(240), bar.Bottom-bar.Top)
 		p.textLeft(dc, txt, p.status, c.Muted, connText)
-		x = txt.Right + px(20)
+		x = txt.Right + px(8)
+		p.vLine(dc, x, mid-px(6), px(12), c.SoftBorder)
+		x += px(22)
 	}
 
 	// 任务/错误：SQL 用真实任务状态；其余显示 statusMsg（仅在有错误时）。
@@ -251,6 +254,15 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	if d.app.statusMsg != "" && d.started.IsZero() {
 		p.textLeft(dc, box(x, bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
 	}
+	// 右侧：内存占用 + 版本号。
+	version := "OpsTool v1.0.0"
+	mem := fmt.Sprintf("内存 %d MB", processMemoryMB())
+	vw := textWidth(dc, p.status, version)
+	mw := textWidth(dc, p.status, mem)
+	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.status, c.Muted, version)
+	vx := bar.Right - px(16) - vw - px(14)
+	p.vLine(dc, vx, mid-px(6), px(12), c.SoftBorder)
+	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.status, c.Muted, mem)
 }
 
 func statusBarTask(s status) string {
@@ -286,9 +298,10 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	if bw > l.client.Right-px(40) {
 		bw = l.client.Right - px(40)
 	}
-	r := box((l.client.Right-bw)/2, l.statusBar.Top-px(48), bw, px(34))
-	p.roundRect(dc0, r, px(radiusControl), c.Text)
-	p.textCenter(dc0, r, p.table, c.Canvas, text)
+	r := box((l.client.Right-bw)/2, l.statusBar.Top-px(38)-px(34), bw, px(34))
+	aaFillRoundRect(dc0, p, box(r.Left+px(2), r.Top+px(3), r.Right-r.Left, r.Bottom-r.Top), px(8), blendColor(c.Text, c.Canvas, 0.25))
+	aaFillRoundRect(dc0, p, r, px(8), c.Text)
+	p.textCenter(dc0, r, p.body, c.Canvas, text)
 }
 
 // drawBrandGlyph uses the same scalable strokes as the module icons.
@@ -381,3 +394,10 @@ func drawDBGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 }
 
 func fmtElapsed(ms int64) string { return fmt.Sprintf("%d ms", ms) }
+
+// processMemoryMB 返回当前进程内存占用（MB，粗略取自 Go 堆）。
+func processMemoryMB() uint64 {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	return ms.Sys / (1024 * 1024)
+}

@@ -803,7 +803,17 @@ func (d *nativeWindow) dispatch(a action) {
 	case "find-open":
 		d.sqlFindOpen()
 	case "explain-plan":
-		d.setToast("解释计划：当前驱动暂不支持")
+		d.explainCurrent()
+	case "save-snippet":
+		d.saveCurrentSnippet()
+	case "txn-commit", "txn-rollback":
+		d.setToast("当前为只读连接，事务写入已锁定")
+	case "txn-toggle":
+		if s := d.app.currentSession(); s != nil {
+			s.autoCommit = !s.autoCommit
+			d.setToast(condStr(s.autoCommit, "自动提交：开启", "自动提交：关闭"))
+			d.invalidate()
+		}
 	case "conn-pick":
 		if d.connPicker.open {
 			opts := d.sqlConnOptions()

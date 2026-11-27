@@ -144,7 +144,7 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	if trigger.Right <= trigger.Left {
 		return
 	}
-	if d == nil || d.hwnd == 0 || !ensureToolPopupClass(d.instance) {
+	if d == nil {
 		return
 	}
 	items := d.toolPopupItems(kind)
@@ -153,6 +153,7 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 		return
 	}
 	d.closeToolPopup()
+	d.toolPopup = toolPopup{open: true, kind: kind, items: items, hover: -1, focus: -1}
 	mainDC, _, _ := toolGetDC.Call(d.hwnd)
 	width := trigger.Right - trigger.Left
 	for _, it := range items {
@@ -183,13 +184,16 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	if y < work.Top+d.px(4) {
 		y = work.Top + d.px(4)
 	}
+	if d.hwnd == 0 || !ensureToolPopupClass(d.instance) {
+		return // 无窗口（离屏/测试）时仅保留状态，供逻辑与绘制测试使用
+	}
 	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, toolClassName, "",
 		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		return
 	}
-	d.toolPopup = toolPopup{hwnd: hwnd, open: true, kind: kind, items: items, hover: -1, focus: -1,
-		rect: box(0, 0, width, height)}
+	d.toolPopup.hwnd = hwnd
+	d.toolPopup.rect = box(0, 0, width, height)
 	toolOwners.Store(hwnd, d)
 	toolShow.Call(hwnd, 5)
 	wapi.SetFocus(hwnd)

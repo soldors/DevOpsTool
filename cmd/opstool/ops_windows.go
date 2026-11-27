@@ -176,6 +176,24 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		if d.app.runningSession == s.id {
 			d.app.runningSession = -1
 		}
+		// 记录耗时趋势；执行计划查询则把结果转入「执行计划」视图。
+		if s.result != nil && e.status == statusDone {
+			recordQueryDuration(s, s.result.elapsed.Milliseconds())
+			if s.planPending {
+				var b strings.Builder
+				for _, row := range s.result.rows {
+					for _, col := range s.result.columns {
+						if v, ok := row[col.key]; ok && strings.TrimSpace(v) != "" {
+							b.WriteString(v)
+							b.WriteByte(10)
+						}
+					}
+				}
+				s.planText = b.String()
+				s.planPending = false
+				s.view.resultTab = 2
+			}
+		}
 		// 记入历史
 		d.addHistoryFor(s, e)
 		if s.closeAfterRun {

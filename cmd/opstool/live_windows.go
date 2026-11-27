@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"opstool/internal/adapters/mssql"
 	"opstool/internal/adapters/postgres"
@@ -206,8 +207,12 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 		d.setToast("SQL Server 当前支持对象浏览和预览 SQL 草稿")
 		return
 	}
+	timeout := time.Duration(d.app.sqlTimeoutSec) * time.Second
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
 	req := coreexec.Request{
-		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql,
+		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql, Timeout: timeout,
 	}
 	id, err := d.live.queries.Start(d.live.ctx, req)
 	if err != nil {

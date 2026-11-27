@@ -168,7 +168,7 @@ type resultSnapshot struct {
 
 // viewState 是每个结果标签独立的视图状态（筛选/排序/分页/选中）。
 type viewState struct {
-	resultTab                    int // 0 结果集, 1 消息, 2 历史
+	resultTab                    int // 0 结果, 1 消息, 2 执行计划, 3 耗时趋势, 4 执行历史
 	filter                       string
 	sortKey                      string
 	sortAsc                      bool
@@ -182,6 +182,10 @@ func defaultView() viewState { return viewState{page: 1, selected: -1} }
 
 // session 是一个查询会话标签。
 type session struct {
+	durations     []int64
+	planText      string
+	planPending   bool
+	autoCommit    bool
 	id            int
 	name          string
 	text          string

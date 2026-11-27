@@ -419,8 +419,18 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 	_ = first
 	summary := fmt.Sprintf("共 %d 行 · 第 %d 页 / 共 %d 页 · 每页 %d 行", total, page, pages, resultPageSize)
 	p.textLeft(dc, box(r.Left+px(16), r.Top, r.Right-r.Left-px(360), r.Bottom-r.Top), p.tableMono, c.Muted, summary)
-	// 右侧：只读保护状态。
-	p.textRight(dc, box(r.Right-px(150), r.Top, px(134), r.Bottom-r.Top), p.table, c.Success, "只读保护：开启")
+	// 右侧：只读保护 / 自动提交状态。
+	rightLabel, rightColor := "只读保护：开启", c.Success
+	if sess := d.app.currentSession(); sess != nil {
+		if ast := d.app.assetFor(sess.assetID); ast != nil && !ast.readOnly {
+			if sess.autoCommit {
+				rightLabel, rightColor = "自动提交：开启", c.Success
+			} else {
+				rightLabel, rightColor = "自动提交：关闭", c.Warning
+			}
+		}
+	}
+	p.textRight(dc, box(r.Right-px(170), r.Top, px(154), r.Bottom-r.Top), p.table, rightColor, rightLabel)
 	// 上/下一页
 	nextW := px(28)
 	prevR := box(r.Right-px(260), r.Top, nextW, r.Bottom-r.Top)

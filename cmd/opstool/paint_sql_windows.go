@@ -578,7 +578,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	}
 	// 1. 执行控制：停止
 	stopEnabled := running && st != statusCanceling
-	stopR := ghost("停止", px(64), stopEnabled, true, func(dc uintptr, rr wapi.RECT, fg uint32) {
+	stopR := ghost("停止", px(54), stopEnabled, true, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		aaFillRoundRect(dc, p, box(rr.Left+px(2), rr.Top+px(2), px(9), px(9)), px(2), fg)
 	})
 	d.uiaSQL.stop = stopR
@@ -587,7 +587,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	}
 	x += px(4)
 	// 2. 编辑与分析：格式化 / 查找 / 解释计划
-	formatR := ghost("格式化", px(78), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+	formatR := ghost("格式化", px(58), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		for i := int32(0); i < 3; i++ {
 			w := rr.Right - px(2)
 			if i == 2 {
@@ -597,20 +597,64 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		}
 	})
 	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL（Ctrl+Shift+F）")
-	findR := ghost("查找", px(60), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+	findR := ghost("查找", px(46), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		v4SearchIcon(dc, rr, fg)
 	})
 	d.hits.addFocus(findR, act("find-open", "", 0), "查找（Ctrl+F）")
-	explainR := ghost("解释计划", px(88), false, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+	explainR := ghost("解释计划", px(66), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		v4TableIcon(dc, rr, fg)
 	})
-	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划（当前驱动暂不支持）")
+	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
+	saveSnippetR := ghost("保存片段", px(66), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		aaFillRoundRect(dc, p, box(rr.Left+px(1), rr.Top+px(1), px(11), px(11)), px(2), fg)
+	})
+	d.hits.addFocus(saveSnippetR, act("save-snippet", "", 0), "保存片段")
 	// 组间分隔线
 	sep := func() {
 		x += px(4)
 		p.vLine(dc, x, r.Top+px(11), px(16), pal.BorderStrong)
 		x += px(1) + px(8)
 	}
+	sep()
+	// 2.5 事务控制组：只读连接下安全置灰。
+	readOnly := true
+	if a := d.app.assetFor(sAssetID(s)); a != nil {
+		readOnly = a.readOnly
+	}
+	txnEnabled := s != nil && !readOnly
+	for _, txn := range []struct {
+		label string
+		w     int32
+		kind  string
+	}{{"提交", px(44), "txn-commit"}, {"回滚", px(44), "txn-rollback"}} {
+		rr := box(x, btnY, txn.w, btnH)
+		fg := pal.Text2
+		if !txnEnabled {
+			fg = pal.Text3
+		} else if d.hoverIn(rr) {
+			aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
+			fg = pal.Accent
+		}
+		d.v4TextLeft(dc, box(rr.Left+px(8), rr.Top, txn.w-px(16), btnH), p.table, fg, txn.label)
+		if txnEnabled {
+			d.hits.addFocus(rr, act(txn.kind, "", 0), txn.label)
+		}
+		x = rr.Right + px(4)
+	}
+	toggle := box(x, btnY+px(5), px(28), px(16))
+	track := pal.BorderStrong
+	knobX := toggle.Left + px(2)
+	if s != nil && s.autoCommit && !readOnly {
+		track = pal.Accent
+		knobX = toggle.Right - px(14)
+	}
+	aaFillRoundRect(dc, p, toggle, px(9), track)
+	aaCircleFill(dc, knobX+px(6), toggle.Top+px(8), px(6), rgb(0xFF, 0xFF, 0xFF))
+	// 自动提交：窄窗口下仅保留开关（Tooltip 说明），避免挤压连接/库/超时。
+	if txnEnabled {
+		d.hits.addFocus(box(toggle.Left, btnY, px(92), btnH), act("txn-toggle", "", 0), "切换自动提交")
+	}
+	x = toggle.Right + px(4)
 	sep()
 	// 3. 连接上下文
 	label := func(text string, w int32) {
@@ -639,22 +683,22 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		x = rr.Right + px(6)
 		return rr
 	}
-	label("连接", px(26))
+	label("连接", px(22))
 	connText := "选择连接"
 	if a := d.app.assetFor(sAssetID(s)); a != nil {
 		connText = a.name
 	}
-	connR := selectBox(px(128), connText, d.toolPopup.open && d.toolPopup.kind == "conn", running)
+	connR := selectBox(px(88), connText, d.toolPopup.open && d.toolPopup.kind == "conn", running)
 	d.toolbarRects[0] = connR
 	if !running {
 		d.hits.addFocus(connR, act("conn-open", "", 0), "选择执行连接")
 	}
-	label("数据库", px(38))
+	label("数据库", px(30))
 	dbText := "选择数据库"
 	if s != nil && s.queryDatabase != "" {
 		dbText = s.queryDatabase
 	}
-	dbR := selectBox(px(108), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
+	dbR := selectBox(px(78), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
 	d.toolbarRects[1] = dbR
 	if s != nil {
 		d.hits.addFocus(dbR, act("db-open", "", 0), "切换数据库")
@@ -662,12 +706,12 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	supers := []struct{}{}
 	_ = supers
 	// 4. 执行超时
-	label("超时", px(26))
+	label("超时", px(22))
 	timeout := d.app.sqlTimeoutSec
 	if timeout == 0 {
 		timeout = 60
 	}
-	timeoutR := selectBox(px(66), fmt.Sprintf("%ds", timeout), d.toolPopup.open && d.toolPopup.kind == "timeout", false)
+	timeoutR := selectBox(px(52), fmt.Sprintf("%ds", timeout), d.toolPopup.open && d.toolPopup.kind == "timeout", false)
 	d.toolbarRects[2] = timeoutR
 	d.hits.addFocus(timeoutR, act("timeout-open", "", 0), "执行超时")
 	// 5. 右侧状态
@@ -820,19 +864,23 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	}
 	tabH := px(resultTabHeight)
 	// 子标签：结果集 / 执行消息 / 执行历史
-	tabs := []string{"结果集", "执行消息", "执行历史"}
+	tabs := []string{"结果", "消息", "执行计划", "耗时趋势", "执行历史"}
 	x := r.Left + px(8)
 	activeTab := 0
 	if s != nil {
 		activeTab = s.view.resultTab
 	}
 	resultCount := 0
-	if s != nil && s.result != nil && s.result.status == statusDone {
-		resultCount = s.result.eivedRows
+	msgCount := 0
+	if s != nil && s.result != nil {
+		if s.result.status == statusDone {
+			resultCount = s.result.eivedRows
+		}
+		msgCount = 1
 	}
 	for i, name := range tabs {
 		w := textWidth(dc, p.bodyStrong, name) + px(28)
-		if i == 0 && resultCount > 0 {
+		if i <= 1 {
 			w += px(26)
 		}
 		tr := box(x, r.Top+px(5), w, tabH-px(9))
@@ -844,13 +892,20 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 			p.roundRect(dc, tr, px(radiusControl), c.Hover)
 		}
 		p.textCenter(dc, box(tr.Left, tr.Top, tr.Right-tr.Left-px(22), tr.Bottom-tr.Top), font, tc, name)
-		if i == 0 && resultCount > 0 {
+		count := 0
+		switch i {
+		case 0:
+			count = resultCount
+		case 1:
+			count = msgCount
+		}
+		if count > 0 {
 			pill := box(tr.Right-px(26), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(20), px(16))
 			pillBg, pillFg := c.Raised, c.Muted
 			if i == activeTab {
 				pillBg, pillFg = blendColor(c.Selected, c.Accent, 0.16), c.Accent
 			}
-			d.wsPill(dc, pill, pillBg, pillFg, formatCount(int64(resultCount)))
+			d.wsPill(dc, pill, pillBg, pillFg, formatCount(int64(count)))
 		}
 		d.hits.addFocus(tr, act("restab", "", i), name)
 		x = tr.Right + px(4)
@@ -903,6 +958,10 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	case 1:
 		d.paintMessages(dc, body, s)
 	case 2:
+		d.paintPlanView(dc, body, s)
+	case 3:
+		d.paintDurationChart(dc, body, s)
+	case 4:
 		d.paintResultHistory(dc, body)
 	default:
 		d.paintGrid(dc, body, s)

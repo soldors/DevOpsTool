@@ -1,0 +1,238 @@
+package main
+
+// result_views_v7_windows.go · 结果面板新增：执行计划 / 耗时趋势 / 底部信息条。
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
+)
+
+// recordQueryDuration 记录一次真实执行耗时（最多保留 12 次）。
+func recordQueryDuration(s *session, ms int64) {
+	if s == nil {
+		return
+	}
+	s.durations = append(s.durations, ms)
+	if len(s.durations) > 12 {
+		s.durations = s.durations[len(s.durations)-12:]
+	}
+}
+
+// chartStats 返回平均值与 P95。
+func chartStats(values []int64) (avg, p95 int64) {
+	if len(values) == 0 {
+		return 0, 0
+	}
+	var sum int64
+	for _, v := range values {
+		sum += v
+	}
+	avg = sum / int64(len(values))
+	sorted := append([]int64(nil), values...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
+	idx := int(float64(len(sorted)) * 0.95)
+	if idx >= len(sorted) {
+		idx = len(sorted) - 1
+	}
+	p95 = sorted[idx]
+	return
+}
+
+// chartBarColors 按耗时阈值返回渐变两端色。
+func chartBarColors(ms int64, dark bool) (from, to uint32) {
+	switch {
+	case ms < 100:
+		return rgb(0x4A, 0xDE, 0x80), rgb(0x16, 0xA3, 0x4A)
+	case ms < 500:
+		return rgb(0xFB, 0xBF, 0x24), rgb(0xD9, 0x77, 0x06)
+	default:
+		return rgb(0xF8, 0x71, 0x71), rgb(0xDC, 0x26, 0x26)
+	}
+}
+
+// paintDurationChart 绘制「耗时趋势」：时间 + 柱状条 + 耗时。
+func (d *nativeWindow) paintDurationChart(dc uintptr, r wapi.RECT, s *session) {
+	p, pal, px := d.painter, d.ws(), d.px
+	if s == nil || len(s.durations) == 0 {
+		drawEmptyState(dc, p, d.painter.col(), r, "暂无执行记录", "运行查询后展示最近 12 次耗时趋势。")
+		return
+	}
+	padX, padY := px(22), px(18)
+	timeW, valueW := px(82), px(78)
+	maxMS := int64(1)
+	for _, v := range s.durations {
+		if v > maxMS {
+			maxMS = v
+		}
+	}
+	y := r.Top + padY
+	barH := px(9)
+	n := len(s.durations)
+	first := int32(0)
+	trackLeft := r.Left + padX + timeW + px(8)
+	trackRight := r.Right - padX - valueW - px(8)
+	for i, ms := range s.durations {
+		rowH := barH + px(11)
+		if y+rowH > r.Bottom-px(42) {
+			break
+		}
+		stamp := time.Now().Add(-time.Duration(n-1-i) * time.Second).Format("15:04:05")
+		p.textLeft(dc, box(r.Left+padX, y-px(2), timeW, px(14)), p.tableMono, pal.Text3, stamp)
+		track := box(trackLeft, y, max(px(10), trackRight-trackLeft), barH)
+		aaFillRoundRect(dc, p, track, barH/2, pal.Surface3)
+		w := int32(0)
+		if maxMS > 0 {
+			w = int32(float64(track.Right-track.Left) * float64(ms) / float64(maxMS))
+		}
+		if w > 0 {
+			from, to := chartBarColors(ms, pal.Dark)
+			aaFillRoundRect(dc, p, box(track.Left, y, max(px(4), w), barH), barH/2, from)
+			if w > px(6) {
+				aaFillRoundRect(dc, p, box(track.Left, y, max(px(4), w-px(2)), barH/2), barH/2, to)
+			}
+		}
+		p.textRight(dc, box(r.Right-padX-valueW, y-px(3), valueW, px(15)), p.tableMono, pal.Text2, fmt.Sprintf("%d ms", ms))
+		y += rowH
+		first++
+	}
+	_ = first
+	// 底部虚线 + 统计摘要
+	footerY := r.Bottom - px(34)
+	for x := r.Left + padX; x < r.Right-padX; x += px(6) {
+		p.hLine(dc, x, footerY, px(3), pal.Border)
+	}
+	avg, p95 := chartStats(s.durations)
+	p.textLeft(dc, box(r.Left+padX, footerY+px(6), r.Right-r.Left-padX*2, px(18)), p.table,
+		pal.Text3, fmt.Sprintf("最近 %d 次执行 · 平均 %d ms · P95 %d ms", len(s.durations), avg, p95))
+}
+
+// planLineColor 按执行计划行内容着色。
+func planLineColor(line string, pal wsPalette) (uint32, bool) {
+	lower := strings.ToLower(line)
+	for _, op := range []string{"nested loop", "hash join", "merge join", "index scan", "seq scan", "table scan", "bitmap", "sort", "aggregate", "limit", "explain"} {
+		if strings.Contains(lower, op) {
+			if pal.Dark {
+				return rgb(0xC7, 0x92, 0xEA), true
+			}
+			return rgb(0x7C, 0x3A, 0xED), true
+		}
+	}
+	for _, stat := range []string{"cost=", "rows=", "planning time", "execution time", "width="} {
+		if strings.Contains(lower, stat) {
+			return pal.Text3, false
+		}
+	}
+	return pal.Text2, false
+}
+
+// paintPlanView 绘制「执行计划」文本与语法着色。
+func (d *nativeWindow) paintPlanView(dc uintptr, r wapi.RECT, s *session) {
+	p, pal, px := d.painter, d.ws(), d.px
+	if s == nil || strings.TrimSpace(s.planText) == "" {
+		drawEmptyState(dc, p, d.painter.col(), r, "暂无执行计划", "点击工具栏「解释计划」查看查询执行树。")
+		return
+	}
+	padX, padY := px(20), px(16)
+	lineH := px(24)
+	y := r.Top + padY
+	lines := strings.Split(strings.ReplaceAll(s.planText, "\r\n", "\n"), "\n")
+	saved, _, _ := gdiSaveDC.Call(dc)
+	defer gdiRestoreDC.Call(dc, saved)
+	gdiIntersectClipRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
+	for _, line := range lines {
+		if y+lineH > r.Bottom-px(8) {
+			break
+		}
+		color, bold := planLineColor(line, pal)
+		font := p.tableMono
+		if bold {
+			font = p.code
+		}
+		p.textLeft(dc, box(r.Left+padX, y, r.Right-r.Left-padX*2, lineH), font, color, line)
+		y += lineH
+	}
+}
+
+// explainSQLFor 按驱动生成执行计划查询（不改变用户 SQL）。
+func explainSQLFor(a *asset, sqlText string) string {
+	stmt := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(sqlText), ";"))
+	if a == nil {
+		return "EXPLAIN " + stmt + ";"
+	}
+	switch a.driver {
+	case "mssql":
+		return "SET SHOWPLAN_TEXT ON;\n" + stmt + ";\nSET SHOWPLAN_TEXT OFF;"
+	case "oracle":
+		return "EXPLAIN PLAN FOR " + stmt + ";\nSELECT * FROM TABLE(DBMS_XPLAN.DISPLAY);"
+	case "mysql":
+		if strings.HasPrefix(strings.ToLower(stmt), "select") {
+			return "EXPLAIN FORMAT=TREE " + stmt + ";"
+		}
+	}
+	return "EXPLAIN (ANALYZE false, COSTS true) " + stmt + ";"
+}
+
+// explainCurrent 执行当前语句的执行计划并切到「执行计划」页签。
+func (d *nativeWindow) explainCurrent() {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	text := s.text
+	if pane, ok := d.panes[s.id]; ok && pane != nil {
+		text = pane.GetText()
+	}
+	if strings.TrimSpace(text) == "" {
+		d.setToast("SQL 为空，无法解释")
+		return
+	}
+	a := d.app.assetFor(s.assetID)
+	d.newExplorerQuery(s.assetID, s.queryDatabase, "执行计划", explainSQLFor(a, text))
+	if ns := d.app.currentSession(); ns != nil {
+		ns.planPending = true
+	}
+	d.runCurrent()
+}
+
+// saveCurrentSnippet 把当前编辑器文本（或选中片段）保存为本地 SQL 片段。
+func (d *nativeWindow) saveCurrentSnippet() {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	text := s.text
+	if pane, ok := d.panes[s.id]; ok && pane != nil {
+		text = pane.GetText()
+		if start, end := pane.Selection(); start >= 0 && end > start && end <= len(text) {
+			text = text[start:end]
+		}
+	}
+	if strings.TrimSpace(text) == "" {
+		d.setToast("没有可保存的 SQL")
+		return
+	}
+	dir := ""
+	if path := uiConfigPath(); path != "" {
+		dir = filepath.Join(filepath.Dir(path), "snippets")
+	}
+	if dir == "" {
+		d.setToast("无法定位片段目录")
+		return
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		d.setToast("保存片段失败")
+		return
+	}
+	name := fmt.Sprintf("%s-%s.sql", sanitizeFileName(strings.TrimSuffix(s.name, ".sql")), time.Now().Format("20060102-150405"))
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+		d.setToast("保存片段失败：" + err.Error())
+		return
+	}
+	d.setToast("已保存片段")
+}

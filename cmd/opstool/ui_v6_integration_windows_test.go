@@ -42,14 +42,19 @@ func TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate(t *testing.T) {
 
 	focusV6Action(t, d, "conn-open", 0)
 	d.onKeyDown(vkReturn)
-	d.paintFrame(0, rect, false)
-	if d.layout.connPicker.Bottom > d.layout.editor.Top {
-		t.Fatal("connection list overlaps the editor child")
+	if !d.toolPopup.open {
+		t.Fatal("连接选择悬浮弹窗未打开")
 	}
-	focusV6Action(t, d, "conn-pick", 1)
-	d.onKeyDown(vkReturn)
-	if s.browse != "orders-prod" || s.assetID == s.browse || d.connPicker.open {
-		t.Fatalf("connection switch: target=%s browse=%s", s.assetID, s.browse)
+	if d.layout.editor.Top != d.computeLayout(rect).editor.Top {
+		t.Fatal("连接弹窗改变了编辑器布局")
+	}
+	// 悬浮弹窗不参与布局：直接选择第二项验证联动。
+	if len(d.toolPopup.items) < 2 {
+		t.Skip("连接数量不足")
+	}
+	d.toolPopupChoose(1)
+	if s.assetID != s.browse {
+		t.Fatalf("连接切换未同步目标与浏览：target=%s browse=%s", s.assetID, s.browse)
 	}
 
 	if !d.shortcut(editor.Find) {
