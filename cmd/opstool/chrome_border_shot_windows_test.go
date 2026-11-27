@@ -53,7 +53,7 @@ func TestV4WindowBorderShot(t *testing.T) {
 		for y := 0; y < img.Bounds().Dy(); y++ {
 			for x := 0; x < img.Bounds().Dx(); x++ {
 				v := pixels[y*int(edge)+x]
-				img.Set(x, y, color.RGBA{R: uint8(v), G: uint8(v >> 8), B: uint8(v >> 16), A: 0xFF})
+				img.Set(x, y, color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xFF})
 			}
 		}
 		f, err := os.Create(filepath.Join(out, tc.name+".png"))
@@ -71,3 +71,4 @@ func TestV4WindowBorderShot(t *testing.T) {
 		t.Logf("saved %s (%dx%d)", tc.name, img.Bounds().Dx(), img.Bounds().Dy())
 	}
 }
+

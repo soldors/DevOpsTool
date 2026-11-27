@@ -369,7 +369,7 @@ func TestExplorerShot(t *testing.T) {
 			for y := 0; y < img.Bounds().Dy(); y++ {
 				for x := 0; x < img.Bounds().Dx(); x++ {
 					v := pixels[(int(l.sidebar.Top)+y)*int(edge)+int(l.sidebar.Left)+x]
-					img.Set(x, y, color.RGBA{R: uint8(v), G: uint8(v >> 8), B: uint8(v >> 16), A: 0xFF})
+					img.Set(x, y, color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xFF})
 				}
 			}
 			theme := "light"
@@ -391,3 +391,4 @@ func TestExplorerShot(t *testing.T) {
 		}
 	}
 }
+

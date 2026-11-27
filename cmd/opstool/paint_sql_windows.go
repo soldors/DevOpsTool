@@ -49,6 +49,8 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖。
 	aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
 	aaStrokeRoundRect(dc, d.painter, resultCard, d.px(10), pal.Border, 1)
+	// 执行主按钮：最后绘制，确保不被任何历史绘制路径覆盖。
+	d.paintRunButtonFinal(dc, l)
 }
 
 // ---------- 对象浏览器（D04） ----------

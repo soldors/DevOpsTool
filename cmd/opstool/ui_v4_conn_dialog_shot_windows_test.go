@@ -79,7 +79,7 @@ func TestV4ConnDialogShot(t *testing.T) {
 		for y := 0; y < height; y++ {
 			for x := 0; x < int(edge); x++ {
 				v := pixels[y*int(edge)+x]
-				img.Set(x, y, color.RGBA{R: uint8(v), G: uint8(v >> 8), B: uint8(v >> 16), A: 0xFF})
+				img.Set(x, y, color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xFF})
 			}
 		}
 		name := filepath.Join(out, tc.name+".png")
@@ -98,3 +98,4 @@ func TestV4ConnDialogShot(t *testing.T) {
 		t.Logf("saved %s (%dx%d)", name, img.Bounds().Dx(), img.Bounds().Dy())
 	}
 }
+

@@ -225,3 +225,42 @@ func (d *nativeWindow) copyResultTSV() {
 		d.setToast("无法写入剪贴板，请重试")
 	}
 }
+
+// paintRunButtonFinal 在整帧末尾重绘执行主按钮，避免被后续历史路径覆盖。
+func (d *nativeWindow) paintRunButtonFinal(dc uintptr, l layout) {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	pal := d.ws()
+	p, px := d.painter, d.px
+	bar := l.sessionBar
+	runH := px(28)
+	runW := px(78)
+	runR := box(bar.Right-px(10)-runW, bar.Top+(bar.Bottom-bar.Top-runH)/2, runW, runH)
+	enabled := d.app.runningSession == -1
+	fill := uint32(0x4F46E5)
+	if pal.Dark {
+		fill = 0x7C78F8
+	}
+	if !enabled {
+		fill = pal.Surface3
+	}
+	aaFillRoundRect(dc, p, runR, px(7), fill)
+	aaStrokeRoundRect(dc, p, runR, px(7), blendColor(fill, rgb(0, 0, 0), 0.22), 1)
+	ink := rgb(0xFF, 0xFF, 0xFF)
+	label := "执行"
+	if s.status == statusRunning || s.status == statusConnecting {
+		label, ink = "执行中…", rgb(0xFF, 0xFF, 0xFF)
+	}
+	if !enabled {
+		ink = pal.Text3
+	}
+	tri := box(runR.Left+px(13), (runR.Top+runR.Bottom)/2-px(5), px(10), px(10))
+	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, ink)
+	p.textLeft(dc, box(tri.Right+px(6), runR.Top, runR.Right-tri.Right-px(8), runH), p.bodyStrong, ink, label)
+	if enabled {
+		d.hits.addFocus(runR, act("run", "", 0), "执行查询")
+	}
+	d.uiaSQL.run = runR
+}

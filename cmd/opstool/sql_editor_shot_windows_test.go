@@ -111,7 +111,7 @@ func TestSQLEditorShot(t *testing.T) {
 			for row := 0; row < img.Bounds().Dy(); row++ {
 				for col := 0; col < img.Bounds().Dx(); col++ {
 					v := pixels[(int(region.Top)+row)*int(edge)+int(region.Left)+col]
-					img.SetRGBA(col, row, color.RGBA{R: uint8(v), G: uint8(v >> 8), B: uint8(v >> 16), A: 0xff})
+					img.SetRGBA(col, row, color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff})
 				}
 			}
 			f, err := os.Create(filepath.Join(out, tc.name+".png"))
@@ -126,3 +126,4 @@ func TestSQLEditorShot(t *testing.T) {
 		})
 	}
 }
+
