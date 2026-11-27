@@ -1,0 +1,3 @@
+G3833 · Win7 补丁工具链口径
+缺项：本机无 Windows 7 补丁版 Go 工具链；历史口径引 a2be99f 时代 x86 候选用户手测
+（d8f9a951/bf5bc496）。复跑条件：提供 win7 patched go.exe 后 -Win7 -GoExe 产出并补 SHA。

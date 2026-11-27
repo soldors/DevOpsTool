@@ -1,0 +1,7 @@
+[11:51:12.818] phase begin
+[11:51:29.887] 5MB download started (in-flight)
+[11:51:31.567] G3718-inflight: SC_CLOSE exited=True exitcode=0
+[11:51:32.412] after inflight close: tempfiles=0
+[11:51:32.457] audit canceled-rows=1 secret-leak=False
+[11:51:32.465] G3716-app: exited=True exitcode=0
+[11:51:32.470] PHASE-G3716-3718 COMPLETE

@@ -1,0 +1,5 @@
+[02:18:00.152] phase begin
+[02:18:00.601] hwnd=3279292 pid=86764 owner=D:\Codes\DevOpsTool\.cache\long-run-v33\app-local\opstool.exe
+[02:18:01.543] G3561: SC_CLOSE exited=True exitcode=0
+[02:18:01.545] PHASE-G3561 COMPLETE
+[02:18:37.712] fixture exited=True code=0

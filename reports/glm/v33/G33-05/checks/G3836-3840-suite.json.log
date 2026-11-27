@@ -1,0 +1,42 @@
+{"Time":"2026-11-26T02:21:54.4066485+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:21:54.4251994+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation"}
+{"Time":"2026-11-26T02:21:54.4257691+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"=== RUN   TestNV32G10BrokenSSHConfigIsolation\n"}
+{"Time":"2026-11-26T02:21:54.4334557+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1497: G10 资产为空（种子口径）——可用性以命中区判定\n"}
+{"Time":"2026-11-26T02:22:14.4447176+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1538: 恢复后连接窗口口径缺口 status=1 同步探针 info={ssh-ed25519 SHA256:1npYzCg+vPGbkwu6uIWv5GOigk/Fzfz4IauIeFbGmFM} state=confirmed err=\u003cnil\u003e（底层就绪）\n"}
+{"Time":"2026-11-26T02:22:14.4458819+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Output":"--- SKIP: TestNV32G10BrokenSSHConfigIsolation (20.02s)\n"}
+{"Time":"2026-11-26T02:22:14.4458819+08:00","Action":"skip","Package":"opstool/cmd/opstool","Test":"TestNV32G10BrokenSSHConfigIsolation","Elapsed":20.02}
+{"Time":"2026-11-26T02:22:14.4458819+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect"}
+{"Time":"2026-11-26T02:22:14.4458819+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"=== RUN   TestNV32G3MidTransferDisconnect\n"}
+{"Time":"2026-11-26T02:22:14.4815382+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2208: G3 断连时点字节=17 终态=\"failed\"\n"}
+{"Time":"2026-11-26T02:22:14.5149393+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"    ui_v32_modules_followup_windows_test.go:2236: G3 重试成功 新ID=xfers-037e38316f3f69e41a484359 哈希一致（旧ID=xfers-b120d29f3ffaf57b1f42f4ff 终态=failed）\n"}
+{"Time":"2026-11-26T02:22:14.5164948+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Output":"--- PASS: TestNV32G3MidTransferDisconnect (0.07s)\n"}
+{"Time":"2026-11-26T02:22:14.5164948+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G3MidTransferDisconnect","Elapsed":0.07}
+{"Time":"2026-11-26T02:22:14.5164948+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry"}
+{"Time":"2026-11-26T02:22:14.5164948+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"=== RUN   TestNV32G4InFlightCancelTabSwitchRetry\n"}
+{"Time":"2026-11-26T02:22:44.5367457+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"    ui_v32_modules_followup_windows_test.go:2876: G4 审计归属 map[req-5433fa87cecfa662ddfc5ffb:succeeded req-de9f4c5fa82875a1b28a08de:failed req-e786b4fe1b5ae9ce477b95e3:succeeded]；B 响应保持\n"}
+{"Time":"2026-11-26T02:22:44.5375212+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"--- PASS: TestNV32G4InFlightCancelTabSwitchRetry (30.02s)\n"}
+{"Time":"2026-11-26T02:22:44.5375212+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Elapsed":30.02}
+{"Time":"2026-11-26T02:22:44.5375212+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification"}
+{"Time":"2026-11-26T02:22:44.5375212+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"=== RUN   TestNV32G10CandidateVerification\n"}
+{"Time":"2026-11-26T02:22:44.5706266+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"    ui_v32_modules_followup_windows_test.go:3170: G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过\n"}
+{"Time":"2026-11-26T02:22:44.5729728+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Output":"--- PASS: TestNV32G10CandidateVerification (0.04s)\n"}
+{"Time":"2026-11-26T02:22:44.5729728+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10CandidateVerification","Elapsed":0.04}
+{"Time":"2026-11-26T02:22:44.5729728+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles"}
+{"Time":"2026-11-26T02:22:44.5729728+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"=== RUN   TestNV32G59CloseAuditTempFiles\n"}
+{"Time":"2026-11-26T02:22:44.7471018+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3234: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）\n"}
+{"Time":"2026-11-26T02:22:45.248059+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"    ui_v32_modules_followup_windows_test.go:3266: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）\n"}
+{"Time":"2026-11-26T02:22:45.2501135+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Output":"--- PASS: TestNV32G59CloseAuditTempFiles (0.68s)\n"}
+{"Time":"2026-11-26T02:22:45.2501135+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G59CloseAuditTempFiles","Elapsed":0.68}
+{"Time":"2026-11-26T02:22:45.2501135+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:22:45.255815+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t50.849s\n"}
+{"Time":"2026-11-26T02:22:45.255815+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":50.849}
+{"Time":"2026-11-26T02:23:05.7015225+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:23:05.7161108+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining"}
+{"Time":"2026-11-26T02:23:05.7161108+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"=== RUN   TestNV32G6KeyboardChainRemaining\n"}
+{"Time":"2026-11-26T02:23:05.7193472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2903: G6 无会话可关（窗口刚建）——改用 Tab 走查断言焦点链存活\n"}
+{"Time":"2026-11-26T02:23:05.7193472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"    ui_v32_modules_followup_windows_test.go:2907: G6 Tab 走查焦点链移动成功\n"}
+{"Time":"2026-11-26T02:23:05.7193472+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Output":"--- PASS: TestNV32G6KeyboardChainRemaining (0.00s)\n"}
+{"Time":"2026-11-26T02:23:05.7193472+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6KeyboardChainRemaining","Elapsed":0}
+{"Time":"2026-11-26T02:23:05.7193472+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:23:05.7231141+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.022s\n"}
+{"Time":"2026-11-26T02:23:05.7231141+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.022}

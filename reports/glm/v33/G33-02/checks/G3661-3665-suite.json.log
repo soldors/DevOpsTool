@@ -1,0 +1,32 @@
+{"Time":"2026-11-26T01:50:44.1205352+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:50:44.1377642+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry"}
+{"Time":"2026-11-26T01:50:44.1384084+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Output":"=== RUN   TestV1102G1239CancelTimeoutRetry\n"}
+{"Time":"2026-11-26T01:50:46.4428089+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Output":"--- PASS: TestV1102G1239CancelTimeoutRetry (2.30s)\n"}
+{"Time":"2026-11-26T01:50:46.4494494+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV1102G1239CancelTimeoutRetry","Elapsed":2.3}
+{"Time":"2026-11-26T01:50:46.4494494+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation"}
+{"Time":"2026-11-26T01:50:46.4494494+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"=== RUN   TestNV32G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-26T01:51:16.4744169+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"    ui_v32_modules_followup_windows_test.go:1146: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-26T01:51:16.4761361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Output":"--- PASS: TestNV32G8CancelLateResponseIsolation (30.03s)\n"}
+{"Time":"2026-11-26T01:51:16.4761361+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8CancelLateResponseIsolation","Elapsed":30.03}
+{"Time":"2026-11-26T01:51:16.4761361+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts"}
+{"Time":"2026-11-26T01:51:16.4761361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"=== RUN   TestNV32G8FailureRecoveryPrompts\n"}
+{"Time":"2026-11-26T01:51:46.4854909+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1832: G8 超时页面错误 kind=\"timeout\"\n"}
+{"Time":"2026-11-26T01:51:46.5153868+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1841: G8 证书页面错误 kind=\"cert\"\n"}
+{"Time":"2026-11-26T01:51:46.521229+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/26 01:51:46 http: TLS handshake error from 127.0.0.1:11687: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:51:46.521229+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/26 01:51:46 http: TLS handshake error from 127.0.0.1:11688: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:52:16.5174033+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1876: G8 三终态页面错误 + 守卫 + 重试恢复全部通过\n"}
+{"Time":"2026-11-26T01:52:16.519111+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"--- PASS: TestNV32G8FailureRecoveryPrompts (60.04s)\n"}
+{"Time":"2026-11-26T01:52:16.519111+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Elapsed":60.04}
+{"Time":"2026-11-26T01:52:16.519111+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry"}
+{"Time":"2026-11-26T01:52:16.519111+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"=== RUN   TestNV32G4InFlightCancelTabSwitchRetry\n"}
+{"Time":"2026-11-26T01:52:46.5323958+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"    ui_v32_modules_followup_windows_test.go:2876: G4 审计归属 map[req-5bec86a6cb8dafaeeceaca16:succeeded req-aa9953b552bcffd5f10a7daf:succeeded req-bb54ada196b26ccb0a7b1845:failed]；B 响应保持\n"}
+{"Time":"2026-11-26T01:52:46.5344739+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"--- PASS: TestNV32G4InFlightCancelTabSwitchRetry (30.02s)\n"}
+{"Time":"2026-11-26T01:52:46.5344739+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Elapsed":30.02}
+{"Time":"2026-11-26T01:52:46.5344739+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation"}
+{"Time":"2026-11-26T01:52:46.5344739+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"=== RUN   TestNV31G8CancelLateResponseIsolation\n"}
+{"Time":"2026-11-26T01:53:16.5398496+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"    ui_v32_modules_v31audit_windows_test.go:774: G8 迟到响应被丢弃，B 的响应保持\n"}
+{"Time":"2026-11-26T01:53:16.540878+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Output":"--- PASS: TestNV31G8CancelLateResponseIsolation (30.01s)\n"}
+{"Time":"2026-11-26T01:53:16.5413941+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G8CancelLateResponseIsolation","Elapsed":30.01}
+{"Time":"2026-11-26T01:53:16.5413941+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:53:16.5473572+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t152.426s\n"}
+{"Time":"2026-11-26T01:53:16.5473572+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":152.427}

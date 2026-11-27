@@ -1,0 +1,4 @@
+G3834 · 产物 SHA256 清单（v33 源码）
+OpsTool-Demo-x64.exe amd64 sha256: 1773dd3f88cc9d69b9285519f9a4e0509bdb180c90d67d47a39953957f562dc3
+OpsTool-Demo-x86.exe 386  sha256: 40759f9afeaef730bbb508dcbcf5a59791798dac1babf6f80358f13f00f34af4
+源码：v33-glm HEAD；工具链 go1.26.1 CGO_ENABLED=0

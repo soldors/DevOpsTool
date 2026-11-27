@@ -1,0 +1,3 @@
+G3835 · 当前机逐个 GDI 冒烟
+OpsTool-Demo-x64.exe -smoke → PASS Win32 GDI … exit code: 0
+OpsTool-Demo-x86.exe -smoke → PASS Win32 GDI … exit code: 0

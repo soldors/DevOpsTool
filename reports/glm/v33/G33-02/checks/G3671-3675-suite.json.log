@@ -1,0 +1,25 @@
+{"Time":"2026-11-26T01:54:55.2949028+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:54:55.3115129+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked"}
+{"Time":"2026-11-26T01:54:55.3115129+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"=== RUN   TestNV32G5AuditCopySummaryMasked\n"}
+{"Time":"2026-11-26T01:54:55.3328253+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"    ui_v32_modules_followup_windows_test.go:756: G5 摘要 \"审计 01:54:55 · API · http-request · GET http://127.0.0.1:8689 · 成功 · 1 ms\"\n"}
+{"Time":"2026-11-26T01:54:55.3397169+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Output":"--- PASS: TestNV32G5AuditCopySummaryMasked (0.02s)\n"}
+{"Time":"2026-11-26T01:54:55.3397169+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G5AuditCopySummaryMasked","Elapsed":0.02}
+{"Time":"2026-11-26T01:54:55.3397169+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency"}
+{"Time":"2026-11-26T01:54:55.3397169+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"=== RUN   TestNV32G7AuditCrashReopenConsistency\n"}
+{"Time":"2026-11-26T01:54:55.3413175+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"    ui_v32_modules_followup_windows_test.go:1788: G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=d595783dc3838a0d79b980dcdaa0fbd0605f7860f3884c975bdb671b2a696ca2\n"}
+{"Time":"2026-11-26T01:54:55.3418289+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Output":"--- PASS: TestNV32G7AuditCrashReopenConsistency (0.01s)\n"}
+{"Time":"2026-11-26T01:54:55.3418289+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G7AuditCrashReopenConsistency","Elapsed":0.01}
+{"Time":"2026-11-26T01:54:55.3418289+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit"}
+{"Time":"2026-11-26T01:54:55.3418289+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"=== RUN   TestNV32G1RealTerminalToAudit\n"}
+{"Time":"2026-11-26T01:54:55.5955064+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2719: G1 断连时点字节=65536 终态=\"failed\"\n"}
+{"Time":"2026-11-26T01:54:55.6004698+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"    ui_v32_modules_followup_windows_test.go:2767: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入\n"}
+{"Time":"2026-11-26T01:54:55.6020921+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Output":"--- PASS: TestNV32G1RealTerminalToAudit (0.26s)\n"}
+{"Time":"2026-11-26T01:54:55.6020921+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G1RealTerminalToAudit","Elapsed":0.26}
+{"Time":"2026-11-26T01:54:55.6020921+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry"}
+{"Time":"2026-11-26T01:54:55.6020921+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"=== RUN   TestNV32G4InFlightCancelTabSwitchRetry\n"}
+{"Time":"2026-11-26T01:55:25.6116432+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"    ui_v32_modules_followup_windows_test.go:2876: G4 审计归属 map[req-293f4e7fc4704974a4a6c3f8:succeeded req-9633b7ebd37e5ab4f6b58016:succeeded req-e82d8d5c30592978e0983667:failed]；B 响应保持\n"}
+{"Time":"2026-11-26T01:55:25.6127865+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Output":"--- PASS: TestNV32G4InFlightCancelTabSwitchRetry (30.01s)\n"}
+{"Time":"2026-11-26T01:55:25.6127865+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G4InFlightCancelTabSwitchRetry","Elapsed":30.01}
+{"Time":"2026-11-26T01:55:25.6127865+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:55:25.6176828+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t30.322s\n"}
+{"Time":"2026-11-26T01:55:25.6176828+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":30.323}

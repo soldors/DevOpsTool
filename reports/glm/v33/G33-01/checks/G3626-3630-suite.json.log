@@ -1,0 +1,33 @@
+{"Time":"2026-11-26T01:14:20.8992935+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:14:20.9173008+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV18G2TwoRequestDiskDigest"}
+{"Time":"2026-11-26T01:14:20.9173008+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G2TwoRequestDiskDigest","Output":"=== RUN   TestNV18G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-26T01:14:20.9199695+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G2TwoRequestDiskDigest","Output":"    ui_v18_modules_followup_windows_test.go:349: G2 api.json sha256=168d2fcf00b6a4598ddfa0c6931b5332c73132784c680eb073276f5a774fdd12 requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV18G2TwoRequestDiskDigest","Output":"--- PASS: TestNV18G2TwoRequestDiskDigest (0.00s)\n"}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV18G2TwoRequestDiskDigest","Elapsed":0}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest"}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"=== RUN   TestNV32G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"    ui_v32_modules_followup_windows_test.go:348: G2 api.json sha256=168d2fcf00b6a4598ddfa0c6931b5332c73132784c680eb073276f5a774fdd12 requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Output":"--- PASS: TestNV32G2TwoRequestDiskDigest (0.00s)\n"}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G2TwoRequestDiskDigest","Elapsed":0}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs"}
+{"Time":"2026-11-26T01:14:20.9267718+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"=== RUN   TestNV32G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-26T01:14:20.974981+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"    ui_v32_modules_followup_windows_test.go:1277: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-26T01:14:20.9804815+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"--- PASS: TestNV32G10SameNameAcrossDirs (0.06s)\n"}
+{"Time":"2026-11-26T01:14:20.9804815+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Elapsed":0.06}
+{"Time":"2026-11-26T01:14:20.9804815+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts"}
+{"Time":"2026-11-26T01:14:20.9804815+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"=== RUN   TestNV32G8FailureRecoveryPrompts\n"}
+{"Time":"2026-11-26T01:14:50.9911546+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1832: G8 超时页面错误 kind=\"timeout\"\n"}
+{"Time":"2026-11-26T01:14:51.0266788+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/26 01:14:51 http: TLS handshake error from 127.0.0.1:8721: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:14:51.0289807+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1841: G8 证书页面错误 kind=\"cert\"\n"}
+{"Time":"2026-11-26T01:14:51.0313813+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"2026/11/26 01:14:51 http: TLS handshake error from 127.0.0.1:8723: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:15:21.0316329+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"    ui_v32_modules_followup_windows_test.go:1876: G8 三终态页面错误 + 守卫 + 重试恢复全部通过\n"}
+{"Time":"2026-11-26T01:15:21.0327702+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Output":"--- PASS: TestNV32G8FailureRecoveryPrompts (60.05s)\n"}
+{"Time":"2026-11-26T01:15:21.0327702+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8FailureRecoveryPrompts","Elapsed":60.05}
+{"Time":"2026-11-26T01:15:21.0327702+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest"}
+{"Time":"2026-11-26T01:15:21.0327702+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"=== RUN   TestNV31G2TwoRequestDiskDigest\n"}
+{"Time":"2026-11-26T01:15:21.035458+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"    ui_v32_modules_v31audit_windows_test.go:71: G2 api.json sha256=015b48f1916d4ccbbf0b7692c7071b000fcda71e4dd85fbef0f152bb1ae5ba74 requests=[req-g2-1 req-g2-2]\n"}
+{"Time":"2026-11-26T01:15:21.035458+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Output":"--- PASS: TestNV31G2TwoRequestDiskDigest (0.00s)\n"}
+{"Time":"2026-11-26T01:15:21.035458+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G2TwoRequestDiskDigest","Elapsed":0}
+{"Time":"2026-11-26T01:15:21.035458+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:15:21.0407777+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t60.141s\n"}
+{"Time":"2026-11-26T01:15:21.0407777+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":60.141}

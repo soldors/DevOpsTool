@@ -1,0 +1,30 @@
+{"Time":"2026-11-26T02:14:42.9635647+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T02:14:42.9790707+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers"}
+{"Time":"2026-11-26T02:14:42.9790707+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"=== RUN   TestNight30G59CloseAuditsLiveTransfers\n"}
+{"Time":"2026-11-26T02:14:43.0145103+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 196608 bytes, preserved existing file, and reopened both terminal audit records\n"}
+{"Time":"2026-11-26T02:14:43.0208381+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Output":"--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.04s)\n"}
+{"Time":"2026-11-26T02:14:43.0208381+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNight30G59CloseAuditsLiveTransfers","Elapsed":0.04}
+{"Time":"2026-11-26T02:14:43.0213583+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs"}
+{"Time":"2026-11-26T02:14:43.0213583+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"=== RUN   TestNV32G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-26T02:14:43.0553879+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"    ui_v32_modules_followup_windows_test.go:1277: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-26T02:14:43.0577422+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Output":"--- PASS: TestNV32G10SameNameAcrossDirs (0.04s)\n"}
+{"Time":"2026-11-26T02:14:43.0577422+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G10SameNameAcrossDirs","Elapsed":0.04}
+{"Time":"2026-11-26T02:14:43.0577422+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation"}
+{"Time":"2026-11-26T02:14:43.0577422+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Output":"=== RUN   TestNV32G8ScreenshotIsolation\n"}
+{"Time":"2026-11-26T02:14:43.2409329+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Output":"    ui_v32_modules_followup_windows_test.go:2430: G8 隔离断言成立：pid=93624 边界=240x120 门禁放行=1 外窗拒绝=1（像素取证由驱动矩形裁剪承载）\n"}
+{"Time":"2026-11-26T02:14:43.2409329+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Output":"--- PASS: TestNV32G8ScreenshotIsolation (0.18s)\n"}
+{"Time":"2026-11-26T02:14:43.2409329+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G8ScreenshotIsolation","Elapsed":0.18}
+{"Time":"2026-11-26T02:14:43.2409329+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs"}
+{"Time":"2026-11-26T02:14:43.2409329+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"=== RUN   TestNV31G10SameNameAcrossDirs\n"}
+{"Time":"2026-11-26T02:14:43.2788162+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"    ui_v32_modules_v31audit_windows_test.go:905: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确\n"}
+{"Time":"2026-11-26T02:14:43.2810018+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Output":"--- PASS: TestNV31G10SameNameAcrossDirs (0.04s)\n"}
+{"Time":"2026-11-26T02:14:43.2810018+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G10SameNameAcrossDirs","Elapsed":0.04}
+{"Time":"2026-11-26T02:14:43.2810018+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules"}
+{"Time":"2026-11-26T02:14:43.2810018+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"=== RUN   TestNV31G6BrokenSSHHealthyModules\n"}
+{"Time":"2026-11-26T02:14:43.289556+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"    ui_v32_modules_v31audit_windows_test.go:1328: G6 SSH 撤下 + 健康 API 回环发送 200\n"}
+{"Time":"2026-11-26T02:14:43.3039047+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"    ui_v32_modules_v31audit_windows_test.go:1359: G6 恢复信任 → 冷启动真实连接成功\n"}
+{"Time":"2026-11-26T02:14:43.305009+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Output":"--- PASS: TestNV31G6BrokenSSHHealthyModules (0.02s)\n"}
+{"Time":"2026-11-26T02:14:43.305009+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV31G6BrokenSSHHealthyModules","Elapsed":0.02}
+{"Time":"2026-11-26T02:14:43.305009+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T02:14:43.3159716+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.352s\n"}
+{"Time":"2026-11-26T02:14:43.3159716+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.352}

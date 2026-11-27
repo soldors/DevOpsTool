@@ -1,0 +1,33 @@
+{"Time":"2026-11-26T01:53:34.2873747+08:00","Action":"start","Package":"opstool/internal/core/httpsvc"}
+{"Time":"2026-11-26T01:53:34.3054839+08:00","Action":"run","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy"}
+{"Time":"2026-11-26T01:53:34.3054839+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy","Output":"=== RUN   TestAnonymousRedirectFollowedWithinPolicy\n"}
+{"Time":"2026-11-26T01:53:34.3125523+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy","Output":"--- PASS: TestAnonymousRedirectFollowedWithinPolicy (0.01s)\n"}
+{"Time":"2026-11-26T01:53:34.3125523+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Test":"TestAnonymousRedirectFollowedWithinPolicy","Elapsed":0.01}
+{"Time":"2026-11-26T01:53:34.3125523+08:00","Action":"run","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed"}
+{"Time":"2026-11-26T01:53:34.3125523+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed","Output":"=== RUN   TestCredentialledRedirectNeverFollowed\n"}
+{"Time":"2026-11-26T01:53:34.3179587+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed","Output":"--- PASS: TestCredentialledRedirectNeverFollowed (0.01s)\n"}
+{"Time":"2026-11-26T01:53:34.3179587+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Test":"TestCredentialledRedirectNeverFollowed","Elapsed":0.01}
+{"Time":"2026-11-26T01:53:34.3179587+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Output":"PASS\n"}
+{"Time":"2026-11-26T01:53:34.3211933+08:00","Action":"output","Package":"opstool/internal/core/httpsvc","Output":"ok  \topstool/internal/core/httpsvc\t0.033s\n"}
+{"Time":"2026-11-26T01:53:34.3211933+08:00","Action":"pass","Package":"opstool/internal/core/httpsvc","Elapsed":0.034}
+{"Time":"2026-11-26T01:53:34.3437913+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-26T01:53:34.3608606+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback"}
+{"Time":"2026-11-26T01:53:34.3608606+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Output":"=== RUN   TestNV32G2AuthBindingLoopback\n"}
+{"Time":"2026-11-26T01:53:34.3670002+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Output":"    ui_v32_modules_followup_windows_test.go:405: G2 回环实收 [GET /day18-g2-r1 auth=\"Bearer ***（已脱敏）\" bodylen=0 POST /day18-g2-r2 auth=\"Bearer ***（已脱敏）\" bodylen=7]\n"}
+{"Time":"2026-11-26T01:53:34.3680444+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Output":"--- PASS: TestNV32G2AuthBindingLoopback (0.01s)\n"}
+{"Time":"2026-11-26T01:53:34.3680444+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G2AuthBindingLoopback","Elapsed":0.01}
+{"Time":"2026-11-26T01:53:34.3686236+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable"}
+{"Time":"2026-11-26T01:53:34.3686236+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"=== RUN   TestNV32G6ProtectedErrorLocatable\n"}
+{"Time":"2026-11-26T01:53:34.4025695+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:792: 不受信证书终态 kind=\"cert\" msg=\"TLS/证书校验失败，请检查服务器证书\"\n"}
+{"Time":"2026-11-26T01:53:34.4102708+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"2026/11/26 01:53:34 http: TLS handshake error from 127.0.0.1:4997: remote error: tls: bad certificate\n"}
+{"Time":"2026-11-26T01:54:04.404929+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:806: 超时终态 kind=\"timeout\" msg=\"请求超时\"\n"}
+{"Time":"2026-11-26T01:54:34.4053157+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"    ui_v32_modules_followup_windows_test.go:825: 主动取消终态：pending 撤下 + 运行表清空\n"}
+{"Time":"2026-11-26T01:54:34.405939+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Output":"--- PASS: TestNV32G6ProtectedErrorLocatable (60.04s)\n"}
+{"Time":"2026-11-26T01:54:34.405939+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestNV32G6ProtectedErrorLocatable","Elapsed":60.04}
+{"Time":"2026-11-26T01:54:34.405939+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates"}
+{"Time":"2026-11-26T01:54:34.405939+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates","Output":"=== RUN   TestG88ResolvedVsMissingStates\n"}
+{"Time":"2026-11-26T01:54:34.4076729+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates","Output":"--- PASS: TestG88ResolvedVsMissingStates (0.00s)\n"}
+{"Time":"2026-11-26T01:54:34.4076729+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestG88ResolvedVsMissingStates","Elapsed":0}
+{"Time":"2026-11-26T01:54:34.4076729+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-26T01:54:34.4114068+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t60.068s\n"}
+{"Time":"2026-11-26T01:54:34.4114068+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":60.068}

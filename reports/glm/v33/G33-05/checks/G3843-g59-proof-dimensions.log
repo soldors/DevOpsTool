@@ -1,0 +1,3 @@
+G3843 · G59 路由审计证明按维度分开
+活动屏障：GateSFTPOutput 64KB（两家族门禁负例）；ID：TransferID 三终态唯一；
+文件：history.jsonl 独立读回；终态：canceled/succeeded/failed + 迟到旧 ID 零写入。

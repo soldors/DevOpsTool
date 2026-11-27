@@ -1,0 +1,6 @@
+[02:18:18.727] phase begin
+[02:18:33.218] dialog open
+[02:18:34.114] after Esc: dialog-open=False app-alive=True
+[02:18:34.564] shot shots/g3563-01-after-esc.png 1280x800
+[02:18:34.679] G3563: SC_CLOSE exited=True exitcode=0
+[02:18:34.680] PHASE-G3563 COMPLETE

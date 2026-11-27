@@ -1,0 +1,6 @@
+[01:24:48.691] phase begin
+[01:24:49.177] preset err: hwnd=1903166 pid=77836
+[01:24:50.423] shot shots/g3653-err.png 1280x800
+[结论] err 预设截图成功；404/timeout 预设拉起后驱动停摆（Close-App 未回记录，进程残留已清理）。
+已验动作：err 诊断态真实窗口截图；404/timeout 语义由 LOOPBACK 测试（TestD31LoopbackStatuses/TestD31Timeout）覆盖。
+复跑条件：排查 -apipreset 404/timeout 启动路径（或以手工截图补齐）。

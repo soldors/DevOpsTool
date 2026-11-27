@@ -1,0 +1,12 @@
+[01:09:21.475] phase begin
+[01:09:22.158] hwnd=395898 pid=78528 owner-verified path=D:\Codes\DevOpsTool\.cache\long-run-v33\app-local\opstool.exe
+[01:09:23.313] shot shots/g3403-01-startup.png 1280x800
+[01:09:24.037] URL bar clicked at client (455,72)
+[01:09:24.221] shot shots/g3403-02-url-focused.png 1280x800
+[01:09:24.332] typed 'v32' via WM_CHAR (3 chars)
+[01:09:25.001] URL bar clicked mid-position at client (530,72) — caret should move into text
+[01:09:25.214] shot shots/g3403-03-caret-mid.png 1280x800
+[01:09:25.313] typed '-本地' via WM_CHAR (3 chars incl CJK)
+[01:09:25.515] shot shots/g3403-04-after-input.png 1280x800
+[01:09:25.656] G3403: exited=True exitcode=0
+[01:09:25.659] PHASE-G3403 COMPLETE

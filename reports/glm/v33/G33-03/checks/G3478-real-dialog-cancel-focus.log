@@ -1,0 +1,7 @@
+[02:07:14.968] hwnd=8390356 pid=93928
+[02:07:27.862] ssh connected + drawer listed
+[02:07:28.143] shot shots/g3478-01-before.png 1280x800
+[02:07:28.588] dialog open title=下载文件 day18-g1.log
+[02:07:28.914] shot shots/g3478-02-dialog.png 1278x798
+[02:07:28.932] BM_CLICK 取消
+[02:07:29.751] files after cancel: 0

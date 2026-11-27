@@ -1,0 +1,7 @@
+G3849 · 候选清单、共享待接线与未验证实机
+候选（.cache/long-run-v33/candidates/，用户手工分发）：
+  OpsTool-Demo-x64.exe  amd64 PE32+  sha256=1773dd3f88cc9d69b9285519f9a4e0509bdb180c90d67d47a39953957f562dc3
+  OpsTool-Demo-x86.exe  386  PE32   sha256=40759f9afeaef730bbb508dcbcf5a59791798dac1babf6f80358f13f00f34af4
+  冒烟：双产物 -smoke 退出码 0（G3835）。
+共享待接线（记 Codex）：输入分发 Esc 通道与正文换行语义；迁移中断专项注入用例缺位。
+未验证实机（TARGET 五轮）：Win7 SP1 x64 / Win10 / Win11 / 真实缩放 / 异 DPI 双屏。

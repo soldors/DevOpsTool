@@ -1,0 +1,3 @@
+G3845 · TARGET 缺项终记账（层级 TARGET）
+五轮目标机缺项（G3826-3830）+ 历史 G3572-3577/3579 保持 PARTIAL；
+补测入口：各 G38xx-target-missing.log 复跑条件；SIM_DPI 与 GDI 冒烟为本机替代口径。

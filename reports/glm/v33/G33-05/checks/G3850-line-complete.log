@@ -1,0 +1,6 @@
+G3850 · 整线 FINAL 提交与机检回报
+流程：行级 reports/glm/v33/FINAL.md 随末组证据入库 → 末包台账 50 行提交 →
+打标签 v33-G33-05-end → 运行 status.ps1 -Agent GLM -WorktreesRoot
+.cache/long-run-v33 -RequireComplete（五包逐一 READY/READY_WITH_GAPS、
+末包 end=分支 HEAD、行级 FINAL 在库）。
+回报：状态计数见 G3848 汇总；末包 end 哈希经 git rev-parse v33-G33-05-end 回报。

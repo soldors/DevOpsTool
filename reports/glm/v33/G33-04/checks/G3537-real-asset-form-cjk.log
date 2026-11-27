@@ -1,0 +1,8 @@
+[02:13:36.777] phase begin
+[02:13:38.441] shot shots/g3537-01-assets.png 1280x800
+[02:13:39.744] shot shots/g3537-02-after-new.png 1280x800
+[02:13:39.960] typed CJK name (attempts at focused field)
+[02:13:40.281] shot shots/g3537-03-cjk-typed.png 1280x800
+[02:13:40.396] Tab focus walk recorded
+[02:13:40.813] shot shots/g3537-04-focus.png 1280x800
+[02:13:40.926] G3537-app: exited=True exitcode=0
