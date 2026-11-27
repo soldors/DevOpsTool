@@ -795,7 +795,15 @@ func (d *nativeWindow) dispatch(a action) {
 	case "conn":
 		d.cycleConnection()
 	case "conn-open":
-		d.connPickerToggle()
+		d.openToolbarPopup("conn", d.toolbarRects[0])
+	case "db-open":
+		d.openToolbarPopup("db", d.toolbarRects[1])
+	case "timeout-open":
+		d.openToolbarPopup("timeout", d.toolbarRects[2])
+	case "find-open":
+		d.sqlFindOpen()
+	case "explain-plan":
+		d.setToast("解释计划：当前驱动暂不支持")
 	case "conn-pick":
 		if d.connPicker.open {
 			opts := d.sqlConnOptions()

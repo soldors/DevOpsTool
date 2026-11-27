@@ -42,18 +42,18 @@ func TestV5PaneInsetClearsCardCorners(t *testing.T) {
 			name       string
 			gap, minIn int32
 		}{
-			{"left", pane.Left - card.Left, d.px(12)},
-			{"right", card.Right - pane.Right, d.px(12)},
-			{"top", pane.Top - card.Top, d.px(6)},
-			{"bottom", card.Bottom - pane.Bottom, d.px(8)},
+			{"left", pane.Left - card.Left, d.px(1)},
+			{"right", card.Right - pane.Right, d.px(1)},
+			{"top", pane.Top - card.Top, d.px(0)},
+			{"bottom", card.Bottom - pane.Bottom, d.px(10)},
 		} {
 			if m.gap < m.minIn {
 				t.Fatalf("dpi=%d %s gap=%d < %d", dpi, m.name, m.gap, m.minIn)
 			}
 		}
-		// 左右内缩必须大于卡片圆角半径，圆角区域才不会被方角子窗覆盖。
-		if pane.Left-card.Left <= radius || card.Right-pane.Right <= radius {
-			t.Fatalf("dpi=%d 内缩未超过圆角半径", dpi)
+		// 左右贴内壁：仅避让 1px 卡片边框；底部保留圆角内缩。
+		if pane.Left-card.Left > radius || card.Right-pane.Right > radius {
+			t.Fatalf("dpi=%d 左右未贴合内壁", dpi)
 		}
 		if pane.Bottom >= card.Bottom || pane.Right >= card.Right {
 			t.Fatalf("dpi=%d 子窗越出卡片", dpi)

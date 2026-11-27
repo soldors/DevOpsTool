@@ -361,11 +361,14 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	runW := px(78)
 	runR := box(r.Right-px(10)-runW, r.Top+(r.Bottom-r.Top-runH)/2, runW, runH)
 	chipRight := runR.Left - px(8)
-	target, _ := sqlTargetCaption(a)
-	if a != nil && s.queryDatabase != "" {
-		copy := *a
-		copy.db = s.queryDatabase
-		target, _ = sqlTargetCaption(&copy)
+	target := "未绑定"
+	if a != nil {
+		target = a.name
+		if s.queryDatabase != "" {
+			target += " / " + s.queryDatabase
+		} else if a.db != "" {
+			target += " / " + a.db
+		}
 	}
 	chipH := px(24)
 	chipTextW := textWidth(dc, p.table, target)
@@ -386,12 +389,7 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 		ink = pal.Text
 	}
 	p.textLeft(dc, box(chip.Left+px(21), chip.Top, chipW-px(28), chipH), p.table, ink, target)
-	if d.hoverIn(chip) {
-		aaStrokeRoundRect(dc, p, chip, px(6), pal.BorderStrong, 1)
-	}
-	if a != nil {
-		d.hits.addFocus(chip, act("sql-target-info", "", 0), "查看执行目标")
-	}
+	// 纯只读上下文状态胶囊：不再作为连接选择入口。
 
 	// .btn-primary：纵向渐变 + 深色描边 + 白色播放三角。
 	enabled := s != nil && d.app.runningSession == -1
@@ -540,77 +538,147 @@ func textWidth(dc uintptr, font uintptr, s string) int32 {
 // ---------- 矮工具带（停止 / 连接 / 光标） ----------
 
 func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	p, pal, px := d.painter, d.ws(), d.px
 	r := l.toolbar
-	p.fillRect(dc, r, c.Panel)
-	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
+	p.fillRect(dc, r, pal.Surface)
+	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 	s := d.app.currentSession()
-	var st status = statusIdle
+	st := statusIdle
 	if s != nil {
 		st = s.status
 	}
 	running := st == statusRunning || st == statusConnecting || st == statusCanceling
+	btnH := px(26)
+	btnY := r.Top + (r.Bottom-r.Top-btnH)/2
+	x := r.Left + px(10)
 
-	btnH := r.Bottom - r.Top - px(8)
-	btnY := r.Top + px(4)
-	x := r.Left + px(12)
-
-	// 停止（紧凑主操作保留；运行在会话条）。
-	stopLabel := "停止"
-	stopEnabled := st == statusRunning || st == statusConnecting
-	if st == statusCanceling {
-		stopLabel = "正在取消…"
-		stopEnabled = false
+	ghost := func(label string, w int32, enabled, danger bool, icon func(uintptr, wapi.RECT, uint32)) wapi.RECT {
+		rr := box(x, btnY, w, btnH)
+		fg := pal.Text2
+		if !enabled {
+			fg = pal.Text3
+		}
+		hover := d.hoverIn(rr) && enabled
+		if hover {
+			bg := pal.Surface3
+			if danger {
+				bg = rgb(0xFC, 0xE9, 0xEC)
+				fg = pal.RedHard
+			} else {
+				fg = pal.Accent
+			}
+			aaFillRoundRect(dc, p, rr, px(6), bg)
+			aaStrokeRoundRect(dc, p, rr, px(6), pal.Border, 1)
+		}
+		iconR := box(rr.Left+px(8), rr.Top+(btnH-px(13))/2, px(13), px(13))
+		icon(dc, iconR, fg)
+		d.v4TextLeft(dc, box(iconR.Right+px(5), rr.Top, rr.Right-iconR.Right-px(8), btnH), p.table, fg, label)
+		x = rr.Right + px(4)
+		return rr
 	}
-	stopW := textWidth(dc, p.table, stopLabel) + px(40)
-	stopR := box(x, btnY, stopW, btnH)
+	// 1. 执行控制：停止
+	stopEnabled := running && st != statusCanceling
+	stopR := ghost("停止", px(64), stopEnabled, true, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		aaFillRoundRect(dc, p, box(rr.Left+px(2), rr.Top+px(2), px(9), px(9)), px(2), fg)
+	})
 	d.uiaSQL.stop = stopR
-	pal := d.ws()
-	stopLabel = "■  " + stopLabel
-	d.wsGhostButton(dc, stopR, stopLabel, stopEnabled, stopEnabled, pal)
 	if stopEnabled {
 		d.hits.addFocus(stopR, act("stop", "", 0), "停止")
 	}
-	x = stopR.Right + px(12)
-
-	// 格式化（Ctrl+Shift+F）：选区或全文，单步撤销。
-	formatLabel := "格式化"
-	formatW := textWidth(dc, p.table, formatLabel) + px(28)
-	formatR := box(x, btnY, formatW, btnH)
-	d.wsGhostButton(dc, formatR, formatLabel, true, false, d.ws())
-	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL（Ctrl+Shift+F）")
-	x = formatR.Right + px(12)
-
-	// 连接选择器（运行期间锁定）。
-	p.textLeft(dc, box(x, r.Top, px(34), r.Bottom-r.Top), p.table, c.Muted, "连接")
-	x += px(38)
-	selW := min(px(200), (r.Right-r.Left)/3)
-	selR := box(x, btnY, selW, btnH)
-	drawSelect(dc, p, c, selR, connectionLabel(d.app), running, d.hoverIn(selR))
-	if !running {
-		d.hits.addFocus(selR, act("conn-open", "", 0), "选择执行连接")
-	}
-
-	// Keep the readout inside the space to the right of the connection picker.
-	if pane, ok := d.panes[d.sessionID()]; ok {
-		ln, col := pane.CaretLineCol()
-		_ = ln
-		_ = col
-		label := d.wsToolbarStatus()
-		if pane.Encoding() == 65001 {
-			eol := map[int]string{0: "CRLF", 1: "CR", 2: "LF"}[pane.EOLMode()]
-			full := "UTF-8 · " + eol + " · " + label
-			if textWidth(dc, p.status, full) <= r.Right-selR.Right-px(20) {
-				label = full
+	x += px(4)
+	// 2. 编辑与分析：格式化 / 查找 / 解释计划
+	formatR := ghost("格式化", px(78), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		for i := int32(0); i < 3; i++ {
+			w := rr.Right - px(2)
+			if i == 2 {
+				w = rr.Left + px(8)
 			}
+			aaLine(dc, rr.Left+px(2), rr.Top+px(3)+i*px(4), w, rr.Top+px(3)+i*px(4), fg, 1.2)
 		}
-		left, right := selR.Right+px(8), r.Right-px(12)
-		if right > left {
-			p.textRight(dc, box(left, r.Top, right-left, r.Bottom-r.Top), p.status, c.Muted, label)
+	})
+	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL（Ctrl+Shift+F）")
+	findR := ghost("查找", px(60), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		v4SearchIcon(dc, rr, fg)
+	})
+	d.hits.addFocus(findR, act("find-open", "", 0), "查找（Ctrl+F）")
+	explainR := ghost("解释计划", px(88), false, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		v4TableIcon(dc, rr, fg)
+	})
+	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划（当前驱动暂不支持）")
+	// 组间分隔线
+	sep := func() {
+		x += px(4)
+		p.vLine(dc, x, r.Top+px(11), px(16), pal.BorderStrong)
+		x += px(1) + px(8)
+	}
+	sep()
+	// 3. 连接上下文
+	label := func(text string, w int32) {
+		d.v4TextLeft(dc, box(x, r.Top, w, r.Bottom-r.Top), p.table, pal.Text3, text)
+		x += w + px(2)
+	}
+	selectBox := func(width int32, text string, open bool, disabled bool) wapi.RECT {
+		rr := box(x, btnY, width, btnH)
+		bg := pal.Surface2
+		if disabled {
+			bg = pal.Surface3
+		}
+		aaFillRoundRect(dc, p, rr, px(6), bg)
+		border := pal.BorderStrong
+		if open {
+			border = pal.Accent
+		}
+		aaStrokeRoundRect(dc, p, rr, px(6), border, 1)
+		fg := pal.Text
+		if disabled {
+			fg = pal.Text3
+		}
+		d.v4TextLeft(dc, box(rr.Left+px(8), rr.Top, rr.Right-rr.Left-px(24), btnH), p.table, fg, text)
+		aaLine(dc, rr.Right-px(12), rr.Top+px(11), rr.Right-px(8), rr.Top+px(15), pal.Text3, 1.2)
+		aaLine(dc, rr.Right-px(8), rr.Top+px(15), rr.Right-px(4), rr.Top+px(11), pal.Text3, 1.2)
+		x = rr.Right + px(6)
+		return rr
+	}
+	label("连接", px(26))
+	connText := "选择连接"
+	if a := d.app.assetFor(sAssetID(s)); a != nil {
+		connText = a.name
+	}
+	connR := selectBox(px(128), connText, d.toolPopup.open && d.toolPopup.kind == "conn", running)
+	d.toolbarRects[0] = connR
+	if !running {
+		d.hits.addFocus(connR, act("conn-open", "", 0), "选择执行连接")
+	}
+	label("数据库", px(38))
+	dbText := "选择数据库"
+	if s != nil && s.queryDatabase != "" {
+		dbText = s.queryDatabase
+	}
+	dbR := selectBox(px(108), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
+	d.toolbarRects[1] = dbR
+	if s != nil {
+		d.hits.addFocus(dbR, act("db-open", "", 0), "切换数据库")
+	}
+	supers := []struct{}{}
+	_ = supers
+	// 4. 执行超时
+	label("超时", px(26))
+	timeout := d.app.sqlTimeoutSec
+	if timeout == 0 {
+		timeout = 60
+	}
+	timeoutR := selectBox(px(66), fmt.Sprintf("%ds", timeout), d.toolPopup.open && d.toolPopup.kind == "timeout", false)
+	d.toolbarRects[2] = timeoutR
+	d.hits.addFocus(timeoutR, act("timeout-open", "", 0), "执行超时")
+	// 5. 右侧状态
+	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
+		label := d.wsToolbarStatus()
+		left, right := x+px(12), r.Right-px(12)
+		if right-left >= px(60) {
+			p.textRight(dc, box(left, r.Top, right-left, r.Bottom-r.Top), p.status, pal.Text3, label)
 		}
 	}
 }
-
 func connectionLabel(a *appState) string {
 	if s := a.currentSession(); s != nil {
 		if ast := a.assetFor(s.assetID); ast != nil {

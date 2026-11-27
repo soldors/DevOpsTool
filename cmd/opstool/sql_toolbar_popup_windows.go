@@ -1,0 +1,420 @@
+package main
+
+// sql_toolbar_popup_windows.go · 工具栏「连接 / 数据库 / 超时」悬浮下拉弹窗。
+//
+// WS_POPUP 独立窗口 + 阴影，悬浮覆盖在 Scintilla 之上，不参与主界面布局；
+// 左边缘与触发框严格对齐，按显示器工作区自动翻转。
+
+import (
+	"fmt"
+	"strconv"
+	"sync"
+	"syscall"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
+
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+)
+
+type toolPopupItem struct {
+	badge    string
+	title    string
+	sub      string
+	tag      string
+	value    string
+	checked  bool
+	disabled bool
+}
+
+type toolPopup struct {
+	hwnd      uintptr
+	open      bool
+	kind      string
+	items     []toolPopupItem
+	hover     int
+	focus     int
+	rect      wapi.RECT
+	itemRects []wapi.RECT
+}
+
+var (
+	toolClassOnce  sync.Once
+	toolClassOK    bool
+	toolClassName  = "OpsToolToolPopupV6"
+	toolOwners     sync.Map
+	toolRegister   = user32.NewProc("RegisterClassExW")
+	toolDestroy    = user32.NewProc("DestroyWindow")
+	toolShow       = user32.NewProc("ShowWindow")
+	toolBeginPaint = user32.NewProc("BeginPaint")
+	toolEndPaint   = user32.NewProc("EndPaint")
+	toolGetDC      = user32.NewProc("GetDC")
+	toolReleaseDC  = user32.NewProc("ReleaseDC")
+	toolClip       = user32.NewProc("IntersectClipRect")
+)
+
+func ensureToolPopupClass(instance uintptr) bool {
+	toolClassOnce.Do(func() {
+		name, err := windows.UTF16PtrFromString(toolClassName)
+		if err != nil {
+			return
+		}
+		wc := wapi.WNDCLASSEX{
+			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
+			Style:         0x00020000,
+			LpfnWndProc:   syscall.NewCallback(toolPopupProc),
+			HInstance:     instance,
+			LpszClassName: uintptr(unsafe.Pointer(name)),
+		}
+		if atom, _, _ := toolRegister.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+			toolClassOK = true
+		}
+	})
+	return toolClassOK
+}
+
+// toolPopupItems 构建指定类型的下拉项。
+func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
+	s := d.app.currentSession()
+	var items []toolPopupItem
+	switch kind {
+	case "conn":
+		for _, a := range d.app.assets {
+			if a.kind != moduleSQL {
+				continue
+			}
+			sub := a.host
+			if a.port != "" {
+				sub += ":" + a.port
+			}
+			if a.db != "" {
+				sub = driverLabel(a.driver) + " · " + a.db
+			}
+			tag := ""
+			if a.readOnly {
+				tag = "只读"
+			}
+			items = append(items, toolPopupItem{badge: driverBadgeText(a.driver), title: a.name, sub: sub, tag: tag, value: a.id,
+				checked: s != nil && s.assetID == a.id})
+		}
+	case "db":
+		seen := map[string]bool{}
+		if a := d.app.assetFor(sAssetID(s)); a != nil && a.db != "" {
+			items = append(items, toolPopupItem{title: a.db, sub: "默认数据库", value: a.db, checked: s != nil && s.queryDatabase == ""})
+			seen[a.db] = true
+		}
+		if s != nil {
+			if root := s.explorer.nodes[explorerRootID(sAssetID(s))]; root != nil {
+				for _, id := range root.children {
+					node := s.explorer.nodes[id]
+					if node == nil || node.entry.Kind != browse.ExplorerDatabase || seen[node.label] {
+						continue
+					}
+					seen[node.label] = true
+					items = append(items, toolPopupItem{title: node.label, sub: "数据库", value: node.label,
+						checked: s.queryDatabase == node.label})
+				}
+			}
+		}
+	case "timeout":
+		for _, sec := range []int{30, 60, 300} {
+			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), sub: "", value: fmt.Sprintf("%d", sec),
+				checked: d.app.sqlTimeoutSec == sec})
+		}
+	}
+	return items
+}
+
+func sAssetID(s *session) string {
+	if s == nil {
+		return ""
+	}
+	return s.assetID
+}
+
+// openToolbarPopup 以工具栏触发框打开悬浮下拉。
+func (d *nativeWindow) openToolbarPopup(kind string, trigger wapi.RECT) {
+	d.openToolPopup(kind, trigger)
+}
+
+// openToolPopup 打开悬浮下拉（使用触发框的客户区矩形）。
+func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
+	if trigger.Right <= trigger.Left {
+		return
+	}
+	if d == nil || d.hwnd == 0 || !ensureToolPopupClass(d.instance) {
+		return
+	}
+	items := d.toolPopupItems(kind)
+	if len(items) == 0 {
+		d.setToast("暂无可选项")
+		return
+	}
+	d.closeToolPopup()
+	mainDC, _, _ := toolGetDC.Call(d.hwnd)
+	width := trigger.Right - trigger.Left
+	for _, it := range items {
+		w := d.px(18) + d.px(8) + textWidth(mainDC, d.painter.bodyStrong, it.title) + d.px(8) + d.px(60)
+		width = max(width, min(d.px(320), w))
+	}
+	toolReleaseDC.Call(d.hwnd, mainDC)
+	width = max(width, d.px(230))
+	height := d.px(8) + int32(len(items))*d.px(44)
+	pt := wapi.POINT{X: trigger.Left, Y: trigger.Bottom}
+	wapi.ClientToScreen(d.hwnd, &pt)
+	x, y := pt.X, pt.Y+d.px(4)
+	pt2 := wapi.POINT{X: x, Y: y}
+	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt2)), 2)
+	work := wapi.RECT{Right: 1920, Bottom: 1080}
+	if mon != 0 {
+		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
+		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
+			work = mi.RcWork
+		}
+	}
+	if x+width > work.Right-d.px(4) {
+		x = work.Right - d.px(4) - width
+	}
+	if y+height > work.Bottom-d.px(4) {
+		y = pt.Y - d.px(4) - height
+	}
+	if y < work.Top+d.px(4) {
+		y = work.Top + d.px(4)
+	}
+	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, toolClassName, "",
+		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
+	if hwnd == 0 {
+		return
+	}
+	d.toolPopup = toolPopup{hwnd: hwnd, open: true, kind: kind, items: items, hover: -1, focus: -1,
+		rect: box(0, 0, width, height)}
+	toolOwners.Store(hwnd, d)
+	toolShow.Call(hwnd, 5)
+	wapi.SetFocus(hwnd)
+	invalidate(hwnd)
+}
+
+func (d *nativeWindow) closeToolPopup() {
+	if d.toolPopup.hwnd != 0 {
+		hwnd := d.toolPopup.hwnd
+		d.toolPopup = toolPopup{}
+		toolOwners.Delete(hwnd)
+		toolDestroy.Call(hwnd)
+	}
+}
+
+// paintToolPopup 绘制下拉内容（局部坐标）。
+func (d *nativeWindow) paintToolPopup(dc uintptr) {
+	tp := &d.toolPopup
+	if !tp.open {
+		return
+	}
+	p, pal, px := d.painter, d.ws(), d.px
+	aaFillRoundRect(dc, p, tp.rect, px(8), pal.Surface)
+	aaStrokeRoundRect(dc, p, tp.rect, px(8), pal.Border, 1)
+	tp.itemRects = tp.itemRects[:0]
+	y := px(4)
+	for i, it := range tp.items {
+		r := box(px(4), y, tp.rect.Right-px(8), px(44))
+		active := i == tp.hover || i == tp.focus
+		if it.checked {
+			aaFillRoundRect(dc, p, r, px(6), pal.AccentSoft)
+			aaFillRoundRect(dc, p, box(r.Left, r.Top+px(10), px(3), px(24)), px(2), pal.Accent)
+		} else if active {
+			aaFillRoundRect(dc, p, r, px(6), pal.Surface3)
+		}
+		badge := box(r.Left+px(8), r.Top+(r.Bottom-r.Top-px(18))/2, px(18), px(18))
+		if it.badge != "" {
+			v4DriverBadge(d, dc, badge, it.badge)
+		} else if it.checked {
+			aaCircleFill(dc, badge.Left+px(9), badge.Top+px(9), px(3), pal.Accent)
+		}
+		textX := badge.Right + px(8)
+		d.v4TextLeft(dc, box(textX, r.Top+px(6), r.Right-textX-px(56), px(20)), p.bodyStrong, pal.Text, it.title)
+		if it.sub != "" {
+			d.v4TextLeft(dc, box(textX, r.Top+px(24), r.Right-textX-px(56), px(16)), p.table, pal.Text3, it.sub)
+		}
+		if it.tag != "" {
+			w := textWidth(dc, p.status, it.tag) + px(10)
+			pill := box(r.Right-px(8)-w, r.Top+(r.Bottom-r.Top-px(16))/2, w, px(16))
+			aaFillRoundRect(dc, p, pill, px(4), blendColor(pal.Surface, pal.Green, 0.12))
+			p.textCenter(dc, pill, p.status, pal.Green, it.tag)
+		}
+		tp.itemRects = append(tp.itemRects, r)
+		y += px(44)
+	}
+}
+
+// toolPopupChoose 应用选中项。
+func (d *nativeWindow) toolPopupChoose(index int) {
+	tp := d.toolPopup
+	if index < 0 || index >= len(tp.items) {
+		return
+	}
+	item := tp.items[index]
+	kind := tp.kind
+	d.closeToolPopup()
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	switch kind {
+	case "conn":
+		if a := d.app.assetFor(item.value); a != nil {
+			s.assetID = a.id
+			s.browse = a.id
+			s.queryDatabase = a.db
+			if d.hasSQLExplorer() {
+				d.explorerAsset(s, a.id)
+			}
+			d.invalidate()
+		}
+	case "db":
+		d.selectQueryDatabase(s, item.value)
+	case "timeout":
+		sec := 30
+		if v, err := strconv.Atoi(item.value); err == nil {
+			sec = v
+		}
+		d.app.sqlTimeoutSec = sec
+		d.setToast(fmt.Sprintf("执行超时已设为 %ds", sec))
+		d.invalidate()
+	}
+}
+
+// toolPopupProc 下拉窗口过程。
+func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := toolOwners.Load(hwnd); ok {
+		d, _ = v.(*nativeWindow)
+	}
+	switch msg {
+	case 0x000F:
+		var ps struct {
+			Hdc       uintptr
+			Erase     int32
+			RcPaint   wapi.RECT
+			Restore   int32
+			IncUpdate int32
+			Reserved  [32]byte
+		}
+		dc, _, _ := toolBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		if dc != 0 && d != nil {
+			d.paintToolPopup(dc)
+		}
+		toolEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		return 0
+	case 0x0200:
+		if d != nil {
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			hover := -1
+			for i, r := range d.toolPopup.itemRects {
+				if inside(r, x, y) {
+					hover = i
+					break
+				}
+			}
+			if hover != d.toolPopup.hover {
+				d.toolPopup.hover = hover
+				invalidate(hwnd)
+			}
+		}
+		return 0
+	case 0x0202: // WM_LBUTTONUP
+		if d != nil {
+			y := int32(int16((lParam >> 16) & 0xFFFF))
+			idx := int32(-1)
+			for i, r := range d.toolPopup.itemRects {
+				if y >= r.Top && y < r.Bottom {
+					idx = int32(i)
+					break
+				}
+			}
+			d.toolPopupChoose(int(idx))
+		}
+		return 0
+	case 0x0100: // WM_KEYDOWN
+		if d != nil {
+			tp := &d.toolPopup
+			switch wParam {
+			case vkEscape:
+				d.closeToolPopup()
+			case vkReturn:
+				if tp.focus >= 0 {
+					d.toolPopupChoose(tp.focus)
+				}
+			case vkUp, vkDown:
+				step := 1
+				if wParam == vkUp {
+					step = -1
+				}
+				if len(tp.items) > 0 {
+					tp.focus = (max(0, tp.focus) + step + len(tp.items)) % len(tp.items)
+					tp.hover = tp.focus
+					invalidate(hwnd)
+				}
+			}
+		}
+		return 0
+	case 0x0008: // WM_KILLFOCUS
+		if d != nil {
+			d.closeToolPopup()
+		}
+		return 0
+	case 0x020A:
+		if d != nil {
+			d.closeToolPopup()
+		}
+		return 0
+	case 0x0014:
+		return 1
+	}
+	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
+	return ret
+}
+
+// driverBadgeText 驱动缩写。
+func driverBadgeText(driver string) string {
+	switch core.Driver(driver) {
+	case core.DriverMSSQL:
+		return "MS"
+	case core.DriverPostgres:
+		return "PG"
+	case "mysql":
+		return "MY"
+	case "oracle":
+		return "OR"
+	case "redis":
+		return "RD"
+	}
+	return "DB"
+}
+
+func driverLabel(driver string) string {
+	switch core.Driver(driver) {
+	case core.DriverMSSQL:
+		return "SQL Server"
+	case core.DriverPostgres:
+		return "PostgreSQL"
+	case "mysql":
+		return "MySQL"
+	case "oracle":
+		return "Oracle"
+	}
+	return driver
+}
+
+// selectQueryDatabase 切换当前查询库上下文（不发送 USE；PG 等按库建连由查询目标携带）。
+func (d *nativeWindow) selectQueryDatabase(s *session, db string) {
+	if s == nil || db == "" {
+		return
+	}
+	s.queryDatabase = db
+	if root := s.explorer.nodes[explorerRootID(s.assetID)]; root != nil && root.open && d.hasSQLExplorer() {
+		d.loadExplorer(s, root, 0, "")
+	}
+	d.setToast("已切换到数据库 " + db)
+	d.invalidate()
+}

@@ -41,6 +41,8 @@ type nativeWindow struct {
 	explorerCollapsed   bool
 	explorerMenu        explorerMenuState
 	explorerMenuHwnd    uintptr
+	toolPopup           toolPopup
+	toolbarRects        [3]wapi.RECT
 	uiFav               map[string]bool
 	explorerWidth       int32
 	explorerDragging    bool
@@ -843,10 +845,12 @@ func (d *nativeWindow) drainPending() {
 // 约束：左右各 12px、上 6px、下 8px；卡片圆角 10px，左右内缩大于圆角半径，
 // 因此子窗口四角不会压到卡片圆角，也不会出现 1px 缝隙（边框始终可见）。
 func (d *nativeWindow) editorPaneInner(l layout) wapi.RECT {
+	// 无白边贴合：左右仅避让 1px 卡片边框，顶部贴工具栏分割线；
+	// 底部保留圆角半径的内缩，由 paintEditorFrame 用代码区底色填充。
 	return wapi.RECT{
-		Left:   l.editor.Left + d.px(12),
-		Top:    l.editor.Top + d.px(6),
-		Right:  l.editor.Right - d.px(12),
-		Bottom: l.editor.Bottom - d.px(8),
+		Left:   l.editor.Left + d.px(1),
+		Top:    l.editor.Top,
+		Right:  l.editor.Right - d.px(1),
+		Bottom: l.editor.Bottom - d.px(10),
 	}
 }
