@@ -97,7 +97,7 @@ func TestTopBarHitOwnership(t *testing.T) {
 	l := d.computeLayout(rect)
 	theme, settings, captions := d.topBarControls(l.topBar)
 	// 品牌与页签之间的空白：拖动区。
-	blankX := l.topBar.Left + d.px(16) + d.px(27) + d.px(9) + d.px(56) + d.px(4)
+	blankX := l.topBar.Left + d.px(16) + d.px(27) + d.px(9) + d.px(64) + d.px(4)
 	if got := d.hitTestClient(rect, blankX, (l.topBar.Top+l.topBar.Bottom)/2); got != hitCaption {
 		t.Fatalf("空白处命中 %d，期望 hitCaption", got)
 	}
@@ -181,6 +181,7 @@ func TestTopBarModuleSwitchFocusRestore(t *testing.T) {
 }
 
 func px27(d *nativeWindow) int32 { return d.px(27) }
+
 
 
 

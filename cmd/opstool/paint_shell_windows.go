@@ -20,7 +20,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	// 品牌：27×27 圆角标 + 13px 半粗名称（原型 .brand / .logo / .brand-name）。
 	iconR := box(bar.Left+px(16), bar.Top+(bar.Bottom-bar.Top-px(27))/2, px(27), px(27))
 	drawBrandGlyph(dc, p, iconR, c.Primary, c.PrimaryText)
-	p.textLeft(dc, box(iconR.Right+px(9), bar.Top, px(56), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
+	p.textLeft(dc, box(iconR.Right+px(9), bar.Top, px(64), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)
 	labels := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
@@ -99,7 +99,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 // topBarModules 返回六个模块页签的胶囊矩形（原型 .tb-tab：高 33、间隙 2、垂直居中）。
 func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(moduleOrder)]wapi.RECT {
 	px := d.px
-	left := bar.Left + px(16) + px(27) + px(9) + px(56) + px(14)
+	left := bar.Left + px(16) + px(27) + px(9) + px(64) + px(14)
 	available := max(0, controlsLeft-left-px(12))
 	gap := px(2)
 	slotWidth := max(0, (available-gap*int32(len(moduleOrder)-1))/int32(len(moduleOrder)))
