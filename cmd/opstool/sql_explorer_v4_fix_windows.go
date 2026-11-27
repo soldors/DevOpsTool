@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -308,13 +309,17 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	}
 	x := d.v4RowIndent(viewport, row.depth) - scrollX
 	if row.expandable {
-		chev := box(x, midY-px(13)/2, px(13), px(13))
+		chevH := px(13)
+		chev := box(x, int32(math.Round(float64(midY)-float64(chevH)/2)), chevH, chevH)
 		v4Chevron(dc, chev, row.open, pal.Text3)
 		x = chev.Right + px(6)
 	} else {
 		x += px(18)
 	}
-	iconR := box(x, midY-px(13)/2, px(13), px(13))
+	// 图标墨迹高度 13px，按 rowMidY 中心取整（避免半像素抖动）。
+	iconH := px(13)
+	iconTop := int32(math.Round(float64(midY) - float64(iconH)/2))
+	iconR := box(x, iconTop, iconH, iconH)
 	v4ObjectIconFixed(dc, iconR, s.explorer.nodes[row.nodeID], pal.Text3)
 	x = iconR.Right + px(6)
 	textColor := pal.Text3
@@ -406,8 +411,9 @@ func (d *nativeWindow) v4TextLeft(dc uintptr, rect wapi.RECT, font uintptr, colo
 	if h > 0 && descent > 0 {
 		shift = max(0, descent/4) // 实测校准：纯 descent/2 会让中文偏低约 1.5px
 	}
+	// 统一四舍五入，避免半像素导致上下抖动。
 	r := rect
-	r.Top += shift
-	r.Bottom += shift
+	r.Top = int32(math.Round(float64(rect.Top) + float64(shift)))
+	r.Bottom = int32(math.Round(float64(rect.Bottom) + float64(shift)))
 	d.painter.textLeft(dc, r, font, color, s)
 }

@@ -177,11 +177,12 @@ func v4Chevron(dc uintptr, r wapi.RECT, open bool, color uint32) {
 
 // v4FolderIcon 线框文件夹。
 func v4FolderIcon(dc uintptr, r wapi.RECT, color uint32) {
-	x, y := r.Left, r.Top+(r.Bottom-r.Top)/5
-	w, h := r.Right-r.Left, r.Bottom-r.Top
+	// 墨迹严格填满目标框（顶边 = tab 顶、底边 = 框底），中心即框中心。
+	x, y, w, h := r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top
 	aaPolyline(dc, []wapi.POINT{
-		{X: x, Y: y + h/3}, {X: x, Y: y}, {X: x + w*2/5, Y: y}, {X: x + w/2, Y: y + h/6},
-		{X: x + w, Y: y + h/6}, {X: x + w, Y: y + h}, {X: x, Y: y + h},
+		{X: x, Y: y + h/3}, {X: x, Y: y}, {X: x + w*2/5, Y: y},
+		{X: x + w/2, Y: y + h/6}, {X: x + w, Y: y + h/6},
+		{X: x + w, Y: y + h}, {X: x, Y: y + h},
 	}, color, 1.4, true)
 }
 

@@ -3,6 +3,7 @@ package main
 // v4 对象树布局/滚动/对齐回归：通栏选中、双滚动条、状态灯尺寸与间距、徽章留白。
 
 import (
+	"math"
 	"testing"
 
 	"opstool/internal/core/browse"
@@ -288,6 +289,79 @@ func TestV4TextInkCentered(t *testing.T) {
 			if delta < -2 || delta > 2 {
 				t.Fatalf("dpi=%d %q 墨迹中心偏差 %+.2fpx", dpi, s, delta)
 			}
+		}
+		surface.release()
+	}
+}
+
+// TestV4RowIconTextCentered 目录行：文件夹墨迹与文字墨迹中心必须落在行中线 ±1.5px。
+func TestV4RowIconTextCentered(t *testing.T) {
+	for _, dpi := range []int32{96, 144} {
+		d, s := v4TestSession()
+		d.dpi = dpi
+		d.painter = newNativePainter(dpi, d.app.theme)
+		edge := d.px(268)
+		height := int(d.px(760))
+		side := edge
+		if int32(height) > side {
+			side = int32(height)
+		}
+		surface, pixels, ok := newIconBitmap(0, side)
+		if !ok {
+			t.Skip("no memory DIB")
+		}
+		rect := wapi.RECT{Left: 0, Top: 0, Right: edge, Bottom: int32(height)}
+		d.hits.reset()
+		d.paintExplorerV4(surface.dc, rect, s)
+		flushIconGDI.Call()
+		content := d.v4VisibleContent(rect, s)
+		rows := d.v4BuildRows(s, content)
+		var target *v4Row
+		for i := range rows {
+			if rows[i].kind == v4RowDir {
+				target = &rows[i]
+				break
+			}
+		}
+		if target == nil {
+			t.Fatalf("dpi=%d 无目录行", dpi)
+		}
+		rowTop := target.y - d.app.sidebarScroll
+		rowMid := float64(rowTop) + float64(target.h)/2
+		indent := d.v4RowIndent(content, target.depth)
+		x0 := indent
+		iconX0 := x0 + d.px(13) + d.px(6)
+		textX0 := iconX0 + d.px(13) + d.px(6)
+		center := func(x0, x1 int32) float64 {
+			var sum, n float64
+			for y := int(rowTop); y < int(rowTop+target.h); y++ {
+				for x := x0; x < x1 && x < side; x++ {
+					v := pixels[y*int(side)+int(x)]
+					w := 765.0 - float64((v&0xFF)+((v>>8)&0xFF)+((v>>16)&0xFF))
+					if w > 30 {
+						sum += float64(y) * w
+						n += w
+					}
+				}
+			}
+			if n == 0 {
+				return -1
+			}
+			return sum / n
+		}
+		iconC := center(iconX0, iconX0+d.px(13))
+		textC := center(textX0, textX0+d.px(90))
+		if iconC < 0 || textC < 0 {
+			t.Fatalf("dpi=%d 未测到墨迹 icon=%.1f text=%.1f", dpi, iconC, textC)
+		}
+		if math.Abs(iconC-rowMid) > 1.5 {
+			t.Fatalf("dpi=%d 文件夹墨迹中心 %.2f 偏离行中线 %.2f", dpi, iconC, rowMid)
+		}
+		if math.Abs(textC-rowMid) > 2 {
+			t.Fatalf("dpi=%d 文字墨迹中心 %.2f 偏离行中线 %.2f", dpi, textC, rowMid)
+		}
+		if math.Abs(textC-iconC) > 2 {
+			t.Fatalf("dpi=%d 文字与图标错位 %.2f", dpi, textC-iconC)
 		}
 		surface.release()
 	}
