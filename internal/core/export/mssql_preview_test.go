@@ -44,6 +44,7 @@ func TestMSSQLPreviewExportFailureAndCancelPreserveTarget(t *testing.T) {
 				svc.replaceFile = func(string, string) error { return os.ErrPermission }
 			}
 			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
 			if tt.cancel {
 				cancel()
 			}
