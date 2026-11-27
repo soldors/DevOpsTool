@@ -377,6 +377,9 @@ func TestTaskSameTargetRaceIsolated(t *testing.T) {
 	local := filepath.Join(localDir, "race.bin")
 	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
 
+	// G81：两个任务都对"目标不存在"授权提交。先提交者写入完整文件；
+	// 后提交者在提交边界发现目标内容超出其授权（空指纹 ≠ 已有内容）
+	// → 目标冲突，保留先提交者写入的文件。
 	specA := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "race.bin", local, true)
 	specB := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "race.bin", local, true)
 	if _, err := m.DownloadTask(context.Background(), specA, secrets, nil); err != nil {
@@ -387,10 +390,19 @@ func TestTaskSameTargetRaceIsolated(t *testing.T) {
 	}
 	stateA := waitForTaskTerminal(t, m, specA.TaskID, 60*time.Second)
 	stateB := waitForTaskTerminal(t, m, specB.TaskID, 60*time.Second)
-	if stateA != TaskSucceeded || stateB != TaskSucceeded {
-		t.Fatalf("同目标竞争双任务应都成功: %s / %s", stateA, stateB)
+	wins, conflicts := 0, 0
+	for _, st := range []TaskState{stateA, stateB} {
+		switch st {
+		case TaskSucceeded:
+			wins++
+		case TaskConflict:
+			conflicts++
+		}
 	}
-	// 最终文件为完整内容之一（原子提交保证），SHA256 与源一致。
+	if wins != 1 || conflicts != 1 {
+		t.Fatalf("同目标竞争应恰一成功一冲突: A=%s B=%s", stateA, stateB)
+	}
+	// 最终文件为完整内容（原子提交保证），SHA256 与源一致。
 	if sha256OfFile(t, local) != sha256OfFile(t, src) {
 		t.Fatal("竞争提交后 SHA256 不一致")
 	}
@@ -424,4 +436,223 @@ func TestTaskInFlightRejectsDuplicateSubmit(t *testing.T) {
 		t.Fatalf("重复任务身份应拒绝: %v", err)
 	}
 	waitForTaskTerminal(t, m, spec.TaskID, 60*time.Second)
+}
+
+// G80 · 终态发布前任务状态可读：失败终态回调内立即重试可行。
+func TestTaskImmediateRetryInFailedCallback(t *testing.T) {
+	srv, m, events, root := sftpFixture(t)
+	local := filepath.Join(t.TempDir(), "imm.bin")
+	spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "imm-missing.bin", local, false)
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+
+	retryErr := make(chan error, 1)
+	stateAtTerminal := make(chan TaskState, 1)
+	unsub := events.Subscribe(func(ev core.Event) {
+		if ev.Kind == core.EventSFTP && ev.State == "failed" && ev.ID == string(m.TaskAttempts(spec.TaskID)[0]) {
+			state, _, _ := m.TaskState(spec.TaskID)
+			stateAtTerminal <- state
+			// 终态回调内立即重试：状态已可见，尝试应被接受。
+			_, err := m.RetryTask(context.Background(), spec.TaskID, secrets, nil)
+			retryErr <- err
+		}
+	})
+	defer unsub()
+
+	if _, err := m.DownloadTask(context.Background(), spec, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case state := <-stateAtTerminal:
+		if state != TaskFailed {
+			t.Fatalf("终态回调内 TaskState=%s，应为 failed", state)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("未收到失败终态")
+	}
+	select {
+	case err := <-retryErr:
+		if err != nil {
+			t.Fatalf("终态回调内立即重试应被接受: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("回调内重试未完成")
+	}
+	// 回调中已接受第 2 次尝试；远端文件仍缺失 → 第 2 次尝试同样失败；
+	// 随后补上远端文件再重试 → 成功（链延续）。
+	if waitForTaskTerminal(t, m, spec.TaskID, 15*time.Second) != TaskFailed {
+		t.Fatal("第 2 次尝试（远端仍缺失）应失败")
+	}
+	if err := os.WriteFile(filepath.Join(root, "imm-missing.bin"), []byte("now-exists"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.RetryTask(context.Background(), spec.TaskID, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	if waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) != TaskSucceeded {
+		t.Fatal("补齐远端后重试应成功")
+	}
+	if attempts := m.TaskAttempts(spec.TaskID); len(attempts) != 3 {
+		t.Fatalf("尝试链应为 3 次: %d", len(attempts))
+	}
+}
+
+// G80 · 并发重试仅接受一次。
+func TestTaskConcurrentRetryAcceptedOnce(t *testing.T) {
+	srv, m, _, _ := sftpFixture(t)
+	local := filepath.Join(t.TempDir(), "conc.bin")
+	spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "conc-missing.bin", local, false)
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	if _, err := m.DownloadTask(context.Background(), spec, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	if waitForTaskTerminal(t, m, spec.TaskID, 15*time.Second) != TaskFailed {
+		t.Fatal("首次尝试（远端缺失）应失败")
+	}
+	const n = 8
+	errs := make(chan error, n)
+	var start sync.WaitGroup
+	start.Add(1)
+	for i := 0; i < n; i++ {
+		go func() {
+			start.Wait()
+			_, err := m.RetryTask(context.Background(), spec.TaskID, secrets, nil)
+			errs <- err
+		}()
+	}
+	start.Done()
+	accepted, rejected := 0, 0
+	for i := 0; i < n; i++ {
+		err := <-errs
+		if err == nil {
+			accepted++
+		} else if core.IsKind(err, core.ErrState) {
+			rejected++
+		}
+	}
+	if accepted != 1 || rejected != n-1 {
+		t.Fatalf("并发重试应恰一次接受: accepted=%d rejected=%d", accepted, rejected)
+	}
+	waitForTaskTerminal(t, m, spec.TaskID, 15*time.Second)
+}
+
+// G81 · 覆盖授权绑定授权时的目标内容：重试前被外部替换 → 冲突拒绝，
+// 原文件保留；原任务链内重新确认后完整提交。
+func TestTaskOverwriteAuthBindsToConfirmedContent(t *testing.T) {
+	srv, m, _, root := sftpFixture(t)
+	src := filepath.Join(root, "bind.bin")
+	if err := os.WriteFile(src, []byte(strings.Repeat("Z", 12<<20)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	localDir := t.TempDir()
+	local := filepath.Join(localDir, "bind.bin")
+	if err := os.WriteFile(local, []byte("v1-authorized"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "bind.bin", local, true)
+	id1, err := m.DownloadTask(context.Background(), spec, secrets, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond) // 进入在途（授权已绑定 v1 内容）
+	m.Cancel(id1)
+	if waitForTaskTerminal(t, m, spec.TaskID, 15*time.Second) != TaskCanceled {
+		t.Fatal("首次尝试应取消")
+	}
+	// 外部程序替换目标内容（v1 → v2）：旧授权不再覆盖新内容。
+	if err := os.WriteFile(local, []byte("v2-externally-replaced"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = m.RetryTask(context.Background(), spec.TaskID, secrets, nil)
+	if err == nil || !core.IsKind(err, core.ErrState) || !strings.Contains(err.Error(), "目标文件已变化") {
+		t.Fatalf("重试撞上被替换目标应明确冲突: %v", err)
+	}
+	if state, _, _ := m.TaskState(spec.TaskID); state != TaskConflict {
+		t.Fatalf("任务状态应为 target-conflict: %s", state)
+	}
+	if got, _ := os.ReadFile(local); string(got) != "v2-externally-replaced" {
+		t.Fatal("外部替换后的文件必须原样保留")
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("冲突后临时残留 %d", residue)
+	}
+	// 原任务链内重新确认覆盖（绑定 v2 当前内容）→ 重试完整提交。
+	if err := m.ReconfirmOverwrite(spec.TaskID); err != nil {
+		t.Fatalf("原链重新确认失败: %v", err)
+	}
+	if _, err := m.RetryTask(context.Background(), spec.TaskID, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	if waitForTaskTerminal(t, m, spec.TaskID, 60*time.Second) != TaskSucceeded {
+		t.Fatal("重新确认后重试应成功")
+	}
+	if sha256OfFile(t, local) != sha256OfFile(t, src) {
+		t.Fatal("重新确认提交后 SHA256 应与远端一致")
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("完整提交后临时残留 %d", residue)
+	}
+}
+
+// G81 · 下载期间目标被外部替换：提交边界放弃提交，保留现有文件；
+// 重新确认后完整提交。
+func TestTaskTargetReplacedDuringDownloadCommitAborts(t *testing.T) {
+	srv, m, _, root := sftpFixture(t)
+	src := filepath.Join(root, "mid.bin")
+	if err := os.WriteFile(src, []byte(strings.Repeat("M", 16<<20)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	localDir := t.TempDir()
+	local := filepath.Join(localDir, "mid.bin")
+	secrets := core.Secrets{"username": "ops", "password": "pw-secret"}
+	spec := NewTransferTaskSpec(core.NewAssetID(), ftpTarget(srv), "mid.bin", local, true)
+	if _, err := m.DownloadTask(context.Background(), spec, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	// 门掣下载：写出 256KiB 后挂起，期间外部替换目标，随后放行。
+	release := make(chan struct{})
+	srv.GateSFTPOutput(256<<10, release)
+	deadline := time.Now().Add(10 * time.Second)
+	gated := false
+	for time.Now().Before(deadline) {
+		entries, _ := os.ReadDir(localDir)
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".sftpdl-") {
+				gated = true
+			}
+		}
+		if gated {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !gated {
+		t.Fatal("未进入门掣传输阶段")
+	}
+	if err := os.WriteFile(local, []byte("replaced-during-download"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	close(release) // 放行 → 传输完成 → 提交边界发现目标已变化
+	if waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) != TaskConflict {
+		t.Fatalf("下载期间被替换应提交边界冲突: %s", taskDesc(m, spec.TaskID))
+	}
+	if got, _ := os.ReadFile(local); string(got) != "replaced-during-download" {
+		t.Fatal("提交边界必须保留外部替换后的文件")
+	}
+	if residue := tempResidue(t, localDir); residue != 0 {
+		t.Fatalf("提交边界冲突后临时残留 %d", residue)
+	}
+	// 原链重新确认 → 完整提交。
+	if err := m.ReconfirmOverwrite(spec.TaskID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.RetryTask(context.Background(), spec.TaskID, secrets, nil); err != nil {
+		t.Fatal(err)
+	}
+	if waitForTaskTerminal(t, m, spec.TaskID, 60*time.Second) != TaskSucceeded {
+		t.Fatal("重新确认后应完整提交")
+	}
+	if sha256OfFile(t, local) != sha256OfFile(t, src) {
+		t.Fatal("完整提交后 SHA256 不一致")
+	}
 }

@@ -45,6 +45,7 @@ type SendSummary struct {
 	RequestID     core.RequestID  `json:"requestId"`     // 本次发送的运行身份
 	Attempt       int             `json:"attempt"`       // 链内序号；独立发送为 1
 	EnvironmentID string          `json:"environmentId"` // 冻结环境（参与比较许可）
+	Binding       string          `json:"binding"`       // 冻结内容绑定摘要（G80：重试必须绑定原始发送）
 	Outcome       SendOutcome     `json:"outcome"`
 	StatusCode    int             `json:"statusCode,omitempty"`
 	Truncated     bool            `json:"truncated,omitempty"`
@@ -101,6 +102,7 @@ func OutcomeOf(frozen apicfg.FrozenRequest, id core.RequestID, resp *Response, e
 		RequestID:     id,
 		Attempt:       attempt,
 		EnvironmentID: frozen.EnvironmentID,
+		Binding:       frozen.Binding(),
 		SideEffect:    IsSideEffectMethod(frozen.Method),
 	}
 	switch {
@@ -194,7 +196,7 @@ func (s *Service) sendOnce(ctx context.Context, frozen apicfg.FrozenRequest, sec
 		cancel()
 	}()
 
-	s.publish(string(id), "sending", nil, nil)
+	s.publish(string(id), "sending", nil, nil, frozen.RequestID, attempt)
 	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit, outboundSecrets(frozen, secrets), attempt)
 	if err != nil {
 		return id, nil, err
@@ -205,6 +207,9 @@ func (s *Service) sendOnce(ctx context.Context, frozen apicfg.FrozenRequest, sec
 // SendRetry 显式重试入口：用已冻结请求与配置重新执行。
 //   - prev 为上次发送的摘要；nil 表示按首次发送处理；
 //   - prev.LogicalID 必须等于 frozen.RequestID，否则 ErrInvalid（防跨请求误重试）；
+//   - prev.Binding 必须等于 frozen.Binding()（G80）：换环境、换解析后
+//     目标、方法、头或正文变化的重试一律拒绝（零出站）；prev 应经
+//     OutcomeOf 构建（Binding 为空的手工摘要退化为仅校验 LogicalID）；
 //   - 每次重试生成独立 RequestID，摘要 Attempt = prev.Attempt + 1；
 //   - 副作用请求未经 ConfirmSideEffect 确认时拒绝；prev 结果不确定
 //     （取消/超时/失败）时错误文案固定携带"结果不确定"警示。
@@ -214,6 +219,10 @@ func (s *Service) SendRetry(ctx context.Context, prev *SendSummary, frozen apicf
 	if prev != nil && prev.LogicalID != frozen.RequestID {
 		return "", nil, nil, core.NewError(core.ErrInvalid, "http.retry",
 			"重试目标与上次发送不属于同一逻辑请求", nil)
+	}
+	if prev != nil && prev.Binding != "" && prev.Binding != frozen.Binding() {
+		return "", nil, nil, core.NewError(core.ErrInvalid, "http.retry",
+			"重试请求与原始发送内容不一致（环境、解析后目标、方法、头或正文已变化），请重新发起发送", nil)
 	}
 	if IsSideEffectMethod(frozen.Method) && !opts.ConfirmSideEffect {
 		msg := "该请求可能产生副作用，重试需用户显式确认"

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -373,5 +374,91 @@ func TestCloseRejectsRetry(t *testing.T) {
 	_, _, _, err := s.SendRetry(context.Background(), nil, frozen("GET", srv.URL), core.Secrets{}, 0, RetryOptions{})
 	if err == nil || !core.IsKind(err, core.ErrState) {
 		t.Fatalf("关闭后重试应拒绝: %v", err)
+	}
+}
+
+// G80 · 重试必须绑定原始发送的冻结内容（换环境/目标/方法/头/正文拒绝，零出站）。
+
+func TestRetryBindingRejectsChangedContent(t *testing.T) {
+	var hits atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, "hit")
+	}))
+	defer srv.Close()
+
+	_, s := fixture(t)
+	original := frozen("GET", srv.URL+"/v1")
+	original.Headers = []apicfg.Header{{Key: "X-Trace", Value: "t1"}}
+	original.Body = ""
+	id, resp, err := s.Send(context.Background(), original, core.Secrets{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := OutcomeOf(original, id, resp, nil, 1)
+	before := hits.Load()
+
+	// 换环境。
+	envChanged := frozen("GET", srv.URL+"/v1")
+	envChanged.EnvironmentID = "env-b"
+	_, _, _, err = s.SendRetry(context.Background(), prev, envChanged, core.Secrets{}, 0, RetryOptions{})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("换环境重试应拒绝: %v", err)
+	}
+	// 换解析后目标。
+	urlChanged := frozen("GET", srv.URL+"/v2")
+	_, _, _, err = s.SendRetry(context.Background(), prev, urlChanged, core.Secrets{}, 0, RetryOptions{})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("换目标重试应拒绝: %v", err)
+	}
+	// 换方法。
+	methodChanged := frozen("POST", srv.URL+"/v1")
+	_, _, _, err = s.SendRetry(context.Background(), prev, methodChanged, core.Secrets{}, 0, RetryOptions{ConfirmSideEffect: true})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("换方法重试应拒绝: %v", err)
+	}
+	// 换头。
+	headerChanged := frozen("GET", srv.URL+"/v1")
+	headerChanged.Headers = []apicfg.Header{{Key: "X-Trace", Value: "t2"}}
+	_, _, _, err = s.SendRetry(context.Background(), prev, headerChanged, core.Secrets{}, 0, RetryOptions{})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("换头重试应拒绝: %v", err)
+	}
+	// 换正文。
+	bodyChanged := frozen("GET", srv.URL+"/v1")
+	bodyChanged.Headers = []apicfg.Header{{Key: "X-Trace", Value: "t1"}}
+	bodyChanged.Body = `{"changed":true}`
+	_, _, _, err = s.SendRetry(context.Background(), prev, bodyChanged, core.Secrets{}, 0, RetryOptions{})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("换正文重试应拒绝: %v", err)
+	}
+	if hits.Load() != before {
+		t.Fatalf("被拒绝的重试必须零出站: before=%d after=%d", before, hits.Load())
+	}
+
+	// 原始内容原样重冻结：绑定一致，重试成功并产生独立 RequestID。
+	refrozen := frozen("GET", srv.URL+"/v1")
+	refrozen.Headers = []apicfg.Header{{Key: "X-Trace", Value: "t1"}}
+	id2, _, sum, err := s.SendRetry(context.Background(), prev, refrozen, core.Secrets{}, 0, RetryOptions{})
+	if err != nil {
+		t.Fatalf("原样重试应成功: %v", err)
+	}
+	if id2 == id || sum.Attempt != 2 || sum.Binding != prev.Binding {
+		t.Fatalf("原样重试结果不符: %+v", sum)
+	}
+}
+
+func TestRetryBindingDetectsSecretSourceRelocation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	a := frozen("GET", srv.URL)
+	a.SecretSources = []apicfg.SecretSource{{Key: "token", Location: apicfg.LocURLQuery}}
+	b := frozen("GET", srv.URL)
+	b.SecretSources = []apicfg.SecretSource{{Key: "token", Location: apicfg.LocHeader, Name: "X-Token"}}
+	if a.Binding() == b.Binding() {
+		t.Fatal("受保护变量换位应改变绑定摘要")
+	}
+	if a.Binding() == "" {
+		t.Fatal("绑定摘要不得为空")
 	}
 }

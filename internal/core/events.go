@@ -28,6 +28,9 @@ const (
 //     比较，不一致即丢弃（会话换代、窗口销毁后的事件作废）。
 //   - Seq 在同一 ID 内单调递增，从 1 开始；终态事件之后不再有同 ID 事件。
 //   - At 为事件产生时间；State 为新状态；Err 仅在失败类事件非空。
+//   - CorrID/Attempt 是终态事件的最小审计关联（G80）：逻辑身份与链内
+//     尝试序号；失败/取消等无载荷终态同样携带，供审计映射按 CorrID
+//     对账整条重试链。
 type Event struct {
 	Kind       EventKind `json:"kind"`
 	ID         string    `json:"id"`
@@ -40,6 +43,8 @@ type Event struct {
 	State      string    `json:"state"`
 	Err        *Error    `json:"err,omitempty"`
 	Payload    any       `json:"payload,omitempty"`
+	CorrID     string    `json:"corrId,omitempty"`
+	Attempt    int       `json:"attempt,omitempty"`
 }
 
 // Publisher 是服务发布事件的入口；UI 通过 Subscribe 接收。

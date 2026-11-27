@@ -38,6 +38,23 @@ func applyCorrelation(rec *Record, payload any) {
 	}
 }
 
+// applyEventCorrelation 把终态事件自带的最小审计关联并入记录（G80）。
+// 失败/取消等无载荷终态经服务侧在 Event.CorrID/Attempt 上携带归属；
+// 载荷已声明的信息优先，事件级仅回退补齐。
+func applyEventCorrelation(rec *Record, ev core.Event) {
+	if rec.CorrID == "" && ev.CorrID != "" {
+		rec.CorrID = ev.CorrID
+	}
+	if ev.Attempt > 0 {
+		if rec.Counts == nil {
+			rec.Counts = map[string]int64{}
+		}
+		if _, ok := rec.Counts["attempt"]; !ok {
+			rec.Counts["attempt"] = int64(ev.Attempt)
+		}
+	}
+}
+
 // RecordForHTTPCorrelated 与 RecordForHTTP 相同，但由调用方显式提供
 // 逻辑身份（失败尝试的终态事件无载荷，需在记录侧补齐 CorrID）。
 // corrID 必须是冻结请求 ID 等逻辑身份；URL 经 SanitizeHTTPURL 脱敏。

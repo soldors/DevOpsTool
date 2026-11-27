@@ -186,28 +186,27 @@ func (m *TransferManager) DownloadOpts(parent context.Context, t core.Target, s 
 
 // attemptMeta 携带任务恢复链元数据（独立下载为零值）。
 type attemptMeta struct {
-	taskID       string
-	attemptIndex int
+	taskID            string
+	attemptIndex      int
+	targetFingerprint string // G81：覆盖授权绑定的目标内容指纹（"" = 授权时目标不存在）
 }
 
 func (m *TransferManager) run(ctx context.Context, id core.TransferID, t core.Target, s core.Secrets,
 	remotePath, localPath string, opts DownloadOptions, onProgress func(TransferProgress), cancel context.CancelFunc, meta attemptMeta) {
 
 	defer m.wg.Done()
-	outcome, xferErr := m.execute(ctx, id, t, s, remotePath, localPath, opts, onProgress, meta)
+	_, _ = m.execute(ctx, id, t, s, remotePath, localPath, opts, onProgress, meta)
 	m.mu.Lock()
 	delete(m.tasks, id)
 	m.mu.Unlock()
 	cancel()
-	if meta.taskID != "" {
-		m.finishTask(meta.taskID, outcome, xferErr)
-	}
+	// 任务状态已在终态发布前标记（G80）；此处仅回收运行身份占用。
 }
 
 func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t core.Target, s core.Secrets,
 	remotePath, localPath string, opts DownloadOptions, onProgress func(TransferProgress), meta attemptMeta) (*TransferOutcome, *core.Error) {
 
-	m.publish(id, "running", remotePath, nil, nil)
+	m.publish(id, "running", remotePath, nil, nil, meta.taskID, meta.attemptIndex)
 	started := time.Now()
 
 	client := New(m.trust)
@@ -215,38 +214,38 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	if dialErr != nil {
 		var ce *core.Error
 		if errors.As(dialErr, &ce) {
-			return nil, m.fail(ctx, id, remotePath, ce)
+			return nil, m.fail(ctx, id, remotePath, ce, meta)
 		}
-		return nil, m.fail(ctx, id, remotePath, classifyDial(dialErr))
+		return nil, m.fail(ctx, id, remotePath, classifyDial(dialErr), meta)
 	}
 	defer conn.Close()
 	stopCancel := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stopCancel()
 	sftpClient, err := sftp.NewClient(conn)
 	if err != nil {
-		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrInternal, "sftp.open", "SFTP 子系统不可用", err))
+		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrInternal, "sftp.open", "SFTP 子系统不可用", err), meta)
 	}
 	defer sftpClient.Close()
 
 	remote, err := sftpClient.Open(remotePath)
 	if err != nil {
-		return nil, m.fail(ctx, id, remotePath, classifySFTP("sftp.open", err, s))
+		return nil, m.fail(ctx, id, remotePath, classifySFTP("sftp.open", err, s), meta)
 	}
 	defer remote.Close()
 	info, err := remote.Stat()
 	if err != nil {
-		return nil, m.fail(ctx, id, remotePath, classifySFTP("sftp.stat", err, s))
+		return nil, m.fail(ctx, id, remotePath, classifySFTP("sftp.stat", err, s), meta)
 	}
 	total := info.Size()
 
 	// 本地临时文件（同目录，保证重命名原子性）。
 	dir := filepath.Dir(localPath)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建本地目录", err))
+		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建本地目录", err), meta)
 	}
 	temp, err := os.CreateTemp(dir, ".sftpdl-*") // 临时文件落点：与目标同目录，保证重命名原子性
 	if err != nil {
-		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建临时文件", err))
+		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建临时文件", err), meta)
 	}
 	tempName := temp.Name()
 	cleanup := func() { os.Remove(tempName) }
@@ -258,7 +257,7 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 			}
 			if current%m.progressEvery == 0 {
 				p := withAttemptMeta(TransferProgress{TransferID: id, RemotePath: remotePath, Bytes: current, Total: total}, meta)
-				m.publish(id, "running", remotePath, &p, nil) // 载荷保持指针（消费方类型断言契约）
+				m.publish(id, "running", remotePath, &p, nil, meta.taskID, meta.attemptIndex) // 载荷保持指针（消费方类型断言契约）
 			}
 		})
 	// 提交前落盘（G40：目标文件提交的持久性保障）。
@@ -273,11 +272,22 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	}
 	if xferErr != nil {
 		cleanup()
-		return nil, m.fail(ctx, id, remotePath, xferErr)
+		return nil, m.fail(ctx, id, remotePath, xferErr, meta)
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		cleanup()
-		return nil, m.fail(ctx, id, remotePath, nil)
+		return nil, m.fail(ctx, id, remotePath, nil, meta)
+	}
+	// G81：任务链的覆盖授权绑定授权时的目标内容——提交前复核，
+	// 外部新建/替换即放弃提交（保留现有文件，返回明确冲突）。
+	// 注意：指纹复核与 rename 之间存在 TOCTOU 窗口；提交边界提供的
+	// 并发保证是"检测到授权后内容变化即不提交"+"rename 原子性
+	// （提交要么完整替换要么不动原文件）"，不保证窗口内的再次替换。
+	if opts.Overwrite && meta.taskID != "" {
+		if actual, fpErr := fingerprintTarget(localPath); fpErr == nil && actual != meta.targetFingerprint {
+			cleanup()
+			return nil, m.fail(ctx, id, remotePath, errTargetReplaced(), meta)
+		}
 	}
 	commit := commitNewFile
 	if opts.Overwrite {
@@ -286,9 +296,9 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	if err := commit(tempName, localPath); err != nil {
 		cleanup()
 		if !opts.Overwrite && errors.Is(err, os.ErrExist) {
-			return nil, m.fail(ctx, id, remotePath, errTargetConflict())
+			return nil, m.fail(ctx, id, remotePath, errTargetConflict(), meta)
 		}
-		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.rename", "写入目标文件失败，原文件未改动", err))
+		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.rename", "写入目标文件失败，原文件未改动", err), meta)
 	}
 	if !opts.Overwrite {
 		cleanup()
@@ -301,7 +311,8 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		Elapsed:     time.Since(started),
 		CompletedAt: time.Now(),
 	}
-	m.publish(id, "succeeded", remotePath, withAttemptMetaOutcome(outcome, meta), nil)
+	m.markTaskTerminal(meta.taskID, outcome, nil) // G80：终态发布前任务状态可读
+	m.publish(id, "succeeded", remotePath, withAttemptMetaOutcome(outcome, meta), nil, meta.taskID, meta.attemptIndex)
 	return outcome, nil
 }
 
@@ -309,6 +320,12 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 func errTargetConflict() *core.Error {
 	return core.NewError(core.ErrState, "sftp.rename",
 		"目标文件已存在，未获得覆盖确认，原文件保留", nil)
+}
+
+// errTargetReplaced 是目标内容超出原覆盖授权的冲突错误（G81）。
+func errTargetReplaced() *core.Error {
+	return core.NewError(core.ErrState, "sftp.rename",
+		"目标文件已变化，超出原覆盖授权，需重新确认覆盖，原文件保留", nil)
 }
 
 // withAttemptMeta / withAttemptMetaOutcome 把任务恢复链元数据并入事件载荷。
@@ -362,8 +379,10 @@ func copyWithProgress(ctx context.Context, dst io.Writer, src io.Reader, total i
 	}
 }
 
-// fail 发布失败/取消终态并返回已发布的分类错误（供任务状态机归类）。
-func (m *TransferManager) fail(ctx context.Context, id core.TransferID, remotePath string, err *core.Error) *core.Error {
+// fail 发布失败/取消终态并返回已发布的分类错误。
+// 任务聚合状态在终态事件发布前标记（G80：订阅者在终态回调内调用
+// TaskState 必须已读到终态；回调内的立即重试因此可行）。
+func (m *TransferManager) fail(ctx context.Context, id core.TransferID, remotePath string, err *core.Error, meta attemptMeta) *core.Error {
 	switch ctx.Err() {
 	case context.Canceled:
 		err = core.NewError(core.ErrCanceled, "sftp.download", "下载已取消", ctx.Err())
@@ -374,17 +393,20 @@ func (m *TransferManager) fail(ctx context.Context, id core.TransferID, remotePa
 	if core.IsKind(err, core.ErrCanceled) {
 		state = "canceled"
 	}
-	m.publish(id, state, remotePath, nil, err)
+	m.markTaskTerminal(meta.taskID, nil, err)
+	m.publish(id, state, remotePath, nil, err, meta.taskID, meta.attemptIndex)
 	return err
 }
 
-func (m *TransferManager) publish(id core.TransferID, state, remotePath string, payload any, err *core.Error) {
+func (m *TransferManager) publish(id core.TransferID, state, remotePath string, payload any, err *core.Error, corrID string, attempt int) {
 	m.events.Publish(core.Event{
 		Kind:    core.EventSFTP,
 		ID:      string(id),
 		State:   state,
 		Payload: payload,
 		Err:     err,
+		CorrID:  corrID,
+		Attempt: attempt,
 	})
 }
 

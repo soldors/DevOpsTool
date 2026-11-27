@@ -239,7 +239,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	req, err := buildRequest(context.WithValue(ctx, redirectGuardKey{}, guard), f, secrets)
 	if err != nil {
 		ce := err
-		s.publish(id, "failed", nil, ce)
+		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
 		return nil, ce
 	}
 	started := time.Now()
@@ -252,7 +252,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		if ce.Kind == core.ErrCanceled {
 			state = "canceled"
 		}
-		s.publish(id, state, nil, ce)
+		s.publish(id, state, nil, ce, f.RequestID, attempt)
 		return nil, ce
 	}
 	defer httpResp.Body.Close()
@@ -299,7 +299,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	if readErr != nil {
 		ce := classify("http.read", readErr, redact)
 		ce.Message = "响应读取中断: " + ce.Message
-		s.publish(id, "failed", nil, ce)
+		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
 		return nil, ce
 	}
 	if n > limit {
@@ -317,7 +317,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	resp.LogicalID = f.RequestID
 	resp.Attempt = attempt
 	// 事件载荷的正文预览单独限幅（UI 不需要完整预览）。
-	s.publish(id, "succeeded", eventResponse(resp), nil)
+	s.publish(id, "succeeded", eventResponse(resp), nil, f.RequestID, attempt)
 	return resp, nil
 }
 
@@ -524,13 +524,15 @@ func isAddressError(msg string) bool {
 	return false
 }
 
-func (s *Service) publish(id string, state string, payload any, err *core.Error) {
+func (s *Service) publish(id string, state string, payload any, err *core.Error, corrID string, attempt int) {
 	s.events.Publish(core.Event{
 		Kind:    core.EventHTTPRequest,
 		ID:      id,
 		State:   state,
 		Payload: payload,
 		Err:     err,
+		CorrID:  corrID,
+		Attempt: attempt,
 	})
 }
 
