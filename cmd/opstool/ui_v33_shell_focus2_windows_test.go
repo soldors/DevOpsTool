@@ -61,7 +61,9 @@ func TestV33TargetInfoKeepsFocus(t *testing.T) {
 // D3608: 详情关闭后回焦发起控件；跨会话后不指向他会话对象。
 func TestV33DetailCloseRefocusSessionSafe(t *testing.T) {
 	d, dc := v33win(t)
-	defer freeDC(0, dc)
+	freeDC(0, dc)
+	dc, release := v8MemoryDC(t)
+	defer release()
 	s1 := d.app.currentSession()
 	s1.assetID = "orders-prod"
 	s1.object, s1.objectAsset = "sales.orders", "orders-prod"
@@ -121,7 +123,9 @@ func TestV33FindCloseRefocus(t *testing.T) {
 // D3610: 键盘退出模态（连接选择器 Esc）后回焦发起控件。
 func TestV33ModalExitRefocus(t *testing.T) {
 	d, dc := v33win(t)
-	defer freeDC(0, dc)
+	freeDC(0, dc)
+	dc, release := v8MemoryDC(t)
+	defer release()
 	d.app.currentSession().assetID = "orders-prod"
 	d.keyboardFocus = true
 	d.hits.reset()

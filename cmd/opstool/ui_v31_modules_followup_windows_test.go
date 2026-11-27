@@ -774,12 +774,14 @@ func TestNV31G6ProtectedErrorLocatable(t *testing.T) {
 		errKind string
 		errmsg  string
 	}
-	send := func(url string, mode int) out {
+	send := func(url string, timeoutSec int) out {
 		a.url = url
 		a.activeSendID++
 		id := a.activeSendID
 		a.sendViewID = a.viewID
-		d.sendLiveAPI(id, a.snapshotAPIRequest())
+		snap := a.snapshotAPIRequest()
+		snap.timeoutSec = timeoutSec
+		d.sendLiveAPI(id, snap)
 		bridge.wg.Wait()
 		d.drainPending()
 		resp := a.response
@@ -799,23 +801,23 @@ func TestNV31G6ProtectedErrorLocatable(t *testing.T) {
 		}
 	}))
 	defer slow.Close()
-	r2 := send(slow.URL+"/g6-timeout", 0)
-	if r2.errKind == "" {
-		t.Fatal("超时终态缺失")
+	r2 := send(slow.URL+"/g6-timeout", 1)
+	if r2.errKind != "timeout" {
+		t.Fatalf("超时终态 kind=%q", r2.errKind)
 	}
 	t.Logf("超时终态 kind=%q msg=%q", r2.errKind, r2.errmsg)
 	// 主动取消：取消后运行表清空 + 终态 canceled 语义。
-	cctx := context.Background()
-	_ = cctx
 	a.url = slow.URL + "/g6-cancel"
 	a.activeSendID++
 	a.sendViewID = a.viewID
+	a.pending = true
 	d.sendLiveAPI(a.activeSendID, a.snapshotAPIRequest())
 	d.cancelAPI()
-	if a.pending {
-		t.Fatal("取消后仍 pending")
-	}
 	bridge.wg.Wait()
+	d.drainPending()
+	if a.pending || a.response == nil || a.response.errKind != "canceled" {
+		t.Fatalf("取消未收到终态: %+v", a.response)
+	}
 	bridge.mu.Lock()
 	_, running := bridge.runs[a.activeSendID]
 	bridge.mu.Unlock()
@@ -1106,14 +1108,17 @@ func TestNV31G8CancelLateResponseIsolation(t *testing.T) {
 	a.url = slow.URL + "/day19-g8-a"
 	a.activeSendID = 1
 	a.sendViewID = a.viewID
+	a.pending = true
 	d.sendLiveAPI(1, a.snapshotAPIRequest())
 	select {
 	case <-block:
 	case <-time.After(3 * time.Second):
 	}
 	d.cancelAPI()
-	if a.pending {
-		t.Fatal("取消后仍 pending")
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.pending || a.response == nil || a.response.errKind != "canceled" {
+		t.Fatalf("取消未收到终态: %+v", a.response)
 	}
 	// B：快请求先完成。
 	a.url = fast.URL + "/day19-g8-b"
@@ -1127,9 +1132,7 @@ func TestNV31G8CancelLateResponseIsolation(t *testing.T) {
 	}
 	respB := a.response
 	// A 的迟到终态：ctx 取消 → 错误终态回投（sendID=1 ≠ activeSendID=2 → 丢弃）。
-	d.sendLiveAPI(1, a.snapshotAPIRequest()) // 用旧 sendID 手动注入迟到事件路径
-	bridge.wg.Wait()
-	d.drainPending()
+	d.onLiveAPIResult(1, nil, context.Canceled)
 	if a.response != respB && a.response != nil && a.response.reqID != 2 {
 		t.Fatalf("迟到响应污染 B 的结果 reqID=%d", a.response.reqID)
 	}
@@ -1819,8 +1822,10 @@ func TestNV31G8FailureRecoveryPrompts(t *testing.T) {
 	a.url = slow.URL + "/g8-timeout"
 	a.activeSendID = 1
 	a.sendViewID = a.viewID
-	d.sendLiveAPI(1, a.snapshotAPIRequest())
-	if !drainUntil(t, d, func() bool { return a.response != nil && a.response.errKind == "timeout" }, 40*time.Second) {
+	snap := a.snapshotAPIRequest()
+	snap.timeoutSec = 1
+	d.sendLiveAPI(1, snap)
+	if !drainUntil(t, d, func() bool { return a.response != nil && a.response.errKind == "timeout" }, 5*time.Second) {
 		t.Fatalf("超时终态未达 %+v", a.response)
 	}
 	d.app.module = moduleAPI
@@ -1843,10 +1848,13 @@ func TestNV31G8FailureRecoveryPrompts(t *testing.T) {
 	a.url = slow.URL + "/g8-cancel"
 	a.activeSendID = 3
 	a.sendViewID = a.viewID
+	a.pending = true
 	d.sendLiveAPI(3, a.snapshotAPIRequest())
 	d.cancelAPI()
-	if a.pending {
-		t.Fatal("取消后仍 pending")
+	bridge.wg.Wait()
+	d.drainPending()
+	if a.pending || a.response == nil || a.response.errKind != "canceled" {
+		t.Fatalf("取消未收到终态: %+v", a.response)
 	}
 	// (d) 过期响应守卫。
 	a.url = tlsSrv.URL + "/g8-stale"
@@ -2647,6 +2655,12 @@ func TestNV31G1RealTerminalToAudit(t *testing.T) {
 	srv := fxtest.NewSSHServer(t, "ops", "secret")
 	root := t.TempDir()
 	srv.SetSFTPRoot(root)
+	release := make(chan struct{})
+	defer close(release)
+	srv.GateSFTPOutput(256*1024, release)
+	if err := os.WriteFile(filepath.Join(root, "small.log"), []byte("first success"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, "g1.log"), []byte(strings.Repeat("day25-g1 ", 150000)), 0600); err != nil { // ~1.8MB
 		t.Fatal(err)
 	}
@@ -2675,13 +2689,19 @@ func TestNV31G1RealTerminalToAudit(t *testing.T) {
 	secrets := core.Secrets{"username": "ops", "password": "secret"}
 	tgt := core.Target{Host: h, Port: p, ConnectUser: "ops"}
 	// 三终态经真实传输管理器事件流（与 sshLive.route 同一事件源 → 审计写入方 RecordForSFTPAsset）。
-	t1, _ := m.DownloadOpts(context.Background(), tgt, secrets, "g1.log", filepath.Join(t.TempDir(), "d1.log"), ssh.DownloadOptions{}, nil)
+	t1, err := m.DownloadOpts(context.Background(), tgt, secrets, "small.log", filepath.Join(t.TempDir(), "d1.log"), ssh.DownloadOptions{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t1term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(t1), 15*time.Second).State
 	if t1term != "succeeded" {
 		t.Fatalf("t1 %q", t1term)
 	}
 	srv.SetStallSFTP(true)
-	t2, _ := m.DownloadOpts(context.Background(), tgt, secrets, "g1.log", filepath.Join(t.TempDir(), "c2.log"), ssh.DownloadOptions{}, nil)
+	t2, err := m.DownloadOpts(context.Background(), tgt, secrets, "g1.log", filepath.Join(t.TempDir(), "c2.log"), ssh.DownloadOptions{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	time.Sleep(150 * time.Millisecond)
 	m.Cancel(t2)
 	t2term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(t2), 10*time.Second).State
@@ -2689,29 +2709,27 @@ func TestNV31G1RealTerminalToAudit(t *testing.T) {
 		t.Fatalf("t2 %q", t2term)
 	}
 	srv.SetStallSFTP(false)
-	t3, _ := m.DownloadOpts(context.Background(), tgt, secrets, "g1.log", filepath.Join(t.TempDir(), "f3.log"), ssh.DownloadOptions{}, nil)
-	// 等待传输进入 running 且已有字节（断连发生在传输途中）。
-	bytesDeadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(bytesDeadline) {
-		mu.Lock()
-		progressing := false
-		for _, ev := range got {
-			if ev.ID == string(t3) && ev.State == "running" {
-				if pr, ok := ev.Payload.(*ssh.TransferProgress); ok && pr.Bytes > 0 {
-					progressing = true
-				}
+	partial := make(chan struct{}, 1)
+	t3, err := m.DownloadOpts(context.Background(), tgt, secrets, "g1.log", filepath.Join(t.TempDir(), "f3.log"), ssh.DownloadOptions{}, func(progress ssh.TransferProgress) {
+		if progress.Bytes > 0 && progress.Bytes < progress.Total {
+			select {
+			case partial <- struct{}{}:
+			default:
 			}
 		}
-		mu.Unlock()
-		if progressing {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-partial:
+	case <-time.After(10 * time.Second):
+		t.Fatal("断线前未观察到传输进度")
 	}
 	srv.CloseConns()
 	t3term := v9WaitTerm(t, &mu, func() []core.Event { return got }, string(t3), 15*time.Second).State
-	if t3term == "succeeded" {
-		t.Fatal("失联后不应成功")
+	if t3term != "failed" {
+		t.Fatalf("服务器断开后应失败: %s", t3term)
 	}
 	// 审计写入方：同一事件流经 audit.RecordForSFTPAsset → JSONL。逐条重放事件到审计写入器。
 	hist, err := audit.Open(filepath.Join(dir, "history.jsonl"))
@@ -2768,15 +2786,20 @@ func TestNV31G1RealTerminalToAudit(t *testing.T) {
 // TestNV31G4InFlightCancelTabSwitchRetry：A 在飞取消 → 切请求标签 → B 先完成 → A 迟到终态守卫 + 审计归属。
 func TestNV31G4InFlightCancelTabSwitchRetry(t *testing.T) {
 	dir := t.TempDir()
-	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	echo := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case started <- struct{}{}:
+		default:
+		}
 		select {
 		case <-r.Context().Done():
-			return
-		case <-time.After(30 * time.Second):
+		case <-release:
 		}
-		w.WriteHeader(200)
 	}))
 	defer echo.Close()
+	defer close(release)
 	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 		w.Write([]byte(`{"b":true}`))
@@ -2814,23 +2837,20 @@ func TestNV31G4InFlightCancelTabSwitchRetry(t *testing.T) {
 	a.url = echo.URL + "/g4-a"
 	a.activeSendID = 1
 	a.sendViewID = a.viewID
+	a.pending = true
 	d.sendLiveAPI(1, a.snapshotAPIRequest())
-	// live 路径 pending 标志由终态/回投驱动：以服务端 started 信号等价判定在飞。
-	time.Sleep(300 * time.Millisecond)
-	inFlight := false
-	d.live.api.mu.Lock()
-	_, inFlight = d.live.api.runs[1]
-	d.live.api.mu.Unlock()
-	if !inFlight {
-		t.Fatal("A 不在运行表（未在飞）")
+	select {
+	case <-started:
+	case <-time.After(4 * time.Second):
+		t.Fatal("A 未到达回环服务器")
 	}
-	_ = a.pending
-	// 取消 A（回环服务端收到取消回执：ctx Done → started 计数不加完成）。
 	d.cancelAPI()
-	if a.pending {
-		t.Fatal("取消后仍 pending")
+	if !drainUntil(t, d, func() bool { return !a.pending }, 5*time.Second) ||
+		a.response == nil || a.response.errKind != "canceled" {
+		t.Fatalf("A 未取消: %+v", a.response)
 	}
 	// 切标签 B：先完成。
+	a.activeReq = 1
 	a.url = fast.URL + "/g4-b"
 	a.activeSendID = 2
 	a.sendViewID = a.viewID
@@ -2840,15 +2860,11 @@ func TestNV31G4InFlightCancelTabSwitchRetry(t *testing.T) {
 	if a.response == nil || a.response.code != 200 {
 		t.Fatalf("B 未完成 %+v", a.response)
 	}
-	respB := a.response
-	// A 的迟到终态（旧 sendID=1）：借桥重放同 URL 慢请求已被取消——迟到事件由守卫丢弃。
-	d.sendLiveAPI(1, a.snapshotAPIRequest())
-	d.live.api.wg.Wait()
-	d.drainPending()
+	// A 的旧终态经现有 UI 回执入口，继续保留 B。
+	d.onLiveAPIResult(1, nil, context.Canceled)
 	if a.response.reqID != 2 {
 		t.Fatalf("迟到响应覆盖 B reqID=%d", a.response.reqID)
 	}
-	_ = respB
 	// 审计归属：两条 http-request 各一次，A failed/canceled、B succeeded。
 	recs := readAuditLines(t, filepath.Join(dir, "history.jsonl"))
 	byRef := map[string]string{}
