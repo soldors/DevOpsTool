@@ -170,14 +170,15 @@ func v4ObjectIconFixed(dc uintptr, r wapi.RECT, n *explorerNode, color uint32) {
 	}
 }
 
-// v4ColumnIcon 字段线框图标：三条短横线 + 左侧竖线。
+// v4ColumnIcon 列/字段：6×8 竖向单列框 + 列头分隔线（13×13 网格）。
 func v4ColumnIcon(dc uintptr, r wapi.RECT, color uint32) {
-	x, y, w, h := r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top
-	aaLine(dc, x+2, y, x+2, y+h, color, 1.2)
-	for i := 0; i < 3; i++ {
-		yy := y + h/4 + int32(i)*h/4
-		aaLine(dc, x+w/3, yy, x+w-1, yy, color, 1.1)
+	c, release := v4IconBegin(dc, r, color)
+	defer release()
+	if c.pen == 0 {
+		return
 	}
+	c.roundRect(3.5, 2.5, 6.0, 8.0, 1.2)
+	c.line(3.5, 5.5, 9.5, 5.5)
 }
 
 // v4PaintRowFixed 按统一中线绘制一行：通栏背景、左缘竖条、居中图标与文本、精确状态灯。

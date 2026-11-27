@@ -366,3 +366,68 @@ func TestV4RowIconTextCentered(t *testing.T) {
 		surface.release()
 	}
 }
+
+// TestV4IconGridGeometry 6 类图标 + 箭头在 13×13 网格内居中且包络符合规范（96/144 DPI）。
+func TestV4IconGridGeometry(t *testing.T) {
+	icons := []struct {
+		name           string
+		draw           func(uintptr, wapi.RECT, uint32)
+		x0, x1, y0, y1 float64
+	}{
+		{"folder", v4FolderIcon, 1.5, 11.5, 2.5, 10.5},
+		{"table", v4TableIcon, 1.5, 11.5, 2.5, 10.5},
+		{"view", v4ViewIcon, 1.0, 12.0, 3.5, 9.5},
+		{"function", v4FunctionIcon, 2.0, 11.0, 2.2, 10.7},
+		{"procedure", v4ProcedureIcon, 1.5, 11.5, 2.5, 10.5},
+		{"column", v4ColumnIcon, 3.5, 9.5, 2.5, 10.5},
+		{"trigger", v4TriggerIcon, 4.4, 8.6, 2.6, 10.4},
+	}
+	for _, dpi := range []int32{96, 144} {
+		for _, ic := range icons {
+			d := makeAnchorWindow()
+			d.dpi = dpi
+			d.painter = newNativePainter(dpi, d.app.theme)
+			scale := float64(dpi) / 96
+			size := int32(math.Round(13 * scale))
+			if size < 13 {
+				size = 13
+			}
+			edge := size + 8
+			surface, pixels, ok := newIconBitmap(0, edge)
+			if !ok {
+				t.Skip("no memory DIB")
+			}
+			for i := range pixels {
+				pixels[i] = 0xFFFFFF
+			}
+			boxR := wapi.RECT{Left: 4, Top: 4, Right: 4 + size, Bottom: 4 + size}
+			ic.draw(surface.dc, boxR, 0x000000)
+			flushIconGDI.Call()
+			minX, maxX, minY, maxY := 1<<30, -1, 1<<30, -1
+			for y := 0; y < int(edge); y++ {
+				for x := 0; x < int(edge); x++ {
+					if pixels[y*int(edge)+x]&0xFFFFFF < 0xE0E0E0 {
+						minX = min(minX, x)
+						maxX = max(maxX, x)
+						minY = min(minY, y)
+						maxY = max(maxY, y)
+					}
+				}
+			}
+			if maxX < 0 {
+				t.Fatalf("dpi=%d %s 未绘制", dpi, ic.name)
+			}
+			cx := (float64(minX+maxX) + 1) / 2
+			cy := (float64(minY+maxY) + 1) / 2
+			want := 4 + float64(size)/2
+			if math.Abs(cx-want) > 1.5 || math.Abs(cy-want) > 1.5 {
+				t.Fatalf("dpi=%d %s 中心 %.1f,%.1f 期望 %.1f,%.1f", dpi, ic.name, cx, cy, want, want)
+			}
+			if float64(minX) < 4+ic.x0*scale-2.5 || float64(maxX)+1 > 4+ic.x1*scale+2.5 ||
+				float64(minY) < 4+ic.y0*scale-2.5 || float64(maxY)+1 > 4+ic.y1*scale+2.5 {
+				t.Fatalf("dpi=%d %s 包络 x %d-%d y %d-%d 超出规范", dpi, ic.name, minX, maxX, minY, maxY)
+			}
+			surface.release()
+		}
+	}
+}
