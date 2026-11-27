@@ -142,6 +142,8 @@ func HandleCompletionNotification(address unsafe.Pointer) {
 		note := (*scintillaNotification)(address)
 		if note.modificationType&scModInsertDelete != 0 {
 			p.revision++
+			// 行号栏随行数增长，万行文件不裁切。
+			p.UpdateGutterWidth(p.deviceDPI(96))
 		}
 	case scnCharAdded:
 		note := (*scintillaNotification)(address)

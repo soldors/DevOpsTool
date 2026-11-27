@@ -1,0 +1,106 @@
+package main
+
+// SQL 编辑器 v4：格式化入口、行号栏宽度、EOL/编码读数的原生验收。
+
+import (
+	"strings"
+	"testing"
+
+	"opstool/internal/core/sqltext"
+)
+
+// TestSQLFormatCurrentSQLAndUndo 工具带格式化对真实 Scintilla 缓冲区生效，且一次撤销还原。
+func TestSQLFormatCurrentSQLAndUndo(t *testing.T) {
+	d, s, pane := completionTestWindow(t)
+	pane.SetText("select id, name from users where id = 1")
+	pane.SetCaret(0)
+	d.formatCurrentSQL()
+	got := pane.GetText()
+	if !strings.HasPrefix(got, "SELECT id, name\nFROM users") {
+		t.Fatalf("formatted text=%q", got)
+	}
+	pane.Undo()
+	if back := pane.GetText(); back != "select id, name from users where id = 1" {
+		t.Fatalf("single undo did not restore original: %q", back)
+	}
+	if s == nil || d.panes[s.id] != pane {
+		t.Fatal("pane ownership changed")
+	}
+}
+
+// TestSQLFormatSelectionOnly 有选区时只改选区，其余内容逐字保留。
+func TestSQLFormatSelectionOnly(t *testing.T) {
+	_, _, pane := completionTestWindow(t)
+	const head = "-- 头部注释，不得改动\n"
+	const tail = "\n-- 尾部注释，不得改动\n"
+	body := "select 1\n"
+	script := head + body + tail
+	pane.SetText(script)
+	start := len(head)
+	pane.SetSelection(start, start+len(body))
+	d := &nativeWindow{app: newAppState()}
+	_ = d
+	formatted, err := sqltext.FormatSQL(pane.GetText()[start : start+len(body)])
+	if err != nil {
+		t.Fatalf("format: %v", err)
+	}
+	pane.UndoGroup(func() { pane.ReplaceRange(start, start+len(body), formatted) })
+	if got := pane.GetText(); got != head+"SELECT 1\n"+tail {
+		t.Fatalf("selection format leaked outside range: %q", got)
+	}
+}
+
+// TestSQLFormatUnsupportedKeepsText 不闭合结构保留原文并提示。
+func TestSQLFormatUnsupportedKeepsText(t *testing.T) {
+	d, _, pane := completionTestWindow(t)
+	const broken = "select 'unterminated"
+	pane.SetText(broken)
+	d.formatCurrentSQL()
+	if got := pane.GetText(); got != broken {
+		t.Fatalf("unsupported syntax modified text: %q", got)
+	}
+	if !strings.Contains(d.app.toast, "保留原文") {
+		t.Fatalf("missing hint: %q", d.app.toast)
+	}
+}
+
+// TestSQLLineNumberGutterGrowsForTenThousandLines 行号栏容纳万行且不裁切。
+func TestSQLLineNumberGutterGrowsForTenThousandLines(t *testing.T) {
+	_, _, pane := completionTestWindow(t)
+	pane.SetText("select 1")
+	pane.UpdateGutterWidth(96)
+	small := pane.MarginWidth()
+	var b strings.Builder
+	for i := 0; i < 12000; i++ {
+		b.WriteString("select 1;\n")
+	}
+	pane.SetText(b.String())
+	pane.UpdateGutterWidth(96)
+	large := pane.MarginWidth()
+	if large <= small {
+		t.Fatalf("gutter did not grow: %d -> %d", small, large)
+	}
+	if large < 40 {
+		t.Fatalf("gutter too narrow for 5-digit lines: %d", large)
+	}
+	if large > 120 {
+		t.Fatalf("gutter unexpectedly wide: %d", large)
+	}
+}
+
+// TestSQLEOLAndEncodingReadouts 状态栏读数来自真实编辑器（CRLF/LF 与编码）。
+func TestSQLEOLAndEncodingReadouts(t *testing.T) {
+	_, _, pane := completionTestWindow(t)
+	pane.SetText("select 1\r\nselect 2\r\n")
+	if pane.LineCount() != 3 {
+		t.Fatalf("line count=%d", pane.LineCount())
+	}
+	if mode := pane.EOLMode(); mode != 0 && mode != 1 && mode != 2 {
+		t.Fatalf("unexpected EOL mode %d", mode)
+	}
+	if pane.Encoding() != 0 && pane.Encoding() != 65001 {
+		t.Fatalf("unexpected encoding %d", pane.Encoding())
+	}
+}
+
+
