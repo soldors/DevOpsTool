@@ -10,6 +10,29 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
+var topBarLabels = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
+
+const (
+	topBarTabInset    = 11
+	topBarTabIcon     = 15
+	topBarTabLabelGap = 6
+	topBarTabMinRight = 4
+)
+
+// Measure both weights when the fonts are built, so selection keeps the same layout.
+func measureTopBarLabels(regular, selected uintptr) [len(moduleOrder)]int32 {
+	var widths [len(moduleOrder)]int32
+	dc, _, _ := createCompatibleDC.Call(0)
+	if dc != 0 {
+		defer deleteDC.Call(dc)
+		for _, m := range moduleOrder {
+			label := topBarLabels[m]
+			widths[m] = max(textWidth(dc, regular, label), textWidth(dc, selected, label))
+		}
+	}
+	return widths
+}
+
 // paintTopBar 绘制顶栏（原型 .titlebar：52 高、27 品牌标、33 高胶囊页签、32 图标、43 全高窗控）。
 func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
@@ -23,7 +46,6 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p.textLeft(dc, box(iconR.Right+px(9), bar.Top, px(64), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)
-	labels := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
 	for i, r := range d.topBarModules(bar, themeButton.Left) {
 		w := r.Right - r.Left
 		if w <= 0 {
@@ -43,12 +65,14 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		if active {
 			txtColor, font = c.Accent, p.tableHead
 		}
-		iconBox := box(r.Left+px(11), r.Top+(r.Bottom-r.Top-px(15))/2, px(15), px(15))
+		iconBox := box(r.Left+px(topBarTabInset), r.Top+(r.Bottom-r.Top-px(topBarTabIcon))/2, px(topBarTabIcon), px(topBarTabIcon))
 		if w >= px(38) {
 			drawModuleGlyph(dc, p, iconBox, m, txtColor)
 		}
-		if w >= px(58) {
-			p.textLeft(dc, box(iconBox.Right+px(6), r.Top, r.Right-(iconBox.Right+px(6))-px(11), r.Bottom-r.Top), font, txtColor, labels[m])
+		textLeft := iconBox.Right + px(topBarTabLabelGap)
+		textRight := r.Right - px(topBarTabMinRight)
+		if textRight-textLeft >= p.topBarLabelWidths[m]+1 {
+			p.textLeft(dc, box(textLeft, r.Top, textRight-textLeft, r.Bottom-r.Top), font, txtColor, topBarLabels[m])
 		}
 		if active {
 			// 原型 ::after：左右内缩 9、底部留 3、高 2
@@ -100,14 +124,33 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(moduleOrder)]wapi.RECT {
 	px := d.px
 	left := bar.Left + px(16) + px(27) + px(9) + px(64) + px(14)
-	available := max(0, controlsLeft-left-px(12))
 	gap := px(2)
-	slotWidth := max(0, (available-gap*int32(len(moduleOrder)-1))/int32(len(moduleOrder)))
+	count := int32(len(moduleOrder))
+	available := max(0, controlsLeft-left-px(12)-gap*(count-1))
+	labelOffset := px(topBarTabInset) + px(topBarTabIcon) + px(topBarTabLabelGap)
+	var widths [len(moduleOrder)]int32
+	var total int32
+	for _, m := range moduleOrder {
+		// Reserve one extra physical pixel for glyph overhang.
+		labelWidth := d.painter.topBarLabelWidths[m]
+		widths[m] = labelOffset + labelWidth + 1
+		if labelWidth == 0 {
+			widths[m] = px(moduleNavWidth(m)) - px(topBarTabInset)
+		}
+		total += widths[m]
+	}
+	// Compact windows use the trailing padding to keep the labels visible.
+	padding := min(px(topBarTabInset), max(px(topBarTabMinRight), (available-total)/count))
+	compactWidth := total+padding*count > available
 	var tabs [len(moduleOrder)]wapi.RECT
 	tabH := px(33)
 	top := bar.Top + (bar.Bottom-bar.Top-tabH)/2
 	for index, m := range moduleOrder {
-		w := min(px(moduleNavWidth(m)), slotWidth)
+		w := widths[m] + padding
+		if compactWidth {
+			// A small monitor can force the window below its nominal minimum width.
+			w = available / count
+		}
 		tabs[index] = box(left, top, w, tabH)
 		left = tabs[index].Right + gap
 	}

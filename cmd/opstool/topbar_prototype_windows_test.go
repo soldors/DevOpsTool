@@ -90,6 +90,70 @@ func TestTopBarCloseHoverInk(t *testing.T) {
 	}
 }
 
+func TestTopBarModuleLabelsRenderInFull(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	labels := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
+	for _, dpi := range []int32{96, 120, 144, 192} {
+		for _, width := range []int32{760, 1000} {
+			t.Run(fmt.Sprintf("%d%%-%d", dpi*100/96, width), func(t *testing.T) {
+				d := &nativeWindow{dpi: dpi, app: newAppState()}
+				d.painter = newNativePainter(dpi, d.app.theme)
+				defer d.painter.release()
+				d.paintHover = &d.windowHover
+				edge := d.px(width)
+				surface, pixels, ok := newIconBitmap(0, edge)
+				if !ok {
+					t.Fatal("create a memory DIB for top-bar sampling")
+				}
+				defer surface.release()
+				refEdge := d.px(100)
+				ref, reference, ok := newIconBitmap(0, refEdge)
+				if !ok {
+					t.Fatal("create a memory DIB for the full label")
+				}
+				defer ref.release()
+
+				bar := d.computeLayout(box(0, 0, edge, d.px(520))).topBar
+				theme, _, _ := d.topBarControls(bar)
+				tabs := d.topBarModules(bar, theme.Left)
+				colors := d.painter.col()
+				for i, tab := range tabs {
+					d.app.module = moduleOrder[i]
+					if got := d.topBarModules(bar, theme.Left); got != tabs {
+						t.Fatalf("selecting %s moved the module tabs", labels[i])
+					}
+					d.hits.reset()
+					d.paintTopBar(surface.dc, layout{topBar: bar})
+					h := tab.Bottom - tab.Top
+					refRect := box(0, 0, refEdge, h)
+					d.painter.fillRect(ref.dc, refRect, colors.Panel)
+					d.painter.textLeft(ref.dc, refRect, d.painter.tableHead, colors.Accent, labels[i])
+					flushIconGDI.Call()
+
+					left := tab.Left + d.px(11) + d.px(15) + d.px(6)
+					textW := textWidth(ref.dc, d.painter.tableHead, labels[i])
+					if textW <= 0 || left+textW >= tab.Right {
+						t.Errorf("%s: full label needs %d pixels, tab has %d after the icon", labels[i], textW, tab.Right-left)
+						continue
+					}
+				compareLabel:
+					for y := d.px(5); y < h-d.px(5); y++ {
+						actualRow := int((tab.Top+y)*edge + left)
+						refRow := int(y * refEdge)
+						for x := 0; x < int(textW); x++ {
+							if pixels[actualRow+x]&0xffffff != reference[refRow+x]&0xffffff {
+								t.Errorf("%s: selected label differs from its full rendering at (%d, %d)", labels[i], x, y)
+								break compareLabel
+							}
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
 // TestTopBarHitOwnership 命中归属：空白拖动、胶囊/图标/窗控可点。
 func TestTopBarHitOwnership(t *testing.T) {
 	d := makeAnchorWindow()
@@ -181,9 +245,3 @@ func TestTopBarModuleSwitchFocusRestore(t *testing.T) {
 }
 
 func px27(d *nativeWindow) int32 { return d.px(27) }
-
-
-
-
-
-

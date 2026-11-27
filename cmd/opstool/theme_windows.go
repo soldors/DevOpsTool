@@ -182,13 +182,14 @@ type nativePainter struct {
 	brush, pen                                        uintptr
 	iconPens                                          map[iconPenKey]uintptr
 	iconBitmaps                                       map[iconBitmapKey]paintBuffer
+	topBarLabelWidths                                 [len(moduleOrder)]int32
 	theme                                             themeState
 }
 
 func newNativePainter(dpi int32, theme themeState) nativePainter {
 	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
 	pen, _, _ := getStockObject.Call(19)   // DC_PEN
-	return nativePainter{
+	p := nativePainter{
 		brush: brush, pen: pen, theme: theme,
 		iconPens: make(map[iconPenKey]uintptr), iconBitmaps: make(map[iconBitmapKey]paintBuffer),
 		text:       makeNativeFont(14, 400, dpi),
@@ -207,6 +208,8 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		metric:     makeSpecFont(fontMetric, dpi),
 		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
 	}
+	p.topBarLabelWidths = measureTopBarLabels(p.table, p.tableHead)
+	return p
 }
 
 // col 返回当前主题的颜色令牌。
