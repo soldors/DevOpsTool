@@ -16,73 +16,77 @@ import (
 )
 
 const (
-	sciSetText                = 2181
-	sciGetText                = 2182
-	sciGetTextLength          = 2183
-	sciSetCodePage            = 2037
-	sciSetILexer              = 4033
-	sciSetKeywords            = 4005
-	sciSetTechnology          = 2630
-	sciSetMarginWidth         = 2242
-	sciGetLineCount           = 2154
-	sciSetIndent              = 2122
-	sciSetUseTabs             = 2124
-	sciSetLineIndentation     = 2126
-	sciGetLineIndentation     = 2127
-	sciGetLineIndentPosition  = 2128
-	sciGetLineEndPosition     = 2136
-	sciSetTabIndents          = 2260
-	sciSetBackSpaceUnIndents  = 2262
-	sciGetCharAt              = 2007
-	sciBraceHighlight         = 2351
-	sciBraceBadLight          = 2352
-	sciBraceMatch             = 2353
-	sciBeginUndoAction        = 2078
-	sciEndUndoAction          = 2079
-	sciReplaceSel             = 2170
-	sciTextWidth              = 2276
-	sciGetEOLMode             = 2030
-	sciSetEOLMode             = 2031
-	sciGetCodePage            = 2137
-	sciGetMarginWidth         = 2243
-	sciUndo                   = 2176
-	styleDefault              = 32
-	sciSetMarginType          = 2240
-	sciStyleClearAll          = 2050
-	sciStyleSetFore           = 2051
-	sciStyleSetBack           = 2052
-	sciStyleSetSizeFractional = 2061
-	sciStyleSetFont           = 2056
-	sciTextHeight             = 2279
-	sciSetExtraAscent         = 2525
-	sciStyleSetItalic         = 2058
-	sciSetExtraDescent        = 2527
-	sciSetSelBack             = 2068
-	sciSetSelFore             = 2067
-	sciSetCaretFore           = 2069
-	sciSetTabWidth            = 2036
-	sciSetMarginLeft          = 2155
-	sciSetMarginRight         = 2157
-	sciSetScrollWidth         = 2274
-	sciTrackScrollWidth       = 2516
-	sciSetCaretLineBack       = 2098
-	sciShowCaretLine          = 2096
-	sciEmptyUndoBuffer        = 2175
-	sciGetStyleAt             = 2010
-	sciColourise              = 4003
-	sciGotoPos                = 2025
-	sciSetSel                 = 2160
-	sciGetCurrentPos          = 2008
-	sciGetAnchor              = 2009
-	sciGetSelectionStart      = 2143
-	sciGetSelectionEnd        = 2145
-	sciLineFromPosition       = 2166
-	sciGetColumn              = 2129
-	sciSetFirstVisibleLine    = 2613
-	sciGetFirstVisibleLine    = 2152
-	sciSetFontQuality         = 2611
-	fontQualityLCDOptimized   = 3
-	styleLineNumber           = 33
+	sciSetText                   = 2181
+	sciGetText                   = 2182
+	sciGetTextLength             = 2183
+	sciSetCodePage               = 2037
+	sciSetILexer                 = 4033
+	sciSetKeywords               = 4005
+	sciSetTechnology             = 2630
+	sciSetMarginWidth            = 2242
+	sciGetLineCount              = 2154
+	sciSetIndent                 = 2122
+	sciSetUseTabs                = 2124
+	sciSetLineIndentation        = 2126
+	sciGetLineIndentation        = 2127
+	sciGetLineIndentPosition     = 2128
+	sciGetLineEndPosition        = 2136
+	sciSetTabIndents             = 2260
+	sciSetBackSpaceUnIndents     = 2262
+	sciGetCharAt                 = 2007
+	sciBraceHighlight            = 2351
+	sciBraceBadLight             = 2352
+	sciBraceMatch                = 2353
+	sciBeginUndoAction           = 2078
+	sciEndUndoAction             = 2079
+	sciReplaceSel                = 2170
+	sciTextWidth                 = 2276
+	sciGetEOLMode                = 2030
+	sciSetEOLMode                = 2031
+	sciGetCodePage               = 2137
+	sciGetMarginWidth            = 2243
+	sciUndo                      = 2176
+	styleDefault                 = 32
+	sciSetMarginType             = 2240
+	sciStyleClearAll             = 2050
+	sciStyleSetFore              = 2051
+	sciStyleSetBack              = 2052
+	sciStyleSetSizeFractional    = 2061
+	sciStyleSetFont              = 2056
+	sciTextHeight                = 2279
+	sciSetExtraAscent            = 2525
+	sciStyleSetItalic            = 2058
+	sciSetExtraDescent           = 2527
+	sciSetSelBack                = 2068
+	sciSetSelFore                = 2067
+	sciSetCaretFore              = 2069
+	sciSetTabWidth               = 2036
+	sciSetMarginLeft             = 2155
+	sciSetMarginBackN            = 2252
+	sciSetCaretWidth             = 2188
+	sciSetCaretLineVisibleAlways = 2519
+	marginTypeBack               = 2
+	sciSetMarginRight            = 2157
+	sciSetScrollWidth            = 2274
+	sciTrackScrollWidth          = 2516
+	sciSetCaretLineBack          = 2098
+	sciShowCaretLine             = 2096
+	sciEmptyUndoBuffer           = 2175
+	sciGetStyleAt                = 2010
+	sciColourise                 = 4003
+	sciGotoPos                   = 2025
+	sciSetSel                    = 2160
+	sciGetCurrentPos             = 2008
+	sciGetAnchor                 = 2009
+	sciGetSelectionStart         = 2143
+	sciGetSelectionEnd           = 2145
+	sciLineFromPosition          = 2166
+	sciGetColumn                 = 2129
+	sciSetFirstVisibleLine       = 2613
+	sciGetFirstVisibleLine       = 2152
+	sciSetFontQuality            = 2611
+	fontQualityLCDOptimized      = 3
+	styleLineNumber              = 33
 
 	wmKeyDown   = 0x0100
 	wmChar      = 0x0102
@@ -213,16 +217,16 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	)
 	if dark {
 		fg, bg = 0xD5DBE5, 0x12171E
-		caret, selBack, selFore = 0xD5DBE5, 0x222643, 0xE4E9F1
-		lineBack = 0x161B23
-		lineFg, lineBg = 0x3D4655, 0x141920
+		caret, selBack, selFore = 0x7C78F8, 0x222643, 0xE4E9F1
+		lineBack = 0x1C2330
+		lineFg, lineBg = 0x556070, 0x141920
 		comment, number, keyword, strColor = 0x5F6A7D, 0xF78C6C, 0xC792EA, 0xC3E88D
 		functionColor = 0x82AAFF
 	} else {
 		fg, bg = 0x383A42, 0xFFFFFF
-		caret, selBack, selFore = 0x383A42, 0xEDEEFF, 0x383A42
-		lineBack = 0xF8F9FB
-		lineFg, lineBg = 0xC6CCD6, 0xF8F9FB
+		caret, selBack, selFore = 0x4F46E5, 0xEDEEFF, 0x383A42
+		lineBack = 0xF6F8FC
+		lineFg, lineBg = 0x9AA3B2, 0xF8F9FB
 		comment, number, keyword, strColor = 0xA0A1A7, 0x986801, 0xA626A4, 0x50A14F
 		functionColor = 0x4078F2
 	}
@@ -251,8 +255,15 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.gutterDPI, p.gutterDigits = dpi, 0
 	p.braceCache = false
 	p.UpdateGutterWidth()
-	p.send(sciSetMarginWidth, 1, 0)
-	p.send(sciSetMarginLeft, 0, uintptr((8*dpi+48)/96))
+	// 行号槽与代码区之间 1px 分割线（Margin 1 作为背景色窄边）。
+	separator := 0xE4E8EE
+	if dark {
+		separator = 0x252D3A
+	}
+	p.send(sciSetMarginType, 1, marginTypeBack)
+	p.send(sciSetMarginWidth, 1, 1)
+	p.send(sciSetMarginBackN, 1, uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
+	p.send(sciSetMarginLeft, 0, uintptr((12*dpi+48)/96))
 	p.send(sciSetMarginRight, 0, uintptr((8*dpi+48)/96))
 	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciTrackScrollWidth, 1, 0)
@@ -261,6 +272,8 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetSelFore, 1, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
 	p.send(sciSetCaretLineBack, uintptr(xc.RGB(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
 	p.send(sciShowCaretLine, 1, 0)
+	p.send(sciSetCaretLineVisibleAlways, 1, 0)
+	p.send(sciSetCaretWidth, 2, 0)
 	p.send(sciSetElementColour, 0, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)))|0xFF000000)
 	p.send(sciSetElementColour, 1, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg)))|0xFF000000)
 	p.send(sciSetElementColour, 2, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore)))|0xFF000000)

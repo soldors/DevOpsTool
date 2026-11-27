@@ -511,11 +511,15 @@ func (d *nativeWindow) verifyControls() error {
 
 // verifySQLControls exercises the assembled window and real Scintilla selection.
 func (d *nativeWindow) verifySQLControls() error {
+	// v6：连接选择为悬浮弹窗，不再挤占编辑器布局。
 	d.dispatch(act("conn-open", "", 0))
-	if r := d.layout.connPicker; !d.connPicker.open || r.Bottom <= r.Top || r.Bottom > d.layout.editor.Top {
-		return fmt.Errorf("连接选择区未出现在编辑器上方")
+	if r := d.toolbarRects[0]; r.Bottom <= r.Top || r.Bottom > d.layout.editor.Top {
+		return fmt.Errorf("连接选择触发框未出现在编辑器上方")
 	}
-	d.dispatch(act("conn-open", "", 0))
+	if !d.toolPopup.open {
+		return fmt.Errorf("连接选择弹窗未打开")
+	}
+	d.closeToolPopup()
 
 	pane := d.panes[d.sessionID()]
 	d.shortcut(editor.Find)
