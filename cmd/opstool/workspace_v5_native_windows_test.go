@@ -128,3 +128,33 @@ func TestV5ThemeSwitchAppliesToScintilla(t *testing.T) {
 		t.Fatal("切回浅色后 Scintilla 未更新")
 	}
 }
+
+// TestV5SplitterHitRegistered 绘制阶段必须注册 splitter 命中（否则拖动失效）。
+func TestV5SplitterHitRegistered(t *testing.T) {
+	d, _ := v5PaneWindow(t)
+	wapi.SetWindowPos(d.hwnd, 0, 0, 0, d.px(1280), d.px(860), 0x0002|0x0004)
+	var cr wapi.RECT
+	wapi.GetClientRect(d.hwnd, &cr)
+	d.layout = d.computeLayout(cr)
+	surface, _, ok := newIconBitmap(0, d.px(1280))
+	if !ok {
+		t.Skip("no memory DIB")
+	}
+	defer surface.release()
+	d.paintFrame(surface.dc, d.layout.client, false)
+	found := false
+	for _, r := range d.hits.regions {
+		if r.action.kind == "splitter" {
+			found = true
+			if r.rect != d.layout.splitter {
+				t.Fatalf("splitter 命中区与布局不一致: %+v vs %+v", r.rect, d.layout.splitter)
+			}
+			if r.rect.Bottom-r.rect.Top < d.px(6) {
+				t.Fatalf("拖拽热区过窄: %d", r.rect.Bottom-r.rect.Top)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("未注册 splitter 命中区")
+	}
+}
