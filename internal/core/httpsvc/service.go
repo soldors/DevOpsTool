@@ -58,6 +58,15 @@ type Response struct {
 	StageTLS        time.Duration `json:"stageTlsNanos,omitempty"`
 	StageFirstByte  time.Duration `json:"stageFirstByteNanos,omitempty"`
 	StagesCollected uint32        `json:"stagesCollected,omitempty"`
+
+	// 逻辑身份与尝试序号（G79 审计对账；独立发送 Attempt=1）。
+	LogicalID string `json:"logicalId,omitempty"`
+	Attempt   int    `json:"attempt,omitempty"`
+}
+
+// AuditCorrelation 声明本次发送的归属链（审计对账 G79）。
+func (r *Response) AuditCorrelation() core.AttemptInfo {
+	return core.AttemptInfo{CorrID: r.LogicalID, Attempt: r.Attempt}
 }
 
 // StagesCollected 位标志。
@@ -130,45 +139,9 @@ func redirectPolicy(req *http.Request, via []*http.Request) error {
 }
 
 // Send 同步发送请求并返回响应；事件按 sending → 终态发布。
+// 实现体在 retry.go 的 sendOnce（Send 与 SendRetry 共用同一语义）。
 func (s *Service) Send(ctx context.Context, frozen apicfg.FrozenRequest, secrets core.Secrets, limit int) (core.RequestID, *Response, error) {
-	if limit <= 0 {
-		limit = core.PreviewByteLimit
-	}
-	if err := validate(frozen); err != nil {
-		return "", nil, err
-	}
-	if err := validateOutboundAuth(frozen, secrets); err != nil {
-		return "", nil, err
-	}
-	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return "", nil, core.NewError(core.ErrState, "http.send", "服务已关闭", nil)
-	}
-	if err := ctx.Err(); err != nil {
-		s.mu.Unlock()
-		return "", nil, classify("http.send", err, secrets)
-	}
-	id := core.NewRequestID()
-	timeout := timeoutOf(frozen)
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	s.tasks[string(id)] = &activeRequest{id: string(id), cancel: cancel}
-	s.wg.Add(1)
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		delete(s.tasks, string(id))
-		s.mu.Unlock()
-		s.wg.Done()
-		cancel()
-	}()
-
-	s.publish(string(id), "sending", nil, nil)
-	resp, err := s.execute(runCtx, string(id), frozen, secrets, limit, outboundSecrets(frozen, secrets))
-	if err != nil {
-		return id, nil, err
-	}
-	return id, resp, nil
+	return s.sendOnce(ctx, frozen, secrets, limit, 1)
 }
 
 // Cancel 取消进行中的请求。
@@ -261,12 +234,12 @@ func timeoutOf(f apicfg.FrozenRequest) time.Duration {
 }
 
 // execute 构建请求、发送并读取响应。
-func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int, redact map[string]string) (*Response, error) {
+func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest, secrets core.Secrets, limit int, redact map[string]string, attempt int) (*Response, error) {
 	guard := buildOutboundGuard(f)
 	req, err := buildRequest(context.WithValue(ctx, redirectGuardKey{}, guard), f, secrets)
 	if err != nil {
 		ce := err
-		s.publish(id, "failed", nil, ce)
+		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
 		return nil, ce
 	}
 	started := time.Now()
@@ -279,7 +252,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 		if ce.Kind == core.ErrCanceled {
 			state = "canceled"
 		}
-		s.publish(id, state, nil, ce)
+		s.publish(id, state, nil, ce, f.RequestID, attempt)
 		return nil, ce
 	}
 	defer httpResp.Body.Close()
@@ -326,7 +299,7 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	if readErr != nil {
 		ce := classify("http.read", readErr, redact)
 		ce.Message = "响应读取中断: " + ce.Message
-		s.publish(id, "failed", nil, ce)
+		s.publish(id, "failed", nil, ce, f.RequestID, attempt)
 		return nil, ce
 	}
 	if n > limit {
@@ -340,8 +313,11 @@ func (s *Service) execute(ctx context.Context, id string, f apicfg.FrozenRequest
 	resp.StageDNS, resp.StageConnect, resp.StageTLS, resp.StageFirstByte =
 		stages.dns, stages.connect, stages.tls, stages.firstByte
 	resp.StagesCollected = stages.mask()
+	// 逻辑身份与尝试序号（G79 审计对账）。
+	resp.LogicalID = f.RequestID
+	resp.Attempt = attempt
 	// 事件载荷的正文预览单独限幅（UI 不需要完整预览）。
-	s.publish(id, "succeeded", eventResponse(resp), nil)
+	s.publish(id, "succeeded", eventResponse(resp), nil, f.RequestID, attempt)
 	return resp, nil
 }
 
@@ -548,13 +524,15 @@ func isAddressError(msg string) bool {
 	return false
 }
 
-func (s *Service) publish(id string, state string, payload any, err *core.Error) {
+func (s *Service) publish(id string, state string, payload any, err *core.Error, corrID string, attempt int) {
 	s.events.Publish(core.Event{
 		Kind:    core.EventHTTPRequest,
 		ID:      id,
 		State:   state,
 		Payload: payload,
 		Err:     err,
+		CorrID:  corrID,
+		Attempt: attempt,
 	})
 }
 

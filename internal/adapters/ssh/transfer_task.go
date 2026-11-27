@@ -1,0 +1,320 @@
+package ssh
+
+// G78 · SFTP 下载任务恢复接口。
+//
+// 契约：
+//   - 任务 = 冻结的资产/远端源/本地目标/覆盖授权（TransferTaskSpec）；
+//     每次尝试拥有独立 TransferID，可经 TaskID 关联同链全部尝试；
+//   - 重试采用从头重试交付（无续传）：临时文件 + 原子提交语义不变；
+//   - 每次提交前检查目标变化并按原有确认规则处置：目标存在且无覆盖
+//     授权 → 目标冲突拒绝（原文件保留）；有授权 → 允许覆盖提交；
+//   - 状态至少覆盖 在途/取消/断连(失败)/目标冲突/成功；
+//   - 失败、取消、关闭后临时文件清空、任务占用释放；并发任务与事件
+//     彼此隔离（事件载荷携带 TaskID 与尝试序号）。
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"opstool/internal/core"
+)
+
+// TransferTaskSpec 冻结一次下载任务的资产与授权（重试链共用，不可变）。
+type TransferTaskSpec struct {
+	TaskID     string       `json:"taskId"`     // 逻辑任务身份（task-…）
+	AssetID    core.AssetID `json:"assetId"`    // 发起资产（可为空）
+	Target     core.Target  `json:"target"`     // 冻结连接目标（地址/端口/驱动）
+	RemotePath string       `json:"remotePath"` // 冻结远端源
+	LocalPath  string       `json:"localPath"`  // 冻结本地目标
+	Overwrite  bool         `json:"overwrite"`  // 冻结覆盖授权
+	// TargetFingerprint 是覆盖授权绑定的目标内容指纹（G81，SHA256 hex；
+	// "" = 授权时目标不存在）。空值在首次提交时按当前目标状态自动绑定；
+	// 其后每次尝试与提交都复核，外部新建/替换即冲突拒绝。
+	TargetFingerprint string  `json:"targetFingerprint,omitempty"`
+	CreatedAt         time.Time `json:"createdAt"`
+}
+
+// NewTransferTaskSpec 生成带身份的冻结任务描述。
+func NewTransferTaskSpec(assetID core.AssetID, t core.Target, remotePath, localPath string, overwrite bool) TransferTaskSpec {
+	return TransferTaskSpec{
+		TaskID:     core.NewID("task"),
+		AssetID:    assetID,
+		Target:     t,
+		RemotePath: remotePath,
+		LocalPath:  localPath,
+		Overwrite:  overwrite,
+		CreatedAt:  time.Now(),
+	}
+}
+
+// TaskState 是任务级聚合状态（由最近一次尝试的终态决定）。
+type TaskState string
+
+const (
+	TaskIdle      TaskState = "idle"            // 已登记，尚无尝试
+	TaskInFlight  TaskState = "in-flight"       // 尝试进行中
+	TaskSucceeded TaskState = "succeeded"       // 最近尝试成功
+	TaskCanceled  TaskState = "canceled"        // 最近尝试被取消
+	TaskConflict  TaskState = "target-conflict" // 目标冲突（需重新确认覆盖授权）
+	TaskFailed    TaskState = "failed"          // 最近尝试失败（断连、远端缺失等）
+)
+
+// Terminal 报告任务是否处于终态。
+func (s TaskState) Terminal() bool {
+	switch s {
+	case TaskSucceeded, TaskCanceled, TaskConflict, TaskFailed:
+		return true
+	}
+	return false
+}
+
+type taskRecord struct {
+	spec        TransferTaskSpec
+	targetBound bool // G81：覆盖授权是否已绑定目标内容指纹
+	attempts    []core.TransferID
+	state       TaskState
+	lastErr     *core.Error
+}
+
+// DownloadTask 提交下载任务（G78）：冻结资产/远端/目标/覆盖授权，
+// 立即发起第 1 次尝试。目标存在且无覆盖授权时同步拒绝（ErrState，
+// 原文件保留，任务置为 target-conflict），不产生尝试。
+func (m *TransferManager) DownloadTask(parent context.Context, spec TransferTaskSpec,
+	s core.Secrets, onProgress func(TransferProgress)) (core.TransferID, error) {
+
+	if spec.TaskID == "" {
+		return "", core.NewError(core.ErrInvalid, "sftp.task", "缺少任务身份", nil)
+	}
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.task", "管理器已关闭", nil)
+	}
+	if _, dup := m.taskRecords[spec.TaskID]; dup {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.task", "任务身份已存在", nil)
+	}
+	m.taskRecords[spec.TaskID] = &taskRecord{spec: spec, state: TaskIdle}
+	m.mu.Unlock()
+	return m.submitAttempt(parent, spec, s, onProgress)
+}
+
+// RetryTask 用同一冻结任务发起新尝试（从头重试交付）。
+// 新 TransferID 独立生成，经 TaskID + 尝试序号与上次尝试关联。
+// 仅允许从失败/取消/冲突终态重试；在途或已成功任务拒绝重复提交。
+func (m *TransferManager) RetryTask(parent context.Context, taskID string,
+	s core.Secrets, onProgress func(TransferProgress)) (core.TransferID, error) {
+
+	m.mu.Lock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrNotFound, "sftp.task", "任务不存在", nil)
+	}
+	if m.closed {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.task", "管理器已关闭", nil)
+	}
+	if rec.state == TaskInFlight {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.task", "任务仍在途，不能重复提交", nil)
+	}
+	if rec.state == TaskSucceeded {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.task", "任务已成功交付，无需重试", nil)
+	}
+	spec := rec.spec
+	m.mu.Unlock()
+	return m.submitAttempt(parent, spec, s, onProgress)
+}
+
+// submitAttempt 登记并启动一次尝试；提交前做目标变化检查。
+func (m *TransferManager) submitAttempt(parent context.Context, spec TransferTaskSpec,
+	s core.Secrets, onProgress func(TransferProgress)) (core.TransferID, error) {
+
+	if err := parent.Err(); err != nil {
+		return "", core.NewError(core.ErrCanceled, "sftp.task", "任务已取消", err)
+	}
+	// 目标变化检查（按原有确认规则处置）：
+	//   - 目标存在且无覆盖授权 → 冲突拒绝；
+	//   - 有覆盖授权 → 绑定（首次）或复核（重试）目标内容指纹（G81）：
+	//     授权后目标被外部新建/替换 → 冲突拒绝，保留现有文件。
+	actual, fpErr := fingerprintTarget(spec.LocalPath)
+	if fpErr != nil {
+		return "", core.NewError(core.ErrStorage, "sftp.task", "无法读取目标文件状态", fpErr)
+	}
+	var boundFingerprint string
+	m.mu.Lock()
+	rec, ok := m.taskRecords[spec.TaskID]
+	if !ok {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrNotFound, "sftp.task", "任务不存在", nil)
+	}
+	if rec.state == TaskInFlight {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.task", "任务仍在途，不能重复提交", nil)
+	}
+	if actual != "" && !spec.Overwrite {
+		rec.state = TaskConflict
+		rec.lastErr = errTargetConflict()
+		m.mu.Unlock()
+		return "", errTargetConflict()
+	}
+	if spec.Overwrite {
+		if !rec.targetBound {
+			// 首次提交：把覆盖授权绑定到当前目标状态（存在→内容；不存在→空）。
+			rec.spec.TargetFingerprint = actual
+			rec.targetBound = true
+		} else if actual != rec.spec.TargetFingerprint {
+			rec.state = TaskConflict
+			rec.lastErr = errTargetReplaced()
+			m.mu.Unlock()
+			return "", errTargetReplaced()
+		}
+		boundFingerprint = rec.spec.TargetFingerprint
+	}
+	spec = rec.spec // 重试链共用绑定后的冻结任务
+
+	if m.closed {
+		m.mu.Unlock()
+		return "", core.NewError(core.ErrState, "sftp.task", "管理器已关闭", nil)
+	}
+	id := core.NewTransferID()
+	meta := attemptMeta{taskID: spec.TaskID, attemptIndex: len(rec.attempts) + 1, targetFingerprint: boundFingerprint}
+	rec.attempts = append(rec.attempts, id)
+	rec.state = TaskInFlight
+	rec.lastErr = nil
+	ctx, cancel := context.WithCancel(parent)
+	m.tasks[id] = &transferTask{id: id, cancel: cancel, taskID: spec.TaskID, attemptIndex: meta.attemptIndex}
+	m.wg.Add(1)
+	m.mu.Unlock()
+
+	go m.run(ctx, id, m.targetOf(spec), s, spec.RemotePath, spec.LocalPath,
+		DownloadOptions{Overwrite: spec.Overwrite}, onProgress, cancel, meta)
+	return id, nil
+}
+
+// targetOf 返回冻结的连接目标（资产→凭据解析由调用方完成，
+// 本接口接受已冻结的直连目标）。
+func (m *TransferManager) targetOf(spec TransferTaskSpec) core.Target {
+	return spec.Target
+}
+
+// TaskState 返回任务当前聚合状态、尝试次数与最近错误。
+func (m *TransferManager) TaskState(taskID string) (TaskState, int, *core.Error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		return "", 0, core.NewError(core.ErrNotFound, "sftp.task", "任务不存在", nil)
+	}
+	return rec.state, len(rec.attempts), rec.lastErr
+}
+
+// TaskAttempts 返回任务链上的全部尝试身份（按提交顺序）。
+func (m *TransferManager) TaskAttempts(taskID string) []core.TransferID {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		return nil
+	}
+	return append([]core.TransferID(nil), rec.attempts...)
+}
+
+// TaskSpec 返回任务的冻结描述副本。
+func (m *TransferManager) TaskSpec(taskID string) (TransferTaskSpec, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		return TransferTaskSpec{}, false
+	}
+	return rec.spec, true
+}
+
+// markTaskTerminal 在终态事件发布之前把任务聚合状态落为终态（G80）。
+// 终态回调内立即调用 TaskState / RetryTask 因此可行；旧尝试此后不再
+// 改写任务状态（清理只回收运行身份），不会覆盖回调中已提交的新尝试。
+func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutcome, err *core.Error) {
+	if taskID == "" {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		return
+	}
+	switch {
+	case outcome != nil:
+		rec.state = TaskSucceeded
+		rec.lastErr = nil
+	case err != nil && core.IsKind(err, core.ErrCanceled):
+		rec.state = TaskCanceled
+		rec.lastErr = err
+	case err != nil && isTargetConflictError(err):
+		rec.state = TaskConflict
+		rec.lastErr = err
+	default:
+		rec.state = TaskFailed
+		rec.lastErr = err
+	}
+}
+
+// ReconfirmOverwrite 在原任务链内重新确认覆盖授权（G81 接线口）：
+// 把授权重新绑定到目标当前内容（不存在则绑定空指纹），随后
+// RetryTask 即可完整提交。仅允许从终态调用（在途拒绝）。
+func (m *TransferManager) ReconfirmOverwrite(taskID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		return core.NewError(core.ErrNotFound, "sftp.task", "任务不存在", nil)
+	}
+	if m.closed {
+		return core.NewError(core.ErrState, "sftp.task", "管理器已关闭", nil)
+	}
+	if rec.state == TaskInFlight {
+		return core.NewError(core.ErrState, "sftp.task", "任务仍在途，不能重新确认", nil)
+	}
+	actual, err := fingerprintTarget(rec.spec.LocalPath)
+	if err != nil {
+		return core.NewError(core.ErrStorage, "sftp.task", "无法读取目标文件状态", err)
+	}
+	rec.spec.Overwrite = true
+	rec.spec.TargetFingerprint = actual
+	rec.targetBound = true
+	return nil
+}
+
+// fingerprintTarget 计算目标文件当前内容指纹（SHA256 hex）；
+// 目标不存在返回 ("", nil)。
+func fingerprintTarget(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// isTargetConflictError 识别目标覆盖冲突（提交检查与提交竞态共用文案）。
+func isTargetConflictError(err *core.Error) bool {
+	return err != nil && core.IsKind(err, core.ErrState) &&
+		(strings.Contains(err.Message, "目标文件已存在") ||
+			strings.Contains(err.Message, "目标文件已变化") ||
+			strings.Contains(err.Message, "目标已被其他程序创建"))
+}

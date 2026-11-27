@@ -40,6 +40,8 @@ func RecordForSFTP(ev core.Event, target string, started time.Time) (Record, boo
 		rec.Counts = map[string]int64{"bytes": bytes}
 		rec.Duration = elapsed
 	}
+	applyCorrelation(&rec, ev.Payload) // G79：成功载荷自带任务身份时自动对账
+	applyEventCorrelation(&rec, ev)    // G80：失败/取消终态由事件自带归属
 	return rec, true
 }
 
