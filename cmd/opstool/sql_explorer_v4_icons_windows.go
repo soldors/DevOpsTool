@@ -371,8 +371,22 @@ func v4ViewIcon(dc uintptr, r wapi.RECT, color uint32) {
 	if c.pen == 0 {
 		return
 	}
-	c.bezier(1.0, 6.5, 3.2, 2.5, 9.8, 2.5, 12.0, 6.5)
-	c.bezier(12.0, 6.5, 9.8, 10.5, 3.2, 10.5, 1.0, 6.5)
+	// 眼睛外廓为单一闭合路径（上下两条三次贝塞尔 + CloseFigure）。
+	var path uintptr
+	if ok, _, _ := gdipCreatePath.Call(0, uintptrOfPtr(&path)); ok != 0 || path == 0 {
+		return
+	}
+	defer gdipDeletePath.Call(path)
+	gdipAddPathBezier.Call(path, uintptrOfFloat(c.px(1.0)), uintptrOfFloat(c.py(6.5)),
+		uintptrOfFloat(c.px(3.2)), uintptrOfFloat(c.py(2.5)),
+		uintptrOfFloat(c.px(9.8)), uintptrOfFloat(c.py(2.5)),
+		uintptrOfFloat(c.px(12.0)), uintptrOfFloat(c.py(6.5)))
+	gdipAddPathBezier.Call(path, uintptrOfFloat(c.px(12.0)), uintptrOfFloat(c.py(6.5)),
+		uintptrOfFloat(c.px(9.8)), uintptrOfFloat(c.py(10.5)),
+		uintptrOfFloat(c.px(3.2)), uintptrOfFloat(c.py(10.5)),
+		uintptrOfFloat(c.px(1.0)), uintptrOfFloat(c.py(6.5)))
+	gdipClosePathFigure.Call(path)
+	gdipDrawPath.Call(c.g, c.pen, path)
 	c.ellipse(6.5, 6.5, 1.6, 1.6)
 }
 
