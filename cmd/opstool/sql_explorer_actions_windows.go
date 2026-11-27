@@ -113,6 +113,8 @@ func (d *nativeWindow) explorerAction(a action) {
 		}
 	case "explorer-open":
 		d.explorerOpenNode(s, n)
+	case "explorer-menu-item":
+		d.explorerMenuChoose(int(a.n))
 	case "explorer-retry":
 		d.loadExplorer(s, n, n.retryOffset, "")
 	case "explorer-more":
@@ -120,7 +122,18 @@ func (d *nativeWindow) explorerAction(a action) {
 			d.loadExplorer(s, n, n.nextOffset, "")
 		}
 	case "explorer-menu":
-		d.showExplorerMenu(s, n, a, nil)
+		// v5：自定义 GDI+ 浮层菜单，锚点为命中区域左下角。
+		var pt wapi.POINT
+		for _, h := range d.hits.regions {
+			if h.action == a {
+				pt = wapi.POINT{X: h.rect.Left, Y: h.rect.Bottom}
+				break
+			}
+		}
+		if pt.X == 0 && pt.Y == 0 {
+			pt = wapi.POINT{X: d.layout.sidebar.Left + d.px(40), Y: d.px(160)}
+		}
+		d.openExplorerMenu(s, n, pt.X, pt.Y)
 	}
 }
 

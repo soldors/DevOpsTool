@@ -16,7 +16,15 @@ import (
 const explorerPageSize = 50
 
 func (d *nativeWindow) clampExplorerWidth(width, client int32) int32 {
-	return min(max(width, 160), max(160, min(480, client-540)))
+	const minW, maxW = 200, 520
+	limit := int32(float64(client) * 0.45)
+	if limit > maxW {
+		limit = maxW
+	}
+	if limit < minW {
+		limit = minW
+	}
+	return min(max(width, minW), limit)
 }
 
 func (d *nativeWindow) resizeExplorer(width int32) {

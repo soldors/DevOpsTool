@@ -1,0 +1,604 @@
+package main
+
+// explorer_menu_v5_windows.go · 对象浏览器自定义 GDI+ 右键命令面板（窗口内浮层实现）。
+//
+// 视觉：surface 圆角 8、1px border、4px 内边距、30px 菜单项、13×13 线框图标、
+// hover 用 accent-soft + accent；危险项红字红底；分组 1px 分割线。
+// 交互：↑/↓ 跳过分隔线与禁用项、Enter 执行、Esc/点击外部/滚轮关闭，屏幕边缘自动翻转。
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+)
+
+type explorerMenuEntry struct {
+	label    string
+	shortcut string
+	kind     string
+	icon     int
+	disabled bool
+	danger   bool
+	sep      bool
+	checked  bool
+}
+
+type explorerMenuState struct {
+	open      bool
+	x, y      int32
+	rect      wapi.RECT
+	itemRects []wapi.RECT
+	items     []explorerMenuEntry
+	hover     int
+	focus     int
+	nodeID    string
+	assetID   string
+	session   int
+}
+
+const (
+	menuIconNone = iota
+	menuIconFolder
+	menuIconTable
+	menuIconView
+	menuIconFunction
+	menuIconProcedure
+	menuIconColumn
+	menuIconTrigger
+	menuIconStar
+	menuIconClock
+	menuIconRefresh
+	menuIconPlus
+	menuIconPlay
+	menuIconCopy
+	menuIconDanger
+)
+
+func (d *nativeWindow) explorerMenuClose() {
+	if !d.explorerMenu.open {
+		return
+	}
+	d.explorerMenu = explorerMenuState{}
+	d.invalidate()
+}
+
+// openExplorerMenu 在鼠标位置打开节点菜单。
+func (d *nativeWindow) openExplorerMenu(s *session, n *explorerNode, x, y int32) {
+	if s == nil || n == nil {
+		return
+	}
+	items := d.explorerMenuItems(s, n)
+	if len(items) == 0 {
+		return
+	}
+	d.explorerMenu = explorerMenuState{
+		open: true, x: x, y: y, items: items, hover: -1, focus: -1,
+		nodeID: n.id, assetID: n.asset, session: s.id,
+	}
+	d.invalidate()
+}
+
+// explorerMenuItems 按节点类型组装命令（只读安全定位；未实现项以禁用态出现）。
+func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorerMenuEntry {
+	var items []explorerMenuEntry
+	add := func(e explorerMenuEntry) { items = append(items, e) }
+	sep := func() {
+		if len(items) > 0 && !items[len(items)-1].sep {
+			items = append(items, explorerMenuEntry{sep: true})
+		}
+	}
+	fav := d.v4IsFavorite(s, n.id)
+	favLabel := "加入收藏"
+	if fav {
+		favLabel = "取消收藏"
+	}
+	entry := n.entry
+	kind := entry.Kind
+	root := n.id == explorerRootID(n.asset)
+	if root {
+		add(explorerMenuEntry{label: "新建查询", kind: "new-query", icon: menuIconPlus, shortcut: "Ctrl+N"})
+		add(explorerMenuEntry{label: "测试连接", kind: "test-connection", icon: menuIconPlay})
+		sep()
+		add(explorerMenuEntry{label: "刷新对象树", kind: "refresh", icon: menuIconRefresh})
+		add(explorerMenuEntry{label: "全部折叠", kind: "collapse-all", icon: menuIconFolder})
+		sep()
+		add(explorerMenuEntry{label: "编辑连接", kind: "edit-connection", icon: menuIconColumn, disabled: true})
+		add(explorerMenuEntry{label: "复制连接地址", kind: "copy-address", icon: menuIconCopy})
+		sep()
+		add(explorerMenuEntry{label: "断开连接", kind: "disconnect", icon: menuIconDanger, disabled: true})
+		add(explorerMenuEntry{label: "删除连接", kind: "delete-connection", icon: menuIconDanger, danger: true, disabled: true})
+		return items
+	}
+	switch kind {
+	case browse.ExplorerDatabase:
+		add(explorerMenuEntry{label: "在此库新建查询", kind: "new-query-db", icon: menuIconPlus})
+		sep()
+		add(explorerMenuEntry{label: "刷新数据库", kind: "refresh", icon: menuIconRefresh})
+		add(explorerMenuEntry{label: "复制库名", kind: "copy-name", icon: menuIconCopy})
+	case browse.ExplorerSchema:
+		add(explorerMenuEntry{label: "在此 Schema 新建查询", kind: "new-query-schema", icon: menuIconPlus})
+		sep()
+		add(explorerMenuEntry{label: "刷新 Schema", kind: "refresh", icon: menuIconRefresh})
+		add(explorerMenuEntry{label: "复制 Schema 名", kind: "copy-name", icon: menuIconCopy})
+	case browse.ExplorerTable:
+		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
+		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
+		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconTable, disabled: !d.explorerDialectOK(n)})
+		sep()
+		add(explorerMenuEntry{label: "查看表结构 / DDL", kind: "ddl", icon: menuIconTable})
+		add(explorerMenuEntry{label: "导出表结构", kind: "export-structure", icon: menuIconCopy, disabled: true})
+		sep()
+		add(explorerMenuEntry{label: "插入表名到编辑器", kind: "insert-name", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
+		add(explorerMenuEntry{label: "复制限定名", kind: "copy-qualified", icon: menuIconCopy})
+		add(explorerMenuEntry{label: favLabel, kind: "toggle-fav", icon: menuIconStar, checked: fav})
+		sep()
+		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
+	case browse.ExplorerView:
+		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
+		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
+		sep()
+		add(explorerMenuEntry{label: "查看视图定义（DDL）", kind: "ddl", icon: menuIconView})
+		sep()
+		add(explorerMenuEntry{label: "插入视图名到编辑器", kind: "insert-name", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
+		add(explorerMenuEntry{label: "复制限定名", kind: "copy-qualified", icon: menuIconCopy})
+		add(explorerMenuEntry{label: favLabel, kind: "toggle-fav", icon: menuIconStar, checked: fav})
+		sep()
+		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
+	case browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger:
+		add(explorerMenuEntry{label: "查看定义源码（DDL）", kind: "ddl", icon: menuIconProcedure})
+		if kind != browse.ExplorerTrigger {
+			add(explorerMenuEntry{label: "生成调用模板", kind: "call-template", icon: menuIconPlay})
+		}
+		sep()
+		add(explorerMenuEntry{label: "插入名称到编辑器", kind: "insert-name", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
+		add(explorerMenuEntry{label: "复制限定名", kind: "copy-qualified", icon: menuIconCopy})
+		add(explorerMenuEntry{label: favLabel, kind: "toggle-fav", icon: menuIconStar, checked: fav})
+		sep()
+		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
+	case browse.ExplorerColumn:
+		add(explorerMenuEntry{label: "插入列名到编辑器", kind: "insert-name", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "复制列名", kind: "copy-name", icon: menuIconCopy})
+		sep()
+		add(explorerMenuEntry{label: "生成 WHERE 条件片段", kind: "where-fragment", icon: menuIconPlus})
+		add(explorerMenuEntry{label: "生成 GROUP BY 片段", kind: "group-fragment", icon: menuIconPlus})
+		sep()
+		add(explorerMenuEntry{label: "查看列详情", kind: "column-detail", icon: menuIconColumn})
+	case browse.ExplorerIndex, browse.ExplorerConstraint, browse.ExplorerSequence, browse.ExplorerSynonym:
+		add(explorerMenuEntry{label: "查看定义", kind: "ddl", icon: menuIconTable})
+		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
+		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
+	default:
+		// 分类目录 / 分组节点。
+		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh", icon: menuIconRefresh})
+		sep()
+		add(explorerMenuEntry{label: "展开全部", kind: "expand-all", icon: menuIconFolder})
+		add(explorerMenuEntry{label: "折叠全部", kind: "collapse-all", icon: menuIconFolder})
+		add(explorerMenuEntry{label: "筛选此分类", kind: "filter-branch", icon: menuIconCopy, disabled: true})
+	}
+	return items
+}
+
+func (d *nativeWindow) explorerDialectOK(n *explorerNode) bool { return n != nil && n.asset != "" }
+
+// paintExplorerMenu 绘制浮层菜单（在整帧最后绘制）。
+func (d *nativeWindow) paintExplorerMenu(dc uintptr, l layout) {
+	m := &d.explorerMenu
+	if !m.open {
+		return
+	}
+	p, pal := d.painter, d.ws()
+	px := d.px
+	if m.rect == (wapi.RECT{}) {
+		// 尺寸：宽度按内容自适应（184..260），高度累加。
+		w := px(184)
+		for _, it := range m.items {
+			if it.sep {
+				continue
+			}
+			lw := textWidth(dc, p.body, it.label) + px(13) + px(8) + px(20) + px(56)
+			if it.shortcut != "" {
+				lw += textWidth(dc, p.table, it.shortcut) + px(18)
+			}
+			w = max(w, min(px(260), lw))
+		}
+		h := px(8)
+		for _, it := range m.items {
+			if it.sep {
+				h += px(9)
+			} else {
+				h += px(30)
+			}
+		}
+		x, y := m.x, m.y
+		client := l.client
+		if x+w > client.Right-px(8) {
+			x = client.Right - w - px(8)
+		}
+		if y+h > client.Bottom-px(8) {
+			y = m.y - h
+		}
+		if y < client.Top+px(8) {
+			y = client.Top + px(8)
+		}
+		x = max(client.Left+px(8), x)
+		m.rect = box(x, y, w, h)
+	}
+	// 阴影 + 卡片
+	aaFillRoundRect(dc, p, box(m.rect.Left+px(2), m.rect.Top+px(3), m.rect.Right-m.rect.Left, m.rect.Bottom-m.rect.Top), px(8), blendColor(pal.Surface, rgb(0, 0, 0), 0.10))
+	aaFillRoundRect(dc, p, m.rect, px(8), pal.Surface)
+	aaStrokeRoundRect(dc, p, m.rect, px(8), pal.Border, 1)
+
+	m.itemRects = m.itemRects[:0]
+	y := m.rect.Top + px(4)
+	for i, it := range m.items {
+		if it.sep {
+			p.hLine(dc, m.rect.Left+px(8), y+px(4), m.rect.Right-m.rect.Left-px(16), pal.Border)
+			y += px(9)
+			m.itemRects = append(m.itemRects, wapi.RECT{})
+			continue
+		}
+		r := box(m.rect.Left+px(4), y, m.rect.Right-m.rect.Left-px(8), px(30))
+		active := i == m.hover || i == m.focus
+		fg, iconColor := pal.Text, pal.Text2
+		if it.disabled {
+			fg, iconColor = pal.Text3, pal.Text3
+		} else if it.danger {
+			fg = pal.RedHard
+			if active {
+				aaFillRoundRect(dc, p, r, px(6), blendColor(pal.Surface, pal.RedHard, 0.10))
+			}
+		} else if active {
+			aaFillRoundRect(dc, p, r, px(6), pal.AccentSoft)
+			fg, iconColor = pal.Accent, pal.Accent
+		}
+		iconR := box(r.Left+px(10), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
+		d.drawMenuIcon(dc, iconR, it, iconColor)
+		tx := iconR.Right + px(8)
+		d.v4TextLeft(dc, box(tx, r.Top, r.Right-tx-px(8), r.Bottom-r.Top), p.body, fg, it.label)
+		if it.shortcut != "" {
+			p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(10), r.Bottom-r.Top), p.table, pal.Text3, it.shortcut)
+		}
+		m.itemRects = append(m.itemRects, r)
+		if !it.disabled {
+			d.hits.addFocus(r, act("explorer-menu-item", "", i), it.label)
+		}
+		y += px(30)
+	}
+}
+
+func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntry, color uint32) {
+	p := d.painter
+	switch it.icon {
+	case menuIconTable:
+		v4TableIcon(dc, r, color)
+	case menuIconView:
+		v4ViewIcon(dc, r, color)
+	case menuIconFunction:
+		v4FunctionIcon(dc, r, color)
+	case menuIconProcedure:
+		v4ProcedureIcon(dc, r, color)
+	case menuIconColumn:
+		v4ColumnIcon(dc, r, color)
+	case menuIconTrigger:
+		v4TriggerIcon(dc, r, color)
+	case menuIconStar:
+		v4StarIcon(dc, r, color, it.checked)
+	case menuIconClock:
+		v4ClockIcon(dc, r, color)
+	case menuIconRefresh:
+		v4RefreshIcon(dc, r, color)
+	case menuIconPlus:
+		v4PlusIcon(dc, r, color)
+	case menuIconPlay:
+		cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
+		aaFillPolygon(dc, []wapi.POINT{{X: cx - d.px(3), Y: cy - d.px(4)}, {X: cx - d.px(3), Y: cy + d.px(4)}, {X: cx + d.px(4), Y: cy}}, color)
+	case menuIconCopy:
+		p.roundFrame(dc, box(r.Left+pxOf(d), r.Top, r.Right-r.Left-pxOf(d), r.Bottom-r.Top-pxOf(d)), 2, color, 1)
+	default:
+		v4FolderIcon(dc, r, color)
+	}
+}
+
+func pxOf(d *nativeWindow) int32 { return d.px(2) }
+
+// explorerMenuMouseMove 更新悬停项。
+func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
+	m := &d.explorerMenu
+	if !m.open {
+		return false
+	}
+	if !inside(m.rect, x, y) {
+		if m.hover != -1 {
+			m.hover = -1
+			d.invalidate()
+		}
+		return true
+	}
+	hover := -1
+	for i, r := range m.itemRects {
+		if r == (wapi.RECT{}) {
+			continue
+		}
+		if inside(r, x, y) && !m.items[i].disabled {
+			hover = i
+			break
+		}
+	}
+	if hover != m.hover {
+		m.hover = hover
+		d.invalidate()
+	}
+	return true
+}
+
+// explorerMenuClick 处理菜单内点击；返回是否已消费。
+func (d *nativeWindow) explorerMenuClick(x, y int32) bool {
+	m := &d.explorerMenu
+	if !m.open {
+		return false
+	}
+	if !inside(m.rect, x, y) {
+		d.explorerMenuClose()
+		return true
+	}
+	for i, r := range m.itemRects {
+		if r == (wapi.RECT{}) || !inside(r, x, y) {
+			continue
+		}
+		if m.items[i].disabled {
+			return true
+		}
+		d.explorerMenuChoose(i)
+		return true
+	}
+	return true
+}
+
+// explorerMenuKey 处理键盘；返回是否消费。
+func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
+	m := &d.explorerMenu
+	if !m.open {
+		return false
+	}
+	switch wParam {
+	case vkEscape:
+		d.explorerMenuClose()
+	case vkReturn:
+		if m.focus >= 0 && m.focus < len(m.items) && !m.items[m.focus].disabled {
+			d.explorerMenuChoose(m.focus)
+		} else if m.hover >= 0 {
+			d.explorerMenuChoose(m.hover)
+		}
+	case vkUp, vkDown:
+		step := 1
+		if wParam == vkUp {
+			step = -1
+		}
+		for i := 0; i < len(m.items); i++ {
+			m.focus = (m.focus + step + len(m.items)) % len(m.items)
+			if !m.items[m.focus].sep && !m.items[m.focus].disabled {
+				break
+			}
+		}
+		if m.focus >= 0 && !m.items[m.focus].sep {
+			m.hover = m.focus
+		}
+		d.invalidate()
+	}
+	return true
+}
+
+// explorerMenuChoose 执行菜单项。
+func (d *nativeWindow) explorerMenuChoose(index int) {
+	m := d.explorerMenu
+	if index < 0 || index >= len(m.items) {
+		return
+	}
+	it := m.items[index]
+	s := d.app.currentSession()
+	var n *explorerNode
+	if s != nil {
+		n = s.explorer.nodes[m.nodeID]
+	}
+	d.explorerMenuClose()
+	if s == nil || n == nil || s.id != m.session {
+		return
+	}
+	asset := d.app.assetFor(m.assetID)
+	switch it.kind {
+	case "new-query", "new-query-db", "new-query-schema":
+		db := s.queryDatabase
+		if it.kind == "new-query-db" {
+			db = n.entry.Name
+		} else if it.kind == "new-query-schema" {
+			db = n.entry.Database
+		}
+		d.newExplorerQuery(m.assetID, db, "查询", "")
+	case "preview100":
+		sql := explorerDialectSelect(asset, n, 100)
+		d.newExplorerQuery(m.assetID, n.entry.Database, "预览 "+n.label, sql)
+		d.runCurrent()
+	case "count":
+		sql := "SELECT COUNT(*) FROM " + explorerDialectQualified(asset, n.entry) + ";"
+		d.newExplorerQuery(m.assetID, n.entry.Database, "统计 "+n.label, sql)
+		d.runCurrent()
+	case "query-draft":
+		d.newExplorerQuery(m.assetID, n.entry.Database, "查询 "+n.label, explorerDraftSelect(asset, n))
+	case "ddl", "column-detail":
+		d.explorerCommand(s, n, "details")
+	case "insert-name":
+		d.insertIntoEditor(n.label)
+	case "copy-name":
+		d.copyText(n.label)
+	case "copy-qualified":
+		d.copyText(explorerDialectQualified(asset, n.entry))
+	case "copy-address":
+		host := ""
+		if asset != nil {
+			host = asset.host
+			if asset.port != "" {
+				host += ":" + asset.port
+			}
+		}
+		d.copyText(host)
+	case "where-fragment":
+		d.insertIntoEditor("WHERE " + explorerDialectQualified(asset, n.entry) + " = ")
+	case "group-fragment":
+		d.insertIntoEditor("GROUP BY " + explorerDialectQualified(asset, n.entry))
+	case "call-template":
+		d.newExplorerQuery(m.assetID, n.entry.Database, "调用 "+n.label, explorerCallTemplate(asset, n))
+	case "toggle-fav":
+		d.v4ToggleFavorite(s, n.id)
+	case "refresh", "refresh-parent":
+		if it.kind == "refresh-parent" && n.parent != "" {
+			if parent := s.explorer.nodes[n.parent]; parent != nil {
+				d.loadExplorer(s, parent, 0, "")
+				break
+			}
+		}
+		d.loadExplorer(s, n, 0, "")
+		if n.id == explorerRootID(n.asset) {
+			d.loadExplorer(s, n, 0, "")
+		}
+	case "expand-all":
+		d.explorerExpandAll(s, n, true)
+	case "collapse-all":
+		d.explorerExpandAll(s, n, false)
+	case "test-connection":
+		if root := s.explorer.nodes[explorerRootID(m.assetID)]; root != nil {
+			d.loadExplorer(s, root, 0, "")
+		}
+	case "edit-connection", "disconnect", "delete-connection", "export-structure", "filter-branch":
+		d.setToast("该操作暂未启用（只读安全模式）")
+	}
+}
+
+// explorerExpandAll 递归展开/折叠子树（受已加载节点限制）。
+func (d *nativeWindow) explorerExpandAll(s *session, n *explorerNode, open bool) {
+	walk := func(node *explorerNode) {}
+	_ = walk
+	var visit func(node *explorerNode)
+	visit = func(node *explorerNode) {
+		if node == nil {
+			return
+		}
+		if node.request.Kind != "" || len(node.children) > 0 {
+			if node.open != open {
+				if open && !node.loaded && node.request.Kind != "" {
+					d.loadExplorer(s, node, 0, "")
+				} else {
+					node.open = open
+				}
+			}
+			for _, id := range node.children {
+				visit(s.explorer.nodes[id])
+			}
+		}
+	}
+	visit(n)
+	d.invalidate()
+}
+
+func (d *nativeWindow) insertIntoEditor(text string) {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	pane, ok := d.panes[s.id]
+	if !ok || pane == nil {
+		d.setToast("请先打开查询标签")
+		return
+	}
+	cur := pane.GetText()
+	if cur != "" && !strings.HasSuffix(cur, "\n") {
+		cur += "\n"
+	}
+	pane.SetText(cur + text + "\n")
+	d.setToast("已插入到编辑器")
+}
+
+func (d *nativeWindow) copyText(text string) {
+	if clipboardWriter(d.hwnd, text) {
+		d.setToast("已复制：" + text)
+	} else {
+		d.setToast("无法写入剪贴板")
+	}
+}
+
+func explorerDialectQualified(a *asset, e browse.ExplorerEntry) string {
+	if a != nil && a.driver == string(core.DriverMSSQL) {
+		q := func(v string) string { return "[" + strings.ReplaceAll(v, "]", "]]") + "]" }
+		if e.Schema != "" {
+			return q(e.Schema) + "." + q(e.Name)
+		}
+		return q(e.Name)
+	}
+	if e.Schema != "" {
+		return quoteIdent(e.Schema) + "." + quoteIdent(e.Name)
+	}
+	if e.Database != "" {
+		return quoteIdent(e.Database) + "." + quoteIdent(e.Name)
+	}
+	return quoteIdent(e.Name)
+}
+
+func explorerDialectSelect(a *asset, n *explorerNode, limit int) string {
+	q := explorerDialectQualified(a, n.entry)
+	if a != nil && a.driver == string(core.DriverMSSQL) {
+		return fmt.Sprintf("SELECT TOP %d *\nFROM %s;", limit, q)
+	}
+	if a != nil && a.driver == "oracle" {
+		return fmt.Sprintf("SELECT *\nFROM %s\nFETCH FIRST %d ROWS ONLY;", q, limit)
+	}
+	return fmt.Sprintf("SELECT *\nFROM %s\nLIMIT %d;", q, limit)
+}
+
+func explorerDraftSelect(a *asset, n *explorerNode) string {
+	cols := d_columnNames(n)
+	if len(cols) == 0 {
+		cols = []string{"*"}
+	}
+	return fmt.Sprintf("SELECT\n  %s\nFROM %s;\n", strings.Join(cols, ",\n  "), explorerDialectQualified(a, n.entry))
+}
+
+func d_columnNames(n *explorerNode) []string {
+	var cols []string
+	for _, id := range n.children {
+		_ = id
+	}
+	return cols
+}
+
+func explorerCallTemplate(a *asset, n *explorerNode) string {
+	q := explorerDialectQualified(a, n.entry)
+	if n.entry.Kind == browse.ExplorerFunction {
+		return "SELECT " + q + "();\n"
+	}
+	if a != nil && a.driver == string(core.DriverMSSQL) {
+		return "EXEC " + q + ";\n"
+	}
+	if a != nil && a.driver == "oracle" {
+		return "BEGIN " + q + "; END;\n"
+	}
+	return "CALL " + q + "();\n"
+}
+
+// v4IsFavorite 报告节点是否已收藏。
+func (d *nativeWindow) v4IsFavorite(s *session, id string) bool {
+	if s == nil || id == "" || s.explorer.fav == nil {
+		return false
+	}
+	return s.explorer.fav[id]
+}
+
+// quoteIdent 通用双引号标识符（PG/MySQL/Oracle 兼容；MSSQL 走方括号分支）。
+func quoteIdent(v string) string {
+	return `"` + strings.ReplaceAll(v, `"`, `""`) + `"`
+}

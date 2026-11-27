@@ -48,6 +48,15 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	if d.explorerMenu.open {
+		d.explorerMenuMouseMove(x, y)
+		return
+	}
+	if r, ok := d.hits.at(x, y); ok && r.action.kind == "explorer-resize" {
+		if cur, _, _ := loadCursor.Call(0, 32644); cur != 0 { // IDC_SIZEWE
+			setCursorNative.Call(cur)
+		}
+	}
 	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
 		e := &s.explorer
 		if e.scrollDrag == 1 {
@@ -162,6 +171,10 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.explorerMenu.open {
+		d.explorerMenuClick(msgX(lParam), msgY(lParam))
+		return
+	}
 	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
 		s.explorer.scrollDrag = 0
 		releaseCapture.Call()
@@ -215,6 +228,10 @@ func (d *nativeWindow) endSplitDrag() {
 }
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
+	if d.explorerMenu.open {
+		d.explorerMenuClose()
+		return
+	}
 	delta := int16(wParam >> 16)
 	if d.app.module == moduleAssets && d.windowHover.active {
 		area := d.assetCardsRect(d.layout.workArea)
@@ -282,6 +299,9 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	if d.explorerMenuKey(wParam) {
+		return true
+	}
 	d.ime.echo = nil
 	if d.ime.active {
 		switch wParam {
@@ -1401,3 +1421,5 @@ func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
 	e.scrollX = max(0, min(e.maxScrollX, e.scrollX+delta*d.px(60)/120))
 	invalidateRegion(d.hwnd, &d.layout.sidebar)
 }
+
+var setCursorNative = user32.NewProc("SetCursor")

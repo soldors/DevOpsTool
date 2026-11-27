@@ -338,11 +338,8 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	nameR := box(x, rowR.Top, rowR.Right-x-reserve, rowR.Bottom-rowR.Top)
 	d.v4TextLeft(dc, nameR, p.status, textColor, row.label)
 
-	if hover {
-		star := box(rowR.Right-px(22), midY-px(9), px(18), px(18))
-		v4StarIcon(dc, box(star.Left+px(2), star.Top+px(2), px(14), px(14)), pal.Orange, row.starred)
-		d.hits.addFocus(star, act("explorer-star", row.nodeID, s.id), "收藏对象")
-	} else if row.hasCount {
+	// 悬停星标已移除：收藏统一从右键菜单进入，避免误触与长表名冲突。
+	if row.hasCount {
 		h := px(16)
 		v4CountPillAt(d, dc, rowR, midY-h/2, row.count, pal)
 	} else if row.meta != "" {

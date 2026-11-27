@@ -39,6 +39,7 @@ var (
 type nativeWindow struct {
 	sqlCompletion       sqlCompletionState
 	explorerCollapsed   bool
+	explorerMenu        explorerMenuState
 	explorerWidth       int32
 	explorerDragging    bool
 	explorerDragInset   int32
@@ -692,6 +693,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_MOVE, wapi.WM_SETFOCUS:
 		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
+		if d.explorerMenu.open {
+			d.explorerMenuClose()
+		}
 		d.cancelInputComposition()
 		d.refreshUIA()
 	case wmImeSetContext, wmImeStartComposition, wmImeComposition, wmImeEndComposition, wmImeChar:
