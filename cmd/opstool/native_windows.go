@@ -40,6 +40,8 @@ type nativeWindow struct {
 	sqlCompletion       sqlCompletionState
 	explorerCollapsed   bool
 	explorerMenu        explorerMenuState
+	explorerMenuHwnd    uintptr
+	uiFav               map[string]bool
 	explorerWidth       int32
 	explorerDragging    bool
 	explorerDragInset   int32
@@ -193,6 +195,7 @@ func runNative(opts startOptions) error {
 		}
 		return err
 	}
+	loadUIConfig(d)
 	wapi.ShowWindow(d.hwnd, xcc.SW_SHOW)
 	if opts.apiTab >= 0 {
 		d.app.api.tab = opts.apiTab

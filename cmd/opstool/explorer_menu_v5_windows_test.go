@@ -93,7 +93,7 @@ func TestV5MenuPaintKeysAndFlip(t *testing.T) {
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)})
 	d.hits.reset()
 	d.openExplorerMenu(s, table, d.px(20), d.px(40))
-	d.paintExplorerMenu(surface.dc, d.layout)
+	d.paintMenuAt(surface.dc, box(d.px(20), d.px(40), d.px(220), d.px(320)))
 	if !d.explorerMenu.open || d.explorerMenu.rect == (wapi.RECT{}) {
 		t.Fatal("菜单未打开")
 	}
@@ -109,7 +109,7 @@ func TestV5MenuPaintKeysAndFlip(t *testing.T) {
 	// 悬停重绘后背景为 accent-soft。
 	r := d.explorerMenu.itemRects[idx]
 	d.explorerMenuMouseMove(r.Left+d.px(30), r.Top+d.px(15))
-	d.paintExplorerMenu(surface.dc, d.layout)
+	d.paintMenuAt(surface.dc, box(d.px(20), d.px(40), d.px(220), d.px(320)))
 	px := pixels[int((r.Top+r.Bottom)/2)*int(edge)+int(r.Left+d.px(3))] & 0xFFFFFF
 	pal := v4PaletteFor(false)
 	if px != pal.AccentSoft {
@@ -123,7 +123,7 @@ func TestV5MenuPaintKeysAndFlip(t *testing.T) {
 	small := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(600), Bottom: d.px(400)})
 	d.layout = small
 	d.openExplorerMenu(s, table, d.px(560), d.px(360))
-	d.paintExplorerMenu(surface.dc, d.layout)
+	d.paintMenuAt(surface.dc, box(d.px(20), d.px(40), d.px(220), d.px(320)))
 	if d.explorerMenu.rect.Right > d.px(600) || d.explorerMenu.rect.Bottom > d.px(400) || d.explorerMenu.rect.Top < d.px(8) {
 		t.Fatalf("菜单未翻转: %+v", d.explorerMenu.rect)
 	}
@@ -207,5 +207,29 @@ func TestV5ResizeSashAndClamp(t *testing.T) {
 	d.onMouseUp(uintptr(sash.Left+1) | uintptr(midY)<<16)
 	if d.explorerDragging {
 		t.Fatal("拖拽状态未复位")
+	}
+}
+
+// TestV5MenuScreenFlipAndExportHelpers 屏幕边缘翻转 + 导出辅助。
+func TestV5MenuScreenFlipAndExportHelpers(t *testing.T) {
+	d, _ := v4TestSession()
+	d.dpi = 96
+	work := d.menuScreenRect(100, 100, d.px(200), d.px(300))
+	if work.Left < 0 || work.Top < 0 || work.Right-work.Left != d.px(200) {
+		t.Fatalf("常规菜单矩形异常: %+v", work)
+	}
+	// 靠近右下角：应向左上翻转，且不越出工作区。
+	flipped := d.menuScreenRect(100000, 100000, d.px(200), d.px(300))
+	if flipped.Right > 100000 || flipped.Bottom > 100000 {
+		t.Fatalf("未翻转: %+v", flipped)
+	}
+	if flipped.Left < 0 || flipped.Top < 0 {
+		t.Fatalf("翻转后越界: %+v", flipped)
+	}
+	if csvField(`a,b"c`) != `"a,b""c"` {
+		t.Fatalf("csv 转义错误: %q", csvField(`a,b"c`))
+	}
+	if sanitizeFileName("a/b:c*?") != "a_b_c__" {
+		t.Fatalf("文件名清洗错误: %q", sanitizeFileName("a/b:c*?"))
 	}
 }

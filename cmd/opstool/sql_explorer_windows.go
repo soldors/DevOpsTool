@@ -32,6 +32,7 @@ func (d *nativeWindow) resizeExplorer(width int32) {
 	if next != d.explorerWidth {
 		d.explorerWidth = next
 		d.relayout()
+		d.saveUIConfig()
 	}
 }
 

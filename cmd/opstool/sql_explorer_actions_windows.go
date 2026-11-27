@@ -133,7 +133,8 @@ func (d *nativeWindow) explorerAction(a action) {
 		if pt.X == 0 && pt.Y == 0 {
 			pt = wapi.POINT{X: d.layout.sidebar.Left + d.px(40), Y: d.px(160)}
 		}
-		d.openExplorerMenu(s, n, pt.X, pt.Y)
+		wapi.ClientToScreen(d.hwnd, &pt)
+		d.openExplorerMenuPopup(s, n, pt.X, pt.Y)
 	}
 }
 

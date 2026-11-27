@@ -51,8 +51,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	aaStrokeRoundRect(dc, d.painter, resultCard, d.px(10), pal.Border, 1)
 	// 执行主按钮：最后绘制，确保不被任何历史绘制路径覆盖。
 	d.paintRunButtonFinal(dc, l)
-	// 自定义右键菜单浮层（最顶层）。
-	d.paintExplorerMenu(dc, l)
+
 }
 
 // ---------- 对象浏览器（D04） ----------

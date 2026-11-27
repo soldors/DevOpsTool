@@ -862,12 +862,17 @@ func (d *nativeWindow) v4ToggleFavorite(s *session, id string) {
 	if e.fav == nil {
 		e.fav = map[string]bool{}
 	}
-	if e.fav[id] {
+	if d.uiFav == nil {
+		d.uiFav = map[string]bool{}
+	}
+	if e.fav[id] || d.uiFav[id] {
 		delete(e.fav, id)
+		delete(d.uiFav, id)
 	} else {
 		e.fav[id] = true
 	}
 	d.invalidate()
+	d.saveUIConfig()
 }
 
 // v4JumpFavorite 从收藏定位回对象视图：选中并展开祖先。

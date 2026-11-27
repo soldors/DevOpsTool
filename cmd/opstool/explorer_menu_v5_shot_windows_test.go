@@ -37,11 +37,11 @@ func TestV5ExplorerMenuShot(t *testing.T) {
 		d.hits.reset()
 		d.painter.fillRect(surface.dc, wapi.RECT{Left: 0, Top: 0, Right: w, Bottom: h}, d.ws().Bg)
 		d.openExplorerMenu(s, table, 30, 120)
-		d.paintExplorerMenu(surface.dc, d.layout)
+		d.paintMenuAt(surface.dc, box(d.px(20), d.px(40), d.px(220), d.px(320)))
 		if idx := 4; idx < len(d.explorerMenu.itemRects) {
 			r := d.explorerMenu.itemRects[idx]
 			d.explorerMenuMouseMove(r.Left+10, r.Top+10)
-			d.paintExplorerMenu(surface.dc, d.layout)
+			d.paintMenuAt(surface.dc, box(d.px(20), d.px(40), d.px(220), d.px(320)))
 		}
 		flushIconGDI.Call()
 		img := image.NewRGBA(image.Rect(0, 0, w, h))

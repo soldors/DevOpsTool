@@ -1,0 +1,66 @@
+package main
+
+// ui_config_windows.go · 本地 UI 偏好持久化（侧栏宽度 + 收藏节点）。
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+)
+
+type uiConfig struct {
+	SidebarWidth int32    `json:"sidebarWidth"`
+	Favorites    []string `json:"favorites"`
+}
+
+func uiConfigPath() string {
+	dir, err := os.UserConfigDir()
+	if err != nil || dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "OpsTool", "ui.json")
+}
+
+func loadUIConfig(d *nativeWindow) {
+	path := uiConfigPath()
+	if path == "" || d == nil {
+		return
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var cfg uiConfig
+	if json.Unmarshal(raw, &cfg) != nil {
+		return
+	}
+	if cfg.SidebarWidth >= 200 {
+		d.explorerWidth = cfg.SidebarWidth
+	}
+	if len(cfg.Favorites) > 0 {
+		d.uiFav = make(map[string]bool, len(cfg.Favorites))
+		for _, id := range cfg.Favorites {
+			d.uiFav[id] = true
+		}
+	}
+}
+
+func (d *nativeWindow) saveUIConfig() {
+	if d == nil {
+		return
+	}
+	path := uiConfigPath()
+	if path == "" {
+		return
+	}
+	cfg := uiConfig{SidebarWidth: d.explorerWidth}
+	for id := range d.uiFav {
+		cfg.Favorites = append(cfg.Favorites, id)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	if raw, err := json.MarshalIndent(cfg, "", "  "); err == nil {
+		_ = os.WriteFile(path, raw, 0o644)
+	}
+}

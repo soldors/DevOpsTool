@@ -59,6 +59,10 @@ const (
 )
 
 func (d *nativeWindow) explorerMenuClose() {
+	if d.explorerMenuHwnd != 0 {
+		d.closeMenuPopup()
+		return
+	}
 	if !d.explorerMenu.open {
 		return
 	}
@@ -187,15 +191,24 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 
 func (d *nativeWindow) explorerDialectOK(n *explorerNode) bool { return n != nil && n.asset != "" }
 
-// paintExplorerMenu 绘制浮层菜单（在整帧最后绘制）。
-func (d *nativeWindow) paintExplorerMenu(dc uintptr, l layout) {
+// paintMenuPopup 绘制独立菜单窗口（局部坐标）。
+func (d *nativeWindow) paintMenuPopup(dc uintptr) {
+	if d == nil || !d.explorerMenu.open {
+		return
+	}
+	d.paintMenuAt(dc, d.explorerMenu.rect)
+}
+
+// paintMenuAt 在给定矩形内绘制菜单与菜单项。
+func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 	m := &d.explorerMenu
 	if !m.open {
 		return
 	}
 	p, pal := d.painter, d.ws()
 	px := d.px
-	if m.rect == (wapi.RECT{}) {
+	m.rect = rect
+	if false {
 		// 尺寸：宽度按内容自适应（184..260），高度累加。
 		w := px(184)
 		for _, it := range m.items {
@@ -217,7 +230,7 @@ func (d *nativeWindow) paintExplorerMenu(dc uintptr, l layout) {
 			}
 		}
 		x, y := m.x, m.y
-		client := l.client
+		client := d.layout.client
 		if x+w > client.Right-px(8) {
 			x = client.Right - w - px(8)
 		}
@@ -266,7 +279,7 @@ func (d *nativeWindow) paintExplorerMenu(dc uintptr, l layout) {
 			p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(10), r.Bottom-r.Top), p.table, pal.Text3, it.shortcut)
 		}
 		m.itemRects = append(m.itemRects, r)
-		if !it.disabled {
+		if !it.disabled && d.explorerMenuHwnd == 0 {
 			d.hits.addFocus(r, act("explorer-menu-item", "", i), it.label)
 		}
 		y += px(30)
@@ -317,7 +330,7 @@ func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
 	if !inside(m.rect, x, y) {
 		if m.hover != -1 {
 			m.hover = -1
-			d.invalidate()
+			d.menuPopupInvalidate()
 		}
 		return true
 	}
@@ -333,7 +346,7 @@ func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
 	}
 	if hover != m.hover {
 		m.hover = hover
-		d.invalidate()
+		d.menuPopupInvalidate()
 	}
 	return true
 }
@@ -390,7 +403,7 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 		if m.focus >= 0 && !m.items[m.focus].sep {
 			m.hover = m.focus
 		}
-		d.invalidate()
+		d.menuPopupInvalidate()
 	}
 	return true
 }
@@ -475,8 +488,29 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		if root := s.explorer.nodes[explorerRootID(m.assetID)]; root != nil {
 			d.loadExplorer(s, root, 0, "")
 		}
-	case "edit-connection", "disconnect", "delete-connection", "export-structure", "filter-branch":
-		d.setToast("该操作暂未启用（只读安全模式）")
+	case "edit-connection":
+		d.openConnEditor(asset)
+	case "delete-connection":
+		if asset != nil && confirmDanger(d.hwnd, "删除连接", "确定删除连接「"+asset.name+"」？该操作不可撤销。") {
+			if d.live != nil && d.live.assets != nil {
+				_ = d.live.assets.Delete(core.AssetID(m.assetID))
+				d.reloadLiveAssets()
+				d.setToast("已删除连接 " + asset.name)
+			}
+		}
+	case "disconnect":
+		if n != nil {
+			n.open = false
+			d.setToast("已断开对象浏览连接")
+			d.invalidate()
+		}
+	case "export-structure":
+		d.exportTableStructure(s, n)
+	case "filter-branch":
+		d.app.sidebarFilter = n.label
+		s.explorer.tab = v4TabObjects
+		d.explorerSearchChanged()
+		d.setToast("已筛选：" + n.label)
 	}
 }
 
