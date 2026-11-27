@@ -48,6 +48,9 @@ type uiaItemKey struct {
 	action  action
 	session int
 	runID   string
+	text    string
+	object  uiaSQLObject
+	result  *resultSnapshot
 }
 
 type uiaItem struct {

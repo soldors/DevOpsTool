@@ -51,6 +51,7 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		if meta.AssetName != "" {
 			prop("浏览来源", meta.AssetName)
 		}
+		d.uiaSQL.qualified = box(x, y, innerW, px(22))
 		prop("限定名", meta.Qualified)
 		if meta.Database != "" {
 			prop("数据库", meta.Database)
@@ -191,4 +192,3 @@ func drawMiniBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, label
 }
 
 var _ = strings.TrimSpace
-

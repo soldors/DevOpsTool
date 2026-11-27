@@ -81,24 +81,41 @@ func TestV34FontCJK(t *testing.T) {
 	}
 }
 
-// D4031: 对象详情标签尚未进入 provider 白名单（跨线缺口，登记 PARTIAL）。
-// 本用例锁定"缺口可观察"与"不泄露草稿"，避免为了通过而扩大 ownership。
+// D4031: 对象详情限定名与预览动作可达，草稿不进入 provider。
 func TestV34UIAObjectDetailLabel(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	freeDC(0, dc)
+	dc, release := v8MemoryDC(t)
+	defer release()
 	d.app.currentSession().text = "SELECT secret FROM hidden;"
 	d.paintFrame(dc, d.layout.client, false)
-	names := v34a11yNames(d)
-	if strings.Contains(names, "secret") || strings.Contains(names, "SELECT") {
-		t.Fatalf("a11y leaked draft: %s", names)
-	}
-	if !strings.Contains(names, "执行目标") && !strings.Contains(names, "只读连接") {
-		t.Fatalf("baseline SQL nodes missing: %s", names)
-	}
-	for _, want := range []string{"对象详情", "限定名"} {
-		if strings.Contains(names, want) {
-			t.Fatalf("detail node appeared without Codex integration: %s", names)
+	items := d.uiaVisibleItems(d.layout.client, wapi.POINT{})
+	var qualified, readonly bool
+	var copyItem uiaItem
+	for _, item := range items {
+		switch {
+		case strings.Contains(item.name, "secret") || strings.Contains(item.name, "SELECT"):
+			t.Fatalf("a11y leaked draft: %q", item.name)
+		case item.key.text == "qualified" && strings.Contains(item.name, "orders"):
+			qualified = true
+		case item.key.text == "readOnly":
+			readonly = true
+		case item.key.action.kind == "insp-preview-copy":
+			copyItem = item
 		}
+	}
+	if !qualified || !readonly || copyItem.key.session != d.sessionID() {
+		t.Fatalf("incomplete UIA object details: %+v", items)
+	}
+	prevWriter := clipboardWriter
+	t.Cleanup(func() { clipboardWriter = prevWriter })
+	copied := 0
+	clipboardWriter = func(_ uintptr, _ string) bool { copied++; return true }
+	d.applyVisibleUIA(copyItem, false)
+	d.app.currentSession().object = "sales.other"
+	d.applyVisibleUIA(copyItem, false)
+	if copied != 1 {
+		t.Fatalf("expected one preview copy and rejection of the stale object, got %d", copied)
 	}
 }
 
@@ -116,23 +133,35 @@ func TestV34UIAFailureReason(t *testing.T) {
 	}
 }
 
-// D4033: 导出状态尚未进入 provider 白名单（跨线缺口，登记 PARTIAL）。
+// D4033: 导出动作归属当前结果，路径不进入 provider。
 func TestV34UIAExportState(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	freeDC(0, dc)
+	dc, release := v8MemoryDC(t)
+	defer release()
 	s := d.app.currentSession()
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "id", label: "ID"}}, rows: []cellRow{{"id": "1"}}, nulls: []map[string]bool{{}}}
 	d.paintFrame(dc, d.layout.client, false)
-	names := v34a11yNames(d)
-	if strings.Contains(names, "C:\\") || strings.Contains(names, ".csv") {
-		t.Fatalf("a11y leaked export path: %s", names)
+	var exportItem uiaItem
+	for _, item := range d.uiaVisibleItems(d.layout.client, wapi.POINT{}) {
+		if strings.Contains(item.name, "C:\\") || strings.Contains(item.name, ".csv") {
+			t.Fatalf("a11y leaked export path: %s", item.name)
+		}
+		if item.key.action.kind == "export" {
+			exportItem = item
+		}
 	}
-	if !strings.Contains(names, "查询操作") {
-		t.Fatalf("baseline query nodes missing: %s", names)
+	if !exportItem.enabled || exportItem.key.result != s.result || exportItem.name != "导出 CSV" {
+		t.Fatalf("export button missing from UIA: %+v", exportItem)
 	}
-	if strings.Contains(names, "导出 CSV") {
-		t.Fatalf("export node appeared without Codex integration: %s", names)
+	picks := 0
+	d.exportDialogTarget = func(_, _ string) string { picks++; return "" }
+	d.applyVisibleUIA(exportItem, false)
+	s.result = &resultSnapshot{status: statusDone, runID: "replacement"}
+	d.applyVisibleUIA(exportItem, false)
+	if picks != 1 {
+		t.Fatalf("expected one export picker and rejection of the stale result, got %d", picks)
 	}
 }
 
@@ -244,5 +273,3 @@ func TestV34IdleClickStable(t *testing.T) {
 		t.Fatalf("idle click changed target")
 	}
 }
-
-

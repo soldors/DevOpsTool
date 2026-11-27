@@ -1,9 +1,10 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
-	"strings"
 )
 
 var (
@@ -13,7 +14,19 @@ var (
 )
 
 type uiaSQLRegions struct {
-	run, stop, readOnly wapi.RECT
+	run, stop, readOnly, qualified wapi.RECT
+}
+
+type uiaSQLObject struct {
+	asset, database, schema, name, explorerID string
+}
+
+func uiaObjectFor(s *session) uiaSQLObject {
+	return uiaSQLObject{s.objectAsset, s.catalog.req.Database, s.catalog.req.Schema, s.object, s.explorer.inspected}
+}
+
+func uiaCanExport(s *session, progress exportProgress) bool {
+	return s != nil && s.result != nil && s.result.status == statusDone && s.view.resultTab == 0 && !progress.busy()
 }
 
 func (d *nativeWindow) refreshUIA() {
@@ -57,7 +70,8 @@ func (d *nativeWindow) uiaVisibleItems(client wapi.RECT, origin wapi.POINT) []ui
 			return
 		}
 		item.bounds = uiaScreenRect(rect, origin)
-		item.focused = item.enabled && hwndFocus == d.hwnd && d.keyboardFocus && focused.action == item.key.action
+		item.focused = item.enabled && item.key.action.kind != "" &&
+			hwndFocus == d.hwnd && d.keyboardFocus && focused.action == item.key.action
 		items = append(items, item)
 	}
 	for _, hit := range d.hits.regions {
@@ -74,30 +88,33 @@ func (d *nativeWindow) uiaVisibleItems(client wapi.RECT, origin wapi.POINT) []ui
 				enabled: session.assetID != "" && d.app.runningSession == -1})
 			add(d.uiaSQL.stop, uiaItem{key: stop, name: "停止", controlType: childControlType(roleButton),
 				enabled: session.runID != "" && (session.status == statusRunning || session.status == statusConnecting)})
-			add(d.uiaSQL.readOnly, uiaItem{key: uiaItemKey{session: session.id}, name: "只读连接",
+			add(d.uiaSQL.readOnly, uiaItem{key: uiaItemKey{session: session.id, text: "readOnly"}, name: "只读连接",
 				controlType: childControlType(roleText), enabled: true})
-			// D34-04：对象详情限定名与只读预览入口纳入白名单（仅名称，不含草稿）。
 			if d.app.inspector {
 				meta := v34ObjectMetaFor(d)
+				object := uiaObjectFor(session)
 				if meta.Qualified != "" {
-					r := d.layout.inspector
-					r.Bottom = r.Top + d.px(44)
-					add(r, uiaItem{key: uiaItemKey{session: session.id}, name: "限定名 " + meta.Qualified,
+					add(d.uiaSQL.qualified, uiaItem{
+						key:         uiaItemKey{session: session.id, text: "qualified", object: object},
+						name:        "限定名 " + meta.Qualified,
 						controlType: childControlType(roleText), enabled: true})
 				}
 				for _, hit := range d.hits.regions {
-					if strings.HasPrefix(hit.action.kind, "insp-preview") {
-						add(hit.rect, uiaItem{key: uiaItemKey{action: hit.action}, name: hit.label,
+					if slices.Contains(v34PreviewKinds[:], hit.action.kind) {
+						add(hit.rect, uiaItem{key: uiaItemKey{action: hit.action, session: session.id, object: object}, name: hit.label,
 							controlType: childControlType(roleButton), enabled: true})
 					}
 				}
 			}
-			// 导出状态：结果集可用时以按钮名暴露（原始文件路径不入树）。
-			for _, hit := range d.hits.regions {
-				if hit.action.kind == "export" {
-					add(hit.rect, uiaItem{key: uiaItemKey{action: hit.action}, name: hit.label,
-						controlType: childControlType(roleButton), enabled: true})
-					break
+			if uiaCanExport(session, d.exportUI) {
+				for _, hit := range d.hits.regions {
+					if hit.action.kind == "export" && hit.label == "导出 CSV" {
+						add(hit.rect, uiaItem{
+							key:  uiaItemKey{action: hit.action, session: session.id, result: session.result},
+							name: hit.label, controlType: childControlType(roleButton), enabled: true,
+						})
+						break
+					}
 				}
 			}
 		}
@@ -132,22 +149,22 @@ func (d *nativeWindow) applyUIA(item uiaItem, focus bool) {
 
 func (d *nativeWindow) applyVisibleUIA(item uiaItem, focus bool) {
 	key := item.key
-	switch key.action.kind {
-	case "module":
-	case "run", "stop":
+	kind := key.action.kind
+	if kind != "module" {
 		current := d.app.currentSession()
 		if d.app.module != moduleSQL || current == nil || current.id != key.session {
 			return
 		}
-		if key.action.kind == "run" && (current.assetID == "" || d.app.runningSession != -1) {
+		switch {
+		case kind == "run" && current.assetID != "" && d.app.runningSession == -1:
+		case kind == "stop" && current.runID == key.runID &&
+			(current.status == statusRunning || current.status == statusConnecting):
+		case kind == "export" && uiaCanExport(current, d.exportUI) && current.result == key.result:
+		case slices.Contains(v34PreviewKinds[:], kind) && d.app.inspector &&
+			uiaObjectFor(current) == key.object && d.v34PreviewSQLFor(v34ObjectMetaFor(d)) != "":
+		default:
 			return
 		}
-		if key.action.kind == "stop" && (current.runID != key.runID ||
-			(current.status != statusRunning && current.status != statusConnecting)) {
-			return
-		}
-	default:
-		return
 	}
 	for i := 0; i < d.hits.focusCount(); i++ {
 		hit, _ := d.hits.focusRect(i)

@@ -19,8 +19,8 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 
 	// 品牌：圆角标 + 13px 半粗名称（原型 .logo / .brand-name）。
 	iconR := box(bar.Left+px(14), bar.Top+(bar.Bottom-bar.Top-px(20))/2, px(20), px(20))
-	drawBrandGlyph(dc, p, iconR, c.Accent, c.PrimaryText)
-	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
+	drawBrandGlyph(dc, p, iconR, c.Primary, c.PrimaryText)
+	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(62), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)
 	labels := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
@@ -46,11 +46,10 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		}
 		if w >= px(48) {
 			p.textLeft(dc, box(r.Left+px(30), r.Top, w-px(34), r.Bottom-r.Top), font, txtColor, labels[m])
-			// 原型 .tb-tab.active::after：左右内缩 9px 的 2px 强调条。
-			if active {
-				insetX := min(px(9), w/4)
-				p.hLine(dc, r.Left+insetX, r.Bottom-px(2), w-2*insetX, c.Accent)
-			}
+		}
+		if active {
+			insetX := min(px(9), w/4)
+			p.fillRect(dc, box(r.Left+insetX, r.Bottom-px(2), w-2*insetX, px(2)), c.Accent)
 		}
 		d.hits.addFocus(r, act("module", "", int(m)), m.label())
 	}
@@ -99,7 +98,7 @@ func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(mod
 	left := bar.Left + px(14) + px(20) + px(10) + px(52) + px(14)
 	available := max(0, controlsLeft-left-px(12))
 	gap := px(2)
-	slotWidth := (available - gap*int32(len(moduleOrder)-1)) / int32(len(moduleOrder))
+	slotWidth := max(0, (available-gap*int32(len(moduleOrder)-1))/int32(len(moduleOrder)))
 	var tabs [len(moduleOrder)]wapi.RECT
 	for index, m := range moduleOrder {
 		w := min(px(moduleNavWidth(m)), slotWidth)
@@ -333,9 +332,3 @@ func drawDBGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 }
 
 func fmtElapsed(ms int64) string { return fmt.Sprintf("%d ms", ms) }
-
-
-
-
-
-

@@ -12,6 +12,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -106,13 +107,13 @@ func (d *nativeWindow) buildAccessibleTree() accessibleTree {
 				root.Children = append(root.Children, a11yElement{Name: "对象详情", Role: roleGroup, Enabled: true, Value: meta.Qualified})
 			}
 			for _, hit := range d.hits.regions {
-				if strings.HasPrefix(hit.action.kind, "insp-preview") {
+				if slices.Contains(v34PreviewKinds[:], hit.action.kind) {
 					root.Children = append(root.Children, a11yElement{Name: hit.label, Role: roleButton, Enabled: true})
 				}
 			}
 		}
 		if s != nil && s.result != nil && s.view.resultTab == 0 && s.result.status == statusDone {
-			root.Children = append(root.Children, a11yElement{Name: "导出 CSV", Role: roleButton, Enabled: d.exportUI.phase == exportIdle})
+			root.Children = append(root.Children, a11yElement{Name: "导出 CSV", Role: roleButton, Enabled: uiaCanExport(s, d.exportUI)})
 		}
 	}
 	return accessibleTree{Root: root}
@@ -181,4 +182,3 @@ func (t accessibleTree) count() int {
 	walk(t.Root)
 	return n
 }
-
