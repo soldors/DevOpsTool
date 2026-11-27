@@ -264,3 +264,34 @@ func (d *nativeWindow) paintRunButtonFinal(dc uintptr, l layout) {
 	}
 	d.uiaSQL.run = runR
 }
+
+// aaFillRectGradient 纵向渐变填充直角矩形（表头 thead-bg）。
+func aaFillRectGradient(dc uintptr, r wapi.RECT, from, to uint32) {
+	g, release := aaGraphics(dc)
+	if g == 0 {
+		return
+	}
+	defer release()
+	path := aaRoundRectPath(float32(r.Left), float32(r.Top), float32(r.Right-r.Left), float32(r.Bottom-r.Top), 0)
+	if path == 0 {
+		return
+	}
+	defer gdipDeletePath.Call(path)
+	var brush uintptr
+	pt1 := [2]float32{0, float32(r.Top)}
+	pt2 := [2]float32{0, float32(r.Bottom)}
+	if ok, _, _ := gdipCreateLineBrush.Call(uintptrOfPtr(&pt1[0]), uintptrOfPtr(&pt2[0]),
+		uintptr(argb(from)), uintptr(argb(to)), 0, uintptrOfPtr(&brush)); ok != 0 || brush == 0 {
+		return
+	}
+	defer gdipDeleteBrush.Call(brush)
+	gdipFillPath.Call(g, brush, path)
+}
+
+// wsTableHeadColors 返回表头渐变两端色（浅/深主题）。
+func (d *nativeWindow) wsTableHeadColors() (from, to uint32) {
+	if d.app.theme.dark {
+		return rgb(0x1B, 0x21, 0x2A), rgb(0x18, 0x1E, 0x26)
+	}
+	return rgb(0xFA, 0xFB, 0xFD), rgb(0xF8, 0xF9, 0xFB)
+}

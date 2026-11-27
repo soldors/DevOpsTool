@@ -22,10 +22,15 @@ func TestV5WorkspaceShot(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.LockOSThread()
 	_ = os.MkdirAll(out, 0o755)
-	for _, dark := range []bool{false, true} {
+	for _, tc := range []struct {
+		dark bool
+		dpi  int32
+	}{{false, 96}, {true, 96}, {false, 144}} {
+		dark := tc.dark
 		d, _ := v33win(t)
 		d.app.theme = newTheme(dark)
-		d.painter = newNativePainter(96, d.app.theme)
+		d.dpi = tc.dpi
+		d.painter = newNativePainter(tc.dpi, d.app.theme)
 		const w, h = 1100, 700
 		edge := d.px(w)
 		surface, pixels, ok := newIconBitmap(0, edge)
@@ -46,6 +51,9 @@ func TestV5WorkspaceShot(t *testing.T) {
 		name := "light.png"
 		if dark {
 			name = "dark.png"
+		}
+		if tc.dpi != 96 {
+			name = "light-150dpi.png"
 		}
 		f, err := os.Create(filepath.Join(out, name))
 		if err != nil {

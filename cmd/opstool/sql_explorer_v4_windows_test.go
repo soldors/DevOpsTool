@@ -331,3 +331,16 @@ func TestV4CountPillHiddenWhenEmpty(t *testing.T) {
 		}
 	}
 }
+
+// TestV5TableHeadGradient 表头渐变两端色（浅/深）。
+func TestV5TableHeadGradient(t *testing.T) {
+	d, _ := v4TestSession()
+	d.app.theme = newTheme(false)
+	if from, to := d.wsTableHeadColors(); from != 0xFAFBFD || to != 0xF8F9FB {
+		t.Fatalf("light head=%06X/%06X", from, to)
+	}
+	d.app.theme = newTheme(true)
+	if from, to := d.wsTableHeadColors(); from != 0x1B212A || to != 0x181E26 {
+		t.Fatalf("dark head=%06X/%06X", from, to)
+	}
+}

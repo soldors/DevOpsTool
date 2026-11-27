@@ -193,7 +193,8 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	}
 
 	header := box(r.Left, r.Top, r.Right-r.Left, headerH)
-	p.fillRect(dc, header, c.Raised)
+	headFrom, headTo := d.wsTableHeadColors()
+	aaFillRectGradient(dc, header, headFrom, headTo)
 	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.Border)
 
 	// 行号表头
@@ -473,7 +474,8 @@ func (d *nativeWindow) paintHistoryTable(dc uintptr, r wapi.RECT, rows []history
 		{"目标", px(170), false}, {"结果", px(80), false}, {"耗时", px(80), true},
 	}
 	header := box(r.Left, r.Top, r.Right-r.Left, headerH)
-	p.fillRect(dc, header, c.Raised)
+	headFrom, headTo := d.wsTableHeadColors()
+	aaFillRectGradient(dc, header, headFrom, headTo)
 	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.Border)
 	// 操作列占剩余
 	fixed := int32(0)
