@@ -10,20 +10,20 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-// paintTopBar 绘制顶栏。
+// paintTopBar 绘制顶栏（原型：品牌标 + 胶囊页签 + 右侧图标按钮/分隔线/全高窗控）。
 func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	bar := l.topBar
 	p.fillRect(dc, bar, c.Rail)
 	p.hLine(dc, bar.Left, bar.Bottom-1, bar.Right-bar.Left, c.Border)
 
-	// 产品标识
+	// 品牌：圆角标 + 13px 半粗名称（原型 .logo / .brand-name）。
 	iconR := box(bar.Left+px(14), bar.Top+(bar.Bottom-bar.Top-px(20))/2, px(20), px(20))
-	drawBrandGlyph(dc, p, iconR, c.Primary, c.PrimaryText)
-	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.brand, c.Text, "OpsTool")
+	drawBrandGlyph(dc, p, iconR, c.Accent, c.PrimaryText)
+	p.textLeft(dc, box(iconR.Right+px(10), bar.Top, px(96), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)
-	navH := bar.Bottom - bar.Top
+	labels := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}
 	for i, r := range d.topBarModules(bar, themeButton.Left) {
 		w := r.Right - r.Left
 		if w <= 0 {
@@ -32,29 +32,46 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		m := moduleOrder[i]
 		active := m == d.app.module
 		if active {
-			p.fillRect(dc, box(r.Left, bar.Top, r.Right-r.Left, bar.Bottom-bar.Top), c.Panel)
-			p.hLine(dc, r.Left+min(px(9), w/4), bar.Bottom-px(2), w-2*min(px(9), w/4), c.Accent)
+			p.fillRect(dc, r, c.Panel)
+		} else if d.hoverIn(r) {
+			p.roundRect(dc, r, px(radiusPanel), c.Hover)
 		}
-		txtColor := c.Muted
+		txtColor, font := c.Muted, p.table
 		if active {
-			txtColor = c.Text
+			txtColor, font = c.Accent, p.tableHead
 		}
-		if d.hoverIn(r) {
-			p.fillRect(dc, r, c.Hover)
-			if active {
-				p.hLine(dc, r.Left+min(px(9), w/4), bar.Bottom-px(2), w-2*min(px(9), w/4), c.Accent)
-			}
-		}
+		iconBox := box(r.Left+px(6), r.Top+(r.Bottom-r.Top-px(18))/2, px(18), px(18))
 		if w >= px(27) {
-			drawModuleGlyph(dc, p, box(r.Left+px(6), r.Top+(navH-px(18))/2, px(18), px(18)), m, txtColor)
+			drawModuleGlyph(dc, p, iconBox, m, txtColor)
 		}
-		label := [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"}[m]
 		if w >= px(48) {
-			p.textLeft(dc, box(r.Left+px(30), r.Top, w-px(34), navH), p.table, txtColor, label)
+			p.textLeft(dc, box(r.Left+px(30), r.Top, w-px(34), r.Bottom-r.Top), font, txtColor, labels[m])
+			// 原型 .tb-tab.active::after：左右内缩 9px 的 2px 强调条。
+			if active {
+				insetX := min(px(9), w/4)
+				p.hLine(dc, r.Left+insetX, r.Bottom-px(2), w-2*insetX, c.Accent)
+			}
 		}
 		d.hits.addFocus(r, act("module", "", int(m)), m.label())
 	}
 
+	// 右侧：32px 圆角图标按钮（原型 .tb-icon），图标 18px。
+	if d.hoverIn(themeButton) {
+		p.roundRect(dc, themeButton, px(radiusPanel), c.Hover)
+	}
+	iconTheme(dc, p, centeredSquare(themeButton, px(18)), d.app.theme.dark, c.Muted)
+	d.hits.addFocus(themeButton, act("theme", "", 0), "切换主题")
+	if d.hoverIn(settingsButton) {
+		p.roundRect(dc, settingsButton, px(radiusPanel), c.Hover)
+	}
+	iconSettings(dc, p, centeredSquare(settingsButton, px(18)), c.Muted)
+	d.hits.addFocus(settingsButton, act("settings", "", 0), "设置")
+
+	// 原型 .tb-sep：1×20 分隔线。
+	sepX := captions[0].Left - px(3)
+	p.vLine(dc, sepX, bar.Top+(bar.Bottom-bar.Top-px(20))/2, px(20), c.Border)
+
+	// 原型 .win-btn：43px 全高，关闭悬停红底白字。
 	for i, item := range [...]struct{ kind, label string }{
 		{"min", "最小化"}, {"max", "最大化"}, {"close", "关闭"},
 	} {
@@ -63,10 +80,10 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		if d.hoverIn(r) {
 			bg := c.Hover
 			if item.kind == "close" {
-				bg = c.Danger
-				color = cond(d.app.theme.dark, c.Canvas, c.PrimaryText)
+				bg = rgb(0xE8, 0x11, 0x23)
+				color = rgb(0xFF, 0xFF, 0xFF)
 			}
-			p.roundRect(dc, r, px(radiusControl), bg)
+			p.fillRect(dc, r, bg)
 		}
 		if item.kind == "max" && d.maximized {
 			item.label = "还原"
@@ -74,27 +91,20 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		drawCaptionIcon(dc, p, centeredSquare(r, px(16)), item.kind, color, d.maximized)
 		d.hits.add(r, act("caption", item.kind, 0), item.label)
 	}
-	if d.hoverIn(themeButton) {
-		p.roundRect(dc, themeButton, px(radiusControl), c.Hover)
-	}
-	iconTheme(dc, p, centeredSquare(themeButton, px(18)), d.app.theme.dark, c.Muted)
-	d.hits.addFocus(themeButton, act("theme", "", 0), "切换主题")
-	if d.hoverIn(settingsButton) {
-		p.roundRect(dc, settingsButton, px(radiusControl), c.Hover)
-	}
-	iconSettings(dc, p, centeredSquare(settingsButton, px(18)), c.Muted)
-	d.hits.addFocus(settingsButton, act("settings", "", 0), "设置")
 }
 
+// topBarModules 返回六个模块页签矩形（原型 .tb-tab：高 46 内满高、间距 2）。
 func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(moduleOrder)]wapi.RECT {
 	px := d.px
-	left := bar.Left + px(14) + px(20) + px(112)
-	available := max(0, controlsLeft-left-px(10)-px(8))
-	slotWidth := available / int32(len(moduleOrder))
+	left := bar.Left + px(14) + px(20) + px(10) + px(52) + px(14)
+	available := max(0, controlsLeft-left-px(12))
+	gap := px(2)
+	slotWidth := (available - gap*int32(len(moduleOrder)-1)) / int32(len(moduleOrder))
 	var tabs [len(moduleOrder)]wapi.RECT
 	for index, m := range moduleOrder {
-		tabs[index] = box(left, bar.Top, min(px(moduleNavWidth(m)), slotWidth), bar.Bottom-bar.Top)
-		left = tabs[index].Right
+		w := min(px(moduleNavWidth(m)), slotWidth)
+		tabs[index] = box(left, bar.Top, w, bar.Bottom-bar.Top)
+		left = tabs[index].Right + gap
 	}
 	return tabs
 }
@@ -102,17 +112,17 @@ func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(mod
 func (d *nativeWindow) topBarControls(bar wapi.RECT) (theme, settings wapi.RECT, captions [3]wapi.RECT) {
 	px := d.px
 	buttonW := px(43)
-	left := bar.Right - px(12) - int32(len(captions))*buttonW
+	left := bar.Right - px(6) - int32(len(captions))*buttonW
 	for i := range captions {
-		captions[i] = box(left+int32(i)*buttonW, bar.Top+px(6), buttonW-px(4), bar.Bottom-bar.Top-px(12))
+		// 窗控占满可用高度，底部留 1px 给顶栏分隔线（原型 border-bottom）。
+		captions[i] = box(left+int32(i)*buttonW, bar.Top, buttonW, bar.Bottom-bar.Top-px(1))
 	}
-	option := px(28)
+	option := px(32)
 	y := bar.Top + (bar.Bottom-bar.Top-option)/2
 	settings = box(left-px(8)-option, y, option, option)
 	theme = box(settings.Left-px(4)-option, y, option, option)
 	return
 }
-
 func centeredSquare(r wapi.RECT, edge int32) wapi.RECT {
 	return box(r.Left+(r.Right-r.Left-edge)/2, r.Top+(r.Bottom-r.Top-edge)/2, edge, edge)
 }
@@ -120,19 +130,19 @@ func centeredSquare(r wapi.RECT, edge int32) wapi.RECT {
 func moduleNavWidth(m module) int32 {
 	switch m {
 	case moduleSQL:
-		return 78
+		return 70
 	case moduleAPI:
-		return 74
+		return 66
 	case moduleSSH:
-		return 74
+		return 67
 	case moduleTrace:
-		return 78
+		return 73
 	case moduleAudit:
-		return 78
+		return 73
 	case moduleAssets:
-		return 74
+		return 73
 	}
-	return 76
+	return 70
 }
 
 func (d *nativeWindow) hoverIn(r wapi.RECT) bool {
@@ -237,7 +247,7 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 func drawBrandGlyph(dc uintptr, p nativePainter, r wapi.RECT, fill, fg uint32) {
 	p.paintIcon(dc, r, shapeBrandBadge, fill, func(dc uintptr, r wapi.RECT, ink uint32) {
 		i := newIcon(p, r)
-		p.roundRect(dc, r, i.size/5, ink)
+		p.roundRect(dc, r, i.size*3/10, ink)
 	})
 	p.paintIcon(dc, r, shapeBrandPrompt, fg, func(dc uintptr, r wapi.RECT, ink uint32) {
 		i := newIcon(p, r)
@@ -323,3 +333,9 @@ func drawDBGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 }
 
 func fmtElapsed(ms int64) string { return fmt.Sprintf("%d ms", ms) }
+
+
+
+
+
+
