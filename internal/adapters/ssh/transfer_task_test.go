@@ -610,8 +610,12 @@ func TestTaskTargetReplacedDuringDownloadCommitAborts(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 门掣下载：写出 256KiB 后挂起，期间外部替换目标，随后放行。
+	// 无论用例从哪条路径退出都必须放行，否则服务端写协程与传输永久阻塞。
 	release := make(chan struct{})
+	var releaseOnce sync.Once
+	letGo := func() { releaseOnce.Do(func() { close(release) }) }
 	srv.GateSFTPOutput(256<<10, release)
+	t.Cleanup(letGo)
 	deadline := time.Now().Add(10 * time.Second)
 	gated := false
 	for time.Now().Before(deadline) {
@@ -632,7 +636,7 @@ func TestTaskTargetReplacedDuringDownloadCommitAborts(t *testing.T) {
 	if err := os.WriteFile(local, []byte("replaced-during-download"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	close(release) // 放行 → 传输完成 → 提交边界发现目标已变化
+	letGo() // 放行 → 传输完成 → 提交边界发现目标已变化
 	if waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second) != TaskConflict {
 		t.Fatalf("下载期间被替换应提交边界冲突: %s", taskDesc(m, spec.TaskID))
 	}
