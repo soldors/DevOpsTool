@@ -10,7 +10,7 @@ func TestTopBarControlsStayInsideCompactAndWideWindows(t *testing.T) {
 		d := &nativeWindow{dpi: dpi, app: newAppState()}
 		d.paintHover = &d.windowHover
 		for _, width := range [...]int32{760, 1000, 1700} {
-			bar := box(0, 0, d.px(width), d.px(46))
+			bar := box(0, 0, d.px(width), d.px(52))
 			d.hits.reset()
 			d.paintTopBar(0, layout{topBar: bar})
 			if len(d.hits.regions) != len(moduleOrder)+5 {
@@ -66,3 +66,4 @@ func TestTopBarFolderOutlineIsClosedAtEveryDPI(t *testing.T) {
 		p.release()
 	}
 }
+

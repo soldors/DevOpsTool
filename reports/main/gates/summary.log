@@ -1,0 +1,12 @@
+go_test ok=16 fail=0
+go_vet=0
+build_amd64=0
+build_386=0
+smoke_exit=0
+paintprobe=RESULT=PASS
+gdi=gdi-handles start=103 end=102 delta=-1
+keyboardprobe_ok=6
+paintprobe_dpi96=RESULT=PASS
+paintprobe_dpi120=RESULT=PASS
+paintprobe_dpi144=RESULT=PASS
+paintprobe_dpi192=RESULT=PASS

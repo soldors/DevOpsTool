@@ -227,22 +227,28 @@ func TestV31TopBarIconPixelBounds(t *testing.T) {
 
 				theme, settings, captions := d.topBarControls(bar)
 				colors := d.painter.col()
-				brand := box(bar.Left+d.px(14), bar.Top+(bar.Bottom-bar.Top-d.px(20))/2, d.px(20), d.px(20))
+				brand := box(bar.Left+d.px(16), bar.Top+(bar.Bottom-bar.Top-d.px(27))/2, d.px(27), d.px(27))
 				brandArea := box(bar.Left, bar.Top, brand.Right+d.px(4)-bar.Left, bar.Bottom-bar.Top-1)
 				assertGlyph("brand", brandArea, brand, colors.Rail)
 				for i, nav := range d.topBarModules(bar, theme.Left) {
-					lane := box(nav.Left, nav.Top, d.px(29), nav.Bottom-nav.Top-d.px(3))
-					glyph := box(nav.Left+d.px(6), nav.Top+(nav.Bottom-nav.Top-d.px(18))/2, d.px(18), d.px(18))
+					// 原型 .tb-tab：33 高胶囊，图标 15 起于 +11；文字从 +32 起，不在图标通道内。
+					glyph := box(nav.Left+d.px(11), nav.Top+(nav.Bottom-nav.Top-d.px(15))/2, d.px(15), d.px(15))
+					lane := box(glyph.Left-d.px(1), glyph.Top-d.px(1), glyph.Right-glyph.Left+d.px(2), glyph.Bottom-glyph.Top+d.px(2))
 					bg := cond(d.app.module == moduleOrder[i], colors.Panel, colors.Rail)
 					assertGlyph(moduleOrder[i].label(), lane, glyph, bg)
 				}
-				assertGlyph("theme", theme, centeredSquare(theme, d.px(18)), colors.Rail)
-				assertGlyph("settings", settings, centeredSquare(settings, d.px(18)), colors.Rail)
+				assertGlyph("theme", theme, centeredSquare(theme, d.px(16)), colors.Rail)
+				assertGlyph("settings", settings, centeredSquare(settings, d.px(16)), colors.Rail)
 				for i, caption := range captions {
 					name := []string{"minimize", "maximize/restore", "close"}[i]
-					assertGlyph(name, caption, centeredSquare(caption, d.px(16)), colors.Rail)
+					area := box(caption.Left, caption.Top, caption.Right-caption.Left, caption.Bottom-caption.Top-d.px(2))
+					assertGlyph(name, area, centeredSquare(caption, d.px(14)), colors.Rail)
 				}
 			})
 		}
 	}
 }
+
+
+
+

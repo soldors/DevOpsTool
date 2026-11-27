@@ -29,7 +29,7 @@ func collectAnchors(d *nativeWindow, w, h int) []anchorRow {
 		out = append(out, anchorRow{page: page, name: name,
 			want: fmt.Sprintf("%d", want), got: fmt.Sprintf("%d", got), pass: ok})
 	}
-	add("公共", "顶栏高", 46, int(d.unpx(l.topBar.Bottom-l.topBar.Top)), approx(int(d.unpx(l.topBar.Bottom-l.topBar.Top)), 46))
+	add("公共", "顶栏高", 52, int(d.unpx(l.topBar.Bottom-l.topBar.Top)), approx(int(d.unpx(l.topBar.Bottom-l.topBar.Top)), 52))
 	add("公共", "状态栏高", 28, int(d.unpx(l.statusBar.Bottom-l.statusBar.Top)), approx(int(d.unpx(l.statusBar.Bottom-l.statusBar.Top)), 28))
 	add("公共", "紧凑阈值", map[bool]int{true: 0, false: 1}[l.compact], l.compactInt(), l.compact == (w < 1024))
 
@@ -99,3 +99,4 @@ func TestG109SummaryCoversAllModules(t *testing.T) {
 		t.Fatalf("锚点覆盖不足: %v", pages)
 	}
 }
+
