@@ -3,6 +3,7 @@ package main
 // v4 对象浏览器：几何、令牌、行模型、过滤、收藏/历史与绘制冒烟。
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
@@ -276,4 +277,57 @@ func TestV4DarkAndHighDPI(t *testing.T) {
 		surface.release()
 	}
 	_ = core.EnvTesting
+}
+
+// TestV4ExpandableRowTogglesOnClickAndDoubleClick 目录行单击/双击都展开折叠，不弹详情。
+func TestV4ExpandableRowTogglesOnClickAndDoubleClick(t *testing.T) {
+	d, s := v4TestSession()
+	e := &s.explorer
+	dbID := e.nodes[explorerRootID("pg1")].children[0]
+	db := e.nodes[dbID]
+	db.open = false
+	// 单一入口：v4 行主体注册为 explorer-node（单击展开/折叠 + 选中）。
+	if got := d.explorerHit(s, "explorer-node", dbID); got.kind != "explorer-node" || got.n != s.id {
+		t.Fatalf("hit=%+v", got)
+	}
+	db.request.Kind = "" // 目录节点：避免测试中触发真实加载
+	db.loaded = true
+	d.toggleExplorerNode(s, db)
+	if !db.open {
+		t.Fatal("单击未展开目录节点")
+	}
+	// 双击：目录只切换展开，不弹详情。
+	d.explorerOpenNode(s, db)
+	if db.open {
+		t.Fatal("双击未折叠目录节点")
+	}
+	d.explorerOpenNode(s, db)
+	if !db.open {
+		t.Fatal("双击未再次展开")
+	}
+	if strings.Contains(d.app.toast, "对象详情") || d.popupKind != "" {
+		t.Fatalf("目录双击弹出了详情: toast=%q popup=%q", d.app.toast, d.popupKind)
+	}
+	// 列节点：双击不再进入 MessageBox 详情路径（只重绘）。
+	col := &explorerNode{id: "col-1", label: "id", entry: browse.ExplorerEntry{Kind: browse.ExplorerColumn, Name: "id"}}
+	d.explorerOpenNode(s, col)
+	if d.popup != 0 || d.popupKind != "" {
+		t.Fatalf("列双击弹出了模态框")
+	}
+}
+
+// TestV4CountPillHiddenWhenEmpty 未统计/为 0 时隐藏计数胶囊。
+func TestV4CountPillHiddenWhenEmpty(t *testing.T) {
+	d, s := v4TestSession()
+	e := &s.explorer
+	dbID := e.nodes[explorerRootID("pg1")].children[0]
+	e.nodes[dbID].total = 0
+	e.nodes[dbID].loaded = true
+	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(268), Bottom: d.px(760)}
+	rows := d.v4BuildRows(s, d.v4VisibleContent(rect, s))
+	for _, r := range rows {
+		if r.nodeID == dbID && r.hasCount {
+			t.Fatalf("空计数仍显示胶囊")
+		}
+	}
 }

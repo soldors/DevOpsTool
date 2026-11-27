@@ -269,7 +269,7 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 					continue
 				}
 				row := v4Row{kind: v4RowLeaf, nodeID: child.id, label: child.label, depth: depth,
-					open: child.open, expandable: hasKids, starred: e.fav[child.id], count: child.total, hasCount: child.loaded && child.total >= 0}
+					open: child.open, expandable: hasKids, starred: e.fav[child.id], count: child.total, hasCount: child.loaded && child.total > 0}
 				if hasKids {
 					row.kind = v4RowDir
 				}
@@ -663,14 +663,11 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 
 	if row.nodeID != "" {
 		// 行主体：选择/展开；折叠箭头单独触发展开。
+		// 整行单击 = 选中并展开/折叠（与旧交互一致）；左侧箭头单独可点。
 		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
+		d.hits.addFocus(rowR, bodyAction, row.label)
 		if row.expandable {
-			toggle := bodyAction
-			bodyAction = act("explorer-select", row.nodeID, s.id)
-			d.hits.addFocus(box(rowR.Left, row.y, px(24), row.h), toggle, row.label+" 展开")
-			d.hits.addFocus(box(rowR.Left+px(24), row.y, rowR.Right-rowR.Left-px(24), row.h), bodyAction, row.label)
-		} else {
-			d.hits.addFocus(rowR, bodyAction, row.label)
+			d.hits.addFocus(box(rowR.Left, row.y, px(24), row.h), bodyAction, row.label+" 展开")
 		}
 		d.hits.addFocus(box(rowR.Right-px(22), row.y, px(22), row.h), d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")
 	}

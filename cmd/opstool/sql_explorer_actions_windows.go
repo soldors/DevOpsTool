@@ -112,11 +112,7 @@ func (d *nativeWindow) explorerAction(a action) {
 			d.invalidate()
 		}
 	case "explorer-open":
-		if explorerIsRelation(n) {
-			d.explorerCommand(s, n, "open")
-		} else if n.entry.Kind != "" {
-			d.explorerCommand(s, n, "details")
-		}
+		d.explorerOpenNode(s, n)
 	case "explorer-retry":
 		d.loadExplorer(s, n, n.retryOffset, "")
 	case "explorer-more":
@@ -633,4 +629,21 @@ func mssqlQualified(parts ...string) string {
 		}
 	}
 	return strings.Join(names, ".")
+}
+
+// explorerOpenNode 处理双击：目录只展开/折叠；表/视图进入只读预览；其余显示详情。
+func (d *nativeWindow) explorerOpenNode(s *session, n *explorerNode) {
+	if n == nil {
+		return
+	}
+	switch {
+	case n.request.Kind != "" || len(n.children) > 0:
+		d.toggleExplorerNode(s, n)
+	case explorerIsRelation(n):
+		d.explorerCommand(s, n, "open")
+	default:
+		// 列/索引/约束等：双击只选中，不再弹出「对象详情」模态框；
+		// 需要详情时走右键菜单或工具栏。
+		d.invalidate()
+	}
 }
