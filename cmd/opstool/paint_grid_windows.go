@@ -22,9 +22,10 @@ func resultBodyRect(r wapi.RECT, px func(int32) int32) wapi.RECT {
 }
 
 func (d *nativeWindow) resultGridMetrics(body wapi.RECT) (tools, header, footer int32) {
-	tools, header, footer = d.px(34), d.px(30), d.px(30)
-	if body.Bottom-body.Top < tools+header+footer+d.px(tableRowHeight) {
-		tools, header, footer = d.px(26), d.px(24), d.px(24)
+	// 筛选框移除后不再保留工具条高度：表头直接贴近面板顶栏。
+	tools, header, footer = 0, d.px(30), d.px(30)
+	if body.Bottom-body.Top < header+footer+d.px(tableRowHeight) {
+		header, footer = d.px(24), d.px(24)
 	}
 	return
 }
@@ -64,17 +65,9 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	}
 
 	toolsH, headerH, pageH := d.resultGridMetrics(r)
+	_ = px
 	tools := box(r.Left, r.Top, r.Right-r.Left, toolsH)
-	p.fillRect(dc, tools, c.Panel)
-	// 摘要（N 行 · ms）已合并到面板头，此处仅保留筛选框。
-	filterW := min(px(220), (tools.Right-tools.Left)/2)
-	filterR := box(tools.Right-filterW-px(12), tools.Top+px(3), filterW, toolsH-px(6))
-	p.roundRect(dc, filterR, px(radiusControl), c.Raised)
-	p.roundFrame(dc, filterR, px(radiusControl), c.Border, 1)
-	drawSearchGlyph(dc, p, box(filterR.Left+px(6), filterR.Top+(filterR.Bottom-filterR.Top-px(16))/2, px(16), px(16)), c.Muted)
-	p.textLeft(dc, box(filterR.Left+px(28), filterR.Top, filterR.Right-filterR.Left-px(34), filterR.Bottom-filterR.Top), p.table, orDefaultColor(s.view.filter, c.Text, c.Muted), orDefault(s.view.filter+d.compositionText("filter"), "筛选结果…"))
-	d.hits.addFocus(filterR, act("filter", "", 0), "筛选结果")
-	p.hLine(dc, r.Left, tools.Bottom-1, r.Right-r.Left, c.Border)
+	// 结果区筛选框已移除：无工具条，无多余留白。
 
 	order := visibleRowOrder(res, s.view)
 	tableBottom := r.Bottom - pageH
