@@ -46,6 +46,18 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.paintResults(dc, l)
 	restoreResults()
 
+	if l.inspectorOn {
+		// 右侧详情栏左侧 6px 拖拽热区（与左侧对象浏览器一致）。
+		strip := box(l.inspector.Left-d.px(3), l.inspector.Top, d.px(6), l.inspector.Bottom-l.inspector.Top)
+		if d.hoverIn(strip) || d.drawerDragging {
+			col := pal.BorderStrong
+			if d.drawerDragging {
+				col = pal.Accent
+			}
+			aaFillRoundRect(dc, d.painter, box(l.inspector.Left-d.px(1), l.inspector.Top+d.px(8), d.px(2), l.inspector.Bottom-l.inspector.Top-d.px(16)), d.px(1), col)
+		}
+		d.hits.addFocus(strip, act("inspector-resize", "", 0), "拖动调整详情栏宽度")
+	}
 	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖。
 	aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
 	aaStrokeRoundRect(dc, d.painter, resultCard, d.px(10), pal.Border, 1)

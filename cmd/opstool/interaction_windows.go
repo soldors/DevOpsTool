@@ -48,6 +48,12 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	if d.drawerDragging {
+		w := d.drawerBaseW - d.unpx(x-d.drawerStartX)
+		d.app.drawerWidth = min(480, max(240, w))
+		d.relayout()
+		return
+	}
 	if s := d.app.currentSession(); s != nil && s.view.gridDrag != 0 {
 		if s.view.gridDrag == 1 {
 			span := (s.view.gridVTrack.Bottom - s.view.gridVTrack.Top) - (s.view.gridVThumb.Bottom - s.view.gridVThumb.Top)
@@ -93,6 +99,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		invalidateRegion(d.hwnd, &d.layout.sidebar)
 		return
 	}
+
 	if d.colResizeKey != "" {
 		if s := d.app.currentSession(); s != nil {
 			if s.view.colWidths == nil {
@@ -210,6 +217,16 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		}
 		return
 	}
+	if ok && r.action.kind == "inspector-resize" {
+		d.drawerDragging = true
+		d.drawerStartX = x
+		d.drawerBaseW = d.app.drawerWidth
+		if d.drawerBaseW < 240 {
+			d.drawerBaseW = 300
+		}
+		setCapture.Call(d.hwnd)
+		return
+	}
 	if ok && r.action.kind == "col-resize" {
 		d.colResizeKey = r.action.a
 		d.colResizeStartX = x
@@ -233,6 +250,13 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+
+	if d.drawerDragging {
+		d.drawerDragging = false
+		releaseCapture.Call()
+		d.saveUIConfig()
+		return
+	}
 	if d.colResizeKey != "" {
 		d.colResizeKey = ""
 		releaseCapture.Call()
@@ -374,6 +398,16 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
+		return true
+	}
+	if ctrlDown() && wParam == 0x42 { // Ctrl+B / Ctrl+Shift+B
+		if shiftDown() {
+			d.app.inspector = !d.app.inspector
+		} else {
+			d.explorerCollapsed = !d.explorerCollapsed
+		}
+		d.relayout()
+		d.saveUIConfig()
 		return true
 	}
 	if d.app.module == moduleSQL && ctrlDown() && (wParam == 0x43 || wParam == 0x41) {
@@ -1067,6 +1101,16 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sqlFindNext()
 	case "sql-find-close":
 		d.sqlFindClose()
+	case "toggle-left":
+		d.explorerCollapsed = !d.explorerCollapsed
+		d.relayout()
+		d.saveUIConfig()
+		return
+	case "toggle-right":
+		d.app.inspector = !d.app.inspector
+		d.relayout()
+		d.saveUIConfig()
+		return
 	case "inspector":
 		if d.app.inspector {
 			d.closeInspector()
@@ -1098,8 +1142,7 @@ func (d *nativeWindow) dispatch(a action) {
 				return
 			}
 			s.view.selected = a.n
-			d.app.inspector = true
-			d.relayout()
+			// 普通点击只更新选中行，不再自动弹出详情侧栏。
 		}
 	case "page":
 		if s := d.app.currentSession(); s != nil {

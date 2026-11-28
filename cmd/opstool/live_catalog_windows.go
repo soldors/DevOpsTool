@@ -241,8 +241,6 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 			}
 			req.Relation = name
 			s.catalog.req = req
-			d.app.inspector = true
-			d.relayout()
 			req = browse.BrowseRequest{Kind: browse.KindColumns, Database: req.Database, Schema: req.Schema, Relation: name}
 		}
 	case "catalog-up":

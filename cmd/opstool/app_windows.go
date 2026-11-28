@@ -261,6 +261,7 @@ type appState struct {
 	// 当前对象树/资产列表的选中行等
 	assetSelection string
 	sqlTimeoutSec  int
+	drawerWidth    int32
 	sidebarFilter  string
 	sidebarBottomY int32
 	sidebarScroll  int32

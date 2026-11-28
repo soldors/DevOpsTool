@@ -365,7 +365,6 @@ func (d *nativeWindow) inspectExplorerRelation(s *session, n *explorerNode, exec
 	if execute {
 		s.explorer.openPreview = n.id
 	}
-	d.app.inspector = true
 	s.catalog.req = browse.BrowseRequest{Kind: browse.KindRelations, Database: e.Database, Schema: e.Schema, Relation: e.Name}
 	d.requestLiveCatalog(s, browse.BrowseRequest{Kind: browse.KindColumns, Database: e.Database, Schema: e.Schema, Relation: e.Name}, false)
 	if s.catalog.columnID == "" {
@@ -379,7 +378,7 @@ func (d *nativeWindow) finishExplorerPreview(s *session) {
 	s.explorer.openPreview = ""
 	n := s.explorer.nodes[key]
 	if n == nil || s.explorer.inspected != key || d.app.currentSession() != s || d.app.module != moduleSQL ||
-		d.connPicker.open || d.queryClosePrompt || !d.app.inspector {
+		d.connPicker.open || d.queryClosePrompt {
 		return
 	}
 	if text := d.v34PreviewSQLFor(v34ObjectMetaFor(d)); text != "" {
@@ -392,7 +391,6 @@ func (d *nativeWindow) finishExplorerPreview(s *session) {
 
 func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
 	d.saveSessionView()
-	d.app.inspector = false
 	// 新标签共享当前对象浏览器的节点/展开/健康状态，避免切换标签时树被重置。
 	var shared explorerSession
 	hasShared := false

@@ -47,6 +47,41 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p.textLeft(dc, box(iconR.Right+px(9), bar.Top, px(64), bar.Bottom-bar.Top), p.bodyStrong, c.Text, "OpsTool")
 
 	themeButton, settingsButton, captions := d.topBarControls(bar)
+	// 全局侧栏开关：位于主题按钮左侧（VS Code 风格）。
+	toggleSize := px(28)
+	toggleY := bar.Top + (bar.Bottom-bar.Top-toggleSize)/2
+	leftToggle := box(themeButton.Left-px(18)-toggleSize, toggleY, toggleSize, toggleSize)
+	rightToggle := box(leftToggle.Left-px(4)-toggleSize, toggleY, toggleSize, toggleSize)
+	p.vLine(dc, themeButton.Left-px(10), bar.Top+px(16), px(16), c.SoftBorder)
+	drawSidebarToggle := func(r wapi.RECT, left bool, active bool) {
+		if active {
+			p.roundRect(dc, r, px(6), c.Selected)
+		} else if d.hoverIn(r) {
+			p.roundRect(dc, r, px(6), c.Hover)
+		}
+		frame := box(r.Left+px(7), r.Top+px(7), px(14), px(14))
+		ink := c.Muted
+		if active {
+			ink = c.Accent
+		} else if d.hoverIn(r) {
+			ink = c.Text
+		}
+		p.roundFrame(dc, frame, px(2), ink, 1)
+		barW := px(4)
+		barR := box(frame.Left+px(1), frame.Top+px(1), barW, (frame.Bottom-frame.Top)-px(2))
+		if !left {
+			barR.Left = frame.Right - px(1) - barW
+		}
+		if active {
+			p.roundRect(dc, barR, px(1), ink)
+		} else {
+			p.vLine(dc, barR.Left+barW/2, barR.Top, barR.Bottom-barR.Top, ink)
+		}
+	}
+	drawSidebarToggle(leftToggle, true, !d.explorerCollapsed)
+	drawSidebarToggle(rightToggle, false, d.app.inspector)
+	d.hits.addFocus(leftToggle, act("toggle-left", "", 0), condStr(!d.explorerCollapsed, "收起左侧栏 (Ctrl+B)", "展开左侧栏 (Ctrl+B)"))
+	d.hits.addFocus(rightToggle, act("toggle-right", "", 0), condStr(d.app.inspector, "收起详情侧栏 (Ctrl+Shift+B)", "展开详情侧栏 (Ctrl+Shift+B)"))
 	for i, r := range d.topBarModules(bar, themeButton.Left) {
 		w := r.Right - r.Left
 		if w <= 0 {

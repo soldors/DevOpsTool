@@ -55,6 +55,9 @@ type nativeWindow struct {
 	colResizeBaseW      int32
 	gridSelecting       bool
 	lastColWidths       map[string]int32
+	drawerDragging      bool
+	drawerStartX        int32
+	drawerBaseW         int32
 	cellViewText        string
 	cellViewLines       []string
 	dbCache             map[string][]string

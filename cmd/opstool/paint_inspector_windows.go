@@ -33,6 +33,11 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	innerW := r.Right - r.Left - px(32)
 
 	s := d.app.currentSession()
+	if s != nil && s.object == "" && s.result == nil && s.view.selected < 0 {
+		drawEmptyState(dc, p, c, wapi.RECT{Left: r.Left, Top: y, Right: r.Right, Bottom: r.Bottom},
+			"暂无详情", "点击对象树节点或查询结果行即可在此查看详情。")
+		return
+	}
 	sectionTitle := func(t string) {
 		p.textLeft(dc, box(x, y, innerW, px(20)), p.tableHead, c.Muted, t)
 		y += px(24)

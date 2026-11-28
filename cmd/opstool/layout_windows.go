@@ -84,6 +84,9 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	// 右侧详情抽屉：打开时从主区右侧切出 320 逻辑宽（窄屏压缩为浮层，这里用切分实现）。
 	if d.app.inspector {
 		inspW := p(detailsWidth)
+		if d.app.drawerWidth >= 240 {
+			inspW = p(min(480, max(240, d.app.drawerWidth)))
+		}
 		if main.Right-main.Left-inspW < p(360) {
 			inspW = (main.Right - main.Left) / 3
 		}

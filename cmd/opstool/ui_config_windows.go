@@ -9,8 +9,11 @@ import (
 )
 
 type uiConfig struct {
-	SidebarWidth int32    `json:"sidebarWidth"`
-	Favorites    []string `json:"favorites"`
+	SidebarWidth  int32    `json:"sidebarWidth"`
+	Favorites     []string `json:"favorites"`
+	LeftCollapsed bool     `json:"leftCollapsed"`
+	DrawerOpen    bool     `json:"drawerOpen"`
+	DrawerWidth   int32    `json:"drawerWidth"`
 }
 
 func uiConfigPath() string {
@@ -38,6 +41,11 @@ func loadUIConfig(d *nativeWindow) {
 	if cfg.SidebarWidth >= 200 && cfg.SidebarWidth <= 360 {
 		d.explorerWidth = cfg.SidebarWidth
 	}
+	d.explorerCollapsed = cfg.LeftCollapsed
+	d.app.inspector = cfg.DrawerOpen
+	if cfg.DrawerWidth >= 240 {
+		d.app.drawerWidth = min(480, cfg.DrawerWidth)
+	}
 	if len(cfg.Favorites) > 0 {
 		d.uiFav = make(map[string]bool, len(cfg.Favorites))
 		for _, id := range cfg.Favorites {
@@ -54,7 +62,8 @@ func (d *nativeWindow) saveUIConfig() {
 	if path == "" {
 		return
 	}
-	cfg := uiConfig{SidebarWidth: d.explorerWidth}
+	cfg := uiConfig{SidebarWidth: d.explorerWidth, LeftCollapsed: d.explorerCollapsed,
+		DrawerOpen: d.app.inspector, DrawerWidth: d.app.drawerWidth}
 	for id := range d.uiFav {
 		cfg.Favorites = append(cfg.Favorites, id)
 	}
