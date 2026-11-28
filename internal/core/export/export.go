@@ -409,6 +409,9 @@ func encodeCSVLine(fields []string) string {
 	return b.String()
 }
 
+// FormulaGuard 是公式防护的导出入口（G97 审计证据 CSV 复用）。
+func FormulaGuard(text string) string { return formulaGuard(text) }
+
 // formulaGuard 防护表格软件公式注入。
 func formulaGuard(text string) string {
 	if text == "" {
