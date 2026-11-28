@@ -145,8 +145,8 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			toolPopupItem{title: "复制单元格值", sub: "Ctrl+C", value: "cell"},
 			toolPopupItem{title: "复制当前整行", sub: "TSV", value: "row"},
 			toolPopupItem{title: "复制当前整行（含表头）", sub: "Ctrl+Shift+C", value: "row-header"},
+
 			toolPopupItem{title: "复制选中列为 SQL IN (...)", sub: "去重", value: "sql-in"},
-			toolPopupItem{title: "查看单元格完整内容", sub: "", value: "view-cell"},
 		)
 	case "timeout":
 		for _, sec := range []int{30, 60, 300} {

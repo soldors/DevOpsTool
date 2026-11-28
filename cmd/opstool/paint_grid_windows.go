@@ -267,6 +267,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 						p.hLine(dc, cell.Left, cell.Top, cell.Right-cell.Left, line)
 					}
 					if i == r1 {
+						p.hLine(dc, cell.Left, cell.Bottom-2, cell.Right-cell.Left, line)
 						p.hLine(dc, cell.Left, cell.Bottom-1, cell.Right-cell.Left, line)
 					}
 					if ci == c0 {

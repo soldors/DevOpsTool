@@ -810,10 +810,17 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 					return 0
 				}
 				if hit.action.kind == "cell" {
+					// 双击只选中单元格（不弹完整值气泡）。
 					if s := d.app.currentSession(); s != nil && s.result != nil {
-						order := visibleRowOrder(s.result, s.view)
-						if hit.action.n >= 0 && hit.action.n < len(order) {
-							d.openCellValue(d.resultCellText(s.result, order[hit.action.n], hit.action.a))
+						for ci, col := range s.result.columns {
+							if col.key == hit.action.a {
+								s.view.selMode = selCell
+								s.view.selAnchorRow, s.view.selAnchorCol = hit.action.n, ci
+								s.view.selRow, s.view.selCol = hit.action.n, ci
+								d.gridFocused = true
+								d.invalidate()
+								break
+							}
 						}
 					}
 				}

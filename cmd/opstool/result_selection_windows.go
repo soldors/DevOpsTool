@@ -73,7 +73,7 @@ func (d *nativeWindow) copySelection(s *session) {
 		r0, r1, c0, c1 = 0, len(order)-1, 0, len(res.columns)-1
 		headerCopy = true
 	}
-	if s.view.selMode == selCell {
+	if s.view.selMode == selCell || (r0 == r1 && c0 == c1) {
 		row := order[r0]
 		col := res.columns[c0]
 		text := d.resultCellText(res, row, col.key)
