@@ -41,6 +41,7 @@ func (d *nativeWindow) currentResultPageSize() int {
 
 func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	_ = px
 	if s == nil || s.result == nil {
 		drawEmptyState(dc, p, c, r, "等待运行查询", "运行当前语句，或选中一段 SQL 后按 F5 / Ctrl+Enter。")
 		return
@@ -63,37 +64,17 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 		drawEmptyState(dc, p, c, r, title, detail)
 		return
 	}
-
-	toolsH, headerH, pageH := d.resultGridMetrics(r)
-	_ = px
-	tools := box(r.Left, r.Top, r.Right-r.Left, toolsH)
-	// 结果区筛选框已移除：无工具条，无多余留白。
-
+	_, headerH, pageH := d.resultGridMetrics(r)
 	order := visibleRowOrder(res, s.view)
 	tableBottom := r.Bottom - pageH
-	if tableBottom < tools.Bottom+headerH {
+	if tableBottom < r.Top+headerH {
 		return
 	}
-	perPage := d.resultRowsPerPage(r)
-	if old := s.view.gridPageSize; old > 0 && old != perPage && s.view.page > 1 {
-		start := (s.view.page - 1) * old
-		s.view.page = start/perPage + 1
-	}
-	s.view.gridPageSize = perPage
-	pages := max(1, (len(order)+perPage-1)/perPage)
-	s.view.page = max(1, min(s.view.page, pages))
-	start := (s.view.page - 1) * perPage
-	end := min(start+perPage, len(order))
-	table := box(r.Left, tools.Bottom, r.Right-r.Left, tableBottom-tools.Bottom)
-	if end > start && table.Bottom > table.Top+headerH {
-		body := table
-		body.Top += headerH
-		d.hits.addFocus(body, act("result-grid", "", 0), "结果网格")
-	}
-	d.paintGridTable(dc, table, s, res, order[start:end], start, headerH)
-	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), s.view.page, pages, start, end, len(order))
+	table := box(r.Left, r.Top, r.Right-r.Left, tableBottom-r.Top)
+	d.paintGridTable(dc, table, s, res, order, headerH)
+	// 虚拟滚动：所有已加载行在同一页内，底栏显示整体统计。
+	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), 1, 1, 0, len(order), len(order))
 }
-
 func orDefaultColor(s string, nonEmpty, empty uint32) uint32 {
 	if s == "" {
 		return empty
@@ -164,7 +145,7 @@ func displayNumericCell(res *resultSnapshot, index int, key string) core.Cell {
 	return core.Cell{Value: text, Text: text}
 }
 
-func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *resultSnapshot, order []int, offset int, headerH int32) {
+func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *resultSnapshot, order []int, headerH int32) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	if len(order) == 0 {
 		if len(res.rows) == 0 {
@@ -176,101 +157,153 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	}
 	rowH := px(tableRowHeight)
 	indexW := px(48)
-	widths, totalW := d.resultColumnWidths(dc, res, r.Right-r.Left-indexW)
-	s.view.gridScrollLimit = max(0, totalW+indexW-(r.Right-r.Left))
-	s.view.gridScrollX = min(s.view.gridScrollX, s.view.gridScrollLimit)
-	scrollX := s.view.gridScrollX
+	bar := px(9)
+	body := box(r.Left, r.Top+headerH, r.Right-r.Left, r.Bottom-r.Top-headerH)
+	widths, totalW := d.resultColumnWidths(dc, res, body.Right-body.Left-indexW)
+	contentW := totalW + indexW
+	needH := contentW > body.Right-body.Left
+	if needH {
+		body.Bottom -= bar
+	}
+	needV := int32(len(order))*rowH > body.Bottom-body.Top
+	if needV {
+		body.Right -= bar
+	}
+	s.view.gridScrollLimit = max(0, contentW-(body.Right-body.Left))
+	s.view.gridScrollX = max(0, min(s.view.gridScrollX, s.view.gridScrollLimit))
+	s.view.gridScrollYLimit = max(0, int32(len(order))*rowH-(body.Bottom-body.Top))
+	s.view.gridScrollY = max(0, min(s.view.gridScrollY, s.view.gridScrollYLimit))
+	scrollX, scrollY := s.view.gridScrollX, s.view.gridScrollY
+
 	if saved, _, _ := gdiSaveDC.Call(dc); saved != 0 {
 		gdiIntersectClipRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
 		defer gdiRestoreDC.Call(dc, saved)
 	}
 
+	// 冻结表头。
 	header := box(r.Left, r.Top, r.Right-r.Left, headerH)
 	headFrom, headTo := d.wsTableHeadColors()
 	aaFillRectGradient(dc, header, headFrom, headTo)
 	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.Border)
-
-	// 行号表头
-	p.textLeft(dc, box(r.Left-scrollX+px(16), header.Top, indexW-px(18), headerH), p.tableHead, c.Muted, "#")
-
+	p.textLeft(dc, box(r.Left+px(16), header.Top, indexW-px(20), headerH), p.tableHead, c.Muted, "#")
 	colX := r.Left + indexW - scrollX
 	for i, col := range res.columns {
 		colRect := box(colX, header.Top, widths[i], headerH)
-		if colRect.Right > r.Left && colRect.Left < r.Right {
+		if colRect.Right > r.Left+indexW && colRect.Left < body.Right {
 			alignRight := col.typ == colNumber
-			lab := col.label
-			sorted := s.view.sortKey == col.key
-			// 排序箭头独立绘制（不再拼进字符串），预留 14px 图标宽度。
-			iconW := int32(0)
-			if sorted {
-				iconW = px(14) + px(4)
-			}
-			tr := box(maxI(colRect.Left, r.Left)+px(16), header.Top, minI(colRect.Right, r.Right)-maxI(colRect.Left, r.Left)-px(20)-iconW, headerH)
+			tr := box(max(colRect.Left, r.Left+indexW)+px(16), header.Top,
+				min(colRect.Right, body.Right)-max(colRect.Left, r.Left+indexW)-px(20), headerH)
 			if alignRight {
-				p.textRight(dc, tr, p.tableHead, c.Muted, lab)
+				p.textRight(dc, tr, p.tableHead, c.Muted, col.label)
 			} else {
-				p.textLeft(dc, tr, p.tableHead, c.Muted, lab)
+				p.textLeft(dc, tr, p.tableHead, c.Muted, col.label)
 			}
-			if sorted {
-				ir := box(tr.Right+px(2), header.Top+(headerH-px(14))/2, px(14), px(14))
-				iconSort(dc, p, ir, s.view.sortAsc, c.Muted)
-			}
-			colRect.Left, colRect.Right = max(colRect.Left, r.Left), min(colRect.Right, r.Right)
 			d.hits.add(colRect, act("sort", col.key, 0), "排序 "+col.label)
 		}
 		colX += widths[i]
 	}
+	p.vLine(dc, r.Left+indexW-1, header.Top, r.Bottom-header.Top, c.Border)
 
-	// 数据行（可视区域按需绘制，支持 10,000 行）
-	bodyTop := header.Bottom
-	for rowIdx, sourceRow := range order {
-		abs := offset + rowIdx
-		row := res.rows[sourceRow]
-		y := bodyTop + int32(rowIdx)*rowH
-		lineR := box(r.Left, y, r.Right-r.Left, rowH)
-		if abs == s.view.selected {
+	// 选中范围（可见位置索引）。
+	r0, r1, c0, c1, hasSel := d.selectedBounds(s)
+
+	first := int(scrollY) / int(rowH)
+	y := body.Top - int32(int(scrollY)%int(rowH))
+	for i := first; i < len(order) && y < body.Bottom; i++ {
+		row := order[i]
+		lineR := box(body.Left, y, body.Right-body.Left, rowH)
+		inRowSel := hasSel && s.view.selMode != selCell && i >= r0 && i <= r1
+		if inRowSel {
 			p.fillRect(dc, lineR, c.Selected)
 		} else if d.hoverIn(lineR) {
 			p.fillRect(dc, lineR, c.Hover)
 		}
-		// 行号
-		p.textLeft(dc, box(r.Left-scrollX+px(16), y, indexW-px(18), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", abs+1))
-		cx := r.Left + indexW - scrollX
-		for i, col := range res.columns {
-			cell := box(cx, y, widths[i], rowH)
-			if cell.Right > r.Left && cell.Left < r.Right {
-				vis := box(maxI(cell.Left, r.Left)+px(16), y, minI(cell.Right, r.Right)-maxI(cell.Left, r.Left)-px(20), rowH)
-				val := row[col.key]
-				// D56：NULL 用 Muted 色显式显示 "NULL"，与空串（空白）区分。
-				if res.isNull(sourceRow, col.key) {
-					p.textLeft(dc, vis, p.table, c.Muted, nullMarker)
-					cx += widths[i]
-					continue
-				}
-				switch col.typ {
-				case colNumber:
-					// 数值列：等宽右对齐 + cyan 着色（原型 cyan-text）。
-					numColor := rgb(0x0E, 0x74, 0x90)
-					if d.app.theme.dark {
-						numColor = rgb(0x4D, 0xD0, 0xE1)
+		// 冻结行号列。
+		p.textLeft(dc, box(r.Left+px(16), y, indexW-px(20), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", row+1))
+		cx := body.Left + indexW - scrollX
+		for ci, col := range res.columns {
+			cell := box(cx, y, widths[ci], rowH)
+			if cell.Right > body.Left+indexW && cell.Left < body.Right {
+				vis := box(max(cell.Left, body.Left+indexW)+px(16), y,
+					min(cell.Right, body.Right)-max(cell.Left, body.Left+indexW)-px(20), rowH)
+				val := res.rows[row][col.key]
+				if res.isNull(row, col.key) {
+					p.textLeft(dc, vis, p.table, c.Muted, "NULL")
+				} else {
+					switch col.typ {
+					case colNumber:
+						numColor := rgb(0x0E, 0x74, 0x90)
+						if d.app.theme.dark {
+							numColor = rgb(0x4D, 0xD0, 0xE1)
+						}
+						p.textRight(dc, vis, p.tableMono, numColor, formatNumber(val))
+					case colBadge:
+						d.drawStatusBadge(dc, p, c, vis, val)
+					default:
+						p.textLeft(dc, vis, p.resultValueFont(col), c.Text, val)
 					}
-					p.textRight(dc, vis, p.tableMono, numColor, formatNumber(val))
-				case colBadge:
-					d.drawStatusBadge(dc, p, c, vis, val)
-				default:
-					p.textLeft(dc, vis, p.resultValueFont(col), c.Text, val)
+				}
+				if hasSel && s.view.selMode == selCell && i == r0 && ci == c0 {
+					p.fillRect(dc, cell, blendColor(c.Panel, c.Accent, 0.08))
+					d.hits.addFocus(cell, act("cell", col.key, i), col.label)
+				} else {
+					d.hits.add(cell, act("cell", col.key, i), col.label)
+				}
+				if hasSel && (s.view.selMode == selRange || s.view.selMode == selCell) &&
+					i >= r0 && i <= r1 && ci >= c0 && ci <= c1 {
+					if s.view.selMode == selRange {
+						p.fillRect(dc, cell, blendColor(c.Panel, c.Accent, 0.06))
+					}
+					p.hLine(dc, cell.Left, cell.Top, cell.Right-cell.Left, blendColor(c.Panel, c.Accent, 0.45))
+					p.hLine(dc, cell.Left, cell.Bottom-1, cell.Right-cell.Left, blendColor(c.Panel, c.Accent, 0.45))
 				}
 			}
-			cx += widths[i]
+			cx += widths[ci]
 		}
-		hit := act("row", "", abs)
-		hit.resultRow = resultRowHit{snapshot: res, sessionID: s.id, sourceIndex: sourceRow}
-		d.hits.add(lineR, hit, fmt.Sprintf("第 %d 行", abs+1))
-		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
+		d.hits.addFocus(box(r.Left, y, indexW, rowH), act("grid-row", "", i), fmt.Sprintf("第 %d 行", row+1))
+		p.hLine(dc, body.Left, y+rowH-1, body.Right-body.Left, c.SoftBorder)
+		y += rowH
 	}
-	// 预览上限提示已合并到顶栏「已截断」与底部状态栏，不再遮挡最后一行。
-}
 
+	// 纵向滚动条。
+	if needV {
+		track := box(body.Right, body.Top, bar, body.Bottom-body.Top)
+		aaFillRoundRect(dc, p, track, px(4), d.ws().Surface3)
+		thumbH := max(px(24), (body.Bottom-body.Top)*(body.Bottom-body.Top)/max(1, int32(len(order))*rowH))
+		off := int32(0)
+		if s.view.gridScrollYLimit > 0 {
+			off = (body.Bottom - body.Top - thumbH) * s.view.gridScrollY / s.view.gridScrollYLimit
+		}
+		thumb := box(track.Left+px(2), track.Top+off, bar-px(4), thumbH)
+		col := d.ws().BorderStrong
+		if d.hoverIn(thumb) {
+			col = blendColor(col, d.ws().Text3, 0.55)
+		}
+		aaFillRoundRect(dc, p, thumb, px(4), col)
+		d.hits.addFocus(thumb, act("grid-vscroll", "", 0), "纵向滚动")
+		d.hits.add(track, act("grid-vscroll-page", "", 0), "纵向翻页")
+		s.view.gridVTrack, s.view.gridVThumb = track, thumb
+	}
+	// 横向滚动条（底部分页条上方）。
+	if needH {
+		track := box(body.Left, body.Bottom, body.Right-body.Left, bar)
+		aaFillRoundRect(dc, p, track, px(4), d.ws().Surface3)
+		thumbW := max(px(24), (body.Right-body.Left)*(body.Right-body.Left)/max(1, contentW))
+		off := int32(0)
+		if s.view.gridScrollLimit > 0 {
+			off = (body.Right - body.Left - thumbW) * s.view.gridScrollX / s.view.gridScrollLimit
+		}
+		thumb := box(track.Left+off, track.Top+px(2), thumbW, bar-px(4))
+		col := d.ws().BorderStrong
+		if d.hoverIn(thumb) {
+			col = blendColor(col, d.ws().Text3, 0.55)
+		}
+		aaFillRoundRect(dc, p, thumb, px(4), col)
+		d.hits.addFocus(thumb, act("grid-hscroll", "", 0), "横向滚动")
+		d.hits.add(track, act("grid-hscroll-page", "", 0), "横向翻页")
+		s.view.gridHTrack, s.view.gridHThumb = track, thumb
+	}
+}
 func (p nativePainter) resultValueFont(col column) uintptr {
 	if col.typ == colNumber || strings.HasSuffix(col.key, "_id") || col.key == "id" || strings.HasSuffix(col.key, "_at") {
 		return p.tableMono
@@ -406,6 +439,9 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 	}
 	_ = first
 	summary := fmt.Sprintf("共 %d 行 · 第 %d 页 / 共 %d 页 · 每页 %d 行", total, page, pages, resultPageSize)
+	if pages <= 1 {
+		summary = fmt.Sprintf("共 %d 行 · 已全部加载 · 虚拟滚动", total)
+	}
 	p.textLeft(dc, box(r.Left+px(16), r.Top, r.Right-r.Left-px(360), r.Bottom-r.Top), p.tableMono, c.Muted, summary)
 	// 右侧：只读保护 / 自动提交状态。
 	rightLabel, rightColor := "只读保护：开启", c.Success
@@ -419,6 +455,9 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 		}
 	}
 	p.textRight(dc, box(r.Right-px(170), r.Top, px(154), r.Bottom-r.Top), p.table, rightColor, rightLabel)
+	if pages <= 1 {
+		return
+	}
 	// 上/下一页
 	nextW := px(28)
 	prevR := box(r.Right-px(260), r.Top, nextW, r.Bottom-r.Top)

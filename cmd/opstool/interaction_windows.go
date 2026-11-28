@@ -48,6 +48,23 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	if s := d.app.currentSession(); s != nil && s.view.gridDrag != 0 {
+		if s.view.gridDrag == 1 {
+			span := (s.view.gridVTrack.Bottom - s.view.gridVTrack.Top) - (s.view.gridVThumb.Bottom - s.view.gridVThumb.Top)
+			if span > 0 {
+				next := s.view.dragBase + (y-s.view.dragStart)*s.view.gridScrollYLimit/span
+				s.view.gridScrollY = max(0, min(s.view.gridScrollYLimit, next))
+			}
+		} else {
+			span := (s.view.gridHTrack.Right - s.view.gridHTrack.Left) - (s.view.gridHThumb.Right - s.view.gridHThumb.Left)
+			if span > 0 {
+				next := s.view.dragBase + (x-s.view.dragStart)*s.view.gridScrollLimit/span
+				s.view.gridScrollX = max(0, min(s.view.gridScrollLimit, next))
+			}
+		}
+		invalidateRegion(d.hwnd, &d.layout.results)
+		return
+	}
 	if d.explorerMenu.open {
 		d.explorerMenuMouseMove(x, y)
 		return
@@ -57,6 +74,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 			setCursorNative.Call(cur)
 		}
 	}
+
 	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
 		e := &s.explorer
 		if e.scrollDrag == 1 {
@@ -175,6 +193,12 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		d.explorerMenuClick(msgX(lParam), msgY(lParam))
 		return
 	}
+
+	if s := d.app.currentSession(); s != nil && s.view.gridDrag != 0 {
+		s.view.gridDrag = 0
+		releaseCapture.Call()
+		return
+	}
 	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
 		s.explorer.scrollDrag = 0
 		releaseCapture.Call()
@@ -283,23 +307,13 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 			}
 		} else if s := d.app.currentSession(); inside(l.results, x, y) && s != nil && s.result != nil && s.view.resultTab == 0 {
 			if shiftDown() {
-				if offset := int32(delta) * d.px(2) / 120 * 20; offset != 0 {
-					next := max(0, min(s.view.gridScrollLimit, s.view.gridScrollX-offset))
-					if next != s.view.gridScrollX {
-						s.view.gridScrollX = next
-						invalidateRegion(d.hwnd, &l.results)
-					}
-				}
+				offset := int32(delta) * d.px(2) / 120 * 20
+				s.view.gridScrollX = max(0, min(s.view.gridScrollLimit, s.view.gridScrollX-offset))
 			} else {
-				visible := visibleRowOrder(s.result, s.view)
-				perPage := d.currentResultPageSize()
-				pages := max(1, (len(visible)+perPage-1)/perPage)
-				next := min(pages, max(1, s.view.page-int(delta)/120))
-				if next != s.view.page {
-					s.view.page = next
-					invalidateRegion(d.hwnd, &l.results)
-				}
+				s.view.gridScrollY = max(0, min(s.view.gridScrollYLimit,
+					s.view.gridScrollY-int32(delta)*d.px(tableRowHeight)*3/120))
 			}
+			invalidateRegion(d.hwnd, &l.results)
 		}
 	}
 }
@@ -307,6 +321,72 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
 		return true
+	}
+	if d.app.module == moduleSQL && ctrlDown() && (wParam == 0x43 || wParam == 0x41) {
+		if s := d.app.currentSession(); s != nil && s.result != nil &&
+			(inside(d.layout.results, d.windowHover.x, d.windowHover.y) || s.view.selMode != selNone) {
+			if wParam == 0x43 {
+				d.copySelection(s)
+			} else {
+				order := visibleRowOrder(s.result, s.view)
+				if len(order) > 0 {
+					s.view.selMode = selRange
+					s.view.selAnchorRow, s.view.selAnchorCol = 0, 0
+					s.view.selRow, s.view.selCol = len(order)-1, len(s.result.columns)-1
+				}
+			}
+			d.invalidate()
+			return true
+		}
+	}
+	if d.app.module == moduleSQL && inside(d.layout.results, d.windowHover.x, d.windowHover.y) {
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.selMode != selNone {
+			order := visibleRowOrder(s.result, s.view)
+			rowH := d.px(tableRowHeight)
+			moved := false
+			switch wParam {
+			case vkUp:
+				if s.view.selRow > 0 {
+					s.view.selRow--
+					moved = true
+				}
+			case vkDown:
+				if s.view.selRow < len(order)-1 {
+					s.view.selRow++
+					moved = true
+				}
+			case vkLeft:
+				if s.view.selCol > 0 {
+					s.view.selCol--
+					moved = true
+				}
+			case vkRight:
+				if s.view.selCol < len(s.result.columns)-1 {
+					s.view.selCol++
+					moved = true
+				}
+			}
+			if moved {
+				if s.view.selMode == selCell || s.view.selMode == selRange {
+					s.view.selAnchorRow, s.view.selAnchorCol = s.view.selRow, s.view.selCol
+					if s.view.selMode == selRange {
+						s.view.selMode = selCell
+					}
+				}
+				// 保证焦点行在可视区。
+				top := s.view.gridScrollY
+				visible := d.layout.results.Bottom - d.layout.results.Top - d.px(80)
+				rowTop := int32(s.view.selRow) * rowH
+				if rowTop < top {
+					s.view.gridScrollY = rowTop
+				} else if rowTop+rowH > top+visible {
+					s.view.gridScrollY = rowTop + rowH - visible
+				}
+				s.view.gridScrollY = max(0, min(s.view.gridScrollYLimit, s.view.gridScrollY))
+				d.invalidate()
+				return true
+			}
+		}
 	}
 	d.ime.echo = nil
 	if d.ime.active {
@@ -811,7 +891,81 @@ func (d *nativeWindow) dispatch(a action) {
 			d.invalidate()
 		}
 	case "copy-result":
-		d.copyResultTSV()
+		d.copySelection(d.app.currentSession())
+	case "copy-menu":
+		var pt wapi.POINT
+		for _, h := range d.hits.regions {
+			if h.action == a {
+				pt = wapi.POINT{X: h.rect.Left, Y: h.rect.Bottom}
+				break
+			}
+		}
+		if pt.X != 0 || pt.Y != 0 {
+			d.openToolbarPopup("copy", wapi.RECT{Left: pt.X, Top: pt.Y - d.px(28), Right: pt.X + d.px(22), Bottom: pt.Y})
+		}
+	case "cell":
+		if s := d.app.currentSession(); s != nil && s.result != nil {
+			col := -1
+			for i, c := range s.result.columns {
+				if c.key == a.a {
+					col = i
+					break
+				}
+			}
+			if col >= 0 {
+				if shiftDown() && s.view.selMode != selNone {
+					s.view.selMode = selRange
+				} else {
+					s.view.selMode = selCell
+					s.view.selAnchorRow, s.view.selAnchorCol = a.n, col
+				}
+				s.view.selRow, s.view.selCol = a.n, col
+				d.invalidate()
+			}
+		}
+	case "grid-row":
+		if s := d.app.currentSession(); s != nil && s.result != nil {
+			if shiftDown() && s.view.selMode != selNone {
+				s.view.selMode = selRange
+			} else {
+				s.view.selMode = selRow
+				s.view.selAnchorRow, s.view.selAnchorCol = a.n, 0
+			}
+			s.view.selRow = a.n
+			if s.view.selMode == selRange {
+				s.view.selCol = len(s.result.columns) - 1
+				s.view.selAnchorCol = 0
+			}
+			d.invalidate()
+		}
+	case "grid-vscroll", "grid-hscroll":
+		if s := d.app.currentSession(); s != nil {
+			s.view.gridDrag = 1
+			if a.kind == "grid-hscroll" {
+				s.view.gridDrag = 2
+			}
+			if s.view.gridDrag == 1 {
+				s.view.dragStart, s.view.dragBase = msgY(uintptr(0)), s.view.gridScrollY
+			} else {
+				s.view.dragStart, s.view.dragBase = 0, s.view.gridScrollX
+			}
+			setCapture.Call(d.hwnd)
+		}
+	case "grid-vscroll-page":
+		if s := d.app.currentSession(); s != nil {
+			step := (d.layout.results.Bottom - d.layout.results.Top) / 2
+			if s.view.gridScrollY < s.view.gridVThumb.Top {
+				step = -step
+			}
+			s.view.gridScrollY = max(0, min(s.view.gridScrollYLimit, s.view.gridScrollY+step))
+			d.invalidate()
+		}
+	case "grid-hscroll-page":
+		if s := d.app.currentSession(); s != nil {
+			step := (d.layout.results.Right - d.layout.results.Left) / 2
+			s.view.gridScrollX = max(0, min(s.view.gridScrollLimit, s.view.gridScrollX+step))
+			d.invalidate()
+		}
 	case "run":
 		d.runCurrent()
 	case "format":
@@ -1462,6 +1616,13 @@ func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
 		return
 	}
 	e := &s.explorer
+	if d.windowHover.active && inside(d.layout.results, d.windowHover.x, d.windowHover.y) {
+		if sess := d.app.currentSession(); sess != nil && sess.result != nil {
+			sess.view.gridScrollX = max(0, min(sess.view.gridScrollLimit, sess.view.gridScrollX+delta*d.px(60)/120))
+			invalidateRegion(d.hwnd, &d.layout.results)
+		}
+		return
+	}
 	e.scrollX = max(0, min(e.maxScrollX, e.scrollX+delta*d.px(60)/120))
 	invalidateRegion(d.hwnd, &d.layout.sidebar)
 }

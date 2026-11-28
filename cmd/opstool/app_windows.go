@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/twgh/xcgui/wapi"
 	"time"
 
 	"opstool/internal/core"
@@ -176,6 +177,15 @@ type viewState struct {
 	selected                     int
 	gridPageSize                 int
 	gridScrollX, gridScrollLimit int32
+	gridScrollY                  int32
+	gridScrollYLimit             int32
+	selMode                      uint8 // 0 无, 1 单元格, 2 整行, 3 矩形
+	selRow, selCol               int
+	selAnchorRow, selAnchorCol   int
+	gridDrag                     int // 1 纵向滑块, 2 横向滑块
+	gridVTrack, gridVThumb       wapi.RECT
+	gridHTrack, gridHThumb       wapi.RECT
+	dragStart, dragBase          int32
 }
 
 func defaultView() viewState { return viewState{page: 1, selected: -1} }

@@ -131,11 +131,21 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 				d.loadExplorer(s, root, 0, "")
 			}
 		}
+
 	case "tabs":
 		for i, sess := range d.app.sessions {
 			items = append(items, toolPopupItem{title: sess.name, sub: "SQL 标签", value: fmt.Sprintf("%d", i),
 				checked: i == d.app.active})
 		}
+
+	case "copy":
+		items = append(items,
+			toolPopupItem{title: "复制单元格值", sub: "Ctrl+C", value: "cell"},
+			toolPopupItem{title: "复制当前整行", sub: "TSV", value: "row"},
+			toolPopupItem{title: "复制当前整行（含表头）", sub: "Ctrl+Shift+C", value: "row-header"},
+			toolPopupItem{title: "复制选中列为 SQL IN (...)", sub: "去重", value: "sql-in"},
+			toolPopupItem{title: "查看单元格完整内容", sub: "", value: "view-cell"},
+		)
 	case "timeout":
 		for _, sec := range []int{30, 60, 300} {
 			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), sub: "", value: fmt.Sprintf("%d", sec),
@@ -297,10 +307,28 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		}
 	case "db":
 		d.selectQueryDatabase(s, item.value)
+
+	case "copy":
+		if sess := d.app.currentSession(); sess != nil {
+			switch item.value {
+			case "cell":
+				sess.view.selMode = selCell
+				d.copySelection(sess)
+			case "row":
+				sess.view.selMode = selRow
+				d.copySelection(sess)
+			case "row-header":
+				d.copyRowWithHeader(sess)
+			case "sql-in":
+				d.copyAsSQLIn(sess)
+			}
+			d.invalidate()
+		}
 	case "tabs":
 		if idx, err := strconv.Atoi(item.value); err == nil && idx >= 0 && idx < len(d.app.sessions) {
 			d.activateSession(idx)
 		}
+
 	case "timeout":
 		sec := 30
 		if v, err := strconv.Atoi(item.value); err == nil {
