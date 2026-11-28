@@ -63,6 +63,7 @@ type nativeWindow struct {
 	drawerDragging      bool
 	drawerStartX        int32
 	drawerBaseW         int32
+	gridFocused         bool
 	sqlEmptyActive      bool
 	closeConfirmed      bool
 	confirm             confirmPopup

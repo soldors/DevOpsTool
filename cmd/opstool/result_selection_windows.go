@@ -63,13 +63,15 @@ func (d *nativeWindow) copySelection(s *session) {
 	res := s.result
 	order := visibleRowOrder(res, s.view)
 	r0, r1, c0, c1, ok := d.selectedBounds(s)
+	headerCopy := false
 	if !ok {
-		// 未选中：复制焦点行（默认第 1 行），绝不复制整页。
+		// 未选中：复制当前结果（带表头 TSV）。
 		if len(order) == 0 {
 			d.setToast("暂无可复制的结果")
 			return
 		}
-		r0, r1, c0, c1 = 0, 0, 0, len(res.columns)-1
+		r0, r1, c0, c1 = 0, len(order)-1, 0, len(res.columns)-1
+		headerCopy = true
 	}
 	if s.view.selMode == selCell {
 		row := order[r0]
@@ -79,11 +81,21 @@ func (d *nativeWindow) copySelection(s *session) {
 			text = ""
 		}
 		if clipboardWriter(d.hwnd, text) {
-			d.setToast("已复制单元格内容")
+			d.setToast("已复制单元格值")
+		} else {
+			d.setToast("复制失败：剪贴板被占用")
 		}
 		return
 	}
 	var b strings.Builder
+	if headerCopy {
+		headers := make([]string, 0, c1-c0+1)
+		for c := c0; c <= c1; c++ {
+			headers = append(headers, res.columns[c].label)
+		}
+		b.WriteString(strings.Join(headers, "\t"))
+		b.WriteString("\r\n")
+	}
 	for i := r0; i <= r1; i++ {
 		row := order[i]
 		fields := make([]string, 0, c1-c0+1)
@@ -99,11 +111,16 @@ func (d *nativeWindow) copySelection(s *session) {
 		b.WriteString("\r\n")
 	}
 	if clipboardWriter(d.hwnd, b.String()) {
-		if s.view.selMode == selRange {
-			d.setToast(fmt.Sprintf("已复制 %d×%d 选区", r1-r0+1, c1-c0+1))
-		} else {
+		switch {
+		case headerCopy:
+			d.setToast(fmt.Sprintf("已复制 %d 行 × %d 列（含表头）", r1-r0+1, c1-c0+1))
+		case s.view.selMode == selRange && (r1 > r0 || c1 > c0):
+			d.setToast(fmt.Sprintf("已复制 %d 行 × %d 列", r1-r0+1, c1-c0+1))
+		default:
 			d.setToast(fmt.Sprintf("已复制 %d 行", r1-r0+1))
 		}
+	} else {
+		d.setToast("复制失败：剪贴板被占用")
 	}
 }
 

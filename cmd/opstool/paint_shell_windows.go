@@ -315,6 +315,9 @@ func statusBarTask(s status) string {
 
 func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	if !d.app.toastVisible(time.Now()) {
+		if d.app.toast != "" {
+			d.app.toast = ""
+		}
 		return
 	}
 	p, c, px := d.painter, d.painter.col(), d.px

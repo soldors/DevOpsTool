@@ -198,7 +198,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			} else {
 				p.textLeft(dc, tr, p.tableHead, c.Muted, col.label)
 			}
-			d.hits.add(colRect, act("sort", col.key, 0), "排序 "+col.label)
+			d.hits.add(colRect, act("grid-col", col.key, 0), "选择整列 "+col.label)
 			// 列宽拖拽热区（右边界 5px）。
 			edge := box(colRect.Right-px(3), header.Top, px(6), headerH)
 			d.hits.add(edge, act("col-resize", col.key, 0), "调整列宽（双击自适应）")
@@ -261,11 +261,23 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				} else {
 					d.hits.add(cell, act("cell", col.key, i), col.label)
 				}
-				if inCellSel && s.view.selMode == selCell {
-					p.roundFrame(dc, cell, d.px(2), c.Accent, 1)
-				} else if inCellSel {
-					p.hLine(dc, cell.Left, cell.Top, cell.Right-cell.Left, blendColor(c.Panel, c.Accent, 0.45))
-					p.hLine(dc, cell.Left, cell.Bottom-1, cell.Right-cell.Left, blendColor(c.Panel, c.Accent, 0.45))
+				if inCellSel {
+					line := blendColor(c.Panel, c.Accent, 0.55)
+					if i == r0 {
+						p.hLine(dc, cell.Left, cell.Top, cell.Right-cell.Left, line)
+					}
+					if i == r1 {
+						p.hLine(dc, cell.Left, cell.Bottom-1, cell.Right-cell.Left, line)
+					}
+					if ci == c0 {
+						p.vLine(dc, cell.Left, cell.Top, cell.Bottom-cell.Top, line)
+					}
+					if ci == c1 {
+						p.vLine(dc, cell.Right-1, cell.Top, cell.Bottom-cell.Top, line)
+					}
+					if s.view.selMode == selCell || (i == s.view.selRow && ci == s.view.selCol) {
+						p.roundFrame(dc, cell, d.px(2), c.Accent, 1)
+					}
 				}
 			}
 			cx += widths[ci]

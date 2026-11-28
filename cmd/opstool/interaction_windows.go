@@ -253,6 +253,14 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.explorerDragging = true
 		setCapture.Call(d.hwnd)
 	}
+	if d.app.module == moduleSQL {
+		if inside(d.layout.results, x, y) && d.app.currentSession() != nil {
+			d.gridFocused = true
+			wapi.SetFocus(d.hwnd)
+		} else if inside(d.layout.editor, x, y) || inside(d.layout.findBar, x, y) {
+			d.gridFocused = false
+		}
+	}
 	d.mouseDown = true
 }
 
@@ -423,8 +431,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		return true
 	}
 	if d.app.module == moduleSQL && ctrlDown() && (wParam == 0x43 || wParam == 0x41) {
-		if s := d.app.currentSession(); s != nil && s.result != nil &&
-			(inside(d.layout.results, d.windowHover.x, d.windowHover.y) || s.view.selMode != selNone) {
+		if s := d.app.currentSession(); s != nil && s.result != nil && d.gridFocused {
 			if wParam == 0x43 {
 				d.copySelection(s)
 			} else {
@@ -467,11 +474,15 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				}
 			}
 			if moved {
-				if s.view.selMode == selCell || s.view.selMode == selRange {
-					s.view.selAnchorRow, s.view.selAnchorCol = s.view.selRow, s.view.selCol
-					if s.view.selMode == selRange {
-						s.view.selMode = selCell
+				if shiftDown() {
+					// Shift+方向键：保持锚点扩展矩形选区。
+					if s.view.selMode == selNone {
+						s.view.selAnchorRow, s.view.selAnchorCol = s.view.selRow, s.view.selCol
 					}
+					s.view.selMode = selRange
+				} else if s.view.selMode == selCell || s.view.selMode == selRange {
+					s.view.selAnchorRow, s.view.selAnchorCol = s.view.selRow, s.view.selCol
+					s.view.selMode = selCell
 				}
 				// 保证焦点行在可视区。
 				top := s.view.gridScrollY
@@ -1020,6 +1031,35 @@ func (d *nativeWindow) dispatch(a action) {
 					s.view.selAnchorRow, s.view.selAnchorCol = a.n, col
 				}
 				s.view.selRow, s.view.selCol = a.n, col
+				d.invalidate()
+			}
+		}
+	case "grid-col":
+		if s := d.app.currentSession(); s != nil && s.result != nil {
+			col := -1
+			for i, c := range s.result.columns {
+				if c.key == a.a {
+					col = i
+					break
+				}
+			}
+			order := visibleRowOrder(s.result, s.view)
+			if col >= 0 && len(order) > 0 {
+				s.view.selMode = selRange
+				s.view.selAnchorRow, s.view.selAnchorCol = 0, col
+				s.view.selRow, s.view.selCol = len(order)-1, col
+				d.gridFocused = true
+				d.invalidate()
+			}
+		}
+	case "grid-all":
+		if s := d.app.currentSession(); s != nil && s.result != nil {
+			order := visibleRowOrder(s.result, s.view)
+			if len(order) > 0 && len(s.result.columns) > 0 {
+				s.view.selMode = selRange
+				s.view.selAnchorRow, s.view.selAnchorCol = 0, 0
+				s.view.selRow, s.view.selCol = len(order)-1, len(s.result.columns)-1
+				d.gridFocused = true
 				d.invalidate()
 			}
 		}
