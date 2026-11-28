@@ -101,6 +101,12 @@ func (d *nativeWindow) onSQLCompletionInput(s *session, p *editor.Pane, event ed
 }
 
 func (d *nativeWindow) dismissSQLCompletion() {
+	d.closeCompletionPopup()
+	for _, p := range d.panes {
+		if p != nil {
+			p.EndCustomCompletion()
+		}
+	}
 	state := &d.sqlCompletion
 	state.inputEpoch++
 	state.queued, state.manual = false, false
@@ -419,14 +425,13 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 	}
 	if len(labels) == 0 {
 		v.pane.HideCompletion()
+		v.pane.EndCustomCompletion()
+		d.closeCompletionPopup()
 		v.labels, v.items = nil, nil
 		return
 	}
-	if keepSelection && slices.Equal(v.labels, labels) && v.pane.CompletionActive() {
-		return
-	}
 	v.labels, v.items = labels, byLabel
-	v.pane.ShowCompletion(labels, keepSelection)
+	d.showCompletionPopup(v)
 }
 
 func demoSQLCompletion(assetID string, ctx sqltext.CompletionContext) []sqltext.CompletionItem {

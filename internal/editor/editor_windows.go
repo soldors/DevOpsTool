@@ -62,6 +62,8 @@ const (
 	sciSetCaretFore              = 2069
 	sciSetTabWidth               = 2036
 	sciSetMarginLeft             = 2155
+	sciPointXFromPosition        = 2168
+	sciPointYFromPosition        = 2169
 	sciSetMarginBackN            = 2252
 	sciSetCaretWidth             = 2188
 	sciSetCaretLineVisibleAlways = 2519
@@ -94,6 +96,10 @@ const (
 	vkShift     = 0x10
 	vkControl   = 0x11
 	vkTab       = 0x09
+	vkUp        = 0x26
+	vkDown      = 0x28
+	vkPrior     = 0x21
+	vkNext      = 0x22
 	vkF5        = 0x74
 	vkF         = 0x46
 	vkEscape    = 0x1B
@@ -155,6 +161,8 @@ type Pane struct {
 	shortcut                                      func(Shortcut) bool
 	bounds                                        wapi.RECT
 	completion                                    func(CompletionEvent, string)
+	customCompletion                              bool
+	completionNav                                 func(kind int) bool
 	revision                                      uint64
 	updatingList, composing, ignoreCompletionChar bool
 	compositionRevision                           uint64
@@ -444,6 +452,22 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 			pane.ignoreCompletionChar = false
 			ctrl := keyDown(vkControl)
 			switch {
+			case !pane.composing && !ctrl && pane.customCompletion && (wParam == vkUp || wParam == vkDown || wParam == vkPrior || wParam == vkNext):
+				if pane.completionNav != nil && pane.completionNav(int(wParam)) {
+					return 0
+				}
+			case !pane.composing && pane.customCompletion && (wParam == vkTab || wParam == vkEnter):
+				pane.ignoreCompletionChar = true
+				if pane.completionNav != nil && pane.completionNav(5) {
+					return 0
+				}
+			case !pane.composing && pane.customCompletion && wParam == vkEscape:
+				pane.customCompletion = false
+				pane.ignoreCompletionChar = true
+				if pane.completionNav != nil {
+					pane.completionNav(6)
+				}
+				return 0
 			case !pane.composing && ctrl && wParam == 0x20: // Ctrl+Space
 				pane.ignoreCompletionChar = true
 				pane.completionEvent(CompletionManual, "")
@@ -627,3 +651,38 @@ func (p *Pane) Dark() bool { return p.dark }
 
 // Bounds 返回编辑器子窗口当前客户区矩形（父窗口坐标）。
 func (p *Pane) Bounds() wapi.RECT { return p.bounds }
+
+// BeginCustomCompletion 进入自定义候选词弹窗模式：方向键/Tab/Enter/Esc 交由 nav 处理。
+func (p *Pane) BeginCustomCompletion(nav func(kind int) bool) {
+	p.customCompletion = true
+	p.completionNav = nav
+}
+
+// EndCustomCompletion 退出自定义候选词模式。
+func (p *Pane) EndCustomCompletion() {
+	p.customCompletion = false
+	p.completionNav = nil
+}
+
+// PointXFromPosition 返回字符位置在客户区的 X 坐标（SCI_POINTXFROMPOSITION）。
+func (p *Pane) PointXFromPosition(pos int) int32 {
+	return int32(p.send(sciPointXFromPosition, 0, uintptr(pos)))
+}
+
+// PointYFromPosition 返回字符位置在客户区的 Y 坐标（SCI_POINTYFROMPOSITION）。
+func (p *Pane) PointYFromPosition(pos int) int32 {
+	return int32(p.send(sciPointYFromPosition, 0, uintptr(pos)))
+}
+
+// LineHeight 返回当前字体行高（逻辑像素）。
+func (p *Pane) LineHeight() int32 {
+	return int32(p.send(sciTextHeight, 0, 0))
+}
+
+// ScreenPointFromPosition 把字符位置转换为屏幕坐标。
+func (p *Pane) ScreenPointFromPosition(pos int) (int32, int32) {
+	x, y := p.PointXFromPosition(pos), p.PointYFromPosition(pos)
+	pt := wapi.POINT{X: x, Y: y}
+	wapi.ClientToScreen(p.hwnd, &pt)
+	return pt.X, pt.Y
+}

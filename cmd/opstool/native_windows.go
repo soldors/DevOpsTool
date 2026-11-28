@@ -58,6 +58,7 @@ type nativeWindow struct {
 	drawerDragging      bool
 	drawerStartX        int32
 	drawerBaseW         int32
+	completionPopup     completionPopup
 	cellViewText        string
 	cellViewLines       []string
 	dbCache             map[string][]string

@@ -54,7 +54,7 @@ func TestSQLCompletionNativeTypingAndKeyboard(t *testing.T) {
 	}
 	d.drainPending()
 	view := d.sqlCompletion.view
-	if pane.GetText() != "sel" || view == nil || !pane.CompletionActive() ||
+	if pane.GetText() != "sel" || view == nil || !d.completionPopup.open ||
 		len(view.labels) == 0 || !strings.HasPrefix(view.labels[0], "SELECT ") {
 		t.Fatalf("native typing did not open ranked completion: text=%q view=%+v", pane.GetText(), view)
 	}
@@ -62,14 +62,14 @@ func TestSQLCompletionNativeTypingAndKeyboard(t *testing.T) {
 	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkReturn, 1)
 	wapi.SendMessageW(pane.Hwnd(), 0x0102, vkReturn, 1)
 	d.drainPending()
-	if pane.GetText() != "SELECT" || pane.CompletionActive() || d.sqlCompletion.view != nil {
+	if pane.GetText() != "SELECT" || d.completionPopup.open || d.sqlCompletion.view != nil {
 		t.Fatalf("Enter did not accept exactly one item: %q", pane.GetText())
 	}
 
 	pane.SetText("SELECT couX;")
 	pane.SetCaret(len("SELECT cou"))
 	d.updateSQLCompletion(s, pane, true)
-	if !pane.CompletionActive() {
+	if !d.completionPopup.open {
 		t.Fatal("manual expression did not open completion")
 	}
 	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkTabKey, 1)
@@ -102,7 +102,7 @@ func TestSQLCompletionNativeTypingAndKeyboard(t *testing.T) {
 	setKeys.Call(uintptr(unsafe.Pointer(&saved[0])))
 	d.drainPending()
 	view = d.sqlCompletion.view
-	if !pane.CompletionActive() || view == nil || len(view.labels) < 2 || pane.GetText() != "s" {
+	if !d.completionPopup.open || view == nil || len(view.labels) < 2 || pane.GetText() != "s" {
 		t.Fatal("Ctrl+Space did not open the list without typing a space")
 	}
 	want := view.items[view.labels[1]].Name
@@ -118,7 +118,7 @@ func TestSQLCompletionNativeTypingAndKeyboard(t *testing.T) {
 	d.updateSQLCompletion(s, pane, true)
 	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkEscape, 1)
 	d.drainPending()
-	if pane.CompletionActive() || d.sqlCompletion.view != nil || pane.GetText() != "SELECT su" {
+	if d.completionPopup.open || d.sqlCompletion.view != nil || pane.GetText() != "SELECT su" {
 		t.Fatal("Escape should dismiss without editing")
 	}
 }
@@ -138,7 +138,7 @@ func TestSQLCompletionLargeScriptOnBackgroundParser(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	view := d.sqlCompletion.view
-	if view == nil || !pane.CompletionActive() || view.ctx.Start != len(script)-3 ||
+	if view == nil || !d.completionPopup.open || view.ctx.Start != len(script)-3 ||
 		len(view.labels) == 0 || !strings.HasPrefix(view.labels[0], "SELECT ") {
 		t.Fatal("background parse did not locate the final statement")
 	}
@@ -204,7 +204,7 @@ func TestSQLCompletionLazyBoundMetadataAndTabIsolation(t *testing.T) {
 		t.Fatalf("completion resolved from an unrelated browse scope: %+v", req)
 	}
 	d.onLiveBrowse(first)
-	if !pane.CompletionActive() || len(d.sqlCompletion.view.labels) != 1 {
+	if !d.completionPopup.open || len(d.sqlCompletion.view.labels) != 1 {
 		t.Fatalf("qualified column did not appear: %+v", d.sqlCompletion.view)
 	}
 	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkTabKey, 1)
@@ -215,7 +215,7 @@ func TestSQLCompletionLazyBoundMetadataAndTabIsolation(t *testing.T) {
 	pane.SetText("SELECT u.客 FROM public.users AS u")
 	pane.SetCaret(len("SELECT u.客"))
 	d.updateSQLCompletion(s, pane, true)
-	if !pane.CompletionActive() || len(d.sqlCompletion.loads) != 0 {
+	if !d.completionPopup.open || len(d.sqlCompletion.loads) != 0 {
 		t.Fatal("changing the prefix should reuse loaded column metadata")
 	}
 
@@ -227,7 +227,7 @@ func TestSQLCompletionLazyBoundMetadataAndTabIsolation(t *testing.T) {
 	pane.SetText("SELECT w. FROM public.other_table AS w")
 	pane.SetCaret(len("SELECT w."))
 	d.onLiveBrowse(late)
-	if pane.CompletionActive() {
+	if d.completionPopup.open {
 		t.Fatal("a reply to an edited draft reopened completion")
 	}
 	pane.SetText("SELECT x. FROM public.later_table AS x")
@@ -237,7 +237,7 @@ func TestSQLCompletionLazyBoundMetadataAndTabIsolation(t *testing.T) {
 	<-calls
 	d.activateSession(1)
 	d.onLiveBrowse(late)
-	if d.sqlCompletion.view != nil || pane.CompletionActive() || len(d.sqlCompletion.loads) != 0 {
+	if d.sqlCompletion.view != nil || d.completionPopup.open || len(d.sqlCompletion.loads) != 0 {
 		t.Fatal("late catalog event revived completion in an inactive editor")
 	}
 }
