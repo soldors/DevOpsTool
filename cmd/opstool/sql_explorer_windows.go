@@ -94,8 +94,11 @@ type explorerLoad struct {
 
 func (s *session) explorerState() *explorerSession {
 	e := &s.explorer
+	// 各 map 独立初始化：空态会话可能先建了 nodes，不能因此漏建 pending。
 	if e.nodes == nil {
 		e.nodes = make(map[string]*explorerNode)
+	}
+	if e.pending == nil {
 		e.pending = make(map[core.BrowseID]explorerLoad)
 	}
 	return e

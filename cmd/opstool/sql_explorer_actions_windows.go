@@ -29,9 +29,7 @@ func (d *nativeWindow) explorerAction(a action) {
 			d.emptyExplorer.explorer.nodes = map[string]*explorerNode{}
 		}
 		sess := d.emptyExplorer
-		if sess.explorer.nodes == nil {
-			sess.explorer.nodes = map[string]*explorerNode{}
-		}
+		sess.explorerState()
 		if n := sess.explorer.nodes[a.a]; n != nil {
 			sess.explorer.selected = n.id
 			d.rememberNodeContext(sess, n)
