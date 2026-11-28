@@ -24,20 +24,42 @@ type explorerMenuItem struct {
 func (d *nativeWindow) explorerAction(a action) {
 	if d.app.currentSession() == nil {
 		// 无标签页：只更新对象树选中态与空态目标胶囊，绝不自动建标签。
-		if d.emptyExplorer != nil {
-			if n := d.emptyExplorer.explorer.nodes[a.a]; n != nil {
-				d.emptyExplorer.explorer.selected = n.id
-				d.rememberNodeContext(d.emptyExplorer, n)
-				if a.kind == "explorer-node" || a.kind == "explorer-open" {
-					d.toggleExplorerNode(d.emptyExplorer, n)
-				}
-			} else if a.kind == "explorer-select-conn" && a.a != "" {
-				ast := d.app.assetFor(a.a)
-				db := ""
+		if d.emptyExplorer == nil {
+			d.emptyExplorer = &session{id: -1, view: defaultView()}
+			d.emptyExplorer.explorer.nodes = map[string]*explorerNode{}
+		}
+		sess := d.emptyExplorer
+		if n := sess.explorer.nodes[a.a]; n != nil {
+			sess.explorer.selected = n.id
+			d.rememberNodeContext(sess, n)
+			if a.kind == "explorer-node" || a.kind == "explorer-open" ||
+				a.kind == "explorer-expand" || a.kind == "explorer-collapse" {
+				d.toggleExplorerNode(sess, n)
+			}
+		} else if a.kind == "explorer-select-conn" && a.a != "" {
+			// 空态独立建连：与有标签时一致，异步连接并展开数据库列表。
+			ast := d.app.assetFor(a.a)
+			db := ""
+			if ast != nil {
+				db = ast.db
+			}
+			rootID := explorerRootID(a.a)
+			root := sess.explorer.nodes[rootID]
+			if root == nil {
+				label := a.a
 				if ast != nil {
-					db = ast.db
+					label = ast.name
 				}
-				d.explorerCtx = tabContext{ConnID: a.a, Database: db}
+				root = &explorerNode{id: rootID, asset: a.a, label: label,
+					request: browse.ExplorerRequest{Kind: browse.ExplorerDatabase}}
+				sess.explorer.nodes[rootID] = root
+			}
+			sess.explorer.selected = rootID
+			d.explorerCtx = tabContext{ConnID: a.a, Database: db}
+			if d.live == nil {
+				root.open = true
+			} else {
+				d.toggleExplorerNode(sess, root)
 			}
 		}
 		if a.kind == "explorer-toggle-pane" {

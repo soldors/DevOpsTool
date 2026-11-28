@@ -131,6 +131,10 @@ func (d *nativeWindow) onLiveBrowse(ev core.Event) {
 	}
 	result, _ := ev.Payload.(*browse.BrowseResult)
 	columnPage, _ := ev.Payload.(*browse.ColumnPage)
+	// 空态对象浏览器使用独立会话（id=-1），其浏览事件同样需要路由回流。
+	if d.emptyExplorer != nil && d.emptyExplorer.id == id && d.onExplorerBrowse(d.emptyExplorer, ev) {
+		return
+	}
 	for _, s := range d.app.sessions {
 		if s.id != id {
 			continue

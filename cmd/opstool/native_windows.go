@@ -1156,7 +1156,11 @@ func (d *nativeWindow) refreshDatabasePopup() {
 	d.toolPopup.items = items
 	height := d.px(8) + int32(len(items))*d.px(44)
 	d.toolPopup.rect = box(0, 0, d.toolPopup.rect.Right, height)
-	compSetWindowPos.Call(d.toolPopup.hwnd, 0, 0, 0, uintptr(d.toolPopup.rect.Right), uintptr(height), 0x0010|0x0004|0x0001)
+	// 复用当前锚点坐标，禁止移动到 (0,0)。
+	var anchor wapi.RECT
+	wapi.GetWindowRect(d.toolPopup.hwnd, &anchor)
+	compSetWindowPos.Call(d.toolPopup.hwnd, 0, uintptr(anchor.Left), uintptr(anchor.Top),
+		uintptr(d.toolPopup.rect.Right), uintptr(height), 0x0010|0x0004|0x0001)
 	applyPopupRegion(d.toolPopup.hwnd, d.toolPopup.rect.Right, height, d.px(8))
 	invalidatePopup(d.toolPopup.hwnd, nil)
 }
