@@ -128,6 +128,16 @@ transferID, err := exporter.Start(ctx, export.Request{
 - 失效连接只在尚未输出首行时自动重试一次；已有部分结果时直接返回分类错误，不重放查询。
 - `exec.Service.Close` 先取消并等待异步任务和同步 `Run`/`Explain`，再调用 runner 的 `Close`：`internal/core/exec/lifecycle.go:109`。MSSQL `Adapter.Close` 关闭全局池，不中断已执行查询，在途连接归还后关闭。UI 只能在应用退出时调用一次，不能在切换资产或关闭结果面板时调用。
 
+### 文本查询结果预算与精度
+
+- 文本查询的 `limit<=0` 使用默认 10,000 行，超过 `core.PreviewRowLimit` 在连接前返回 `ErrInvalid`。读取时先探测额外一行，只有确实还有数据才标记行数截断；恰好等于上限且无额外行时为 `false`：`internal/adapters/mssql/query.go:63`。
+- 文本查询使用独立的 `core.TextQueryByteLimit`（1 MiB），不同于结构化预览的 `core.PreviewByteLimit` 和执行计划的 512 KiB 文本预算：`internal/core/model.go:73`。计量口径为列名 UTF-8 字节、`Cell.Text` UTF-8 字节，以及二进制 `Cell.Value` 保留的前缀字节；不把 Go 容器和固定值开销计入文本预算。
+- 任意文本 SQL 不在服务端改写投影。驱动先解码并格式化整行，预算检查后才保留；超限行不进入快照，`Notice` 明确写出“已由驱动解码但未保留”、已保留行数和字节数。超大列名在读取行前直接拒绝。
+- 二进制超过 64 字节时显示前 32 字节的 hex 前缀，原生 `Value` 也只保留该前缀，并标记字段截断，避免显示文本截断后快照仍持有完整大字段。未知类型若不是合法 UTF-8，也安全降级为同一 hex 投影。
+- `bigint` 保留 `int64`，`decimal/numeric/money` 保留精确字符串，`datetime2` 保留最多 9 位小数，`datetimeoffset` 使用 RFC3339Nano 保留偏移；SQL NULL 为 `Value=nil, Text=""`，空串为 `Value="", Text=""`，列序保持不变：`internal/adapters/mssql/query.go:314`。
+- 结果视图的数字和时间类型判断统一转小写，兼容 MSSQL 驱动返回的大写类型名；PostgreSQL 原有小写行为不变：`internal/core/result/view.go:404`、`:415`。
+- 离线行边界、字节边界、进度、类型和 CSV 回归见 `internal/adapters/mssql/query_budget_test.go:44`、`:104`、`:180`，以及 `internal/adapters/mssql/query_export_test.go:19`；隔离真库联调见 `internal/adapters/mssql/query_budget_live_test.go:21`。
+
 ### 同步执行与状态
 
 - 异步 `Start` 与同步 `Run`、`Explain` 共享全局单任务槽位；后三者之间以及它们与 `Start` 并发时返回 `ErrState`：`internal/core/exec/service.go:120`、`internal/core/exec/lifecycle.go:25`。
@@ -152,7 +162,7 @@ transferID, err := exporter.Start(ctx, export.Request{
 ## 7. 验证边界
 
 - 离线夹具覆盖主线只读文本查询、首行进度回调、写入拒绝、对象预览混入 SQL/跨目标拒绝、LIKE 字面量参数化、默认 schema、括号转义、方言候选、稳定身份、取消、重试、权限拒绝、断连、超时、服务端字段预算、恰好 1 MiB、类型精度与导出字节。
-- 执行可靠性离线回归还覆盖池身份/轮换/容量/并发/在途保护、首行前失效重试、同步与异步单任务互斥、关闭幂等、SHOWPLAN 独立清理、可疑连接丢弃、计划行列预算和扫描/断流错误。
+- 执行可靠性离线回归还覆盖池身份/轮换/容量/并发/在途保护、首行前失效重试、同步与异步单任务互斥、关闭幂等、SHOWPLAN 独立清理、可疑连接丢弃、计划行列预算、文本行边界/总字节预算/精度/同快照 CSV 和扫描/断流错误。
 - 真实实例测试为 opt-in：`OPSTOOL_MSSQL_LIVE=1`，并读取既有 `OPSTOOL_MSSQL_HOST/USER/PASSWORD/DB`。Windows 下不提供 `USER/PASSWORD` 时使用当前进程集成身份。
 - 需要建夹具的 LIKE、大字段、双库池和 LocalDB 授权测试还要求 `OPSTOOL_MSSQL_ALLOW_FIXTURE=1`；只写唯一临时数据库或唯一临时 LocalDB 实例，结束后删除并复查，不打印凭据。未设置时明确跳过。
 - 本次真库使用 SQL Server 2019 `15.0.2000.5`、go-mssqldb `v1.11.2`、TCP `localhost,1433` 和 Windows 集成身份；记录命令：
@@ -163,7 +173,7 @@ $env:OPSTOOL_MSSQL_ALLOW_FIXTURE = "1"
 $env:OPSTOOL_MSSQL_HOST = "localhost"
 $env:OPSTOOL_MSSQL_DB = "master"
 go test ./internal/adapters/mssql -run '^TestLiveMSSQL(ReadOnlyQuery|ExplainThenSelect|PoolDatabaseOwnership|LikeLiteralMatching|PreviewBudget)$' -count=1 -v
-go test ./internal/adapters/mssql -run '^TestLiveLocalDBReadOnlyBoundariesAndCredentialRotation$' -count=1 -v
+go test ./internal/adapters/mssql -run '^TestLiveLocalDB(ReadOnlyBoundariesAndCredentialRotation|TextQueryBudgetPrecisionAndCSV)$' -count=1 -v
 ```
 
 - 未修改依赖、`cmd/opstool`、`internal/editor` 或其他任务文件。

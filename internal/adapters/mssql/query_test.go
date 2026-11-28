@@ -18,7 +18,7 @@ func TestFormatCellTypes(t *testing.T) {
 		typeName string
 		want     string
 	}{
-		{nil, "NVARCHAR", "NULL"},
+		{nil, "NVARCHAR", ""},
 		{[]byte("123.45"), "DECIMAL", "123.45"},
 		{[]byte("9"), "MONEY", "9"},
 		{guidBytes, "UNIQUEIDENTIFIER", "00112233-4455-6677-8899-AABBCCDDEEFF"},

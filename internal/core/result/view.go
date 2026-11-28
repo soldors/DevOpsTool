@@ -402,6 +402,7 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 }
 
 func isNumericType(typeName string) bool {
+	typeName = strings.ToLower(typeName)
 	switch {
 	case strings.HasPrefix(typeName, "int"), strings.HasPrefix(typeName, "float"),
 		strings.HasPrefix(typeName, "numeric"), strings.HasPrefix(typeName, "decimal"),
@@ -412,6 +413,7 @@ func isNumericType(typeName string) bool {
 }
 
 func isTimeType(typeName string) bool {
+	typeName = strings.ToLower(typeName)
 	return strings.HasPrefix(typeName, "timestamp") ||
 		strings.HasPrefix(typeName, "timestamptz") ||
 		typeName == "date" || strings.HasPrefix(typeName, "time") ||

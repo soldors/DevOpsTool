@@ -21,6 +21,7 @@ import (
 
 const (
 	maxPreviewBytes    = 64
+	binaryPreviewBytes = 32
 	maxPlanRows        = 2000
 	maxPlanBytes       = 512 << 10
 	planCleanupTimeout = 5 * time.Second
@@ -47,6 +48,9 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	if limit <= 0 {
 		limit = core.PreviewRowLimit
 	}
+	if limit > core.PreviewRowLimit {
+		return nil, core.NewError(core.ErrInvalid, "mssql.run", "预览行数超出允许范围", nil)
+	}
 	for attempt := 0; attempt < 2; attempt++ {
 		snapshot, stale, err := a.runQueryOnce(ctx, t, s, sqlText, limit, onFirstRow)
 		if !stale || attempt == 1 || ctx.Err() != nil {
@@ -62,6 +66,7 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 	if err != nil {
 		return nil, core.IsKind(err, core.ErrAddress), err
 	}
+	sawRows := false
 	fail := func(stage string, err error, hasRows bool) (*core.ResultSnapshot, bool, error) {
 		ce := classify(err, stage, s)
 		stale := !hasRows && ce.Kind == core.ErrAddress
@@ -70,7 +75,9 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 		}
 		return nil, stale, ce
 	}
-	rows, err := db.QueryContext(ctx, sqlText)
+	queryCtx, cancelQuery := context.WithCancel(ctx)
+	defer cancelQuery()
+	rows, err := db.QueryContext(queryCtx, sqlText)
 	if err != nil {
 		return fail("mssql.run", err, false)
 	}
@@ -81,9 +88,14 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 	}
 	columns := make([]core.Column, len(cols))
 	typeNames := make([]string, len(cols))
+	byteCount := 0
 	for i, c := range cols {
 		typeNames[i] = strings.ToUpper(c.DatabaseTypeName())
 		columns[i] = core.Column{Name: c.Name(), TypeName: typeNames[i]}
+		byteCount += len(c.Name())
+	}
+	if byteCount > core.TextQueryByteLimit {
+		return nil, false, core.NewError(core.ErrInvalid, "mssql.result", "结果列名总字节数超出文本查询快照预算", nil)
 	}
 	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Columns: columns, Permission: core.PermissionReadOnly}
 	snap.Rows = make([]core.Row, 0, min(limit, 256))
@@ -92,32 +104,62 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 	for i := range raw {
 		pointers[i] = &raw[i]
 	}
-	truncated := false
+	truncated, rowLimited, byteLimited, fieldLimited := false, false, false, false
 	for rows.Next() {
-		if err := rows.Scan(pointers...); err != nil {
-			return fail("mssql.scan", err, len(snap.Rows) > 0)
+		if len(snap.Rows) >= limit {
+			rowLimited = true
+			truncated = true
+			break
 		}
+		if err := rows.Scan(pointers...); err != nil {
+			return fail("mssql.scan", err, sawRows)
+		}
+		sawRows = true
 		if len(snap.Rows) == 0 && onFirstRow != nil {
 			onFirstRow()
 		}
 		row := make(core.Row, len(cols))
+		rowBytes := 0
+		rowFieldLimited := false
 		for i := range raw {
 			row[i] = formatCell(raw[i], typeNames[i])
+			rowBytes += textCellBytes(row[i])
+			rowFieldLimited = rowFieldLimited || textCellTruncated(raw[i], typeNames[i])
 		}
-		snap.Rows = append(snap.Rows, row)
-		snap.ReadRows++
-		if len(snap.Rows) >= limit {
+		if byteCount+rowBytes > core.TextQueryByteLimit {
+			byteLimited = true
 			truncated = true
 			break
 		}
+		byteCount += rowBytes
+		if rowFieldLimited {
+			fieldLimited = true
+			truncated = true
+		}
+		snap.Rows = append(snap.Rows, row)
+		snap.ReadRows++
 	}
-	if err := rows.Err(); err != nil {
-		return fail("mssql.rows", err, len(snap.Rows) > 0)
+	if truncated {
+		cancelQuery()
+	}
+	if err := rows.Err(); err != nil && !(truncated && isContextInterruption(err)) {
+		return fail("mssql.rows", err, sawRows)
 	}
 	snap.Truncated = truncated
-	if truncated {
-		snap.Notice = fmt.Sprintf("已达单次显示上限（%d 行），建议增加 TOP 或 WHERE 条件", limit)
+	var notices []string
+	if rowLimited {
+		notices = append(notices, fmt.Sprintf("文本查询已达行数上限（%d 行），保留快照预算 %d/%d 字节", limit, byteCount, core.TextQueryByteLimit))
 	}
+	if byteLimited {
+		notices = append(notices, fmt.Sprintf("文本查询达到快照总字节上限（%d 字节），已保留 %d 行、%d 字节；超限行已由驱动解码但未保留", core.TextQueryByteLimit, snap.ReadRows, byteCount))
+	}
+	if fieldLimited {
+		notices = append(notices, fmt.Sprintf("二进制字段超过 %d 字节，已显示十六进制前缀", maxPreviewBytes))
+	}
+	if truncated {
+		notices = append(notices, "导出仅包含已保留的数据")
+	}
+	snap.Notice = strings.Join(notices, "；")
 	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()
 	return snap, false, nil
@@ -271,15 +313,20 @@ func truncateUTF8(text string, limit int) string {
 // formatCell 把驱动返回值转换为界面可读文本与原生值。
 func formatCell(v any, typeName string) core.Cell {
 	if v == nil {
-		return core.Cell{Value: nil, Text: "NULL"}
+		return core.Cell{Value: nil}
 	}
 	switch value := v.(type) {
 	case time.Time:
-		text := value.Format("2006-01-02 15:04:05")
-		if value.Nanosecond() != 0 {
-			text = value.Format("2006-01-02 15:04:05.999")
+		layout := "2006-01-02 15:04:05.999999999"
+		switch typeName {
+		case "DATETIMEOFFSET":
+			layout = time.RFC3339Nano
+		case "DATE":
+			layout = "2006-01-02"
+		case "TIME":
+			layout = "15:04:05.999999999"
 		}
-		return core.Cell{Value: value, Text: text}
+		return core.Cell{Value: value, Text: value.Format(layout)}
 	case bool:
 		if value {
 			return core.Cell{Value: true, Text: "true"}
@@ -312,11 +359,43 @@ func formatBytes(b []byte, typeName string) core.Cell {
 		}
 		return core.Cell{Value: string(b), Text: string(b)}
 	case "BINARY", "VARBINARY", "IMAGE", "TIMESTAMP", "ROWVERSION":
-		return core.Cell{Value: b, Text: hexPreview(b)}
+		return binaryCell(b)
 	}
-	// 其余按 UTF-8 文本展示（NVARCHAR/VARCHAR/TEXT/XML 等）。
+	// 其余类型按 UTF-8 文本展示；无法按文本解码的字节安全降级为 hex。
+	if !utf8.Valid(b) {
+		return binaryCell(b)
+	}
 	text := string(b)
 	return core.Cell{Value: text, Text: text}
+}
+
+func binaryCell(b []byte) core.Cell {
+	retained := b
+	if len(b) > maxPreviewBytes {
+		retained = append([]byte(nil), b[:binaryPreviewBytes]...)
+	}
+	return core.Cell{Value: retained, Text: hexPreview(b)}
+}
+
+func textCellBytes(cell core.Cell) int {
+	total := len(cell.Text)
+	if raw, ok := cell.Value.([]byte); ok {
+		total += len(raw)
+	}
+	return total
+}
+
+func textCellTruncated(value any, typeName string) bool {
+	raw, ok := value.([]byte)
+	if !ok || len(raw) <= maxPreviewBytes {
+		return false
+	}
+	switch typeName {
+	case "BINARY", "VARBINARY", "IMAGE", "TIMESTAMP", "ROWVERSION":
+		return true
+	default:
+		return !utf8.Valid(raw)
+	}
 }
 
 func isASCIINumber(b []byte) bool {
@@ -344,7 +423,7 @@ func hexPreview(b []byte) string {
 	if len(b) <= maxPreviewBytes {
 		return "0x" + strings.ToUpper(hex.EncodeToString(b))
 	}
-	return fmt.Sprintf("0x%s…（%d 字节）", strings.ToUpper(hex.EncodeToString(b[:32])), len(b))
+	return fmt.Sprintf("0x%s…（%d 字节）", strings.ToUpper(hex.EncodeToString(b[:binaryPreviewBytes])), len(b))
 }
 
 func formatFloat(v float64) string {
