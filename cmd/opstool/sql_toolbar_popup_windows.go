@@ -310,13 +310,7 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	switch kind {
 	case "conn":
 		if a := d.app.assetFor(item.value); a != nil {
-			s.assetID = a.id
-			s.browse = a.id
-			s.queryDatabase = a.db
-			if d.hasSQLExplorer() {
-				d.explorerAsset(s, a.id)
-			}
-			d.syncEditorHeaderFromTab(s)
+			d.applyToolbarConnection(s, a.id, a.db)
 		}
 	case "db":
 		d.selectQueryDatabase(s, item.value)
@@ -601,4 +595,18 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 	showWindowNative.Call(hwnd, 5)
 	wapi.SetFocus(hwnd)
 	invalidate(hwnd)
+}
+
+// applyToolbarConnection 工具栏切换连接：仅更新当前标签上下文，不重载/折叠左侧对象树。
+func (d *nativeWindow) applyToolbarConnection(s *session, assetID, defaultDB string) {
+	if s == nil || assetID == "" {
+		return
+	}
+	sameConn := s.assetID == assetID
+	s.assetID = assetID
+	s.browse = assetID
+	if !sameConn || s.queryDatabase == "" {
+		s.queryDatabase = defaultDB
+	}
+	d.syncEditorHeaderFromTab(s)
 }

@@ -60,6 +60,7 @@ type nativeWindow struct {
 	drawerStartX        int32
 	drawerBaseW         int32
 	sqlEmptyActive      bool
+	closeConfirmed      bool
 	completionPopup     completionPopup
 	completionAll       []sqltext.CompletionItem
 	completionPrefix    string
@@ -858,6 +859,14 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		return 0
 	case wmClose:
+		if !d.closeConfirmed && d.anyDirtySessions() {
+			answer := wapi.MessageBoxW(d.hwnd, "有未保存的查询脚本，确定退出？", windowTitle,
+				wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
+			if answer != wapi.ID_YES {
+				return 0
+			}
+			d.closeConfirmed = true
+		}
 		if !d.started.IsZero() {
 			d.closePending = true
 			return 0
@@ -1020,6 +1029,12 @@ func (d *nativeWindow) rememberNodeContext(s *session, n *explorerNode) {
 			s.queryDatabase = ctx.Database
 		}
 		s.ctxSchema = ctx.Schema
+		// 未绑定的空白标签：点树即原子补齐连接上下文，避免头部状态分裂。
+		if s.assetID == "" {
+			s.assetID = ctx.ConnID
+			s.browse = ctx.ConnID
+		}
+		d.syncEditorHeaderFromTab(s)
 	}
 }
 
@@ -1057,7 +1072,7 @@ func (d *nativeWindow) newQueryTab() {
 	if prev != nil {
 		shared = prev.explorer // 共享节点/展开/健康状态，新建标签不得重置对象浏览器
 	}
-	d.newExplorerQuery(ctx.ConnID, ctx.Database, "查询", "")
+	d.newExplorerQuery(ctx.ConnID, ctx.Database, d.nextQueryTabTitle(), "")
 	if ns := d.app.currentSession(); ns != nil {
 		ns.ctxSchema = ctx.Schema
 		if prev != nil {

@@ -73,8 +73,8 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	if l.compact {
 		sideW = p(sidebarCompact)
 	}
-	if d.explorerCollapsed {
-		sideW = 0 // 顶栏开关收起时完全释放左侧宽度
+	if d.explorerCollapsed && len(d.app.sessions) > 0 {
+		sideW = 0 // 顶栏开关收起时完全释放左侧宽度（空态仍显示对象树）
 	} else if d.hasSQLExplorer() && d.explorerWidth != 0 {
 		sideW = p(d.clampExplorerWidth(d.explorerWidth, l.width))
 	}

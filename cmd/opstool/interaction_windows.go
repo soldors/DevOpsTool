@@ -1552,10 +1552,11 @@ func (d *nativeWindow) newSession() {
 		queryDatabase = s.queryDatabase
 	}
 	s := &session{
-		id: id, name: fmt.Sprintf("新建查询 %d.sql", id),
+		id: id, name: d.nextQueryTabTitle() + ".sql",
 		text: d.initialQueryFor(assetID), assetID: assetID, browse: browseID,
 		queryDatabase: queryDatabase, view: defaultView(),
 	}
+	s.savedHash = sessionTextHash(s.text)
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
 }
@@ -1571,6 +1572,7 @@ func (d *nativeWindow) openSessionFor(assetID string) {
 	id := d.app.nextID
 	d.app.nextID++
 	s := &session{id: id, name: fmt.Sprintf("查询 %s.sql", assetID), text: d.initialQueryFor(assetID), assetID: assetID, browse: assetID, view: defaultView()}
+	s.savedHash = sessionTextHash(s.text)
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
 }
@@ -1621,6 +1623,9 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 			}
 			return
 		}
+	}
+	if d.sessionDirty(s) && !d.confirmDirtyClose(s) {
+		return
 	}
 	d.removeQuerySession(index)
 }

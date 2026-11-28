@@ -434,7 +434,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		} else if it.kind == "new-query-schema" {
 			db = n.entry.Database
 		}
-		d.newExplorerQuery(m.assetID, db, "查询", "")
+		d.newExplorerQuery(m.assetID, db, d.nextQueryTabTitle(), "")
 	case "preview100":
 		sql := explorerDialectSelect(asset, n, 100)
 		d.newExplorerQuery(m.assetID, n.entry.Database, "预览 "+n.label, sql)

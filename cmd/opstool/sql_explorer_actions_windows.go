@@ -401,6 +401,8 @@ func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
 		id: d.app.nextID, name: name + ".sql", text: text, assetID: asset, browse: asset,
 		queryDatabase: database, view: defaultView(),
 	}
+	s.savedHash = sessionTextHash(text)
+	s.savedEmpty = strings.TrimSpace(text) == ""
 	d.app.nextID++
 	if hasShared {
 		s.explorer = shared

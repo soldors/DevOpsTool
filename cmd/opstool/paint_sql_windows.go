@@ -527,15 +527,22 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 			}
 			d.v4TextLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(2), tabH), font, tc, sess.name)
 			closeHover := d.hoverIn(closeR)
-			if closeHover {
-				aaFillRoundRect(dc, p, closeR, px(4), rgb(0xFC, 0xE9, 0xEC))
+			dirty := d.sessionDirty(sess)
+			sess.dirty = dirty
+			if dirty && !closeHover {
+				// 未保存修改：以圆点替代 ×，悬停时再显示关闭按钮。
+				aaCircleFill(dc, (closeR.Left+closeR.Right)/2, (closeR.Top+closeR.Bottom)/2, px(3), pal.Accent)
+			} else {
+				if closeHover {
+					aaFillRoundRect(dc, p, closeR, px(4), rgb(0xFC, 0xE9, 0xEC))
+				}
+				closeInk := pal.Text3
+				if closeHover {
+					closeInk = pal.RedHard
+				}
+				aaLine(dc, closeR.Left+px(5), closeR.Top+px(5), closeR.Right-px(5), closeR.Bottom-px(5), closeInk, 1.2)
+				aaLine(dc, closeR.Left+px(5), closeR.Bottom-px(5), closeR.Right-px(5), closeR.Top+px(5), closeInk, 1.2)
 			}
-			closeInk := pal.Text3
-			if closeHover {
-				closeInk = pal.RedHard
-			}
-			aaLine(dc, closeR.Left+px(5), closeR.Top+px(5), closeR.Right-px(5), closeR.Bottom-px(5), closeInk, 1.2)
-			aaLine(dc, closeR.Left+px(5), closeR.Bottom-px(5), closeR.Right-px(5), closeR.Top+px(5), closeInk, 1.2)
 			// 命中矩形必须裁剪到标签视口，避免溢出到翻页控件区域造成误点。
 			hit := tab
 			hit.Left = max(hit.Left, view.Left)

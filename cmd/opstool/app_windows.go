@@ -197,6 +197,11 @@ type session struct {
 	planText      string
 	planPending   bool
 	ctxSchema     string
+	savedHash     [32]byte
+	savedEmpty    bool
+	dirty         bool
+	sourceKind    uint8
+	sourcePath    string
 	autoCommit    bool
 	id            int
 	name          string
@@ -276,8 +281,8 @@ func newWorkbenchState() *appState {
 		runningSession: -1,
 		audit:          auditState{moduleFilter: "全部"},
 		inventory:      inventoryState{kind: "all", env: "all"},
-		sessions:       []*session{{id: 1, name: "查询 1.sql", view: defaultView()}},
-		nextID:         2,
+		sessions:       nil,
+		nextID:         1,
 		ssh:            sshState{active: -1, nextID: 1},
 	}
 }
