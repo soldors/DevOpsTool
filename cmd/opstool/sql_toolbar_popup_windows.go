@@ -210,8 +210,8 @@ func (d *nativeWindow) closeToolPopup() {
 	if d.toolPopup.hwnd != 0 {
 		hwnd := d.toolPopup.hwnd
 		d.toolPopup = toolPopup{}
-		toolOwners.Delete(hwnd)
-		toolDestroy.Call(hwnd)
+		// 延后销毁，避免在自身 WndProc 内同步 DestroyWindow 造成重入崩溃。
+		wapi.PostMessageW(hwnd, 0x0010, 0, 0) // WM_CLOSE
 	}
 }
 
@@ -351,8 +351,19 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 		return 0
+	case 0x0010: // WM_CLOSE（延后销毁）
+		toolDestroy.Call(hwnd)
+		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)
+		if d != nil && d.toolPopup.hwnd == hwnd {
+			d.toolPopup = toolPopup{}
+		}
+		if v, ok := toolOwners.Load(hwnd); ok {
+			if owner, _ := v.(*nativeWindow); owner != nil && owner.toolPopup.hwnd == 0 {
+				toolOwners.Delete(hwnd)
+			}
+		}
 		return 0
 	case 0x0202: // WM_LBUTTONUP
 		if d != nil {

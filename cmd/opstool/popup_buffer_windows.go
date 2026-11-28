@@ -57,8 +57,10 @@ type bitmapInfo struct {
 type trackMouseEventData struct {
 	CbSize      uint32
 	DwFlags     uint32
+	_           uint32
 	HwndTrack   uintptr
 	DwHoverTime uint32
+	_           uint32
 }
 
 // popupBackBuffer 返回（必要时创建）指定弹窗尺寸的内存缓冲。
@@ -90,7 +92,9 @@ func popupBackBuffer(hwnd uintptr, w, h int32) *popupBuffer {
 	bi.Header.BitCount = 32
 	bi.Header.Compression = 0 // BI_RGB
 	var bits uintptr
-	bmp, _, _ := popupCreateDIB.Call(screen, uintptr(unsafe.Pointer(&bi)), 0, uintptr(unsafe.Pointer(&bits)), 0)
+	// CreateDIBSection 需要 6 个参数：hdc, pbmi, usage, ppvBits, hSection, offset。
+	bmp, _, _ := popupCreateDIB.Call(screen, uintptr(unsafe.Pointer(&bi)), 0,
+		uintptr(unsafe.Pointer(&bits)), 0, 0)
 	if bmp == 0 {
 		popupDeleteDC.Call(mem)
 		return nil

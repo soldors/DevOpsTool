@@ -209,6 +209,9 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 		return 0
+	case 0x0010: // WM_CLOSE
+		destroyWindowW.Call(hwnd)
+		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)
 		return 0
