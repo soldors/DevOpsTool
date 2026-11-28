@@ -97,6 +97,8 @@ type Store struct {
 	path                    string
 	file                    *os.File
 	maxBytes                int64 // 轮转阈值；0 = 默认 10MB
+	maxArchives             int   // 归档保留代数上限；0 = 默认 3（G95）
+	writerLock              *writerLock
 	activeKeys, archiveKeys map[recordKey]struct{}
 	// replaceFile 供测试注入轮转重命名失败。
 	replaceFile func(from, to string) error
@@ -106,13 +108,10 @@ type Store struct {
 
 const defaultMaxBytes = 10 << 20
 
-// Open 打开（或创建）历史文件。
+// Open 打开（或创建）历史文件（主线默认策略：10MB 轮转、保留 3 代
+// 归档、单写者锁）。
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, maxBytes: defaultMaxBytes, replaceFile: os.Rename}
-	if err := s.ensureOpen(); err != nil {
-		return nil, err
-	}
-	return s, nil
+	return OpenWithOptions(path, Options{})
 }
 
 func (s *Store) ensureOpen() error {
@@ -151,6 +150,24 @@ func terminateAuditTail(f *os.File) error {
 		return err
 	}
 	return f.Sync()
+}
+
+// SetReplaceFileForTest 注入轮转重命名失败（G95 回归）；nil 恢复生产实现。
+func (s *Store) SetReplaceFileForTest(fn func(from, to string) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fn == nil {
+		s.replaceFile = os.Rename
+		return
+	}
+	s.replaceFile = fn
+}
+
+// SetWriteFnForTest 注入写入失败/短写（G95 回归）；nil 恢复生产实现。
+func (s *Store) SetWriteFnForTest(fn func(data []byte) (int, error)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.writeFn = fn
 }
 
 // Append 追加一条记录并落盘。
@@ -219,23 +236,36 @@ func (s *Store) rotateLocked() error {
 		s.file.Close()
 		s.file = nil
 	}
-	archive := s.path + ".1"
-	// Rename replaces the archive on success. Keep its contents until then.
-	if err := s.replaceFile(s.path, archive); err != nil {
-		s.activeKeys = nil
+	// G95 多代轮转：按最老代先移位执行——归档 .n 移为 .n+1（最老代被
+	// 覆盖删除 = 保留清理），最后活动文件移为 .1。任何一步失败都中止
+	// 轮转：当前文件保持完整、记录零丢失，下一次追加自动重试（移位
+	// 幂等：缺失的代跳过）。全部移位后重置键缓存，由下一次 RecordOnce
+	// 从保留范围内全部代重建。
+	for n := s.maxArchives - 1; n >= 1; n-- {
+		from, to := s.archiveName(n), s.archiveName(n+1)
+		if _, statErr := os.Stat(from); errors.Is(statErr, os.ErrNotExist) {
+			continue
+		}
+		if err := s.replaceFile(from, to); err != nil {
+			s.activeKeys, s.archiveKeys = nil, nil
+			return core.NewError(core.ErrStorage, "audit.rotate",
+				"历史归档移位失败，当前文件未改动，记录零丢失，可重试", err)
+		}
+	}
+	if err := s.replaceFile(s.path, s.archiveName(1)); err != nil {
+		s.activeKeys, s.archiveKeys = nil, nil
 		return core.NewError(core.ErrStorage, "audit.rotate", "历史轮转失败", err)
 	}
-	if s.activeKeys != nil {
-		s.archiveKeys, s.activeKeys = s.activeKeys, make(map[recordKey]struct{})
-	}
+	s.activeKeys, s.archiveKeys = nil, nil
 	return nil
 }
 
-// ReadAll 读取当前活动文件的全部记录；损坏行跳过并计数。
+// ReadAll 读取保留范围内活动文件与全部归档的记录（G95：历史顺序，
+// 最老代在前）；损坏行与未知版本行逐代跳过并计数，不影响其他记录。
 func (s *Store) ReadAll() (records []Record, corruptLines int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return readRecords(s.path)
+	return s.readAllGenerations()
 }
 
 func readRecords(path string) (records []Record, corruptLines int, err error) {
@@ -279,6 +309,9 @@ func scanRecords(input io.Reader) (records []Record, corruptLines int, err error
 			var rec Record
 			if jsonErr := json.Unmarshal(line, &rec); jsonErr != nil {
 				corruptLines++
+			} else if rec.Version > 1 {
+				// G95：未知版本记录按损坏行处理（跳过且不影响其他记录）。
+				corruptLines++
 			} else {
 				records = append(records, rec)
 			}
@@ -300,12 +333,15 @@ func (s *Store) Close() error {
 	defer s.mu.Unlock()
 	s.activeKeys, s.archiveKeys = nil, nil
 	if s.file == nil {
+		s.releaseWriterLock()
 		return nil
 	}
 	err := s.file.Close()
 	s.file = nil
+	s.releaseWriterLock() // G95：写者锁仅由当前持有者在关闭时释放
 	return err
 }
+
 
 // Service 提供幂等终态记录（终态仅记录一次）。
 type Service struct {
@@ -338,19 +374,19 @@ func (s *Service) RecordOnce(rec Record) (bool, error) {
 	return true, nil
 }
 
+// loadKeysLocked 从保留范围内全部代重建幂等去重键（G95：轮转与
+// 进程重启后 Module+RefID 去重仍覆盖保留范围内全部记录）。
 func (s *Store) loadKeysLocked() error {
 	if s.activeKeys != nil {
 		return nil
 	}
-	active, _, err := readRecords(s.path)
+	all, _, err := s.readAllGenerations()
 	if err != nil {
 		return err
 	}
-	archive, _, err := readRecords(s.path + ".1")
-	if err != nil {
-		return err
-	}
-	s.activeKeys, s.archiveKeys = recordKeys(active), recordKeys(archive)
+	keys := recordKeys(all)
+	s.activeKeys = keys  // 全量键（含归档代）
+	s.archiveKeys = keys // 兼容既有 archiveKeys 判断
 	return nil
 }
 
