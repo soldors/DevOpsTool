@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	msdriver "github.com/microsoft/go-mssqldb"
 	"strings"
 	"time"
 
@@ -619,6 +620,11 @@ func classify(err error, stage string, secrets core.Secrets) *core.Error {
 		return nil
 	}
 	msg := err.Error()
+	// 提取 SQL Server 原生错误号与行号，便于定位。
+	var se msdriver.Error
+	if errors.As(err, &se) {
+		msg = fmt.Sprintf("SQL Server 错误 %d（第 %d 行）：%s", se.Number, se.LineNo, se.Message)
+	}
 	for _, secret := range secrets {
 		if secret != "" {
 			msg = strings.ReplaceAll(msg, secret, "***")
@@ -627,6 +633,15 @@ func classify(err error, stage string, secrets core.Secrets) *core.Error {
 	kind := core.ErrInternal
 	lower := strings.ToLower(msg)
 	switch {
+	case strings.Contains(lower, "invalid object name"), strings.Contains(lower, "invalid column name"),
+		strings.Contains(lower, "incorrect syntax"), strings.Contains(lower, "syntax error"),
+		strings.Contains(lower, "must declare"), strings.Contains(lower, "not found"):
+		kind = core.ErrInvalid
+	case strings.Contains(lower, "cannot open database"), strings.Contains(lower, "4060"),
+		strings.Contains(lower, "not able to access the database"), strings.Contains(lower, "916"):
+		kind = core.ErrNotFound
+	case strings.Contains(lower, "1205"), strings.Contains(lower, "deadlock"):
+		kind = core.ErrTimeout
 	case errors.Is(err, context.Canceled):
 		kind = core.ErrCanceled
 	case errors.Is(err, context.DeadlineExceeded):

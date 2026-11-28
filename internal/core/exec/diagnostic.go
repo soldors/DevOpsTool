@@ -40,7 +40,10 @@ func (s *Service) diagnostic(active *activeRun, stage DiagnosticStage, rows int,
 	}
 	if err != nil {
 		diag.ErrorKind = err.Kind
-		diag.Message = diagnosticMessage(err.Kind)
+		diag.Message = err.Message
+		if diag.Message == "" {
+			diag.Message = diagnosticMessage(err.Kind)
+		}
 	}
 	return diag
 }

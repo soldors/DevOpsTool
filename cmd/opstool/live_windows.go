@@ -278,7 +278,7 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 		e := runEvent{sessionID: sessionID, runID: ev.ID, kind: evtStatus, status: runStatus(ev.State)}
 		e.diagnostic, _ = ev.Payload.(*coreexec.Diagnostic)
 		if ev.Err != nil {
-			e.message = ev.Err.Message
+			e.message = ev.Err.Error() // 含操作/分类/真实服务器文案，便于定位
 		}
 		if core.RunState(ev.State).Terminal() {
 			e.kind = evtResult
@@ -324,3 +324,4 @@ func (b *liveWorkbench) recordRun(ev core.Event) {
 		}
 	}()
 }
+
