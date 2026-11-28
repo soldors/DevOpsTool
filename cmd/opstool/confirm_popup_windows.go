@@ -1,0 +1,255 @@
+package main
+
+// confirm_popup_windows.go · 自绘 GDI+ 轻量防误关确认弹窗（不抢焦点）。
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+	"syscall"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
+)
+
+type confirmPopup struct {
+	hwnd      uintptr
+	open      bool
+	kind      uint8 // 1=关闭标签 2=退出程序
+	title     string
+	message   string
+	sessionID int
+	okLabel   string
+	w, h      int32
+	hover     int // 0=取消 1=确认
+	okRect    wapi.RECT
+	noRect    wapi.RECT
+}
+
+var (
+	confirmOnce    sync.Once
+	confirmClassOK bool
+	confirmClass   = "OpsToolConfirmV13"
+	confirmOwners  sync.Map
+)
+
+func ensureConfirmClass(instance uintptr) bool {
+	confirmOnce.Do(func() {
+		name, err := windows.UTF16PtrFromString(confirmClass)
+		if err != nil {
+			return
+		}
+		wc := wapi.WNDCLASSEX{
+			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
+			Style:         0x0008,
+			LpfnWndProc:   syscall.NewCallback(confirmProc),
+			HInstance:     instance,
+			LpszClassName: uintptr(unsafe.Pointer(name)),
+		}
+		if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+			confirmClassOK = true
+		}
+	})
+	return confirmClassOK
+}
+
+// beginDirtyClose 打开“关闭未保存标签”确认。
+func (d *nativeWindow) beginDirtyClose(s *session) {
+	if s == nil {
+		return
+	}
+	d.showConfirm(1, "未保存的修改", fmt.Sprintf("「%s」有未保存的修改，关闭后本次修改将丢失。", s.name), "关闭", s.id)
+}
+
+// beginDirtyExit 打开“退出程序”聚合确认（列出最多 4 个脏标签）。
+func (d *nativeWindow) beginDirtyExit() {
+	var names []string
+	total := 0
+	for _, s := range d.app.sessions {
+		if !d.sessionDirty(s) {
+			continue
+		}
+		total++
+		if len(names) < 4 {
+			names = append(names, s.name)
+		}
+	}
+	msg := "以下查询脚本有未保存的修改：\n" + strings.Join(names, "、")
+	if total > len(names) {
+		msg += fmt.Sprintf(" 等 %d 个", total)
+	}
+	msg += "\n退出后这些修改将丢失。"
+	d.showConfirm(2, "退出 OpsTool", msg, "退出", 0)
+}
+
+// showConfirm 居中打开确认弹窗。
+func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, sessionID int) {
+	if d == nil || d.hwnd == 0 || !ensureConfirmClass(d.instance) {
+		return
+	}
+	d.closeConfirm()
+	width := d.px(380)
+	dc, _, _ := getDCW.Call(d.hwnd)
+	if dc == 0 {
+		return
+	}
+	lines := d.wrapConfirmText(dc, message, width-d.px(40))
+	releaseDCW.Call(d.hwnd, dc)
+	height := d.px(16+22+8) + int32(len(lines))*d.px(20) + d.px(16+34+16)
+	var main wapi.RECT
+	wapi.GetWindowRect(d.hwnd, &main)
+	x := main.Left + (main.Right-main.Left-width)/2
+	y := main.Top + (main.Bottom-main.Top-height)/2
+	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080|0x00000008, confirmClass, "",
+		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
+	if hwnd == 0 {
+		return
+	}
+	d.confirm = confirmPopup{hwnd: hwnd, open: true, kind: kind, title: title, message: message,
+		sessionID: sessionID, okLabel: okLabel, hover: -1, w: width, h: height}
+	confirmOwners.Store(hwnd, d)
+	applyPopupRegion(hwnd, width, height, d.px(10))
+	compShow.Call(hwnd, 4)
+	invalidate(hwnd)
+}
+
+func (d *nativeWindow) closeConfirm() {
+	if d.confirm.hwnd != 0 {
+		hwnd := d.confirm.hwnd
+		d.confirm = confirmPopup{}
+		confirmOwners.Delete(hwnd)
+		compPostMessage.Call(hwnd, 0x0010, 0, 0)
+	}
+}
+
+func (d *nativeWindow) wrapConfirmText(dc uintptr, text string, maxW int32) []string {
+	var out []string
+	for _, para := range strings.Split(text, "\n") {
+		line := ""
+		for _, r := range para {
+			next := line + string(r)
+			if textWidth(dc, d.painter.body, next) > maxW && line != "" {
+				out = append(out, line)
+				line = string(r)
+				continue
+			}
+			line = next
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// paintConfirm 绘制弹窗。
+func (d *nativeWindow) paintConfirm(dc uintptr) {
+	cp := &d.confirm
+	if !cp.open {
+		return
+	}
+	p, pal, px := d.painter, d.ws(), d.px
+	r := box(0, 0, cp.w, cp.h)
+	p.fillRect(dc, r, pal.Surface)
+	aaFillRoundRect(dc, p, r, px(10), pal.Surface)
+	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
+	p.textLeft(dc, box(px(20), px(16), r.Right-px(40), px(22)), p.bodyStrong, pal.Text, cp.title)
+	lines := d.wrapConfirmText(dc, cp.message, r.Right-px(40))
+	y := px(16 + 22 + 8)
+	for _, line := range lines {
+		p.textLeft(dc, box(px(20), y, r.Right-px(40), px(20)), p.body, pal.Text2, line)
+		y += px(20)
+	}
+	btnW := max(px(88), textWidth(dc, p.bodyStrong, cp.okLabel)+px(32))
+	ok := box(r.Right-px(20)-btnW, r.Bottom-px(16+34), btnW, px(34))
+	no := box(ok.Left-px(8)-px(88), ok.Top, px(88), px(34))
+	cp.okRect, cp.noRect = ok, no
+	if cp.hover == 0 {
+		aaFillRoundRect(dc, p, no, px(7), pal.Surface2)
+	}
+	aaStrokeRoundRect(dc, p, no, px(7), pal.Border, 1)
+	p.textCenter(dc, no, p.bodyStrong, pal.Text2, "取消")
+	okColor := pal.Accent
+	if cp.hover == 1 {
+		okColor = blendColor(pal.Accent, pal.Surface, 0.12)
+	}
+	aaFillRoundRect(dc, p, ok, px(7), okColor)
+	p.textCenter(dc, ok, p.bodyStrong, rgb(255, 255, 255), cp.okLabel)
+}
+
+func confirmWidth(d *nativeWindow) int32  { return d.confirm.w }
+func confirmHeight(d *nativeWindow) int32 { return d.confirm.h }
+
+func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := confirmOwners.Load(hwnd); ok {
+		d, _ = v.(*nativeWindow)
+	}
+	switch msg {
+	case 0x0021:
+		return 3
+	case 0x000F:
+		var ps struct {
+			Hdc       uintptr
+			Erase     int32
+			RcPaint   wapi.RECT
+			Restore   int32
+			IncUpdate int32
+			Reserved  [32]byte
+		}
+		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		if dc != 0 && d != nil {
+			popupPaintBuffered(hwnd, dc, confirmWidth(d), confirmHeight(d), func(mem uintptr) {
+				d.paintConfirm(mem)
+			})
+		}
+		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		return 0
+	case 0x0200:
+		if d != nil {
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			hover := -1
+			if inside(d.confirm.okRect, x, y) {
+				hover = 1
+			} else if inside(d.confirm.noRect, x, y) {
+				hover = 0
+			}
+			if hover != d.confirm.hover {
+				d.confirm.hover = hover
+				invalidatePopup(hwnd, nil)
+			}
+		}
+		return 0
+	case 0x0202:
+		if d != nil {
+			if d.confirm.hover == 1 {
+				d.confirmAccepted()
+			} else if d.confirm.hover == 0 {
+				d.closeConfirm()
+			}
+		}
+		return 0
+	case 0x0002:
+		releasePopupBuffer(hwnd)
+		return 0
+	}
+	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
+	return ret
+}
+
+// confirmAccepted 处理确认结果。
+func (d *nativeWindow) confirmAccepted() {
+	cp := d.confirm
+	d.closeConfirm()
+	switch cp.kind {
+	case 1:
+		for i, s := range d.app.sessions {
+			if s.id == cp.sessionID {
+				d.removeQuerySession(i)
+				return
+			}
+		}
+	case 2:
+		d.closeConfirmed = true
+		wapi.PostMessageW(d.hwnd, wmClose, 0, 0)
+	}
+}

@@ -261,10 +261,21 @@ func (d *nativeWindow) saveCurrentSnippet() {
 		return
 	}
 	name := fmt.Sprintf("%s-%s.sql", sanitizeFileName(strings.TrimSuffix(s.name, ".sql")), time.Now().Format("20060102-150405"))
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 		d.setToast("保存片段失败：" + err.Error())
 		return
 	}
+	// 保存后刷新基线：标签恢复干净，并记录来源为已保存片段。
+	full := text
+	if pane, ok := d.panes[s.id]; ok && pane != nil {
+		full = pane.GetText()
+	}
+	s.savedHash = sessionTextHash(full)
+	s.savedEmpty = strings.TrimSpace(full) == ""
+	s.dirty = false
+	s.sourceKind = 2
+	s.sourcePath = path
 	d.setToast("已保存片段")
 }
 

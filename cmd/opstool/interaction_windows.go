@@ -1624,7 +1624,8 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 			return
 		}
 	}
-	if d.sessionDirty(s) && !d.confirmDirtyClose(s) {
+	if d.sessionDirty(s) {
+		d.beginDirtyClose(s)
 		return
 	}
 	d.removeQuerySession(index)

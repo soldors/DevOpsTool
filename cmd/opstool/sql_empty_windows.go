@@ -210,5 +210,7 @@ func (d *nativeWindow) openEmptySnippet(path string) {
 	d.newExplorerQuery(ctx.ConnID, ctx.Database, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), string(data))
 	if ns := d.app.currentSession(); ns != nil {
 		ns.ctxSchema = ctx.Schema
+		ns.sourceKind = 2
+		ns.sourcePath = path
 	}
 }

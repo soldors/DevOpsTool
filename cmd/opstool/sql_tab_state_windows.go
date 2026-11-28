@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/twgh/xcgui/wapi"
 )
 
 // nextQueryTabTitle 统一命名：查询 N（N 为当前最大编号 + 1，避免同名）。
@@ -56,14 +54,4 @@ func (d *nativeWindow) anyDirtySessions() bool {
 		}
 	}
 	return false
-}
-
-// confirmDirtyClose 未保存修改的关闭确认。
-func (d *nativeWindow) confirmDirtyClose(s *session) bool {
-	text := "当前脚本有未保存的修改，确定关闭？"
-	if s != nil {
-		text = fmt.Sprintf("「%s」有未保存的修改，确定关闭？", s.name)
-	}
-	answer := wapi.MessageBoxW(d.hwnd, text, windowTitle, wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
-	return answer == wapi.ID_YES
 }

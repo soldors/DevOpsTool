@@ -61,6 +61,7 @@ type nativeWindow struct {
 	drawerBaseW         int32
 	sqlEmptyActive      bool
 	closeConfirmed      bool
+	confirm             confirmPopup
 	completionPopup     completionPopup
 	completionAll       []sqltext.CompletionItem
 	completionPrefix    string
@@ -860,12 +861,8 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wmClose:
 		if !d.closeConfirmed && d.anyDirtySessions() {
-			answer := wapi.MessageBoxW(d.hwnd, "有未保存的查询脚本，确定退出？", windowTitle,
-				wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
-			if answer != wapi.ID_YES {
-				return 0
-			}
-			d.closeConfirmed = true
+			d.beginDirtyExit()
+			return 0
 		}
 		if !d.started.IsZero() {
 			d.closePending = true
