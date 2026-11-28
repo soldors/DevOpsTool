@@ -90,6 +90,9 @@ type Plan struct {
 	NeedsTrust      []string          `json:"needsTrust,omitempty"`      // 目标未信任的源主机（host:port）
 	GeneratedAt     time.Time         `json:"generatedAt"`
 	EmptyTarget     bool              `json:"emptyTarget"`
+	// PendingRecovery 表示目标存在未完成导入的恢复材料（G90）：
+	// 只读提示；Apply 在持锁后独立确认并拒绝，需先 RecoverPending。
+	PendingRecovery bool `json:"pendingRecovery,omitempty"`
 }
 
 // PlanItem 描述一个条目的处置。
@@ -108,9 +111,10 @@ func BuildPlan(pkg *Package, targetDir string, creds CredentialRefLister, trust 
 		return nil, err
 	}
 	plan := &Plan{
-		PackageDigest: pkg.Manifest.PackageDigest,
-		TargetDigests: map[string]string{},
-		GeneratedAt:   time.Now().UTC().Truncate(time.Second),
+		PackageDigest:   pkg.Manifest.PackageDigest,
+		TargetDigests:   map[string]string{},
+		GeneratedAt:     time.Now().UTC().Truncate(time.Second),
+		PendingRecovery: pendingRecoveryLocked(targetDir), // 只读探测；Apply 持锁后独立确认
 	}
 	for _, name := range planTargetFiles {
 		plan.TargetDigests[name] = fileDigest(filepath.Join(targetDir, name))

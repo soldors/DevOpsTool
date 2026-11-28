@@ -13,6 +13,8 @@ package workspace
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -91,6 +93,9 @@ type journalFile struct {
 	BackupPath  string `json:"backupPath,omitempty"`
 	HadOriginal bool   `json:"hadOriginal"`
 	Skip        bool   `json:"skip,omitempty"` // 无需变更（如双方均无信任文件）
+	// OriginalSHA256 是替换前目标内容的摘要（G90）：备份缺失时作为
+	// "目标已恢复为原始内容"的核验证据；旧格式日志无此字段。
+	OriginalSHA256 string `json:"originalSha256,omitempty"`
 }
 
 // Apply 按 plan 将配置包应用到目标工作区。
@@ -112,6 +117,14 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 		return nil, err
 	}
 	defer lock.release()
+
+	// G90：写入任何新暂存/备份/日志之前，检查是否存在待恢复事务
+	// （上次导入的日志与恢复材料）。发现即拒绝——新导入不得覆盖
+	// 上一次导入的恢复材料；恢复完成后必须重新预检并提交。
+	if pendingRecoveryLocked(targetDir) {
+		return nil, core.NewError(core.ErrState, "workspace.apply",
+			"需先恢复上次未完成的导入（调用 RecoverPending 完成恢复后请重新预检）", nil)
+	}
 
 	if opts.Rule == "" {
 		opts.Rule = ConflictSkip
@@ -364,7 +377,8 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 	// G89：替换开始前，准备并校验全部备份（任一失败 → 零变更退出，
 	// 仅清理本次已确认的暂存/预备材料）。此阶段日志始终为 preparing——
 	// 此处中断（含真实进程退出）恢复时保证目标文件未被改动。
-	for _, jf := range files {
+	for i := range files {
+		jf := &files[i]
 		if jf.Skip || !jf.HadOriginal {
 			continue
 		}
@@ -376,6 +390,9 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 			removePreparedMaterials(files, journalPath, stageDir)
 			return nil, core.NewError(core.ErrStorage, "workspace.apply", "备份校验失败: "+jf.Name, nil)
 		}
+		// G90：记录替换前目标内容摘要——备份缺失时回滚以此核验
+		// "目标确已恢复为原始内容"。
+		jf.OriginalSHA256 = fileSHA256(jf.TargetPath)
 		if opts.FaultInject != nil {
 			if err := opts.FaultInject(StageBackups); err != nil {
 				removePreparedMaterials(files, journalPath, stageDir)
@@ -553,7 +570,12 @@ func rollbackAllChecked(files []journalFile, journalPath string) error {
 		}
 		if jf.HadOriginal {
 			if _, statErr := os.Stat(jf.BackupPath); errors.Is(statErr, os.ErrNotExist) {
-				continue // 已在先前恢复中还原（可重入）
+				// G90：备份缺失——必须核验"目标确已恢复为原始内容"才能
+				// 继续结束回滚；否则拒绝并保留全部剩余恢复材料。
+				if err := verifyRestoredWithoutBackup(&jf); err != nil {
+					return err
+				}
+				continue
 			}
 			if err := copyFile(jf.BackupPath, jf.TargetPath); err != nil {
 				return err
@@ -588,6 +610,54 @@ func removePreparedMaterials(files []journalFile, journalPath, stageDir string) 
 	}
 	os.Remove(journalPath)
 	os.RemoveAll(stageDir)
+}
+
+// verifyRestoredWithoutBackup 在备份缺失时核验目标已恢复为原始内容。
+// 证据链（按优先级）：
+//  1. 日志记录的 OriginalSHA256 与目标当前内容一致 → 已恢复；
+//  2. 暂存文件在场且目标内容与其不同 → 目标不是未提交的新内容
+//     （旧格式日志的替代证据）→ 已恢复；
+//  3. 两者皆无 → 证据不足，拒绝结束回滚（保留全部恢复材料）。
+func verifyRestoredWithoutBackup(jf *journalFile) error {
+	if jf.OriginalSHA256 != "" {
+		if _, err := os.ReadFile(jf.TargetPath); err != nil {
+			return errRecoveryIncomplete(jf, err)
+		}
+		if fileSHA256(jf.TargetPath) == jf.OriginalSHA256 {
+			return nil // 目标确已恢复为原始内容
+		}
+		return errRecoveryIncomplete(jf, fmt.Errorf("目标仍为未提交内容（与原始摘要不符）"))
+	}
+	if jf.StagedPath != "" {
+		staged, stagedErr := os.ReadFile(jf.StagedPath)
+		target, targetErr := os.ReadFile(jf.TargetPath)
+		if stagedErr == nil && targetErr == nil && !bytes.Equal(staged, target) {
+			return nil // 目标内容与暂存的新内容不同 → 已恢复为旧内容
+		}
+	}
+	return errRecoveryIncomplete(jf, fmt.Errorf("日志缺少原始摘要证据"))
+}
+
+func errRecoveryIncomplete(jf *journalFile, cause error) error {
+	return core.NewError(core.ErrStorage, "workspace.rollback",
+		fmt.Sprintf("恢复未完成: %s 的备份缺失且无法核验已恢复为原始内容，已保留全部恢复材料", jf.Name), cause)
+}
+
+// fileSHA256 计算文件内容 SHA256（hex）。
+func fileSHA256(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// pendingRecoveryLocked 报告目标工作区是否存在待恢复事务（调用方必须
+// 已持有排他锁）：任何导入日志在位即视为待恢复。
+func pendingRecoveryLocked(targetDir string) bool {
+	_, err := os.Stat(filepath.Join(targetDir, journalName))
+	return err == nil
 }
 
 // writeJournalFile 原子写入导入日志（临时文件 + 重命名）。
