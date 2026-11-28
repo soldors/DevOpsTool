@@ -37,17 +37,21 @@ func (a *Adapter) open(ctx context.Context, t core.Target, s core.Secrets) (*sql
 
 const driverName = "sqlserver"
 
-// ConnString 由目标与凭据构造 go-mssqldb 连接串；凭据只进入连接串，不进日志。
-func ConnString(t core.Target, s core.Secrets) (string, error) {
+type connectionSpec struct {
+	server, database, user, password string
+	encrypt, trust                   string
+	integrated                       bool
+}
+
+func resolveConnectionSpec(t core.Target, s core.Secrets) (connectionSpec, error) {
 	host := strings.TrimSpace(t.Host)
 	if host == "" {
-		return "", core.NewError(core.ErrInvalid, "mssql.config", "主机或实例名不能为空", nil)
+		return connectionSpec{}, core.NewError(core.ErrInvalid, "mssql.config", "主机或实例名不能为空", nil)
 	}
 	server := host
 	lower := strings.ToLower(host)
 	switch {
 	case strings.HasPrefix(lower, "np:"):
-		// 已是命名管道前缀，原样使用。
 	case strings.Contains(host, `\\.\pipe\`) || strings.Contains(host, `\pipe\`):
 		server = "np:" + host
 	default:
@@ -56,7 +60,7 @@ func ConnString(t core.Target, s core.Secrets) (string, error) {
 			port = 1433
 		}
 		if port > 65535 {
-			return "", core.NewError(core.ErrInvalid, "mssql.config", "端口必须在 1-65535 之间", nil)
+			return connectionSpec{}, core.NewError(core.ErrInvalid, "mssql.config", "端口必须在 1-65535 之间", nil)
 		}
 		server = fmt.Sprintf("tcp:%s,%d", host, port)
 	}
@@ -67,19 +71,33 @@ func ConnString(t core.Target, s core.Secrets) (string, error) {
 	password := s["password"]
 	integrated := user == "" && password == "" && runtime.GOOS == "windows"
 	if user == "" && !integrated {
-		return "", core.NewError(core.ErrInvalid, "mssql.config", "缺少 SQL Server 用户名", nil)
+		return connectionSpec{}, core.NewError(core.ErrInvalid, "mssql.config", "缺少 SQL Server 用户名", nil)
 	}
-	db := t.Database
-	if strings.TrimSpace(db) == "" {
-		db = "master"
+	database := strings.TrimSpace(t.Database)
+	if database == "" {
+		database = "master"
 	}
 	encrypt, trust := tlsOptions(t.TLSMode)
+	return connectionSpec{server: server, database: database, user: user, password: password,
+		encrypt: encrypt, trust: trust, integrated: integrated}, nil
+}
+
+func (c connectionSpec) dsn() string {
 	auth := ""
-	if !integrated {
-		auth = "user id=" + quoteConnValue(user) + ";password=" + quoteConnValue(password) + ";"
+	if !c.integrated {
+		auth = "user id=" + quoteConnValue(c.user) + ";password=" + quoteConnValue(c.password) + ";"
 	}
 	return fmt.Sprintf("server=%s;%sdatabase=%s;encrypt=%s;TrustServerCertificate=%s;dial timeout=8;app name=OpsTool;ApplicationIntent=ReadOnly",
-		quoteConnValue(server), auth, quoteConnValue(db), encrypt, trust), nil
+		quoteConnValue(c.server), auth, quoteConnValue(c.database), c.encrypt, c.trust)
+}
+
+// ConnString 由目标与凭据构造 go-mssqldb 连接串；凭据只进入连接串，不进日志。
+func ConnString(t core.Target, s core.Secrets) (string, error) {
+	spec, err := resolveConnectionSpec(t, s)
+	if err != nil {
+		return "", err
+	}
+	return spec.dsn(), nil
 }
 
 func quoteConnValue(value string) string {
@@ -647,11 +665,6 @@ func classify(err error, stage string, secrets core.Secrets) *core.Error {
 	if errors.As(err, &se) {
 		msg = fmt.Sprintf("SQL Server 错误 %d（第 %d 行）：%s", se.Number, se.LineNo, se.Message)
 	}
-	for _, secret := range secrets {
-		if secret != "" {
-			msg = strings.ReplaceAll(msg, secret, "***")
-		}
-	}
 	kind := core.ErrInternal
 	lower := strings.ToLower(msg)
 	switch {
@@ -678,6 +691,11 @@ func classify(err error, stage string, secrets core.Secrets) *core.Error {
 		kind = core.ErrAddress
 	case strings.Contains(lower, "tls"), strings.Contains(lower, "certificate"):
 		kind = core.ErrTLS
+	}
+	for _, secret := range secrets {
+		if secret != "" {
+			msg = strings.ReplaceAll(msg, secret, "***")
+		}
 	}
 	return core.NewError(kind, stage, msg, err)
 }

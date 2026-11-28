@@ -2,72 +2,30 @@ package mssql
 
 // query.go · SQL Server 只读查询执行（纯 Go go-mssqldb）。
 //
-// 连接池按 (host:port, database, user, tls) 复用：切换数据库直接体现在 DSN 的
-// database=，绝不在共享连接上执行 USE（避免并发查询互相污染库上下文）。
+// 连接池按规范化 endpoint/database/TLS/认证身份指纹复用；凭据只以不可逆版本参与键，绝不写入日志。
 
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
+	"unicode/utf8"
 
 	"opstool/internal/core"
 	"opstool/internal/core/sqltext"
 )
 
-const maxPreviewBytes = 64
-
-var (
-	poolMu sync.Mutex
-	pools  = map[string]*sql.DB{}
+const (
+	maxPreviewBytes    = 64
+	binaryPreviewBytes = 32
+	maxPlanRows        = 2000
+	maxPlanBytes       = 512 << 10
+	planCleanupTimeout = 5 * time.Second
 )
-
-func poolKey(t core.Target, s core.Secrets) string {
-	db := strings.TrimSpace(t.Database)
-	if db == "" {
-		db = "master"
-	}
-	return fmt.Sprintf("%s|%d|%s|%s|%s", strings.ToLower(t.Host), t.Port, db, strings.ToLower(t.ConnectUser), t.TLSMode)
-}
-
-// pooledDB 返回（或创建）按数据库隔离的连接池。
-func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
-	key := poolKey(t, s)
-	poolMu.Lock()
-	if db, ok := pools[key]; ok {
-		poolMu.Unlock()
-		return db, nil
-	}
-	poolMu.Unlock()
-	dsn, err := ConnString(t, s)
-	if err != nil {
-		return nil, err
-	}
-	db, err := sql.Open(driverName, dsn)
-	if err != nil {
-		return nil, classify(err, "mssql.connect", s)
-	}
-	db.SetMaxOpenConns(4)
-	db.SetMaxIdleConns(2)
-	db.SetConnMaxIdleTime(60 * time.Second)
-	db.SetConnMaxLifetime(10 * time.Minute)
-	if err := db.PingContext(ctx); err != nil {
-		db.Close()
-		return nil, classify(err, "mssql.connect", s)
-	}
-	poolMu.Lock()
-	if existing, ok := pools[key]; ok {
-		poolMu.Unlock()
-		db.Close()
-		return existing, nil
-	}
-	pools[key] = db
-	poolMu.Unlock()
-	return db, nil
-}
 
 // RunQuery 实现 core.QueryRunner：只读执行、行数上限与类型格式化。
 func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int) (*core.ResultSnapshot, error) {
@@ -84,32 +42,60 @@ func (a *Adapter) RunQueryWithProgress(ctx context.Context, t core.Target, s cor
 }
 
 func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int, onFirstRow func()) (*core.ResultSnapshot, error) {
-	// 只读校验：多语句仅在选中片段内允许单条；写操作直接拒绝。
 	if err := sqltext.ValidateReadOnly(sqlText); err != nil {
 		return nil, core.NewError(core.ErrPermission, "mssql.run", err.Error(), nil)
 	}
 	if limit <= 0 {
 		limit = core.PreviewRowLimit
 	}
+	if limit > core.PreviewRowLimit {
+		return nil, core.NewError(core.ErrInvalid, "mssql.run", "预览行数超出允许范围", nil)
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		snapshot, stale, err := a.runQueryOnce(ctx, t, s, sqlText, limit, onFirstRow)
+		if !stale || attempt == 1 || ctx.Err() != nil {
+			return snapshot, err
+		}
+	}
+	return nil, core.NewError(core.ErrInternal, "mssql.run", "查询重试未完成", nil)
+}
+
+func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int, onFirstRow func()) (*core.ResultSnapshot, bool, error) {
 	started := time.Now()
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
-		return nil, err
+		return nil, core.IsKind(err, core.ErrAddress), err
 	}
-	rows, err := db.QueryContext(ctx, sqlText)
+	sawRows := false
+	fail := func(stage string, err error, hasRows bool) (*core.ResultSnapshot, bool, error) {
+		ce := classify(err, stage, s)
+		stale := !hasRows && ce.Kind == core.ErrAddress
+		if stale {
+			discardPool(t, s, db)
+		}
+		return nil, stale, ce
+	}
+	queryCtx, cancelQuery := context.WithCancel(ctx)
+	defer cancelQuery()
+	rows, err := db.QueryContext(queryCtx, sqlText)
 	if err != nil {
-		return nil, classify(err, "mssql.run", s)
+		return fail("mssql.run", err, false)
 	}
 	defer rows.Close()
 	cols, err := rows.ColumnTypes()
 	if err != nil {
-		return nil, classify(err, "mssql.result", s)
+		return fail("mssql.result", err, false)
 	}
 	columns := make([]core.Column, len(cols))
 	typeNames := make([]string, len(cols))
+	byteCount := 0
 	for i, c := range cols {
 		typeNames[i] = strings.ToUpper(c.DatabaseTypeName())
 		columns[i] = core.Column{Name: c.Name(), TypeName: typeNames[i]}
+		byteCount += len(c.Name())
+	}
+	if byteCount > core.TextQueryByteLimit {
+		return nil, false, core.NewError(core.ErrInvalid, "mssql.result", "结果列名总字节数超出文本查询快照预算", nil)
 	}
 	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Columns: columns, Permission: core.PermissionReadOnly}
 	snap.Rows = make([]core.Row, 0, min(limit, 256))
@@ -118,42 +104,80 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	for i := range raw {
 		pointers[i] = &raw[i]
 	}
-	truncated := false
+	truncated, rowLimited, byteLimited, fieldLimited := false, false, false, false
 	for rows.Next() {
-		if err := rows.Scan(pointers...); err != nil {
-			return nil, classify(err, "mssql.scan", s)
+		if len(snap.Rows) >= limit {
+			rowLimited = true
+			truncated = true
+			break
 		}
+		if err := rows.Scan(pointers...); err != nil {
+			return fail("mssql.scan", err, sawRows)
+		}
+		sawRows = true
 		if len(snap.Rows) == 0 && onFirstRow != nil {
 			onFirstRow()
 		}
 		row := make(core.Row, len(cols))
+		rowBytes := 0
+		rowFieldLimited := false
 		for i := range raw {
 			row[i] = formatCell(raw[i], typeNames[i])
+			rowBytes += textCellBytes(row[i])
+			rowFieldLimited = rowFieldLimited || textCellTruncated(raw[i], typeNames[i])
 		}
-		snap.Rows = append(snap.Rows, row)
-		snap.ReadRows++
-		if len(snap.Rows) >= limit {
+		if byteCount+rowBytes > core.TextQueryByteLimit {
+			byteLimited = true
 			truncated = true
 			break
 		}
+		byteCount += rowBytes
+		if rowFieldLimited {
+			fieldLimited = true
+			truncated = true
+		}
+		snap.Rows = append(snap.Rows, row)
+		snap.ReadRows++
 	}
-	if err := rows.Err(); err != nil {
-		return nil, classify(err, "mssql.rows", s)
+	budgetStopped := rowLimited || byteLimited
+	if budgetStopped {
+		cancelQuery()
+	}
+	if err := ctx.Err(); err != nil {
+		return fail("mssql.rows", err, sawRows)
+	}
+	if err := rows.Err(); err != nil && !(budgetStopped && isContextInterruption(err)) {
+		return fail("mssql.rows", err, sawRows)
+	}
+	if err := ctx.Err(); err != nil {
+		return fail("mssql.rows", err, sawRows)
 	}
 	snap.Truncated = truncated
-	if truncated {
-		snap.Notice = fmt.Sprintf("已达单次显示上限（%d 行），建议增加 TOP 或 WHERE 条件", limit)
+	var notices []string
+	if rowLimited {
+		notices = append(notices, fmt.Sprintf("文本查询已达行数上限（%d 行），保留快照预算 %d/%d 字节", limit, byteCount, core.TextQueryByteLimit))
 	}
+	if byteLimited {
+		notices = append(notices, fmt.Sprintf("文本查询达到快照总字节上限（%d 字节），已保留 %d 行、%d 字节；超限行已由驱动解码但未保留", core.TextQueryByteLimit, snap.ReadRows, byteCount))
+	}
+	if fieldLimited {
+		notices = append(notices, fmt.Sprintf("二进制字段超过 %d 字节，已显示十六进制前缀", maxPreviewBytes))
+	}
+	if truncated {
+		notices = append(notices, "导出仅包含已保留的数据")
+	}
+	snap.Notice = strings.Join(notices, "；")
 	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()
-	return snap, nil
+	return snap, false, nil
 }
 
-// Explain 使用独占 *sql.Conn 执行 SHOWPLAN_TEXT，返回计划文本行。
+// Explain 使用独占 *sql.Conn 执行 SHOWPLAN_TEXT，并在独立超时内确认会话恢复。
 func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sqlText string) (*core.ResultSnapshot, error) {
 	if err := sqltext.ValidateReadOnly(sqlText); err != nil {
 		return nil, core.NewError(core.ErrPermission, "mssql.explain", err.Error(), nil)
 	}
+	started := time.Now()
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return nil, err
@@ -162,42 +186,158 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sq
 	if err != nil {
 		return nil, classify(err, "mssql.explain", s)
 	}
-	defer conn.Close()
+	reusable := false
+	defer func() {
+		if reusable {
+			_ = conn.Close()
+			return
+		}
+		discardPlanConn(conn)
+	}()
 	if _, err := conn.ExecContext(ctx, "SET SHOWPLAN_TEXT ON"); err != nil {
 		return nil, classify(err, "mssql.explain", s)
 	}
-	defer conn.ExecContext(context.Background(), "SET SHOWPLAN_TEXT OFF")
-	rows, err := conn.QueryContext(ctx, sqlText)
-	if err != nil {
-		return nil, classify(err, "mssql.explain", s)
-	}
-	defer rows.Close()
+
+	queryCtx, cancelQuery := context.WithCancel(ctx)
+	defer cancelQuery()
 	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Permission: core.PermissionReadOnly,
 		Columns: []core.Column{{Name: "执行计划", TypeName: "NVARCHAR"}}}
-	for rows.Next() {
-		var line string
-		if err := rows.Scan(&line); err != nil {
-			continue
+	var executionErr *core.Error
+	suspectConnection := false
+	retainedBytes := 0
+	rowLimited, byteLimited := false, false
+	rows, err := conn.QueryContext(queryCtx, sqlText)
+	if err != nil {
+		executionErr = classify(err, "mssql.explain", s)
+		suspectConnection = core.IsKind(executionErr, core.ErrAddress) || core.IsKind(executionErr, core.ErrTLS)
+	} else {
+		for rows.Next() {
+			if len(snap.Rows) >= maxPlanRows {
+				rowLimited = true
+				snap.Truncated = true
+				break
+			}
+			var line string
+			if err := rows.Scan(&line); err != nil {
+				executionErr = classify(err, "mssql.explain.scan", s)
+				break
+			}
+			remaining := maxPlanBytes - retainedBytes
+			if len(line) > remaining {
+				line = truncateUTF8(line, remaining)
+				byteLimited = true
+				snap.Truncated = true
+				if line == "" {
+					break
+				}
+			}
+			snap.Rows = append(snap.Rows, core.Row{{Value: line, Text: line}})
+			retainedBytes += len(line)
+			if byteLimited {
+				break
+			}
 		}
-		snap.Rows = append(snap.Rows, core.Row{{Text: line}})
+		streamErr := rows.Err()
+		if streamErr != nil && executionErr == nil {
+			executionErr = classify(streamErr, "mssql.explain.rows", s)
+		}
+		if streamErr != nil && !isContextInterruption(streamErr) {
+			suspectConnection = true
+		}
+		cancelQuery()
+		closeErr := rows.Close()
+		if closeErr != nil && executionErr == nil && !(snap.Truncated && isContextInterruption(closeErr)) {
+			executionErr = classify(closeErr, "mssql.explain.rows", s)
+		}
+		if closeErr != nil && !isContextInterruption(closeErr) {
+			suspectConnection = true
+		}
+		if streamErr == nil {
+			streamErr = rows.Err()
+			if streamErr != nil && executionErr == nil && !(snap.Truncated && isContextInterruption(streamErr)) {
+				executionErr = classify(streamErr, "mssql.explain.rows", s)
+			}
+			if streamErr != nil && !isContextInterruption(streamErr) {
+				suspectConnection = true
+			}
+		}
+	}
+	cancelQuery()
+
+	cleanupCtx, cancelCleanup := context.WithTimeout(context.Background(), planCleanupTimeout)
+	_, cleanupErr := conn.ExecContext(cleanupCtx, "SET SHOWPLAN_TEXT OFF")
+	cancelCleanup()
+	if cleanupErr != nil {
+		cleanupFailure := classify(cleanupErr, "mssql.explain.cleanup", s)
+		if executionErr != nil {
+			return nil, core.NewError(executionErr.Kind, executionErr.Op,
+				executionErr.Message+"；"+cleanupFailure.Message, errors.Join(executionErr, cleanupFailure))
+		}
+		return nil, cleanupFailure
+	}
+	reusable = !suspectConnection
+	if executionErr != nil {
+		return nil, executionErr
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, classify(err, "mssql.explain", s)
 	}
 	snap.ReadRows = len(snap.Rows)
+	if byteLimited {
+		snap.Notice = fmt.Sprintf("执行计划文本触发字节保留上限（%d 字节），实际保留 %d 字节、%d 行", maxPlanBytes, retainedBytes, snap.ReadRows)
+	} else if rowLimited {
+		snap.Notice = fmt.Sprintf("执行计划已达行数上限（%d 行），保留文本 %d 字节", maxPlanRows, retainedBytes)
+	}
+	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()
 	return snap, nil
+}
+
+func discardPlanConn(conn *sql.Conn) {
+	_ = conn.Raw(func(raw any) error {
+		if closer, ok := raw.(interface{ Close() error }); ok {
+			_ = closer.Close()
+		}
+		return driver.ErrBadConn
+	})
+	_ = conn.Close()
+}
+
+func isContextInterruption(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
+func truncateUTF8(text string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	if len(text) <= limit {
+		return text
+	}
+	truncated := text[:limit]
+	for !utf8.ValidString(truncated) && len(truncated) > 0 {
+		truncated = truncated[:len(truncated)-1]
+	}
+	return truncated
 }
 
 // formatCell 把驱动返回值转换为界面可读文本与原生值。
 func formatCell(v any, typeName string) core.Cell {
 	if v == nil {
-		return core.Cell{Value: nil, Text: "NULL"}
+		return core.Cell{Value: nil}
 	}
 	switch value := v.(type) {
 	case time.Time:
-		text := value.Format("2006-01-02 15:04:05")
-		if value.Nanosecond() != 0 {
-			text = value.Format("2006-01-02 15:04:05.999")
+		layout := "2006-01-02 15:04:05.999999999"
+		switch typeName {
+		case "DATETIMEOFFSET":
+			layout = time.RFC3339Nano
+		case "DATE":
+			layout = "2006-01-02"
+		case "TIME":
+			layout = "15:04:05.999999999"
 		}
-		return core.Cell{Value: value, Text: text}
+		return core.Cell{Value: value, Text: value.Format(layout)}
 	case bool:
 		if value {
 			return core.Cell{Value: true, Text: "true"}
@@ -230,11 +370,43 @@ func formatBytes(b []byte, typeName string) core.Cell {
 		}
 		return core.Cell{Value: string(b), Text: string(b)}
 	case "BINARY", "VARBINARY", "IMAGE", "TIMESTAMP", "ROWVERSION":
-		return core.Cell{Value: b, Text: hexPreview(b)}
+		return binaryCell(b)
 	}
-	// 其余按 UTF-8 文本展示（NVARCHAR/VARCHAR/TEXT/XML 等）。
+	// 其余类型按 UTF-8 文本展示；无法按文本解码的字节安全降级为 hex。
+	if !utf8.Valid(b) {
+		return binaryCell(b)
+	}
 	text := string(b)
 	return core.Cell{Value: text, Text: text}
+}
+
+func binaryCell(b []byte) core.Cell {
+	retained := b
+	if len(b) > maxPreviewBytes {
+		retained = append([]byte(nil), b[:binaryPreviewBytes]...)
+	}
+	return core.Cell{Value: retained, Text: hexPreview(b)}
+}
+
+func textCellBytes(cell core.Cell) int {
+	total := len(cell.Text)
+	if raw, ok := cell.Value.([]byte); ok {
+		total += len(raw)
+	}
+	return total
+}
+
+func textCellTruncated(value any, typeName string) bool {
+	raw, ok := value.([]byte)
+	if !ok || len(raw) <= maxPreviewBytes {
+		return false
+	}
+	switch typeName {
+	case "BINARY", "VARBINARY", "IMAGE", "TIMESTAMP", "ROWVERSION":
+		return true
+	default:
+		return !utf8.Valid(raw)
+	}
 }
 
 func isASCIINumber(b []byte) bool {
@@ -262,7 +434,7 @@ func hexPreview(b []byte) string {
 	if len(b) <= maxPreviewBytes {
 		return "0x" + strings.ToUpper(hex.EncodeToString(b))
 	}
-	return fmt.Sprintf("0x%s…（%d 字节）", strings.ToUpper(hex.EncodeToString(b[:32])), len(b))
+	return fmt.Sprintf("0x%s…（%d 字节）", strings.ToUpper(hex.EncodeToString(b[:binaryPreviewBytes])), len(b))
 }
 
 func formatFloat(v float64) string {

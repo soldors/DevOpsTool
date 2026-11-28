@@ -46,7 +46,7 @@ func (s *Service) Start(parent context.Context, req Request) (core.RunID, error)
 		s.mu.Unlock()
 		return "", core.NewError(core.ErrState, "exec.start", "服务已关闭", nil)
 	}
-	if s.active != nil {
+	if s.active != nil || s.syncActive {
 		s.mu.Unlock()
 		return "", core.NewError(core.ErrState, "exec.start",
 			"已有查询任务在运行，请等待完成或先停止", core.ErrAlreadyRunning)
@@ -107,13 +107,30 @@ func (s *Service) ActiveRun() (core.RunID, core.RunState, bool) {
 
 // Close 回收服务：取消运行中的任务并等待其退出。
 func (s *Service) Close() {
-	s.mu.Lock()
-	s.closed = true
-	if s.active != nil {
-		s.active.cancel()
-	}
-	s.mu.Unlock()
-	s.wg.Wait()
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		s.closed = true
+		if s.active != nil {
+			s.active.cancel()
+		}
+		if s.syncCancel != nil {
+			s.syncCancel()
+		}
+		s.mu.Unlock()
+		s.wg.Wait()
+		s.syncWG.Wait()
+		s.mu.Lock()
+		runners := make([]core.QueryRunner, 0, len(s.runners))
+		for _, runner := range s.runners {
+			runners = append(runners, runner)
+		}
+		s.mu.Unlock()
+		for _, runner := range runners {
+			if closer, ok := runner.(interface{ Close() }); ok {
+				closer.Close()
+			}
+		}
+	})
 }
 
 func (s *Service) runTask(ctx context.Context, active *activeRun, runner core.QueryRunner) {

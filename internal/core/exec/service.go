@@ -44,13 +44,17 @@ type Service struct {
 	events   *core.Dispatcher
 	resolver core.CredentialResolver
 
-	mu        sync.Mutex
-	runners   map[core.Driver]core.QueryRunner
-	active    *activeRun // 全局当前任务（首期一条）
-	completed map[core.RunID]Request
-	history   []core.RunID
-	closed    bool
-	wg        sync.WaitGroup
+	mu         sync.Mutex
+	runners    map[core.Driver]core.QueryRunner
+	active     *activeRun // 全局当前任务（首期一条）
+	completed  map[core.RunID]Request
+	history    []core.RunID
+	closed     bool
+	wg         sync.WaitGroup
+	syncWG     sync.WaitGroup
+	syncActive bool
+	syncCancel context.CancelFunc
+	closeOnce  sync.Once
 }
 
 func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Service {
@@ -113,12 +117,47 @@ func freezeRequest(req Request) Request {
 	return req
 }
 
+func (s *Service) beginSync(parent context.Context, op string) (context.Context, func(), *core.Error) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil, nil, core.NewError(core.ErrState, op, "服务已关闭", nil)
+	}
+	if s.active != nil || s.syncActive {
+		s.mu.Unlock()
+		return nil, nil, core.NewError(core.ErrState, op, "已有查询任务在运行，请等待完成或先停止", core.ErrAlreadyRunning)
+	}
+	if err := parent.Err(); err != nil {
+		s.mu.Unlock()
+		return nil, nil, classifyCtx(op, err)
+	}
+	ctx, cancel := context.WithCancel(parent)
+	s.syncActive = true
+	s.syncCancel = cancel
+	s.syncWG.Add(1)
+	s.mu.Unlock()
+	finish := func() {
+		cancel()
+		s.mu.Lock()
+		s.syncActive = false
+		s.syncCancel = nil
+		s.mu.Unlock()
+		s.syncWG.Done()
+	}
+	return ctx, finish, nil
+}
+
 // Run 同步执行一条语句或受限对象预览。快照不可变；错误为分类错误。
 func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 	req = freezeRequest(req)
 	if err := Validate(req); err != nil {
 		return nil, err
 	}
+	runCtx, finish, ce := s.beginSync(ctx, "exec.run")
+	if ce != nil {
+		return nil, ce
+	}
+	defer finish()
 	s.mu.Lock()
 	runner, ok := s.runners[req.Target.Driver]
 	s.mu.Unlock()
@@ -130,22 +169,19 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 			return nil, core.NewError(core.ErrInvalid, "exec.preview", "该驱动不支持受限对象预览", nil)
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, classifyCtx("exec.run", err)
-	}
 
-	secrets, err := s.resolver.Resolve(ctx, req.Target.CredentialRef)
+	secrets, err := s.resolver.Resolve(runCtx, req.Target.CredentialRef)
 	if err != nil {
 		return nil, wrapExec("exec.resolve", err)
 	}
 
-	runCtx, cancel := context.WithTimeout(ctx, timeoutOf(req))
+	queryCtx, cancel := context.WithTimeout(runCtx, timeoutOf(req))
 	defer cancel()
 	var snapshot *core.ResultSnapshot
 	if req.Object != nil {
-		snapshot, err = runner.(browse.ObjectPreviewRunner).RunObjectPreview(runCtx, req.Target, secrets, *req.Object)
+		snapshot, err = runner.(browse.ObjectPreviewRunner).RunObjectPreview(queryCtx, req.Target, secrets, *req.Object)
 	} else {
-		snapshot, err = runner.RunQuery(runCtx, req.Target, secrets, req.SQL, previewOf(req))
+		snapshot, err = runner.RunQuery(queryCtx, req.Target, secrets, req.SQL, previewOf(req))
 	}
 	if err != nil {
 		return nil, wrapExec("exec.run", err)
@@ -232,9 +268,26 @@ func (s *Service) Explain(ctx context.Context, t core.Target, sql string) (*core
 	if !ok {
 		return nil, core.NewError(core.ErrInvalid, "exec.explain", "该驱动暂不支持执行计划", nil)
 	}
-	secrets, err := s.resolver.Resolve(ctx, t.CredentialRef)
+	runCtx, finish, ce := s.beginSync(ctx, "exec.explain")
+	if ce != nil {
+		return nil, ce
+	}
+	defer finish()
+	secrets, err := s.resolver.Resolve(runCtx, t.CredentialRef)
 	if err != nil {
 		return nil, wrapExec("exec.explain", err)
 	}
-	return explainer.Explain(ctx, t, secrets, sql)
+	queryCtx, cancel := context.WithTimeout(runCtx, core.DefaultQueryTimeout)
+	defer cancel()
+	snapshot, err := explainer.Explain(queryCtx, t, secrets, sql)
+	if err != nil {
+		return nil, wrapExec("exec.explain", err)
+	}
+	snapshot.RunID = core.NewRunID()
+	snapshot.Target = t
+	snapshot.SQL = sql
+	if snapshot.Permission == "" {
+		snapshot.Permission = core.PermissionUnknown
+	}
+	return snapshot, nil
 }

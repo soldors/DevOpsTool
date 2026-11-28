@@ -18,7 +18,7 @@ func TestFormatCellTypes(t *testing.T) {
 		typeName string
 		want     string
 	}{
-		{nil, "NVARCHAR", "NULL"},
+		{nil, "NVARCHAR", ""},
 		{[]byte("123.45"), "DECIMAL", "123.45"},
 		{[]byte("9"), "MONEY", "9"},
 		{guidBytes, "UNIQUEIDENTIFIER", "00112233-4455-6677-8899-AABBCCDDEEFF"},
@@ -54,10 +54,14 @@ func TestRunQueryReadOnlyAndProgress(t *testing.T) {
 	connector := &previewConnector{columns: []string{"id", "label"}, types: []string{"bigint", "nvarchar"},
 		values: [][]driver.Value{{int64(1), "alpha"}, {int64(2), "中文"}}}
 	db := sql.OpenDB(connector)
-	key := poolKey(target, nil)
+	key, err := poolKey(target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	poolMu.Lock()
 	previous, existed := pools[key]
-	pools[key] = db
+	poolUseSeq++
+	pools[key] = &poolEntry{db: db, lastUsed: poolUseSeq}
 	poolMu.Unlock()
 	t.Cleanup(func() {
 		poolMu.Lock()
@@ -125,7 +129,15 @@ func TestConnStringUsesTargetDatabase(t *testing.T) {
 	}
 	master := target
 	master.Database = "master"
-	if poolKey(target, nil) == poolKey(master, nil) {
+	firstKey, err := poolKey(target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	masterKey, err := poolKey(master, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstKey == masterKey {
 		t.Fatal("不同数据库的连接池键必须不同")
 	}
 }

@@ -15,20 +15,33 @@ import (
 )
 
 type previewConnector struct {
-	queries    []string
-	args       [][]driver.NamedValue
-	permission []driver.Value
-	metadata   []previewColumn
-	columns    []string
-	types      []string
-	values     [][]driver.Value
-	queryErr   error
-	wait       bool
-	onNext     func()
-	opened     int
+	queries     []string
+	args        [][]driver.NamedValue
+	execs       []string
+	permission  []driver.Value
+	metadata    []previewColumn
+	columns     []string
+	types       []string
+	values      [][]driver.Value
+	planValues  [][]driver.Value
+	queryErr    error
+	queryErrors []error
+	rowsErr     error
+	planRowsErr error
+	enableErr   error
+	cleanupErr  error
+	execHook    func(context.Context, string)
+	wait        bool
+	planWait    bool
+	onNext      func()
+	onPlanQuery func()
+	opened      int
+	connects    int
+	closed      int
 }
 
 func (c *previewConnector) Connect(context.Context) (driver.Conn, error) {
+	c.connects++
 	return &previewConn{owner: c}, nil
 }
 func (c *previewConnector) Driver() driver.Driver { return previewDriver{} }
@@ -37,17 +50,54 @@ type previewDriver struct{}
 
 func (previewDriver) Open(string) (driver.Conn, error) { return nil, errors.New("use connector") }
 
-type previewConn struct{ owner *previewConnector }
+type previewConn struct {
+	owner *previewConnector
+	plan  bool
+}
 
 func (c *previewConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("not supported") }
-func (c *previewConn) Close() error                        { return nil }
-func (c *previewConn) Begin() (driver.Tx, error)           { return nil, errors.New("not supported") }
+func (c *previewConn) Close() error {
+	c.owner.closed++
+	return nil
+}
+func (c *previewConn) Begin() (driver.Tx, error)  { return nil, errors.New("not supported") }
+func (c *previewConn) Ping(context.Context) error { return nil }
+func (c *previewConn) ExecContext(ctx context.Context, query string, _ []driver.NamedValue) (driver.Result, error) {
+	c.owner.execs = append(c.owner.execs, query)
+	if c.owner.execHook != nil {
+		c.owner.execHook(ctx, query)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	switch {
+	case query == "SET SHOWPLAN_TEXT ON":
+		if c.owner.enableErr != nil {
+			return nil, c.owner.enableErr
+		}
+		c.plan = true
+	case query == "SET SHOWPLAN_TEXT OFF":
+		if c.owner.cleanupErr != nil {
+			return nil, c.owner.cleanupErr
+		}
+		c.plan = false
+	}
+	return driver.RowsAffected(0), nil
+}
 func (c *previewConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
 	c.owner.queries = append(c.owner.queries, query)
 	c.owner.args = append(c.owner.args, append([]driver.NamedValue(nil), args...))
-	if c.owner.wait {
+	if c.plan && c.owner.onPlanQuery != nil {
+		c.owner.onPlanQuery()
+	}
+	if c.owner.wait || (c.plan && c.owner.planWait) {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	if len(c.owner.queryErrors) > 0 {
+		err := c.owner.queryErrors[0]
+		c.owner.queryErrors = c.owner.queryErrors[1:]
+		return nil, err
 	}
 	if c.owner.queryErr != nil {
 		return nil, c.owner.queryErr
@@ -77,7 +127,10 @@ func (c *previewConn) QueryContext(ctx context.Context, query string, args []dri
 		}
 		return &previewRows{columns: []string{"name", "type", "max_length", "column_id"}, types: []string{"nvarchar", "nvarchar", "int", "int"}, values: values}, nil
 	}
-	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext}, nil
+	if c.plan {
+		return &previewRows{columns: []string{"执行计划"}, types: []string{"nvarchar"}, values: c.owner.planValues, err: c.owner.planRowsErr}, nil
+	}
+	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext, err: c.owner.rowsErr}, nil
 }
 
 type previewRows struct {
@@ -86,6 +139,7 @@ type previewRows struct {
 	values  [][]driver.Value
 	index   int
 	onNext  func()
+	err     error
 }
 
 func (r *previewRows) Columns() []string { return r.columns }
@@ -96,6 +150,9 @@ func (r *previewRows) Next(dest []driver.Value) error {
 		r.onNext = nil
 	}
 	if r.index >= len(r.values) {
+		if r.err != nil {
+			return r.err
+		}
 		return io.EOF
 	}
 	copy(dest, r.values[r.index])

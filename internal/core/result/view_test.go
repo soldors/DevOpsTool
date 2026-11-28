@@ -368,3 +368,41 @@ func TestWideTablePerformance(t *testing.T) {
 		t.Fatalf("排序首行错误: %s vs %s", page[0].Cells[0].Text, minVal)
 	}
 }
+
+func TestDriverTypeNamesAreCaseInsensitive(t *testing.T) {
+	snap := buildSnapshot([][]string{{"2"}, {"10"}}, col("n", "BIGINT"))
+	view := New(snap)
+	if err := view.Sort([]SortKey{{Column: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Page(0, 2); got[0].Cells[0].Text != "2" || got[1].Cells[0].Text != "10" {
+		t.Fatalf("uppercase numeric type used text ordering: %+v", got)
+	}
+	if err := view.Filter([]Filter{{Column: 0, Op: OpGe, Value: "10"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Rows(); len(got) != 1 || got[0].Cells[0].Text != "10" {
+		t.Fatalf("uppercase numeric type used text filtering: %+v", got)
+	}
+	left := core.Cell{Value: time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC), Text: "2026-01-01T01:00:00Z"}
+	right := core.Cell{Value: time.Date(2026, 1, 1, 2, 0, 0, 0, time.UTC), Text: "2026-01-01T02:00:00Z"}
+	if MatchCell(left, "TIMESTAMPTZ", Filter{Column: 0, Op: OpLt, Value: right.Text}) != true {
+		t.Fatal("uppercase time type used text comparison")
+	}
+	binary := core.Cell{Value: []byte{0x01}, Text: "0x01"}
+	for _, typeName := range []string{"TIMESTAMP", "timestamp", "ROWVERSION", "rowversion"} {
+		if isTimeTypeCell(typeName, binary) {
+			t.Fatalf("MSSQL binary version type %s was treated as time", typeName)
+		}
+	}
+	for _, typeName := range []string{"timestamp", "TIMESTAMP"} {
+		if !isTimeTypeCell(typeName, left) {
+			t.Fatalf("PostgreSQL time type %s was not recognized", typeName)
+		}
+	}
+	for _, typeName := range []string{"DATETIME2", "DATETIMEOFFSET", "SMALLDATETIME"} {
+		if !isTimeTypeCell(typeName, left) {
+			t.Fatalf("MSSQL time type %s was not recognized", typeName)
+		}
+	}
+}

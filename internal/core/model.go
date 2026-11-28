@@ -69,7 +69,8 @@ type Secrets map[string]string
 const (
 	DefaultQueryTimeout = 30 * time.Second // 查询默认超时
 	PreviewRowLimit     = 10_000           // 交互预览默认上限
-	PreviewByteLimit    = 1 << 20          // 响应/正文的预览字节上限
+	PreviewByteLimit    = 1 << 20          // 结构化预览/响应正文的预览字节上限
+	TextQueryByteLimit  = 1 << 20          // 任意文本查询快照的列名、显示文本与二进制保留前缀总字节上限
 )
 
 // Column 描述结果列；TypeName 使用数据库报告的类型名。
