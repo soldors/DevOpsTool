@@ -493,8 +493,19 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 			}
 			aaLine(dc, closeR.Left+px(5), closeR.Top+px(5), closeR.Right-px(5), closeR.Bottom-px(5), closeInk, 1.2)
 			aaLine(dc, closeR.Left+px(5), closeR.Bottom-px(5), closeR.Right-px(5), closeR.Top+px(5), closeInk, 1.2)
-			d.hits.addFocus(tab, act("tab", "", i), sess.name)
-			d.hits.add(closeR, act("tab-close", "", i), "关闭 "+sess.name)
+			// 命中矩形必须裁剪到标签视口，避免溢出到翻页控件区域造成误点。
+			hit := tab
+			hit.Left = max(hit.Left, view.Left)
+			hit.Right = min(hit.Right, view.Right)
+			if hit.Right > hit.Left {
+				d.hits.addFocus(hit, act("tab", "", i), sess.name)
+				closeHit := closeR
+				closeHit.Left = max(closeHit.Left, view.Left)
+				closeHit.Right = min(closeHit.Right, view.Right)
+				if closeHit.Right > closeHit.Left {
+					d.hits.add(closeHit, act("tab-close", "", i), "关闭 "+sess.name)
+				}
+			}
 		}
 		x = tab.Right + gap
 	}
