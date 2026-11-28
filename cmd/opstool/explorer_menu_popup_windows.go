@@ -113,7 +113,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 		return
 	}
 	mainDC, _, _ := getDCW.Call(d.hwnd)
-	w := d.px(184)
+	w := d.px(192)
 	h := d.px(8)
 	for _, it := range items {
 		if it.sep {
@@ -127,7 +127,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 		if len(it.children) > 0 {
 			lw += d.px(16)
 		}
-		w = max(w, min(d.px(280), lw))
+		w = max(w, min(d.px(340), lw))
 		h += d.px(30)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
@@ -246,7 +246,9 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)
-		d.closeExplorerSubmenu()
+		if d != nil {
+			d.closeExplorerSubmenu()
+		}
 		return 0
 	case 0x020A: // WM_MOUSEWHEEL
 		if d != nil {
@@ -281,7 +283,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 			continue
 		}
 		lw := textWidth(mainDC, d.painter.body, it.label) + d.px(13) + d.px(8) + d.px(20) + d.px(40)
-		w = max(w, min(d.px(280), lw))
+		w = max(w, min(d.px(340), lw))
 		h += d.px(30)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
@@ -434,4 +436,27 @@ func (d *nativeWindow) explorerSubChoose(index int) {
 	m.items = m.subItems
 	d.explorerMenuChoose(index)
 	m.items = items
+}
+
+// openContextMenu 统一入口：关闭其它浮层后弹出通用单行菜单。
+func (d *nativeWindow) openContextMenu(items []explorerMenuEntry, x, y int32, onChoose func(kind string)) {
+	if d == nil || d.hwnd == 0 || len(items) == 0 {
+		return
+	}
+	d.dismissSQLCompletion()
+	if d.toolPopup.open {
+		d.closeToolPopup()
+	}
+	d.closeMenuPopup()
+	s := d.app.currentSession()
+	sessionID := 0
+	if s != nil {
+		sessionID = s.id
+	}
+	_ = sessionID
+	if s == nil {
+		s = &session{id: -1, view: defaultView()}
+	}
+	d.showExplorerMenuPopup(s, "", "", items, x, y)
+	d.explorerMenu.onChoose = onChoose
 }

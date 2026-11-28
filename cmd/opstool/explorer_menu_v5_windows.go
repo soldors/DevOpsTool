@@ -49,6 +49,7 @@ type explorerMenuState struct {
 	subParent  int
 	subTimer   *time.Timer
 	closeTimer *time.Timer
+	onChoose   func(kind string)
 }
 
 const (
@@ -513,6 +514,12 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		return
 	}
 	it := m.items[index]
+	if m.onChoose != nil {
+		callback := m.onChoose
+		d.explorerMenuClose()
+		callback(it.kind)
+		return
+	}
 	s := d.app.currentSession()
 	if it.kind == "refresh-all" && s != nil {
 		d.explorerMenuClose()

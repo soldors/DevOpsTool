@@ -164,6 +164,7 @@ type Pane struct {
 	completion                                    func(CompletionEvent, string)
 	customCompletion                              bool
 	completionNav                                 func(kind int) bool
+	contextMenu                                   func(x, y int32, inSelection bool)
 	revision                                      uint64
 	updatingList, composing, ignoreCompletionChar bool
 	compositionRevision                           uint64
@@ -182,6 +183,7 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 		return nil, fmt.Errorf("创建 Scintilla 窗口失败")
 	}
 	pane := &Pane{hwnd: hwnd, shortcut: shortcut}
+	pane.send(2371, 0, 0) // SCI_USEPOPUP(SC_POPUP_NEVER)：禁用原生右键菜单
 	if ok, _, err := setWindowSubclass.Call(hwnd, subclassCallback, 1, 0); ok == 0 {
 		wapi.DestroyWindow(hwnd)
 		return nil, fmt.Errorf("注册编辑器快捷键: %w", err)
@@ -449,6 +451,16 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 				pane.completionEvent(CompletionTyped, "")
 			}
 			return result
+		case 0x0205: // WM_RBUTTONUP
+			if pane.contextMenu != nil {
+				pane.openContextMenu(lParam)
+				return 0
+			}
+		case 0x007B: // WM_CONTEXTMENU
+			if pane.contextMenu != nil {
+				pane.openContextMenu(lParam)
+				return 0
+			}
 		case wmKeyDown:
 			pane.ignoreCompletionChar = false
 			ctrl := keyDown(vkControl)
@@ -608,7 +620,12 @@ func (p *Pane) Encoding() int { return int(p.send(sciGetCodePage, 0, 0)) }
 func (p *Pane) MarginWidth() int { return int(p.send(sciGetMarginWidth, 0, 0)) }
 
 // Undo 触发一次原生撤销（测试验证单步撤销范围）。
-func (p *Pane) Undo() { p.send(sciUndo, 0, 0) }
+func (p *Pane) Undo()          { p.send(sciUndo, 0, 0) }
+func (p *Pane) Redo()          { p.send(2011, 0, 0) }
+func (p *Pane) Cut()           { p.send(2177, 0, 0) }
+func (p *Pane) Copy()          { p.send(2178, 0, 0) }
+func (p *Pane) Paste()         { p.send(2179, 0, 0) }
+func (p *Pane) SelectAllText() { p.send(2013, 0, 0) }
 
 func (p *Pane) indentNewLine() {
 	caret := int(p.send(sciGetCurrentPos, 0, 0))
@@ -699,4 +716,33 @@ func (p *Pane) ScreenPointFromPosition(pos int) (int32, int32) {
 	pt := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(p.hwnd, &pt)
 	return pt.X, pt.Y
+}
+
+// SetContextMenuHandler 注册自绘右键菜单回调。
+func (p *Pane) SetContextMenuHandler(fn func(x, y int32, inSelection bool)) { p.contextMenu = fn }
+
+// CanUndo / CanRedo 暴露 Scintilla 的撤销状态。
+func (p *Pane) CanUndo() bool { return p.send(2174, 0, 0) != 0 }
+func (p *Pane) CanRedo() bool { return p.send(2173, 0, 0) != 0 }
+
+// openContextMenu 保护选区并把点击位置交给外部菜单。
+func (p *Pane) openContextMenu(lParam uintptr) {
+	if p.contextMenu == nil {
+		return
+	}
+	pt := wapi.POINT{X: int32(int16(lParam & 0xFFFF)), Y: int32(int16((lParam >> 16) & 0xFFFF))}
+	if lParam == ^uintptr(0) || lParam == 0xFFFFFFFF {
+		// WM_CONTEXTMENU 键盘触发：使用光标位置。
+		pt = wapi.POINT{X: p.PointXFromPosition(int(p.send(sciGetCurrentPos, 0, 0))), Y: p.PointYFromPosition(int(p.send(sciGetCurrentPos, 0, 0)))}
+	}
+	pos := int(p.send(2022 /*SCI_POSITIONFROMPOINT*/, uintptr(pt.X), uintptr(pt.Y)))
+	if pos < 0 {
+		pos = int(p.send(sciGetCurrentPos, 0, 0))
+	}
+	start, end := p.Selection()
+	inSel := start != end && pos >= start && pos <= end
+	if !inSel {
+		p.SetSelection(pos, pos)
+	}
+	p.contextMenu(pt.X, pt.Y, inSel)
 }

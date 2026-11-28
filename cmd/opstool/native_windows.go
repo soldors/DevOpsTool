@@ -392,6 +392,9 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
 		d.onSQLCompletionInput(s, pane, event, label)
 	})
+	pane.SetContextMenuHandler(func(x, y int32, inSelection bool) {
+		d.showEditorContextMenu(pane, x, y, inSelection)
+	})
 	return nil
 }
 
@@ -795,8 +798,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		if d.app.module == moduleSQL {
 			x, y := msgX(lParam), msgY(lParam)
+			if inside(d.layout.sessionBar, x, y) {
+				d.showTabContextMenu(x, y)
+				return 0
+			}
 			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
-				d.openGridMenu(x, y)
+				d.showResultContextMenu(x, y)
 				return 0
 			}
 		}
@@ -1211,4 +1218,68 @@ func (d *nativeWindow) nodeAssetID(s *session, n *explorerNode) string {
 		cur = s.explorer.nodes[cur.parent]
 	}
 	return ""
+}
+
+// showTabContextMenu SQL 标签栏右键菜单。
+func (d *nativeWindow) showTabContextMenu(x, y int32) {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	index := -1
+	if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "tab" {
+		index = int(hit.action.n)
+	}
+	if index < 0 || index >= len(d.app.sessions) {
+		index = d.app.active
+	}
+	if index < 0 || index >= len(d.app.sessions) {
+		return
+	}
+	target := d.app.sessions[index]
+	others := len(d.app.sessions) > 1
+	right := index < len(d.app.sessions)-1
+	items := []explorerMenuEntry{
+		{label: "关闭", kind: "tab-close", shortcut: "Ctrl+W"},
+		{label: "关闭其他", kind: "tab-close-others", disabled: !others},
+		{label: "关闭右侧", kind: "tab-close-right", disabled: !right},
+		{label: "关闭全部", kind: "tab-close-all"},
+		{sep: true},
+		{label: "复制脚本名", kind: "tab-copy-name"},
+	}
+	screen := wapi.POINT{X: x, Y: y}
+	wapi.ClientToScreen(d.hwnd, &screen)
+	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
+		switch kind {
+		case "tab-close":
+			if i := d.sessionIndexByID(target.id); i >= 0 {
+				d.closeQuerySession(i, func() bool { return true })
+			}
+		case "tab-close-others":
+			for i := len(d.app.sessions) - 1; i >= 0; i-- {
+				if d.app.sessions[i].id != target.id {
+					d.closeQuerySession(i, func() bool { return true })
+				}
+			}
+		case "tab-close-right":
+			for i := len(d.app.sessions) - 1; i > index; i-- {
+				d.closeQuerySession(i, func() bool { return true })
+			}
+		case "tab-close-all":
+			for len(d.app.sessions) > 0 {
+				d.closeQuerySession(len(d.app.sessions)-1, func() bool { return true })
+			}
+		case "tab-copy-name":
+			d.copyText(target.name)
+		}
+	})
+}
+
+func (d *nativeWindow) sessionIndexByID(id int) int {
+	for i, s := range d.app.sessions {
+		if s.id == id {
+			return i
+		}
+	}
+	return -1
 }
