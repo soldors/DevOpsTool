@@ -135,8 +135,8 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 		height += d.px(25)
 	}
 	releaseDCW.Call(d.hwnd, dc)
-	// 略微右移，避免卡片与徽章整体压在行号槽上（保持与词首视觉贴近）。
-	x := wordScreenX - d.px(4+8+16+8) + d.px(12)
+	// 卡片左缘贴近词首（徽章在卡片内左侧缩进），避免整体压到行号槽。
+	x := wordScreenX - d.px(2)
 	if editorLeft != 0 && x < editorLeft+d.px(4) {
 		x = editorLeft + d.px(4)
 	}

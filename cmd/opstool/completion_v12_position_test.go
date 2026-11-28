@@ -23,7 +23,7 @@ func TestV12CompletionPopupAlignedToWordStart(t *testing.T) {
 	var popup wapi.RECT
 	wapi.GetWindowRect(d.completionPopup.hwnd, &popup)
 	textOffset := d.px(4 + 8 + 16 + 8)
-	if diff := int(popup.Left + textOffset - sx); diff < int(d.px(9)) || diff > int(d.px(15)) {
+	if diff := int(popup.Left + textOffset - sx); diff < int(d.px(32)) || diff > int(d.px(38)) {
 		t.Fatalf("弹窗水平偏移异常: popupLeft=%d offset=%d wordX=%d diff=%d", popup.Left, textOffset, sx, diff)
 	}
 	if popup.Top <= sy {
