@@ -360,9 +360,12 @@ func (s *Store) SaveEnvironment(e Environment) error {
 		} else if v.CredentialRef != "" {
 			return core.NewError(core.ErrInvalid, "apicfg.save",
 				fmt.Sprintf("明文变量 %q 不应携带凭据引用", v.Key), nil)
-		} else if v.Value == "" {
+		} else if v.Value == "" && !v.PendingValue {
 			return core.NewError(core.ErrInvalid, "apicfg.save",
 				fmt.Sprintf("明文变量 %q 缺少值", v.Key), nil)
+		} else if v.PendingValue && v.Value != "" {
+			return core.NewError(core.ErrInvalid, "apicfg.save",
+				fmt.Sprintf("明文变量 %q 已有值不应标记待补", v.Key), nil)
 		}
 	}
 	s.mu.Lock()
