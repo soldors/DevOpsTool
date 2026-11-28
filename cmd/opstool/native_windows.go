@@ -859,3 +859,12 @@ func (d *nativeWindow) editorPaneInner(l layout) wapi.RECT {
 		Bottom: l.editor.Bottom - d.px(10),
 	}
 }
+
+// scrollTabs 横向滚动标签区（约 160 逻辑像素），边界在绘制时统一钳位。
+func (d *nativeWindow) scrollTabs(direction int) {
+	d.tabScroll += int32(direction) * d.px(160)
+	if d.tabScroll < 0 {
+		d.tabScroll = 0
+	}
+	invalidateRegion(d.hwnd, &d.layout.sessionBar)
+}

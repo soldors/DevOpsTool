@@ -429,9 +429,16 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 		widths[i] = min(px(220), max(px(120), textWidth(dc, p.body, sess.name)+px(52)))
 		total += widths[i] + gap
 	}
-	avail := r.Right - r.Left
-	maxScroll := max(0, total-gap-avail)
-	// 激活标签自动滚入可视范围。
+	total -= gap
+	view := r
+	overflow := total > r.Right-r.Left
+	if overflow {
+		// 右侧预留：1px 分割线 + 3 个 22×26 按钮 + 间距。
+		controls := px(1) + px(6) + 3*px(22) + 2*px(2) + px(4)
+		view.Right -= controls
+	}
+	avail := view.Right - view.Left
+	maxScroll := max(0, total-avail)
 	var before int32
 	for i := 0; i < d.app.active && i < len(widths); i++ {
 		before += widths[i] + gap
@@ -452,12 +459,12 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 
 	saved, _, _ := gdiSaveDC.Call(dc)
 	if saved != 0 {
-		gdiIntersectClipRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
+		gdiIntersectClipRect.Call(dc, uintptr(view.Left), uintptr(view.Top), uintptr(view.Right), uintptr(view.Bottom))
 	}
-	x := r.Left - d.tabScroll
+	x := view.Left - d.tabScroll
 	for i, sess := range sessions {
-		tab := box(x, r.Bottom-tabH, widths[i], tabH)
-		if tab.Right > r.Left && tab.Left < r.Right {
+		tab := box(x, view.Bottom-tabH, widths[i], tabH)
+		if tab.Right > view.Left && tab.Left < view.Right {
 			active := i == d.app.active
 			if active {
 				aaFillRoundRect(dc, p, tab, px(7), pal.Surface)
@@ -501,6 +508,38 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	if saved != 0 {
 		gdiRestoreDC.Call(dc, saved)
 	}
+	if !overflow {
+		return
+	}
+	// 溢出导航：分割线 + < > ▾（22×26，圆角 5，幽灵态）。
+	cx := view.Right + px(6)
+	p.vLine(dc, view.Right+px(2), view.Top+px(8), px(16), pal.BorderStrong)
+	btnY := view.Bottom - tabH + (tabH-px(26))/2
+	navigate := func(glyph string, enabled bool, a action, tip string) {
+		rr := box(cx, btnY, px(22), px(26))
+		if d.hoverIn(rr) && enabled {
+			aaFillRoundRect(dc, p, rr, px(5), pal.Surface3)
+		}
+		ink := pal.Text2
+		if !enabled {
+			ink = pal.Text3
+		}
+		p.textCenter(dc, rr, p.body, ink, glyph)
+		if enabled {
+			d.hits.addFocus(rr, a, tip)
+		}
+		cx = rr.Right + px(2)
+	}
+	navigate("‹", d.tabScroll > 0, act("tab-scroll", "", -1), "向左翻页")
+	navigate("›", d.tabScroll < maxScroll, act("tab-scroll", "", 1), "向右翻页")
+	listR := box(cx, btnY, px(22), px(26))
+	if d.hoverIn(listR) {
+		aaFillRoundRect(dc, p, listR, px(5), pal.Surface3)
+	}
+	// 底部小三角，示意下拉列表。
+	mid := (listR.Left + listR.Right) / 2
+	aaFillPolygon(dc, []wapi.POINT{{X: mid - px(4), Y: listR.Top + px(11)}, {X: mid + px(4), Y: listR.Top + px(11)}, {X: mid, Y: listR.Top + px(15)}}, pal.Text2)
+	d.hits.addFocus(listR, act("tab-list", "", 0), "全部标签")
 }
 func drawFileGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	iconFile(dc, p, r, color)
@@ -538,24 +577,24 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		runLabel = "执行中…"
 	}
 	runEnabled := s != nil && d.app.runningSession == -1
-	runW := px(12) + px(10) + px(6) + textWidth(dc, p.bodyStrong, runLabel) + px(12)
+	// 轻量幽灵样式：无底色，仅绿色 ▶ 图标 + 加粗主文字；Hover 才出现浅绿底与细边。
+	runW := px(9) + px(11) + px(5) + textWidth(dc, p.bodyStrong, runLabel) + px(9)
 	runR := box(x, btnY, runW, btnH)
-	runFill := uint32(0x4F46E5)
-	if pal.Dark {
-		runFill = 0x7C78F8
+	runHover := d.hoverIn(runR) && runEnabled
+	if runHover {
+		aaFillRoundRect(dc, p, runR, px(6), blendColor(pal.Surface, pal.Green, 0.12))
+		aaStrokeRoundRect(dc, p, runR, px(6), blendColor(pal.Surface, pal.Green, 0.32), 1)
 	}
+	iconInk := pal.Green
+	runInk := pal.Text
 	if !runEnabled {
-		runFill = pal.Surface3
+		iconInk, runInk = pal.Text3, pal.Text3
+	} else if runHover {
+		iconInk, runInk = pal.Green, pal.Green
 	}
-	aaFillRoundRect(dc, p, runR, px(6), runFill)
-	aaStrokeRoundRect(dc, p, runR, px(6), blendColor(runFill, rgb(0, 0, 0), 0.2), 1)
-	runInk := rgb(0xFF, 0xFF, 0xFF)
-	if !runEnabled {
-		runInk = pal.Text3
-	}
-	tri := box(runR.Left+px(12), (runR.Top+runR.Bottom)/2-px(5), px(10), px(10))
-	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, runInk)
-	p.textLeft(dc, box(tri.Right+px(6), runR.Top, runR.Right-tri.Right-px(8), btnH), p.bodyStrong, runInk, runLabel)
+	tri := box(runR.Left+px(9), (runR.Top+runR.Bottom)/2-px(5), px(11), px(11))
+	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, iconInk)
+	d.v4TextLeft(dc, box(tri.Right+px(5), runR.Top, runR.Right-tri.Right-px(9), btnH), p.bodyStrong, runInk, runLabel)
 	if runEnabled {
 		d.hits.addFocus(runR, act("run", "", 0), "执行查询")
 	}
@@ -621,7 +660,14 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
 	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		aaFillRoundRect(dc, p, box(rr.Left+px(1), rr.Top+px(1), px(11), px(11)), px(2), fg)
+		// 书签轮廓：与格式化/查找同一线宽的空心线框图标。
+		aaPolyline(dc, []wapi.POINT{
+			{X: rr.Left + px(3), Y: rr.Top + px(1)},
+			{X: rr.Right - px(3), Y: rr.Top + px(1)},
+			{X: rr.Right - px(3), Y: rr.Bottom - px(1)},
+			{X: (rr.Left + rr.Right) / 2, Y: rr.Bottom - px(4)},
+			{X: rr.Left + px(3), Y: rr.Bottom - px(1)},
+		}, fg, 1.2, true)
 	})
 	d.hits.addFocus(saveR, act("save-snippet", "", 0), "保存片段")
 

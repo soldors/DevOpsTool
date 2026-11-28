@@ -761,6 +761,19 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "tab-close":
 		d.closeSession(a.n)
+	case "tab-scroll":
+		d.scrollTabs(int(a.n))
+	case "tab-list":
+		var pt wapi.POINT
+		for _, h := range d.hits.regions {
+			if h.action == a {
+				pt = wapi.POINT{X: h.rect.Left, Y: h.rect.Bottom}
+				break
+			}
+		}
+		if pt.X != 0 || pt.Y != 0 {
+			d.openToolbarPopup("tabs", wapi.RECT{Left: pt.X, Top: pt.Y - d.px(26), Right: pt.X + d.px(22), Bottom: pt.Y})
+		}
 	case "tab-new":
 		d.newSession()
 	case "browse":

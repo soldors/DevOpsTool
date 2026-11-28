@@ -118,6 +118,11 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 				}
 			}
 		}
+	case "tabs":
+		for i, sess := range d.app.sessions {
+			items = append(items, toolPopupItem{title: sess.name, sub: "SQL 标签", value: fmt.Sprintf("%d", i),
+				checked: i == d.app.active})
+		}
 	case "timeout":
 		for _, sec := range []int{30, 60, 300} {
 			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), sub: "", value: fmt.Sprintf("%d", sec),
@@ -277,6 +282,10 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		}
 	case "db":
 		d.selectQueryDatabase(s, item.value)
+	case "tabs":
+		if idx, err := strconv.Atoi(item.value); err == nil && idx >= 0 && idx < len(d.app.sessions) {
+			d.activateSession(idx)
+		}
 	case "timeout":
 		sec := 30
 		if v, err := strconv.Atoi(item.value); err == nil {
