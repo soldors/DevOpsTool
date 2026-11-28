@@ -20,20 +20,25 @@ type compRow struct {
 	detail    string
 	comment   string
 	qualifier string
+	table     string
+	schema    string
 	kind      sqltext.CompletionKind
 	matchAt   int
 	matchLn   int
 }
 
 type completionPopup struct {
-	hwnd     uintptr
-	open     bool
-	rows     []compRow
-	sel      int
-	hover    int
-	scroll   int
-	rect     wapi.RECT
-	rowRects []wapi.RECT
+	hwnd           uintptr
+	open           bool
+	rows           []compRow
+	sel            int
+	hover          int
+	scroll         int
+	dragging       bool
+	dragStartY     int32
+	dragScrollBase int
+	rect           wapi.RECT
+	rowRects       []wapi.RECT
 }
 
 var (
@@ -98,13 +103,9 @@ func (d *nativeWindow) completionRowFor(item sqltext.CompletionItem, prefix stri
 	}
 	row := compRow{label: label, meta: cleanCompletionMeta(item), kind: item.Kind,
 		detail: strings.TrimSpace(item.Detail), comment: strings.TrimSpace(item.Comment),
-		qualifier: item.Qualifier}
-	lowerLabel := strings.ToLower(label)
-	lowerPrefix := strings.ToLower(prefix)
-	if lowerPrefix != "" {
-		if at := strings.Index(lowerLabel, lowerPrefix); at >= 0 {
-			row.matchAt, row.matchLn = at, len(prefix)
-		}
+		qualifier: item.Qualifier, table: item.Table, schema: item.Schema}
+	if ranges := computeMatchRanges(label, prefix); len(ranges) > 0 {
+		row.matchAt, row.matchLn = ranges[0][0], ranges[0][1]-ranges[0][0]
 	}
 	return row
 }
@@ -122,10 +123,11 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 		return
 	}
 	rowH := d.px(28)
-	pad := d.px(4)
-	width := d.px(260)
+	pad := d.px(3)
+	width := d.px(300)
 	for _, r := range rows {
-		w := d.px(8+16+8) + textWidth(dc, d.painter.tableMono, r.label) + d.px(16) + textWidth(dc, d.painter.status, r.meta) + d.px(8)
+		w := d.px(4+8+16+8) + textWidth(dc, d.painter.tableMono, r.label) + d.px(16) +
+			textWidth(dc, d.painter.status, r.meta) + d.px(10) + d.px(8)
 		width = max(width, min(d.px(480), w))
 	}
 	height := pad*2 + int32(visibleRows)*rowH
@@ -137,7 +139,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	if editorLeft != 0 && x < editorLeft+d.px(4) {
 		x = editorLeft + d.px(4)
 	}
-	y := wordScreenY + lineH + d.px(3)
+	y := wordScreenY + lineH + d.px(2)
 	pt := wapi.POINT{X: x, Y: y}
 	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
 	work := wapi.RECT{Right: 1920, Bottom: 1080}
@@ -148,7 +150,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 		}
 	}
 	if y+height > work.Bottom-d.px(4) {
-		y = wordScreenY - height - d.px(3)
+		y = wordScreenY - height - d.px(2)
 	}
 	if x+width > work.Right-d.px(4) {
 		x = work.Right - d.px(4) - width
@@ -234,7 +236,8 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 		tx := badge.Right + px(8)
 		contentW := listRight - tx
 		metaW := textWidth(dc, p.status, row.meta)
-		if metaW > contentW*38/100 {
+		// 常规长度完整展示；仅当主词+元信息超出内容宽时才按 38% 收缩。
+		if textWidth(dc, p.tableMono, row.label)+px(16)+metaW > contentW && metaW > contentW*38/100 {
 			metaW = contentW * 38 / 100
 		}
 		metaLeft := listRight - metaW
@@ -256,7 +259,7 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 			font := p.tableMono
 			color := ink
 			if row.matchLn > 0 && ri >= row.matchAt && ri < row.matchAt+row.matchLn {
-				font, color = p.code, pal.Accent
+				font, color = p.codeBold, pal.Accent
 			}
 			w := textWidth(dc, font, string(ch))
 			if x-tx+w > maxMainW-ellipsisW && ri < len(runes)-1 {
@@ -291,8 +294,18 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 		detail := ""
 		switch row.kind {
 		case sqltext.CompletionColumn:
-			// 只展示注释；类型/可空性已在行内右侧，不再重复。
-			detail = row.comment
+			qualified := row.table
+			if row.schema != "" && qualified != "" {
+				qualified = row.schema + "." + qualified
+			}
+			if qualified == "" {
+				qualified = row.label
+			}
+			if row.comment != "" {
+				detail = qualified + " · " + row.comment
+			} else {
+				detail = qualified
+			}
 		case sqltext.CompletionTable:
 			path := row.label
 			if row.meta != "" && !strings.ContainsAny(row.meta, " ") {
@@ -517,9 +530,33 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
+	case 0x0201: // LBUTTONDOWN：命中滚动条则开始拖拽
+		if d != nil {
+			cp := &d.completionPopup
+			x := int32(int16(lParam & 0xFFFF))
+			if len(cp.rows) > 8 && x >= cp.rect.Right-d.px(13) {
+				cp.dragging = true
+				cp.dragStartY = int32(int16((lParam >> 16) & 0xFFFF))
+				cp.dragScrollBase = cp.scroll
+				setCapture.Call(hwnd)
+				return 0
+			}
+		}
+		return 0
 	case 0x0200:
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.completionPopup.dragging {
+				cp := &d.completionPopup
+				maxScroll := max(0, len(cp.rows)-8)
+				trackH := cp.rect.Bottom - d.px(12)
+				if trackH > 0 && maxScroll > 0 {
+					delta := y - cp.dragStartY
+					cp.scroll = max(0, min(maxScroll, cp.dragScrollBase+int(delta)*maxScroll/int(trackH)))
+					invalidatePopup(hwnd, nil)
+				}
+				return 0
+			}
 			hover := -1
 			for i, r := range d.completionPopup.rowRects {
 				if inside(r, x, y) {
@@ -534,6 +571,11 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x0202:
+		if d != nil && d.completionPopup.dragging {
+			d.completionPopup.dragging = false
+			releaseCapture.Call()
+			return 0
+		}
 		if d != nil && d.completionPopup.hover >= 0 {
 			cp := &d.completionPopup
 			target := cp.scroll + cp.hover
@@ -567,4 +609,32 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	}
 	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
 	return ret
+}
+
+// computeMatchRanges 返回 prefix 在 label 中命中的 rune 区间（大小写不敏感，多处命中）。
+func computeMatchRanges(label, prefix string) [][2]int {
+	if label == "" || prefix == "" {
+		return nil
+	}
+	lowerLabel := strings.ToLower(label)
+	lowerPrefix := strings.ToLower(prefix)
+	var out [][2]int
+	byteStart := 0
+	for {
+		at := strings.Index(lowerLabel[byteStart:], lowerPrefix)
+		if at < 0 {
+			break
+		}
+		start := byteStart + at
+		end := start + len(lowerPrefix)
+		out = append(out, [2]int{
+			len([]rune(label[:start])),
+			len([]rune(label[:end])),
+		})
+		byteStart = end
+		if byteStart >= len(lowerLabel) {
+			break
+		}
+	}
+	return out
 }

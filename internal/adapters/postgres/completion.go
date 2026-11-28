@@ -101,6 +101,9 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 				return err
 			}
 			item.Kind = sqltext.CompletionKind(kind)
+			if req.List == browse.CompletionColumns {
+				item.Table, item.Schema = req.Table, req.Schema
+			}
 			items = append(items, item)
 		}
 		return rows.Err()

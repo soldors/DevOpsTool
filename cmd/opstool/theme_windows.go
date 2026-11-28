@@ -175,15 +175,15 @@ type glyph struct {
 
 // nativePainter 持有 GDI 字体、画刷与画笔句柄，以及当前主题。
 type nativePainter struct {
-	text, title, small, strong                        uintptr
-	pageTitle, panelTitle, body, bodyStrong           uintptr
-	table, tableHead, tableMono, status, code, metric uintptr
-	brand, badge, countNum                            uintptr
-	brush, pen                                        uintptr
-	iconPens                                          map[iconPenKey]uintptr
-	iconBitmaps                                       map[iconBitmapKey]paintBuffer
-	topBarLabelWidths                                 [len(moduleOrder)]int32
-	theme                                             themeState
+	text, title, small, strong                                  uintptr
+	pageTitle, panelTitle, body, bodyStrong                     uintptr
+	table, tableHead, tableMono, status, code, codeBold, metric uintptr
+	brand, badge, countNum                                      uintptr
+	brush, pen                                                  uintptr
+	iconPens                                                    map[iconPenKey]uintptr
+	iconBitmaps                                                 map[iconBitmapKey]paintBuffer
+	topBarLabelWidths                                           [len(moduleOrder)]int32
+	theme                                                       themeState
 }
 
 func newNativePainter(dpi int32, theme themeState) nativePainter {
@@ -205,6 +205,7 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		tableMono:  makeMonoFont(fontTable, dpi),
 		status:     makeSpecFont(fontStatus, dpi),
 		code:       makeMonoFont(fontCode, dpi),
+		codeBold:   makeMonoFont(fontSpec{12, 20, 700}, dpi),
 		metric:     makeSpecFont(fontMetric, dpi),
 		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
 		badge:      makeSpecFont(fontSpec{7, 10, 700}, dpi),

@@ -95,8 +95,10 @@ JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 WHERE o.is_ms_shipped = 0 AND o.type IN ('P', 'PC')` + completionSchemaFilter + completionPrefixFilter + `
 ORDER BY s.name, o.name, o.object_id`, args, nil
 	case browse.CompletionColumns:
-		return `SELECT TOP (@limit) s.name, o.name, o.object_id, c.name, c.column_id, ty.name, c.is_nullable
+		return `SELECT TOP (@limit) s.name, o.name, o.object_id, c.name, c.column_id, ty.name, c.is_nullable,
+       CAST(ep.value AS nvarchar(4000))
 FROM ` + ident + `.sys.columns c
+LEFT JOIN ` + ident + `.sys.extended_properties ep ON ep.major_id = o.object_id AND ep.minor_id = c.column_id AND ep.name = N'MS_Description'
 JOIN ` + ident + `.sys.objects o ON o.object_id = c.object_id
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 JOIN ` + ident + `.sys.types ty ON ty.user_type_id = c.user_type_id
@@ -115,9 +117,12 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 		var columnID int64
 		var typeName string
 		var nullable bool
-		if err := rows.Scan(&schema, &name, &objectID, &item.Name, &columnID, &typeName, &nullable); err != nil {
+		var comment sql.NullString
+		if err := rows.Scan(&schema, &name, &objectID, &item.Name, &columnID, &typeName, &nullable, &comment); err != nil {
 			return item, err
 		}
+		item.Comment = comment.String
+		item.Table, item.Schema = name, schema
 		entry := browse.ExplorerEntry{Kind: browse.ExplorerColumn, Database: database, Schema: schema,
 			Parent: name, Name: item.Name, OID: uint32(columnID)}
 		item.Kind, item.Key = sqltext.CompletionColumn, entry.Key(target.AssetID)

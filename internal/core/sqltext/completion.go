@@ -40,6 +40,8 @@ type CompletionItem struct {
 	Name      string
 	Detail    string
 	Comment   string
+	Table     string
+	Schema    string
 	Kind      CompletionKind
 	Qualifier string
 	Key       string

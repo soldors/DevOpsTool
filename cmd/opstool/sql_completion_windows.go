@@ -424,7 +424,12 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 			}
 		}
 	}
-	suggestions := ctx.Suggest(items, sqlCompletionLimit)
+	// 全量本地候选：仅展示阶段限制，避免前缀延伸时本地过滤丢项。
+	limitAll := sqlCompletionLimit
+	if len(items)+512 > limitAll {
+		limitAll = len(items) + 512
+	}
+	suggestions := ctx.Suggest(items, limitAll)
 	d.rankCompletionItemsScored(&ctx, completionClause(v.text, ctx.Start), suggestions)
 	suggestions = filterCompletionDialect(suggestions, string(v.target.Driver))
 	d.completionAll = append(d.completionAll[:0], suggestions...)
