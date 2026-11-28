@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"opstool/internal/core"
+	"opstool/internal/core/browse"
 )
 
 // activeRun 是进行中的全局运行任务（首期全局一条）。
@@ -22,6 +23,7 @@ type activeRun struct {
 // connecting → running →（cancel-requested）→ 终态 发布，
 // 成功终态的 Payload 为 *Result。全局同时只允许一条任务。
 func (s *Service) Start(parent context.Context, req Request) (core.RunID, error) {
+	req = freezeRequest(req)
 	if err := Validate(req); err != nil {
 		return "", err
 	}
@@ -33,6 +35,12 @@ func (s *Service) Start(parent context.Context, req Request) (core.RunID, error)
 	if !ok {
 		s.mu.Unlock()
 		return "", core.NewError(core.ErrInvalid, "exec.start", "该驱动的执行不可用", nil)
+	}
+	if req.Object != nil {
+		if _, ok := runner.(browse.ObjectPreviewRunner); !ok {
+			s.mu.Unlock()
+			return "", core.NewError(core.ErrInvalid, "exec.preview", "该驱动不支持受限对象预览", nil)
+		}
 	}
 	if s.closed {
 		s.mu.Unlock()
@@ -141,7 +149,9 @@ func (s *Service) runTask(ctx context.Context, active *activeRun, runner core.Qu
 	s.transition(active, core.RunRunning, s.diagnostic(active, StageExecuting, 0, false, nil), nil)
 
 	var snapshot *core.ResultSnapshot
-	if progressRunner, ok := runner.(ProgressRunner); ok {
+	if active.req.Object != nil {
+		snapshot, err = runner.(browse.ObjectPreviewRunner).RunObjectPreview(ctx, active.req.Target, secrets, *active.req.Object)
+	} else if progressRunner, ok := runner.(ProgressRunner); ok {
 		snapshot, err = progressRunner.RunQueryWithProgress(ctx, active.req.Target, secrets, active.req.SQL, previewOf(active.req), func(rows int, truncated bool) {
 			s.publishStage(active, StageFirstRow, rows, truncated)
 		})
@@ -154,7 +164,9 @@ func (s *Service) runTask(ctx context.Context, active *activeRun, runner core.Qu
 		// 回填请求侧上下文；RunID 与任务一致，UI 按它归属结果。
 		snapshot.RunID = active.id
 		snapshot.Target = active.req.Target
-		snapshot.SQL = active.req.SQL
+		if active.req.SQL != "" {
+			snapshot.SQL = active.req.SQL
+		}
 		if snapshot.Permission == "" {
 			snapshot.Permission = core.PermissionUnknown
 		}

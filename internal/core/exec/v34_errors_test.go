@@ -39,3 +39,18 @@ func TestC3656DiagnosticErrorSummaries(t *testing.T) {
 		})
 	}
 }
+
+type sqlServerLocationError struct{}
+
+func (sqlServerLocationError) Error() string         { return "synthetic server detail" }
+func (sqlServerLocationError) SQLErrorNumber() int32 { return 208 }
+func (sqlServerLocationError) SQLErrorLineNo() int32 { return 7 }
+
+func TestDiagnosticRetainsSQLServerLocationWithoutDriverText(t *testing.T) {
+	err := core.NewError(core.ErrInvalid, "mssql.run", "synthetic server detail", sqlServerLocationError{})
+	diag := (&Service{}).diagnostic(&activeRun{}, StageCompleted, 0, false, err)
+	want := "执行请求或 SQL 无效（SQL Server 错误 208，第 7 行）"
+	if diag.Message != want {
+		t.Fatalf("diagnostic message = %q, want %q", diag.Message, want)
+	}
+}
