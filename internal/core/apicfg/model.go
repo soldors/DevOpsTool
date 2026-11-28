@@ -79,6 +79,9 @@ type Variable struct {
 	Value         string             `json:"value,omitempty"`
 	Secret        bool               `json:"secret,omitempty"`
 	CredentialRef core.CredentialRef `json:"credentialRef,omitempty"`
+	// PendingValue 标记"明文值待补"（工作区导入 G85）：值为空且待补，
+	// 常规读取不受影响；补齐值后该标记应清除。旧文件无此字段（false）。
+	PendingValue bool `json:"pendingValue,omitempty"`
 }
 
 // SecretRef 描述一个待解析的受保护变量引用。

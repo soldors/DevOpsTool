@@ -107,6 +107,17 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
+// SetReplaceFileForTest 供测试注入配置替换失败（G86 回归）；nil 恢复生产实现。
+func (s *Store) SetReplaceFileForTest(fn func(from, to string) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fn == nil {
+		s.replaceFile = os.Rename
+		return
+	}
+	s.replaceFile = fn
+}
+
 // PendingLegacySecrets 报告待迁移的 v1 明文秘密（仅供迁移流程读取）。
 func (s *Store) PendingLegacySecrets() []LegacySecret {
 	s.mu.Lock()
@@ -114,19 +125,56 @@ func (s *Store) PendingLegacySecrets() []LegacySecret {
 	return append([]LegacySecret(nil), s.legacySecrets...)
 }
 
+// ConflictPolicy 决定迁移遇到"同一凭据引用已有内容"时的行为（G86）。
+type ConflictPolicy int
+
+const (
+	// ConflictReject：拒绝迁移并列出冲突引用（默认，最保守）。
+	ConflictReject ConflictPolicy = iota
+	// ConflictOverwrite：经用户确认后覆盖既有引用。
+	ConflictOverwrite
+)
+
 // MigrateLegacySecrets 把 v1 明文秘密迁入受保护存储并把变量改为凭据引用。
 // storeSecret 由调用方实现（通常 credentials.Store.Put 的适配）；任一条失败
 // 时返回错误且配置文件保持原样（原件可恢复），凭据写入幂等可重试。
+// 与 Checked 版本一致：先写全部凭据并确认可用，再提交配置引用并移除
+// 旧明文；对既有引用冲突按覆盖处理（保持既有调用方行为）。
 // 返回迁移的条数。
 func (s *Store) MigrateLegacySecrets(storeSecret func(ref core.CredentialRef, key string, value string) error) (int, error) {
+	return s.MigrateLegacySecretsChecked(storeSecret, nil, ConflictOverwrite)
+}
+
+// MigrateLegacySecretsChecked 是迁移的可控版本（G86）：
+//   - probe 报告凭据引用是否已存在（nil = 视为不存在）；
+//   - policy == ConflictReject：任一引用已存在即拒绝，错误列出全部冲突
+//     引用，凭据与配置零改动；
+//   - policy == ConflictOverwrite：既有引用被覆盖（调用方须先经用户确认）；
+//   - 凭据逐条写入后统一提交配置（原子），配置提交失败时文件保持原样，
+//     凭据写入幂等（重试覆盖同一引用），旧明文在配置提交成功前保留；
+//   - 幂等：迁移成功后待迁移清单清空，重复调用返回 0。
+func (s *Store) MigrateLegacySecretsChecked(storeSecret func(ref core.CredentialRef, key string, value string) error,
+	probe func(ref core.CredentialRef) (bool, error), policy ConflictPolicy) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.legacySecrets) == 0 {
 		return 0, nil
 	}
 	updates := make(map[string]map[string]core.CredentialRef, len(s.legacySecrets)) // envID → key → ref
+	var conflicts []string
 	for _, item := range s.legacySecrets {
 		ref := core.CredentialRef(fmt.Sprintf("apivar:%s:%s", item.EnvID, item.Key))
+		if probe != nil {
+			exists, probeErr := probe(ref)
+			if probeErr != nil {
+				return 0, core.NewError(core.ErrStorage, "apicfg.migrate",
+					"凭据引用探查失败，配置文件未改动，可重试", probeErr)
+			}
+			if exists && policy == ConflictReject {
+				conflicts = append(conflicts, string(ref))
+				continue
+			}
+		}
 		if err := storeSecret(ref, item.Key, item.Value); err != nil {
 			return 0, core.NewError(core.ErrStorage, "apicfg.migrate",
 				"受保护存储写入失败，配置文件未改动，可重试", err)
@@ -135,6 +183,10 @@ func (s *Store) MigrateLegacySecrets(storeSecret func(ref core.CredentialRef, ke
 			updates[item.EnvID] = map[string]core.CredentialRef{}
 		}
 		updates[item.EnvID][item.Key] = ref
+	}
+	if len(conflicts) > 0 {
+		return 0, core.NewError(core.ErrState, "apicfg.migrate",
+			"凭据引用冲突，迁移已取消（未改动任何文件）: "+strings.Join(conflicts, ", "), nil)
 	}
 	next := s.snapshotEnv()
 	migrated := 0
@@ -360,9 +412,12 @@ func (s *Store) SaveEnvironment(e Environment) error {
 		} else if v.CredentialRef != "" {
 			return core.NewError(core.ErrInvalid, "apicfg.save",
 				fmt.Sprintf("明文变量 %q 不应携带凭据引用", v.Key), nil)
-		} else if v.Value == "" {
+		} else if v.Value == "" && !v.PendingValue {
 			return core.NewError(core.ErrInvalid, "apicfg.save",
 				fmt.Sprintf("明文变量 %q 缺少值", v.Key), nil)
+		} else if v.PendingValue && v.Value != "" {
+			return core.NewError(core.ErrInvalid, "apicfg.save",
+				fmt.Sprintf("明文变量 %q 已有值不应标记待补", v.Key), nil)
 		}
 	}
 	s.mu.Lock()
