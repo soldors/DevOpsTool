@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -165,38 +166,44 @@ func TestFrozenCancelKeepsOldTargetAndOneTerminal(t *testing.T) {
 	gotEvents := eventRecorder(events)
 	svc := NewService(events)
 	defer svc.Close()
+	syncEntered := make(chan struct{})
+	releaseSync := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseSync) }) }
+	defer release()
+	svc.syncFile = func(*os.File) error {
+		close(syncEntered)
+		<-releaseSync
+		return nil
+	}
 	id, startErr := svc.StartFrozen(context.Background(), frozen)
 	if startErr != nil {
 		t.Fatal(startErr)
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		for _, event := range gotEvents() {
-			if progress, ok := event.Payload.(*Progress); ok && event.ID == string(id) && progress.RowsWritten >= 100 {
-				svc.Cancel(id)
-				terminal := waitTerminalState(t, gotEvents, id)
-				if terminal.State != "canceled" || frozenTerminalCount(gotEvents(), id) != 1 {
-					t.Fatalf("frozen cancellation terminal=%+v", terminal)
-				}
-				data, err := os.ReadFile(path)
-				if err != nil || string(data) != "old-content" {
-					t.Fatalf("cancel changed old target: %q err=%v", data, err)
-				}
-				entries, err := os.ReadDir(dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, entry := range entries {
-					if strings.HasSuffix(entry.Name(), ".part") {
-						t.Fatalf("cancel left temporary file: %s", entry.Name())
-					}
-				}
-				return
-			}
-		}
-		time.Sleep(time.Millisecond)
+	select {
+	case <-syncEntered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("frozen export did not reach sync")
 	}
-	t.Fatal("frozen export did not publish progress")
+	svc.Cancel(id)
+	release()
+	terminal := waitTerminalState(t, gotEvents, id)
+	if terminal.State != "canceled" || frozenTerminalCount(gotEvents(), id) != 1 {
+		t.Fatalf("frozen cancellation terminal=%+v", terminal)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil || string(data) != "old-content" {
+		t.Fatalf("cancel changed old target: %q err=%v", data, readErr)
+	}
+	entries, readDirErr := os.ReadDir(dir)
+	if readDirErr != nil {
+		t.Fatal(readDirErr)
+	}
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".part") {
+			t.Fatalf("cancel left temporary file: %s", entry.Name())
+		}
+	}
 }
 
 func TestFrozenPrepareIsAdvisoryAndRetryReusesProjection(t *testing.T) {
