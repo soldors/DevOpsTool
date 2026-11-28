@@ -39,6 +39,7 @@ const (
 type CompletionItem struct {
 	Name      string
 	Detail    string
+	Comment   string
 	Kind      CompletionKind
 	Qualifier string
 	Key       string

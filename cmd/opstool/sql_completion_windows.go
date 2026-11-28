@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -410,6 +411,7 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 		}
 	}
 	suggestions := ctx.Suggest(items, sqlCompletionLimit)
+	d.rankCompletionItems(&ctx, suggestions)
 	byLabel := make(map[string]sqltext.CompletionItem, len(suggestions))
 	labels := make([]string, 0, len(suggestions))
 	for _, item := range suggestions {
@@ -561,4 +563,41 @@ func sqlCompletionEdit(c sqltext.CompletionContext, item sqltext.CompletionItem,
 		}
 	}
 	return insert, cursor, follow
+}
+
+// rankCompletionItems 上下文优先排序：已解析目标表时优先列，且前缀命中优先于包含命中。
+func (d *nativeWindow) rankCompletionItems(ctx *sqltext.CompletionContext, items []sqltext.CompletionItem) {
+	if ctx == nil || len(ctx.Sources) == 0 || len(items) < 2 {
+		return
+	}
+	prefix := strings.ToLower(ctx.Prefix)
+	score := func(it sqltext.CompletionItem) int {
+		name := strings.ToLower(it.Name)
+		switch {
+		case strings.HasPrefix(name, prefix):
+			return 0
+		case prefix != "" && strings.Contains(name, prefix):
+			return 1
+		}
+		return 2
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		aCol := a.Kind == sqltext.CompletionColumn
+		bCol := b.Kind == sqltext.CompletionColumn
+		if aCol != bCol {
+			return aCol
+		}
+		if sa, sb := score(a), score(b); sa != sb {
+			return sa < sb
+		}
+		// 未显式定义别名的原表名不参与「别名」优先。
+		if a.Kind == sqltext.CompletionAlias && a.Qualifier == "" {
+			return false
+		}
+		if b.Kind == sqltext.CompletionAlias && b.Qualifier == "" {
+			return true
+		}
+		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
+	})
 }

@@ -36,7 +36,8 @@ const completionRoutines = `
 	  AND pg_catalog.has_function_privilege(p.oid, 'EXECUTE')`
 
 const completionColumns = `
-	SELECT 'column', a.attname::text, pg_catalog.format_type(a.atttypid, a.atttypmod)
+	SELECT 'column', a.attname::text, pg_catalog.format_type(a.atttypid, a.atttypmod),
+	       COALESCE(pg_catalog.col_description(c.oid, a.attnum), '')
 	FROM pg_catalog.pg_attribute a
 	JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
 	JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
@@ -92,7 +93,11 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 		for rows.Next() {
 			var kind string
 			var item sqltext.CompletionItem
-			if err := rows.Scan(&kind, &item.Name, &item.Detail); err != nil {
+			if req.List == browse.CompletionColumns {
+				if err := rows.Scan(&kind, &item.Name, &item.Detail, &item.Comment); err != nil {
+					return err
+				}
+			} else if err := rows.Scan(&kind, &item.Name, &item.Detail); err != nil {
 				return err
 			}
 			item.Kind = sqltext.CompletionKind(kind)

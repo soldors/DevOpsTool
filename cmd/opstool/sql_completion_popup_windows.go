@@ -18,6 +18,7 @@ type compRow struct {
 	label   string
 	meta    string
 	detail  string
+	comment string
 	kind    sqltext.CompletionKind
 	matchAt int
 	matchLn int
@@ -52,7 +53,7 @@ func ensureCompClass(instance uintptr) bool {
 		}
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
-			Style:         0,
+			Style:         0x0008, // CS_DBLCLKS（双击补全）
 			LpfnWndProc:   syscall.NewCallback(compPopupProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
@@ -94,7 +95,8 @@ func (d *nativeWindow) completionRowFor(item sqltext.CompletionItem, prefix stri
 	if item.Qualifier != "" {
 		label = item.Qualifier + "." + item.Name
 	}
-	row := compRow{label: label, meta: cleanCompletionMeta(item), kind: item.Kind, detail: strings.TrimSpace(item.Detail)}
+	row := compRow{label: label, meta: cleanCompletionMeta(item), kind: item.Kind,
+		detail: strings.TrimSpace(item.Detail), comment: strings.TrimSpace(item.Comment)}
 	lowerLabel := strings.ToLower(label)
 	lowerPrefix := strings.ToLower(prefix)
 	if lowerPrefix != "" {
@@ -112,9 +114,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	}
 	d.closeCompletionPopup()
 	const maxRows = 8
-	if len(rows) > maxRows {
-		rows = rows[:maxRows]
-	}
+	visibleRows := min(maxRows, len(rows))
 	dc, _, _ := getDCW.Call(d.hwnd)
 	if dc == 0 {
 		return
@@ -126,7 +126,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 		w := d.px(8+16+8) + textWidth(dc, d.painter.tableMono, r.label) + d.px(16) + textWidth(dc, d.painter.status, r.meta) + d.px(8)
 		width = max(width, min(d.px(480), w))
 	}
-	height := pad*2 + int32(len(rows))*rowH
+	height := pad*2 + int32(visibleRows)*rowH
 	if detailVisible {
 		height += d.px(25)
 	}
@@ -179,7 +179,7 @@ var (
 	compEndPaint    = user32.NewProc("EndPaint")
 )
 
-// paintCompletionPopup 绘制候选列表。
+// paintCompletionPopup 绘制候选列表（最多 8 行 + 6px 自绘滚动条）。
 func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 	cp := &d.completionPopup
 	if !cp.open {
@@ -191,14 +191,22 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 	aaStrokeRoundRect(dc, p, cp.rect, px(8), pal.Border, 1)
 	rowH := px(28)
 	cp.rowRects = cp.rowRects[:0]
+	overflow := len(cp.rows) > 8
+	listRight := cp.rect.Right - px(8)
+	if overflow {
+		listRight -= px(8)
+	}
+	visible := min(8, len(cp.rows)-cp.scroll)
 	y := px(4)
-	for i, row := range cp.rows {
-		r := box(px(4), y, cp.rect.Right-px(8), rowH)
-		active := i == cp.sel
+	for i := 0; i < visible; i++ {
+		idx := cp.scroll + i
+		row := cp.rows[idx]
+		r := box(px(4), y, listRight-px(4), rowH)
+		active := idx == cp.sel
 		if active {
 			aaFillRoundRect(dc, p, r, px(6), pal.AccentSoft)
 			aaFillRoundRect(dc, p, box(r.Left, r.Top+px(7), px(3), px(14)), px(2), pal.Accent)
-		} else if i == cp.hover {
+		} else if idx == cp.hover {
 			aaFillRoundRect(dc, p, r, px(6), pal.Surface2)
 		}
 		badge := box(r.Left+px(8), r.Top+(rowH-px(16))/2, px(16), px(16))
@@ -208,14 +216,11 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 		tx := badge.Right + px(8)
 		metaW := textWidth(dc, p.status, row.meta)
 		nameW := textWidth(dc, p.tableMono, row.label)
-		avail := cp.rect.Right - px(8) - metaW - px(16) - tx
+		avail := listRight - metaW - px(16) - tx
 		if avail < nameW {
 			nameW = avail
 		}
-		// 匹配子串高亮：前缀部分用强调色，其余常规色。
-		before := row.label
-		match := ""
-		after := ""
+		before, match, after := row.label, "", ""
 		if row.matchLn > 0 && row.matchAt >= 0 && row.matchAt < len(row.label) {
 			end := min(len(row.label), row.matchAt+row.matchLn)
 			before, match, after = row.label[:row.matchAt], row.label[row.matchAt:end], row.label[end:]
@@ -234,24 +239,45 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 		draw(match, p.code, pal.Accent)
 		draw(after, p.tableMono, ink)
 		if row.meta != "" {
-			p.textRight(dc, box(tx, r.Top, cp.rect.Right-px(8)-tx, rowH), p.status, pal.Text3, row.meta)
+			p.textRight(dc, box(tx, r.Top, listRight-tx-px(8), rowH), p.status, pal.Text3, row.meta)
 		}
 		cp.rowRects = append(cp.rowRects, r)
 		y += rowH
 	}
-	if len(cp.rows) > 0 && cp.rows[cp.sel].kind != sqltext.CompletionKeyword {
+	// 自绘滚动条（内容超过 8 行时）。
+	if overflow {
+		track := box(cp.rect.Right-px(8), px(6), px(6), cp.rect.Bottom-px(12))
+		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
+		visibleH := track.Bottom - track.Top
+		thumbH := max(px(20), visibleH*8/int32(len(cp.rows)))
+		maxScroll := len(cp.rows) - 8
+		off := int32(0)
+		if maxScroll > 0 {
+			off = (visibleH - thumbH) * int32(cp.scroll) / int32(maxScroll)
+		}
+		thumb := box(track.Left, track.Top+off, px(6), thumbH)
+		aaFillRoundRect(dc, p, thumb, px(3), pal.BorderStrong)
+	}
+	if len(cp.rows) > 0 && cp.sel >= 0 && cp.sel < len(cp.rows) && cp.rows[cp.sel].kind != sqltext.CompletionKeyword {
 		bar := box(cp.rect.Left, cp.rect.Bottom-px(25), cp.rect.Right-cp.rect.Left, px(25))
 		aaFillRoundRect(dc, p, bar, px(0), pal.Surface2)
 		p.hLine(dc, bar.Left, bar.Top, bar.Right-bar.Left, pal.Border)
-		detail := cp.rows[cp.sel].detail
+		row := cp.rows[cp.sel]
+		detail := row.comment
+		if detail != "" && row.meta != "" {
+			detail += " — " + row.meta
+		}
 		if detail == "" {
-			detail = cp.rows[cp.sel].label
+			if row.detail != "" {
+				detail = row.detail
+			} else {
+				detail = row.label
+			}
 		}
 		p.textLeft(dc, box(bar.Left+px(10), bar.Top, bar.Right-bar.Left-px(150), bar.Bottom-bar.Top), p.status, pal.Text2, detail)
 		p.textRight(dc, box(bar.Left, bar.Top, bar.Right-bar.Left-px(10), bar.Bottom-bar.Top), p.status, pal.Text3, "Tab / Enter 补全")
 	}
 }
-
 func completionBadgeColors(kind sqltext.CompletionKind, pal wsPalette) (bg, fg uint32) {
 	switch kind {
 	case sqltext.CompletionColumn:
@@ -321,13 +347,33 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 		return 0
-	case 0x0202: // LBUTTONUP
+	case 0x0202: // LBUTTONUP：先选中，再次点击已选中项才补全
 		if d != nil && d.completionPopup.hover >= 0 {
-			d.completionPopup.sel = d.completionPopup.hover
+			cp := &d.completionPopup
+			target := cp.scroll + cp.hover
+			if target != cp.sel {
+				cp.sel = target
+				invalidatePopup(hwnd, nil)
+			} else {
+				d.commitCompletionSelection()
+			}
+		}
+		return 0
+	case 0x0203: // LBUTTONDBLCLK：双击直接补全
+		if d != nil && d.completionPopup.hover >= 0 {
+			d.completionPopup.sel = d.completionPopup.scroll + d.completionPopup.hover
 			d.commitCompletionSelection()
 		}
 		return 0
-	case 0x020A:
+	case 0x020A: // WHEEL：滚动候选
+		if d != nil {
+			cp := &d.completionPopup
+			delta := int32(int16(uint16(wParam >> 16)))
+			maxScroll := max(0, len(cp.rows)-8)
+			step := int(delta / 120)
+			cp.scroll = max(0, min(maxScroll, cp.scroll-step))
+			invalidatePopup(hwnd, nil)
+		}
 		return 0
 	case 0x0002:
 		releasePopupBuffer(hwnd)
@@ -385,22 +431,22 @@ func (d *nativeWindow) completionNavHandler(kind int) bool {
 	case 0x26: // Up
 		if cp.sel > 0 {
 			cp.sel--
-			invalidate(cp.hwnd)
+			d.ensureCompletionVisible()
 		}
 		return true
 	case 0x28: // Down
 		if cp.sel < len(cp.rows)-1 {
 			cp.sel++
-			invalidate(cp.hwnd)
+			d.ensureCompletionVisible()
 		}
 		return true
 	case 0x21: // PageUp
 		cp.sel = max(0, cp.sel-8)
-		invalidate(cp.hwnd)
+		d.ensureCompletionVisible()
 		return true
 	case 0x22: // PageDown
 		cp.sel = min(len(cp.rows)-1, cp.sel+8)
-		invalidate(cp.hwnd)
+		d.ensureCompletionVisible()
 		return true
 	case 5: // Tab / Enter
 		d.commitCompletionSelection()
@@ -442,4 +488,21 @@ func (d *nativeWindow) commitCompletionSelection() {
 	if follow {
 		d.updateSQLCompletion(v.session, v.pane, false)
 	}
+}
+
+// ensureCompletionVisible 让选中项保持在 8 行视口内并重绘。
+func (d *nativeWindow) ensureCompletionVisible() {
+	cp := &d.completionPopup
+	if !cp.open {
+		return
+	}
+	if cp.sel < cp.scroll {
+		cp.scroll = cp.sel
+	}
+	if cp.sel >= cp.scroll+8 {
+		cp.scroll = cp.sel - 7
+	}
+	maxScroll := max(0, len(cp.rows)-8)
+	cp.scroll = max(0, min(maxScroll, cp.scroll))
+	invalidatePopup(cp.hwnd, nil)
 }
