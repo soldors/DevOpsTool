@@ -151,7 +151,7 @@ func (d *nativeWindow) closeMenuPopup() {
 
 func (d *nativeWindow) menuPopupInvalidate() {
 	if d.explorerMenuHwnd != 0 {
-		invalidate(d.explorerMenuHwnd)
+		invalidatePopup(d.explorerMenuHwnd, nil)
 	}
 }
 
@@ -173,7 +173,8 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
-			d.paintMenuPopup(dc)
+			w, h := int32(d.explorerMenu.rect.Right), int32(d.explorerMenu.rect.Bottom)
+			popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintMenuPopup(mem) })
 		}
 		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
@@ -181,7 +182,6 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			d.explorerMenuMouseMove(x, y)
-			d.menuPopupInvalidate()
 		}
 		return 0
 	case 0x0202: // WM_LBUTTONUP
@@ -200,6 +200,17 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			d.closeMenuPopup()
 		}
+		return 0
+	case 0x02A3: // WM_MOUSELEAVE
+		if d != nil {
+			if d.explorerMenu.hover != -1 {
+				d.explorerMenu.hover = -1
+				invalidatePopup(hwnd, nil)
+			}
+		}
+		return 0
+	case 0x0002: // WM_DESTROY
+		releasePopupBuffer(hwnd)
 		return 0
 	case 0x020A: // WM_MOUSEWHEEL
 		if d != nil {

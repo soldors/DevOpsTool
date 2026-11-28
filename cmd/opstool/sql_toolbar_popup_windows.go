@@ -37,6 +37,7 @@ type toolPopup struct {
 	hover     int
 	focus     int
 	rect      wapi.RECT
+	tracking  bool
 	itemRects []wapi.RECT
 }
 
@@ -315,7 +316,8 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		dc, _, _ := toolBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
-			d.paintToolPopup(dc)
+			w, h := int32(d.toolPopup.rect.Right), int32(d.toolPopup.rect.Bottom)
+			popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintToolPopup(mem) })
 		}
 		toolEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
@@ -329,11 +331,28 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					break
 				}
 			}
-			if hover != d.toolPopup.hover {
-				d.toolPopup.hover = hover
-				invalidate(hwnd)
+			if !d.toolPopup.tracking {
+				d.toolPopup.tracking = true
+				trackPopupLeave(hwnd)
+			}
+			if hover == d.toolPopup.hover {
+				return 0 // 同一热区内移动：不触发任何重绘
+			}
+			d.toolPopup.hover = hover
+			invalidatePopup(hwnd, nil)
+		}
+		return 0
+	case 0x02A3: // WM_MOUSELEAVE
+		if d != nil {
+			d.toolPopup.tracking = false
+			if d.toolPopup.hover != -1 {
+				d.toolPopup.hover = -1
+				invalidatePopup(hwnd, nil)
 			}
 		}
+		return 0
+	case 0x0002: // WM_DESTROY
+		releasePopupBuffer(hwnd)
 		return 0
 	case 0x0202: // WM_LBUTTONUP
 		if d != nil {
