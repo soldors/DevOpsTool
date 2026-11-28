@@ -180,26 +180,96 @@ func journalPathsWithin(dir string, journal *importJournal) bool {
 			normWorkspacePath(jf.StagedPath) != normWorkspacePath(filepath.Join(journal.StageDir, jf.Name)) {
 			return false // 暂存文件与暂存目录/条目错配
 		}
-		// 符号链接与目录联接解析：存在的路径解析后仍必须在工作区内。
+		// 符号链接与目录联接解析 + 实际类型/归属核验（G94）：存在的
+		// 路径必须是可信普通文件且解析后仍在工作区内；无法确认类型、
+		// 解析失败或归属不符一律拒绝（缺失文件按事务状态与恢复证据
+		// 规则处理，不在此拦截）。
 		for _, p := range []string{jf.TargetPath, jf.BackupPath, jf.StagedPath} {
-			if p != "" && !resolvedWithin(dir, p) {
+			if p == "" {
+				continue
+			}
+			if !resolvedWithin(dir, p) {
 				return false
+			}
+			if _, statErr := os.Lstat(p); statErr == nil {
+				if !existingPathIsTrustedPlainFile(dir, p) {
+					return false
+				}
 			}
 		}
 	}
 	return true
 }
 
-// validStageDir 校验暂存目录：必须是工作区下 .wspstage- 前缀的子目录。
+// existingPathIsTrustedPlainDir 校验存在的路径是真实普通目录：非符号
+// 链接、非目录联接（解析后必须仍等于自身）、位于工作区内。
+func existingPathIsTrustedPlainDir(dir, path string) bool {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return false // 无法确认类型
+	}
+	if !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+		return false // 普通文件/符号链接
+	}
+	if !resolvedSelfEqual(path) {
+		return false // 目录联接（解析目标 ≠ 自身，即使仍在工作区内）
+	}
+	return resolvedWithin(dir, path)
+}
+
+// existingPathIsTrustedPlainFile 校验存在的路径是可信普通文件：非符号
+// 链接/目录、解析后等于自身（目录联接拒绝）、位于工作区内。
+func existingPathIsTrustedPlainFile(dir, path string) bool {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return false // 无法确认类型
+	}
+	if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return false // 符号链接/目录联接/目录
+	}
+	if !resolvedSelfEqual(path) {
+		return false // 解析目标 ≠ 自身（联接或链接）
+	}
+	return resolvedWithin(dir, path)
+}
+
+// resolvedSelfEqual 报告路径经符号链接/目录联接解析后是否仍等于自身
+// （归一化比较）。解析失败视为不等（保守拒绝）。
+func resolvedSelfEqual(path string) bool {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return false
+	}
+	return normWorkspacePath(resolved) == normWorkspacePath(abs)
+}
+
+// validStageDir 校验暂存目录（G94）：必须是工作区根目录下、符合本次
+// 事务命名规则（.wspstage- 前缀）的直接子目录；路径存在时必须是真实
+// 普通目录——普通文件、符号链接与目录联接一律拒绝（即使解析目标
+// 仍在工作区内）。
 func validStageDir(dir, stageDir string) bool {
 	norm := normWorkspacePath(stageDir)
 	normRoot := normWorkspacePath(dir)
 	if norm == normRoot || !pathWithin(dir, stageDir) {
 		return false // 根目录自身或越界
 	}
-	base := filepath.Base(norm)
-	if !strings.HasPrefix(base, stagePrefix) {
+	rel, err := filepath.Rel(normRoot, norm)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") ||
+		strings.Contains(rel, string(filepath.Separator)) {
+		return false // 不是工作区根目录的直接子目录
+	}
+	if !strings.HasPrefix(rel, stagePrefix) {
 		return false // 非本次导入的暂存子目录
+	}
+	if _, lerr := os.Lstat(stageDir); lerr == nil {
+		// 路径存在：必须是真实普通目录。
+		if !existingPathIsTrustedPlainDir(dir, stageDir) {
+			return false
+		}
 	}
 	return resolvedWithin(dir, stageDir)
 }

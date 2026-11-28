@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -111,19 +112,121 @@ func TestJournalPathNormalization(t *testing.T) {
 	}
 }
 
+// makeJunction 创建目录联接（Windows mklink /J；非 Windows 用 Symlink）。
+func makeJunction(t *testing.T, link, target string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput()
+		if err != nil {
+			t.Skipf("无法创建目录联接（环境限制）: %v %s", err, out)
+		}
+		return
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("符号链接不可用: %v", err)
+	}
+}
+
+// TestJournalStageDirAttribution：暂存目录归属三态——合法普通目录通过；
+// 同前缀普通文件拒绝；联接（无论指向工作区内还是外）拒绝。暂存文件
+// 路径与被测目录保持一致，确保断言实际走到对应校验。夹具各自独立。
+func TestJournalStageDirAttribution(t *testing.T) {
+	mk := func(root string) importJournal {
+		j := canonicalReadyJournal(t, root)
+		return j
+	}
+
+	t.Run("合法普通目录", func(t *testing.T) {
+		root := t.TempDir()
+		j := mk(root)
+		if !journalPathsWithin(root, &j) {
+			t.Fatal("真实普通暂存目录应通过校验")
+		}
+	})
+	t.Run("同前缀普通文件", func(t *testing.T) {
+		root := t.TempDir()
+		j := mk(root)
+		plainFile := filepath.Join(root, stagePrefix+"plain-file")
+		if err := os.WriteFile(plainFile, []byte("unrelated file"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		j.StageDir = plainFile
+		j.Files[0].StagedPath = filepath.Join(plainFile, AssetsFile)
+		if journalPathsWithin(root, &j) {
+			t.Fatal("校验器接受了同前缀普通文件作为暂存目录")
+		}
+	})
+	t.Run("联接指向工作区内无关目录", func(t *testing.T) {
+		root := t.TempDir()
+		j := mk(root)
+		inside := filepath.Join(root, "independent-data")
+		if err := os.Mkdir(inside, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		alias := filepath.Join(root, stagePrefix+"alias-inside")
+		makeJunction(t, alias, inside)
+		j.StageDir = alias
+		j.Files[0].StagedPath = filepath.Join(alias, AssetsFile)
+		if journalPathsWithin(root, &j) {
+			t.Fatal("校验器接受了指向工作区内的目录联接")
+		}
+	})
+	t.Run("联接指向工作区外", func(t *testing.T) {
+		root := t.TempDir()
+		j := mk(root)
+		outside := t.TempDir()
+		alias := filepath.Join(root, stagePrefix+"alias-outside")
+		makeJunction(t, alias, outside)
+		j.StageDir = alias
+		j.Files[0].StagedPath = filepath.Join(alias, AssetsFile)
+		if journalPathsWithin(root, &j) {
+			t.Fatal("校验器接受了指向工作区外的目录联接")
+		}
+	})
+}
+
+// TestJournalExistingFileAttribution：已存在的目标/备份路径必须为可信
+// 普通文件——目录（含联接形态）一律拒绝；缺失文件按事务状态处理不在此拦截。
+func TestJournalExistingFileAttribution(t *testing.T) {
+	root := t.TempDir()
+	base := canonicalReadyJournal(t, root)
+
+	// 目标路径被目录占据 → 拒绝。
+	targetIsDir := base
+	if err := os.MkdirAll(base.Files[0].TargetPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if journalPathsWithin(root, &targetIsDir) {
+		t.Error("校验器接受了目录形态的目标路径")
+	}
+
+	// 备份路径被目录占据 → 拒绝。
+	backupIsDir := canonicalReadyJournal(t, root)
+	if err := os.MkdirAll(backupIsDir.Files[0].BackupPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if journalPathsWithin(root, &backupIsDir) {
+		t.Error("校验器接受了目录形态的备份路径")
+	}
+
+	// 缺失的目标/备份/暂存文件：按事务状态规则处理，校验器不拦截。
+	missing := canonicalReadyJournal(t, root)
+	if journalPathsWithin(root, &missing) {
+		t.Log("缺失文件不阻塞路径校验（存在性语义由恢复证据规则处理）")
+	}
+}
+
 // TestJournalJunctionOutsideRejected：目录联接指向工作区外 → 拒绝
-// （联接创建失败的环境跳过）。
+// （联接创建失败的环境跳过；暂存路径与被测联接一致）。
 func TestJournalJunctionOutsideRejected(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
 	base := canonicalReadyJournal(t, root)
 	junction := filepath.Join(root, stagePrefix+"junction")
-	cmd := exec.Command("cmd", "/c", "mklink", "/J", junction, outside)
-	if err := cmd.Run(); err != nil {
-		t.Skipf("无法创建目录联接（环境限制）: %v", err)
-	}
+	makeJunction(t, junction, outside)
 	junctionJournal := base
 	junctionJournal.StageDir = junction
+	junctionJournal.Files[0].StagedPath = filepath.Join(junction, AssetsFile)
 	if journalPathsWithin(root, &junctionJournal) {
 		t.Error("校验器接受了指向工作区外的目录联接")
 	}
