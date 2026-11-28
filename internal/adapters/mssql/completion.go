@@ -1,0 +1,157 @@
+package mssql
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+	"opstool/internal/core/sqltext"
+)
+
+const (
+	mssqlCompletionTimeout = 5 * time.Second
+	mssqlCompletionLimit   = 512
+)
+
+const completionSchemaFilter = ` AND s.name = COALESCE(NULLIF(@schema, N''), COALESCE(SCHEMA_NAME(SCHEMA_ID()), N'dbo'))`
+const completionPrefixFilter = ` AND (@prefix = N'' OR o.name LIKE @pattern ESCAPE @escape)`
+
+// Complete 实现 browse.CompletionCatalogReader；目录查询沿用 SQL Server 元数据可见性与排序规则。
+func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core.Secrets, req browse.CompletionRequest) ([]sqltext.CompletionItem, error) {
+	if target.Driver != core.DriverMSSQL {
+		return nil, core.NewError(core.ErrInvalid, "mssql.completion", "补全目标不是 SQL Server", nil)
+	}
+	if req.List == browse.CompletionColumns && req.Table == "" {
+		return nil, core.NewError(core.ErrInvalid, "mssql.completion", "缺少补全对象名称", nil)
+	}
+	database := target.Database
+	if database == "" {
+		database = "master"
+	}
+	if strings.IndexByte(database, 0) >= 0 || strings.IndexByte(req.Schema, 0) >= 0 || strings.IndexByte(req.Table, 0) >= 0 {
+		return nil, core.NewError(core.ErrInvalid, "mssql.completion", "补全范围包含非法字符", nil)
+	}
+	query, args, err := completionQuery(database, req)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, mssqlCompletionTimeout)
+	defer cancel()
+	db, err := a.open(ctx, target, secrets)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, classify(err, "mssql.completion", secrets)
+	}
+	defer rows.Close()
+	var items []sqltext.CompletionItem
+	for rows.Next() {
+		item, err := scanCompletionItem(rows, target, database, req.List)
+		if err != nil {
+			return nil, classify(err, "mssql.completion", secrets)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, classify(err, "mssql.completion", secrets)
+	}
+	return items, nil
+}
+
+func completionQuery(database string, req browse.CompletionRequest) (string, []any, error) {
+	ident := quoteIdent(database)
+	args := []any{
+		sql.Named("schema", req.Schema),
+		sql.Named("prefix", req.Prefix),
+		sql.Named("pattern", likePattern(req.Prefix)),
+		sql.Named("escape", likeEscape),
+		sql.Named("table", req.Table),
+		sql.Named("limit", mssqlCompletionLimit),
+	}
+	switch req.List {
+	case browse.CompletionRelations:
+		return `SELECT TOP (@limit) s.name, o.name, o.object_id, o.type
+FROM ` + ident + `.sys.objects o
+JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
+WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V')` + completionSchemaFilter + completionPrefixFilter + `
+ORDER BY s.name, o.name, o.object_id`, args, nil
+	case browse.CompletionFunctions:
+		return `SELECT TOP (@limit) s.name, o.name, o.object_id, o.type
+FROM ` + ident + `.sys.objects o
+JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
+WHERE o.is_ms_shipped = 0 AND o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF')` + completionSchemaFilter + completionPrefixFilter + `
+ORDER BY s.name, o.name, o.object_id`, args, nil
+	case browse.CompletionProcedures:
+		return `SELECT TOP (@limit) s.name, o.name, o.object_id, o.type
+FROM ` + ident + `.sys.objects o
+JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
+WHERE o.is_ms_shipped = 0 AND o.type IN ('P', 'PC')` + completionSchemaFilter + completionPrefixFilter + `
+ORDER BY s.name, o.name, o.object_id`, args, nil
+	case browse.CompletionColumns:
+		return `SELECT TOP (@limit) s.name, o.name, o.object_id, c.name, c.column_id, ty.name, c.is_nullable
+FROM ` + ident + `.sys.columns c
+JOIN ` + ident + `.sys.objects o ON o.object_id = c.object_id
+JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
+JOIN ` + ident + `.sys.types ty ON ty.user_type_id = c.user_type_id
+WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V') AND o.name = @table AND c.name LIKE @pattern ESCAPE @escape` + completionSchemaFilter + `
+ORDER BY s.name, o.name, c.column_id`, args, nil
+	default:
+		return "", nil, core.NewError(core.ErrInvalid, "mssql.completion", "未知补全目录类型", nil)
+	}
+}
+
+func scanCompletionItem(rows *sql.Rows, target core.Target, database string, list browse.CompletionList) (sqltext.CompletionItem, error) {
+	var schema, name, code string
+	var objectID int64
+	item := sqltext.CompletionItem{}
+	if list == browse.CompletionColumns {
+		var columnID int64
+		var typeName string
+		var nullable bool
+		if err := rows.Scan(&schema, &name, &objectID, &item.Name, &columnID, &typeName, &nullable); err != nil {
+			return item, err
+		}
+		entry := browse.ExplorerEntry{Kind: browse.ExplorerColumn, Database: database, Schema: schema,
+			Parent: name, Name: item.Name, OID: uint32(columnID)}
+		item.Kind, item.Key = sqltext.CompletionColumn, entry.Key(target.AssetID)
+		item.Detail = typeName
+		if nullable {
+			item.Detail += " NULL"
+		} else {
+			item.Detail += " NOT NULL"
+		}
+		return item, nil
+	}
+	if err := rows.Scan(&schema, &name, &objectID, &code); err != nil {
+		return item, err
+	}
+	item.Name, item.Detail = name, schema
+	entry := browse.ExplorerEntry{Database: database, Schema: schema, Name: name, OID: uint32(objectID)}
+	switch list {
+	case browse.CompletionRelations:
+		entry.Kind, item.Kind = browse.ExplorerTable, sqltext.CompletionTable
+		if code == "V" {
+			entry.Kind = browse.ExplorerView
+		}
+		item.Detail += " · 表 / 视图"
+	case browse.CompletionFunctions:
+		entry.Kind, item.Kind = browse.ExplorerFunction, sqltext.CompletionFunction
+		item.Detail += " · " + functionTypeLabel(code)
+	case browse.CompletionProcedures:
+		entry.Kind, item.Kind = browse.ExplorerProcedure, sqltext.CompletionProcedure
+		item.Detail += " · 存储过程"
+	default:
+		return item, fmt.Errorf("unsupported completion list %q", list)
+	}
+	item.Key = entry.Key(target.AssetID)
+	return item, nil
+}
+
+var _ browse.CompletionCatalogReader = (*Adapter)(nil)

@@ -15,18 +15,20 @@ import (
 	"time"
 
 	"opstool/internal/core"
+	"opstool/internal/core/browse"
 )
 
 // Request 是一次执行的冻结请求。提交后调用方不得修改其字段。
 type Request struct {
-	SessionID  core.SessionID `json:"sessionId"`
-	Generation uint64         `json:"generation"` // 会话代次；换代后结果作废
-	Target     core.Target    `json:"target"`     // 冻结的执行目标
-	SQL        string         `json:"sql"`        // 已定位的单条语句
-	Preview    int            `json:"preview"`    // 行数上限；<=0 用默认 10,000
-	Timeout    time.Duration  `json:"timeout"`    // <=0 用默认 30s
-	Attempt    int            `json:"attempt,omitempty"`
-	RetryOf    core.RunID     `json:"retryOf,omitempty"`
+	SessionID  core.SessionID               `json:"sessionId"`
+	Generation uint64                       `json:"generation"` // 会话代次；换代后结果作废
+	Target     core.Target                  `json:"target"`     // 冻结的执行目标
+	SQL        string                       `json:"sql"`        // 已定位的单条语句
+	Preview    int                          `json:"preview"`    // 行数上限；<=0 用默认 10,000
+	Object     *browse.ObjectPreviewRequest `json:"object,omitempty"`
+	Timeout    time.Duration                `json:"timeout"` // <=0 用默认 30s
+	Attempt    int                          `json:"attempt,omitempty"`
+	RetryOf    core.RunID                   `json:"retryOf,omitempty"`
 }
 
 // Result 是一次成功执行的结果。
@@ -78,16 +80,42 @@ func Validate(req Request) *core.Error {
 		return core.NewError(core.ErrInvalid, "exec.run", "执行目标地址不完整", nil)
 	case req.Target.CredentialRef == "":
 		return core.NewError(core.ErrInvalid, "exec.run", "执行目标缺少凭据引用", nil)
-	case req.SQL == "":
-		return core.NewError(core.ErrInvalid, "exec.run", "语句为空", nil)
 	case req.Attempt < 0:
 		return core.NewError(core.ErrInvalid, "exec.run", "重试次数不能为负数", nil)
+	case req.Object != nil && req.SQL != "":
+		return core.NewError(core.ErrInvalid, "exec.preview", "对象预览不接受 SQL 文本", nil)
+	case req.Object != nil && (req.Object.Limit < 0 || req.Object.Limit > core.PreviewRowLimit):
+		return core.NewError(core.ErrInvalid, "exec.preview", "对象预览行数超出允许范围", nil)
+	case req.Object != nil:
+		if err := req.Object.Object.Validate(); err != nil {
+			return err
+		}
+		if req.Object.Object.AssetID != req.Target.AssetID || req.Object.Object.Driver != req.Target.Driver {
+			return core.NewError(core.ErrInvalid, "exec.preview", "对象引用与执行目标不一致", nil)
+		}
+		if req.Object.Object.Kind != browse.ObjectTable && req.Object.Object.Kind != browse.ObjectView {
+			return core.NewError(core.ErrInvalid, "exec.preview", "对象预览只允许表或视图", nil)
+		}
+	case req.SQL == "":
+		return core.NewError(core.ErrInvalid, "exec.run", "语句为空", nil)
 	}
 	return nil
 }
 
-// Run 同步执行一条语句（G08）。快照不可变；错误为分类错误。
+func freezeRequest(req Request) Request {
+	if req.Object != nil {
+		object := *req.Object
+		if object.Limit == 0 {
+			object.Limit = browse.DefaultObjectPreviewLimit
+		}
+		req.Object = &object
+	}
+	return req
+}
+
+// Run 同步执行一条语句或受限对象预览。快照不可变；错误为分类错误。
 func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
+	req = freezeRequest(req)
 	if err := Validate(req); err != nil {
 		return nil, err
 	}
@@ -96,6 +124,11 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 	s.mu.Unlock()
 	if !ok {
 		return nil, core.NewError(core.ErrInvalid, "exec.run", "该驱动的执行不可用", nil)
+	}
+	if req.Object != nil {
+		if _, ok := runner.(browse.ObjectPreviewRunner); !ok {
+			return nil, core.NewError(core.ErrInvalid, "exec.preview", "该驱动不支持受限对象预览", nil)
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, classifyCtx("exec.run", err)
@@ -108,14 +141,21 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 
 	runCtx, cancel := context.WithTimeout(ctx, timeoutOf(req))
 	defer cancel()
-	snapshot, err := runner.RunQuery(runCtx, req.Target, secrets, req.SQL, previewOf(req))
+	var snapshot *core.ResultSnapshot
+	if req.Object != nil {
+		snapshot, err = runner.(browse.ObjectPreviewRunner).RunObjectPreview(runCtx, req.Target, secrets, *req.Object)
+	} else {
+		snapshot, err = runner.RunQuery(runCtx, req.Target, secrets, req.SQL, previewOf(req))
+	}
 	if err != nil {
 		return nil, wrapExec("exec.run", err)
 	}
 	// 回填请求侧上下文（驱动不知道会话与代次）。
 	snapshot.RunID = core.NewRunID()
 	snapshot.Target = req.Target
-	snapshot.SQL = req.SQL
+	if req.SQL != "" {
+		snapshot.SQL = req.SQL
+	}
 	if snapshot.Permission == "" {
 		snapshot.Permission = core.PermissionUnknown
 	}

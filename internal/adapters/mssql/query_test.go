@@ -1,6 +1,9 @@
 package mssql
 
 import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +45,71 @@ func TestHexPreviewTruncatesLongValues(t *testing.T) {
 	short := hexPreview([]byte{1, 2, 3})
 	if short != "0x010203" {
 		t.Fatalf("short preview=%q", short)
+	}
+}
+
+func TestRunQueryReadOnlyAndProgress(t *testing.T) {
+	target := core.Target{Driver: core.DriverMSSQL, Host: "query-fixture.invalid", Port: 1433,
+		Database: "demo", ConnectUser: "reader"}
+	connector := &previewConnector{columns: []string{"id", "label"}, types: []string{"bigint", "nvarchar"},
+		values: [][]driver.Value{{int64(1), "alpha"}, {int64(2), "中文"}}}
+	db := sql.OpenDB(connector)
+	key := poolKey(target, nil)
+	poolMu.Lock()
+	previous, existed := pools[key]
+	pools[key] = db
+	poolMu.Unlock()
+	t.Cleanup(func() {
+		poolMu.Lock()
+		if existed {
+			pools[key] = previous
+		} else {
+			delete(pools, key)
+		}
+		poolMu.Unlock()
+		_ = db.Close()
+	})
+
+	adapter := New()
+	query := "SELECT [id], [label] FROM [dbo].[fixture]"
+	snapshot, err := adapter.RunQuery(context.Background(), target, nil, query, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.SQL != query || snapshot.Permission != core.PermissionReadOnly || snapshot.ReadRows != 2 || len(snapshot.Rows) != 2 {
+		t.Fatalf("read-only text query snapshot: %+v", snapshot)
+	}
+	if snapshot.Rows[0][0].Text != "1" || snapshot.Rows[1][1].Text != "中文" {
+		t.Fatalf("text query values changed: %+v", snapshot.Rows)
+	}
+
+	reports := 0
+	progressSnapshot, err := adapter.RunQueryWithProgress(context.Background(), target, nil, query, 10, func(rows int, truncated bool) {
+		reports++
+		if rows != 1 || truncated {
+			t.Fatalf("first-row progress=(%d,%v)", rows, truncated)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reports != 1 || progressSnapshot.ReadRows != 2 || len(connector.queries) != 2 {
+		t.Fatalf("progress callback or query dispatch changed: reports=%d queries=%q", reports, connector.queries)
+	}
+}
+
+func TestRunQueryRejectsWritesBeforeConnecting(t *testing.T) {
+	adapter := New()
+	target := core.Target{Driver: core.DriverMSSQL, Host: "write-fixture.invalid", Port: 1433, Database: "demo"}
+	for _, query := range []string{
+		"INSERT INTO [dbo].[fixture] ([id]) VALUES (1)",
+		"UPDATE [dbo].[fixture] SET [id] = 2",
+		"DELETE FROM [dbo].[fixture]",
+		"CREATE TABLE [dbo].[forbidden] ([id] int)",
+	} {
+		if _, err := adapter.RunQuery(context.Background(), target, nil, query, 10); !core.IsKind(err, core.ErrPermission) {
+			t.Fatalf("write query %q was not rejected: %v", query, err)
+		}
 	}
 }
 

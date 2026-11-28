@@ -2,6 +2,8 @@ package exec
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"opstool/internal/core"
@@ -40,9 +42,13 @@ func (s *Service) diagnostic(active *activeRun, stage DiagnosticStage, rows int,
 	}
 	if err != nil {
 		diag.ErrorKind = err.Kind
-		diag.Message = err.Message
-		if diag.Message == "" {
-			diag.Message = diagnosticMessage(err.Kind)
+		diag.Message = diagnosticMessage(err.Kind)
+		var serverError interface {
+			SQLErrorNumber() int32
+			SQLErrorLineNo() int32
+		}
+		if errors.As(err, &serverError) {
+			diag.Message += fmt.Sprintf("（SQL Server 错误 %d，第 %d 行）", serverError.SQLErrorNumber(), serverError.SQLErrorLineNo())
 		}
 	}
 	return diag
