@@ -67,6 +67,11 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 			d.explorerHit(active, "explorer-toggle-pane", ""), "›", "展开对象浏览器")
 		return
 	}
+	// 没有打开标签页时仍展示完整的对象浏览器（连接列表），避免退回旧版资源管理器。
+	if d.app.module == moduleSQL && d.explorerV4 && active == nil {
+		d.paintExplorerV4(dc, r, &session{id: -1, explorer: explorerSession{}, view: defaultView()})
+		return
+	}
 	if explorer && d.explorerV4 {
 		// v4：按 HTML 原型重构的对象浏览器（三视图 + 双行连接节点 + 底部切换栏）。
 		d.paintExplorerV4(dc, r, active)

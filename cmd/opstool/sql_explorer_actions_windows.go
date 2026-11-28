@@ -22,6 +22,13 @@ type explorerMenuItem struct {
 }
 
 func (d *nativeWindow) explorerAction(a action) {
+	if d.app.currentSession() == nil {
+		// 无标签页时点击连接卡片：直接新建绑定该连接的查询标签。
+		if a.kind == "explorer-select-conn" && a.a != "" {
+			d.newExplorerQuery(a.a, "", "查询", "")
+		}
+		return
+	}
 	s := d.app.currentSession()
 	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL ||
 		d.connPicker.open || d.queryClosePrompt || a.n != s.id {
