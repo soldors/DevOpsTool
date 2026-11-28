@@ -370,6 +370,9 @@ func (d *nativeWindow) onSQLCompletionBrowse(ev core.Event) bool {
 		d.cacheSQLCompletion(load.scope, result.Suggestions, sqlCompletionTTL)
 	}
 	if view := state.view; view != nil && d.validSQLCompletion(view) && slices.Contains(view.requests, load.scope) {
+		if result != nil && len(result.Suggestions) > 0 {
+			d.mergeCompletionSuggestions(view, result.Suggestions)
+		}
 		d.paintSQLCompletion(view, true)
 		if state.timer == nil {
 			d.fetchSQLCompletion(view)
@@ -758,4 +761,41 @@ func (d *nativeWindow) rankCompletionItemsScored(ctx *sqltext.CompletionContext,
 	for i := range items {
 		items[i] = ranked[i].item
 	}
+}
+
+// mergeCompletionSuggestions 把异步返回的元数据合并进本地全量候选，并按当前前缀原地刷新。
+func (d *nativeWindow) mergeCompletionSuggestions(view *sqlCompletionView, items []sqltext.CompletionItem) {
+	if view == nil || len(items) == 0 {
+		return
+	}
+	seen := make(map[string]bool, len(d.completionAll)+len(items))
+	for _, it := range d.completionAll {
+		seen[string(it.Kind)+"|"+it.Name+"|"+it.Detail+"|"+it.Table] = true
+	}
+	for _, it := range items {
+		key := string(it.Kind) + "|" + it.Name + "|" + it.Detail + "|" + it.Table
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		d.completionAll = append(d.completionAll, it)
+	}
+	if !d.completionPopup.open {
+		return
+	}
+	ctx := view.ctx
+	lower := strings.ToLower(ctx.Prefix)
+	filtered := make([]sqltext.CompletionItem, 0, len(d.completionAll))
+	for _, it := range d.completionAll {
+		if lower == "" || strings.Contains(strings.ToLower(it.Name), lower) {
+			filtered = append(filtered, it)
+		}
+	}
+	if len(filtered) == 0 {
+		return
+	}
+	d.rankCompletionItemsScored(&ctx, completionClause(view.text, ctx.Start), filtered)
+	filtered = filterCompletionDialect(filtered, string(view.target.Driver))
+	d.applyCompletionItems(view, ctx, filtered)
+	d.completionPrefix = ctx.Prefix
 }

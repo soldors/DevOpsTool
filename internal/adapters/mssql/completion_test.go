@@ -87,8 +87,8 @@ func TestCompletionQueriesAndStableIdentity(t *testing.T) {
 			values: [][]driver.Value{{"sales", "计算", int64(44), "TF"}}, names: []string{"计算"}},
 		{list: browse.CompletionProcedures, columns: []string{"schema", "name", "id", "type"},
 			values: [][]driver.Value{{"sales", "保存", int64(45), "P"}}, names: []string{"保存"}},
-		{list: browse.CompletionColumns, columns: []string{"schema", "table", "object", "column", "id", "type", "nullable"},
-			values: [][]driver.Value{{"sales", "订单", int64(42), "编号", int64(1), "bigint", false}}, names: []string{"编号"}},
+		{list: browse.CompletionColumns, columns: []string{"schema", "table", "object", "column", "id", "type", "nullable", "comment"},
+			values: [][]driver.Value{{"sales", "订单", int64(42), "编号", int64(1), "bigint", false, nil}}, names: []string{"编号"}},
 	} {
 		t.Run(string(tt.list), func(t *testing.T) {
 			connector := &completionConnector{columns: tt.columns, values: tt.values}

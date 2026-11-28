@@ -316,9 +316,17 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 				detail += " · " + row.comment
 			}
 		case sqltext.CompletionFunction, sqltext.CompletionProcedure:
-			detail = row.comment
-			if detail == "" {
-				detail = row.detail
+			schema := row.schema
+			if schema == "" && row.detail != "" && !strings.ContainsAny(row.detail, " ·") {
+				schema = row.detail
+			}
+			qualified := row.label
+			if schema != "" {
+				qualified = schema + "." + row.label
+			}
+			detail = qualified
+			if row.comment != "" {
+				detail += " · " + row.comment
 			}
 		}
 		if detail != "" {

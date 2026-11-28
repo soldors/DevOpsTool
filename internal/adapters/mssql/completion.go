@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -35,7 +36,7 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 	if strings.IndexByte(database, 0) >= 0 || strings.IndexByte(req.Schema, 0) >= 0 || strings.IndexByte(req.Table, 0) >= 0 {
 		return nil, core.NewError(core.ErrInvalid, "mssql.completion", "补全范围包含非法字符", nil)
 	}
-	query, args, err := completionQuery(database, req)
+	query, args, err := completionQueryWithComments(database, req, true)
 	if err != nil {
 		return nil, err
 	}
@@ -47,6 +48,14 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 	}
 	defer db.Close()
 	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil && req.List == browse.CompletionColumns {
+		// 权限/版本问题导致扩展属性不可读：记录日志并降级为不带注释的基础查询。
+		log.Printf("mssql completion: MS_Description query failed (%v), falling back to base column query", err)
+		baseQuery, baseArgs, qerr := completionQueryWithComments(database, req, false)
+		if qerr == nil {
+			rows, err = db.QueryContext(ctx, baseQuery, baseArgs...)
+		}
+	}
 	if err != nil {
 		return nil, classify(err, "mssql.completion", secrets)
 	}
@@ -66,6 +75,10 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 }
 
 func completionQuery(database string, req browse.CompletionRequest) (string, []any, error) {
+	return completionQueryWithComments(database, req, true)
+}
+
+func completionQueryWithComments(database string, req browse.CompletionRequest, withComments bool) (string, []any, error) {
 	ident := quoteIdent(database)
 	args := []any{
 		sql.Named("schema", req.Schema),
@@ -95,10 +108,15 @@ JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 WHERE o.is_ms_shipped = 0 AND o.type IN ('P', 'PC')` + completionSchemaFilter + completionPrefixFilter + `
 ORDER BY s.name, o.name, o.object_id`, args, nil
 	case browse.CompletionColumns:
-		return `SELECT TOP (@limit) s.name, o.name, o.object_id, c.name, c.column_id, ty.name, c.is_nullable,
-       CAST(ep.value AS nvarchar(4000))
+		commentExpr := `ISNULL(CONVERT(nvarchar(4000), ep.value), N'')`
+		join := `LEFT JOIN ` + ident + `.sys.extended_properties ep ON ep.class = 1 AND ep.name = N'MS_Description' AND ep.major_id = c.object_id AND ep.minor_id = c.column_id`
+		if !withComments {
+			commentExpr = `CAST(N'' AS nvarchar(4000))`
+			join = ``
+		}
+		return `SELECT TOP (@limit) s.name, o.name, o.object_id, c.name, c.column_id, ty.name, c.is_nullable, ` + commentExpr + `
 FROM ` + ident + `.sys.columns c
-LEFT JOIN ` + ident + `.sys.extended_properties ep ON ep.major_id = o.object_id AND ep.minor_id = c.column_id AND ep.name = N'MS_Description'
+` + join + `
 JOIN ` + ident + `.sys.objects o ON o.object_id = c.object_id
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 JOIN ` + ident + `.sys.types ty ON ty.user_type_id = c.user_type_id
@@ -137,7 +155,7 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 	if err := rows.Scan(&schema, &name, &objectID, &code); err != nil {
 		return item, err
 	}
-	item.Name, item.Detail = name, schema
+	item.Name, item.Detail, item.Schema = name, schema, schema
 	entry := browse.ExplorerEntry{Database: database, Schema: schema, Name: name, OID: uint32(objectID)}
 	switch list {
 	case browse.CompletionRelations:
@@ -160,3 +178,15 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 }
 
 var _ browse.CompletionCatalogReader = (*Adapter)(nil)
+
+// stripColumnComments 去掉扩展属性 JOIN 并保留同列数的空注释列（降级查询）。
+func stripColumnComments(query string) string {
+	joinStart := strings.Index(query, "LEFT JOIN ")
+	if joinStart >= 0 {
+		if joinEnd := strings.Index(query[joinStart:], "WHERE "); joinEnd > 0 {
+			query = query[:joinStart] + query[joinStart+joinEnd:]
+		}
+	}
+	query = strings.Replace(query, "ISNULL(CONVERT(nvarchar(4000), ep.value), N'')", "CAST(N'' AS nvarchar(4000))", 1)
+	return query
+}
