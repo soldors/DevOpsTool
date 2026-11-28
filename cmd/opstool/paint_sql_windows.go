@@ -49,8 +49,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖。
 	aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
 	aaStrokeRoundRect(dc, d.painter, resultCard, d.px(10), pal.Border, 1)
-	// 执行主按钮：最后绘制，确保不被任何历史绘制路径覆盖。
-	d.paintRunButtonFinal(dc, l)
+	// 执行主按钮已移至工具栏，标签栏右侧仅保留连接芯片与「新建查询」。
 
 }
 
@@ -351,16 +350,15 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 
 	s := d.app.currentSession()
 	var a *asset
-	var st status
 	if s != nil {
 		a = d.app.assetFor(s.assetID)
-		st = s.status
 	}
-	// 右侧：执行主按钮（渐变）+ 连接状态芯片。
-	runH := px(28)
-	runW := px(78)
-	runR := box(r.Right-px(10)-runW, r.Top+(r.Bottom-r.Top-runH)/2, runW, runH)
-	chipRight := runR.Left - px(8)
+	// 右侧固定区：新建查询按钮（常驻，永不参与标签裁剪）。
+	newLabel := "新建查询"
+	newW := px(11) + px(12) + px(6) + textWidth(dc, p.bodyStrong, newLabel) + px(11)
+	newH := px(28)
+	newR := box(r.Right-px(10)-newW, r.Top+(r.Bottom-r.Top-newH)/2, newW, newH)
+	chipRight := newR.Left - px(8)
 	target := "未绑定"
 	if a != nil {
 		target = a.name
@@ -374,9 +372,10 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	chipTextW := textWidth(dc, p.table, target)
 	chipW := min(px(230), max(px(96), chipTextW+px(34)))
 	chip := box(chipRight-chipW, r.Top+(r.Bottom-r.Top-chipH)/2, chipW, chipH)
-	d.paintSQLSessionTabs(dc, box(r.Left+px(10), r.Top, chip.Left-r.Left-px(18), r.Bottom-r.Top))
+	tabs := box(r.Left+px(10), r.Top, chip.Left-r.Left-px(20), r.Bottom-r.Top)
+	d.paintSQLSessionTabs(dc, tabs)
 
-	// .db-chip：surface-3 + 1px border + 状态圆点。
+	// 连接状态芯片（只读展示）。
 	aaFillRoundRect(dc, p, chip, px(6), pal.Surface3)
 	aaStrokeRoundRect(dc, p, chip, px(6), pal.Border, 1)
 	dotColor := pal.Text3
@@ -389,37 +388,24 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 		ink = pal.Text
 	}
 	p.textLeft(dc, box(chip.Left+px(21), chip.Top, chipW-px(28), chipH), p.table, ink, target)
-	// 纯只读上下文状态胶囊：不再作为连接选择入口。
 
-	// .btn-primary：纵向渐变 + 深色描边 + 白色播放三角。
-	enabled := s != nil && d.app.runningSession == -1
-	disabled := !enabled
-
-	// 主按钮：主题紫实心（渐变在部分 GDI+ 环境取色异常，改为稳定实现）。
-	runFill := uint32(0x4F46E5)
-	if pal.Dark {
-		runFill = 0x7C78F8
+	// + 新建查询：surface 底 + border-strong 边，Hover 切 accent-soft/accent。
+	hover := d.hoverIn(newR)
+	bg := pal.Surface
+	border := pal.BorderStrong
+	fg := pal.Text2
+	if hover {
+		bg, border, fg = pal.AccentSoft, pal.Accent, pal.Accent
 	}
-	if disabled {
-		runFill = pal.Surface3
-	}
-	aaFillRoundRect(dc, p, runR, px(7), runFill)
-	aaStrokeRoundRect(dc, p, runR, px(7), blendColor(pal.Accent, rgb(0, 0, 0), 0.22), 1)
-	label := "执行"
-	if st == statusRunning || st == statusConnecting {
-		label = "执行中…"
-	}
-	runInk := rgb(0xFF, 0xFF, 0xFF)
-	if disabled {
-		runInk = pal.Text3
-	}
-	tri := box(runR.Left+px(13), (runR.Top+runR.Bottom)/2-px(5), px(10), px(10))
-	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, runInk)
-	p.textLeft(dc, box(tri.Right+px(6), runR.Top, runR.Right-tri.Right-px(8), runH), p.bodyStrong, runInk, label)
-	if enabled {
-		d.hits.addFocus(runR, act("run", "", 0), "执行查询")
-	}
-	d.uiaSQL.run = runR
+	aaFillRoundRect(dc, p, newR, px(7), bg)
+	aaStrokeRoundRect(dc, p, newR, px(7), border, 1)
+	plus := px(12)
+	cx := newR.Left + px(11) + plus/2
+	cy := (newR.Top + newR.Bottom) / 2
+	aaLine(dc, cx-plus/2, cy, cx+plus/2, cy, fg, 1.5)
+	aaLine(dc, cx, cy-plus/2, cx, cy+plus/2, fg, 1.5)
+	p.textLeft(dc, box(newR.Left+px(11)+plus+px(6), newR.Top, newR.Right-newR.Left-px(28), newH), p.bodyStrong, fg, newLabel)
+	d.hits.addFocus(newR, act("tab-new", "", 0), "新建查询")
 }
 func sqlTargetCaption(a *asset) (string, bool) {
 	if a == nil {
@@ -431,96 +417,90 @@ func sqlTargetCaption(a *asset) (string, bool) {
 func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	p, px := d.painter, d.px
 	pal := d.ws()
-	tabH := px(31)
-	plusSize := px(26)
-	plus := box(r.Right-plusSize, r.Bottom-tabH, plusSize, plusSize)
-	limit := plus.Left - px(6)
 	sessions := d.app.sessions
+	if len(sessions) == 0 || r.Right <= r.Left {
+		return
+	}
+	tabH := px(31)
+	gap := px(2)
 	widths := make([]int32, len(sessions))
 	var total int32
 	for i, sess := range sessions {
 		widths[i] = min(px(220), max(px(120), textWidth(dc, p.body, sess.name)+px(52)))
-		total += widths[i] + px(2)
+		total += widths[i] + gap
 	}
-	x := r.Left
-	first := 0
-	if len(sessions) > 1 && total > limit-x {
-		for _, control := range []struct {
-			glyph, label string
-			direction    int
-		}{{"‹", "上一个查询标签", -1}, {"›", "下一个查询标签", 1}} {
-			button := box(x, r.Bottom-tabH, px(22), tabH)
-			d.wsGhostButton(dc, button, control.glyph, true, false, pal)
-			d.hits.addFocus(button, act("tab-cycle", "", control.direction), control.label)
-			x = button.Right + px(2)
-		}
-		first = min(len(sessions)-1, max(0, d.app.active))
-		budget := limit - x - widths[first]
-		for first > 0 && widths[first-1]+px(2) <= budget {
-			budget -= widths[first] + px(2)
-			first--
-		}
+	avail := r.Right - r.Left
+	maxScroll := max(0, total-gap-avail)
+	// 激活标签自动滚入可视范围。
+	var before int32
+	for i := 0; i < d.app.active && i < len(widths); i++ {
+		before += widths[i] + gap
 	}
-	for i := first; i < len(sessions) && limit-x >= px(34); i++ {
-		w := min(widths[i], limit-x)
-		tab := box(x, r.Bottom-tabH, w, tabH)
-		active := i == d.app.active
-		// 卡片式页签：底部与工具栏衔接，上方圆角 7。
-		if active {
-			aaFillRoundRect(dc, p, tab, px(7), pal.Surface)
-			aaLine(dc, tab.Left, tab.Top+1, tab.Right, tab.Top+1, pal.Border, 1)
-			aaLine(dc, tab.Left, tab.Top+1, tab.Left, tab.Bottom, pal.Border, 1)
-			aaLine(dc, tab.Right-1, tab.Top+1, tab.Right-1, tab.Bottom, pal.Border, 1)
-			aaFillRoundRect(dc, p, box(tab.Left+px(8), tab.Top+1, w-px(16), px(2)), px(1), pal.Accent)
-		} else if d.hoverIn(tab) {
-			aaFillRoundRect(dc, p, box(tab.Left, tab.Top+px(3), w, tabH-px(3)), px(6), pal.Surface3)
-		}
-		// 状态圆点：未激活 border-strong，激活 accent + accent-soft 光晕。
-		dot := box(tab.Left+px(11), tab.Top+(tabH-px(6))/2, px(6), px(6))
-		if active {
-			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(6), blendColor(pal.Surface, pal.AccentSoft, 0.55))
-			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(3), pal.Accent)
-		} else {
-			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(2), pal.BorderStrong)
-		}
-		nameX := dot.Right + px(7)
-		closeR := box(tab.Right-px(22), tab.Top+(tabH-px(15))/2, px(15), px(15))
-		tc := pal.Text2
-		font := p.body
-		if active {
-			tc, font = pal.Text, p.bodyStrong
-		}
-		p.textLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(2), tabH), font, tc, sessions[i].name)
-		closeHover := d.hoverIn(closeR)
-		if closeHover {
-			aaFillRoundRect(dc, p, closeR, px(4), rgb(0xFC, 0xE9, 0xEC))
-		}
-		closeInk := pal.Text3
-		if closeHover {
-			closeInk = pal.RedHard
-		}
-		aaLine(dc, closeR.Left+px(5), closeR.Top+px(5), closeR.Right-px(5), closeR.Bottom-px(5), closeInk, 1.2)
-		aaLine(dc, closeR.Left+px(5), closeR.Bottom-px(5), closeR.Right-px(5), closeR.Top+px(5), closeInk, 1.2)
-		d.hits.addFocus(tab, act("tab", "", i), sessions[i].name)
-		d.hits.add(closeR, act("tab-close", "", i), "关闭 "+sessions[i].name)
-		x = tab.Right + px(2)
+	activeIdx := min(d.app.active, len(sessions)-1)
+	if d.tabScroll > before {
+		d.tabScroll = before
 	}
-	// 新建页签：26×26 圆角 6 虚线框。
-	plus = box(min(x, plus.Left), r.Bottom-tabH+px(2), plusSize, plusSize)
-	hover := d.hoverIn(plus)
-	if hover {
-		aaFillRoundRect(dc, p, plus, px(6), pal.AccentSoft)
-		aaStrokeDashedRoundRect(dc, p, plus, px(6), pal.Accent, 1)
-	} else {
-		aaStrokeDashedRoundRect(dc, p, plus, px(6), pal.BorderStrong, 1)
+	if right := before + widths[activeIdx]; right > d.tabScroll+avail {
+		d.tabScroll = right - avail
 	}
-	ink := pal.Text2
-	if hover {
-		ink = pal.Accent
+	if d.tabScroll > maxScroll {
+		d.tabScroll = maxScroll
 	}
-	aaLine(dc, plus.Left+px(9), (plus.Top+plus.Bottom)/2, plus.Right-px(9), (plus.Top+plus.Bottom)/2, ink, 1.5)
-	aaLine(dc, (plus.Left+plus.Right)/2, plus.Top+px(9), (plus.Left+plus.Right)/2, plus.Bottom-px(9), ink, 1.5)
-	d.hits.addFocus(plus, act("tab-new", "", 0), "新建查询脚本")
+	if d.tabScroll < 0 {
+		d.tabScroll = 0
+	}
+
+	saved, _, _ := gdiSaveDC.Call(dc)
+	if saved != 0 {
+		gdiIntersectClipRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
+	}
+	x := r.Left - d.tabScroll
+	for i, sess := range sessions {
+		tab := box(x, r.Bottom-tabH, widths[i], tabH)
+		if tab.Right > r.Left && tab.Left < r.Right {
+			active := i == d.app.active
+			if active {
+				aaFillRoundRect(dc, p, tab, px(7), pal.Surface)
+				aaLine(dc, tab.Left, tab.Top+1, tab.Right, tab.Top+1, pal.Border, 1)
+				aaLine(dc, tab.Left, tab.Top+1, tab.Left, tab.Bottom, pal.Border, 1)
+				aaLine(dc, tab.Right-1, tab.Top+1, tab.Right-1, tab.Bottom, pal.Border, 1)
+				aaFillRoundRect(dc, p, box(tab.Left+px(8), tab.Top+1, tab.Right-tab.Left-px(16), px(2)), px(1), pal.Accent)
+			} else if d.hoverIn(tab) {
+				aaFillRoundRect(dc, p, box(tab.Left, tab.Top+px(3), tab.Right-tab.Left, tabH-px(3)), px(6), pal.Surface3)
+			}
+			dot := box(tab.Left+px(11), tab.Top+(tabH-px(6))/2, px(6), px(6))
+			if active {
+				aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(6), blendColor(pal.Surface, pal.AccentSoft, 0.55))
+				aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(3), pal.Accent)
+			} else {
+				aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(2), pal.BorderStrong)
+			}
+			nameX := dot.Right + px(7)
+			closeR := box(tab.Right-px(22), tab.Top+(tabH-px(15))/2, px(15), px(15))
+			tc := pal.Text2
+			font := p.body
+			if active {
+				tc, font = pal.Text, p.bodyStrong
+			}
+			d.v4TextLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(2), tabH), font, tc, sess.name)
+			closeHover := d.hoverIn(closeR)
+			if closeHover {
+				aaFillRoundRect(dc, p, closeR, px(4), rgb(0xFC, 0xE9, 0xEC))
+			}
+			closeInk := pal.Text3
+			if closeHover {
+				closeInk = pal.RedHard
+			}
+			aaLine(dc, closeR.Left+px(5), closeR.Top+px(5), closeR.Right-px(5), closeR.Bottom-px(5), closeInk, 1.2)
+			aaLine(dc, closeR.Left+px(5), closeR.Bottom-px(5), closeR.Right-px(5), closeR.Top+px(5), closeInk, 1.2)
+			d.hits.addFocus(tab, act("tab", "", i), sess.name)
+			d.hits.add(closeR, act("tab-close", "", i), "关闭 "+sess.name)
+		}
+		x = tab.Right + gap
+	}
+	if saved != 0 {
+		gdiRestoreDC.Call(dc, saved)
+	}
 }
 func drawFileGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	iconFile(dc, p, r, color)
@@ -552,14 +532,44 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	btnY := r.Top + (r.Bottom-r.Top-btnH)/2
 	x := r.Left + px(10)
 
-	ghost := func(label string, w int32, enabled, danger bool, icon func(uintptr, wapi.RECT, uint32)) wapi.RECT {
+	// 1. 核心执行组：▶ 执行 + ■ 停止（最左侧）。
+	runLabel := "执行"
+	if running {
+		runLabel = "执行中…"
+	}
+	runEnabled := s != nil && d.app.runningSession == -1
+	runW := px(12) + px(10) + px(6) + textWidth(dc, p.bodyStrong, runLabel) + px(12)
+	runR := box(x, btnY, runW, btnH)
+	runFill := uint32(0x4F46E5)
+	if pal.Dark {
+		runFill = 0x7C78F8
+	}
+	if !runEnabled {
+		runFill = pal.Surface3
+	}
+	aaFillRoundRect(dc, p, runR, px(6), runFill)
+	aaStrokeRoundRect(dc, p, runR, px(6), blendColor(runFill, rgb(0, 0, 0), 0.2), 1)
+	runInk := rgb(0xFF, 0xFF, 0xFF)
+	if !runEnabled {
+		runInk = pal.Text3
+	}
+	tri := box(runR.Left+px(12), (runR.Top+runR.Bottom)/2-px(5), px(10), px(10))
+	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, runInk)
+	p.textLeft(dc, box(tri.Right+px(6), runR.Top, runR.Right-tri.Right-px(8), btnH), p.bodyStrong, runInk, runLabel)
+	if runEnabled {
+		d.hits.addFocus(runR, act("run", "", 0), "执行查询")
+	}
+	d.uiaSQL.run = runR
+	x = runR.Right + px(6)
+
+	ghost := func(label string, enabled, danger bool, icon func(uintptr, wapi.RECT, uint32)) wapi.RECT {
+		w := px(8) + px(13) + px(5) + textWidth(dc, p.table, label) + px(8)
 		rr := box(x, btnY, w, btnH)
 		fg := pal.Text2
 		if !enabled {
 			fg = pal.Text3
 		}
-		hover := d.hoverIn(rr) && enabled
-		if hover {
+		if d.hoverIn(rr) && enabled {
 			bg := pal.Surface3
 			if danger {
 				bg = rgb(0xFC, 0xE9, 0xEC)
@@ -576,18 +586,27 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		x = rr.Right + px(4)
 		return rr
 	}
-	// 1. 执行控制：停止
-	stopEnabled := running && st != statusCanceling
-	stopR := ghost("停止", px(54), stopEnabled, true, func(dc uintptr, rr wapi.RECT, fg uint32) {
+	stopEnabled := st == statusRunning || st == statusConnecting
+	stopLabel := "停止"
+	if st == statusCanceling {
+		stopLabel = "正在取消…"
+		stopEnabled = false
+	}
+	stopR := ghost(stopLabel, stopEnabled, stopEnabled, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		aaFillRoundRect(dc, p, box(rr.Left+px(2), rr.Top+px(2), px(9), px(9)), px(2), fg)
 	})
 	d.uiaSQL.stop = stopR
 	if stopEnabled {
 		d.hits.addFocus(stopR, act("stop", "", 0), "停止")
 	}
-	x += px(4)
-	// 2. 编辑与分析：格式化 / 查找 / 解释计划
-	formatR := ghost("格式化", px(58), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+	sep := func() {
+		x += px(6)
+		p.vLine(dc, x, r.Top+px(11), px(16), pal.BorderStrong)
+		x += px(1) + px(10)
+	}
+	sep()
+	// 2. 编辑与分析。
+	formatR := ghost("格式化", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		for i := int32(0); i < 3; i++ {
 			w := rr.Right - px(2)
 			if i == 2 {
@@ -597,70 +616,52 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		}
 	})
 	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL（Ctrl+Shift+F）")
-	findR := ghost("查找", px(46), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		v4SearchIcon(dc, rr, fg)
-	})
+	findR := ghost("查找", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4SearchIcon(dc, rr, fg) })
 	d.hits.addFocus(findR, act("find-open", "", 0), "查找（Ctrl+F）")
-	explainR := ghost("解释计划", px(66), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		v4TableIcon(dc, rr, fg)
-	})
+	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
-	saveSnippetR := ghost("保存片段", px(66), true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		aaFillRoundRect(dc, p, box(rr.Left+px(1), rr.Top+px(1), px(11), px(11)), px(2), fg)
 	})
-	d.hits.addFocus(saveSnippetR, act("save-snippet", "", 0), "保存片段")
-	// 组间分隔线
-	sep := func() {
-		x += px(4)
-		p.vLine(dc, x, r.Top+px(11), px(16), pal.BorderStrong)
-		x += px(1) + px(8)
+	d.hits.addFocus(saveR, act("save-snippet", "", 0), "保存片段")
+
+	// 3. 事务组：仅可写连接显示；只读/未绑定整组隐藏。
+	var a *asset
+	if s != nil {
+		a = d.app.assetFor(s.assetID)
 	}
-	sep()
-	// 2.5 事务控制组：只读连接下安全置灰。
-	readOnly := true
-	if a := d.app.assetFor(sAssetID(s)); a != nil {
-		readOnly = a.readOnly
-	}
-	txnEnabled := s != nil && !readOnly
-	for _, txn := range []struct {
-		label string
-		w     int32
-		kind  string
-	}{{"提交", px(44), "txn-commit"}, {"回滚", px(44), "txn-rollback"}} {
-		rr := box(x, btnY, txn.w, btnH)
-		fg := pal.Text2
-		if !txnEnabled {
-			fg = pal.Text3
-		} else if d.hoverIn(rr) {
-			aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
-			fg = pal.Accent
-		}
-		d.v4TextLeft(dc, box(rr.Left+px(8), rr.Top, txn.w-px(16), btnH), p.table, fg, txn.label)
-		if txnEnabled {
+	if a != nil && !a.readOnly {
+		sep()
+		for _, txn := range []struct {
+			label string
+			kind  string
+		}{{"提交", "txn-commit"}, {"回滚", "txn-rollback"}} {
+			w := px(8) + textWidth(dc, p.table, txn.label) + px(8)
+			rr := box(x, btnY, w, btnH)
+			fg := pal.Text2
+			if d.hoverIn(rr) {
+				aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
+				fg = pal.Accent
+			}
+			d.v4TextLeft(dc, box(rr.Left+px(8), rr.Top, w-px(16), btnH), p.table, fg, txn.label)
 			d.hits.addFocus(rr, act(txn.kind, "", 0), txn.label)
+			x = rr.Right + px(4)
 		}
-		x = rr.Right + px(4)
+		toggle := box(x+px(4), btnY+px(5), px(28), px(16))
+		track := pal.BorderStrong
+		knobX := toggle.Left + px(2)
+		if s.autoCommit {
+			track = pal.Accent
+			knobX = toggle.Right - px(14)
+		}
+		aaFillRoundRect(dc, p, toggle, px(9), track)
+		aaCircleFill(dc, knobX+px(6), toggle.Top+px(8), px(6), rgb(0xFF, 0xFF, 0xFF))
+		d.hits.addFocus(box(toggle.Left, btnY, px(32), btnH), act("txn-toggle", "", 0), "切换自动提交")
+		x = toggle.Right + px(6)
 	}
-	toggle := box(x, btnY+px(5), px(28), px(16))
-	track := pal.BorderStrong
-	knobX := toggle.Left + px(2)
-	if s != nil && s.autoCommit && !readOnly {
-		track = pal.Accent
-		knobX = toggle.Right - px(14)
-	}
-	aaFillRoundRect(dc, p, toggle, px(9), track)
-	aaCircleFill(dc, knobX+px(6), toggle.Top+px(8), px(6), rgb(0xFF, 0xFF, 0xFF))
-	// 自动提交：窄窗口下仅保留开关（Tooltip 说明），避免挤压连接/库/超时。
-	if txnEnabled {
-		d.hits.addFocus(box(toggle.Left, btnY, px(92), btnH), act("txn-toggle", "", 0), "切换自动提交")
-	}
-	x = toggle.Right + px(4)
+
+	// 4. 下拉选择组：无外部前缀文字，直接展示当前值。
 	sep()
-	// 3. 连接上下文
-	label := func(text string, w int32) {
-		d.v4TextLeft(dc, box(x, r.Top, w, r.Bottom-r.Top), p.table, pal.Text3, text)
-		x += w + px(2)
-	}
 	selectBox := func(width int32, text string, open bool, disabled bool) wapi.RECT {
 		rr := box(x, btnY, width, btnH)
 		bg := pal.Surface2
@@ -683,45 +684,50 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		x = rr.Right + px(6)
 		return rr
 	}
-	label("连接", px(22))
 	connText := "选择连接"
-	if a := d.app.assetFor(sAssetID(s)); a != nil {
+	if a != nil {
 		connText = a.name
 	}
-	connR := selectBox(px(88), connText, d.toolPopup.open && d.toolPopup.kind == "conn", running)
-	d.toolbarRects[0] = connR
+	connR := selectBox(max(px(120), textWidth(dc, p.table, connText)+px(34)), connText, d.toolPopup.open && d.toolPopup.kind == "conn", running)
 	if !running {
 		d.hits.addFocus(connR, act("conn-open", "", 0), "选择执行连接")
 	}
-	label("数据库", px(30))
 	dbText := "选择数据库"
 	if s != nil && s.queryDatabase != "" {
 		dbText = s.queryDatabase
 	}
-	dbR := selectBox(px(78), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
-	d.toolbarRects[1] = dbR
+	dbR := selectBox(max(px(110), textWidth(dc, p.table, dbText)+px(34)), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
 	if s != nil {
 		d.hits.addFocus(dbR, act("db-open", "", 0), "切换数据库")
 	}
-	supers := []struct{}{}
-	_ = supers
-	// 4. 执行超时
-	label("超时", px(22))
 	timeout := d.app.sqlTimeoutSec
 	if timeout == 0 {
 		timeout = 60
 	}
-	timeoutR := selectBox(px(52), fmt.Sprintf("%ds", timeout), d.toolPopup.open && d.toolPopup.kind == "timeout", false)
-	d.toolbarRects[2] = timeoutR
+	timeoutLabel := fmt.Sprintf("%ds", timeout)
+	timeoutW := px(8) + px(13) + px(4) + textWidth(dc, p.table, timeoutLabel) + px(24)
+	timeoutR := box(x, btnY, timeoutW, btnH)
+	aaFillRoundRect(dc, p, timeoutR, px(6), pal.Surface2)
+	aaStrokeRoundRect(dc, p, timeoutR, px(6), pal.BorderStrong, 1)
+	clock := box(timeoutR.Left+px(8), timeoutR.Top+(btnH-px(13))/2, px(13), px(13))
+	aaCircleStroke(dc, clock.Left+px(6), clock.Top+px(6), px(5), pal.Text3, 1.2)
+	aaLine(dc, clock.Left+px(6), clock.Top+px(6), clock.Left+px(6), clock.Top+px(3), pal.Text3, 1.2)
+	aaLine(dc, clock.Left+px(6), clock.Top+px(6), clock.Left+px(9), clock.Top+px(6), pal.Text3, 1.2)
+	d.v4TextLeft(dc, box(clock.Right+px(4), timeoutR.Top, timeoutR.Right-clock.Right-px(22), btnH), p.table, pal.Text, timeoutLabel)
+	aaLine(dc, timeoutR.Right-px(12), timeoutR.Top+px(11), timeoutR.Right-px(8), timeoutR.Top+px(15), pal.Text3, 1.2)
+	aaLine(dc, timeoutR.Right-px(8), timeoutR.Top+px(15), timeoutR.Right-px(4), timeoutR.Top+px(11), pal.Text3, 1.2)
 	d.hits.addFocus(timeoutR, act("timeout-open", "", 0), "执行超时")
-	// 5. 右侧状态
+	x = timeoutR.Right + px(10)
+
+	// 5. 右侧状态：间距不足 12px 时隐藏，不压缩左侧控件。
 	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
 		label := d.wsToolbarStatus()
-		left, right := x+px(12), r.Right-px(12)
-		if right-left >= px(60) {
+		left, right := x, r.Right-px(12)
+		if right-left >= px(12) {
 			p.textRight(dc, box(left, r.Top, right-left, r.Bottom-r.Top), p.status, pal.Text3, label)
 		}
 	}
+	d.toolbarRects[0], d.toolbarRects[1], d.toolbarRects[2] = connR, dbR, timeoutR
 }
 func connectionLabel(a *appState) string {
 	if s := a.currentSession(); s != nil {

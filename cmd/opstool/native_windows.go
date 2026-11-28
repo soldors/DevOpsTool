@@ -43,6 +43,7 @@ type nativeWindow struct {
 	explorerMenuHwnd    uintptr
 	toolPopup           toolPopup
 	toolbarRects        [3]wapi.RECT
+	tabScroll           int32
 	uiFav               map[string]bool
 	explorerWidth       int32
 	explorerDragging    bool
