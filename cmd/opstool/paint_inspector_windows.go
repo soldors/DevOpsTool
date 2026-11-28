@@ -119,6 +119,43 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, "仅为浏览上下文；创建查询后可在此查看执行详情。")
 		return
 	}
+	if len(d.inspectorExtra) > 0 {
+		sectionTitle("对象详情")
+		for _, line := range d.inspectorExtra {
+			p.textLeft(dc, box(x, y, innerW, px(22)), p.table, c.Text, line)
+			y += px(24)
+		}
+		return
+	}
+	if d.inspectorDB != "" {
+		sectionTitle("数据库详情")
+		name := d.inspectorDB
+		assetID := ""
+		if s != nil {
+			assetID = s.assetID
+		}
+		if assetID == "" {
+			assetID = d.explorerCtx.ConnID
+		}
+		connName := assetID
+		if a := d.app.assetFor(assetID); a != nil {
+			connName = a.name
+		}
+		prop("连接", connName)
+		prop("数据库", name)
+		if s != nil {
+			if h, ok := s.explorer.status[assetID]; ok {
+				state := "离线"
+				if h.ok {
+					state = fmt.Sprintf("在线 · %dms", h.ms)
+				}
+				prop("状态", state)
+			}
+		}
+		y += px(6)
+		p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, "右键数据库可刷新或在其中筛选对象。")
+		return
+	}
 	// 执行详情
 	st := s.status
 	statusLabel := st.label()

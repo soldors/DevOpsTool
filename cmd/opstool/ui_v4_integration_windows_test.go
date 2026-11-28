@@ -74,7 +74,7 @@ func TestV4ResultPaginationUsesVisibleRows(t *testing.T) {
 		d.paintGrid(0, body, s)
 		var indices []int
 		for _, r := range d.hits.regions {
-			if r.action.kind == "row" {
+			if r.action.kind == "grid-row" {
 				indices = append(indices, r.action.n)
 			}
 		}

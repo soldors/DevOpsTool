@@ -1031,6 +1031,7 @@ func (d *nativeWindow) dispatch(a action) {
 					s.view.selAnchorRow, s.view.selAnchorCol = a.n, col
 				}
 				s.view.selRow, s.view.selCol = a.n, col
+				s.view.selected = a.n
 				d.invalidate()
 			}
 		}
@@ -1072,6 +1073,7 @@ func (d *nativeWindow) dispatch(a action) {
 				s.view.selAnchorRow, s.view.selAnchorCol = a.n, 0
 			}
 			s.view.selRow = a.n
+			s.view.selected = a.n
 			if s.view.selMode == selRange {
 				s.view.selCol = len(s.result.columns) - 1
 				s.view.selAnchorCol = 0

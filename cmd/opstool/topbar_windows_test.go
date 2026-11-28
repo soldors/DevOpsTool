@@ -13,8 +13,8 @@ func TestTopBarControlsStayInsideCompactAndWideWindows(t *testing.T) {
 			bar := box(0, 0, d.px(width), d.px(52))
 			d.hits.reset()
 			d.paintTopBar(0, layout{topBar: bar})
-			if len(d.hits.regions) != len(moduleOrder)+5 {
-				t.Fatalf("width %d DPI %d: %d controls, want %d", width, dpi, len(d.hits.regions), len(moduleOrder)+5)
+			if len(d.hits.regions) != len(moduleOrder)+6 {
+				t.Fatalf("width %d DPI %d: %d controls, want %d", width, dpi, len(d.hits.regions), len(moduleOrder)+6)
 			}
 			for i, hit := range d.hits.regions {
 				r := hit.rect
@@ -66,4 +66,3 @@ func TestTopBarFolderOutlineIsClosedAtEveryDPI(t *testing.T) {
 		p.release()
 	}
 }
-

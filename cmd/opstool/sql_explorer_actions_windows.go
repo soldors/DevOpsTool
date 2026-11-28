@@ -334,7 +334,12 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 		if e.Comment != "" {
 			details = append(details, e.Comment)
 		}
-		wapi.MessageBoxW(d.hwnd, strings.ReplaceAll(strings.Join(details, "\n\n"), "\x00", ""), "对象详情", wapi.MB_IconInformation)
+		// 不再弹模态框：写入右侧详情栏，避免阻塞主线程与焦点。
+		d.inspectorExtra = details
+		d.inspectorDB = ""
+		d.app.inspector = true
+		d.relayout()
+		d.setToast("已打开对象详情")
 	case "refresh":
 		d.refreshExplorerNode(s, n)
 	case "source", "export":
@@ -394,6 +399,8 @@ func explorerIsRelation(n *explorerNode) bool {
 }
 
 func (d *nativeWindow) inspectExplorerRelation(s *session, n *explorerNode, execute bool) {
+	d.inspectorDB = ""
+	d.inspectorExtra = nil
 	e := n.entry
 	s.browse, s.objectAsset, s.object, s.objectKind = n.asset, n.asset, e.Name, e.RelationKind
 	s.explorer.selected, s.explorer.inspected, s.explorer.openPreview = n.id, n.id, ""

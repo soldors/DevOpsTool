@@ -64,6 +64,8 @@ type nativeWindow struct {
 	drawerStartX        int32
 	drawerBaseW         int32
 	gridFocused         bool
+	inspectorDB         string
+	inspectorExtra      []string
 	sqlEmptyActive      bool
 	closeConfirmed      bool
 	confirm             confirmPopup

@@ -133,6 +133,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case browse.ExplorerDatabase:
 		add(explorerMenuEntry{label: "在此库新建查询", kind: "new-query-db", icon: menuIconPlus})
 		sep()
+		add(explorerMenuEntry{label: "在此库中筛选对象", kind: "filter-db", icon: menuIconFolder})
 		add(explorerMenuEntry{label: "刷新数据库", kind: "refresh", icon: menuIconRefresh})
 		add(explorerMenuEntry{label: "复制库名", kind: "copy-name", icon: menuIconCopy})
 		add(explorerMenuEntry{label: "查看数据库详情", kind: "database-detail", icon: menuIconTable})
@@ -150,7 +151,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 			{label: "INSERT 模板", kind: "gen-insert", icon: menuIconPlus},
 			{label: "UPDATE 模板（WHERE 1 = 0）", kind: "gen-update", icon: menuIconColumn},
 			{label: "DELETE 模板（WHERE 1 = 0）", kind: "gen-delete", icon: menuIconDanger, danger: true},
-			{label: "查看建表 DDL", kind: "ddl", icon: menuIconTable},
+			{label: "查看建表 DDL", kind: "view-ddl", icon: menuIconTable},
 		}})
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制表名", kind: "copy-name", icon: menuIconCopy},
@@ -158,10 +159,10 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 			{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy},
 		}})
 		sep()
-		add(explorerMenuEntry{label: "查看表结构 / DDL", kind: "ddl", icon: menuIconTable})
+		add(explorerMenuEntry{label: "查看表结构 / 详情", kind: "table-details", icon: menuIconTable})
 		add(explorerMenuEntry{label: "导出表结构", kind: "export-structure", icon: menuIconCopy, disabled: true})
 		sep()
-		add(explorerMenuEntry{label: "插入表名到编辑器", kind: "insert-name", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "插入表名到编辑器", kind: "insert-name", icon: menuIconColumn, disabled: d.app.currentSession() == nil})
 		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
 		add(explorerMenuEntry{label: "复制限定名", kind: "copy-qualified", icon: menuIconCopy})
 		add(explorerMenuEntry{label: favLabel, kind: "toggle-fav", icon: menuIconStar, checked: fav})
@@ -171,7 +172,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
 		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
 		sep()
-		add(explorerMenuEntry{label: "查看视图定义（DDL）", kind: "ddl", icon: menuIconView})
+		add(explorerMenuEntry{label: "查看视图定义（DDL）", kind: "view-ddl", icon: menuIconView})
 		sep()
 		add(explorerMenuEntry{label: "插入视图名到编辑器", kind: "insert-name", icon: menuIconColumn})
 		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
@@ -180,7 +181,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sep()
 		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
 	case browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger:
-		add(explorerMenuEntry{label: "查看定义源码（DDL）", kind: "ddl", icon: menuIconProcedure})
+		add(explorerMenuEntry{label: "查看定义源码（DDL）", kind: "view-ddl", icon: menuIconProcedure})
 		if kind != browse.ExplorerTrigger {
 			add(explorerMenuEntry{label: "生成调用模板", kind: "call-template", icon: menuIconPlay})
 		}
@@ -192,7 +193,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sep()
 		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
 	case browse.ExplorerColumn:
-		add(explorerMenuEntry{label: "插入列名到编辑器", kind: "insert-name", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "插入列名到编辑器", kind: "insert-name", icon: menuIconColumn, disabled: d.app.currentSession() == nil})
 		add(explorerMenuEntry{label: "复制列名", kind: "copy-name", icon: menuIconCopy})
 		add(explorerMenuEntry{label: "复制限定列名", kind: "copy-column-qualified", icon: menuIconCopy})
 		sep()
@@ -208,6 +209,9 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	default:
 		// 分类目录 / 分组节点。
 		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh", icon: menuIconRefresh})
+		if strings.Contains(strings.ToLower(string(n.entry.Kind)), "column") || n.label == "列" {
+			add(explorerMenuEntry{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy})
+		}
 		sep()
 		add(explorerMenuEntry{label: "展开全部", kind: "expand-all", icon: menuIconFolder})
 		add(explorerMenuEntry{label: "折叠全部", kind: "collapse-all", icon: menuIconFolder})
@@ -571,8 +575,13 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		sql := explorerDialectSelect(asset, n, 100)
 		d.newExplorerQuery(m.assetID, n.entry.Database, "预览 "+n.label, sql)
 		d.runCurrent()
+	case "filter-db":
+		s.browse = n.asset
+		d.focusAfterPaint = act("explorer-search", "", s.id)
+		d.invalidate()
 	case "database-detail":
 		d.explorerCtx = tabContext{ConnID: n.asset, Database: n.label}
+		d.inspectorDB = n.label
 		d.app.inspector = true
 		d.relayout()
 		d.invalidate()
@@ -652,6 +661,13 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.runCurrent()
 	case "query-draft":
 		d.newExplorerQuery(m.assetID, n.entry.Database, "查询 "+n.label, explorerDraftSelect(asset, n))
+	case "view-ddl":
+		d.explorerCommand(s, n, "source")
+	case "table-details":
+		d.app.inspector = true
+		d.explorerCtx = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
+		d.relayout()
+		d.explorerCommand(s, n, "details")
 	case "ddl", "column-detail":
 		d.explorerCommand(s, n, "details")
 	case "insert-name":

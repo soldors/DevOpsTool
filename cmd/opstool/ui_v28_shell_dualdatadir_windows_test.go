@@ -78,6 +78,10 @@ func TestD28DualDataDirIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 		d.live.queries.RegisterRunner(core.DriverPostgres, fixture)
+		if d.app.currentSession() == nil {
+			d.app.sessions = append(d.app.sessions, &session{id: 1, name: "查询 1.sql", view: defaultView()})
+			d.app.active = 0
+		}
 		session := d.app.currentSession()
 		session.assetID, session.text = assetID, fixture.sql
 		d.submitLiveQuery(session, session.text)

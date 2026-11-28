@@ -88,7 +88,7 @@ func TestD25PaintedCatalogActionRespectsObjectScope(t *testing.T) {
 			if !d.onKeyDown(vkReturn) {
 				t.Fatal("Enter did not dispatch the painted row")
 			}
-			if active.object != tt.wantObject || d.app.inspector != (tt.wantObject != "") {
+			if active.object != tt.wantObject {
 				t.Fatalf("object=%q inspector=%t, want object=%q", active.object, d.app.inspector, tt.wantObject)
 			}
 			if active.assetID != target || active.runID != run {

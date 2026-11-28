@@ -74,7 +74,7 @@ func TestD4HScrollHeaderHit(t *testing.T) {
 
 	var sorts []hitRegion
 	for _, r := range d.hits.regions {
-		if r.action.kind == "sort" {
+		if r.action.kind == "grid-col" {
 			sorts = append(sorts, r)
 		}
 	}
@@ -92,7 +92,7 @@ func TestD4HScrollHeaderHit(t *testing.T) {
 			}
 			cx, cy := (r.rect.Left+r.rect.Right)/2, (r.rect.Top+r.rect.Bottom)/2
 			hit, ok := d.hits.at(cx, cy)
-			if ok && hit.action.kind == "sort" && hit.action.a == r.action.a {
+			if ok && hit.action.kind == "grid-col" && hit.action.a == r.action.a {
 				mouseOK = true
 			}
 		}

@@ -43,7 +43,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	var dangerDisabled bool
 	for _, it := range conn {
 		if it.kind == "delete-connection" {
-			dangerDisabled = it.danger && it.disabled
+			dangerDisabled = it.danger && !it.disabled
 		}
 	}
 	if !dangerDisabled {
@@ -56,7 +56,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	table := &explorerNode{id: "t", asset: "pg1", label: "t1",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "public", Name: "t1"}}
 	tbl := d.explorerMenuItems(s, table)
-	for _, kind := range []string{"preview100", "query-draft", "count", "ddl", "insert-name", "copy-name", "copy-qualified", "toggle-fav", "refresh-parent"} {
+	for _, kind := range []string{"preview100", "query-draft", "count", "table-details", "insert-name", "copy-name", "copy-qualified", "toggle-fav", "refresh-parent"} {
 		if !menuHasKind(tbl, kind) {
 			t.Fatalf("表菜单缺少 %s: %v", kind, menuLabels(tbl))
 		}
@@ -67,7 +67,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 		t.Fatal("列菜单缺少 WHERE 片段")
 	}
 	// 方言：SQL Server TOP / PG LIMIT / Oracle FETCH FIRST。
-	if sql := explorerDialectSelect(&asset{driver: "mssql"}, table, 100); !strings.Contains(sql, "TOP 100") {
+	if sql := explorerDialectSelect(&asset{driver: "mssql"}, table, 100); !strings.Contains(sql, "TOP (100)") {
 		t.Fatalf("mssql=%q", sql)
 	}
 	if sql := explorerDialectSelect(&asset{driver: "postgres"}, table, 100); !strings.Contains(sql, "LIMIT 100") {

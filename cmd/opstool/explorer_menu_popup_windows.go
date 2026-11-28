@@ -152,6 +152,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 
 // closeMenuPopup 销毁菜单窗口。
 func (d *nativeWindow) closeMenuPopup() {
+	d.closeExplorerSubmenu()
 	if d.explorerMenuHwnd != 0 {
 		hwnd := d.explorerMenuHwnd
 		d.explorerMenuHwnd = 0

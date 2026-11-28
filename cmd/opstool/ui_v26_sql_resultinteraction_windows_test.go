@@ -27,7 +27,7 @@ func day26ResultWindow(t *testing.T) (*nativeWindow, *session, wapi.RECT) {
 func day26FirstRow(t *testing.T, d *nativeWindow) hitRegion {
 	t.Helper()
 	for _, hit := range d.hits.regions {
-		if hit.action.kind == "row" && hit.action.n == 0 {
+		if (hit.action.kind == "grid-row" || hit.action.kind == "cell") && hit.action.n == 0 {
 			return hit
 		}
 	}
