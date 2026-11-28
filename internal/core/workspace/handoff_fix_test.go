@@ -346,20 +346,19 @@ func TestRecoverRejectsForeignPaths(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(target, journalName), jb, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rec, err := RecoverPending(target)
-	if err != nil {
-		t.Fatal(err)
+	// G92：越界路径 → 需人工确认，日志与全部材料保持原样，不访问外部。
+	_, recoverErr := RecoverPending(target)
+	if recoverErr == nil || !strings.Contains(recoverErr.Error(), "需人工确认") ||
+		!strings.Contains(recoverErr.Error(), "工作区外") {
+		t.Fatalf("越界路径日志应需人工确认: %v", recoverErr)
 	}
-	found := false
-	for _, note := range rec.Notes {
-		if strings.Contains(note, "工作区外") {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("应记录越界路径处理: %+v", rec)
+	if _, statErr := os.Stat(filepath.Join(target, journalName)); statErr != nil {
+		t.Fatal("日志必须保留（恢复材料）")
 	}
 	if data, _ := os.ReadFile(foreign); string(data) != "evil" {
 		t.Fatal("工作区外文件不得被改动")
+	}
+	if _, statErr := os.Stat(filepath.Join(target, AssetsFile)); statErr != nil {
+		t.Fatal("目标文件必须保留")
 	}
 }

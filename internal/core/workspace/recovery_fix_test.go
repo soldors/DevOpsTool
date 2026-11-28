@@ -227,6 +227,25 @@ func TestRollbackResumableAfterPartialRestore(t *testing.T) {
 
 // TestCommitMarkFailureRetainsMaterials：提交标记写入失败 → 显式错误 +
 // 材料保留 → 冷启动回滚到旧配置 → 重新导入成功。
+// replenishReadyJournalWithDigests 以中断前记录的原始摘要补齐有效
+// ready 日志（G92 运维补证路径；完整镜像原日志——含其暂存目录，
+// 使恢复能一并清理上次导入遗留的暂存材料）。
+func replenishReadyJournalWithDigests(t *testing.T, dir string, origin importJournal) {
+	t.Helper()
+	replenished := importJournal{Version: 1, State: journalStateReady,
+		StageDir: origin.StageDir, PackageDigest: origin.PackageDigest}
+	for _, jf := range origin.Files {
+		replenished.Files = append(replenished.Files, journalFile{
+			Name: jf.Name, TargetPath: jf.TargetPath, StagedPath: jf.StagedPath,
+			BackupPath: jf.BackupPath, HadOriginal: jf.HadOriginal,
+			Skip: jf.Skip, OriginalSHA256: jf.OriginalSHA256,
+		})
+	}
+	if err := writeJournalFile(filepath.Join(dir, journalName), replenished); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCommitMarkFailureRetainsMaterials(t *testing.T) {
 	pkg, _ := makePackage(t)
 	target := t.TempDir()
@@ -240,9 +259,18 @@ func TestCommitMarkFailureRetainsMaterials(t *testing.T) {
 		t.Fatal(err)
 	}
 	journalPath := filepath.Join(target, journalName)
+	var savedReadyJournal importJournal
 	_, err = Apply(pkg, plan, target, ApplyOptions{FaultInject: func(stage ApplyStage) error {
 		if stage == StageCommitMark {
-			// 模拟提交标记落盘失败：日志位置被目录占据。
+			// 捕获 ready 日志（含原始摘要）供补证；随后模拟提交标记
+			// 落盘失败：日志位置被目录占据。
+			data, readErr := os.ReadFile(journalPath)
+			if readErr != nil {
+				return readErr
+			}
+			if err := json.Unmarshal(data, &savedReadyJournal); err != nil {
+				return err
+			}
 			if rmErr := os.Remove(journalPath); rmErr != nil {
 				return rmErr
 			}
@@ -257,13 +285,20 @@ func TestCommitMarkFailureRetainsMaterials(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(target, AssetsFile+backupSuffix)); err != nil {
 		t.Fatal("提交标记失败后备份应保留")
 	}
-	// 冷启动：按本地备份回退到旧配置。
+	// 冷启动：日志缺失 + 遗留备份 → 需人工确认（材料原样）。
+	if _, recoverErr := RecoverPending(target); recoverErr == nil ||
+		!strings.Contains(recoverErr.Error(), "需人工确认") {
+		t.Fatalf("日志缺失遗留备份应需人工确认: %v", recoverErr)
+	}
+	// 运维补齐可信恢复证据：移除占据日志路径的目录，写入有效 ready
+	// 日志 + 原始摘要（中断前内容）。
 	if err := os.RemoveAll(journalPath); err != nil {
 		t.Fatal(err)
 	}
+	replenishReadyJournalWithDigests(t, target, savedReadyJournal)
 	rec, err := RecoverPending(target)
 	if err != nil {
-		t.Fatalf("冷启动恢复应成功: %v", err)
+		t.Fatalf("补齐证据后恢复应成功: %v", err)
 	}
 	if !rec.RolledBack {
 		t.Fatalf("应回滚到旧配置: %+v", rec)

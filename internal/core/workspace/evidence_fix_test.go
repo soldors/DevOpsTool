@@ -16,6 +16,28 @@ import (
 	"testing"
 )
 
+// replenishJournal 为目标工作区补齐可信恢复证据：以当前目标内容为
+// 原始内容写入有效 ready 日志（含逐文件摘要）。
+func replenishJournal(t *testing.T, dir string, names []string) {
+	t.Helper()
+	stageDir, err := os.MkdirTemp(dir, stagePrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	journal := importJournal{Version: 1, State: journalStateReady, StageDir: stageDir}
+	for _, name := range names {
+		target := filepath.Join(dir, name)
+		journal.Files = append(journal.Files, journalFile{
+			Name: name, TargetPath: target, StagedPath: filepath.Join(stageDir, name),
+			BackupPath: target + backupSuffix, HadOriginal: true,
+			OriginalSHA256: fileSHA256(target),
+		})
+	}
+	if err := writeJournalFile(filepath.Join(dir, journalName), journal); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func hexSum(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
@@ -182,9 +204,17 @@ func TestGuardRecognizesLegacyMaterialsWithoutJournal(t *testing.T) {
 	if fileSHA256(filepath.Join(target1, AssetsFile+backupSuffix)) != fileSHA256(filepath.Join(target1, AssetsFile)) {
 		t.Fatal("遗留备份被改动")
 	}
-	// 恢复（按备份回退）→ 重新预检 → 导入成功。
+	// 恢复：无日志 + 遗留材料 → 需人工确认（材料原样）；补齐可信证据
+	// （有效 ready 日志 + 原始摘要）后恢复成功。
+	if _, recoverErr := RecoverPending(target1); recoverErr == nil || !strings.Contains(recoverErr.Error(), "需人工确认") {
+		t.Fatalf("无日志遗留材料应需人工确认: %v", recoverErr)
+	}
+	if fileSHA256(filepath.Join(target1, AssetsFile+backupSuffix)) != fileSHA256(filepath.Join(target1, AssetsFile)) {
+		t.Fatal("需人工确认后遗留备份被改动")
+	}
+	replenishJournal(t, target1, []string{AssetsFile})
 	if _, err := RecoverPending(target1); err != nil {
-		t.Fatalf("遗留备份恢复应成功: %v", err)
+		t.Fatalf("补齐证据后恢复应成功: %v", err)
 	}
 	plan1b, err := BuildPlan(pkg, target1, nil, nil)
 	if err != nil {
@@ -197,7 +227,8 @@ func TestGuardRecognizesLegacyMaterialsWithoutJournal(t *testing.T) {
 		t.Fatalf("恢复后导入应成功: %v", err)
 	}
 
-	// 状态 2：日志损坏（+ 遗留备份）→ Apply 拒绝；恢复按备份回退。
+	// 状态 2：日志损坏（+ 遗留备份）→ Apply 拒绝；恢复返回需人工确认，
+	// 补齐有效日志与摘要后恢复成功。
 	dir2 := t.TempDir()
 	target2 := filepath.Join(dir2, "ws")
 	if err := os.MkdirAll(target2, 0o700); err != nil {
@@ -225,8 +256,16 @@ func TestGuardRecognizesLegacyMaterialsWithoutJournal(t *testing.T) {
 	if fileSHA256(filepath.Join(target2, AssetsFile)) != hexSum([]byte(originalAssets)) {
 		t.Fatal("损坏日志状态下目标被改动")
 	}
+	if _, recoverErr := RecoverPending(target2); recoverErr == nil || !strings.Contains(recoverErr.Error(), "需人工确认") {
+		t.Fatalf("损坏日志应需人工确认: %v", recoverErr)
+	}
+	if _, statErr := os.Stat(filepath.Join(target2, journalName)); statErr != nil {
+		t.Fatal("损坏日志必须保留（恢复材料）")
+	}
+	// 补齐有效日志与原始摘要 → 恢复成功。
+	replenishJournal(t, target2, []string{AssetsFile})
 	if _, err := RecoverPending(target2); err != nil {
-		t.Fatalf("损坏日志恢复应按备份回退: %v", err)
+		t.Fatalf("补齐证据后恢复应成功: %v", err)
 	}
 	plan2b, err := BuildPlan(pkg, target2, nil, nil)
 	if err != nil {
