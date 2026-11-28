@@ -26,6 +26,7 @@ type explorerMenuEntry struct {
 	danger   bool
 	sep      bool
 	checked  bool
+	children []explorerMenuEntry
 }
 
 type explorerMenuState struct {
@@ -39,6 +40,11 @@ type explorerMenuState struct {
 	nodeID    string
 	assetID   string
 	session   int
+	subHwnd   uintptr
+	subItems  []explorerMenuEntry
+	subRect   wapi.RECT
+	subHover  int
+	subParent int
 }
 
 const (
@@ -60,6 +66,7 @@ const (
 )
 
 func (d *nativeWindow) explorerMenuClose() {
+	d.closeExplorerSubmenu()
 	if d.explorerMenuHwnd != 0 {
 		d.closeMenuPopup()
 		return
@@ -115,7 +122,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "复制连接地址", kind: "copy-address", icon: menuIconCopy})
 		sep()
 		add(explorerMenuEntry{label: "断开连接", kind: "disconnect", icon: menuIconDanger, disabled: true})
-		add(explorerMenuEntry{label: "删除连接", kind: "delete-connection", icon: menuIconDanger, danger: true, disabled: true})
+		add(explorerMenuEntry{label: "删除连接", kind: "delete-connection", icon: menuIconDanger, danger: true})
 		return items
 	}
 	switch kind {
@@ -134,11 +141,18 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
 		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
 		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconTable, disabled: !d.explorerDialectOK(n)})
-		add(explorerMenuEntry{label: "生成 SELECT 全部列", kind: "gen-select", icon: menuIconColumn})
-		add(explorerMenuEntry{label: "INSERT 模板", kind: "gen-insert", icon: menuIconPlus})
-		add(explorerMenuEntry{label: "UPDATE 模板（WHERE 1 = 0）", kind: "gen-update", icon: menuIconColumn})
-		add(explorerMenuEntry{label: "DELETE 模板（WHERE 1 = 0）", kind: "gen-delete", icon: menuIconDanger})
-		add(explorerMenuEntry{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy})
+		add(explorerMenuEntry{label: "生成 SQL  ▸", icon: menuIconPlus, children: []explorerMenuEntry{
+			{label: "SELECT 全部列", kind: "gen-select", icon: menuIconColumn},
+			{label: "INSERT 模板", kind: "gen-insert", icon: menuIconPlus},
+			{label: "UPDATE 模板（WHERE 1 = 0）", kind: "gen-update", icon: menuIconColumn},
+			{label: "DELETE 模板（WHERE 1 = 0）", kind: "gen-delete", icon: menuIconDanger, danger: true},
+			{label: "查看建表 DDL", kind: "ddl", icon: menuIconTable},
+		}})
+		add(explorerMenuEntry{label: "复制  ▸", icon: menuIconCopy, children: []explorerMenuEntry{
+			{label: "复制表名", kind: "copy-name", icon: menuIconCopy},
+			{label: "复制限定名", kind: "copy-qualified", icon: menuIconCopy},
+			{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy},
+		}})
 		sep()
 		add(explorerMenuEntry{label: "查看表结构 / DDL", kind: "ddl", icon: menuIconTable})
 		add(explorerMenuEntry{label: "导出表结构", kind: "export-structure", icon: menuIconCopy, disabled: true})
@@ -354,9 +368,17 @@ func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
 			break
 		}
 	}
-	if hover != m.hover {
+	changed := hover != m.hover
+	if changed {
 		m.hover = hover
 		d.menuPopupInvalidate()
+	}
+	if hover >= 0 && len(m.items[hover].children) > 0 {
+		if m.subParent != hover {
+			d.openExplorerSubmenu(hover)
+		}
+	} else if hover >= 0 {
+		d.closeExplorerSubmenu()
 	}
 	return true
 }
@@ -378,6 +400,10 @@ func (d *nativeWindow) explorerMenuClick(x, y int32) bool {
 		if m.items[i].disabled {
 			return true
 		}
+		if len(m.items[i].children) > 0 {
+			d.openExplorerSubmenu(i)
+			return true
+		}
 		d.explorerMenuChoose(i)
 		return true
 	}
@@ -392,7 +418,17 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 	}
 	switch wParam {
 	case vkEscape:
+		if d.explorerMenu.subHwnd != 0 {
+			d.closeExplorerSubmenu()
+			break
+		}
 		d.explorerMenuClose()
+	case vkRight:
+		if m.hover >= 0 {
+			d.openExplorerSubmenu(m.hover)
+		}
+	case vkLeft:
+		d.closeExplorerSubmenu()
 	case vkReturn:
 		if m.focus >= 0 && m.focus < len(m.items) && !m.items[m.focus].disabled {
 			d.explorerMenuChoose(m.focus)
@@ -426,6 +462,24 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	}
 	it := m.items[index]
 	s := d.app.currentSession()
+	if it.kind == "refresh-all" && s != nil {
+		d.explorerMenuClose()
+		d.refreshExplorerTree(s)
+		return
+	}
+	if it.kind == "collapse-all" && s != nil {
+		d.explorerMenuClose()
+		for _, node := range s.explorer.nodes {
+			node.open = false
+		}
+		d.invalidate()
+		return
+	}
+	if it.kind == "delete-connection" {
+		d.explorerMenuClose()
+		d.beginDeleteConnection(m.assetID)
+		return
+	}
 	var n *explorerNode
 	if s != nil {
 		n = s.explorer.nodes[m.nodeID]

@@ -562,6 +562,12 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 	point := wapi.POINT{X: msgX(lParam), Y: msgY(lParam)}
 	h, ok := d.hits.at(point.X, point.Y)
 	if !ok {
+		if right && inside(d.layout.sidebar, point.X, point.Y) {
+			screen := wapi.POINT{X: point.X, Y: point.Y}
+			wapi.ClientToScreen(d.hwnd, &screen)
+			d.openBlankExplorerMenu(s, screen.X, screen.Y)
+			return true
+		}
 		return false
 	}
 	if h.action.kind == "browse" && right {

@@ -93,14 +93,24 @@ func (d *nativeWindow) openExplorerMenuPopup(s *session, n *explorerNode, screen
 	if d == nil || d.hwnd == 0 || s == nil || n == nil {
 		return
 	}
-	if !ensureMenuClass(d.instance) {
+	d.showExplorerMenuPopup(s, n.id, n.asset, d.explorerMenuItems(s, n), screenX, screenY)
+}
+
+// openBlankExplorerMenu 空白区右键菜单。
+func (d *nativeWindow) openBlankExplorerMenu(s *session, screenX, screenY int32) {
+	items := []explorerMenuEntry{
+		{label: "刷新连接列表", kind: "refresh-all", icon: menuIconRefresh},
+		{label: "新建连接…", kind: "new-connection", icon: menuIconPlus, disabled: true},
+		{sep: true},
+		{label: "全部折叠", kind: "collapse-all", icon: menuIconFolder},
+	}
+	d.showExplorerMenuPopup(s, "", "", items, screenX, screenY)
+}
+
+func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string, items []explorerMenuEntry, screenX, screenY int32) {
+	if !ensureMenuClass(d.instance) || len(items) == 0 {
 		return
 	}
-	items := d.explorerMenuItems(s, n)
-	if len(items) == 0 {
-		return
-	}
-	// 测量：用主窗口 DC 计算文字宽度。
 	mainDC, _, _ := getDCW.Call(d.hwnd)
 	w := d.px(184)
 	h := d.px(8)
@@ -113,12 +123,14 @@ func (d *nativeWindow) openExplorerMenuPopup(s *session, n *explorerNode, screen
 		if it.shortcut != "" {
 			lw += textWidth(mainDC, d.painter.table, it.shortcut) + d.px(18)
 		}
-		w = max(w, min(d.px(260), lw))
+		if len(it.children) > 0 {
+			lw += d.px(16)
+		}
+		w = max(w, min(d.px(280), lw))
 		h += d.px(30)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
 	rect := d.menuScreenRect(screenX, screenY, w, h)
-
 	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, menuClassName, "",
 		0x80000000|0x04000000, rect.Left, rect.Top, rect.Right-rect.Left, rect.Bottom-rect.Top,
 		d.hwnd, 0, d.instance, 0)
@@ -127,12 +139,12 @@ func (d *nativeWindow) openExplorerMenuPopup(s *session, n *explorerNode, screen
 	}
 	d.explorerMenu = explorerMenuState{
 		open: true, x: rect.Left, y: rect.Top, items: items, hover: -1, focus: -1,
-		nodeID: n.id, assetID: n.asset, session: s.id,
+		nodeID: nodeID, assetID: assetID, session: s.id, subParent: -1,
 		rect: box(0, 0, rect.Right-rect.Left, rect.Bottom-rect.Top),
 	}
 	d.explorerMenuHwnd = hwnd
 	menuOwners.Store(hwnd, d)
-	showWindowNative.Call(hwnd, 5 /*SW_SHOW*/)
+	showWindowNative.Call(hwnd, 5)
 	wapi.SetFocus(hwnd)
 	invalidate(hwnd)
 }
@@ -173,21 +185,34 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
-			w, h := int32(d.explorerMenu.rect.Right), int32(d.explorerMenu.rect.Bottom)
-			popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintMenuPopup(mem) })
+			if hwnd == d.explorerMenu.subHwnd {
+				w, h := int32(d.explorerMenu.subRect.Right), int32(d.explorerMenu.subRect.Bottom)
+				popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintExplorerSubmenu(mem) })
+			} else {
+				w, h := int32(d.explorerMenu.rect.Right), int32(d.explorerMenu.rect.Bottom)
+				popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintMenuPopup(mem) })
+			}
 		}
 		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case 0x0200: // WM_MOUSEMOVE
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			d.explorerMenuMouseMove(x, y)
+			if hwnd == d.explorerMenu.subHwnd {
+				d.explorerSubMouseMove(x, y)
+			} else {
+				d.explorerMenuMouseMove(x, y)
+			}
 		}
 		return 0
 	case 0x0202: // WM_LBUTTONUP
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			d.explorerMenuClick(x, y)
+			if hwnd == d.explorerMenu.subHwnd {
+				d.explorerSubClick(x, y)
+			} else {
+				d.explorerMenuClick(x, y)
+			}
 		}
 		return 0
 	case 0x0100: // WM_KEYDOWN
@@ -210,10 +235,15 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x0010: // WM_CLOSE
+		if hwnd == d.explorerMenu.subHwnd {
+			d.closeExplorerSubmenu()
+			return 0
+		}
 		destroyWindowW.Call(hwnd)
 		return 0
 	case 0x0002: // WM_DESTROY
 		releasePopupBuffer(hwnd)
+		d.closeExplorerSubmenu()
 		return 0
 	case 0x020A: // WM_MOUSEWHEEL
 		if d != nil {
@@ -228,3 +258,141 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 }
 
 var defWindowProc = user32.NewProc("DefWindowProcW")
+
+// openExplorerSubmenu 在父项右侧打开二级菜单（空间不足时向左翻转）。
+func (d *nativeWindow) openExplorerSubmenu(parent int) {
+	m := &d.explorerMenu
+	if parent < 0 || parent >= len(m.items) || len(m.items[parent].children) == 0 {
+		return
+	}
+	if m.subHwnd != 0 && m.subParent == parent {
+		return
+	}
+	d.closeExplorerSubmenu()
+	items := m.items[parent].children
+	mainDC, _, _ := getDCW.Call(d.hwnd)
+	w, h := d.px(184), d.px(8)
+	for _, it := range items {
+		if it.sep {
+			h += d.px(9)
+			continue
+		}
+		lw := textWidth(mainDC, d.painter.body, it.label) + d.px(13) + d.px(8) + d.px(20) + d.px(40)
+		w = max(w, min(d.px(280), lw))
+		h += d.px(30)
+	}
+	releaseDCW.Call(d.hwnd, mainDC)
+	pt := wapi.POINT{X: m.itemRects[parent].Right - d.px(2), Y: m.itemRects[parent].Top}
+	wapi.ClientToScreen(d.hwnd, &pt)
+	x, y := pt.X, pt.Y
+	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
+	work := wapi.RECT{Right: 1920, Bottom: 1080}
+	if mon != 0 {
+		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
+		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
+			work = mi.RcWork
+		}
+	}
+	if x+w > work.Right-d.px(4) {
+		left := wapi.POINT{X: m.itemRects[parent].Left, Y: m.itemRects[parent].Top}
+		wapi.ClientToScreen(d.hwnd, &left)
+		x = left.X - w + d.px(2)
+	}
+	if y+h > work.Bottom-d.px(4) {
+		y = work.Bottom - h - d.px(4)
+	}
+	y = max(work.Top+d.px(4), y)
+	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, menuClassName, "",
+		0x80000000|0x04000000, x, y, w, h, d.hwnd, 0, d.instance, 0)
+	if hwnd == 0 {
+		return
+	}
+	m.subHwnd = hwnd
+	m.subItems = items
+	m.subParent = parent
+	m.subHover = -1
+	m.subRect = box(0, 0, w, h)
+	menuOwners.Store(hwnd, d)
+	showWindowNative.Call(hwnd, 4)
+	invalidate(hwnd)
+}
+
+func (d *nativeWindow) closeExplorerSubmenu() {
+	m := &d.explorerMenu
+	if m.subHwnd != 0 {
+		hwnd := m.subHwnd
+		m.subHwnd = 0
+		menuOwners.Delete(hwnd)
+		destroyWindowW.Call(hwnd)
+	}
+	m.subItems = nil
+	m.subRect = wapi.RECT{}
+	m.subHover = -1
+	m.subParent = -1
+}
+
+// paintExplorerSubmenu 复用主菜单绘制器渲染二级菜单。
+func (d *nativeWindow) paintExplorerSubmenu(dc uintptr) {
+	m := &d.explorerMenu
+	if m.subHwnd == 0 || len(m.subItems) == 0 {
+		return
+	}
+	savedItems, savedRects, savedHover, savedFocus, savedRect := m.items, m.itemRects, m.hover, m.focus, m.rect
+	m.items, m.itemRects, m.hover, m.focus, m.rect = m.subItems, nil, m.subHover, -1, m.subRect
+	d.paintMenuAt(dc, m.subRect)
+	m.items, m.itemRects, m.hover, m.focus, m.rect = savedItems, savedRects, savedHover, savedFocus, savedRect
+}
+
+func (d *nativeWindow) explorerSubMouseMove(x, y int32) {
+	m := &d.explorerMenu
+	if m.subHwnd == 0 {
+		return
+	}
+	hover := -1
+	for i, r := range d.subItemRects() {
+		if r != (wapi.RECT{}) && inside(r, x, y) {
+			hover = i
+		}
+	}
+	if hover != m.subHover {
+		m.subHover = hover
+		invalidatePopup(m.subHwnd, nil)
+	}
+}
+
+func (d *nativeWindow) explorerSubClick(x, y int32) {
+	m := &d.explorerMenu
+	if m.subHwnd == 0 {
+		return
+	}
+	for i, r := range d.subItemRects() {
+		if r == (wapi.RECT{}) || !inside(r, x, y) {
+			continue
+		}
+		if m.subItems[i].disabled || m.subItems[i].sep {
+			return
+		}
+		items := m.items
+		m.items = m.subItems
+		d.explorerMenuChoose(i)
+		m.items = items
+		return
+	}
+}
+
+// subItemRects 计算二级菜单项矩形（与主菜单同布局）。
+func (d *nativeWindow) subItemRects() []wapi.RECT {
+	m := &d.explorerMenu
+	rects := make([]wapi.RECT, len(m.subItems))
+	y := d.px(4)
+	for i, it := range m.subItems {
+		if it.sep {
+			rects[i] = wapi.RECT{}
+			y += d.px(9)
+			continue
+		}
+		rects[i] = box(d.px(4), y, m.subRect.Right-d.px(8), d.px(30))
+		y += d.px(30)
+	}
+	return rects
+}
