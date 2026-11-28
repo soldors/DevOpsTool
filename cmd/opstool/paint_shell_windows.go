@@ -52,7 +52,7 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	toggleY := bar.Top + (bar.Bottom-bar.Top-toggleSize)/2
 	toggleR := box(settingsButton.Right+px(6), toggleY, toggleSize, toggleSize)
 	p.vLine(dc, toggleR.Right+px(6), bar.Top+px(16), px(16), c.SoftBorder)
-	active := !d.explorerCollapsed
+	active := d.app.inspector
 	if active {
 		p.roundRect(dc, toggleR, px(6), c.Selected)
 	} else if d.hoverIn(toggleR) {
@@ -66,13 +66,15 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		ink = c.Text
 	}
 	p.roundFrame(dc, frame, px(2), ink, 1)
+	// 图标表示右侧详情栏：展开时右侧边条实心，收起时空心细线。
+	barX := frame.Right - px(5)
 	if active {
-		p.roundRect(dc, box(frame.Left+px(2), frame.Top+px(2), px(3), frame.Bottom-frame.Top-px(4)), px(1), ink)
+		p.roundRect(dc, box(barX, frame.Top+px(2), px(3), frame.Bottom-frame.Top-px(4)), px(1), ink)
 	} else {
-		p.vLine(dc, frame.Left+px(4), frame.Top+px(2), frame.Bottom-frame.Top-px(4), ink)
+		p.vLine(dc, barX+px(1), frame.Top+px(2), frame.Bottom-frame.Top-px(4), ink)
 	}
-	d.hits.addFocus(toggleR, act("toggle-sidebar", "", 0),
-		condStr(active, "收起左侧栏 (Ctrl+B)", "展开左侧栏 (Ctrl+B)"))
+	d.hits.addFocus(toggleR, act("toggle-drawer", "", 0),
+		condStr(active, "收起详情侧栏 (Ctrl+Shift+B)", "展开详情侧栏 (Ctrl+Shift+B)"))
 	for i, r := range d.topBarModules(bar, themeButton.Left) {
 		w := r.Right - r.Left
 		if w <= 0 {

@@ -76,7 +76,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		return
 	}
 	if r, ok := d.hits.at(x, y); ok {
-		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" {
+		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" || r.action.kind == "toggle-drawer" {
 			if cur, _, _ := loadCursor.Call(0, 32649); cur != 0 { // IDC_HAND
 				setCursorNative.Call(cur)
 			}
@@ -1119,6 +1119,12 @@ func (d *nativeWindow) dispatch(a action) {
 	case "empty-snippet":
 		d.openEmptySnippet(a.a)
 		return
+	case "toggle-drawer":
+		d.app.inspector = !d.app.inspector
+		d.relayout()
+		d.invalidate()
+		d.saveUIConfig()
+		return
 	case "toggle-sidebar", "toggle-left":
 		d.explorerCollapsed = !d.explorerCollapsed
 		d.relayout()
@@ -1676,6 +1682,7 @@ func (d *nativeWindow) closeInspector() {
 	}
 	d.app.inspector = false
 	d.relayout()
+	d.invalidate()
 }
 
 func (d *nativeWindow) browseAsset(id string) {

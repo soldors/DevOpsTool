@@ -350,7 +350,9 @@ func (d *nativeWindow) hitTestClient(rect wapi.RECT, x, y int32) uintptr {
 		return hitClient
 	}
 	theme, settings, captions := d.topBarControls(bar)
-	if inside(theme, x, y) || inside(settings, x, y) {
+	toggleSize := d.px(28)
+	toggle := box(settings.Right+d.px(6), bar.Top+(bar.Bottom-bar.Top-toggleSize)/2, toggleSize, toggleSize)
+	if inside(theme, x, y) || inside(settings, x, y) || inside(toggle, x, y) {
 		return hitClient
 	}
 	for _, button := range captions {
