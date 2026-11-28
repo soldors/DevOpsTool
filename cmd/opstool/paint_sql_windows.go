@@ -523,8 +523,8 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 		}
 		cx = rr.Right + px(2)
 	}
-	navigate("‹", d.tabScroll > 0, act("tab-scroll", "", -1), "向左翻页")
-	navigate("›", d.tabScroll < maxScroll, act("tab-scroll", "", 1), "向右翻页")
+	navigate("‹", d.app.active > 0, act("tab-step", "", -1), "上一个查询标签")
+	navigate("›", d.app.active < len(sessions)-1, act("tab-step", "", 1), "下一个查询标签")
 	listR := box(cx, btnY, px(22), px(26))
 	if d.hoverIn(listR) {
 		aaFillRoundRect(dc, p, listR, px(5), pal.Surface3)

@@ -389,6 +389,8 @@ func (d *nativeWindow) activateSession(index int) {
 	d.saveSessionView()
 	d.focusAfterPaint = action{}
 	d.connPicker = connPickerState{}
+	// 即使点击的是当前标签，也保证它完整可见（单次事件，不参与重绘循环）。
+	d.ensureTabVisible(index)
 	if index != d.app.active {
 		d.sqlHistory = sqlHistoryState{}
 	}

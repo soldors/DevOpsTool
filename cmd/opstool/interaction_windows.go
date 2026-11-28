@@ -761,6 +761,13 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "tab-close":
 		d.closeSession(a.n)
+	case "tab-step":
+		if s := d.app.currentSession(); s != nil {
+			next := d.app.active + int(a.n)
+			if next >= 0 && next < len(d.app.sessions) {
+				d.activateSession(next)
+			}
+		}
 	case "tab-scroll":
 		d.scrollTabs(int(a.n))
 	case "tab-list":

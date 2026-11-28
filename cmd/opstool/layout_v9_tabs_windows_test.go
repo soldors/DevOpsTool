@@ -27,7 +27,7 @@ func paintTabsWithCount(t *testing.T, count int) (*nativeWindow, map[string]wapi
 	surface.release()
 	out := map[string]wapi.RECT{}
 	for _, h := range d.hits.regions {
-		if h.action.kind == "tab-scroll" || h.action.kind == "tab-list" {
+		if h.action.kind == "tab-step" || h.action.kind == "tab-list" {
 			out[h.action.kind+":"+string(rune('0'+int(h.action.n+1)))] = h.rect
 		}
 	}
@@ -46,7 +46,7 @@ func TestV9TabOverflowControls(t *testing.T) {
 		if len(k) >= 8 && k[:8] == "tab-list" {
 			hasList = true
 		}
-		if len(k) >= 10 && k[:10] == "tab-scroll" {
+		if len(k) >= 8 && k[:8] == "tab-step" {
 			arrows++
 		}
 	}
@@ -65,7 +65,7 @@ func TestV9TabOverflowControls(t *testing.T) {
 	defer surface.release()
 	d.paintSessionBar(surface.dc, d.layout)
 	for _, h := range d.hits.regions {
-		if h.action.kind == "tab-scroll" && h.action.n == -1 {
+		if h.action.kind == "tab-step" && h.action.n == -1 {
 			t.Fatal("最左端左翻应禁用")
 		}
 	}

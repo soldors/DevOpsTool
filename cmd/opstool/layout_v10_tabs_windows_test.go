@@ -34,47 +34,46 @@ func paintSession(t *testing.T, d *nativeWindow) {
 	surface.release()
 }
 
-func TestV10ManualScrollNotPulledBack(t *testing.T) {
+func TestV10ArrowsStepActiveTab(t *testing.T) {
 	d := tabsFixture(t, 16)
 	paintSession(t, d)
-	d.ensureTabVisible(d.app.active)
+	d.activateSession(d.app.active)
 	paintSession(t, d)
 	if d.tabScroll == 0 {
 		t.Fatal("初始应滚到激活标签")
 	}
-	// 连续左翻到最左。
-	for i := 0; i < 40 && d.tabScroll > 0; i++ {
-		d.scrollTabs(-1)
+	// 左箭头：激活标签依次前移（8 → 7 → 6 …）。
+	start := d.app.active
+	for i := 1; i <= 3; i++ {
+		d.activateSession(d.app.active - 1)
 		paintSession(t, d)
+		if d.app.active != start-i {
+			t.Fatalf("左移第 %d 步激活=%d 期望 %d", i, d.app.active, start-i)
+		}
 	}
-	if d.tabScroll != 0 {
-		t.Fatalf("左翻未到最左: %d", d.tabScroll)
+	// 到第一个后左箭头禁用。
+	d.activateSession(0)
+	paintSession(t, d)
+	for _, h := range d.hits.regions {
+		if h.action.kind == "tab-step" && h.action.n == -1 {
+			t.Fatal("首个标签仍可左移")
+		}
 	}
+	// 右箭头逐步后移，最后一个禁用。
+	for d.app.active < len(d.app.sessions)-1 {
+		d.activateSession(d.app.active + 1)
+	}
+	paintSession(t, d)
+	for _, h := range d.hits.regions {
+		if h.action.kind == "tab-step" && h.action.n == 1 {
+			t.Fatal("最后一个标签仍可右移")
+		}
+	}
+	// 手动滚轮滚动不被激活标签拉回：滚到最左后重绘保持。
+	d.tabScroll = 0
 	paintSession(t, d)
 	if d.tabScroll != 0 {
 		t.Fatalf("重绘把滚动位置拉回: %d", d.tabScroll)
-	}
-	if d.app.active != len(d.app.sessions)-1 {
-		t.Fatal("翻页不应改变激活标签")
-	}
-	// 最左端：左箭头禁用（无命中）。
-	for _, h := range d.hits.regions {
-		if h.action.kind == "tab-scroll" && h.action.n == -1 {
-			t.Fatal("最左端左翻仍可点击")
-		}
-	}
-	// 右翻到最右。
-	for i := 0; i < 40 && d.tabScroll < d.tabMaxScroll; i++ {
-		d.scrollTabs(1)
-		paintSession(t, d)
-	}
-	if d.tabScroll != d.tabMaxScroll {
-		t.Fatalf("右翻未到最右: %d/%d", d.tabScroll, d.tabMaxScroll)
-	}
-	for _, h := range d.hits.regions {
-		if h.action.kind == "tab-scroll" && h.action.n == 1 {
-			t.Fatal("最右端右翻仍可点击")
-		}
 	}
 }
 
