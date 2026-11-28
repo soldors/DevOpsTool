@@ -23,16 +23,28 @@ type explorerMenuItem struct {
 
 func (d *nativeWindow) explorerAction(a action) {
 	if d.app.currentSession() == nil {
-		// 无标签页时点击连接卡片：直接新建绑定该连接的查询标签。
-		if a.kind == "explorer-select-conn" && a.a != "" {
-			d.newExplorerQuery(a.a, "", "查询", "")
-			if ns := d.app.currentSession(); ns != nil {
-				if ast := d.app.assetFor(a.a); ast != nil {
-					d.explorerCtx = tabContext{ConnID: a.a, Database: ast.db}
-					ns.ctxSchema = ""
+		// 无标签页：只更新对象树选中态与空态目标胶囊，绝不自动建标签。
+		if d.emptyExplorer != nil {
+			if n := d.emptyExplorer.explorer.nodes[a.a]; n != nil {
+				d.emptyExplorer.explorer.selected = n.id
+				d.rememberNodeContext(d.emptyExplorer, n)
+				if a.kind == "explorer-node" || a.kind == "explorer-open" {
+					d.toggleExplorerNode(d.emptyExplorer, n)
 				}
+			} else if a.kind == "explorer-select-conn" && a.a != "" {
+				ast := d.app.assetFor(a.a)
+				db := ""
+				if ast != nil {
+					db = ast.db
+				}
+				d.explorerCtx = tabContext{ConnID: a.a, Database: db}
 			}
 		}
+		if a.kind == "explorer-toggle-pane" {
+			d.explorerCollapsed = !d.explorerCollapsed
+		}
+		d.relayout()
+		d.invalidate()
 		return
 	}
 	s := d.app.currentSession()

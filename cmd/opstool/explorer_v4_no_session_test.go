@@ -34,10 +34,13 @@ func TestV10ExplorerV4WithoutSessions(t *testing.T) {
 	if connHits == 0 {
 		t.Fatal("无标签页时对象浏览器未展示连接列表")
 	}
-	// 点击连接应新建查询标签。
+	// 点击连接只更新上下文，不自动新建标签（浏览/查询解耦）。
 	d.explorerAction(act("explorer-select-conn", "pg1", -1))
-	if len(d.app.sessions) != 1 || d.app.currentSession().assetID != "pg1" {
-		t.Fatalf("点击连接未新建标签: sessions=%d", len(d.app.sessions))
+	if len(d.app.sessions) != 0 {
+		t.Fatalf("空态点击连接不应新建标签: sessions=%d", len(d.app.sessions))
+	}
+	if d.explorerCtx.ConnID != "pg1" {
+		t.Fatalf("空态点击连接未更新上下文: %+v", d.explorerCtx)
 	}
 	_ = height
 }

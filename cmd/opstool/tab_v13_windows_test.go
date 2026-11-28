@@ -39,11 +39,12 @@ func TestV13BlankTabBindsTreeContextAtomically(t *testing.T) {
 	n := s.explorer.nodes[dbID]
 	n.entry.Kind = browse.ExplorerDatabase
 	d.rememberNodeContext(s, n)
-	if s.assetID != "pg1" {
-		t.Fatalf("连接未原子写入: %q", s.assetID)
+	// 浏览只更新共享上下文；标签保持未绑定。
+	if d.explorerCtx.ConnID != "pg1" || d.explorerCtx.Database == "" {
+		t.Fatalf("共享上下文未解析: %+v", d.explorerCtx)
 	}
-	if s.queryDatabase == "" {
-		t.Fatalf("数据库未写入: %q", s.queryDatabase)
+	if s.assetID != "" {
+		t.Fatalf("单击对象树不应改写标签连接: %q", s.assetID)
 	}
 }
 

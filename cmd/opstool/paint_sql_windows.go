@@ -107,7 +107,10 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	}
 	// 没有打开标签页时仍展示完整的对象浏览器（连接列表），避免退回旧版资源管理器。
 	if d.app.module == moduleSQL && d.explorerV4 && active == nil {
-		d.paintExplorerV4(dc, r, &session{id: -1, explorer: explorerSession{}, view: defaultView()})
+		if d.emptyExplorer == nil {
+			d.emptyExplorer = &session{id: -1, explorer: explorerSession{}, view: defaultView()}
+		}
+		d.paintExplorerV4(dc, r, d.emptyExplorer)
 		return
 	}
 	if explorer && d.explorerV4 {

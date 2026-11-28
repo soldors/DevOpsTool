@@ -125,8 +125,10 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		if len(items) == 0 && a != nil && a.db != "" {
 			items = append(items, toolPopupItem{title: a.db, sub: "默认数据库", value: a.db, checked: true})
 		}
-		// 缓存尚未填充：异步触发一次数据库列表加载，下次打开即可看到完整列表。
-		if s != nil && len(d.dbCache[conn]) == 0 {
+		if len(d.dbCache[conn]) == 0 {
+			d.ensureDBList(conn)
+			items = append(items, toolPopupItem{title: "正在加载数据库列表…", disabled: true})
+		} else if s != nil {
 			if root := s.explorer.nodes[explorerRootID(conn)]; root != nil && root.load == "" && !root.open {
 				d.loadExplorer(s, root, 0, "")
 			}
@@ -608,5 +610,6 @@ func (d *nativeWindow) applyToolbarConnection(s *session, assetID, defaultDB str
 	if !sameConn || s.queryDatabase == "" {
 		s.queryDatabase = defaultDB
 	}
+	d.ensureDBList(assetID)
 	d.syncEditorHeaderFromTab(s)
 }

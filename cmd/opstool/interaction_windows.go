@@ -1641,9 +1641,15 @@ func (d *nativeWindow) removeQuerySession(index int) {
 		d.connPicker = connPickerState{}
 	}
 	delete(d.focusMemory, focusView{module: moduleSQL, session: d.app.sessions[index].id})
-	d.cancelLiveBrowse(d.app.sessions[index])
-	d.cancelExplorer(d.app.sessions[index])
-	d.releasePane(d.app.sessions[index].id)
+	removing := d.app.sessions[index]
+	if len(d.app.sessions) == 1 {
+		// 关闭最后一个标签：保留左侧树的展开态/选中/健康信息。
+		d.emptyExplorer = &session{id: -1, view: defaultView()}
+		d.emptyExplorer.explorer = removing.explorer
+	}
+	d.cancelLiveBrowse(removing)
+	d.cancelExplorer(removing)
+	d.releasePane(removing.id)
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
 	next := activeAfterRemove(d.app.active, index, len(d.app.sessions))
 	if wasActive && d.app.module == moduleSQL && next >= 0 {

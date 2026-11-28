@@ -55,8 +55,12 @@ func TestV10TabContextsStayIndependent(t *testing.T) {
 	first := s.id
 	// 标签 1：库级上下文。
 	d.v4SelectNode(s, dbID)
-	if s.queryDatabase != dbName || s.ctxSchema != "" {
-		t.Fatalf("标签 1 上下文: db=%q schema=%q", s.queryDatabase, s.ctxSchema)
+	// 浏览归浏览：单击节点只更新共享上下文，不改写活动标签。
+	if s.queryDatabase == dbName {
+		t.Fatalf("单击对象树不应改写活动标签库: %q", s.queryDatabase)
+	}
+	if d.explorerCtx.Database != dbName {
+		t.Fatalf("对象树上下文未更新: %q", d.explorerCtx.Database)
 	}
 	// 新建标签 2：继承库级上下文（Schema 为空）。
 	d.newQueryTab()
@@ -67,10 +71,10 @@ func TestV10TabContextsStayIndependent(t *testing.T) {
 	if second.queryDatabase != dbName || second.ctxSchema != "" {
 		t.Fatalf("标签 2 初始上下文: db=%q schema=%q", second.queryDatabase, second.ctxSchema)
 	}
-	// 标签 2 上选择 Schema 节点（模拟已加载对象树后的点击）。
+	// 标签 2 上选择 Schema 节点：只更新共享浏览上下文，不改写标签自身字段。
 	d.rememberNodeContext(second, s.explorer.nodes[schemaID])
-	if second.ctxSchema != schemaName {
-		t.Fatalf("标签 2 Schema 未绑定: %q want %q", second.ctxSchema, schemaName)
+	if d.explorerCtx.Schema != schemaName {
+		t.Fatalf("共享上下文 Schema 未更新: %q want %q", d.explorerCtx.Schema, schemaName)
 	}
 	// 回标签 1：Schema 保持为空，未被标签 2 污染。
 	for i, sess := range d.app.sessions {
@@ -82,14 +86,14 @@ func TestV10TabContextsStayIndependent(t *testing.T) {
 	if got := d.app.currentSession().ctxSchema; got != "" {
 		t.Fatalf("标签 1 的 Schema 被污染: %q", got)
 	}
-	// 回标签 2：Schema 仍在。
+	// 回标签 2：自身库上下文保持不变（浏览 Schema 不污染标签）。
 	for i, sess := range d.app.sessions {
 		if sess.id == second.id {
 			d.activateSession(i)
 			break
 		}
 	}
-	if got := d.app.currentSession().ctxSchema; got != schemaName {
-		t.Fatalf("标签 2 Schema 丢失: %q", got)
+	if got := d.app.currentSession().queryDatabase; got != dbName {
+		t.Fatalf("标签 2 库上下文被改写: %q", got)
 	}
 }

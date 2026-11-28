@@ -19,6 +19,7 @@ import (
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	sqltext "opstool/internal/core/sqltext"
 	"opstool/internal/editor"
@@ -50,6 +51,9 @@ type nativeWindow struct {
 	tabViewportW        int32
 	tabMaxScroll        int32
 	tabWidths           []int32
+	emptyExplorer       *session
+	dbCacheMu           sync.Mutex
+	dbListLoading       map[string]bool
 	explorerCtx         tabContext
 	colResizeKey        string
 	colResizeStartX     int32
@@ -1020,19 +1024,8 @@ func (d *nativeWindow) rememberNodeContext(s *session, n *explorerNode) {
 	if ctx.ConnID == "" {
 		return
 	}
+	// 浏览归浏览：单击对象树只更新共享上下文，绝不改写活动标签的连接/数据库。
 	d.explorerCtx = ctx
-	if s != nil && s.id >= 0 {
-		if ctx.Database != "" {
-			s.queryDatabase = ctx.Database
-		}
-		s.ctxSchema = ctx.Schema
-		// 未绑定的空白标签：点树即原子补齐连接上下文，避免头部状态分裂。
-		if s.assetID == "" {
-			s.assetID = ctx.ConnID
-			s.browse = ctx.ConnID
-		}
-		d.syncEditorHeaderFromTab(s)
-	}
 }
 
 // newQueryTab 按左侧选中上下文新建查询标签（无上下文时退回默认行为）。
@@ -1093,15 +1086,79 @@ func (d *nativeWindow) rememberDatabase(asset, name string) {
 	if asset == "" || name == "" {
 		return
 	}
+	d.dbCacheMu.Lock()
 	if d.dbCache == nil {
 		d.dbCache = map[string][]string{}
 	}
+	exists := false
 	for _, v := range d.dbCache[asset] {
 		if v == name {
-			return
+			exists = true
+			break
 		}
 	}
-	d.dbCache[asset] = append(d.dbCache[asset], name)
+	if !exists {
+		d.dbCache[asset] = append(d.dbCache[asset], name)
+	}
+	delete(d.dbListLoading, asset)
+	d.dbCacheMu.Unlock()
+	if exists {
+		return
+	}
+	d.refreshDatabasePopup()
+}
+
+// ensureDBList 独立异步拉取连接库列表（不依赖左侧树展开）。
+func (d *nativeWindow) ensureDBList(assetID string) {
+	if assetID == "" || d.live == nil {
+		return
+	}
+	d.dbCacheMu.Lock()
+	if len(d.dbCache[assetID]) > 0 || d.dbListLoading[assetID] {
+		d.dbCacheMu.Unlock()
+		return
+	}
+	if d.dbListLoading == nil {
+		d.dbListLoading = map[string]bool{}
+	}
+	d.dbListLoading[assetID] = true
+	d.dbCacheMu.Unlock()
+	s := d.app.currentSession()
+	if s == nil {
+		if d.emptyExplorer == nil {
+			d.emptyExplorer = &session{id: -1, explorer: explorerSession{}, view: defaultView()}
+		}
+		s = d.emptyExplorer
+	}
+	record, ok := d.live.assets.Get(core.AssetID(assetID))
+	if !ok {
+		return
+	}
+	e := s.explorerState()
+	rootID := explorerRootID(assetID)
+	root := e.nodes[rootID]
+	if root == nil {
+		root = &explorerNode{id: rootID, asset: assetID, label: record.Name,
+			request: browse.ExplorerRequest{Kind: browse.ExplorerDatabase}}
+		e.nodes[rootID] = root
+	}
+	if root.load == "" && len(root.children) == 0 {
+		d.loadExplorer(s, root, 0, "")
+	}
+}
+
+// refreshDatabasePopup 库列表到达后原地刷新已打开的下拉菜单。
+func (d *nativeWindow) refreshDatabasePopup() {
+	if !d.toolPopup.open || d.toolPopup.kind != "db" {
+		return
+	}
+	items := d.toolPopupItems("db")
+	d.toolPopup.items = items
+	height := d.px(8) + int32(len(items))*d.px(44)
+	d.toolPopup.rect = box(0, 0, d.toolPopup.rect.Right, height)
+	compSetWindowPos.Call(d.toolPopup.hwnd, 0, 0, 0, uintptr(d.toolPopup.rect.Right), uintptr(height), 0x0010|0x0004|0x0001)
+	applyPopupRegion(d.toolPopup.hwnd, d.toolPopup.rect.Right, height, d.px(8))
+	invalidatePopup(d.toolPopup.hwnd, nil)
 }
 
 // syncEditorHeaderFromTab 统一上下文出口：补齐默认库并刷新芯片/工具栏/状态栏。
