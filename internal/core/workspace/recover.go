@@ -139,24 +139,108 @@ func recoverLocked(dir string) (*RecoveryReport, error) {
 	}
 }
 
-// journalPathsWithin 校验日志中全部路径都位于 dir 内（含暂存目录）。
-// 空字符串字段跳过（不构成越界）。
+// journalPathsWithin 按事务用途校验日志中的全部路径（G93）：
+//   - 暂存目录必须是工作区下 .wspstage- 前缀的子目录（不得是根目录
+//     自身或无关目录）；
+//   - 目标只能是已有配置文件允许列表中的条目，且路径必须等于由工作
+//     区根目录与文件名推导的实际路径；
+//   - 备份必须与目标同条目（target+backupSuffix），暂存文件必须与
+//     暂存目录同条目；
+//   - 条目名重复、路径错配、越界、无法确认归属的路径一律拒绝；
+//   - Windows 归一化（分隔符/大小写不敏感）；存在的路径经符号链接
+//     与目录联接解析后仍必须落在工作区内。
+//
+// 空字符串字段跳过对应维度的检查。校验失败时调用方返回"需人工确认"，
+// 目标与全部材料保持原样。
 func journalPathsWithin(dir string, journal *importJournal) bool {
-	if journal.StageDir != "" && !pathWithin(dir, journal.StageDir) {
+	if journal.StageDir != "" && !validStageDir(dir, journal.StageDir) {
 		return false
 	}
+	allowed := map[string]bool{}
+	for _, name := range planTargetFiles {
+		allowed[name] = true
+	}
+	seen := map[string]bool{}
 	for _, jf := range journal.Files {
-		if jf.TargetPath != "" && !pathWithin(dir, jf.TargetPath) {
-			return false
+		if !allowed[jf.Name] {
+			return false // 无法确认归属：目标文件名不在允许列表
 		}
-		if jf.StagedPath != "" && !pathWithin(dir, jf.StagedPath) {
-			return false
+		if seen[jf.Name] {
+			return false // 重复条目
 		}
-		if jf.BackupPath != "" && !pathWithin(dir, jf.BackupPath) {
-			return false
+		seen[jf.Name] = true
+		derivedTarget := normWorkspacePath(filepath.Join(dir, jf.Name))
+		if jf.TargetPath != "" && normWorkspacePath(jf.TargetPath) != derivedTarget {
+			return false // 目标路径与推导路径错配
+		}
+		if jf.BackupPath != "" && normWorkspacePath(jf.BackupPath) != derivedTarget+backupSuffix {
+			return false // 备份与目标不是同一配置条目
+		}
+		if jf.StagedPath != "" && journal.StageDir != "" &&
+			normWorkspacePath(jf.StagedPath) != normWorkspacePath(filepath.Join(journal.StageDir, jf.Name)) {
+			return false // 暂存文件与暂存目录/条目错配
+		}
+		// 符号链接与目录联接解析：存在的路径解析后仍必须在工作区内。
+		for _, p := range []string{jf.TargetPath, jf.BackupPath, jf.StagedPath} {
+			if p != "" && !resolvedWithin(dir, p) {
+				return false
+			}
 		}
 	}
 	return true
+}
+
+// validStageDir 校验暂存目录：必须是工作区下 .wspstage- 前缀的子目录。
+func validStageDir(dir, stageDir string) bool {
+	norm := normWorkspacePath(stageDir)
+	normRoot := normWorkspacePath(dir)
+	if norm == normRoot || !pathWithin(dir, stageDir) {
+		return false // 根目录自身或越界
+	}
+	base := filepath.Base(norm)
+	if !strings.HasPrefix(base, stagePrefix) {
+		return false // 非本次导入的暂存子目录
+	}
+	return resolvedWithin(dir, stageDir)
+}
+
+// normWorkspacePath 归一化路径用于比较（Windows：分隔符统一 + 大小写
+// 不敏感；其他平台仅 Clean）。
+func normWorkspacePath(p string) string {
+	return strings.ToLower(filepath.Clean(p))
+}
+
+// resolvedWithin 报告 path 经符号链接/目录联接解析后是否仍位于 dir 内。
+// 路径不存在时解析其已存在的父目录再拼接（幂等，不访问外部）。
+func resolvedWithin(dir, path string) bool {
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	resolvedDir, err := filepath.EvalSymlinks(absDir)
+	if err != nil {
+		resolvedDir = absDir
+	}
+	resolved, err := filepath.EvalSymlinks(absPath)
+	if err != nil {
+		// 路径尚不存在：解析父目录后拼接基名。
+		parent := filepath.Dir(absPath)
+		resolvedParent, perr := filepath.EvalSymlinks(parent)
+		if perr != nil {
+			resolved = absPath
+		} else {
+			resolved = filepath.Join(resolvedParent, filepath.Base(absPath))
+		}
+	}
+	rel, err := filepath.Rel(resolvedDir, resolved)
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // pathWithin 报告 path 是否位于 dir 内（词法归一化，不解析符号链接）。
