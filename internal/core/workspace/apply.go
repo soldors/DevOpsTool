@@ -12,6 +12,7 @@ package workspace
 //     集合/请求引用并生成唯一副本名；重复导入同一包不堆积。
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,11 +28,10 @@ import (
 
 // journalName / lockName 是导入日志与单写者锁的文件名（工作区根下）。
 const (
-	journalName    = "workspace-import.journal"
-	lockName       = "workspace-import.lock"
-	stagePrefix    = ".wspstage-"
-	backupSuffix   = ".wspbak"
-	lockStaleAfter = 15 * time.Minute
+	journalName  = "workspace-import.journal"
+	lockName     = "workspace-import.lock"
+	stagePrefix  = ".wspstage-"
+	backupSuffix = ".wspbak"
 )
 
 // ApplyStage 标识应用过程中的检查点（测试故障注入用）。
@@ -349,28 +349,41 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 			return nil, err
 		}
 	}
-	// 逐文件：备份旧内容 → 原子替换（Skip 项无变更）。
+	// G88：替换开始前，准备并校验全部备份（任一失败 → 零变更退出）。
+	for _, jf := range files {
+		if jf.Skip || !jf.HadOriginal {
+			continue
+		}
+		if err := copyFile(jf.TargetPath, jf.BackupPath); err != nil {
+			removePreparedMaterials(files, journalPath, stageDir)
+			return nil, core.NewError(core.ErrStorage, "workspace.apply", "无法备份目标文件: "+jf.Name, err)
+		}
+		if !filesEqual(jf.BackupPath, jf.TargetPath) {
+			removePreparedMaterials(files, journalPath, stageDir)
+			return nil, core.NewError(core.ErrStorage, "workspace.apply", "备份校验失败: "+jf.Name, nil)
+		}
+	}
+	// 替换阶段：第一个文件开始替换后，任何失败必须完整回滚；
+	// 回滚失败则保留日志与备份（冷启动可恢复）并显式报错。
 	for _, jf := range files {
 		if jf.Skip {
 			continue
 		}
-		if jf.HadOriginal {
-			if err := copyFile(jf.TargetPath, jf.BackupPath); err != nil {
-				os.RemoveAll(stageDir)
-				os.Remove(journalPath)
-				return nil, core.NewError(core.ErrStorage, "workspace.apply", "无法备份目标文件", err)
-			}
-		}
 		if err := os.Rename(jf.StagedPath, jf.TargetPath); err != nil {
-			// 替换中途失败：回滚已替换文件，保持完整旧配置。
-			rollbackFiles(files, journalPath)
+			if rbErr := rollbackAll(files, journalPath); rbErr != nil {
+				return nil, core.NewError(core.ErrStorage, "workspace.apply",
+					"替换失败且回滚未完全完成，已保留恢复材料（导入日志/备份/暂存），请冷启动恢复", rbErr)
+			}
 			os.RemoveAll(stageDir)
 			return nil, core.NewError(core.ErrStorage, "workspace.apply", "目标文件替换失败，已恢复旧配置", err)
 		}
 	}
 	if opts.FaultInject != nil {
 		if err := opts.FaultInject(StageRenamed); err != nil {
-			rollbackFiles(files, journalPath)
+			if rbErr := rollbackAll(files, journalPath); rbErr != nil {
+				return nil, core.NewError(core.ErrStorage, "workspace.apply",
+					"回滚未完全完成，已保留恢复材料（导入日志/备份/暂存），请冷启动恢复", rbErr)
+			}
 			os.RemoveAll(stageDir)
 			return nil, err
 		}
@@ -494,52 +507,68 @@ func copyFile(src, dst string) error {
 
 // rollbackFiles 按日志回滚已替换文件（完整旧配置）。
 func rollbackFiles(files []journalFile, journalPath string) {
+	_ = rollbackAll(files, journalPath)
+}
+
+// rollbackAll 回滚全部已替换文件并删除日志；返回首个失败（调用方
+// 决定是否保留恢复材料——回滚未完成时日志与备份不得删除）。
+func rollbackAll(files []journalFile, journalPath string) error {
+	var firstErr error
 	for _, jf := range files {
+		if jf.Skip {
+			continue
+		}
+		var err error
 		if jf.HadOriginal {
-			if data, err := os.ReadFile(jf.BackupPath); err == nil {
-				_ = os.WriteFile(jf.TargetPath, data, 0o600)
-			}
+			err = copyFile(jf.BackupPath, jf.TargetPath)
 		} else {
-			_ = os.Remove(jf.TargetPath)
+			err = os.Remove(jf.TargetPath)
+			if errors.Is(err, os.ErrNotExist) {
+				err = nil
+			}
+		}
+		if err != nil && firstErr == nil {
+			firstErr = err
 		}
 	}
-	_ = os.Remove(journalPath)
-}
-
-// ---- 单写者锁 ----
-
-type lockHandle struct {
-	path string
-}
-
-func (l *lockHandle) release() { os.Remove(l.path) }
-
-// acquireImportLock 获取单写者锁；存在新鲜锁时拒绝，陈旧锁接管。
-// 锁与预检摘要复核共同构成单写者防护；离线维护前提见接线文档。
-func acquireImportLock(targetDir string) (*lockHandle, error) {
-	path := filepath.Join(targetDir, lockName)
-	if data, err := os.ReadFile(path); err == nil {
-		var info struct {
-			StartedAt time.Time `json:"startedAt"`
-		}
-		fresh := false
-		if json.Unmarshal(data, &info) == nil && !info.StartedAt.IsZero() &&
-			time.Since(info.StartedAt) < lockStaleAfter {
-			fresh = true
-		}
-		if fresh {
-			return nil, core.NewError(core.ErrState, "workspace.apply",
-				"已有导入或写者进行中（单写者前提），请稍后重试或确认离线维护", nil)
-		}
-		os.Remove(path) // 陈旧锁接管
+	if firstErr != nil {
+		return firstErr // 保留日志与备份供冷启动恢复
 	}
-	handle := &lockHandle{path: path}
-	payload, _ := json.Marshal(map[string]any{"pid": os.Getpid(), "startedAt": time.Now().UTC()})
-	if err := os.WriteFile(path, payload, 0o600); err != nil {
-		return nil, core.NewError(core.ErrStorage, "workspace.apply", "无法获取单写者锁", err)
+	for _, jf := range files {
+		if jf.BackupPath != "" {
+			os.Remove(jf.BackupPath)
+		}
 	}
-	return handle, nil
+	os.Remove(journalPath)
+	return nil
 }
+
+// removePreparedMaterials 清理尚未开始替换时的预备材料（零变更退出）。
+func removePreparedMaterials(files []journalFile, journalPath, stageDir string) {
+	for _, jf := range files {
+		if jf.BackupPath != "" {
+			os.Remove(jf.BackupPath)
+		}
+	}
+	os.Remove(journalPath)
+	os.RemoveAll(stageDir)
+}
+
+// filesEqual 报告两文件内容是否逐字节一致（备份校验用）。
+func filesEqual(a, b string) bool {
+	da, err := os.ReadFile(a)
+	if err != nil {
+		return false
+	}
+	db, err := os.ReadFile(b)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(da, db)
+}
+
+// nowUTC 返回当前 UTC 时间（锁诊断信息用）。
+func nowUTC() time.Time { return time.Now().UTC() }
 
 // uniqueSuffix 生成不冲突的副本名（大小写不敏感，追加"（副本N）"）。
 func uniqueSuffix(name string, taken map[string]bool) string {

@@ -120,6 +120,9 @@ func ensureNoUnresolvedSecrets(env *Environment) error {
 }
 
 func freeze(r Request, env *Environment) (FrozenRequest, error) {
+	if err := ensureNoPendingReferenced(r, env); err != nil {
+		return FrozenRequest{}, err
+	}
 	if env != nil {
 		_, hostStart, hasScheme := strings.Cut(r.URL, "://")
 		prefix := r.URL
@@ -176,6 +179,45 @@ func freeze(r Request, env *Environment) (FrozenRequest, error) {
 	}
 	frozen.Body = body
 	return frozen, nil
+}
+
+// ensureNoPendingReferenced 拒绝引用"明文值待补"变量的冻结（G88）：
+// URL、请求头或正文引用任一待补变量时返回需补值错误，只列出待补
+// 变量名；未被引用的待补变量不阻塞无关请求。受保护变量（凭据引用
+// 解析）不受影响；旧配置无 PendingValue 标记，兼容不变。
+func ensureNoPendingReferenced(r Request, env *Environment) error {
+	if env == nil {
+		return nil
+	}
+	pending := map[string]bool{}
+	for _, v := range env.Variables {
+		if v.PendingValue && !v.Secret && v.Value == "" {
+			pending[v.Key] = true
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	var referenced []string
+	seen := map[string]bool{}
+	add := func(text string) {
+		for _, key := range MissingVars(text, nil) { // 列出文本中全部 {{key}}
+			if pending[key] && !seen[key] {
+				seen[key] = true
+				referenced = append(referenced, key)
+			}
+		}
+	}
+	add(r.URL)
+	for _, h := range r.Headers {
+		add(h.Value)
+	}
+	add(r.Body)
+	if len(referenced) > 0 {
+		return core.NewError(core.ErrInvalid, "apicfg.freeze",
+			"以下变量值待补，请补齐后再发送: "+strings.Join(referenced, ", "), nil)
+	}
+	return nil
 }
 
 func envIDOf(env *Environment) string {

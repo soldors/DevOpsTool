@@ -347,22 +347,27 @@ func TestApplySingleWriterLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 新鲜锁 → 拒绝。
-	fresh := []byte(`{"pid":123,"startedAt":"2099-01-01T00:00:00Z"}`)
-	if err := os.WriteFile(filepath.Join(target, lockName), fresh, 0o600); err != nil {
+	// 持有者持锁 → 拒绝（句柄独占语义）。
+	lock, err := acquireImportLock(target)
+	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = Apply(pkg, plan, target, ApplyOptions{})
 	if err == nil || !strings.Contains(err.Error(), "单写者") {
-		t.Fatalf("新鲜锁应拒绝: %v", err)
+		t.Fatalf("持锁期间 Apply 应拒绝: %v", err)
 	}
-	// 陈旧锁 → 接管并成功。
-	stale := []byte(`{"pid":123,"startedAt":"2020-01-01T00:00:00Z"}`)
-	if err := os.WriteFile(filepath.Join(target, lockName), stale, 0o600); err != nil {
-		t.Fatal(err)
+	if _, err := acquireImportLock(target); err == nil {
+		t.Fatal("持锁期间再次获取锁应拒绝")
 	}
+	// 释放（仅当前持有者）→ 重新获取并成功。
+	lock.release()
+	lock2, err := acquireImportLock(target)
+	if err != nil {
+		t.Fatalf("释放后应可重新获取: %v", err)
+	}
+	lock2.release()
 	if _, err := Apply(pkg, plan, target, ApplyOptions{}); err != nil {
-		t.Fatalf("陈旧锁应接管: %v", err)
+		t.Fatalf("释放后 Apply 应成功: %v", err)
 	}
 }
 
