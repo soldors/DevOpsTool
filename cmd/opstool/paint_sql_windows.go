@@ -582,15 +582,16 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	runR := box(x, btnY, runW, btnH)
 	runHover := d.hoverIn(runR) && runEnabled
 	if runHover {
-		aaFillRoundRect(dc, p, runR, px(6), blendColor(pal.Surface, pal.Green, 0.12))
-		aaStrokeRoundRect(dc, p, runR, px(6), blendColor(pal.Surface, pal.Green, 0.32), 1)
+		// 与页签/芯片同一套主题紫，避免绿色与整体配色冲突。
+		aaFillRoundRect(dc, p, runR, px(6), pal.AccentSoft)
+		aaStrokeRoundRect(dc, p, runR, px(6), blendColor(pal.Surface, pal.Accent, 0.28), 1)
 	}
-	iconInk := pal.Green
+	iconInk := pal.Accent
 	runInk := pal.Text
 	if !runEnabled {
 		iconInk, runInk = pal.Text3, pal.Text3
 	} else if runHover {
-		iconInk, runInk = pal.Green, pal.Green
+		iconInk, runInk = pal.Accent, pal.Accent
 	}
 	tri := box(runR.Left+px(9), (runR.Top+runR.Bottom)/2-px(5), px(11), px(11))
 	aaFillPolygon(dc, []wapi.POINT{{X: tri.Left, Y: tri.Top}, {X: tri.Left, Y: tri.Bottom}, {X: tri.Right, Y: (tri.Top + tri.Bottom) / 2}}, iconInk)
