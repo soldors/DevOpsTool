@@ -101,6 +101,46 @@ func TestRunQueryProgressPublishedOnceAtRowBoundary(t *testing.T) {
 	}
 }
 
+func TestRunQueryCallerCancellationAfterFieldTruncation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	connector := &previewConnector{columns: []string{"raw"}, types: []string{"varbinary"},
+		values: [][]driver.Value{{make([]byte, maxPreviewBytes+1)}}, rowsErr: context.Canceled}
+	installQueryConnector(t, connector)
+	reports := 0
+	snapshot, err := New().RunQueryWithProgress(ctx, poolTarget("demo"), core.Secrets{"password": "p"},
+		"SELECT [raw]", 10, func(int, bool) {
+			reports++
+			cancel()
+		})
+	if snapshot != nil || !core.IsKind(err, core.ErrCanceled) {
+		t.Fatalf("caller cancellation lost after field truncation: snapshot=%+v err=%v", snapshot, err)
+	}
+	if reports != 1 {
+		t.Fatalf("first-row progress reports=%d", reports)
+	}
+}
+
+func TestRunQueryCallerTimeoutAtByteBudget(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	connector := &previewConnector{columns: []string{"payload"}, types: []string{"nvarchar"},
+		values: [][]driver.Value{{strings.Repeat("x", core.TextQueryByteLimit)}}}
+	installQueryConnector(t, connector)
+	reports := 0
+	snapshot, err := New().RunQueryWithProgress(ctx, poolTarget("demo"), core.Secrets{"password": "p"},
+		"SELECT [payload]", 10, func(int, bool) {
+			reports++
+			<-ctx.Done()
+		})
+	if snapshot != nil || !core.IsKind(err, core.ErrTimeout) {
+		t.Fatalf("caller timeout lost at byte budget: snapshot=%+v err=%v", snapshot, err)
+	}
+	if reports != 1 {
+		t.Fatalf("first-row progress reports=%d", reports)
+	}
+}
+
 func TestRunQueryTextByteBudget(t *testing.T) {
 	const column = "payload"
 	exact := strings.Repeat("x", core.TextQueryByteLimit-len(column))
@@ -174,6 +214,24 @@ func TestRunQueryBinaryPreviewReportsTruncation(t *testing.T) {
 	}
 	if retained := len(snapshot.Rows[0][0].Value.([]byte)); retained != binaryPreviewBytes {
 		t.Fatalf("binary snapshot retained %d native bytes, want %d", retained, binaryPreviewBytes)
+	}
+}
+
+func TestRunQueryFieldTruncationDoesNotStopReading(t *testing.T) {
+	connector := &previewConnector{columns: []string{"raw"}, types: []string{"varbinary"},
+		values: [][]driver.Value{{make([]byte, maxPreviewBytes+1)}, {[]byte{0x01}}}}
+	installQueryConnector(t, connector)
+	reports := 0
+	snapshot, err := New().RunQueryWithProgress(context.Background(), poolTarget("demo"), core.Secrets{"password": "p"},
+		"SELECT [raw]", 10, func(int, bool) { reports++ })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reports != 1 || snapshot.ReadRows != 2 || len(snapshot.Rows) != 2 || !snapshot.Truncated {
+		t.Fatalf("field truncation stopped reading: reports=%d snapshot=%+v", reports, snapshot)
+	}
+	if !strings.Contains(snapshot.Notice, "二进制字段") || strings.Contains(snapshot.Notice, "行数上限") || strings.Contains(snapshot.Notice, "总字节上限") {
+		t.Fatalf("field truncation reported a stop reason: %q", snapshot.Notice)
 	}
 }
 

@@ -15,7 +15,10 @@ import (
 	"opstool/internal/core"
 )
 
-type poolConnector struct{ opens atomic.Int64 }
+type poolConnector struct {
+	opens    atomic.Int64
+	pingHook func(context.Context) error
+}
 
 type poolDriver struct{}
 
@@ -30,7 +33,12 @@ func (poolDriver) Open(string) (driver.Conn, error)     { return nil, errors.New
 func (c *poolConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("not supported") }
 func (c *poolConn) Close() error                        { return nil }
 func (c *poolConn) Begin() (driver.Tx, error)           { return nil, errors.New("not supported") }
-func (c *poolConn) Ping(context.Context) error          { return nil }
+func (c *poolConn) Ping(ctx context.Context) error {
+	if c.owner.pingHook != nil {
+		return c.owner.pingHook(ctx)
+	}
+	return nil
+}
 func (c *poolConn) QueryContext(context.Context, string, []driver.NamedValue) (driver.Rows, error) {
 	return nil, errors.New("not implemented")
 }
@@ -286,6 +294,83 @@ func TestPoolCloseDuringCreationDoesNotReopen(t *testing.T) {
 	}
 	if stats := poolSnapshot(); stats.Count != 0 || stats.Open != 0 || stats.Idle != 0 || stats.InUse != 0 {
 		t.Fatalf("close during creation reopened resources: %+v", stats)
+	}
+}
+
+func TestPoolClosedGenerationCannotReuseNewPool(t *testing.T) {
+	closePools()
+	oldDB := sql.OpenDB(&poolConnector{})
+	freshDB := sql.OpenDB(&poolConnector{})
+	t.Cleanup(func() { _ = oldDB.Close(); _ = freshDB.Close() })
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseOld := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(releaseOld)
+	var calls atomic.Int64
+	installPoolOpener(t, func(string) (*sql.DB, error) {
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-release
+			return oldDB, nil
+		}
+		return freshDB, nil
+	})
+	target := poolTarget("demo")
+	secrets := core.Secrets{"password": "p"}
+	type outcome struct {
+		db  *sql.DB
+		err error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		db, err := pooledDB(context.Background(), target, secrets)
+		done <- outcome{db: db, err: err}
+	}()
+	<-entered
+	closePools()
+	fresh, err := pooledDB(context.Background(), target, secrets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	releaseOld()
+	stale := <-done
+	if stale.db != nil || !core.IsKind(stale.err, core.ErrState) {
+		t.Fatalf("pre-close acquisition was not rejected: db=%v err=%v", stale.db, stale.err)
+	}
+	if err := oldDB.PingContext(context.Background()); err == nil {
+		t.Fatal("stale candidate remained open")
+	}
+	if fresh != freshDB {
+		t.Fatal("new generation did not retain its own pool")
+	}
+	if err := fresh.PingContext(context.Background()); err != nil {
+		t.Fatalf("new generation pool was retired by stale creation: %v", err)
+	}
+	if stats := poolSnapshot(); stats.Count != 1 || stats.Open != 1 || stats.Idle != 1 || stats.InUse != 0 {
+		t.Fatalf("pool state after stale generation completion: %+v", stats)
+	}
+}
+
+func TestPoolCanceledCreationDoesNotRegisterCandidate(t *testing.T) {
+	closePools()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	candidate := sql.OpenDB(&poolConnector{pingHook: func(context.Context) error {
+		cancel()
+		return nil
+	}})
+	t.Cleanup(func() { _ = candidate.Close() })
+	installPoolOpener(t, func(string) (*sql.DB, error) { return candidate, nil })
+	db, err := pooledDB(ctx, poolTarget("demo"), core.Secrets{"password": "p"})
+	if db != nil || !core.IsKind(err, core.ErrCanceled) {
+		t.Fatalf("canceled creation was accepted: db=%v err=%v", db, err)
+	}
+	if err := candidate.PingContext(context.Background()); err == nil {
+		t.Fatal("canceled candidate remained open")
+	}
+	if stats := poolSnapshot(); stats.Count != 0 || stats.Open != 0 || stats.Idle != 0 || stats.InUse != 0 {
+		t.Fatalf("canceled creation registered resources: %+v", stats)
 	}
 }
 

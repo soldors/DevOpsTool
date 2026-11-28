@@ -139,10 +139,17 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 		snap.Rows = append(snap.Rows, row)
 		snap.ReadRows++
 	}
-	if truncated {
+	budgetStopped := rowLimited || byteLimited
+	if budgetStopped {
 		cancelQuery()
 	}
-	if err := rows.Err(); err != nil && !(truncated && isContextInterruption(err)) {
+	if err := ctx.Err(); err != nil {
+		return fail("mssql.rows", err, sawRows)
+	}
+	if err := rows.Err(); err != nil && !(budgetStopped && isContextInterruption(err)) {
+		return fail("mssql.rows", err, sawRows)
+	}
+	if err := ctx.Err(); err != nil {
 		return fail("mssql.rows", err, sawRows)
 	}
 	snap.Truncated = truncated
@@ -198,6 +205,7 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sq
 	var executionErr *core.Error
 	suspectConnection := false
 	retainedBytes := 0
+	rowLimited, byteLimited := false, false
 	rows, err := conn.QueryContext(queryCtx, sqlText)
 	if err != nil {
 		executionErr = classify(err, "mssql.explain", s)
@@ -205,6 +213,7 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sq
 	} else {
 		for rows.Next() {
 			if len(snap.Rows) >= maxPlanRows {
+				rowLimited = true
 				snap.Truncated = true
 				break
 			}
@@ -216,11 +225,15 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sq
 			remaining := maxPlanBytes - retainedBytes
 			if len(line) > remaining {
 				line = truncateUTF8(line, remaining)
+				byteLimited = true
 				snap.Truncated = true
+				if line == "" {
+					break
+				}
 			}
 			snap.Rows = append(snap.Rows, core.Row{{Value: line, Text: line}})
 			retainedBytes += len(line)
-			if snap.Truncated {
+			if byteLimited {
 				break
 			}
 		}
@@ -270,12 +283,10 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sq
 		return nil, classify(err, "mssql.explain", s)
 	}
 	snap.ReadRows = len(snap.Rows)
-	if snap.Truncated {
-		if retainedBytes >= maxPlanBytes {
-			snap.Notice = fmt.Sprintf("执行计划文本已达保留上限（%d 字节），共保留 %d 行", maxPlanBytes, snap.ReadRows)
-		} else {
-			snap.Notice = fmt.Sprintf("执行计划已达行数上限（%d 行），保留文本 %d 字节", maxPlanRows, retainedBytes)
-		}
+	if byteLimited {
+		snap.Notice = fmt.Sprintf("执行计划文本触发字节保留上限（%d 字节），实际保留 %d 字节、%d 行", maxPlanBytes, retainedBytes, snap.ReadRows)
+	} else if rowLimited {
+		snap.Notice = fmt.Sprintf("执行计划已达行数上限（%d 行），保留文本 %d 字节", maxPlanRows, retainedBytes)
 	}
 	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()

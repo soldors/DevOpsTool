@@ -159,6 +159,18 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 
 	poolMu.Lock()
 	state.pending--
+	if generation != poolGeneration {
+		prunePoolScopeLocked(scope, state)
+		poolMu.Unlock()
+		_ = db.Close()
+		return nil, core.NewError(core.ErrState, "mssql.connect", "连接池已关闭，请重试", nil)
+	}
+	if err := ctx.Err(); err != nil {
+		prunePoolScopeLocked(scope, state)
+		poolMu.Unlock()
+		_ = db.Close()
+		return nil, classify(err, "mssql.connect", s)
+	}
 	if existing, ok := pools[key]; ok {
 		poolUseSeq++
 		existing.lastUsed = poolUseSeq
@@ -166,12 +178,6 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 		poolMu.Unlock()
 		_ = db.Close()
 		return existing.db, nil
-	}
-	if generation != poolGeneration {
-		prunePoolScopeLocked(scope, state)
-		poolMu.Unlock()
-		_ = db.Close()
-		return nil, core.NewError(core.ErrState, "mssql.connect", "连接池已关闭，请重试", nil)
 	}
 	if state.credential != identity.credential {
 		prunePoolScopeLocked(scope, state)
