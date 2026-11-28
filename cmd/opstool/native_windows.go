@@ -1034,6 +1034,17 @@ func (d *nativeWindow) rememberNodeContext(s *session, n *explorerNode) {
 	}
 	// 浏览归浏览：单击对象树只更新共享上下文，绝不改写活动标签的连接/数据库。
 	d.explorerCtx = ctx
+	if d.app.inspector {
+		// 详情栏打开时，浏览节点同步刷新「对象详情」（不改标签连接/库）。
+		if s != nil && explorerIsRelation(n) {
+			name := n.entry.Name
+			if n.entry.Schema != "" {
+				name = n.entry.Schema + "." + name
+			}
+			s.object, s.objectAsset, s.objectKind = name, n.asset, n.entry.RelationKind
+		}
+		d.invalidate()
+	}
 }
 
 // newQueryTab 按左侧选中上下文新建查询标签（无上下文时退回默认行为）。

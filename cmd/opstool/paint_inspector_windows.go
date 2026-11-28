@@ -33,11 +33,7 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	innerW := r.Right - r.Left - px(32)
 
 	s := d.app.currentSession()
-	if s != nil && s.object == "" && s.result == nil && s.view.selected < 0 {
-		drawEmptyState(dc, p, c, wapi.RECT{Left: r.Left, Top: y, Right: r.Right, Bottom: r.Bottom},
-			"暂无详情", "点击对象树节点或查询结果行即可在此查看详情。")
-		return
-	}
+
 	sectionTitle := func(t string) {
 		p.textLeft(dc, box(x, y, innerW, px(20)), p.tableHead, c.Muted, t)
 		y += px(24)
@@ -90,7 +86,37 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		return
 	}
 	if s == nil {
-		drawEmptyState(dc, p, c, wapi.RECT{Left: r.Left, Top: y, Right: r.Right, Bottom: r.Bottom}, "暂无打开的脚本", "打开脚本后查看连接和执行详情。")
+		// 无活动标签时仍展示左侧浏览上下文，避免详情栏只剩空洞占位。
+		ctx := d.explorerCtx
+		if ctx.ConnID == "" {
+			drawEmptyState(dc, p, c, wapi.RECT{Left: r.Left, Top: y, Right: r.Right, Bottom: r.Bottom},
+				"暂无详情", "点击左侧连接或对象，即可在此查看连接与对象详情。")
+			return
+		}
+		sectionTitle("浏览目标")
+		name := ctx.ConnID
+		if a := d.app.assetFor(ctx.ConnID); a != nil {
+			name = a.name
+		}
+		prop("连接", name)
+		if ctx.Database != "" {
+			prop("数据库", ctx.Database)
+		}
+		if ctx.Schema != "" {
+			prop("Schema", ctx.Schema)
+		}
+		var node *explorerNode
+		if d.emptyExplorer != nil {
+			node = d.emptyExplorer.explorer.nodes[d.emptyExplorer.explorer.selected]
+		}
+		if node != nil {
+			prop("对象", node.label)
+			if node.entry.Kind != "" {
+				prop("类型", explorerKindLabel(node.entry.Kind))
+			}
+		}
+		y += px(8)
+		p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, "仅为浏览上下文；创建查询后可在此查看执行详情。")
 		return
 	}
 	// 执行详情
