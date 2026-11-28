@@ -13,8 +13,8 @@ package audit
 //     覆盖确认 → 原子替换；目标被抢先创建 → 冲突（commitNewFile）；
 //   - 导出期间追加或轮转：输出与所选快照一致；快照失效 → 明确失败；
 //   - 取消：ctx 在逐条边界生效；临时产物在取消/失败时清理；
-//   - 有界内存：正序一遍流式写出；NewestFirst 两遍扫描（计数 + 窗口
-//     物化），峰值内存 O(limit)。
+//   - 有界内存：正序一遍流式写出；NewestFirst 一遍收集全部匹配后反转
+//     写出（导出无分页，反转语义下无法流式），峰值内存 O(匹配数)。
 
 import (
 	"context"
@@ -178,7 +178,7 @@ func exportRecordOf(rec Record) exportRecord {
 
 // exportRows 按格式写出白名单证据。
 // 正序（NewestFirst=false）：一遍流式写出（有界内存）。
-// NewestFirst：两遍扫描（第一遍计数，第二遍物化窗口），峰值内存 O(limit)。
+// NewestFirst：一遍收集全部匹配后反转写出（导出无分页）。
 func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 	format ExportFormat, rows *int) error {
 
@@ -192,6 +192,9 @@ func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 		var writeErr error
 		for _, sf := range snap.Files {
 			_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+				if !rec.matches(flt) {
+					return true
+				}
 				if wErr := writeExportLine(f, format, rec, rows); wErr != nil {
 					writeErr = wErr
 					return false
@@ -216,36 +219,14 @@ func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 		}
 		return f.Sync()
 	}
-	// NewestFirst：第一遍计数。
-	total := 0
-	for _, sf := range snap.Files {
-		_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
-			if rec.matches(flt) {
-				total++
-			}
-			return ctx.Err() == nil
-		})
-		if scanErr != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return ctxErr
-			}
-			return scanErr
-		}
-	}
-	// 第二遍：物化窗口 [total-limit, total)（offset=0, limit=total for evidence）。
-	lo := 0
-	if total > 0 {
-		lo = 0 // 导出全部匹配
-	}
-	hi := total
-	index := 0
+	// NewestFirst：导出无分页（窗口 = 全部匹配），一遍收集全部匹配后
+	// 反转写出；峰值内存 O(匹配数)——反转语义下无法流式，此为下界。
 	var window []exportRecord
 	for _, sf := range snap.Files {
 		_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
-			if rec.matches(flt) && index >= lo && index < hi {
+			if rec.matches(flt) {
 				window = append(window, exportRecordOf(rec))
 			}
-			index++
 			return ctx.Err() == nil
 		})
 		if scanErr != nil {
@@ -258,6 +239,12 @@ func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 	// 反转窗口（NewestFirst = 最新在前）。
 	for i, j := 0, len(window)-1; i < j; i, j = i+1, j-1 {
 		window[i], window[j] = window[j], window[i]
+	}
+	// CSV 表头（NewestFirst 路径同样需要——表头与正序路径一致）。
+	if format == ExportCSV {
+		if err := writeCSVHeader(f); err != nil {
+			return err
+		}
 	}
 	// 写出。
 	for _, rec := range window {

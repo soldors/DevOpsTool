@@ -238,3 +238,43 @@ func TestExportWriteFailureRetainsOld(t *testing.T) {
 		}
 	}
 }
+
+// TestExportNewestFirstCSVHeaderAndOrder（G101）：NewestFirst + CSV 组合
+// 的回归——表头必须写出（与正序路径一致），行序为最新在前，且行数与
+// 查询 total 一致（导出无分页，窗口 = 全部匹配）。
+func TestExportNewestFirstCSVHeaderAndOrder(t *testing.T) {
+	store, snap := exportFixture(t)
+	flt := Filter{Modules: []Module{ModuleSQL}, NewestFirst: true}
+	rows, total, err := store.QuerySnapshot(context.Background(), snap, flt, QueryPage{Limit: 10})
+	if err != nil || total != 2 || len(rows) != 2 {
+		t.Fatalf("查询范围: rows=%d total=%d err=%v", len(rows), total, err)
+	}
+	dest := filepath.Join(t.TempDir(), "newest.csv")
+	result, err := store.ExportAudit(context.Background(), snap, flt,
+		ExportOptions{Format: ExportCSV, Dest: dest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Rows != total {
+		t.Fatalf("导出行数与查询不一致: rows=%d total=%d", result.Rows, total)
+	}
+	f, err := os.Open(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	parsed, pErr := csv.NewReader(f).ReadAll()
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
+	if len(parsed) != 1+total {
+		t.Fatalf("CSV 行数应含表头: %d 行（期望 %d）", len(parsed), 1+total)
+	}
+	if strings.Join(parsed[0], ",") != strings.Join(csvEvidenceHeader, ",") {
+		t.Fatalf("CSV 表头缺失或不一致: %q", parsed[0])
+	}
+	// 最新在前：run-2（后写入）在 run-1 之前。
+	if !strings.Contains(parsed[1][4], "run-2") || !strings.Contains(parsed[2][4], "run-1") {
+		t.Fatalf("NewestFirst 行序错误: %q / %q", parsed[1], parsed[2])
+	}
+}
