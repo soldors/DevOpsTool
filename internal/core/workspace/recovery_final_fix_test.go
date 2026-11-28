@@ -99,7 +99,10 @@ func TestRollbackMissingBackupEvidenceChain(t *testing.T) {
 		t.Fatal("证据不足时日志必须保留")
 	}
 
-	// d) 补回有效备份 → 恢复继续并核对 SHA256。
+	// d) 补回有效备份并提供可信原始摘要 → 恢复继续并核对 SHA256。
+	// （先重写日志：记录原始摘要作为可信证据，再补回与之一致的备份。）
+	journal2WithDigest := fabricateReadyJournal(t, dir2, true, newContent, oldContent)
+	_ = journal2WithDigest
 	backup := filepath.Join(dir2, AssetsFile+backupSuffix)
 	if err := os.WriteFile(backup, []byte(oldContent), 0o600); err != nil {
 		t.Fatal(err)

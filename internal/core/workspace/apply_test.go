@@ -438,7 +438,8 @@ func TestApplyFaultInjectionAndRecovery(t *testing.T) {
 	}
 	journal := importJournal{Version: 1, State: "staged", StageDir: filepath.Join(target, ".wspstage-fake"),
 		Files: []journalFile{{Name: AssetsFile, TargetPath: filepath.Join(target, AssetsFile),
-			BackupPath: filepath.Join(target, AssetsFile+backupSuffix), HadOriginal: true}}}
+			BackupPath: filepath.Join(target, AssetsFile+backupSuffix), HadOriginal: true,
+			OriginalSHA256: fileSHA256(filepath.Join(target, AssetsFile+backupSuffix))}}}
 	jb, _ := json.MarshalIndent(journal, "", "  ")
 	if err := os.WriteFile(filepath.Join(target, journalName), jb, 0o600); err != nil {
 		t.Fatal(err)

@@ -173,8 +173,10 @@ func TestRollbackResumableAfterPartialRestore(t *testing.T) {
 		} else if err := os.WriteFile(target, []byte("new "+name), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		// G91 夹具补齐证据：记录备份（= 原始内容）的摘要。
 		journal.Files = append(journal.Files, journalFile{
 			Name: name, TargetPath: target, BackupPath: backup, HadOriginal: true,
+			OriginalSHA256: fileSHA256(backup),
 		})
 	}
 	data, _ := json.Marshal(journal)

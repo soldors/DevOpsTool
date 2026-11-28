@@ -560,22 +560,47 @@ func rollbackFiles(files []journalFile, journalPath string) {
 	_ = rollbackAllChecked(files, journalPath)
 }
 
-// rollbackAllChecked 可重入回滚（G89）：恢复全部目标并校验成功之前
-// 不删除日志与备份；备份缺失视为"该文件已在先前恢复中还原"跳过；
-// 重复执行幂等。全部成功后才清理备份与日志。
+// rollbackAllChecked 可重入回滚（G89/G91）：先核验全部必需材料
+// （不写任何目标），再执行恢复；全部恢复并校验成功之前不删除日志
+// 与备份；重复执行幂等。
+//
+// 核验规则（G91）：
+//   - 备份在场：必须与日志记载的原始摘要一致（损坏备份拒绝，目标
+//     不被改动）；
+//   - 备份缺失：目标当前摘要与原始摘要一致才视为已恢复；
+//   - 无可信原始摘要证据（旧格式日志/仅有备份）：需人工确认或补齐
+//     恢复材料——不从待验证的备份自身推断证据；
+//   - 任一必要材料核验失败 → "恢复未完成"，保留日志、备份与暂存。
 func rollbackAllChecked(files []journalFile, journalPath string) error {
-	for _, jf := range files {
+	// 第一遍：核验全部必需材料（零写入）。
+	for i := range files {
+		jf := &files[i]
+		if jf.Skip || !jf.HadOriginal {
+			continue
+		}
+		if _, statErr := os.Stat(jf.BackupPath); errors.Is(statErr, os.ErrNotExist) {
+			// 备份缺失：目标当前摘要与原始摘要一致才视为已恢复。
+			if err := verifyRestoredWithoutBackup(jf); err != nil {
+				return err
+			}
+			continue
+		}
+		if jf.OriginalSHA256 == "" {
+			return errNeedsManualConfirmation(jf)
+		}
+		if actual := fileSHA256(jf.BackupPath); actual != jf.OriginalSHA256 {
+			return errRecoveryIncomplete(jf, fmt.Errorf("备份内容与记录的原始摘要不符（疑似损坏），目标未被改动"))
+		}
+	}
+	// 第二遍：执行恢复（材料已全部核验）。
+	for i := range files {
+		jf := &files[i]
 		if jf.Skip {
 			continue
 		}
 		if jf.HadOriginal {
 			if _, statErr := os.Stat(jf.BackupPath); errors.Is(statErr, os.ErrNotExist) {
-				// G90：备份缺失——必须核验"目标确已恢复为原始内容"才能
-				// 继续结束回滚；否则拒绝并保留全部剩余恢复材料。
-				if err := verifyRestoredWithoutBackup(&jf); err != nil {
-					return err
-				}
-				continue
+				continue // 已恢复（核验通过），无需复制
 			}
 			if err := copyFile(jf.BackupPath, jf.TargetPath); err != nil {
 				return err
@@ -600,6 +625,13 @@ func rollbackAllChecked(files []journalFile, journalPath string) error {
 	return nil
 }
 
+// errNeedsManualConfirmation 是缺少可信原始摘要证据时的明确状态
+// （G91）：需人工确认或补齐恢复材料；文件保持原样。
+func errNeedsManualConfirmation(jf *journalFile) error {
+	return core.NewError(core.ErrStorage, "workspace.rollback",
+		fmt.Sprintf("恢复未完成: %s 缺少可信的原始摘要证据，需人工确认或补齐恢复材料，文件已保留", jf.Name), nil)
+}
+
 // removePreparedMaterials 清理尚未开始替换时的预备材料（零变更退出）。
 // 仅删除本次导入已确认产生的文件（外部障碍残留尽力清理，不报错）。
 func removePreparedMaterials(files []journalFile, journalPath, stageDir string) {
@@ -612,30 +644,21 @@ func removePreparedMaterials(files []journalFile, journalPath, stageDir string) 
 	os.RemoveAll(stageDir)
 }
 
-// verifyRestoredWithoutBackup 在备份缺失时核验目标已恢复为原始内容。
-// 证据链（按优先级）：
-//  1. 日志记录的 OriginalSHA256 与目标当前内容一致 → 已恢复；
-//  2. 暂存文件在场且目标内容与其不同 → 目标不是未提交的新内容
-//     （旧格式日志的替代证据）→ 已恢复；
-//  3. 两者皆无 → 证据不足，拒绝结束回滚（保留全部恢复材料）。
+// verifyRestoredWithoutBackup 在备份缺失时核验目标已恢复为原始内容
+// （G91）：唯一可信证据是日志记载的原始摘要——目标当前内容与之
+// 一致才视为已恢复。目标与暂存内容不同只说明两者不同，不构成恢复
+// 证据；缺少摘要证据时需人工确认或补齐恢复材料。
 func verifyRestoredWithoutBackup(jf *journalFile) error {
-	if jf.OriginalSHA256 != "" {
-		if _, err := os.ReadFile(jf.TargetPath); err != nil {
-			return errRecoveryIncomplete(jf, err)
-		}
-		if fileSHA256(jf.TargetPath) == jf.OriginalSHA256 {
-			return nil // 目标确已恢复为原始内容
-		}
-		return errRecoveryIncomplete(jf, fmt.Errorf("目标仍为未提交内容（与原始摘要不符）"))
+	if jf.OriginalSHA256 == "" {
+		return errNeedsManualConfirmation(jf)
 	}
-	if jf.StagedPath != "" {
-		staged, stagedErr := os.ReadFile(jf.StagedPath)
-		target, targetErr := os.ReadFile(jf.TargetPath)
-		if stagedErr == nil && targetErr == nil && !bytes.Equal(staged, target) {
-			return nil // 目标内容与暂存的新内容不同 → 已恢复为旧内容
-		}
+	if _, err := os.ReadFile(jf.TargetPath); err != nil {
+		return errRecoveryIncomplete(jf, err)
 	}
-	return errRecoveryIncomplete(jf, fmt.Errorf("日志缺少原始摘要证据"))
+	if fileSHA256(jf.TargetPath) == jf.OriginalSHA256 {
+		return nil // 目标确已恢复为原始内容
+	}
+	return errRecoveryIncomplete(jf, fmt.Errorf("目标仍为未提交内容（与原始摘要不符）"))
 }
 
 func errRecoveryIncomplete(jf *journalFile, cause error) error {
@@ -653,11 +676,26 @@ func fileSHA256(path string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// pendingRecoveryLocked 报告目标工作区是否存在待恢复事务（调用方必须
-// 已持有排他锁）：任何导入日志在位即视为待恢复。
+// pendingRecoveryLocked 报告目标工作区是否存在待恢复事务或遗留恢复
+// 材料（调用方必须已持有排他锁，G91）：导入日志、遗留备份文件或孤儿
+// 暂存目录任一在位即视为待处理——新导入不得覆盖或清理它们。
 func pendingRecoveryLocked(targetDir string) bool {
-	_, err := os.Stat(filepath.Join(targetDir, journalName))
-	return err == nil
+	if _, err := os.Stat(filepath.Join(targetDir, journalName)); err == nil {
+		return true
+	}
+	for _, name := range planTargetFiles {
+		if _, err := os.Stat(filepath.Join(targetDir, name+backupSuffix)); err == nil {
+			return true // 遗留备份（旧导入的材料，即使日志已缺失）
+		}
+	}
+	if entries, err := os.ReadDir(targetDir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() && strings.HasPrefix(e.Name(), stagePrefix) {
+				return true // 孤儿暂存目录
+			}
+		}
+	}
+	return false
 }
 
 // writeJournalFile 原子写入导入日志（临时文件 + 重命名）。

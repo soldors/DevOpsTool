@@ -83,12 +83,16 @@ func recoverLocked(dir string) (*RecoveryReport, error) {
 	}
 	var journal importJournal
 	if err := json.Unmarshal(data, &journal); err != nil {
-		// 日志损坏：按本地备份回退处理。
+		// 日志损坏：按本地备份回退处理；恢复成功后才移除损坏日志
+		// ——失败时保留全部材料（可重试）。
 		report.Notes = append(report.Notes, "导入日志损坏，按回滚处理")
 		rep, rbErr := rollbackByBackups(dir)
 		if rep != nil {
 			report.Files = rep.Files
 			report.HadPendingImport = rep.HadPendingImport
+		}
+		if rbErr == nil {
+			os.Remove(journalPath)
 		}
 		return report, rbErr
 	}
@@ -134,9 +138,10 @@ func recoverLocked(dir string) (*RecoveryReport, error) {
 		// 备份已就绪且可能已开始替换（staged 为旧版本日志，等价处理）：
 		// 可重入回滚——全部恢复并校验成功才清理材料。
 		if err := rollbackByJournal(&journal); err != nil {
-			// 回滚失败：保留日志与备份（冷启动可重试恢复），显式返回。
+			// 回滚失败：保留日志与备份（冷启动可重试恢复），显式返回；
+			// 错误消息保留底层原因（如"需人工确认"）。
 			return nil, core.NewError(core.ErrStorage, "workspace.recover",
-				"恢复未完成（回滚失败），已保留导入日志与备份，可重新恢复", err)
+				"恢复未完成（回滚失败），已保留导入日志与备份，可重新恢复: "+errMessage(err), err)
 		}
 		report.HadPendingImport = true
 		report.RolledBack = true
