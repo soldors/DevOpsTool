@@ -10,17 +10,18 @@ import (
 
 // Preparation 是导出前的准备信息（与实际写入同源：同一快照、同一顺序与列投影）。
 type Preparation struct {
-	RunID          core.RunID `json:"runId"`
-	TargetPath     string     `json:"targetPath"`
-	TargetExists   bool       `json:"targetExists"`
-	TargetSize     int64      `json:"targetSize,omitempty"`
-	Rows           int        `json:"rows"`    // 将写出的数据行数
-	Columns        []string   `json:"columns"` // 表头（已按投影）
-	IncludeHeader  bool       `json:"includeHeader"`
-	EstimatedBytes int64      `json:"estimatedBytes"` // 按同一 CSV 编码规则计算的投影字节数
-	Truncated      bool       `json:"truncated"`      // 快照是否被预览上限截断
-	Guarded        int        `json:"guarded"`        // 表头与数据字段中触发公式防护的字段数
-	Problems       []string   `json:"problems,omitempty"`
+	RunID          core.RunID  `json:"runId"`
+	Target         core.Target `json:"target"`
+	TargetPath     string      `json:"targetPath"`
+	TargetExists   bool        `json:"targetExists"`
+	TargetSize     int64       `json:"targetSize,omitempty"`
+	Rows           int         `json:"rows"`    // 将写出的数据行数
+	Columns        []string    `json:"columns"` // 表头（已按投影）
+	IncludeHeader  bool        `json:"includeHeader"`
+	EstimatedBytes int64       `json:"estimatedBytes"` // 按同一 CSV 编码规则计算的投影字节数
+	Truncated      bool        `json:"truncated"`      // 快照是否被预览上限截断
+	Guarded        int         `json:"guarded"`        // 表头与数据字段中触发公式防护的字段数
+	Problems       []string    `json:"problems,omitempty"`
 }
 
 // 目标路径诊断分类（稳定字符串，供 UI 展示与重试决策）。
@@ -78,12 +79,17 @@ func resolveProjection(req Request, stage string) (csvProjection, *core.Error) {
 
 // Prepare 计算导出准备信息；只读取快照与目标路径，不写文件、不发起数据库请求。
 func Prepare(req Request) (Preparation, *core.Error) {
-	prep := Preparation{TargetPath: req.TargetPath, IncludeHeader: req.IncludeHeader}
 	projection, err := resolveProjection(req, "export.prepare")
 	if err != nil {
-		return prep, err
+		return Preparation{}, err
 	}
+	return prepare(req, projection)
+}
+
+func prepare(req Request, projection csvProjection) (Preparation, *core.Error) {
+	prep := Preparation{TargetPath: req.TargetPath, IncludeHeader: req.IncludeHeader}
 	prep.RunID = req.Snapshot.RunID
+	prep.Target = req.Snapshot.Target
 	prep.Truncated = req.Snapshot.Truncated
 	prep.Rows = len(projection.order)
 	prep.Columns = make([]string, len(projection.columns))

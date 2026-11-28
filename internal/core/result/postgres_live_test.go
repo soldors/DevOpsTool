@@ -1,6 +1,6 @@
 //go:build live
 
-package result
+package result_test
 
 import (
 	"bytes"
@@ -19,6 +19,7 @@ import (
 	postgresadapter "opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/export"
+	result "opstool/internal/core/result"
 )
 
 func TestC7PostgresBigIntNumericToCSV(t *testing.T) {
@@ -94,15 +95,15 @@ func TestC7PostgresBigIntNumericToCSV(t *testing.T) {
 		t.Fatalf("precise values changed: %+v", precise)
 	}
 
-	view := New(snap)
-	if err := view.Sort([]SortKey{{Column: 0}, {Column: 1, Desc: true}}); err != nil {
+	view := result.New(snap)
+	if err := view.Sort([]result.SortKey{{Column: 0}, {Column: 1, Desc: true}}); err != nil {
 		t.Fatal(err)
 	}
 	sortedLabels := c7Labels(view.Rows())
 	if !reflect.DeepEqual(sortedLabels, []string{"null", "same-int", "base", "precise"}) {
 		t.Fatalf("sorted labels = %v", sortedLabels)
 	}
-	if err := view.Filter([]Filter{{Column: 1, Op: OpGt, Value: "0.1"}}); err != nil {
+	if err := view.Filter([]result.Filter{{Column: 1, Op: result.OpGt, Value: "0.1"}}); err != nil {
 		t.Fatal(err)
 	}
 	rows := view.Rows()
@@ -171,7 +172,7 @@ func c7RowByLabel(t *testing.T, snap *core.ResultSnapshot, label string) core.Ro
 	return nil
 }
 
-func c7Labels(rows []PageRow) []string {
+func c7Labels(rows []result.PageRow) []string {
 	labels := make([]string, len(rows))
 	for i, row := range rows {
 		labels[i] = row.Cells[2].Text

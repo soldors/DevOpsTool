@@ -1,4 +1,4 @@
-package result
+package result_test
 
 import (
 	"bytes"
@@ -11,13 +11,14 @@ import (
 
 	"opstool/internal/core"
 	"opstool/internal/core/export"
+	result "opstool/internal/core/result"
 )
 
 func TestC1ShortRowsSortFilterPageAndExport(t *testing.T) {
 	snapshot := c1ShortRowSnapshot()
 	before := c1ShortRowSnapshot()
-	view := New(snapshot)
-	if err := view.Sort([]SortKey{{Column: 0}, {Column: 1}}); err != nil {
+	view := result.New(snapshot)
+	if err := view.Sort([]result.SortKey{{Column: 0}, {Column: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := c1RowIndices(view.Rows()), []int{0, 5, 2, 1, 4, 3}; !reflect.DeepEqual(got, want) {
@@ -28,7 +29,7 @@ func TestC1ShortRowsSortFilterPageAndExport(t *testing.T) {
 		t.Fatalf("page indices = %v, want %v", got, want)
 	}
 	for i, row := range page {
-		if row.RowID != RowID(row.Index) || row.Index != []int{5, 2, 1}[i] {
+		if row.RowID != result.RowID(row.Index) || row.Index != []int{5, 2, 1}[i] {
 			t.Fatalf("row identity changed: %+v", row)
 		}
 	}
@@ -72,8 +73,8 @@ func TestC1ShortRowsSortFilterPageAndExport(t *testing.T) {
 
 func TestC1MissingCellsBehaveAsNull(t *testing.T) {
 	snapshot := c1ShortRowSnapshot()
-	view := New(snapshot)
-	if err := view.Filter([]Filter{{Column: 2, Op: OpIsNull}}); err != nil {
+	view := result.New(snapshot)
+	if err := view.Filter([]result.Filter{{Column: 2, Op: result.OpIsNull}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := c1RowIndices(view.Rows()), []int{0, 1}; !reflect.DeepEqual(got, want) {
@@ -81,7 +82,7 @@ func TestC1MissingCellsBehaveAsNull(t *testing.T) {
 	}
 
 	view.Reset()
-	if err := view.Filter([]Filter{{Column: 1, Op: OpIsNull}}); err != nil {
+	if err := view.Filter([]result.Filter{{Column: 1, Op: result.OpIsNull}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := c1RowIndices(view.Rows()), []int{0, 1, 2}; !reflect.DeepEqual(got, want) {
@@ -94,14 +95,14 @@ func TestC1MissingCellsBehaveAsNull(t *testing.T) {
 			{}, {{Value: nil, Text: ""}}, {{Value: "", Text: ""}}, {{Value: "x", Text: "x"}},
 		},
 	}
-	textView := New(textSnapshot)
-	if err := textView.Sort([]SortKey{{Column: 0}}); err != nil {
+	textView := result.New(textSnapshot)
+	if err := textView.Sort([]result.SortKey{{Column: 0}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := c1RowIndices(textView.Rows()), []int{0, 1, 2, 3}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("NULL/missing/empty sort = %v, want %v", got, want)
 	}
-	if err := textView.Filter([]Filter{{Column: 0, Op: OpEq, Value: ""}}); err != nil {
+	if err := textView.Filter([]result.Filter{{Column: 0, Op: result.OpEq, Value: ""}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := c1RowIndices(textView.Rows()), []int{2}; !reflect.DeepEqual(got, want) {
@@ -110,8 +111,8 @@ func TestC1MissingCellsBehaveAsNull(t *testing.T) {
 }
 
 func TestC1AmountSortTreatsMissingAsNull(t *testing.T) {
-	view := New(c1ShortRowSnapshot())
-	if err := view.Sort([]SortKey{{Column: 2}}); err != nil {
+	view := result.New(c1ShortRowSnapshot())
+	if err := view.Sort([]result.SortKey{{Column: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := c1RowIndices(view.Rows()), []int{0, 1, 5, 4, 3, 2}; !reflect.DeepEqual(got, want) {
@@ -137,7 +138,7 @@ func c1ShortRowSnapshot() *core.ResultSnapshot {
 	}
 }
 
-func c1RowIndices(rows []PageRow) []int {
+func c1RowIndices(rows []result.PageRow) []int {
 	indices := make([]int, len(rows))
 	for i, row := range rows {
 		indices[i] = row.Index

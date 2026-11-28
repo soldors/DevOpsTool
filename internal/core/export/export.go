@@ -91,6 +91,18 @@ func (s *Service) Start(parent context.Context, req Request) (core.TransferID, e
 	if err := Validate(req); err != nil {
 		return "", err
 	}
+	return s.start(parent, req, nil)
+}
+
+// StartFrozen 使用 Freeze 固定的投影异步导出。
+func (s *Service) StartFrozen(parent context.Context, frozen *FrozenExport) (core.TransferID, error) {
+	if frozen == nil {
+		return "", core.NewError(core.ErrInvalid, "export.start", "缺少冻结导出", nil)
+	}
+	return s.start(parent, frozen.request, &frozen.projection)
+}
+
+func (s *Service) start(parent context.Context, req Request, projection *csvProjection) (core.TransferID, error) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -103,18 +115,30 @@ func (s *Service) Start(parent context.Context, req Request) (core.TransferID, e
 	s.wg.Add(1)
 	s.mu.Unlock()
 
-	go s.run(ctx, id, req, cancel)
+	go s.run(ctx, id, req, projection, cancel)
 	return id, nil
 }
 
 // StartSync 同步执行导出（测试与命令行用），事件同样发布。
 func (s *Service) StartSync(ctx context.Context, req Request) (core.TransferID, error) {
-	req2 := freezeRequest(req)
-	if err := Validate(req2); err != nil {
+	req = freezeRequest(req)
+	if err := Validate(req); err != nil {
 		return "", err
 	}
+	return s.startSync(ctx, req, nil)
+}
+
+// StartSyncFrozen 使用 Freeze 固定的投影同步导出。
+func (s *Service) StartSyncFrozen(ctx context.Context, frozen *FrozenExport) (core.TransferID, error) {
+	if frozen == nil {
+		return "", core.NewError(core.ErrInvalid, "export.start", "缺少冻结导出", nil)
+	}
+	return s.startSync(ctx, frozen.request, &frozen.projection)
+}
+
+func (s *Service) startSync(ctx context.Context, req Request, projection *csvProjection) (core.TransferID, error) {
 	id := core.NewTransferID()
-	ctx2, cancel := exportContext(ctx, req.Timeout)
+	ctx, cancel := exportContext(ctx, req.Timeout)
 	defer cancel()
 	s.mu.Lock()
 	if s.closed {
@@ -126,7 +150,7 @@ func (s *Service) StartSync(ctx context.Context, req Request) (core.TransferID, 
 	s.mu.Unlock()
 	defer s.wg.Done()
 	defer s.finishTask(id)
-	_, execErr := s.execute(ctx2, id, req2)
+	_, execErr := s.execute(ctx, id, req, projection)
 	if execErr != nil {
 		return "", execErr
 	}
@@ -144,22 +168,7 @@ func freezeRequest(req Request) Request {
 		copy(columns, req.Columns)
 		req.Columns = columns
 	}
-	// 深拷贝快照：任务开始后调用方对原快照的行、列或目标变更不得影响本次导出。
-	if snap := req.Snapshot; snap != nil {
-		frozen := *snap
-		frozen.Target = snap.Target
-		if snap.Columns != nil {
-			frozen.Columns = append([]core.Column(nil), snap.Columns...)
-		}
-		if snap.Rows != nil {
-			rows := make([]core.Row, len(snap.Rows))
-			for i, row := range snap.Rows {
-				rows[i] = append(core.Row(nil), row...)
-			}
-			frozen.Rows = rows
-		}
-		req.Snapshot = &frozen
-	}
+	req.Snapshot = cloneSnapshot(req.Snapshot)
 	return req
 }
 
@@ -209,11 +218,11 @@ func Validate(req Request) *core.Error {
 	return nil
 }
 
-func (s *Service) run(ctx context.Context, id core.TransferID, req Request, cancel context.CancelFunc) {
+func (s *Service) run(ctx context.Context, id core.TransferID, req Request, projection *csvProjection, cancel context.CancelFunc) {
 	defer s.wg.Done()
 	defer cancel()
 	defer s.finishTask(id)
-	s.execute(ctx, id, req)
+	s.execute(ctx, id, req, projection)
 }
 
 func (s *Service) finishTask(id core.TransferID) {
@@ -223,12 +232,18 @@ func (s *Service) finishTask(id core.TransferID) {
 }
 
 // execute 执行一次导出并发布事件；返回成功时的 Outcome。
-func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) (*Outcome, *core.Error) {
+func (s *Service) execute(ctx context.Context, id core.TransferID, req Request, frozenProjection *csvProjection) (*Outcome, *core.Error) {
 	s.publish(id, "running", nil, nil)
-	projection, projectionErr := resolveProjection(req, "export.start")
-	if projectionErr != nil {
-		s.fail(ctx, id, projectionErr)
-		return nil, projectionErr
+	var projection csvProjection
+	if frozenProjection != nil {
+		projection = *frozenProjection
+	} else {
+		var projectionErr *core.Error
+		projection, projectionErr = resolveProjection(req, "export.start")
+		if projectionErr != nil {
+			s.fail(ctx, id, projectionErr)
+			return nil, projectionErr
+		}
 	}
 	started := time.Now()
 
