@@ -1,15 +1,15 @@
 # SQL Server Core 接线契约
 
-本说明对应 `codex/core-sql-server-integration`，基于 main `94b745ab` 合入 Core `8d64ddd9`；只描述 Go Core 与 UI 的接线，不修改 `cmd/opstool` 或 `internal/editor`。
+本说明对应 `codex/core-sql-execution-reliability`，基于 main `bfca7a13787fe0760c0ae2f946672f2a07bc5b92`；只描述 Go Core 与 UI 的接线，不修改 `cmd/opstool` 或 `internal/editor`。
 
 ## 1. 能力与生产入口
 
 - MSSQL 目录适配器已实现 `browse.CompletionCatalogReader`：`internal/adapters/mssql/completion.go:24`。现有 `browse.Service` 的补全分派位于 `internal/core/browse/browse.go:341`，因此继续注册为 `core.CatalogReader` 即可使用表、视图、列、函数和过程补全。
 - MSSQL 对象预览实现 `browse.ObjectPreviewRunner`：`internal/core/browse/preview.go:18`、`internal/adapters/mssql/preview.go:42`。
-- main 的 MSSQL 文本查询入口保留在 `internal/adapters/mssql/query.go:73`：`RunQuery` 执行经 `ValidateReadOnly` 校验的单条只读 SQL，`RunQueryWithProgress` 在首行到达时回调；写入操作在连接前拒绝。
+- main 的 MSSQL 文本查询入口保留在 `internal/adapters/mssql/query.go:30`：`RunQuery` 执行经 `ValidateReadOnly` 校验的单条只读 SQL，`RunQueryWithProgress` 在首行到达时回调；写入操作在连接前拒绝。
 - main 已在 `cmd/opstool/live_windows.go:81` 注册 MSSQL Runner，并在 `:76-77` 注册 Dialer/CatalogReader，无需重复注册。
-- `exec.Request.Object != nil` 时，`exec.Service` 在 `internal/core/exec/service.go:128` 检查预览能力，并在 `:145-148` 分派到 `RunObjectPreview`；文本查询继续走 `RunQuery`。对象预览请求同时携带非空 `SQL` 时在 `:85` 被拒绝。
-- Windows 下用户名和密码均为空时，`ConnString` 省略 `user id/password`，由 go-mssqldb 使用当前进程的 Windows 集成身份；非 Windows 仍要求 SQL 登录名：`internal/adapters/mssql/mssql.go:41`。显式 SQL 登录名的连接串行为不变。
+- `exec.Request.Object != nil` 时，`exec.Service` 在 `internal/core/exec/service.go:167` 检查预览能力，并在 `:181-184` 分派到 `RunObjectPreview`；文本查询继续走 `RunQuery`。对象预览请求同时携带非空 `SQL` 时在 `:89` 被拒绝。
+- Windows 下用户名和密码均为空时，`ConnString` 省略 `user id/password`，由 go-mssqldb 使用当前进程的 Windows 集成身份；非 Windows 仍要求 SQL 登录名：`internal/adapters/mssql/mssql.go:95`。显式 SQL 登录名的连接串行为不变。
 
 能力探测使用类型断言：
 
@@ -119,11 +119,42 @@ transferID, err := exporter.Start(ctx, export.Request{
 
 可运行示例位于 `internal/core/exec/object_preview_example_test.go:30`，由 `go test` 执行并校验输出。生产消费者只需把示例中的 fake runner 换成已注册的 `mssql.New()`，并复用现有凭据解析器。
 
-## 6. 验证边界
+## 6. 执行可靠性与 DeepSeek 接线
+
+### 连接归属与关闭
+
+- MSSQL 文本查询和执行计划共用按规范化 endpoint、数据库、TLS、有效认证身份和凭据指纹隔离的池：`internal/adapters/mssql/pool.go:17`、`:91`。键只含 SHA-256 结果，不含用户名、密码或 DSN。结构化预览和目录读取仍使用独立连接并在调用结束时关闭。
+- 池上限为全局 32 个；每池最多 4 个打开连接、2 个空闲连接，空闲 60 秒、连接寿命 10 分钟。同作用域凭据轮换只退休旧凭据池；容量超限按单调使用序号淘汰最久未用池。
+- 失效连接只在尚未输出首行时自动重试一次；已有部分结果时直接返回分类错误，不重放查询。
+- `exec.Service.Close` 先取消并等待异步任务和同步 `Run`/`Explain`，再调用 runner 的 `Close`：`internal/core/exec/lifecycle.go:109`。MSSQL `Adapter.Close` 关闭全局池，不中断已执行查询，在途连接归还后关闭。UI 只能在应用退出时调用一次，不能在切换资产或关闭结果面板时调用。
+
+### 同步执行与状态
+
+- 异步 `Start` 与同步 `Run`、`Explain` 共享全局单任务槽位；后三者之间以及它们与 `Start` 并发时返回 `ErrState`：`internal/core/exec/service.go:120`、`internal/core/exec/lifecycle.go:25`。
+- 同步 `Run`/`Explain` 不发布 Run 事件，也不生成 `Diagnostic`；调用方直接处理返回的 `*core.Error`。成功快照由 Core 回填独立 `RunID`、冻结 `Target` 和 SQL：`internal/core/exec/service.go:151`、`:260`。
+- 异步查询仍使用 `connecting → running →（cancel-requested）→ 单一终态`；首行回调只发布一次。显式 `Retry` 创建新 RunID 并保留 `RetryOf`。UI 不得为同步 `Explain` 伪造异步终态。
+- `Service.Explain` 使用默认 30 秒执行超时；关闭服务会取消同步解释器并等待其结束。回归见 `internal/core/exec/sync_lifecycle_test.go:28`、`:52`、`:92`、`:124`。
+
+### SHOWPLAN 会话回收与诊断
+
+- `Explain` 使用独占 `*sql.Conn`，顺序为 `SET SHOWPLAN_TEXT ON → 只读查询 → 关闭结果集 → SET SHOWPLAN_TEXT OFF`：`internal/adapters/mssql/query.go:127`。
+- 清理使用独立 5 秒超时，不继承已取消的执行上下文。只有清理成功且连接状态未可疑时才归还池；启用失败、断流、非上下文关闭错误或清理失败会关闭该物理连接，其他池和在途查询不受影响。
+- 计划最多保留 2,000 行、512 KiB UTF-8 文本；达到上限时 `Truncated=true`，`Notice` 区分行数或字节原因。驱动在扫描时已物化单行计划文本，因此该预算限制快照保留量，不限制驱动解码前的单行分配。
+- 错误阶段为 `mssql.explain`、`mssql.explain.scan`、`mssql.explain.rows`、`mssql.explain.cleanup`；取消/超时/认证/权限/地址/TLS 分类保留。清理失败且原执行也有错误时，保留原错误分类并在消息中附加清理失败。
+- 真库在计划后立即执行普通 SELECT 并关闭服务：`internal/adapters/mssql/query_live_test.go:44`。取消、超时、扫描失败、断流、清理失败与计划预算的离线回归见 `internal/adapters/mssql/explain_test.go:22`。
+
+### 只读边界
+
+- 客户端 `sqltext.ValidateReadOnly` 在连接前拒绝写关键字和多语句；它是前置保护，不是数据库权限证明。
+- `Target.ReadOnly` 与 `ApplicationIntent=ReadOnly` 只是连接意图。适配器不会修改用户实例的登录、角色、数据库权限或服务配置。
+- 独立 LocalDB 夹具创建唯一临时实例、数据库、SQL 登录和最小角色，对照客户端拒绝、角色 229、可写登录、真实密码轮换、数据库只读 3906 及只读 SELECT，随后删除并复查：`internal/adapters/mssql/authorization_live_test.go:44`。默认用户实例是 sysadmin 且关闭包含数据库认证，不作为最小权限对照。
+
+## 7. 验证边界
 
 - 离线夹具覆盖主线只读文本查询、首行进度回调、写入拒绝、对象预览混入 SQL/跨目标拒绝、LIKE 字面量参数化、默认 schema、括号转义、方言候选、稳定身份、取消、重试、权限拒绝、断连、超时、服务端字段预算、恰好 1 MiB、类型精度与导出字节。
+- 执行可靠性离线回归还覆盖池身份/轮换/容量/并发/在途保护、首行前失效重试、同步与异步单任务互斥、关闭幂等、SHOWPLAN 独立清理、可疑连接丢弃、计划行列预算和扫描/断流错误。
 - 真实实例测试为 opt-in：`OPSTOOL_MSSQL_LIVE=1`，并读取既有 `OPSTOOL_MSSQL_HOST/USER/PASSWORD/DB`。Windows 下不提供 `USER/PASSWORD` 时使用当前进程集成身份。
-- 需要建夹具的 LIKE 与大字段测试还要求 `OPSTOOL_MSSQL_ALLOW_FIXTURE=1`；只在独立临时数据库写入，结束后删除，不打印凭据。未设置时明确跳过。
+- 需要建夹具的 LIKE、大字段、双库池和 LocalDB 授权测试还要求 `OPSTOOL_MSSQL_ALLOW_FIXTURE=1`；只写唯一临时数据库或唯一临时 LocalDB 实例，结束后删除并复查，不打印凭据。未设置时明确跳过。
 - 本次真库使用 SQL Server 2019 `15.0.2000.5`、go-mssqldb `v1.11.2`、TCP `localhost,1433` 和 Windows 集成身份；记录命令：
 
 ```powershell
@@ -131,7 +162,8 @@ $env:OPSTOOL_MSSQL_LIVE = "1"
 $env:OPSTOOL_MSSQL_ALLOW_FIXTURE = "1"
 $env:OPSTOOL_MSSQL_HOST = "localhost"
 $env:OPSTOOL_MSSQL_DB = "master"
-go test ./internal/adapters/mssql -run '^TestLiveMSSQL(ReadOnlyQuery|LikeLiteralMatching|PreviewBudget)$' -count=1 -v
+go test ./internal/adapters/mssql -run '^TestLiveMSSQL(ReadOnlyQuery|ExplainThenSelect|PoolDatabaseOwnership|LikeLiteralMatching|PreviewBudget)$' -count=1 -v
+go test ./internal/adapters/mssql -run '^TestLiveLocalDBReadOnlyBoundariesAndCredentialRotation$' -count=1 -v
 ```
 
 - 未修改依赖、`cmd/opstool`、`internal/editor` 或其他任务文件。

@@ -6,16 +6,25 @@ package mssql
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"opstool/internal/core"
 	"opstool/internal/core/sqltext"
 )
 
-const maxPreviewBytes = 64
+const (
+	maxPreviewBytes    = 64
+	maxPlanRows        = 2000
+	maxPlanBytes       = 512 << 10
+	planCleanupTimeout = 5 * time.Second
+)
 
 // RunQuery 实现 core.QueryRunner：只读执行、行数上限与类型格式化。
 func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int) (*core.ResultSnapshot, error) {
@@ -114,11 +123,12 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 	return snap, false, nil
 }
 
-// Explain 使用独占 *sql.Conn 执行 SHOWPLAN_TEXT，返回计划文本行。
+// Explain 使用独占 *sql.Conn 执行 SHOWPLAN_TEXT，并在独立超时内确认会话恢复。
 func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sqlText string) (*core.ResultSnapshot, error) {
 	if err := sqltext.ValidateReadOnly(sqlText); err != nil {
 		return nil, core.NewError(core.ErrPermission, "mssql.explain", err.Error(), nil)
 	}
+	started := time.Now()
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return nil, err
@@ -127,28 +137,135 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sq
 	if err != nil {
 		return nil, classify(err, "mssql.explain", s)
 	}
-	defer conn.Close()
+	reusable := false
+	defer func() {
+		if reusable {
+			_ = conn.Close()
+			return
+		}
+		discardPlanConn(conn)
+	}()
 	if _, err := conn.ExecContext(ctx, "SET SHOWPLAN_TEXT ON"); err != nil {
 		return nil, classify(err, "mssql.explain", s)
 	}
-	defer conn.ExecContext(context.Background(), "SET SHOWPLAN_TEXT OFF")
-	rows, err := conn.QueryContext(ctx, sqlText)
-	if err != nil {
-		return nil, classify(err, "mssql.explain", s)
-	}
-	defer rows.Close()
+
+	queryCtx, cancelQuery := context.WithCancel(ctx)
+	defer cancelQuery()
 	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Permission: core.PermissionReadOnly,
 		Columns: []core.Column{{Name: "执行计划", TypeName: "NVARCHAR"}}}
-	for rows.Next() {
-		var line string
-		if err := rows.Scan(&line); err != nil {
-			continue
+	var executionErr *core.Error
+	suspectConnection := false
+	retainedBytes := 0
+	rows, err := conn.QueryContext(queryCtx, sqlText)
+	if err != nil {
+		executionErr = classify(err, "mssql.explain", s)
+		suspectConnection = core.IsKind(executionErr, core.ErrAddress) || core.IsKind(executionErr, core.ErrTLS)
+	} else {
+		for rows.Next() {
+			if len(snap.Rows) >= maxPlanRows {
+				snap.Truncated = true
+				break
+			}
+			var line string
+			if err := rows.Scan(&line); err != nil {
+				executionErr = classify(err, "mssql.explain.scan", s)
+				break
+			}
+			remaining := maxPlanBytes - retainedBytes
+			if len(line) > remaining {
+				line = truncateUTF8(line, remaining)
+				snap.Truncated = true
+			}
+			snap.Rows = append(snap.Rows, core.Row{{Text: line}})
+			retainedBytes += len(line)
+			if snap.Truncated {
+				break
+			}
 		}
-		snap.Rows = append(snap.Rows, core.Row{{Text: line}})
+		streamErr := rows.Err()
+		if streamErr != nil && executionErr == nil {
+			executionErr = classify(streamErr, "mssql.explain.rows", s)
+		}
+		if streamErr != nil && !isContextInterruption(streamErr) {
+			suspectConnection = true
+		}
+		cancelQuery()
+		closeErr := rows.Close()
+		if closeErr != nil && executionErr == nil && !(snap.Truncated && isContextInterruption(closeErr)) {
+			executionErr = classify(closeErr, "mssql.explain.rows", s)
+		}
+		if closeErr != nil && !isContextInterruption(closeErr) {
+			suspectConnection = true
+		}
+		if streamErr == nil {
+			streamErr = rows.Err()
+			if streamErr != nil && executionErr == nil && !(snap.Truncated && isContextInterruption(streamErr)) {
+				executionErr = classify(streamErr, "mssql.explain.rows", s)
+			}
+			if streamErr != nil && !isContextInterruption(streamErr) {
+				suspectConnection = true
+			}
+		}
+	}
+	cancelQuery()
+
+	cleanupCtx, cancelCleanup := context.WithTimeout(context.Background(), planCleanupTimeout)
+	_, cleanupErr := conn.ExecContext(cleanupCtx, "SET SHOWPLAN_TEXT OFF")
+	cancelCleanup()
+	if cleanupErr != nil {
+		cleanupFailure := classify(cleanupErr, "mssql.explain.cleanup", s)
+		if executionErr != nil {
+			return nil, core.NewError(executionErr.Kind, executionErr.Op,
+				executionErr.Message+"；"+cleanupFailure.Message, errors.Join(executionErr, cleanupFailure))
+		}
+		return nil, cleanupFailure
+	}
+	reusable = !suspectConnection
+	if executionErr != nil {
+		return nil, executionErr
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, classify(err, "mssql.explain", s)
 	}
 	snap.ReadRows = len(snap.Rows)
+	if snap.Truncated {
+		if retainedBytes >= maxPlanBytes {
+			snap.Notice = fmt.Sprintf("执行计划文本已达保留上限（%d 字节），共保留 %d 行", maxPlanBytes, snap.ReadRows)
+		} else {
+			snap.Notice = fmt.Sprintf("执行计划已达行数上限（%d 行），保留文本 %d 字节", maxPlanRows, retainedBytes)
+		}
+	}
+	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()
 	return snap, nil
+}
+
+func discardPlanConn(conn *sql.Conn) {
+	_ = conn.Raw(func(raw any) error {
+		if closer, ok := raw.(interface{ Close() error }); ok {
+			_ = closer.Close()
+		}
+		return driver.ErrBadConn
+	})
+	_ = conn.Close()
+}
+
+func isContextInterruption(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
+func truncateUTF8(text string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	if len(text) <= limit {
+		return text
+	}
+	truncated := text[:limit]
+	for !utf8.ValidString(truncated) && len(truncated) > 0 {
+		truncated = truncated[:len(truncated)-1]
+	}
+	return truncated
 }
 
 // formatCell 把驱动返回值转换为界面可读文本与原生值。
