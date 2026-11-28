@@ -268,12 +268,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		d.hits.add(lineR, hit, fmt.Sprintf("第 %d 行", abs+1))
 		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}
-	// 截断提示
-	if res.truncated {
-		note := box(r.Right-px(240), r.Bottom-px(24), px(228), px(20))
-		p.roundRect(dc, note, px(10), c.WarningBg)
-		p.textCenter(dc, note, p.status, c.Warning, fmt.Sprintf("预览上限，显示前 %d 行", res.eivedRows))
-	}
+	// 预览上限提示已合并到顶栏「已截断」与底部状态栏，不再遮挡最后一行。
 }
 
 func (p nativePainter) resultValueFont(col column) uintptr {

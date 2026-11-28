@@ -267,3 +267,27 @@ func (d *nativeWindow) saveCurrentSnippet() {
 	}
 	d.setToast("已保存片段")
 }
+
+// formatCompactCount 紧凑计数：<1000 精确；<10000 一位小数 k；>=10000 整数 k。
+// truncated 为真时追加 "+"（表示受预览上限截断）。
+func formatCompactCount(count int, truncated bool) string {
+	if count <= 0 {
+		return ""
+	}
+	suffix := ""
+	if truncated {
+		suffix = "+"
+	}
+	switch {
+	case count < 1000:
+		return fmt.Sprintf("%d%s", count, suffix)
+	case count < 10000:
+		v := float64(count) / 1000
+		if v == float64(int(v)) {
+			return fmt.Sprintf("%dk%s", int(v), suffix)
+		}
+		return fmt.Sprintf("%.1fk%s", v, suffix)
+	default:
+		return fmt.Sprintf("%dk%s", count/1000, suffix)
+	}
+}

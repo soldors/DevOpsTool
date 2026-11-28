@@ -178,7 +178,7 @@ type nativePainter struct {
 	text, title, small, strong                        uintptr
 	pageTitle, panelTitle, body, bodyStrong           uintptr
 	table, tableHead, tableMono, status, code, metric uintptr
-	brand, badge                                      uintptr
+	brand, badge, countNum                            uintptr
 	brush, pen                                        uintptr
 	iconPens                                          map[iconPenKey]uintptr
 	iconBitmaps                                       map[iconBitmapKey]paintBuffer
@@ -208,6 +208,7 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		metric:     makeSpecFont(fontMetric, dpi),
 		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
 		badge:      makeSpecFont(fontSpec{7, 10, 700}, dpi),
+		countNum:   makeMonoFont(fontSpec{10, 14, 400}, dpi),
 	}
 	p.topBarLabelWidths = measureTopBarLabels(p.table, p.tableHead)
 	return p

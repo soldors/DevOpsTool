@@ -863,35 +863,28 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		r.Top += stripH
 	}
 	tabH := px(resultTabHeight)
-	// 子标签：结果集 / 执行消息 / 执行历史
 	tabs := []string{"结果", "消息", "执行计划", "耗时趋势", "执行历史"}
-	x := r.Left + px(8)
 	activeTab := 0
 	if s != nil {
 		activeTab = s.view.resultTab
 	}
-	resultCount := 0
-	msgCount := 0
+	resultCount, msgCount := 0, 0
+	truncated := false
 	if s != nil && s.result != nil {
 		if s.result.status == statusDone {
 			resultCount = s.result.eivedRows
+			truncated = s.result.truncated
 		}
 		msgCount = 1
 	}
+	// 流式动态测宽：页签宽 = 左右内边距 + 文字 +（可选胶囊），间距 4px。
+	const padX, gapX = 11, 4
+	tabH26 := px(26)
+	tabTop := r.Top + (tabH-tabH26)/2
+	x := r.Left + px(12)
+	tabsRight := x
 	for i, name := range tabs {
-		w := textWidth(dc, p.bodyStrong, name) + px(28)
-		if i <= 1 {
-			w += px(26)
-		}
-		tr := box(x, r.Top+px(5), w, tabH-px(9))
-		font, tc := p.body, c.Muted
-		if i == activeTab {
-			font, tc = p.bodyStrong, c.Accent
-			p.roundRect(dc, tr, px(radiusControl), c.Selected)
-		} else if d.hoverIn(tr) {
-			p.roundRect(dc, tr, px(radiusControl), c.Hover)
-		}
-		p.textCenter(dc, box(tr.Left, tr.Top, tr.Right-tr.Left-px(22), tr.Bottom-tr.Top), font, tc, name)
+		textW := textWidth(dc, p.bodyStrong, name)
 		count := 0
 		switch i {
 		case 0:
@@ -899,18 +892,42 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		case 1:
 			count = msgCount
 		}
+		badge := ""
+		badgeW := int32(0)
 		if count > 0 {
-			pill := box(tr.Right-px(26), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(20), px(16))
+			badge = formatCompactCount(count, truncated && i == 0)
+			badgeTextW := textWidth(dc, p.countNum, badge)
+			badgeW = max(px(16), px(5)+badgeTextW+px(5))
+		}
+		tabW := px(padX) + textW + px(padX)
+		if badgeW > 0 {
+			tabW += px(6) + badgeW
+		}
+		tr := box(x, tabTop, tabW, tabH26)
+		font, tc := p.body, c.Muted
+		if i == activeTab {
+			font, tc = p.bodyStrong, c.Accent
+			p.roundRect(dc, tr, px(6), c.Selected)
+		} else if d.hoverIn(tr) {
+			p.roundRect(dc, tr, px(6), c.Hover)
+		}
+		if badgeW > 0 {
+			d.v4TextLeft(dc, box(tr.Left+px(padX), tr.Top, textW+px(2), tr.Bottom-tr.Top), font, tc, name)
+			pill := box(tr.Left+px(padX)+textW+px(6), tr.Top+(tabH26-px(16))/2, badgeW, px(16))
 			pillBg, pillFg := c.Raised, c.Muted
 			if i == activeTab {
-				pillBg, pillFg = blendColor(c.Selected, c.Accent, 0.16), c.Accent
+				pillBg, pillFg = blendColor(c.Selected, c.Accent, 0.14), c.Accent
 			}
-			d.wsPill(dc, pill, pillBg, pillFg, formatCount(int64(count)))
+			aaFillRoundRect(dc, p, pill, px(8), pillBg)
+			p.textCenter(dc, pill, p.countNum, pillFg, badge)
+		} else {
+			p.textCenter(dc, tr, font, tc, name)
 		}
 		d.hits.addFocus(tr, act("restab", "", i), name)
-		x = tr.Right + px(4)
+		x = tr.Right + px(gapX)
+		tabsRight = tr.Right
 	}
-	// 导出 / 复制按钮（结果集有数据时可用）
+	_ = tabsRight // 导出 / 复制按钮（结果集有数据时可用）
 	exportR := box(r.Right-px(112), r.Top+px(7), px(100), px(28))
 	copyR := box(exportR.Left-px(84), r.Top+px(7), px(76), px(28))
 	// 摘要（合并到面板头：N 行 · XX ms，仅结果集标签且成功时）。
@@ -924,7 +941,10 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 			}
 		}
 		sumW := textWidth(dc, p.table, sum)
-		p.textRight(dc, box(copyR.Left-px(12)-sumW, r.Top, sumW, tabH), p.table, c.Muted, sum)
+		// 窄窗口防挤压：页签与按钮间距不足 12px 时隐藏摘要，绝不压缩页签。
+		if copyR.Left-px(12)-sumW > tabsRight+px(12) {
+			p.textRight(dc, box(copyR.Left-px(12)-sumW, r.Top, sumW, tabH), p.table, c.Muted, sum)
+		}
 	}
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
