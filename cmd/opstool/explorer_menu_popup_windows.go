@@ -374,10 +374,7 @@ func (d *nativeWindow) explorerSubClick(x, y int32) {
 		if m.subItems[i].disabled || m.subItems[i].sep {
 			return
 		}
-		items := m.items
-		m.items = m.subItems
-		d.explorerMenuChoose(i)
-		m.items = items
+		d.explorerSubChoose(i)
 		return
 	}
 }
@@ -425,3 +422,15 @@ func (d *nativeWindow) scheduleExplorerSubmenuClose() {
 }
 
 var getCursorPos = user32.NewProc("GetCursorPos")
+
+// explorerSubChoose 执行二级菜单项。
+func (d *nativeWindow) explorerSubChoose(index int) {
+	m := &d.explorerMenu
+	if index < 0 || index >= len(m.subItems) || m.subItems[index].sep || m.subItems[index].disabled {
+		return
+	}
+	items := m.items
+	m.items = m.subItems
+	d.explorerMenuChoose(index)
+	m.items = items
+}

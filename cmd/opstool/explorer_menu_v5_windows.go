@@ -45,6 +45,7 @@ type explorerMenuState struct {
 	subItems   []explorerMenuEntry
 	subRect    wapi.RECT
 	subHover   int
+	subFocus   int
 	subParent  int
 	subTimer   *time.Timer
 	closeTimer *time.Timer
@@ -121,7 +122,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "刷新对象树", kind: "refresh", icon: menuIconRefresh})
 		add(explorerMenuEntry{label: "全部折叠", kind: "collapse-all", icon: menuIconFolder})
 		sep()
-		add(explorerMenuEntry{label: "编辑连接", kind: "edit-connection", icon: menuIconColumn, disabled: true})
+		add(explorerMenuEntry{label: "编辑连接…", kind: "edit-connection", icon: menuIconColumn})
 		add(explorerMenuEntry{label: "复制连接地址", kind: "copy-address", icon: menuIconCopy})
 		sep()
 		add(explorerMenuEntry{label: "断开连接", kind: "disconnect", icon: menuIconDanger, disabled: true})
@@ -434,6 +435,30 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 	if !m.open {
 		return false
 	}
+	if m.subHwnd != 0 {
+		switch wParam {
+		case vkEscape, vkLeft:
+			d.closeExplorerSubmenu()
+			return true
+		case vkUp, vkDown:
+			step := 1
+			if wParam == vkUp {
+				step = -1
+			}
+			for i := 0; i < len(m.subItems); i++ {
+				m.subFocus = (m.subFocus + step + len(m.subItems)) % len(m.subItems)
+				if !m.subItems[m.subFocus].sep && !m.subItems[m.subFocus].disabled {
+					break
+				}
+			}
+			m.subHover = m.subFocus
+			invalidatePopup(m.subHwnd, nil)
+			return true
+		case vkReturn:
+			d.explorerSubChoose(m.subFocus)
+			return true
+		}
+	}
 	switch wParam {
 	case vkEscape:
 		if d.explorerMenu.subHwnd != 0 {
@@ -444,6 +469,11 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 	case vkRight:
 		if m.hover >= 0 {
 			d.openExplorerSubmenu(m.hover)
+			m.subFocus = 0
+			m.subHover = 0
+			if m.subHwnd != 0 {
+				invalidatePopup(m.subHwnd, nil)
+			}
 		}
 	case vkLeft:
 		d.closeExplorerSubmenu()
@@ -491,6 +521,27 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 			node.open = false
 		}
 		d.invalidate()
+		return
+	}
+	if it.kind == "new-connection" {
+		d.explorerMenuClose()
+		d.showConnDialog(newConnDialog())
+		return
+	}
+	if it.kind == "disconnect" {
+		d.explorerMenuClose()
+		if s != nil {
+			root := explorerRootID(m.assetID)
+			if node := s.explorer.nodes[root]; node != nil {
+				node.loaded, node.open, node.load = false, false, ""
+				node.children = nil
+			}
+			if s.explorer.status != nil {
+				delete(s.explorer.status, m.assetID)
+			}
+			d.setToast("已断开连接")
+			d.invalidate()
+		}
 		return
 	}
 	if it.kind == "delete-connection" {
