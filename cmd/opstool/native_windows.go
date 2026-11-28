@@ -587,13 +587,13 @@ func (d *nativeWindow) verifySQLCompletion(pane *editor.Pane) error {
 		wapi.SendMessageW(pane.Hwnd(), wmChar, uintptr(ch), 1)
 	}
 	d.drainPending()
-	if !pane.CompletionActive() {
+	if !d.completionPopup.open {
 		return fmt.Errorf("输入 sel 后未显示 SQL 补全列表")
 	}
 	wapi.SendMessageW(pane.Hwnd(), wmKeyDown, vkReturn, 1)
 	wapi.SendMessageW(pane.Hwnd(), wmChar, vkReturn, 1)
 	d.drainPending()
-	if pane.GetText() != "SELECT" || pane.CompletionActive() {
+	if pane.GetText() != "SELECT" || d.completionPopup.open {
 		return fmt.Errorf("SQL 补全未接受 SELECT 或残留列表")
 	}
 	fmt.Println("PASS SQL completion: typed sel, displayed list, accepted SELECT")
