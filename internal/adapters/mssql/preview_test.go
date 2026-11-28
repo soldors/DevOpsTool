@@ -15,17 +15,19 @@ import (
 )
 
 type previewConnector struct {
-	queries    []string
-	args       [][]driver.NamedValue
-	permission []driver.Value
-	metadata   []previewColumn
-	columns    []string
-	types      []string
-	values     [][]driver.Value
-	queryErr   error
-	wait       bool
-	onNext     func()
-	opened     int
+	queries     []string
+	args        [][]driver.NamedValue
+	permission  []driver.Value
+	metadata    []previewColumn
+	columns     []string
+	types       []string
+	values      [][]driver.Value
+	queryErr    error
+	queryErrors []error
+	rowsErr     error
+	wait        bool
+	onNext      func()
+	opened      int
 }
 
 func (c *previewConnector) Connect(context.Context) (driver.Conn, error) {
@@ -42,12 +44,18 @@ type previewConn struct{ owner *previewConnector }
 func (c *previewConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("not supported") }
 func (c *previewConn) Close() error                        { return nil }
 func (c *previewConn) Begin() (driver.Tx, error)           { return nil, errors.New("not supported") }
+func (c *previewConn) Ping(context.Context) error          { return nil }
 func (c *previewConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
 	c.owner.queries = append(c.owner.queries, query)
 	c.owner.args = append(c.owner.args, append([]driver.NamedValue(nil), args...))
 	if c.owner.wait {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	if len(c.owner.queryErrors) > 0 {
+		err := c.owner.queryErrors[0]
+		c.owner.queryErrors = c.owner.queryErrors[1:]
+		return nil, err
 	}
 	if c.owner.queryErr != nil {
 		return nil, c.owner.queryErr
@@ -77,7 +85,7 @@ func (c *previewConn) QueryContext(ctx context.Context, query string, args []dri
 		}
 		return &previewRows{columns: []string{"name", "type", "max_length", "column_id"}, types: []string{"nvarchar", "nvarchar", "int", "int"}, values: values}, nil
 	}
-	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext}, nil
+	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext, err: c.owner.rowsErr}, nil
 }
 
 type previewRows struct {
@@ -86,6 +94,7 @@ type previewRows struct {
 	values  [][]driver.Value
 	index   int
 	onNext  func()
+	err     error
 }
 
 func (r *previewRows) Columns() []string { return r.columns }
@@ -96,6 +105,9 @@ func (r *previewRows) Next(dest []driver.Value) error {
 		r.onNext = nil
 	}
 	if r.index >= len(r.values) {
+		if r.err != nil {
+			return r.err
+		}
 		return io.EOF
 	}
 	copy(dest, r.values[r.index])

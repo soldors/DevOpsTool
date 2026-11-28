@@ -2,16 +2,13 @@ package mssql
 
 // query.go · SQL Server 只读查询执行（纯 Go go-mssqldb）。
 //
-// 连接池按 (host:port, database, user, tls) 复用：切换数据库直接体现在 DSN 的
-// database=，绝不在共享连接上执行 USE（避免并发查询互相污染库上下文）。
+// 连接池按规范化 endpoint/database/TLS/认证身份指纹复用；凭据只以不可逆版本参与键，绝不写入日志。
 
 import (
 	"context"
-	"database/sql"
 	"encoding/hex"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"opstool/internal/core"
@@ -19,55 +16,6 @@ import (
 )
 
 const maxPreviewBytes = 64
-
-var (
-	poolMu sync.Mutex
-	pools  = map[string]*sql.DB{}
-)
-
-func poolKey(t core.Target, s core.Secrets) string {
-	db := strings.TrimSpace(t.Database)
-	if db == "" {
-		db = "master"
-	}
-	return fmt.Sprintf("%s|%d|%s|%s|%s", strings.ToLower(t.Host), t.Port, db, strings.ToLower(t.ConnectUser), t.TLSMode)
-}
-
-// pooledDB 返回（或创建）按数据库隔离的连接池。
-func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
-	key := poolKey(t, s)
-	poolMu.Lock()
-	if db, ok := pools[key]; ok {
-		poolMu.Unlock()
-		return db, nil
-	}
-	poolMu.Unlock()
-	dsn, err := ConnString(t, s)
-	if err != nil {
-		return nil, err
-	}
-	db, err := sql.Open(driverName, dsn)
-	if err != nil {
-		return nil, classify(err, "mssql.connect", s)
-	}
-	db.SetMaxOpenConns(4)
-	db.SetMaxIdleConns(2)
-	db.SetConnMaxIdleTime(60 * time.Second)
-	db.SetConnMaxLifetime(10 * time.Minute)
-	if err := db.PingContext(ctx); err != nil {
-		db.Close()
-		return nil, classify(err, "mssql.connect", s)
-	}
-	poolMu.Lock()
-	if existing, ok := pools[key]; ok {
-		poolMu.Unlock()
-		db.Close()
-		return existing, nil
-	}
-	pools[key] = db
-	poolMu.Unlock()
-	return db, nil
-}
 
 // RunQuery 实现 core.QueryRunner：只读执行、行数上限与类型格式化。
 func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int) (*core.ResultSnapshot, error) {
@@ -84,26 +32,43 @@ func (a *Adapter) RunQueryWithProgress(ctx context.Context, t core.Target, s cor
 }
 
 func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int, onFirstRow func()) (*core.ResultSnapshot, error) {
-	// 只读校验：多语句仅在选中片段内允许单条；写操作直接拒绝。
 	if err := sqltext.ValidateReadOnly(sqlText); err != nil {
 		return nil, core.NewError(core.ErrPermission, "mssql.run", err.Error(), nil)
 	}
 	if limit <= 0 {
 		limit = core.PreviewRowLimit
 	}
+	for attempt := 0; attempt < 2; attempt++ {
+		snapshot, stale, err := a.runQueryOnce(ctx, t, s, sqlText, limit, onFirstRow)
+		if !stale || attempt == 1 || ctx.Err() != nil {
+			return snapshot, err
+		}
+	}
+	return nil, core.NewError(core.ErrInternal, "mssql.run", "查询重试未完成", nil)
+}
+
+func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int, onFirstRow func()) (*core.ResultSnapshot, bool, error) {
 	started := time.Now()
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
-		return nil, err
+		return nil, core.IsKind(err, core.ErrAddress), err
+	}
+	fail := func(stage string, err error, hasRows bool) (*core.ResultSnapshot, bool, error) {
+		ce := classify(err, stage, s)
+		stale := !hasRows && ce.Kind == core.ErrAddress
+		if stale {
+			discardPool(t, s, db)
+		}
+		return nil, stale, ce
 	}
 	rows, err := db.QueryContext(ctx, sqlText)
 	if err != nil {
-		return nil, classify(err, "mssql.run", s)
+		return fail("mssql.run", err, false)
 	}
 	defer rows.Close()
 	cols, err := rows.ColumnTypes()
 	if err != nil {
-		return nil, classify(err, "mssql.result", s)
+		return fail("mssql.result", err, false)
 	}
 	columns := make([]core.Column, len(cols))
 	typeNames := make([]string, len(cols))
@@ -121,7 +86,7 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	truncated := false
 	for rows.Next() {
 		if err := rows.Scan(pointers...); err != nil {
-			return nil, classify(err, "mssql.scan", s)
+			return fail("mssql.scan", err, len(snap.Rows) > 0)
 		}
 		if len(snap.Rows) == 0 && onFirstRow != nil {
 			onFirstRow()
@@ -138,7 +103,7 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, classify(err, "mssql.rows", s)
+		return fail("mssql.rows", err, len(snap.Rows) > 0)
 	}
 	snap.Truncated = truncated
 	if truncated {
@@ -146,7 +111,7 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	}
 	snap.Elapsed = time.Since(started)
 	snap.CompletedAt = time.Now()
-	return snap, nil
+	return snap, false, nil
 }
 
 // Explain 使用独占 *sql.Conn 执行 SHOWPLAN_TEXT，返回计划文本行。

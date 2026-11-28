@@ -51,6 +51,7 @@ type Service struct {
 	history   []core.RunID
 	closed    bool
 	wg        sync.WaitGroup
+	closeOnce sync.Once
 }
 
 func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Service {
