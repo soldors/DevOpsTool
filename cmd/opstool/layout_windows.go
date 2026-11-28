@@ -71,12 +71,10 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	if l.compact {
 		sideW = p(sidebarCompact)
 	}
-	if d.hasSQLExplorer() {
-		if d.explorerCollapsed {
-			sideW = p(34)
-		} else if d.explorerWidth != 0 {
-			sideW = p(d.clampExplorerWidth(d.explorerWidth, l.width))
-		}
+	if d.explorerCollapsed {
+		sideW = 0 // 顶栏开关收起时完全释放左侧宽度
+	} else if d.hasSQLExplorer() && d.explorerWidth != 0 {
+		sideW = p(d.clampExplorerWidth(d.explorerWidth, l.width))
 	}
 	l.sidebar = wapi.RECT{Left: body.Left, Top: body.Top, Right: body.Left + sideW, Bottom: body.Bottom}
 

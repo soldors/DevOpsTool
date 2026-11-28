@@ -1101,7 +1101,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sqlFindNext()
 	case "sql-find-close":
 		d.sqlFindClose()
-	case "toggle-left":
+	case "toggle-sidebar", "toggle-left":
 		d.explorerCollapsed = !d.explorerCollapsed
 		d.relayout()
 		d.saveUIConfig()

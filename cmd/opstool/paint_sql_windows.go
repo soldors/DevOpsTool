@@ -70,6 +70,9 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	r := l.sidebar
+	if r.Right <= r.Left {
+		return
+	}
 	active := d.app.currentSession()
 	explorer := active != nil && d.hasSQLExplorer()
 	p.fillRect(dc, r, c.Rail)
