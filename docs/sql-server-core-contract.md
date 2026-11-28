@@ -133,6 +133,7 @@ transferID, err := exporter.Start(ctx, export.Request{
 - 文本查询的 `limit<=0` 使用默认 10,000 行，超过 `core.PreviewRowLimit` 在连接前返回 `ErrInvalid`。读取时先探测额外一行，只有确实还有数据才标记行数截断；恰好等于上限且无额外行时为 `false`：`internal/adapters/mssql/query.go:63`。
 - 文本查询使用独立的 `core.TextQueryByteLimit`（1 MiB），不同于结构化预览的 `core.PreviewByteLimit` 和执行计划的 512 KiB 文本预算：`internal/core/model.go:73`。计量口径为列名 UTF-8 字节、`Cell.Text` UTF-8 字节，以及二进制 `Cell.Value` 保留的前缀字节；不把 Go 容器和固定值开销计入文本预算。
 - 任意文本 SQL 不在服务端改写投影。驱动先解码并格式化整行，预算检查后才保留；超限行不进入快照，`Notice` 明确写出“已由驱动解码但未保留”、已保留行数和字节数。超大列名在读取行前直接拒绝。
+- 大字段内存观测只覆盖客户端测试进程，不包含 SQL Server 服务进程；隔离真库测试记录 `runtime.MemStats` 的 `HeapAlloc/TotalAlloc` 前后值，以及查询前、查询后、关闭后的池计数/打开/空闲/在途连接，用于区分“解码已发生”与“快照仍被保留”。
 - 二进制超过 64 字节时显示前 32 字节的 hex 前缀，原生 `Value` 也只保留该前缀，并标记字段截断，避免显示文本截断后快照仍持有完整大字段。未知类型若不是合法 UTF-8，也安全降级为同一 hex 投影。
 - `bigint` 保留 `int64`，`decimal/numeric/money` 保留精确字符串，`datetime2` 保留最多 9 位小数，`datetimeoffset` 使用 RFC3339Nano 保留偏移；SQL NULL 为 `Value=nil, Text=""`，空串为 `Value="", Text=""`，列序保持不变：`internal/adapters/mssql/query.go:314`。
 - 结果视图的数字和时间类型判断统一转小写，兼容 MSSQL 驱动返回的大写类型名；PostgreSQL 原有小写行为不变：`internal/core/result/view.go:404`、`:415`。

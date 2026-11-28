@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -149,5 +150,24 @@ VALUES (1, 12345678901234567890.1234567890, N'中文', NULL, N'', '2026-11-27T01
 	if !reflect.DeepEqual(records, want) {
 		t.Fatalf("live text-query CSV readback: %#v", records)
 	}
+
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	poolBeforeLarge := poolSnapshot()
+	if _, err := adapter.RunQuery(ctx, target, adminSecrets, "SELECT [payload] FROM "+table+" WHERE [id] = 99", 10); err != nil {
+		t.Fatal(err)
+	}
+	poolAfterLarge := poolSnapshot()
+	adapter.Close()
+	closePools()
+	runtime.GC()
+	runtime.ReadMemStats(&after)
+	poolAfterClose := poolSnapshot()
+	if poolAfterClose.Count != 0 || poolAfterClose.Open != 0 || poolAfterClose.Idle != 0 || poolAfterClose.InUse != 0 {
+		t.Fatalf("live text-query resources after close: %+v", poolAfterClose)
+	}
+	t.Logf("client memory before heap=%d total=%d; after large-field query and close heap=%d total=%d; heapDelta=%d totalDelta=%d", before.HeapAlloc, before.TotalAlloc, after.HeapAlloc, after.TotalAlloc, int64(after.HeapAlloc)-int64(before.HeapAlloc), int64(after.TotalAlloc)-int64(before.TotalAlloc))
+	t.Logf("pool stats before large=%+v after large=%+v after close=%+v", poolBeforeLarge, poolAfterLarge, poolAfterClose)
 	t.Logf("LocalDB %s: row boundaries, precision, large-field notice and filtered CSV passed", fixture.name)
 }
