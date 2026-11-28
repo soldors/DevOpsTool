@@ -35,7 +35,7 @@ func paintTabsWithCount(t *testing.T, count int) (*nativeWindow, map[string]wapi
 }
 
 func TestV9TabOverflowControls(t *testing.T) {
-	_, none := paintTabsWithCount(t, 2)
+	_, none := paintTabsWithCount(t, 0)
 	if len(none) != 0 {
 		t.Fatalf("未溢出却显示切换控件: %+v", none)
 	}

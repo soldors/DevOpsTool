@@ -19,11 +19,16 @@ func TestV9NewQueryFixedRightAndTabsClipped(t *testing.T) {
 	}
 	d.app.active = len(d.app.sessions) - 1
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1100), Bottom: d.px(720)})
+	d.tabViewportW = d.px(500)
+	d.ensureTabVisible(d.app.active)
 	surface, _, ok := newIconBitmap(0, d.px(1100))
 	if !ok {
 		t.Skip("no DIB")
 	}
 	defer surface.release()
+	d.hits.reset()
+	d.paintSessionBar(surface.dc, d.layout)
+	d.ensureTabVisible(d.app.active)
 	d.hits.reset()
 	d.paintSessionBar(surface.dc, d.layout)
 	var newR, chipR wapi.RECT

@@ -44,6 +44,9 @@ type nativeWindow struct {
 	toolPopup           toolPopup
 	toolbarRects        [3]wapi.RECT
 	tabScroll           int32
+	tabViewportW        int32
+	tabMaxScroll        int32
+	tabWidths           []int32
 	uiFav               map[string]bool
 	explorerWidth       int32
 	explorerDragging    bool
@@ -416,6 +419,7 @@ func (d *nativeWindow) activateSession(index int) {
 			pane.Focus()
 		}
 	}
+	d.ensureTabVisible(index)
 	d.invalidate()
 }
 
@@ -724,12 +728,16 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wapi.WM_SIZE:
 		if wParam != wapi.SIZE_MINIMIZED {
+			wasVisible := d.tabActiveVisible()
 			maximized := wParam == wapi.SIZE_MAXIMIZED
 			if maximized != d.maximized {
 				d.maximized = maximized
 				d.updateWindowShadow()
 			}
 			d.relayout()
+			if wasVisible {
+				d.ensureTabVisible(d.app.active)
+			}
 		}
 		d.refreshUIA()
 	case wmDpiChanged:
@@ -862,9 +870,63 @@ func (d *nativeWindow) editorPaneInner(l layout) wapi.RECT {
 
 // scrollTabs 横向滚动标签区（约 160 逻辑像素），边界在绘制时统一钳位。
 func (d *nativeWindow) scrollTabs(direction int) {
-	d.tabScroll += int32(direction) * d.px(160)
+	step := max(d.px(160), int32(float64(d.tabViewportW)*0.6))
+	d.tabScroll += int32(direction) * step
+	if d.tabScroll > d.tabMaxScroll {
+		d.tabScroll = d.tabMaxScroll
+	}
 	if d.tabScroll < 0 {
 		d.tabScroll = 0
 	}
 	invalidateRegion(d.hwnd, &d.layout.sessionBar)
+}
+
+// ensureTabVisible 把指定标签滚入可视区（仅在明确用户事件后调用一次）。
+func (d *nativeWindow) ensureTabVisible(index int) {
+	if index < 0 || index >= len(d.app.sessions) || d.tabViewportW <= 0 {
+		return
+	}
+	widths := d.tabWidths
+	if len(widths) != len(d.app.sessions) {
+		// 缓存失效（如刚新增标签）：按同一测量规则重算。
+		dc, _, _ := getDCW.Call(d.hwnd)
+		if dc == 0 {
+			return
+		}
+		widths = make([]int32, len(d.app.sessions))
+		for i, sess := range d.app.sessions {
+			w := textWidth(dc, d.painter.bodyStrong, sess.name) + d.px(52)
+			widths[i] = min(d.px(220), max(d.px(120), w))
+		}
+		releaseDCW.Call(d.hwnd, dc)
+	}
+	var before int32
+	for i := 0; i < index && i < len(widths); i++ {
+		before += widths[i] + d.px(2)
+	}
+	if d.tabScroll > before {
+		d.tabScroll = before
+	}
+	if right := before + widths[index]; right > d.tabScroll+d.tabViewportW {
+		d.tabScroll = right - d.tabViewportW
+	}
+	if d.tabScroll > d.tabMaxScroll {
+		d.tabScroll = d.tabMaxScroll
+	}
+	if d.tabScroll < 0 {
+		d.tabScroll = 0
+	}
+	invalidateRegion(d.hwnd, &d.layout.sessionBar)
+}
+
+// tabActiveVisible 按最近一次绘制缓存判断激活标签是否完整可见。
+func (d *nativeWindow) tabActiveVisible() bool {
+	if d.tabViewportW <= 0 || d.app.active < 0 || d.app.active >= len(d.tabWidths) {
+		return false
+	}
+	var before int32
+	for i := 0; i < d.app.active; i++ {
+		before += d.tabWidths[i] + d.px(2)
+	}
+	return before >= d.tabScroll && before+d.tabWidths[d.app.active] <= d.tabScroll+d.tabViewportW
 }

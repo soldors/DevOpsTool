@@ -426,7 +426,8 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	widths := make([]int32, len(sessions))
 	var total int32
 	for i, sess := range sessions {
-		widths[i] = min(px(220), max(px(120), textWidth(dc, p.body, sess.name)+px(52)))
+		// 统一按 SemiBold 测量，避免激活态字重变化造成宽度跳动或标题截断。
+		widths[i] = min(px(220), max(px(120), textWidth(dc, p.bodyStrong, sess.name)+px(52)))
 		total += widths[i] + gap
 	}
 	total -= gap
@@ -439,23 +440,15 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	}
 	avail := view.Right - view.Left
 	maxScroll := max(0, total-avail)
-	var before int32
-	for i := 0; i < d.app.active && i < len(widths); i++ {
-		before += widths[i] + gap
-	}
-	activeIdx := min(d.app.active, len(sessions)-1)
-	if d.tabScroll > before {
-		d.tabScroll = before
-	}
-	if right := before + widths[activeIdx]; right > d.tabScroll+avail {
-		d.tabScroll = right - avail
-	}
+	// 仅做边界钳位：允许激活标签在用户手动翻页时暂时滚出视口。
 	if d.tabScroll > maxScroll {
 		d.tabScroll = maxScroll
 	}
 	if d.tabScroll < 0 {
 		d.tabScroll = 0
 	}
+	d.tabViewportW, d.tabMaxScroll = avail, maxScroll
+	d.tabWidths = append(d.tabWidths[:0], widths...)
 
 	saved, _, _ := gdiSaveDC.Call(dc)
 	if saved != 0 {

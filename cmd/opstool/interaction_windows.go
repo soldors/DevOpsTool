@@ -230,7 +230,7 @@ func (d *nativeWindow) endSplitDrag() {
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	if d.app.module == moduleSQL && d.windowHover.active && inside(d.layout.sessionBar, d.windowHover.x, d.windowHover.y) {
 		delta := int32(int16(uint16(wParam >> 16)))
-		d.tabScroll = max(0, d.tabScroll-int32(delta)*d.px(60)/120)
+		d.tabScroll = min(d.tabMaxScroll, max(0, d.tabScroll-int32(delta)*d.px(60)/120))
 		invalidateRegion(d.hwnd, &d.layout.sessionBar)
 		return
 	}
