@@ -197,10 +197,7 @@ func TestV5ResizeSashAndClamp(t *testing.T) {
 		t.Fatalf("宽度未增加: %d -> %d", start, d.explorerWidth)
 	}
 	d.onMouseMove(uintptr(sash.Left+1+d.px(4000)) | uintptr(midY)<<16)
-	limit := int32(float64(d.layout.width) * 0.45)
-	if limit > d.px(520) {
-		limit = d.px(520)
-	}
+	limit := d.unpx(min(d.px(420), int32(float64(d.layout.width)*0.32)))
 	if d.explorerWidth > limit {
 		t.Fatalf("宽度未钳位: %d > %d", d.explorerWidth, limit)
 	}

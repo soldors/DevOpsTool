@@ -34,7 +34,8 @@ func loadUIConfig(d *nativeWindow) {
 	if json.Unmarshal(raw, &cfg) != nil {
 		return
 	}
-	if cfg.SidebarWidth >= 200 {
+	// 只恢复合理区间内的宽度（200~360 逻辑像素）；过宽的历史值回退到默认 268。
+	if cfg.SidebarWidth >= 200 && cfg.SidebarWidth <= 360 {
 		d.explorerWidth = cfg.SidebarWidth
 	}
 	if len(cfg.Favorites) > 0 {

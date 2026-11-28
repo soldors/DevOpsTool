@@ -15,16 +15,17 @@ import (
 
 const explorerPageSize = 50
 
+// clampExplorerWidth 统一按物理像素约束侧栏宽度：
+// 最小 200 逻辑像素，最大 min(420 逻辑像素, 客户区 32%)。
+// width 为逻辑像素，client 为物理像素，内部换算避免 DPI 双重缩放。
 func (d *nativeWindow) clampExplorerWidth(width, client int32) int32 {
-	const minW, maxW = 200, 520
-	limit := int32(float64(client) * 0.45)
-	if limit > maxW {
-		limit = maxW
+	minLogical := int32(200)
+	maxPhysical := min(d.px(420), int32(float64(client)*0.32))
+	maxLogical := d.unpx(maxPhysical)
+	if maxLogical < minLogical {
+		maxLogical = minLogical
 	}
-	if limit < minW {
-		limit = minW
-	}
-	return min(max(width, minW), limit)
+	return min(max(width, minLogical), maxLogical)
 }
 
 func (d *nativeWindow) resizeExplorer(width int32) {
