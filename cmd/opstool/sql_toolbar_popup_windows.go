@@ -244,6 +244,19 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 		return
 	}
 	p, pal, px := d.painter, d.ws(), d.px
+	if tp.kind == "cell-view" {
+		p.fillRect(dc, tp.rect, pal.Surface)
+		aaFillRoundRect(dc, p, tp.rect, px(8), pal.Surface)
+		aaStrokeRoundRect(dc, p, tp.rect, px(8), pal.Border, 1)
+		y := px(8)
+		for _, line := range d.cellViewLines {
+			p.textLeft(dc, box(px(16), y, tp.rect.Right-px(32), px(18)), p.tableMono, pal.Text2, line)
+			y += px(18)
+		}
+		p.textLeft(dc, box(px(16), tp.rect.Bottom-px(24), tp.rect.Right-px(32), px(18)), p.status, pal.Text3, "点击任意处关闭 · 全文已复制")
+		tp.itemRects = append(tp.itemRects[:0], tp.rect)
+		return
+	}
 	// 先铺满整块底色，避免 AA 边缘出现黑线；窗口区域已裁成圆角。
 	p.fillRect(dc, tp.rect, pal.Surface)
 	aaFillRoundRect(dc, p, tp.rect, px(8), pal.Surface)
@@ -308,6 +321,28 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	case "db":
 		d.selectQueryDatabase(s, item.value)
 
+	case "cell-view":
+		if clipboardWriter(d.hwnd, d.cellViewText) {
+			d.setToast("已复制完整内容")
+		}
+	case "gridmenu":
+		if sess := d.app.currentSession(); sess != nil {
+			switch item.value {
+			case "cell":
+				sess.view.selMode = selCell
+				d.copySelection(sess)
+			case "row":
+				sess.view.selMode = selRow
+				d.copySelection(sess)
+			case "row-header":
+				d.copyRowWithHeader(sess)
+			case "sql-in":
+				d.copyAsSQLIn(sess)
+			case "view-cell":
+				d.openCellValue(d.selectedCellText())
+			}
+			d.invalidate()
+		}
 	case "copy":
 		if sess := d.app.currentSession(); sess != nil {
 			switch item.value {
@@ -321,6 +356,8 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 				d.copyRowWithHeader(sess)
 			case "sql-in":
 				d.copyAsSQLIn(sess)
+			case "view-cell":
+				d.openCellValue(d.selectedCellText())
 			}
 			d.invalidate()
 		}
@@ -503,4 +540,65 @@ func (d *nativeWindow) selectQueryDatabase(s *session, db string) {
 	}
 	d.setToast("已切换到数据库 " + db)
 	d.invalidate()
+}
+
+// openToolPopupAt 以屏幕坐标打开下拉/气泡（cell-view 使用自定义尺寸）。
+func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
+	if d == nil || d.hwnd == 0 || !ensureToolPopupClass(d.instance) {
+		return
+	}
+	d.closeToolPopup()
+	var items []toolPopupItem
+	width := max(d.px(230), min(d.px(320), screenTrigger.Right-screenTrigger.Left))
+	height := int32(0)
+	switch kind {
+	case "cell-view":
+		items = []toolPopupItem{{title: d.cellViewText}}
+		width = d.px(420)
+		height = d.px(8) + int32(len(d.cellViewLines))*d.px(18) + d.px(30)
+	case "gridmenu":
+		items = []toolPopupItem{
+			{title: "复制单元格值", sub: "Ctrl+C", value: "cell"},
+			{title: "复制当前整行", sub: "TSV", value: "row"},
+			{title: "复制当前整行（含表头）", sub: "", value: "row-header"},
+			{title: "复制选中列为 SQL IN (...)", sub: "", value: "sql-in"},
+			{title: "查看单元格完整内容", sub: "", value: "view-cell"},
+		}
+	default:
+		items = d.toolPopupItems(kind)
+	}
+	if height == 0 {
+		height = d.px(8) + int32(len(items))*d.px(44)
+	}
+	x, y := screenTrigger.Left, screenTrigger.Top
+	pt := wapi.POINT{X: x, Y: y}
+	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
+	work := wapi.RECT{Right: 1920, Bottom: 1080}
+	if mon != 0 {
+		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
+		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
+			work = mi.RcWork
+		}
+	}
+	if x+width > work.Right-d.px(4) {
+		x = work.Right - d.px(4) - width
+	}
+	if y+height > work.Bottom-d.px(4) {
+		y = screenTrigger.Top - height
+	}
+	if y < work.Top+d.px(4) {
+		y = work.Top + d.px(4)
+	}
+	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, toolClassName, "",
+		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
+	if hwnd == 0 {
+		return
+	}
+	d.toolPopup = toolPopup{hwnd: hwnd, open: true, kind: kind, items: items, hover: -1, focus: -1,
+		rect: box(0, 0, width, height)}
+	toolOwners.Store(hwnd, d)
+	applyPopupRegion(hwnd, width, height, d.px(8))
+	showWindowNative.Call(hwnd, 5)
+	wapi.SetFocus(hwnd)
+	invalidate(hwnd)
 }

@@ -69,7 +69,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		d.explorerMenuMouseMove(x, y)
 		return
 	}
-	if r, ok := d.hits.at(x, y); ok && r.action.kind == "explorer-resize" {
+	if r, ok := d.hits.at(x, y); ok && (r.action.kind == "explorer-resize" || r.action.kind == "col-resize") {
 		if cur, _, _ := loadCursor.Call(0, 32644); cur != 0 { // IDC_SIZEWE
 			setCursorNative.Call(cur)
 		}
@@ -91,6 +91,37 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 			}
 		}
 		invalidateRegion(d.hwnd, &d.layout.sidebar)
+		return
+	}
+	if d.colResizeKey != "" {
+		if s := d.app.currentSession(); s != nil {
+			if s.view.colWidths == nil {
+				s.view.colWidths = map[string]int32{}
+			}
+			w := d.colResizeBaseW + (x - d.colResizeStartX)
+			w = max(d.px(60), min(d.px(600), w))
+			s.view.colWidths[d.colResizeKey] = w
+			d.invalidate()
+		}
+		return
+	}
+	if d.gridSelecting {
+		if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "cell" {
+			if s := d.app.currentSession(); s != nil && s.result != nil {
+				col := -1
+				for i, c := range s.result.columns {
+					if c.key == hit.action.a {
+						col = i
+						break
+					}
+				}
+				if col >= 0 {
+					s.view.selMode = selRange
+					s.view.selRow, s.view.selCol = hit.action.n, col
+					d.invalidate()
+				}
+			}
+		}
 		return
 	}
 	if d.explorerDragging {
@@ -179,6 +210,19 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		}
 		return
 	}
+	if ok && r.action.kind == "col-resize" {
+		d.colResizeKey = r.action.a
+		d.colResizeStartX = x
+		d.colResizeBaseW = d.lastColWidths[r.action.a]
+		if d.colResizeBaseW == 0 {
+			d.colResizeBaseW = d.px(110)
+		}
+		setCapture.Call(d.hwnd)
+		return
+	}
+	if ok && r.action.kind == "cell" {
+		d.gridSelecting = true
+	}
 	if ok && r.action.kind == "explorer-resize" && !d.connPicker.open && !d.queryClosePrompt {
 		d.explorerDragInset = d.layout.sidebar.Right - x
 		d.explorerDragging = true
@@ -189,6 +233,16 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.colResizeKey != "" {
+		d.colResizeKey = ""
+		releaseCapture.Call()
+		return
+	}
+	if d.gridSelecting {
+		d.gridSelecting = false
+		releaseCapture.Call()
+		return
+	}
 	if d.explorerMenu.open {
 		d.explorerMenuClick(msgX(lParam), msgY(lParam))
 		return

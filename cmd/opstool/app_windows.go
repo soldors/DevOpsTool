@@ -184,6 +184,7 @@ type viewState struct {
 	selAnchorRow, selAnchorCol   int
 	gridDrag                     int // 1 纵向滑块, 2 横向滑块
 	gridVTrack, gridVThumb       wapi.RECT
+	colWidths                    map[string]int32
 	gridHTrack, gridHThumb       wapi.RECT
 	dragStart, dragBase          int32
 }

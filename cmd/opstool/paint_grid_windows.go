@@ -199,6 +199,9 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				p.textLeft(dc, tr, p.tableHead, c.Muted, col.label)
 			}
 			d.hits.add(colRect, act("sort", col.key, 0), "排序 "+col.label)
+			// 列宽拖拽热区（右边界 5px）。
+			edge := box(colRect.Right-px(3), header.Top, px(6), headerH)
+			d.hits.add(edge, act("col-resize", col.key, 0), "调整列宽（双击自适应）")
 		}
 		colX += widths[i]
 	}

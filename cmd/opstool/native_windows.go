@@ -50,6 +50,13 @@ type nativeWindow struct {
 	tabMaxScroll        int32
 	tabWidths           []int32
 	explorerCtx         tabContext
+	colResizeKey        string
+	colResizeStartX     int32
+	colResizeBaseW      int32
+	gridSelecting       bool
+	lastColWidths       map[string]int32
+	cellViewText        string
+	cellViewLines       []string
 	dbCache             map[string][]string
 	uiFav               map[string]bool
 	explorerWidth       int32
@@ -765,9 +772,33 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		if d.onExplorerMouse(lParam, true) {
 			return 0
 		}
+		if d.app.module == moduleSQL {
+			x, y := msgX(lParam), msgY(lParam)
+			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
+				d.openGridMenu(x, y)
+				return 0
+			}
+		}
 	case wapi.WM_LBUTTONDBLCLK:
 		if d.onExplorerMouse(lParam, false) {
 			return 0
+		}
+		if d.app.module == moduleSQL {
+			x, y := msgX(lParam), msgY(lParam)
+			if hit, ok := d.hits.at(x, y); ok {
+				if hit.action.kind == "col-resize" {
+					d.autoFitColumn(hit.action.a)
+					return 0
+				}
+				if hit.action.kind == "cell" {
+					if s := d.app.currentSession(); s != nil && s.result != nil {
+						order := visibleRowOrder(s.result, s.view)
+						if hit.action.n >= 0 && hit.action.n < len(order) {
+							d.openCellValue(d.resultCellText(s.result, order[hit.action.n], hit.action.a))
+						}
+					}
+				}
+			}
 		}
 	case wmCaptureChanged:
 		d.pressedResultAction = action{}
