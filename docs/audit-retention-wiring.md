@@ -22,7 +22,7 @@ detail, found, err := store.GetSnapshot(ctx, snap, id)           // 详情
 - **快照 = 冻结读取范围**：保留范围内各代的路径与字节数；活动文件按快照时刻尺寸封顶（其后的追加不进入本次范围）。
 - **总数字口径**：快照范围内全部匹配记录数（与数据同源，非估算）。
 - **稳定排序**：历史顺序（最老代在前、代内按写入序）；同时间戳不重排；`Filter.NewestFirst` 反转（两遍扫描，内存有界）。
-- **快照失效**：归档被保留清理移出或被移位 → `QuerySnapshot/GetSnapshot` 返回 `ErrState`"审计快照已失效…请刷新"。UI 应提示用户重新获取快照。
+- **快照失效（G100）**：归档被保留清理移出、被移位，或**事务代次变更（同尺寸轮转也检测）** → `QuerySnapshot/GetSnapshot/ExportAudit` 返回 `ErrState`"审计快照已失效…请刷新"。UI 应提示用户重新获取快照。
 - **追加/轮转期间已开始的分页**：同一快照的重复查询结果一致（不漏行、不重复行、列表有则详情有）。
 - **取消**：`ctx` 取消/超时在逐代扫描边界生效，返回 `ErrCanceled`。
 - **有界资源**：分页仅物化当页记录（不物化全量）；NewestFirst 采用两遍扫描（第一遍计数、第二遍物化窗口）。10 万条实测：全量物化 +51MB vs 有界物化首屏 +3MB、对账 +0.6MB。
@@ -37,10 +37,10 @@ result, err := store.ExportAudit(ctx, snap, filter, audit.ExportOptions{
 // result: {Dest, Format, Rows, SHA256, SourceFiles, Total}
 ```
 
-- **同源**：与查询使用同一 Filter、同一快照冻结范围、同一稳定顺序。
+- **同源（G100）**：与查询使用同一 Filter、同一快照冻结范围、同一稳定顺序（含 `NewestFirst`）。导出先收集匹配记录再按序写出，确保与 `QuerySnapshot` 返回一致。
 - **白名单字段**：`v/id/module/action/refId/corrId/target/state/errorKind/message/startedAt/finishedAt/durationNanos/environment/counts`。原始 SQL（`sqlPreview`）、资产 ID、会话 ID 等未列入白名单的字段一律不进入证据文件。
 - **CSV 公式防护**：沿用项目 `export.FormulaGuard` 契约（=、+、-、@、Tab/CR/LF 开头前置单引号），含逗号/引号/换行的字段双引号包裹 + 内部引号转义。
-- **同目标冲突**：`Dest` 已存在且未声明覆盖 → `ErrState`，旧文件保留。`Overwrite: true` 走临时文件 + 原子替换。
+- **同目标冲突（G100）**：`Dest` 已存在且未声明覆盖 → `ErrState`，旧文件保留。`Overwrite: false` 用原子拒绝覆盖（`commitNewFile`，目标被抢先创建时返回冲突）；`Overwrite: true` 用 `os.Rename` 覆盖。
 - **失败路径**：写入/替换失败 → 保留旧文件、清理临时产物、审计历史未改动。
 - **SHA256**：导出结果自带文件摘要，UI 可独立读回比对。
 

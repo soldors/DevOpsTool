@@ -177,6 +177,10 @@ func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page
 	if reason := verifySnapshot(&snap); reason != "" {
 		return nil, 0, errSnapshotStale(reason)
 	}
+	// G100：事务代次校验（同尺寸轮转也能检测）。
+	if snap.Generation != s.generation {
+		return nil, 0, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, 0, core.NewError(core.ErrCanceled, "audit.query", "查询已取消", ctxErr)
 	}
@@ -275,6 +279,9 @@ func scanErr(ctx context.Context, err error) ([]Record, int, error) {
 func (s *Store) GetSnapshot(ctx context.Context, snap Snapshot, id string) (Record, bool, error) {
 	if reason := verifySnapshot(&snap); reason != "" {
 		return Record{}, false, errSnapshotStale(reason)
+	}
+	if snap.Generation != s.generation {
+		return Record{}, false, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
 	}
 	for _, sf := range snap.Files {
 		var found Record

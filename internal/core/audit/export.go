@@ -73,6 +73,9 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 	if snap.Generation != s.generation {
 		return nil, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
 	}
+	if snap.Generation != s.generation {
+		return nil, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, core.NewError(core.ErrCanceled, "audit.export", "导出已取消", ctxErr)
 	}
