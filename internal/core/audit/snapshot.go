@@ -1,0 +1,299 @@
+package audit
+
+// G96 · 跨归档稳定检索：固定读取范围（快照）下的分页、详情与对账。
+//
+// 契约：
+//   - Snapshot 冻结读取范围：保留范围内各代的路径与读取字节数（活动
+//     文件按快照时刻的字节数封顶，其后的追加不进入本次范围）；
+//   - QuerySnapshot 按 Filter 过滤并分页：总数字口径 = 快照范围内全部
+//     匹配记录数；稳定排序 = 历史顺序（最老代在前、代内按行序），同
+//     时间戳不重排；NewestFirst 反转；
+//   - 追加/轮转期间已开始的分页：同一快照重复查询结果一致（一致性
+//     定义）；快照文件被轮转移位或截断 → 明确返回 ErrState"快照已失
+//     效，请刷新"，不静默漏行/重复行；
+//   - GetSnapshot 按 ID 在快照范围内查详情，保证列表有则详情有；
+//   - 取消：ctx 取消/超时在逐代扫描边界生效；有界资源：分页只物化
+//     当页记录，不物化全量；
+//   - QueryPage.Limit<=0 的现有语义保留（仅返回 total）。
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+
+	"opstool/internal/core"
+)
+
+// SnapshotFile 是快照内的一个代文件（路径 + 冻结字节数）。
+type SnapshotFile struct {
+	Path  string `json:"path"`
+	Size  int64  `json:"size"`
+	IsAct bool   `json:"isCurrent"` // 活动文件（其后追加不进入本快照）
+}
+
+// Snapshot 是一次检索的固定读取范围。
+type Snapshot struct {
+	Files    []SnapshotFile `json:"files"`
+	TakenAt  int64          `json:"takenAtUnix"` // 记录快照时刻
+	ActiveAt int64          `json:"-"`           // 活动文件快照尺寸
+}
+
+// TakeSnapshot 冻结当前保留范围的读取视图（Store.mu 保护下采集）。
+func (s *Store) TakeSnapshot() Snapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	snap := Snapshot{}
+	for n := s.maxArchives; n >= 1; n-- {
+		p := s.archiveName(n)
+		if info, err := os.Stat(p); err == nil {
+			snap.Files = append(snap.Files, SnapshotFile{Path: p, Size: info.Size()})
+		}
+	}
+	if info, err := os.Stat(s.path); err == nil {
+		snap.Files = append(snap.Files, SnapshotFile{Path: s.path, Size: info.Size(), IsAct: true})
+	}
+	// 顺序保持收集时的数字代序（.N 最老在前，current 最后）——
+	// 不能按路径字典序排序（.10 会排在 .1 与 .2 之间）。
+	return snap
+}
+
+// snapFileName 由快照文件推导文件名（用于失效检测）。
+func snapFileName(f SnapshotFile) string { return f.Path }
+
+// verifySnapshot 校验快照仍然有效：各代文件存在且尺寸未变（活动文件
+// 允许增长——其快照尺寸封顶部分不受影响；归档文件尺寸变化即失效）。
+// 返回失效原因（空 = 有效）。
+func verifySnapshot(snap *Snapshot) string {
+	for _, f := range snap.Files {
+		info, err := os.Stat(snapFileName(f))
+		if errors.Is(err, os.ErrNotExist) {
+			return "快照内的归档已被保留清理移出"
+		}
+		if err != nil {
+			return "快照内文件无法访问"
+		}
+		if !f.IsAct && info.Size() != f.Size {
+			return "快照内的归档已被后续轮转移位"
+		}
+	}
+	return ""
+}
+
+// errSnapshotStale 返回"快照已失效"错误（调用方提示刷新）。
+func errSnapshotStale(reason string) error {
+	return core.NewError(core.ErrState, "audit.snapshot",
+		"审计快照已失效（"+reason+"），请重新获取快照后刷新查询", nil)
+}
+
+// scanSnapshotFile 流式扫描一个快照文件的前 size 字节，逐条回调；
+// 回调返回 false 时中止（取消）。损坏行/未知版本行跳过。
+func scanSnapshotFile(path string, size int64, ctx context.Context, fn func(Record) bool) (matched int, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	reader := bufio.NewReaderSize(f, 64*1024)
+	var fragments []byte
+	oversized := false
+	var readBytes int64
+	for {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return matched, ctxErr
+		}
+		if readBytes >= size {
+			break
+		}
+		chunk := int64(64 * 1024)
+		if remaining := size - readBytes; remaining < chunk {
+			chunk = remaining
+		}
+		line, readErr := reader.ReadSlice('\n')
+		if len(line) > 0 {
+			readBytes += int64(len(line))
+		}
+		trimmed := trimLine(line)
+		if !oversized {
+			if len(fragments)+len(trimmed) > maxRecordLineBytes+1 {
+				oversized = true
+			} else if readErr == bufio.ErrBufferFull || len(fragments) > 0 {
+				fragments = append(fragments, trimmed...)
+				trimmed = fragments
+			}
+		}
+		if readErr == bufio.ErrBufferFull {
+			continue
+		}
+		trimmed = trimCR(trimmed)
+		switch {
+		case oversized, len(trimmed) > maxRecordLineBytes:
+			// 损坏/超限行跳过
+		case len(trimmed) != 0:
+			var rec Record
+			if jsonErr := json.Unmarshal(trimmed, &rec); jsonErr == nil && rec.Version <= 1 {
+				matched++
+				if !fn(rec) {
+					return matched, nil
+				}
+			}
+		}
+		fragments = fragments[:0]
+		oversized = false
+		if readErr != nil {
+			break // EOF 或快照边界
+		}
+	}
+	return matched, ctx.Err()
+}
+
+// trimLine / trimCR 与既有 scanRecords 的行预处理一致。
+func trimLine(line []byte) []byte { return trimCR(trimNewline(line)) }
+
+func trimNewline(line []byte) []byte {
+	if n := len(line); n > 0 && line[n-1] == '\n' {
+		return line[:n-1]
+	}
+	return line
+}
+
+func trimCR(line []byte) []byte {
+	if n := len(line); n > 0 && line[n-1] == '\r' {
+		return line[:n-1]
+	}
+	return line
+}
+
+// QuerySnapshot 在固定快照范围内执行过滤分页。
+//   - 返回 total = 快照范围内全部匹配数（与数据同源）；
+//   - rows 仅物化当页记录（Limit<=0 时为 nil，仅 total——保留现有语义）；
+//   - 排序：历史顺序（最老代在前）；NewestFirst 时反转；
+//   - 快照失效（归档被清理/移位）返回 ErrState，要求刷新；
+//   - ctx 取消返回 ErrCanceled。
+func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page QueryPage) ([]Record, int, error) {
+	if reason := verifySnapshot(&snap); reason != "" {
+		return nil, 0, errSnapshotStale(reason)
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, 0, core.NewError(core.ErrCanceled, "audit.query", "查询已取消", ctxErr)
+	}
+	limit := page.Limit
+	if limit < 0 {
+		limit = 0
+	}
+	offset := page.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	// 单遍扫描：计数全部匹配（总数字口径 = 快照范围内全部匹配记录）；
+	// 正序时顺带物化当页窗口。NewestFirst 的窗口从尾部倒推，需要先
+	// 知道 total——采用两遍扫描（第二遍仅物化窗口），内存有界。
+	total := 0
+	if !f.NewestFirst {
+		var rows []Record
+		emitted := 0
+		for _, sf := range snap.Files {
+			_, err := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+				if !rec.matches(f) {
+					return true
+				}
+				total++
+				if limit > 0 && emitted >= offset && len(rows) < limit {
+					rows = append(rows, rec) // 仅物化当页
+				}
+				emitted++
+				return true
+			})
+			if err != nil {
+				return scanErr(ctx, err)
+			}
+		}
+		return rows, total, nil
+	}
+	// NewestFirst：第一遍计数。
+	for _, sf := range snap.Files {
+		_, err := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+			if rec.matches(f) {
+				total++
+			}
+			return true
+		})
+		if err != nil {
+			return scanErr(ctx, err)
+		}
+	}
+	// 第二遍：物化窗口 [total-offset-limit, total-offset)，倒序返回。
+	if limit == 0 || offset >= total {
+		return nil, total, nil
+	}
+	lo := total - offset - limit
+	if lo < 0 {
+		lo = 0
+	}
+	hi := total - offset
+	var rows []Record
+	index := 0
+	for _, sf := range snap.Files {
+		_, err := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+			if !rec.matches(f) {
+				return true
+			}
+			if index >= lo && index < hi {
+				rows = append(rows, rec)
+			}
+			index++
+			if index >= hi {
+				return false
+			}
+			return true
+		})
+		if err != nil {
+			return scanErr(ctx, err)
+		}
+		if index >= hi {
+			break
+		}
+	}
+	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
+		rows[i], rows[j] = rows[j], rows[i]
+	}
+	return rows, total, nil
+}
+
+func scanErr(ctx context.Context, err error) ([]Record, int, error) {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, 0, core.NewError(core.ErrCanceled, "audit.query", "查询已取消", ctxErr)
+	}
+	return nil, 0, core.NewError(core.ErrStorage, "audit.query", "审计文件读取失败", err)
+}
+
+// GetSnapshot 按 ID 在固定快照范围内查详情（与 QuerySnapshot 同源，
+// 保证列表有则详情有）；ctx 取消生效。
+func (s *Store) GetSnapshot(ctx context.Context, snap Snapshot, id string) (Record, bool, error) {
+	if reason := verifySnapshot(&snap); reason != "" {
+		return Record{}, false, errSnapshotStale(reason)
+	}
+	for _, sf := range snap.Files {
+		var found Record
+		foundOK := false
+		_, err := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+			if rec.ID == id {
+				found = rec
+				foundOK = true
+				return false
+			}
+			return true
+		})
+		if err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return Record{}, false, core.NewError(core.ErrCanceled, "audit.detail", "查询已取消", ctxErr)
+			}
+			return Record{}, false, core.NewError(core.ErrStorage, "audit.detail", "审计文件读取失败", err)
+		}
+		if foundOK {
+			return found, true, nil
+		}
+	}
+	return Record{}, false, nil
+}
