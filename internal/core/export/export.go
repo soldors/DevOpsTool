@@ -99,6 +99,9 @@ func (s *Service) StartFrozen(parent context.Context, frozen *FrozenExport) (cor
 	if frozen == nil {
 		return "", core.NewError(core.ErrInvalid, "export.start", "缺少冻结导出", nil)
 	}
+	if err := Validate(frozen.request); err != nil {
+		return "", err
+	}
 	return s.start(parent, frozen.request, &frozen.projection)
 }
 
@@ -132,6 +135,9 @@ func (s *Service) StartSync(ctx context.Context, req Request) (core.TransferID, 
 func (s *Service) StartSyncFrozen(ctx context.Context, frozen *FrozenExport) (core.TransferID, error) {
 	if frozen == nil {
 		return "", core.NewError(core.ErrInvalid, "export.start", "缺少冻结导出", nil)
+	}
+	if err := Validate(frozen.request); err != nil {
+		return "", err
 	}
 	return s.startSync(ctx, frozen.request, &frozen.projection)
 }

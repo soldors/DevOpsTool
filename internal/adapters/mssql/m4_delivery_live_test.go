@@ -31,6 +31,7 @@ func TestM4LiveFrozenDelivery(t *testing.T) {
 	created := false
 	closePools()
 	t.Cleanup(func() {
+		defer adminDB.Close()
 		closePools()
 		cleanupCtx, stop := context.WithTimeout(context.Background(), time.Minute)
 		defer stop()
@@ -47,7 +48,6 @@ func TestM4LiveFrozenDelivery(t *testing.T) {
 				t.Errorf("isolated M4 database %s remained after cleanup", database)
 			}
 		}
-		_ = adminDB.Close()
 	})
 	if _, err := adminDB.ExecContext(ctx, "CREATE DATABASE "+quoteIdent(database)); err != nil {
 		t.Fatal(err)

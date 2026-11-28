@@ -31,7 +31,7 @@ func Freeze(req Request) (*FrozenExport, *core.Error) {
 
 // Prepare 使用冻结投影计算确认信息；目标路径诊断不代表原子提交一定成功。
 func (f *FrozenExport) Prepare() (Preparation, *core.Error) {
-	if f == nil {
+	if f == nil || f.request.Snapshot == nil {
 		return Preparation{}, core.NewError(core.ErrInvalid, "export.prepare", "缺少冻结导出", nil)
 	}
 	return prepare(f.request, f.projection)
@@ -46,32 +46,32 @@ func (f *FrozenExport) Overview() result.Overview {
 }
 
 func (f *FrozenExport) RunID() core.RunID {
-	if f == nil {
+	if f == nil || f.request.Snapshot == nil {
 		return ""
 	}
 	return f.request.Snapshot.RunID
 }
 
 func (f *FrozenExport) Target() core.Target {
-	if f == nil {
+	if f == nil || f.request.Snapshot == nil {
 		return core.Target{}
 	}
 	return f.request.Snapshot.Target
 }
 
 func (f *FrozenExport) Truncated() bool {
-	return f != nil && f.request.Snapshot.Truncated
+	return f != nil && f.request.Snapshot != nil && f.request.Snapshot.Truncated
 }
 
 func (f *FrozenExport) Rows() int {
-	if f == nil {
+	if f == nil || f.request.Snapshot == nil {
 		return 0
 	}
 	return f.projection.rowCount(len(f.request.Snapshot.Rows))
 }
 
 func (f *FrozenExport) Columns() []string {
-	if f == nil {
+	if f == nil || f.request.Snapshot == nil {
 		return nil
 	}
 	columns := make([]string, f.projection.columnCount(len(f.request.Snapshot.Columns)))

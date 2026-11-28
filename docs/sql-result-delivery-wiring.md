@@ -44,7 +44,7 @@ transferID, err := exporter.StartFrozen(ctx, frozen)
 
 - 异步事件：`running`（可含进度）→ `succeeded/failed/canceled` 单一终态。
 - 每个 TransferID 恰有一个终态；UI 按 TransferID 关联当前任务，不按窗口或标签。
-- 取消、失败或超时保留既有目标并清理临时文件；成功后才原子替换目标。
+- 提交边界前的取消、失败或超时保留既有目标并清理临时文件；原子替换开始后到达的取消可能按既有合同以 `succeeded` 收尾，成功后才完成目标替换。
 - `Service.Close` 取消并等待全部任务。UI 不应在切换结果面板时关闭导出服务。
 
 ## 5. 统计口径

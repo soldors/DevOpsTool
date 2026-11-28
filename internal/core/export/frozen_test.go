@@ -277,6 +277,33 @@ func TestFrozenExplicitEmptyProjection(t *testing.T) {
 	}
 }
 
+func TestZeroValueFrozenExportRejectedBeforeIO(t *testing.T) {
+	dir := t.TempDir()
+	frozen := new(FrozenExport)
+	frozen.request.TargetPath = filepath.Join(dir, "zero.csv")
+	if _, err := frozen.Prepare(); err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("zero frozen Prepare error = %v", err)
+	}
+	if frozen.Rows() != 0 || frozen.Columns() != nil || frozen.RunID() != "" || frozen.Target().AssetID != "" || frozen.Truncated() {
+		t.Fatal("zero frozen accessors returned nonzero data")
+	}
+	svc := NewService(core.NewDispatcher())
+	defer svc.Close()
+	if _, err := svc.StartFrozen(context.Background(), frozen); err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("zero frozen StartFrozen error = %v", err)
+	}
+	if _, err := svc.StartSyncFrozen(context.Background(), frozen); err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("zero frozen StartSyncFrozen error = %v", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("zero frozen export performed file IO: %v", entries)
+	}
+}
+
 func frozenTerminalCount(events []core.Event, id core.TransferID) int {
 	count := 0
 	for _, event := range events {
