@@ -255,7 +255,6 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 			p.textLeft(dc, box(px(16), y, tp.rect.Right-px(32), px(18)), p.tableMono, pal.Text2, line)
 			y += px(18)
 		}
-		p.textLeft(dc, box(px(16), tp.rect.Bottom-px(24), tp.rect.Right-px(32), px(18)), p.status, pal.Text3, "点击任意处关闭 · 全文已复制")
 		tp.itemRects = append(tp.itemRects[:0], tp.rect)
 		return
 	}
@@ -551,7 +550,7 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 	case "cell-view":
 		items = []toolPopupItem{{title: d.cellViewText}}
 		width = d.px(420)
-		height = d.px(8) + int32(len(d.cellViewLines))*d.px(18) + d.px(30)
+		height = d.px(8) + int32(len(d.cellViewLines))*d.px(18) + d.px(8)
 	case "gridmenu":
 		items = []toolPopupItem{
 			{title: "复制单元格值", sub: "Ctrl+C", value: "cell"},
