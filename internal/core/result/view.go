@@ -196,7 +196,7 @@ func prepareSortValue(cell core.Cell, typeName string) preparedSortValue {
 	}
 	if isNumericType(typeName) {
 		value.numeric, value.numericOK = parseDecimal(cell.Text)
-	} else if isTimeType(typeName) {
+	} else if isTimeTypeCell(typeName, cell) {
 		value.instant, value.instantOK = parseTime(cell.Text)
 	}
 	return value
@@ -328,7 +328,7 @@ func CompareCells(a, b core.Cell, typeName string) int {
 	if isNumericType(typeName) {
 		return compareNumericTextTotal(a.Text, b.Text)
 	}
-	if isTimeType(typeName) {
+	if isTimeTypeCell(typeName, a) {
 		return compareTimeText(a.Text, b.Text)
 	}
 	return strings.Compare(a.Text, b.Text)
@@ -357,7 +357,7 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 				return cmp != 0
 			}
 		}
-		if isTimeType(typeName) {
+		if isTimeTypeCell(typeName, c) {
 			at, aok := parseTime(c.Text)
 			bt, bok := parseTime(f.Value)
 			if aok && bok {
@@ -382,7 +382,7 @@ func MatchCell(c core.Cell, typeName string, f Filter) bool {
 		switch {
 		case isNumericType(typeName):
 			cmp = compareNumericTextTotal(c.Text, f.Value)
-		case isTimeType(typeName):
+		case isTimeTypeCell(typeName, c):
 			cmp = compareTimeText(c.Text, f.Value)
 		default:
 			cmp = strings.Compare(c.Text, f.Value)
@@ -406,18 +406,29 @@ func isNumericType(typeName string) bool {
 	switch {
 	case strings.HasPrefix(typeName, "int"), strings.HasPrefix(typeName, "float"),
 		strings.HasPrefix(typeName, "numeric"), strings.HasPrefix(typeName, "decimal"),
-		typeName == "bigint", typeName == "serial", typeName == "bigserial", typeName == "money", typeName == "oid":
+		typeName == "bigint", typeName == "serial", typeName == "bigserial", typeName == "money", typeName == "smallmoney", typeName == "oid":
 		return true
 	}
 	return false
 }
 
+func isTimeTypeCell(typeName string, cell core.Cell) bool {
+	if strings.EqualFold(typeName, "timestamp") || strings.EqualFold(typeName, "rowversion") {
+		if _, ok := cell.Value.([]byte); ok {
+			return false
+		}
+	}
+	return isTimeType(typeName)
+}
+
 func isTimeType(typeName string) bool {
 	typeName = strings.ToLower(typeName)
-	return strings.HasPrefix(typeName, "timestamp") ||
-		strings.HasPrefix(typeName, "timestamptz") ||
-		typeName == "date" || strings.HasPrefix(typeName, "time") ||
-		typeName == "interval"
+	if typeName == "rowversion" {
+		return false
+	}
+	return typeName == "date" || typeName == "time" || typeName == "datetime" ||
+		typeName == "datetime2" || typeName == "smalldatetime" || typeName == "datetimeoffset" ||
+		typeName == "interval" || strings.HasPrefix(typeName, "timestamp") || strings.HasPrefix(typeName, "timestamptz")
 }
 
 func compareTimeText(a, b string) int {

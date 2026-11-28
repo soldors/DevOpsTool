@@ -30,13 +30,20 @@ type poolEntry struct {
 	lastUsed uint64
 }
 
+type poolScopeState struct {
+	credential string
+	pending    int
+}
+
 var (
-	poolMu      sync.Mutex
-	pools       = map[string]*poolEntry{}
-	poolUseSeq  uint64
-	openPoolDB  = func(dsn string) (*sql.DB, error) { return sql.Open(driverName, dsn) }
-	windowsOnce sync.Once
-	windowsID   string
+	poolMu         sync.Mutex
+	pools          = map[string]*poolEntry{}
+	poolScopes     = map[string]*poolScopeState{}
+	poolUseSeq     uint64
+	poolGeneration uint64
+	openPoolDB     = func(dsn string) (*sql.DB, error) { return sql.Open(driverName, dsn) }
+	windowsOnce    sync.Once
+	windowsID      string
 )
 
 func poolKey(t core.Target, s core.Secrets) (string, error) {
@@ -88,6 +95,22 @@ func samePoolScope(a, b poolIdentity) bool {
 		a.authMode == b.authMode && a.principal == b.principal
 }
 
+func poolScopeKey(identity poolIdentity) string {
+	return hashParts("pool-scope", identity.endpoint, identity.database, identity.tls, identity.authMode, identity.principal)
+}
+
+func prunePoolScopeLocked(scope string, state *poolScopeState) {
+	if state.pending != 0 || poolScopes[scope] != state {
+		return
+	}
+	for _, entry := range pools {
+		if poolScopeKey(entry.identity) == scope {
+			return
+		}
+	}
+	delete(poolScopes, scope)
+}
+
 func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	spec, err := resolveConnectionSpec(t, s)
 	if err != nil {
@@ -95,6 +118,7 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 	}
 	identity := identityFor(spec)
 	key := identityKey(identity)
+	scope := poolScopeKey(identity)
 	poolMu.Lock()
 	if entry, ok := pools[key]; ok {
 		poolUseSeq++
@@ -102,10 +126,22 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 		poolMu.Unlock()
 		return entry.db, nil
 	}
+	state := poolScopes[scope]
+	if state == nil {
+		state = &poolScopeState{}
+		poolScopes[scope] = state
+	}
+	state.credential = identity.credential
+	state.pending++
+	generation := poolGeneration
 	poolMu.Unlock()
 
 	db, err := openPoolDB(spec.dsn())
 	if err != nil {
+		poolMu.Lock()
+		state.pending--
+		prunePoolScopeLocked(scope, state)
+		poolMu.Unlock()
 		return nil, classify(err, "mssql.connect", s)
 	}
 	db.SetMaxOpenConns(maxPoolOpenConns)
@@ -114,16 +150,34 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 	db.SetConnMaxLifetime(10 * time.Minute)
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
+		poolMu.Lock()
+		state.pending--
+		prunePoolScopeLocked(scope, state)
+		poolMu.Unlock()
 		return nil, classify(err, "mssql.connect", s)
 	}
 
 	poolMu.Lock()
+	state.pending--
 	if existing, ok := pools[key]; ok {
 		poolUseSeq++
 		existing.lastUsed = poolUseSeq
+		prunePoolScopeLocked(scope, state)
 		poolMu.Unlock()
 		_ = db.Close()
 		return existing.db, nil
+	}
+	if generation != poolGeneration {
+		prunePoolScopeLocked(scope, state)
+		poolMu.Unlock()
+		_ = db.Close()
+		return nil, core.NewError(core.ErrState, "mssql.connect", "连接池已关闭，请重试", nil)
+	}
+	if state.credential != identity.credential {
+		prunePoolScopeLocked(scope, state)
+		poolMu.Unlock()
+		_ = db.Close()
+		return nil, core.NewError(core.ErrAuth, "mssql.connect", "凭据已轮换，请重新解析后重试", nil)
 	}
 	var retired []*sql.DB
 	for existingKey, entry := range pools {
@@ -132,6 +186,7 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 			retired = append(retired, entry.db)
 		}
 	}
+	evictedScope := ""
 	if len(pools) >= maxPoolCount {
 		oldestKey, oldestSeq := "", ^uint64(0)
 		for existingKey, entry := range pools {
@@ -142,23 +197,35 @@ func pooledDB(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, erro
 		if entry, ok := pools[oldestKey]; ok {
 			delete(pools, oldestKey)
 			retired = append(retired, entry.db)
+			evictedScope = poolScopeKey(entry.identity)
 		}
 	}
 	poolUseSeq++
 	pools[key] = &poolEntry{db: db, identity: identity, lastUsed: poolUseSeq}
+	if evictedScope != "" {
+		if evictedState := poolScopes[evictedScope]; evictedState != nil {
+			prunePoolScopeLocked(evictedScope, evictedState)
+		}
+	}
 	poolMu.Unlock()
 	closePoolDBs(retired)
 	return db, nil
 }
 
 func discardPool(t core.Target, s core.Secrets, db *sql.DB) {
-	key, err := poolKey(t, s)
+	spec, err := resolveConnectionSpec(t, s)
 	if err != nil {
 		return
 	}
+	identity := identityFor(spec)
+	key := identityKey(identity)
+	scope := poolScopeKey(identity)
 	poolMu.Lock()
 	if entry, ok := pools[key]; ok && entry.db == db {
 		delete(pools, key)
+	}
+	if state := poolScopes[scope]; state != nil {
+		prunePoolScopeLocked(scope, state)
 	}
 	poolMu.Unlock()
 	if db != nil {
@@ -168,10 +235,16 @@ func discardPool(t core.Target, s core.Secrets, db *sql.DB) {
 
 func closePools() {
 	poolMu.Lock()
+	poolGeneration++
 	retired := make([]*sql.DB, 0, len(pools))
 	for key, entry := range pools {
 		retired = append(retired, entry.db)
 		delete(pools, key)
+	}
+	for scope, state := range poolScopes {
+		if state.pending == 0 {
+			delete(poolScopes, scope)
+		}
 	}
 	poolMu.Unlock()
 	closePoolDBs(retired)

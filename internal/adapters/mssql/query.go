@@ -218,7 +218,7 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sq
 				line = truncateUTF8(line, remaining)
 				snap.Truncated = true
 			}
-			snap.Rows = append(snap.Rows, core.Row{{Text: line}})
+			snap.Rows = append(snap.Rows, core.Row{{Value: line, Text: line}})
 			retainedBytes += len(line)
 			if snap.Truncated {
 				break

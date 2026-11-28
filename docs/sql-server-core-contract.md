@@ -123,8 +123,8 @@ transferID, err := exporter.Start(ctx, export.Request{
 
 ### 连接归属与关闭
 
-- MSSQL 文本查询和执行计划共用按规范化 endpoint、数据库、TLS、有效认证身份和凭据指纹隔离的池：`internal/adapters/mssql/pool.go:17`、`:91`。键只含 SHA-256 结果，不含用户名、密码或 DSN。结构化预览和目录读取仍使用独立连接并在调用结束时关闭。
-- 池上限为全局 32 个；每池最多 4 个打开连接、2 个空闲连接，空闲 60 秒、连接寿命 10 分钟。同作用域凭据轮换只退休旧凭据池；容量超限按单调使用序号淘汰最久未用池。
+- MSSQL 文本查询和执行计划共用按规范化 endpoint、数据库、TLS、有效认证身份和凭据指纹隔离的池：`internal/adapters/mssql/pool.go:23`、`:57`、`:114`。键只含 SHA-256 结果，不含用户名、密码或 DSN。结构化预览和目录读取仍使用独立连接并在调用结束时关闭。
+- 池上限为全局 32 个；每池最多 4 个打开连接、2 个空闲连接，空闲 60 秒、连接寿命 10 分钟。同作用域凭据轮换只退休旧凭据池；容量超限按单调使用序号淘汰最久未用池。创建在锁外进行，但完成后会复核全局关闭代次与作用域最新凭据；跨关闭或慢于新凭据的候选连接被关闭并返回 `ErrState`/`ErrAuth`，不能重开已关闭池或反转轮换：`internal/adapters/mssql/pool.go:33`、`:170`、`:176`、`:236`。
 - 失效连接只在尚未输出首行时自动重试一次；已有部分结果时直接返回分类错误，不重放查询。
 - `exec.Service.Close` 先取消并等待异步任务和同步 `Run`/`Explain`，再调用 runner 的 `Close`：`internal/core/exec/lifecycle.go:109`。MSSQL `Adapter.Close` 关闭全局池，不中断已执行查询，在途连接归还后关闭。UI 只能在应用退出时调用一次，不能在切换资产或关闭结果面板时调用。
 
@@ -136,7 +136,7 @@ transferID, err := exporter.Start(ctx, export.Request{
 - 大字段内存观测只覆盖客户端测试进程，不包含 SQL Server 服务进程；隔离真库测试记录 `runtime.MemStats` 的 `HeapAlloc/TotalAlloc` 前后值，以及查询前、查询后、关闭后的池计数/打开/空闲/在途连接，用于区分“解码已发生”与“快照仍被保留”。
 - 二进制超过 64 字节时显示前 32 字节的 hex 前缀，原生 `Value` 也只保留该前缀，并标记字段截断，避免显示文本截断后快照仍持有完整大字段。未知类型若不是合法 UTF-8，也安全降级为同一 hex 投影。
 - `bigint` 保留 `int64`，`decimal/numeric/money` 保留精确字符串，`datetime2` 保留最多 9 位小数，`datetimeoffset` 使用 RFC3339Nano 保留偏移；SQL NULL 为 `Value=nil, Text=""`，空串为 `Value="", Text=""`，列序保持不变：`internal/adapters/mssql/query.go:314`。
-- 结果视图的数字和时间类型判断统一转小写，兼容 MSSQL 驱动返回的大写类型名；PostgreSQL 原有小写行为不变：`internal/core/result/view.go:404`、`:415`。
+- 结果视图的数字和时间类型判断统一转小写，兼容 MSSQL 驱动返回的大写类型名；MSSQL `TIMESTAMP`/`ROWVERSION` 的二进制值不按时间排序或筛选，`DATETIME2`/`DATETIMEOFFSET`/`SMALLDATETIME` 按时间处理，PostgreSQL 的 `timestamp`/`timestamptz` 行为不变：`internal/core/result/view.go:404`、`:415`、`:424`。
 - 离线行边界、字节边界、进度、类型和 CSV 回归见 `internal/adapters/mssql/query_budget_test.go:44`、`:104`、`:180`，以及 `internal/adapters/mssql/query_export_test.go:19`；隔离真库联调见 `internal/adapters/mssql/query_budget_live_test.go:21`。
 
 ### 同步执行与状态
@@ -148,9 +148,9 @@ transferID, err := exporter.Start(ctx, export.Request{
 
 ### SHOWPLAN 会话回收与诊断
 
-- `Explain` 使用独占 `*sql.Conn`，顺序为 `SET SHOWPLAN_TEXT ON → 只读查询 → 关闭结果集 → SET SHOWPLAN_TEXT OFF`：`internal/adapters/mssql/query.go:127`。
+- `Explain` 使用独占 `*sql.Conn`，顺序为 `SET SHOWPLAN_TEXT ON → 只读查询 → 关闭结果集 → SET SHOWPLAN_TEXT OFF`：`internal/adapters/mssql/query.go:169`。
 - 清理使用独立 5 秒超时，不继承已取消的执行上下文。只有清理成功且连接状态未可疑时才归还池；启用失败、断流、非上下文关闭错误或清理失败会关闭该物理连接，其他池和在途查询不受影响。
-- 计划最多保留 2,000 行、512 KiB UTF-8 文本；达到上限时 `Truncated=true`，`Notice` 区分行数或字节原因。驱动在扫描时已物化单行计划文本，因此该预算限制快照保留量，不限制驱动解码前的单行分配。
+- 计划最多保留 2,000 行、512 KiB UTF-8 文本；达到上限时 `Truncated=true`，`Notice` 区分行数或字节原因。计划单元格同时填充字符串 `Value` 与 `Text`，不会被结果视图、统计或 CSV 误判为 SQL NULL：`internal/adapters/mssql/query.go:221`。驱动在扫描时已物化单行计划文本，因此该预算限制快照保留量，不限制驱动解码前的单行分配。
 - 错误阶段为 `mssql.explain`、`mssql.explain.scan`、`mssql.explain.rows`、`mssql.explain.cleanup`；取消/超时/认证/权限/地址/TLS 分类保留。清理失败且原执行也有错误时，保留原错误分类并在消息中附加清理失败。
 - 真库在计划后立即执行普通 SELECT 并关闭服务：`internal/adapters/mssql/query_live_test.go:44`。取消、超时、扫描失败、断流、清理失败与计划预算的离线回归见 `internal/adapters/mssql/explain_test.go:22`。
 
@@ -163,7 +163,7 @@ transferID, err := exporter.Start(ctx, export.Request{
 ## 7. 验证边界
 
 - 离线夹具覆盖主线只读文本查询、首行进度回调、写入拒绝、对象预览混入 SQL/跨目标拒绝、LIKE 字面量参数化、默认 schema、括号转义、方言候选、稳定身份、取消、重试、权限拒绝、断连、超时、服务端字段预算、恰好 1 MiB、类型精度与导出字节。
-- 执行可靠性离线回归还覆盖池身份/轮换/容量/并发/在途保护、首行前失效重试、同步与异步单任务互斥、关闭幂等、SHOWPLAN 独立清理、可疑连接丢弃、计划行列预算、文本行边界/总字节预算/精度/同快照 CSV 和扫描/断流错误。
+- 执行可靠性离线回归还覆盖池身份/轮换/容量/并发/在途保护、慢建池不反转轮换、关闭期间建池不重开、首行前失效重试、同步与异步单任务互斥、关闭幂等、SHOWPLAN 独立清理、可疑连接丢弃、计划行列预算、文本行边界/总字节预算/精度/同快照 CSV 和扫描/断流错误。
 - 真实实例测试为 opt-in：`OPSTOOL_MSSQL_LIVE=1`，并读取既有 `OPSTOOL_MSSQL_HOST/USER/PASSWORD/DB`。Windows 下不提供 `USER/PASSWORD` 时使用当前进程集成身份。
 - 需要建夹具的 LIKE、大字段、双库池和 LocalDB 授权测试还要求 `OPSTOOL_MSSQL_ALLOW_FIXTURE=1`；只写唯一临时数据库或唯一临时 LocalDB 实例，结束后删除并复查，不打印凭据。未设置时明确跳过。
 - 本次真库使用 SQL Server 2019 `15.0.2000.5`、go-mssqldb `v1.11.2`、TCP `localhost,1433` 和 Windows 集成身份；记录命令：

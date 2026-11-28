@@ -389,4 +389,20 @@ func TestDriverTypeNamesAreCaseInsensitive(t *testing.T) {
 	if MatchCell(left, "TIMESTAMPTZ", Filter{Column: 0, Op: OpLt, Value: right.Text}) != true {
 		t.Fatal("uppercase time type used text comparison")
 	}
+	binary := core.Cell{Value: []byte{0x01}, Text: "0x01"}
+	for _, typeName := range []string{"TIMESTAMP", "timestamp", "ROWVERSION", "rowversion"} {
+		if isTimeTypeCell(typeName, binary) {
+			t.Fatalf("MSSQL binary version type %s was treated as time", typeName)
+		}
+	}
+	for _, typeName := range []string{"timestamp", "TIMESTAMP"} {
+		if !isTimeTypeCell(typeName, left) {
+			t.Fatalf("PostgreSQL time type %s was not recognized", typeName)
+		}
+	}
+	for _, typeName := range []string{"DATETIME2", "DATETIMEOFFSET", "SMALLDATETIME"} {
+		if !isTimeTypeCell(typeName, left) {
+			t.Fatalf("MSSQL time type %s was not recognized", typeName)
+		}
+	}
 }

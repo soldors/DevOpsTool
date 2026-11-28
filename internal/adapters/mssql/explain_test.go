@@ -40,7 +40,7 @@ func TestExplainCleansPlanBeforeReusingConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Rows) != 1 || snapshot.Rows[0][0].Text != "plan line" || snapshot.ReadRows != 1 || snapshot.Truncated {
+	if len(snapshot.Rows) != 1 || snapshot.Rows[0][0].Text != "plan line" || snapshot.Rows[0][0].Value != "plan line" || snapshot.ReadRows != 1 || snapshot.Truncated {
 		t.Fatalf("plan snapshot: %+v", snapshot)
 	}
 	if len(connector.execs) != 2 || connector.execs[0] != "SET SHOWPLAN_TEXT ON" || connector.execs[1] != "SET SHOWPLAN_TEXT OFF" {

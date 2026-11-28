@@ -206,6 +206,89 @@ func TestPoolCapacityAndConcurrentCreation(t *testing.T) {
 	}
 }
 
+func TestPoolSlowCreationCannotReverseCredentialRotation(t *testing.T) {
+	closePools()
+	oldDB := sql.OpenDB(&poolConnector{})
+	newDB := sql.OpenDB(&poolConnector{})
+	t.Cleanup(func() { _ = oldDB.Close(); _ = newDB.Close() })
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseOld := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(releaseOld)
+	var calls atomic.Int64
+	installPoolOpener(t, func(string) (*sql.DB, error) {
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-release
+			return oldDB, nil
+		}
+		return newDB, nil
+	})
+	target := poolTarget("demo")
+	type outcome struct {
+		db  *sql.DB
+		err error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		db, err := pooledDB(context.Background(), target, core.Secrets{"password": "old"})
+		done <- outcome{db: db, err: err}
+	}()
+	<-entered
+	rotated, err := pooledDB(context.Background(), target, core.Secrets{"password": "new"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	releaseOld()
+	stale := <-done
+	if !core.IsKind(stale.err, core.ErrAuth) || stale.db != nil {
+		t.Fatalf("slow old credential was not rejected: db=%v err=%v", stale.db, stale.err)
+	}
+	if err := oldDB.PingContext(context.Background()); err == nil {
+		t.Fatal("rejected slow pool remained open")
+	}
+	if err := rotated.PingContext(context.Background()); err != nil {
+		t.Fatalf("new credential pool was retired by stale creation: %v", err)
+	}
+	if stats := poolSnapshot(); stats.Count != 1 || stats.Open != 1 || stats.Idle != 1 || stats.InUse != 0 {
+		t.Fatalf("pool state after stale creation: %+v", stats)
+	}
+}
+
+func TestPoolCloseDuringCreationDoesNotReopen(t *testing.T) {
+	closePools()
+	pendingDB := sql.OpenDB(&poolConnector{})
+	t.Cleanup(func() { _ = pendingDB.Close() })
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releasePending := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(releasePending)
+	installPoolOpener(t, func(string) (*sql.DB, error) {
+		close(entered)
+		<-release
+		return pendingDB, nil
+	})
+	done := make(chan error, 1)
+	go func() {
+		_, err := pooledDB(context.Background(), poolTarget("demo"), core.Secrets{"password": "p"})
+		done <- err
+	}()
+	<-entered
+	closePools()
+	releasePending()
+	if err := <-done; !core.IsKind(err, core.ErrState) {
+		t.Fatalf("creation after close was not rejected: %v", err)
+	}
+	if err := pendingDB.PingContext(context.Background()); err == nil {
+		t.Fatal("pending database remained open after close")
+	}
+	if stats := poolSnapshot(); stats.Count != 0 || stats.Open != 0 || stats.Idle != 0 || stats.InUse != 0 {
+		t.Fatalf("close during creation reopened resources: %+v", stats)
+	}
+}
+
 func TestRunQueryRetriesStaleConnectionOnlyBeforeFirstRow(t *testing.T) {
 	connector := &previewConnector{columns: []string{"id"}, types: []string{"bigint"},
 		values: [][]driver.Value{{int64(1)}}, queryErrors: []error{errors.New("tcp connection reset")}}
