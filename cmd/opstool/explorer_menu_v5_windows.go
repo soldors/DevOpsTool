@@ -630,8 +630,6 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		proc := n.entry.Kind == browse.ExplorerProcedure
 		d.newExplorerQuery(m.assetID, n.entry.Database, "调用 "+n.label,
 			sqlident.CallTemplateSQL(dialect, n.entry.Schema, n.entry.Name, proc))
-		return
-		d.newExplorerQuery(m.assetID, n.entry.Database, "调用 "+n.label, explorerCallTemplate(asset, n))
 	case "toggle-fav":
 		d.v4ToggleFavorite(s, n.id)
 	case "refresh", "refresh-parent":
