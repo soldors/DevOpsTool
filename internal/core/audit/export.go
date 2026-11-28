@@ -22,6 +22,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -69,6 +70,9 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 	if reason := verifySnapshot(&snap); reason != "" {
 		return nil, errSnapshotStale(reason)
 	}
+	if snap.Generation != s.generation {
+		return nil, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, core.NewError(core.ErrCanceled, "audit.export", "导出已取消", ctxErr)
 	}
@@ -111,10 +115,22 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 		cleanup()
 		return nil, core.NewError(core.ErrStorage, "audit.export", "导出文件校验失败", sumErr)
 	}
-	if err := os.Rename(tempPath, opts.Dest); err != nil {
+	// G100：覆盖语义由 Overwrite 控制——false 用原子拒绝覆盖
+	// （目标被抢先创建时返回冲突），true 用 os.Rename（覆盖）。
+	var renameErr error
+	if opts.Overwrite {
+		renameErr = os.Rename(tempPath, opts.Dest)
+	} else {
+		renameErr = commitNewFile(tempPath, opts.Dest)
+	}
+	if renameErr != nil {
 		cleanup()
+		if errors.Is(renameErr, os.ErrExist) {
+			return nil, core.NewError(core.ErrState, "audit.export",
+				"导出目标已被其他写者创建，未获得覆盖确认，对方文件保留", renameErr)
+		}
 		return nil, core.NewError(core.ErrStorage, "audit.export",
-			"导出文件替换失败，旧文件保留，审计历史未改动", err)
+			"导出文件替换失败，旧文件保留，审计历史未改动", renameErr)
 	}
 	var sources []string
 	for _, sf := range snap.Files {
@@ -159,10 +175,37 @@ func exportRecordOf(rec Record) exportRecord {
 }
 
 // exportRows 按格式写出白名单证据（JSONL：每行一条；CSV：表头 + 行，
-// 公式防护）。ctx 取消与写失败在逐条边界生效。
+// 公式防护 + 引号包裹）。导出遵守查询的筛选与排序语义（G100）：
+// 先收集匹配记录（应用排序），再按序写出。
 func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 	format ExportFormat, rows *int) error {
 
+	// 第一遍：收集全部匹配记录（同 QuerySnapshot 的筛选语义）。
+	var matched []Record
+	for _, sf := range snap.Files {
+		_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+			if rec.matches(flt) {
+				matched = append(matched, rec)
+			}
+			return ctx.Err() == nil
+		})
+		if scanErr != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
+			return scanErr
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+	}
+	// 排序：与 QuerySnapshot 的 NewestFirst 一致。
+	if flt.NewestFirst {
+		for i, j := 0, len(matched)-1; i < j; i, j = i+1, j-1 {
+			matched[i], matched[j] = matched[j], matched[i]
+		}
+	}
+	// 第二遍：按序写出。
 	var writeErr error
 	writeLine := func(line string) error {
 		if exportWriteHook != nil {
@@ -182,38 +225,24 @@ func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 			return err
 		}
 	}
-	for _, sf := range snap.Files {
-		if _, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return false
-			}
-			var line string
-			if format == ExportJSONL {
-				data, encErr := json.Marshal(exportRecordOf(rec))
-				if encErr != nil {
-					return false
-				}
-				line = string(data) + "\n"
-			} else {
-				line = strings.Join(csvGuarded(csvFieldsOf(rec)), ",") + "\n"
-			}
-			if err := writeLine(line); err != nil {
-				return false
-			}
-			*rows++
-			return true
-		}); scanErr != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return ctxErr
-			}
-			return scanErr
-		}
-		if writeErr != nil {
-			return writeErr
-		}
+	for _, rec := range matched {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
+		var line string
+		if format == ExportJSONL {
+			data, encErr := json.Marshal(exportRecordOf(rec))
+			if encErr != nil {
+				return encErr
+			}
+			line = string(data) + "\n"
+		} else {
+			line = strings.Join(csvGuarded(csvFieldsOf(rec)), ",") + "\n"
+		}
+		if err := writeLine(line); err != nil {
+			return err
+		}
+		*rows++
 	}
 	if writeErr != nil {
 		return writeErr
@@ -258,6 +287,12 @@ func csvGuarded(fields []string) []string {
 		guarded[i] = field
 	}
 	return guarded
+}
+
+// commitNewFile 原子拒绝覆盖：目标已存在时返回 os.ErrExist（G100）。
+// Windows 使用 MoveFileEx(flags=0)，非 Windows 使用 os.Link+os.Remove。
+func commitNewFile(from, to string) error {
+	return renameNoReplace(from, to)
 }
 
 // fileSHA256Hex 计算文件 SHA256（hex）。

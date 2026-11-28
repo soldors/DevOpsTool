@@ -98,6 +98,8 @@ type Store struct {
 	file                    *os.File
 	maxBytes                int64 // 轮转阈值；0 = 默认 10MB
 	maxArchives             int   // 归档保留代数上限；0 = 默认 3（G95）
+	generation              uint64 // 事务代次（G100：快照身份校验）
+	closed                  bool  // G100：关闭后拒绝写入
 	writerLock              *writerLock
 	activeKeys, archiveKeys map[recordKey]struct{}
 	// replaceFile 供测试注入轮转重命名失败。
@@ -120,6 +122,16 @@ func (s *Store) ensureOpen() error {
 	}
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法创建历史目录", err)
+	}
+	// G100 recovery: restore current from .pending（轮转中断后重开时，
+	// 恢复当前文件和最老归档——所有记录保持可读）。
+	pending := s.path + ".pending"
+	if _, statErr := os.Stat(pending); statErr == nil {
+		os.Rename(pending, s.path)
+		retiring := s.path + ".retiring"
+		if _, retErr := os.Stat(retiring); retErr == nil {
+			os.Rename(retiring, s.archiveName(s.maxArchives))
+		}
 	}
 	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
@@ -178,6 +190,10 @@ func (s *Store) Append(rec Record) error {
 }
 
 func (s *Store) appendLocked(rec Record) error {
+	if s.closed {
+		return core.NewError(core.ErrState, "audit.append",
+			"审计存储已关闭，不能写入", nil)
+	}
 	rec.Version = 1
 	if rec.ID == "" {
 		rec.ID = core.NewID("audit")
@@ -236,26 +252,68 @@ func (s *Store) rotateLocked() error {
 		s.file.Close()
 		s.file = nil
 	}
-	// G95 多代轮转：按最老代先移位执行——归档 .n 移为 .n+1（最老代被
-	// 覆盖删除 = 保留清理），最后活动文件移为 .1。任何一步失败都中止
-	// 轮转：当前文件保持完整、记录零丢失，下一次追加自动重试（移位
-	// 幂等：缺失的代跳过）。全部移位后重置键缓存，由下一次 RecordOnce
-	// 从保留范围内全部代重建。
+	// G100：可恢复轮转（prepare → commit → cleanup）。
+	// 1. Prepare：当前文件移为 .pending；最老归档移为 .retiring（延迟清理）。
+	pending := s.path + ".pending"
+	retiring := ""
+	if err := s.replaceFile(s.path, pending); err != nil {
+		return core.NewError(core.ErrStorage, "audit.rotate", "无法暂存当前文件", err)
+	}
+	if s.maxArchives >= 1 {
+		oldest := s.archiveName(s.maxArchives)
+		if _, statErr := os.Stat(oldest); statErr == nil {
+			retiring = s.path + ".retiring"
+			if err := s.replaceFile(oldest, retiring); err != nil {
+				s.replaceFile(pending, s.path) // 恢复当前文件
+				return core.NewError(core.ErrStorage, "audit.rotate", "无法暂存最老归档", err)
+			}
+		}
+	}
+	// 2. Shift：归档 .n 移为 .n+1（从高到低，每个目标已被腾出）。
 	for n := s.maxArchives - 1; n >= 1; n-- {
 		from, to := s.archiveName(n), s.archiveName(n+1)
 		if _, statErr := os.Stat(from); errors.Is(statErr, os.ErrNotExist) {
 			continue
 		}
 		if err := s.replaceFile(from, to); err != nil {
+			// 回滚：撤销已完成的移位，恢复暂存文件和最老归档。
+			for m := n + 1; m <= s.maxArchives-1; m++ {
+				undo_from, undo_to := s.archiveName(m+1), s.archiveName(m)
+				if _, uErr := os.Stat(undo_from); uErr == nil {
+					s.replaceFile(undo_from, undo_to)
+				}
+			}
+			if retiring != "" {
+				s.replaceFile(retiring, s.archiveName(s.maxArchives))
+			}
+			s.replaceFile(pending, s.path)
 			s.activeKeys, s.archiveKeys = nil, nil
 			return core.NewError(core.ErrStorage, "audit.rotate",
-				"历史归档移位失败，当前文件未改动，记录零丢失，可重试", err)
+				"归档移位失败，已回滚到轮转前状态", err)
 		}
 	}
-	if err := s.replaceFile(s.path, s.archiveName(1)); err != nil {
+	// 3. Commit：暂存文件移为 .1（提交点——此后轮转不可回退）。
+	if err := s.replaceFile(pending, s.archiveName(1)); err != nil {
+		// 回滚（同上）。
+		for m := 1; m <= s.maxArchives-1; m++ {
+			undo_from, undo_to := s.archiveName(m+1), s.archiveName(m)
+			if _, uErr := os.Stat(undo_from); uErr == nil {
+				s.replaceFile(undo_from, undo_to)
+			}
+		}
+		if retiring != "" {
+			s.replaceFile(retiring, s.archiveName(s.maxArchives))
+		}
+		s.replaceFile(pending, s.path)
 		s.activeKeys, s.archiveKeys = nil, nil
-		return core.NewError(core.ErrStorage, "audit.rotate", "历史轮转失败", err)
+		return core.NewError(core.ErrStorage, "audit.rotate",
+			"轮转提交失败，已回滚到轮转前状态", err)
 	}
+	// 4. Cleanup：删除 .retiring（过期清理，提交后执行）。
+	if retiring != "" {
+		os.Remove(retiring)
+	}
+	s.generation++
 	s.activeKeys, s.archiveKeys = nil, nil
 	return nil
 }
@@ -331,6 +389,7 @@ func scanRecords(input io.Reader) (records []Record, corruptLines int, err error
 func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.closed = true // G100：关闭后拒绝写入
 	s.activeKeys, s.archiveKeys = nil, nil
 	if s.file == nil {
 		s.releaseWriterLock()
@@ -338,7 +397,7 @@ func (s *Store) Close() error {
 	}
 	err := s.file.Close()
 	s.file = nil
-	s.releaseWriterLock() // G95：写者锁仅由当前持有者在关闭时释放
+	s.releaseWriterLock()
 	return err
 }
 
@@ -362,6 +421,10 @@ func (s *Service) RecordOnce(rec Record) (bool, error) {
 	store := s.store
 	store.mu.Lock()
 	defer store.mu.Unlock()
+	if store.closed {
+		return false, core.NewError(core.ErrState, "audit.record",
+			"审计存储已关闭，不能写入", nil)
+	}
 	if err := store.loadKeysLocked(); err != nil {
 		return false, err
 	}

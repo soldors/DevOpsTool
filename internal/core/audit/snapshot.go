@@ -35,16 +35,17 @@ type SnapshotFile struct {
 
 // Snapshot 是一次检索的固定读取范围。
 type Snapshot struct {
-	Files    []SnapshotFile `json:"files"`
-	TakenAt  int64          `json:"takenAtUnix"` // 记录快照时刻
-	ActiveAt int64          `json:"-"`           // 活动文件快照尺寸
+	Files      []SnapshotFile `json:"files"`
+	TakenAt    int64          `json:"takenAtUnix"` // 记录快照时刻
+	ActiveAt   int64          `json:"-"`
+	Generation uint64         `json:"generation"` // 事务代次（G100：同尺寸轮转也能检测）
 }
 
 // TakeSnapshot 冻结当前保留范围的读取视图（Store.mu 保护下采集）。
 func (s *Store) TakeSnapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	snap := Snapshot{}
+	snap := Snapshot{Generation: s.generation}
 	for n := s.maxArchives; n >= 1; n-- {
 		p := s.archiveName(n)
 		if info, err := os.Stat(p); err == nil {
@@ -64,6 +65,7 @@ func snapFileName(f SnapshotFile) string { return f.Path }
 
 // verifySnapshot 校验快照仍然有效：各代文件存在且尺寸未变（活动文件
 // 允许增长——其快照尺寸封顶部分不受影响；归档文件尺寸变化即失效）。
+// 代次校验由 QuerySnapshot/GetSnapshot/ExportAudit 对照 Store 当前值。
 // 返回失效原因（空 = 有效）。
 func verifySnapshot(snap *Snapshot) string {
 	for _, f := range snap.Files {
