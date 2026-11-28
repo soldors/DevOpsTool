@@ -64,7 +64,7 @@ func ensureToolPopupClass(instance uintptr) bool {
 		}
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
-			Style:         0x00020000,
+			Style:         0, // 不启用 CS_DROPSHADOW：去掉右侧/底部系统投影
 			LpfnWndProc:   syscall.NewCallback(toolPopupProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),

@@ -49,7 +49,7 @@ func ensureMenuClass(instance uintptr) bool {
 		}
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
-			Style:         0x00020000 | 0x0008, // CS_DROPSHADOW | CS_DBLCLKS
+			Style:         0x0008, // CS_DBLCLKS（不使用 CS_DROPSHADOW，去掉系统投影）
 			LpfnWndProc:   syscall.NewCallback(menuWndProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),

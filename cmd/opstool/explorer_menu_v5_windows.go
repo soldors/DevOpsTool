@@ -245,8 +245,7 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 	}
 	// 先铺满底色，避免圆角 AA 边缘出现黑线（窗口已裁成圆角）。
 	p.fillRect(dc, m.rect, pal.Surface)
-	// 阴影 + 卡片
-	aaFillRoundRect(dc, p, box(m.rect.Left+px(2), m.rect.Top+px(3), m.rect.Right-m.rect.Left, m.rect.Bottom-m.rect.Top), px(8), blendColor(pal.Surface, rgb(0, 0, 0), 0.10))
+	// 卡片（不绘制偏移阴影，避免右侧/底部多出一圈灰边）
 	aaFillRoundRect(dc, p, m.rect, px(8), pal.Surface)
 	aaStrokeRoundRect(dc, p, m.rect, px(8), pal.Border, 1)
 
