@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 
@@ -20,10 +21,19 @@ import (
 )
 
 // Adapter 是 SQL Server 只读目录适配器（实现 connect.Dialer 与 browse.ExplorerCatalogReader）。
-type Adapter struct{}
+type Adapter struct {
+	openDB func(context.Context, core.Target, core.Secrets) (*sql.DB, error)
+}
 
 // New 返回只读适配器。
-func New() *Adapter { return &Adapter{} }
+func New() *Adapter { return &Adapter{openDB: open} }
+
+func (a *Adapter) open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
+	if a.openDB != nil {
+		return a.openDB(ctx, t, s)
+	}
+	return open(ctx, t, s)
+}
 
 const driverName = "sqlserver"
 
@@ -54,17 +64,22 @@ func ConnString(t core.Target, s core.Secrets) (string, error) {
 	if user == "" {
 		user = s["username"]
 	}
-	if user == "" {
+	password := s["password"]
+	integrated := user == "" && password == "" && runtime.GOOS == "windows"
+	if user == "" && !integrated {
 		return "", core.NewError(core.ErrInvalid, "mssql.config", "缺少 SQL Server 用户名", nil)
 	}
-	password := s["password"]
 	db := t.Database
 	if strings.TrimSpace(db) == "" {
 		db = "master"
 	}
 	encrypt, trust := tlsOptions(t.TLSMode)
-	return fmt.Sprintf("server=%s;user id=%s;password=%s;database=%s;encrypt=%s;TrustServerCertificate=%s;dial timeout=8;app name=OpsTool;ApplicationIntent=ReadOnly",
-		quoteConnValue(server), quoteConnValue(user), quoteConnValue(password), quoteConnValue(db), encrypt, trust), nil
+	auth := ""
+	if !integrated {
+		auth = "user id=" + quoteConnValue(user) + ";password=" + quoteConnValue(password) + ";"
+	}
+	return fmt.Sprintf("server=%s;%sdatabase=%s;encrypt=%s;TrustServerCertificate=%s;dial timeout=8;app name=OpsTool;ApplicationIntent=ReadOnly",
+		quoteConnValue(server), auth, quoteConnValue(db), encrypt, trust), nil
 }
 
 func quoteConnValue(value string) string {
@@ -199,10 +214,16 @@ func pagingSQL(orderBy string) string {
 	return " ORDER BY " + orderBy + " OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
 }
 
-// likePattern 把搜索词转成参数化的 LIKE 模式（转义 % _ [ ]）。
+const likeEscape = `\`
+
+// likePattern 把搜索词转成参数化的 LIKE 模式（转义 \ % _ [ ]）。
 func likePattern(q string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`, `]`, `\]`)
 	return "%" + r.Replace(q) + "%"
+}
+
+func likePatternArgs(q string) []any {
+	return []any{sql.Named("pattern", likePattern(q)), sql.Named("escape", likeEscape)}
 }
 
 func (a *Adapter) databases(ctx context.Context, db *sql.DB, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -256,8 +277,8 @@ WHERE (o.type = @type OR (@type = 'P' AND o.type = 'PC') OR (@type = '' AND o.ty
   AND s.name = @schema AND o.is_ms_shipped = 0`
 	args := []any{sql.Named("type", typeCode), sql.Named("schema", req.Parent.Schema), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Search != "" {
-		q += ` AND o.name LIKE @pattern ESCAPE '\'`
-		args = append(args, sql.Named("pattern", likePattern(req.Search)))
+		q += ` AND o.name LIKE @pattern ESCAPE @escape`
+		args = append(args, likePatternArgs(req.Search)...)
 	}
 	q += " ORDER BY o.name, o.object_id OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -293,8 +314,8 @@ JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 WHERE o.type IN ('FN','IF','TF','FS','FT','AF') AND s.name = @schema AND o.is_ms_shipped = 0`
 	args := []any{sql.Named("schema", req.Parent.Schema), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Search != "" {
-		q += ` AND o.name LIKE @pattern ESCAPE '\'`
-		args = append(args, sql.Named("pattern", likePattern(req.Search)))
+		q += ` AND o.name LIKE @pattern ESCAPE @escape`
+		args = append(args, likePatternArgs(req.Search)...)
 	}
 	q += " ORDER BY o.name, o.object_id OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -345,8 +366,8 @@ WHERE s.name = @schema AND t.is_ms_shipped = 0`
 		args = append(args, sql.Named("qualified", qualifiedObject(req.Parent)))
 	}
 	if req.Search != "" {
-		q += ` AND t.name LIKE @pattern ESCAPE '\'`
-		args = append(args, sql.Named("pattern", likePattern(req.Search)))
+		q += ` AND t.name LIKE @pattern ESCAPE @escape`
+		args = append(args, likePatternArgs(req.Search)...)
 	}
 	q += pagingSQL("t.name, t.object_id")
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -375,8 +396,8 @@ JOIN ` + ident + `.sys.schemas s ON s.schema_id = q.schema_id
 WHERE s.name = @schema`
 	args := []any{sql.Named("schema", req.Parent.Schema), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Search != "" {
-		q += ` AND q.name LIKE @pattern ESCAPE '\'`
-		args = append(args, sql.Named("pattern", likePattern(req.Search)))
+		q += ` AND q.name LIKE @pattern ESCAPE @escape`
+		args = append(args, likePatternArgs(req.Search)...)
 	}
 	q += " ORDER BY q.name OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -436,8 +457,8 @@ WHERE c.object_id = OBJECT_ID(@qualified)`
 		args = append(args, sql.Named("objectID", int32(req.Parent.OID)))
 	}
 	if req.Search != "" {
-		q += ` AND c.name LIKE @pattern ESCAPE '\'`
-		args = append(args, sql.Named("pattern", likePattern(req.Search)))
+		q += ` AND c.name LIKE @pattern ESCAPE @escape`
+		args = append(args, likePatternArgs(req.Search)...)
 	}
 	q += " ORDER BY c.column_id OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -509,8 +530,8 @@ func (a *Adapter) indexes(ctx context.Context, db *sql.DB, req browse.ExplorerRe
 FROM ` + ident + `.sys.indexes i WHERE i.object_id = OBJECT_ID(@qualified) AND i.name IS NOT NULL`
 	args := []any{sql.Named("qualified", qualifiedObject(req.Parent)), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Search != "" {
-		q += ` AND i.name LIKE @pattern ESCAPE '\'`
-		args = append(args, sql.Named("pattern", likePattern(req.Search)))
+		q += ` AND i.name LIKE @pattern ESCAPE @escape`
+		args = append(args, likePatternArgs(req.Search)...)
 	}
 	q += " ORDER BY i.index_id OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -548,8 +569,8 @@ FROM (
 ) k WHERE k.parent_object_id = OBJECT_ID(@qualified)`
 	args := []any{sql.Named("qualified", qualifiedObject(req.Parent)), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Search != "" {
-		q += ` AND k.name LIKE @pattern ESCAPE '\'`
-		args = append(args, sql.Named("pattern", likePattern(req.Search)))
+		q += ` AND k.name LIKE @pattern ESCAPE @escape`
+		args = append(args, likePatternArgs(req.Search)...)
 	}
 	q += " ORDER BY k.name OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -604,10 +625,12 @@ func catalogPage[T any](rows *sql.Rows, entries []T, total int64, limit, offset 
 	return entries, core.Paging{Limit: limit, Offset: offset, Total: total}, nil
 }
 
-// quoteIdent 用 T-SQL 方括号转义标识符；库名来自系统目录，仍需转义以防注入。
-func quoteIdent(name string) string {
+// QuoteIdentifier 用 T-SQL 方括号转义标识符。
+func QuoteIdentifier(name string) string {
 	return "[" + strings.ReplaceAll(name, "]", "]]") + "]"
 }
+
+func quoteIdent(name string) string { return QuoteIdentifier(name) }
 
 func qualifiedObject(entry browse.ExplorerEntry) string {
 	return quoteIdent(entry.Database) + "." + quoteIdent(entry.Schema) + "." + quoteIdent(entry.Name)

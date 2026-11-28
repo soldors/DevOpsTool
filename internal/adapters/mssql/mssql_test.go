@@ -5,6 +5,7 @@ package mssql
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"runtime"
 	"slices"
@@ -62,8 +63,17 @@ func TestConnStringValidation(t *testing.T) {
 	if _, err := ConnString(core.Target{Host: "h", Port: 70000}, core.Secrets{"username": "u"}); err == nil {
 		t.Fatal("bad port should fail")
 	}
-	if _, err := ConnString(core.Target{Host: "h", Port: 1433}, core.Secrets{}); err == nil {
-		t.Fatal("missing user should fail")
+	dsn, err := ConnString(core.Target{Host: "h", Port: 1433}, core.Secrets{})
+	if runtime.GOOS == "windows" {
+		if err != nil {
+			t.Fatalf("Windows integrated authentication: %v", err)
+		}
+		config, parseErr := msdsn.Parse(dsn)
+		if parseErr != nil || config.User != "" || config.Password != "" {
+			t.Fatalf("integrated authentication must omit SQL credentials: %+v %v", config, parseErr)
+		}
+	} else if err == nil {
+		t.Fatal("missing user should fail outside Windows")
 	}
 }
 
@@ -99,8 +109,12 @@ func TestQuoteIdent(t *testing.T) {
 }
 
 func TestLikePatternEscapes(t *testing.T) {
-	if got := likePattern(`a%b_c[1]`); got != `%a\%b\_c\[1\]%` {
+	if got := likePattern(`a%b_c[1]\x`); got != `%a\%b\_c\[1\]\\x%` {
 		t.Fatalf("pattern=%q", got)
+	}
+	args := likePatternArgs(`a%b_c[1]\x`)
+	if len(args) != 2 || args[1].(sql.NamedArg).Name != "escape" || args[1].(sql.NamedArg).Value != `\` {
+		t.Fatalf("escape argument=%+v", args)
 	}
 }
 

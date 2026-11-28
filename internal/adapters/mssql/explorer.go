@@ -65,8 +65,8 @@ FROM ` + ident + `.sys.objects o
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 LEFT JOIN ` + ident + `.sys.objects p ON p.object_id = o.parent_object_id
 WHERE o.is_ms_shipped = 0 AND o.type IN ('U','V','P','PC','FN','IF','TF','FS','FT','AF','TR','TA','SO','SN')
-AND o.name LIKE @pattern ESCAPE '\'`
-	args := []any{sql.Named("pattern", likePattern(req.Search)), sql.Named("offset", offset), sql.Named("limit", limit)}
+AND o.name LIKE @pattern ESCAPE @escape`
+	args := append(likePatternArgs(req.Search), sql.Named("offset", offset), sql.Named("limit", limit))
 	if req.Parent.Schema != "" {
 		query += " AND s.name = @schema"
 		args = append(args, sql.Named("schema", req.Parent.Schema))
