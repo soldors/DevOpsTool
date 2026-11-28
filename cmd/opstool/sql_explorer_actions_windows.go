@@ -104,6 +104,8 @@ func (d *nativeWindow) explorerAction(a action) {
 	}
 	switch a.kind {
 	case "explorer-node":
+		// 任何节点点击都先更新选中上下文（连接/库/Schema），再决定展开/预览。
+		d.v4SelectNode(s, a.a)
 		if explorerIsRelation(n) {
 			d.inspectExplorerRelation(s, n, false)
 		}
@@ -391,13 +393,23 @@ func (d *nativeWindow) finishExplorerPreview(s *session) {
 func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
 	d.saveSessionView()
 	d.app.inspector = false
+	// 新标签共享当前对象浏览器的节点/展开/健康状态，避免切换标签时树被重置。
+	var shared explorerSession
+	hasShared := false
+	if prev := d.app.currentSession(); prev != nil {
+		shared, hasShared = prev.explorer, true
+	}
 	s := &session{
 		id: d.app.nextID, name: name + ".sql", text: text, assetID: asset, browse: asset,
 		queryDatabase: database, view: defaultView(),
 	}
 	d.app.nextID++
+	if hasShared {
+		s.explorer = shared
+	}
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
+	d.syncEditorHeaderFromTab(d.app.currentSession())
 	if strings.TrimSpace(text) != "" {
 		d.pushExplorerHistory(d.app.currentSession(), name, text)
 	}

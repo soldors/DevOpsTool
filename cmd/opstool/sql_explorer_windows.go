@@ -125,7 +125,11 @@ func (d *nativeWindow) explorerAsset(s *session, assetID string) {
 		e.nodes[rootID] = root
 	}
 	s.browse = assetID
-	d.explorerCtx = tabContext{ConnID: assetID, Database: record.Database, Schema: ""}
+	if s.queryDatabase == "" {
+		s.queryDatabase = record.Database
+	}
+	d.explorerCtx = tabContext{ConnID: assetID, Database: firstNonEmpty(s.queryDatabase, record.Database), Schema: ""}
+	d.syncEditorHeaderFromTab(s)
 	e.selected = rootID
 	d.toggleExplorerNode(s, root)
 }
@@ -271,6 +275,9 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 			continue
 		}
 		seen[childID] = true
+		if entry.Kind == browse.ExplorerDatabase {
+			d.rememberDatabase(n.asset, entry.Name)
+		}
 		child := e.nodes[childID]
 		if child == nil {
 			child = &explorerNode{id: childID, asset: n.asset, parent: n.id}

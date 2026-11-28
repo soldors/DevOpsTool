@@ -16,7 +16,6 @@ import (
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/core"
-	"opstool/internal/core/browse"
 )
 
 type toolPopupItem struct {
@@ -101,22 +100,35 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 				checked: s != nil && s.assetID == a.id})
 		}
 	case "db":
+		conn := sAssetID(s)
+		a := d.app.assetFor(conn)
 		seen := map[string]bool{}
-		if a := d.app.assetFor(sAssetID(s)); a != nil && a.db != "" {
-			items = append(items, toolPopupItem{title: a.db, sub: "默认数据库", value: a.db, checked: s != nil && s.queryDatabase == ""})
-			seen[a.db] = true
-		}
+		current := ""
 		if s != nil {
-			if root := s.explorer.nodes[explorerRootID(sAssetID(s))]; root != nil {
-				for _, id := range root.children {
-					node := s.explorer.nodes[id]
-					if node == nil || node.entry.Kind != browse.ExplorerDatabase || seen[node.label] {
-						continue
-					}
-					seen[node.label] = true
-					items = append(items, toolPopupItem{title: node.label, sub: "数据库", value: node.label,
-						checked: s.queryDatabase == node.label})
-				}
+			current = s.queryDatabase
+		}
+		if current == "" && a != nil {
+			current = a.db
+		}
+		// 默认库置顶（作为回退项），其余库来自缓存，与对象树是否展开无关。
+		if a != nil && a.db != "" {
+			seen[a.db] = true
+			items = append(items, toolPopupItem{title: a.db, sub: "默认数据库", value: a.db, checked: current == a.db})
+		}
+		for _, name := range d.dbCache[conn] {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			items = append(items, toolPopupItem{title: name, sub: "数据库", value: name, checked: current == name})
+		}
+		if len(items) == 0 && a != nil && a.db != "" {
+			items = append(items, toolPopupItem{title: a.db, sub: "默认数据库", value: a.db, checked: true})
+		}
+		// 缓存尚未填充：异步触发一次数据库列表加载，下次打开即可看到完整列表。
+		if s != nil && len(d.dbCache[conn]) == 0 {
+			if root := s.explorer.nodes[explorerRootID(conn)]; root != nil && root.load == "" && !root.open {
+				d.loadExplorer(s, root, 0, "")
 			}
 		}
 	case "tabs":
@@ -281,7 +293,7 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 			if d.hasSQLExplorer() {
 				d.explorerAsset(s, a.id)
 			}
-			d.invalidate()
+			d.syncEditorHeaderFromTab(s)
 		}
 	case "db":
 		d.selectQueryDatabase(s, item.value)
@@ -457,6 +469,7 @@ func (d *nativeWindow) selectQueryDatabase(s *session, db string) {
 		return
 	}
 	s.queryDatabase = db
+	d.syncEditorHeaderFromTab(s)
 	if root := s.explorer.nodes[explorerRootID(s.assetID)]; root != nil && root.open && d.hasSQLExplorer() {
 		d.loadExplorer(s, root, 0, "")
 	}

@@ -50,6 +50,7 @@ type nativeWindow struct {
 	tabMaxScroll        int32
 	tabWidths           []int32
 	explorerCtx         tabContext
+	dbCache             map[string][]string
 	uiFav               map[string]bool
 	explorerWidth       int32
 	explorerDragging    bool
@@ -425,6 +426,7 @@ func (d *nativeWindow) activateSession(index int) {
 		}
 	}
 	d.ensureTabVisible(index)
+	d.syncEditorHeaderFromTab(d.app.currentSession())
 	d.invalidate()
 }
 
@@ -994,9 +996,18 @@ func (d *nativeWindow) newQueryTab() {
 		d.newSession()
 		return
 	}
+	prev := d.app.currentSession()
+	var shared explorerSession
+	if prev != nil {
+		shared = prev.explorer // 共享节点/展开/健康状态，新建标签不得重置对象浏览器
+	}
 	d.newExplorerQuery(ctx.ConnID, ctx.Database, "查询", "")
 	if ns := d.app.currentSession(); ns != nil {
 		ns.ctxSchema = ctx.Schema
+		if prev != nil {
+			ns.explorer = shared
+		}
+		d.syncEditorHeaderFromTab(ns)
 	}
 }
 
@@ -1007,4 +1018,33 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+// rememberDatabase 记录连接下的数据库名（供工具栏下拉，不依赖对象树展开状态）。
+func (d *nativeWindow) rememberDatabase(asset, name string) {
+	if asset == "" || name == "" {
+		return
+	}
+	if d.dbCache == nil {
+		d.dbCache = map[string][]string{}
+	}
+	for _, v := range d.dbCache[asset] {
+		if v == name {
+			return
+		}
+	}
+	d.dbCache[asset] = append(d.dbCache[asset], name)
+}
+
+// syncEditorHeaderFromTab 统一上下文出口：补齐默认库并刷新芯片/工具栏/状态栏。
+func (d *nativeWindow) syncEditorHeaderFromTab(s *session) {
+	if s == nil {
+		return
+	}
+	if s.queryDatabase == "" {
+		if a := d.app.assetFor(s.assetID); a != nil && a.db != "" {
+			s.queryDatabase = a.db
+		}
+	}
+	d.invalidate()
 }
