@@ -981,27 +981,23 @@ func (d *nativeWindow) rememberNodeContext(s *session, n *explorerNode) {
 	if n == nil {
 		return
 	}
-	ctx := tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
+	connID := d.nodeAssetID(s, n)
+	ctx := tabContext{ConnID: connID, Database: n.entry.Database, Schema: n.entry.Schema}
 	switch n.entry.Kind {
 	case browse.ExplorerDatabase:
-		ctx.Database = n.entry.Name
-		if ctx.Database == "" {
-			ctx.Database = n.label
-		}
+		ctx.Database = firstNonEmpty(n.entry.Name, n.label)
 		ctx.Schema = ""
 	case browse.ExplorerSchema:
 		ctx.Database = n.entry.Database
-		if ctx.Database == "" {
-			if parent := d.app.currentSession(); parent != nil {
-				if pn := parent.explorer.nodes[n.parent]; pn != nil {
-					ctx.Database = firstNonEmpty(pn.entry.Name, pn.label)
-				}
+		if ctx.Database == "" && s != nil {
+			if pn := s.explorer.nodes[n.parent]; pn != nil {
+				ctx.Database = firstNonEmpty(pn.entry.Name, pn.label)
 			}
 		}
-		ctx.Schema = n.entry.Name
-		if ctx.Schema == "" {
-			ctx.Schema = n.label
-		}
+		ctx.Schema = firstNonEmpty(n.entry.Name, n.label)
+	}
+	if ctx.ConnID == "" && s != nil {
+		ctx.ConnID = firstNonEmpty(s.assetID, s.browse)
 	}
 	if ctx.ConnID == "" {
 		return
@@ -1017,7 +1013,24 @@ func (d *nativeWindow) rememberNodeContext(s *session, n *explorerNode) {
 
 // newQueryTab 按左侧选中上下文新建查询标签（无上下文时退回默认行为）。
 func (d *nativeWindow) newQueryTab() {
+	// 以对象树当前选中节点为准刷新上下文（防止缓存缺失或过期）。
+	if s := d.app.currentSession(); s != nil && s.explorer.selected != "" {
+		if n := s.explorer.nodes[s.explorer.selected]; n != nil {
+			d.rememberNodeContext(s, n)
+		}
+	}
 	ctx := d.explorerCtx
+	if ctx.ConnID == "" {
+		if s := d.app.currentSession(); s != nil {
+			ctx.ConnID = firstNonEmpty(s.assetID, s.browse)
+			if ctx.Database == "" {
+				ctx.Database = s.queryDatabase
+			}
+			if ctx.Schema == "" {
+				ctx.Schema = s.ctxSchema
+			}
+		}
+	}
 	if ctx.ConnID == "" {
 		if s := d.app.currentSession(); s != nil {
 			ctx = tabContext{ConnID: s.assetID, Database: s.queryDatabase, Schema: s.ctxSchema}
@@ -1078,4 +1091,18 @@ func (d *nativeWindow) syncEditorHeaderFromTab(s *session) {
 		}
 	}
 	d.invalidate()
+}
+
+// nodeAssetID 解析节点所属连接：自身缺失时沿父链回溯（数据库/Schema 节点常只带父引用）。
+func (d *nativeWindow) nodeAssetID(s *session, n *explorerNode) string {
+	for cur := n; cur != nil; {
+		if cur.asset != "" {
+			return cur.asset
+		}
+		if cur.parent == "" || s == nil {
+			break
+		}
+		cur = s.explorer.nodes[cur.parent]
+	}
+	return ""
 }

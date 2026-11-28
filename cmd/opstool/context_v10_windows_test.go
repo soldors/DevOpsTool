@@ -34,8 +34,10 @@ func TestV10NewQueryBindsExplorerContext(t *testing.T) {
 	if ns == nil || ns.assetID != "pg1" || ns.queryDatabase != dbName || ns.ctxSchema != ctx.Schema {
 		t.Fatalf("新建查询未绑定上下文: %+v", ns)
 	}
-	// 切到数据库节点：Schema 清空，库保留。
-	d.v4SelectNode(s, dbID)
+	// 切到数据库节点：Schema 清空，库保留（在当前标签上操作）。
+	if cur := d.app.currentSession(); cur != nil {
+		d.v4SelectNode(cur, dbID)
+	}
 	d.newQueryTab()
 	ns = d.app.currentSession()
 	if ns.queryDatabase != dbName || ns.ctxSchema != "" {

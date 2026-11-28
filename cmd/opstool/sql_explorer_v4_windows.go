@@ -848,7 +848,9 @@ func (d *nativeWindow) v4SelectNode(s *session, id string) {
 	}
 	if n := s.explorer.nodes[id]; n != nil {
 		s.explorer.selected = n.id
-		s.browse = n.asset
+		if asset := d.nodeAssetID(s, n); asset != "" {
+			s.browse = asset
+		}
 		d.rememberNodeContext(s, n)
 	}
 	d.invalidate()
