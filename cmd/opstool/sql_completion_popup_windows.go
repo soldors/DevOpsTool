@@ -108,7 +108,7 @@ func (d *nativeWindow) completionRowFor(item sqltext.CompletionItem, prefix stri
 }
 
 // openCompletionPopup 在词首屏幕坐标附近打开候选弹窗。
-func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScreenY, lineH int32, detailVisible bool) {
+func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScreenY, lineH, editorLeft int32, detailVisible bool) {
 	if d == nil || d.hwnd == 0 || len(rows) == 0 || !ensureCompClass(d.instance) {
 		return
 	}
@@ -132,6 +132,9 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	}
 	releaseDCW.Call(d.hwnd, dc)
 	x := wordScreenX - d.px(4+8+16+8)
+	if editorLeft != 0 && x < editorLeft+d.px(4) {
+		x = editorLeft + d.px(4)
+	}
 	y := wordScreenY + lineH + d.px(3)
 	pt := wapi.POINT{X: x, Y: y}
 	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
@@ -150,6 +153,19 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	}
 	x = max(work.Left+d.px(4), x)
 	y = max(work.Top+d.px(4), y)
+	if d.completionPopup.hwnd != 0 && d.completionPopup.open {
+		// 已打开：仅移动/更新内容，避免重建闪烁。
+		cp := &d.completionPopup
+		cp.rows = rows
+		if cp.sel >= len(rows) {
+			cp.sel = len(rows) - 1
+		}
+		cp.scroll = max(0, min(max(0, len(rows)-8), cp.scroll))
+		compSetWindowPos.Call(cp.hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height),
+			0x0010|0x0004) // SWP_NOACTIVATE | SWP_NOZORDER
+		invalidatePopup(cp.hwnd, nil)
+		return
+	}
 	// WS_EX_NOACTIVATE|TOOLWINDOW|TOPMOST
 	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080|0x00000008, compClassName, "",
 		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
@@ -394,10 +410,16 @@ func (d *nativeWindow) showCompletionPopup(v *sqlCompletionView) {
 		prefix = v.text[v.ctx.Start:v.ctx.End]
 	}
 	// 精确匹配唯一候选时自动收起，避免无意义遮挡。
-	if len(v.labels) == 1 && strings.EqualFold(v.labels[0], prefix) {
-		v.pane.EndCustomCompletion()
-		d.closeCompletionPopup()
-		return
+	if len(v.labels) == 1 {
+		exact := v.labels[0]
+		if item, ok := v.items[exact]; ok {
+			exact = item.Name
+		}
+		if strings.EqualFold(strings.TrimSpace(exact), prefix) {
+			v.pane.EndCustomCompletion()
+			d.closeCompletionPopup()
+			return
+		}
 	}
 	rows := make([]compRow, 0, len(v.labels))
 	for _, label := range v.labels {
@@ -412,12 +434,13 @@ func (d *nativeWindow) showCompletionPopup(v *sqlCompletionView) {
 		return
 	}
 	sx, sy := v.pane.ScreenPointFromPosition(v.ctx.Start)
-	lineH := v.pane.LineHeight()
+	lineH := v.pane.LineHeightAtPosition(v.ctx.Start)
 	if lineH <= 0 {
 		lineH = d.px(21)
 	}
 	detailVisible := rows[0].kind != sqltext.CompletionKeyword
-	d.openCompletionPopup(rows, sx, sy, lineH, detailVisible)
+	editorRect := v.pane.ScreenRect()
+	d.openCompletionPopup(rows, sx, sy, lineH, editorRect.Left, detailVisible)
 	v.pane.BeginCustomCompletion(d.completionNavHandler)
 }
 
@@ -506,3 +529,5 @@ func (d *nativeWindow) ensureCompletionVisible() {
 	cp.scroll = max(0, min(maxScroll, cp.scroll))
 	invalidatePopup(cp.hwnd, nil)
 }
+
+var compSetWindowPos = user32.NewProc("SetWindowPos")

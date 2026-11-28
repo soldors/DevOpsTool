@@ -62,8 +62,11 @@ const (
 	sciSetCaretFore              = 2069
 	sciSetTabWidth               = 2036
 	sciSetMarginLeft             = 2155
-	sciPointXFromPosition        = 2168
-	sciPointYFromPosition        = 2169
+	sciPointXFromPosition        = 2164
+	sciPointYFromPosition        = 2165
+	sciLineFromPosition          = 2166
+	sciGetFirstVisibleLine       = 2152
+	sciTextHeightForLine         = 2279
 	sciSetMarginBackN            = 2252
 	sciSetCaretWidth             = 2188
 	sciSetCaretLineVisibleAlways = 2519
@@ -82,10 +85,8 @@ const (
 	sciGetAnchor                 = 2009
 	sciGetSelectionStart         = 2143
 	sciGetSelectionEnd           = 2145
-	sciLineFromPosition          = 2166
 	sciGetColumn                 = 2129
 	sciSetFirstVisibleLine       = 2613
-	sciGetFirstVisibleLine       = 2152
 	sciSetFontQuality            = 2611
 	fontQualityLCDOptimized      = 3
 	styleLineNumber              = 33
@@ -674,9 +675,22 @@ func (p *Pane) PointYFromPosition(pos int) int32 {
 	return int32(p.send(sciPointYFromPosition, 0, uintptr(pos)))
 }
 
-// LineHeight 返回当前字体行高（逻辑像素）。
+// LineHeight 返回当前字体行高（物理像素）。
 func (p *Pane) LineHeight() int32 {
 	return int32(p.send(sciTextHeight, 0, 0))
+}
+
+// LineHeightAtPosition 返回指定字符所在行的实际像素行高。
+func (p *Pane) LineHeightAtPosition(pos int) int32 {
+	line := p.send(sciLineFromPosition, uintptr(pos), 0)
+	return int32(p.send(sciTextHeightForLine, uintptr(line), 0))
+}
+
+// ScreenRect 返回编辑器窗口的屏幕矩形（物理像素）。
+func (p *Pane) ScreenRect() wapi.RECT {
+	var r wapi.RECT
+	wapi.GetWindowRect(p.hwnd, &r)
+	return r
 }
 
 // ScreenPointFromPosition 把字符位置转换为屏幕坐标。
