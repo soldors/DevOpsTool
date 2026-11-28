@@ -158,7 +158,7 @@ transferID, err := exporter.Start(ctx, export.Request{
 
 - 客户端 `sqltext.ValidateReadOnly` 在连接前拒绝写关键字和多语句；它是前置保护，不是数据库权限证明。
 - `Target.ReadOnly` 与 `ApplicationIntent=ReadOnly` 只是连接意图。适配器不会修改用户实例的登录、角色、数据库权限或服务配置。
-- 独立 LocalDB 夹具创建唯一临时实例、数据库、SQL 登录和最小角色，对照客户端拒绝、角色 229、可写登录、真实密码轮换、数据库只读 3906 及只读 SELECT，随后删除并复查：`internal/adapters/mssql/authorization_live_test.go:44`。默认用户实例是 sysadmin 且关闭包含数据库认证，不作为最小权限对照。
+- 独立 LocalDB 夹具创建唯一临时实例、数据库、SQL 登录和最小角色，对照客户端拒绝、最小角色 229、可写角色直连 INSERT 并回滚、真实密码轮换及只读 SELECT，随后删除并复查：`internal/adapters/mssql/authorization_live_test.go:44`。SQL Server 没有由该适配器强制开启的会话只读模式，服务器端保证来自最小权限角色；默认用户实例是 sysadmin 且关闭包含数据库认证，不作为最小权限对照。
 
 ## 7. 验证边界
 

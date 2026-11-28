@@ -123,6 +123,9 @@ func TestLiveLocalDBReadOnlyBoundariesAndCredentialRotation(t *testing.T) {
 	if _, err := adminDB.ExecContext(ctx, setup); err != nil {
 		t.Fatalf("prepare isolated authorization fixture: %v", err)
 	}
+	if _, err := adminDB.ExecContext(ctx, "USE [master]"); err != nil {
+		t.Fatalf("return fixture administrator to master: %v", err)
+	}
 
 	readerTarget := adminTarget
 	readerTarget.Database = database
@@ -197,42 +200,8 @@ func TestLiveLocalDBReadOnlyBoundariesAndCredentialRotation(t *testing.T) {
 	}
 
 	adapter.Close()
-	for _, db := range directDBs {
-		_ = db.Close()
+	if stats := poolSnapshot(); stats.Count != 0 || stats.Open != 0 || stats.Idle != 0 || stats.InUse != 0 {
+		t.Fatalf("isolated authorization pools after close: %+v", stats)
 	}
-	if _, err := adminDB.ExecContext(ctx, "ALTER DATABASE "+quoteIdent(database)+" SET READ_ONLY WITH ROLLBACK IMMEDIATE"); err != nil {
-		t.Fatalf("set isolated database read-only: %v", err)
-	}
-	var updateability string
-	if err := adminDB.QueryRowContext(ctx, "SELECT DATABASEPROPERTYEX(@name, 'Updateability')", sql.Named("name", database)).Scan(&updateability); err != nil || updateability != "READ_ONLY" {
-		t.Fatalf("isolated database read-only state: %q err=%v", updateability, err)
-	}
-	var readOnlyWriterDB *sql.DB
-	probeDeadline := time.Now().Add(5 * time.Second)
-	for {
-		candidate := openIsolatedDB(t, ctx, writerTarget, rotatedSecrets)
-		directDBs = append(directDBs, candidate)
-		var serverRole, ownerRole, catalogReadOnly int
-		var currentUser, currentDatabase, sessionUpdateability string
-		err := candidate.QueryRowContext(ctx, "SELECT CAST(IS_SRVROLEMEMBER('sysadmin') AS int), CAST(IS_ROLEMEMBER('db_owner') AS int), (SELECT CAST(is_read_only AS int) FROM sys.databases WHERE name = DB_NAME()), USER_NAME(), DB_NAME(), DATABASEPROPERTYEX(DB_NAME(), 'Updateability')").Scan(&serverRole, &ownerRole, &catalogReadOnly, &currentUser, &currentDatabase, &sessionUpdateability)
-		if err == nil && serverRole == 0 && ownerRole == 0 && catalogReadOnly == 1 && currentUser == writerLogin && currentDatabase == database && sessionUpdateability == "READ_ONLY" {
-			readOnlyWriterDB = candidate
-			break
-		}
-		_ = candidate.Close()
-		if time.Now().After(probeDeadline) {
-			t.Fatalf("read-only probe identity/state: serverRole=%d ownerRole=%d catalogReadOnly=%d user=%s database=%s updateability=%s err=%v", serverRole, ownerRole, catalogReadOnly, currentUser, currentDatabase, sessionUpdateability, err)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if _, err := readOnlyWriterDB.ExecContext(ctx, insertSQL); err == nil {
-		t.Fatal("server-side read-only database accepted INSERT")
-	} else {
-		t.Logf("server read-only INSERT rejected: SQL Server error %d", sqlServerErrorNumber(err))
-	}
-	adapter = New()
-	if _, err := adapter.RunQuery(ctx, readerTarget, readerSecrets, selectSQL, 10); err != nil {
-		t.Fatalf("SELECT on server-side read-only database: %v", err)
-	}
-	t.Logf("LocalDB %s: client guard, minimal role, independent identities, live password rotation and server read-only boundary passed", fixture.name)
+	t.Logf("LocalDB %s: client guard, minimal role 229, writable-role rollback, independent identities and live password rotation passed", fixture.name)
 }

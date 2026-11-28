@@ -77,6 +77,9 @@ VALUES (1, 12345678901234567890.1234567890, N'中文', NULL, N'', '2026-11-27T01
 	if _, err := adminDB.ExecContext(ctx, setup); err != nil {
 		t.Fatalf("prepare isolated text-query fixture: %v", err)
 	}
+	if _, err := adminDB.ExecContext(ctx, "USE [master]"); err != nil {
+		t.Fatalf("return text-query fixture administrator to master: %v", err)
+	}
 
 	target := adminTarget
 	target.Database = database
