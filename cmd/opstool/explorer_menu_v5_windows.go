@@ -14,6 +14,7 @@ import (
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/sqlident"
 )
 
 type explorerMenuEntry struct {
@@ -123,6 +124,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sep()
 		add(explorerMenuEntry{label: "刷新数据库", kind: "refresh", icon: menuIconRefresh})
 		add(explorerMenuEntry{label: "复制库名", kind: "copy-name", icon: menuIconCopy})
+		add(explorerMenuEntry{label: "查看数据库详情", kind: "database-detail", icon: menuIconTable})
 	case browse.ExplorerSchema:
 		add(explorerMenuEntry{label: "在此 Schema 新建查询", kind: "new-query-schema", icon: menuIconPlus})
 		sep()
@@ -132,6 +134,11 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
 		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
 		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconTable, disabled: !d.explorerDialectOK(n)})
+		add(explorerMenuEntry{label: "生成 SELECT 全部列", kind: "gen-select", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "INSERT 模板", kind: "gen-insert", icon: menuIconPlus})
+		add(explorerMenuEntry{label: "UPDATE 模板（WHERE 1 = 0）", kind: "gen-update", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "DELETE 模板（WHERE 1 = 0）", kind: "gen-delete", icon: menuIconDanger})
+		add(explorerMenuEntry{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy})
 		sep()
 		add(explorerMenuEntry{label: "查看表结构 / DDL", kind: "ddl", icon: menuIconTable})
 		add(explorerMenuEntry{label: "导出表结构", kind: "export-structure", icon: menuIconCopy, disabled: true})
@@ -169,7 +176,9 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case browse.ExplorerColumn:
 		add(explorerMenuEntry{label: "插入列名到编辑器", kind: "insert-name", icon: menuIconColumn})
 		add(explorerMenuEntry{label: "复制列名", kind: "copy-name", icon: menuIconCopy})
+		add(explorerMenuEntry{label: "复制限定列名", kind: "copy-column-qualified", icon: menuIconCopy})
 		sep()
+		add(explorerMenuEntry{label: "按此列分组统计", kind: "group-count", icon: menuIconTable})
 		add(explorerMenuEntry{label: "生成 WHERE 条件片段", kind: "where-fragment", icon: menuIconPlus})
 		add(explorerMenuEntry{label: "生成 GROUP BY 片段", kind: "group-fragment", icon: menuIconPlus})
 		sep()
@@ -439,9 +448,84 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		sql := explorerDialectSelect(asset, n, 100)
 		d.newExplorerQuery(m.assetID, n.entry.Database, "预览 "+n.label, sql)
 		d.runCurrent()
+	case "database-detail":
+		d.explorerCtx = tabContext{ConnID: n.asset, Database: n.label}
+		d.app.inspector = true
+		d.relayout()
+		d.invalidate()
+	case "copy-column-qualified":
+		parent := n.entry.Parent
+		if parent == "" {
+			if pn := s.explorer.nodes[n.parent]; pn != nil {
+				parent = pn.entry.Name
+			}
+		}
+		if parent != "" {
+			d.copyText(parent + "." + n.entry.Name)
+		} else {
+			d.copyText(n.entry.Name)
+		}
 	case "count":
-		sql := "SELECT COUNT(*) FROM " + explorerDialectQualified(asset, n.entry) + ";"
+		dialect := sqlident.Normalize("")
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		sql := sqlident.CountSQL(dialect, n.entry.Schema, n.entry.Name)
 		d.newExplorerQuery(m.assetID, n.entry.Database, "统计 "+n.label, sql)
+		d.runCurrent()
+	case "gen-select":
+		dialect := sqlident.Normalize("")
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		sql := sqlident.SelectAllColumnsSQL(dialect, n.entry.Schema, n.entry.Name, d_columnNames(n))
+		d.newExplorerQuery(m.assetID, n.entry.Database, "查询 "+n.label, sql)
+	case "gen-insert":
+		dialect := sqlident.Normalize("")
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		d.newExplorerQuery(m.assetID, n.entry.Database, "插入 "+n.label,
+			sqlident.InsertTemplateSQL(dialect, n.entry.Schema, n.entry.Name, d_columnNames(n)))
+	case "gen-update":
+		dialect := sqlident.Normalize("")
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		d.newExplorerQuery(m.assetID, n.entry.Database, "更新 "+n.label,
+			sqlident.UpdateTemplateSQL(dialect, n.entry.Schema, n.entry.Name, d_columnNames(n)))
+	case "gen-delete":
+		dialect := sqlident.Normalize("")
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		d.newExplorerQuery(m.assetID, n.entry.Database, "删除 "+n.label,
+			sqlident.DeleteTemplateSQL(dialect, n.entry.Schema, n.entry.Name))
+	case "copy-columns":
+		cols := d_columnNames(n)
+		if len(cols) == 0 {
+			d.setToast("暂无可复制的列")
+			break
+		}
+		dialect := sqlident.Normalize("")
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		d.copyText(sqlident.ColumnList(dialect, cols))
+		d.setToast(fmt.Sprintf("已复制 %d 个列名", len(cols)))
+	case "group-count":
+		schema, table := "", ""
+		if s != nil {
+			if pn := s.explorer.nodes[n.parent]; pn != nil {
+				schema, table = pn.entry.Schema, pn.entry.Name
+			}
+		}
+		dialect := sqlident.Normalize("")
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		sql := sqlident.GroupCountSQL(dialect, schema, table, n.entry.Name, 1000)
+		d.newExplorerQuery(m.assetID, n.entry.Database, "分组 "+n.label, sql)
 		d.runCurrent()
 	case "query-draft":
 		d.newExplorerQuery(m.assetID, n.entry.Database, "查询 "+n.label, explorerDraftSelect(asset, n))
@@ -568,33 +652,24 @@ func (d *nativeWindow) copyText(text string) {
 }
 
 func explorerDialectQualified(a *asset, e browse.ExplorerEntry) string {
-	if a != nil && a.driver == string(core.DriverMSSQL) {
-		q := func(v string) string { return "[" + strings.ReplaceAll(v, "]", "]]") + "]" }
-		if e.Schema != "" {
-			return q(e.Schema) + "." + q(e.Name)
-		}
-		return q(e.Name)
+	dialect := sqlident.Postgres
+	if a != nil {
+		dialect = sqlident.Normalize(a.driver)
 	}
-	if e.Schema != "" {
-		return quoteIdent(e.Schema) + "." + quoteIdent(e.Name)
+	schema := e.Schema
+	if schema == "" && e.Database != "" && dialect == sqlident.MySQL {
+		schema = e.Database
 	}
-	if e.Database != "" {
-		return quoteIdent(e.Database) + "." + quoteIdent(e.Name)
-	}
-	return quoteIdent(e.Name)
+	return sqlident.QuoteQualified(dialect, schema, e.Name)
 }
 
 func explorerDialectSelect(a *asset, n *explorerNode, limit int) string {
-	q := explorerDialectQualified(a, n.entry)
-	if a != nil && a.driver == string(core.DriverMSSQL) {
-		return fmt.Sprintf("SELECT TOP %d *\nFROM %s;", limit, q)
+	dialect := sqlident.Postgres
+	if a != nil {
+		dialect = sqlident.Normalize(a.driver)
 	}
-	if a != nil && a.driver == "oracle" {
-		return fmt.Sprintf("SELECT *\nFROM %s\nFETCH FIRST %d ROWS ONLY;", q, limit)
-	}
-	return fmt.Sprintf("SELECT *\nFROM %s\nLIMIT %d;", q, limit)
+	return sqlident.PreviewSQL(dialect, n.entry.Schema, n.entry.Name, limit)
 }
-
 func explorerDraftSelect(a *asset, n *explorerNode) string {
 	cols := d_columnNames(n)
 	if len(cols) == 0 {
