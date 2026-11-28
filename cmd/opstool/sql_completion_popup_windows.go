@@ -15,13 +15,14 @@ import (
 )
 
 type compRow struct {
-	label   string
-	meta    string
-	detail  string
-	comment string
-	kind    sqltext.CompletionKind
-	matchAt int
-	matchLn int
+	label     string
+	meta      string
+	detail    string
+	comment   string
+	qualifier string
+	kind      sqltext.CompletionKind
+	matchAt   int
+	matchLn   int
 }
 
 type completionPopup struct {
@@ -96,7 +97,8 @@ func (d *nativeWindow) completionRowFor(item sqltext.CompletionItem, prefix stri
 		label = item.Qualifier + "." + item.Name
 	}
 	row := compRow{label: label, meta: cleanCompletionMeta(item), kind: item.Kind,
-		detail: strings.TrimSpace(item.Detail), comment: strings.TrimSpace(item.Comment)}
+		detail: strings.TrimSpace(item.Detail), comment: strings.TrimSpace(item.Comment),
+		qualifier: item.Qualifier}
 	lowerLabel := strings.ToLower(label)
 	lowerPrefix := strings.ToLower(prefix)
 	if lowerPrefix != "" {
@@ -210,7 +212,7 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 	overflow := len(cp.rows) > 8
 	listRight := cp.rect.Right - px(8)
 	if overflow {
-		listRight -= px(8)
+		listRight -= px(10) // 预留细滚动条轨道
 	}
 	visible := min(8, len(cp.rows)-cp.scroll)
 	y := px(4)
@@ -230,32 +232,42 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 		aaFillRoundRect(dc, p, badge, px(4), bg)
 		p.textCenter(dc, badge, p.badge, fg, completionBadgeLetter(row.kind))
 		tx := badge.Right + px(8)
+		contentW := listRight - tx
 		metaW := textWidth(dc, p.status, row.meta)
-		nameW := textWidth(dc, p.tableMono, row.label)
-		avail := listRight - metaW - px(16) - tx
-		if avail < nameW {
-			nameW = avail
+		if metaW > contentW*38/100 {
+			metaW = contentW * 38 / 100
 		}
-		before, match, after := row.label, "", ""
-		if row.matchLn > 0 && row.matchAt >= 0 && row.matchAt < len(row.label) {
-			end := min(len(row.label), row.matchAt+row.matchLn)
-			before, match, after = row.label[:row.matchAt], row.label[row.matchAt:end], row.label[end:]
+		metaLeft := listRight - metaW
+		if row.meta != "" {
+			p.textRight(dc, box(max(tx, metaLeft), r.Top, listRight-max(tx, metaLeft), rowH), p.status, pal.Text3, truncateStrText(dc, p.status, row.meta, metaW))
+		}
+		// 主词最大宽度：为元信息留出 16px 安全间隙，禁止叠字。
+		maxMainW := metaLeft - tx - px(16)
+		if maxMainW < px(24) {
+			maxMainW = px(24)
 		}
 		ink := pal.Text
 		x := tx
-		draw := func(text string, font uintptr, color uint32) {
-			if text == "" {
-				return
+		// 逐字符绘制以支持命中高亮 + 超长省略。
+		truncated := false
+		ellipsisW := textWidth(dc, p.tableMono, "…")
+		runes := []rune(row.label)
+		for ri, ch := range runes {
+			font := p.tableMono
+			color := ink
+			if row.matchLn > 0 && ri >= row.matchAt && ri < row.matchAt+row.matchLn {
+				font, color = p.code, pal.Accent
 			}
-			w := textWidth(dc, font, text)
-			p.textLeft(dc, box(x, r.Top, w+px(2), rowH), font, color, text)
+			w := textWidth(dc, font, string(ch))
+			if x-tx+w > maxMainW-ellipsisW && ri < len(runes)-1 {
+				truncated = true
+				break
+			}
+			p.textLeft(dc, box(x, r.Top, w+px(2), rowH), font, color, string(ch))
 			x += w
 		}
-		draw(before, p.tableMono, ink)
-		draw(match, p.code, pal.Accent)
-		draw(after, p.tableMono, ink)
-		if row.meta != "" {
-			p.textRight(dc, box(tx, r.Top, listRight-tx-px(8), rowH), p.status, pal.Text3, row.meta)
+		if truncated {
+			p.textLeft(dc, box(x, r.Top, ellipsisW+px(2), rowH), p.tableMono, ink, "…")
 		}
 		cp.rowRects = append(cp.rowRects, r)
 		y += rowH
@@ -274,26 +286,59 @@ func (d *nativeWindow) paintCompletionPopup(dc uintptr) {
 		thumb := box(track.Left, track.Top+off, px(6), thumbH)
 		aaFillRoundRect(dc, p, thumb, px(3), pal.BorderStrong)
 	}
-	if len(cp.rows) > 0 && cp.sel >= 0 && cp.sel < len(cp.rows) && cp.rows[cp.sel].kind != sqltext.CompletionKeyword {
-		bar := box(cp.rect.Left, cp.rect.Bottom-px(25), cp.rect.Right-cp.rect.Left, px(25))
-		aaFillRoundRect(dc, p, bar, px(0), pal.Surface2)
-		p.hLine(dc, bar.Left, bar.Top, bar.Right-bar.Left, pal.Border)
+	if len(cp.rows) > 0 && cp.sel >= 0 && cp.sel < len(cp.rows) {
 		row := cp.rows[cp.sel]
-		detail := row.comment
-		if detail != "" && row.meta != "" {
-			detail += " — " + row.meta
-		}
-		if detail == "" {
-			if row.detail != "" {
+		detail := ""
+		switch row.kind {
+		case sqltext.CompletionColumn:
+			// 只展示注释；类型/可空性已在行内右侧，不再重复。
+			detail = row.comment
+		case sqltext.CompletionTable:
+			path := row.label
+			if row.meta != "" && !strings.ContainsAny(row.meta, " ") {
+				path = row.meta + "." + row.label
+			}
+			detail = path
+			if row.comment != "" {
+				detail += " · " + row.comment
+			}
+		case sqltext.CompletionFunction, sqltext.CompletionProcedure:
+			detail = row.comment
+			if detail == "" {
 				detail = row.detail
-			} else {
-				detail = row.label
 			}
 		}
-		p.textLeft(dc, box(bar.Left+px(10), bar.Top, bar.Right-bar.Left-px(150), bar.Bottom-bar.Top), p.status, pal.Text2, detail)
-		p.textRight(dc, box(bar.Left, bar.Top, bar.Right-bar.Left-px(10), bar.Bottom-bar.Top), p.status, pal.Text3, "Tab / Enter 补全")
+		if detail != "" {
+			bar := box(cp.rect.Left, cp.rect.Bottom-px(25), cp.rect.Right-cp.rect.Left, px(25))
+			aaFillRoundRect(dc, p, bar, px(0), pal.Surface2)
+			p.hLine(dc, bar.Left, bar.Top, bar.Right-bar.Left, pal.Border)
+			p.textLeft(dc, box(bar.Left+px(10), bar.Top, bar.Right-bar.Left-px(150), bar.Bottom-bar.Top), p.status, pal.Text2, detail)
+			p.textRight(dc, box(bar.Left, bar.Top, bar.Right-bar.Left-px(10), bar.Bottom-bar.Top), p.status, pal.Text3, "Tab / Enter 补全")
+		}
 	}
 }
+func truncateStrText(dc uintptr, font uintptr, text string, maxW int32) string {
+	if maxW <= 0 || text == "" {
+		return ""
+	}
+	if textWidth(dc, font, text) <= maxW {
+		return text
+	}
+	ellipsis := "…"
+	ellipsisW := textWidth(dc, font, ellipsis)
+	var b []rune
+	for _, ch := range text {
+		next := string(b) + string(ch)
+		if textWidth(dc, font, next)+ellipsisW > maxW {
+			break
+		}
+		b = append(b, ch)
+	}
+	return string(b) + ellipsis
+}
+
+var compSetWindowPos = user32.NewProc("SetWindowPos")
+
 func completionBadgeColors(kind sqltext.CompletionKind, pal wsPalette) (bg, fg uint32) {
 	switch kind {
 	case sqltext.CompletionColumn:
@@ -322,84 +367,7 @@ func completionBadgeLetter(kind sqltext.CompletionKind) string {
 	return "S"
 }
 
-// compPopupProc 候选窗过程：不抢焦点、NOACTIVATE。
-func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
-	var d *nativeWindow
-	if v, ok := compOwners.Load(hwnd); ok {
-		d, _ = v.(*nativeWindow)
-	}
-	switch msg {
-	case 0x0021: // WM_MOUSEACTIVATE
-		return 3 // MA_NOACTIVATE
-	case 0x000F:
-		var ps struct {
-			Hdc       uintptr
-			Erase     int32
-			RcPaint   wapi.RECT
-			Restore   int32
-			IncUpdate int32
-			Reserved  [32]byte
-		}
-		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
-		if dc != 0 && d != nil {
-			w, h := int32(d.completionPopup.rect.Right), int32(d.completionPopup.rect.Bottom)
-			popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintCompletionPopup(mem) })
-		}
-		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
-		return 0
-	case 0x0200:
-		if d != nil {
-			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			hover := -1
-			for i, r := range d.completionPopup.rowRects {
-				if inside(r, x, y) {
-					hover = i
-					break
-				}
-			}
-			if hover != d.completionPopup.hover {
-				d.completionPopup.hover = hover
-				invalidatePopup(hwnd, nil)
-			}
-		}
-		return 0
-	case 0x0202: // LBUTTONUP：先选中，再次点击已选中项才补全
-		if d != nil && d.completionPopup.hover >= 0 {
-			cp := &d.completionPopup
-			target := cp.scroll + cp.hover
-			if target != cp.sel {
-				cp.sel = target
-				invalidatePopup(hwnd, nil)
-			} else {
-				d.commitCompletionSelection()
-			}
-		}
-		return 0
-	case 0x0203: // LBUTTONDBLCLK：双击直接补全
-		if d != nil && d.completionPopup.hover >= 0 {
-			d.completionPopup.sel = d.completionPopup.scroll + d.completionPopup.hover
-			d.commitCompletionSelection()
-		}
-		return 0
-	case 0x020A: // WHEEL：滚动候选
-		if d != nil {
-			cp := &d.completionPopup
-			delta := int32(int16(uint16(wParam >> 16)))
-			maxScroll := max(0, len(cp.rows)-8)
-			step := int(delta / 120)
-			cp.scroll = max(0, min(maxScroll, cp.scroll-step))
-			invalidatePopup(hwnd, nil)
-		}
-		return 0
-	case 0x0002:
-		releasePopupBuffer(hwnd)
-		return 0
-	}
-	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
-	return ret
-}
-
-// showCompletionPopup 依据当前建议打开候选窗（词首对齐）。
+// showCompletionPopup 依据当前建议打开/原地更新候选窗（词首对齐）。
 func (d *nativeWindow) showCompletionPopup(v *sqlCompletionView) {
 	if v == nil || v.pane == nil || len(v.labels) == 0 {
 		d.closeCompletionPopup()
@@ -409,7 +377,6 @@ func (d *nativeWindow) showCompletionPopup(v *sqlCompletionView) {
 	if v.ctx.Start >= 0 && v.ctx.End >= v.ctx.Start && v.ctx.End <= len(v.text) {
 		prefix = v.text[v.ctx.Start:v.ctx.End]
 	}
-	// 精确匹配唯一候选时自动收起，避免无意义遮挡。
 	if len(v.labels) == 1 {
 		exact := v.labels[0]
 		if item, ok := v.items[exact]; ok {
@@ -444,44 +411,58 @@ func (d *nativeWindow) showCompletionPopup(v *sqlCompletionView) {
 	v.pane.BeginCustomCompletion(d.completionNavHandler)
 }
 
-// completionNavHandler 处理候选窗键盘：方向键翻页、Tab/Enter 补全、Esc 关闭。
 func (d *nativeWindow) completionNavHandler(kind int) bool {
 	cp := &d.completionPopup
 	if !cp.open {
 		return false
 	}
 	switch kind {
-	case 0x26: // Up
+	case 0x26:
 		if cp.sel > 0 {
 			cp.sel--
 			d.ensureCompletionVisible()
 		}
 		return true
-	case 0x28: // Down
+	case 0x28:
 		if cp.sel < len(cp.rows)-1 {
 			cp.sel++
 			d.ensureCompletionVisible()
 		}
 		return true
-	case 0x21: // PageUp
+	case 0x21:
 		cp.sel = max(0, cp.sel-8)
 		d.ensureCompletionVisible()
 		return true
-	case 0x22: // PageDown
+	case 0x22:
 		cp.sel = min(len(cp.rows)-1, cp.sel+8)
 		d.ensureCompletionVisible()
 		return true
-	case 5: // Tab / Enter
+	case 5:
 		d.commitCompletionSelection()
 		return true
-	case 6: // Esc
+	case 6:
 		d.dismissSQLCompletion()
 		return true
 	}
 	return false
 }
 
-// commitCompletionSelection 用当前选中候选项替换正在输入的单词。
+func (d *nativeWindow) ensureCompletionVisible() {
+	cp := &d.completionPopup
+	if !cp.open {
+		return
+	}
+	if cp.sel < cp.scroll {
+		cp.scroll = cp.sel
+	}
+	if cp.sel >= cp.scroll+8 {
+		cp.scroll = cp.sel - 7
+	}
+	maxScroll := max(0, len(cp.rows)-8)
+	cp.scroll = max(0, min(maxScroll, cp.scroll))
+	invalidatePopup(cp.hwnd, nil)
+}
+
 func (d *nativeWindow) commitCompletionSelection() {
 	v := d.sqlCompletion.view
 	cp := d.completionPopup
@@ -492,7 +473,6 @@ func (d *nativeWindow) commitCompletionSelection() {
 	label := cp.rows[cp.sel].label
 	item, ok := v.items[label]
 	if !ok {
-		// 带限定名的候选回退到原标签匹配。
 		for _, it := range v.items {
 			if it.Qualifier+"."+it.Name == label || it.Name == label {
 				item, ok = it, true
@@ -513,21 +493,78 @@ func (d *nativeWindow) commitCompletionSelection() {
 	}
 }
 
-// ensureCompletionVisible 让选中项保持在 8 行视口内并重绘。
-func (d *nativeWindow) ensureCompletionVisible() {
-	cp := &d.completionPopup
-	if !cp.open {
-		return
+func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := compOwners.Load(hwnd); ok {
+		d, _ = v.(*nativeWindow)
 	}
-	if cp.sel < cp.scroll {
-		cp.scroll = cp.sel
+	switch msg {
+	case 0x0021:
+		return 3
+	case 0x000F:
+		var ps struct {
+			Hdc       uintptr
+			Erase     int32
+			RcPaint   wapi.RECT
+			Restore   int32
+			IncUpdate int32
+			Reserved  [32]byte
+		}
+		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		if dc != 0 && d != nil {
+			w, h := int32(d.completionPopup.rect.Right), int32(d.completionPopup.rect.Bottom)
+			popupPaintBuffered(hwnd, dc, w, h, func(mem uintptr) { d.paintCompletionPopup(mem) })
+		}
+		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		return 0
+	case 0x0200:
+		if d != nil {
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			hover := -1
+			for i, r := range d.completionPopup.rowRects {
+				if inside(r, x, y) {
+					hover = i
+					break
+				}
+			}
+			if hover != d.completionPopup.hover {
+				d.completionPopup.hover = hover
+				invalidatePopup(hwnd, nil)
+			}
+		}
+		return 0
+	case 0x0202:
+		if d != nil && d.completionPopup.hover >= 0 {
+			cp := &d.completionPopup
+			target := cp.scroll + cp.hover
+			if target != cp.sel {
+				cp.sel = target
+				invalidatePopup(hwnd, nil)
+			} else {
+				d.commitCompletionSelection()
+			}
+		}
+		return 0
+	case 0x0203:
+		if d != nil && d.completionPopup.hover >= 0 {
+			d.completionPopup.sel = d.completionPopup.scroll + d.completionPopup.hover
+			d.commitCompletionSelection()
+		}
+		return 0
+	case 0x020A:
+		if d != nil {
+			cp := &d.completionPopup
+			delta := int32(int16(uint16(wParam >> 16)))
+			maxScroll := max(0, len(cp.rows)-8)
+			step := int(delta / 120)
+			cp.scroll = max(0, min(maxScroll, cp.scroll-step))
+			invalidatePopup(hwnd, nil)
+		}
+		return 0
+	case 0x0002:
+		releasePopupBuffer(hwnd)
+		return 0
 	}
-	if cp.sel >= cp.scroll+8 {
-		cp.scroll = cp.sel - 7
-	}
-	maxScroll := max(0, len(cp.rows)-8)
-	cp.scroll = max(0, min(maxScroll, cp.scroll))
-	invalidatePopup(cp.hwnd, nil)
+	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
+	return ret
 }
-
-var compSetWindowPos = user32.NewProc("SetWindowPos")

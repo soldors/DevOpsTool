@@ -381,6 +381,20 @@ func (d *nativeWindow) onSQLCompletionBrowse(ev core.Event) bool {
 func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bool) {
 	var items []sqltext.CompletionItem
 	ctx := v.ctx
+	// 原地增量过滤：已显示弹窗且前缀继续延伸时，直接过滤本地候选，不闪灭。
+	if d.completionPopup.open && len(d.completionAll) > 0 && len(ctx.Prefix) >= len(d.completionPrefix) &&
+		strings.HasPrefix(strings.ToLower(ctx.Prefix), strings.ToLower(d.completionPrefix)) {
+		lower := strings.ToLower(ctx.Prefix)
+		filtered := make([]sqltext.CompletionItem, 0, len(d.completionAll))
+		for _, it := range d.completionAll {
+			if strings.Contains(strings.ToLower(it.Name), lower) {
+				filtered = append(filtered, it)
+			}
+		}
+		if len(filtered) > 0 && d.applyCompletionItems(v, ctx, filtered) {
+			return
+		}
+	}
 	now := time.Now()
 	for _, key := range v.requests {
 		if key.req.List == browse.CompletionColumns {
@@ -411,7 +425,10 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 		}
 	}
 	suggestions := ctx.Suggest(items, sqlCompletionLimit)
-	d.rankCompletionItems(&ctx, suggestions)
+	d.rankCompletionItemsScored(&ctx, completionClause(v.text, ctx.Start), suggestions)
+	suggestions = filterCompletionDialect(suggestions, string(v.target.Driver))
+	d.completionAll = append(d.completionAll[:0], suggestions...)
+	d.completionPrefix = ctx.Prefix
 	byLabel := make(map[string]sqltext.CompletionItem, len(suggestions))
 	labels := make([]string, 0, len(suggestions))
 	for _, item := range suggestions {
@@ -600,4 +617,140 @@ func (d *nativeWindow) rankCompletionItems(ctx *sqltext.CompletionContext, items
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
+}
+
+// applyCompletionItems 用候选集原地刷新弹窗（共享去重/编辑跳过逻辑）。
+func (d *nativeWindow) applyCompletionItems(v *sqlCompletionView, ctx sqltext.CompletionContext, items []sqltext.CompletionItem) bool {
+	byLabel := make(map[string]sqltext.CompletionItem, len(items))
+	labels := make([]string, 0, len(items))
+	for _, item := range items {
+		edit, cursor, follow := sqlCompletionEdit(ctx, item, v.text)
+		if edit == v.text[ctx.Start:ctx.End] && cursor == ctx.Caret && !follow {
+			continue
+		}
+		label := sqlCompletionLabel(item)
+		if _, duplicate := byLabel[label]; duplicate {
+			continue
+		}
+		labels = append(labels, label)
+		byLabel[label] = item
+	}
+	if len(labels) == 0 {
+		return false
+	}
+	v.labels, v.items = labels, byLabel
+	d.showCompletionPopup(v)
+	return true
+}
+
+// completionClause 粗略识别光标所在子句，用于候选加权。
+func completionClause(text string, pos int) string {
+	if pos < 0 || pos > len(text) {
+		return ""
+	}
+	head := strings.ToUpper(text[:pos])
+	words := strings.FieldsFunc(head, func(r rune) bool {
+		return !(r >= 'A' && r <= 'Z') && r != ' ' && r != '\n' && r != '\t'
+	})
+	clause := ""
+	for i := len(words) - 1; i >= 0; i-- {
+		w := strings.TrimSpace(words[i])
+		switch w {
+		case "WHERE", "ON", "GROUP", "ORDER", "SELECT", "FROM", "JOIN", "HAVING":
+			return w
+		}
+	}
+	return clause
+}
+
+// filterCompletionDialect 剔除与当前连接方言不符的内置函数/关键字。
+func filterCompletionDialect(items []sqltext.CompletionItem, driver string) []sqltext.CompletionItem {
+	if driver == "" {
+		return items // 未知方言：不做过滤（测试/未绑定标签）
+	}
+	allowPG := driver == "postgres"
+	out := items[:0]
+	for _, it := range items {
+		switch it.Detail {
+		case "PostgreSQL":
+			if !allowPG {
+				continue
+			}
+		case "T-SQL", "MSSQL":
+			if allowPG {
+				continue
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// rankCompletionItemsScored 子句上下文加权：强匹配关键字 > 匹配度 > 常用度 > 长度/字典序。
+func (d *nativeWindow) rankCompletionItemsScored(ctx *sqltext.CompletionContext, clause string, items []sqltext.CompletionItem) {
+	if ctx == nil || len(items) < 2 {
+		return
+	}
+	prefix := strings.ToLower(ctx.Prefix)
+	strong := map[string]int{}
+	switch clause {
+	case "SELECT":
+		for _, kw := range []string{"FROM", "AS", "DISTINCT", "CASE"} {
+			strong[kw] = 1
+		}
+	case "FROM", "JOIN":
+		for _, kw := range []string{"WHERE", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "ON", "GROUP", "ORDER", "HAVING", "UNION", "AS"} {
+			strong[kw] = 1
+		}
+	case "WHERE", "ON", "HAVING", "GROUP", "ORDER":
+		for _, kw := range []string{"AND", "OR", "IN", "IS", "LIKE", "BETWEEN", "ASC", "DESC"} {
+			strong[kw] = 1
+		}
+	}
+	common := map[string]int{"WHERE": 5, "FROM": 5, "SELECT": 5, "JOIN": 4, "GROUP": 4, "ORDER": 4,
+		"AND": 3, "OR": 3, "ON": 3, "AS": 3, "UNION": 3, "WHEN": 1, "WITH": 1, "WINDOW": 1}
+	tier := func(it sqltext.CompletionItem) int {
+		name := strings.ToLower(it.Name)
+		switch {
+		case strings.HasPrefix(name, prefix):
+			return 0
+		case prefix != "" && strings.Contains(name, prefix):
+			return 2
+		}
+		return 1
+	}
+	type scored struct {
+		item  sqltext.CompletionItem
+		score int
+	}
+	ranked := make([]scored, len(items))
+	for i, it := range items {
+		s := tier(it) * 100
+		if it.Kind == sqltext.CompletionColumn && len(ctx.Sources) > 0 &&
+			(clause == "WHERE" || clause == "ON" || clause == "SELECT" || clause == "GROUP" || clause == "ORDER") {
+			s -= 50 // 真实列优先
+		}
+		if strong[strings.ToUpper(it.Name)] > 0 {
+			s -= 40
+		}
+		if n, ok := common[strings.ToUpper(it.Name)]; ok {
+			s -= n
+		}
+		if it.Kind == sqltext.CompletionAlias {
+			s += 30
+		}
+		ranked[i] = scored{item: it, score: s}
+	}
+	sort.SliceStable(ranked, func(i, j int) bool {
+		if ranked[i].score != ranked[j].score {
+			return ranked[i].score < ranked[j].score
+		}
+		if len(ranked[i].item.Name) != len(ranked[j].item.Name) {
+			return len(ranked[i].item.Name) < len(ranked[j].item.Name)
+		}
+		return strings.ToLower(ranked[i].item.Name) < strings.ToLower(ranked[j].item.Name)
+	})
+	for i := range items {
+		items[i] = ranked[i].item
+	}
 }

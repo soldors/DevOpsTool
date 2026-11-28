@@ -326,7 +326,7 @@ func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionCon
 		}
 	}
 	for _, scope := range scopes {
-		sources = append(sources, completionSources(completionBranch(tokens, scope, caret), scope, groups, ctes)...)
+		sources = append(sources, completionSources(completionBranch(tokens, scope, caret), scope, groups, ctes, caret)...)
 	}
 	switch result.Mode {
 	case CompleteRelation:
@@ -491,7 +491,7 @@ func validAlias(t completionToken) bool {
 	return t.quoted || !unicode.IsDigit(first)
 }
 
-func completionSources(tokens []completionToken, group int, groups []completionGroup, ctes map[string][]string) []CompletionSource {
+func completionSources(tokens []completionToken, group int, groups []completionGroup, ctes map[string][]string, caret int) []CompletionSource {
 	top := completionTop(tokens, group)
 	var result []CompletionSource
 	fromList := false
@@ -543,7 +543,10 @@ func completionSources(tokens []completionToken, group int, groups []completionG
 			j++
 		}
 		if t.keyword() != "into" && j < len(top) && validAlias(top[j]) {
-			s.Alias = top[j].name
+			// 光标正在输入的词（如 wh|）不能被误判为表别名。
+			if !(top[j].from <= caret && caret <= top[j].to) {
+				s.Alias = top[j].name
+			}
 		}
 		if s.Alias == "" {
 			s.Alias = s.Table
@@ -599,6 +602,10 @@ func (c CompletionContext) Suggest(metadata []CompletionItem, limit int) []Compl
 	all := append(append([]CompletionItem(nil), c.LocalItems...), metadata...)
 	if c.Mode == CompleteExpression {
 		for _, source := range c.Sources {
+			// 未显式声明别名的原表名不作为「别名」候选。
+			if source.Alias == "" || source.Alias == source.Table {
+				continue
+			}
 			all = append(all, CompletionItem{Name: source.Alias, Kind: CompletionAlias, Detail: source.Table})
 		}
 	}

@@ -20,6 +20,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/core/browse"
+	sqltext "opstool/internal/core/sqltext"
 	"opstool/internal/editor"
 )
 
@@ -59,6 +60,8 @@ type nativeWindow struct {
 	drawerStartX        int32
 	drawerBaseW         int32
 	completionPopup     completionPopup
+	completionAll       []sqltext.CompletionItem
+	completionPrefix    string
 	cellViewText        string
 	cellViewLines       []string
 	dbCache             map[string][]string
