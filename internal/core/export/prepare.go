@@ -42,39 +42,49 @@ type csvProjection struct {
 // resolveProjection 是 Prepare 与实际写入共用的投影解析与校验。
 // nil 表示全部；显式空切片表示零行或零列。重复的有效索引保持原顺序。
 func resolveProjection(req Request, stage string) (csvProjection, *core.Error) {
-	projection := csvProjection{}
+	projection := csvProjection{order: req.Order, columns: req.Columns}
 	if req.Snapshot == nil {
 		return projection, core.NewError(core.ErrInvalid, stage, "缺少结果快照", nil)
 	}
-	if req.Columns == nil {
-		projection.columns = make([]int, len(req.Snapshot.Columns))
-		for i := range projection.columns {
-			projection.columns[i] = i
-		}
-	} else {
-		projection.columns = make([]int, len(req.Columns))
-		for i, column := range req.Columns {
-			if column < 0 || column >= len(req.Snapshot.Columns) {
-				return csvProjection{}, core.NewError(core.ErrInvalid, stage, "导出列不存在", nil)
-			}
-			projection.columns[i] = column
+	for _, column := range req.Columns {
+		if column < 0 || column >= len(req.Snapshot.Columns) {
+			return csvProjection{}, core.NewError(core.ErrInvalid, stage, "导出列不存在", nil)
 		}
 	}
-	if req.Order == nil {
-		projection.order = make([]int, len(req.Snapshot.Rows))
-		for i := range projection.order {
-			projection.order[i] = i
-		}
-	} else {
-		projection.order = make([]int, len(req.Order))
-		for i, row := range req.Order {
-			if row < 0 || row >= len(req.Snapshot.Rows) {
-				return csvProjection{}, core.NewError(core.ErrInvalid, stage, "行号超出快照范围", nil)
-			}
-			projection.order[i] = row
+	for _, row := range req.Order {
+		if row < 0 || row >= len(req.Snapshot.Rows) {
+			return csvProjection{}, core.NewError(core.ErrInvalid, stage, "行号超出快照范围", nil)
 		}
 	}
 	return projection, nil
+}
+
+func (p csvProjection) rowCount(total int) int {
+	if p.order == nil {
+		return total
+	}
+	return len(p.order)
+}
+
+func (p csvProjection) columnCount(total int) int {
+	if p.columns == nil {
+		return total
+	}
+	return len(p.columns)
+}
+
+func (p csvProjection) rowAt(position int) int {
+	if p.order == nil {
+		return position
+	}
+	return p.order[position]
+}
+
+func (p csvProjection) columnAt(position int) int {
+	if p.columns == nil {
+		return position
+	}
+	return p.columns[position]
 }
 
 // Prepare 计算导出准备信息；只读取快照与目标路径，不写文件、不发起数据库请求。
@@ -91,41 +101,48 @@ func prepare(req Request, projection csvProjection) (Preparation, *core.Error) {
 	prep.RunID = req.Snapshot.RunID
 	prep.Target = req.Snapshot.Target
 	prep.Truncated = req.Snapshot.Truncated
-	prep.Rows = len(projection.order)
-	prep.Columns = make([]string, len(projection.columns))
-	for i, column := range projection.columns {
-		prep.Columns[i] = req.Snapshot.Columns[column].Name
+	prep.Rows = projection.rowCount(len(req.Snapshot.Rows))
+	prep.Columns = make([]string, projection.columnCount(len(req.Snapshot.Columns)))
+	for i := range prep.Columns {
+		prep.Columns[i] = req.Snapshot.Columns[projection.columnAt(i)].Name
 	}
 	prep.EstimatedBytes = 3 // UTF-8 BOM
 	if prep.IncludeHeader {
-		header := make([]string, len(prep.Columns))
+		prep.EstimatedBytes += 2 // CRLF
 		for i, name := range prep.Columns {
-			header[i] = formulaGuard(name)
-			if header[i] != name {
+			if i > 0 {
+				prep.EstimatedBytes++
+			}
+			guarded := formulaGuard(name)
+			if guarded != name {
 				prep.Guarded++
 			}
+			prep.EstimatedBytes += csvFieldBytes(guarded)
 		}
-		prep.EstimatedBytes += csvLineBytes(header)
 	}
-	for _, rowIndex := range projection.order {
-		row := req.Snapshot.Rows[rowIndex]
-		fields := make([]string, len(projection.columns))
+	for position := 0; position < prep.Rows; position++ {
+		row := req.Snapshot.Rows[projection.rowAt(position)]
 		short := false
-		for i, column := range projection.columns {
+		prep.EstimatedBytes += 2 // CRLF
+		for i := 0; i < len(prep.Columns); i++ {
+			if i > 0 {
+				prep.EstimatedBytes++
+			}
+			column := projection.columnAt(i)
 			if column >= len(row) {
 				short = true
 				continue
 			}
 			text := csvCellText(row[column])
-			fields[i] = formulaGuard(text)
-			if fields[i] != text {
+			guarded := formulaGuard(text)
+			if guarded != text {
 				prep.Guarded++
 			}
+			prep.EstimatedBytes += csvFieldBytes(guarded)
 		}
 		if short && !containsProblem(prep.Problems, "short-row") {
 			prep.Problems = append(prep.Problems, "short-row")
 		}
-		prep.EstimatedBytes += csvLineBytes(fields)
 	}
 	if info, err := os.Stat(req.TargetPath); err == nil {
 		if info.IsDir() {
@@ -153,16 +170,10 @@ func csvCellText(cell core.Cell) string {
 	return cell.Text
 }
 
-func csvLineBytes(fields []string) int64 {
-	size := int64(2) // CRLF
-	for i, field := range fields {
-		if i > 0 {
-			size++
-		}
-		size += int64(len(field))
-		if strings.ContainsAny(field, ",\"\r\n") {
-			size += 2 + int64(strings.Count(field, "\""))
-		}
+func csvFieldBytes(field string) int64 {
+	size := int64(len(field))
+	if strings.ContainsAny(field, ",\"\r\n") {
+		size += 2 + int64(strings.Count(field, "\""))
 	}
 	return size
 }

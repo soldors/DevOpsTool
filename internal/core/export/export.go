@@ -351,41 +351,23 @@ func writeCSV(ctx context.Context, w *bufio.Writer, req Request, projection csvP
 	} else {
 		bytes += int64(n)
 	}
-	writeLine := func(fields []string) *core.Error {
-		line := encodeCSVLine(fields) + "\r\n"
-		n, err := w.WriteString(line)
-		bytes += int64(n)
-		if err != nil {
-			return core.NewError(core.ErrStorage, "export.write", "写入失败", err)
-		}
-		return nil
-	}
 	if req.IncludeHeader {
-		header := make([]string, len(columns))
-		for i, col := range columns {
-			header[i] = formulaGuard(snap.Columns[col].Name)
-		}
-		if err := writeLine(header); err != nil {
-			return 0, bytes, err
+		n, err := writeCSVHeader(w, snap.Columns, columns)
+		bytes += n
+		if err != nil {
+			return 0, bytes, core.NewError(core.ErrStorage, "export.write", "写入失败", err)
 		}
 	}
 	var written int64
-	for _, rowIdx := range projection.order {
+	rowCount := projection.rowCount(len(snap.Rows))
+	for position := 0; position < rowCount; position++ {
 		if ctx.Err() != nil {
 			return written, bytes, nil // 取消：调用方依据 ctx 状态收尾
 		}
-		row := snap.Rows[rowIdx]
-		fields := make([]string, len(columns))
-		for i, col := range columns {
-			if col >= len(row) {
-				// G47 回归修复：行短于列数时输出空字段，不再越界。
-				fields[i] = formulaGuard("")
-				continue
-			}
-			fields[i] = formulaGuard(csvCellText(row[col]))
-		}
-		if err := writeLine(fields); err != nil {
-			return written, bytes, err
+		n, err := writeCSVRow(w, snap.Rows[projection.rowAt(position)], columns, len(snap.Columns))
+		bytes += n
+		if err != nil {
+			return written, bytes, core.NewError(core.ErrStorage, "export.write", "写入失败", err)
 		}
 		written++
 		if onRow != nil {
@@ -395,22 +377,104 @@ func writeCSV(ctx context.Context, w *bufio.Writer, req Request, projection csvP
 	return written, bytes, nil
 }
 
-// encodeCSVLine 按 RFC 4180 编码一行（不含行结束符）。
-func encodeCSVLine(fields []string) string {
-	var b strings.Builder
-	for i, f := range fields {
-		if i > 0 {
-			b.WriteByte(',')
+func writeCSVHeader(w *bufio.Writer, columns []core.Column, indexes []int) (int64, error) {
+	var total int64
+	count := len(indexes)
+	if indexes == nil {
+		count = len(columns)
+	}
+	for i := 0; i < count; i++ {
+		column := i
+		if indexes != nil {
+			column = indexes[i]
 		}
-		if strings.ContainsAny(f, ",\"\r\n") {
-			b.WriteByte('"')
-			b.WriteString(strings.ReplaceAll(f, `"`, `""`))
-			b.WriteByte('"')
-		} else {
-			b.WriteString(f)
+		if i > 0 {
+			if err := w.WriteByte(','); err != nil {
+				return total, err
+			}
+			total++
+		}
+		n, err := writeCSVField(w, formulaGuard(columns[column].Name))
+		total += n
+		if err != nil {
+			return total, err
 		}
 	}
-	return b.String()
+	if _, err := w.WriteString("\r\n"); err != nil {
+		return total, err
+	}
+	return total + 2, nil
+}
+
+func writeCSVRow(w *bufio.Writer, row core.Row, columns []int, totalColumns int) (int64, error) {
+	var total int64
+	count := len(columns)
+	if columns == nil {
+		count = totalColumns
+	}
+	for i := 0; i < count; i++ {
+		column := i
+		if columns != nil {
+			column = columns[i]
+		}
+		if i > 0 {
+			if err := w.WriteByte(','); err != nil {
+				return total, err
+			}
+			total++
+		}
+		field := ""
+		if column < len(row) {
+			field = csvCellText(row[column])
+		}
+		n, err := writeCSVField(w, formulaGuard(field))
+		total += n
+		if err != nil {
+			return total, err
+		}
+	}
+	if _, err := w.WriteString("\r\n"); err != nil {
+		return total, err
+	}
+	return total + 2, nil
+}
+
+func writeCSVField(w *bufio.Writer, field string) (int64, error) {
+	if !strings.ContainsAny(field, ",\"\r\n") {
+		n, err := w.WriteString(field)
+		return int64(n), err
+	}
+	var total int64
+	if err := w.WriteByte('"'); err != nil {
+		return total, err
+	}
+	total++
+	start := 0
+	for i := 0; i < len(field); i++ {
+		if field[i] != '"' {
+			continue
+		}
+		n, err := w.WriteString(field[start:i])
+		total += int64(n)
+		if err != nil {
+			return total, err
+		}
+		n, err = w.WriteString("\"\"")
+		total += int64(n)
+		if err != nil {
+			return total, err
+		}
+		start = i + 1
+	}
+	n, err := w.WriteString(field[start:])
+	total += int64(n)
+	if err != nil {
+		return total, err
+	}
+	if err := w.WriteByte('"'); err != nil {
+		return total, err
+	}
+	return total + 1, nil
 }
 
 // formulaGuard 防护表格软件公式注入。

@@ -294,6 +294,13 @@ func (v *View) Rows() []PageRow {
 	return v.Page(0, len(v.order))
 }
 
+// Order 返回当前可见行序的副本，避免导出前构造 PageRow 数组。
+func (v *View) Order() []int {
+	out := make([]int, len(v.order))
+	copy(out, v.order)
+	return out
+}
+
 // RowIndexOf 报告 RowID 在当前顺序中的位置（显示行号）。
 func (v *View) RowIndexOf(id string) (int, bool) {
 	for pos, rowIdx := range v.order {

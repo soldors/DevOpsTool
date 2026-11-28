@@ -19,12 +19,11 @@ func Freeze(req Request) (*FrozenExport, *core.Error) {
 	if err := Validate(req); err != nil {
 		return nil, err
 	}
-	projection, err := resolveProjection(req, "export.freeze")
+	frozen := freezeRequest(req)
+	projection, err := resolveProjection(frozen, "export.freeze")
 	if err != nil {
 		return nil, err
 	}
-	frozen := req
-	frozen.Snapshot = cloneSnapshot(req.Snapshot)
 	frozen.Order = projection.order
 	frozen.Columns = projection.columns
 	return &FrozenExport{request: frozen, projection: projection}, nil
@@ -68,16 +67,16 @@ func (f *FrozenExport) Rows() int {
 	if f == nil {
 		return 0
 	}
-	return len(f.projection.order)
+	return f.projection.rowCount(len(f.request.Snapshot.Rows))
 }
 
 func (f *FrozenExport) Columns() []string {
 	if f == nil {
 		return nil
 	}
-	columns := make([]string, len(f.projection.columns))
-	for i, column := range f.projection.columns {
-		columns[i] = f.request.Snapshot.Columns[column].Name
+	columns := make([]string, f.projection.columnCount(len(f.request.Snapshot.Columns)))
+	for i := range columns {
+		columns[i] = f.request.Snapshot.Columns[f.projection.columnAt(i)].Name
 	}
 	return columns
 }
