@@ -185,6 +185,7 @@ type session struct {
 	durations     []int64
 	planText      string
 	planPending   bool
+	ctxSchema     string
 	autoCommit    bool
 	id            int
 	name          string

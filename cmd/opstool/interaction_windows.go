@@ -782,7 +782,7 @@ func (d *nativeWindow) dispatch(a action) {
 			d.openToolbarPopup("tabs", wapi.RECT{Left: pt.X, Top: pt.Y - d.px(26), Right: pt.X + d.px(22), Bottom: pt.Y})
 		}
 	case "tab-new":
-		d.newSession()
+		d.newQueryTab()
 	case "browse":
 		d.browseAsset(a.a)
 	case "explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",

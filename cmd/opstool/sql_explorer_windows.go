@@ -125,6 +125,7 @@ func (d *nativeWindow) explorerAsset(s *session, assetID string) {
 		e.nodes[rootID] = root
 	}
 	s.browse = assetID
+	d.explorerCtx = tabContext{ConnID: assetID, Database: record.Database, Schema: ""}
 	e.selected = rootID
 	d.toggleExplorerNode(s, root)
 }

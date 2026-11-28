@@ -18,6 +18,8 @@ import (
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
+
+	"opstool/internal/core/browse"
 	"opstool/internal/editor"
 )
 
@@ -47,6 +49,7 @@ type nativeWindow struct {
 	tabViewportW        int32
 	tabMaxScroll        int32
 	tabWidths           []int32
+	explorerCtx         tabContext
 	uiFav               map[string]bool
 	explorerWidth       int32
 	explorerDragging    bool
@@ -931,4 +934,77 @@ func (d *nativeWindow) tabActiveVisible() bool {
 		before += d.tabWidths[i] + d.px(2)
 	}
 	return before >= d.tabScroll && before+d.tabWidths[d.app.active] <= d.tabScroll+d.tabViewportW
+}
+
+// tabContext 是「下一次新建查询」使用的连接/库/Schema 上下文。
+type tabContext struct {
+	ConnID   string
+	Database string
+	Schema   string
+}
+
+// rememberNodeContext 记录左侧选中节点对应的连接/库/Schema，供新建查询绑定。
+func (d *nativeWindow) rememberNodeContext(s *session, n *explorerNode) {
+	if n == nil {
+		return
+	}
+	ctx := tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
+	switch n.entry.Kind {
+	case browse.ExplorerDatabase:
+		ctx.Database = n.entry.Name
+		if ctx.Database == "" {
+			ctx.Database = n.label
+		}
+		ctx.Schema = ""
+	case browse.ExplorerSchema:
+		ctx.Database = n.entry.Database
+		if ctx.Database == "" {
+			if parent := d.app.currentSession(); parent != nil {
+				if pn := parent.explorer.nodes[n.parent]; pn != nil {
+					ctx.Database = firstNonEmpty(pn.entry.Name, pn.label)
+				}
+			}
+		}
+		ctx.Schema = n.entry.Name
+		if ctx.Schema == "" {
+			ctx.Schema = n.label
+		}
+	}
+	if ctx.ConnID == "" {
+		return
+	}
+	d.explorerCtx = ctx
+	if s != nil && s.id >= 0 {
+		if ctx.Database != "" {
+			s.queryDatabase = ctx.Database
+		}
+		s.ctxSchema = ctx.Schema
+	}
+}
+
+// newQueryTab 按左侧选中上下文新建查询标签（无上下文时退回默认行为）。
+func (d *nativeWindow) newQueryTab() {
+	ctx := d.explorerCtx
+	if ctx.ConnID == "" {
+		if s := d.app.currentSession(); s != nil {
+			ctx = tabContext{ConnID: s.assetID, Database: s.queryDatabase, Schema: s.ctxSchema}
+		}
+	}
+	if ctx.ConnID == "" {
+		d.newSession()
+		return
+	}
+	d.newExplorerQuery(ctx.ConnID, ctx.Database, "查询", "")
+	if ns := d.app.currentSession(); ns != nil {
+		ns.ctxSchema = ctx.Schema
+	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }

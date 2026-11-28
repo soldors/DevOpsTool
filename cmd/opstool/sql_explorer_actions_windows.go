@@ -26,6 +26,12 @@ func (d *nativeWindow) explorerAction(a action) {
 		// 无标签页时点击连接卡片：直接新建绑定该连接的查询标签。
 		if a.kind == "explorer-select-conn" && a.a != "" {
 			d.newExplorerQuery(a.a, "", "查询", "")
+			if ns := d.app.currentSession(); ns != nil {
+				if ast := d.app.assetFor(a.a); ast != nil {
+					d.explorerCtx = tabContext{ConnID: a.a, Database: ast.db}
+					ns.ctxSchema = ""
+				}
+			}
 		}
 		return
 	}
