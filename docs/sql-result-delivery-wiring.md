@@ -83,3 +83,18 @@ $env:OPSTOOL_DELIVERY_PROFILE = '1'
 $env:OPSTOOL_DELIVERY_PROFILE_JSON = 'm3-resource.json'
 go test ./internal/core/export -run '^TestDeliveryResourceProfile$' -count=1 -v
 ```
+
+## 7. 双驱动正常入口验收
+
+`internal/adapters/mssql/m4_delivery_live_test.go` 与 `internal/adapters/postgres/m4_delivery_live_test.go` 通过 `exec.Service.Run → ResultSnapshot → result.View → export.Freeze/Prepare → StartSyncFrozen → encoding/csv 独立读回` 验收。覆盖原始顺序、筛选后精确数值重排、重名列、bigint/decimal、zoned time、二进制/ROWVERSION、中文/引号/换行、大字段、NULL/空串、源截断通知、预检与成功行数/字节一致、取消保留旧文件及同冻结对象重试。
+
+```powershell
+$env:OPSTOOL_MSSQL_LIVE = '1'
+$env:OPSTOOL_MSSQL_ALLOW_FIXTURE = '1'
+go test ./internal/adapters/mssql -run '^TestM4LiveFrozenDelivery$' -count=1 -v
+
+$env:OPSTOOL_PG_LIVE = '1'
+go test -tags live ./internal/adapters/postgres -run '^TestM4LiveFrozenDelivery$' -count=1 -v
+```
+
+SQL Server 使用唯一 LocalDB 实例和独立数据库，清理后核对实例与数据库均不存在；PostgreSQL 使用嵌入式 PG16、临时数据/运行目录和回环端口，清理后核对进程停止、目录删除、端口关闭。测试只使用隔离夹具，不读取生产数据，不记录凭据。
