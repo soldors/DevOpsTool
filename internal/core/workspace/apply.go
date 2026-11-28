@@ -38,8 +38,21 @@ const (
 type ApplyStage string
 
 const (
-	StageStaged  ApplyStage = "staged"  // 暂存与日志已写完，尚未替换任何文件
-	StageRenamed ApplyStage = "renamed" // 全部文件已替换，尚未写提交状态
+	StageStaged     ApplyStage = "staged"     // 暂存与"准备中"日志已写完（G89：尚未开始备份与替换）
+	StageBackups    ApplyStage = "backups"    // G89：每份备份就绪并校验后逐个触发
+	StageRenamed    ApplyStage = "renamed"    // 全部文件已替换，尚未写提交状态
+	StageCommitMark ApplyStage = "commitmark" // G89：提交标记落盘前（注入可模拟标记写入失败）
+)
+
+// 日志状态（G89 三态机）：preparing = 备份未齐、保证未替换任何目标；
+// ready = 备份齐备且校验、替换可能已开始；committed = 新配置已完整落盘。
+const (
+	journalStatePreparing = "preparing"
+	journalStateReady     = "ready"
+	journalStateCommitted = "committed"
+	// journalStateStaged 是旧版本日志状态（备份逐个惰性生成）：
+	// 恢复按 ready 处理（可重入回滚）。
+	journalStateStaged = "staged"
 )
 
 // ApplyOptions 控制应用行为；FaultInject 仅测试使用（返回错误即中止）。
@@ -312,7 +325,7 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 		return nil, core.NewError(core.ErrStorage, "workspace.apply", "无法创建暂存目录", err)
 	}
 	journal := importJournal{
-		Version: 1, State: "staged", StageDir: stageDir,
+		Version: 1, State: journalStatePreparing, StageDir: stageDir,
 		StartedAt: time.Now().UTC(), PackageDigest: pkg.Manifest.PackageDigest,
 	}
 	var files []journalFile
@@ -336,9 +349,8 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 		files = append(files, jf)
 	}
 	journal.Files = files
-	journalBytes, _ := json.MarshalIndent(journal, "", "  ")
 	journalPath := filepath.Join(targetDir, journalName)
-	if err := os.WriteFile(journalPath, journalBytes, 0o600); err != nil {
+	if err := writeJournalFile(journalPath, journal); err != nil {
 		os.RemoveAll(stageDir)
 		return nil, core.NewError(core.ErrStorage, "workspace.apply", "无法写入导入日志", err)
 	}
@@ -349,7 +361,9 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 			return nil, err
 		}
 	}
-	// G88：替换开始前，准备并校验全部备份（任一失败 → 零变更退出）。
+	// G89：替换开始前，准备并校验全部备份（任一失败 → 零变更退出，
+	// 仅清理本次已确认的暂存/预备材料）。此阶段日志始终为 preparing——
+	// 此处中断（含真实进程退出）恢复时保证目标文件未被改动。
 	for _, jf := range files {
 		if jf.Skip || !jf.HadOriginal {
 			continue
@@ -362,6 +376,18 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 			removePreparedMaterials(files, journalPath, stageDir)
 			return nil, core.NewError(core.ErrStorage, "workspace.apply", "备份校验失败: "+jf.Name, nil)
 		}
+		if opts.FaultInject != nil {
+			if err := opts.FaultInject(StageBackups); err != nil {
+				removePreparedMaterials(files, journalPath, stageDir)
+				return nil, err
+			}
+		}
+	}
+	// 全部备份就绪并校验：可靠落盘 ready 状态——此后才允许第一次替换。
+	journal.State = journalStateReady
+	if err := writeJournalFile(journalPath, journal); err != nil {
+		removePreparedMaterials(files, journalPath, stageDir)
+		return nil, core.NewError(core.ErrStorage, "workspace.apply", "无法写入备份就绪状态", err)
 	}
 	// 替换阶段：第一个文件开始替换后，任何失败必须完整回滚；
 	// 回滚失败则保留日志与备份（冷启动可恢复）并显式报错。
@@ -370,7 +396,7 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 			continue
 		}
 		if err := os.Rename(jf.StagedPath, jf.TargetPath); err != nil {
-			if rbErr := rollbackAll(files, journalPath); rbErr != nil {
+			if rbErr := rollbackAllChecked(files, journalPath); rbErr != nil {
 				return nil, core.NewError(core.ErrStorage, "workspace.apply",
 					"替换失败且回滚未完全完成，已保留恢复材料（导入日志/备份/暂存），请冷启动恢复", rbErr)
 			}
@@ -380,18 +406,25 @@ func Apply(pkg *Package, plan *Plan, targetDir string, opts ApplyOptions) (*Appl
 	}
 	if opts.FaultInject != nil {
 		if err := opts.FaultInject(StageRenamed); err != nil {
-			if rbErr := rollbackAll(files, journalPath); rbErr != nil {
+			if rbErr := rollbackAllChecked(files, journalPath); rbErr != nil {
 				return nil, core.NewError(core.ErrStorage, "workspace.apply",
 					"回滚未完全完成，已保留恢复材料（导入日志/备份/暂存），请冷启动恢复", rbErr)
 			}
 			os.RemoveAll(stageDir)
 			return nil, err
 		}
+		if err := opts.FaultInject(StageCommitMark); err != nil {
+			_ = err // 注入破坏提交标记落盘条件（如日志被目录占据）
+		}
 	}
-	// 提交点：写 committed 状态（此后恢复走前滚），清理备份与日志。
-	journal.State = "committed"
-	journalBytes, _ = json.MarshalIndent(journal, "", "  ")
-	_ = os.WriteFile(journalPath, journalBytes, 0o600) // 失败不影响已替换文件（前滚兜底）
+	// 提交点：写 committed 状态（此后恢复走前滚）。
+	journal.State = journalStateCommitted
+	if err := writeJournalFile(journalPath, journal); err != nil {
+		// G89：提交标记写入失败必须显式返回并保留恢复材料——
+		// 冷启动看到 ready 状态会回滚到完整旧配置，随后可重新导入。
+		return nil, core.NewError(core.ErrState, "workspace.apply",
+			"导入内容已替换，但提交标记写入失败：冷启动将恢复为旧配置，请重新导入", err)
+	}
 	for _, jf := range files {
 		if jf.BackupPath != "" {
 			os.Remove(jf.BackupPath)
@@ -507,33 +540,35 @@ func copyFile(src, dst string) error {
 
 // rollbackFiles 按日志回滚已替换文件（完整旧配置）。
 func rollbackFiles(files []journalFile, journalPath string) {
-	_ = rollbackAll(files, journalPath)
+	_ = rollbackAllChecked(files, journalPath)
 }
 
-// rollbackAll 回滚全部已替换文件并删除日志；返回首个失败（调用方
-// 决定是否保留恢复材料——回滚未完成时日志与备份不得删除）。
-func rollbackAll(files []journalFile, journalPath string) error {
-	var firstErr error
+// rollbackAllChecked 可重入回滚（G89）：恢复全部目标并校验成功之前
+// 不删除日志与备份；备份缺失视为"该文件已在先前恢复中还原"跳过；
+// 重复执行幂等。全部成功后才清理备份与日志。
+func rollbackAllChecked(files []journalFile, journalPath string) error {
 	for _, jf := range files {
 		if jf.Skip {
 			continue
 		}
-		var err error
 		if jf.HadOriginal {
-			err = copyFile(jf.BackupPath, jf.TargetPath)
+			if _, statErr := os.Stat(jf.BackupPath); errors.Is(statErr, os.ErrNotExist) {
+				continue // 已在先前恢复中还原（可重入）
+			}
+			if err := copyFile(jf.BackupPath, jf.TargetPath); err != nil {
+				return err
+			}
+			if !filesEqual(jf.BackupPath, jf.TargetPath) {
+				return core.NewError(core.ErrStorage, "workspace.rollback",
+					"回滚校验失败: "+jf.Name, nil)
+			}
 		} else {
-			err = os.Remove(jf.TargetPath)
-			if errors.Is(err, os.ErrNotExist) {
-				err = nil
+			if err := os.Remove(jf.TargetPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
 			}
 		}
-		if err != nil && firstErr == nil {
-			firstErr = err
-		}
 	}
-	if firstErr != nil {
-		return firstErr // 保留日志与备份供冷启动恢复
-	}
+	// 全部恢复并校验成功：清理备份材料与日志。
 	for _, jf := range files {
 		if jf.BackupPath != "" {
 			os.Remove(jf.BackupPath)
@@ -544,6 +579,7 @@ func rollbackAll(files []journalFile, journalPath string) error {
 }
 
 // removePreparedMaterials 清理尚未开始替换时的预备材料（零变更退出）。
+// 仅删除本次导入已确认产生的文件（外部障碍残留尽力清理，不报错）。
 func removePreparedMaterials(files []journalFile, journalPath, stageDir string) {
 	for _, jf := range files {
 		if jf.BackupPath != "" {
@@ -552,6 +588,34 @@ func removePreparedMaterials(files []journalFile, journalPath, stageDir string) 
 	}
 	os.Remove(journalPath)
 	os.RemoveAll(stageDir)
+}
+
+// writeJournalFile 原子写入导入日志（临时文件 + 重命名）。
+func writeJournalFile(path string, journal importJournal) error {
+	data, err := json.MarshalIndent(journal, "", "  ")
+	if err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(filepath.Dir(path), ".wspjournal-*")
+	if err != nil {
+		return err
+	}
+	tempName := temp.Name()
+	cleanup := func() { os.Remove(tempName) }
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		cleanup()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		cleanup()
+		return err
+	}
+	if err := os.Rename(tempName, path); err != nil {
+		cleanup()
+		return err
+	}
+	return nil
 }
 
 // filesEqual 报告两文件内容是否逐字节一致（备份校验用）。

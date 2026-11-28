@@ -29,7 +29,14 @@ rec, err := workspace.RecoverPending(targetDir)               // 每次打开前
 - 处置分类：`add / identical / conflict`；同名不同 ID 也计为 conflict（含目标同集合同名请求）。
 - 冲突规则：`ConflictSkip`（默认，保留目标）/ `ConflictReplace`（覆盖）/ `ConflictKeepCopy`（副本：新 ID + 名称加"（副本N）"，集合引用自动重映射——`report.Remapped` 返回 old→new）。重复导入同一包：identical 全 no-op，不堆积。
 - **单写者前提（G88）**：`Apply` 与 `RecoverPending` 共用**句柄独占锁**（`workspace-import.lock`）——持有者进程保持句柄打开，其他进程/入口打开即共享冲突；持有者进程死亡后操作系统自动关闭句柄，锁立即可接管（崩溃安全，与 PID 复用无关）。所有替换开始前，全部备份先准备并逐字节校验；替换阶段任一失败完整回滚，**回滚失败保留日志/备份/暂存**并显式返回（冷启动可再恢复）。
-- **中断恢复**：组装全程内存态，暂存目录 + 日志 + 逐文件原子替换；`RecoverPending` 在启动时调用——staged 残留回滚（备份还原），committed 残留前滚；日志损坏按备份恢复；日志含工作区外路径时不访问外部、按本地备份回退。诊断见 `RecoveryReport.Files`（kept-new / restored-old / removed-partial）。
+- **中断恢复（G89 三态机）**：组装全程内存态；导入日志状态 `preparing`（备份未齐、保证未替换任何目标）→ `ready`（全部备份就绪并逐字节校验、替换可能已开始）→ `committed`（新配置完整落盘）。**第一次替换目标文件只允许发生在 ready 状态可靠落盘之后**。
+- `RecoverPending`（启动时调用，幂等）按状态处置：
+  - **preparing（准备阶段中断）**：原配置完好（状态机保证），仅清理本次导入已确认的暂存材料与预备备份；报告 Notes 标注"准备阶段中断"。
+  - **ready / 旧版 staged（恢复未完成）**：可重入回滚——恢复全部目标并校验成功之前不删除日志与备份；备份缺失视为"已在先前恢复中还原"跳过；任一次失败都保留全部材料，下一次恢复从中断处继续；全部成功后清理暂存与备份。
+  - **committed（已恢复/已提交）**：前滚——保留新配置，清理备份与暂存。
+  - 日志损坏/缺失：损坏按本地备份回退；日志缺失但存在备份（如提交标记写入失败后清理）同样按备份回退；日志含工作区外路径不访问外部、按本地备份回退。
+- **提交标记写入失败**：`Apply` 显式返回 `ErrState`"导入内容已替换，但提交标记写入失败"并保留恢复材料——冷启动按 ready 回滚到完整旧配置，随后可重新导入。
+- 诊断见 `RecoveryReport.Files`（kept-new / restored-old / removed-partial）。
 
 ### 错误处理约定（G88）
 
@@ -37,7 +44,9 @@ rec, err := workspace.RecoverPending(targetDir)               // 每次打开前
 | --- | --- | --- |
 | **"工作区忙"**（`Apply`/`RecoverPending` 返回 `ErrState`，含"单写者/工作区忙"） | 另一导入或恢复持锁进行中 | 提示"导入或恢复进行中，请稍候"，不重试轰炸；确认无人操作后（进程死亡会自动释放锁）重试即可成功 |
 | **"需补值"**（`apicfg.FreezeRequest/FreezeRequestSecrets` 返回 `ErrInvalid`"变量值待补"） | 请求引用了导入后尚未补值的明文变量 | 冻结即拒绝（发送与重试零出站）；定位 `Manifest.Pending` 的 `env-var-value` 项，引导补值（补后清除 `PendingValue`）；错误只列被引用的待补变量名，未引用的待补变量不阻塞 |
-| **"恢复未完成"**（`RecoverPending` 返回 `ErrStorage`"恢复未完成，已保留导入日志与备份"） | 回滚中途失败，恢复材料在位 | 不删除任何文件；提示用户可重新执行恢复（重试 `RecoverPending`）或联系排查；冷启动再次调用即续作 |
+| **"准备阶段中断"**（`RecoveryReport.Notes` 标注） | 导入在备份未齐、未替换任何目标时中断 | 原配置完好无需担心；导入材料已清理，直接重新发起导入即可 |
+| **"恢复未完成"**（`RecoverPending` 返回 `ErrStorage`"恢复未完成，已保留导入日志与备份"） | 回滚中途失败，恢复材料在位 | 不删除任何文件；直接重试 `RecoverPending`（可重入，从上次中断处继续）直至成功；每次失败材料均完整保留 |
+| **"已恢复"**（`RecoveryReport.RolledForward=true` 或恢复成功且无未完成导入） | 新配置完整保留（前滚）或旧配置完整恢复 | 正常打开工作区；如为新配置完成前滚，按需补凭据/信任 |
 - 导入后冷重开经现有 `assets.Open` / `apicfg.Open`；`apicfg.Variable.PendingValue=true` 的明文变量待补值（键与结构已就位），凭据/信任走现有用户流程。
 
 ## 3. 旧版受保护变量迁移（里程碑 3）

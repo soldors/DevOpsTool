@@ -57,7 +57,25 @@ func recoverLocked(dir string) (*RecoveryReport, error) {
 	data, err := os.ReadFile(journalPath)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		// 无日志：清理孤儿暂存目录（幂等整理；锁由本调用持有并释放）。
+		// 无日志：存在孤儿备份（日志丢失，如提交标记写入失败后清理）
+		// 时按备份回退到完整旧配置；否则仅清理孤儿暂存目录。
+		hasBackups := false
+		for _, name := range planTargetFiles {
+			if _, statErr := os.Stat(filepath.Join(dir, name+backupSuffix)); statErr == nil {
+				hasBackups = true
+			}
+		}
+		if hasBackups {
+			report.Notes = append(report.Notes, "导入日志缺失但存在备份：按备份回退")
+			rep, rbErr := rollbackByBackups(dir)
+			if rep != nil {
+				report.Files = rep.Files
+				report.HadPendingImport = rep.HadPendingImport
+				report.RolledBack = rep.RolledBack
+			}
+			removeStaleStageDirs(dir)
+			return report, rbErr
+		}
 		removeStaleStageDirs(dir)
 		return report, nil
 	case err != nil:
@@ -87,7 +105,7 @@ func recoverLocked(dir string) (*RecoveryReport, error) {
 		return report, rbErr
 	}
 	switch journal.State {
-	case "committed":
+	case journalStateCommitted:
 		// 前滚：新配置已完整落盘，清理备份与暂存。
 		for _, jf := range journal.Files {
 			if jf.BackupPath != "" {
@@ -100,7 +118,21 @@ func recoverLocked(dir string) (*RecoveryReport, error) {
 		report.HadPendingImport = true
 		report.RolledForward = true
 		return report, nil
-	case "staged":
+	case journalStatePreparing:
+		// G89：准备阶段中断——替换尚未开始（状态机保证），原配置完好；
+		// 仅清理本次导入已确认的暂存材料与预备备份。
+		for _, jf := range journal.Files {
+			if jf.BackupPath != "" {
+				os.Remove(jf.BackupPath)
+			}
+		}
+		os.RemoveAll(journal.StageDir)
+		os.Remove(journalPath)
+		report.Notes = append(report.Notes, "准备阶段中断：原配置完好，已清理未完成的导入材料")
+		return report, nil
+	case journalStateReady, journalStateStaged:
+		// 备份已就绪且可能已开始替换（staged 为旧版本日志，等价处理）：
+		// 可重入回滚——全部恢复并校验成功才清理材料。
 		if err := rollbackByJournal(&journal); err != nil {
 			// 回滚失败：保留日志与备份（冷启动可重试恢复），显式返回。
 			return nil, core.NewError(core.ErrStorage, "workspace.recover",
@@ -167,29 +199,11 @@ func pathWithin(dir, path string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// rollbackByJournal 按日志回滚已替换文件。
+// rollbackByJournal 按日志回滚已替换文件（可重入，G89）：全部目标
+// 恢复并校验成功之前不删除日志与备份；备份缺失视为已在先前恢复中
+// 还原（跳过）；重复执行幂等。
 func rollbackByJournal(journal *importJournal) error {
-	for _, jf := range journal.Files {
-		if jf.Skip {
-			continue
-		}
-		var err error
-		if jf.HadOriginal {
-			err = copyFile(jf.BackupPath, jf.TargetPath)
-		} else {
-			err = os.Remove(jf.TargetPath)
-			if errors.Is(err, os.ErrNotExist) {
-				err = nil
-			}
-		}
-		if err != nil {
-			return err // 保留日志与备份，可重新恢复
-		}
-		if jf.BackupPath != "" {
-			os.Remove(jf.BackupPath)
-		}
-	}
-	return nil
+	return rollbackAllChecked(journal.Files, "")
 }
 
 // rollbackByBackups 在日志缺失/损坏时按备份文件恢复。
