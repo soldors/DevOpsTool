@@ -75,6 +75,14 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		d.explorerMenuMouseMove(x, y)
 		return
 	}
+	if r, ok := d.hits.at(x, y); ok {
+		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" {
+			if cur, _, _ := loadCursor.Call(0, 32649); cur != 0 { // IDC_HAND
+				setCursorNative.Call(cur)
+			}
+			return
+		}
+	}
 	if r, ok := d.hits.at(x, y); ok && (r.action.kind == "explorer-resize" || r.action.kind == "col-resize") {
 		if cur, _, _ := loadCursor.Call(0, 32644); cur != 0 { // IDC_SIZEWE
 			setCursorNative.Call(cur)
@@ -398,6 +406,10 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
+		return true
+	}
+	if d.app.module == moduleSQL && ctrlDown() && !shiftDown() && wParam == 0x4E { // Ctrl+N
+		d.newQueryTab()
 		return true
 	}
 	if ctrlDown() && wParam == 0x42 { // Ctrl+B / Ctrl+Shift+B
@@ -1101,6 +1113,12 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sqlFindNext()
 	case "sql-find-close":
 		d.sqlFindClose()
+	case "empty-new-query":
+		d.newQueryTab()
+		return
+	case "empty-snippet":
+		d.openEmptySnippet(a.a)
+		return
 	case "toggle-sidebar", "toggle-left":
 		d.explorerCollapsed = !d.explorerCollapsed
 		d.relayout()

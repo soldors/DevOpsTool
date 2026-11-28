@@ -59,6 +59,7 @@ type nativeWindow struct {
 	drawerDragging      bool
 	drawerStartX        int32
 	drawerBaseW         int32
+	sqlEmptyActive      bool
 	completionPopup     completionPopup
 	completionAll       []sqltext.CompletionItem
 	completionPrefix    string
@@ -441,6 +442,10 @@ func (d *nativeWindow) activateSession(index int) {
 	}
 	d.ensureTabVisible(index)
 	d.syncEditorHeaderFromTab(d.app.currentSession())
+	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
+		wapi.ShowWindow(pane.Hwnd(), xcc.SW_SHOW)
+		pane.Focus()
+	}
 	d.invalidate()
 }
 

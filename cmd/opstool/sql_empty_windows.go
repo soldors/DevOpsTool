@@ -1,0 +1,214 @@
+package main
+
+// sql_empty_windows.go · SQL 模块「无标签页」上下文感知空态卡片。
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
+)
+
+type emptySnippet struct {
+	name string
+	path string
+	sub  string
+}
+
+// sqlSnippets 读取本地保存的 SQL 片段（最多 3 条，按修改时间倒序）。
+func (d *nativeWindow) sqlSnippets(limit int) []emptySnippet {
+	path := uiConfigPath()
+	if path == "" {
+		return nil
+	}
+	dir := filepath.Join(filepath.Dir(path), "snippets")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	type item struct {
+		emptySnippet
+		mod time.Time
+	}
+	var items []item
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".sql") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		name := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
+		items = append(items, item{emptySnippet: emptySnippet{name: name, path: filepath.Join(dir, entry.Name()),
+			sub: info.ModTime().Format("01-02 15:04")}, mod: info.ModTime()})
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].mod.After(items[j].mod) })
+	out := make([]emptySnippet, 0, limit)
+	for i, it := range items {
+		if i >= limit {
+			break
+		}
+		out = append(out, it.emptySnippet)
+	}
+	return out
+}
+
+// emptyTargetText 返回左侧选中节点对应的目标文案（无选中返回空）。
+func (d *nativeWindow) emptyTargetText() string {
+	ctx := d.explorerCtx
+	if ctx.ConnID == "" {
+		return ""
+	}
+	a := d.app.assetFor(ctx.ConnID)
+	name := ctx.ConnID
+	if a != nil {
+		name = a.name
+	}
+	if ctx.Database != "" {
+		return "当前目标：" + name + " / " + ctx.Database
+	}
+	return "当前目标：" + name
+}
+
+// paintSQLEmpty 绘制空态卡片（居中、双主题、矮屏降级）。
+func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
+	p, pal, px := d.painter, d.ws(), d.px
+	contentW := px(280)
+	cx := (card.Left + card.Right) / 2
+	left := cx - contentW/2
+
+	showShortcuts := card.Bottom-card.Top >= px(430)
+	snippets := d.sqlSnippets(3)
+	showSnippets := len(snippets) > 0 && card.Bottom-card.Top >= px(560)
+	target := d.emptyTargetText()
+
+	// 垂直布局：图标 → 标题 → 副标题 → 按钮 →（目标）→（快捷键）→（片段）
+	total := px(44 + 14 + 22 + 6 + 20 + 18 + 34)
+	if target != "" {
+		total += px(10 + 24)
+	}
+	if showShortcuts {
+		total += px(24 + 1 + 16 + 4*26)
+	}
+	if showSnippets {
+		total += px(20 + 20 + int32(len(snippets))*30)
+	}
+	y := card.Top + (card.Bottom-card.Top)*45/100 - total/2
+	minY := card.Top + px(24)
+	if y < minY {
+		y = minY
+	}
+
+	// 图标徽章
+	icon := box(cx-px(22), y, px(44), px(44))
+	aaFillRoundRect(dc, p, icon, px(10), pal.Surface2)
+	aaStrokeRoundRect(dc, p, icon, px(10), pal.Border, 1)
+	inner := box(icon.Left+px(12), icon.Top+px(12), px(20), px(20))
+	aaStrokeRoundRect(dc, p, inner, px(3), pal.Text2, 1)
+	p.hLine(dc, inner.Left+px(3), inner.Top+px(6), px(14), pal.Text2)
+	p.hLine(dc, inner.Left+px(3), inner.Top+px(11), px(10), pal.Text2)
+	y += px(44 + 14)
+
+	// 标题 + 副标题
+	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(22)), p.bodyStrong, pal.Text, "没有打开的查询脚本")
+	y += px(22 + 6)
+	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(20)), p.body, pal.Text2, "从左侧选择数据库，或直接创建新的 SQL 查询")
+	y += px(20 + 18)
+
+	// 主操作按钮
+	label := "新建查询"
+	btnW := px(20) + px(12) + px(6) + textWidth(dc, p.bodyStrong, label) + px(20)
+	btn := box(cx-btnW/2, y, btnW, px(34))
+	hover := d.hoverIn(btn)
+	from := uint32(0x4F46E5)
+	to := blendColor(from, rgb(0, 0, 0), 0.12)
+	if pal.Dark {
+		from = 0x7C78F8
+		to = blendColor(from, rgb(0, 0, 0), 0.18)
+	}
+	if hover {
+		from, to = blendColor(from, pal.Surface, 0.10), blendColor(to, pal.Surface, 0.10)
+	}
+	aaFillRoundRectGradient(dc, p, btn, px(7), from, to)
+	aaStrokeRoundRect(dc, p, btn, px(7), blendColor(from, rgb(0, 0, 0), 0.25), 1)
+	plus := box(btn.Left+px(20), btn.Top+(px(34)-px(12))/2, px(12), px(12))
+	aaLine(dc, plus.Left, plus.Top+px(6), plus.Right, plus.Top+px(6), rgb(255, 255, 255), 1.5)
+	aaLine(dc, plus.Left+px(6), plus.Top, plus.Left+px(6), plus.Bottom, rgb(255, 255, 255), 1.5)
+	p.textLeft(dc, box(plus.Right+px(6), btn.Top, btn.Right-plus.Right-px(14), px(34)), p.bodyStrong, rgb(255, 255, 255), label)
+	d.hits.addFocus(btn, act("empty-new-query", "", 0), "新建查询")
+	y += px(34)
+
+	// 目标胶囊
+	if target != "" {
+		y += px(10)
+		dot := rgb(0x8A, 0x93, 0xA2)
+		if a := d.app.assetFor(d.explorerCtx.ConnID); a != nil {
+			dot = rgb(0x16, 0xA3, 0x4A)
+		}
+		pillW := px(12) + px(7) + textWidth(dc, p.status, target) + px(12)
+		pill := box(cx-pillW/2, y, pillW, px(24))
+		aaFillRoundRect(dc, p, pill, px(12), pal.Surface2)
+		aaStrokeRoundRect(dc, p, pill, px(12), pal.Border, 1)
+		aaCircleFill(dc, pill.Left+px(12), pill.Top+px(12), px(3), dot)
+		p.textLeft(dc, box(pill.Left+px(19), pill.Top, pillW-px(26), px(24)), p.status, pal.Text2, target)
+		y += px(24)
+	}
+
+	// 快捷键速查
+	if showShortcuts {
+		y += px(24)
+		p.hLine(dc, cx-contentW/2, y, contentW, pal.Border)
+		y += px(1 + 16)
+		rows := [][2]string{
+			{"新建查询", "Ctrl + N"},
+			{"执行 SQL", "F5 / Ctrl + Enter"},
+			{"切换左侧栏", "Ctrl + B"},
+			{"切换详情侧栏", "Ctrl + Shift + B"},
+		}
+		for _, row := range rows {
+			p.textLeft(dc, box(left, y, contentW-px(140), px(26)), p.body, pal.Text2, row[0])
+			capW := textWidth(dc, p.tableMono, row[1]) + px(14)
+			cap := box(left+contentW-capW, y+px(3), capW, px(20))
+			aaFillRoundRect(dc, p, cap, px(4), pal.Surface2)
+			aaStrokeRoundRect(dc, p, cap, px(4), pal.Border, 1)
+			p.textCenter(dc, cap, p.tableMono, pal.Text2, row[1])
+			y += px(26)
+		}
+	}
+
+	// 最近片段
+	if showSnippets {
+		y += px(20)
+		p.textLeft(dc, box(left, y, contentW, px(18)), p.status, pal.Text3, "最近片段")
+		y += px(20)
+		for _, snip := range snippets {
+			row := box(left, y, contentW, px(30))
+			if d.hoverIn(row) {
+				aaFillRoundRect(dc, p, row, px(6), pal.Surface2)
+			}
+			aaStrokeRoundRect(dc, p, box(row.Left+px(4), row.Top+px(7), px(10), px(16)), px(2), pal.Text3, 1)
+			p.textLeft(dc, box(row.Left+px(22), row.Top, contentW-px(120), px(30)), p.body, pal.Text, snip.name)
+			p.textRight(dc, box(row.Left, row.Top, contentW-px(8), px(30)), p.status, pal.Text3, snip.sub)
+			d.hits.addFocus(row, act("empty-snippet", snip.path, 0), "打开片段 "+snip.name)
+			y += px(30)
+		}
+	}
+}
+
+// openEmptySnippet 在空态点击片段：新建标签并填入内容。
+func (d *nativeWindow) openEmptySnippet(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		d.setToast("无法读取片段")
+		return
+	}
+	ctx := d.explorerCtx
+	d.newExplorerQuery(ctx.ConnID, ctx.Database, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), string(data))
+	if ns := d.app.currentSession(); ns != nil {
+		ns.ctxSchema = ctx.Schema
+	}
+}

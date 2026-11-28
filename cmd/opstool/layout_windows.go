@@ -20,6 +20,8 @@ type layout struct {
 	toolbar     wapi.RECT // 执行工具栏
 	connPicker  wapi.RECT
 	findBar     wapi.RECT
+	emptyCard   wapi.RECT // 无标签页空态卡片
+	sqlEmpty    bool
 	editor      wapi.RECT // 编辑器
 	splitter    wapi.RECT // 分栏拖动条
 	results     wapi.RECT // 结果区
@@ -79,6 +81,25 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	l.sidebar = wapi.RECT{Left: body.Left, Top: body.Top, Right: body.Left + sideW, Bottom: body.Bottom}
 
 	main := wapi.RECT{Left: l.sidebar.Right, Top: body.Top, Right: body.Right, Bottom: body.Bottom}
+	// 0 个标签页：右侧合并为一张通高卡片，隐藏标签栏/工具栏/分隔条/结果区。
+	if len(d.app.sessions) == 0 {
+		if d.app.inspector {
+			inspW := p(detailsWidth)
+			if d.app.drawerWidth >= 240 {
+				inspW = p(min(480, max(240, d.app.drawerWidth)))
+			}
+			l.inspector = wapi.RECT{Left: main.Right - inspW, Top: main.Top, Right: main.Right, Bottom: main.Bottom}
+			l.inspectorOn = true
+			main.Right -= inspW + p(1)
+		}
+		main.Left += p(12)
+		main.Right -= p(12)
+		main.Top += p(12)
+		main.Bottom -= p(12)
+		l.emptyCard = main
+		l.sqlEmpty = true
+		return
+	}
 	// 右侧详情抽屉：打开时从主区右侧切出 320 逻辑宽（窄屏压缩为浮层，这里用切分实现）。
 	if d.app.inspector {
 		inspW := p(detailsWidth)

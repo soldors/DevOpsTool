@@ -16,6 +16,29 @@ import (
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	pal := d.ws()
 	d.paintSidebar(dc, l)
+	if !l.sqlEmpty {
+		d.sqlEmptyActive = false
+	}
+	if l.sqlEmpty {
+		// 无标签页：通高空态卡片，隐藏标签栏/工具栏/结果区与 Scintilla。
+		if !d.sqlEmptyActive {
+			d.sqlEmptyActive = true
+			for _, pane := range d.panes {
+				if pane != nil {
+					wapi.ShowWindow(pane.Hwnd(), 0 /*SW_HIDE*/)
+				}
+			}
+			d.dismissSQLCompletion()
+			d.connPickerClose()
+		}
+		card := l.emptyCard
+		canvas := wapi.RECT{Left: l.sidebar.Right, Top: card.Top - d.px(12), Right: l.client.Right, Bottom: card.Bottom + d.px(12)}
+		d.painter.fillRect(dc, canvas, pal.Bg)
+		aaFillRoundRect(dc, d.painter, card, d.px(10), pal.Surface)
+		aaStrokeRoundRect(dc, d.painter, card, d.px(10), pal.Border, 1)
+		d.paintSQLEmpty(dc, card)
+		return
+	}
 	// v5：右侧工作区画布（bg）+ 两张 10px 圆角卡片；内容裁剪在卡片内。
 	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.sessionBar.Top, Right: l.client.Right, Bottom: l.client.Bottom}
 	if canvas.Bottom > l.results.Bottom {
