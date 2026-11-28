@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -30,21 +31,23 @@ type explorerMenuEntry struct {
 }
 
 type explorerMenuState struct {
-	open      bool
-	x, y      int32
-	rect      wapi.RECT
-	itemRects []wapi.RECT
-	items     []explorerMenuEntry
-	hover     int
-	focus     int
-	nodeID    string
-	assetID   string
-	session   int
-	subHwnd   uintptr
-	subItems  []explorerMenuEntry
-	subRect   wapi.RECT
-	subHover  int
-	subParent int
+	open       bool
+	x, y       int32
+	rect       wapi.RECT
+	itemRects  []wapi.RECT
+	items      []explorerMenuEntry
+	hover      int
+	focus      int
+	nodeID     string
+	assetID    string
+	session    int
+	subHwnd    uintptr
+	subItems   []explorerMenuEntry
+	subRect    wapi.RECT
+	subHover   int
+	subParent  int
+	subTimer   *time.Timer
+	closeTimer *time.Timer
 }
 
 const (
@@ -141,14 +144,14 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
 		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
 		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconTable, disabled: !d.explorerDialectOK(n)})
-		add(explorerMenuEntry{label: "生成 SQL  ▸", icon: menuIconPlus, children: []explorerMenuEntry{
+		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconPlus, children: []explorerMenuEntry{
 			{label: "SELECT 全部列", kind: "gen-select", icon: menuIconColumn},
 			{label: "INSERT 模板", kind: "gen-insert", icon: menuIconPlus},
 			{label: "UPDATE 模板（WHERE 1 = 0）", kind: "gen-update", icon: menuIconColumn},
 			{label: "DELETE 模板（WHERE 1 = 0）", kind: "gen-delete", icon: menuIconDanger, danger: true},
 			{label: "查看建表 DDL", kind: "ddl", icon: menuIconTable},
 		}})
-		add(explorerMenuEntry{label: "复制  ▸", icon: menuIconCopy, children: []explorerMenuEntry{
+		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制表名", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制限定名", kind: "copy-qualified", icon: menuIconCopy},
 			{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy},
@@ -299,7 +302,11 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 		d.drawMenuIcon(dc, iconR, it, iconColor)
 		tx := iconR.Right + px(8)
 		d.v4TextLeft(dc, box(tx, r.Top, r.Right-tx-px(8), r.Bottom-r.Top), p.body, fg, it.label)
-		if it.shortcut != "" {
+		if len(it.children) > 0 {
+			cx, cy := r.Right-px(13), (r.Top+r.Bottom)/2
+			aaLine(dc, cx-px(2), cy-px(4), cx+px(2), cy, fg, 1.2)
+			aaLine(dc, cx+px(2), cy, cx-px(2), cy+px(4), fg, 1.2)
+		} else if it.shortcut != "" {
 			p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(10), r.Bottom-r.Top), p.table, pal.Text3, it.shortcut)
 		}
 		m.itemRects = append(m.itemRects, r)
@@ -373,9 +380,20 @@ func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
 		m.hover = hover
 		d.menuPopupInvalidate()
 	}
+	if m.subTimer != nil {
+		m.subTimer.Stop()
+		m.subTimer = nil
+	}
 	if hover >= 0 && len(m.items[hover].children) > 0 {
 		if m.subParent != hover {
-			d.openExplorerSubmenu(hover)
+			parent := hover
+			m.subTimer = time.AfterFunc(150*time.Millisecond, func() {
+				d.postToUI(func() {
+					if d.explorerMenu.open && (d.explorerMenu.hover == parent || d.explorerMenu.focus == parent) {
+						d.openExplorerSubmenu(parent)
+					}
+				})
+			})
 		}
 	} else if hover >= 0 {
 		d.closeExplorerSubmenu()
@@ -605,6 +623,14 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "group-fragment":
 		d.insertIntoEditor("GROUP BY " + explorerDialectQualified(asset, n.entry))
 	case "call-template":
+		dialect := sqlident.Postgres
+		if asset != nil {
+			dialect = sqlident.Normalize(asset.driver)
+		}
+		proc := n.entry.Kind == browse.ExplorerProcedure
+		d.newExplorerQuery(m.assetID, n.entry.Database, "调用 "+n.label,
+			sqlident.CallTemplateSQL(dialect, n.entry.Schema, n.entry.Name, proc))
+		return
 		d.newExplorerQuery(m.assetID, n.entry.Database, "调用 "+n.label, explorerCallTemplate(asset, n))
 	case "toggle-fav":
 		d.v4ToggleFavorite(s, n.id)

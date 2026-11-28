@@ -8,6 +8,7 @@ package main
 import (
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -226,12 +227,13 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			d.closeMenuPopup()
 		}
 		return 0
-	case 0x02A3: // WM_MOUSELEAVE
-		if d != nil {
+	case 0x02A3: // WM_MOUSELEAVE（主菜单）：给二级菜单 200ms 对角宽限
+		if d != nil && hwnd == d.explorerMenuHwnd {
 			if d.explorerMenu.hover != -1 {
 				d.explorerMenu.hover = -1
 				invalidatePopup(hwnd, nil)
 			}
+			d.scheduleExplorerSubmenuClose()
 		}
 		return 0
 	case 0x0010: // WM_CLOSE
@@ -396,3 +398,30 @@ func (d *nativeWindow) subItemRects() []wapi.RECT {
 	}
 	return rects
 }
+
+// scheduleExplorerSubmenuClose 鼠标离开主菜单后延迟关闭子菜单（Safe Triangle 宽限）。
+func (d *nativeWindow) scheduleExplorerSubmenuClose() {
+	m := &d.explorerMenu
+	if m.subHwnd == 0 {
+		return
+	}
+	if m.closeTimer != nil {
+		m.closeTimer.Stop()
+	}
+	m.closeTimer = time.AfterFunc(200*time.Millisecond, func() {
+		d.postToUI(func() {
+			if !d.explorerMenu.open || d.explorerMenu.subHwnd == 0 {
+				return
+			}
+			var cur wapi.POINT
+			getCursorPos.Call(uintptr(unsafe.Pointer(&cur)))
+			var sub wapi.RECT
+			wapi.GetWindowRect(d.explorerMenu.subHwnd, &sub)
+			if !inside(sub, cur.X, cur.Y) {
+				d.closeExplorerSubmenu()
+			}
+		})
+	})
+}
+
+var getCursorPos = user32.NewProc("GetCursorPos")
