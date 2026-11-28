@@ -222,6 +222,8 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 		return
 	}
 	p, pal, px := d.painter, d.ws(), d.px
+	// 先铺满整块底色，避免 AA 边缘出现黑线；窗口区域已裁成圆角。
+	p.fillRect(dc, tp.rect, pal.Surface)
 	aaFillRoundRect(dc, p, tp.rect, px(8), pal.Surface)
 	aaStrokeRoundRect(dc, p, tp.rect, px(8), pal.Border, 1)
 	tp.itemRects = tp.itemRects[:0]

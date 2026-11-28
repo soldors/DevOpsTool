@@ -34,6 +34,8 @@ var (
 	popupBitBlt          = gdi32.NewProc("BitBlt")
 	popupInvalidate      = user32.NewProc("InvalidateRect")
 	popupTrackMouseEvent = user32.NewProc("TrackMouseEvent")
+	popupCreateRoundRgn  = gdi32.NewProc("CreateRoundRectRgn")
+	popupSetWindowRgn    = user32.NewProc("SetWindowRgn")
 )
 
 type bitmapInfoHeader struct {
@@ -148,4 +150,17 @@ func invalidatePopup(hwnd uintptr, rect *wapi.RECT) {
 func trackPopupLeave(hwnd uintptr) {
 	tme := trackMouseEventData{CbSize: uint32(unsafe.Sizeof(trackMouseEventData{})), DwFlags: 0x00000002, HwndTrack: hwnd} // TME_LEAVE
 	popupTrackMouseEvent.Call(uintptr(unsafe.Pointer(&tme)))
+}
+
+// applyPopupRegion 把弹窗裁成圆角矩形，避免圆角外的透明像素被 BitBlt 成黑边。
+func applyPopupRegion(hwnd uintptr, w, h, radius int32) {
+	if hwnd == 0 || w <= 0 || h <= 0 {
+		return
+	}
+	rgn, _, _ := popupCreateRoundRgn.Call(0, 0, uintptr(w+1), uintptr(h+1),
+		uintptr(radius*2), uintptr(radius*2))
+	if rgn == 0 {
+		return
+	}
+	popupSetWindowRgn.Call(hwnd, rgn, 1)
 }
