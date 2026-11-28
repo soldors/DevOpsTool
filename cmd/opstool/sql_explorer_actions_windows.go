@@ -431,6 +431,9 @@ func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
 	hasShared := false
 	if prev := d.app.currentSession(); prev != nil {
 		shared, hasShared = prev.explorer, true
+	} else if d.emptyExplorer != nil {
+		// 空态 -> 首个标签：复用空态常驻对象树，禁止重置展开/在线/延迟/选中。
+		shared, hasShared = d.emptyExplorer.explorer, true
 	}
 	s := &session{
 		id: d.app.nextID, name: name + ".sql", text: text, assetID: asset, browse: asset,
