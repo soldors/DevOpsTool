@@ -23,8 +23,9 @@ type popupBuffer struct {
 var (
 	popupBuffers sync.Map // hwnd -> *popupBuffer
 
-	popupGetDC           = gdi32.NewProc("GetDC")
-	popupReleaseDC       = gdi32.NewProc("ReleaseDC")
+	// GetDC/ReleaseDC 属于 user32（误放 gdi32 会在打开下拉时 panic 闪退）。
+	popupGetDC           = user32.NewProc("GetDC")
+	popupReleaseDC       = user32.NewProc("ReleaseDC")
 	popupCreateDC        = gdi32.NewProc("CreateCompatibleDC")
 	popupCreateDIB       = gdi32.NewProc("CreateDIBSection")
 	popupSelectObj       = gdi32.NewProc("SelectObject")
