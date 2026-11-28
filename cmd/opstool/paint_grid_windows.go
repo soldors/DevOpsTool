@@ -229,6 +229,16 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			if cell.Right > body.Left+indexW && cell.Left < body.Right {
 				vis := box(max(cell.Left, body.Left+indexW)+px(16), y,
 					min(cell.Right, body.Right)-max(cell.Left, body.Left+indexW)-px(20), rowH)
+				// 选区底色必须先画，避免覆盖文字。
+				inCellSel := hasSel && (s.view.selMode == selCell || s.view.selMode == selRange) &&
+					i >= r0 && i <= r1 && ci >= c0 && ci <= c1
+				if inCellSel {
+					bg := blendColor(c.Panel, c.Accent, 0.06)
+					if s.view.selMode == selCell {
+						bg = blendColor(c.Panel, c.Accent, 0.08)
+					}
+					p.fillRect(dc, cell, bg)
+				}
 				val := res.rows[row][col.key]
 				if res.isNull(row, col.key) {
 					p.textLeft(dc, vis, p.table, c.Muted, "NULL")
@@ -247,16 +257,13 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 					}
 				}
 				if hasSel && s.view.selMode == selCell && i == r0 && ci == c0 {
-					p.fillRect(dc, cell, blendColor(c.Panel, c.Accent, 0.08))
 					d.hits.addFocus(cell, act("cell", col.key, i), col.label)
 				} else {
 					d.hits.add(cell, act("cell", col.key, i), col.label)
 				}
-				if hasSel && (s.view.selMode == selRange || s.view.selMode == selCell) &&
-					i >= r0 && i <= r1 && ci >= c0 && ci <= c1 {
-					if s.view.selMode == selRange {
-						p.fillRect(dc, cell, blendColor(c.Panel, c.Accent, 0.06))
-					}
+				if inCellSel && s.view.selMode == selCell {
+					p.roundFrame(dc, cell, d.px(2), c.Accent, 1)
+				} else if inCellSel {
 					p.hLine(dc, cell.Left, cell.Top, cell.Right-cell.Left, blendColor(c.Panel, c.Accent, 0.45))
 					p.hLine(dc, cell.Left, cell.Bottom-1, cell.Right-cell.Left, blendColor(c.Panel, c.Accent, 0.45))
 				}
