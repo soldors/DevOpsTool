@@ -64,6 +64,20 @@ func (s *Store) TakeSnapshot() Snapshot {
 // snapFileName 由快照文件推导文件名（用于失效检测）。
 func snapFileName(f SnapshotFile) string { return f.Path }
 
+// snapshotGeneration 返回当前事务代次。与轮转共用同一互斥锁：轮转
+// 全程持锁，因此读取结果要么对应轮转前的完整布局，要么对应轮转后的
+// 完整布局——绝不会观察到轮转中间的文件布局（G102 同步读取要求）。
+func (s *Store) snapshotGeneration() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.generation
+}
+
+// staleGenerationErr 是各查询出口共用的"代次已过期"失效错误。
+func staleGenerationErr(when string) error {
+	return errSnapshotStale("审计快照的事务代次已过期（" + when + "发生过轮转）")
+}
+
 // verifySnapshot 校验快照仍然有效：各代文件存在且尺寸未变（活动文件
 // 允许增长——其快照尺寸封顶部分不受影响；归档文件尺寸变化即失效）。
 // 代次校验由 QuerySnapshot/GetSnapshot/ExportAudit 对照 Store 当前值。
@@ -109,6 +123,11 @@ func scanSnapshotFile(path string, size int64, ctx context.Context, fn func(Reco
 			return matched, ctxErr
 		}
 		line, readErr := reader.ReadSlice('\n')
+		// G102：区分正常 EOF 与真实读取故障——后者向上传播，由调用方
+		// 映射为分类错误（不再吞成"到文件尾"）。
+		if readErr != nil && !errors.Is(readErr, io.EOF) && readErr != bufio.ErrBufferFull {
+			return matched, readErr
+		}
 		trimmed := trimLine(line)
 		if !oversized {
 			if len(fragments)+len(trimmed) > maxRecordLineBytes+1 {
@@ -170,9 +189,9 @@ func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page
 	if reason := verifySnapshot(&snap); reason != "" {
 		return nil, 0, errSnapshotStale(reason)
 	}
-	// G100：事务代次校验（同尺寸轮转也能检测）。
-	if snap.Generation != s.generation {
-		return nil, 0, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
+	// G100/G102：事务代次校验（互斥锁同步读取；同尺寸轮转也能检测）。
+	if snap.Generation != s.snapshotGeneration() {
+		return nil, 0, staleGenerationErr("查询开始前")
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, 0, core.NewError(core.ErrCanceled, "audit.query", "查询已取消", ctxErr)
@@ -208,9 +227,9 @@ func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page
 				return scanErr(ctx, err)
 			}
 		}
-	// G101：扫描完成后再次校验代次——扫描期间轮转 → 返回失效。
-	if snap.Generation != s.generation {
-		return nil, 0, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
+	// G101/G102：扫描完成后再次校验代次——扫描期间轮转 → 返回失效。
+	if snap.Generation != s.snapshotGeneration() {
+		return nil, 0, staleGenerationErr("扫描期间")
 	}
 	return rows, total, nil
 	}
@@ -225,6 +244,11 @@ func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page
 		if err != nil {
 			return scanErr(ctx, err)
 		}
+	}
+	// G102：仅计数出口（Limit=0 / offset 越界 / 无匹配）同样必须在返回
+	// 前校验代次——计数期间轮转 → 返回失效，不返回跨代 total。
+	if snap.Generation != s.snapshotGeneration() {
+		return nil, 0, staleGenerationErr("扫描期间")
 	}
 	// 第二遍：物化窗口 [total-offset-limit, total-offset)，倒序返回。
 	if limit == 0 || offset >= total {
@@ -261,9 +285,9 @@ func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]
 	}
-	// G101：两遍扫描完成后校验代次。
-	if snap.Generation != s.generation {
-		return nil, 0, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
+	// G101/G102：两遍扫描完成后校验代次（两遍之间轮转 → 返回失效）。
+	if snap.Generation != s.snapshotGeneration() {
+		return nil, 0, staleGenerationErr("扫描期间")
 	}
 	return rows, total, nil
 }
@@ -281,8 +305,8 @@ func (s *Store) GetSnapshot(ctx context.Context, snap Snapshot, id string) (Reco
 	if reason := verifySnapshot(&snap); reason != "" {
 		return Record{}, false, errSnapshotStale(reason)
 	}
-	if snap.Generation != s.generation {
-		return Record{}, false, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
+	if snap.Generation != s.snapshotGeneration() {
+		return Record{}, false, staleGenerationErr("查询开始前")
 	}
 	for _, sf := range snap.Files {
 		var found Record
@@ -302,16 +326,16 @@ func (s *Store) GetSnapshot(ctx context.Context, snap Snapshot, id string) (Reco
 			return Record{}, false, core.NewError(core.ErrStorage, "audit.detail", "审计文件读取失败", err)
 		}
 		if foundOK {
-			// G101：找到后校验代次。
-			if snap.Generation != s.generation {
-				return Record{}, false, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
+			// G101/G102：详情提前命中同样校验代次。
+			if snap.Generation != s.snapshotGeneration() {
+				return Record{}, false, staleGenerationErr("扫描期间")
 			}
 			return found, true, nil
 		}
 	}
-	// G101：全部扫描完成后校验代次。
-	if snap.Generation != s.generation {
-		return Record{}, false, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
+	// G101/G102：全部扫描完成后校验代次。
+	if snap.Generation != s.snapshotGeneration() {
+		return Record{}, false, staleGenerationErr("扫描期间")
 	}
 	return Record{}, false, nil
 }

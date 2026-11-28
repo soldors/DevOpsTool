@@ -17,11 +17,13 @@ package audit
 //     写出（导出无分页，反转语义下无法流式），峰值内存 O(匹配数)。
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -68,7 +70,7 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 	if reason := verifySnapshot(&snap); reason != "" {
 		return nil, errSnapshotStale(reason)
 	}
-	if snap.Generation != s.generation {
+	if snap.Generation != s.snapshotGeneration() {
 		return nil, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
@@ -100,6 +102,12 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, core.NewError(core.ErrCanceled, "audit.export", "导出已取消", ctxErr)
 		}
+		// G102：读取故障/写入失败均已由 exportRows 映射为分类错误，
+		// 原样返回（旧目标文件与审计历史未改动，临时产物已清理）。
+		if core.IsKind(err, core.ErrStorage) || core.IsKind(err, core.ErrState) ||
+			core.IsKind(err, core.ErrCanceled) || core.IsKind(err, core.ErrInvalid) {
+			return nil, err
+		}
 		return nil, core.NewError(core.ErrStorage, "audit.export",
 			"证据导出写入失败，旧文件与审计历史未改动", err)
 	}
@@ -112,8 +120,8 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 		cleanup()
 		return nil, core.NewError(core.ErrStorage, "audit.export", "导出文件校验失败", sumErr)
 	}
-	// G101：发布前校验快照代次——导出期间轮转 → 中止并保留旧目标。
-	if snap.Generation != s.generation {
+	// G101/G102：发布前校验快照代次——导出期间轮转 → 中止并保留旧目标。
+	if snap.Generation != s.snapshotGeneration() {
 		cleanup()
 		return nil, errSnapshotStale("审计快照的事务代次已过期（导出期间发生过轮转）")
 	}
@@ -178,7 +186,8 @@ func exportRecordOf(rec Record) exportRecord {
 
 // exportRows 按格式写出白名单证据。
 // 正序（NewestFirst=false）：一遍流式写出（有界内存）。
-// NewestFirst：一遍收集全部匹配后反转写出（导出无分页）。
+// NewestFirst：按冻结范围从尾部分块倒读，块内行序反转写出（G102：
+// 不再物化全部匹配记录），峰值内存 O(块大小 + 单行上限)。
 func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 	format ExportFormat, rows *int) error {
 
@@ -211,7 +220,7 @@ func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 				if ctxErr := ctx.Err(); ctxErr != nil {
 					return ctxErr
 				}
-				return scanErr
+				return classifiedScanErr(scanErr)
 			}
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return ctxErr
@@ -219,78 +228,158 @@ func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 		}
 		return f.Sync()
 	}
-	// NewestFirst：导出无分页（窗口 = 全部匹配），一遍收集全部匹配后
-	// 反转写出；峰值内存 O(匹配数)——反转语义下无法流式，此为下界。
-	var window []exportRecord
-	for _, sf := range snap.Files {
-		_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
-			if rec.matches(flt) {
-				window = append(window, exportRecordOf(rec))
-			}
-			return ctx.Err() == nil
-		})
-		if scanErr != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return ctxErr
-			}
-			return scanErr
-		}
-	}
-	// 反转窗口（NewestFirst = 最新在前）。
-	for i, j := 0, len(window)-1; i < j; i, j = i+1, j-1 {
-		window[i], window[j] = window[j], window[i]
-	}
-	// CSV 表头（NewestFirst 路径同样需要——表头与正序路径一致）。
+	// NewestFirst：文件序倒序（活动文件最先 = 最新记录最先），文件内
+	// 分块倒读；结果与 QuerySnapshot 的 NewestFirst 顺序一致。
 	if format == ExportCSV {
 		if err := writeCSVHeader(f); err != nil {
 			return err
 		}
 	}
-	// 写出。
-	for _, rec := range window {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+	for i := len(snap.Files) - 1; i >= 0; i-- {
+		if err := exportReverseFile(f, snap.Files[i], flt, ctx, format, rows); err != nil {
+			return err // 已分类（读取失败 / 写入失败 / 取消）
 		}
-		var line string
-		if format == ExportJSONL {
-			data, encErr := json.Marshal(rec)
-			if encErr != nil {
-				return encErr
-			}
-			line = string(data) + "\n"
-		} else {
-			line = strings.Join(csvGuarded(csvFieldsFromExport(rec)), ",") + "\n"
-		}
-		if _, err := f.WriteString(line); err != nil {
-			return err
-		}
-		*rows++
 	}
 	return f.Sync()
 }
 
-// writeExportLine 写出一行白名单证据。
-func writeExportLine(f *os.File, format ExportFormat, rec Record, rows *int) error {
+// exportChunkBytes 是倒序导出的分块大小。窗口额外向后扩展
+// maxRecordLineBytes，保证跨越块边界的记录在窗口内完整。
+// 测试可注入更小的块以覆盖跨块记录边界（exportReverseFile 的块逻辑）。
+var exportChunkBytes = 1 << 20
+
+// classifiedScanErr 把快照扫描中的真实读取故障映射为分类错误。
+func classifiedScanErr(err error) error {
+	return core.NewError(core.ErrStorage, "audit.export", "审计文件读取失败", err)
+}
+
+// exportReverseFile 按冻结字节范围从尾部分块倒读一个快照文件，把通过
+// 过滤的记录以 NewestFirst 行序写出。每块读取窗口向后扩展
+// maxRecordLineBytes（覆盖跨界记录的尾部），只发出起点落在本块
+// [chunkStart, processedFrom) 内的行——每条记录恰好发出一次且完整。
+func exportReverseFile(out *os.File, sf SnapshotFile, flt Filter, ctx context.Context,
+	format ExportFormat, rows *int) error {
+
+	f, err := os.Open(sf.Path)
+	if err != nil {
+		return classifiedScanErr(err)
+	}
+	defer f.Close()
+	size := sf.Size
+	processedFrom := size
+	for processedFrom > 0 {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return core.NewError(core.ErrCanceled, "audit.export", "导出已取消", ctxErr)
+		}
+		chunkStart := processedFrom - int64(exportChunkBytes)
+		if chunkStart < 0 {
+			chunkStart = 0
+		}
+		windowEnd := processedFrom + maxRecordLineBytes
+		if windowEnd > size {
+			windowEnd = size
+		}
+		readStart := chunkStart
+		if chunkStart > 0 {
+			readStart = chunkStart - 1 // 取前一字节判断块首是否行边界
+		}
+		buf := make([]byte, windowEnd-readStart)
+		if _, err := f.ReadAt(buf, readStart); err != nil && !errors.Is(err, io.EOF) {
+			return classifiedScanErr(err)
+		}
+		off := 0
+		if chunkStart > 0 {
+			// 块首可能是跨块残行的尾部：定位其后第一个行边界。
+			if buf[0] == '\n' {
+				off = 1
+			} else if idx := bytes.IndexByte(buf, '\n'); idx >= 0 {
+				off = idx + 1
+			} else {
+				off = len(buf) // 整个窗口都是残行尾部 → 本块无完整行
+			}
+		}
+		var outLines []string
+		for off < len(buf) {
+			start := off
+			nl := bytes.IndexByte(buf[off:], '\n')
+			var lineBytes []byte
+			if nl < 0 {
+				lineBytes = buf[off:] // EOF 结尾的无换行终行
+				off = len(buf)
+			} else {
+				lineBytes = buf[off : off+nl]
+				off += nl + 1
+			}
+			absStart := readStart + int64(start)
+			if absStart < chunkStart || absStart >= processedFrom {
+				continue // 残行尾部 / 已由更晚块发出的行
+			}
+			if len(bytes.TrimSpace(lineBytes)) == 0 {
+				continue
+			}
+			if len(lineBytes) > maxRecordLineBytes {
+				continue // 超限行（与正序扫描契约一致：跳过）
+			}
+			var rec Record
+			if json.Unmarshal(lineBytes, &rec) != nil || rec.Version > 1 {
+				continue // 损坏行/未知版本行
+			}
+			if !rec.matches(flt) {
+				continue
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return core.NewError(core.ErrCanceled, "audit.export", "导出已取消", ctxErr)
+			}
+			line, encErr := exportFormatLine(format, rec)
+			if encErr != nil {
+				return core.NewError(core.ErrStorage, "audit.export", "证据导出写入失败", encErr)
+			}
+			outLines = append(outLines, line)
+		}
+		// 块内行序反转写出（块内缓存 = 已格式化行，峰值 O(块大小)）。
+		for i := len(outLines) - 1; i >= 0; i-- {
+			if wErr := writeExportFormatted(out, outLines[i], rows); wErr != nil {
+				return core.NewError(core.ErrStorage, "audit.export", "证据导出写入失败", wErr)
+			}
+		}
+		processedFrom = chunkStart
+	}
+	return nil
+}
+
+// exportFormatLine 按格式序列化一条白名单证据行。
+func exportFormatLine(format ExportFormat, rec Record) (string, error) {
+	if format == ExportJSONL {
+		data, encErr := json.Marshal(exportRecordOf(rec))
+		if encErr != nil {
+			return "", encErr
+		}
+		return string(data) + "\n", nil
+	}
+	return strings.Join(csvGuarded(csvFieldsOf(rec)), ",") + "\n", nil
+}
+
+// writeExportFormatted 写出一行已格式化的证据（注入钩子在逐行边界生效）。
+func writeExportFormatted(f *os.File, line string, rows *int) error {
 	if exportWriteHook != nil {
 		if hookErr := exportWriteHook(); hookErr != nil {
 			return hookErr
 		}
 	}
-	var line string
-	if format == ExportJSONL {
-		data, encErr := json.Marshal(exportRecordOf(rec))
-		if encErr != nil {
-			return encErr
-		}
-		line = string(data) + "\n"
-	} else {
-		line = strings.Join(csvGuarded(csvFieldsOf(rec)), ",") + "\n"
+	if _, err := f.WriteString(line); err != nil {
+		return err
 	}
-	_, err := f.WriteString(line)
-	if err == nil {
-		*rows++
+	*rows++
+	return nil
+}
+
+// writeExportLine 写出一行白名单证据。
+func writeExportLine(f *os.File, format ExportFormat, rec Record, rows *int) error {
+	line, err := exportFormatLine(format, rec)
+	if err != nil {
+		return err
 	}
-	return err
+	return writeExportFormatted(f, line, rows)
 }
 
 // csvEvidenceHeader 是 CSV 证据的列（白名单字段顺序固定）。
@@ -302,23 +391,6 @@ var csvEvidenceHeader = []string{
 
 func csvFieldsOf(rec Record) []string {
 	e := exportRecordOf(rec)
-	counts := ""
-	if len(e.Counts) > 0 {
-		var parts []string
-		for k, v := range e.Counts {
-			parts = append(parts, k+"="+strconv.FormatInt(v, 10))
-		}
-		counts = strings.Join(parts, ";")
-	}
-	return []string{
-		strconv.Itoa(e.Version), e.ID, e.Module, e.Action, e.RefID, e.CorrID,
-		e.Target, e.State, string(e.ErrorKind), e.Message,
-		e.StartedAt, e.FinishedAt, strconv.FormatInt(e.DurationNano, 10),
-		string(e.Environment), counts,
-	}
-}
-
-func csvFieldsFromExport(e exportRecord) []string {
 	counts := ""
 	if len(e.Counts) > 0 {
 		var parts []string
@@ -354,12 +426,17 @@ func writeCSVHeader(f *os.File) error {
 	return err
 }
 
-// fileSHA256Hex 计算文件 SHA256（hex）。
+// fileSHA256Hex 流式计算文件 SHA256（hex）——峰值内存 O(io.Copy 缓冲)，
+// 结果覆盖最终文件的精确字节（导出在改名前对临时文件计算）。
 func fileSHA256Hex(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:]), nil
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }

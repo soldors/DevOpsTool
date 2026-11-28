@@ -123,32 +123,10 @@ func (s *Store) ensureOpen() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法创建历史目录", err)
 	}
-	// G100/G101 recovery: restore from interrupted rotation.
-	// .pending 存在 = 轮转未提交 → 回滚：恢复 current 和归档。
-	pending := s.path + ".pending"
-	if _, statErr := os.Stat(pending); statErr == nil {
-		// 回滚移位（从低到高撤销）：如果 .n 缺失且 .n+1 存在，说明
-		// .n→.n+1 的移位已执行，撤销之。
-		for n := 1; n <= s.maxArchives-1; n++ {
-			orig := s.archiveName(n)
-			shifted := s.archiveName(n + 1)
-			if _, hasOrig := os.Stat(orig); os.IsNotExist(hasOrig) {
-				if _, hasShifted := os.Stat(shifted); hasShifted == nil {
-					os.Rename(shifted, orig)
-				}
-			}
-		}
-		// 恢复最老归档。
-		retiring := s.path + ".retiring"
-		if _, retErr := os.Stat(retiring); retErr == nil {
-			os.Rename(retiring, s.archiveName(s.maxArchives))
-		}
-		// 恢复当前文件。
-		os.Rename(pending, s.path)
-	} else if _, retErr := os.Stat(s.path + ".retiring"); retErr == nil {
-		// .pending 不存在但 .retiring 存在 → 提交后中断（清理未完成）。
-		// .1 已经是提交后的内容，仅删除 .retiring。
-		os.Remove(s.path + ".retiring")
+	// G102：可重入轮转事务恢复——先按预写日志（或旧版 .pending/.retiring
+	// 可判定布局）回滚/补齐轮转，恢复失败返回分类错误并保留全部材料。
+	if err := s.recoverRotationLocked(); err != nil {
+		return err
 	}
 	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
@@ -219,6 +197,11 @@ func (s *Store) appendLocked(rec Record) error {
 	if err != nil {
 		return core.NewError(core.ErrStorage, "audit.append", "审计记录序列化失败", err)
 	}
+	// G102：先恢复（可重入）再轮转——恢复失败返回分类错误并保留材料，
+	// 新轮转绝不覆盖恢复材料；轮转会关闭并重开文件句柄。
+	if err := s.ensureOpen(); err != nil {
+		return err
+	}
 	if err := s.rotateLocked(); err != nil {
 		return err
 	}
@@ -247,91 +230,6 @@ func (s *Store) appendLocked(rec Record) error {
 	if s.activeKeys != nil {
 		s.activeKeys[recordKey{rec.Module, rec.RefID}] = struct{}{}
 	}
-	return nil
-}
-
-// rotateLocked 在超过阈值时轮转：当前文件更名为 .1（覆盖旧归档）。
-func (s *Store) rotateLocked() error {
-	if s.maxBytes <= 0 {
-		return nil
-	}
-	info, err := os.Stat(s.path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法读取历史文件信息", err)
-	}
-	if info.Size() < s.maxBytes {
-		return nil
-	}
-	if s.file != nil {
-		s.file.Close()
-		s.file = nil
-	}
-	// G100：可恢复轮转（prepare → commit → cleanup）。
-	// 1. Prepare：当前文件移为 .pending；最老归档移为 .retiring（延迟清理）。
-	pending := s.path + ".pending"
-	retiring := ""
-	if err := s.replaceFile(s.path, pending); err != nil {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法暂存当前文件", err)
-	}
-	if s.maxArchives >= 1 {
-		oldest := s.archiveName(s.maxArchives)
-		if _, statErr := os.Stat(oldest); statErr == nil {
-			retiring = s.path + ".retiring"
-			if err := s.replaceFile(oldest, retiring); err != nil {
-				s.replaceFile(pending, s.path) // 恢复当前文件
-				return core.NewError(core.ErrStorage, "audit.rotate", "无法暂存最老归档", err)
-			}
-		}
-	}
-	// 2. Shift：归档 .n 移为 .n+1（从高到低，每个目标已被腾出）。
-	for n := s.maxArchives - 1; n >= 1; n-- {
-		from, to := s.archiveName(n), s.archiveName(n+1)
-		if _, statErr := os.Stat(from); errors.Is(statErr, os.ErrNotExist) {
-			continue
-		}
-		if err := s.replaceFile(from, to); err != nil {
-			// 回滚：撤销已完成的移位，恢复暂存文件和最老归档。
-			for m := n + 1; m <= s.maxArchives-1; m++ {
-				undo_from, undo_to := s.archiveName(m+1), s.archiveName(m)
-				if _, uErr := os.Stat(undo_from); uErr == nil {
-					s.replaceFile(undo_from, undo_to)
-				}
-			}
-			if retiring != "" {
-				s.replaceFile(retiring, s.archiveName(s.maxArchives))
-			}
-			s.replaceFile(pending, s.path)
-			s.activeKeys, s.archiveKeys = nil, nil
-			return core.NewError(core.ErrStorage, "audit.rotate",
-				"归档移位失败，已回滚到轮转前状态", err)
-		}
-	}
-	// 3. Commit：暂存文件移为 .1（提交点——此后轮转不可回退）。
-	if err := s.replaceFile(pending, s.archiveName(1)); err != nil {
-		// 回滚（同上）。
-		for m := 1; m <= s.maxArchives-1; m++ {
-			undo_from, undo_to := s.archiveName(m+1), s.archiveName(m)
-			if _, uErr := os.Stat(undo_from); uErr == nil {
-				s.replaceFile(undo_from, undo_to)
-			}
-		}
-		if retiring != "" {
-			s.replaceFile(retiring, s.archiveName(s.maxArchives))
-		}
-		s.replaceFile(pending, s.path)
-		s.activeKeys, s.archiveKeys = nil, nil
-		return core.NewError(core.ErrStorage, "audit.rotate",
-			"轮转提交失败，已回滚到轮转前状态", err)
-	}
-	// 4. Cleanup：删除 .retiring（过期清理，提交后执行）。
-	if retiring != "" {
-		os.Remove(retiring)
-	}
-	s.generation++
-	s.activeKeys, s.archiveKeys = nil, nil
 	return nil
 }
 
