@@ -225,6 +225,11 @@ func (s *Service) finishTask(id core.TransferID) {
 // execute 执行一次导出并发布事件；返回成功时的 Outcome。
 func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) (*Outcome, *core.Error) {
 	s.publish(id, "running", nil, nil)
+	projection, projectionErr := resolveProjection(req, "export.start")
+	if projectionErr != nil {
+		s.fail(ctx, id, projectionErr)
+		return nil, projectionErr
+	}
 	started := time.Now()
 
 	dir := filepath.Dir(req.TargetPath)
@@ -243,7 +248,7 @@ func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) 
 	cleanup := func() { os.Remove(tempName) }
 
 	writer := bufio.NewWriter(temp)
-	rows, bytes, werr := writeCSV(ctx, writer, req, func(written int64, b int64) {
+	rows, bytes, werr := writeCSV(ctx, writer, req, projection, func(written int64, b int64) {
 		if written%s.progressEvery == 0 {
 			s.publish(id, "running", &Progress{RowsWritten: written, Bytes: b}, nil)
 		}
@@ -321,16 +326,10 @@ func (s *Service) publish(id core.TransferID, state string, payload any, err *co
 
 // writeCSV 把快照按顺序写入 w；每行回调 onRow 汇报进度。
 // 返回写入的数据行数与字节数。
-func writeCSV(ctx context.Context, w *bufio.Writer, req Request, onRow func(written, bytes int64)) (int64, int64, *core.Error) {
+func writeCSV(ctx context.Context, w *bufio.Writer, req Request, projection csvProjection, onRow func(written, bytes int64)) (int64, int64, *core.Error) {
 	var bytes int64
 	snap := req.Snapshot
-	columns := req.Columns
-	if columns == nil {
-		columns = make([]int, len(snap.Columns))
-		for i := range columns {
-			columns[i] = i
-		}
-	}
+	columns := projection.columns
 	bom := []byte{0xEF, 0xBB, 0xBF}
 	if n, err := w.Write(bom); err != nil {
 		return 0, 0, core.NewError(core.ErrStorage, "export.write", "写入失败", err)
@@ -356,19 +355,9 @@ func writeCSV(ctx context.Context, w *bufio.Writer, req Request, onRow func(writ
 		}
 	}
 	var written int64
-	order := req.Order
-	if order == nil {
-		order = make([]int, len(snap.Rows))
-		for i := range order {
-			order[i] = i
-		}
-	}
-	for _, rowIdx := range order {
+	for _, rowIdx := range projection.order {
 		if ctx.Err() != nil {
 			return written, bytes, nil // 取消：调用方依据 ctx 状态收尾
-		}
-		if rowIdx < 0 || rowIdx >= len(snap.Rows) {
-			return written, bytes, core.NewError(core.ErrInvalid, "export.write", "行号超出快照范围", nil)
 		}
 		row := snap.Rows[rowIdx]
 		fields := make([]string, len(columns))
@@ -378,7 +367,7 @@ func writeCSV(ctx context.Context, w *bufio.Writer, req Request, onRow func(writ
 				fields[i] = formulaGuard("")
 				continue
 			}
-			fields[i] = formulaGuard(row[col].Text)
+			fields[i] = formulaGuard(csvCellText(row[col]))
 		}
 		if err := writeLine(fields); err != nil {
 			return written, bytes, err

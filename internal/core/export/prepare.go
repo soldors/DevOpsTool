@@ -17,9 +17,9 @@ type Preparation struct {
 	Rows           int        `json:"rows"`    // 将写出的数据行数
 	Columns        []string   `json:"columns"` // 表头（已按投影）
 	IncludeHeader  bool       `json:"includeHeader"`
-	EstimatedBytes int64      `json:"estimatedBytes"` // 估算输出字节
+	EstimatedBytes int64      `json:"estimatedBytes"` // 按同一 CSV 编码规则计算的投影字节数
 	Truncated      bool       `json:"truncated"`      // 快照是否被预览上限截断
-	Guarded        int        `json:"guarded"`        // 触发公式防护的单元格数
+	Guarded        int        `json:"guarded"`        // 表头与数据字段中触发公式防护的字段数
 	Problems       []string   `json:"problems,omitempty"`
 }
 
@@ -33,43 +33,93 @@ const (
 	TargetConflict      = "conflict"
 )
 
+type csvProjection struct {
+	order   []int
+	columns []int
+}
+
+// resolveProjection 是 Prepare 与实际写入共用的投影解析与校验。
+// nil 表示全部；显式空切片表示零行或零列。重复的有效索引保持原顺序。
+func resolveProjection(req Request, stage string) (csvProjection, *core.Error) {
+	projection := csvProjection{}
+	if req.Snapshot == nil {
+		return projection, core.NewError(core.ErrInvalid, stage, "缺少结果快照", nil)
+	}
+	if req.Columns == nil {
+		projection.columns = make([]int, len(req.Snapshot.Columns))
+		for i := range projection.columns {
+			projection.columns[i] = i
+		}
+	} else {
+		projection.columns = make([]int, len(req.Columns))
+		for i, column := range req.Columns {
+			if column < 0 || column >= len(req.Snapshot.Columns) {
+				return csvProjection{}, core.NewError(core.ErrInvalid, stage, "导出列不存在", nil)
+			}
+			projection.columns[i] = column
+		}
+	}
+	if req.Order == nil {
+		projection.order = make([]int, len(req.Snapshot.Rows))
+		for i := range projection.order {
+			projection.order[i] = i
+		}
+	} else {
+		projection.order = make([]int, len(req.Order))
+		for i, row := range req.Order {
+			if row < 0 || row >= len(req.Snapshot.Rows) {
+				return csvProjection{}, core.NewError(core.ErrInvalid, stage, "行号超出快照范围", nil)
+			}
+			projection.order[i] = row
+		}
+	}
+	return projection, nil
+}
+
 // Prepare 计算导出准备信息；只读取快照与目标路径，不写文件、不发起数据库请求。
 func Prepare(req Request) (Preparation, *core.Error) {
 	prep := Preparation{TargetPath: req.TargetPath, IncludeHeader: req.IncludeHeader}
-	if req.Snapshot == nil {
-		return prep, core.NewError(core.ErrInvalid, "export.prepare", "缺少结果快照", nil)
+	projection, err := resolveProjection(req, "export.prepare")
+	if err != nil {
+		return prep, err
 	}
 	prep.RunID = req.Snapshot.RunID
 	prep.Truncated = req.Snapshot.Truncated
-
-	rows := orderedRows(req)
-	prep.Rows = len(rows)
-	columns, colIndexes := projectedColumns(req)
-	prep.Columns = columns
-	// 估算：表头 + 每行字段（以 16 字节估值 + 原值长度），与 writeCSV 使用同一投影。
-	if prep.IncludeHeader {
-		for _, name := range prep.Columns {
-			prep.EstimatedBytes += int64(len(name)) + 2
-		}
+	prep.Rows = len(projection.order)
+	prep.Columns = make([]string, len(projection.columns))
+	for i, column := range projection.columns {
+		prep.Columns[i] = req.Snapshot.Columns[column].Name
 	}
-	for _, rowIdx := range rows {
-		row := req.Snapshot.Rows[rowIdx]
-		for _, ci := range colIndexes {
-			if ci < 0 || ci >= len(row) {
-				if !containsProblem(prep.Problems, "short-row") {
-					prep.Problems = append(prep.Problems, "short-row")
-				}
-				continue
-			}
-			cell := row[ci]
-			text := cell.Text
-			if cell.Value == nil {
-				text = ""
-			} else if guarded := formulaGuard(text); guarded != text {
+	prep.EstimatedBytes = 3 // UTF-8 BOM
+	if prep.IncludeHeader {
+		header := make([]string, len(prep.Columns))
+		for i, name := range prep.Columns {
+			header[i] = formulaGuard(name)
+			if header[i] != name {
 				prep.Guarded++
 			}
-			prep.EstimatedBytes += int64(len(text)) + 3
 		}
+		prep.EstimatedBytes += csvLineBytes(header)
+	}
+	for _, rowIndex := range projection.order {
+		row := req.Snapshot.Rows[rowIndex]
+		fields := make([]string, len(projection.columns))
+		short := false
+		for i, column := range projection.columns {
+			if column >= len(row) {
+				short = true
+				continue
+			}
+			text := csvCellText(row[column])
+			fields[i] = formulaGuard(text)
+			if fields[i] != text {
+				prep.Guarded++
+			}
+		}
+		if short && !containsProblem(prep.Problems, "short-row") {
+			prep.Problems = append(prep.Problems, "short-row")
+		}
+		prep.EstimatedBytes += csvLineBytes(fields)
 	}
 	if info, err := os.Stat(req.TargetPath); err == nil {
 		if info.IsDir() {
@@ -88,6 +138,27 @@ func Prepare(req Request) (Preparation, *core.Error) {
 		prep.Problems = append(prep.Problems, TargetLocked)
 	}
 	return prep, nil
+}
+
+func csvCellText(cell core.Cell) string {
+	if cell.Value == nil {
+		return ""
+	}
+	return cell.Text
+}
+
+func csvLineBytes(fields []string) int64 {
+	size := int64(2) // CRLF
+	for i, field := range fields {
+		if i > 0 {
+			size++
+		}
+		size += int64(len(field))
+		if strings.ContainsAny(field, ",\"\r\n") {
+			size += 2 + int64(strings.Count(field, "\""))
+		}
+	}
+	return size
 }
 
 // ClassifyTarget 只做路径可写性分类，供 UI 提前提示（不创建文件）。
@@ -113,47 +184,6 @@ func ClassifyTarget(path string) (string, *core.Error) {
 		}
 	}
 	return TargetOK, nil
-}
-
-func orderedRows(req Request) []int {
-	if req.Order != nil {
-		out := make([]int, 0, len(req.Order))
-		for _, idx := range req.Order {
-			if idx >= 0 && idx < len(req.Snapshot.Rows) {
-				out = append(out, idx)
-			}
-		}
-		return out
-	}
-	out := make([]int, len(req.Snapshot.Rows))
-	for i := range out {
-		out[i] = i
-	}
-	return out
-}
-
-func projectedColumns(req Request) ([]string, []int) {
-	if req.Snapshot == nil {
-		return nil, nil
-	}
-	total := len(req.Snapshot.Columns)
-	indexes := req.Columns
-	if len(indexes) == 0 {
-		indexes = make([]int, 0, total)
-		for i := 0; i < total; i++ {
-			indexes = append(indexes, i)
-		}
-	}
-	names := make([]string, 0, len(indexes))
-	valid := make([]int, 0, len(indexes))
-	for _, idx := range indexes {
-		if idx < 0 || idx >= total {
-			continue
-		}
-		names = append(names, req.Snapshot.Columns[idx].Name)
-		valid = append(valid, idx)
-	}
-	return names, valid
 }
 
 func containsProblem(list []string, want string) bool {
