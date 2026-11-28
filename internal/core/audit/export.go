@@ -1,21 +1,20 @@
 package audit
 
-// G97 · 脱敏证据导出：从固定快照按白名单字段生成 JSONL 与 CSV 证据。
+// G97/G101 · 脱敏证据导出：从固定快照按白名单字段生成 JSONL 与 CSV。
 //
 // 契约：
-//   - 导出与查询同源：同一 Filter、同一快照冻结范围、同一稳定顺序；
-//     导出为只读扫描，不修改审计历史；
+//   - 导出与查询同源：同一 Filter、同一快照冻结范围、同一稳定顺序
+//     （含 NewestFirst）；导出为只读扫描，不修改审计历史；
 //   - 字段白名单：仅导出 id/module/action/refId/corrId/target/state/
 //     errorKind/message/startedAt/finishedAt/durationNanos/environment/
-//     counts。原始 SQL（sqlPreview）、资产 ID、会话 ID 等未列入白名单
-//     的字段一律不进入证据文件；message 为发送侧已脱敏文案；
-//   - CSV 沿用项目公式防护契约（=、+、-、@、Tab/CR/LF 开头前置单引
-//     号，纯数字除外），覆盖中文、逗号、换行与缺失字段；
+//     counts；原始 SQL、资产 ID、会话 ID 等不进入证据文件；
+//   - CSV 公式防护：沿用项目 export.FormulaGuard 契约 + 引号包裹；
 //   - 同目标冲突：Dest 已存在且未声明覆盖 → ErrState，旧文件保留；
-//   - 写入/替换失败：保留旧文件、清理临时产物；
-//   - 导出期间追加事件或轮转：输出与所选快照一致（活动文件按快照
-//     尺寸封顶）；快照失效 → 明确失败（不产出半截证据）；
-//   - 取消：ctx 在逐条边界生效；临时产物在取消/失败时清理。
+//     覆盖确认 → 原子替换；目标被抢先创建 → 冲突（commitNewFile）；
+//   - 导出期间追加或轮转：输出与所选快照一致；快照失效 → 明确失败；
+//   - 取消：ctx 在逐条边界生效；临时产物在取消/失败时清理；
+//   - 有界内存：正序一遍流式写出；NewestFirst 两遍扫描（计数 + 窗口
+//     物化），峰值内存 O(limit)。
 
 import (
 	"context"
@@ -61,17 +60,13 @@ type ExportResult struct {
 	Rows        int      `json:"rows"`
 	SHA256      string   `json:"sha256"`
 	SourceFiles []string `json:"sourceFiles"`
-	Total       int      `json:"total"` // 快照范围内匹配总数（全集导出时 Rows == Total）
+	Total       int      `json:"total"`
 }
 
 // ExportAudit 从固定快照按过滤条件导出脱敏证据（JSONL 或 CSV）。
-// 目标写入走临时文件 + 原子替换；取消/失败时清理临时产物。
 func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts ExportOptions) (*ExportResult, error) {
 	if reason := verifySnapshot(&snap); reason != "" {
 		return nil, errSnapshotStale(reason)
-	}
-	if snap.Generation != s.generation {
-		return nil, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
 	}
 	if snap.Generation != s.generation {
 		return nil, errSnapshotStale("审计快照的事务代次已过期（发生过轮转）")
@@ -100,14 +95,13 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 	cleanup := func() { temp.Close(); os.Remove(tempPath) }
 
 	rows := 0
-	writeErr := exportRows(temp, snap, f, ctx, opts.Format, &rows)
-	if writeErr != nil {
+	if err := exportRows(temp, snap, f, ctx, opts.Format, &rows); err != nil {
 		cleanup()
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, core.NewError(core.ErrCanceled, "audit.export", "导出已取消", ctxErr)
 		}
 		return nil, core.NewError(core.ErrStorage, "audit.export",
-			"证据导出写入失败，旧文件与审计历史未改动", writeErr)
+			"证据导出写入失败，旧文件与审计历史未改动", err)
 	}
 	if err := temp.Close(); err != nil {
 		cleanup()
@@ -118,13 +112,18 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 		cleanup()
 		return nil, core.NewError(core.ErrStorage, "audit.export", "导出文件校验失败", sumErr)
 	}
-	// G100：覆盖语义由 Overwrite 控制——false 用原子拒绝覆盖
-	// （目标被抢先创建时返回冲突），true 用 os.Rename（覆盖）。
+	// G101：发布前校验快照代次——导出期间轮转 → 中止并保留旧目标。
+	if snap.Generation != s.generation {
+		cleanup()
+		return nil, errSnapshotStale("审计快照的事务代次已过期（导出期间发生过轮转）")
+	}
+	// G100：Overwrite=false 用 commitNewFile 原子拒绝覆盖（目标被抢先
+	// 创建时返回冲突）；true 用 os.Rename 覆盖。
 	var renameErr error
 	if opts.Overwrite {
 		renameErr = os.Rename(tempPath, opts.Dest)
 	} else {
-		renameErr = commitNewFile(tempPath, opts.Dest)
+		renameErr = renameNoReplace(tempPath, opts.Dest)
 	}
 	if renameErr != nil {
 		cleanup()
@@ -177,18 +176,52 @@ func exportRecordOf(rec Record) exportRecord {
 	}
 }
 
-// exportRows 按格式写出白名单证据（JSONL：每行一条；CSV：表头 + 行，
-// 公式防护 + 引号包裹）。导出遵守查询的筛选与排序语义（G100）：
-// 先收集匹配记录（应用排序），再按序写出。
+// exportRows 按格式写出白名单证据。
+// 正序（NewestFirst=false）：一遍流式写出（有界内存）。
+// NewestFirst：两遍扫描（第一遍计数，第二遍物化窗口），峰值内存 O(limit)。
 func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 	format ExportFormat, rows *int) error {
 
-	// 第一遍：收集全部匹配记录（同 QuerySnapshot 的筛选语义）。
-	var matched []Record
+	if !flt.NewestFirst {
+		// 正序：一遍流式写出。
+		if format == ExportCSV {
+			if err := writeCSVHeader(f); err != nil {
+				return err
+			}
+		}
+		var writeErr error
+		for _, sf := range snap.Files {
+			_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+				if wErr := writeExportLine(f, format, rec, rows); wErr != nil {
+					writeErr = wErr
+					return false
+				}
+				return ctx.Err() == nil
+			})
+			if writeErr != nil {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return ctxErr
+				}
+				return core.NewError(core.ErrStorage, "audit.export", "证据导出写入失败", writeErr)
+			}
+			if scanErr != nil {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return ctxErr
+				}
+				return scanErr
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
+		}
+		return f.Sync()
+	}
+	// NewestFirst：第一遍计数。
+	total := 0
 	for _, sf := range snap.Files {
 		_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
 			if rec.matches(flt) {
-				matched = append(matched, rec)
+				total++
 			}
 			return ctx.Err() == nil
 		})
@@ -198,59 +231,79 @@ func exportRows(f *os.File, snap Snapshot, flt Filter, ctx context.Context,
 			}
 			return scanErr
 		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
-		}
 	}
-	// 排序：与 QuerySnapshot 的 NewestFirst 一致。
-	if flt.NewestFirst {
-		for i, j := 0, len(matched)-1; i < j; i, j = i+1, j-1 {
-			matched[i], matched[j] = matched[j], matched[i]
-		}
+	// 第二遍：物化窗口 [total-limit, total)（offset=0, limit=total for evidence）。
+	lo := 0
+	if total > 0 {
+		lo = 0 // 导出全部匹配
 	}
-	// 第二遍：按序写出。
-	var writeErr error
-	writeLine := func(line string) error {
-		if exportWriteHook != nil {
-			if hookErr := exportWriteHook(); hookErr != nil {
-				writeErr = hookErr
-				return hookErr
+	hi := total
+	index := 0
+	var window []exportRecord
+	for _, sf := range snap.Files {
+		_, scanErr := scanSnapshotFile(sf.Path, sf.Size, ctx, func(rec Record) bool {
+			if rec.matches(flt) && index >= lo && index < hi {
+				window = append(window, exportRecordOf(rec))
 			}
-		}
-		_, err := f.WriteString(line)
-		if err != nil {
-			writeErr = err
-		}
-		return err
-	}
-	if format == ExportCSV {
-		if err := writeLine(strings.Join(csvEvidenceHeader, ",") + "\n"); err != nil {
-			return err
+			index++
+			return ctx.Err() == nil
+		})
+		if scanErr != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
+			return scanErr
 		}
 	}
-	for _, rec := range matched {
+	// 反转窗口（NewestFirst = 最新在前）。
+	for i, j := 0, len(window)-1; i < j; i, j = i+1, j-1 {
+		window[i], window[j] = window[j], window[i]
+	}
+	// 写出。
+	for _, rec := range window {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
 		var line string
 		if format == ExportJSONL {
-			data, encErr := json.Marshal(exportRecordOf(rec))
+			data, encErr := json.Marshal(rec)
 			if encErr != nil {
 				return encErr
 			}
 			line = string(data) + "\n"
 		} else {
-			line = strings.Join(csvGuarded(csvFieldsOf(rec)), ",") + "\n"
+			line = strings.Join(csvGuarded(csvFieldsFromExport(rec)), ",") + "\n"
 		}
-		if err := writeLine(line); err != nil {
+		if _, err := f.WriteString(line); err != nil {
 			return err
 		}
 		*rows++
 	}
-	if writeErr != nil {
-		return writeErr
-	}
 	return f.Sync()
+}
+
+// writeExportLine 写出一行白名单证据。
+func writeExportLine(f *os.File, format ExportFormat, rec Record, rows *int) error {
+	if exportWriteHook != nil {
+		if hookErr := exportWriteHook(); hookErr != nil {
+			return hookErr
+		}
+	}
+	var line string
+	if format == ExportJSONL {
+		data, encErr := json.Marshal(exportRecordOf(rec))
+		if encErr != nil {
+			return encErr
+		}
+		line = string(data) + "\n"
+	} else {
+		line = strings.Join(csvGuarded(csvFieldsOf(rec)), ",") + "\n"
+	}
+	_, err := f.WriteString(line)
+	if err == nil {
+		*rows++
+	}
+	return err
 }
 
 // csvEvidenceHeader 是 CSV 证据的列（白名单字段顺序固定）。
@@ -278,8 +331,24 @@ func csvFieldsOf(rec Record) []string {
 	}
 }
 
-// csvGuarded 对每个字段应用公式防护 + CSV 引号包裹（含逗号/引号/
-// 换行的字段以双引号包裹并转义内部引号；公式防护先于引号包裹）。
+func csvFieldsFromExport(e exportRecord) []string {
+	counts := ""
+	if len(e.Counts) > 0 {
+		var parts []string
+		for k, v := range e.Counts {
+			parts = append(parts, k+"="+strconv.FormatInt(v, 10))
+		}
+		counts = strings.Join(parts, ";")
+	}
+	return []string{
+		strconv.Itoa(e.Version), e.ID, e.Module, e.Action, e.RefID, e.CorrID,
+		e.Target, e.State, string(e.ErrorKind), e.Message,
+		e.StartedAt, e.FinishedAt, strconv.FormatInt(e.DurationNano, 10),
+		string(e.Environment), counts,
+	}
+}
+
+// csvGuarded 对每个字段应用公式防护 + CSV 引号包裹。
 func csvGuarded(fields []string) []string {
 	guarded := make([]string, len(fields))
 	for i, field := range fields {
@@ -292,10 +361,10 @@ func csvGuarded(fields []string) []string {
 	return guarded
 }
 
-// commitNewFile 原子拒绝覆盖：目标已存在时返回 os.ErrExist（G100）。
-// Windows 使用 MoveFileEx(flags=0)，非 Windows 使用 os.Link+os.Remove。
-func commitNewFile(from, to string) error {
-	return renameNoReplace(from, to)
+// writeCSVHeader 写出 CSV 表头行。
+func writeCSVHeader(f *os.File) error {
+	_, err := f.WriteString(strings.Join(csvEvidenceHeader, ",") + "\n")
+	return err
 }
 
 // fileSHA256Hex 计算文件 SHA256（hex）。

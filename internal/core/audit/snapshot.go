@@ -21,6 +21,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 
 	"opstool/internal/core"
@@ -91,31 +92,23 @@ func errSnapshotStale(reason string) error {
 
 // scanSnapshotFile 流式扫描一个快照文件的前 size 字节，逐条回调；
 // 回调返回 false 时中止（取消）。损坏行/未知版本行跳过。
+// G101：使用 io.LimitedReader 强制快照字节上限——跨越边界的不完整
+// 记录被截断为损坏行（不产生完整记录），不会读取快照范围外的字节。
 func scanSnapshotFile(path string, size int64, ctx context.Context, fn func(Record) bool) (matched int, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return 0, err
 	}
 	defer f.Close()
-	reader := bufio.NewReaderSize(f, 64*1024)
+	limited := io.LimitReader(f, size) // G101：硬性字节上限
+	reader := bufio.NewReaderSize(limited, 64*1024)
 	var fragments []byte
 	oversized := false
-	var readBytes int64
 	for {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return matched, ctxErr
 		}
-		if readBytes >= size {
-			break
-		}
-		chunk := int64(64 * 1024)
-		if remaining := size - readBytes; remaining < chunk {
-			chunk = remaining
-		}
 		line, readErr := reader.ReadSlice('\n')
-		if len(line) > 0 {
-			readBytes += int64(len(line))
-		}
 		trimmed := trimLine(line)
 		if !oversized {
 			if len(fragments)+len(trimmed) > maxRecordLineBytes+1 {
@@ -215,7 +208,11 @@ func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page
 				return scanErr(ctx, err)
 			}
 		}
-		return rows, total, nil
+	// G101：扫描完成后再次校验代次——扫描期间轮转 → 返回失效。
+	if snap.Generation != s.generation {
+		return nil, 0, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
+	}
+	return rows, total, nil
 	}
 	// NewestFirst：第一遍计数。
 	for _, sf := range snap.Files {
@@ -264,6 +261,10 @@ func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]
 	}
+	// G101：两遍扫描完成后校验代次。
+	if snap.Generation != s.generation {
+		return nil, 0, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
+	}
 	return rows, total, nil
 }
 
@@ -301,8 +302,16 @@ func (s *Store) GetSnapshot(ctx context.Context, snap Snapshot, id string) (Reco
 			return Record{}, false, core.NewError(core.ErrStorage, "audit.detail", "审计文件读取失败", err)
 		}
 		if foundOK {
+			// G101：找到后校验代次。
+			if snap.Generation != s.generation {
+				return Record{}, false, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
+			}
 			return found, true, nil
 		}
+	}
+	// G101：全部扫描完成后校验代次。
+	if snap.Generation != s.generation {
+		return Record{}, false, errSnapshotStale("审计快照的事务代次已过期（扫描期间发生过轮转）")
 	}
 	return Record{}, false, nil
 }

@@ -123,15 +123,32 @@ func (s *Store) ensureOpen() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法创建历史目录", err)
 	}
-	// G100 recovery: restore current from .pending（轮转中断后重开时，
-	// 恢复当前文件和最老归档——所有记录保持可读）。
+	// G100/G101 recovery: restore from interrupted rotation.
+	// .pending 存在 = 轮转未提交 → 回滚：恢复 current 和归档。
 	pending := s.path + ".pending"
 	if _, statErr := os.Stat(pending); statErr == nil {
-		os.Rename(pending, s.path)
+		// 回滚移位（从低到高撤销）：如果 .n 缺失且 .n+1 存在，说明
+		// .n→.n+1 的移位已执行，撤销之。
+		for n := 1; n <= s.maxArchives-1; n++ {
+			orig := s.archiveName(n)
+			shifted := s.archiveName(n + 1)
+			if _, hasOrig := os.Stat(orig); os.IsNotExist(hasOrig) {
+				if _, hasShifted := os.Stat(shifted); hasShifted == nil {
+					os.Rename(shifted, orig)
+				}
+			}
+		}
+		// 恢复最老归档。
 		retiring := s.path + ".retiring"
 		if _, retErr := os.Stat(retiring); retErr == nil {
 			os.Rename(retiring, s.archiveName(s.maxArchives))
 		}
+		// 恢复当前文件。
+		os.Rename(pending, s.path)
+	} else if _, retErr := os.Stat(s.path + ".retiring"); retErr == nil {
+		// .pending 不存在但 .retiring 存在 → 提交后中断（清理未完成）。
+		// .1 已经是提交后的内容，仅删除 .retiring。
+		os.Remove(s.path + ".retiring")
 	}
 	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {

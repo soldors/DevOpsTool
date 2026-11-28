@@ -126,6 +126,9 @@ func TestExportCSVFormulaGuard(t *testing.T) {
 		t.Fatalf("CSV 解析失败: %v", csvErr)
 	}
 	if len(csvRows) != result.Rows+1 { // 数据行 + 表头
+		for i, row := range csvRows {
+			t.Logf("csvRows[%d]=%v", i, row)
+		}
 		t.Fatalf("CSV 总行数 %d ≠ %d（数据+表头）", len(csvRows), result.Rows+1)
 	}
 	if !strings.HasPrefix(text, "v,id,module,action") {
