@@ -20,11 +20,13 @@ import (
 
 type m4MetadataMetrics struct {
 	core.CatalogReader
-	mu      sync.Mutex
-	calls   int
-	active  int
-	peak    int
-	entered chan struct{}
+	mu              sync.Mutex
+	calls           int
+	browseCalls     int
+	completionCalls int
+	active          int
+	peak            int
+	entered         chan struct{}
 }
 
 func (m *m4MetadataMetrics) begin() func() {
@@ -49,19 +51,25 @@ func (m *m4MetadataMetrics) begin() func() {
 func (m *m4MetadataMetrics) Explore(ctx context.Context, target core.Target, secrets core.Secrets, request browse.ExplorerRequest, page core.Paging) ([]browse.ExplorerEntry, core.Paging, error) {
 	done := m.begin()
 	defer done()
+	m.mu.Lock()
+	m.browseCalls++
+	m.mu.Unlock()
 	return m.CatalogReader.(browse.ExplorerCatalogReader).Explore(ctx, target, secrets, request, page)
 }
 
 func (m *m4MetadataMetrics) Complete(ctx context.Context, target core.Target, secrets core.Secrets, request browse.CompletionRequest) ([]sqltext.CompletionItem, error) {
 	done := m.begin()
 	defer done()
+	m.mu.Lock()
+	m.completionCalls++
+	m.mu.Unlock()
 	return m.CatalogReader.(browse.CompletionCatalogReader).Complete(ctx, target, secrets, request)
 }
 
-func (m *m4MetadataMetrics) snapshot() (calls, active, peak int) {
+func (m *m4MetadataMetrics) snapshot() (calls, browseCalls, completionCalls, active, peak int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.calls, m.active, m.peak
+	return m.calls, m.browseCalls, m.completionCalls, m.active, m.peak
 }
 
 type m4MetadataResolver struct{ secrets core.Secrets }
@@ -185,11 +193,15 @@ func TestM4MetadataLivePostgres(t *testing.T) {
 	service := browse.NewServiceWithLimit(dispatcher, m4MetadataResolver{secrets: secrets}, 8)
 	defer service.Close()
 	service.RegisterReader(core.DriverPostgres, metrics)
-	var latencies []time.Duration
+	var browseLatencies, completionLatencies []time.Duration
 	var latencyMu sync.Mutex
-	record := func(started time.Time) {
+	record := func(started time.Time, completion bool) {
 		latencyMu.Lock()
-		latencies = append(latencies, time.Since(started))
+		if completion {
+			completionLatencies = append(completionLatencies, time.Since(started))
+		} else {
+			browseLatencies = append(browseLatencies, time.Since(started))
+		}
 		latencyMu.Unlock()
 	}
 	run := func(current core.Target, session core.SessionID, generation uint64, request browse.BrowseRequest) *browse.BrowseResult {
@@ -200,7 +212,7 @@ func TestM4MetadataLivePostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		terminal := events.waitT(t, id)
-		record(started)
+		record(started, request.Kind == browse.KindCompletion)
 		if terminal.State != string(core.BrowseReady) || terminal.Err != nil {
 			t.Fatalf("browse terminal: %+v", terminal)
 		}
@@ -296,7 +308,7 @@ func TestM4MetadataLivePostgres(t *testing.T) {
 					return
 				}
 				terminal, ok := events.wait(id)
-				record(started)
+				record(started, true)
 				if !ok || terminal.State != string(core.BrowseReady) || terminal.Err != nil {
 					errors <- fmt.Errorf("tab %d completion: %+v (terminated=%v)", tab, terminal, ok)
 					return
@@ -382,13 +394,21 @@ func TestM4MetadataLivePostgres(t *testing.T) {
 	}
 	v34WaitNoConnections(t, pg)
 
-	calls, active, peak := metrics.snapshot()
-	if calls == 0 || active != 0 || peak > browse.DefaultBrowseConcurrency {
-		t.Fatalf("metadata accounting calls=%d active=%d peak=%d", calls, active, peak)
+	calls, browseCalls, completionCalls, active, peak := metrics.snapshot()
+	if calls == 0 || browseCalls == 0 || completionCalls == 0 || active != 0 || peak > browse.DefaultBrowseConcurrency {
+		t.Fatalf("metadata accounting calls=%d browse=%d completion=%d active=%d peak=%d", calls, browseCalls, completionCalls, active, peak)
 	}
-	sort.Slice(latencies, func(i, j int) bool { return latencies[i] < latencies[j] })
-	percentile := func(p float64) time.Duration {
-		return latencies[min(len(latencies)-1, int(float64(len(latencies)-1)*p))]
+	summarize := func(values []time.Duration) (first, p50, p95, tail time.Duration) {
+		if len(values) == 0 {
+			return
+		}
+		sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
+		percentile := func(p float64) time.Duration {
+			return values[min(len(values)-1, int(float64(len(values)-1)*p))]
+		}
+		return values[0], percentile(0.50), percentile(0.95), values[len(values)-1]
 	}
-	t.Logf("PG16 wide metadata: calls=%d peakInFlight=%d first=%s p50=%s p95=%s tail=%s finalConnections=0", calls, peak, latencies[0], percentile(0.50), percentile(0.95), latencies[len(latencies)-1])
+	browseFirst, browseP50, browseP95, browseTail := summarize(browseLatencies)
+	completionFirst, completionP50, completionP95, completionTail := summarize(completionLatencies)
+	t.Logf("PG16 wide metadata: browseCalls=%d completionCalls=%d peakInFlight=%d browse(first=%s p50=%s p95=%s tail=%s) completion(first=%s p50=%s p95=%s tail=%s) finalConnections=0", browseCalls, completionCalls, peak, browseFirst, browseP50, browseP95, browseTail, completionFirst, completionP50, completionP95, completionTail)
 }
