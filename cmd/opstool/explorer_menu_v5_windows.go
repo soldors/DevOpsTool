@@ -68,6 +68,29 @@ const (
 	menuIconPlay
 	menuIconCopy
 	menuIconDanger
+	menuIconFormat
+	menuIconComment
+	menuIconUndo
+	menuIconRedo
+	menuIconCut
+	menuIconPaste
+	menuIconSelectAll
+	menuIconSearch
+	menuIconBookmark
+	menuIconDisconnect
+	menuIconEdit
+	menuIconTrash
+	menuIconPreview
+	menuIconCount
+	menuIconCode
+	menuIconInfo
+	menuIconInsert
+	menuIconFilter
+	menuIconSortAsc
+	menuIconSortDesc
+	menuIconExport
+	menuIconCollapse
+	menuIconExpand
 )
 
 func (d *nativeWindow) explorerMenuClose() {
@@ -121,33 +144,32 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "测试连接", kind: "test-connection", icon: menuIconPlay})
 		sep()
 		add(explorerMenuEntry{label: "刷新对象树", kind: "refresh", icon: menuIconRefresh})
-		add(explorerMenuEntry{label: "全部折叠", kind: "collapse-all", icon: menuIconFolder})
+		add(explorerMenuEntry{label: "全部折叠", kind: "collapse-all", icon: menuIconCollapse})
 		sep()
-		add(explorerMenuEntry{label: "编辑连接…", kind: "edit-connection", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "编辑连接…", kind: "edit-connection", icon: menuIconEdit})
 		add(explorerMenuEntry{label: "复制连接地址", kind: "copy-address", icon: menuIconCopy})
 		sep()
-		add(explorerMenuEntry{label: "断开连接", kind: "disconnect", icon: menuIconDanger, disabled: true})
-		add(explorerMenuEntry{label: "删除连接", kind: "delete-connection", icon: menuIconDanger, danger: true})
+		add(explorerMenuEntry{label: "断开连接", kind: "disconnect", icon: menuIconDisconnect})
+		add(explorerMenuEntry{label: "删除连接", kind: "delete-connection", icon: menuIconTrash, danger: true})
 		return items
 	}
 	switch kind {
 	case browse.ExplorerDatabase:
 		add(explorerMenuEntry{label: "在此库新建查询", kind: "new-query-db", icon: menuIconPlus})
 		sep()
-		add(explorerMenuEntry{label: "在此库中筛选对象", kind: "filter-db", icon: menuIconFolder})
+		add(explorerMenuEntry{label: "在此库中筛选对象", kind: "filter-db", icon: menuIconFilter})
 		add(explorerMenuEntry{label: "刷新数据库", kind: "refresh", icon: menuIconRefresh})
 		add(explorerMenuEntry{label: "复制库名", kind: "copy-name", icon: menuIconCopy})
-		add(explorerMenuEntry{label: "查看数据库详情", kind: "database-detail", icon: menuIconTable})
+		add(explorerMenuEntry{label: "查看数据库详情", kind: "database-detail", icon: menuIconInfo})
 	case browse.ExplorerSchema:
 		add(explorerMenuEntry{label: "在此 Schema 新建查询", kind: "new-query-schema", icon: menuIconPlus})
 		sep()
 		add(explorerMenuEntry{label: "刷新 Schema", kind: "refresh", icon: menuIconRefresh})
 		add(explorerMenuEntry{label: "复制 Schema 名", kind: "copy-name", icon: menuIconCopy})
 	case browse.ExplorerTable:
-		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
-		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
-		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconTable, disabled: !d.explorerDialectOK(n)})
-		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconPlus, children: []explorerMenuEntry{
+		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPreview, shortcut: "F5"})
+		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconCount, disabled: !d.explorerDialectOK(n)})
+		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconCode, children: []explorerMenuEntry{
 			{label: "SELECT 全部列", kind: "gen-select", icon: menuIconColumn},
 			{label: "INSERT 模板", kind: "gen-insert", icon: menuIconPlus},
 			{label: "UPDATE 模板（WHERE 1 = 0）", kind: "gen-update", icon: menuIconColumn},
@@ -160,20 +182,19 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 			{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy},
 		}})
 		sep()
-		add(explorerMenuEntry{label: "查看表结构 / 详情", kind: "table-details", icon: menuIconTable})
+		add(explorerMenuEntry{label: "查看表结构 / 详情", kind: "table-details", icon: menuIconInfo})
 		add(explorerMenuEntry{label: "导出表结构", kind: "export-structure", icon: menuIconCopy, disabled: true})
 		sep()
-		add(explorerMenuEntry{label: "插入表名到编辑器", kind: "insert-name", icon: menuIconColumn, disabled: d.app.currentSession() == nil})
+		add(explorerMenuEntry{label: "插入表名到编辑器", kind: "insert-name", icon: menuIconInsert, disabled: d.app.currentSession() == nil})
 		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
 		add(explorerMenuEntry{label: "复制限定名", kind: "copy-qualified", icon: menuIconCopy})
 		add(explorerMenuEntry{label: favLabel, kind: "toggle-fav", icon: menuIconStar, checked: fav})
 		sep()
 		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
 	case browse.ExplorerView:
-		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPlay, shortcut: "F5"})
-		add(explorerMenuEntry{label: "新建查询草稿", kind: "query-draft", icon: menuIconPlus})
+		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPreview, shortcut: "F5"})
 		sep()
-		add(explorerMenuEntry{label: "查看视图定义（DDL）", kind: "view-ddl", icon: menuIconView})
+		add(explorerMenuEntry{label: "查看视图定义（DDL）", kind: "view-ddl", icon: menuIconCode})
 		sep()
 		add(explorerMenuEntry{label: "插入视图名到编辑器", kind: "insert-name", icon: menuIconColumn})
 		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
@@ -182,7 +203,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sep()
 		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
 	case browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger:
-		add(explorerMenuEntry{label: "查看定义源码（DDL）", kind: "view-ddl", icon: menuIconProcedure})
+		add(explorerMenuEntry{label: "查看定义源码（DDL）", kind: "view-ddl", icon: menuIconCode})
 		if kind != browse.ExplorerTrigger {
 			add(explorerMenuEntry{label: "生成调用模板", kind: "call-template", icon: menuIconPlay})
 		}
@@ -194,28 +215,28 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sep()
 		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
 	case browse.ExplorerColumn:
-		add(explorerMenuEntry{label: "插入列名到编辑器", kind: "insert-name", icon: menuIconColumn, disabled: d.app.currentSession() == nil})
+		add(explorerMenuEntry{label: "插入列名到编辑器", kind: "insert-name", icon: menuIconInsert, disabled: d.app.currentSession() == nil})
 		add(explorerMenuEntry{label: "复制列名", kind: "copy-name", icon: menuIconCopy})
 		add(explorerMenuEntry{label: "复制限定列名", kind: "copy-column-qualified", icon: menuIconCopy})
 		sep()
-		add(explorerMenuEntry{label: "按此列分组统计", kind: "group-count", icon: menuIconTable})
+		add(explorerMenuEntry{label: "按此列分组统计", kind: "group-count", icon: menuIconCount})
 		add(explorerMenuEntry{label: "生成 WHERE 条件片段", kind: "where-fragment", icon: menuIconPlus})
 		add(explorerMenuEntry{label: "生成 GROUP BY 片段", kind: "group-fragment", icon: menuIconPlus})
 		sep()
-		add(explorerMenuEntry{label: "查看列详情", kind: "column-detail", icon: menuIconColumn})
+		add(explorerMenuEntry{label: "查看列详情", kind: "column-detail", icon: menuIconInfo})
 	case browse.ExplorerIndex, browse.ExplorerConstraint, browse.ExplorerSequence, browse.ExplorerSynonym:
 		add(explorerMenuEntry{label: "查看定义", kind: "ddl", icon: menuIconTable})
 		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy})
 		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh-parent", icon: menuIconRefresh})
 	default:
 		// 分类目录 / 分组节点。
-		add(explorerMenuEntry{label: "刷新这一层", kind: "refresh", icon: menuIconRefresh})
+		add(explorerMenuEntry{label: "刷新列表", kind: "refresh", icon: menuIconRefresh})
 		if strings.Contains(strings.ToLower(string(n.entry.Kind)), "column") || n.label == "列" {
 			add(explorerMenuEntry{label: "复制全部列名", kind: "copy-columns", icon: menuIconCopy})
 		}
 		sep()
-		add(explorerMenuEntry{label: "展开全部", kind: "expand-all", icon: menuIconFolder})
-		add(explorerMenuEntry{label: "折叠全部", kind: "collapse-all", icon: menuIconFolder})
+		add(explorerMenuEntry{label: "展开全部", kind: "expand-all", icon: menuIconExpand})
+		add(explorerMenuEntry{label: "折叠全部", kind: "collapse-all", icon: menuIconCollapse})
 		add(explorerMenuEntry{label: "筛选此分类", kind: "filter-branch", icon: menuIconCopy, disabled: true})
 	}
 	return items
@@ -325,7 +346,11 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 
 func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntry, color uint32) {
 	p := d.painter
+	px := d.px
+	line := func(x1, y1, x2, y2 int32) { aaLine(dc, x1, y1, x2, y2, color, 1.2) }
 	switch it.icon {
+	case menuIconNone:
+		return
 	case menuIconTable:
 		v4TableIcon(dc, r, color)
 	case menuIconView:
@@ -346,16 +371,113 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 		v4RefreshIcon(dc, r, color)
 	case menuIconPlus:
 		v4PlusIcon(dc, r, color)
+	case menuIconFolder:
+		v4FolderIcon(dc, r, color)
 	case menuIconPlay:
 		cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-		aaFillPolygon(dc, []wapi.POINT{{X: cx - d.px(3), Y: cy - d.px(4)}, {X: cx - d.px(3), Y: cy + d.px(4)}, {X: cx + d.px(4), Y: cy}}, color)
+		aaFillPolygon(dc, []wapi.POINT{{X: cx - px(3), Y: cy - px(4)}, {X: cx - px(3), Y: cy + px(4)}, {X: cx + px(4), Y: cy}}, color)
 	case menuIconCopy:
-		p.roundFrame(dc, box(r.Left+pxOf(d), r.Top, r.Right-r.Left-pxOf(d), r.Bottom-r.Top-pxOf(d)), 2, color, 1)
+		p.roundFrame(dc, box(r.Left+px(1), r.Top+px(2), px(9), px(11)), px(2), color, 1)
+		p.roundFrame(dc, box(r.Left+px(4), r.Top+px(1), px(9), px(11)), px(2), color, 1)
+	case menuIconFormat:
+		line(r.Left+px(2), r.Top+px(4), r.Right-px(2), r.Top+px(4))
+		line(r.Left+px(2), r.Top+px(7), r.Right-px(5), r.Top+px(7))
+		line(r.Left+px(2), r.Top+px(10), r.Right-px(3), r.Top+px(10))
+	case menuIconComment:
+		line(r.Left+px(4), r.Top+px(11), r.Left+px(8), r.Top+px(2))
+		line(r.Left+px(8), r.Top+px(11), r.Left+px(12), r.Top+px(2))
+	case menuIconUndo, menuIconRedo:
+		flip := int32(1)
+		if it.icon == menuIconRedo {
+			flip = -1
+		}
+		cx := (r.Left + r.Right) / 2
+		aaPolyline(dc, []wapi.POINT{{X: cx - flip*px(4), Y: r.Top + px(4)}, {X: cx + flip*px(3), Y: r.Top + px(4)}, {X: cx + flip*px(3), Y: r.Top + px(10)}, {X: cx - flip*px(2), Y: r.Top + px(10)}}, color, 1.2, false)
+		line(cx-flip*px(4), r.Top+px(4), cx-flip*px(2), r.Top+px(2))
+		line(cx-flip*px(4), r.Top+px(4), cx-flip*px(2), r.Top+px(6))
+	case menuIconCut:
+		line(r.Left+px(2), r.Top+px(9), r.Left+px(9), r.Top+px(2))
+		line(r.Left+px(5), r.Top+px(2), r.Left+px(12), r.Top+px(9))
+		aaCircleStroke(dc, r.Left+px(4), r.Top+px(11), px(2), color, 1.2)
+		aaCircleStroke(dc, r.Left+px(10), r.Top+px(11), px(2), color, 1.2)
+	case menuIconPaste:
+		p.roundFrame(dc, box(r.Left+px(3), r.Top+px(2), px(9), px(11)), px(2), color, 1)
+		line(r.Left+px(5), r.Top+px(2), r.Left+px(10), r.Top+px(2))
+		line(r.Left+px(3), r.Top+px(6), r.Left+px(12), r.Top+px(6))
+	case menuIconSelectAll:
+		for _, seg := range [][4]int32{{0, 0, 5, 0}, {9, 0, 14, 0}, {0, 0, 0, 5}, {0, 9, 0, 14}, {14, 0, 14, 5}, {14, 9, 14, 14}, {0, 14, 5, 14}, {9, 14, 14, 14}} {
+			line(r.Left+px(seg[0]), r.Top+px(seg[1]), r.Left+px(seg[2]), r.Top+px(seg[3]))
+		}
+	case menuIconSearch:
+		aaCircleStroke(dc, r.Left+px(6), r.Top+px(6), px(4), color, 1.2)
+		line(r.Left+px(9), r.Top+px(9), r.Right-px(2), r.Bottom-px(2))
+	case menuIconBookmark:
+		aaFillPolygon(dc, []wapi.POINT{{X: r.Left + px(3), Y: r.Top + px(2)}, {X: r.Right - px(3), Y: r.Top + px(2)}, {X: r.Right - px(3), Y: r.Bottom - px(2)}, {X: (r.Left + r.Right) / 2, Y: r.Bottom - px(5)}, {X: r.Left + px(3), Y: r.Bottom - px(2)}}, color)
+	case menuIconDisconnect:
+		line(r.Left+px(2), r.Top+px(2), r.Left+px(6), r.Top+px(6))
+		line(r.Left+px(8), r.Top+px(8), r.Left+px(12), r.Top+px(12))
+		line(r.Left+px(2), r.Bottom-px(2), r.Left+px(5), r.Bottom-px(5))
+		line(r.Left+px(9), r.Top+px(5), r.Left+px(12), r.Top+px(2))
+	case menuIconEdit:
+		line(r.Left+px(2), r.Bottom-px(2), r.Right-px(3), r.Top+px(3))
+		line(r.Left+px(2), r.Bottom-px(2), r.Left+px(6), r.Bottom-px(3))
+	case menuIconTrash:
+		line(r.Left+px(2), r.Top+px(4), r.Right-px(2), r.Top+px(4))
+		line(r.Left+px(5), r.Top+px(2), r.Right-px(5), r.Top+px(2))
+		p.roundFrame(dc, box(r.Left+px(4), r.Top+px(5), px(8), px(9)), px(1), color, 1)
+		line(r.Left+px(7), r.Top+px(7), r.Left+px(7), r.Top+px(11))
+		line(r.Left+px(9), r.Top+px(7), r.Left+px(9), r.Top+px(11))
+	case menuIconPreview:
+		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(1), Y: r.Top + px(7)}, {X: (r.Left + r.Right) / 2, Y: r.Top + px(3)}, {X: r.Right - px(1), Y: r.Top + px(7)}, {X: (r.Left + r.Right) / 2, Y: r.Bottom - px(3)}}, color, 1.2, true)
+		aaCircleFill(dc, (r.Left+r.Right)/2, r.Top+px(7), px(1), color)
+	case menuIconCount:
+		line(r.Left+px(4), r.Top+px(2), r.Left+px(3), r.Bottom-px(2))
+		line(r.Left+px(10), r.Top+px(2), r.Left+px(9), r.Bottom-px(2))
+		line(r.Left+px(2), r.Top+px(5), r.Right-px(2), r.Top+px(5))
+		line(r.Left+px(2), r.Top+px(10), r.Right-px(2), r.Top+px(10))
+	case menuIconCode:
+		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(5), Y: r.Top + px(2)}, {X: r.Left + px(1), Y: r.Top + px(7)}, {X: r.Left + px(5), Y: r.Bottom - px(2)}}, color, 1.2, false)
+		aaPolyline(dc, []wapi.POINT{{X: r.Right - px(5), Y: r.Top + px(2)}, {X: r.Right - px(1), Y: r.Top + px(7)}, {X: r.Right - px(5), Y: r.Bottom - px(2)}}, color, 1.2, false)
+	case menuIconInfo:
+		aaCircleStroke(dc, (r.Left+r.Right)/2, (r.Top+r.Bottom)/2, px(6), color, 1.2)
+		line((r.Left+r.Right)/2, r.Top+px(5), (r.Left+r.Right)/2, r.Top+px(10))
+		aaCircleFill(dc, (r.Left+r.Right)/2, r.Top+px(3), px(1), color)
+	case menuIconInsert:
+		line(r.Left+px(2), r.Top+px(2), r.Left+px(2), r.Bottom-px(2))
+		line(r.Left+px(2), r.Top+px(2), r.Left+px(6), r.Top+px(2))
+		line(r.Left+px(2), r.Bottom-px(2), r.Left+px(6), r.Bottom-px(2))
+		line(r.Left+px(6), (r.Top+r.Bottom)/2, r.Right-px(1), (r.Top+r.Bottom)/2)
+		line(r.Right-px(4), (r.Top+r.Bottom)/2-px(3), r.Right-px(1), (r.Top+r.Bottom)/2)
+		line(r.Right-px(4), (r.Top+r.Bottom)/2+px(3), r.Right-px(1), (r.Top+r.Bottom)/2)
+	case menuIconFilter:
+		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(1), Y: r.Top + px(3)}, {X: r.Right - px(1), Y: r.Top + px(3)}, {X: (r.Left+r.Right)/2 + px(1), Y: r.Top + px(8)}, {X: (r.Left+r.Right)/2 + px(1), Y: r.Bottom - px(2)}, {X: (r.Left+r.Right)/2 - px(2), Y: r.Bottom - px(4)}, {X: (r.Left+r.Right)/2 - px(2), Y: r.Top + px(8)}}, color, 1.2, true)
+	case menuIconSortAsc, menuIconSortDesc:
+		line(r.Left+px(3), r.Top+px(2), r.Left+px(3), r.Bottom-px(3))
+		if it.icon == menuIconSortAsc {
+			line(r.Left+px(1), r.Top+px(5), r.Left+px(3), r.Top+px(2))
+			line(r.Left+px(5), r.Top+px(5), r.Left+px(3), r.Top+px(2))
+		} else {
+			line(r.Left+px(1), r.Bottom-px(6), r.Left+px(3), r.Bottom-px(3))
+			line(r.Left+px(5), r.Bottom-px(6), r.Left+px(3), r.Bottom-px(3))
+		}
+		line(r.Left+px(7), r.Top+px(5), r.Right-px(1), r.Top+px(5))
+		line(r.Left+px(7), r.Top+px(9), r.Right-px(4), r.Top+px(9))
+	case menuIconExport:
+		line((r.Left+r.Right)/2, r.Top+px(2), (r.Left+r.Right)/2, r.Top+px(9))
+		line((r.Left+r.Right)/2-px(3), r.Top+px(6), (r.Left+r.Right)/2, r.Top+px(9))
+		line((r.Left+r.Right)/2+px(3), r.Top+px(6), (r.Left+r.Right)/2, r.Top+px(9))
+		line(r.Left+px(2), r.Bottom-px(3), r.Right-px(2), r.Bottom-px(3))
+	case menuIconCollapse, menuIconExpand:
+		flip := int32(1)
+		if it.icon == menuIconExpand {
+			flip = -1
+		}
+		cx := (r.Left + r.Right) / 2
+		aaPolyline(dc, []wapi.POINT{{X: cx + flip*px(2), Y: r.Top + px(2)}, {X: cx - flip*px(3), Y: r.Top + px(7)}, {X: cx + flip*px(2), Y: r.Bottom - px(2)}}, color, 1.2, false)
 	default:
-		v4FolderIcon(dc, r, color)
+		return
 	}
 }
-
 func pxOf(d *nativeWindow) int32 { return d.px(2) }
 
 // explorerMenuMouseMove 更新悬停项。

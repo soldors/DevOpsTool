@@ -792,6 +792,29 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_LBUTTONUP:
 		d.onMouseUp(lParam)
 		return 0
+	case 0x007B: // WM_CONTEXTMENU（键盘右键/部分鼠标路径）
+		if d.hwnd != 0 && d.app.module == moduleSQL {
+			var pt wapi.POINT
+			if lParam == ^uintptr(0) {
+				getCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+			} else {
+				pt = wapi.POINT{X: int32(int16(lParam & 0xFFFF)), Y: int32(int16((lParam >> 16) & 0xFFFF))}
+			}
+			screenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&pt)))
+			x, y := pt.X, pt.Y
+			if inside(d.layout.sessionBar, x, y) {
+				d.showTabContextMenu(x, y)
+				return 0
+			}
+			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
+				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
+					d.showColumnContextMenu(x, y)
+				} else {
+					d.showResultContextMenu(x, y)
+				}
+				return 0
+			}
+		}
 	case wapi.WM_RBUTTONUP:
 		if d.onExplorerMouse(lParam, true) {
 			return 0
@@ -803,7 +826,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 				return 0
 			}
 			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
-				d.showResultContextMenu(x, y)
+				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
+					d.showColumnContextMenu(x, y)
+				} else {
+					d.showResultContextMenu(x, y)
+				}
 				return 0
 			}
 		}
@@ -1283,3 +1310,5 @@ func (d *nativeWindow) sessionIndexByID(id int) int {
 	}
 	return -1
 }
+
+var screenToClient = user32.NewProc("ScreenToClient")

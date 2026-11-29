@@ -1,0 +1,49 @@
+package main
+
+import "testing"
+
+func TestV23ExplorerRightClickCustom(t *testing.T) {
+	d, s, _ := completionTestWindow(t)
+	d.painter = newNativePainter(96, newTheme(false))
+	d.app.theme = newTheme(false)
+	n := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit_info",
+		entry: browseEntryTable()}
+	d.showExplorerMenu(s, n, act("explorer-node", n.id, s.id), nil)
+	if !d.explorerMenu.open {
+		t.Fatal("对象树右键未使用自绘菜单")
+	}
+	first := d.explorerMenu.items[0]
+	if first.label != "预览前 100 行" || first.icon != menuIconPreview {
+		t.Fatalf("表菜单首项=%q icon=%d", first.label, first.icon)
+	}
+	icons := map[int]bool{}
+	for _, it := range d.explorerMenu.items {
+		if it.icon != menuIconNone {
+			icons[it.icon] = true
+		}
+	}
+	if len(icons) < 5 {
+		t.Fatalf("菜单图标过于单一: %v", icons)
+	}
+	d.explorerMenuClose()
+}
+
+func TestV23EditorMenuIconsDistinct(t *testing.T) {
+	d, s, pane := completionTestWindow(t)
+	s.assetID = "pg1"
+	d.showEditorContextMenu(pane, 10, 10, false)
+	icons := map[int]bool{}
+	for _, it := range d.explorerMenu.items {
+		if it.sep {
+			continue
+		}
+		if it.icon == menuIconNone {
+			t.Fatalf("菜单项 %q 缺少图标", it.label)
+		}
+		icons[it.icon] = true
+	}
+	if len(icons) < 8 {
+		t.Fatalf("编辑器菜单图标重复过多: %d 种", len(icons))
+	}
+	d.explorerMenuClose()
+}

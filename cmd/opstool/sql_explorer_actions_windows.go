@@ -246,12 +246,24 @@ func (d *nativeWindow) trackExplorerMenu(a action, items []explorerMenuItem, loc
 }
 
 func (d *nativeWindow) showExplorerMenu(s *session, n *explorerNode, a action, point *wapi.POINT) {
-	items := explorerNodeMenuFor(n, d.explorerDriver(n.asset))
-	choice := d.trackExplorerMenu(a, items, point)
-	if choice >= 0 && d.app.module == moduleSQL && d.app.currentSession() == s && s.explorer.nodes[n.id] == n {
-		d.explorerCommand(s, n, items[choice].command)
-		d.invalidate()
+	if d == nil || s == nil || n == nil {
+		return
 	}
+	// 右键先选中命中节点（仅高亮，不改标签连接/库）。
+	if n.id != explorerSearchID {
+		s.explorer.selected = n.id
+		d.rememberNodeContext(s, n)
+	}
+	var x, y int32
+	if point != nil {
+		x, y = point.X, point.Y
+	} else {
+		x, y = d.layout.sidebar.Left+d.px(40), d.px(160)
+	}
+	scr := wapi.POINT{X: x, Y: y}
+	wapi.ClientToScreen(d.hwnd, &scr)
+	// 统一自绘 GDI+ 菜单（禁止原生 TrackPopupMenu）。
+	d.openExplorerMenuPopup(s, n, scr.X, scr.Y)
 }
 
 func explorerNodeMenu(n *explorerNode) []explorerMenuItem {

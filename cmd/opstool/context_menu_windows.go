@@ -33,20 +33,20 @@ func (d *nativeWindow) showEditorContextMenu(pane *editor.Pane, x, y int32, inSe
 	}
 	canRun := s != nil && s.assetID != ""
 	items := []explorerMenuEntry{
-		{label: runLabel, kind: "ed-run", shortcut: "F5", disabled: !canRun},
-		{label: "格式化 SQL", kind: "ed-format", shortcut: "Shift+Alt+F"},
-		{label: "切换行注释", kind: "ed-comment", shortcut: "Ctrl+/"},
+		{label: runLabel, kind: "ed-run", icon: menuIconPlay, shortcut: "F5", disabled: !canRun},
+		{label: "格式化 SQL", kind: "ed-format", icon: menuIconFormat, shortcut: "Shift+Alt+F"},
+		{label: "切换行注释", kind: "ed-comment", icon: menuIconComment, shortcut: "Ctrl+/"},
 		{sep: true},
-		{label: "撤销", kind: "ed-undo", shortcut: "Ctrl+Z", disabled: !pane.CanUndo()},
-		{label: "重做", kind: "ed-redo", shortcut: "Ctrl+Y", disabled: !pane.CanRedo()},
+		{label: "撤销", kind: "ed-undo", icon: menuIconUndo, shortcut: "Ctrl+Z", disabled: !pane.CanUndo()},
+		{label: "重做", kind: "ed-redo", icon: menuIconRedo, shortcut: "Ctrl+Y", disabled: !pane.CanRedo()},
 		{sep: true},
-		{label: "剪切", kind: "ed-cut", shortcut: "Ctrl+X", disabled: !hasSel},
-		{label: "复制", kind: "ed-copy", shortcut: "Ctrl+C", disabled: !hasSel},
-		{label: "粘贴", kind: "ed-paste", shortcut: "Ctrl+V", disabled: !clipboardHasText()},
-		{label: "全选", kind: "ed-selectall", shortcut: "Ctrl+A"},
+		{label: "剪切", kind: "ed-cut", icon: menuIconCut, shortcut: "Ctrl+X", disabled: !hasSel},
+		{label: "复制", kind: "ed-copy", icon: menuIconCopy, shortcut: "Ctrl+C", disabled: !hasSel},
+		{label: "粘贴", kind: "ed-paste", icon: menuIconPaste, shortcut: "Ctrl+V", disabled: !clipboardHasText()},
+		{label: "全选", kind: "ed-selectall", icon: menuIconSelectAll, shortcut: "Ctrl+A"},
 		{sep: true},
-		{label: "查找 / 替换", kind: "ed-find", shortcut: "Ctrl+F"},
-		{label: "保存为片段…", kind: "ed-save-snippet"},
+		{label: "查找 / 替换", kind: "ed-find", icon: menuIconSearch, shortcut: "Ctrl+F"},
+		{label: "保存为片段…", kind: "ed-save-snippet", icon: menuIconBookmark},
 	}
 	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
 		if d.app.currentSession() != s {
@@ -156,13 +156,13 @@ func (d *nativeWindow) showResultContextMenu(x, y int32) {
 		cellLabel = fmt.Sprintf("复制选中区域 (%d×%d)", r1-r0+1, c1-c0+1)
 	}
 	items := []explorerMenuEntry{
-		{label: cellLabel, kind: "rs-cell", shortcut: "Ctrl+C"},
-		{label: "复制当前整行", kind: "rs-row", shortcut: "TSV"},
-		{label: "复制当前整行（含表头）", kind: "rs-row-header", shortcut: "TSV"},
-		{label: "复制选中列为 SQL IN (...)", kind: "rs-sql-in"},
+		{label: cellLabel, kind: "rs-cell", icon: menuIconCopy, shortcut: "Ctrl+C"},
+		{label: "复制当前整行", kind: "rs-row", icon: menuIconCopy, shortcut: "TSV"},
+		{label: "复制当前整行（含表头）", kind: "rs-row-header", icon: menuIconCopy, shortcut: "TSV"},
+		{label: "复制选中列为 SQL IN (...)", kind: "rs-sql-in", icon: menuIconCode},
 		{sep: true},
-		{label: "查看单元格完整内容", kind: "rs-view", shortcut: "双击"},
-		{label: "导出当前结果为 CSV…", kind: "rs-export"},
+		{label: "查看单元格完整内容", kind: "rs-view", icon: menuIconPreview, shortcut: "双击"},
+		{label: "导出当前结果为 CSV…", kind: "rs-export", icon: menuIconExport},
 	}
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
@@ -201,4 +201,54 @@ func (d *nativeWindow) columnIndexByKey(res *resultSnapshot, key string) int {
 		}
 	}
 	return -1
+}
+
+// showColumnContextMenu 结果集列头右键：复制列名 / 整列值。
+func (d *nativeWindow) showColumnContextMenu(x, y int32) {
+	s := d.app.currentSession()
+	if s == nil || s.result == nil {
+		return
+	}
+	hit, ok := d.hits.at(x, y)
+	if !ok || hit.action.kind != "grid-col" {
+		return
+	}
+	key := hit.action.a
+	label := key
+	for _, col := range s.result.columns {
+		if col.key == key {
+			label = col.label
+			break
+		}
+	}
+	items := []explorerMenuEntry{
+		{label: "复制列名", kind: "col-name", icon: menuIconCopy},
+		{label: "复制该列全部值", kind: "col-values", icon: menuIconCopy},
+		{sep: true},
+		{label: "按该列升序排序（即将支持）", kind: "col-sort-asc", icon: menuIconSortAsc, disabled: true},
+		{label: "按该列降序排序（即将支持）", kind: "col-sort-desc", icon: menuIconSortDesc, disabled: true},
+	}
+	screen := wapi.POINT{X: x, Y: y}
+	wapi.ClientToScreen(d.hwnd, &screen)
+	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
+		if d.app.currentSession() != s {
+			return
+		}
+		switch kind {
+		case "col-name":
+			if clipboardWriter(d.hwnd, label) {
+				d.setToast("已复制列名 " + label)
+			}
+		case "col-values":
+			order := visibleRowOrder(s.result, s.view)
+			var b strings.Builder
+			for _, idx := range order {
+				b.WriteString(d.resultCellText(s.result, idx, key))
+				b.WriteString("\r\n")
+			}
+			if clipboardWriter(d.hwnd, b.String()) {
+				d.setToast(fmt.Sprintf("已复制 %d 行整列", len(order)))
+			}
+		}
+	})
 }
