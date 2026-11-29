@@ -1,0 +1,192 @@
+package main
+
+// explorer_maintenance_windows.go · 对象维护动作（备份/重命名/清空/删除/建库建表）。
+
+import (
+	"strings"
+	"time"
+
+	"opstool/internal/core/browse"
+	"opstool/internal/core/sqlident"
+)
+
+func (d *nativeWindow) nodeDialect(n *explorerNode) string {
+	if n == nil {
+		return sqlident.Postgres
+	}
+	driver := ""
+	if a := d.app.assetFor(n.asset); a != nil {
+		driver = a.driver
+	}
+	return sqlident.Normalize(driver)
+}
+
+func (d *nativeWindow) nodeContextLabel(n *explorerNode) string {
+	parts := []string{}
+	if a := d.app.assetFor(n.asset); a != nil {
+		parts = append(parts, a.name)
+	}
+	if n.entry.Database != "" {
+		parts = append(parts, n.entry.Database)
+	}
+	if n.entry.Schema != "" {
+		parts = append(parts, n.entry.Schema)
+	}
+	return strings.Join(parts, " / ")
+}
+
+// runMaintenance 在绑定该对象上下文的新标签中执行/生成 SQL（标签默认干净态）。
+func (d *nativeWindow) runMaintenance(n *explorerNode, title, sql string, execute bool) {
+	if n == nil || strings.TrimSpace(sql) == "" {
+		return
+	}
+	d.newExplorerQuery(n.asset, n.entry.Database, title, sql)
+	if execute {
+		d.runCurrent()
+		d.setToast("已提交执行：" + title)
+	}
+}
+
+func (d *nativeWindow) refreshNodeParent(n *explorerNode) {
+	if n == nil || n.parent == "" {
+		return
+	}
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	if parent := s.explorer.nodes[n.parent]; parent != nil {
+		d.loadExplorer(s, parent, 0, "")
+	}
+}
+
+func (d *nativeWindow) promptCloneTable(s *session, n *explorerNode) {
+	if n == nil {
+		return
+	}
+	dialect := d.nodeDialect(n)
+	defaultName := n.entry.Name + "_bak_" + time.Now().Format("20060102")
+	preview := strings.Join(sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, defaultName, true), "\n")
+	d.showModal(modalInput, "复制 / 备份表", d.nodeContextLabel(n)+" · 源表 "+n.entry.Name,
+		defaultName, "同时复制表数据", true, preview, "", "立即执行", func(value string, checked bool) {
+			name := strings.TrimSpace(value)
+			if name == "" {
+				d.setToast("请输入新表名")
+				return
+			}
+			sqls := sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, name, checked)
+			d.runMaintenance(n, "备份 "+name, strings.Join(sqls, "\n"), true)
+			d.refreshNodeParent(n)
+		})
+}
+
+func (d *nativeWindow) promptRenameTable(s *session, n *explorerNode) {
+	if n == nil {
+		return
+	}
+	dialect := d.nodeDialect(n)
+	preview := sqlident.RenameSQL(dialect, n.entry.Schema, n.entry.Name, n.entry.Name)
+	d.showModal(modalInput, "重命名表", d.nodeContextLabel(n)+" · 当前表 "+n.entry.Name,
+		n.entry.Name, "", false, preview, "", "执行重命名", func(value string, _ bool) {
+			name := strings.TrimSpace(value)
+			if name == "" || name == n.entry.Name {
+				d.setToast("请输入新的表名")
+				return
+			}
+			d.runMaintenance(n, "重命名 "+n.entry.Name, sqlident.RenameSQL(dialect, n.entry.Schema, n.entry.Name, name), true)
+			d.setToast("已重命名 " + n.entry.Name + " → " + name)
+			d.refreshNodeParent(n)
+		})
+}
+
+func (d *nativeWindow) promptTruncateTable(s *session, n *explorerNode) {
+	if n == nil {
+		return
+	}
+	dialect := d.nodeDialect(n)
+	sql := sqlident.TruncateSQL(dialect, n.entry.Schema, n.entry.Name)
+	d.showModal(modalStrong, "清空表数据 (TRUNCATE)", d.nodeContextLabel(n)+" · "+n.entry.Name,
+		"", "", false, sql, n.entry.Name, "清空数据", func(_ string, _ bool) {
+			d.runMaintenance(n, "清空 "+n.entry.Name, sql, true)
+			d.setToast("已清空 " + n.entry.Name)
+		})
+}
+
+func (d *nativeWindow) promptDropObject(s *session, n *explorerNode, kind string) {
+	if n == nil {
+		return
+	}
+	dialect := d.nodeDialect(n)
+	objectKind := "table"
+	title := "删除表 (DROP)"
+	switch kind {
+	case "drop-view":
+		objectKind, title = "view", "删除视图 (DROP)"
+	case "drop-procedure":
+		objectKind, title = "procedure", "删除存储过程 (DROP)"
+	case "drop-function":
+		objectKind, title = "function", "删除函数 (DROP)"
+	case "drop-trigger":
+		objectKind, title = "trigger", "删除触发器 (DROP)"
+	}
+	sql := sqlident.DropSQL(dialect, objectKind, n.entry.Schema, n.entry.Name)
+	d.showModal(modalStrong, title, d.nodeContextLabel(n)+" · "+n.entry.Name,
+		"", "", false, sql, n.entry.Name, "删除", func(_ string, _ bool) {
+			d.runMaintenance(n, "删除 "+n.entry.Name, sql, true)
+			d.setToast("已删除 " + n.entry.Name)
+			if s != nil && s.object == n.entry.Name {
+				s.object = ""
+				if d.app.inspector {
+					d.closeInspector()
+				}
+			}
+			d.refreshNodeParent(n)
+		})
+}
+
+func (d *nativeWindow) promptCreateDatabase(s *session, n *explorerNode) {
+	dialect := d.nodeDialect(n)
+	sql := sqlident.CreateDatabaseSQL(dialect, "new_database")
+	d.showModal(modalInput, "新建数据库", d.nodeContextLabel(n), "new_database", "", false, sql, "", "创建", func(value string, _ bool) {
+		name := strings.TrimSpace(value)
+		if name == "" {
+			d.setToast("请输入数据库名")
+			return
+		}
+		d.runMaintenance(n, "新建数据库 "+name, sqlident.CreateDatabaseSQL(dialect, name), true)
+		d.setToast("已创建数据库 " + name)
+		d.loadExplorer(s, n, 0, "")
+	})
+}
+
+func (d *nativeWindow) promptCreateTable(s *session, n *explorerNode) {
+	dialect := d.nodeDialect(n)
+	name := "new_table"
+	schema := n.entry.Schema
+	preview := sqlident.CreateTableTemplateSQL(dialect, schema, name)
+	d.showModal(modalInput, "新建表", d.nodeContextLabel(n), name, "", false, preview, "", "生成 SQL", func(value string, _ bool) {
+		table := strings.TrimSpace(value)
+		if table == "" {
+			d.setToast("请输入表名")
+			return
+		}
+		d.runMaintenance(n, "新建表 "+table, sqlident.CreateTableTemplateSQL(dialect, schema, table), false)
+	})
+}
+
+func (d *nativeWindow) createObjectTemplate(s *session, n *explorerNode, kind string) {
+	dialect := d.nodeDialect(n)
+	name := "new_" + kind
+	var sql string
+	switch kind {
+	case "view":
+		sql = sqlident.CreateViewTemplateSQL(dialect, n.entry.Schema, name, n.entry.Name, nil)
+	case "procedure":
+		sql = sqlident.CreateRoutineTemplateSQL(dialect, "procedure", n.entry.Schema, name)
+	default:
+		sql = sqlident.CreateRoutineTemplateSQL(dialect, "function", n.entry.Schema, name)
+	}
+	d.runMaintenance(n, "新建"+kind, sql, false)
+}
+
+var _ = browse.ExplorerTable

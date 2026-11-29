@@ -12,7 +12,13 @@ func TestV23ExplorerRightClickCustom(t *testing.T) {
 	if !d.explorerMenu.open {
 		t.Fatal("对象树右键未使用自绘菜单")
 	}
-	first := d.explorerMenu.items[0]
+	var first explorerMenuEntry
+	for _, it := range d.explorerMenu.items {
+		if !it.sep && !it.section {
+			first = it
+			break
+		}
+	}
 	if first.label != "预览前 100 行" || first.icon != menuIconPreview {
 		t.Fatalf("表菜单首项=%q icon=%d", first.label, first.icon)
 	}

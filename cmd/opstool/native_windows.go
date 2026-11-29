@@ -68,6 +68,7 @@ type nativeWindow struct {
 	inspectorExtra      []string
 	sqlEmptyActive      bool
 	closeConfirmed      bool
+	modal               modalDialog
 	confirm             confirmPopup
 	completionPopup     completionPopup
 	completionAll       []sqltext.CompletionItem

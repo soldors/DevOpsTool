@@ -35,7 +35,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	d, s := v4TestSession()
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	conn := d.explorerMenuItems(s, root)
-	for _, kind := range []string{"new-query", "test-connection", "refresh", "collapse-subtree", "copy-address"} {
+	for _, kind := range []string{"new-query", "refresh", "collapse-all", "copy-address"} {
 		if !menuHasKind(conn, kind) {
 			t.Fatalf("连接菜单缺少 %s: %v", kind, menuLabels(conn))
 		}
@@ -63,8 +63,8 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	}
 	col := &explorerNode{id: "c", asset: "pg1", label: "col",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerColumn, Schema: "public", Parent: "t1", Name: "col"}}
-	if !menuHasKind(d.explorerMenuItems(s, col), "where-fragment") {
-		t.Fatal("列菜单缺少 WHERE 片段")
+	if !menuHasKind(d.explorerMenuItems(s, col), "group-count") {
+		t.Fatal("列菜单缺少按列分组统计")
 	}
 	// 方言：SQL Server TOP / PG LIMIT / Oracle FETCH FIRST。
 	if sql := explorerDialectSelect(&asset{driver: "mssql"}, table, 100); !strings.Contains(sql, "TOP (100)") {

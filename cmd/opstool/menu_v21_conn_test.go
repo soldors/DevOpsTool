@@ -14,7 +14,7 @@ func TestV21ConnectionMenuItems(t *testing.T) {
 		s.explorer.nodes[root.id] = root
 	}
 	items := d.explorerMenuItems(s, root)
-	want := map[string]bool{"编辑连接…": false, "删除连接": false, "断开连接": false, "新建查询": false}
+	want := map[string]bool{"编辑连接…": false, "删除连接…": false, "新建查询": false}
 	for _, it := range items {
 		if _, ok := want[it.label]; ok {
 			want[it.label] = true

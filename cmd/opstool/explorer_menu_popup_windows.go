@@ -6,6 +6,7 @@ package main
 // 绘制复用 paintExplorerMenu 的局部版本（原点 0,0）。
 
 import (
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
+
+	"opstool/internal/core/browse"
 )
 
 var (
@@ -94,7 +97,7 @@ func (d *nativeWindow) openExplorerMenuPopup(s *session, n *explorerNode, screen
 	if d == nil || d.hwnd == 0 || s == nil || n == nil {
 		return
 	}
-	d.showExplorerMenuPopup(s, n.id, n.asset, d.explorerMenuItems(s, n), screenX, screenY)
+	d.showExplorerMenuPopup(s, n.id, n.asset, d.explorerMenuItems(s, n), d.explorerMenuHeader(n), screenX, screenY)
 }
 
 // openBlankExplorerMenu 空白区右键菜单。
@@ -105,10 +108,10 @@ func (d *nativeWindow) openBlankExplorerMenu(s *session, screenX, screenY int32)
 		{sep: true},
 		{label: "全部折叠", kind: "collapse-all", icon: menuIconFolder},
 	}
-	d.showExplorerMenuPopup(s, "", "", items, screenX, screenY)
+	d.showExplorerMenuPopup(s, "", "", items, "对象浏览器", screenX, screenY)
 }
 
-func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string, items []explorerMenuEntry, screenX, screenY int32) {
+func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string, items []explorerMenuEntry, header string, screenX, screenY int32) {
 	if !ensureMenuClass(d.instance) || len(items) == 0 {
 		return
 	}
@@ -116,9 +119,16 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	mainDC, _, _ := getDCW.Call(d.hwnd)
 	w := d.px(192)
 	h := d.px(8)
+	if header != "" {
+		h += d.px(30)
+	}
 	for _, it := range items {
 		if it.sep {
 			h += d.px(9)
+			continue
+		}
+		if it.section {
+			h += d.px(22)
 			continue
 		}
 		lw := textWidth(mainDC, d.painter.body, it.label) + d.px(13) + d.px(8) + d.px(20) + d.px(56)
@@ -132,6 +142,15 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 		h += d.px(30)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
+	// 高 DPI 防超屏：高度钳位到工作区并启用内部滚动。
+	maxScroll := 0
+	if work := workAreaAt(screenX, screenY); work.Bottom-work.Top > 0 {
+		maxH := work.Bottom - work.Top - d.px(16)
+		if h > maxH {
+			maxScroll = int(h - maxH)
+			h = maxH
+		}
+	}
 	rect := d.menuScreenRect(screenX, screenY, w, h)
 	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, menuClassName, "",
 		0x80000000|0x04000000, rect.Left, rect.Top, rect.Right-rect.Left, rect.Bottom-rect.Top,
@@ -141,7 +160,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	}
 	d.explorerMenu = explorerMenuState{
 		open: true, x: rect.Left, y: rect.Top, items: items, hover: -1, focus: -1,
-		nodeID: nodeID, assetID: assetID, session: s.id, subParent: -1,
+		nodeID: nodeID, assetID: assetID, session: s.id, subParent: -1, header: header, maxScroll: maxScroll,
 		rect: box(0, 0, rect.Right-rect.Left, rect.Bottom-rect.Top),
 	}
 	d.explorerMenuHwnd = hwnd
@@ -248,7 +267,17 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			d.closeExplorerSubmenu()
 		}
 		return 0
-	case 0x020A: // WM_MOUSEWHEEL
+	case 0x020A: // WM_MOUSEWHEEL：内容超屏时内部滚动，否则关闭
+		if d != nil && hwnd == d.explorerMenuHwnd && d.explorerMenu.maxScroll > 0 {
+			delta := int32(int16(uint16(wParam >> 16)))
+			step := int(d.px(90))
+			if delta > 0 {
+				step = -step
+			}
+			d.explorerMenu.scroll = max(0, min(d.explorerMenu.maxScroll, d.explorerMenu.scroll+step))
+			invalidatePopup(hwnd, nil)
+			return 0
+		}
 		if d != nil {
 			d.closeMenuPopup()
 		}
@@ -278,6 +307,10 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	for _, it := range items {
 		if it.sep {
 			h += d.px(9)
+			continue
+		}
+		if it.section {
+			h += d.px(22)
 			continue
 		}
 		lw := textWidth(mainDC, d.painter.body, it.label) + d.px(13) + d.px(8) + d.px(20) + d.px(40)
@@ -334,9 +367,12 @@ func (d *nativeWindow) paintExplorerSubmenu(dc uintptr) {
 		return
 	}
 	savedItems, savedRects, savedHover, savedFocus, savedRect := m.items, m.itemRects, m.hover, m.focus, m.rect
+	savedHeader, savedScroll := m.header, m.scroll
 	m.items, m.itemRects, m.hover, m.focus, m.rect = m.subItems, nil, m.subHover, -1, m.subRect
+	m.header, m.scroll = "", 0
 	d.paintMenuAt(dc, m.subRect)
 	m.items, m.itemRects, m.hover, m.focus, m.rect = savedItems, savedRects, savedHover, savedFocus, savedRect
+	m.header, m.scroll = savedHeader, savedScroll
 }
 
 func (d *nativeWindow) explorerSubMouseMove(x, y int32) {
@@ -448,7 +484,7 @@ func (d *nativeWindow) openContextMenu(items []explorerMenuEntry, x, y int32, on
 	if s == nil {
 		s = &session{id: -1, view: defaultView()}
 	}
-	d.showExplorerMenuPopup(s, "", "", items, x, y)
+	d.showExplorerMenuPopup(s, "", "", items, "", x, y)
 	d.explorerMenu.onChoose = onChoose
 }
 
@@ -469,4 +505,52 @@ func submenuScreenRect(menuScreen, itemLocal wapi.RECT, w, h int32, work wapi.RE
 		y = work.Top
 	}
 	return wapi.RECT{Left: x, Top: y, Right: x + w, Bottom: y + h}
+}
+
+// workAreaAt 返回坐标所在显示器的工作区。
+func workAreaAt(x, y int32) wapi.RECT {
+	pt := wapi.POINT{X: x, Y: y}
+	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
+	work := wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
+	if mon != 0 {
+		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
+		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
+			work = mi.RcWork
+		}
+	}
+	return work
+}
+
+// explorerMenuHeader 顶部目标标题：连接 · 方言 / 库 / 表 · 名称 等。
+func (d *nativeWindow) explorerMenuHeader(n *explorerNode) string {
+	if n == nil {
+		return ""
+	}
+	kind := n.entry.Kind
+	switch {
+	case n.id == explorerRootID(n.asset):
+		driver := "PostgreSQL"
+		if a := d.app.assetFor(n.asset); a != nil {
+			driver = a.driver
+		}
+		return n.label + " · " + driver
+	case kind == browse.ExplorerDatabase:
+		return n.label
+	case kind == browse.ExplorerSchema:
+		return n.label
+	case kind == browse.ExplorerTable:
+		return "表 · " + n.label
+	case kind == browse.ExplorerView:
+		return "视图 · " + n.label
+	case kind == browse.ExplorerProcedure:
+		return "存储过程 · " + n.label
+	case kind == browse.ExplorerFunction:
+		return "函数 · " + n.label
+	case kind == browse.ExplorerColumn:
+		return "列 · " + n.label
+	}
+	if n.label == "表" || n.label == "视图" || n.label == "函数" || n.label == "存储过程" || n.label == "列" {
+		return n.label + " · " + strconv.Itoa(len(n.children)) + " 个"
+	}
+	return n.label
 }

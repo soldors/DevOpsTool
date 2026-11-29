@@ -288,6 +288,35 @@ func (d *nativeWindow) beginDeleteConnection(assetID string) {
 	if assetID == "" {
 		return
 	}
-	d.showConfirm(3, "删除连接", "确定删除该连接？该操作只移除本地连接配置，不会影响服务器上的数据库。", "删除", 0)
-	d.confirm.assetID = assetID
+	name := assetID
+	if a := d.app.assetFor(assetID); a != nil {
+		name = a.name
+	}
+	d.showModal(modalStrong, "删除连接", "连接 "+name+" · 仅移除本地连接配置",
+		"", "", false, "DELETE CONNECTION "+name, name, "删除连接", func(_ string, _ bool) {
+			kept := d.app.assets[:0]
+			for _, a := range d.app.assets {
+				if a.id != assetID {
+					kept = append(kept, a)
+				}
+			}
+			d.app.assets = kept
+			root := explorerRootID(assetID)
+			if s := d.app.currentSession(); s != nil {
+				for id := range s.explorer.nodes {
+					if id == root || strings.HasPrefix(id, root+"/") {
+						delete(s.explorer.nodes, id)
+					}
+				}
+			}
+			if d.emptyExplorer != nil {
+				for id := range d.emptyExplorer.explorer.nodes {
+					if id == root || strings.HasPrefix(id, root+"/") {
+						delete(d.emptyExplorer.explorer.nodes, id)
+					}
+				}
+			}
+			d.setToast("已删除连接 " + name)
+			d.invalidate()
+		})
 }

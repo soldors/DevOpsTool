@@ -52,15 +52,15 @@ func TestV26TableMenuNoDuplicates(t *testing.T) {
 	if len(items) == 0 {
 		t.Fatal("空菜单")
 	}
-	// 一级菜单应为 7 项（含 2 条分割线共 8 个元素）。
+	// 顶层动作（排除分组标题与分割线）按分组排列且无重复。
 	tops := 0
 	for _, it := range items {
-		if !it.sep {
+		if !it.sep && !it.section {
 			tops++
 		}
 	}
-	if tops != 6 {
-		t.Fatalf("一级菜单项数=%d want 6: %+v", tops, items)
+	if tops < 10 {
+		t.Fatalf("一级动作过少: %d", tops)
 	}
 	kinds := flattenKinds(items)
 	seen := map[string]bool{}
@@ -73,12 +73,19 @@ func TestV26TableMenuNoDuplicates(t *testing.T) {
 		}
 		seen[k] = true
 	}
-	for _, want := range []string{"preview100", "count", "table-details", "gen-update", "view-ddl", "copy-columns", "refresh-parent"} {
+	for _, want := range []string{"preview100", "count", "table-details", "gen-update", "view-ddl", "copy-columns", "refresh-parent", "clone-table", "rename-table", "truncate-table", "drop-table"} {
 		if !seen[want] {
 			t.Fatalf("缺少动作 %q", want)
 		}
 	}
-	if !strings.Contains(d.explorerMenuItems(s, n)[0].label, "预览前 100 行") {
+	first := ""
+	for _, it := range items {
+		if !it.sep && !it.section {
+			first = it.label
+			break
+		}
+	}
+	if !strings.Contains(first, "预览前 100 行") {
 		t.Fatal("预览项未置顶")
 	}
 }
