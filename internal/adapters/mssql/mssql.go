@@ -164,7 +164,7 @@ func firstLine(s string) string {
 
 // Explore 实现 browse.ExplorerCatalogReader：按节点类型返回一页目录行。
 func (a *Adapter) Explore(ctx context.Context, target core.Target, secrets core.Secrets, req browse.ExplorerRequest, page core.Paging) ([]browse.ExplorerEntry, core.Paging, error) {
-	db, err := open(ctx, target, secrets)
+	db, err := a.open(ctx, target, secrets)
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
@@ -262,7 +262,7 @@ WHERE state = 0 AND HAS_DBACCESS(name) = 1 AND name <> 'tempdb'` + " ORDER BY na
 		}
 		out = append(out, browse.ExplorerEntry{Kind: browse.ExplorerDatabase, Database: name, Name: name, OID: uint32(id)})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, nil, rows, out, total, limit, offset)
 }
 
 func (a *Adapter) schemas(ctx context.Context, db *sql.DB, database string, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -284,7 +284,7 @@ WHERE s.schema_id < 16384 ORDER BY s.name OFFSET @offset ROWS FETCH NEXT @limit 
 		}
 		out = append(out, browse.ExplorerEntry{Kind: browse.ExplorerSchema, Database: database, Schema: name, Name: name, OID: uint32(id)})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, nil, rows, out, total, limit, offset)
 }
 
 func (a *Adapter) objects(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, typeCode string, kind browse.ExplorerKind, rel browse.ObjectKind, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -322,7 +322,7 @@ WHERE (o.type = @type OR (@type = 'P' AND o.type = 'PC') OR (@type = '' AND o.ty
 		out = append(out, browse.ExplorerEntry{Kind: entryKind, RelationKind: relationKind, Database: req.Parent.Database,
 			Schema: req.Parent.Schema, Name: name, Parent: req.Parent.Name, OID: uint32(id)})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 func (a *Adapter) functions(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -353,7 +353,7 @@ WHERE o.type IN ('FN','IF','TF','FS','FT','AF') AND s.name = @schema AND o.is_ms
 			Database: req.Parent.Database, Schema: req.Parent.Schema, Name: name, Parent: req.Parent.Name,
 			OID: uint32(id), Detail: functionTypeLabel(typeCode)})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 func functionTypeLabel(code string) string {
@@ -404,7 +404,7 @@ WHERE s.name = @schema AND t.is_ms_shipped = 0`
 		out = append(out, browse.ExplorerEntry{Kind: browse.ExplorerTrigger, Database: req.Parent.Database,
 			Schema: req.Parent.Schema, Name: name, Parent: req.Parent.Name, OID: uint32(id)})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 func (a *Adapter) sequences(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -434,7 +434,7 @@ WHERE s.name = @schema`
 		out = append(out, browse.ExplorerEntry{Kind: browse.ExplorerSequence, Database: req.Parent.Database,
 			Schema: req.Parent.Schema, Name: name, Parent: req.Parent.Name, OID: uint32(id)})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 type catalogColumn struct {
@@ -519,7 +519,7 @@ WHERE c.object_id = OBJECT_ID(@qualified)`
 			out[len(out)-1].info.Default = computed
 		}
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 func columnType(name string, length, precision, scale int64) string {
@@ -575,7 +575,7 @@ FROM ` + ident + `.sys.indexes i WHERE i.object_id = OBJECT_ID(@qualified) AND i
 		out = append(out, browse.ExplorerEntry{Kind: browse.ExplorerIndex, Database: req.Parent.Database,
 			Schema: req.Parent.Schema, Name: name, Parent: req.Parent.Name, OID: uint32(id), Detail: detail})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 func (a *Adapter) constraints(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -607,7 +607,7 @@ FROM (
 		out = append(out, browse.ExplorerEntry{Kind: browse.ExplorerConstraint, Database: req.Parent.Database,
 			Schema: req.Parent.Schema, Name: name, Parent: req.Parent.Name, OID: uint32(id), Detail: typeDesc})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 func (a *Adapter) partitions(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -633,7 +633,7 @@ FROM ` + ident + `.sys.partitions p WHERE p.object_id = OBJECT_ID(@qualified) AN
 			Schema: req.Parent.Schema, Name: "分区 " + label, Parent: req.Parent.Name,
 			OID: uint32(number), Detail: fmt.Sprintf("%d 行", rowCount)})
 	}
-	return catalogPage(rows, out, total, limit, offset)
+	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
 }
 
 func catalogPage[T any](rows *sql.Rows, entries []T, total int64, limit, offset int) ([]T, core.Paging, error) {
@@ -641,6 +641,47 @@ func catalogPage[T any](rows *sql.Rows, entries []T, total int64, limit, offset 
 		return nil, core.Paging{}, err
 	}
 	return entries, core.Paging{Limit: limit, Offset: offset, Total: total}, nil
+}
+
+func catalogPageExact[T any](ctx context.Context, db *sql.DB, query string, args []any, rows *sql.Rows, entries []T, total int64, limit, offset int) ([]T, core.Paging, error) {
+	entries, page, err := catalogPage(rows, entries, total, limit, offset)
+	if err != nil || len(entries) != 0 || offset == 0 {
+		return entries, page, err
+	}
+	if order := strings.LastIndex(query, " ORDER BY "); order >= 0 {
+		query = query[:order]
+	}
+	countArgs := make([]any, 0, len(args))
+	for _, arg := range args {
+		if named, ok := arg.(sql.NamedArg); ok && (named.Name == "offset" || named.Name == "limit") {
+			continue
+		}
+		countArgs = append(countArgs, arg)
+	}
+	base := catalogCountSource(query)
+	var exact int64
+	if err := db.QueryRowContext(ctx, "SELECT COUNT_BIG(*) FROM ("+base+") AS catalog_rows", countArgs...).Scan(&exact); err != nil {
+		return nil, core.Paging{}, err
+	}
+	page.Total = exact
+	return entries, page, nil
+}
+
+func catalogCountSource(query string) string {
+	depth := 0
+	for i := 0; i < len(query); i++ {
+		switch query[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+		default:
+			if depth == 0 && i+5 <= len(query) && strings.EqualFold(query[i:i+5], "FROM ") {
+				return "SELECT 1 AS catalog_present " + query[i:]
+			}
+		}
+	}
+	return query
 }
 
 // QuoteIdentifier 用 T-SQL 方括号转义标识符。

@@ -51,6 +51,15 @@ id, err := catalog.Start(ctx, target, sessionID, generation, req)
 - 同一范围的新请求会取消旧请求；失败后可用同一范围重新 `Start`。
 - 目录查询内部超时 5 秒，最多返回 512 项；筛选值全部参数化，排序交由 SQL Server collation。
 
+### 对象树分页、搜索与刷新
+
+- `Page.Total` 是当前可见目录对象的精确总数；MSSQL 使用 `COUNT_BIG(*) OVER()` 随结果行返回总数。当 `offset>0` 且页为空时，适配器再用同一过滤条件执行独立 `COUNT_BIG(*)`，因此 offset 达到或越过末尾不会把总数误写为 0。空首页的精确总数仍为 0，不额外查询。
+- PostgreSQL 单库查询使用独立总数行左侧连接分页结果，空页仍返回精确总数。跨库搜索在输出页已满且提前停止遍历时返回 `Total=-1`，表示总数未知，不是估计值；遍历到末尾时返回已访问库的精确合计。不可连接数据库由数据库列表权限过滤，不进入搜索结果。
+- 搜索保持字面包含匹配和参数绑定。MSSQL 全局顺序为数据库名、schema 名、对象名、object_id；PostgreSQL 全局顺序为数据库名及库内稳定排序。对象键继续使用 `ExplorerEntry.Key(assetID)`，同名对象依赖数据库、schema、类型、parent 和 OID 区分，不能按显示名去重。
+- 同一 generation 内的不同对象节点可以并行加载；同一 scope 的新请求取消该 scope 的旧请求。刷新整棵对象树时，UI 必须提高该 SessionID 的 generation，再重新发起所有打开节点。新一代会取消旧代全部加载，旧代终态只发布 `canceled` 且不带载荷，不能覆盖新页。
+- Core 不提供跨请求目录快照。同一 generation 内若数据库发生 DDL/删除，页间顺序可能随目录变化；需要稳定刷新语义时，先完成变更再提高 generation 重建页面顺序。末页对象删除后，刷新请求必须重新读取总数，不能沿用旧总数或旧页。
+- 分页与刷新回归见 `internal/adapters/mssql/explorer_paging_test.go`、`internal/adapters/mssql/explorer_paging_live_test.go`、`internal/core/browse/v33_generation_test.go`；PostgreSQL 搜索末页回归见 `internal/adapters/postgres/explorer_live_test.go`。
+
 ## 3. 有界对象预览
 
 ### 请求

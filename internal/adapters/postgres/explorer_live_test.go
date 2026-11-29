@@ -97,9 +97,15 @@ func TestExplorerPostgreSQL(t *testing.T) {
 			if len(empty) != 0 || p3.Total != page.Total {
 				t.Fatalf("out-of-range page: %+v %+v", empty, p3)
 			}
-			matches, _ := read(browse.ExplorerSearch, schema, "RESOURCE.一%", 50, 0)
-			if len(matches) != 1 || matches[0].Key(target.AssetID) != table.Key(target.AssetID) {
-				t.Fatalf("literal search scope: %+v", matches)
+			matches, matchPage := read(browse.ExplorerSearch, schema, "RESOURCE.一%", 50, 0)
+			if len(matches) != 1 || matches[0].Key(target.AssetID) != table.Key(target.AssetID) || matchPage.Total != 1 {
+				t.Fatalf("literal search scope: %+v / %+v", matches, matchPage)
+			}
+			for _, offset := range []int{1, 2} {
+				tail, tailPage := read(browse.ExplorerSearch, schema, "RESOURCE.一%", 1, offset)
+				if len(tail) != 0 || tailPage.Total != 1 {
+					t.Fatalf("search tail offset %d: %+v / %+v", offset, tail, tailPage)
+				}
 			}
 			serverMatches, _ := read(browse.ExplorerSearch, browse.ExplorerEntry{}, "resource.一%", 50, 0)
 			if len(serverMatches) != 1 || serverMatches[0].Database != v34Database {

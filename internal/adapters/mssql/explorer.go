@@ -71,7 +71,8 @@ AND o.name LIKE @pattern ESCAPE @escape`
 		query += " AND s.name = @schema"
 		args = append(args, sql.Named("schema", req.Parent.Schema))
 	}
-	rows, err := db.QueryContext(ctx, query+pagingSQL("s.name, o.name, o.object_id"), args...)
+	pagedQuery := query + pagingSQL("s.name, o.name, o.object_id")
+	rows, err := db.QueryContext(ctx, pagedQuery, args...)
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
@@ -104,7 +105,7 @@ AND o.name LIKE @pattern ESCAPE @escape`
 		}
 		entries = append(entries, entry)
 	}
-	return catalogPage(rows, entries, total, limit, offset)
+	return catalogPageExact(ctx, db, pagedQuery, args, rows, entries, total, limit, offset)
 }
 
 func (a *Adapter) definition(ctx context.Context, db *sql.DB, entry browse.ExplorerEntry) ([]browse.ExplorerEntry, core.Paging, error) {
