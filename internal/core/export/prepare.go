@@ -117,7 +117,7 @@ func prepare(req Request, projection csvProjection) (Preparation, *core.Error) {
 			if guarded != name {
 				prep.Guarded++
 			}
-			prep.EstimatedBytes += csvFieldBytes(guarded)
+			prep.EstimatedBytes += csvFieldBytes(guarded, len(prep.Columns))
 		}
 	}
 	for position := 0; position < prep.Rows; position++ {
@@ -129,16 +129,17 @@ func prepare(req Request, projection csvProjection) (Preparation, *core.Error) {
 				prep.EstimatedBytes++
 			}
 			column := projection.columnAt(i)
+			text := ""
 			if column >= len(row) {
 				short = true
-				continue
+			} else {
+				text = csvCellText(row[column])
 			}
-			text := csvCellText(row[column])
 			guarded := formulaGuard(text)
 			if guarded != text {
 				prep.Guarded++
 			}
-			prep.EstimatedBytes += csvFieldBytes(guarded)
+			prep.EstimatedBytes += csvFieldBytes(guarded, len(prep.Columns))
 		}
 		if short && !containsProblem(prep.Problems, "short-row") {
 			prep.Problems = append(prep.Problems, "short-row")
@@ -170,9 +171,13 @@ func csvCellText(cell core.Cell) string {
 	return cell.Text
 }
 
-func csvFieldBytes(field string) int64 {
+func csvFieldQuoted(field string, columnCount int) bool {
+	return (columnCount == 1 && field == "") || strings.ContainsAny(field, ",\"\r\n")
+}
+
+func csvFieldBytes(field string, columnCount int) int64 {
 	size := int64(len(field))
-	if strings.ContainsAny(field, ",\"\r\n") {
+	if csvFieldQuoted(field, columnCount) {
 		size += 2 + int64(strings.Count(field, "\""))
 	}
 	return size

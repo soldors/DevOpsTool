@@ -400,7 +400,7 @@ func writeCSVHeader(w *bufio.Writer, columns []core.Column, indexes []int) (int6
 			}
 			total++
 		}
-		n, err := writeCSVField(w, formulaGuard(columns[column].Name))
+		n, err := writeCSVField(w, formulaGuard(columns[column].Name), count)
 		total += n
 		if err != nil {
 			return total, err
@@ -433,7 +433,7 @@ func writeCSVRow(w *bufio.Writer, row core.Row, columns []int, totalColumns int)
 		if column < len(row) {
 			field = csvCellText(row[column])
 		}
-		n, err := writeCSVField(w, formulaGuard(field))
+		n, err := writeCSVField(w, formulaGuard(field), count)
 		total += n
 		if err != nil {
 			return total, err
@@ -445,8 +445,8 @@ func writeCSVRow(w *bufio.Writer, row core.Row, columns []int, totalColumns int)
 	return total + 2, nil
 }
 
-func writeCSVField(w *bufio.Writer, field string) (int64, error) {
-	if !strings.ContainsAny(field, ",\"\r\n") {
+func writeCSVField(w *bufio.Writer, field string, columnCount int) (int64, error) {
+	if !csvFieldQuoted(field, columnCount) {
 		n, err := w.WriteString(field)
 		return int64(n), err
 	}
