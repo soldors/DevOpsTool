@@ -60,6 +60,25 @@ id, err := catalog.Start(ctx, target, sessionID, generation, req)
 - Core 不提供跨请求目录快照。同一 generation 内若数据库发生 DDL/删除，页间顺序可能随目录变化；需要稳定刷新语义时，先完成变更再提高 generation 重建页面顺序。末页对象删除后，刷新请求必须重新读取总数，不能沿用旧总数或旧页。
 - 分页与刷新回归见 `internal/adapters/mssql/explorer_paging_test.go`、`internal/adapters/mssql/explorer_paging_live_test.go`、`internal/core/browse/v33_generation_test.go`；PostgreSQL 搜索末页回归见 `internal/adapters/postgres/explorer_live_test.go`。
 
+### 浏览与补全归属、失效和资源上限
+
+- Core 不增加补全结果缓存。桌面现有 90 秒成功缓存、3 秒失败缓存和每窗口在途上限保持不变；Core 只保存活跃 BrowseID 的生命周期索引，不保存已完成候选。
+- 每个浏览事件的 `Target`、`SessionID`、`Generation` 与 `BrowseID` 一同标识归属；成功 `BrowseResult` 和列详情 `ColumnPage` 也回显同一归属。`Target` 只含冻结连接配置与 `CredentialRef`，不含密码、token 或连接串。
+- 同一 scope 现在包含资产、驱动、主机、端口、目标默认数据库、规范化 TLS 模式、显式连接用户和凭据引用；列详情 scope 还包含 `ObjectRef.Kind` 与 OID。相同显示名、不同数据库/对象身份或不同连接身份不会共用 `latest` 归属。同一会话内同一资产的 endpoint、默认数据库或凭据引用变化时，新一代请求也会取消旧归属加载；不同资产的兄弟树仍可并行。
+- 资产、数据库、生效登录身份、权限或凭据代次变化时，UI 先清理自己的补全/目录缓存，再调用 `Invalidate` 取消该资产仍在途的加载；随后提高 generation 重新 `Start`。`database` 为空表示该资产全部数据库，非空只取消指定数据库。会话为空表示该资产的全部会话。
+
+```go
+canceled := catalog.Invalidate(sessionID, target, "") // 资产、身份、权限或凭据变化
+// 仅数据库切换时可传 "sales"，保留其他数据库的合法兄弟加载。
+generation++
+id, err := catalog.Start(ctx, target, sessionID, generation, req)
+```
+
+- `Invalidate` 只取消在途任务，不自动提高 generation，也不产生新的浏览结果。旧任务即使忽略 context 并在稍后返回成功，也只会发布一个无载荷的 `canceled` 终态；已被接受的每个 BrowseID 只会发布一个终态。
+- Core 进程级默认最多同时执行 8 个目录/补全读取；需要对齐部署资源时可调用 `browse.NewServiceWithLimit(events, resolver, limit)`。等待槽位的请求保持 `loading`，取消会在进入驱动前退出并归还槽位。该限制不是缓存，也不合并不同身份的请求。
+- 浏览错误和 MSSQL 注释查询降级日志在进入事件/日志前按已解析秘密脱敏；不得记录 `core.Secrets`、密码、token 或 DSN。
+- 归属、失效、权限撤销、并发上限、取消回收、无 Core 缓存和单终态回归见 `internal/core/browse/ownership_test.go`；MSSQL 降级日志脱敏见 `internal/adapters/mssql/completion_comment_test.go`。
+
 ## 3. 有界对象预览
 
 ### 请求

@@ -49,8 +49,9 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 	defer db.Close()
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil && req.List == browse.CompletionColumns {
-		// 权限/版本问题导致扩展属性不可读：记录日志并降级为不带注释的基础查询。
-		log.Printf("mssql completion: MS_Description query failed (%v), falling back to base column query", err)
+		// 权限/版本问题导致扩展属性不可读：记录脱敏日志并降级为不带注释的基础查询。
+		classified := classify(err, "mssql.completion", secrets)
+		log.Printf("mssql completion: MS_Description query failed (%s), falling back to base column query", classified.Message)
 		baseQuery, baseArgs, qerr := completionQueryWithComments(database, req, false)
 		if qerr == nil {
 			rows, err = db.QueryContext(ctx, baseQuery, baseArgs...)
