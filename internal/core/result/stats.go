@@ -3,6 +3,7 @@ package result
 import (
 	"encoding/json"
 	"strings"
+	"unicode/utf8"
 
 	"opstool/internal/core"
 )
@@ -42,46 +43,84 @@ const overviewSampleLimit = 20000
 
 // BuildOverview 基于已取回快照计算概览；不做数据库访问，不修改快照。
 func BuildOverview(snap *core.ResultSnapshot) Overview {
+	return buildOverview(snap, nil, nil)
+}
+
+// BuildOverviewProjection 按给定行序与列投影计算概览，不复制快照行。
+// order/columns 为 nil 时分别表示全部行/全部列；显式空切片表示零行/零列。
+func BuildOverviewProjection(snap *core.ResultSnapshot, order []int, columns []int) Overview {
+	return buildOverview(snap, order, columns)
+}
+
+func buildOverview(snap *core.ResultSnapshot, order []int, columns []int) Overview {
 	ov := Overview{}
 	if snap == nil {
 		return ov
 	}
 	ov.RunID = snap.RunID
 	ov.TargetAsset = snap.Target.AssetID
-	ov.LoadedRows = len(snap.Rows)
-	ov.Columns = len(snap.Columns)
+	rowCount := len(snap.Rows)
+	if order != nil {
+		rowCount = len(order)
+	}
+	ov.LoadedRows = rowCount
 	ov.Truncated = snap.Truncated
-	cols := snap.Columns
-	ov.ColumnStats = make([]ColumnStats, len(cols))
-	for i, col := range cols {
-		// core.Column 只有名称与类型：以名称作为稳定列身份，重名时追加列序以保持唯一。
+	var selected []core.Column
+	if columns == nil {
+		selected = snap.Columns
+	} else {
+		selected = make([]core.Column, len(columns))
+		for i, column := range columns {
+			if column >= 0 && column < len(snap.Columns) {
+				selected[i] = snap.Columns[column]
+			}
+		}
+	}
+	ov.Columns = len(selected)
+	nameCounts := make(map[string]int, len(selected))
+	for _, col := range selected {
+		nameCounts[col.Name]++
+	}
+	ov.ColumnStats = make([]ColumnStats, len(selected))
+	for i, col := range selected {
 		key := col.Name
 		if key == "" {
 			key = "col" + itoaSmall(i+1)
 		}
-		if countSameName(cols, col.Name) > 1 {
+		if nameCounts[col.Name] > 1 {
 			key = key + "#" + itoaSmall(i+1)
 		}
 		ov.ColumnStats[i] = ColumnStats{Index: i + 1, Key: key, Name: col.Name, TypeName: col.TypeName}
 	}
-	limit := len(snap.Rows)
+	limit := rowCount
 	if limit > overviewSampleLimit {
 		limit = overviewSampleLimit
 		ov.Sampled = true
 		ov.SampleLimit = overviewSampleLimit
 	}
-	for r := 0; r < limit; r++ {
-		row := snap.Rows[r]
+	for position := 0; position < limit; position++ {
+		rowIndex := position
+		if order != nil {
+			rowIndex = order[position]
+		}
+		if rowIndex < 0 || rowIndex >= len(snap.Rows) {
+			continue
+		}
+		row := snap.Rows[rowIndex]
 		for i := range ov.ColumnStats {
+			sourceColumn := i
+			if columns != nil {
+				sourceColumn = columns[i]
+			}
 			cs := &ov.ColumnStats[i]
-			if i >= len(row) {
+			if sourceColumn < 0 || sourceColumn >= len(row) {
 				if !containsString(ov.Problems, "short-row") {
 					ov.Problems = append(ov.Problems, "short-row")
 				}
 				continue
 			}
 			cs.Rows++
-			cell := row[i]
+			cell := row[sourceColumn]
 			if cell.Value == nil {
 				cs.Nulls++
 				continue
@@ -91,16 +130,18 @@ func BuildOverview(snap *core.ResultSnapshot) Overview {
 				cs.Empty++
 				continue
 			}
-			if n := len([]rune(text)); n > cs.MaxTextLen {
+			if n := utf8.RuneCountInString(text); n > cs.MaxTextLen {
 				cs.MaxTextLen = n
 			}
 			if cs.Sample == "" {
 				cs.Sample = truncateRunes(text, 64)
 			}
+			inferred := ""
 			if cs.TypeName == "" {
-				cs.TypeName = inferTypeName(text)
+				inferred = inferTypeName(text)
+				cs.TypeName = inferred
 			}
-			if isNumericType(cs.TypeName) || inferTypeName(text) == "numeric" {
+			if isNumericType(cs.TypeName) || (!isNumericType(cs.TypeName) && inferTypeName(text) == "numeric") {
 				if _, ok := compareNumericText(text, text); ok {
 					cs.Numeric++
 				} else if isNumericType(cs.TypeName) && cell.Value != nil {
@@ -111,8 +152,8 @@ func BuildOverview(snap *core.ResultSnapshot) Overview {
 				cs.Dated++
 			}
 			if looksLikeJSON(text) {
-				var v any
-				if json.Unmarshal([]byte(text), &v) == nil {
+				var value any
+				if json.Unmarshal([]byte(text), &value) == nil {
 					cs.JSONValid++
 				}
 			}
@@ -126,22 +167,7 @@ func (v *View) VisibleOverview() Overview {
 	if v == nil {
 		return Overview{}
 	}
-	rows := v.Rows()
-	snap := &core.ResultSnapshot{
-		RunID:     v.snap.RunID,
-		Target:    v.snap.Target,
-		Columns:   v.snap.Columns,
-		Rows:      make([]core.Row, 0, len(rows)),
-		Truncated: v.snap.Truncated,
-	}
-	for _, pr := range rows {
-		if pr.Index >= 0 && pr.Index < len(v.snap.Rows) {
-			snap.Rows = append(snap.Rows, v.snap.Rows[pr.Index])
-		}
-	}
-	ov := BuildOverview(snap)
-	ov.SampleLimit = 0
-	return ov
+	return buildOverview(v.snap, v.order, nil)
 }
 
 func itoaSmall(n int) string {

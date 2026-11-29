@@ -1,6 +1,6 @@
 //go:build live
 
-package result
+package result_test
 
 import (
 	"context"
@@ -17,6 +17,7 @@ import (
 	postgresadapter "opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/export"
+	result "opstool/internal/core/result"
 )
 
 func TestDay27C9PostgresTypesToViewCSV(t *testing.T) {
@@ -115,15 +116,15 @@ func TestDay27C9PostgresTypesToViewCSV(t *testing.T) {
 		}
 	}
 
-	view := New(snapshot)
-	if err := view.Sort([]SortKey{{Column: 2}, {Column: 1, Desc: true}}); err != nil {
+	view := result.New(snapshot)
+	if err := view.Sort([]result.SortKey{{Column: 2}, {Column: 1, Desc: true}}); err != nil {
 		t.Fatal(err)
 	}
 	sortedLabels := c9Labels(view.Rows())
 	if got, want := sortedLabels, []string{"null", "same", "precise", "base"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("time/numeric sort = %v, want %v", got, want)
 	}
-	if err := view.Filter([]Filter{{Column: 2, Op: OpEq, Value: "2023-12-31T23:30:00Z"}}); err != nil {
+	if err := view.Filter([]result.Filter{{Column: 2, Op: result.OpEq, Value: "2023-12-31T23:30:00Z"}}); err != nil {
 		t.Fatal(err)
 	}
 	rows := view.Rows()
@@ -131,8 +132,8 @@ func TestDay27C9PostgresTypesToViewCSV(t *testing.T) {
 		t.Errorf("time equality filter = %v, want %v", got, want)
 	}
 	for _, sameInstant := range []string{"2024-01-01T00:30:00+01:00", "2024-01-01T07:30:00+08:00"} {
-		offsetView := New(snapshot)
-		if err := offsetView.Filter([]Filter{{Column: 2, Op: OpEq, Value: sameInstant}}); err != nil {
+		offsetView := result.New(snapshot)
+		if err := offsetView.Filter([]result.Filter{{Column: 2, Op: result.OpEq, Value: sameInstant}}); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := c9Labels(offsetView.Rows()), []string{"base", "precise", "same"}; !reflect.DeepEqual(got, want) {
@@ -199,7 +200,7 @@ func c9RowByLabel(t *testing.T, snapshot *core.ResultSnapshot, label string) cor
 	return nil
 }
 
-func c9Labels(rows []PageRow) []string {
+func c9Labels(rows []result.PageRow) []string {
 	labels := make([]string, len(rows))
 	for i, row := range rows {
 		labels[i] = row.Cells[5].Text

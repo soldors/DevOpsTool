@@ -91,6 +91,21 @@ func (s *Service) Start(parent context.Context, req Request) (core.TransferID, e
 	if err := Validate(req); err != nil {
 		return "", err
 	}
+	return s.start(parent, req, nil)
+}
+
+// StartFrozen 使用 Freeze 固定的投影异步导出。
+func (s *Service) StartFrozen(parent context.Context, frozen *FrozenExport) (core.TransferID, error) {
+	if frozen == nil {
+		return "", core.NewError(core.ErrInvalid, "export.start", "缺少冻结导出", nil)
+	}
+	if err := Validate(frozen.request); err != nil {
+		return "", err
+	}
+	return s.start(parent, frozen.request, &frozen.projection)
+}
+
+func (s *Service) start(parent context.Context, req Request, projection *csvProjection) (core.TransferID, error) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -103,18 +118,33 @@ func (s *Service) Start(parent context.Context, req Request) (core.TransferID, e
 	s.wg.Add(1)
 	s.mu.Unlock()
 
-	go s.run(ctx, id, req, cancel)
+	go s.run(ctx, id, req, projection, cancel)
 	return id, nil
 }
 
 // StartSync 同步执行导出（测试与命令行用），事件同样发布。
 func (s *Service) StartSync(ctx context.Context, req Request) (core.TransferID, error) {
-	req2 := freezeRequest(req)
-	if err := Validate(req2); err != nil {
+	req = freezeRequest(req)
+	if err := Validate(req); err != nil {
 		return "", err
 	}
+	return s.startSync(ctx, req, nil)
+}
+
+// StartSyncFrozen 使用 Freeze 固定的投影同步导出。
+func (s *Service) StartSyncFrozen(ctx context.Context, frozen *FrozenExport) (core.TransferID, error) {
+	if frozen == nil {
+		return "", core.NewError(core.ErrInvalid, "export.start", "缺少冻结导出", nil)
+	}
+	if err := Validate(frozen.request); err != nil {
+		return "", err
+	}
+	return s.startSync(ctx, frozen.request, &frozen.projection)
+}
+
+func (s *Service) startSync(ctx context.Context, req Request, projection *csvProjection) (core.TransferID, error) {
 	id := core.NewTransferID()
-	ctx2, cancel := exportContext(ctx, req.Timeout)
+	ctx, cancel := exportContext(ctx, req.Timeout)
 	defer cancel()
 	s.mu.Lock()
 	if s.closed {
@@ -126,7 +156,7 @@ func (s *Service) StartSync(ctx context.Context, req Request) (core.TransferID, 
 	s.mu.Unlock()
 	defer s.wg.Done()
 	defer s.finishTask(id)
-	_, execErr := s.execute(ctx2, id, req2)
+	_, execErr := s.execute(ctx, id, req, projection)
 	if execErr != nil {
 		return "", execErr
 	}
@@ -144,22 +174,7 @@ func freezeRequest(req Request) Request {
 		copy(columns, req.Columns)
 		req.Columns = columns
 	}
-	// 深拷贝快照：任务开始后调用方对原快照的行、列或目标变更不得影响本次导出。
-	if snap := req.Snapshot; snap != nil {
-		frozen := *snap
-		frozen.Target = snap.Target
-		if snap.Columns != nil {
-			frozen.Columns = append([]core.Column(nil), snap.Columns...)
-		}
-		if snap.Rows != nil {
-			rows := make([]core.Row, len(snap.Rows))
-			for i, row := range snap.Rows {
-				rows[i] = append(core.Row(nil), row...)
-			}
-			frozen.Rows = rows
-		}
-		req.Snapshot = &frozen
-	}
+	req.Snapshot = cloneSnapshot(req.Snapshot)
 	return req
 }
 
@@ -209,11 +224,11 @@ func Validate(req Request) *core.Error {
 	return nil
 }
 
-func (s *Service) run(ctx context.Context, id core.TransferID, req Request, cancel context.CancelFunc) {
+func (s *Service) run(ctx context.Context, id core.TransferID, req Request, projection *csvProjection, cancel context.CancelFunc) {
 	defer s.wg.Done()
 	defer cancel()
 	defer s.finishTask(id)
-	s.execute(ctx, id, req)
+	s.execute(ctx, id, req, projection)
 }
 
 func (s *Service) finishTask(id core.TransferID) {
@@ -223,8 +238,19 @@ func (s *Service) finishTask(id core.TransferID) {
 }
 
 // execute 执行一次导出并发布事件；返回成功时的 Outcome。
-func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) (*Outcome, *core.Error) {
+func (s *Service) execute(ctx context.Context, id core.TransferID, req Request, frozenProjection *csvProjection) (*Outcome, *core.Error) {
 	s.publish(id, "running", nil, nil)
+	var projection csvProjection
+	if frozenProjection != nil {
+		projection = *frozenProjection
+	} else {
+		var projectionErr *core.Error
+		projection, projectionErr = resolveProjection(req, "export.start")
+		if projectionErr != nil {
+			s.fail(ctx, id, projectionErr)
+			return nil, projectionErr
+		}
+	}
 	started := time.Now()
 
 	dir := filepath.Dir(req.TargetPath)
@@ -243,7 +269,7 @@ func (s *Service) execute(ctx context.Context, id core.TransferID, req Request) 
 	cleanup := func() { os.Remove(tempName) }
 
 	writer := bufio.NewWriter(temp)
-	rows, bytes, werr := writeCSV(ctx, writer, req, func(written int64, b int64) {
+	rows, bytes, werr := writeCSV(ctx, writer, req, projection, func(written int64, b int64) {
 		if written%s.progressEvery == 0 {
 			s.publish(id, "running", &Progress{RowsWritten: written, Bytes: b}, nil)
 		}
@@ -321,67 +347,33 @@ func (s *Service) publish(id core.TransferID, state string, payload any, err *co
 
 // writeCSV 把快照按顺序写入 w；每行回调 onRow 汇报进度。
 // 返回写入的数据行数与字节数。
-func writeCSV(ctx context.Context, w *bufio.Writer, req Request, onRow func(written, bytes int64)) (int64, int64, *core.Error) {
+func writeCSV(ctx context.Context, w *bufio.Writer, req Request, projection csvProjection, onRow func(written, bytes int64)) (int64, int64, *core.Error) {
 	var bytes int64
 	snap := req.Snapshot
-	columns := req.Columns
-	if columns == nil {
-		columns = make([]int, len(snap.Columns))
-		for i := range columns {
-			columns[i] = i
-		}
-	}
+	columns := projection.columns
 	bom := []byte{0xEF, 0xBB, 0xBF}
 	if n, err := w.Write(bom); err != nil {
 		return 0, 0, core.NewError(core.ErrStorage, "export.write", "写入失败", err)
 	} else {
 		bytes += int64(n)
 	}
-	writeLine := func(fields []string) *core.Error {
-		line := encodeCSVLine(fields) + "\r\n"
-		n, err := w.WriteString(line)
-		bytes += int64(n)
-		if err != nil {
-			return core.NewError(core.ErrStorage, "export.write", "写入失败", err)
-		}
-		return nil
-	}
 	if req.IncludeHeader {
-		header := make([]string, len(columns))
-		for i, col := range columns {
-			header[i] = formulaGuard(snap.Columns[col].Name)
-		}
-		if err := writeLine(header); err != nil {
-			return 0, bytes, err
+		n, err := writeCSVHeader(w, snap.Columns, columns)
+		bytes += n
+		if err != nil {
+			return 0, bytes, core.NewError(core.ErrStorage, "export.write", "写入失败", err)
 		}
 	}
 	var written int64
-	order := req.Order
-	if order == nil {
-		order = make([]int, len(snap.Rows))
-		for i := range order {
-			order[i] = i
-		}
-	}
-	for _, rowIdx := range order {
+	rowCount := projection.rowCount(len(snap.Rows))
+	for position := 0; position < rowCount; position++ {
 		if ctx.Err() != nil {
 			return written, bytes, nil // 取消：调用方依据 ctx 状态收尾
 		}
-		if rowIdx < 0 || rowIdx >= len(snap.Rows) {
-			return written, bytes, core.NewError(core.ErrInvalid, "export.write", "行号超出快照范围", nil)
-		}
-		row := snap.Rows[rowIdx]
-		fields := make([]string, len(columns))
-		for i, col := range columns {
-			if col >= len(row) {
-				// G47 回归修复：行短于列数时输出空字段，不再越界。
-				fields[i] = formulaGuard("")
-				continue
-			}
-			fields[i] = formulaGuard(row[col].Text)
-		}
-		if err := writeLine(fields); err != nil {
-			return written, bytes, err
+		n, err := writeCSVRow(w, snap.Rows[projection.rowAt(position)], columns, len(snap.Columns))
+		bytes += n
+		if err != nil {
+			return written, bytes, core.NewError(core.ErrStorage, "export.write", "写入失败", err)
 		}
 		written++
 		if onRow != nil {
@@ -391,22 +383,104 @@ func writeCSV(ctx context.Context, w *bufio.Writer, req Request, onRow func(writ
 	return written, bytes, nil
 }
 
-// encodeCSVLine 按 RFC 4180 编码一行（不含行结束符）。
-func encodeCSVLine(fields []string) string {
-	var b strings.Builder
-	for i, f := range fields {
-		if i > 0 {
-			b.WriteByte(',')
+func writeCSVHeader(w *bufio.Writer, columns []core.Column, indexes []int) (int64, error) {
+	var total int64
+	count := len(indexes)
+	if indexes == nil {
+		count = len(columns)
+	}
+	for i := 0; i < count; i++ {
+		column := i
+		if indexes != nil {
+			column = indexes[i]
 		}
-		if strings.ContainsAny(f, ",\"\r\n") {
-			b.WriteByte('"')
-			b.WriteString(strings.ReplaceAll(f, `"`, `""`))
-			b.WriteByte('"')
-		} else {
-			b.WriteString(f)
+		if i > 0 {
+			if err := w.WriteByte(','); err != nil {
+				return total, err
+			}
+			total++
+		}
+		n, err := writeCSVField(w, formulaGuard(columns[column].Name), count)
+		total += n
+		if err != nil {
+			return total, err
 		}
 	}
-	return b.String()
+	if _, err := w.WriteString("\r\n"); err != nil {
+		return total, err
+	}
+	return total + 2, nil
+}
+
+func writeCSVRow(w *bufio.Writer, row core.Row, columns []int, totalColumns int) (int64, error) {
+	var total int64
+	count := len(columns)
+	if columns == nil {
+		count = totalColumns
+	}
+	for i := 0; i < count; i++ {
+		column := i
+		if columns != nil {
+			column = columns[i]
+		}
+		if i > 0 {
+			if err := w.WriteByte(','); err != nil {
+				return total, err
+			}
+			total++
+		}
+		field := ""
+		if column < len(row) {
+			field = csvCellText(row[column])
+		}
+		n, err := writeCSVField(w, formulaGuard(field), count)
+		total += n
+		if err != nil {
+			return total, err
+		}
+	}
+	if _, err := w.WriteString("\r\n"); err != nil {
+		return total, err
+	}
+	return total + 2, nil
+}
+
+func writeCSVField(w *bufio.Writer, field string, columnCount int) (int64, error) {
+	if !csvFieldQuoted(field, columnCount) {
+		n, err := w.WriteString(field)
+		return int64(n), err
+	}
+	var total int64
+	if err := w.WriteByte('"'); err != nil {
+		return total, err
+	}
+	total++
+	start := 0
+	for i := 0; i < len(field); i++ {
+		if field[i] != '"' {
+			continue
+		}
+		n, err := w.WriteString(field[start:i])
+		total += int64(n)
+		if err != nil {
+			return total, err
+		}
+		n, err = w.WriteString("\"\"")
+		total += int64(n)
+		if err != nil {
+			return total, err
+		}
+		start = i + 1
+	}
+	n, err := w.WriteString(field[start:])
+	total += int64(n)
+	if err != nil {
+		return total, err
+	}
+	if err := w.WriteByte('"'); err != nil {
+		return total, err
+	}
+	return total + 1, nil
 }
 
 // formulaGuard 防护表格软件公式注入。
