@@ -35,7 +35,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	d, s := v4TestSession()
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	conn := d.explorerMenuItems(s, root)
-	for _, kind := range []string{"new-query", "test-connection", "refresh", "collapse-all", "copy-address"} {
+	for _, kind := range []string{"new-query", "test-connection", "refresh", "collapse-subtree", "copy-address"} {
 		if !menuHasKind(conn, kind) {
 			t.Fatalf("连接菜单缺少 %s: %v", kind, menuLabels(conn))
 		}
@@ -56,7 +56,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	table := &explorerNode{id: "t", asset: "pg1", label: "t1",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "public", Name: "t1"}}
 	tbl := d.explorerMenuItems(s, table)
-	for _, kind := range []string{"preview100", "query-draft", "count", "table-details", "insert-name", "copy-name", "copy-qualified", "toggle-fav", "refresh-parent"} {
+	for _, kind := range []string{"preview100", "count", "table-details", "refresh-parent"} {
 		if !menuHasKind(tbl, kind) {
 			t.Fatalf("表菜单缺少 %s: %v", kind, menuLabels(tbl))
 		}

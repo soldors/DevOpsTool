@@ -599,17 +599,6 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 		}
 		return false
 	}
-	if h.action.kind == "browse" && right {
-		n := s.explorer.nodes[explorerRootID(h.action.a)]
-		if n == nil {
-			d.explorerAsset(s, h.action.a)
-			n = s.explorer.nodes[explorerRootID(h.action.a)]
-		}
-		if n != nil {
-			d.showExplorerMenu(s, n, h.action, &point)
-		}
-		return true
-	}
 	if right {
 		n := s.explorer.nodes[h.action.a]
 		if n == nil && h.action.a != "" {
@@ -779,3 +768,4 @@ func (d *nativeWindow) explorerOpenNode(s *session, n *explorerNode) {
 		d.invalidate()
 	}
 }
+

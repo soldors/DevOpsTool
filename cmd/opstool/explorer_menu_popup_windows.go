@@ -285,26 +285,19 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 		h += d.px(30)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
-	pt := wapi.POINT{X: m.itemRects[parent].Right - d.px(2), Y: m.itemRects[parent].Top}
-	wapi.ClientToScreen(d.hwnd, &pt)
-	x, y := pt.X, pt.Y
-	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
-	work := wapi.RECT{Right: 1920, Bottom: 1080}
+	// 父菜单是独立窗口：子菜单必须叠加父菜单窗口的屏幕矩形，而不是主窗口客户区。
+	var menuRect wapi.RECT
+	wapi.GetWindowRect(d.explorerMenuHwnd, &menuRect)
+	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&menuRect)), 2)
+	work := wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
 	if mon != 0 {
 		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
 		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
 			work = mi.RcWork
 		}
 	}
-	if x+w > work.Right-d.px(4) {
-		left := wapi.POINT{X: m.itemRects[parent].Left, Y: m.itemRects[parent].Top}
-		wapi.ClientToScreen(d.hwnd, &left)
-		x = left.X - w + d.px(2)
-	}
-	if y+h > work.Bottom-d.px(4) {
-		y = work.Bottom - h - d.px(4)
-	}
-	y = max(work.Top+d.px(4), y)
+	sub := submenuScreenRect(menuRect, m.itemRects[parent], w, h, work, d.px(2))
+	x, y := sub.Left, sub.Top
 	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, menuClassName, "",
 		0x80000000|0x04000000, x, y, w, h, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
@@ -457,4 +450,23 @@ func (d *nativeWindow) openContextMenu(items []explorerMenuEntry, x, y int32, on
 	}
 	d.showExplorerMenuPopup(s, "", "", items, x, y)
 	d.explorerMenu.onChoose = onChoose
+}
+
+// submenuScreenRect 计算二级子菜单的屏幕矩形：贴父项右侧，越界自动翻转/贴底。
+func submenuScreenRect(menuScreen, itemLocal wapi.RECT, w, h int32, work wapi.RECT, gap int32) wapi.RECT {
+	x := menuScreen.Right - gap
+	y := menuScreen.Top + itemLocal.Top
+	if x+w > work.Right {
+		x = menuScreen.Left - w + gap
+	}
+	if x < work.Left {
+		x = work.Left
+	}
+	if y+h > work.Bottom {
+		y = work.Bottom - h
+	}
+	if y < work.Top {
+		y = work.Top
+	}
+	return wapi.RECT{Left: x, Top: y, Right: x + w, Bottom: y + h}
 }
