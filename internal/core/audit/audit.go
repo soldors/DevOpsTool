@@ -235,9 +235,14 @@ func (s *Store) appendLocked(rec Record) error {
 
 // ReadAll 读取保留范围内活动文件与全部归档的记录（G95：历史顺序，
 // 最老代在前）；损坏行与未知版本行逐代跳过并计数，不影响其他记录。
+// G104：恢复未完成（存在恢复材料）→ 同一把锁内返回 ErrState——布局
+// 不完整，不把部分结果或查无记录作为成功响应（Query/Get 复用本口径）。
 func (s *Store) ReadAll() (records []Record, corruptLines int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.recoveryPendingLocked() {
+		return nil, 0, errRecoveryPending()
+	}
 	return s.readAllGenerations()
 }
 
@@ -317,6 +322,32 @@ func (s *Store) Close() error {
 }
 
 
+// ensureRecoveredLocked 在同一把 Store 锁内完成未竟的轮转恢复并使去重
+// 键缓存失效（G104：幂等判断必须基于恢复后的完整布局——在部分布局上
+// 加载的键会把已存在记录误判为新记录）。恢复未失败时为轻量探测；
+// 恢复失败返回分类错误，调用方不得据此部分历史给出幂等结论。
+// 调用方须持有 s.mu。
+func (s *Store) ensureRecoveredLocked() error {
+	if s.closed {
+		return core.NewError(core.ErrState, "audit.record",
+			"审计存储已关闭，不能写入", nil)
+	}
+	if !s.recoveryPendingLocked() {
+		return nil
+	}
+	// 恢复期间不允许持有已打开句柄（恢复会移动各代文件）。
+	if s.file != nil {
+		s.file.Close()
+		s.file = nil
+	}
+	if err := s.ensureOpen(); err != nil {
+		return err
+	}
+	// 恢复改变了布局：作废旧键缓存，从完整布局重建。
+	s.activeKeys, s.archiveKeys = nil, nil
+	return nil
+}
+
 // Service 提供幂等终态记录（终态仅记录一次）。
 type Service struct {
 	store *Store
@@ -332,6 +363,8 @@ type recordKey struct {
 }
 
 // RecordOnce checks both retained files and appends under the same store lock.
+// G104：顺序为"同一锁内完成恢复 → 键缓存失效并从完整布局重建 → 检查
+// 重复 → 必要时写入"；恢复失败返回明确错误，不根据部分历史作幂等判断。
 func (s *Service) RecordOnce(rec Record) (bool, error) {
 	store := s.store
 	store.mu.Lock()
@@ -339,6 +372,9 @@ func (s *Service) RecordOnce(rec Record) (bool, error) {
 	if store.closed {
 		return false, core.NewError(core.ErrState, "audit.record",
 			"审计存储已关闭，不能写入", nil)
+	}
+	if err := store.ensureRecoveredLocked(); err != nil {
+		return false, err
 	}
 	if err := store.loadKeysLocked(); err != nil {
 		return false, err
@@ -382,10 +418,17 @@ func (s *Store) hasKeyLocked(key recordKey) bool {
 	return active || archived
 }
 
-// Recorded 报告某任务终态是否已记录。
+// Recorded 报告某任务终态是否已记录（G104：恢复未完成时先在同一锁内
+// 完成恢复再读取口径；恢复失败无法给出可靠答案，返回 false——写入方
+// 仍由 RecordOnce 的恢复前置守卫兜底）。
 func (s *Service) Recorded(module Module, refID string) bool {
 	store := s.store
 	store.mu.Lock()
 	defer store.mu.Unlock()
+	if store.recoveryPendingLocked() {
+		if err := store.ensureRecoveredLocked(); err != nil {
+			return false
+		}
+	}
 	return store.loadKeysLocked() == nil && store.hasKeyLocked(recordKey{module, refID})
 }

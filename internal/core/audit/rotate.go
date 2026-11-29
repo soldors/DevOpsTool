@@ -365,8 +365,31 @@ func (s *Store) recoverLegacyRotationLocked() error {
 		return nil // 无恢复现场
 	}
 	if !pendingHas {
-		// 提交已完成、清理被打断：仅补删 .retiring（原定保留策略）。
+		// G104：仅凭 .pending 缺失不能判定轮转已提交——旧版部分回滚
+		// （归档撤销失败、活动文件已还原）同样没有 .pending。保留清理
+		// 需要提交完成的可信证据：活动文件不存在（提交点后由追加重建）
+		// 且归档链 .1..N 完整（提交后各代已移位到位）。证据不足 →
+		// 保留全部现场（不删除 .retiring、不创建新活动文件）。
 		if retiringHas {
+			currentHas, err := fileExists(s.path)
+			if err != nil {
+				return core.NewError(core.ErrStorage, "audit.rotate", "无法读取历史文件信息", err)
+			}
+			chainComplete := true
+			for n := 1; n <= s.maxArchives; n++ {
+				has, err := fileExists(s.archiveName(n))
+				if err != nil {
+					return core.NewError(core.ErrStorage, "audit.rotate", "无法读取归档信息", err)
+				}
+				if !has {
+					chainComplete = false
+					break
+				}
+			}
+			if currentHas || !chainComplete {
+				return core.NewError(core.ErrStorage, "audit.rotate",
+					"旧版轮转现场证据不足（无法证明轮转已提交，最老归档恢复材料保留），已保留现场，请人工核对后处理", nil)
+			}
 			if err := os.Remove(retiring); err != nil {
 				return core.NewError(core.ErrStorage, "audit.rotate", "清理最老归档失败，已保留现场", err)
 			}
