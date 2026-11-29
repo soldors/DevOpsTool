@@ -574,9 +574,19 @@ func writeExplorerDefinition(path, text string) error {
 }
 
 func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
-	s := d.app.currentSession()
-	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt {
+	if !d.hasSQLExplorer() || d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt {
 		return false
+	}
+	s := d.app.currentSession()
+	if s == nil {
+		// 空态下同样支持右键浏览菜单；使用常驻的空态对象树会话。
+		if !right {
+			return false
+		}
+		if d.emptyExplorer == nil {
+			d.emptyExplorer = &session{id: -1, view: defaultView()}
+		}
+		s = d.emptyExplorer
 	}
 	point := wapi.POINT{X: msgX(lParam), Y: msgY(lParam)}
 	h, ok := d.hits.at(point.X, point.Y)
@@ -600,14 +610,31 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 		}
 		return true
 	}
+	if right {
+		n := s.explorer.nodes[h.action.a]
+		if n == nil && h.action.a != "" {
+			rootID := explorerRootID(h.action.a)
+			n = s.explorer.nodes[rootID]
+			if n == nil {
+				label := h.action.a
+				if ast := d.app.assetFor(h.action.a); ast != nil {
+					label = ast.name
+				}
+				n = &explorerNode{id: rootID, asset: h.action.a, label: label,
+					request: browse.ExplorerRequest{Kind: browse.ExplorerDatabase}}
+				s.explorerState().nodes[rootID] = n
+			}
+		}
+		if n != nil {
+			d.showExplorerMenu(s, n, h.action, &point)
+			return true
+		}
+		return false
+	}
 	if h.action.n != s.id || (h.action.kind != "explorer-node" && h.action.kind != "explorer-menu") {
 		return false
 	}
 	if right {
-		if n := s.explorer.nodes[h.action.a]; n != nil {
-			d.showExplorerMenu(s, n, h.action, &point)
-		}
-	} else {
 		d.explorerDoubleClick = true
 		if h.action.kind == "explorer-node" {
 			d.explorerAction(d.explorerHit(s, "explorer-open", h.action.a))

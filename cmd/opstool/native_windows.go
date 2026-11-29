@@ -802,6 +802,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			}
 			screenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&pt)))
 			x, y := pt.X, pt.Y
+			if inside(d.layout.sidebar, x, y) {
+				d.onExplorerMouse(uintptr(uint16(x))|uintptr(uint16(y))<<16, true)
+				return 0
+			}
 			if inside(d.layout.sessionBar, x, y) {
 				d.showTabContextMenu(x, y)
 				return 0
@@ -821,6 +825,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		if d.app.module == moduleSQL {
 			x, y := msgX(lParam), msgY(lParam)
+			if inside(d.layout.sidebar, x, y) {
+				d.onExplorerMouse(uintptr(uint16(x))|uintptr(uint16(y))<<16, true)
+				return 0
+			}
 			if inside(d.layout.sessionBar, x, y) {
 				d.showTabContextMenu(x, y)
 				return 0
