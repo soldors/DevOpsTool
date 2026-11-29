@@ -808,8 +808,21 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "run-sql-file":
 		d.openSqlFile()
 		return
-	case "server-status", "process-list", "tablespace", "dependencies":
-		d.runCatalogSQL(n, it.kind, it.label)
+	case "dependencies":
+		sql := sqlident.DependencySQL(d.nodeDialect(n), n.entry.Schema, n.entry.Name, true) + "\nUNION ALL\n" + sqlident.DependencySQL(d.nodeDialect(n), n.entry.Schema, n.entry.Name, false) + ";"
+		d.runMaintenance(n, "依赖关系 "+n.label, sql, true)
+		return
+	case "server-status", "process-list", "tablespace":
+		title := it.label
+		switch it.kind {
+		case "server-status":
+			title = "监控: 服务器状态 - " + n.label
+		case "process-list":
+			title = "监控: 活跃会话与锁 - " + n.label
+		case "tablespace":
+			title = "统计: 表空间排行 - " + n.entry.Database
+		}
+		d.runCatalogSQL(n, it.kind, title)
 		return
 	case "global-search":
 		d.globalSearch(n)
@@ -818,7 +831,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.exportSchemaDDL(n)
 		return
 	case "data-dictionary":
-		d.exportSchemaDDL(n)
+		d.exportDictionary(n)
 		return
 	case "export-csv":
 		d.exportCSV()

@@ -23,81 +23,33 @@ func (d *nativeWindow) openSqlFile() {
 	if path == "" {
 		return
 	}
-	data, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		d.setToast("读取 SQL 文件失败")
 		return
 	}
+	script, enc := sqlident.DecodeScript(raw)
+	batches := sqlident.SplitBatches(d.currentDialect(), script)
 	ctx := d.explorerCtx
-	d.newExplorerQuery(ctx.ConnID, ctx.Database, filepath.Base(path), string(data))
+	d.newExplorerQuery(ctx.ConnID, ctx.Database, filepath.Base(path), script)
 	d.runCurrent()
-	d.setToast("已运行 SQL 文件 " + filepath.Base(path))
+	d.setToast(fmt.Sprintf("已运行 %s（%s，%d 批）", filepath.Base(path), enc, len(batches)))
 }
 
 func (d *nativeWindow) catalogSQL(n *explorerNode, kind string) string {
 	dialect := d.nodeDialect(n)
-	switch dialect {
-	case sqlident.MSSQL:
-		switch kind {
-		case "server-status":
-			return "SELECT cpu_count, physical_memory_kb/1024 AS memory_mb, sqlserver_start_time FROM sys.dm_os_sys_info;"
-		case "process-list":
-			return "SELECT session_id, status, command, cpu_time, total_elapsed_time, wait_type FROM sys.dm_exec_requests;"
-		case "tablespace":
-			return `SELECT TOP (50) OBJECT_SCHEMA_NAME(p.object_id) AS schema_name, OBJECT_NAME(p.object_id) AS table_name,
-       SUM(p.used_page_count)*8/1024.0 AS size_mb
-FROM sys.dm_db_partition_stats p
-GROUP BY p.object_id ORDER BY size_mb DESC;`
-		case "dependencies":
-			return `SELECT OBJECT_NAME(referencing_id) AS object_name, referenced_entity_name
-FROM sys.sql_expression_dependencies ORDER BY object_name;`
-		}
-	case sqlident.MySQL:
-		switch kind {
-		case "server-status":
-			return "SHOW STATUS;"
-		case "process-list":
-			return "SHOW PROCESSLIST;"
-		case "tablespace":
-			return `SELECT table_schema, table_name, ROUND((data_length+index_length)/1024/1024,2) AS size_mb
-FROM information_schema.tables ORDER BY size_mb DESC LIMIT 50;`
-		case "dependencies":
-			return `SELECT table_schema, table_name, constraint_name, referenced_table_name
-FROM information_schema.referential_constraints;`
-		}
-	case sqlident.Oracle:
-		switch kind {
-		case "server-status":
-			return "SELECT * FROM v$instance;"
-		case "process-list":
-			return "SELECT sid, serial#, status, username, program FROM v$session;"
-		case "tablespace":
-			return `SELECT owner, segment_name, ROUND(bytes/1024/1024,2) AS size_mb FROM dba_segments ORDER BY bytes DESC FETCH FIRST 50 ROWS ONLY;`
-		case "dependencies":
-			return "SELECT owner, name, referenced_name, referenced_type FROM all_dependencies;"
-		}
-	default: // PostgreSQL
-		switch kind {
-		case "server-status":
-			return "SELECT version(), current_database(), pg_size_pretty(pg_database_size(current_database())) AS db_size;"
-		case "process-list":
-			return "SELECT pid, state, query, wait_event_type, now()-query_start AS duration FROM pg_stat_activity WHERE state <> 'idle' ORDER BY query_start;"
-		case "tablespace":
-			return `SELECT schemaname, relname AS table_name,
-       pg_size_pretty(pg_total_relation_size(relid)) AS total_size,
-       pg_total_relation_size(relid) AS bytes
-FROM pg_catalog.pg_statio_user_tables ORDER BY bytes DESC LIMIT 50;`
-		case "dependencies":
-			return `SELECT DISTINCT dependent.relname AS object_name, referenced.relname AS referenced_name
-FROM pg_depend d
-JOIN pg_class dependent ON dependent.oid = d.objid
-JOIN pg_class referenced ON referenced.oid = d.refobjid
-ORDER BY object_name;`
-		}
+	switch kind {
+	case "server-status":
+		return sqlident.ServerStatusSQL(dialect)
+	case "process-list":
+		return sqlident.SessionListSQL(dialect)
+	case "tablespace":
+		return sqlident.TableSpaceSQL(dialect)
+	case "dependencies":
+		return sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, true)
 	}
 	return ""
 }
-
 func (d *nativeWindow) runCatalogSQL(n *explorerNode, kind, title string) {
 	sql := d.catalogSQL(n, kind)
 	if sql == "" {
@@ -109,26 +61,13 @@ func (d *nativeWindow) runCatalogSQL(n *explorerNode, kind, title string) {
 
 func (d *nativeWindow) globalSearch(n *explorerNode) {
 	dialect := d.nodeDialect(n)
-	sqlFor := func(keyword string) string {
-		kw := strings.ReplaceAll(keyword, "'", "''")
-		switch dialect {
-		case sqlident.MSSQL:
-			return fmt.Sprintf("SELECT OBJECT_NAME(c.object_id) AS object_name, c.name AS column_name, t.name AS type_name FROM sys.columns c JOIN sys.types t ON t.user_type_id=c.user_type_id WHERE c.name LIKE N'%%%s%%';", kw)
-		case sqlident.MySQL:
-			return fmt.Sprintf("SELECT table_schema, table_name, column_name, data_type FROM information_schema.columns WHERE column_name LIKE '%%%s%%';", kw)
-		case sqlident.Oracle:
-			return fmt.Sprintf("SELECT owner, table_name, column_name, data_type FROM all_tab_columns WHERE column_name LIKE '%%%s%%';", kw)
-		default:
-			return fmt.Sprintf("SELECT table_schema, table_name, column_name, data_type FROM information_schema.columns WHERE column_name ILIKE '%%%s%%';", kw)
-		}
-	}
-	d.showModal(modalInput, "全局搜索列名", "在 "+d.nodeContextLabel(n)+" 中搜索", "", "", false, sqlFor("keyword"), "", "搜索", func(value string, _ bool) {
+	d.showModal(modalInput, "全局搜索列名 / 源码", "在 "+d.nodeContextLabel(n)+" 中搜索（表/列/源码）", "", "", false, sqlident.SearchSQL(dialect, "keyword", true, true, true, false), "", "搜索", func(value string, _ bool) {
 		kw := strings.TrimSpace(value)
 		if kw == "" {
 			d.setToast("请输入搜索关键字")
 			return
 		}
-		d.runMaintenance(n, "搜索 "+kw, sqlFor(kw), true)
+		d.runMaintenance(n, "搜索 "+kw, sqlident.SearchSQL(dialect, kw, true, true, true, false), true)
 	})
 }
 
@@ -363,3 +302,70 @@ func (d *nativeWindow) exportSchemaDDL(n *explorerNode) {
 }
 
 var _ = wapi.RECT{}
+
+// currentDialect 当前标签/浏览上下文方言。
+func (d *nativeWindow) currentDialect() string {
+	assetID := d.explorerCtx.ConnID
+	if s := d.app.currentSession(); s != nil && s.assetID != "" {
+		assetID = s.assetID
+	}
+	dialect := sqlident.Postgres
+	if a := d.app.assetFor(assetID); a != nil {
+		dialect = sqlident.Normalize(a.driver)
+	}
+	return dialect
+}
+
+// exportDictionary 从已加载列节点导出数据字典（CSV/Markdown）。
+func (d *nativeWindow) exportDictionary(n *explorerNode) {
+	s := d.app.currentSession()
+	if s == nil {
+		d.setToast("请先打开查询标签")
+		return
+	}
+	var rows []sqlident.DictionaryColumn
+	for _, node := range s.explorer.nodes {
+		if node.entry.Kind != browse.ExplorerColumn {
+			continue
+		}
+		if n.asset != "" && node.asset != n.asset {
+			continue
+		}
+		parent := s.explorer.nodes[node.parent]
+		tableName := ""
+		if parent != nil {
+			tableName = parent.entry.Schema
+			if tableName != "" {
+				tableName += "."
+			}
+			tableName += parent.entry.Name
+		}
+		detail := strings.TrimSpace(node.entry.Detail)
+		typ, comment := detail, ""
+		if idx := strings.Index(detail, " · "); idx > 0 {
+			typ, comment = detail[:idx], detail[idx+3:]
+		}
+		rows = append(rows, sqlident.DictionaryColumn{
+			Table: tableName, Column: node.entry.Name, Type: typ, Nullable: "", Default: "", Comment: comment,
+		})
+	}
+	if len(rows) == 0 {
+		d.setToast("请先展开表节点以加载列信息")
+		return
+	}
+	path := d.saveFileDialog("导出数据字典", "数据字典.csv")
+	if path == "" {
+		return
+	}
+	var body string
+	if strings.HasSuffix(strings.ToLower(path), ".md") {
+		body = sqlident.FormatDictionaryMarkdown(rows)
+	} else {
+		body = sqlident.FormatDictionaryCSV(rows)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		d.setToast("导出失败：" + err.Error())
+		return
+	}
+	d.setToast(fmt.Sprintf("已导出数据字典（%d 列）", len(rows)))
+}
