@@ -290,6 +290,9 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			}
 		}
 		d.onRunEvent(e)
+		if e.kind == evtResult {
+			d.advanceScriptBatch(e.sessionID, e.status, e.message)
+		}
 	case core.EventConnectTest:
 		d.onLiveConnectionTest(ev)
 	case core.EventBrowse:
@@ -324,4 +327,3 @@ func (b *liveWorkbench) recordRun(ev core.Event) {
 		}
 	}()
 }
-

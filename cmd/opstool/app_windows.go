@@ -203,6 +203,8 @@ type session struct {
 	sourceKind    uint8
 	sourcePath    string
 	autoCommit    bool
+	batchLog      []string
+	batchRun      *scriptBatchState
 	id            int
 	name          string
 	text          string

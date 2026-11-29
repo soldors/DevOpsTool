@@ -18,7 +18,7 @@ import (
 	"opstool/internal/core/sqlident"
 )
 
-func (d *nativeWindow) openSqlFile() {
+func (d *nativeWindow) openSqlFile(n *explorerNode) {
 	path := wutil.OpenFile(int(d.hwnd), []string{"SQL 文件(*.sql)", "*.sql", "所有文件(*.*)", "*.*"}, "")
 	if path == "" {
 		return
@@ -29,11 +29,19 @@ func (d *nativeWindow) openSqlFile() {
 		return
 	}
 	script, enc := sqlident.DecodeScript(raw)
-	batches := sqlident.SplitBatches(d.currentDialect(), script)
+	batches := sqlident.SplitBatches(d.nodeDialect(n), script)
 	ctx := d.explorerCtx
-	d.newExplorerQuery(ctx.ConnID, ctx.Database, filepath.Base(path), script)
-	d.runCurrent()
-	d.setToast(fmt.Sprintf("已运行 %s（%s，%d 批）", filepath.Base(path), enc, len(batches)))
+	if n != nil && n.asset != "" {
+		ctx = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
+	}
+	ns := d.newExplorerQuery(ctx.ConnID, ctx.Database, filepath.Base(path), script)
+	if ns != nil {
+		ns.name = filepath.Base(path)
+		ns.savedHash = sessionTextHash(script)
+		ns.dirty = false
+		d.startScriptBatch(ns, batches, script, true, filepath.Base(path))
+	}
+	d.setToast(fmt.Sprintf("已开始执行 %s（%s，%d 批）", filepath.Base(path), enc, len(batches)))
 }
 
 func (d *nativeWindow) catalogSQL(n *explorerNode, kind string) string {

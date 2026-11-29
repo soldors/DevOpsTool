@@ -14,6 +14,7 @@ import (
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/sqlident"
 )
 
 type explorerMenuItem struct {
@@ -454,7 +455,7 @@ func (d *nativeWindow) finishExplorerPreview(s *session) {
 	}
 }
 
-func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
+func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) *session {
 	d.saveSessionView()
 	// 新标签共享当前对象浏览器的节点/展开/健康状态，避免切换标签时树被重置。
 	var shared explorerSession
@@ -481,6 +482,7 @@ func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) {
 	if strings.TrimSpace(text) != "" {
 		d.pushExplorerHistory(d.app.currentSession(), name, text)
 	}
+	return s
 }
 
 func explorerQualified(e browse.ExplorerEntry) string {
@@ -535,6 +537,7 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		return
 	}
 	if command == "source" {
+		text = sqlident.NormalizeCreateAlter(d.nodeDialect(n), text)
 		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
 		return
 	}

@@ -1154,6 +1154,18 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	case statusRunning:
 		line("正在执行查询，可通过「停止」取消。", p.code, c.Muted)
 	}
+	for _, entry := range s.batchLog {
+		color := c.Muted
+		switch {
+		case strings.Contains(entry, "失败"), strings.Contains(entry, "[中止]"):
+			color = c.Danger
+		case strings.Contains(entry, "成功"), strings.Contains(entry, "[完成]"):
+			color = c.Success
+		case strings.Contains(entry, "[批次]"):
+			color = c.Text
+		}
+		line(entry, p.code, color)
+	}
 }
 
 func resultMessage(s *session) string {

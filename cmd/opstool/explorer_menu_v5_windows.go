@@ -806,7 +806,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.createObjectTemplate(s, n, "function")
 		return
 	case "run-sql-file":
-		d.openSqlFile()
+		d.openSqlFile(n)
 		return
 	case "dependencies":
 		sql := sqlident.DependencySQL(d.nodeDialect(n), n.entry.Schema, n.entry.Name, true) + "\nUNION ALL\n" + sqlident.DependencySQL(d.nodeDialect(n), n.entry.Schema, n.entry.Name, false) + ";"
