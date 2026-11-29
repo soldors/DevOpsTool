@@ -42,7 +42,8 @@ func loadUIConfig(d *nativeWindow) {
 		d.explorerWidth = cfg.SidebarWidth
 	}
 	d.explorerCollapsed = cfg.LeftCollapsed
-	d.app.inspector = cfg.DrawerOpen
+	// 启动时右侧详情栏默认收起（不恢复上次展开状态）。
+	d.app.inspector = false
 	if cfg.DrawerWidth >= 240 {
 		d.app.drawerWidth = min(480, cfg.DrawerWidth)
 	}
@@ -63,7 +64,7 @@ func (d *nativeWindow) saveUIConfig() {
 		return
 	}
 	cfg := uiConfig{SidebarWidth: d.explorerWidth, LeftCollapsed: d.explorerCollapsed,
-		DrawerOpen: d.app.inspector, DrawerWidth: d.app.drawerWidth}
+		DrawerOpen: false, DrawerWidth: d.app.drawerWidth}
 	for id := range d.uiFav {
 		cfg.Favorites = append(cfg.Favorites, id)
 	}
