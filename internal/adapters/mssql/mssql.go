@@ -786,3 +786,47 @@ var (
 	_ browse.ExplorerCatalogReader = (*Adapter)(nil)
 	_ browse.ColumnCatalogReader   = (*Adapter)(nil)
 )
+
+// StreamQuery 以游标方式逐行读取查询结果（供全表流式导出）。
+func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets, sql string, fn func(cols []string, row []string) error) (int, error) {
+	db, err := pooledDB(ctx, t, s)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := db.QueryContext(ctx, sql)
+	if err != nil {
+		return 0, classify(err, "mssql.stream", s)
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	raw := make([]any, len(cols))
+	ptrs := make([]any, len(cols))
+	for i := range raw {
+		ptrs[i] = &raw[i]
+	}
+	for rows.Next() {
+		if err := rows.Scan(ptrs...); err != nil {
+			return count, classify(err, "mssql.stream", s)
+		}
+		row := make([]string, len(raw))
+		for i, v := range raw {
+			switch x := v.(type) {
+			case nil:
+				row[i] = ""
+			case []byte:
+				row[i] = string(x)
+			default:
+				row[i] = fmt.Sprint(x)
+			}
+		}
+		if err := fn(cols, row); err != nil {
+			return count, err
+		}
+		count++
+	}
+	return count, rows.Err()
+}

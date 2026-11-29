@@ -833,14 +833,19 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "data-dictionary":
 		d.exportDictionary(n)
 		return
-	case "export-csv":
-		d.exportCSV()
-		return
-	case "export-xlsx":
-		d.exportResultXLSX()
-		return
-	case "export-insert":
-		d.exportResultInsert()
+	case "export-csv", "export-xlsx", "export-insert":
+		if explorerIsRelation(n) {
+			d.exportTableStream(n, it.kind)
+			return
+		}
+		switch it.kind {
+		case "export-csv":
+			d.exportCSV()
+		case "export-xlsx":
+			d.exportResultXLSX()
+		case "export-insert":
+			d.exportResultInsert()
+		}
 		return
 	case "import-data", "import-table":
 		d.importCSV(n)
