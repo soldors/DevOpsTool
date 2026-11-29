@@ -745,9 +745,8 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_MOVE, wapi.WM_SETFOCUS:
 		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
-		if d.explorerMenu.open {
-			d.explorerMenuClose()
-		}
+		// 打开右键菜单会让主窗短暂失去焦点：这里不能关闭菜单（否则一闪而过），
+		// 菜单由点击外部、Esc、滚动或切换模块关闭。
 		d.cancelInputComposition()
 		d.refreshUIA()
 	case wmImeSetContext, wmImeStartComposition, wmImeComposition, wmImeEndComposition, wmImeChar:

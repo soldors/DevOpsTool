@@ -112,6 +112,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	if !ensureMenuClass(d.instance) || len(items) == 0 {
 		return
 	}
+	d.closeMenuPopup()
 	mainDC, _, _ := getDCW.Call(d.hwnd)
 	w := d.px(192)
 	h := d.px(8)
@@ -223,10 +224,7 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			d.menuPopupInvalidate()
 		}
 		return 0
-	case 0x0008: // WM_KILLFOCUS
-		if d != nil {
-			d.closeMenuPopup()
-		}
+	case 0x0008: // WM_KILLFOCUS：不立即关闭，避免主窗/Scintilla 抢回焦点导致菜单一闪而过
 		return 0
 	case 0x02A3: // WM_MOUSELEAVE（主菜单）：给二级菜单 200ms 对角宽限
 		if d != nil && hwnd == d.explorerMenuHwnd {
