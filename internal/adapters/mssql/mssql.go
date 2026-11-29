@@ -452,7 +452,7 @@ func (a *Adapter) columns(ctx context.Context, db *sql.DB, req browse.ExplorerRe
 	entries := make([]browse.ExplorerEntry, 0, len(cols))
 	for _, col := range cols {
 		entries = append(entries, browse.ExplorerEntry{Kind: browse.ExplorerColumn, Database: req.Parent.Database,
-			Schema: col.info.Schema, Parent: col.info.Table, Name: col.info.Name, OID: uint32(col.info.Position), Detail: col.detail})
+			Schema: col.info.Schema, Parent: col.info.Table, ParentOID: req.Parent.OID, Name: col.info.Name, OID: uint32(col.info.Position), Detail: col.detail})
 	}
 	return entries, page, nil
 }
@@ -465,10 +465,16 @@ func readColumns(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, li
        COALESCE(CONVERT(nvarchar(100), ic.increment_value), N''), COUNT_BIG(*) OVER()
 FROM ` + ident + `.sys.columns c
 JOIN ` + ident + `.sys.types ty ON ty.user_type_id = c.user_type_id
+JOIN ` + ident + `.sys.objects o ON o.object_id = c.object_id
+JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 LEFT JOIN ` + ident + `.sys.default_constraints dc ON dc.object_id = c.default_object_id
 LEFT JOIN ` + ident + `.sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
 LEFT JOIN ` + ident + `.sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
-WHERE c.object_id = OBJECT_ID(@qualified)`
+WHERE c.object_id = OBJECT_ID(@qualified)
+  AND (HAS_PERMS_BY_NAME(QUOTENAME(s.name) + N'.' + QUOTENAME(o.name), 'OBJECT', 'SELECT') = 1 OR EXISTS (
+    SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
+    WHERE cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND cp.COLUMN_NAME = c.name
+      AND (cp.GRANTEE = USER_NAME() OR cp.GRANTEE = 'public' OR IS_ROLEMEMBER(cp.GRANTEE) = 1)))`
 	args := []any{sql.Named("qualified", qualifiedObject(req.Parent)), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Parent.OID != 0 {
 		q += " AND c.object_id = @objectID"

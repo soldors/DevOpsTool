@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqltext"
 )
@@ -53,6 +54,27 @@ func TestCompletionPostgresCatalog(t *testing.T) {
 				has(relations, "completion_hidden", sqltext.CompletionTable) || has(relations, "completion.dot", sqltext.CompletionTable) {
 				t.Fatalf("search path/permissions: %+v", relations)
 			}
+			treeRelations, _, err := db.Explore(ctx, target, secrets, browse.ExplorerRequest{
+				Kind: browse.ExplorerTable, Parent: browse.ExplorerEntry{Database: target.Database, Schema: "public"},
+			}, core.Paging{Limit: 100})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var visibleTree browse.ExplorerEntry
+			for _, entry := range treeRelations {
+				if entry.Name == "completion_visible" {
+					visibleTree = entry
+				}
+			}
+			var visibleItem sqltext.CompletionItem
+			for _, item := range relations {
+				if item.Name == "completion_visible" {
+					visibleItem = item
+				}
+			}
+			if visibleTree.OID == 0 || visibleItem.Key == "" || visibleTree.CatalogKey(target.AssetID) != visibleItem.Key {
+				t.Fatalf("relation tree/completion identity: tree=%+v item=%+v", visibleTree, visibleItem)
+			}
 			qualified := load(browse.CompletionRequest{List: browse.CompletionRelations, Schema: "catalog", Prefix: "completion."})
 			if len(qualified) != 1 || qualified[0].Name != "completion.dot" {
 				t.Fatalf("qualified lookup: %+v", qualified)
@@ -65,9 +87,49 @@ func TestCompletionPostgresCatalog(t *testing.T) {
 			if len(cols) != 2 || !has(cols, "客户名称", sqltext.CompletionColumn) || !has(cols, "id", sqltext.CompletionColumn) {
 				t.Fatalf("column-level grants: %+v", cols)
 			}
+			treeColumns, _, err := db.Explore(ctx, target, secrets, browse.ExplorerRequest{
+				Kind: browse.ExplorerColumn, Parent: visibleTree,
+			}, core.Paging{Limit: 100})
+			if err != nil || len(treeColumns) != 2 {
+				t.Fatalf("column tree: %+v err=%v", treeColumns, err)
+			}
+			for _, item := range cols {
+				found := false
+				for _, entry := range treeColumns {
+					if entry.Name == item.Name && entry.CatalogKey(target.AssetID) == item.Key {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatalf("column tree/completion identity mismatch: item=%+v tree=%+v", item, treeColumns)
+				}
+			}
 			functions := load(browse.CompletionRequest{List: browse.CompletionFunctions, Schema: "catalog", Prefix: "compute"})
-			if len(functions) != 1 || !has(functions, "compute_metric", sqltext.CompletionFunction) {
-				t.Fatalf("function scope, permission or overloaded duplicate: %+v", functions)
+			if len(functions) != 2 || !has(functions, "compute_metric", sqltext.CompletionFunction) {
+				t.Fatalf("function scope, permission or overloaded identity: %+v", functions)
+			}
+			if functions[0].Key == functions[1].Key || functions[0].ObjectOID == functions[1].ObjectOID || functions[0].Signature == functions[1].Signature {
+				t.Fatalf("overloaded completion identities collapsed: %+v", functions)
+			}
+			treeFunctions, _, err := db.Explore(ctx, target, secrets, browse.ExplorerRequest{
+				Kind: browse.ExplorerFunction, Parent: browse.ExplorerEntry{Database: target.Database, Schema: "catalog"},
+			}, core.Paging{Limit: 100})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, item := range functions {
+				found := false
+				for _, entry := range treeFunctions {
+					if entry.OID == item.ObjectOID {
+						found = true
+						if entry.CatalogKey(target.AssetID) != item.Key || entry.Signature != item.Signature {
+							t.Fatalf("tree/completion identity mismatch: tree=%+v item=%+v", entry, item)
+						}
+					}
+				}
+				if !found {
+					t.Fatalf("completion overload missing from tree: %+v", item)
+				}
 			}
 			procedures := load(browse.CompletionRequest{List: browse.CompletionProcedures, Schema: "catalog", Prefix: "compute"})
 			if len(procedures) != 1 || !has(procedures, "compute_refresh", sqltext.CompletionProcedure) {

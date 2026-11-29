@@ -81,6 +81,14 @@ func completionQuery(database string, req browse.CompletionRequest) (string, []a
 
 func completionQueryWithComments(database string, req browse.CompletionRequest, withComments bool) (string, []any, error) {
 	ident := quoteIdent(database)
+	objectName := "QUOTENAME(s.name) + N'.' + QUOTENAME(o.name)"
+	grantee := "(cp.GRANTEE = USER_NAME() OR cp.GRANTEE = 'public' OR IS_ROLEMEMBER(cp.GRANTEE) = 1)"
+	relationAccess := `(HAS_PERMS_BY_NAME(` + objectName + `, 'OBJECT', 'SELECT') = 1 OR EXISTS (
+		SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
+		WHERE cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND ` + grantee + `))`
+	columnAccess := `(HAS_PERMS_BY_NAME(` + objectName + `, 'OBJECT', 'SELECT') = 1 OR EXISTS (
+		SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
+		WHERE cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND cp.COLUMN_NAME = c.name AND ` + grantee + `))`
 	args := []any{
 		sql.Named("schema", req.Schema),
 		sql.Named("prefix", req.Prefix),
@@ -94,19 +102,22 @@ func completionQueryWithComments(database string, req browse.CompletionRequest, 
 		return `SELECT TOP (@limit) s.name, o.name, o.object_id, o.type
 FROM ` + ident + `.sys.objects o
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
-WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V')` + completionSchemaFilter + completionPrefixFilter + `
+WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V')
+  AND ` + relationAccess + completionSchemaFilter + completionPrefixFilter + `
 ORDER BY s.name, o.name, o.object_id`, args, nil
 	case browse.CompletionFunctions:
 		return `SELECT TOP (@limit) s.name, o.name, o.object_id, o.type
 FROM ` + ident + `.sys.objects o
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
-WHERE o.is_ms_shipped = 0 AND o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF')` + completionSchemaFilter + completionPrefixFilter + `
+WHERE o.is_ms_shipped = 0 AND o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF')
+  AND HAS_PERMS_BY_NAME(QUOTENAME(s.name) + N'.' + QUOTENAME(o.name), 'OBJECT', 'EXECUTE') = 1` + completionSchemaFilter + completionPrefixFilter + `
 ORDER BY s.name, o.name, o.object_id`, args, nil
 	case browse.CompletionProcedures:
 		return `SELECT TOP (@limit) s.name, o.name, o.object_id, o.type
 FROM ` + ident + `.sys.objects o
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
-WHERE o.is_ms_shipped = 0 AND o.type IN ('P', 'PC')` + completionSchemaFilter + completionPrefixFilter + `
+WHERE o.is_ms_shipped = 0 AND o.type IN ('P', 'PC')
+  AND HAS_PERMS_BY_NAME(QUOTENAME(s.name) + N'.' + QUOTENAME(o.name), 'OBJECT', 'EXECUTE') = 1` + completionSchemaFilter + completionPrefixFilter + `
 ORDER BY s.name, o.name, o.object_id`, args, nil
 	case browse.CompletionColumns:
 		commentExpr := `ISNULL(CONVERT(nvarchar(4000), ep.value), N'')`
@@ -121,7 +132,8 @@ FROM ` + ident + `.sys.columns c
 JOIN ` + ident + `.sys.objects o ON o.object_id = c.object_id
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 JOIN ` + ident + `.sys.types ty ON ty.user_type_id = c.user_type_id
-WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V') AND o.name = @table AND c.name LIKE @pattern ESCAPE @escape` + completionSchemaFilter + `
+WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V') AND o.name = @table AND c.name LIKE @pattern ESCAPE @escape
+  AND ` + columnAccess + completionSchemaFilter + `
 ORDER BY s.name, o.name, c.column_id`, args, nil
 	default:
 		return "", nil, core.NewError(core.ErrInvalid, "mssql.completion", "未知补全目录类型", nil)
@@ -142,9 +154,10 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 		}
 		item.Comment = comment.String
 		item.Table, item.Schema = name, schema
+		item.Database, item.ObjectOID = database, uint32(objectID)
 		entry := browse.ExplorerEntry{Kind: browse.ExplorerColumn, Database: database, Schema: schema,
-			Parent: name, Name: item.Name, OID: uint32(columnID)}
-		item.Kind, item.Key = sqltext.CompletionColumn, entry.Key(target.AssetID)
+			Parent: name, ParentOID: uint32(objectID), Name: item.Name, OID: uint32(columnID)}
+		item.Kind, item.Key = sqltext.CompletionColumn, entry.CatalogKey(target.AssetID)
 		item.Detail = typeName
 		if nullable {
 			item.Detail += " NULL"
@@ -156,7 +169,9 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 	if err := rows.Scan(&schema, &name, &objectID, &code); err != nil {
 		return item, err
 	}
+	code = strings.TrimSpace(code)
 	item.Name, item.Detail, item.Schema = name, schema, schema
+	item.Database, item.ObjectOID = database, uint32(objectID)
 	entry := browse.ExplorerEntry{Database: database, Schema: schema, Name: name, OID: uint32(objectID)}
 	switch list {
 	case browse.CompletionRelations:
@@ -174,7 +189,7 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 	default:
 		return item, fmt.Errorf("unsupported completion list %q", list)
 	}
-	item.Key = entry.Key(target.AssetID)
+	item.Key = entry.CatalogKey(target.AssetID)
 	return item, nil
 }
 

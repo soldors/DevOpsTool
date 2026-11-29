@@ -1,6 +1,6 @@
 # SQL Server Core 接线契约
 
-本说明对应 `codex/core-sql-execution-reliability`，基于 main `bfca7a13787fe0760c0ae2f946672f2a07bc5b92`；只描述 Go Core 与 UI 的接线，不修改 `cmd/opstool` 或 `internal/editor`。
+本说明对应 `codex/core-sql-metadata-reliability`，基于 `71d8f8a2285eb3366ba0f98b04d03aa56957ab46`；只描述 Go Core 与 UI 的接线，不修改 `cmd/opstool` 或 `internal/editor`。
 
 ## 1. 能力与生产入口
 
@@ -35,11 +35,11 @@ browse.BrowseRequest{
 id, err := catalog.Start(ctx, target, sessionID, generation, req)
 ```
 
-- T-SQL 上下文必须调用 `sqltext.CompletionAtDialect(text, caret, sqltext.DialectTSQL)`：`internal/core/sqltext/completion.go:224`。方言存入 `CompletionContext.Dialect`，`Suggest` 据此排除 PostgreSQL 专属候选并提供 T-SQL 候选（如 `GETDATE`、`ISNULL`、`TOP`）。
-- PostgreSQL 继续调用 `sqltext.CompletionAt`，不要把方括号数组下标交给 T-SQL 规则；PostgreSQL 原候选保持不变。
-- `cmd/opstool/sql_completion_windows.go:146`（同步触发）和 `:159`（异步刷新）都必须按当前目标驱动选择方言；刷新时不能沿用 PostgreSQL 上下文。
-- 接受补全时优先使用当前上下文的 `site.Identifier(name, forceQuote)`：`internal/core/sqltext/completion.go:738`。T-SQL 输出 `[name]` 并转义 `]`，PostgreSQL 输出双引号标识符；也可对 MSSQL 直接调用 `mssql.QuoteIdentifier`：`internal/adapters/mssql/mssql.go:629`。`cmd/opstool/sql_completion_windows.go:524` 的 `sqlCompletionEdit` 需要接收目标驱动或显式 quoting mode。
-- `CompletionItem.Key` 是稳定目录身份：`internal/core/sqltext/completion.go:39`。不要用显示名去重；同名对象可凭 `Key` 区分。
+- 稳定入口为 `browse.AnalyzeCompletion(target, text, caret)`：它把冻结 `Target` 与 `sqltext.CompletionAtDialect` 的方言上下文一起返回，未知驱动返回 `false`，不回退到 PostgreSQL。DeepSeek 应把同步触发和后台大文档分析两个入口都接到该方法，不能继续调用默认 `CompletionAt`。
+- PostgreSQL 使用 `sqltext.DialectPostgres`，T-SQL 使用 `sqltext.DialectTSQL`。后台分析、同步元数据请求和异步 `catalog.Start` 必须复用同一个 `CompletionAnalysis.Target` 与 `Site`，不能各自重新推导目标或方言。
+- `CompletionAnalysis.CatalogRequest(list)` 从同一上下文派生 schema/table/prefix；列补全遇到本地 CTE、派生表或多个来源时返回 `false`，由 UI 就地使用 `Site.LocalItems`，不得误查真实目录。
+- 接受补全时使用 `analysis.Site.Identifier(name, forceQuote)`：T-SQL 输出 `[name]` 并转义 `]`，PostgreSQL 输出双引号标识符。不要调用 PostgreSQL 专属的 `sqltext.CompletionIdentifier` 处理 T-SQL。
+- `CompletionItem.Key` 是稳定目录身份，不要用显示名去重；同名对象可凭 `Key` 区分。PostgreSQL 补全还返回 `ObjectOID` 与函数/过程 `Signature`，重载候选不会按名称折叠。
 - 所有 MSSQL 目录 LIKE 条件统一使用 `LIKE @pattern ESCAPE @escape`，`@escape` 为单个反斜杠；参数值转义 `\ % _ [ ]`。补全和对象搜索保留现有包含匹配语义，`%`、`_` 等不再是通配符：`internal/adapters/mssql/mssql.go:217`。
 
 ### 事件与失效
@@ -50,6 +50,32 @@ id, err := catalog.Start(ctx, target, sessionID, generation, req)
 - 同一会话换到不同资产时，browse 服务即使 generation 不变也会取消旧补全：`internal/core/browse/browse.go:185`。
 - 同一范围的新请求会取消旧请求；失败后可用同一范围重新 `Start`。
 - 目录查询内部超时 5 秒，最多返回 512 项；筛选值全部参数化，排序交由 SQL Server collation。
+
+### 对象身份映射
+
+- `ExplorerEntry.Key(assetID)` 保留为旧树节点键，行为不变；它包含 `Parent`，因此 MSSQL 树节点与搜索节点历史上可能不同。
+- `ExplorerEntry.CatalogKey(assetID)` 是跨对象树、搜索和补全的统一目录键。表、视图、函数、过程、序列和同义词忽略树层 `Parent`；列、触发器、索引、约束和分区保留 `Parent`。列同时使用 `ParentOID` 与列 ordinal，父对象重建后不会复用旧列键。
+- `CompletionItem.Key` 使用 `CatalogKey`；`BrowseResult.Identities` 为 Explorer/Completion 成功结果回填同一键。`ObjectRef.Key` 与 `ColumnDetail.Key` 继续作为显式对象引用键，不替换旧契约。
+- PostgreSQL 补全保留关系/例程 OID；函数和过程保留 identity arguments。MSSQL 关系补全按实际 `type` 区分表与视图，列补全校验列级权限，函数/过程校验 `EXECUTE`。
+
+```go
+analysis, ok := browse.AnalyzeCompletion(target, text, caret)
+if !ok {
+    return
+}
+request, ok := analysis.CatalogRequest(browse.CompletionRelations)
+if !ok {
+    return
+}
+items, err := reader.Complete(ctx, analysis.Target, secrets, request)
+ranked := analysis.Site.Suggest(items, 24)
+if err != nil || len(ranked) == 0 {
+    return
+}
+insert := analysis.Site.Identifier(ranked[0].Name, analysis.Site.Quoted)
+```
+
+可运行的最小消费者见 `internal/core/browse/completion_analysis_test.go` 的 `TestCompletionConsumerExample`；它同时执行同步读取、后台分析和异步 `catalog.Start`，校验目标、方言、代次与目录键保持一致。
 
 ### 对象树分页、搜索与刷新
 

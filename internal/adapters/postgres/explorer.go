@@ -129,7 +129,7 @@ func (a *Adapter) explore(ctx context.Context, target core.Target, secrets core.
 			} else if col.Default != "" {
 				detail += " DEFAULT " + col.Default
 			}
-			rows = append(rows, browse.ExplorerEntry{Kind: req.Kind, Database: parent.Database, Schema: parent.Schema, Name: col.Name, Parent: parent.Name, OID: parent.OID, RelationKind: parent.RelationKind, Detail: detail, Comment: col.Comment})
+			rows = append(rows, browse.ExplorerEntry{Kind: req.Kind, Database: parent.Database, Schema: parent.Schema, Name: col.Name, Parent: parent.Name, ParentOID: parent.OID, OID: uint32(col.Position), RelationKind: parent.RelationKind, Detail: detail, Comment: col.Comment})
 		}
 		return rows, columns.Page, err
 	case browse.ExplorerDefinition:

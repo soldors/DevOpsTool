@@ -11,14 +11,15 @@ import (
 )
 
 const completionSchemas = `
-	SELECT 'schema', n.nspname::text, ''::text, 1
+	SELECT 'schema'::text, n.nspname::text, ''::text, 1, 0::oid, ''::text, 'schema'::text
 	FROM pg_catalog.pg_namespace n
 	WHERE $1 = '' AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')
 	  AND n.nspname !~ '^pg_(temp|toast)(_|$)'`
 
 const completionRelations = `
-	SELECT 'table', c.relname::text, n.nspname::text,
-	       CASE WHEN n.nspname IN ('pg_catalog','information_schema') THEN 2 ELSE 0 END
+	SELECT 'table'::text, c.relname::text, n.nspname::text,
+	       CASE WHEN n.nspname IN ('pg_catalog','information_schema') THEN 2 ELSE 0 END,
+	       c.oid, ''::text, CASE WHEN c.relkind IN ('m','v') THEN 'view' ELSE 'table' END
 	FROM pg_catalog.pg_class c
 	JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
 	WHERE c.relkind IN ('r','p','v','m','f')
@@ -26,18 +27,20 @@ const completionRelations = `
 	  AND ` + explorerRelationAccess
 
 const completionRoutines = `
-	SELECT CASE WHEN p.prokind='p' THEN 'procedure' ELSE 'function' END, p.proname::text,
-	       n.nspname::text, CASE WHEN n.nspname = 'pg_catalog' THEN 2 ELSE 0 END
+	SELECT CASE WHEN p.prokind='p' THEN 'procedure' ELSE 'function' END::text,
+	       p.proname::text, n.nspname::text, CASE WHEN n.nspname = 'pg_catalog' THEN 2 ELSE 0 END,
+	       p.oid, pg_catalog.pg_get_function_identity_arguments(p.oid),
+	       CASE WHEN p.prokind = 'p' THEN 'procedure' ELSE 'function' END
 	FROM pg_catalog.pg_proc p
-	JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+	JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 	WHERE CASE WHEN $3::bool THEN p.prokind='p' ELSE p.prokind IN ('f','a','w') END
 	  AND (($1 = '' AND pg_catalog.pg_function_is_visible(p.oid)) OR n.nspname = $1)
 	  AND pg_catalog.has_schema_privilege(n.oid, 'USAGE')
 	  AND pg_catalog.has_function_privilege(p.oid, 'EXECUTE')`
 
 const completionColumns = `
-	SELECT 'column', a.attname::text, pg_catalog.format_type(a.atttypid, a.atttypmod),
-	       COALESCE(pg_catalog.col_description(c.oid, a.attnum), '')
+	SELECT 'column'::text, a.attname::text, pg_catalog.format_type(a.atttypid, a.atttypmod),
+	       COALESCE(pg_catalog.col_description(c.oid, a.attnum), ''), c.oid, a.attnum, n.nspname::text
 	FROM pg_catalog.pg_attribute a
 	JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
 	JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
@@ -70,15 +73,15 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 			args = append(args, req.List == browse.CompletionProcedures)
 		}
 		rowsSQL = `
-			WITH candidates(kind, name, detail, weight) AS (` + source + `)
-			SELECT kind, name, detail FROM (
-				SELECT DISTINCT kind, name, detail, weight,
+			WITH candidates(kind, name, detail, weight, oid, signature, object_kind) AS (` + source + `)
+			SELECT kind, name, detail, oid, signature, object_kind FROM (
+				SELECT DISTINCT kind, name, detail, weight, oid, signature, object_kind,
 				       CASE WHEN pg_catalog.lower(name) = pg_catalog.lower($2) THEN 0
 				            WHEN pg_catalog.strpos(pg_catalog.lower(name),pg_catalog.lower($2)) = 1 THEN 1 ELSE 2 END AS score
 				FROM candidates
 				WHERE $2 = '' OR pg_catalog.strpos(pg_catalog.lower(name),pg_catalog.lower($2)) > 0
 			) ranked
-			ORDER BY score, weight, name, kind, detail LIMIT 80`
+			ORDER BY score, weight, name, kind, detail, oid LIMIT 80`
 	default:
 		return nil, core.NewError(core.ErrInvalid, "postgres.completion", "未知补全目录类型", nil)
 	}
@@ -94,16 +97,35 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 			var kind string
 			var item sqltext.CompletionItem
 			if req.List == browse.CompletionColumns {
-				if err := rows.Scan(&kind, &item.Name, &item.Detail, &item.Comment); err != nil {
+				var objectOID, ordinal uint32
+				var schema string
+				if err := rows.Scan(&kind, &item.Name, &item.Detail, &item.Comment, &objectOID, &ordinal, &schema); err != nil {
 					return err
 				}
-			} else if err := rows.Scan(&kind, &item.Name, &item.Detail); err != nil {
+				item.Kind = sqltext.CompletionColumn
+				item.Table, item.Schema = req.Table, schema
+				item.Database, item.ObjectOID = target.Database, objectOID
+				entry := browse.ExplorerEntry{Kind: browse.ExplorerColumn, Database: target.Database, Schema: schema,
+					Parent: req.Table, ParentOID: objectOID, Name: item.Name, OID: ordinal}
+				item.Key = entry.CatalogKey(target.AssetID)
+				items = append(items, item)
+				continue
+			}
+			var objectOID uint32
+			var signature, objectKind string
+			if err := rows.Scan(&kind, &item.Name, &item.Detail, &objectOID, &signature, &objectKind); err != nil {
 				return err
 			}
 			item.Kind = sqltext.CompletionKind(kind)
-			if req.List == browse.CompletionColumns {
-				item.Table, item.Schema = req.Table, req.Schema
+			schema := item.Detail
+			if item.Kind == sqltext.CompletionSchema {
+				schema = item.Name
 			}
+			item.Schema, item.Database, item.ObjectOID = schema, target.Database, objectOID
+			item.Signature = signature
+			entry := browse.ExplorerEntry{Kind: browse.ExplorerKind(objectKind), Database: target.Database,
+				Schema: schema, Name: item.Name, OID: objectOID, Signature: signature}
+			item.Key = entry.CatalogKey(target.AssetID)
 			items = append(items, item)
 		}
 		return rows.Err()
