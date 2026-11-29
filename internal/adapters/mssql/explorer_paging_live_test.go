@@ -110,7 +110,8 @@ func TestLiveLocalDBExplorerPaging(t *testing.T) {
 	exec(databaseDB, "GRANT SELECT ON SCHEMA::[dbo] TO "+quoteIdent(readerLogin)+";")
 	exec(databaseDB, "GRANT SELECT ON SCHEMA::[a] TO "+quoteIdent(readerLogin)+";")
 	exec(databaseDB, "GRANT SELECT ON SCHEMA::[b] TO "+quoteIdent(readerLogin)+";")
-	exec(otherDB, "GRANT SELECT ON SCHEMA::[dbo] TO "+quoteIdent(readerLogin)+";")
+	exec(otherDB, "GRANT SELECT ON OBJECT::[dbo].[m1_cross_b] TO "+quoteIdent(readerLogin)+";")
+	exec(otherDB, "GRANT SELECT ([id]) ON OBJECT::[dbo].[m1_cross_c] TO "+quoteIdent(readerLogin)+";")
 
 	readerSecrets := core.Secrets{"username": readerLogin, "password": readerPassword}
 	events := core.NewDispatcher()

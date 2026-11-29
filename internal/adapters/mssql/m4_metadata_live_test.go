@@ -197,24 +197,28 @@ func TestM4MetadataLiveMSSQL(t *testing.T) {
 			t.Fatalf("prepare isolated M4 fixture: %v", err)
 		}
 	}
-	for i := 0; i < 60; i++ {
+	for i := 0; i < 120; i++ {
 		exec(databaseDB, fmt.Sprintf("CREATE TABLE [dbo].[wide_%03d] ([id] int NOT NULL, [label] nvarchar(40) NULL);", i))
 	}
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 20; i++ {
 		exec(databaseDB, fmt.Sprintf("CREATE VIEW [dbo].[wide_view_%03d] AS SELECT [id] FROM [dbo].[wide_%03d];", i, i))
 		exec(databaseDB, fmt.Sprintf("CREATE FUNCTION [dbo].[wide_fn_%03d](@n int) RETURNS int AS BEGIN RETURN @n; END;", i))
+	}
+	for i := 0; i < 10; i++ {
 		exec(databaseDB, fmt.Sprintf("CREATE PROCEDURE [dbo].[wide_proc_%03d] AS BEGIN SELECT 1; END;", i))
 		exec(databaseDB, fmt.Sprintf("CREATE SEQUENCE [dbo].[wide_seq_%03d] START WITH 1;", i))
 	}
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 20; i++ {
 		exec(databaseDB, fmt.Sprintf("GRANT EXECUTE ON OBJECT::[dbo].[wide_fn_%03d] TO PUBLIC;", i))
+	}
+	for i := 0; i < 10; i++ {
 		exec(databaseDB, fmt.Sprintf("GRANT EXECUTE ON OBJECT::[dbo].[wide_proc_%03d] TO PUBLIC;", i))
 		exec(databaseDB, fmt.Sprintf("GRANT VIEW DEFINITION ON OBJECT::[dbo].[wide_seq_%03d] TO PUBLIC;", i))
 	}
 	exec(databaseDB, "CREATE SCHEMA [revoke_schema];")
 	exec(databaseDB, "CREATE TABLE [revoke_schema].[revoke_probe] ([id] int);")
 	exec(databaseDB, "REVOKE EXECUTE ON OBJECT::[dbo].[wide_fn_000] FROM PUBLIC;")
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 30; i++ {
 		exec(otherDB, fmt.Sprintf("CREATE TABLE [dbo].[wide_other_%03d] ([id] int);", i))
 	}
 	exec(hiddenDB, "CREATE TABLE [dbo].[wide_hidden] ([id] int); REVOKE CONNECT FROM guest;")
@@ -293,31 +297,31 @@ func TestM4MetadataLiveMSSQL(t *testing.T) {
 	}
 	explorer(target, generation, browse.ExplorerRequest{Kind: browse.ExplorerSchema, Parent: browse.ExplorerEntry{Database: target.Database}}, 100, 0)
 	tables := explorer(target, generation, browse.ExplorerRequest{Kind: browse.ExplorerTable, Parent: browse.ExplorerEntry{Database: target.Database, Schema: "dbo"}}, 50, 0)
-	if len(tables.Entries) != 50 || tables.Page.Total != 60 {
+	if len(tables.Entries) != 50 || tables.Page.Total != 120 {
 		t.Fatalf("wide table first page rows=%d total=%d", len(tables.Entries), tables.Page.Total)
 	}
 	tail := explorer(target, generation, browse.ExplorerRequest{Kind: browse.ExplorerTable, Parent: browse.ExplorerEntry{Database: target.Database, Schema: "dbo"}}, 50, 10000)
-	if len(tail.Entries) != 0 || tail.Page.Total != 60 {
+	if len(tail.Entries) != 0 || tail.Page.Total != 120 {
 		t.Fatalf("wide table tail rows=%d total=%d", len(tail.Entries), tail.Page.Total)
 	}
-	for _, offset := range []int{0, 50, 100, 101} {
+	for _, offset := range []int{0, 50, 100, 150, 180, 181} {
 		page := explorer(target, generation, browse.ExplorerRequest{Kind: browse.ExplorerSearch, Parent: browse.ExplorerEntry{Database: target.Database, Schema: "dbo"}, Search: "wide_"}, 50, offset)
 		wantRows := 50
-		if offset >= 100 {
-			wantRows = max(0, 100-offset)
+		if offset >= 150 {
+			wantRows = max(0, 180-offset)
 		}
-		if len(page.Entries) != wantRows || page.Page.Total != 100 {
+		if len(page.Entries) != wantRows || page.Page.Total != 180 {
 			t.Fatalf("single-database search offset=%d rows=%d total=%d", offset, len(page.Entries), page.Page.Total)
 		}
 	}
 	seen := make(map[string]bool)
-	for _, offset := range []int{0, 50, 100, 120, 121} {
+	for _, offset := range []int{0, 50, 100, 150, 200} {
 		page := explorer(target, generation, browse.ExplorerRequest{Kind: browse.ExplorerSearch, Search: "wide_"}, 50, offset)
 		wantRows := 50
-		if offset >= 100 {
-			wantRows = max(0, 120-offset)
+		if offset >= 180 {
+			wantRows = max(0, 210-offset)
 		}
-		if len(page.Entries) != wantRows || page.Page.Total != 120 {
+		if len(page.Entries) != wantRows || page.Page.Total != 210 {
 			t.Fatalf("cross-database search offset=%d rows=%d total=%d", offset, len(page.Entries), page.Page.Total)
 		}
 		for i, entry := range page.Entries {
@@ -331,7 +335,7 @@ func TestM4MetadataLiveMSSQL(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 120 {
+	if len(seen) != 210 {
 		t.Fatalf("cross-database reconciliation rows=%d", len(seen))
 	}
 
@@ -400,7 +404,7 @@ func TestM4MetadataLiveMSSQL(t *testing.T) {
 	otherTarget.Database = otherDatabase
 	generation++
 	otherPage := explorer(otherTarget, generation, browse.ExplorerRequest{Kind: browse.ExplorerSearch, Search: "wide_other"}, 50, 0)
-	if len(otherPage.Entries) != 20 || otherPage.Page.Total != 20 {
+	if len(otherPage.Entries) != 30 || otherPage.Page.Total != 30 {
 		t.Fatalf("database switch rows=%d total=%d", len(otherPage.Entries), otherPage.Page.Total)
 	}
 	for _, entry := range otherPage.Entries {

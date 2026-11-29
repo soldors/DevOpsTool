@@ -11,7 +11,7 @@ import (
 	"opstool/internal/core/browse"
 )
 
-func (a *Adapter) search(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
+func (a *Adapter) search(ctx context.Context, db *sql.DB, target core.Target, secrets core.Secrets, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
 	page := core.Paging{Limit: limit, Offset: offset}
 	if strings.TrimSpace(req.Search) == "" {
 		return nil, page, nil
@@ -30,7 +30,25 @@ func (a *Adapter) search(ctx context.Context, db *sql.DB, req browse.ExplorerReq
 		}
 		for _, database := range databases {
 			remaining := limit - len(entries)
-			results, part, err := searchDatabase(ctx, db, req, database.Name, max(1, remaining), 0)
+			results, part, err := func() ([]browse.ExplorerEntry, core.Paging, error) {
+				searchDB := db
+				// Column grants and role membership must be evaluated in the searched database.
+				if database.Name != target.Database {
+					databaseTarget := target
+					databaseTarget.Database = database.Name
+					opened, err := a.open(ctx, databaseTarget, secrets)
+					if err != nil {
+						return nil, core.Paging{}, err
+					}
+					defer opened.Close()
+					searchDB = opened
+				}
+				results, part, err := searchDatabase(ctx, searchDB, req, database.Name, max(1, remaining), 0)
+				if err != nil || int64(skip) >= part.Total || remaining == 0 || skip == 0 {
+					return results, part, err
+				}
+				return searchDatabase(ctx, searchDB, req, database.Name, remaining, skip)
+			}()
 			if err != nil {
 				return nil, core.Paging{}, err
 			}
@@ -41,12 +59,6 @@ func (a *Adapter) search(ctx context.Context, db *sql.DB, req browse.ExplorerReq
 			}
 			if remaining == 0 {
 				continue
-			}
-			if skip > 0 {
-				results, _, err = searchDatabase(ctx, db, req, database.Name, remaining, skip)
-				if err != nil {
-					return nil, core.Paging{}, err
-				}
 			}
 			skip = 0
 			entries = append(entries, results...)
@@ -60,12 +72,19 @@ func (a *Adapter) search(ctx context.Context, db *sql.DB, req browse.ExplorerReq
 
 func searchDatabase(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, database string, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
 	ident := quoteIdent(database)
-	query := `SELECT s.name, o.name, o.object_id, o.type, COALESCE(p.name, N''), COUNT_BIG(*) OVER()
+	query := `SELECT s.name, o.name, o.object_id, o.type, COALESCE(p.name, N''), COALESCE(p.object_id, 0), COUNT_BIG(*) OVER()
 FROM ` + ident + `.sys.objects o
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 LEFT JOIN ` + ident + `.sys.objects p ON p.object_id = o.parent_object_id
+LEFT JOIN ` + ident + `.sys.schemas ps ON ps.schema_id = p.schema_id
 WHERE o.is_ms_shipped = 0 AND o.type IN ('U','V','P','PC','FN','IF','TF','FS','FT','AF','TR','TA','SO','SN')
-AND o.name LIKE @pattern ESCAPE @escape`
+AND o.name LIKE @pattern ESCAPE @escape
+AND ((o.type IN ('U','V') AND ` + catalogRelationAccess(database, ident, "s", "o") + `)
+  OR (o.type IN ('P','PC','FN','IF','TF','FS','FT','AF') AND ` + catalogObjectAccess(database, "s", "o", "EXECUTE") + `)
+  OR (o.type = 'SO' AND (` + catalogObjectAccess(database, "s", "o", "VIEW DEFINITION") + ` OR ` + catalogObjectAccess(database, "s", "o", "SELECT") + `))
+  OR (o.type = 'SN' AND ` + catalogObjectAccess(database, "s", "o", "VIEW DEFINITION") + `)
+  OR (o.type IN ('TR','TA') AND ((p.object_id IS NOT NULL AND ` + catalogRelationAccess(database, ident, "ps", "p") + `)
+    OR (p.object_id IS NULL AND ` + catalogObjectAccess(database, "s", "o", "VIEW DEFINITION") + `))))`
 	args := append(likePatternArgs(req.Search), sql.Named("offset", offset), sql.Named("limit", limit))
 	if req.Parent.Schema != "" {
 		query += " AND s.name = @schema"
@@ -82,11 +101,12 @@ AND o.name LIKE @pattern ESCAPE @escape`
 	for rows.Next() {
 		var entry browse.ExplorerEntry
 		var id int32
+		var parentOID int32
 		var code string
-		if err := rows.Scan(&entry.Schema, &entry.Name, &id, &code, &entry.Parent, &total); err != nil {
+		if err := rows.Scan(&entry.Schema, &entry.Name, &id, &code, &entry.Parent, &parentOID, &total); err != nil {
 			return nil, core.Paging{}, err
 		}
-		entry.Database, entry.OID = database, uint32(id)
+		entry.Database, entry.OID, entry.ParentOID = database, uint32(id), uint32(parentOID)
 		switch strings.TrimSpace(code) {
 		case "U":
 			entry.Kind, entry.RelationKind = browse.ExplorerTable, browse.ObjectTable

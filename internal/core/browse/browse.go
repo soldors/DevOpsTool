@@ -558,7 +558,11 @@ func resultIdentities(req BrowseRequest, result *BrowseResult, target core.Targe
 		}
 	case KindExplorer:
 		for _, row := range result.Entries {
-			out = append(out, ObjectIdentity{Key: row.CatalogKey(target.AssetID), Kind: KindExplorer, Database: row.Database, Schema: row.Schema, Relation: row.Parent, Name: row.Name, Position: int(row.OID)})
+			position := row.OID
+			if row.Kind == ExplorerColumn {
+				position = row.Ordinal
+			}
+			out = append(out, ObjectIdentity{Key: row.CatalogKey(target.AssetID), Kind: KindExplorer, Database: row.Database, Schema: row.Schema, Relation: row.Parent, Name: row.Name, Position: int(position)})
 		}
 	case KindCompletion:
 		for _, item := range result.Suggestions {

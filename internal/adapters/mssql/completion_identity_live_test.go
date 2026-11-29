@@ -94,9 +94,13 @@ func TestLiveLocalDBCompletionIdentityAndPermissions(t *testing.T) {
 	exec("CREATE SCHEMA " + quoteIdent(defaultSchema) + ";")
 	exec("CREATE SCHEMA [other];")
 	exec("CREATE TABLE " + table + " ([id] int NOT NULL, [allowed] nvarchar(50) NULL, [secret] nvarchar(50) NULL);")
+	exec("CREATE TRIGGER [TR_order] ON " + table + " AFTER INSERT AS SELECT 1;")
 	exec("CREATE VIEW [other].[order]]s] AS SELECT [id] FROM " + table + ";")
 	exec("CREATE TABLE [dbo].[fallback_table] ([id] int);")
-	exec("CREATE TABLE [dbo].[hidden_table] ([id] int);")
+	exec("CREATE TABLE [dbo].[hidden_table] ([id] int NOT NULL CONSTRAINT [PK_hidden_table] PRIMARY KEY);")
+	exec("CREATE INDEX [IX_hidden_table] ON [dbo].[hidden_table] ([id]);")
+	exec("CREATE TRIGGER [TR_hidden_table] ON [dbo].[hidden_table] AFTER INSERT AS SELECT 1;")
+	exec("CREATE TABLE [dbo].[update_only] ([id] int, [value] nvarchar(50));")
 	exec("CREATE FUNCTION " + quoteIdent(defaultSchema) + ".[计算]]函数]() RETURNS int AS BEGIN RETURN 1; END;")
 	exec("CREATE PROCEDURE " + quoteIdent(defaultSchema) + ".[保存]]过程] AS SELECT 1;")
 	exec("CREATE FUNCTION " + quoteIdent(defaultSchema) + ".[private_function]() RETURNS int AS BEGIN RETURN 1; END;")
@@ -104,6 +108,7 @@ func TestLiveLocalDBCompletionIdentityAndPermissions(t *testing.T) {
 	exec("CREATE USER " + quoteIdent(readerLogin) + " FOR LOGIN " + quoteIdent(readerLogin) + " WITH DEFAULT_SCHEMA = " + quoteIdent(defaultSchema) + ";")
 	exec("CREATE USER " + quoteIdent(fallbackLogin) + " FOR LOGIN " + quoteIdent(fallbackLogin) + ";")
 	exec("GRANT SELECT ([id], [allowed]) ON OBJECT::" + table + " TO " + quoteIdent(readerLogin) + ";")
+	exec("GRANT UPDATE ([id]) ON OBJECT::[dbo].[update_only] TO " + quoteIdent(readerLogin) + ";")
 	exec("GRANT SELECT ON OBJECT::[other].[order]]s] TO " + quoteIdent(readerLogin) + ";")
 	exec("GRANT EXECUTE ON OBJECT::" + quoteIdent(defaultSchema) + ".[计算]]函数] TO " + quoteIdent(readerLogin) + ";")
 	exec("GRANT EXECUTE ON OBJECT::" + quoteIdent(defaultSchema) + ".[保存]]过程] TO " + quoteIdent(readerLogin) + ";")
@@ -148,6 +153,24 @@ func TestLiveLocalDBCompletionIdentityAndPermissions(t *testing.T) {
 	if err != nil || len(treeTables) != 1 || treeTables[0].CatalogKey(readerTarget.AssetID) != relations[0].Key {
 		t.Fatalf("table tree/completion identity: tree=%+v item=%+v err=%v", treeTables, relations[0], err)
 	}
+	readTriggers := func(request browse.ExplorerRequest) []browse.ExplorerEntry {
+		t.Helper()
+		rows, _, err := adapter.Explore(ctx, readerTarget, readerSecrets, request, core.Paging{Limit: 50})
+		if err != nil || len(rows) != 1 || rows[0].Name != "TR_order" {
+			t.Fatalf("trigger listing: %+v err=%v", rows, err)
+		}
+		return rows
+	}
+	tableTrigger := readTriggers(browse.ExplorerRequest{Kind: browse.ExplorerTrigger, Parent: treeTables[0]})[0]
+	schemaTrigger := readTriggers(browse.ExplorerRequest{Kind: browse.ExplorerTrigger, Parent: browse.ExplorerEntry{
+		Kind: browse.ExplorerSchema, Database: database, Schema: defaultSchema, Name: defaultSchema, OID: 99,
+	}})[0]
+	searchTrigger := readTriggers(browse.ExplorerRequest{Kind: browse.ExplorerSearch, Parent: browse.ExplorerEntry{Database: database}, Search: "TR_order"})[0]
+	if tableTrigger.Parent != "order]s" || tableTrigger.ParentOID != treeTables[0].OID ||
+		schemaTrigger.CatalogKey(readerTarget.AssetID) != tableTrigger.CatalogKey(readerTarget.AssetID) ||
+		searchTrigger.CatalogKey(readerTarget.AssetID) != tableTrigger.CatalogKey(readerTarget.AssetID) {
+		t.Fatalf("trigger parent identity: table=%+v schema=%+v search=%+v", tableTrigger, schemaTrigger, searchTrigger)
+	}
 	viewItems := complete(readerTarget, readerSecrets, browse.CompletionRequest{List: browse.CompletionRelations, Schema: "other", Prefix: "order"})
 	if len(viewItems) != 1 || viewItems[0].Key == relations[0].Key {
 		t.Fatalf("same-name view identity: %+v", viewItems)
@@ -181,6 +204,43 @@ func TestLiveLocalDBCompletionIdentityAndPermissions(t *testing.T) {
 	}
 	if hidden := complete(readerTarget, readerSecrets, browse.CompletionRequest{List: browse.CompletionRelations, Schema: "dbo", Prefix: "hidden"}); len(hidden) != 0 {
 		t.Fatalf("hidden relation leaked into completion: %+v", hidden)
+	}
+	hiddenParent := browse.ExplorerEntry{Database: database, Schema: "dbo", Name: "hidden_table"}
+	for _, kind := range []browse.ExplorerKind{browse.ExplorerIndex, browse.ExplorerConstraint, browse.ExplorerTrigger} {
+		rows, _, err := adapter.Explore(ctx, readerTarget, readerSecrets, browse.ExplorerRequest{Kind: kind, Parent: hiddenParent}, core.Paging{Limit: 50})
+		if err != nil || len(rows) != 0 {
+			t.Fatalf("hidden %s leaked into tree: %+v err=%v", kind, rows, err)
+		}
+	}
+	hiddenTables, _, err := adapter.Explore(ctx, readerTarget, readerSecrets, browse.ExplorerRequest{
+		Kind: browse.ExplorerTable, Parent: browse.ExplorerEntry{Database: database, Schema: "dbo"}, Search: "hidden",
+	}, core.Paging{Limit: 50})
+	if err != nil || len(hiddenTables) != 0 {
+		t.Fatalf("hidden relation leaked into table tree: %+v err=%v", hiddenTables, err)
+	}
+	hiddenSearch, _, err := adapter.Explore(ctx, readerTarget, readerSecrets, browse.ExplorerRequest{
+		Kind: browse.ExplorerSearch, Parent: browse.ExplorerEntry{Database: database}, Search: "hidden",
+	}, core.Paging{Limit: 50})
+	if err != nil || len(hiddenSearch) != 0 {
+		t.Fatalf("hidden relation leaked into search: %+v err=%v", hiddenSearch, err)
+	}
+	dboTables, _, err := adapter.Explore(ctx, readerTarget, readerSecrets, browse.ExplorerRequest{
+		Kind: browse.ExplorerTable, Parent: browse.ExplorerEntry{Database: database, Schema: "dbo"},
+	}, core.Paging{Limit: 50})
+	if err != nil || len(dboTables) != 0 {
+		t.Fatalf("table tree permissions: %+v err=%v", dboTables, err)
+	}
+	if updateOnly := complete(readerTarget, readerSecrets, browse.CompletionRequest{List: browse.CompletionRelations, Schema: "dbo", Prefix: "update_only"}); len(updateOnly) != 0 {
+		t.Fatalf("UPDATE-only relation leaked into SELECT completion: %+v", updateOnly)
+	}
+	if updateOnly := complete(readerTarget, readerSecrets, browse.CompletionRequest{List: browse.CompletionColumns, Schema: "dbo", Table: "update_only"}); len(updateOnly) != 0 {
+		t.Fatalf("UPDATE-only columns leaked into SELECT completion: %+v", updateOnly)
+	}
+	updateOnlyColumns, _, err := adapter.Explore(ctx, readerTarget, readerSecrets, browse.ExplorerRequest{
+		Kind: browse.ExplorerColumn, Parent: browse.ExplorerEntry{Database: database, Schema: "dbo", Name: "update_only"},
+	}, core.Paging{Limit: 50})
+	if err != nil || len(updateOnlyColumns) != 0 {
+		t.Fatalf("UPDATE-only columns leaked into tree: %+v err=%v", updateOnlyColumns, err)
 	}
 	if missing := complete(readerTarget, readerSecrets, browse.CompletionRequest{List: browse.CompletionColumns, Schema: defaultSchema, Table: "missing"}); len(missing) != 0 {
 		t.Fatalf("missing object produced candidates: %+v", missing)

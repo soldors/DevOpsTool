@@ -82,7 +82,12 @@ func TestCatalogKeyReconcilesTreeSearchAndCompletion(t *testing.T) {
 	if view.CatalogKey(asset) == tree.CatalogKey(asset) {
 		t.Fatal("same-name table and view shared a catalog key")
 	}
-	column := ExplorerEntry{Kind: ExplorerColumn, Database: "demo", Schema: "sales", Name: "id", Parent: "orders", ParentOID: 42, OID: 1}
+	column := ExplorerEntry{Kind: ExplorerColumn, Database: "demo", Schema: "sales", Name: "id", Parent: "orders", ParentOID: 42, OID: 42, Ordinal: 1}
+	legacyKey, firstCatalogKey := column.Key(asset), column.CatalogKey(asset)
+	column.Ordinal = 2
+	if column.Key(asset) != legacyKey || column.CatalogKey(asset) == firstCatalogKey {
+		t.Fatal("column ordinal changed the legacy key or failed to change the catalog key")
+	}
 	recreated := column
 	recreated.ParentOID = 43
 	if column.CatalogKey(asset) == recreated.CatalogKey(asset) {

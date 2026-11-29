@@ -54,9 +54,9 @@ id, err := catalog.Start(ctx, target, sessionID, generation, req)
 ### 对象身份映射
 
 - `ExplorerEntry.Key(assetID)` 保留为旧树节点键，行为不变；它包含 `Parent`，因此 MSSQL 树节点与搜索节点历史上可能不同。
-- `ExplorerEntry.CatalogKey(assetID)` 是跨对象树、搜索和补全的统一目录键。表、视图、函数、过程、序列和同义词忽略树层 `Parent`；列、触发器、索引、约束和分区保留 `Parent`。列同时使用 `ParentOID` 与列 ordinal，父对象重建后不会复用旧列键。
+- `ExplorerEntry.CatalogKey(assetID)` 是跨对象树、搜索和补全的统一目录键。表、视图、函数、过程、序列和同义词忽略树层 `Parent`；列、触发器、索引、约束和分区保留 `Parent`。列保留旧 `OID` 字段，同时使用 `ParentOID` 与 `Ordinal` 构造目录键，父对象重建后不会复用旧列键。
 - `CompletionItem.Key` 使用 `CatalogKey`；`BrowseResult.Identities` 为 Explorer/Completion 成功结果回填同一键。`ObjectRef.Key` 与 `ColumnDetail.Key` 继续作为显式对象引用键，不替换旧契约。
-- PostgreSQL 补全保留关系/例程 OID；函数和过程保留 identity arguments。MSSQL 关系补全按实际 `type` 区分表与视图，列补全校验列级权限，函数/过程校验 `EXECUTE`。
+- PostgreSQL 补全保留关系/例程 OID；函数和过程保留 identity arguments。MSSQL 对象树、搜索和补全按当前有效身份过滤：关系与列要求 `SELECT`（含列级授权），例程要求 `EXECUTE`，序列要求可读权限；仅 `UPDATE` 授权不会泄露对象或列。跨库搜索逐库建立权限上下文，避免列授权和角色成员误用当前库身份。
 
 ```go
 analysis, ok := browse.AnalyzeCompletion(target, text, caret)

@@ -106,7 +106,7 @@ func (a *Adapter) Complete(ctx context.Context, target core.Target, secrets core
 				item.Table, item.Schema = req.Table, schema
 				item.Database, item.ObjectOID = target.Database, objectOID
 				entry := browse.ExplorerEntry{Kind: browse.ExplorerColumn, Database: target.Database, Schema: schema,
-					Parent: req.Table, ParentOID: objectOID, Name: item.Name, OID: ordinal}
+					Parent: req.Table, ParentOID: objectOID, Name: item.Name, OID: objectOID, Ordinal: ordinal}
 				item.Key = entry.CatalogKey(target.AssetID)
 				items = append(items, item)
 				continue

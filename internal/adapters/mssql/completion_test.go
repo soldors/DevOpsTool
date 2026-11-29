@@ -132,8 +132,11 @@ func TestCompletionQueriesAndStableIdentity(t *testing.T) {
 			if tt.list != browse.CompletionColumns && strings.Contains(query, "@table") {
 				t.Fatalf("object list unexpectedly constrained by a table: %s", query)
 			}
-			if tt.list == browse.CompletionColumns && (!strings.Contains(query, "cp.COLUMN_NAME = c.name") || !strings.Contains(query, "INFORMATION_SCHEMA.COLUMN_PRIVILEGES")) {
-				t.Fatalf("column scope is not permission-bound: %s", query)
+			if tt.list == browse.CompletionColumns && (!strings.Contains(query, "cp.PRIVILEGE_TYPE = 'SELECT'") || !strings.Contains(query, "cp.COLUMN_NAME = c.name") || !strings.Contains(query, "INFORMATION_SCHEMA.COLUMN_PRIVILEGES")) {
+				t.Fatalf("column scope is not SELECT-permission-bound: %s", query)
+			}
+			if tt.list == browse.CompletionRelations && !strings.Contains(query, "cp.PRIVILEGE_TYPE = 'SELECT'") {
+				t.Fatalf("relation scope is not SELECT-permission-bound: %s", query)
 			}
 			if (tt.list == browse.CompletionFunctions || tt.list == browse.CompletionProcedures) && !strings.Contains(query, "'OBJECT', 'EXECUTE'") {
 				t.Fatalf("routine scope is not EXECUTE-bound: %s", query)

@@ -83,12 +83,10 @@ func completionQueryWithComments(database string, req browse.CompletionRequest, 
 	ident := quoteIdent(database)
 	objectName := "QUOTENAME(s.name) + N'.' + QUOTENAME(o.name)"
 	grantee := "(cp.GRANTEE = USER_NAME() OR cp.GRANTEE = 'public' OR IS_ROLEMEMBER(cp.GRANTEE) = 1)"
-	relationAccess := `(HAS_PERMS_BY_NAME(` + objectName + `, 'OBJECT', 'SELECT') = 1 OR EXISTS (
-		SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
-		WHERE cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND ` + grantee + `))`
+	relationAccess := catalogRelationAccess(database, ident, "s", "o")
 	columnAccess := `(HAS_PERMS_BY_NAME(` + objectName + `, 'OBJECT', 'SELECT') = 1 OR EXISTS (
 		SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
-		WHERE cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND cp.COLUMN_NAME = c.name AND ` + grantee + `))`
+		WHERE cp.PRIVILEGE_TYPE = 'SELECT' AND cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND cp.COLUMN_NAME = c.name AND ` + grantee + `))`
 	args := []any{
 		sql.Named("schema", req.Schema),
 		sql.Named("prefix", req.Prefix),
@@ -156,7 +154,7 @@ func scanCompletionItem(rows *sql.Rows, target core.Target, database string, lis
 		item.Table, item.Schema = name, schema
 		item.Database, item.ObjectOID = database, uint32(objectID)
 		entry := browse.ExplorerEntry{Kind: browse.ExplorerColumn, Database: database, Schema: schema,
-			Parent: name, ParentOID: uint32(objectID), Name: item.Name, OID: uint32(columnID)}
+			Parent: name, ParentOID: uint32(objectID), Name: item.Name, OID: uint32(columnID), Ordinal: uint32(columnID)}
 		item.Kind, item.Key = sqltext.CompletionColumn, entry.CatalogKey(target.AssetID)
 		item.Detail = typeName
 		if nullable {

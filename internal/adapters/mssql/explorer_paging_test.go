@@ -105,6 +105,17 @@ func explorerSearchThroughService(t *testing.T, offset, limit int, responses ...
 		if !ok {
 			t.Fatalf("payload type: %T", event.Payload)
 		}
+		depth := 0
+		for _, r := range connector.queries[0] {
+			if r == '(' {
+				depth++
+			} else if r == ')' {
+				depth--
+			}
+		}
+		if depth != 0 {
+			t.Fatalf("unbalanced catalog query: %s", connector.queries[0])
+		}
 		return result, connector
 	case <-time.After(2 * time.Second):
 		t.Fatal("search did not reach a terminal state")
@@ -113,13 +124,13 @@ func explorerSearchThroughService(t *testing.T, offset, limit int, responses ...
 }
 
 func explorerEmptySearchPage() explorerPageResponse {
-	return explorerPageResponse{columns: []string{"schema", "name", "object_id", "type", "parent", "total"}}
+	return explorerPageResponse{columns: []string{"schema", "name", "object_id", "type", "parent", "parent_oid", "total"}}
 }
 
 func explorerSearchRow(total int64) explorerPageResponse {
 	return explorerPageResponse{
-		columns: []string{"schema", "name", "object_id", "type", "parent", "total"},
-		values:  [][]driver.Value{{"dbo", "item_1", int64(42), "U", "", total}},
+		columns: []string{"schema", "name", "object_id", "type", "parent", "parent_oid", "total"},
+		values:  [][]driver.Value{{"dbo", "item_1", int64(42), "U", "", int64(0), total}},
 	}
 }
 
@@ -127,12 +138,96 @@ func explorerCountRow(total int64) explorerPageResponse {
 	return explorerPageResponse{columns: []string{"total"}, values: [][]driver.Value{{total}}}
 }
 
+func TestExplorerChildEntriesRetainParentOID(t *testing.T) {
+	parent := browse.ExplorerEntry{Database: "demo", Schema: "dbo", Name: "items", OID: 42}
+	cases := []struct {
+		name     string
+		response explorerPageResponse
+		read     func(context.Context, *Adapter, *sql.DB, browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging, error)
+	}{
+		{name: "trigger", response: explorerPageResponse{columns: []string{"name", "object_id", "parent", "parent_oid", "total"}, values: [][]driver.Value{{"trg", int64(77), "items", int64(42), int64(1)}}},
+			read: func(ctx context.Context, a *Adapter, db *sql.DB, req browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging, error) {
+				return a.triggers(ctx, db, req, 10, 0)
+			}},
+		{name: "index", response: explorerPageResponse{columns: []string{"name", "index_id", "type_desc", "is_unique", "is_primary_key", "total"}, values: [][]driver.Value{{"ix", int64(2), "NONCLUSTERED", false, false, int64(1)}}},
+			read: func(ctx context.Context, a *Adapter, db *sql.DB, req browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging, error) {
+				return a.indexes(ctx, db, req, 10, 0)
+			}},
+		{name: "constraint", response: explorerPageResponse{columns: []string{"name", "object_id", "type_desc", "total"}, values: [][]driver.Value{{"pk", int64(78), "PRIMARY_KEY", int64(1)}}},
+			read: func(ctx context.Context, a *Adapter, db *sql.DB, req browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging, error) {
+				return a.constraints(ctx, db, req, 10, 0)
+			}},
+		{name: "partition", response: explorerPageResponse{columns: []string{"label", "partition_number", "rows", "total"}, values: [][]driver.Value{{"1", int64(1), int64(10), int64(1)}}},
+			read: func(ctx context.Context, a *Adapter, db *sql.DB, req browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging, error) {
+				return a.partitions(ctx, db, req, 10, 0)
+			}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			connector := &explorerPageConnector{responses: []explorerPageResponse{tc.response}}
+			db := sql.OpenDB(connector)
+			defer db.Close()
+			entries, _, err := tc.read(context.Background(), New(), db, browse.ExplorerRequest{Parent: parent})
+			if err != nil || len(entries) != 1 {
+				t.Fatalf("entries=%+v err=%v", entries, err)
+			}
+			if entries[0].ParentOID != parent.OID {
+				t.Fatalf("parent OID lost: %+v", entries[0])
+			}
+			recreated := entries[0]
+			recreated.ParentOID++
+			if entries[0].CatalogKey("asset") == recreated.CatalogKey("asset") {
+				t.Fatalf("recreated parent reused child key: %+v", entries[0])
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name, parent string
+		parentOID    int64
+	}{
+		{name: "table trigger", parent: "items", parentOID: 42},
+		{name: "schema trigger", parent: "", parentOID: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			connector := &explorerPageConnector{responses: []explorerPageResponse{{
+				columns: []string{"name", "object_id", "parent", "parent_oid", "total"},
+				values:  [][]driver.Value{{"trg", int64(77), tc.parent, tc.parentOID, int64(1)}},
+			}}}
+			db := sql.OpenDB(connector)
+			defer db.Close()
+			entries, _, err := New().triggers(context.Background(), db, browse.ExplorerRequest{Parent: browse.ExplorerEntry{
+				Kind: browse.ExplorerSchema, Database: "demo", Schema: "dbo", Name: "dbo", OID: 99,
+			}}, 10, 0)
+			if err != nil || len(entries) != 1 {
+				t.Fatalf("entries=%+v err=%v", entries, err)
+			}
+			if entries[0].Parent != tc.parent || entries[0].ParentOID != uint32(tc.parentOID) {
+				t.Fatalf("schema trigger used schema as parent: %+v", entries[0])
+			}
+		})
+	}
+
+	result, _ := explorerSearchThroughService(t, 0, 10, explorerPageResponse{
+		columns: []string{"schema", "name", "object_id", "type", "parent", "parent_oid", "total"},
+		values:  [][]driver.Value{{"dbo", "trg", int64(77), "TR", "items", int64(42), int64(1)}},
+	})
+	if len(result.Entries) != 1 || result.Entries[0].ParentOID != parent.OID {
+		t.Fatalf("search trigger lost parent OID: %+v", result.Entries)
+	}
+	treeTrigger := browse.ExplorerEntry{Kind: browse.ExplorerTrigger, Database: "demo", Schema: "dbo", Name: "trg", Parent: "items", ParentOID: 42, OID: 77}
+	if result.Entries[0].CatalogKey("asset") != treeTrigger.CatalogKey("asset") {
+		t.Fatalf("tree/search trigger keys differ: %+v", result.Entries[0])
+	}
+}
+
 func TestCatalogTailPagesQueryExactTotal(t *testing.T) {
 	parent := browse.ExplorerEntry{Database: "demo", Schema: "dbo", Name: "items", OID: 42}
 	request := browse.ExplorerRequest{Parent: parent, Search: "item"}
 	cases := []struct {
-		name string
-		run  func(context.Context, *Adapter, *sql.DB) (core.Paging, error)
+		name       string
+		permission string
+		run        func(context.Context, *Adapter, *sql.DB) (core.Paging, error)
 	}{
 		{name: "databases", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.databases(ctx, db, 1, 1)
@@ -142,39 +237,39 @@ func TestCatalogTailPagesQueryExactTotal(t *testing.T) {
 			_, page, err := a.schemas(ctx, db, "demo", 1, 1)
 			return page, err
 		}},
-		{name: "objects", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "objects", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.objects(ctx, db, request, "U", browse.ExplorerTable, browse.ObjectTable, 1, 1)
 			return page, err
 		}},
-		{name: "functions", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "functions", permission: "'OBJECT', 'EXECUTE'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.functions(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "triggers", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "triggers", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.triggers(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "sequences", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "sequences", permission: "'OBJECT', 'VIEW DEFINITION'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.sequences(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "columns", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "columns", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := readColumns(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "indexes", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "indexes", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.indexes(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "constraints", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "constraints", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.constraints(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "partitions", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "partitions", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.partitions(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "search", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "search", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := searchDatabase(ctx, db, request, "demo", 1, 1)
 			return page, err
 		}},
@@ -197,6 +292,9 @@ func TestCatalogTailPagesQueryExactTotal(t *testing.T) {
 			if len(connector.queries) != 2 || strings.Contains(connector.queries[1], "OFFSET") || !strings.Contains(connector.queries[1], "FROM (") {
 				t.Fatalf("independent total query: %+v", connector.queries)
 			}
+			if test.permission != "" && !strings.Contains(connector.queries[0], test.permission) {
+				t.Fatalf("catalog query is not permission-bound by %q: %s", test.permission, connector.queries[0])
+			}
 			for _, arg := range connector.args[1] {
 				if arg.Name == "offset" || arg.Name == "limit" {
 					t.Fatalf("count query retained paging argument: %+v", arg)
@@ -215,6 +313,9 @@ func TestExplorerSearchTailKeepsExactTotal(t *testing.T) {
 			}
 			if len(connector.queries) != 2 || !strings.Contains(connector.queries[1], "COUNT_BIG(*)") {
 				t.Fatalf("tail total was not queried independently: %+v", connector.queries)
+			}
+			if !strings.Contains(connector.queries[0], "QUOTENAME(N'demo')") || !strings.Contains(connector.queries[0], "DB_NAME() = N'demo'") {
+				t.Fatalf("cross-database permission check lost its database qualifier: %s", connector.queries[0])
 			}
 			for _, args := range connector.args {
 				named := make(map[string]driver.Value, len(args))
