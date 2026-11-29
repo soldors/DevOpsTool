@@ -121,21 +121,37 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		return
 	}
 	if d.gridSelecting {
+		s := d.app.currentSession()
+		if s == nil || s.result == nil {
+			d.gridSelecting = false
+			releaseCapture.Call()
+			return
+		}
+		row, col := -1, -1
 		if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "cell" {
-			if s := d.app.currentSession(); s != nil && s.result != nil {
-				col := -1
-				for i, c := range s.result.columns {
-					if c.key == hit.action.a {
-						col = i
-						break
-					}
-				}
-				if col >= 0 {
-					s.view.selMode = selRange
-					s.view.selRow, s.view.selCol = hit.action.n, col
-					d.invalidate()
-				}
+			row = hit.action.n
+			col = d.columnIndexByKey(s.result, hit.action.a)
+		} else {
+			// 拖出表格边界时钳位到首/末行、末列。
+			order := visibleRowOrder(s.result, s.view)
+			_, headerH, pageH := d.resultGridMetrics(d.layout.results)
+			body := d.layout.results
+			if y >= body.Bottom-pageH {
+				row = len(order) - 1
+			} else if y <= body.Top+headerH {
+				row = 0
 			}
+			if x >= body.Right-d.px(16) {
+				col = len(s.result.columns) - 1
+			} else if x <= body.Left+d.px(16) {
+				col = 0
+			}
+		}
+		if row >= 0 && col >= 0 {
+			s.view.selMode = selRange
+			s.view.selRow, s.view.selCol = row, col
+			s.view.selected = row
+			d.invalidate()
 		}
 		return
 	}
@@ -246,7 +262,27 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		return
 	}
 	if ok && r.action.kind == "cell" {
-		d.gridSelecting = true
+		// 单击立即生效：命中即写入 anchor/active，再标脏重绘（不等待 mouseUp）。
+		if s := d.app.currentSession(); s != nil && s.result != nil {
+			if col := d.columnIndexByKey(s.result, r.action.a); col >= 0 {
+				if shiftDown() && s.view.selMode != selNone {
+					s.view.selMode = selRange
+				} else {
+					s.view.selMode = selCell
+					s.view.selAnchorRow, s.view.selAnchorCol = r.action.n, col
+				}
+				s.view.selRow, s.view.selCol = r.action.n, col
+				s.view.selected = r.action.n
+				d.gridSelecting = true
+				d.gridFocused = true
+				if d.hwnd != 0 {
+					wapi.SetFocus(d.hwnd)
+					setCapture.Call(d.hwnd)
+				}
+				d.invalidate()
+				return
+			}
+		}
 	}
 	if ok && r.action.kind == "explorer-resize" && !d.connPicker.open && !d.queryClosePrompt {
 		d.explorerDragInset = d.layout.sidebar.Right - x
