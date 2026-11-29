@@ -67,6 +67,14 @@ type ExportResult struct {
 
 // ExportAudit 从固定快照按过滤条件导出脱敏证据（JSONL 或 CSV）。
 func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts ExportOptions) (*ExportResult, error) {
+	// G103：恢复未完成 → 布局不完整，拒绝导出（旧目标保持原样，
+	// 尚未创建临时文件，无需清理）。
+	s.mu.Lock()
+	pending := s.recoveryPendingLocked()
+	s.mu.Unlock()
+	if pending {
+		return nil, errRecoveryPending()
+	}
 	if reason := verifySnapshot(&snap); reason != "" {
 		return nil, errSnapshotStale(reason)
 	}
@@ -255,8 +263,12 @@ func classifiedScanErr(err error) error {
 
 // exportReverseFile 按冻结字节范围从尾部分块倒读一个快照文件，把通过
 // 过滤的记录以 NewestFirst 行序写出。每块读取窗口向后扩展
-// maxRecordLineBytes（覆盖跨界记录的尾部），只发出起点落在本块
-// [chunkStart, processedFrom) 内的行——每条记录恰好发出一次且完整。
+// maxRecordLineBytes+2（G103：覆盖最长合法行 = 内容上限 + CRLF 行尾，
+// 与正序扫描的行判定一致），只发出起点落在本块 [chunkStart,
+// processedFrom) 内的行——每条记录恰好发出一次且完整。行规整与正序
+// 扫描相同：按 \n 切分、整行统一去行尾 \r、再做空行/超限/损坏判定；
+// 快照边界截断的半行（无 \n 且 JSON 不完整）按损坏行跳过，合法的无
+// 换行末行照常解析。
 func exportReverseFile(out *os.File, sf SnapshotFile, flt Filter, ctx context.Context,
 	format ExportFormat, rows *int) error {
 
@@ -275,7 +287,7 @@ func exportReverseFile(out *os.File, sf SnapshotFile, flt Filter, ctx context.Co
 		if chunkStart < 0 {
 			chunkStart = 0
 		}
-		windowEnd := processedFrom + maxRecordLineBytes
+		windowEnd := processedFrom + maxRecordLineBytes + 2
 		if windowEnd > size {
 			windowEnd = size
 		}
@@ -302,27 +314,29 @@ func exportReverseFile(out *os.File, sf SnapshotFile, flt Filter, ctx context.Co
 		for off < len(buf) {
 			start := off
 			nl := bytes.IndexByte(buf[off:], '\n')
-			var lineBytes []byte
+			var seg []byte
 			if nl < 0 {
-				lineBytes = buf[off:] // EOF 结尾的无换行终行
+				seg = buf[off:] // EOF 结尾的无换行行（合法末行或截断半行）
 				off = len(buf)
 			} else {
-				lineBytes = buf[off : off+nl]
+				seg = buf[off : off+nl]
 				off += nl + 1
 			}
 			absStart := readStart + int64(start)
 			if absStart < chunkStart || absStart >= processedFrom {
 				continue // 残行尾部 / 已由更晚块发出的行
 			}
-			if len(bytes.TrimSpace(lineBytes)) == 0 {
+			// G103：与正序扫描相同的行规整——先去行尾 \r 再做判定。
+			content := trimCR(seg)
+			if len(bytes.TrimSpace(content)) == 0 {
 				continue
 			}
-			if len(lineBytes) > maxRecordLineBytes {
+			if len(content) > maxRecordLineBytes {
 				continue // 超限行（与正序扫描契约一致：跳过）
 			}
 			var rec Record
-			if json.Unmarshal(lineBytes, &rec) != nil || rec.Version > 1 {
-				continue // 损坏行/未知版本行
+			if json.Unmarshal(content, &rec) != nil || rec.Version > 1 {
+				continue // 损坏行/未知版本行/快照边界截断的半行
 			}
 			if !rec.matches(flt) {
 				continue

@@ -56,11 +56,16 @@ type rotateStep struct {
 
 // rotateJournal 是轮转预写日志：完整计划 + 已完成步骤数（进度仅在
 // 每步成功后推进；中断至多使进度落后一步，恢复按文件实况校正）。
+// G103：回滚阶段同样持久化——RollbackDone 是从 Done 起已确认处理完
+// 成（撤销或确认无效果）的步骤数，回滚按指针 Done-RollbackDone 续作；
+// 冷重开据此区分"尚未执行 / 已执行但进度未落盘（≤一步，按文件实况
+// 校正）/ 已确认完成"，不再用正向 Done 或源/目标并存单独推断回滚状态。
 type rotateJournal struct {
-	Version int          `json:"v"`
-	Phase   string       `json:"phase"`
-	Steps   []rotateStep `json:"steps"`
-	Done    int          `json:"done"`
+	Version     int          `json:"v"`
+	Phase       string       `json:"phase"`
+	Steps       []rotateStep `json:"steps"`
+	Done        int          `json:"done"`
+	RollbackDone int         `json:"rollbackDone,omitempty"` // G103：回滚已确认进度
 }
 
 func (s *Store) rotateJournalPath() string     { return s.path + rotateJournalSuffix }
@@ -205,16 +210,31 @@ func (s *Store) executeRotateSteps(j *rotateJournal, from int) error {
 }
 
 // rollbackJournalLocked 精确回滚：按计划逆序撤销已产生效果的移动步骤。
-// 进度语义：Done = 已确认完成的步骤数（中断至多使其落后实际一步——
-// 改名成功但进度推进丢失）。索引 > Done 的步骤必然未执行（其目标仍
-// 持有计划前内容，不可触碰）；索引 == Done 的步骤按文件实况判定。
-// 每步检查结果；失败立即中止并保留日志与现场。
+// 进度语义：Done = 已确认完成的正向步骤数（中断至多使其落后实际一步
+// ——改名成功但进度推进丢失）；RollbackDone = 回滚已确认处理的步骤数
+// （G103：每步处理后立即落盘，指针 = Done-RollbackDone）。指针之前的
+// 索引已确认处理（撤销或确认无效果），不可重扫；指针及之后的索引按
+// 文件实况判定——正向改名成功但进度未落盘的步骤会被正确撤销，已完成
+// 撤销但进度未落盘的步骤会被正确跳过。每步检查结果；失败立即中止并
+// 保留日志与现场（可重入恢复）。
 func (s *Store) rollbackJournalLocked(j *rotateJournal) error {
 	commit := s.rotateCommitStep()
-	for i := j.Done; i >= 0 && i < len(j.Steps); i-- {
+	for i := j.Done - j.RollbackDone; i >= 0; i-- {
+		if i >= len(j.Steps) {
+			// 指针越界（日志由旧版本写入且 Done 超出计划）→ 证据冲突。
+			return fmt.Errorf("回滚证据冲突（进度 %d 超出计划长度 %d）", j.Done, len(j.Steps))
+		}
+		advance := func() error {
+			j.RollbackDone++
+			return s.writeRotateJournal(j)
+		}
 		step := j.Steps[i]
 		if step.Kind != rotateStepMove || step.From == commit.From {
-			continue // 删除步骤在提交前无效果；提交步骤由调用方按阶段分流
+			// 删除步骤在提交前无效果；提交步骤由调用方按阶段分流。
+			if err := advance(); err != nil {
+				return err
+			}
+			continue
 		}
 		fromHas, err := fileExists(step.From)
 		if err != nil {
@@ -228,14 +248,17 @@ func (s *Store) rollbackJournalLocked(j *rotateJournal) error {
 		case toHas && fromHas:
 			return fmt.Errorf("回滚证据冲突（源与目标并存）: %s -> %s", step.From, step.To)
 		case toHas:
-			// 效果存在（中断于改名后）→ 撤销。
+			// 正向效果存在（中断于改名后，进度尚未落盘）→ 撤销。
 			if err := s.replaceFile(step.To, step.From); err != nil {
 				return fmt.Errorf("撤销移位失败: %s -> %s: %w", step.To, step.From, err)
 			}
 		case fromHas:
-			// 未执行 → 无效果。
+			// 正向未执行（或撤销已完成但进度未落盘）→ 无效果。
 		default:
 			return fmt.Errorf("回滚证据冲突（源与目标均缺失）: %s -> %s", step.From, step.To)
+		}
+		if err := advance(); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -448,6 +471,26 @@ func (s *Store) recoverLegacyRotationLocked() error {
 func (s *Store) rotationRecoveryError(err error) error {
 	return core.NewError(core.ErrStorage, "audit.rotate",
 		"轮转恢复（回滚）失败，已保留全部恢复材料，请排除占用后重新打开", err)
+}
+
+// recoveryPendingLocked 报告轮转恢复材料是否仍在（恢复未完成——布局
+// 处于部分轮转状态）。调用方须持有 s.mu：与轮转互斥，不会观察到轮转
+// 中间状态；统计错误按未完成处理（保守）。
+func (s *Store) recoveryPendingLocked() bool {
+	for _, p := range []string{s.rotateJournalPath(), s.rotatePendingPath(), s.rotateRetiringPath()} {
+		if _, err := os.Stat(p); err == nil {
+			return true
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return true
+		}
+	}
+	return false
+}
+
+// errRecoveryPending 是恢复未完成时快照族入口的统一状态错误。
+func errRecoveryPending() error {
+	return core.NewError(core.ErrState, "audit.snapshot",
+		"轮转恢复未完成（存在恢复材料），当前审计布局不完整，暂不能提供快照；请排除占用后重试", nil)
 }
 
 // guardRecoveryMaterials 拒绝在恢复材料未清理时开始新轮转。

@@ -42,10 +42,20 @@ type Snapshot struct {
 	Generation uint64         `json:"generation"` // 事务代次（G100：同尺寸轮转也能检测）
 }
 
+// recoveryGenSentinel 是"恢复未完成"时 TakeSnapshot 发布的代次哨兵：
+// 它不会匹配任何真实代次，因此该快照在恢复完成后也不会静默变成有效
+// 快照（G103）。
+const recoveryGenSentinel = ^uint64(0)
+
 // TakeSnapshot 冻结当前保留范围的读取视图（Store.mu 保护下采集）。
+// 恢复未完成（存在恢复材料）时不发布快照：返回带代次哨兵的空范围，
+// 后续查询/详情/导出对它一律返回明确的失效错误。
 func (s *Store) TakeSnapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.recoveryPendingLocked() {
+		return Snapshot{Generation: recoveryGenSentinel}
+	}
 	snap := Snapshot{Generation: s.generation}
 	for n := s.maxArchives; n >= 1; n-- {
 		p := s.archiveName(n)
@@ -128,19 +138,22 @@ func scanSnapshotFile(path string, size int64, ctx context.Context, fn func(Reco
 		if readErr != nil && !errors.Is(readErr, io.EOF) && readErr != bufio.ErrBufferFull {
 			return matched, readErr
 		}
-		trimmed := trimLine(line)
+		// G103：与 scanRecords（及倒序分块读）相同的行规整次序——分块
+		// 累积阶段只去行尾 \n，整行结束后统一去 \r；保证 CRLF、恰好达
+		// 限与超限行的判定在正序/倒序两条路径上完全一致。
+		line = trimNewline(line)
 		if !oversized {
-			if len(fragments)+len(trimmed) > maxRecordLineBytes+1 {
+			if len(fragments)+len(line) > maxRecordLineBytes+1 {
 				oversized = true
 			} else if readErr == bufio.ErrBufferFull || len(fragments) > 0 {
-				fragments = append(fragments, trimmed...)
-				trimmed = fragments
+				fragments = append(fragments, line...)
+				line = fragments
 			}
 		}
 		if readErr == bufio.ErrBufferFull {
 			continue
 		}
-		trimmed = trimCR(trimmed)
+		trimmed := trimCR(line)
 		switch {
 		case oversized, len(trimmed) > maxRecordLineBytes:
 			// 损坏/超限行跳过
@@ -186,6 +199,13 @@ func trimCR(line []byte) []byte {
 //   - 快照失效（归档被清理/移位）返回 ErrState，要求刷新；
 //   - ctx 取消返回 ErrCanceled。
 func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page QueryPage) ([]Record, int, error) {
+	// G103：恢复未完成 → 布局不完整，拒绝快照族成功出口（无部分结果）。
+	s.mu.Lock()
+	pending := s.recoveryPendingLocked()
+	s.mu.Unlock()
+	if pending {
+		return nil, 0, errRecoveryPending()
+	}
 	if reason := verifySnapshot(&snap); reason != "" {
 		return nil, 0, errSnapshotStale(reason)
 	}
@@ -302,6 +322,13 @@ func scanErr(ctx context.Context, err error) ([]Record, int, error) {
 // GetSnapshot 按 ID 在固定快照范围内查详情（与 QuerySnapshot 同源，
 // 保证列表有则详情有）；ctx 取消生效。
 func (s *Store) GetSnapshot(ctx context.Context, snap Snapshot, id string) (Record, bool, error) {
+	// G103：恢复未完成 → 拒绝（与查询同一状态错误）。
+	s.mu.Lock()
+	pending := s.recoveryPendingLocked()
+	s.mu.Unlock()
+	if pending {
+		return Record{}, false, errRecoveryPending()
+	}
 	if reason := verifySnapshot(&snap); reason != "" {
 		return Record{}, false, errSnapshotStale(reason)
 	}
