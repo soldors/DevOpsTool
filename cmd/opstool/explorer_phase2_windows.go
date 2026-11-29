@@ -15,6 +15,7 @@ import (
 	"github.com/twgh/xcgui/wapi/wutil"
 
 	"opstool/internal/core/browse"
+	"opstool/internal/core/datatransfer"
 	"opstool/internal/core/sqlident"
 )
 
@@ -133,7 +134,7 @@ func (d *nativeWindow) exportResultXLSX() {
 	if path == "" {
 		return
 	}
-	if err := writeSimpleXLSX(path, s.result, s.view); err != nil {
+	if err := writeStreamingXLSX(path, s.result, s.view); err != nil {
 		d.setToast("导出失败：" + err.Error())
 		return
 	}
@@ -376,4 +377,27 @@ func (d *nativeWindow) exportDictionary(n *explorerNode) {
 		return
 	}
 	d.setToast(fmt.Sprintf("已导出数据字典（%d 列）", len(rows)))
+}
+
+func writeStreamingXLSX(path string, res *resultSnapshot, view viewState) error {
+	if res == nil {
+		return fmt.Errorf("没有可导出的结果")
+	}
+	header := make([]string, 0, len(res.columns))
+	for _, col := range res.columns {
+		header = append(header, col.label)
+	}
+	order := visibleRowOrder(res, view)
+	return datatransfer.WriteXLSXStream(path, "Result", header, func(emit func([]string) error) error {
+		for _, idx := range order {
+			row := make([]string, 0, len(res.columns))
+			for _, col := range res.columns {
+				row = append(row, resultCellTextStatic(res, idx, col.key))
+			}
+			if err := emit(row); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
