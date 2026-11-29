@@ -78,6 +78,17 @@ func (d *nativeWindow) promptCloneTable(s *session, n *explorerNode) {
 			d.runMaintenance(n, "备份 "+name, strings.Join(sqls, "\n"), true)
 			d.refreshNodeParent(n)
 		})
+	if d.modal.open {
+		d.modal.altLabel = "仅生成 SQL"
+		d.modal.onAlt = func(value string) {
+			name := strings.TrimSpace(value)
+			if name == "" {
+				name = defaultName
+			}
+			sqls := sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, name, true)
+			d.runMaintenance(n, "备份 "+name, strings.Join(sqls, "\n"), false)
+		}
+	}
 }
 
 func (d *nativeWindow) promptRenameTable(s *session, n *explorerNode) {

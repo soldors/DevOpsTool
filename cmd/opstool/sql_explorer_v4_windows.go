@@ -99,7 +99,7 @@ func (d *nativeWindow) v4Geometry(rect wapi.RECT) (header, search, content, tabb
 	header = box(rect.Left, rect.Top, rect.Right-rect.Left, p(v4HeaderH))
 	tabbar = box(rect.Left, rect.Bottom-p(v4TabbarPadV*2+v4TabBtnH), rect.Right-rect.Left, p(v4TabbarPadV*2+v4TabBtnH))
 	searchTop := header.Bottom
-	search = box(rect.Left+p(v4SearchPadH), searchTop+p(v4SearchPadV), rect.Right-rect.Left-p(2*v4SearchPadH), p(v4SearchH))
+	search = box(rect.Left+p(v4SearchPadH), searchTop+p(v4SearchPadV), rect.Right-rect.Left-p(2*v4SearchPadH)-p(64), p(v4SearchH))
 	content = box(rect.Left+p(v4ContentPadH), 0, rect.Right-rect.Left-p(2*v4ContentPadH), 0)
 	content.Top = search.Bottom + p(v4SearchPadV) + p(v4ContentPadTop)
 	content.Bottom = tabbar.Top - p(v4ContentPadBottom)
@@ -419,6 +419,21 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 			d.hits.addFocus(clr, act("sql-obj-search-clear", "", 0), "清除搜索")
 		}
 		d.hits.addFocus(search, act("sql-obj-search", "", 0), "搜索连接或对象")
+		// 全部展开当前库 / 收起全部节点
+		by := search.Top + (search.Bottom-search.Top-d.px(26))/2
+		expand := box(search.Right+d.px(8), by, d.px(26), d.px(26))
+		collapse := box(expand.Right+d.px(4), by, d.px(26), d.px(26))
+		for _, btn := range []struct {
+			r    wapi.RECT
+			text string
+		}{{expand, "⊞"}, {collapse, "⊟"}} {
+			if d.hoverIn(btn.r) {
+				aaFillRoundRect(dc, p, btn.r, d.px(5), pal.Surface3)
+			}
+			p.textCenter(dc, btn.r, p.body, pal.Text2, btn.text)
+		}
+		d.hits.addFocus(expand, d.explorerHit(s, "explorer-expand-all", ""), "全部展开当前库")
+		d.hits.addFocus(collapse, d.explorerHit(s, "explorer-collapse-all", ""), "收起全部节点")
 	}
 
 	// 内容：计算视口与滚动范围，裁剪后只绘可视行，再绘制按需滚动条。

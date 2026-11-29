@@ -84,6 +84,17 @@ func (d *nativeWindow) explorerAction(a action) {
 	case "explorer-options":
 		d.showExplorerOptions(s, a)
 		return
+	case "explorer-expand-all", "explorer-collapse-all":
+		expand := a.kind == "explorer-expand-all"
+		root := s.browse
+		for id, node := range s.explorer.nodes {
+			if root != "" && !strings.HasPrefix(id, explorerRootID(root)) {
+				continue
+			}
+			node.open = expand && len(node.children) > 0
+		}
+		d.invalidate()
+		return
 	case "explorer-refresh":
 		d.refreshExplorerTree(s)
 		return
@@ -768,4 +779,3 @@ func (d *nativeWindow) explorerOpenNode(s *session, n *explorerNode) {
 		d.invalidate()
 	}
 }
-

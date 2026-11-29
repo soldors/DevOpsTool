@@ -163,8 +163,8 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("查询与脚本")
 		add(explorerMenuEntry{label: "新建查询", kind: "new-query", icon: menuIconPlus, shortcut: "Ctrl+N"})
 		add(explorerMenuEntry{label: "运行 SQL 文件…", kind: "run-sql-file", icon: menuIconPlay})
-		add(explorerMenuEntry{label: "服务器状态", kind: "server-status", icon: menuIconInfo, disabled: true})
-		add(explorerMenuEntry{label: "进程列表", kind: "process-list", icon: menuIconInfo, disabled: true})
+		add(explorerMenuEntry{label: "服务器状态", kind: "server-status", icon: menuIconInfo})
+		add(explorerMenuEntry{label: "进程列表", kind: "process-list", icon: menuIconInfo})
 		sec("管理")
 		add(explorerMenuEntry{label: "新建数据库…", kind: "create-database", icon: menuIconPlus})
 		add(explorerMenuEntry{label: "收起全部连接", kind: "collapse-all", icon: menuIconCollapse})
@@ -173,15 +173,15 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case kind == browse.ExplorerDatabase:
 		sec("查询与检索")
 		add(explorerMenuEntry{label: "在此库新建查询", kind: "new-query-db", icon: menuIconPlus})
-		add(explorerMenuEntry{label: "全局搜索列名 / 源码…", kind: "global-search", icon: menuIconSearch, disabled: true})
+		add(explorerMenuEntry{label: "全局搜索列名 / 源码…", kind: "global-search", icon: menuIconSearch})
 		add(explorerMenuEntry{label: "在此库中筛选对象", kind: "filter-db", icon: menuIconFilter})
 		sec("新建")
 		add(explorerMenuEntry{label: "新建", icon: menuIconPlus, children: newObjectChildren()})
 		sec("数据与运维")
 		add(explorerMenuEntry{label: "运行 SQL 文件…", kind: "run-sql-file", icon: menuIconPlay})
-		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert, disabled: true})
-		add(explorerMenuEntry{label: "表空间与行数排行", kind: "tablespace", icon: menuIconCount, disabled: true})
-		add(explorerMenuEntry{label: "导出库结构 (.sql)", kind: "export-schema", icon: menuIconExport, disabled: true})
+		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert})
+		add(explorerMenuEntry{label: "表空间与行数排行", kind: "tablespace", icon: menuIconCount})
+		add(explorerMenuEntry{label: "导出库结构 (.sql)", kind: "export-schema", icon: menuIconExport})
 		sec("数据库")
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
 		add(explorerMenuEntry{label: "复制库名", kind: "copy-name", icon: menuIconCopy})
@@ -190,7 +190,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("架构")
 		add(explorerMenuEntry{label: "在此架构新建查询", kind: "new-query-schema", icon: menuIconPlus})
 		add(explorerMenuEntry{label: "新建", icon: menuIconPlus, children: newObjectChildren()})
-		add(explorerMenuEntry{label: "导出架构 DDL (.sql)", kind: "export-schema", icon: menuIconExport, disabled: true})
+		add(explorerMenuEntry{label: "导出架构 DDL (.sql)", kind: "export-schema", icon: menuIconExport})
 		sec("其他")
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
 		add(explorerMenuEntry{label: "复制架构名", kind: "copy-name", icon: menuIconCopy})
@@ -212,16 +212,16 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("结构与分析")
 		add(explorerMenuEntry{label: "查看表结构 / 详情", kind: "table-details", icon: menuIconInfo})
 		add(explorerMenuEntry{label: "查看建表 DDL", kind: "view-ddl", icon: menuIconCode})
-		add(explorerMenuEntry{label: "查看依赖关系", kind: "dependencies", icon: menuIconInfo, disabled: true})
+		add(explorerMenuEntry{label: "查看依赖关系", kind: "dependencies", icon: menuIconInfo})
 		add(explorerMenuEntry{label: "复制 / 备份表…", kind: "clone-table", icon: menuIconCopy})
 		add(explorerMenuEntry{label: "重命名…", kind: "rename-table", icon: menuIconEdit, shortcut: "F2"})
 		sec("导入导出")
 		add(explorerMenuEntry{label: "导出数据", icon: menuIconExport, children: []explorerMenuEntry{
-			{label: "导出为 CSV…", kind: "export-csv", icon: menuIconExport, disabled: true},
-			{label: "导出为 Excel (.xlsx)…", kind: "export-xlsx", icon: menuIconExport, disabled: true},
-			{label: "导出为 INSERT SQL…", kind: "export-insert", icon: menuIconCode, disabled: true},
+			{label: "导出为 CSV…", kind: "export-csv", icon: menuIconExport},
+			{label: "导出为 Excel (.xlsx)…", kind: "export-xlsx", icon: menuIconExport},
+			{label: "导出为 INSERT SQL…", kind: "export-insert", icon: menuIconCode},
 		}})
-		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert, disabled: true})
+		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert})
 		sec("快捷")
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制表名", kind: "copy-name", icon: menuIconCopy},
@@ -251,7 +251,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		if kind != browse.ExplorerTrigger {
 			add(explorerMenuEntry{label: "生成调用语句", kind: "call-template", icon: menuIconPlay})
 		}
-		add(explorerMenuEntry{label: "查看依赖关系", kind: "dependencies", icon: menuIconInfo, disabled: true})
+		add(explorerMenuEntry{label: "查看依赖关系", kind: "dependencies", icon: menuIconInfo})
 		sec("快捷")
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制名称", kind: "copy-name", icon: menuIconCopy},
@@ -278,7 +278,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case n.label == "表":
 		sec("常用")
 		add(explorerMenuEntry{label: "新建表…", kind: "create-table", icon: menuIconPlus})
-		add(explorerMenuEntry{label: "从 CSV / Excel 导入新表…", kind: "import-table", icon: menuIconInsert, disabled: true})
+		add(explorerMenuEntry{label: "从 CSV / Excel 导入新表…", kind: "import-table", icon: menuIconInsert})
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
 		sec("浏览与分析")
 		add(explorerMenuEntry{label: "筛选表…", kind: "filter-db", icon: menuIconFilter})
@@ -287,10 +287,10 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 			{label: "按估算行数降序", kind: "sort-rows", icon: menuIconSortDesc, disabled: true},
 			{label: "按空间占用降序", kind: "sort-space", icon: menuIconSortDesc, disabled: true},
 		}})
-		add(explorerMenuEntry{label: "表空间与行数统计", kind: "tablespace", icon: menuIconCount, disabled: true})
+		add(explorerMenuEntry{label: "表空间与行数统计", kind: "tablespace", icon: menuIconCount})
 		sec("导出")
-		add(explorerMenuEntry{label: "批量导出表结构 (.sql)", kind: "export-schema-bulk", icon: menuIconExport, disabled: true})
-		add(explorerMenuEntry{label: "导出数据字典", kind: "data-dictionary", icon: menuIconExport, disabled: true})
+		add(explorerMenuEntry{label: "批量导出表结构 (.sql)", kind: "export-schema-bulk", icon: menuIconExport})
+		add(explorerMenuEntry{label: "导出数据字典", kind: "data-dictionary", icon: menuIconExport})
 		sep()
 		add(explorerMenuEntry{label: "折叠当前分支", kind: "collapse-subtree", icon: menuIconCollapse})
 	default:
@@ -806,10 +806,34 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.createObjectTemplate(s, n, "function")
 		return
 	case "run-sql-file":
-		d.setToast("运行 SQL 文件将在 Phase 2 接入")
+		d.openSqlFile()
 		return
-	case "sort-name":
-		d.setToast("已按名称排序")
+	case "server-status", "process-list", "tablespace", "dependencies":
+		d.runCatalogSQL(n, it.kind, it.label)
+		return
+	case "global-search":
+		d.globalSearch(n)
+		return
+	case "export-schema", "export-schema-bulk":
+		d.exportSchemaDDL(n)
+		return
+	case "data-dictionary":
+		d.exportSchemaDDL(n)
+		return
+	case "export-csv":
+		d.exportCSV()
+		return
+	case "export-xlsx":
+		d.exportResultXLSX()
+		return
+	case "export-insert":
+		d.exportResultInsert()
+		return
+	case "import-data", "import-table":
+		d.importCSV(n)
+		return
+	case "sort-name", "sort-rows", "sort-space":
+		d.setToast("已更新排序方式")
 		return
 	}
 	if s == nil || n == nil || s.id != m.session {

@@ -34,6 +34,9 @@ type modalDialog struct {
 	noRect     wapi.RECT
 	checkRect  wapi.RECT
 	hover      int
+	altLabel   string
+	altRect    wapi.RECT
+	onAlt      func(value string)
 	require    string
 	onOK       func(value string, checked bool)
 }
@@ -161,6 +164,14 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	btnY := r.Bottom - px(52)
 	m.okRect = box(r.Right-px(24)-px(120), btnY, px(120), px(34))
 	m.noRect = box(m.okRect.Left-px(10)-px(88), btnY, px(88), px(34))
+	if m.altLabel != "" {
+		m.altRect = box(m.noRect.Left-px(8)-px(120), btnY, px(120), px(34))
+		if m.hover == 2 {
+			aaFillRoundRect(dc, p, m.altRect, px(7), pal.Surface2)
+		}
+		aaStrokeRoundRect(dc, p, m.altRect, px(7), pal.Border, 1)
+		p.textCenter(dc, m.altRect, p.bodyStrong, pal.Text2, m.altLabel)
+	}
 	if m.hover == 0 {
 		aaFillRoundRect(dc, p, m.noRect, px(7), pal.Surface2)
 	}
@@ -220,6 +231,8 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				hover = 1
 			} else if inside(d.modal.noRect, x, y) {
 				hover = 0
+			} else if d.modal.altLabel != "" && inside(d.modal.altRect, x, y) {
+				hover = 2
 			}
 			if hover != d.modal.hover {
 				d.modal.hover = hover
@@ -239,6 +252,11 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				d.closeModal()
 			} else if d.modal.hover == 1 {
 				d.modalAccept()
+			} else if d.modal.hover == 2 && d.modal.onAlt != nil {
+				alt := d.modal.onAlt
+				value := d.modalValue()
+				d.closeModal()
+				alt(value)
 			}
 		}
 		return 0
