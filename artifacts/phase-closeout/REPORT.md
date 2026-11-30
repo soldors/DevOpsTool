@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `62F25316820B031926C95FAF06795081A65C4092531FCE082CE9DD2C5DF74DDA`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `C5BC5D1341B84F5CAF39CF7E569F65C37BE03BD64CF76182768DB00B5ABF5C26`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `ACB9748D704697A5B18B4CFE6EBC0785F276E996E528AA33455390256A6F294F`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `46240E925F2BEA41A53C01838BCD86E1B46317E7CE080BD91F7E6F16FD22284A`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -281,6 +281,33 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   `TestWindowCaptionDarkThemeAndPressedMinMax`；更新窗控几何/边框热区回归。
 - 全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；amd64/386
   构建与双冒烟通过。截图：`artifacts/phase-closeout/window-controls-v29/`。
+
+## 弹出浮层首帧 v30 修复
+
+实现提交：`b6b5d446`（`Render popup first frame offscreen before showing`）。
+
+- **先离屏完稿再显窗**：新增 `popupRenderOffscreen`，在隐藏 HWND 上先建立与
+  目标尺寸一致的 32bpp Top-Down DIB 并完成整帧绘制；`popupShowFirstFrame`
+  用 `SetWindowPos(SWP_SHOWWINDOW|SWP_NOREDRAW)` 定位显示，随即
+  `RedrawWindow(RDW_INVALIDATE|RDW_UPDATENOW|RDW_NOERASE)` 同步提交首帧。
+  工具下拉、标签溢出、主题下拉、右键 ContextMenu/子菜单、Completion、Confirm
+  全部接入。交互浮层需要键盘焦点时激活窗口，Completion/Confirm 等 HUD 使用
+  `SWP_NOACTIVATE`。
+- **主题下拉统一自绘**：移除 `TrackPopupMenu` 原生主题菜单，改用统一 tool popup
+  首帧管线和 `releaseAllPopupBuffers`；主题切换后所有旧主题离屏位图立即丢弃。
+- **DWM 过渡关闭**：新增延迟加载 `disableWindowTransitions`，对每个弹出 HWND
+  设置 `DWMWA_TRANSITIONS_FORCEDISABLED=3, BOOL(1)`；无 DWM/精简 Win7 静默跳过。
+- **背景刷与擦除**：菜单/下拉/Completion/Confirm 的 `WNDCLASSEX.HbrBackground`
+  明确为 `0`，`WM_ERASEBKGND` 全部返回 `1`；未使用 `CS_DROPSHADOW`/`AnimateWindow`。
+- **Alpha 与文字**：32bpp DIB 初始清为 `ARGB(0,0,0,0)`，绘制后统一置
+  `popupOpaqueSourceAlpha=255`；GDI+ Graphics 设置
+  `TextRenderingHintAntiAliasGridFit`。本实现走 WS_POPUP + `BitBlt` 路径，
+  未使用 `UpdateLayeredWindow`，因此没有半透明首帧。
+- **测试**：`TestPopupFirstFrameRendersBeforeShow` 校验先绘制再显窗、DIB Alpha
+  全 255、主题切换释放缓存；`TestDisableWindowTransitionsSafeWithoutDWM` 校验
+  无 DWM 安全降级；`TestD2ThemePopupItemsUseSharedPopup` 校验主题项标记。
+  全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；
+  amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 
