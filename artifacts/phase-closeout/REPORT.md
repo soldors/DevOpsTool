@@ -66,8 +66,14 @@ $env:OPSTOOL_UI_IMPORT_LIVE='1'
 go test ./cmd/opstool -run 'TestLiveUIImport(Postgres|MSSQL)' -count=1 -v
 ```
 
-结果：两者 PASS；均从隔离临时库/临时 LocalDB 走 Preflight→Confirm→RunImport，新建表后
-独立 SQL 回读为 `2/甲,乙`。清理检查：LocalDB 实例与临时 PostgreSQL 数据目录均删除。
+结果：两者 PASS；均从真实向导入口 `startWizardImport` 走 Preflight→Confirm→RunImport。
+每个驱动实际覆盖：新建、追加（保留旧行）、清空重导、清空后主键冲突失败（旧数据仍在，终态为失败）。
+独立 SQL 回读：
+- PostgreSQL：新建 `2/甲,乙`；追加 `3/old,甲,乙`；清空重导 `1/新`；失败后 `1/old`。
+- SQL Server LocalDB：新建 `2/甲,乙`；追加 `3/old,甲,乙`；清空重导 `1/新`；失败后 `1/old`。
+UI 状态机另用 fake backend 覆盖取消（`[已取消] 已回滚`）与源文件在预检后变化（拒绝进入
+RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵覆盖。
+清理检查：LocalDB 实例与临时 PostgreSQL 数据目录均删除。
 
 日志：`artifacts/phase-closeout/m3/`。
 

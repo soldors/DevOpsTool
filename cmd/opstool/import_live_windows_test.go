@@ -11,12 +11,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core"
 	"opstool/internal/core/assets"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/credentials"
-	"opstool/internal/core/datatransfer"
 )
 
 // TestLiveUIImportPostgres 只在显式 opt-in 时启动隔离的 PostgreSQL 15 集群，
@@ -54,20 +56,10 @@ func TestLiveUIImportPostgres(t *testing.T) {
 	if err := os.WriteFile(source, []byte("id,name\n1,甲\n2,乙\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: parent, wizardNode: n,
-		wizardHeaders: []string{"id", "name"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
-	d.runImport(n, "ui_import", "public", datatransfer.SourceOptions{Path: source},
-		[]datatransfer.ColumnMapping{{TargetColumn: "id"}, {TargetColumn: "name"}},
-		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}, {Name: "name", Type: datatransfer.TypeText}},
-		datatransfer.ModeCreate, false, 500, false, -1)
-	deadline := time.Now().Add(45 * time.Second)
-	for time.Now().Before(deadline) {
-		d.drainPending()
-		if d.modal.wizardTerminal != "" {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	edit := wizardEdit(t, parent, "ui_import")
+	startLiveWizard(t, d, n, edit, source, "ui_import",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, false, false, 500)
 	if !strings.Contains(d.modal.wizardTerminal, "[完成]") || !strings.Contains(d.modal.wizardTerminal, "已提交 2 行") {
 		t.Fatalf("terminal=%q log=%v", d.modal.wizardTerminal, d.modal.wizardLog)
 	}
@@ -78,6 +70,70 @@ func TestLiveUIImportPostgres(t *testing.T) {
 	if readback != "2/甲,乙" {
 		t.Fatalf("readback=%q", readback)
 	}
+	if err := uiPostgresExec(t, port, `CREATE TABLE ui_append (id integer PRIMARY KEY, name text); INSERT INTO ui_append VALUES (0,'old');`); err != nil {
+		t.Fatal(err)
+	}
+	appendCSV := filepath.Join(dir, "append.csv")
+	if err := os.WriteFile(appendCSV, []byte("id,name\n1,甲\n2,乙\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startLiveWizard(t, d, n, edit, appendCSV, "ui_append",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, true, false, 500)
+	if !strings.Contains(d.modal.wizardTerminal, "[完成]") {
+		t.Fatalf("append terminal=%q", d.modal.wizardTerminal)
+	}
+	if got, err := uiPostgresQuery(t, port, "SELECT count(*)||'/'||string_agg(name,',' ORDER BY id) FROM ui_append"); err != nil || got != "3/old,甲,乙" {
+		t.Fatalf("append readback=%q err=%v", got, err)
+	}
+	if err := uiPostgresExec(t, port, `CREATE TABLE ui_replace (id integer PRIMARY KEY, name text); INSERT INTO ui_replace VALUES (0,'old');`); err != nil {
+		t.Fatal(err)
+	}
+	replaceCSV := filepath.Join(dir, "replace.csv")
+	if err := os.WriteFile(replaceCSV, []byte("id,name\n1,新\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startLiveWizard(t, d, n, edit, replaceCSV, "ui_replace",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, true, true, 500)
+	if !strings.Contains(d.modal.wizardTerminal, "[完成]") {
+		t.Fatalf("replace terminal=%q", d.modal.wizardTerminal)
+	}
+	if got, err := uiPostgresQuery(t, port, "SELECT count(*)||'/'||string_agg(name,',' ORDER BY id) FROM ui_replace"); err != nil || got != "1/新" {
+		t.Fatalf("replace readback=%q err=%v", got, err)
+	}
+	if err := uiPostgresExec(t, port, `CREATE TABLE ui_fail (id integer PRIMARY KEY, name text); INSERT INTO ui_fail VALUES (0,'old');`); err != nil {
+		t.Fatal(err)
+	}
+	failCSV := filepath.Join(dir, "fail.csv")
+	if err := os.WriteFile(failCSV, []byte("id,name\n1,甲\n1,乙\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startLiveWizard(t, d, n, edit, failCSV, "ui_fail",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, true, true, 1)
+	if !strings.Contains(d.modal.wizardTerminal, "失败") {
+		t.Fatalf("failure terminal=%q", d.modal.wizardTerminal)
+	}
+	if got, err := uiPostgresQuery(t, port, "SELECT count(*)||'/'||string_agg(name,',' ORDER BY id) FROM ui_fail"); err != nil || got != "1/old" {
+		t.Fatalf("failure must keep old data: %q err=%v", got, err)
+	}
+}
+
+func uiPostgresExec(t *testing.T, port int, query string) error {
+	t.Helper()
+	psql, err := exec.LookPath(filepath.Join(postgresBin(), "psql.exe"))
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, psql, "-h", "127.0.0.1", "-p", strconv.Itoa(port), "-U", "postgres",
+		"-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", query).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("psql: %v: %s", err, out)
+	}
+	return nil
 }
 
 func uiPostgresQuery(t *testing.T, port int, query string) (string, error) {
@@ -223,20 +279,10 @@ IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name=N'%s') DROP LOGIN [%s]
 	if err := os.WriteFile(source, []byte("id,name\n1,甲\n2,乙\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: parent, wizardNode: n,
-		wizardHeaders: []string{"id", "name"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
-	d.runImport(n, "ui_import", "dbo", datatransfer.SourceOptions{Path: source},
-		[]datatransfer.ColumnMapping{{TargetColumn: "id"}, {TargetColumn: "name"}},
-		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}, {Name: "name", Type: datatransfer.TypeText}},
-		datatransfer.ModeCreate, false, 500, false, -1)
-	deadline := time.Now().Add(60 * time.Second)
-	for time.Now().Before(deadline) {
-		d.drainPending()
-		if d.modal.wizardTerminal != "" {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	edit := wizardEdit(t, parent, "ui_import")
+	startLiveWizard(t, d, n, edit, source, "ui_import",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, false, false, 500)
 	if !strings.Contains(d.modal.wizardTerminal, "[完成]") || !strings.Contains(d.modal.wizardTerminal, "已提交 2 行") {
 		t.Fatalf("terminal=%q log=%v", d.modal.wizardTerminal, d.modal.wizardLog)
 	}
@@ -247,5 +293,98 @@ IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name=N'%s') DROP LOGIN [%s]
 	}
 	if got := strings.TrimSpace(string(readback)); got != "2/甲,乙" {
 		t.Fatalf("readback=%q", got)
+	}
+	execSQL := func(query string) {
+		t.Helper()
+		if out, err := exec.Command(sqlcmd, "-S", pipe, "-U", login, "-P", password, "-d", "ui_import_db",
+			"-b", "-Q", query).CombinedOutput(); err != nil {
+			t.Fatalf("sqlcmd: %v: %s", err, out)
+		}
+	}
+	readSQL := func(query string) string {
+		t.Helper()
+		out, err := exec.Command(sqlcmd, "-S", pipe, "-U", login, "-P", password, "-d", "ui_import_db",
+			"-h", "-1", "-W", "-Q", "SET NOCOUNT ON; "+query).CombinedOutput()
+		if err != nil {
+			t.Fatalf("sqlcmd read: %v: %s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	execSQL("CREATE TABLE ui_append (id int PRIMARY KEY, name nvarchar(50)); INSERT INTO ui_append VALUES (0,N'old');")
+	appendCSV := filepath.Join(dir, "append.csv")
+	if err := os.WriteFile(appendCSV, []byte("id,name\n1,甲\n2,乙\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startLiveWizard(t, d, n, edit, appendCSV, "ui_append",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, true, false, 500)
+	if !strings.Contains(d.modal.wizardTerminal, "[完成]") {
+		t.Fatalf("append terminal=%q", d.modal.wizardTerminal)
+	}
+	if got := readSQL("SELECT CAST(COUNT(*) AS varchar)+'/'+STRING_AGG(name,',') WITHIN GROUP (ORDER BY id) FROM ui_append;"); got != "3/old,甲,乙" {
+		t.Fatalf("append readback=%q", got)
+	}
+	execSQL("CREATE TABLE ui_replace (id int PRIMARY KEY, name nvarchar(50)); INSERT INTO ui_replace VALUES (0,N'old');")
+	replaceCSV := filepath.Join(dir, "replace.csv")
+	if err := os.WriteFile(replaceCSV, []byte("id,name\n1,新\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startLiveWizard(t, d, n, edit, replaceCSV, "ui_replace",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, true, true, 500)
+	if !strings.Contains(d.modal.wizardTerminal, "[完成]") {
+		t.Fatalf("replace terminal=%q", d.modal.wizardTerminal)
+	}
+	if got := readSQL("SELECT CAST(COUNT(*) AS varchar)+'/'+STRING_AGG(name,',') WITHIN GROUP (ORDER BY id) FROM ui_replace;"); got != "1/新" {
+		t.Fatalf("replace readback=%q", got)
+	}
+	execSQL("CREATE TABLE ui_fail (id int PRIMARY KEY, name nvarchar(50)); INSERT INTO ui_fail VALUES (0,N'old');")
+	failCSV := filepath.Join(dir, "fail.csv")
+	if err := os.WriteFile(failCSV, []byte("id,name\n1,甲\n1,乙\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startLiveWizard(t, d, n, edit, failCSV, "ui_fail",
+		[]string{"id", "name"}, []string{"id", "name"}, []bool{true, true}, []int{0, 1},
+		[]string{"BIGINT", "TEXT"}, true, true, 1)
+	if !strings.Contains(d.modal.wizardTerminal, "失败") {
+		t.Fatalf("failure terminal=%q", d.modal.wizardTerminal)
+	}
+	if got := readSQL("SELECT CAST(COUNT(*) AS varchar)+'/'+STRING_AGG(name,',') WITHIN GROUP (ORDER BY id) FROM ui_fail;"); got != "1/old" {
+		t.Fatalf("failure must keep old data: %q", got)
+	}
+}
+
+func wizardEdit(t *testing.T, parent uintptr, value string) uintptr {
+	t.Helper()
+	module := wapi.GetModuleHandleW("")
+	edit := wapi.CreateWindowEx(0x00000200, "EDIT", "", 0x50000000|0x0004, 0, 0, 200, 24, parent, 0, module, 0)
+	if edit == 0 {
+		t.Fatal("cannot create wizard edit")
+	}
+	t.Cleanup(func() { wapi.DestroyWindow(edit) })
+	setWizardTable(t, edit, value)
+	return edit
+}
+
+func setWizardTable(t *testing.T, edit uintptr, value string) {
+	t.Helper()
+	wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value))))
+}
+
+func startLiveWizard(t *testing.T, d *nativeWindow, n *explorerNode, edit uintptr, path, table string, headers, targets []string, include []bool, mapping []int, types []string, appendMode, clear bool, batch int) {
+	t.Helper()
+	setWizardTable(t, edit, table)
+	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, edit: edit, wizardNode: n,
+		wizardPath: path, wizardHeaders: headers, wizardTargets: targets, wizardInclude: include,
+		wizardMap: mapping, wizardTypes: types, wizardAppend: appendMode, wizardClear: clear,
+		wizardWrite: true, wizardTx: true, wizardBatch: batch}
+	d.startWizardImport()
+	deadline := time.Now().Add(60 * time.Second)
+	for time.Now().Before(deadline) {
+		d.drainPending()
+		if d.modal.wizardTerminal != "" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

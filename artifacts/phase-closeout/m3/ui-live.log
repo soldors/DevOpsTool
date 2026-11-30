@@ -1,6 +1,6 @@
 === RUN   TestLiveUIImportPostgres
---- PASS: TestLiveUIImportPostgres (2.87s)
+--- PASS: TestLiveUIImportPostgres (4.17s)
 === RUN   TestLiveUIImportMSSQL
---- PASS: TestLiveUIImportMSSQL (12.85s)
+--- PASS: TestLiveUIImportMSSQL (13.29s)
 PASS
-ok  	opstool/cmd/opstool	15.763s
+ok  	opstool/cmd/opstool	17.500s

@@ -165,3 +165,98 @@ func TestImportTerminalTextPartialAndCanceled(t *testing.T) {
 		t.Fatalf("classified error leaked raw cause: %q", got)
 	}
 }
+
+type blockingImportRunner struct {
+	started chan struct{}
+}
+
+func (b *blockingImportRunner) RunImport(ctx context.Context, _ datatransfer.ImportRequest, progress func(datatransfer.ImportProgress)) (datatransfer.ImportResult, error) {
+	if progress != nil {
+		progress(datatransfer.ImportProgress{Phase: datatransfer.ImportReading, RowsRead: 1})
+	}
+	close(b.started)
+	<-ctx.Done()
+	return datatransfer.ImportResult{State: datatransfer.ImportCanceled, Transaction: datatransfer.TransactionRolledBack,
+		RowsRead: 1, RowsSkipped: 1}, nil
+}
+
+type mutatingInspector struct {
+	path string
+	once bool
+}
+
+func (m *mutatingInspector) InspectImportTable(context.Context, core.Target, core.Secrets, string, string) (datatransfer.TableDescription, error) {
+	if !m.once {
+		m.once = true
+		_ = os.WriteFile(m.path, []byte("id\n2\n3\n"), 0o600)
+	}
+	return datatransfer.TableDescription{Exists: false}, nil
+}
+
+func TestRunImportUICancelReportsRolledBack(t *testing.T) {
+	d, n, dir := importUITestWindow(t)
+	source := filepath.Join(dir, "rows.csv")
+	if err := os.WriteFile(source, []byte("id\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := &blockingImportRunner{started: make(chan struct{})}
+	d.importInspector = fakeImportInspector{description: datatransfer.TableDescription{Exists: false}}
+	d.importRunner = runner
+	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
+		wizardHeaders: []string{"id"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
+	d.runImport(n, "target", "public", datatransfer.SourceOptions{Path: source},
+		[]datatransfer.ColumnMapping{{TargetColumn: "id"}},
+		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}},
+		datatransfer.ModeCreate, false, 500, false, -1)
+	select {
+	case <-runner.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("runner did not start")
+	}
+	if d.modal.onCancel == nil {
+		t.Fatal("cancel callback missing")
+	}
+	d.modal.onCancel()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		d.drainPending()
+		if d.modal.wizardTerminal != "" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !strings.Contains(d.modal.wizardTerminal, "[已取消]") || !strings.Contains(d.modal.wizardTerminal, "已回滚") {
+		t.Fatalf("cancel terminal=%q", d.modal.wizardTerminal)
+	}
+}
+
+func TestRunImportUIRejectsChangedSourceBeforeRun(t *testing.T) {
+	d, n, dir := importUITestWindow(t)
+	source := filepath.Join(dir, "rows.csv")
+	if err := os.WriteFile(source, []byte("id\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeImportRunner{result: datatransfer.ImportResult{State: datatransfer.ImportSucceeded, Transaction: datatransfer.TransactionCommitted}}
+	d.importInspector = &mutatingInspector{path: source}
+	d.importRunner = runner
+	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
+		wizardHeaders: []string{"id"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
+	d.runImport(n, "target", "public", datatransfer.SourceOptions{Path: source},
+		[]datatransfer.ColumnMapping{{TargetColumn: "id"}},
+		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}},
+		datatransfer.ModeCreate, false, 500, false, -1)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		d.drainPending()
+		if d.modal.wizardTerminal != "" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !strings.Contains(d.modal.wizardTerminal, "源文件校验失败") {
+		t.Fatalf("changed source terminal=%q", d.modal.wizardTerminal)
+	}
+	if runner.request.Plan != nil {
+		t.Fatal("runner must not receive a plan after source change")
+	}
+}
