@@ -388,8 +388,14 @@ func (s *Store) validateRotateJournal(j *rotateJournal) error {
 		if !ok || st.To != s.archiveName(fromN+1) {
 			return bad(fmt.Sprintf("步骤 %d 不是合法移位: %s -> %s", i, st.From, st.To))
 		}
-		if fromN <= prevShiftN || fromN >= s.maxArchives || fromN < 1 {
+		// G106：与计划生成同一降序契约——移位从高代到低代（.2→.3 先于
+		// .1→.2），后一步的源代数必须严格小于前一步；重复、逆序、越界
+		// 均拒绝。有缺口但由生产计划合法生成的归档布局不受影响。
+		if prevShiftN >= 0 && fromN >= prevShiftN {
 			return bad(fmt.Sprintf("步骤 %d 移位顺序错误: n=%d", i, fromN))
+		}
+		if fromN >= s.maxArchives || fromN < 1 {
+			return bad(fmt.Sprintf("步骤 %d 移位越界: n=%d", i, fromN))
 		}
 		prevShiftN = fromN
 	}
@@ -439,6 +445,47 @@ func (s *Store) validateRotateJournal(j *rotateJournal) error {
 	return nil
 }
 
+// verifyAbortedRollbackLayout 核验 aborted 日志的回滚证据（G106）：
+// 回滚进度一致（新日志要求回滚已全部处理；缺少回滚进度的旧日志按现
+// 场证据判定），且布局已还原——活动文件在、.pending 与 .retiring 不在
+// （无与完成状态矛盾的残留材料）。证据矛盾或不足返回 ErrStorage，
+// 保留 WAL、暂存与归档。
+func (s *Store) verifyAbortedRollbackLayout(j *rotateJournal) error {
+	bad := func(reason string) error {
+		return core.NewError(core.ErrStorage, "audit.rotate",
+			"已中止轮转的回滚证据不一致（"+reason+"），已保留日志与全部恢复材料，请人工核对后处理", nil)
+	}
+	// 回滚进度一致性：新日志（带回滚进度）的回滚必须已全部处理
+	// （RollbackDone == Done+1）；旧日志（无回滚进度，RollbackDone=0）
+	// 仅按现场证据判定。
+	if j.RollbackDone != 0 && j.RollbackDone != j.Done+1 {
+		return bad(fmt.Sprintf("回滚进度矛盾: rollbackDone=%d done=%d", j.RollbackDone, j.Done))
+	}
+	// 布局证据：活动文件已还原，暂存与最老归档恢复材料已还原。
+	currentHas, err := fileExists(s.path)
+	if err != nil {
+		return err
+	}
+	pendingHas, err := fileExists(s.rotatePendingPath())
+	if err != nil {
+		return err
+	}
+	retiringHas, err := fileExists(s.rotateRetiringPath())
+	if err != nil {
+		return err
+	}
+	if !currentHas {
+		return bad("活动文件未还原")
+	}
+	if pendingHas {
+		return bad("暂存文件残留")
+	}
+	if retiringHas {
+		return bad("最老归档恢复材料残留")
+	}
+	return nil
+}
+
 // recoverRotationLocked 打开存储时完成被打断的轮转（可重入、幂等）。
 func (s *Store) recoverRotationLocked() error {
 	// 残留的日志临时文件不是恢复材料（决策只读正式日志）；尽力清理。
@@ -470,6 +517,11 @@ func (s *Store) recoverFromJournal(data []byte) error {
 	}
 	switch j.Phase {
 	case rotatePhaseAborted:
+		// G106：aborted 只有在回滚证据一致（布局已还原）时才允许清理
+		// 日志——否则保留 WAL、暂存与归档，不创建新活动文件。
+		if err := s.verifyAbortedRollbackLayout(&j); err != nil {
+			return err
+		}
 		// 已完全回滚：仅补删日志。
 		if err := os.Remove(s.rotateJournalPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return core.NewError(core.ErrStorage, "audit.rotate", "无法清理已中止轮转的日志", err)

@@ -49,13 +49,56 @@ const (
 	ExportCSV   ExportFormat = "csv"
 )
 
-// normalizeAuditPath 归一化路径用于等价比较（G105）：绝对化、清理分隔
-// 符与相对成分、去除 Windows \\?\ 前缀、去除末尾空格/点（Windows 打开
-// 文件时会剥离）、Windows 下大小写折叠。
+// resolveLinkComponent 解析单个路径组件上的联接/符号链接（G106）：
+// os.Readlink 在 Windows 上可读取目录联接目标（EvalSymlinks 不可靠）；
+// 相对目标按其父目录拼接，目标内部组件递归解析（深度受限防循环）。
+func resolveLinkComponent(next string, depth int) string {
+	if depth > 16 {
+		return next
+	}
+	target, err := os.Readlink(next)
+	if err != nil {
+		return next // 非联接/符号链接
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(next), target)
+	}
+	return resolveLinkComponent(filepath.Clean(target), depth+1)
+}
+
+// resolvePathAliases 自根向下逐组件解析路径中的文件系统别名（G106：
+// 目录联接、符号链接）；无法解析的组件原样保留（保守降级）。
+func resolvePathAliases(p string) string {
+	p = filepath.Clean(p)
+	if abs, err := filepath.Abs(p); err == nil {
+		p = abs
+	}
+	vol := filepath.VolumeName(p)
+	rest := strings.TrimPrefix(strings.TrimPrefix(p, vol), string(os.PathSeparator))
+	cur := vol
+	if vol != "" && !strings.HasSuffix(vol, string(os.PathSeparator)) {
+		cur += string(os.PathSeparator)
+	}
+	if rest == "" {
+		return cur
+	}
+	for _, comp := range strings.Split(rest, string(os.PathSeparator)) {
+		if comp == "" {
+			continue
+		}
+		cur = resolveLinkComponent(filepath.Join(cur, comp), 0)
+	}
+	return cur
+}
+
+// normalizeAuditPath 归一化路径用于等价比较（G105/G106）：别名解析、
+// 绝对化、清理分隔符与相对成分、去除 Windows \\?\ 前缀、去除末尾空格/
+// 点（Windows 打开文件时会剥离）、Windows 下大小写折叠。
 func normalizeAuditPath(p string) string {
 	if p == "" {
 		return ""
 	}
+	p = resolvePathAliases(p)
 	p = filepath.Clean(p)
 	if abs, err := filepath.Abs(p); err == nil {
 		p = abs
