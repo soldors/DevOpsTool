@@ -3,6 +3,8 @@ package main
 // modal_windows.go · 自绘 GDI+ 输入/强确认弹窗（含原生 EDIT 输入行）。
 
 import (
+	"fmt"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -19,41 +21,59 @@ const (
 	modalStrong
 	modalSearch
 	modalProgress
+	modalWizard
 )
 
 type modalDialog struct {
-	hwnd          uintptr
-	edit          uintptr
-	open          bool
-	kind          modalKind
-	title         string
-	subtitle      string
-	checkLabel    string
-	checked       bool
-	preview       string
-	dangerHint    string
-	okLabel       string
-	okRect        wapi.RECT
-	noRect        wapi.RECT
-	checkRect     wapi.RECT
-	hover         int
-	altLabel      string
-	altRect       wapi.RECT
-	onAlt         func(value string)
-	require       string
-	onOK          func(value string, checked bool)
-	searchHits    []searchHit
-	searchSel     int
-	searchBusy    bool
-	searchNode    *explorerNode
-	searchTimer   *time.Timer
-	searchRects   []wapi.RECT
-	searchFilters [3]bool
-	chipRects     [3]wapi.RECT
-	progressDone  int
-	progressSkip  int
-	progressErr   string
-	onCancel      func()
+	hwnd            uintptr
+	edit            uintptr
+	open            bool
+	kind            modalKind
+	title           string
+	subtitle        string
+	checkLabel      string
+	checked         bool
+	preview         string
+	dangerHint      string
+	okLabel         string
+	okRect          wapi.RECT
+	noRect          wapi.RECT
+	checkRect       wapi.RECT
+	hover           int
+	altLabel        string
+	altRect         wapi.RECT
+	onAlt           func(value string)
+	require         string
+	onOK            func(value string, checked bool)
+	searchHits      []searchHit
+	searchSel       int
+	searchBusy      bool
+	searchNode      *explorerNode
+	searchTimer     *time.Timer
+	searchRects     []wapi.RECT
+	searchFilters   [3]bool
+	chipRects       [3]wapi.RECT
+	progressDone    int
+	progressSkip    int
+	progressErr     string
+	onCancel        func()
+	wizardStep      int
+	wizardPath      string
+	wizardNode      *explorerNode
+	wizardHeaders   []string
+	wizardPreview   [][]string
+	wizardRows      [][]string
+	wizardSheets    []string
+	wizardSheet     int
+	wizardTypes     []string
+	wizardInclude   []bool
+	wizardBatch     int
+	wizardTx        bool
+	wizardSkip      bool
+	wizardClear     bool
+	wizardLog       []string
+	wizardBusy      bool
+	wizardLogScroll int
 }
 
 var (
@@ -98,6 +118,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalProgress {
 		width, height = d.px(560), d.px(320)
 	}
+	if kind == modalWizard {
+		width, height = d.px(760), d.px(560)
+	}
 	var main wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
@@ -112,6 +135,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalSearch {
 		editY = d.px(74)
 	}
+	if kind == modalWizard {
+		editY = d.px(150)
+	}
 	edit := wapi.CreateWindowEx(0x00000200 /*WS_EX_CLIENTEDGE*/, "EDIT", "",
 		0x50000000|0x0004 /*WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL*/, d.px(24), editY,
 		width-d.px(48), d.px(28), hwnd, 0, module, 0)
@@ -124,6 +150,11 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalSearch {
 		d.modal.okLabel = "打开"
 		d.modal.searchFilters = [3]bool{true, true, true}
+	}
+	if kind == modalWizard {
+		d.modal.wizardTx = true
+		d.modal.wizardBatch = 500
+		d.modal.wizardInclude = make([]bool, 0)
 	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
@@ -281,6 +312,74 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case 0x0202:
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.modal.kind == modalWizard {
+				m := &d.modal
+				if m.wizardBusy {
+					if inside(m.noRect, x, y) {
+						if m.onCancel != nil {
+							m.onCancel()
+						}
+						d.closeModal()
+					}
+					return 0
+				}
+				if inside(m.noRect, x, y) {
+					d.closeModal()
+					return 0
+				}
+				if inside(m.altRect, x, y) && m.wizardStep > 0 {
+					m.wizardStep--
+					invalidatePopup(hwnd, nil)
+					return 0
+				}
+				if inside(m.okRect, x, y) {
+					if m.wizardStep < 2 {
+						m.wizardStep++
+					} else {
+						d.startWizardImport()
+					}
+					invalidatePopup(hwnd, nil)
+					return 0
+				}
+				if m.wizardStep == 1 {
+					for i, rect := range m.searchRects {
+						if inside(rect, x, y) && i < len(m.wizardInclude) {
+							m.wizardInclude[i] = !m.wizardInclude[i]
+							invalidatePopup(hwnd, nil)
+							return 0
+						}
+					}
+				}
+				if m.wizardStep == 2 {
+					for i, rect := range m.searchRects {
+						if inside(rect, x, y) {
+							switch i {
+							case 0:
+								m.wizardTx = !m.wizardTx
+							case 1:
+								m.wizardSkip = !m.wizardSkip
+							case 2:
+								m.wizardClear = !m.wizardClear
+							}
+							invalidatePopup(hwnd, nil)
+							return 0
+						}
+					}
+					if inside(m.chipRects[0], x, y) {
+						switch m.wizardBatch {
+						case 500:
+							m.wizardBatch = 1000
+						case 1000:
+							m.wizardBatch = 200
+						default:
+							m.wizardBatch = 500
+						}
+						invalidatePopup(hwnd, nil)
+						return 0
+					}
+				}
+				return 0
+			}
 			if d.modal.kind == modalSearch {
 				for i, chip := range d.modal.chipRects {
 					if inside(chip, x, y) {
@@ -414,4 +513,132 @@ func (d *nativeWindow) modalAccept() {
 // strongNameMatches 强确认输入必须与对象名完全一致。
 func strongNameMatches(value, require string) bool {
 	return require != "" && value == require
+}
+
+// paintWizard 三步导入向导绘制。
+func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal wsPalette, px func(int32) int32) {
+	m := &d.modal
+	p.textLeft(dc, box(px(24), px(16), r.Right-px(48), px(24)), p.panelTitle, pal.Text, "导入数据向导")
+	steps := []string{"1 选择文件", "2 目标与列", "3 批次与执行"}
+	x := int32(px(24))
+	for i, s := range steps {
+		w := textWidth(dc, p.status, s) + px(24)
+		chip := box(x, px(48), w, px(24))
+		if i == m.wizardStep {
+			aaFillRoundRect(dc, p, chip, px(12), pal.AccentSoft)
+			p.textCenter(dc, chip, p.status, pal.Accent, s)
+		} else {
+			p.textCenter(dc, chip, p.status, pal.Text3, s)
+		}
+		x = chip.Right + px(8)
+	}
+	contentTop := int32(px(86))
+	btnY := r.Bottom - px(52)
+	m.okRect = box(r.Right-px(24)-px(110), btnY, px(110), px(32))
+	m.noRect = box(m.okRect.Left-px(8)-px(78), btnY, px(78), px(32))
+	m.altRect = box(m.noRect.Left-px(8)-px(90), btnY, px(90), px(32))
+	switch {
+	case m.wizardBusy:
+		p.textLeft(dc, box(px(24), contentTop, r.Right-px(48), px(22)), p.body, pal.Text,
+			fmt.Sprintf("已写入 %d 行 · 跳过 %d 行", m.progressDone, m.progressSkip))
+		y := contentTop + px(28)
+		start := max(0, len(m.wizardLog)-12)
+		for _, line := range m.wizardLog[start:] {
+			ink := pal.Text2
+			if strings.Contains(line, "失败") || strings.Contains(line, "错误") {
+				ink = pal.RedHard
+			}
+			p.textLeft(dc, box(px(24), y, r.Right-px(48), px(18)), p.tableMono, ink, truncateStr(line, 120))
+			y += px(18)
+			if y > r.Bottom-px(80) {
+				break
+			}
+		}
+	case m.wizardStep == 0:
+		p.textLeft(dc, box(px(24), contentTop, r.Right-px(48), px(20)), p.body, pal.Text, "文件："+m.wizardPath)
+		sheetLabel := "工作表/格式：CSV（自动探测）"
+		if len(m.wizardSheets) > 0 {
+			sheetLabel = "工作表：" + m.wizardSheets[m.wizardSheet]
+		}
+		m.chipRects[0] = box(px(24), contentTop+px(26), textWidth(dc, p.status, sheetLabel)+px(20), px(22))
+		aaFillRoundRect(dc, p, m.chipRects[0], px(11), pal.Surface2)
+		p.textCenter(dc, m.chipRects[0], p.status, pal.Text2, sheetLabel)
+		// 预览表格
+		gy := contentTop + px(58)
+		cols := min(len(m.wizardHeaders), 6)
+		if cols > 0 {
+			colW := (r.Right - px(48)) / int32(cols)
+			for i := 0; i < cols; i++ {
+				head := box(px(24)+int32(i)*colW, gy, colW, px(22))
+				p.textLeft(dc, head, p.tableHead, pal.Text2, truncateStr(m.wizardHeaders[i], 14))
+			}
+			gy += px(22)
+			for ri, row := range m.wizardPreview {
+				if ri >= 10 {
+					break
+				}
+				for i := 0; i < cols; i++ {
+					v := ""
+					if i < len(row) {
+						v = row[i]
+					}
+					p.textLeft(dc, box(px(24)+int32(i)*colW, gy, colW, px(20)), p.tableMono, pal.Text3, truncateStr(v, 16))
+				}
+				gy += px(20)
+			}
+		}
+		p.textCenter(dc, m.noRect, p.bodyStrong, pal.Text2, "取消")
+		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "下一步")
+		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
+	case m.wizardStep == 1:
+		p.textLeft(dc, box(px(24), px(124), px(140), px(18)), p.status, pal.Text3, "目标表名")
+		rows := min(len(m.wizardHeaders), 12)
+		y := px(190)
+		m.searchRects = m.searchRects[:0]
+		m.chipRects[1] = box(px(24), y-px(24), r.Right-px(48), px(18))
+		for i := 0; i < rows; i++ {
+			row := box(px(24), y, r.Right-px(48), px(24))
+			if m.wizardInclude[i] {
+				aaFillRoundRect(dc, p, box(row.Left, row.Top+px(7), px(12), px(12)), px(3), pal.Accent)
+			} else {
+				aaStrokeRoundRect(dc, p, box(row.Left, row.Top+px(7), px(12), px(12)), px(3), pal.BorderStrong, 1)
+			}
+			p.textLeft(dc, box(row.Left+px(20), row.Top, px(260), px(24)), p.body, pal.Text, m.wizardHeaders[i])
+			typeR := box(row.Left+px(300), row.Top, px(180), px(24))
+			p.textLeft(dc, typeR, p.status, pal.Text2, m.wizardTypes[i])
+			m.searchRects = append(m.searchRects, row)
+			m.chipRects[2] = typeR
+			y += px(26)
+		}
+		p.textCenter(dc, m.altRect, p.bodyStrong, pal.Text2, "上一步")
+		aaStrokeRoundRect(dc, p, m.altRect, px(7), pal.Border, 1)
+		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "下一步")
+		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
+	case m.wizardStep == 2:
+		toggles := [3]string{
+			fmt.Sprintf("事务包裹：%v", m.wizardTx),
+			fmt.Sprintf("跳过错误行：%v", m.wizardSkip),
+			fmt.Sprintf("导入前清空目标表：%v", m.wizardClear),
+		}
+		y := contentTop
+		for _, label := range toggles {
+			row := box(px(24), y, px(420), px(26))
+			m.searchRects = append(m.searchRects, row)
+			p.textLeft(dc, row, p.body, pal.Text, label)
+			y += px(30)
+		}
+		p.textLeft(dc, box(px(24), y, px(300), px(24)), p.body, pal.Text, fmt.Sprintf("每批行数：%d（点击切换）", m.wizardBatch))
+		m.chipRects[0] = box(px(24), y, px(300), px(24))
+		p.textLeft(dc, box(px(24), y+px(34), r.Right-px(48), px(20)), p.status, pal.Text3, "开始后按方言参数上限自动收敛批次；取消将回滚当前事务。")
+		p.textCenter(dc, m.altRect, p.bodyStrong, pal.Text2, "上一步")
+		aaStrokeRoundRect(dc, p, m.altRect, px(7), pal.Border, 1)
+		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "开始导入")
+		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
+	}
+	if m.wizardBusy {
+		p.textCenter(dc, m.okRect, p.bodyStrong, pal.Text3, "导入中…")
+		aaStrokeRoundRect(dc, p, m.okRect, px(7), pal.Border, 1)
+		p.textCenter(dc, m.noRect, p.bodyStrong, pal.Text2, "取消导入")
+		aaStrokeRoundRect(dc, p, m.noRect, px(7), pal.Border, 1)
+	}
 }

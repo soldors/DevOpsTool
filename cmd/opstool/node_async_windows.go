@@ -6,8 +6,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
+	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -15,6 +17,7 @@ import (
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/datatransfer"
 	"opstool/internal/core/sqlident"
 )
 
@@ -453,4 +456,95 @@ func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, heade
 			d.refreshNodeParent(n)
 		})
 	}()
+}
+
+// openImportWizard 打开三步导入向导并填充预览数据。
+func (d *nativeWindow) openImportWizard(n *explorerNode, path string, headers []string, rows [][]string, sheets []string) {
+	d.showModal(modalWizard, "导入数据向导", d.nodeContextLabel(n), "", "", false, "", "", "下一步", nil)
+	if !d.modal.open {
+		return
+	}
+	m := &d.modal
+	m.wizardStep = 0
+	m.wizardPath = path
+	m.wizardNode = n
+	m.wizardHeaders = headers
+	m.wizardRows = rows
+	m.wizardSheets = sheets
+	preview := rows
+	if len(preview) > 50 {
+		preview = preview[:50]
+	}
+	m.wizardPreview = preview
+	m.wizardTypes = make([]string, len(headers))
+	for i := range headers {
+		vals := make([]string, 0, min(len(rows), 500))
+		for _, row := range rows[:min(len(rows), 500)] {
+			if i < len(row) {
+				vals = append(vals, row[i])
+			}
+		}
+		dialect := d.nodeDialect(n)
+		m.wizardTypes[i] = datatransfer.ColumnSQLType(dialect, datatransfer.InferColumnType(vals), 64)
+	}
+	m.wizardInclude = make([]bool, len(headers))
+	for i := range m.wizardInclude {
+		m.wizardInclude[i] = true
+	}
+	defaultName := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	wapi.SendMessageW(m.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(defaultName))))
+	m.wizardBatch = 500
+	m.wizardTx = true
+	invalidatePopup(m.hwnd, nil)
+}
+
+// startWizardImport 从向导启动事务导入。
+func (d *nativeWindow) startWizardImport() {
+	m := &d.modal
+	if m.wizardNode == nil {
+		return
+	}
+	table := strings.TrimSpace(d.modalValue())
+	if table == "" {
+		d.setToast("请输入目标表名")
+		return
+	}
+	n := m.wizardNode
+	dialect := d.nodeDialect(n)
+	headers := make([]string, 0, len(m.wizardHeaders))
+	types := make([]string, 0, len(m.wizardHeaders))
+	idxMap := make([]int, 0, len(m.wizardHeaders))
+	for i, h := range m.wizardHeaders {
+		if i < len(m.wizardInclude) && m.wizardInclude[i] {
+			headers = append(headers, h)
+			types = append(types, m.wizardTypes[i])
+			idxMap = append(idxMap, i)
+		}
+	}
+	if len(headers) == 0 {
+		d.setToast("至少选择一列导入")
+		return
+	}
+	rows := make([][]string, 0, len(m.wizardRows))
+	for _, row := range m.wizardRows {
+		out := make([]string, 0, len(headers))
+		for _, idx := range idxMap {
+			v := ""
+			if idx < len(row) {
+				v = row[idx]
+			}
+			out = append(out, v)
+		}
+		rows = append(rows, out)
+	}
+	createSQL := ""
+	if n.entry.Kind != browse.ExplorerTable {
+		defs := make([]string, 0, len(headers))
+		for i, h := range headers {
+			defs = append(defs, "  "+sqlident.QuoteIdent(dialect, h)+" "+types[i])
+		}
+		createSQL = "CREATE TABLE " + sqlident.QuoteQualified(dialect, n.entry.Schema, table) + " (\n" + strings.Join(defs, ",\n") + "\n);"
+	}
+	batch := m.wizardBatch
+	d.runImport(n, table, createSQL, headers, rows, m.wizardClear, dialect, batch, m.wizardTx, m.wizardSkip)
 }

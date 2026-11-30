@@ -418,7 +418,6 @@ func (d *nativeWindow) importData(n *explorerNode) {
 	if path == "" {
 		return
 	}
-	dialect := d.nodeDialect(n)
 	var headers []string
 	var rows [][]string
 	if strings.HasSuffix(strings.ToLower(path), ".xlsx") {
@@ -470,40 +469,6 @@ func (d *nativeWindow) importData(n *explorerNode) {
 		d.setToast("未识别到表头")
 		return
 	}
-	types := make([]string, len(headers))
-	for i := range headers {
-		vals := make([]string, 0, min(len(rows), 500))
-		for _, row := range rows[:min(len(rows), 500)] {
-			if i < len(row) {
-				vals = append(vals, row[i])
-			}
-		}
-		types[i] = datatransfer.ColumnSQLType(dialect, datatransfer.InferColumnType(vals), 64)
-	}
-	defaultTable := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	ddl := func(name string) string {
-		defs := make([]string, 0, len(headers))
-		for i, h := range headers {
-			defs = append(defs, "  "+sqlident.QuoteIdent(dialect, h)+" "+types[i])
-		}
-		return "CREATE TABLE " + sqlident.QuoteQualified(dialect, n.entry.Schema, name) + " (\n" + strings.Join(defs, ",\n") + "\n);\n"
-	}
-	d.showModal(modalInput, "导入数据", fmt.Sprintf("%s → %s（%d 行）", filepath.Base(path), d.nodeContextLabel(n), len(rows)),
-		defaultTable, "导入前清空目标表？", false, ddl(defaultTable), "", "开始导入", func(value string, clear bool) {
-			name := strings.TrimSpace(value)
-			if name == "" {
-				d.setToast("请输入目标表名")
-				return
-			}
-			var b strings.Builder
-			b.WriteString(ddl(name))
-			if clear {
-				b.WriteString("\n-- 注意：已勾选“导入前清空目标表”\nTRUNCATE TABLE " + sqlident.QuoteQualified(dialect, n.entry.Schema, name) + ";\n")
-			}
-			for _, stmt := range datatransfer.BuildInsertBatches(dialect, n.entry.Schema, name, headers, rows, datatransfer.BatchRowsForParams(len(headers), dialect, 500)) {
-				b.WriteString(stmt)
-			}
-			d.runMaintenance(n, "导入 "+name, b.String(), true)
-			d.setToast(fmt.Sprintf("已提交导入 %d 行到 %s", len(rows), name))
-		})
+	d.openImportWizard(n, path, headers, rows, nil)
+	return
 }
