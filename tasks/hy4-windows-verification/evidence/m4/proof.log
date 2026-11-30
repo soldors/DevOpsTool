@@ -1,0 +1,8 @@
+﻿[hy4] temporary sentinel written: D:\Codes\DevOpsTool\.cache\hy4-windows-verification\worktree\cmd\opstool\hy4_candidat
+e_only_sentinel_windows_test.go
+[hy4] candidate chunk: TestHY4CandidateOnlySentinel=fail exit=1
+[hy4] baseline chunk: TestHY4CandidateOnlySentinel=not_run exit=0
+[hy4] sentinel removed: D:\Codes\DevOpsTool\.cache\hy4-windows-verification\worktree\cmd\opstool\hy4_candidate_only_sentinel_windows_test.go
+[hy4] proof.json written detected=True
+[hy4] candidate-only proof detected=True clean=True err=
+EXIT=0

@@ -68,9 +68,12 @@ function Get-EnvFingerprint {
     $caption = ''
     $osVer = ''
     try {
-        $ci = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
-        $caption = $ci.Caption
-        $osVer = $ci.Version
+        # Registry avoids the mojibake CIM captions can produce under PS 5.1.
+        $cv = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
+        $caption = $cv.ProductName
+        if ([string]::IsNullOrEmpty($caption)) { $caption = $cv.Caption }
+        $osVer = [string]$cv.CurrentBuild
+        if ([string]::IsNullOrEmpty($osVer)) { $osVer = [System.Environment]::OSVersion.VersionString }
     } catch { $osVer = [System.Environment]::OSVersion.VersionString }
     $psVer = $PSVersionTable.PSVersion.ToString()
     $proc = $env:NUMBER_OF_PROCESSORS
@@ -254,10 +257,23 @@ function Invoke-TestChunk {
 
     # Which tests actually emitted a `run` event? (vs never started at all)
     $ran = @{}
-    foreach ($e in $Events) {
+    $pkgPass = $false; $pkgFail = $false; $noTests = $false
+    foreach ($e in $events) {
         if ($e.PSObject.Properties['Test'] -and $e.PSObject.Properties['Action'] -and $e.Action -eq 'run') {
             $ran[[string]$e.Test] = $true
         }
+        if ($e.PSObject.Properties['Action'] -and -not $e.PSObject.Properties['Test']) {
+            if ($e.Action -eq 'pass') { $pkgPass = $true }
+            if ($e.Action -eq 'fail') { $pkgFail = $true }
+        }
+        if ($e.PSObject.Properties['Output'] -and [string]$e.Output -match 'no tests to run') { $noTests = $true }
+    }
+    # Effective exit code: when the host hides ExitCode, derive it from package
+    # terminal events. Record the source honestly in the result object.
+    $codeEff = $code; $codeSource = 'process'
+    if ($null -eq $code -and -not $timedOut) {
+        $codeSource = 'package-event'
+        if ($pkgFail) { $codeEff = 1 } elseif ($pkgPass) { $codeEff = 0 } else { $codeEff = $null }
     }
     # Classify: terminal statuses win; otherwise decide by timeout/infra/exit.
     $classified = @{}
@@ -271,7 +287,10 @@ function Invoke-TestChunk {
         } elseif ($ran.ContainsKey($n)) {
             # started but never reached a terminal action -> interrupted
             $classified[$n] = 'interrupted'
-        } elseif ($code -ne 0) {
+        } elseif ($noTests -or $codeEff -eq 0) {
+            # never started and the package succeeded (e.g. no tests matched)
+            $classified[$n] = 'not_run'
+        } elseif ($codeEff -ne 0) {
             $classified[$n] = 'interrupted'
         } else {
             $classified[$n] = 'not_run'
@@ -290,7 +309,8 @@ function Invoke-TestChunk {
         Names       = $Names
         Pattern     = $pattern
         Pid         = $startedPid
-        ExitCode    = $code
+        ExitCode    = $codeEff
+        ExitCodeSource = $codeSource
         TimedOut    = $timedOut
         Infra       = $infra
         LogPath     = $LogPath
@@ -405,17 +425,20 @@ function New-ReconcileReport {
     )
     $bothFail   = @(); $bothHang  = @(); $bothBad = @()
     $candOnly   = @(); $baseOnly  = @(); $notRun = @(); $unstable = @()
-    $badStates  = @('fail','hang','interrupted','infra','not_run')
+    # "not_run" is NOT an executed failure: a test absent on one side must not
+    # be reported as a common failure. Only real executed-bad states compare.
+    $actualBad  = @('fail','hang','interrupted','infra')
     foreach ($t in $AllTests) {
         $c = if ($Candidate.ContainsKey($t)) { $Candidate[$t] } else { 'not_run' }
         $b = if ($Baseline.ContainsKey($t)) { $Baseline[$t] } else { 'not_run' }
-        if ($c -in $badStates -and $b -in $badStates) {
+        if ($c -in $actualBad -and $b -in $actualBad) {
             if ($c -eq 'fail' -and $b -eq 'fail') { $bothFail += $t }
             elseif ($c -eq 'hang' -and $b -eq 'hang') { $bothHang += $t }
             else { $bothBad += $t }
-        } elseif ($c -in $badStates -and $b -notin $badStates) {
+        } elseif ($c -in $actualBad) {
+            # candidate fails while baseline is pass/skip/not_run -> candidate-only
             $candOnly += $t
-        } elseif ($b -in $badStates -and $c -notin $badStates) {
+        } elseif ($b -in $actualBad) {
             $baseOnly += $t
         }
         if ($c -eq 'not_run' -or $b -eq 'not_run') { $notRun += $t }

@@ -1,0 +1,80 @@
+# HY4 Windows 回归门禁与构建验收 · 最终交接
+
+## 里程碑提交
+
+| 里程碑 | 提交 | 摘要 |
+| --- | --- | --- |
+| M1 | `af9e854b2db3c09fb7ff89b8f7a44bbd61d6df07` | 参数化入口、HEAD 校验、环境指纹、双工作树基线对账 |
+| M2 | `75efebacd7bdef6e747c2902fca198c46fd52299` | 挂起隔离、精确进程树清理、确定性夹具与 9 场景自检、对账分组 |
+| M3 | `30cb8abd827c467a67b9b93c86ff525423cf0e4f` | 双架构构建验收、PE/SHA256/smoke 证据清单 |
+| M4 | 本分支 HEAD（待联审后合并） | 可复跑验收、候选独有失败证明、最终交接 |
+
+最终分支：`codex/hy4-windows-verification`，仅本地提交，待联审后合并。
+
+## 交付物
+
+- `scripts/verify-windows.ps1`：主入口（工作树/SHA/基线/输出/档位/有限超时）。
+- `scripts/verify/lib.ps1`：运行器、状态分类、对账、internal/vet、环境指纹。
+- `scripts/verify/build-acceptance.ps1`：复用 `scripts/build.ps1` 的双架构产物验收。
+- `scripts/verify/selftest.ps1` + `scripts/verify/fixtures/fake-go.ps1`：工具自身回归（9/9）。
+- `scripts/verify/candidate-only-proof.ps1`：候选独有失败检出证明（临时变体，自动清理）。
+- `tasks/hy4-windows-verification/README.md`：可复制的快速/完整命令、退出码、报告结构、未验范围、三线复用。
+- `tasks/hy4-windows-verification/M1.md`、`M2.md`、`M3.md`：各阶段实测记录。
+- `tasks/hy4-windows-verification/evidence/`：真实测试报告、原始 go test -json 日志、构建清单。
+
+## 基线与环境
+
+- 基线 SHA：`f47561e0859496d959a83ebae748309044d149aa`（HEAD 校验通过）。
+- 两个独立工作树：`worktree`（候选）与 `baseline-worktree`（detached 基线）。
+- 实测环境：Go 1.26.1 windows/amd64，Windows 11 专业版，PowerShell 5.1，Session=Console，Desktop=available，20 核。
+
+## 真实测试报告
+
+### 快速档双工作树基线（evidence/m1）
+
+- 15 个代表性用例（含三个既有问题样本），两侧均 **13 pass / 1 fail / 1 skip**。
+- 三个问题样本本机实测：`TestReviewSQLShowsCurrentTabAfterAddingMany` pass、`TestV4ExpandableRowTogglesOnClickAndDoubleClick` pass、`TestV34UIAObjectDetailLabel` fail（`ui_v34_shell_a11y_windows_test.go:108`，UIA 只读标记缺失）。按本机实测，未照抄旧失败数量。
+- 对账：`CommonFailures=[TestV34UIAObjectDetailLabel]`，候选独有/基线独有/未运行均为空；退出码 1（存在失败，符合预期）。
+
+### 工具自检（evidence/m2）
+
+9/9 场景通过：正常通过、失败、超时挂起、部分日志、无匹配、错误退出码、基础设施不可用、进程树清理、对账分组。历史挂起样本本机实测为 1 pass / 1 skip / 1 fail，无挂起。
+
+### 候选独有失败检出证明（evidence/m4）
+
+向候选工作树临时注入必失败测试 `TestHY4CandidateOnlySentinel`，运行同一对账工具：
+
+- 候选 `fail`、基线 `not_run` → 对账 `CandidateOnly=[TestHY4CandidateOnlySentinel]`、`Detected=true`。
+- 临时测试在 finally 中移除，`SentinelRemoved=true`，工作树无残留。临时变体未进入产品提交。
+
+### 正常主线对账（evidence/m4）
+
+两个隔离工作树用主线实际用例跑同一入口，结果见 `evidence/m4/report.json`。
+
+## 双架构产物（evidence/m3）
+
+构建入口 `scripts/build.ps1`，源码 SHA `75efebacd7bdef6e747c2902fca198c46fd52299`，`buildExit=0`。
+
+| 架构 | PE Machine | 长度 | SHA256 | 冒烟 |
+| --- | --- | --- | --- | --- |
+| x64 | `0x8664` | 24,205,312 | `AA5075FA5F41DAC7C9AC289A966A2103A8D090304A27EDD3B9A442EB11E1F05F` | PASS (`-smoke -render gdi`) |
+| x86 | `0x014C` | 21,872,128 | `BFB69E4684B33F3D0EF7ECB25AA1F01FDC57C94D19C0ED4B64DD3E10663CD006` | PASS (`-smoke -render gdi`) |
+
+两份产物清单均绑定源码 SHA、实际构建参数与工具链；构建前的旧产物被快照，重建后 mtime 变化才算本轮新构建。
+
+## 退出码约定
+
+0=全部通过；1=存在失败/挂起/中断/基础设施不可用；2=HEAD 不符或输入非法；3=候选独有失败或对账不完整。
+
+## 未验证范围与剩余缺项
+
+- **Win7**：未提供 XTLS/go-win7 SDK 与目标补丁级别 go.exe，未执行 Win7 构建；未实际访问目标机，**不宣告 Win7 实机通过**。
+- **目标机/实机项**：Win7/Win10 手测、真实 IME、剪贴板、RDP、读屏、跨 DPI、前台独占对话框等需真实环境另行记录。
+- **StatusBar/凭据**：工具仅做验收与对账，不修改产品代码、现有 UI 用例断言、其他 Agent 分支或真实用户数据。
+- 部分 Start-Process 重定向隐藏进程在本机不暴露 ExitCode，工具以包级 go test -json 事件与自检 PASS/FAIL 标记兜底，并在报告 `ExitCodeSource` 字段如实记录来源，不伪造退出码。
+
+## 干净性确认
+
+- 候选工作树在候选独有失败证明后无 sentinel 残留；最终提交后工作树干净。
+- 未终止用户应用、其他 Agent 进程或全机同名进程；仅按精确 PID 清理本工具启动的进程树。
+- 用户工作区与活动设置未更改；隔离数据目录位于各 OutputDir 下，GOCACHE/GOPATH 保持本机真值。

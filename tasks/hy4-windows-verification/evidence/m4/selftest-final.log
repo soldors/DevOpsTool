@@ -1,0 +1,11 @@
+﻿[PASS] normal-pass: exit=0 statuses=pass,pass
+[PASS] failure: exit=1 status=fail
+[PASS] timeout-hang: exit=KILLED_TIMEOUT timeout=True status=hang
+[PASS] partial-log: exit=2 status=interrupted
+[PASS] no-match: exit=0 status=not_run infra=False
+[PASS] error-exit-code: exit=7 status=pass (status kept from log, exit preserved)
+[PASS] infra-unavailable: exit=1 infra=True status=infra
+[PASS] process-tree-cleanup: childPid=72700 alive=False
+[PASS] reconcile-groups: commonFail=T2 candOnly=T6 baseOnly=T3 notRun=T7
+SELFTEST total=9 passed=9 failed=0
+EXIT=0
