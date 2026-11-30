@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -298,4 +299,97 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 		count++
 	}
 	return count, rows.Err()
+}
+
+// ImportRows 事务批量参数化导入；返回写入行数。
+func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+	pool, err := a.OpenPool(ctx, t, s)
+	if err != nil {
+		return 0, err
+	}
+	conn, err := pool.Conn(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Release()
+	pgconn := conn.Conn()
+	var tx pgx.Tx
+	if useTx {
+		tx, err = pgconn.Begin(ctx)
+		if err != nil {
+			return 0, err
+		}
+	}
+	exec := func(sql string, args []any) error {
+		if tx != nil {
+			_, e := tx.Exec(ctx, sql, args...)
+			return e
+		}
+		_, e := pgconn.Exec(ctx, sql, args...)
+		return e
+	}
+	if batch < 1 {
+		batch = 500
+	}
+	written, skipped := 0, 0
+	for start := 0; start < len(rows); start += batch {
+		end := min(len(rows), start+batch)
+		var b strings.Builder
+		b.WriteString("INSERT INTO " + qualified + " (")
+		for i, col := range columns {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(`"` + strings.ReplaceAll(col, `"`, `""`) + `"`)
+		}
+		b.WriteString(") VALUES ")
+		args := make([]any, 0, (end-start)*len(columns))
+		argN := 1
+		for r := start; r < end; r++ {
+			if r > start {
+				b.WriteString(", ")
+			}
+			b.WriteString("(")
+			for ci := range columns {
+				if ci > 0 {
+					b.WriteString(", ")
+				}
+				b.WriteString(fmt.Sprintf("$%d", argN))
+				argN++
+				v := ""
+				if ci < len(rows[r]) {
+					v = rows[r][ci]
+				}
+				if v == "" {
+					args = append(args, nil)
+				} else {
+					args = append(args, v)
+				}
+			}
+			b.WriteString(")")
+		}
+		if err := exec(b.String(), args); err != nil {
+			skipped += end - start
+			if progress != nil {
+				progress(written, skipped, err.Error())
+			}
+			if !continueOnError {
+				if tx != nil {
+					_ = tx.Rollback(ctx)
+				}
+				return written, err
+			}
+			continue
+		}
+		written += end - start
+		if progress != nil {
+			progress(written, skipped, "")
+		}
+	}
+	if tx != nil {
+		if err := tx.Commit(ctx); err != nil {
+			return written, err
+		}
+	}
+	return written, nil
 }

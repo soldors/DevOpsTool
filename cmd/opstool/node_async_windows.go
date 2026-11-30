@@ -281,7 +281,8 @@ func (d *nativeWindow) runGlobalSearch() {
 	}
 	n := m.searchNode
 	dialect := d.nodeDialect(n)
-	sql := sqlident.SearchSQL(dialect, keyword, true, true, true, false)
+	f := m.searchFilters
+	sql := sqlident.SearchSQL(dialect, keyword, f[0], f[1], f[2], false)
 	m.searchBusy = true
 	invalidatePopup(m.hwnd, nil)
 	go func() {
@@ -374,4 +375,82 @@ func (d *nativeWindow) paintSearch(dc uintptr, r wapi.RECT, p nativePainter, pal
 	p.textCenter(dc, noR, p.bodyStrong, pal.Text2, "取消")
 	aaFillRoundRect(dc, p, okR, px(6), pal.Accent)
 	p.textCenter(dc, okR, p.bodyStrong, rgb(255, 255, 255), "打开")
+}
+
+// runImport 后台事务批量导入（参数化、可取消、可跳过错误行）。
+func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, headers []string, rows [][]string, clear bool, dialect string, batch int, tx bool, skipErrors bool) {
+	if d.live == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(d.live.ctx)
+	subtitle := fmt.Sprintf("%s · 目标 %s · 共 %d 行", d.nodeContextLabel(n), table, len(rows))
+	d.showModal(modalProgress, "导入数据", subtitle, "", "", false, "", "", "", nil)
+	if d.modal.open {
+		d.modal.onCancel = cancel
+	}
+	go func() {
+		defer cancel()
+		qualified := sqlident.QuoteQualified(dialect, n.entry.Schema, table)
+		if createSQL != "" {
+			if err := d.streamNodeRows(ctx, n, createSQL, func(_, _ []string) error { return nil }); err != nil {
+				d.postToUI(func() { d.closeModal(); d.setToast("建表失败：" + err.Error()) })
+				return
+			}
+		}
+		if clear {
+			if err := d.streamNodeRows(ctx, n, "TRUNCATE TABLE "+qualified+";", func(_, _ []string) error { return nil }); err != nil {
+				d.postToUI(func() { d.closeModal(); d.setToast("清空目标表失败：" + err.Error()) })
+				return
+			}
+		}
+		rec, ok := d.live.assets.Get(core.AssetID(n.asset))
+		if !ok {
+			d.postToUI(func() { d.closeModal(); d.setToast("连接不存在") })
+			return
+		}
+		target := rec.Target()
+		if n.entry.Database != "" {
+			target.Database = n.entry.Database
+		}
+		secrets, err := d.live.creds.Resolve(ctx, rec.CredentialRef)
+		if err != nil {
+			d.postToUI(func() { d.closeModal(); d.setToast("无法读取连接凭据") })
+			return
+		}
+		progress := func(done, skipped int, msg string) {
+			d.postToUI(func() {
+				if d.modal.open && d.modal.kind == modalProgress {
+					d.modal.progressDone = done
+					d.modal.progressSkip = skipped
+					if msg != "" {
+						d.modal.progressErr = msg
+					}
+					invalidatePopup(d.modal.hwnd, nil)
+				}
+			})
+		}
+		var written int
+		if target.Driver == core.DriverMSSQL {
+			a := mssql.New()
+			defer a.Close()
+			written, err = a.ImportRows(ctx, target, secrets, qualified, headers, rows, batch, tx, skipErrors, progress)
+		} else {
+			a := postgres.New()
+			defer func() { _ = a.Close(context.Background()) }()
+			written, err = a.ImportRows(ctx, target, secrets, qualified, headers, rows, batch, tx, skipErrors, progress)
+		}
+		d.postToUI(func() {
+			d.closeModal()
+			if ctx.Err() != nil {
+				d.setToast("导入已取消，当前批次已回滚")
+				return
+			}
+			if err != nil {
+				d.setToast("导入失败：" + err.Error())
+				return
+			}
+			d.setToast(fmt.Sprintf("导入完成：写入 %d 行", written))
+			d.refreshNodeParent(n)
+		})
+	}()
 }

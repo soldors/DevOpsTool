@@ -830,3 +830,88 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	}
 	return count, rows.Err()
 }
+
+// ImportRows 事务批量参数化导入（SQL Server @pN 占位符）。
+func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+	db, err := pooledDB(ctx, t, s)
+	if err != nil {
+		return 0, err
+	}
+	var tx *sql.Tx
+	if useTx {
+		tx, err = db.BeginTx(ctx, nil)
+		if err != nil {
+			return 0, err
+		}
+	}
+	if batch < 1 {
+		batch = 500
+	}
+	written, skipped := 0, 0
+	for start := 0; start < len(rows); start += batch {
+		end := min(len(rows), start+batch)
+		var b strings.Builder
+		b.WriteString("INSERT INTO " + qualified + " (")
+		for i, col := range columns {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString("[" + strings.ReplaceAll(col, "]", "]]") + "]")
+		}
+		b.WriteString(") VALUES ")
+		args := make([]any, 0, (end-start)*len(columns))
+		argN := 1
+		for r := start; r < end; r++ {
+			if r > start {
+				b.WriteString(", ")
+			}
+			b.WriteString("(")
+			for ci := range columns {
+				if ci > 0 {
+					b.WriteString(", ")
+				}
+				b.WriteString(fmt.Sprintf("@p%d", argN))
+				argN++
+				v := ""
+				if ci < len(rows[r]) {
+					v = rows[r][ci]
+				}
+				if v == "" {
+					args = append(args, nil)
+				} else {
+					args = append(args, v)
+				}
+			}
+			b.WriteString(")")
+		}
+		var execErr error
+		if tx != nil {
+			_, execErr = tx.ExecContext(ctx, b.String(), args...)
+		} else {
+			_, execErr = db.ExecContext(ctx, b.String(), args...)
+		}
+		if execErr != nil {
+			skipped += end - start
+			if progress != nil {
+				progress(written, skipped, execErr.Error())
+			}
+			if !continueOnError {
+				if tx != nil {
+					_ = tx.Rollback()
+				}
+				return written, execErr
+			}
+			continue
+		}
+		written += end - start
+		if progress != nil {
+			progress(written, skipped, "")
+		}
+	}
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return written, err
+		}
+	}
+	return written, nil
+}

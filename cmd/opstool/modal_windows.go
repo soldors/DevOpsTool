@@ -18,35 +18,42 @@ const (
 	modalInput modalKind = iota + 1
 	modalStrong
 	modalSearch
+	modalProgress
 )
 
 type modalDialog struct {
-	hwnd        uintptr
-	edit        uintptr
-	open        bool
-	kind        modalKind
-	title       string
-	subtitle    string
-	checkLabel  string
-	checked     bool
-	preview     string
-	dangerHint  string
-	okLabel     string
-	okRect      wapi.RECT
-	noRect      wapi.RECT
-	checkRect   wapi.RECT
-	hover       int
-	altLabel    string
-	altRect     wapi.RECT
-	onAlt       func(value string)
-	require     string
-	onOK        func(value string, checked bool)
-	searchHits  []searchHit
-	searchSel   int
-	searchBusy  bool
-	searchNode  *explorerNode
-	searchTimer *time.Timer
-	searchRects []wapi.RECT
+	hwnd          uintptr
+	edit          uintptr
+	open          bool
+	kind          modalKind
+	title         string
+	subtitle      string
+	checkLabel    string
+	checked       bool
+	preview       string
+	dangerHint    string
+	okLabel       string
+	okRect        wapi.RECT
+	noRect        wapi.RECT
+	checkRect     wapi.RECT
+	hover         int
+	altLabel      string
+	altRect       wapi.RECT
+	onAlt         func(value string)
+	require       string
+	onOK          func(value string, checked bool)
+	searchHits    []searchHit
+	searchSel     int
+	searchBusy    bool
+	searchNode    *explorerNode
+	searchTimer   *time.Timer
+	searchRects   []wapi.RECT
+	searchFilters [3]bool
+	chipRects     [3]wapi.RECT
+	progressDone  int
+	progressSkip  int
+	progressErr   string
+	onCancel      func()
 }
 
 var (
@@ -88,6 +95,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalSearch {
 		width, height = d.px(760), d.px(520)
 	}
+	if kind == modalProgress {
+		width, height = d.px(560), d.px(320)
+	}
 	var main wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
@@ -113,6 +123,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		checkLabel: checkLabel, checked: checked, preview: preview, require: require, okLabel: okLabel, onOK: onOK}
 	if kind == modalSearch {
 		d.modal.okLabel = "打开"
+		d.modal.searchFilters = [3]bool{true, true, true}
 	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
@@ -250,7 +261,11 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			hover := -1
-			if inside(d.modal.okRect, x, y) {
+			if d.modal.kind == modalProgress {
+				if inside(d.modal.noRect, x, y) {
+					hover = 0
+				}
+			} else if inside(d.modal.okRect, x, y) {
 				hover = 1
 			} else if inside(d.modal.noRect, x, y) {
 				hover = 0
@@ -267,6 +282,14 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			if d.modal.kind == modalSearch {
+				for i, chip := range d.modal.chipRects {
+					if inside(chip, x, y) {
+						d.modal.searchFilters[i] = !d.modal.searchFilters[i]
+						d.runGlobalSearch()
+						invalidatePopup(hwnd, nil)
+						return 0
+					}
+				}
 				for i, rect := range d.modal.searchRects {
 					if inside(rect, x, y) {
 						if d.modal.searchSel == i {
@@ -282,6 +305,13 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			if inside(d.modal.checkRect, x, y) && d.modal.checkLabel != "" {
 				d.modal.checked = !d.modal.checked
 				invalidatePopup(hwnd, nil)
+				return 0
+			}
+			if d.modal.kind == modalProgress {
+				if d.modal.onCancel != nil {
+					d.modal.onCancel()
+				}
+				d.closeModal()
 				return 0
 			}
 			if d.modal.hover == 0 {
