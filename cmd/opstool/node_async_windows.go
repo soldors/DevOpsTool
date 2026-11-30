@@ -531,9 +531,12 @@ func (d *nativeWindow) openImportWizard(n *explorerNode, path string, headers []
 		m.wizardTypes[i] = datatransfer.ColumnSQLType(dialect, datatransfer.InferColumnType(vals), 64)
 	}
 	m.wizardInclude = make([]bool, len(headers))
+	m.wizardTargets = make([]string, len(headers))
 	for i := range m.wizardInclude {
 		m.wizardInclude[i] = true
+		m.wizardTargets[i] = headers[i]
 	}
+	m.wizardRename = -1
 	defaultName := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	wapi.SendMessageW(m.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(defaultName))))
 	m.wizardBatch = 500
@@ -585,9 +588,13 @@ func (d *nativeWindow) startWizardImport() {
 		}
 	}
 	if len(headers) == 0 {
-		for i, h := range m.wizardHeaders {
+		for i := range m.wizardHeaders {
 			if i < len(m.wizardInclude) && m.wizardInclude[i] {
-				headers = append(headers, h)
+				name := m.wizardHeaders[i]
+				if i < len(m.wizardTargets) && m.wizardTargets[i] != "" {
+					name = m.wizardTargets[i]
+				}
+				headers = append(headers, name)
 				types = append(types, m.wizardTypes[i])
 				idxMap = append(idxMap, i)
 			}
@@ -656,8 +663,10 @@ func (d *nativeWindow) nextWizardSheet() {
 		m.wizardTypes[i] = datatransfer.ColumnSQLType(dialect, datatransfer.InferColumnType(vals), 64)
 	}
 	m.wizardInclude = make([]bool, len(header))
+	m.wizardTargets = make([]string, len(header))
 	for i := range m.wizardInclude {
 		m.wizardInclude[i] = true
+		m.wizardTargets[i] = header[i]
 	}
 	invalidatePopup(m.hwnd, nil)
 }

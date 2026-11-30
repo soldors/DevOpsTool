@@ -54,6 +54,8 @@ type modalDialog struct {
 	searchFilters   [3]bool
 	chipRects       [3]wapi.RECT
 	wizardTypeRects []wapi.RECT
+	wizardTargets   []string
+	wizardRename    int
 	progressDone    int
 	progressSkip    int
 	progressErr     string
@@ -347,6 +349,14 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					return 0
 				}
 				if m.wizardStep == 1 {
+					if m.wizardRename >= 0 && inside(m.okRect, x, y) {
+						if m.wizardRename < len(m.wizardTargets) {
+							m.wizardTargets[m.wizardRename] = strings.TrimSpace(d.modalValue())
+						}
+						m.wizardRename = -1
+						invalidatePopup(hwnd, nil)
+						return 0
+					}
 					for i, rect := range m.wizardTypeRects {
 						if inside(rect, x, y) && i < len(m.wizardTypes) {
 							types := []string{"BIGINT", "DECIMAL(18,4)", "DATE", "DATETIME2", "NVARCHAR(200)", "TEXT"}
@@ -362,11 +372,19 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 						}
 					}
 					for i, rect := range m.searchRects {
-						if inside(rect, x, y) && i < len(m.wizardInclude) {
-							m.wizardInclude[i] = !m.wizardInclude[i]
-							invalidatePopup(hwnd, nil)
-							return 0
+						if !inside(rect, x, y) {
+							continue
 						}
+						if x < rect.Left+px(18) && i < len(m.wizardInclude) {
+							m.wizardInclude[i] = !m.wizardInclude[i]
+						} else if i < len(m.wizardTargets) {
+							m.wizardRename = i
+							wapi.SendMessageW(m.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(m.wizardTargets[i]))))
+							wapi.SendMessageW(m.edit, 0x00B1, 0, ^uintptr(0))
+							d.modal.wizardLog = append(d.modal.wizardLog, "编辑第 "+fmt.Sprint(i+1)+" 列目标名，输入后点击“下一步”保存")
+						}
+						invalidatePopup(hwnd, nil)
+						return 0
 					}
 				}
 				if m.wizardStep == 2 {
@@ -656,7 +674,11 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 			} else {
 				aaStrokeRoundRect(dc, p, box(row.Left, row.Top+px(7), px(12), px(12)), px(3), pal.BorderStrong, 1)
 			}
-			p.textLeft(dc, box(row.Left+px(20), row.Top, px(260), px(24)), p.body, pal.Text, m.wizardHeaders[i])
+			name := m.wizardHeaders[i]
+			if i < len(m.wizardTargets) {
+				name = m.wizardTargets[i]
+			}
+			p.textLeft(dc, box(row.Left+px(20), row.Top, px(260), px(24)), p.body, pal.Text, name)
 			typeR := box(row.Left+px(300), row.Top, px(180), px(24))
 			p.textLeft(dc, typeR, p.status, pal.Text2, m.wizardTypes[i])
 			m.searchRects = append(m.searchRects, row)
