@@ -1,0 +1,380 @@
+{"Time":"2026-11-30T13:04:34.9947016+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:04:36.5847851+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus"}
+{"Time":"2026-11-30T13:04:36.5847851+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus","Output":"=== RUN   TestV33ModuleSwitchRestoresFocus\n"}
+
+{"Time":"2026-11-30T13:04:44.018556+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:04:44.6066435+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ReflowKeepsFocus"}
+{"Time":"2026-11-30T13:04:44.6066435+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ReflowKeepsFocus","Output":"=== RUN   TestV33ReflowKeepsFocus\n"}
+
+{"Time":"2026-11-30T13:04:55.1981761+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:05:03.6093019+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:05:09.0509559+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:05:21.2926+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:05:21.846786+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34DarkGrid"}
+{"Time":"2026-11-30T13:05:21.846786+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DarkGrid","Output":"=== RUN   TestV34DarkGrid\n"}
+
+{"Time":"2026-11-30T13:05:29.8081568+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:05:30.1876293+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34DetailAfterReorder"}
+{"Time":"2026-11-30T13:05:30.1876293+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailAfterReorder","Output":"=== RUN   TestV34DetailAfterReorder\n"}
+
+{"Time":"2026-11-30T13:05:36.128955+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:05:52.1379766+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:06:00.8802072+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:06:09.685272+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:06:17.849454+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:06:27.1571756+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:06:39.4928637+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:06:48.208719+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:07:07.3890997+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+
+
+
+{"Time":"2026-11-30T13:08:00.1047197+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:08:08.6227978+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:08:18.2994916+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:08:27.6089516+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+{"Time":"2026-11-30T13:08:54.1647364+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:09:02.1660557+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+
+
+{"Time":"2026-11-30T13:09:45.1291286+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:09:54.1810393+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+{"Time":"2026-11-30T13:10:20.5646313+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:10:39.8054863+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:10:40.5198583+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34Simulated150"}
+{"Time":"2026-11-30T13:10:40.5198583+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34Simulated150","Output":"=== RUN   TestV34Simulated150\n"}
+
+
+{"Time":"2026-11-30T13:10:57.8694928+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:10:58.3813567+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34StripCompact760"}
+{"Time":"2026-11-30T13:10:58.3813567+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34StripCompact760","Output":"=== RUN   TestV34StripCompact760\n"}
+
+
+{"Time":"2026-11-30T13:11:12.7337945+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:11:13.223702+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34StripHighDPI"}
+{"Time":"2026-11-30T13:11:13.2242786+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34StripHighDPI","Output":"=== RUN   TestV34StripHighDPI\n"}
+
+
+{"Time":"2026-11-30T13:11:30.3688309+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:11:48.1815032+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:12:05.8384483+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:12:23.542387+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:12:23.9093319+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus"}
+{"Time":"2026-11-30T13:12:23.9093319+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV33ModuleSwitchRestoresFocus","Output":"=== RUN   TestV33ModuleSwitchRestoresFocus\n"}
+
+
+{"Time":"2026-11-30T13:12:42.2791123+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:12:42.71607+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34CloseButtonHit"}
+{"Time":"2026-11-30T13:12:42.71607+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34CloseButtonHit","Output":"=== RUN   TestV34CloseButtonHit\n"}
+
+
+{"Time":"2026-11-30T13:12:58.8971898+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:12:59.4046761+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34CompactGrid"}
+{"Time":"2026-11-30T13:12:59.4046761+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34CompactGrid","Output":"=== RUN   TestV34CompactGrid\n"}
+
+
+{"Time":"2026-11-30T13:13:16.069514+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:13:33.4447464+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:13:33.9620163+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact"}
+{"Time":"2026-11-30T13:13:33.9620163+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"=== RUN   TestV34DetailCompact\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"panic: test timed out after 4s\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\trunning tests:\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\t\tTestV34DetailCompact (4s)\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"goroutine 18 [running]:\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"testing.(*M).startAlarm.func1()\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2802 +0x34b\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"created by time.goFunc\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/time/sleep.go:215 +0x2d\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"goroutine 1 [chan receive, locked to thread]:\n"}
+{"Time":"2026-11-30T13:13:37.9652281+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"testing.(*T).Run(0x1975ad1c8200, {0x7ff77e20064d?, 0x1975ad3a1b38?}, 0x7ff77e264678)\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2109 +0x4c7\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"testing.runTests.func1(0x1975ad1c8200)\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2585 +0x37\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"testing.tRunner(0x1975ad1c8200, 0x1975ad3a1c58)\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2036 +0xc3\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"testing.runTests({0x7ff77e1eca2e, 0x7}, {0x7ff77e1fe82c, 0x13}, 0x1975ad1d0498, {0x7ff77ed45600, 0x489, 0x489}, {0xc2bb5f607946394c, 0xeef71fa5, ...})\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2583 +0x4f0\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"testing.(*M).Run(0x1975ad228aa0)\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2443 +0x6ac\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"main.main()\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\t_testmain.go:2366 +0x9b\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"goroutine 8 [syscall]:\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"syscall.syscalln(0x1975ad30fa50?, 0x1975ad30fa58?, {0x1975ad30a7c8?, 0x1aaff482bc8?, 0x1aada0b8420?})\n"}
+{"Time":"2026-11-30T13:13:37.9657367+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e\n"}
+{"Time":"2026-11-30T13:13:37.9662946+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"syscall.SyscallN(0x1975ad30a7c8?, {0x1975ad30a7c8?, 0x0?, 0x7ff77e096880?})\n"}
+{"Time":"2026-11-30T13:13:37.9662946+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e\n"}
+{"Time":"2026-11-30T13:13:37.9662946+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"golang.org/x/sys/windows.(*Proc).Call(0x7ff77d60fa65?, {0x1975ad30a7c8?, 0x7ff77e0968e0?, 0x1aaa1691e01?})\n"}
+{"Time":"2026-11-30T13:13:37.9662946+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Users/admin/go/pkg/mod/golang.org/x/sys@v0.50.0/windows/dll_windows.go:166 +0x1c\n"}
+{"Time":"2026-11-30T13:13:37.9662946+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"golang.org/x/sys/windows.(*LazyProc).Call(0x7ff77ed26bc0, {0x1975ad30a7c8, 0x3, 0x3})\n"}
+{"Time":"2026-11-30T13:13:37.9662946+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Users/admin/go/pkg/mod/golang.org/x/sys@v0.50.0/windows/dll_windows.go:316 +0x4a\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"opstool/cmd/opstool.nativePainter.fill({0xffffffff9a0a3182, 0x10a308b, 0x7e0a3082, 0x310a4a39, 0xffffffff990a2d64, 0x360a3060, 0xffffffffb70a2c6a, 0xffffffffcd0a3076, 0xffffffff850a2c99, 0xffffffffcb0a307d, ...}, ...)\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/chrome_windows.go:151 +0x105\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"opstool/cmd/opstool.nativePainter.fillRect(...)\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/draw_windows.go:31\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"opstool/cmd/opstool.(*nativeWindow).paintSessionBar(_, _, {{0x0, 0x0, 0x3c0, 0x280}, {0x0, 0x0, 0x3c0, 0x34}, ...})\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/paint_sql_windows.go:394 +0x194\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"opstool/cmd/opstool.(*nativeWindow).paintSQL(_, _, {{0x0, 0x0, 0x3c0, 0x280}, {0x0, 0x0, 0x3c0, 0x34}, ...})\n"}
+{"Time":"2026-11-30T13:13:37.9668361+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/paint_sql_windows.go:54 +0x44e\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"opstool/cmd/opstool.(*nativeWindow).paintFrame(0x1975ad3e0008, 0xfffffffff70130b8, {0x0?, 0x0?, 0x3c0?, 0x34?}, 0x0?)\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/chrome_windows.go:238 +0x451\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"opstool/cmd/opstool.v34paintAt(0x1975ad1c8400?, 0x1975ad3e0008, 0xfffffffff70130b8, 0x3c0, 0x280)\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/ui_v34_sql_detail2_windows_test.go:16 +0x125\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"opstool/cmd/opstool.TestV34DetailCompact(0x1975ad1c8400)\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/ui_v34_sql_detail2_windows_test.go:118 +0x99\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"testing.tRunner(0x1975ad1c8400, 0x7ff77e264678)\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2036 +0xc3\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-11-30T13:13:37.9673914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailCompact","Output":"\tC:/Program Files/Go/src/testing/testing.go:2101 +0x4a9\n"}
+{"Time":"2026-11-30T13:13:37.9933876+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t4.548s\n"}
+{"Time":"2026-11-30T13:13:37.9933876+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":4.549}
+
+
+{"Time":"2026-11-30T13:13:51.2015116+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:13:51.6565355+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI"}
+{"Time":"2026-11-30T13:13:51.6565355+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"=== RUN   TestV34DetailHighDPI\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"panic: test timed out after 4s\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\trunning tests:\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\t\tTestV34DetailHighDPI (4s)\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"goroutine 34 [running]:\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"testing.(*M).startAlarm.func1()\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2802 +0x34b\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"created by time.goFunc\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/time/sleep.go:215 +0x2d\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"goroutine 1 [chan receive, locked to thread]:\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"testing.(*T).Run(0x3ed608d7c200, {0x7ff7ea430675?, 0x3ed608f47b38?}, 0x7ff7ea494688)\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2109 +0x4c7\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"testing.runTests.func1(0x3ed608d7c200)\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2585 +0x37\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"testing.tRunner(0x3ed608d7c200, 0x3ed608f47c58)\n"}
+{"Time":"2026-11-30T13:13:55.6588463+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2036 +0xc3\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"testing.runTests({0x7ff7ea41ca2e, 0x7}, {0x7ff7ea42e82c, 0x13}, 0x3ed608d840f0, {0x7ff7eaf75600, 0x489, 0x489}, {0xc2bb5f64e719e214, 0xef135841, ...})\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2583 +0x4f0\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"testing.(*M).Run(0x3ed608ddc3c0)\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2443 +0x6ac\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"main.main()\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\t_testmain.go:2366 +0x9b\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"goroutine 5 [syscall]:\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"syscall.syscalln(0x0?, 0x0?, {0x3ed608f8c9a8?, 0x260e77099a0?, 0x260a22f7b48?})\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"syscall.SyscallN(0x3ed608f8c9a8?, {0x3ed608f8c9a8?, 0x0?, 0x7ff7e9fa43e2?})\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"golang.org/x/sys/windows.(*Proc).Call(0x7ff7e983fa65?, {0x3ed608f8c9a8?, 0x7ff7ea2c68e0?, 0x1?})\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Users/admin/go/pkg/mod/golang.org/x/sys@v0.50.0/windows/dll_windows.go:166 +0x1c\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"golang.org/x/sys/windows.(*LazyProc).Call(0x7ff7eaf56bc0, {0x3ed608f8c9a8, 0x3, 0x3})\n"}
+{"Time":"2026-11-30T13:13:55.6593838+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Users/admin/go/pkg/mod/golang.org/x/sys@v0.50.0/windows/dll_windows.go:316 +0x4a\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.nativePainter.fill({0x30a306d, 0x180a3077, 0xf0a1ff4, 0xffffffffa70a1fc7, 0xffffffffc30a1fb9, 0x680a1fb3, 0xffffffffe70a1fae, 0xffffffff820a1f9a, 0x2e0a1f5e, 0x790a1f4b, ...}, ...)\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/chrome_windows.go:151 +0x105\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.nativePainter.fillRect(...)\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/draw_windows.go:31\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.nativePainter.vLine(...)\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/draw_windows.go:67\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.(*nativeWindow).paintSQLSessionTabs(0x3ed608f80008, 0x4a014638, {0x8f8c930?, 0x3ed6?, 0xea419e1c?, 0x7ff7?})\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/paint_sql_windows.go:573 +0x1d5d\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.(*nativeWindow).paintSessionBar(_, _, {{0x0, 0x0, 0x578, 0x384}, {0x0, 0x0, 0x578, 0x4e}, ...})\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/paint_sql_windows.go:422 +0x6e5\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.(*nativeWindow).paintSQL(_, _, {{0x0, 0x0, 0x578, 0x384}, {0x0, 0x0, 0x578, 0x4e}, ...})\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/paint_sql_windows.go:54 +0x44e\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.(*nativeWindow).paintFrame(0x3ed608f80008, 0x4a014638, {0x0?, 0x0?, 0x578?, 0x4e?}, 0x0?)\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/chrome_windows.go:238 +0x451\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.v34paintAt(0x7ff7eaf56a80?, 0x3ed608f80008, 0x4a014638, 0x578, 0x384)\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/ui_v34_sql_detail2_windows_test.go:16 +0x125\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"opstool/cmd/opstool.TestV34DetailHighDPI(0x3ed608d7c400)\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/ui_v34_sql_detail2_windows_test.go:183 +0x3cc\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"testing.tRunner(0x3ed608d7c400, 0x7ff7ea494688)\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2036 +0xc3\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-11-30T13:13:55.6599261+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHighDPI","Output":"\tC:/Program Files/Go/src/testing/testing.go:2101 +0x4a9\n"}
+{"Time":"2026-11-30T13:13:55.6766902+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t4.475s\n"}
+{"Time":"2026-11-30T13:13:55.6766902+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":4.475}
+
+
+{"Time":"2026-11-30T13:14:09.4424929+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:14:09.995182+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34DetailHitView"}
+{"Time":"2026-11-30T13:14:09.995182+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailHitView","Output":"=== RUN   TestV34DetailHitView\n"}
+
+
+{"Time":"2026-11-30T13:14:30.4822086+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+{"Time":"2026-11-30T13:14:53.9772349+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:14:54.6745776+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34DetailStaleObject"}
+{"Time":"2026-11-30T13:14:54.6745776+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34DetailStaleObject","Output":"=== RUN   TestV34DetailStaleObject\n"}
+
+
+{"Time":"2026-11-30T13:15:14.9415359+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:15:20.0328914+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+{"Time":"2026-11-30T13:15:45.6332551+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+{"Time":"2026-11-30T13:16:11.6096816+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:16:12.1875029+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34HistoryCloseFocus"}
+{"Time":"2026-11-30T13:16:12.1875029+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34HistoryCloseFocus","Output":"=== RUN   TestV34HistoryCloseFocus\n"}
+
+
+
+{"Time":"2026-11-30T13:16:38.3359588+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:16:38.8496672+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardExport"}
+{"Time":"2026-11-30T13:16:38.8496672+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34KeyboardExport","Output":"=== RUN   TestV34KeyboardExport\n"}
+
+
+{"Time":"2026-11-30T13:16:58.5398673+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:16:59.013339+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34ModalConnPicker"}
+{"Time":"2026-11-30T13:16:59.0138555+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ModalConnPicker","Output":"=== RUN   TestV34ModalConnPicker\n"}
+
+{"Time":"2026-11-30T13:17:04.1180054+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:17:25.8776699+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:17:30.1177049+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:17:52.3073904+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+{"Time":"2026-11-30T13:17:57.4034009+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+
+{"Time":"2026-11-30T13:18:23.6495108+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:18:24.2497652+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34Simulated150"}
+{"Time":"2026-11-30T13:18:24.2497652+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34Simulated150","Output":"=== RUN   TestV34Simulated150\n"}
+
+
+{"Time":"2026-11-30T13:18:39.3449933+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:18:39.7728234+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34StripCompact760"}
+{"Time":"2026-11-30T13:18:39.7733408+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34StripCompact760","Output":"=== RUN   TestV34StripCompact760\n"}
+{"Time":"2026-11-30T13:18:42.8095571+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34StripCompact760","Output":"--- PASS: TestV34StripCompact760 (3.04s)\n"}
+{"Time":"2026-11-30T13:18:42.8095571+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34StripCompact760","Elapsed":3.04}
+{"Time":"2026-11-30T13:18:42.8095571+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-30T13:18:42.821513+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t3.477s\n"}
+{"Time":"2026-11-30T13:18:42.821513+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":3.477}
+
+
+{"Time":"2026-11-30T13:18:56.7367843+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:18:57.1493031+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34StripHighDPI"}
+{"Time":"2026-11-30T13:18:57.1493031+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34StripHighDPI","Output":"=== RUN   TestV34StripHighDPI\n"}
+
+{"Time":"2026-11-30T13:19:06.8826363+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:19:07.3776945+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34StripLongConnectionName"}
+{"Time":"2026-11-30T13:19:07.3776945+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34StripLongConnectionName","Output":"=== RUN   TestV34StripLongConnectionName\n"}
+
+
+{"Time":"2026-11-30T13:19:19.8445105+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:19:20.163354+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache"}
+{"Time":"2026-11-30T13:19:20.163354+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"=== RUN   TestV34ThemeSwitchCache\n"}
+{"Time":"2026-11-30T13:19:24.1649825+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"panic: test timed out after 4s\n"}
+{"Time":"2026-11-30T13:19:24.1649825+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\trunning tests:\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\t\tTestV34ThemeSwitchCache (4s)\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"goroutine 18 [running]:\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"testing.(*M).startAlarm.func1()\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2802 +0x34b\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"created by time.goFunc\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/time/sleep.go:215 +0x2d\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"goroutine 1 [chan receive, locked to thread]:\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"testing.(*T).Run(0x1925eac42200, {0x7ff68dbd6efa?, 0x1925eae1bb38?}, 0x7ff68dc34a50)\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2109 +0x4c7\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"testing.runTests.func1(0x1925eac42200)\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2585 +0x37\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"testing.tRunner(0x1925eac42200, 0x1925eae1bc58)\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2036 +0xc3\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"testing.runTests({0x7ff68dbbca2e, 0x7}, {0x7ff68dbce82c, 0x13}, 0x1925eac4a498, {0x7ff68e715600, 0x489, 0x489}, {0xc2bb5fb709ac3c68, 0xeee4cd69, ...})\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2583 +0x4f0\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"testing.(*M).Run(0x1925eaca2be0)\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2443 +0x6ac\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"main.main()\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\t_testmain.go:2366 +0x9b\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"goroutine 8 [syscall]:\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"syscall.syscalln(0x0?, 0x5?, {0x1925eaf10300?, 0x255d62b1228?, 0x2558c467b48?})\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e\n"}
+{"Time":"2026-11-30T13:19:24.1652898+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"syscall.SyscallN(0x1925eaf10300?, {0x1925eaf10300?, 0x0?, 0x1925eae8e5c0?})\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"golang.org/x/sys/windows.(*Proc).Call(0x7ff68cfdfa65?, {0x1925eaf10300?, 0x7ff68da667c0?, 0x1925ead9c701?})\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Users/admin/go/pkg/mod/golang.org/x/sys@v0.50.0/windows/dll_windows.go:166 +0x1c\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"golang.org/x/sys/windows.(*LazyProc).Call(0x1925eae2c360, {0x1925eaf10300, 0xb, 0xb})\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Users/admin/go/pkg/mod/golang.org/x/sys@v0.50.0/windows/dll_windows.go:316 +0x4a\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"opstool/cmd/opstool.nativePainter.paintIcon({0xffffffff8b0a673e, 0x4f0a694b, 0xffffffffd60a497b, 0x410a48c1, 0xffffffff950a47fc, 0xffffffffdb0a47a4, 0x100a48f4, 0xffffffff880a6960, 0x300a6748, 0xffffffff8e0a40f2, ...}, ...)\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/icon_antialias_windows.go:117 +0x333\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"opstool/cmd/opstool.iconExport(...)\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/icons_windows.go:258\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"opstool/cmd/opstool.(*nativeWindow).paintResults(_, _, {{0x0, 0x0, 0x500, 0x320}, {0x0, 0x0, 0x500, 0x34}, ...})\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/paint_sql_windows.go:1079 +0x2126\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"opstool/cmd/opstool.(*nativeWindow).paintSQL(_, _, {{0x0, 0x0, 0x500, 0x320}, {0x0, 0x0, 0x500, 0x34}, ...})\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/paint_sql_windows.go:69 +0xa11\n"}
+{"Time":"2026-11-30T13:19:24.1657965+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"opstool/cmd/opstool.(*nativeWindow).paintFrame(0x1925eae82008, 0xffffffffe1013d37, {0xead80008?, 0x1925?, 0xeacf5860?, 0x1925?}, 0x60?)\n"}
+{"Time":"2026-11-30T13:19:24.1663356+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/chrome_windows.go:238 +0x451\n"}
+{"Time":"2026-11-30T13:19:24.1663356+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"opstool/cmd/opstool.TestV34ThemeSwitchCache(0x1925eac42400)\n"}
+{"Time":"2026-11-30T13:19:24.1663356+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tD:/Codes/DevOpsTool/.cache/core-sql-import-reliability/baseline-2f6530bf/cmd/opstool/ui_v34_shell_a11y_windows_test.go:236 +0x78\n"}
+{"Time":"2026-11-30T13:19:24.1663356+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"testing.tRunner(0x1925eac42400, 0x7ff68dc34a50)\n"}
+{"Time":"2026-11-30T13:19:24.1663356+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2036 +0xc3\n"}
+{"Time":"2026-11-30T13:19:24.1663356+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-11-30T13:19:24.1663356+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ThemeSwitchCache","Output":"\tC:/Program Files/Go/src/testing/testing.go:2101 +0x4a9\n"}
+{"Time":"2026-11-30T13:19:24.1809744+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t4.336s\n"}
+{"Time":"2026-11-30T13:19:24.1809744+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":4.336}
+
+
+{"Time":"2026-11-30T13:19:36.6043093+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+
+
+{"Time":"2026-11-30T13:19:52.923391+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-11-30T13:19:53.1865914+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV601SidebarRegistersSearchHits"}
+{"Time":"2026-11-30T13:19:53.1865914+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV601SidebarRegistersSearchHits","Output":"=== RUN   TestV601SidebarRegistersSearchHits\n"}
+{"Time":"2026-11-30T13:19:54.1079887+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV601SidebarRegistersSearchHits","Output":"--- PASS: TestV601SidebarRegistersSearchHits (0.92s)\n"}
+{"Time":"2026-11-30T13:19:54.1087139+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV601SidebarRegistersSearchHits","Elapsed":0.92}
+{"Time":"2026-11-30T13:19:54.1087139+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-11-30T13:19:54.118617+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t1.195s\n"}
+{"Time":"2026-11-30T13:19:54.1190932+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":1.196}

@@ -1,0 +1,6 @@
+=== RUN   TestBaselineXLSXPreservesCellCoordinatesAndBlankRows
+    import_baseline_test.go:47: blank row lost: rows=[[only-b] [last value row]] lines=[2 4]
+--- FAIL: TestBaselineXLSXPreservesCellCoordinatesAndBlankRows (0.00s)
+FAIL
+FAIL	opstool/internal/core/datatransfer	0.022s
+FAIL

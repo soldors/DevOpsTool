@@ -1,0 +1,7 @@
+=== RUN   TestImportWideTableResourceMeasurement
+    import_bench_test.go:130: rows=10000 columns=32 batches=20 maxArgs=16000 maxBatchBytes=171000
+    import_bench_test.go:131: preflight elapsed=284.1505ms totalAlloc=229717144 heapAlloc=1945880
+    import_bench_test.go:132: run elapsed=94.9925ms totalAlloc=61196128 heapAlloc=1055472
+--- PASS: TestImportWideTableResourceMeasurement (0.43s)
+PASS
+ok  	opstool/internal/core/datatransfer	0.455s

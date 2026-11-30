@@ -1,7 +1,7 @@
-// Package mssql 提供 SQL Server 2019+ 的只读目录探索（sys.*）与连接测试。
+// Package mssql provides SQL Server catalog exploration, read-only queries and transactional imports.
+// Import executes only structured plan DDL/DML on explicitly writable targets; it does not change server configuration or authorization.
 //
-// 范围：仅 SELECT 系统目录；不执行 DDL/DML，不改服务配置，不读取业务表数据。
-// 协议：默认 TCP，若 host 形如 np:\\.\pipe\... 或 \\.\pipe\... 则走命名管道（本机默认实例）。
+// Protocol: TCP by default; np:\\.\pipe\... or \\.\pipe\... uses named pipes.
 package mssql
 
 import (
@@ -21,12 +21,12 @@ import (
 	"opstool/internal/core/datatransfer"
 )
 
-// Adapter 是 SQL Server 只读目录适配器（实现 connect.Dialer 与 browse.ExplorerCatalogReader）。
+// Adapter 是 SQL Server 目录、查询与导入适配器。
 type Adapter struct {
 	openDB func(context.Context, core.Target, core.Secrets) (*sql.DB, error)
 }
 
-// New 返回只读适配器。
+// New 返回 SQL Server 适配器。
 func New() *Adapter { return &Adapter{openDB: open} }
 
 func (a *Adapter) open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
@@ -947,85 +947,93 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	return count, rows.Err()
 }
 
-// ImportRowsStream 流式批量参数化导入（SQL Server @pN 占位符）。
-func (a *Adapter) ImportRowsStream(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string), rowError func(line int, err error), rows func(yield func(row []string, line int) error) error) (int, error) {
+// ImportRows 事务批量参数化导入（SQL Server @pN 占位符）。
+func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+	if len(columns) == 0 || len(columns) > datatransfer.ParamsLimit(string(t.Driver))-100 {
+		return 0, core.NewError(core.ErrInvalid, "mssql.import", "导入列数超过参数预算", nil)
+	}
+	if continueOnError {
+		return 0, core.NewError(core.ErrInvalid, "mssql.import", "continueOnError 无法保证跳过结果，已拒绝", nil)
+	}
+	if batch < 1 {
+		batch = 500
+	}
+	batch = datatransfer.BatchRowsForParams(len(columns), string(t.Driver), batch)
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
-		return 0, err
+		return 0, classifyImportError(err, "mssql.import.open", s)
 	}
 	var tx *sql.Tx
 	if useTx {
-		tx, err = db.BeginTx(ctx, nil)
+		tx, err = db.BeginTx(context.WithoutCancel(ctx), nil)
 		if err != nil {
-			return 0, err
+			return 0, classifyImportError(err, "mssql.import.begin", s)
 		}
 	}
-	written, err := datatransfer.ImportStream(ctx, mssqlImportExecer{tx: tx, db: db}, datatransfer.ImportOptions{
-		Dialect:         "mssql",
-		Qualified:       qualified,
-		Columns:         columns,
-		Batch:           batch,
-		UseTx:           useTx,
-		ContinueOnError: continueOnError,
-		Progress:        progress,
-		RowError:        rowError,
-	}, rows)
-	if err != nil {
-		if tx != nil {
-			_ = tx.Rollback()
+	written, skipped := 0, 0
+	for start := 0; start < len(rows); start += batch {
+		end := min(len(rows), start+batch)
+		var b strings.Builder
+		b.WriteString("INSERT INTO " + qualified + " (")
+		for i, col := range columns {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString("[" + strings.ReplaceAll(col, "]", "]]") + "]")
 		}
-		return written, err
+		b.WriteString(") VALUES ")
+		args := make([]any, 0, (end-start)*len(columns))
+		argN := 1
+		for r := start; r < end; r++ {
+			if r > start {
+				b.WriteString(", ")
+			}
+			b.WriteString("(")
+			for ci := range columns {
+				if ci > 0 {
+					b.WriteString(", ")
+				}
+				b.WriteString(fmt.Sprintf("@p%d", argN))
+				argN++
+				v := ""
+				if ci < len(rows[r]) {
+					v = rows[r][ci]
+				}
+				if v == "" {
+					args = append(args, nil)
+				} else {
+					args = append(args, v)
+				}
+			}
+			b.WriteString(")")
+		}
+		var execErr error
+		if tx != nil {
+			_, execErr = tx.ExecContext(ctx, b.String(), args...)
+		} else {
+			_, execErr = db.ExecContext(ctx, b.String(), args...)
+		}
+		if execErr != nil {
+			skipped += end - start
+			if progress != nil {
+				progress(written, skipped, "批次写入失败")
+			}
+			if tx != nil {
+				if rollbackErr := tx.Rollback(); rollbackErr != nil {
+					return written, core.NewError(core.ErrState, "mssql.import.rollback", "回滚结果未知，请独立核对目标表", rollbackErr)
+				}
+			}
+			return written, classifyImportError(execErr, "mssql.import.exec", s)
+		}
+		written += end - start
+		if progress != nil {
+			progress(written, skipped, "")
+		}
 	}
 	if tx != nil {
 		if err := tx.Commit(); err != nil {
-			return written, err
+			return written, core.NewError(core.ErrState, "mssql.import.commit", "提交结果未知，请独立核对目标表", err)
 		}
 	}
 	return written, nil
 }
-
-// ImportRows 兼容整片行导入：复用流式实现，源行号从 1 开始。
-func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
-	return a.ImportRowsStream(ctx, t, s, qualified, columns, batch, useTx, continueOnError, progress, nil, func(yield func(row []string, line int) error) error {
-		for i, row := range rows {
-			if err := yield(row, i+1); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-// mssqlImportExecer 把 database/sql 事务/连接适配为导入执行面。
-type mssqlImportExecer struct {
-	tx *sql.Tx
-	db *sql.DB
-}
-
-func (e mssqlImportExecer) Exec(ctx context.Context, query string, args ...any) error {
-	if e.tx != nil {
-		_, err := e.tx.ExecContext(ctx, query, args...)
-		return err
-	}
-	_, err := e.db.ExecContext(ctx, query, args...)
-	return err
-}
-
-func (e mssqlImportExecer) Savepoint(ctx context.Context, name string) error {
-	if e.tx == nil {
-		return nil
-	}
-	_, err := e.tx.ExecContext(ctx, "SAVE TRANSACTION "+name)
-	return err
-}
-
-func (e mssqlImportExecer) RollbackTo(ctx context.Context, name string) error {
-	if e.tx == nil {
-		return nil
-	}
-	_, err := e.tx.ExecContext(ctx, "ROLLBACK TRANSACTION "+name)
-	return err
-}
-
-// Release SQL Server 无需显式释放保存点。
-func (e mssqlImportExecer) Release(ctx context.Context, name string) error { return nil }

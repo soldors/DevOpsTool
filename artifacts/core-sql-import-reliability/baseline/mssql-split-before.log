@@ -1,0 +1,6 @@
+=== RUN   TestBaselineSeparateTruncateIsNotRolledBackWithInsert
+    import_split_baseline_live_test.go:66: separate TRUNCATE survived INSERT rollback: count=0, old row was lost
+--- FAIL: TestBaselineSeparateTruncateIsNotRolledBackWithInsert (13.83s)
+FAIL
+FAIL	opstool/internal/adapters/mssql	13.862s
+FAIL

@@ -12,6 +12,8 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
+
+	"opstool/internal/core/datatransfer"
 )
 
 type modalKind uint8
@@ -91,6 +93,15 @@ type modalDialog struct {
 	wizardTx        bool
 	wizardSkip      bool
 	wizardClear     bool
+	wizardWrite     bool
+	wizardPlan      *datatransfer.Plan
+	wizardConfirm   *datatransfer.Confirmation
+	wizardPhase     datatransfer.ImportPhase
+	wizardStaged    int
+	wizardCommitted int
+	wizardFailed    int
+	wizardUnknown   int
+	wizardTerminal  string
 	wizardLog       []string
 	wizardBusy      bool
 	wizardLogScroll int
@@ -427,8 +438,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 							case 0:
 								m.wizardTx = !m.wizardTx
 							case 1:
-								m.wizardSkip = !m.wizardSkip
-							case 2:
 								if !m.wizardClear {
 									m.wizardClear = true
 									m.wizardLog = append(m.wizardLog, "[警示] 已开启导入前清空目标表：请再次点击该开关确认，或关闭后再执行")
@@ -436,6 +445,13 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 									m.wizardLog = append(m.wizardLog, "[确认] 清空目标表已确认")
 								} else {
 									m.wizardClear = false
+								}
+							case 2:
+								m.wizardWrite = !m.wizardWrite
+								if m.wizardWrite {
+									m.wizardLog = append(m.wizardLog, "[确认] 已允许本次导入写入目标；普通查询仍保持只读")
+								} else {
+									m.wizardLog = append(m.wizardLog, "[提示] 已取消写入授权，无法开始导入")
 								}
 							}
 							invalidatePopup(hwnd, nil)
@@ -634,8 +650,16 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 	m.altRect = box(m.noRect.Left-px(8)-px(90), btnY, px(90), px(32))
 	switch {
 	case m.wizardBusy:
+		phase := "预检中"
+		switch m.wizardPhase {
+		case datatransfer.ImportReading:
+			phase = "读取/写入中"
+		case datatransfer.ImportCommitting:
+			phase = "提交中"
+		}
 		p.textLeft(dc, box(px(24), contentTop, r.Right-px(48), px(22)), p.body, pal.Text,
-			fmt.Sprintf("已写入 %d 行 · 跳过 %d 行", m.progressDone, m.progressSkip))
+			fmt.Sprintf("%s · 读取 %d · 暂存 %d · 提交 %d · 跳过 %d · 失败 %d · 未知 %d",
+				phase, m.progressDone, m.wizardStaged, m.wizardCommitted, m.progressSkip, m.wizardFailed, m.wizardUnknown))
 		y := contentTop + px(28)
 		start := max(0, len(m.wizardLog)-12)
 		for _, line := range m.wizardLog[start:] {
@@ -740,9 +764,9 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
 	case m.wizardStep == 2:
 		toggles := [3]string{
-			fmt.Sprintf("事务包裹：%v", m.wizardTx),
-			fmt.Sprintf("跳过错误行：%v", m.wizardSkip),
+			fmt.Sprintf("完整事务包裹（关闭后仅追加模式可逐批提交）：%v", m.wizardTx),
 			fmt.Sprintf("导入前清空目标表：%v", m.wizardClear),
+			fmt.Sprintf("允许本次导入写入目标（普通查询仍只读）：%v", m.wizardWrite),
 		}
 		y := contentTop
 		for _, label := range toggles {
@@ -753,7 +777,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		}
 		p.textLeft(dc, box(px(24), y, px(300), px(24)), p.body, pal.Text, fmt.Sprintf("每批行数：%d（点击切换）", m.wizardBatch))
 		m.chipRects[0] = box(px(24), y, px(300), px(24))
-		p.textLeft(dc, box(px(24), y+px(34), r.Right-px(48), px(20)), p.status, pal.Text3, "开始后按方言参数上限自动收敛批次；取消将回滚当前事务。")
+		p.textLeft(dc, box(px(24), y+px(34), r.Right-px(48), px(20)), p.status, pal.Text3, "开始后先预检并冻结源文件/表结构；完整事务取消会回滚，逐批提交只用于追加。")
 		p.textCenter(dc, m.altRect, p.bodyStrong, pal.Text2, "上一步")
 		aaStrokeRoundRect(dc, p, m.altRect, px(7), pal.Border, 1)
 		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "开始导入")

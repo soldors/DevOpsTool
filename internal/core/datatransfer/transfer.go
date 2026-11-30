@@ -10,15 +10,21 @@ import (
 	"fmt"
 	"io"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"golang.org/x/text/encoding/simplifiedchinese"
-	"golang.org/x/text/transform"
-
 	"opstool/internal/core/sqlident"
+)
+
+const (
+	xlsxMaxColumns           = 1 << 14
+	xlsxMaxRows              = 1 << 20
+	xlsxMaxSharedStringBytes = 32 << 20
+	xlsxMaxSharedStringCount = 1 << 20
+	xlsxMaxSharedStringXML   = 64 << 20
 )
 
 // DetectDelimiter 根据样本行探测分隔符（默认逗号）。
@@ -153,6 +159,9 @@ func ColumnSQLType(dialect string, ct ColumnType, maxLen int) string {
 			return "DATE"
 		case TypeDateTime:
 			return "DATETIME2"
+		}
+		if maxLen > 4000 {
+			return "NVARCHAR(MAX)"
 		}
 		return fmt.Sprintf("NVARCHAR(%d)", min(4000, maxLen*2+20))
 	case sqlident.MySQL:
@@ -334,7 +343,7 @@ func StreamCSV(r io.Reader, delim rune, firstRowHeader bool, fn func(row []strin
 	cr.Comma = delim
 	cr.FieldsPerRecord = -1
 	var header []string
-	line := 0
+	record := 0
 	for {
 		row, err := cr.Read()
 		if err == io.EOF {
@@ -343,8 +352,12 @@ func StreamCSV(r io.Reader, delim rune, firstRowHeader bool, fn func(row []strin
 		if err != nil {
 			return header, err
 		}
-		line++
-		if line == 1 && firstRowHeader {
+		record++
+		line := record
+		if len(row) > 0 {
+			line, _ = cr.FieldPos(0)
+		}
+		if record == 1 && firstRowHeader {
 			header = cleanHeaders(row)
 			continue
 		}
@@ -378,41 +391,61 @@ func XLSXSheets(path string) ([]XLSXSheet, error) {
 	}
 	defer zr.Close()
 	rels := map[string]string{}
+	var workbook []byte
 	for _, f := range zr.File {
-		if f.Name == "xl/_rels/workbook.xml.rels" {
-			data, _ := readZipFile(f)
+		switch f.Name {
+		case "xl/_rels/workbook.xml.rels":
+			data, err := readZipFile(f)
+			if err != nil {
+				return nil, err
+			}
 			var doc struct {
 				Relationships []struct {
 					ID     string `xml:"Id,attr"`
 					Target string `xml:"Target,attr"`
 				} `xml:"Relationship"`
 			}
-			xml.Unmarshal(data, &doc)
+			if err := xml.Unmarshal(data, &doc); err != nil {
+				return nil, err
+			}
 			for _, r := range doc.Relationships {
-				target := strings.TrimPrefix(r.Target, "/xl/")
-				rels[r.ID] = "xl/" + target
+				target := strings.TrimSpace(r.Target)
+				if strings.HasPrefix(target, "/") {
+					target = strings.TrimPrefix(target, "/")
+				} else {
+					target = pathpkg.Join("xl", target)
+				}
+				rels[r.ID] = pathpkg.Clean(target)
+			}
+		case "xl/workbook.xml":
+			workbook, err = readZipFile(f)
+			if err != nil {
+				return nil, err
 			}
 		}
 	}
-	var sheets []XLSXSheet
-	for _, f := range zr.File {
-		if f.Name != "xl/workbook.xml" {
-			continue
-		}
-		data, _ := readZipFile(f)
-		var doc struct {
-			Sheets []struct {
-				Name string `xml:"name,attr"`
-				RID  string `xml:"id,attr"`
-			} `xml:"sheets>sheet"`
-		}
-		xml.Unmarshal(data, &doc)
-		for _, s := range doc.Sheets {
-			sheets = append(sheets, XLSXSheet{Name: s.Name, Path: rels[s.RID]})
-		}
+	if workbook == nil {
+		return nil, fmt.Errorf("XLSX 缺少 workbook.xml")
 	}
-	if len(sheets) == 0 {
-		sheets = append(sheets, XLSXSheet{Name: "Sheet1", Path: "xl/worksheets/sheet1.xml"})
+	var doc struct {
+		Sheets []struct {
+			Name string `xml:"name,attr"`
+			RID  string `xml:"id,attr"`
+		} `xml:"sheets>sheet"`
+	}
+	if err := xml.Unmarshal(workbook, &doc); err != nil {
+		return nil, err
+	}
+	if len(doc.Sheets) == 0 {
+		return nil, fmt.Errorf("XLSX 没有工作表")
+	}
+	sheets := make([]XLSXSheet, 0, len(doc.Sheets))
+	for _, s := range doc.Sheets {
+		target := rels[s.RID]
+		if target == "" {
+			return nil, fmt.Errorf("XLSX 工作表 %s 缺少关系路径", s.Name)
+		}
+		sheets = append(sheets, XLSXSheet{Name: s.Name, Path: target})
 	}
 	return sheets, nil
 }
@@ -433,9 +466,14 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 		return nil, err
 	}
 	defer zr.Close()
-	var shared []string
-	var sheetFile *zip.File
-	sheets, _ := XLSXSheets(path)
+	shared, err := readXLSXSharedStrings(&zr.Reader)
+	if err != nil {
+		return nil, err
+	}
+	sheets, err := XLSXSheets(path)
+	if err != nil {
+		return nil, err
+	}
 	sheetPath := ""
 	for _, s := range sheets {
 		if sheet == "" || s.Name == sheet {
@@ -443,30 +481,14 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 			break
 		}
 	}
+	if sheetPath == "" {
+		return nil, fmt.Errorf("找不到工作表 %s", sheet)
+	}
+	var sheetFile *zip.File
 	for _, f := range zr.File {
-		switch f.Name {
-		case "xl/sharedStrings.xml":
-			data, _ := readZipFile(f)
-			var doc struct {
-				SI []struct {
-					T string `xml:"t"`
-					R []struct {
-						T string `xml:"t"`
-					} `xml:"r"`
-				} `xml:"si"`
-			}
-			xml.Unmarshal(data, &doc)
-			for _, si := range doc.SI {
-				text := si.T
-				for _, r := range si.R {
-					text += r.T
-				}
-				shared = append(shared, text)
-			}
-		default:
-			if f.Name == sheetPath {
-				sheetFile = f
-			}
+		if f.Name == sheetPath {
+			sheetFile = f
+			break
 		}
 	}
 	if sheetFile == nil {
@@ -482,7 +504,8 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 	line := 0
 	var cur []string
 	var cellType, cellValue string
-	inCell, inValue := false, false
+	cellColumn := 0
+	inValue := false
 	for {
 		tok, err := dec.Token()
 		if err == io.EOF {
@@ -495,19 +518,43 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 		case xml.StartElement:
 			switch t.Name.Local {
 			case "row":
+				line++
+				for _, a := range t.Attr {
+					if a.Name.Local == "r" {
+						n, err := strconv.Atoi(a.Value)
+						if err != nil || n < 1 || n > xlsxMaxRows {
+							return header, fmt.Errorf("XLSX 行号无效")
+						}
+						line = n
+					}
+				}
+				if line > xlsxMaxRows {
+					return header, fmt.Errorf("XLSX 行号无效")
+				}
 				cur = nil
 			case "c":
 				cellType = ""
 				cellValue = ""
+				cellColumn = len(cur)
 				for _, a := range t.Attr {
-					if a.Name.Local == "t" {
+					switch a.Name.Local {
+					case "t":
 						cellType = a.Value
+					case "r":
+						column, ok := excelColumnIndex(a.Value)
+						if !ok {
+							return header, fmt.Errorf("XLSX 单元格坐标无效")
+						}
+						cellColumn = column
 					}
 				}
-				inCell = true
-			case "v":
-				inValue = true
-			case "t":
+				if cellColumn >= xlsxMaxColumns {
+					return header, fmt.Errorf("XLSX 单元格坐标无效")
+				}
+				if cellColumn >= len(cur) {
+					cur = append(cur, make([]string, cellColumn-len(cur)+1)...)
+				}
+			case "v", "t":
 				inValue = true
 			}
 		case xml.CharData:
@@ -520,30 +567,173 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 				inValue = false
 			case "c":
 				if cellType == "s" {
-					if idx, err := strconv.Atoi(strings.TrimSpace(cellValue)); err == nil && idx >= 0 && idx < len(shared) {
-						cellValue = shared[idx]
+					idx, err := strconv.Atoi(strings.TrimSpace(cellValue))
+					if err != nil || idx < 0 || idx >= len(shared) {
+						return header, fmt.Errorf("XLSX 共享字符串索引无效")
 					}
+					cellValue = shared[idx]
 				}
-				cur = append(cur, cellValue)
-				inCell = false
+				cur[cellColumn] = cellValue
 			case "row":
-				line++
-				if line == 1 && len(cur) > 0 {
+				if line == 1 {
 					header = cleanHeaders(cur)
 					cur = nil
 					continue
 				}
-				if len(cur) > 0 {
-					if err := fn(cur, line); err != nil {
-						return header, err
-					}
+				if len(cur) < len(header) {
+					cur = append(cur, make([]string, len(header)-len(cur))...)
+				}
+				if err := fn(cur, line); err != nil {
+					return header, err
 				}
 				cur = nil
 			}
 		}
 	}
-	_ = inCell
 	return header, nil
+}
+
+func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
+	return readXLSXSharedStringsBounded(zr, xlsxMaxSharedStringBytes, xlsxMaxSharedStringCount, xlsxMaxSharedStringXML)
+}
+
+func readXLSXSharedStringsBounded(zr *zip.Reader, maxBytes, maxCount, maxXMLBytes int) ([]string, error) {
+	var file *zip.File
+	for _, f := range zr.File {
+		if f.Name == "xl/sharedStrings.xml" {
+			file = f
+			break
+		}
+	}
+	if file == nil {
+		return nil, nil
+	}
+	if file.UncompressedSize64 > uint64(maxXMLBytes) {
+		return nil, fmt.Errorf("XLSX 共享字符串 XML 超出预算")
+	}
+	rc, err := file.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	limited := &xlsxBudgetReader{reader: rc, remaining: int64(maxXMLBytes)}
+	dec := xml.NewDecoder(bufio.NewReaderSize(limited, 64*1024))
+	var shared []string
+	var current strings.Builder
+	sharedBytes := 0
+	inItem, inText, inPhonetic := false, false, false
+	for {
+		token, err := dec.Token()
+		if err == io.EOF {
+			return shared, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch value := token.(type) {
+		case xml.StartElement:
+			switch value.Name.Local {
+			case "si":
+				current.Reset()
+				inItem = true
+				inText = false
+				inPhonetic = false
+			case "rPh":
+				inPhonetic = true
+			case "t":
+				inText = true
+			}
+		case xml.CharData:
+			if inItem && inText && !inPhonetic {
+				if sharedBytes+len(value) > maxBytes {
+					return nil, fmt.Errorf("XLSX 共享字符串超出预算")
+				}
+				current.Write(value)
+				sharedBytes += len(value)
+			}
+		case xml.EndElement:
+			switch value.Name.Local {
+			case "t":
+				inText = false
+			case "rPh":
+				inPhonetic = false
+			case "si":
+				if len(shared) >= maxCount {
+					return nil, fmt.Errorf("XLSX 共享字符串数量超出预算")
+				}
+				shared = append(shared, current.String())
+				inItem = false
+			}
+		}
+	}
+}
+
+type xlsxBudgetReader struct {
+	reader    io.Reader
+	remaining int64
+}
+
+func (r *xlsxBudgetReader) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if r.remaining <= 0 {
+		var probe [1]byte
+		n, err := r.reader.Read(probe[:])
+		if n > 0 {
+			return 0, fmt.Errorf("XLSX 共享字符串 XML 超出预算")
+		}
+		if err == io.EOF {
+			return 0, io.EOF
+		}
+		if err != nil {
+			return 0, err
+		}
+		return 0, fmt.Errorf("XLSX 共享字符串 XML 超出预算")
+	}
+	if int64(len(p)) > r.remaining {
+		p = p[:r.remaining]
+	}
+	n, err := r.reader.Read(p)
+	r.remaining -= int64(n)
+	return n, err
+}
+
+func excelColumnIndex(ref string) (int, bool) {
+	column := 0
+	index := 0
+	for index < len(ref) {
+		c := ref[index]
+		if c >= 'A' && c <= 'Z' {
+			column = column*26 + int(c-'A'+1)
+		} else if c >= 'a' && c <= 'z' {
+			column = column*26 + int(c-'a'+1)
+		} else {
+			break
+		}
+		if column > xlsxMaxColumns {
+			return 0, false
+		}
+		index++
+	}
+	if index == 0 || index == len(ref) {
+		return 0, false
+	}
+	row := 0
+	for ; index < len(ref); index++ {
+		c := ref[index]
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		row = row*10 + int(c-'0')
+		if row > xlsxMaxRows {
+			return 0, false
+		}
+	}
+	if row < 1 {
+		return 0, false
+	}
+	return column - 1, true
 }
 
 // WriteXLSXStream 流式写 XLSX：header + 逐行回调；长纯数字按文本写入。
@@ -662,42 +852,30 @@ func xmlEscape(s string) string {
 	return s
 }
 
-// errPreviewComplete 仅用于在凑满预览行数后提前结束流式读取。
+// errPreviewComplete 仅用于凑满预览行数后提前结束流式读取。
 var errPreviewComplete = errors.New("preview complete")
 
 // CSVStream 是已探测编码和分隔符的 CSV 逐行读取器；Close 释放文件。
 type CSVStream struct {
-	file     *os.File
-	reader   io.Reader
+	reader   io.ReadCloser
 	Delim    rune
 	Encoding string
 }
 
-// OpenCSVStream 探测编码/分隔符并返回可按行读取的流。GB18030 使用流式解码，
-// 不会为预览或导入把整个文件读入内存。
+// OpenCSVStream 探测编码/分隔符并返回可按行读取的 CSV 流。
 func OpenCSVStream(path string) (*CSVStream, error) {
-	f, err := os.Open(path)
+	source, err := resolveSourceOptions(SourceOptions{Path: path})
 	if err != nil {
 		return nil, err
 	}
-	sample := make([]byte, 64*1024)
-	n, err := io.ReadFull(f, sample)
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
-		f.Close()
+	if source.Format != FormatCSV {
+		return nil, fmt.Errorf("不是 CSV 文件")
+	}
+	reader, err := openSourceReader(source)
+	if err != nil {
 		return nil, err
 	}
-	sample = sample[:n]
-	text, enc := DecodeBytes(sample)
-	delim := DetectDelimiter(text)
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		f.Close()
-		return nil, err
-	}
-	var reader io.Reader = f
-	if enc == "GB18030" {
-		reader = transform.NewReader(f, simplifiedchinese.GB18030.NewDecoder())
-	}
-	return &CSVStream{file: f, reader: reader, Delim: delim, Encoding: enc}, nil
+	return &CSVStream{reader: reader, Delim: source.Delimiter, Encoding: source.Encoding}, nil
 }
 
 // Read 逐行回调（首行作为表头跳过），返回表头。
@@ -705,31 +883,10 @@ func (s *CSVStream) Read(fn func(row []string, line int) error) ([]string, error
 	return StreamCSV(s.reader, s.Delim, true, fn)
 }
 
-// Close 关闭底层文件。
-func (s *CSVStream) Close() error { return s.file.Close() }
-
-// ImportCSVFile 打开 CSV 并按探测编码/分隔符流式回填前 50 行用于预览。
-func ImportCSVFile(path string) (headers []string, preview [][]string, enc string, delim rune, err error) {
-	stream, err := OpenCSVStream(path)
-	if err != nil {
-		return nil, nil, "", 0, err
-	}
-	defer stream.Close()
-	headers, err = stream.Read(func(row []string, _ int) error {
-		if len(preview) >= 50 {
-			return errPreviewComplete
-		}
-		preview = append(preview, append([]string(nil), row...))
-		return nil
-	})
-	if errors.Is(err, errPreviewComplete) {
-		err = nil
-	}
-	return headers, preview, stream.Encoding, stream.Delim, err
-}
+// Close 关闭底层文件或解码器。
+func (s *CSVStream) Close() error { return s.reader.Close() }
 
 // PreviewImport 读取 CSV/XLSX 前 limit 行，返回表头、预览行、分隔符和编码。
-// XLSX 的 sheet 为空时读取第一张工作表。
 func PreviewImport(path, sheet string, limit int) (headers []string, rows [][]string, delim rune, encoding string, err error) {
 	if limit < 0 {
 		limit = 0
@@ -741,21 +898,50 @@ func PreviewImport(path, sheet string, limit int) (headers []string, rows [][]st
 		rows = append(rows, append([]string(nil), row...))
 		return nil
 	}
-	if strings.HasSuffix(strings.ToLower(path), ".xlsx") {
+	source, err := resolveSourceOptions(SourceOptions{Path: path, Sheet: sheet})
+	if err != nil {
+		return nil, nil, 0, "", err
+	}
+	switch source.Format {
+	case FormatXLSX:
 		headers, err = StreamXLSX(path, sheet, collect)
-	} else {
-		var stream *CSVStream
-		stream, err = OpenCSVStream(path)
-		if err == nil {
-			defer stream.Close()
-			delim, encoding = stream.Delim, stream.Encoding
-			headers, err = stream.Read(collect)
+	default:
+		stream, openErr := OpenCSVStream(path)
+		if openErr != nil {
+			return nil, nil, 0, "", openErr
 		}
+		defer stream.Close()
+		delim, encoding = stream.Delim, stream.Encoding
+		headers, err = stream.Read(collect)
 	}
 	if errors.Is(err, errPreviewComplete) {
 		err = nil
 	}
-	return
+	return headers, rows, delim, encoding, err
+}
+
+// ImportCSVFile 打开 CSV，流式解析并只保留前 50 行用于预览。
+func ImportCSVFile(path string) (headers []string, preview [][]string, enc string, delim rune, err error) {
+	source, err := resolveSourceOptions(SourceOptions{Path: path})
+	if err != nil {
+		return nil, nil, "", 0, err
+	}
+	reader, err := openSourceReader(source)
+	if err != nil {
+		return nil, nil, "", 0, err
+	}
+	defer reader.Close()
+	headers, err = StreamCSV(reader, source.Delimiter, true, func(row []string, line int) error {
+		if len(preview) >= 50 {
+			return errPreviewComplete
+		}
+		preview = append(preview, append([]string(nil), row...))
+		return nil
+	})
+	if errors.Is(err, errPreviewComplete) {
+		err = nil
+	}
+	return headers, preview, source.Encoding, source.Delimiter, err
 }
 
 // EnsureDir 为导出路径确保目录存在。

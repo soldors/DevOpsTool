@@ -1,0 +1,923 @@
+{
+  "tests": 53,
+  "byRoot": {
+    "worktree": {
+      "timeout": 53
+    },
+    "baseline-2f6530bf": {
+      "timeout": 51,
+      "pass": 2
+    }
+  },
+  "finalOnlyTimeouts": [
+    "TestV34StripCompact760",
+    "TestV601SidebarRegistersSearchHits"
+  ],
+  "baselineOnlyTimeouts": [],
+  "bothTimeouts": [
+    "TestV33ModuleSwitchRestoresFocus",
+    "TestV33ReflowKeepsFocus",
+    "TestV34CloseButtonHit",
+    "TestV34ColumnsLoadingState",
+    "TestV34CompactGrid",
+    "TestV34DarkGrid",
+    "TestV34DetailAfterReorder",
+    "TestV34DetailCloseReopen",
+    "TestV34DetailCompact",
+    "TestV34DetailDark",
+    "TestV34DetailHighDPI",
+    "TestV34DetailHitTable",
+    "TestV34DetailHitView",
+    "TestV34DetailLongQualified",
+    "TestV34DetailModuleSwitch",
+    "TestV34DetailReflow",
+    "TestV34DetailRegular",
+    "TestV34DetailStaleObject",
+    "TestV34DetailTabSwitch",
+    "TestV34DisabledButtonNotHittable",
+    "TestV34DraggableArea",
+    "TestV34FocusAfterResultInfo",
+    "TestV34FocusCloseModal",
+    "TestV34FocusTabAfterTerminal",
+    "TestV34FontPreviewButtons",
+    "TestV34HighDPIGridClip",
+    "TestV34HistoryCloseFocus",
+    "TestV34IdleClickStable",
+    "TestV34KeyboardDetailClose",
+    "TestV34KeyboardExport",
+    "TestV34KeyboardPreviewTarget",
+    "TestV34ModalConnPicker",
+    "TestV34ModalObjectDetail",
+    "TestV34ModalResultDetail",
+    "TestV34MultiWindowHits",
+    "TestV34NewSQLControlsCompact",
+    "TestV34NewSQLControlsRegular",
+    "TestV34PreviewViewAction",
+    "TestV34RepaintStable",
+    "TestV34SettingsButtonHit",
+    "TestV34Simulated125",
+    "TestV34Simulated150",
+    "TestV34StripCompact1000",
+    "TestV34StripDark",
+    "TestV34StripHighDPI",
+    "TestV34StripLongConnectionName",
+    "TestV34SummaryTabSwitch",
+    "TestV34ThemeSwitchCache",
+    "TestV34UIADetailRemoved",
+    "TestV34UIAFailureReason",
+    "TestV34WideTableReachable"
+  ],
+  "finalOnlyFailures": [],
+  "baselineOnlyFailures": [],
+  "bothFailures": [],
+  "results": [
+    {
+      "root": "worktree",
+      "test": "TestV33ModuleSwitchRestoresFocus",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8836
+    },
+    {
+      "root": "worktree",
+      "test": "TestV33ReflowKeepsFocus",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8977
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34CloseButtonHit",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9166
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34ColumnsLoadingState",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8823
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34CompactGrid",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8528
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DarkGrid",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8895
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailAfterReorder",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8729
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailCloseReopen",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8513
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailCompact",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8563
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailDark",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8957
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailHighDPI",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8582
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailHitTable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8374
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailHitView",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8750
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailLongQualified",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8981
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailModuleSwitch",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9041
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailReflow",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8757
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailRegular",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9049
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailStaleObject",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9451
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DetailTabSwitch",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8802
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DisabledButtonNotHittable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9094
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34DraggableArea",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8957
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34FocusAfterResultInfo",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8642
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34FocusCloseModal",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8928
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34FocusTabAfterTerminal",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8869
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34FontPreviewButtons",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8792
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34HighDPIGridClip",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8986
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34HistoryCloseFocus",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8905
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34IdleClickStable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8835
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34KeyboardDetailClose",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8834
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34KeyboardExport",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9320
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34KeyboardPreviewTarget",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8883
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34ModalConnPicker",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8761
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34ModalObjectDetail",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8999
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34ModalResultDetail",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8867
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34MultiWindowHits",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9034
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34NewSQLControlsCompact",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8799
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34NewSQLControlsRegular",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8929
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34PreviewViewAction",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9297
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34RepaintStable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8718
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34SettingsButtonHit",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9136
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34Simulated125",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8958
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34Simulated150",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9083
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34StripCompact1000",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8742
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34StripCompact760",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8931
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34StripDark",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8776
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34StripHighDPI",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8461
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34StripLongConnectionName",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9174
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34SummaryTabSwitch",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9005
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34ThemeSwitchCache",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8684
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34UIADetailRemoved",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8658
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34UIAFailureReason",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8855
+    },
+    {
+      "root": "worktree",
+      "test": "TestV34WideTableReachable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8715
+    },
+    {
+      "root": "worktree",
+      "test": "TestV601SidebarRegistersSearchHits",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8295
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV33ModuleSwitchRestoresFocus",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9128
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV33ReflowKeepsFocus",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8619
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34CloseButtonHit",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8738
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34ColumnsLoadingState",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8759
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34CompactGrid",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9299
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DarkGrid",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8807
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailAfterReorder",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8366
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailCloseReopen",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8930
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailCompact",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9130
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailDark",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8731
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailHighDPI",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8809
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailHitTable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8965
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailHitView",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8771
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailLongQualified",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8646
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailModuleSwitch",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8931
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailReflow",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8935
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailRegular",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8675
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailStaleObject",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9147
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DetailTabSwitch",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8765
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DisabledButtonNotHittable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8531
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34DraggableArea",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8285
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34FocusAfterResultInfo",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8757
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34FocusCloseModal",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9041
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34FocusTabAfterTerminal",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8419
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34FontPreviewButtons",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9018
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34HighDPIGridClip",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9059
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34HistoryCloseFocus",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8489
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34IdleClickStable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8701
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34KeyboardDetailClose",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8866
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34KeyboardExport",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8756
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34KeyboardPreviewTarget",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8379
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34ModalConnPicker",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8889
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34ModalObjectDetail",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9003
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34ModalResultDetail",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8620
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34MultiWindowHits",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9189
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34NewSQLControlsCompact",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8865
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34NewSQLControlsRegular",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8576
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34PreviewViewAction",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8781
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34RepaintStable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 9121
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34SettingsButtonHit",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8937
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34Simulated125",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8328
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34Simulated150",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8414
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34StripCompact1000",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8182
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34StripCompact760",
+      "status": "pass",
+      "code": 0,
+      "timedOut": true,
+      "elapsedMs": 7184
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34StripDark",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8267
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34StripHighDPI",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8419
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34StripLongConnectionName",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8399
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34SummaryTabSwitch",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8053
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34ThemeSwitchCache",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8225
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34UIADetailRemoved",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8581
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34UIAFailureReason",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8189
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV34WideTableReachable",
+      "status": "timeout",
+      "code": 1,
+      "timedOut": true,
+      "elapsedMs": 8665
+    },
+    {
+      "root": "baseline-2f6530bf",
+      "test": "TestV601SidebarRegistersSearchHits",
+      "status": "pass",
+      "code": 0,
+      "timedOut": false,
+      "elapsedMs": 4489
+    }
+  ]
+}

@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -381,9 +382,9 @@ func (d *nativeWindow) paintSearch(dc uintptr, r wapi.RECT, p nativePainter, pal
 	p.textCenter(dc, okR, p.bodyStrong, rgb(255, 255, 255), "打开")
 }
 
-// runImport 后台流式事务导入：边读边写，内存只保留当前批次；可取消、可跳过坏行。
-func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, headers []string, clear bool, dialect string, batch int, tx bool, skipErrors bool, total int, rows func(yield func(row []string, line int) error) error) {
-	if d.live == nil || rows == nil {
+// runImport 是唯一生产导入路径：预检 → 确认 → 运行，全部由 Core 事务入口完成。
+func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source datatransfer.SourceOptions, mapping []datatransfer.ColumnMapping, newColumns []datatransfer.NewColumn, mode datatransfer.ImportMode, clear bool, batch int, perBatch bool, total int) {
+	if d.live == nil || n == nil {
 		return
 	}
 	wizardMode := d.modal.open && d.modal.kind == modalWizard
@@ -392,13 +393,16 @@ func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, heade
 	if total >= 0 {
 		countText = fmt.Sprintf("共 %d 行", total)
 	}
-	subtitle := fmt.Sprintf("%s · 目标 %s · %s", d.nodeContextLabel(n), table, countText)
+	subtitle := fmt.Sprintf("%s · 目标 %s.%s · %s", d.nodeContextLabel(n), schema, table, countText)
 	if wizardMode {
 		d.modal.wizardBusy = true
 		d.modal.onCancel = cancel
-		d.modal.progressDone, d.modal.progressSkip, d.modal.progressErr = 0, 0, ""
-		d.modal.wizardErrCount = 0
-		d.modal.wizardLog = append(d.modal.wizardLog, "开始导入："+subtitle)
+		d.modal.progressDone, d.modal.progressSkip = 0, 0
+		d.modal.wizardStaged, d.modal.wizardCommitted = 0, 0
+		d.modal.wizardFailed, d.modal.wizardUnknown = 0, 0
+		d.modal.wizardTerminal = ""
+		d.modal.wizardPhase = datatransfer.ImportPreparing
+		d.modal.wizardLog = append(d.modal.wizardLog, "预检："+subtitle)
 		invalidatePopup(d.modal.hwnd, nil)
 	} else {
 		d.showModal(modalProgress, "导入数据", subtitle, "", "", false, "", "", "", nil)
@@ -408,140 +412,218 @@ func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, heade
 	}
 	go func() {
 		defer cancel()
-		qualified := sqlident.QuoteQualified(dialect, n.entry.Schema, table)
-		if createSQL != "" {
-			if err := d.streamNodeRows(ctx, n, createSQL, func(_, _ []string) error { return nil }); err != nil {
-				d.postToUI(func() { d.closeModal(); d.setToast("建表失败：" + err.Error()) })
-				return
-			}
-		}
-		if clear {
-			if err := d.streamNodeRows(ctx, n, "TRUNCATE TABLE "+qualified+";", func(_, _ []string) error { return nil }); err != nil {
-				d.postToUI(func() { d.closeModal(); d.setToast("清空目标表失败：" + err.Error()) })
-				return
-			}
-		}
 		rec, ok := d.live.assets.Get(core.AssetID(n.asset))
 		if !ok {
-			d.postToUI(func() { d.closeModal(); d.setToast("连接不存在") })
+			d.postToUI(func() { d.failImport("连接不存在", nil) })
 			return
 		}
 		target := rec.Target()
 		if n.entry.Database != "" {
 			target.Database = n.entry.Database
 		}
+		// 导入是显式写入口：仅在本次请求上清除只读位，资产与普通查询仍保持
+		// 只读；未勾选“允许本次导入写入目标”的调用不会到这里。
+		target.ReadOnly = false
 		secrets, err := d.live.creds.Resolve(ctx, rec.CredentialRef)
 		if err != nil {
-			d.postToUI(func() { d.closeModal(); d.setToast("无法读取连接凭据") })
+			d.postToUI(func() { d.failImport("无法读取连接凭据", nil) })
 			return
 		}
-		lastLogged, lastSkipped := 0, 0
-		progress := func(done, skipped int, msg string) {
-			lastSkipped = skipped
-			line := msg
-			if line == "" && done-lastLogged >= 5000 {
-				line = fmt.Sprintf("已写入 %d 行 · 跳过 %d 行", done, skipped)
-				lastLogged = done
-			}
-			d.postToUI(func() {
-				if !d.modal.open {
-					return
-				}
-				switch d.modal.kind {
-				case modalProgress:
-					d.modal.progressDone, d.modal.progressSkip = done, skipped
-					if msg != "" {
-						d.modal.progressErr = msg
-					}
-				case modalWizard:
-					d.modal.progressDone, d.modal.progressSkip = done, skipped
-					if line != "" {
-						d.modal.wizardLog = append(d.modal.wizardLog, line)
-						if len(d.modal.wizardLog) > 200 {
-							d.modal.wizardLog = d.modal.wizardLog[len(d.modal.wizardLog)-200:]
-						}
-					}
-				}
-				invalidatePopup(d.modal.hwnd, nil)
-			})
-		}
-		rowError := func(line int, rowErr error) {
-			text := importErrorText(line, rowErr)
-			d.postToUI(func() {
-				if !d.modal.open {
-					return
-				}
-				switch d.modal.kind {
-				case modalWizard:
-					d.modal.wizardErrCount++
-					if d.modal.wizardErrCount <= 100 {
-						d.modal.wizardLog = append(d.modal.wizardLog, "[行错误] "+text)
-						if len(d.modal.wizardLog) > 200 {
-							d.modal.wizardLog = d.modal.wizardLog[len(d.modal.wizardLog)-200:]
-						}
-					} else if d.modal.wizardErrCount == 101 {
-						d.modal.wizardLog = append(d.modal.wizardLog, "[行错误] 后续错误不再逐条显示（最多 100 条）")
-					}
-				case modalProgress:
-					d.modal.progressErr = text
-				}
-				invalidatePopup(d.modal.hwnd, nil)
-			})
-		}
-		var written int
+		var inspector datatransfer.TargetInspector
+		var runner datatransfer.ImportRunner
+		closeAdapter := func() {}
 		if target.Driver == core.DriverMSSQL {
 			a := mssql.New()
-			defer a.Close()
-			written, err = a.ImportRowsStream(ctx, target, secrets, qualified, headers, batch, tx, skipErrors, progress, rowError, rows)
+			inspector, runner, closeAdapter = a, a, func() { a.Close() }
 		} else {
 			a := postgres.New()
-			defer func() { _ = a.Close(context.Background()) }()
-			written, err = a.ImportRowsStream(ctx, target, secrets, qualified, headers, batch, tx, skipErrors, progress, rowError, rows)
+			inspector, runner, closeAdapter = a, a, func() { _ = a.Close(context.Background()) }
+		}
+		defer closeAdapter()
+		plan, err := datatransfer.Preflight(ctx, inspector, secrets, datatransfer.PreflightOptions{
+			Source: source, Target: target, Schema: schema, Table: table, Mode: mode,
+			Mapping: mapping, NewColumns: newColumns,
+			PreviewLimit: 50, BatchRows: batch,
+			EmptyStrings: datatransfer.EmptyAsNull,
+			Transaction:  condImportTransaction(mode, perBatch),
+		})
+		if err != nil {
+			d.postToUI(func() { d.failImport("预检失败", err) })
+			return
+		}
+		if headers := plan.Headers(); !sameImportHeaders(headers, d.modal.wizardHeaders) {
+			d.postToUI(func() { d.failImport("源文件表头已变化，请关闭向导重新选择文件", nil) })
+			return
+		}
+		confirmation, err := plan.Confirm(target, clear)
+		if err != nil {
+			d.postToUI(func() { d.failImport("确认失败", err) })
+			return
+		}
+		if err := plan.ValidateTarget(target); err != nil {
+			d.postToUI(func() { d.failImport("目标校验失败", err) })
+			return
+		}
+		if err := plan.ValidateSource(); err != nil {
+			d.postToUI(func() { d.failImport("源文件校验失败，请重新预检", err) })
+			return
+		}
+		description, err := inspector.InspectImportTable(ctx, target, secrets, schema, table)
+		if err != nil {
+			d.postToUI(func() { d.failImport("目标表检查失败", err) })
+			return
+		}
+		if err := plan.ValidateTable(description); err != nil {
+			d.postToUI(func() { d.failImport("目标表结构已变化，请重新预检", err) })
+			return
+		}
+		if err := plan.ValidateConfirmation(confirmation, target); err != nil {
+			d.postToUI(func() { d.failImport("确认已失效，请重新确认", err) })
+			return
 		}
 		d.postToUI(func() {
-			if wizardMode && d.modal.open && d.modal.kind == modalWizard {
-				d.modal.wizardBusy = false
-				switch {
-				case ctx.Err() != nil:
-					d.modal.wizardLog = append(d.modal.wizardLog, "[已取消] 当前事务已回滚")
-				case err != nil:
-					d.modal.wizardLog = append(d.modal.wizardLog, "[失败] "+err.Error())
-				default:
-					d.modal.wizardLog = append(d.modal.wizardLog, fmt.Sprintf("[完成] 写入 %d 行，跳过 %d 行，可关闭向导", written, lastSkipped))
-				}
-				invalidatePopup(d.modal.hwnd, nil)
-				if err == nil && ctx.Err() == nil {
-					d.refreshNodeParent(n)
-				}
-				if s := d.app.currentSession(); s != nil {
-					s.batchLog = append(s.batchLog, d.modal.wizardLog...)
-					s.view.resultTab = 1
-					d.invalidate()
-				}
+			m := &d.modal
+			if !m.open || m.kind != modalWizard {
 				return
 			}
-			d.closeModal()
-			if ctx.Err() != nil {
-				d.setToast("导入已取消，当前事务已回滚")
-				return
+			m.wizardPlan = plan
+			m.wizardConfirm = confirmation
+			m.wizardHeaders = plan.Headers()
+			preview := plan.Preview()
+			m.wizardPreview = make([][]string, len(preview))
+			for i := range preview {
+				m.wizardPreview[i] = append([]string(nil), preview[i].Values...)
 			}
-			if err != nil {
-				d.setToast("导入失败：" + err.Error())
-				return
-			}
-			d.setToast(fmt.Sprintf("导入完成：写入 %d 行，跳过 %d 行", written, lastSkipped))
-			d.refreshNodeParent(n)
+			planID := plan.ID()
+			m.wizardLog = append(m.wizardLog, fmt.Sprintf("预检通过：%d 行 · 空行 %d · 计划 %x", plan.RowRange().Count, plan.BlankRows(), planID[:4]))
+			invalidatePopup(m.hwnd, nil)
 		})
+		result, runErr := runner.RunImport(ctx, datatransfer.ImportRequest{Plan: plan, Confirmation: confirmation, Secrets: secrets},
+			func(p datatransfer.ImportProgress) {
+				d.postToUI(func() {
+					m := &d.modal
+					if !m.open || m.kind != modalWizard {
+						return
+					}
+					m.wizardPhase = p.Phase
+					m.progressDone, m.progressSkip = p.RowsRead, p.RowsSkipped
+					m.wizardStaged, m.wizardCommitted = p.RowsStaged, p.RowsCommitted
+					m.wizardFailed, m.wizardUnknown = p.RowsFailed, p.RowsUnknown
+					invalidatePopup(m.hwnd, nil)
+				})
+			})
+		d.postToUI(func() { d.finishImport(n, result, runErr) })
 	}()
 }
 
-// importErrorText 把单行导入错误压缩为一条可读日志，避免超长驱动报错撑爆界面。
-func importErrorText(line int, err error) string {
-	text := fmt.Sprintf("源文件第 %d 行：%s", line, err.Error())
-	if r := []rune(text); len(r) > 240 {
-		return string(r[:240]) + "…"
+// finishImport 发布唯一终态；不把进度回包当作成功。
+func (d *nativeWindow) finishImport(n *explorerNode, result datatransfer.ImportResult, runErr error) {
+	text := importTerminalText(result, runErr)
+	m := &d.modal
+	if m.open && m.kind == modalWizard {
+		m.wizardBusy = false
+		m.wizardTerminal = text
+		m.wizardLog = append(m.wizardLog, text)
+		invalidatePopup(m.hwnd, nil)
+		if runErr == nil && result.State == datatransfer.ImportSucceeded {
+			d.refreshNodeParent(n)
+		}
+		if s := d.app.currentSession(); s != nil {
+			s.batchLog = append(s.batchLog, m.wizardLog...)
+			s.view.resultTab = 1
+			d.invalidate()
+		}
+		return
 	}
-	return text
+	d.closeModal()
+	d.setToast(text)
+	if runErr == nil && result.State == datatransfer.ImportSucceeded {
+		d.refreshNodeParent(n)
+	}
+}
+
+func (d *nativeWindow) failImport(prefix string, err error) {
+	text := prefix
+	if err != nil {
+		text += "：" + importSafeError(err)
+	}
+	d.finishImportResultText(text)
+}
+
+func (d *nativeWindow) finishImportResultText(text string) {
+	m := &d.modal
+	if m.open && m.kind == modalWizard {
+		m.wizardBusy = false
+		m.wizardTerminal = text
+		m.wizardLog = append(m.wizardLog, text)
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	d.closeModal()
+	d.setToast(text)
+}
+
+func condImportTransaction(mode datatransfer.ImportMode, perBatch bool) datatransfer.TransactionMode {
+	if mode == datatransfer.ModeAppend && perBatch {
+		return datatransfer.TransactionPerBatch
+	}
+	return datatransfer.TransactionFull
+}
+
+func sameImportHeaders(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if strings.TrimSpace(left[i]) != strings.TrimSpace(right[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// importTerminalText 把 Core 终态映射为唯一 UI 文案，明确未知/部分成功。
+func importTerminalText(result datatransfer.ImportResult, err error) string {
+	counts := fmt.Sprintf("读取 %d · 暂存 %d · 提交 %d · 跳过 %d · 失败 %d · 未知 %d",
+		result.RowsRead, result.RowsStaged, result.RowsCommitted, result.RowsSkipped, result.RowsFailed, result.RowsUnknown)
+	switch result.Transaction {
+	case datatransfer.TransactionCommitUnknown:
+		return "[未知] 提交结果未知，请独立核对目标表（" + counts + "）"
+	case datatransfer.TransactionRollbackUnknown:
+		return "[未知] 回滚结果未知，请独立核对目标表（" + counts + "）"
+	case datatransfer.TransactionPartialUnknown:
+		return "[部分成功] 部分批次结果未知，请独立核对（" + counts + "）"
+	case datatransfer.TransactionPartialCommitted:
+		return "[部分成功] 已提交部分批次，请核对后继续（" + counts + "）"
+	}
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return "[已取消] 事务已回滚"
+		}
+		return "[失败] " + importSafeError(err) + "（" + counts + "）"
+	}
+	switch result.State {
+	case datatransfer.ImportCanceled:
+		if result.Transaction == datatransfer.TransactionRolledBack {
+			return "[已取消] 事务已回滚（" + counts + "）"
+		}
+		return "[已取消] 请核对目标表（" + counts + "）"
+	case datatransfer.ImportSucceeded:
+		return "[完成] 已提交 " + fmt.Sprint(result.RowsCommitted) + " 行（" + counts + "）"
+	}
+	return "[失败] 导入未完成（" + counts + "）"
+}
+
+// importSafeError 只暴露 Core 分类文案，不回显驱动原文或凭据。
+func importSafeError(err error) string {
+	var classified *core.Error
+	if errors.As(err, &classified) && classified.Message != "" {
+		return classified.Message
+	}
+	if errors.Is(err, context.Canceled) {
+		return "操作已取消"
+	}
+	return "导入未完成，请查看诊断"
 }
 
 // openImportWizard 打开三步导入向导；只持有前 50 行预览，完整文件在导入时流式读取。
@@ -565,6 +647,13 @@ func (d *nativeWindow) openImportWizard(n *explorerNode, path string, headers []
 	m.wizardLogScroll = 0
 	m.wizardSkip = false
 	m.wizardClear = false
+	m.wizardWrite = false
+	m.wizardPlan = nil
+	m.wizardConfirm = nil
+	m.wizardPhase = datatransfer.ImportPreparing
+	m.wizardStaged, m.wizardCommitted = 0, 0
+	m.wizardFailed, m.wizardUnknown = 0, 0
+	m.wizardTerminal = ""
 	m.wizardAppend = n.entry.Kind == browse.ExplorerTable
 	m.wizardTypes = d.wizardColumnTypes(n, headers, preview)
 	d.resetWizardMapping(m)
@@ -675,7 +764,7 @@ func (d *nativeWindow) wizardColumnTypes(n *explorerNode, headers []string, prev
 	return types
 }
 
-// startWizardImport 从向导启动流式事务导入；文件不会被整体载入内存。
+// startWizardImport 从向导启动 Core 预检/确认/运行；文件不会整表读入内存。
 func (d *nativeWindow) startWizardImport() {
 	m := &d.modal
 	if m.wizardNode == nil {
@@ -686,80 +775,102 @@ func (d *nativeWindow) startWizardImport() {
 		d.setToast("请输入目标表名")
 		return
 	}
-	n := m.wizardNode
-	if _, err := os.Stat(m.wizardPath); err != nil {
-		d.setToast("源文件不可读取：" + err.Error())
+	if !m.wizardWrite {
+		d.setToast("请勾选“允许本次导入写入目标”后再开始")
 		return
 	}
+	n := m.wizardNode
 	dialect := d.nodeDialect(n)
-	headers := make([]string, 0, len(m.wizardHeaders))
-	types := make([]string, 0, len(m.wizardHeaders))
-	idxMap := make([]int, 0, len(m.wizardHeaders))
-	if m.wizardAppend && len(m.wizardMap) > 0 {
+	schema := strings.TrimSpace(n.entry.Schema)
+	if schema == "" {
+		schema = defaultImportSchema(dialect)
+	}
+	mapping := make([]datatransfer.ColumnMapping, len(m.wizardHeaders))
+	newColumns := make([]datatransfer.NewColumn, 0, len(m.wizardHeaders))
+	if m.wizardAppend {
 		for i, target := range m.wizardTargets {
 			if i >= len(m.wizardInclude) || !m.wizardInclude[i] {
 				continue
 			}
-			headers = append(headers, target)
-			idxMap = append(idxMap, m.wizardMap[i])
-			if i < len(m.wizardTypes) {
-				types = append(types, m.wizardTypes[i])
-			} else {
-				types = append(types, "TEXT")
+			src := -1
+			if i < len(m.wizardMap) {
+				src = m.wizardMap[i]
 			}
+			if src < 0 || src >= len(mapping) {
+				continue
+			}
+			if mapping[src].TargetColumn != "" {
+				d.setToast("同一源列不能映射到多个目标列")
+				return
+			}
+			mapping[src] = datatransfer.ColumnMapping{TargetColumn: target}
 		}
 	} else {
 		for i := range m.wizardHeaders {
-			if i < len(m.wizardInclude) && m.wizardInclude[i] {
-				name := m.wizardHeaders[i]
-				if i < len(m.wizardTargets) && m.wizardTargets[i] != "" {
-					name = m.wizardTargets[i]
-				}
-				headers = append(headers, name)
-				types = append(types, m.wizardTypes[i])
-				idxMap = append(idxMap, i)
+			if i >= len(m.wizardInclude) || !m.wizardInclude[i] {
+				continue
 			}
+			name := m.wizardHeaders[i]
+			if i < len(m.wizardTargets) && strings.TrimSpace(m.wizardTargets[i]) != "" {
+				name = strings.TrimSpace(m.wizardTargets[i])
+			}
+			mapping[i] = datatransfer.ColumnMapping{TargetColumn: name}
+			typ := datatransfer.TypeText
+			if i < len(m.wizardTypes) {
+				typ = importColumnEnum(m.wizardTypes[i])
+			}
+			newColumns = append(newColumns, datatransfer.NewColumn{Name: name, Type: typ, MaxLength: 200})
 		}
 	}
-	if len(headers) == 0 {
+	mapped := false
+	for _, item := range mapping {
+		if item.TargetColumn != "" {
+			mapped = true
+			break
+		}
+	}
+	if !mapped {
 		d.setToast("至少选择一列导入")
 		return
 	}
-	createSQL := ""
-	if n.entry.Kind != browse.ExplorerTable {
-		defs := make([]string, 0, len(headers))
-		for i, h := range headers {
-			defs = append(defs, "  "+sqlident.QuoteIdent(dialect, h)+" "+types[i])
+	mode := datatransfer.ModeCreate
+	clear := false
+	if m.wizardAppend {
+		mode = datatransfer.ModeAppend
+		if m.wizardClear {
+			mode, clear = datatransfer.ModeReplace, true
 		}
-		createSQL = "CREATE TABLE " + sqlident.QuoteQualified(dialect, n.entry.Schema, table) + " (\n" + strings.Join(defs, ",\n") + "\n);"
 	}
 	sheet := ""
 	if m.wizardSheet >= 0 && m.wizardSheet < len(m.wizardSheets) {
 		sheet = m.wizardSheets[m.wizardSheet]
 	}
-	source := func(yield func(row []string, line int) error) error {
-		mapRow := func(row []string, line int) error {
-			out := make([]string, len(idxMap))
-			for i, idx := range idxMap {
-				if idx >= 0 && idx < len(row) {
-					out[i] = row[idx]
-				}
-			}
-			return yield(out, line)
-		}
-		if strings.HasSuffix(strings.ToLower(m.wizardPath), ".xlsx") {
-			_, err := datatransfer.StreamXLSX(m.wizardPath, sheet, mapRow)
-			return err
-		}
-		stream, err := datatransfer.OpenCSVStream(m.wizardPath)
-		if err != nil {
-			return err
-		}
-		defer stream.Close()
-		_, err = stream.Read(mapRow)
-		return err
+	source := datatransfer.SourceOptions{Path: m.wizardPath, Sheet: sheet,
+		Encoding: m.wizardEncoding, Delimiter: m.wizardDelim}
+	d.runImport(n, table, schema, source, mapping, newColumns, mode, clear, m.wizardBatch, !m.wizardTx, -1)
+}
+
+// importColumnEnum 把向导展示的 SQL 类型映射回 Core 推断类别。
+func importColumnEnum(sqlType string) datatransfer.ColumnType {
+	upper := strings.ToUpper(strings.TrimSpace(sqlType))
+	switch {
+	case strings.HasPrefix(upper, "BIGINT"), strings.HasPrefix(upper, "INT"):
+		return datatransfer.TypeInteger
+	case strings.HasPrefix(upper, "DECIMAL"), strings.HasPrefix(upper, "NUMERIC"), strings.HasPrefix(upper, "NUMBER"):
+		return datatransfer.TypeDecimal
+	case strings.HasPrefix(upper, "DATETIME"), strings.HasPrefix(upper, "TIMESTAMP"):
+		return datatransfer.TypeDateTime
+	case upper == "DATE":
+		return datatransfer.TypeDate
 	}
-	d.runImport(n, table, createSQL, headers, m.wizardClear, dialect, m.wizardBatch, m.wizardTx, m.wizardSkip, m.wizardTotal, source)
+	return datatransfer.TypeText
+}
+
+func defaultImportSchema(dialect string) string {
+	if sqlident.Normalize(dialect) == sqlident.MSSQL {
+		return "dbo"
+	}
+	return "public"
 }
 
 // nextWizardSheet 切换 XLSX 工作表并只重新加载预览。

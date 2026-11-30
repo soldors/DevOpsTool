@@ -1,0 +1,44 @@
+{
+  "milestone": "M3 streaming, batch budgets and progress reconciliation",
+  "commitParent": "fe37475b",
+  "recordedAt": "2026-11-30",
+  "evidence": [
+    {
+      "file": "m3-datatransfer.log",
+      "sha256": "a9b3e602cb1d98a919a0006db1589b08cb6fb78a0b81f672d7d528861f55dc63",
+      "command": "go test ./internal/core/datatransfer -count=1 -v",
+      "coverage": ["GB18030 bounded preview", "CSV blank rows", "quoted identifiers", "short and wide rows", "tail errors", "XLSX shared strings and sheet selection", "XLSX malformed tail", "parameter-budget batches", "4 MiB byte batches", "progress ownership and commit visibility"]
+    },
+    {
+      "file": "m3-resource.log",
+      "sha256": "31dde68f0f269ec70fdcf10c58b8c2ec4bc15a4c58173de0165829d0c10eebfb",
+      "command": "OPSTOOL_IMPORT_BENCH=1 go test ./internal/core/datatransfer -run '^TestImportWideTableResourceMeasurement$' -count=1 -v",
+      "measurement": {
+        "rows": 10000,
+        "columns": 32,
+        "batches": 20,
+        "maxArguments": 16000,
+        "maxBatchValueBytes": 171000,
+        "preflightElapsed": "198.4079ms",
+        "preflightTotalAllocBytes": 229716920,
+        "preflightHeapAllocBytes": 1890168,
+        "runElapsed": "105.2963ms",
+        "runTotalAllocBytes": 61196560,
+        "runHeapAllocBytes": 954016
+      }
+    },
+    {
+      "file": "m3-mssql-live.log",
+      "sha256": "1abdda8d3e0a4b8758ad84b6615895feac3cb6653af2ab6876349e501bc47794",
+      "command": "OPSTOOL_MSSQL_LIVE=1 OPSTOOL_MSSQL_ALLOW_FIXTURE=1 go test ./internal/adapters/mssql -run '^TestLiveImportTransactionBoundaries$' -count=1 -v",
+      "coverage": ["500 rows x 10 columns split into 3 bounded batches", "transaction rollback and cancellation regressions"]
+    },
+    {
+      "file": "m3-postgres-live.log",
+      "sha256": "7d211b84aa39143f28998c086431c40231ce2a9eef3cf620c1ecee6ef0da297e",
+      "command": "OPSTOOL_PG_LIVE=1 go test -tags live ./internal/adapters/postgres -run '^TestLiveImportTransactionBoundaries$' -count=1 -v",
+      "coverage": ["700 rows x 100 columns split into 2 bounded batches", "transaction rollback, empty replace and drift regressions"]
+    }
+  ],
+  "notes": "Resource numbers are client-process Go measurements with a discard backend; they exclude database server memory and network buffers. Preview retention remained 50 rows."
+}

@@ -1,0 +1,40 @@
+{
+  "task": "Core SQL batch import transaction safety and reconciliation",
+  "branch": "codex/core-sql-import-reliability",
+  "baselineCommit": "2f6530bfde2159a7446d3c94b824e4ce6b9c9383",
+  "recordedAt": "2026-11-30",
+  "environment": {
+    "os": "Windows",
+    "go": "1.26.1",
+    "postgresFixture": "isolated PG15 loopback cluster",
+    "mssqlFixture": "isolated LocalDB instance with unique temporary database"
+  },
+  "evidence": [
+    {
+      "file": "datatransfer-before.log",
+      "sha256": "e18eb7c051436f30ce40ef7af0a9bd570f20e26c2ab3ab812017918ceb2ea9d5",
+      "command": "go test ./internal/core/datatransfer -run '^TestBaselineXLSXPreservesCellCoordinatesAndBlankRows$' -count=1 -v",
+      "observed": "XLSX row 3 was dropped and row 2 cell B was shifted to column A; rows=[[only-b] [last value row]] lines=[2 4]"
+    },
+    {
+      "file": "mssql-before.log",
+      "sha256": "f63338f8680e13be4ccec29468065938a4f4973e1789161530d3a04b63c540e4",
+      "command": "go test ./internal/adapters/mssql -run '^TestBaselineImportRowsHonorsParameterBudget$' -count=1 -v",
+      "observed": "A requested 500-row by 10-column batch used 5000 parameters in one statement; safety budget is 2000"
+    },
+    {
+      "file": "postgres-before.log",
+      "sha256": "c63a8fc3f00f0cdfc3e9e9be7ac7867c39afd47f8e375f43d8ad0af6f3ca574a",
+      "command": "OPSTOOL_PG_LIVE=1 go test -tags live ./internal/adapters/postgres -run '^TestBaselineContinueOnErrorRejectedBeforeTransactionalWrites$' -count=1 -v",
+      "observed": "After one successful batch and one constraint failure, the next batch hit the aborted PostgreSQL transaction; written=1 and commit reported rollback instead of an explicit pre-write rejection"
+    },
+    {
+      "file": "mssql-split-before.log",
+      "sha256": "e5741bb37486d5f8b43c6bbc73d7d63dedaf1e426102aba932d397aa2ac013ff",
+      "command": "OPSTOOL_MSSQL_LIVE=1 OPSTOOL_MSSQL_ALLOW_FIXTURE=1 go test ./internal/adapters/mssql -run '^TestBaselineSeparateTruncateIsNotRolledBackWithInsert$' -count=1 -v",
+      "observed": "TRUNCATE committed before ImportRows began; a later INSERT failure rolled back only INSERT and the old row remained lost (count=0)"
+    }
+  ],
+  "cleanup": "Both fixtures used unique names; PostgreSQL cluster directory and LocalDB instance/temporary database were removed and checked by the test cleanup paths.",
+  "normalization": "Evidence logs were copied from the test output and CRLF was normalized to LF before archiving; SHA-256 values refer to the archived files."
+}

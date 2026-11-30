@@ -1,0 +1,27 @@
+{
+  "milestone": "M2 transaction boundaries",
+  "commitParent": "34775eba",
+  "recordedAt": "2026-11-30",
+  "evidence": [
+    {
+      "file": "m2-state-machine.log",
+      "sha256": "f9fe73aa83f817d0e28bad727924a42bda0c986853bf5d47b187c5dea286d166",
+      "command": "go test ./internal/core/datatransfer -run 'TestExecuteImport|TestBuildImportInsertSQL' -count=1 -v",
+      "coverage": ["create rollback", "replace lock and rollback", "commit unknown", "cancel before commit", "per-batch partial unknown", "per-batch cancellation", "rollback unknown", "source drift", "empty replace", "dialect placeholders"]
+    },
+    {
+      "file": "m2-mssql-live.log",
+      "sha256": "cbaf12cb72a081c2636f3ac56805034102b03bcb431655fda62c3fdfec9eeca2",
+      "command": "OPSTOOL_MSSQL_LIVE=1 OPSTOOL_MSSQL_ALLOW_FIXTURE=1 go test ./internal/adapters/mssql -run '^TestLiveImportTransactionBoundaries$' -count=1 -v",
+      "coverage": ["create and append", "empty string to NULL", "replace duplicate-key rollback restores old row", "failed create leaves no table", "cancel rolls back create"]
+    },
+    {
+      "file": "m2-postgres-live.log",
+      "sha256": "db254e00b216291fe39640c5a3fb03bae46a5ac62585d3f15d5fecd86f04f85d",
+      "command": "OPSTOOL_PG_LIVE=1 go test -tags live ./internal/adapters/postgres -run '^TestLiveImportTransactionBoundaries$' -count=1 -v",
+      "coverage": ["create and append", "empty string to NULL", "replace duplicate-key rollback restores old row", "empty replace", "failed create leaves no table", "cancel rolls back create", "table drift rejected"]
+    }
+  ],
+  "fixtures": "Unique LocalDB instance/database and unique PG15 loopback cluster; cleanup completed in both logs.",
+  "notes": "MSSQL transactions use a non-canceled BeginTx context so caller cancellation stops statements but explicit Rollback can report a known outcome. Commit errors remain unknown and are never retried."
+}

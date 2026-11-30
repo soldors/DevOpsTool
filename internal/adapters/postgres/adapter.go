@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -301,95 +302,105 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	return count, rows.Err()
 }
 
-// ImportRowsStream 流式批量参数化导入；内存只保留当前批次。
-func (a *Adapter) ImportRowsStream(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string), rowError func(line int, err error), rows func(yield func(row []string, line int) error) error) (int, error) {
+// ImportRows 事务批量参数化导入；返回写入行数。
+func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+	if len(columns) == 0 || len(columns) > datatransfer.ParamsLimit(string(t.Driver))-100 {
+		return 0, core.NewError(core.ErrInvalid, "postgres.import", "导入列数超过参数预算", nil)
+	}
+	if continueOnError {
+		return 0, core.NewError(core.ErrInvalid, "postgres.import", "continueOnError 无法保证跳过结果，已拒绝", nil)
+	}
+	if batch < 1 {
+		batch = 500
+	}
+	batch = datatransfer.BatchRowsForParams(len(columns), string(t.Driver), batch)
 	pool, err := a.OpenPool(ctx, t, s)
 	if err != nil {
-		return 0, err
+		return 0, classifyImportError(err, "postgres.import.open", s)
 	}
+	defer pool.Close()
 	conn, err := pool.Conn(ctx)
 	if err != nil {
-		return 0, err
+		return 0, classifyImportError(err, "postgres.import.acquire", s)
 	}
 	defer conn.Release()
+	pgconn := conn.Conn()
 	var tx pgx.Tx
 	if useTx {
-		tx, err = conn.Conn().Begin(ctx)
+		tx, err = pgconn.Begin(ctx)
 		if err != nil {
-			return 0, err
+			return 0, classifyImportError(err, "postgres.import.begin", s)
 		}
 	}
-	written, err := datatransfer.ImportStream(ctx, pgImportExecer{tx: tx, conn: conn.Conn()}, datatransfer.ImportOptions{
-		Dialect:         "postgres",
-		Qualified:       qualified,
-		Columns:         columns,
-		Batch:           batch,
-		UseTx:           useTx,
-		ContinueOnError: continueOnError,
-		Progress:        progress,
-		RowError:        rowError,
-	}, rows)
-	if err != nil {
+	exec := func(sql string, args []any) error {
 		if tx != nil {
-			_ = tx.Rollback(ctx)
+			_, e := tx.Exec(ctx, sql, args...)
+			return e
 		}
-		return written, err
+		_, e := pgconn.Exec(ctx, sql, args...)
+		return e
+	}
+	written, skipped := 0, 0
+	for start := 0; start < len(rows); start += batch {
+		end := min(len(rows), start+batch)
+		var b strings.Builder
+		b.WriteString("INSERT INTO " + qualified + " (")
+		for i, col := range columns {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(`"` + strings.ReplaceAll(col, `"`, `""`) + `"`)
+		}
+		b.WriteString(") VALUES ")
+		args := make([]any, 0, (end-start)*len(columns))
+		argN := 1
+		for r := start; r < end; r++ {
+			if r > start {
+				b.WriteString(", ")
+			}
+			b.WriteString("(")
+			for ci := range columns {
+				if ci > 0 {
+					b.WriteString(", ")
+				}
+				b.WriteString(fmt.Sprintf("$%d", argN))
+				argN++
+				v := ""
+				if ci < len(rows[r]) {
+					v = rows[r][ci]
+				}
+				if v == "" {
+					args = append(args, nil)
+				} else {
+					args = append(args, v)
+				}
+			}
+			b.WriteString(")")
+		}
+		if err := exec(b.String(), args); err != nil {
+			skipped += end - start
+			if progress != nil {
+				progress(written, skipped, "批次写入失败")
+			}
+			if tx != nil {
+				cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				rollbackErr := tx.Rollback(cleanupCtx)
+				cancel()
+				if rollbackErr != nil {
+					return written, core.NewError(core.ErrState, "postgres.import.rollback", "回滚结果未知，请独立核对目标表", rollbackErr)
+				}
+			}
+			return written, classifyImportError(err, "postgres.import.exec", s)
+		}
+		written += end - start
+		if progress != nil {
+			progress(written, skipped, "")
+		}
 	}
 	if tx != nil {
 		if err := tx.Commit(ctx); err != nil {
-			return written, err
+			return written, core.NewError(core.ErrState, "postgres.import.commit", "提交结果未知，请独立核对目标表", err)
 		}
 	}
 	return written, nil
-}
-
-// ImportRows 兼容整片行导入：复用流式实现，源行号从 1 开始。
-func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
-	return a.ImportRowsStream(ctx, t, s, qualified, columns, batch, useTx, continueOnError, progress, nil, func(yield func(row []string, line int) error) error {
-		for i, row := range rows {
-			if err := yield(row, i+1); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-// pgImportExecer 把 pgx 事务/连接适配为导入执行面。
-type pgImportExecer struct {
-	tx   pgx.Tx
-	conn *pgx.Conn
-}
-
-func (e pgImportExecer) Exec(ctx context.Context, query string, args ...any) error {
-	if e.tx != nil {
-		_, err := e.tx.Exec(ctx, query, args...)
-		return err
-	}
-	_, err := e.conn.Exec(ctx, query, args...)
-	return err
-}
-
-func (e pgImportExecer) Savepoint(ctx context.Context, name string) error {
-	if e.tx == nil {
-		return nil
-	}
-	_, err := e.tx.Exec(ctx, "SAVEPOINT "+name)
-	return err
-}
-
-func (e pgImportExecer) RollbackTo(ctx context.Context, name string) error {
-	if e.tx == nil {
-		return nil
-	}
-	_, err := e.tx.Exec(ctx, "ROLLBACK TO SAVEPOINT "+name)
-	return err
-}
-
-func (e pgImportExecer) Release(ctx context.Context, name string) error {
-	if e.tx == nil {
-		return nil
-	}
-	_, err := e.tx.Exec(ctx, "RELEASE SAVEPOINT "+name)
-	return err
 }
