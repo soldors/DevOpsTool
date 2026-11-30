@@ -238,7 +238,7 @@ func SearchSQL(dialect, keyword string, tables, columns, code, caseSensitive boo
 	switch d {
 	case MSSQL:
 		if tables {
-			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'TABLE' AS kind, s.name+' .'+o.name AS qualified, o.name AS name, CAST(NULL AS nvarchar(200)) AS detail FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id WHERE o.type IN ('U','V') AND o.name LIKE N%s`, like))
+			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'TABLE' AS kind, s.name+'.'+o.name AS qualified, o.name AS name, CAST(NULL AS nvarchar(200)) AS detail FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id WHERE o.type IN ('U','V') AND o.name LIKE N%s`, like))
 		}
 		if columns {
 			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'COLUMN', s.name+'.'+o.name+'.'+c.name, c.name, ty.name FROM sys.columns c JOIN sys.objects o ON o.object_id=c.object_id JOIN sys.schemas s ON s.schema_id=o.schema_id JOIN sys.types ty ON ty.user_type_id=c.user_type_id WHERE c.name LIKE N%s`, like))
@@ -388,7 +388,10 @@ func TableSpaceSQL(dialect string) string {
 	case MSSQL:
 		return `SELECT TOP (100) s.name AS schema_name, t.name AS table_name, SUM(p.rows) AS row_count,
        CAST(SUM(a.total_pages)*8.0/1024 AS DECIMAL(12,2)) AS total_mb,
-       CAST(SUM(a.used_pages)*8.0/1024 AS DECIMAL(12,2)) AS used_mb
+       CAST(SUM(CASE WHEN i.index_id IN (0,1) THEN a.total_pages ELSE 0 END)*8.0/1024 AS DECIMAL(12,2)) AS data_mb,
+       CAST(SUM(CASE WHEN i.index_id > 1 THEN a.total_pages ELSE 0 END)*8.0/1024 AS DECIMAL(12,2)) AS index_mb,
+       CAST(SUM(a.used_pages)*8.0/1024 AS DECIMAL(12,2)) AS used_mb,
+       CAST(SUM(a.total_pages-a.used_pages)*8.0/1024 AS DECIMAL(12,2)) AS unused_mb
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id=t.schema_id
 JOIN sys.indexes i ON i.object_id=t.object_id
@@ -405,7 +408,9 @@ FROM all_tables ORDER BY total_mb DESC FETCH FIRST 100 ROWS ONLY;`
 	default:
 		return `SELECT schemaname AS schema_name, relname AS table_name, n_live_tup AS row_count,
        pg_size_pretty(pg_total_relation_size(relid)) AS total_size,
-       ROUND(pg_total_relation_size(relid)/1024.0/1024,2) AS total_mb
+       ROUND(pg_total_relation_size(relid)/1024.0/1024,2) AS total_mb,
+       ROUND(pg_table_size(relid)/1024.0/1024,2) AS data_mb,
+       ROUND(pg_indexes_size(relid)/1024.0/1024,2) AS index_mb
 FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 100;`
 	}
 }

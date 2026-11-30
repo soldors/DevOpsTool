@@ -92,3 +92,25 @@ func TestDictionaryFormatting(t *testing.T) {
 		t.Fatalf("md=%q", md)
 	}
 }
+
+func TestSearchSQLMSSQLQualifiedNameHasNoSpace(t *testing.T) {
+	sql := SearchSQL(MSSQL, "orders", true, false, false, false)
+	if strings.Contains(sql, "' .'") || !strings.Contains(sql, "s.name+'.'+o.name AS qualified") {
+		t.Fatalf("mssql qualified name malformed: %s", sql)
+	}
+}
+
+func TestTableSpaceSQLSplitsDataIndexUnused(t *testing.T) {
+	mssql := TableSpaceSQL(MSSQL)
+	for _, col := range []string{"data_mb", "index_mb", "unused_mb"} {
+		if !strings.Contains(mssql, col) {
+			t.Fatalf("mssql tablespace missing %s: %s", col, mssql)
+		}
+	}
+	pg := TableSpaceSQL(Postgres)
+	for _, col := range []string{"data_mb", "index_mb"} {
+		if !strings.Contains(pg, col) {
+			t.Fatalf("postgres tablespace missing %s: %s", col, pg)
+		}
+	}
+}

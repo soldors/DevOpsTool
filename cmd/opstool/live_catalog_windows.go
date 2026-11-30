@@ -233,6 +233,8 @@ func (d *nativeWindow) catalogAction(s *session, a action) {
 			req = browse.BrowseRequest{Kind: browse.KindRelations, Database: req.Database, Schema: name}
 		case browse.KindRelations:
 			s.object, s.objectAsset = name, s.browse
+			d.app.inspector = true
+			d.relayout()
 			s.objectKind = browse.ObjectTable
 			for _, relation := range s.catalog.result.Relations {
 				if relation.Name != name {

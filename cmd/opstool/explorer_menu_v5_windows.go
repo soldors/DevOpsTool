@@ -432,6 +432,47 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 		}
 		y += px(30)
 	}
+	// 内容超过工作区时画一条细滚动条，提示还有未显示项；仅滚轮/键盘仍可操作。
+	if m.maxScroll > 0 {
+		trackTop := contentTop + px(6)
+		trackBottom := m.rect.Bottom - px(6)
+		trackH := trackBottom - trackTop
+		if trackH > px(24) {
+			total := trackH + int32(m.maxScroll)
+			thumbH := max(px(20), trackH*trackH/total)
+			offset := int32(0)
+			if m.maxScroll > 0 {
+				offset = (trackH - thumbH) * int32(m.scroll) / int32(m.maxScroll)
+			}
+			track := box(m.rect.Right-px(7), trackTop, px(3), trackH)
+			thumb := box(track.Left, trackTop+offset, px(3), thumbH)
+			p.roundRect(dc, track, px(1), pal.Border)
+			p.roundRect(dc, thumb, px(1), pal.Text3)
+		}
+	}
+}
+
+// explorerMenuRevealFocus 让键盘焦点项滚动到可视区（主菜单）。
+func (d *nativeWindow) explorerMenuRevealFocus() {
+	m := &d.explorerMenu
+	if !m.open || m.maxScroll <= 0 || m.focus < 0 || m.focus >= len(m.itemRects) {
+		return
+	}
+	r := m.itemRects[m.focus]
+	if r == (wapi.RECT{}) {
+		return
+	}
+	top := m.rect.Top + d.px(4)
+	if m.header != "" {
+		top += d.px(30)
+	}
+	bottom := m.rect.Bottom - d.px(4)
+	switch {
+	case r.Top < top:
+		m.scroll = max(0, m.scroll-int(top-r.Top))
+	case r.Bottom > bottom:
+		m.scroll = min(m.maxScroll, m.scroll+int(r.Bottom-bottom))
+	}
 }
 
 func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntry, color uint32) {
@@ -714,6 +755,7 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 		if m.focus >= 0 && !m.items[m.focus].sep {
 			m.hover = m.focus
 		}
+		d.explorerMenuRevealFocus()
 		d.menuPopupInvalidate()
 	}
 	return true

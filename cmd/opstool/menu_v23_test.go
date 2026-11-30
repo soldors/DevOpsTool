@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/twgh/xcgui/wapi"
+)
 
 func TestV23ExplorerRightClickCustom(t *testing.T) {
 	d, s, _ := completionTestWindow(t)
@@ -52,4 +56,20 @@ func TestV23EditorMenuIconsDistinct(t *testing.T) {
 		t.Fatalf("编辑器菜单图标重复过多: %d 种", len(icons))
 	}
 	d.explorerMenuClose()
+}
+
+func TestV23MenuFocusAutoScrollsIntoView(t *testing.T) {
+	d := &nativeWindow{dpi: 96}
+	d.explorerMenu = explorerMenuState{
+		open: true, maxScroll: 120, focus: 1,
+		rect:      wapi.RECT{Left: 0, Top: 0, Right: 200, Bottom: 100},
+		itemRects: []wapi.RECT{{}, {Left: 4, Top: 130, Right: 196, Bottom: 160}},
+	}
+	d.explorerMenuRevealFocus()
+	if d.explorerMenu.scroll == 0 {
+		t.Fatal("focused off-screen item did not scroll the menu")
+	}
+	if d.explorerMenu.scroll > d.explorerMenu.maxScroll {
+		t.Fatalf("scroll=%d beyond max=%d", d.explorerMenu.scroll, d.explorerMenu.maxScroll)
+	}
 }

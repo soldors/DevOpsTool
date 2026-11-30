@@ -252,12 +252,23 @@ func (d *nativeWindow) cancelRun(s *session) {
 	if s.status != statusRunning && s.status != statusConnecting {
 		return
 	}
+	d.stopScriptBatch(s, "用户停止")
 	s.status = statusCanceling
 	if d.live != nil {
 		d.live.queries.Cancel(core.RunID(s.runID))
 	} else {
 		d.mock.Cancel(s.runID)
 	}
+	d.invalidate()
+}
+
+// stopScriptBatch 停止批次链，避免“停止”只取消当前批后继续执行后续批。
+func (d *nativeWindow) stopScriptBatch(s *session, reason string) {
+	if s == nil || s.batchRun == nil {
+		return
+	}
+	s.batchRun = nil
+	s.batchLog = append(s.batchLog, "[中止] "+reason+"，后续批次未执行")
 	d.invalidate()
 }
 
