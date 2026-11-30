@@ -146,6 +146,24 @@ func makeFaceFont(face string, size, weight, dpi int32) uintptr {
 	return font
 }
 
+// makeStackFontTenths 支持 10.5px 这类半像素逻辑字号；sizeTenths 为像素×10。
+func makeStackFontTenths(stack []string, sizeTenths, weight, dpi int32, role string) uintptr {
+	chosen := pickAvailable(stack)
+	font := makeFaceFontTenths(chosen, sizeTenths, weight, dpi)
+	recordFont(role, stack[0], actualFaceName(font))
+	return font
+}
+
+func makeFaceFontTenths(face string, sizeTenths, weight, dpi int32) uintptr {
+	ptr, _ := windows.UTF16PtrFromString(face)
+	height := -((sizeTenths*dpi + 480) / 960)
+	const clearTypeQuality = 5
+	font, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, clearTypeQuality, 0,
+		uintptr(unsafe.Pointer(ptr)))
+	runtime.KeepAlive(ptr)
+	return font
+}
+
 func (p nativePainter) fill(dc uintptr, rect wapi.RECT, color uint32) {
 	setBrushColor.Call(dc, colorRef(color))
 	fillClientRect.Call(dc, uintptr(unsafe.Pointer(&rect)), p.brush)

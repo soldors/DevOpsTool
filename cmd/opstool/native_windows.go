@@ -405,6 +405,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	pane.SetContextMenuHandler(func(x, y int32, inSelection bool) {
 		d.showEditorContextMenu(pane, x, y, inSelection)
 	})
+	pane.SetNativeDismiss(d.closeContextMenu)
 	return nil
 }
 
@@ -714,6 +715,27 @@ func bridgeStatus(count int, elapsed time.Duration) string {
 	return fmt.Sprintf("F5 自检完成  ·  %d/%d 次 UI 投递  ·  %s", count, postCount, elapsed.Round(time.Millisecond))
 }
 
+// closesContextMenuOnMessage 判断主窗口消息是否代表一次外部输入/布局变化，
+// 需要先销毁已打开的右键菜单。WM_PARENTNOTIFY 覆盖 Scintilla 之外的原生子控件。
+func closesContextMenuOnMessage(message uint32, wParam uintptr) bool {
+	switch message {
+	case 0x001C: // WM_ACTIVATEAPP
+		return wParam == 0
+	case 0x0210: // WM_PARENTNOTIFY
+		switch uint16(wParam) {
+		case 0x0201, 0x0204, 0x0207:
+			return true
+		}
+		return false
+	case 0x00A1, 0x00A4, // WM_NCLBUTTONDOWN / WM_NCRBUTTONDOWN
+		wapi.WM_MOVE, wapi.WM_SIZE, wapi.WM_SETFOCUS,
+		0x0204, 0x0207, // WM_RBUTTONDOWN / WM_MBUTTONDOWN
+		wapi.WM_MOUSEWHEEL:
+		return true
+	}
+	return false
+}
+
 func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	d := nativeUI
 	if message == wmNCCalcSize || message == wmNCPaint {
@@ -734,6 +756,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	}
 	if d == nil || d.hwnd != hwnd || !d.ready {
 		return wapi.DefWindowProc(hwnd, message, wParam, lParam)
+	}
+	if closesContextMenuOnMessage(message, wParam) {
+		d.closeContextMenu()
 	}
 	switch message {
 	case wmGetObject:

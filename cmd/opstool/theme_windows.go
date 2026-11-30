@@ -179,6 +179,7 @@ type nativePainter struct {
 	pageTitle, panelTitle, body, bodyStrong                     uintptr
 	table, tableHead, tableMono, status, code, codeBold, metric uintptr
 	brand, badge, countNum                                      uintptr
+	menu, menuStrong, menuHeader, menuSection                   uintptr
 	brush, pen                                                  uintptr
 	iconPens                                                    map[iconPenKey]uintptr
 	iconBitmaps                                                 map[iconBitmapKey]paintBuffer
@@ -210,6 +211,12 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
 		badge:      makeSpecFont(fontSpec{7, 10, 700}, dpi),
 		countNum:   makeMonoFont(fontSpec{10, 14, 400}, dpi),
+		// 右键菜单使用独立的 12px 正文 / 11px 标题 / 10.5px 辅助字号，
+		// 与左侧对象树 12px 基线一致，避免沿用 13px 正文导致菜单过胖。
+		menu:        makeStackFont(fontStackUI, fontSpec{12, 18, 400}, dpi, "menu"),
+		menuStrong:  makeStackFont(fontStackUI, fontSpec{12, 18, 600}, dpi, "menu-strong"),
+		menuHeader:  makeStackFont(fontStackUI, fontSpec{11, 16, 600}, dpi, "menu-header"),
+		menuSection: makeStackFontTenths(fontStackUI, 105, 400, dpi, "menu-section"),
 	}
 	p.topBarLabelWidths = measureTopBarLabels(p.table, p.tableHead)
 	return p
@@ -233,6 +240,7 @@ func (p nativePainter) release() {
 		p.text, p.title, p.small, p.strong,
 		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,
 		p.table, p.tableHead, p.tableMono, p.status, p.code, p.metric, p.brand,
+		p.menu, p.menuStrong, p.menuHeader, p.menuSection,
 	} {
 		if font != 0 {
 			deleteObject.Call(font)

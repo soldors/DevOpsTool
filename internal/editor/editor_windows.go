@@ -165,6 +165,7 @@ type Pane struct {
 	customCompletion                              bool
 	completionNav                                 func(kind int) bool
 	contextMenu                                   func(x, y int32, inSelection bool)
+	nativeDismiss                                 func()
 	revision                                      uint64
 	updatingList, composing, ignoreCompletionChar bool
 	compositionRevision                           uint64
@@ -436,8 +437,26 @@ func (p *Pane) sendString(message uint32, wParam uintptr, text string) int {
 	return result
 }
 
+// dismissesNativeMenu 列出必须先行关闭主窗口右键菜单的原生子窗口消息。
+func dismissesNativeMenu(message uintptr) bool {
+	switch message {
+	case 0x0007, // WM_SETFOCUS
+		0x0201, // WM_LBUTTONDOWN
+		0x0204, // WM_RBUTTONDOWN
+		0x0207, // WM_MBUTTONDOWN
+		0x020A: // WM_MOUSEWHEEL
+		return true
+	}
+	return false
+}
+
 func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 	pane := panes[hwnd]
+	// 原生 Scintilla 子窗口不经过主窗口 WndProc：任何鼠标按下、滚轮或焦点
+	// 移入都先关闭主窗口当前右键菜单，再透传给 Scintilla 保持正常落点。
+	if pane != nil && pane.nativeDismiss != nil && dismissesNativeMenu(message) {
+		pane.nativeDismiss()
+	}
 	if pane != nil && pane.completion != nil {
 		switch message {
 		case 0x010D: // WM_IME_STARTCOMPOSITION
@@ -720,6 +739,10 @@ func (p *Pane) ScreenPointFromPosition(pos int) (int32, int32) {
 
 // SetContextMenuHandler 注册自绘右键菜单回调。
 func (p *Pane) SetContextMenuHandler(fn func(x, y int32, inSelection bool)) { p.contextMenu = fn }
+
+// SetNativeDismiss 注册原生子窗口输入/焦点变化时的关闭回调。Scintilla 是
+// 独立 Win32 子窗口，点击不会经过主窗口回调，必须由子类化路径主动通知。
+func (p *Pane) SetNativeDismiss(fn func()) { p.nativeDismiss = fn }
 
 // CanUndo / CanRedo 暴露 Scintilla 的撤销状态。
 func (p *Pane) CanUndo() bool { return p.send(2174, 0, 0) != 0 }
