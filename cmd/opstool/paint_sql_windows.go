@@ -917,7 +917,7 @@ func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
 	r := l.editor
 	p.fillRect(dc, r, c.Canvas)
 	// 仅保留外框；标题、编码、光标已合并到会话条/工具带。
-	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
+	drawCrispRectBorder(p, dc, r, c.Border)
 }
 
 // paintFindBar 在编辑器顶部绘制查找条：输入、当前/总数、上一个/下一个、关闭。
@@ -981,7 +981,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	r := l.results
 	p.fillRect(dc, r, c.Canvas)
-	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
+	drawCrispRectBorder(p, dc, r, c.Border)
 	s := d.app.currentSession()
 	// D34-02：运行/失败时在结果区顶部内嵌执行状态条（内部下移，不改全局布局）。
 	if s != nil && v34TimelineVisible(s) {

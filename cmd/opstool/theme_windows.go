@@ -157,7 +157,7 @@ var (
 	fontStackUI = []string{"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"}
 	// 品牌/纯英文栈：优先 Segoe UI。
 	fontStackBrand = []string{"Segoe UI", "Microsoft YaHei UI"}
-	fontStackMono  = []string{"Consolas", "Courier New"}
+	fontStackMono  = []string{"Cascadia Mono", "Cascadia Code", "Consolas", "Courier New"}
 )
 
 // themeState 保存当前生效的主题，绘制代码从 d.theme 取色。
