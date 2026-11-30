@@ -316,12 +316,12 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 	batch = datatransfer.BatchRowsForParams(len(columns), string(t.Driver), batch)
 	pool, err := a.OpenPool(ctx, t, s)
 	if err != nil {
-		return 0, err
+		return 0, classifyImportError(err, "postgres.import.open", s)
 	}
 	defer pool.Close()
 	conn, err := pool.Conn(ctx)
 	if err != nil {
-		return 0, classify(err, "postgres.import.acquire", s)
+		return 0, classifyImportError(err, "postgres.import.acquire", s)
 	}
 	defer conn.Release()
 	pgconn := conn.Conn()
@@ -329,7 +329,7 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 	if useTx {
 		tx, err = pgconn.Begin(ctx)
 		if err != nil {
-			return 0, classify(err, "postgres.import.begin", s)
+			return 0, classifyImportError(err, "postgres.import.begin", s)
 		}
 	}
 	exec := func(sql string, args []any) error {
@@ -390,7 +390,7 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 					return written, core.NewError(core.ErrState, "postgres.import.rollback", "回滚结果未知，请独立核对目标表", rollbackErr)
 				}
 			}
-			return written, classify(err, "postgres.import.exec", s)
+			return written, classifyImportError(err, "postgres.import.exec", s)
 		}
 		written += end - start
 		if progress != nil {

@@ -18,6 +18,14 @@ import (
 	"opstool/internal/core/sqlident"
 )
 
+const (
+	xlsxMaxColumns           = 1 << 14
+	xlsxMaxRows              = 1 << 20
+	xlsxMaxSharedStringBytes = 32 << 20
+	xlsxMaxSharedStringCount = 1 << 20
+	xlsxMaxSharedStringXML   = 64 << 20
+)
+
 // DetectDelimiter 根据样本行探测分隔符（默认逗号）。
 func DetectDelimiter(sample string) rune {
 	counts := map[rune]int{',': 0, '\t': 0, ';': 0, '|': 0}
@@ -512,10 +520,15 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 				line++
 				for _, a := range t.Attr {
 					if a.Name.Local == "r" {
-						if n, err := strconv.Atoi(a.Value); err == nil && n > 0 {
-							line = n
+						n, err := strconv.Atoi(a.Value)
+						if err != nil || n < 1 || n > xlsxMaxRows {
+							return header, fmt.Errorf("XLSX 行号无效")
 						}
+						line = n
 					}
+				}
+				if line > xlsxMaxRows {
+					return header, fmt.Errorf("XLSX 行号无效")
 				}
 				cur = nil
 			case "c":
@@ -527,10 +540,15 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 					case "t":
 						cellType = a.Value
 					case "r":
-						if column, ok := excelColumnIndex(a.Value); ok {
-							cellColumn = column
+						column, ok := excelColumnIndex(a.Value)
+						if !ok {
+							return header, fmt.Errorf("XLSX 单元格坐标无效")
 						}
+						cellColumn = column
 					}
+				}
+				if cellColumn >= xlsxMaxColumns {
+					return header, fmt.Errorf("XLSX 单元格坐标无效")
 				}
 				if cellColumn >= len(cur) {
 					cur = append(cur, make([]string, cellColumn-len(cur)+1)...)
@@ -575,6 +593,10 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 }
 
 func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
+	return readXLSXSharedStringsBounded(zr, xlsxMaxSharedStringBytes, xlsxMaxSharedStringCount, xlsxMaxSharedStringXML)
+}
+
+func readXLSXSharedStringsBounded(zr *zip.Reader, maxBytes, maxCount, maxXMLBytes int) ([]string, error) {
 	var file *zip.File
 	for _, f := range zr.File {
 		if f.Name == "xl/sharedStrings.xml" {
@@ -585,14 +607,19 @@ func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
 	if file == nil {
 		return nil, nil
 	}
+	if file.UncompressedSize64 > uint64(maxXMLBytes) {
+		return nil, fmt.Errorf("XLSX 共享字符串 XML 超出预算")
+	}
 	rc, err := file.Open()
 	if err != nil {
 		return nil, err
 	}
 	defer rc.Close()
-	dec := xml.NewDecoder(bufio.NewReaderSize(rc, 64*1024))
+	limited := &xlsxBudgetReader{reader: rc, remaining: int64(maxXMLBytes)}
+	dec := xml.NewDecoder(bufio.NewReaderSize(limited, 64*1024))
 	var shared []string
 	var current strings.Builder
+	sharedBytes := 0
 	inItem, inText, inPhonetic := false, false, false
 	for {
 		token, err := dec.Token()
@@ -617,7 +644,11 @@ func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
 			}
 		case xml.CharData:
 			if inItem && inText && !inPhonetic {
+				if sharedBytes+len(value) > maxBytes {
+					return nil, fmt.Errorf("XLSX 共享字符串超出预算")
+				}
 				current.Write(value)
+				sharedBytes += len(value)
 			}
 		case xml.EndElement:
 			switch value.Name.Local {
@@ -626,6 +657,9 @@ func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
 			case "rPh":
 				inPhonetic = false
 			case "si":
+				if len(shared) >= maxCount {
+					return nil, fmt.Errorf("XLSX 共享字符串数量超出预算")
+				}
 				shared = append(shared, current.String())
 				inItem = false
 			}
@@ -633,25 +667,69 @@ func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
 	}
 }
 
+type xlsxBudgetReader struct {
+	reader    io.Reader
+	remaining int64
+}
+
+func (r *xlsxBudgetReader) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if r.remaining <= 0 {
+		var probe [1]byte
+		n, err := r.reader.Read(probe[:])
+		if n > 0 {
+			return 0, fmt.Errorf("XLSX 共享字符串 XML 超出预算")
+		}
+		if err == io.EOF {
+			return 0, io.EOF
+		}
+		if err != nil {
+			return 0, err
+		}
+		return 0, fmt.Errorf("XLSX 共享字符串 XML 超出预算")
+	}
+	if int64(len(p)) > r.remaining {
+		p = p[:r.remaining]
+	}
+	n, err := r.reader.Read(p)
+	r.remaining -= int64(n)
+	return n, err
+}
+
 func excelColumnIndex(ref string) (int, bool) {
 	column := 0
-	digits := 0
-	for _, r := range ref {
-		if r >= 'A' && r <= 'Z' {
-			column = column*26 + int(r-'A'+1)
-			digits++
-			continue
+	index := 0
+	for index < len(ref) {
+		c := ref[index]
+		if c >= 'A' && c <= 'Z' {
+			column = column*26 + int(c-'A'+1)
+		} else if c >= 'a' && c <= 'z' {
+			column = column*26 + int(c-'a'+1)
+		} else {
+			break
 		}
-		if r >= 'a' && r <= 'z' {
-			column = column*26 + int(r-'a'+1)
-			digits++
-			continue
+		if column > xlsxMaxColumns {
+			return 0, false
 		}
-		if r < '0' || r > '9' {
+		index++
+	}
+	if index == 0 || index == len(ref) {
+		return 0, false
+	}
+	row := 0
+	for ; index < len(ref); index++ {
+		c := ref[index]
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		row = row*10 + int(c-'0')
+		if row > xlsxMaxRows {
 			return 0, false
 		}
 	}
-	if digits == 0 || column < 1 {
+	if row < 1 {
 		return 0, false
 	}
 	return column - 1, true

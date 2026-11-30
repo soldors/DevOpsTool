@@ -162,3 +162,106 @@ func TestLiveImportTransactionBoundaries(t *testing.T) {
 		t.Fatalf("drift result=%+v err=%v count=%d", result, err, count(rollback))
 	}
 }
+
+func TestLiveImportAcceptanceMatrix(t *testing.T) {
+	pg := newV34PG(t, 15)
+	target, _ := pg.target()
+	target.ReadOnly = false
+	target.ConnectUser = "postgres"
+	secrets := core.Secrets{"username": "postgres", "password": v34AdminPW}
+	a := New()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	prefix := fmt.Sprintf("import_matrix_%d", time.Now().UnixNano())
+	writeCSV := func(content string) string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "source.csv")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	preflight := func(path, table string, mode datatransfer.ImportMode, mapping []datatransfer.ColumnMapping, importTarget core.Target, importSecrets core.Secrets) (*datatransfer.Plan, *datatransfer.Confirmation) {
+		t.Helper()
+		plan, err := datatransfer.Preflight(ctx, a, importSecrets, datatransfer.PreflightOptions{
+			Source: datatransfer.SourceOptions{Path: path}, Target: importTarget, Schema: "public", Table: table, Mode: mode, Mapping: mapping, BatchRows: 2,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		confirmation, err := plan.Confirm(importTarget, mode == datatransfer.ModeReplace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan, confirmation
+	}
+	run := func(plan *datatransfer.Plan, confirmation *datatransfer.Confirmation) (datatransfer.ImportResult, error) {
+		t.Helper()
+		return a.RunImport(ctx, datatransfer.ImportRequest{Plan: plan, Confirmation: confirmation, Secrets: secrets}, nil)
+	}
+	qualified := func(table string) string { return sqlident.QuoteQualified(string(target.Driver), "public", table) }
+	count := func(table string) int {
+		t.Helper()
+		var value int
+		if err := pg.conn.QueryRow(ctx, "SELECT COUNT(*) FROM "+qualified(table)).Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	mapping := []datatransfer.ColumnMapping{{TargetColumn: "id"}, {TargetColumn: "label"}}
+	left, right := prefix+"_left", prefix+"_right"
+	leftPath := writeCSV("id,label\n1,left\n")
+	headers, preview, encoding, delimiter, err := datatransfer.ImportCSVFile(leftPath)
+	if err != nil || len(headers) != 2 || len(preview) != 1 || encoding != "UTF-8" || delimiter != ',' {
+		t.Fatalf("preview headers=%v rows=%d encoding=%s delimiter=%q err=%v", headers, len(preview), encoding, delimiter, err)
+	}
+	leftPlan, leftConfirmation := preflight(leftPath, left, datatransfer.ModeCreate, mapping, target, secrets)
+	if len(leftPlan.Preview()) != 1 {
+		t.Fatalf("plan preview=%+v", leftPlan.Preview())
+	}
+	if result, err := run(leftPlan, leftConfirmation); err != nil || result.RowsCommitted != 1 || count(left) != 1 {
+		t.Fatalf("create left result=%+v err=%v count=%d", result, err, count(left))
+	}
+	rightPlan, rightConfirmation := preflight(writeCSV("id,label\n1,right\n"), right, datatransfer.ModeCreate, mapping, target, secrets)
+	if result, err := run(rightPlan, rightConfirmation); err != nil || result.RowsCommitted != 1 || count(right) != 1 {
+		t.Fatalf("create right result=%+v err=%v count=%d", result, err, count(right))
+	}
+
+	remap := []datatransfer.ColumnMapping{{TargetColumn: "label"}, {TargetColumn: "id"}, {TargetColumn: ""}}
+	remapPlan, remapConfirmation := preflight(writeCSV("label,id,ignored\nleft2,2,skip\n"), left, datatransfer.ModeAppend, remap, target, secrets)
+	if result, err := run(remapPlan, remapConfirmation); err != nil || result.RowsCommitted != 1 || count(left) != 2 || count(right) != 1 {
+		t.Fatalf("remap result=%+v err=%v left=%d right=%d", result, err, count(left), count(right))
+	}
+	var leftLabel string
+	if err := pg.conn.QueryRow(ctx, "SELECT label FROM "+qualified(left)+" WHERE id=2").Scan(&leftLabel); err != nil || leftLabel != "left2" {
+		t.Fatalf("remapped label=%q err=%v", leftLabel, err)
+	}
+
+	replacePlan, replaceConfirmation := preflight(writeCSV("id,label\n3,replaced\n"), left, datatransfer.ModeReplace, mapping, target, secrets)
+	if result, err := run(replacePlan, replaceConfirmation); err != nil || result.RowsCommitted != 1 || count(left) != 1 || count(right) != 1 {
+		t.Fatalf("replace result=%+v err=%v left=%d right=%d", result, err, count(left), count(right))
+	}
+	emptyPlan, emptyConfirmation := preflight(writeCSV("id,label\n"), left, datatransfer.ModeReplace, mapping, target, secrets)
+	if result, err := run(emptyPlan, emptyConfirmation); err != nil || result.RowsRead != 0 || count(left) != 0 || count(right) != 1 {
+		t.Fatalf("empty replace result=%+v err=%v left=%d right=%d", result, err, count(left), count(right))
+	}
+
+	pg.exec(t, "GRANT SELECT ON "+qualified(right)+" TO v34_ro")
+	readOnlyTarget := target
+	readOnlyTarget.ConnectUser = v34ROUser
+	readOnlySecrets := core.Secrets{"username": v34ROUser, "password": v34ROPW}
+	if _, err := datatransfer.Preflight(ctx, a, readOnlySecrets, datatransfer.PreflightOptions{
+		Source: datatransfer.SourceOptions{Path: writeCSV("id,label\n2,denied\n")}, Target: readOnlyTarget, Schema: "public", Table: right, Mode: datatransfer.ModeAppend, Mapping: mapping,
+	}); err == nil || !core.IsKind(err, core.ErrPermission) {
+		t.Fatalf("permission error=%v", err)
+	}
+	if count(right) != 1 {
+		t.Fatalf("permission denial changed right table: %d", count(right))
+	}
+
+	driftPlan, driftConfirmation := preflight(writeCSV("id,label\n4,four\n"), left, datatransfer.ModeAppend, mapping, target, secrets)
+	pg.exec(t, "ALTER TABLE "+qualified(left)+" ADD COLUMN extra text")
+	if result, err := run(driftPlan, driftConfirmation); err == nil || result.Transaction != datatransfer.TransactionRolledBack || count(left) != 0 {
+		t.Fatalf("drift result=%+v err=%v count=%d", result, err, count(left))
+	}
+}

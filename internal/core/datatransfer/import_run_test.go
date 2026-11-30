@@ -242,6 +242,16 @@ func TestExecuteImportRollbackFailureIsUnknown(t *testing.T) {
 	}
 }
 
+func TestExecuteImportCanceledBeforeOpenDoesNotConnect(t *testing.T) {
+	plan, confirmation, backend := importPlanForTest(t, "id,label\n1,one\n", ModeCreate, TransactionFull, TableDescription{})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	result, err := ExecuteImport(ctx, ImportRequest{Plan: plan, Confirmation: confirmation}, backend, nil)
+	if err == nil || !core.IsKind(err, core.ErrCanceled) || result.Transaction != TransactionNotStarted || backend.openCalls != 0 {
+		t.Fatalf("result=%+v err=%v open=%d", result, err, backend.openCalls)
+	}
+}
+
 func TestExecuteImportSourceDriftRejectedBeforeOpen(t *testing.T) {
 	plan, confirmation, backend := importPlanForTest(t, "id,label\n1,one\n", ModeCreate, TransactionFull, TableDescription{})
 	if err := os.WriteFile(plan.Source().Path, []byte("id,label\n2,two\n"), 0o600); err != nil {

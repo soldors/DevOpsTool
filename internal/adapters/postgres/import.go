@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -11,6 +12,41 @@ import (
 	"opstool/internal/core/sqlident"
 )
 
+func classifyImportError(err error, op string, secrets core.Secrets) *core.Error {
+	if err == nil {
+		return nil
+	}
+	kind := core.ErrInternal
+	var existing *core.Error
+	if errors.As(err, &existing) {
+		kind = existing.Kind
+	} else if classified := classify(err, op, secrets); classified != nil {
+		kind = classified.Kind
+	}
+	message := "导入操作失败"
+	switch kind {
+	case core.ErrAuth:
+		message = "数据库认证失败，请检查用户名与密码"
+	case core.ErrAddress:
+		message = "无法连接到目标数据库"
+	case core.ErrTLS:
+		message = "TLS/证书校验失败，请检查服务器证书配置"
+	case core.ErrPermission:
+		message = "导入操作被目标数据库拒绝"
+	case core.ErrNotFound:
+		message = "导入目标不存在或已失效"
+	case core.ErrInvalid:
+		message = "导入目标或数据校验失败"
+	case core.ErrCanceled:
+		message = "导入已取消"
+	case core.ErrTimeout:
+		message = "导入已超时"
+	case core.ErrState:
+		message = "导入状态异常，请独立核对目标表"
+	}
+	return core.NewError(kind, op, message, err)
+}
+
 type importQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 	Query(context.Context, string, ...any) (pgx.Rows, error)
@@ -19,12 +55,12 @@ type importQuerier interface {
 func (a *Adapter) InspectImportTable(ctx context.Context, target core.Target, secrets core.Secrets, schema, table string) (datatransfer.TableDescription, error) {
 	conn, _, err := a.openConn(ctx, target, secrets, 0)
 	if err != nil {
-		return datatransfer.TableDescription{}, err
+		return datatransfer.TableDescription{}, classifyImportError(err, "postgres.import.open", secrets)
 	}
 	defer conn.Close(context.Background())
 	description, err := inspectImportTable(ctx, conn, target, schema, table)
 	if err != nil {
-		return datatransfer.TableDescription{}, classify(err, "postgres.import.inspect", secrets)
+		return datatransfer.TableDescription{}, classifyImportError(err, "postgres.import.inspect", secrets)
 	}
 	return description, nil
 }
@@ -88,12 +124,12 @@ func (a *Adapter) OpenImport(ctx context.Context, plan *datatransfer.Plan, secre
 	target := plan.Target()
 	pool, err := a.OpenPool(ctx, target, secrets)
 	if err != nil {
-		return nil, err
+		return nil, classifyImportError(err, "postgres.import.open", secrets)
 	}
 	conn, err := pool.Conn(ctx)
 	if err != nil {
 		pool.Close()
-		return nil, classify(err, "postgres.import.acquire", secrets)
+		return nil, classifyImportError(err, "postgres.import.acquire", secrets)
 	}
 	session := &postgresImportSession{pool: pool, conn: conn, target: target, secrets: secrets}
 	if transactional {
@@ -101,7 +137,7 @@ func (a *Adapter) OpenImport(ctx context.Context, plan *datatransfer.Plan, secre
 		if err != nil {
 			conn.Release()
 			pool.Close()
-			return nil, classify(err, "postgres.import.begin", secrets)
+			return nil, classifyImportError(err, "postgres.import.begin", secrets)
 		}
 		session.tx = tx
 	}
@@ -119,7 +155,7 @@ func (s *postgresImportSession) InspectImportTable(ctx context.Context, schema, 
 	}
 	description, err := inspectImportTable(ctx, querier, s.target, schema, table)
 	if err != nil {
-		return datatransfer.TableDescription{}, classify(err, "postgres.import.inspect", s.secrets)
+		return datatransfer.TableDescription{}, classifyImportError(err, "postgres.import.inspect", s.secrets)
 	}
 	return description, nil
 }
@@ -130,7 +166,7 @@ func (s *postgresImportSession) LockImportTable(ctx context.Context, schema, tab
 	}
 	qualified := sqlident.QuoteQualified(string(s.target.Driver), schema, table)
 	if _, err := s.tx.Exec(ctx, "LOCK TABLE "+qualified+" IN ACCESS EXCLUSIVE MODE"); err != nil {
-		return classify(err, "postgres.import.lock", s.secrets)
+		return classifyImportError(err, "postgres.import.lock", s.secrets)
 	}
 	return nil
 }
@@ -143,7 +179,7 @@ func (s *postgresImportSession) ExecImport(ctx context.Context, statement string
 		_, err = s.conn.Exec(ctx, statement, args...)
 	}
 	if err != nil {
-		return classify(err, "postgres.import.exec", s.secrets)
+		return classifyImportError(err, "postgres.import.exec", s.secrets)
 	}
 	return nil
 }
@@ -153,7 +189,7 @@ func (s *postgresImportSession) CommitImport(ctx context.Context) error {
 		return core.NewError(core.ErrState, "postgres.import.commit", "导入事务未启动", nil)
 	}
 	if err := s.tx.Commit(ctx); err != nil {
-		return classify(err, "postgres.import.commit", s.secrets)
+		return classifyImportError(err, "postgres.import.commit", s.secrets)
 	}
 	return nil
 }
@@ -163,7 +199,7 @@ func (s *postgresImportSession) RollbackImport(ctx context.Context) error {
 		return nil
 	}
 	if err := s.tx.Rollback(ctx); err != nil {
-		return classify(err, "postgres.import.rollback", s.secrets)
+		return classifyImportError(err, "postgres.import.rollback", s.secrets)
 	}
 	return nil
 }

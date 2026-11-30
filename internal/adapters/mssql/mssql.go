@@ -961,13 +961,13 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 	batch = datatransfer.BatchRowsForParams(len(columns), string(t.Driver), batch)
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
-		return 0, err
+		return 0, classifyImportError(err, "mssql.import.open", s)
 	}
 	var tx *sql.Tx
 	if useTx {
 		tx, err = db.BeginTx(context.WithoutCancel(ctx), nil)
 		if err != nil {
-			return 0, classify(err, "mssql.import.begin", s)
+			return 0, classifyImportError(err, "mssql.import.begin", s)
 		}
 	}
 	written, skipped := 0, 0
@@ -1023,7 +1023,7 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 					return written, core.NewError(core.ErrState, "mssql.import.rollback", "回滚结果未知，请独立核对目标表", rollbackErr)
 				}
 			}
-			return written, classify(execErr, "mssql.import.exec", s)
+			return written, classifyImportError(execErr, "mssql.import.exec", s)
 		}
 		written += end - start
 		if progress != nil {

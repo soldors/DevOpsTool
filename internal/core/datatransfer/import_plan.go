@@ -22,6 +22,8 @@ import (
 	"opstool/internal/core/sqlident"
 )
 
+const ImportPreviewByteLimit = 1 << 20
+
 type SourceFormat uint8
 
 const (
@@ -271,6 +273,7 @@ func Preflight(ctx context.Context, inspector TargetInspector, secrets core.Secr
 
 	accumulators := make([]columnAccumulator, len(headers))
 	preview := make([]PreviewRow, 0, options.PreviewLimit)
+	previewBytes := 0
 	rowRange := RowRange{First: options.FirstDataRow}
 	blankRows := 0
 	dataRow := 0
@@ -290,7 +293,14 @@ func Preflight(ctx context.Context, inspector TargetInspector, secrets core.Secr
 		rowRange.Last = dataRow
 		rowRange.Count++
 		if len(preview) < options.PreviewLimit {
-			preview = append(preview, PreviewRow{SourceLine: line, Values: append([]string(nil), values...)})
+			rowBytes := 0
+			for _, value := range values {
+				rowBytes += len(value)
+			}
+			if previewBytes+rowBytes <= ImportPreviewByteLimit {
+				preview = append(preview, PreviewRow{SourceLine: line, Values: append([]string(nil), values...)})
+				previewBytes += rowBytes
+			}
 		}
 		for i := range values {
 			accumulators[i].observe(values[i], present[i], options.EmptyStrings)

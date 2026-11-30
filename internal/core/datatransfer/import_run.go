@@ -149,6 +149,12 @@ func ExecuteImport(ctx context.Context, request ImportRequest, backend ImportBac
 	result.PlanID = plan.ID()
 	result.Target = plan.Target()
 	result.BlankRows = plan.BlankRows()
+	if err := ctx.Err(); err != nil {
+		result.State = importErrorState(ctx, err)
+		result.Transaction = TransactionNotStarted
+		result.FinishedAt = time.Now()
+		return result, classifyImportError(err, "datatransfer.import.start")
+	}
 	if err := plan.ValidateConfirmation(request.Confirmation, plan.Target()); err != nil {
 		result.State = ImportFailed
 		result.Transaction = TransactionNotStarted
@@ -201,7 +207,13 @@ func ExecuteImport(ctx context.Context, request ImportRequest, backend ImportBac
 				result.RowsCommitted = 0
 				result.RowsUnknown = result.RowsStaged
 				result.Notice = "回滚结果未知，请独立核对目标表"
-				err = core.NewError(core.KindOf(err), op, "导入失败且回滚结果未知，请独立核对目标表", err)
+				kind := core.KindOf(err)
+				if errors.Is(err, context.Canceled) {
+					kind = core.ErrCanceled
+				} else if errors.Is(err, context.DeadlineExceeded) {
+					kind = core.ErrTimeout
+				}
+				err = core.NewError(kind, op, "导入失败且回滚结果未知，请独立核对目标表", err)
 			}
 		} else {
 			switch {

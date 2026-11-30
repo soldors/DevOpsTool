@@ -27,9 +27,10 @@
 - CSV 支持 UTF-8、UTF-8 BOM 和 GB18030；GB18030 通过流式解码器读取。
 - CSV 保留引号、内嵌换行和物理起始行号；尾行解析错误会返回，不会被预览逻辑吞掉。
 - XLSX 按单元格坐标还原列位置，短行补空、空行保留；超过表头列数的行拒绝。
+- XLSX 行列号按 Excel 上限校验，缺省坐标也受 16,384 列/1,048,576 行限制；共享字符串最多 1,048,576 条、32 MiB 文本，XML 解压总量最多 64 MiB，超限返回错误而不是继续分配。
 - 全空行跳过并计入 `BlankRows`，不写入数据库。
 - `FirstDataRow`/`LastDataRow` 以表头后的数据行序号为单位，冻结在 `RowRange` 中。
-- 预览最多保留 1000 行，默认 50 行；类型推断在流式扫描时聚合，不保留完整源数据。
+- 预览最多保留 1000 行、默认 50 行，且保留值总计不超过 1 MiB；超预算行不进入预览，但仍参与实际导入。类型推断在流式扫描时聚合，不保留完整源数据。
 - 空字符串可冻结为 SQL NULL 或空字符串；短行缺失单元格始终按缺失值处理。
 
 ## 4. 目标与列校验
@@ -43,14 +44,15 @@
 
 ## 5. 源码证据
 
-- `internal/core/datatransfer/import_plan.go`：计划、预检、指纹、确认和源文件扫描。
-- `internal/core/datatransfer/transfer.go`：CSV/XLSX 流式读取、列坐标、类型与参数预算。
-- `internal/adapters/mssql/import.go`：SQL Server 表结构、可写列和有效 INSERT 权限检查。
-- `internal/adapters/postgres/import.go`：PostgreSQL 表结构、可写列和有效 INSERT 权限检查。
+- `internal/core/datatransfer/import_plan.go:186`：预检；`:442` 源文件复核；`:456` 表结构复核；`:466` 计划绑定确认。
+- `internal/core/datatransfer/import_run.go:128`：事务状态机与进度对账；`:401` 方言化参数化 INSERT；`:443` 安全错误分类。
+- `internal/core/datatransfer/transfer.go:214`：参数预算；`:332` CSV 流；`:462` XLSX 流；`:841` CSV 预览。
+- `internal/adapters/mssql/import.go:121`、`internal/adapters/postgres/import.go:123`：驱动连接会话；各自 `:138`/`:147` 暴露 `RunImport`。
 
 ## 6. 安全边界
 
 - 计划与确认不包含密码、token 或连接串；秘密只传给适配器。
+- 导入路径面向 UI 的错误消息与进度不含服务器回显的导入原值；原始原因仅保留在诊断链。
 - 导入不放宽目标只读标志，不修改用户实例授权。
 - 源文件指纹在预检读取前后复核；运行前再次校验。该边界防止静默使用变化后的文件，但不把本地文件系统变成数据库事务的一部分。
 - 表结构指纹在预检和运行前复核；并发 DDL 的最终原子性由后续事务入口的锁与同连接检查落实。
@@ -101,7 +103,49 @@ UI 线需要移除“建表/清空单独执行”和“全量读入 `[][]string`
 ## 9. M3 资源与批次验收
 
 - 每批同时受驱动参数预算和 4 MiB 值字节预算约束；单行超预算时单独成批，不拆坏字段。
-- 10,000 行 × 32 列、请求批大小 500 的客户端测量：20 批，最大 16,000 个参数，最大批值字节 171,000。
-- 同次测量预检 `TotalAlloc` 229,716,920 字节、结束后 `HeapAlloc` 1,890,168 字节；运行 `TotalAlloc` 61,196,560 字节、结束后 `HeapAlloc` 954,016 字节。预览始终只保留 50 行。
+- 最终代码复跑 10,000 行 × 32 列、请求批大小 500 的客户端测量：20 批，最大 16,000 个参数，最大批值字节 171,000。
+- 同次测量预检 `TotalAlloc` 229,717,144 字节、结束后 `HeapAlloc` 1,945,880 字节；运行 `TotalAlloc` 61,196,128 字节、结束后 `HeapAlloc` 1,055,472 字节。预览始终只保留 50 行。
 - SQL Server 真库以 500 行 × 10 列验证 3 批；PostgreSQL 真库以 700 行 × 100 列验证 2 批。
 - 复跑：`OPSTOOL_IMPORT_BENCH=1 go test ./internal/core/datatransfer -run '^TestImportWideTableResourceMeasurement$' -count=1 -v`。
+
+## 10. 双驱动真库验收
+
+仅使用独立夹具：SQL Server LocalDB 唯一实例/临时数据库，PostgreSQL 15 唯一回环集群。验收从 `ImportCSVFile` 预览开始，经 `Preflight`、`Confirm`、`RunImport`，最后由独立 SQL 连接回读。
+
+覆盖项：
+
+- 新建、追加、成功清空重导、空源清空、列重映射/跳列和两张表隔离。
+- 重复主键造成批次失败，清空后旧数据恢复；建表后失败不留半成品。
+- 确定性状态机测试覆盖首行后取消、提交结果未知、回滚结果未知和逐行计数对账；双驱动真库覆盖取消回滚。
+- 仅 SELECT 用户在预检阶段被拒绝；目标结构漂移在运行前被拒绝。
+- SQL Server 500 行 × 10 列收敛为 3 批；PostgreSQL 700 行 × 100 列收敛为 2 批。
+
+复跑命令：
+
+```powershell
+$env:OPSTOOL_MSSQL_LIVE = "1"
+$env:OPSTOOL_MSSQL_ALLOW_FIXTURE = "1"
+go test ./internal/adapters/mssql -run '^TestLiveImport(TransactionBoundaries|AcceptanceMatrix)$' -count=1 -v
+
+$env:OPSTOOL_PG_LIVE = "1"
+go test -tags live ./internal/adapters/postgres -run '^TestLiveImport(TransactionBoundaries|AcceptanceMatrix)$' -count=1 -v
+```
+
+驱动差异：
+
+- SQL Server 的 INSERT 权限按表级有效权限检查；PostgreSQL 合并表级与列级 INSERT 权限。
+- SQL Server 使用不带调用方取消的 `BeginTx`，让语句取消后仍能显式回滚并报告已知结果；PostgreSQL 使用独立超时上下文回滚。
+- 两者均把提交错误视为结果未知，不自动重放；`TRUNCATE` 的外键限制由数据库返回并回滚整笔导入。
+
+## 11. UI 接线清单
+
+1. 用 `Plan`/`Confirmation` 替换向导中的完整 `[][]string` 传递；预览只展示 `Plan.Preview()`。
+2. 删除 `runImport` 中单独调用 `streamNodeRows` 建表或清空的分支，统一调用适配器 `RunImport`。
+3. 运行前依次校验目标、确认、源文件和目标表结构；任一失败都回到预检/确认步骤。
+4. 进度只映射 `ImportProgress`；完整事务在提交前显示 `RowsStaged`，不显示 `RowsCommitted`。
+5. `RunImport` 返回后发布一次终态；`CommitUnknown`、`RollbackUnknown`、`PartialUnknown` 必须提示独立核对。
+6. 移除或禁用旧 `continueOnError` 选项；新入口不提供不可验证的批次跳过。
+7. 凭据仍在每次运行时解析并只传给适配器；不得写入计划、进度、日志或终态。
+8. 不在切换资产或关闭结果面板时调用 `Adapter.Close`；MSSQL 池只在应用退出时关闭。
+9. 保留旧 CSV/XLSX 选择与工作表切换 UI，但把实际解析交给 Core 流式入口。
+10. 导入错误只展示 Core 分类与通用文案；不要直接展示驱动错误字符串或诊断链。

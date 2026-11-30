@@ -27,7 +27,7 @@ func TestLiveImportTransactionBoundaries(t *testing.T) {
 		a.Close()
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cleanupCancel()
-		if err := fixture.exec(cleanupCtx, "ALTER DATABASE "+sqlIdentForImport(name)+" SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE "+sqlIdentForImport(name)+";"); err != nil {
+		if err := fixture.exec(cleanupCtx, "ALTER DATABASE "+sqlIdentForImport(name)+" SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE "+sqlIdentForImport(name)+"; IF DB_ID("+fixtureSQLString(name)+") IS NOT NULL THROW 51200, N'fixture database remains', 1;"); err != nil {
 			t.Errorf("drop fixture database: %v", err)
 		}
 	})
@@ -191,6 +191,133 @@ func TestLiveImportTransactionBoundaries(t *testing.T) {
 	}
 	if strings.Contains(result.Notice, "已提交") {
 		t.Fatalf("unsafe notice=%q", result.Notice)
+	}
+}
+
+func TestLiveImportAcceptanceMatrix(t *testing.T) {
+	fixture := startLocalDBFixture(t)
+	name := fmt.Sprintf("import_matrix_%d", time.Now().UnixNano())
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if err := fixture.exec(ctx, "CREATE DATABASE "+sqlIdentForImport(name)+";"); err != nil {
+		t.Fatal(err)
+	}
+	a := New()
+	t.Cleanup(func() {
+		a.Close()
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cleanupCancel()
+		if err := fixture.exec(cleanupCtx, "ALTER DATABASE "+sqlIdentForImport(name)+" SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE "+sqlIdentForImport(name)+"; IF DB_ID("+fixtureSQLString(name)+") IS NOT NULL THROW 51200, N'fixture database remains', 1;"); err != nil {
+			t.Errorf("drop fixture database: %v", err)
+		}
+	})
+	target := fixture.target
+	target.Database = name
+	target.ReadOnly = false
+	target.ConnectUser = fixture.adminLogin
+	secrets := core.Secrets{"username": fixture.adminLogin, "password": fixture.adminPassword}
+	verify, err := open(ctx, target, secrets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer verify.Close()
+	writeCSV := func(content string) string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "source.csv")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	preflight := func(path, table string, mode datatransfer.ImportMode, mapping []datatransfer.ColumnMapping, importTarget core.Target, importSecrets core.Secrets) (*datatransfer.Plan, *datatransfer.Confirmation) {
+		t.Helper()
+		plan, err := datatransfer.Preflight(ctx, a, importSecrets, datatransfer.PreflightOptions{
+			Source: datatransfer.SourceOptions{Path: path}, Target: importTarget, Schema: "dbo", Table: table, Mode: mode, Mapping: mapping, BatchRows: 2,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		confirmation, err := plan.Confirm(importTarget, mode == datatransfer.ModeReplace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan, confirmation
+	}
+	run := func(plan *datatransfer.Plan, confirmation *datatransfer.Confirmation) (datatransfer.ImportResult, error) {
+		t.Helper()
+		return a.RunImport(ctx, datatransfer.ImportRequest{Plan: plan, Confirmation: confirmation, Secrets: secrets}, nil)
+	}
+	count := func(table string) int {
+		t.Helper()
+		var value int
+		if err := verify.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+sqlQualifiedForImport("dbo", table)).Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	mapping := []datatransfer.ColumnMapping{{TargetColumn: "id"}, {TargetColumn: "label"}}
+	leftPath := writeCSV("id,label\n1,left\n")
+	headers, preview, encoding, delimiter, err := datatransfer.ImportCSVFile(leftPath)
+	if err != nil || len(headers) != 2 || len(preview) != 1 || encoding != "UTF-8" || delimiter != ',' {
+		t.Fatalf("preview headers=%v rows=%d encoding=%s delimiter=%q err=%v", headers, len(preview), encoding, delimiter, err)
+	}
+	leftPlan, leftConfirmation := preflight(leftPath, "left", datatransfer.ModeCreate, mapping, target, secrets)
+	if len(leftPlan.Preview()) != 1 {
+		t.Fatalf("plan preview=%+v", leftPlan.Preview())
+	}
+	if result, err := run(leftPlan, leftConfirmation); err != nil || result.RowsCommitted != 1 || count("left") != 1 {
+		t.Fatalf("create left result=%+v err=%v count=%d", result, err, count("left"))
+	}
+	rightPlan, rightConfirmation := preflight(writeCSV("id,label\n1,right\n"), "right", datatransfer.ModeCreate, mapping, target, secrets)
+	if result, err := run(rightPlan, rightConfirmation); err != nil || result.RowsCommitted != 1 || count("right") != 1 {
+		t.Fatalf("create right result=%+v err=%v count=%d", result, err, count("right"))
+	}
+
+	remap := []datatransfer.ColumnMapping{{TargetColumn: "label"}, {TargetColumn: "id"}, {TargetColumn: ""}}
+	remapPlan, remapConfirmation := preflight(writeCSV("label,id,ignored\nleft2,2,skip\n"), "left", datatransfer.ModeAppend, remap, target, secrets)
+	if result, err := run(remapPlan, remapConfirmation); err != nil || result.RowsCommitted != 1 || count("left") != 2 || count("right") != 1 {
+		t.Fatalf("remap result=%+v err=%v left=%d right=%d", result, err, count("left"), count("right"))
+	}
+	var leftLabel string
+	if err := verify.QueryRowContext(ctx, "SELECT label FROM "+sqlQualifiedForImport("dbo", "left")+" WHERE id=2").Scan(&leftLabel); err != nil || leftLabel != "left2" {
+		t.Fatalf("remapped label=%q err=%v", leftLabel, err)
+	}
+
+	replacePlan, replaceConfirmation := preflight(writeCSV("id,label\n3,replaced\n"), "left", datatransfer.ModeReplace, mapping, target, secrets)
+	if result, err := run(replacePlan, replaceConfirmation); err != nil || result.RowsCommitted != 1 || count("left") != 1 || count("right") != 1 {
+		t.Fatalf("replace result=%+v err=%v left=%d right=%d", result, err, count("left"), count("right"))
+	}
+	emptyPlan, emptyConfirmation := preflight(writeCSV("id,label\n"), "left", datatransfer.ModeReplace, mapping, target, secrets)
+	if result, err := run(emptyPlan, emptyConfirmation); err != nil || result.RowsRead != 0 || count("left") != 0 || count("right") != 1 {
+		t.Fatalf("empty replace result=%+v err=%v left=%d right=%d", result, err, count("left"), count("right"))
+	}
+
+	login := "opstool_import_ro_" + strings.TrimPrefix(name, "import_matrix_")
+	password := fixturePassword()
+	if err := fixture.exec(ctx, "CREATE LOGIN "+sqlIdentForImport(login)+" WITH PASSWORD = "+fixtureSQLString(password)+", CHECK_POLICY = OFF;"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verify.ExecContext(ctx, "CREATE USER "+sqlIdentForImport(login)+" FOR LOGIN "+sqlIdentForImport(login)+"; GRANT SELECT ON "+sqlQualifiedForImport("dbo", "right")+" TO "+sqlIdentForImport(login)+";"); err != nil {
+		t.Fatal(err)
+	}
+	readOnlyTarget := target
+	readOnlyTarget.ConnectUser = login
+	readOnlySecrets := core.Secrets{"username": login, "password": password}
+	if _, err := datatransfer.Preflight(ctx, a, readOnlySecrets, datatransfer.PreflightOptions{
+		Source: datatransfer.SourceOptions{Path: writeCSV("id,label\n2,denied\n")}, Target: readOnlyTarget, Schema: "dbo", Table: "right", Mode: datatransfer.ModeAppend, Mapping: mapping,
+	}); err == nil || !core.IsKind(err, core.ErrPermission) {
+		t.Fatalf("permission error=%v", err)
+	}
+	if count("right") != 1 {
+		t.Fatalf("permission denial changed right table: %d", count("right"))
+	}
+
+	driftPlan, driftConfirmation := preflight(writeCSV("id,label\n4,four\n"), "left", datatransfer.ModeAppend, mapping, target, secrets)
+	if _, err := verify.ExecContext(ctx, "ALTER TABLE "+sqlQualifiedForImport("dbo", "left")+" ADD extra nvarchar(50) NULL"); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := run(driftPlan, driftConfirmation); err == nil || result.Transaction != datatransfer.TransactionRolledBack || count("left") != 0 {
+		t.Fatalf("drift result=%+v err=%v count=%d", result, err, count("left"))
 	}
 }
 

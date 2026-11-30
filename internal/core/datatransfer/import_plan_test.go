@@ -215,6 +215,20 @@ func TestPreflightClearConfirmationIsPlanBound(t *testing.T) {
 	}
 }
 
+func TestPreflightPreviewByteLimitDoesNotRetainOversizedRows(t *testing.T) {
+	path := writeImportCSV(t, "value\n"+strings.Repeat("x", ImportPreviewByteLimit+1)+"\n")
+	plan, err := Preflight(context.Background(), &fakeImportInspector{}, core.Secrets{}, PreflightOptions{
+		Source: SourceOptions{Path: path}, Target: importTestTarget(core.DriverPostgres), Schema: "public", Table: "t", Mode: ModeCreate,
+		Mapping: []ColumnMapping{{TargetColumn: "value"}}, PreviewLimit: 50,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.RowRange().Count != 1 || len(plan.Preview()) != 0 {
+		t.Fatalf("range=%+v preview=%d", plan.RowRange(), len(plan.Preview()))
+	}
+}
+
 func TestPreflightSkipsBlankRowsAndReportsTheirCount(t *testing.T) {
 	path := writeImportCSV(t, "a,b\n1,2\n\n,\n3,4\n")
 	plan, err := Preflight(context.Background(), &fakeImportInspector{}, core.Secrets{}, PreflightOptions{

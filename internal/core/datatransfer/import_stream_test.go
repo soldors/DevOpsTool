@@ -3,6 +3,7 @@ package datatransfer
 import (
 	"archive/zip"
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,6 +76,113 @@ func TestImportCSVFileGB18030PreviewIsBounded(t *testing.T) {
 	if len(headers) != 2 || headers[0] != "名称" || len(preview) != 50 || preview[0][0] != "中文" || encoding != "GB18030" || delimiter != ',' {
 		t.Fatalf("headers=%v preview=%d encoding=%s delimiter=%q", headers, len(preview), encoding, delimiter)
 	}
+}
+
+func TestXLSXRejectsOutOfRangeCoordinates(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{name: "column", body: `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c></row><row r="2"><c r="XFE2" t="inlineStr"><is><t>bad</t></is></c></row></sheetData></worksheet>`},
+		{name: "row", body: `<worksheet><sheetData><row r="1048577"><c r="A1048577" t="inlineStr"><is><t>bad</t></is></c></row></sheetData></worksheet>`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeImportXLSX(t, map[string]string{
+				"xl/workbook.xml":            `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="sheet" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+				"xl/_rels/workbook.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+				"xl/worksheets/sheet1.xml":   tc.body,
+			})
+			called := false
+			if _, err := StreamXLSX(path, "sheet", func([]string, int) error { called = true; return nil }); err == nil || called {
+				t.Fatalf("err=%v called=%v", err, called)
+			}
+		})
+	}
+}
+
+func TestXLSXRejectsImplicitCoordinateOverflow(t *testing.T) {
+	var cells strings.Builder
+	for i := 0; i < xlsxMaxColumns+1; i++ {
+		cells.WriteString("<c/>")
+	}
+	cases := []struct {
+		name string
+		body string
+	}{
+		{name: "column", body: `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c></row><row r="2">` + cells.String() + `</row></sheetData></worksheet>`},
+		{name: "row", body: `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c></row><row r="1048576"></row><row></row></sheetData></worksheet>`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeImportXLSX(t, map[string]string{
+				"xl/workbook.xml":            `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="sheet" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+				"xl/_rels/workbook.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+				"xl/worksheets/sheet1.xml":   tc.body,
+			})
+			if _, err := StreamXLSX(path, "sheet", func([]string, int) error { return nil }); err == nil {
+				t.Fatal("implicit coordinate overflow was ignored")
+			}
+		})
+	}
+}
+
+func TestXLSXSharedStringBudgetsAreEnforced(t *testing.T) {
+	reader := importXLSXZipReader(t, map[string]string{"xl/sharedStrings.xml": `<sst><si><t>abc</t></si></sst>`})
+	if _, err := readXLSXSharedStringsBounded(reader, 2, 1, 1024); err == nil {
+		t.Fatal("shared string byte budget was ignored")
+	}
+	if _, err := readXLSXSharedStringsBounded(reader, 3, 0, 1024); err == nil {
+		t.Fatal("shared string count budget was ignored")
+	}
+	if _, err := readXLSXSharedStringsBounded(reader, 3, 1, 8); err == nil {
+		t.Fatal("shared string XML byte budget was ignored")
+	}
+	values, err := readXLSXSharedStringsBounded(reader, 3, 1, 1024)
+	if err != nil || len(values) != 1 || values[0] != "abc" {
+		t.Fatalf("values=%v err=%v", values, err)
+	}
+}
+
+func TestXLSXBudgetReaderAllowsExactBoundary(t *testing.T) {
+	reader := &xlsxBudgetReader{reader: strings.NewReader("abc"), remaining: 3}
+	buffer := make([]byte, 3)
+	if n, err := reader.Read(buffer); n != 3 || err != nil {
+		t.Fatalf("first read n=%d err=%v", n, err)
+	}
+	if _, err := reader.Read(buffer); err != io.EOF {
+		t.Fatalf("exact boundary err=%v", err)
+	}
+	reader = &xlsxBudgetReader{reader: strings.NewReader("abcd"), remaining: 3}
+	if n, err := reader.Read(buffer); n != 3 || err != nil {
+		t.Fatalf("first read n=%d err=%v", n, err)
+	}
+	if _, err := reader.Read(buffer); err == nil || err == io.EOF {
+		t.Fatalf("overflow err=%v", err)
+	}
+}
+
+func importXLSXZipReader(t *testing.T, files map[string]string) *zip.Reader {
+	t.Helper()
+	var buffer bytes.Buffer
+	writer := zip.NewWriter(&buffer)
+	for name, content := range files {
+		entry, err := writer.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reader
 }
 
 func writeImportXLSX(t *testing.T, files map[string]string) string {

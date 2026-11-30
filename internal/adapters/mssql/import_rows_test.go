@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	msdriver "github.com/microsoft/go-mssqldb"
+
 	"opstool/internal/core"
 )
 
@@ -72,6 +74,18 @@ func TestImportRowsHonorsParameterBudget(t *testing.T) {
 	}
 	if written != len(rows) || connector.maxArgs != 2000 || connector.batches != 3 {
 		t.Fatalf("written=%d maxArgs=%d batches=%d", written, connector.maxArgs, connector.batches)
+	}
+}
+
+func TestImportDriverErrorDoesNotExposeServerValue(t *testing.T) {
+	original := msdriver.Error{Number: 2627, LineNo: 1, Message: "duplicate key value SECRET-VALUE"}
+	err := classifyImportError(original, "mssql.import.exec", core.Secrets{})
+	if err == nil || strings.Contains(err.Error(), "SECRET-VALUE") {
+		t.Fatalf("err=%v", err)
+	}
+	var diagnosed msdriver.Error
+	if !errors.As(err, &diagnosed) || diagnosed.Number != 2627 {
+		t.Fatalf("diagnostic chain lost: %v", err)
 	}
 }
 
