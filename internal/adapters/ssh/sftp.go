@@ -108,9 +108,13 @@ func (o *TransferOutcome) AuditCorrelation() core.AttemptInfo {
 type TransferManager struct {
 	trust  *sshcfg.Store
 	events *core.Dispatcher
+	// store 是可选的任务持久化存储（G-SFTP-M1；nil = 进程内模式，行为
+	// 与既有 API 完全一致）。启用后任务登记、尝试身份与终态摘要落盘，
+	// 冷重开可查询并接续原链。
+	store *TaskStore
 
-	mu     sync.Mutex
-	tasks  map[core.TransferID]*transferTask
+	mu    sync.Mutex
+	tasks map[core.TransferID]*transferTask
 	// taskRecords 是任务恢复链登记表（G78；键为 TransferTaskSpec.TaskID）。
 	taskRecords map[string]*taskRecord
 	// commitGates 按"归一化目标路径"串行化最终核验与提交（G82）：
@@ -120,8 +124,8 @@ type TransferManager struct {
 	// preCommitProbeFn 是测试注入点（G83）：最终核验之后、提交执行之前
 	// 调用，用于确定性复现"核验后目标被外部抢先创建"。
 	preCommitProbeFn func()
-	wg          sync.WaitGroup
-	closed      bool
+	wg               sync.WaitGroup
+	closed           bool
 	// progressEvery 每多少字节发布一次进度。
 	progressEvery int64
 	// replaceFile 供测试注入提交失败；生产实现为 os.Rename。
@@ -145,6 +149,53 @@ func NewTransferManager(trust *sshcfg.Store, events *core.Dispatcher) *TransferM
 		progressEvery: 1 << 20, // 1MiB
 		replaceFile:   os.Rename,
 	}
+}
+
+// NewTransferManagerWithStore 打开带持久化的管理器（G-SFTP-M1）：从
+// store 冷重开任务登记（原 TaskID、顺序与历史尝试保留），查询不联网、
+// 不触发旧任务传输；显式重试才发起新尝试。加载时把中断的在途任务标
+// 记为失败（M2 按阶段证据细化）。
+func NewTransferManagerWithStore(trust *sshcfg.Store, events *core.Dispatcher,
+	store *TaskStore) (*TransferManager, error) {
+
+	m := NewTransferManager(trust, events)
+	m.store = store
+	if store == nil {
+		return m, nil
+	}
+	tasks, err := store.ListTasks()
+	if err != nil {
+		return nil, err
+	}
+	for i := range tasks {
+		rec := &tasks[i]
+		state := rec.State
+		lastErr := rec.LastErr.toError()
+		if state == TaskInFlight || len(rec.Attempts) == 0 && state == TaskIdle {
+			// 进程中断的在途任务：标记为失败（可重试），不再自动传输。
+			state = TaskFailed
+			lastErr = core.NewError(core.ErrStorage, "sftp.task",
+				"进程中断，下载未完成（任务由冷重开恢复，可显式重试）", nil)
+		}
+		attempts := make([]core.TransferID, 0, len(rec.Attempts))
+		for _, a := range rec.Attempts {
+			attempts = append(attempts, core.TransferID(a.TransferID))
+		}
+		m.taskRecords[rec.Spec.TaskID] = &taskRecord{
+			spec:             rec.Spec,
+			targetBound:      rec.TargetBound,
+			attempts:         attempts,
+			state:            state,
+			lastErr:          lastErr,
+			seq:              rec.Seq,
+			targetDisplay:    rec.TargetDisplay,
+			attemptSummaries: append([]storedAttempt(nil), rec.Attempts...),
+		}
+	}
+	if len(tasks) > 0 {
+		m.store.seq = tasks[len(tasks)-1].Seq // 后续登记序号接续
+	}
+	return m, nil
 }
 
 // SetReplaceFileForTest 供测试注入提交失败（G71）。

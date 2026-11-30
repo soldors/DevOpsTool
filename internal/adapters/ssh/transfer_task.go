@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -35,7 +36,7 @@ type TransferTaskSpec struct {
 	// TargetFingerprint 是覆盖授权绑定的目标内容指纹（G81，SHA256 hex；
 	// "" = 授权时目标不存在）。空值在首次提交时按当前目标状态自动绑定；
 	// 其后每次尝试与提交都复核，外部新建/替换即冲突拒绝。
-	TargetFingerprint string  `json:"targetFingerprint,omitempty"`
+	TargetFingerprint string    `json:"targetFingerprint,omitempty"`
 	CreatedAt         time.Time `json:"createdAt"`
 }
 
@@ -74,11 +75,14 @@ func (s TaskState) Terminal() bool {
 }
 
 type taskRecord struct {
-	spec        TransferTaskSpec
-	targetBound bool // G81：覆盖授权是否已绑定目标内容指纹
-	attempts    []core.TransferID
-	state       TaskState
-	lastErr     *core.Error
+	spec             TransferTaskSpec
+	targetBound      bool // G81：覆盖授权是否已绑定目标内容指纹
+	attempts         []core.TransferID
+	state            TaskState
+	lastErr          *core.Error
+	seq              int64           // G-SFTP-M1：登记序号（顺序稳定）
+	targetDisplay    string          // G-SFTP-M1：脱敏显示摘要（无凭据）
+	attemptSummaries []storedAttempt // G-SFTP-M1：尝试终态摘要（与 attempts 对齐）
 }
 
 // DownloadTask 提交下载任务（G78）：冻结资产/远端/目标/覆盖授权，
@@ -99,9 +103,39 @@ func (m *TransferManager) DownloadTask(parent context.Context, spec TransferTask
 		m.mu.Unlock()
 		return "", core.NewError(core.ErrState, "sftp.task", "任务身份已存在", nil)
 	}
-	m.taskRecords[spec.TaskID] = &taskRecord{spec: spec, state: TaskIdle}
+	rec := &taskRecord{spec: spec, state: TaskIdle}
+	if m.store != nil {
+		// G-SFTP-M1：登记持久化失败时明确失败——调用方不会先启动后台
+		// 传输再丢失任务身份。
+		seq, err := m.store.RegisterTask(spec, targetDisplayOf(spec))
+		if err != nil {
+			m.mu.Unlock()
+			return "", err
+		}
+		rec.seq = seq
+		rec.targetDisplay = targetDisplayOf(spec)
+		if err := m.persistRecordLocked(rec); err != nil {
+			delete(m.taskRecords, spec.TaskID)
+			m.mu.Unlock()
+			return "", err
+		}
+	}
+	m.taskRecords[spec.TaskID] = rec
 	m.mu.Unlock()
 	return m.submitAttempt(parent, spec, s, onProgress)
+}
+
+// targetDisplayOf 生成脱敏显示摘要（用户@主机:端口 远端路径；无凭据、
+// 无原始连接串——凭据解析在调用方，Secrets 永不入库）。
+func targetDisplayOf(spec TransferTaskSpec) string {
+	t := spec.Target.Host
+	if spec.Target.Port > 0 {
+		t = fmt.Sprintf("%s:%d", spec.Target.Host, spec.Target.Port)
+	}
+	if spec.Target.ConnectUser != "" {
+		t = spec.Target.ConnectUser + "@" + t
+	}
+	return fmt.Sprintf("%s %s", t, spec.RemotePath)
 }
 
 // RetryTask 用同一冻结任务发起新尝试（从头重试交付）。
@@ -165,6 +199,7 @@ func (m *TransferManager) submitAttempt(parent context.Context, spec TransferTas
 		m.mu.Unlock()
 		return "", errTargetConflict()
 	}
+	prevState, prevErr := rec.state, rec.lastErr
 	if spec.Overwrite {
 		if !rec.targetBound {
 			// 首次提交：把覆盖授权绑定到当前目标状态（存在→内容；不存在→空）。
@@ -173,6 +208,11 @@ func (m *TransferManager) submitAttempt(parent context.Context, spec TransferTas
 		} else if actual != rec.spec.TargetFingerprint {
 			rec.state = TaskConflict
 			rec.lastErr = errTargetReplaced()
+			if m.store != nil {
+				if err := m.persistRecordLocked(rec); err != nil {
+					rec.state, rec.lastErr = prevState, prevErr
+				}
+			}
 			m.mu.Unlock()
 			return "", errTargetReplaced()
 		}
@@ -189,6 +229,22 @@ func (m *TransferManager) submitAttempt(parent context.Context, spec TransferTas
 	rec.attempts = append(rec.attempts, id)
 	rec.state = TaskInFlight
 	rec.lastErr = nil
+	if m.store != nil {
+		rec.attemptSummaries = append(rec.attemptSummaries, storedAttempt{
+			TransferID: string(id), Index: meta.attemptIndex, State: TaskInFlight,
+			StartedAt: time.Now(), TargetFingerprint: boundFingerprint,
+		})
+		// G-SFTP-M1：尝试身份与状态先落盘再启动传输；失败 → 回滚内存
+		// 登记并明确失败（不产生无身份的后台传输）。
+		if err := m.persistRecordLocked(rec); err != nil {
+			rec.attempts = rec.attempts[:len(rec.attempts)-1]
+			rec.attemptSummaries = rec.attemptSummaries[:len(rec.attemptSummaries)-1]
+			rec.state = prevState
+			rec.lastErr = prevErr
+			m.mu.Unlock()
+			return "", err
+		}
+	}
 	ctx, cancel := context.WithCancel(parent)
 	m.tasks[id] = &transferTask{id: id, cancel: cancel, taskID: spec.TaskID, attemptIndex: meta.attemptIndex}
 	m.wg.Add(1)
@@ -265,6 +321,22 @@ func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutco
 		rec.state = TaskFailed
 		rec.lastErr = err
 	}
+	if m.store != nil {
+		// G-SFTP-M1：终态摘要落盘（失败不改变内存语义；内存仍是本会话
+		// 的权威状态，后续成功的持久化会补写）。
+		if n := len(rec.attemptSummaries); n > 0 && rec.attemptSummaries[n-1].TransferID == string(rec.attempts[n-1]) {
+			rec.attemptSummaries[n-1].State = rec.state
+			rec.attemptSummaries[n-1].FinishedAt = time.Now()
+			if outcome != nil {
+				rec.attemptSummaries[n-1].Bytes = outcome.Bytes
+			}
+			if err != nil {
+				rec.attemptSummaries[n-1].ErrKind = string(err.Kind)
+				rec.attemptSummaries[n-1].ErrMessage = err.Message
+			}
+		}
+		_ = m.persistRecordLocked(rec)
+	}
 }
 
 // ReconfirmOverwrite 在原任务链内重新确认覆盖授权（G81 接线口）：
@@ -287,10 +359,57 @@ func (m *TransferManager) ReconfirmOverwrite(taskID string) error {
 	if err != nil {
 		return core.NewError(core.ErrStorage, "sftp.task", "无法读取目标文件状态", err)
 	}
+	prevSpec := rec.spec
+	prevBound := rec.targetBound
 	rec.spec.Overwrite = true
 	rec.spec.TargetFingerprint = actual
 	rec.targetBound = true
+	if m.store != nil {
+		if err := m.persistRecordLocked(rec); err != nil {
+			rec.spec, rec.targetBound = prevSpec, prevBound
+			return err
+		}
+	}
 	return nil
+}
+
+// persistRecordLocked 把内存任务记录同步到持久存储（调用方须持有
+// m.mu；持久化内部使用 store 自己的互斥量）。
+func (m *TransferManager) persistRecordLocked(rec *taskRecord) error {
+	if m.store == nil {
+		return nil
+	}
+	stored := storedTaskV1{
+		Seq:           rec.seq,
+		Spec:          rec.spec,
+		TargetDisplay: rec.targetDisplay,
+		State:         rec.state,
+		LastErr:       storedErrorOf(rec.lastErr),
+		TargetBound:   rec.targetBound,
+		CreatedAt:     rec.spec.CreatedAt,
+	}
+	for i, id := range rec.attempts {
+		sa := storedAttempt{TransferID: string(id), Index: i + 1}
+		if i < len(rec.attemptSummaries) {
+			sa = rec.attemptSummaries[i]
+		}
+		if sa.TransferID == "" {
+			sa.TransferID = string(id)
+		}
+		if sa.Index == 0 {
+			sa.Index = i + 1
+		}
+		if sa.State == "" {
+			if i == len(rec.attempts)-1 && rec.state == TaskInFlight {
+				sa.State = TaskInFlight
+			} else {
+				sa.State = rec.state
+			}
+		}
+		sa.TargetFingerprint = rec.spec.TargetFingerprint
+		stored.Attempts = append(stored.Attempts, sa)
+	}
+	return m.store.SaveTask(rec.spec.TaskID, stored)
 }
 
 // fingerprintTarget 计算目标文件当前内容指纹（SHA256 hex）；
