@@ -30,9 +30,11 @@ type fakeImportRunner struct {
 	result   datatransfer.ImportResult
 	err      error
 	progress []datatransfer.ImportProgress
+	calls    int
 }
 
 func (f *fakeImportRunner) RunImport(_ context.Context, request datatransfer.ImportRequest, progress func(datatransfer.ImportProgress)) (datatransfer.ImportResult, error) {
+	f.calls++
 	f.request = request
 	step := datatransfer.ImportProgress{Phase: datatransfer.ImportReading, RowsRead: 2, RowsStaged: 2}
 	f.progress = append(f.progress, step)

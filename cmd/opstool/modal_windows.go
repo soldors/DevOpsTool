@@ -778,6 +778,10 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 			p.textLeft(dc, row, p.body, pal.Text, label)
 			y += px(30)
 		}
+		if summary := d.wizardTargetSummary(m); summary != "" {
+			p.textLeft(dc, box(px(24), y, r.Right-px(48), px(22)), p.status, pal.Text2, "目标："+summary)
+			y += px(28)
+		}
 		p.textLeft(dc, box(px(24), y, px(300), px(24)), p.body, pal.Text, fmt.Sprintf("每批行数：%d（点击切换）", m.wizardBatch))
 		m.chipRects[0] = box(px(24), y, px(300), px(24))
 		p.textLeft(dc, box(px(24), y+px(34), r.Right-px(48), px(20)), p.status, pal.Text3, "开始后先预检并冻结源文件/表结构；完整事务取消会回滚，逐批提交只用于追加。")

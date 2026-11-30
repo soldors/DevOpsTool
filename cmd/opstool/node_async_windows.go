@@ -409,7 +409,14 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 	expectedHeaders := append([]string(nil), d.modal.wizardHeaders...)
 	expectedFingerprint := d.modal.wizardPreviewFingerprint
 	expectedSignature := d.modal.wizardPreviewSignature
-	currentSignature := d.wizardImportSignature(&d.modal, table)
+	target, ok := d.importTargetForNode(n)
+	if !ok {
+		d.failImport("连接不存在", nil)
+		return
+	}
+	// 本次运行只使用这一份目标快照：Preflight、Confirm、Validate 与 RunImport
+	// 都基于同一快照，期间资产被修改也不会让后半程换到另一个连接。
+	currentSignature := wizardImportSignatureFor(&d.modal, table, schema, target)
 	ctx, cancel := context.WithCancel(d.live.ctx)
 	countText := "流式读取"
 	if total >= 0 {
@@ -434,19 +441,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 	}
 	go func() {
 		defer cancel()
-		rec, ok := d.live.assets.Get(core.AssetID(n.asset))
-		if !ok {
-			d.postToUI(func() { d.failImport("连接不存在", nil) })
-			return
-		}
-		target := rec.Target()
-		if n.entry.Database != "" {
-			target.Database = n.entry.Database
-		}
-		// 导入是显式写入口：仅在本次请求上清除只读位，资产与普通查询仍保持
-		// 只读；未勾选“允许本次导入写入目标”的调用不会到这里。
-		target.ReadOnly = false
-		secrets, err := d.live.creds.Resolve(ctx, rec.CredentialRef)
+		secrets, err := d.live.creds.Resolve(ctx, target.CredentialRef)
 		if err != nil {
 			d.postToUI(func() { d.failImport("无法读取连接凭据", nil) })
 			return
@@ -476,6 +471,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			return
 		}
 		if plan.SourceFingerprint() != expectedFingerprint || currentSignature != expectedSignature {
+			summary := importTargetSummary(target, schema, table)
 			d.postToUI(func() {
 				m := &d.modal
 				if !m.open || m.kind != modalWizard {
@@ -491,7 +487,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 				m.wizardPreviewSignature = currentSignature
 				m.wizardPlan, m.wizardConfirm = plan, nil
 				m.wizardBusy = false
-				m.wizardTerminal = "[需确认] 源内容或导入设置已变化，预览已刷新，请再次点击“开始导入”"
+				m.wizardTerminal = fmt.Sprintf("[需确认] 目标、源内容或导入设置已变化（%s），预览已刷新，请再次点击“开始导入”", summary)
 				m.wizardLog = append(m.wizardLog, m.wizardTerminal)
 				invalidatePopup(m.hwnd, nil)
 			})
@@ -844,11 +840,7 @@ func (d *nativeWindow) startWizardImport() {
 		return
 	}
 	n := m.wizardNode
-	dialect := d.nodeDialect(n)
-	schema := strings.TrimSpace(n.entry.Schema)
-	if schema == "" {
-		schema = defaultImportSchema(dialect)
-	}
+	schema := d.wizardImportSchema(n)
 	mapping := make([]datatransfer.ColumnMapping, len(m.wizardHeaders))
 	newColumns := make([]datatransfer.NewColumn, 0, len(m.wizardHeaders))
 	if m.wizardAppend {
@@ -961,8 +953,85 @@ func (d *nativeWindow) nextWizardSheet() {
 	invalidatePopup(m.hwnd, nil)
 }
 
-// wizardImportSignature 绑定用户预览时的源/工作表/映射/目标/模式/清空选项。
+// importTargetForNode 冻结本次导入使用的完整目标；只读取资产元数据，不解析
+// 凭据值。调用方必须在启动后台任务前取一次，并让整个运行复用该快照。
+func (d *nativeWindow) importTargetForNode(n *explorerNode) (core.Target, bool) {
+	if d == nil || d.live == nil || d.live.assets == nil || n == nil {
+		return core.Target{}, false
+	}
+	rec, ok := d.live.assets.Get(core.AssetID(n.asset))
+	if !ok {
+		return core.Target{}, false
+	}
+	target := rec.Target()
+	if n.entry.Database != "" {
+		target.Database = n.entry.Database
+	}
+	// 导入是显式写入口：仅在本次请求快照上清除只读位，资产与普通查询
+	// 仍保持只读；未勾选写入授权的调用不会到这里。
+	target.ReadOnly = false
+	return target, true
+}
+
+func (d *nativeWindow) wizardImportSchema(n *explorerNode) string {
+	if n != nil {
+		if schema := strings.TrimSpace(n.entry.Schema); schema != "" {
+			return schema
+		}
+	}
+	return defaultImportSchema(d.nodeDialect(n))
+}
+
+func importTargetSummary(target core.Target, schema, table string) string {
+	parts := make([]string, 0, 5)
+	if target.Driver != "" {
+		parts = append(parts, string(target.Driver))
+	}
+	if target.Host != "" {
+		host := target.Host
+		if target.Port != 0 {
+			host += fmt.Sprintf(":%d", target.Port)
+		}
+		parts = append(parts, host)
+	}
+	if target.Database != "" {
+		parts = append(parts, target.Database)
+	}
+	if schema != "" || table != "" {
+		parts = append(parts, strings.Trim(schema+"."+table, "."))
+	}
+	if target.ConnectUser != "" {
+		parts = append(parts, "用户 "+target.ConnectUser)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// wizardTargetSummary 是向导“开始导入”页展示的当前目标，不含任何凭据值。
+func (d *nativeWindow) wizardTargetSummary(m *modalDialog) string {
+	if m == nil {
+		return ""
+	}
+	target, ok := d.importTargetForNode(m.wizardNode)
+	if !ok {
+		return ""
+	}
+	table := strings.TrimSpace(d.modalValue())
+	return importTargetSummary(target, d.wizardImportSchema(m.wizardNode), table)
+}
+
+// wizardImportSignature 兼容测试与向导初始化路径：按当前资产快照计算绑定。
 func (d *nativeWindow) wizardImportSignature(m *modalDialog, table string) string {
+	if m == nil {
+		return ""
+	}
+	target, _ := d.importTargetForNode(m.wizardNode)
+	return wizardImportSignatureFor(m, table, d.wizardImportSchema(m.wizardNode), target)
+}
+
+// wizardImportSignatureFor 绑定用户看到的预览、源指纹、工作表、映射、导入
+// 模式、清空批准和完整目标。目标包含资产、驱动、主机、端口、数据库、
+// schema、表、显式登录身份与凭据引用；凭据值绝不进入签名。
+func wizardImportSignatureFor(m *modalDialog, table, schema string, target core.Target) string {
 	if m == nil {
 		return ""
 	}
@@ -971,13 +1040,18 @@ func (d *nativeWindow) wizardImportSignature(m *modalDialog, table string) strin
 		sheet = m.wizardSheets[m.wizardSheet]
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\x1f%s\x1f%s\x1f%t\x1f%t\x1f%t\x1f", m.wizardPath, sheet, table,
+	fmt.Fprintf(&b, "v2\x1f%q\x1f%q\x1f%q\x1f%q\x1f%q\x1f%d\x1f%q\x1f%q\x1f%q\x1f%q\x1f%t\x1f",
+		string(target.AssetID), target.AssetName, string(target.Environment), string(target.Driver),
+		target.Host, target.Port, target.Database, string(target.CredentialRef),
+		target.ConnectUser, target.TLSMode, target.ReadOnly)
+	fmt.Fprintf(&b, "%q\x1f%q\x1f%q\x1f%q\x1f%t\x1f%t\x1f%t\x1f",
+		schema, table, sheet, m.wizardPath,
 		m.wizardAppend, m.wizardClear, m.wizardWrite)
 	for i, h := range m.wizardHeaders {
 		include := i < len(m.wizardInclude) && m.wizardInclude[i]
-		target := ""
+		mappedTarget := ""
 		if i < len(m.wizardTargets) {
-			target = m.wizardTargets[i]
+			mappedTarget = m.wizardTargets[i]
 		}
 		mapped := -2
 		if i < len(m.wizardMap) {
@@ -987,7 +1061,7 @@ func (d *nativeWindow) wizardImportSignature(m *modalDialog, table string) strin
 		if i < len(m.wizardTypes) {
 			typ = m.wizardTypes[i]
 		}
-		fmt.Fprintf(&b, "%q:%t:%q:%d:%q\x1f", h, include, target, mapped, typ)
+		fmt.Fprintf(&b, "%q:%t:%q:%d:%q\x1f", h, include, mappedTarget, mapped, typ)
 	}
 	return b.String()
 }

@@ -5,8 +5,63 @@ package main
 import (
 	"strings"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
+
+// searchDriver 返回资产驱动；测试夹具或未同步的旧树可能没有资产记录，
+// 此时保持原有大小写不敏感语义。PostgreSQL 目录名区分大小写，必须按
+// 实际名称精确匹配。
+func (d *nativeWindow) searchDriver(asset string) core.Driver {
+	if d != nil && d.live != nil && d.live.assets != nil && asset != "" {
+		if rec, ok := d.live.assets.Get(core.AssetID(asset)); ok {
+			return rec.Driver
+		}
+	}
+	if d != nil && d.app != nil {
+		if a := d.app.assetFor(asset); a != nil {
+			switch strings.ToLower(strings.TrimSpace(a.driver)) {
+			case "postgres", "postgresql":
+				return core.DriverPostgres
+			case "mssql", "sql server", "sqlserver":
+				return core.DriverMSSQL
+			}
+		}
+	}
+	return ""
+}
+
+func searchTextEqual(driver core.Driver, want, got string) bool {
+	if want == "" {
+		return true
+	}
+	if driver == core.DriverPostgres {
+		return got == want
+	}
+	return strings.EqualFold(got, want)
+}
+
+// searchScopeEqual 对库/schema/父对象做范围比较；PostgreSQL 缺字段时不能
+// 假定相等，必须继续逐级加载或明确失败。
+func searchScopeEqual(driver core.Driver, want, got string) bool {
+	if want == "" {
+		return true
+	}
+	if got == "" {
+		return driver != core.DriverPostgres
+	}
+	return searchTextEqual(driver, want, got)
+}
+
+func searchObjectIDEqual(driver core.Driver, want, got uint32) bool {
+	if want == 0 {
+		return true
+	}
+	if driver == core.DriverPostgres {
+		return got == want
+	}
+	return got == 0 || got == want
+}
 
 // searchNavigation 是一次搜索命中的逐级树定位状态；epoch 用于丢弃迟到结果。
 type searchNavigation struct {
@@ -22,6 +77,7 @@ type searchNavigation struct {
 	detail   string
 	keyword  string
 	objectID uint32
+	category int
 }
 
 // openSearchHit 优先复用已加载节点；否则按库/schema/分类逐级加载并定位。
@@ -61,7 +117,7 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 		name = table
 	}
 	if strings.EqualFold(hit.Kind, "COLUMN") {
-		if node := d.findLoadedColumnNode(s, asset, database, schema, hit.ParentName, name, hit.ObjectID); node != nil {
+		if node := d.findLoadedColumnNode(s, asset, database, schema, table, name, hit.ObjectID); node != nil {
 			d.openLoadedSearchNode(s, node, hit)
 			return
 		}
@@ -73,25 +129,27 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 }
 
 // findLoadedColumnNode 要求列名、schema/库、父表名和父对象 OID 同时匹配；
-// 只按列名找到同名列时绝不选中别的表。
+// PostgreSQL 没有父 OID 时按目录实际名称精确比较，绝不能用忽略大小写的
+// 同名列替代。只按列名找到同名列时绝不选中别的表。
 func (d *nativeWindow) findLoadedColumnNode(s *session, asset, database, schema, parent, column string, parentOID uint32) *explorerNode {
+	driver := d.searchDriver(asset)
 	for _, node := range s.explorer.nodes {
-		if node == nil || node.entry.Kind != browse.ExplorerColumn || !strings.EqualFold(node.entry.Name, column) {
+		if node == nil || node.entry.Kind != browse.ExplorerColumn || !searchTextEqual(driver, column, node.entry.Name) {
 			continue
 		}
 		if asset != "" && node.asset != "" && node.asset != asset {
 			continue
 		}
-		if schema != "" && node.entry.Schema != "" && !strings.EqualFold(node.entry.Schema, schema) {
+		if !searchScopeEqual(driver, schema, node.entry.Schema) {
 			continue
 		}
-		if database != "" && node.entry.Database != "" && !strings.EqualFold(node.entry.Database, database) {
+		if !searchScopeEqual(driver, database, node.entry.Database) {
 			continue
 		}
-		if parent != "" && node.entry.Parent != "" && !strings.EqualFold(node.entry.Parent, parent) {
+		if !searchScopeEqual(driver, parent, node.entry.Parent) {
 			continue
 		}
-		if parentOID != 0 && node.entry.ParentOID != 0 && node.entry.ParentOID != parentOID {
+		if !searchObjectIDEqual(driver, parentOID, node.entry.ParentOID) {
 			continue
 		}
 		return node
@@ -99,20 +157,21 @@ func (d *nativeWindow) findLoadedColumnNode(s *session, asset, database, schema,
 	return nil
 }
 func (d *nativeWindow) findLoadedSearchNode(s *session, asset, database, schema, name string, oid uint32) *explorerNode {
+	driver := d.searchDriver(asset)
 	for _, node := range s.explorer.nodes {
-		if node == nil || !strings.EqualFold(node.entry.Name, name) {
+		if node == nil || !searchTextEqual(driver, name, node.entry.Name) {
 			continue
 		}
 		if asset != "" && node.asset != "" && node.asset != asset {
 			continue
 		}
-		if schema != "" && node.entry.Schema != "" && !strings.EqualFold(node.entry.Schema, schema) {
+		if !searchScopeEqual(driver, schema, node.entry.Schema) {
 			continue
 		}
-		if database != "" && node.entry.Database != "" && !strings.EqualFold(node.entry.Database, database) {
+		if !searchScopeEqual(driver, database, node.entry.Database) {
 			continue
 		}
-		if oid != 0 && node.entry.OID != 0 && node.entry.OID != oid {
+		if !searchObjectIDEqual(driver, oid, node.entry.OID) {
 			continue
 		}
 		return node
@@ -156,6 +215,7 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 	if !nav.active || s == nil || d.app.currentSession() != s || d.app.module != moduleSQL {
 		return
 	}
+	driver := d.searchDriver(nav.asset)
 	if d.live == nil || d.live.assets == nil {
 		d.failSearchNavigation("对象树未连接，无法继续定位")
 		return
@@ -171,7 +231,7 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 	}
 	dbNode := childMatching(root, s, func(e browse.ExplorerEntry) bool {
 		return e.Kind == browse.ExplorerDatabase && (nav.database == "" ||
-			strings.EqualFold(e.Database, nav.database) || strings.EqualFold(e.Name, nav.database))
+			searchScopeEqual(driver, nav.database, e.Database) || searchScopeEqual(driver, nav.database, e.Name))
 	})
 	if dbNode == nil {
 		if root.more {
@@ -190,7 +250,7 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 		return
 	}
 	schemaNode := childMatching(dbNode, s, func(e browse.ExplorerEntry) bool {
-		return e.Kind == browse.ExplorerSchema && (nav.schema == "" || strings.EqualFold(e.Schema, nav.schema))
+		return e.Kind == browse.ExplorerSchema && (nav.schema == "" || searchScopeEqual(driver, nav.schema, e.Schema))
 	})
 	if schemaNode == nil {
 		if dbNode.more {
@@ -206,16 +266,12 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 		return
 	}
 	kinds := searchCategoryKinds(nav)
-	group := childMatching(schemaNode, s, func(e browse.ExplorerEntry) bool {
-		return false // 分组条目的 entry 为空，按 request.Kind 在下面匹配
-	})
-	if group == nil {
-		for _, kind := range kinds {
-			id := schemaNode.id + "/group:" + string(kind)
-			if candidate := s.explorer.nodes[id]; candidate != nil {
-				group = candidate
-				break
-			}
+	var group *explorerNode
+	for i := nav.category; i < len(kinds); i++ {
+		id := schemaNode.id + "/group:" + string(kinds[i])
+		if candidate := s.explorer.nodes[id]; candidate != nil {
+			group, nav.category = candidate, i
+			break
 		}
 	}
 	if group == nil {
@@ -235,8 +291,11 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 		targetName = nav.table
 	}
 	target := childMatching(group, s, func(e browse.ExplorerEntry) bool {
-		if !strings.EqualFold(e.Name, targetName) {
+		if !searchTextEqual(driver, targetName, e.Name) {
 			return false
+		}
+		if driver == core.DriverPostgres {
+			return nav.objectID == 0 || e.OID == nav.objectID
 		}
 		return nav.objectID == 0 || e.OID == 0 || e.OID == nav.objectID
 	})
@@ -245,9 +304,15 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 			d.loadExplorer(s, group, group.nextOffset, "")
 			return
 		}
+		if nav.category+1 < len(kinds) {
+			nav.category++
+			d.advanceSearchLocate(s)
+			return
+		}
 		d.failSearchNavigation("对象树中未找到 " + targetName)
 		return
 	}
+	resolved := target
 	if nav.kind == "COLUMN" && nav.column != "" {
 		columnGroupID := target.id + "/group:" + string(browse.ExplorerColumn)
 		columnGroup := s.explorer.nodes[columnGroupID]
@@ -261,15 +326,15 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 				return
 			}
 			if column := childMatching(columnGroup, s, func(e browse.ExplorerEntry) bool {
-				return strings.EqualFold(e.Name, nav.column)
+				return searchTextEqual(driver, nav.column, e.Name)
 			}); column != nil {
-				d.selectExplorerNode(s, column)
+				resolved = column
 			}
 		}
 	}
 	d.searchNav.active = false
-	d.selectExplorerNode(s, target)
-	d.openLoadedSearchNode(s, target, searchHit{Kind: nav.kind, Keyword: nav.keyword, Name: nav.name})
+	d.selectExplorerNode(s, resolved)
+	d.openLoadedSearchNode(s, resolved, searchHit{Kind: nav.kind, Keyword: nav.keyword, Name: nav.name})
 }
 
 func searchCategoryKinds(nav *searchNavigation) []browse.ExplorerKind {
@@ -277,7 +342,7 @@ func searchCategoryKinds(nav *searchNavigation) []browse.ExplorerKind {
 	case "VIEW":
 		return []browse.ExplorerKind{browse.ExplorerView}
 	case "COLUMN":
-		return []browse.ExplorerKind{browse.ExplorerTable}
+		return []browse.ExplorerKind{browse.ExplorerTable, browse.ExplorerView}
 	case "CODE":
 		switch {
 		case strings.Contains(nav.detail, "FUNCTION"):
@@ -368,7 +433,8 @@ func (d *nativeWindow) walkExplorerRow(s *session, n *explorerNode, want string,
 	return false
 }
 
-// findColumnParentTable 从列节点解析所属表：优先父分组，其次按 Parent/ParentOID 在树中查找。
+// findColumnParentTable 从列节点解析所属表：优先父分组，其次按 Parent/ParentOID
+// 在树中查找。PostgreSQL 依赖目录实际名称精确匹配，避免同名列打开错表。
 func (d *nativeWindow) findColumnParentTable(s *session, column *explorerNode) *explorerNode {
 	if parent := s.explorer.nodes[column.parent]; parent != nil {
 		if parent.entry.Kind == browse.ExplorerTable || parent.entry.Kind == browse.ExplorerView {
@@ -380,17 +446,25 @@ func (d *nativeWindow) findColumnParentTable(s *session, column *explorerNode) *
 			}
 		}
 	}
+	driver := d.searchDriver(column.asset)
 	for _, node := range s.explorer.nodes {
 		if node == nil || (node.entry.Kind != browse.ExplorerTable && node.entry.Kind != browse.ExplorerView) {
 			continue
 		}
-		if column.entry.Parent != "" && !strings.EqualFold(node.entry.Name, column.entry.Parent) {
+		if driver == core.DriverPostgres && column.entry.Parent == "" && column.entry.ParentOID == 0 {
 			continue
 		}
-		if column.entry.Schema != "" && node.entry.Schema != "" && !strings.EqualFold(node.entry.Schema, column.entry.Schema) {
+		if !searchScopeEqual(driver, column.entry.Parent, node.entry.Name) {
 			continue
 		}
-		if column.entry.ParentOID != 0 && node.entry.OID != 0 && node.entry.OID != column.entry.ParentOID {
+		if !searchScopeEqual(driver, column.entry.Schema, node.entry.Schema) {
+			continue
+		}
+		if driver == core.DriverPostgres {
+			if column.entry.ParentOID != 0 && node.entry.OID != column.entry.ParentOID {
+				continue
+			}
+		} else if column.entry.ParentOID != 0 && node.entry.OID != 0 && node.entry.OID != column.entry.ParentOID {
 			continue
 		}
 		return node
