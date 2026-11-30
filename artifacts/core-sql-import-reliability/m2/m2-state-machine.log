@@ -1,0 +1,26 @@
+=== RUN   TestExecuteImportCreateFailureRollsBackDDLAndRows
+--- PASS: TestExecuteImportCreateFailureRollsBackDDLAndRows (0.00s)
+=== RUN   TestExecuteImportFirstBatchFailureRollsBackBeforeStagedRows
+--- PASS: TestExecuteImportFirstBatchFailureRollsBackBeforeStagedRows (0.00s)
+=== RUN   TestExecuteImportCancellationDuringCommitIsUnknown
+--- PASS: TestExecuteImportCancellationDuringCommitIsUnknown (0.00s)
+=== RUN   TestExecuteImportReplaceLocksAndRollsBackClearWithInsert
+--- PASS: TestExecuteImportReplaceLocksAndRollsBackClearWithInsert (0.00s)
+=== RUN   TestExecuteImportCommitFailureIsUnknownAndDoesNotRollback
+--- PASS: TestExecuteImportCommitFailureIsUnknownAndDoesNotRollback (0.00s)
+=== RUN   TestExecuteImportCancellationBeforeCommitRollsBack
+--- PASS: TestExecuteImportCancellationBeforeCommitRollsBack (0.00s)
+=== RUN   TestExecuteImportPerBatchFailureKeepsKnownCommitsAndUnknownBatch
+--- PASS: TestExecuteImportPerBatchFailureKeepsKnownCommitsAndUnknownBatch (0.00s)
+=== RUN   TestExecuteImportPerBatchCancellationReportsPartialCommit
+--- PASS: TestExecuteImportPerBatchCancellationReportsPartialCommit (0.00s)
+=== RUN   TestExecuteImportRollbackFailureIsUnknown
+--- PASS: TestExecuteImportRollbackFailureIsUnknown (0.00s)
+=== RUN   TestExecuteImportSourceDriftRejectedBeforeOpen
+--- PASS: TestExecuteImportSourceDriftRejectedBeforeOpen (0.00s)
+=== RUN   TestExecuteImportEmptyReplaceCommitsClearOnly
+--- PASS: TestExecuteImportEmptyReplaceCommitsClearOnly (0.00s)
+=== RUN   TestBuildImportInsertSQLUsesDialectPlaceholders
+--- PASS: TestBuildImportInsertSQLUsesDialectPlaceholders (0.00s)
+PASS
+ok  	opstool/internal/core/datatransfer	0.035s

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"opstool/internal/core"
 	"opstool/internal/core/datatransfer"
@@ -43,8 +44,8 @@ func inspectImportTable(ctx context.Context, querier importQuerier, target core.
 	}
 	rows, err := querier.Query(ctx, `SELECT a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod), a.attnum,
        NOT a.attnotnull, a.atthasdef, a.attidentity <> '', a.attgenerated <> '',
-       pg_catalog.has_table_privilege(pg_catalog.format('%I.%I', n.nspname, c.relname), 'INSERT'),
-       pg_catalog.has_column_privilege(pg_catalog.format('%I.%I', n.nspname, c.relname), a.attname, 'INSERT')
+       pg_catalog.has_table_privilege(pg_catalog.format('%I.%I', n.nspname, c.relname), 'INSERT')
+         OR pg_catalog.has_column_privilege(pg_catalog.format('%I.%I', n.nspname, c.relname), a.attname, 'INSERT')
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
@@ -73,3 +74,108 @@ ORDER BY a.attnum`, qualified)
 }
 
 var _ datatransfer.TargetInspector = (*Adapter)(nil)
+var _ datatransfer.ImportRunner = (*Adapter)(nil)
+
+type postgresImportSession struct {
+	pool    *Pool
+	conn    *pgxpool.Conn
+	tx      pgx.Tx
+	target  core.Target
+	secrets core.Secrets
+}
+
+func (a *Adapter) OpenImport(ctx context.Context, plan *datatransfer.Plan, secrets core.Secrets, transactional bool) (datatransfer.ImportSession, error) {
+	target := plan.Target()
+	pool, err := a.OpenPool(ctx, target, secrets)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := pool.Conn(ctx)
+	if err != nil {
+		pool.Close()
+		return nil, classify(err, "postgres.import.acquire", secrets)
+	}
+	session := &postgresImportSession{pool: pool, conn: conn, target: target, secrets: secrets}
+	if transactional {
+		tx, err := conn.Conn().Begin(ctx)
+		if err != nil {
+			conn.Release()
+			pool.Close()
+			return nil, classify(err, "postgres.import.begin", secrets)
+		}
+		session.tx = tx
+	}
+	return session, nil
+}
+
+func (a *Adapter) RunImport(ctx context.Context, request datatransfer.ImportRequest, progress func(datatransfer.ImportProgress)) (datatransfer.ImportResult, error) {
+	return datatransfer.ExecuteImport(ctx, request, a, progress)
+}
+
+func (s *postgresImportSession) InspectImportTable(ctx context.Context, schema, table string) (datatransfer.TableDescription, error) {
+	var querier importQuerier = s.conn.Conn()
+	if s.tx != nil {
+		querier = s.tx
+	}
+	description, err := inspectImportTable(ctx, querier, s.target, schema, table)
+	if err != nil {
+		return datatransfer.TableDescription{}, classify(err, "postgres.import.inspect", s.secrets)
+	}
+	return description, nil
+}
+
+func (s *postgresImportSession) LockImportTable(ctx context.Context, schema, table string) error {
+	if s.tx == nil {
+		return core.NewError(core.ErrState, "postgres.import.lock", "导入锁需要事务连接", nil)
+	}
+	qualified := sqlident.QuoteQualified(string(s.target.Driver), schema, table)
+	if _, err := s.tx.Exec(ctx, "LOCK TABLE "+qualified+" IN ACCESS EXCLUSIVE MODE"); err != nil {
+		return classify(err, "postgres.import.lock", s.secrets)
+	}
+	return nil
+}
+
+func (s *postgresImportSession) ExecImport(ctx context.Context, statement string, args []any) error {
+	var err error
+	if s.tx != nil {
+		_, err = s.tx.Exec(ctx, statement, args...)
+	} else {
+		_, err = s.conn.Exec(ctx, statement, args...)
+	}
+	if err != nil {
+		return classify(err, "postgres.import.exec", s.secrets)
+	}
+	return nil
+}
+
+func (s *postgresImportSession) CommitImport(ctx context.Context) error {
+	if s.tx == nil {
+		return core.NewError(core.ErrState, "postgres.import.commit", "导入事务未启动", nil)
+	}
+	if err := s.tx.Commit(ctx); err != nil {
+		return classify(err, "postgres.import.commit", s.secrets)
+	}
+	return nil
+}
+
+func (s *postgresImportSession) RollbackImport(ctx context.Context) error {
+	if s.tx == nil {
+		return nil
+	}
+	if err := s.tx.Rollback(ctx); err != nil {
+		return classify(err, "postgres.import.rollback", s.secrets)
+	}
+	return nil
+}
+
+func (s *postgresImportSession) CloseImport() error {
+	if s.conn != nil {
+		s.conn.Release()
+		s.conn = nil
+	}
+	if s.pool != nil {
+		s.pool.Close()
+		s.pool = nil
+	}
+	return nil
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"opstool/internal/core"
+	"opstool/internal/core/datatransfer"
 	"opstool/internal/core/sqltext"
 )
 
@@ -303,13 +304,24 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 
 // ImportRows 事务批量参数化导入；返回写入行数。
 func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+	if len(columns) == 0 || len(columns) > datatransfer.ParamsLimit(string(t.Driver))-100 {
+		return 0, core.NewError(core.ErrInvalid, "postgres.import", "导入列数超过参数预算", nil)
+	}
+	if continueOnError {
+		return 0, core.NewError(core.ErrInvalid, "postgres.import", "continueOnError 无法保证跳过结果，已拒绝", nil)
+	}
+	if batch < 1 {
+		batch = 500
+	}
+	batch = datatransfer.BatchRowsForParams(len(columns), string(t.Driver), batch)
 	pool, err := a.OpenPool(ctx, t, s)
 	if err != nil {
 		return 0, err
 	}
+	defer pool.Close()
 	conn, err := pool.Conn(ctx)
 	if err != nil {
-		return 0, err
+		return 0, classify(err, "postgres.import.acquire", s)
 	}
 	defer conn.Release()
 	pgconn := conn.Conn()
@@ -317,7 +329,7 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 	if useTx {
 		tx, err = pgconn.Begin(ctx)
 		if err != nil {
-			return 0, err
+			return 0, classify(err, "postgres.import.begin", s)
 		}
 	}
 	exec := func(sql string, args []any) error {
@@ -327,9 +339,6 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 		}
 		_, e := pgconn.Exec(ctx, sql, args...)
 		return e
-	}
-	if batch < 1 {
-		batch = 500
 	}
 	written, skipped := 0, 0
 	for start := 0; start < len(rows); start += batch {
@@ -371,15 +380,17 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 		if err := exec(b.String(), args); err != nil {
 			skipped += end - start
 			if progress != nil {
-				progress(written, skipped, err.Error())
+				progress(written, skipped, "批次写入失败")
 			}
-			if !continueOnError {
-				if tx != nil {
-					_ = tx.Rollback(ctx)
+			if tx != nil {
+				cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				rollbackErr := tx.Rollback(cleanupCtx)
+				cancel()
+				if rollbackErr != nil {
+					return written, core.NewError(core.ErrState, "postgres.import.rollback", "回滚结果未知，请独立核对目标表", rollbackErr)
 				}
-				return written, err
 			}
-			continue
+			return written, classify(err, "postgres.import.exec", s)
 		}
 		written += end - start
 		if progress != nil {
@@ -388,7 +399,7 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 	}
 	if tx != nil {
 		if err := tx.Commit(ctx); err != nil {
-			return written, err
+			return written, core.NewError(core.ErrState, "postgres.import.commit", "提交结果未知，请独立核对目标表", err)
 		}
 	}
 	return written, nil

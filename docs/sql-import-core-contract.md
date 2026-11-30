@@ -54,3 +54,22 @@
 - 导入不放宽目标只读标志，不修改用户实例授权。
 - 源文件指纹在预检读取前后复核；运行前再次校验。该边界防止静默使用变化后的文件，但不把本地文件系统变成数据库事务的一部分。
 - 表结构指纹在预检和运行前复核；并发 DDL 的最终原子性由后续事务入口的锁与同连接检查落实。
+
+## 7. 事务执行入口
+
+```go
+result, err := adapter.RunImport(ctx, datatransfer.ImportRequest{
+    Plan: plan, Confirmation: confirmation, Secrets: secrets,
+}, func(progress datatransfer.ImportProgress) {
+    // 仅更新非终态进度；RunImport 返回时由调用方发布唯一终态。
+})
+```
+
+- `RunImport` 复用适配器连接生命周期；完整事务在同一连接上依次完成加锁、表结构复核、建表/清空、批量 INSERT 和提交。
+- 新建与清空模式只允许 `TransactionFull`。追加模式可选择完整事务或 `TransactionPerBatch`。
+- 完整事务在首行前、批次间、提交前和源文件读取后检查取消；提交前失败使用独立超时回滚。
+- `TransactionPerBatch` 仅用于追加。失败批次可能已到达服务端，Core 将其记为 `RowsUnknown`，不自动重放；之前已确认的批次保留为部分提交。
+- 提交返回错误时统一为 `TransactionCommitUnknown`；回滚失败为 `TransactionRollbackUnknown`。这两种状态都必须提示独立核对目标表，不能声称已回滚。
+- `continueOnError` 在新入口中不提供；旧 `ImportRows` 入口也在连接前明确拒绝，避免 PostgreSQL aborted transaction 或 SQL Server 不可提交事务被误报为可继续跳过。
+- `RowsRead`、`RowsAttempted`、`RowsStaged`、`RowsCommitted`、`RowsSkipped`、`RowsFailed`、`RowsUnknown` 分别对账；完整事务提交前 `RowsCommitted` 保持为 0。
+- `FailedBatch` 保留批次号、行数和源文件起止行；进度与结果带 `RunID`、`PlanID` 和冻结目标。

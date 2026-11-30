@@ -1,7 +1,7 @@
-// Package mssql 提供 SQL Server 2019+ 的只读目录探索（sys.*）与连接测试。
+// Package mssql provides SQL Server catalog exploration, read-only queries and transactional imports.
+// Import executes only structured plan DDL/DML on explicitly writable targets; it does not change server configuration or authorization.
 //
-// 范围：仅 SELECT 系统目录；不执行 DDL/DML，不改服务配置，不读取业务表数据。
-// 协议：默认 TCP，若 host 形如 np:\\.\pipe\... 或 \\.\pipe\... 则走命名管道（本机默认实例）。
+// Protocol: TCP by default; np:\\.\pipe\... or \\.\pipe\... uses named pipes.
 package mssql
 
 import (
@@ -18,14 +18,15 @@ import (
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/datatransfer"
 )
 
-// Adapter 是 SQL Server 只读目录适配器（实现 connect.Dialer 与 browse.ExplorerCatalogReader）。
+// Adapter 是 SQL Server 目录、查询与导入适配器。
 type Adapter struct {
 	openDB func(context.Context, core.Target, core.Secrets) (*sql.DB, error)
 }
 
-// New 返回只读适配器。
+// New 返回 SQL Server 适配器。
 func New() *Adapter { return &Adapter{openDB: open} }
 
 func (a *Adapter) open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
@@ -948,19 +949,26 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 
 // ImportRows 事务批量参数化导入（SQL Server @pN 占位符）。
 func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+	if len(columns) == 0 || len(columns) > datatransfer.ParamsLimit(string(t.Driver))-100 {
+		return 0, core.NewError(core.ErrInvalid, "mssql.import", "导入列数超过参数预算", nil)
+	}
+	if continueOnError {
+		return 0, core.NewError(core.ErrInvalid, "mssql.import", "continueOnError 无法保证跳过结果，已拒绝", nil)
+	}
+	if batch < 1 {
+		batch = 500
+	}
+	batch = datatransfer.BatchRowsForParams(len(columns), string(t.Driver), batch)
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return 0, err
 	}
 	var tx *sql.Tx
 	if useTx {
-		tx, err = db.BeginTx(ctx, nil)
+		tx, err = db.BeginTx(context.WithoutCancel(ctx), nil)
 		if err != nil {
-			return 0, err
+			return 0, classify(err, "mssql.import.begin", s)
 		}
-	}
-	if batch < 1 {
-		batch = 500
 	}
 	written, skipped := 0, 0
 	for start := 0; start < len(rows); start += batch {
@@ -1008,15 +1016,14 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 		if execErr != nil {
 			skipped += end - start
 			if progress != nil {
-				progress(written, skipped, execErr.Error())
+				progress(written, skipped, "批次写入失败")
 			}
-			if !continueOnError {
-				if tx != nil {
-					_ = tx.Rollback()
+			if tx != nil {
+				if rollbackErr := tx.Rollback(); rollbackErr != nil {
+					return written, core.NewError(core.ErrState, "mssql.import.rollback", "回滚结果未知，请独立核对目标表", rollbackErr)
 				}
-				return written, execErr
 			}
-			continue
+			return written, classify(execErr, "mssql.import.exec", s)
 		}
 		written += end - start
 		if progress != nil {
@@ -1025,7 +1032,7 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 	}
 	if tx != nil {
 		if err := tx.Commit(); err != nil {
-			return written, err
+			return written, core.NewError(core.ErrState, "mssql.import.commit", "提交结果未知，请独立核对目标表", err)
 		}
 	}
 	return written, nil
