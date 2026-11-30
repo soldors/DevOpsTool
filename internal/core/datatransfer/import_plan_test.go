@@ -215,6 +215,31 @@ func TestPreflightClearConfirmationIsPlanBound(t *testing.T) {
 	}
 }
 
+func TestPreflightSkipsBlankRowsAndReportsTheirCount(t *testing.T) {
+	path := writeImportCSV(t, "a,b\n1,2\n\n,\n3,4\n")
+	plan, err := Preflight(context.Background(), &fakeImportInspector{}, core.Secrets{}, PreflightOptions{
+		Source: SourceOptions{Path: path}, Target: importTestTarget(core.DriverPostgres), Schema: "public", Table: "t", Mode: ModeCreate,
+		Mapping: []ColumnMapping{{TargetColumn: "a"}, {TargetColumn: "b"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.RowRange().Count != 2 || plan.BlankRows() != 1 {
+		t.Fatalf("range=%+v blank=%d", plan.RowRange(), plan.BlankRows())
+	}
+}
+
+func TestPreflightRejectsRowsWiderThanHeader(t *testing.T) {
+	path := writeImportCSV(t, "a,b\n1,2,3\n")
+	_, err := Preflight(context.Background(), &fakeImportInspector{}, core.Secrets{}, PreflightOptions{
+		Source: SourceOptions{Path: path}, Target: importTestTarget(core.DriverPostgres), Schema: "public", Table: "t", Mode: ModeCreate,
+		Mapping: []ColumnMapping{{TargetColumn: "a"}, {TargetColumn: "b"}},
+	})
+	if err == nil || !core.IsKind(err, core.ErrInvalid) {
+		t.Fatalf("wide row error=%v", err)
+	}
+}
+
 func TestPreflightParsingEncodingAndEmptySource(t *testing.T) {
 	encoded, err := simplifiedchinese.GB18030.NewEncoder().Bytes([]byte("名称,值\n中文,\"带引号\"\"值\"\n"))
 	if err != nil {

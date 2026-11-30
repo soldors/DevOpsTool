@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -264,6 +265,94 @@ func TestExecuteImportEmptyReplaceCommitsClearOnly(t *testing.T) {
 	}
 	if backend.session.commitCalls != 1 || len(backend.session.statements) != 2 || backend.session.statements[0] != "LOCK" || !strings.HasPrefix(backend.session.statements[1], "TRUNCATE TABLE") {
 		t.Fatalf("statements=%v", backend.session.statements)
+	}
+}
+
+func TestExecuteImportWideTableUsesParameterBudget(t *testing.T) {
+	columns := make([]string, 10)
+	mapping := make([]ColumnMapping, 10)
+	for i := range columns {
+		columns[i] = "c" + string(rune('a'+i))
+		mapping[i].TargetColumn = columns[i]
+	}
+	var content strings.Builder
+	content.WriteString(strings.Join(columns, ",") + "\n")
+	for row := 0; row < 500; row++ {
+		content.WriteString(strings.TrimSuffix(strings.Repeat("value,", len(columns)), ",") + "\n")
+	}
+	path := filepath.Join(t.TempDir(), "wide.csv")
+	if err := os.WriteFile(path, []byte(content.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	target := importTestTarget(core.DriverMSSQL)
+	plan, err := Preflight(context.Background(), &fakeImportInspector{}, core.Secrets{}, PreflightOptions{
+		Source: SourceOptions{Path: path}, Target: target, Schema: "dbo", Table: "wide", Mode: ModeCreate, Mapping: mapping, BatchRows: 500,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmation, err := plan.Confirm(target, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := &fakeImportBackend{session: &fakeImportSession{}}
+	result, err := ExecuteImport(context.Background(), ImportRequest{Plan: plan, Confirmation: confirmation}, backend, nil)
+	if err != nil || result.RowsCommitted != 500 || backend.session.insertCount != 3 {
+		t.Fatalf("result=%+v err=%v batches=%d", result, err, backend.session.insertCount)
+	}
+	maxArgs := 0
+	for _, args := range backend.session.args {
+		if len(args) > maxArgs {
+			maxArgs = len(args)
+		}
+	}
+	if maxArgs != 2000 {
+		t.Fatalf("maxArgs=%d", maxArgs)
+	}
+}
+
+func TestExecuteImportSplitsOversizedByteBatch(t *testing.T) {
+	value := strings.Repeat("x", 3<<20)
+	path := writeImportCSV(t, "value\n"+value+"\n"+value+"\n")
+	target := importTestTarget(core.DriverPostgres)
+	plan, err := Preflight(context.Background(), &fakeImportInspector{}, core.Secrets{}, PreflightOptions{
+		Source: SourceOptions{Path: path}, Target: target, Schema: "public", Table: "large", Mode: ModeCreate,
+		Mapping: []ColumnMapping{{TargetColumn: "value"}}, BatchRows: 500, PreviewLimit: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmation, err := plan.Confirm(target, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := &fakeImportBackend{session: &fakeImportSession{}}
+	result, err := ExecuteImport(context.Background(), ImportRequest{Plan: plan, Confirmation: confirmation}, backend, nil)
+	if err != nil || result.RowsCommitted != 2 || backend.session.insertCount != 2 {
+		t.Fatalf("result=%+v err=%v batches=%d", result, err, backend.session.insertCount)
+	}
+}
+
+func TestImportProgressKeepsFullTransactionUncommittedUntilResult(t *testing.T) {
+	plan, confirmation, backend := importPlanForTest(t, "id,label\n1,one\n2,two\n", ModeCreate, TransactionFull, TableDescription{})
+	var progress []ImportProgress
+	result, err := ExecuteImport(context.Background(), ImportRequest{Plan: plan, Confirmation: confirmation}, backend, func(update ImportProgress) {
+		progress = append(progress, update)
+	})
+	if err != nil || result.RowsCommitted != 2 || len(progress) != 3 {
+		t.Fatalf("result=%+v err=%v progress=%+v", result, err, progress)
+	}
+	for i, update := range progress {
+		if update.RunID != result.RunID || update.PlanID != result.PlanID || update.Target != result.Target || update.RowsCommitted != 0 {
+			t.Fatalf("progress[%d]=%+v result=%+v", i, update, result)
+		}
+	}
+	if progress[0].RowsStaged != 1 || progress[1].RowsStaged != 2 || progress[2].Phase != ImportCommitting || progress[2].RowsStaged != 2 {
+		t.Fatalf("progress=%+v", progress)
+	}
+	second, err := ExecuteImport(context.Background(), ImportRequest{Plan: plan, Confirmation: confirmation}, backend, nil)
+	if err != nil || second.RunID == result.RunID {
+		t.Fatalf("second run=%+v err=%v first=%s", second, err, result.RunID)
 	}
 }
 

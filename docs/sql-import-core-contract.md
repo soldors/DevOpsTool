@@ -73,3 +73,35 @@ result, err := adapter.RunImport(ctx, datatransfer.ImportRequest{
 - `continueOnError` 在新入口中不提供；旧 `ImportRows` 入口也在连接前明确拒绝，避免 PostgreSQL aborted transaction 或 SQL Server 不可提交事务被误报为可继续跳过。
 - `RowsRead`、`RowsAttempted`、`RowsStaged`、`RowsCommitted`、`RowsSkipped`、`RowsFailed`、`RowsUnknown` 分别对账；完整事务提交前 `RowsCommitted` 保持为 0。
 - `FailedBatch` 保留批次号、行数和源文件起止行；进度与结果带 `RunID`、`PlanID` 和冻结目标。
+
+## 8. UI 消费示例
+
+```go
+target := rec.Target() // 必须是显式可写目标；只读资产在预检阶段拒绝
+plan, err := datatransfer.Preflight(ctx, adapter, secrets, datatransfer.PreflightOptions{
+    Source: datatransfer.SourceOptions{Path: path, Sheet: sheet},
+    Target: target, Schema: schema, Table: table, Mode: datatransfer.ModeReplace,
+    Mapping: mapping, FirstDataRow: firstRow, LastDataRow: lastRow,
+    PreviewLimit: 50, BatchRows: 500, EmptyStrings: datatransfer.EmptyAsNull,
+    Transaction: datatransfer.TransactionFull,
+})
+if err != nil { return err }
+confirmation, err := plan.Confirm(target, userApprovedClear)
+if err != nil { return err }
+result, err := adapter.RunImport(ctx, datatransfer.ImportRequest{
+    Plan: plan, Confirmation: confirmation, Secrets: secrets,
+}, func(progress datatransfer.ImportProgress) {
+    ui.ShowImportProgress(progress)
+})
+ui.ShowImportTerminal(result, err) // 唯一终态；不要用 progress 伪造成功
+```
+
+UI 线需要移除“建表/清空单独执行”和“全量读入 `[][]string`”的旧路径，改为保存 `Plan` 与 `Confirmation`，在运行前调用四个 `Validate*` 入口，并在 `RunImport` 返回后发布一次终态。`TransactionPerBatch` 只应作为追加导入的显式高级选项，并展示部分提交/未知状态。
+
+## 9. M3 资源与批次验收
+
+- 每批同时受驱动参数预算和 4 MiB 值字节预算约束；单行超预算时单独成批，不拆坏字段。
+- 10,000 行 × 32 列、请求批大小 500 的客户端测量：20 批，最大 16,000 个参数，最大批值字节 171,000。
+- 同次测量预检 `TotalAlloc` 229,716,920 字节、结束后 `HeapAlloc` 1,890,168 字节；运行 `TotalAlloc` 61,196,560 字节、结束后 `HeapAlloc` 954,016 字节。预览始终只保留 50 行。
+- SQL Server 真库以 500 行 × 10 列验证 3 批；PostgreSQL 真库以 700 行 × 100 列验证 2 批。
+- 复跑：`OPSTOOL_IMPORT_BENCH=1 go test ./internal/core/datatransfer -run '^TestImportWideTableResourceMeasurement$' -count=1 -v`。

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,6 +86,34 @@ func TestLiveImportTransactionBoundaries(t *testing.T) {
 	var nullLabels int
 	if err := pg.conn.QueryRow(ctx, "SELECT COUNT(*) FROM "+qualified(created)+" WHERE label IS NULL").Scan(&nullLabels); err != nil || nullLabels != 1 {
 		t.Fatalf("null labels=%d err=%v", nullLabels, err)
+	}
+
+	wideColumns := make([]string, 100)
+	wideMapping := make([]datatransfer.ColumnMapping, len(wideColumns))
+	for i := range wideColumns {
+		wideColumns[i] = fmt.Sprintf("c%d", i)
+		wideMapping[i].TargetColumn = wideColumns[i]
+	}
+	var wideContent strings.Builder
+	wideContent.WriteString(strings.Join(wideColumns, ",") + "\n")
+	for row := 0; row < 700; row++ {
+		wideContent.WriteString(strings.TrimSuffix(strings.Repeat("value,", len(wideColumns)), ",") + "\n")
+	}
+	wide := prefix + "_wide"
+	widePlan, err := datatransfer.Preflight(ctx, a, secrets, datatransfer.PreflightOptions{
+		Source: datatransfer.SourceOptions{Path: writeCSV(wideContent.String())}, Target: target, Schema: "public", Table: wide, Mode: datatransfer.ModeCreate,
+		Mapping: wideMapping, BatchRows: 700,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wideConfirmation, err := widePlan.Confirm(target, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err = run(widePlan, wideConfirmation, nil)
+	if err != nil || result.RowsCommitted != 700 || result.Batches != 2 || count(wide) != 700 {
+		t.Fatalf("wide result=%+v err=%v count=%d", result, err, count(wide))
 	}
 
 	rollback := prefix + "_rollback"

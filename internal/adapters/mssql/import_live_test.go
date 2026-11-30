@@ -126,6 +126,33 @@ func TestLiveImportTransactionBoundaries(t *testing.T) {
 		t.Fatalf("empty string not NULL: %d", nullLabels)
 	}
 
+	wideColumns := make([]string, 10)
+	wideMapping := make([]datatransfer.ColumnMapping, len(wideColumns))
+	for i := range wideColumns {
+		wideColumns[i] = fmt.Sprintf("c%d", i)
+		wideMapping[i].TargetColumn = wideColumns[i]
+	}
+	var wideContent strings.Builder
+	wideContent.WriteString(strings.Join(wideColumns, ",") + "\n")
+	for row := 0; row < 500; row++ {
+		wideContent.WriteString(strings.TrimSuffix(strings.Repeat("value,", len(wideColumns)), ",") + "\n")
+	}
+	widePlan, err := datatransfer.Preflight(ctx, a, secrets, datatransfer.PreflightOptions{
+		Source: datatransfer.SourceOptions{Path: writeCSV(wideContent.String())}, Target: target, Schema: "dbo", Table: "wide", Mode: datatransfer.ModeCreate,
+		Mapping: wideMapping, BatchRows: 500,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wideConfirmation, err := widePlan.Confirm(target, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err = run(widePlan, wideConfirmation, nil)
+	if err != nil || result.RowsCommitted != 500 || result.Batches != 3 || count("wide") != 500 {
+		t.Fatalf("wide result=%+v err=%v count=%d", result, err, count("wide"))
+	}
+
 	if _, err := verify.ExecContext(ctx, "CREATE TABLE "+sqlQualifiedForImport("dbo", "rollback")+" (id int PRIMARY KEY, label nvarchar(50) NOT NULL)"); err != nil {
 		t.Fatal(err)
 	}

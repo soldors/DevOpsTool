@@ -15,8 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/text/encoding/simplifiedchinese"
-
 	"opstool/internal/core/sqlident"
 )
 
@@ -587,34 +585,52 @@ func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
 	if file == nil {
 		return nil, nil
 	}
-	data, err := readZipFile(file)
+	rc, err := file.Open()
 	if err != nil {
 		return nil, err
 	}
-	var doc struct {
-		SI []struct {
-			T string `xml:"t"`
-			R []struct {
-				T string `xml:"t"`
-			} `xml:"r"`
-		} `xml:"si"`
-	}
-	if err := xml.Unmarshal(data, &doc); err != nil {
-		return nil, err
-	}
-	shared := make([]string, len(doc.SI))
-	for i, si := range doc.SI {
-		if len(si.R) > 0 {
-			var b strings.Builder
-			for _, run := range si.R {
-				b.WriteString(run.T)
+	defer rc.Close()
+	dec := xml.NewDecoder(bufio.NewReaderSize(rc, 64*1024))
+	var shared []string
+	var current strings.Builder
+	inItem, inText, inPhonetic := false, false, false
+	for {
+		token, err := dec.Token()
+		if err == io.EOF {
+			return shared, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch value := token.(type) {
+		case xml.StartElement:
+			switch value.Name.Local {
+			case "si":
+				current.Reset()
+				inItem = true
+				inText = false
+				inPhonetic = false
+			case "rPh":
+				inPhonetic = true
+			case "t":
+				inText = true
 			}
-			shared[i] = b.String()
-		} else {
-			shared[i] = si.T
+		case xml.CharData:
+			if inItem && inText && !inPhonetic {
+				current.Write(value)
+			}
+		case xml.EndElement:
+			switch value.Name.Local {
+			case "t":
+				inText = false
+			case "rPh":
+				inPhonetic = false
+			case "si":
+				shared = append(shared, current.String())
+				inItem = false
+			}
 		}
 	}
-	return shared, nil
 }
 
 func excelColumnIndex(ref string) (int, bool) {
@@ -757,49 +773,24 @@ func xmlEscape(s string) string {
 	return s
 }
 
-// ImportCSVFile 打开 CSV 并按探测编码/分隔符流式回调前 limit 行用于预览。
+// ImportCSVFile 打开 CSV，流式解析并保留前 50 行用于预览。
 func ImportCSVFile(path string) (headers []string, preview [][]string, enc string, delim rune, err error) {
-	f, err := os.Open(path)
+	source, err := resolveSourceOptions(SourceOptions{Path: path})
 	if err != nil {
 		return nil, nil, "", 0, err
 	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, 64*1024))
+	reader, err := openSourceReader(source)
 	if err != nil {
 		return nil, nil, "", 0, err
 	}
-	text, enc := DecodeBytes(raw)
-	delim = DetectDelimiter(text)
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return nil, nil, "", 0, err
-	}
-	if strings.HasPrefix(enc, "UTF-8") {
-		if _, err := f.Seek(0, io.SeekStart); err != nil {
-			return nil, nil, "", 0, err
-		}
-	}
-	// 对于非 UTF-8 编码，先行整体解码后再预览（预览仅前 50 行，内存可控）。
-	if enc == "GB18030" {
-		all, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return nil, nil, enc, delim, rerr
-		}
-		decoded, _ := simplifiedchinese.GB18030.NewDecoder().Bytes(all)
-		headers, err = StreamCSV(strings.NewReader(string(decoded)), delim, true, func(row []string, line int) error {
-			if len(preview) < 50 {
-				preview = append(preview, row)
-			}
-			return nil
-		})
-		return headers, preview, enc, delim, err
-	}
-	headers, err = StreamCSV(f, delim, true, func(row []string, line int) error {
+	defer reader.Close()
+	headers, err = StreamCSV(reader, source.Delimiter, true, func(row []string, line int) error {
 		if len(preview) < 50 {
-			preview = append(preview, row)
+			preview = append(preview, append([]string(nil), row...))
 		}
 		return nil
 	})
-	return headers, preview, enc, delim, err
+	return headers, preview, source.Encoding, source.Delimiter, err
 }
 
 // EnsureDir 为导出路径确保目录存在。
