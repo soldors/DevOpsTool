@@ -50,7 +50,7 @@
 - `go vet ./...` → 0。
 - `go build ./...`（amd64/386）→ 0；`.\scripts\build.ps1 -Arch all` 产物：
   - `D:\Codes\DevOpsTool\.cache\sql-editor-review\dist\OpsTool-Demo-x64.exe`
-    SHA256 `59BB3919736DDA6D7D5078C4DA4535EF7F74C59EE387C9A67AC884159C2858D8`
+    SHA256 `3D7A9F36BEBADEDAB7A77C121982D1A11C6BB6211CFC7A0F485170326D8FB05E`
   - `D:\Codes\DevOpsTool\.cache\sql-editor-review\dist\OpsTool-Demo-x86.exe`
 - `OpsTool-Demo-x64.exe -smoke -render gdi` → exit 0。
 
