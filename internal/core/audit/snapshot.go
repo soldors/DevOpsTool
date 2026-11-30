@@ -35,7 +35,10 @@ type SnapshotFile struct {
 }
 
 // Snapshot 是一次检索的固定读取范围。
+// G105：Owner 绑定创建它的 Store 实例——存储重开（代次归零）或跨实例
+// 时旧快照一律失效，不会静默读到新布局；Generation 绑定轮转代次。
 type Snapshot struct {
+	Owner      string         `json:"owner,omitempty"` // 创建实例标识（G105）
 	Files      []SnapshotFile `json:"files"`
 	TakenAt    int64          `json:"takenAtUnix"` // 记录快照时刻
 	ActiveAt   int64          `json:"-"`
@@ -47,16 +50,28 @@ type Snapshot struct {
 // 快照（G103）。
 const recoveryGenSentinel = ^uint64(0)
 
+// snapshotOwnerMismatchErr 是快照归属不符（跨实例/跨重开）的失效错误。
+func snapshotOwnerMismatchErr() error {
+	return errSnapshotStale("审计快照不属于当前存储会话（存储已重开或来自其他实例），请重新获取快照后刷新")
+}
+
+// verifySnapshotOwnership 校验快照归属：必须由当前 Store 实例创建
+// （G105）；恢复期哨兵快照因代次不匹配继续保持失效。
+func (s *Store) verifySnapshotOwnership(snap Snapshot) bool {
+	return snap.Owner == s.instance
+}
+
 // TakeSnapshot 冻结当前保留范围的读取视图（Store.mu 保护下采集）。
-// 恢复未完成（存在恢复材料）时不发布快照：返回带代次哨兵的空范围，
-// 后续查询/详情/导出对它一律返回明确的失效错误。
+// 快照绑定创建实例与轮转代次（G105：存储重开或跨实例后旧快照一律
+// 失效）。恢复未完成（存在恢复材料）时不发布快照：返回带代次哨兵的
+// 空范围，后续查询/详情/导出对它一律返回明确的失效错误。
 func (s *Store) TakeSnapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.recoveryPendingLocked() {
-		return Snapshot{Generation: recoveryGenSentinel}
+		return Snapshot{Owner: s.instance, Generation: recoveryGenSentinel}
 	}
-	snap := Snapshot{Generation: s.generation}
+	snap := Snapshot{Owner: s.instance, Generation: s.generation}
 	for n := s.maxArchives; n >= 1; n-- {
 		p := s.archiveName(n)
 		if info, err := os.Stat(p); err == nil {
@@ -199,6 +214,10 @@ func trimCR(line []byte) []byte {
 //   - 快照失效（归档被清理/移位）返回 ErrState，要求刷新；
 //   - ctx 取消返回 ErrCanceled。
 func (s *Store) QuerySnapshot(ctx context.Context, snap Snapshot, f Filter, page QueryPage) ([]Record, int, error) {
+	// G105：快照归属校验（跨实例/跨重开一律失效）。
+	if !s.verifySnapshotOwnership(snap) {
+		return nil, 0, snapshotOwnerMismatchErr()
+	}
 	// G103：恢复未完成 → 布局不完整，拒绝快照族成功出口（无部分结果）。
 	s.mu.Lock()
 	pending := s.recoveryPendingLocked()
@@ -322,6 +341,10 @@ func scanErr(ctx context.Context, err error) ([]Record, int, error) {
 // GetSnapshot 按 ID 在固定快照范围内查详情（与 QuerySnapshot 同源，
 // 保证列表有则详情有）；ctx 取消生效。
 func (s *Store) GetSnapshot(ctx context.Context, snap Snapshot, id string) (Record, bool, error) {
+	// G105：快照归属校验（跨实例/跨重开一律失效）。
+	if !s.verifySnapshotOwnership(snap) {
+		return Record{}, false, snapshotOwnerMismatchErr()
+	}
 	// G103：恢复未完成 → 拒绝（与查询同一状态错误）。
 	s.mu.Lock()
 	pending := s.recoveryPendingLocked()

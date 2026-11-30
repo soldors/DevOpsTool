@@ -95,6 +95,7 @@ func SQLPreviewOf(sql string, max int) string {
 type Store struct {
 	mu                      sync.Mutex
 	path                    string
+	instance                string // G105：实例标识（快照归属绑定）
 	file                    *os.File
 	maxBytes                int64 // 轮转阈值；0 = 默认 10MB
 	maxArchives             int   // 归档保留代数上限；0 = 默认 3（G95）

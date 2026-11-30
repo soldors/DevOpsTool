@@ -26,6 +26,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -48,6 +49,75 @@ const (
 	ExportCSV   ExportFormat = "csv"
 )
 
+// normalizeAuditPath 归一化路径用于等价比较（G105）：绝对化、清理分隔
+// 符与相对成分、去除 Windows \\?\ 前缀、去除末尾空格/点（Windows 打开
+// 文件时会剥离）、Windows 下大小写折叠。
+func normalizeAuditPath(p string) string {
+	if p == "" {
+		return ""
+	}
+	p = filepath.Clean(p)
+	if abs, err := filepath.Abs(p); err == nil {
+		p = abs
+	}
+	p = strings.TrimPrefix(p, `\\?\`)
+	if len(p) >= 6 && strings.EqualFold(p[:6], `\\?\UNC`) {
+		// \\?\UNC\server\share → \\server\share
+		p = `\\` + p[8:]
+	}
+	p = filepath.Clean(p)
+	p = strings.TrimRight(p, " .")
+	if runtime.GOOS == "windows" {
+		p = strings.ToLower(p)
+	}
+	return p
+}
+
+// protectedExportTargets 返回本 Store 不可作为导出目标的路径集合
+// （归一化后）：活动文件、全部数字归档（含超出当前保留上限的代）、
+// 轮转 WAL 及其临时文件、.pending、.retiring 与写者锁。
+func (s *Store) protectedExportTargets() map[string]struct{} {
+	protected := map[string]struct{}{}
+	add := func(p string) { protected[normalizeAuditPath(p)] = struct{}{} }
+	add(s.path)
+	add(s.rotatePendingPath())
+	add(s.rotateRetiringPath())
+	add(s.rotateJournalPath())
+	add(s.rotateJournalTmpPath())
+	if s.writerLock != nil {
+		add(s.writerLock.path)
+	} else {
+		add(filepath.Join(filepath.Dir(s.path), writerLockFile))
+	}
+	for n := 1; n <= s.maxArchives; n++ {
+		add(s.archiveName(n))
+	}
+	return protected
+}
+
+// exportDestProtectionErr 判断导出目标是否属于审计源/恢复材料；命中时
+// 返回分类错误（无论 Overwrite 与否一律拒绝）。
+func (s *Store) exportDestProtectionErr(dest string) error {
+	root := normalizeAuditPath(s.path)
+	d := normalizeAuditPath(dest)
+	// 精确保护集合（活动文件、当前保留代、WAL、.pending、.retiring、
+	// 写者锁）。
+	protected := s.protectedExportTargets()
+	if _, hit := protected[d]; hit {
+		return core.NewError(core.ErrInvalid, "audit.export",
+			"导出目标指向审计存储自身的源文件或恢复材料，拒绝覆盖", nil)
+	}
+	// 数字归档家族：path.<任意数字>（含当前保留上限之外的旧代）。
+	if root != "" && strings.HasPrefix(d, root+".") {
+		suffix := d[len(root)+1:]
+		if isAllDigits(suffix) {
+			return core.NewError(core.ErrInvalid, "audit.export",
+				"导出目标指向审计归档文件，拒绝覆盖", nil)
+		}
+	}
+	return nil
+}
+
 // ExportOptions 是一次证据导出的参数。
 type ExportOptions struct {
 	Format    ExportFormat `json:"format"`    // jsonl / csv
@@ -67,6 +137,10 @@ type ExportResult struct {
 
 // ExportAudit 从固定快照按过滤条件导出脱敏证据（JSONL 或 CSV）。
 func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts ExportOptions) (*ExportResult, error) {
+	// G105：快照归属校验（跨实例/跨重开一律失效）。
+	if !s.verifySnapshotOwnership(snap) {
+		return nil, snapshotOwnerMismatchErr()
+	}
 	// G103：恢复未完成 → 布局不完整，拒绝导出（旧目标保持原样，
 	// 尚未创建临时文件，无需清理）。
 	s.mu.Lock()
@@ -91,6 +165,11 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 	}
 	if strings.TrimSpace(opts.Dest) == "" {
 		return nil, core.NewError(core.ErrInvalid, "audit.export", "缺少导出目标路径", nil)
+	}
+	// G105：目标归属校验——拒绝覆盖活动文件、数字归档、WAL、.pending、
+	// .retiring 与写者锁（Overwrite 只对普通输出文件生效）。
+	if protErr := s.exportDestProtectionErr(opts.Dest); protErr != nil {
+		return nil, protErr
 	}
 	if _, statErr := os.Stat(opts.Dest); statErr == nil && !opts.Overwrite {
 		return nil, core.NewError(core.ErrState, "audit.export",
@@ -132,6 +211,11 @@ func (s *Store) ExportAudit(ctx context.Context, snap Snapshot, f Filter, opts E
 	if snap.Generation != s.snapshotGeneration() {
 		cleanup()
 		return nil, errSnapshotStale("审计快照的事务代次已过期（导出期间发生过轮转）")
+	}
+	// G105：发布前复核目标归属（同一同步边界，防 TOCTOU 误判）。
+	if protErr := s.exportDestProtectionErr(opts.Dest); protErr != nil {
+		cleanup()
+		return nil, protErr
 	}
 	// G100：Overwrite=false 用 commitNewFile 原子拒绝覆盖（目标被抢先
 	// 创建时返回冲突）；true 用 os.Rename 覆盖。

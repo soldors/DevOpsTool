@@ -24,6 +24,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 
 	"opstool/internal/core"
 )
@@ -264,6 +266,179 @@ func (s *Store) rollbackJournalLocked(j *rotateJournal) error {
 	return nil
 }
 
+// archiveIndexOf 从路径提取数字归档代数（path.<n>）；非本 Store 的
+// 数字归档路径返回 false。
+func archiveIndexOf(p, root string) (int, bool) {
+	if root == "" || !strings.HasPrefix(p, root+".") {
+		return 0, false
+	}
+	suffix := p[len(root)+1:]
+	if !isAllDigits(suffix) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(suffix)
+	if err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+func isAllDigits(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// ownsRotatePath 报告路径是否属于本 Store 的合法轮转路径集合
+// （G105：WAL 步骤归属校验）。
+func (s *Store) ownsRotatePath(p string) bool {
+	if p == s.path || p == s.rotatePendingPath() || p == s.rotateRetiringPath() {
+		return true
+	}
+	_, ok := archiveIndexOf(p, s.path)
+	return ok
+}
+
+// validateRotateJournal 在执行任何恢复动作（写入、改名、删除、创建
+// 活动文件）之前完整校验 WAL（G105）：版本、阶段、正向/回滚进度范围、
+// 提交点唯一性、步骤归属与顺序（符合当前 Store 的合法轮转路径）、
+// 进度与文件布局的相容性。缺少可信证据返回 ErrStorage——保留日志与
+// 全部恢复材料，不创建活动文件。
+func (s *Store) validateRotateJournal(j *rotateJournal) error {
+	bad := func(reason string) error {
+		return core.NewError(core.ErrStorage, "audit.rotate",
+			"轮转日志证据无效（"+reason+"），已保留日志与全部恢复材料，请人工核对后处理", nil)
+	}
+	if j.Version != rotateJournalVersion {
+		return bad("版本不符")
+	}
+	switch j.Phase {
+	case rotatePhaseActive, rotatePhaseAborted:
+	default:
+		return bad("阶段未知")
+	}
+	if j.Done < 0 || j.Done > len(j.Steps) {
+		return bad(fmt.Sprintf("正向进度越界: done=%d steps=%d", j.Done, len(j.Steps)))
+	}
+	// 回滚进度：指针 = Done-RollbackDone ∈ [-1, Done]（-1 = 全部槽位
+	// 已处理、日志即将标记 aborted 的合法瞬态）。
+	if j.RollbackDone < 0 || j.RollbackDone > j.Done+1 {
+		return bad(fmt.Sprintf("回滚进度越界: rollbackDone=%d done=%d", j.RollbackDone, j.Done))
+	}
+	if len(j.Steps) < 2 {
+		return bad("步骤过少")
+	}
+	// 步骤归属与顺序：合法形态 = [活动文件→.pending] [, .N→.retiring]
+	// [, 归档从高到低移位…] , [.pending→.1（提交，唯一）] [, delete .retiring]。
+	commit := s.rotateCommitStep()
+	commitIdx := -1
+	prevShiftN := -1
+	sawRetiring := false
+	for i, st := range j.Steps {
+		switch st.Kind {
+		case rotateStepMove:
+			if !s.ownsRotatePath(st.From) || (st.To != "" && !s.ownsRotatePath(st.To)) {
+				return bad(fmt.Sprintf("步骤 %d 归属错误: %s -> %s", i, st.From, st.To))
+			}
+		case rotateStepDelete:
+			if st.From != s.rotateRetiringPath() {
+				return bad(fmt.Sprintf("步骤 %d 删除对象错误: %s", i, st.From))
+			}
+		default:
+			return bad(fmt.Sprintf("步骤 %d 类型未知: %s", i, st.Kind))
+		}
+		if i == 0 {
+			if st.Kind != rotateStepMove || st.From != s.path || st.To != s.rotatePendingPath() {
+				return bad("首步必须是活动文件暂存")
+			}
+			continue
+		}
+		isCommit := st.Kind == rotateStepMove && st.From == commit.From && st.To == commit.To
+		if isCommit {
+			if commitIdx >= 0 {
+				return bad("提交步骤重复")
+			}
+			commitIdx = i
+			continue
+		}
+		if commitIdx >= 0 {
+			// 提交之后仅允许一个 delete .retiring 收尾。
+			if i != len(j.Steps)-1 || st.Kind != rotateStepDelete {
+				return bad(fmt.Sprintf("提交步骤（索引 %d）之后出现非法步骤 %d", commitIdx, i))
+			}
+			continue
+		}
+		if st.Kind != rotateStepMove {
+			return bad(fmt.Sprintf("提交步骤之前出现删除步骤 %d", i))
+		}
+		if st.From == s.archiveName(s.maxArchives) && st.To == s.rotateRetiringPath() {
+			if sawRetiring || prevShiftN >= 0 {
+				return bad("retiring 步骤位置或重复错误")
+			}
+			sawRetiring = true
+			continue
+		}
+		fromN, ok := archiveIndexOf(st.From, s.path)
+		if !ok || st.To != s.archiveName(fromN+1) {
+			return bad(fmt.Sprintf("步骤 %d 不是合法移位: %s -> %s", i, st.From, st.To))
+		}
+		if fromN <= prevShiftN || fromN >= s.maxArchives || fromN < 1 {
+			return bad(fmt.Sprintf("步骤 %d 移位顺序错误: n=%d", i, fromN))
+		}
+		prevShiftN = fromN
+	}
+	if commitIdx < 1 {
+		return bad("缺少提交步骤")
+	}
+	if len(j.Steps)-commitIdx > 2 {
+		return bad("提交步骤之后步骤过多")
+	}
+	// 进度与布局相容（G105）：健全不变量——按正向进度、提交点与回滚
+	// 指针推断活动文件/暂存文件的存在性（与移位链回填、进度落后槽位、
+	// 回滚中间态均相容）：
+	//   Done > 提交点（已提交，前滚清理）→ 两者均不在（活动由追加重建）
+	//   Done == 提交点（提交改名可能已执行/未执行，回滚步 0 可能已撤
+	//     销/未撤销）→ 四种组合均合法，不做布局约束
+	//   Done < 提交点 且 指针 ≤ 0（未开始或已完全回滚的瞬态）→ 恰存在其一
+	//   Done < 提交点 且 指针 > 0（提交前、回滚未达步 0）→ 暂存在、活动不在
+	// 回滚完成态的日志通常已被删除；仅剩未标记 aborted 的瞬态日志时
+	// 按相应分支接受，由恢复流程补删。
+	if j.Phase == rotatePhaseActive {
+		currentHas, err := fileExists(s.path)
+		if err != nil {
+			return err
+		}
+		pendingHas, err := fileExists(s.rotatePendingPath())
+		if err != nil {
+			return err
+		}
+		pointer := j.Done - j.RollbackDone
+		switch {
+		case j.Done > commitIdx:
+			if pendingHas || currentHas {
+				return bad("进度与布局矛盾: 提交后要求暂存文件与活动文件均不在")
+			}
+		case j.Done == commitIdx:
+			// 提交点：提交改名与回滚步 0 的执行状态均不确定，无强约束。
+		case pointer <= 0:
+			if currentHas == pendingHas {
+				return bad("进度与布局矛盾: 活动文件与暂存文件应恰存在其一")
+			}
+		default:
+			if currentHas || !pendingHas {
+				return bad("进度与布局矛盾: 提交前要求暂存文件在且活动文件不在")
+			}
+		}
+	}
+	return nil
+}
+
 // recoverRotationLocked 打开存储时完成被打断的轮转（可重入、幂等）。
 func (s *Store) recoverRotationLocked() error {
 	// 残留的日志临时文件不是恢复材料（决策只读正式日志）；尽力清理。
@@ -287,6 +462,11 @@ func (s *Store) recoverFromJournal(data []byte) error {
 	if err := json.Unmarshal(data, &j); err != nil || j.Version != rotateJournalVersion {
 		return core.NewError(core.ErrStorage, "audit.rotate",
 			"轮转日志无法解析（证据不足），已保留现场，请人工排查后再清理", err)
+	}
+	// G105：执行任何恢复动作之前完整校验 WAL——证据无效时保留日志与
+	// 全部恢复材料，不创建活动文件。
+	if err := s.validateRotateJournal(&j); err != nil {
+		return err
 	}
 	switch j.Phase {
 	case rotatePhaseAborted:

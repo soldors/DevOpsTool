@@ -56,6 +56,10 @@ func (o Options) maxBytes() int64 {
 // replaceFile（覆盖冷重开恢复路径的子进程中断注入需求）；生产为 nil。
 var openReplaceFileHook func() func(from, to string) error
 
+// newInstanceID 生成实例标识（G105：快照归属绑定——随机 96 位，进程
+// 内唯一、跨进程不碰撞；存储重开即新实例，旧快照随之失效）。
+func newInstanceID() string { return core.NewID("aowner") }
+
 // OpenWithOptions 按可配置策略打开审计存储（生产推荐入口）。
 func OpenWithOptions(path string, opts Options) (*Store, error) {
 	s := &Store{
@@ -63,6 +67,7 @@ func OpenWithOptions(path string, opts Options) (*Store, error) {
 		maxBytes:    opts.maxBytes(),
 		maxArchives: opts.maxArchives(),
 		replaceFile: os.Rename,
+		instance:    newInstanceID(), // G105：快照归属绑定
 	}
 	if openReplaceFileHook != nil {
 		s.replaceFile = openReplaceFileHook()

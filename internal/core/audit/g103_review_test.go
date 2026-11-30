@@ -244,7 +244,7 @@ func TestAuditG103ReverseExportLineBoundaryParity(t *testing.T) {
 	}
 	defer s.Close()
 	cut := len(rec("a")) + len(rec("b")) + len(rec("c-with-tail"))/2
-	snap := Snapshot{Generation: s.snapshotGeneration(),
+	snap := Snapshot{Owner: s.instance, Generation: s.snapshotGeneration(),
 		Files: []SnapshotFile{{Path: path, Size: int64(cut), IsAct: true}}}
 	g103Parity(t, s, snap)
 }
@@ -507,6 +507,8 @@ func g103RollbackHelper(phase string) {
 		s.Close()
 		fmt.Fprintln(os.Stderr, "recovery was not interrupted")
 		os.Exit(6)
+	} else {
+		fmt.Fprintln(os.Stderr, "recovery failed before hook:", err)
 	}
 	os.Exit(3)
 }

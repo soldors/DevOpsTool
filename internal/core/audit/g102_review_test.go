@@ -208,7 +208,7 @@ func TestAuditG102ScannerReturnsReadFailure(t *testing.T) {
 func TestAuditG102ExportReadFailureClassified(t *testing.T) {
 	store, snap := exportFixture(t)
 	// 快照指向一个目录：os.Open 成功、读取必然失败（读取故障场景）。
-	broken := Snapshot{Generation: snap.Generation, TakenAt: snap.TakenAt,
+	broken := Snapshot{Owner: snap.Owner, Generation: snap.Generation, TakenAt: snap.TakenAt,
 		Files: []SnapshotFile{{Path: t.TempDir(), Size: 256, IsAct: true}}}
 	dest := filepath.Join(t.TempDir(), "old.jsonl")
 	if err := os.WriteFile(dest, []byte(`{"existing":true}`), 0o600); err != nil {
