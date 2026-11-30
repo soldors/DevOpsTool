@@ -68,6 +68,8 @@ type modalDialog struct {
 	exportDialect   string
 	exportBatch     int
 	exportDDL       bool
+	exportBusy      bool
+	exportDone      int
 	progressDone    int
 	progressSkip    int
 	progressErr     string

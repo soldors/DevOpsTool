@@ -39,7 +39,7 @@ func (o tableExportOptions) delim() rune {
 }
 
 // exportTableWithOptions 按配置流式导出（复制自 export_stream_windows.go，带选项）。
-func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportOptions, path string) {
+func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportOptions, path string, ctx context.Context) {
 	if n == nil || d.live == nil || path == "" {
 		return
 	}
@@ -79,9 +79,23 @@ func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportO
 	}
 	d.setToast("正在导出 " + n.entry.Name + " …")
 	go func() {
-		ctx, cancel := context.WithCancel(d.live.ctx)
-		defer cancel()
+		defer func() { d.exportCancel = nil }()
+		progress := func() {
+			d.postToUI(func() {
+				if d.modal.open && d.modal.kind == modalExport && d.modal.exportBusy {
+					d.modal.exportDone++
+					if d.modal.exportDone%200 == 0 {
+						invalidatePopup(d.modal.hwnd, nil)
+					}
+				}
+			})
+		}
 		openStream := func(fn func([]string, []string) error) (int, error) {
+			wrapped := func(cols, row []string) error {
+				progress()
+				return fn(cols, row)
+			}
+			fn = wrapped
 			if target.Driver == core.DriverMSSQL {
 				a := mssql.New()
 				defer a.Close()
@@ -183,7 +197,12 @@ func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportO
 			size = st.Size()
 		}
 		d.postToUI(func() {
+			d.closeModal()
 			if werr != nil {
+				if ctx.Err() != nil {
+					d.setToast("导出已取消")
+					return
+				}
 				d.setToast("导出失败：" + werr.Error())
 				return
 			}
@@ -295,6 +314,13 @@ func (d *nativeWindow) paintExportDialog(dc uintptr, r wapi.RECT, p nativePainte
 func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 	m := &d.modal
 	if inside(m.noRect, x, y) {
+		if m.exportBusy {
+			if d.exportCancel != nil {
+				d.exportCancel()
+			}
+			d.closeModal()
+			return
+		}
 		d.closeModal()
 		return
 	}
@@ -411,12 +437,16 @@ func (d *nativeWindow) startExportDialog() {
 	if path == "" {
 		return
 	}
+	ctx, cancel := context.WithCancel(d.live.ctx)
+	d.exportCancel = cancel
 	opts := tableExportOptions{
 		Format: m.exportFormat, Where: where, Limit: m.exportLimit,
 		CSVBOM: m.exportBOM, CSVDelim: m.exportDelim, CSVNull: m.exportCSVNull,
 		SheetName: m.exportNode.entry.Name, InsertDialect: m.exportDialect,
 		InsertBatch: m.exportBatch, IncludeDDL: m.exportDDL,
 	}
-	d.closeModal()
-	d.exportTableWithOptions(m.exportNode, opts, path)
+	m.exportBusy = true
+	m.onCancel = d.exportCancel
+	invalidatePopup(m.hwnd, nil)
+	d.exportTableWithOptions(m.exportNode, opts, path, ctx)
 }

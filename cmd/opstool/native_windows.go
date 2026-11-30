@@ -6,6 +6,7 @@ package main
 // 分栏拖动/滚轮事件、命中分发与焦点链，以及把模拟服务事件回投 UI 线程。
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -67,6 +68,7 @@ type nativeWindow struct {
 	inspectorDB         string
 	inspectorExtra      []string
 	deps                dependencyState
+	exportCancel        context.CancelFunc
 	sqlEmptyActive      bool
 	closeConfirmed      bool
 	modal               modalDialog
