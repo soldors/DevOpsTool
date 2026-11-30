@@ -31,12 +31,13 @@ func TestAuditReadAllSkipsOversizedLinesAndRecoversKeys(t *testing.T) {
 	}
 	t.Cleanup(func() { store.Close() })
 
+	// G95 跨归档读取：.1（最老代）在前，活动文件在后。
 	records, bad, err := store.ReadAll()
-	if err != nil || bad != 2 || len(records) != 2 {
+	if err != nil || bad != 3 || len(records) != 3 {
 		t.Fatalf("ReadAll count=%d damaged=%d err=%v", len(records), bad, err)
 	}
-	if records[0].RefID != "first" || records[1].RefID != "next" {
-		t.Fatalf("unexpected records %q and %q", records[0].RefID, records[1].RefID)
+	if records[0].RefID != "archived" || records[1].RefID != "first" || records[2].RefID != "next" {
+		t.Fatalf("unexpected records %q %q %q", records[0].RefID, records[1].RefID, records[2].RefID)
 	}
 	service := NewService(store)
 	for _, ref := range []string{"next", "archived"} {
@@ -50,7 +51,7 @@ func TestAuditReadAllSkipsOversizedLinesAndRecoversKeys(t *testing.T) {
 		t.Fatalf("retry: inserted=%v err=%v", inserted, err)
 	}
 	records, bad, err = store.ReadAll()
-	if err != nil || bad != 2 || len(records) != 3 || records[2].RefID != "retry" {
+	if err != nil || bad != 3 || len(records) != 4 || records[3].RefID != "retry" {
 		t.Fatalf("after append: count=%d damaged=%d err=%v", len(records), bad, err)
 	}
 }

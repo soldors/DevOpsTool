@@ -293,7 +293,7 @@ func TestAuditRedactionOnDisk(t *testing.T) {
 }
 
 func TestRecordOnceConcurrentDedup(t *testing.T) {
-	_, svc, path := newAuditStore(t)
+	store, svc, path := newAuditStore(t)
 	const refID = "req-conc"
 	var wg sync.WaitGroup
 	written := make(chan bool, 32)
@@ -323,6 +323,8 @@ func TestRecordOnceConcurrentDedup(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("32 并发同 RefID 应只写入 1 条，实际 %d", count)
 	}
+	// 单写者策略（G95）：重开前先关闭当前写者。
+	store.Close()
 	reopenedAll, err := Open(path)
 	if err != nil {
 		t.Fatal(err)

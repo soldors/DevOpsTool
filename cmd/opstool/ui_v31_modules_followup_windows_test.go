@@ -722,6 +722,8 @@ func TestNV31G5AuditCopySummaryMasked(t *testing.T) {
 	if len(recs) != 1 || recs[0].Action != "http-request" {
 		t.Fatalf("审计记录 %+v", recs)
 	}
+	// G100：先关闭旧写者再重开（单写者策略）。
+	d.live.close()
 	d2 := makeAnchorWindow()
 	d2.paintHover = &hoverState{}
 	if err := d2.initLive(d.liveDataDir); err != nil {

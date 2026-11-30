@@ -95,8 +95,13 @@ func SQLPreviewOf(sql string, max int) string {
 type Store struct {
 	mu                      sync.Mutex
 	path                    string
+	instance                string // G105：实例标识（快照归属绑定）
 	file                    *os.File
 	maxBytes                int64 // 轮转阈值；0 = 默认 10MB
+	maxArchives             int   // 归档保留代数上限；0 = 默认 3（G95）
+	generation              uint64 // 事务代次（G100：快照身份校验）
+	closed                  bool  // G100：关闭后拒绝写入
+	writerLock              *writerLock
 	activeKeys, archiveKeys map[recordKey]struct{}
 	// replaceFile 供测试注入轮转重命名失败。
 	replaceFile func(from, to string) error
@@ -106,13 +111,10 @@ type Store struct {
 
 const defaultMaxBytes = 10 << 20
 
-// Open 打开（或创建）历史文件。
+// Open 打开（或创建）历史文件（主线默认策略：10MB 轮转、保留 3 代
+// 归档、单写者锁）。
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, maxBytes: defaultMaxBytes, replaceFile: os.Rename}
-	if err := s.ensureOpen(); err != nil {
-		return nil, err
-	}
-	return s, nil
+	return OpenWithOptions(path, Options{})
 }
 
 func (s *Store) ensureOpen() error {
@@ -121,6 +123,11 @@ func (s *Store) ensureOpen() error {
 	}
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return core.NewError(core.ErrStorage, "audit.open", "无法创建历史目录", err)
+	}
+	// G102：可重入轮转事务恢复——先按预写日志（或旧版 .pending/.retiring
+	// 可判定布局）回滚/补齐轮转，恢复失败返回分类错误并保留全部材料。
+	if err := s.recoverRotationLocked(); err != nil {
+		return err
 	}
 	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
@@ -153,6 +160,24 @@ func terminateAuditTail(f *os.File) error {
 	return f.Sync()
 }
 
+// SetReplaceFileForTest 注入轮转重命名失败（G95 回归）；nil 恢复生产实现。
+func (s *Store) SetReplaceFileForTest(fn func(from, to string) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fn == nil {
+		s.replaceFile = os.Rename
+		return
+	}
+	s.replaceFile = fn
+}
+
+// SetWriteFnForTest 注入写入失败/短写（G95 回归）；nil 恢复生产实现。
+func (s *Store) SetWriteFnForTest(fn func(data []byte) (int, error)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.writeFn = fn
+}
+
 // Append 追加一条记录并落盘。
 func (s *Store) Append(rec Record) error {
 	s.mu.Lock()
@@ -161,6 +186,10 @@ func (s *Store) Append(rec Record) error {
 }
 
 func (s *Store) appendLocked(rec Record) error {
+	if s.closed {
+		return core.NewError(core.ErrState, "audit.append",
+			"审计存储已关闭，不能写入", nil)
+	}
 	rec.Version = 1
 	if rec.ID == "" {
 		rec.ID = core.NewID("audit")
@@ -168,6 +197,11 @@ func (s *Store) appendLocked(rec Record) error {
 	data, err := json.Marshal(rec)
 	if err != nil {
 		return core.NewError(core.ErrStorage, "audit.append", "审计记录序列化失败", err)
+	}
+	// G102：先恢复（可重入）再轮转——恢复失败返回分类错误并保留材料，
+	// 新轮转绝不覆盖恢复材料；轮转会关闭并重开文件句柄。
+	if err := s.ensureOpen(); err != nil {
+		return err
 	}
 	if err := s.rotateLocked(); err != nil {
 		return err
@@ -200,42 +234,17 @@ func (s *Store) appendLocked(rec Record) error {
 	return nil
 }
 
-// rotateLocked 在超过阈值时轮转：当前文件更名为 .1（覆盖旧归档）。
-func (s *Store) rotateLocked() error {
-	if s.maxBytes <= 0 {
-		return nil
-	}
-	info, err := os.Stat(s.path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法读取历史文件信息", err)
-	}
-	if info.Size() < s.maxBytes {
-		return nil
-	}
-	if s.file != nil {
-		s.file.Close()
-		s.file = nil
-	}
-	archive := s.path + ".1"
-	// Rename replaces the archive on success. Keep its contents until then.
-	if err := s.replaceFile(s.path, archive); err != nil {
-		s.activeKeys = nil
-		return core.NewError(core.ErrStorage, "audit.rotate", "历史轮转失败", err)
-	}
-	if s.activeKeys != nil {
-		s.archiveKeys, s.activeKeys = s.activeKeys, make(map[recordKey]struct{})
-	}
-	return nil
-}
-
-// ReadAll 读取当前活动文件的全部记录；损坏行跳过并计数。
+// ReadAll 读取保留范围内活动文件与全部归档的记录（G95：历史顺序，
+// 最老代在前）；损坏行与未知版本行逐代跳过并计数，不影响其他记录。
+// G104：恢复未完成（存在恢复材料）→ 同一把锁内返回 ErrState——布局
+// 不完整，不把部分结果或查无记录作为成功响应（Query/Get 复用本口径）。
 func (s *Store) ReadAll() (records []Record, corruptLines int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return readRecords(s.path)
+	if s.recoveryPendingLocked() {
+		return nil, 0, errRecoveryPending()
+	}
+	return s.readAllGenerations()
 }
 
 func readRecords(path string) (records []Record, corruptLines int, err error) {
@@ -279,6 +288,9 @@ func scanRecords(input io.Reader) (records []Record, corruptLines int, err error
 			var rec Record
 			if jsonErr := json.Unmarshal(line, &rec); jsonErr != nil {
 				corruptLines++
+			} else if rec.Version > 1 {
+				// G95：未知版本记录按损坏行处理（跳过且不影响其他记录）。
+				corruptLines++
 			} else {
 				records = append(records, rec)
 			}
@@ -298,13 +310,43 @@ func scanRecords(input io.Reader) (records []Record, corruptLines int, err error
 func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.closed = true // G100：关闭后拒绝写入
 	s.activeKeys, s.archiveKeys = nil, nil
 	if s.file == nil {
+		s.releaseWriterLock()
 		return nil
 	}
 	err := s.file.Close()
 	s.file = nil
+	s.releaseWriterLock()
 	return err
+}
+
+
+// ensureRecoveredLocked 在同一把 Store 锁内完成未竟的轮转恢复并使去重
+// 键缓存失效（G104：幂等判断必须基于恢复后的完整布局——在部分布局上
+// 加载的键会把已存在记录误判为新记录）。恢复未失败时为轻量探测；
+// 恢复失败返回分类错误，调用方不得据此部分历史给出幂等结论。
+// 调用方须持有 s.mu。
+func (s *Store) ensureRecoveredLocked() error {
+	if s.closed {
+		return core.NewError(core.ErrState, "audit.record",
+			"审计存储已关闭，不能写入", nil)
+	}
+	if !s.recoveryPendingLocked() {
+		return nil
+	}
+	// 恢复期间不允许持有已打开句柄（恢复会移动各代文件）。
+	if s.file != nil {
+		s.file.Close()
+		s.file = nil
+	}
+	if err := s.ensureOpen(); err != nil {
+		return err
+	}
+	// 恢复改变了布局：作废旧键缓存，从完整布局重建。
+	s.activeKeys, s.archiveKeys = nil, nil
+	return nil
 }
 
 // Service 提供幂等终态记录（终态仅记录一次）。
@@ -322,10 +364,19 @@ type recordKey struct {
 }
 
 // RecordOnce checks both retained files and appends under the same store lock.
+// G104：顺序为"同一锁内完成恢复 → 键缓存失效并从完整布局重建 → 检查
+// 重复 → 必要时写入"；恢复失败返回明确错误，不根据部分历史作幂等判断。
 func (s *Service) RecordOnce(rec Record) (bool, error) {
 	store := s.store
 	store.mu.Lock()
 	defer store.mu.Unlock()
+	if store.closed {
+		return false, core.NewError(core.ErrState, "audit.record",
+			"审计存储已关闭，不能写入", nil)
+	}
+	if err := store.ensureRecoveredLocked(); err != nil {
+		return false, err
+	}
 	if err := store.loadKeysLocked(); err != nil {
 		return false, err
 	}
@@ -338,19 +389,19 @@ func (s *Service) RecordOnce(rec Record) (bool, error) {
 	return true, nil
 }
 
+// loadKeysLocked 从保留范围内全部代重建幂等去重键（G95：轮转与
+// 进程重启后 Module+RefID 去重仍覆盖保留范围内全部记录）。
 func (s *Store) loadKeysLocked() error {
 	if s.activeKeys != nil {
 		return nil
 	}
-	active, _, err := readRecords(s.path)
+	all, _, err := s.readAllGenerations()
 	if err != nil {
 		return err
 	}
-	archive, _, err := readRecords(s.path + ".1")
-	if err != nil {
-		return err
-	}
-	s.activeKeys, s.archiveKeys = recordKeys(active), recordKeys(archive)
+	keys := recordKeys(all)
+	s.activeKeys = keys  // 全量键（含归档代）
+	s.archiveKeys = keys // 兼容既有 archiveKeys 判断
 	return nil
 }
 
@@ -368,10 +419,17 @@ func (s *Store) hasKeyLocked(key recordKey) bool {
 	return active || archived
 }
 
-// Recorded 报告某任务终态是否已记录。
+// Recorded 报告某任务终态是否已记录（G104：恢复未完成时先在同一锁内
+// 完成恢复再读取口径；恢复失败无法给出可靠答案，返回 false——写入方
+// 仍由 RecordOnce 的恢复前置守卫兜底）。
 func (s *Service) Recorded(module Module, refID string) bool {
 	store := s.store
 	store.mu.Lock()
 	defer store.mu.Unlock()
+	if store.recoveryPendingLocked() {
+		if err := store.ensureRecoveredLocked(); err != nil {
+			return false
+		}
+	}
 	return store.loadKeysLocked() == nil && store.hasKeyLocked(recordKey{module, refID})
 }
