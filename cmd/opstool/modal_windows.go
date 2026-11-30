@@ -22,6 +22,7 @@ const (
 	modalSearch
 	modalProgress
 	modalWizard
+	modalExport
 )
 
 type modalDialog struct {
@@ -56,6 +57,15 @@ type modalDialog struct {
 	wizardTypeRects []wapi.RECT
 	wizardTargets   []string
 	wizardRename    int
+	exportNode      *explorerNode
+	exportFormat    string
+	exportLimit     int
+	exportBOM       bool
+	exportDelim     rune
+	exportCSVNull   bool
+	exportDialect   string
+	exportBatch     int
+	exportDDL       bool
 	progressDone    int
 	progressSkip    int
 	progressErr     string
@@ -124,6 +134,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalWizard {
 		width, height = d.px(760), d.px(560)
 	}
+	if kind == modalExport {
+		width, height = d.px(480), d.px(560)
+	}
 	var main wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
@@ -139,6 +152,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		editY = d.px(74)
 	}
 	if kind == modalWizard {
+		editY = d.px(150)
+	}
+	if kind == modalExport {
 		editY = d.px(150)
 	}
 	edit := wapi.CreateWindowEx(0x00000200 /*WS_EX_CLIENTEDGE*/, "EDIT", "",
@@ -315,6 +331,10 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case 0x0202:
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.modal.kind == modalExport {
+				d.handleExportDialogClick(x, y)
+				return 0
+			}
 			if d.modal.kind == modalWizard {
 				m := &d.modal
 				if m.wizardBusy {
