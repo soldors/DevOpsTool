@@ -57,6 +57,8 @@ type modalDialog struct {
 	wizardTypeRects []wapi.RECT
 	wizardTargets   []string
 	wizardRename    int
+	wizardMap       []int
+	wizardAppend    bool
 	exportNode      *explorerNode
 	exportFormat    string
 	exportLimit     int
@@ -397,6 +399,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 						}
 						if x < rect.Left+px(18) && i < len(m.wizardInclude) {
 							m.wizardInclude[i] = !m.wizardInclude[i]
+						} else if m.wizardAppend && i < len(m.wizardMap) {
+							next := m.wizardMap[i] + 1
+							if next >= len(m.wizardHeaders) {
+								next = -1
+							}
+							m.wizardMap[i] = next
 						} else if i < len(m.wizardTargets) {
 							m.wizardRename = i
 							wapi.SendMessageW(m.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(m.wizardTargets[i]))))
@@ -695,10 +703,19 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 				aaStrokeRoundRect(dc, p, box(row.Left, row.Top+px(7), px(12), px(12)), px(3), pal.BorderStrong, 1)
 			}
 			name := m.wizardHeaders[i]
-			if i < len(m.wizardTargets) {
+			if m.wizardAppend && i < len(m.wizardTargets) {
+				name = m.wizardTargets[i]
+			} else if i < len(m.wizardTargets) {
 				name = m.wizardTargets[i]
 			}
 			p.textLeft(dc, box(row.Left+px(20), row.Top, px(260), px(24)), p.body, pal.Text, name)
+			if m.wizardAppend && i < len(m.wizardMap) {
+				src := "跳过"
+				if m.wizardMap[i] >= 0 && m.wizardMap[i] < len(m.wizardHeaders) {
+					src = m.wizardHeaders[m.wizardMap[i]]
+				}
+				p.textLeft(dc, box(row.Left+px(250), row.Top, px(140), px(24)), p.status, pal.Text3, "← "+src)
+			}
 			typeR := box(row.Left+px(300), row.Top, px(180), px(24))
 			p.textLeft(dc, typeR, p.status, pal.Text2, m.wizardTypes[i])
 			m.searchRects = append(m.searchRects, row)

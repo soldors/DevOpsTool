@@ -532,9 +532,46 @@ func (d *nativeWindow) openImportWizard(n *explorerNode, path string, headers []
 	}
 	m.wizardInclude = make([]bool, len(headers))
 	m.wizardTargets = make([]string, len(headers))
+	m.wizardMap = make([]int, len(headers))
+	m.wizardAppend = n.entry.Kind == browse.ExplorerTable
+	if m.wizardAppend {
+		sess := d.app.currentSession()
+		var targets []string
+		if sess != nil {
+			for _, childID := range n.children {
+				cn := sess.explorer.nodes[childID]
+				if cn != nil && cn.entry.Kind == browse.ExplorerColumn {
+					targets = append(targets, cn.entry.Name)
+				}
+			}
+		}
+		if len(targets) > 0 {
+			m.wizardTargets = targets
+			m.wizardMap = make([]int, len(targets))
+			for i, t := range targets {
+				idx := -1
+				for j, h := range headers {
+					if strings.EqualFold(strings.TrimSpace(h), strings.TrimSpace(t)) {
+						idx = j
+						break
+					}
+				}
+				m.wizardMap[i] = idx
+			}
+			m.wizardInclude = make([]bool, len(targets))
+			for i := range m.wizardInclude {
+				m.wizardInclude[i] = true
+			}
+			m.wizardTypes = make([]string, len(targets))
+			for i := range targets {
+				m.wizardTypes[i] = "TEXT"
+			}
+		}
+	}
 	for i := range m.wizardInclude {
-		m.wizardInclude[i] = true
-		m.wizardTargets[i] = headers[i]
+		if i < len(m.wizardTargets) && m.wizardTargets[i] == "" {
+			m.wizardTargets[i] = headers[min(i, len(headers)-1)]
+		}
 	}
 	m.wizardRename = -1
 	defaultName := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
@@ -560,30 +597,29 @@ func (d *nativeWindow) startWizardImport() {
 	headers := make([]string, 0, len(m.wizardHeaders))
 	types := make([]string, 0, len(m.wizardHeaders))
 	idxMap := make([]int, 0, len(m.wizardHeaders))
-	// 追加到已有表：按列名（忽略大小写/空格）自动映射目标表列。
-	if n.entry.Kind == browse.ExplorerTable && n.id != "" {
-		sess := d.app.currentSession()
-		if sess != nil {
-			for _, childID := range n.children {
-				cn := sess.explorer.nodes[childID]
-				if cn == nil || cn.entry.Kind != browse.ExplorerColumn {
-					continue
+	if m.wizardAppend && len(m.wizardMap) > 0 {
+		for i, target := range m.wizardTargets {
+			if i >= len(m.wizardInclude) || !m.wizardInclude[i] {
+				continue
+			}
+			headers = append(headers, target)
+			idxMap = append(idxMap, m.wizardMap[i])
+			if i < len(m.wizardTypes) {
+				types = append(types, m.wizardTypes[i])
+			} else {
+				types = append(types, "TEXT")
+			}
+		}
+	} else {
+		for i := range m.wizardHeaders {
+			if i < len(m.wizardInclude) && m.wizardInclude[i] {
+				name := m.wizardHeaders[i]
+				if i < len(m.wizardTargets) && m.wizardTargets[i] != "" {
+					name = m.wizardTargets[i]
 				}
-				want := strings.ToLower(strings.TrimSpace(cn.entry.Name))
-				match := -1
-				for i, h := range m.wizardHeaders {
-					if strings.EqualFold(strings.TrimSpace(h), want) {
-						match = i
-						break
-					}
-				}
-				headers = append(headers, cn.entry.Name)
-				if match >= 0 {
-					types = append(types, m.wizardTypes[match])
-				} else {
-					types = append(types, "TEXT")
-				}
-				idxMap = append(idxMap, match)
+				headers = append(headers, name)
+				types = append(types, m.wizardTypes[i])
+				idxMap = append(idxMap, i)
 			}
 		}
 	}
