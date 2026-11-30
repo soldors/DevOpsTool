@@ -592,8 +592,9 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 				p.textLeft(dc, head, p.tableHead, pal.Text2, truncateStr(m.wizardHeaders[i], 14))
 			}
 			gy += px(22)
+			maxPreview := int(max(1, (r.Bottom-px(140)-gy)/px(14)))
 			for ri, row := range m.wizardPreview {
-				if ri >= 10 {
+				if ri >= 50 || ri >= maxPreview {
 					break
 				}
 				for i := 0; i < cols; i++ {
@@ -601,9 +602,9 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 					if i < len(row) {
 						v = row[i]
 					}
-					p.textLeft(dc, box(px(24)+int32(i)*colW, gy, colW, px(20)), p.tableMono, pal.Text3, truncateStr(v, 16))
+					p.textLeft(dc, box(px(24)+int32(i)*colW, gy, colW, px(14)), p.tableMono, pal.Text3, truncateStr(v, 18))
 				}
-				gy += px(20)
+				gy += px(14)
 			}
 		}
 		p.textCenter(dc, m.noRect, p.bodyStrong, pal.Text2, "取消")

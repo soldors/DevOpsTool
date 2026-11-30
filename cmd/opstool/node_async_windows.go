@@ -479,6 +479,11 @@ func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, heade
 				if err == nil && ctx.Err() == nil {
 					d.refreshNodeParent(n)
 				}
+				if s := d.app.currentSession(); s != nil {
+					s.batchLog = append(s.batchLog, d.modal.wizardLog...)
+					s.view.resultTab = 1
+					d.invalidate()
+				}
 				return
 			}
 			d.closeModal()
