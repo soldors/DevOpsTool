@@ -53,6 +53,7 @@ type modalDialog struct {
 	searchRects     []wapi.RECT
 	searchFilters   [3]bool
 	chipRects       [3]wapi.RECT
+	wizardTypeRects []wapi.RECT
 	progressDone    int
 	progressSkip    int
 	progressErr     string
@@ -341,7 +342,25 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					invalidatePopup(hwnd, nil)
 					return 0
 				}
+				if m.wizardStep == 0 && inside(m.chipRects[0], x, y) {
+					d.nextWizardSheet()
+					return 0
+				}
 				if m.wizardStep == 1 {
+					for i, rect := range m.wizardTypeRects {
+						if inside(rect, x, y) && i < len(m.wizardTypes) {
+							types := []string{"BIGINT", "DECIMAL(18,4)", "DATE", "DATETIME2", "NVARCHAR(200)", "TEXT"}
+							cur := 0
+							for k, v := range types {
+								if v == m.wizardTypes[i] {
+									cur = k
+								}
+							}
+							m.wizardTypes[i] = types[(cur+1)%len(types)]
+							invalidatePopup(hwnd, nil)
+							return 0
+						}
+					}
 					for i, rect := range m.searchRects {
 						if inside(rect, x, y) && i < len(m.wizardInclude) {
 							m.wizardInclude[i] = !m.wizardInclude[i]
@@ -595,6 +614,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		rows := min(len(m.wizardHeaders), 12)
 		y := px(190)
 		m.searchRects = m.searchRects[:0]
+		m.wizardTypeRects = m.wizardTypeRects[:0]
 		m.chipRects[1] = box(px(24), y-px(24), r.Right-px(48), px(18))
 		for i := 0; i < rows; i++ {
 			row := box(px(24), y, r.Right-px(48), px(24))
@@ -607,7 +627,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 			typeR := box(row.Left+px(300), row.Top, px(180), px(24))
 			p.textLeft(dc, typeR, p.status, pal.Text2, m.wizardTypes[i])
 			m.searchRects = append(m.searchRects, row)
-			m.chipRects[2] = typeR
+			m.wizardTypeRects = append(m.wizardTypeRects, typeR)
 			y += px(26)
 		}
 		p.textCenter(dc, m.altRect, p.bodyStrong, pal.Text2, "上一步")

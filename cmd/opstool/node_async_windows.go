@@ -385,11 +385,19 @@ func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, heade
 	if d.live == nil {
 		return
 	}
+	wizardMode := d.modal.open && d.modal.kind == modalWizard
 	ctx, cancel := context.WithCancel(d.live.ctx)
 	subtitle := fmt.Sprintf("%s · 目标 %s · 共 %d 行", d.nodeContextLabel(n), table, len(rows))
-	d.showModal(modalProgress, "导入数据", subtitle, "", "", false, "", "", "", nil)
-	if d.modal.open {
+	if wizardMode {
+		d.modal.wizardBusy = true
 		d.modal.onCancel = cancel
+		d.modal.wizardLog = append(d.modal.wizardLog, "开始导入："+subtitle)
+		invalidatePopup(d.modal.hwnd, nil)
+	} else {
+		d.showModal(modalProgress, "导入数据", subtitle, "", "", false, "", "", "", nil)
+		if d.modal.open {
+			d.modal.onCancel = cancel
+		}
 	}
 	go func() {
 		defer cancel()
@@ -429,6 +437,20 @@ func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, heade
 						d.modal.progressErr = msg
 					}
 					invalidatePopup(d.modal.hwnd, nil)
+					return
+				}
+				if d.modal.open && d.modal.kind == modalWizard {
+					d.modal.progressDone = done
+					d.modal.progressSkip = skipped
+					if msg != "" {
+						d.modal.wizardLog = append(d.modal.wizardLog, fmt.Sprintf("批次失败（已跳过 %d 行）：%s", skipped, msg))
+					} else {
+						d.modal.wizardLog = append(d.modal.wizardLog, fmt.Sprintf("已写入 %d 行 · 跳过 %d 行", done, skipped))
+						if len(d.modal.wizardLog) > 200 {
+							d.modal.wizardLog = d.modal.wizardLog[len(d.modal.wizardLog)-200:]
+						}
+					}
+					invalidatePopup(d.modal.hwnd, nil)
 				}
 			})
 		}
@@ -443,6 +465,22 @@ func (d *nativeWindow) runImport(n *explorerNode, table, createSQL string, heade
 			written, err = a.ImportRows(ctx, target, secrets, qualified, headers, rows, batch, tx, skipErrors, progress)
 		}
 		d.postToUI(func() {
+			if wizardMode && d.modal.open && d.modal.kind == modalWizard {
+				d.modal.wizardBusy = false
+				switch {
+				case ctx.Err() != nil:
+					d.modal.wizardLog = append(d.modal.wizardLog, "[已取消] 当前事务已回滚")
+				case err != nil:
+					d.modal.wizardLog = append(d.modal.wizardLog, "[失败] "+err.Error())
+				default:
+					d.modal.wizardLog = append(d.modal.wizardLog, fmt.Sprintf("[完成] 写入 %d 行，可关闭向导", written))
+				}
+				invalidatePopup(d.modal.hwnd, nil)
+				if err == nil && ctx.Err() == nil {
+					d.refreshNodeParent(n)
+				}
+				return
+			}
 			d.closeModal()
 			if ctx.Err() != nil {
 				d.setToast("导入已取消，当前批次已回滚")
@@ -547,4 +585,45 @@ func (d *nativeWindow) startWizardImport() {
 	}
 	batch := m.wizardBatch
 	d.runImport(n, table, createSQL, headers, rows, m.wizardClear, dialect, batch, m.wizardTx, m.wizardSkip)
+}
+
+// nextWizardSheet 切换 XLSX 工作表并重新加载预览。
+func (d *nativeWindow) nextWizardSheet() {
+	m := &d.modal
+	if len(m.wizardSheets) <= 1 {
+		return
+	}
+	m.wizardSheet = (m.wizardSheet + 1) % len(m.wizardSheets)
+	var rows [][]string
+	header, err := datatransfer.StreamXLSX(m.wizardPath, m.wizardSheets[m.wizardSheet], func(row []string, line int) error {
+		rows = append(rows, append([]string(nil), row...))
+		return nil
+	})
+	if err != nil {
+		d.setToast("读取工作表失败：" + err.Error())
+		return
+	}
+	m.wizardHeaders = header
+	m.wizardRows = rows
+	preview := rows
+	if len(preview) > 50 {
+		preview = preview[:50]
+	}
+	m.wizardPreview = preview
+	m.wizardTypes = make([]string, len(header))
+	dialect := d.nodeDialect(m.wizardNode)
+	for i := range header {
+		vals := make([]string, 0, min(len(rows), 500))
+		for _, row := range rows[:min(len(rows), 500)] {
+			if i < len(row) {
+				vals = append(vals, row[i])
+			}
+		}
+		m.wizardTypes[i] = datatransfer.ColumnSQLType(dialect, datatransfer.InferColumnType(vals), 64)
+	}
+	m.wizardInclude = make([]bool, len(header))
+	for i := range m.wizardInclude {
+		m.wizardInclude[i] = true
+	}
+	invalidatePopup(m.hwnd, nil)
 }

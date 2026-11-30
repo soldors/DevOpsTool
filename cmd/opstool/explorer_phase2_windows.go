@@ -469,6 +469,14 @@ func (d *nativeWindow) importData(n *explorerNode) {
 		d.setToast("未识别到表头")
 		return
 	}
-	d.openImportWizard(n, path, headers, rows, nil)
+	var sheetNames []string
+	if strings.HasSuffix(strings.ToLower(path), ".xlsx") {
+		if sheets, err := datatransfer.XLSXSheets(path); err == nil {
+			for _, s := range sheets {
+				sheetNames = append(sheetNames, s.Name)
+			}
+		}
+	}
+	d.openImportWizard(n, path, headers, rows, sheetNames)
 	return
 }
