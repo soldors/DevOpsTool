@@ -82,4 +82,22 @@ go test ./cmd/opstool -run 'TestLiveUIImport(Postgres|MSSQL)' -count=1 -v
 
 ## M5 · 门禁与产物
 
-（待填：全量测试、16 项基线对照、双架构构建、双 EXE 冒烟、SHA256。）
+- `go test ./... -count=1`：退出码 1，仅剩 16 项 `091d0c9f` 基线已有失败（Day26/Day28、N30、
+  V4 分页、V33 焦点、V34 UIA、顶栏/长标签等），已在 091d0c9f 独立工作树重跑同一组用例复现；
+  本次 Core 集成、向导、XLSX 与搜索/排序改动未新增失败。
+- `go test ./internal/... -count=1`：全部通过。
+- 门禁包：`datatransfer`、`mssql`、`postgres`、`browse`、`result`、`exec` 全部通过。
+- `go vet ./...`：0。
+- 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
+- 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `223CDF87C4C45C97E989A2249D471120385E14786051E94E3A24507A341818FC`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `E13DB26F8E95DFD9D7115D7AD9249BA52D009B8F6420291F93C432A1271DD439`
+- 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
+- 代码提交：`8b2c8ac9`；报告提交见最终 HEAD。
+
+## 残余风险与未闭环
+
+1. M4 未加载对象的逐级展开/分页定位与树滚动未实现；当前直接打开详情或提示先展开。
+2. M4 带点/引号标识符、重载/同名跨库仍依赖限定名拆分与已加载节点匹配。
+3. 1M XLSX 样本使用少量重复共享字符串；大量不同字符串的 1M 规模未跑（5k×800B 已证明落盘）。
+4. 16 项基线测试未修复，保持基线结论。
