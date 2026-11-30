@@ -763,6 +763,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "下一步")
 		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
 	case m.wizardStep == 2:
+		m.searchRects = m.searchRects[:0]
 		toggles := [3]string{
 			fmt.Sprintf("完整事务包裹（关闭后仅追加模式可逐批提交）：%v", m.wizardTx),
 			fmt.Sprintf("导入前清空目标表：%v", m.wizardClear),

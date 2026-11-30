@@ -90,10 +90,10 @@ go test ./cmd/opstool -run 'TestLiveUIImport(Postgres|MSSQL)' -count=1 -v
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `223CDF87C4C45C97E989A2249D471120385E14786051E94E3A24507A341818FC`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `E13DB26F8E95DFD9D7115D7AD9249BA52D009B8F6420291F93C432A1271DD439`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `4E37FDBE740CBA77A4B8D2F0317DBBE0E7202118263E3DDB68B9215EB50A453A`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `D71D7AAE10E6F303305A2DAD8D12A7A69D55CF3672300ECB4F56330C1B2D26BE`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
-- 代码提交：`8b2c8ac9`；报告提交见最终 HEAD。
+- 代码提交：`8b2c8ac9`（报告提交见最终 HEAD；最后一次命中矩形修复见其后提交）。
 
 ## 残余风险与未闭环
 
