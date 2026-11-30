@@ -345,7 +345,18 @@ func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutco
 				rec.attemptSummaries[n-1].ErrMessage = err.Message
 			}
 		}
-		_ = m.persistRecordLocked(rec)
+		if err := m.persistRecordLocked(rec); err != nil {
+			return
+		}
+		// G-SFTP-M3：任务状态已可读且持久化后，即时写审计；失败保持
+		// 待对账状态（冷重开 ReconcileAudit 幂等补写）。审计写入持有
+		// m.mu（与 RecordOnce 的 audit 内部锁无交叉，无死锁）。
+		if m.audit != nil {
+			stored, loadErr := m.store.LoadTask(taskID)
+			if loadErr == nil {
+				m.writeTerminalAuditNow(&stored)
+			}
+		}
 	}
 }
 

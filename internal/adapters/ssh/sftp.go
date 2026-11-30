@@ -16,6 +16,7 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 
 	"opstool/internal/core"
+	"opstool/internal/core/audit"
 	"opstool/internal/core/sshcfg"
 )
 
@@ -114,6 +115,9 @@ type TransferManager struct {
 	// 与既有 API 完全一致）。启用后任务登记、尝试身份与终态摘要落盘，
 	// 冷重开可查询并接续原链。
 	store *TaskStore
+	// audit 是可选的审计服务（G-SFTP-M3）：终态即时写入 + 冷重开补记；
+	// 审计不可用时不影响任务与文件提交结果。
+	audit *audit.Service
 
 	mu    sync.Mutex
 	tasks map[core.TransferID]*transferTask
