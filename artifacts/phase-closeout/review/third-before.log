@@ -1,0 +1,9 @@
+=== RUN   TestPhaseThirdReviewConnectionChangeRequiresNewApproval
+    phase_third_review_windows_test.go:39: old approval started import against changed connection: host=localhost terminal="[完成] 已提交 1 行（读取 0 · 暂存 0 · 提交 1 · 跳过 0 · 失败 0 · 未知 0）"
+--- FAIL: TestPhaseThirdReviewConnectionChangeRequiresNewApproval (0.02s)
+=== RUN   TestPhaseThirdReviewCaseSensitiveColumnFallback
+    phase_third_review_windows_test.go:58: PostgreSQL search for quoted Orders navigated to different orders: selected="wrong-col" inspected="wrong-parent"
+--- FAIL: TestPhaseThirdReviewCaseSensitiveColumnFallback (0.00s)
+FAIL
+FAIL	opstool/cmd/opstool	0.045s
+FAIL

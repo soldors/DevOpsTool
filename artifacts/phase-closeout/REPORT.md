@@ -85,8 +85,9 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
   database → schema → 分类 → 分页逐级加载，必要时继续翻页，找到后展开、选中并调整侧栏滚动；
   表/视图打开详情，列打开所属表并选中列节点，源码命中继续定位关键字。
 - 搜索结果新增 `database_name/schema_name/object_name/parent_name/object_id` 并用于精确匹配；\n  同名跨 schema/重载可按 OID 区分，带点名称不再依赖限定名拆分。\n- 已用分页夹具验证 `table_50`（第二页）可被定位并选中。
-- 已知未闭环：侧栏滚动为按行高近似，极端长树/折叠状态需要像素级校正；带点/引号标识符仍以
-  `hit.Name` 为准，重载/同名跨库的稳定身份还可继续补 OID/CatalogKey。
+- 已知未闭环：侧栏滚动为按行高近似，极端长树/折叠状态需要像素级校正；MySQL/Oracle
+  搜索仍只有限定名回退，没有独立的父对象身份列；16 项 `091d0c9f` 基线 UI/网格/焦点
+  测试未修复。
 
 ## M5 · 门禁与产物
 
@@ -98,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `D37F7D3880D2176369F4DDD0E8BCAFCEAA6065576556ADF384B89C22C62D4331`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `40AD5080CBC8E5B3497F5C0DA817ADF4D37CB2CA7D77F447C7862C3EEA458C5B`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `0E208DF00594EF7B5848FD7C214E2F824B81A421D0419E528362E35C9F79B403`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `EDB1C4D19F6317054F4806D63DD424B54DB07213BD5D5198112C215FBBDB4C4C`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -153,9 +154,51 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 ### 二次联审验证
 - `TestPhaseFollowup*` 两条 PASS；`TestPhaseCloseoutReview*` 三条历史用例继续 PASS。
 - 双驱动真实向导（新建/追加/清空重导/失败保旧）复核 PASS，回读同前。
-- `internal/...` 全量与定向测试通过；`go vet` 0；`go test ./...` 仅 16 项基线失败。## 残余风险与未闭环
+- `internal/...` 全量与定向测试通过；`go vet` 0；`go test ./...` 仅 16 项基线失败。
 
-1. M4 未加载对象的逐级展开/分页定位与树滚动未实现；当前直接打开详情或提示先展开。
-2. M4 带点/引号标识符、重载/同名跨库仍依赖限定名拆分与已加载节点匹配。
+## 三次联审修复（overlay `TestPhaseThirdReview`）
+
+实现提交：`77045f30`（`Bind import approval to the full target; match PostgreSQL catalog case`）。
+
+### 1. 导入批准绑定完整目标
+- 预览签名新增资产 ID/名称、环境、驱动、主机、端口、数据库、凭据引用、显式
+  `ConnectUser`、TLS 模式；保留源指纹、工作表、表头、映射、模式、清空与写入授权。
+  签名只含引用与身份字段，不含凭据值。
+- `runImport` 在启动后台任务前冻结一份 `core.Target`；凭据解析、Preflight、Confirm、
+  ValidateTarget/Source/Table/Confirmation 与 RunImport 全部复用该快照。
+- 目标变化时首次点击只刷新预览/计划并清除 `wizardConfirm`，展示新目标，不调用
+  Confirm 或 RunImport；用户再次点击才执行。向导第 3 步显示当前目标。
+- 修前：同资产换主机后旧批准直接 `RunImport` 一次并提交 1 行。修后：失效点击
+  `RunImport` 0 次；重新批准后 1 次，且计划目标为新主机。
+- 等价回归覆盖换主机、换数据库、换凭据引用、同名表换 schema 的清空批准隔离，以及
+  运行中资产被修改仍使用冻结快照。
+
+### 2. PostgreSQL 列搜索按目录实际名称精确匹配
+- 缺少父 OID 时，数据库、schema、父对象和列名均使用目录返回的实际名称精确比较；
+  已加载节点快速匹配与逐级分页加载共用同一规则。
+- 有 OID 时优先按对象身份匹配；OID 不匹配不再回退到同名对象。SQL Server 保留原有
+  OID 与大小写不敏感目录语义。
+- 只有 `public.orders.customer` 时搜索 `public."Orders".customer` 不选错、不打开错表，
+  明确提示未找到；两张表都加载时命中 `Orders` 的列与父表；跨 schema 同名对象按 schema
+  区分；分页到第二页后正确选中列并保留列选中/滚动；父对象为视图时打开视图详情。
+- 修复逐级加载路径此前无条件回选父表的问题，列命中后不再跳回父表。
+
+### 三次联审验证
+- 2 条新 overlay 原样 PASS；前两轮 5 条联审用例继续 PASS。
+- 等价回归：`TestWizardChangedHostRequiresSecondApprovalAndRunsOnce`、
+  `TestWizardChangedDatabaseOrCredentialRequiresNewApproval`、
+  `TestWizardClearApprovalDoesNotCrossSchemaForSameTable`、
+  `TestImportRunUsesOneTargetSnapshot`、`TestPostgreSQLColumnSearch*`。
+- `go test ./internal/...` 通过；`go vet ./...` 0；`go test ./...` 仅 16 项
+  `091d0c9f` 基线失败，无新增。
+- 双驱动真实向导复核 PASS，回读：新建 `2/甲,乙`；追加 `3/old,甲,乙`；
+  清空重导 `1/新`；失败保旧 `1/old`。
+- 产物：`OpsTool-Demo-x64.exe` SHA256 `0E208DF0...79B403`；`OpsTool-Demo-x86.exe`
+  SHA256 `EDB1C4D1...DB4C4C`；双产物 `-smoke -render gdi` exit 0。
+
+## 残余风险与未闭环
+
+1. 侧栏滚动为按行高近似；极端长树、折叠与高 DPI 下仍需像素级校正。
+2. MySQL/Oracle 搜索仍只有限定名回退，没有独立的父对象身份列。
 3. 1M XLSX 样本使用少量重复共享字符串；大量不同字符串的 1M 规模未跑（5k×800B 已证明落盘）。
-4. 16 项基线测试未修复，保持基线结论。
+4. 16 项 `091d0c9f` 基线测试未修复，保持基线结论。
