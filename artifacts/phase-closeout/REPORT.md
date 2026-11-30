@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `ACB9748D704697A5B18B4CFE6EBC0785F276E996E528AA33455390256A6F294F`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `46240E925F2BEA41A53C01838BCD86E1B46317E7CE080BD91F7E6F16FD22284A`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `422EE68371035EB1822E37026941923FF915267C3799CF96EA69187C1BD2E07C`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `8EAD54CD627FD9C6100F6FE877412B322D5F69EFEBBC8D3906471C4124EADA81`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -307,6 +307,34 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   全 255、主题切换释放缓存；`TestDisableWindowTransitionsSafeWithoutDWM` 校验
   无 DWM 安全降级；`TestD2ThemePopupItemsUseSharedPopup` 校验主题项标记。
   全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；
+  amd64/386 构建与双冒烟通过。
+
+## 主题原子切换 v31 修复
+
+实现提交：`75712bff`（`Apply themes atomically across chrome and Scintilla`）。
+
+- 新增唯一入口 `ApplyThemeAtomic(ThemeMode)` / `setNativeTheme` 包装：
+  - 同主题短路；
+  - 先静默关闭主题下拉、ContextMenu/子菜单、工具栏下拉、补全框与 Confirm；
+  - `WM_SETREDRAW(0)` 冻结主窗，`defer` 保证恢复；
+  - 一次性切换 `app.theme` / `painter.theme`、释放图标与浮层缓存、标记
+    titleBar/explorerTree/tabBar/emptyState/resultGrid/rightDrawer/statusBar 全部脏；
+  - 同步所有已有的 Scintilla（含后台缓存 Pane）完整换肤；
+  - 更新原生编辑框背景刷、DWM immersive dark mode；
+  - 恢复 `WM_SETREDRAW(1)` 后单次
+    `RedrawWindow(RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW|RDW_NOERASE)`。
+- 主窗口/弹窗/Modal `HbrBackground=0`，主窗与 Scintilla `WM_ERASEBKGND` 返回 1；
+  主窗新增 `WS_CLIPSIBLINGS`（原已有 `WS_CLIPCHILDREN`）。
+- Scintilla `ApplyTheme` 增加 `SCI_SETREDRAW` 包夹、`SCI_SETBUFFEREDDRAW`、
+  `SCI_SETPHASESDRAW(SC_PHASES_TWO)`；严格先 `STYLE_DEFAULT` 后
+  `STYLE_CLEARALL`，覆盖 SQL 词法/行号/缩进线/括号/选区/光标/当前行/空白点，
+  并设置折叠边距与 25–31 折叠标记色，最后 `SCI_COLOURISE`。
+- 通过延迟加载 UxTheme 设置 `"DarkMode_Explorer"`/`"Explorer"`，延迟加载 DWM
+  依次尝试属性 20/19；Win7/无 DWM 静默降级。
+- 新增 `TestApplyThemeAtomicShortCircuitAndDirty`、
+  `TestApplyThemeAtomicFreezeAndRedrawOrder`、`TestMainWindowClipsChildrenAndSiblings`、
+  editor `TestApplyThemeBufferedTwoPhaseOrder`。
+- 全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；
   amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
