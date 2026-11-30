@@ -98,12 +98,39 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `34D98BA0C8AC40DB8D6690B7A8E76273F596CFCC86C90F995C69C110C872861A`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `C3C45B56989C9805EC8680C7869FC3B4545C31A5F38A18AF562AB01CF66BF13C`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `95EA8A1A540ED075884EBF995CBAE53AFF751F08235F84DD7C067EF1C6B485F7`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `630634AA9EB17157DE134616E2D20F6E205BD491A15458DBF8BA92CB91334E95`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
-## 残余风险与未闭环
+
+## 联审修复（overlay `TestPhaseCloseoutReview`）
+
+### 1. 确认、校验、导入消费同一份源数据
+- `ExecuteImport` 在 `ValidateSource` 之后、`OpenImport` 之前，把源文件流式复制到
+  `opstool-import-source-*` 临时文件，边复制边计算 SHA-256，与 `Plan.SourceFingerprint` 比较；
+  不一致直接失败且 `TransactionNotStarted`。
+- 导入改用只读临时副本，原路径在确认后变化不会写入未确认内容；临时文件 defer 删除，异常也清理。
+- 修前：overlay 报 `tx=partial-committed committed=1 args=[[1 new]]`。
+- 修后：overlay 与 `TestImportSnapshotKeepsConfirmedRowsWhenOriginalChanges`（OpenImport 时改原文件、
+  首批后改原文件两种时序）均通过，只提交确认过的 `old/old2`；`TestImportSnapshotLeavesNoTempFile`
+  验证零残留。
+
+### 2. 列搜索命中保留列选中
+- 列命中按 `Parent`/`ParentOID` 解析所属表打开详情，随后恢复列节点的 selected 与滚动定位；
+  不再被父表详情覆盖。
+- 修前：overlay 报 `selected "table" rather than "col"`；修后通过，并保留表/视图详情、源码关键词、
+  编辑器执行目标独立。
+
+### 3. 取消文案按事务终态
+- `importTerminalText` 仅在 `TransactionRolledBack` 时显示“事务已回滚”；
+  `TransactionNotStarted` 显示“未开始写入”；部分提交/提交未知/回滚未知分别提示部分成功或独立核对。
+- 修前：overlay 报 `"[已取消] 事务已回滚"`；修后通过，并新增
+  `TestImportCancelMessageMatchesTransactionState` 覆盖四种终态。
+
+### 复验
+- 三条 overlay 原样 PASS；双驱动真实向导新建/追加/清空重导/失败保旧仍 PASS，回读行数同前。
+- `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`internal/...`、定向用例、`go vet` 通过。## 残余风险与未闭环
 
 1. M4 未加载对象的逐级展开/分页定位与树滚动未实现；当前直接打开详情或提示先展开。
 2. M4 带点/引号标识符、重载/同名跨库仍依赖限定名拆分与已加载节点匹配。

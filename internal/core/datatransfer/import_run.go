@@ -167,6 +167,15 @@ func ExecuteImport(ctx context.Context, request ImportRequest, backend ImportBac
 		result.FinishedAt = time.Now()
 		return result, err
 	}
+	snapshotPath, cleanupSource, err := snapshotImportSource(ctx, plan)
+	if err != nil {
+		result.State = importErrorState(ctx, err)
+		result.Transaction = TransactionNotStarted
+		result.FinishedAt = time.Now()
+		return result, classifyImportError(err, "datatransfer.import.source")
+	}
+	defer cleanupSource()
+	plan = plan.withSourcePath(snapshotPath)
 
 	fullTransaction := plan.Transaction() == TransactionFull
 	session, err := backend.OpenImport(ctx, plan, request.Secrets, fullTransaction)

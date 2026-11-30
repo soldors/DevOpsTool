@@ -260,3 +260,24 @@ func TestRunImportUIRejectsChangedSourceBeforeRun(t *testing.T) {
 		t.Fatal("runner must not receive a plan after source change")
 	}
 }
+
+func TestImportCancelMessageMatchesTransactionState(t *testing.T) {
+	if got := importTerminalText(datatransfer.ImportResult{State: datatransfer.ImportCanceled,
+		Transaction: datatransfer.TransactionNotStarted}, context.Canceled); strings.Contains(got, "已回滚") ||
+		!strings.Contains(got, "未开始写入") {
+		t.Fatalf("not-started cancel=%q", got)
+	}
+	if got := importTerminalText(datatransfer.ImportResult{State: datatransfer.ImportCanceled,
+		Transaction: datatransfer.TransactionRolledBack}, context.Canceled); !strings.Contains(got, "已回滚") {
+		t.Fatalf("rolled-back cancel=%q", got)
+	}
+	if got := importTerminalText(datatransfer.ImportResult{State: datatransfer.ImportFailed,
+		Transaction: datatransfer.TransactionCommitUnknown, RowsUnknown: 1}, context.Canceled); !strings.Contains(got, "未知") ||
+		!strings.Contains(got, "独立核对") || strings.Contains(got, "已回滚") {
+		t.Fatalf("commit-unknown cancel=%q", got)
+	}
+	if got := importTerminalText(datatransfer.ImportResult{State: datatransfer.ImportFailed,
+		Transaction: datatransfer.TransactionPartialCommitted, RowsCommitted: 3}, context.Canceled); !strings.Contains(got, "部分成功") {
+		t.Fatalf("partial cancel=%q", got)
+	}
+}

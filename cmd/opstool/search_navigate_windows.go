@@ -60,7 +60,12 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 	} else if table != "" {
 		name = table
 	}
-	if node := d.findLoadedSearchNode(s, asset, database, schema, name, hit.ObjectID); node != nil {
+	matchOID := hit.ObjectID
+	if strings.EqualFold(hit.Kind, "COLUMN") {
+		// 列命中携带的是父表 OID；列节点按名称/schema 匹配。
+		matchOID = 0
+	}
+	if node := d.findLoadedSearchNode(s, asset, database, schema, name, matchOID); node != nil {
 		d.openLoadedSearchNode(s, node, hit)
 		return
 	}
@@ -333,18 +338,49 @@ func (d *nativeWindow) walkExplorerRow(s *session, n *explorerNode, want string,
 	return false
 }
 
+// findColumnParentTable 从列节点解析所属表：优先父分组，其次按 Parent/ParentOID 在树中查找。
+func (d *nativeWindow) findColumnParentTable(s *session, column *explorerNode) *explorerNode {
+	if parent := s.explorer.nodes[column.parent]; parent != nil {
+		if parent.entry.Kind == browse.ExplorerTable || parent.entry.Kind == browse.ExplorerView {
+			return parent
+		}
+		if parent.request.Kind != "" {
+			if table := s.explorer.nodes[parent.parent]; table != nil {
+				return table
+			}
+		}
+	}
+	for _, node := range s.explorer.nodes {
+		if node == nil || (node.entry.Kind != browse.ExplorerTable && node.entry.Kind != browse.ExplorerView) {
+			continue
+		}
+		if column.entry.Parent != "" && !strings.EqualFold(node.entry.Name, column.entry.Parent) {
+			continue
+		}
+		if column.entry.Schema != "" && node.entry.Schema != "" && !strings.EqualFold(node.entry.Schema, column.entry.Schema) {
+			continue
+		}
+		if column.entry.ParentOID != 0 && node.entry.OID != 0 && node.entry.OID != column.entry.ParentOID {
+			continue
+		}
+		return node
+	}
+	return nil
+}
+
 func (d *nativeWindow) openLoadedSearchNode(s *session, n *explorerNode, hit searchHit) {
 	d.selectExplorerNode(s, n)
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerView:
 		d.inspectExplorerRelation(s, n, false)
 	case browse.ExplorerColumn:
-		parent := s.explorer.nodes[n.parent]
-		if parent != nil && parent.request.Kind != "" {
-			parent = s.explorer.nodes[parent.parent]
-		}
+		parent := d.findColumnParentTable(s, n)
 		if parent != nil {
 			d.inspectExplorerRelation(s, parent, false)
+			// 详情请求会选中父表；列命中必须保留列节点自身的选中与滚动。
+			s.explorer.selected = n.id
+			d.scrollExplorerToNode(s, n.id)
+			d.invalidate()
 			d.setToast("已定位列 " + n.entry.Name)
 			return
 		}

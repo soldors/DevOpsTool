@@ -619,7 +619,21 @@ func importTerminalText(result datatransfer.ImportResult, err error) string {
 	}
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			return "[已取消] 事务已回滚"
+			switch result.Transaction {
+			case datatransfer.TransactionRolledBack:
+				return "[已取消] 事务已回滚（" + counts + "）"
+			case datatransfer.TransactionNotStarted:
+				return "[已取消] 未开始写入（" + counts + "）"
+			case datatransfer.TransactionPartialCommitted:
+				return "[部分成功] 已取消，已提交批次保留，请核对（" + counts + "）"
+			case datatransfer.TransactionCommitUnknown:
+				return "[未知] 已取消，提交结果未知，请独立核对（" + counts + "）"
+			case datatransfer.TransactionRollbackUnknown:
+				return "[未知] 已取消，回滚结果未知，请独立核对（" + counts + "）"
+			case datatransfer.TransactionPartialUnknown:
+				return "[未知] 已取消，部分批次结果未知，请独立核对（" + counts + "）"
+			}
+			return "[已取消] 请核对目标表（" + counts + "）"
 		}
 		return "[失败] " + importSafeError(err) + "（" + counts + "）"
 	}
