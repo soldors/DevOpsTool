@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `B80749AEE4524D6FEF0C72DB8C738F52DB9EE5E1747E57F411D3D66043FF9A24`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `37F948350D49E80E94FFAB0F6F445AF3507C79E5912383FBA82C0F8CD789F15A`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `A5507AEECEC99B1B43699B3252FC1AB5DF6B97033EAF86C6D2A9B8B195D9FB65`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `79030B4DA5249747AB09A65C8FAED55B3D93220C52568727FEBA0AC24C6AA222`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -366,6 +366,33 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   `TestVerticalScrollMaxHonorsEndAtLastLine`、`TestConfigureHidesNativeScrollbars`。
 - 全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；
   amd64/386 构建与双冒烟通过。
+
+## 共享 SlimScrollBarCore 与结果集 v33
+
+实现提交：`00529e55`（`Unify result grid scrolling on shared slim scroll core`）。
+
+- 新增 `SlimScrollBarCore`：`int64` 视口/内容/位置模型、`SetMetrics`、`HitTest`、
+  `OnMouseDown/Move/Up/Leave`、`Draw`；统一 `track=scale(10)`、`thumb=scale(6)`、
+  悬停/拖拽 `scale(8)`、`minThumb=scale(28)`、胶囊圆角及 Light/Dark RGBA 叠色。
+- Scintilla 保留薄 `SlimScrollBarWindow` 外壳；结果集直接持有
+  `gridVBar/gridHBar *SlimScrollBarCore`，在表格同一离屏 DC 内绘制。
+- 结果表格几何固定为：
+  - `dataViewW = gridW - frozenW - 10`
+  - `dataViewH = gridH - headerH - 10`
+  - 纵向轨道不覆盖表头；横向轨道底部通栏；右下角用 `surface` 填平。
+- 横向 `contentW` 只累计数据列宽，严格排除冻结 `#` 列；纵向 `contentH` 为
+  `rows*rowH`。新结果集重置 `scrollX/scrollY=0`；列宽/窗口变化即时重算并钳位。
+- 事件优先级：`WM_LBUTTONDOWN` 先消费滚动条，再进入单元格/框选；轨道/滑块
+  右键与 `WM_CONTEXTMENU` 直接忽略；拖动仅走 `gridDragBar`，松手/捕获变化释放。
+- 单元格命中矩形已裁剪到数据视口，滚动条轨道不再是 cell hit；保留
+  `grid-vscroll/grid-hscroll` 兼容命中但不参与新交互。
+- 宽表滚轮：`Shift+滚轮` 与 `WM_MOUSEHWHEEL` 横向滚动；普通滚轮纵向。
+- 对象浏览器滚动条同步 `10/6→8/28` 与同一 RGBA 配色；`ApplyThemeAtomic`
+  的 `resultGridDirty` 同帧重绘表格与两条滑块。
+- 新增 `TestResultGridSlimScrollbarMetrics`、`TestResultGridScrollbarConsumesMouseWithoutSelection`、
+  `TestSlimScrollBarCoreLargeContentAndTrackClick`、`TestSlimScrollBarCoreHiddenWhenContentFits`。
+- 全量 `go test ./...` 从 16 项基线降为 15 项（`TestD4HScrollHeaderHit` 已修复），
+  无新增失败；`go vet ./...` 0；amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 
