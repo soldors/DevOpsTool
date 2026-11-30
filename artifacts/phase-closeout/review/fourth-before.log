@@ -1,0 +1,9 @@
+=== RUN   TestPhaseFourthReviewTransactionChangeRequiresApproval
+    phase_fourth_review_windows_test.go:19: execution used previous preview's approval: calls=1 transaction=1 terminal="[完成] 已提交 1 行（读取 0 · 暂存 0 · 提交 1 · 跳过 0 · 失败 0 · 未知 0）"
+--- FAIL: TestPhaseFourthReviewTransactionChangeRequiresApproval (0.03s)
+=== RUN   TestPhaseFourthReviewSchemaChangeAfterRefreshedPreviewRequiresApproval
+    phase_fourth_review_windows_test.go:44: execution used previous preview's approval after schema drift: calls=1 fingerprintChanged=true terminal="[完成] 已提交 1 行（读取 0 · 暂存 0 · 提交 1 · 跳过 0 · 失败 0 · 未知 0）"
+--- FAIL: TestPhaseFourthReviewSchemaChangeAfterRefreshedPreviewRequiresApproval (0.02s)
+FAIL
+FAIL	opstool/cmd/opstool	0.069s
+FAIL

@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `0E208DF00594EF7B5848FD7C214E2F824B81A421D0419E528362E35C9F79B403`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `EDB1C4D19F6317054F4806D63DD424B54DB07213BD5D5198112C215FBBDB4C4C`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `F44F640713BB3B5F63309512E7C7567FE0D348ED400CF50CCE88AE837E5D2405`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `CFEC4A3FD7BB85BBF75340D3759144912496770DF87FA5B4F3D1D5D557CB5E28`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -195,6 +195,39 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
   清空重导 `1/新`；失败保旧 `1/old`。
 - 产物：`OpsTool-Demo-x64.exe` SHA256 `0E208DF0...79B403`；`OpsTool-Demo-x86.exe`
   SHA256 `EDB1C4D1...DB4C4C`；双产物 `-smoke -render gdi` exit 0。
+
+## 四次联审修复（overlay `TestPhaseFourthReview`）
+
+实现提交：`31f7573c`（`Bind import approval to transaction mode and table fingerprint`）。
+
+### 1. 生效事务模式进入批准绑定
+- 预览签名新增由模式/清空/`wizardTx` 推导的**生效**事务模式；新建与清空固定完整事务，
+  只有追加切换为逐批提交时才使旧批准失效。
+- 刷新确认页时明确展示逐批语义：每批独立提交，取消或失败不会回滚已提交批次。
+- 修前：切换后首次点击 `RunImport` 1 次，计划为 `TransactionPerBatch`。修后：失效点击
+  `RunImport` 0、`Confirm` 0（`wizardConfirm=nil`）；重新确认后 1 次。
+- 计划未变时保持一次点击执行（`TestRunImportUIPreflightConfirmRun`，calls=1）。
+
+### 2. 目标表结构指纹进入批准绑定
+- 新增 `wizardPreviewTableFingerprint`，保存“需确认”页展示的计划
+  `TableFingerprint`；第 3 步目标行与刷新文案显示 12 位指纹。
+- 后续 Preflight 若发现指纹变化，清除旧批准、刷新计划与指纹并再次提示；当次
+  `Confirm` 0、`RunImport` 0。结构稳定后再次确认执行 1 次。
+- 修前：Nullable 变化后 `TableFingerprint` 已变化，`RunImport` 仍 1 次。修后：第二次点击
+  0 次，稳定第三次点击 1 次。
+- 保留 `ExecuteImport` 在打开会话后的 `ValidateTable`，继续防守确认后到写入前的漂移。
+
+### 四次联审验证
+- 2 条新 overlay PASS；前三轮 7 条历史联审继续 PASS。
+- 等价回归：`TestWizardTransactionChangeRequiresSecondApproval`、
+  `TestWizardTableFingerprintChangeAfterPromptRequiresAnotherApproval`。
+- `go test ./internal/...` 通过；`go vet ./...` 0；`go test ./...` 仅 16 项
+  `091d0c9f` 基线失败，无新增。
+- 双驱动真实向导复核 PASS，回读同前。
+- `scripts/build.ps1 -Arch all` 0；x64 `F44F6407...5D2405`，x86
+  `CFEC4A3F...CB5E28`；双产物 `-smoke -render gdi` exit 0。
+- 证据：`artifacts/phase-closeout/review/fourth-before.log`、
+  `fourth-after.log`、`fourth-before-after.md`、`m3/ui-live-fourth.log`。
 
 ## 残余风险与未闭环
 
