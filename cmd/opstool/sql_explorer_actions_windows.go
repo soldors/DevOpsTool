@@ -22,6 +22,13 @@ type explorerMenuItem struct {
 	flags          uintptr
 }
 
+var (
+	createThemeMenu  = user32.NewProc("CreatePopupMenu")
+	appendThemeMenu  = user32.NewProc("AppendMenuW")
+	trackThemeMenu   = user32.NewProc("TrackPopupMenu")
+	destroyThemeMenu = user32.NewProc("DestroyMenu")
+)
+
 func (d *nativeWindow) explorerAction(a action) {
 	if d.app.currentSession() == nil {
 		// 无标签页：只更新对象树选中态与空态目标胶囊，绝不自动建标签。

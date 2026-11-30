@@ -48,7 +48,6 @@ var (
 	compOwners    sync.Map
 	compRegister  = user32.NewProc("RegisterClassExW")
 	compDestroy   = user32.NewProc("DestroyWindow")
-	compShow      = user32.NewProc("ShowWindow")
 )
 
 func ensureCompClass(instance uintptr) bool {
@@ -60,6 +59,7 @@ func ensureCompClass(instance uintptr) bool {
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 			Style:         0x0008, // CS_DBLCLKS（双击补全）
+			HbrBackground: 0,      // 禁止系统背景刷在首帧预涂
 			LpfnWndProc:   syscall.NewCallback(compPopupProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
@@ -180,9 +180,10 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	d.completionPopup = completionPopup{hwnd: hwnd, open: true, rows: rows, sel: 0, hover: -1,
 		rect: box(0, 0, width, height)}
 	compOwners.Store(hwnd, d)
+	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(8))
-	compShow.Call(hwnd, 4 /*SW_SHOWNOACTIVATE*/)
-	invalidate(hwnd)
+	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintCompletionPopup(mem) })
+	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, false)
 }
 
 func (d *nativeWindow) closeCompletionPopup() {
@@ -521,6 +522,8 @@ func compPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		d, _ = v.(*nativeWindow)
 	}
 	switch msg {
+	case 0x0014: // WM_ERASEBKGND
+		return 1
 	case 0x0021:
 		return 3
 	case 0x000F:

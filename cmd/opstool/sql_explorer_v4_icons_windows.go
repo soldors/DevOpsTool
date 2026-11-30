@@ -159,6 +159,8 @@ func aaGraphics(dc uintptr) (uintptr, func()) {
 	}
 	gdipSetSmoothingMode.Call(g, 4)
 	gdipSetPixelOffsetMode.Call(g, 2)
+	// 32bpp 透明表面上使用 AntiAliasGridFit，避免 ClearType 破坏像素 Alpha。
+	gdipSetTextRenderingHint.Call(g, 3)
 	return g, func() { gdipDeleteGraphics.Call(g) }
 }
 
@@ -167,11 +169,12 @@ func aaGraphics(dc uintptr) (uintptr, func()) {
 // ---------- 13×13 标准图标画布（GDI+ 半像素对齐 + 圆头圆角画笔） ----------
 
 var (
-	gdipDrawEllipse    = gdiplusDLL.NewProc("GdipDrawEllipse")
-	gdipAddPathBezier  = gdiplusDLL.NewProc("GdipAddPathBezier")
-	gdipSetPenStartCap = gdiplusDLL.NewProc("GdipSetPenStartCap")
-	gdipSetPenEndCap   = gdiplusDLL.NewProc("GdipSetPenEndCap")
-	gdipSetPenLineJoin = gdiplusDLL.NewProc("GdipSetPenLineJoin")
+	gdipDrawEllipse          = gdiplusDLL.NewProc("GdipDrawEllipse")
+	gdipAddPathBezier        = gdiplusDLL.NewProc("GdipAddPathBezier")
+	gdipSetTextRenderingHint = gdiplusDLL.NewProc("GdipSetTextRenderingHint")
+	gdipSetPenStartCap       = gdiplusDLL.NewProc("GdipSetPenStartCap")
+	gdipSetPenEndCap         = gdiplusDLL.NewProc("GdipSetPenEndCap")
+	gdipSetPenLineJoin       = gdiplusDLL.NewProc("GdipSetPenLineJoin")
 )
 
 // v4IconCanvas 是 13×13 逻辑网格上的图标画布：

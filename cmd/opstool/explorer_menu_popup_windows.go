@@ -54,6 +54,7 @@ func ensureMenuClass(instance uintptr) bool {
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 			Style:         0x0008, // CS_DBLCLKS（不使用 CS_DROPSHADOW，去掉系统投影）
+			HbrBackground: 0,      // 禁止系统背景刷在首帧预涂
 			LpfnWndProc:   syscall.NewCallback(menuWndProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
@@ -177,9 +178,11 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	}
 	d.explorerMenuHwnd = hwnd
 	menuOwners.Store(hwnd, d)
-	showWindowNative.Call(hwnd, 5)
+	disableWindowTransitions(hwnd)
+	applyPopupRegion(hwnd, w, h, d.px(8))
+	preRendered := popupRenderOffscreen(hwnd, w, h, func(mem uintptr) { d.paintMenuPopup(mem) })
+	popupShowFirstFrame(hwnd, rect.Left, rect.Top, w, h, preRendered, true)
 	wapi.SetFocus(hwnd)
-	invalidate(hwnd)
 }
 
 // closeMenuPopup 销毁菜单窗口。
@@ -392,8 +395,10 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	m.subMouseTracking = false
 	m.subRect = box(0, 0, w, h)
 	menuOwners.Store(hwnd, d)
-	showWindowNative.Call(hwnd, 4)
-	invalidate(hwnd)
+	disableWindowTransitions(hwnd)
+	applyPopupRegion(hwnd, w, h, d.px(8))
+	preRendered := popupRenderOffscreen(hwnd, w, h, func(mem uintptr) { d.paintExplorerSubmenu(mem) })
+	popupShowFirstFrame(hwnd, x, y, w, h, preRendered, false)
 }
 
 func (d *nativeWindow) closeExplorerSubmenu() {
