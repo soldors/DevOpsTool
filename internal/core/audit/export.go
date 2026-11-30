@@ -51,54 +51,80 @@ const (
 
 // resolveLinkComponent 解析单个路径组件上的联接/符号链接（G106）：
 // os.Readlink 在 Windows 上可读取目录联接目标（EvalSymlinks 不可靠）；
-// 相对目标按其父目录拼接，目标内部组件递归解析（深度受限防循环）。
-func resolveLinkComponent(next string, depth int) string {
-	if depth > 16 {
-		return next
-	}
+// 相对目标按其父目录拼接。
+func resolveLinkComponent(next string) (string, error) {
 	target, err := os.Readlink(next)
 	if err != nil {
-		return next // 非联接/符号链接
+		return next, err // 非联接/符号链接
 	}
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(filepath.Dir(next), target)
 	}
-	return resolveLinkComponent(filepath.Clean(target), depth+1)
+	return filepath.Clean(target), nil
+}
+
+// resolvePathWalk 自 base（已解析）逐组件解析 comps（G107：联接目标
+// 路径的每个组件都可能有别名——递归走目标组件而非仅解析末组件）。
+// 返回最终解析路径与是否完整解析（深度耗尽 = 循环或超长别名链）。
+func resolvePathWalk(base string, comps []string, depth int) (string, bool) {
+	complete := true
+	for _, comp := range comps {
+		if comp == "" {
+			continue
+		}
+		next := filepath.Join(base, comp)
+		target, err := resolveLinkComponent(next)
+		if err != nil {
+			base = next // 非链接：推进
+			continue
+		}
+		if depth <= 0 {
+			// 解析深度耗尽（循环或超长别名链）→ 未完成解析。
+			complete = false
+			base = next
+			continue
+		}
+		tVol := filepath.VolumeName(target)
+		tRest := strings.TrimPrefix(strings.TrimPrefix(target, tVol), string(os.PathSeparator))
+		tBase := tVol
+		if tVol != "" && !strings.HasSuffix(tVol, string(os.PathSeparator)) {
+			tBase += string(os.PathSeparator)
+		}
+		var tComplete bool
+		base, tComplete = resolvePathWalk(tBase, strings.Split(tRest, string(os.PathSeparator)), depth-1)
+		complete = complete && tComplete
+	}
+	return base, complete
 }
 
 // resolvePathAliases 自根向下逐组件解析路径中的文件系统别名（G106：
-// 目录联接、符号链接）；无法解析的组件原样保留（保守降级）。
-func resolvePathAliases(p string) string {
+// 目录联接、符号链接）；返回解析路径与是否完整解析（G107：未完成时
+// 调用方不得据此确认目标归属）。
+func resolvePathAliases(p string) (string, bool) {
 	p = filepath.Clean(p)
 	if abs, err := filepath.Abs(p); err == nil {
 		p = abs
 	}
 	vol := filepath.VolumeName(p)
 	rest := strings.TrimPrefix(strings.TrimPrefix(p, vol), string(os.PathSeparator))
-	cur := vol
+	root := vol
 	if vol != "" && !strings.HasSuffix(vol, string(os.PathSeparator)) {
-		cur += string(os.PathSeparator)
+		root += string(os.PathSeparator)
 	}
 	if rest == "" {
-		return cur
+		return root, true
 	}
-	for _, comp := range strings.Split(rest, string(os.PathSeparator)) {
-		if comp == "" {
-			continue
-		}
-		cur = resolveLinkComponent(filepath.Join(cur, comp), 0)
-	}
-	return cur
+	return resolvePathWalk(root, strings.Split(rest, string(os.PathSeparator)), 16)
 }
 
-// normalizeAuditPath 归一化路径用于等价比较（G105/G106）：别名解析、
-// 绝对化、清理分隔符与相对成分、去除 Windows \\?\ 前缀、去除末尾空格/
-// 点（Windows 打开文件时会剥离）、Windows 下大小写折叠。
+// normalizeAuditPath 归一化路径用于等价比较（G105/G106/G107）：别名
+// 解析、绝对化、清理分隔符与相对成分、去除 Windows \\?\ 前缀、去除
+// 末尾空格/点（Windows 打开文件时会剥离）、Windows 下大小写折叠。
 func normalizeAuditPath(p string) string {
 	if p == "" {
 		return ""
 	}
-	p = resolvePathAliases(p)
+	p, _ = resolvePathAliases(p)
 	p = filepath.Clean(p)
 	if abs, err := filepath.Abs(p); err == nil {
 		p = abs
@@ -117,11 +143,17 @@ func normalizeAuditPath(p string) string {
 }
 
 // protectedExportTargets 返回本 Store 不可作为导出目标的路径集合
-// （归一化后）：活动文件、全部数字归档（含超出当前保留上限的代）、
-// 轮转 WAL 及其临时文件、.pending、.retiring 与写者锁。
-func (s *Store) protectedExportTargets() map[string]struct{} {
+// （解析+归一化后）：活动文件、全部数字归档（含超出当前保留上限的
+// 代）、轮转 WAL 及其临时文件、.pending、.retiring 与写者锁。第二返回
+// 值表示保护集合是否完整解析（G107：不完整时无法确认目标归属）。
+func (s *Store) protectedExportTargets() (map[string]struct{}, bool) {
 	protected := map[string]struct{}{}
-	add := func(p string) { protected[normalizeAuditPath(p)] = struct{}{} }
+	complete := true
+	add := func(p string) {
+		norm, ok := resolveProtectedPath(p)
+		protected[norm] = struct{}{}
+		complete = complete && ok
+	}
 	add(s.path)
 	add(s.rotatePendingPath())
 	add(s.rotateRetiringPath())
@@ -135,17 +167,30 @@ func (s *Store) protectedExportTargets() map[string]struct{} {
 	for n := 1; n <= s.maxArchives; n++ {
 		add(s.archiveName(n))
 	}
-	return protected
+	return protected, complete
+}
+
+// resolveProtectedPath 解析并归一化路径，返回实际归属路径与解析是否
+// 完整（G107：联接目标内部的每个组件都可能有别名）。
+func resolveProtectedPath(p string) (string, bool) {
+	resolved, complete := resolvePathAliases(p)
+	return normalizeAuditPath(resolved), complete
 }
 
 // exportDestProtectionErr 判断导出目标是否属于审计源/恢复材料；命中时
-// 返回分类错误（无论 Overwrite 与否一律拒绝）。
+// 返回分类错误（无论 Overwrite 与否一律拒绝）。解析未完成（循环、超
+// 长别名链）或目标尚未创建时先核对已存在父目录的实际归属——无法确认
+// 目标归属时拒绝覆盖（G107），不继续导出。
 func (s *Store) exportDestProtectionErr(dest string) error {
-	root := normalizeAuditPath(s.path)
-	d := normalizeAuditPath(dest)
+	root, _ := resolveProtectedPath(s.path)
+	d, destOK := resolveProtectedPath(dest)
+	protected, protectedOK := s.protectedExportTargets()
+	if !destOK || !protectedOK {
+		return core.NewError(core.ErrInvalid, "audit.export",
+			"无法确认导出目标的实际归属（路径别名解析未完成，可能存在循环联接），拒绝覆盖", nil)
+	}
 	// 精确保护集合（活动文件、当前保留代、WAL、.pending、.retiring、
 	// 写者锁）。
-	protected := s.protectedExportTargets()
 	if _, hit := protected[d]; hit {
 		return core.NewError(core.ErrInvalid, "audit.export",
 			"导出目标指向审计存储自身的源文件或恢复材料，拒绝覆盖", nil)

@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -483,7 +484,37 @@ func (s *Store) verifyAbortedRollbackLayout(j *rotateJournal) error {
 	if retiringHas {
 		return bad("最老归档恢复材料残留")
 	}
+	// G107：确认计划能证明原先存在的归档已还原——移位源与移入
+	// .retiring 的最老归档。正常保留链允许有缺口（仅要求计划能证明
+	// 的归档）；缺失即回滚未完成，保留 WAL 与现存数据原样。
+	for _, p := range s.plannedArchiveSources(j) {
+		has, err := fileExists(p)
+		if err != nil {
+			return err
+		}
+		if !has {
+			return bad("计划内原有归档未还原: " + filepath.Base(p))
+		}
+	}
 	return nil
+}
+
+// plannedArchiveSources 从已验证的轮转计划推导轮转开始前存在的归档
+// （各移位步骤的源与移入 .retiring 的最老归档——G107）。
+func (s *Store) plannedArchiveSources(j *rotateJournal) []string {
+	commit := s.rotateCommitStep()
+	var out []string
+	seen := map[string]bool{}
+	for i, st := range j.Steps {
+		if i == 0 || st.Kind != rotateStepMove || st.From == commit.From {
+			continue
+		}
+		if _, ok := archiveIndexOf(st.From, s.path); ok && !seen[st.From] {
+			seen[st.From] = true
+			out = append(out, st.From)
+		}
+	}
+	return out
 }
 
 // recoverRotationLocked 打开存储时完成被打断的轮转（可重入、幂等）。
