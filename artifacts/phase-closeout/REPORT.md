@@ -98,8 +98,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `95EA8A1A540ED075884EBF995CBAE53AFF751F08235F84DD7C067EF1C6B485F7`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `630634AA9EB17157DE134616E2D20F6E205BD491A15458DBF8BA92CB91334E95`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `D37F7D3880D2176369F4DDD0E8BCAFCEAA6065576556ADF384B89C22C62D4331`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `40AD5080CBC8E5B3497F5C0DA817ADF4D37CB2CA7D77F447C7862C3EEA458C5B`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -130,7 +130,30 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 
 ### 复验
 - 三条 overlay 原样 PASS；双驱动真实向导新建/追加/清空重导/失败保旧仍 PASS，回读行数同前。
-- `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`internal/...`、定向用例、`go vet` 通过。## 残余风险与未闭环
+- `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`internal/...`、定向用例、`go vet` 通过。
+## 二次联审修复（overlay `TestPhaseFollowup`）
+
+### 1. 批准绑定用户看到的预览
+- 向导打开/切换工作表时记录源文件指纹（大小/修改时间/SHA-256）和导入签名（工作表、目标表、
+  映射、模式、清空、写入授权）。
+- 点击“开始导入”后先 Preflight；计划指纹或签名与预览绑定不一致时，只刷新预览并清除确认，
+  返回“需确认”，不调用 Confirm/RunImport。
+- 用户再次点击（状态未变）才确认并执行；源内容未变时一次点击即可执行。
+- 修前：同表头 old→new 替换后首次点击仍完成导入；修后首击 0 次 RunImport，刷新显示 new，
+  二次点击才执行。
+- 签名单测覆盖换表、映射、清空、工作表；新增 `TestWizardChangedPreviewRequiresSecondApproval`。
+- dd420ea9 的冻结副本机制保留：实际执行只读与确认摘要一致的只读临时副本。
+
+### 2. 列快速匹配校验父表
+- 列命中携带的 `ObjectID` 按父对象 OID 处理；快速匹配要求列名、资产、库、schema、父表名和
+  `ParentOID` 同步匹配。OID 缺失时按完整归属回退，无法唯一确定则继续逐级加载或提示失败。
+- 修前：只加载 `archive_orders.customer` 时选中归档列并打开归档表；修后 overlay 不选错；
+  正确列已加载时稳定选中（`review-f3b12a61` 用例继续通过）。
+
+### 二次联审验证
+- `TestPhaseFollowup*` 两条 PASS；`TestPhaseCloseoutReview*` 三条历史用例继续 PASS。
+- 双驱动真实向导（新建/追加/清空重导/失败保旧）复核 PASS，回读同前。
+- `internal/...` 全量与定向测试通过；`go vet` 0；`go test ./...` 仅 16 项基线失败。## 残余风险与未闭环
 
 1. M4 未加载对象的逐级展开/分页定位与树滚动未实现；当前直接打开详情或提示先展开。
 2. M4 带点/引号标识符、重载/同名跨库仍依赖限定名拆分与已加载节点匹配。

@@ -60,18 +60,44 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 	} else if table != "" {
 		name = table
 	}
-	matchOID := hit.ObjectID
 	if strings.EqualFold(hit.Kind, "COLUMN") {
-		// 列命中携带的是父表 OID；列节点按名称/schema 匹配。
-		matchOID = 0
-	}
-	if node := d.findLoadedSearchNode(s, asset, database, schema, name, matchOID); node != nil {
+		if node := d.findLoadedColumnNode(s, asset, database, schema, hit.ParentName, name, hit.ObjectID); node != nil {
+			d.openLoadedSearchNode(s, node, hit)
+			return
+		}
+	} else if node := d.findLoadedSearchNode(s, asset, database, schema, name, hit.ObjectID); node != nil {
 		d.openLoadedSearchNode(s, node, hit)
 		return
 	}
 	d.startSearchNavigation(s, asset, database, schema, table, column, name, hit)
 }
 
+// findLoadedColumnNode 要求列名、schema/库、父表名和父对象 OID 同时匹配；
+// 只按列名找到同名列时绝不选中别的表。
+func (d *nativeWindow) findLoadedColumnNode(s *session, asset, database, schema, parent, column string, parentOID uint32) *explorerNode {
+	for _, node := range s.explorer.nodes {
+		if node == nil || node.entry.Kind != browse.ExplorerColumn || !strings.EqualFold(node.entry.Name, column) {
+			continue
+		}
+		if asset != "" && node.asset != "" && node.asset != asset {
+			continue
+		}
+		if schema != "" && node.entry.Schema != "" && !strings.EqualFold(node.entry.Schema, schema) {
+			continue
+		}
+		if database != "" && node.entry.Database != "" && !strings.EqualFold(node.entry.Database, database) {
+			continue
+		}
+		if parent != "" && node.entry.Parent != "" && !strings.EqualFold(node.entry.Parent, parent) {
+			continue
+		}
+		if parentOID != 0 && node.entry.ParentOID != 0 && node.entry.ParentOID != parentOID {
+			continue
+		}
+		return node
+	}
+	return nil
+}
 func (d *nativeWindow) findLoadedSearchNode(s *session, asset, database, schema, name string, oid uint32) *explorerNode {
 	for _, node := range s.explorer.nodes {
 		if node == nil || !strings.EqualFold(node.entry.Name, name) {
@@ -128,6 +154,10 @@ func (d *nativeWindow) startSearchNavigation(s *session, asset, database, schema
 func (d *nativeWindow) advanceSearchLocate(s *session) {
 	nav := &d.searchNav
 	if !nav.active || s == nil || d.app.currentSession() != s || d.app.module != moduleSQL {
+		return
+	}
+	if d.live == nil || d.live.assets == nil {
+		d.failSearchNavigation("对象树未连接，无法继续定位")
 		return
 	}
 	root := s.explorer.nodes[explorerRootID(nav.asset)]

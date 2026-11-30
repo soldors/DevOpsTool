@@ -407,6 +407,9 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 	}
 	wizardMode := d.modal.open && d.modal.kind == modalWizard
 	expectedHeaders := append([]string(nil), d.modal.wizardHeaders...)
+	expectedFingerprint := d.modal.wizardPreviewFingerprint
+	expectedSignature := d.modal.wizardPreviewSignature
+	currentSignature := d.wizardImportSignature(&d.modal, table)
 	ctx, cancel := context.WithCancel(d.live.ctx)
 	countText := "流式读取"
 	if total >= 0 {
@@ -470,6 +473,28 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 		})
 		if err != nil {
 			d.postToUI(func() { d.failImport("预检失败", err) })
+			return
+		}
+		if plan.SourceFingerprint() != expectedFingerprint || currentSignature != expectedSignature {
+			d.postToUI(func() {
+				m := &d.modal
+				if !m.open || m.kind != modalWizard {
+					return
+				}
+				preview := plan.Preview()
+				m.wizardHeaders = plan.Headers()
+				m.wizardPreview = make([][]string, len(preview))
+				for i := range preview {
+					m.wizardPreview[i] = append([]string(nil), preview[i].Values...)
+				}
+				m.wizardPreviewFingerprint = plan.SourceFingerprint()
+				m.wizardPreviewSignature = currentSignature
+				m.wizardPlan, m.wizardConfirm = plan, nil
+				m.wizardBusy = false
+				m.wizardTerminal = "[需确认] 源内容或导入设置已变化，预览已刷新，请再次点击“开始导入”"
+				m.wizardLog = append(m.wizardLog, m.wizardTerminal)
+				invalidatePopup(m.hwnd, nil)
+			})
 			return
 		}
 		if headers := plan.Headers(); !sameImportHeaders(headers, expectedHeaders) {
@@ -702,6 +727,10 @@ func (d *nativeWindow) openImportWizard(n *explorerNode, path string, headers []
 	wapi.SendMessageW(m.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(defaultName))))
 	m.wizardBatch = 500
 	m.wizardTx = true
+	if fingerprint, err := datatransfer.FingerprintSource(path); err == nil {
+		m.wizardPreviewFingerprint = fingerprint
+	}
+	m.wizardPreviewSignature = d.wizardImportSignature(m, defaultName)
 	invalidatePopup(m.hwnd, nil)
 }
 
@@ -925,5 +954,40 @@ func (d *nativeWindow) nextWizardSheet() {
 	m.wizardPreview = rows
 	m.wizardTypes = d.wizardColumnTypes(m.wizardNode, header, rows)
 	d.resetWizardMapping(m)
+	if fingerprint, err := datatransfer.FingerprintSource(m.wizardPath); err == nil {
+		m.wizardPreviewFingerprint = fingerprint
+	}
+	m.wizardPreviewSignature = d.wizardImportSignature(m, strings.TrimSpace(d.modalValue()))
 	invalidatePopup(m.hwnd, nil)
+}
+
+// wizardImportSignature 绑定用户预览时的源/工作表/映射/目标/模式/清空选项。
+func (d *nativeWindow) wizardImportSignature(m *modalDialog, table string) string {
+	if m == nil {
+		return ""
+	}
+	sheet := ""
+	if m.wizardSheet >= 0 && m.wizardSheet < len(m.wizardSheets) {
+		sheet = m.wizardSheets[m.wizardSheet]
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\x1f%s\x1f%s\x1f%t\x1f%t\x1f%t\x1f", m.wizardPath, sheet, table,
+		m.wizardAppend, m.wizardClear, m.wizardWrite)
+	for i, h := range m.wizardHeaders {
+		include := i < len(m.wizardInclude) && m.wizardInclude[i]
+		target := ""
+		if i < len(m.wizardTargets) {
+			target = m.wizardTargets[i]
+		}
+		mapped := -2
+		if i < len(m.wizardMap) {
+			mapped = m.wizardMap[i]
+		}
+		typ := ""
+		if i < len(m.wizardTypes) {
+			typ = m.wizardTypes[i]
+		}
+		fmt.Fprintf(&b, "%q:%t:%q:%d:%q\x1f", h, include, target, mapped, typ)
+	}
+	return b.String()
 }

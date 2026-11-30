@@ -10,6 +10,9 @@ import (
 	"opstool/internal/core"
 )
 
+// FingerprintSource 返回源文件大小/修改时间/SHA-256，供 UI 绑定预览。
+func FingerprintSource(path string) (SourceFingerprint, error) { return fingerprintSource(path) }
+
 // snapshotImportSource 在任何数据库写入前把确认过的源文件流式复制到任务独占的
 // 临时文件，并复核摘要。之后导入只读取这份冻结副本；原路径在确认后变化也不会
 // 把未确认的字节写入目标表。

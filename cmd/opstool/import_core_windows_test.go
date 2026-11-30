@@ -70,6 +70,14 @@ func importUITestWindow(t *testing.T) (*nativeWindow, *explorerNode, string) {
 	return d, n, dir
 }
 
+func bindWizardPreviewForTest(t *testing.T, d *nativeWindow, path, table string) {
+	t.Helper()
+	if fingerprint, err := datatransfer.FingerprintSource(path); err == nil {
+		d.modal.wizardPreviewFingerprint = fingerprint
+	}
+	d.modal.wizardPreviewSignature = d.wizardImportSignature(&d.modal, table)
+}
+
 func TestRunImportUIPreflightConfirmRun(t *testing.T) {
 	d, n, dir := importUITestWindow(t)
 	source := filepath.Join(dir, "rows.csv")
@@ -85,6 +93,7 @@ func TestRunImportUIPreflightConfirmRun(t *testing.T) {
 	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
 		wizardHeaders: []string{"id", "name"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
 	mapping := []datatransfer.ColumnMapping{{TargetColumn: "id"}, {TargetColumn: "name"}}
+	bindWizardPreviewForTest(t, d, source, "target")
 	d.runImport(n, "target", "public",
 		datatransfer.SourceOptions{Path: source}, mapping,
 		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}, {Name: "name", Type: datatransfer.TypeText}},
@@ -130,6 +139,7 @@ func TestRunImportUITerminalUnknownDoesNotClaimRollback(t *testing.T) {
 	}}
 	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
 		wizardHeaders: []string{"id"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
+	bindWizardPreviewForTest(t, d, source, "target")
 	d.runImport(n, "target", "public", datatransfer.SourceOptions{Path: source},
 		[]datatransfer.ColumnMapping{{TargetColumn: "id"}},
 		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}},
@@ -204,6 +214,7 @@ func TestRunImportUICancelReportsRolledBack(t *testing.T) {
 	d.importRunner = runner
 	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
 		wizardHeaders: []string{"id"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
+	bindWizardPreviewForTest(t, d, source, "target")
 	d.runImport(n, "target", "public", datatransfer.SourceOptions{Path: source},
 		[]datatransfer.ColumnMapping{{TargetColumn: "id"}},
 		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}},
@@ -241,6 +252,7 @@ func TestRunImportUIRejectsChangedSourceBeforeRun(t *testing.T) {
 	d.importRunner = runner
 	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
 		wizardHeaders: []string{"id"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
+	bindWizardPreviewForTest(t, d, source, "target")
 	d.runImport(n, "target", "public", datatransfer.SourceOptions{Path: source},
 		[]datatransfer.ColumnMapping{{TargetColumn: "id"}},
 		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}},
@@ -279,5 +291,74 @@ func TestImportCancelMessageMatchesTransactionState(t *testing.T) {
 	if got := importTerminalText(datatransfer.ImportResult{State: datatransfer.ImportFailed,
 		Transaction: datatransfer.TransactionPartialCommitted, RowsCommitted: 3}, context.Canceled); !strings.Contains(got, "部分成功") {
 		t.Fatalf("partial cancel=%q", got)
+	}
+}
+
+func waitWizardSettled(d *nativeWindow, timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		d.drainPending()
+		if !d.modal.wizardBusy && d.modal.wizardTerminal != "" {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestWizardChangedPreviewRequiresSecondApproval(t *testing.T) {
+	d, n, dir := importUITestWindow(t)
+	source := filepath.Join(dir, "rows.csv")
+	if err := os.WriteFile(source, []byte("id,name\n1,old\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeImportRunner{result: datatransfer.ImportResult{State: datatransfer.ImportSucceeded,
+		Transaction: datatransfer.TransactionCommitted, RowsCommitted: 1}}
+	d.importInspector = fakeImportInspector{description: datatransfer.TableDescription{Exists: false}}
+	d.importRunner = runner
+	edit := wizardEdit(t, d.hwnd, "target")
+	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, edit: edit, wizardNode: n,
+		wizardPath: source, wizardHeaders: []string{"id", "name"}, wizardPreview: [][]string{{"1", "old"}},
+		wizardWrite: true, wizardBatch: 500, wizardTx: true, wizardInclude: []bool{true, true},
+		wizardTargets: []string{"id", "name"}, wizardTypes: []string{"BIGINT", "TEXT"}}
+	if err := os.WriteFile(source, []byte("id,name\n1,new\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.startWizardImport()
+	waitWizardSettled(d, 5*time.Second)
+	if runner.request.Plan != nil {
+		t.Fatal("changed preview started RunImport on the first click")
+	}
+	if !strings.Contains(d.modal.wizardTerminal, "需确认") || len(d.modal.wizardPreview) != 1 || d.modal.wizardPreview[0][1] != "new" {
+		t.Fatalf("preview not refreshed: terminal=%q preview=%v", d.modal.wizardTerminal, d.modal.wizardPreview)
+	}
+	d.startWizardImport()
+	waitWizardSettled(d, 5*time.Second)
+	if runner.request.Plan == nil || !strings.Contains(d.modal.wizardTerminal, "[完成]") {
+		t.Fatalf("second approval did not run: terminal=%q", d.modal.wizardTerminal)
+	}
+}
+
+func TestWizardImportSignatureCoversBindingInputs(t *testing.T) {
+	m := &modalDialog{wizardPath: "a.csv", wizardSheet: 0, wizardSheets: []string{"S1", "S2"},
+		wizardHeaders: []string{"id"}, wizardInclude: []bool{true}, wizardTargets: []string{"id"},
+		wizardMap: []int{0}, wizardTypes: []string{"BIGINT"}, wizardWrite: true}
+	d := &nativeWindow{dpi: 96}
+	base := d.wizardImportSignature(m, "t")
+	if got := d.wizardImportSignature(m, "t2"); got == base {
+		t.Fatal("target table not bound")
+	}
+	m.wizardMap[0] = -1
+	if d.wizardImportSignature(m, "t") == base {
+		t.Fatal("mapping not bound")
+	}
+	m.wizardMap[0] = 0
+	m.wizardClear = true
+	if d.wizardImportSignature(m, "t") == base {
+		t.Fatal("clear option not bound")
+	}
+	m.wizardClear = false
+	m.wizardSheet = 1
+	if d.wizardImportSignature(m, "t") == base {
+		t.Fatal("worksheet not bound")
 	}
 }

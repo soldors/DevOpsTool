@@ -19,6 +19,7 @@ import (
 	"opstool/internal/core/assets"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/credentials"
+	"opstool/internal/core/datatransfer"
 )
 
 // TestLiveUIImportPostgres 只在显式 opt-in 时启动隔离的 PostgreSQL 15 集群，
@@ -378,6 +379,10 @@ func startLiveWizard(t *testing.T, d *nativeWindow, n *explorerNode, edit uintpt
 		wizardPath: path, wizardHeaders: headers, wizardTargets: targets, wizardInclude: include,
 		wizardMap: mapping, wizardTypes: types, wizardAppend: appendMode, wizardClear: clear,
 		wizardWrite: true, wizardTx: true, wizardBatch: batch}
+	if fingerprint, err := datatransfer.FingerprintSource(path); err == nil {
+		d.modal.wizardPreviewFingerprint = fingerprint
+	}
+	d.modal.wizardPreviewSignature = d.wizardImportSignature(&d.modal, table)
 	d.startWizardImport()
 	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
