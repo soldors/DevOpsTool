@@ -90,8 +90,9 @@ insert := analysis.Site.Identifier(ranked[0].Name, analysis.Site.Quoted)
 
 - Core 不增加补全结果缓存。桌面现有 90 秒成功缓存、3 秒失败缓存和每窗口在途上限保持不变；Core 只保存活跃 BrowseID 的生命周期索引，不保存已完成候选。
 - 每个浏览事件的 `Target`、`SessionID`、`Generation` 与 `BrowseID` 一同标识归属；成功 `BrowseResult` 和列详情 `ColumnPage` 也回显同一归属。`Target` 只含冻结连接配置与 `CredentialRef`，不含密码、token 或连接串。
-- 同一 scope 现在包含资产、驱动、主机、端口、目标默认数据库、规范化 TLS 模式、显式连接用户和凭据引用；列详情 scope 还包含 `ObjectRef.Kind` 与 OID。相同显示名、不同数据库/对象身份或不同连接身份不会共用 `latest` 归属。同一会话内同一资产的 endpoint、默认数据库或凭据引用变化时，新一代请求也会取消旧归属加载；不同资产的兄弟树仍可并行。
+- 连接身份只包含资产、驱动、主机、端口、规范化 TLS 模式、显式连接用户和凭据引用，不包含数据库；数据库属于各操作自己的 scope。同一会话内同一资产的 endpoint、登录身份或凭据引用变化时会取消旧身份加载；仅对象树与补全使用不同数据库不会互相取消。列详情 scope 还包含 `ObjectRef.Kind` 与 OID，相同显示名、不同数据库/对象身份不会共用 `latest` 归属。
 - Explorer 的实际查询库优先取 `Explorer.Parent.Database`；`ExplorerSearch` 的父库为空表示跨库搜索，其他空父库回退到 `Target.Database`。MSSQL 适配器只复制当前读取的 `Target` 并替换 `Database`，不修改编辑器执行目标。对象树、限定库搜索、列/索引/约束/分区等子节点与该库补全使用同一权限上下文。
+- 编辑器补全的数据库取查询标签绑定的 `Target.Database`。同一标签改绑数据库时，旧库补全被取消且只发布无载荷 `canceled`；对象树请求和其他会话不受影响。对象树按库刷新仍通过 `Invalidate(sessionID, target, database)` 取消该库请求及覆盖它的跨库搜索。
 - 资产、数据库、生效登录身份、权限或凭据代次变化时，UI 先清理自己的补全/目录缓存，再调用 `Invalidate` 取消该资产仍在途的加载；随后提高 generation 重新 `Start`。`database` 为空表示该资产全部数据库，非空取消该库的显式请求以及覆盖该库的跨库搜索；其他数据库和其他会话的合法加载不受影响。会话为空表示该资产的全部会话。
 
 ```go

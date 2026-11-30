@@ -419,6 +419,205 @@ func TestBrowseScopeUsesExplorerQueryDatabase(t *testing.T) {
 	}
 }
 
+type independentMetadataCall struct {
+	kind     string
+	database string
+	release  chan struct{}
+}
+
+type independentMetadataReader struct {
+	fakeReader
+	calls chan independentMetadataCall
+}
+
+func (r *independentMetadataReader) Explore(ctx context.Context, target core.Target, _ core.Secrets, req ExplorerRequest, page core.Paging) ([]ExplorerEntry, core.Paging, error) {
+	call := independentMetadataCall{kind: "explorer", database: target.Database, release: make(chan struct{})}
+	r.calls <- call
+	select {
+	case <-ctx.Done():
+		return nil, page, ctx.Err()
+	case <-call.release:
+		page.Total = 1
+		return []ExplorerEntry{{Kind: req.Kind, Database: req.Parent.Database, Schema: req.Parent.Schema, Name: "sales_order", OID: 1}}, page, nil
+	}
+}
+
+func (r *independentMetadataReader) Complete(ctx context.Context, target core.Target, _ core.Secrets, _ CompletionRequest) ([]sqltext.CompletionItem, error) {
+	call := independentMetadataCall{kind: "completion", database: target.Database, release: make(chan struct{})}
+	r.calls <- call
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-call.release:
+		return []sqltext.CompletionItem{{Name: target.Database + "_bin", Key: target.Database + "-key"}}, nil
+	}
+}
+
+func nextIndependentMetadataCall(t *testing.T, reader *independentMetadataReader) independentMetadataCall {
+	t.Helper()
+	select {
+	case call := <-reader.calls:
+		return call
+	case <-time.After(2 * time.Second):
+		t.Fatal("metadata reader did not start")
+		return independentMetadataCall{}
+	}
+}
+
+func TestExplorerAndCompletionKeepIndependentDatabases(t *testing.T) {
+	for _, completionFirst := range []bool{false, true} {
+		label := "tree-first"
+		if completionFirst {
+			label = "completion-first"
+		}
+		t.Run(label, func(t *testing.T) {
+			reader := &independentMetadataReader{calls: make(chan independentMetadataCall, 4)}
+			events := core.NewDispatcher()
+			service := NewService(events, okResolver{})
+			t.Cleanup(service.Close)
+			service.RegisterReader(core.DriverMSSQL, reader)
+			snapshot := trackEvents(events)
+			connectionTarget := completionTarget("shared-asset")
+			connectionTarget.Database = "master"
+			executionTarget := connectionTarget
+			executionTarget.Database = "warehouse"
+			start := func(completion bool) (core.BrowseID, independentMetadataCall) {
+				t.Helper()
+				target := connectionTarget
+				req := BrowseRequest{Kind: KindExplorer, Explorer: &ExplorerRequest{
+					Kind: ExplorerTable, Parent: ExplorerEntry{Database: "sales", Schema: "dbo"},
+				}}
+				if completion {
+					target = executionTarget
+					req = BrowseRequest{Kind: KindCompletion, Completion: &CompletionRequest{List: CompletionRelations}}
+				}
+				id, err := service.Start(context.Background(), target, "tab", 0, req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				call := nextIndependentMetadataCall(t, reader)
+				wantKind := "explorer"
+				if completion {
+					wantKind = "completion"
+				}
+				if call.kind != wantKind || call.database != target.Database {
+					t.Fatalf("reader call=%s database=%q, want %s/%q", call.kind, call.database, wantKind, target.Database)
+				}
+				return id, call
+			}
+			firstID, firstCall := start(completionFirst)
+			secondID, secondCall := start(!completionFirst)
+			close(firstCall.release)
+			close(secondCall.release)
+			for _, tc := range []struct {
+				id         core.BrowseID
+				completion bool
+			}{{firstID, completionFirst}, {secondID, !completionFirst}} {
+				terminal := waitForTerminal(t, snapshot, string(tc.id), 2*time.Second)
+				if terminal.State != string(core.BrowseReady) || terminal.Payload == nil || terminal.SessionID != "tab" || terminal.Generation != 0 {
+					t.Fatalf("independent terminal attribution: %+v", terminal)
+				}
+				result := terminal.Payload.(*BrowseResult)
+				if result.BrowseID != tc.id || result.SessionID != "tab" || result.Generation != 0 {
+					t.Fatalf("independent result attribution: %+v", result)
+				}
+				if tc.completion {
+					if result.Target.Database != "warehouse" || len(result.Suggestions) != 1 || result.Suggestions[0].Name != "warehouse_bin" {
+						t.Fatalf("completion lost its bound database: %+v", result)
+					}
+				} else if result.Target.Database != "master" || len(result.Entries) != 1 || result.Entries[0].Database != "sales" || result.Entries[0].Name != "sales_order" {
+					t.Fatalf("explorer lost its requested database: %+v", result)
+				}
+			}
+			for _, id := range []core.BrowseID{firstID, secondID} {
+				terminals := 0
+				for _, event := range snapshot() {
+					if event.ID == string(id) && core.BrowseState(event.State).Terminal() {
+						terminals++
+					}
+				}
+				if terminals != 1 {
+					t.Fatalf("browse %s published %d terminals", id, terminals)
+				}
+			}
+		})
+	}
+}
+
+func TestCompletionDatabaseChangeCancelsOnlyOldEditorLoad(t *testing.T) {
+	reader := &independentMetadataReader{calls: make(chan independentMetadataCall, 4)}
+	events := core.NewDispatcher()
+	service := NewService(events, okResolver{})
+	t.Cleanup(service.Close)
+	service.RegisterReader(core.DriverMSSQL, reader)
+	snapshot := trackEvents(events)
+	target := completionTarget("shared-asset")
+	target.Database = "warehouse"
+	req := BrowseRequest{Kind: KindCompletion, Completion: &CompletionRequest{List: CompletionRelations}}
+	oldID, err := service.Start(context.Background(), target, "tab", 1, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldCall := nextIndependentMetadataCall(t, reader)
+	otherID, err := service.Start(context.Background(), target, "other-tab", 1, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherCall := nextIndependentMetadataCall(t, reader)
+	newTarget := target
+	newTarget.Database = "sales"
+	newID, err := service.Start(context.Background(), newTarget, "tab", 1, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newCall := nextIndependentMetadataCall(t, reader)
+	close(oldCall.release)
+	close(otherCall.release)
+	close(newCall.release)
+	if terminal := waitForTerminal(t, snapshot, string(oldID), 2*time.Second); terminal.State != string(core.BrowseCanceled) || terminal.Payload != nil {
+		t.Fatalf("old editor database survived: %+v", terminal)
+	}
+	if terminal := waitForTerminal(t, snapshot, string(otherID), 2*time.Second); terminal.State != string(core.BrowseReady) {
+		t.Fatalf("other session was canceled by editor database change: %+v", terminal)
+	}
+	if terminal := waitForTerminal(t, snapshot, string(newID), 2*time.Second); terminal.State != string(core.BrowseReady) {
+		t.Fatalf("new editor database did not load: %+v", terminal)
+	} else if result := terminal.Payload.(*BrowseResult); result.Target.Database != "sales" || len(result.Suggestions) != 1 || result.Suggestions[0].Name != "sales_bin" {
+		t.Fatalf("new editor result attribution: %+v", result)
+	}
+}
+
+func TestSameAssetLoginIdentitySwitchCancelsOldLoad(t *testing.T) {
+	reader := &gatedExplorerReader{calls: make(chan gatedExplorerCall, 4)}
+	events := core.NewDispatcher()
+	service := NewService(events, okResolver{})
+	t.Cleanup(service.Close)
+	service.RegisterReader(core.DriverMSSQL, reader)
+	snapshot := trackEvents(events)
+	oldTarget := completionTarget("shared-asset")
+	oldTarget.ConnectUser = "alice"
+	oldID, err := service.Start(context.Background(), oldTarget, "tab", 1, v33ExplorerRequest("late", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldCall := nextGatedExplorerCall(t, reader)
+	newTarget := oldTarget
+	newTarget.ConnectUser = "bob"
+	newID, err := service.Start(context.Background(), newTarget, "tab", 1, v33ExplorerRequest("new", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newCall := nextGatedExplorerCall(t, reader)
+	close(oldCall.release)
+	close(newCall.release)
+	if terminal := waitForTerminal(t, snapshot, string(oldID), 2*time.Second); terminal.State != string(core.BrowseCanceled) || terminal.Payload != nil {
+		t.Fatalf("old login identity survived: %+v", terminal)
+	}
+	if terminal := waitForTerminal(t, snapshot, string(newID), 2*time.Second); terminal.State != string(core.BrowseReady) || terminal.Target == nil || terminal.Target.ConnectUser != "bob" {
+		t.Fatalf("new login identity terminal: %+v", terminal)
+	}
+}
+
 func TestInvalidateExplorerDatabaseAndCrossDatabaseSearch(t *testing.T) {
 	reader := &gatedExplorerReader{calls: make(chan gatedExplorerCall, 8)}
 	events := core.NewDispatcher()

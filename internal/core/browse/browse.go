@@ -75,7 +75,6 @@ type browseOwnership struct {
 	driver        core.Driver
 	host          string
 	port          int
-	database      string
 	tlsMode       string
 	connectUser   string
 	credentialRef core.CredentialRef
@@ -152,7 +151,7 @@ func (s *Service) RegisterReader(driver core.Driver, r core.CatalogReader) {
 
 func browseOwnershipFor(target core.Target) browseOwnership {
 	return browseOwnership{
-		assetID: target.AssetID, driver: target.Driver, host: target.Host, port: target.Port, database: target.Database,
+		assetID: target.AssetID, driver: target.Driver, host: target.Host, port: target.Port,
 		tlsMode: core.NormalTLSMode(target.TLSMode), connectUser: target.ConnectUser, credentialRef: target.CredentialRef,
 	}
 }
@@ -168,6 +167,17 @@ func (s *Service) cancelOwnershipChangesLocked(sessionID core.SessionID, target 
 	}
 }
 
+func (s *Service) cancelCompletionDatabaseChangesLocked(sessionID core.SessionID, target core.Target, database string) {
+	ownership := browseOwnershipFor(target)
+	for _, load := range s.loads {
+		if load.sessionID == sessionID && load.scope.kind == KindCompletion &&
+			load.scope.ownership == ownership && load.scope.database != database {
+			load.canceled = true
+			load.cancel()
+		}
+	}
+}
+
 func browseScopeFor(target core.Target, sessionID core.SessionID, req BrowseRequest) browseScope {
 	database := req.Database
 	if database == "" {
@@ -177,6 +187,8 @@ func browseScopeFor(target core.Target, sessionID core.SessionID, req BrowseRequ
 	switch req.Kind {
 	case KindDatabases:
 		database = ""
+	case KindCompletion:
+		database = target.Database
 	case KindExplorer:
 		database = target.Database
 		if req.Explorer != nil {
@@ -256,6 +268,7 @@ func (s *Service) Start(parent context.Context, target core.Target, sessionID co
 	}
 	s.cancelOwnershipChangesLocked(sessionID, target)
 	if req.Kind == KindCompletion {
+		s.cancelCompletionDatabaseChangesLocked(sessionID, target, scope.database)
 		for _, load := range s.loads {
 			if load.sessionID == sessionID && load.scope.kind == KindCompletion && load.scope.ownership.assetID != target.AssetID {
 				load.canceled = true
