@@ -21,6 +21,7 @@ type searchNavigation struct {
 	kind     string
 	detail   string
 	keyword  string
+	objectID uint32
 }
 
 // openSearchHit 优先复用已加载节点；否则按库/schema/分类逐级加载并定位。
@@ -38,23 +39,35 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 		database = s.queryDatabase
 	}
 	schema, table, column := parseSearchQualified(hit)
+	if hit.Database != "" {
+		database = hit.Database
+	}
+	if hit.Schema != "" {
+		schema = hit.Schema
+	}
+	if hit.ObjectName != "" {
+		table = hit.ObjectName
+	}
+	if hit.ParentName != "" && strings.EqualFold(hit.Kind, "COLUMN") {
+		table = hit.ParentName
+	}
 	name := strings.TrimSpace(hit.Name)
 	if strings.EqualFold(hit.Kind, "COLUMN") {
 		name = column
-	} else {
+		if name == "" {
+			name = hit.Name
+		}
+	} else if table != "" {
 		name = table
 	}
-	if name == "" {
-		name = table
-	}
-	if node := d.findLoadedSearchNode(s, asset, database, schema, name); node != nil {
+	if node := d.findLoadedSearchNode(s, asset, database, schema, name, hit.ObjectID); node != nil {
 		d.openLoadedSearchNode(s, node, hit)
 		return
 	}
 	d.startSearchNavigation(s, asset, database, schema, table, column, name, hit)
 }
 
-func (d *nativeWindow) findLoadedSearchNode(s *session, asset, database, schema, name string) *explorerNode {
+func (d *nativeWindow) findLoadedSearchNode(s *session, asset, database, schema, name string, oid uint32) *explorerNode {
 	for _, node := range s.explorer.nodes {
 		if node == nil || !strings.EqualFold(node.entry.Name, name) {
 			continue
@@ -66,6 +79,9 @@ func (d *nativeWindow) findLoadedSearchNode(s *session, asset, database, schema,
 			continue
 		}
 		if database != "" && node.entry.Database != "" && !strings.EqualFold(node.entry.Database, database) {
+			continue
+		}
+		if oid != 0 && node.entry.OID != 0 && node.entry.OID != oid {
 			continue
 		}
 		return node
@@ -81,7 +97,7 @@ func (d *nativeWindow) startSearchNavigation(s *session, asset, database, schema
 	d.searchNav = searchNavigation{
 		active: true, epoch: d.searchNav.epoch + 1, asset: asset, database: database,
 		schema: schema, table: table, column: column, name: name,
-		kind: strings.ToUpper(hit.Kind), detail: strings.ToUpper(hit.Detail), keyword: hit.Keyword,
+		kind: strings.ToUpper(hit.Kind), detail: strings.ToUpper(hit.Detail), keyword: hit.Keyword, objectID: hit.ObjectID,
 	}
 	rootID := explorerRootID(asset)
 	root := s.explorer.nodes[rootID]
@@ -184,7 +200,10 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 		targetName = nav.table
 	}
 	target := childMatching(group, s, func(e browse.ExplorerEntry) bool {
-		return strings.EqualFold(e.Name, targetName)
+		if !strings.EqualFold(e.Name, targetName) {
+			return false
+		}
+		return nav.objectID == 0 || e.OID == 0 || e.OID == nav.objectID
 	})
 	if target == nil {
 		if group.more {

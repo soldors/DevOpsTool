@@ -114,3 +114,18 @@ func TestTableSpaceSQLSplitsDataIndexUnused(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchSQLCarriesStableIdentity(t *testing.T) {
+	mssql := SearchSQL(MSSQL, "orders", true, true, true, false)
+	for _, want := range []string{"database_name", "schema_name", "object_name", "parent_name", "object_id"} {
+		if !strings.Contains(mssql, want) {
+			t.Fatalf("mssql search missing %s: %s", want, mssql)
+		}
+	}
+	pg := SearchSQL(Postgres, "orders", true, true, true, false)
+	for _, want := range []string{"current_database()", "table_schema", "table_name", "p.oid"} {
+		if !strings.Contains(pg, want) {
+			t.Fatalf("postgres search missing %s: %s", want, pg)
+		}
+	}
+}

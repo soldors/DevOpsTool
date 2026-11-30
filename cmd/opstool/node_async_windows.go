@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -239,11 +240,16 @@ func (d *nativeWindow) exportDictionaryCatalog(n *explorerNode) {
 
 // searchHit 全局搜索结果。
 type searchHit struct {
-	Kind      string
-	Qualified string
-	Name      string
-	Detail    string
-	Keyword   string
+	Kind       string
+	Qualified  string
+	Name       string
+	Detail     string
+	Keyword    string
+	Database   string
+	Schema     string
+	ObjectName string
+	ParentName string
+	ObjectID   uint32
 }
 
 // openGlobalSearch 打开 760x520 全局搜索弹窗。
@@ -307,6 +313,18 @@ func (d *nativeWindow) runGlobalSearch() {
 					hit.Name = row[i]
 				case "detail":
 					hit.Detail = row[i]
+				case "database_name":
+					hit.Database = row[i]
+				case "schema_name":
+					hit.Schema = row[i]
+				case "object_name":
+					hit.ObjectName = row[i]
+				case "parent_name":
+					hit.ParentName = row[i]
+				case "object_id":
+					if id, err := strconv.ParseUint(strings.TrimSpace(row[i]), 10, 32); err == nil {
+						hit.ObjectID = uint32(id)
+					}
 				}
 			}
 			hits = append(hits, hit)

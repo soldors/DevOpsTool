@@ -51,3 +51,21 @@ func TestSearchNavigationLoadsPagedTableAndSelects(t *testing.T) {
 		t.Fatalf("selected=%+v", selected)
 	}
 }
+
+func TestFindLoadedSearchNodeUsesSchemaAndOID(t *testing.T) {
+	d := &nativeWindow{app: newAppState()}
+	s := d.app.currentSession()
+	s.explorerState()
+	first := &explorerNode{id: "a", asset: "imp", entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "sales", Name: "orders", OID: 1}}
+	second := &explorerNode{id: "b", asset: "imp", entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "hr", Name: "orders", OID: 2}}
+	s.explorer.nodes["a"], s.explorer.nodes["b"] = first, second
+	if got := d.findLoadedSearchNode(s, "imp", "", "hr", "orders", 2); got != second {
+		t.Fatalf("got %+v", got)
+	}
+	if got := d.findLoadedSearchNode(s, "imp", "", "sales", "orders", 0); got != first {
+		t.Fatalf("got %+v", got)
+	}
+	if got := d.findLoadedSearchNode(s, "imp", "", "sales", "orders", 2); got != nil {
+		t.Fatalf("OID mismatch must not fall back: %+v", got)
+	}
+}

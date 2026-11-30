@@ -238,13 +238,20 @@ func SearchSQL(dialect, keyword string, tables, columns, code, caseSensitive boo
 	switch d {
 	case MSSQL:
 		if tables {
-			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'TABLE' AS kind, s.name+'.'+o.name AS qualified, o.name AS name, CAST(NULL AS nvarchar(200)) AS detail FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id WHERE o.type IN ('U','V') AND o.name LIKE N%s`, like))
+			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'TABLE' AS kind, s.name+'.'+o.name AS qualified, o.name AS name, CAST(NULL AS nvarchar(200)) AS detail,
+       DB_NAME() AS database_name, s.name AS schema_name, o.name AS object_name,
+       CAST(NULL AS nvarchar(200)) AS parent_name, o.object_id AS object_id
+FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id WHERE o.type IN ('U','V') AND o.name LIKE N%s`, like))
 		}
 		if columns {
-			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'COLUMN', s.name+'.'+o.name+'.'+c.name, c.name, ty.name FROM sys.columns c JOIN sys.objects o ON o.object_id=c.object_id JOIN sys.schemas s ON s.schema_id=o.schema_id JOIN sys.types ty ON ty.user_type_id=c.user_type_id WHERE c.name LIKE N%s`, like))
+			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'COLUMN', s.name+'.'+o.name+'.'+c.name, c.name, ty.name,
+       DB_NAME(), s.name, o.name, o.name, o.object_id
+FROM sys.columns c JOIN sys.objects o ON o.object_id=c.object_id JOIN sys.schemas s ON s.schema_id=o.schema_id JOIN sys.types ty ON ty.user_type_id=c.user_type_id WHERE c.name LIKE N%s`, like))
 		}
 		if code {
-			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'CODE', s.name+'.'+o.name, o.name, o.type_desc FROM sys.sql_modules m JOIN sys.objects o ON o.object_id=m.object_id JOIN sys.schemas s ON s.schema_id=o.schema_id WHERE m.definition LIKE N%s`, like))
+			parts = append(parts, fmt.Sprintf(`SELECT TOP (500) 'CODE', s.name+'.'+o.name, o.name, o.type_desc,
+       DB_NAME(), s.name, o.name, NULL, o.object_id
+FROM sys.sql_modules m JOIN sys.objects o ON o.object_id=m.object_id JOIN sys.schemas s ON s.schema_id=o.schema_id WHERE m.definition LIKE N%s`, like))
 		}
 		if len(parts) == 0 {
 			return ""
@@ -280,14 +287,14 @@ func SearchSQL(dialect, keyword string, tables, columns, code, caseSensitive boo
 		return "SELECT * FROM (" + strings.Join(parts, " UNION ALL ") + ") WHERE ROWNUM <= 500;"
 	default: // PostgreSQL
 		if tables {
-			parts = append(parts, fmt.Sprintf("SELECT 'TABLE', table_schema||'.'||table_name, table_name, table_type FROM information_schema.tables WHERE table_name %s %s", likeOp, like))
+			parts = append(parts, fmt.Sprintf("SELECT 'TABLE', table_schema||'.'||table_name, table_name, table_type, current_database(), table_schema, table_name, NULL::text, NULL::oid FROM information_schema.tables WHERE table_name %s %s", likeOp, like))
 		}
 		if columns {
-			parts = append(parts, fmt.Sprintf("SELECT 'COLUMN', table_schema||'.'||table_name||'.'||column_name, column_name, data_type FROM information_schema.columns WHERE column_name %s %s", likeOp, like))
+			parts = append(parts, fmt.Sprintf("SELECT 'COLUMN', table_schema||'.'||table_name||'.'||column_name, column_name, data_type, current_database(), table_schema, table_name, table_name, NULL::oid FROM information_schema.columns WHERE column_name %s %s", likeOp, like))
 		}
 		if code {
-			parts = append(parts, fmt.Sprintf("SELECT 'CODE', n.nspname||'.'||p.proname, p.proname, 'FUNCTION' FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosrc %s %s", likeOp, like))
-			parts = append(parts, fmt.Sprintf("SELECT 'CODE', schemaname||'.'||viewname, viewname, 'VIEW' FROM pg_views WHERE definition %s %s", likeOp, like))
+			parts = append(parts, fmt.Sprintf("SELECT 'CODE', n.nspname||'.'||p.proname, p.proname, 'FUNCTION', current_database(), n.nspname, p.proname, NULL::text, p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosrc %s %s", likeOp, like))
+			parts = append(parts, fmt.Sprintf("SELECT 'CODE', schemaname||'.'||viewname, viewname, 'VIEW', current_database(), schemaname, viewname, NULL::text, NULL::oid FROM pg_views WHERE definition %s %s", likeOp, like))
 		}
 		if len(parts) == 0 {
 			return ""
