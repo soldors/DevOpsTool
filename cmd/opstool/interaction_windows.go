@@ -48,31 +48,21 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	if d.gridScrollbarMouseMove(x, y) {
+		return
+	}
 	if d.drawerDragging {
 		w := d.drawerBaseW - d.unpx(x-d.drawerStartX)
 		d.app.drawerWidth = min(480, max(240, w))
 		d.relayout()
 		return
 	}
-	if s := d.app.currentSession(); s != nil && s.view.gridDrag != 0 {
-		if s.view.gridDrag == 1 {
-			span := (s.view.gridVTrack.Bottom - s.view.gridVTrack.Top) - (s.view.gridVThumb.Bottom - s.view.gridVThumb.Top)
-			if span > 0 {
-				next := s.view.dragBase + (y-s.view.dragStart)*s.view.gridScrollYLimit/span
-				s.view.gridScrollY = max(0, min(s.view.gridScrollYLimit, next))
-			}
-		} else {
-			span := (s.view.gridHTrack.Right - s.view.gridHTrack.Left) - (s.view.gridHThumb.Right - s.view.gridHThumb.Left)
-			if span > 0 {
-				next := s.view.dragBase + (x-s.view.dragStart)*s.view.gridScrollLimit/span
-				s.view.gridScrollX = max(0, min(s.view.gridScrollLimit, next))
-			}
-		}
-		invalidateRegion(d.hwnd, &d.layout.results)
-		return
-	}
 	if d.explorerMenu.open {
 		d.explorerMenuMouseMove(x, y)
+		return
+	}
+	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
+		inside(d.layout.results, x, y) && d.gridScrollbarHover(x, y) {
 		return
 	}
 	if r, ok := d.hits.at(x, y); ok {
@@ -188,6 +178,11 @@ func clampF(v, lo, hi float64) float64 {
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	d.explorerDoubleClick = false
 	x, y := msgX(lParam), msgY(lParam)
+	// 表格滚动条优先于单元格点选/框选；命中即消费本次按下。
+	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
+		inside(d.layout.results, x, y) && d.gridScrollbarMouseDown(s, x, y) {
+		return
+	}
 	r, ok := d.hits.at(x, y)
 	d.pressedResultAction = action{}
 	if d.captionPressed != "" {
@@ -310,6 +305,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.gridScrollbarMouseUp() {
+		return
+	}
 	if d.captionPressed != "" {
 		d.captionPressed = ""
 		d.invalidate()

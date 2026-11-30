@@ -120,6 +120,7 @@ type nativeWindow struct {
 	editBrushDark      bool
 	slimBySci          map[uintptr]*slimScrollPair
 	slimSyncing        bool
+	gridDragBar        *SlimScrollBarCore
 	layout             layout
 	editorLib          *editor.Library
 	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
@@ -868,6 +869,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 				return 0
 			}
 			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
+				if d.gridScrollbarArea(s, x, y) {
+					return 0
+				}
 				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
 					d.showColumnContextMenu(x, y)
 				} else {
@@ -877,6 +881,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			}
 		}
 	case wapi.WM_RBUTTONUP:
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
+			x, y := msgX(lParam), msgY(lParam)
+			if d.gridScrollbarArea(s, x, y) {
+				return 0
+			}
+		}
 		if d.onExplorerMouse(lParam, true) {
 			return 0
 		}
@@ -891,6 +901,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 				return 0
 			}
 			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
+				if d.gridScrollbarArea(s, x, y) {
+					return 0
+				}
 				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
 					d.showColumnContextMenu(x, y)
 				} else {
@@ -925,6 +938,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.pressedResultAction = action{}
 		d.explorerDragging = false
 		d.captionPressed = ""
+		if d.gridDragBar != nil {
+			d.gridDragBar.OnMouseUp()
+			d.gridDragBar = nil
+		}
 		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
 		d.endSplitDrag()
 		return 0
@@ -936,6 +953,22 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		if d.captionPressed != "" {
 			d.captionPressed = ""
 			invalidate(hwnd)
+		}
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
+			changed := false
+			for _, b := range []*SlimScrollBarCore{s.view.gridVBar, s.view.gridHBar} {
+				if b == nil {
+					continue
+				}
+				before := b.Hover
+				b.OnMouseLeave()
+				if b.Hover != before {
+					changed = true
+				}
+			}
+			if changed {
+				invalidateRegion(hwnd, &d.layout.results)
+			}
 		}
 		return 0
 	case 0x020E: // WM_MOUSEHWHEEL（触控板/横向滚轮）

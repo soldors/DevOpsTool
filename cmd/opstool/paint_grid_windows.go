@@ -157,22 +157,32 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	}
 	rowH := px(tableRowHeight)
 	indexW := px(48)
-	bar := px(9)
-	body := box(r.Left, r.Top+headerH, r.Right-r.Left, r.Bottom-r.Top-headerH)
-	widths, totalW := d.resultColumnWidths(dc, res, body.Right-body.Left-indexW)
-	contentW := totalW + indexW
-	needH := contentW > body.Right-body.Left
-	if needH {
-		body.Bottom -= bar
+	bar := px(10)
+	dataLeft := r.Left + indexW
+	dataRight := r.Right - bar
+	dataTop := r.Top + headerH
+	dataBottom := r.Bottom - bar
+	body := box(dataLeft, dataTop, max(1, dataRight-dataLeft), max(1, dataBottom-dataTop))
+	widths, contentW := d.resultColumnWidths(dc, res, body.Right-body.Left)
+	if s.view.gridVBar == nil {
+		s.view.gridVBar = &SlimScrollBarCore{Vertical: true, DPI: d.dpi}
 	}
-	needV := int32(len(order))*rowH > body.Bottom-body.Top
-	if needV {
-		body.Right -= bar
+	if s.view.gridHBar == nil {
+		s.view.gridHBar = &SlimScrollBarCore{Vertical: false, DPI: d.dpi}
 	}
-	s.view.gridScrollLimit = max(0, contentW-(body.Right-body.Left))
-	s.view.gridScrollX = max(0, min(s.view.gridScrollX, s.view.gridScrollLimit))
-	s.view.gridScrollYLimit = max(0, int32(len(order))*rowH-(body.Bottom-body.Top))
-	s.view.gridScrollY = max(0, min(s.view.gridScrollY, s.view.gridScrollYLimit))
+	s.view.gridVBar.DPI, s.view.gridHBar.DPI = d.dpi, d.dpi
+	contentH := int64(len(order)) * int64(rowH)
+	s.view.gridVBar.SetMetrics(int64(body.Bottom-body.Top), contentH, int64(s.view.gridScrollY))
+	s.view.gridHBar.SetMetrics(int64(body.Right-body.Left), int64(contentW), int64(s.view.gridScrollX))
+	s.view.gridScrollY = int32(s.view.gridVBar.Pos)
+	s.view.gridScrollX = int32(s.view.gridHBar.Pos)
+	s.view.gridScrollYLimit = int32(s.view.gridVBar.MaxPos)
+	s.view.gridScrollLimit = int32(s.view.gridHBar.MaxPos)
+	vTrack := box(r.Right-bar, dataTop, bar, max(0, dataBottom-dataTop))
+	hTrack := box(r.Left, r.Bottom-bar, max(0, dataRight-r.Left), bar)
+	corner := box(r.Right-bar, r.Bottom-bar, bar, bar)
+	s.view.gridVBar.SetTrack(vTrack)
+	s.view.gridHBar.SetTrack(hTrack)
 	scrollX, scrollY := s.view.gridScrollX, s.view.gridScrollY
 
 	if saved, _, _ := gdiSaveDC.Call(dc); saved != 0 {
@@ -198,14 +208,16 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			} else {
 				p.textLeft(dc, tr, p.tableHead, c.Muted, col.label)
 			}
-			d.hits.add(colRect, act("grid-col", col.key, 0), "选择整列 "+col.label)
+			d.hits.add(box(max(colRect.Left, r.Left+indexW), header.Top,
+				min(colRect.Right, body.Right)-max(colRect.Left, r.Left+indexW), headerH),
+				act("grid-col", col.key, 0), "选择整列 "+col.label)
 			// 列宽拖拽热区（右边界 5px）。
 			edge := box(colRect.Right-px(3), header.Top, px(6), headerH)
 			d.hits.add(edge, act("col-resize", col.key, 0), "调整列宽（双击自适应）")
 		}
 		colX += widths[i]
 	}
-	p.vLine(dc, r.Left+indexW-1, header.Top, r.Bottom-header.Top, c.Border)
+	p.vLine(dc, r.Left+indexW-1, header.Top, dataBottom-header.Top, c.Border)
 
 	// 选中范围（可见位置索引）。
 	r0, r1, c0, c1, hasSel := d.selectedBounds(s)
@@ -214,7 +226,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	y := body.Top - int32(int(scrollY)%int(rowH))
 	for i := first; i < len(order) && y < body.Bottom; i++ {
 		row := order[i]
-		lineR := box(body.Left, y, body.Right-body.Left, rowH)
+		lineR := box(r.Left, y, body.Right-r.Left, rowH)
 		inRowSel := hasSel && s.view.selMode != selCell && i >= r0 && i <= r1
 		if inRowSel {
 			p.fillRect(dc, lineR, c.Selected)
@@ -223,12 +235,12 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		}
 		// 冻结行号列。
 		p.textLeft(dc, box(r.Left+px(16), y, indexW-px(20), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", row+1))
-		cx := body.Left + indexW - scrollX
+		cx := body.Left - scrollX
 		for ci, col := range res.columns {
 			cell := box(cx, y, widths[ci], rowH)
-			if cell.Right > body.Left+indexW && cell.Left < body.Right {
-				vis := box(max(cell.Left, body.Left+indexW)+px(16), y,
-					min(cell.Right, body.Right)-max(cell.Left, body.Left+indexW)-px(20), rowH)
+			if cell.Right > body.Left && cell.Left < body.Right {
+				vis := box(max(cell.Left, body.Left)+px(16), y,
+					min(cell.Right, body.Right)-max(cell.Left, body.Left)-px(20), rowH)
 				// 选区底色必须先画，避免覆盖文字。
 				inCellSel := hasSel && (s.view.selMode == selCell || s.view.selMode == selRange) &&
 					i >= r0 && i <= r1 && ci >= c0 && ci <= c1
@@ -256,10 +268,12 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 						p.textLeft(dc, vis, p.resultValueFont(col), c.Text, val)
 					}
 				}
+				cellHit := box(max(cell.Left, body.Left), cell.Top,
+					min(cell.Right, body.Right)-max(cell.Left, body.Left), rowH)
 				if hasSel && s.view.selMode == selCell && i == r0 && ci == c0 {
-					d.hits.addFocus(cell, act("cell", col.key, i), col.label)
+					d.hits.addFocus(cellHit, act("cell", col.key, i), col.label)
 				} else {
-					d.hits.add(cell, act("cell", col.key, i), col.label)
+					d.hits.add(cellHit, act("cell", col.key, i), col.label)
 				}
 				if inCellSel {
 					line := blendColor(c.Panel, c.Accent, 0.55)
@@ -284,47 +298,25 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			cx += widths[ci]
 		}
 		d.hits.addFocus(box(r.Left, y, indexW, rowH), act("grid-row", "", i), fmt.Sprintf("第 %d 行", row+1))
-		p.hLine(dc, body.Left, y+rowH-1, body.Right-body.Left, c.SoftBorder)
+		p.hLine(dc, r.Left, y+rowH-1, body.Right-r.Left, c.SoftBorder)
 		y += rowH
 	}
 
-	// 纵向滚动条。
-	if needV {
-		track := box(body.Right, body.Top, bar, body.Bottom-body.Top)
-		aaFillRoundRect(dc, p, track, px(4), d.ws().Surface3)
-		thumbH := max(px(24), (body.Bottom-body.Top)*(body.Bottom-body.Top)/max(1, int32(len(order))*rowH))
-		off := int32(0)
-		if s.view.gridScrollYLimit > 0 {
-			off = (body.Bottom - body.Top - thumbH) * s.view.gridScrollY / s.view.gridScrollYLimit
-		}
-		thumb := box(track.Left+px(2), track.Top+off, bar-px(4), thumbH)
-		col := d.ws().BorderStrong
-		if d.hoverIn(thumb) {
-			col = blendColor(col, d.ws().Text3, 0.55)
-		}
-		aaFillRoundRect(dc, p, thumb, px(4), col)
-		d.hits.addFocus(thumb, act("grid-vscroll", "", 0), "纵向滚动")
-		d.hits.add(track, act("grid-vscroll-page", "", 0), "纵向翻页")
-		s.view.gridVTrack, s.view.gridVThumb = track, thumb
+	// 统一 SlimScrollBarCore：轨道始终占位，不改变表格布局。
+	s.view.gridVBar.SetTrack(vTrack)
+	s.view.gridHBar.SetTrack(hTrack)
+	s.view.gridVBar.Draw(p, dc, c.Panel, d.app.theme.dark)
+	s.view.gridHBar.Draw(p, dc, c.Panel, d.app.theme.dark)
+	p.fillRect(dc, corner, c.Panel)
+	s.view.gridVTrack, s.view.gridVThumb = s.view.gridVBar.Track, s.view.gridVBar.Thumb
+	s.view.gridHTrack, s.view.gridHThumb = s.view.gridHBar.Track, s.view.gridHBar.Thumb
+	d.hits.add(vTrack, act("grid-vscroll-page", "", 0), "纵向翻页")
+	d.hits.add(hTrack, act("grid-hscroll-page", "", 0), "横向翻页")
+	if s.view.gridVBar.Visible {
+		d.hits.addFocus(s.view.gridVBar.Thumb, act("grid-vscroll", "", 0), "纵向滚动")
 	}
-	// 横向滚动条（底部分页条上方）。
-	if needH {
-		track := box(body.Left, body.Bottom, body.Right-body.Left, bar)
-		aaFillRoundRect(dc, p, track, px(4), d.ws().Surface3)
-		thumbW := max(px(24), (body.Right-body.Left)*(body.Right-body.Left)/max(1, contentW))
-		off := int32(0)
-		if s.view.gridScrollLimit > 0 {
-			off = (body.Right - body.Left - thumbW) * s.view.gridScrollX / s.view.gridScrollLimit
-		}
-		thumb := box(track.Left+off, track.Top+px(2), thumbW, bar-px(4))
-		col := d.ws().BorderStrong
-		if d.hoverIn(thumb) {
-			col = blendColor(col, d.ws().Text3, 0.55)
-		}
-		aaFillRoundRect(dc, p, thumb, px(4), col)
-		d.hits.addFocus(thumb, act("grid-hscroll", "", 0), "横向滚动")
-		d.hits.add(track, act("grid-hscroll-page", "", 0), "横向翻页")
-		s.view.gridHTrack, s.view.gridHThumb = track, thumb
+	if s.view.gridHBar.Visible {
+		d.hits.addFocus(s.view.gridHBar.Thumb, act("grid-hscroll", "", 0), "横向滚动")
 	}
 }
 func (p nativePainter) resultValueFont(col column) uintptr {

@@ -173,6 +173,13 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 		s.view.selected = -1
 		s.view.page = 1
+		s.view.gridScrollX, s.view.gridScrollY = 0, 0
+		if s.view.gridVBar != nil {
+			s.view.gridVBar.Pos = 0
+		}
+		if s.view.gridHBar != nil {
+			s.view.gridHBar.Pos = 0
+		}
 		switch {
 		case e.status == statusDone && s.result != nil && s.result.truncated:
 			d.setToast(fmt.Sprintf("已达单次显示上限（%d 行），建议增加 TOP 或 WHERE 条件", s.result.eivedRows))
