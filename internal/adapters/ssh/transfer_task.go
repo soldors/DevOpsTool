@@ -349,9 +349,8 @@ func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutco
 			return
 		}
 		// G-SFTP-M3：任务状态已可读且持久化后，即时写审计；失败保持
-		// 待对账状态（冷重开 ReconcileAudit 幂等补写）。审计写入持有
-		// m.mu（与 RecordOnce 的 audit 内部锁无交叉，无死锁）。
-		if m.audit != nil {
+		// 待对账状态（冷重开 ReconcileAudit 幂等补写）。
+		if m.auditWrite != nil {
 			stored, loadErr := m.store.LoadTask(taskID)
 			if loadErr == nil {
 				m.writeTerminalAuditNow(&stored)
@@ -421,6 +420,9 @@ func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 
 		rec.tempBytes = tempBytes
 	}
 	_ = m.persistRecordLocked(rec)
+	if probe := m.phaseProbeFor(phase); probe != nil {
+		probe() // M4 注入点：阶段证据落盘后触发（真实子进程中断验收）
+	}
 }
 
 // persistRecordLocked 把内存任务记录同步到持久存储（调用方须持有

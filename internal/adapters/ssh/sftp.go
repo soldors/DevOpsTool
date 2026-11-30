@@ -16,7 +16,6 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 
 	"opstool/internal/core"
-	"opstool/internal/core/audit"
 	"opstool/internal/core/sshcfg"
 )
 
@@ -115,9 +114,10 @@ type TransferManager struct {
 	// 与既有 API 完全一致）。启用后任务登记、尝试身份与终态摘要落盘，
 	// 冷重开可查询并接续原链。
 	store *TaskStore
-	// audit 是可选的审计服务（G-SFTP-M3）：终态即时写入 + 冷重开补记；
-	// 审计不可用时不影响任务与文件提交结果。
-	audit *audit.Service
+	// auditWrite 是可选的审计写入回调（G-SFTP-M3：终态即时写入 + 冷
+	// 重开补记；审计不可用时不影响任务与文件提交结果）。经接口解耦避
+	// 免 adapters/ssh ↔ core/audit 的测试导入环。
+	auditWrite taskAuditWriteFunc
 
 	mu    sync.Mutex
 	tasks map[core.TransferID]*transferTask
@@ -130,6 +130,8 @@ type TransferManager struct {
 	// preCommitProbeFn 是测试注入点（G83）：最终核验之后、提交执行之前
 	// 调用，用于确定性复现"核验后目标被外部抢先创建"。
 	preCommitProbeFn func()
+	// phaseProbes 是 M4 的阶段注入点（阶段证据落盘后触发）。
+	phaseProbes map[string]func()
 	wg               sync.WaitGroup
 	closed           bool
 	// progressEvery 每多少字节发布一次进度。
@@ -223,10 +225,31 @@ func NewTransferManagerWithStore(trust *sshcfg.Store, events *core.Dispatcher,
 //
 // 无 WAL（旧格式）或无阶段证据的任务不判定（保持加载时状态）。
 func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
-	if rec.Phase != "commit-prepared" && rec.Phase != "published" {
+	if rec.Phase != "commit-prepared" && rec.Phase != "published" && rec.Phase != "downloading" {
 		return
 	}
-	if rec.TempSHA256 == "" {
+	if rec.Phase == "downloading" {
+		// 下载途中中断：目标不可能由本次尝试发布（未到提交边界）→
+		// 尝试失败；目标保持原样（如外部已有则不动）；清理本尝试
+		// 可证明归属的临时文件。
+		rec.State = TaskFailed
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
+			"进程中断，下载未完成（可显式重试从头下载）", nil))
+		var last storedAttempt
+		if len(rec.Attempts) > 0 {
+			last = rec.Attempts[len(rec.Attempts)-1]
+			last.State = TaskFailed
+			last.ErrKind = "storage"
+			last.ErrMessage = "进程中断，下载未完成"
+			rec.Attempts[len(rec.Attempts)-1] = last
+		}
+		m.syncLoadedRecord(rec)
+		m.cleanupOwnedTemp(rec)
+		return
+	}
+	if rec.Phase == "published" || rec.TempSHA256 != "" {
+		// commit-prepared/published：按预备摘要判定。
+	} else {
 		return
 	}
 	last := storedAttempt{}
@@ -722,6 +745,28 @@ func (m *TransferManager) commitGateFor(localPath string) *sync.Mutex {
 	}
 	m.commitMu.Unlock()
 	return gate
+}
+
+// phaseProbeFor 返回指定阶段的测试注入回调（M4；生产路径为 nil）。
+func (m *TransferManager) phaseProbeFor(phase string) func() {
+	m.commitMu.Lock()
+	defer m.commitMu.Unlock()
+	return m.phaseProbes[phase]
+}
+
+// SetPhaseProbeForTest 设置指定阶段证据落盘后的注入回调（M4 真实中断
+// 验收：回调中 os.Exit 可复现任意中断点）。传 nil 清除。
+func (m *TransferManager) SetPhaseProbeForTest(phase string, fn func()) {
+	m.commitMu.Lock()
+	if m.phaseProbes == nil {
+		m.phaseProbes = map[string]func(){}
+	}
+	if fn == nil {
+		delete(m.phaseProbes, phase)
+	} else {
+		m.phaseProbes[phase] = fn
+	}
+	m.commitMu.Unlock()
 }
 
 // normalizeCommitPath 归一化 Windows 路径等价形式（分隔符与大小写）。

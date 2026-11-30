@@ -19,6 +19,30 @@ import (
 )
 
 // m3Fixture 组合持久化管理器 + 审计服务（回环服务独立起停）。
+// m3AuditWriteFunc 把 audit.Service 包装为 taskAuditWriteFunc 回调。
+func m3AuditWriteFunc(svc *audit.Service) taskAuditWriteFunc {
+	return func(req taskAuditRequest) (bool, error) {
+		ev := core.Event{
+			Kind: core.EventSFTP, ID: req.TransferID, State: req.State,
+			CorrID: req.TaskID, Attempt: req.Attempt,
+		}
+		if req.ErrKind != "" {
+			ev.Err = &core.Error{Kind: core.ErrorKind(req.ErrKind), Op: "sftp.download", Message: req.ErrMessage}
+		}
+		outcome := &TransferOutcome{
+			TransferID: core.TransferID(req.TransferID), RemotePath: req.RemotePath,
+			LocalPath: req.LocalPath, Bytes: req.Bytes, Elapsed: req.Elapsed,
+			CompletedAt: req.FinishedAt, TaskID: req.TaskID, AttemptIndex: req.Attempt,
+		}
+		ev.Payload = outcome
+		rec, ok := audit.RecordForSFTPCorrelated(ev, req.Target, req.TaskID, req.StartedAt)
+		if !ok {
+			return false, nil
+		}
+		return svc.RecordOnce(rec)
+	}
+}
+
 func m3Fixture(t *testing.T, storeDir string, auditDir string, maxAuditBytes int64) (*testSSHServer, *TransferManager, *audit.Store, *audit.Service, string, *TaskStore) {
 	t.Helper()
 	srv := newSSHServer(t, "ops", "pw-secret")
@@ -51,7 +75,7 @@ func m3Fixture(t *testing.T, storeDir string, auditDir string, maxAuditBytes int
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.AttachAudit(auditSvc)
+	m.AttachAudit(m3AuditWriteFunc(auditSvc))
 	return srv, m, auditStore, auditSvc, root, store
 }
 
@@ -167,7 +191,7 @@ func TestM3AuditDeferredReconciliation(t *testing.T) {
 	defer store2.Close()
 	defer m2.Close()
 	auditSvc2 := audit.NewService(auditStoreL)
-	n, err := m2.ReconcileAudit(auditSvc2)
+	n, err := m2.ReconcileAudit(m3AuditWriteFunc(auditSvc2))
 	if err != nil {
 		t.Fatalf("补记失败: %v", err)
 	}
@@ -179,7 +203,7 @@ func TestM3AuditDeferredReconciliation(t *testing.T) {
 		t.Fatalf("补记后应恰一条: %d err=%v", total, err)
 	}
 	// 重复对账不重复写。
-	n2, err := m2.ReconcileAudit(auditSvc2)
+	n2, err := m2.ReconcileAudit(m3AuditWriteFunc(auditSvc2))
 	if err != nil || n2 != 0 {
 		t.Fatalf("重复对账应零写入: %d err=%v", n2, err)
 	}
@@ -223,7 +247,7 @@ func TestM3UnknownCommitNoFabricatedAudit(t *testing.T) {
 	auditStore := auditStoreQuery(t, auditDir)
 	auditSvc := audit.NewService(auditStore)
 	taskID := taskIDOfScene(t, dir)
-	n, err := m.ReconcileAudit(auditSvc)
+	n, err := m.ReconcileAudit(m3AuditWriteFunc(auditSvc))
 	if err != nil || n != 0 {
 		t.Fatalf("未知状态不应写审计: n=%d err=%v", n, err)
 	}
