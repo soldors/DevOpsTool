@@ -11,12 +11,14 @@ func TestV21MenuFlipWithinClient(t *testing.T) {
 	d, _ := v4TestSession()
 	d.painter = newNativePainter(96, newTheme(false))
 	// 贴近屏幕右下角时应向上/向左翻转，且不越出工作区。
-	r := d.menuScreenRect(1900, 1070, 220, 200)
-	if r.Left >= 1900 || r.Top >= 1070 {
-		t.Fatalf("菜单未翻转: %+v", r)
+	work := workAreaAt(0, 0)
+	x, y := work.Right-20, work.Bottom-10
+	r := d.menuScreenRect(x, y, 220, 200)
+	if r.Left >= x || r.Top >= y {
+		t.Fatalf("菜单未翻转: %+v (work=%+v)", r, work)
 	}
-	if r.Right > 1920 || r.Bottom > 1080 {
-		t.Fatalf("菜单越出工作区: %+v", r)
+	if r.Right > work.Right || r.Bottom > work.Bottom {
+		t.Fatalf("菜单越出工作区: %+v (work=%+v)", r, work)
 	}
 	_ = wapi.RECT{}
 }

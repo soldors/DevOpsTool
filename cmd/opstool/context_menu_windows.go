@@ -163,6 +163,8 @@ func (d *nativeWindow) showResultContextMenu(x, y int32) {
 		{sep: true},
 		{label: "查看单元格完整内容", kind: "rs-view", icon: menuIconPreview, shortcut: "双击"},
 		{label: "导出当前结果为 CSV…", kind: "rs-export", icon: menuIconExport},
+		{label: "导出当前结果为 Excel (.xlsx)…", kind: "rs-export-xlsx", icon: menuIconExport},
+		{label: "导出当前结果为 INSERT SQL…", kind: "rs-export-insert", icon: menuIconCode},
 	}
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
@@ -187,6 +189,10 @@ func (d *nativeWindow) showResultContextMenu(x, y int32) {
 			d.openCellValue(d.selectedCellText())
 		case "rs-export":
 			d.exportCSV()
+		case "rs-export-xlsx":
+			d.exportResultXLSX()
+		case "rs-export-insert":
+			d.exportResultInsert()
 		}
 	})
 }

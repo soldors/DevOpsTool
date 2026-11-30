@@ -32,28 +32,30 @@ type explorerMenuEntry struct {
 }
 
 type explorerMenuState struct {
-	open       bool
-	x, y       int32
-	rect       wapi.RECT
-	itemRects  []wapi.RECT
-	items      []explorerMenuEntry
-	hover      int
-	focus      int
-	nodeID     string
-	assetID    string
-	session    int
-	subHwnd    uintptr
-	subItems   []explorerMenuEntry
-	subRect    wapi.RECT
-	subHover   int
-	subFocus   int
-	subParent  int
-	subTimer   *time.Timer
-	closeTimer *time.Timer
-	onChoose   func(kind string)
-	header     string
-	scroll     int
-	maxScroll  int
+	open         bool
+	x, y         int32
+	rect         wapi.RECT
+	itemRects    []wapi.RECT
+	items        []explorerMenuEntry
+	hover        int
+	focus        int
+	nodeID       string
+	assetID      string
+	session      int
+	subHwnd      uintptr
+	subItems     []explorerMenuEntry
+	subRect      wapi.RECT
+	subHover     int
+	subFocus     int
+	subParent    int
+	subScroll    int
+	subMaxScroll int
+	subTimer     *time.Timer
+	closeTimer   *time.Timer
+	onChoose     func(kind string)
+	header       string
+	scroll       int
+	maxScroll    int
 }
 
 const (
@@ -710,6 +712,7 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 				}
 			}
 			m.subHover = m.subFocus
+			d.explorerSubRevealFocus()
 			invalidatePopup(m.subHwnd, nil)
 			return true
 		case vkReturn:

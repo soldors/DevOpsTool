@@ -278,6 +278,16 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			invalidatePopup(hwnd, nil)
 			return 0
 		}
+		if d != nil && hwnd == d.explorerMenu.subHwnd && d.explorerMenu.subMaxScroll > 0 {
+			delta := int32(int16(uint16(wParam >> 16)))
+			step := int(d.px(90))
+			if delta > 0 {
+				step = -step
+			}
+			d.explorerMenu.subScroll = max(0, min(d.explorerMenu.subMaxScroll, d.explorerMenu.subScroll+step))
+			invalidatePopup(hwnd, nil)
+			return 0
+		}
 		if d != nil {
 			d.closeMenuPopup()
 		}
@@ -329,6 +339,12 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 			work = mi.RcWork
 		}
 	}
+	// 子菜单同样钳位到工作区；超出部分用滚轮/键盘滚动，避免底部项无法点击。
+	subMaxScroll := 0
+	if maxH := work.Bottom - work.Top - d.px(16); maxH > 0 && h > maxH {
+		subMaxScroll = int(h - maxH)
+		h = maxH
+	}
 	sub := submenuScreenRect(menuRect, m.itemRects[parent], w, h, work, d.px(2))
 	x, y := sub.Left, sub.Top
 	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, menuClassName, "",
@@ -340,6 +356,8 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	m.subItems = items
 	m.subParent = parent
 	m.subHover = -1
+	m.subScroll = 0
+	m.subMaxScroll = subMaxScroll
 	m.subRect = box(0, 0, w, h)
 	menuOwners.Store(hwnd, d)
 	showWindowNative.Call(hwnd, 4)
@@ -357,6 +375,8 @@ func (d *nativeWindow) closeExplorerSubmenu() {
 	m.subItems = nil
 	m.subRect = wapi.RECT{}
 	m.subHover = -1
+	m.subScroll = 0
+	m.subMaxScroll = 0
 	m.subParent = -1
 }
 
@@ -367,12 +387,12 @@ func (d *nativeWindow) paintExplorerSubmenu(dc uintptr) {
 		return
 	}
 	savedItems, savedRects, savedHover, savedFocus, savedRect := m.items, m.itemRects, m.hover, m.focus, m.rect
-	savedHeader, savedScroll := m.header, m.scroll
+	savedHeader, savedScroll, savedMaxScroll := m.header, m.scroll, m.maxScroll
 	m.items, m.itemRects, m.hover, m.focus, m.rect = m.subItems, nil, m.subHover, -1, m.subRect
-	m.header, m.scroll = "", 0
+	m.header, m.scroll, m.maxScroll = "", m.subScroll, m.subMaxScroll
 	d.paintMenuAt(dc, m.subRect)
 	m.items, m.itemRects, m.hover, m.focus, m.rect = savedItems, savedRects, savedHover, savedFocus, savedRect
-	m.header, m.scroll = savedHeader, savedScroll
+	m.header, m.scroll, m.maxScroll = savedHeader, savedScroll, savedMaxScroll
 }
 
 func (d *nativeWindow) explorerSubMouseMove(x, y int32) {
@@ -409,11 +429,32 @@ func (d *nativeWindow) explorerSubClick(x, y int32) {
 	}
 }
 
+// explorerSubRevealFocus 把键盘焦点项滚入子菜单可视区。
+func (d *nativeWindow) explorerSubRevealFocus() {
+	m := &d.explorerMenu
+	if m.subHwnd == 0 || m.subMaxScroll <= 0 || m.subFocus < 0 {
+		return
+	}
+	rects := d.subItemRects()
+	if m.subFocus >= len(rects) || rects[m.subFocus] == (wapi.RECT{}) {
+		return
+	}
+	r := rects[m.subFocus]
+	top := d.px(4)
+	bottom := m.subRect.Bottom - d.px(4)
+	switch {
+	case r.Top < top:
+		m.subScroll = max(0, m.subScroll-int(top-r.Top))
+	case r.Bottom > bottom:
+		m.subScroll = min(m.subMaxScroll, m.subScroll+int(r.Bottom-bottom))
+	}
+}
+
 // subItemRects 计算二级菜单项矩形（与主菜单同布局）。
 func (d *nativeWindow) subItemRects() []wapi.RECT {
 	m := &d.explorerMenu
 	rects := make([]wapi.RECT, len(m.subItems))
-	y := d.px(4)
+	y := d.px(4) - int32(m.subScroll)
 	for i, it := range m.subItems {
 		if it.sep {
 			rects[i] = wapi.RECT{}

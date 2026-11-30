@@ -4,7 +4,6 @@ package main
 
 import (
 	"archive/zip"
-	"encoding/csv"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -217,51 +216,6 @@ func resultCellTextStatic(res *resultSnapshot, idx int, key string) string {
 		return ""
 	}
 	return res.rows[idx][key]
-}
-
-func (d *nativeWindow) importCSV(n *explorerNode) {
-	path := wutil.OpenFile(int(d.hwnd), []string{"CSV 文件(*.csv)", "*.csv", "所有文件(*.*)", "*.*"}, "")
-	if path == "" {
-		return
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		d.setToast("读取 CSV 失败")
-		return
-	}
-	defer f.Close()
-	rows, err := csv.NewReader(f).ReadAll()
-	if err != nil || len(rows) < 2 {
-		d.setToast("CSV 格式不正确")
-		return
-	}
-	dialect := d.nodeDialect(n)
-	table := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	d.showModal(modalInput, "导入数据 (CSV)", "导入 "+filepath.Base(path)+" 到新表", table, "", false,
-		"CREATE TABLE ...; INSERT INTO ...;", "", "开始导入", func(value string, _ bool) {
-			name := strings.TrimSpace(value)
-			if name == "" {
-				d.setToast("请输入目标表名")
-				return
-			}
-			var b strings.Builder
-			b.WriteString(sqlident.CreateTableTemplateSQL(dialect, n.entry.Schema, name))
-			b.WriteString("\n")
-			cols := rows[0]
-			colNames := make([]string, 0, len(cols))
-			for _, c := range cols {
-				colNames = append(colNames, sqlident.QuoteIdent(dialect, c))
-			}
-			for _, row := range rows[1:] {
-				vals := make([]string, 0, len(row))
-				for _, v := range row {
-					vals = append(vals, "'"+strings.ReplaceAll(v, "'", "''")+"'")
-				}
-				b.WriteString("INSERT INTO " + sqlident.QuoteQualified(dialect, n.entry.Schema, name) + " (" + strings.Join(colNames, ", ") + ") VALUES (" + strings.Join(vals, ", ") + ");\n")
-			}
-			d.runMaintenance(n, "导入 "+name, b.String(), true)
-			d.setToast(fmt.Sprintf("已导入 %d 行到 %s", len(rows)-1, name))
-		})
 }
 
 // exportSchemaDDL 从已加载的表节点生成 CREATE TABLE 脚本并保存。

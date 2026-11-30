@@ -73,3 +73,25 @@ func TestV23MenuFocusAutoScrollsIntoView(t *testing.T) {
 		t.Fatalf("scroll=%d beyond max=%d", d.explorerMenu.scroll, d.explorerMenu.maxScroll)
 	}
 }
+
+func TestV23SubmenuScrollsWithFocus(t *testing.T) {
+	d := &nativeWindow{dpi: 96}
+	d.explorerMenu = explorerMenuState{
+		subHwnd: 1, subMaxScroll: 208, subFocus: 9, subScroll: 0,
+		subItems: []explorerMenuEntry{{label: "a"}, {label: "b"}, {label: "c"}, {label: "d"}, {label: "e"},
+			{label: "f"}, {label: "g"}, {label: "h"}, {label: "i"}, {label: "j"}},
+		subRect: wapi.RECT{Left: 0, Top: 0, Right: 200, Bottom: 100},
+	}
+	rects := d.subItemRects()
+	if rects[9].Bottom <= 100 {
+		t.Fatalf("test fixture should overflow: %+v", rects[9])
+	}
+	d.explorerSubRevealFocus()
+	if d.explorerMenu.subScroll == 0 {
+		t.Fatal("focused submenu item did not scroll into view")
+	}
+	rects = d.subItemRects()
+	if rects[9].Bottom > 100 {
+		t.Fatalf("focused item still below viewport: %+v", rects[9])
+	}
+}

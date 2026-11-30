@@ -87,7 +87,7 @@ func TestV22ResultContextMenuSingleLine(t *testing.T) {
 	for _, it := range d.explorerMenu.items {
 		labels[it.label] = true
 	}
-	for _, want := range []string{"复制当前整行（含表头）", "复制选中列为 SQL IN (...)", "导出当前结果为 CSV…"} {
+	for _, want := range []string{"复制当前整行（含表头）", "复制选中列为 SQL IN (...)", "导出当前结果为 CSV…", "导出当前结果为 Excel (.xlsx)…", "导出当前结果为 INSERT SQL…"} {
 		if !labels[want] {
 			t.Fatalf("缺少菜单项 %q", want)
 		}
