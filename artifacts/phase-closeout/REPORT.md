@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `B5991F4BDC32124C7D43284F631F0655D3302178CC297B86FB0CA61DBE565C9F`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `13A04A53B865780DFA7D0BE6930A549A1EC5ABB4CDE592777541D4A5D6042DF9`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `62F25316820B031926C95FAF06795081A65C4092531FCE082CE9DD2C5DF74DDA`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `C5BC5D1341B84F5CAF39CF7E569F65C37BE03BD64CF76182768DB00B5ABF5C26`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -260,6 +260,27 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
 `091d0c9f` 基线失败；`go vet ./...` 0；amd64/386 构建与双冒烟通过。截图：
 `artifacts/phase-closeout/menu-v28/menu-{light,dark}.png`。
+
+## 窗控按钮 v29 重构
+
+实现提交：`f0e48d1d`（`Align window caption buttons with native edge layout`）。
+
+- **贴边三连块**：单键 46×（52-1）逻辑像素，关闭 `Right=clientW`、`Top=0`，三键
+  0 缝隙、底部留 1px 分割线。`|` 分隔线位于最小化左侧 8px（1×16），左侧工具再
+  留 8px。
+- **悬停/按下**：直角铺满；最小化/最大化浅色 6%/10%、暗色 8%/13% 叠色；关闭
+  `#E81123`/`#C50F1F`，图标白色。文字/图标常态为 `#374151` / `#CBD5E1`。
+  `WM_MOUSELEAVE` 与 `WM_CAPTURECHANGED` 清理 hover/pressed。
+- **图标**：按钮内 10×10 像素（DPI 缩放）；最小化为整数像素横线；最大化单线空心
+  方框；最大化态由 `IsZoomed` 实时切换为双叠框还原图标；关闭两条抗锯齿对角线。
+- **命中**：`WM_NCHITTEST` 先判定三键完整矩形并返回 `HTCLIENT`，`(clientW-1,0)`
+  不再落入 `HTTOPRIGHT`；最大化禁用缩放热区。无边框窗口最大化客户区右缘即窗口
+  工作区右缘。
+- **测试**：新增 `TestWindowCaptionGeometryAndHitAtRightEdge`、
+  `TestWindowCaptionGlyphFollowsZoomState`、`TestWindowCaptionHoverAndPressedPixels`、
+  `TestWindowCaptionDarkThemeAndPressedMinMax`；更新窗控几何/边框热区回归。
+- 全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；amd64/386
+  构建与双冒烟通过。截图：`artifacts/phase-closeout/window-controls-v29/`。
 
 ## 残余风险与未闭环
 
