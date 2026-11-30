@@ -533,12 +533,16 @@ func explorerSQLTemplate(e browse.ExplorerEntry, command string) string {
 
 func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command string) {
 	if strings.TrimSpace(text) == "" {
+		if d.pendingFindNode == n.id {
+			d.pendingFind, d.pendingFindNode = "", ""
+		}
 		d.setToast("当前对象没有可读取的定义")
 		return
 	}
 	if command == "source" {
 		text = sqlident.NormalizeCreateAlter(d.nodeDialect(n), text)
 		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
+		d.revealPendingFind(n.id)
 		return
 	}
 	name := strings.Map(func(r rune) rune {

@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"encoding/csv"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"golang.org/x/text/encoding/simplifiedchinese"
+	"golang.org/x/text/transform"
 
 	"opstool/internal/core/sqlident"
 )
@@ -660,49 +662,100 @@ func xmlEscape(s string) string {
 	return s
 }
 
-// ImportCSVFile 打开 CSV 并按探测编码/分隔符流式回调前 limit 行用于预览。
-func ImportCSVFile(path string) (headers []string, preview [][]string, enc string, delim rune, err error) {
+// errPreviewComplete 仅用于在凑满预览行数后提前结束流式读取。
+var errPreviewComplete = errors.New("preview complete")
+
+// CSVStream 是已探测编码和分隔符的 CSV 逐行读取器；Close 释放文件。
+type CSVStream struct {
+	file     *os.File
+	reader   io.Reader
+	Delim    rune
+	Encoding string
+}
+
+// OpenCSVStream 探测编码/分隔符并返回可按行读取的流。GB18030 使用流式解码，
+// 不会为预览或导入把整个文件读入内存。
+func OpenCSVStream(path string) (*CSVStream, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, nil, "", 0, err
+		return nil, err
 	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, 64*1024))
+	sample := make([]byte, 64*1024)
+	n, err := io.ReadFull(f, sample)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		f.Close()
+		return nil, err
+	}
+	sample = sample[:n]
+	text, enc := DecodeBytes(sample)
+	delim := DetectDelimiter(text)
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		f.Close()
+		return nil, err
+	}
+	var reader io.Reader = f
+	if enc == "GB18030" {
+		reader = transform.NewReader(f, simplifiedchinese.GB18030.NewDecoder())
+	}
+	return &CSVStream{file: f, reader: reader, Delim: delim, Encoding: enc}, nil
+}
+
+// Read 逐行回调（首行作为表头跳过），返回表头。
+func (s *CSVStream) Read(fn func(row []string, line int) error) ([]string, error) {
+	return StreamCSV(s.reader, s.Delim, true, fn)
+}
+
+// Close 关闭底层文件。
+func (s *CSVStream) Close() error { return s.file.Close() }
+
+// ImportCSVFile 打开 CSV 并按探测编码/分隔符流式回填前 50 行用于预览。
+func ImportCSVFile(path string) (headers []string, preview [][]string, enc string, delim rune, err error) {
+	stream, err := OpenCSVStream(path)
 	if err != nil {
 		return nil, nil, "", 0, err
 	}
-	text, enc := DecodeBytes(raw)
-	delim = DetectDelimiter(text)
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return nil, nil, "", 0, err
-	}
-	if strings.HasPrefix(enc, "UTF-8") {
-		if _, err := f.Seek(0, io.SeekStart); err != nil {
-			return nil, nil, "", 0, err
+	defer stream.Close()
+	headers, err = stream.Read(func(row []string, _ int) error {
+		if len(preview) >= 50 {
+			return errPreviewComplete
 		}
-	}
-	// 对于非 UTF-8 编码，先行整体解码后再预览（预览仅前 50 行，内存可控）。
-	if enc == "GB18030" {
-		all, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return nil, nil, enc, delim, rerr
-		}
-		decoded, _ := simplifiedchinese.GB18030.NewDecoder().Bytes(all)
-		headers, err = StreamCSV(strings.NewReader(string(decoded)), delim, true, func(row []string, line int) error {
-			if len(preview) < 50 {
-				preview = append(preview, row)
-			}
-			return nil
-		})
-		return headers, preview, enc, delim, err
-	}
-	headers, err = StreamCSV(f, delim, true, func(row []string, line int) error {
-		if len(preview) < 50 {
-			preview = append(preview, row)
-		}
+		preview = append(preview, append([]string(nil), row...))
 		return nil
 	})
-	return headers, preview, enc, delim, err
+	if errors.Is(err, errPreviewComplete) {
+		err = nil
+	}
+	return headers, preview, stream.Encoding, stream.Delim, err
+}
+
+// PreviewImport 读取 CSV/XLSX 前 limit 行，返回表头、预览行、分隔符和编码。
+// XLSX 的 sheet 为空时读取第一张工作表。
+func PreviewImport(path, sheet string, limit int) (headers []string, rows [][]string, delim rune, encoding string, err error) {
+	if limit < 0 {
+		limit = 0
+	}
+	collect := func(row []string, _ int) error {
+		if len(rows) >= limit {
+			return errPreviewComplete
+		}
+		rows = append(rows, append([]string(nil), row...))
+		return nil
+	}
+	if strings.HasSuffix(strings.ToLower(path), ".xlsx") {
+		headers, err = StreamXLSX(path, sheet, collect)
+	} else {
+		var stream *CSVStream
+		stream, err = OpenCSVStream(path)
+		if err == nil {
+			defer stream.Close()
+			delim, encoding = stream.Delim, stream.Encoding
+			headers, err = stream.Read(collect)
+		}
+	}
+	if errors.Is(err, errPreviewComplete) {
+		err = nil
+	}
+	return
 }
 
 // EnsureDir 为导出路径确保目录存在。

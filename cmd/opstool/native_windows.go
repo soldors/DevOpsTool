@@ -70,6 +70,8 @@ type nativeWindow struct {
 	deps                dependencyState
 	exportCancel        context.CancelFunc
 	sqlEmptyActive      bool
+	pendingFind         string
+	pendingFindNode     string
 	closeConfirmed      bool
 	modal               modalDialog
 	confirm             confirmPopup

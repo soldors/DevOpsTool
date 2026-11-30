@@ -249,6 +249,9 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 			message = ev.Err.Message
 		}
 		if load.command != "" {
+			if d.pendingFindNode == n.id {
+				d.pendingFind, d.pendingFindNode = "", ""
+			}
 			d.setToast(message)
 		} else {
 			n.message = message

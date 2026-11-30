@@ -1864,10 +1864,15 @@ func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
 var setCursorNative = user32.NewProc("SetCursor")
 
 // openDependencyTarget 点击依赖项：优先对象详情，其次按名称查找节点打开定义。
-func (d *nativeWindow) openDependencyTarget(name string) {
+func (d *nativeWindow) openDependencyTarget(name string, keyword ...string) {
 	s := d.app.currentSession()
 	if s == nil || name == "" {
 		return
+	}
+	d.pendingFind, d.pendingFindNode = "", ""
+	find := ""
+	if len(keyword) > 0 {
+		find = strings.TrimSpace(keyword[0])
 	}
 	base := name
 	if idx := strings.LastIndex(base, "."); idx >= 0 {
@@ -1885,9 +1890,29 @@ func (d *nativeWindow) openDependencyTarget(name string) {
 			return
 		}
 		if node.entry.Kind != "" {
+			if find != "" {
+				d.pendingFind, d.pendingFindNode = find, node.id
+			}
 			d.explorerCommand(s, node, "source")
 			return
 		}
 	}
 	d.setToast("对象不在当前已加载的树中：" + name)
+}
+
+// revealPendingFind 在刚打开的源码草稿中选中搜索关键字，完成“命中行”定位。
+func (d *nativeWindow) revealPendingFind(nodeID string) {
+	if d.pendingFind == "" || d.pendingFindNode != nodeID {
+		return
+	}
+	query := d.pendingFind
+	d.pendingFind, d.pendingFindNode = "", ""
+	pane := d.panes[d.sessionID()]
+	if pane == nil {
+		return
+	}
+	for _, match := range findMatches(pane.GetText(), query) {
+		pane.SetSelection(match[0], match[1])
+		return
+	}
 }

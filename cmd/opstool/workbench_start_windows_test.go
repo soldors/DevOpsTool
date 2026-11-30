@@ -22,8 +22,10 @@ func TestWorkbenchStartsWithoutExampleData(t *testing.T) {
 		defer d.sshLive.close()
 	}
 	s := d.app.currentSession()
-	if len(d.app.assets) != 0 || len(d.app.sessions) != 1 || s == nil ||
-		s.text != "" || s.assetID != "" || s.result != nil || len(d.app.history) != 0 {
+	// 18e5e810 起冷启动为 0 标签空态（见 TestV13SQLEmptyLayoutAndCreate），
+	// 首次新建查询才创建空白标签。
+	if len(d.app.assets) != 0 || len(d.app.sessions) != 0 || s != nil ||
+		len(d.app.history) != 0 {
 		t.Fatal("the live SQL workbench opened with prefilled data")
 	}
 	api := d.app.api

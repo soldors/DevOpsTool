@@ -1,6 +1,7 @@
 package datatransfer
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,58 @@ func TestDetectDelimiterAndEncoding(t *testing.T) {
 	}
 	if len(preview) != 1 || preview[0][1] != "值2" {
 		t.Fatalf("preview=%v", preview)
+	}
+}
+
+func TestImportCSVFileStopsAtPreviewLimit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "many.csv")
+	var b strings.Builder
+	b.WriteString("id,name\n")
+	for i := 0; i < 1000; i++ {
+		fmt.Fprintf(&b, "%d,row-%d\n", i, i)
+	}
+	// 第 51 行之后放一个未闭合引号：若仍读完整文件会返回解析错误。
+	b.WriteString("\"unterminated\n")
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	headers, preview, enc, delim, err := ImportCSVFile(path)
+	if err != nil {
+		t.Fatalf("preview should stop before broken tail: %v", err)
+	}
+	if len(headers) != 2 || headers[1] != "name" || enc != "UTF-8" || delim != ',' {
+		t.Fatalf("headers=%v enc=%s delim=%q", headers, enc, delim)
+	}
+	if len(preview) != 50 {
+		t.Fatalf("preview rows=%d want 50", len(preview))
+	}
+}
+
+func TestOpenCSVStreamStreamsGB18030(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gbk.csv")
+	gbk, err := gb18030Bytes("名称,数量\n甲,1\n乙,2\n")
+	if err != nil {
+		t.Skip(err)
+	}
+	if err := os.WriteFile(path, gbk, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stream, err := OpenCSVStream(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	var got [][]string
+	header, err := stream.Read(func(row []string, _ int) error {
+		got = append(got, row)
+		return nil
+	})
+	if err != nil || stream.Encoding != "GB18030" || stream.Delim != ',' {
+		t.Fatalf("err=%v enc=%s delim=%q", err, stream.Encoding, stream.Delim)
+	}
+	if len(header) != 2 || header[0] != "名称" || len(got) != 2 || got[1][0] != "乙" {
+		t.Fatalf("header=%v rows=%v", header, got)
 	}
 }
 
@@ -131,5 +184,27 @@ func TestXLSXStreamRoundTrip(t *testing.T) {
 	}
 	if len(got) != 2 || got[0][1] != "168187419800000001" {
 		t.Fatalf("rows=%v", got)
+	}
+}
+
+func TestPreviewImportXLSXStopsAtLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "many.xlsx")
+	err := WriteXLSXStream(path, "数据", []string{"id", "name"}, func(emit func([]string) error) error {
+		for i := 0; i < 60; i++ {
+			if err := emit([]string{fmt.Sprint(i), fmt.Sprintf("row-%d", i)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers, rows, delim, enc, err := PreviewImport(path, "数据", 10)
+	if err != nil || len(headers) != 2 || headers[0] != "id" || len(rows) != 10 || delim != 0 || enc != "" {
+		t.Fatalf("err=%v headers=%v rows=%d delim=%q enc=%q", err, headers, len(rows), delim, enc)
+	}
+	if rows[9][1] != "row-9" {
+		t.Fatalf("last preview row=%v", rows[9])
 	}
 }

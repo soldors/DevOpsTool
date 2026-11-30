@@ -418,65 +418,27 @@ func (d *nativeWindow) importData(n *explorerNode) {
 	if path == "" {
 		return
 	}
-	var headers []string
-	var rows [][]string
+	var sheets []string
+	sheet := ""
 	if strings.HasSuffix(strings.ToLower(path), ".xlsx") {
-		sheets, err := datatransfer.XLSXSheets(path)
-		if err != nil || len(sheets) == 0 {
+		list, err := datatransfer.XLSXSheets(path)
+		if err != nil || len(list) == 0 {
 			d.setToast("读取 Excel 工作表失败")
 			return
 		}
-		header, err := datatransfer.StreamXLSX(path, sheets[0].Name, func(row []string, line int) error {
-			rows = append(rows, append([]string(nil), row...))
-			return nil
-		})
-		if err != nil {
-			d.setToast("解析 Excel 失败：" + err.Error())
-			return
+		for _, s := range list {
+			sheets = append(sheets, s.Name)
 		}
-		headers = header
-	} else {
-		h, preview, _, _, err := datatransfer.ImportCSVFile(path)
-		if err != nil || len(h) == 0 {
-			d.setToast("解析 CSV 失败")
-			return
-		}
-		headers = h
-		rows = append(rows, preview...)
-		// 读取完整文件（预览只含前 50 行）。
-		f, ferr := os.Open(path)
-		if ferr == nil {
-			decoded := make([]byte, 0)
-			if data, rerr := os.ReadFile(path); rerr == nil {
-				text, _ := datatransfer.DecodeBytes(data)
-				decoded = []byte(text)
-			}
-			_ = decoded
-			rows = rows[:0]
-			delim := datatransfer.DetectDelimiter(strings.Join(headers, ","))
-			if data, rerr := os.ReadFile(path); rerr == nil {
-				text, _ := datatransfer.DecodeBytes(data)
-				delim = datatransfer.DetectDelimiter(text)
-				datatransfer.StreamCSV(strings.NewReader(text), delim, true, func(row []string, line int) error {
-					rows = append(rows, append([]string(nil), row...))
-					return nil
-				})
-			}
-			f.Close()
-		}
+		sheet = sheets[0]
+	}
+	headers, preview, delim, encoding, err := datatransfer.PreviewImport(path, sheet, 50)
+	if err != nil {
+		d.setToast("解析表格失败：" + err.Error())
+		return
 	}
 	if len(headers) == 0 {
 		d.setToast("未识别到表头")
 		return
 	}
-	var sheetNames []string
-	if strings.HasSuffix(strings.ToLower(path), ".xlsx") {
-		if sheets, err := datatransfer.XLSXSheets(path); err == nil {
-			for _, s := range sheets {
-				sheetNames = append(sheetNames, s.Name)
-			}
-		}
-	}
-	d.openImportWizard(n, path, headers, rows, sheetNames)
-	return
+	d.openImportWizard(n, path, headers, preview, sheets, delim, encoding, -1)
 }

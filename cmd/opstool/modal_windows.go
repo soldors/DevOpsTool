@@ -79,7 +79,10 @@ type modalDialog struct {
 	wizardNode      *explorerNode
 	wizardHeaders   []string
 	wizardPreview   [][]string
-	wizardRows      [][]string
+	wizardDelim     rune
+	wizardEncoding  string
+	wizardTotal     int
+	wizardErrCount  int
 	wizardSheets    []string
 	wizardSheet     int
 	wizardTypes     []string
@@ -592,7 +595,7 @@ func (d *nativeWindow) modalAccept() {
 		if m.searchSel >= 0 && m.searchSel < len(m.searchHits) {
 			hit := m.searchHits[m.searchSel]
 			d.closeModal()
-			d.openDependencyTarget(hit.Qualified)
+			d.openDependencyTarget(hit.Qualified, hit.Keyword)
 		}
 		return
 	}
@@ -648,7 +651,14 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		}
 	case m.wizardStep == 0:
 		p.textLeft(dc, box(px(24), contentTop, r.Right-px(48), px(20)), p.body, pal.Text, "文件："+m.wizardPath)
-		sheetLabel := "工作表/格式：CSV（自动探测）"
+		sheetLabel := "CSV（自动探测）"
+		if m.wizardEncoding != "" {
+			delim := string(m.wizardDelim)
+			if m.wizardDelim == '\t' {
+				delim = "TAB"
+			}
+			sheetLabel = "CSV · " + m.wizardEncoding + " · 分隔符 " + delim
+		}
 		if len(m.wizardSheets) > 0 {
 			sheetLabel = "工作表：" + m.wizardSheets[m.wizardSheet]
 		}

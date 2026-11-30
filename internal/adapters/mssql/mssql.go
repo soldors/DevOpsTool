@@ -18,6 +18,7 @@ import (
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/datatransfer"
 )
 
 // Adapter 是 SQL Server 只读目录适配器（实现 connect.Dialer 与 browse.ExplorerCatalogReader）。
@@ -946,8 +947,8 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	return count, rows.Err()
 }
 
-// ImportRows 事务批量参数化导入（SQL Server @pN 占位符）。
-func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+// ImportRowsStream 流式批量参数化导入（SQL Server @pN 占位符）。
+func (a *Adapter) ImportRowsStream(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string), rowError func(line int, err error), rows func(yield func(row []string, line int) error) error) (int, error) {
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return 0, err
@@ -959,69 +960,21 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 			return 0, err
 		}
 	}
-	if batch < 1 {
-		batch = 500
-	}
-	written, skipped := 0, 0
-	for start := 0; start < len(rows); start += batch {
-		end := min(len(rows), start+batch)
-		var b strings.Builder
-		b.WriteString("INSERT INTO " + qualified + " (")
-		for i, col := range columns {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString("[" + strings.ReplaceAll(col, "]", "]]") + "]")
-		}
-		b.WriteString(") VALUES ")
-		args := make([]any, 0, (end-start)*len(columns))
-		argN := 1
-		for r := start; r < end; r++ {
-			if r > start {
-				b.WriteString(", ")
-			}
-			b.WriteString("(")
-			for ci := range columns {
-				if ci > 0 {
-					b.WriteString(", ")
-				}
-				b.WriteString(fmt.Sprintf("@p%d", argN))
-				argN++
-				v := ""
-				if ci < len(rows[r]) {
-					v = rows[r][ci]
-				}
-				if v == "" {
-					args = append(args, nil)
-				} else {
-					args = append(args, v)
-				}
-			}
-			b.WriteString(")")
-		}
-		var execErr error
+	written, err := datatransfer.ImportStream(ctx, mssqlImportExecer{tx: tx, db: db}, datatransfer.ImportOptions{
+		Dialect:         "mssql",
+		Qualified:       qualified,
+		Columns:         columns,
+		Batch:           batch,
+		UseTx:           useTx,
+		ContinueOnError: continueOnError,
+		Progress:        progress,
+		RowError:        rowError,
+	}, rows)
+	if err != nil {
 		if tx != nil {
-			_, execErr = tx.ExecContext(ctx, b.String(), args...)
-		} else {
-			_, execErr = db.ExecContext(ctx, b.String(), args...)
+			_ = tx.Rollback()
 		}
-		if execErr != nil {
-			skipped += end - start
-			if progress != nil {
-				progress(written, skipped, execErr.Error())
-			}
-			if !continueOnError {
-				if tx != nil {
-					_ = tx.Rollback()
-				}
-				return written, execErr
-			}
-			continue
-		}
-		written += end - start
-		if progress != nil {
-			progress(written, skipped, "")
-		}
+		return written, err
 	}
 	if tx != nil {
 		if err := tx.Commit(); err != nil {
@@ -1030,3 +983,49 @@ func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets,
 	}
 	return written, nil
 }
+
+// ImportRows 兼容整片行导入：复用流式实现，源行号从 1 开始。
+func (a *Adapter) ImportRows(ctx context.Context, t core.Target, s core.Secrets, qualified string, columns []string, rows [][]string, batch int, useTx bool, continueOnError bool, progress func(done, skipped int, msg string)) (int, error) {
+	return a.ImportRowsStream(ctx, t, s, qualified, columns, batch, useTx, continueOnError, progress, nil, func(yield func(row []string, line int) error) error {
+		for i, row := range rows {
+			if err := yield(row, i+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// mssqlImportExecer 把 database/sql 事务/连接适配为导入执行面。
+type mssqlImportExecer struct {
+	tx *sql.Tx
+	db *sql.DB
+}
+
+func (e mssqlImportExecer) Exec(ctx context.Context, query string, args ...any) error {
+	if e.tx != nil {
+		_, err := e.tx.ExecContext(ctx, query, args...)
+		return err
+	}
+	_, err := e.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+func (e mssqlImportExecer) Savepoint(ctx context.Context, name string) error {
+	if e.tx == nil {
+		return nil
+	}
+	_, err := e.tx.ExecContext(ctx, "SAVE TRANSACTION "+name)
+	return err
+}
+
+func (e mssqlImportExecer) RollbackTo(ctx context.Context, name string) error {
+	if e.tx == nil {
+		return nil
+	}
+	_, err := e.tx.ExecContext(ctx, "ROLLBACK TRANSACTION "+name)
+	return err
+}
+
+// Release SQL Server 无需显式释放保存点。
+func (e mssqlImportExecer) Release(ctx context.Context, name string) error { return nil }
