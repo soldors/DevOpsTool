@@ -535,6 +535,14 @@ func (s *Store) plannedArchiveSources(j *rotateJournal) []string {
 
 // recoverRotationLocked 打开存储时完成被打断的轮转（可重入、幂等）。
 func (s *Store) recoverRotationLocked() error {
+	// G110：恢复材料按路径条目本身判定在场，并在任何读取/清理/改名
+	// 之前核验类型——悬空联接、链接、目录或无法核验 → ErrStorage，
+	// 保留日志与现场，不创建新活动文件。
+	for _, p := range []string{s.rotateJournalPath(), s.rotatePendingPath(), s.rotateRetiringPath()} {
+		if err := s.verifyRecoveryMaterial(p); err != nil {
+			return err
+		}
+	}
 	// 残留的日志临时文件不是恢复材料（决策只读正式日志）；尽力清理。
 	if err := os.Remove(s.rotateJournalTmpPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
 		_ = err // 清理失败不影响恢复正确性
@@ -543,10 +551,40 @@ func (s *Store) recoverRotationLocked() error {
 	if err == nil {
 		return s.recoverFromJournal(data)
 	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法读取轮转日志，已保留现场", err)
+	if errors.Is(err, os.ErrNotExist) {
+		// 无日志 → 旧版 .pending/.retiring 布局推断（材料类型已在入口
+		// 核验；悬空条目在此之前已被拒绝，不会落入本分支）。
+		return s.recoverLegacyRotationLocked()
 	}
-	return s.recoverLegacyRotationLocked()
+	// G110：日志条目已核验为普通文件——读取失败是证据问题而非缺失，
+	// 保留现场（不再把悬空条目的读取失败当"日志缺失"落入旧版推断）。
+	return core.NewError(core.ErrStorage, "audit.rotate", "无法读取轮转日志，已保留现场", err)
+}
+
+// verifyRecoveryMaterial 核验单个恢复材料条目：在场（按条目本身）且为
+// 普通文件（G110）；缺失返回 nil（合法），悬空联接/链接/目录/无法核验
+// 返回 ErrStorage。
+func (s *Store) verifyRecoveryMaterial(p string) error {
+	fi, err := os.Lstat(p)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return core.NewError(core.ErrStorage, "audit.rotate",
+			"恢复材料无法核验（"+filepath.Base(p)+"），已保留现场", err)
+	}
+	if !fi.Mode().IsRegular() {
+		kind := "非普通文件"
+		switch {
+		case fi.IsDir():
+			kind = "目录"
+		case fi.Mode()&os.ModeSymlink != 0:
+			kind = "链接（含悬空联接）"
+		}
+		return core.NewError(core.ErrStorage, "audit.rotate",
+			"恢复材料不是普通文件（"+filepath.Base(p)+": "+kind+"），已保留现场，请人工核对后处理", nil)
+	}
+	return nil
 }
 
 // recoverFromJournal 按预写日志恢复：提交前中断 → 精确回滚；提交后
@@ -632,14 +670,10 @@ func (s *Store) recoverFromJournal(data []byte) error {
 func (s *Store) recoverLegacyRotationLocked() error {
 	pending := s.rotatePendingPath()
 	retiring := s.rotateRetiringPath()
-	pendingHas, err := fileExists(pending)
-	if err != nil {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法读取暂存文件信息", err)
-	}
-	retiringHas, err := fileExists(retiring)
-	if err != nil {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法读取恢复材料信息", err)
-	}
+	// G110：材料在场按条目本身判定（悬空条目也算在场；类型已由恢复
+	// 入口统一核验为普通文件）。
+	pendingHas := recoveryEntryPresent(pending)
+	retiringHas := recoveryEntryPresent(retiring)
 	if !pendingHas && !retiringHas {
 		return nil // 无恢复现场
 	}
