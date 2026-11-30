@@ -111,6 +111,9 @@ func TestRunImportUIPreflightConfirmRun(t *testing.T) {
 	if runner.request.Plan == nil || runner.request.Confirmation == nil {
 		t.Fatalf("runner did not receive plan/confirmation: %+v", runner.request)
 	}
+	if runner.calls != 1 {
+		t.Fatalf("unchanged preview should run exactly once, calls=%d", runner.calls)
+	}
 	if runner.request.Plan.Table() != "target" || runner.request.Plan.Schema() != "public" || runner.request.Plan.Mode() != datatransfer.ModeCreate {
 		t.Fatalf("plan target/mode = %s.%s %v", runner.request.Plan.Schema(), runner.request.Plan.Table(), runner.request.Plan.Mode())
 	}

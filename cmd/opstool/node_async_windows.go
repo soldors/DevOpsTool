@@ -409,6 +409,8 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 	expectedHeaders := append([]string(nil), d.modal.wizardHeaders...)
 	expectedFingerprint := d.modal.wizardPreviewFingerprint
 	expectedSignature := d.modal.wizardPreviewSignature
+	expectedTableFingerprint := d.modal.wizardPreviewTableFingerprint
+	transaction := condImportTransaction(mode, perBatch)
 	target, ok := d.importTargetForNode(n)
 	if !ok {
 		d.failImport("连接不存在", nil)
@@ -464,14 +466,15 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			Mapping: mapping, NewColumns: newColumns,
 			PreviewLimit: 50, BatchRows: batch,
 			EmptyStrings: datatransfer.EmptyAsNull,
-			Transaction:  condImportTransaction(mode, perBatch),
+			Transaction:  transaction,
 		})
 		if err != nil {
 			d.postToUI(func() { d.failImport("预检失败", err) })
 			return
 		}
-		if plan.SourceFingerprint() != expectedFingerprint || currentSignature != expectedSignature {
-			summary := importTargetSummary(target, schema, table)
+		if plan.SourceFingerprint() != expectedFingerprint || currentSignature != expectedSignature ||
+			(expectedTableFingerprint != "" && plan.TableFingerprint() != expectedTableFingerprint) {
+			summary := importApprovalSummary(target, schema, table, transaction, plan.TableFingerprint())
 			d.postToUI(func() {
 				m := &d.modal
 				if !m.open || m.kind != modalWizard {
@@ -485,9 +488,10 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 				}
 				m.wizardPreviewFingerprint = plan.SourceFingerprint()
 				m.wizardPreviewSignature = currentSignature
+				m.wizardPreviewTableFingerprint = plan.TableFingerprint()
 				m.wizardPlan, m.wizardConfirm = plan, nil
 				m.wizardBusy = false
-				m.wizardTerminal = fmt.Sprintf("[需确认] 目标、源内容或导入设置已变化（%s），预览已刷新，请再次点击“开始导入”", summary)
+				m.wizardTerminal = fmt.Sprintf("[需确认] 目标、源内容、表结构或导入设置已变化（%s），预览已刷新，请再次点击“开始导入”", summary)
 				m.wizardLog = append(m.wizardLog, m.wizardTerminal)
 				invalidatePopup(m.hwnd, nil)
 			})
@@ -530,6 +534,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			}
 			m.wizardPlan = plan
 			m.wizardConfirm = confirmation
+			m.wizardPreviewTableFingerprint = plan.TableFingerprint()
 			m.wizardHeaders = plan.Headers()
 			preview := plan.Preview()
 			m.wizardPreview = make([][]string, len(preview))
@@ -537,7 +542,9 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 				m.wizardPreview[i] = append([]string(nil), preview[i].Values...)
 			}
 			planID := plan.ID()
-			m.wizardLog = append(m.wizardLog, fmt.Sprintf("预检通过：%d 行 · 空行 %d · 计划 %x", plan.RowRange().Count, plan.BlankRows(), planID[:4]))
+			m.wizardLog = append(m.wizardLog, fmt.Sprintf("预检通过：%d 行 · 空行 %d · 计划 %x · %s · 表结构 %s",
+				plan.RowRange().Count, plan.BlankRows(), planID[:4], importTransactionShort(plan.Transaction()),
+				shortTableFingerprint(plan.TableFingerprint())))
 			invalidatePopup(m.hwnd, nil)
 		})
 		result, runErr := runner.RunImport(ctx, datatransfer.ImportRequest{Plan: plan, Confirmation: confirmation, Secrets: secrets},
@@ -610,6 +617,43 @@ func condImportTransaction(mode datatransfer.ImportMode, perBatch bool) datatran
 		return datatransfer.TransactionPerBatch
 	}
 	return datatransfer.TransactionFull
+}
+
+// wizardTransaction 返回当前向导选项实际会使用的事务模式；与 startWizardImport
+// 传给 Core 的选择保持一致。
+func wizardTransaction(m *modalDialog) datatransfer.TransactionMode {
+	if m == nil {
+		return datatransfer.TransactionFull
+	}
+	mode := datatransfer.ModeCreate
+	if m.wizardAppend {
+		mode = datatransfer.ModeAppend
+		if m.wizardClear {
+			mode = datatransfer.ModeReplace
+		}
+	}
+	return condImportTransaction(mode, !m.wizardTx)
+}
+
+func importTransactionShort(tx datatransfer.TransactionMode) string {
+	if tx == datatransfer.TransactionPerBatch {
+		return "逐批提交"
+	}
+	return "完整事务"
+}
+
+func importTransactionSemantics(tx datatransfer.TransactionMode) string {
+	if tx == datatransfer.TransactionPerBatch {
+		return "逐批提交（每批独立提交，取消或失败不会回滚已提交批次）"
+	}
+	return "完整事务（取消或失败回滚本次写入）"
+}
+
+func shortTableFingerprint(fingerprint string) string {
+	if len(fingerprint) > 12 {
+		return fingerprint[:12]
+	}
+	return fingerprint
 }
 
 func sameImportHeaders(left, right []string) bool {
@@ -706,6 +750,7 @@ func (d *nativeWindow) openImportWizard(n *explorerNode, path string, headers []
 	m.wizardWrite = false
 	m.wizardPlan = nil
 	m.wizardConfirm = nil
+	m.wizardPreviewTableFingerprint = ""
 	m.wizardPhase = datatransfer.ImportPreparing
 	m.wizardStaged, m.wizardCommitted = 0, 0
 	m.wizardFailed, m.wizardUnknown = 0, 0
@@ -1006,6 +1051,14 @@ func importTargetSummary(target core.Target, schema, table string) string {
 	return strings.Join(parts, " · ")
 }
 
+func importApprovalSummary(target core.Target, schema, table string, tx datatransfer.TransactionMode, tableFingerprint string) string {
+	parts := []string{importTargetSummary(target, schema, table), importTransactionSemantics(tx)}
+	if fp := shortTableFingerprint(tableFingerprint); fp != "" {
+		parts = append(parts, "表结构 "+fp)
+	}
+	return strings.Join(parts, " · ")
+}
+
 // wizardTargetSummary 是向导“开始导入”页展示的当前目标，不含任何凭据值。
 func (d *nativeWindow) wizardTargetSummary(m *modalDialog) string {
 	if m == nil {
@@ -1016,7 +1069,12 @@ func (d *nativeWindow) wizardTargetSummary(m *modalDialog) string {
 		return ""
 	}
 	table := strings.TrimSpace(d.modalValue())
-	return importTargetSummary(target, d.wizardImportSchema(m.wizardNode), table)
+	parts := []string{importTargetSummary(target, d.wizardImportSchema(m.wizardNode), table),
+		importTransactionShort(wizardTransaction(m))}
+	if fp := shortTableFingerprint(m.wizardPreviewTableFingerprint); fp != "" {
+		parts = append(parts, "表结构 "+fp)
+	}
+	return strings.Join(parts, " · ")
 }
 
 // wizardImportSignature 兼容测试与向导初始化路径：按当前资产快照计算绑定。
@@ -1044,8 +1102,8 @@ func wizardImportSignatureFor(m *modalDialog, table, schema string, target core.
 		string(target.AssetID), target.AssetName, string(target.Environment), string(target.Driver),
 		target.Host, target.Port, target.Database, string(target.CredentialRef),
 		target.ConnectUser, target.TLSMode, target.ReadOnly)
-	fmt.Fprintf(&b, "%q\x1f%q\x1f%q\x1f%q\x1f%t\x1f%t\x1f%t\x1f",
-		schema, table, sheet, m.wizardPath,
+	fmt.Fprintf(&b, "%q\x1f%q\x1f%q\x1f%q\x1f%d\x1f%t\x1f%t\x1f%t\x1f",
+		schema, table, sheet, m.wizardPath, int(wizardTransaction(m)),
 		m.wizardAppend, m.wizardClear, m.wizardWrite)
 	for i, h := range m.wizardHeaders {
 		include := i < len(m.wizardInclude) && m.wizardInclude[i]

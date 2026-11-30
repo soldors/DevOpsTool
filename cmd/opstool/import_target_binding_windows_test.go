@@ -158,6 +158,78 @@ func TestWizardClearApprovalDoesNotCrossSchemaForSameTable(t *testing.T) {
 	}
 }
 
+func TestWizardTransactionChangeRequiresSecondApproval(t *testing.T) {
+	d, _, _, runner, source := prepareWizardImportBinding(t, datatransfer.ModeAppend, false)
+	d.modal.wizardMap = []int{0, 1}
+	bindWizardPreviewForTest(t, d, source, "orders")
+	d.modal.wizardTx = false
+	d.startWizardImport()
+	waitWizardSettled(d, 5*time.Second)
+	if runner.calls != 0 || d.modal.wizardConfirm != nil {
+		t.Fatalf("transaction change reused old approval: calls=%d confirm=%v", runner.calls, d.modal.wizardConfirm)
+	}
+	if !strings.Contains(d.modal.wizardTerminal, "需确认") || !strings.Contains(d.modal.wizardTerminal, "逐批提交") ||
+		!strings.Contains(d.modal.wizardTerminal, "不会回滚已提交批次") {
+		t.Fatalf("per-batch semantics not shown: %q", d.modal.wizardTerminal)
+	}
+	if d.modal.wizardPlan == nil {
+		t.Fatal("missing refreshed plan")
+	}
+	if got := d.modal.wizardPlan.Transaction(); got != datatransfer.TransactionPerBatch {
+		t.Fatalf("refreshed plan transaction=%v", got)
+	}
+	d.startWizardImport()
+	waitWizardSettled(d, 5*time.Second)
+	if runner.calls != 1 || runner.request.Plan == nil || runner.request.Confirmation == nil {
+		t.Fatalf("second approval did not run once: calls=%d", runner.calls)
+	}
+	if got := runner.request.Plan.Transaction(); got != datatransfer.TransactionPerBatch {
+		t.Fatalf("run transaction=%v", got)
+	}
+}
+
+func TestWizardTableFingerprintChangeAfterPromptRequiresAnotherApproval(t *testing.T) {
+	d, _, _, runner, source := prepareWizardImportBinding(t, datatransfer.ModeAppend, false)
+	d.modal.wizardMap = []int{0, 1}
+	bindWizardPreviewForTest(t, d, source, "orders")
+	// 模拟第一次预检发现绑定变化：刷新确认页并记录表结构指纹。
+	d.modal.wizardPreviewSignature = ""
+	d.startWizardImport()
+	waitWizardSettled(d, 5*time.Second)
+	if runner.calls != 0 || d.modal.wizardPlan == nil || d.modal.wizardConfirm != nil {
+		t.Fatalf("first refresh state: calls=%d terminal=%q", runner.calls, d.modal.wizardTerminal)
+	}
+	previous := d.modal.wizardPlan.TableFingerprint()
+	if previous == "" || d.modal.wizardPreviewTableFingerprint != previous {
+		t.Fatalf("table fingerprint not bound to confirmation: plan=%q bound=%q", previous, d.modal.wizardPreviewTableFingerprint)
+	}
+	inspector := d.importInspector.(fakeImportInspector)
+	inspector.description.Columns = append([]datatransfer.TableColumn(nil), inspector.description.Columns...)
+	inspector.description.Columns[1].Nullable = false
+	d.importInspector = inspector
+	d.startWizardImport()
+	waitWizardSettled(d, 5*time.Second)
+	if runner.calls != 0 || d.modal.wizardConfirm != nil {
+		t.Fatalf("schema drift reused approval: calls=%d confirm=%v", runner.calls, d.modal.wizardConfirm)
+	}
+	if !strings.Contains(d.modal.wizardTerminal, "需确认") || d.modal.wizardPlan == nil {
+		t.Fatalf("schema drift did not return to confirmation: %q", d.modal.wizardTerminal)
+	}
+	refreshed := d.modal.wizardPlan.TableFingerprint()
+	if refreshed == previous || d.modal.wizardPreviewTableFingerprint != refreshed {
+		t.Fatalf("schema fingerprint not refreshed: before=%q after=%q bound=%q",
+			previous, refreshed, d.modal.wizardPreviewTableFingerprint)
+	}
+	d.startWizardImport()
+	waitWizardSettled(d, 5*time.Second)
+	if runner.calls != 1 || runner.request.Plan == nil || runner.request.Confirmation == nil {
+		t.Fatalf("stable fingerprint did not run once: calls=%d", runner.calls)
+	}
+	if got := runner.request.Plan.TableFingerprint(); got != refreshed {
+		t.Fatalf("run fingerprint=%q want %q", got, refreshed)
+	}
+}
+
 type mutatingTargetInspector struct {
 	store *assets.Store
 	host  string

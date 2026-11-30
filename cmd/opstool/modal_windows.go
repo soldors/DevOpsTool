@@ -104,9 +104,11 @@ type modalDialog struct {
 	wizardTerminal           string
 	wizardPreviewFingerprint datatransfer.SourceFingerprint
 	wizardPreviewSignature   string
-	wizardLog                []string
-	wizardBusy               bool
-	wizardLogScroll          int
+	// wizardPreviewTableFingerprint 是用户已确认的目标表结构；空串表示首次预检前尚未展示。
+	wizardPreviewTableFingerprint string
+	wizardLog                     []string
+	wizardBusy                    bool
+	wizardLogScroll               int
 }
 
 var (
