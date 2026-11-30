@@ -121,6 +121,21 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	}
 	if d.deps.Active {
 		sectionTitle("依赖关系 · " + d.deps.Object)
+		// 顶部动作：刷新 / 复制 Markdown
+		btnW := px(58)
+		copyR := box(r.Right-px(16)-btnW, r.Top+px(45), btnW, px(22))
+		refreshR := box(copyR.Left-px(6)-px(52), copyR.Top, px(52), px(22))
+		for _, btn := range []struct {
+			rect wapi.RECT
+			text string
+		}{{refreshR, "刷新"}, {copyR, "复制"}} {
+			if d.hoverIn(btn.rect) {
+				aaFillRoundRect(dc, p, btn.rect, px(4), c.Hover)
+			}
+			p.textCenter(dc, btn.rect, p.status, c.Text, btn.text)
+		}
+		d.hits.addFocus(refreshR, act("deps-refresh", d.deps.NodeID, 0), "刷新依赖关系")
+		d.hits.addFocus(copyR, act("deps-copy", d.deps.NodeID, 0), "复制依赖清单 Markdown")
 		drawDep := func(title string, rows []dependencyRow, empty string) {
 			p.textLeft(dc, box(x, y, innerW, px(20)), p.tableHead, c.Muted, title)
 			y += px(24)
@@ -140,6 +155,7 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 					aaFillRoundRect(dc, p, card, px(5), c.Hover)
 				}
 				p.textLeft(dc, box(card.Left+px(8), card.Top, innerW-px(16), px(24)), p.body, c.Text, row.Name)
+				d.hits.addFocus(card, act("dep-open", row.Name, 0), "查看 "+row.Name)
 				if row.Type != "" {
 					p.textRight(dc, box(card.Left, card.Top, innerW-px(8), px(24)), p.status, c.Muted, row.Type)
 				}

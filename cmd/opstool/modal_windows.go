@@ -5,6 +5,7 @@ package main
 import (
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -16,29 +17,36 @@ type modalKind uint8
 const (
 	modalInput modalKind = iota + 1
 	modalStrong
+	modalSearch
 )
 
 type modalDialog struct {
-	hwnd       uintptr
-	edit       uintptr
-	open       bool
-	kind       modalKind
-	title      string
-	subtitle   string
-	checkLabel string
-	checked    bool
-	preview    string
-	dangerHint string
-	okLabel    string
-	okRect     wapi.RECT
-	noRect     wapi.RECT
-	checkRect  wapi.RECT
-	hover      int
-	altLabel   string
-	altRect    wapi.RECT
-	onAlt      func(value string)
-	require    string
-	onOK       func(value string, checked bool)
+	hwnd        uintptr
+	edit        uintptr
+	open        bool
+	kind        modalKind
+	title       string
+	subtitle    string
+	checkLabel  string
+	checked     bool
+	preview     string
+	dangerHint  string
+	okLabel     string
+	okRect      wapi.RECT
+	noRect      wapi.RECT
+	checkRect   wapi.RECT
+	hover       int
+	altLabel    string
+	altRect     wapi.RECT
+	onAlt       func(value string)
+	require     string
+	onOK        func(value string, checked bool)
+	searchHits  []searchHit
+	searchSel   int
+	searchBusy  bool
+	searchNode  *explorerNode
+	searchTimer *time.Timer
+	searchRects []wapi.RECT
 }
 
 var (
@@ -77,6 +85,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalStrong {
 		height = d.px(330)
 	}
+	if kind == modalSearch {
+		width, height = d.px(760), d.px(520)
+	}
 	var main wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
@@ -87,8 +98,12 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		return
 	}
 	module := wapi.GetModuleHandleW("")
+	editY := int32(d.px(104))
+	if kind == modalSearch {
+		editY = d.px(74)
+	}
 	edit := wapi.CreateWindowEx(0x00000200 /*WS_EX_CLIENTEDGE*/, "EDIT", "",
-		0x50000000|0x0004 /*WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL*/, d.px(24), d.px(104),
+		0x50000000|0x0004 /*WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL*/, d.px(24), editY,
 		width-d.px(48), d.px(28), hwnd, 0, module, 0)
 	if edit != 0 {
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value))))
@@ -96,6 +111,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	}
 	d.modal = modalDialog{hwnd: hwnd, edit: edit, open: true, kind: kind, title: title, subtitle: subtitle,
 		checkLabel: checkLabel, checked: checked, preview: preview, require: require, okLabel: okLabel, onOK: onOK}
+	if kind == modalSearch {
+		d.modal.okLabel = "打开"
+	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	showWindowNative.Call(hwnd, 5)
@@ -140,12 +158,17 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	if m.kind == modalStrong {
 		r = box(0, 0, d.px(460), d.px(330))
 	}
+	if m.kind == modalSearch {
+		r = box(0, 0, d.px(760), d.px(520))
+	}
 	p.fillRect(dc, r, pal.Surface)
 	aaFillRoundRect(dc, p, r, px(10), pal.Surface)
 	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
 	p.textLeft(dc, box(px(24), px(18), r.Right-px(48), px(24)), p.panelTitle, pal.Text, m.title)
 	p.textLeft(dc, box(px(24), px(48), r.Right-px(48), px(20)), p.status, pal.Text3, m.subtitle)
-	p.textLeft(dc, box(px(24), px(80), r.Right-px(48), px(18)), p.status, pal.Text2, "对象名称")
+	if m.kind != modalSearch {
+		p.textLeft(dc, box(px(24), px(80), r.Right-px(48), px(18)), p.status, pal.Text2, "对象名称")
+	}
 	if m.checkLabel != "" {
 		m.checkRect = box(px(24), px(144), r.Right-px(48), px(22))
 		boxR := box(px(24), px(148), px(14), px(14))
@@ -243,6 +266,19 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case 0x0202:
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.modal.kind == modalSearch {
+				for i, rect := range d.modal.searchRects {
+					if inside(rect, x, y) {
+						if d.modal.searchSel == i {
+							d.modalAccept()
+						} else {
+							d.modal.searchSel = i
+							invalidatePopup(hwnd, nil)
+						}
+						return 0
+					}
+				}
+			}
 			if inside(d.modal.checkRect, x, y) && d.modal.checkLabel != "" {
 				d.modal.checked = !d.modal.checked
 				invalidatePopup(hwnd, nil)
@@ -287,10 +323,34 @@ func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 			return 0
 		}
 	}
-	if msg == 0x0300 { // WM_CHAR：强确认实时校验
+	if msg == 0x0300 { // WM_CHAR
 		if d, ok := modalOwners.Load(ref); ok {
 			if nw, _ := d.(*nativeWindow); nw != nil {
-				invalidatePopup(nw.modal.hwnd, nil)
+				if nw.modal.kind == modalSearch {
+					nw.scheduleGlobalSearch()
+				} else {
+					invalidatePopup(nw.modal.hwnd, nil)
+				}
+			}
+		}
+	}
+	if msg == 0x0100 { // WM_KEYDOWN：搜索列表上下/回车
+		if d, ok := modalOwners.Load(ref); ok {
+			if nw, _ := d.(*nativeWindow); nw != nil && nw.modal.kind == modalSearch {
+				switch wParam {
+				case 0x26:
+					if nw.modal.searchSel > 0 {
+						nw.modal.searchSel--
+						invalidatePopup(nw.modal.hwnd, nil)
+					}
+					return 0
+				case 0x28:
+					if nw.modal.searchSel < len(nw.modal.searchHits)-1 {
+						nw.modal.searchSel++
+						invalidatePopup(nw.modal.hwnd, nil)
+					}
+					return 0
+				}
 			}
 		}
 	}
@@ -305,6 +365,14 @@ func (d *nativeWindow) modalAccept() {
 	}
 	value := d.modalValue()
 	if m.kind == modalStrong && !strongNameMatches(value, m.require) {
+		return
+	}
+	if m.kind == modalSearch {
+		if m.searchSel >= 0 && m.searchSel < len(m.searchHits) {
+			hit := m.searchHits[m.searchSel]
+			d.closeModal()
+			d.openDependencyTarget(hit.Qualified)
+		}
 		return
 	}
 	d.closeModal()

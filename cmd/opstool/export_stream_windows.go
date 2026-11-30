@@ -140,11 +140,11 @@ func (d *nativeWindow) exportTableStream(n *explorerNode, format string) {
 				d.setToast("导出失败：" + fileErr.Error())
 				return
 			}
+			msg := fmt.Sprintf("已导出 %d 行", count)
 			if st, err := os.Stat(path); err == nil {
-				d.setToast(fmt.Sprintf("已导出 %d 行到 %s（%.1f KB）", count, name, float64(st.Size())/1024))
-			} else {
-				d.setToast(fmt.Sprintf("已导出 %d 行", count))
+				msg = fmt.Sprintf("已导出 %d 行到 %s（%.1f KB）", count, name, float64(st.Size())/1024)
 			}
+			d.showFolderConfirm(path, msg)
 		})
 	}()
 }

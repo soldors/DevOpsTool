@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/adapters/mssql"
 	"opstool/internal/adapters/postgres"
@@ -96,6 +99,10 @@ type dependencyRow struct {
 
 type dependencyState struct {
 	Active       bool
+	NodeID       string
+	AssetID      string
+	Database     string
+	Schema       string
 	Loading      bool
 	Object       string
 	ReferencedBy []dependencyRow
@@ -108,7 +115,8 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 	if n == nil {
 		return
 	}
-	d.deps = dependencyState{Active: true, Loading: true, Object: n.label}
+	d.deps = dependencyState{Active: true, Loading: true, Object: n.label,
+		NodeID: n.id, AssetID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
 	d.app.inspector = true
 	d.relayout()
 	d.invalidate()
@@ -223,4 +231,147 @@ func (d *nativeWindow) exportDictionaryCatalog(n *explorerNode) {
 		})
 	}()
 
+}
+
+// searchHit 全局搜索结果。
+type searchHit struct {
+	Kind      string
+	Qualified string
+	Name      string
+	Detail    string
+}
+
+// openGlobalSearch 打开 760x520 全局搜索弹窗。
+func (d *nativeWindow) openGlobalSearch(n *explorerNode) {
+	if n == nil {
+		return
+	}
+	d.showModal(modalSearch, "全局搜索 · 表 / 列 / 源码", d.nodeContextLabel(n), "", "", false, "", "", "打开", nil)
+	if !d.modal.open {
+		return
+	}
+	d.modal.searchNode = n
+}
+
+// scheduleGlobalSearch 250ms 防抖。
+func (d *nativeWindow) scheduleGlobalSearch() {
+	m := &d.modal
+	if m.kind != modalSearch || m.searchNode == nil {
+		return
+	}
+	if m.searchTimer != nil {
+		m.searchTimer.Stop()
+	}
+	m.searchTimer = time.AfterFunc(250*time.Millisecond, func() {
+		d.postToUI(func() { d.runGlobalSearch() })
+	})
+}
+
+// runGlobalSearch 执行搜索并刷新弹窗列表。
+func (d *nativeWindow) runGlobalSearch() {
+	m := &d.modal
+	if !m.open || m.kind != modalSearch || m.searchNode == nil {
+		return
+	}
+	keyword := strings.TrimSpace(d.modalValue())
+	if keyword == "" {
+		m.searchHits = nil
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	n := m.searchNode
+	dialect := d.nodeDialect(n)
+	sql := sqlident.SearchSQL(dialect, keyword, true, true, true, false)
+	m.searchBusy = true
+	invalidatePopup(m.hwnd, nil)
+	go func() {
+		var hits []searchHit
+		err := d.streamNodeRows(d.live.ctx, n, sql, func(cols, row []string) error {
+			hit := searchHit{}
+			for i, c := range cols {
+				if i >= len(row) {
+					continue
+				}
+				switch strings.ToLower(c) {
+				case "kind":
+					hit.Kind = row[i]
+				case "qualified":
+					hit.Qualified = row[i]
+				case "name":
+					hit.Name = row[i]
+				case "detail":
+					hit.Detail = row[i]
+				}
+			}
+			hits = append(hits, hit)
+			return nil
+		})
+		d.postToUI(func() {
+			m = &d.modal
+			if !m.open || m.kind != modalSearch {
+				return
+			}
+			m.searchBusy = false
+			if err != nil {
+				d.setToast("搜索失败：" + err.Error())
+				return
+			}
+			m.searchHits = hits
+			m.searchSel = 0
+			invalidatePopup(m.hwnd, nil)
+		})
+	}()
+}
+
+// paintSearch 绘制搜索弹窗内容。
+func (d *nativeWindow) paintSearch(dc uintptr, r wapi.RECT, p nativePainter, pal wsPalette, px func(int32) int32) {
+	m := &d.modal
+	p.textLeft(dc, box(px(24), px(18), r.Right-px(48), px(24)), p.panelTitle, pal.Text, m.title)
+	p.textLeft(dc, box(px(24), px(46), r.Right-px(48), px(20)), p.status, pal.Text3, m.subtitle)
+	// 范围胶囊（静态全选提示）
+	p.textLeft(dc, box(px(24), px(110), r.Right-px(48), px(18)), p.status, pal.Text3, "范围：表/视图名 · 列名 · 存储过程/函数源码（默认全选）")
+	left := box(px(20), px(134), px(410), r.Bottom-px(190))
+	right := box(px(442), px(134), r.Right-px(462), r.Bottom-px(190))
+	p.roundRect(dc, left, px(6), pal.Surface2)
+	p.roundRect(dc, right, px(6), pal.Surface2)
+	if m.searchBusy {
+		p.textLeft(dc, box(left.Left+px(10), left.Top+px(8), left.Right-left.Left-px(20), px(20)), p.status, pal.Text3, "正在搜索…")
+	}
+	for i, hit := range m.searchHits {
+		if i >= 50 {
+			break
+		}
+		row := box(left.Left+px(4), left.Top+px(4)+int32(i)*px(46), left.Right-left.Left-px(8), px(42))
+		if i == m.searchSel {
+			aaFillRoundRect(dc, p, row, px(5), pal.AccentSoft)
+		}
+		badge := box(row.Left+px(6), row.Top+px(6), px(30), px(18))
+		aaFillRoundRect(dc, p, badge, px(4), pal.Surface3)
+		p.textCenter(dc, badge, p.status, pal.Text2, truncateStr(hit.Kind, 4))
+		p.textLeft(dc, box(row.Left+px(42), row.Top+px(2), row.Right-row.Left-px(48), px(20)), p.body, pal.Text, hit.Qualified)
+		p.textLeft(dc, box(row.Left+px(42), row.Top+px(20), row.Right-row.Left-px(48), px(18)), p.status, pal.Text3, hit.Detail)
+		d.hits.addFocus(row, act("global-hit", "", i), "选择 "+hit.Qualified)
+	}
+	if len(m.searchHits) == 0 && !m.searchBusy {
+		p.textLeft(dc, box(left.Left+px(10), left.Top+px(8), left.Right-left.Left-px(20), px(20)), p.status, pal.Text3, "输入关键字开始搜索（表/列/源码）")
+	}
+	// 右侧预览
+	preview := "选中左侧结果查看详情"
+	if m.searchSel >= 0 && m.searchSel < len(m.searchHits) {
+		hit := m.searchHits[m.searchSel]
+		preview = hit.Kind + " · " + hit.Qualified + "\n\n" + hit.Detail + "\n\n双击/回车打开定义或预览。"
+	}
+	p.textLeft(dc, box(right.Left+px(10), right.Top+px(8), right.Right-right.Left-px(20), right.Bottom-right.Top-px(16)), p.tableMono, pal.Text2, preview)
+	// 底部按钮
+	btnY := r.Bottom - px(52)
+	okR := box(r.Right-px(24)-px(100), btnY, px(100), px(32))
+	noR := box(okR.Left-px(8)-px(76), btnY, px(76), px(32))
+	m.okRect, m.noRect = okR, noR
+	if m.hover == 0 {
+		aaFillRoundRect(dc, p, noR, px(6), pal.Surface2)
+	}
+	aaStrokeRoundRect(dc, p, noR, px(6), pal.Border, 1)
+	p.textCenter(dc, noR, p.bodyStrong, pal.Text2, "取消")
+	aaFillRoundRect(dc, p, okR, px(6), pal.Accent)
+	p.textCenter(dc, okR, p.bodyStrong, rgb(255, 255, 255), "打开")
 }

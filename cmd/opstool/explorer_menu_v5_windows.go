@@ -824,7 +824,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.runCatalogSQL(n, it.kind, title)
 		return
 	case "global-search":
-		d.globalSearch(n)
+		d.openGlobalSearch(n)
 		return
 	case "export-schema", "export-schema-bulk":
 		d.exportSchemaDDL(n)

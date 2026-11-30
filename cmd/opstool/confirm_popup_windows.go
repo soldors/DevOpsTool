@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"os/exec"
 	"strings"
 	"sync"
 	"syscall"
@@ -21,6 +22,7 @@ type confirmPopup struct {
 	message   string
 	sessionID int
 	assetID   string
+	path      string
 	okLabel   string
 	w, h      int32
 	hover     int // 0=取消 1=确认
@@ -252,6 +254,11 @@ func (d *nativeWindow) confirmAccepted() {
 	case 2:
 		d.closeConfirmed = true
 		wapi.PostMessageW(d.hwnd, wmClose, 0, 0)
+	case 4:
+		if cp.path != "" {
+			cmd := exec.Command("explorer", "/select,", cp.path)
+			_ = cmd.Start()
+		}
 	case 3:
 		if cp.assetID != "" {
 			kept := d.app.assets[:0]
@@ -319,4 +326,13 @@ func (d *nativeWindow) beginDeleteConnection(assetID string) {
 			d.setToast("已删除连接 " + name)
 			d.invalidate()
 		})
+}
+
+// showFolderConfirm 导出完成后提示打开所在文件夹。
+func (d *nativeWindow) showFolderConfirm(path, message string) {
+	if d == nil || path == "" {
+		return
+	}
+	d.showConfirm(4, "导出完成", message, "打开所在文件夹", 0)
+	d.confirm.path = path
 }

@@ -1213,6 +1213,28 @@ func (d *nativeWindow) dispatch(a action) {
 		d.relayout()
 		d.saveUIConfig()
 		return
+	case "deps-refresh":
+		if s := d.app.currentSession(); s != nil {
+			if n := s.explorer.nodes[a.a]; n != nil {
+				d.fetchDependencies(n)
+			}
+		}
+		return
+	case "deps-copy":
+		var b strings.Builder
+		b.WriteString("## 依赖关系 · " + d.deps.Object + "\n\n### 被谁引用\n")
+		for _, row := range d.deps.ReferencedBy {
+			b.WriteString("- " + row.Name + " (" + row.Type + ")\n")
+		}
+		b.WriteString("\n### 依赖了谁\n")
+		for _, row := range d.deps.DependsOn {
+			b.WriteString("- " + row.Name + " (" + row.Type + ")\n")
+		}
+		d.copyWithToast(b.String(), "已复制依赖清单 Markdown")
+		return
+	case "dep-open":
+		d.openDependencyTarget(a.a)
+		return
 	case "inspector":
 		if d.app.inspector {
 			d.closeInspector()
@@ -1840,3 +1862,32 @@ func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
 }
 
 var setCursorNative = user32.NewProc("SetCursor")
+
+// openDependencyTarget 点击依赖项：优先对象详情，其次按名称查找节点打开定义。
+func (d *nativeWindow) openDependencyTarget(name string) {
+	s := d.app.currentSession()
+	if s == nil || name == "" {
+		return
+	}
+	base := name
+	if idx := strings.LastIndex(base, "."); idx >= 0 {
+		base = base[idx+1:]
+	}
+	for _, node := range s.explorer.nodes {
+		if node.entry.Name != base {
+			continue
+		}
+		if node.entry.Kind == browse.ExplorerTable || node.entry.Kind == browse.ExplorerView {
+			d.app.inspector = true
+			d.explorerCtx = tabContext{ConnID: node.asset, Database: node.entry.Database, Schema: node.entry.Schema}
+			d.relayout()
+			d.explorerCommand(s, node, "details")
+			return
+		}
+		if node.entry.Kind != "" {
+			d.explorerCommand(s, node, "source")
+			return
+		}
+	}
+	d.setToast("对象不在当前已加载的树中：" + name)
+}
