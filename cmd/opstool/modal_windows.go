@@ -378,7 +378,14 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 							case 1:
 								m.wizardSkip = !m.wizardSkip
 							case 2:
-								m.wizardClear = !m.wizardClear
+								if !m.wizardClear {
+									m.wizardClear = true
+									m.wizardLog = append(m.wizardLog, "[警示] 已开启导入前清空目标表：请再次点击该开关确认，或关闭后再执行")
+								} else if len(m.wizardLog) > 0 && strings.Contains(m.wizardLog[len(m.wizardLog)-1], "再次点击该开关确认") {
+									m.wizardLog = append(m.wizardLog, "[确认] 清空目标表已确认")
+								} else {
+									m.wizardClear = false
+								}
 							}
 							invalidatePopup(hwnd, nil)
 							return 0
@@ -444,6 +451,24 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 		return 0
+	case 0x020A: // WM_MOUSEWHEEL：向导预览滚动
+		if d != nil && d.modal.open && d.modal.kind == modalWizard && d.modal.wizardStep == 0 {
+			delta := int32(int16(uint16(wParam >> 16)))
+			step := -3
+			if delta < 0 {
+				step = 3
+			}
+			next := d.modal.wizardLogScroll + step
+			if next < 0 {
+				next = 0
+			}
+			if next > max(0, len(d.modal.wizardPreview)-1) {
+				next = max(0, len(d.modal.wizardPreview)-1)
+			}
+			d.modal.wizardLogScroll = next
+			invalidatePopup(hwnd, nil)
+			return 0
+		}
 	case 0x0002:
 		releasePopupBuffer(hwnd)
 		return 0
@@ -593,8 +618,15 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 			}
 			gy += px(22)
 			maxPreview := int(max(1, (r.Bottom-px(140)-gy)/px(14)))
+			scroll := m.wizardLogScroll
+			if scroll < 0 {
+				scroll = 0
+			}
 			for ri, row := range m.wizardPreview {
-				if ri >= 50 || ri >= maxPreview {
+				if ri < scroll {
+					continue
+				}
+				if ri >= 50 || ri-scroll >= maxPreview {
 					break
 				}
 				for i := 0; i < cols; i++ {
