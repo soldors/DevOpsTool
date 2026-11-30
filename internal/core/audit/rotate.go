@@ -118,6 +118,15 @@ func fileExists(path string) (bool, error) {
 	return false, err
 }
 
+// recoveryEntryPresent 报告恢复路径条目本身是否存在（G109：os.Lstat
+// 不跟随链接——悬空的 .pending/.retiring 联接/符号链接条目同样算残
+// 留，不能因链接目标缺失而漏判）；核验出错按存在处理（保守，保留现
+// 场）。
+func recoveryEntryPresent(p string) bool {
+	_, err := os.Lstat(p)
+	return err == nil || !errors.Is(err, os.ErrNotExist)
+}
+
 // rotatePlanLocked 计算轮转步骤序列（源存在性在计划时验证）：
 // 当前文件→.pending；最老归档→.retiring（延迟清理）；归档从高到低
 // 逐位后移；.pending→.1（提交点）；删除 .retiring（原定保留策略）。
@@ -486,20 +495,13 @@ func (s *Store) verifyAbortedRollbackLayout(j *rotateJournal) error {
 	if err := checkRegular(s.path, "活动文件"); err != nil {
 		return err
 	}
-	// 布局证据：暂存与最老归档恢复材料已还原（残留即矛盾，无论类型）。
-	pendingHas, err := fileExists(s.rotatePendingPath())
-	if err != nil {
-		return err
+	// 布局证据：暂存与最老归档恢复材料已还原（按条目本身判定——
+	// G109：悬空的联接/符号链接条目同样是残留，无论链接目标是否存在）。
+	if recoveryEntryPresent(s.rotatePendingPath()) {
+		return bad("暂存文件残留（含悬空恢复条目）")
 	}
-	retiringHas, err := fileExists(s.rotateRetiringPath())
-	if err != nil {
-		return err
-	}
-	if pendingHas {
-		return bad("暂存文件残留")
-	}
-	if retiringHas {
-		return bad("最老归档恢复材料残留")
+	if recoveryEntryPresent(s.rotateRetiringPath()) {
+		return bad("最老归档恢复材料残留（含悬空恢复条目）")
 	}
 	// G107：确认计划能证明原先存在的归档已还原——移位源与移入
 	// .retiring 的最老归档。正常保留链允许有缺口（仅要求计划能证明
@@ -778,9 +780,9 @@ func (s *Store) rotationRecoveryError(err error) error {
 // 中间状态；统计错误按未完成处理（保守）。
 func (s *Store) recoveryPendingLocked() bool {
 	for _, p := range []string{s.rotateJournalPath(), s.rotatePendingPath(), s.rotateRetiringPath()} {
-		if _, err := os.Stat(p); err == nil {
-			return true
-		} else if !errors.Is(err, os.ErrNotExist) {
+		// G109：按条目本身判定（Lstat 不跟随链接）——悬空的恢复条目
+		// 同样视为恢复未完成，读接口不会漏判。
+		if recoveryEntryPresent(p) {
 			return true
 		}
 	}
@@ -795,18 +797,16 @@ func errRecoveryPending() error {
 
 // guardRecoveryMaterials 拒绝在恢复材料未清理时开始新轮转。
 func (s *Store) guardRecoveryMaterials() error {
-	if _, err := os.Stat(s.rotateJournalPath()); err == nil {
+	// G109：按条目本身判定（Lstat 不跟随链接）——悬空的恢复条目同样
+	// 阻止新轮转覆盖材料。
+	if recoveryEntryPresent(s.rotateJournalPath()) {
 		return core.NewError(core.ErrStorage, "audit.rotate",
 			"轮转恢复未完成（存在轮转日志），拒绝开始新轮转以保护恢复材料", nil)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return core.NewError(core.ErrStorage, "audit.rotate", "无法读取轮转日志信息", err)
 	}
 	for _, p := range []string{s.rotatePendingPath(), s.rotateRetiringPath()} {
-		if _, err := os.Stat(p); err == nil {
+		if recoveryEntryPresent(p) {
 			return core.NewError(core.ErrStorage, "audit.rotate",
 				"轮转恢复未完成（存在恢复材料），拒绝开始新轮转", nil)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return core.NewError(core.ErrStorage, "audit.rotate", "无法读取恢复材料信息", err)
 		}
 	}
 	return nil
