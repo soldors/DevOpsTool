@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `4B20DAD22473E055B2C773AF531BCA79AE67461542E9B7ECBFC2F441D89CCAE1`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `2EDAB94DE709659CE4AC68687F5A12CB9DF75C11DA60BA328FCDD61185259409`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `9E51B9BB62645EFFC485CE53D682E10E60DC61E915C11378BB6E66535C4DAD16`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `D636B8FBB9818F9416854949B64AD99EA075071A5969893F496BD0A4C77CFDF8`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -417,6 +417,8 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   `TestCrispLinesStayOnePixel`、`TestTabRightSlotStatesMutuallyExclusive`。
 - `go vet ./...` 0；全量 `go test ./...` 仍为 15 项既有基线失败，无新增；
   amd64/386 构建与双冒烟通过。
+- 补充提交 `1b04a324`：结果面板 `p.frame` 统一走 `drawCrispRectBorder`；
+  等宽字体栈优先 `Cascadia Mono` / `Cascadia Code` / `Consolas`。
 
 ## 残余风险与未闭环
 
