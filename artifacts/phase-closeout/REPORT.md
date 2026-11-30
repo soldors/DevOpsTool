@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `F44F640713BB3B5F63309512E7C7567FE0D348ED400CF50CCE88AE837E5D2405`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `CFEC4A3FD7BB85BBF75340D3759144912496770DF87FA5B4F3D1D5D557CB5E28`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `B5991F4BDC32124C7D43284F631F0655D3302178CC297B86FB0CA61DBE565C9F`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `13A04A53B865780DFA7D0BE6930A549A1EC5ABB4CDE592777541D4A5D6042DF9`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -228,6 +228,38 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
   `CFEC4A3F...CB5E28`；双产物 `-smoke -render gdi` exit 0。
 - 证据：`artifacts/phase-closeout/review/fourth-before.log`、
   `fourth-after.log`、`fourth-before-after.md`、`m3/ui-live-fourth.log`。
+
+## 右键菜单 v28 修复
+
+实现提交：`ab56871a`（`Fix context menu dismissal, compact layout, and stable placement`）。
+
+1. **点击任意处单次关闭**：Scintilla 子类化在 `WM_SETFOCUS / L / R / M BUTTONDOWN /
+   MOUSEWHEEL` 先调用 `closeContextMenu()` 再透传；主窗监听
+   `WM_PARENTNOTIFY / WM_NCLBUTTONDOWN / WM_NCRBUTTONDOWN / WM_ACTIVATEAPP(0) /
+   WM_MOVE / WM_SIZE / WM_SETFOCUS / WM_*BUTTONDOWN / WM_MOUSEWHEEL`。点击编辑器
+   空白、代码、树、工具栏、结果区、标题栏和切出应用均只关闭一次，不改变落点。
+2. **紧凑字体与尺寸**：菜单字体改为独立 `12px/400`、`11px/600` 标题、`10.5px/400`
+   辅助文字（GDI `CreateFontW` 负高度像素单位，单次 DPI 缩放）；行高 26、标题 26、
+   分组 20、分割 7、图标 13×13、容器内边距 4、Hover 内缩 4 / 圆角 5。宽度测量预留
+   快捷键与 `▸` 各 20px。
+3. **表菜单零空白**：`结构与分析` 五项文案/图标回归断言；新增 96/120/144/192 DPI
+   像素级渲染检查，并增加文字/图标与底色相同的防透明兜底。
+4. **不冲顶**：`fitMenuRect` 改为右下越界时水平翻转、垂直贴工作区底边上移，顶部
+   仅钳位 8px margin；超高时按工作区高度钳位并沿用滚轮滚动。
+5. **悬停不粘滞**：菜单/子菜单分别维护 `mouseTracking`，`WM_MOUSEMOVE` 调用
+   `TrackMouseEvent(TME_LEAVE)`；`WM_MOUSELEAVE` 清除 hover/focus，光标在已展开
+   子菜单内时保留父项高亮，完全离开级联菜单时全部清除。
+6. **去冗余**：`dbo` 架构与表/视图/存储过程/函数分类菜单删除`折叠当前分支`及孤立
+   分割线；顶层连接保留`收起全部连接`，空白区保留`全部折叠`。
+7. **目录标题准确**：目录未加载/加载中/总数未知时仅显示纯分类名；只有已加载且
+   `total > 0` 才显示 `表 · 960 个`，已加载空目录显示`表 · 空`。
+
+验证：新增 `TestMenuCompactMetricsAndFitsWorkArea`、`TestCategoryMenuHeaderLoadStates`、
+`TestTableStructureMenuItemsComplete`、`TestSchemaAndCategoryMenusDropCollapseSubtree`、
+`TestMenuHoverClearsWithoutStickyState`、`TestClosesContextMenuOnNativeInput` 及
+editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
+`091d0c9f` 基线失败；`go vet ./...` 0；amd64/386 构建与双冒烟通过。截图：
+`artifacts/phase-closeout/menu-v28/menu-{light,dark}.png`。
 
 ## 残余风险与未闭环
 
