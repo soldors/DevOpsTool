@@ -1,0 +1,7 @@
+﻿[hy4] build start: D:\Codes\DevOpsTool\.cache\hy4-windows-verification\worktree\scripts\build.ps1 (GoExe=C:\Program Fil
+es\Go\bin\go.exe Win7=False)
+[hy4] build exit=0
+[hy4] smoke x64 exit=0 source=self-test-marker timeout=False
+[hy4] smoke x86 exit=0 source=self-test-marker timeout=False
+[hy4] build-acceptance bad=0 artifacts=2 smoke=2
+EXIT=0
