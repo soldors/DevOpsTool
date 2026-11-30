@@ -161,6 +161,7 @@ func (d *nativeWindow) ApplyThemeAtomic(nextTheme ThemeMode) bool {
 
 	d.traceTheme("dirty")
 	d.markThemeDirty()
+	d.markSlimScrollbarsDirty()
 
 	d.traceTheme("scintilla")
 	for _, pane := range d.panes {
@@ -170,6 +171,7 @@ func (d *nativeWindow) ApplyThemeAtomic(nextTheme ThemeMode) bool {
 		// 先切系统滚动条主题，再在 SCI_SETREDRAW(0) 内集中换色。
 		applyScintillaTheme(pane.Hwnd(), bool(nextTheme))
 		pane.ApplyTheme(bool(nextTheme), d.dpi)
+		d.syncScintillaScrollbars(pane.Hwnd())
 	}
 
 	d.traceTheme("native")

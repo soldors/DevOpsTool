@@ -7,6 +7,39 @@ type recordedSciMessage struct {
 	wParam, lParam uintptr
 }
 
+func TestConfigureHidesNativeScrollbars(t *testing.T) {
+	var msgs []recordedSciMessage
+	p := &Pane{sendHook: func(code uint32, w, l uintptr) int {
+		msgs = append(msgs, recordedSciMessage{code, w, l})
+		return 0
+	}}
+	p.configure("select 1", 96, false)
+	want := map[uint32]bool{sciSetVScrollbar: false, sciSetHScrollbar: false,
+		sciSetScrollWidthTracking: false, sciSetScrollWidth: false}
+	for _, m := range msgs {
+		if _, ok := want[m.code]; ok {
+			want[m.code] = true
+		}
+	}
+	for code, seen := range want {
+		if !seen {
+			t.Fatalf("missing native-scrollbar message %d", code)
+		}
+	}
+}
+
+func TestVerticalScrollMaxHonorsEndAtLastLine(t *testing.T) {
+	if got := verticalScrollMax(120, 20, true); got != 100 {
+		t.Fatalf("endAtLast max=%d want=100", got)
+	}
+	if got := verticalScrollMax(120, 20, false); got != 119 {
+		t.Fatalf("allow beyond last max=%d want=119", got)
+	}
+	if got := verticalScrollMax(5, 20, true); got != 0 {
+		t.Fatalf("short document max=%d want=0", got)
+	}
+}
+
 func TestApplyThemeBufferedTwoPhaseOrder(t *testing.T) {
 	var msgs []recordedSciMessage
 	p := &Pane{sendHook: func(code uint32, w, l uintptr) int {

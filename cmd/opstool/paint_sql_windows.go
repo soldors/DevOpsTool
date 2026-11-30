@@ -25,7 +25,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 			d.sqlEmptyActive = true
 			for _, pane := range d.panes {
 				if pane != nil {
-					wapi.ShowWindow(pane.Hwnd(), 0 /*SW_HIDE*/)
+					pane.Hide()
 				}
 			}
 			d.dismissSQLCompletion()

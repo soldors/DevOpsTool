@@ -70,9 +70,20 @@ const (
 	sciSetMarginBackN            = 2252
 	sciSetCaretWidth             = 2188
 	sciSetCaretLineVisibleAlways = 2519
+	sciSetVScrollbar             = 2280
+	sciSetHScrollbar             = 2130
+	sciSetScrollWidth            = 2274
+	sciGetScrollWidth            = 2275
+	sciSetScrollWidthTracking    = 2516
+	sciGetXOffset                = 2398
+	sciSetXOffset                = 2397
+	sciGetMarginWidthN           = 2243
+	sciVisibleFromDocLine        = 2220
+	sciWrapCount                 = 2235
+	sciLinesOnScreen             = 2370
+	sciGetEndAtLastLine          = 2278
 	marginTypeBack               = 2
 	sciSetMarginRight            = 2157
-	sciSetScrollWidth            = 2274
 	sciTrackScrollWidth          = 2516
 	sciSetCaretLineBack          = 2098
 	sciShowCaretLine             = 2096
@@ -185,6 +196,8 @@ type Pane struct {
 	contextMenu                                   func(x, y int32, inSelection bool)
 	nativeDismiss                                 func()
 	sendHook                                      func(uint32, uintptr, uintptr) int
+	scrollChanged                                 func()
+	vBar, hBar, cornerBar                         uintptr
 	revision                                      uint64
 	updatingList, composing, ignoreCompletionChar bool
 	compositionRevision                           uint64
@@ -227,6 +240,11 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 		p.send(sciSetTechnology, 1, 0) // SC_TECHNOLOGY_DIRECTWRITE
 	}
 	p.send(sciSetCodePage, 65001, 0)
+	// 原生滚动条隐藏，由外层 6px 自绘滚动条接管；水平宽度按最长行动态跟踪。
+	p.send(sciSetVScrollbar, 0, 0)
+	p.send(sciSetHScrollbar, 0, 0)
+	p.send(sciSetScrollWidthTracking, 1, 0)
+	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciSetTabWidth, 2, 0)
 	p.send(sciSetIndent, 2, 0)
 	p.send(sciSetUseTabs, 0, 0)
@@ -440,10 +458,87 @@ func (p *Pane) FirstVisibleLine() int { return int(p.send(sciGetFirstVisibleLine
 func (p *Pane) SetFirstVisibleLine(line int) { p.send(sciSetFirstVisibleLine, uintptr(line), 0) }
 
 // Destroy 销毁面板（释放编辑资源）。
-func (p *Pane) Destroy() { wapi.DestroyWindow(p.hwnd) }
+func (p *Pane) Destroy() {
+	if p.vBar != 0 {
+		wapi.DestroyWindow(p.vBar)
+	}
+	if p.hBar != 0 {
+		wapi.DestroyWindow(p.hBar)
+	}
+	if p.cornerBar != 0 {
+		wapi.DestroyWindow(p.cornerBar)
+	}
+	wapi.DestroyWindow(p.hwnd)
+}
 
 // Hwnd returns the Scintilla child window handle.
 func (p *Pane) Hwnd() uintptr { return p.hwnd }
+
+// AttachScrollbars 绑定外层自绘滚动条，随编辑器显示/隐藏/销毁。
+func (p *Pane) AttachScrollbars(vBar, hBar, corner uintptr) {
+	p.vBar, p.hBar, p.cornerBar = vBar, hBar, corner
+}
+
+// SetScrollChanged 注册滚动状态变化回调（供外层同步滑块）。
+func (p *Pane) SetScrollChanged(fn func()) { p.scrollChanged = fn }
+
+func (p *Pane) notifyScrollChanged() {
+	if p.scrollChanged != nil {
+		p.scrollChanged()
+	}
+}
+
+// ScrollVertical 返回 (firstVisible,maxFirst,pageLines)。
+func (p *Pane) ScrollVertical() (int, int, int) {
+	docLines := max(1, int(p.send(sciGetLineCount, 0, 0)))
+	last := docLines - 1
+	total := int(p.send(sciVisibleFromDocLine, uintptr(last), 0)) +
+		int(p.send(sciWrapCount, uintptr(last), 0))
+	page := max(1, int(p.send(sciLinesOnScreen, 0, 0)))
+	endAtLast := p.send(sciGetEndAtLastLine, 0, 0) != 0
+	maxFirst := verticalScrollMax(total, page, endAtLast)
+	first := max(0, int(p.send(sciGetFirstVisibleLine, 0, 0)))
+	return min(first, maxFirst), maxFirst, page
+}
+
+func verticalScrollMax(totalDisplay, pageLines int, endAtLast bool) int {
+	if endAtLast {
+		return max(0, totalDisplay-pageLines)
+	}
+	return max(0, totalDisplay-1)
+}
+
+func (p *Pane) SetVerticalScroll(first int) {
+	p.send(sciSetFirstVisibleLine, uintptr(max(0, first)), 0)
+	p.notifyScrollChanged()
+}
+
+// ScrollHorizontal 返回 (xOffset,maxX,clientWidth)。
+func (p *Pane) ScrollHorizontal() (int, int, int) {
+	var cr wapi.RECT
+	wapi.GetClientRect(p.hwnd, &cr)
+	clientW := max(1, int(cr.Right-cr.Left))
+	marginW := 0
+	for i := uintptr(0); i <= 4; i++ {
+		marginW += int(p.send(sciGetMarginWidthN, i, 0))
+	}
+	textW := max(1, clientW-marginW)
+	scrollW := max(1, int(p.send(sciGetScrollWidth, 0, 0)))
+	if p.send(sciGetTextLength, 0, 0) <= 0 {
+		if scrollW != 1 {
+			p.send(sciSetScrollWidth, 1, 0)
+		}
+		scrollW = textW
+	}
+	maxX := max(0, scrollW-textW)
+	x := max(0, int(p.send(sciGetXOffset, 0, 0)))
+	return min(x, maxX), maxX, textW
+}
+
+func (p *Pane) SetHorizontalScroll(x int) {
+	p.send(sciSetXOffset, uintptr(max(0, x)), 0)
+	p.notifyScrollChanged()
+}
 
 func indexByte(buf []byte, b byte) int {
 	for i, c := range buf {
@@ -461,8 +556,30 @@ func (p *Pane) Resize(x, y, width, height int32) {
 	}
 }
 
-func (p *Pane) Show()  { wapi.ShowWindow(p.hwnd, xcc.SW_SHOW) }
-func (p *Pane) Hide()  { wapi.ShowWindow(p.hwnd, xcc.SW_HIDE) }
+func (p *Pane) Show() {
+	wapi.ShowWindow(p.hwnd, xcc.SW_SHOW)
+	if p.vBar != 0 {
+		wapi.ShowWindow(p.vBar, xcc.SW_SHOW)
+	}
+	if p.hBar != 0 {
+		wapi.ShowWindow(p.hBar, xcc.SW_SHOW)
+	}
+	if p.cornerBar != 0 {
+		wapi.ShowWindow(p.cornerBar, xcc.SW_SHOW)
+	}
+}
+func (p *Pane) Hide() {
+	wapi.ShowWindow(p.hwnd, xcc.SW_HIDE)
+	if p.vBar != 0 {
+		wapi.ShowWindow(p.vBar, xcc.SW_HIDE)
+	}
+	if p.hBar != 0 {
+		wapi.ShowWindow(p.hBar, xcc.SW_HIDE)
+	}
+	if p.cornerBar != 0 {
+		wapi.ShowWindow(p.cornerBar, xcc.SW_HIDE)
+	}
+}
 func (p *Pane) Focus() { wapi.SetFocus(p.hwnd) }
 
 // HasSQLHighlight 检查正文中是否存在被识别为 SQL 关键字（样式 5）的文字。
@@ -594,6 +711,18 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		}
 	}
 	switch message {
+	case 0x020A: // WM_MOUSEWHEEL：Shift 转换为水平滚动，兼容 Win7
+		if keyDown(vkShift) {
+			delta := int32(int16(uint16(wParam >> 16)))
+			step := int(-delta) * 60 / 120
+			if step != 0 {
+				x := int(pane.send(sciGetXOffset, 0, 0)) + step
+				_, maxX, _ := pane.ScrollHorizontal()
+				pane.send(sciSetXOffset, uintptr(max(0, min(x, maxX))), 0)
+				pane.notifyScrollChanged()
+			}
+			return 0
+		}
 	case wmKeyDown:
 		var shortcut Shortcut
 		switch {
@@ -635,6 +764,12 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		removeSubclass.Call(hwnd, subclassCallback, id)
 	}
 	result, _, _ := defSubclass.Call(hwnd, message, wParam, lParam)
+	if pane != nil && pane.scrollChanged != nil {
+		switch message {
+		case 0x0005, 0x020A, 0x020E: // WM_SIZE / wheel / horizontal wheel
+			pane.notifyScrollChanged()
+		}
+	}
 	return result
 }
 

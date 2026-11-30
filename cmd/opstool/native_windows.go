@@ -118,6 +118,8 @@ type nativeWindow struct {
 	themeTrace         func(string)
 	editBrush          uintptr
 	editBrushDark      bool
+	slimBySci          map[uintptr]*slimScrollPair
+	slimSyncing        bool
 	layout             layout
 	editorLib          *editor.Library
 	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
@@ -420,6 +422,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 		d.showEditorContextMenu(pane, x, y, inSelection)
 	})
 	pane.SetNativeDismiss(d.closeContextMenu)
+	d.ensureSlimScrollbars(pane)
 	return nil
 }
 
@@ -428,6 +431,9 @@ func (d *nativeWindow) releasePane(id int) {
 		view, job := d.sqlCompletion.view, d.sqlCompletion.parse
 		if (view != nil && view.pane == pane) || (job != nil && job.view.pane == pane) {
 			d.dismissSQLCompletion()
+		}
+		if d.slimBySci != nil {
+			delete(d.slimBySci, pane.Hwnd())
 		}
 		pane.Destroy()
 		delete(d.panes, id)
@@ -480,7 +486,7 @@ func (d *nativeWindow) activateSession(index int) {
 	d.ensureTabVisible(index)
 	d.syncEditorHeaderFromTab(d.app.currentSession())
 	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
-		wapi.ShowWindow(pane.Hwnd(), xcc.SW_SHOW)
+		pane.Show()
 		pane.Focus()
 	}
 	d.invalidate()
@@ -502,7 +508,7 @@ func (d *nativeWindow) relayout() {
 		if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
 			inner := d.editorPaneInner(l)
 			if inner.Bottom > inner.Top && inner.Right > inner.Left {
-				pane.Resize(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-inner.Top)
+				d.resizeEditorWithBars(pane, inner)
 			}
 		}
 	} else {
@@ -835,6 +841,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.setWindowLimits(hwnd, messagePointer[minMaxInfo](lParam))
 		return 0
 	case 0x004E: // WM_NOTIFY
+		d.handleScintillaScrollNotification(unsafe.Pointer(messagePointer[byte](lParam)))
 		editor.HandleCompletionNotification(unsafe.Pointer(messagePointer[byte](lParam)))
 	case wapi.WM_LBUTTONDOWN:
 		d.onMouseDown(lParam)
