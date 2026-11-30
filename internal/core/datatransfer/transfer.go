@@ -466,9 +466,12 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 		return nil, err
 	}
 	defer zr.Close()
-	shared, err := readXLSXSharedStrings(&zr.Reader)
+	shared, err := openXLSXSharedStrings(&zr.Reader)
 	if err != nil {
 		return nil, err
+	}
+	if shared != nil {
+		defer shared.Close()
 	}
 	sheets, err := XLSXSheets(path)
 	if err != nil {
@@ -568,10 +571,14 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 			case "c":
 				if cellType == "s" {
 					idx, err := strconv.Atoi(strings.TrimSpace(cellValue))
-					if err != nil || idx < 0 || idx >= len(shared) {
+					if err != nil || shared == nil || idx < 0 {
 						return header, fmt.Errorf("XLSX 共享字符串索引无效")
 					}
-					cellValue = shared[idx]
+					value, getErr := shared.Get(idx)
+					if getErr != nil {
+						return header, getErr
+					}
+					cellValue = value
 				}
 				cur[cellColumn] = cellValue
 			case "row":
