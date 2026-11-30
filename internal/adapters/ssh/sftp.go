@@ -2,6 +2,8 @@ package ssh
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -195,7 +197,123 @@ func NewTransferManagerWithStore(trust *sshcfg.Store, events *core.Dispatcher,
 	if len(tasks) > 0 {
 		m.store.seq = tasks[len(tasks)-1].Seq // 后续登记序号接续
 	}
+	// G-SFTP-M2：冷重开提交状态判定——只针对崩溃时仍在途的任务（终态
+	// 未登记；Phase ∈ {commit-prepared, published}），依据预备阶段记录
+	// 的临时文件 SHA256 与目标实际内容对比，绝不以"目标存在或大小相
+	// 同"宣告成功。已有终态的任务不重判。
+	for i := range tasks {
+		if tasks[i].State == TaskInFlight {
+			m.determineCommitOutcome(&tasks[i])
+		}
+	}
 	return m, nil
+}
+
+// determineCommitOutcome 依据持久化阶段证据判定发布与终态登记之间中
+// 断的任务（M2）。判定结果写回存储并同步内存登记：
+//   - 目标存在且 SHA256 == 预备摘要 → 已提交（补记成功终态，清理本尝
+//     试临时文件）；
+//   - 目标不存在 → 中断（未发布；尝试标记失败，清理本尝试临时文件）；
+//   - 目标存在但 SHA 不一致，或无法核验 → 提交状态未知（保留目标与恢
+//     复材料原样，可显式重试从头下载）。
+//
+// 无 WAL（旧格式）或无阶段证据的任务不判定（保持加载时状态）。
+func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
+	if rec.Phase != "commit-prepared" && rec.Phase != "published" {
+		return
+	}
+	if rec.TempSHA256 == "" {
+		return
+	}
+	last := storedAttempt{}
+	if n := len(rec.Attempts); n > 0 {
+		last = rec.Attempts[n-1]
+	}
+	actual, fpErr := fingerprintTarget(rec.Spec.LocalPath)
+	switch {
+	case fpErr != nil:
+		// 无法核验目标状态（访问拒绝/共享冲突等）→ 未知并明确提示。
+		rec.State = TaskCommitUnknown
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
+			"提交状态未知：无法核验目标文件，已保留目标与恢复材料", fpErr))
+		m.syncLoadedRecord(rec)
+		return
+	case actual != "" && actual == rec.TempSHA256:
+		// 已提交：发布完成，终态未登记 → 补记成功。
+		rec.Phase = "published"
+		rec.State = TaskSucceeded
+		rec.LastErr = nil
+		if last.TransferID != "" {
+			last.State = TaskSucceeded
+			last.FinishedAt = rec.Spec.CreatedAt // 占位为创建时间不可用，改用当前时间
+			last.FinishedAt = time.Now()
+			last.Bytes = rec.TempBytes
+		}
+		m.syncLoadedRecord(rec)
+		m.cleanupOwnedTemp(rec)
+		return
+	case actual == "":
+		// 目标不存在 → 未发布（中断）。
+		rec.Phase = "commit-prepared"
+		rec.State = TaskFailed
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
+			"进程中断，下载未发布（可显式重试从头下载）", nil))
+		if last.TransferID != "" {
+			last.State = TaskFailed
+			last.ErrKind = "storage"
+			last.ErrMessage = "进程中断，下载未发布"
+		}
+		m.syncLoadedRecord(rec)
+		m.cleanupOwnedTemp(rec)
+		return
+	default:
+		// 目标存在但内容与预备摘要不一致 → 提交状态未知（保留现场）。
+		rec.State = TaskCommitUnknown
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
+			"提交状态未知：目标内容与预备证据不一致，已保留目标与恢复材料", nil))
+		m.syncLoadedRecord(rec)
+	}
+}
+
+// syncLoadedRecord 把冷重开判定结果写回存储，并同步内存登记（判定后
+// 内存与磁盘一致；写回失败时保留内存判定，磁盘原样）。
+func (m *TransferManager) syncLoadedRecord(rec *storedTaskV1) {
+	if inRec, ok := m.taskRecords[rec.Spec.TaskID]; ok {
+		inRec.state = rec.State
+		inRec.lastErr = rec.LastErr.toError()
+		inRec.phase = rec.Phase
+		inRec.tempPath = rec.TempPath
+		inRec.tempSHA256 = rec.TempSHA256
+		inRec.tempBytes = rec.TempBytes
+		if n := len(inRec.attemptSummaries); n > 0 {
+			last := rec.Attempts[len(rec.Attempts)-1]
+			inRec.attemptSummaries[n-1].State = last.State
+			inRec.attemptSummaries[n-1].FinishedAt = last.FinishedAt
+			inRec.attemptSummaries[n-1].Bytes = last.Bytes
+			inRec.attemptSummaries[n-1].ErrKind = last.ErrKind
+			inRec.attemptSummaries[n-1].ErrMessage = last.ErrMessage
+		}
+	}
+	if m.store == nil {
+		return
+	}
+	_ = m.store.SaveTask(rec.Spec.TaskID, *rec)
+}
+
+// cleanupOwnedTemp 清理可证明属于本尝试的临时文件（M2）：路径必须与
+// 记录一致、位于目标同目录、名称携带尝试 TransferID；无法核验归属时
+// 保留现场（不清理）。
+func (m *TransferManager) cleanupOwnedTemp(rec *storedTaskV1) {
+	if rec.TempPath == "" || len(rec.Attempts) == 0 {
+		return
+	}
+	want := tempPatternFor(core.TransferID(rec.Attempts[len(rec.Attempts)-1].TransferID))
+	prefix := strings.TrimSuffix(want, "*")
+	dir := filepath.Dir(rec.Spec.LocalPath)
+	if filepath.Dir(rec.TempPath) != dir || !strings.HasPrefix(filepath.Base(rec.TempPath), prefix) {
+		return // 归属无法核验：保留现场
+	}
+	_ = os.Remove(rec.TempPath)
 }
 
 // SetReplaceFileForTest 供测试注入提交失败（G71）。
@@ -303,12 +421,14 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建本地目录", err), meta)
 	}
-	temp, err := os.CreateTemp(dir, ".sftpdl-*") // 临时文件落点：与目标同目录，保证重命名原子性
+	temp, err := os.CreateTemp(dir, tempPatternFor(id)) // 临时文件落点：与目标同目录，保证重命名原子性；名称含尝试身份（M2 归属可证明）
 	if err != nil {
 		return nil, m.fail(ctx, id, remotePath, core.NewError(core.ErrStorage, "sftp.download", "无法创建临时文件", err), meta)
 	}
 	tempName := temp.Name()
 	cleanup := func() { os.Remove(tempName) }
+	// M2：登记 downloading 阶段与本尝试临时路径（归属可证明的清理依据）。
+	m.updateStoredPhase(meta.taskID, "downloading", tempName, "", 0)
 
 	written, xferErr := copyWithProgress(ctx, temp, remote, total,
 		func(current int64) {
@@ -337,6 +457,11 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		cleanup()
 		return nil, m.fail(ctx, id, remotePath, nil, meta)
+	}
+	// M2：登记 commit-prepared 阶段与临时文件摘要（发布与终态登记之间
+	// 中断时，以"目标 SHA256 == 此摘要"判定已提交；不做发布前写入）。
+	if preparedSHA, shaErr := fileSHA256Hex(tempName); shaErr == nil {
+		m.updateStoredPhase(meta.taskID, "commit-prepared", "", preparedSHA, written)
 	}
 	// G82：同一管理器内按目标路径串行化"最终指纹核验 + 文件提交"，
 	// 下载过程仍并行；不同目标互不阻塞。目标在授权时不存在（空指纹）
@@ -401,6 +526,9 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	if !committedOverwrite {
 		cleanup()
 	}
+	// M2：发布成功——登记 published 阶段（终态登记紧随其后；之间中断
+	// 时冷重开依据预备摘要与目标 SHA256 判定已提交）。
+	m.updateStoredPhase(meta.taskID, "published", "", "", 0)
 	outcome := &TransferOutcome{
 		TransferID:  id,
 		RemotePath:  remotePath,
@@ -412,6 +540,26 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	m.markTaskTerminal(meta.taskID, outcome, nil) // G80：终态发布前任务状态可读
 	m.publish(id, "succeeded", remotePath, withAttemptMetaOutcome(outcome, meta), nil, meta.taskID, meta.attemptIndex)
 	return outcome, nil
+}
+
+// tempPatternFor 生成含尝试身份的临时文件模式（M2：清理只作用于可
+// 证明属于本尝试的临时文件——名称携带 TransferID）。
+func tempPatternFor(id core.TransferID) string {
+	return ".sftpdl-" + string(id) + "-*"
+}
+
+// fileSHA256Hex 计算文件 SHA256 hex（M2 提交预备证据）。
+func fileSHA256Hex(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // errTargetConflict 是目标覆盖冲突的统一错误（提交检查与任务恢复共用文案）。

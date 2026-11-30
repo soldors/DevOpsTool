@@ -269,6 +269,7 @@ func reopenPersistent(t *testing.T, dir string, trust *sshcfg.Store) (*TaskStore
 	if err != nil {
 		return nil, nil, err
 	}
+	t.Cleanup(func() { store.Close() })
 	m, err := NewTransferManagerWithStore(trust, core.NewDispatcher(), store)
 	if err != nil {
 		store.Close()

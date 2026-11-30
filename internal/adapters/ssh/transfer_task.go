@@ -63,12 +63,16 @@ const (
 	TaskCanceled  TaskState = "canceled"        // 最近尝试被取消
 	TaskConflict  TaskState = "target-conflict" // 目标冲突（需重新确认覆盖授权）
 	TaskFailed    TaskState = "failed"          // 最近尝试失败（断连、远端缺失等）
+	// TaskCommitUnknown 是 M2 新增的可识别状态：文件发布与终态登记之间
+	// 进程退出且证据不足，无法判定已提交或未提交（保留文件与恢复材料，
+	// 允许显式重试从头下载）。
+	TaskCommitUnknown TaskState = "commit-unknown"
 )
 
-// Terminal 报告任务是否处于终态。
+// Terminal 报告任务是否处于终态（commit-unknown 可显式重试，视为终态）。
 func (s TaskState) Terminal() bool {
 	switch s {
-	case TaskSucceeded, TaskCanceled, TaskConflict, TaskFailed:
+	case TaskSucceeded, TaskCanceled, TaskConflict, TaskFailed, TaskCommitUnknown:
 		return true
 	}
 	return false
@@ -83,6 +87,12 @@ type taskRecord struct {
 	seq              int64           // G-SFTP-M1：登记序号（顺序稳定）
 	targetDisplay    string          // G-SFTP-M1：脱敏显示摘要（无凭据）
 	attemptSummaries []storedAttempt // G-SFTP-M1：尝试终态摘要（与 attempts 对齐）
+	// M2：提交阶段证据——发布与终态登记之间中断时，依据"目标
+	// SHA256 == 预备阶段记录的临时文件 SHA256"判定结果。
+	phase      string
+	tempPath   string
+	tempSHA256 string
+	tempBytes  int64
 }
 
 // DownloadTask 提交下载任务（G78）：冻结资产/远端/目标/覆盖授权，
@@ -373,6 +383,35 @@ func (m *TransferManager) ReconfirmOverwrite(taskID string) error {
 	return nil
 }
 
+// updateStoredPhase 在持久化记录上登记提交阶段证据（M2）。在传输
+// goroutine 中调用（与 markTaskTerminal 同一把 m.mu 顺序化）；持久化
+// 失败仅影响磁盘证据——冷重开判定会退化为"提交状态未知"，不改变内
+// 存语义。
+func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 string, tempBytes int64) {
+	if m.store == nil || taskID == "" {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		return
+	}
+	if phase != "" {
+		rec.phase = phase
+	}
+	if tempPath != "" {
+		rec.tempPath = tempPath
+	}
+	if tempSHA256 != "" {
+		rec.tempSHA256 = tempSHA256
+	}
+	if tempBytes > 0 {
+		rec.tempBytes = tempBytes
+	}
+	_ = m.persistRecordLocked(rec)
+}
+
 // persistRecordLocked 把内存任务记录同步到持久存储（调用方须持有
 // m.mu；持久化内部使用 store 自己的互斥量）。
 func (m *TransferManager) persistRecordLocked(rec *taskRecord) error {
@@ -386,6 +425,10 @@ func (m *TransferManager) persistRecordLocked(rec *taskRecord) error {
 		State:         rec.state,
 		LastErr:       storedErrorOf(rec.lastErr),
 		TargetBound:   rec.targetBound,
+		Phase:         rec.phase,
+		TempPath:      rec.tempPath,
+		TempSHA256:    rec.tempSHA256,
+		TempBytes:     rec.tempBytes,
 		CreatedAt:     rec.spec.CreatedAt,
 	}
 	for i, id := range rec.attempts {
