@@ -557,11 +557,40 @@ func (d *nativeWindow) startWizardImport() {
 	headers := make([]string, 0, len(m.wizardHeaders))
 	types := make([]string, 0, len(m.wizardHeaders))
 	idxMap := make([]int, 0, len(m.wizardHeaders))
-	for i, h := range m.wizardHeaders {
-		if i < len(m.wizardInclude) && m.wizardInclude[i] {
-			headers = append(headers, h)
-			types = append(types, m.wizardTypes[i])
-			idxMap = append(idxMap, i)
+	// 追加到已有表：按列名（忽略大小写/空格）自动映射目标表列。
+	if n.entry.Kind == browse.ExplorerTable && n.id != "" {
+		sess := d.app.currentSession()
+		if sess != nil {
+			for _, childID := range n.children {
+				cn := sess.explorer.nodes[childID]
+				if cn == nil || cn.entry.Kind != browse.ExplorerColumn {
+					continue
+				}
+				want := strings.ToLower(strings.TrimSpace(cn.entry.Name))
+				match := -1
+				for i, h := range m.wizardHeaders {
+					if strings.EqualFold(strings.TrimSpace(h), want) {
+						match = i
+						break
+					}
+				}
+				headers = append(headers, cn.entry.Name)
+				if match >= 0 {
+					types = append(types, m.wizardTypes[match])
+				} else {
+					types = append(types, "TEXT")
+				}
+				idxMap = append(idxMap, match)
+			}
+		}
+	}
+	if len(headers) == 0 {
+		for i, h := range m.wizardHeaders {
+			if i < len(m.wizardInclude) && m.wizardInclude[i] {
+				headers = append(headers, h)
+				types = append(types, m.wizardTypes[i])
+				idxMap = append(idxMap, i)
+			}
 		}
 	}
 	if len(headers) == 0 {
@@ -573,7 +602,7 @@ func (d *nativeWindow) startWizardImport() {
 		out := make([]string, 0, len(headers))
 		for _, idx := range idxMap {
 			v := ""
-			if idx < len(row) {
+			if idx >= 0 && idx < len(row) {
 				v = row[idx]
 			}
 			out = append(out, v)
