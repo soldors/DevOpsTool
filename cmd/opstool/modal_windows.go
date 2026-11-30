@@ -611,7 +611,7 @@ func (d *nativeWindow) modalAccept() {
 		if m.searchSel >= 0 && m.searchSel < len(m.searchHits) {
 			hit := m.searchHits[m.searchSel]
 			d.closeModal()
-			d.openDependencyTarget(hit.Qualified, hit.Keyword)
+			d.openSearchHit(hit)
 		}
 		return
 	}
