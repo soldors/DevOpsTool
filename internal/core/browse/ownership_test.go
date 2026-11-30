@@ -353,14 +353,14 @@ func TestInvalidateDatabaseScopeDropsLateSuccess(t *testing.T) {
 	service.RegisterReader(core.DriverPostgres, reader)
 	snapshot := trackEvents(events)
 	oldRequest := v33ExplorerRequest("late", 0)
-	oldRequest.Database = "db-old"
+	oldRequest.Explorer.Parent.Database = "db-old"
 	oldID, err := service.Start(context.Background(), testTarget, "session", 1, oldRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
 	oldCall := nextGatedExplorerCall(t, reader)
 	siblingRequest := v33ExplorerRequest("sibling", 20)
-	siblingRequest.Database = "db-sibling"
+	siblingRequest.Explorer.Parent.Database = "db-sibling"
 	siblingID, err := service.Start(context.Background(), testTarget, "session", 1, siblingRequest)
 	if err != nil {
 		t.Fatal(err)
@@ -379,7 +379,7 @@ func TestInvalidateDatabaseScopeDropsLateSuccess(t *testing.T) {
 		t.Fatalf("database invalidation crossed its scope: %+v", sibling)
 	}
 	newRequest := v33ExplorerRequest("new", 0)
-	newRequest.Database = "db-old"
+	newRequest.Explorer.Parent.Database = "db-old"
 	newID, err := service.Start(context.Background(), testTarget, "session", 2, newRequest)
 	if err != nil {
 		t.Fatal(err)
@@ -390,6 +390,124 @@ func TestInvalidateDatabaseScopeDropsLateSuccess(t *testing.T) {
 	result, ok := newTerminal.Payload.(*BrowseResult)
 	if newTerminal.State != string(core.BrowseReady) || !ok || result.BrowseID != newID || result.SessionID != "session" || result.Generation != 2 || result.Target != testTarget {
 		t.Fatalf("new generation ownership mismatch: %+v / %+v", newTerminal, result)
+	}
+}
+
+func TestBrowseScopeUsesExplorerQueryDatabase(t *testing.T) {
+	target := testTarget
+	target.Database = "master"
+	for _, tc := range []struct {
+		name, requestDatabase, parentDatabase string
+		kind                                  ExplorerKind
+		wantDatabase                          string
+		wantAllDatabases                      bool
+	}{
+		{name: "explicit object database", requestDatabase: "ignored", parentDatabase: "sales", kind: ExplorerTable, wantDatabase: "sales"},
+		{name: "connection fallback", requestDatabase: "ignored", kind: ExplorerTable, wantDatabase: "master"},
+		{name: "cross-database search", requestDatabase: "ignored", kind: ExplorerSearch, wantAllDatabases: true},
+		{name: "database list", requestDatabase: "ignored", kind: ExplorerDatabase},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			scope := browseScopeFor(target, "session", BrowseRequest{
+				Kind: KindExplorer, Database: tc.requestDatabase,
+				Explorer: &ExplorerRequest{Kind: tc.kind, Parent: ExplorerEntry{Database: tc.parentDatabase}},
+			})
+			if scope.database != tc.wantDatabase || scope.allDatabases != tc.wantAllDatabases {
+				t.Fatalf("scope database=%q allDatabases=%v, want %q/%v", scope.database, scope.allDatabases, tc.wantDatabase, tc.wantAllDatabases)
+			}
+		})
+	}
+}
+
+func TestInvalidateExplorerDatabaseAndCrossDatabaseSearch(t *testing.T) {
+	reader := &gatedExplorerReader{calls: make(chan gatedExplorerCall, 8)}
+	events := core.NewDispatcher()
+	service := NewService(events, okResolver{})
+	t.Cleanup(service.Close)
+	service.RegisterReader(core.DriverPostgres, reader)
+	snapshot := trackEvents(events)
+	target := testTarget
+	target.Database = "master"
+	request := func(database string, kind ExplorerKind, search string) BrowseRequest {
+		return BrowseRequest{Kind: KindExplorer, Explorer: &ExplorerRequest{
+			Kind: kind, Parent: ExplorerEntry{Database: database, Schema: "dbo"}, Search: search,
+		}}
+	}
+	start := func(sessionID core.SessionID, generation uint64, req BrowseRequest) core.BrowseID {
+		t.Helper()
+		id, err := service.Start(context.Background(), target, sessionID, generation, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	salesID := start("session-a", 1, request("sales", ExplorerTable, "late"))
+	otherID := start("session-a", 1, request("other", ExplorerTable, "sibling"))
+	otherSessionID := start("session-b", 1, request("sales", ExplorerTable, "other-session"))
+	crossID := start("session-a", 1, request("", ExplorerSearch, "cross"))
+	calls := make(map[string]gatedExplorerCall)
+	for i := 0; i < 4; i++ {
+		call := nextGatedExplorerCall(t, reader)
+		calls[call.search] = call
+	}
+	canceled := service.Invalidate("session-a", target, "sales")
+	close(calls["late"].release)
+	close(calls["sibling"].release)
+	close(calls["other-session"].release)
+	if canceled != 2 {
+		t.Fatalf("database invalidation canceled %d loads, want sales and cross-database search", canceled)
+	}
+	for _, id := range []core.BrowseID{salesID, crossID} {
+		terminal := waitForTerminal(t, snapshot, string(id), 2*time.Second)
+		if terminal.State != string(core.BrowseCanceled) || terminal.Payload != nil {
+			t.Fatalf("invalidated explorer terminal: %+v", terminal)
+		}
+	}
+	for _, id := range []core.BrowseID{otherID, otherSessionID} {
+		if terminal := waitForTerminal(t, snapshot, string(id), 2*time.Second); terminal.State != string(core.BrowseReady) {
+			t.Fatalf("unrelated explorer was canceled: %+v", terminal)
+		}
+	}
+	newID := start("session-a", 2, request("sales", ExplorerTable, "new"))
+	newCall := nextGatedExplorerCall(t, reader)
+	close(newCall.release)
+	if terminal := waitForTerminal(t, snapshot, string(newID), 2*time.Second); terminal.State != string(core.BrowseReady) {
+		t.Fatalf("refreshed explorer did not recover: %+v", terminal)
+	}
+	for _, id := range []core.BrowseID{salesID, otherID, otherSessionID, crossID, newID} {
+		terminals := 0
+		for _, event := range snapshot() {
+			if event.ID == string(id) && core.BrowseState(event.State).Terminal() {
+				terminals++
+			}
+		}
+		if terminals != 1 {
+			t.Fatalf("browse %s published %d terminals", id, terminals)
+		}
+	}
+}
+
+func TestInvalidateExplorerFallsBackToConnectionDatabase(t *testing.T) {
+	reader := &gatedExplorerReader{calls: make(chan gatedExplorerCall, 4)}
+	events := core.NewDispatcher()
+	service := NewService(events, okResolver{})
+	t.Cleanup(service.Close)
+	service.RegisterReader(core.DriverPostgres, reader)
+	snapshot := trackEvents(events)
+	target := testTarget
+	target.Database = "master"
+	id, err := service.Start(context.Background(), target, "session", 1, BrowseRequest{
+		Kind: KindExplorer, Explorer: &ExplorerRequest{Kind: ExplorerTable, Parent: ExplorerEntry{Schema: "dbo"}, Search: "default"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextGatedExplorerCall(t, reader)
+	if canceled := service.Invalidate("session", target, "master"); canceled != 1 {
+		t.Fatalf("default database invalidation canceled %d loads", canceled)
+	}
+	if terminal := waitForTerminal(t, snapshot, string(id), 2*time.Second); terminal.State != string(core.BrowseCanceled) || terminal.Payload != nil {
+		t.Fatalf("default database terminal: %+v", terminal)
 	}
 }
 

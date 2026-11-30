@@ -138,6 +138,44 @@ func explorerCountRow(total int64) explorerPageResponse {
 	return explorerPageResponse{columns: []string{"total"}, values: [][]driver.Value{{total}}}
 }
 
+func TestExplorerQueryTargetUsesRequestedDatabase(t *testing.T) {
+	for _, tc := range []struct {
+		name, targetDatabase, parentDatabase string
+		kind                                 browse.ExplorerKind
+		wantDatabase                         string
+		wantParentDatabase                   string
+	}{
+		{name: "object tree", targetDatabase: "master", parentDatabase: "sales", kind: browse.ExplorerTable, wantDatabase: "sales", wantParentDatabase: "sales"},
+		{name: "scoped search", targetDatabase: "master", parentDatabase: "sales", kind: browse.ExplorerSearch, wantDatabase: "sales", wantParentDatabase: "sales"},
+		{name: "cross-database search", targetDatabase: "master", kind: browse.ExplorerSearch, wantDatabase: "master"},
+		{name: "database list", targetDatabase: "master", kind: browse.ExplorerDatabase, wantDatabase: "master"},
+		{name: "connection fallback", targetDatabase: "default_db", kind: browse.ExplorerTable, wantDatabase: "default_db", wantParentDatabase: "default_db"},
+		{name: "master fallback", kind: browse.ExplorerTable, wantDatabase: "master", wantParentDatabase: "master"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := core.Target{Database: tc.targetDatabase}
+			queryTarget, req := explorerQueryTarget(target, browse.ExplorerRequest{
+				Kind: tc.kind, Parent: browse.ExplorerEntry{Database: tc.parentDatabase},
+			})
+			if queryTarget.Database != tc.wantDatabase || req.Parent.Database != tc.wantParentDatabase {
+				t.Fatalf("query target=%q parent=%q, want %q/%q", queryTarget.Database, req.Parent.Database, tc.wantDatabase, tc.wantParentDatabase)
+			}
+			if target.Database != tc.targetDatabase {
+				t.Fatalf("caller target was mutated: %+v", target)
+			}
+		})
+	}
+}
+
+func TestCatalogFunctionAccessUsesTypeSpecificPermissions(t *testing.T) {
+	access := catalogFunctionAccess("demo", "s", "o")
+	for _, want := range []string{"o.type IN ('IF','TF','FT')", "'OBJECT', 'SELECT'", "o.type IN ('FN','FS','AF')", "'OBJECT', 'EXECUTE'"} {
+		if !strings.Contains(access, want) {
+			t.Fatalf("function access missing %q: %s", want, access)
+		}
+	}
+}
+
 func TestExplorerChildEntriesRetainParentOID(t *testing.T) {
 	parent := browse.ExplorerEntry{Database: "demo", Schema: "dbo", Name: "items", OID: 42}
 	cases := []struct {
@@ -237,7 +275,7 @@ func TestCatalogTailPagesQueryExactTotal(t *testing.T) {
 			_, page, err := a.schemas(ctx, db, "demo", 1, 1)
 			return page, err
 		}},
-		{name: "objects", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "objects", permission: "'COLUMN'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.objects(ctx, db, request, "U", browse.ExplorerTable, browse.ObjectTable, 1, 1)
 			return page, err
 		}},
@@ -245,7 +283,7 @@ func TestCatalogTailPagesQueryExactTotal(t *testing.T) {
 			_, page, err := a.functions(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "triggers", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "triggers", permission: "'COLUMN'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.triggers(ctx, db, request, 1, 1)
 			return page, err
 		}},
@@ -253,23 +291,23 @@ func TestCatalogTailPagesQueryExactTotal(t *testing.T) {
 			_, page, err := a.sequences(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "columns", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "columns", permission: "'COLUMN'", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := readColumns(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "indexes", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "indexes", permission: "'COLUMN'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.indexes(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "constraints", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "constraints", permission: "'COLUMN'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.constraints(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "partitions", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "partitions", permission: "'COLUMN'", run: func(ctx context.Context, a *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := a.partitions(ctx, db, request, 1, 1)
 			return page, err
 		}},
-		{name: "search", permission: "PRIVILEGE_TYPE = 'SELECT'", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
+		{name: "search", permission: "'COLUMN'", run: func(ctx context.Context, _ *Adapter, db *sql.DB) (core.Paging, error) {
 			_, page, err := searchDatabase(ctx, db, request, "demo", 1, 1)
 			return page, err
 		}},
@@ -314,8 +352,8 @@ func TestExplorerSearchTailKeepsExactTotal(t *testing.T) {
 			if len(connector.queries) != 2 || !strings.Contains(connector.queries[1], "COUNT_BIG(*)") {
 				t.Fatalf("tail total was not queried independently: %+v", connector.queries)
 			}
-			if !strings.Contains(connector.queries[0], "QUOTENAME(N'demo')") || !strings.Contains(connector.queries[0], "DB_NAME() = N'demo'") {
-				t.Fatalf("cross-database permission check lost its database qualifier: %s", connector.queries[0])
+			if !strings.Contains(connector.queries[0], "QUOTENAME(N'demo')") || !strings.Contains(connector.queries[0], "c.name, 'COLUMN'") {
+				t.Fatalf("cross-database permission check lost its object or column scope: %s", connector.queries[0])
 			}
 			for _, args := range connector.args {
 				named := make(map[string]driver.Value, len(args))

@@ -82,16 +82,17 @@ type browseOwnership struct {
 }
 
 type browseScope struct {
-	sessionID  core.SessionID
-	ownership  browseOwnership
-	kind       BrowseKind
-	database   string
-	schema     string
-	relation   string
-	objectKind ObjectKind
-	objectOID  uint32
-	explorer   ExplorerRequest
-	completion CompletionRequest
+	sessionID    core.SessionID
+	ownership    browseOwnership
+	kind         BrowseKind
+	database     string
+	allDatabases bool
+	schema       string
+	relation     string
+	objectKind   ObjectKind
+	objectOID    uint32
+	explorer     ExplorerRequest
+	completion   CompletionRequest
 }
 
 type browseLoad struct {
@@ -172,12 +173,32 @@ func browseScopeFor(target core.Target, sessionID core.SessionID, req BrowseRequ
 	if database == "" {
 		database = target.Database
 	}
-	if req.Kind == KindDatabases {
+	allDatabases := false
+	switch req.Kind {
+	case KindDatabases:
 		database = ""
+	case KindExplorer:
+		database = target.Database
+		if req.Explorer != nil {
+			switch req.Explorer.Kind {
+			case ExplorerDatabase:
+				database = ""
+			case ExplorerSearch:
+				if requested := strings.TrimSpace(req.Explorer.Parent.Database); requested == "" {
+					database, allDatabases = "", true
+				} else {
+					database = requested
+				}
+			default:
+				if requested := strings.TrimSpace(req.Explorer.Parent.Database); requested != "" {
+					database = requested
+				}
+			}
+		}
 	}
 	scope := browseScope{
 		sessionID: sessionID, ownership: browseOwnershipFor(target),
-		kind: req.Kind, database: database, schema: req.Schema, relation: req.Relation,
+		kind: req.Kind, database: database, allDatabases: allDatabases, schema: req.Schema, relation: req.Relation,
 	}
 	if req.Explorer != nil {
 		scope.explorer = *req.Explorer
@@ -347,7 +368,7 @@ func (s *Service) CancelSession(sessionID core.SessionID) {
 }
 
 // Invalidate 取消一个资产当前仍在途的浏览与补全；database 为空表示该资产的全部数据库。
-// 它不缓存结果，也不自动提高 generation；调用方刷新时仍须使用新一代。
+// 对跨库搜索，任一数据库失效都会取消其全部在途读取。它不缓存结果，也不自动提高 generation。
 func (s *Service) Invalidate(sessionID core.SessionID, target core.Target, database string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -359,7 +380,7 @@ func (s *Service) Invalidate(sessionID core.SessionID, target core.Target, datab
 		if sessionID != "" && load.sessionID != sessionID {
 			continue
 		}
-		if database != "" && load.scope.database != database {
+		if database != "" && load.scope.database != database && !load.scope.allDatabases {
 			continue
 		}
 		load.canceled = true

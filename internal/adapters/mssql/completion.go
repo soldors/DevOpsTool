@@ -81,12 +81,8 @@ func completionQuery(database string, req browse.CompletionRequest) (string, []a
 
 func completionQueryWithComments(database string, req browse.CompletionRequest, withComments bool) (string, []any, error) {
 	ident := quoteIdent(database)
-	objectName := "QUOTENAME(s.name) + N'.' + QUOTENAME(o.name)"
-	grantee := "(cp.GRANTEE = USER_NAME() OR cp.GRANTEE = 'public' OR IS_ROLEMEMBER(cp.GRANTEE) = 1)"
 	relationAccess := catalogRelationAccess(database, ident, "s", "o")
-	columnAccess := `(HAS_PERMS_BY_NAME(` + objectName + `, 'OBJECT', 'SELECT') = 1 OR EXISTS (
-		SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
-		WHERE cp.PRIVILEGE_TYPE = 'SELECT' AND cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND cp.COLUMN_NAME = c.name AND ` + grantee + `))`
+	columnAccess := catalogColumnAccess(database, "s", "o", "c")
 	args := []any{
 		sql.Named("schema", req.Schema),
 		sql.Named("prefix", req.Prefix),
@@ -108,7 +104,7 @@ ORDER BY s.name, o.name, o.object_id`, args, nil
 FROM ` + ident + `.sys.objects o
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 WHERE o.is_ms_shipped = 0 AND o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF')
-  AND HAS_PERMS_BY_NAME(QUOTENAME(s.name) + N'.' + QUOTENAME(o.name), 'OBJECT', 'EXECUTE') = 1` + completionSchemaFilter + completionPrefixFilter + `
+  AND ` + catalogFunctionAccess(database, "s", "o") + completionSchemaFilter + completionPrefixFilter + `
 ORDER BY s.name, o.name, o.object_id`, args, nil
 	case browse.CompletionProcedures:
 		return `SELECT TOP (@limit) s.name, o.name, o.object_id, o.type

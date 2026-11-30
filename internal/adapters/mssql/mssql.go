@@ -162,9 +162,30 @@ func firstLine(s string) string {
 	return s
 }
 
+func explorerQueryTarget(target core.Target, req browse.ExplorerRequest) (core.Target, browse.ExplorerRequest) {
+	if req.Kind == browse.ExplorerDatabase {
+		return target, req
+	}
+	database := strings.TrimSpace(req.Parent.Database)
+	if req.Kind == browse.ExplorerSearch && database == "" {
+		return target, req
+	}
+	if database == "" {
+		database = strings.TrimSpace(target.Database)
+	}
+	if database == "" {
+		database = "master"
+	}
+	queryTarget := target
+	queryTarget.Database = database
+	req.Parent.Database = database
+	return queryTarget, req
+}
+
 // Explore 实现 browse.ExplorerCatalogReader：按节点类型返回一页目录行。
 func (a *Adapter) Explore(ctx context.Context, target core.Target, secrets core.Secrets, req browse.ExplorerRequest, page core.Paging) ([]browse.ExplorerEntry, core.Paging, error) {
-	db, err := a.open(ctx, target, secrets)
+	queryTarget, req := explorerQueryTarget(target, req)
+	db, err := a.open(ctx, queryTarget, secrets)
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
@@ -206,7 +227,7 @@ func (a *Adapter) Explore(ctx context.Context, target core.Target, secrets core.
 	case browse.ExplorerPartition:
 		entries, page, err = a.partitions(ctx, db, req, limit, offset)
 	case browse.ExplorerSearch:
-		entries, page, err = a.search(ctx, db, target, secrets, req, limit, offset)
+		entries, page, err = a.search(ctx, db, queryTarget, secrets, req, limit, offset)
 	case browse.ExplorerDefinition:
 		entries, page, err = a.definition(ctx, db, req.Parent)
 	default:
@@ -253,14 +274,24 @@ func catalogObjectName(database, schema, object string) string {
 }
 
 func catalogRelationAccess(database, ident, schema, object string) string {
-	return `(HAS_PERMS_BY_NAME(` + catalogObjectName(database, schema, object) + `, 'OBJECT', 'SELECT') = 1 OR (DB_NAME() = ` + catalogDatabaseLiteral(database) + ` AND EXISTS (
-		SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
-		WHERE cp.PRIVILEGE_TYPE = 'SELECT' AND cp.TABLE_SCHEMA = ` + schema + `.name AND cp.TABLE_NAME = ` + object + `.name
-		  AND (cp.GRANTEE = USER_NAME() OR cp.GRANTEE = 'public' OR IS_ROLEMEMBER(cp.GRANTEE) = 1))))`
+	objectName := catalogObjectName(database, schema, object)
+	return `(HAS_PERMS_BY_NAME(` + objectName + `, 'OBJECT', 'SELECT') = 1 OR EXISTS (
+		SELECT 1 FROM ` + ident + `.sys.columns c
+		WHERE c.object_id = ` + object + `.object_id
+		  AND HAS_PERMS_BY_NAME(` + objectName + `, 'OBJECT', 'SELECT', c.name, 'COLUMN') = 1))`
+}
+
+func catalogColumnAccess(database, schema, object, column string) string {
+	return "HAS_PERMS_BY_NAME(" + catalogObjectName(database, schema, object) + ", 'OBJECT', 'SELECT', " + column + ".name, 'COLUMN') = 1"
 }
 
 func catalogObjectAccess(database, schema, object, permission string) string {
 	return "HAS_PERMS_BY_NAME(" + catalogObjectName(database, schema, object) + ", 'OBJECT', '" + permission + "') = 1"
+}
+
+func catalogFunctionAccess(database, schema, object string) string {
+	return `((` + object + `.type IN ('IF','TF','FT') AND ` + catalogObjectAccess(database, schema, object, "SELECT") + `)
+	  OR (` + object + `.type IN ('FN','FS','AF') AND ` + catalogObjectAccess(database, schema, object, "EXECUTE") + `))`
 }
 
 func (a *Adapter) databases(ctx context.Context, db *sql.DB, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -352,7 +383,7 @@ func (a *Adapter) functions(ctx context.Context, db *sql.DB, req browse.Explorer
 	q := `SELECT o.name, o.object_id, o.type, COUNT_BIG(*) OVER() FROM ` + ident + `.sys.objects o
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 WHERE o.type IN ('FN','IF','TF','FS','FT','AF') AND s.name = @schema AND o.is_ms_shipped = 0
-	  AND ` + catalogObjectAccess(req.Parent.Database, "s", "o", "EXECUTE") + ``
+	  AND ` + catalogFunctionAccess(req.Parent.Database, "s", "o") + ``
 	args := []any{sql.Named("schema", req.Parent.Schema), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Search != "" {
 		q += ` AND o.name LIKE @pattern ESCAPE @escape`
@@ -499,10 +530,7 @@ LEFT JOIN ` + ident + `.sys.default_constraints dc ON dc.object_id = c.default_o
 LEFT JOIN ` + ident + `.sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
 LEFT JOIN ` + ident + `.sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
 WHERE c.object_id = OBJECT_ID(@qualified)
-  AND (HAS_PERMS_BY_NAME(QUOTENAME(s.name) + N'.' + QUOTENAME(o.name), 'OBJECT', 'SELECT') = 1 OR EXISTS (
-    SELECT 1 FROM ` + ident + `.INFORMATION_SCHEMA.COLUMN_PRIVILEGES cp
-    WHERE cp.PRIVILEGE_TYPE = 'SELECT' AND cp.TABLE_SCHEMA = s.name AND cp.TABLE_NAME = o.name AND cp.COLUMN_NAME = c.name
-      AND (cp.GRANTEE = USER_NAME() OR cp.GRANTEE = 'public' OR IS_ROLEMEMBER(cp.GRANTEE) = 1)))`
+  AND ` + catalogColumnAccess(req.Parent.Database, "s", "o", "c") + ``
 	args := []any{sql.Named("qualified", qualifiedObject(req.Parent)), sql.Named("offset", offset), sql.Named("limit", limit)}
 	if req.Parent.OID != 0 {
 		q += " AND c.object_id = @objectID"

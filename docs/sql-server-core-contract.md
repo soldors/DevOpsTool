@@ -56,7 +56,7 @@ id, err := catalog.Start(ctx, target, sessionID, generation, req)
 - `ExplorerEntry.Key(assetID)` 保留为旧树节点键，行为不变；它包含 `Parent`，因此 MSSQL 树节点与搜索节点历史上可能不同。
 - `ExplorerEntry.CatalogKey(assetID)` 是跨对象树、搜索和补全的统一目录键。表、视图、函数、过程、序列和同义词忽略树层 `Parent`；列、触发器、索引、约束和分区保留 `Parent`。列保留旧 `OID` 字段，同时使用 `ParentOID` 与 `Ordinal` 构造目录键，父对象重建后不会复用旧列键。
 - `CompletionItem.Key` 使用 `CatalogKey`；`BrowseResult.Identities` 为 Explorer/Completion 成功结果回填同一键。`ObjectRef.Key` 与 `ColumnDetail.Key` 继续作为显式对象引用键，不替换旧契约。
-- PostgreSQL 补全保留关系/例程 OID；函数和过程保留 identity arguments。MSSQL 对象树、搜索和补全按当前有效身份过滤：关系与列要求 `SELECT`（含列级授权），例程要求 `EXECUTE`，序列要求可读权限；仅 `UPDATE` 授权不会泄露对象或列。跨库搜索逐库建立权限上下文，避免列授权和角色成员误用当前库身份。
+- PostgreSQL 补全保留关系/例程 OID；函数和过程保留 identity arguments。MSSQL 对象树、搜索和补全按当前有效身份过滤：关系与列使用 `HAS_PERMS_BY_NAME` 的 `OBJECT`/`COLUMN` 有效 `SELECT` 权限，列级授权、角色继承和显式 `DENY` 由 SQL Server 统一判定；表值函数（`IF`/`TF`/`FT`）要求 `SELECT`，标量函数（`FN`/`FS`/`AF`）与存储过程要求 `EXECUTE`，序列要求可读权限。仅 `UPDATE` 授权不会泄露对象或列。跨库搜索逐库建立权限上下文，避免列授权和角色成员误用当前库身份。
 
 ```go
 analysis, ok := browse.AnalyzeCompletion(target, text, caret)
@@ -91,7 +91,8 @@ insert := analysis.Site.Identifier(ranked[0].Name, analysis.Site.Quoted)
 - Core 不增加补全结果缓存。桌面现有 90 秒成功缓存、3 秒失败缓存和每窗口在途上限保持不变；Core 只保存活跃 BrowseID 的生命周期索引，不保存已完成候选。
 - 每个浏览事件的 `Target`、`SessionID`、`Generation` 与 `BrowseID` 一同标识归属；成功 `BrowseResult` 和列详情 `ColumnPage` 也回显同一归属。`Target` 只含冻结连接配置与 `CredentialRef`，不含密码、token 或连接串。
 - 同一 scope 现在包含资产、驱动、主机、端口、目标默认数据库、规范化 TLS 模式、显式连接用户和凭据引用；列详情 scope 还包含 `ObjectRef.Kind` 与 OID。相同显示名、不同数据库/对象身份或不同连接身份不会共用 `latest` 归属。同一会话内同一资产的 endpoint、默认数据库或凭据引用变化时，新一代请求也会取消旧归属加载；不同资产的兄弟树仍可并行。
-- 资产、数据库、生效登录身份、权限或凭据代次变化时，UI 先清理自己的补全/目录缓存，再调用 `Invalidate` 取消该资产仍在途的加载；随后提高 generation 重新 `Start`。`database` 为空表示该资产全部数据库，非空只取消指定数据库。会话为空表示该资产的全部会话。
+- Explorer 的实际查询库优先取 `Explorer.Parent.Database`；`ExplorerSearch` 的父库为空表示跨库搜索，其他空父库回退到 `Target.Database`。MSSQL 适配器只复制当前读取的 `Target` 并替换 `Database`，不修改编辑器执行目标。对象树、限定库搜索、列/索引/约束/分区等子节点与该库补全使用同一权限上下文。
+- 资产、数据库、生效登录身份、权限或凭据代次变化时，UI 先清理自己的补全/目录缓存，再调用 `Invalidate` 取消该资产仍在途的加载；随后提高 generation 重新 `Start`。`database` 为空表示该资产全部数据库，非空取消该库的显式请求以及覆盖该库的跨库搜索；其他数据库和其他会话的合法加载不受影响。会话为空表示该资产的全部会话。
 
 ```go
 canceled := catalog.Invalidate(sessionID, target, "") // 资产、身份、权限或凭据变化

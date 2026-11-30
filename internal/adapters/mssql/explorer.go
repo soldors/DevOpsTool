@@ -80,7 +80,8 @@ LEFT JOIN ` + ident + `.sys.schemas ps ON ps.schema_id = p.schema_id
 WHERE o.is_ms_shipped = 0 AND o.type IN ('U','V','P','PC','FN','IF','TF','FS','FT','AF','TR','TA','SO','SN')
 AND o.name LIKE @pattern ESCAPE @escape
 AND ((o.type IN ('U','V') AND ` + catalogRelationAccess(database, ident, "s", "o") + `)
-  OR (o.type IN ('P','PC','FN','IF','TF','FS','FT','AF') AND ` + catalogObjectAccess(database, "s", "o", "EXECUTE") + `)
+  OR (o.type IN ('P','PC') AND ` + catalogObjectAccess(database, "s", "o", "EXECUTE") + `)
+  OR (o.type IN ('FN','IF','TF','FS','FT','AF') AND ` + catalogFunctionAccess(database, "s", "o") + `)
   OR (o.type = 'SO' AND (` + catalogObjectAccess(database, "s", "o", "VIEW DEFINITION") + ` OR ` + catalogObjectAccess(database, "s", "o", "SELECT") + `))
   OR (o.type = 'SN' AND ` + catalogObjectAccess(database, "s", "o", "VIEW DEFINITION") + `)
   OR (o.type IN ('TR','TA') AND ((p.object_id IS NOT NULL AND ` + catalogRelationAccess(database, ident, "ps", "p") + `)

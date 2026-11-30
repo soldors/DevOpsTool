@@ -102,6 +102,13 @@ func TestLiveLocalDBExplorerPaging(t *testing.T) {
 	exec(databaseDB, "CREATE TABLE [dbo].[m1_cross_a] ([id] int);")
 	exec(otherDB, "CREATE TABLE [dbo].[m1_cross_b] ([id] int);")
 	exec(otherDB, "CREATE TABLE [dbo].[m1_cross_c] ([id] int);")
+	exec(otherDB, "CREATE TABLE [dbo].[meta_private_table] ([id] int);")
+	exec(otherDB, "CREATE TABLE [dbo].[meta_denied] ([allowed] int NULL, [denied] int NULL);")
+	exec(otherDB, "CREATE FUNCTION [dbo].[meta_tvf]() RETURNS TABLE AS RETURN (SELECT 1 AS id);")
+	exec(otherDB, "CREATE FUNCTION [dbo].[meta_scalar]() RETURNS int AS BEGIN RETURN 1; END;")
+	exec(otherDB, "CREATE FUNCTION [dbo].[meta_hidden_tvf]() RETURNS TABLE AS RETURN (SELECT 1 AS id);")
+	exec(otherDB, "REVOKE SELECT ON OBJECT::[dbo].[meta_hidden_tvf] FROM PUBLIC;")
+	exec(otherDB, "CREATE PROCEDURE [dbo].[meta_proc] AS BEGIN SELECT 1; END;")
 	exec(hiddenDB, "CREATE TABLE [dbo].[m1_cross_hidden] ([id] int);")
 	exec(hiddenDB, "REVOKE CONNECT FROM guest;")
 	for _, db := range []*sql.DB{databaseDB, otherDB} {
@@ -112,12 +119,18 @@ func TestLiveLocalDBExplorerPaging(t *testing.T) {
 	exec(databaseDB, "GRANT SELECT ON SCHEMA::[b] TO "+quoteIdent(readerLogin)+";")
 	exec(otherDB, "GRANT SELECT ON OBJECT::[dbo].[m1_cross_b] TO "+quoteIdent(readerLogin)+";")
 	exec(otherDB, "GRANT SELECT ([id]) ON OBJECT::[dbo].[m1_cross_c] TO "+quoteIdent(readerLogin)+";")
+	exec(otherDB, "GRANT SELECT ON OBJECT::[dbo].[meta_tvf] TO "+quoteIdent(readerLogin)+";")
+	exec(otherDB, "GRANT EXECUTE ON OBJECT::[dbo].[meta_scalar] TO "+quoteIdent(readerLogin)+";")
+	exec(otherDB, "GRANT EXECUTE ON OBJECT::[dbo].[meta_proc] TO "+quoteIdent(readerLogin)+";")
+	exec(otherDB, "GRANT SELECT ON OBJECT::[dbo].[meta_denied] TO "+quoteIdent(readerLogin)+";")
+	exec(otherDB, "DENY SELECT ([denied]) ON OBJECT::[dbo].[meta_denied] TO "+quoteIdent(readerLogin)+";")
 
 	readerSecrets := core.Secrets{"username": readerLogin, "password": readerPassword}
+	adapter := New()
 	events := core.NewDispatcher()
 	service := browse.NewService(events, liveMSSQLSecretResolver{secrets: readerSecrets})
 	t.Cleanup(service.Close)
-	service.RegisterReader(core.DriverMSSQL, New())
+	service.RegisterReader(core.DriverMSSQL, adapter)
 	stream := make(chan core.Event, 32)
 	events.Subscribe(func(event core.Event) {
 		if event.Kind == core.EventBrowse && core.BrowseState(event.State).Terminal() {
@@ -183,6 +196,122 @@ func TestLiveLocalDBExplorerPaging(t *testing.T) {
 			}
 		}
 	}
+	readerOther := target
+	readerOther.Database = otherDatabase
+	verify := openIsolatedDB(t, ctx, readerOther, readerSecrets)
+	defer verify.Close()
+	var tvfID int
+	if err := verify.QueryRowContext(ctx, "SELECT id FROM dbo.meta_tvf()").Scan(&tvfID); err != nil || tvfID != 1 {
+		t.Fatalf("fixture reader should be authorized to use TVF: id=%d err=%v", tvfID, err)
+	}
+	if rows, err := verify.QueryContext(ctx, "SELECT denied FROM dbo.meta_denied"); err == nil {
+		rows.Close()
+		t.Fatal("fixture reader should be denied from reading denied column")
+	}
+	if rows, err := verify.QueryContext(ctx, "SELECT allowed FROM dbo.meta_denied"); err != nil {
+		t.Fatalf("fixture reader should read allowed column: %v", err)
+	} else {
+		rows.Close()
+	}
+	masterTarget := target
+	masterTarget.Database = "master"
+	exploreDirect := func(readTarget core.Target, req browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging) {
+		t.Helper()
+		entries, page, err := adapter.Explore(ctx, readTarget, readerSecrets, req, core.Paging{Limit: 50})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entries, page
+	}
+	entryByName := func(entries []browse.ExplorerEntry, name string) (browse.ExplorerEntry, bool) {
+		for _, entry := range entries {
+			if entry.Name == name {
+				return entry, true
+			}
+		}
+		return browse.ExplorerEntry{}, false
+	}
+	tableParent := browse.ExplorerEntry{Database: otherDatabase, Schema: "dbo"}
+	treeTables, tablePage := exploreDirect(masterTarget, browse.ExplorerRequest{Kind: browse.ExplorerTable, Parent: tableParent})
+	if tablePage.Total != 3 {
+		t.Fatalf("cross-database table total=%d, want 3", tablePage.Total)
+	}
+	crossTree, ok := entryByName(treeTables, "m1_cross_c")
+	if !ok {
+		t.Fatalf("column-granted table missing from master tree: %+v", treeTables)
+	}
+	if _, ok := entryByName(treeTables, "meta_private_table"); ok {
+		t.Fatalf("ungranted table leaked into master tree: %+v", treeTables)
+	}
+	directTables, _ := exploreDirect(readerOther, browse.ExplorerRequest{Kind: browse.ExplorerTable, Parent: tableParent})
+	crossDirect, ok := entryByName(directTables, "m1_cross_c")
+	if !ok || crossDirect.CatalogKey(target.AssetID) != crossTree.CatalogKey(target.AssetID) {
+		t.Fatalf("direct/master table identity mismatch: direct=%+v master=%+v", crossDirect, crossTree)
+	}
+	scopedSearch, _ := exploreDirect(masterTarget, browse.ExplorerRequest{
+		Kind: browse.ExplorerSearch, Parent: browse.ExplorerEntry{Database: otherDatabase}, Search: "m1_cross_c",
+	})
+	if len(scopedSearch) != 1 || scopedSearch[0].CatalogKey(target.AssetID) != crossTree.CatalogKey(target.AssetID) {
+		t.Fatalf("scoped search identity mismatch: %+v", scopedSearch)
+	}
+	masterColumns, _ := exploreDirect(masterTarget, browse.ExplorerRequest{Kind: browse.ExplorerColumn, Parent: crossTree})
+	directColumns, _ := exploreDirect(readerOther, browse.ExplorerRequest{Kind: browse.ExplorerColumn, Parent: crossDirect})
+	if len(masterColumns) != 1 || masterColumns[0].Name != "id" || len(directColumns) != 1 ||
+		masterColumns[0].CatalogKey(target.AssetID) != directColumns[0].CatalogKey(target.AssetID) {
+		t.Fatalf("cross-database column grants differ: master=%+v direct=%+v", masterColumns, directColumns)
+	}
+	functionParent := browse.ExplorerEntry{Database: otherDatabase, Schema: "dbo"}
+	functions, functionPage := exploreDirect(masterTarget, browse.ExplorerRequest{Kind: browse.ExplorerFunction, Parent: functionParent})
+	if functionPage.Total != 2 {
+		t.Fatalf("function total=%d, want 2", functionPage.Total)
+	}
+	tvfTree, tvfOK := entryByName(functions, "meta_tvf")
+	scalarTree, scalarOK := entryByName(functions, "meta_scalar")
+	if !tvfOK || !scalarOK {
+		t.Fatalf("authorized functions missing from master tree: %+v", functions)
+	}
+	if _, ok := entryByName(functions, "meta_hidden_tvf"); ok {
+		t.Fatalf("ungranted TVF leaked into function tree: %+v", functions)
+	}
+	tvfSearch, _ := exploreDirect(masterTarget, browse.ExplorerRequest{
+		Kind: browse.ExplorerSearch, Parent: browse.ExplorerEntry{Database: otherDatabase}, Search: "meta_tvf",
+	})
+	if len(tvfSearch) != 1 || tvfSearch[0].CatalogKey(target.AssetID) != tvfTree.CatalogKey(target.AssetID) {
+		t.Fatalf("TVF search identity mismatch: tree=%+v search=%+v", tvfTree, tvfSearch)
+	}
+	functionItems, err := adapter.Complete(ctx, readerOther, readerSecrets, browse.CompletionRequest{
+		List: browse.CompletionFunctions, Schema: "dbo", Prefix: "meta_",
+	})
+	if err != nil || len(functionItems) != 2 {
+		t.Fatalf("function completion items=%+v err=%v", functionItems, err)
+	}
+	functionKeys := map[string]bool{tvfTree.CatalogKey(target.AssetID): true, scalarTree.CatalogKey(target.AssetID): true}
+	for _, item := range functionItems {
+		if !functionKeys[item.Key] {
+			t.Fatalf("function completion identity mismatch: item=%+v tree=%+v", item, functions)
+		}
+	}
+	procedures, procedurePage := exploreDirect(masterTarget, browse.ExplorerRequest{Kind: browse.ExplorerProcedure, Parent: functionParent})
+	if procedurePage.Total != 1 || len(procedures) != 1 || procedures[0].Name != "meta_proc" {
+		t.Fatalf("procedure tree permissions: %+v total=%d", procedures, procedurePage.Total)
+	}
+	procedureItems, err := adapter.Complete(ctx, readerOther, readerSecrets, browse.CompletionRequest{
+		List: browse.CompletionProcedures, Schema: "dbo", Prefix: "meta_proc",
+	})
+	if err != nil || len(procedureItems) != 1 || procedureItems[0].Key != procedures[0].CatalogKey(target.AssetID) {
+		t.Fatalf("procedure completion identity: items=%+v tree=%+v err=%v", procedureItems, procedures, err)
+	}
+	deniedTree, ok := entryByName(treeTables, "meta_denied")
+	if !ok {
+		t.Fatalf("table with an allowed column missing from master tree: %+v", treeTables)
+	}
+	deniedColumns, _ := exploreDirect(masterTarget, browse.ExplorerRequest{Kind: browse.ExplorerColumn, Parent: deniedTree})
+	deniedItems, err := adapter.Complete(ctx, readerOther, readerSecrets, browse.CompletionRequest{
+		List: browse.CompletionColumns, Schema: "dbo", Table: "meta_denied",
+	})
+	if err != nil || len(deniedColumns) != 1 || deniedColumns[0].Name != "allowed" || len(deniedItems) != 1 || deniedItems[0].Name != "allowed" {
+		t.Fatalf("column denial mismatch: tree=%+v completion=%+v err=%v", deniedColumns, deniedItems, err)
+	}
 	if _, err := databaseDB.ExecContext(ctx, "DROP TABLE [dbo].[m1_item_6];"); err != nil {
 		t.Fatal(err)
 	}
@@ -191,5 +320,5 @@ func TestLiveLocalDBExplorerPaging(t *testing.T) {
 	if len(refreshed.Entries) != 0 || refreshed.Page.Total != 6 {
 		t.Fatalf("refresh after last-page deletion: %+v", refreshed)
 	}
-	t.Logf("isolated LocalDB %s: low-privilege search tail totals, cross-database pages, inaccessible database exclusion, duplicate names and refresh deletion passed", fixture.name)
+	t.Logf("isolated LocalDB %s: low-privilege search tail totals, cross-database pages, requested-database rights, TVF/scalar/procedure permissions, column denial, inaccessible database exclusion, duplicate names and refresh deletion passed", fixture.name)
 }
