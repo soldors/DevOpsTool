@@ -101,7 +101,7 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
   - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `34D98BA0C8AC40DB8D6690B7A8E76273F596CFCC86C90F995C69C110C872861A`
   - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `C3C45B56989C9805EC8680C7869FC3B4545C31A5F38A18AF562AB01CF66BF13C`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
-- 代码提交：`2335abcb`（搜索稳定身份；`0cee0593` 树定位；`8b2c8ac9` 排序/直开与证据）。
+- 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
 ## 残余风险与未闭环
 
