@@ -17,7 +17,7 @@ const explorerRelationAccess = `pg_catalog.has_schema_privilege(n.oid, 'USAGE')
 const explorerRelations = `
  SELECT c.oid, c.relname::text, n.nspname::text, ''::text,
         CASE WHEN c.relkind IN ('m','v') THEN 'view' ELSE 'table' END,
-        c.relkind::text, '', '', COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), '')
+        c.relkind::text, '', '', COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), ''), 0::oid
  FROM pg_catalog.pg_class c
  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
  WHERE c.relkind IN ('r','p','v','m','f') AND ` + explorerRelationAccess
@@ -27,7 +27,7 @@ const explorerRoutines = `
         CASE WHEN p.prokind = 'p' THEN 'procedure' ELSE 'function' END,
         '', pg_catalog.pg_get_function_identity_arguments(p.oid),
         pg_catalog.pg_get_function_arguments(p.oid),
-        COALESCE(pg_catalog.obj_description(p.oid, 'pg_proc'), '')
+        COALESCE(pg_catalog.obj_description(p.oid, 'pg_proc'), ''), 0::oid
  FROM pg_catalog.pg_proc p
  JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
  WHERE p.prokind IN ('f','p','w')
@@ -37,7 +37,7 @@ const explorerRoutines = `
 const explorerTriggers = `
  SELECT t.oid, t.tgname::text, n.nspname::text, c.relname::text, 'trigger',
         c.relkind::text, '', pg_catalog.pg_get_triggerdef(t.oid),
-        COALESCE(pg_catalog.obj_description(t.oid, 'pg_trigger'), '')
+        COALESCE(pg_catalog.obj_description(t.oid, 'pg_trigger'), ''), c.oid
  FROM pg_catalog.pg_trigger t
  JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -49,7 +49,7 @@ const explorerSequences = `
         pg_catalog.format('AS %s INCREMENT BY %s MINVALUE %s MAXVALUE %s START WITH %s CACHE %s %s',
           pg_catalog.format_type(s.seqtypid, NULL), s.seqincrement, s.seqmin, s.seqmax,
           s.seqstart, s.seqcache, CASE WHEN s.seqcycle THEN 'CYCLE' ELSE 'NO CYCLE' END),
-        COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), '')
+        COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), ''), 0::oid
  FROM pg_catalog.pg_sequence s
  JOIN pg_catalog.pg_class c ON c.oid = s.seqrelid
  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -60,7 +60,7 @@ const explorerSequences = `
 const explorerIndexes = `
  SELECT i.indexrelid, child.relname::text, n.nspname::text, c.relname::text, 'index', '',
         '', pg_catalog.pg_get_indexdef(i.indexrelid),
-        COALESCE(pg_catalog.obj_description(child.oid, 'pg_class'), '')
+        COALESCE(pg_catalog.obj_description(child.oid, 'pg_class'), ''), c.oid
  FROM pg_catalog.pg_index i
  JOIN pg_catalog.pg_class child ON child.oid = i.indexrelid
  JOIN pg_catalog.pg_class c ON c.oid = i.indrelid
@@ -71,7 +71,7 @@ const explorerIndexes = `
 const explorerConstraints = `
  SELECT x.oid, x.conname::text, n.nspname::text, c.relname::text, 'constraint', '',
         '', pg_catalog.pg_get_constraintdef(x.oid),
-        COALESCE(pg_catalog.obj_description(x.oid, 'pg_constraint'), '')
+        COALESCE(pg_catalog.obj_description(x.oid, 'pg_constraint'), ''), c.oid
  FROM pg_catalog.pg_constraint x
  JOIN pg_catalog.pg_class c ON c.oid = x.conrelid
  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -81,7 +81,7 @@ const explorerConstraints = `
 const explorerPartitions = `
  SELECT child.oid, child.relname::text, childns.nspname::text, c.relname::text, 'partition',
         child.relkind::text, '', COALESCE(pg_catalog.pg_get_expr(child.relpartbound, child.oid), ''),
-        COALESCE(pg_catalog.obj_description(child.oid, 'pg_class'), '')
+        COALESCE(pg_catalog.obj_description(child.oid, 'pg_class'), ''), c.oid
  FROM pg_catalog.pg_inherits i
  JOIN pg_catalog.pg_class c ON c.oid = i.inhparent
  JOIN pg_catalog.pg_class child ON child.oid = i.inhrelid
@@ -129,7 +129,8 @@ func (a *Adapter) explore(ctx context.Context, target core.Target, secrets core.
 			} else if col.Default != "" {
 				detail += " DEFAULT " + col.Default
 			}
-			rows = append(rows, browse.ExplorerEntry{Kind: req.Kind, Database: parent.Database, Schema: parent.Schema, Name: col.Name, Parent: parent.Name, OID: parent.OID, RelationKind: parent.RelationKind, Detail: detail, Comment: col.Comment})
+			// OID preserves the legacy parent-based key; Ordinal distinguishes columns in CatalogKey.
+			rows = append(rows, browse.ExplorerEntry{Kind: req.Kind, Database: parent.Database, Schema: parent.Schema, Name: col.Name, Parent: parent.Name, ParentOID: parent.OID, OID: parent.OID, Ordinal: uint32(col.Position), RelationKind: parent.RelationKind, Detail: detail, Comment: col.Comment})
 		}
 		return rows, columns.Page, err
 	case browse.ExplorerDefinition:
@@ -203,7 +204,7 @@ func (a *Adapter) exploreDatabase(ctx context.Context, target core.Target, secre
 			args = append(args, parent.OID)
 		}
 		rows, err := conn.Query(ctx, `
-			WITH entries(oid, name, ns, parent, kind, relkind, signature, detail, comment) AS (`+list+`),
+			WITH entries(oid, name, ns, parent, kind, relkind, signature, detail, comment, parent_oid) AS (`+list+`),
 			filtered AS (
 				SELECT * FROM entries
 				WHERE ($1 = 'search' OR kind = $1) AND ($2 = '' OR ns = $2)
@@ -212,7 +213,7 @@ func (a *Adapter) exploreDatabase(ctx context.Context, target core.Target, secre
 			), paged AS (
 				SELECT * FROM filtered ORDER BY ns, name, kind, parent, signature, oid LIMIT $5 OFFSET $6
 			)
-			SELECT p.oid, p.name, p.ns, p.parent, p.kind, p.relkind, p.signature, p.detail, p.comment, t.total
+			SELECT p.oid, p.name, p.ns, p.parent, p.kind, p.relkind, p.signature, p.detail, p.comment, p.parent_oid, t.total
 			FROM (SELECT count(*) AS total FROM filtered) t LEFT JOIN paged p ON true
 			ORDER BY p.ns, p.name, p.kind, p.parent, p.signature, p.oid`,
 			args...)
@@ -221,15 +222,19 @@ func (a *Adapter) exploreDatabase(ctx context.Context, target core.Target, secre
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var oid *uint32
+			var oid, parentOID *uint32
 			var name, ns, rel, kind, relkind, sig, detail, comment *string
-			if err := rows.Scan(&oid, &name, &ns, &rel, &kind, &relkind, &sig, &detail, &comment, &page.Total); err != nil {
+			if err := rows.Scan(&oid, &name, &ns, &rel, &kind, &relkind, &sig, &detail, &comment, &parentOID, &page.Total); err != nil {
 				return err
 			}
 			if oid != nil {
-				out = append(out, browse.ExplorerEntry{OID: *oid, Kind: browse.ExplorerKind(*kind),
+				entry := browse.ExplorerEntry{OID: *oid, Kind: browse.ExplorerKind(*kind),
 					Database: parent.Database, Schema: *ns, Name: *name, Parent: *rel,
-					RelationKind: postgresObjectKind(*relkind), Signature: *sig, Detail: *detail, Comment: *comment})
+					RelationKind: postgresObjectKind(*relkind), Signature: *sig, Detail: *detail, Comment: *comment}
+				if parentOID != nil {
+					entry.ParentOID = *parentOID
+				}
+				out = append(out, entry)
 			}
 		}
 		return rows.Err()
@@ -297,7 +302,7 @@ func explorerDefinition(ctx context.Context, conn *pgx.Conn, e browse.ExplorerEn
 		source, err = explorerTableDDL(ctx, conn, e, qualified)
 	case browse.ExplorerSequence, browse.ExplorerTrigger:
 		rows, queryErr := conn.Query(ctx, `SELECT detail FROM (`+explorerListSQL(e.Kind)+`)
-			AS entries(oid, name, ns, parent, kind, relkind, signature, detail, comment)
+			AS entries(oid, name, ns, parent, kind, relkind, signature, detail, comment, parent_oid)
 			WHERE oid = $1 AND ns = $2 AND name = $3 AND parent = $4`, e.OID, e.Schema, e.Name, e.Parent)
 		if queryErr != nil {
 			return "", queryErr

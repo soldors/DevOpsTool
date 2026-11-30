@@ -107,6 +107,16 @@ func TestCompletionQueriesAndStableIdentity(t *testing.T) {
 				if items[i].Name != name || items[i].Key == "" {
 					t.Fatalf("item %d lost name or identity: %+v", i, items[i])
 				}
+				if items[i].Database != "db]中文" || items[i].ObjectOID == 0 {
+					t.Fatalf("item %d lost catalog ownership: %+v", i, items[i])
+				}
+			}
+			if tt.list == browse.CompletionRelations {
+				tableKey := (browse.ExplorerEntry{Kind: browse.ExplorerTable, Database: "db]中文", Schema: "sales", Name: "订单", OID: 42}).CatalogKey(target.AssetID)
+				viewKey := (browse.ExplorerEntry{Kind: browse.ExplorerView, Database: "db]中文", Schema: "sales", Name: "订单", OID: 43}).CatalogKey(target.AssetID)
+				if items[0].Key != tableKey || items[1].Key != viewKey {
+					t.Fatalf("completion did not use canonical catalog keys: %+v", items)
+				}
 			}
 			if tt.list == browse.CompletionRelations && items[0].Key == items[1].Key {
 				t.Fatalf("same-name objects shared identity: %+v", items)
@@ -121,6 +131,15 @@ func TestCompletionQueriesAndStableIdentity(t *testing.T) {
 			}
 			if tt.list != browse.CompletionColumns && strings.Contains(query, "@table") {
 				t.Fatalf("object list unexpectedly constrained by a table: %s", query)
+			}
+			if tt.list == browse.CompletionColumns && (!strings.Contains(query, "c.name, 'COLUMN'") || !strings.Contains(query, "'OBJECT', 'SELECT'")) {
+				t.Fatalf("column scope is not effective-SELECT-bound: %s", query)
+			}
+			if tt.list == browse.CompletionRelations && !strings.Contains(query, "c.name, 'COLUMN'") {
+				t.Fatalf("relation scope is not effective-SELECT-bound: %s", query)
+			}
+			if (tt.list == browse.CompletionFunctions || tt.list == browse.CompletionProcedures) && !strings.Contains(query, "'OBJECT', 'EXECUTE'") {
+				t.Fatalf("routine scope is not EXECUTE-bound: %s", query)
 			}
 			if tt.list == browse.CompletionColumns && !strings.Contains(query, "o.name = @table") {
 				t.Fatalf("column scope is not parameterized: %s", query)

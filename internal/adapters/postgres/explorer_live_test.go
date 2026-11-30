@@ -97,9 +97,15 @@ func TestExplorerPostgreSQL(t *testing.T) {
 			if len(empty) != 0 || p3.Total != page.Total {
 				t.Fatalf("out-of-range page: %+v %+v", empty, p3)
 			}
-			matches, _ := read(browse.ExplorerSearch, schema, "RESOURCE.一%", 50, 0)
-			if len(matches) != 1 || matches[0].Key(target.AssetID) != table.Key(target.AssetID) {
-				t.Fatalf("literal search scope: %+v", matches)
+			matches, matchPage := read(browse.ExplorerSearch, schema, "RESOURCE.一%", 50, 0)
+			if len(matches) != 1 || matches[0].Key(target.AssetID) != table.Key(target.AssetID) || matchPage.Total != 1 {
+				t.Fatalf("literal search scope: %+v / %+v", matches, matchPage)
+			}
+			for _, offset := range []int{1, 2} {
+				tail, tailPage := read(browse.ExplorerSearch, schema, "RESOURCE.一%", 1, offset)
+				if len(tail) != 0 || tailPage.Total != 1 {
+					t.Fatalf("search tail offset %d: %+v / %+v", offset, tail, tailPage)
+				}
 			}
 			serverMatches, _ := read(browse.ExplorerSearch, browse.ExplorerEntry{}, "resource.一%", 50, 0)
 			if len(serverMatches) != 1 || serverMatches[0].Database != v34Database {
@@ -128,18 +134,35 @@ func TestExplorerPostgreSQL(t *testing.T) {
 			definition(find(views, "metadata_view"), `CREATE VIEW "catalog"."metadata_view" AS`)
 			definition(find(views, "metadata_mv"), `CREATE MATERIALIZED VIEW "catalog"."metadata_mv" AS`)
 			triggers, _ := read(browse.ExplorerTrigger, table, "", 100, 0)
-			definition(find(triggers, "probe_trigger"), "CREATE TRIGGER probe_trigger")
+			trigger := find(triggers, "probe_trigger")
+			if trigger.ParentOID != table.OID {
+				t.Fatalf("trigger parent identity: %+v", trigger)
+			}
+			definition(trigger, "CREATE TRIGGER probe_trigger")
+			triggerMatches, _ := read(browse.ExplorerSearch, schema, "probe_trigger", 50, 0)
+			if len(triggerMatches) != 1 || triggerMatches[0].CatalogKey(target.AssetID) != trigger.CatalogKey(target.AssetID) {
+				t.Fatalf("search/tree trigger identity: tree=%+v search=%+v", trigger, triggerMatches)
+			}
 			sequences, _ := read(browse.ExplorerSequence, schema, "", 100, 0)
 			definition(find(sequences, "unsupported_sequence"), "CREATE SEQUENCE", "INCREMENT BY")
 			indexes, _ := read(browse.ExplorerIndex, table, "", 100, 0)
-			find(indexes, "explore_raw_idx")
+			index := find(indexes, "explore_raw_idx")
+			if index.ParentOID != table.OID {
+				t.Fatalf("index parent identity: %+v", index)
+			}
 			constraints, _ := read(browse.ExplorerConstraint, table, "", 100, 0)
 			if len(constraints) != 1 || !strings.Contains(constraints[0].Detail, "PRIMARY KEY") {
 				t.Fatalf("constraints: %+v", constraints)
 			}
+			if constraints[0].ParentOID != table.OID {
+				t.Fatalf("constraint parent identity: %+v", constraints[0])
+			}
 			columns, _ := read(browse.ExplorerColumn, restricted, "", 100, 0)
 			if len(columns) != 1 || columns[0].Name != "allowed" {
 				t.Fatalf("column grants: %+v", columns)
+			}
+			if columns[0].OID != restricted.OID || columns[0].Ordinal != 1 || columns[0].ParentOID != restricted.OID {
+				t.Fatalf("column identity: %+v", columns[0])
 			}
 			_, _, err := adapter.Explore(ctx, target, secrets, browse.ExplorerRequest{Kind: browse.ExplorerDefinition, Parent: restricted}, core.Paging{Limit: 1})
 			if err == nil {
@@ -151,6 +174,9 @@ func TestExplorerPostgreSQL(t *testing.T) {
 			part := find(partitions, "sample_part")
 			if part.Schema != "child_ns" {
 				t.Fatalf("partition scoped to wrong schema: %+v", part)
+			}
+			if part.ParentOID != parent.OID {
+				t.Fatalf("partition parent identity: %+v", part)
 			}
 			definition(part, "PARTITION OF catalog.partitioned_sample", "FOR VALUES FROM")
 			pg.exec(t, `DROP TABLE catalog."resource.一%";

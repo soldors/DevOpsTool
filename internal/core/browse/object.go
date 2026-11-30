@@ -71,9 +71,13 @@ func (c ColumnDetail) Key() string {
 }
 
 type ColumnPage struct {
-	Object  ObjectRef      `json:"object"`
-	Columns []ColumnDetail `json:"columns,omitempty"`
-	Page    core.Paging    `json:"page"`
+	BrowseID   core.BrowseID  `json:"browseId,omitempty"`
+	SessionID  core.SessionID `json:"sessionId,omitempty"`
+	Generation uint64         `json:"generation,omitempty"`
+	Target     core.Target    `json:"target"`
+	Object     ObjectRef      `json:"object"`
+	Columns    []ColumnDetail `json:"columns,omitempty"`
+	Page       core.Paging    `json:"page"`
 }
 
 type ColumnCatalogReader interface {

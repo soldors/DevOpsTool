@@ -77,6 +77,12 @@ func (r *v33GenerationReader) Columns(_ context.Context, _ core.Target, _ core.S
 	return []core.ColumnInfo{{Schema: schema, Table: relation, Name: "id", TypeName: "integer", Position: 1}}, page, nil
 }
 
+func (r *v33GenerationReader) Explore(_ context.Context, _ core.Target, _ core.Secrets, req ExplorerRequest, page core.Paging) ([]ExplorerEntry, core.Paging, error) {
+	r.wait(fmt.Sprintf("explorer:%s:%d", req.Search, page.Offset))
+	page.Total = 100
+	return []ExplorerEntry{{Kind: req.Kind, Database: "demo", Schema: "dbo", Name: fmt.Sprintf("%s-%d", req.Search, page.Offset), OID: uint32(page.Offset + 1)}}, page, nil
+}
+
 func v33GenerationFixture(t *testing.T) (*core.Dispatcher, *Service, *v33GenerationReader) {
 	t.Helper()
 	events := core.NewDispatcher()
@@ -103,6 +109,12 @@ func v33WaitStarted(t *testing.T, reader *v33GenerationReader, want string) {
 
 func v33GenerationRequest(offset int) BrowseRequest {
 	return BrowseRequest{Kind: KindRelations, Database: "demo", Schema: "public", Page: core.Paging{Offset: offset, Limit: 20}}
+}
+
+func v33ExplorerRequest(search string, offset int) BrowseRequest {
+	return BrowseRequest{Kind: KindExplorer, Explorer: &ExplorerRequest{
+		Kind: ExplorerSearch, Parent: ExplorerEntry{Database: "demo", Schema: "dbo"}, Search: search,
+	}, Page: core.Paging{Offset: offset, Limit: 20}}
 }
 
 func TestV33C3361FirstQueryCancelDropsLatePage(t *testing.T) {
@@ -254,5 +266,63 @@ func TestV33CatalogLayersShareGeneration(t *testing.T) {
 	relations := waitForTerminal(t, snapshot, string(relationID), 2*time.Second)
 	if relations.State != string(core.BrowseReady) || relations.Payload == nil {
 		t.Fatalf("same-generation relation layer must remain ready: %+v", relations)
+	}
+}
+
+func TestV33ExplorerSameGenerationSiblingsRemainParallel(t *testing.T) {
+	events, s, reader := v33GenerationFixture(t)
+	snapshot := trackEvents(events)
+	firstID, err := s.Start(context.Background(), testTarget, "session-a", 1, v33ExplorerRequest("first", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v33WaitStarted(t, reader, "explorer:first:0")
+	reader.mu.Lock()
+	firstGate := reader.gate
+	reader.mu.Unlock()
+	reader.setGate()
+	secondID, err := s.Start(context.Background(), testTarget, "session-a", 1, v33ExplorerRequest("second", 20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v33WaitStarted(t, reader, "explorer:second:20")
+	reader.release()
+	second := waitForTerminal(t, snapshot, string(secondID), 2*time.Second)
+	if second.State != string(core.BrowseReady) || second.Payload == nil {
+		t.Fatalf("same-generation sibling was canceled: %+v", second)
+	}
+	firstGate.close()
+	first := waitForTerminal(t, snapshot, string(firstID), 2*time.Second)
+	if first.State != string(core.BrowseReady) || first.Payload == nil {
+		t.Fatalf("same-generation sibling was canceled: %+v", first)
+	}
+}
+
+func TestV33ExplorerRefreshDropsLatePage(t *testing.T) {
+	events, s, reader := v33GenerationFixture(t)
+	snapshot := trackEvents(events)
+	oldID, err := s.Start(context.Background(), testTarget, "session-a", 1, v33ExplorerRequest("item", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v33WaitStarted(t, reader, "explorer:item:0")
+	reader.mu.Lock()
+	oldGate := reader.gate
+	reader.mu.Unlock()
+	reader.setGate()
+	newID, err := s.Start(context.Background(), testTarget, "session-a", 2, v33ExplorerRequest("item", 20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v33WaitStarted(t, reader, "explorer:item:20")
+	reader.release()
+	newTerminal := waitForTerminal(t, snapshot, string(newID), 2*time.Second)
+	if newTerminal.State != string(core.BrowseReady) || newTerminal.Payload == nil {
+		t.Fatalf("refreshed explorer page should be ready: %+v", newTerminal)
+	}
+	oldGate.close()
+	oldTerminal := waitForTerminal(t, snapshot, string(oldID), 2*time.Second)
+	if oldTerminal.State != string(core.BrowseCanceled) || oldTerminal.Payload != nil || oldTerminal.Generation != 1 {
+		t.Fatalf("late pre-refresh explorer page must be discarded: %+v", oldTerminal)
 	}
 }

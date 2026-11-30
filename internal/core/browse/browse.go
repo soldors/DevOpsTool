@@ -54,6 +54,10 @@ type ObjectIdentity struct {
 
 // BrowseResult 是一次浏览的完整结果（不可变）。
 type BrowseResult struct {
+	BrowseID    core.BrowseID            `json:"browseId,omitempty"`
+	SessionID   core.SessionID           `json:"sessionId,omitempty"`
+	Generation  uint64                   `json:"generation,omitempty"`
+	Target      core.Target              `json:"target"`
 	Kind        BrowseKind               `json:"kind"`
 	Request     BrowseRequest            `json:"request"`
 	Databases   []core.DatabaseInfo      `json:"databases,omitempty"`
@@ -66,16 +70,28 @@ type BrowseResult struct {
 	Suggestions []sqltext.CompletionItem `json:"suggestions,omitempty"`
 }
 
+type browseOwnership struct {
+	assetID       core.AssetID
+	driver        core.Driver
+	host          string
+	port          int
+	tlsMode       string
+	connectUser   string
+	credentialRef core.CredentialRef
+}
+
 type browseScope struct {
-	sessionID  core.SessionID
-	assetID    core.AssetID
-	driver     core.Driver
-	kind       BrowseKind
-	database   string
-	schema     string
-	relation   string
-	explorer   ExplorerRequest
-	completion CompletionRequest
+	sessionID    core.SessionID
+	ownership    browseOwnership
+	kind         BrowseKind
+	database     string
+	allDatabases bool
+	schema       string
+	relation     string
+	objectKind   ObjectKind
+	objectOID    uint32
+	explorer     ExplorerRequest
+	completion   CompletionRequest
 }
 
 type browseLoad struct {
@@ -83,8 +99,10 @@ type browseLoad struct {
 	sessionID  core.SessionID
 	generation uint64
 	scope      browseScope
+	target     core.Target
 	cancel     context.CancelFunc
 	canceled   bool
+	terminal   bool
 	columnRef  *ObjectRef
 }
 
@@ -98,11 +116,21 @@ type Service struct {
 	loads       map[core.BrowseID]*browseLoad
 	latest      map[browseScope]core.BrowseID
 	generations map[core.SessionID]uint64
+	slots       chan struct{}
 	wg          sync.WaitGroup
 	closed      bool
 }
 
+const DefaultBrowseConcurrency = 8
+
 func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Service {
+	return NewServiceWithLimit(events, resolver, DefaultBrowseConcurrency)
+}
+
+func NewServiceWithLimit(events *core.Dispatcher, resolver core.CredentialResolver, limit int) *Service {
+	if limit <= 0 {
+		limit = DefaultBrowseConcurrency
+	}
 	return &Service{
 		events:      events,
 		resolver:    resolver,
@@ -110,6 +138,7 @@ func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Serv
 		loads:       make(map[core.BrowseID]*browseLoad),
 		latest:      make(map[browseScope]core.BrowseID),
 		generations: make(map[core.SessionID]uint64),
+		slots:       make(chan struct{}, limit),
 	}
 }
 
@@ -120,17 +149,68 @@ func (s *Service) RegisterReader(driver core.Driver, r core.CatalogReader) {
 	s.frags[driver] = r
 }
 
+func browseOwnershipFor(target core.Target) browseOwnership {
+	return browseOwnership{
+		assetID: target.AssetID, driver: target.Driver, host: target.Host, port: target.Port,
+		tlsMode: core.NormalTLSMode(target.TLSMode), connectUser: target.ConnectUser, credentialRef: target.CredentialRef,
+	}
+}
+
+func (s *Service) cancelOwnershipChangesLocked(sessionID core.SessionID, target core.Target) {
+	ownership := browseOwnershipFor(target)
+	for _, load := range s.loads {
+		if load.sessionID == sessionID && load.scope.ownership.assetID == ownership.assetID &&
+			load.scope.ownership.driver == ownership.driver && load.scope.ownership != ownership {
+			load.canceled = true
+			load.cancel()
+		}
+	}
+}
+
+func (s *Service) cancelCompletionDatabaseChangesLocked(sessionID core.SessionID, target core.Target, database string) {
+	ownership := browseOwnershipFor(target)
+	for _, load := range s.loads {
+		if load.sessionID == sessionID && load.scope.kind == KindCompletion &&
+			load.scope.ownership == ownership && load.scope.database != database {
+			load.canceled = true
+			load.cancel()
+		}
+	}
+}
+
 func browseScopeFor(target core.Target, sessionID core.SessionID, req BrowseRequest) browseScope {
 	database := req.Database
 	if database == "" {
 		database = target.Database
 	}
-	if req.Kind == KindDatabases {
+	allDatabases := false
+	switch req.Kind {
+	case KindDatabases:
 		database = ""
+	case KindCompletion:
+		database = target.Database
+	case KindExplorer:
+		database = target.Database
+		if req.Explorer != nil {
+			switch req.Explorer.Kind {
+			case ExplorerDatabase:
+				database = ""
+			case ExplorerSearch:
+				if requested := strings.TrimSpace(req.Explorer.Parent.Database); requested == "" {
+					database, allDatabases = "", true
+				} else {
+					database = requested
+				}
+			default:
+				if requested := strings.TrimSpace(req.Explorer.Parent.Database); requested != "" {
+					database = requested
+				}
+			}
+		}
 	}
 	scope := browseScope{
-		sessionID: sessionID, assetID: target.AssetID, driver: target.Driver,
-		kind: req.Kind, database: database, schema: req.Schema, relation: req.Relation,
+		sessionID: sessionID, ownership: browseOwnershipFor(target),
+		kind: req.Kind, database: database, allDatabases: allDatabases, schema: req.Schema, relation: req.Relation,
 	}
 	if req.Explorer != nil {
 		scope.explorer = *req.Explorer
@@ -139,6 +219,10 @@ func browseScopeFor(target core.Target, sessionID core.SessionID, req BrowseRequ
 		scope.completion = *req.Completion
 	}
 	return scope
+}
+
+func columnBrowseScope(target core.Target, sessionID core.SessionID, ref ObjectRef) browseScope {
+	return browseScope{sessionID: sessionID, ownership: browseOwnershipFor(target), kind: KindColumns, database: ref.Database, schema: ref.Schema, relation: ref.Relation, objectKind: ref.Kind, objectOID: ref.OID}
 }
 
 // Start 发起浏览。同一 SessionID 的新一代请求会取消旧代加载。
@@ -182,9 +266,11 @@ func (s *Service) Start(parent context.Context, target core.Target, sessionID co
 		}
 		s.generations[sessionID] = generation
 	}
+	s.cancelOwnershipChangesLocked(sessionID, target)
 	if req.Kind == KindCompletion {
+		s.cancelCompletionDatabaseChangesLocked(sessionID, target, scope.database)
 		for _, load := range s.loads {
-			if load.sessionID == sessionID && load.scope.kind == KindCompletion && load.scope.assetID != target.AssetID {
+			if load.sessionID == sessionID && load.scope.kind == KindCompletion && load.scope.ownership.assetID != target.AssetID {
 				load.canceled = true
 				load.cancel()
 			}
@@ -198,7 +284,7 @@ func (s *Service) Start(parent context.Context, target core.Target, sessionID co
 	}
 	id := core.NewBrowseID()
 	ctx, cancel := context.WithCancel(parent)
-	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, scope: scope, cancel: cancel}
+	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, scope: scope, target: target, cancel: cancel}
 	s.loads[id] = load
 	s.latest[scope] = id
 	s.wg.Add(1)
@@ -238,7 +324,7 @@ func (s *Service) StartColumns(parent context.Context, target core.Target, sessi
 		}
 		return "", core.NewError(core.ErrTimeout, "browse.columns", "浏览超时", err)
 	}
-	scope := browseScope{sessionID: sessionID, assetID: target.AssetID, driver: target.Driver, kind: KindColumns, database: ref.Database, schema: ref.Schema, relation: ref.Relation}
+	scope := columnBrowseScope(target, sessionID, ref)
 	if current, exists := s.generations[sessionID]; exists && generation < current {
 		s.mu.Unlock()
 		return "", core.NewError(core.ErrState, "browse.columns", "浏览代次已过期", nil)
@@ -252,6 +338,7 @@ func (s *Service) StartColumns(parent context.Context, target core.Target, sessi
 		}
 		s.generations[sessionID] = generation
 	}
+	s.cancelOwnershipChangesLocked(sessionID, target)
 	if oldID, exists := s.latest[scope]; exists {
 		if old, found := s.loads[oldID]; found {
 			old.canceled = true
@@ -261,7 +348,7 @@ func (s *Service) StartColumns(parent context.Context, target core.Target, sessi
 	id := core.NewBrowseID()
 	ctx, cancel := context.WithCancel(parent)
 	refCopy := ref
-	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, scope: scope, cancel: cancel, columnRef: &refCopy}
+	load := &browseLoad{id: id, sessionID: sessionID, generation: generation, scope: scope, target: target, cancel: cancel, columnRef: &refCopy}
 	s.loads[id] = load
 	s.latest[scope] = id
 	s.wg.Add(1)
@@ -293,6 +380,29 @@ func (s *Service) CancelSession(sessionID core.SessionID) {
 	s.mu.Unlock()
 }
 
+// Invalidate 取消一个资产当前仍在途的浏览与补全；database 为空表示该资产的全部数据库。
+// 对跨库搜索，任一数据库失效都会取消其全部在途读取。它不缓存结果，也不自动提高 generation。
+func (s *Service) Invalidate(sessionID core.SessionID, target core.Target, database string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	canceled := 0
+	for _, load := range s.loads {
+		if load.terminal || load.scope.ownership.assetID != target.AssetID || load.scope.ownership.driver != target.Driver {
+			continue
+		}
+		if sessionID != "" && load.sessionID != sessionID {
+			continue
+		}
+		if database != "" && load.scope.database != database && !load.scope.allDatabases {
+			continue
+		}
+		load.canceled = true
+		load.cancel()
+		canceled++
+	}
+	return canceled
+}
+
 // Close 取消全部浏览并等待退出。
 func (s *Service) Close() {
 	s.mu.Lock()
@@ -303,6 +413,23 @@ func (s *Service) Close() {
 	}
 	s.mu.Unlock()
 	s.wg.Wait()
+}
+
+func (s *Service) acquire(ctx context.Context) error {
+	select {
+	case s.slots <- struct{}{}:
+		if err := ctx.Err(); err != nil {
+			s.release()
+			return err
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s *Service) release() {
+	<-s.slots
 }
 
 func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, target core.Target, req BrowseRequest, reader core.CatalogReader) {
@@ -317,11 +444,16 @@ func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, t
 		s.mu.Unlock()
 	}()
 	s.publish(load, id, core.BrowseLoading, nil, nil)
+	if err := s.acquire(ctx); err != nil {
+		s.finish(load, id, nil, err, nil)
+		return
+	}
+	defer s.release()
 
 	var result *BrowseResult
 	secrets, err := s.resolver.Resolve(ctx, target.CredentialRef)
 	if err == nil {
-		result = &BrowseResult{Kind: req.Kind, Request: req, Page: req.Page}
+		result = &BrowseResult{BrowseID: id, SessionID: load.sessionID, Generation: load.generation, Target: target, Kind: req.Kind, Request: req, Page: req.Page}
 		switch req.Kind {
 		case KindDatabases:
 			result.Databases, result.Page, err = reader.Databases(ctx, target, secrets, req.Page)
@@ -355,7 +487,7 @@ func (s *Service) run(ctx context.Context, id core.BrowseID, load *browseLoad, t
 	if err == nil && ctx.Err() != nil {
 		err = ctx.Err()
 	}
-	s.finish(load, id, result, err)
+	s.finish(load, id, result, err, secrets)
 }
 
 func (s *Service) runColumns(ctx context.Context, id core.BrowseID, load *browseLoad, target core.Target, ref ObjectRef, page core.Paging, reader ColumnCatalogReader) {
@@ -370,6 +502,11 @@ func (s *Service) runColumns(ctx context.Context, id core.BrowseID, load *browse
 		s.mu.Unlock()
 	}()
 	s.publishColumns(load, id, core.BrowseLoading, ColumnPage{Object: ref, Page: page}, nil)
+	if err := s.acquire(ctx); err != nil {
+		s.finishColumns(load, id, ref, page, ColumnPage{}, err, nil)
+		return
+	}
+	defer s.release()
 	var result ColumnPage
 	secrets, err := s.resolver.Resolve(ctx, target.CredentialRef)
 	if err == nil {
@@ -381,15 +518,20 @@ func (s *Service) runColumns(ctx context.Context, id core.BrowseID, load *browse
 	if err == nil && ctx.Err() != nil {
 		err = ctx.Err()
 	}
-	s.finishColumns(load, id, ref, page, result, err)
+	s.finishColumns(load, id, ref, page, result, err, secrets)
 }
 
-func (s *Service) finishColumns(load *browseLoad, id core.BrowseID, ref ObjectRef, page core.Paging, result ColumnPage, err error) {
+func (s *Service) finishColumns(load *browseLoad, id core.BrowseID, ref ObjectRef, page core.Paging, result ColumnPage, err error, secrets core.Secrets) {
 	s.mu.Lock()
+	if load.terminal {
+		s.mu.Unlock()
+		return
+	}
+	load.terminal = true
 	superseded := s.generations[load.sessionID] != load.generation || s.latest[load.scope] != id
 	canceled := load.canceled
 	s.mu.Unlock()
-	ce := wrapBrowse(err)
+	ce := wrapBrowse(err, secrets)
 	state := core.BrowseReady
 	if (superseded || canceled) && (ce == nil || ce.Kind != core.ErrCanceled) {
 		ce = core.NewError(core.ErrCanceled, "browse.columns", "浏览已取消", nil)
@@ -410,9 +552,11 @@ func (s *Service) finishColumns(load *browseLoad, id core.BrowseID, ref ObjectRe
 
 func (s *Service) publishColumns(load *browseLoad, id core.BrowseID, state core.BrowseState, page ColumnPage, err *core.Error) {
 	page.Object = load.columnRefObject()
+	page.BrowseID, page.SessionID, page.Generation, page.Target = id, load.sessionID, load.generation, load.target
+	target := load.target
 	s.events.Publish(core.Event{
 		Kind: core.EventBrowse, ID: string(id), SessionID: load.sessionID,
-		Generation: load.generation, State: string(state), Payload: &page, Err: err,
+		Generation: load.generation, Target: &target, State: string(state), Payload: &page, Err: err,
 	})
 }
 
@@ -446,6 +590,21 @@ func resultIdentities(req BrowseRequest, result *BrowseResult, target core.Targe
 		for _, row := range result.Columns {
 			out = append(out, ObjectIdentity{Key: identityKey(KindColumns, string(target.AssetID), database, row.Schema, row.Table, strconv.Itoa(row.Position)), Kind: KindColumns, Database: database, Schema: row.Schema, Relation: row.Table, Name: row.Name, Position: row.Position})
 		}
+	case KindExplorer:
+		for _, row := range result.Entries {
+			position := row.OID
+			if row.Kind == ExplorerColumn {
+				position = row.Ordinal
+			}
+			out = append(out, ObjectIdentity{Key: row.CatalogKey(target.AssetID), Kind: KindExplorer, Database: row.Database, Schema: row.Schema, Relation: row.Parent, Name: row.Name, Position: int(position)})
+		}
+	case KindCompletion:
+		for _, item := range result.Suggestions {
+			if item.Key == "" {
+				continue
+			}
+			out = append(out, ObjectIdentity{Key: item.Key, Kind: KindCompletion, Database: item.Database, Schema: item.Schema, Relation: item.Table, Name: item.Name})
+		}
 	}
 	return out
 }
@@ -464,13 +623,18 @@ func identityKey(kind BrowseKind, parts ...string) string {
 
 // finish 发布终态；被新一代取代的旧代只发布取消，不带结果，
 // 保证旧数据不会进入新的浏览来源。
-func (s *Service) finish(load *browseLoad, id core.BrowseID, result *BrowseResult, err error) {
+func (s *Service) finish(load *browseLoad, id core.BrowseID, result *BrowseResult, err error, secrets core.Secrets) {
 	s.mu.Lock()
+	if load.terminal {
+		s.mu.Unlock()
+		return
+	}
+	load.terminal = true
 	superseded := s.generations[load.sessionID] != load.generation || s.latest[load.scope] != id
 	canceled := load.canceled
 	s.mu.Unlock()
 
-	ce := wrapBrowse(err)
+	ce := wrapBrowse(err, secrets)
 	state := core.BrowseReady
 	payload := result
 	if (superseded || canceled) && (ce == nil || ce.Kind != core.ErrCanceled) {
@@ -494,11 +658,13 @@ func (s *Service) finish(load *browseLoad, id core.BrowseID, result *BrowseResul
 }
 
 func (s *Service) publish(load *browseLoad, id core.BrowseID, state core.BrowseState, result *BrowseResult, err *core.Error) {
+	target := load.target
 	ev := core.Event{
 		Kind:       core.EventBrowse,
 		ID:         string(id),
 		SessionID:  load.sessionID,
 		Generation: load.generation,
+		Target:     &target,
 		State:      string(state),
 		Err:        err,
 	}
@@ -508,13 +674,13 @@ func (s *Service) publish(load *browseLoad, id core.BrowseID, state core.BrowseS
 	s.events.Publish(ev)
 }
 
-func wrapBrowse(err error) *core.Error {
+func wrapBrowse(err error, secrets core.Secrets) *core.Error {
 	if err == nil {
 		return nil
 	}
 	var ce *core.Error
 	if errors.As(err, &ce) {
-		return ce
+		return core.NewError(ce.Kind, ce.Op, core.Scrub(ce.Message, secrets), ce)
 	}
 	if errors.Is(err, context.Canceled) {
 		return core.NewError(core.ErrCanceled, "browse.run", "浏览已取消", err)
@@ -522,5 +688,5 @@ func wrapBrowse(err error) *core.Error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return core.NewError(core.ErrTimeout, "browse.run", "浏览超时", err)
 	}
-	return core.NewError(core.ErrInternal, "browse.run", err.Error(), err)
+	return core.NewError(core.ErrInternal, "browse.run", core.Scrub(err.Error(), secrets), err)
 }

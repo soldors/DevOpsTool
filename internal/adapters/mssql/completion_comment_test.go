@@ -1,11 +1,36 @@
 package mssql
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"log"
 	"strings"
 	"testing"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
+
+func TestCompletionFallbackLogRedactsSecrets(t *testing.T) {
+	var output bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&output)
+	defer log.SetOutput(previous)
+	secret := "topsecret-password"
+	connector := &completionConnector{err: errors.New("permission denied password=" + secret)}
+	adapter, db := completionAdapter(connector)
+	defer db.Close()
+	_, err := adapter.Complete(context.Background(), core.Target{Driver: core.DriverMSSQL, Database: "demo"}, core.Secrets{"password": secret}, browse.CompletionRequest{
+		List: browse.CompletionColumns, Schema: "dbo", Table: "items",
+	})
+	if err == nil || !core.IsKind(err, core.ErrPermission) {
+		t.Fatalf("fallback error: %v", err)
+	}
+	if strings.Contains(output.String(), secret) || strings.Contains(err.Error(), secret) {
+		t.Fatalf("completion fallback leaked a secret: log=%q err=%v", output.String(), err)
+	}
+}
 
 func TestCompletionColumnsCommentQueryShape(t *testing.T) {
 	q, _, err := completionQueryWithComments("demo", browse.CompletionRequest{List: browse.CompletionColumns, Schema: "dbo", Table: "biz_visit_info"}, true)

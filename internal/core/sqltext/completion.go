@@ -45,6 +45,9 @@ type CompletionItem struct {
 	Kind      CompletionKind
 	Qualifier string
 	Key       string
+	Database  string
+	Signature string
+	ObjectOID uint32
 }
 
 type CompletionSource struct {
