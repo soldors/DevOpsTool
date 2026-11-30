@@ -194,7 +194,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	header := box(r.Left, r.Top, r.Right-r.Left, headerH)
 	headFrom, headTo := d.wsTableHeadColors()
 	aaFillRectGradient(dc, header, headFrom, headTo)
-	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.Border)
+	drawCrispHLine(p, dc, r.Left, header.Bottom-1, r.Right-r.Left, c.BorderStrong)
 	p.textLeft(dc, box(r.Left+px(16), header.Top, indexW-px(20), headerH), p.tableHead, c.Muted, "#")
 	colX := r.Left + indexW - scrollX
 	for i, col := range res.columns {
@@ -217,7 +217,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		}
 		colX += widths[i]
 	}
-	p.vLine(dc, r.Left+indexW-1, header.Top, dataBottom-header.Top, c.Border)
+	drawCrispVLine(p, dc, r.Left+indexW-1, header.Top, dataBottom-header.Top, c.Border)
 
 	// 选中范围（可见位置索引）。
 	r0, r1, c0, c1, hasSel := d.selectedBounds(s)
@@ -278,17 +278,17 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				if inCellSel {
 					line := blendColor(c.Panel, c.Accent, 0.55)
 					if i == r0 {
-						p.hLine(dc, cell.Left, cell.Top, cell.Right-cell.Left, line)
+						drawCrispHLine(p, dc, cell.Left, cell.Top, cell.Right-cell.Left, line)
 					}
 					if i == r1 {
-						p.hLine(dc, cell.Left, cell.Bottom-2, cell.Right-cell.Left, line)
-						p.hLine(dc, cell.Left, cell.Bottom-1, cell.Right-cell.Left, line)
+						drawCrispHLine(p, dc, cell.Left, cell.Bottom-2, cell.Right-cell.Left, line)
+						drawCrispHLine(p, dc, cell.Left, cell.Bottom-1, cell.Right-cell.Left, line)
 					}
 					if ci == c0 {
-						p.vLine(dc, cell.Left, cell.Top, cell.Bottom-cell.Top, line)
+						drawCrispVLine(p, dc, cell.Left, cell.Top, cell.Bottom-cell.Top, line)
 					}
 					if ci == c1 {
-						p.vLine(dc, cell.Right-1, cell.Top, cell.Bottom-cell.Top, line)
+						drawCrispVLine(p, dc, cell.Right-1, cell.Top, cell.Bottom-cell.Top, line)
 					}
 					if s.view.selMode == selCell || (i == s.view.selRow && ci == s.view.selCol) {
 						p.roundFrame(dc, cell, d.px(2), c.Accent, 1)
@@ -298,7 +298,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			cx += widths[ci]
 		}
 		d.hits.addFocus(box(r.Left, y, indexW, rowH), act("grid-row", "", i), fmt.Sprintf("第 %d 行", row+1))
-		p.hLine(dc, r.Left, y+rowH-1, body.Right-r.Left, c.SoftBorder)
+		drawCrispHLine(p, dc, r.Left, y+rowH-1, body.Right-r.Left, c.SoftBorder)
 		y += rowH
 	}
 
@@ -447,7 +447,7 @@ func (d *nativeWindow) drawStatusBadge(dc uintptr, p nativePainter, c colorToken
 func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Panel)
-	p.hLine(dc, r.Left, r.Top, r.Right-r.Left, c.Border)
+	drawCrispHLine(p, dc, r.Left, r.Top, r.Right-r.Left, c.Border)
 	first := start + 1
 	if start == end {
 		first = 0
@@ -528,7 +528,7 @@ func (d *nativeWindow) paintHistoryTable(dc uintptr, r wapi.RECT, rows []history
 	header := box(r.Left, r.Top, r.Right-r.Left, headerH)
 	headFrom, headTo := d.wsTableHeadColors()
 	aaFillRectGradient(dc, header, headFrom, headTo)
-	p.hLine(dc, r.Left, header.Bottom-1, r.Right-r.Left, c.Border)
+	drawCrispHLine(p, dc, r.Left, header.Bottom-1, r.Right-r.Left, c.BorderStrong)
 	// 操作列占剩余
 	fixed := int32(0)
 	for _, cl := range cols {
@@ -584,7 +584,7 @@ func (d *nativeWindow) paintHistoryTable(dc uintptr, r wapi.RECT, rows []history
 		} else {
 			d.hits.addFocus(lineR, act("sql-histrow", "", i), "查看执行历史详情 "+row.title)
 		}
-		p.hLine(dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
+		drawCrispHLine(p, dc, r.Left, y+rowH-1, r.Right-r.Left, c.SoftBorder)
 	}
 }
 

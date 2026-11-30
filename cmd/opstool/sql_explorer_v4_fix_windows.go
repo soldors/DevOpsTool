@@ -147,8 +147,8 @@ func (d *nativeWindow) v4PaintScrollbars(dc uintptr, m v4ScrollMetrics, s *sessi
 }
 
 func v4SlimThumbColor(pal v4Palette, dark, dragging, hover bool) uint32 {
-	base := uint32(0x64748B)
-	alpha := 0.25
+	base := uint32(0x475569)
+	alpha := 0.30
 	if dark {
 		base, alpha = 0x94A3B8, 0.28
 	}
@@ -156,7 +156,7 @@ func v4SlimThumbColor(pal v4Palette, dark, dragging, hover bool) uint32 {
 		alpha += 0.20
 	}
 	if dragging {
-		alpha += 0.40
+		alpha = 0.68
 	}
 	return blendColor(pal.Surface3, base, alpha)
 }

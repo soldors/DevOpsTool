@@ -205,8 +205,8 @@ func (b *slimScrollBar) paint(dc uintptr, w, h int32) {
 		return
 	}
 	r := b.thumbRect()
-	alpha := 0.25
-	base := uint32(0x64748B)
+	alpha := 0.30
+	base := uint32(0x475569)
 	if b.d.app != nil && b.d.app.theme.dark {
 		alpha, base = 0.28, 0x94A3B8
 	}
@@ -214,7 +214,7 @@ func (b *slimScrollBar) paint(dc uintptr, w, h int32) {
 		alpha += 0.20
 	}
 	if b.dragging {
-		alpha += 0.40
+		alpha = 0.68
 	}
 	thick := r.Bottom - r.Top
 	aaFillRoundRect(dc, b.d.painter, r, max(1, thick/2), blendColor(bg, base, alpha))

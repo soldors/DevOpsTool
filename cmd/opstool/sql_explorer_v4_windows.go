@@ -39,8 +39,8 @@ func v4PaletteFor(dark bool) v4Palette {
 	}
 	return v4Palette{Surface: rgb(0xFF, 0xFF, 0xFF), Surface2: rgb(0xF8, 0xF9, 0xFB),
 		Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
-		Border: rgb(0xE4, 0xE8, 0xEE), BorderStrong: rgb(0xD3, 0xD9, 0xE2),
-		Text: rgb(0x15, 0x1B, 0x26), Text2: rgb(0x52, 0x5D, 0x6D), Text3: rgb(0x8A, 0x93, 0xA2),
+		Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
+		Text: rgb(0x11, 0x18, 0x27), Text2: rgb(0x4B, 0x55, 0x63), Text3: rgb(0x6B, 0x72, 0x80),
 		Accent: rgb(0x4F, 0x46, 0xE5), AccentSoft: rgb(0xED, 0xEE, 0xFF),
 		Green: rgb(0x16, 0xA3, 0x4A), Orange: rgb(0xD9, 0x77, 0x06), Red: rgb(0xDC, 0x26, 0x26)}
 }
@@ -401,12 +401,12 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 			fill = pal.Surface
 		}
 		aaFillRoundRect(dc, p, search, d.px(7), fill)
-		border := pal.Border
+		border := pal.BorderStrong
 		if focused {
 			border = pal.Accent
 		}
 		aaStrokeRoundRect(dc, p, search, d.px(7), border, 1)
-		v4SearchIcon(dc, box(search.Left+d.px(9), search.Top+(search.Bottom-search.Top-d.px(13))/2, d.px(13), d.px(13)), pal.Text3)
+		v4SearchIcon(dc, box(search.Left+d.px(9), search.Top+(search.Bottom-search.Top-d.px(13))/2, d.px(13), d.px(13)), pal.Text2)
 		text := d.app.sidebarFilter
 		tx := box(search.Left+d.px(28), search.Top, search.Right-search.Left-d.px(60), search.Bottom-search.Top)
 		if text == "" {
@@ -419,19 +419,35 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 			d.hits.addFocus(clr, act("sql-obj-search-clear", "", 0), "清除搜索")
 		}
 		d.hits.addFocus(search, act("sql-obj-search", "", 0), "搜索连接或对象")
-		// 全部展开当前库 / 收起全部节点
+		// 全部展开当前库 / 收起全部节点：14×14 线性图标，26×26 命中区。
 		by := search.Top + (search.Bottom-search.Top-d.px(26))/2
 		expand := box(search.Right+d.px(8), by, d.px(26), d.px(26))
 		collapse := box(expand.Right+d.px(4), by, d.px(26), d.px(26))
-		for _, btn := range []struct {
-			r    wapi.RECT
-			text string
-		}{{expand, "⊞"}, {collapse, "⊟"}} {
-			if d.hoverIn(btn.r) {
-				aaFillRoundRect(dc, p, btn.r, d.px(5), pal.Surface3)
+		iconW := max(1.3, 1.3*float32(d.dpi)/96)
+		drawTreeToggle := func(btn wapi.RECT, plus bool) {
+			hover := d.hoverIn(btn)
+			if hover {
+				aaFillRoundRect(dc, p, btn, d.px(5), pal.Surface3)
 			}
-			p.textCenter(dc, btn.r, p.body, pal.Text2, btn.text)
+			ink := pal.Text2
+			if hover {
+				ink = pal.Text
+			}
+			ir := box(btn.Left+(btn.Right-btn.Left-d.px(14))/2, btn.Top+(btn.Bottom-btn.Top-d.px(14))/2, d.px(14), d.px(14))
+			l, t, r, b := ir.Left+d.px(2), ir.Top+d.px(2), ir.Right-d.px(2), ir.Bottom-d.px(2)
+			aaLine(dc, l, t, r, t, ink, iconW)
+			aaLine(dc, l, b, r, b, ink, iconW)
+			aaLine(dc, l, t, l, b, ink, iconW)
+			aaLine(dc, r, t, r, b, ink, iconW)
+			midY := (t + b) / 2
+			aaLine(dc, l+d.px(3), midY, r-d.px(3), midY, ink, iconW)
+			if plus {
+				midX := (l + r) / 2
+				aaLine(dc, midX, t+d.px(3), midX, b-d.px(3), ink, iconW)
+			}
 		}
+		drawTreeToggle(expand, true)
+		drawTreeToggle(collapse, false)
 		d.hits.addFocus(expand, d.explorerHit(s, "explorer-expand-all", ""), "全部展开当前库")
 		d.hits.addFocus(collapse, d.explorerHit(s, "explorer-collapse-all", ""), "收起全部节点")
 	}
@@ -651,15 +667,13 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 	}
 	iconR := box(x, row.y+(row.h-px(13))/2, px(13), px(13))
 	if row.kind == v4RowDir {
-		v4FolderIcon(dc, iconR, pal.Text3)
+		v4FolderIcon(dc, iconR, pal.Text2)
 	} else {
-		v4ObjectIcon(dc, iconR, row.nodeID, s, pal.Text3)
+		v4ObjectIcon(dc, iconR, row.nodeID, s, pal.Text2)
 	}
 	x = iconR.Right + px(6)
-	textColor := pal.Text3
-	if row.kind == v4RowLeaf {
-		textColor = pal.Text2
-	}
+	// 正常节点统一使用正文色，禁用态才使用 Text3/Disabled，避免整棵树像灰色禁用。
+	textColor := pal.Text
 	if selected {
 		textColor = pal.Accent
 	}

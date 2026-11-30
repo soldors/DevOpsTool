@@ -217,8 +217,8 @@ func (b *SlimScrollBarCore) Draw(p nativePainter, dc uintptr, bg uint32, dark bo
 	if !b.Visible || b.Thumb.Right <= b.Thumb.Left || b.Thumb.Bottom <= b.Thumb.Top {
 		return
 	}
-	base := uint32(0x64748B)
-	alpha := 0.25
+	base := uint32(0x475569)
+	alpha := 0.30
 	if dark {
 		base, alpha = 0x94A3B8, 0.28
 	}
@@ -226,7 +226,11 @@ func (b *SlimScrollBarCore) Draw(p nativePainter, dc uintptr, bg uint32, dark bo
 		alpha += 0.20
 	}
 	if b.Dragging {
-		alpha += 0.40
+		if dark {
+			alpha = 0.68
+		} else {
+			alpha = 0.68
+		}
 	}
 	thick := b.Thumb.Bottom - b.Thumb.Top
 	if !b.Vertical {
