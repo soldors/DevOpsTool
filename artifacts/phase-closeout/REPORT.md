@@ -75,25 +75,27 @@ go test ./cmd/opstool -run 'TestLiveUIImport(Postgres|MSSQL)' -count=1 -v
 
 - 列头菜单升序/降序启用，走现有 `viewState.sortKey/sortAsc + updateResultOrder` 路径，
   保持筛选、分页、选中/单元格与导出顺序；不重跑 SQL、不改写快照。
-- 搜索命中按限定身份解析 schema/table/column：已加载表/视图打开详情；列打开所属表并选中列节点；
-  未加载表/视图用合成节点直接打开详情；源码命中继续定位关键字。
-- 已知未闭环：未加载对象的逐级展开/分页定位与树滚动尚未实现；带点标识符的限定名解析仍以
-  `hit.Name` 为准，极端同名/重载场景需要更多身份字段。
+- 搜索命中按限定身份解析 schema/table/column：已加载节点直接打开；未加载对象按
+  database → schema → 分类 → 分页逐级加载，必要时继续翻页，找到后展开、选中并调整侧栏滚动；
+  表/视图打开详情，列打开所属表并选中列节点，源码命中继续定位关键字。
+- 已用分页夹具验证 `table_50`（第二页）可被定位并选中。
+- 已知未闭环：侧栏滚动为按行高近似，极端长树/折叠状态需要像素级校正；带点/引号标识符仍以
+  `hit.Name` 为准，重载/同名跨库的稳定身份还可继续补 OID/CatalogKey。
 
 ## M5 · 门禁与产物
 
-- `go test ./... -count=1`：退出码 1，仅剩 16 项 `091d0c9f` 基线已有失败（Day26/Day28、N30、
+- `go test ./... -count=1`：退出码 1；16 项 `091d0c9f` 基线已有失败（Day26/Day28、N30、
   V4 分页、V33 焦点、V34 UIA、顶栏/长标签等），已在 091d0c9f 独立工作树重跑同一组用例复现；
-  本次 Core 集成、向导、XLSX 与搜索/排序改动未新增失败。
+  本次 Core 集成、向导、XLSX 与搜索/排序改动未新增失败。另有 1 次 `TestC3685DemoExecution` 在并发全量负载下 2s 超时，单独复跑 0.00s 通过，属时序抖动。
 - `go test ./internal/... -count=1`：全部通过。
 - 门禁包：`datatransfer`、`mssql`、`postgres`、`browse`、`result`、`exec` 全部通过。
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `4E37FDBE740CBA77A4B8D2F0317DBBE0E7202118263E3DDB68B9215EB50A453A`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `D71D7AAE10E6F303305A2DAD8D12A7A69D55CF3672300ECB4F56330C1B2D26BE`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `DF9F1D8C6535CB174781970E190075EB627E2D8EF93554D5D9B88331D44A06A4`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `A628DF28295AA2BC718288D184CE699F436DA3F696FA049BA0E0C2431146DB04`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
-- 代码提交：`8b2c8ac9`（报告提交见最终 HEAD；最后一次命中矩形修复见其后提交）。
+- 代码提交：`0cee0593`（搜索树定位；此前 `8b2c8ac9` 为 M4 排序/直开与证据提交）。
 
 ## 残余风险与未闭环
 
