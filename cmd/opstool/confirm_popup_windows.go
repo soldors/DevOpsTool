@@ -124,6 +124,7 @@ func (d *nativeWindow) closeConfirm() {
 		hwnd := d.confirm.hwnd
 		d.confirm = confirmPopup{}
 		confirmOwners.Delete(hwnd)
+		showWindowNative.Call(hwnd, 0)
 		compPostMessage.Call(hwnd, 0x0010, 0, 0)
 	}
 }

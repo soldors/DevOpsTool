@@ -128,7 +128,8 @@ func ensureModalClass(instance uintptr) bool {
 			return
 		}
 		wc := wapi.WNDCLASSEX{CbSize: uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})), Style: 0x0008,
-			LpfnWndProc: syscall.NewCallback(modalProc), HInstance: instance,
+			HbrBackground: 0,
+			LpfnWndProc:   syscall.NewCallback(modalProc), HInstance: instance,
 			LpszClassName: uintptr(unsafe.Pointer(name))}
 		if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			modalOK = true
@@ -314,6 +315,15 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		d, _ = v.(*nativeWindow)
 	}
 	switch msg {
+	case 0x0014:
+		return 1
+	case 0x0133, 0x0138: // WM_CTLCOLOREDIT / WM_CTLCOLORSTATIC
+		if d != nil {
+			pal := d.ws()
+			setTextColor.Call(wParam, colorRef(pal.Text))
+			gdiSetBkColor.Call(wParam, colorRef(pal.Bg))
+			return d.modalEditBrush()
+		}
 	case 0x000F:
 		var ps struct {
 			Hdc       uintptr

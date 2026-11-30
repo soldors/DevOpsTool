@@ -79,6 +79,24 @@ const (
 	sciEmptyUndoBuffer           = 2175
 	sciGetStyleAt                = 2010
 	sciColourise                 = 4003
+	sciSetRedraw                 = 2011
+	sciSetBufferedDraw           = 2035
+	sciSetPhasesDraw             = 2674
+	sciSetFoldMarginColour       = 2290
+	sciSetFoldMarginHiColour     = 2291
+	sciSetWhitespaceFore         = 2084
+	sciSetMarkerFore             = 2041
+	sciSetMarkerBack             = 2042
+	styleBraceLight              = 34
+	styleBraceBad                = 35
+	styleIndentGuide             = 37
+	markerFolderEnd              = 25
+	markerFolderOpenMid          = 26
+	markerFolderMidTail          = 27
+	markerFolderTail             = 28
+	markerFolderSub              = 29
+	markerFolder                 = 30
+	markerFolderOpen             = 31
 	sciGotoPos                   = 2025
 	sciSetSel                    = 2160
 	sciGetCurrentPos             = 2008
@@ -166,6 +184,7 @@ type Pane struct {
 	completionNav                                 func(kind int) bool
 	contextMenu                                   func(x, y int32, inSelection bool)
 	nativeDismiss                                 func()
+	sendHook                                      func(uint32, uintptr, uintptr) int
 	revision                                      uint64
 	updatingList, composing, ignoreCompletionChar bool
 	compositionRevision                           uint64
@@ -221,11 +240,16 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 // ApplyTheme 按浅/深主题重新配置编辑器配色、字体与行号（D06）。
 // 正文 13 逻辑像素、行号 11 逻辑像素，颜色取自界面规范。
 func (p *Pane) ApplyTheme(dark bool, dpi int32) {
+	// 整个换肤过程禁止 Scintilla 自绘，最后一次性恢复并重着色。
+	p.send(sciSetRedraw, 0, 0)
+	defer p.send(sciSetRedraw, 1, 0)
+	p.send(sciSetBufferedDraw, 1, 0)
+	p.send(sciSetPhasesDraw, 1, 0) // SC_PHASES_TWO
 	// 正文与注释等前景/背景。
 	var (
 		fg, bg, caret, selBack, selFore, lineBack          uint32
 		lineFg, lineBg, comment, number, keyword, strColor uint32
-		functionColor                                      uint32
+		functionColor, operatorColor                       uint32
 	)
 	if dark {
 		fg, bg = 0xD5DBE5, 0x12171E
@@ -234,6 +258,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		lineFg, lineBg = 0x556070, 0x141920
 		comment, number, keyword, strColor = 0x5F6A7D, 0xF78C6C, 0xC792EA, 0xC3E88D
 		functionColor = 0x82AAFF
+		operatorColor = 0x89DDFF
 	} else {
 		fg, bg = 0x383A42, 0xFFFFFF
 		caret, selBack, selFore = 0x4F46E5, 0xEDEEFF, 0x383A42
@@ -241,6 +266,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		lineFg, lineBg = 0x9AA3B2, 0xF8F9FB
 		comment, number, keyword, strColor = 0xA0A1A7, 0x986801, 0xA626A4, 0x50A14F
 		functionColor = 0x4078F2
+		operatorColor = 0x0184BC
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
@@ -293,22 +319,47 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	for style, color := range map[uintptr]uint32{
 		1:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
 		2:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
+		3:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
 		4:  xc.RGB(byte(number>>16), byte(number>>8), byte(number)),
 		5:  xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
 		6:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
 		7:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		8:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		10: xc.RGB(byte(operatorColor>>16), byte(operatorColor>>8), byte(operatorColor)),
+		11: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
+		12: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		13: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		14: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
+		15: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
 		16: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		34: xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
+		17: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+		34: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
 		35: xc.RGB(0xd4, 0x45, 0x38),
 	} {
 		p.send(sciStyleSetFore, style, uintptr(color))
 	}
+	// 行号、缩进线、括号匹配与折叠边距：暗色下不再残留白块/白线。
+	p.send(sciStyleSetFore, styleLineNumber, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+	p.send(sciStyleSetBack, styleLineNumber, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciStyleSetFore, styleIndentGuide, uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
+	p.send(sciStyleSetBack, styleIndentGuide, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg))))
+	p.send(sciStyleSetFore, styleBraceLight, uintptr(xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor))))
+	p.send(sciStyleSetFore, styleBraceBad, uintptr(xc.RGB(0xd4, 0x45, 0x38)))
+	p.send(sciSetFoldMarginColour, 1, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciSetFoldMarginHiColour, 1, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	for marker := uintptr(markerFolderEnd); marker <= markerFolderOpen; marker++ {
+		p.send(sciSetMarkerFore, marker, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+		p.send(sciSetMarkerBack, marker, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	}
+	p.send(sciSetWhitespaceFore, 1,
+		uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
 	// 注释斜体（原型注释为 italic）。
 	for _, style := range []uintptr{1, 2, 3} {
 		p.send(sciStyleSetItalic, style, 1)
 	}
 	p.sendString(sciSetKeywords, 0, "as asc by desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date with values exists case when then else end top offset fetch union over partition")
 	p.sendString(sciSetKeywords, 1, "avg coalesce concat count dateadd datediff lower max min now rank row_number sum upper")
+	p.send(sciColourise, 0, ^uintptr(0))
 }
 
 func (p *Pane) deviceDPI(fallback int32) int32 {
@@ -427,6 +478,9 @@ func (p *Pane) HasSQLHighlight() bool {
 }
 
 func (p *Pane) send(message uint32, wParam, lParam uintptr) int {
+	if p.sendHook != nil {
+		return p.sendHook(message, wParam, lParam)
+	}
 	return wapi.SendMessageW(p.hwnd, message, wParam, lParam)
 }
 
@@ -574,6 +628,8 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		if (wParam == vkTab || wParam == 6) && keyDown(vkControl) {
 			return 0
 		}
+	case 0x0014: // WM_ERASEBKGND：Scintilla 双缓冲自行完整覆盖，禁止系统刷白底
+		return 1
 	case wmNCDestroy:
 		delete(panes, hwnd)
 		removeSubclass.Call(hwnd, subclassCallback, id)

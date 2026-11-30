@@ -191,6 +191,7 @@ func (d *nativeWindow) closeCompletionPopup() {
 		hwnd := d.completionPopup.hwnd
 		d.completionPopup = completionPopup{}
 		compOwners.Delete(hwnd)
+		showWindowNative.Call(hwnd, 0) // 先隐藏，避免换肤时残留旧主题帧
 		compPostMessage.Call(hwnd, 0x0010, 0, 0)
 	}
 }

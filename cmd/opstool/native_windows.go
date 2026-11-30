@@ -108,6 +108,16 @@ type nativeWindow struct {
 	windowHover        hoverState
 	popupHover         hoverState
 	paintHover         *hoverState
+	titleBarDirty      bool
+	explorerTreeDirty  bool
+	tabBarDirty        bool
+	emptyStateDirty    bool
+	resultGridDirty    bool
+	rightDrawerDirty   bool
+	statusBarDirty     bool
+	themeTrace         func(string)
+	editBrush          uintptr
+	editBrushDark      bool
 	layout             layout
 	editorLib          *editor.Library
 	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
@@ -230,6 +240,7 @@ func runNative(opts startOptions) error {
 		}
 	}()
 	defer func() { d.painter.release() }()
+	defer d.releaseEditBrush()
 	defer d.windowBuffer.release()
 	defer d.popupBuffer.release()
 	nativeUI = d
@@ -315,6 +326,7 @@ func (d *nativeWindow) create() error {
 	class := wapi.WNDCLASSEX{
 		CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 		Style:         wapi.CS_DBLCLKS,
+		HbrBackground: 0, // 自绘窗口禁止系统背景刷预涂
 		LpfnWndProc:   syscall.NewCallback(nativeWindowProc),
 		HInstance:     d.instance,
 		HCursor:       cursor,
@@ -364,7 +376,7 @@ func (d *nativeWindow) initialWindowRect(area wapi.RECT) wapi.RECT {
 // 不会覆盖 Scintilla 原生子窗（防闪烁与正确裁剪的前提）。D21 回归用例校验。
 func workbenchWindowStyle() xcc.WS_ {
 	return xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU |
-		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
+		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN | xcc.WS_CLIPSIBLINGS
 }
 
 // onDpiChanged 处理 WM_DPICHANGED：更新 DPI、按新 DPI 重建字体、重排布局、
@@ -398,6 +410,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	if err != nil {
 		return err
 	}
+	applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
 	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
