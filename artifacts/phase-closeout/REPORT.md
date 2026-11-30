@@ -1,0 +1,85 @@
+# SQL Phase 1–3 / 批量导入收口报告（DeepSeek）
+
+工作树：`D:/Codes/DevOpsTool/.cache/deepseek-sql-phase-closeout/worktree`
+分支：`codex/deepseek-sql-phase-closeout`
+起点：`091d0c9f`；Core 审定端点：`250af0b1`（已合入）。
+
+## M1 · Core 收件与单一导入路径
+
+- 合并 `codex/core-sql-import-reliability@250af0b1`，保留 Core 历史；冲突仅在
+  `internal/adapters/{mssql,postgres}` 与 `internal/core/datatransfer/transfer.go`，按 Core
+  实现收口。
+- 删除主线自建的 `ImportStream`/`ImportRowsStream` 事务编排；适配器仅保留 Core
+  `InspectImportTable` / `OpenImport` / `RunImport`。旧 `ImportRows` 由 Core 保留并拒绝
+  `continueOnError`。
+- 向导改为 `Preflight → Confirm → ValidateTarget/Source/Table/Confirmation → RunImport`：
+  - 确认绑定源文件/工作表、表头、映射、目标库/schema/表和清空批准；
+  - 运行前重新哈希源文件并复核表结构，变化即要求重新预检/确认；
+  - 不再由 UI 单独执行 CREATE / TRUNCATE；
+  - 新增“允许本次导入写入目标”显式开关，普通查询仍只读；
+  - 进度区分 `RowsRead/RowsStaged/RowsCommitted/RowsSkipped/RowsFailed/RowsUnknown`；
+  - `CommitUnknown/RollbackUnknown/PartialUnknown` 明确提示独立核对，不显示“已回滚”。
+
+证据：`cmd/opstool/import_core_windows_test.go`（预检/确认/运行、未知终态）。
+
+## M2 · XLSX 共享字符串有界读取
+
+- 新增 `internal/core/datatransfer/xlsx_shared.go`：一次解析 `sharedStrings.xml`，把每个
+  `<si>` 文本写入临时文件，仅保留 `int64` 偏移 + `int32` 长度 + 128 条 LRU；`Close` 删除临时文件。
+- `StreamXLSX` 经磁盘表解析共享字符串；保留内联字符串、富文本、`rPh` 跳过、坏索引/坏 XML 拒绝。
+- 实测（本机，隔离临时文件）：
+
+| 样本 | 行数 | 文件 | 耗时 | 峰值堆 | 结束后堆 | 累计分配 | 临时文件 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 100k×2 列 | 100,000 | 1 MB | 780 ms | 3 MB | 2 MB | 130 MB | 0（共享字符串很小） |
+| 1M×2 列 | 1,000,000 | 10 MB | 9.0 s | 3 MB | 1 MB | 1,309 MB | 0（共享字符串很小） |
+| 5k 条×~800B 共享串 | 5,000 | — | 0.19 s | 1 MB | 2 MB | 24 MB | 3 MB，退出后 0 残留 |
+
+复跑：
+
+```powershell
+$env:OPSTOOL_XLSX_SCALE='1000000'
+go test ./internal/core/datatransfer -run '^TestXLSXSharedScaleMeasurement$' -count=1 -v
+go test ./internal/core/datatransfer -run '^TestXLSXSharedStringsSpillToDisk$' -count=1 -v
+```
+
+1M 样本使用少量重复共享字符串，因此临时文件接近 0；独立 spill 用例证明大量不同字符串会落到
+临时文件且堆保持有界。
+
+## M3 · 双驱动真库验收
+
+Core 矩阵：
+
+```powershell
+$env:OPSTOOL_MSSQL_LIVE='1'; $env:OPSTOOL_MSSQL_ALLOW_FIXTURE='1'
+go test ./internal/adapters/mssql -run '^TestLiveImport' -count=1 -v
+$env:OPSTOOL_PG_LIVE='1'
+go test -tags live ./internal/adapters/postgres -run '^TestLiveImport' -count=1 -v
+```
+
+结果：SQL Server LocalDB 与 PostgreSQL 15 两个套件均 PASS（事务边界 + 验收矩阵）。
+
+主线实际接线（真实 `runImport`）：
+
+```powershell
+$env:OPSTOOL_UI_IMPORT_LIVE='1'
+go test ./cmd/opstool -run 'TestLiveUIImport(Postgres|MSSQL)' -count=1 -v
+```
+
+结果：两者 PASS；均从隔离临时库/临时 LocalDB 走 Preflight→Confirm→RunImport，新建表后
+独立 SQL 回读为 `2/甲,乙`。清理检查：LocalDB 实例与临时 PostgreSQL 数据目录均删除。
+
+日志：`artifacts/phase-closeout/m3/`。
+
+## M4 · 搜索定位与结果列排序
+
+- 列头菜单升序/降序启用，走现有 `viewState.sortKey/sortAsc + updateResultOrder` 路径，
+  保持筛选、分页、选中/单元格与导出顺序；不重跑 SQL、不改写快照。
+- 搜索命中按限定身份解析 schema/table/column：已加载表/视图打开详情；列打开所属表并选中列节点；
+  未加载表/视图用合成节点直接打开详情；源码命中继续定位关键字。
+- 已知未闭环：未加载对象的逐级展开/分页定位与树滚动尚未实现；带点标识符的限定名解析仍以
+  `hit.Name` 为准，极端同名/重载场景需要更多身份字段。
+
+## M5 · 门禁与产物
+
+（待填：全量测试、16 项基线对照、双架构构建、双 EXE 冒烟、SHA256。）

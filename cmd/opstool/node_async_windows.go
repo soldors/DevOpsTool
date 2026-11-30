@@ -388,6 +388,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 		return
 	}
 	wizardMode := d.modal.open && d.modal.kind == modalWizard
+	expectedHeaders := append([]string(nil), d.modal.wizardHeaders...)
 	ctx, cancel := context.WithCancel(d.live.ctx)
 	countText := "流式读取"
 	if total >= 0 {
@@ -453,7 +454,7 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 			d.postToUI(func() { d.failImport("预检失败", err) })
 			return
 		}
-		if headers := plan.Headers(); !sameImportHeaders(headers, d.modal.wizardHeaders) {
+		if headers := plan.Headers(); !sameImportHeaders(headers, expectedHeaders) {
 			d.postToUI(func() { d.failImport("源文件表头已变化，请关闭向导重新选择文件", nil) })
 			return
 		}

@@ -1,0 +1,62 @@
+=== RUN   TestLiveImportTransactionBoundaries
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-1177194421/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-1177194421^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    import_live_test.go:20: PG15 server_version_num=150003 bind=127.0.0.1 port=13936
+waiting for server to shut down.... done
+server stopped
+--- PASS: TestLiveImportTransactionBoundaries (5.69s)
+=== RUN   TestLiveImportAcceptanceMatrix
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-21046692/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-21046692^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    import_live_test.go:167: PG15 server_version_num=150003 bind=127.0.0.1 port=10059
+waiting for server to shut down.... done
+server stopped
+--- PASS: TestLiveImportAcceptanceMatrix (4.70s)
+PASS
+ok  	opstool/internal/adapters/postgres	10.425s

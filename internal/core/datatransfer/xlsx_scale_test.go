@@ -186,6 +186,10 @@ func TestXLSXSharedStringsSpillToDisk(t *testing.T) {
 		"xl/worksheets/sheet1.xml":   sheet.String(),
 	})
 	var tempPeak int64
+	runtime.GC()
+	var memBefore runtime.MemStats
+	runtime.ReadMemStats(&memBefore)
+	var memAfter runtime.MemStats
 	if _, err := StreamXLSX(path, "", func(row []string, line int) error {
 		if tempPeak == 0 {
 			for name := range sharedTempFiles(t) {
@@ -201,6 +205,10 @@ func TestXLSXSharedStringsSpillToDisk(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	runtime.ReadMemStats(&memAfter)
+	t.Logf("spill rows=%d tempPeak=%dMB heapBefore=%dMB heapAfter=%dMB totalAllocDelta=%dMB",
+		count, tempPeak/(1<<20), memBefore.HeapAlloc/(1<<20), memAfter.HeapAlloc/(1<<20),
+		(memAfter.TotalAlloc-memBefore.TotalAlloc)/(1<<20))
 	if tempPeak < 1<<20 {
 		t.Fatalf("shared strings did not spill to disk: %d bytes", tempPeak)
 	}

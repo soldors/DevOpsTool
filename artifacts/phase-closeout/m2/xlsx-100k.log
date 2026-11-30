@@ -1,0 +1,7 @@
+=== RUN   TestXLSXSharedScaleMeasurement
+    xlsx_scale_test.go:78: rows=100000 cols=2 file=1MB elapsed=780ms read=100000 header=[值-0 值-1]
+    xlsx_scale_test.go:80: heap: before=0MB peak=3MB after=2MB totalAllocDelta=130MB
+    xlsx_scale_test.go:83: temp shared strings: peak=0MB leftover=0
+--- PASS: TestXLSXSharedScaleMeasurement (0.92s)
+PASS
+ok  	opstool/internal/core/datatransfer	0.943s

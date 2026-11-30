@@ -64,6 +64,8 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 }
 
 func (d *nativeWindow) openLoadedSearchNode(s *session, n *explorerNode, hit searchHit) {
+	s.explorer.selected = n.id
+	d.invalidate()
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerView:
 		d.inspectExplorerRelation(s, n, false)

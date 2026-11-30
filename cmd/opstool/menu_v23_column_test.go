@@ -48,5 +48,23 @@ func TestV23ColumnHeaderContextMenu(t *testing.T) {
 	if !found {
 		t.Fatal("列头菜单缺少复制列名")
 	}
-	d.explorerMenuClose()
+	sortIndex := -1
+	for i, it := range d.explorerMenu.items {
+		if it.kind == "col-sort-asc" {
+			if it.disabled {
+				t.Fatal("ascending sort must be enabled")
+			}
+			sortIndex = i
+		}
+	}
+	if sortIndex < 0 {
+		t.Fatal("column menu missing ascending sort")
+	}
+	d.explorerMenuChoose(sortIndex)
+	if s.view.sortKey != "a" || !s.view.sortAsc {
+		t.Fatalf("sort state=%q asc=%v", s.view.sortKey, s.view.sortAsc)
+	}
+	if d.explorerMenu.open {
+		t.Fatal("menu should close after choosing sort")
+	}
 }

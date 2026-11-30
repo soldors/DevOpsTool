@@ -1,0 +1,9 @@
+=== RUN   TestLiveImportTransactionBoundaries
+    import_live_test.go:116: created row id=1 label="one" valid=true
+    import_live_test.go:116: created row id=2 label="line1\nline2" valid=true
+    import_live_test.go:116: created row id=3 label="" valid=false
+--- PASS: TestLiveImportTransactionBoundaries (15.08s)
+=== RUN   TestLiveImportAcceptanceMatrix
+--- PASS: TestLiveImportAcceptanceMatrix (13.18s)
+PASS
+ok  	opstool/internal/adapters/mssql	28.302s
