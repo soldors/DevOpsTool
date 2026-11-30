@@ -87,6 +87,7 @@ type nativeWindow struct {
 	explorerDragging    bool
 	explorerDragInset   int32
 	explorerPageLimit   int
+	searchNav           searchNavigation
 	importInspector     datatransfer.TargetInspector
 	importRunner        datatransfer.ImportRunner
 	explorerDoubleClick bool

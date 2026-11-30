@@ -1,6 +1,6 @@
 package main
 
-// search_navigate_windows.go · 全局搜索命中后的精确对象打开。
+// search_navigate_windows.go · 全局搜索命中后的精确对象定位。
 
 import (
 	"strings"
@@ -8,7 +8,22 @@ import (
 	"opstool/internal/core/browse"
 )
 
-// openSearchHit 用搜索结果的限定名直接打开对象，不要求对象树已展开。
+// searchNavigation 是一次搜索命中的逐级树定位状态；epoch 用于丢弃迟到结果。
+type searchNavigation struct {
+	active   bool
+	epoch    uint64
+	asset    string
+	database string
+	schema   string
+	table    string
+	column   string
+	name     string
+	kind     string
+	detail   string
+	keyword  string
+}
+
+// openSearchHit 优先复用已加载节点；否则按库/schema/分类逐级加载并定位。
 func (d *nativeWindow) openSearchHit(hit searchHit) {
 	s := d.app.currentSession()
 	if s == nil || strings.TrimSpace(hit.Qualified) == "" {
@@ -24,55 +39,289 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 	}
 	schema, table, column := parseSearchQualified(hit)
 	name := strings.TrimSpace(hit.Name)
+	if strings.EqualFold(hit.Kind, "COLUMN") {
+		name = column
+	} else {
+		name = table
+	}
 	if name == "" {
 		name = table
 	}
-	kind := strings.ToUpper(strings.TrimSpace(hit.Kind))
-	// 已加载对象优先复用树节点，保持现有详情/定义行为。
+	if node := d.findLoadedSearchNode(s, asset, database, schema, name); node != nil {
+		d.openLoadedSearchNode(s, node, hit)
+		return
+	}
+	d.startSearchNavigation(s, asset, database, schema, table, column, name, hit)
+}
+
+func (d *nativeWindow) findLoadedSearchNode(s *session, asset, database, schema, name string) *explorerNode {
 	for _, node := range s.explorer.nodes {
 		if node == nil || !strings.EqualFold(node.entry.Name, name) {
 			continue
 		}
-		if schema != "" && !strings.EqualFold(node.entry.Schema, schema) {
+		if asset != "" && node.asset != "" && node.asset != asset {
+			continue
+		}
+		if schema != "" && node.entry.Schema != "" && !strings.EqualFold(node.entry.Schema, schema) {
 			continue
 		}
 		if database != "" && node.entry.Database != "" && !strings.EqualFold(node.entry.Database, database) {
 			continue
 		}
-		if kind == "COLUMN" {
-			column = node.entry.Name
-			name = node.entry.Parent
-			table = node.entry.Parent
-			break
+		return node
+	}
+	return nil
+}
+
+func (d *nativeWindow) startSearchNavigation(s *session, asset, database, schema, table, column, name string, hit searchHit) {
+	if asset == "" {
+		d.setToast("搜索命中缺少连接信息")
+		return
+	}
+	d.searchNav = searchNavigation{
+		active: true, epoch: d.searchNav.epoch + 1, asset: asset, database: database,
+		schema: schema, table: table, column: column, name: name,
+		kind: strings.ToUpper(hit.Kind), detail: strings.ToUpper(hit.Detail), keyword: hit.Keyword,
+	}
+	rootID := explorerRootID(asset)
+	root := s.explorer.nodes[rootID]
+	if root == nil {
+		label := asset
+		if a := d.app.assetFor(asset); a != nil {
+			label = a.name
 		}
-		d.openLoadedSearchNode(s, node, hit)
+		root = &explorerNode{id: rootID, asset: asset, label: label,
+			request: browse.ExplorerRequest{Kind: browse.ExplorerDatabase}}
+		s.explorerState().nodes[rootID] = root
+		s.browse = asset
+	}
+	if !root.open || !root.loaded {
+		root.open = true
+		d.loadExplorer(s, root, 0, "")
 		return
 	}
-	if column != "" {
-		d.openSyntheticRelation(s, asset, database, schema, table, hit.Keyword)
-		d.setToast("已打开 " + schema + "." + table + " 的列详情")
+	d.advanceSearchLocate(s)
+}
+
+// advanceSearchLocate 在每次浏览回包后推进一层；找不到时明确反馈并停止。
+func (d *nativeWindow) advanceSearchLocate(s *session) {
+	nav := &d.searchNav
+	if !nav.active || s == nil || d.app.currentSession() != s || d.app.module != moduleSQL {
 		return
 	}
-	switch kind {
-	case "TABLE", "VIEW":
-		d.openSyntheticRelation(s, asset, database, schema, name, hit.Keyword)
+	root := s.explorer.nodes[explorerRootID(nav.asset)]
+	if root == nil || root.load != "" {
+		return
+	}
+	if !root.loaded || !root.open {
+		root.open = true
+		d.loadExplorer(s, root, 0, "")
+		return
+	}
+	dbNode := childMatching(root, s, func(e browse.ExplorerEntry) bool {
+		return e.Kind == browse.ExplorerDatabase && (nav.database == "" ||
+			strings.EqualFold(e.Database, nav.database) || strings.EqualFold(e.Name, nav.database))
+	})
+	if dbNode == nil {
+		if root.more {
+			d.loadExplorer(s, root, root.nextOffset, "")
+			return
+		}
+		d.failSearchNavigation("未找到数据库 " + nav.database)
+		return
+	}
+	if dbNode.load != "" {
+		return
+	}
+	if !dbNode.open || !dbNode.loaded {
+		dbNode.open = true
+		d.loadExplorer(s, dbNode, 0, "")
+		return
+	}
+	schemaNode := childMatching(dbNode, s, func(e browse.ExplorerEntry) bool {
+		return e.Kind == browse.ExplorerSchema && (nav.schema == "" || strings.EqualFold(e.Schema, nav.schema))
+	})
+	if schemaNode == nil {
+		if dbNode.more {
+			d.loadExplorer(s, dbNode, dbNode.nextOffset, "")
+			return
+		}
+		d.failSearchNavigation("未找到 schema " + nav.schema)
+		return
+	}
+	if !schemaNode.loaded {
+		schemaNode.open = true
+		d.loadExplorer(s, schemaNode, 0, "")
+		return
+	}
+	kinds := searchCategoryKinds(nav)
+	group := childMatching(schemaNode, s, func(e browse.ExplorerEntry) bool {
+		return false // 分组条目的 entry 为空，按 request.Kind 在下面匹配
+	})
+	if group == nil {
+		for _, kind := range kinds {
+			id := schemaNode.id + "/group:" + string(kind)
+			if candidate := s.explorer.nodes[id]; candidate != nil {
+				group = candidate
+				break
+			}
+		}
+	}
+	if group == nil {
+		d.failSearchNavigation("未找到对象分类")
+		return
+	}
+	if group.load != "" {
+		return
+	}
+	if !group.open || !group.loaded {
+		group.open = true
+		d.loadExplorer(s, group, 0, "")
+		return
+	}
+	targetName := nav.name
+	if nav.kind == "COLUMN" {
+		targetName = nav.table
+	}
+	target := childMatching(group, s, func(e browse.ExplorerEntry) bool {
+		return strings.EqualFold(e.Name, targetName)
+	})
+	if target == nil {
+		if group.more {
+			d.loadExplorer(s, group, group.nextOffset, "")
+			return
+		}
+		d.failSearchNavigation("对象树中未找到 " + targetName)
+		return
+	}
+	if nav.kind == "COLUMN" && nav.column != "" {
+		columnGroupID := target.id + "/group:" + string(browse.ExplorerColumn)
+		columnGroup := s.explorer.nodes[columnGroupID]
+		if columnGroup != nil {
+			if columnGroup.load != "" {
+				return
+			}
+			if !columnGroup.loaded {
+				columnGroup.open = true
+				d.loadExplorer(s, columnGroup, 0, "")
+				return
+			}
+			if column := childMatching(columnGroup, s, func(e browse.ExplorerEntry) bool {
+				return strings.EqualFold(e.Name, nav.column)
+			}); column != nil {
+				d.selectExplorerNode(s, column)
+			}
+		}
+	}
+	d.searchNav.active = false
+	d.selectExplorerNode(s, target)
+	d.openLoadedSearchNode(s, target, searchHit{Kind: nav.kind, Keyword: nav.keyword, Name: nav.name})
+}
+
+func searchCategoryKinds(nav *searchNavigation) []browse.ExplorerKind {
+	switch nav.kind {
+	case "VIEW":
+		return []browse.ExplorerKind{browse.ExplorerView}
+	case "COLUMN":
+		return []browse.ExplorerKind{browse.ExplorerTable}
 	case "CODE":
-		d.setToast("对象树尚未加载 " + hit.Qualified + "，请先展开对应 schema 后重试")
-	default:
-		d.setToast("无法定位对象：" + hit.Qualified)
+		switch {
+		case strings.Contains(nav.detail, "FUNCTION"):
+			return []browse.ExplorerKind{browse.ExplorerFunction}
+		case strings.Contains(nav.detail, "TRIGGER"):
+			return []browse.ExplorerKind{browse.ExplorerTrigger}
+		default:
+			return []browse.ExplorerKind{browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger}
+		}
 	}
+	return []browse.ExplorerKind{browse.ExplorerTable}
+}
+
+func childMatching(parent *explorerNode, s *session, match func(browse.ExplorerEntry) bool) *explorerNode {
+	for _, id := range parent.children {
+		child := s.explorer.nodes[id]
+		if child != nil && match(child.entry) {
+			return child
+		}
+	}
+	return nil
+}
+
+func (d *nativeWindow) failSearchNavigation(message string) {
+	d.searchNav.active = false
+	d.setToast(message)
+}
+
+func (d *nativeWindow) selectExplorerNode(s *session, n *explorerNode) {
+	if n == nil {
+		return
+	}
+	s.explorer.selected = n.id
+	d.scrollExplorerToNode(s, n.id)
+	d.invalidate()
+}
+
+// scrollExplorerToNode 粗略计算节点在侧栏中的行高并调整滚动，让定位结果可见。
+func (d *nativeWindow) scrollExplorerToNode(s *session, id string) {
+	content := d.layout.sidebar
+	content.Top += d.px(46 + 28 + 8)
+	if strings.TrimSpace(d.app.sidebarFilter) != "" {
+		content.Top += d.px(31)
+	}
+	y := content.Top - d.app.sidebarScroll
+	rowH := d.px(25)
+	for _, env := range []environment{envProd, envTest} {
+		items := d.sqlObjVisibleAssets(env)
+		if len(items) == 0 {
+			continue
+		}
+		y += d.px(26)
+		for _, asset := range items {
+			y += d.px(46)
+			if root := s.explorer.nodes[explorerRootID(asset.id)]; root != nil && root.open {
+				if found := d.walkExplorerRow(s, root, id, &y, rowH); found {
+					if y < content.Top {
+						d.app.sidebarScroll = max(0, d.app.sidebarScroll-(content.Top-y))
+					} else if y+rowH > content.Bottom {
+						d.app.sidebarScroll += y + rowH - content.Bottom
+					}
+					return
+				}
+			}
+		}
+	}
+	_ = id
+}
+
+func (d *nativeWindow) walkExplorerRow(s *session, n *explorerNode, want string, y *int32, rowH int32) bool {
+	if n == nil {
+		return false
+	}
+	if n.id != explorerRootID(n.asset) {
+		if n.id == want {
+			return true
+		}
+		*y += rowH
+	}
+	if !n.open {
+		return false
+	}
+	for _, key := range n.children {
+		if d.walkExplorerRow(s, s.explorer.nodes[key], want, y, rowH) {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *nativeWindow) openLoadedSearchNode(s *session, n *explorerNode, hit searchHit) {
-	s.explorer.selected = n.id
-	d.invalidate()
+	d.selectExplorerNode(s, n)
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerView:
 		d.inspectExplorerRelation(s, n, false)
 	case browse.ExplorerColumn:
 		parent := s.explorer.nodes[n.parent]
 		if parent != nil && parent.request.Kind != "" {
-			// 列分组的父节点才是表。
 			parent = s.explorer.nodes[parent.parent]
 		}
 		if parent != nil {
@@ -89,6 +338,7 @@ func (d *nativeWindow) openLoadedSearchNode(s *session, n *explorerNode, hit sea
 	}
 }
 
+// openSyntheticRelation 在实时目录无法展开时直接打开对象详情。
 func (d *nativeWindow) openSyntheticRelation(s *session, asset, database, schema, table, keyword string) {
 	if asset == "" || table == "" {
 		return

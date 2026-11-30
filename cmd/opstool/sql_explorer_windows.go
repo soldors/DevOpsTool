@@ -255,6 +255,9 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 			d.setToast(message)
 		} else {
 			n.message = message
+			if d.searchNav.active {
+				d.failSearchNavigation("对象树加载失败")
+			}
 		}
 		d.invalidate()
 		return true
@@ -317,6 +320,9 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		}
 	}
 	d.invalidate()
+	if d.searchNav.active {
+		d.advanceSearchLocate(s)
+	}
 	return true
 }
 
