@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `422EE68371035EB1822E37026941923FF915267C3799CF96EA69187C1BD2E07C`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `8EAD54CD627FD9C6100F6FE877412B322D5F69EFEBBC8D3906471C4124EADA81`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `B80749AEE4524D6FEF0C72DB8C738F52DB9EE5E1747E57F411D3D66043FF9A24`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `37F948350D49E80E94FFAB0F6F445AF3507C79E5912383FBA82C0F8CD789F15A`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -334,6 +334,36 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
 - 新增 `TestApplyThemeAtomicShortCircuitAndDirty`、
   `TestApplyThemeAtomicFreezeAndRedrawOrder`、`TestMainWindowClipsChildrenAndSiblings`、
   editor `TestApplyThemeBufferedTwoPhaseOrder`。
+- 全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；
+  amd64/386 构建与双冒烟通过。
+
+## Scintilla 细滚动条 v32
+
+实现提交：`83f81ceb`（`Replace native Scintilla scrollbars with themed slim controls`）。
+
+- Scintilla 初始化发送 `SCI_SETVSCROLLBAR(0)` / `SCI_SETHSCROLLBAR(0)`，开启
+  `SCI_SETSCROLLWIDTHTRACKING`，原生亮色滚动条彻底关闭。
+- 新增 `OpsToolSlimScrollV1` 非分层 `WS_CHILD` 轨道窗口（`HbrBackground=0`，
+  `WM_ERASEBKGND=1`，内存 DIB 双缓冲），每标签创建垂直/水平/右下角三块；
+  编辑器区域按 `trackSize=10` 切成 `sci + vBar + hBar + corner`，用
+  `BeginDeferWindowPos/DeferWindowPos/EndDeferWindowPos` 同步定位。
+- 轨道底色与 Scintilla `STYLE_DEFAULT` 背景一致（浅 `#FFFFFF` / 暗 `#12171E`）；
+  滑块常态 `6px`、悬停/拖拽 `8px`，胶囊圆角、最小长度 `28px`，颜色按
+  Light/Dark 的 25/45/65% 与 28/48/68% 叠色。
+- 滑条不调用 `SetFocus`；`WM_LBUTTONDOWN` 命中滑块或轨道后 `SetCapture` 拖动，
+  `WM_LBUTTONUP`/`WM_CAPTURECHANGED` 释放；`WM_MOUSELEAVE` 恢复 6px；
+  滚轮/横向滚轮转发给 Scintilla。
+- `syncScintillaScrollbars` 按 `SCI_GETLINECOUNT / VISIBLEFROMDOCLINE /
+  WRAPCOUNT / LINESONSCREEN / GETFIRSTVISIBLELINE / GETENDATLASTLINE` 与
+  margin/scrollwidth/xoffset 计算；反向写 `SCI_SETFIRSTVISIBLELINE` /
+  `SCI_SETXOFFSET`。并在 `SCN_UPDATEUI/MODIFIED/ZOOM`、编辑器 `WM_SIZE`、
+  滚轮后同步，只有 `(pos,maxPos,page)` 变化才重绘。
+- Scintilla 子类补齐 Shift+滚轮水平滚动；`WM_ERASEBKGND` 返回 1。
+- `ApplyThemeAtomic` 标脏并随 `RDW_ALLCHILDREN` 同步换肤；空态/切标签/销毁时
+  与 Pane 同步显示/隐藏/销毁轨道窗口，右下角无白块。
+- 新增 `TestCalcThumbGeometryBounds`、`TestDragOffsetToPos`、
+  `TestSlimScrollbarsAttachResizeAndVisibility`、editor
+  `TestVerticalScrollMaxHonorsEndAtLastLine`、`TestConfigureHidesNativeScrollbars`。
 - 全量 `go test ./...` 仍仅 16 项 `091d0c9f` 基线失败；`go vet ./...` 0；
   amd64/386 构建与双冒烟通过。
 
