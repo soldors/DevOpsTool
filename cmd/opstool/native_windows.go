@@ -22,6 +22,7 @@ import (
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/datatransfer"
 	sqltext "opstool/internal/core/sqltext"
 	"opstool/internal/editor"
 )
@@ -86,6 +87,8 @@ type nativeWindow struct {
 	explorerDragging    bool
 	explorerDragInset   int32
 	explorerPageLimit   int
+	importInspector     datatransfer.TargetInspector
+	importRunner        datatransfer.ImportRunner
 	explorerDoubleClick bool
 	paintedFocusView    focusView
 	hasPaintedFocusView bool

@@ -1,0 +1,167 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"opstool/internal/core"
+	"opstool/internal/core/assets"
+	"opstool/internal/core/browse"
+	"opstool/internal/core/credentials"
+	"opstool/internal/core/datatransfer"
+)
+
+type fakeImportInspector struct {
+	description datatransfer.TableDescription
+	err         error
+}
+
+func (f fakeImportInspector) InspectImportTable(context.Context, core.Target, core.Secrets, string, string) (datatransfer.TableDescription, error) {
+	return f.description, f.err
+}
+
+type fakeImportRunner struct {
+	request  datatransfer.ImportRequest
+	result   datatransfer.ImportResult
+	err      error
+	progress []datatransfer.ImportProgress
+}
+
+func (f *fakeImportRunner) RunImport(_ context.Context, request datatransfer.ImportRequest, progress func(datatransfer.ImportProgress)) (datatransfer.ImportResult, error) {
+	f.request = request
+	step := datatransfer.ImportProgress{Phase: datatransfer.ImportReading, RowsRead: 2, RowsStaged: 2}
+	f.progress = append(f.progress, step)
+	if progress != nil {
+		progress(step)
+	}
+	return f.result, f.err
+}
+
+func importUITestWindow(t *testing.T) (*nativeWindow, *explorerNode, string) {
+	t.Helper()
+	parent := v22CreateParent(t)
+	dir := t.TempDir()
+	store, err := assets.Open(filepath.Join(dir, "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := assets.Record{ID: "imp", Name: "fixture", Driver: core.DriverPostgres, Host: "127.0.0.1",
+		Port: 5432, Database: "db", Environment: core.EnvTesting, ReadOnly: true, CredentialRef: "cred"}
+	if err := store.Save(record); err != nil {
+		t.Fatal(err)
+	}
+	creds, err := credentials.Open(filepath.Join(dir, "creds.json"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := creds.Put("cred", credentials.KindUserPass, map[string]string{"username": "u", "password": "p"}); err != nil {
+		t.Fatal(err)
+	}
+	d := &nativeWindow{hwnd: parent, dpi: 96, app: newAppState(),
+		live: &liveWorkbench{ctx: context.Background(), assets: store, creds: creds}}
+	d.app.module = moduleSQL
+	n := &explorerNode{id: "schema", asset: "imp",
+		entry: browse.ExplorerEntry{Kind: browse.ExplorerSchema, Database: "db", Schema: "public"}}
+	return d, n, dir
+}
+
+func TestRunImportUIPreflightConfirmRun(t *testing.T) {
+	d, n, dir := importUITestWindow(t)
+	source := filepath.Join(dir, "rows.csv")
+	if err := os.WriteFile(source, []byte("id,name\n1,甲\n2,乙\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeImportRunner{result: datatransfer.ImportResult{
+		State: datatransfer.ImportSucceeded, Transaction: datatransfer.TransactionCommitted,
+		RowsRead: 2, RowsAttempted: 2, RowsStaged: 2, RowsCommitted: 2,
+	}}
+	d.importInspector = fakeImportInspector{description: datatransfer.TableDescription{Exists: false}}
+	d.importRunner = runner
+	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
+		wizardHeaders: []string{"id", "name"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
+	mapping := []datatransfer.ColumnMapping{{TargetColumn: "id"}, {TargetColumn: "name"}}
+	d.runImport(n, "target", "public",
+		datatransfer.SourceOptions{Path: source}, mapping,
+		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}, {Name: "name", Type: datatransfer.TypeText}},
+		datatransfer.ModeCreate, false, 500, false, -1)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		d.drainPending()
+		if d.modal.wizardTerminal != "" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if runner.request.Plan == nil || runner.request.Confirmation == nil {
+		t.Fatalf("runner did not receive plan/confirmation: %+v", runner.request)
+	}
+	if runner.request.Plan.Table() != "target" || runner.request.Plan.Schema() != "public" || runner.request.Plan.Mode() != datatransfer.ModeCreate {
+		t.Fatalf("plan target/mode = %s.%s %v", runner.request.Plan.Schema(), runner.request.Plan.Table(), runner.request.Plan.Mode())
+	}
+	if runner.request.Plan.Target().ReadOnly {
+		t.Fatal("import target must be writable for the explicit request")
+	}
+	if d.modal.wizardTerminal == "" || !strings.Contains(d.modal.wizardTerminal, "[完成]") || !strings.Contains(d.modal.wizardTerminal, "已提交 2 行") {
+		t.Fatalf("terminal=%q", d.modal.wizardTerminal)
+	}
+	if !strings.Contains(strings.Join(d.modal.wizardLog, "\n"), "预检通过") {
+		t.Fatalf("missing preflight log: %q", d.modal.wizardLog)
+	}
+	if len(d.modal.wizardPreview) != 2 || d.modal.wizardHeaders[1] != "name" {
+		t.Fatalf("plan preview not applied: %#v", d.modal.wizardPreview)
+	}
+}
+
+func TestRunImportUITerminalUnknownDoesNotClaimRollback(t *testing.T) {
+	d, n, dir := importUITestWindow(t)
+	source := filepath.Join(dir, "rows.csv")
+	if err := os.WriteFile(source, []byte("id\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.importInspector = fakeImportInspector{description: datatransfer.TableDescription{Exists: false}}
+	d.importRunner = &fakeImportRunner{result: datatransfer.ImportResult{
+		State: datatransfer.ImportFailed, Transaction: datatransfer.TransactionCommitUnknown,
+		RowsRead: 1, RowsUnknown: 1,
+	}}
+	d.modal = modalDialog{open: true, kind: modalWizard, hwnd: d.hwnd, wizardNode: n,
+		wizardHeaders: []string{"id"}, wizardWrite: true, wizardBatch: 500, wizardTx: true}
+	d.runImport(n, "target", "public", datatransfer.SourceOptions{Path: source},
+		[]datatransfer.ColumnMapping{{TargetColumn: "id"}},
+		[]datatransfer.NewColumn{{Name: "id", Type: datatransfer.TypeInteger}},
+		datatransfer.ModeCreate, false, 500, false, -1)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		d.drainPending()
+		if d.modal.wizardTerminal != "" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !strings.Contains(d.modal.wizardTerminal, "[未知]") || !strings.Contains(d.modal.wizardTerminal, "独立核对") {
+		t.Fatalf("unknown terminal misreported: %q", d.modal.wizardTerminal)
+	}
+	if strings.Contains(d.modal.wizardTerminal, "已回滚") {
+		t.Fatalf("unknown terminal claimed rollback: %q", d.modal.wizardTerminal)
+	}
+}
+
+func TestImportTerminalTextPartialAndCanceled(t *testing.T) {
+	if got := importTerminalText(datatransfer.ImportResult{Transaction: datatransfer.TransactionPartialCommitted,
+		RowsCommitted: 5, RowsUnknown: 1}, nil); !strings.Contains(got, "部分成功") {
+		t.Fatalf("partial=%q", got)
+	}
+	if got := importTerminalText(datatransfer.ImportResult{State: datatransfer.ImportCanceled,
+		Transaction: datatransfer.TransactionRolledBack}, nil); !strings.Contains(got, "已回滚") {
+		t.Fatalf("canceled=%q", got)
+	}
+	if got := importTerminalText(datatransfer.ImportResult{State: datatransfer.ImportFailed},
+		core.NewError(core.ErrPermission, "test", "只读目标不允许导入", errors.New("raw"))); !strings.Contains(got, "只读目标不允许导入") ||
+		strings.Contains(got, "raw") {
+		t.Fatalf("classified error leaked raw cause: %q", got)
+	}
+}

@@ -231,8 +231,8 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 		{label: "复制列名", kind: "col-name", icon: menuIconCopy},
 		{label: "复制该列全部值", kind: "col-values", icon: menuIconCopy},
 		{sep: true},
-		{label: "按该列升序排序（即将支持）", kind: "col-sort-asc", icon: menuIconSortAsc, disabled: true},
-		{label: "按该列降序排序（即将支持）", kind: "col-sort-desc", icon: menuIconSortDesc, disabled: true},
+		{label: "按该列升序排序", kind: "col-sort-asc", icon: menuIconSortAsc},
+		{label: "按该列降序排序", kind: "col-sort-desc", icon: menuIconSortDesc},
 	}
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
@@ -245,6 +245,12 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 			if clipboardWriter(d.hwnd, label) {
 				d.setToast("已复制列名 " + label)
 			}
+		case "col-sort-asc", "col-sort-desc":
+			next := s.view
+			next.sortKey = key
+			next.sortAsc = kind == "col-sort-asc"
+			d.updateResultOrder(s, next)
+			d.setToast("已按 " + label + " 排序")
 		case "col-values":
 			order := visibleRowOrder(s.result, s.view)
 			var b strings.Builder

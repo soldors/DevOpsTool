@@ -432,7 +432,9 @@ func (d *nativeWindow) runImport(n *explorerNode, table, schema string, source d
 		var inspector datatransfer.TargetInspector
 		var runner datatransfer.ImportRunner
 		closeAdapter := func() {}
-		if target.Driver == core.DriverMSSQL {
+		if d.importInspector != nil && d.importRunner != nil {
+			inspector, runner = d.importInspector, d.importRunner
+		} else if target.Driver == core.DriverMSSQL {
 			a := mssql.New()
 			inspector, runner, closeAdapter = a, a, func() { a.Close() }
 		} else {
