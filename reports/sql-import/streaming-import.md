@@ -42,7 +42,7 @@
   已用独立工作树在 79b219c1 抽样复现（`TestDay28ResultCopyMouseIdentity`、
   `TestV33CatalogSameNameTableAndView`、`TestV34UIAObjectDetailLabel`、
   `TestV4ResultPaginationUsesVisibleRows`、`TestSQLExplorerSidebarPagingSearchAndIsolation` 等），
-  与本次导入/搜索改动无关。本次修复了其中因 18e5e810 改成 0 标签空态而失配的
+  与本次导入/搜索改动无关；同时修复了对象树左键双击被菜单分支吞掉的回归（双击关系节点现在会打开只读预览）。本次修复了其中因 18e5e810 改成 0 标签空态而失配的
   `TestWorkbenchStartsWithoutExampleData`。
 - 定向新增用例：`go test ./internal/core/datatransfer ./cmd/opstool -run
   'TestImportStream|TestBuildInsertSQL|TestPreviewImport|TestImportCSVFile|TestOpenCSVStream|TestWizard|TestResetWizard|TestRevealPendingFind|TestWorkbenchStartsWithoutExampleData'`

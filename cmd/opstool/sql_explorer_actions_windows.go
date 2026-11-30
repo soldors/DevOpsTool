@@ -641,11 +641,11 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 	if h.action.n != s.id || (h.action.kind != "explorer-node" && h.action.kind != "explorer-menu") {
 		return false
 	}
-	if right {
+	// 左键双击才到达这里：打开节点（关系节点生成只读预览），并让随后的
+	// WM_LBUTTONUP 只吞掉第二次抬起，避免重复触发。
+	if h.action.kind == "explorer-node" {
 		d.explorerDoubleClick = true
-		if h.action.kind == "explorer-node" {
-			d.explorerAction(d.explorerHit(s, "explorer-open", h.action.a))
-		}
+		d.explorerAction(d.explorerHit(s, "explorer-open", h.action.a))
 	}
 	return true
 }
