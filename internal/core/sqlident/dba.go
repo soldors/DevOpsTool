@@ -444,3 +444,77 @@ func csvCell(s string) string {
 }
 
 func mdCell(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ") }
+
+// ParameterSQL 查询存储过程/函数参数元数据。
+func ParameterSQL(dialect, schema, name string) string {
+	s, n := EscapeLiteral(schema), EscapeLiteral(name)
+	switch Normalize(dialect) {
+	case MSSQL:
+		return fmt.Sprintf(`SELECT p.name AS parameter_name, TYPE_NAME(p.user_type_id) AS data_type, p.is_output
+FROM sys.parameters p WHERE p.object_id = OBJECT_ID(N'%s.%s') ORDER BY p.parameter_id;`, s, n)
+	case MySQL:
+		return fmt.Sprintf(`SELECT parameter_name, data_type, parameter_mode FROM information_schema.PARAMETERS
+WHERE specific_schema = '%s' AND specific_name = '%s' ORDER BY ordinal_position;`, s, n)
+	case Oracle:
+		return fmt.Sprintf(`SELECT argument_name AS parameter_name, data_type, in_out FROM all_arguments
+WHERE owner = '%s' AND object_name = '%s' AND argument_name IS NOT NULL ORDER BY position;`, s, n)
+	default:
+		return fmt.Sprintf(`SELECT COALESCE(p.parameter_name, 'arg' || p.ordinal_position) AS parameter_name,
+       p.data_type, p.parameter_mode
+FROM information_schema.parameters p
+WHERE p.specific_schema = '%s' AND p.specific_name LIKE '%s%%'
+ORDER BY p.ordinal_position;`, s, n)
+	}
+}
+
+// DictionarySQL 一次性拉取库/架构下的数据字典。
+func DictionarySQL(dialect, schema string) string {
+	s := EscapeLiteral(schema)
+	switch Normalize(dialect) {
+	case MSSQL:
+		filter := ""
+		if s != "" {
+			filter = fmt.Sprintf(" AND sch.name = N'%s'", s)
+		}
+		return fmt.Sprintf(`SELECT sch.name AS table_schema, t.name AS table_name, c.name AS column_name,
+       ty.name AS data_type, CASE WHEN c.is_nullable=1 THEN 'YES' ELSE 'NO' END AS is_nullable,
+       COALESCE(CAST(dc.definition AS nvarchar(4000)), '') AS column_default,
+       COALESCE(CAST(ep.value AS nvarchar(4000)), '') AS comment
+FROM sys.columns c
+JOIN sys.tables t ON t.object_id = c.object_id
+JOIN sys.schemas sch ON sch.schema_id = t.schema_id
+JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+LEFT JOIN sys.extended_properties ep ON ep.major_id = c.object_id AND ep.minor_id = c.column_id AND ep.class = 1 AND ep.name = N'MS_Description'
+WHERE 1=1%s ORDER BY sch.name, t.name, c.column_id;`, filter)
+	case MySQL:
+		filter := ""
+		if s != "" {
+			filter = fmt.Sprintf(" AND table_schema = '%s'", s)
+		}
+		return fmt.Sprintf(`SELECT table_schema, table_name, column_name, data_type, is_nullable,
+       COALESCE(column_default, ''), COALESCE(column_comment, '')
+FROM information_schema.COLUMNS WHERE 1=1%s ORDER BY table_schema, table_name, ordinal_position;`, filter)
+	case Oracle:
+		filter := ""
+		if s != "" {
+			filter = fmt.Sprintf(" AND c.owner = '%s'", s)
+		}
+		return fmt.Sprintf(`SELECT c.owner, c.table_name, c.column_name, c.data_type, c.nullable,
+       COALESCE(c.data_default, ''), COALESCE(cc.comments, '')
+FROM all_tab_columns c LEFT JOIN all_col_comments cc ON cc.owner=c.owner AND cc.table_name=c.table_name AND cc.column_name=c.column_name
+WHERE 1=1%s ORDER BY c.owner, c.table_name, c.column_id;`, filter)
+	default:
+		filter := ""
+		if s != "" {
+			filter = fmt.Sprintf(" AND c.table_schema = '%s'", s)
+		}
+		return fmt.Sprintf(`SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable,
+       COALESCE(c.column_default, ''),
+       COALESCE(pgd.description, '')
+FROM information_schema.columns c
+LEFT JOIN pg_catalog.pg_statio_all_tables st ON st.schemaname=c.table_schema AND st.relname=c.table_name
+LEFT JOIN pg_catalog.pg_description pgd ON pgd.objoid=st.relid AND pgd.objsubid=c.ordinal_position
+WHERE 1=1%s ORDER BY c.table_schema, c.table_name, c.ordinal_position;`, filter)
+	}
+}

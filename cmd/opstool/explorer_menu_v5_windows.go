@@ -809,8 +809,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.openSqlFile(n)
 		return
 	case "dependencies":
-		sql := sqlident.DependencySQL(d.nodeDialect(n), n.entry.Schema, n.entry.Name, true) + "\nUNION ALL\n" + sqlident.DependencySQL(d.nodeDialect(n), n.entry.Schema, n.entry.Name, false) + ";"
-		d.runMaintenance(n, "依赖关系 "+n.label, sql, true)
+		d.fetchDependencies(n)
 		return
 	case "server-status", "process-list", "tablespace":
 		title := it.label
@@ -831,7 +830,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.exportSchemaDDL(n)
 		return
 	case "data-dictionary":
-		d.exportDictionary(n)
+		d.exportDictionaryCatalog(n)
 		return
 	case "export-csv", "export-xlsx", "export-insert":
 		if explorerIsRelation(n) {
@@ -848,7 +847,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		}
 		return
 	case "import-data", "import-table":
-		d.importCSV(n)
+		d.importData(n)
 		return
 	case "sort-name", "sort-rows", "sort-space":
 		d.setToast("已更新排序方式")
@@ -1004,13 +1003,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "group-fragment":
 		d.insertIntoEditor("GROUP BY " + explorerDialectQualified(asset, n.entry))
 	case "call-template":
-		dialect := sqlident.Postgres
-		if asset != nil {
-			dialect = sqlident.Normalize(asset.driver)
-		}
-		proc := n.entry.Kind == browse.ExplorerProcedure
-		d.newExplorerQuery(m.assetID, n.entry.Database, "调用 "+n.label,
-			sqlident.CallTemplateSQL(dialect, n.entry.Schema, n.entry.Name, proc))
+		d.generateCallWithParams(n)
 	case "toggle-fav":
 		d.v4ToggleFavorite(s, n.id)
 	case "refresh", "refresh-parent":

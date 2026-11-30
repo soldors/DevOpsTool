@@ -35,14 +35,24 @@ func (d *nativeWindow) openSqlFile(n *explorerNode) {
 	if n != nil && n.asset != "" {
 		ctx = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
 	}
-	ns := d.newExplorerQuery(ctx.ConnID, ctx.Database, filepath.Base(path), script)
-	if ns != nil {
-		ns.name = filepath.Base(path)
+	preview := fmt.Sprintf("文件: %s\n目标: %s\n批次: %d（%s）", path, d.nodeContextLabel(n), len(batches), enc)
+	d.showModal(modalInput, "运行 SQL 文件", "确认执行范围与选项", filepath.Base(path), "遇错立即停止", true, preview, "", "开始执行", func(_ string, stopOnError bool) {
+		ns := d.newExplorerQuery(ctx.ConnID, ctx.Database, filepath.Base(path), script)
+		if ns == nil {
+			return
+		}
 		ns.savedHash = sessionTextHash(script)
 		ns.dirty = false
-		d.startScriptBatch(ns, batches, script, true, filepath.Base(path))
+		d.startScriptBatch(ns, batches, script, stopOnError, filepath.Base(path))
+		d.setToast(fmt.Sprintf("已开始执行 %s（%s，%d 批）", filepath.Base(path), enc, len(batches)))
+	})
+	if d.modal.open {
+		d.modal.altLabel = "仅载入编辑器"
+		d.modal.onAlt = func(string) {
+			d.newExplorerQuery(ctx.ConnID, ctx.Database, filepath.Base(path), script)
+			d.setToast("已载入脚本（未执行）")
+		}
 	}
-	d.setToast(fmt.Sprintf("已开始执行 %s（%s，%d 批）", filepath.Base(path), enc, len(batches)))
 }
 
 func (d *nativeWindow) catalogSQL(n *explorerNode, kind string) string {
@@ -400,4 +410,100 @@ func writeStreamingXLSX(path string, res *resultSnapshot, view viewState) error 
 		}
 		return nil
 	})
+}
+
+// importData 支持 CSV 与 XLSX 的导入（自动编码/分隔符、类型推断、完整行）。
+func (d *nativeWindow) importData(n *explorerNode) {
+	path := wutil.OpenFile(int(d.hwnd), []string{"表格文件(*.csv,*.tsv,*.txt,*.xlsx)", "*.csv;*.tsv;*.txt;*.xlsx", "所有文件(*.*)", "*.*"}, "")
+	if path == "" {
+		return
+	}
+	dialect := d.nodeDialect(n)
+	var headers []string
+	var rows [][]string
+	if strings.HasSuffix(strings.ToLower(path), ".xlsx") {
+		sheets, err := datatransfer.XLSXSheets(path)
+		if err != nil || len(sheets) == 0 {
+			d.setToast("读取 Excel 工作表失败")
+			return
+		}
+		header, err := datatransfer.StreamXLSX(path, sheets[0].Name, func(row []string, line int) error {
+			rows = append(rows, append([]string(nil), row...))
+			return nil
+		})
+		if err != nil {
+			d.setToast("解析 Excel 失败：" + err.Error())
+			return
+		}
+		headers = header
+	} else {
+		h, preview, _, _, err := datatransfer.ImportCSVFile(path)
+		if err != nil || len(h) == 0 {
+			d.setToast("解析 CSV 失败")
+			return
+		}
+		headers = h
+		rows = append(rows, preview...)
+		// 读取完整文件（预览只含前 50 行）。
+		f, ferr := os.Open(path)
+		if ferr == nil {
+			decoded := make([]byte, 0)
+			if data, rerr := os.ReadFile(path); rerr == nil {
+				text, _ := datatransfer.DecodeBytes(data)
+				decoded = []byte(text)
+			}
+			_ = decoded
+			rows = rows[:0]
+			delim := datatransfer.DetectDelimiter(strings.Join(headers, ","))
+			if data, rerr := os.ReadFile(path); rerr == nil {
+				text, _ := datatransfer.DecodeBytes(data)
+				delim = datatransfer.DetectDelimiter(text)
+				datatransfer.StreamCSV(strings.NewReader(text), delim, true, func(row []string, line int) error {
+					rows = append(rows, append([]string(nil), row...))
+					return nil
+				})
+			}
+			f.Close()
+		}
+	}
+	if len(headers) == 0 {
+		d.setToast("未识别到表头")
+		return
+	}
+	types := make([]string, len(headers))
+	for i := range headers {
+		vals := make([]string, 0, min(len(rows), 500))
+		for _, row := range rows[:min(len(rows), 500)] {
+			if i < len(row) {
+				vals = append(vals, row[i])
+			}
+		}
+		types[i] = datatransfer.ColumnSQLType(dialect, datatransfer.InferColumnType(vals), 64)
+	}
+	defaultTable := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	ddl := func(name string) string {
+		defs := make([]string, 0, len(headers))
+		for i, h := range headers {
+			defs = append(defs, "  "+sqlident.QuoteIdent(dialect, h)+" "+types[i])
+		}
+		return "CREATE TABLE " + sqlident.QuoteQualified(dialect, n.entry.Schema, name) + " (\n" + strings.Join(defs, ",\n") + "\n);\n"
+	}
+	d.showModal(modalInput, "导入数据", fmt.Sprintf("%s → %s（%d 行）", filepath.Base(path), d.nodeContextLabel(n), len(rows)),
+		defaultTable, "导入前清空目标表？", false, ddl(defaultTable), "", "开始导入", func(value string, clear bool) {
+			name := strings.TrimSpace(value)
+			if name == "" {
+				d.setToast("请输入目标表名")
+				return
+			}
+			var b strings.Builder
+			b.WriteString(ddl(name))
+			if clear {
+				b.WriteString("\n-- 注意：已勾选“导入前清空目标表”\nTRUNCATE TABLE " + sqlident.QuoteQualified(dialect, n.entry.Schema, name) + ";\n")
+			}
+			for _, stmt := range datatransfer.BuildInsertBatches(dialect, n.entry.Schema, name, headers, rows, datatransfer.BatchRowsForParams(len(headers), dialect, 500)) {
+				b.WriteString(stmt)
+			}
+			d.runMaintenance(n, "导入 "+name, b.String(), true)
+			d.setToast(fmt.Sprintf("已提交导入 %d 行到 %s", len(rows), name))
+		})
 }

@@ -66,6 +66,7 @@ type nativeWindow struct {
 	gridFocused         bool
 	inspectorDB         string
 	inspectorExtra      []string
+	deps                dependencyState
 	sqlEmptyActive      bool
 	closeConfirmed      bool
 	modal               modalDialog

@@ -119,6 +119,45 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, "仅为浏览上下文；创建查询后可在此查看执行详情。")
 		return
 	}
+	if d.deps.Active {
+		sectionTitle("依赖关系 · " + d.deps.Object)
+		drawDep := func(title string, rows []dependencyRow, empty string) {
+			p.textLeft(dc, box(x, y, innerW, px(20)), p.tableHead, c.Muted, title)
+			y += px(24)
+			if len(rows) == 0 {
+				p.textLeft(dc, box(x+px(4), y, innerW-px(4), px(20)), p.status, c.Muted, empty)
+				y += px(22)
+				return
+			}
+			for i, row := range rows {
+				if i >= 30 || y+px(26) > r.Bottom-px(20) {
+					p.textLeft(dc, box(x+px(4), y, innerW-px(4), px(20)), p.status, c.Muted, fmt.Sprintf("… 其余 %d 项", len(rows)-i))
+					y += px(22)
+					break
+				}
+				card := box(x, y, innerW, px(24))
+				if d.hoverIn(card) {
+					aaFillRoundRect(dc, p, card, px(5), c.Hover)
+				}
+				p.textLeft(dc, box(card.Left+px(8), card.Top, innerW-px(16), px(24)), p.body, c.Text, row.Name)
+				if row.Type != "" {
+					p.textRight(dc, box(card.Left, card.Top, innerW-px(8), px(24)), p.status, c.Muted, row.Type)
+				}
+				y += px(26)
+			}
+		}
+		if d.deps.Loading {
+			p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, "正在读取依赖关系…")
+			y += px(24)
+		}
+		drawDep("被谁引用（Referenced By）", d.deps.ReferencedBy, "无引用对象")
+		y += px(8)
+		drawDep("依赖了谁（Depends On）", d.deps.DependsOn, "无依赖对象")
+		if d.deps.Message != "" {
+			p.textLeft(dc, box(x, y, innerW, px(20)), p.status, c.Muted, d.deps.Message)
+		}
+		return
+	}
 	if len(d.inspectorExtra) > 0 {
 		sectionTitle("对象详情")
 		for _, line := range d.inspectorExtra {
