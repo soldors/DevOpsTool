@@ -38,10 +38,10 @@
 
 - 新增单测：`datatransfer`（批次/保存点/逐行重试/aborted 事务恢复/参数上限/占位符/预览截断/
   GB18030 流式读取）、`cmd/opstool`（列分组映射、追加映射、切换工作表、命中行选中）。
-- `go test ./... -count=1`：命令退出码 1；仅剩 19 项基线 79b219c1 已存在的 UI/网格/焦点用例债，
+- `go test ./... -count=1`：命令退出码 1；仅剩 18 项基线 79b219c1 已存在的 UI/网格/焦点用例债，
   已用独立工作树在 79b219c1 抽样复现（`TestDay28ResultCopyMouseIdentity`、
   `TestV33CatalogSameNameTableAndView`、`TestV34UIAObjectDetailLabel`、
-  `TestV4ResultPaginationUsesVisibleRows`、`TestSQLExplorerSidebarPagingSearchAndIsolation` 等），
+  `TestV4ResultPaginationUsesVisibleRows`、`TestDay26ResultShortcutRespectsFocus` 等），
   与本次导入/搜索改动无关；同时修复了对象树左键双击被菜单分支吞掉的回归（双击关系节点现在会打开只读预览）。本次修复了其中因 18e5e810 改成 0 标签空态而失配的
   `TestWorkbenchStartsWithoutExampleData`。
 - 定向新增用例：`go test ./internal/core/datatransfer ./cmd/opstool -run
@@ -50,7 +50,7 @@
 - `go vet ./...` → 0。
 - `go build ./...`（amd64/386）→ 0；`.\scripts\build.ps1 -Arch all` 产物：
   - `D:\Codes\DevOpsTool\.cache\sql-editor-review\dist\OpsTool-Demo-x64.exe`
-    SHA256 `3D7A9F36BEBADEDAB7A77C121982D1A11C6BB6211CFC7A0F485170326D8FB05E`
+    SHA256 `378BFAF63044A2CB95BD8D23E29C0D69C5F3BE0B8AF18B58F9EFB3B17BD113D6`
   - `D:\Codes\DevOpsTool\.cache\sql-editor-review\dist\OpsTool-Demo-x86.exe`
 - `OpsTool-Demo-x64.exe -smoke -render gdi` → exit 0。
 
