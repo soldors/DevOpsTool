@@ -4,6 +4,7 @@ package audit
 // （与 review-2d49e92f overlay 等价并扩展缺口链与矛盾进度场景）。
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -185,5 +186,71 @@ func TestAuditG107AbortedRequiresPlannedArchives(t *testing.T) {
 		if err := again.Close(); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestAuditG107AbortedRequiresRegularRestoredFiles：aborted WAL 清理前
+// 活动文件与计划要求归位的归档必须是普通文件——目录占位（真实内容
+// 被移走）不能证明已还原 → Open 返回 ErrStorage、WAL 字节不变；合法
+// 回滚完成后的补删与重复打开幂等由 TestAuditG107AbortedRequires
+// PlannedArchives 场景 b/d 覆盖。
+func TestAuditG107AbortedRequiresRegularRestoredFiles(t *testing.T) {
+	for _, entry := range []string{"archive", "active"} {
+		t.Run(entry, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "history.jsonl")
+			opts := Options{MaxBytes: 1, MaxArchives: 2}
+			s, err := OpenWithOptions(path, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < 3; i++ {
+				if err := s.Append(recordLine(i)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			steps, err := s.rotatePlanLocked()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.writeRotateJournal(&rotateJournal{
+				Version: rotateJournalVersion, Phase: rotatePhaseAborted,
+				Steps: steps, Done: 3, RollbackDone: 4,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			wal := s.rotateJournalPath()
+			before, err := os.ReadFile(wal)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored := path
+			if entry == "archive" {
+				restored = s.archiveName(1)
+			}
+			displaced := filepath.Join(dir, "retained-records.jsonl")
+			if err := os.Rename(restored, displaced); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(restored, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			opened, openErr := OpenWithOptions(path, opts)
+			if opened != nil {
+				opened.Close()
+			}
+			after, readErr := os.ReadFile(wal)
+			if !core.IsKind(openErr, core.ErrStorage) || readErr != nil || !bytes.Equal(before, after) {
+				t.Fatalf("目录不能证明已还原: openErr=%v walReadErr=%v walUnchanged=%v",
+					openErr, readErr, bytes.Equal(before, after))
+			}
+			// 真实内容仍在（被移位的记录文件原样保留）。
+			if _, err := os.Stat(displaced); err != nil {
+				t.Fatalf("被移位的真实内容应保留: %v", err)
+			}
+		})
 	}
 }

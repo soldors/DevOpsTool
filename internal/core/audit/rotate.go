@@ -462,11 +462,31 @@ func (s *Store) verifyAbortedRollbackLayout(j *rotateJournal) error {
 	if j.RollbackDone != 0 && j.RollbackDone != j.Done+1 {
 		return bad(fmt.Sprintf("回滚进度矛盾: rollbackDone=%d done=%d", j.RollbackDone, j.Done))
 	}
-	// 布局证据：活动文件已还原，暂存与最老归档恢复材料已还原。
-	currentHas, err := fileExists(s.path)
-	if err != nil {
+	// G108：活动文件与计划要求归位的归档必须是该路径上的普通文件——
+	// 缺失、目录、链接或无法核验均不能证明原文件已还原（fileExists
+	// 会把目录/链接当"存在"，此处按类型严格核验）。
+	checkRegular := func(p, label string) error {
+		fi, err := os.Lstat(p)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return bad(label + "缺失")
+			}
+			return bad(label + "无法核验: " + err.Error())
+		}
+		switch {
+		case fi.IsDir():
+			return bad(label + "是目录而非普通文件")
+		case fi.Mode()&os.ModeSymlink != 0:
+			return bad(label + "是链接而非普通文件")
+		case !fi.Mode().IsRegular():
+			return bad(label + "不是普通文件")
+		}
+		return nil
+	}
+	if err := checkRegular(s.path, "活动文件"); err != nil {
 		return err
 	}
+	// 布局证据：暂存与最老归档恢复材料已还原（残留即矛盾，无论类型）。
 	pendingHas, err := fileExists(s.rotatePendingPath())
 	if err != nil {
 		return err
@@ -474,9 +494,6 @@ func (s *Store) verifyAbortedRollbackLayout(j *rotateJournal) error {
 	retiringHas, err := fileExists(s.rotateRetiringPath())
 	if err != nil {
 		return err
-	}
-	if !currentHas {
-		return bad("活动文件未还原")
 	}
 	if pendingHas {
 		return bad("暂存文件残留")
@@ -486,14 +503,11 @@ func (s *Store) verifyAbortedRollbackLayout(j *rotateJournal) error {
 	}
 	// G107：确认计划能证明原先存在的归档已还原——移位源与移入
 	// .retiring 的最老归档。正常保留链允许有缺口（仅要求计划能证明
-	// 的归档）；缺失即回滚未完成，保留 WAL 与现存数据原样。
+	// 的归档）；缺失、目录、链接或无法核验即回滚未完成，保留 WAL 与
+	// 现存数据原样。
 	for _, p := range s.plannedArchiveSources(j) {
-		has, err := fileExists(p)
-		if err != nil {
+		if err := checkRegular(p, "计划内原有归档 "+filepath.Base(p)); err != nil {
 			return err
-		}
-		if !has {
-			return bad("计划内原有归档未还原: " + filepath.Base(p))
 		}
 	}
 	return nil
