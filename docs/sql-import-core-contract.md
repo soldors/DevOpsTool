@@ -1,0 +1,56 @@
+# SQL 批量导入 Core 接线契约
+
+本文件对应 `codex/core-sql-import-reliability` 的 Core 入口。桌面 `runImport`、向导和事件展示仍由 UI 线接入；Core 不修改 `cmd/opstool` 或 `internal/editor`。
+
+## 1. 生产入口
+
+- 预检：`datatransfer.Preflight(ctx, inspector, secrets, options)`，返回不可变 `*datatransfer.Plan`。
+- 目标表检查：`datatransfer.TargetInspector`。SQL Server 与 PostgreSQL 适配器分别实现 `InspectImportTable`。
+- 确认：`plan.Confirm(target, clearApproved)`；清空模式必须得到明确批准，确认绑定计划 ID、目标和模式。
+- 运行前复核：`plan.ValidateTarget`、`plan.ValidateSource`、`plan.ValidateTable` 与 `plan.ValidateConfirmation`。
+
+预检只读取源文件和数据库元数据，不执行建表、清空或插入。
+
+## 2. 冻结内容
+
+计划冻结以下内容，并通过 SHA-256 形成 `Plan.ID()`：
+
+- 源文件绝对路径、内容 SHA-256、大小、格式、工作表、编码和分隔符。
+- 表头顺序、源列到目标列的映射、预览、实际导入的数据行范围和空行计数。
+- 目标驱动、资产、主机、端口、数据库、TLS、连接用户、凭据引用和只读标志。
+- schema、表名、新建/追加/清空模式、建表 SQL、目标表结构指纹、批大小、空字符串模式和事务模式。
+
+访问器返回副本；调用方不能通过修改返回的切片来改变计划。目标、源内容、表结构或确认选项变化后，旧计划或确认失效，必须重新预检或确认。
+
+## 3. 源文件语义
+
+- CSV 支持 UTF-8、UTF-8 BOM 和 GB18030；GB18030 通过流式解码器读取。
+- CSV 保留引号、内嵌换行和物理起始行号；尾行解析错误会返回，不会被预览逻辑吞掉。
+- XLSX 按单元格坐标还原列位置，短行补空、空行保留；超过表头列数的行拒绝。
+- 全空行跳过并计入 `BlankRows`，不写入数据库。
+- `FirstDataRow`/`LastDataRow` 以表头后的数据行序号为单位，冻结在 `RowRange` 中。
+- 预览最多保留 1000 行，默认 50 行；类型推断在流式扫描时聚合，不保留完整源数据。
+- 空字符串可冻结为 SQL NULL 或空字符串；短行缺失单元格始终按缺失值处理。
+
+## 4. 目标与列校验
+
+- 只读目标、非 SQL Server/PostgreSQL 目标、空数据库/schema/表名直接拒绝。
+- 新建模式要求目标不存在，并使用结构化标识符与白名单类型生成 `CREATE TABLE`。
+- 追加和清空模式要求目标存在且为基表；标识列、生成列、无 INSERT 权限列和重复映射拒绝。
+- 未映射的非空、无默认值列拒绝；映射列出现 NULL/缺失且目标不允许时拒绝。
+- 空源新建表必须提供显式列类型；空源追加/清空允许零行导入。
+- 单语句目标列数超过驱动参数预算时在预检阶段拒绝。
+
+## 5. 源码证据
+
+- `internal/core/datatransfer/import_plan.go`：计划、预检、指纹、确认和源文件扫描。
+- `internal/core/datatransfer/transfer.go`：CSV/XLSX 流式读取、列坐标、类型与参数预算。
+- `internal/adapters/mssql/import.go`：SQL Server 表结构、可写列和有效 INSERT 权限检查。
+- `internal/adapters/postgres/import.go`：PostgreSQL 表结构、可写列和有效 INSERT 权限检查。
+
+## 6. 安全边界
+
+- 计划与确认不包含密码、token 或连接串；秘密只传给适配器。
+- 导入不放宽目标只读标志，不修改用户实例授权。
+- 源文件指纹在预检读取前后复核；运行前再次校验。该边界防止静默使用变化后的文件，但不把本地文件系统变成数据库事务的一部分。
+- 表结构指纹在预检和运行前复核；并发 DDL 的最终原子性由后续事务入口的锁与同连接检查落实。

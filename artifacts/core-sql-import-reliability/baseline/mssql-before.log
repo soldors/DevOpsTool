@@ -1,0 +1,6 @@
+=== RUN   TestBaselineImportRowsHonorsParameterBudget
+    import_baseline_test.go:80: batch used 5000 parameters; budget=2000 batches=1
+--- FAIL: TestBaselineImportRowsHonorsParameterBudget (0.00s)
+FAIL
+FAIL	opstool/internal/adapters/mssql	0.041s
+FAIL

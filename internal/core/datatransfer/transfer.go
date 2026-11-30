@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -151,6 +152,9 @@ func ColumnSQLType(dialect string, ct ColumnType, maxLen int) string {
 			return "DATE"
 		case TypeDateTime:
 			return "DATETIME2"
+		}
+		if maxLen > 4000 {
+			return "NVARCHAR(MAX)"
 		}
 		return fmt.Sprintf("NVARCHAR(%d)", min(4000, maxLen*2+20))
 	case sqlident.MySQL:
@@ -332,7 +336,7 @@ func StreamCSV(r io.Reader, delim rune, firstRowHeader bool, fn func(row []strin
 	cr.Comma = delim
 	cr.FieldsPerRecord = -1
 	var header []string
-	line := 0
+	record := 0
 	for {
 		row, err := cr.Read()
 		if err == io.EOF {
@@ -341,8 +345,12 @@ func StreamCSV(r io.Reader, delim rune, firstRowHeader bool, fn func(row []strin
 		if err != nil {
 			return header, err
 		}
-		line++
-		if line == 1 && firstRowHeader {
+		record++
+		line := record
+		if len(row) > 0 {
+			line, _ = cr.FieldPos(0)
+		}
+		if record == 1 && firstRowHeader {
 			header = cleanHeaders(row)
 			continue
 		}
@@ -376,41 +384,61 @@ func XLSXSheets(path string) ([]XLSXSheet, error) {
 	}
 	defer zr.Close()
 	rels := map[string]string{}
+	var workbook []byte
 	for _, f := range zr.File {
-		if f.Name == "xl/_rels/workbook.xml.rels" {
-			data, _ := readZipFile(f)
+		switch f.Name {
+		case "xl/_rels/workbook.xml.rels":
+			data, err := readZipFile(f)
+			if err != nil {
+				return nil, err
+			}
 			var doc struct {
 				Relationships []struct {
 					ID     string `xml:"Id,attr"`
 					Target string `xml:"Target,attr"`
 				} `xml:"Relationship"`
 			}
-			xml.Unmarshal(data, &doc)
+			if err := xml.Unmarshal(data, &doc); err != nil {
+				return nil, err
+			}
 			for _, r := range doc.Relationships {
-				target := strings.TrimPrefix(r.Target, "/xl/")
-				rels[r.ID] = "xl/" + target
+				target := strings.TrimSpace(r.Target)
+				if strings.HasPrefix(target, "/") {
+					target = strings.TrimPrefix(target, "/")
+				} else {
+					target = pathpkg.Join("xl", target)
+				}
+				rels[r.ID] = pathpkg.Clean(target)
+			}
+		case "xl/workbook.xml":
+			workbook, err = readZipFile(f)
+			if err != nil {
+				return nil, err
 			}
 		}
 	}
-	var sheets []XLSXSheet
-	for _, f := range zr.File {
-		if f.Name != "xl/workbook.xml" {
-			continue
-		}
-		data, _ := readZipFile(f)
-		var doc struct {
-			Sheets []struct {
-				Name string `xml:"name,attr"`
-				RID  string `xml:"id,attr"`
-			} `xml:"sheets>sheet"`
-		}
-		xml.Unmarshal(data, &doc)
-		for _, s := range doc.Sheets {
-			sheets = append(sheets, XLSXSheet{Name: s.Name, Path: rels[s.RID]})
-		}
+	if workbook == nil {
+		return nil, fmt.Errorf("XLSX 缺少 workbook.xml")
 	}
-	if len(sheets) == 0 {
-		sheets = append(sheets, XLSXSheet{Name: "Sheet1", Path: "xl/worksheets/sheet1.xml"})
+	var doc struct {
+		Sheets []struct {
+			Name string `xml:"name,attr"`
+			RID  string `xml:"id,attr"`
+		} `xml:"sheets>sheet"`
+	}
+	if err := xml.Unmarshal(workbook, &doc); err != nil {
+		return nil, err
+	}
+	if len(doc.Sheets) == 0 {
+		return nil, fmt.Errorf("XLSX 没有工作表")
+	}
+	sheets := make([]XLSXSheet, 0, len(doc.Sheets))
+	for _, s := range doc.Sheets {
+		target := rels[s.RID]
+		if target == "" {
+			return nil, fmt.Errorf("XLSX 工作表 %s 缺少关系路径", s.Name)
+		}
+		sheets = append(sheets, XLSXSheet{Name: s.Name, Path: target})
 	}
 	return sheets, nil
 }
@@ -431,9 +459,14 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 		return nil, err
 	}
 	defer zr.Close()
-	var shared []string
-	var sheetFile *zip.File
-	sheets, _ := XLSXSheets(path)
+	shared, err := readXLSXSharedStrings(&zr.Reader)
+	if err != nil {
+		return nil, err
+	}
+	sheets, err := XLSXSheets(path)
+	if err != nil {
+		return nil, err
+	}
 	sheetPath := ""
 	for _, s := range sheets {
 		if sheet == "" || s.Name == sheet {
@@ -441,30 +474,14 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 			break
 		}
 	}
+	if sheetPath == "" {
+		return nil, fmt.Errorf("找不到工作表 %s", sheet)
+	}
+	var sheetFile *zip.File
 	for _, f := range zr.File {
-		switch f.Name {
-		case "xl/sharedStrings.xml":
-			data, _ := readZipFile(f)
-			var doc struct {
-				SI []struct {
-					T string `xml:"t"`
-					R []struct {
-						T string `xml:"t"`
-					} `xml:"r"`
-				} `xml:"si"`
-			}
-			xml.Unmarshal(data, &doc)
-			for _, si := range doc.SI {
-				text := si.T
-				for _, r := range si.R {
-					text += r.T
-				}
-				shared = append(shared, text)
-			}
-		default:
-			if f.Name == sheetPath {
-				sheetFile = f
-			}
+		if f.Name == sheetPath {
+			sheetFile = f
+			break
 		}
 	}
 	if sheetFile == nil {
@@ -480,7 +497,8 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 	line := 0
 	var cur []string
 	var cellType, cellValue string
-	inCell, inValue := false, false
+	cellColumn := 0
+	inValue := false
 	for {
 		tok, err := dec.Token()
 		if err == io.EOF {
@@ -493,19 +511,33 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 		case xml.StartElement:
 			switch t.Name.Local {
 			case "row":
+				line++
+				for _, a := range t.Attr {
+					if a.Name.Local == "r" {
+						if n, err := strconv.Atoi(a.Value); err == nil && n > 0 {
+							line = n
+						}
+					}
+				}
 				cur = nil
 			case "c":
 				cellType = ""
 				cellValue = ""
+				cellColumn = len(cur)
 				for _, a := range t.Attr {
-					if a.Name.Local == "t" {
+					switch a.Name.Local {
+					case "t":
 						cellType = a.Value
+					case "r":
+						if column, ok := excelColumnIndex(a.Value); ok {
+							cellColumn = column
+						}
 					}
 				}
-				inCell = true
-			case "v":
-				inValue = true
-			case "t":
+				if cellColumn >= len(cur) {
+					cur = append(cur, make([]string, cellColumn-len(cur)+1)...)
+				}
+			case "v", "t":
 				inValue = true
 			}
 		case xml.CharData:
@@ -518,30 +550,95 @@ func StreamXLSX(path, sheet string, fn func(row []string, line int) error) ([]st
 				inValue = false
 			case "c":
 				if cellType == "s" {
-					if idx, err := strconv.Atoi(strings.TrimSpace(cellValue)); err == nil && idx >= 0 && idx < len(shared) {
-						cellValue = shared[idx]
+					idx, err := strconv.Atoi(strings.TrimSpace(cellValue))
+					if err != nil || idx < 0 || idx >= len(shared) {
+						return header, fmt.Errorf("XLSX 共享字符串索引无效")
 					}
+					cellValue = shared[idx]
 				}
-				cur = append(cur, cellValue)
-				inCell = false
+				cur[cellColumn] = cellValue
 			case "row":
-				line++
-				if line == 1 && len(cur) > 0 {
+				if line == 1 {
 					header = cleanHeaders(cur)
 					cur = nil
 					continue
 				}
-				if len(cur) > 0 {
-					if err := fn(cur, line); err != nil {
-						return header, err
-					}
+				if len(cur) < len(header) {
+					cur = append(cur, make([]string, len(header)-len(cur))...)
+				}
+				if err := fn(cur, line); err != nil {
+					return header, err
 				}
 				cur = nil
 			}
 		}
 	}
-	_ = inCell
 	return header, nil
+}
+
+func readXLSXSharedStrings(zr *zip.Reader) ([]string, error) {
+	var file *zip.File
+	for _, f := range zr.File {
+		if f.Name == "xl/sharedStrings.xml" {
+			file = f
+			break
+		}
+	}
+	if file == nil {
+		return nil, nil
+	}
+	data, err := readZipFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		SI []struct {
+			T string `xml:"t"`
+			R []struct {
+				T string `xml:"t"`
+			} `xml:"r"`
+		} `xml:"si"`
+	}
+	if err := xml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	shared := make([]string, len(doc.SI))
+	for i, si := range doc.SI {
+		if len(si.R) > 0 {
+			var b strings.Builder
+			for _, run := range si.R {
+				b.WriteString(run.T)
+			}
+			shared[i] = b.String()
+		} else {
+			shared[i] = si.T
+		}
+	}
+	return shared, nil
+}
+
+func excelColumnIndex(ref string) (int, bool) {
+	column := 0
+	digits := 0
+	for _, r := range ref {
+		if r >= 'A' && r <= 'Z' {
+			column = column*26 + int(r-'A'+1)
+			digits++
+			continue
+		}
+		if r >= 'a' && r <= 'z' {
+			column = column*26 + int(r-'a'+1)
+			digits++
+			continue
+		}
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	if digits == 0 || column < 1 {
+		return 0, false
+	}
+	return column - 1, true
 }
 
 // WriteXLSXStream 流式写 XLSX：header + 逐行回调；长纯数字按文本写入。
