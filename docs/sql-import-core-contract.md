@@ -46,7 +46,7 @@
 
 - `internal/core/datatransfer/import_plan.go:186`：预检；`:442` 源文件复核；`:456` 表结构复核；`:466` 计划绑定确认。
 - `internal/core/datatransfer/import_run.go:128`：事务状态机与进度对账；`:401` 方言化参数化 INSERT；`:443` 安全错误分类。
-- `internal/core/datatransfer/transfer.go:214`：参数预算；`:332` CSV 流；`:462` XLSX 流；`:841` CSV 预览。
+- `internal/core/datatransfer/transfer.go:214`：参数预算；`:332` CSV 流；`:462` XLSX 流；`:855` CSV 预览。
 - `internal/adapters/mssql/import.go:121`、`internal/adapters/postgres/import.go:123`：驱动连接会话；各自 `:138`/`:147` 暴露 `RunImport`。
 
 ## 6. 安全边界

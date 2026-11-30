@@ -1,0 +1,4 @@
+=== RUN   TestV17ClipboardRoundTrip
+--- PASS: TestV17ClipboardRoundTrip (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.031s

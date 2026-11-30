@@ -1,0 +1,4 @@
+ok  	opstool/internal/core/datatransfer	0.489s
+ok  	opstool/internal/adapters/mssql	0.239s
+ok  	opstool/internal/adapters/postgres	0.087s
+ok  	opstool/internal/core/exec	5.997s

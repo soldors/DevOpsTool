@@ -1,0 +1,170 @@
+listed=1161 knownHangs=53 scheduled=1108
+(node:248216) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+RUN 50 tests code=0 signal=null first=TestCodexPreflightProtectedAPIMustWaitForCredentials
+RUN 50 tests code=0 signal=null first=TestD52ImeComposeCommit
+RUN 50 tests code=1 signal=null first=TestV5MenuItemsPerNode
+RUN 50 tests code=0 signal=null first=TestV27MenuHeaderAndSections
+RUN 50 tests code=1 signal=null first=TestLiveMSSQLObjectBrowser
+RUN 50 tests code=1 signal=null first=TestFollowupResultRowCopyTextLongCN
+RUN 50 tests code=0 signal=null first=TestN04G152FingerprintChangedBlocked
+RUN 50 tests code=0 signal=null first=TestN08G217SFTPBusyScope
+RUN 50 tests code=0 signal=null first=TestV1102G1216UnicodeClickEdit
+RUN 50 tests code=1 signal=null first=TestD4NullVsEmptyPreserved
+RUN 50 tests code=1 signal=null first=TestNV18G4ProdAssetReadonlyLoopback
+RUN 50 tests code=1 signal=null first=TestD20StructureRuntimeIDOwner
+RUN 50 tests code=1 signal=null first=TestNV31G8CredentialBindFailureRecovery
+RUN 50 tests code=1 signal=null first=TestG3905ReopenKeepsScope
+RUN 50 tests code=0 signal=null first=TestV34UIAPrivacy
+RUN 50 tests code=0 signal=null first=TestV34PreviewCapabilityFallback
+RUN 50 tests code=1 signal=null first=TestV4ConnDialogProductionTLSPolicy
+RUN 50 tests code=0 signal=null first=TestG108AuthModalFocusOrder
+RUN 50 tests code=0 signal=null first=TestV602G267ParamEditingFlow
+RUN 50 tests code=0 signal=null first=TestV605FindMatchesBasic
+RUN 50 tests code=0 signal=null first=TestV706G476PrependKeepsDetail
+RUN 50 tests code=0 signal=null first=TestV806G627CNSearchClip
+RUN 8 tests code=1 signal=null first=TestInitialWindowRectCenteredInWorkArea
+{
+  "label": "final",
+  "root": "D:/Codes/DevOpsTool/.cache/core-sql-import-reliability/worktree",
+  "listed": 1161,
+  "scheduled": 1108,
+  "knownHangs": [
+    "TestV33ModuleSwitchRestoresFocus",
+    "TestV33ReflowKeepsFocus",
+    "TestV34CloseButtonHit",
+    "TestV34ColumnsLoadingState",
+    "TestV34CompactGrid",
+    "TestV34DarkGrid",
+    "TestV34DetailAfterReorder",
+    "TestV34DetailCloseReopen",
+    "TestV34DetailCompact",
+    "TestV34DetailDark",
+    "TestV34DetailHighDPI",
+    "TestV34DetailHitTable",
+    "TestV34DetailHitView",
+    "TestV34DetailLongQualified",
+    "TestV34DetailModuleSwitch",
+    "TestV34DetailReflow",
+    "TestV34DetailRegular",
+    "TestV34DetailStaleObject",
+    "TestV34DetailTabSwitch",
+    "TestV34DisabledButtonNotHittable",
+    "TestV34DraggableArea",
+    "TestV34FocusAfterResultInfo",
+    "TestV34FocusCloseModal",
+    "TestV34FocusTabAfterTerminal",
+    "TestV34FontPreviewButtons",
+    "TestV34HighDPIGridClip",
+    "TestV34HistoryCloseFocus",
+    "TestV34IdleClickStable",
+    "TestV34KeyboardDetailClose",
+    "TestV34KeyboardExport",
+    "TestV34KeyboardPreviewTarget",
+    "TestV34ModalConnPicker",
+    "TestV34ModalObjectDetail",
+    "TestV34ModalResultDetail",
+    "TestV34MultiWindowHits",
+    "TestV34NewSQLControlsCompact",
+    "TestV34NewSQLControlsRegular",
+    "TestV34PreviewViewAction",
+    "TestV34RepaintStable",
+    "TestV34SettingsButtonHit",
+    "TestV34Simulated125",
+    "TestV34Simulated150",
+    "TestV34StripCompact1000",
+    "TestV34StripCompact760",
+    "TestV34StripDark",
+    "TestV34StripHighDPI",
+    "TestV34StripLongConnectionName",
+    "TestV34SummaryTabSwitch",
+    "TestV34ThemeSwitchCache",
+    "TestV34UIADetailRemoved",
+    "TestV34UIAFailureReason",
+    "TestV34WideTableReachable",
+    "TestV601SidebarRegistersSearchHits"
+  ],
+  "runs": 23,
+  "passed": 1060,
+  "failed": [
+    "TestD28ClipboardFailRetry",
+    "TestD4HScrollHeaderHit",
+    "TestD8ReplaceSameNameRecord",
+    "TestDay26ResultRowCannotRetargetClickDuringRepaint",
+    "TestDay26ResultRowIgnoresStaleHits",
+    "TestDay26ResultShortcutRespectsFocus",
+    "TestDay28ResultArrowsFollowGridFocus",
+    "TestDay28ResultCopyMouseIdentity",
+    "TestN30MouseSelectedRowCopyAfterRepaint",
+    "TestSQLExplorerSidebarPagingSearchAndIsolation",
+    "TestSQLHistoryDetailWindowActions",
+    "TestTopBarModuleLabelsRenderInFull",
+    "TestV21MenuFlipWithinClient",
+    "TestV31LongLabelsAcrossModuleSwitch",
+    "TestV33CatalogSameNameTableAndView",
+    "TestV33SessionStableFocusRestore",
+    "TestV33TargetInfoKeepsFocus",
+    "TestV34UIAObjectDetailLabel",
+    "TestV4ResultPaginationUsesVisibleRows",
+    "TestWorkbenchStartsWithoutExampleData"
+  ],
+  "skipped": 28,
+  "hangs": [
+    "TestV33ModuleSwitchRestoresFocus",
+    "TestV33ReflowKeepsFocus",
+    "TestV34CloseButtonHit",
+    "TestV34ColumnsLoadingState",
+    "TestV34CompactGrid",
+    "TestV34DarkGrid",
+    "TestV34DetailAfterReorder",
+    "TestV34DetailCloseReopen",
+    "TestV34DetailCompact",
+    "TestV34DetailDark",
+    "TestV34DetailHighDPI",
+    "TestV34DetailHitTable",
+    "TestV34DetailHitView",
+    "TestV34DetailLongQualified",
+    "TestV34DetailModuleSwitch",
+    "TestV34DetailReflow",
+    "TestV34DetailRegular",
+    "TestV34DetailStaleObject",
+    "TestV34DetailTabSwitch",
+    "TestV34DisabledButtonNotHittable",
+    "TestV34DraggableArea",
+    "TestV34FocusAfterResultInfo",
+    "TestV34FocusCloseModal",
+    "TestV34FocusTabAfterTerminal",
+    "TestV34FontPreviewButtons",
+    "TestV34HighDPIGridClip",
+    "TestV34HistoryCloseFocus",
+    "TestV34IdleClickStable",
+    "TestV34KeyboardDetailClose",
+    "TestV34KeyboardExport",
+    "TestV34KeyboardPreviewTarget",
+    "TestV34ModalConnPicker",
+    "TestV34ModalObjectDetail",
+    "TestV34ModalResultDetail",
+    "TestV34MultiWindowHits",
+    "TestV34NewSQLControlsCompact",
+    "TestV34NewSQLControlsRegular",
+    "TestV34PreviewViewAction",
+    "TestV34RepaintStable",
+    "TestV34SettingsButtonHit",
+    "TestV34Simulated125",
+    "TestV34Simulated150",
+    "TestV34StripCompact1000",
+    "TestV34StripCompact760",
+    "TestV34StripDark",
+    "TestV34StripHighDPI",
+    "TestV34StripLongConnectionName",
+    "TestV34SummaryTabSwitch",
+    "TestV34ThemeSwitchCache",
+    "TestV34UIADetailRemoved",
+    "TestV34UIAFailureReason",
+    "TestV34WideTableReachable",
+    "TestV601SidebarRegistersSearchHits"
+  ],
+  "newFailuresAgainstBaseline": [],
+  "baselineFailuresNotSeenFinally": [],
+  "logPath": "artifacts\\core-sql-import-reliability\\ui\\final-ui-all-partitioned.jsonl"
+}

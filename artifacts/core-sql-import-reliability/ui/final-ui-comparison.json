@@ -1,0 +1,31 @@
+{
+  "baselineCommit": "2f6530bfde2159a7446d3c94b824e4ce6b9c9383",
+  "finalCommit": "a6e1728253e9247e81cedf1020ee81728418f9b3",
+  "listed": 1161,
+  "scheduled": 1108,
+  "baseline": {
+    "passed": 1061,
+    "failed": 20,
+    "skipped": 27,
+    "knownHangs": 53
+  },
+  "final": {
+    "passed": 1060,
+    "failed": 20,
+    "skipped": 28,
+    "knownHangs": 53
+  },
+  "sameFailures": true,
+  "sameHangs": true,
+  "finalOnlyFailures": [],
+  "baselineOnlyFailures": [],
+  "statusDifferences": [
+    {
+      "test": "TestV17ClipboardRoundTrip",
+      "baseline": "pass",
+      "final": "skip",
+      "reason": "clipboard unavailable during partitioned run",
+      "singleRerun": "pass"
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "task": "Core SQL batch import transaction safety and reconciliation",
+  "recordedAt": "2026-11-30",
+  "branch": "codex/core-sql-import-reliability",
+  "startCommit": "2f6530bfde2159a7446d3c94b824e4ce6b9c9383",
+  "commits": {
+    "m1": "34775eba",
+    "m2": "fe37475b",
+    "m3": "ca3f7df3",
+    "m4": "a6e1728253e9247e81cedf1020ee81728418f9b3"
+  },
+  "scope": {
+    "coreOnly": true,
+    "modifiedUIOrDesktopFiles": false,
+    "pushed": false,
+    "deployed": false
+  },
+  "gates": {
+    "targeted": {
+      "status": "pass",
+      "command": "go test ./internal/core/datatransfer ./internal/adapters/mssql ./internal/adapters/postgres ./internal/core/exec -count=1",
+      "log": "ui/final-targeted-tests.log"
+    },
+    "internal": {
+      "status": "pass",
+      "command": "go test ./internal/... -count=1",
+      "log": "ui/final-internal-tests.log"
+    },
+    "vet": {
+      "status": "pass",
+      "command": "go vet ./...",
+      "log": "ui/final-vet.log"
+    },
+    "live": {
+      "status": "pass",
+      "mssql": {
+        "log": "m4/m4-mssql-all.log",
+        "sha256": "e333aaf1efae09cfddac6ff178c35f1440f7d083a1c836059f0db7e45865530f"
+      },
+      "postgres": {
+        "log": "m4/m4-postgres-all.log",
+        "sha256": "7401c00b4dad1bf982ebf64ae5b2fe31aa8c6cd7a1315edd799f4a3ec69f2d9d"
+      }
+    },
+    "builds": {
+      "status": "pass",
+      "log": "ui/final-build.log",
+      "sha256": {
+        "opstool-amd64.exe": "f8aeb37b14415639ad2e186288b1729e9d1d37b898d2089310f9a59ebd001ef6",
+        "opstool-386.exe": "7f0ce879f5034e6ff9f0e22cbca831809bfeb7a371d9bb7af50f3af93a584772"
+      }
+    },
+    "smoke": {
+      "status": "pass",
+      "amd64": "ui/final-smoke-amd64.log",
+      "i386": "ui/final-smoke-386.log"
+    },
+    "resource": {
+      "status": "pass",
+      "log": "ui/final-resource.log",
+      "rows": 10000,
+      "columns": 32,
+      "batches": 20,
+      "maxArguments": 16000,
+      "maxBatchValueBytes": 171000,
+      "preflightElapsed": "284.1505ms",
+      "preflightTotalAllocBytes": 229717144,
+      "preflightHeapAllocBytes": 1945880,
+      "runElapsed": "94.9925ms",
+      "runTotalAllocBytes": 61196128,
+      "runHeapAllocBytes": 1055472
+    },
+    "uiFull": {
+      "status": "pass_no_new_failures",
+      "baselineCommit": "2f6530bfde2159a7446d3c94b824e4ce6b9c9383",
+      "listed": 1161,
+      "scheduled": 1108,
+      "baseline": {
+        "passed": 1061,
+        "failed": 20,
+        "skipped": 27,
+        "knownHangs": 53
+      },
+      "final": {
+        "passed": 1060,
+        "failed": 20,
+        "skipped": 28,
+        "knownHangs": 53
+      },
+      "finalOnlyFailures": [],
+      "baselineOnlyFailures": [],
+      "clipboardRerun": {
+        "test": "TestV17ClipboardRoundTrip",
+        "status": "pass",
+        "log": "ui/final-ui-clipboard-rerun.log"
+      },
+      "comparison": "ui/final-ui-comparison.json"
+    },
+    "uiHangComparison": {
+      "status": "pass_no_reproducible_final_only_hangs",
+      "timeoutSeconds": 4,
+      "knownHangs": 53,
+      "raw": {
+        "finalTimeouts": 53,
+        "baselineTimeouts": 51,
+        "baselinePasses": 2,
+        "finalOnlyTimeouts": [
+          "TestV34StripCompact760",
+          "TestV601SidebarRegistersSearchHits"
+        ],
+        "finalOnlyFailures": [],
+        "log": "ui/final-ui-hang-isolation-summary.json"
+      },
+      "rerun": {
+        "command": "go test -json -count=3 -timeout 20s -run '^(TestV34StripCompact760|TestV601SidebarRegistersSearchHits)$' ./cmd/opstool",
+        "finalPassesPerTest": 3,
+        "baselinePassesPerTest": 3,
+        "conclusion": "The two raw final-only timeouts were threshold flakes; both cases passed three consecutive isolated runs on final and baseline code.",
+        "summary": "ui/final-ui-timeout-rerun-summary.json",
+        "finalLog": "ui/final-ui-timeout-rerun.log",
+        "baselineLog": "ui/baseline-ui-timeout-rerun.log"
+      }
+    }
+  },
+  "reviewHardening": {
+    "serverErrors": "Import-facing messages use classified generic text; raw server values remain only in the diagnostic cause chain.",
+    "xlsxBounds": {
+      "maxColumns": 16384,
+      "maxRows": 1048576,
+      "maxSharedStrings": 1048576,
+      "maxSharedStringBytes": 33554432,
+      "maxSharedStringXMLBytes": 67108864
+    }
+  },
+  "handoff": "docs/sql-import-core-contract.md section 11"
+}

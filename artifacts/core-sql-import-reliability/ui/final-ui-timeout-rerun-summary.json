@@ -1,0 +1,35 @@
+{
+  "trigger": "Two final-only timeouts in the 4-second finite-timeout comparison; both baseline cases passed on their first isolated run.",
+  "command": "go test -json -count=3 -timeout 20s -run '^(TestV34StripCompact760|TestV601SidebarRegistersSearchHits)$' ./cmd/opstool",
+  "roots": {
+    "final": {
+      "commit": "a6e1728253e9247e81cedf1020ee81728418f9b3",
+      "log": "ui/final-ui-timeout-rerun.log",
+      "TestV34StripCompact760": {
+        "passed": 3,
+        "failed": 0,
+        "elapsedSeconds": [2.42, 2.52, 2.39]
+      },
+      "TestV601SidebarRegistersSearchHits": {
+        "passed": 3,
+        "failed": 0,
+        "elapsedSeconds": [0.58, 0.69, 0.56]
+      }
+    },
+    "baseline": {
+      "commit": "2f6530bfde2159a7446d3c94b824e4ce6b9c9383",
+      "log": "ui/baseline-ui-timeout-rerun.log",
+      "TestV34StripCompact760": {
+        "passed": 3,
+        "failed": 0,
+        "elapsedSeconds": [2.69, 2.31, 2.51]
+      },
+      "TestV601SidebarRegistersSearchHits": {
+        "passed": 3,
+        "failed": 0,
+        "elapsedSeconds": [0.66, 0.68, 0.57]
+      }
+    }
+  },
+  "conclusion": "No reproducible final-only hang. The two raw final-only timeouts were threshold flakes; both cases passed three consecutive isolated runs on both final and baseline code."
+}
