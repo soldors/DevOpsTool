@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 	"time"
 
@@ -18,6 +19,9 @@ const (
 	topBarTabIcon     = 15
 	topBarTabLabelGap = 6
 	topBarTabMinRight = 4
+
+	captionInkLight = 0x374151
+	captionInkDark  = 0xCBD5E1
 )
 
 // Measure both weights when the fonts are built, so selection keeps the same layout.
@@ -34,7 +38,7 @@ func measureTopBarLabels(regular, selected uintptr) [len(moduleOrder)]int32 {
 	return widths
 }
 
-// paintTopBar 绘制顶栏（原型 .titlebar：52 高、27 品牌标、33 高胶囊页签、32 图标、43 全高窗控）。
+// paintTopBar 绘制顶栏（52 高、27 品牌标、33 高胶囊页签、32 图标、46×51 贴边窗控）。
 func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	bar := l.topBar
@@ -51,7 +55,6 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	toggleSize := px(28)
 	toggleY := bar.Top + (bar.Bottom-bar.Top-toggleSize)/2
 	toggleR := box(settingsButton.Right+px(6), toggleY, toggleSize, toggleSize)
-	p.vLine(dc, toggleR.Right+px(6), bar.Top+px(16), px(16), c.SoftBorder)
 	active := d.app.inspector
 	if active {
 		p.roundRect(dc, toggleR, px(6), c.Selected)
@@ -123,30 +126,69 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	iconSettings(dc, p, centeredSquare(settingsButton, px(16)), c.Muted)
 	d.hits.addFocus(settingsButton, act("settings", "", 0), "设置")
 
-	// 原型 .tb-sep：1×20 分隔线，左右各 6。
-	sepX := captions[0].Left - px(7)
-	p.vLine(dc, sepX, bar.Top+(bar.Bottom-bar.Top-px(20))/2, px(20), c.Border)
+	// 单条 | 分隔线：最小化左侧 8px，1×16px 垂直居中。
+	sepX := captions[0].Left - px(8)
+	p.vLine(dc, sepX, bar.Top+(bar.Bottom-bar.Top-px(16))/2, px(16), c.Border)
 
-	// 原型 .win-btn：43 宽全高；关闭悬停 #E81123 红底白字。
+	// Windows 标准窗控：46px 宽三连块，0 缝隙，关闭贴死右上角。
+	zoomed := d.windowZoomed()
 	for i, item := range [...]struct{ kind, label string }{
 		{"min", "最小化"}, {"max", "最大化"}, {"close", "关闭"},
 	} {
 		r := captions[i]
-		color := c.Muted
-		if d.hoverIn(r) {
-			bg := c.Hover
-			if item.kind == "close" {
-				bg = rgb(0xE8, 0x11, 0x23)
+		hovered := d.hoverIn(r)
+		pressed := d.captionPressed == item.kind && hovered
+		dark := d.app != nil && d.app.theme.dark
+		color := uint32(captionInkLight)
+		if dark {
+			color = captionInkDark
+		}
+		if pressed || hovered {
+			switch {
+			case item.kind == "close":
+				bg := rgb(0xE8, 0x11, 0x23)
+				if pressed {
+					bg = rgb(0xC5, 0x0F, 0x1F)
+				}
+				p.fillRect(dc, r, bg)
 				color = rgb(0xFF, 0xFF, 0xFF)
+			default:
+				alpha := 0.06
+				if dark {
+					alpha = 0.08
+				}
+				if pressed {
+					alpha = 0.10
+					if dark {
+						alpha = 0.13
+					}
+				}
+				overlay := rgb(0x00, 0x00, 0x00)
+				if dark {
+					overlay = rgb(0xFF, 0xFF, 0xFF)
+				}
+				p.fillRect(dc, r, blendColor(c.Rail, overlay, alpha))
+				color = c.Text
 			}
-			p.fillRect(dc, r, bg)
 		}
-		if item.kind == "max" && d.maximized {
-			item.label = "还原"
+		glyph := windowCaptionGlyph(item.kind, zoomed)
+		if item.kind == "max" {
+			item.label = "最大化"
+			if zoomed {
+				item.label = "还原"
+			}
 		}
-		drawCaptionIcon(dc, p, centeredSquare(r, px(14)), item.kind, color, d.maximized)
+		drawWindowCaptionIcon(dc, p, centeredSquare(r, px(10)), glyph, color, d.dpi)
 		d.hits.add(r, act("caption", item.kind, 0), item.label)
 	}
+}
+
+// windowCaptionGlyph 把窗口最大化状态映射到图标：普通态单框，最大化态双叠框。
+func windowCaptionGlyph(kind string, zoomed bool) string {
+	if kind == "max" && zoomed {
+		return "restore"
+	}
+	return kind
 }
 
 // topBarModules 返回六个模块页签的胶囊矩形（原型 .tb-tab：高 33、间隙 2、垂直居中）。
@@ -188,15 +230,21 @@ func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(mod
 
 func (d *nativeWindow) topBarControls(bar wapi.RECT) (theme, settings wapi.RECT, captions [3]wapi.RECT) {
 	px := d.px
-	buttonW := px(43)
-	left := bar.Right - px(6) - int32(len(captions))*buttonW
-	for i := range captions {
-		// 窗控全高；底部分隔线由顶栏 border 统一绘制（原型切成整块 43×52）。
-		captions[i] = box(left+int32(i)*buttonW, bar.Top, buttonW, bar.Bottom-bar.Top)
-	}
+	buttonW := px(46)
+	// Windows 原生贴边：关闭按钮右边缘=客户区右边缘，三键 0 缝隙，
+	// 底边留 1px 给标题栏分割线。
+	closeR := box(bar.Right-buttonW, bar.Top, buttonW, bar.Bottom-bar.Top-1)
+	captions[2] = closeR
+	captions[1] = box(closeR.Left-buttonW, closeR.Top, buttonW, closeR.Bottom-closeR.Top)
+	captions[0] = box(captions[1].Left-buttonW, closeR.Top, buttonW, closeR.Bottom-closeR.Top)
+
 	option := px(32)
 	y := bar.Top + (bar.Bottom-bar.Top-option)/2
-	settings = box(captions[0].Left-px(13)-option-px(36), y, option, option)
+	// 单条 | 分隔线在最小化左侧 8px；开关再向左 8px，设置/主题继续左排。
+	sepX := captions[0].Left - px(8)
+	toggleRight := sepX - px(8)
+	toggleLeft := toggleRight - px(28)
+	settings = box(toggleLeft-px(6)-option, y, option, option)
 	theme = box(settings.Left-px(4)-option, y, option, option)
 	return
 }
@@ -346,6 +394,38 @@ func drawBrandGlyph(dc uintptr, p nativePainter, r wapi.RECT, fill, fg uint32) {
 		i.path(dc, p, ink, iconPoint{6, 7}, iconPoint{11, 12}, iconPoint{6, 17})
 		i.line(dc, p, 13, 17, 18, 17, ink)
 	})
+}
+
+func drawWindowCaptionIcon(dc uintptr, p nativePainter, r wapi.RECT, kind string, color uint32, dpi int32) {
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	thick := max(int32(1), int32(math.Round(float64(dpi)/96.0)))
+	lineW := float32(thick)
+	w, h := r.Right-r.Left, r.Bottom-r.Top
+	drawOutline := func(rect wapi.RECT) {
+		p.fillRect(dc, box(rect.Left, rect.Top, rect.Right-rect.Left, thick), color)
+		p.fillRect(dc, box(rect.Left, rect.Bottom-thick, rect.Right-rect.Left, thick), color)
+		p.fillRect(dc, box(rect.Left, rect.Top+thick, thick, rect.Bottom-rect.Top-2*thick), color)
+		p.fillRect(dc, box(rect.Right-thick, rect.Top+thick, thick, rect.Bottom-rect.Top-2*thick), color)
+	}
+	switch kind {
+	case "min":
+		cy := (r.Top + r.Bottom) / 2
+		p.fillRect(dc, box(r.Left, cy-thick/2, w, thick), color)
+	case "max":
+		drawOutline(r)
+	case "restore":
+		off := max(int32(2), w/5)
+		front := box(r.Left, r.Top+off, w-off, h-off)
+		// 后景只画顶边与右边，底/左边严格隐藏在前景框后。
+		p.fillRect(dc, box(r.Left+off, r.Top, w-off, thick), color)
+		p.fillRect(dc, box(r.Right-thick, r.Top, thick, h), color)
+		drawOutline(front)
+	case "close":
+		aaLine(dc, r.Left, r.Top, r.Right, r.Bottom, color, lineW)
+		aaLine(dc, r.Right, r.Top, r.Left, r.Bottom, color, lineW)
+	}
 }
 
 func drawCaptionIcon(dc uintptr, p nativePainter, r wapi.RECT, kind string, color uint32, maximized bool) {

@@ -339,6 +339,16 @@ func (d *nativeWindow) hitTestClient(rect wapi.RECT, x, y int32) uintptr {
 	if !inside(rect, x, y) {
 		return hitClient
 	}
+	bar := rect
+	bar.Bottom = min(bar.Bottom, bar.Top+d.px(topBarHeight))
+	_, _, captions := d.topBarControls(bar)
+	// 关闭/最大化/最小化三键整体优先于右上角缩放热区：clientW-1,0 必须
+	// 命中关闭按钮，不允许落成 HTTOPRIGHT 斜向缩放光标。
+	for _, button := range captions {
+		if inside(button, x, y) {
+			return hitClient
+		}
+	}
 	if !d.maximized {
 		border := d.px(6)
 		l, r, t, b := x < rect.Left+border, x >= rect.Right-border, y < rect.Top+border, y >= rect.Bottom-border
@@ -362,21 +372,16 @@ func (d *nativeWindow) hitTestClient(rect wapi.RECT, x, y int32) uintptr {
 		}
 	}
 
-	bar := rect
+	bar = rect
 	bar.Bottom = min(bar.Bottom, bar.Top+d.px(topBarHeight))
 	if !inside(bar, x, y) {
 		return hitClient
 	}
-	theme, settings, captions := d.topBarControls(bar)
+	theme, settings, _ := d.topBarControls(bar)
 	toggleSize := d.px(28)
 	toggle := box(settings.Right+d.px(6), bar.Top+(bar.Bottom-bar.Top-toggleSize)/2, toggleSize, toggleSize)
 	if inside(theme, x, y) || inside(settings, x, y) || inside(toggle, x, y) {
 		return hitClient
-	}
-	for _, button := range captions {
-		if inside(button, x, y) {
-			return hitClient
-		}
 	}
 	for _, tab := range d.topBarModules(bar, theme.Left) {
 		if inside(tab, x, y) {
@@ -388,10 +393,26 @@ func (d *nativeWindow) hitTestClient(rect wapi.RECT, x, y int32) uintptr {
 
 func (d *nativeWindow) toggleMaximized() {
 	show := xcc.SW_SHOWMAXIMIZED
-	if d.maximized {
+	if d.windowZoomed() {
 		show = xcc.SW_RESTORE
 	}
 	wapi.ShowWindow(d.hwnd, show)
+}
+
+var isZoomed = user32.NewProc("IsZoomed")
+
+// windowZoomed 实时读取窗口最大化状态；测试/无 HWND 夹具回退到布局标志。
+func (d *nativeWindow) windowZoomed() bool {
+	if d == nil {
+		return false
+	}
+	if d.hwnd != 0 {
+		if zoomed, _, _ := isZoomed.Call(d.hwnd); zoomed != 0 {
+			return true
+		}
+		return false
+	}
+	return d.maximized
 }
 
 func messagePointer[T any](value uintptr) *T {

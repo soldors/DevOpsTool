@@ -190,6 +190,14 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	r, ok := d.hits.at(x, y)
 	d.pressedResultAction = action{}
+	if d.captionPressed != "" {
+		d.captionPressed = ""
+		d.invalidate()
+	}
+	if ok && r.action.kind == "caption" {
+		d.captionPressed = r.action.a
+		d.invalidate()
+	}
 	if ok && (r.action.kind == "row" || r.action.kind == "result-copy-row") {
 		d.pressedResultAction = r.action
 	}
@@ -302,6 +310,10 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.captionPressed != "" {
+		d.captionPressed = ""
+		d.invalidate()
+	}
 
 	if d.drawerDragging {
 		d.drawerDragging = false

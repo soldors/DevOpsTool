@@ -5,7 +5,7 @@ package main
 // 对照 tasks/long-run-v4/reference/deepseek_html_20261121_a12ad3.html：
 //   .titlebar 52 / .logo 27×27 r8 / .brand gap 9 / .tb-tab 33 高 r8 胶囊
 //   .tb-tab.active::after 左右内缩 9、底部 3、高 2 / .tb-icon 32×32
-//   .win-btn 43 宽全高 / 关闭悬停 #E81123 白字
+//   .win-btn 46 宽、贴边三连块、底留 1px / 关闭悬停 #E81123 白字
 // 同一套几何同时驱动绘制、命中与拖动边界。
 
 import (
@@ -36,13 +36,26 @@ func TestTopBarPrototypeGeometry(t *testing.T) {
 				if d.unpx(theme.Right-theme.Left) != 32 || d.unpx(settings.Right-settings.Left) != 32 {
 					t.Fatalf("图标按钮 %d/%d，期望 32", d.unpx(theme.Right-theme.Left), d.unpx(settings.Right-settings.Left))
 				}
+				if captions[2].Right != bar.Right || captions[2].Top != bar.Top {
+					t.Fatalf("关闭按钮未贴死右上角: %+v bar=%+v", captions[2], bar)
+				}
+				if captions[2].Bottom != bar.Bottom-1 {
+					t.Fatalf("关闭按钮底边未留 1px 分割线: bottom=%d want=%d", captions[2].Bottom, bar.Bottom-1)
+				}
 				for i, c := range captions {
-					if got := d.unpx(c.Right - c.Left); got != 43 {
-						t.Fatalf("窗控 %d 宽 %d，期望 43", i, got)
+					if got := d.unpx(c.Right - c.Left); got != 46 {
+						t.Fatalf("窗控 %d 宽 %d，期望 46", i, got)
 					}
-					if got := d.unpx(c.Bottom - c.Top); got != topBarHeight {
-						t.Fatalf("窗控 %d 高 %d，期望全高 %d", i, got, topBarHeight)
+					if got := d.unpx(c.Bottom - c.Top); got != topBarHeight-1 {
+						t.Fatalf("窗控 %d 高 %d，期望 %d", i, got, topBarHeight-1)
 					}
+				}
+				if captions[0].Right != captions[1].Left || captions[1].Right != captions[2].Left {
+					t.Fatalf("三键存在缝隙: %+v", captions)
+				}
+				sepX := captions[0].Left - d.px(8)
+				if settings.Right > sepX-d.px(8) {
+					t.Fatalf("左侧工具与分隔线间距不足: settingsRight=%d sep=%d", settings.Right, sepX)
 				}
 				for i, tab := range d.topBarModules(bar, theme.Left) {
 					if got := d.unpx(tab.Bottom - tab.Top); got < 32 || got > 33 {

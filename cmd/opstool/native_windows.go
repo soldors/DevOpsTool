@@ -140,6 +140,7 @@ type nativeWindow struct {
 	focusIndex          int
 	keyboardFocus       bool // 键盘导航中（显示焦点环）；鼠标点击后清除
 	mouseDown           bool
+	captionPressed      string
 	pressedResultAction action
 	dragSplit           bool
 	splitterCaptured    bool
@@ -739,6 +740,8 @@ func closesContextMenuOnMessage(message uint32, wParam uintptr) bool {
 func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	d := nativeUI
 	if message == wmNCCalcSize || message == wmNCPaint {
+		// 无边框窗口：客户区即窗口矩形；最大化时 outerInset=0，客户区右缘
+		// 与窗口/工作区右缘重合，窗控的 clientW-1 就是屏幕最右像素。
 		return 0
 	}
 	if message == wmNCActivate {
@@ -901,6 +904,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmCaptureChanged:
 		d.pressedResultAction = action{}
 		d.explorerDragging = false
+		d.captionPressed = ""
 		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
 		d.endSplitDrag()
 		return 0
@@ -909,6 +913,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wmMouseLeave:
 		d.windowHover.leave(hwnd)
+		if d.captionPressed != "" {
+			d.captionPressed = ""
+			invalidate(hwnd)
+		}
 		return 0
 	case 0x020E: // WM_MOUSEHWHEEL（触控板/横向滚轮）
 		if d.explorerV4 && d.app.module == moduleSQL {
