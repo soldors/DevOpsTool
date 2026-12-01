@@ -236,10 +236,13 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskFailed
 			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
+			// G113：进程中断不编造终态——标记已写入防止对账补写。
+			rec.Attempts[len(rec.Attempts)-1].AuditWritten = true
 		}
 		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
 			return syncErr
 		}
+		return nil // G113：空阶段已终态落盘，不落入后续 SHA 判定
 	}
 	if rec.Phase == "downloading" {
 		// 下载途中中断：目标不可能由本次尝试发布（未到提交边界）→
@@ -252,6 +255,7 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskFailed
 			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
+			rec.Attempts[len(rec.Attempts)-1].AuditWritten = true
 		}
 		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
 			return syncErr // G112-FIX：写回失败 → 保留恢复材料
