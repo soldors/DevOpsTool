@@ -1,0 +1,36 @@
+{
+  "Candidate": "905cceda951ee3ade704856f89692a0f55a540e5",
+  "Baseline": "f47561e0859496d959a83ebae748309044d149aa",
+  "Selection": {
+    "Candidate": [
+      "TestV17ClipboardRoundTrip"
+    ],
+    "Baseline": [
+      "TestV17ClipboardRoundTrip"
+    ]
+  },
+  "Statuses": {
+    "Candidate": {
+      "TestV17ClipboardRoundTrip": "pass"
+    },
+    "Baseline": {
+      "TestV17ClipboardRoundTrip": "pass"
+    }
+  },
+  "Reconcile": {
+    "CommonFailures": [],
+    "CommonHangs": [],
+    "CommonOtherBad": [],
+    "CandidateOnly": [],
+    "BaselineOnly": [],
+    "NotRun": [],
+    "Unstable": [],
+    "CandidateBadCount": 0
+  },
+  "GateDecision": {
+    "Pass": true,
+    "ExitCode": 0,
+    "Reasons": []
+  },
+  "Unverified": []
+}

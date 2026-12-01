@@ -9,6 +9,7 @@
 | M3 | `30cb8abd827c467a67b9b93c86ff525423cf0e4f` | 双架构构建验收、PE/SHA256/smoke 证据清单 |
 | M4 | `c7a73a9aca06e3dfe8c13c921477bd3a67cdecdb` | 可复跑验收、候选独有失败证明、最终交接 |
 | M5（联审修复） | `9f4c0595ddf03baaa040b9a834133ad85d4c0027` | 假通过路径修复、入口级回归、SHA/证明安全 |
+| M6（联审收口） | `905cceda951ee3ade704856f89692a0f55a540e5` | 真实退出码采集、双侧测试清单、Win7 构建路径 |
 
 最终分支：`codex/hy4-windows-verification`，仅本地提交，待联审后合并。修复证据提交在 M5 之后追加，只增加 `evidence/final-fix/`，不改动被测脚本。
 
@@ -94,6 +95,14 @@
 入口级回归 `scripts/verify/gate-regression.ps1` 对临时 git 夹具调用正常 `verify-windows.ps1` 入口，6/6 PASS；原 selftest 9/9 PASS；候选证明正常场景 `Detected=true`，同名冲突场景保留字节并返回 BAD_INPUT。正常双工作树对账与含构建完整档均按最终源码 SHA `9f4c0595ddf03baaa040b9a834133ad85d4c0027` 复跑；报告、退出码、完整哈希与产物哈希见 `evidence/final-fix/HASHES.md`。
 
 源码修复提交与证据提交分两步：源码提交冻结被验收工具，证据提交只追加报告和哈希，不改动被测脚本。
+
+## M6 联审收口（`905cceda`）
+
+- **真实退出码**：原 PowerShell 5.1 下 UI 分块与 internal/vet 的隐藏重定向子进程 `ExitCode` 为空，只能记 `ExitConfirmed=false`。M6 改用 .NET `Process` 同时排空 stdout/stderr，PS 5.1 与 PS 7 均取得真实进程码；超时按精确 PID 清理并校验根进程消失，`CleanupDone=false`、`ExitConfirmed=false`、启动失败均进入门禁原因并返回非 0。
+- **双侧清单**：候选与基线分别执行 `go test -list`；任一侧编译失败直接 FAIL。选择按侧独立生成并执行，报告 `Inventory` 区分 `CandidateOnlyExists`/`BaselineOnlyExists`/`CandidateNotSelected`/`BaselineNotSelected`；逐用例状态区分 `absent`、`not_selected`、`not_run`。仅基线存在的失败用例会实际运行并进入 `BaselineOnly` 与 `baseline-only-failure:*`，不再静默通过。
+- **回归**：selftest 10/10（新增真实进程退出码场景），入口回归 7/7（新增仅基线清单场景），PS 5.1 与 PS 7 均通过；候选独有失败证明 `Detected=true`，sentinel 同名保护返回 BAD_INPUT 且原字节保留。
+- **验收**：同一产品源码（两侧 `cmd/`、`internal/`、`go.mod`、`go.sum` 与基线 `f47561e0` 完全一致）的独立工作树对照；`TestV34ModalCancelOnReflow` 与 `TestV34ModalResultDetail` 各 3 轮双侧结果稳定；quick/full、双架构 PE/SHA256/smoke 与 Win7 构建证据见 [M6.md](M6.md) 与 `evidence/m6/`。
+- **未验**：Win7 目标机实机、真实交互 IME、真实系统剪贴板（需隔离桌面并显式开启）、RDP/跨屏真实拖放、真实读屏。详见 M6 未验清单。
 
 ## 干净性确认
 

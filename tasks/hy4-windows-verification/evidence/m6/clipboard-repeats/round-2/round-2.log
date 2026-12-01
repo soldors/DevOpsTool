@@ -1,0 +1,8 @@
+[hy4] candidate HEAD=905cceda  baseline HEAD=f47561e0
+[hy4] using explicit test selection (1); candidateMatched=1 baselineMatched=1
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=1
+[hy4] baseline chunk 1/1: pass=1
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence\m6\clipboard-repeats\round-2\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=0 reasons=

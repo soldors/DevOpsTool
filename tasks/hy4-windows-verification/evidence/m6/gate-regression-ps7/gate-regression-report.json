@@ -1,0 +1,47 @@
+{
+  "Tool": "hy4-gate-regression",
+  "Version": "1.2.0",
+  "GeneratedAt": "2026-12-01T14:50:17.1497309+08:00",
+  "Entry": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts\\verify-windows.ps1",
+  "Fixture": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts\\verify\\fixtures\\gate-repo",
+  "Total": 7,
+  "Passed": 7,
+  "Failed": 0,
+  "Results": [
+    {
+      "Scene": "nonzero-exit-fails-gate",
+      "Pass": true,
+      "Detail": "exit=1 case=pass pkgFail=True code=1 confirmed=True reasons=package-fail:pid=11044,chunk-nonzero:pid=11044:exit=1,package-fail:pid=49828,chunk-nonzero:pid=49828:exit=1"
+    },
+    {
+      "Scene": "discovery-build-error",
+      "Pass": true,
+      "Detail": "exit=1 discoveryOk=False reason=test-list-command-failed:candidate,baseline runs=0"
+    },
+    {
+      "Scene": "explicit-no-match",
+      "Pass": true,
+      "Detail": "exit=1 discoveryOk=True selected=0 reasons=explicit-selection-no-match"
+    },
+    {
+      "Scene": "include-build-wired",
+      "Pass": true,
+      "Detail": "exit=1 buildNull=False buildExit=17 marker=True"
+    },
+    {
+      "Scene": "skip-desktop-short-sha",
+      "Pass": true,
+      "Detail": "exit=0 skip=True runs=0 resolved=e083a19 marker=False"
+    },
+    {
+      "Scene": "full-sha-head-gating",
+      "Pass": true,
+      "Detail": "exit=2 head=7c4704a supplied=c685aa5"
+    },
+    {
+      "Scene": "baseline-only-inventory-executed",
+      "Pass": true,
+      "Detail": "exit=1 baseStatus=fail candStatus=absent baseOnly=TestNativeOnlyInBaseline notSelected=candidate=not_selected baseline=not_selected reasons=baseline-only-failure:TestNativeOnlyInBaseline,baseline-case:TestNativeOnlyInBaseline=fail,package-fail:pid=44012,chunk-nonzero:pid=44012:exit=1"
+    }
+  ]
+}

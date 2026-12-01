@@ -1,0 +1,140 @@
+{
+  "Candidate": "905cceda951ee3ade704856f89692a0f55a540e5",
+  "Baseline": "f47561e0859496d959a83ebae748309044d149aa",
+  "Selection": {
+    "Candidate": [
+      "TestD20VariantLayoutMatchesNative",
+      "TestD21WindowStyleClipsChildWindows",
+      "TestD23ExportKeepsFocusAfterChangingResultPage",
+      "TestD24EditorShortcutDeliversLongDraftToQueryAdapter",
+      "TestD26BigResultFilterSortExportOrder",
+      "TestD26TabSwitchKeepsIndependentView",
+      "TestD29SnapshotStableAgainstDraftChange",
+      "TestD2HistoryHiddenOnSessionOrTab",
+      "TestD2NativeThemeToggleIdempotent",
+      "TestD2RepeatedToggleStable",
+      "TestD4CopyResultRowWritesClipboard",
+      "TestD4HScrollHeaderHit",
+      "TestReviewSQLShowsCurrentTabAfterAddingMany",
+      "TestV34UIAObjectDetailLabel",
+      "TestV4ExpandableRowTogglesOnClickAndDoubleClick"
+    ],
+    "Baseline": [
+      "TestD20VariantLayoutMatchesNative",
+      "TestD21WindowStyleClipsChildWindows",
+      "TestD23ExportKeepsFocusAfterChangingResultPage",
+      "TestD24EditorShortcutDeliversLongDraftToQueryAdapter",
+      "TestD26BigResultFilterSortExportOrder",
+      "TestD26TabSwitchKeepsIndependentView",
+      "TestD29SnapshotStableAgainstDraftChange",
+      "TestD2HistoryHiddenOnSessionOrTab",
+      "TestD2NativeThemeToggleIdempotent",
+      "TestD2RepeatedToggleStable",
+      "TestD4CopyResultRowWritesClipboard",
+      "TestD4HScrollHeaderHit",
+      "TestReviewSQLShowsCurrentTabAfterAddingMany",
+      "TestV34UIAObjectDetailLabel",
+      "TestV4ExpandableRowTogglesOnClickAndDoubleClick"
+    ]
+  },
+  "Statuses": {
+    "Candidate": {
+      "TestReviewSQLShowsCurrentTabAfterAddingMany": "pass",
+      "TestD4CopyResultRowWritesClipboard": "skip",
+      "TestD2NativeThemeToggleIdempotent": "pass",
+      "TestD29SnapshotStableAgainstDraftChange": "pass",
+      "TestD24EditorShortcutDeliversLongDraftToQueryAdapter": "pass",
+      "TestD23ExportKeepsFocusAfterChangingResultPage": "pass",
+      "TestD2HistoryHiddenOnSessionOrTab": "pass",
+      "TestV4ExpandableRowTogglesOnClickAndDoubleClick": "pass",
+      "TestD4HScrollHeaderHit": "fail",
+      "TestD26BigResultFilterSortExportOrder": "pass",
+      "TestD2RepeatedToggleStable": "pass",
+      "TestD21WindowStyleClipsChildWindows": "pass",
+      "TestD26TabSwitchKeepsIndependentView": "pass",
+      "TestV34UIAObjectDetailLabel": "fail",
+      "TestD20VariantLayoutMatchesNative": "pass"
+    },
+    "Baseline": {
+      "TestReviewSQLShowsCurrentTabAfterAddingMany": "pass",
+      "TestD4CopyResultRowWritesClipboard": "skip",
+      "TestD2NativeThemeToggleIdempotent": "pass",
+      "TestD29SnapshotStableAgainstDraftChange": "pass",
+      "TestD24EditorShortcutDeliversLongDraftToQueryAdapter": "pass",
+      "TestD23ExportKeepsFocusAfterChangingResultPage": "pass",
+      "TestD2HistoryHiddenOnSessionOrTab": "pass",
+      "TestV4ExpandableRowTogglesOnClickAndDoubleClick": "pass",
+      "TestD4HScrollHeaderHit": "fail",
+      "TestD26BigResultFilterSortExportOrder": "pass",
+      "TestD2RepeatedToggleStable": "pass",
+      "TestD21WindowStyleClipsChildWindows": "pass",
+      "TestD26TabSwitchKeepsIndependentView": "pass",
+      "TestV34UIAObjectDetailLabel": "fail",
+      "TestD20VariantLayoutMatchesNative": "pass"
+    }
+  },
+  "Reconcile": {
+    "CommonFailures": [
+      "TestD4HScrollHeaderHit",
+      "TestV34UIAObjectDetailLabel"
+    ],
+    "CommonHangs": [],
+    "CommonOtherBad": [],
+    "CandidateOnly": [],
+    "BaselineOnly": [],
+    "NotRun": [],
+    "Unstable": [],
+    "CandidateBadCount": 0
+  },
+  "GateDecision": {
+    "Pass": false,
+    "ExitCode": 1,
+    "Reasons": [
+      "candidate-case:TestD4HScrollHeaderHit=fail",
+      "candidate-case:TestV34UIAObjectDetailLabel=fail",
+      "baseline-case:TestD4HScrollHeaderHit=fail",
+      "baseline-case:TestV34UIAObjectDetailLabel=fail",
+      "package-fail:pid=19308",
+      "chunk-nonzero:pid=19308:exit=1",
+      "package-fail:pid=47164",
+      "chunk-nonzero:pid=47164:exit=1"
+    ]
+  },
+  "Unverified": [],
+  "CandidateRuns": [
+    {
+      "Chunk": 1,
+      "Count": 15,
+      "Pid": 19308,
+      "ExitCode": 1,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": true,
+      "TimedOut": false,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m6\\quick-ps51\\candidate\\chunk-01.jsonl",
+      "CleanupDone": true,
+      "CleanupError": "",
+      "StartError": "",
+      "WallMs": 6637
+    }
+  ],
+  "BaselineRuns": [
+    {
+      "Chunk": 1,
+      "Count": 15,
+      "Pid": 47164,
+      "ExitCode": 1,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": true,
+      "TimedOut": false,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m6\\quick-ps51\\baseline\\chunk-01.jsonl",
+      "CleanupDone": true,
+      "CleanupError": "",
+      "StartError": "",
+      "WallMs": 2329
+    }
+  ]
+}
