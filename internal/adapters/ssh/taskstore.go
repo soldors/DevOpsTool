@@ -198,15 +198,17 @@ func (s *TaskStore) maxSeq() (int64, error) {
 
 // RegisterTask 在启动任何传输之前把新任务落盘（明确失败语义：失败时
 // 调用方不得启动后台传输）。同 ID 重复登记返回 ErrState。
+// G115：关闭检查在 s.mu 临界区内——与 Close 共用同一把锁，检查与登记
+// 原子；Close 之前排队的旧写入在获锁后必然看到 closed → ErrState。
 func (s *TaskStore) RegisterTask(spec TransferTaskSpec, targetDisplay string) (int64, error) {
 	if err := sanitizeTaskID(spec.TaskID); err != nil {
 		return 0, err
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.checkOpen(); err != nil {
 		return 0, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	file := s.taskFile(spec.TaskID)
 	if _, err := os.Lstat(file); err == nil {
 		return 0, core.NewError(core.ErrState, "sftp.taskstore", "任务身份已存在", nil)
@@ -226,15 +228,18 @@ func (s *TaskStore) RegisterTask(spec TransferTaskSpec, targetDisplay string) (i
 }
 
 // SaveTask 原子重写任务记录（临时文件 + 改名发布；单写者锁内调用）。
+// G115：关闭检查在 s.mu 临界区内——与 Close 共用同一把锁，检查与写入
+// 原子；Close 之前排队的旧写入在获锁后必然看到 closed → ErrState（不
+// 会存活到新实例）。
 func (s *TaskStore) SaveTask(taskID string, rec storedTaskV1) error {
 	if err := sanitizeTaskID(taskID); err != nil {
 		return err
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.checkOpen(); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	return s.writeLocked(taskID, rec)
 }
 
