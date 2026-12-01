@@ -510,11 +510,24 @@ func (c *comparer) compareKeyColumns(rd *RelationDiff, aspect, target, left, rig
 		Proven: observable, Note: noteIf(!observable, note+"（该侧键/索引结构未证明完整）")})
 }
 
+// downgradePairEvidence 把某个成员配对产生的差异降级为对照证据。
+// 仅当配对本身未经证明（例如名称只在标识符规则不一致时折叠相同）时调用；
+// 同一关系里其他独立证实的差异不受影响，仍可把关系判为 modified。
+func downgradePairEvidence(rd *RelationDiff, start int, proven bool) {
+	if proven {
+		return
+	}
+	for i := start; i < len(rd.Changes); i++ {
+		rd.Changes[i].Proven = false
+	}
+}
+
 func (c *comparer) compareUniqueKeys(rd *RelationDiff, left, right Relation) {
 	observable := sidesObservable(left, right, AspectUniqueKeys)
 	lnames, rnames := keyNames(left.UniqueKeys), keyNames(right.UniqueKeys)
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
+		start := len(rd.Changes)
 		l, r := left.UniqueKeys[p.left], right.UniqueKeys[p.right]
 		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideUniqueKeys, l.Name, r.Name, p.proven)
@@ -524,6 +537,7 @@ func (c *comparer) compareUniqueKeys(rd *RelationDiff, left, right Relation) {
 			push(rd, Change{Aspect: SideUniqueKeys, Field: "nullsNotDistinct", Target: target,
 				Left: boolTextPtr(l.NullsNotDistinct), Right: boolTextPtr(r.NullsNotDistinct), Proven: observable})
 		}
+		downgradePairEvidence(rd, start, p.proven)
 	}
 	leftSigs, rightSigs := map[int]string{}, map[int]string{}
 	for _, i := range leftOnly {
@@ -553,6 +567,7 @@ func (c *comparer) compareForeignKeys(rd *RelationDiff, left, right Relation) {
 	lnames, rnames := foreignKeyNames(left.ForeignKeys), foreignKeyNames(right.ForeignKeys)
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
+		start := len(rd.Changes)
 		l, r := left.ForeignKeys[p.left], right.ForeignKeys[p.right]
 		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideForeignKeys, l.Name, r.Name, p.proven)
@@ -580,6 +595,7 @@ func (c *comparer) compareForeignKeys(rd *RelationDiff, left, right Relation) {
 					Left: field.l, Right: field.r, Proven: observable})
 			}
 		}
+		downgradePairEvidence(rd, start, p.proven)
 	}
 	leftSigs, rightSigs := map[int]string{}, map[int]string{}
 	for _, i := range leftOnly {
@@ -610,6 +626,7 @@ func (c *comparer) compareChecks(rd *RelationDiff, left, right Relation) {
 	lnames, rnames := checkNames(left.Checks), checkNames(right.Checks)
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
+		start := len(rd.Changes)
 		l, r := left.Checks[p.left], right.Checks[p.right]
 		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideChecks, l.Name, r.Name, p.proven)
@@ -628,6 +645,7 @@ func (c *comparer) compareChecks(rd *RelationDiff, left, right Relation) {
 			push(rd, Change{Aspect: SideChecks, Field: "enforced", Target: target,
 				Left: l.Enforced, Right: r.Enforced, Proven: observable})
 		}
+		downgradePairEvidence(rd, start, p.proven)
 	}
 	leftSigs, rightSigs := map[int]string{}, map[int]string{}
 	for _, i := range leftOnly {
@@ -658,6 +676,7 @@ func (c *comparer) compareIndexes(rd *RelationDiff, left, right Relation) {
 	lnames, rnames := indexNames(left.Indexes), indexNames(right.Indexes)
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
+		start := len(rd.Changes)
 		l, r := left.Indexes[p.left], right.Indexes[p.right]
 		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideIndexes, l.Name, r.Name, p.proven)
@@ -702,6 +721,7 @@ func (c *comparer) compareIndexes(rd *RelationDiff, left, right Relation) {
 				Left: l.Definition, Right: r.Definition, Proven: false,
 				Note: "索引定义原文不同，仅作对照（含对象名与排版，不单独作为结构判定）"})
 		}
+		downgradePairEvidence(rd, start, p.proven)
 	}
 	leftSigs, rightSigs := map[int]string{}, map[int]string{}
 	for _, i := range leftOnly {
