@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `FAF65CC3307533F795FDCD1435A32C7DD403E9194BD79F1EB300163B8D2965F2`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `ABA9F771E83AE9BAF8AFF28FF0F2D1BA3661DDED8B3716A1F17E2149CB2867DD`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `09751F0270E52F5BDB21CE28CFC4E9E52CFA9AFF47EABE724C2C434AD8F96777`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `5ED9A6D0B49F7CAEF62BE29C686A030F6855581AFC077134E71E9F736191D101`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -436,6 +436,29 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
 - 相关回归通过：主题切换、Scintilla 滚动条生命周期、结果集鼠标路由、对象树滚动。
 - `go vet ./...` 0；全量 `go test ./...` 仍为 15 项既有基线失败，无新增；
   amd64/386 构建与双冒烟通过。
+
+## 右键串台修复 v36
+
+实现提交：`596bf667`（`Route right-click menus by panel and bound explorer hit tests`）。
+
+- 新增 `unpackPointInt16` / `packPoint16`，`WM_CONTEXTMENU` 屏幕坐标先
+  `ScreenToClient`，`WM_RBUTTONUP` 客户区坐标再 `ClientToScreen`，负坐标
+  多显示器可正确解包；`lParam == -1` 用当前焦点控件定位。
+- 新增互斥 `routeContextMenu(clientPt, screenPt)` 与 `contextPanelAt`：
+  结果表格 → 对象树数据区 → Scintilla 编辑区 → SQL 标签栏 → 右侧详情栏；
+  其余缝隙/工具栏/状态栏只关闭旧菜单，绝不兜底到对象树。
+- `WM_RBUTTONUP` 在 SQL 模块统一消费并 `return 0`，阻断
+  `DefWindowProc → WM_CONTEXTMENU` 冒泡；`WM_CONTEXTMENU` 作为键盘/系统路径
+  再走同一路由，避免重复弹窗。
+- 对象树 `hitTestNode` 严格双轴校验：扣除右侧滚动条轨道，越界返回
+  `HitOutside`，末行下方返回 `HitEmpty`，不钳位到尾节点；`onExplorerMouse`
+  仅接受真实对象树 action，禁止用任意 cell action 伪造节点菜单。
+- 结果集右键：滚动条轨道/交汇块直接消费；列头走列菜单；数据单元格走结果
+  菜单并保持已有矩形选区；不再调用 `onExplorerMouse`。
+- 新增 `TestUnpackPointInt16Negative`、`TestContextPanelMutualExclusion`、
+  `TestExplorerHitTestRejectsOutOfBounds`、`TestRouteContextMenuResultDoesNotOpenExplorer`。
+- 既有右键/主题/滚动条相关用例通过；`go vet ./...` 0；全量 `go test ./...`
+  为 15 项既有基线失败，无新增；amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 
