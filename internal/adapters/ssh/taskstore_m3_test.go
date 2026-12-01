@@ -98,10 +98,21 @@ func TestM3AuditImmediateReconciliation(t *testing.T) {
 	if st := waitForTaskTerminal(t, m, spec.TaskID, 30*time.Second); st != TaskSucceeded {
 		t.Fatalf("下载应成功: %s", st)
 	}
-	// 按 CorrID 查询。
-	recs, total, err := auditStore.Query(audit.Filter{CorrIDs: []string{spec.TaskID}}, audit.QueryPage{Limit: 10})
-	if err != nil || total != 1 || len(recs) != 1 {
-		t.Fatalf("审计应恰一条: total=%d err=%v", total, err)
+	// 按 CorrID 查询。终态先可读 → 再写审计（M3 契约）：即时审计在
+	// 终态发布后的解锁阶段落盘，查询需有界轮询等待写入完成。
+	var recs []audit.Record
+	var total int
+	auditDeadline := time.Now().Add(5 * time.Second)
+	for {
+		var err error
+		recs, total, err = auditStore.Query(audit.Filter{CorrIDs: []string{spec.TaskID}}, audit.QueryPage{Limit: 10})
+		if err == nil && total == 1 && len(recs) == 1 {
+			break
+		}
+		if time.Now().After(auditDeadline) {
+			t.Fatalf("审计应恰一条: total=%d err=%v", total, err)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	rec := recs[0]
 	if rec.RefID != string(m.TaskAttempts(spec.TaskID)[0]) {
