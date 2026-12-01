@@ -97,7 +97,7 @@ func writeAttemptAuditF(fn TaskAuditWriteFunc, rec *storedTaskV1, att storedAtte
 
 // reconcileTaskAuditF 补写单条任务的待对账尝试（幂等）。写入完成后重
 // 读磁盘最新状态，仅合并对应 TransferID 的 AuditWritten 标记（G-SFTP-
-// FIX：不覆盖并发产生的新尝试与新终态）。
+// FIX：不覆盖并发产生的新尝试与新终态）。调用方须持有 m.mu。
 func (m *TransferManager) reconcileTaskAuditF(fn TaskAuditWriteFunc, rec *storedTaskV1) (int, error) {
 	written := 0
 	writtenIDs := map[string]bool{}
@@ -138,6 +138,15 @@ func (m *TransferManager) reconcileTaskAuditF(fn TaskAuditWriteFunc, rec *stored
 				firstErr = err
 			}
 		}
+		// G111：同步内存 attemptSummaries 的 AuditWritten（防止
+		// ReconfirmOverwrite 后续持久化丢失标记）。
+		if inRec, ok := m.taskRecords[rec.Spec.TaskID]; ok {
+			for j := range inRec.attemptSummaries {
+				if writtenIDs[inRec.attemptSummaries[j].TransferID] {
+					inRec.attemptSummaries[j].AuditWritten = true
+				}
+			}
+		}
 	}
 	return written, firstErr
 }
@@ -154,7 +163,9 @@ func (m *TransferManager) ReconcileAudit(fn TaskAuditWriteFunc) (int, error) {
 	written := 0
 	var firstErr error
 	for i := range tasks {
+		m.mu.Lock()
 		n, err := m.reconcileTaskAuditF(fn, &tasks[i])
+		m.mu.Unlock()
 		written += n
 		if err != nil && firstErr == nil {
 			firstErr = err

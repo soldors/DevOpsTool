@@ -1,4 +1,4 @@
-# SFTP 下载任务持久化与冷启动恢复接线说明（G-SFTP-M1–M4 + G-SFTP-FIX）
+# SFTP 下载任务持久化与冷启动恢复接线说明（G-SFTP-M1–M4 + G-SFTP-FIX + G111）
 
 面向桌面 UI 接线（DeepSeek 维护 cmd/opstool）。实现位于 `internal/adapters/ssh`（taskstore*.go、taskstore_m2_test.go 等），全部入口带定向测试。
 
@@ -19,9 +19,9 @@ mgr, _ := ssh.NewTransferManagerWithStore(trust, dispatcher, store)
 
 | 阶段证据 | 中断判定 | 用户可见 |
 | --- | --- | --- |
-| `downloading`（临时路径已登记） | 中断（目标不存在，本尝试临时清理） | failed，可重试 |
-| `commit-prepared`（临时 SHA256 已落盘） | 目标不存在 → 中断；目标 SHA256 一致 → 已提交 | failed / succeeded |
-| `published`（rename 成功） | 同上（已提交） | succeeded |
+| `downloading`（临时路径已登记） | 中断（目标不存在，临时保留——尚无摘要） | failed，可重试 |
+| `commit-prepared`（临时 SHA256 已落盘） | 目标不存在 → 中断；目标 SHA256 一致但无发布证据 → commit-unknown | failed / commit-unknown |
+| `published` + TransferID 绑定（G111） | 目标 SHA256 一致 → 已提交；目标缺失 → commit-unknown（G111：不降级为中断） | succeeded / commit-unknown |
 | SHA 不一致或无法核验 | 提交状态未知 | commit-unknown，可重试 |
 
 - commit-prepared 落盘失败 → 中止发布（原文件保留）。

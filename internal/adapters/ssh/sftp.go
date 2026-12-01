@@ -278,6 +278,20 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 		rec.State = TaskCommitUnknown
 		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
 			"提交状态未知：目标内容与预备摘要一致但缺少本次尝试的发布证据，已保留目标与恢复材料", nil))
+		if len(rec.Attempts) > 0 {
+			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
+		}
+		m.syncLoadedRecord(rec)
+		return
+	case actual == "" && rec.Phase == "published":
+		// G111：published 证据已落盘但目标随后缺失（被外部删除）→
+		// 提交状态未知（不降级为中断，不编造失败终态）。
+		rec.State = TaskCommitUnknown
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
+			"提交状态未知：发布证据存在但目标文件缺失，已保留恢复材料", nil))
+		if len(rec.Attempts) > 0 {
+			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
+		}
 		m.syncLoadedRecord(rec)
 		return
 	case actual == "":
@@ -299,6 +313,9 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 		rec.State = TaskCommitUnknown
 		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
 			"提交状态未知：目标内容与预备证据不一致，已保留目标与恢复材料", nil))
+		if len(rec.Attempts) > 0 {
+			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
+		}
 		m.syncLoadedRecord(rec)
 	}
 }
@@ -321,13 +338,16 @@ func (m *TransferManager) syncLoadedRecord(rec *storedTaskV1) {
 		inRec.tempPath = rec.TempPath
 		inRec.tempSHA256 = rec.TempSHA256
 		inRec.tempBytes = rec.TempBytes
-		if n := len(inRec.attemptSummaries); n > 0 {
-			last := rec.Attempts[len(rec.Attempts)-1]
-			inRec.attemptSummaries[n-1].State = last.State
-			inRec.attemptSummaries[n-1].FinishedAt = last.FinishedAt
-			inRec.attemptSummaries[n-1].Bytes = last.Bytes
-			inRec.attemptSummaries[n-1].ErrKind = last.ErrKind
-			inRec.attemptSummaries[n-1].ErrMessage = last.ErrMessage
+		if n := len(inRec.attemptSummaries); n > 0 && n <= len(rec.Attempts) {
+			for j := 0; j < n && j < len(rec.Attempts); j++ {
+				inRec.attemptSummaries[j].State = rec.Attempts[j].State
+				inRec.attemptSummaries[j].FinishedAt = rec.Attempts[j].FinishedAt
+				inRec.attemptSummaries[j].Bytes = rec.Attempts[j].Bytes
+				inRec.attemptSummaries[j].ErrKind = rec.Attempts[j].ErrKind
+				inRec.attemptSummaries[j].ErrMessage = rec.Attempts[j].ErrMessage
+				// G111：传播 AuditWritten 标记（防止 ReconfirmOverwrite 丢失）。
+				inRec.attemptSummaries[j].AuditWritten = rec.Attempts[j].AuditWritten
+			}
 		}
 	}
 	if m.store == nil {
