@@ -180,6 +180,20 @@ func TestSaveKeepsOldFileOnConflictAndCancel(t *testing.T) {
 		t.Fatalf("取消后残留临时文件：%v", got)
 	}
 
+	// 临时文件已写完、读回校验通过后取消：仍不得发布，旧目标与临时文件都要干净。
+	lateCtx, lateCancel := context.WithCancel(context.Background())
+	if _, err := Save(lateCtx, path, other, SaveOptions{Overwrite: true, beforePublish: lateCancel}); err == nil {
+		t.Fatal("发布前取消应拒绝写入")
+	} else if !core.IsKind(err, core.ErrCanceled) && !errors.Is(err, context.Canceled) {
+		t.Fatalf("发布前取消应报 canceled，实际 %v", err)
+	}
+	if now := []byte(readFileString(t, path)); !bytes.Equal(original, now) {
+		t.Fatal("发布前取消后旧文件被改动")
+	}
+	if got := leftoverTemps(t, filepath.Dir(path)); len(got) != 0 {
+		t.Fatalf("发布前取消后残留临时文件：%v", got)
+	}
+
 	if _, err := Save(context.Background(), path, other, SaveOptions{}); err == nil {
 		t.Fatal("目标已存在时应拒绝覆盖")
 	} else {

@@ -226,6 +226,11 @@ func Save(ctx context.Context, path string, snap *Snapshot, opts SaveOptions) (*
 	if opts.beforePublish != nil {
 		opts.beforePublish()
 	}
+	// 最后一道取消检查：测试注入点或并发取消在发布前生效时不得落盘。
+	if err := ctx.Err(); err != nil {
+		_ = os.Remove(tempName)
+		return nil, wrapCapture(ctx, err, nil)
+	}
 	if err := publish(tempName, abs, opts.Overwrite); err != nil {
 		_ = os.Remove(tempName)
 		return nil, err
