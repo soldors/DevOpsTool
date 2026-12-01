@@ -38,9 +38,32 @@ func (d *nativeWindow) explorerAction(a action) {
 		}
 		sess := d.emptyExplorer
 		sess.explorerState()
+		switch a.kind {
+		case "explorer-refresh":
+			d.refreshExplorerTree(sess)
+			d.invalidate()
+			return
+		case "explorer-expand-all", "explorer-collapse-all":
+			expand := a.kind == "explorer-expand-all"
+			for _, node := range sess.explorer.nodes {
+				if node.request.Kind != "" || len(node.children) > 0 {
+					node.open = expand
+				}
+			}
+			d.invalidate()
+			return
+		case "explorer-tab":
+			d.v4SetTab(sess, a.a)
+			return
+		}
 		if n := sess.explorer.nodes[a.a]; n != nil {
-			sess.explorer.selected = n.id
-			d.rememberNodeContext(sess, n)
+			// 折叠只改变 open 状态；不得改写空态默认库/标签上下文。
+			collapsing := a.kind == "explorer-collapse" ||
+				(a.kind == "explorer-node" && n.open && (n.request.Kind != "" || len(n.children) > 0))
+			if !collapsing {
+				sess.explorer.selected = n.id
+				d.rememberNodeContext(sess, n)
+			}
 			if a.kind == "explorer-node" || a.kind == "explorer-open" ||
 				a.kind == "explorer-expand" || a.kind == "explorer-collapse" {
 				d.toggleExplorerNode(sess, n)
@@ -150,7 +173,9 @@ func (d *nativeWindow) explorerAction(a action) {
 	if n == nil {
 		return
 	}
-	if a.kind == "explorer-node" || a.kind == "explorer-open" || a.kind == "explorer-expand" || a.kind == "explorer-collapse" {
+	collapsing := a.kind == "explorer-collapse" ||
+		(a.kind == "explorer-node" && n.open && (n.request.Kind != "" || len(n.children) > 0))
+	if (a.kind == "explorer-node" || a.kind == "explorer-open" || a.kind == "explorer-expand" || a.kind == "explorer-collapse") && !collapsing {
 		if n.id != explorerSearchID {
 			s.explorer.selected = n.id
 			s.browse = n.asset
@@ -159,7 +184,9 @@ func (d *nativeWindow) explorerAction(a action) {
 	switch a.kind {
 	case "explorer-node":
 		// 任何节点点击都先更新选中上下文（连接/库/Schema），再决定展开/预览。
-		d.v4SelectNode(s, a.a)
+		if !collapsing {
+			d.v4SelectNode(s, a.a)
+		}
 		if explorerIsRelation(n) {
 			d.inspectExplorerRelation(s, n, false)
 		}

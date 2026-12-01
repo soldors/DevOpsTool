@@ -372,7 +372,8 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	p := d.painter
 	pal := d.v4Panel()
 	e := &s.explorer
-	header, search, _, tabbar := d.v4Geometry(rect)
+	panel := d.explorerPanelRects(rect, s)
+	header, search, tabbar := panel.header, panel.search, panel.tabbar
 
 	p.fillRect(dc, rect, pal.Surface)
 	p.vLine(dc, rect.Right-1, rect.Top, rect.Bottom-rect.Top, pal.Border)
@@ -385,9 +386,7 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	d.v4TextLeft(dc, box(bar.Right+d.px(8), header.Top, header.Right-bar.Right-d.px(100), header.Bottom-header.Top),
 		p.panelTitle, pal.Text2, "对象浏览器")
 
-	iconSize := d.px(24)
-	newR := box(header.Right-d.px(10)-iconSize, header.Top+(header.Bottom-header.Top-iconSize)/2, iconSize, iconSize)
-	refR := box(newR.Left-d.px(6)-iconSize, newR.Top, iconSize, iconSize)
+	newR, refR := panel.add, panel.refresh
 	v4IconButton(d, dc, refR, pal, func(r wapi.RECT) { v4RefreshIcon(dc, r, pal.Text3) })
 	v4IconButton(d, dc, newR, pal, func(r wapi.RECT) { v4PlusIcon(dc, r, pal.Text3) })
 	d.hits.addFocus(refR, d.explorerHit(s, "explorer-refresh", ""), "刷新对象树")
@@ -420,9 +419,7 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		}
 		d.hits.addFocus(search, act("sql-obj-search", "", 0), "搜索连接或对象")
 		// 全部展开当前库 / 收起全部节点：14×14 线性图标，26×26 命中区。
-		by := search.Top + (search.Bottom-search.Top-d.px(26))/2
-		expand := box(search.Right+d.px(8), by, d.px(26), d.px(26))
-		collapse := box(expand.Right+d.px(4), by, d.px(26), d.px(26))
+		expand, collapse := panel.expandAll, panel.collapseAll
 		iconW := max(1.3, 1.3*float32(d.dpi)/96)
 		drawTreeToggle := func(btn wapi.RECT, plus bool) {
 			hover := d.hoverIn(btn)

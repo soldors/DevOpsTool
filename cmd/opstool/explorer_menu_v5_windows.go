@@ -8,6 +8,8 @@ package main
 
 import (
 	"fmt"
+	"log"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -42,6 +44,7 @@ type explorerMenuState struct {
 	nodeID       string
 	assetID      string
 	session      int
+	sessionRef   *session
 	resultBound  bool
 	result       *resultSnapshot
 	resultTab    int
@@ -150,7 +153,7 @@ func (d *nativeWindow) openExplorerMenu(s *session, n *explorerNode, x, y int32)
 	}
 	d.explorerMenu = explorerMenuState{
 		open: true, x: x, y: y, items: items, hover: -1, focus: -1,
-		nodeID: n.id, assetID: n.asset, session: s.id,
+		nodeID: n.id, assetID: n.asset, session: s.id, sessionRef: s,
 	}
 	d.invalidate()
 }
@@ -813,6 +816,13 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 
 // explorerMenuChoose 执行菜单项。
 func (d *nativeWindow) explorerMenuChoose(index int) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("explorer menu action panic: %v\n%s", r, debug.Stack())
+			d.explorerMenuClose()
+			d.setToast("操作失败，请重试")
+		}
+	}()
 	m := d.explorerMenu
 	if index < 0 || index >= len(m.items) {
 		return
@@ -825,6 +835,14 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		return
 	}
 	s := d.app.currentSession()
+	if s == nil || s.id != m.session {
+		// 0 标签空态/菜单打开后切标签：仍以菜单打开时的对象树会话为准。
+		s = m.sessionRef
+	}
+	var n *explorerNode
+	if s != nil {
+		n = s.explorer.nodes[m.nodeID]
+	}
 	if it.kind == "refresh-all" && s != nil {
 		d.explorerMenuClose()
 		d.refreshExplorerTree(s)
@@ -864,9 +882,13 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.beginDeleteConnection(m.assetID)
 		return
 	}
-	var n *explorerNode
-	if s != nil {
-		n = s.explorer.nodes[m.nodeID]
+	if s == nil || n == nil {
+		d.explorerMenuClose()
+		return
+	}
+	var asset *asset
+	if m.assetID != "" {
+		asset = d.app.assetFor(m.assetID)
 	}
 	d.explorerMenuClose()
 	switch it.kind {
@@ -955,7 +977,6 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	if s == nil || n == nil || s.id != m.session {
 		return
 	}
-	asset := d.app.assetFor(m.assetID)
 	switch it.kind {
 	case "new-query", "new-query-db", "new-query-schema":
 		db := s.queryDatabase

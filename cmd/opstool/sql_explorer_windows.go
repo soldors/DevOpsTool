@@ -161,6 +161,12 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 			return
 		}
 	}
+	if d.live == nil || d.live.assets == nil || d.live.catalog == nil {
+		n.message = "连接服务未就绪"
+		d.setToast(n.message)
+		d.invalidate()
+		return
+	}
 	record, ok := d.live.assets.Get(core.AssetID(n.asset))
 	if !ok {
 		n.message = "连接已移除"
@@ -451,7 +457,7 @@ func (d *nativeWindow) explorerSearchChanged() {
 		d.clearExplorerSearch(s)
 		if d.hwnd != 0 && strings.TrimSpace(d.app.sidebarFilter) != "" && (s.browse != "" || s.assetID != "") {
 			epoch := s.explorer.searchEpoch
-			s.explorer.searchTimer = time.AfterFunc(320*time.Millisecond, func() {
+			s.explorer.searchTimer = time.AfterFunc(200*time.Millisecond, func() {
 				d.postToUI(func() {
 					if d.app.module == moduleSQL && d.app.currentSession() == s && s.explorer.searchEpoch == epoch {
 						d.startExplorerSearch(s)
