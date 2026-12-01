@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `9E51B9BB62645EFFC485CE53D682E10E60DC61E915C11378BB6E66535C4DAD16`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `D636B8FBB9818F9416854949B64AD99EA075071A5969893F496BD0A4C77CFDF8`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `FAF65CC3307533F795FDCD1435A32C7DD403E9194BD79F1EB300163B8D2965F2`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `ABA9F771E83AE9BAF8AFF28FF0F2D1BA3661DDED8B3716A1F17E2149CB2867DD`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -419,6 +419,23 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   amd64/386 构建与双冒烟通过。
 - 补充提交 `1b04a324`：结果面板 `p.frame` 统一走 `drawCrispRectBorder`；
   等宽字体栈优先 `Cascadia Mono` / `Cascadia Code` / `Consolas`。
+
+## 结果集滚动条回归修复 v35
+
+实现提交：`fc279e9a`（`Fix result scrollbar drag ownership and hover clearing`）。
+
+- 拖拽绑定 `gridDragSessionID + result snapshot + resultTab`，不再只凭全局
+  `gridDragBar` 更新“当前会话”。
+- `activateSession` 切标签、`closeQuerySession` 关闭标签、结果标签点击切换、
+  生成执行计划切视图、`evtResult` 替换结果时，统一结束旧拖拽并释放本次捕获。
+- 鼠标移动时若绑定已失效，立即 `clearGridDrag`，后续移动不写入新标签滚动位置。
+- 指针移出结果区时调用 `gridScrollbarLeaveHover`：未拖拽的滑块立即从 8px 恢复
+  6px 并局部重绘；拖拽中仍保持 8px。
+- 新增常规回归 `TestSlimPolishReviewGridDragDoesNotCrossTabs`、
+  `TestSlimPolishReviewGridHoverClearsInsideParent`，并原样通过评审 overlay。
+- 相关回归通过：主题切换、Scintilla 滚动条生命周期、结果集鼠标路由、对象树滚动。
+- `go vet ./...` 0；全量 `go test ./...` 仍为 15 项既有基线失败，无新增；
+  amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 
