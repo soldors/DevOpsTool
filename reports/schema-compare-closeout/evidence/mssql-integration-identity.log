@@ -1,0 +1,32 @@
+=== RUN   TestV36CaptureFacts
+--- PASS: TestV36CaptureFacts (13.77s)
+=== RUN   TestV36CaptureLowPrivilegeScope
+--- PASS: TestV36CaptureLowPrivilegeScope (14.33s)
+=== RUN   TestV36CaptureSchemaWithoutPermissions
+--- PASS: TestV36CaptureSchemaWithoutPermissions (13.55s)
+=== RUN   TestV36CaptureConsistencyDegradation
+--- PASS: TestV36CaptureConsistencyDegradation (13.79s)
+=== RUN   TestV36CaptureIsDeterministic
+--- PASS: TestV36CaptureIsDeterministic (15.60s)
+=== RUN   TestV36CaptureBudgets
+--- PASS: TestV36CaptureBudgets (14.49s)
+=== RUN   TestV36CaptureCancelReleasesSession
+--- PASS: TestV36CaptureCancelReleasesSession (15.06s)
+=== RUN   TestV36CaptureExpiredContext
+--- PASS: TestV36CaptureExpiredContext (14.16s)
+=== RUN   TestV36CaptureTargetGuards
+--- PASS: TestV36CaptureTargetGuards (15.71s)
+=== RUN   TestV36OfflineCompareAfterDDL
+--- PASS: TestV36OfflineCompareAfterDDL (14.34s)
+=== RUN   TestV36CaptureScaleMetrics
+    schemacmp_live_test.go:1029: V36-METRICS environment="localdb-isolated-instance" goversion="go1.26.1" os="windows" arch="amd64"
+    schemacmp_live_test.go:1030: V36-METRICS scale relations=400 columns=2800 indexes=800 constraints=1000
+    schemacmp_live_test.go:1031: V36-METRICS seed_elapsed_ms=1275
+    schemacmp_live_test.go:1032: V36-METRICS capture_elapsed_ms=542 catalog_queries=5
+    schemacmp_live_test.go:1033: V36-METRICS memory_heap_alloc_before=705912 after=8456224 delta_bytes=7750312 sys_bytes=27871480 total_alloc=33421400
+    schemacmp_live_test.go:1035: V36-METRICS save_elapsed_ms=118 file_bytes=780907 stats_bytes_estimate=676800
+    schemacmp_live_test.go:1036: V36-METRICS compare_elapsed_ms=3 diff_relations=0
+    schemacmp_live_test.go:1037: V36-METRICS temp_residue=0
+--- PASS: TestV36CaptureScaleMetrics (15.79s)
+PASS
+ok  	opstool/internal/adapters/mssql	160.620s

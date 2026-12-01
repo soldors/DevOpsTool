@@ -1,0 +1,12 @@
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/unique-key
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/foreign-key
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/check
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/index
+--- PASS: TestSchemaCloseoutUnprovenMemberFolds (0.00s)
+    --- PASS: TestSchemaCloseoutUnprovenMemberFolds/unique-key (0.00s)
+    --- PASS: TestSchemaCloseoutUnprovenMemberFolds/foreign-key (0.00s)
+    --- PASS: TestSchemaCloseoutUnprovenMemberFolds/check (0.00s)
+    --- PASS: TestSchemaCloseoutUnprovenMemberFolds/index (0.00s)
+PASS
+ok  	opstool/internal/core/schemacmp	0.019s

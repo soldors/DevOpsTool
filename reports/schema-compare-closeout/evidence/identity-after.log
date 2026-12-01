@@ -1,0 +1,8 @@
+=== RUN   TestSchemaCloseoutIdentityEvidence
+=== RUN   TestSchemaCloseoutIdentityEvidence/quoted-postgres-types
+=== RUN   TestSchemaCloseoutIdentityEvidence/unproven-folded-relation
+--- PASS: TestSchemaCloseoutIdentityEvidence (0.00s)
+    --- PASS: TestSchemaCloseoutIdentityEvidence/quoted-postgres-types (0.00s)
+    --- PASS: TestSchemaCloseoutIdentityEvidence/unproven-folded-relation (0.00s)
+PASS
+ok  	opstool/internal/core/schemacmp	0.023s

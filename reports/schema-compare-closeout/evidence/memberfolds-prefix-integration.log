@@ -1,0 +1,17 @@
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/unique-key
+    folded_member_review_test.go:29: unproved unique-key pairing gave kind=modified proved=1 changes=[{Aspect:unique-keys Target:Member → member Field:nameCase Left:Member Right:member LeftNorm: RightNorm: Proven:false Note:名称仅在大小写折叠后相同，两侧标识符规则不一致，无法判定是否为重命名} {Aspect:unique-keys Target:Member → member Field:columns Left:a asc key Right:b asc key LeftNorm: RightNorm: Proven:true Note:}]
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/foreign-key
+    folded_member_review_test.go:29: unproved foreign-key pairing gave kind=modified proved=2 changes=[{Aspect:foreign-keys Target:Member → member Field:nameCase Left:Member Right:member LeftNorm: RightNorm: Proven:false Note:名称仅在大小写折叠后相同，两侧标识符规则不一致，无法判定是否为重命名} {Aspect:foreign-keys Target:Member → member Field:columns Left:a asc key Right:b asc key LeftNorm: RightNorm: Proven:true Note:} {Aspect:foreign-keys Target:Member → member Field:onDelete Left:NO ACTION Right:CASCADE LeftNorm: RightNorm: Proven:true Note:}]
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/check
+    folded_member_review_test.go:29: unproved check pairing gave kind=modified proved=1 changes=[{Aspect:checks Target:Member → member Field:nameCase Left:Member Right:member LeftNorm: RightNorm: Proven:false Note:名称仅在大小写折叠后相同，两侧标识符规则不一致，无法判定是否为重命名} {Aspect:checks Target:Member → member Field:expression Left:a > 0 Right:a > 1 LeftNorm:a > 0 RightNorm:a > 1 Proven:true Note:}]
+=== RUN   TestSchemaCloseoutUnprovenMemberFolds/index
+    folded_member_review_test.go:29: unproved index pairing gave kind=modified proved=2 changes=[{Aspect:indexes Target:Member → member Field:nameCase Left:Member Right:member LeftNorm: RightNorm: Proven:false Note:名称仅在大小写折叠后相同，两侧标识符规则不一致，无法判定是否为重命名} {Aspect:indexes Target:Member → member Field:unique Left:false Right:true LeftNorm: RightNorm: Proven:true Note:} {Aspect:indexes Target:Member → member Field:columns Left:a asc key Right:b asc key LeftNorm: RightNorm: Proven:true Note:}]
+--- FAIL: TestSchemaCloseoutUnprovenMemberFolds (0.00s)
+    --- FAIL: TestSchemaCloseoutUnprovenMemberFolds/unique-key (0.00s)
+    --- FAIL: TestSchemaCloseoutUnprovenMemberFolds/foreign-key (0.00s)
+    --- FAIL: TestSchemaCloseoutUnprovenMemberFolds/check (0.00s)
+    --- FAIL: TestSchemaCloseoutUnprovenMemberFolds/index (0.00s)
+FAIL
+FAIL	opstool/internal/core/schemacmp	0.025s
+FAIL
