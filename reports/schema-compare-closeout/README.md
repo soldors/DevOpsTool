@@ -38,7 +38,12 @@ reports/schema-compare-closeout/evidence/review-04e487d4-cd25993c/
 ├─ overlay.json             # key = 本工作树 independent_review_test.go；value = review_test.go.txt
 ├─ review_test.go.txt       # 原始 review_test.go（用 .txt 避免被 go vet ./... 当包扫描）
 ├─ review-prefix.log        # 修复前：4/4 失败
-└─ review-after-save.log    # 落盘修复后：save 子用例通过，其余 3 项等待 Core 提交
+├─ review-after-save.log    # 落盘修复后：save 子用例通过，其余 3 项等待 Core 提交
+└─ review-core-worktree-probe.log  # 只读探测：Core 工作树三项比较例已过，仅 save 例失败
+
+reports/schema-compare-closeout/evidence/ 其余文件为门禁与集成日志：
+internal-prefix/internal-final、pg15-prefix/pg15-final、mssql-prefix/mssql-final、
+vet-*、build-*、smoke-*、overlay-integration.json。
 ```
 
 复跑命令（在本工作树根执行）：
@@ -48,15 +53,15 @@ go test -overlay "reports/schema-compare-closeout/evidence/review-04e487d4-cd259
   ./internal/core/schemacmp -run '^TestSchemaCompareIndependentReview$' -v -count=1 -timeout 60s
 ```
 
-## 3. 当前门禁（起点 + 本线提交）
+## 3. 当前门禁（代码 HEAD `9116b691`；其后的文档提交不影响源代码与产物）
 
 | 项 | 结果 |
 | --- | --- |
 | `internal/core/schemacmp`、`internal/core/atomicfile` | PASS |
 | `go test ./internal/... -count=1` | 全部 ok |
 | 普通 / live-tagged `go vet ./...` | 0 |
-| PG15 独立实例（`OPSTOOL_PG_LIVE=1`，9 项） | 全 PASS（162s） |
-| SQL Server LocalDB（`OPSTOOL_MSSQL_LIVE=1`，11 项） | 全 PASS（179s） |
+| PG15 独立实例（`OPSTOOL_PG_LIVE=1`，9 项） | 全 PASS |
+| SQL Server LocalDB（`OPSTOOL_MSSQL_LIVE=1`，11 项） | 全 PASS |
 | amd64/386 构建 + 双产物 `-smoke -render gdi` | exit 0 |
 
 ## 4. 集成预演（本线提交 × 当前本地 main）
@@ -64,22 +69,21 @@ go test -overlay "reports/schema-compare-closeout/evidence/review-04e487d4-cd259
 独立集成工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/integration`
 （detached，从本地 `main` = `704bae85` 新建，未移动 main）：
 
-- 合入 `codex/deepseek-schema-compare-closeout` 无冲突，merge 提交 `3e31ff3a`。
-- `internal/core/schemacmp`、`internal/core/atomicfile`：PASS。
-- `./internal/...` 全量：全部 ok。
+- 首次合入（`34478361`）无冲突，merge 提交 `3e31ff3a`；`./internal/...` 全量全部 ok。
+- 合入加固后的分支（`2d96dbeb`）无冲突，merge 提交 `154f6219`。
+- 最终合并后：`internal/core/schemacmp`、`internal/core/atomicfile` PASS；普通 `go vet ./...` 0；
+  amd64/386 构建成功；双产物 `-smoke -render gdi` exit 0。
 - 联审选择器：`failed-save-preserves-destination` PASS，其余 3 项仍等待 Core 提交。
-- 普通 `go vet ./...`：0。
-- amd64/386 构建成功；双产物 `-smoke -render gdi` exit 0。
-- 集成产物 SHA256：x64 `07C6A5186F249D022E7D31BC9D53905F1A923C166E82ED53D99A94CB38C1BA73`，
-  x86 `1CB69FB485FF1C11E3DC008ABA15322B7455917250E0DA953C75B24D726D2B1A`。
+- 最终集成产物 SHA256：x64 `50B3882D03F5A100CB049EC8DD1579F01DDFC938E9436BC6CD847A9781F0A591`，
+  x86 `88ECE0A8A215F0483DB9148B5324343BBB66318DD04BA98D7ECB4C8DBF6C229F`。
 
 本线分支产物 SHA256：x64 `1D554A7C4F26BFC936EE2FD28D0CC4631B0780EFDC96181825FACF0A3FA4798B`，
 x86 `35CF7D73187E755A9CBCBD4B539F6EAFEAB7A762294A8037B9856B5C02F74DF7`。
 
-## 5. 等待 Core 的提交
+## 5. 等待 Core 的提交（本次未完成联合验收）
 
-Core 工作树 `D:/Codes/DevOpsTool/.cache/core-sql-schema-compare/worktree` 仍在
-`04e487d4`，以下修复尚未提交（工作树未改动）：
+Core 工作树 `D:/Codes/DevOpsTool/.cache/core-sql-schema-compare/worktree` 在轮询截止
+（2026-12-01 14:17 CST）仍停在 `04e487d4`，以下修复尚未提交（该工作树未被本线改动）：
 
 ```text
 M internal/adapters/mssql/schemacmp.go
@@ -91,13 +95,17 @@ M internal/core/schemacmp/types.go
 ?? internal/core/schemacmp/independent_review_test.go
 ```
 
-只读探测（不改 Core 工作树）：对 Core 工作树运行同一 overlay，三项比较用例如已通过，
-仅 `failed-save-preserves-destination` 仍失败——该失败正是本线已修复的落盘问题。
+只读探测（不改 Core 工作树，日志 `evidence/review-core-worktree-probe.log`）：三项比较用例
+（column-insert-before-match、tables-only、expression-whitespace）在 Core 工作树已通过，仅
+`failed-save-preserves-destination` 仍失败——该失败正是本线已修复的落盘问题。因此 Core 提交后
+合并预期直接得到 4/4。
 
-因此联合验收的前提是 Core 把上述改动提交为干净提交。拿到提交后的步骤：
+**等待的 SHA：`04e487d48180e1d226cbb4678d44e8a191a157a5`**（Core 分支当前 tip，无干净提交）。
+
+拿到提交后的步骤：
 
 1. 本线 `git merge codex/core-sql-schema-compare`（预期无冲突；本线只改 `store.go`、
-   `atomicfile`、`store_test.go`、契约文档）。
+   `atomicfile`、`store_test.go`、契约文档与 `reports/`）。
 2. 重跑联审选择器，确认 4/4。
 3. 重跑 `schemacmp`/`atomicfile`、`./internal/...`、普通与 live-tagged vet、
    PG15/LocalDB 隔离真库、amd64/386 构建与 GDI smoke。
