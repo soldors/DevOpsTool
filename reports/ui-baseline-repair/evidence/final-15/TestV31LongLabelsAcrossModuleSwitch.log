@@ -1,0 +1,7 @@
+=== RUN   TestV31LongLabelsAcrossModuleSwitch
+    ui_v31_shell_restore_windows_test.go:188: width=760 label=1248px tab=154px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=760 label=1248px tab=154px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=1000 label=1248px tab=220px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=1000 label=1248px tab=220px nav=6
+--- PASS: TestV31LongLabelsAcrossModuleSwitch (0.09s)
+PASS

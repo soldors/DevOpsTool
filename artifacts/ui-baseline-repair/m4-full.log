@@ -1,0 +1,2735 @@
+=== RUN   TestCodexPreflightProtectedAPIMustWaitForCredentials
+--- PASS: TestCodexPreflightProtectedAPIMustWaitForCredentials (0.00s)
+=== RUN   TestCodexPreflightCollectionCreation
+--- PASS: TestCodexPreflightCollectionCreation (0.00s)
+=== RUN   TestLiveAPIDraftSaveAndSend
+--- PASS: TestLiveAPIDraftSaveAndSend (0.02s)
+=== RUN   TestCodexPreflightAPIResponseOwnership
+--- PASS: TestCodexPreflightAPIResponseOwnership (0.00s)
+=== RUN   TestCodexPreflightAPIConfigFailureDoesNotDisableSQL
+--- PASS: TestCodexPreflightAPIConfigFailureDoesNotDisableSQL (0.00s)
+=== RUN   TestD31LoopbackStatuses
+--- PASS: TestD31LoopbackStatuses (0.00s)
+=== RUN   TestD32Truncation
+--- PASS: TestD32Truncation (0.00s)
+=== RUN   TestD31Timeout
+--- PASS: TestD31Timeout (1.00s)
+=== RUN   TestD30StaleSendIDDropped
+--- PASS: TestD30StaleSendIDDropped (0.00s)
+=== RUN   TestD31AuditRecordOnce
+--- PASS: TestD31AuditRecordOnce (0.02s)
+=== RUN   TestD33APIConfigPersistsAcrossReopen
+--- PASS: TestD33APIConfigPersistsAcrossReopen (0.00s)
+=== RUN   TestV29BatchStopOnError
+--- PASS: TestV29BatchStopOnError (0.01s)
+=== RUN   TestV29BatchUserStopClearsChain
+--- PASS: TestV29BatchUserStopClearsChain (0.00s)
+=== RUN   TestV4WindowBorderShot
+    chrome_border_shot_windows_test.go:20: GLM_BORDER_SHOT 未设置
+--- SKIP: TestV4WindowBorderShot (0.00s)
+=== RUN   TestV4OuterBorderActiveAndInactiveColors
+=== RUN   TestV4OuterBorderActiveAndInactiveColors/light-active
+=== RUN   TestV4OuterBorderActiveAndInactiveColors/light-inactive
+=== RUN   TestV4OuterBorderActiveAndInactiveColors/dark-active
+=== RUN   TestV4OuterBorderActiveAndInactiveColors/dark-inactive
+--- PASS: TestV4OuterBorderActiveAndInactiveColors (0.03s)
+    --- PASS: TestV4OuterBorderActiveAndInactiveColors/light-active (0.01s)
+    --- PASS: TestV4OuterBorderActiveAndInactiveColors/light-inactive (0.01s)
+    --- PASS: TestV4OuterBorderActiveAndInactiveColors/dark-active (0.01s)
+    --- PASS: TestV4OuterBorderActiveAndInactiveColors/dark-inactive (0.01s)
+=== RUN   TestV4OuterBorderIsOnePhysicalPixel
+=== RUN   TestV4OuterBorderIsOnePhysicalPixel/96
+=== RUN   TestV4OuterBorderIsOnePhysicalPixel/120
+=== RUN   TestV4OuterBorderIsOnePhysicalPixel/144
+=== RUN   TestV4OuterBorderIsOnePhysicalPixel/192
+--- PASS: TestV4OuterBorderIsOnePhysicalPixel (0.14s)
+    --- PASS: TestV4OuterBorderIsOnePhysicalPixel/96 (0.01s)
+    --- PASS: TestV4OuterBorderIsOnePhysicalPixel/120 (0.03s)
+    --- PASS: TestV4OuterBorderIsOnePhysicalPixel/144 (0.04s)
+    --- PASS: TestV4OuterBorderIsOnePhysicalPixel/192 (0.06s)
+=== RUN   TestV4OuterBorderHiddenWhenMaximized
+--- PASS: TestV4OuterBorderHiddenWhenMaximized (0.01s)
+=== RUN   TestV4ResizeHitZonesAfterBorder
+--- PASS: TestV4ResizeHitZonesAfterBorder (0.00s)
+=== RUN   TestV4OuterBorderNativeWindowMessages
+    chrome_border_windows_test.go:206: DWM accepted the frame extension and reported non-client rendering enabled
+--- PASS: TestV4OuterBorderNativeWindowMessages (0.03s)
+=== RUN   TestV12ClauseWeights
+--- PASS: TestV12ClauseWeights (0.00s)
+=== RUN   TestV12DialectIsolation
+--- PASS: TestV12DialectIsolation (0.00s)
+=== RUN   TestV12ExactMatchHidesPopup
+--- PASS: TestV12ExactMatchHidesPopup (0.05s)
+=== RUN   TestV12MatchRanges
+--- PASS: TestV12MatchRanges (0.00s)
+=== RUN   TestV12PopupWidthFitsMeta
+--- PASS: TestV12PopupWidthFitsMeta (0.07s)
+=== RUN   TestV12PopupVerticalGap
+--- PASS: TestV12PopupVerticalGap (0.09s)
+=== RUN   TestV12CompletionPopupAlignedToWordStart
+    completion_v12_position_test.go:19: 补全弹窗未打开（无候选）
+--- SKIP: TestV12CompletionPopupAlignedToWordStart (0.08s)
+=== RUN   TestV12RankColumnsFirst
+--- PASS: TestV12RankColumnsFirst (0.00s)
+=== RUN   TestV12CompletionMetaDedup
+--- PASS: TestV12CompletionMetaDedup (0.00s)
+=== RUN   TestV12CompletionScrollKeepsSelectionVisible
+--- PASS: TestV12CompletionScrollKeepsSelectionVisible (0.00s)
+=== RUN   TestV19ColumnsBeforeFunctions
+--- PASS: TestV19ColumnsBeforeFunctions (0.00s)
+=== RUN   TestV19BoundaryAndAlphabetical
+--- PASS: TestV19BoundaryAndAlphabetical (0.00s)
+=== RUN   TestV19SelectStarFiltersFunctions
+--- PASS: TestV19SelectStarFiltersFunctions (0.00s)
+=== RUN   TestV19RelationBoundaryAugmentation
+--- PASS: TestV19RelationBoundaryAugmentation (0.00s)
+=== RUN   TestV13ConfirmPopupForDirtyTab
+--- PASS: TestV13ConfirmPopupForDirtyTab (0.23s)
+=== RUN   TestV13ExitConfirmListsDirtyTabs
+--- PASS: TestV13ExitConfirmListsDirtyTabs (0.10s)
+=== RUN   TestV13SnippetSaveClearsDirty
+--- PASS: TestV13SnippetSaveClearsDirty (0.00s)
+=== RUN   TestV10NewQueryBindsExplorerContext
+--- PASS: TestV10NewQueryBindsExplorerContext (0.00s)
+=== RUN   TestV10TabContextsStayIndependent
+--- PASS: TestV10TabContextsStayIndependent (0.00s)
+=== RUN   TestV10NewQueryKeepsExplorerState
+--- PASS: TestV10NewQueryKeepsExplorerState (0.00s)
+=== RUN   TestV10DatabaseDropdownUsesCache
+--- PASS: TestV10DatabaseDropdownUsesCache (0.00s)
+=== RUN   TestV10FirstBindSyncsDatabase
+--- PASS: TestV10FirstBindSyncsDatabase (0.00s)
+=== RUN   TestV10NewQueryResolvesSelectedNodeDirectly
+--- PASS: TestV10NewQueryResolvesSelectedNodeDirectly (0.00s)
+=== RUN   TestV22EditorContextMenuStates
+--- PASS: TestV22EditorContextMenuStates (0.19s)
+=== RUN   TestV22ResultContextMenuSingleLine
+--- PASS: TestV22ResultContextMenuSingleLine (0.16s)
+=== RUN   TestCrispLinesStayOnePixel
+--- PASS: TestCrispLinesStayOnePixel (0.00s)
+=== RUN   TestD51SqlSamplesReusable
+--- PASS: TestD51SqlSamplesReusable (0.00s)
+=== RUN   TestD51ApiAnonymousSampleReusable
+--- PASS: TestD51ApiAnonymousSampleReusable (0.00s)
+=== RUN   TestD51FontAndIconAnchors
+--- PASS: TestD51FontAndIconAnchors (0.00s)
+=== RUN   TestD51RepaintAnchor
+--- PASS: TestD51RepaintAnchor (0.00s)
+=== RUN   TestD51FocusAnchor
+--- PASS: TestD51FocusAnchor (0.00s)
+=== RUN   TestD51PendingEntriesDocumented
+    d51_harness_windows_test.go:140: D51 待实机入口：真实中文 IME 组合输入（组合态/提交/取消）
+    d51_harness_windows_test.go:140: D51 待实机入口：真实系统 100%/125% DPI、Win7/Win10/Win11 与 RDP
+    d51_harness_windows_test.go:140: D51 待实机入口：屏幕阅读器播报与长值原值查看/复制交互
+--- PASS: TestD51PendingEntriesDocumented (0.00s)
+=== RUN   TestD52ImeComposeUpdate
+--- PASS: TestD52ImeComposeUpdate (0.00s)
+=== RUN   TestD52ImeComposeCommit
+--- PASS: TestD52ImeComposeCommit (0.00s)
+=== RUN   TestD52ImeComposeCancel
+--- PASS: TestD52ImeComposeCancel (0.00s)
+=== RUN   TestD52ApplyTextToFocusApiUrl
+--- PASS: TestD52ApplyTextToFocusApiUrl (0.00s)
+=== RUN   TestD52BackspaceDeletesRune
+--- PASS: TestD52BackspaceDeletesRune (0.00s)
+=== RUN   TestD53ModalFocusScopeTrapsTab
+--- PASS: TestD53ModalFocusScopeTrapsTab (0.00s)
+=== RUN   TestD53ChangedFingerprintScopeHasOnlyClose
+--- PASS: TestD53ChangedFingerprintScopeHasOnlyClose (0.00s)
+=== RUN   TestD53ModalFocusLabelsNonBlank
+--- PASS: TestD53ModalFocusLabelsNonBlank (0.00s)
+=== RUN   TestD53EscapeRejectsHostKeyAndReturnsFocus
+--- PASS: TestD53EscapeRejectsHostKeyAndReturnsFocus (0.00s)
+=== RUN   TestD54WindowLimitsClampToWorkArea
+--- PASS: TestD54WindowLimitsClampToWorkArea (0.00s)
+=== RUN   TestD54CompactLayoutAt1024x768
+--- PASS: TestD54CompactLayoutAt1024x768 (0.00s)
+=== RUN   TestD54EditorRectProportionalAcrossDpi
+--- PASS: TestD54EditorRectProportionalAcrossDpi (0.00s)
+=== RUN   TestD55FocusContrastBothThemes
+--- PASS: TestD55FocusContrastBothThemes (0.00s)
+=== RUN   TestD55SelectedDistinctFromCanvas
+--- PASS: TestD55SelectedDistinctFromCanvas (0.00s)
+=== RUN   TestD55WarningAndMutedReadable
+--- PASS: TestD55WarningAndMutedReadable (0.00s)
+=== RUN   TestD55IconPixelSampling
+--- PASS: TestD55IconPixelSampling (0.00s)
+=== RUN   TestD56NullVsEmpty
+--- PASS: TestD56NullVsEmpty (0.00s)
+=== RUN   TestD56RowOriginalPreservesDistinction
+--- PASS: TestD56RowOriginalPreservesDistinction (0.00s)
+=== RUN   TestD56KeyboardRowSelection
+--- PASS: TestD56KeyboardRowSelection (0.00s)
+=== RUN   TestD56NoNewSqlExecutionOnCopy
+--- PASS: TestD56NoNewSqlExecutionOnCopy (0.00s)
+=== RUN   TestD57AuthStatesDistinguished
+--- PASS: TestD57AuthStatesDistinguished (0.00s)
+=== RUN   TestD57MaskedSecretNotReadBack
+--- PASS: TestD57MaskedSecretNotReadBack (0.00s)
+=== RUN   TestD58CommitSavesReference
+--- PASS: TestD58CommitSavesReference (0.00s)
+=== RUN   TestD58FailurePreservesPriorBindingAndDraft
+--- PASS: TestD58FailurePreservesPriorBindingAndDraft (0.00s)
+=== RUN   TestD58CancelDoesNotChangeBinding
+--- PASS: TestD58CancelDoesNotChangeBinding (0.00s)
+=== RUN   TestD59
+--- PASS: TestD59 (0.00s)
+=== RUN   TestD60BearerReachesLoopback
+--- PASS: TestD60BearerReachesLoopback (0.01s)
+=== RUN   TestD60NoCredentialZeroOutbound
+--- PASS: TestD60NoCredentialZeroOutbound (0.00s)
+=== RUN   TestD60BasicDraftAndExistingReference
+--- PASS: TestD60BasicDraftAndExistingReference (0.01s)
+=== RUN   TestD60Cancel
+--- PASS: TestD60Cancel (0.01s)
+=== RUN   TestD60CrossRequestIsolation
+--- PASS: TestD60CrossRequestIsolation (0.13s)
+=== RUN   TestD61ErrorKindMapping
+--- PASS: TestD61ErrorKindMapping (0.00s)
+=== RUN   TestD61StaleResponseDropped
+--- PASS: TestD61StaleResponseDropped (0.00s)
+=== RUN   TestD61ViewSwitchInvalidatesResponse
+--- PASS: TestD61ViewSwitchInvalidatesResponse (0.00s)
+=== RUN   TestD61ErrBadgeLabels
+--- PASS: TestD61ErrBadgeLabels (0.00s)
+=== RUN   TestD62SaveReopenProtectedRequestNoPlaintext
+--- PASS: TestD62SaveReopenProtectedRequestNoPlaintext (0.00s)
+=== RUN   TestD62SendProtectedAndCancel
+--- PASS: TestD62SendProtectedAndCancel (2.05s)
+=== RUN   TestD62AnonymousLegacySends
+--- PASS: TestD62AnonymousLegacySends (0.03s)
+=== RUN   TestD63HostValidation
+--- PASS: TestD63HostValidation (0.00s)
+=== RUN   TestD64FirstFingerprintConfirmThenConnect
+--- PASS: TestD64FirstFingerprintConfirmThenConnect (0.04s)
+=== RUN   TestD64ChangedFingerprintBlocks
+--- PASS: TestD64ChangedFingerprintBlocks (0.01s)
+=== RUN   TestD69BrowseAndD70Download
+--- PASS: TestD69BrowseAndD70Download (0.03s)
+=== RUN   TestV14TreeClickDoesNotMutateActiveTab
+--- PASS: TestV14TreeClickDoesNotMutateActiveTab (0.00s)
+=== RUN   TestV14EmptyTreeClickKeepsEmptyState
+--- PASS: TestV14EmptyTreeClickKeepsEmptyState (0.00s)
+=== RUN   TestV16DrawerToggleHitTestNotCaption
+--- PASS: TestV16DrawerToggleHitTestNotCaption (0.00s)
+=== RUN   TestV16DrawerToggleState
+--- PASS: TestV16DrawerToggleState (0.00s)
+=== RUN   TestV14EmptyStateConnectsAndExpands
+--- PASS: TestV14EmptyStateConnectsAndExpands (0.00s)
+=== RUN   TestV14ClosingLastTabKeepsExplorerState
+--- PASS: TestV14ClosingLastTabKeepsExplorerState (0.00s)
+=== RUN   TestV15CreateFirstTabKeepsTree
+--- PASS: TestV15CreateFirstTabKeepsTree (0.00s)
+=== RUN   TestV15CloseFirstTabRestoresEmptyWithTree
+--- PASS: TestV15CloseFirstTabRestoresEmptyWithTree (0.00s)
+=== RUN   TestV5ExplorerMenuShot
+    explorer_menu_v5_shot_windows_test.go:21: GLM_MENU_SHOT 未设置
+--- SKIP: TestV5ExplorerMenuShot (0.00s)
+=== RUN   TestV5MenuItemsPerNode
+--- PASS: TestV5MenuItemsPerNode (0.00s)
+=== RUN   TestV5MenuPaintKeysAndFlip
+--- PASS: TestV5MenuPaintKeysAndFlip (0.01s)
+=== RUN   TestV5NoHoverStar
+--- PASS: TestV5NoHoverStar (0.01s)
+=== RUN   TestV5ResizeSashAndClamp
+--- PASS: TestV5ResizeSashAndClamp (0.00s)
+=== RUN   TestV5MenuScreenFlipAndExportHelpers
+--- PASS: TestV5MenuScreenFlipAndExportHelpers (0.00s)
+=== RUN   TestV25ExplorerRightClickRealPipeline
+--- PASS: TestV25ExplorerRightClickRealPipeline (2.06s)
+=== RUN   TestV25ExplorerRightClickEmptyState
+    explorer_right_v25_test.go:41: routing requires live workbench
+--- SKIP: TestV25ExplorerRightClickEmptyState (0.07s)
+=== RUN   TestV14ExplorerStateInitializesMapsIndependently
+--- PASS: TestV14ExplorerStateInitializesMapsIndependently (0.00s)
+=== RUN   TestV10ExplorerV4WithoutSessions
+--- PASS: TestV10ExplorerV4WithoutSessions (0.01s)
+=== RUN   TestV10AutoFitColumn
+--- PASS: TestV10AutoFitColumn (0.01s)
+=== RUN   TestV10DragRangeSelection
+--- PASS: TestV10DragRangeSelection (0.01s)
+=== RUN   TestV10CellValueView
+--- PASS: TestV10CellValueView (0.01s)
+=== RUN   TestV10SelectedCellKeepsText
+--- PASS: TestV10SelectedCellKeepsText (0.01s)
+=== RUN   TestV10GridVirtualScrollbars
+--- PASS: TestV10GridVirtualScrollbars (0.02s)
+=== RUN   TestV10SmartCopy
+--- PASS: TestV10SmartCopy (0.00s)
+=== RUN   TestV17SingleCellCopy
+--- PASS: TestV17SingleCellCopy (0.01s)
+=== RUN   TestV17RangeTSVAndToast
+--- PASS: TestV17RangeTSVAndToast (0.00s)
+=== RUN   TestV17NoSelectionCopiesHeader
+--- PASS: TestV17NoSelectionCopiesHeader (0.00s)
+=== RUN   TestV17ClipboardRoundTrip
+--- PASS: TestV17ClipboardRoundTrip (0.00s)
+=== RUN   TestV17SingleCellRangeHasNoTrailingNewline
+--- PASS: TestV17SingleCellRangeHasNoTrailingNewline (0.01s)
+=== RUN   TestV24ClickSelectsImmediately
+--- PASS: TestV24ClickSelectsImmediately (0.14s)
+=== RUN   TestV24DragSelectsRectangle
+--- PASS: TestV24DragSelectsRectangle (0.14s)
+=== RUN   TestRunImportUIPreflightConfirmRun
+--- PASS: TestRunImportUIPreflightConfirmRun (0.03s)
+=== RUN   TestRunImportUITerminalUnknownDoesNotClaimRollback
+--- PASS: TestRunImportUITerminalUnknownDoesNotClaimRollback (0.03s)
+=== RUN   TestImportTerminalTextPartialAndCanceled
+--- PASS: TestImportTerminalTextPartialAndCanceled (0.00s)
+=== RUN   TestRunImportUICancelReportsRolledBack
+--- PASS: TestRunImportUICancelReportsRolledBack (0.03s)
+=== RUN   TestRunImportUIRejectsChangedSourceBeforeRun
+--- PASS: TestRunImportUIRejectsChangedSourceBeforeRun (0.03s)
+=== RUN   TestImportCancelMessageMatchesTransactionState
+--- PASS: TestImportCancelMessageMatchesTransactionState (0.00s)
+=== RUN   TestWizardChangedPreviewRequiresSecondApproval
+--- PASS: TestWizardChangedPreviewRequiresSecondApproval (0.03s)
+=== RUN   TestWizardImportSignatureCoversBindingInputs
+--- PASS: TestWizardImportSignatureCoversBindingInputs (0.00s)
+=== RUN   TestLiveUIImportPostgres
+    import_live_windows_test.go:29: set OPSTOOL_UI_IMPORT_LIVE=1 for the isolated PostgreSQL UI import
+--- SKIP: TestLiveUIImportPostgres (0.00s)
+=== RUN   TestLiveUIImportMSSQL
+    import_live_windows_test.go:208: set OPSTOOL_UI_IMPORT_LIVE=1 for the isolated LocalDB UI import
+--- SKIP: TestLiveUIImportMSSQL (0.00s)
+=== RUN   TestWizardTableColumnsResolvesGroupedColumns
+--- PASS: TestWizardTableColumnsResolvesGroupedColumns (0.00s)
+=== RUN   TestResetWizardMappingAppendMatchesHeaders
+--- PASS: TestResetWizardMappingAppendMatchesHeaders (0.00s)
+=== RUN   TestResetWizardMappingNewTableKeepsHeaderOrder
+--- PASS: TestResetWizardMappingNewTableKeepsHeaderOrder (0.00s)
+=== RUN   TestRevealPendingFindSelectsMatchedSourceLine
+--- PASS: TestRevealPendingFindSelectsMatchedSourceLine (0.05s)
+=== RUN   TestWizardChangedHostRequiresSecondApprovalAndRunsOnce
+--- PASS: TestWizardChangedHostRequiresSecondApprovalAndRunsOnce (0.03s)
+=== RUN   TestWizardChangedDatabaseOrCredentialRequiresNewApproval
+=== RUN   TestWizardChangedDatabaseOrCredentialRequiresNewApproval/database
+=== RUN   TestWizardChangedDatabaseOrCredentialRequiresNewApproval/credential-ref
+--- PASS: TestWizardChangedDatabaseOrCredentialRequiresNewApproval (0.05s)
+    --- PASS: TestWizardChangedDatabaseOrCredentialRequiresNewApproval/database (0.03s)
+    --- PASS: TestWizardChangedDatabaseOrCredentialRequiresNewApproval/credential-ref (0.02s)
+=== RUN   TestWizardClearApprovalDoesNotCrossSchemaForSameTable
+--- PASS: TestWizardClearApprovalDoesNotCrossSchemaForSameTable (0.02s)
+=== RUN   TestWizardTransactionChangeRequiresSecondApproval
+--- PASS: TestWizardTransactionChangeRequiresSecondApproval (0.02s)
+=== RUN   TestWizardTableFingerprintChangeAfterPromptRequiresAnotherApproval
+--- PASS: TestWizardTableFingerprintChangeAfterPromptRequiresAnotherApproval (0.03s)
+=== RUN   TestImportRunUsesOneTargetSnapshot
+--- PASS: TestImportRunUsesOneTargetSnapshot (0.01s)
+=== RUN   TestV18InspectorShowsBrowseContextWithoutTabs
+--- PASS: TestV18InspectorShowsBrowseContextWithoutTabs (0.01s)
+=== RUN   TestVisibleRowsFilterSort
+--- PASS: TestVisibleRowsFilterSort (0.00s)
+=== RUN   TestWriteCSVPreservesDestinationOnCancel
+--- PASS: TestWriteCSVPreservesDestinationOnCancel (0.00s)
+=== RUN   TestCSVEscaping
+--- PASS: TestCSVEscaping (0.00s)
+=== RUN   TestLayoutCompactThreshold
+--- PASS: TestLayoutCompactThreshold (0.00s)
+=== RUN   TestRunEventsKeepCancellationAndIgnoreDuplicateTerminal
+--- PASS: TestRunEventsKeepCancellationAndIgnoreDuplicateTerminal (0.00s)
+=== RUN   TestV10DisabledArrowClickDoesNotSelectTab
+--- PASS: TestV10DisabledArrowClickDoesNotSelectTab (0.00s)
+=== RUN   TestV10ArrowsStepActiveTab
+--- PASS: TestV10ArrowsStepActiveTab (0.01s)
+=== RUN   TestV10TabWidthStableAcrossActivation
+--- PASS: TestV10TabWidthStableAcrossActivation (0.00s)
+=== RUN   TestV9TabOverflowControls
+--- PASS: TestV9TabOverflowControls (0.00s)
+=== RUN   TestV9TabListPopup
+--- PASS: TestV9TabListPopup (0.00s)
+=== RUN   TestV9NewQueryFixedRightAndTabsClipped
+--- PASS: TestV9NewQueryFixedRightAndTabsClipped (0.00s)
+=== RUN   TestV9ToolbarRunStopFirstAndNoTruncation
+--- PASS: TestV9ToolbarRunStopFirstAndNoTruncation (0.01s)
+=== RUN   TestV9TxnHiddenForReadOnly
+--- PASS: TestV9TxnHiddenForReadOnly (0.00s)
+=== RUN   TestV27MaintenanceSQL
+--- PASS: TestV27MaintenanceSQL (0.00s)
+=== RUN   TestV27StrongNameMatch
+--- PASS: TestV27StrongNameMatch (0.00s)
+=== RUN   TestV20ContextMenuCascadeAndBlank
+    menu_v20_test.go:9: no tree
+--- SKIP: TestV20ContextMenuCascadeAndBlank (0.04s)
+=== RUN   TestV21ConnectionMenuItems
+--- PASS: TestV21ConnectionMenuItems (0.01s)
+=== RUN   TestV21MenuFlipWithinClient
+--- PASS: TestV21MenuFlipWithinClient (0.00s)
+=== RUN   TestV21TableMenuHasCascades
+--- PASS: TestV21TableMenuHasCascades (0.00s)
+=== RUN   TestV23ColumnHeaderContextMenu
+--- PASS: TestV23ColumnHeaderContextMenu (0.08s)
+=== RUN   TestV23ExplorerRightClickCustom
+--- PASS: TestV23ExplorerRightClickCustom (0.08s)
+=== RUN   TestV23EditorMenuIconsDistinct
+--- PASS: TestV23EditorMenuIconsDistinct (0.10s)
+=== RUN   TestV23MenuFocusAutoScrollsIntoView
+--- PASS: TestV23MenuFocusAutoScrollsIntoView (0.00s)
+=== RUN   TestV23SubmenuScrollsWithFocus
+--- PASS: TestV23SubmenuScrollsWithFocus (0.00s)
+=== RUN   TestV26RightClickKeepsNodeExpanded
+--- PASS: TestV26RightClickKeepsNodeExpanded (0.13s)
+=== RUN   TestV26SubmenuScreenRect
+--- PASS: TestV26SubmenuScreenRect (0.00s)
+=== RUN   TestV26TableMenuNoDuplicates
+--- PASS: TestV26TableMenuNoDuplicates (0.01s)
+=== RUN   TestV26ColumnGroupMenu
+--- PASS: TestV26ColumnGroupMenu (0.00s)
+=== RUN   TestV26CollapseSubtreeKeepsAncestors
+--- PASS: TestV26CollapseSubtreeKeepsAncestors (0.00s)
+=== RUN   TestV27MenuHeaderAndSections
+--- PASS: TestV27MenuHeaderAndSections (0.18s)
+=== RUN   TestV27KeyboardSkipsSectionRows
+--- PASS: TestV27KeyboardSkipsSectionRows (0.00s)
+=== RUN   TestMenuHoverClearsWithoutStickyState
+--- PASS: TestMenuHoverClearsWithoutStickyState (0.00s)
+=== RUN   TestClosesContextMenuOnNativeInput
+--- PASS: TestClosesContextMenuOnNativeInput (0.00s)
+=== RUN   TestMenuCompactMetricsAndFitsWorkArea
+--- PASS: TestMenuCompactMetricsAndFitsWorkArea (0.00s)
+=== RUN   TestCategoryMenuHeaderLoadStates
+--- PASS: TestCategoryMenuHeaderLoadStates (0.00s)
+=== RUN   TestTableStructureMenuItemsComplete
+--- PASS: TestTableStructureMenuItemsComplete (0.09s)
+=== RUN   TestSchemaAndCategoryMenusDropCollapseSubtree
+--- PASS: TestSchemaAndCategoryMenusDropCollapseSubtree (0.00s)
+=== RUN   TestReviewAssetCardButtonClicks
+--- PASS: TestReviewAssetCardButtonClicks (0.02s)
+=== RUN   TestReviewAssetCategoryDispatch
+--- PASS: TestReviewAssetCategoryDispatch (0.01s)
+=== RUN   TestReviewAssetLastCardReachable
+--- PASS: TestReviewAssetLastCardReachable (0.02s)
+=== RUN   TestReviewSQLShowsCurrentTabAfterAddingMany
+    night_integration_windows_test.go:138: width 760: missing tab navigation
+--- FAIL: TestReviewSQLShowsCurrentTabAfterAddingMany (0.03s)
+=== RUN   TestReviewSQLTargetShowsDatabaseAndReadOnly
+--- PASS: TestReviewSQLTargetShowsDatabaseAndReadOnly (0.00s)
+=== RUN   TestReviewAPIRequestDetailsKeepsEditingAndSaving
+--- PASS: TestReviewAPIRequestDetailsKeepsEditingAndSaving (0.03s)
+=== RUN   TestBufferedPaintRespectsDirtyBoundsAndClipping
+--- PASS: TestBufferedPaintRespectsDirtyBoundsAndClipping (0.00s)
+=== RUN   TestHoverOnlyInvalidatesChangedRegions
+--- PASS: TestHoverOnlyInvalidatesChangedRegions (0.00s)
+=== RUN   TestV28CatalogSQLVariants
+--- PASS: TestV28CatalogSQLVariants (0.00s)
+=== RUN   TestV28XLSXWriter
+--- PASS: TestV28XLSXWriter (0.00s)
+=== RUN   TestV28Phase2MenuItemsEnabled
+--- PASS: TestV28Phase2MenuItemsEnabled (0.00s)
+=== RUN   TestPhaseCloseoutReviewColumnSearchKeepsColumnSelected
+--- PASS: TestPhaseCloseoutReviewColumnSearchKeepsColumnSelected (0.00s)
+=== RUN   TestPhaseCloseoutReviewCancelBeforeTransactionDoesNotClaimRollback
+--- PASS: TestPhaseCloseoutReviewCancelBeforeTransactionDoesNotClaimRollback (0.00s)
+=== RUN   TestPhaseFollowupColumnHitRequiresMatchingParent
+--- PASS: TestPhaseFollowupColumnHitRequiresMatchingParent (0.00s)
+=== RUN   TestPhaseFollowupSourceChangedSinceWizardPreviewRequiresNewApproval
+--- PASS: TestPhaseFollowupSourceChangedSinceWizardPreviewRequiresNewApproval (0.03s)
+=== RUN   TestPhaseThirdReviewConnectionChangeRequiresNewApproval
+--- PASS: TestPhaseThirdReviewConnectionChangeRequiresNewApproval (0.03s)
+=== RUN   TestPhaseThirdReviewCaseSensitiveColumnFallback
+--- PASS: TestPhaseThirdReviewCaseSensitiveColumnFallback (0.01s)
+=== RUN   TestPopupFirstFrameRendersBeforeShow
+--- PASS: TestPopupFirstFrameRendersBeforeShow (0.00s)
+=== RUN   TestDisableWindowTransitionsSafeWithoutDWM
+--- PASS: TestDisableWindowTransitionsSafeWithoutDWM (0.00s)
+=== RUN   TestV10PopupLifecycle
+--- PASS: TestV10PopupLifecycle (0.07s)
+=== RUN   TestD21WindowStyleClipsChildWindows
+--- PASS: TestD21WindowStyleClipsChildWindows (0.00s)
+=== RUN   TestD21PaintBufferSameSizeDedup
+--- PASS: TestD21PaintBufferSameSizeDedup (0.00s)
+=== RUN   TestD21HoverWalkingBlankAndScintilla
+--- PASS: TestD21HoverWalkingBlankAndScintilla (0.00s)
+=== RUN   TestD23SplitterClampAndCaptureRecovery
+--- PASS: TestD23SplitterClampAndCaptureRecovery (0.00s)
+=== RUN   TestD24DpiScalingSingleConversion
+--- PASS: TestD24DpiScalingSingleConversion (0.00s)
+=== RUN   TestD24LayoutProportionalAcrossDpi
+--- PASS: TestD24LayoutProportionalAcrossDpi (0.00s)
+=== RUN   TestD24FontFallbackNonZero
+--- PASS: TestD24FontFallbackNonZero (0.00s)
+=== RUN   TestD26BigResultFilterSortExportOrder
+--- PASS: TestD26BigResultFilterSortExportOrder (0.09s)
+=== RUN   TestD26TabSwitchKeepsIndependentView
+--- PASS: TestD26TabSwitchKeepsIndependentView (0.00s)
+=== RUN   TestD27APIRequestSelectionLoadsFields
+--- PASS: TestD27APIRequestSelectionLoadsFields (0.00s)
+=== RUN   TestD29SnapshotStableAgainstDraftChange
+--- PASS: TestD29SnapshotStableAgainstDraftChange (0.00s)
+=== RUN   TestD34ResolveVarsAndMissing
+--- PASS: TestD34ResolveVarsAndMissing (0.00s)
+=== RUN   TestD29MaskedValue
+--- PASS: TestD29MaskedValue (0.00s)
+=== RUN   TestD42TwoSessionsIsolated
+--- PASS: TestD42TwoSessionsIsolated (0.00s)
+=== RUN   TestD42InputSubmit
+--- PASS: TestD42InputSubmit (0.00s)
+=== RUN   TestD43OldGenerationDropped
+--- PASS: TestD43OldGenerationDropped (0.00s)
+=== RUN   TestD44MockServiceBoundary
+--- PASS: TestD44MockServiceBoundary (0.00s)
+=== RUN   TestD24ContrastLightLineNumber
+--- PASS: TestD24ContrastLightLineNumber (0.00s)
+=== RUN   TestD48IconScaling
+--- PASS: TestD48IconScaling (0.00s)
+=== RUN   TestV8CompactCountFormat
+--- PASS: TestV8CompactCountFormat (0.00s)
+=== RUN   TestV8ResultTabsAutoFit
+--- PASS: TestV8ResultTabsAutoFit (0.01s)
+=== RUN   TestV7ChartAndPlanHelpers
+--- PASS: TestV7ChartAndPlanHelpers (0.00s)
+=== RUN   TestPostgreSQLColumnSearchRequiresExactParentCase
+--- PASS: TestPostgreSQLColumnSearchRequiresExactParentCase (0.00s)
+=== RUN   TestPostgreSQLColumnSearchSeparatesSameNameByExactCaseAndSchema
+=== RUN   TestPostgreSQLColumnSearchSeparatesSameNameByExactCaseAndSchema/case
+=== RUN   TestPostgreSQLColumnSearchSeparatesSameNameByExactCaseAndSchema/schema
+--- PASS: TestPostgreSQLColumnSearchSeparatesSameNameByExactCaseAndSchema (0.00s)
+    --- PASS: TestPostgreSQLColumnSearchSeparatesSameNameByExactCaseAndSchema/case (0.00s)
+    --- PASS: TestPostgreSQLColumnSearchSeparatesSameNameByExactCaseAndSchema/schema (0.00s)
+=== RUN   TestPostgreSQLColumnSearchOpensViewParent
+--- PASS: TestPostgreSQLColumnSearchOpensViewParent (0.00s)
+=== RUN   TestPostgreSQLColumnSearchOIDMismatchDoesNotFallBackToName
+--- PASS: TestPostgreSQLColumnSearchOIDMismatchDoesNotFallBackToName (0.00s)
+=== RUN   TestPostgreSQLColumnSearchPagesUntilExactParent
+--- PASS: TestPostgreSQLColumnSearchPagesUntilExactParent (0.00s)
+=== RUN   TestSearchNavigationLoadsPagedTableAndSelects
+--- PASS: TestSearchNavigationLoadsPagedTableAndSelects (0.00s)
+=== RUN   TestFindLoadedSearchNodeUsesSchemaAndOID
+--- PASS: TestFindLoadedSearchNodeUsesSchemaAndOID (0.00s)
+=== RUN   TestParseSearchQualifiedIdentity
+--- PASS: TestParseSearchQualifiedIdentity (0.00s)
+=== RUN   TestV11CollapsedSidebarFreesWidth
+--- PASS: TestV11CollapsedSidebarFreesWidth (0.00s)
+=== RUN   TestV11SidebarDefaultsAndManualToggle
+--- PASS: TestV11SidebarDefaultsAndManualToggle (0.00s)
+=== RUN   TestV11LeftSidebarToggle
+--- PASS: TestV11LeftSidebarToggle (0.00s)
+=== RUN   TestV11DrawerWidthClamp
+--- PASS: TestV11DrawerWidthClamp (0.00s)
+=== RUN   TestSlimPolishReviewGridDragDoesNotCrossTabs
+--- PASS: TestSlimPolishReviewGridDragDoesNotCrossTabs (0.00s)
+=== RUN   TestSlimPolishReviewGridHoverClearsInsideParent
+--- PASS: TestSlimPolishReviewGridHoverClearsInsideParent (0.00s)
+=== RUN   TestResultGridScrollbarConsumesMouseWithoutSelection
+--- PASS: TestResultGridScrollbarConsumesMouseWithoutSelection (0.01s)
+=== RUN   TestResultGridSlimScrollbarMetrics
+--- PASS: TestResultGridSlimScrollbarMetrics (0.02s)
+=== RUN   TestSlimScrollbarsAttachResizeAndVisibility
+--- PASS: TestSlimScrollbarsAttachResizeAndVisibility (0.03s)
+=== RUN   TestSlimScrollBarCoreLargeContentAndTrackClick
+--- PASS: TestSlimScrollBarCoreLargeContentAndTrackClick (0.00s)
+=== RUN   TestSlimScrollBarCoreHiddenWhenContentFits
+--- PASS: TestSlimScrollBarCoreHiddenWhenContentFits (0.00s)
+=== RUN   TestCalcThumbGeometryBounds
+--- PASS: TestCalcThumbGeometryBounds (0.00s)
+=== RUN   TestDragOffsetToPos
+--- PASS: TestDragOffsetToPos (0.00s)
+=== RUN   TestIconSmoothingBlendsEdgesAndReusesBitmap
+--- PASS: TestIconSmoothingBlendsEdgesAndReusesBitmap (0.00s)
+=== RUN   TestNativeFontRequestsClearType
+--- PASS: TestNativeFontRequestsClearType (0.00s)
+=== RUN   TestSQLCompletionNativeTypingAndKeyboard
+--- PASS: TestSQLCompletionNativeTypingAndKeyboard (0.09s)
+=== RUN   TestSQLCompletionLargeScriptOnBackgroundParser
+--- PASS: TestSQLCompletionLargeScriptOnBackgroundParser (0.10s)
+=== RUN   TestSQLCompletionLazyBoundMetadataAndTabIsolation
+--- PASS: TestSQLCompletionLazyBoundMetadataAndTabIsolation (0.25s)
+=== RUN   TestSQLEditorShot
+    sql_editor_shot_windows_test.go:35: set GLM_EDITOR_SHOT to save editor renderings
+--- SKIP: TestSQLEditorShot (0.00s)
+=== RUN   TestV13SQLEmptyLayoutAndCreate
+--- PASS: TestV13SQLEmptyLayoutAndCreate (0.02s)
+=== RUN   TestExplorerDialectTemplates
+--- PASS: TestExplorerDialectTemplates (0.00s)
+=== RUN   TestConnDialogMSSQLDriver
+--- PASS: TestConnDialogMSSQLDriver (0.00s)
+=== RUN   TestExplorerMSSQLAssetExpand
+--- PASS: TestExplorerMSSQLAssetExpand (0.01s)
+=== RUN   TestLiveMSSQLObjectBrowser
+    sql_explorer_mssql_windows_test.go:213: set OPSTOOL_MSSQL_LIVE=1 to run the SQL Server workbench check
+--- SKIP: TestLiveMSSQLObjectBrowser (0.00s)
+=== RUN   TestExplorerShot
+    sql_explorer_mssql_windows_test.go:319: GLM_EXPLORER_SHOT 未设置
+--- SKIP: TestExplorerShot (0.00s)
+=== RUN   TestV4SelectionSpansFullRow
+--- PASS: TestV4SelectionSpansFullRow (0.01s)
+=== RUN   TestV4ScrollbarsAppearAndClamp
+--- PASS: TestV4ScrollbarsAppearAndClamp (0.02s)
+=== RUN   TestV4BadgePaddingAndDotSize
+--- PASS: TestV4BadgePaddingAndDotSize (0.01s)
+=== RUN   TestV4ScrollbarDragAndPaging
+--- PASS: TestV4ScrollbarDragAndPaging (0.01s)
+=== RUN   TestV4HorizontalWheelAndClamp
+--- PASS: TestV4HorizontalWheelAndClamp (0.00s)
+=== RUN   TestV4TextInkCentered
+--- PASS: TestV4TextInkCentered (0.01s)
+=== RUN   TestV4RowIconTextCentered
+--- PASS: TestV4RowIconTextCentered (0.02s)
+=== RUN   TestV4IconGridGeometry
+--- PASS: TestV4IconGridGeometry (0.05s)
+=== RUN   TestV4ExplorerShot
+    sql_explorer_v4_shot_windows_test.go:22: GLM_EXPLORER_V4_SHOT 未设置
+--- SKIP: TestV4ExplorerShot (0.00s)
+=== RUN   TestV4PanelGeometry
+--- PASS: TestV4PanelGeometry (0.00s)
+=== RUN   TestV4PaletteTokens
+--- PASS: TestV4PaletteTokens (0.00s)
+=== RUN   TestV4DriverBadges
+--- PASS: TestV4DriverBadges (0.00s)
+=== RUN   TestV4CountFormatting
+--- PASS: TestV4CountFormatting (0.00s)
+=== RUN   TestV4RowsFilteringAndEmpty
+--- PASS: TestV4RowsFilteringAndEmpty (0.00s)
+=== RUN   TestV4FavoritesAndHistory
+--- PASS: TestV4FavoritesAndHistory (0.00s)
+=== RUN   TestV4PaintHitsAndPixels
+--- PASS: TestV4PaintHitsAndPixels (0.00s)
+=== RUN   TestV4DarkAndHighDPI
+--- PASS: TestV4DarkAndHighDPI (0.02s)
+=== RUN   TestV4ExpandableRowTogglesOnClickAndDoubleClick
+--- PASS: TestV4ExpandableRowTogglesOnClickAndDoubleClick (0.00s)
+=== RUN   TestV4CountPillHiddenWhenEmpty
+--- PASS: TestV4CountPillHiddenWhenEmpty (0.00s)
+=== RUN   TestV5TableHeadGradient
+--- PASS: TestV5TableHeadGradient (0.00s)
+=== RUN   TestSQLExplorerSidebarPagingSearchAndIsolation
+--- PASS: TestSQLExplorerSidebarPagingSearchAndIsolation (0.12s)
+=== RUN   TestSQLFormatCurrentSQLAndUndo
+--- PASS: TestSQLFormatCurrentSQLAndUndo (0.06s)
+=== RUN   TestSQLFormatSelectionOnly
+--- PASS: TestSQLFormatSelectionOnly (0.07s)
+=== RUN   TestSQLFormatUnsupportedKeepsText
+--- PASS: TestSQLFormatUnsupportedKeepsText (0.05s)
+=== RUN   TestSQLLineNumberGutterGrowsForTenThousandLines
+--- PASS: TestSQLLineNumberGutterGrowsForTenThousandLines (0.05s)
+=== RUN   TestSQLEOLAndEncodingReadouts
+--- PASS: TestSQLEOLAndEncodingReadouts (0.08s)
+=== RUN   TestSQLEditorAutoIndentsNativeEnter
+--- PASS: TestSQLEditorAutoIndentsNativeEnter (0.06s)
+=== RUN   TestV13NextQueryTabTitle
+--- PASS: TestV13NextQueryTabTitle (0.00s)
+=== RUN   TestV13SessionDirtyBaseline
+--- PASS: TestV13SessionDirtyBaseline (0.00s)
+=== RUN   TestV13BlankTabBindsTreeContextAtomically
+--- PASS: TestV13BlankTabBindsTreeContextAtomically (0.00s)
+=== RUN   TestV13ToolbarConnKeepsDatabaseAndTree
+--- PASS: TestV13ToolbarConnKeepsDatabaseAndTree (0.00s)
+=== RUN   TestApplyThemeAtomicShortCircuitAndDirty
+--- PASS: TestApplyThemeAtomicShortCircuitAndDirty (0.00s)
+=== RUN   TestApplyThemeAtomicFreezeAndRedrawOrder
+--- PASS: TestApplyThemeAtomicFreezeAndRedrawOrder (0.02s)
+=== RUN   TestMainWindowClipsChildrenAndSiblings
+--- PASS: TestMainWindowClipsChildrenAndSiblings (0.00s)
+=== RUN   TestLightThemeContrastThresholds
+--- PASS: TestLightThemeContrastThresholds (0.00s)
+=== RUN   TestTabRightSlotStatesMutuallyExclusive
+=== RUN   TestTabRightSlotStatesMutuallyExclusive/clean-active
+=== RUN   TestTabRightSlotStatesMutuallyExclusive/clean-inactive
+=== RUN   TestTabRightSlotStatesMutuallyExclusive/clean-hover
+=== RUN   TestTabRightSlotStatesMutuallyExclusive/dirty-active
+=== RUN   TestTabRightSlotStatesMutuallyExclusive/dirty-inactive
+=== RUN   TestTabRightSlotStatesMutuallyExclusive/dirty-hover
+--- PASS: TestTabRightSlotStatesMutuallyExclusive (0.00s)
+    --- PASS: TestTabRightSlotStatesMutuallyExclusive/clean-active (0.00s)
+    --- PASS: TestTabRightSlotStatesMutuallyExclusive/clean-inactive (0.00s)
+    --- PASS: TestTabRightSlotStatesMutuallyExclusive/clean-hover (0.00s)
+    --- PASS: TestTabRightSlotStatesMutuallyExclusive/dirty-active (0.00s)
+    --- PASS: TestTabRightSlotStatesMutuallyExclusive/dirty-inactive (0.00s)
+    --- PASS: TestTabRightSlotStatesMutuallyExclusive/dirty-hover (0.00s)
+=== RUN   TestV6ToolbarStatusSinglePrefix
+--- PASS: TestV6ToolbarStatusSinglePrefix (0.01s)
+=== RUN   TestV6ToolPopupItemsAndChoose
+--- PASS: TestV6ToolPopupItemsAndChoose (0.00s)
+=== RUN   TestV6ChipNotInteractive
+--- PASS: TestV6ChipNotInteractive (0.00s)
+=== RUN   TestTopBarPrototypeGeometry
+=== RUN   TestTopBarPrototypeGeometry/dpi96
+=== RUN   TestTopBarPrototypeGeometry/dpi120
+=== RUN   TestTopBarPrototypeGeometry/dpi144
+=== RUN   TestTopBarPrototypeGeometry/dpi192
+--- PASS: TestTopBarPrototypeGeometry (0.01s)
+    --- PASS: TestTopBarPrototypeGeometry/dpi96 (0.00s)
+    --- PASS: TestTopBarPrototypeGeometry/dpi120 (0.00s)
+    --- PASS: TestTopBarPrototypeGeometry/dpi144 (0.00s)
+    --- PASS: TestTopBarPrototypeGeometry/dpi192 (0.00s)
+=== RUN   TestTopBarCloseHoverInk
+--- PASS: TestTopBarCloseHoverInk (0.01s)
+=== RUN   TestTopBarModuleLabelsRenderInFull
+=== RUN   TestTopBarModuleLabelsRenderInFull/100%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/100%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/125%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/125%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/150%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/150%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/200%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/200%-1000
+--- PASS: TestTopBarModuleLabelsRenderInFull (0.10s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/100%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/100%-1000 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/125%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/125%-1000 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/150%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/150%-1000 (0.02s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/200%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/200%-1000 (0.01s)
+=== RUN   TestTopBarHitOwnership
+--- PASS: TestTopBarHitOwnership (0.00s)
+=== RUN   TestTopBarNarrowKeyboardModules
+--- PASS: TestTopBarNarrowKeyboardModules (0.01s)
+=== RUN   TestTopBarModuleSwitchFocusRestore
+--- PASS: TestTopBarModuleSwitchFocusRestore (0.01s)
+=== RUN   TestTopBarShot
+    topbar_shot_windows_test.go:23: GLM_TOPBAR_SHOT 未设置
+--- SKIP: TestTopBarShot (0.00s)
+=== RUN   TestTopBarControlsStayInsideCompactAndWideWindows
+--- PASS: TestTopBarControlsStayInsideCompactAndWideWindows (0.00s)
+=== RUN   TestTopBarFolderOutlineIsClosedAtEveryDPI
+--- PASS: TestTopBarFolderOutlineIsClosedAtEveryDPI (0.00s)
+=== RUN   TestFollowupAuditClickUsesPaintedRecord
+--- PASS: TestFollowupAuditClickUsesPaintedRecord (0.00s)
+=== RUN   TestFollowupAuditFilterDoesNotSwitchRecords
+--- PASS: TestFollowupAuditFilterDoesNotSwitchRecords (0.00s)
+=== RUN   TestFollowupAuditDistinctSameNameRecords
+--- PASS: TestFollowupAuditDistinctSameNameRecords (0.00s)
+=== RUN   TestFollowupAuditCompactKeyboardOpenAndClose
+--- PASS: TestFollowupAuditCompactKeyboardOpenAndClose (0.01s)
+=== RUN   TestFollowupSQLHistoryUsesSeparateAction
+--- PASS: TestFollowupSQLHistoryUsesSeparateAction (0.00s)
+=== RUN   TestFollowupResultRowCopyTextLongCN
+--- PASS: TestFollowupResultRowCopyTextLongCN (0.00s)
+=== RUN   TestFollowupCopyNullVsEmpty
+--- PASS: TestFollowupCopyNullVsEmpty (0.00s)
+=== RUN   TestFollowupCopyUsesSortedFilteredRow
+--- PASS: TestFollowupCopyUsesSortedFilteredRow (0.00s)
+=== RUN   TestFollowupCopyMultiTabUsesCurrent
+--- PASS: TestFollowupCopyMultiTabUsesCurrent (0.00s)
+=== RUN   TestFollowupSelectionGoneAfterResultReplace
+--- PASS: TestFollowupSelectionGoneAfterResultReplace (0.00s)
+=== RUN   TestFollowupCopyBlockedOnMessagesTab
+--- PASS: TestFollowupCopyBlockedOnMessagesTab (0.00s)
+=== RUN   TestFollowupCopySuccessWritesText
+--- PASS: TestFollowupCopySuccessWritesText (0.00s)
+=== RUN   TestFollowupCopyFailureReturnsFalse
+--- PASS: TestFollowupCopyFailureReturnsFalse (0.00s)
+=== RUN   TestFollowupCopyActionNoSelectionFeedback
+--- PASS: TestFollowupCopyActionNoSelectionFeedback (0.00s)
+=== RUN   TestFollowupCopyDoesNotRunSQL
+--- PASS: TestFollowupCopyDoesNotRunSQL (0.00s)
+=== RUN   TestFollowupCopyThroughButtonEnter
+--- PASS: TestFollowupCopyThroughButtonEnter (0.00s)
+=== RUN   TestFollowupInspectorButtonRendersWhenSelected
+--- PASS: TestFollowupInspectorButtonRendersWhenSelected (0.25s)
+=== RUN   TestNight30G59CloseAuditsLiveTransfers
+    ui_night30_modules_closeaudit_windows_test.go:178: canceled in-flight SFTP after 65536 bytes, preserved existing file, and reopened both terminal audit records
+--- PASS: TestNight30G59CloseAuditsLiveTransfers (0.05s)
+=== RUN   TestN30DPISameFrame
+--- PASS: TestN30DPISameFrame (0.00s)
+=== RUN   TestN30DPINegativeInvariant
+--- PASS: TestN30DPINegativeInvariant (0.00s)
+=== RUN   TestN30DPIPxMonotonic
+--- PASS: TestN30DPIPxMonotonic (0.00s)
+=== RUN   TestN30FocusClampAfterShrink
+--- PASS: TestN30FocusClampAfterShrink (0.00s)
+=== RUN   TestN30FocusClampPreservesNoControlFocus
+--- PASS: TestN30FocusClampPreservesNoControlFocus (0.00s)
+=== RUN   TestN30FocusClampPreserves
+--- PASS: TestN30FocusClampPreserves (0.00s)
+=== RUN   TestN30MouseSelectedRowCopyAfterRepaint
+--- PASS: TestN30MouseSelectedRowCopyAfterRepaint (0.00s)
+=== RUN   TestN02G114RequestRowOrderAndFocus
+--- PASS: TestN02G114RequestRowOrderAndFocus (0.00s)
+=== RUN   TestN02G114URLWrapKeepsHit
+--- PASS: TestN02G114URLWrapKeepsHit (0.00s)
+=== RUN   TestN02G115SaveAvailabilityGate
+--- PASS: TestN02G115SaveAvailabilityGate (0.00s)
+=== RUN   TestN02G115SaveFocusLabel
+--- PASS: TestN02G115SaveFocusLabel (0.00s)
+=== RUN   TestN02G116EnvSelectLongNameAndFixed
+--- PASS: TestN02G116EnvSelectLongNameAndFixed (0.00s)
+=== RUN   TestN02G117DetailsToggleAndClose
+--- PASS: TestN02G117DetailsToggleAndClose (0.00s)
+=== RUN   TestN02G118LongURLAndSidebarRowsClipped
+--- PASS: TestN02G118LongURLAndSidebarRowsClipped (0.00s)
+=== RUN   TestN02G119APIStateRendering
+--- PASS: TestN02G119APIStateRendering (0.00s)
+=== RUN   TestN02G121SSHBodyAnchorsAndMinInput
+--- PASS: TestN02G121SSHBodyAnchorsAndMinInput (0.00s)
+=== RUN   TestN02G122LiveGateWithdrawsActions
+--- PASS: TestN02G122LiveGateWithdrawsActions (0.00s)
+=== RUN   TestN02G123FingerprintCardLayering
+--- PASS: TestN02G123FingerprintCardLayering (0.00s)
+=== RUN   TestN02G124SFTPDrawerCoVisible
+--- PASS: TestN02G124SFTPDrawerCoVisible (0.00s)
+=== RUN   TestN02G126TraceToolbarPriority
+--- PASS: TestN02G126TraceToolbarPriority (0.00s)
+=== RUN   TestN02G127TraceAuditDetailExposure
+--- PASS: TestN02G127TraceAuditDetailExposure (0.00s)
+=== RUN   TestN02G128AuditFilterAndEmptyRecovery
+--- PASS: TestN02G128AuditFilterAndEmptyRecovery (0.00s)
+=== RUN   TestN02G129CompactListFocus
+--- PASS: TestN02G129CompactListFocus (0.00s)
+=== RUN   TestN02G131AssetFilterActionsUnwired
+    ui_night_modules_n02_windows_test.go:577: inv-kind-pick/inv-env-pick 已被 dispatch 接线（Codex 已合并）
+--- PASS: TestN02G131AssetFilterActionsUnwired (0.00s)
+=== RUN   TestN02G132AssetFilterEquivalentPath
+--- PASS: TestN02G132AssetFilterEquivalentPath (0.00s)
+=== RUN   TestN02G133AssetCardsBeyondFirstScreen
+--- PASS: TestN02G133AssetCardsBeyondFirstScreen (0.00s)
+=== RUN   TestN02G134AssetSelectEditNew
+--- PASS: TestN02G134AssetSelectEditNew (0.00s)
+=== RUN   TestN02G135AssetCardOverflowBounds
+--- PASS: TestN02G135AssetCardOverflowBounds (0.00s)
+=== RUN   TestN04G141ActionMatrixCoverage
+--- PASS: TestN04G141ActionMatrixCoverage (0.00s)
+=== RUN   TestN04G142CollectionSearchSwitchScroll
+    ui_night_modules_n04_windows_test.go:109: 紧凑窗侧栏滚动上限=0（内容未超视口）
+--- PASS: TestN04G142CollectionSearchSwitchScroll (0.00s)
+=== RUN   TestN04G143EditStateAcrossTabs
+--- PASS: TestN04G143EditStateAcrossTabs (0.00s)
+=== RUN   TestN04G144EnvSwitchAndVarStates
+--- PASS: TestN04G144EnvSwitchAndVarStates (0.00s)
+=== RUN   TestN04G146MockSendCancelStates
+--- PASS: TestN04G146MockSendCancelStates (0.60s)
+=== RUN   TestN04G147AuthModalFlow
+--- PASS: TestN04G147AuthModalFlow (0.00s)
+=== RUN   TestN04G148LateResponseDiscarded
+--- PASS: TestN04G148LateResponseDiscarded (0.00s)
+=== RUN   TestN04G149ResponseMaskingTruncationTiming
+--- PASS: TestN04G149ResponseMaskingTruncationTiming (0.00s)
+=== RUN   TestN04G151HostFormAndTabFocus
+--- PASS: TestN04G151HostFormAndTabFocus (0.00s)
+=== RUN   TestN04G152FingerprintChangedBlocked
+--- PASS: TestN04G152FingerprintChangedBlocked (0.00s)
+=== RUN   TestN04G153DisconnectReconnectSwitch
+--- PASS: TestN04G153DisconnectReconnectSwitch (0.00s)
+=== RUN   TestN04G154TerminalWrapAndLongTitle
+--- PASS: TestN04G154TerminalWrapAndLongTitle (0.00s)
+=== RUN   TestN04G156SFTPInputIsolation
+--- PASS: TestN04G156SFTPInputIsolation (0.00s)
+=== RUN   TestN04G157SFTPCnEmptyRefreshFail
+--- PASS: TestN04G157SFTPCnEmptyRefreshFail (0.00s)
+=== RUN   TestN04G158DownloadProgressClose
+--- PASS: TestN04G158DownloadProgressClose (0.00s)
+=== RUN   TestN04G159CancelFailRecovery
+--- PASS: TestN04G159CancelFailRecovery (0.00s)
+=== RUN   TestN04G161TraceThresholdCycle
+--- PASS: TestN04G161TraceThresholdCycle (0.00s)
+=== RUN   TestN04G162TraceRowsMirrorHistory
+--- PASS: TestN04G162TraceRowsMirrorHistory (0.00s)
+=== RUN   TestN04G163AuditManyEntriesVisible
+--- PASS: TestN04G163AuditManyEntriesVisible (0.00s)
+=== RUN   TestN04G164AssetsSearchEmptySelection
+--- PASS: TestN04G164AssetsSearchEmptySelection (0.00s)
+=== RUN   TestN04G165ConnDialogContract
+--- PASS: TestN04G165ConnDialogContract (0.00s)
+=== RUN   TestN04G166DPIAnchorsScale
+--- PASS: TestN04G166DPIAnchorsScale (0.00s)
+=== RUN   TestN04G167DarkThemePaintMatrix
+--- PASS: TestN04G167DarkThemePaintMatrix (0.00s)
+=== RUN   TestN06G171FocusChainInventory
+--- PASS: TestN06G171FocusChainInventory (0.00s)
+=== RUN   TestN06G172SidebarKeyboardNav
+--- PASS: TestN06G172SidebarKeyboardNav (0.00s)
+=== RUN   TestN06G173RequestRowFocusSequence
+--- PASS: TestN06G173RequestRowFocusSequence (0.00s)
+=== RUN   TestN06G174SendCancelFocusSwap
+--- PASS: TestN06G174SendCancelFocusSwap (0.00s)
+=== RUN   TestN06G176AuthModalFocusScope
+--- PASS: TestN06G176AuthModalFocusScope (0.00s)
+=== RUN   TestN06G177AuthStyleSwitchKeepsField
+--- PASS: TestN06G177AuthStyleSwitchKeepsField (0.00s)
+=== RUN   TestN06G178DetailsOpenCloseFocus
+--- PASS: TestN06G178DetailsOpenCloseFocus (0.00s)
+=== RUN   TestN06G179DisabledReadableNames
+--- PASS: TestN06G179DisabledReadableNames (0.00s)
+=== RUN   TestN06G180SmallWindowDPIFocusRects
+--- PASS: TestN06G180SmallWindowDPIFocusRects (0.00s)
+=== RUN   TestN06G181SSHFocusOrder
+--- PASS: TestN06G181SSHFocusOrder (0.00s)
+=== RUN   TestN06G183HostFormCancelPolicy
+--- PASS: TestN06G183HostFormCancelPolicy (0.00s)
+=== RUN   TestN06G184FingerprintModalScope
+--- PASS: TestN06G184FingerprintModalScope (0.00s)
+=== RUN   TestN06G185SFTPKeyboardReachable
+--- PASS: TestN06G185SFTPKeyboardReachable (0.00s)
+=== RUN   TestN06G186TraceCompactFocusOrder
+--- PASS: TestN06G186TraceCompactFocusOrder (0.00s)
+=== RUN   TestN06G187AuditEmptyFocusReturn
+--- PASS: TestN06G187AuditEmptyFocusReturn (0.00s)
+=== RUN   TestN06G188RowSelectionSemantics
+--- PASS: TestN06G188RowSelectionSemantics (0.00s)
+=== RUN   TestN06G189UniqueFocusLabels
+--- PASS: TestN06G189UniqueFocusLabels (0.00s)
+=== RUN   TestN06G196DarkFocusContrast
+--- PASS: TestN06G196DarkFocusContrast (0.00s)
+=== RUN   TestN06G197CJKInputCompose
+--- PASS: TestN06G197CJKInputCompose (0.00s)
+=== RUN   TestN06G191AssetFocusConsistency
+--- PASS: TestN06G191AssetFocusConsistency (0.00s)
+=== RUN   TestN06G192AssetScrollReachabilityPlan
+--- PASS: TestN06G192AssetScrollReachabilityPlan (0.00s)
+=== RUN   TestN06G193ConnDialogFocusRegistry
+--- PASS: TestN06G193ConnDialogFocusRegistry (0.00s)
+=== RUN   TestN06G194ConnTestAndMaskedCredentials
+--- PASS: TestN06G194ConnTestAndMaskedCredentials (0.00s)
+=== RUN   TestN08G202APIEmptyStates
+--- PASS: TestN08G202APIEmptyStates (0.00s)
+=== RUN   TestN08G203PendingAcrossSwitches
+--- PASS: TestN08G203PendingAcrossSwitches (0.00s)
+=== RUN   TestN08G204NonSuccessLayouts
+--- PASS: TestN08G204NonSuccessLayouts (0.02s)
+=== RUN   TestN08G205RecoveryAfterFailures
+--- PASS: TestN08G205RecoveryAfterFailures (0.91s)
+=== RUN   TestN08G206VarFailuresAndSecretVars
+--- PASS: TestN08G206VarFailuresAndSecretVars (0.00s)
+=== RUN   TestN08G207SecretsNeverEcho
+--- PASS: TestN08G207SecretsNeverEcho (0.00s)
+=== RUN   TestN08G208LongValuesBrowse
+--- PASS: TestN08G208LongValuesBrowse (0.00s)
+=== RUN   TestN08G209SlowResponseDeterministic
+--- PASS: TestN08G209SlowResponseDeterministic (2.00s)
+=== RUN   TestN08G211SSHEmptyStates
+--- PASS: TestN08G211SSHEmptyStates (0.01s)
+=== RUN   TestN08G212SessionLabelsDuringTransitions
+--- PASS: TestN08G212SessionLabelsDuringTransitions (0.00s)
+=== RUN   TestN08G213PromptCancelRecovery
+--- PASS: TestN08G213PromptCancelRecovery (0.00s)
+=== RUN   TestN08G214TerminalLongOutputAndError
+--- PASS: TestN08G214TerminalLongOutputAndError (0.00s)
+=== RUN   TestN08G216SFTPErrorPaths
+--- PASS: TestN08G216SFTPErrorPaths (0.00s)
+=== RUN   TestN08G217SFTPBusyScope
+--- PASS: TestN08G217SFTPBusyScope (0.00s)
+=== RUN   TestN08G218TransferStateMachine
+--- PASS: TestN08G218TransferStateMachine (0.00s)
+=== RUN   TestN08G219DisconnectDrawerRestore
+--- PASS: TestN08G219DisconnectDrawerRestore (0.00s)
+=== RUN   TestN08G221EmptyVsNoMatchVsError
+--- PASS: TestN08G221EmptyVsNoMatchVsError (0.00s)
+=== RUN   TestN08G222LongTextMissingFieldsOrder
+--- PASS: TestN08G222LongTextMissingFieldsOrder (0.00s)
+=== RUN   TestN08G223AssetsZeroItems
+--- PASS: TestN08G223AssetsZeroItems (0.00s)
+=== RUN   TestN08G224ConnDialogInputRetention
+--- PASS: TestN08G224ConnDialogInputRetention (0.00s)
+=== RUN   TestN08G226DarkNarrowErrorStates
+--- PASS: TestN08G226DarkNarrowErrorStates (0.00s)
+=== RUN   TestN08G227WaitFailCancelDistinction
+--- PASS: TestN08G227WaitFailCancelDistinction (0.00s)
+=== RUN   TestN10G236APIClosedLoop
+--- PASS: TestN10G236APIClosedLoop (0.30s)
+=== RUN   TestN10G237ResponseDetailProvenance
+--- PASS: TestN10G237ResponseDetailProvenance (0.00s)
+=== RUN   TestN10G238LongURLNarrowFocusReach
+--- PASS: TestN10G238LongURLNarrowFocusReach (0.00s)
+=== RUN   TestN10G241SSHWalkthrough
+--- PASS: TestN10G241SSHWalkthrough (0.00s)
+=== RUN   TestN10G242FingerprintStatesFinal
+--- PASS: TestN10G242FingerprintStatesFinal (0.00s)
+=== RUN   TestN10G243SFTPWalkthroughFinal
+--- PASS: TestN10G243SFTPWalkthroughFinal (0.00s)
+=== RUN   TestN10G244CompactFocusStability
+--- PASS: TestN10G244CompactFocusStability (0.00s)
+=== RUN   TestN10G249AssetPickWiringStatus
+    ui_night_modules_n10_windows_test.go:247: G249：dispatch 已接线（Codex 已合并），分类/环境行点击生效
+--- PASS: TestN10G249AssetPickWiringStatus (0.00s)
+=== RUN   TestN10G250NoRedundantExplanations
+--- PASS: TestN10G250NoRedundantExplanations (0.00s)
+=== RUN   TestN10G253BusinessStateAssertions
+--- PASS: TestN10G253BusinessStateAssertions (0.00s)
+=== RUN   TestN10G254OwnershipAndActions
+--- PASS: TestN10G254OwnershipAndActions (0.00s)
+=== RUN   TestNightStatusBarTaskMatrix
+--- PASS: TestNightStatusBarTaskMatrix (0.00s)
+=== RUN   TestV1007HandleGetObject
+--- PASS: TestV1007HandleGetObject (0.00s)
+=== RUN   TestV1007NativeProviderABI
+--- PASS: TestV1007NativeProviderABI (0.00s)
+=== RUN   TestV1002G961EntryMapping
+--- PASS: TestV1002G961EntryMapping (0.00s)
+=== RUN   TestV1002G966G967CaretModel
+--- PASS: TestV1002G966G967CaretModel (0.00s)
+=== RUN   TestV1002G970SameNameIndependence
+--- PASS: TestV1002G970SameNameIndependence (0.00s)
+=== RUN   TestV1002G971G973ParamsHeaders
+--- PASS: TestV1002G971G973ParamsHeaders (0.00s)
+=== RUN   TestV1002G975G979DemoSend
+--- PASS: TestV1002G975G979DemoSend (0.30s)
+=== RUN   TestV1008G1111ConnFormFields
+--- PASS: TestV1008G1111ConnFormFields (0.00s)
+=== RUN   TestV1008G1116Validation
+--- PASS: TestV1008G1116Validation (0.00s)
+=== RUN   TestV1008G1120FormVsTestAttribution
+--- PASS: TestV1008G1120FormVsTestAttribution (0.01s)
+=== RUN   TestV1006G1061CopySummaryWired
+    ui_v10_modules_audit_windows_test.go:29: captured="审计 10:00 · SQL · 查询 · t · 成功 · 5 ms"
+--- PASS: TestV1006G1061CopySummaryWired (0.00s)
+=== RUN   TestV1006G1065PreviewLimit
+--- PASS: TestV1006G1065PreviewLimit (0.00s)
+=== RUN   TestV1006G1070FilterPageReset
+--- PASS: TestV1006G1070FilterPageReset (0.00s)
+=== RUN   TestV1010G1166APIEntryReplay
+--- PASS: TestV1010G1166APIEntryReplay (0.30s)
+=== RUN   TestV1010G1169AuditTraceDetailReplay
+--- PASS: TestV1010G1169AuditTraceDetailReplay (0.00s)
+=== RUN   TestV1010G1170AssetLifecycleReplay
+--- PASS: TestV1010G1170AssetLifecycleReplay (0.01s)
+=== RUN   TestV1010G1180AllModuleGates
+--- PASS: TestV1010G1180AllModuleGates (0.00s)
+=== RUN   TestV1004G1011DualServerBytes
+--- PASS: TestV1004G1011DualServerBytes (0.05s)
+=== RUN   TestV1004G1015CancelNoTarget
+--- PASS: TestV1004G1015CancelNoTarget (0.03s)
+=== RUN   TestV1004G1020MultiSessionAttribution
+--- PASS: TestV1004G1020MultiSessionAttribution (0.00s)
+=== RUN   TestV1004G1030TrustAndGate
+--- PASS: TestV1004G1030TrustAndGate (0.00s)
+=== RUN   TestV1004G1040ResourceRelease
+--- PASS: TestV1004G1040ResourceRelease (0.00s)
+=== RUN   TestV1101ExposedChildrenWhitelist
+--- PASS: TestV1101ExposedChildrenWhitelist (0.00s)
+=== RUN   TestV1101RuntimeIDStable
+--- PASS: TestV1101RuntimeIDStable (0.00s)
+=== RUN   TestV1101ScreenRectSingleConversion
+--- PASS: TestV1101ScreenRectSingleConversion (0.00s)
+=== RUN   TestV1101RoleToControlType
+--- PASS: TestV1101RoleToControlType (0.00s)
+=== RUN   TestV11FragmentPointABI
+--- PASS: TestV11FragmentPointABI (0.00s)
+=== RUN   TestV11InvokeRetiresWithRunID
+--- PASS: TestV11InvokeRetiresWithRunID (0.00s)
+=== RUN   TestV1102G1214EchoFixture
+--- PASS: TestV1102G1214EchoFixture (0.01s)
+=== RUN   TestV1102G1216UnicodeClickEdit
+--- PASS: TestV1102G1216UnicodeClickEdit (0.00s)
+=== RUN   TestV1102G1219TabFocusMutex
+--- PASS: TestV1102G1219TabFocusMutex (0.00s)
+=== RUN   TestV1102G1221DupQueryOrder
+--- PASS: TestV1102G1221DupQueryOrder (0.01s)
+=== RUN   TestV1102G1222SameNameDraftRetention
+--- PASS: TestV1102G1222SameNameDraftRetention (0.00s)
+=== RUN   TestV1102G1224JSONBodyRoundtrip
+--- PASS: TestV1102G1224JSONBodyRoundtrip (0.01s)
+=== RUN   TestV1102G1236SingleRequestPerClick
+--- PASS: TestV1102G1236SingleRequestPerClick (0.30s)
+=== RUN   TestV1102G1237SnapshotFrozen
+--- PASS: TestV1102G1237SnapshotFrozen (0.00s)
+=== RUN   TestV1102G1238OutOfOrderResponses
+--- PASS: TestV1102G1238OutOfOrderResponses (0.00s)
+=== RUN   TestV1102G1239CancelTimeoutRetry
+--- PASS: TestV1102G1239CancelTimeoutRetry (2.30s)
+=== RUN   TestV1202G1463WiredEntries
+--- PASS: TestV1202G1463WiredEntries (0.00s)
+=== RUN   TestV1202G1464Fixtures
+--- PASS: TestV1202G1464Fixtures (0.01s)
+=== RUN   TestV1202G1466UnicodeCaretInsert
+--- PASS: TestV1202G1466UnicodeCaretInsert (0.00s)
+=== RUN   TestV1202G1469CompactReachable
+--- PASS: TestV1202G1469CompactReachable (0.00s)
+=== RUN   TestV1202G1471EchoServerReceived
+--- PASS: TestV1202G1471EchoServerReceived (0.00s)
+=== RUN   TestV1202G1472DupQueryOrder
+--- PASS: TestV1202G1472DupQueryOrder (0.00s)
+=== RUN   TestV1202G1473HeadersAndBodyBytes
+--- PASS: TestV1202G1473HeadersAndBodyBytes (0.00s)
+=== RUN   TestV1202G1474MultilineUnicodeDraft
+--- PASS: TestV1202G1474MultilineUnicodeDraft (0.00s)
+=== RUN   TestV1202G1475SameNameOwnership
+--- PASS: TestV1202G1475SameNameOwnership (0.00s)
+=== RUN   TestV1202G1482DarkErrorOkUnavailable
+--- PASS: TestV1202G1482DarkErrorOkUnavailable (0.00s)
+=== RUN   TestV1202G1487KeyboardProbeNoBlanks
+--- PASS: TestV1202G1487KeyboardProbeNoBlanks (0.00s)
+=== RUN   TestV13G1711APIEditDraftReopen
+--- PASS: TestV13G1711APIEditDraftReopen (0.01s)
+=== RUN   TestV13G1761ProtectedSendGate
+--- PASS: TestV13G1761ProtectedSendGate (0.00s)
+=== RUN   TestV13G1811SSHMultiSessionReconnect
+--- PASS: TestV13G1811SSHMultiSessionReconnect (0.00s)
+=== RUN   TestV13G1861SFTPAtomicity
+--- PASS: TestV13G1861SFTPAtomicity (0.03s)
+=== RUN   TestV13G1911AuditCopySafe
+--- PASS: TestV13G1911AuditCopySafe (0.00s)
+=== RUN   TestV13G1961AssetSaveReopen
+--- PASS: TestV13G1961AssetSaveReopen (0.00s)
+=== RUN   TestV13G2011ConcurrentCloseDrill
+--- PASS: TestV13G2011ConcurrentCloseDrill (0.00s)
+=== RUN   TestD5WideTableRealFile
+--- PASS: TestD5WideTableRealFile (0.01s)
+=== RUN   TestD5MidWriteCancelLeavesOldAndNoTemp
+--- PASS: TestD5MidWriteCancelLeavesOldAndNoTemp (0.00s)
+=== RUN   TestD5CommitFailureLockedTargetKeepsOldAndRetries
+--- PASS: TestD5CommitFailureLockedTargetKeepsOldAndRetries (0.01s)
+=== RUN   TestD4DualTargetLateEventsIsolated
+--- PASS: TestD4DualTargetLateEventsIsolated (0.00s)
+=== RUN   TestD4RunIdOwnershipMatrix
+--- PASS: TestD4RunIdOwnershipMatrix (0.00s)
+=== RUN   TestD1SaveCancelKeepsTargetAndFocus
+--- PASS: TestD1SaveCancelKeepsTargetAndFocus (0.00s)
+=== RUN   TestD1SaveOverwriteChangesSha
+--- PASS: TestD1SaveOverwriteChangesSha (0.33s)
+=== RUN   TestD1PagingRefreshKeepsExecTargetAndClamps
+--- PASS: TestD1PagingRefreshKeepsExecTargetAndClamps (0.00s)
+=== RUN   TestD1SearchFilterChineseAndCase
+--- PASS: TestD1SearchFilterChineseAndCase (0.00s)
+=== RUN   TestD1LateBrowseResponseDropped
+--- PASS: TestD1LateBrowseResponseDropped (0.00s)
+=== RUN   TestD6BrowseExecBindingSeparate
+--- PASS: TestD6BrowseExecBindingSeparate (0.00s)
+=== RUN   TestD6FrozenWhileActive
+--- PASS: TestD6FrozenWhileActive (0.00s)
+=== RUN   TestD6RebindAfterStop
+--- PASS: TestD6RebindAfterStop (0.00s)
+=== RUN   TestD6TerminalStatesDistinct
+--- PASS: TestD6TerminalStatesDistinct (0.00s)
+=== RUN   TestD2FindWrapAndUTF8
+--- PASS: TestD2FindWrapAndUTF8 (0.00s)
+=== RUN   TestD2StatementAtCursor
+--- PASS: TestD2StatementAtCursor (0.00s)
+=== RUN   TestD2TwoSessionAttribution
+--- PASS: TestD2TwoSessionAttribution (0.00s)
+=== RUN   TestD5DragRatioClamp
+--- PASS: TestD5DragRatioClamp (0.00s)
+=== RUN   TestD5CaptureLossRecoveryIdempotent
+--- PASS: TestD5CaptureLossRecoveryIdempotent (0.00s)
+=== RUN   TestD5KeyboardSplitterBoundary
+--- PASS: TestD5KeyboardSplitterBoundary (0.00s)
+=== RUN   TestD4SelectionTracksAbsRowAcrossSort
+--- PASS: TestD4SelectionTracksAbsRowAcrossSort (0.00s)
+=== RUN   TestD4FilterHidesSelectedInvalidates
+--- PASS: TestD4FilterHidesSelectedInvalidates (0.00s)
+=== RUN   TestD4StableSortEqualKeys
+--- PASS: TestD4StableSortEqualKeys (0.00s)
+=== RUN   TestD4NullVsEmptyPreserved
+--- PASS: TestD4NullVsEmptyPreserved (0.00s)
+=== RUN   TestD4NumberPrecisionPreserved
+--- PASS: TestD4NumberPrecisionPreserved (0.00s)
+=== RUN   TestD4NullVsEmptyTypeSemantics
+--- PASS: TestD4NullVsEmptyTypeSemantics (0.00s)
+=== RUN   TestD4LongValueDetailFull
+--- PASS: TestD4LongValueDetailFull (0.00s)
+=== RUN   TestD4HeaderDataConsistency
+--- PASS: TestD4HeaderDataConsistency (0.00s)
+=== RUN   TestD6CSVInteropAndFormulaGuard
+    ui_v16_sql_csvinterop_windows_test.go:70: D6 csv sha256=37ac041ea37e20a82a53ed321926b5841bbf10d41bd22f58bc43069d3f72ca85 records=6
+--- PASS: TestD6CSVInteropAndFormulaGuard (0.01s)
+=== RUN   TestD1HistoryDetailMetadata
+--- PASS: TestD1HistoryDetailMetadata (0.00s)
+=== RUN   TestD1HistoryDetailPrependKeepsRecord
+--- PASS: TestD1HistoryDetailPrependKeepsRecord (0.00s)
+=== RUN   TestD1HistoryDetailCloseRefocus
+--- PASS: TestD1HistoryDetailCloseRefocus (0.00s)
+=== RUN   TestSQLHistoryDetailWindowActions
+--- PASS: TestSQLHistoryDetailWindowActions (0.06s)
+=== RUN   TestD5ActivateAndCycle
+--- PASS: TestD5ActivateAndCycle (0.00s)
+=== RUN   TestD5CloseNeighborFallback
+--- PASS: TestD5CloseNeighborFallback (0.00s)
+=== RUN   TestD5PerEditorDraftCaretPreserved
+--- PASS: TestD5PerEditorDraftCaretPreserved (0.00s)
+=== RUN   TestD5SessionCountTracksPanes
+--- PASS: TestD5SessionCountTracksPanes (0.00s)
+=== RUN   TestD2NewThemeTokens
+--- PASS: TestD2NewThemeTokens (0.00s)
+=== RUN   TestD2NativeThemeToggleIdempotent
+--- PASS: TestD2NativeThemeToggleIdempotent (0.00s)
+=== RUN   TestD2RepeatedToggleStable
+--- PASS: TestD2RepeatedToggleStable (0.00s)
+=== RUN   TestD2ThemePopupItemsUseSharedPopup
+--- PASS: TestD2ThemePopupItemsUseSharedPopup (0.00s)
+=== RUN   TestD2MenuOptionMark
+--- PASS: TestD2MenuOptionMark (0.00s)
+=== RUN   TestNV17G1EnvVarPreviewAndGate
+    ui_v17_modules_followup_windows_test.go:103: 缺项门控错误: errKind="invalid"
+--- PASS: TestNV17G1EnvVarPreviewAndGate (0.01s)
+=== RUN   TestNV17G2DualSessionFingerprint
+    ui_v17_modules_followup_windows_test.go:212: G2 接受会话 session=1 fp=SHA256:lVwJ5bxCzBexLAoEWZDGaTEA5gU02xtIBUFHLtyYj8k auth0=1 auth1=0
+--- PASS: TestNV17G2DualSessionFingerprint (0.04s)
+=== RUN   TestNV17G3DualTransferProgress
+    ui_v17_modules_followup_windows_test.go:293: G3 fast 阶段事件 [running succeeded]
+    ui_v17_modules_followup_windows_test.go:302: G3 SHA256=105dcac4d9b386755f5721e1d43f65acfd4d560b5467bea18bc03b557975d0ce idA=xfers-e4d9b441fc3cfd277153a23e idB=xfers-ec3652d031def30a632e6984 idFast=xfers-f373ba4b8176dc7c6790cf5f
+--- PASS: TestNV17G3DualTransferProgress (0.14s)
+=== RUN   TestNV17G4ProdTLSReadOnly
+    ui_v17_modules_followup_windows_test.go:363: G4 重开摘要 env=production tls=verify-full readonly=true
+    ui_v17_modules_followup_windows_test.go:387: G4 回环错误反馈 "连接失败 · 无法连接到服务器，请检查地址、端口与网络"
+--- PASS: TestNV17G4ProdTLSReadOnly (0.02s)
+=== RUN   TestNV17G5AuditStorageFailure
+    ui_v17_modules_followup_windows_test.go:494: G5 只读故障反馈 "audit.open: storage: 无法打开历史文件"
+--- PASS: TestNV17G5AuditStorageFailure (0.02s)
+=== RUN   TestNV17G6MethodSwitchBodyDraft
+    ui_v17_modules_followup_windows_test.go:594: G6 回环体长 38 SHA256=9046c4a1b29de48f25f62b29bcc147d621ed1925064175d2c91e8080a8d24e88
+--- PASS: TestNV17G6MethodSwitchBodyDraft (0.01s)
+=== RUN   TestNV17G7TerminalTextIsolation
+    ui_v17_modules_followup_windows_test.go:684: G7 控制字符回显抽样 "s1> ansi[31m红[0m"
+    ui_v17_modules_followup_windows_test.go:691: G7 未观察到 ssh-session 审计记录（会话尚未到终态）
+--- PASS: TestNV17G7TerminalTextIsolation (3.06s)
+=== RUN   TestNV17G8AssetFilterDetailFocus
+--- PASS: TestNV17G8AssetFilterDetailFocus (0.03s)
+=== RUN   TestNV17G9TraceThresholdDefaults
+    ui_v17_modules_followup_windows_test.go:910: G9 边界记录 7 条，阈值/搜索/缺省值/两态全部取证
+--- PASS: TestNV17G9TraceThresholdDefaults (0.05s)
+=== RUN   TestNV17G10SecretMigrationRollback
+    ui_v17_modules_followup_windows_test.go:988: G10 迁移条数 1 ref=apivar:e1:token key=token（值不记录）
+--- PASS: TestNV17G10SecretMigrationRollback (0.00s)
+=== RUN   TestD1CatalogStatesDistinct
+--- PASS: TestD1CatalogStatesDistinct (0.00s)
+=== RUN   TestD1BrowseFailureKeepsExecTargetAndLayer
+--- PASS: TestD1BrowseFailureKeepsExecTargetAndLayer (0.00s)
+=== RUN   TestD3ColumnDetailFields
+--- PASS: TestD3ColumnDetailFields (0.00s)
+=== RUN   TestD3LateColumnResponseDropped
+--- PASS: TestD3LateColumnResponseDropped (0.00s)
+=== RUN   TestD3CollapseDropsLate
+--- PASS: TestD3CollapseDropsLate (0.00s)
+=== RUN   TestD4HScrollHeaderHit
+--- PASS: TestD4HScrollHeaderHit (0.02s)
+=== RUN   TestD9ModuleRoundTripKeepsEditor
+--- PASS: TestD9ModuleRoundTripKeepsEditor (0.00s)
+=== RUN   TestD9LeaveClearsTransientFocus
+--- PASS: TestD9LeaveClearsTransientFocus (0.00s)
+=== RUN   TestD9ReturnActivateKeepsPerSessionDraft
+--- PASS: TestD9ReturnActivateKeepsPerSessionDraft (0.00s)
+=== RUN   TestD2TerminalStates
+--- PASS: TestD2TerminalStates (0.00s)
+=== RUN   TestD2RerunAfterCancel
+--- PASS: TestD2RerunAfterCancel (0.00s)
+=== RUN   TestD2ErrorMessageNoSecret
+--- PASS: TestD2ErrorMessageNoSecret (0.00s)
+=== RUN   TestD8StatementBoundaries
+--- PASS: TestD8StatementBoundaries (0.00s)
+=== RUN   TestD8SelectionSingleVsMulti
+--- PASS: TestD8SelectionSingleVsMulti (0.00s)
+=== RUN   TestD8LocateByCursor
+--- PASS: TestD8LocateByCursor (0.00s)
+=== RUN   TestDayV18G1Serve
+    ui_v18_modules_followup_windows_test.go:53: 仅真前台驱动时启用（DAY18_SERVE=1）
+--- SKIP: TestDayV18G1Serve (0.00s)
+=== RUN   TestNV18G1DownloadInjectedDialog
+--- PASS: TestNV18G1DownloadInjectedDialog (0.07s)
+=== RUN   TestDayV18G2Serve
+    ui_v18_modules_followup_windows_test.go:253: 仅真前台驱动时启用
+--- SKIP: TestDayV18G2Serve (0.00s)
+=== RUN   TestNV18G2TwoRequestDiskDigest
+    ui_v18_modules_followup_windows_test.go:349: G2 api.json sha256=676d17179af0b6e4dc94fcf2297acdcafd8d51f1dc6aec305d6459e06d863971 requests=[req-g2-1 req-g2-2]
+--- PASS: TestNV18G2TwoRequestDiskDigest (0.01s)
+=== RUN   TestNV18G2AuthBindingLoopback
+    ui_v18_modules_followup_windows_test.go:406: G2 回环实收 [GET /day18-g2-r1 auth="Bearer ***（已脱敏）" bodylen=0 POST /day18-g2-r2 auth="Bearer ***（已脱敏）" bodylen=7]
+--- PASS: TestNV18G2AuthBindingLoopback (0.01s)
+=== RUN   TestDayV18G3Serve
+    ui_v18_modules_followup_windows_test.go:414: 仅真前台驱动时启用
+--- SKIP: TestDayV18G3Serve (0.00s)
+=== RUN   TestNV18G3SlowAPICancelOnClose
+    ui_v18_modules_followup_windows_test.go:553: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）
+--- PASS: TestNV18G3SlowAPICancelOnClose (0.56s)
+=== RUN   TestNV18G4ProdAssetReadonlyLoopback
+    ui_v18_modules_followup_windows_test.go:562: 未启用回环真库（OPSTOOL_PG_LIVE != 1）
+--- SKIP: TestNV18G4ProdAssetReadonlyLoopback (0.00s)
+=== RUN   TestNV18G5AuditCopySummaryMasked
+    ui_v18_modules_followup_windows_test.go:760: G5 摘要 "审计 10:17:23 · API · http-request · GET http://127.0.0.1:5911 · 成功 · 1 ms"
+--- PASS: TestNV18G5AuditCopySummaryMasked (0.02s)
+=== RUN   TestNV18G6ProtectedErrorLocatable
+2026/12/01 10:17:23 http: TLS handshake error from 127.0.0.1:5915: remote error: tls: bad certificate
+--- PASS: TestNV18G6ProtectedErrorLocatable (0.38s)
+=== RUN   TestNV18G7ReconnectGenerationFocus
+    ui_v18_modules_followup_windows_test.go:887: G7 gen 2→3，双机往返与焦点回落通过
+--- PASS: TestNV18G7ReconnectGenerationFocus (0.06s)
+=== RUN   TestNV18G8ZeroByteAndUnicodeDownload
+    ui_v18_modules_followup_windows_test.go:940: G8 中文与零字节下载终态/字节/目录收尾全部通过
+--- PASS: TestNV18G8ZeroByteAndUnicodeDownload (0.07s)
+=== RUN   TestNV18G9AssetCredentialReopen
+    ui_v18_modules_followup_windows_test.go:1000: G9 assets.json sha256=6cf961d2bafe1c564032b9c6dcaad51b458bc555cf88b1ebff5f438b20294b18 引用/目标重开一致
+--- PASS: TestNV18G9AssetCredentialReopen (0.01s)
+=== RUN   TestD4SetClipboardSynthetic
+    ui_v18_sql_clipboard_windows_test.go:22: requires an isolated desktop and OPSTOOL_TEST_SYSTEM_CLIPBOARD=1
+--- SKIP: TestD4SetClipboardSynthetic (0.00s)
+=== RUN   TestD4CopyResultRowWritesClipboard
+    ui_v18_sql_clipboard_windows_test.go:33: requires an isolated desktop and OPSTOOL_TEST_SYSTEM_CLIPBOARD=1
+--- SKIP: TestD4CopyResultRowWritesClipboard (0.00s)
+=== RUN   TestD18FailLeavesUsableWorkspace
+--- PASS: TestD18FailLeavesUsableWorkspace (0.00s)
+=== RUN   TestD18FailCompactLayoutValid
+--- PASS: TestD18FailCompactLayoutValid (0.00s)
+=== RUN   TestD2HistoryDetailViaDispatch
+--- PASS: TestD2HistoryDetailViaDispatch (0.00s)
+=== RUN   TestD2HistoryPrependKeepsRecord
+--- PASS: TestD2HistoryPrependKeepsRecord (0.00s)
+=== RUN   TestD2HistoryHiddenOnSessionOrTab
+--- PASS: TestD2HistoryHiddenOnSessionOrTab (0.00s)
+=== RUN   TestD18HistoryMetadataOnlyNoSecret
+--- PASS: TestD18HistoryMetadataOnlyNoSecret (0.00s)
+=== RUN   TestD18HistoryFailAttribution
+--- PASS: TestD18HistoryFailAttribution (0.00s)
+=== RUN   TestD18SaveCancelKeepsOldFileAndFocus
+--- PASS: TestD18SaveCancelKeepsOldFileAndFocus (0.00s)
+=== RUN   TestD18SaveOverwriteChangesSha
+--- PASS: TestD18SaveOverwriteChangesSha (0.35s)
+=== RUN   TestNV19G8CancelLateResponseIsolation
+--- PASS: TestNV19G8CancelLateResponseIsolation (0.01s)
+=== RUN   TestNV19G9SSHBridgeInitFailureRecovery
+--- PASS: TestNV19G9SSHBridgeInitFailureRecovery (0.04s)
+=== RUN   TestNV19G4LiveSSHFailureRecovery
+    ui_v19_modules_followup_windows_test.go:168: G4 失效凭据终态 status=sshFailed（人可读反馈行数 3）
+--- PASS: TestNV19G4LiveSSHFailureRecovery (0.05s)
+=== RUN   TestNV19G10SameNameAcrossDirs
+    ui_v19_modules_followup_windows_test.go:267: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确
+--- PASS: TestNV19G10SameNameAcrossDirs (0.09s)
+=== RUN   TestD7CloseDuringChoosingNoOrphan
+--- PASS: TestD7CloseDuringChoosingNoOrphan (0.00s)
+=== RUN   TestD7CancelThenNewExportCorrect
+--- PASS: TestD7CancelThenNewExportCorrect (0.34s)
+=== RUN   TestD8PrependKeepsDetail
+--- PASS: TestD8PrependKeepsDetail (0.00s)
+=== RUN   TestD8ReplaceSameNameRecord
+--- PASS: TestD8ReplaceSameNameRecord (0.07s)
+=== RUN   TestD8CloseKeepsHistoryTab
+--- PASS: TestD8CloseKeepsHistoryTab (0.00s)
+=== RUN   TestD20NotifyUnavailableSafe
+    ui_v20_a11y_fallback_windows_test.go:30: arch=amd64 nil-provider raises return E_INVALIDARG (0x80070057) safely
+--- PASS: TestD20NotifyUnavailableSafe (0.00s)
+=== RUN   TestD20DefaultModeNoRaisePath
+--- PASS: TestD20DefaultModeNoRaisePath (0.00s)
+=== RUN   TestD20PublishNoopWithoutClient
+    ui_v20_a11y_fallback_windows_test.go:57: publish raise no-op under no-listener; providers released
+--- PASS: TestD20PublishNoopWithoutClient (0.00s)
+=== RUN   TestD20HistoryThemeTokens
+--- PASS: TestD20HistoryThemeTokens (0.00s)
+=== RUN   TestD20HistoryShrinkOpenClose
+--- PASS: TestD20HistoryShrinkOpenClose (0.00s)
+=== RUN   TestD20HistoryPrependLongText
+--- PASS: TestD20HistoryPrependLongText (0.00s)
+=== RUN   TestD20ImeCommitOnceNoDup
+--- PASS: TestD20ImeCommitOnceNoDup (0.00s)
+=== RUN   TestD20ImeBlurCancelNoCommit
+--- PASS: TestD20ImeBlurCancelNoCommit (0.00s)
+=== RUN   TestD20ImeSequentialUpdatesSingleCommit
+--- PASS: TestD20ImeSequentialUpdatesSingleCommit (0.00s)
+=== RUN   TestD20ImeCancelThenEmptyCommit
+--- PASS: TestD20ImeCancelThenEmptyCommit (0.00s)
+=== RUN   TestD20VariantCopyAlignment
+--- PASS: TestD20VariantCopyAlignment (0.00s)
+=== RUN   TestD20VariantLayoutMatchesNative
+    ui_v20_a11y_notify_windows_test.go:65: arch=amd64 sizeof(VARIANT)=24 offset=8 VARIANT_TRUE=-1 (matches native ref)
+--- PASS: TestD20VariantLayoutMatchesNative (0.00s)
+=== RUN   TestD20RaisePropertyBoolSOK
+    ui_v20_a11y_notify_windows_test.go:75: arch=amd64 raise_bool_hr=0x0 (S_OK, VARIANT_TRUE=-1)
+--- PASS: TestD20RaisePropertyBoolSOK (0.01s)
+=== RUN   TestD20RaisePropertyNameSOK
+    ui_v20_a11y_notify_windows_test.go:85: arch=amd64 raise_name_hr=0x0 (S_OK, BSTR lifetime ok)
+--- PASS: TestD20RaisePropertyNameSOK (0.01s)
+=== RUN   TestD20RaiseStructureSOK
+    ui_v20_a11y_notify_windows_test.go:95: arch=amd64 raise_structure_hr=0x0 (S_OK, 4-arg dedicated API)
+--- PASS: TestD20RaiseStructureSOK (0.02s)
+=== RUN   TestD20NumberDisplayExact
+--- PASS: TestD20NumberDisplayExact (0.00s)
+=== RUN   TestD20SharedCompareNormalOk
+--- PASS: TestD20SharedCompareNormalOk (0.00s)
+=== RUN   TestResultGridSortPreservesDecimalPrecision
+=== RUN   TestResultGridSortPreservesDecimalPrecision/live
+=== RUN   TestResultGridSortPreservesDecimalPrecision/demo
+--- PASS: TestResultGridSortPreservesDecimalPrecision (0.00s)
+    --- PASS: TestResultGridSortPreservesDecimalPrecision/live (0.00s)
+    --- PASS: TestResultGridSortPreservesDecimalPrecision/demo (0.00s)
+=== RUN   TestD20EventProviderCacheReleasesOnClose
+    ui_v20_a11y_provider_windows_test.go:38: pinned baseline=2 after 20 cycles=2 (no leak)
+--- PASS: TestD20EventProviderCacheReleasesOnClose (0.00s)
+=== RUN   TestD20EventProviderExternalHold
+--- PASS: TestD20EventProviderExternalHold (0.00s)
+=== RUN   TestD20PlanPropertyFocus
+--- PASS: TestD20PlanPropertyFocus (0.00s)
+=== RUN   TestD20RaiseOnPublishNoClientNoop
+--- PASS: TestD20RaiseOnPublishNoClientNoop (0.00s)
+=== RUN   TestD20StructureAddRemoveShrink
+--- PASS: TestD20StructureAddRemoveShrink (0.00s)
+=== RUN   TestD20StructureIdenticalZeroDup
+--- PASS: TestD20StructureIdenticalZeroDup (0.00s)
+=== RUN   TestD20StructureRuntimeIDOwner
+--- PASS: TestD20StructureRuntimeIDOwner (0.00s)
+=== RUN   TestD20RaiseStructureFromRootSOK
+--- PASS: TestD20RaiseStructureFromRootSOK (0.01s)
+=== RUN   TestNV20G8CredentialBindFailureRecovery
+    ui_v20_modules_followup_windows_test.go:44: G8 缺失引用 kind="invalid" msg="凭据引用不存在"
+    ui_v20_modules_followup_windows_test.go:53: G8 字段不符 kind="invalid" msg="凭据缺少字段: password"
+--- PASS: TestNV20G8CredentialBindFailureRecovery (0.03s)
+=== RUN   TestNV20G9SelectorSessionChanged
+    ui_v20_modules_followup_windows_test.go:103: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留
+    ui_v20_modules_followup_windows_test.go:119: G9 恢复后独立目录下载成功
+--- PASS: TestNV20G9SelectorSessionChanged (0.14s)
+=== RUN   TestD21EventProviderChurn
+--- PASS: TestD21EventProviderChurn (0.00s)
+=== RUN   TestD21WorkspaceChurn
+--- PASS: TestD21WorkspaceChurn (0.00s)
+=== RUN   TestNV21SFTPDownloadEnterAfterCancel
+--- PASS: TestNV21SFTPDownloadEnterAfterCancel (0.01s)
+=== RUN   TestNV21G3LockedSFTPTargetPreserved
+--- PASS: TestNV21G3LockedSFTPTargetPreserved (0.12s)
+=== RUN   TestNV21G6BrokenSSHHealthyModules
+--- PASS: TestNV21G6BrokenSSHHealthyModules (0.05s)
+=== RUN   TestG22SSHButtonsHandleEnterOnPaintedFocus
+--- PASS: TestG22SSHButtonsHandleEnterOnPaintedFocus (0.00s)
+=== RUN   TestD22RealEditorCJKTextAndSelection
+--- PASS: TestD22RealEditorCJKTextAndSelection (0.03s)
+=== RUN   TestD22ScintillaPaneLifecycle
+--- PASS: TestD22ScintillaPaneLifecycle (0.33s)
+=== RUN   TestD22ExportRestoresControlAfterFilePicker
+=== RUN   TestD22ExportRestoresControlAfterFilePicker/cancel
+=== RUN   TestD22ExportRestoresControlAfterFilePicker/confirm
+--- PASS: TestD22ExportRestoresControlAfterFilePicker (0.34s)
+    --- PASS: TestD22ExportRestoresControlAfterFilePicker/cancel (0.01s)
+    --- PASS: TestD22ExportRestoresControlAfterFilePicker/confirm (0.33s)
+=== RUN   TestD22ExportLeavesNewSessionFocusAlone
+--- PASS: TestD22ExportLeavesNewSessionFocusAlone (0.00s)
+=== RUN   TestD23ScintillaRestoresReverseSelectionAndTopOfDocument
+--- PASS: TestD23ScintillaRestoresReverseSelectionAndTopOfDocument (0.35s)
+=== RUN   TestD23SidebarAssetBadgesLeaveSpaceForText
+--- PASS: TestD23SidebarAssetBadgesLeaveSpaceForText (0.00s)
+=== RUN   TestD23SidebarKeyboardActivatesPaintedRows
+--- PASS: TestD23SidebarKeyboardActivatesPaintedRows (0.00s)
+=== RUN   TestD23ExportKeepsFocusAfterChangingResultPage
+--- PASS: TestD23ExportKeepsFocusAfterChangingResultPage (0.00s)
+=== RUN   TestD24EditorShortcutDeliversLongDraftToQueryAdapter
+--- PASS: TestD24EditorShortcutDeliversLongDraftToQueryAdapter (0.20s)
+=== RUN   TestD24FindClosePreservesEditorView
+=== RUN   TestD24FindClosePreservesEditorView/reverse_selection_and_top
+=== RUN   TestD24FindClosePreservesEditorView/caret_with_no_selection
+=== RUN   TestD24FindClosePreservesEditorView/query_becomes_unmatched
+=== RUN   TestD24FindClosePreservesEditorView/explicit_reverse_selection_on_the_same_hit
+=== RUN   TestD24FindClosePreservesEditorView/document_changed_with_the_same_hit_offsets
+=== RUN   TestD24FindClosePreservesEditorView/user_scroll
+--- PASS: TestD24FindClosePreservesEditorView (1.68s)
+    --- PASS: TestD24FindClosePreservesEditorView/reverse_selection_and_top (0.16s)
+    --- PASS: TestD24FindClosePreservesEditorView/caret_with_no_selection (0.27s)
+    --- PASS: TestD24FindClosePreservesEditorView/query_becomes_unmatched (0.62s)
+    --- PASS: TestD24FindClosePreservesEditorView/explicit_reverse_selection_on_the_same_hit (0.25s)
+    --- PASS: TestD24FindClosePreservesEditorView/document_changed_with_the_same_hit_offsets (0.19s)
+    --- PASS: TestD24FindClosePreservesEditorView/user_scroll (0.18s)
+=== RUN   TestD24ObjectInspectorReturnsFocusToPaintedTree
+=== RUN   TestD24ObjectInspectorReturnsFocusToPaintedTree/demo_object_via_Esc
+=== RUN   TestD24ObjectInspectorReturnsFocusToPaintedTree/filtered_object_via_Enter
+=== RUN   TestD24ObjectInspectorReturnsFocusToPaintedTree/live_relation_by_stable_identity
+--- PASS: TestD24ObjectInspectorReturnsFocusToPaintedTree (0.01s)
+    --- PASS: TestD24ObjectInspectorReturnsFocusToPaintedTree/demo_object_via_Esc (0.00s)
+    --- PASS: TestD24ObjectInspectorReturnsFocusToPaintedTree/filtered_object_via_Enter (0.00s)
+    --- PASS: TestD24ObjectInspectorReturnsFocusToPaintedTree/live_relation_by_stable_identity (0.00s)
+=== RUN   TestDay25SFTPAuditRouteWritesOnlyOwnedTerminalEvents
+--- PASS: TestDay25SFTPAuditRouteWritesOnlyOwnedTerminalEvents (0.01s)
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/same_object_after_asynchronous_reorder
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/object_removed
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/row_filtered_out
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/same_name_on_another_asset
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/same_name_in_another_database
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/same_name_in_another_schema
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/same_name_at_another_level
+=== RUN   TestD25PaintedCatalogActionRespectsObjectScope/same_browse_context_in_another_session
+--- PASS: TestD25PaintedCatalogActionRespectsObjectScope (0.04s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/same_object_after_asynchronous_reorder (0.00s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/object_removed (0.01s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/row_filtered_out (0.01s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/same_name_on_another_asset (0.01s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/same_name_in_another_database (0.00s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/same_name_in_another_schema (0.00s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/same_name_at_another_level (0.00s)
+    --- PASS: TestD25PaintedCatalogActionRespectsObjectScope/same_browse_context_in_another_session (0.00s)
+=== RUN   TestDay26ResultShortcutRespectsFocus
+--- PASS: TestDay26ResultShortcutRespectsFocus (0.00s)
+=== RUN   TestDay26ResultRowIgnoresStaleHits
+=== RUN   TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row
+=== RUN   TestDay26ResultRowIgnoresStaleHits/sort
+=== RUN   TestDay26ResultRowIgnoresStaleHits/filter
+=== RUN   TestDay26ResultRowIgnoresStaleHits/empty_result
+=== RUN   TestDay26ResultRowIgnoresStaleHits/message_tab
+=== RUN   TestDay26ResultRowIgnoresStaleHits/other_session
+--- PASS: TestDay26ResultRowIgnoresStaleHits (0.01s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/sort (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/filter (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/empty_result (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/message_tab (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/other_session (0.00s)
+=== RUN   TestDay26ResultRowCannotRetargetClickDuringRepaint
+--- PASS: TestDay26ResultRowCannotRetargetClickDuringRepaint (0.00s)
+=== RUN   TestDay26ResultExportUsesOriginalSnapshotAfterPicker
+--- PASS: TestDay26ResultExportUsesOriginalSnapshotAfterPicker (0.33s)
+=== RUN   TestD28DualDataDirIsolation
+--- PASS: TestD28DualDataDirIsolation (0.08s)
+=== RUN   TestD28ClipboardFailRetry
+--- PASS: TestD28ClipboardFailRetry (0.00s)
+=== RUN   TestDay28ResultArrowsFollowGridFocus
+--- PASS: TestDay28ResultArrowsFollowGridFocus (0.00s)
+=== RUN   TestDay28ResultCopyMouseIdentity
+=== RUN   TestDay28ResultCopyMouseIdentity/same_row
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint
+=== RUN   TestDay28ResultCopyMouseIdentity/selected_row_changed
+=== RUN   TestDay28ResultCopyMouseIdentity/release_only
+--- PASS: TestDay28ResultCopyMouseIdentity (0.01s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/same_row (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/selected_row_changed (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/release_only (0.00s)
+=== RUN   TestNight31G1Serve
+    ui_v31_modules_followup_windows_test.go:60: 仅真前台驱动时启用（V31_SERVE=1）
+--- SKIP: TestNight31G1Serve (0.00s)
+=== RUN   TestNV31G1DownloadInjectedDialog
+--- PASS: TestNV31G1DownloadInjectedDialog (0.07s)
+=== RUN   TestNight31G2Serve
+    ui_v31_modules_followup_windows_test.go:236: 仅真前台驱动时启用
+--- SKIP: TestNight31G2Serve (0.00s)
+=== RUN   TestNV31G2TwoRequestDiskDigest
+    ui_v31_modules_followup_windows_test.go:348: G2 api.json sha256=61e33ee62a248cdd921490b7ee3dc36be992346181f9189201df635b4c86c363 requests=[req-g2-1 req-g2-2]
+--- PASS: TestNV31G2TwoRequestDiskDigest (0.01s)
+=== RUN   TestNV31G2AuthBindingLoopback
+    ui_v31_modules_followup_windows_test.go:405: G2 回环实收 [GET /day18-g2-r1 auth="Bearer ***（已脱敏）" bodylen=0 POST /day18-g2-r2 auth="Bearer ***（已脱敏）" bodylen=7]
+--- PASS: TestNV31G2AuthBindingLoopback (0.01s)
+=== RUN   TestNight31G3Serve
+    ui_v31_modules_followup_windows_test.go:413: 仅真前台驱动时启用
+--- SKIP: TestNight31G3Serve (0.00s)
+=== RUN   TestNV31G3SlowAPICancelOnClose
+    ui_v31_modules_followup_windows_test.go:551: G3 注入层：cancelWindowWork 撤下 API pending，慢请求上下文取消（0 完成）
+--- PASS: TestNV31G3SlowAPICancelOnClose (0.56s)
+=== RUN   TestNV31G4ProdAssetReadonlyLoopback
+    ui_v31_modules_followup_windows_test.go:560: 未启用回环真库（OPSTOOL_PG_LIVE != 1）
+--- SKIP: TestNV31G4ProdAssetReadonlyLoopback (0.00s)
+=== RUN   TestNV31G5AuditCopySummaryMasked
+    ui_v31_modules_followup_windows_test.go:758: G5 摘要 "审计 10:17:29 · API · http-request · GET http://127.0.0.1:4579 · 成功 · 1 ms"
+--- PASS: TestNV31G5AuditCopySummaryMasked (0.02s)
+=== RUN   TestNV31G6ProtectedErrorLocatable
+2026/12/01 10:17:29 http: TLS handshake error from 127.0.0.1:4582: remote error: tls: bad certificate
+    ui_v31_modules_followup_windows_test.go:796: 不受信证书终态 kind="cert" msg="TLS/证书校验失败，请检查服务器证书"
+    ui_v31_modules_followup_windows_test.go:810: 超时终态 kind="timeout" msg="请求超时"
+    ui_v31_modules_followup_windows_test.go:829: 主动取消终态：pending 撤下 + 运行表清空
+--- PASS: TestNV31G6ProtectedErrorLocatable (1.01s)
+=== RUN   TestNV31G7ReconnectGenerationFocus
+    ui_v31_modules_followup_windows_test.go:888: G7 gen 2→3，双机往返与焦点回落通过
+--- PASS: TestNV31G7ReconnectGenerationFocus (0.04s)
+=== RUN   TestNV31G8ZeroByteAndUnicodeDownload
+    ui_v31_modules_followup_windows_test.go:941: G8 中文与零字节下载终态/字节/目录收尾全部通过
+--- PASS: TestNV31G8ZeroByteAndUnicodeDownload (0.05s)
+=== RUN   TestNV31G9AssetCredentialReopen
+    ui_v31_modules_followup_windows_test.go:1001: G9 assets.json sha256=cf337e4cc95c1db9c44c22b7c301690b6d896b670b9ceb8d76d36cba884bd2bc 引用/目标重开一致
+--- PASS: TestNV31G9AssetCredentialReopen (0.00s)
+=== RUN   TestNV31G5SaveFileProbe
+    ui_v31_modules_followup_windows_test.go:1010: 显式启用探针（DAY19_PROBE=1；会在调用者桌面尝试打开原生对话框）
+--- SKIP: TestNV31G5SaveFileProbe (0.00s)
+=== RUN   TestNV31G4LiveSSHFailureRecovery
+    ui_v31_modules_followup_windows_test.go:1053: G4 失效凭据终态 status=sshFailed（人可读反馈行数 3）
+    ui_v31_modules_followup_windows_test.go:1083: G4 ssh_trust.json sha256=0e0d6ad1855e0efa22bbc4e19e4e68c2d0c0ddfc4bf357c713896e318a95963c（重开配置字段摘要）
+--- PASS: TestNV31G4LiveSSHFailureRecovery (0.04s)
+=== RUN   TestNV31G8CancelLateResponseIsolation
+    ui_v31_modules_followup_windows_test.go:1151: G8 迟到响应被丢弃，B 的响应保持
+--- PASS: TestNV31G8CancelLateResponseIsolation (3.01s)
+=== RUN   TestNV31G9SSHBridgeInitFailureRecovery
+    ui_v31_modules_followup_windows_test.go:1168: G9 initLive 容错返回 nil（桥降级路径）
+    ui_v31_modules_followup_windows_test.go:1180: G9 SSH 桥初始化失败 → SSH 动作撤下（门禁语义）
+    ui_v31_modules_followup_windows_test.go:1215: G9 重建有效配置 → 重开 SSH 动作恢复
+--- PASS: TestNV31G9SSHBridgeInitFailureRecovery (0.01s)
+=== RUN   TestNV31G10SameNameAcrossDirs
+    ui_v31_modules_followup_windows_test.go:1282: G10 双目录同名下载：路径/内容/传输 ID 归属全部正确
+--- PASS: TestNV31G10SameNameAcrossDirs (0.05s)
+=== RUN   TestNV31G7OverwritePathCompetition
+    ui_v31_modules_followup_windows_test.go:1351: G7 拒绝保护/接受覆盖/竞争终态与零残留全部通过
+--- PASS: TestNV31G7OverwritePathCompetition (0.04s)
+=== RUN   TestNV31G8CredentialBindFailureRecovery
+    ui_v31_modules_followup_windows_test.go:1390: G8 缺失引用 kind="invalid" msg="凭据引用不存在"
+    ui_v31_modules_followup_windows_test.go:1397: G8 字段不符 kind="invalid" msg="凭据缺少字段: password"
+    ui_v31_modules_followup_windows_test.go:1409: G8 三类回环计数与恢复发送全部通过
+--- PASS: TestNV31G8CredentialBindFailureRecovery (0.00s)
+=== RUN   TestNV31G9SelectorSessionChanged
+    ui_v31_modules_followup_windows_test.go:1450: G9 会话改变（gen 2→3）→ 失效传输被阻止、零残留
+    ui_v31_modules_followup_windows_test.go:1466: G9 恢复后独立目录下载成功
+--- PASS: TestNV31G9SelectorSessionChanged (0.04s)
+=== RUN   TestNV31G10BrokenSSHConfigIsolation
+    ui_v31_modules_followup_windows_test.go:1502: G10 资产为空（种子口径）——可用性以命中区判定
+    ui_v31_modules_followup_windows_test.go:1514: 重开失败: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G10BrokenSSHConfigIsolation (0.01s)
+=== RUN   TestNV31G3SamePathCompetition
+    ui_v31_modules_followup_windows_test.go:1596: G3-a 未授权覆盖 → 拒绝保护，原文件字节不变
+    ui_v31_modules_followup_windows_test.go:1616: G3-b 占用提交失败 err="无法验证目标文件状态，已中止覆盖提交，原文件未改动"
+    ui_v31_modules_followup_windows_test.go:1639: G3 竞争三段（拒绝/占用失败/重试成功）全部通过
+--- PASS: TestNV31G3SamePathCompetition (0.04s)
+=== RUN   TestNV31G6BrokenSSHHealthyModules
+    ui_v31_modules_followup_windows_test.go:1705: G6 SSH 撤下 + 健康 API 回环发送 200
+    ui_v31_modules_followup_windows_test.go:1711: 冷启动失败: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G6BrokenSSHHealthyModules (0.02s)
+=== RUN   TestNV31G7AuditCrashReopenConsistency
+    ui_v31_modules_followup_windows_test.go:1793: G7 重开一致性：3 终态唯一 + 续写第 4 行；最终 sha256=186e40cadb71f915aa3042f075e7cebb1604a31f2958bf58f742167b66cca683
+--- PASS: TestNV31G7AuditCrashReopenConsistency (0.01s)
+=== RUN   TestNV31G8FailureRecoveryPrompts
+    ui_v31_modules_followup_windows_test.go:1839: G8 超时页面错误 kind="timeout"
+2026/12/01 10:17:34 http: TLS handshake error from 127.0.0.1:13289: remote error: tls: bad certificate
+    ui_v31_modules_followup_windows_test.go:1848: G8 证书页面错误 kind="cert"
+2026/12/01 10:17:34 http: TLS handshake error from 127.0.0.1:13291: remote error: tls: bad certificate
+    ui_v31_modules_followup_windows_test.go:1886: G8 三终态页面错误 + 守卫 + 重试恢复全部通过
+--- PASS: TestNV31G8FailureRecoveryPrompts (1.03s)
+=== RUN   TestNV31G9TransferInterruptReconnectRetry
+    ui_v31_modules_followup_windows_test.go:1927: G9 中断终态="canceled"
+    ui_v31_modules_followup_windows_test.go:1954: G9 中断=canceled → 恢复重下成功（传输 ID 独立 xfers-b898aadb532a4422e1e594eb/xfers-12783f0fe0216e62116358ce）
+--- PASS: TestNV31G9TransferInterruptReconnectRetry (0.18s)
+=== RUN   TestNV31G10CompactKeyboardWalkthrough
+    ui_v31_modules_followup_windows_test.go:2017: G10 [light] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）
+    ui_v31_modules_followup_windows_test.go:2017: G10 [dark] 紧凑 760px 四模块焦点链走查通过（SSH 焦点 11 项）
+--- PASS: TestNV31G10CompactKeyboardWalkthrough (0.01s)
+=== RUN   TestNV31G1UnifiedActionGate
+    ui_v31_modules_followup_windows_test.go:2164: G1 门禁 accepted=1 denied=5 reasons=[permission-missing permission-missing title-not-target invisible-lock-or-hidden title-not-target]（跨 PID 场景引用 v21 双进程驱动证据）
+--- PASS: TestNV31G1UnifiedActionGate (0.25s)
+=== RUN   TestNV31G3MidTransferDisconnect
+    ui_v31_modules_followup_windows_test.go:2218: G3 断连时点字节=17 终态="failed"
+    ui_v31_modules_followup_windows_test.go:2246: G3 重试成功 新ID=xfers-76111c44b1017e11a6ae7b88 哈希一致（旧ID=xfers-03b7ccbe9dde7f28e5a69224 终态=failed）
+--- PASS: TestNV31G3MidTransferDisconnect (0.08s)
+=== RUN   TestNV31G4AuditSubprocessHalfLine
+    ui_v31_modules_followup_windows_test.go:2272: G4 子进程 pid=14872 已硬退（半行无换行收尾）
+    ui_v31_modules_followup_windows_test.go:2323: G4 尾行修复后续写与二次读回一致；sha256=80ea6c7aedee6ea3647c35bc8bd507a7573bd3e725ebcecce939a32345c625ff
+--- PASS: TestNV31G4AuditSubprocessHalfLine (0.75s)
+=== RUN   TestNV31G7CompactKeyboardDispatch
+    ui_v31_modules_followup_windows_test.go:2365: G7 sftp-download Enter 派发成功（97cc80c 修复复验）
+    ui_v31_modules_followup_windows_test.go:2388: G7 ssh-toggle Enter 白名单已生效（上游采纳 day-v22 建议）
+    ui_v31_modules_followup_windows_test.go:2397: G7 审计 Esc 回焦通过
+--- PASS: TestNV31G7CompactKeyboardDispatch (0.00s)
+=== RUN   TestNV31G8ScreenshotIsolation
+    ui_v31_modules_followup_windows_test.go:2440: G8 隔离断言成立：pid=40004 边界=240x120 门禁放行=1 外窗拒绝=1（像素取证由驱动矩形裁剪承载）
+--- PASS: TestNV31G8ScreenshotIsolation (0.18s)
+=== RUN   TestNV31G9RenameConflictDraftRecovery
+    ui_v31_modules_followup_windows_test.go:2507: G9 重名拒绝 + B 字段保留 + 修正落盘 + 回环按原 ID 归属 全部通过
+--- PASS: TestNV31G9RenameConflictDraftRecovery (0.01s)
+=== RUN   TestNV31G10TerminalAuditAndGenerations
+    ui_v31_modules_followup_windows_test.go:2585: G10 迟到回投被应用（代次匹配口径）
+    ui_v31_modules_followup_windows_test.go:2602: G10 三传输终态审计唯一 + 代次守卫通过
+--- PASS: TestNV31G10TerminalAuditAndGenerations (0.41s)
+=== RUN   TestNV31G3OversizeLineRecovery
+    ui_v31_modules_followup_windows_test.go:2650: G3 超限行 1100KB 计损坏不中止；前后记录可读；续写去重通过
+--- PASS: TestNV31G3OversizeLineRecovery (0.01s)
+=== RUN   TestNV31G1RealTerminalToAudit
+    ui_v31_modules_followup_windows_test.go:2783: G1 三终态审计 per TransferID 唯一（succeeded/canceled/failed）+ 迟到旧 ID 零写入
+--- PASS: TestNV31G1RealTerminalToAudit (0.20s)
+=== RUN   TestNV31G4InFlightCancelTabSwitchRetry
+    ui_v31_modules_followup_windows_test.go:2890: G4 审计归属 map[req-56cb38ab86a3de018d0a3522:succeeded req-a5c47ebec7b56833147f7cfc:canceled]；B 响应保持
+--- PASS: TestNV31G4InFlightCancelTabSwitchRetry (0.02s)
+=== RUN   TestNV31G6KeyboardChainRemaining
+    ui_v31_modules_followup_windows_test.go:2917: G6 无会话可关（窗口刚建）——改用 Tab 走查断言焦点链存活
+    ui_v31_modules_followup_windows_test.go:2921: G6 Tab 走查焦点链移动成功
+--- PASS: TestNV31G6KeyboardChainRemaining (0.00s)
+=== RUN   TestNV31G7AuditFilterDetailCopy
+    ui_v31_modules_followup_windows_test.go:2987: initLive 失败: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G7AuditFilterDetailCopy (0.05s)
+=== RUN   TestNV31G8SSHTrustFailureAssetAvailability
+    ui_v31_modules_followup_windows_test.go:3050: G8-a 指纹变更阻断 + 信任库保持旧值
+    ui_v31_modules_followup_windows_test.go:3061: G8-b 修正指纹后连接成功
+    ui_v31_modules_followup_windows_test.go:3066: G8-c 会话/资产行为正常
+--- PASS: TestNV31G8SSHTrustFailureAssetAvailability (0.03s)
+=== RUN   TestNV31G9EnvAssetSaveRecover
+    ui_v31_modules_followup_windows_test.go:3090: G9-a 失效引用 kind="invalid" msg="凭据引用不存在"
+    ui_v31_modules_followup_windows_test.go:3102: G9-b 修正后回环送达 200
+    ui_v31_modules_followup_windows_test.go:3122: G9-c 冷重开资产读回一致
+--- PASS: TestNV31G9EnvAssetSaveRecover (0.01s)
+=== RUN   TestNV31G10CandidateVerification
+    ui_v31_modules_followup_windows_test.go:3184: G10 候选联验：SSH 断连/重连 + 资产重开 + 审计写入 全部通过
+--- PASS: TestNV31G10CandidateVerification (0.04s)
+=== RUN   TestNV31G59CloseAuditTempFiles
+    ui_v31_modules_followup_windows_test.go:3248: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）
+    ui_v31_modules_followup_windows_test.go:3263: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G59CloseAuditTempFiles (0.69s)
+=== RUN   TestV31EmptyFontStackUsesDefaultFace
+--- PASS: TestV31EmptyFontStackUsesDefaultFace (0.00s)
+=== RUN   TestV31FindCaretAfterMinimizeRestore
+    ui_v31_shell_restore_windows_test.go:100: injected WM_SIZE: match=45..51, find focus retained, original caret=8
+--- PASS: TestV31FindCaretAfterMinimizeRestore (0.10s)
+=== RUN   TestV31LongLabelsAcrossModuleSwitch
+    ui_v31_shell_restore_windows_test.go:188: width=760 label=1248px tab=154px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=760 label=1248px tab=154px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=1000 label=1248px tab=220px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=1000 label=1248px tab=220px nav=6
+--- PASS: TestV31LongLabelsAcrossModuleSwitch (0.06s)
+=== RUN   TestV31TopBarIconPixelBounds
+=== RUN   TestV31TopBarIconPixelBounds/dpi96-darkfalse
+=== RUN   TestV31TopBarIconPixelBounds/dpi96-darktrue
+=== RUN   TestV31TopBarIconPixelBounds/dpi120-darkfalse
+=== RUN   TestV31TopBarIconPixelBounds/dpi120-darktrue
+=== RUN   TestV31TopBarIconPixelBounds/dpi144-darkfalse
+=== RUN   TestV31TopBarIconPixelBounds/dpi144-darktrue
+=== RUN   TestV31TopBarIconPixelBounds/dpi192-darkfalse
+=== RUN   TestV31TopBarIconPixelBounds/dpi192-darktrue
+--- PASS: TestV31TopBarIconPixelBounds (0.03s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi96-darkfalse (0.00s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi96-darktrue (0.00s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi120-darkfalse (0.00s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi120-darktrue (0.00s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi144-darkfalse (0.00s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi144-darktrue (0.00s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi192-darkfalse (0.01s)
+    --- PASS: TestV31TopBarIconPixelBounds/dpi192-darktrue (0.01s)
+=== RUN   TestNV32G3435EnterSendWiring
+--- PASS: TestNV32G3435EnterSendWiring (0.01s)
+=== RUN   TestV32APIBodyEnterInsertsOneNewline
+--- PASS: TestV32APIBodyEnterInsertsOneNewline (0.00s)
+=== RUN   TestV32ThemeChangeRecreatesIconBitmap
+--- PASS: TestV32ThemeChangeRecreatesIconBitmap (0.00s)
+=== RUN   TestV33TargetInfoKeepsFocus
+--- PASS: TestV33TargetInfoKeepsFocus (3.83s)
+=== RUN   TestV33DetailCloseRefocusSessionSafe
+--- PASS: TestV33DetailCloseRefocusSessionSafe (0.05s)
+=== RUN   TestV33FindCloseRefocus
+--- PASS: TestV33FindCloseRefocus (0.08s)
+=== RUN   TestV33ModalExitRefocus
+    ui_v33_shell_focus2_windows_test.go:153: conn picker not opened in this build
+--- SKIP: TestV33ModalExitRefocus (0.02s)
+=== RUN   TestV33SessionStableFocusRestore
+--- PASS: TestV33SessionStableFocusRestore (7.30s)
+=== RUN   TestV33FindStatePerSession
+--- PASS: TestV33FindStatePerSession (0.04s)
+=== RUN   TestV33ReverseSelectionPerSession
+--- PASS: TestV33ReverseSelectionPerSession (0.04s)
+=== RUN   TestV33FirstVisiblePerSession
+--- PASS: TestV33FirstVisiblePerSession (0.05s)
+=== RUN   TestV33MissingRowDoesNotMoveFocusToAnotherRow
+--- PASS: TestV33MissingRowDoesNotMoveFocusToAnotherRow (0.00s)
+=== RUN   TestV33CatalogSameNameTableAndView
+--- PASS: TestV33CatalogSameNameTableAndView (0.00s)
+=== RUN   TestV33CatalogSameNameAcrossSchema
+--- PASS: TestV33CatalogSameNameAcrossSchema (0.00s)
+=== RUN   TestV33CatalogOldPageClick
+--- PASS: TestV33CatalogOldPageClick (0.00s)
+=== RUN   TestV33CatalogParentRefresh
+--- PASS: TestV33CatalogParentRefresh (0.00s)
+=== RUN   TestV33CatalogRetryEntry
+--- PASS: TestV33CatalogRetryEntry (0.00s)
+=== RUN   TestG3901SameRequestComparable
+--- PASS: TestG3901SameRequestComparable (0.00s)
+=== RUN   TestG3902DifferentRequestNotComparable
+--- PASS: TestG3902DifferentRequestNotComparable (0.00s)
+=== RUN   TestG3903SameIDDifferentEnv
+--- PASS: TestG3903SameIDDifferentEnv (0.00s)
+=== RUN   TestG3904PagingKeepsScope
+--- PASS: TestG3904PagingKeepsScope (0.00s)
+=== RUN   TestG3905ReopenKeepsScope
+--- PASS: TestG3905ReopenKeepsScope (0.00s)
+=== RUN   TestG3906StatusChange
+--- PASS: TestG3906StatusChange (0.00s)
+=== RUN   TestG3907ElapsedChange
+--- PASS: TestG3907ElapsedChange (0.00s)
+=== RUN   TestG3908SizeChange
+--- PASS: TestG3908SizeChange (0.00s)
+=== RUN   TestG3909HeaderChange
+--- PASS: TestG3909HeaderChange (0.00s)
+=== RUN   TestG3910TruncationChange
+--- PASS: TestG3910TruncationChange (0.00s)
+=== RUN   TestG3911HugeResponseSummary
+--- PASS: TestG3911HugeResponseSummary (0.00s)
+=== RUN   TestG3912ResponseReleased
+--- PASS: TestG3912ResponseReleased (0.00s)
+=== RUN   TestG3913ClearKeepsSelection
+--- PASS: TestG3913ClearKeepsSelection (0.00s)
+=== RUN   TestG3914CloseTabReleased
+--- PASS: TestG3914CloseTabReleased (0.00s)
+=== RUN   TestG3915ModuleSwitchKeepsKey
+--- PASS: TestG3915ModuleSwitchKeepsKey (0.00s)
+=== RUN   TestG3851EmptyCollection
+--- PASS: TestG3851EmptyCollection (0.00s)
+=== RUN   TestG3852NoMatch
+--- PASS: TestG3852NoMatch (0.00s)
+=== RUN   TestG3853Chinese
+--- PASS: TestG3853Chinese (0.00s)
+=== RUN   TestG3854NearName
+--- PASS: TestG3854NearName (0.00s)
+=== RUN   TestG3855CrossCollection
+--- PASS: TestG3855CrossCollection (0.00s)
+=== RUN   TestG3856SearchClear
+--- PASS: TestG3856SearchClear (0.00s)
+=== RUN   TestG3857CollapseSelection
+--- PASS: TestG3857CollapseSelection (0.00s)
+=== RUN   TestG3858PrependSelection
+--- PASS: TestG3858PrependSelection (0.00s)
+=== RUN   TestG3859DeleteCurrentSelection
+--- PASS: TestG3859DeleteCurrentSelection (0.00s)
+=== RUN   TestG3860EnvSwitchReturn
+--- PASS: TestG3860EnvSwitchReturn (0.00s)
+=== RUN   TestG3861DuplicateAnonymous
+--- PASS: TestG3861DuplicateAnonymous (0.00s)
+=== RUN   TestG3862DuplicateIndependent
+--- PASS: TestG3862DuplicateIndependent (0.00s)
+=== RUN   TestG3863DuplicateSameName
+--- PASS: TestG3863DuplicateSameName (0.00s)
+=== RUN   TestG3864DuplicateDraftKept
+--- PASS: TestG3864DuplicateDraftKept (0.00s)
+=== RUN   TestG3865DuplicateExistingConflict
+--- PASS: TestG3865DuplicateExistingConflict (0.00s)
+=== RUN   TestG3866NoAuth
+--- PASS: TestG3866NoAuth (0.00s)
+=== RUN   TestG3867ProtectedRef
+--- PASS: TestG3867ProtectedRef (0.00s)
+=== RUN   TestG3868EnvSecret
+--- PASS: TestG3868EnvSecret (0.00s)
+=== RUN   TestG3869UnresolvableRef
+--- PASS: TestG3869UnresolvableRef (0.00s)
+=== RUN   TestG3870SummaryRedacted
+--- PASS: TestG3870SummaryRedacted (0.00s)
+=== RUN   TestV34APISearchAndDuplicateKeepDraftOwnership
+--- PASS: TestV34APISearchAndDuplicateKeepDraftOwnership (0.00s)
+=== RUN   TestV34APIComparisonFollowsSentEnvironmentAndClear
+--- PASS: TestV34APIComparisonFollowsSentEnvironmentAndClear (0.01s)
+=== RUN   TestV34APISaveKeepsConfiguredTimeout
+--- PASS: TestV34APISaveKeepsConfiguredTimeout (0.00s)
+=== RUN   TestG3871FirstSave
+--- PASS: TestG3871FirstSave (0.00s)
+=== RUN   TestG3872RepeatClick
+--- PASS: TestG3872RepeatClick (0.01s)
+=== RUN   TestG3873TargetBusy
+--- PASS: TestG3873TargetBusy (0.00s)
+=== RUN   TestG3874OriginalProtection
+--- PASS: TestG3874OriginalProtection (0.00s)
+=== RUN   TestG3875RetryAfterRelease
+--- PASS: TestG3875RetryAfterRelease (0.01s)
+=== RUN   TestG3876DuplicateParams
+--- PASS: TestG3876DuplicateParams (0.00s)
+=== RUN   TestG3877NonASCIIURL
+--- PASS: TestG3877NonASCIIURL (0.00s)
+=== RUN   TestG3878HeaderOrder
+--- PASS: TestG3878HeaderOrder (0.00s)
+=== RUN   TestG3879LongBody
+--- PASS: TestG3879LongBody (0.00s)
+=== RUN   TestG3880EmptyFields
+--- PASS: TestG3880EmptyFields (0.00s)
+=== RUN   TestV34FontTitlebar
+--- PASS: TestV34FontTitlebar (0.00s)
+=== RUN   TestV34DangerIconTokens
+--- PASS: TestV34DangerIconTokens (0.00s)
+=== RUN   TestV34FontEmptyStack
+--- PASS: TestV34FontEmptyStack (0.00s)
+=== RUN   TestV34FontCJK
+--- PASS: TestV34FontCJK (0.01s)
+=== RUN   TestV34UIAObjectDetailLabel
+--- PASS: TestV34UIAObjectDetailLabel (0.01s)
+=== RUN   TestV34UIAExportState
+--- PASS: TestV34UIAExportState (0.01s)
+=== RUN   TestV34UIAPrivacy
+--- PASS: TestV34UIAPrivacy (0.00s)
+=== RUN   TestV34MultiEditorHwnd
+--- PASS: TestV34MultiEditorHwnd (0.04s)
+=== RUN   TestV34SplitterReflow
+--- PASS: TestV34SplitterReflow (0.00s)
+=== RUN   TestV34KeyboardFindToggle
+--- PASS: TestV34KeyboardFindToggle (0.00s)
+=== RUN   TestV34TargetFontFallback
+--- PASS: TestV34TargetFontFallback (0.00s)
+=== RUN   TestV34StartupCenter
+--- PASS: TestV34StartupCenter (0.00s)
+=== RUN   TestV34StartupSmallScreen
+--- PASS: TestV34StartupSmallScreen (0.00s)
+=== RUN   TestV34StartupNegativeOrigin
+--- PASS: TestV34StartupNegativeOrigin (0.00s)
+=== RUN   TestV34MaximizeRestoreRect
+--- PASS: TestV34MaximizeRestoreRect (0.00s)
+=== RUN   TestV34StartupStalePreviousPosition
+--- PASS: TestV34StartupStalePreviousPosition (0.00s)
+=== RUN   TestV34ModalCancelOnReflow
+    ui_v34_shell_start_windows_test.go:245: conn picker unavailable
+--- SKIP: TestV34ModalCancelOnReflow (0.00s)
+=== RUN   TestV34ColumnsPermissionDenied
+--- PASS: TestV34ColumnsPermissionDenied (0.00s)
+=== RUN   TestV34ColumnsDisconnected
+--- PASS: TestV34ColumnsDisconnected (0.00s)
+=== RUN   TestV34ColumnsLateResponse
+--- PASS: TestV34ColumnsLateResponse (0.00s)
+=== RUN   TestV34ColumnsReloaded
+--- PASS: TestV34ColumnsReloaded (0.00s)
+=== RUN   TestV34DetailOldResult
+--- PASS: TestV34DetailOldResult (0.00s)
+=== RUN   TestV34DetailSameNameCrossDatabase
+--- PASS: TestV34DetailSameNameCrossDatabase (0.00s)
+=== RUN   TestV34ColumnOrderAndType
+--- PASS: TestV34ColumnOrderAndType (0.00s)
+=== RUN   TestV34ColumnNullable
+--- PASS: TestV34ColumnNullable (0.00s)
+=== RUN   TestV34ColumnLongName
+--- PASS: TestV34ColumnLongName (0.00s)
+=== RUN   TestV34ColumnCJKName
+--- PASS: TestV34ColumnCJKName (0.00s)
+=== RUN   TestV34EmptyColumnMetadata
+--- PASS: TestV34EmptyColumnMetadata (0.00s)
+=== RUN   TestV34PreviewDispatchActions
+--- PASS: TestV34PreviewDispatchActions (0.00s)
+=== RUN   TestV34CopyBigInteger
+--- PASS: TestV34CopyBigInteger (0.00s)
+=== RUN   TestV34CopyDecimalValue
+--- PASS: TestV34CopyDecimalValue (0.00s)
+=== RUN   TestV34CopyMixedCJK
+    ui_v34_sql_export2_windows_test.go:87: no screen dc
+--- SKIP: TestV34CopyMixedCJK (0.00s)
+=== RUN   TestV34CopyEmptyAndNull
+    ui_v34_sql_export2_windows_test.go:99: no screen dc
+--- SKIP: TestV34CopyEmptyAndNull (0.00s)
+=== RUN   TestV34CopyFilteredOutRow
+    ui_v34_sql_export2_windows_test.go:117: no screen dc
+--- SKIP: TestV34CopyFilteredOutRow (0.00s)
+=== RUN   TestV34ExportAllPreview
+--- PASS: TestV34ExportAllPreview (0.33s)
+=== RUN   TestV34ExportFiltered
+--- PASS: TestV34ExportFiltered (0.33s)
+=== RUN   TestV34ExportHiddenColumn
+--- PASS: TestV34ExportHiddenColumn (0.33s)
+=== RUN   TestV34ExportZeroRows
+--- PASS: TestV34ExportZeroRows (0.39s)
+=== RUN   TestV34ExportTabSwitchKeepsSnapshot
+--- PASS: TestV34ExportTabSwitchKeepsSnapshot (0.43s)
+=== RUN   TestV34ExportLegalPath
+--- PASS: TestV34ExportLegalPath (0.34s)
+=== RUN   TestV34ExportExistingTarget
+--- PASS: TestV34ExportExistingTarget (0.34s)
+=== RUN   TestV34ExportDirBusy
+--- PASS: TestV34ExportDirBusy (0.32s)
+=== RUN   TestV34ExportInactiveResult
+--- PASS: TestV34ExportInactiveResult (0.00s)
+=== RUN   TestV34ExportCancelThenRetry
+--- PASS: TestV34ExportCancelThenRetry (0.00s)
+=== RUN   TestV34ExportStart
+--- PASS: TestV34ExportStart (0.34s)
+=== RUN   TestV34ExportProgressRows
+--- PASS: TestV34ExportProgressRows (0.33s)
+=== RUN   TestV34ExportCancelState
+--- PASS: TestV34ExportCancelState (0.33s)
+=== RUN   TestV34ExportFailureState
+--- PASS: TestV34ExportFailureState (0.32s)
+=== RUN   TestV34ExportSuccessState
+--- PASS: TestV34ExportSuccessState (0.34s)
+=== RUN   TestV34HistorySameName
+    ui_v34_sql_export3_windows_test.go:88: no screen dc
+--- SKIP: TestV34HistorySameName (0.00s)
+=== RUN   TestV34HistoryFailure
+    ui_v34_sql_export3_windows_test.go:103: no screen dc
+--- SKIP: TestV34HistoryFailure (0.00s)
+=== RUN   TestV34HistoryPrepend
+    ui_v34_sql_export3_windows_test.go:115: no screen dc
+--- SKIP: TestV34HistoryPrepend (0.00s)
+=== RUN   TestV34HistoryCopyOriginal
+    ui_v34_sql_export3_windows_test.go:128: no screen dc
+--- SKIP: TestV34HistoryCopyOriginal (0.00s)
+=== RUN   TestV34PreviewCopyText
+    ui_v34_sql_preview2_windows_test.go:43: no screen dc
+--- SKIP: TestV34PreviewCopyText (0.00s)
+=== RUN   TestV34PreviewInsertCurrentTab
+    ui_v34_sql_preview2_windows_test.go:64: no screen dc
+--- SKIP: TestV34PreviewInsertCurrentTab (0.00s)
+=== RUN   TestV34PreviewInsertNewTab
+    ui_v34_sql_preview2_windows_test.go:89: no screen dc
+--- SKIP: TestV34PreviewInsertNewTab (0.00s)
+=== RUN   TestV34PreviewCapabilityFallback
+    ui_v34_sql_preview2_windows_test.go:106: no screen dc
+--- SKIP: TestV34PreviewCapabilityFallback (0.00s)
+=== RUN   TestV34PreviewKeepsBinding
+    ui_v34_sql_scope2_windows_test.go:13: no screen dc
+--- SKIP: TestV34PreviewKeepsBinding (0.00s)
+=== RUN   TestV34PreviewSchemaPrefix
+    ui_v34_sql_scope2_windows_test.go:32: no screen dc
+--- SKIP: TestV34PreviewSchemaPrefix (0.00s)
+=== RUN   TestV34PreviewOldTab
+    ui_v34_sql_scope2_windows_test.go:48: no screen dc
+--- SKIP: TestV34PreviewOldTab (0.00s)
+=== RUN   TestV34PreviewDuringRun
+    ui_v34_sql_scope2_windows_test.go:68: no screen dc
+--- SKIP: TestV34PreviewDuringRun (0.00s)
+=== RUN   TestV34PreviewReadonlyProd
+    ui_v34_sql_scope2_windows_test.go:85: no screen dc
+--- SKIP: TestV34PreviewReadonlyProd (0.00s)
+=== RUN   TestV34SummaryEmpty
+    ui_v34_sql_summary_windows_test.go:46: no screen dc
+--- SKIP: TestV34SummaryEmpty (0.00s)
+=== RUN   TestV34SummaryPartialReturn
+    ui_v34_sql_summary_windows_test.go:60: no screen dc
+--- SKIP: TestV34SummaryPartialReturn (0.00s)
+=== RUN   TestV34SummaryOverLimit
+    ui_v34_sql_summary_windows_test.go:74: no screen dc
+--- SKIP: TestV34SummaryOverLimit (0.00s)
+=== RUN   TestV34SummaryFiltered
+    ui_v34_sql_summary_windows_test.go:88: no screen dc
+--- SKIP: TestV34SummaryFiltered (0.00s)
+=== RUN   TestV34ColumnTypeByIdentity
+    ui_v34_sql_summary_windows_test.go:130: no screen dc
+--- SKIP: TestV34ColumnTypeByIdentity (0.00s)
+=== RUN   TestV34ColumnNullState
+    ui_v34_sql_summary_windows_test.go:145: no screen dc
+--- SKIP: TestV34ColumnNullState (0.00s)
+=== RUN   TestV34DuplicateColumnNames
+    ui_v34_sql_summary_windows_test.go:164: no screen dc
+--- SKIP: TestV34DuplicateColumnNames (0.00s)
+=== RUN   TestV34LongColumnName
+    ui_v34_sql_summary_windows_test.go:185: no screen dc
+--- SKIP: TestV34LongColumnName (0.00s)
+=== RUN   TestV34SameNameDifferentColumn
+    ui_v34_sql_summary_windows_test.go:200: no screen dc
+--- SKIP: TestV34SameNameDifferentColumn (0.00s)
+=== RUN   TestV34StageIdle
+    ui_v34_sql_timeline2_windows_test.go:43: no screen dc
+--- SKIP: TestV34StageIdle (0.00s)
+=== RUN   TestV34StageConnecting
+    ui_v34_sql_timeline2_windows_test.go:55: no screen dc
+--- SKIP: TestV34StageConnecting (0.00s)
+=== RUN   TestV34StageRunning
+    ui_v34_sql_timeline2_windows_test.go:67: no screen dc
+--- SKIP: TestV34StageRunning (0.00s)
+=== RUN   TestV34StageResult
+    ui_v34_sql_timeline2_windows_test.go:79: no screen dc
+--- SKIP: TestV34StageResult (0.00s)
+=== RUN   TestV34StageTerminal
+    ui_v34_sql_timeline2_windows_test.go:91: no screen dc
+--- SKIP: TestV34StageTerminal (0.00s)
+=== RUN   TestV34TargetProdReadonly
+    ui_v34_sql_timeline2_windows_test.go:106: no screen dc
+--- SKIP: TestV34TargetProdReadonly (0.00s)
+=== RUN   TestV34TargetTestReadonly
+    ui_v34_sql_timeline2_windows_test.go:124: no screen dc
+--- SKIP: TestV34TargetTestReadonly (0.00s)
+=== RUN   TestV34TargetBrowseIndependent
+    ui_v34_sql_timeline2_windows_test.go:140: no screen dc
+--- SKIP: TestV34TargetBrowseIndependent (0.00s)
+=== RUN   TestV34TargetPerTab
+    ui_v34_sql_timeline2_windows_test.go:154: no screen dc
+--- SKIP: TestV34TargetPerTab (0.00s)
+=== RUN   TestV34TargetStaleResult
+    ui_v34_sql_timeline2_windows_test.go:168: no screen dc
+--- SKIP: TestV34TargetStaleResult (0.00s)
+=== RUN   TestV34ErrConnect
+--- PASS: TestV34ErrConnect (0.00s)
+=== RUN   TestV34ErrAuth
+--- PASS: TestV34ErrAuth (0.00s)
+=== RUN   TestV34ErrPermission
+--- PASS: TestV34ErrPermission (0.00s)
+=== RUN   TestV34ErrSyntax
+--- PASS: TestV34ErrSyntax (0.00s)
+=== RUN   TestV34ErrTimeout
+--- PASS: TestV34ErrTimeout (0.00s)
+=== RUN   TestV34RecoverySelection
+    ui_v34_sql_timeline2_windows_test.go:224: no screen dc
+--- SKIP: TestV34RecoverySelection (0.00s)
+=== RUN   TestV34RecoveryReconnect
+    ui_v34_sql_timeline2_windows_test.go:245: no screen dc
+--- SKIP: TestV34RecoveryReconnect (0.00s)
+=== RUN   TestV34RecoveryRerun
+    ui_v34_sql_timeline2_windows_test.go:261: no screen dc
+--- SKIP: TestV34RecoveryRerun (0.00s)
+=== RUN   TestV34RecoveryHistory
+    ui_v34_sql_timeline2_windows_test.go:274: no screen dc
+--- SKIP: TestV34RecoveryHistory (0.00s)
+=== RUN   TestV34RecoveryCancelEdit
+    ui_v34_sql_timeline2_windows_test.go:283: no screen dc
+--- SKIP: TestV34RecoveryCancelEdit (0.00s)
+=== RUN   TestV34RaceCancelSuccess
+    ui_v34_sql_timeline2_windows_test.go:300: no screen dc
+--- SKIP: TestV34RaceCancelSuccess (0.00s)
+=== RUN   TestV34TabSwitchTimeline
+    ui_v34_sql_timeline2_windows_test.go:311: no screen dc
+--- SKIP: TestV34TabSwitchTimeline (0.00s)
+=== RUN   TestV34ModuleTimeline
+    ui_v34_sql_timeline2_windows_test.go:326: no screen dc
+--- SKIP: TestV34ModuleTimeline (0.00s)
+=== RUN   TestV34CloseBgTab
+    ui_v34_sql_timeline2_windows_test.go:338: no screen dc
+--- SKIP: TestV34CloseBgTab (0.00s)
+=== RUN   TestV34RapidRerun
+    ui_v34_sql_timeline2_windows_test.go:350: no screen dc
+--- SKIP: TestV34RapidRerun (0.00s)
+=== RUN   TestV34FocusCloseFailureDetail
+    ui_v34_sql_timeline3_windows_test.go:162: no screen dc
+--- SKIP: TestV34FocusCloseFailureDetail (0.00s)
+=== RUN   TestV34FocusCtrlEnterStart
+    ui_v34_sql_timeline3_windows_test.go:221: no screen dc
+--- SKIP: TestV34FocusCtrlEnterStart (0.00s)
+=== RUN   TestV34IMEComposeThenRun
+    ui_v34_sql_timeline4_windows_test.go:12: no screen dc
+--- SKIP: TestV34IMEComposeThenRun (0.00s)
+=== RUN   TestV34IMECancelKeepsDraft
+    ui_v34_sql_timeline4_windows_test.go:42: no screen dc
+--- SKIP: TestV34IMECancelKeepsDraft (0.00s)
+=== RUN   TestV34LongMessageCompact
+    ui_v34_sql_timeline4_windows_test.go:62: no screen dc
+--- SKIP: TestV34LongMessageCompact (0.00s)
+=== RUN   TestV34HighFrequencyEvents
+    ui_v34_sql_timeline4_windows_test.go:77: no screen dc
+--- SKIP: TestV34HighFrequencyEvents (0.00s)
+=== RUN   TestV34DuplicateTerminalEvents
+    ui_v34_sql_timeline4_windows_test.go:114: no screen dc
+--- SKIP: TestV34DuplicateTerminalEvents (0.00s)
+=== RUN   TestV4ConnDialogShot
+    ui_v4_conn_dialog_shot_windows_test.go:21: GLM_CONN_DIALOG_SHOT 未设置
+--- SKIP: TestV4ConnDialogShot (0.00s)
+=== RUN   TestV4CaretRuneEditing
+--- PASS: TestV4CaretRuneEditing (0.00s)
+=== RUN   TestV4DriverPortLinkage
+--- PASS: TestV4DriverPortLinkage (0.00s)
+=== RUN   TestV4ConnDialogProductionTLSPolicy
+    ui_v4_conn_dialog_windows_test.go:81: 内存 DC 创建失败
+--- SKIP: TestV4ConnDialogProductionTLSPolicy (0.00s)
+=== RUN   TestV4ConnDialogWindowMessages
+--- PASS: TestV4ConnDialogWindowMessages (0.01s)
+=== RUN   TestV4DatabaseOptional
+--- PASS: TestV4DatabaseOptional (0.00s)
+=== RUN   TestV4DriverDropdownGeometry
+--- PASS: TestV4DriverDropdownGeometry (0.00s)
+=== RUN   TestV4DialogPaintHasNoEnvRow
+    ui_v4_conn_dialog_windows_test.go:218: no memory DIB
+--- SKIP: TestV4DialogPaintHasNoEnvRow (0.00s)
+=== RUN   TestV4CaretRectFollowsText
+    ui_v4_conn_dialog_windows_test.go:248: no memory DIB
+--- SKIP: TestV4CaretRectFollowsText (0.00s)
+=== RUN   TestV4CaretVisiblePixel
+    ui_v4_conn_dialog_windows_test.go:281: no memory DIB
+--- SKIP: TestV4CaretVisiblePixel (0.00s)
+=== RUN   TestV4AntiAliasingRoundRect
+    ui_v4_conn_dialog_windows_test.go:309: no memory DIB
+--- SKIP: TestV4AntiAliasingRoundRect (0.00s)
+=== RUN   TestV4APISidebarRoutesSearchAndCollapse
+--- PASS: TestV4APISidebarRoutesSearchAndCollapse (0.00s)
+=== RUN   TestV4ResultPaginationUsesVisibleRows
+--- PASS: TestV4ResultPaginationUsesVisibleRows (0.00s)
+=== RUN   TestG109AnchorSummaryTable
+    ui_v4_modules_anchors_summary_windows_test.go:87: G109 锚点汇总：3 尺寸 × 5 模块，失败 0 项
+--- PASS: TestG109AnchorSummaryTable (0.00s)
+=== RUN   TestG109SummaryCoversAllModules
+--- PASS: TestG109SummaryCoversAllModules (0.00s)
+=== RUN   TestG81TopAndStatusBars
+--- PASS: TestG81TopAndStatusBars (0.00s)
+=== RUN   TestG81CompactThreshold
+--- PASS: TestG81CompactThreshold (0.00s)
+=== RUN   TestG81ModuleWorkArea
+--- PASS: TestG81ModuleWorkArea (0.00s)
+=== RUN   TestG81APILayoutAnchors
+--- PASS: TestG81APILayoutAnchors (0.00s)
+=== RUN   TestG81SSHLayoutAnchors
+--- PASS: TestG81SSHLayoutAnchors (0.00s)
+=== RUN   TestG81TableRowAndToolbarAnchors
+--- PASS: TestG81TableRowAndToolbarAnchors (0.00s)
+=== RUN   TestG81TraceToolbarAnchors
+--- PASS: TestG81TraceToolbarAnchors (0.00s)
+=== RUN   TestG81AuditToolbarAnchors
+--- PASS: TestG81AuditToolbarAnchors (0.00s)
+=== RUN   TestG81AssetToolbarAnchors
+--- PASS: TestG81AssetToolbarAnchors (0.00s)
+=== RUN   TestG86CodeLineHeightFrozen
+--- PASS: TestG86CodeLineHeightFrozen (0.00s)
+=== RUN   TestG86CodeBlockScrollBounds
+--- PASS: TestG86CodeBlockScrollBounds (0.00s)
+=== RUN   TestG86CodeBlockEmptyText
+--- PASS: TestG86CodeBlockEmptyText (0.00s)
+=== RUN   TestG91CompactLayoutPanels
+--- PASS: TestG91CompactLayoutPanels (0.00s)
+=== RUN   TestG91SendAndAuthReachableAtCompact
+--- PASS: TestG91SendAndAuthReachableAtCompact (0.00s)
+=== RUN   TestG91CancelVisibleInPendingState
+--- PASS: TestG91CancelVisibleInPendingState (0.00s)
+=== RUN   TestG83SidebarSearchFiltering
+--- PASS: TestG83SidebarSearchFiltering (0.00s)
+=== RUN   TestG83CollapseStateSemantics
+--- PASS: TestG83CollapseStateSemantics (0.00s)
+=== RUN   TestG83ChevronGlyphPaths
+--- PASS: TestG83ChevronGlyphPaths (0.00s)
+=== RUN   TestG83MethodAbbreviationsStable
+--- PASS: TestG83MethodAbbreviationsStable (0.00s)
+=== RUN   TestG85ParamsRowGeometryConsistent
+--- PASS: TestG85ParamsRowGeometryConsistent (0.00s)
+=== RUN   TestG85ProtectedHeaderBadgeForKnownHeaders
+--- PASS: TestG85ProtectedHeaderBadgeForKnownHeaders (0.00s)
+=== RUN   TestG85ParamParsingEdgeCases
+--- PASS: TestG85ParamParsingEdgeCases (0.00s)
+=== RUN   TestG85EditFocusBorderContract
+--- PASS: TestG85EditFocusBorderContract (0.00s)
+=== RUN   TestG84RequestRowGeometry
+--- PASS: TestG84RequestRowGeometry (0.00s)
+=== RUN   TestG84RequestRowNarrowNeverOverlapsSend
+--- PASS: TestG84RequestRowNarrowNeverOverlapsSend (0.00s)
+=== RUN   TestG84RequestRowLongURLStillLeftAligned
+    ui_v4_modules_api_row_windows_test.go:86: URL 未超出可视宽度
+--- SKIP: TestG84RequestRowLongURLStillLeftAligned (0.00s)
+=== RUN   TestG90StatusCodeColorMatrix
+--- PASS: TestG90StatusCodeColorMatrix (0.00s)
+=== RUN   TestG90PresetsProduceDistinctStates
+--- PASS: TestG90PresetsProduceDistinctStates (0.00s)
+=== RUN   TestG90PendingAndUnsentStates
+--- PASS: TestG90PendingAndUnsentStates (0.00s)
+=== RUN   TestG90TruncatedResponseFlag
+    ui_v4_modules_api_states_windows_test.go:102: errBadgeLabel: 请求失败
+--- PASS: TestG90TruncatedResponseFlag (0.00s)
+=== RUN   TestG90ErrorBadgeLabels
+--- PASS: TestG90ErrorBadgeLabels (0.00s)
+=== RUN   TestG88VarKeysExtract
+--- PASS: TestG88VarKeysExtract (0.00s)
+=== RUN   TestG88ResolvedVsMissingStates
+--- PASS: TestG88ResolvedVsMissingStates (0.00s)
+=== RUN   TestG105AssetFiltering
+--- PASS: TestG105AssetFiltering (0.00s)
+=== RUN   TestG105AssetRowAnchors
+--- PASS: TestG105AssetRowAnchors (0.00s)
+=== RUN   TestG106ConnDialogContract
+--- PASS: TestG106ConnDialogContract (0.00s)
+=== RUN   TestG106KindKeyMapping
+--- PASS: TestG106KindKeyMapping (0.00s)
+=== RUN   TestG108NewElementsRegistered
+--- PASS: TestG108NewElementsRegistered (0.00s)
+=== RUN   TestG108AuthModalFocusOrder
+--- PASS: TestG108AuthModalFocusOrder (0.00s)
+=== RUN   TestG108ModalEscapeContract
+--- PASS: TestG108ModalEscapeContract (0.00s)
+=== RUN   TestG108AnchorTestsArePure
+--- PASS: TestG108AnchorTestsArePure (0.00s)
+=== RUN   TestG82ContextMetricsFrozen
+--- PASS: TestG82ContextMetricsFrozen (0.00s)
+=== RUN   TestG82SidebarMetricsFrozen
+--- PASS: TestG82SidebarMetricsFrozen (0.00s)
+=== RUN   TestG82ToolbarBandConsistency
+--- PASS: TestG82ToolbarBandConsistency (0.00s)
+=== RUN   TestG98SFTPDrawerAnchors
+--- PASS: TestG98SFTPDrawerAnchors (0.00s)
+=== RUN   TestG98SFTPPathRowAndNavigation
+--- PASS: TestG98SFTPPathRowAndNavigation (0.00s)
+=== RUN   TestG99SFTPTransferStateColors
+--- PASS: TestG99SFTPTransferStateColors (0.00s)
+=== RUN   TestG99CancelingBeforeCanceledBeforeError
+--- PASS: TestG99CancelingBeforeCanceledBeforeError (0.00s)
+=== RUN   TestG100SSHToolbarFitsCompact
+--- PASS: TestG100SSHToolbarFitsCompact (0.00s)
+=== RUN   TestG100SFTPDrawerKeepsTerminalInput
+--- PASS: TestG100SFTPDrawerKeepsTerminalInput (0.00s)
+=== RUN   TestG100NarrowDrawerOperationsReachable
+--- PASS: TestG100NarrowDrawerOperationsReachable (0.00s)
+=== RUN   TestG100SFTPDrawerAnchors
+--- PASS: TestG100SFTPDrawerAnchors (0.00s)
+=== RUN   TestG92HostListAnchors
+    ui_v4_modules_ssh_windows_test.go:27: 长主机名由绘制矩形裁剪
+--- PASS: TestG92HostListAnchors (0.00s)
+=== RUN   TestG93SessionTabAnchors
+--- PASS: TestG93SessionTabAnchors (0.00s)
+=== RUN   TestG94TerminalAnchors
+--- PASS: TestG94TerminalAnchors (0.00s)
+=== RUN   TestG95HostFormAnchors
+--- PASS: TestG95HostFormAnchors (0.00s)
+=== RUN   TestG96FingerprintPromptAnchors
+--- PASS: TestG96FingerprintPromptAnchors (0.00s)
+=== RUN   TestG97FingerprintChangeBlocked
+--- PASS: TestG97FingerprintChangeBlocked (0.00s)
+=== RUN   TestG107DarkThemeTokens
+--- PASS: TestG107DarkThemeTokens (0.00s)
+=== RUN   TestG107DPIScalingMatrix
+--- PASS: TestG107DPIScalingMatrix (0.00s)
+=== RUN   TestG107LongTextNoOverlap
+--- PASS: TestG107LongTextNoOverlap (0.00s)
+=== RUN   TestG101TraceToolbarAnchors
+--- PASS: TestG101TraceToolbarAnchors (0.00s)
+=== RUN   TestG102TraceTableAnchors
+--- PASS: TestG102TraceTableAnchors (0.00s)
+=== RUN   TestG103AuditToolbarAligns
+--- PASS: TestG103AuditToolbarAligns (0.00s)
+=== RUN   TestG104AuditTableFiltering
+--- PASS: TestG104AuditTableFiltering (0.00s)
+=== RUN   TestG104StatusLabelsDistinct
+--- PASS: TestG104StatusLabelsDistinct (0.00s)
+=== RUN   TestV5APIHeaderRemovedAndRowAnchors
+--- PASS: TestV5APIHeaderRemovedAndRowAnchors (0.00s)
+=== RUN   TestV5APICompactSendSaveReachable
+--- PASS: TestV5APICompactSendSaveReachable (0.00s)
+=== RUN   TestV5SSHBodyFromTop
+--- PASS: TestV5SSHBodyFromTop (0.00s)
+=== RUN   TestV5ToolbarSingleLine
+--- PASS: TestV5ToolbarSingleLine (0.00s)
+=== RUN   TestV5AssetsSidebarAndCards
+--- PASS: TestV5AssetsSidebarAndCards (0.00s)
+=== RUN   TestV5AssetsCategoryFilterActions
+--- PASS: TestV5AssetsCategoryFilterActions (0.00s)
+=== RUN   TestV5NewActionsDispatchSafe
+    ui_v5_modules_windows_test.go:143: dispatch 已由 Codex 接线（合并后生效）
+--- PASS: TestV5NewActionsDispatchSafe (0.00s)
+=== RUN   TestV5RemovedElements
+--- PASS: TestV5RemovedElements (0.00s)
+=== RUN   TestV607AccessibleTreeNavAndState
+--- PASS: TestV607AccessibleTreeNavAndState (0.00s)
+=== RUN   TestV607AccessibleTreeRunningState
+--- PASS: TestV607AccessibleTreeRunningState (0.00s)
+=== RUN   TestV607AccessibleEditorDocumentNoBody
+--- PASS: TestV607AccessibleEditorDocumentNoBody (0.00s)
+=== RUN   TestV607AccessibleNoSensitiveValue
+--- PASS: TestV607AccessibleNoSensitiveValue (0.00s)
+=== RUN   TestV607AccessibleCountAndFind
+--- PASS: TestV607AccessibleCountAndFind (0.00s)
+=== RUN   TestV607DumpForEvidence
+    ui_v6_a11y_windows_test.go:97: 
+        OpsTool 工作台 (Group)
+          模块导航 (Group)
+            SQL 工作台 (Tab) [selected]
+            API 调试 (Tab)
+            SSH 终端 (Tab)
+            SQL 追踪 (Tab)
+            审计记录 (Tab)
+            资产 (Tab)
+          查询操作 (Group)
+            执行查询 (Button)
+            停止 (Button) [disabled]
+          生产环境 (Text) = orders-prod
+          只读连接 (Text)
+          执行目标 (Text) = orders-prod / orders
+          导出 CSV (Button)
+--- PASS: TestV607DumpForEvidence (0.01s)
+=== RUN   TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate
+--- PASS: TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate (0.00s)
+=== RUN   TestV6APIRequestActionsPreserveFragmentsAndVariables
+--- PASS: TestV6APIRequestActionsPreserveFragmentsAndVariables (0.00s)
+=== RUN   TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow
+=== RUN   TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow/3
+=== RUN   TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow/4
+--- PASS: TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow (0.00s)
+    --- PASS: TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow/3 (0.00s)
+    --- PASS: TestV6HistoryPageShowsEveryRecordAndOpensPaintedRow/4 (0.00s)
+=== RUN   TestV6DemoConnectionSaveValidatesAndKeepsUniqueIDs
+--- PASS: TestV6DemoConnectionSaveValidatesAndKeepsUniqueIDs (0.00s)
+=== RUN   TestV602G263DraftOwnership
+--- PASS: TestV602G263DraftOwnership (0.00s)
+=== RUN   TestV602G264FocusRetention
+--- PASS: TestV602G264FocusRetention (0.00s)
+=== RUN   TestV602G266URLCaretModel
+--- PASS: TestV602G266URLCaretModel (0.00s)
+=== RUN   TestV602G267ParamModel
+--- PASS: TestV602G267ParamModel (0.00s)
+=== RUN   TestV602G267ParamEditingFlow
+--- PASS: TestV602G267ParamEditingFlow (0.00s)
+=== RUN   TestV602G268HeaderDeleteAndMask
+--- PASS: TestV602G268HeaderDeleteAndMask (0.00s)
+=== RUN   TestV602G269BodyRoundtrip
+--- PASS: TestV602G269BodyRoundtrip (0.00s)
+=== RUN   TestV602G271EmptyPaths
+--- PASS: TestV602G271EmptyPaths (0.00s)
+=== RUN   TestV602G272SaveVisibility
+--- PASS: TestV602G272SaveVisibility (0.00s)
+=== RUN   TestV602G274SameNameAndMultiEnv
+--- PASS: TestV602G274SameNameAndMultiEnv (0.00s)
+=== RUN   TestV602G277EnvSwitchKeepsSnapshot
+--- PASS: TestV602G277EnvSwitchKeepsSnapshot (0.30s)
+=== RUN   TestV602G276VarHintsInParams
+--- PASS: TestV602G276VarHintsInParams (0.00s)
+=== RUN   TestV602G278AuthModalFocusRestore
+--- PASS: TestV602G278AuthModalFocusRestore (0.00s)
+=== RUN   TestV602G283TypingRouting
+--- PASS: TestV602G283TypingRouting (0.00s)
+=== RUN   TestV602G284ThemeDPIDraftRetention
+--- PASS: TestV602G284ThemeDPIDraftRetention (0.00s)
+=== RUN   TestV608G351Inventory
+--- PASS: TestV608G351Inventory (0.00s)
+=== RUN   TestV608G353EmptyAndBeyondFold
+--- PASS: TestV608G353EmptyAndBeyondFold (0.00s)
+=== RUN   TestV608G356SameNameAndLong
+--- PASS: TestV608G356SameNameAndLong (0.00s)
+=== RUN   TestV608G357CompactAndSelection
+--- PASS: TestV608G357CompactAndSelection (0.00s)
+=== RUN   TestV608G358OpenEditCurrentAsset
+--- PASS: TestV608G358OpenEditCurrentAsset (0.00s)
+=== RUN   TestV608G362ConnDialogValidate
+--- PASS: TestV608G362ConnDialogValidate (0.00s)
+=== RUN   TestV608G363MaskAndPasswordFocus
+--- PASS: TestV608G363MaskAndPasswordFocus (0.00s)
+=== RUN   TestV608G364TestStateAttribution
+    ui_v6_modules_assets_forms_windows_test.go:208: Saving flag blocks input (guaranteed by connTypeChar)
+--- PASS: TestV608G364TestStateAttribution (0.00s)
+=== RUN   TestV608G369LegacyDataFeedback
+--- PASS: TestV608G369LegacyDataFeedback (0.00s)
+=== RUN   TestV608G371FieldOrderMatchesVisible
+--- PASS: TestV608G371FieldOrderMatchesVisible (0.00s)
+=== RUN   TestV608G377AssetOpenBindsSession
+--- PASS: TestV608G377AssetOpenBindsSession (0.00s)
+=== RUN   TestV610G384ModuleScaleThemeState
+--- PASS: TestV610G384ModuleScaleThemeState (0.00s)
+=== RUN   TestV610G387PendingSwitchEnvReturn
+--- PASS: TestV610G387PendingSwitchEnvReturn (0.30s)
+=== RUN   TestV610G389LongInputPath
+--- PASS: TestV610G389LongInputPath (0.00s)
+=== RUN   TestV610G402DoubleCloseSafety
+--- PASS: TestV610G402DoubleCloseSafety (0.00s)
+=== RUN   TestV610G404ZeroResourcePaths
+--- PASS: TestV610G404ZeroResourcePaths (0.00s)
+=== RUN   TestV602G291ActionInventory
+--- PASS: TestV602G291ActionInventory (0.00s)
+=== RUN   TestV602G296FingerprintFirstAndText
+--- PASS: TestV602G296FingerprintFirstAndText (0.00s)
+=== RUN   TestV602G297TrustStatesDistinction
+--- PASS: TestV602G297TrustStatesDistinction (0.00s)
+=== RUN   TestV602G299SessionGenerations
+--- PASS: TestV602G299SessionGenerations (0.00s)
+=== RUN   TestV602G300ReconnectFocusRestore
+--- PASS: TestV602G300ReconnectFocusRestore (0.00s)
+=== RUN   TestV602G301LongOutputScrollStay
+--- PASS: TestV602G301LongOutputScrollStay (0.00s)
+=== RUN   TestV602G302DisconnectInputHint
+--- PASS: TestV602G302DisconnectInputHint (0.00s)
+=== RUN   TestV602G298CloseSessionCleanup
+--- PASS: TestV602G298CloseSessionCleanup (0.00s)
+=== RUN   TestV602G317ResourceRelease
+--- PASS: TestV602G317ResourceRelease (0.00s)
+=== RUN   TestV606G323TraceSelectionGap
+--- PASS: TestV606G323TraceSelectionGap (0.00s)
+=== RUN   TestV606G327TraceDetailDefaults
+--- PASS: TestV606G327TraceDetailDefaults (0.00s)
+=== RUN   TestV606G329SameNameAndPrepend
+--- PASS: TestV606G329SameNameAndPrepend (0.00s)
+=== RUN   TestV606G330CloseAndFocusReturn
+--- PASS: TestV606G330CloseAndFocusReturn (0.00s)
+=== RUN   TestV606G331FilterEmptyReset
+--- PASS: TestV606G331FilterEmptyReset (0.00s)
+=== RUN   TestV606G334IndexOffset
+--- PASS: TestV606G334IndexOffset (0.00s)
+=== RUN   TestV606G336PagerReachability
+--- PASS: TestV606G336PagerReachability (0.00s)
+=== RUN   TestV606G338AppendPolicy
+--- PASS: TestV606G338AppendPolicy (0.00s)
+=== RUN   TestV606G339FilterPageClamp
+--- PASS: TestV606G339FilterPageClamp (0.00s)
+=== RUN   TestV606G342NoCredentialsInDetail
+--- PASS: TestV606G342NoCredentialsInDetail (0.00s)
+=== RUN   TestV601ConnPickerChooseBindsAndResets
+--- PASS: TestV601ConnPickerChooseBindsAndResets (0.00s)
+=== RUN   TestV601ConnPickerFrozenWhileRunning
+--- PASS: TestV601ConnPickerFrozenWhileRunning (0.00s)
+=== RUN   TestV601ConnPickerOpenClose
+--- PASS: TestV601ConnPickerOpenClose (0.00s)
+=== RUN   TestV601ConnPickerRendersRows
+    ui_v6_sql_connpicker_windows_test.go:76: no DC
+--- SKIP: TestV601ConnPickerRendersRows (0.00s)
+=== RUN   TestV605FindMatchesBasic
+--- PASS: TestV605FindMatchesBasic (0.00s)
+=== RUN   TestV605FindMatchesCNAndNewline
+--- PASS: TestV605FindMatchesCNAndNewline (0.00s)
+=== RUN   TestV605FindStepWrap
+--- PASS: TestV605FindStepWrap (0.00s)
+=== RUN   TestV605FindHandlerOnDraft
+--- PASS: TestV605FindHandlerOnDraft (0.00s)
+=== RUN   TestV605FindNoMatchAndBackspace
+--- PASS: TestV605FindNoMatchAndBackspace (0.00s)
+=== RUN   TestV605FindOpenClose
+--- PASS: TestV605FindOpenClose (0.00s)
+=== RUN   TestV605FindBarRendersHits
+    ui_v6_sql_find_windows_test.go:131: no DC
+--- SKIP: TestV605FindBarRendersHits (0.00s)
+=== RUN   TestV603ColumnWidthsMinAndStretch
+    ui_v6_sql_grid_windows_test.go:47: no DC
+--- SKIP: TestV603ColumnWidthsMinAndStretch (0.00s)
+=== RUN   TestV603FilterToEmptyThenClear
+--- PASS: TestV603FilterToEmptyThenClear (0.00s)
+=== RUN   TestV603SortNullAndNumeric
+--- PASS: TestV603SortNullAndNumeric (0.00s)
+=== RUN   TestV603LastPageConvergence
+--- PASS: TestV603LastPageConvergence (0.00s)
+=== RUN   TestV601SearchAppendBackspaceClear
+--- PASS: TestV601SearchAppendBackspaceClear (0.00s)
+=== RUN   TestV601SearchFilteringAndNoMatch
+--- PASS: TestV601SearchFilteringAndNoMatch (0.00s)
+=== RUN   TestV601ObjectMatchIncludesCatalog
+--- PASS: TestV601ObjectMatchIncludesCatalog (0.00s)
+=== RUN   TestV601SearchScopeNote
+--- PASS: TestV601SearchScopeNote (0.00s)
+=== RUN   TestV707TreeSnapshotMatchesNavigation
+--- PASS: TestV707TreeSnapshotMatchesNavigation (0.00s)
+=== RUN   TestV702G411ThreeDraftClasses
+--- PASS: TestV702G411ThreeDraftClasses (0.00s)
+=== RUN   TestV702G413ThreeLayers
+--- PASS: TestV702G413ThreeLayers (0.00s)
+=== RUN   TestV702G414Fixtures
+--- PASS: TestV702G414Fixtures (0.00s)
+=== RUN   TestV702G415IDAttribution
+--- PASS: TestV702G415IDAttribution (0.00s)
+=== RUN   TestV702G416SaveFailureRetains
+--- PASS: TestV702G416SaveFailureRetains (0.01s)
+=== RUN   TestV702G417PurgeDeleted
+--- PASS: TestV702G417PurgeDeleted (0.00s)
+=== RUN   TestV702G418ReopenExplicitOnly
+--- PASS: TestV702G418ReopenExplicitOnly (0.00s)
+=== RUN   TestV702G419OrphanOnce
+--- PASS: TestV702G419OrphanOnce (0.00s)
+=== RUN   TestV702G431LoopbackOrder
+--- PASS: TestV702G431LoopbackOrder (3.01s)
+=== RUN   TestV702G424BareKeysConsistency
+--- PASS: TestV702G424BareKeysConsistency (0.00s)
+=== RUN   TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft
+--- PASS: TestV7NewAPICollectionDoesNotInheritAnotherRequestsDraft (0.00s)
+=== RUN   TestV708G506EditByIDNoBleed
+--- PASS: TestV708G506EditByIDNoBleed (0.00s)
+=== RUN   TestV708G508TestSnapshotAndRetry
+--- PASS: TestV708G508TestSnapshotAndRetry (0.00s)
+=== RUN   TestV708G511SaveFailRetainRetry
+--- PASS: TestV708G511SaveFailRetainRetry (0.00s)
+=== RUN   TestV708G518NoDoubleSubmit
+--- PASS: TestV708G518NoDoubleSubmit (0.00s)
+=== RUN   TestV708G520BoundaryInputs
+--- PASS: TestV708G520BoundaryInputs (0.00s)
+=== RUN   TestV708G516CredSelectorMetadata
+--- PASS: TestV708G516CredSelectorMetadata (0.00s)
+=== RUN   TestV710G534ShutdownBaselines
+--- PASS: TestV710G534ShutdownBaselines (0.00s)
+=== RUN   TestV710G536RapidSwitchLateEvents
+--- PASS: TestV710G536RapidSwitchLateEvents (0.00s)
+=== RUN   TestV710G541UnwritableDir
+--- PASS: TestV710G541UnwritableDir (0.00s)
+=== RUN   TestV710G546GateInventory
+--- PASS: TestV710G546GateInventory (0.00s)
+=== RUN   TestV710G538DownloadIntegrity
+--- PASS: TestV710G538DownloadIntegrity (0.00s)
+=== RUN   TestV704G441Inventory
+--- PASS: TestV704G441Inventory (0.00s)
+=== RUN   TestV704G446CloseActiveNeighborFocus
+--- PASS: TestV704G446CloseActiveNeighborFocus (0.00s)
+=== RUN   TestV704G447CloseBackgroundKeepsActive
+--- PASS: TestV704G447CloseBackgroundKeepsActive (0.00s)
+=== RUN   TestV704G448IdempotentDisconnect
+--- PASS: TestV704G448IdempotentDisconnect (0.00s)
+=== RUN   TestV704G453StaleConfirmCannotStart
+--- PASS: TestV704G453StaleConfirmCannotStart (0.00s)
+=== RUN   TestV704G457ProgressSemantics
+--- PASS: TestV704G457ProgressSemantics (0.00s)
+=== RUN   TestV704G458DisconnectTerminalStates
+--- PASS: TestV704G458DisconnectTerminalStates (0.00s)
+=== RUN   TestV604G459CNPaths
+--- PASS: TestV604G459CNPaths (0.00s)
+=== RUN   TestV704G460DoubleClickSingleTransfer
+--- PASS: TestV704G460DoubleClickSingleTransfer (0.00s)
+=== RUN   TestV704G462DrawerWithTransfer
+--- PASS: TestV704G462DrawerWithTransfer (0.00s)
+=== RUN   TestV704G463NarrowMinimums
+--- PASS: TestV704G463NarrowMinimums (0.00s)
+=== RUN   TestV706G473G474FiveHundred
+--- PASS: TestV706G473G474FiveHundred (0.00s)
+=== RUN   TestV706G476PrependKeepsDetail
+--- PASS: TestV706G476PrependKeepsDetail (0.00s)
+=== RUN   TestV706G481G482CapacityAndDPI
+--- PASS: TestV706G481G482CapacityAndDPI (0.00s)
+=== RUN   TestV706G484NarrowDetailHidesHits
+--- PASS: TestV706G484NarrowDetailHidesHits (0.00s)
+=== RUN   TestV706G486FilterReset
+--- PASS: TestV706G486FilterReset (0.00s)
+=== RUN   TestV606G491UnknownModuleCompat
+--- PASS: TestV606G491UnknownModuleCompat (0.00s)
+=== RUN   TestV606G494PrependStress
+--- PASS: TestV606G494PrependStress (0.00s)
+=== RUN   TestV606G488G489DefaultsAndClip
+--- PASS: TestV606G488G489DefaultsAndClip (0.00s)
+=== RUN   TestV606G490SyntheticSecretBoundary
+--- PASS: TestV606G490SyntheticSecretBoundary (0.00s)
+=== RUN   TestV701ClampCatalogOffset
+--- PASS: TestV701ClampCatalogOffset (0.00s)
+=== RUN   TestV701RefreshDedup
+--- PASS: TestV701RefreshDedup (0.00s)
+=== RUN   TestV701RefreshEntryRenders
+    ui_v7_sql_catalogrefresh_windows_test.go:65: no DC
+--- SKIP: TestV701RefreshEntryRenders (0.00s)
+=== RUN   TestV7CatalogRefreshReadsLastValidPage
+--- PASS: TestV7CatalogRefreshReadsLastValidPage (0.00s)
+=== RUN   TestV705FindMatchesUTF8ByteRange
+--- PASS: TestV705FindMatchesUTF8ByteRange (0.00s)
+=== RUN   TestV705UTF8RangeRejectsSplitRune
+--- PASS: TestV705UTF8RangeRejectsSplitRune (0.00s)
+=== RUN   TestV705FindDocChangeRefreshes
+--- PASS: TestV705FindDocChangeRefreshes (0.00s)
+=== RUN   TestV705FindStatusStates
+--- PASS: TestV705FindStatusStates (0.00s)
+=== RUN   TestV703AbsVisibleMapping
+--- PASS: TestV703AbsVisibleMapping (0.00s)
+=== RUN   TestV703SelectionStableAcrossSort
+--- PASS: TestV703SelectionStableAcrossSort (0.00s)
+=== RUN   TestV703FilteredOutFallsBack
+--- PASS: TestV703FilteredOutFallsBack (0.00s)
+=== RUN   TestV703ExportSnapshotFrozen
+--- PASS: TestV703ExportSnapshotFrozen (0.00s)
+=== RUN   TestV703ExportSnapshotNoRerun
+--- PASS: TestV703ExportSnapshotNoRerun (0.00s)
+=== RUN   TestV807EnumerateRootAndChildren
+--- PASS: TestV807EnumerateRootAndChildren (0.00s)
+=== RUN   TestV807ProviderDefaultOff
+--- PASS: TestV807ProviderDefaultOff (0.00s)
+=== RUN   TestV807EnabledFocusedAligned
+--- PASS: TestV807EnabledFocusedAligned (0.00s)
+=== RUN   TestV807SanitizeSensitive
+--- PASS: TestV807SanitizeSensitive (0.00s)
+=== RUN   TestV807NoBodyLeak
+--- PASS: TestV807NoBodyLeak (0.00s)
+=== RUN   TestV802G566InsertAtCaret
+--- PASS: TestV802G566InsertAtCaret (0.00s)
+=== RUN   TestV802G568BackspaceAtCaret
+--- PASS: TestV802G568BackspaceAtCaret (0.00s)
+=== RUN   TestV802G567MoveAndUnicode
+--- PASS: TestV802G567MoveAndUnicode (0.00s)
+=== RUN   TestV802G564CaretFromX
+    ui_v8_modules_api_url_windows_test.go:101: 内存 DC 创建失败
+--- SKIP: TestV802G564CaretFromX (0.00s)
+=== RUN   TestV802G570HorizontalScroll
+    ui_v8_modules_api_url_windows_test.go:124: 内存 DC 创建失败
+--- SKIP: TestV802G570HorizontalScroll (0.00s)
+=== RUN   TestV802G571SameFontMeasure
+    ui_v8_modules_api_url_windows_test.go:144: 内存 DC 创建失败
+--- SKIP: TestV802G571SameFontMeasure (0.00s)
+=== RUN   TestV704G574ParamRewriteClamp
+--- PASS: TestV704G574ParamRewriteClamp (0.00s)
+=== RUN   TestV802G569DraftCaretRestore
+--- PASS: TestV802G569DraftCaretRestore (0.00s)
+=== RUN   TestV802G576IMECommitAfterCaret
+--- PASS: TestV802G576IMECommitAfterCaret (0.00s)
+=== RUN   TestV802G575NarrowHits
+--- PASS: TestV802G575NarrowHits (0.00s)
+=== RUN   TestV8APIURLClickThenKeyboardEditAtPaintedPosition
+    ui_v8_modules_api_url_windows_test.go:248: 内存 DC 创建失败
+--- SKIP: TestV8APIURLClickThenKeyboardEditAtPaintedPosition (0.00s)
+=== RUN   TestV810G686DraftVsResponseIsolation
+--- PASS: TestV810G686DraftVsResponseIsolation (0.00s)
+=== RUN   TestV810G688OneFailOtherContinues
+--- PASS: TestV810G688OneFailOtherContinues (0.00s)
+=== RUN   TestV810G691LongListPagingFocus
+--- PASS: TestV810G691LongListPagingFocus (0.01s)
+=== RUN   TestV810G692SameNameDetailToggle
+--- PASS: TestV810G692SameNameDetailToggle (0.00s)
+=== RUN   TestV810G695FormVsTestIsolation
+--- PASS: TestV810G695FormVsTestIsolation (0.00s)
+=== RUN   TestV804G614LoopbackBytesAndHash
+    ui_v8_modules_sftp_download_windows_test.go:107: sha256: f78ed86e5112c46b403a8421cbedb7751f666feaa96cf2e8dea19cf8525d981d
+--- PASS: TestV804G614LoopbackBytesAndHash (0.02s)
+=== RUN   TestV804G601OverwriteStates
+--- PASS: TestV804G601OverwriteStates (0.03s)
+=== RUN   TestV804G607G599CancelPhasesAndNoTarget
+--- PASS: TestV804G607G599CancelPhasesAndNoTarget (0.06s)
+=== RUN   TestV804G453StaleTransferEvents
+--- PASS: TestV804G453StaleTransferEvents (0.00s)
+=== RUN   TestV8DownloadUIEntryValidatesDialogAndOverwritesOnConfirmation
+--- PASS: TestV8DownloadUIEntryValidatesDialogAndOverwritesOnConfirmation (0.02s)
+=== RUN   TestV806G631PreviewPath
+--- PASS: TestV806G631PreviewPath (0.00s)
+=== RUN   TestV806G632CopySummary
+--- PASS: TestV806G632CopySummary (0.00s)
+=== RUN   TestV806G626KeyboardFilterPaging
+--- PASS: TestV806G626KeyboardFilterPaging (0.00s)
+=== RUN   TestV806G627CNSearchClip
+--- PASS: TestV806G627CNSearchClip (0.00s)
+=== RUN   TestV806G628LastPageFilteredFocus
+--- PASS: TestV806G628LastPageFilteredFocus (0.00s)
+=== RUN   TestV808G653G654SameNameAndFormOrder
+--- PASS: TestV808G653G654SameNameAndFormOrder (0.01s)
+=== RUN   TestV808G659G660TestReentryAndExpiry
+--- PASS: TestV808G659G660TestReentryAndExpiry (0.00s)
+=== RUN   TestV808G665CountsAndVersions
+--- PASS: TestV808G665CountsAndVersions (0.01s)
+=== RUN   TestV801CenterInNormalArea
+--- PASS: TestV801CenterInNormalArea (0.00s)
+=== RUN   TestV801CenterInNegativeCoordArea
+--- PASS: TestV801CenterInNegativeCoordArea (0.00s)
+=== RUN   TestV801OversizeClampedVisible
+--- PASS: TestV801OversizeClampedVisible (0.00s)
+=== RUN   TestV801SingleDpiConversion
+--- PASS: TestV801SingleDpiConversion (0.00s)
+=== RUN   TestV803CSVWriteBOMQuoteFormula
+--- PASS: TestV803CSVWriteBOMQuoteFormula (0.00s)
+=== RUN   TestV803CSVCancelPreservesOldFile
+--- PASS: TestV803CSVCancelPreservesOldFile (0.00s)
+=== RUN   TestV803ExportSnapshotOrderAndNoRerun
+--- PASS: TestV803ExportSnapshotOrderAndNoRerun (0.00s)
+=== RUN   TestV803NullVsEmptyInCSV
+--- PASS: TestV803NullVsEmptyInCSV (0.00s)
+=== RUN   TestV805IMECommitOwnsInputAndConsumesOnce
+--- PASS: TestV805IMECommitOwnsInputAndConsumesOnce (0.00s)
+=== RUN   TestV805OrdinaryRepeatedCharsAndSurrogates
+--- PASS: TestV805OrdinaryRepeatedCharsAndSurrogates (0.00s)
+=== RUN   TestV907Parent
+--- PASS: TestV907Parent (0.00s)
+=== RUN   TestV907Children
+--- PASS: TestV907Children (0.00s)
+=== RUN   TestV907ScreenBounds
+--- PASS: TestV907ScreenBounds (0.00s)
+=== RUN   TestV907VisibleTreeRemovesZeroRect
+--- PASS: TestV907VisibleTreeRemovesZeroRect (0.00s)
+=== RUN   TestV907ScaleRect
+--- PASS: TestV907ScaleRect (0.00s)
+=== RUN   TestV907ProviderDefaultOffAndProbe
+--- PASS: TestV907ProviderDefaultOffAndProbe (0.00s)
+=== RUN   TestV902G711EntryActions
+--- PASS: TestV902G711EntryActions (0.00s)
+=== RUN   TestV902G712SameNameThreeStates
+--- PASS: TestV902G712SameNameThreeStates (0.00s)
+=== RUN   TestV902G716ClickToCaret
+    ui_v9_modules_api_windows_test.go:88: 内存 DC 创建失败
+--- SKIP: TestV902G716ClickToCaret (0.00s)
+=== RUN   TestV902G721UnicodeBoundaries
+--- PASS: TestV902G721UnicodeBoundaries (0.00s)
+=== RUN   TestV902G726ParamRoundTrip
+--- PASS: TestV902G726ParamRoundTrip (0.00s)
+=== RUN   TestV902G731CrossSwitchPosition
+--- PASS: TestV902G731CrossSwitchPosition (0.00s)
+=== RUN   TestV902G732OrphanInheritOnce
+--- PASS: TestV902G732OrphanInheritOnce (0.00s)
+=== RUN   TestV902G735EnvSwitchNoDraftChange
+--- PASS: TestV902G735EnvSwitchNoDraftChange (0.00s)
+=== RUN   TestV902G741SendSnapshotFrozen
+--- PASS: TestV902G741SendSnapshotFrozen (0.30s)
+=== RUN   TestV906CopySummarySafe
+    ui_v9_modules_final_windows_test.go:38: captured="审计 10:00 · SQL · 查询 · t · 成功 · 5 ms"
+--- PASS: TestV906CopySummarySafe (0.00s)
+=== RUN   TestV906PagingFilterReset
+--- PASS: TestV906PagingFilterReset (0.00s)
+=== RUN   TestV908AssetEditByID
+--- PASS: TestV908AssetEditByID (0.01s)
+=== RUN   TestV910AllModuleZeroResource
+--- PASS: TestV910AllModuleZeroResource (0.00s)
+=== RUN   TestV904G761TwoHosts
+--- PASS: TestV904G761TwoHosts (0.05s)
+=== RUN   TestV904G772RefuseOverwrite
+--- PASS: TestV904G772RefuseOverwrite (0.03s)
+=== RUN   TestV904G773ConfirmOverwriteBytes
+--- PASS: TestV904G773ConfirmOverwriteBytes (0.03s)
+=== RUN   TestV904G776G604ProgressSemantics
+--- PASS: TestV904G776G604ProgressSemantics (0.00s)
+=== RUN   TestV904G786FingerprintRegression
+--- PASS: TestV904G786FingerprintRegression (0.00s)
+=== RUN   TestV904G793ResourceRecycle
+--- PASS: TestV904G793ResourceRecycle (0.00s)
+=== RUN   TestV904G795WindowCloseAudit
+--- PASS: TestV904G795WindowCloseAudit (0.00s)
+=== RUN   TestV905ExportEventsBelongToTransfer
+--- PASS: TestV905ExportEventsBelongToTransfer (0.00s)
+=== RUN   TestV905DemoExportActionFreezesAndCancelsWithoutRequery
+--- PASS: TestV905DemoExportActionFreezesAndCancelsWithoutRequery (0.34s)
+=== RUN   TestV901DecodeIMEText
+--- PASS: TestV901DecodeIMEText (0.00s)
+=== RUN   TestV901SequentialIMECommitsAndEmptyResult
+--- PASS: TestV901SequentialIMECommitsAndEmptyResult (0.00s)
+=== RUN   TestV903ActiveAfterRemove
+--- PASS: TestV903ActiveAfterRemove (0.00s)
+=== RUN   TestV903LateEventOwnership
+--- PASS: TestV903LateEventOwnership (0.00s)
+=== RUN   TestV903CloseDialogReacquiresTabAndKeepsActiveInput
+--- PASS: TestV903CloseDialogReacquiresTabAndKeepsActiveInput (0.00s)
+=== RUN   TestV903NewTabDoesNotInheritBrowseAsExecutionTarget
+--- PASS: TestV903NewTabDoesNotInheritBrowseAsExecutionTarget (0.00s)
+=== RUN   TestWindowCaptionGeometryAndHitAtRightEdge
+--- PASS: TestWindowCaptionGeometryAndHitAtRightEdge (0.00s)
+=== RUN   TestWindowCaptionGlyphFollowsZoomState
+--- PASS: TestWindowCaptionGlyphFollowsZoomState (0.00s)
+=== RUN   TestWindowCaptionHoverAndPressedPixels
+    window_buttons_v29_test.go:68: no memory DIB
+--- SKIP: TestWindowCaptionHoverAndPressedPixels (0.00s)
+=== RUN   TestWindowCaptionDarkThemeAndPressedMinMax
+    window_buttons_v29_test.go:122: no memory DIB
+--- SKIP: TestWindowCaptionDarkThemeAndPressedMinMax (0.00s)
+=== RUN   TestWindowCaptionKeepsTopBarControlsClickable
+--- PASS: TestWindowCaptionKeepsTopBarControlsClickable (0.00s)
+=== RUN   TestInitialWindowRectCenteredInWorkArea
+--- PASS: TestInitialWindowRectCenteredInWorkArea (0.00s)
+=== RUN   TestWorkbenchStartsWithoutExampleData
+--- PASS: TestWorkbenchStartsWithoutExampleData (0.00s)
+=== RUN   TestWorkbenchOmitsLegacyExamplesAndPreservesSavedConfiguration
+=== RUN   TestWorkbenchOmitsLegacyExamplesAndPreservesSavedConfiguration/untouched
+=== RUN   TestWorkbenchOmitsLegacyExamplesAndPreservesSavedConfiguration/edited
+--- PASS: TestWorkbenchOmitsLegacyExamplesAndPreservesSavedConfiguration (0.03s)
+    --- PASS: TestWorkbenchOmitsLegacyExamplesAndPreservesSavedConfiguration/untouched (0.02s)
+    --- PASS: TestWorkbenchOmitsLegacyExamplesAndPreservesSavedConfiguration/edited (0.02s)
+=== RUN   TestV5PaneInsetClearsCardCorners
+--- PASS: TestV5PaneInsetClearsCardCorners (0.09s)
+=== RUN   TestV5SplitterDragResizesPanesWithoutOverlap
+    workspace_v5_native_windows_test.go:81: no memory DIB
+--- SKIP: TestV5SplitterDragResizesPanesWithoutOverlap (0.07s)
+=== RUN   TestV5ThemeSwitchAppliesToScintilla
+--- PASS: TestV5ThemeSwitchAppliesToScintilla (0.09s)
+=== RUN   TestV5SplitterHitRegistered
+    workspace_v5_native_windows_test.go:145: no memory DIB
+--- SKIP: TestV5SplitterHitRegistered (0.05s)
+=== RUN   TestV5WorkspaceShot
+    workspace_v5_shot_windows_test.go:21: GLM_WORKSPACE_SHOT 未设置
+--- SKIP: TestV5WorkspaceShot (0.00s)
+FAIL
+FAIL	opstool/cmd/opstool	58.093s
+FAIL

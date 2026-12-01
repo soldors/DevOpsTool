@@ -1,0 +1,18 @@
+=== RUN   TestDay28ResultCopyMouseIdentity
+=== RUN   TestDay28ResultCopyMouseIdentity/same_row
+    ui_v28_sql_result_routes_windows_test.go:35: missing focus action result-copy-row at 0
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint
+    ui_v28_sql_result_routes_windows_test.go:35: missing focus action result-copy-row at 0
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint
+    ui_v28_sql_result_routes_windows_test.go:35: missing focus action result-copy-row at 0
+=== RUN   TestDay28ResultCopyMouseIdentity/selected_row_changed
+    ui_v28_sql_result_routes_windows_test.go:35: missing focus action result-copy-row at 0
+=== RUN   TestDay28ResultCopyMouseIdentity/release_only
+    ui_v28_sql_result_routes_windows_test.go:35: missing focus action result-copy-row at 0
+--- FAIL: TestDay28ResultCopyMouseIdentity (0.03s)
+    --- FAIL: TestDay28ResultCopyMouseIdentity/same_row (0.02s)
+    --- FAIL: TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint (0.00s)
+    --- FAIL: TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint (0.00s)
+    --- FAIL: TestDay28ResultCopyMouseIdentity/selected_row_changed (0.00s)
+    --- FAIL: TestDay28ResultCopyMouseIdentity/release_only (0.00s)
+FAIL

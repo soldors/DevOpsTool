@@ -1,0 +1,42 @@
+=== RUN   TestTopBarModuleLabelsRenderInFull
+=== RUN   TestTopBarModuleLabelsRenderInFull/100%-760
+    topbar_prototype_windows_test.go:150: SQL: full label needs 26 pixels, tab has 26 after the icon
+    topbar_prototype_windows_test.go:159: API: selected label differs from its full rendering at (3, 12)
+    topbar_prototype_windows_test.go:150: SSH: full label needs 26 pixels, tab has 26 after the icon
+    topbar_prototype_windows_test.go:150: 追踪: full label needs 26 pixels, tab has 26 after the icon
+    topbar_prototype_windows_test.go:150: 审计: full label needs 26 pixels, tab has 26 after the icon
+    topbar_prototype_windows_test.go:150: 资产: full label needs 26 pixels, tab has 26 after the icon
+=== RUN   TestTopBarModuleLabelsRenderInFull/100%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/125%-760
+    topbar_prototype_windows_test.go:150: SQL: full label needs 32 pixels, tab has 31 after the icon
+    topbar_prototype_windows_test.go:159: API: selected label differs from its full rendering at (4, 15)
+    topbar_prototype_windows_test.go:150: SSH: full label needs 33 pixels, tab has 31 after the icon
+    topbar_prototype_windows_test.go:150: 追踪: full label needs 32 pixels, tab has 31 after the icon
+    topbar_prototype_windows_test.go:150: 审计: full label needs 32 pixels, tab has 31 after the icon
+    topbar_prototype_windows_test.go:150: 资产: full label needs 32 pixels, tab has 31 after the icon
+=== RUN   TestTopBarModuleLabelsRenderInFull/125%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/150%-760
+    topbar_prototype_windows_test.go:159: SQL: selected label differs from its full rendering at (36, 8)
+    topbar_prototype_windows_test.go:159: API: selected label differs from its full rendering at (5, 18)
+    topbar_prototype_windows_test.go:159: SSH: selected label differs from its full rendering at (36, 8)
+    topbar_prototype_windows_test.go:150: 追踪: full label needs 38 pixels, tab has 38 after the icon
+    topbar_prototype_windows_test.go:150: 审计: full label needs 38 pixels, tab has 38 after the icon
+    topbar_prototype_windows_test.go:150: 资产: full label needs 38 pixels, tab has 38 after the icon
+=== RUN   TestTopBarModuleLabelsRenderInFull/150%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/200%-760
+    topbar_prototype_windows_test.go:159: SQL: selected label differs from its full rendering at (5, 23)
+    topbar_prototype_windows_test.go:159: SSH: selected label differs from its full rendering at (5, 23)
+    topbar_prototype_windows_test.go:159: 追踪: selected label differs from its full rendering at (1, 22)
+    topbar_prototype_windows_test.go:159: 审计: selected label differs from its full rendering at (10, 22)
+    topbar_prototype_windows_test.go:159: 资产: selected label differs from its full rendering at (1, 22)
+=== RUN   TestTopBarModuleLabelsRenderInFull/200%-1000
+--- FAIL: TestTopBarModuleLabelsRenderInFull (0.15s)
+    --- FAIL: TestTopBarModuleLabelsRenderInFull/100%-760 (0.02s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/100%-1000 (0.01s)
+    --- FAIL: TestTopBarModuleLabelsRenderInFull/125%-760 (0.05s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/125%-1000 (0.01s)
+    --- FAIL: TestTopBarModuleLabelsRenderInFull/150%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/150%-1000 (0.01s)
+    --- FAIL: TestTopBarModuleLabelsRenderInFull/200%-760 (0.04s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/200%-1000 (0.01s)
+FAIL

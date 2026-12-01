@@ -1,0 +1,4 @@
+=== RUN   TestDay26ResultShortcutRespectsFocus
+    ui_v26_sql_resultinteraction_windows_test.go:52: missing focus action filter at 0
+--- FAIL: TestDay26ResultShortcutRespectsFocus (0.02s)
+FAIL

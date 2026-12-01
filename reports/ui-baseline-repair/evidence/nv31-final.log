@@ -1,0 +1,16 @@
+=== RUN   TestNV31G10BrokenSSHConfigIsolation
+    ui_v31_modules_followup_windows_test.go:1502: G10 资产为空（种子口径）——可用性以命中区判定
+    ui_v31_modules_followup_windows_test.go:1514: 重开失败: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G10BrokenSSHConfigIsolation (0.02s)
+=== RUN   TestNV31G6BrokenSSHHealthyModules
+    ui_v31_modules_followup_windows_test.go:1705: G6 SSH 撤下 + 健康 API 回环发送 200
+    ui_v31_modules_followup_windows_test.go:1711: 冷启动失败: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G6BrokenSSHHealthyModules (0.03s)
+=== RUN   TestNV31G7AuditFilterDetailCopy
+    ui_v31_modules_followup_windows_test.go:2987: initLive 失败: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G7AuditFilterDetailCopy (0.05s)
+=== RUN   TestNV31G59CloseAuditTempFiles
+    ui_v31_modules_followup_windows_test.go:3248: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）
+    ui_v31_modules_followup_windows_test.go:3263: audit.open: state: 审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试
+--- FAIL: TestNV31G59CloseAuditTempFiles (0.68s)
+FAIL

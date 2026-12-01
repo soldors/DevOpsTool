@@ -1,0 +1,4 @@
+=== RUN   TestD8ReplaceSameNameRecord
+    ui_v19_sql_historyrefocus_windows_test.go:56: history row did not open
+--- FAIL: TestD8ReplaceSameNameRecord (0.02s)
+FAIL

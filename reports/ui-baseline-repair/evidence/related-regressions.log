@@ -1,0 +1,109 @@
+=== RUN   TestV10TabContextsStayIndependent
+--- PASS: TestV10TabContextsStayIndependent (0.01s)
+=== RUN   TestD55FocusContrastBothThemes
+--- PASS: TestD55FocusContrastBothThemes (0.00s)
+=== RUN   TestV10GridVirtualScrollbars
+--- PASS: TestV10GridVirtualScrollbars (0.02s)
+=== RUN   TestRunImportUIPreflightConfirmRun
+--- PASS: TestRunImportUIPreflightConfirmRun (0.02s)
+=== RUN   TestRunImportUITerminalUnknownDoesNotClaimRollback
+--- PASS: TestRunImportUITerminalUnknownDoesNotClaimRollback (0.01s)
+=== RUN   TestImportTerminalTextPartialAndCanceled
+--- PASS: TestImportTerminalTextPartialAndCanceled (0.00s)
+=== RUN   TestRunImportUICancelReportsRolledBack
+--- PASS: TestRunImportUICancelReportsRolledBack (0.01s)
+=== RUN   TestRunImportUIRejectsChangedSourceBeforeRun
+--- PASS: TestRunImportUIRejectsChangedSourceBeforeRun (0.01s)
+=== RUN   TestImportCancelMessageMatchesTransactionState
+--- PASS: TestImportCancelMessageMatchesTransactionState (0.00s)
+=== RUN   TestWizardChangedPreviewRequiresSecondApproval
+--- PASS: TestWizardChangedPreviewRequiresSecondApproval (0.02s)
+=== RUN   TestWizardChangedHostRequiresSecondApprovalAndRunsOnce
+--- PASS: TestWizardChangedHostRequiresSecondApprovalAndRunsOnce (0.02s)
+=== RUN   TestWizardChangedDatabaseOrCredentialRequiresNewApproval
+=== RUN   TestWizardChangedDatabaseOrCredentialRequiresNewApproval/database
+=== RUN   TestWizardChangedDatabaseOrCredentialRequiresNewApproval/credential-ref
+--- PASS: TestWizardChangedDatabaseOrCredentialRequiresNewApproval (0.05s)
+    --- PASS: TestWizardChangedDatabaseOrCredentialRequiresNewApproval/database (0.02s)
+    --- PASS: TestWizardChangedDatabaseOrCredentialRequiresNewApproval/credential-ref (0.03s)
+=== RUN   TestWizardClearApprovalDoesNotCrossSchemaForSameTable
+--- PASS: TestWizardClearApprovalDoesNotCrossSchemaForSameTable (0.02s)
+=== RUN   TestWizardTransactionChangeRequiresSecondApproval
+--- PASS: TestWizardTransactionChangeRequiresSecondApproval (0.02s)
+=== RUN   TestWizardTableFingerprintChangeAfterPromptRequiresAnotherApproval
+--- PASS: TestWizardTableFingerprintChangeAfterPromptRequiresAnotherApproval (0.02s)
+=== RUN   TestImportRunUsesOneTargetSnapshot
+--- PASS: TestImportRunUsesOneTargetSnapshot (0.01s)
+=== RUN   TestV9ToolbarRunStopFirstAndNoTruncation
+--- PASS: TestV9ToolbarRunStopFirstAndNoTruncation (0.00s)
+=== RUN   TestD21HoverWalkingBlankAndScintilla
+--- PASS: TestD21HoverWalkingBlankAndScintilla (0.00s)
+=== RUN   TestSlimPolishReviewGridDragDoesNotCrossTabs
+--- PASS: TestSlimPolishReviewGridDragDoesNotCrossTabs (0.00s)
+=== RUN   TestSlimPolishReviewGridHoverClearsInsideParent
+--- PASS: TestSlimPolishReviewGridHoverClearsInsideParent (0.00s)
+=== RUN   TestResultGridScrollbarConsumesMouseWithoutSelection
+--- PASS: TestResultGridScrollbarConsumesMouseWithoutSelection (0.01s)
+=== RUN   TestResultGridSlimScrollbarMetrics
+--- PASS: TestResultGridSlimScrollbarMetrics (0.02s)
+=== RUN   TestSlimScrollbarsAttachResizeAndVisibility
+--- PASS: TestSlimScrollbarsAttachResizeAndVisibility (0.04s)
+=== RUN   TestSlimScrollBarCoreLargeContentAndTrackClick
+--- PASS: TestSlimScrollBarCoreLargeContentAndTrackClick (0.00s)
+=== RUN   TestSlimScrollBarCoreHiddenWhenContentFits
+--- PASS: TestSlimScrollBarCoreHiddenWhenContentFits (0.00s)
+=== RUN   TestSQLEditorShot
+    sql_editor_shot_windows_test.go:35: set GLM_EDITOR_SHOT to save editor renderings
+--- SKIP: TestSQLEditorShot (0.00s)
+=== RUN   TestSQLEditorAutoIndentsNativeEnter
+--- PASS: TestSQLEditorAutoIndentsNativeEnter (0.04s)
+=== RUN   TestApplyThemeAtomicShortCircuitAndDirty
+--- PASS: TestApplyThemeAtomicShortCircuitAndDirty (0.00s)
+=== RUN   TestApplyThemeAtomicFreezeAndRedrawOrder
+--- PASS: TestApplyThemeAtomicFreezeAndRedrawOrder (0.01s)
+=== RUN   TestLightThemeContrastThresholds
+--- PASS: TestLightThemeContrastThresholds (0.00s)
+=== RUN   TestV6ToolbarStatusSinglePrefix
+--- PASS: TestV6ToolbarStatusSinglePrefix (0.00s)
+=== RUN   TestV6ToolPopupItemsAndChoose
+--- PASS: TestV6ToolPopupItemsAndChoose (0.00s)
+=== RUN   TestN04G167DarkThemePaintMatrix
+--- PASS: TestN04G167DarkThemePaintMatrix (0.00s)
+=== RUN   TestD5PerEditorDraftCaretPreserved
+--- PASS: TestD5PerEditorDraftCaretPreserved (0.00s)
+=== RUN   TestD2NewThemeTokens
+--- PASS: TestD2NewThemeTokens (0.00s)
+=== RUN   TestD22ScintillaPaneLifecycle
+--- PASS: TestD22ScintillaPaneLifecycle (0.20s)
+=== RUN   TestD23ScintillaRestoresReverseSelectionAndTopOfDocument
+--- PASS: TestD23ScintillaRestoresReverseSelectionAndTopOfDocument (0.19s)
+=== RUN   TestV33CatalogSameNameTableAndView
+--- PASS: TestV33CatalogSameNameTableAndView (0.00s)
+=== RUN   TestV33CatalogSameNameAcrossSchema
+--- PASS: TestV33CatalogSameNameAcrossSchema (0.00s)
+=== RUN   TestV33CatalogOldPageClick
+--- PASS: TestV33CatalogOldPageClick (0.00s)
+=== RUN   TestV33CatalogParentRefresh
+--- PASS: TestV33CatalogParentRefresh (0.00s)
+=== RUN   TestV33CatalogRetryEntry
+--- PASS: TestV33CatalogRetryEntry (0.00s)
+=== RUN   TestV34APISearchAndDuplicateKeepDraftOwnership
+--- PASS: TestV34APISearchAndDuplicateKeepDraftOwnership (0.00s)
+=== RUN   TestV34UIAObjectDetailLabel
+--- PASS: TestV34UIAObjectDetailLabel (0.01s)
+=== RUN   TestV34UIAFailureReason
+--- PASS: TestV34UIAFailureReason (1.72s)
+=== RUN   TestV34UIAExportState
+--- PASS: TestV34UIAExportState (0.01s)
+=== RUN   TestV34UIADetailRemoved
+--- PASS: TestV34UIADetailRemoved (3.23s)
+=== RUN   TestV34UIAPrivacy
+--- PASS: TestV34UIAPrivacy (0.00s)
+=== RUN   TestV34ThemeSwitchCache
+--- PASS: TestV34ThemeSwitchCache (3.77s)
+=== RUN   TestV34TargetBrowseIndependent
+--- PASS: TestV34TargetBrowseIndependent (0.00s)
+=== RUN   TestV5ThemeSwitchAppliesToScintilla
+--- PASS: TestV5ThemeSwitchAppliesToScintilla (0.06s)
+PASS
+ok  	opstool/cmd/opstool	9.618s

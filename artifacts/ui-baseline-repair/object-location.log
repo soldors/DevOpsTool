@@ -1,0 +1,42 @@
+=== RUN   TestSearchNavigationLoadsPagedTableAndSelects
+--- PASS: TestSearchNavigationLoadsPagedTableAndSelects (0.01s)
+=== RUN   TestV11CollapsedSidebarFreesWidth
+--- PASS: TestV11CollapsedSidebarFreesWidth (0.02s)
+=== RUN   TestV11SidebarDefaultsAndManualToggle
+--- PASS: TestV11SidebarDefaultsAndManualToggle (0.00s)
+=== RUN   TestV11LeftSidebarToggle
+--- PASS: TestV11LeftSidebarToggle (0.01s)
+=== RUN   TestSQLExplorerSidebarPagingSearchAndIsolation
+--- PASS: TestSQLExplorerSidebarPagingSearchAndIsolation (0.11s)
+=== RUN   TestN02G118LongURLAndSidebarRowsClipped
+--- PASS: TestN02G118LongURLAndSidebarRowsClipped (0.00s)
+=== RUN   TestN06G172SidebarKeyboardNav
+--- PASS: TestN06G172SidebarKeyboardNav (0.00s)
+=== RUN   TestD8LocateByCursor
+--- PASS: TestD8LocateByCursor (0.00s)
+=== RUN   TestD23SidebarAssetBadgesLeaveSpaceForText
+--- PASS: TestD23SidebarAssetBadgesLeaveSpaceForText (0.00s)
+=== RUN   TestD23SidebarKeyboardActivatesPaintedRows
+--- PASS: TestD23SidebarKeyboardActivatesPaintedRows (0.01s)
+=== RUN   TestV33CatalogSameNameTableAndView
+--- PASS: TestV33CatalogSameNameTableAndView (0.00s)
+=== RUN   TestV33CatalogSameNameAcrossSchema
+--- PASS: TestV33CatalogSameNameAcrossSchema (0.00s)
+=== RUN   TestV33CatalogOldPageClick
+--- PASS: TestV33CatalogOldPageClick (0.00s)
+=== RUN   TestV33CatalogParentRefresh
+--- PASS: TestV33CatalogParentRefresh (0.00s)
+=== RUN   TestV33CatalogRetryEntry
+--- PASS: TestV33CatalogRetryEntry (0.00s)
+=== RUN   TestV4APISidebarRoutesSearchAndCollapse
+--- PASS: TestV4APISidebarRoutesSearchAndCollapse (0.00s)
+=== RUN   TestG83SidebarSearchFiltering
+--- PASS: TestG83SidebarSearchFiltering (0.00s)
+=== RUN   TestG82SidebarMetricsFrozen
+--- PASS: TestG82SidebarMetricsFrozen (0.00s)
+=== RUN   TestV5AssetsSidebarAndCards
+--- PASS: TestV5AssetsSidebarAndCards (0.00s)
+=== RUN   TestV601SidebarRegistersSearchHits
+--- PASS: TestV601SidebarRegistersSearchHits (0.39s)
+PASS
+ok  	opstool/cmd/opstool	0.634s

@@ -1,0 +1,21 @@
+=== RUN   TestDay26ResultRowIgnoresStaleHits
+=== RUN   TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row
+    ui_v26_sql_resultinteraction_windows_test.go:102: stale row action changed the current selection
+=== RUN   TestDay26ResultRowIgnoresStaleHits/sort
+    ui_v26_sql_resultinteraction_windows_test.go:102: stale row action changed the current selection
+=== RUN   TestDay26ResultRowIgnoresStaleHits/filter
+    ui_v26_sql_resultinteraction_windows_test.go:102: stale row action changed the current selection
+=== RUN   TestDay26ResultRowIgnoresStaleHits/page
+    ui_v26_sql_resultinteraction_windows_test.go:102: stale row action changed the current selection
+=== RUN   TestDay26ResultRowIgnoresStaleHits/message_tab
+    ui_v26_sql_resultinteraction_windows_test.go:102: stale row action changed the current selection
+=== RUN   TestDay26ResultRowIgnoresStaleHits/other_session
+    ui_v26_sql_resultinteraction_windows_test.go:102: stale row action changed the current selection
+--- FAIL: TestDay26ResultRowIgnoresStaleHits (0.03s)
+    --- FAIL: TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row (0.02s)
+    --- FAIL: TestDay26ResultRowIgnoresStaleHits/sort (0.01s)
+    --- FAIL: TestDay26ResultRowIgnoresStaleHits/filter (0.00s)
+    --- FAIL: TestDay26ResultRowIgnoresStaleHits/page (0.00s)
+    --- FAIL: TestDay26ResultRowIgnoresStaleHits/message_tab (0.00s)
+    --- FAIL: TestDay26ResultRowIgnoresStaleHits/other_session (0.00s)
+FAIL

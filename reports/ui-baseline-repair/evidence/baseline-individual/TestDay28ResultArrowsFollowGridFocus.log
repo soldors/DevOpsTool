@@ -1,0 +1,4 @@
+=== RUN   TestDay28ResultArrowsFollowGridFocus
+    ui_v28_sql_result_routes_windows_test.go:11: missing focus action filter at 0
+--- FAIL: TestDay28ResultArrowsFollowGridFocus (0.02s)
+FAIL

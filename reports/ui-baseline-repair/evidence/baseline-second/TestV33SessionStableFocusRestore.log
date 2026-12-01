@@ -1,0 +1,4 @@
+=== RUN   TestV33SessionStableFocusRestore
+    ui_v33_shell_focus_windows_test.go:74: no focus after first paint
+--- FAIL: TestV33SessionStableFocusRestore (2.87s)
+FAIL
