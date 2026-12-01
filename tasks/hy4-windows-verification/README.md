@@ -15,6 +15,8 @@
 | `scripts/verify/build-acceptance.ps1` | M3：复用 build.ps1 + 双架构 PE/长度/SHA256/smoke 证据 |
 | `scripts/verify/selftest.ps1` | 工具自身回归（确定性夹具，9 个场景） |
 | `scripts/verify/fixtures/fake-go.ps1` | 夹具：模拟 go test -json 的 pass/fail/hang/partial/no-match/infra |
+| `scripts/verify/gate-regression.ps1` | 入口级回归：通过 `verify-windows.ps1` 正常入口覆盖联审假通过场景（6 个） |
+| `scripts/verify/fixtures/gate-repo/` | 临时 git 夹具模板：非零退出、清单编译失败、构建失败、跳过桌面、SHA 校验 |
 
 ## 环境
 
@@ -46,7 +48,7 @@ pwsh -NoProfile -File scripts/verify-windows.ps1 `
   -GoTestTimeoutSec 90 -WallTimeoutSec 150
 ```
 
-完整档覆盖：`cmd/opstool` 全量原生 UI、`internal/...` Core 测试、`go vet`、双架构构建验收。缺少任一阶段（例如 full 未带 `-IncludeBuild`）会在报告 `Unverified` 字段明确标出。
+完整档覆盖：`cmd/opstool` 全量原生 UI、`internal/...` Core 测试、`go vet`、双架构构建验收。缺少必需阶段（full 未带 `-IncludeBuild`，或 full 使用 `-SkipDesktop`）会在 `Unverified` 字段明确标出，并在 `GateDecision.Reasons` 中记录 `missing-required-stage:*`，总门禁不返回 0。
 
 ## 构建验收（单独运行）
 
@@ -73,26 +75,52 @@ pwsh -NoProfile -File scripts/verify/selftest.ps1 -OutputDir artifacts/hy4/selft
 
 覆盖 9 个场景：正常通过、失败、超时挂起、部分日志、无匹配、错误退出码、基础设施不可用、进程树清理、对账分组。
 
+## 入口级假通过回归
+
+```powershell
+pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
+  -OutputDir artifacts/hy4/gate-regression
+```
+
+该脚本不直接调用 lib 私有函数，而是对临时 git 夹具调用**正常的 `verify-windows.ps1` 入口**，覆盖 6 个联审场景：
+
+1. 逐用例 `pass` 但包级 `fail` / 进程非零退出 → 门禁必须为 1，且保留逐用例 `pass`。
+2. `go test -list` 编译失败 → `Discovery.Ok=false`、0 次运行、门禁失败；与显式无匹配分开。
+3. 显式选择无匹配 → `Discovery.Ok=true`、`Unverified=explicit-selection-no-match:*`、门禁失败。
+4. `-IncludeBuild` → `Build` 非 null，`BuildExit` 写入总报告，构建脚本 marker 存在，失败原因进入 `GateDecision.Reasons`。
+5. `-SkipDesktop` → `CandidateRuns/BaselineRuns` 为空、UI marker 未生成、`Unverified=native-ui-tests ...`；同场景验证短 SHA 经 Git 唯一解析。
+6. 完整 SHA 存在但不是 HEAD → BAD_INPUT（2），不做前缀匹配。
+
+夹具由 `scripts/verify/fixtures/gate-repo/` 在输出目录下复制并 `git init/commit` 生成；不修改产品树、不提交临时变体。结果见 `gate-regression-report.json`。
+
 ## 退出码
 
 | 码 | 含义 |
 | --- | --- |
-| 0 (PASS) | 所有受检用例通过 |
-| 1 (FAIL) | 存在 fail / hang / interrupted / infra / not_run 或构建冒烟异常 |
-| 2 (BAD_INPUT) | HEAD 与预期 SHA 不符、目录缺失、参数非法 |
+| 0 (PASS) | 所有受检用例通过，且分块/阶段退出状态已确认 |
+| 1 (FAIL) | 存在 fail / hang / interrupted / infra / not_run；或包级失败、分块非零退出、退出状态不可确认、清单发现失败、构建冒烟异常、full 缺阶段 |
+| 2 (BAD_INPUT) | HEAD 与预期 SHA 不符、目录缺失、参数非法、短 SHA 不唯一 |
 | 3 (CANDIDATE) | 检出候选独有失败或对账结果不完整 |
+| 4 (INFRA) | 工具链/基础设施不可用 |
 
 ## 报告结构（`report.json`）
 
 - `Candidate` / `Baseline`：`Head`、`Tree`、`Env`（Go 版本、GOARCH/GOOS、OS、PowerShell、CPU、Session、Render、Desktop 状态、采集时间）。
 - `Selection`：档位、是否显式选择、测试清单。
-- `CandidateRuns` / `BaselineRuns`：每个分块的 PID、退出码、是否超时、是否基础设施错误、日志路径。
-- `CandidateStatus` / `BaselineStatus`：逐用例状态，取值为 `pass` / `fail` / `skip` / `hang` / `interrupted` / `infra` / `not_run`。
-- `Reconcile`：`CommonFailures`、`CommonHangs`、`CommonOtherBad`、`CandidateOnly`、`BaselineOnly`、`NotRun`、`Unstable`。
-- `CoreInternal` / `Vet` / `Build`：完整档的阶段结果。
-- `Unverified`：未验范围与缺项。
+- `CandidateRuns` / `BaselineRuns`：每个分块的 PID、退出码及来源、退出是否确认、包级失败、超时、基础设施错误、日志路径。
+- `CandidateStatus` / `BaselineStatus`：逐用例状态，取值为 `pass` / `fail` / `skip` / `hang` / `interrupted` / `infra` / `not_run`；逐用例状态如实保留，不被阶段失败改写。
+- `Discovery`：`go test -list` 是否成功、退出码、列出的用例数；编译失败直接终止门禁。
+- `Reconcile`：`CommonFailures`、`CommonHangs`、`CommonOtherBad`、`CandidateOnly`、`BaselineOnly`、`NotRun`、`Unstable`。`Unstable` 仅在实际复跑且状态变化时写入。
+- `CoreInternal` / `Vet` / `Build`：完整档或 `-IncludeBuild` 的阶段结果；`Build` 含 `BuildExit`、manifest 路径、双架构产物和 smoke 退出码。
+- `Rerun`：候选侧异常的首次状态、复跑状态与复跑日志。
+- `SkipDesktop` / `Unverified`：跳过桌面、显式无匹配、缺阶段等未验范围。
+- `GateDecision`：`Pass`、最终 `ExitCode`、联合判定原因；总门禁绝不只看逐用例状态。
 
 状态语义严格区分：**未开始(not_run)**、**运行中断(interrupted)**、**失败(fail)**、**基础设施不可用(infra)**、**跳过(skip)**、超时挂起(hang)，不会统一归为通过。原始 `go test -json` 日志按分块保留，可直接审查。
+
+SHA 参数支持完整 40 位或短 SHA；短 SHA 先由 `git rev-parse --verify <sha>^{commit}` 唯一解析，解析失败/歧义即 BAD_INPUT，HEAD 必须与解析出的完整 SHA 精确相等，不做前缀比较。
+
+候选独有失败证明使用 `[System.IO.File]::Open(..., CreateNew, Write, None)` 独占创建临时 sentinel；若同名文件已存在，保留原始字节并拒绝运行（BAD_INPUT），`proof.json` 写入失败一律返回 FAIL。
 
 ## 桌面挂起与对账
 

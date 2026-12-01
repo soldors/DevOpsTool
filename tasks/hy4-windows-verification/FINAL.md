@@ -73,6 +73,21 @@
 - **StatusBar/凭据**：工具仅做验收与对账，不修改产品代码、现有 UI 用例断言、其他 Agent 分支或真实用户数据。
 - 部分 Start-Process 重定向隐藏进程在本机不暴露 ExitCode，工具以包级 go test -json 事件与自检 PASS/FAIL 标记兜底，并在报告 `ExitCodeSource` 字段如实记录来源，不伪造退出码。
 
+## 联审假通过修复（c7a73a9a 后续）
+
+修复对象为联审复现目录 `review-c7a73a9a/` 指出的四个假通过面和两个安全面：
+
+- 总门禁改为逐用例状态 + 分块/阶段健康联合决策；包级失败、非零/不可确认退出、测试清单编译失败、full 缺阶段均不再返回 0。
+- 逐用例 `pass` 如实保留；`ExitCodeSource` / `ExitConfirmed` 明确区分真实进程码、夹具 sidecar、包级事件与不可确认。
+- 显式选择无匹配与 `go test -list` 编译失败分开：前者记录 `Unverified` 与门禁原因，后者直接 FAIL。
+- `-IncludeBuild` 真实调用同一 build acceptance，`Build` / `BuildExit` / manifest 写入总报告；`-SkipDesktop` 真正不启动 UI 并列出未验范围。
+- 短 SHA 由 Git 唯一解析，HEAD 必须等于完整 SHA；候选证明临时文件独占创建，同名冲突保留原字节并拒绝运行，`proof.json` 写失败返回 FAIL。
+- `Unstable` 仅在实际复跑且状态变化后写入。
+
+入口级回归 `scripts/verify/gate-regression.ps1` 对临时 git 夹具调用正常 `verify-windows.ps1` 入口，6/6 PASS；原 selftest 9/9 PASS；候选证明正常场景 `Detected=true`，同名冲突场景保留字节并返回 BAD_INPUT。正常双工作树对账与含构建完整档均复跑，报告、退出码、产物哈希与最终源码 HEAD 记录在 `evidence/final-fix/HASHES.md`（证据提交追加）。
+
+源码修复提交与证据提交分两步：源码提交冻结被验收工具，证据提交只追加报告和哈希，不改动被测脚本。
+
 ## 干净性确认
 
 - 候选工作树在候选独有失败证明后无 sentinel 残留；最终提交后工作树干净。

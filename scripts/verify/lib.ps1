@@ -3,7 +3,7 @@
 # precise process-tree cleanup, go test -json classification, reconciliation.
 # PowerShell 5.1 compatible (no ??/?. / ternary / -AsHashtable).
 
-$script:HY4_VERSION = '1.0.0'
+$script:HY4_VERSION = '1.1.0'
 
 # Exit code contract (documented in tasks/hy4-windows-verification/README.md)
 $script:HY4_EXIT = @{
@@ -43,15 +43,50 @@ function Get-TreeHead {
     } finally { Pop-Location }
 }
 
+<#
+.SYNOPSIS
+Resolve a commit label to a unique full 40-hex SHA via Git.
+A full 40-hex input is accepted only if it names an existing commit; a short
+input is resolved with `git rev-parse --verify <sha>^{commit}` so ambiguity or
+a missing object is rejected instead of a loose substring comparison.
+#>
+function Resolve-CommitSha {
+    param([string]$Tree, [string]$Sha)
+    if ([string]::IsNullOrWhiteSpace($Sha)) { return [pscustomobject]@{ Ok=$false; Full=$null; Error='empty SHA' } }
+    if ($Sha -notmatch '^[0-9a-fA-F]{4,40}$') {
+        return [pscustomobject]@{ Ok=$false; Full=$null; Error='SHA is not 4-40 hex digits' }
+    }
+    Push-Location -LiteralPath $Tree
+    try {
+        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        # --verify with ^{commit} fails on ambiguity / missing / non-commit.
+        $out = & git rev-parse --verify "$Sha^{commit}" 2>&1
+        $ec = $LASTEXITCODE
+        $ErrorActionPreference = $old
+        if ($ec -ne 0) {
+            return [pscustomobject]@{ Ok=$false; Full=$null; Error=(($out | Out-String).Trim()) }
+        }
+        $full = ($out | Select-Object -First 1).Trim()
+        if ($full -notmatch '^[0-9a-fA-F]{40}$') {
+            return [pscustomobject]@{ Ok=$false; Full=$null; Error="unexpected rev-parse result: $full" }
+        }
+        return [pscustomobject]@{ Ok=$true; Full=$full.ToLowerInvariant(); Error='' }
+    } finally { Pop-Location }
+}
+
 function Test-TreeMatches {
-    param([string]$Tree, [string]$ExpectedSha)
+    param([string]$Tree, [string]$ExpectedSha, [string]$ResolvedFull = '')
     $head = Get-TreeHead -Tree $Tree
-    $short = if ($ExpectedSha.Length -ge 8) { $ExpectedSha.Substring(0,8) } else { $ExpectedSha }
+    $resolved = if (-not [string]::IsNullOrEmpty($ResolvedFull)) { $ResolvedFull } else {
+        (Resolve-CommitSha -Tree $Tree -Sha $ExpectedSha).Full
+    }
     $headShort = if ($head -and $head.Length -ge 8) { $head.Substring(0,8) } else { '' }
+    $ok = (-not [string]::IsNullOrEmpty($head) -and -not [string]::IsNullOrEmpty($resolved) -and $head -eq $resolved)
     return [pscustomobject]@{
         Head      = $head
         Expected  = $ExpectedSha
-        Ok        = ($head -eq $ExpectedSha -or $headShort -eq $short)
+        Resolved  = $resolved
+        Ok        = $ok
         ShortHead = $headShort
     }
 }
@@ -271,10 +306,18 @@ function Invoke-TestChunk {
     # Effective exit code: when the host hides ExitCode, derive it from package
     # terminal events. Record the source honestly in the result object.
     $codeEff = $code; $codeSource = 'process'
+    if ($RunnerScript -ne '' -and $env:HY4_FIXTURE_EXIT_FILE) {
+        $codeSource = 'fixture-sidecar'   # set before sidecar consumption below
+    }
     if ($null -eq $code -and -not $timedOut) {
         $codeSource = 'package-event'
         if ($pkgFail) { $codeEff = 1 } elseif ($pkgPass) { $codeEff = 0 } else { $codeEff = $null }
     }
+    # Exit is "confirmed" only when a real process/sidecar code exists, or the
+    # process was killed by our own timeout. A package terminal event is evidence
+    # for classification, NOT proof of the process exit status: treating it as
+    # proof would let a hidden/unreadable non-zero exit masquerade as a pass.
+    $exitConfirmed = ($null -ne $code) -or $timedOut
     # Classify: terminal statuses win; otherwise decide by timeout/infra/exit.
     $classified = @{}
     foreach ($n in $Names) {
@@ -306,18 +349,21 @@ function Invoke-TestChunk {
     }
 
     return [pscustomobject]@{
-        Names       = $Names
-        Pattern     = $pattern
-        Pid         = $startedPid
-        ExitCode    = $codeEff
+        Names         = $Names
+        Pattern       = $pattern
+        Pid           = $startedPid
+        ExitCode      = $codeEff
         ExitCodeSource = $codeSource
-        TimedOut    = $timedOut
-        Infra       = $infra
-        LogPath     = $LogPath
-        StdErrPath  = $StdErrPath
-        Status      = $classified
-        WallMs      = 0
-        CleanupDone = $true
+        ExitConfirmed = $exitConfirmed
+        PackageFail   = $pkgFail
+        PackagePass   = $pkgPass
+        TimedOut      = $timedOut
+        Infra         = $infra
+        LogPath       = $LogPath
+        StdErrPath    = $StdErrPath
+        Status        = $classified
+        WallMs        = 0
+        CleanupDone   = $true
     }
 }
 
@@ -384,7 +430,8 @@ function Invoke-InternalTests {
     $env:LocalAppData = $savedLocal; $env:APPDATA = $savedApp
     if ($resolvedGOCACHE) { $env:GOCACHE = $resolvedGOCACHE }
     return [pscustomobject]@{
-        Pid=$pid0; ExitCode=$code; TimedOut=$timedOut; LogPath=$LogPath;
+        Pid=$pid0; ExitCode=$code; ExitConfirmed=(($null -ne $code) -or $timedOut)
+        TimedOut=$timedOut; LogPath=$LogPath;
         StdErrPath=$StdErrPath; ByPackage=$byPkg; CleanupDone=$true
     }
 }
@@ -413,7 +460,7 @@ function Invoke-GoVet {
     if (-not $p.WaitForExit(($WallTimeoutSec * 1000))) {
         $timedOut = $true; taskkill /PID $pid0 /T /F 2>$null | Out-Null; $code = 'KILLED_TIMEOUT'
     } else { $p.WaitForExit(); $p.Refresh(); $code = $p.ExitCode }
-    return [pscustomobject]@{ Pid=$pid0; ExitCode=$code; TimedOut=$timedOut; LogPath=$LogPath; CleanupDone=$true }
+    return [pscustomobject]@{ Pid=$pid0; ExitCode=$code; ExitConfirmed=(($null -ne $code) -or $timedOut); TimedOut=$timedOut; LogPath=$LogPath; CleanupDone=$true }
 }
 
 # Reconcile two status maps into the required report groups.
@@ -421,7 +468,8 @@ function New-ReconcileReport {
     param(
         [hashtable]$Candidate,
         [hashtable]$Baseline,
-        [string[]]$AllTests
+        [string[]]$AllTests,
+        [hashtable]$RerunStatus = @{}
     )
     $bothFail   = @(); $bothHang  = @(); $bothBad = @()
     $candOnly   = @(); $baseOnly  = @(); $notRun = @(); $unstable = @()
@@ -442,6 +490,9 @@ function New-ReconcileReport {
             $baseOnly += $t
         }
         if ($c -eq 'not_run' -or $b -eq 'not_run') { $notRun += $t }
+        # Unstable is evidence-backed: only populated when a rerun was actually
+        # executed (RerunStatus has the test) and disagreed with the first run.
+        if ($RerunStatus.ContainsKey($t) -and $c -ne $RerunStatus[$t]) { $unstable += $t }
     }
     return [pscustomobject]@{
         CommonFailures   = @($bothFail | Sort-Object)
@@ -452,6 +503,159 @@ function New-ReconcileReport {
         NotRun           = @($notRun | Sort-Object)
         Unstable         = @($unstable | Sort-Object)
         CandidateBadCount = @($candOnly).Count
+    }
+}
+
+function Get-PeMachine {
+    param([string]$Path)
+    $fs = [System.IO.File]::OpenRead($Path)
+    try {
+        $br = New-Object System.IO.BinaryReader($fs)
+        $fs.Position = 0
+        if ($br.ReadUInt16() -ne 0x5A4D) { return 'NOT_PE' }
+        $fs.Position = 0x3C
+        $peOff = $br.ReadUInt32()
+        $fs.Position = $peOff
+        if ($br.ReadUInt32() -ne 0x00004550) { return 'BAD_PE_SIG' }
+        return ('0x{0:X4}' -f $br.ReadUInt16())   # 0x8664=amd64, 0x014c=386
+    } finally { $fs.Dispose() }
+}
+
+<#
+.SYNOPSIS
+Reusable build acceptance: run scripts/build.ps1, verify both PE artifacts,
+hash them and run -smoke -render gdi. Returns a structured result; NEVER exits,
+so the main gate can decide the final exit code. No pre-existing artifact can
+be counted as a fresh build.
+#>
+function Invoke-BuildAcceptance {
+    param(
+        [Parameter(Mandatory=$true)][string]$Tree,
+        [Parameter(Mandatory=$true)][string]$ExpectedSha,
+        [Parameter(Mandatory=$true)][string]$OutputDir,
+        [string]$GoExe = 'go',
+        [int]$SmokeTimeoutSec = 30,
+        [switch]$Win7,
+        [string]$GoExeWin7 = ''
+    )
+    Normalize-ProxyEnv
+    $env:GOTOOLCHAIN = 'local'
+    New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+    $buildLog = Join-Path $OutputDir 'build.log'
+    $distDir = if ($Win7) { Join-Path $Tree 'dist/win7' } else { Join-Path $Tree 'dist' }
+    $product = if ($Win7) { 'OpsTool-Win7' } else { 'OpsTool-Demo' }
+
+    # Snapshot pre-existing artifacts before compiling.
+    $preExisting = @{}
+    foreach ($suffix in @('x64','x86')) {
+        $f = Join-Path $distDir "$product-$suffix.exe"
+        if (Test-Path -LiteralPath $f) {
+            $it = Get-Item -LiteralPath $f
+            $preExisting[$suffix] = [pscustomobject]@{
+                Path=$f; Length=$it.Length; SHA256=(Get-Sha256 $f); LastWriteUtc=$it.LastWriteTimeUtc.ToString('o')
+            }
+        }
+    }
+    $resolvedGo = (Get-Command -Name $GoExe -CommandType Application -ErrorAction Stop).Source
+    $shaCheck = Test-TreeMatches -Tree $Tree -ExpectedSha $ExpectedSha
+    if (-not $shaCheck.Ok) {
+        return [pscustomobject]@{ Pass=$false; Bad=1; StageError="HEAD $($shaCheck.Head) != $ExpectedSha";
+            BuildExit=$null; Artifacts=@(); Smoke=@(); ManifestPath=$null }
+    }
+    $buildScript = Join-Path $Tree 'scripts/build.ps1'
+    if (-not (Test-Path -LiteralPath $buildScript)) {
+        return [pscustomobject]@{ Pass=$false; Bad=1; StageError="missing build script: $buildScript";
+            BuildExit=$null; Artifacts=@(); Smoke=@(); ManifestPath=$null }
+    }
+    $buildArgs = @('-GoExe',$resolvedGo,'-Arch','all')
+    $win7Args = @()
+    if ($Win7) {
+        if ([string]::IsNullOrEmpty($GoExeWin7)) {
+            return [pscustomobject]@{ Pass=$false; Bad=1; StageError='-Win7 requires -GoExeWin7';
+                BuildExit=$null; Artifacts=@(); Smoke=@(); ManifestPath=$null }
+        }
+        $win7Args = @('-Win7','-GoExe',$GoExeWin7)
+    }
+    Write-Hy4 "build start: $buildScript (GoExe=$resolvedGo Win7=$([bool]$Win7))"
+    $buildStart = [DateTime]::UtcNow
+    $oldEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    # build.ps1 is itself a PowerShell script: its `exit N` updates the GLOBAL
+    # LASTEXITCODE. Assigning a function-local $LASTEXITCODE here would shadow
+    # it and make a failing build look like exit 0.
+    $global:LASTEXITCODE = 0
+    $out = & $buildScript -GoExe $resolvedGo -Arch 'all' @win7Args 2>&1
+    $buildExit = $global:LASTEXITCODE
+    $ErrorActionPreference = $oldEap
+    $buildLines = @()
+    if ($null -ne $out) { $buildLines = @($out | ForEach-Object { [string]$_ }) }
+    [System.IO.File]::WriteAllLines($buildLog, [string[]]$buildLines)
+    $buildEnd = [DateTime]::UtcNow
+    Write-Hy4 "build exit=$buildExit"
+
+    $artifacts = @(); $smoke = @()
+    foreach ($suffix in @('x64','x86')) {
+        $f = Join-Path $distDir "$product-$suffix.exe"
+        if (-not (Test-Path -LiteralPath $f)) {
+            $artifacts += [pscustomobject]@{ Arch=$suffix; Path=$f; Fresh=$false; Error='missing'; SHA256=$null; Machine=$null }
+            continue
+        }
+        $it = Get-Item -LiteralPath $f
+        $fresh = $it.LastWriteTimeUtc -ge $buildStart.AddSeconds(-2)
+        if ($preExisting.ContainsKey($suffix)) {
+            $old = $preExisting[$suffix]
+            $fresh = $fresh -and ($it.LastWriteTimeUtc -ne [DateTime]::Parse($old.LastWriteUtc))
+        }
+        $machine = Get-PeMachine -Path $f
+        $sha = Get-Sha256 -Path $f
+        $expected = if ($suffix -eq 'x64') { '0x8664' } else { '0x014C' }
+        $artifacts += [pscustomobject]@{
+            Arch=$suffix; Path=$f; Fresh=$fresh; Machine=$machine; ExpectedMachine=$expected
+            Length=$it.Length; SHA256=$sha; LastWriteUtc=$it.LastWriteTimeUtc.ToString('o')
+            PreExistingSHA256=$(if ($preExisting.ContainsKey($suffix)) { $preExisting[$suffix].SHA256 } else { $null })
+        }
+        $smokeLog = Join-Path $OutputDir "smoke-$suffix.log"
+        $p = Start-Process -FilePath $f -ArgumentList @('-smoke','-render','gdi') -WorkingDirectory $Tree `
+            -RedirectStandardOutput $smokeLog -RedirectStandardError ($smokeLog + '.err') `
+            -PassThru -WindowStyle Hidden
+        $pid0 = $p.Id; $to = $false; $exitSource = 'process'
+        if (-not $p.WaitForExit(($SmokeTimeoutSec*1000))) {
+            $to = $true; taskkill /PID $pid0 /T /F 2>$null | Out-Null; $scode = 'KILLED_TIMEOUT'
+        } else {
+            $p.WaitForExit(); $p.Refresh(); $scode = $p.ExitCode
+        }
+        $sout = ''
+        if (Test-Path $smokeLog) { $sout = (Get-Content $smokeLog -Raw -ErrorAction SilentlyContinue).Trim() }
+        if (-not $to -and $null -eq $scode) {
+            $exitSource = 'self-test-marker'
+            if ($sout -match 'FAIL') { $scode = 1 } elseif ($sout -match 'PASS') { $scode = 0 } else { $scode = 'UNKNOWN' }
+        }
+        $smoke += [pscustomobject]@{ Arch=$suffix; Pid=$pid0; ExitCode=$scode; ExitCodeSource=$exitSource;
+            TimedOut=$to; Log=$smokeLog; Output=$sout }
+        Write-Hy4 "smoke $suffix exit=$scode source=$exitSource timeout=$to"
+    }
+
+    $goVer = (& $GoExe version 2>$null | Select-Object -First 1)
+    $manifest = [pscustomobject]@{
+        Tool='hy4-build-acceptance'; Version=$script:HY4_VERSION; GeneratedAt=(Get-Date).ToString('o')
+        SourceSHA=$shaCheck.Head; ExpectedSha=$ExpectedSha; ResolvedSha=$shaCheck.Resolved; Tree=$Tree
+        BuildScript='scripts/build.ps1'; BuildArgs=($buildArgs -join ' ')
+        GoExe=$resolvedGo; GoVersion=$goVer; Win7=[bool]$Win7
+        BuildStartUtc=$buildStart.ToString('o'); BuildEndUtc=$buildEnd.ToString('o'); BuildExit=$buildExit
+        PreExisting=$preExisting; Artifacts=@($artifacts); Smoke=@($smoke)
+    }
+    $manifestPath = Join-Path $OutputDir 'build-manifest.json'
+    [System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 10))
+
+    $bad = 0
+    foreach ($a in $artifacts) {
+        if (-not $a.Fresh -or $a.Machine -ne $a.ExpectedMachine -or -not $a.SHA256) { $bad++ }
+    }
+    foreach ($s in $smoke) { if ($s.TimedOut -or $s.ExitCode -ne 0) { $bad++ } }
+    if ($buildExit -ne 0) { $bad++ }
+    Write-Hy4 "build-acceptance bad=$bad artifacts=$($artifacts.Count) smoke=$($smoke.Count)"
+    return [pscustomobject]@{
+        Pass=($bad -eq 0); Bad=$bad; BuildExit=$buildExit; Manifest=$manifest
+        ManifestPath=$manifestPath; Artifacts=@($artifacts); Smoke=@($smoke); StageError=''
     }
 }
 
