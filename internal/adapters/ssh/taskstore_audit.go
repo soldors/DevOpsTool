@@ -54,10 +54,6 @@ func (m *TransferManager) AttachAudit(fn TaskAuditWriteFunc) {
 	m.mu.Unlock()
 }
 
-// taskAuditRequest / taskAuditWriteFunc 是导出类型的包内别名。
-type taskAuditRequest = TaskAuditRequest
-type taskAuditWriteFunc = TaskAuditWriteFunc
-
 // writeAttemptAuditF 通用的审计写入入口（由回调完成实际写入；未知状
 // 态不编造终态）。不持有 m.mu——回调在管理器锁外执行（G112）。
 func writeAttemptAuditF(fn TaskAuditWriteFunc, rec *storedTaskV1, att storedAttempt) (written bool, reconcilable bool, err error) {
@@ -183,12 +179,14 @@ func (m *TransferManager) ReconcileAudit(fn TaskAuditWriteFunc) (int, error) {
 	return written, firstErr
 }
 
-// writeTerminalAuditNow 在终态落盘后即时写审计（M3）。
-// G112：回调在管理器锁外执行——调用方 markTaskTerminal 在调用前
-// 解锁 m.mu，调用后由调用方重读+合并（见 markTaskTerminal 实现）。
-func (m *TransferManager) writeTerminalAuditNow(rec *storedTaskV1) {
-	if m.auditWrite == nil {
+// writeTerminalAuditWith 在终态落盘后即时写审计（M3/G114）。fn 由调用
+// 方 markTaskTerminal 在 m.mu 内捕获——本函数不读取共享回调字段，解锁
+// 后调用捕获副本即可（AttachAudit 替换不影响已进行的审计；下一次终态
+// 使用新回调）。回调在管理器锁外执行，返回后由 reconcileTaskAuditF 加
+// 锁重读+合并。
+func (m *TransferManager) writeTerminalAuditWith(fn TaskAuditWriteFunc, rec *storedTaskV1) {
+	if fn == nil {
 		return
 	}
-	m.reconcileTaskAuditF(m.auditWrite, rec)
+	m.reconcileTaskAuditF(fn, rec)
 }

@@ -43,8 +43,13 @@ mgr.AttachAudit(func(req ssh.TaskAuditRequest) (bool, error) {
 
 - RefID=TransferID、CorrID=TaskID、AttemptIndex 为尝试序号。
 - 终态先可读 → 再写审计；审计不可用 → 待对账状态持久化。
+- G114：`AttachAudit` 回调在 `m.mu` 内捕获副本、解锁后调用——捕获后
+  替换回调不影响本次审计，下一次终态使用新回调。
+- G114：`AuditWritten=true` 仅在审计实际写入后设置（不预置）——崩溃
+  路径（空阶段/downloading/commit-prepared 目标缺失）为真实失败终态，
+  `ReconcileAudit` 如实补写失败记录；commit-unknown 不编造终态（不写
+  审计、不标记）。
 - 冷重开 `ReconcileAudit(fn)` 幂等补写；重复对账零写入。
-- commit-unknown 不编造终态（不写审计）。
 - 记录只含脱敏显示摘要（无凭据与原始连接串）。
 
 ## 4. 最小接线示例（DeepSeek）

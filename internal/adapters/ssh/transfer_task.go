@@ -316,7 +316,8 @@ func (m *TransferManager) TaskSpec(taskID string) (TransferTaskSpec, bool) {
 // markTaskTerminal 在终态事件发布之前把任务聚合状态落为终态（G80）。
 // 终态回调内立即调用 TaskState / RetryTask 因此可行；旧尝试此后不再
 // 改写任务状态（清理只回收运行身份），不会覆盖回调中已提交的新尝试。
-// G112：审计回调在管理器锁外执行（解锁 m.mu 后调用 writeTerminalAuditNow）。
+// G112/G114：审计回调在管理器锁外执行——m.mu 内捕获回调副本与终态
+// 现场，解锁后调用捕获副本（writeTerminalAuditWith）。
 func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutcome, err *core.Error) {
 	if taskID == "" {
 		return
@@ -342,6 +343,7 @@ func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutco
 		rec.lastErr = err
 	}
 	var pendingAudit *storedTaskV1
+	var capturedAuditFn TaskAuditWriteFunc
 	if m.store != nil {
 		// G-SFTP-M1：终态摘要落盘（失败不改变内存语义；内存仍是本会话
 		// 的权威状态，后续成功的持久化会补写）。
@@ -357,8 +359,10 @@ func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutco
 			}
 		}
 		if persistErr := m.persistRecordLocked(rec); persistErr == nil {
-			// G-SFTP-M3/G112：解锁 m.mu 后在锁外执行审计回调。
+			// G114：在 m.mu 内捕获审计回调副本——解锁后调用捕获副本，
+			// 不读共享字段（防止 AttachAudit 替换导致锁外读不安全）。
 			if m.auditWrite != nil {
+				capturedAuditFn = m.auditWrite
 				stored, loadErr := m.store.LoadTask(taskID)
 				if loadErr == nil {
 					pendingAudit = &stored
@@ -367,10 +371,9 @@ func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutco
 		}
 	}
 	m.mu.Unlock()
-	// G112：审计回调在管理器锁外执行（reconcileTaskAuditF 内部也不持
-	// 有 m.mu，回调期间 TaskState/RetryTask 可正常调用）。
-	if pendingAudit != nil {
-		m.writeTerminalAuditNow(pendingAudit)
+	// G114：审计回调在管理器锁外执行（使用锁内捕获的函数副本）。
+	if pendingAudit != nil && capturedAuditFn != nil {
+		m.writeTerminalAuditWith(capturedAuditFn, pendingAudit)
 	}
 }
 

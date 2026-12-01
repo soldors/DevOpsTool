@@ -227,7 +227,9 @@ func NewTransferManagerWithStore(trust *sshcfg.Store, events *core.Dispatcher,
 //
 // 无 WAL（旧格式）或无阶段证据的任务不判定（保持加载时状态）。
 func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
-	// G112：无传输阶段（登记后拨号前中断）→ failed（同步 task+attempt）。
+	// G112/G114：无传输阶段（登记后拨号前中断）→ 聚合状态 failed。
+	// 尝试为真实失败终态（进程中断），AuditWritten 不预置——对账如实
+	// 补写失败审计（G114：未写审计不设置 AuditWritten=true）。
 	if rec.Phase == "" {
 		rec.State = TaskFailed
 		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
@@ -236,18 +238,16 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskFailed
 			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
-			// G113：进程中断不编造终态——标记已写入防止对账补写。
-			rec.Attempts[len(rec.Attempts)-1].AuditWritten = true
 		}
 		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
 			return syncErr
 		}
-		return nil // G113：空阶段已终态落盘，不落入后续 SHA 判定
+		return nil
 	}
 	if rec.Phase == "downloading" {
 		// 下载途中中断：目标不可能由本次尝试发布（未到提交边界）→
-		// 尝试失败；目标保持原样（如外部已有则不动）；清理本尝试
-		// 可证明归属的临时文件。
+		// 尝试为真实失败终态（进程中断）；目标保持原样；
+		// 清理本尝试可证明归属的临时文件。
 		rec.State = TaskFailed
 		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
 			"进程中断，下载未完成（可显式重试从头下载）", nil))
@@ -255,10 +255,9 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskFailed
 			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
-			rec.Attempts[len(rec.Attempts)-1].AuditWritten = true
 		}
 		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
-			return syncErr // G112-FIX：写回失败 → 保留恢复材料
+			return syncErr
 		}
 		m.cleanupOwnedTemp(rec)
 		return nil
@@ -326,7 +325,8 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 		}
 		return nil
 	case actual == "":
-		// 目标不存在 → 未发布（中断）。
+		// 目标不存在 → 未发布（中断）：尝试为真实失败终态（进程中断，
+		// 未发布）；AuditWritten 不预置——对账如实补写失败审计（G114）。
 		rec.Phase = "commit-prepared"
 		rec.State = TaskFailed
 		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
@@ -337,7 +337,7 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未发布"
 		}
 		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
-			return syncErr // G112-FIX：写回失败 → 保留恢复材料
+			return syncErr
 		}
 		m.cleanupOwnedTemp(rec)
 		return nil

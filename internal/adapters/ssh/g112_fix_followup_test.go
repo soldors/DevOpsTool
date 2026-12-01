@@ -53,7 +53,8 @@ func TestSFTPG112FixEmptyPhaseStopsRecovery(t *testing.T) {
 
 // TestSFTPG112EmptyPhaseResidualDigestStopsSecondDetermination：空阶段
 // 写回 failed 后立即返回——残留摘要不能触发第二次判定（G113）。
-// 连续两次冷重开状态一致；审计不补记成功或失败。
+// 连续两次冷重开状态一致；G114：尝试为真实失败终态，对账如实补写
+// 失败审计（不预置标记），重复对账幂等。
 func TestSFTPG112EmptyPhaseResidualDigestStopsSecondDetermination(t *testing.T) {
 	dir := t.TempDir()
 	data := []byte("existing target")
@@ -86,6 +87,10 @@ func TestSFTPG112EmptyPhaseResidualDigestStopsSecondDetermination(t *testing.T) 
 	if state != TaskFailed || persisted.State != TaskFailed || persisted.Attempts[0].State != TaskFailed {
 		t.Fatalf("empty phase with left-over digest: manager=%s disk=%s attempt=%s", state, persisted.State, persisted.Attempts[0].State)
 	}
+	// G114：未写审计不得预置标记。
+	if persisted.Attempts[0].AuditWritten {
+		t.Fatal("对账前不得预置 AuditWritten=true")
+	}
 	// 连续两次冷重开状态一致。
 	store.Close()
 	mgr.Close()
@@ -99,19 +104,40 @@ func TestSFTPG112EmptyPhaseResidualDigestStopsSecondDetermination(t *testing.T) 
 	if state2 != TaskFailed {
 		t.Fatalf("第二次冷重开应保持 failed: %s", state2)
 	}
-	// 审计不补记成功或失败。
+	// 对账如实补写一条失败审计（真实终态，非编造）。
 	auditStore, err := audit.OpenWithOptions(filepath.Join(t.TempDir(), "audit.jsonl"), audit.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer auditStore.Close()
 	auditSvc := audit.NewService(auditStore)
-	if _, err := mgr2.ReconcileAudit(m3AuditWriteFunc(auditSvc)); err != nil {
+	n, err := mgr2.ReconcileAudit(m3AuditWriteFunc(auditSvc))
+	if err != nil || n != 1 {
+		t.Fatalf("空阶段失败终态应补写 1 条: n=%d err=%v", n, err)
+	}
+	recs, total, _ := auditStore.Query(audit.Filter{CorrIDs: []string{id}}, audit.QueryPage{Limit: 10})
+	if total != 1 || len(recs) != 1 {
+		t.Fatalf("空阶段应恰一条失败审计: %d", total)
+	}
+	if recs[0].State != "failed" || recs[0].ErrorKind != "storage" {
+		t.Fatalf("失败审计不符: state=%s errKind=%s", recs[0].State, recs[0].ErrorKind)
+	}
+	// 标记与实际记录一致：AuditWritten=true。
+	stored, err := store2.LoadTask(id)
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, total, _ := auditStore.Query(audit.Filter{CorrIDs: []string{id}}, audit.QueryPage{Limit: 10})
-	if total != 0 {
-		t.Fatalf("空阶段不应有审计记录: %d", total)
+	if !stored.Attempts[0].AuditWritten {
+		t.Fatal("补写后应标记 AuditWritten=true")
+	}
+	// 重复对账幂等：零新增。
+	n2, err := mgr2.ReconcileAudit(m3AuditWriteFunc(auditSvc))
+	if err != nil || n2 != 0 {
+		t.Fatalf("重复对账应零写入: n=%d err=%v", n2, err)
+	}
+	_, total, _ = auditStore.Query(audit.Filter{CorrIDs: []string{id}}, audit.QueryPage{Limit: 10})
+	if total != 1 {
+		t.Fatalf("重复对账后应仍恰一条: %d", total)
 	}
 }
 
