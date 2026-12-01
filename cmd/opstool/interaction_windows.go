@@ -198,7 +198,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.captionPressed = r.action.a
 		d.invalidate()
 	}
-	if ok && (r.action.kind == "row" || r.action.kind == "result-copy-row") {
+	if ok && (r.action.kind == "row" || r.action.kind == "result-copy-row" ||
+		r.action.kind == "grid-row" || r.action.kind == "cell") {
+		// 记录按下时的完整命中身份：抬起时结果已替换/重排则不得落到新行。
 		d.pressedResultAction = r.action
 	}
 	if ok && (r.focus || r.action.kind == "row") && d.hwnd != 0 {
@@ -272,6 +274,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	if ok && r.action.kind == "cell" {
 		// 单击立即生效：命中即写入 anchor/active，再标脏重绘（不等待 mouseUp）。
 		if s := d.app.currentSession(); s != nil && s.result != nil {
+			if _, valid := d.currentResultRowHit(r.action); !valid {
+				return
+			}
 			if col := d.columnIndexByKey(s.result, r.action.a); col >= 0 {
 				if shiftDown() && s.view.selMode != selNone {
 					s.view.selMode = selRange
@@ -281,8 +286,12 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 				}
 				s.view.selRow, s.view.selCol = r.action.n, col
 				s.view.selected = r.action.n
+				s.view.selSnapshot = s.result
 				d.gridSelecting = true
 				d.gridFocused = true
+				// 表格获得键盘焦点：重绘后按命中身份恢复选中单元格，
+				// 而不是把旧的 Tab 焦点索引留给其它控件。
+				d.focusAfterPaint = r.action
 				if d.hwnd != 0 {
 					wapi.SetFocus(d.hwnd)
 					setCapture.Call(d.hwnd)
@@ -1069,6 +1078,10 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "cell":
 		if s := d.app.currentSession(); s != nil && s.result != nil {
+			// 旧命中（结果已替换/重排/切会话）不得改选当前结果。
+			if _, ok := d.currentResultRowHit(a); !ok {
+				return
+			}
 			col := -1
 			for i, c := range s.result.columns {
 				if c.key == a.a {
@@ -1085,6 +1098,7 @@ func (d *nativeWindow) dispatch(a action) {
 				}
 				s.view.selRow, s.view.selCol = a.n, col
 				s.view.selected = a.n
+				s.view.selSnapshot = s.result
 				d.invalidate()
 			}
 		}
@@ -1119,6 +1133,9 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "grid-row":
 		if s := d.app.currentSession(); s != nil && s.result != nil {
+			if _, ok := d.currentResultRowHit(a); !ok {
+				return
+			}
 			if shiftDown() && s.view.selMode != selNone {
 				s.view.selMode = selRange
 			} else {
@@ -1131,6 +1148,7 @@ func (d *nativeWindow) dispatch(a action) {
 				s.view.selCol = len(s.result.columns) - 1
 				s.view.selAnchorCol = 0
 			}
+			s.view.selSnapshot = s.result
 			d.invalidate()
 		}
 	case "grid-vscroll", "grid-hscroll":

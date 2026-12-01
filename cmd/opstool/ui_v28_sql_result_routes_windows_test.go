@@ -7,7 +7,7 @@ func TestDay28ResultArrowsFollowGridFocus(t *testing.T) {
 	d.find.open = true
 	d.paintFrame(0, frame, false)
 
-	for _, kind := range []string{"sql-obj-search", "sql-find-input", "filter", "export"} {
+	for _, kind := range []string{"sql-obj-search", "sql-find-input", "conn-open", "export"} {
 		focusV6Action(t, d, kind, 0)
 		d.onKeyDown(vkDown)
 		if s.view.selected != -1 {
@@ -15,7 +15,8 @@ func TestDay28ResultArrowsFollowGridFocus(t *testing.T) {
 		}
 	}
 
-	focusV6Action(t, d, "result-grid", 0)
+	// 表格行焦点（虚拟滚动的实际焦点单元）才移动选中。
+	focusV6Action(t, d, "grid-row", 0)
 	if !d.onKeyDown(vkDown) || s.view.selected != 0 || !d.onKeyDown(vkDown) || s.view.selected != 1 {
 		t.Fatalf("result-grid arrows did not select sequential rows: %d", s.view.selected)
 	}
@@ -30,6 +31,7 @@ func TestDay28ResultCopyMouseIdentity(t *testing.T) {
 	for _, name := range []string{"same row", "snapshot replaced before repaint", "snapshot replaced after repaint", "selected row changed", "release only"} {
 		t.Run(name, func(t *testing.T) {
 			d, s, frame := day26ResultWindow(t)
+			d.app.inspector = true
 			d.dispatch(day26FirstRow(t, d).action)
 			d.paintFrame(0, frame, false)
 			focusV6Action(t, d, "result-copy-row", 0)

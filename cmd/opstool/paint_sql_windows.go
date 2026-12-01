@@ -983,6 +983,8 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p.fillRect(dc, r, c.Canvas)
 	drawCrispRectBorder(p, dc, r, c.Border)
 	s := d.app.currentSession()
+	// 结果替换后旧选区立即失效（下标不再指向同一行）。
+	d.reconcileResultSelection(s)
 	// D34-02：运行/失败时在结果区顶部内嵌执行状态条（内部下移，不改全局布局）。
 	if s != nil && v34TimelineVisible(s) {
 		stripH := px(v34StatusStripHeight)

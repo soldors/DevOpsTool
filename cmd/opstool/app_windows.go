@@ -182,12 +182,15 @@ type viewState struct {
 	selMode                      uint8 // 0 无, 1 单元格, 2 整行, 3 矩形
 	selRow, selCol               int
 	selAnchorRow, selAnchorCol   int
-	gridDrag                     int // 1 纵向滑块, 2 横向滑块
-	gridVTrack, gridVThumb       wapi.RECT
-	colWidths                    map[string]int32
-	gridHTrack, gridHThumb       wapi.RECT
-	gridVBar, gridHBar           *SlimScrollBarCore
-	dragStart, dragBase          int32
+	// selSnapshot 是选区所属的结果快照。结果被替换后选区立即失效，
+	// 不能在旧命中/旧下标上改选或复制新结果。
+	selSnapshot            *resultSnapshot
+	gridDrag               int // 1 纵向滑块, 2 横向滑块
+	gridVTrack, gridVThumb wapi.RECT
+	colWidths              map[string]int32
+	gridHTrack, gridHThumb wapi.RECT
+	gridVBar, gridHBar     *SlimScrollBarCore
+	dragStart, dragBase    int32
 }
 
 func defaultView() viewState { return viewState{page: 1, selected: -1} }

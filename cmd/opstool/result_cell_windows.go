@@ -128,7 +128,7 @@ func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 	}
 	if focus, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch focus.action.kind {
-		case "result-grid", "row", "result-copy-row":
+		case "result-grid", "row", "result-copy-row", "cell", "grid-row":
 		default:
 			return false
 		}
@@ -150,7 +150,7 @@ func (d *nativeWindow) onResultRowKey(vk uintptr) bool {
 		}
 	}
 	s.view.selected = min(sel, len(order)-1)
-	s.view.page = s.view.selected/d.currentResultPageSize() + 1
+	s.view.selSnapshot = s.result
 	d.invalidate()
 	return true
 }
