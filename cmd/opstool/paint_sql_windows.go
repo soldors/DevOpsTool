@@ -496,6 +496,19 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 		view.Right -= controls
 	}
 	avail := view.Right - view.Left
+	if avail <= 0 {
+		return
+	}
+	// 单个标签不得宽于可视区：否则窄窗下当前标签的关闭按钮会落在视口外，
+	// 命中区被裁掉，用户无法关闭。
+	for i := range widths {
+		widths[i] = min(widths[i], avail)
+	}
+	total = 0
+	for i := range widths {
+		total += widths[i] + gap
+	}
+	total -= gap
 	maxScroll := max(0, total-avail)
 	// 仅做边界钳位：允许激活标签在用户手动翻页时暂时滚出视口。
 	if d.tabScroll > maxScroll {
