@@ -202,6 +202,52 @@ try {
     Check 'full-sha-head-gating' ($r.Exit -eq $script:HY4_EXIT.BAD_INPUT) ("exit=$($r.Exit) head=$($f.BaseSha.Substring(0,7)) supplied=$($f.BadSha.Substring(0,7))")
 } catch { Check 'full-sha-head-gating' $false $_.Exception.Message }
 
+# 7. Baseline-only discovered test must be executed and reported, not skipped
+#    just because the candidate side does not list it.
+try {
+    $invTemplate = Join-Path $PSScriptRoot 'fixtures/inventory-repo'
+    function New-InventoryFixture {
+        param([string]$Name)
+        $cand = Join-Path $OutputDir ("fixture-inventory-$Name-candidate")
+        $base = Join-Path $OutputDir ("fixture-inventory-$Name-baseline")
+        foreach ($dir in @($cand, $base)) {
+            if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Copy-Item -Path (Join-Path $invTemplate '*') -Destination $dir -Recurse -Force
+            Invoke-Git -Repo $dir -GitArgs @('init','-q')
+            Invoke-Git -Repo $dir -GitArgs @('config','user.email','hy4-regression@example.invalid')
+            Invoke-Git -Repo $dir -GitArgs @('config','user.name','HY4 Regression')
+        }
+        Copy-Item -LiteralPath (Join-Path $base 'cmd/opstool/baseline_only_test.go.fixture') `
+                  -Destination (Join-Path $base 'cmd/opstool/baseline_only_test.go') -Force
+        Remove-Item -LiteralPath (Join-Path $base 'cmd/opstool/baseline_only_test.go.fixture') -Force
+        Invoke-Git -Repo $cand -GitArgs @('add','-A')
+        Invoke-Git -Repo $cand -GitArgs @('commit','-q','-m','inventory candidate')
+        Invoke-Git -Repo $base -GitArgs @('add','-A')
+        Invoke-Git -Repo $base -GitArgs @('commit','-q','-m','inventory baseline with baseline-only test')
+        $candSha = (Invoke-Git -Repo $cand -GitArgs @('rev-parse','HEAD')).Trim()
+        $baseSha = (Invoke-Git -Repo $base -GitArgs @('rev-parse','HEAD')).Trim()
+        return [pscustomobject]@{ Candidate=$cand; CandidateSha=$candSha; Baseline=$base; BaselineSha=$baseSha }
+    }
+    $f = New-InventoryFixture 'baseline-only'
+    $r = Invoke-Gate -Root $f.Candidate -Sha $f.CandidateSha -Out 'inventory-baseline-only' `
+        -Extra @{ BaselineTree=$f.Baseline; BaselineSha=$f.BaselineSha }
+    $baseOnlyTest = 'TestNativeOnlyInBaseline'
+    $notSelectedTest = 'TestInventoryNotSelected'
+    $ok = ($r.Exit -eq $script:HY4_EXIT.FAIL) -and `
+          ($r.Report.BaselineStatus.$baseOnlyTest -eq 'fail') -and `
+          ($r.Report.CandidateStatus.$baseOnlyTest -eq 'absent') -and `
+          (@($r.Report.Reconcile.BaselineOnly) -contains $baseOnlyTest) -and `
+          (Has-Reason $r.Report ('baseline-only-failure:' + $baseOnlyTest)) -and `
+          (@($r.Report.Inventory.BaselineOnlyExists) -contains $baseOnlyTest) -and `
+          (@($r.Report.Inventory.CandidateNotSelected) -contains $notSelectedTest) -and `
+          (@($r.Report.Inventory.BaselineNotSelected) -contains $notSelectedTest)
+    $notSelectedDetail = ''
+    if (@($r.Report.Inventory.CandidateNotSelected) -contains $notSelectedTest) { $notSelectedDetail = 'candidate=not_selected' }
+    if (@($r.Report.Inventory.BaselineNotSelected) -contains $notSelectedTest) { $notSelectedDetail += ' baseline=not_selected' }
+    Check 'baseline-only-inventory-executed' $ok ("exit=$($r.Exit) baseStatus=$($r.Report.BaselineStatus.$baseOnlyTest) candStatus=$($r.Report.CandidateStatus.$baseOnlyTest) baseOnly=$(@($r.Report.Reconcile.BaselineOnly) -join ',') notSelected=$($notSelectedDetail.Trim()) reasons=$(@($r.Report.GateDecision.Reasons) -join ',')")
+} catch { Check 'baseline-only-inventory-executed' $false $_.Exception.Message }
+
 $summary = [pscustomobject]@{
     Tool        = 'hy4-gate-regression'
     Version     = $script:HY4_VERSION

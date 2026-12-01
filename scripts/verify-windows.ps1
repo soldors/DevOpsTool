@@ -58,9 +58,9 @@ $baseResolve = Resolve-CommitSha -Tree $BaselineTree -Sha $BaselineSha
 if (-not $baseResolve.Ok) { Fail-Input "BaselineSha cannot be uniquely resolved: $BaselineSha ($($baseResolve.Error))" }
 $resolvedBaseline = $baseResolve.Full
 
-$outRoot = (Resolve-Path -LiteralPath (Split-Path -Parent $OutputDir) -ErrorAction SilentlyContinue).Path
-if (-not $outRoot) { New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null; $outRoot = (Resolve-Path $OutputDir).Path }
-$outDir = Join-Path $outRoot (Split-Path -Leaf $OutputDir)
+# OutputDir is used verbatim (absolute path). Do not append its leaf again when
+# the parent did not exist yet.
+$outDir = [System.IO.Path]::GetFullPath($OutputDir)
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 # ---- Verify HEAD matches resolved full SHA --------------------------------
@@ -78,7 +78,7 @@ if ($candEnv.Desktop.State -in @('headless','no-shell') -and -not $SkipDesktop) 
 }
 $unverified = @()
 
-# ---- Test discovery: distinguish discovery failure from explicit no-match --
+# ---- Test discovery: candidate and baseline are discovered separately -------
 function Invoke-TestDiscovery {
     param([string]$Root)
     Push-Location -LiteralPath $Root
@@ -92,18 +92,28 @@ function Invoke-TestDiscovery {
     return [pscustomobject]@{ Ok=($ec -eq 0); ExitCode=$ec; Tests=@($all); Output=($out | Out-String) }
 }
 
-$discovery = Invoke-TestDiscovery -Root $Tree
-if (-not $discovery.Ok) {
-    # Test list command failed (e.g. compile error in package). This is a gate
-    # failure and must never be mistaken for an empty explicit selection.
+$candDiscovery = Invoke-TestDiscovery -Root $Tree
+$baseDiscovery = Invoke-TestDiscovery -Root $BaselineTree
+if ((-not $candDiscovery.Ok) -or (-not $baseDiscovery.Ok)) {
+    # Test list command failed on at least one side (e.g. compile error in the
+    # package). This is a gate failure and must never be mistaken for an empty
+    # explicit selection.
+    $failedSides = @()
+    if (-not $candDiscovery.Ok) { $failedSides += 'candidate' }
+    if (-not $baseDiscovery.Ok) { $failedSides += 'baseline' }
+    $discoveryExit = if (-not $candDiscovery.Ok) { $candDiscovery.ExitCode } else { $baseDiscovery.ExitCode }
     $rep = [pscustomobject]@{
         Tool='hy4-windows-verification'; Version=$script:HY4_VERSION; GeneratedAt=(Get-Date).ToString('o')
         Mode=$Mode; Render=$Render
         Candidate=[pscustomobject]@{ Head=$candCheck.Head; Short=$candCheck.ShortHead; Tree=$Tree; Env=$candEnv }
         Baseline=[pscustomobject]@{ Head=$baseCheck.Head; Short=$baseCheck.ShortHead; Tree=$BaselineTree; Env=$baseEnv }
-        Selection=[pscustomobject]@{ Mode=$Mode; Explicit=($Tests.Count -gt 0); Count=0; Tests=@() }
-        Discovery=[pscustomobject]@{ Ok=$false; ExitCode=$discovery.ExitCode; Output=$discovery.Output;
-            Reason='test-list-command-failed' }
+        Selection=[pscustomobject]@{ Mode=$Mode; Explicit=($Tests.Count -gt 0); Count=0; Tests=@(); Candidate=@(); Baseline=@() }
+        Discovery=[pscustomobject]@{ Ok=$false; ExitCode=$discoveryExit;
+            Reason=('test-list-command-failed:' + ($failedSides -join ','));
+            Candidate=[pscustomobject]@{ Ok=$candDiscovery.Ok; ExitCode=$candDiscovery.ExitCode; Listed=@($candDiscovery.Tests).Count; Output=$candDiscovery.Output }
+            Baseline=[pscustomobject]@{ Ok=$baseDiscovery.Ok; ExitCode=$baseDiscovery.ExitCode; Listed=@($baseDiscovery.Tests).Count; Output=$baseDiscovery.Output } }
+        Inventory=[pscustomobject]@{ CandidateOnlyExists=@(); BaselineOnlyExists=@(); Common=@();
+            CandidateNotSelected=@(); BaselineNotSelected=@() }
         CandidateRuns=@(); BaselineRuns=@(); CandidateStatus=@{}; BaselineStatus=@{}
         CoreInternal=$null; Vet=$null; Build=$null
         Reconcile=[pscustomobject]@{ CommonFailures=@(); CommonHangs=@(); CommonOtherBad=@();
@@ -112,34 +122,57 @@ if (-not $discovery.Ok) {
         GateDecision=[pscustomobject]@{ Pass=$false; ExitCode=$script:HY4_EXIT.FAIL;
             Reasons=@('test-discovery-failed') }
     }
-    [System.IO.File]::WriteAllText((Join-Path $outDir 'report.json'), ($rep | ConvertTo-Json -Depth 12))
-    Write-Hy4 "DISCOVERY FAILED exit=$($discovery.ExitCode) (test -list); gate=FAIL"
+    [System.IO.File]::WriteAllText((Join-Path $outDir 'report.json'), ($rep | ConvertTo-Json -Depth 14))
+    Write-Hy4 ("DISCOVERY FAILED candidate=$($candDiscovery.ExitCode) baseline=$($baseDiscovery.ExitCode); gate=FAIL")
     exit $script:HY4_EXIT.FAIL
 }
 
-$all = $discovery.Tests
-if ($Tests.Count -gt 0) {
-    $selected = @($Tests | Sort-Object -Unique)
-    # Explicit selection with no match is reported distinctly, not a discovery failure.
-    $matched = @($selected | Where-Object { $all -contains $_ })
-    if ($matched.Count -eq 0) {
-        Write-Hy4 "explicit selection has 0 matches; no tests will execute"
-        $unverified += "explicit-selection-no-match: $($selected -join ',')"
-    }
-    Write-Hy4 "using explicit test selection ($($selected.Count)); matched=$($matched.Count)"
-} else {
+$candAll = @($candDiscovery.Tests | Sort-Object -Unique)
+$baseAll = @($baseDiscovery.Tests | Sort-Object -Unique)
+$candSet = @{}; foreach ($t in $candAll) { $candSet[$t] = $true }
+$baseSet = @{}; foreach ($t in $baseAll) { $baseSet[$t] = $true }
+$union = @((@($candAll) + @($baseAll)) | Sort-Object -Unique)
+$onlyCandExists = @($candAll | Where-Object { -not $baseSet.ContainsKey($_) })
+$onlyBaseExists = @($baseAll | Where-Object { -not $candSet.ContainsKey($_) })
+$commonExists = @($candAll | Where-Object { $baseSet.ContainsKey($_) })
+
+function Select-TestsForProfile {
+    param([string[]]$AllTests, [string]$Mode)
+    if ($Mode -eq 'full') { return @($AllTests | Sort-Object -Unique) }
     $problem = @('TestReviewSQLShowsCurrentTabAfterAddingMany','TestV34UIAObjectDetailLabel',
                  'TestV4ExpandableRowTogglesOnClickAndDoubleClick')
-    if ($Mode -eq 'full') { $selected = @($all | Sort-Object -Unique) }
-    else {
-        $representative = @()
-        foreach ($t in $problem) { if ($all -contains $t) { $representative += $t } }
-        $sample = @($all | Where-Object { $_ -match 'Smoke|Native|Query|Tab|Result|Hit|Wind' } | Select-Object -First 12)
-        foreach ($t in $sample) { if ($representative -notcontains $t) { $representative += $t } }
-        $selected = @($representative | Sort-Object -Unique)
-    }
-    Write-Hy4 "selected $($selected.Count) tests for mode=$Mode"
+    $representative = @()
+    foreach ($t in $problem) { if ($AllTests -contains $t) { $representative += $t } }
+    $sample = @($AllTests | Where-Object { $_ -match 'Smoke|Native|Query|Tab|Result|Hit|Wind' } | Select-Object -First 12)
+    foreach ($t in $sample) { if ($representative -notcontains $t) { $representative += $t } }
+    return @($representative | Sort-Object -Unique)
 }
+
+# Selection is per side: a test that exists on only one side must still be
+# executed on that side and reported, instead of silently disappearing.
+if ($Tests.Count -gt 0) {
+    $requested = @($Tests | Sort-Object -Unique)
+    $candSelected = @($requested | Where-Object { $candSet.ContainsKey($_) })
+    $baseSelected = @($requested | Where-Object { $baseSet.ContainsKey($_) })
+    if ($candSelected.Count -eq 0 -and $baseSelected.Count -eq 0) {
+        Write-Hy4 "explicit selection has 0 matches on both sides; no tests will execute"
+        $unverified += "explicit-selection-no-match: $($requested -join ',')"
+    }
+    $candMissing = @($requested | Where-Object { -not $candSet.ContainsKey($_) })
+    $baseMissing = @($requested | Where-Object { -not $baseSet.ContainsKey($_) })
+    if ($candSelected.Count -gt 0 -or $baseSelected.Count -gt 0) {
+        if ($candMissing.Count -gt 0) { $unverified += "explicit-selection-not-present:candidate:$($candMissing -join ',')" }
+        if ($baseMissing.Count -gt 0) { $unverified += "explicit-selection-not-present:baseline:$($baseMissing -join ',')" }
+    }
+    Write-Hy4 "using explicit test selection ($($requested.Count)); candidateMatched=$($candSelected.Count) baselineMatched=$($baseSelected.Count)"
+} else {
+    $candSelected = @(Select-TestsForProfile -AllTests $candAll -Mode $Mode)
+    $baseSelected = @(Select-TestsForProfile -AllTests $baseAll -Mode $Mode)
+    Write-Hy4 "selected for mode=$Mode candidate=$($candSelected.Count) baseline=$($baseSelected.Count) (discovered candidate=$($candAll.Count) baseline=$($baseAll.Count))"
+}
+$selected = @((@($candSelected) + @($baseSelected)) | Sort-Object -Unique)
+$candNotSelected = @($candAll | Where-Object { $candSelected -notcontains $_ })
+$baseNotSelected = @($baseAll | Where-Object { $baseSelected -notcontains $_ })
 Write-Hy4 ("desktop candidate=" + $candEnv.Desktop.State + " baseline=" + $baseEnv.Desktop.State + " skipDesktop=$([bool]$SkipDesktop)")
 
 # ---- Run a side (candidate / baseline) with chunking ----------------------
@@ -165,11 +198,28 @@ function Invoke-Side {
         $runs += [pscustomobject]@{
             Chunk=$ci; Count=$chunk.Count; Pid=$r.Pid; ExitCode=$r.ExitCode;
             ExitCodeSource=$r.ExitCodeSource; ExitConfirmed=$r.ExitConfirmed;
-            PackageFail=$r.PackageFail; TimedOut=$r.TimedOut; Infra=$r.Infra; Log=$r.LogPath
+            PackageFail=$r.PackageFail; TimedOut=$r.TimedOut; Infra=$r.Infra; Log=$r.LogPath;
+            CleanupDone=$r.CleanupDone; CleanupError=$r.CleanupError; StartError=$r.StartError; WallMs=$r.WallMs
         }
         Write-Hy4 ("$Label chunk $ci/$($chunks.Count): " + (@($r.Status.Values | Group-Object | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' '))
     }
     return [pscustomobject]@{ Status=$statusMap; Runs=@($runs); DataDir=$dataDir }
+}
+
+# Fill the union status map with the three non-run classes:
+#   absent       - the test does not exist on this side at all
+#   not_selected - it exists but the profile/explicit selection left it out
+#   not_run      - it was selected but produced no terminal event
+function Complete-SideStatus {
+    param([hashtable]$Status, [string[]]$Discovered, [string[]]$Selected, [string[]]$Union)
+    $out = @{}
+    foreach ($t in $Union) {
+        if ($Status.ContainsKey($t)) { $out[$t] = [string]$Status[$t] }
+        elseif ($Selected -contains $t) { $out[$t] = 'not_run' }
+        elseif ($Discovered -contains $t) { $out[$t] = 'not_selected' }
+        else { $out[$t] = 'absent' }
+    }
+    return $out
 }
 
 $cand = [pscustomobject]@{ Status=@{}; Runs=@(); DataDir=$null }
@@ -178,8 +228,14 @@ if ($SkipDesktop) {
     $unverified += 'native-ui-tests (skipped by -SkipDesktop; no UI test process started)'
     Write-Hy4 'SkipDesktop: native UI tests NOT started'
 } else {
-    $cand = Invoke-Side -Root $Tree -Label 'candidate' -Names $selected
-    $base = Invoke-Side -Root $BaselineTree -Label 'baseline' -Names $selected
+    $cand = Invoke-Side -Root $Tree -Label 'candidate' -Names $candSelected
+    $base = Invoke-Side -Root $BaselineTree -Label 'baseline' -Names $baseSelected
+}
+$candStatus = @{}
+$baseStatus = @{}
+if (-not $SkipDesktop) {
+    $candStatus = Complete-SideStatus -Status $cand.Status -Discovered $candAll -Selected $candSelected -Union $selected
+    $baseStatus = Complete-SideStatus -Status $base.Status -Discovered $baseAll -Selected $baseSelected -Union $selected
 }
 
 # ---- Core (internal) + vet : full profile ---------------------------------
@@ -228,7 +284,7 @@ if ($anomalies.Count -gt 0 -and -not $SkipDesktop) {
 }
 
 # ---- Reconcile (Unstable is backed by real rerun evidence) ----------------
-$recon = New-ReconcileReport -Candidate $cand.Status -Baseline $base.Status -AllTests $selected -RerunStatus $rerunStatus
+$recon = New-ReconcileReport -Candidate $candStatus -Baseline $baseStatus -AllTests $selected -RerunStatus $rerunStatus
 
 # ---- Gate decision: per-test status + stage/chunk health ------------------
 $reasons = @()
@@ -237,8 +293,10 @@ if ($Mode -eq 'full') {
     if ($null -eq $buildResult) { $reasons += 'missing-required-stage:build-acceptance' }
 }
 if (@($recon.CandidateOnly).Count -gt 0) { $reasons += 'candidate-only-failure' }
+foreach ($t in @($recon.BaselineOnly)) { $reasons += "baseline-only-failure:$t" }
 $badStates = @('fail','hang','interrupted','infra','not_run')
-foreach ($k in $cand.Status.Keys) { if ($cand.Status[$k] -in $badStates) { $reasons += "candidate-case:$k=$($cand.Status[$k])" } }
+foreach ($k in $candStatus.Keys) { if ($candStatus[$k] -in $badStates) { $reasons += "candidate-case:$k=$($candStatus[$k])" } }
+foreach ($k in $baseStatus.Keys) { if ($baseStatus[$k] -in $badStates) { $reasons += "baseline-case:$k=$($baseStatus[$k])" } }
 foreach ($r in @($cand.Runs) + @($base.Runs)) {
     if ($r.TimedOut) { $reasons += "chunk-timeout:pid=$($r.Pid)" }
     if ($r.Infra) { $reasons += "chunk-infra:pid=$($r.Pid)" }
@@ -247,6 +305,8 @@ foreach ($r in @($cand.Runs) + @($base.Runs)) {
     elseif ($null -ne $r.ExitCode -and [string]$r.ExitCode -ne '0' -and [string]$r.ExitCode -ne 'KILLED_TIMEOUT') {
         $reasons += "chunk-nonzero:pid=$($r.Pid):exit=$($r.ExitCode)"
     }
+    if (-not $r.CleanupDone) { $reasons += "chunk-cleanup-failed:pid=$($r.Pid)" }
+    if (-not [string]::IsNullOrEmpty([string]$r.StartError)) { $reasons += "chunk-start-failed:pid=$($r.Pid)" }
 }
 foreach ($stageName in @('CoreInternal','Vet')) {
     foreach ($sideResult in @(
@@ -260,6 +320,8 @@ foreach ($stageName in @('CoreInternal','Vet')) {
             elseif ($null -eq $pair.ExitCode -or [string]$pair.ExitCode -ne '0') {
                 $reasons += "${stageName}-nonzero:$($sideResult.Side):exit=$($pair.ExitCode)"
             }
+            if (-not $pair.CleanupDone) { $reasons += "${stageName}-cleanup-failed:$($sideResult.Side)" }
+            if (-not [string]::IsNullOrEmpty([string]$pair.StartError)) { $reasons += "${stageName}-start-failed:$($sideResult.Side)" }
         }
     }
 }
@@ -282,12 +344,18 @@ $report = [pscustomobject]@{
     SkipDesktop     = [bool]$SkipDesktop
     Candidate       = [pscustomobject]@{ Head=$candCheck.Head; Resolved=$resolvedCandidate; Short=$candCheck.ShortHead; Tree=$Tree; Env=$candEnv }
     Baseline        = [pscustomobject]@{ Head=$baseCheck.Head; Resolved=$resolvedBaseline; Short=$baseCheck.ShortHead; Tree=$BaselineTree; Env=$baseEnv }
-    Selection       = [pscustomobject]@{ Mode=$Mode; Explicit=($Tests.Count -gt 0); Count=$selected.Count; Tests=@($selected) }
-    Discovery       = [pscustomobject]@{ Ok=$true; ExitCode=$discovery.ExitCode; Listed=$all.Count }
+    Selection       = [pscustomobject]@{ Mode=$Mode; Explicit=($Tests.Count -gt 0); Count=$selected.Count; Tests=@($selected);
+                        Candidate=@($candSelected); Baseline=@($baseSelected) }
+    Discovery       = [pscustomobject]@{ Ok=$true; ExitCode=$candDiscovery.ExitCode; Listed=$candAll.Count;
+                        Candidate=[pscustomobject]@{ Ok=$candDiscovery.Ok; ExitCode=$candDiscovery.ExitCode; Listed=$candAll.Count }
+                        Baseline=[pscustomobject]@{ Ok=$baseDiscovery.Ok; ExitCode=$baseDiscovery.ExitCode; Listed=$baseAll.Count } }
+    Inventory       = [pscustomobject]@{
+                        CandidateOnlyExists=@($onlyCandExists); BaselineOnlyExists=@($onlyBaseExists); Common=@($commonExists)
+                        CandidateNotSelected=@($candNotSelected); BaselineNotSelected=@($baseNotSelected) }
     CandidateRuns   = @($cand.Runs)
     BaselineRuns    = @($base.Runs)
-    CandidateStatus = $cand.Status
-    BaselineStatus  = $base.Status
+    CandidateStatus = $candStatus
+    BaselineStatus  = $baseStatus
     CoreInternal    = if ($coreCand) { [pscustomobject]@{ Candidate=$coreCand; Baseline=$coreBase } } else { $null }
     Vet             = if ($vetCand) { [pscustomobject]@{ Candidate=$vetCand; Baseline=$vetBase } } else { $null }
     Build           = $buildResult

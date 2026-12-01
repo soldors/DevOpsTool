@@ -3,7 +3,8 @@ Tool self-regression for hy4-windows-verification.
 Verifies the runner + classifier against a deterministic local fake-go fixture:
   1. pass        2. fail        3. timeout/hang     4. partial log
   5. no match    6. error exit code                7. process-tree cleanup
-  8. reconciliation groups (common / candidate-only / baseline-only / not-run)
+  8. real process exit-code capture (no sidecar)
+  9. reconciliation groups (common / candidate-only / baseline-only / not-run)
 No product code, UI assertion, or real desktop is touched.
 #>
 [CmdletBinding()]
@@ -68,7 +69,16 @@ $alive = $false
 if ($childPid) { try { $alive = [bool](Get-Process -Id ([int]$childPid) -ErrorAction SilentlyContinue) } catch {} }
 Check 'process-tree-cleanup' (-not $alive) ("childPid=$childPid alive=$alive")
 
-# 8. reconciliation grouping
+# 8. real process exit-code capture (no fixture sidecar involved)
+$realOut = Join-Path $OutputDir 'real-exit.out'
+$realErr = Join-Path $OutputDir 'real-exit.err'
+$cap = Invoke-CapturedProcess -FilePath (Get-Command cmd.exe -ErrorAction Stop).Source `
+    -ArgumentList @('/d','/c','exit 7') -WorkingDirectory $tree `
+    -StdOutPath $realOut -StdErrPath $realErr -WallTimeoutSec 15
+Check 'real-exit-code' ($cap.ExitCode -eq 7 -and $cap.ExitConfirmed -and $cap.ExitCodeSource -eq 'process' -and $cap.CleanupDone) `
+    ("exit=$($cap.ExitCode) source=$($cap.ExitCodeSource) confirmed=$($cap.ExitConfirmed) cleanup=$($cap.CleanupDone)")
+
+# 9. reconciliation grouping
 $cand = @{ T1='pass'; T2='fail'; T3='pass'; T4='hang'; T5='pass'; T6='fail' }
 $base = @{ T1='pass'; T2='fail'; T3='fail'; T4='hang'; T5='pass'; T6='pass' }
 $rec = New-ReconcileReport -Candidate $cand -Baseline $base -AllTests @('T1','T2','T3','T4','T5','T6','T7')

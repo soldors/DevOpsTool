@@ -21,6 +21,7 @@
 ## 环境
 
 - Go 1.26.1（go.mod 要求 1.26），CGO 关闭；Windows 11 专业版，PowerShell 5.1/7 均可。
+- 子进程使用 .NET `Process` 采集真实退出码（PowerShell 5.1 的 `Start-Process -PassThru` 在隐藏重定向下会返回空 `ExitCode`）。stdout/stderr 落盘，超时只按精确 PID 清理本脚本启动的进程树，并校验根进程确实消失。
 - 脚本内解析 Go 真实 GOCACHE/GOPATH，隔离 `LocalAppData`/`APPDATA` 时不会触发全量重编译。
 - 安装路径、用户目录、分支名全部由参数或当前仓库解析，无硬编码绝对路径。
 
@@ -73,7 +74,7 @@ pwsh -NoProfile -File scripts/verify/build-acceptance.ps1 `
 pwsh -NoProfile -File scripts/verify/selftest.ps1 -OutputDir artifacts/hy4/selftest
 ```
 
-覆盖 9 个场景：正常通过、失败、超时挂起、部分日志、无匹配、错误退出码、基础设施不可用、进程树清理、对账分组。
+覆盖 10 个场景：正常通过、失败、超时挂起、部分日志、无匹配、错误退出码、基础设施不可用、进程树清理、真实进程退出码采集、对账分组。
 
 ## 入口级假通过回归
 
@@ -82,14 +83,15 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
   -OutputDir artifacts/hy4/gate-regression
 ```
 
-该脚本不直接调用 lib 私有函数，而是对临时 git 夹具调用**正常的 `verify-windows.ps1` 入口**，覆盖 6 个联审场景：
+该脚本不直接调用 lib 私有函数，而是对临时 git 夹具调用**正常的 `verify-windows.ps1` 入口**，覆盖 7 个联审场景：
 
 1. 逐用例 `pass` 但包级 `fail` / 进程非零退出 → 门禁必须为 1，且保留逐用例 `pass`。
-2. `go test -list` 编译失败 → `Discovery.Ok=false`、0 次运行、门禁失败；与显式无匹配分开。
+2. `go test -list` 编译失败（任一侧）→ `Discovery.Ok=false`、0 次运行、门禁失败；与显式无匹配分开。
 3. 显式选择无匹配 → `Discovery.Ok=true`、`Unverified=explicit-selection-no-match:*`、门禁失败。
 4. `-IncludeBuild` → `Build` 非 null，`BuildExit` 写入总报告，构建脚本 marker 存在，失败原因进入 `GateDecision.Reasons`。
 5. `-SkipDesktop` → `CandidateRuns/BaselineRuns` 为空、UI marker 未生成、`Unverified=native-ui-tests ...`；同场景验证短 SHA 经 Git 唯一解析。
 6. 完整 SHA 存在但不是 HEAD → BAD_INPUT（2），不做前缀匹配。
+7. 仅基线存在的失败用例：候选/基线分别发现清单；基线执行 `TestNativeOnlyInBaseline` 并报告 `fail`、`BaselineOnly` 和 `baseline-only-failure:*`；候选侧记为 `absent`，发现但未进入快速档的用例记为 `not_selected`。
 
 夹具由 `scripts/verify/fixtures/gate-repo/` 在输出目录下复制并 `git init/commit` 生成；不修改产品树、不提交临时变体。结果见 `gate-regression-report.json`。
 
@@ -98,7 +100,7 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
 | 码 | 含义 |
 | --- | --- |
 | 0 (PASS) | 所有受检用例通过，且分块/阶段退出状态已确认 |
-| 1 (FAIL) | 存在 fail / hang / interrupted / infra / not_run；或包级失败、分块非零退出、退出状态不可确认、清单发现失败、构建冒烟异常、full 缺阶段 |
+| 1 (FAIL) | 存在 fail / hang / interrupted / infra / not_run；或包级失败、分块非零退出、退出状态不可确认、进程树清理失败、清单发现失败、构建冒烟异常、full 缺阶段、仅基线存在的失败用例 |
 | 2 (BAD_INPUT) | HEAD 与预期 SHA 不符、目录缺失、参数非法、短 SHA 不唯一 |
 | 3 (CANDIDATE) | 检出候选独有失败或对账结果不完整 |
 | 4 (INFRA) | 工具链/基础设施不可用 |
@@ -106,9 +108,11 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
 ## 报告结构（`report.json`）
 
 - `Candidate` / `Baseline`：`Head`、`Tree`、`Env`（Go 版本、GOARCH/GOOS、OS、PowerShell、CPU、Session、Render、Desktop 状态、采集时间）。
-- `Selection`：档位、是否显式选择、测试清单。
-- `CandidateRuns` / `BaselineRuns`：每个分块的 PID、退出码及来源、退出是否确认、包级失败、超时、基础设施错误、日志路径。
-- `CandidateStatus` / `BaselineStatus`：逐用例状态，取值为 `pass` / `fail` / `skip` / `hang` / `interrupted` / `infra` / `not_run`；逐用例状态如实保留，不被阶段失败改写。
+- `Selection`：档位、是否显式选择、候选/基线各自的测试清单（并给出并集）。
+- `Discovery`：候选与基线分别执行 `go test -list`；`Ok`、`ExitCode`、`Listed` 分侧记录，任一侧编译失败直接终止门禁。
+- `Inventory`：`CandidateOnlyExists` / `BaselineOnlyExists` / `Common`（尽一侧存在）、`CandidateNotSelected` / `BaselineNotSelected`（存在但未进入本次选择）。
+- `CandidateRuns` / `BaselineRuns`：每个分块的 PID、退出码及来源、退出是否确认、清理是否完成、包级失败、超时、基础设施错误、日志路径。
+- `CandidateStatus` / `BaselineStatus`：逐用例状态，取值为 `pass` / `fail` / `skip` / `hang` / `interrupted` / `infra` / `not_run` / `not_selected` / `absent`；逐用例状态如实保留，不被阶段失败改写。
 - `Discovery`：`go test -list` 是否成功、退出码、列出的用例数；编译失败直接终止门禁。
 - `Reconcile`：`CommonFailures`、`CommonHangs`、`CommonOtherBad`、`CandidateOnly`、`BaselineOnly`、`NotRun`、`Unstable`。`Unstable` 仅在实际复跑且状态变化时写入。
 - `CoreInternal` / `Vet` / `Build`：完整档或 `-IncludeBuild` 的阶段结果；`Build` 含 `BuildExit`、manifest 路径、双架构产物和 smoke 退出码。

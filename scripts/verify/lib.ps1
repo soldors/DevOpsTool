@@ -3,7 +3,7 @@
 # precise process-tree cleanup, go test -json classification, reconciliation.
 # PowerShell 5.1 compatible (no ??/?. / ternary / -AsHashtable).
 
-$script:HY4_VERSION = '1.1.0'
+$script:HY4_VERSION = '1.2.0'
 
 # Exit code contract (documented in tasks/hy4-windows-verification/README.md)
 $script:HY4_EXIT = @{
@@ -20,6 +20,156 @@ function Write-Hy4 { param([string]$Msg) Write-Host ("[hy4] " + $Msg) }
 function Normalize-ProxyEnv {
     foreach ($n in @('http_proxy','https_proxy','no_proxy','all_proxy')) {
         if (Test-Path "Env:$n") { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
+    }
+}
+
+# Quote one argument using the Windows CommandLineToArgvW rules. PS 5.1 has no
+# ProcessStartInfo.ArgumentList, so the argument vector must be flattened here.
+function ConvertTo-ProcessArgument {
+    param([string]$Value)
+    if ($null -eq $Value) { $Value = '' }
+    if ($Value -eq '') { return '""' }
+    if ($Value -notmatch '[\s"]') { return $Value }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append([char]34)
+    $backslashes = 0
+    foreach ($ch in $Value.ToCharArray()) {
+        if ($ch -eq [char]92) { $backslashes++; continue }
+        if ($ch -eq [char]34) {
+            for ($i = 0; $i -lt ($backslashes * 2 + 1); $i++) { [void]$sb.Append([char]92) }
+            [void]$sb.Append([char]34)
+            $backslashes = 0
+        } else {
+            for ($i = 0; $i -lt $backslashes; $i++) { [void]$sb.Append([char]92) }
+            [void]$sb.Append($ch)
+            $backslashes = 0
+        }
+    }
+    for ($i = 0; $i -lt ($backslashes * 2); $i++) { [void]$sb.Append([char]92) }
+    [void]$sb.Append([char]34)
+    return $sb.ToString()
+}
+
+<#
+.SYNOPSIS
+Kill only the process tree rooted at an exact PID and verify the root is gone.
+Returns Ok=$false when the root remains alive (the caller must fail the stage).
+#>
+function Stop-ProcessTree {
+    param([Parameter(Mandatory=$true)][int]$ProcessId)
+    $out = ''
+    $taskkillExit = $null
+    $old = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $out = (& taskkill /PID $ProcessId /T /F 2>&1 | Out-String).Trim()
+        $taskkillExit = $LASTEXITCODE
+    } catch {
+        $out = [string]$_.Exception.Message
+    } finally { $ErrorActionPreference = $old }
+    $alive = $true
+    for ($i = 0; $i -lt 50; $i++) {
+        $alive = [bool](Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)
+        if (-not $alive) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    $ok = -not $alive
+    return [pscustomobject]@{
+        Ok = $ok; RootAlive = $alive; ExitCode = $taskkillExit; Output = $out
+        Error = if ($ok) { '' } else { "process tree root $ProcessId still alive after taskkill: $out" }
+    }
+}
+
+# Read an async stream to completion without deadlocking the exited child.
+function Get-CapturedStreamText {
+    param($Task)
+    if ($null -eq $Task) { return '' }
+    try {
+        if ($Task.Wait(10000)) { return [string]$Task.Result }
+    } catch { }
+    return ''
+}
+
+<#
+.SYNOPSIS
+Run a child with stdout/stderr redirected to files and capture its REAL exit
+code on both Windows PowerShell 5.1 and PowerShell 7. Start-Process -PassThru is
+not used: on PS 5.1 a hidden redirected child reports a null ExitCode.
+#>
+function Invoke-CapturedProcess {
+    param(
+        [Parameter(Mandatory=$true)][string]$FilePath,
+        [string[]]$ArgumentList = @(),
+        [Parameter(Mandatory=$true)][string]$WorkingDirectory,
+        [Parameter(Mandatory=$true)][string]$StdOutPath,
+        [Parameter(Mandatory=$true)][string]$StdErrPath,
+        [int]$WallTimeoutSec = 90
+    )
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $StdOutPath) | Out-Null
+    $argLine = (@($ArgumentList | ForEach-Object { ConvertTo-ProcessArgument ([string]$_) }) -join ' ')
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $FilePath
+    $psi.Arguments = $argLine
+    $psi.WorkingDirectory = $WorkingDirectory
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    try { $psi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+    try { $psi.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+    $p = New-Object System.Diagnostics.Process
+    $p.StartInfo = $psi
+    $startError = ''
+    try {
+        if (-not $p.Start()) { throw 'Process.Start returned false' }
+    } catch {
+        $startError = [string]$_.Exception.Message
+        [System.IO.File]::WriteAllText($StdOutPath, '')
+        [System.IO.File]::WriteAllText($StdErrPath, $startError)
+        return [pscustomobject]@{
+            Pid = $null; ExitCode = $null; ExitCodeSource = 'start-failed'; ExitConfirmed = $false
+            TimedOut = $false; CleanupDone = $false; CleanupError = $startError
+            StartError = $startError; WallMs = 0; StdOutPath = $StdOutPath; StdErrPath = $StdErrPath
+        }
+    }
+
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $processId = $p.Id
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $exited = $p.WaitForExit(($WallTimeoutSec * 1000))
+    $timedOut = $false
+    $cleanup = [pscustomobject]@{ Ok = $true; RootAlive = $false; ExitCode = $null; Output = ''; Error = '' }
+    if (-not $exited) {
+        $timedOut = $true
+        $cleanup = Stop-ProcessTree -ProcessId $processId
+        try { $null = $p.WaitForExit(10000) } catch { }
+        $code = 'KILLED_TIMEOUT'
+        $codeSource = 'timeout-kill'
+    } else {
+        try { $p.WaitForExit(); $p.Refresh(); $code = $p.ExitCode } catch { $code = $null }
+        if ($null -ne $code) { $codeSource = 'process' } else { $codeSource = 'unconfirmed' }
+    }
+    $sw.Stop()
+    $out = Get-CapturedStreamText $outTask
+    $err = Get-CapturedStreamText $errTask
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    try { [System.IO.File]::WriteAllText($StdOutPath, $out, $utf8) } catch { }
+    try { [System.IO.File]::WriteAllText($StdErrPath, $err, $utf8) } catch { }
+    try { $p.Dispose() } catch { }
+    return [pscustomobject]@{
+        Pid = $processId
+        ExitCode = $code
+        ExitCodeSource = $codeSource
+        ExitConfirmed = (($null -ne $code) -or $timedOut)
+        TimedOut = $timedOut
+        CleanupDone = [bool]$cleanup.Ok
+        CleanupError = [string]$cleanup.Error
+        StartError = $startError
+        WallMs = [int64]$sw.ElapsedMilliseconds
+        StdOutPath = $StdOutPath
+        StdErrPath = $StdErrPath
     }
 }
 
@@ -258,37 +408,30 @@ function Invoke-TestChunk {
         $exe = $GoExe
         $argv = $goArgs
     }
-    $p = Start-Process -FilePath $exe `
-        -ArgumentList $argv `
-        -WorkingDirectory $Tree -RedirectStandardOutput $LogPath -RedirectStandardError $StdErrPath `
-        -PassThru -WindowStyle Hidden
-
-    $startedPid = $p.Id
-    $timedOut = $false
-    $code = $null
-    if (-not $p.WaitForExit(($WallTimeoutSec * 1000))) {
-        $timedOut = $true
-        # Kill ONLY the tree we started, by exact PID. Never match by name.
-        taskkill /PID $startedPid /T /F 2>$null | Out-Null
-        $code = 'KILLED_TIMEOUT'
-    } else {
-        # Flush async stdout/stderr handlers before reading ExitCode (.NET rule).
-        $p.WaitForExit()
-        $p.Refresh()
-        $code = $p.ExitCode
-    }
-    # Fixture mode: a sidecar file is the authoritative exit code (some hosts
-    # do not surface ExitCode on a redirected hidden Start-Process child).
+    $capt = Invoke-CapturedProcess -FilePath $exe -ArgumentList $argv -WorkingDirectory $Tree `
+        -StdOutPath $LogPath -StdErrPath $StdErrPath -WallTimeoutSec $WallTimeoutSec
+    $startedPid = $capt.Pid
+    $timedOut = $capt.TimedOut
+    $code = $capt.ExitCode
+    $codeSource = $capt.ExitCodeSource
+    $cleanupDone = [bool]$capt.CleanupDone
+    $cleanupError = [string]$capt.CleanupError
+    $wallMs = [int64]$capt.WallMs
+    $startError = [string]$capt.StartError
+    # Fixture mode: a sidecar file is the authoritative exit code (the fixture
+    # also exits with the same code; the sidecar proves the value deterministically).
     if ($RunnerScript -ne '' -and $env:HY4_FIXTURE_EXIT_FILE) {
         $ef = $env:HY4_FIXTURE_EXIT_FILE
         if (Test-Path -LiteralPath $ef) {
             $code = [int]([System.IO.File]::ReadAllText($ef)).Trim()
+            $codeSource = 'fixture-sidecar'
         }
     }
 
     $events = Read-JsonTestEvents -LogPath $LogPath
     $statusMap = Get-TestStatuses -Events $events
     $infra = Test-InfraFailure -StdErrPath $StdErrPath -Events $events
+    if ($startError -ne '') { $infra = $true }
 
     # Which tests actually emitted a `run` event? (vs never started at all)
     $ran = @{}
@@ -303,12 +446,10 @@ function Invoke-TestChunk {
         }
         if ($e.PSObject.Properties['Output'] -and [string]$e.Output -match 'no tests to run') { $noTests = $true }
     }
-    # Effective exit code: when the host hides ExitCode, derive it from package
-    # terminal events. Record the source honestly in the result object.
-    $codeEff = $code; $codeSource = 'process'
-    if ($RunnerScript -ne '' -and $env:HY4_FIXTURE_EXIT_FILE) {
-        $codeSource = 'fixture-sidecar'   # set before sidecar consumption below
-    }
+    # Effective exit code: the runner normally captures the real process code.
+    # The package-event fallback exists only for genuinely unreadable codes and
+    # is recorded with ExitConfirmed=false so it can never prove a pass.
+    $codeEff = $code
     if ($null -eq $code -and -not $timedOut) {
         $codeSource = 'package-event'
         if ($pkgFail) { $codeEff = 1 } elseif ($pkgPass) { $codeEff = 0 } else { $codeEff = $null }
@@ -362,8 +503,10 @@ function Invoke-TestChunk {
         LogPath       = $LogPath
         StdErrPath    = $StdErrPath
         Status        = $classified
-        WallMs        = 0
-        CleanupDone   = $true
+        WallMs        = $wallMs
+        CleanupDone   = $cleanupDone
+        CleanupError  = $cleanupError
+        StartError    = $startError
     }
 }
 
@@ -408,14 +551,10 @@ function Invoke-InternalTests {
     if ($resolvedGOCACHE) { $env:GOCACHE = $resolvedGOCACHE }
     if ($resolvedGOPATH) { $env:GOPATH = $resolvedGOPATH }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $LogPath) | Out-Null
-    $p = Start-Process -FilePath $GoExe `
-        -ArgumentList @('test','-json','-count=1','-timeout',"${GoTestTimeoutSec}s",'./internal/...') `
-        -WorkingDirectory $Tree -RedirectStandardOutput $LogPath -RedirectStandardError $StdErrPath `
-        -PassThru -WindowStyle Hidden
-    $pid0 = $p.Id; $timedOut = $false
-    if (-not $p.WaitForExit(($WallTimeoutSec * 1000))) {
-        $timedOut = $true; taskkill /PID $pid0 /T /F 2>$null | Out-Null; $code = 'KILLED_TIMEOUT'
-    } else { $p.WaitForExit(); $p.Refresh(); $code = $p.ExitCode }
+    $argv = @('test','-json','-count=1','-timeout',"${GoTestTimeoutSec}s",'./internal/...')
+    $capt = Invoke-CapturedProcess -FilePath $GoExe -ArgumentList $argv -WorkingDirectory $Tree `
+        -StdOutPath $LogPath -StdErrPath $StdErrPath -WallTimeoutSec $WallTimeoutSec
+    $pid0 = $capt.Pid; $timedOut = $capt.TimedOut; $code = $capt.ExitCode
     $events = Read-JsonTestEvents -LogPath $LogPath
     $byPkg = @{}
     foreach ($e in $events) {
@@ -430,9 +569,12 @@ function Invoke-InternalTests {
     $env:LocalAppData = $savedLocal; $env:APPDATA = $savedApp
     if ($resolvedGOCACHE) { $env:GOCACHE = $resolvedGOCACHE }
     return [pscustomobject]@{
-        Pid=$pid0; ExitCode=$code; ExitConfirmed=(($null -ne $code) -or $timedOut)
-        TimedOut=$timedOut; LogPath=$LogPath;
-        StdErrPath=$StdErrPath; ByPackage=$byPkg; CleanupDone=$true
+        Pid=$pid0; ExitCode=$code; ExitCodeSource=$capt.ExitCodeSource
+        ExitConfirmed=(($null -ne $code) -or $timedOut)
+        TimedOut=$timedOut; LogPath=$LogPath; WallMs=$capt.WallMs;
+        StdErrPath=$StdErrPath; ByPackage=$byPkg;
+        CleanupDone=[bool]$capt.CleanupDone; CleanupError=[string]$capt.CleanupError
+        StartError=[string]$capt.StartError
     }
 }
 
@@ -452,15 +594,16 @@ function Invoke-GoVet {
     if ($resolvedGOCACHE) { $env:GOCACHE = $resolvedGOCACHE }
     $env:GOTOOLCHAIN = 'local'
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $LogPath) | Out-Null
-    $p = Start-Process -FilePath $GoExe `
-        -ArgumentList @('vet','./cmd/opstool','./internal/...') `
-        -WorkingDirectory $Tree -RedirectStandardOutput $LogPath -RedirectStandardError ($LogPath + '.err') `
-        -PassThru -WindowStyle Hidden
-    $pid0 = $p.Id; $timedOut = $false
-    if (-not $p.WaitForExit(($WallTimeoutSec * 1000))) {
-        $timedOut = $true; taskkill /PID $pid0 /T /F 2>$null | Out-Null; $code = 'KILLED_TIMEOUT'
-    } else { $p.WaitForExit(); $p.Refresh(); $code = $p.ExitCode }
-    return [pscustomobject]@{ Pid=$pid0; ExitCode=$code; ExitConfirmed=(($null -ne $code) -or $timedOut); TimedOut=$timedOut; LogPath=$LogPath; CleanupDone=$true }
+    $argv = @('vet','./cmd/opstool','./internal/...')
+    $capt = Invoke-CapturedProcess -FilePath $GoExe -ArgumentList $argv -WorkingDirectory $Tree `
+        -StdOutPath $LogPath -StdErrPath ($LogPath + '.err') -WallTimeoutSec $WallTimeoutSec
+    return [pscustomobject]@{
+        Pid=$capt.Pid; ExitCode=$capt.ExitCode; ExitCodeSource=$capt.ExitCodeSource
+        ExitConfirmed=($null -ne $capt.ExitCode -or $capt.TimedOut)
+        TimedOut=$capt.TimedOut; LogPath=$LogPath; WallMs=$capt.WallMs;
+        CleanupDone=[bool]$capt.CleanupDone; CleanupError=[string]$capt.CleanupError
+        StartError=[string]$capt.StartError
+    }
 }
 
 # Reconcile two status maps into the required report groups.
@@ -568,22 +711,26 @@ function Invoke-BuildAcceptance {
             BuildExit=$null; Artifacts=@(); Smoke=@(); ManifestPath=$null }
     }
     $buildArgs = @('-GoExe',$resolvedGo,'-Arch','all')
-    $win7Args = @()
+    $buildParams = @{ GoExe = $resolvedGo; Arch = 'all' }
     if ($Win7) {
         if ([string]::IsNullOrEmpty($GoExeWin7)) {
             return [pscustomobject]@{ Pass=$false; Bad=1; StageError='-Win7 requires -GoExeWin7';
                 BuildExit=$null; Artifacts=@(); Smoke=@(); ManifestPath=$null }
         }
-        $win7Args = @('-Win7','-GoExe',$GoExeWin7)
+        # Hashtable splatting is required for named parameters; an array splat
+        # would pass "-Win7" positionally and silently run the normal build.
+        $buildParams['Win7'] = $true
+        $buildParams['GoExe'] = $GoExeWin7
+        $buildArgs += @('-Win7','-GoExe',$GoExeWin7)
     }
-    Write-Hy4 "build start: $buildScript (GoExe=$resolvedGo Win7=$([bool]$Win7))"
+    Write-Hy4 "build start: $buildScript (GoExe=$($buildParams['GoExe']) Win7=$([bool]$Win7))"
     $buildStart = [DateTime]::UtcNow
     $oldEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     # build.ps1 is itself a PowerShell script: its `exit N` updates the GLOBAL
     # LASTEXITCODE. Assigning a function-local $LASTEXITCODE here would shadow
     # it and make a failing build look like exit 0.
     $global:LASTEXITCODE = 0
-    $out = & $buildScript -GoExe $resolvedGo -Arch 'all' @win7Args 2>&1
+    $out = & $buildScript @buildParams 2>&1
     $buildExit = $global:LASTEXITCODE
     $ErrorActionPreference = $oldEap
     $buildLines = @()
@@ -614,24 +761,15 @@ function Invoke-BuildAcceptance {
             PreExistingSHA256=$(if ($preExisting.ContainsKey($suffix)) { $preExisting[$suffix].SHA256 } else { $null })
         }
         $smokeLog = Join-Path $OutputDir "smoke-$suffix.log"
-        $p = Start-Process -FilePath $f -ArgumentList @('-smoke','-render','gdi') -WorkingDirectory $Tree `
-            -RedirectStandardOutput $smokeLog -RedirectStandardError ($smokeLog + '.err') `
-            -PassThru -WindowStyle Hidden
-        $pid0 = $p.Id; $to = $false; $exitSource = 'process'
-        if (-not $p.WaitForExit(($SmokeTimeoutSec*1000))) {
-            $to = $true; taskkill /PID $pid0 /T /F 2>$null | Out-Null; $scode = 'KILLED_TIMEOUT'
-        } else {
-            $p.WaitForExit(); $p.Refresh(); $scode = $p.ExitCode
-        }
+        $capt = Invoke-CapturedProcess -FilePath $f -ArgumentList @('-smoke','-render','gdi') `
+            -WorkingDirectory $Tree -StdOutPath $smokeLog -StdErrPath ($smokeLog + '.err') -WallTimeoutSec $SmokeTimeoutSec
+        $pid0 = $capt.Pid; $to = $capt.TimedOut; $scode = $capt.ExitCode
         $sout = ''
         if (Test-Path $smokeLog) { $sout = (Get-Content $smokeLog -Raw -ErrorAction SilentlyContinue).Trim() }
-        if (-not $to -and $null -eq $scode) {
-            $exitSource = 'self-test-marker'
-            if ($sout -match 'FAIL') { $scode = 1 } elseif ($sout -match 'PASS') { $scode = 0 } else { $scode = 'UNKNOWN' }
-        }
-        $smoke += [pscustomobject]@{ Arch=$suffix; Pid=$pid0; ExitCode=$scode; ExitCodeSource=$exitSource;
+        $smoke += [pscustomobject]@{ Arch=$suffix; Pid=$pid0; ExitCode=$scode; ExitCodeSource=$capt.ExitCodeSource;
+            ExitConfirmed=[bool]$capt.ExitConfirmed; CleanupDone=[bool]$capt.CleanupDone;
             TimedOut=$to; Log=$smokeLog; Output=$sout }
-        Write-Hy4 "smoke $suffix exit=$scode source=$exitSource timeout=$to"
+        Write-Hy4 "smoke $suffix exit=$scode source=$($capt.ExitCodeSource) confirmed=$($capt.ExitConfirmed) timeout=$to"
     }
 
     $goVer = (& $GoExe version 2>$null | Select-Object -First 1)
@@ -650,7 +788,9 @@ function Invoke-BuildAcceptance {
     foreach ($a in $artifacts) {
         if (-not $a.Fresh -or $a.Machine -ne $a.ExpectedMachine -or -not $a.SHA256) { $bad++ }
     }
-    foreach ($s in $smoke) { if ($s.TimedOut -or $s.ExitCode -ne 0) { $bad++ } }
+    foreach ($s in $smoke) {
+        if ($s.TimedOut -or $s.ExitCode -ne 0 -or -not $s.ExitConfirmed -or -not $s.CleanupDone) { $bad++ }
+    }
     if ($buildExit -ne 0) { $bad++ }
     Write-Hy4 "build-acceptance bad=$bad artifacts=$($artifacts.Count) smoke=$($smoke.Count)"
     return [pscustomobject]@{

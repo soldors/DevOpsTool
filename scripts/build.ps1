@@ -32,6 +32,7 @@ try {
         $env:GOARCH = $target
         $suffix = if ($target -eq 'amd64') { 'x64' } else { 'x86' }
         $output = "$outputDir/$product-$suffix.exe"
+        New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
         & $GoExe build -trimpath -ldflags $linkFlags -o $output ./cmd/opstool
         if ($LASTEXITCODE -ne 0) { throw "Build failed for windows/$target." }
         Write-Output (Get-Item -LiteralPath $output).FullName
