@@ -128,11 +128,9 @@ func (d *nativeWindow) explorerAsset(s *session, assetID string) {
 		e.nodes[rootID] = root
 	}
 	s.browse = assetID
-	if s.queryDatabase == "" {
-		s.queryDatabase = record.Database
-	}
-	d.explorerCtx = tabContext{ConnID: assetID, Database: firstNonEmpty(s.queryDatabase, record.Database), Schema: ""}
-	d.syncEditorHeaderFromTab(s)
+	// 浏览归浏览：点击对象树连接只更新对象树选中态与「下次新建查询」上下文，
+	// 绝不改写当前标签的执行连接/库，也不触发状态栏重绘。
+	d.explorerSelectedNode = tabContext{ConnID: assetID, Database: record.Database, Schema: ""}
 	e.selected = rootID
 	d.toggleExplorerNode(s, root)
 }
@@ -231,17 +229,8 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		n.load = ""
 	}
 	// v4：记录连接健康（成功/失败 + 往返延迟）。
-	if n.asset != "" {
-		if e.status == nil {
-			e.status = map[string]explorerHealth{}
-		}
-		health := explorerHealth{ok: ev.Err == nil}
-		health.bad = ev.Err != nil
-		if hadStart {
-			health.ms = time.Since(started).Milliseconds()
-		}
-		e.status[n.asset] = health
-	}
+	// 取消/替代保留已确认状态；迟到事件按冻结目标身份核验，不得跨身份生效。
+	d.applyExplorerHealth(s, n.asset, ev, started, hadStart)
 	result, ok := ev.Payload.(*browse.BrowseResult)
 	if ev.Err != nil || !ok {
 		message := "读取未完成"

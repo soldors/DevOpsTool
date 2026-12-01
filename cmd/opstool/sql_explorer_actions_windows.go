@@ -64,7 +64,7 @@ func (d *nativeWindow) explorerAction(a action) {
 				sess.explorer.nodes[rootID] = root
 			}
 			sess.explorer.selected = rootID
-			d.explorerCtx = tabContext{ConnID: a.a, Database: db}
+			d.explorerSelectedNode = tabContext{ConnID: a.a, Database: db}
 			if d.live == nil {
 				root.open = true
 			} else {
@@ -268,10 +268,9 @@ func (d *nativeWindow) showExplorerMenu(s *session, n *explorerNode, a action, p
 	if d == nil || s == nil || n == nil {
 		return
 	}
-	// 右键先选中命中节点（仅高亮，不改标签连接/库）。
+	// 右键先选中命中节点（仅高亮，不改标签连接/库，也不刷新状态栏）。
 	if n.id != explorerSearchID {
-		s.explorer.selected = n.id
-		d.rememberNodeContext(s, n)
+		d.noteExplorerNodeSelected(s, n)
 	}
 	var x, y int32
 	if point != nil {
@@ -354,22 +353,9 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 			d.setToast("无法写入剪贴板，请重试")
 		}
 	case "details":
-		if explorerIsRelation(n) {
-			d.inspectExplorerRelation(s, n, false)
-			return
-		}
-		details := []string{d.explorerQualifiedFor(n.asset, e), explorerKindLabel(e.Kind)}
-		if e.Detail != "" {
-			details = append(details, e.Detail)
-		}
-		if e.Comment != "" {
-			details = append(details, e.Comment)
-		}
 		// 不再弹模态框：写入右侧详情栏，避免阻塞主线程与焦点。
-		d.inspectorExtra = details
-		d.inspectorDB = ""
-		d.app.inspector = true
-		d.relayout()
+		// 详情栏只读浏览节点，不修改执行上下文与状态栏。
+		d.openExplorerNodeDetails(s, n)
 		d.setToast("已打开对象详情")
 	case "refresh":
 		d.refreshExplorerNode(s, n)

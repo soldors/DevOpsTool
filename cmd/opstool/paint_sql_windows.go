@@ -97,6 +97,10 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		return
 	}
 	active := d.app.currentSession()
+	activeConnID := ""
+	if active != nil {
+		activeConnID = d.tabContextOf(active).ConnID
+	}
 	explorer := active != nil && d.hasSQLExplorer()
 	p.fillRect(dc, r, c.Rail)
 	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
@@ -203,7 +207,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 			rowH := px(44)
 			row := box(r.Left+px(8), y, r.Right-r.Left-px(16), rowH)
 			selected := active != nil && active.browse == a.id
-			target := active != nil && active.assetID == a.id
+			target := activeConnID != "" && activeConnID == a.id
 			if selected {
 				p.roundRect(dc, row, px(radiusControl), c.Selected)
 				// 活动行左侧 accent 竖条（参考图 active tree-item）
@@ -394,11 +398,9 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	p.fillRect(dc, r, pal.Surface2)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 
-	s := d.app.currentSession()
-	var a *asset
-	if s != nil {
-		a = d.app.assetFor(s.assetID)
-	}
+	// 右上角连接胶囊与左下角状态栏、工具栏下拉同源：
+	// 均从 resolveStatusBarConnState() 读取当前标签的执行上下文与实时连接状态。
+	st := d.statusBarConnState()
 	// 右侧固定区：新建查询按钮（常驻，永不参与标签裁剪）。
 	newLabel := "新建查询"
 	newW := px(11) + px(12) + px(6) + textWidth(dc, p.bodyStrong, newLabel) + px(11)
@@ -406,12 +408,10 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	newR := box(r.Right-px(10)-newW, r.Top+(r.Bottom-r.Top-newH)/2, newW, newH)
 	chipRight := newR.Left - px(8)
 	target := "未绑定"
-	if a != nil {
-		target = a.name
-		if s.queryDatabase != "" {
-			target += " / " + s.queryDatabase
-		} else if a.db != "" {
-			target += " / " + a.db
+	if st.Bound {
+		target = st.ConnName
+		if st.Database != "" {
+			target += " / " + st.Database
 		}
 	}
 	chipH := px(24)
@@ -430,12 +430,12 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 		aaFillRoundRect(dc, p, chip, px(6), pal.Surface3)
 		aaStrokeRoundRect(dc, p, chip, px(6), pal.Border, 1)
 		dotColor := pal.Text3
-		if a != nil {
+		if st.Online {
 			dotColor = pal.Green
 		}
 		aaCircleFill(dc, chip.Left+px(12), (chip.Top+chip.Bottom)/2, px(3), dotColor)
 		ink := pal.Text2
-		if a != nil {
+		if st.Bound {
 			ink = pal.Text
 		}
 		p.textLeft(dc, box(chip.Left+px(21), chip.Top, chipW-px(28), chipH), p.table, ink, target)
@@ -655,6 +655,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	p.fillRect(dc, r, pal.Surface)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 	s := d.app.currentSession()
+	ctx := d.tabContextOf(s)
 	st := statusIdle
 	if s != nil {
 		st = s.status
@@ -767,8 +768,8 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 
 	// 3. 事务组：仅可写连接显示；只读/未绑定整组隐藏。
 	var a *asset
-	if s != nil {
-		a = d.app.assetFor(s.assetID)
+	if ctx.ConnID != "" {
+		a = d.app.assetFor(ctx.ConnID)
 	}
 	if a != nil && !a.readOnly {
 		sep()
@@ -834,8 +835,8 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		d.hits.addFocus(connR, act("conn-open", "", 0), "选择执行连接")
 	}
 	dbText := "选择数据库"
-	if s != nil && s.queryDatabase != "" {
-		dbText = s.queryDatabase
+	if ctx.Database != "" {
+		dbText = ctx.Database
 	}
 	dbR := selectBox(max(px(110), textWidth(dc, p.table, dbText)+px(34)), dbText, d.toolPopup.open && d.toolPopup.kind == "db", s == nil)
 	if s != nil {
@@ -870,11 +871,10 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	}
 	d.toolbarRects[0], d.toolbarRects[1], d.toolbarRects[2] = connR, dbR, timeoutR
 }
-func connectionLabel(a *appState) string {
-	if s := a.currentSession(); s != nil {
-		if ast := a.assetFor(s.assetID); ast != nil {
-			return ast.name
-		}
+func (d *nativeWindow) connectionLabel(s *session) string {
+	ctx := d.tabContextOf(s)
+	if ast := d.app.assetFor(ctx.ConnID); ast != nil {
+		return ast.name
 	}
 	return "选择连接"
 }
@@ -1159,7 +1159,7 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 	}
 	st := s.status
 	if s.result != nil {
-		line("连接  "+connectionLabel(d.app), p.code, c.Muted)
+		line("连接  "+d.connectionLabel(s), p.code, c.Muted)
 	}
 	if s.diagnostic != nil {
 		stage := string(s.diagnostic.Stage)

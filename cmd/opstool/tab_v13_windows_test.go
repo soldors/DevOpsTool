@@ -40,8 +40,8 @@ func TestV13BlankTabBindsTreeContextAtomically(t *testing.T) {
 	n.entry.Kind = browse.ExplorerDatabase
 	d.rememberNodeContext(s, n)
 	// 浏览只更新共享上下文；标签保持未绑定。
-	if d.explorerCtx.ConnID != "pg1" || d.explorerCtx.Database == "" {
-		t.Fatalf("共享上下文未解析: %+v", d.explorerCtx)
+	if d.explorerSelectedNode.ConnID != "pg1" || d.explorerSelectedNode.Database == "" {
+		t.Fatalf("共享上下文未解析: %+v", d.explorerSelectedNode)
 	}
 	if s.assetID != "" {
 		t.Fatalf("单击对象树不应改写标签连接: %q", s.assetID)

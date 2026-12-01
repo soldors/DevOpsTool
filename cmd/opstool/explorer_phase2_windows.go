@@ -30,7 +30,7 @@ func (d *nativeWindow) openSqlFile(n *explorerNode) {
 	}
 	script, enc := sqlident.DecodeScript(raw)
 	batches := sqlident.SplitBatches(d.nodeDialect(n), script)
-	ctx := d.explorerCtx
+	ctx := d.explorerSelectedNode
 	if n != nil && n.asset != "" {
 		ctx = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
 	}
@@ -278,7 +278,7 @@ var _ = wapi.RECT{}
 
 // currentDialect 当前标签/浏览上下文方言。
 func (d *nativeWindow) currentDialect() string {
-	assetID := d.explorerCtx.ConnID
+	assetID := d.explorerSelectedNode.ConnID
 	if s := d.app.currentSession(); s != nil && s.assetID != "" {
 		assetID = s.assetID
 	}

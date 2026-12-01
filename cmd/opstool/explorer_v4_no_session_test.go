@@ -39,8 +39,8 @@ func TestV10ExplorerV4WithoutSessions(t *testing.T) {
 	if len(d.app.sessions) != 0 {
 		t.Fatalf("空态点击连接不应新建标签: sessions=%d", len(d.app.sessions))
 	}
-	if d.explorerCtx.ConnID != "pg1" {
-		t.Fatalf("空态点击连接未更新上下文: %+v", d.explorerCtx)
+	if d.explorerSelectedNode.ConnID != "pg1" {
+		t.Fatalf("空态点击连接未更新上下文: %+v", d.explorerSelectedNode)
 	}
 	_ = height
 }

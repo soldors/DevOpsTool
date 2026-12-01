@@ -93,7 +93,7 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	}
 	if s == nil {
 		// 无活动标签时仍展示左侧浏览上下文，避免详情栏只剩空洞占位。
-		ctx := d.explorerCtx
+		ctx := d.explorerSelectedNode
 		if ctx.ConnID == "" {
 			drawEmptyState(dc, p, c, wapi.RECT{Left: r.Left, Top: y, Right: r.Right, Bottom: r.Bottom},
 				"暂无详情", "点击左侧连接或对象，即可在此查看连接与对象详情。")
@@ -191,12 +191,10 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	if d.inspectorDB != "" {
 		sectionTitle("数据库详情")
 		name := d.inspectorDB
-		assetID := ""
-		if s != nil {
+		// 数据库详情跟随对象浏览上下文，而不是当前标签的执行连接。
+		assetID := d.explorerSelectedNode.ConnID
+		if assetID == "" && s != nil {
 			assetID = s.assetID
-		}
-		if assetID == "" {
-			assetID = d.explorerCtx.ConnID
 		}
 		connName := assetID
 		if a := d.app.assetFor(assetID); a != nil {

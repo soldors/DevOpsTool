@@ -74,6 +74,8 @@ func (d *nativeWindow) connPickerChoose(idx int) bool {
 	if s.assetID != opts[idx].id || s.queryDatabase != "" {
 		s.assetID, s.result, s.status, s.view = opts[idx].id, nil, statusIdle, defaultView()
 		s.queryDatabase = ""
+		// 显式切换执行目标：状态栏立即跟随新连接。
+		d.refreshConnectionStatusBar()
 		d.setToast("执行目标已切换到 " + opts[idx].name)
 	}
 	d.connPickerClose()

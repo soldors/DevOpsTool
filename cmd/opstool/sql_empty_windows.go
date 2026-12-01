@@ -59,7 +59,7 @@ func (d *nativeWindow) sqlSnippets(limit int) []emptySnippet {
 
 // emptyTargetText 返回左侧选中节点对应的目标文案（无选中返回空）。
 func (d *nativeWindow) emptyTargetText() string {
-	ctx := d.explorerCtx
+	ctx := d.explorerSelectedNode
 	if ctx.ConnID == "" {
 		return ""
 	}
@@ -146,7 +146,7 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 	if target != "" {
 		y += px(10)
 		dot := rgb(0x8A, 0x93, 0xA2)
-		if a := d.app.assetFor(d.explorerCtx.ConnID); a != nil {
+		if a := d.app.assetFor(d.explorerSelectedNode.ConnID); a != nil {
 			dot = rgb(0x16, 0xA3, 0x4A)
 		}
 		pillW := px(12) + px(7) + textWidth(dc, p.status, target) + px(12)
@@ -206,7 +206,7 @@ func (d *nativeWindow) openEmptySnippet(path string) {
 		d.setToast("无法读取片段")
 		return
 	}
-	ctx := d.explorerCtx
+	ctx := d.explorerSelectedNode
 	d.newExplorerQuery(ctx.ConnID, ctx.Database, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), string(data))
 	if ns := d.app.currentSession(); ns != nil {
 		ns.ctxSchema = ctx.Schema

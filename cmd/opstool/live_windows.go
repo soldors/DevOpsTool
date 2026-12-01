@@ -180,6 +180,10 @@ func (d *nativeWindow) reloadLiveAssets() {
 			port: strconv.Itoa(rec.Port), db: rec.Database, kind: moduleSQL, readOnly: true,
 		})
 	}
+	// 连接地址/驱动/凭据等身份变化后，旧健康状态立即失效。
+	d.invalidateStaleConnectionHealth()
+	// 连接改名/改地址/删除后，状态栏按最新连接记录重算。
+	d.refreshConnectionStatusBar()
 }
 
 func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {

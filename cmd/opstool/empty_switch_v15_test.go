@@ -26,7 +26,7 @@ func v15TreeState() (*nativeWindow, *explorerSession) {
 	e.explorer.selected = db.id
 	e.explorer.status = map[string]explorerHealth{"pg1": {ok: true, ms: 16}}
 	d.emptyExplorer = e
-	d.explorerCtx = tabContext{ConnID: "pg1", Database: "IcsHis6"}
+	d.explorerSelectedNode = tabContext{ConnID: "pg1", Database: "IcsHis6"}
 	return d, &e.explorer
 }
 
@@ -73,8 +73,8 @@ func TestV15CloseFirstTabRestoresEmptyWithTree(t *testing.T) {
 	if h := e.explorer.status["pg1"]; !h.ok || h.ms != 16 {
 		t.Fatalf("回到空态后在线/延迟丢失: %+v", h)
 	}
-	if d.explorerCtx.ConnID != "pg1" || d.explorerCtx.Database != "IcsHis6" {
-		t.Fatalf("空态胶囊上下文丢失: %+v", d.explorerCtx)
+	if d.explorerSelectedNode.ConnID != "pg1" || d.explorerSelectedNode.Database != "IcsHis6" {
+		t.Fatalf("空态胶囊上下文丢失: %+v", d.explorerSelectedNode)
 	}
 	if caption := d.emptyTargetText(); !strings.Contains(caption, "IcsHis6") || !strings.Contains(caption, "当前目标") {
 		t.Fatalf("空态目标文案异常: %q", caption)
