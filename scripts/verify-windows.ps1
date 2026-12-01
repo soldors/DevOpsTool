@@ -212,7 +212,7 @@ function Invoke-Side {
             PackageFail=$r.PackageFail; TimedOut=$r.TimedOut; Infra=$r.Infra; Log=$r.LogPath;
             CleanupDone=$r.CleanupDone; CleanupScope=$r.CleanupScope; CleanupError=$r.CleanupError
             ActiveProcessesAfter=$r.ActiveProcessesAfter; JobAssigned=$r.JobAssigned; DrainTimedOut=$r.DrainTimedOut
-            StartError=$r.StartError; WallMs=$r.WallMs
+            BindingError=$r.BindingError; StartError=$r.StartError; WallMs=$r.WallMs
         }
         Write-Hy4 ("$Label chunk $ci/$($chunks.Count): " + (@($r.Status.Values | Group-Object | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' '))
     }

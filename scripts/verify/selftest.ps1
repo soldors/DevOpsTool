@@ -4,7 +4,8 @@ Verifies the runner + classifier against a deterministic local fake-go fixture:
   1. pass        2. fail        3. timeout/hang     4. partial log
   5. no match    6. error exit code                7. process-tree cleanup
   8. real process exit-code capture (no sidecar)
-  9. reconciliation groups (common / candidate-only / baseline-only / not-run)
+  9. job binding failure aborts before user code
+  10. reconciliation groups (common / candidate-only / baseline-only / not-run)
 No product code, UI assertion, or real desktop is touched.
 #>
 [CmdletBinding()]
@@ -78,7 +79,29 @@ $cap = Invoke-CapturedProcess -FilePath (Get-Command cmd.exe -ErrorAction Stop).
 Check 'real-exit-code' ($cap.ExitCode -eq 7 -and $cap.ExitConfirmed -and $cap.ExitCodeSource -eq 'process' -and $cap.CleanupDone) `
     ("exit=$($cap.ExitCode) source=$($cap.ExitCodeSource) confirmed=$($cap.ExitConfirmed) cleanup=$($cap.CleanupDone)")
 
-# 9. reconciliation grouping
+# 9. job binding failure must abort the start, preserve a diagnostic and fail
+#    instead of running user code outside the job.
+$origJobFactory = (Get-Command New-Hy4JobHandle).ScriptBlock
+function New-Hy4JobHandle {
+    param([string]$Name = '')
+    return (& $origJobFactory -Name ('Local\hy4-wrong-' + [guid]::NewGuid().ToString('N')))
+}
+$marker = Join-Path $OutputDir 'binding-failure-marker.txt'
+Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+try {
+    $capFail = Invoke-CapturedProcess -FilePath (Get-Command powershell.exe -ErrorAction Stop).Source `
+        -ArgumentList @('-NoProfile','-Command',("Set-Content -LiteralPath '" + $marker + "' -Value should-not-run")) `
+        -WorkingDirectory $tree -StdOutPath (Join-Path $OutputDir 'bindfail.out') `
+        -StdErrPath (Join-Path $OutputDir 'bindfail.err') -WallTimeoutSec 8
+} finally {
+    Set-Item -Path 'Function:\New-Hy4JobHandle' -Value $origJobFactory
+}
+Check 'job-binding-failure' (($null -ne $capFail) -and ($capFail.JobAssigned -eq $false) -and `
+    ($capFail.CleanupDone -eq $false) -and ($capFail.CleanupScope -eq 'binding-failed') -and `
+    (-not [string]::IsNullOrEmpty([string]$capFail.BindingError)) -and (-not (Test-Path -LiteralPath $marker))) `
+    ("exit=$($capFail.ExitCode) assigned=$($capFail.JobAssigned) clean=$($capFail.CleanupDone)/$($capFail.CleanupScope) marker=$(Test-Path -LiteralPath $marker) err=$($capFail.BindingError)")
+
+# 10. reconciliation grouping
 $cand = @{ T1='pass'; T2='fail'; T3='pass'; T4='hang'; T5='pass'; T6='fail' }
 $base = @{ T1='pass'; T2='fail'; T3='fail'; T4='hang'; T5='pass'; T6='pass' }
 $rec = New-ReconcileReport -Candidate $cand -Baseline $base -AllTests @('T1','T2','T3','T4','T5','T6','T7')

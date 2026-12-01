@@ -1,0 +1,8 @@
+package main
+
+import "testing"
+
+// Discovery-only fixture for the loose-child runner regression. The fake-go
+// runner emits a terminal pass, spawns a detached child that does not inherit
+// the output pipe, and lets the root exit immediately.
+func TestFakeLooseChildOne(t *testing.T) {}

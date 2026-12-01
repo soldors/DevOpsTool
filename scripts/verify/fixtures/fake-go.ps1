@@ -52,6 +52,15 @@ foreach ($n in $names) {
         [System.IO.File]::WriteAllText($pidFile, [string]$child.Id)
         [Console]::Out.Flush()
         Start-Sleep -Seconds 120
+    } elseif ($key -like '*LooseChild*') {
+        # Root exits immediately after emitting pass. The child deliberately does
+        # NOT inherit the redirected pipe, so drain finishes; the job cleanup
+        # must still wait/verify the child is gone before CleanupDone=true.
+        Emit ([pscustomobject]@{ Time=$ts; Action='pass'; Package='fixture/fake'; Test=$key; Elapsed=0 })
+        [Console]::Out.Flush()
+        $child = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-Command','Start-Sleep -Seconds 120') -PassThru -WindowStyle Hidden
+        if ($env:HY4_ORPHAN_PID_FILE) { [System.IO.File]::WriteAllText($env:HY4_ORPHAN_PID_FILE, [string]$child.Id) }
+        exit 0
     } elseif ($key -like '*Orphan*') {
         # Root exits immediately after emitting pass, but a descendant keeps
         # running and inherits the redirected stdout handle. The runner must not

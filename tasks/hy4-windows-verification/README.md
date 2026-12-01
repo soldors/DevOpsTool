@@ -21,7 +21,7 @@
 ## 环境
 
 - Go 1.26.1（go.mod 要求 1.26），CGO 关闭；Windows 11 专业版，PowerShell 5.1/7 均可。
-- 子进程使用 .NET `Process` 采集真实退出码（PowerShell 5.1 的 `Start-Process -PassThru` 在隐藏重定向下会返回空 `ExitCode`）。stdout/stderr 落盘，超时只按精确 PID 清理本脚本启动的进程树，并校验根进程确实消失。子进程同时放入 kill-on-close Win32 Job Object；根进程提前退出时仍以同一墙钟排空输出，并以 job 的 `ActiveProcesses=0` 作为 `CleanupDone=true` 的必要条件。
+- 子进程使用 .NET `Process` 采集真实退出码（PowerShell 5.1 的 `Start-Process -PassThru` 在隐藏重定向下会返回空 `ExitCode`）。stdout/stderr 落盘，超时只按精确 PID 清理本脚本启动的进程树，并校验根进程确实消失。根进程是 job launcher：它先在执行任何用户代码之前把自身加入父进程创建的命名 kill-on-close Job Object，再启动目标；绑定失败即中止启动。根进程提前退出时仍以同一墙钟排空输出，并以 job 的 `ActiveProcesses=0` 作为 `CleanupDone=true` 的必要条件。
 - 脚本内解析 Go 真实 GOCACHE/GOPATH，隔离 `LocalAppData`/`APPDATA` 时不会触发全量重编译。
 - 安装路径、用户目录、分支名全部由参数或当前仓库解析，无硬编码绝对路径。
 
@@ -74,7 +74,7 @@ pwsh -NoProfile -File scripts/verify/build-acceptance.ps1 `
 pwsh -NoProfile -File scripts/verify/selftest.ps1 -OutputDir artifacts/hy4/selftest
 ```
 
-覆盖 10 个场景：正常通过、失败、超时挂起、部分日志、无匹配、错误退出码、基础设施不可用、进程树清理、真实进程退出码采集、对账分组。
+覆盖 11 个场景：正常通过、失败、超时挂起、部分日志、无匹配、错误退出码、基础设施不可用、进程树清理、真实进程退出码采集、job 绑定失败中止、对账分组。
 
 ## 入口级假通过回归
 
@@ -83,7 +83,7 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
   -OutputDir artifacts/hy4/gate-regression
 ```
 
-该脚本不直接调用 lib 私有函数，而是对临时 git 夹具调用**正常的 `verify-windows.ps1` 入口**，覆盖 10 个联审场景：
+该脚本不直接调用 lib 私有函数，而是对临时 git 夹具调用**正常的 `verify-windows.ps1` 入口**，覆盖 12 个联审场景：
 
 1. 逐用例 `pass` 但包级 `fail` / 进程非零退出 → 门禁必须为 1，且保留逐用例 `pass`。
 2. `go test -list` 编译失败（任一侧）→ `Discovery.Ok=false`、0 次运行、门禁失败；与显式无匹配分开。
@@ -95,6 +95,8 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
 8. 启用桌面阶段的 quick 若选择 0 个用例 → `quick-selection-empty`，门禁失败，不产生空跑通过。
 9. 显式请求的名称若两侧均不存在 → `explicit-selection-not-present:both:*`；即使其他请求用例通过，门禁也必须失败。
 10. 根进程提前退出但子进程仍持有重定向管道 → 总墙钟覆盖输出排空与进程树清理；子进程被 job object 清理并确认 `ActiveProcesses=0` 后，才报告 `CleanupDone=true`，同时 `TimedOut/DrainTimedOut` 进入门禁原因。
+11. 根进程立即退出、子进程不持有输出管道 → 输出排空正常结束，但 `CleanupDone=true` 仍要求 job 为空且子进程已退出；门禁可通过，但清理证据必须完整。
+12. job 绑定失败（launcher 无法打开命名 job）→ 启动在用户代码前中止，返回非零、`CleanupDone=false`/`binding-failed`，诊断进入块报告，门禁失败。
 
 夹具由 `scripts/verify/fixtures/gate-repo/` 在输出目录下复制并 `git init/commit` 生成；不修改产品树、不提交临时变体。结果见 `gate-regression-report.json`。
 

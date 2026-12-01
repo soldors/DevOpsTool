@@ -328,6 +328,62 @@ try {
     Check 'orphan-root-drain-cleanup' $ok ("exit=$($r.Exit) status=$($r.Report.CandidateStatus.TestFakeOrphanOne) timeout=$($run.TimedOut) drain=$($run.DrainTimedOut) clean=$($run.CleanupDone)/$($run.CleanupScope) active=$($run.ActiveProcessesAfter) childAlive=$childAlive")
 } catch { Check 'orphan-root-drain-cleanup' $false $_.Exception.Message }
 
+# 11. Root exits immediately; a detached child does NOT hold the output pipe.
+#     Drain completes, but CleanupDone must only become true after the job is
+#     empty and the child is actually gone.
+try {
+    $f = New-RepoFixture 'loose-child' {
+        param($root)
+        Copy-Item -LiteralPath (Join-Path $root 'cmd/opstool/loose_child_test.go.fixture') `
+                  -Destination (Join-Path $root 'cmd/opstool/loose_child_test.go') -Force
+    }
+    $fakeGo = Join-Path $PSScriptRoot 'fixtures/fake-go.ps1'
+    $pidFile = Join-Path $OutputDir 'loose-child.pid'
+    if (Test-Path -LiteralPath $pidFile) { Remove-Item -LiteralPath $pidFile -Force }
+    $savedPidFile = $env:HY4_ORPHAN_PID_FILE
+    $env:HY4_ORPHAN_PID_FILE = $pidFile
+    try {
+        $r = Invoke-Gate -Root $f.Root -Sha $f.Sha -Out 'loose-child' `
+            -Extra @{ Tests=@('TestFakeLooseChildOne'); Runner=$fakeGo; GoTestTimeoutSec=1; WallTimeoutSec=10 }
+    } finally {
+        if ($null -eq $savedPidFile) { Remove-Item 'Env:HY4_ORPHAN_PID_FILE' -ErrorAction SilentlyContinue }
+        else { $env:HY4_ORPHAN_PID_FILE = $savedPidFile }
+    }
+    $run = @($r.Report.CandidateRuns)[0]
+    $childPid = ''
+    if (Test-Path -LiteralPath $pidFile) { $childPid = ([System.IO.File]::ReadAllText($pidFile)).Trim() }
+    $childAlive = $false
+    if ($childPid) { try { $childAlive = [bool](Get-Process -Id ([int]$childPid) -ErrorAction SilentlyContinue) } catch {} }
+    $ok = ($r.Exit -eq $script:HY4_EXIT.PASS) -and ($null -ne $run) -and `
+          ($r.Report.CandidateStatus.TestFakeLooseChildOne -eq 'pass') -and `
+          ($run.TimedOut -eq $false) -and ($run.DrainTimedOut -eq $false) -and `
+          ($run.CleanupDone -eq $true) -and ($run.CleanupScope -eq 'job') -and `
+          ($run.ActiveProcessesAfter -eq 0) -and (-not $childAlive)
+    Check 'loose-child-cleanup-confirmed' $ok ("exit=$($r.Exit) status=$($r.Report.CandidateStatus.TestFakeLooseChildOne) timeout=$($run.TimedOut) drain=$($run.DrainTimedOut) clean=$($run.CleanupDone)/$($run.CleanupScope) active=$($run.ActiveProcessesAfter) childAlive=$childAlive")
+} catch { Check 'loose-child-cleanup-confirmed' $false $_.Exception.Message }
+
+# 12. Job binding failure must abort the run and fail the gate with diagnostics.
+try {
+    $f = New-RepoFixture 'binding-failure'
+    $savedMismatch = $env:HY4_TEST_JOB_NAME_MISMATCH
+    $env:HY4_TEST_JOB_NAME_MISMATCH = '1'
+    try {
+        $r = Invoke-Gate -Root $f.Root -Sha $f.Sha -Out 'binding-failure' `
+            -Extra @{ Tests=@('TestGateFixture'); GoTestTimeoutSec=1; WallTimeoutSec=10 }
+    } finally {
+        if ($null -eq $savedMismatch) { Remove-Item 'Env:HY4_TEST_JOB_NAME_MISMATCH' -ErrorAction SilentlyContinue }
+        else { $env:HY4_TEST_JOB_NAME_MISMATCH = $savedMismatch }
+    }
+    $run = @($r.Report.CandidateRuns)[0]
+    $ok = ($r.Exit -eq $script:HY4_EXIT.FAIL) -and ($null -ne $run) -and `
+          ($run.JobAssigned -eq $false) -and ($run.CleanupDone -eq $false) -and `
+          ($run.CleanupScope -eq 'binding-failed') -and `
+          (-not [string]::IsNullOrEmpty([string]$run.BindingError)) -and `
+          ($r.Report.CandidateStatus.TestGateFixture -ne 'pass') -and `
+          (Has-Reason $r.Report 'chunk-cleanup-failed')
+    Check 'job-binding-failure-fails-gate' $ok ("exit=$($r.Exit) status=$($r.Report.CandidateStatus.TestGateFixture) assigned=$($run.JobAssigned) clean=$($run.CleanupDone)/$($run.CleanupScope) err=$($run.BindingError) reasons=$(@($r.Report.GateDecision.Reasons) -join ',')")
+} catch { Check 'job-binding-failure-fails-gate' $false $_.Exception.Message }
+
 $summary = [pscustomobject]@{
     Tool        = 'hy4-gate-regression'
     Version     = $script:HY4_VERSION

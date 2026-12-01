@@ -158,8 +158,8 @@ public static class Hy4JobNative {
     const int JobObjectExtendedLimitInformation = 9;
     const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
 
-    public static IntPtr CreateKillOnClose() {
-        IntPtr job = CreateJobObject(IntPtr.Zero, null);
+    public static IntPtr CreateKillOnClose(string name) {
+        IntPtr job = CreateJobObject(IntPtr.Zero, name);
         if (job == IntPtr.Zero) { return IntPtr.Zero; }
         var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -202,7 +202,7 @@ public static class Hy4JobNative {
 }
 '@
     try {
-        Add-Type -TypeDefinition $code -Language CSharp -ErrorAction Stop
+        $null = Add-Type -TypeDefinition $code -Language CSharp -ErrorAction Stop
         $script:Hy4JobNativeReady = $true
         return $true
     } catch {
@@ -212,8 +212,11 @@ public static class Hy4JobNative {
 }
 
 function New-Hy4JobHandle {
-    if (-not (Initialize-Hy4JobNative)) { return [IntPtr]::Zero }
-    try { return [Hy4JobNative]::CreateKillOnClose() } catch { return [IntPtr]::Zero }
+    param([string]$Name = '')
+    if ([string]::IsNullOrEmpty($Name) -and -not [string]::IsNullOrEmpty($script:Hy4JobName)) { $Name = $script:Hy4JobName }
+    $ready = Initialize-Hy4JobNative
+    if (-not $ready) { return [IntPtr]::Zero }
+    try { return [Hy4JobNative]::CreateKillOnClose($Name) } catch { return [IntPtr]::Zero }
 }
 
 # Terminate every process still in the job and poll the accounting until the
@@ -253,9 +256,56 @@ function Invoke-CapturedProcess {
         [int]$WallTimeoutSec = 90
     )
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $StdOutPath) | Out-Null
-    $argLine = (@($ArgumentList | ForEach-Object { ConvertTo-ProcessArgument ([string]$_) }) -join ' ')
+    # Create the job BEFORE the root starts. The root is a launcher that assigns
+    # itself to this named job before it executes any target/user code, so there
+    # is no start-to-assign window in which a child could escape.
+    $jobTypeReady = Initialize-Hy4JobNative
+    $jobName = 'Local\hy4-' + [guid]::NewGuid().ToString('N')
+    $script:Hy4JobName = $jobName
+    $job = [IntPtr]::Zero
+    if ($jobTypeReady) { $job = New-Hy4JobHandle -Name $jobName }
+    if ($job -eq [IntPtr]::Zero) {
+        $err = 'job-unavailable: ' + [string]$script:Hy4JobNativeError
+        [System.IO.File]::WriteAllText($StdOutPath, '')
+        [System.IO.File]::WriteAllText($StdErrPath, $err)
+        return [pscustomobject]@{
+            Pid = $null; ExitCode = $null; ExitCodeSource = 'start-failed'; ExitConfirmed = $false
+            TimedOut = $false; DrainTimedOut = $false; CleanupDone = $false
+            CleanupScope = 'binding-failed'; CleanupError = $err; StartError = $err
+            JobAssigned = $false; BindingError = $err
+            WallMs = 0; StdOutPath = $StdOutPath; StdErrPath = $StdErrPath
+        }
+    }
+    $launcher = Join-Path $PSScriptRoot 'fixtures/job-launcher.ps1'
+    if (-not (Test-Path -LiteralPath $launcher)) {
+        $err = "missing job launcher: $launcher"
+        [Hy4JobNative]::Close($job)
+        [System.IO.File]::WriteAllText($StdOutPath, '')
+        [System.IO.File]::WriteAllText($StdErrPath, $err)
+        return [pscustomobject]@{
+            Pid = $null; ExitCode = $null; ExitCodeSource = 'start-failed'; ExitConfirmed = $false
+            TimedOut = $false; DrainTimedOut = $false; CleanupDone = $false
+            CleanupScope = 'binding-failed'; CleanupError = $err; StartError = $err
+            JobAssigned = $false; BindingError = $err
+            WallMs = 0; StdOutPath = $StdOutPath; StdErrPath = $StdErrPath
+        }
+    }
+    $specPath = $StdOutPath + '.spec.json'
+    $readyPath = $StdOutPath + '.jobready'
+    # Fixture-only fault injection: make the launcher open a different name so
+    # binding fails deterministically through the normal gate entry.
+    $launcherJobName = $jobName
+    if ($env:HY4_TEST_JOB_NAME_MISMATCH -eq '1') {
+        $launcherJobName = 'Local\hy4-mismatch-' + [guid]::NewGuid().ToString('N')
+    }
+    Remove-Item -LiteralPath $readyPath -Force -ErrorAction SilentlyContinue
+    $spec = [pscustomobject]@{ FilePath = $FilePath; Arguments = @($ArgumentList) }
+    [System.IO.File]::WriteAllText($specPath, ($spec | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+    $launcherArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$launcher,
+        '-JobName',$launcherJobName,'-ReadyFile',$readyPath,'-SpecPath',$specPath)
+    $argLine = (@($launcherArgs | ForEach-Object { ConvertTo-ProcessArgument ([string]$_) }) -join ' ')
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $FilePath
+    $psi.FileName = (Get-Command powershell.exe -CommandType Application -ErrorAction Stop).Source
     $psi.Arguments = $argLine
     $psi.WorkingDirectory = $WorkingDirectory
     $psi.UseShellExecute = $false
@@ -267,32 +317,27 @@ function Invoke-CapturedProcess {
 
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
-    # Compile the job helper BEFORE starting the child: compiling after start
-    # can take longer than a short-lived root and make assignment race a
-    # completed process.
-    $jobTypeReady = Initialize-Hy4JobNative
     $startError = ''
     try {
         if (-not $p.Start()) { throw 'Process.Start returned false' }
     } catch {
         $startError = [string]$_.Exception.Message
+        try { [Hy4JobNative]::Close($job) } catch { }
         [System.IO.File]::WriteAllText($StdOutPath, '')
         [System.IO.File]::WriteAllText($StdErrPath, $startError)
         return [pscustomobject]@{
             Pid = $null; ExitCode = $null; ExitCodeSource = 'start-failed'; ExitConfirmed = $false
-            TimedOut = $false; CleanupDone = $false; CleanupError = $startError
-            StartError = $startError; WallMs = 0; StdOutPath = $StdOutPath; StdErrPath = $StdErrPath
+            TimedOut = $false; DrainTimedOut = $false; CleanupDone = $false
+            CleanupScope = 'binding-failed'; CleanupError = $startError; StartError = $startError
+            JobAssigned = $false; BindingError = $startError
+            WallMs = 0; StdOutPath = $StdOutPath; StdErrPath = $StdErrPath
         }
     }
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $processId = $p.Id
-    $job = [IntPtr]::Zero
-    if ($jobTypeReady) { $job = New-Hy4JobHandle }
     $jobAssigned = $false
-    if ($job -ne [IntPtr]::Zero) {
-        try { $jobAssigned = [Hy4JobNative]::Assign($job, $p.Handle) } catch { $jobAssigned = $false }
-    }
+    $bindingError = ''
     $outTask = $p.StandardOutput.ReadToEndAsync()
     $errTask = $p.StandardError.ReadToEndAsync()
     $deadline = [DateTime]::UtcNow.AddSeconds($WallTimeoutSec)
@@ -312,12 +357,26 @@ function Invoke-CapturedProcess {
     if (-not $exited) {
         $timedOut = $true
         $code = 'KILLED_TIMEOUT'; $codeSource = 'timeout-kill'
-        if ($jobAssigned) { $stop = Stop-Hy4Job -Job $job }
+        if ($job -ne [IntPtr]::Zero) { $stop = Stop-Hy4Job -Job $job }
         else { $stop = Stop-ProcessTree -ProcessId $processId }
         try { $null = $p.WaitForExit(10000) } catch { }
     } else {
         try { $p.WaitForExit(); $p.Refresh(); $code = $p.ExitCode } catch { $code = $null }
         if ($null -ne $code) { $codeSource = 'process' } else { $codeSource = 'unconfirmed' }
+    }
+
+    # The root is the launcher. It writes "ok" only after it has assigned itself
+    # to the named job, before any target/user code runs. Missing/error marker
+    # means binding failed and the gate must fail.
+    $readyText = ''
+    if (Test-Path -LiteralPath $readyPath) {
+        try { $readyText = ([System.IO.File]::ReadAllText($readyPath)).Trim() } catch { $readyText = '' }
+    }
+    $jobAssigned = ($readyText -eq 'ok')
+    if (-not $jobAssigned) {
+        if ([string]::IsNullOrEmpty($readyText)) { $bindingError = 'job-ready-marker-missing' }
+        else { $bindingError = $readyText }
+        $cleanupError = $bindingError
     }
 
     # The root may exit while a descendant still holds the inherited stdout/stderr
@@ -336,7 +395,7 @@ function Invoke-CapturedProcess {
     if (-not ($outDone -and $errDone)) {
         $drainTimedOut = $true
         $timedOut = $true
-        if ($jobAssigned) {
+        if ($job -ne [IntPtr]::Zero) {
             $stopDrain = Stop-Hy4Job -Job $job
             if (-not $stopDrain.Ok) { $cleanupError = $stopDrain.Error }
         } else {
@@ -347,8 +406,8 @@ function Invoke-CapturedProcess {
         }
     }
 
-    # Final cleanup: verify the job has no active processes, or (fallback) that
-    # the root tree is gone. A merely "best effort" kill is not CleanupDone.
+    # Final cleanup: only a zero-active-process job is CleanupDone. A missing
+    # binding marker is itself a failed stage even if no process remains.
     if ($jobAssigned) {
         try { $activeAfter = [Hy4JobNative]::ActiveProcesses($job) } catch { $activeAfter = -1 }
         if ($activeAfter -ne 0) {
@@ -362,23 +421,11 @@ function Invoke-CapturedProcess {
         $cleanupScope = 'job'
         try { [Hy4JobNative]::Close($job) } catch { }
     } else {
-        $rootAlive = [bool](Get-Process -Id $processId -ErrorAction SilentlyContinue)
-        if ($rootAlive) {
-            $fallback = Stop-ProcessTree -ProcessId $processId
-            $cleanupOk = [bool]$fallback.Ok
-            if (-not $cleanupOk) { $cleanupError = $fallback.Error }
-            $cleanupScope = 'pid-tree'
-        } elseif ($timedOut -or $drainTimedOut) {
-            $cleanupOk = $false
-            $cleanupScope = 'unverified'
-            $cleanupError = 'job assignment unavailable and root already exited; descendant cleanup unverified'
-        } else {
-            # No job handle: a normally-exited root leaves no verifiable job to
-            # inspect. Keep the conservative false unless a job was available.
-            $cleanupOk = $false
-            $cleanupScope = 'unverified'
-            $cleanupError = 'job assignment unavailable; descendant cleanup unverified'
-        }
+        try { [Hy4JobNative]::Terminate($job) } catch { }
+        try { [Hy4JobNative]::Close($job) } catch { }
+        $cleanupOk = $false
+        $cleanupScope = 'binding-failed'
+        if ([string]::IsNullOrEmpty($cleanupError)) { $cleanupError = 'job binding failed' }
     }
 
     $out = Get-CapturedStreamText -Task $outTask -TimeoutMs 5000
@@ -399,6 +446,7 @@ function Invoke-CapturedProcess {
         CleanupError = [string]$cleanupError
         ActiveProcessesAfter = $activeAfter
         JobAssigned = [bool]$jobAssigned
+        BindingError = [string]$bindingError
         StartError = $startError
         WallMs = [int64]$sw.ElapsedMilliseconds
         StdOutPath = $StdOutPath
@@ -742,6 +790,7 @@ function Invoke-TestChunk {
         CleanupError  = $cleanupError
         ActiveProcessesAfter = $capt.ActiveProcessesAfter
         JobAssigned   = [bool]$capt.JobAssigned
+        BindingError  = [string]$capt.BindingError
         DrainTimedOut = [bool]$capt.DrainTimedOut
         StartError    = $startError
     }
