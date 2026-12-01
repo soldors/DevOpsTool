@@ -393,19 +393,18 @@ func (m *TransferManager) ReconfirmOverwrite(taskID string) error {
 	return nil
 }
 
-// updateStoredPhase 在持久化记录上登记提交阶段证据（M2）。在传输
-// goroutine 中调用（与 markTaskTerminal 同一把 m.mu 顺序化）；持久化
-// 失败仅影响磁盘证据——冷重开判定会退化为"提交状态未知"，不改变内
-// 存语义。
-func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 string, tempBytes int64) {
+// updateStoredPhase 在持久化记录上登记提交阶段证据（M2/G-SFTP-FIX）。
+// 在传输 goroutine 中调用（与 markTaskTerminal 同一把 m.mu 顺序化）；
+// 持久化失败返回错误——调用方必须中止后续发布（不留无预备证据的文件）。
+func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 string, tempBytes int64) error {
 	if m.store == nil || taskID == "" {
-		return
+		return nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, ok := m.taskRecords[taskID]
 	if !ok {
-		return
+		return nil
 	}
 	if phase != "" {
 		rec.phase = phase
@@ -419,10 +418,11 @@ func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 
 	if tempBytes > 0 {
 		rec.tempBytes = tempBytes
 	}
-	_ = m.persistRecordLocked(rec)
+	err := m.persistRecordLocked(rec)
 	if probe := m.phaseProbeFor(phase); probe != nil {
 		probe() // M4 注入点：阶段证据落盘后触发（真实子进程中断验收）
 	}
+	return err
 }
 
 // persistRecordLocked 把内存任务记录同步到持久存储（调用方须持有

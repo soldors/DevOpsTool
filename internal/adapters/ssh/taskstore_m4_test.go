@@ -51,11 +51,12 @@ func TestM4SubprocessInterruptionMatrix(t *testing.T) {
 		}
 	}
 
-	// 场景 1：下载途中中断 → 中断（目标不存在、本尝试临时清理）。
+	// 场景 1：下载途中中断 → 中断（目标不存在、临时文件保留——尚无
+	// 完整摘要，无法核验归属，按 G-SFTP-FIX 保留现场）。
 	dirA := t.TempDir()
 	runChild(t, "downloading", dirA)
 	verifyM4Recovery(t, dirA, m4Expect{
-		state: TaskFailed, targetExists: false, tempCleaned: true,
+		state: TaskFailed, targetExists: false, tempCleaned: false,
 		lastErrContains: "进程中断",
 	})
 

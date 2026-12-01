@@ -19,9 +19,9 @@ import (
 )
 
 // m3Fixture 组合持久化管理器 + 审计服务（回环服务独立起停）。
-// m3AuditWriteFunc 把 audit.Service 包装为 taskAuditWriteFunc 回调。
-func m3AuditWriteFunc(svc *audit.Service) taskAuditWriteFunc {
-	return func(req taskAuditRequest) (bool, error) {
+// m3AuditWriteFunc 把 audit.Service 包装为 TaskAuditWriteFunc 回调。
+func m3AuditWriteFunc(svc *audit.Service) TaskAuditWriteFunc {
+	return func(req TaskAuditRequest) (bool, error) {
 		ev := core.Event{
 			Kind: core.EventSFTP, ID: req.TransferID, State: req.State,
 			CorrID: req.TaskID, Attempt: req.Attempt,

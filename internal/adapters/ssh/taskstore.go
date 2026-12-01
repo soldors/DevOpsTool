@@ -41,10 +41,20 @@ const (
 
 // TaskStore 是 SFTP 下载任务的持久化存储（可选启用）。
 type TaskStore struct {
-	dir  string // 存储根目录（调用方给定的数据子目录）
-	mu   sync.Mutex
-	lock *taskStoreLock
-	seq  int64 // 任务登记序号（冷重开后从现有记录推导，保证顺序稳定）
+	dir    string // 存储根目录（调用方给定的数据子目录）
+	mu     sync.Mutex
+	lock   *taskStoreLock
+	seq    int64 // 任务登记序号（冷重开后从现有记录推导，保证顺序稳定）
+	closed bool  // G-SFTP-FIX：Close 后旧实例拒绝写入
+}
+
+// checkOpen 返回关闭后的写入错误（G-SFTP-FIX）。
+func (s *TaskStore) checkOpen() error {
+	if s.closed {
+		return core.NewError(core.ErrState, "sftp.taskstore",
+			"任务存储已关闭（旧实例），请使用新实例操作", nil)
+	}
+	return nil
 }
 
 // OpenTaskStore 打开（或创建）持久任务存储并获取单写者锁。
@@ -71,10 +81,11 @@ func OpenTaskStore(dir string) (*TaskStore, error) {
 	return s, nil
 }
 
-// Close 释放单写者锁（幂等）。
+// Close 释放单写者锁并关闭存储（幂等；旧实例此后拒绝写入）。
 func (s *TaskStore) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.closed = true
 	if s.lock != nil {
 		s.lock.release()
 		s.lock = nil
@@ -190,6 +201,9 @@ func (s *TaskStore) RegisterTask(spec TransferTaskSpec, targetDisplay string) (i
 	if err := sanitizeTaskID(spec.TaskID); err != nil {
 		return 0, err
 	}
+	if err := s.checkOpen(); err != nil {
+		return 0, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	file := s.taskFile(spec.TaskID)
@@ -213,6 +227,9 @@ func (s *TaskStore) RegisterTask(spec TransferTaskSpec, targetDisplay string) (i
 // SaveTask 原子重写任务记录（临时文件 + 改名发布；单写者锁内调用）。
 func (s *TaskStore) SaveTask(taskID string, rec storedTaskV1) error {
 	if err := sanitizeTaskID(taskID); err != nil {
+		return err
+	}
+	if err := s.checkOpen(); err != nil {
 		return err
 	}
 	s.mu.Lock()
