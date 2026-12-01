@@ -1,0 +1,165 @@
+{
+  "branch": "codex/deepseek-ui-baseline-repair",
+  "baseline": "6567d8468af05faeebd1ff340009e555ff9e03b1",
+  "head": "6df986b09a505e57a8dad000255208bcb5bab9ed",
+  "os": "Windows 11 10.0.26300 amd64, session 1, 1707x1067 @144DPI",
+  "go": "go1.26.1 windows/amd64",
+  "commits": {
+    "M1": "f4e2aa2d7f9346dd5e385789741d5e8d0de4adfe",
+    "M2": "f7bb3ba2b1b7a8585e3d786c6ca58b53fbd83fed",
+    "M3": "a42cb0e02cea30c14a21de22f5b5d9522537b74b",
+    "M4": "6df986b09a505e57a8dad000255208bcb5bab9ed"
+  },
+  "artifacts": {
+    "x64": "7F69956A417F7D66B0862AA84723334E1E06C095C785D54D0629E992E6DE4DD4",
+    "x86": "ADF23792BED488467A597E54F143EEFC4EE32B67EB517944BC73EFD42246051D"
+  },
+  "tests": [
+    {
+      "test": "TestDay26ResultShortcutRespectsFocus",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v26_sql_resultinteraction_windows_test.go:52: missing focus action filter at 0",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestDay26ResultRowIgnoresStaleHits",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v26_sql_resultinteraction_windows_test.go:102: stale row action changed the current selection",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestDay26ResultRowCannotRetargetClickDuringRepaint",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v26_sql_resultinteraction_windows_test.go:119: click started on the old result and opened the new one",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestN30MouseSelectedRowCopyAfterRepaint",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_night30_sql_focuslifecycle_windows_test.go:88: result copy after repaint: focus=\"toggle-drawer\" copied=[]",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestD28ClipboardFailRetry",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v28_sql_clipfail_windows_test.go:28: missing focus action result-copy-row at 0",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestDay28ResultArrowsFollowGridFocus",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v28_sql_result_routes_windows_test.go:11: missing focus action filter at 0",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestDay28ResultCopyMouseIdentity",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v28_sql_result_routes_windows_test.go:35: missing focus action result-copy-row at 0",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestV4ResultPaginationUsesVisibleRows",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v4_integration_windows_test.go:82: page 1 displayed rows [0 1 2 3 4 5], page size 5",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestTopBarModuleLabelsRenderInFull",
+      "baseline": "FAIL",
+      "baselineAssertion": "topbar_prototype_windows_test.go:150: SQL: full label needs 26 pixels, tab has 26 after the icon",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestV31LongLabelsAcrossModuleSwitch",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v31_shell_restore_windows_test.go:176: width 760: long tab collided with controls or lost its label: tab={Left:230 Top:73 Right:384 Bottom:104} close={Left:0 Top:0 Right:0 Bottom:0} new={Left:642 Top:70 Right:738 Bottom:98} run={Left:230 Top:110 Right:292 Bottom:136}",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestV33SessionStableFocusRestore",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v33_shell_focus_windows_test.go:74: no focus after first paint",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestV33TargetInfoKeepsFocus",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v33_shell_focus2_windows_test.go:49: focus=\"\" want sql-target-info",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestSQLHistoryDetailWindowActions",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v16_sql_historydetail_windows_test.go:130: missing focus action sql-histrow/1",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestD8ReplaceSameNameRecord",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v19_sql_historyrefocus_windows_test.go:56: history row did not open",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    },
+    {
+      "test": "TestV34UIAObjectDetailLabel",
+      "baseline": "FAIL",
+      "baselineAssertion": "ui_v34_shell_a11y_windows_test.go:108: incomplete UIA object details: [{id:0 key:{action:{kind:module a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:0 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:SQL 工作台 controlType:50019 bounds:[130 9 70 33] enabled:true focused:false} {id:0 key:{action:{kind:module a: b: n:1 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:0 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:API 调试 controlType:50019 bounds:[202 9 66 33] enabled:true focused:false} {id:0 key:{action:{kind:module a: b: n:2 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:0 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:SSH 终端 controlType:50019 bounds:[270 9 70 33] enabled:true focused:false} {id:0 key:{action:{kind:module a: b: n:3 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:0 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:SQL 追踪 controlType:50019 bounds:[342 9 70 33] enabled:true focused:false} {id:0 key:{action:{kind:module a: b: n:4 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:0 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:审计记录 controlType:50019 bounds:[414 9 70 33] enabled:true focused:false} {id:0 key:{action:{kind:module a: b: n:5 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:0 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:资产 controlType:50019 bounds:[486 9 70 33] enabled:true focused:false} {id:0 key:{action:{kind:run a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:执行查询 controlType:50000 bounds:[290 110 62 26] enabled:true focused:false} {id:0 key:{action:{kind:stop a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text: object:{asset: database: schema: name: explorerID:} result:<nil>} name:停止 controlType:50000 bounds:[358 110 58 26] enabled:false focused:false} {id:0 key:{action:{kind: a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text:qualified object:{asset:orders-prod database: schema: name:sales.orders explorerID:} result:<nil>} name:限定名 orders.sales.orders controlType:50020 bounds:[976 180 288 22] enabled:true focused:false} {id:0 key:{action:{kind:insp-preview a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text: object:{asset:orders-prod database: schema: name:sales.orders explorerID:} result:<nil>} name:查看预览 controlType:50000 bounds:[976 508 141 28] enabled:true focused:false} {id:0 key:{action:{kind:insp-preview-copy a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text: object:{asset:orders-prod database: schema: name:sales.orders explorerID:} result:<nil>} name:复制 SQL controlType:50000 bounds:[1123 508 141 28] enabled:true focused:false} {id:0 key:{action:{kind:insp-preview-insert a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text: object:{asset:orders-prod database: schema: name:sales.orders explorerID:} result:<nil>} name:插入当前标签 controlType:50000 bounds:[976 514 141 28] enabled:true focused:false} {id:0 key:{action:{kind:insp-preview-newtab a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text: object:{asset:orders-prod database: schema: name:sales.orders explorerID:} result:<nil>} name:插入新标签 controlType:50000 bounds:[1123 514 141 28] enabled:true focused:false} {id:0 key:{action:{kind:export a: b: n:0 catalog:{sessionID:0 kind: database: schema:} resultRow:{snapshot:<nil> sessionID:0 sourceIndex:0}} session:1 runID: text: object:{asset: database: schema: name: explorerID:} result:0x1c1f183ac1a0} name:导出 CSV controlType:50000 bounds:[835 417 100 28] enabled:true focused:false}]",
+      "baselineTimeout": false,
+      "baselineRepro": "2/2",
+      "final": "PASS",
+      "finalRuns": 3
+    }
+  ],
+  "knownHangRecheck": {
+    "final": "46 PASS / 5 FAIL / 2 SKIP / 0 TIMEOUT",
+    "baseline": "46 PASS / 5 FAIL / 2 SKIP / 0 TIMEOUT"
+  },
+  "remainingPreExisting": [
+    "TestNV31G6BrokenSSHHealthyModules",
+    "TestNV31G7AuditFilterDetailCopy",
+    "TestNV31G10BrokenSSHConfigIsolation",
+    "TestNV31G59CloseAuditTempFiles"
+  ],
+  "evidenceHead": "report/evidence commits after build HEAD; no source change"
+}

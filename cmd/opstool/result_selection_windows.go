@@ -14,6 +14,64 @@ const (
 	selRange uint8 = 3
 )
 
+// clearResultSelection 丢弃当前结果选区；不触碰结果快照本身。
+func (d *nativeWindow) clearResultSelection(s *session) {
+	if s == nil {
+		return
+	}
+	s.view.selected = -1
+	s.view.selMode = selNone
+	s.view.selRow, s.view.selCol = -1, -1
+	s.view.selAnchorRow, s.view.selAnchorCol = -1, -1
+	s.view.selSnapshot = nil
+}
+
+// reconcileResultSelection 保证选区始终绑定当前结果快照。结果被替换或清空后，
+// 旧下标不再指向同一行，必须在绘制与命中校验前失效，避免改选/复制到新结果。
+func (d *nativeWindow) reconcileResultSelection(s *session) {
+	if s == nil {
+		return
+	}
+	if s.result == nil || s.result.status != statusDone {
+		if s.view.selSnapshot != nil || s.view.selected >= 0 || s.view.selMode != selNone {
+			d.clearResultSelection(s)
+		}
+		return
+	}
+	if s.view.selSnapshot != nil && s.view.selSnapshot != s.result {
+		d.clearResultSelection(s)
+	}
+}
+
+// resultRowIdentity 构造结果行命中的快照/会话身份。
+func resultRowIdentity(res *resultSnapshot, sessionID, sourceIndex int) resultRowHit {
+	return resultRowHit{snapshot: res, sessionID: sessionID, sourceIndex: sourceIndex}
+}
+
+// resultRowActionCurrent 校验结果行命中仍属于当前结果快照与可见顺序。
+func (d *nativeWindow) resultRowActionCurrent(s *session, a action) bool {
+	if s == nil || s.result == nil || a.resultRow.snapshot == nil {
+		return false
+	}
+	if a.resultRow.snapshot != s.result || a.resultRow.sessionID != s.id || a.n < 0 {
+		return false
+	}
+	order := visibleRowOrder(s.result, s.view)
+	return a.n < len(order) && order[a.n] == a.resultRow.sourceIndex
+}
+
+// currentResultRowHit 在存在有效结果视图时返回当前会话，并校验命中归属。
+func (d *nativeWindow) currentResultRowHit(a action) (*session, bool) {
+	if d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt || d.popup != 0 {
+		return nil, false
+	}
+	s := d.app.currentSession()
+	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 {
+		return nil, false
+	}
+	return s, d.resultRowActionCurrent(s, a)
+}
+
 func (d *nativeWindow) resultCellText(res *resultSnapshot, row int, colKey string) string {
 	if res == nil || row < 0 || row >= len(res.rows) {
 		return ""

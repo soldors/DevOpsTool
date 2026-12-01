@@ -1,0 +1,15 @@
+=== RUN   TestDay26ResultRowIgnoresStaleHits
+=== RUN   TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row
+=== RUN   TestDay26ResultRowIgnoresStaleHits/sort
+=== RUN   TestDay26ResultRowIgnoresStaleHits/filter
+=== RUN   TestDay26ResultRowIgnoresStaleHits/empty_result
+=== RUN   TestDay26ResultRowIgnoresStaleHits/message_tab
+=== RUN   TestDay26ResultRowIgnoresStaleHits/other_session
+--- PASS: TestDay26ResultRowIgnoresStaleHits (0.02s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row (0.01s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/sort (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/filter (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/empty_result (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/message_tab (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/other_session (0.00s)
+PASS

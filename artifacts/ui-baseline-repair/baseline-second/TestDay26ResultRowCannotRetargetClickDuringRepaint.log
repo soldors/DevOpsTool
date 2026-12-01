@@ -1,0 +1,4 @@
+=== RUN   TestDay26ResultRowCannotRetargetClickDuringRepaint
+    ui_v26_sql_resultinteraction_windows_test.go:119: click started on the old result and opened the new one
+--- FAIL: TestDay26ResultRowCannotRetargetClickDuringRepaint (0.02s)
+FAIL

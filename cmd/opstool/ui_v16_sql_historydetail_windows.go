@@ -16,7 +16,7 @@ type sqlHistoryState struct {
 
 func (d *nativeWindow) sqlHistoryVisible() bool {
 	s := d.app.currentSession()
-	return d.app.module == moduleSQL && s != nil && s.view.resultTab == 2
+	return d.app.module == moduleSQL && s != nil && s.view.resultTab == resultTabHistory
 }
 
 // sqlHistoryOpenByIndex 打开当前历史表帧中第 i 行的只读详情。使用绘制帧登记的行，
@@ -57,7 +57,7 @@ func (d *nativeWindow) restoreSQLHistoryFocus() {
 	fallback := -1
 	for i := 0; i < d.hits.focusCount(); i++ {
 		hit, _ := d.hits.focusRect(i)
-		if hit.action == act("restab", "", 2) {
+		if hit.action == act("restab", "", resultTabHistory) {
 			fallback = i
 		}
 		if hit.action.kind == "sql-histrow" {

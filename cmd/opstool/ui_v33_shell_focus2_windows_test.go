@@ -32,28 +32,38 @@ func TestV33ModuleSwitchRestoresFocus(t *testing.T) {
 	}
 }
 
-// D3607: 状态信息展开不抢焦点（toast 提示后仍停在目标胶囊上）。
+// D3607: 目标/状态信息操作与 Toast 不抢焦点。
+// 现行契约：会话条芯片是只读状态（不再注册 sql-target-info），执行目标操作
+// 位于工具栏「切换数据库」下拉；切换后只提示 Toast，键盘焦点留在该下拉上。
 func TestV33TargetInfoKeepsFocus(t *testing.T) {
 	d, dc := v33win(t)
 	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.assetID = "orders-prod"
 	d.keyboardFocus = true
-	d.hits.reset()
-	d.hits.addFocus(box(0, 0, 120, 24), act("sql-obj-search", "", 0), "搜索")
-	d.hits.addFocus(wapi.RECT{Left: 300, Top: 60, Right: 460, Bottom: 84}, act("sql-target-info", "", 0), "查看执行目标")
-	d.focusIndex = 1
 	d.paintFrame(dc, d.layout.client, false)
+	focusV6Action(t, d, "db-open", 0)
 	before := v33focusKind(d)
-	if before != "sql-target-info" {
-		t.Fatalf("focus=%q want sql-target-info", before)
+	if before != "db-open" {
+		t.Fatalf("focus=%q want db-open", before)
 	}
-	d.dispatch(act("sql-target-info", "", 0))
+	// 只读目标信息芯片不得进入焦点链，避免旧控件身份残留到当前会话。
+	for _, r := range d.hits.regions {
+		if r.action.kind == "sql-target-info" {
+			t.Fatalf("read-only target chip must not be focusable")
+		}
+	}
+	// 打开数据库下拉并选择一项：产生目标信息 Toast。
+	d.dispatch(act("db-open", "", 0))
+	if !d.toolPopup.open || len(d.toolPopup.items) == 0 {
+		t.Fatalf("database popup did not open")
+	}
+	d.toolPopupChoose(0)
 	if d.app.toast == "" {
 		t.Fatalf("no status toast produced")
 	}
 	d.paintFrame(dc, d.layout.client, false)
-	if got := v33focusKind(d); got != "sql-target-info" {
+	if got := v33focusKind(d); got != "db-open" {
 		t.Fatalf("toast stole focus: %q", got)
 	}
 }

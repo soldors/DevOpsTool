@@ -1,0 +1,3 @@
+=== RUN   TestV4ResultPaginationUsesVisibleRows
+--- PASS: TestV4ResultPaginationUsesVisibleRows (0.01s)
+PASS

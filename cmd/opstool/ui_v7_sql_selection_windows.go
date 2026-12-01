@@ -33,6 +33,9 @@ func visibleIndexOfAbs(order []int, abs int) int {
 
 // updateResultOrder preserves a visible selected record across sort and filter changes.
 func (d *nativeWindow) updateResultOrder(s *session, next viewState) {
+	// 排序/筛选改变了结果视图：进行中的框选手势必须先结束，不能把旧可见下标
+	// 应用到重排后的新顺序。
+	d.endGridSelection(true)
 	previous := s.view
 	next.page, next.selected = 1, -1
 	if previous.selected >= 0 {

@@ -167,6 +167,15 @@ type resultSnapshot struct {
 	message     string
 }
 
+// 结果区子标签索引：与 paintResults 的页签顺序（结果/消息/执行计划/耗时趋势/执行历史）一致。
+const (
+	resultTabResults = iota
+	resultTabMessages
+	resultTabPlan
+	resultTabDuration
+	resultTabHistory
+)
+
 // viewState 是每个结果标签独立的视图状态（筛选/排序/分页/选中）。
 type viewState struct {
 	resultTab                    int // 0 结果, 1 消息, 2 执行计划, 3 耗时趋势, 4 执行历史
@@ -182,12 +191,15 @@ type viewState struct {
 	selMode                      uint8 // 0 无, 1 单元格, 2 整行, 3 矩形
 	selRow, selCol               int
 	selAnchorRow, selAnchorCol   int
-	gridDrag                     int // 1 纵向滑块, 2 横向滑块
-	gridVTrack, gridVThumb       wapi.RECT
-	colWidths                    map[string]int32
-	gridHTrack, gridHThumb       wapi.RECT
-	gridVBar, gridHBar           *SlimScrollBarCore
-	dragStart, dragBase          int32
+	// selSnapshot 是选区所属的结果快照。结果被替换后选区立即失效，
+	// 不能在旧命中/旧下标上改选或复制新结果。
+	selSnapshot            *resultSnapshot
+	gridDrag               int // 1 纵向滑块, 2 横向滑块
+	gridVTrack, gridVThumb wapi.RECT
+	colWidths              map[string]int32
+	gridHTrack, gridHThumb wapi.RECT
+	gridVBar, gridHBar     *SlimScrollBarCore
+	dragStart, dragBase    int32
 }
 
 func defaultView() viewState { return viewState{page: 1, selected: -1} }

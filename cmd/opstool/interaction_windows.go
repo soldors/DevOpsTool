@@ -40,10 +40,84 @@ const (
 var (
 	setCapture     = user32.NewProc("SetCapture")
 	releaseCapture = user32.NewProc("ReleaseCapture")
+	getCapture     = user32.NewProc("GetCapture")
 )
 
 func msgX(lParam uintptr) int32 { return int32(int16(lParam)) }
 func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
+
+// gridSelectionCapture 记录框选手势发起时的会话、结果快照与结果视图。
+// 任一项变化（切标签、替换结果、切换结果视图、排序/筛选）都让旧手势失效，
+// 避免上一次结果上的框选继续改动新结果的选区。
+type gridSelectionCapture struct {
+	session   int
+	snapshot  *resultSnapshot
+	resultTab int
+	filter    string
+	sortKey   string
+	sortAsc   bool
+	page      int
+}
+
+// beginGridSelection 在单元格按下时记录手势归属并进入框选态。
+func (d *nativeWindow) beginGridSelection(s *session) {
+	d.gridSelecting = true
+	d.gridSel = gridSelectionCapture{
+		session: s.id, snapshot: s.result, resultTab: s.view.resultTab,
+		filter: s.view.filter, sortKey: s.view.sortKey, sortAsc: s.view.sortAsc, page: s.view.page,
+	}
+}
+
+// gridSelectionMatches 报告当前会话是否仍是发起框选时的会话、结果快照和结果视图。
+func (d *nativeWindow) gridSelectionMatches() bool {
+	if !d.gridSelecting || d.app.module != moduleSQL {
+		return false
+	}
+	s := d.app.currentSession()
+	if s == nil || s.result == nil || s.result.status != statusDone {
+		return false
+	}
+	c := d.gridSel
+	return s.id == c.session && s.result == c.snapshot && s.view.resultTab == c.resultTab &&
+		s.view.filter == c.filter && s.view.sortKey == c.sortKey && s.view.sortAsc == c.sortAsc &&
+		s.view.page == c.page
+}
+
+// endGridSelection 作废进行中的框选手势；release 为真时归还本窗口持有的鼠标捕获。
+// 它只结束手势，不改动任何会话的选区，因此旧手势不会污染新结果。
+func (d *nativeWindow) endGridSelection(release bool) {
+	if !d.gridSelecting && d.gridSel.snapshot == nil {
+		return
+	}
+	d.gridSelecting = false
+	d.gridSel = gridSelectionCapture{}
+	if release {
+		d.releaseGridSelectionCapture()
+	}
+	invalidateRegion(d.hwnd, &d.layout.results)
+}
+
+// releaseGridSelectionCapture 在窗口仍是本次手势的捕获持有者时立即释放，
+// 并抑制旧手势随后到达的鼠标抬起。捕获已转给其他窗口（如弹窗/右键菜单）时
+// 不介入，避免把别人的捕获释放掉。
+func (d *nativeWindow) releaseGridSelectionCapture() {
+	if d.hwnd == 0 {
+		return
+	}
+	if current, _, _ := getCapture.Call(); current != d.hwnd {
+		return
+	}
+	if ok, _, _ := releaseCapture.Call(); ok != 0 {
+		d.gridReleaseSuppress = true
+	}
+}
+
+// cancelGridSelectionForSession 在指定会话的结果被替换/关闭时结束其框选手势。
+func (d *nativeWindow) cancelGridSelectionForSession(sessionID int) {
+	if d.gridSelecting && d.gridSel.session == sessionID {
+		d.endGridSelection(true)
+	}
+}
 
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
@@ -116,10 +190,14 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		return
 	}
 	if d.gridSelecting {
+		// 手势归属复核：切换标签、替换结果或切换结果视图后，旧手势立即结束。
+		if !d.gridSelectionMatches() {
+			d.endGridSelection(true)
+			return
+		}
 		s := d.app.currentSession()
 		if s == nil || s.result == nil {
-			d.gridSelecting = false
-			releaseCapture.Call()
+			d.endGridSelection(true)
 			return
 		}
 		row, col := -1, -1
@@ -182,6 +260,8 @@ func clampF(v, lo, hi float64) float64 {
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	d.explorerDoubleClick = false
+	// 新的一次按下开始新的手势：上一次捕获丢失留下的抬起抑制不能影响本次点击。
+	d.gridReleaseSuppress = false
 	x, y := msgX(lParam), msgY(lParam)
 	// 表格滚动条优先于单元格点选/框选；命中即消费本次按下。
 	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
@@ -198,7 +278,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.captionPressed = r.action.a
 		d.invalidate()
 	}
-	if ok && (r.action.kind == "row" || r.action.kind == "result-copy-row") {
+	if ok && (r.action.kind == "row" || r.action.kind == "result-copy-row" ||
+		r.action.kind == "grid-row" || r.action.kind == "cell") {
+		// 记录按下时的完整命中身份：抬起时结果已替换/重排则不得落到新行。
 		d.pressedResultAction = r.action
 	}
 	if ok && (r.focus || r.action.kind == "row") && d.hwnd != 0 {
@@ -272,6 +354,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	if ok && r.action.kind == "cell" {
 		// 单击立即生效：命中即写入 anchor/active，再标脏重绘（不等待 mouseUp）。
 		if s := d.app.currentSession(); s != nil && s.result != nil {
+			if _, valid := d.currentResultRowHit(r.action); !valid {
+				return
+			}
 			if col := d.columnIndexByKey(s.result, r.action.a); col >= 0 {
 				if shiftDown() && s.view.selMode != selNone {
 					s.view.selMode = selRange
@@ -281,8 +366,12 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 				}
 				s.view.selRow, s.view.selCol = r.action.n, col
 				s.view.selected = r.action.n
-				d.gridSelecting = true
+				s.view.selSnapshot = s.result
+				d.beginGridSelection(s)
 				d.gridFocused = true
+				// 表格获得键盘焦点：重绘后按命中身份恢复选中单元格，
+				// 而不是把旧的 Tab 焦点索引留给其它控件。
+				d.focusAfterPaint = r.action
 				if d.hwnd != 0 {
 					wapi.SetFocus(d.hwnd)
 					setCapture.Call(d.hwnd)
@@ -310,6 +399,11 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.gridReleaseSuppress {
+		// 捕获已在拖动中丢失：这次抬起属于已作废的旧手势，不再当作点击分发。
+		d.gridReleaseSuppress = false
+		return
+	}
 	if d.gridScrollbarMouseUp() {
 		return
 	}
@@ -330,8 +424,8 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		return
 	}
 	if d.gridSelecting {
-		d.gridSelecting = false
-		releaseCapture.Call()
+		// 抬起前再次复核归属；不匹配时只作废旧手势，不触碰新结果的选区。
+		d.endGridSelection(true)
 		return
 	}
 	if d.explorerMenu.open {
@@ -1048,6 +1142,7 @@ func (d *nativeWindow) dispatch(a action) {
 		if s := d.app.currentSession(); s != nil {
 			if a.n != s.view.resultTab {
 				d.endGridDrag()
+				d.endGridSelection(true)
 				d.gridScrollbarLeaveHover()
 				d.closeContextMenu()
 				d.sqlHistory = sqlHistoryState{}
@@ -1070,6 +1165,10 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "cell":
 		if s := d.app.currentSession(); s != nil && s.result != nil {
+			// 旧命中（结果已替换/重排/切会话）不得改选当前结果。
+			if _, ok := d.currentResultRowHit(a); !ok {
+				return
+			}
 			col := -1
 			for i, c := range s.result.columns {
 				if c.key == a.a {
@@ -1086,6 +1185,7 @@ func (d *nativeWindow) dispatch(a action) {
 				}
 				s.view.selRow, s.view.selCol = a.n, col
 				s.view.selected = a.n
+				s.view.selSnapshot = s.result
 				d.invalidate()
 			}
 		}
@@ -1120,6 +1220,9 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "grid-row":
 		if s := d.app.currentSession(); s != nil && s.result != nil {
+			if _, ok := d.currentResultRowHit(a); !ok {
+				return
+			}
 			if shiftDown() && s.view.selMode != selNone {
 				s.view.selMode = selRange
 			} else {
@@ -1132,6 +1235,7 @@ func (d *nativeWindow) dispatch(a action) {
 				s.view.selCol = len(s.result.columns) - 1
 				s.view.selAnchorCol = 0
 			}
+			s.view.selSnapshot = s.result
 			d.invalidate()
 		}
 	case "grid-vscroll", "grid-hscroll":
@@ -1614,6 +1718,8 @@ func lastSlash(s string) int {
 func (d *nativeWindow) switchModule(m module) {
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()
+	// 切换模块即离开结果视图：结束进行中的框选与滚动条拖拽。
+	d.endGridSelection(true)
 	if d.app.module == moduleSQL && m != moduleSQL {
 		d.sqlHistory = sqlHistoryState{}
 		d.finishSQLFind()
@@ -1733,6 +1839,8 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 	if d.gridDragBar != nil && d.gridDragSessionID == s.id {
 		d.endGridDrag()
 	}
+	// 关闭标签即结束该会话上发起中的框选手势。
+	d.cancelGridSelectionForSession(s.id)
 	d.closeContextMenu()
 	if runID := s.runID; runID != "" {
 		d.queryClosePrompt = true

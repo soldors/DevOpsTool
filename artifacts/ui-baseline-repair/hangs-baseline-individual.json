@@ -1,0 +1,373 @@
+[
+  {
+    "test": "TestV33ModuleSwitchRestoresFocus",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 4.4,
+    "detail": ""
+  },
+  {
+    "test": "TestV33ReflowKeepsFocus",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 5.4,
+    "detail": ""
+  },
+  {
+    "test": "TestV34CloseButtonHit",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": ""
+  },
+  {
+    "test": "TestV34ColumnsLoadingState",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34CompactGrid",
+    "verdict": "FAIL",
+    "exit": 1,
+    "seconds": 1.6,
+    "detail": "ui_v34_sql_export3_windows_test.go:223: grid missing in compact"
+  },
+  {
+    "test": "TestV34DarkGrid",
+    "verdict": "FAIL",
+    "exit": 1,
+    "seconds": 1.9,
+    "detail": "ui_v34_sql_export3_windows_test.go:205: grid missing in dark"
+  },
+  {
+    "test": "TestV34DetailAfterReorder",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.7,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailCloseReopen",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.4,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailCompact",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.6,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailDark",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailHighDPI",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailHitTable",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailHitView",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailLongQualified",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailModuleSwitch",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 0.6,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailReflow",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.3,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailRegular",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailStaleObject",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DetailTabSwitch",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.5,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DisabledButtonNotHittable",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34DraggableArea",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": ""
+  },
+  {
+    "test": "TestV34FocusAfterResultInfo",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.7,
+    "detail": ""
+  },
+  {
+    "test": "TestV34FocusCloseModal",
+    "verdict": "SKIP",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": "ui_v34_sql_timeline3_windows_test.go:206: conn picker unavailable"
+  },
+  {
+    "test": "TestV34FocusTabAfterTerminal",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 2.0,
+    "detail": ""
+  },
+  {
+    "test": "TestV34FontPreviewButtons",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34HighDPIGridClip",
+    "verdict": "FAIL",
+    "exit": 1,
+    "seconds": 1.9,
+    "detail": "ui_v34_sql_export3_windows_test.go:285: grid missing at 144dpi"
+  },
+  {
+    "test": "TestV34HistoryCloseFocus",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 2.0,
+    "detail": ""
+  },
+  {
+    "test": "TestV34IdleClickStable",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": ""
+  },
+  {
+    "test": "TestV34KeyboardDetailClose",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.7,
+    "detail": ""
+  },
+  {
+    "test": "TestV34KeyboardExport",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34KeyboardPreviewTarget",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34ModalConnPicker",
+    "verdict": "SKIP",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": "ui_v34_shell_start_windows_test.go:206: conn picker unavailable"
+  },
+  {
+    "test": "TestV34ModalObjectDetail",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.7,
+    "detail": ""
+  },
+  {
+    "test": "TestV34ModalResultDetail",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.7,
+    "detail": ""
+  },
+  {
+    "test": "TestV34MultiWindowHits",
+    "verdict": "FAIL",
+    "exit": 1,
+    "seconds": 3.7,
+    "detail": "ui_v34_sql_export3_windows_test.go:258: grid hits: 0 0"
+  },
+  {
+    "test": "TestV34NewSQLControlsCompact",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.4,
+    "detail": ""
+  },
+  {
+    "test": "TestV34NewSQLControlsRegular",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.3,
+    "detail": ""
+  },
+  {
+    "test": "TestV34PreviewViewAction",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34RepaintStable",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34SettingsButtonHit",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": ""
+  },
+  {
+    "test": "TestV34Simulated125",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": ""
+  },
+  {
+    "test": "TestV34Simulated150",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34StripCompact1000",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.7,
+    "detail": ""
+  },
+  {
+    "test": "TestV34StripCompact760",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.5,
+    "detail": ""
+  },
+  {
+    "test": "TestV34StripDark",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34StripHighDPI",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.5,
+    "detail": ""
+  },
+  {
+    "test": "TestV34StripLongConnectionName",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.5,
+    "detail": ""
+  },
+  {
+    "test": "TestV34SummaryTabSwitch",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.9,
+    "detail": ""
+  },
+  {
+    "test": "TestV34ThemeSwitchCache",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34UIADetailRemoved",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 3.7,
+    "detail": ""
+  },
+  {
+    "test": "TestV34UIAFailureReason",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 1.8,
+    "detail": ""
+  },
+  {
+    "test": "TestV34WideTableReachable",
+    "verdict": "FAIL",
+    "exit": 1,
+    "seconds": 1.9,
+    "detail": "ui_v34_sql_export3_windows_test.go:190: grid/page not reachable with 10k rows"
+  },
+  {
+    "test": "TestV601SidebarRegistersSearchHits",
+    "verdict": "PASS",
+    "exit": 0,
+    "seconds": 0.4,
+    "detail": ""
+  }
+]

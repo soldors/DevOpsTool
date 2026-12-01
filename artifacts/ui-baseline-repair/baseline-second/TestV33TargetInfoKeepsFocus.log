@@ -1,0 +1,4 @@
+=== RUN   TestV33TargetInfoKeepsFocus
+    ui_v33_shell_focus2_windows_test.go:49: focus="" want sql-target-info
+--- FAIL: TestV33TargetInfoKeepsFocus (3.00s)
+FAIL

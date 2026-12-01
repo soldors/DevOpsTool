@@ -1,0 +1,4 @@
+=== RUN   TestN30MouseSelectedRowCopyAfterRepaint
+    ui_night30_sql_focuslifecycle_windows_test.go:88: result copy after repaint: focus="toggle-drawer" copied=[]
+--- FAIL: TestN30MouseSelectedRowCopyAfterRepaint (0.02s)
+FAIL

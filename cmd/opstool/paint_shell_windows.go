@@ -18,7 +18,7 @@ const (
 	topBarTabInset    = 11
 	topBarTabIcon     = 15
 	topBarTabLabelGap = 6
-	topBarTabMinRight = 4
+	topBarTabMinRight = 2
 
 	captionInkLight = 0x374151
 	captionInkDark  = 0xCBD5E1
@@ -192,38 +192,61 @@ func windowCaptionGlyph(kind string, zoomed bool) string {
 }
 
 // topBarModules 返回六个模块页签的胶囊矩形（原型 .tb-tab：高 33、间隙 2、垂直居中）。
+// 宽度按“图标通道 + 实测标签宽 + 右侧余量”计算；窄窗先收紧间距与留白，
+// 仍放不下才按比例收缩，保证文字不被意外截断、页签不压住右侧控件。
 func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(moduleOrder)]wapi.RECT {
 	px := d.px
-	left := bar.Left + px(16) + px(27) + px(9) + px(64) + px(14)
-	gap := px(2)
 	count := int32(len(moduleOrder))
-	available := max(0, controlsLeft-left-px(12)-gap*(count-1))
 	labelOffset := px(topBarTabInset) + px(topBarTabIcon) + px(topBarTabLabelGap)
-	var widths [len(moduleOrder)]int32
+	// 右侧余量 + 1 物理像素字形外沿，保证文字不被 DT_END_ELLIPSIS 截断。
+	rightInset := px(topBarTabMinRight) + 1
+	var required [len(moduleOrder)]int32
 	var total int32
 	for _, m := range moduleOrder {
-		// Reserve one extra physical pixel for glyph overhang.
 		labelWidth := d.painter.topBarLabelWidths[m]
-		widths[m] = labelOffset + labelWidth + 1
 		if labelWidth == 0 {
-			widths[m] = px(moduleNavWidth(m)) - px(topBarTabInset)
+			required[m] = px(moduleNavWidth(m)) - px(topBarTabInset)
+		} else {
+			required[m] = labelOffset + labelWidth + rightInset
 		}
-		total += widths[m]
+		total += required[m]
 	}
-	// Compact windows use the trailing padding to keep the labels visible.
-	padding := min(px(topBarTabInset), max(px(topBarTabMinRight), (available-total)/count))
-	compactWidth := total+padding*count > available
+	// 两档紧凑度：常规留白优先，其次压缩品牌后间距与页签间隙。
+	type metrics struct{ left, gap, end int32 }
+	candidates := []metrics{
+		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(10), px(2), controlsLeft - px(4)},
+		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(8), px(1), controlsLeft - px(2)},
+	}
+	chosen := candidates[len(candidates)-1]
+	var available int32
+	fits := false
+	for _, c := range candidates {
+		avail := max(0, c.end-c.left-c.gap*(count-1))
+		if total <= avail {
+			chosen, available, fits = c, avail, true
+			break
+		}
+		chosen, available = c, avail
+	}
+	// 有富余时平均分配内边距（上限 11），保持原型的宽松胶囊。
+	padding := int32(0)
+	if fits {
+		padding = min(px(topBarTabInset), max(0, (available-total)/count))
+	}
+	scaled := total+padding*count > available
 	var tabs [len(moduleOrder)]wapi.RECT
 	tabH := px(33)
 	top := bar.Top + (bar.Bottom-bar.Top-tabH)/2
+	left := chosen.left
 	for index, m := range moduleOrder {
-		w := widths[m] + padding
-		if compactWidth {
-			// A small monitor can force the window below its nominal minimum width.
-			w = available / count
+		w := required[m] + padding
+		if scaled && total > 0 && available > 0 {
+			// 小显示器可能把窗口压到标称最小宽度以下：按标签需要比例收缩，
+			// 文字走省略号，但每个页签仍有可点击/可聚焦区域。
+			w = max(px(28), available*required[m]/total)
 		}
 		tabs[index] = box(left, top, w, tabH)
-		left = tabs[index].Right + gap
+		left = tabs[index].Right + chosen.gap
 	}
 	return tabs
 }

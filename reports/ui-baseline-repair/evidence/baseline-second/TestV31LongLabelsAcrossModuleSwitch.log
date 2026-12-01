@@ -1,0 +1,4 @@
+=== RUN   TestV31LongLabelsAcrossModuleSwitch
+    ui_v31_shell_restore_windows_test.go:176: width 760: long tab collided with controls or lost its label: tab={Left:230 Top:73 Right:384 Bottom:104} close={Left:0 Top:0 Right:0 Bottom:0} new={Left:642 Top:70 Right:738 Bottom:98} run={Left:230 Top:110 Right:292 Bottom:136}
+--- FAIL: TestV31LongLabelsAcrossModuleSwitch (0.04s)
+FAIL

@@ -226,6 +226,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	y := body.Top - int32(int(scrollY)%int(rowH))
 	for i := first; i < len(order) && y < body.Bottom; i++ {
 		row := order[i]
+		identity := resultRowIdentity(res, s.id, row)
 		lineR := box(r.Left, y, body.Right-r.Left, rowH)
 		inRowSel := hasSel && s.view.selMode != selCell && i >= r0 && i <= r1
 		if inRowSel {
@@ -270,10 +271,11 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				}
 				cellHit := box(max(cell.Left, body.Left), cell.Top,
 					min(cell.Right, body.Right)-max(cell.Left, body.Left), rowH)
+				cellAction := action{kind: "cell", a: col.key, n: i, resultRow: identity}
 				if hasSel && s.view.selMode == selCell && i == r0 && ci == c0 {
-					d.hits.addFocus(cellHit, act("cell", col.key, i), col.label)
+					d.hits.addFocus(cellHit, cellAction, col.label)
 				} else {
-					d.hits.add(cellHit, act("cell", col.key, i), col.label)
+					d.hits.add(cellHit, cellAction, col.label)
 				}
 				if inCellSel {
 					line := blendColor(c.Panel, c.Accent, 0.55)
@@ -297,7 +299,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			}
 			cx += widths[ci]
 		}
-		d.hits.addFocus(box(r.Left, y, indexW, rowH), act("grid-row", "", i), fmt.Sprintf("第 %d 行", row+1))
+		d.hits.addFocus(box(r.Left, y, indexW, rowH), action{kind: "grid-row", n: i, resultRow: identity}, fmt.Sprintf("第 %d 行", row+1))
 		drawCrispHLine(p, dc, r.Left, y+rowH-1, body.Right-r.Left, c.SoftBorder)
 		y += rowH
 	}

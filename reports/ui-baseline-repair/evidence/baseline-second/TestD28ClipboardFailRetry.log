@@ -1,0 +1,4 @@
+=== RUN   TestD28ClipboardFailRetry
+    ui_v28_sql_clipfail_windows_test.go:28: missing focus action result-copy-row at 0
+--- FAIL: TestD28ClipboardFailRetry (0.02s)
+FAIL

@@ -23,7 +23,7 @@ func TestD21WorkspaceChurn(t *testing.T) {
 			t.Fatalf("round %d: failed query history missing or belongs to another session", round)
 		}
 
-		s.view.resultTab = 2
+		s.view.resultTab = resultTabHistory
 		d.sqlHistory.paintedRows = d.app.history[:1]
 		row := act("sql-histrow", "", 0)
 		d.dispatch(row)

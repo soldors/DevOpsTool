@@ -170,11 +170,20 @@ func TestV31LongLabelsAcrossModuleSwitch(t *testing.T) {
 				continue
 			}
 			tabWidth := tab.rect.Right - tab.rect.Left
+			// 现行布局：运行/停止在工具栏行，新建查询在会话条右侧；两者不再同排，
+			// 但仍须各自可点、互不重叠，长标签不得压住任何按钮。
 			if !tab.focus || tab.label != session.name || tabWidth <= 0 || tabWidth > d.px(maxTabWidth) ||
 				closeButton.action.kind == "" || closeButton.rect.Left <= tab.rect.Left || closeButton.rect.Right >= tab.rect.Right ||
-				!newTab.focus || tab.rect.Right > newTab.rect.Left || !run.focus || newTab.rect.Right >= run.rect.Left {
+				!newTab.focus || tab.rect.Right > newTab.rect.Left || !run.focus ||
+				overlaps(run.rect, newTab.rect) {
 				t.Fatalf("width %d: long tab collided with controls or lost its label: tab=%+v close=%+v new=%+v run=%+v",
 					width, tab.rect, closeButton.rect, newTab.rect, run.rect)
+			}
+			for name, hit := range map[string]hitRegion{"tab": tab, "close": closeButton, "new-query": newTab, "run": run} {
+				x, y := (hit.rect.Left+hit.rect.Right)/2, (hit.rect.Top+hit.rect.Bottom)/2
+				if top, ok := d.hits.at(x, y); !ok || top.action != hit.action {
+					t.Fatalf("width %d: %s hit is obscured: %+v", width, name, top)
+				}
 			}
 			t.Logf("width=%d label=%dpx tab=%dpx nav=%d", width, textWidth(surface.dc, d.painter.body, session.name), tabWidth, len(nav))
 		}
@@ -247,8 +256,7 @@ func TestV31TopBarIconPixelBounds(t *testing.T) {
 			})
 		}
 	}
+} // overlaps 报告两个矩形是否有交集（用于确认紧凑布局中按钮不重叠）。
+func overlaps(a, b wapi.RECT) bool {
+	return a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom
 }
-
-
-
-

@@ -4,7 +4,7 @@ package main
 //
 // 承接 day-v18 D2 的历史详情。验证：打开详情后**前插/替换同名记录**再重绘帧，详情仍指向原记录
 // （帧快照身份）；清除选中记录后回焦无法定位到原记录时的兜底；窄窗关闭详情回焦标志与历史标签仍
-// 在(resultTab=2)；审计页原动作(histrow)独立不受 SQL 详情影响。
+// 在(resultTab=resultTabHistory)；审计页原动作(histrow)独立不受 SQL 详情影响。
 
 import (
 	"testing"
@@ -17,7 +17,7 @@ func d8win() *nativeWindow {
 	d := &nativeWindow{app: newAppState(), hwnd: 0}
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
-	s.view.resultTab = 2
+	s.view.resultTab = resultTabHistory
 	d.app.history = []historyEntry{
 		{time: "10:00:01", title: "查询 A", target: "orders-prod", module: "SQL", status: statusDone, elapsed: 42 * time.Millisecond, rows: 126, detail: "runA"},
 		{time: "10:00:02", title: "查询 B", target: "orders-prod", module: "SQL", status: statusFailed, detail: "runB"},
@@ -45,7 +45,7 @@ func TestD8ReplaceSameNameRecord(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.paintHover = &hoverState{}
 	d.app.history = d8win().app.history
-	d.app.currentSession().view.resultTab = 2
+	d.app.currentSession().view.resultTab = resultTabHistory
 	dc, release := v8MemoryDC(t)
 	defer release()
 	area := wapi.RECT{Right: 1000, Bottom: 720}
@@ -67,13 +67,13 @@ func TestD8ReplaceSameNameRecord(t *testing.T) {
 		t.Fatal("Esc did not close history detail")
 	}
 	d.paintFrame(dc, area, false)
-	index := auditFocusIndex(d, "restab", 2)
+	index := auditFocusIndex(d, "restab", resultTabHistory)
 	if index < 0 || d.focusIndex != index || d.sqlHistory.detailOpen {
 		t.Fatal("missing original row must return focus to the execution history tab")
 	}
 }
 
-// 窄窗关闭详情：回焦标志 + 历史标签仍在(resultTab=2)；可见性保持。
+// 窄窗关闭详情：回焦标志 + 历史标签仍在(resultTab=resultTabHistory)；可见性保持。
 func TestD8CloseKeepsHistoryTab(t *testing.T) {
 	d := d8win()
 	d.sqlHistoryOpenByIndex(0)
@@ -81,7 +81,7 @@ func TestD8CloseKeepsHistoryTab(t *testing.T) {
 	if d.sqlHistory.detailOpen {
 		t.Fatalf("detail not closed")
 	}
-	if d.app.currentSession().view.resultTab != 2 || !d.sqlHistoryVisible() {
+	if d.app.currentSession().view.resultTab != resultTabHistory || !d.sqlHistoryVisible() {
 		t.Fatalf("history tab lost on close")
 	}
 }

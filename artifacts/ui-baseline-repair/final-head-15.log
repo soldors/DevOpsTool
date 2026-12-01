@@ -1,0 +1,74 @@
+=== RUN   TestTopBarModuleLabelsRenderInFull
+=== RUN   TestTopBarModuleLabelsRenderInFull/100%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/100%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/125%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/125%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/150%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/150%-1000
+=== RUN   TestTopBarModuleLabelsRenderInFull/200%-760
+=== RUN   TestTopBarModuleLabelsRenderInFull/200%-1000
+--- PASS: TestTopBarModuleLabelsRenderInFull (0.09s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/100%-760 (0.03s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/100%-1000 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/125%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/125%-1000 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/150%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/150%-1000 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/200%-760 (0.01s)
+    --- PASS: TestTopBarModuleLabelsRenderInFull/200%-1000 (0.01s)
+=== RUN   TestN30MouseSelectedRowCopyAfterRepaint
+--- PASS: TestN30MouseSelectedRowCopyAfterRepaint (0.00s)
+=== RUN   TestSQLHistoryDetailWindowActions
+--- PASS: TestSQLHistoryDetailWindowActions (0.18s)
+=== RUN   TestD8ReplaceSameNameRecord
+--- PASS: TestD8ReplaceSameNameRecord (0.02s)
+=== RUN   TestDay26ResultShortcutRespectsFocus
+--- PASS: TestDay26ResultShortcutRespectsFocus (0.00s)
+=== RUN   TestDay26ResultRowIgnoresStaleHits
+=== RUN   TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row
+=== RUN   TestDay26ResultRowIgnoresStaleHits/sort
+=== RUN   TestDay26ResultRowIgnoresStaleHits/filter
+=== RUN   TestDay26ResultRowIgnoresStaleHits/empty_result
+=== RUN   TestDay26ResultRowIgnoresStaleHits/message_tab
+=== RUN   TestDay26ResultRowIgnoresStaleHits/other_session
+--- PASS: TestDay26ResultRowIgnoresStaleHits (0.01s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/replacement_with_same_run_and_first_row (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/sort (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/filter (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/empty_result (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/message_tab (0.00s)
+    --- PASS: TestDay26ResultRowIgnoresStaleHits/other_session (0.00s)
+=== RUN   TestDay26ResultRowCannotRetargetClickDuringRepaint
+--- PASS: TestDay26ResultRowCannotRetargetClickDuringRepaint (0.00s)
+=== RUN   TestD28ClipboardFailRetry
+--- PASS: TestD28ClipboardFailRetry (0.00s)
+=== RUN   TestDay28ResultArrowsFollowGridFocus
+--- PASS: TestDay28ResultArrowsFollowGridFocus (0.00s)
+=== RUN   TestDay28ResultCopyMouseIdentity
+=== RUN   TestDay28ResultCopyMouseIdentity/same_row
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint
+=== RUN   TestDay28ResultCopyMouseIdentity/selected_row_changed
+=== RUN   TestDay28ResultCopyMouseIdentity/release_only
+--- PASS: TestDay28ResultCopyMouseIdentity (0.01s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/same_row (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/selected_row_changed (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/release_only (0.00s)
+=== RUN   TestV31LongLabelsAcrossModuleSwitch
+    ui_v31_shell_restore_windows_test.go:188: width=760 label=1248px tab=154px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=760 label=1248px tab=154px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=1000 label=1248px tab=220px nav=6
+    ui_v31_shell_restore_windows_test.go:188: width=1000 label=1248px tab=220px nav=6
+--- PASS: TestV31LongLabelsAcrossModuleSwitch (0.08s)
+=== RUN   TestV33TargetInfoKeepsFocus
+--- PASS: TestV33TargetInfoKeepsFocus (3.77s)
+=== RUN   TestV33SessionStableFocusRestore
+--- PASS: TestV33SessionStableFocusRestore (7.22s)
+=== RUN   TestV34UIAObjectDetailLabel
+--- PASS: TestV34UIAObjectDetailLabel (0.04s)
+=== RUN   TestV4ResultPaginationUsesVisibleRows
+--- PASS: TestV4ResultPaginationUsesVisibleRows (0.00s)
+PASS
+ok  	opstool/cmd/opstool	11.470s

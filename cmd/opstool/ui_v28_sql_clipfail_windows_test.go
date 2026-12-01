@@ -8,6 +8,8 @@ import (
 
 func TestD28ClipboardFailRetry(t *testing.T) {
 	d, s, frame := day26ResultWindow(t)
+	// 行复制按钮在详情栏，先打开详情栏以获得可点击的复制控件。
+	d.app.inspector = true
 	d.dispatch(day26FirstRow(t, d).action)
 	d.paintFrame(0, frame, false)
 	write := clipboardWriter

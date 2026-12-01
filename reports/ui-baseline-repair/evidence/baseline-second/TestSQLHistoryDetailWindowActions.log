@@ -1,0 +1,4 @@
+=== RUN   TestSQLHistoryDetailWindowActions
+    ui_v16_sql_historydetail_windows_test.go:130: missing focus action sql-histrow/1
+--- FAIL: TestSQLHistoryDetailWindowActions (0.16s)
+FAIL

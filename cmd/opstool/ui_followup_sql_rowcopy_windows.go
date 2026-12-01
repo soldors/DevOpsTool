@@ -17,6 +17,10 @@ func selectedResultRow(s *session) resultRowHit {
 	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 || s.view.selected < 0 {
 		return resultRowHit{}
 	}
+	// 结果替换后旧选区不再有效，不能把旧下标复制成新行。
+	if s.view.selSnapshot != nil && s.view.selSnapshot != s.result {
+		return resultRowHit{}
+	}
 	order := visibleRowOrder(s.result, s.view)
 	if s.view.selected >= len(order) {
 		return resultRowHit{}
@@ -33,12 +37,21 @@ func (d *nativeWindow) copyResultRowShortcut() bool {
 		d.connPicker.open || d.queryClosePrompt || d.popup != 0 || d.inputTarget().field.kind != "" {
 		return false
 	}
-	if focus, ok := d.hits.focusRect(d.focusIndex); ok && focus.action.kind != "result-copy-row" &&
-		!inside(d.layout.results, focus.rect.Left, focus.rect.Top) {
+	if focus, ok := d.hits.focusRect(d.focusIndex); ok && !d.resultRowCopyFocusAllowed(focus.action.kind) {
 		return false
 	}
 	d.copyResultRowAction()
 	return true
+}
+
+// resultRowCopyFocusAllowed 报告当前键盘焦点是否属于结果表格/行复制控件。
+// 其它控件（搜索、查找、连接、结果页签、导出等）拥有焦点时不路由 Ctrl+C。
+func (d *nativeWindow) resultRowCopyFocusAllowed(kind string) bool {
+	switch kind {
+	case "result-grid", "grid-row", "cell", "row", "result-copy-row":
+		return true
+	}
+	return false
 }
 
 // copyResultRowAction shares feedback between the detail button and Ctrl+C.

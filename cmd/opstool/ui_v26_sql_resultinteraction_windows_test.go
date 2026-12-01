@@ -38,6 +38,8 @@ func day26FirstRow(t *testing.T, d *nativeWindow) hitRegion {
 func TestDay26ResultShortcutRespectsFocus(t *testing.T) {
 	d, s, frame := day26ResultWindow(t)
 	d.dispatch(day26FirstRow(t, d).action)
+	// 结果行「复制本行原值」按钮位于详情栏；结果面板本身由 Ctrl+C 复制选中行。
+	d.app.inspector = true
 	d.find.open = true
 	d.paintFrame(0, frame, false)
 
@@ -48,7 +50,8 @@ func TestDay26ResultShortcutRespectsFocus(t *testing.T) {
 		copied = append(copied, text)
 		return true
 	}
-	for _, kind := range []string{"sql-obj-search", "sql-find-input", "filter", "conn-open"} {
+	// 输入框、查找框、结果工具条按钮与连接选择器拥有焦点时都不复制结果行。
+	for _, kind := range []string{"sql-obj-search", "sql-find-input", "export", "conn-open"} {
 		focusV6Action(t, d, kind, 0)
 		if d.copyResultRowShortcut() || len(copied) != 0 {
 			t.Fatalf("focus %s sent a result row to the clipboard", kind)
@@ -82,7 +85,9 @@ func TestDay26ResultRowIgnoresStaleHits(t *testing.T) {
 		}},
 		{"sort", func(_ *nativeWindow, s *session) { s.view.sortKey, s.view.sortAsc = "c", false }},
 		{"filter", func(_ *nativeWindow, s *session) { s.view.filter = "值01" }},
-		{"page", func(_ *nativeWindow, s *session) { s.view.page = 2 }},
+		// 虚拟滚动取代翻页后，不再有“旧页码命中”；等价的失效场景是结果被清空，
+		// 旧行下标在新顺序里已不存在。
+		{"empty result", func(_ *nativeWindow, s *session) { s.result.rows = nil }},
 		{"message tab", func(_ *nativeWindow, s *session) { s.view.resultTab = 1 }},
 		{"other session", func(d *nativeWindow, s *session) {
 			d.app.active = 1
@@ -120,8 +125,9 @@ func TestDay26ResultRowCannotRetargetClickDuringRepaint(t *testing.T) {
 	}
 	d.onMouseDown(point)
 	d.onMouseUp(point)
-	if !d.app.inspector || s.view.selected != 0 {
-		t.Fatal("click did not open the current result")
+	// 现行契约：点击结果行只选中当前结果，不再自动弹出详情栏。
+	if d.app.inspector || s.view.selected != 0 || s.view.selMode != selCell {
+		t.Fatal("click did not select the current result")
 	}
 }
 

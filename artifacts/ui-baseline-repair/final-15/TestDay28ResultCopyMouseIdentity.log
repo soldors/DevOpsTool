@@ -1,0 +1,13 @@
+=== RUN   TestDay28ResultCopyMouseIdentity
+=== RUN   TestDay28ResultCopyMouseIdentity/same_row
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint
+=== RUN   TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint
+=== RUN   TestDay28ResultCopyMouseIdentity/selected_row_changed
+=== RUN   TestDay28ResultCopyMouseIdentity/release_only
+--- PASS: TestDay28ResultCopyMouseIdentity (0.02s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/same_row (0.01s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/snapshot_replaced_before_repaint (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/snapshot_replaced_after_repaint (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/selected_row_changed (0.00s)
+    --- PASS: TestDay28ResultCopyMouseIdentity/release_only (0.00s)
+PASS
