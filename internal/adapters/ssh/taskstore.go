@@ -147,6 +147,7 @@ type storedTaskV1 struct {
 	TargetBound   bool             `json:"targetBound"` // G81 覆盖授权是否已绑定
 	Attempts      []storedAttempt  `json:"attempts"`
 	Phase         string           `json:"phase,omitempty"`      // M2：提交阶段证据
+	PhaseXfer     string           `json:"phaseXfer,omitempty"`  // G110-FIX：证据绑定的 TransferID
 	TempPath      string           `json:"tempPath,omitempty"`   // M2：本尝试临时文件
 	TempSHA256    string           `json:"tempSha256,omitempty"` // M2：提交前临时文件摘要
 	TempBytes     int64            `json:"tempBytes,omitempty"`

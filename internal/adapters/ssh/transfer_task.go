@@ -87,12 +87,14 @@ type taskRecord struct {
 	seq              int64           // G-SFTP-M1：登记序号（顺序稳定）
 	targetDisplay    string          // G-SFTP-M1：脱敏显示摘要（无凭据）
 	attemptSummaries []storedAttempt // G-SFTP-M1：尝试终态摘要（与 attempts 对齐）
-	// M2：提交阶段证据——发布与终态登记之间中断时，依据"目标
-	// SHA256 == 预备阶段记录的临时文件 SHA256"判定结果。
-	phase      string
-	tempPath   string
-	tempSHA256 string
-	tempBytes  int64
+	// M2/G110-FIX：提交阶段证据——发布与终态登记之间中断时，依据"目
+	// 标 SHA256 == 预备阶段记录的临时文件 SHA256"判定结果。证据绑定
+	// 到本次 TransferID（phaseTransferID），新尝试初始化自己的证据。
+	phase           string
+	phaseTransferID string
+	tempPath        string
+	tempSHA256      string
+	tempBytes       int64
 }
 
 // DownloadTask 提交下载任务（G78）：冻结资产/远端/目标/覆盖授权，
@@ -240,6 +242,13 @@ func (m *TransferManager) submitAttempt(parent context.Context, spec TransferTas
 	rec.state = TaskInFlight
 	rec.lastErr = nil
 	if m.store != nil {
+		// G110-FIX：新尝试初始化自己的阶段证据——不继承上次尝试的
+		// 发布状态（防止误报成功）。
+		rec.phase = ""
+		rec.phaseTransferID = string(id)
+		rec.tempPath = ""
+		rec.tempSHA256 = ""
+		rec.tempBytes = 0
 		rec.attemptSummaries = append(rec.attemptSummaries, storedAttempt{
 			TransferID: string(id), Index: meta.attemptIndex, State: TaskInFlight,
 			StartedAt: time.Now(), TargetFingerprint: boundFingerprint,
@@ -397,6 +406,11 @@ func (m *TransferManager) ReconfirmOverwrite(taskID string) error {
 // 在传输 goroutine 中调用（与 markTaskTerminal 同一把 m.mu 顺序化）；
 // 持久化失败返回错误——调用方必须中止后续发布（不留无预备证据的文件）。
 func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 string, tempBytes int64) error {
+	return m.updateStoredPhaseFor(taskID, "", phase, tempPath, tempSHA256, tempBytes)
+}
+
+// updateStoredPhaseFor 绑定阶段证据到指定 TransferID（G110-FIX）。
+func (m *TransferManager) updateStoredPhaseFor(taskID, phaseTransferID, phase, tempPath, tempSHA256 string, tempBytes int64) error {
 	if m.store == nil || taskID == "" {
 		return nil
 	}
@@ -405,6 +419,9 @@ func (m *TransferManager) updateStoredPhase(taskID, phase, tempPath, tempSHA256 
 	rec, ok := m.taskRecords[taskID]
 	if !ok {
 		return nil
+	}
+	if phaseTransferID != "" {
+		rec.phaseTransferID = phaseTransferID
 	}
 	if phase != "" {
 		rec.phase = phase
@@ -439,6 +456,7 @@ func (m *TransferManager) persistRecordLocked(rec *taskRecord) error {
 		LastErr:       storedErrorOf(rec.lastErr),
 		TargetBound:   rec.targetBound,
 		Phase:         rec.phase,
+		PhaseXfer:     rec.phaseTransferID,
 		TempPath:      rec.tempPath,
 		TempSHA256:    rec.tempSHA256,
 		TempBytes:     rec.tempBytes,

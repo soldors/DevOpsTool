@@ -258,9 +258,10 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 			"提交状态未知：无法核验目标文件，已保留目标与恢复材料", fpErr))
 		m.syncLoadedRecord(rec)
 		return
-	case actual != "" && actual == rec.TempSHA256:
-		// 已提交：发布完成，终态未登记 → 补记成功。
-		rec.Phase = "published"
+	case actual != "" && actual == rec.TempSHA256 && rec.Phase == "published" && rec.phaseXferMatchesLast():
+		// 已提交：发布证据（published 阶段 + 绑定本次 TransferID）已
+		// 落盘 → 补记成功。仅有 SHA 一致不足以判定（可能是预先存在的
+		// 同内容文件——G110-FIX）。
 		rec.State = TaskSucceeded
 		rec.LastErr = nil
 		if len(rec.Attempts) > 0 {
@@ -270,6 +271,14 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 		}
 		m.syncLoadedRecord(rec)
 		m.cleanupOwnedTemp(rec)
+		return
+	case actual != "" && actual == rec.TempSHA256:
+		// 内容一致但无发布证据（commit-prepared 阶段退出）→ 提交状态
+		// 未知：内容可能本来就一致，也可能已发布但证据不足（G110-FIX）。
+		rec.State = TaskCommitUnknown
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
+			"提交状态未知：目标内容与预备摘要一致但缺少本次尝试的发布证据，已保留目标与恢复材料", nil))
+		m.syncLoadedRecord(rec)
 		return
 	case actual == "":
 		// 目标不存在 → 未发布（中断）。
@@ -292,6 +301,14 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 			"提交状态未知：目标内容与预备证据不一致，已保留目标与恢复材料", nil))
 		m.syncLoadedRecord(rec)
 	}
+}
+
+// phaseXferMatchesLast 报告阶段证据是否绑定到最后一次尝试的 TransferID。
+func (rec *storedTaskV1) phaseXferMatchesLast() bool {
+	if len(rec.Attempts) == 0 {
+		return rec.PhaseXfer == ""
+	}
+	return rec.PhaseXfer == rec.Attempts[len(rec.Attempts)-1].TransferID
 }
 
 // syncLoadedRecord 把冷重开判定结果写回存储，并同步内存登记（判定后
@@ -457,7 +474,7 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	cleanup := func() { os.Remove(tempName) }
 	// M2/G-SFTP-FIX：登记 downloading 阶段与本尝试临时路径（归属可证
 	// 明的清理依据）；落盘失败 → 中止（不留无身份的传输）。
-	if phaseErr := m.updateStoredPhase(meta.taskID, "downloading", tempName, "", 0); phaseErr != nil {
+	if phaseErr := m.updateStoredPhaseFor(meta.taskID, string(id), "downloading", tempName, "", 0); phaseErr != nil {
 		temp.Close()
 		cleanup()
 		return nil, m.fail(ctx, id, remotePath,
@@ -500,7 +517,7 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 		return nil, m.fail(ctx, id, remotePath,
 			core.NewError(core.ErrStorage, "sftp.download", "预备摘要计算失败，原文件未改动", shaErr), meta)
 	}
-	if phaseErr := m.updateStoredPhase(meta.taskID, "commit-prepared", "", preparedSHA, written); phaseErr != nil {
+	if phaseErr := m.updateStoredPhaseFor(meta.taskID, string(id), "commit-prepared", "", preparedSHA, written); phaseErr != nil {
 		cleanup()
 		return nil, m.fail(ctx, id, remotePath,
 			core.NewError(core.ErrStorage, "sftp.task", "无法持久化预备证据，已中止发布，原文件未改动", phaseErr), meta)
@@ -570,7 +587,7 @@ func (m *TransferManager) execute(ctx context.Context, id core.TransferID, t cor
 	}
 	// M2：发布成功——登记 published 阶段（终态登记紧随其后；之间中断
 	// 时冷重开依据预备摘要与目标 SHA256 判定已提交）。
-	m.updateStoredPhase(meta.taskID, "published", "", "", 0)
+	m.updateStoredPhaseFor(meta.taskID, string(id), "published", "", "", 0)
 	outcome := &TransferOutcome{
 		TransferID:  id,
 		RemotePath:  remotePath,

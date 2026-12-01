@@ -26,6 +26,7 @@ type m2Scene struct {
 	temp       string      // 临时文件路径（可为空 = 无临时）
 	tempData   []byte      // 临时文件内容（用于写入与 SHA）
 	targetNow  []byte      // 目标文件当前内容（nil = 不创建）
+	phase      string      // 覆写阶段（默认 "commit-prepared"；G110-FIX）
 }
 
 // writeM2Scene 构造磁盘现场：登记任务 + 写 WAL（commit-prepared）+
@@ -45,6 +46,10 @@ func writeM2Scene(t *testing.T, dir string, sc m2Scene) {
 		t.Fatal(err)
 	}
 	rec.Phase = "commit-prepared"
+	if sc.phase != "" {
+		rec.Phase = sc.phase
+	}
+	rec.PhaseXfer = sc.attemptID
 	rec.TempPath = sc.temp
 	sha := ""
 	if sc.tempData != nil {
@@ -202,6 +207,7 @@ func TestM2PublishedWithoutTerminal(t *testing.T) {
 		temp:      temp,
 		tempData:  payload,
 		targetNow: payload, // 已发布：目标内容与预备摘要一致
+		phase:     "published",
 	})
 	_, m, err := reopenPersistent(t, dir, nil)
 	if err != nil {
