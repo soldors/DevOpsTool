@@ -3,7 +3,7 @@
 - 工作树：`D:/Codes/DevOpsTool/.cache/deepseek-ui-baseline-repair/worktree`
 - 分支：`codex/deepseek-ui-baseline-repair`
 - 基线：`6567d8468af05faeebd1ff340009e555ff9e03b1`（Merge native UI theme and scrollbar refinements）
-- 源码 HEAD（构建基准）：`6df986b09a505e57a8dad000255208bcb5bab9ed`\n- 分支 HEAD（含本报告/证据提交）：`e23fbad9`（仅新增 `reports/`、`artifacts/ui-baseline-repair/`，无源码改动）
+- 源码 HEAD（构建基准）：`6df986b09a505e57a8dad000255208bcb5bab9ed`\n- 分支 HEAD：构建基准之后的报告/证据提交不修改源码（仅新增 `reports/`、`artifacts/ui-baseline-repair/`）；实际交付 HEAD 见交付说明
 - 只在本任务分支本地提交；主线、其他 Agent 工作树和真实工作区配置未改动。
 
 ## 1. 结论
