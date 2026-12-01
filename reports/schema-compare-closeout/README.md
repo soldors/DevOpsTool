@@ -1,0 +1,99 @@
+# SQL 结构快照与比对收口 · 交接工作树状态
+
+- 工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/worktree`
+- 分支：`codex/deepseek-schema-compare-closeout`
+- 起点：`04e487d48180e1d226cbb4678d44e8a191a157a5`（Core 交接提交）
+- 本线提交：`344783617537a9fa09bb0d800f6336d5a48b3dac`（快照落盘修复）
+- 本地 main：`704bae85cd72130faef63cc27c0397dbbb76351b`（未移动）
+
+## 1. 快照落盘修复（已完成）
+
+问题：`Save(Overwrite:true, Limits{MaxDepth:1})` 在发布之后才做独立读回，深度校验在
+`loadFile` 里才触发，于是旧目标已被原子替换、函数随后返回 `ErrOverLimit`。
+
+修复（`internal/core/schemacmp/store.go`、`internal/core/atomicfile`）：
+
+- 发布前依次完成：结构上限、字节上限、JSON 嵌套深度、摘要复算，以及**临时文件独立读回**
+  （版本/结构/深度/摘要/字节）。任一失败即删除临时文件并返回，旧目标字节保持不变。
+- `Overwrite:false` 改用原子「不覆盖」重命名（`atomicfile.Publish`）：Windows 用
+  `FileRenameInfoEx` 去掉 `REPLACE_IF_EXISTS`（老内核回退 `MoveFileExW` 不带 REPLACE），
+  POSIX 用硬链接；目标在检查后被其他写者抢先创建时返回 `ErrExists` 并保留对方字节。
+- `SaveInfo.Bytes` 取自实际写出的字节，`ReadBackBytes` 取自读回，二者相等。
+- 新增回归：深度/字节/关系/列/子对象超限、外部临时目录、目标被读者独占导致发布失败、
+  并发写者抢跑（`SaveOptions.beforePublish` 测试注入）。
+- 文档：`docs/sql-schema-snapshot-core-contract.md` 更新写入流程与 `ErrExists` 语义。
+
+## 2. 联审选择器
+
+原始 overlay 保留在 `D:/Codes/DevOpsTool/.cache/core-sql-schema-compare/review-04e487d4-cd25993c/`；
+证据目录内副本（`Replace` 已指向本交接工作树）：
+
+```text
+reports/schema-compare-closeout/evidence/review-04e487d4-cd25993c/
+├─ overlay-original.json    # Core 原 overlay（原件未改）
+├─ overlay.json             # key = 本工作树 independent_review_test.go；value = review_test.go.txt
+├─ review_test.go.txt       # 原始 review_test.go（用 .txt 避免被 go vet ./... 当包扫描）
+├─ review-prefix.log        # 修复前：4/4 失败
+└─ review-after-save.log    # 落盘修复后：save 子用例通过，其余 3 项等待 Core 提交
+```
+
+复跑命令（在本工作树根执行）：
+
+```powershell
+go test -overlay "reports/schema-compare-closeout/evidence/review-04e487d4-cd25993c/overlay.json" `
+  ./internal/core/schemacmp -run '^TestSchemaCompareIndependentReview$' -v -count=1 -timeout 60s
+```
+
+## 3. 当前门禁（起点 + 本线提交）
+
+| 项 | 结果 |
+| --- | --- |
+| `internal/core/schemacmp`、`internal/core/atomicfile` | PASS |
+| `go test ./internal/... -count=1` | 全部 ok |
+| 普通 / live-tagged `go vet ./...` | 0 |
+| PG15 独立实例（`OPSTOOL_PG_LIVE=1`，9 项） | 全 PASS（162s） |
+| SQL Server LocalDB（`OPSTOOL_MSSQL_LIVE=1`，11 项） | 全 PASS（179s） |
+| amd64/386 构建 + 双产物 `-smoke -render gdi` | exit 0 |
+
+## 4. 集成预演（本线提交 × 当前本地 main）
+
+独立集成工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/integration`
+（detached，从本地 `main` = `704bae85` 新建，未移动 main）：
+
+- 合入 `codex/deepseek-schema-compare-closeout` 无冲突，merge 提交 `3e31ff3a`。
+- `internal/core/schemacmp`、`internal/core/atomicfile`：PASS。
+- 联审选择器：`failed-save-preserves-destination` PASS，其余 3 项仍等待 Core 提交。
+- 普通 `go vet ./...`：0。
+- amd64/386 构建成功；双产物 `-smoke -render gdi` exit 0。
+- 集成产物 SHA256：x64 `07C6A5186F249D022E7D31BC9D53905F1A923C166E82ED53D99A94CB38C1BA73`，
+  x86 `1CB69FB485FF1C11E3DC008ABA15322B7455917250E0DA953C75B24D726D2B1A`。
+
+本线分支产物 SHA256：x64 `6A3C05FBA50213786BBC23EB3EB6CB6DE82E7FADDF31F793B8D62A414905EA69`，
+x86 `86B354285A119B1FD06C16D64C6AEFB26F841E103FCDDBD582C3C4E7F40797F4`。
+
+## 5. 等待 Core 的提交
+
+Core 工作树 `D:/Codes/DevOpsTool/.cache/core-sql-schema-compare/worktree` 仍在
+`04e487d4`，以下修复尚未提交（工作树未改动）：
+
+```text
+M internal/adapters/mssql/schemacmp.go
+M internal/adapters/postgres/schemacmp.go
+M internal/core/schemacmp/capture.go
+M internal/core/schemacmp/compare_diff.go
+M internal/core/schemacmp/compare_test.go
+M internal/core/schemacmp/types.go
+?? internal/core/schemacmp/independent_review_test.go
+```
+
+只读探测（不改 Core 工作树）：对 Core 工作树运行同一 overlay，三项比较用例如已通过，
+仅 `failed-save-preserves-destination` 仍失败——该失败正是本线已修复的落盘问题。
+
+因此联合验收的前提是 Core 把上述改动提交为干净提交。拿到提交后的步骤：
+
+1. 本线 `git merge codex/core-sql-schema-compare`（预期无冲突；本线只改 `store.go`、
+   `atomicfile`、`store_test.go`、契约文档）。
+2. 重跑联审选择器，确认 4/4。
+3. 重跑 `schemacmp`/`atomicfile`、`./internal/...`、普通与 live-tagged vet、
+   PG15/LocalDB 隔离真库、amd64/386 构建与 GDI smoke。
+4. 在独立集成工作树（从本地 `main` = `704bae85` 新建）合入本分支并复验；不移动 main、不推送。

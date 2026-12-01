@@ -1,0 +1,24 @@
+?   	opstool/internal/adapters/fxtest	[no test files]
+ok  	opstool/internal/adapters/mssql	0.473s
+ok  	opstool/internal/adapters/postgres	0.088s
+ok  	opstool/internal/adapters/ssh	64.853s
+ok  	opstool/internal/core	0.735s
+ok  	opstool/internal/core/apicfg	1.393s
+ok  	opstool/internal/core/assets	0.414s
+ok  	opstool/internal/core/atomicfile	0.339s
+ok  	opstool/internal/core/audit	5.231s
+ok  	opstool/internal/core/browse	1.935s
+ok  	opstool/internal/core/connect	0.224s
+ok  	opstool/internal/core/credentials	0.525s
+ok  	opstool/internal/core/datatransfer	1.746s
+ok  	opstool/internal/core/exec	6.174s
+ok  	opstool/internal/core/export	3.166s
+ok  	opstool/internal/core/httpsvc	5.685s
+ok  	opstool/internal/core/result	0.849s
+ok  	opstool/internal/core/schemacmp	3.665s
+ok  	opstool/internal/core/sqlident	0.059s
+ok  	opstool/internal/core/sqltext	0.056s
+ok  	opstool/internal/core/sshcfg	1.541s
+ok  	opstool/internal/core/workspace	2.798s
+?   	opstool/internal/editor	[no test files]
+?   	opstool/internal/winruntime	[no test files]
