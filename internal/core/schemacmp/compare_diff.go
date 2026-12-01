@@ -320,6 +320,15 @@ func (c *comparer) compareRelation(diff *Diff, left, right Relation, nameProven 
 	c.compareForeignKeys(&rd, left, right)
 	c.compareChecks(&rd, left, right)
 	c.compareIndexes(&rd, left, right)
+	if !nameProven {
+		// 关系仅靠未证实的折叠配对：所有成员差异都依赖这个未经证明的归属，
+		// 只能作为对照证据，不得据此断言结构变化。
+		for i := range rd.Changes {
+			rd.Changes[i].Proven = false
+		}
+		rd.Reasons = append(rd.Reasons,
+			"关系名仅按未证实的大小写折叠配对，成员差异只能作为对照证据，不能断定结构变化")
+	}
 	if len(rd.Changes) == 0 {
 		diff.Summary.Unchanged++
 		return
@@ -376,23 +385,33 @@ func (c *comparer) compareColumns(rd *RelationDiff, left, right Relation) {
 		l, r := lcols[p.left], rcols[p.right]
 		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideColumns, l.Name, r.Name, p.proven)
+		// 列名仅靠未证实的折叠配对时，该对字段差异都依赖未证明的归属，只能作为对照证据。
+		pairProven := p.proven
+		pairObservable := observable && pairProven
+		pairNote := func(base string) string {
+			if !pairProven {
+				return "列名仅按未证实的大小写折叠配对，该字段差异只能作为对照证据"
+			}
+			return base
+		}
 		if l.Position != r.Position {
 			push(rd, Change{Aspect: SideColumns, Field: "position", Target: target,
-				Left: strconv.Itoa(l.Position), Right: strconv.Itoa(r.Position), Proven: true, Note: "列顺序变化"})
+				Left: strconv.Itoa(l.Position), Right: strconv.Itoa(r.Position), Proven: pairProven,
+				Note: pairNote("列顺序变化")})
 		}
 		lt, rt := NormalizeType(l.DataType), NormalizeType(r.DataType)
 		if lt != rt {
 			push(rd, Change{Aspect: SideColumns, Field: "type", Target: target,
-				Left: l.DataType, Right: r.DataType, LeftNorm: lt, RightNorm: rt, Proven: observable,
-				Note: noteIf(!observable, "类型参数不同，但该侧列结构未证明完整")})
+				Left: l.DataType, Right: r.DataType, LeftNorm: lt, RightNorm: rt, Proven: pairObservable,
+				Note: pairNote(noteIf(!observable, "类型参数不同，但该侧列结构未证明完整"))})
 		}
 		if l.Nullable != r.Nullable {
 			push(rd, Change{Aspect: SideColumns, Field: "nullable", Target: target,
-				Left: boolText(l.Nullable), Right: boolText(r.Nullable), Proven: observable,
-				Note: noteIf(!observable, "NULL 约束不同，但该侧列结构未证明完整")})
+				Left: boolText(l.Nullable), Right: boolText(r.Nullable), Proven: pairObservable,
+				Note: pairNote(noteIf(!observable, "NULL 约束不同，但该侧列结构未证明完整"))})
 		}
 		if l.DefaultNorm != r.DefaultNorm {
-			proven := observable && exprOK
+			proven := pairObservable && exprOK
 			push(rd, Change{Aspect: SideColumns, Field: "default", Target: target,
 				Left: l.DefaultRaw, Right: r.DefaultRaw, LeftNorm: l.DefaultNorm, RightNorm: r.DefaultNorm,
 				Proven: proven, Note: noteIf(!proven, "默认值归一后不同，但未证明可判定，保留目录原文对照")})
@@ -403,27 +422,27 @@ func (c *comparer) compareColumns(rd *RelationDiff, left, right Relation) {
 		}
 		if l.DefaultKind != r.DefaultKind {
 			push(rd, Change{Aspect: SideColumns, Field: "defaultKind", Target: target,
-				Left: l.DefaultKind, Right: r.DefaultKind, Proven: observable})
+				Left: l.DefaultKind, Right: r.DefaultKind, Proven: pairObservable, Note: pairNote("")})
 		}
 		if NormalizeExpression(l.Identity) != NormalizeExpression(r.Identity) {
 			push(rd, Change{Aspect: SideColumns, Field: "identity", Target: target,
-				Left: l.Identity, Right: r.Identity, Proven: observable, Note: "标识列/序列来源不同"})
+				Left: l.Identity, Right: r.Identity, Proven: pairObservable, Note: pairNote("标识列/序列来源不同")})
 		}
 		if NormalizeExpression(l.Computed) != NormalizeExpression(r.Computed) {
 			push(rd, Change{Aspect: SideColumns, Field: "computed", Target: target,
-				Left: l.Computed, Right: r.Computed, Proven: observable && exprOK, Note: "生成列表达式不同"})
+				Left: l.Computed, Right: r.Computed, Proven: pairObservable && exprOK, Note: pairNote("生成列表达式不同")})
 		}
 		if NormalizeType(l.Generated) != NormalizeType(r.Generated) {
 			push(rd, Change{Aspect: SideColumns, Field: "generated", Target: target,
-				Left: l.Generated, Right: r.Generated, Proven: observable})
+				Left: l.Generated, Right: r.Generated, Proven: pairObservable, Note: pairNote("")})
 		}
 		if NormalizeType(l.Collation) != NormalizeType(r.Collation) {
 			push(rd, Change{Aspect: SideColumns, Field: "collation", Target: target,
-				Left: l.Collation, Right: r.Collation, Proven: observable})
+				Left: l.Collation, Right: r.Collation, Proven: pairObservable, Note: pairNote("")})
 		}
 		if strings.TrimSpace(l.Comment) != strings.TrimSpace(r.Comment) {
 			push(rd, Change{Aspect: SideColumns, Field: "comment", Target: target,
-				Left: l.Comment, Right: r.Comment, Proven: true, Note: "注释差异不改变可执行结构"})
+				Left: l.Comment, Right: r.Comment, Proven: pairProven, Note: pairNote("注释差异不改变可执行结构")})
 		}
 	}
 	leftSigs, rightSigs := map[int]string{}, map[int]string{}

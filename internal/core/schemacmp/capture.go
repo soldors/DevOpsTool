@@ -381,20 +381,57 @@ func normalizeRelation(rule IdentifierRule, rel *Relation) {
 	}
 }
 
-// NormalizeType 折叠空白并统一小写，用于同引擎类型对照；原始文本仍保留。
+// NormalizeType 折叠空白与内置类型的大小写，用于同引擎类型对照；原始文本仍保留。
+//
+// 字符串字面量与带引号标识符（PostgreSQL 的 "…"、SQL Server 的 […]）内部一律原样
+// 保留：用户定义类型名在引号内区分大小写（"Status" 与 "STATUS" 是两个类型）。
+// 采集、比较与结构摘要都调用本函数，保证三处使用同一规则。
 func NormalizeType(value string) string {
-	value = strings.Map(func(r rune) rune {
-		if r == '\t' || r == '\n' || r == '\r' {
-			return ' '
+	var out strings.Builder
+	out.Grow(len(value))
+	pendingSpace := false
+	var last byte
+	write := func(b byte) {
+		out.WriteByte(b)
+		last = b
+	}
+	// flushSpace 处理引号外的空白：紧贴括号/逗号或位于其后的空白可证明无意义。
+	flushSpace := func(next byte) {
+		if !pendingSpace {
+			return
 		}
-		return r
-	}, value)
-	value = strings.Join(strings.Fields(value), " ")
-	value = strings.ReplaceAll(value, " (", "(")
-	value = strings.ReplaceAll(value, "( ", "(")
-	value = strings.ReplaceAll(value, " )", ")")
-	value = strings.ReplaceAll(value, ", ", ",")
-	return strings.ToLower(value)
+		pendingSpace = false
+		if out.Len() == 0 || next == '(' || next == ')' || next == ',' {
+			return
+		}
+		if last == '(' || last == ',' {
+			return
+		}
+		write(' ')
+	}
+	for i := 0; i < len(value); {
+		if lit, next, ok := literalSpan(value, i); ok {
+			flushSpace(lit[0])
+			for j := 0; j < len(lit); j++ {
+				write(lit[j])
+			}
+			i = next
+			continue
+		}
+		r := value[i]
+		switch r {
+		case ' ', '\t', '\n', '\r', '\v', '\f':
+			pendingSpace = true
+		default:
+			flushSpace(r)
+			if r >= 'A' && r <= 'Z' {
+				r += 'a' - 'A'
+			}
+			write(r)
+		}
+		i++
+	}
+	return strings.TrimSpace(out.String())
 }
 
 // NormalizeExpression 只做可证明等价的文本归一：空白折叠、结尾分号剥离、外层冗余括号剥离。
@@ -442,7 +479,7 @@ func NormalizeExpression(value string) string {
 
 // literalSpan 从 value[i] 起识别一个字符串字面量或带引号标识符，返回原文与结束位置。
 //
-// 结束符重复出现（'' / "" / ]]）表示字面内容而非闭合；未闭合时取到末尾，
+// 结束符重复出现（” / "" / ]]）表示字面内容而非闭合；未闭合时取到末尾，
 // 宁可少降噪也不改写语义。
 func literalSpan(value string, i int) (string, int, bool) {
 	var closer byte
