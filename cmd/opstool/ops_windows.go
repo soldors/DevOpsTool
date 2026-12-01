@@ -161,6 +161,8 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			d.endGridDrag()
 			d.gridScrollbarLeaveHover()
 		}
+		// 结果快照被替换：该会话上发起中的框选手势立即结束。
+		d.cancelGridSelectionForSession(s.id)
 		s.runID = ""
 		s.status = e.status
 		s.diagnostic = e.diagnostic

@@ -61,6 +61,8 @@ type nativeWindow struct {
 	colResizeStartX     int32
 	colResizeBaseW      int32
 	gridSelecting       bool
+	gridSel             gridSelectionCapture
+	gridReleaseSuppress bool
 	lastColWidths       map[string]int32
 	drawerDragging      bool
 	drawerStartX        int32
@@ -451,6 +453,7 @@ func (d *nativeWindow) activateSession(index int) {
 	}
 	if index != d.app.active {
 		d.endGridDrag()
+		d.endGridSelection(false)
 	}
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()
@@ -944,6 +947,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.pressedResultAction = action{}
 		d.explorerDragging = false
 		d.captionPressed = ""
+		// 失去鼠标捕获：框选手势随捕获一起结束，随后到达的抬起不得再当作点击。
+		if d.gridSelecting {
+			d.gridReleaseSuppress = true
+			d.endGridSelection(false)
+		}
 		if d.gridDragBar != nil {
 			d.clearGridDrag(false)
 		}
