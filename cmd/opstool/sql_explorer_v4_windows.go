@@ -58,10 +58,13 @@ type explorerHistoryEntry struct {
 }
 
 // explorerHealth 是连接节点的在线状态与延迟。
+// identity 冻结产生该结论的连接身份（驱动/地址/端口/库/TLS/凭据），
+// 连接身份变化后旧健康必须失效，迟到事件也不得跨身份生效。
 type explorerHealth struct {
-	ok  bool
-	bad bool
-	ms  int64
+	ok       bool
+	bad      bool
+	ms       int64
+	identity string
 }
 
 // v4 视图编号。

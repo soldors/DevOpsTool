@@ -220,6 +220,130 @@ func TestExplorerAssetSelectionKeepsExecutionContext(t *testing.T) {
 	}
 }
 
+// publishConnHealthEvent 投递一次对象浏览终态（与 onExplorerBrowse 的真实入口一致）。
+func publishConnHealthEvent(t *testing.T, d *nativeWindow, s *session, target *core.Target, state core.BrowseState, e *core.Error) {
+	t.Helper()
+	assetID := s.assetID
+	if target != nil {
+		assetID = string(target.AssetID)
+	}
+	nodeID := "conn-health-node"
+	s.explorerState()
+	s.explorer.nodes[nodeID] = &explorerNode{id: nodeID, asset: assetID}
+	id := core.BrowseID("conn-health-" + string(state))
+	s.explorer.pending = map[core.BrowseID]explorerLoad{id: {node: nodeID, cancel: func() {}}}
+	ev := core.Event{Kind: core.EventBrowse, ID: string(id), State: string(state), Target: target, Err: e}
+	if e == nil {
+		ev.Payload = &browse.BrowseResult{}
+	}
+	if !d.onExplorerBrowse(s, ev) {
+		t.Fatal("explorer event was not handled")
+	}
+}
+
+// 连接身份变化后旧健康失效，迟到旧目标事件不得让新目标在线。
+func TestConnStatusIdentityChangeInvalidatesHealth(t *testing.T) {
+	d, s := newConnBarWindow(t)
+	defer d.painter.release()
+	s.explorer.status = map[string]explorerHealth{}
+	store, err := assetstore.Open(filepath.Join(t.TempDir(), "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := assetstore.Record{
+		ID: core.AssetID("conn1"), Name: "1", Environment: core.EnvTesting,
+		Driver: core.DriverMSSQL, Host: "127.0.0.1", Port: 1433, Database: "IcsHis6",
+		CredentialRef: "cred1",
+	}
+	if err := store.Save(old); err != nil {
+		t.Fatal(err)
+	}
+	d.live = &liveWorkbench{assets: store}
+	d.reloadLiveAssets()
+
+	publishConnHealthEvent(t, d, s, ptrTarget(old.Target()), core.BrowseReady, nil)
+	if !d.statusBarConnState().Online {
+		t.Fatal("old target must be online")
+	}
+
+	// 改地址：旧健康立即失效，迟到的旧目标成功事件不得生效。
+	updated := old
+	updated.Host = "127.0.0.2"
+	if err := store.Save(updated); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadLiveAssets()
+	afterEdit := d.statusBarConnState()
+	if afterEdit.Host != updated.Host || afterEdit.Online {
+		t.Fatalf("new address inherited old health: %+v", afterEdit)
+	}
+	publishConnHealthEvent(t, d, s, ptrTarget(old.Target()), core.BrowseReady, nil)
+	if afterLate := d.statusBarConnState(); afterLate.Online {
+		t.Fatalf("late old-target event revived new target: %+v", afterLate)
+	}
+	publishConnHealthEvent(t, d, s, ptrTarget(updated.Target()), core.BrowseReady, nil)
+	if !d.statusBarConnState().Online {
+		t.Fatal("new target success did not enable online")
+	}
+
+	// 改凭据：同样使旧健康失效。
+	cred := updated
+	cred.CredentialRef = "cred2"
+	if err := store.Save(cred); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadLiveAssets()
+	if d.statusBarConnState().Online {
+		t.Fatal("credential change kept stale health")
+	}
+	publishConnHealthEvent(t, d, s, ptrTarget(updated.Target()), core.BrowseReady, nil)
+	if d.statusBarConnState().Online {
+		t.Fatal("late old-credential event revived health")
+	}
+	publishConnHealthEvent(t, d, s, ptrTarget(cred.Target()), core.BrowseReady, nil)
+	if !d.statusBarConnState().Online {
+		t.Fatal("new credential target success did not enable online")
+	}
+}
+
+func ptrTarget(t core.Target) *core.Target { return &t }
+
+// 用户取消或被替代保留最近一次已确认状态；明确失败仍更新。
+func TestConnStatusCancelPreservesConfirmedHealth(t *testing.T) {
+	d, s := newConnBarWindow(t)
+	defer d.painter.release()
+	if !d.statusBarConnState().Online {
+		t.Fatal("fixture target must be online")
+	}
+	canceled := core.NewError(core.ErrCanceled, "browse.run", "browse canceled", nil)
+	// 用户取消。
+	publishConnHealthEvent(t, d, s, nil, core.BrowseCanceled, canceled)
+	if st := d.statusBarConnState(); !st.Online {
+		t.Fatalf("user cancel changed confirmed health: %+v", st)
+	}
+	// 请求被新请求替代（服务同样发布 canceled）。
+	publishConnHealthEvent(t, d, s, nil, core.BrowseCanceled, canceled)
+	if st := d.statusBarConnState(); !st.Online {
+		t.Fatalf("superseded request changed confirmed health: %+v", st)
+	}
+	// 明确连接失败仍按既有规则更新为离线。
+	publishConnHealthEvent(t, d, s, nil, core.BrowseFailed,
+		core.NewError(core.ErrAddress, "browse.run", "connect failed", nil))
+	if st := d.statusBarConnState(); st.Online {
+		t.Fatalf("valid failure did not mark offline: %+v", st)
+	}
+	// 失败之后收到取消：保留已确认的离线状态。
+	publishConnHealthEvent(t, d, s, nil, core.BrowseCanceled, canceled)
+	if st := d.statusBarConnState(); st.Online {
+		t.Fatalf("cancel after confirmed failure changed health: %+v", st)
+	}
+	// 有效成功恢复在线。
+	publishConnHealthEvent(t, d, s, nil, core.BrowseReady, nil)
+	if st := d.statusBarConnState(); !st.Online {
+		t.Fatalf("valid success did not restore online: %+v", st)
+	}
+}
+
 func TestStatusBarFollowsActiveTab(t *testing.T) {
 	d, s := newConnBarWindow(t)
 	conn1Text := "1 (127.0.0.1:1433) · IcsHis6"

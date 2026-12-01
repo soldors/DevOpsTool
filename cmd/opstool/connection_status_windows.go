@@ -12,7 +12,11 @@ package main
 // refreshConnectionStatusBar 标脏缓存，对象树选中/右键/详情不得调用。
 
 import (
+	"strconv"
 	"strings"
+	"time"
+
+	"opstool/internal/core"
 )
 
 // connRecord 是某条已保存连接在 UI 侧所需的只读快照。
@@ -43,8 +47,9 @@ func (r connRecord) HostPort() string {
 // connStore 是连接记录的只读视图。Get 不缓存，始终按当前资产列表与连接健康实时解析，
 // 因此改名、改地址、删除连接后无需额外重建存储。
 type connStore struct {
-	assets []asset
-	health map[string]explorerHealth
+	assets   []asset
+	health   map[string]explorerHealth
+	identity map[string]string
 }
 
 // Get 按连接 ID 解析当前记录；连接不存在时返回 false。
@@ -62,12 +67,54 @@ func (s connStore) Get(id string) (connRecord, bool) {
 			Driver: a.driver, ReadOnly: a.readOnly,
 		}
 		if h, ok := s.health[id]; ok {
-			// 只认最近一次对象浏览的结果：成功=在线，失败/已断开=离线。
-			rec.Online = h.ok && !h.bad
+			// 健康条目必须属于当前连接身份；身份已变化时旧健康立即失效。
+			// identity 为空表示旧版/测试夹具条目，按既有规则兼容。
+			current := s.identity[id]
+			if h.identity == "" || current == "" || h.identity == current {
+				// 只认最近一次已确认的结果：成功=在线，失败/已断开=离线。
+				rec.Online = h.ok && !h.bad
+			}
 		}
 		return rec, true
 	}
 	return connRecord{}, false
+}
+
+// connIdentityParts 生成连接身份指纹：只包含会改变实际连接落点的字段。
+func connIdentityParts(driver, host, port, database, tlsMode, credential, user string) string {
+	return strings.Join([]string{
+		strings.TrimSpace(driver), strings.TrimSpace(host), strings.TrimSpace(port),
+		strings.TrimSpace(database), strings.TrimSpace(tlsMode),
+		strings.TrimSpace(credential), strings.TrimSpace(user),
+	}, "\x1f")
+}
+
+// targetIdentity 返回请求冻结目标的连接身份指纹。
+func targetIdentity(t core.Target) string {
+	return connIdentityParts(string(t.Driver), t.Host, strconv.Itoa(t.Port), t.Database,
+		t.TLSMode, string(t.CredentialRef), t.ConnectUser)
+}
+
+// assetIdentity 在无真实资产库时退回 UI 资产字段（无凭据/TLS 信息）。
+func assetIdentity(a asset) string {
+	return connIdentityParts(a.driver, a.host, a.port, a.db, "", "", "")
+}
+
+// connectionIdentity 返回某连接在当前时刻的实际身份。
+// 真实模式下以资产库记录为准，保证地址/驱动/凭据修改后身份随之变化。
+func (d *nativeWindow) connectionIdentity(assetID string) string {
+	if d == nil || assetID == "" {
+		return ""
+	}
+	if d.live != nil && d.live.assets != nil {
+		if rec, ok := d.live.assets.Get(core.AssetID(assetID)); ok {
+			return targetIdentity(rec.Target())
+		}
+	}
+	if a := d.app.assetFor(assetID); a != nil {
+		return assetIdentity(*a)
+	}
+	return ""
 }
 
 // connections 汇总当前 UI 线程可见的连接存储。
@@ -82,7 +129,84 @@ func (d *nativeWindow) connections() connStore {
 			health[id] = h
 		}
 	}
-	return connStore{assets: d.app.assets, health: health}
+	identities := make(map[string]string, len(d.app.assets))
+	for i := range d.app.assets {
+		id := d.app.assets[i].id
+		identities[id] = d.connectionIdentity(id)
+	}
+	return connStore{assets: d.app.assets, health: health, identity: identities}
+}
+
+// invalidateStaleConnectionHealth 在连接资产重载后清除身份已变化的健康条目。
+// 只删除带身份指纹的条目，旧版/夹具条目保持兼容。
+func (d *nativeWindow) invalidateStaleConnectionHealth() {
+	if d == nil || d.app == nil {
+		return
+	}
+	d.pruneSessionConnectionHealth(d.emptyExplorer)
+	for _, s := range d.app.sessions {
+		d.pruneSessionConnectionHealth(s)
+	}
+}
+
+func (d *nativeWindow) pruneSessionConnectionHealth(s *session) {
+	if s == nil || len(s.explorer.status) == 0 {
+		return
+	}
+	for id, h := range s.explorer.status {
+		if h.identity == "" {
+			continue
+		}
+		if current := d.connectionIdentity(id); current == "" || current != h.identity {
+			delete(s.explorer.status, id)
+		}
+	}
+}
+
+// applyExplorerHealth 把一次对象浏览终态写入连接健康。
+//
+// 语义：
+//   - 取消（用户取消或被新请求替代）不改变最近一次已确认的健康状态；
+//   - 失败携带的冻结目标身份必须与当前连接身份一致，迟到的旧目标事件不得
+//     让新目标显示在线；
+//   - 只有有效成功/失败才更新健康。
+func (d *nativeWindow) applyExplorerHealth(s *session, assetID string, ev core.Event, started time.Time, hadStart bool) {
+	if d == nil || s == nil || assetID == "" {
+		return
+	}
+	state := core.BrowseState(ev.State)
+	if state == core.BrowseCanceled || (ev.Err != nil && ev.Err.Kind == core.ErrCanceled) {
+		// 取消/替代不是连接结论：保留最近一次已确认的在线或离线状态。
+		return
+	}
+	if ev.Err == nil && state != core.BrowseReady {
+		return
+	}
+	current := d.connectionIdentity(assetID)
+	if current == "" {
+		// 连接已删除：不再写入健康。
+		return
+	}
+	if ev.Target != nil {
+		if id := string(ev.Target.AssetID); id != "" && id != assetID {
+			return
+		}
+		if frozen := targetIdentity(*ev.Target); frozen != "" && frozen != current {
+			// 迟到事件来自旧地址/驱动/凭据，不能污染新目标的健康。
+			return
+		}
+	}
+	health := explorerHealth{ok: ev.Err == nil, bad: ev.Err != nil, identity: current}
+	if hadStart {
+		health.ms = time.Since(started).Milliseconds()
+	}
+	e := &s.explorer
+	if e.status == nil {
+		e.status = map[string]explorerHealth{}
+	}
+	e.status[assetID] = health
+	// 连接完成/掉线的实时反馈：仅当该连接是激活标签的执行目标时刷新状态栏。
+	d.refreshConnectionStatusFor(assetID)
 }
 
 // activeSQLTab 返回当前激活的 SQL 标签；0 标签空态返回 nil。

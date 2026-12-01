@@ -229,19 +229,8 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		n.load = ""
 	}
 	// v4：记录连接健康（成功/失败 + 往返延迟）。
-	if n.asset != "" {
-		if e.status == nil {
-			e.status = map[string]explorerHealth{}
-		}
-		health := explorerHealth{ok: ev.Err == nil}
-		health.bad = ev.Err != nil
-		if hadStart {
-			health.ms = time.Since(started).Milliseconds()
-		}
-		e.status[n.asset] = health
-		// 连接完成/掉线的实时反馈：仅当该连接是激活标签的执行目标时刷新状态栏。
-		d.refreshConnectionStatusFor(n.asset)
-	}
+	// 取消/替代保留已确认状态；迟到事件按冻结目标身份核验，不得跨身份生效。
+	d.applyExplorerHealth(s, n.asset, ev, started, hadStart)
 	result, ok := ev.Payload.(*browse.BrowseResult)
 	if ev.Err != nil || !ok {
 		message := "读取未完成"
