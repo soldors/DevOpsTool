@@ -11,6 +11,7 @@
 | M5（联审修复） | `9f4c0595ddf03baaa040b9a834133ad85d4c0027` | 假通过路径修复、入口级回归、SHA/证明安全 |
 | M6（联审收口） | `905cceda951ee3ade704856f89692a0f55a540e5` | 真实退出码采集、双侧测试清单、Win7 构建路径 |
 | M7（三项收口） | `1fc1f01761e732f6badd69b866773bdb0d1149b2` | 空选择/显式缺失失败、job 清理与输出排空、共同 main 验收 |
+| M8（Job 绑定时间窗） | `a5b716815a0a7786ecb451c8025e15006e6ec991` | launcher 先绑定后执行、绑定失败中止、loose child 清理回归 |
 
 最终分支：`codex/hy4-windows-verification`，仅本地提交，待联审后合并。修复证据提交在 M5 之后追加，只增加 `evidence/final-fix/`，不改动被测脚本。
 
@@ -112,6 +113,14 @@
 - 子进程放入 kill-on-close job object；根进程提前退出后，墙钟预算继续覆盖 stdout/stderr 排空，只有 job 的 `ActiveProcesses=0` 才报告 `CleanupDone=true`。
 - 入口回归 10/10（新增零选择、显式双侧缺失、孤儿根进程三项），selftest 10/10，PS 5.1 与 PS 7 均通过。
 - 以本地 main `704bae85` 为共同产品基线：quick 15/15 PASS exit 0；full 1247 例，9 项双侧共同失败、0 候选独有、build PASS、internal 双侧 exit 1，网关 exit 1。M6 的 25 项旧基线失败不再适用。详见 [M7.md](M7.md) 与 `evidence/m7/`。
+
+## M8 Job 绑定时间窗（`a5b71681`）
+
+- 根进程改为 job launcher：先在执行任何用户代码前打开父进程创建的命名 kill-on-close job 并把自身加入，再启动目标；彻底消除启动到 assign 的时间窗。
+- 绑定失败（打不开 job 或自身 assign 失败）时不启动用户代码，返回 70/71，runner 记录 `CleanupScope=binding-failed`、`CleanupDone=false`、`BindingError`，门禁失败。
+- 新增 loose child（根立即退出、子进程不持有输出管道）与绑定失败两个入口回归；现有“子进程持有管道”的 orphan-root 用例继续通过。
+- 联审 repro：修前 `CleanupDone=true` 但 `ChildStillAlive=true`；修后 PS 5.1/7 均 `CleanupDone=true`、`ActiveProcessesAfter=0`、`ChildStillAlive=false`。
+- selftest 11/11、gate-regression 12/12，PS 5.1 与 PS 7 均通过。详见 [M8.md](M8.md) 与 `evidence/m8/`。
 
 ## 干净性确认
 
