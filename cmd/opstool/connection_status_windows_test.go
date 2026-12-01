@@ -344,6 +344,69 @@ func TestConnStatusCancelPreservesConfirmedHealth(t *testing.T) {
 	}
 }
 
+// 超时按有效失败处理：即使状态是 BrowseCanceled，当前目标也转离线；
+// 旧连接身份的迟到超时不得影响新目标。
+func TestConnStatusTimeoutMarksCurrentTargetOffline(t *testing.T) {
+	d, s := newConnBarWindow(t)
+	defer d.painter.release()
+	s.explorer.status = map[string]explorerHealth{}
+	store, err := assetstore.Open(filepath.Join(t.TempDir(), "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := assetstore.Record{
+		ID: core.AssetID("conn1"), Name: "1", Environment: core.EnvTesting,
+		Driver: core.DriverMSSQL, Host: "127.0.0.1", Port: 1433, Database: "IcsHis6",
+		CredentialRef: "cred1",
+	}
+	if err := store.Save(old); err != nil {
+		t.Fatal(err)
+	}
+	d.live = &liveWorkbench{assets: store}
+	d.reloadLiveAssets()
+	publishConnHealthEvent(t, d, s, ptrTarget(old.Target()), core.BrowseReady, nil)
+	if !d.statusBarConnState().Online {
+		t.Fatal("fixture must start online")
+	}
+
+	// browse.Service.finish 把 ErrTimeout 也映射为 BrowseCanceled 状态。
+	publishConnHealthEvent(t, d, s, ptrTarget(old.Target()), core.BrowseCanceled,
+		core.NewError(core.ErrTimeout, "browse.run", "connection probe timed out", nil))
+	if st := d.statusBarConnState(); st.Online {
+		t.Fatalf("current-target timeout left connection green: %+v", st)
+	}
+
+	// 取消仍保留已确认的离线状态。
+	publishConnHealthEvent(t, d, s, ptrTarget(old.Target()), core.BrowseCanceled,
+		core.NewError(core.ErrCanceled, "browse.run", "user canceled", nil))
+	if st := d.statusBarConnState(); st.Online {
+		t.Fatalf("cancel after timeout changed confirmed offline: %+v", st)
+	}
+
+	// 新目标成功恢复在线后，旧身份的迟到超时必须被忽略。
+	updated := old
+	updated.Host = "127.0.0.2"
+	if err := store.Save(updated); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadLiveAssets()
+	publishConnHealthEvent(t, d, s, ptrTarget(updated.Target()), core.BrowseReady, nil)
+	if !d.statusBarConnState().Online {
+		t.Fatal("new target success did not enable online")
+	}
+	publishConnHealthEvent(t, d, s, ptrTarget(old.Target()), core.BrowseCanceled,
+		core.NewError(core.ErrTimeout, "browse.run", "late old target timed out", nil))
+	if st := d.statusBarConnState(); !st.Online {
+		t.Fatalf("late old-target timeout changed new target health: %+v", st)
+	}
+	// 新目标自己的超时仍然转离线。
+	publishConnHealthEvent(t, d, s, ptrTarget(updated.Target()), core.BrowseCanceled,
+		core.NewError(core.ErrTimeout, "browse.run", "new target timed out", nil))
+	if st := d.statusBarConnState(); st.Online {
+		t.Fatalf("new-target timeout left connection green: %+v", st)
+	}
+}
+
 func TestStatusBarFollowsActiveTab(t *testing.T) {
 	d, s := newConnBarWindow(t)
 	conn1Text := "1 (127.0.0.1:1433) · IcsHis6"

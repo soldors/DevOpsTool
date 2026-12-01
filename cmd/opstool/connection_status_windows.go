@@ -166,17 +166,23 @@ func (d *nativeWindow) pruneSessionConnectionHealth(s *session) {
 // applyExplorerHealth 把一次对象浏览终态写入连接健康。
 //
 // 语义：
-//   - 取消（用户取消或被新请求替代）不改变最近一次已确认的健康状态；
+//   - 用户取消或被新请求替代（ErrCanceled）不改变最近一次已确认的健康状态；
+//   - 超时按交付约定视为当前目标的有效连接失败并转为离线，
+//     即使 browse.Service 把 ErrTimeout 也映射成 BrowseCanceled 状态；
 //   - 失败携带的冻结目标身份必须与当前连接身份一致，迟到的旧目标事件不得
-//     让新目标显示在线；
+//     改变新目标健康；
 //   - 只有有效成功/失败才更新健康。
 func (d *nativeWindow) applyExplorerHealth(s *session, assetID string, ev core.Event, started time.Time, hadStart bool) {
 	if d == nil || s == nil || assetID == "" {
 		return
 	}
 	state := core.BrowseState(ev.State)
-	if state == core.BrowseCanceled || (ev.Err != nil && ev.Err.Kind == core.ErrCanceled) {
-		// 取消/替代不是连接结论：保留最近一次已确认的在线或离线状态。
+	if ev.Err != nil && ev.Err.Kind == core.ErrCanceled {
+		// 用户取消/请求被替代不是连接结论：保留最近一次已确认的在线或离线状态。
+		return
+	}
+	if state == core.BrowseCanceled && ev.Err == nil {
+		// 无错误且状态为 canceled 的上报同样按取消处理。
 		return
 	}
 	if ev.Err == nil && state != core.BrowseReady {
