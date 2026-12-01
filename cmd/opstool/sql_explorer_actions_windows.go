@@ -598,6 +598,36 @@ func writeExplorerDefinition(path, text string) error {
 	return windows.MoveFileEx(from, to, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
 }
 
+type explorerNodeHitKind int
+
+const (
+	explorerNodeHitOutside explorerNodeHitKind = iota
+	explorerNodeHitEmpty
+	explorerNodeHitNode
+)
+
+// hitTestNode 严格校验对象树数据区，越界返回 Outside，绝不钳位到尾节点。
+func (d *nativeWindow) hitTestNode(content wapi.RECT, clientX, clientY int32) (string, explorerNodeHitKind) {
+	contentW := content.Right - content.Left - d.px(10) // 扣除右侧 SlimScroll 轨道
+	contentH := content.Bottom - content.Top
+	localX, localY := clientX-content.Left, clientY-content.Top
+	if localX < 0 || localX >= contentW || localY < 0 || localY >= contentH {
+		return "", explorerNodeHitOutside
+	}
+	hit, ok := d.hits.at(clientX, clientY)
+	if !ok {
+		return "", explorerNodeHitEmpty
+	}
+	switch hit.action.kind {
+	case "explorer-node", "explorer-menu", "explorer-select-conn", "explorer-fav", "explorer-hist":
+		return hit.action.a, explorerNodeHitNode
+	case "explorer-scroll-v", "explorer-scroll-h", "explorer-scroll-v-page", "explorer-scroll-h-page",
+		"explorer-resize", "explorer-tab":
+		return "", explorerNodeHitOutside
+	}
+	return "", explorerNodeHitEmpty
+}
+
 func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 	if !d.hasSQLExplorer() || d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt {
 		return false
@@ -614,6 +644,19 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 		s = d.emptyExplorer
 	}
 	point := wapi.POINT{X: msgX(lParam), Y: msgY(lParam)}
+	if right {
+		content := d.v4VisibleContent(d.layout.sidebar, s)
+		_, kind := d.hitTestNode(content, point.X, point.Y)
+		if kind == explorerNodeHitOutside {
+			return false
+		}
+		if kind == explorerNodeHitEmpty {
+			screen := point
+			wapi.ClientToScreen(d.hwnd, &screen)
+			d.openBlankExplorerMenu(s, screen.X, screen.Y)
+			return true
+		}
+	}
 	h, ok := d.hits.at(point.X, point.Y)
 	if !ok {
 		if right && inside(d.layout.sidebar, point.X, point.Y) {
@@ -625,11 +668,16 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 		return false
 	}
 	if right {
+		switch h.action.kind {
+		case "explorer-node", "explorer-menu", "explorer-select-conn", "explorer-fav", "explorer-hist":
+		default:
+			return false
+		}
 		n := s.explorer.nodes[h.action.a]
 		if n == nil && h.action.a != "" {
 			rootID := explorerRootID(h.action.a)
 			n = s.explorer.nodes[rootID]
-			if n == nil {
+			if n == nil && h.action.kind != "explorer-node" {
 				label := h.action.a
 				if ast := d.app.assetFor(h.action.a); ast != nil {
 					label = ast.name

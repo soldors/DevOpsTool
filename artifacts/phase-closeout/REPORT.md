@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `FAF65CC3307533F795FDCD1435A32C7DD403E9194BD79F1EB300163B8D2965F2`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `ABA9F771E83AE9BAF8AFF28FF0F2D1BA3661DDED8B3716A1F17E2149CB2867DD`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `AC6D88F7E47714542C86D6B21A6B3FF54B253A1F05577C6BB6EF8A5B2F68AA09`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `2FA6AEEFDC51EF97DFC338087A5538272CE8ED91DD781ABF0793D64F56678426`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -436,6 +436,50 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
 - 相关回归通过：主题切换、Scintilla 滚动条生命周期、结果集鼠标路由、对象树滚动。
 - `go vet ./...` 0；全量 `go test ./...` 仍为 15 项既有基线失败，无新增；
   amd64/386 构建与双冒烟通过。
+
+## 右键串台修复 v36
+
+实现提交：`596bf667`（`Route right-click menus by panel and bound explorer hit tests`）。
+
+- 新增 `unpackPointInt16` / `packPoint16`，`WM_CONTEXTMENU` 屏幕坐标先
+  `ScreenToClient`，`WM_RBUTTONUP` 客户区坐标再 `ClientToScreen`，负坐标
+  多显示器可正确解包；`lParam == -1` 用当前焦点控件定位。
+- 新增互斥 `routeContextMenu(clientPt, screenPt)` 与 `contextPanelAt`：
+  结果表格 → 对象树数据区 → Scintilla 编辑区 → SQL 标签栏 → 右侧详情栏；
+  其余缝隙/工具栏/状态栏只关闭旧菜单，绝不兜底到对象树。
+- `WM_RBUTTONUP` 在 SQL 模块统一消费并 `return 0`，阻断
+  `DefWindowProc → WM_CONTEXTMENU` 冒泡；`WM_CONTEXTMENU` 作为键盘/系统路径
+  再走同一路由，避免重复弹窗。
+- 对象树 `hitTestNode` 严格双轴校验：扣除右侧滚动条轨道，越界返回
+  `HitOutside`，末行下方返回 `HitEmpty`，不钳位到尾节点；`onExplorerMouse`
+  仅接受真实对象树 action，禁止用任意 cell action 伪造节点菜单。
+- 结果集右键：滚动条轨道/交汇块直接消费；列头走列菜单；数据单元格走结果
+  菜单并保持已有矩形选区；不再调用 `onExplorerMouse`。
+- 新增 `TestUnpackPointInt16Negative`、`TestContextPanelMutualExclusion`、
+  `TestExplorerHitTestRejectsOutOfBounds`、`TestRouteContextMenuResultDoesNotOpenExplorer`。
+- 既有右键/主题/滚动条相关用例通过；`go vet ./...` 0；全量 `go test ./...`
+  为 15 项既有基线失败，无新增；amd64/386 构建与双冒烟通过。
+
+## 结果菜单选区与快照归属 v37
+
+实现提交：`9677e9c7`（`Bind result context menus to selection and result snapshot`）。
+
+- `WM_CONTEXTMENU` 键盘路径（-1 / Shift+F10 / 菜单键）现在走
+  `routeContextMenuSource(..., keyboard=true)`；结果表格有焦点且已有选区时
+  锚定当前选中单元格，并以 `preserveSelection=true` 打开结果菜单，不改
+  `selMode/selRow/selCol/selected`。
+- 鼠标在选区外右键仍保留先选中点击单元格的既有行为。
+- 结果菜单与列菜单记录打开时的 `resultSnapshot + resultTab + session`；
+  执行任意动作前复核，快照替换或视图切换后直接拒绝，旧菜单不能复制/查看/导出
+  新结果。
+- 切换标签、关闭标签、结果视图切换、`evtResult` 替换结果时主动关闭旧菜单。
+- `explorerMenuState` 新增 `resultBound/result/resultTab` 归属字段。
+- 新增 `TestContextRouteHandoffKeyboardPreservesGridSelection`、
+  `TestContextRouteHandoffOpenMenuCannotCopyReplacementResult`、
+  `TestResultMenuActionRefusesReplacedSnapshotWithoutClose`；
+  原有四条右键路由测试继续通过。
+- 滚动条、主题、结果集鼠标路由与对象树滚动相关用例通过；`go vet ./...` 0；
+  全量 `go test ./...` 为 15 项既有基线失败，无新增；amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 

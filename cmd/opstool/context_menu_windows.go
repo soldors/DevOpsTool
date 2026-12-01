@@ -131,21 +131,28 @@ func (d *nativeWindow) toggleLineComment(pane *editor.Pane) {
 
 // showResultContextMenu 结果集右键菜单。
 func (d *nativeWindow) showResultContextMenu(x, y int32) {
+	d.showResultContextMenuPreserveSelection(x, y, false)
+}
+
+func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preserveSelection bool) {
 	s := d.app.currentSession()
 	if s == nil || s.result == nil {
 		return
 	}
-	hit, ok := d.hits.at(x, y)
-	if ok && hit.action.kind == "cell" {
-		if col := d.columnIndexByKey(s.result, hit.action.a); col >= 0 {
-			r0, r1, c0, c1, hasSel := d.selectedBounds(s)
-			insideSel := hasSel && hit.action.n >= r0 && hit.action.n <= r1 && col >= c0 && col <= c1
-			if !insideSel {
-				s.view.selMode = selCell
-				s.view.selAnchorRow, s.view.selAnchorCol = hit.action.n, col
-				s.view.selRow, s.view.selCol = hit.action.n, col
-				s.view.selected = hit.action.n
-				d.invalidate()
+	snapshot := s.result
+	resultTab := s.view.resultTab
+	if !preserveSelection {
+		if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "cell" {
+			if col := d.columnIndexByKey(snapshot, hit.action.a); col >= 0 {
+				r0, r1, c0, c1, hasSel := d.selectedBounds(s)
+				insideSel := hasSel && hit.action.n >= r0 && hit.action.n <= r1 && col >= c0 && col <= c1
+				if !insideSel {
+					s.view.selMode = selCell
+					s.view.selAnchorRow, s.view.selAnchorCol = hit.action.n, col
+					s.view.selRow, s.view.selCol = hit.action.n, col
+					s.view.selected = hit.action.n
+					d.invalidate()
+				}
 			}
 		}
 	}
@@ -169,7 +176,7 @@ func (d *nativeWindow) showResultContextMenu(x, y int32) {
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
 	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
-		if d.app.currentSession() != s {
+		if d.app.currentSession() != s || s.result != snapshot || s.view.resultTab != resultTab {
 			return
 		}
 		switch kind {
@@ -195,6 +202,8 @@ func (d *nativeWindow) showResultContextMenu(x, y int32) {
 			d.exportResultInsert()
 		}
 	})
+	d.explorerMenu.resultBound, d.explorerMenu.result, d.explorerMenu.resultTab = true, snapshot, resultTab
+	d.explorerMenu.session = s.id
 }
 
 func (d *nativeWindow) columnIndexByKey(res *resultSnapshot, key string) int {
@@ -215,6 +224,8 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 	if s == nil || s.result == nil {
 		return
 	}
+	snapshot := s.result
+	resultTab := s.view.resultTab
 	hit, ok := d.hits.at(x, y)
 	if !ok || hit.action.kind != "grid-col" {
 		return
@@ -237,7 +248,7 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
 	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
-		if d.app.currentSession() != s {
+		if d.app.currentSession() != s || s.result != snapshot || s.view.resultTab != resultTab {
 			return
 		}
 		switch kind {
@@ -263,4 +274,6 @@ func (d *nativeWindow) showColumnContextMenu(x, y int32) {
 			}
 		}
 	})
+	d.explorerMenu.resultBound, d.explorerMenu.result, d.explorerMenu.resultTab = true, snapshot, resultTab
+	d.explorerMenu.session = s.id
 }

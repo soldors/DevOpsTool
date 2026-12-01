@@ -42,6 +42,9 @@ type explorerMenuState struct {
 	nodeID       string
 	assetID      string
 	session      int
+	resultBound  bool
+	result       *resultSnapshot
+	resultTab    int
 	subHwnd      uintptr
 	subItems     []explorerMenuEntry
 	subRect      wapi.RECT

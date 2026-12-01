@@ -262,15 +262,18 @@ func (d *nativeWindow) gridScrollbarHit(s *session, x, y int32) (*SlimScrollBarC
 
 // gridScrollbarArea 判断是否落在三条轨道几何内（无论内容是否可滚）。
 func (d *nativeWindow) gridScrollbarArea(s *session, x, y int32) bool {
-	if s == nil || s.view.gridVBar == nil || s.view.gridHBar == nil {
+	if s == nil {
 		return false
 	}
 	v, h := s.view.gridVBar, s.view.gridHBar
-	if v.Track.Right > v.Track.Left && inside(v.Track, x, y) {
+	if v != nil && v.Track.Right > v.Track.Left && inside(v.Track, x, y) {
 		return true
 	}
-	if h.Track.Bottom > h.Track.Top && inside(h.Track, x, y) {
+	if h != nil && h.Track.Bottom > h.Track.Top && inside(h.Track, x, y) {
 		return true
+	}
+	if v == nil || h == nil {
+		return false
 	}
 	corner := wapi.RECT{Left: v.Track.Left, Top: h.Track.Top, Right: v.Track.Right, Bottom: h.Track.Bottom}
 	return inside(corner, x, y)
