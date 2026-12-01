@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `E4E7A146A56BCA455A6A78CA7C9DD55BEA989B1A252CA541E8C65629CD8A3734`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `F84C18F079E1F0FAE554D7D514D1345ED494543DC68F7B8273F9203BCA123667`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `83BD8A5EB1C0A46005AA53599C248044AE271C86E552ACC914E55FAB8B98BED4`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `B1A3F8436A4CC2C3B40CA7D9F5C678283F635A991222835831E200E018129913`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -534,6 +534,31 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   `TestExplorerEmptyServerStatusDoesNotPanic`、`TestExplorerSearchClickFocusesAndFilters`、
   `TestExplorerEmptyTopAndBottomControls`、`TestExplorerMenuClickClosesBeforeCallback`、
   `TestExplorerEmptyCollapseKeepsDefaultDatabase`。
+- `go vet ./...` 0；全量 `go test ./...` 为 15 项既有基线失败，无新增；
+  amd64/386 构建与双冒烟通过。
+
+## 收藏与 SQL 历史持久化 v40
+
+实现提交：`69a355f7`（`Add persistent favorites and SQL history stores`）。
+
+- 新增独立零 CGO `internal/sqlstore`：
+  - `FavoritesStore`：`favorites.json`，version 1、对象五元组去重、
+    `IsObjectFavorited/ToggleObjectFavorite`、置顶与 `max(LastUsed,Updated,Created)` 排序、
+    tmp + Sync + Rename 原子写。
+  - `SQLHistoryStore`：`sql_history.jsonl` 追加、坏行跳过、64KB 截断标记、
+    2500→2000 原子压缩、删除/清空重写。
+- 启动时 `loadSQLStores` 加载收藏与历史，并回填各会话历史视图。
+- 对象树收藏切换写入 Store；工具栏「保存片段」在写本地 `.sql` 的同时写入
+  `FavoriteKindSnippet`；历史执行入口写入 JSONL。
+- 收藏页签改为读取持久化对象节点 + SQL 片段，片段行支持置顶/标题/方言预览；
+  点击片段在 0 标签新建标签、有标签时按光标插入。
+- 历史双击改为新建干净标签回填，不自动执行；不修改当前标签绑定。
+- `insertIntoEditor` 改为 `Selection + UndoGroup(ReplaceRange)`，插入不覆盖全文，
+  Ctrl+Z 单步撤回。
+- 搜索框在对象/收藏/历史三页签动态占位符；三页签各自保存/恢复搜索词；
+  收藏/历史仅本地过滤，不再误触发对象远端搜索。
+- 新增 `internal/sqlstore` 测试：原子持久化/去重/排序、JSONL 坏行、64KB 截断、
+  2500→2000 压缩与清空；应用侧新增收藏/历史落盘回归。
 - `go vet ./...` 0；全量 `go test ./...` 为 15 项既有基线失败，无新增；
   amd64/386 构建与双冒烟通过。
 
