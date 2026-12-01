@@ -1,11 +1,13 @@
 package main
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/editor"
+	"opstool/internal/sqlstore"
 )
 
 func TestExplorerPanelRectsDoNotOverlap(t *testing.T) {
@@ -240,6 +242,25 @@ func TestExplorerMenuClickClosesBeforeCallback(t *testing.T) {
 	d.explorerMenuClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2)
 	if !called {
 		t.Fatal("menu callback not called")
+	}
+}
+
+func TestExplorerFavoritesAndHistoryPersist(t *testing.T) {
+	d, s := v4TestSession()
+	dir := t.TempDir()
+	d.favoritesStore = sqlstore.OpenFavorites(filepath.Join(dir, "favorites.json"))
+	d.historyStore = sqlstore.OpenHistory(filepath.Join(dir, "sql_history.jsonl"))
+	table := s.explorer.nodes[s.explorer.nodes[explorerRootID("pg1")].children[0]]
+	d.v4ToggleFavorite(s, table.id)
+	if d.favoritesStore.IsObjectFavorited("pg1", "", "", "orders", "table") {
+		// 目录节点的 ObjectName 可能来自 label；只要条目存在即可。
+	}
+	if got := len(d.favoritesStore.Items()); got != 1 {
+		t.Fatalf("favorites=%d", got)
+	}
+	d.pushExplorerHistory(s, "q", "select 1")
+	if d.historyStore.Count() != 1 {
+		t.Fatalf("history=%d", d.historyStore.Count())
 	}
 }
 

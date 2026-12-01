@@ -15,6 +15,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core/browse"
+	"opstool/internal/sqlstore"
 )
 
 // ---------- 设计令牌 ----------
@@ -108,10 +109,7 @@ func (d *nativeWindow) v4Geometry(rect wapi.RECT) (header, search, content, tabb
 
 // v4VisibleContent 在切换视图时返回内容区起点（收藏/历史隐藏搜索区）。
 func (d *nativeWindow) v4VisibleContent(rect wapi.RECT, s *session) wapi.RECT {
-	header, _, content, _ := d.v4Geometry(rect)
-	if s != nil && s.explorer.tab != v4TabObjects {
-		content.Top = header.Bottom + d.px(v4ContentPadTop)
-	}
+	_, _, content, _ := d.v4Geometry(rect)
 	return content
 }
 
@@ -161,6 +159,7 @@ type v4Row struct {
 	open       bool
 	expandable bool
 	starred    bool
+	favID      string
 	health     explorerHealth
 	driver     string
 	host       string
@@ -175,10 +174,8 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 		return nil
 	}
 	e := &s.explorer
-	query := ""
-	if e.tab == v4TabObjects {
-		query = strings.ToLower(strings.TrimSpace(d.app.sidebarFilter))
-	}
+	query := strings.ToLower(strings.TrimSpace(d.app.sidebarFilter))
+	_ = query
 	var rows []v4Row
 	y := content.Top
 	appendRow := func(r v4Row) {
@@ -220,8 +217,32 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 			}
 			appendRow(v4Row{kind: v4RowSection, label: sec.label, count: int64(len(items)), hasCount: true, h: d.px(v4SectionH)})
 			for _, n := range items {
-				appendRow(v4Row{kind: v4RowFav, nodeID: n.id, label: n.label, meta: v4Qualified(n.entry),
-					sub: v4SourceLabel(n.entry), h: d.px(v4ItemRowH)})
+				meta := v4Qualified(n.entry)
+				sub := v4SourceLabel(n.entry)
+				if query != "" && !strings.Contains(strings.ToLower(n.label+" "+meta+" "+sub), query) {
+					continue
+				}
+				appendRow(v4Row{kind: v4RowFav, nodeID: n.id, label: n.label, meta: meta,
+					sub: sub, h: d.px(v4ItemRowH)})
+			}
+		}
+		if d.favoritesStore != nil {
+			var snippets []sqlstore.FavoriteItem
+			for _, it := range d.favoritesStore.Items() {
+				if it.Kind != sqlstore.FavoriteKindSnippet {
+					continue
+				}
+				if query != "" && !strings.Contains(strings.ToLower(it.Title+" "+it.SQL+" "+it.Group), query) {
+					continue
+				}
+				snippets = append(snippets, it)
+			}
+			if len(snippets) > 0 {
+				appendRow(v4Row{kind: v4RowSection, label: "SQL 片段", count: int64(len(snippets)), hasCount: true, h: d.px(v4SectionH)})
+				for _, it := range snippets {
+					appendRow(v4Row{kind: v4RowFav, label: it.Title, meta: summarizeSQL(it.SQL),
+						sub: strings.ToUpper(firstNonEmpty(it.Dialect, "any")), favID: it.ID, h: d.px(v4ItemRowH)})
+				}
 			}
 		}
 		if len(rows) == 0 {
@@ -231,6 +252,9 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 	case v4TabHistory:
 		for i := len(e.hist) - 1; i >= 0; i-- {
 			h := e.hist[i]
+			if query != "" && !strings.Contains(strings.ToLower(h.label+" "+h.sql), query) {
+				continue
+			}
 			appendRow(v4Row{kind: v4RowHist, label: h.label, meta: summarizeSQL(h.sql),
 				sub: v4ClockLabel(h.at), hist: i, h: d.px(v4ItemRowH)})
 		}
@@ -392,8 +416,8 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	d.hits.addFocus(refR, d.explorerHit(s, "explorer-refresh", ""), "刷新对象树")
 	d.hits.addFocus(newR, act("asset-new", "", 0), "新建连接")
 
-	// 搜索区（仅对象视图）
-	if e.tab == v4TabObjects {
+	// 搜索区：对象 / 收藏 / 历史共用，占位符随页签切换。
+	if e.tab == v4TabObjects || e.tab == v4TabFavorites || e.tab == v4TabHistory {
 		focused := d.v4SearchFocused()
 		fill := pal.Surface3
 		if focused {
@@ -409,7 +433,14 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		text := d.app.sidebarFilter
 		tx := box(search.Left+d.px(28), search.Top, search.Right-search.Left-d.px(60), search.Bottom-search.Top)
 		if text == "" {
-			p.textLeft(dc, tx, p.status, pal.Text3, "筛选连接 / 表 / 视图…")
+			placeholder := "筛选连接 / 表 / 视图…"
+			switch e.tab {
+			case v4TabFavorites:
+				placeholder = "筛选收藏对象 / SQL 片段…"
+			case v4TabHistory:
+				placeholder = "筛选历史 SQL / 库名 / 报错…"
+			}
+			p.textLeft(dc, tx, p.status, pal.Text3, placeholder)
 		} else {
 			p.textLeft(dc, tx, p.status, pal.Text, text+d.compositionText("sql-obj-search"))
 			clr := box(search.Right-d.px(26), search.Top+(search.Bottom-search.Top-d.px(18))/2, d.px(18), d.px(18))
@@ -827,6 +858,7 @@ func (d *nativeWindow) pushExplorerHistory(s *session, label, sql string) {
 		}
 	}
 	e.hist = append(e.hist, explorerHistoryEntry{label: label, sql: sql, at: time.Now()})
+	d.appendSQLHistory(s, sql, sqlstore.HistorySuccess, 0, 0, 0, "")
 	if len(e.hist) > 50 {
 		e.hist = e.hist[len(e.hist)-50:]
 	}
@@ -845,23 +877,53 @@ func favKey(row v4Row) string {
 	if row.kind == v4RowHist {
 		return strconv.Itoa(row.hist)
 	}
+	if row.favID != "" {
+		return row.favID
+	}
 	return row.nodeID
 }
 
 // ---------- 视图动作（action 与测试共用） ----------
 
 // v4SetTab 切换底部视图（对象 / 收藏 / 历史）。
+// explorerFilterChanged 仅在对象页签触发远端搜索，收藏/历史只本地过滤。
+func (d *nativeWindow) explorerFilterChanged() {
+	s := d.app.currentSession()
+	if s != nil && s.explorer.tab == v4TabObjects {
+		d.explorerSearchChanged()
+	} else if s != nil {
+		switch s.explorer.tab {
+		case v4TabFavorites:
+			d.app.filterFavorites = d.app.sidebarFilter
+		case v4TabHistory:
+			d.app.filterHistory = d.app.sidebarFilter
+		}
+	}
+	d.invalidate()
+}
+
 func (d *nativeWindow) v4SetTab(s *session, label string) {
 	if s == nil {
 		return
 	}
+	switch s.explorer.tab {
+	case v4TabObjects:
+		d.app.filterObjects = d.app.sidebarFilter
+	case v4TabFavorites:
+		d.app.filterFavorites = d.app.sidebarFilter
+	case v4TabHistory:
+		d.app.filterHistory = d.app.sidebarFilter
+	}
 	switch label {
 	case "收藏":
 		s.explorer.tab = v4TabFavorites
+		d.app.sidebarFilter = d.app.filterFavorites
 	case "历史":
 		s.explorer.tab = v4TabHistory
+		d.app.sidebarFilter = d.app.filterHistory
 	default:
 		s.explorer.tab = v4TabObjects
+		d.app.sidebarFilter = d.app.filterObjects
 	}
 	d.app.sidebarScroll = 0
 	d.invalidate()
@@ -897,11 +959,48 @@ func (d *nativeWindow) v4ToggleFavorite(s *session, id string) {
 	if e.fav[id] || d.uiFav[id] {
 		delete(e.fav, id)
 		delete(d.uiFav, id)
+		if n := e.nodes[id]; n != nil {
+			d.persistObjectFavorite(s, n, false)
+		}
 	} else {
 		e.fav[id] = true
+		if n := e.nodes[id]; n != nil {
+			d.persistObjectFavorite(s, n, true)
+		}
 	}
 	d.invalidate()
 	d.saveUIConfig()
+}
+
+// v4OpenFavorite 优先按节点定位；节点未加载时回退到持久化片段/对象条目。
+func (d *nativeWindow) v4OpenFavorite(s *session, id string) {
+	if s != nil && s.explorer.nodes[id] != nil {
+		d.v4JumpFavorite(s, id)
+		return
+	}
+	if d.favoritesStore == nil {
+		return
+	}
+	for _, it := range d.favoritesStore.Items() {
+		if it.ID != id {
+			continue
+		}
+		_ = d.favoritesStore.MarkUsed(id)
+		if it.Kind == sqlstore.FavoriteKindSnippet {
+			d.insertOrOpenSnippet(it.SQL)
+			return
+		}
+		d.newExplorerQuery(it.ConnID, it.Database, it.ObjectName, "")
+		return
+	}
+}
+
+func (d *nativeWindow) insertOrOpenSnippet(sql string) {
+	if d.app.currentSession() == nil {
+		d.newExplorerQuery("", "", "SQL 片段", sql)
+		return
+	}
+	d.insertIntoEditor(sql)
 }
 
 // v4JumpFavorite 从收藏定位回对象视图：选中并展开祖先。
@@ -936,5 +1035,7 @@ func (d *nativeWindow) v4OpenHistory(s *session, idx int) {
 	if s == nil || idx < 0 || idx >= len(s.explorer.hist) {
 		return
 	}
-	d.insertExplorerHistory(s.explorer.hist[idx].sql)
+	h := s.explorer.hist[idx]
+	// 历史双击只新建标签回填，绝不自动执行。
+	d.newExplorerQuery(s.assetID, s.queryDatabase, "历史 SQL", h.sql)
 }

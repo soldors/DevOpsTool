@@ -158,7 +158,7 @@ func (d *nativeWindow) explorerAction(a action) {
 		d.v4ToggleFavorite(s, a.a)
 		return
 	case "explorer-fav":
-		d.v4JumpFavorite(s, a.a)
+		d.v4OpenFavorite(s, a.a)
 		return
 	case "explorer-hist":
 		idx, err := strconv.Atoi(a.a)

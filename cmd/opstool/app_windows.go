@@ -252,6 +252,8 @@ type appState struct {
 	nextID    int
 	history   []historyEntry
 	statusMsg string
+	// 对象树/收藏/历史各自独立搜索词
+	filterObjects, filterFavorites, filterHistory string
 	// 全局只允许一条运行任务。
 	runningSession int
 	// 详情抽屉

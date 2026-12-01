@@ -13,6 +13,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core"
+	"opstool/internal/sqlstore"
 )
 
 // recordQueryDuration 记录一次真实执行耗时（最多保留 12 次）。
@@ -268,6 +269,18 @@ func (d *nativeWindow) saveCurrentSnippet() {
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 		d.setToast("保存片段失败：" + err.Error())
 		return
+	}
+	if d.favoritesStore != nil {
+		title := firstNonEmpty(strings.TrimSpace(strings.SplitN(text, "\n", 2)[0]), strings.TrimSuffix(s.name, ".sql"))
+		dialect := "any"
+		if a := d.app.assetFor(s.assetID); a != nil && a.driver != "" {
+			dialect = strings.ToLower(a.driver)
+		}
+		_ = d.favoritesStore.Upsert(sqlstore.FavoriteItem{
+			Kind: sqlstore.FavoriteKindSnippet, Title: title, Group: "未分组",
+			Dialect: dialect, SQL: text,
+			ConnID: s.assetID, ConnName: d.nodeAssetName(s.assetID), Database: s.queryDatabase,
+		})
 	}
 	// 保存后刷新基线：标签恢复干净，并记录来源为已保存片段。
 	full := text

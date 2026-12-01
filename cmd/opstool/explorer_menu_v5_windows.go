@@ -280,6 +280,11 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		}})
 		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert})
 		sec("快捷")
+		favLabel := "加入收藏"
+		if s != nil && (s.explorer.fav[n.id] || d.uiFav[n.id]) {
+			favLabel = "取消收藏"
+		}
+		add(explorerMenuEntry{label: favLabel, kind: "toggle-fav", icon: menuIconStar})
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制表名", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制全限定名", kind: "copy-qualified", icon: menuIconCopy},
@@ -1211,11 +1216,8 @@ func (d *nativeWindow) insertIntoEditor(text string) {
 		d.setToast("请先打开查询标签")
 		return
 	}
-	cur := pane.GetText()
-	if cur != "" && !strings.HasSuffix(cur, "\n") {
-		cur += "\n"
-	}
-	pane.SetText(cur + text + "\n")
+	start, end := pane.Selection()
+	pane.UndoGroup(func() { pane.ReplaceRange(start, end, text) })
 	d.setToast("已插入到编辑器")
 }
 
