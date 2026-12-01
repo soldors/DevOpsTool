@@ -453,7 +453,7 @@ func (d *nativeWindow) activateSession(index int) {
 	}
 	if index != d.app.active {
 		d.endGridDrag()
-		d.endGridSelection(false)
+		d.endGridSelection(true)
 	}
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()

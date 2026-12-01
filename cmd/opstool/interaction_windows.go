@@ -40,6 +40,7 @@ const (
 var (
 	setCapture     = user32.NewProc("SetCapture")
 	releaseCapture = user32.NewProc("ReleaseCapture")
+	getCapture     = user32.NewProc("GetCapture")
 )
 
 func msgX(lParam uintptr) int32 { return int32(int16(lParam)) }
@@ -82,7 +83,7 @@ func (d *nativeWindow) gridSelectionMatches() bool {
 		s.view.page == c.page
 }
 
-// endGridSelection 作废进行中的框选手势；release 为真时归还鼠标捕获。
+// endGridSelection 作废进行中的框选手势；release 为真时归还本窗口持有的鼠标捕获。
 // 它只结束手势，不改动任何会话的选区，因此旧手势不会污染新结果。
 func (d *nativeWindow) endGridSelection(release bool) {
 	if !d.gridSelecting && d.gridSel.snapshot == nil {
@@ -91,15 +92,30 @@ func (d *nativeWindow) endGridSelection(release bool) {
 	d.gridSelecting = false
 	d.gridSel = gridSelectionCapture{}
 	if release {
-		releaseCapture.Call()
+		d.releaseGridSelectionCapture()
 	}
 	invalidateRegion(d.hwnd, &d.layout.results)
+}
+
+// releaseGridSelectionCapture 在窗口仍是本次手势的捕获持有者时立即释放，
+// 并抑制旧手势随后到达的鼠标抬起。捕获已转给其他窗口（如弹窗/右键菜单）时
+// 不介入，避免把别人的捕获释放掉。
+func (d *nativeWindow) releaseGridSelectionCapture() {
+	if d.hwnd == 0 {
+		return
+	}
+	if current, _, _ := getCapture.Call(); current != d.hwnd {
+		return
+	}
+	if ok, _, _ := releaseCapture.Call(); ok != 0 {
+		d.gridReleaseSuppress = true
+	}
 }
 
 // cancelGridSelectionForSession 在指定会话的结果被替换/关闭时结束其框选手势。
 func (d *nativeWindow) cancelGridSelectionForSession(sessionID int) {
 	if d.gridSelecting && d.gridSel.session == sessionID {
-		d.endGridSelection(false)
+		d.endGridSelection(true)
 	}
 }
 
@@ -1126,7 +1142,7 @@ func (d *nativeWindow) dispatch(a action) {
 		if s := d.app.currentSession(); s != nil {
 			if a.n != s.view.resultTab {
 				d.endGridDrag()
-				d.endGridSelection(false)
+				d.endGridSelection(true)
 				d.gridScrollbarLeaveHover()
 				d.sqlHistory = sqlHistoryState{}
 			}
@@ -1702,7 +1718,7 @@ func (d *nativeWindow) switchModule(m module) {
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()
 	// 切换模块即离开结果视图：结束进行中的框选与滚动条拖拽。
-	d.endGridSelection(false)
+	d.endGridSelection(true)
 	if d.app.module == moduleSQL && m != moduleSQL {
 		d.sqlHistory = sqlHistoryState{}
 		d.finishSQLFind()
