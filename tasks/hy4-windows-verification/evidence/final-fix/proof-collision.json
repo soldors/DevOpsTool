@@ -1,0 +1,18 @@
+{
+    "GeneratedAt":  "2026-12-01T09:11:35.2623925+08:00",
+    "CandidateHead":  "904aa80bfa9d4ed08d7a5ca7ac57628ed7a43bec",
+    "BaselineHead":  "904aa80bfa9d4ed08d7a5ca7ac57628ed7a43bec",
+    "SentinelTest":  "TestHY4CandidateOnlySentinel",
+    "Detected":  false,
+    "Error":  "collision: sentinel path already exists; original bytes preserved, proof refused",
+    "CandidateOnly":  "",
+    "BaselineOnly":  "",
+    "CommonFailures":  "",
+    "NotRun":  "",
+    "CandidateStatus":  "",
+    "BaselineStatus":  "",
+    "SentinelRemoved":  false,
+    "CandidateTreeClean":  true,
+    "ProofJsonWritten":  true,
+    "ExitCode":  2
+}

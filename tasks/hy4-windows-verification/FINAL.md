@@ -7,9 +7,10 @@
 | M1 | `af9e854b2db3c09fb7ff89b8f7a44bbd61d6df07` | 参数化入口、HEAD 校验、环境指纹、双工作树基线对账 |
 | M2 | `75efebacd7bdef6e747c2902fca198c46fd52299` | 挂起隔离、精确进程树清理、确定性夹具与 9 场景自检、对账分组 |
 | M3 | `30cb8abd827c467a67b9b93c86ff525423cf0e4f` | 双架构构建验收、PE/SHA256/smoke 证据清单 |
-| M4 | 本分支 HEAD（待联审后合并） | 可复跑验收、候选独有失败证明、最终交接 |
+| M4 | `c7a73a9aca06e3dfe8c13c921477bd3a67cdecdb` | 可复跑验收、候选独有失败证明、最终交接 |
+| M5（联审修复） | `9f4c0595ddf03baaa040b9a834133ad85d4c0027` | 假通过路径修复、入口级回归、SHA/证明安全 |
 
-最终分支：`codex/hy4-windows-verification`，仅本地提交，待联审后合并。
+最终分支：`codex/hy4-windows-verification`，仅本地提交，待联审后合并。修复证据提交在 M5 之后追加，只增加 `evidence/final-fix/`，不改动被测脚本。
 
 ## 交付物
 
@@ -51,9 +52,15 @@
 
 两个隔离工作树用主线实际用例跑同一入口，结果见 `evidence/m4/report.json`。
 
+### 最终源码 HEAD 复跑（evidence/final-fix）
+
+- quick 对账：15 例，13 pass / 1 fail / 1 skip，`CommonFailures=[TestV34UIAObjectDetailLabel]`，退出码 1。
+- full + `-IncludeBuild`：1198 例，`CommonFailures=21`、`CandidateOnly=2`（`TestV34ModalCancelOnReflow`、`TestV34ModalResultDetail`）、`Unstable=16`，退出码 3；构建验收 `buildExit=0`、`bad=0`。
+- 本机 `internal` / `go vet` 的隐藏重定向子进程退出码不可读，报告明确记为 `ExitConfirmed=false`，总门禁不返回 0。
+
 ## 双架构产物（evidence/m3）
 
-构建入口 `scripts/build.ps1`，源码 SHA `75efebacd7bdef6e747c2902fca198c46fd52299`，`buildExit=0`。
+构建入口 `scripts/build.ps1`。首次 M3 证据的源码 SHA 为 `75efebacd7bdef6e747c2902fca198c46fd52299`；联审修复后按最终源码 SHA `9f4c0595ddf03baaa040b9a834133ad85d4c0027` 重新构建，`buildExit=0`。两份产物哈希与 M3 相同，但 manifest 已绑定新的源码 SHA 与本轮新构建 mtime。
 
 | 架构 | PE Machine | 长度 | SHA256 | 冒烟 |
 | --- | --- | --- | --- | --- |
@@ -84,7 +91,7 @@
 - 短 SHA 由 Git 唯一解析，HEAD 必须等于完整 SHA；候选证明临时文件独占创建，同名冲突保留原字节并拒绝运行，`proof.json` 写失败返回 FAIL。
 - `Unstable` 仅在实际复跑且状态变化后写入。
 
-入口级回归 `scripts/verify/gate-regression.ps1` 对临时 git 夹具调用正常 `verify-windows.ps1` 入口，6/6 PASS；原 selftest 9/9 PASS；候选证明正常场景 `Detected=true`，同名冲突场景保留字节并返回 BAD_INPUT。正常双工作树对账与含构建完整档均复跑，报告、退出码、产物哈希与最终源码 HEAD 记录在 `evidence/final-fix/HASHES.md`（证据提交追加）。
+入口级回归 `scripts/verify/gate-regression.ps1` 对临时 git 夹具调用正常 `verify-windows.ps1` 入口，6/6 PASS；原 selftest 9/9 PASS；候选证明正常场景 `Detected=true`，同名冲突场景保留字节并返回 BAD_INPUT。正常双工作树对账与含构建完整档均按最终源码 SHA `9f4c0595ddf03baaa040b9a834133ad85d4c0027` 复跑；报告、退出码、完整哈希与产物哈希见 `evidence/final-fix/HASHES.md`。
 
 源码修复提交与证据提交分两步：源码提交冻结被验收工具，证据提交只追加报告和哈希，不改动被测脚本。
 

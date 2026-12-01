@@ -1,0 +1,75 @@
+{
+    "Tool":  "hy4-build-acceptance",
+    "Version":  "1.1.0",
+    "GeneratedAt":  "2026-12-01T09:17:01.1035115+08:00",
+    "SourceSHA":  "9f4c0595ddf03baaa040b9a834133ad85d4c0027",
+    "ExpectedSha":  "9f4c0595ddf03baaa040b9a834133ad85d4c0027",
+    "ResolvedSha":  "9f4c0595ddf03baaa040b9a834133ad85d4c0027",
+    "Tree":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree",
+    "BuildScript":  "scripts/build.ps1",
+    "BuildArgs":  "-GoExe C:\\Program Files\\Go\\bin\\go.exe -Arch all",
+    "GoExe":  "C:\\Program Files\\Go\\bin\\go.exe",
+    "GoVersion":  "go version go1.26.1 windows/amd64",
+    "Win7":  false,
+    "BuildStartUtc":  "2026-12-01T01:16:54.6101314Z",
+    "BuildEndUtc":  "2026-12-01T01:16:59.7004518Z",
+    "BuildExit":  0,
+    "PreExisting":  {
+                        "x86":  {
+                                    "Path":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree\\dist\\OpsTool-Demo-x86.exe",
+                                    "Length":  21872128,
+                                    "SHA256":  "BFB69E4684B33F3D0EF7ECB25AA1F01FDC57C94D19C0ED4B64DD3E10663CD006",
+                                    "LastWriteUtc":  "2026-12-01T01:08:12.6568831Z"
+                                },
+                        "x64":  {
+                                    "Path":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree\\dist\\OpsTool-Demo-x64.exe",
+                                    "Length":  24205312,
+                                    "SHA256":  "AA5075FA5F41DAC7C9AC289A966A2103A8D090304A27EDD3B9A442EB11E1F05F",
+                                    "LastWriteUtc":  "2026-12-01T01:08:10.1474574Z"
+                                }
+                    },
+    "Artifacts":  [
+                      {
+                          "Arch":  "x64",
+                          "Path":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree\\dist\\OpsTool-Demo-x64.exe",
+                          "Fresh":  true,
+                          "Machine":  "0x8664",
+                          "ExpectedMachine":  "0x8664",
+                          "Length":  24205312,
+                          "SHA256":  "AA5075FA5F41DAC7C9AC289A966A2103A8D090304A27EDD3B9A442EB11E1F05F",
+                          "LastWriteUtc":  "2026-12-01T01:16:57.0150570Z",
+                          "PreExistingSHA256":  "AA5075FA5F41DAC7C9AC289A966A2103A8D090304A27EDD3B9A442EB11E1F05F"
+                      },
+                      {
+                          "Arch":  "x86",
+                          "Path":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree\\dist\\OpsTool-Demo-x86.exe",
+                          "Fresh":  true,
+                          "Machine":  "0x014C",
+                          "ExpectedMachine":  "0x014C",
+                          "Length":  21872128,
+                          "SHA256":  "BFB69E4684B33F3D0EF7ECB25AA1F01FDC57C94D19C0ED4B64DD3E10663CD006",
+                          "LastWriteUtc":  "2026-12-01T01:16:59.6641917Z",
+                          "PreExistingSHA256":  "BFB69E4684B33F3D0EF7ECB25AA1F01FDC57C94D19C0ED4B64DD3E10663CD006"
+                      }
+                  ],
+    "Smoke":  [
+                  {
+                      "Arch":  "x64",
+                      "Pid":  15464,
+                      "ExitCode":  0,
+                      "ExitCodeSource":  "self-test-marker",
+                      "TimedOut":  false,
+                      "Log":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\final-head\\full-build\\full-build\\build\\smoke-x64.log",
+                      "Output":  "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+                  },
+                  {
+                      "Arch":  "x86",
+                      "Pid":  38436,
+                      "ExitCode":  0,
+                      "ExitCodeSource":  "self-test-marker",
+                      "TimedOut":  false,
+                      "Log":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\final-head\\full-build\\full-build\\build\\smoke-x86.log",
+                      "Output":  "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+                  }
+              ]
+}
