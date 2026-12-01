@@ -12,5 +12,5 @@
     --- FAIL: TestSchemaCompareIndependentReview/expression-literal-whitespace (0.00s)
     --- PASS: TestSchemaCompareIndependentReview/failed-save-preserves-destination (0.02s)
 FAIL
-FAIL	opstool/internal/core/schemacmp	0.078s
+FAIL	opstool/internal/core/schemacmp	0.067s
 FAIL

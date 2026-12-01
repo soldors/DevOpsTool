@@ -3,7 +3,10 @@
 - 工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/worktree`
 - 分支：`codex/deepseek-schema-compare-closeout`
 - 起点：`04e487d48180e1d226cbb4678d44e8a191a157a5`（Core 交接提交）
-- 本线提交：`344783617537a9fa09bb0d800f6336d5a48b3dac`（快照落盘修复）
+- 本线提交：
+  - `34478361` 快照发布前校验 + 原子拒绝覆盖
+  - `9116b691` 发布前最后一次取消复查（临时文件读回后取消）
+  - `bed77ed9` 本报告与证据
 - 本地 main：`704bae85cd72130faef63cc27c0397dbbb76351b`（未移动）
 
 ## 1. 快照落盘修复（已完成）
@@ -15,6 +18,7 @@
 
 - 发布前依次完成：结构上限、字节上限、JSON 嵌套深度、摘要复算，以及**临时文件独立读回**
   （版本/结构/深度/摘要/字节）。任一失败即删除临时文件并返回，旧目标字节保持不变。
+- 读完临时文件后、发布前再复查一次 `ctx`：读回期间发生的取消同样保留旧目标并清理临时文件。
 - `Overwrite:false` 改用原子「不覆盖」重命名（`atomicfile.Publish`）：Windows 用
   `FileRenameInfoEx` 去掉 `REPLACE_IF_EXISTS`（老内核回退 `MoveFileExW` 不带 REPLACE），
   POSIX 用硬链接；目标在检查后被其他写者抢先创建时返回 `ErrExists` 并保留对方字节。
