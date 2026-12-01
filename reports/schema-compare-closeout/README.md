@@ -2,7 +2,7 @@
 
 - 工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/worktree`
 - 任务分支：`codex/deepseek-schema-compare-closeout`
-- 接手起点：`365be401`；实现提交：`a9610001`
+- 接手起点：`365be401`；实现提交：`a9610001`（Core 交接）、`c3427bd1`（类型身份与折叠证据）
 - 本地 main：`704bae85cd72130faef63cc27c0397dbbb76351b`（未移动、未推送）
 - Core 原工作树：`04e487d4`（保持原状，未改动）
 - 隔离集成工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/integration`
@@ -35,6 +35,24 @@
   老内核回退 `MoveFileExW`；POSIX 硬链接），并发写者抢跑返回 `ErrExists` 且保留对方字节。
 - 契约文档 `docs/sql-schema-snapshot-core-contract.md` 已同步。
 
+### 1.3 类型身份与未证实折叠配对（收口修复）
+
+修前由联审 `TestSchemaCloseoutIdentityEvidence` 复现两处：
+
+- **类型归一化丢大小写**：`NormalizeType` 对整串 `ToLower`，`public."Status"` 与
+  `public."STATUS"` 被折叠成同一类型，比较判 unchanged 且结构摘要相同。
+  修复：归一化扫描引号（`"…"`、`[…]`、`'…'`）并原样保留其中内容，只对引号外做空白/括号/
+  逗号折叠与小写化；采集（`normalizeRelation`）、比较（`compareColumns`）与结构摘要
+  （`structureProjection`）共用该函数。内置类型 `INTEGER` / `integer`、
+  `numeric( 10 , 2 )` / `numeric(10,2)` 仍归一。
+- **未证实折叠配对仍报确定差异**：关系名 `Orders`/`orders` 仅按不可证明的折叠配对时，
+  列类型 `int`→`bigint` 仍标 `Proven=true`，关系被判 `modified`。
+  修复：关系配对未证实（`nameProven=false`）时，其全部成员差异降级为对照证据
+  （`Proven=false`）并把关系归 `indeterminate`；列名配对未证实（`p.proven=false`）时，
+  该列的 position/type/nullable/default/identity/computed/generated/collation/comment
+  差异同样降级。精确匹配与两侧都已证实的 CI 折叠配对保持 `modified` 与 `Proven=true`。
+- 两项均已加入常规回归 `internal/core/schemacmp/closeout_identity_test.go`。
+
 ## 2. 四条联审（常规回归，非 overlay）
 
 `go test ./internal/core/schemacmp -run '^TestSchemaCompareIndependentReview$' -v -count=1`
@@ -50,15 +68,29 @@
 Core 工作树的只读探测 3/4（仅 save 例失败，正是本线修复项）在
 `evidence/review-04e487d4-cd25993c/review-core-worktree-probe.log`。
 
+### 2.1 收口联审（常规回归，非 overlay）
+
+`go test ./internal/core/schemacmp -run 'TestCloseout' -v -count=1`
+
+| 用例 | 分支 | 集成 |
+| --- | --- | --- |
+| `TestCloseoutQuotedTypeCaseIsIdentity` | PASS | PASS |
+| `TestCloseoutUnprovenFoldPairingIsEvidence` | PASS | PASS |
+
+原始联审 `^TestSchemaCloseoutIdentityEvidence$` 修前 2/2 失败，证据
+`evidence/identity-prefix-integration.log`；修后 2/2 通过，证据 `evidence/identity-after.log`。
+该 review 文件以 overlay 形式保留（不与常规回归同名），日常回归使用上表两个用例。
+
 ## 3. 门禁
 
-### 3.1 任务分支（`a9610001`）
+### 3.1 任务分支（实现 `c3427bd1`）
 
 | 项 | 结果 |
 | --- | --- |
 | 四条联审 | 4/4 PASS |
+| 收口联审（类型身份 + 折叠证据） | 2/2 PASS |
 | `internal/core/schemacmp` + `internal/core/atomicfile` | PASS |
-| `go test ./internal/... -count=1` | 全部 ok |
+| `go test ./internal/... -count=1` | 21 包全 ok |
 | `go vet ./...` | 0 |
 | `go vet -tags live ./...` | 0 |
 | PG15 隔离 initdb 实例（`OPSTOOL_PG_LIVE=1`，9 项） | 9 PASS / 0 FAIL |
@@ -68,23 +100,23 @@ Core 工作树的只读探测 3/4（仅 save 例失败，正是本线修复项�
 
 分支产物 SHA256：
 
-- `OpsTool-Demo-x64.exe` `29D56C331E098F4B35155E633137E90E14485D8BF5AF22CED77699B983952BA1`
-- `OpsTool-Demo-x86.exe` `2CAF059E1B30F638AC1B6C5FB1D11DCE6222FE15B5EF444BC332C35F96B3AAB4`
+- `OpsTool-Demo-x64.exe` `DD7DEDEFB280CB3CA789DF6757A40DDB57E0A94F6969747DBC8AFD387C23A386`
+- `OpsTool-Demo-x86.exe` `8521FBEB0C919A915D19E30AD9890614939D87ACFC7555558A1CB9989D28000C`
 
-### 3.2 隔离集成（本地 main `704bae85` + 任务分支 `a9610001`）
+### 3.2 隔离集成（本地 main `704bae85` + 任务分支 `c3427bd1`）
 
-- 集成 merge：`c95bbc54`；双亲 `704bae85cd72130faef63cc27c0397dbbb76351b`（main）与
-  `a96100015da450410c3d4956217776827ee2d41b`（任务分支）。
-- 四条联审：4/4 PASS。
+- 集成 merge：`c07fd32a`；双亲 `704bae85cd72130faef63cc27c0397dbbb76351b`（main）与
+  `c3427bd1415ae940e29cad1c52cb9238ef7cab94`（任务分支）。
+- 四条联审：4/4 PASS；收口联审：2/2 PASS。
 - `schemacmp` + `atomicfile`：PASS；`go vet ./...`：0；`go vet -tags live ./...`：0。
-- `go test ./internal/... -count=1`：全部 ok。
+- `go test ./internal/... -count=1`：22 包全 ok。
 - PG15（9 项）与 LocalDB（11 项）真库：全 PASS。
 - amd64/386 构建成功；双产物 `-smoke -render gdi` exit 0。
 
 集成产物 SHA256：
 
-- `OpsTool-Demo-x64.exe` `B8D47E6D8558C45989A0EBA07C9C24C24AA7B6C4019968E37A57E806460DCBB1`
-- `OpsTool-Demo-x86.exe` `7207775852229157B440A854C98AF79FCBC96EAD97D578E8DC041E02F5EB2D4E`
+- `OpsTool-Demo-x64.exe` `8180AA2CC7938112880225B9BDD7CC9A80CFACE5083F958EFA7FB6CAFBE6C4E5`
+- `OpsTool-Demo-x86.exe` `9A5D731CB044A27D845B8B230288931C41B47D7400B28CD9D0415B994C5613F3`
 
 ## 4. 回归与红线
 
