@@ -7,9 +7,9 @@ package ssh
 
 import (
 	"context"
-	"fmt"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,7 +59,6 @@ func waitForTaskTerminal(t *testing.T, m *TransferManager, taskID string, timeou
 	t.Fatalf("任务 %s 未在期限内到达终态: %s", taskID, state)
 	return ""
 }
-
 
 // taskDesc 汇总任务状态与最近错误（失败信息用）。
 func taskDesc(m *TransferManager, taskID string) string {
