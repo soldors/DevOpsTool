@@ -858,65 +858,32 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case 0x007B: // WM_CONTEXTMENU（键盘右键/部分鼠标路径）
 		if d.hwnd != 0 && d.app.module == moduleSQL {
-			var pt wapi.POINT
+			var client wapi.POINT
+			var screen wapi.POINT
 			if lParam == ^uintptr(0) {
-				getCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+				client = d.contextPointFromFocus()
+				screen = client
+				wapi.ClientToScreen(d.hwnd, &screen)
 			} else {
-				pt = wapi.POINT{X: int32(int16(lParam & 0xFFFF)), Y: int32(int16((lParam >> 16) & 0xFFFF))}
+				screen = unpackPointInt16(lParam)
+				client = screen
+				screenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
 			}
-			screenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&pt)))
-			x, y := pt.X, pt.Y
-			if inside(d.layout.sidebar, x, y) {
-				d.onExplorerMouse(uintptr(uint16(x))|uintptr(uint16(y))<<16, true)
-				return 0
-			}
-			if inside(d.layout.sessionBar, x, y) {
-				d.showTabContextMenu(x, y)
-				return 0
-			}
-			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
-				if d.gridScrollbarArea(s, x, y) {
-					return 0
-				}
-				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
-					d.showColumnContextMenu(x, y)
-				} else {
-					d.showResultContextMenu(x, y)
-				}
+			if d.routeContextMenu(client, screen) {
 				return 0
 			}
 		}
 	case wapi.WM_RBUTTONUP:
-		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
-			x, y := msgX(lParam), msgY(lParam)
-			if d.gridScrollbarArea(s, x, y) {
-				return 0
-			}
+		if d.hwnd != 0 && d.app.module == moduleSQL {
+			client := unpackPointInt16(lParam)
+			screen := client
+			wapi.ClientToScreen(d.hwnd, &screen)
+			d.routeContextMenu(client, screen)
+			// 结果区右键已在统一路由内消费；return 0 阻断系统继续生成 WM_CONTEXTMENU。
+			return 0
 		}
 		if d.onExplorerMouse(lParam, true) {
 			return 0
-		}
-		if d.app.module == moduleSQL {
-			x, y := msgX(lParam), msgY(lParam)
-			if inside(d.layout.sidebar, x, y) {
-				d.onExplorerMouse(uintptr(uint16(x))|uintptr(uint16(y))<<16, true)
-				return 0
-			}
-			if inside(d.layout.sessionBar, x, y) {
-				d.showTabContextMenu(x, y)
-				return 0
-			}
-			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
-				if d.gridScrollbarArea(s, x, y) {
-					return 0
-				}
-				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
-					d.showColumnContextMenu(x, y)
-				} else {
-					d.showResultContextMenu(x, y)
-				}
-				return 0
-			}
 		}
 	case wapi.WM_LBUTTONDBLCLK:
 		if d.onExplorerMouse(lParam, false) {
