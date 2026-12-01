@@ -1,0 +1,280 @@
+=== RUN   TestV35CaptureFacts
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-2825331455/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-2825331455^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:206: PG15 server_version_num=150003 bind=127.0.0.1 port=8732
+waiting for server to shut down...... done
+server stopped
+--- PASS: TestV35CaptureFacts (11.79s)
+=== RUN   TestV35CaptureIsDeterministic
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-2621220325/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-2621220325^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:477: PG15 server_version_num=150003 bind=127.0.0.1 port=13781
+waiting for server to shut down...... done
+server stopped
+--- PASS: TestV35CaptureIsDeterministic (12.87s)
+=== RUN   TestV35CaptureTablesOnly
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-1448497416/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-1448497416^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:507: PG15 server_version_num=150003 bind=127.0.0.1 port=12433
+waiting for server to shut down....... done
+server stopped
+--- PASS: TestV35CaptureTablesOnly (12.55s)
+=== RUN   TestV35CaptureBudgets
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-3766923376/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-3766923376^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:531: PG15 server_version_num=150003 bind=127.0.0.1 port=2551
+waiting for server to shut down...... done
+server stopped
+--- PASS: TestV35CaptureBudgets (12.55s)
+=== RUN   TestV35CaptureCancelReleasesConnection
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-3425120211/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-3425120211^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:569: PG15 server_version_num=150003 bind=127.0.0.1 port=3711
+waiting for server to shut down....... done
+server stopped
+--- PASS: TestV35CaptureCancelReleasesConnection (11.90s)
+=== RUN   TestV35CaptureExpiredContext
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-1877635207/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-1877635207^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:609: PG15 server_version_num=150003 bind=127.0.0.1 port=9668
+waiting for server to shut down...... done
+server stopped
+--- PASS: TestV35CaptureExpiredContext (11.76s)
+=== RUN   TestV35CaptureTargetGuards
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-3601456575/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-3601456575^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:622: PG15 server_version_num=150003 bind=127.0.0.1 port=7250
+waiting for server to shut down....... done
+server stopped
+--- PASS: TestV35CaptureTargetGuards (12.82s)
+=== RUN   TestV35CaptureFileRoundTrip
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-815204311/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-815204311^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:665: PG15 server_version_num=150003 bind=127.0.0.1 port=10634
+waiting for server to shut down...... done
+server stopped
+--- PASS: TestV35CaptureFileRoundTrip (12.16s)
+=== RUN   TestV35CaptureScaleMetrics
+The files belonging to this database system will be owned by user "admin".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory C:/Users/admin/AppData/Local/Temp/opstool-v34-pg15-1137108050/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\15^\bin^\pg^_ctl^" -D ^"C^:^\Users^\admin^\AppData^\Local^\Temp^\opstool^-v34^-pg15^-1137108050^\pgdata^" -l logfile start
+
+waiting for server to start.... done
+server started
+    schemacmp_live_test.go:708: PG15 server_version_num=150003 bind=127.0.0.1 port=10664
+    schemacmp_live_test.go:800: V35-METRICS environment="isolated-initdb-instance" goversion="go1.26.1" os="windows" arch="amd64"
+    schemacmp_live_test.go:801: V35-METRICS scale relations=400 columns=2800 indexes=800 constraints=1000
+    schemacmp_live_test.go:803: V35-METRICS seed_elapsed_ms=9604
+    schemacmp_live_test.go:804: V35-METRICS capture_elapsed_ms=205 catalog_queries=5
+    schemacmp_live_test.go:805: V35-METRICS memory_heap_alloc_before=959200 after=6057864 delta_bytes=5098664 sys_bytes=23406840 total_alloc=22898688
+    schemacmp_live_test.go:807: V35-METRICS save_elapsed_ms=149 file_bytes=957208 stats_bytes_estimate=742200
+    schemacmp_live_test.go:808: V35-METRICS compare_elapsed_ms=5 diff_relations=0
+    schemacmp_live_test.go:809: V35-METRICS temp_residue=0 backends_after_cancel=0
+waiting for server to shut down......... done
+server stopped
+--- PASS: TestV35CaptureScaleMetrics (25.86s)
+PASS
+ok  	opstool/internal/adapters/postgres	124.303s

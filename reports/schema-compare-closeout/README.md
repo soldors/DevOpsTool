@@ -2,7 +2,7 @@
 
 - 工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/worktree`
 - 任务分支：`codex/deepseek-schema-compare-closeout`
-- 接手起点：`365be401`；实现提交：`a9610001`（Core 交接）、`c3427bd1`（类型身份与折叠证据）
+- 接手起点：`365be401`；实现提交：`a9610001`（Core 交接）、`c3427bd1`（类型身份与折叠证据）、`f0de35a0`（成员配对可信度）
 - 本地 main：`704bae85cd72130faef63cc27c0397dbbb76351b`（未移动、未推送）
 - Core 原工作树：`04e487d4`（保持原状，未改动）
 - 隔离集成工作树：`D:/Codes/DevOpsTool/.cache/deepseek-schema-compare-closeout/integration`
@@ -53,6 +53,19 @@
   差异同样降级。精确匹配与两侧都已证实的 CI 折叠配对保持 `modified` 与 `Proven=true`。
 - 两项均已加入常规回归 `internal/core/schemacmp/closeout_identity_test.go`。
 
+### 1.4 成员配对可信度：唯一约束/外键/CHECK/索引
+
+修前联审 `TestSchemaCloseoutUnprovenMemberFolds` 四项全部失败：成员名 `Member`/`member`
+仅按不可证明折叠配对时，键列、`ON DELETE`、CHECK 表达式、索引唯一性/键列仍以
+`Proven=true` 判为结构变化。
+
+修复：把 1.3 的配对可信度规则扩展到唯一约束、外键、CHECK 约束和索引。`matchByName`
+得到的成员配对 `p.proven=false` 时，该配对循环内产生的全部字段差异统一降级为
+`Proven=false`（`downgradePairEvidence`）；成员增删（未配对）与其它成员不受影响。
+同一关系里只要存在独立证实的差异（精确匹配或已证实 CI 配对），关系仍判 `modified`。
+正向用例覆盖四种成员的精确匹配与两侧 CI 折叠配对，均保持决定性判定。
+常规回归：`internal/core/schemacmp/closeout_member_fold_test.go`。
+
 ## 2. 四条联审（常规回归，非 overlay）
 
 `go test ./internal/core/schemacmp -run '^TestSchemaCompareIndependentReview$' -v -count=1`
@@ -81,14 +94,30 @@ Core 工作树的只读探测 3/4（仅 save 例失败，正是本线修复项�
 `evidence/identity-prefix-integration.log`；修后 2/2 通过，证据 `evidence/identity-after.log`。
 该 review 文件以 overlay 形式保留（不与常规回归同名），日常回归使用上表两个用例。
 
+### 2.2 成员折叠联审（常规回归，非 overlay）
+
+`go test ./internal/core/schemacmp -run 'TestCloseout' -v -count=1`
+
+| 用例 | 分支 | 集成 |
+| --- | --- | --- |
+| `TestCloseoutUnprovenMemberFoldPairingIsEvidence`（唯一键/外键/CHECK/索引） | 4/4 PASS | 4/4 PASS |
+| `TestCloseoutMemberFoldDecisivePairings`（精确 + 已证实 CI） | 8/8 PASS | 8/8 PASS |
+| `TestCloseoutMemberFoldKeepsIndependentChanges` | PASS | PASS |
+| `TestCloseoutQuotedTypeCaseIsIdentity` | PASS | PASS |
+| `TestCloseoutUnprovenFoldPairingIsEvidence` | PASS | PASS |
+
+原始联审 `^TestSchemaCloseoutUnprovenMemberFolds$` 修前 4/4 失败
+（`evidence/memberfolds-prefix-integration.log`），修后 4/4 通过
+（`evidence/memberfolds-after.log`）。
+
 ## 3. 门禁
 
-### 3.1 任务分支（实现 `c3427bd1`）
+### 3.1 任务分支（实现 `f0de35a0`）
 
 | 项 | 结果 |
 | --- | --- |
 | 四条联审 | 4/4 PASS |
-| 收口联审（类型身份 + 折叠证据） | 2/2 PASS |
+| 收口联审（类型身份 + 关系/列折叠 + 成员折叠） | 12/12 PASS |
 | `internal/core/schemacmp` + `internal/core/atomicfile` | PASS |
 | `go test ./internal/... -count=1` | 21 包全 ok |
 | `go vet ./...` | 0 |
@@ -100,14 +129,14 @@ Core 工作树的只读探测 3/4（仅 save 例失败，正是本线修复项�
 
 分支产物 SHA256：
 
-- `OpsTool-Demo-x64.exe` `DD7DEDEFB280CB3CA789DF6757A40DDB57E0A94F6969747DBC8AFD387C23A386`
-- `OpsTool-Demo-x86.exe` `8521FBEB0C919A915D19E30AD9890614939D87ACFC7555558A1CB9989D28000C`
+- `OpsTool-Demo-x64.exe` `1F04F1D0A8427172035472C50C5A840345F8A6D0A156F19DDC74B074BF4C99DE`
+- `OpsTool-Demo-x86.exe` `FD1E0FBD48E2AD46807DED8613AC13B3C68C816E64239CB005CBB1FF052B486B`
 
-### 3.2 隔离集成（本地 main `704bae85` + 任务分支 `c3427bd1`）
+### 3.2 隔离集成（本地 main `704bae85` + 任务分支 `f0de35a0`）
 
-- 集成 merge：`c07fd32a`；双亲 `704bae85cd72130faef63cc27c0397dbbb76351b`（main）与
-  `c3427bd1415ae940e29cad1c52cb9238ef7cab94`（任务分支）。
-- 四条联审：4/4 PASS；收口联审：2/2 PASS。
+- 集成 merge：`7cd0dba8`；双亲 `704bae85cd72130faef63cc27c0397dbbb76351b`（main）与
+  `f0de35a09932391fc580f6a973c986f0a64ebd8f`（任务分支）。
+- 四条联审：4/4 PASS；收口联审：12/12 PASS。
 - `schemacmp` + `atomicfile`：PASS；`go vet ./...`：0；`go vet -tags live ./...`：0。
 - `go test ./internal/... -count=1`：22 包全 ok。
 - PG15（9 项）与 LocalDB（11 项）真库：全 PASS。
@@ -115,8 +144,8 @@ Core 工作树的只读探测 3/4（仅 save 例失败，正是本线修复项�
 
 集成产物 SHA256：
 
-- `OpsTool-Demo-x64.exe` `8180AA2CC7938112880225B9BDD7CC9A80CFACE5083F958EFA7FB6CAFBE6C4E5`
-- `OpsTool-Demo-x86.exe` `9A5D731CB044A27D845B8B230288931C41B47D7400B28CD9D0415B994C5613F3`
+- `OpsTool-Demo-x64.exe` `4038F5D0F8618DA6DDD5DF7B6440170766CB15EE446429CB590E6B915B665C48`
+- `OpsTool-Demo-x86.exe` `3B59E7B8F47496078D8D9E779EC8E6193B5EA596872D3D0FE4102C810F1926BC`
 
 ## 4. 回归与红线
 
