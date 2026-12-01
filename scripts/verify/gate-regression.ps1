@@ -248,6 +248,86 @@ try {
     Check 'baseline-only-inventory-executed' $ok ("exit=$($r.Exit) baseStatus=$($r.Report.BaselineStatus.$baseOnlyTest) candStatus=$($r.Report.CandidateStatus.$baseOnlyTest) baseOnly=$(@($r.Report.Reconcile.BaselineOnly) -join ',') notSelected=$($notSelectedDetail.Trim()) reasons=$(@($r.Report.GateDecision.Reasons) -join ',')")
 } catch { Check 'baseline-only-inventory-executed' $false $_.Exception.Message }
 
+function New-RepoFixture {
+    param([string]$Name, [scriptblock]$Mutate = $null)
+    $root = Join-Path $OutputDir ("fixture-" + $Name)
+    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    Copy-Item -Path (Join-Path $template '*') -Destination $root -Recurse -Force
+    if ($null -ne $Mutate) { & $Mutate $root }
+    Invoke-Git -Repo $root -GitArgs @('init','-q')
+    Invoke-Git -Repo $root -GitArgs @('config','user.email','hy4-regression@example.invalid')
+    Invoke-Git -Repo $root -GitArgs @('config','user.name','HY4 Regression')
+    Invoke-Git -Repo $root -GitArgs @('add','-A')
+    Invoke-Git -Repo $root -GitArgs @('commit','-q','-m',("$Name fixture"))
+    $sha = (Invoke-Git -Repo $root -GitArgs @('rev-parse','HEAD')).Trim()
+    return [pscustomobject]@{ Root=$root; Sha=$sha }
+}
+
+# 8. Desktop-enabled quick with zero selected tests must fail, not pass empty.
+try {
+    $f = New-RepoFixture 'zero-selection' {
+        param($root)
+        Remove-Item -LiteralPath (Join-Path $root 'cmd/opstool/gate_test.go') -Force
+    }
+    $r = Invoke-Gate -Root $f.Root -Sha $f.Sha -Out 'zero-selection'
+    $ok = ($r.Exit -eq $script:HY4_EXIT.FAIL) -and `
+          (@($r.Report.Selection.Tests).Count -eq 0) -and `
+          (@($r.Report.CandidateRuns).Count -eq 0) -and `
+          (@($r.Report.BaselineRuns).Count -eq 0) -and `
+          (Has-Reason $r.Report 'quick-selection-empty') -and `
+          (Has-Unverified $r.Report 'quick-selection-empty')
+    Check 'quick-zero-selection-fails' $ok ("exit=$($r.Exit) selected=$(@($r.Report.Selection.Tests).Count) runs=$(@($r.Report.CandidateRuns).Count) reasons=$(@($r.Report.GateDecision.Reasons) -join ',')")
+} catch { Check 'quick-zero-selection-fails' $false $_.Exception.Message }
+
+# 9. An explicitly requested name absent on BOTH sides must fail even when the
+#    other requested tests pass.
+try {
+    $f = New-RepoFixture 'explicit-mixed'
+    $r = Invoke-Gate -Root $f.Root -Sha $f.Sha -Out 'explicit-mixed' `
+        -Extra @{ Tests=@('TestGateFixture','TestDoesNotExistAnywhere') }
+    $ok = ($r.Exit -eq $script:HY4_EXIT.FAIL) -and `
+          ($r.Report.CandidateStatus.TestGateFixture -eq 'pass') -and `
+          (Has-Reason $r.Report 'explicit-selection-not-present') -and `
+          (Has-Unverified $r.Report 'explicit-selection-not-present:both:')
+    Check 'explicit-missing-both-fails' $ok ("exit=$($r.Exit) fixture=$($r.Report.CandidateStatus.TestGateFixture) reasons=$(@($r.Report.GateDecision.Reasons) -join ',')")
+} catch { Check 'explicit-missing-both-fails' $false $_.Exception.Message }
+
+# 10. Root exits early while a descendant holds the redirected pipe. The wall
+#     budget must cover drain + descendant cleanup; CleanupDone=true only after
+#     the job reports zero active processes.
+try {
+    $f = New-RepoFixture 'orphan' {
+        param($root)
+        Copy-Item -LiteralPath (Join-Path $root 'cmd/opstool/orphan_test.go.fixture') `
+                  -Destination (Join-Path $root 'cmd/opstool/orphan_test.go') -Force
+    }
+    $fakeGo = Join-Path $PSScriptRoot 'fixtures/fake-go.ps1'
+    $pidFile = Join-Path $OutputDir 'orphan-child.pid'
+    if (Test-Path -LiteralPath $pidFile) { Remove-Item -LiteralPath $pidFile -Force }
+    $savedPidFile = $env:HY4_ORPHAN_PID_FILE
+    $env:HY4_ORPHAN_PID_FILE = $pidFile
+    try {
+        $r = Invoke-Gate -Root $f.Root -Sha $f.Sha -Out 'orphan-root' `
+            -Extra @{ Tests=@('TestFakeOrphanOne'); Runner=$fakeGo; GoTestTimeoutSec=1; WallTimeoutSec=3 }
+    } finally {
+        if ($null -eq $savedPidFile) { Remove-Item 'Env:HY4_ORPHAN_PID_FILE' -ErrorAction SilentlyContinue }
+        else { $env:HY4_ORPHAN_PID_FILE = $savedPidFile }
+    }
+    $run = @($r.Report.CandidateRuns)[0]
+    $childPid = ''
+    if (Test-Path -LiteralPath $pidFile) { $childPid = ([System.IO.File]::ReadAllText($pidFile)).Trim() }
+    $childAlive = $false
+    if ($childPid) { try { $childAlive = [bool](Get-Process -Id ([int]$childPid) -ErrorAction SilentlyContinue) } catch {} }
+    $ok = ($r.Exit -eq $script:HY4_EXIT.FAIL) -and ($null -ne $run) -and `
+          ($r.Report.CandidateStatus.TestFakeOrphanOne -eq 'pass') -and `
+          ($run.TimedOut -eq $true) -and ($run.DrainTimedOut -eq $true) -and `
+          ($run.CleanupDone -eq $true) -and ($run.CleanupScope -eq 'job') -and `
+          ($run.ActiveProcessesAfter -eq 0) -and (-not $childAlive) -and `
+          (Has-Reason $r.Report 'chunk-timeout')
+    Check 'orphan-root-drain-cleanup' $ok ("exit=$($r.Exit) status=$($r.Report.CandidateStatus.TestFakeOrphanOne) timeout=$($run.TimedOut) drain=$($run.DrainTimedOut) clean=$($run.CleanupDone)/$($run.CleanupScope) active=$($run.ActiveProcessesAfter) childAlive=$childAlive")
+} catch { Check 'orphan-root-drain-cleanup' $false $_.Exception.Message }
+
 $summary = [pscustomobject]@{
     Tool        = 'hy4-gate-regression'
     Version     = $script:HY4_VERSION

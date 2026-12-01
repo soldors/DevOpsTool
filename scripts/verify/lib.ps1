@@ -3,7 +3,7 @@
 # precise process-tree cleanup, go test -json classification, reconciliation.
 # PowerShell 5.1 compatible (no ??/?. / ternary / -AsHashtable).
 
-$script:HY4_VERSION = '1.2.0'
+$script:HY4_VERSION = '1.3.0'
 
 # Exit code contract (documented in tasks/hy4-windows-verification/README.md)
 $script:HY4_EXIT = @{
@@ -82,12 +82,159 @@ function Stop-ProcessTree {
 
 # Read an async stream to completion without deadlocking the exited child.
 function Get-CapturedStreamText {
-    param($Task)
+    param($Task, [int]$TimeoutMs = 10000)
     if ($null -eq $Task) { return '' }
     try {
-        if ($Task.Wait(10000)) { return [string]$Task.Result }
+        if ($Task.Wait($TimeoutMs)) { return [string]$Task.Result }
     } catch { }
     return ''
+}
+
+# Win32 job object: children inherit the job, so even when the root process
+# exits early its descendants can still be enumerated and terminated. Cleanup
+# is reported as done only after the job accounting shows zero active processes.
+function Initialize-Hy4JobNative {
+    if ($script:Hy4JobNativeReady) { return $true }
+    if ('Hy4JobNative' -as [type]) { $script:Hy4JobNativeReady = $true; return $true }
+    $code = @'
+using System;
+using System.Runtime.InteropServices;
+public static class Hy4JobNative {
+    [StructLayout(LayoutKind.Sequential)]
+    struct JOBOBJECT_BASIC_LIMIT_INFORMATION {
+        public long PerProcessUserTimeLimit;
+        public long PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize;
+        public UIntPtr MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass;
+        public uint SchedulingClass;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct IO_COUNTERS {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+        public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+        public IO_COUNTERS IoInfo;
+        public UIntPtr ProcessMemoryLimit;
+        public UIntPtr JobMemoryLimit;
+        public UIntPtr PeakProcessMemoryUsed;
+        public UIntPtr PeakJobMemoryUsed;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct JOBOBJECT_BASIC_ACCOUNTING_INFORMATION {
+        public long TotalUserTime;
+        public long TotalKernelTime;
+        public long ThisPeriodTotalUserTime;
+        public long ThisPeriodTotalKernelTime;
+        public uint TotalPageFaultCount;
+        public uint TotalProcesses;
+        public uint ActiveProcesses;
+        public uint TotalTerminatedProcesses;
+    }
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern IntPtr CreateJobObject(IntPtr lpJobAttributes, string lpName);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool SetInformationJobObject(IntPtr hJob, int infoClass, IntPtr info, uint len);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool TerminateJobObject(IntPtr hJob, uint exitCode);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool QueryInformationJobObject(IntPtr hJob, int infoClass, IntPtr info, uint len, IntPtr returned);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool CloseHandle(IntPtr hObject);
+
+    const int JobObjectBasicAccountingInformation = 1;
+    const int JobObjectExtendedLimitInformation = 9;
+    const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+
+    public static IntPtr CreateKillOnClose() {
+        IntPtr job = CreateJobObject(IntPtr.Zero, null);
+        if (job == IntPtr.Zero) { return IntPtr.Zero; }
+        var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        int len = Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
+        IntPtr ptr = Marshal.AllocHGlobal(len);
+        try {
+            Marshal.StructureToPtr(info, ptr, false);
+            if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, ptr, (uint)len)) {
+                CloseHandle(job);
+                return IntPtr.Zero;
+            }
+        } finally { Marshal.FreeHGlobal(ptr); }
+        return job;
+    }
+    public static bool Assign(IntPtr job, IntPtr process) {
+        if (job == IntPtr.Zero || process == IntPtr.Zero) { return false; }
+        return AssignProcessToJobObject(job, process);
+    }
+    public static int ActiveProcesses(IntPtr job) {
+        if (job == IntPtr.Zero) { return -1; }
+        var info = new JOBOBJECT_BASIC_ACCOUNTING_INFORMATION();
+        int len = Marshal.SizeOf(typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
+        IntPtr ptr = Marshal.AllocHGlobal(len);
+        try {
+            Marshal.StructureToPtr(info, ptr, false);
+            if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, ptr, (uint)len, IntPtr.Zero)) {
+                return -1;
+            }
+            info = (JOBOBJECT_BASIC_ACCOUNTING_INFORMATION)Marshal.PtrToStructure(ptr, typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
+            return (int)info.ActiveProcesses;
+        } finally { Marshal.FreeHGlobal(ptr); }
+    }
+    public static bool Terminate(IntPtr job) {
+        if (job == IntPtr.Zero) { return false; }
+        return TerminateJobObject(job, 1);
+    }
+    public static void Close(IntPtr job) {
+        if (job != IntPtr.Zero) { CloseHandle(job); }
+    }
+}
+'@
+    try {
+        Add-Type -TypeDefinition $code -Language CSharp -ErrorAction Stop
+        $script:Hy4JobNativeReady = $true
+        return $true
+    } catch {
+        $script:Hy4JobNativeError = [string]$_.Exception.Message
+        return $false
+    }
+}
+
+function New-Hy4JobHandle {
+    if (-not (Initialize-Hy4JobNative)) { return [IntPtr]::Zero }
+    try { return [Hy4JobNative]::CreateKillOnClose() } catch { return [IntPtr]::Zero }
+}
+
+# Terminate every process still in the job and poll the accounting until the
+# job reports zero active processes. Ok is never optimistic.
+function Stop-Hy4Job {
+    param([IntPtr]$Job)
+    if ($Job -eq [IntPtr]::Zero) {
+        return [pscustomobject]@{ Ok=$false; Active=$null; Error='no job handle' }
+    }
+    $terminated = $false
+    try { $terminated = [Hy4JobNative]::Terminate($Job) } catch { }
+    $active = -1
+    for ($i = 0; $i -lt 50; $i++) {
+        try { $active = [Hy4JobNative]::ActiveProcesses($Job) } catch { $active = -1 }
+        if ($active -eq 0) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    return [pscustomobject]@{
+        Ok = ($active -eq 0); Active = $active; Terminated = $terminated
+        Error = if ($active -eq 0) { '' } else { "job still reports $active active process(es) after terminate" }
+    }
 }
 
 <#
@@ -120,6 +267,10 @@ function Invoke-CapturedProcess {
 
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
+    # Compile the job helper BEFORE starting the child: compiling after start
+    # can take longer than a short-lived root and make assignment race a
+    # completed process.
+    $jobTypeReady = Initialize-Hy4JobNative
     $startError = ''
     try {
         if (-not $p.Start()) { throw 'Process.Start returned false' }
@@ -136,24 +287,102 @@ function Invoke-CapturedProcess {
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $processId = $p.Id
+    $job = [IntPtr]::Zero
+    if ($jobTypeReady) { $job = New-Hy4JobHandle }
+    $jobAssigned = $false
+    if ($job -ne [IntPtr]::Zero) {
+        try { $jobAssigned = [Hy4JobNative]::Assign($job, $p.Handle) } catch { $jobAssigned = $false }
+    }
     $outTask = $p.StandardOutput.ReadToEndAsync()
     $errTask = $p.StandardError.ReadToEndAsync()
-    $exited = $p.WaitForExit(($WallTimeoutSec * 1000))
+    $deadline = [DateTime]::UtcNow.AddSeconds($WallTimeoutSec)
+    $exited = $false
     $timedOut = $false
-    $cleanup = [pscustomobject]@{ Ok = $true; RootAlive = $false; ExitCode = $null; Output = ''; Error = '' }
+    $drainTimedOut = $false
+    $code = $null
+    $codeSource = 'unconfirmed'
+    $cleanupOk = $false
+    $cleanupError = ''
+    $cleanupScope = 'none'
+    $activeAfter = $null
+    $stop = $null
+
+    $remaining = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+    try { $exited = $p.WaitForExit($remaining) } catch { $exited = $p.HasExited }
     if (-not $exited) {
         $timedOut = $true
-        $cleanup = Stop-ProcessTree -ProcessId $processId
+        $code = 'KILLED_TIMEOUT'; $codeSource = 'timeout-kill'
+        if ($jobAssigned) { $stop = Stop-Hy4Job -Job $job }
+        else { $stop = Stop-ProcessTree -ProcessId $processId }
         try { $null = $p.WaitForExit(10000) } catch { }
-        $code = 'KILLED_TIMEOUT'
-        $codeSource = 'timeout-kill'
     } else {
         try { $p.WaitForExit(); $p.Refresh(); $code = $p.ExitCode } catch { $code = $null }
         if ($null -ne $code) { $codeSource = 'process' } else { $codeSource = 'unconfirmed' }
     }
-    $sw.Stop()
-    $out = Get-CapturedStreamText $outTask
-    $err = Get-CapturedStreamText $errTask
+
+    # The root may exit while a descendant still holds the inherited stdout/stderr
+    # pipe. The total wall budget covers output drain too: do not report success
+    # just because the root exited early.
+    $remaining = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+    $outDone = $false; $errDone = $false
+    if ($remaining -gt 0) {
+        $outDone = $outTask.Wait($remaining)
+        $remaining = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+        if ($outDone -and $remaining -gt 0) { $errDone = $errTask.Wait($remaining) }
+    } else {
+        $outDone = $outTask.IsCompleted
+        $errDone = $errTask.IsCompleted
+    }
+    if (-not ($outDone -and $errDone)) {
+        $drainTimedOut = $true
+        $timedOut = $true
+        if ($jobAssigned) {
+            $stopDrain = Stop-Hy4Job -Job $job
+            if (-not $stopDrain.Ok) { $cleanupError = $stopDrain.Error }
+        } else {
+            if (Get-Process -Id $processId -ErrorAction SilentlyContinue) {
+                $stopDrain = Stop-ProcessTree -ProcessId $processId
+                if (-not $stopDrain.Ok) { $cleanupError = $stopDrain.Error }
+            }
+        }
+    }
+
+    # Final cleanup: verify the job has no active processes, or (fallback) that
+    # the root tree is gone. A merely "best effort" kill is not CleanupDone.
+    if ($jobAssigned) {
+        try { $activeAfter = [Hy4JobNative]::ActiveProcesses($job) } catch { $activeAfter = -1 }
+        if ($activeAfter -ne 0) {
+            $finalStop = Stop-Hy4Job -Job $job
+            $activeAfter = $finalStop.Active
+            $cleanupOk = [bool]$finalStop.Ok
+            if (-not $cleanupOk) { $cleanupError = $finalStop.Error }
+        } else {
+            $cleanupOk = $true
+        }
+        $cleanupScope = 'job'
+        try { [Hy4JobNative]::Close($job) } catch { }
+    } else {
+        $rootAlive = [bool](Get-Process -Id $processId -ErrorAction SilentlyContinue)
+        if ($rootAlive) {
+            $fallback = Stop-ProcessTree -ProcessId $processId
+            $cleanupOk = [bool]$fallback.Ok
+            if (-not $cleanupOk) { $cleanupError = $fallback.Error }
+            $cleanupScope = 'pid-tree'
+        } elseif ($timedOut -or $drainTimedOut) {
+            $cleanupOk = $false
+            $cleanupScope = 'unverified'
+            $cleanupError = 'job assignment unavailable and root already exited; descendant cleanup unverified'
+        } else {
+            # No job handle: a normally-exited root leaves no verifiable job to
+            # inspect. Keep the conservative false unless a job was available.
+            $cleanupOk = $false
+            $cleanupScope = 'unverified'
+            $cleanupError = 'job assignment unavailable; descendant cleanup unverified'
+        }
+    }
+
+    $out = Get-CapturedStreamText -Task $outTask -TimeoutMs 5000
+    $err = Get-CapturedStreamText -Task $errTask -TimeoutMs 5000
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     try { [System.IO.File]::WriteAllText($StdOutPath, $out, $utf8) } catch { }
     try { [System.IO.File]::WriteAllText($StdErrPath, $err, $utf8) } catch { }
@@ -164,8 +393,12 @@ function Invoke-CapturedProcess {
         ExitCodeSource = $codeSource
         ExitConfirmed = (($null -ne $code) -or $timedOut)
         TimedOut = $timedOut
-        CleanupDone = [bool]$cleanup.Ok
-        CleanupError = [string]$cleanup.Error
+        DrainTimedOut = $drainTimedOut
+        CleanupDone = [bool]$cleanupOk
+        CleanupScope = $cleanupScope
+        CleanupError = [string]$cleanupError
+        ActiveProcessesAfter = $activeAfter
+        JobAssigned = [bool]$jobAssigned
         StartError = $startError
         WallMs = [int64]$sw.ElapsedMilliseconds
         StdOutPath = $StdOutPath
@@ -505,7 +738,11 @@ function Invoke-TestChunk {
         Status        = $classified
         WallMs        = $wallMs
         CleanupDone   = $cleanupDone
+        CleanupScope  = [string]$capt.CleanupScope
         CleanupError  = $cleanupError
+        ActiveProcessesAfter = $capt.ActiveProcessesAfter
+        JobAssigned   = [bool]$capt.JobAssigned
+        DrainTimedOut = [bool]$capt.DrainTimedOut
         StartError    = $startError
     }
 }
@@ -573,7 +810,9 @@ function Invoke-InternalTests {
         ExitConfirmed=(($null -ne $code) -or $timedOut)
         TimedOut=$timedOut; LogPath=$LogPath; WallMs=$capt.WallMs;
         StdErrPath=$StdErrPath; ByPackage=$byPkg;
-        CleanupDone=[bool]$capt.CleanupDone; CleanupError=[string]$capt.CleanupError
+        CleanupDone=[bool]$capt.CleanupDone; CleanupScope=[string]$capt.CleanupScope
+        ActiveProcessesAfter=$capt.ActiveProcessesAfter; JobAssigned=[bool]$capt.JobAssigned
+        DrainTimedOut=[bool]$capt.DrainTimedOut; CleanupError=[string]$capt.CleanupError
         StartError=[string]$capt.StartError
     }
 }
@@ -601,7 +840,9 @@ function Invoke-GoVet {
         Pid=$capt.Pid; ExitCode=$capt.ExitCode; ExitCodeSource=$capt.ExitCodeSource
         ExitConfirmed=($null -ne $capt.ExitCode -or $capt.TimedOut)
         TimedOut=$capt.TimedOut; LogPath=$LogPath; WallMs=$capt.WallMs;
-        CleanupDone=[bool]$capt.CleanupDone; CleanupError=[string]$capt.CleanupError
+        CleanupDone=[bool]$capt.CleanupDone; CleanupScope=[string]$capt.CleanupScope
+        ActiveProcessesAfter=$capt.ActiveProcessesAfter; JobAssigned=[bool]$capt.JobAssigned
+        DrainTimedOut=[bool]$capt.DrainTimedOut; CleanupError=[string]$capt.CleanupError
         StartError=[string]$capt.StartError
     }
 }

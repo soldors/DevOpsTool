@@ -160,6 +160,12 @@ if ($Tests.Count -gt 0) {
     }
     $candMissing = @($requested | Where-Object { -not $candSet.ContainsKey($_) })
     $baseMissing = @($requested | Where-Object { -not $baseSet.ContainsKey($_) })
+    $missingBoth = @($requested | Where-Object { ($candMissing -contains $_) -and ($baseMissing -contains $_) })
+    if ($missingBoth.Count -gt 0) {
+        # A name the caller explicitly asked for but neither side can discover
+        # is an incomplete gate, even if other requested tests pass.
+        $unverified += "explicit-selection-not-present:both:$($missingBoth -join ',')"
+    }
     if ($candSelected.Count -gt 0 -or $baseSelected.Count -gt 0) {
         if ($candMissing.Count -gt 0) { $unverified += "explicit-selection-not-present:candidate:$($candMissing -join ',')" }
         if ($baseMissing.Count -gt 0) { $unverified += "explicit-selection-not-present:baseline:$($baseMissing -join ',')" }
@@ -171,6 +177,11 @@ if ($Tests.Count -gt 0) {
     Write-Hy4 "selected for mode=$Mode candidate=$($candSelected.Count) baseline=$($baseSelected.Count) (discovered candidate=$($candAll.Count) baseline=$($baseAll.Count))"
 }
 $selected = @((@($candSelected) + @($baseSelected)) | Sort-Object -Unique)
+$quickEmptySelection = ($Tests.Count -eq 0) -and ($Mode -eq 'quick') -and (-not $SkipDesktop) -and ($selected.Count -eq 0)
+if ($quickEmptySelection) {
+    Write-Hy4 'desktop-enabled quick profile selected 0 tests; gate must fail'
+    $unverified += 'quick-selection-empty (desktop quick profile selected 0 tests)'
+}
 $candNotSelected = @($candAll | Where-Object { $candSelected -notcontains $_ })
 $baseNotSelected = @($baseAll | Where-Object { $baseSelected -notcontains $_ })
 Write-Hy4 ("desktop candidate=" + $candEnv.Desktop.State + " baseline=" + $baseEnv.Desktop.State + " skipDesktop=$([bool]$SkipDesktop)")
@@ -199,7 +210,9 @@ function Invoke-Side {
             Chunk=$ci; Count=$chunk.Count; Pid=$r.Pid; ExitCode=$r.ExitCode;
             ExitCodeSource=$r.ExitCodeSource; ExitConfirmed=$r.ExitConfirmed;
             PackageFail=$r.PackageFail; TimedOut=$r.TimedOut; Infra=$r.Infra; Log=$r.LogPath;
-            CleanupDone=$r.CleanupDone; CleanupError=$r.CleanupError; StartError=$r.StartError; WallMs=$r.WallMs
+            CleanupDone=$r.CleanupDone; CleanupScope=$r.CleanupScope; CleanupError=$r.CleanupError
+            ActiveProcessesAfter=$r.ActiveProcessesAfter; JobAssigned=$r.JobAssigned; DrainTimedOut=$r.DrainTimedOut
+            StartError=$r.StartError; WallMs=$r.WallMs
         }
         Write-Hy4 ("$Label chunk $ci/$($chunks.Count): " + (@($r.Status.Values | Group-Object | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' '))
     }
@@ -228,8 +241,8 @@ if ($SkipDesktop) {
     $unverified += 'native-ui-tests (skipped by -SkipDesktop; no UI test process started)'
     Write-Hy4 'SkipDesktop: native UI tests NOT started'
 } else {
-    $cand = Invoke-Side -Root $Tree -Label 'candidate' -Names $candSelected
-    $base = Invoke-Side -Root $BaselineTree -Label 'baseline' -Names $baseSelected
+    $cand = Invoke-Side -Root $Tree -Label 'candidate' -Names $candSelected -RunnerScript $Runner
+    $base = Invoke-Side -Root $BaselineTree -Label 'baseline' -Names $baseSelected -RunnerScript $Runner
 }
 $candStatus = @{}
 $baseStatus = @{}
@@ -330,6 +343,8 @@ if ($null -ne $buildResult) {
     if (-not $buildResult.Pass) { $reasons += "build-acceptance-failed:bad=$($buildResult.Bad)" }
 }
 if ($unverified -match '^explicit-selection-no-match') { $reasons += 'explicit-selection-no-match' }
+if ($unverified -match '^explicit-selection-not-present:both:') { $reasons += 'explicit-selection-not-present' }
+if ($quickEmptySelection) { $reasons += 'quick-selection-empty' }
 
 $gateExit = $script:HY4_EXIT.PASS
 if ($reasons -contains 'candidate-only-failure') { $gateExit = $script:HY4_EXIT.CANDIDATE }

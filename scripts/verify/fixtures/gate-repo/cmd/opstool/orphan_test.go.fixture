@@ -1,0 +1,7 @@
+package main
+
+import "testing"
+
+// Discovery-only fixture for the orphan-root runner regression. The fake-go
+// runner replaces the actual test execution and emits a terminal pass.
+func TestFakeOrphanOne(t *testing.T) {}

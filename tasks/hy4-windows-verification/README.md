@@ -83,7 +83,7 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
   -OutputDir artifacts/hy4/gate-regression
 ```
 
-该脚本不直接调用 lib 私有函数，而是对临时 git 夹具调用**正常的 `verify-windows.ps1` 入口**，覆盖 7 个联审场景：
+该脚本不直接调用 lib 私有函数，而是对临时 git 夹具调用**正常的 `verify-windows.ps1` 入口**，覆盖 10 个联审场景：
 
 1. 逐用例 `pass` 但包级 `fail` / 进程非零退出 → 门禁必须为 1，且保留逐用例 `pass`。
 2. `go test -list` 编译失败（任一侧）→ `Discovery.Ok=false`、0 次运行、门禁失败；与显式无匹配分开。
@@ -92,6 +92,9 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
 5. `-SkipDesktop` → `CandidateRuns/BaselineRuns` 为空、UI marker 未生成、`Unverified=native-ui-tests ...`；同场景验证短 SHA 经 Git 唯一解析。
 6. 完整 SHA 存在但不是 HEAD → BAD_INPUT（2），不做前缀匹配。
 7. 仅基线存在的失败用例：候选/基线分别发现清单；基线执行 `TestNativeOnlyInBaseline` 并报告 `fail`、`BaselineOnly` 和 `baseline-only-failure:*`；候选侧记为 `absent`，发现但未进入快速档的用例记为 `not_selected`。
+8. 启用桌面阶段的 quick 若选择 0 个用例 → `quick-selection-empty`，门禁失败，不产生空跑通过。
+9. 显式请求的名称若两侧均不存在 → `explicit-selection-not-present:both:*`；即使其他请求用例通过，门禁也必须失败。
+10. 根进程提前退出但子进程仍持有重定向管道 → 总墙钟覆盖输出排空与进程树清理；子进程被 job object 清理并确认 `ActiveProcesses=0` 后，才报告 `CleanupDone=true`，同时 `TimedOut/DrainTimedOut` 进入门禁原因。
 
 夹具由 `scripts/verify/fixtures/gate-repo/` 在输出目录下复制并 `git init/commit` 生成；不修改产品树、不提交临时变体。结果见 `gate-regression-report.json`。
 
@@ -111,7 +114,7 @@ pwsh -NoProfile -File scripts/verify/gate-regression.ps1 `
 - `Selection`：档位、是否显式选择、候选/基线各自的测试清单（并给出并集）。
 - `Discovery`：候选与基线分别执行 `go test -list`；`Ok`、`ExitCode`、`Listed` 分侧记录，任一侧编译失败直接终止门禁。
 - `Inventory`：`CandidateOnlyExists` / `BaselineOnlyExists` / `Common`（尽一侧存在）、`CandidateNotSelected` / `BaselineNotSelected`（存在但未进入本次选择）。
-- `CandidateRuns` / `BaselineRuns`：每个分块的 PID、退出码及来源、退出是否确认、清理是否完成、包级失败、超时、基础设施错误、日志路径。
+- `CandidateRuns` / `BaselineRuns`：每个分块的 PID、退出码及来源、退出是否确认、清理是否完成（`CleanupDone` / `CleanupScope` / `ActiveProcessesAfter`）、包级失败、超时（`TimedOut` / `DrainTimedOut`）、基础设施错误、日志路径。
 - `CandidateStatus` / `BaselineStatus`：逐用例状态，取值为 `pass` / `fail` / `skip` / `hang` / `interrupted` / `infra` / `not_run` / `not_selected` / `absent`；逐用例状态如实保留，不被阶段失败改写。
 - `Discovery`：`go test -list` 是否成功、退出码、列出的用例数；编译失败直接终止门禁。
 - `Reconcile`：`CommonFailures`、`CommonHangs`、`CommonOtherBad`、`CandidateOnly`、`BaselineOnly`、`NotRun`、`Unstable`。`Unstable` 仅在实际复跑且状态变化时写入。
