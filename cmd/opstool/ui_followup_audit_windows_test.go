@@ -140,7 +140,7 @@ func TestFollowupAuditCompactKeyboardOpenAndClose(t *testing.T) {
 func TestFollowupSQLHistoryUsesSeparateAction(t *testing.T) {
 	d := followupWindow()
 	d.app.module = moduleSQL
-	d.app.currentSession().view.resultTab = 2
+	d.app.currentSession().view.resultTab = resultTabHistory
 	d.paintResultHistory(0, box(0, 0, 760, 400))
 	if auditFocusIndex(d, "histrow", -1) >= 0 || auditFocusIndex(d, "sql-histrow", 0) < 0 {
 		t.Fatal("SQL history must have its own focus action")

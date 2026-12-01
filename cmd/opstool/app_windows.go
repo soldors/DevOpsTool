@@ -167,6 +167,15 @@ type resultSnapshot struct {
 	message     string
 }
 
+// 结果区子标签索引：与 paintResults 的页签顺序（结果/消息/执行计划/耗时趋势/执行历史）一致。
+const (
+	resultTabResults = iota
+	resultTabMessages
+	resultTabPlan
+	resultTabDuration
+	resultTabHistory
+)
+
 // viewState 是每个结果标签独立的视图状态（筛选/排序/分页/选中）。
 type viewState struct {
 	resultTab                    int // 0 结果, 1 消息, 2 执行计划, 3 耗时趋势, 4 执行历史

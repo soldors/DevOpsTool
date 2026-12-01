@@ -17,7 +17,7 @@ func d10win() *nativeWindow {
 	d := makeAnchorWindow()
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
-	s.view.resultTab = 2
+	s.view.resultTab = resultTabHistory
 	d.app.history = []historyEntry{
 		{time: "11:00:01", title: "查询 A", target: "orders-prod", module: "SQL", status: statusDone, detail: "runA"},
 		{time: "11:00:02", title: "查询 B", target: "orders-prod", module: "SQL", status: statusFailed, detail: "runB"},

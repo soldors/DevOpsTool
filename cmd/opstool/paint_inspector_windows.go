@@ -49,6 +49,12 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		meta := v34ObjectMetaFor(d)
 		sectionTitle("对象属性")
 		prop("名称", meta.Object)
+		if meta.ReadOnly {
+			// 只读标记：对象详情的一部分，同时作为 UIA 只读节点的可见边界。
+			badge := box(x+innerW-px(52), y-px(22), px(52), px(18))
+			drawMiniBadge(dc, p, c, badge, "只读", c.Success)
+			d.uiaSQL.readOnly = badge
+		}
 		if meta.AssetName != "" {
 			prop("浏览来源", meta.AssetName)
 		}

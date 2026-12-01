@@ -3,7 +3,7 @@ package main
 // ui_v18_sql_historyentry_windows_test.go · day-v18 D2: SQL 历史详情正常入口联验。
 //
 // night-v16 D1 的 sqlHistoryOpenByIndex + interaction_windows.go 的 "sql-histrow"/"hist-detail-close"
-// 分发已由 Codex 合并入基线。本测试走真实 dispatch 路径：在 SQL 历史页(resultTab==2)触发
+// 分发已由 Codex 合并入基线。本测试走真实 dispatch 路径：在 SQL 历史页(resultTab==resultTabHistory)触发
 // "sql-histrow" 命中当前帧行→打开只读详情；新事件前插后仍显示原记录；切会话/关详情回焦；
 // 键盘焦点条目可打开。核对 RunID/归属/元数据。
 
@@ -16,7 +16,7 @@ func d2win() *nativeWindow {
 	d := &nativeWindow{app: newAppState(), hwnd: 0}
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
-	s.view.resultTab = 2 // 历史页
+	s.view.resultTab = resultTabHistory // 历史页
 	d.app.history = []historyEntry{
 		{time: "09:00:01", title: "查询 A", target: "orders-prod", module: "SQL", status: statusDone, elapsed: 42 * time.Millisecond, rows: 126, detail: "runA"},
 		{time: "09:00:02", title: "查询 B", target: "orders-prod", module: "SQL", status: statusFailed, elapsed: 9 * time.Millisecond, rows: 0, detail: "runB"},

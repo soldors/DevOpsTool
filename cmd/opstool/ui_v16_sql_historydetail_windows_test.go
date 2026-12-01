@@ -105,7 +105,7 @@ func TestSQLHistoryDetailWindowActions(t *testing.T) {
 	d.paintHover = &hoverState{}
 	d.app.history = d1Hist().app.history
 	session := d.app.currentSession()
-	session.view.resultTab = 2
+	session.view.resultTab = resultTabHistory
 	dc, release := v8MemoryDC(t)
 	defer release()
 	rect := wapi.RECT{Right: 1000, Bottom: 720}

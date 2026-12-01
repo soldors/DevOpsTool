@@ -37,6 +37,7 @@ type v34ObjectMeta struct {
 	Database   string
 	Schema     string
 	Qualified  string
+	ReadOnly   bool
 	Columns    []v34ColumnMeta
 	Capability string // "" 表示可用；否则为不可用原因
 }
@@ -78,6 +79,7 @@ func v34ObjectMetaFor(d *nativeWindow) v34ObjectMeta {
 	if a := d.app.assetFor(s.objectAsset); a != nil {
 		meta.AssetName = a.name
 		meta.Database = a.db
+		meta.ReadOnly = a.readOnly
 	}
 	if s.catalog.req.Database != "" {
 		meta.Database = s.catalog.req.Database

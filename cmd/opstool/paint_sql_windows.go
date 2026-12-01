@@ -417,23 +417,29 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 	chipH := px(24)
 	chipTextW := textWidth(dc, p.table, target)
 	chipW := min(px(230), max(px(96), chipTextW+px(34)))
+	// 紧凑窗口先收纳低频的连接状态：标签区不足时隐藏芯片，把宽度留给标签与翻页。
+	if chipRight-chipW-r.Left-px(20) < px(180) {
+		chipW = 0
+	}
 	chip := box(chipRight-chipW, r.Top+(r.Bottom-r.Top-chipH)/2, chipW, chipH)
 	tabs := box(r.Left+px(10), r.Top, chip.Left-r.Left-px(20), r.Bottom-r.Top)
 	d.paintSQLSessionTabs(dc, tabs)
 
-	// 连接状态芯片（只读展示）。
-	aaFillRoundRect(dc, p, chip, px(6), pal.Surface3)
-	aaStrokeRoundRect(dc, p, chip, px(6), pal.Border, 1)
-	dotColor := pal.Text3
-	if a != nil {
-		dotColor = pal.Green
+	// 连接状态芯片（只读展示；紧凑布局下收起）。
+	if chipW > 0 {
+		aaFillRoundRect(dc, p, chip, px(6), pal.Surface3)
+		aaStrokeRoundRect(dc, p, chip, px(6), pal.Border, 1)
+		dotColor := pal.Text3
+		if a != nil {
+			dotColor = pal.Green
+		}
+		aaCircleFill(dc, chip.Left+px(12), (chip.Top+chip.Bottom)/2, px(3), dotColor)
+		ink := pal.Text2
+		if a != nil {
+			ink = pal.Text
+		}
+		p.textLeft(dc, box(chip.Left+px(21), chip.Top, chipW-px(28), chipH), p.table, ink, target)
 	}
-	aaCircleFill(dc, chip.Left+px(12), (chip.Top+chip.Bottom)/2, px(3), dotColor)
-	ink := pal.Text2
-	if a != nil {
-		ink = pal.Text
-	}
-	p.textLeft(dc, box(chip.Left+px(21), chip.Top, chipW-px(28), chipH), p.table, ink, target)
 
 	// + 新建查询：surface 底 + border-strong 边，Hover 切 accent-soft/accent。
 	hover := d.hoverIn(newR)
@@ -496,8 +502,8 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 		view.Right -= controls
 	}
 	avail := view.Right - view.Left
-	if avail <= 0 {
-		return
+	if avail < 0 {
+		avail = 0
 	}
 	// 单个标签不得宽于可视区：否则窄窗下当前标签的关闭按钮会落在视口外，
 	// 命中区被裁掉，用户无法关闭。
@@ -1118,13 +1124,13 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 
 	body := resultBodyRect(r, px)
 	switch activeTab {
-	case 1:
+	case resultTabMessages:
 		d.paintMessages(dc, body, s)
-	case 2:
+	case resultTabPlan:
 		d.paintPlanView(dc, body, s)
-	case 3:
+	case resultTabDuration:
 		d.paintDurationChart(dc, body, s)
-	case 4:
+	case resultTabHistory:
 		d.paintResultHistory(dc, body)
 	default:
 		d.paintGrid(dc, body, s)
