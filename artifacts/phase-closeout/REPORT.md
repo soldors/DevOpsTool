@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `864B5EE50C89FD0E40012C71193452A90148828BB1D5B3BB497348E739CFC7E3`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `CE7AACA7E08B231F49EADD4678120ACC246E49CD09677DCC395051FB8DA740A6`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `E4E7A146A56BCA455A6A78CA7C9DD55BEA989B1A252CA541E8C65629CD8A3734`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `F84C18F079E1F0FAE554D7D514D1345ED494543DC68F7B8273F9203BCA123667`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -506,6 +506,35 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
 - 新增 `TestCalcRowNumColWidthNoTruncation`、`TestVisibleColumnRangeBinary`、
   `TestSlimCoreThumbBottomHitAndAbsoluteDrag`、`TestSlimCoreTrackClickUsesAbsoluteTrackStart`。
 - 全量 `go test ./...` 仍为 15 项既有基线失败，无新增；`go vet ./...` 0；
+  amd64/386 构建与双冒烟通过。
+
+## 对象浏览器交互修复 v39
+
+实现提交：`ce5d78a5`（`Fix empty explorer actions, menus, controls, and collapse context`）。
+
+- 0 标签空态菜单崩溃根因：`explorerMenuChoose` 在 `currentSession()==nil` 时提前
+  return，且 `server-status` 直接解引用 nil node。菜单状态新增 `sessionRef`，
+  动作使用菜单打开时的对象树会话；所有动作入口增加 `defer recover` 记录堆栈 +
+  Toast，且 `loadExplorer` 增加 live 服务空守卫。
+- 连接/数据库菜单此前全部落入 `s==nil` 早退；修复后 `new-query`、
+  `server-status/process-list/tablespace`、`refresh`、`edit-connection`、
+  `copy-address`、`run-sql-file`、`export-schema` 等按真实节点/资产执行。
+- 菜单点击保持「取回调 → 关闭父/子级联 → 执行」顺序；修复
+  `explorerSubChoose` 关闭后回写 items 的复活问题；`openExplorerSubmenu`
+  自行确保菜单类已注册。
+- `sql-obj-search` 重新接入 dispatch，点击搜索框即聚焦并接收
+  `WM_CHAR`/IME；过滤防抖 320ms 调整为 200ms。
+- 0 标签空态补齐顶部刷新、全部展开/收起、收藏/历史/对象页签动作。
+- 新增 `explorerPanelRects` 单一布局结构，Paint 的标题/搜索/展开收起按钮
+  改为直接消费该结构；树区严格位于搜索栏与底栏之间。
+- 折叠节点不再调用 `v4SelectNode`/`rememberNodeContext`：空态与有标签态均只改
+  `node.open`，`explorerCtx`/默认库保持不变。
+- 新增 `TestExplorerPanelRectsDoNotOverlap`、
+  `TestExplorerEmptyMenuNewQueryAndControls`、`TestExplorerSubmenuChildrenAndLayout`、
+  `TestExplorerEmptyServerStatusDoesNotPanic`、`TestExplorerSearchClickFocusesAndFilters`、
+  `TestExplorerEmptyTopAndBottomControls`、`TestExplorerMenuClickClosesBeforeCallback`、
+  `TestExplorerEmptyCollapseKeepsDefaultDatabase`。
+- `go vet ./...` 0；全量 `go test ./...` 为 15 项既有基线失败，无新增；
   amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
