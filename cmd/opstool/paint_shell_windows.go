@@ -285,29 +285,28 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 	mid := (bar.Top + bar.Bottom) / 2
 	x := bar.Left + px(14)
 
-	// 连接 / 目标（仅 SQL 有真实连接；其他模块不臆造在线状态）。
+	// 连接 / 目标：唯一读取 resolveStatusBarConnState() 的派生结果。
+	// 对象树浏览、详情栏查看其他连接都不会改写这里。
 	connText := ""
 	if d.app.module == moduleSQL {
-		if s := d.app.currentSession(); s != nil {
-			if a := d.app.assetFor(s.assetID); a != nil {
-				connText = a.name
-				p.dot(dc, x+px(3), mid, px(3), c.Success)
-			} else {
-				connText = "未绑定连接"
-				p.dot(dc, x+px(3), mid, px(3), c.Muted)
-			}
-		} else {
-			connText = "无活动脚本"
-			p.dot(dc, x+px(3), mid, px(3), c.Muted)
+		st := d.statusBarConnState()
+		dot := c.Muted
+		if st.Online {
+			dot = c.Success
 		}
+		p.dot(dc, x+px(3), mid, px(3), dot)
+		connText = st.Text
 	}
 	if connText != "" {
-		txt := box(x+px(12), bar.Top, px(240), bar.Bottom-bar.Top)
+		textW := textWidth(dc, p.status, connText)
+		w := min(px(360), max(px(140), textW+px(8)))
+		txt := box(x+px(12), bar.Top, w, bar.Bottom-bar.Top)
 		p.textLeft(dc, txt, p.status, c.Muted, connText)
-		x = txt.Right + px(8)
+		x = txt.Left + min(textW, w-px(4)) + px(10)
 		p.vLine(dc, x, mid-px(6), px(12), c.SoftBorder)
 		x += px(22)
 	}
+	d.statusBarDirty = false
 
 	// 任务/错误：SQL 用真实任务状态；其余显示 statusMsg（仅在有错误时）。
 	if d.app.module == moduleSQL {

@@ -50,7 +50,7 @@ func TestV14EmptyTreeClickKeepsEmptyState(t *testing.T) {
 	if !l.sqlEmpty {
 		t.Fatal("空态被破坏")
 	}
-	if d.explorerCtx.ConnID != "pg1" || d.explorerCtx.Database != "IcsHis6" {
-		t.Fatalf("空态目标胶囊上下文未更新: %+v", d.explorerCtx)
+	if d.explorerSelectedNode.ConnID != "pg1" || d.explorerSelectedNode.Database != "IcsHis6" {
+		t.Fatalf("空态目标胶囊上下文未更新: %+v", d.explorerSelectedNode)
 	}
 }

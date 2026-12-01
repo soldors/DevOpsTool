@@ -1777,6 +1777,8 @@ func (d *nativeWindow) removeQuerySession(index int) {
 	d.cancelExplorer(removing)
 	d.releasePane(removing.id)
 	d.app.sessions = slices.Delete(d.app.sessions, index, index+1)
+	// 关闭标签（含最后一个进入 0 标签空态）后状态栏立即重算。
+	d.refreshConnectionStatusBar()
 	next := activeAfterRemove(d.app.active, index, len(d.app.sessions))
 	if wasActive && d.app.module == moduleSQL && next >= 0 {
 		d.app.active = -1
@@ -1856,6 +1858,7 @@ func (d *nativeWindow) cycleConnection() {
 	s.status = statusIdle
 	s.view = defaultView()
 	d.setToast("执行目标已切换到 " + next.name)
+	d.refreshConnectionStatusBar()
 	d.invalidate()
 }
 
@@ -1904,7 +1907,7 @@ func (d *nativeWindow) openDependencyTarget(name string, keyword ...string) {
 		}
 		if node.entry.Kind == browse.ExplorerTable || node.entry.Kind == browse.ExplorerView {
 			d.app.inspector = true
-			d.explorerCtx = tabContext{ConnID: node.asset, Database: node.entry.Database, Schema: node.entry.Schema}
+			d.explorerSelectedNode = tabContext{ConnID: node.asset, Database: node.entry.Database, Schema: node.entry.Schema}
 			d.relayout()
 			d.explorerCommand(s, node, "details")
 			return

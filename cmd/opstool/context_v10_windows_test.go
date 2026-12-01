@@ -25,7 +25,7 @@ func explorerContextFixture(t *testing.T) (*nativeWindow, *session, string, stri
 func TestV10NewQueryBindsExplorerContext(t *testing.T) {
 	d, s, dbID, schemaID, dbName := explorerContextFixture(t)
 	d.v4SelectNode(s, schemaID)
-	ctx := d.explorerCtx
+	ctx := d.explorerSelectedNode
 	if ctx.ConnID != "pg1" || ctx.Database != dbName || ctx.Schema == "" {
 		t.Fatalf("Schema 节点上下文错误: %+v (db=%s)", ctx, dbName)
 	}
@@ -59,8 +59,8 @@ func TestV10TabContextsStayIndependent(t *testing.T) {
 	if s.queryDatabase == dbName {
 		t.Fatalf("单击对象树不应改写活动标签库: %q", s.queryDatabase)
 	}
-	if d.explorerCtx.Database != dbName {
-		t.Fatalf("对象树上下文未更新: %q", d.explorerCtx.Database)
+	if d.explorerSelectedNode.Database != dbName {
+		t.Fatalf("对象树上下文未更新: %q", d.explorerSelectedNode.Database)
 	}
 	// 新建标签 2：继承库级上下文（Schema 为空）。
 	d.newQueryTab()
@@ -73,8 +73,8 @@ func TestV10TabContextsStayIndependent(t *testing.T) {
 	}
 	// 标签 2 上选择 Schema 节点：只更新共享浏览上下文，不改写标签自身字段。
 	d.rememberNodeContext(second, s.explorer.nodes[schemaID])
-	if d.explorerCtx.Schema != schemaName {
-		t.Fatalf("共享上下文 Schema 未更新: %q want %q", d.explorerCtx.Schema, schemaName)
+	if d.explorerSelectedNode.Schema != schemaName {
+		t.Fatalf("共享上下文 Schema 未更新: %q want %q", d.explorerSelectedNode.Schema, schemaName)
 	}
 	// 回标签 1：Schema 保持为空，未被标签 2 污染。
 	for i, sess := range d.app.sessions {

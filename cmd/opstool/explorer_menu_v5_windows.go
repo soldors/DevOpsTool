@@ -851,6 +851,8 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 			if s.explorer.status != nil {
 				delete(s.explorer.status, m.assetID)
 			}
+			// 精确联动：只有断开的是当前标签的执行连接时才刷新状态点。
+			d.refreshConnectionStatusFor(m.assetID)
 			d.setToast("已断开连接")
 			d.invalidate()
 		}
@@ -971,11 +973,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.focusAfterPaint = act("explorer-search", "", s.id)
 		d.invalidate()
 	case "database-detail":
-		d.explorerCtx = tabContext{ConnID: n.asset, Database: n.label}
-		d.inspectorDB = n.label
-		d.app.inspector = true
-		d.relayout()
-		d.invalidate()
+		d.openExplorerNodeDetails(s, n)
 	case "copy-column-qualified":
 		parent := n.entry.Parent
 		if parent == "" {
@@ -1056,7 +1054,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.explorerCommand(s, n, "source")
 	case "table-details":
 		d.app.inspector = true
-		d.explorerCtx = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
+		d.explorerSelectedNode = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
 		d.relayout()
 		d.explorerCommand(s, n, "details")
 	case "ddl", "column-detail":
@@ -1138,6 +1136,10 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "disconnect":
 		if n != nil {
 			n.open = false
+			if s.explorer.status != nil {
+				delete(s.explorer.status, m.assetID)
+			}
+			d.refreshConnectionStatusFor(m.assetID)
 			d.setToast("已断开对象浏览连接")
 			d.invalidate()
 		}

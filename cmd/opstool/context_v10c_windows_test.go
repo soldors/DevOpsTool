@@ -9,9 +9,9 @@ func TestV10NewQueryResolvesSelectedNodeDirectly(t *testing.T) {
 	root := s.explorer.nodes[explorerRootID("pg1")]
 	dbID := root.children[0]
 	dbLabel := s.explorer.nodes[dbID].label
-	// 模拟“已点选库节点，但 explorerCtx 缓存为空”。
+	// 模拟“已点选库节点，但 explorerSelectedNode 缓存为空”。
 	s.explorer.selected = dbID
-	d.explorerCtx = tabContext{}
+	d.explorerSelectedNode = tabContext{}
 	d.newQueryTab()
 	ns := d.app.currentSession()
 	if ns == nil || ns.id == s.id {

@@ -90,7 +90,7 @@ func (d *nativeWindow) openSearchHit(hit searchHit) {
 	if asset == "" {
 		asset = s.assetID
 	}
-	database := d.explorerCtx.Database
+	database := d.explorerSelectedNode.Database
 	if database == "" {
 		database = s.queryDatabase
 	}

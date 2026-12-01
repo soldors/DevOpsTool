@@ -77,7 +77,7 @@ func ensureToolPopupClass(instance uintptr) bool {
 
 // toolPopupItems 构建指定类型的下拉项。
 func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
-	s := d.app.currentSession()
+	ctx := d.tabContextOf(d.app.currentSession())
 	var items []toolPopupItem
 	switch kind {
 	case "conn":
@@ -97,16 +97,13 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 				tag = "只读"
 			}
 			items = append(items, toolPopupItem{badge: driverBadgeText(a.driver), title: a.name, sub: sub, tag: tag, value: a.id,
-				checked: s != nil && s.assetID == a.id})
+				checked: ctx.ConnID == a.id})
 		}
 	case "db":
-		conn := sAssetID(s)
+		conn := ctx.ConnID
 		a := d.app.assetFor(conn)
 		seen := map[string]bool{}
-		current := ""
-		if s != nil {
-			current = s.queryDatabase
-		}
+		current := ctx.Database
 		if current == "" && a != nil {
 			current = a.db
 		}
@@ -128,9 +125,9 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		if len(d.dbCache[conn]) == 0 {
 			d.ensureDBList(conn)
 			items = append(items, toolPopupItem{title: "正在加载数据库列表…", disabled: true})
-		} else if s != nil {
-			if root := s.explorer.nodes[explorerRootID(conn)]; root != nil && root.load == "" && !root.open {
-				d.loadExplorer(s, root, 0, "")
+		} else if tab := d.activeSQLTab(); tab != nil {
+			if root := tab.explorer.nodes[explorerRootID(conn)]; root != nil && root.load == "" && !root.open {
+				d.loadExplorer(tab, root, 0, "")
 			}
 		}
 
@@ -160,13 +157,6 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		)
 	}
 	return items
-}
-
-func sAssetID(s *session) string {
-	if s == nil {
-		return ""
-	}
-	return s.assetID
 }
 
 // openToolbarPopup 以工具栏触发框打开悬浮下拉。

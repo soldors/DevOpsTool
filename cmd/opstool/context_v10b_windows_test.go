@@ -18,8 +18,8 @@ func TestV10NewQueryKeepsExplorerState(t *testing.T) {
 	s.explorer.selected = dbID
 	s.explorer.status = map[string]explorerHealth{"pg1": {ok: true, ms: 42}}
 	d.v4SelectNode(s, dbID)
-	if d.explorerCtx.Database != dbLabel {
-		t.Fatalf("选中库未写入共享上下文: %q want %q", d.explorerCtx.Database, dbLabel)
+	if d.explorerSelectedNode.Database != dbLabel {
+		t.Fatalf("选中库未写入共享上下文: %q want %q", d.explorerSelectedNode.Database, dbLabel)
 	}
 	beforeStatus := s.explorer.status["pg1"]
 	d.newQueryTab()

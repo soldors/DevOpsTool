@@ -43,20 +43,25 @@ var (
 )
 
 type nativeWindow struct {
-	sqlCompletion       sqlCompletionState
-	explorerCollapsed   bool
-	explorerMenu        explorerMenuState
-	explorerMenuHwnd    uintptr
-	toolPopup           toolPopup
-	toolbarRects        [3]wapi.RECT
-	tabScroll           int32
-	tabViewportW        int32
-	tabMaxScroll        int32
-	tabWidths           []int32
-	emptyExplorer       *session
-	dbCacheMu           sync.Mutex
-	dbListLoading       map[string]bool
-	explorerCtx         tabContext
+	sqlCompletion     sqlCompletionState
+	explorerCollapsed bool
+	explorerMenu      explorerMenuState
+	explorerMenuHwnd  uintptr
+	toolPopup         toolPopup
+	toolbarRects      [3]wapi.RECT
+	tabScroll         int32
+	tabViewportW      int32
+	tabMaxScroll      int32
+	tabWidths         []int32
+	emptyExplorer     *session
+	dbCacheMu         sync.Mutex
+	dbListLoading     map[string]bool
+	// explorerSelectedNode 是对象浏览器私有 UI 状态：仅记录左侧树当前左键选中/
+	// 右键命中的节点上下文，供树高亮、右键菜单、搜索定位与右侧详情使用。
+	// 它绝不参与 SQL 执行上下文或左下角连接状态栏的派生。
+	explorerSelectedNode tabContext
+	// connStatus 是左下角连接状态栏的派生缓存，只由 refreshConnectionStatusBar 标脏。
+	connStatus          statusBarConnCache
 	colResizeKey        string
 	colResizeStartX     int32
 	colResizeBaseW      int32
@@ -464,6 +469,8 @@ func (d *nativeWindow) activateSession(index int) {
 		d.sqlHistory = sqlHistoryState{}
 	}
 	d.app.active = index
+	// 标签切换/新建后，左下角状态栏立即跟随新标签的执行上下文。
+	d.refreshConnectionStatusBar()
 	if d.hwnd == 0 || d.app.module != moduleSQL {
 		return
 	}
@@ -1171,7 +1178,7 @@ func (d *nativeWindow) rememberNodeContext(s *session, n *explorerNode) {
 		return
 	}
 	// 浏览归浏览：单击对象树只更新共享上下文，绝不改写活动标签的连接/数据库。
-	d.explorerCtx = ctx
+	d.explorerSelectedNode = ctx
 	if d.app.inspector {
 		// 详情栏打开时，浏览节点同步刷新「对象详情」（不改标签连接/库）。
 		if s != nil && explorerIsRelation(n) {
@@ -1193,7 +1200,7 @@ func (d *nativeWindow) newQueryTab() {
 			d.rememberNodeContext(s, n)
 		}
 	}
-	ctx := d.explorerCtx
+	ctx := d.explorerSelectedNode
 	if ctx.ConnID == "" {
 		if s := d.app.currentSession(); s != nil {
 			ctx.ConnID = firstNonEmpty(s.assetID, s.browse)
@@ -1332,6 +1339,8 @@ func (d *nativeWindow) syncEditorHeaderFromTab(s *session) {
 			s.queryDatabase = a.db
 		}
 	}
+	// 标签上下文变化：芯片、工具栏与状态栏一起按同一派生结果刷新。
+	d.refreshConnectionStatusBar()
 	d.invalidate()
 }
 

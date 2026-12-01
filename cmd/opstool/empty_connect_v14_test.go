@@ -25,8 +25,8 @@ func TestV14EmptyStateConnectsAndExpands(t *testing.T) {
 	if root == nil || !root.open {
 		t.Fatalf("连接未被展开: %+v", root)
 	}
-	if d.explorerCtx.ConnID != "pg1" {
-		t.Fatalf("连接上下文未更新: %+v", d.explorerCtx)
+	if d.explorerSelectedNode.ConnID != "pg1" {
+		t.Fatalf("连接上下文未更新: %+v", d.explorerSelectedNode)
 	}
 	l := d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)})
 	if !l.sqlEmpty {
