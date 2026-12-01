@@ -161,6 +161,9 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			d.endGridDrag()
 			d.gridScrollbarLeaveHover()
 		}
+		if d.app.currentSession() == s {
+			d.closeContextMenu()
+		}
 		s.runID = ""
 		s.status = e.status
 		s.diagnostic = e.diagnostic

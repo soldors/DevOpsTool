@@ -1049,6 +1049,7 @@ func (d *nativeWindow) dispatch(a action) {
 			if a.n != s.view.resultTab {
 				d.endGridDrag()
 				d.gridScrollbarLeaveHover()
+				d.closeContextMenu()
 				d.sqlHistory = sqlHistoryState{}
 			}
 			s.view.resultTab = a.n
@@ -1732,6 +1733,7 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 	if d.gridDragBar != nil && d.gridDragSessionID == s.id {
 		d.endGridDrag()
 	}
+	d.closeContextMenu()
 	if runID := s.runID; runID != "" {
 		d.queryClosePrompt = true
 		confirmed := confirm()

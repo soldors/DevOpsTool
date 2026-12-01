@@ -218,6 +218,7 @@ func (d *nativeWindow) explainCurrent() {
 				cur.planText = b.String()
 				d.endGridDrag()
 				d.gridScrollbarLeaveHover()
+				d.closeContextMenu()
 				cur.view.resultTab = 2
 				d.setToast("已生成执行计划")
 				d.invalidate()

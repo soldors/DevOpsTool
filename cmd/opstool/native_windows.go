@@ -451,6 +451,7 @@ func (d *nativeWindow) activateSession(index int) {
 	}
 	if index != d.app.active {
 		d.endGridDrag()
+		d.closeContextMenu()
 	}
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()
@@ -860,7 +861,8 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		if d.hwnd != 0 && d.app.module == moduleSQL {
 			var client wapi.POINT
 			var screen wapi.POINT
-			if lParam == ^uintptr(0) {
+			keyboard := lParam == ^uintptr(0)
+			if keyboard {
 				client = d.contextPointFromFocus()
 				screen = client
 				wapi.ClientToScreen(d.hwnd, &screen)
@@ -869,7 +871,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 				client = screen
 				screenToClient.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
 			}
-			if d.routeContextMenu(client, screen) {
+			if d.routeContextMenuSource(client, screen, keyboard) {
 				return 0
 			}
 		}

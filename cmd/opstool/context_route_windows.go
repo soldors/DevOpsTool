@@ -18,7 +18,27 @@ func packPoint16(p wapi.POINT) uintptr {
 	return uintptr(uint16(p.X)) | uintptr(uint16(p.Y))<<16
 }
 
+func (d *nativeWindow) gridSelectionClientPoint() (wapi.POINT, bool) {
+	s := d.app.currentSession()
+	if s == nil || s.result == nil || s.view.selMode == selNone || s.view.selRow < 0 || s.view.selCol < 0 ||
+		s.view.selCol >= len(s.result.columns) {
+		return wapi.POINT{}, false
+	}
+	key := s.result.columns[s.view.selCol].key
+	for _, h := range d.hits.regions {
+		if h.action.kind == "cell" && h.action.a == key && h.action.n == s.view.selRow {
+			return wapi.POINT{X: (h.rect.Left + h.rect.Right) / 2, Y: (h.rect.Top + h.rect.Bottom) / 2}, true
+		}
+	}
+	return wapi.POINT{}, false
+}
+
 func (d *nativeWindow) contextPointFromFocus() wapi.POINT {
+	if d.gridFocused {
+		if p, ok := d.gridSelectionClientPoint(); ok {
+			return p
+		}
+	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		return wapi.POINT{X: (r.rect.Left + r.rect.Right) / 2, Y: (r.rect.Top + r.rect.Bottom) / 2}
 	}
@@ -72,6 +92,10 @@ func (d *nativeWindow) contextPanelAt(p wapi.POINT) contextPanel {
 // routeContextMenu 仅在 mainHWND 客户区坐标系内做一次互斥分发。
 // 返回 true 表示本次右键已消费，不再交给 DefWindowProc 冒泡。
 func (d *nativeWindow) routeContextMenu(clientPt, screenPt wapi.POINT) bool {
+	return d.routeContextMenuSource(clientPt, screenPt, false)
+}
+
+func (d *nativeWindow) routeContextMenuSource(clientPt, screenPt wapi.POINT, keyboard bool) bool {
 	if d == nil || d.hwnd == 0 || d.app.module != moduleSQL {
 		return false
 	}
@@ -89,6 +113,9 @@ func (d *nativeWindow) routeContextMenu(clientPt, screenPt wapi.POINT) bool {
 		}
 		if hit, ok := d.hits.at(clientPt.X, clientPt.Y); ok && hit.action.kind == "grid-col" {
 			d.showColumnContextMenu(clientPt.X, clientPt.Y)
+		} else if keyboard && d.gridFocused && s.view.selMode != selNone {
+			// 键盘菜单键保留当前选区，只把菜单锚定在选区内。
+			d.showResultContextMenuPreserveSelection(clientPt.X, clientPt.Y, true)
 		} else {
 			d.showResultContextMenu(clientPt.X, clientPt.Y)
 		}
