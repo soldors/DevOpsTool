@@ -8,6 +8,7 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -53,9 +54,19 @@ func (d *nativeWindow) v4Panel() v4Palette { return v4PaletteFor(d.app.theme.dar
 
 // explorerHistoryEntry 是「历史」子视图的一项。
 type explorerHistoryEntry struct {
-	label string
-	sql   string
-	at    time.Time
+	id         string
+	label      string
+	sql        string
+	at         time.Time
+	status     sqlstore.HistoryStatus
+	durationMs int64
+	rows       int64
+	affected   int64
+	connID     string
+	connName   string
+	database   string
+	dialect    string
+	errorMsg   string
 }
 
 // explorerHealth 是连接节点的在线状态与延迟。
@@ -90,6 +101,10 @@ const (
 	v4TreeRowH         = 28
 	v4SectionH         = 24
 	v4ItemRowH         = 30
+	v4FavRowH          = 48
+	v4HistRowH         = 52
+	v4FilterBarH       = 34
+	v4DateHeadH        = 26
 	v4IndentBase       = 26
 	v4IndentStep       = 16
 )
@@ -107,10 +122,22 @@ func (d *nativeWindow) v4Geometry(rect wapi.RECT) (header, search, content, tabb
 	return
 }
 
-// v4VisibleContent 在切换视图时返回内容区起点（收藏/历史隐藏搜索区）。
+// v4VisibleContent 返回内容区起点；收藏/历史共用搜索区并在其下增加子筛选栏。
 func (d *nativeWindow) v4VisibleContent(rect wapi.RECT, s *session) wapi.RECT {
 	_, _, content, _ := d.v4Geometry(rect)
+	if s != nil && (s.explorer.tab == v4TabFavorites || s.explorer.tab == v4TabHistory) {
+		content.Top += d.px(v4FilterBarH)
+	}
 	return content
+}
+
+// v4FilterBarRect 返回收藏/历史子筛选栏。
+func (d *nativeWindow) v4FilterBarRect(rect wapi.RECT, s *session) wapi.RECT {
+	_, _, content, _ := d.v4Geometry(rect)
+	if s == nil || (s.explorer.tab != v4TabFavorites && s.explorer.tab != v4TabHistory) {
+		return wapi.RECT{}
+	}
+	return box(content.Left, content.Top, content.Right-content.Left, d.px(v4FilterBarH))
 }
 
 // v4TabRect 返回底部第 i 个切换按钮。
@@ -159,6 +186,7 @@ type v4Row struct {
 	open       bool
 	expandable bool
 	starred    bool
+	pinned     bool
 	favID      string
 	health     explorerHealth
 	driver     string
@@ -166,6 +194,10 @@ type v4Row struct {
 	port       string
 	sub        string
 	hist       int
+	status     sqlstore.HistoryStatus
+	db         string
+	durationMs int64
+	rowCount   int64
 }
 
 // v4BuildRows 生成当前视图的行（对象 / 收藏 / 历史）。
@@ -188,80 +220,9 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 	}
 	switch e.tab {
 	case v4TabFavorites:
-		sections := []struct {
-			label string
-			kinds []browse.ExplorerKind
-		}{
-			{"收藏的表", []browse.ExplorerKind{browse.ExplorerTable, browse.ExplorerView}},
-			{"收藏的对象", []browse.ExplorerKind{browse.ExplorerColumn, browse.ExplorerIndex, browse.ExplorerConstraint,
-				browse.ExplorerTrigger, browse.ExplorerSequence}},
-			{"收藏的其他", []browse.ExplorerKind{browse.ExplorerDatabase, browse.ExplorerSchema, browse.ExplorerFunction,
-				browse.ExplorerProcedure}},
-		}
-		for _, sec := range sections {
-			var items []*explorerNode
-			for id := range e.fav {
-				n := e.nodes[id]
-				if n == nil {
-					continue
-				}
-				for _, k := range sec.kinds {
-					if n.entry.Kind == k {
-						items = append(items, n)
-						break
-					}
-				}
-			}
-			if len(items) == 0 {
-				continue
-			}
-			appendRow(v4Row{kind: v4RowSection, label: sec.label, count: int64(len(items)), hasCount: true, h: d.px(v4SectionH)})
-			for _, n := range items {
-				meta := v4Qualified(n.entry)
-				sub := v4SourceLabel(n.entry)
-				if query != "" && !strings.Contains(strings.ToLower(n.label+" "+meta+" "+sub), query) {
-					continue
-				}
-				appendRow(v4Row{kind: v4RowFav, nodeID: n.id, label: n.label, meta: meta,
-					sub: sub, h: d.px(v4ItemRowH)})
-			}
-		}
-		if d.favoritesStore != nil {
-			var snippets []sqlstore.FavoriteItem
-			for _, it := range d.favoritesStore.Items() {
-				if it.Kind != sqlstore.FavoriteKindSnippet {
-					continue
-				}
-				if query != "" && !strings.Contains(strings.ToLower(it.Title+" "+it.SQL+" "+it.Group), query) {
-					continue
-				}
-				snippets = append(snippets, it)
-			}
-			if len(snippets) > 0 {
-				appendRow(v4Row{kind: v4RowSection, label: "SQL 片段", count: int64(len(snippets)), hasCount: true, h: d.px(v4SectionH)})
-				for _, it := range snippets {
-					appendRow(v4Row{kind: v4RowFav, label: it.Title, meta: summarizeSQL(it.SQL),
-						sub: strings.ToUpper(firstNonEmpty(it.Dialect, "any")), favID: it.ID, h: d.px(v4ItemRowH)})
-				}
-			}
-		}
-		if len(rows) == 0 {
-			appendRow(v4Row{kind: v4RowHint, label: "还没有收藏对象 · 悬停行点击 ☆ 添加", h: d.px(40)})
-		}
-		return rows
+		return d.v4BuildFavoriteRows(s, content, query)
 	case v4TabHistory:
-		for i := len(e.hist) - 1; i >= 0; i-- {
-			h := e.hist[i]
-			if query != "" && !strings.Contains(strings.ToLower(h.label+" "+h.sql), query) {
-				continue
-			}
-			appendRow(v4Row{kind: v4RowHist, label: h.label, meta: summarizeSQL(h.sql),
-				sub: v4ClockLabel(h.at), hist: i, h: d.px(v4ItemRowH)})
-		}
-		if len(rows) == 0 {
-			appendRow(v4Row{kind: v4RowHint, label: "还没有执行历史", h: d.px(40)})
-		}
-		return rows
+		return d.v4BuildHistoryRows(s, content, query)
 	}
 
 	// 对象视图：连接平铺在根级（无环境分组）。
@@ -293,7 +254,7 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 					continue
 				}
 				row := v4Row{kind: v4RowLeaf, nodeID: child.id, label: child.label, depth: depth,
-					open: child.open, expandable: hasKids, starred: e.fav[child.id], count: child.total, hasCount: child.loaded && child.total > 0}
+					open: child.open, expandable: hasKids, starred: d.isObjectFavorited(e, child), count: child.total, hasCount: child.loaded && child.total > 0}
 				if hasKids {
 					row.kind = v4RowDir
 				}
@@ -315,6 +276,314 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 		appendRow(v4Row{kind: v4RowHint, label: "没有匹配的对象", h: d.px(60)})
 	}
 	return rows
+}
+
+func (d *nativeWindow) v4BuildFavoriteRows(s *session, content wapi.RECT, query string) []v4Row {
+	e := &s.explorer
+	var rows []v4Row
+	y := content.Top
+	appendRow := func(r v4Row) {
+		r.y = y
+		if r.h == 0 {
+			r.h = d.px(v4ItemRowH)
+		}
+		y += r.h
+		rows = append(rows, r)
+	}
+
+	type favEntry struct {
+		title, meta, sub string
+		section          string
+		nodeID, itemID   string
+		pinned           bool
+	}
+	sectionOrder := []string{"收藏的表", "收藏的对象", "收藏的其他"}
+	groups := map[string][]favEntry{}
+	objectSeen := map[string]bool{}
+
+	var storeItems []sqlstore.FavoriteItem
+	if d.favoritesStore != nil {
+		storeItems = d.favoritesStore.Items()
+	}
+	storeByID := map[string]sqlstore.FavoriteItem{}
+	for _, it := range storeItems {
+		storeByID[it.ID] = it
+	}
+	objectKeyOf := func(it sqlstore.FavoriteItem) string {
+		return strings.Join([]string{it.ConnID, it.Database, it.Schema, it.ObjectName, it.ObjectType}, "\x00")
+	}
+	storeObjectKey := func(conn, db, schema, name, typ string) string {
+		return strings.Join([]string{conn, db, schema, name, typ}, "\x00")
+	}
+	nodeByKey := map[string]*explorerNode{}
+	for _, n := range e.nodes {
+		if n == nil {
+			continue
+		}
+		key := storeObjectKey(n.asset, n.entry.Database, n.entry.Schema,
+			firstNonEmpty(n.entry.Name, n.label), explorerFavoriteType(n.entry.Kind))
+		nodeByKey[key] = n
+	}
+	for id := range e.fav {
+		n := e.nodes[id]
+		if n == nil {
+			continue
+		}
+		item, hasItem := storeByID[n.id]
+		key := storeObjectKey(n.asset, n.entry.Database, n.entry.Schema, firstNonEmpty(n.entry.Name, n.label), explorerFavoriteType(n.entry.Kind))
+		if !hasItem {
+			for _, it := range storeItems {
+				if it.Kind == sqlstore.FavoriteKindObject && objectKeyOf(it) == key {
+					item, hasItem = it, true
+					break
+				}
+			}
+		}
+		title := n.label
+		if hasItem && strings.TrimSpace(item.Title) != "" {
+			title = item.Title
+		}
+		section := "收藏的对象"
+		switch n.entry.Kind {
+		case browse.ExplorerTable, browse.ExplorerView:
+			section = "收藏的表"
+		case browse.ExplorerDatabase, browse.ExplorerSchema, browse.ExplorerFunction, browse.ExplorerProcedure:
+			section = "收藏的其他"
+		}
+		entry := favEntry{title: title, meta: v4Qualified(n.entry), sub: explorerFavoriteTypeLabel(n.entry.Kind),
+			section: section, nodeID: n.id, pinned: hasItem && item.Pinned}
+		if hasItem {
+			entry.itemID = item.ID
+		}
+		groups[section] = append(groups[section], entry)
+		objectSeen[key] = true
+	}
+	// 树节点尚未加载时仍展示持久化对象；点击回退为新建查询，不再“重启后消失”。
+	for _, it := range storeItems {
+		if it.Kind != sqlstore.FavoriteKindObject {
+			continue
+		}
+		key := objectKeyOf(it)
+		if objectSeen[key] {
+			continue
+		}
+		section := "收藏的对象"
+		switch strings.ToLower(it.ObjectType) {
+		case "table", "view":
+			section = "收藏的表"
+		case "database", "schema", "proc", "func":
+			section = "收藏的其他"
+		}
+		metaParts := []string{}
+		if it.ConnName != "" {
+			metaParts = append(metaParts, it.ConnName)
+		}
+		qualified := strings.Join(nonEmptyStrings(it.Database, it.Schema, it.ObjectName), ".")
+		if qualified != "" {
+			metaParts = append(metaParts, qualified)
+		}
+		title := firstNonEmpty(it.Title, it.ObjectName, qualified, "收藏对象")
+		typeLabel := "对象"
+		switch strings.ToLower(it.ObjectType) {
+		case "table":
+			typeLabel = "表"
+		case "view":
+			typeLabel = "视图"
+		case "proc":
+			typeLabel = "过程"
+		case "func":
+			typeLabel = "函数"
+		case "database":
+			typeLabel = "库"
+		case "schema":
+			typeLabel = "架构"
+		}
+		sub := typeLabel
+		if dialect := strings.TrimSpace(it.Dialect); dialect != "" && !strings.EqualFold(dialect, "any") {
+			sub += " · " + strings.ToUpper(dialect)
+		}
+		var foundNode *explorerNode
+		if n := nodeByKey[key]; n != nil {
+			foundNode = n
+		}
+		nodeID := ""
+		if foundNode != nil {
+			nodeID = foundNode.id
+		}
+		groups[section] = append(groups[section], favEntry{
+			title: title, meta: strings.Join(metaParts, " · "), sub: sub,
+			section: section, nodeID: nodeID, itemID: it.ID, pinned: it.Pinned,
+		})
+		objectSeen[key] = true
+	}
+	for _, section := range sectionOrder {
+		entries := groups[section]
+		filtered := entries[:0]
+		for _, entry := range entries {
+			if query != "" && !strings.Contains(strings.ToLower(entry.title+" "+entry.meta+" "+entry.sub), query) {
+				continue
+			}
+			filtered = append(filtered, entry)
+		}
+		groups[section] = filtered
+		sort.SliceStable(groups[section], func(i, j int) bool {
+			a, b := groups[section][i], groups[section][j]
+			if a.pinned != b.pinned {
+				return a.pinned
+			}
+			return strings.ToLower(a.title) < strings.ToLower(b.title)
+		})
+	}
+	if e.favFilter != 2 {
+		for _, section := range sectionOrder {
+			entries := groups[section]
+			if len(entries) == 0 {
+				continue
+			}
+			appendRow(v4Row{kind: v4RowSection, label: section, count: int64(len(entries)), hasCount: true, h: d.px(v4SectionH)})
+			for _, entry := range entries {
+				appendRow(v4Row{kind: v4RowFav, nodeID: entry.nodeID, favID: firstNonEmpty(entry.nodeID, entry.itemID),
+					label: entry.title, meta: entry.meta, sub: entry.sub, pinned: entry.pinned, h: d.px(v4FavRowH)})
+			}
+		}
+	}
+	if e.favFilter != 1 {
+		var snippets []sqlstore.FavoriteItem
+		for _, it := range storeItems {
+			if it.Kind != sqlstore.FavoriteKindSnippet {
+				continue
+			}
+			if query != "" && !strings.Contains(strings.ToLower(it.Title+" "+it.SQL+" "+it.Group+" "+it.Dialect), query) {
+				continue
+			}
+			snippets = append(snippets, it)
+		}
+		if len(snippets) > 0 {
+			appendRow(v4Row{kind: v4RowSection, label: "SQL 片段", count: int64(len(snippets)), hasCount: true, h: d.px(v4SectionH)})
+			for _, it := range snippets {
+				sub := it.Group
+				if sub == "" {
+					sub = strings.ToUpper(firstNonEmpty(it.Dialect, "any"))
+				}
+				appendRow(v4Row{kind: v4RowFav, favID: it.ID, label: firstNonEmpty(it.Title, summarizeSQL(it.SQL)),
+					meta: summarizeSQL(it.SQL), sub: sub, pinned: it.Pinned, h: d.px(v4FavRowH)})
+			}
+		}
+	}
+	if len(rows) == 0 {
+		hint := "还没有收藏对象 · 右键对象树加入收藏"
+		if query != "" {
+			hint = "没有匹配的收藏"
+		} else if e.favFilter == 2 {
+			hint = "还没有 SQL 片段 · 工具栏「保存片段」创建"
+		} else if e.favFilter == 1 {
+			hint = "还没有收藏对象"
+		}
+		appendRow(v4Row{kind: v4RowHint, label: hint, h: d.px(48)})
+	}
+	return rows
+}
+
+func nonEmptyStrings(values ...string) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func (d *nativeWindow) v4BuildHistoryRows(s *session, content wapi.RECT, query string) []v4Row {
+	e := &s.explorer
+	var rows []v4Row
+	y := content.Top
+	appendRow := func(r v4Row) {
+		r.y = y
+		if r.h == 0 {
+			r.h = d.px(v4HistRowH)
+		}
+		y += r.h
+		rows = append(rows, r)
+	}
+	currentDB := s.queryDatabase
+	if currentDB == "" {
+		if a := d.app.assetFor(s.assetID); a != nil {
+			currentDB = a.db
+		}
+	}
+	now := time.Now()
+	group := ""
+	for i := len(e.hist) - 1; i >= 0; i-- {
+		h := e.hist[i]
+		if query != "" && !strings.Contains(strings.ToLower(h.label+" "+h.sql+" "+h.database+" "+h.errorMsg), query) {
+			continue
+		}
+		if e.histFilter == 1 && h.status != sqlstore.HistorySuccess {
+			continue
+		}
+		if e.histFilter == 2 && h.status == sqlstore.HistorySuccess {
+			continue
+		}
+		if e.histSameDB && currentDB != "" && !strings.EqualFold(h.database, currentDB) {
+			continue
+		}
+		if g := historyDayGroup(h.at, now); g != group {
+			group = g
+			appendRow(v4Row{kind: v4RowSection, label: g, h: d.px(v4DateHeadH)})
+		}
+		meta := summarizeSQL(h.sql)
+		if h.status != sqlstore.HistorySuccess && h.errorMsg != "" {
+			meta = summarizeSQL(h.errorMsg)
+		}
+		appendRow(v4Row{kind: v4RowHist, label: firstNonEmpty(h.label, summarizeSQL(h.sql)), meta: meta,
+			sub: v4ClockLabel(h.at), hist: i, status: statusOfHistory(h.status), db: h.database,
+			durationMs: h.durationMs, rowCount: h.rows, h: d.px(v4HistRowH)})
+	}
+	if len(rows) == 0 {
+		hint := "还没有执行历史"
+		switch {
+		case query != "":
+			hint = "没有匹配的历史 SQL"
+		case e.histFilter == 1:
+			hint = "没有成功执行记录"
+		case e.histFilter == 2:
+			hint = "没有失败或取消记录"
+		case e.histSameDB:
+			hint = "当前数据库还没有执行历史"
+		}
+		appendRow(v4Row{kind: v4RowHint, label: hint, h: d.px(48)})
+	}
+	return rows
+}
+
+// statusOfHistory 把持久化状态映射为结果状态配色，保留只读拦截/取消的区分。
+func statusOfHistory(st sqlstore.HistoryStatus) sqlstore.HistoryStatus {
+	if st == "" {
+		return sqlstore.HistorySuccess
+	}
+	return st
+}
+
+func historyDayGroup(t, now time.Time) string {
+	if t.IsZero() {
+		return "更早"
+	}
+	t, now = t.In(time.Local), now.In(time.Local)
+	y1, m1, d1 := t.Date()
+	y2, m2, d2 := now.Date()
+	if y1 == y2 && m1 == m2 && d1 == d2 {
+		return "今天"
+	}
+	yesterday := now.AddDate(0, 0, -1)
+	if yy, mm, dd := yesterday.Date(); y1 == yy && m1 == mm && d1 == dd {
+		return "昨天"
+	}
+	start := now.AddDate(0, 0, -7)
+	if !t.Before(time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, start.Location())) {
+		return "近7天"
+	}
+	return "更早"
 }
 
 func v4ConnMatches(d *nativeWindow, e *explorerSession, assetID string, root *explorerNode, query string) bool {
@@ -481,6 +750,9 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	}
 
 	// 内容：计算视口与滚动范围，裁剪后只绘可视行，再绘制按需滚动条。
+	if bar := d.v4FilterBarRect(rect, s); bar != (wapi.RECT{}) {
+		d.v4PaintFilterBar(dc, bar, s, pal)
+	}
 	content := d.v4VisibleContent(rect, s)
 	rows := d.v4BuildRows(s, content)
 	m := d.v4ScrollMetricsOf(dc, content, rows, s)
@@ -514,6 +786,9 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		gdiRestoreDC.Call(dc, saved)
 	}
 	d.v4PaintScrollbars(dc, m, s, pal)
+	if e.tab == v4TabFavorites || e.tab == v4TabHistory {
+		d.paintExplorerTooltip(dc, rect, m.viewport, pal)
+	}
 
 	// 右侧 8px 拖拽热区：Hover/拖拽时绘制 2px 高亮条。
 	sashW := d.px(8)
@@ -551,6 +826,63 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		d.v4TextLeft(dc, box(iconR.Right+d.px(6), r.Top, r.Right-iconR.Right-d.px(6), r.Bottom-r.Top), p.status, fg, labels[i])
 		d.hits.addFocus(r, act("explorer-tab", labels[i], s.id), labels[i])
 	}
+}
+
+// v4PaintFilterBar 绘制收藏/历史子筛选：胶囊状态、当前库开关与清空。
+func (d *nativeWindow) v4PaintFilterBar(dc uintptr, r wapi.RECT, s *session, pal v4Palette) {
+	p, px := d.painter, d.px
+	e := &s.explorer
+	p.fillRect(dc, r, pal.Surface)
+	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
+	chip := func(x int32, label string, active bool, a action, tip string) int32 {
+		w := textWidth(dc, p.status, label) + px(18)
+		cr := box(x, r.Top+px(6), w, px(22))
+		if active {
+			aaFillRoundRect(dc, p, cr, px(11), pal.AccentSoft)
+			aaStrokeRoundRect(dc, p, cr, px(11), blendColor(pal.AccentSoft, pal.Accent, 0.45), 1)
+			p.textCenter(dc, cr, p.status, pal.Accent, label)
+		} else {
+			if d.hoverIn(cr) {
+				aaFillRoundRect(dc, p, cr, px(11), pal.Surface3)
+			}
+			p.textCenter(dc, cr, p.status, pal.Text2, label)
+		}
+		d.hits.addFocus(cr, a, tip)
+		return cr.Right + px(6)
+	}
+	x := r.Left + px(2)
+	if e.tab == v4TabFavorites {
+		x = chip(x, "全部", e.favFilter == 0, act("explorer-fav-filter", "all", s.id), "显示全部收藏")
+		x = chip(x, "对象", e.favFilter == 1, act("explorer-fav-filter", "object", s.id), "仅显示收藏对象")
+		chip(x, "片段", e.favFilter == 2, act("explorer-fav-filter", "snippet", s.id), "仅显示 SQL 片段")
+		return
+	}
+	x = chip(x, "全部", e.histFilter == 0, act("explorer-hist-filter", "all", s.id), "显示全部历史")
+	x = chip(x, "成功", e.histFilter == 1, act("explorer-hist-filter", "success", s.id), "仅显示成功记录")
+	x = chip(x, "失败", e.histFilter == 2, act("explorer-hist-filter", "failed", s.id), "仅显示失败/取消记录")
+	// 右侧：仅当前库 + 清空。窄面板下按内容宽度自适应。
+	clearW := textWidth(dc, p.status, "清空") + px(16)
+	clearR := box(r.Right-px(2)-clearW, r.Top+px(6), clearW, px(22))
+	scopeW := textWidth(dc, p.status, "仅当前库") + px(20)
+	scopeR := box(clearR.Left-px(6)-scopeW, r.Top+px(6), scopeW, px(22))
+	if scopeR.Left > x {
+		if e.histSameDB {
+			aaFillRoundRect(dc, p, scopeR, px(11), pal.AccentSoft)
+			aaStrokeRoundRect(dc, p, scopeR, px(11), blendColor(pal.AccentSoft, pal.Accent, 0.45), 1)
+			p.textCenter(dc, scopeR, p.status, pal.Accent, "仅当前库")
+		} else {
+			if d.hoverIn(scopeR) {
+				aaFillRoundRect(dc, p, scopeR, px(11), pal.Surface3)
+			}
+			p.textCenter(dc, scopeR, p.status, pal.Text3, "仅当前库")
+		}
+		d.hits.addFocus(scopeR, act("explorer-hist-scope", "", s.id), "仅显示当前数据库")
+	}
+	if d.hoverIn(clearR) {
+		aaFillRoundRect(dc, p, clearR, px(11), blendColor(pal.Surface3, pal.Red, 0.14))
+	}
+	p.textCenter(dc, clearR, p.status, pal.Red, "清空")
+	d.hits.addFocus(clearR, act("explorer-hist-clear", "", s.id), "清空执行历史")
 }
 
 // v4IconButton 绘制 24×24 图标按钮（Hover 背景 + 边框）。
@@ -846,22 +1178,34 @@ func (d *nativeWindow) insertExplorerHistory(sql string) {
 	d.invalidate()
 }
 
-// pushExplorerHistory 记录一条可回放的历史（去重相同 SQL）。
-func (d *nativeWindow) pushExplorerHistory(s *session, label, sql string) {
+// pushExplorerHistoryLocal 只写入当前会话内存列表（用于打开标签时回放，不冒充执行记录）。
+func (d *nativeWindow) pushExplorerHistoryLocal(s *session, label, sql string) bool {
 	if s == nil || strings.TrimSpace(sql) == "" {
-		return
+		return false
 	}
 	e := &s.explorer
 	for _, h := range e.hist {
 		if h.sql == sql {
-			return
+			return false
 		}
 	}
-	e.hist = append(e.hist, explorerHistoryEntry{label: label, sql: sql, at: time.Now()})
-	d.appendSQLHistory(s, sql, sqlstore.HistorySuccess, 0, 0, 0, "")
-	if len(e.hist) > 50 {
-		e.hist = e.hist[len(e.hist)-50:]
+	e.hist = append(e.hist, explorerHistoryEntry{
+		label: label, sql: sql, at: time.Now(), status: sqlstore.HistorySuccess,
+		connID: s.assetID, connName: d.nodeAssetName(s.assetID), database: s.queryDatabase,
+		dialect: d.nodeDialectString(&explorerNode{asset: s.assetID}),
+	})
+	if len(e.hist) > 200 {
+		e.hist = e.hist[len(e.hist)-200:]
 	}
+	return true
+}
+
+// pushExplorerHistory 记录一条已完成后台可回放的历史（测试/显式成功路径）。
+func (d *nativeWindow) pushExplorerHistory(s *session, label, sql string) {
+	if !d.pushExplorerHistoryLocal(s, label, sql) {
+		return
+	}
+	d.appendSQLHistory(s, sql, sqlstore.HistorySuccess, 0, 0, 0, "")
 }
 
 // explorerHealthOf 返回连接健康状态（未测速时为零值）。
@@ -881,6 +1225,16 @@ func favKey(row v4Row) string {
 		return row.favID
 	}
 	return row.nodeID
+}
+
+// explorerOpenThrottled 合并系统双击产生的两次 LBUTTONUP，避免重复开标签/重复插入。
+func (d *nativeWindow) explorerOpenThrottled(key string) bool {
+	now := time.Now()
+	if key != "" && key == d.lastExplorerOpenKey && now.Sub(d.lastExplorerOpenAt) < 500*time.Millisecond {
+		return true
+	}
+	d.lastExplorerOpenKey, d.lastExplorerOpenAt = key, now
+	return false
 }
 
 // ---------- 视图动作（action 与测试共用） ----------
@@ -926,6 +1280,7 @@ func (d *nativeWindow) v4SetTab(s *session, label string) {
 		d.app.sidebarFilter = d.app.filterObjects
 	}
 	d.app.sidebarScroll = 0
+	d.clearExplorerTooltip()
 	d.invalidate()
 }
 
@@ -956,15 +1311,17 @@ func (d *nativeWindow) v4ToggleFavorite(s *session, id string) {
 	if d.uiFav == nil {
 		d.uiFav = map[string]bool{}
 	}
-	if e.fav[id] || d.uiFav[id] {
+	n := e.nodes[id]
+	on := e.fav[id] || d.uiFav[id] || d.isObjectFavorited(e, n)
+	if on {
 		delete(e.fav, id)
 		delete(d.uiFav, id)
-		if n := e.nodes[id]; n != nil {
+		if n != nil {
 			d.persistObjectFavorite(s, n, false)
 		}
 	} else {
 		e.fav[id] = true
-		if n := e.nodes[id]; n != nil {
+		if n != nil {
 			d.persistObjectFavorite(s, n, true)
 		}
 	}
@@ -1003,6 +1360,62 @@ func (d *nativeWindow) insertOrOpenSnippet(sql string) {
 	d.insertIntoEditor(sql)
 }
 
+// v4InsertFavorite 把收藏对象名或片段 SQL 插入当前编辑器，不执行、不跳转。
+func (d *nativeWindow) v4InsertFavorite(s *session, id string) {
+	if s == nil || id == "" {
+		return
+	}
+	if n := s.explorer.nodes[id]; n != nil {
+		d.insertIntoEditor(d.explorerQualifiedFor(n.asset, n.entry))
+		return
+	}
+	if d.favoritesStore == nil {
+		return
+	}
+	for _, it := range d.favoritesStore.Items() {
+		if it.ID != id {
+			continue
+		}
+		_ = d.favoritesStore.MarkUsed(id)
+		if it.Kind == sqlstore.FavoriteKindSnippet {
+			d.insertIntoEditor(it.SQL)
+			return
+		}
+		parts := nonEmptyStrings(it.Database, it.Schema, it.ObjectName)
+		d.insertIntoEditor(strings.Join(parts, "."))
+		return
+	}
+}
+
+func (d *nativeWindow) clearExplorerHistory(s *session) {
+	if s == nil {
+		return
+	}
+	if d.hwnd != 0 {
+		d.showConfirm(5, "清空执行历史", "将删除全部 SQL 执行历史记录。该操作不可撤销。", "清空", s.id)
+		return
+	}
+	d.clearExplorerHistoryNow(s)
+}
+
+func (d *nativeWindow) clearExplorerHistoryNow(s *session) {
+	if s == nil {
+		return
+	}
+	if d.historyStore != nil {
+		_ = d.historyStore.Clear()
+	}
+	for _, sess := range d.app.sessions {
+		if sess != nil {
+			sess.explorer.hist = nil
+		}
+	}
+	d.clearExplorerTooltip()
+	d.app.sidebarScroll = 0
+	d.setToast("已清空执行历史")
+	d.invalidate()
+}
+
 // v4JumpFavorite 从收藏定位回对象视图：选中并展开祖先。
 func (d *nativeWindow) v4JumpFavorite(s *session, id string) {
 	if s == nil {
@@ -1036,6 +1449,6 @@ func (d *nativeWindow) v4OpenHistory(s *session, idx int) {
 		return
 	}
 	h := s.explorer.hist[idx]
-	// 历史双击只新建标签回填，绝不自动执行。
-	d.newExplorerQuery(s.assetID, s.queryDatabase, "历史 SQL", h.sql)
+	// 历史双击只新建标签回填，绝不自动执行；优先沿用原连接/库。
+	d.newExplorerQuery(firstNonEmpty(h.connID, s.assetID), firstNonEmpty(h.database, s.queryDatabase), "历史 SQL", h.sql)
 }

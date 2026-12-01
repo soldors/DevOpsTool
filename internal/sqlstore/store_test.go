@@ -37,6 +37,12 @@ func TestFavoritesPersistDedupAndOrder(t *testing.T) {
 	if got := loaded.Items(); len(got) != 2 {
 		t.Fatalf("reload=%d", len(got))
 	}
+	if err := loaded.RemoveObject("c1", "db", "public", "orders", "table"); err != nil {
+		t.Fatal(err)
+	}
+	if loaded.IsObjectFavorited("c1", "db", "public", "orders", "table") {
+		t.Fatal("RemoveObject did not remove by natural key")
+	}
 }
 
 func TestHistoryAppendBadLineAndTruncate(t *testing.T) {

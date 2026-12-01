@@ -222,6 +222,9 @@ type session struct {
 	diagnostic    *coreexec.Diagnostic
 	status        status
 	runID         string
+	// 本次执行待落盘的历史快照：只在终态事件写入，避免把“已提交”误记为成功。
+	runSQL        string
+	runStartedAt  time.Time
 	catalog       liveCatalogState
 	explorer      explorerSession
 	closeAfterRun bool

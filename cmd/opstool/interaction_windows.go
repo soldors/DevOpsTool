@@ -48,6 +48,7 @@ func msgY(lParam uintptr) int32 { return int32(int16(lParam >> 16)) }
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	d.updateExplorerTooltip(x, y)
 	if d.gridScrollbarMouseMove(x, y) {
 		return
 	}
@@ -182,6 +183,7 @@ func clampF(v, lo, hi float64) float64 {
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	d.explorerDoubleClick = false
+	d.clearExplorerTooltip()
 	x, y := msgX(lParam), msgY(lParam)
 	// 表格滚动条优先于单元格点选/框选；命中即消费本次按下。
 	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
@@ -397,6 +399,7 @@ func (d *nativeWindow) endSplitDrag() {
 }
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
+	d.clearExplorerTooltip()
 	if d.app.module == moduleSQL && d.windowHover.active && inside(d.layout.sessionBar, d.windowHover.x, d.windowHover.y) {
 		delta := int32(int16(uint16(wParam >> 16)))
 		d.tabScroll = min(d.tabMaxScroll, max(0, d.tabScroll-int32(delta)*d.px(60)/120))

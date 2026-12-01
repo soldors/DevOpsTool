@@ -201,6 +201,13 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	}
 	kind := n.entry.Kind
 	root := n.id == explorerRootID(n.asset)
+	favoriteEntry := func() explorerMenuEntry {
+		label := "加入收藏"
+		if s != nil && d.isObjectFavorited(&s.explorer, n) {
+			label = "取消收藏"
+		}
+		return explorerMenuEntry{label: label, kind: "toggle-fav", icon: menuIconStar}
+	}
 	columnGroup := kind != browse.ExplorerColumn &&
 		(n.label == "列" || strings.Contains(strings.ToLower(string(kind)), "column"))
 	switch {
@@ -280,11 +287,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		}})
 		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert})
 		sec("快捷")
-		favLabel := "加入收藏"
-		if s != nil && (s.explorer.fav[n.id] || d.uiFav[n.id]) {
-			favLabel = "取消收藏"
-		}
-		add(explorerMenuEntry{label: favLabel, kind: "toggle-fav", icon: menuIconStar})
+		add(favoriteEntry())
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制表名", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制全限定名", kind: "copy-qualified", icon: menuIconCopy},
@@ -299,6 +302,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("定义与调用")
 		add(explorerMenuEntry{label: "查看 / 编辑定义", kind: "view-ddl", icon: menuIconCode})
 		sec("快捷")
+		add(favoriteEntry())
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制视图名", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制全限定名", kind: "copy-qualified", icon: menuIconCopy},
@@ -315,6 +319,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		}
 		add(explorerMenuEntry{label: "查看依赖关系", kind: "dependencies", icon: menuIconInfo})
 		sec("快捷")
+		add(favoriteEntry())
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制名称", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制全限定名", kind: "copy-qualified", icon: menuIconCopy},

@@ -264,6 +264,13 @@ func (d *nativeWindow) confirmAccepted() {
 			cmd := exec.Command("explorer", "/select,", cp.path)
 			_ = cmd.Start()
 		}
+	case 5:
+		for _, s := range d.app.sessions {
+			if s.id == cp.sessionID {
+				d.clearExplorerHistoryNow(s)
+				return
+			}
+		}
 	case 3:
 		if cp.assetID != "" {
 			kept := d.app.assets[:0]

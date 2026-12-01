@@ -1,0 +1,545 @@
+package main
+
+// snippet_dialog_windows.go · 520px GDI+ SQL 片段保存/编辑弹窗。
+//
+// 自绘面板 + 三个原生 EDIT（标题/分组/多行 SQL）；方言胶囊、错误提示与底部
+// 保存/取消按钮均由 GDI+ 绘制，命中与主题跟随主窗口。
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
+	"golang.org/x/sys/windows"
+
+	"opstool/internal/sqlstore"
+)
+
+type snippetDialogState struct {
+	hwnd        uintptr
+	open        bool
+	titleEdit   uintptr
+	groupEdit   uintptr
+	sqlEdit     uintptr
+	dialect     int
+	hover       int
+	err         string
+	editingID   string
+	editingPath string
+	persistFile bool
+	sessionID   int
+	onSaved     func(sqlstore.FavoriteItem)
+	layout      snippetDialogLayout
+}
+
+type snippetDialogLayout struct {
+	width, height         int32
+	titleLabel, titleEdit wapi.RECT
+	groupLabel, groupEdit wapi.RECT
+	dialectLabel          wapi.RECT
+	chips                 [5]wapi.RECT
+	sqlLabel, sqlEdit     wapi.RECT
+	hint                  wapi.RECT
+	cancelR, saveR        wapi.RECT
+}
+
+var (
+	snippetDialogOnce    sync.Once
+	snippetDialogOK      bool
+	snippetDialogClass   = "OpsToolSnippetDialogV40"
+	snippetDialogOwners  sync.Map
+	snippetEditOwners    sync.Map
+	snippetDialectLabels = [5]string{"通用", "PostgreSQL", "MySQL", "SQL Server", "Oracle"}
+	snippetDialectValues = [5]string{"any", "postgres", "mysql", "mssql", "oracle"}
+)
+
+func ensureSnippetDialogClass(instance uintptr) bool {
+	snippetDialogOnce.Do(func() {
+		name, err := windows.UTF16PtrFromString(snippetDialogClass)
+		if err != nil {
+			return
+		}
+		wc := wapi.WNDCLASSEX{
+			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
+			Style:         0x0008,
+			HbrBackground: 0,
+			LpfnWndProc:   syscall.NewCallback(snippetDialogProc),
+			HInstance:     instance,
+			LpszClassName: uintptr(unsafe.Pointer(name)),
+		}
+		if atom, _, _ := registerMenuClass.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+			snippetDialogOK = true
+		}
+	})
+	return snippetDialogOK
+}
+
+func (d *nativeWindow) snippetLayout() snippetDialogLayout {
+	return d.snippetLayoutSized(d.px(520), d.px(560))
+}
+
+// snippetLayoutSized 在屏幕高度不足时压缩 SQL 编辑区，保证底部按钮仍可见。
+func (d *nativeWindow) snippetLayoutSized(w, h int32) snippetDialogLayout {
+	px := d.px
+	if h < px(450) {
+		h = px(450)
+	}
+	l := snippetDialogLayout{width: w, height: h}
+	left, right := px(24), w-px(24)
+	l.titleLabel = box(left, px(68), right-left, px(18))
+	l.titleEdit = box(left, px(88), right-left, px(32))
+	l.groupLabel = box(left, px(130), right-left, px(18))
+	l.groupEdit = box(left, px(150), right-left, px(32))
+	l.dialectLabel = box(left, px(192), right-left, px(18))
+	chipW := (right - left - px(4*6)) / 5
+	for i := 0; i < 5; i++ {
+		l.chips[i] = box(left+int32(i)*(chipW+px(6)), px(212), chipW, px(28))
+	}
+	l.sqlLabel = box(left, px(252), right-left, px(18))
+	l.hint = box(left, h-px(74), right-left, px(18))
+	l.sqlEdit = box(left, px(272), right-left, max(px(80), l.hint.Top-px(272)-px(8)))
+	btnW := px(96)
+	l.cancelR = box(right-btnW*2-px(10), h-px(50), btnW, px(34))
+	l.saveR = box(right-btnW, h-px(50), btnW, px(34))
+	return l
+}
+
+func snippetDialectIndex(value string) int {
+	value = strings.ToLower(strings.TrimSpace(value))
+	switch value {
+	case "postgres", "postgresql", "pg":
+		return 1
+	case "mysql":
+		return 2
+	case "mssql", "sql server", "sqlserver":
+		return 3
+	case "oracle":
+		return 4
+	}
+	return 0
+}
+
+// openSnippetDialog 以现有条目为草稿打开保存/编辑弹窗。
+func (d *nativeWindow) openSnippetDialog(seed sqlstore.FavoriteItem) {
+	d.openSnippetDialogWithCallback(seed, nil)
+}
+
+func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem, onSaved func(sqlstore.FavoriteItem)) {
+	if d == nil || d.hwnd == 0 || !ensureSnippetDialogClass(d.instance) {
+		return
+	}
+	d.closeSnippetDialog()
+	d.closeContextMenu()
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	if seed.Title == "" {
+		seed.Title = deriveSnippetTitle(seed.SQL)
+	}
+	if seed.Group == "" {
+		seed.Group = "未分组"
+	}
+	if seed.Dialect == "" {
+		if a := d.app.assetFor(s.assetID); a != nil {
+			seed.Dialect = strings.ToLower(a.driver)
+		}
+	}
+	if seed.SQL == "" {
+		seed.SQL = "-- 输入 SQL 片段\nSELECT 1;\n"
+	}
+	layout := d.snippetLayout()
+	var main wapi.RECT
+	wapi.GetWindowRect(d.hwnd, &main)
+	work := workAreaAt(main.Left, main.Top)
+	width, height := layout.width, layout.height
+	if maxW := work.Right - work.Left - d.px(16); maxW > d.px(380) && width > maxW {
+		width = maxW
+	}
+	if maxH := work.Bottom - work.Top - d.px(16); maxH > 0 && height > maxH {
+		height = maxH
+	}
+	if width != layout.width || height != layout.height {
+		layout = d.snippetLayoutSized(width, height)
+	}
+	x := main.Left + (main.Right-main.Left-layout.width)/2
+	y := main.Top + (main.Bottom-main.Top-layout.height)/2
+	if x < work.Left+d.px(8) {
+		x = work.Left + d.px(8)
+	}
+	if x+layout.width > work.Right-d.px(8) {
+		x = work.Right - d.px(8) - layout.width
+	}
+	if y < work.Top+d.px(8) {
+		y = work.Top + d.px(8)
+	}
+	if y+layout.height > work.Bottom-d.px(8) {
+		y = work.Bottom - d.px(8) - layout.height
+	}
+	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, snippetDialogClass, "",
+		0x80000000|0x04000000, x, y, layout.width, layout.height, d.hwnd, 0, d.instance, 0)
+	if hwnd == 0 {
+		return
+	}
+	module := wapi.GetModuleHandleW("")
+	mk := func(style xcc.WS_, r wapi.RECT) uintptr {
+		return wapi.CreateWindowEx(0x00000200, "EDIT", "", xcc.WS_(0x50000000)|style,
+			r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top, hwnd, 0, module, 0)
+	}
+	titleEdit := mk(0x0040, layout.titleEdit)
+	groupEdit := mk(0x0040, layout.groupEdit)
+	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, layout.sqlEdit)
+	for _, e := range []uintptr{titleEdit, groupEdit, sqlEdit} {
+		if e == 0 {
+			continue
+		}
+		snippetEditOwners.Store(e, d)
+		editSubclass.Call(e, syscall.NewCallback(snippetEditProc), 1, hwnd)
+	}
+	for _, e := range []uintptr{titleEdit, groupEdit} {
+		if e != 0 {
+			wapi.SendMessageW(e, 0x0030, d.painter.table, 1)
+		}
+	}
+	if sqlEdit != 0 {
+		wapi.SendMessageW(sqlEdit, 0x0030, d.painter.code, 1)
+	}
+	setEdit := func(e uintptr, text string) {
+		if e != 0 {
+			wapi.SendMessageW(e, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(text))))
+		}
+	}
+	setEdit(titleEdit, seed.Title)
+	setEdit(groupEdit, seed.Group)
+	setEdit(sqlEdit, seed.SQL)
+	d.snippetDlg = snippetDialogState{
+		hwnd: hwnd, open: true, titleEdit: titleEdit, groupEdit: groupEdit, sqlEdit: sqlEdit,
+		dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,
+		persistFile: onSaved != nil, sessionID: s.id,
+		onSaved: onSaved, layout: layout, hover: -1,
+	}
+	snippetDialogOwners.Store(hwnd, d)
+	disableWindowTransitions(hwnd)
+	applyPopupRegion(hwnd, layout.width, layout.height, d.px(10))
+	showWindowNative.Call(hwnd, 5)
+	wapi.SetFocus(titleEdit)
+	if titleEdit != 0 {
+		wapi.SendMessageW(titleEdit, 0x00B1, 0, ^uintptr(0))
+	}
+	invalidate(hwnd)
+}
+
+func deriveSnippetTitle(sqlText string) string {
+	for _, line := range strings.Split(sqlText, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		line = strings.TrimLeft(line, "-/ ")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if len([]rune(line)) > 36 {
+			line = string([]rune(line)[:36]) + "…"
+		}
+		return line
+	}
+	return "SQL 片段"
+}
+
+func (d *nativeWindow) closeSnippetDialog() {
+	if d == nil || d.snippetDlg.hwnd == 0 {
+		return
+	}
+	hwnd := d.snippetDlg.hwnd
+	for _, e := range []uintptr{d.snippetDlg.titleEdit, d.snippetDlg.groupEdit, d.snippetDlg.sqlEdit} {
+		if e != 0 {
+			snippetEditOwners.Delete(e)
+		}
+	}
+	d.snippetDlg = snippetDialogState{}
+	snippetDialogOwners.Delete(hwnd)
+	destroyWindowW.Call(hwnd)
+	d.invalidate()
+}
+
+func nativeEditText(hwnd uintptr) string {
+	if hwnd == 0 {
+		return ""
+	}
+	n := int(wapi.SendMessageW(hwnd, 0x000E, 0, 0))
+	if n <= 0 {
+		return ""
+	}
+	buf := make([]uint16, n+1)
+	wapi.SendMessageW(hwnd, 0x000D, uintptr(n+1), uintptr(unsafe.Pointer(&buf[0])))
+	return windows.UTF16ToString(buf)
+}
+
+func (d *nativeWindow) snippetDialogSave() {
+	m := &d.snippetDlg
+	title := strings.TrimSpace(nativeEditText(m.titleEdit))
+	group := strings.TrimSpace(nativeEditText(m.groupEdit))
+	sqlText := strings.TrimSpace(nativeEditText(m.sqlEdit))
+	if title == "" {
+		m.err = "请填写片段标题"
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	if sqlText == "" {
+		m.err = "SQL 不能为空"
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	if group == "" {
+		group = "未分组"
+	}
+	if d.favoritesStore == nil {
+		m.err = "收藏存储不可用"
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	item := sqlstore.FavoriteItem{
+		ID: m.editingID, Kind: sqlstore.FavoriteKindSnippet, Title: title, Group: group,
+		Dialect: snippetDialectValues[m.dialect], SQL: sqlText, Path: m.editingPath,
+	}
+	if s := d.sessionByID(m.sessionID); s != nil {
+		item.ConnID, item.ConnName, item.Database = s.assetID, d.nodeAssetName(s.assetID), s.queryDatabase
+	}
+	if m.persistFile || item.Path != "" {
+		if item.Path == "" {
+			dir := ""
+			if path := uiConfigPath(); path != "" {
+				dir = filepath.Join(filepath.Dir(path), "snippets")
+			}
+			if dir == "" {
+				m.err = "无法定位片段目录"
+				invalidatePopup(m.hwnd, nil)
+				return
+			}
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				m.err = "保存片段文件失败"
+				invalidatePopup(m.hwnd, nil)
+				return
+			}
+			item.Path = filepath.Join(dir, fmt.Sprintf("%s-%s.sql", sanitizeFileName(title), time.Now().Format("20060102-150405")))
+		}
+		if err := os.WriteFile(item.Path, []byte(sqlText), 0o644); err != nil {
+			m.err = "保存片段文件失败：" + err.Error()
+			invalidatePopup(m.hwnd, nil)
+			return
+		}
+	}
+	if err := d.favoritesStore.Upsert(item); err != nil {
+		m.err = "保存片段失败：" + err.Error()
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	callback := m.onSaved
+	d.closeSnippetDialog()
+	d.setToast("已保存 SQL 片段")
+	if callback != nil {
+		callback(item)
+	}
+	d.invalidate()
+}
+
+func (d *nativeWindow) sessionByID(id int) *session {
+	for _, s := range d.app.sessions {
+		if s.id == id {
+			return s
+		}
+	}
+	return nil
+}
+
+func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
+	m := &d.snippetDlg
+	if !m.open {
+		return
+	}
+	p, pal, px := d.painter, d.ws(), d.px
+	r := box(0, 0, m.layout.width, m.layout.height)
+	p.fillRect(dc, r, pal.Surface)
+	p.fillRect(dc, box(0, 0, r.Right, px(54)), pal.Surface2)
+	p.hLine(dc, 0, px(54), r.Right, pal.Border)
+	p.textLeft(dc, box(px(24), px(12), r.Right-px(48), px(24)), p.panelTitle, pal.Text,
+		condStr(m.editingID != "", "编辑 SQL 片段", "保存 SQL 片段"))
+	p.textLeft(dc, box(px(24), px(34), r.Right-px(48), px(16)), p.status, pal.Text3,
+		"标题与分组用于收藏列表检索；保存后不会自动执行。")
+	p.textLeft(dc, m.layout.titleLabel, p.status, pal.Text2, "标题")
+	p.textLeft(dc, m.layout.groupLabel, p.status, pal.Text2, "分组")
+	p.textLeft(dc, m.layout.dialectLabel, p.status, pal.Text2, "方言")
+	for i, chip := range m.layout.chips {
+		active := m.dialect == i
+		if active {
+			aaFillRoundRect(dc, p, chip, px(7), pal.AccentSoft)
+			aaStrokeRoundRect(dc, p, chip, px(7), blendColor(pal.AccentSoft, pal.Accent, 0.5), 1)
+			p.textCenter(dc, chip, p.status, pal.Accent, snippetDialectLabels[i])
+		} else {
+			if m.hover == 3+i {
+				aaFillRoundRect(dc, p, chip, px(7), pal.Surface3)
+			}
+			aaStrokeRoundRect(dc, p, chip, px(7), pal.Border, 1)
+			p.textCenter(dc, chip, p.status, pal.Text2, snippetDialectLabels[i])
+		}
+	}
+	p.textLeft(dc, m.layout.sqlLabel, p.status, pal.Text2, "SQL")
+	if m.err != "" {
+		p.textLeft(dc, m.layout.hint, p.status, pal.RedHard, m.err)
+	} else {
+		p.textLeft(dc, m.layout.hint, p.status, pal.Text3, "Ctrl+Enter 保存 · Esc 取消 · 保存后可在「收藏」页签检索与插入")
+	}
+	cancelFill, saveFill := pal.Surface, pal.Accent
+	cancelInk, saveInk := pal.Text2, rgb(0xff, 0xff, 0xff)
+	if m.hover == 1 {
+		cancelFill = pal.Surface3
+	}
+	if m.hover == 2 {
+		saveFill = blendColor(pal.Accent, 0x000000, 0.12)
+	}
+	aaFillRoundRect(dc, p, m.layout.cancelR, px(8), cancelFill)
+	aaStrokeRoundRect(dc, p, m.layout.cancelR, px(8), pal.Border, 1)
+	p.textCenter(dc, m.layout.cancelR, p.bodyStrong, cancelInk, "取消")
+	aaFillRoundRect(dc, p, m.layout.saveR, px(8), saveFill)
+	p.textCenter(dc, m.layout.saveR, p.bodyStrong, saveInk, "保存片段")
+}
+
+func (d *nativeWindow) snippetDialogMouseMove(x, y int32) {
+	m := &d.snippetDlg
+	hover := -1
+	if inside(m.layout.cancelR, x, y) {
+		hover = 1
+	} else if inside(m.layout.saveR, x, y) {
+		hover = 2
+	} else {
+		for i, r := range m.layout.chips {
+			if inside(r, x, y) {
+				hover = 3 + i
+				break
+			}
+		}
+	}
+	if hover != m.hover {
+		m.hover = hover
+		invalidatePopup(m.hwnd, nil)
+	}
+}
+
+func (d *nativeWindow) snippetDialogClick(x, y int32) {
+	m := &d.snippetDlg
+	switch {
+	case inside(m.layout.cancelR, x, y):
+		d.closeSnippetDialog()
+	case inside(m.layout.saveR, x, y):
+		d.snippetDialogSave()
+	default:
+		for i, r := range m.layout.chips {
+			if inside(r, x, y) {
+				m.dialect = i
+				invalidatePopup(m.hwnd, nil)
+				return
+			}
+		}
+	}
+}
+
+func snippetEditProc(hwnd uintptr, msg uint32, wParam, lParam uintptr, _ uintptr, _ uintptr) uintptr {
+	if msg == 0x0100 { // WM_KEYDOWN
+		var d *nativeWindow
+		if v, ok := snippetEditOwners.Load(hwnd); ok {
+			d, _ = v.(*nativeWindow)
+		}
+		if d != nil {
+			if wParam == vkEscape {
+				d.closeSnippetDialog()
+				return 0
+			}
+			if wParam == vkReturn && ctrlDown() {
+				d.snippetDialogSave()
+				return 0
+			}
+		}
+	}
+	ret, _, _ := defSubclass.Call(hwnd, uintptr(msg), wParam, lParam)
+	return ret
+}
+
+func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := snippetDialogOwners.Load(hwnd); ok {
+		d, _ = v.(*nativeWindow)
+	}
+	switch msg {
+	case 0x0014: // WM_ERASEBKGND
+		return 1
+	case 0x0133, 0x0138: // WM_CTLCOLOREDIT / WM_CTLCOLORSTATIC
+		if d != nil {
+			pal := d.ws()
+			setTextColor.Call(wParam, colorRef(pal.Text))
+			gdiSetBkColor.Call(wParam, colorRef(pal.Bg))
+			return d.modalEditBrush()
+		}
+	case 0x000F: // WM_PAINT
+		var ps struct {
+			Hdc       uintptr
+			Erase     int32
+			RcPaint   wapi.RECT
+			Restore   int32
+			IncUpdate int32
+			Reserved  [32]byte
+		}
+		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		if dc != 0 && d != nil {
+			popupPaintBuffered(hwnd, dc, d.snippetDlg.layout.width, d.snippetDlg.layout.height, func(mem uintptr) {
+				d.paintSnippetDialog(mem)
+			})
+		}
+		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		return 0
+	case 0x0200: // WM_MOUSEMOVE
+		if d != nil {
+			d.snippetDialogMouseMove(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF)))
+		}
+		return 0
+	case 0x0202: // WM_LBUTTONUP
+		if d != nil {
+			d.snippetDialogClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF)))
+		}
+		return 0
+	case 0x0100: // WM_KEYDOWN
+		if wParam == vkEscape && d != nil {
+			d.closeSnippetDialog()
+			return 0
+		}
+	case 0x0010: // WM_CLOSE
+		if d != nil {
+			d.closeSnippetDialog()
+			return 0
+		}
+		destroyWindowW.Call(hwnd)
+		return 0
+	case 0x0002: // WM_DESTROY
+		releasePopupBuffer(hwnd)
+		snippetDialogOwners.Delete(hwnd)
+		if d != nil && d.snippetDlg.hwnd == hwnd {
+			for _, e := range []uintptr{d.snippetDlg.titleEdit, d.snippetDlg.groupEdit, d.snippetDlg.sqlEdit} {
+				if e != 0 {
+					snippetEditOwners.Delete(e)
+				}
+			}
+			d.snippetDlg = snippetDialogState{}
+			d.invalidate()
+		}
+		return 0
+	}
+	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
+	return ret
+}

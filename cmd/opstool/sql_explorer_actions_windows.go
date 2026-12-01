@@ -55,6 +55,35 @@ func (d *nativeWindow) explorerAction(a action) {
 		case "explorer-tab":
 			d.v4SetTab(sess, a.a)
 			return
+		case "explorer-fav-filter":
+			switch a.a {
+			case "object":
+				sess.explorer.favFilter = 1
+			case "snippet":
+				sess.explorer.favFilter = 2
+			default:
+				sess.explorer.favFilter = 0
+			}
+			d.invalidate()
+			return
+		case "explorer-hist-filter":
+			switch a.a {
+			case "success":
+				sess.explorer.histFilter = 1
+			case "failed":
+				sess.explorer.histFilter = 2
+			default:
+				sess.explorer.histFilter = 0
+			}
+			d.invalidate()
+			return
+		case "explorer-hist-scope":
+			sess.explorer.histSameDB = !sess.explorer.histSameDB
+			d.invalidate()
+			return
+		case "explorer-hist-clear":
+			d.clearExplorerHistoryNow(sess)
+			return
 		}
 		if n := sess.explorer.nodes[a.a]; n != nil {
 			// 折叠只改变 open 状态；不得改写空态默认库/标签上下文。
@@ -158,14 +187,68 @@ func (d *nativeWindow) explorerAction(a action) {
 		d.v4ToggleFavorite(s, a.a)
 		return
 	case "explorer-fav":
+		if d.explorerOpenThrottled(a.kind + ":" + a.a) {
+			return
+		}
 		d.v4OpenFavorite(s, a.a)
+		return
+	case "explorer-fav-insert":
+		if d.explorerOpenThrottled(a.kind + ":" + a.a) {
+			return
+		}
+		d.v4InsertFavorite(s, a.a)
 		return
 	case "explorer-hist":
 		idx, err := strconv.Atoi(a.a)
 		if err != nil {
 			return
 		}
+		if d.explorerOpenThrottled(a.kind + ":" + a.a) {
+			return
+		}
 		d.v4OpenHistory(s, idx)
+		return
+	case "explorer-hist-insert":
+		idx, err := strconv.Atoi(a.a)
+		if err != nil || idx < 0 || idx >= len(s.explorer.hist) {
+			return
+		}
+		if d.explorerOpenThrottled(a.kind + ":" + a.a) {
+			return
+		}
+		d.insertExplorerHistory(s.explorer.hist[idx].sql)
+		return
+	case "explorer-fav-filter":
+		switch a.a {
+		case "object":
+			s.explorer.favFilter = 1
+		case "snippet":
+			s.explorer.favFilter = 2
+		default:
+			s.explorer.favFilter = 0
+		}
+		d.app.sidebarScroll = 0
+		d.invalidate()
+		return
+	case "explorer-hist-filter":
+		switch a.a {
+		case "success":
+			s.explorer.histFilter = 1
+		case "failed":
+			s.explorer.histFilter = 2
+		default:
+			s.explorer.histFilter = 0
+		}
+		d.app.sidebarScroll = 0
+		d.invalidate()
+		return
+	case "explorer-hist-scope":
+		s.explorer.histSameDB = !s.explorer.histSameDB
+		d.app.sidebarScroll = 0
+		d.invalidate()
+		return
+	case "explorer-hist-clear":
+		d.clearExplorerHistory(s)
 		return
 	}
 	_ = e
@@ -513,9 +596,6 @@ func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) *ses
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
 	d.syncEditorHeaderFromTab(d.app.currentSession())
-	if strings.TrimSpace(text) != "" {
-		d.pushExplorerHistory(d.app.currentSession(), name, text)
-	}
 	return s
 }
 
@@ -646,7 +726,8 @@ func (d *nativeWindow) hitTestNode(content wapi.RECT, clientX, clientY int32) (s
 		return "", explorerNodeHitEmpty
 	}
 	switch hit.action.kind {
-	case "explorer-node", "explorer-menu", "explorer-select-conn", "explorer-fav", "explorer-hist":
+	case "explorer-node", "explorer-menu", "explorer-select-conn", "explorer-fav", "explorer-hist",
+		"explorer-fav-insert", "explorer-hist-insert":
 		return hit.action.a, explorerNodeHitNode
 	case "explorer-scroll-v", "explorer-scroll-h", "explorer-scroll-v-page", "explorer-scroll-h-page",
 		"explorer-resize", "explorer-tab":
@@ -672,6 +753,9 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 	}
 	point := wapi.POINT{X: msgX(lParam), Y: msgY(lParam)}
 	if right {
+		if bar := d.v4FilterBarRect(d.layout.sidebar, s); bar != (wapi.RECT{}) && inside(bar, point.X, point.Y) {
+			return true
+		}
 		content := d.v4VisibleContent(d.layout.sidebar, s)
 		_, kind := d.hitTestNode(content, point.X, point.Y)
 		if kind == explorerNodeHitOutside {
@@ -696,7 +780,21 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 	}
 	if right {
 		switch h.action.kind {
-		case "explorer-node", "explorer-menu", "explorer-select-conn", "explorer-fav", "explorer-hist":
+		case "explorer-fav", "explorer-fav-insert":
+			screen := point
+			wapi.ClientToScreen(d.hwnd, &screen)
+			d.openFavoriteContextMenu(s, h.action.a, screen.X, screen.Y)
+			return true
+		case "explorer-hist", "explorer-hist-insert":
+			idx, err := strconv.Atoi(h.action.a)
+			if err != nil {
+				return false
+			}
+			screen := point
+			wapi.ClientToScreen(d.hwnd, &screen)
+			d.openHistoryContextMenu(s, idx, screen.X, screen.Y)
+			return true
+		case "explorer-node", "explorer-menu", "explorer-select-conn":
 		default:
 			return false
 		}

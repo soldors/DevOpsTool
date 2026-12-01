@@ -36,6 +36,7 @@ type FavoriteItem struct {
 	ObjectName string       `json:"object_name,omitempty"`
 	ObjectType string       `json:"object_type,omitempty"`
 	SQL        string       `json:"sql,omitempty"`
+	Path       string       `json:"path,omitempty"`
 	CreatedAt  time.Time    `json:"created_at"`
 	UpdatedAt  time.Time    `json:"updated_at"`
 	LastUsedAt time.Time    `json:"last_used_at"`
@@ -119,6 +120,18 @@ func (s *FavoritesStore) IsObjectFavorited(connID, database, schema, name, typ s
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.findObjectLocked(connID, database, schema, name, typ) >= 0
+}
+
+// RemoveObject 按对象自然键删除收藏，兼容节点 ID 与持久化 ID 不一致的旧数据。
+func (s *FavoritesStore) RemoveObject(connID, database, schema, name, typ string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.findObjectLocked(connID, database, schema, name, typ)
+	if idx < 0 {
+		return nil
+	}
+	s.items = append(s.items[:idx], s.items[idx+1:]...)
+	return s.saveLocked()
 }
 
 // ToggleObjectFavorite 返回切换后的收藏状态。

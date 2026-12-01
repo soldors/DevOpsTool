@@ -4,8 +4,6 @@ package main
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -235,7 +233,7 @@ func (d *nativeWindow) explainCurrent() {
 	d.runCurrent()
 }
 
-// saveCurrentSnippet 把当前编辑器文本（或选中片段）保存为本地 SQL 片段。
+// saveCurrentSnippet 打开 520px 片段弹窗；保存成功后把当前编辑器基线置为干净。
 func (d *nativeWindow) saveCurrentSnippet() {
 	s := d.app.currentSession()
 	if s == nil {
@@ -252,47 +250,31 @@ func (d *nativeWindow) saveCurrentSnippet() {
 		d.setToast("没有可保存的 SQL")
 		return
 	}
-	dir := ""
-	if path := uiConfigPath(); path != "" {
-		dir = filepath.Join(filepath.Dir(path), "snippets")
+	dialect := "any"
+	if a := d.app.assetFor(s.assetID); a != nil && a.driver != "" {
+		dialect = strings.ToLower(a.driver)
 	}
-	if dir == "" {
-		d.setToast("无法定位片段目录")
-		return
+	seed := sqlstore.FavoriteItem{
+		Kind: sqlstore.FavoriteKindSnippet, Title: deriveSnippetTitle(text), Group: "未分组",
+		Dialect: dialect, SQL: text, ConnID: s.assetID, ConnName: d.nodeAssetName(s.assetID),
+		Database: s.queryDatabase,
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		d.setToast("保存片段失败")
-		return
-	}
-	name := fmt.Sprintf("%s-%s.sql", sanitizeFileName(strings.TrimSuffix(s.name, ".sql")), time.Now().Format("20060102-150405"))
-	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		d.setToast("保存片段失败：" + err.Error())
-		return
-	}
-	if d.favoritesStore != nil {
-		title := firstNonEmpty(strings.TrimSpace(strings.SplitN(text, "\n", 2)[0]), strings.TrimSuffix(s.name, ".sql"))
-		dialect := "any"
-		if a := d.app.assetFor(s.assetID); a != nil && a.driver != "" {
-			dialect = strings.ToLower(a.driver)
+	sessionID := s.id
+	d.openSnippetDialogWithCallback(seed, func(item sqlstore.FavoriteItem) {
+		cur := d.sessionByID(sessionID)
+		if cur == nil {
+			return
 		}
-		_ = d.favoritesStore.Upsert(sqlstore.FavoriteItem{
-			Kind: sqlstore.FavoriteKindSnippet, Title: title, Group: "未分组",
-			Dialect: dialect, SQL: text,
-			ConnID: s.assetID, ConnName: d.nodeAssetName(s.assetID), Database: s.queryDatabase,
-		})
-	}
-	// 保存后刷新基线：标签恢复干净，并记录来源为已保存片段。
-	full := text
-	if pane, ok := d.panes[s.id]; ok && pane != nil {
-		full = pane.GetText()
-	}
-	s.savedHash = sessionTextHash(full)
-	s.savedEmpty = strings.TrimSpace(full) == ""
-	s.dirty = false
-	s.sourceKind = 2
-	s.sourcePath = path
-	d.setToast("已保存片段")
+		full := cur.text
+		if pane, ok := d.panes[cur.id]; ok && pane != nil {
+			full = pane.GetText()
+		}
+		cur.savedHash = sessionTextHash(full)
+		cur.savedEmpty = strings.TrimSpace(full) == ""
+		cur.dirty = false
+		cur.sourceKind = 2
+		cur.sourcePath = item.Path
+	})
 }
 
 // formatCompactCount 紧凑计数：<1000 精确；<10000 一位小数 k；>=10000 整数 k。

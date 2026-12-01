@@ -281,6 +281,9 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 }
 
 func (d *nativeWindow) inspectorTitle() string {
+	if len(d.inspectorExtra) > 0 && strings.HasPrefix(d.inspectorExtra[0], "时间：") {
+		return "执行历史详情"
+	}
 	s := d.app.currentSession()
 	if s != nil && s.object != "" && s.objectAsset != "" {
 		return "对象详情"

@@ -57,6 +57,9 @@ type nativeWindow struct {
 	emptyExplorer       *session
 	favoritesStore      *sqlstore.FavoritesStore
 	historyStore        *sqlstore.SQLHistoryStore
+	explorerTip         explorerTooltip
+	explorerTipTimer    *time.Timer
+	snippetDlg          snippetDialogState
 	dbCacheMu           sync.Mutex
 	dbListLoading       map[string]bool
 	explorerCtx         tabContext
@@ -94,6 +97,8 @@ type nativeWindow struct {
 	importInspector     datatransfer.TargetInspector
 	importRunner        datatransfer.ImportRunner
 	explorerDoubleClick bool
+	lastExplorerOpenKey string
+	lastExplorerOpenAt  time.Time
 	paintedFocusView    focusView
 	hasPaintedFocusView bool
 	focusMemory         map[focusView]action
@@ -928,6 +933,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wmMouseLeave:
 		d.windowHover.leave(hwnd)
+		d.clearExplorerTooltip()
 		if d.captionPressed != "" {
 			d.captionPressed = ""
 			invalidate(hwnd)

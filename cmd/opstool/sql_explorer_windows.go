@@ -73,11 +73,14 @@ type explorerSession struct {
 	refreshLoad core.BrowseID
 
 	// v4：三视图、收藏、历史与连接健康状态。
-	tab     int
-	fav     map[string]bool
-	hist    []explorerHistoryEntry
-	status  map[string]explorerHealth
-	started map[core.BrowseID]time.Time
+	tab        int
+	fav        map[string]bool
+	hist       []explorerHistoryEntry
+	favFilter  int  // 0=全部 1=对象 2=片段
+	histFilter int  // 0=全部 1=成功 2=失败
+	histSameDB bool // 仅当前库
+	status     map[string]explorerHealth
+	started    map[core.BrowseID]time.Time
 	// v4 滚动状态（纵向沿用 app.sidebarScroll；横向独立）。
 	scrollX, maxScrollX, maxScrollY int32
 	scrollDrag                      int
