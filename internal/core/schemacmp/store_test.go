@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -200,6 +201,127 @@ func TestSaveKeepsOldFileOnConflictAndCancel(t *testing.T) {
 	}
 	if got := leftoverTemps(t, filepath.Dir(path)); len(got) != 0 {
 		t.Fatalf("覆盖后残留临时文件：%v", got)
+	}
+}
+
+// 发布前校验（深度/字节/结构/摘要）失败时必须保留旧目标并清理临时文件。
+func TestSaveValidatesBeforePublishKeepsOldTarget(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "validated.json")
+	if _, err := Save(context.Background(), path, fixtureSnapshot(t), SaveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	original := readFileString(t, path)
+	other := sideSnapshot(t, sideConfig{rels: []Relation{relation("totally", column("id", 1, "uuid", false, ""))}})
+	bigRels := manyRelations(3, 3)
+	bigRels[0].Indexes = append(bigRels[0].Indexes, Index{Name: "ix_extra", Columns: []KeyColumn{{Name: "c000", Position: 1}}})
+	big := sideSnapshot(t, sideConfig{rels: bigRels})
+	for _, tc := range []struct {
+		name   string
+		snap   *Snapshot
+		limits Limits
+	}{
+		{"深度", other, Limits{MaxDepth: 1}},
+		{"字节", other, Limits{MaxFileBytes: 16}},
+		{"关系数", big, Limits{MaxRelations: 1}},
+		{"列数", big, Limits{MaxColumns: 1}},
+		{"子对象数", big, Limits{MaxChildren: 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := Save(context.Background(), path, tc.snap, SaveOptions{Overwrite: true, Limits: tc.limits}); err == nil {
+				t.Fatalf("%s 超限应被拒绝", tc.name)
+			} else {
+				saveErrIs(t, err, ErrOverLimit)
+			}
+			if got := readFileString(t, path); got != original {
+				t.Fatalf("%s 超限后旧目标被改动", tc.name)
+			}
+			if got := leftoverTemps(t, dir); len(got) != 0 {
+				t.Fatalf("%s 超限后残留临时文件：%v", tc.name, got)
+			}
+		})
+	}
+	// 外部临时目录同样清理。
+	tempDir := t.TempDir()
+	for _, tc := range []struct {
+		name   string
+		limits Limits
+	}{{"深度", Limits{MaxDepth: 1}}, {"字节", Limits{MaxFileBytes: 16}}} {
+		if _, err := Save(context.Background(), path, other, SaveOptions{Overwrite: true, TempDir: tempDir, Limits: tc.limits}); err == nil {
+			t.Fatalf("%s 超限应被拒绝", tc.name)
+		}
+		if got := readFileString(t, path); got != original {
+			t.Fatalf("%s 超限后旧目标被改动（外部临时目录）", tc.name)
+		}
+		if got := leftoverTemps(t, tempDir, dir); len(got) != 0 {
+			t.Fatalf("%s 超限后残留临时文件：%v", tc.name, got)
+		}
+	}
+}
+
+// 发布失败（目标被读者独占）时旧字节保留，临时文件由 Save 清理。
+func TestSavePublishFailureKeepsOldTarget(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("依赖 Windows 共享模式：os.Open 不放行 DELETE 共享")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "locked.json")
+	if _, err := Save(context.Background(), path, fixtureSnapshot(t), SaveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	original := readFileString(t, path)
+	reader, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	other := sideSnapshot(t, sideConfig{rels: []Relation{relation("totally", column("id", 1, "uuid", false, ""))}})
+	if _, err := Save(context.Background(), path, other, SaveOptions{Overwrite: true}); err == nil {
+		t.Fatal("目标被读者独占时发布应失败")
+	}
+	if got := readFileString(t, path); got != original {
+		t.Fatal("发布失败后旧目标被改动")
+	}
+	if got := leftoverTemps(t, dir); len(got) != 0 {
+		t.Fatalf("发布失败后残留临时文件：%v", got)
+	}
+}
+
+// Overwrite=false 使用原子不覆盖：检查后目标被其他写者抢先创建时返回 ErrExists，
+// 且保留对方字节；Overwrite=true 时才替换。
+func TestSaveNoOverwriteLosesRaceWithoutClobbering(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "raced.json")
+	sentinel := []byte(`{"owner":"other-writer"}`)
+	race := func() {
+		if err := os.WriteFile(target, sentinel, 0o600); err != nil {
+			t.Fatalf("模拟并发写者失败: %v", err)
+		}
+	}
+	if _, err := Save(context.Background(), target, fixtureSnapshot(t), SaveOptions{beforePublish: race}); err == nil {
+		t.Fatal("目标被抢先创建时应拒绝覆盖")
+	} else {
+		saveErrIs(t, err, ErrExists)
+	}
+	if got := readFileString(t, target); got != string(sentinel) {
+		t.Fatalf("并发写者字节被覆盖：%q", got)
+	}
+	if got := leftoverTemps(t, dir); len(got) != 0 {
+		t.Fatalf("拒绝覆盖后残留临时文件：%v", got)
+	}
+	// 允许覆盖时，同一竞态下应发布成功并整体替换。
+	info, err := Save(context.Background(), target, fixtureSnapshot(t), SaveOptions{Overwrite: true, beforePublish: race})
+	if err != nil {
+		t.Fatalf("允许覆盖时应发布成功: %v", err)
+	}
+	if info.Bytes == 0 || info.Bytes != info.ReadBackBytes {
+		t.Fatalf("发布结果字节不一致：%+v", info)
+	}
+	if got := readFileString(t, target); got == string(sentinel) || !strings.Contains(got, info.SnapshotID) {
+		t.Fatal("允许覆盖时未发布新快照")
+	}
+	if got := leftoverTemps(t, dir); len(got) != 0 {
+		t.Fatalf("覆盖发布后残留临时文件：%v", got)
 	}
 }
 

@@ -76,6 +76,9 @@ type SaveOptions struct {
 	Pretty bool
 	// Limits 为写入侧规模上限，零值使用默认值。
 	Limits Limits
+	// beforePublish 是测试注入点：在临时文件校验完成、发布之前执行，
+	// 用于模拟其他写者在检查与发布之间抢先创建目标。
+	beforePublish func()
 }
 
 // SaveInfo 是一次成功写入的可核对结果。
@@ -134,9 +137,11 @@ func SealForSave(snap *Snapshot) (*Snapshot, error) {
 	return out, nil
 }
 
-// Save 以「临时文件 + 原子替换 + 独立读回」写出快照。
+// Save 以「临时文件 + 独立读回 + 原子发布」写出快照。
 //
-// 任何失败（取消、写入错误、覆盖冲突）都不会改动既有目标文件，且临时文件一定被清理。
+// 发布之前完成全部校验：结构/深度/字节上限、摘要复算，以及临时文件的独立读回。
+// 任何失败（取消、写入错误、超限、覆盖冲突）都不会改动既有目标文件，且临时文件
+// 一定被清理。
 func Save(ctx context.Context, path string, snap *Snapshot, opts SaveOptions) (*SaveInfo, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, storeError("schemacmp.store", "缺少快照文件路径", nil)
@@ -156,8 +161,15 @@ func Save(ctx context.Context, path string, snap *Snapshot, opts SaveOptions) (*
 	if err != nil {
 		return nil, err
 	}
+	// 发布前校验：字节、JSON 嵌套深度与两类摘要都必须先通过。
 	if limits.MaxFileBytes > 0 && int64(len(data)) > limits.MaxFileBytes {
 		return nil, overLimit(fmt.Sprintf("快照字节数 %d 超出上限 %d", len(data), limits.MaxFileBytes))
+	}
+	if err := checkDepth(data, limits.MaxDepth); err != nil {
+		return nil, err
+	}
+	if err := verifyDigests(sealed); err != nil {
+		return nil, err
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -200,32 +212,38 @@ func Save(ctx context.Context, path string, snap *Snapshot, opts SaveOptions) (*
 		_ = os.Remove(tempName)
 		return nil, wrapCapture(ctx, err, nil)
 	}
+	// 独立读回临时文件：确认真正落盘的字节满足深度/版本/结构/摘要校验后才发布。
+	// 读回失败时旧目标保持不变，临时文件立即清理。
+	readBack, err := readAndVerify(tempName, sealed, limits)
+	if err != nil {
+		_ = os.Remove(tempName)
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		_ = os.Remove(tempName)
+		return nil, wrapCapture(ctx, err, nil)
+	}
+	if opts.beforePublish != nil {
+		opts.beforePublish()
+	}
 	if err := publish(tempName, abs, opts.Overwrite); err != nil {
 		_ = os.Remove(tempName)
 		return nil, err
 	}
-	info, err := os.Stat(abs)
-	if err != nil {
-		return nil, storeError("schemacmp.store", fmt.Sprintf("发布后无法 stat 快照文件: %v", err), nil)
-	}
-	// 独立读回：确认磁盘字节与两类摘要一致，避免只信任内存状态。
-	readBack, err := readAndVerify(abs, sealed, limits)
-	if err != nil {
-		return nil, err
-	}
 	return &SaveInfo{
-		Path: abs, Bytes: info.Size(), ContentDigest: sealed.ContentDigest,
+		Path: abs, Bytes: int64(len(data)), ContentDigest: sealed.ContentDigest,
 		StructureDigest: sealed.StructureDigest, ReadBackBytes: readBack,
 		SnapshotID: sealed.SnapshotID, Relations: len(sealed.Relations),
 	}, nil
 }
 
-// publish 把临时文件替换到目标路径。overwrite=false 时保留旧文件并返回 ErrExists。
+// publish 把临时文件发布到目标路径。overwrite=false 时用原子「不覆盖」重命名：
+// 目标在检查之后被其他写者抢先创建时返回 ErrExists，并保留对方字节。
 func publish(temp, target string, overwrite bool) error {
-	if _, err := os.Lstat(target); err == nil && !overwrite {
-		return existsError(fmt.Sprintf("快照文件已存在，未覆盖：%s", target))
-	}
-	if err := atomicfile.Replace(temp, target); err != nil {
+	if err := atomicfile.Publish(temp, target, overwrite); err != nil {
+		if errors.Is(err, atomicfile.ErrExists) {
+			return existsError(fmt.Sprintf("快照文件已存在，未覆盖：%s", target))
+		}
 		return storeError("schemacmp.store", fmt.Sprintf("发布快照失败: %v", err), nil)
 	}
 	return nil

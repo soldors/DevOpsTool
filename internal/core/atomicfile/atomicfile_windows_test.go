@@ -153,6 +153,78 @@ func TestLongPathPrefixesOnlyWhenNeeded(t *testing.T) {
 	}
 }
 
+// TestPublishNoReplaceRefusesExistingTarget 校验不覆盖发布：目标已存在时返回
+// ErrExists，双方字节都不被改动，临时源仍在由调用方清理。
+func TestPublishNoReplaceRefusesExistingTarget(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "exists.txt")
+	if err := os.WriteFile(target, []byte("other"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	from := newTempSource(t, dir, "mine")
+	if err := Publish(from, target, false); !errors.Is(err, ErrExists) {
+		t.Fatalf("publish without overwrite = %v, want ErrExists", err)
+	}
+	if got := readFile(t, target); got != "other" {
+		t.Fatalf("target content = %q, want other", got)
+	}
+	if got := readFile(t, from); got != "mine" {
+		t.Fatalf("staging content = %q, want mine", got)
+	}
+}
+
+// TestPublishNoReplaceCreatesWhenAbsent 校验目标不存在时的原子创建。
+func TestPublishNoReplaceCreatesWhenAbsent(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "fresh.txt")
+	from := newTempSource(t, dir, "mine")
+	if err := Publish(from, target, false); err != nil {
+		t.Fatalf("publish without overwrite: %v", err)
+	}
+	if got := readFile(t, target); got != "mine" {
+		t.Fatalf("target content = %q, want mine", got)
+	}
+	if _, err := os.Stat(from); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("staging file survived publish: %v", err)
+	}
+}
+
+// TestPublishOverwriteStillReplaces 校验 overwrite=true 保持原有替换语义。
+func TestPublishOverwriteStillReplaces(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "replace.txt")
+	if err := os.WriteFile(target, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	from := newTempSource(t, dir, "new")
+	if err := Publish(from, target, true); err != nil {
+		t.Fatalf("publish overwrite: %v", err)
+	}
+	if got := readFile(t, target); got != "new" {
+		t.Fatalf("target content = %q, want new", got)
+	}
+}
+
+// TestPublishNoReplaceFallbackRefusesExisting 覆盖老内核回退分支：
+// FileRenameInfoEx 不可用时 MoveFileExW 不带 REPLACE 也必须拒绝已存在的目标。
+func TestPublishNoReplaceFallbackRefusesExisting(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "legacy-exists.txt")
+	if err := os.WriteFile(target, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	from := newTempSource(t, dir, "new")
+	err := renameWith(from, target, 0, func(windows.Handle, uint32, *byte, uint32) error {
+		return windows.ERROR_NOT_SUPPORTED
+	}, moveFileNoReplace)
+	if !errors.Is(err, windows.ERROR_ALREADY_EXISTS) && !errors.Is(err, windows.ERROR_FILE_EXISTS) {
+		t.Fatalf("fallback error = %v, want already-exists", err)
+	}
+	if got := readFile(t, target); got != "old" {
+		t.Fatalf("fallback changed target to %q", got)
+	}
+}
+
 // openShareDeleteReader 以 FILE_SHARE_DELETE 打开目标，模拟会放行原子替换的读者。
 // Go 的 os.Open 不带 DELETE 共享，因此只能用 CreateFile 自行构造。
 func openShareDeleteReader(t *testing.T, path string) *os.File {

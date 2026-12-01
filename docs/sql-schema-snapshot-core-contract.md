@@ -84,11 +84,14 @@ loaded, err := schemacmp.Load(path, schemacmp.Limits{})                         
 head, err := schemacmp.Inspect(path)                                                 // 只读文件头，不解析全部关系
 ```
 
-- 写入流程：临时文件 → `Sync` → 关闭 → 复查 `ctx` → `atomicfile.Replace` 原子发布 → 独立读回核对字节与摘要。
-  取消、写失败或目标已存在（未 `Overwrite`）时旧文件保持不变，临时文件被清理。
+- 写入流程：封存并重算摘要 → 结构/深度/字节上限 → 写临时文件 → `Sync` → 关闭 → 复查 `ctx`
+  → **独立读回临时文件**（深度、版本、结构、摘要与字节）→ 复查 `ctx` → 原子发布 → 返回。
+  取消、写失败、超限、读回不符或发布失败时旧文件保持不变，临时文件由 `Save` 清理。
   Windows 实测：`FileRenameInfoEx` 只在目标读者的共享模式含 `FILE_SHARE_DELETE` 时放行替换；
-  读者不放行时发布失败且**旧字节完整保留**、临时文件仍在（由调用方清理）——见
+  读者不放行时发布失败且**旧字节完整保留**、临时文件同样被清理——见
   `internal/core/atomicfile/atomicfile.go`、`internal/core/atomicfile/atomicfile_windows_test.go`。
+- `Overwrite:false` 使用原子「不覆盖」重命名，不是“先 `Lstat` 再覆盖”：目标在检查之后被其他写者
+  抢先创建时返回 `ErrExists`，并保留对方字节（见 `atomicfile.Publish`）。
 - `SaveInfo`：`Path` / `Bytes` / `ReadBackBytes` / `ContentDigest` / `StructureDigest`；`Bytes != ReadBackBytes` 即为异常。
 - 文件不含凭据：`source` 只有驱动、引擎版本、数据库名、catalog 标识、标识符规则、排序规则、一致性模式。
 - 版本与损坏分类用 `errors.Is` 判定，不要匹配文案：
@@ -180,8 +183,9 @@ snap, err := mssql.New().CaptureSchemaSnapshot(ctx, req) // ErrCanceled / ErrTim
 - 索引物理状态（如 MSSQL `disabled`、PG `invalid`）以未证明差异 + 覆盖声明呈现，不影响对象身份。
 - `Inspect` 只读文件头部 256 KiB；`Snapshot` 的字段顺序保证 `stats` 在 `relations` 之前，头部即可拿到关系数。
 - 覆盖写快照时不要把目标文件长期握在 `os.Open` 句柄里（Go 的 `os.Open` 不含 `FILE_SHARE_DELETE` 共享）：
-  此时 `Save(Overwrite:true)` 会返回发布失败、旧文件保持原样。预览请用 `Load`/`Inspect` 读完即关，
-  或按 `ErrExists`/失败分支提示“文件正被占用”，不要静默重试。
+  此时 `Save(Overwrite:true)` 会返回发布失败、旧文件保持原样、临时文件被清理。预览请用 `Load`/`Inspect`
+  读完即关，或按 `ErrExists`/失败分支提示“文件正被占用”，不要静默重试。
+- `Overwrite:false` 的 `ErrExists` 可能是并发写者抢跑导致（发布原语原子拒绝），不要把它当成“文件损坏”。
 
 ## 11. 复跑命令
 
