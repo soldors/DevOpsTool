@@ -15,7 +15,7 @@ import (
 type popupBuffer struct {
 	mem  uintptr
 	bmp  uintptr
-	bits uintptr
+	bits unsafe.Pointer
 	old  uintptr
 	w, h int32
 }
@@ -36,6 +36,21 @@ var (
 	popupTrackMouseEvent = user32.NewProc("TrackMouseEvent")
 	popupCreateRoundRgn  = gdi32.NewProc("CreateRoundRectRgn")
 	popupSetWindowRgn    = user32.NewProc("SetWindowRgn")
+	popupSetWindowPos    = user32.NewProc("SetWindowPos")
+	popupRedrawWindow    = user32.NewProc("RedrawWindow")
+)
+
+const (
+	// 弹窗首帧在同一个消息切片内完成提交：先显示但不重绘，再同步 WM_PAINT。
+	popupSwinNoActivate = 0x0010
+	popupSwinShowWindow = 0x0040
+	popupSwinNoRedraw   = 0x0008
+	popupRdwInvalidate  = 0x0001
+	popupRdwNoErase     = 0x0020
+	popupRdwUpdateNow   = 0x0100
+
+	// 首帧一次性提交的合成 Alpha 必须为 255，不做渐显。
+	popupOpaqueSourceAlpha = 255
 )
 
 type bitmapInfoHeader struct {
@@ -94,16 +109,21 @@ func popupBackBuffer(hwnd uintptr, w, h int32) *popupBuffer {
 	bi.Header.Planes = 1
 	bi.Header.BitCount = 32
 	bi.Header.Compression = 0 // BI_RGB
-	var bits uintptr
+	var data unsafe.Pointer
 	// CreateDIBSection 需要 6 个参数：hdc, pbmi, usage, ppvBits, hSection, offset。
 	bmp, _, _ := popupCreateDIB.Call(screen, uintptr(unsafe.Pointer(&bi)), 0,
-		uintptr(unsafe.Pointer(&bits)), 0, 0)
+		uintptr(unsafe.Pointer(&data)), 0, 0)
 	if bmp == 0 {
 		popupDeleteDC.Call(mem)
 		return nil
 	}
 	old, _, _ := popupSelectObj.Call(mem, bmp)
-	buf := &popupBuffer{mem: mem, bmp: bmp, bits: bits, old: old, w: w, h: h}
+	buf := &popupBuffer{mem: mem, bmp: bmp, bits: data, old: old, w: w, h: h}
+	// 32bpp Top-Down PARGB：先清为全透明，再由调用方铺满 Alpha=255 的卡片底色。
+	pixels := unsafe.Slice((*uint32)(data), int(w)*int(h))
+	for i := range pixels {
+		pixels[i] = 0
+	}
 	popupBuffers.Store(hwnd, buf)
 	return buf
 }
@@ -135,7 +155,70 @@ func popupPaintBuffered(hwnd, hdc uintptr, w, h int32, draw func(memDC uintptr))
 		return
 	}
 	draw(buf.mem)
+	popupMarkOpaque(buf)
 	popupBitBlt.Call(hdc, 0, 0, uintptr(w), uintptr(h), buf.mem, 0, 0, 0x00CC0020) // SRCCOPY
+}
+
+// popupPixels 返回 32bpp Top-Down DIB 的可写像素。
+func popupPixels(buf *popupBuffer) []uint32 {
+	if buf == nil || buf.bits == nil || buf.w <= 0 || buf.h <= 0 {
+		return nil
+	}
+	return unsafe.Slice((*uint32)(buf.bits), int(buf.w)*int(buf.h))
+}
+
+// popupMarkOpaque 把已绘卡片像素的 Alpha 置为 255，避免透明 DIB 上文字
+// 被后续合成当作半透明处理；外部圆角由窗口 region 裁掉。
+func popupMarkOpaque(buf *popupBuffer) {
+	pixels := popupPixels(buf)
+	for i, px := range pixels {
+		pixels[i] = px | uint32(popupOpaqueSourceAlpha)<<24
+	}
+}
+
+// popupRenderOffscreen 在窗口显示前把完整首帧画进持久 DIB。
+func popupRenderOffscreen(hwnd uintptr, w, h int32, draw func(memDC uintptr)) bool {
+	buf := popupBackBuffer(hwnd, w, h)
+	if buf == nil {
+		return false
+	}
+	draw(buf.mem)
+	popupMarkOpaque(buf)
+	return true
+}
+
+// popupShowFirstFrame 一次性显示已预绘窗口；preRendered=true 时用
+// SWP_NOREDRAW 亮出并同步 RedrawWindow，避免异步 WM_PAINT 产生空白首帧。
+// 需要键盘焦点的菜单/下拉使用 activate=true；Completion/Confirm 等 HUD 使用 false。
+func popupShowFirstFrame(hwnd uintptr, x, y, w, h int32, preRendered, activate bool) {
+	if hwnd == 0 {
+		return
+	}
+	flags := uintptr(popupSwinShowWindow)
+	if !activate {
+		flags |= popupSwinNoActivate
+	}
+	if preRendered {
+		flags |= popupSwinNoRedraw
+	}
+	// HWND_TOPMOST，保持菜单/下拉在 Scintilla 之上。
+	popupSetWindowPos.Call(hwnd, ^uintptr(0), uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
+	if preRendered {
+		popupRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
+	} else {
+		invalidatePopup(hwnd, nil)
+	}
+}
+
+// releaseAllPopupBuffers 在主题切换后丢弃所有旧主题离屏位图，下一次打开
+// 任意浮层时按新主题重新生成。
+func releaseAllPopupBuffers() {
+	popupBuffers.Range(func(key, _ any) bool {
+		if hwnd, ok := key.(uintptr); ok {
+			releasePopupBuffer(hwnd)
+		}
+		return true
+	})
 }
 
 // invalidatePopup 以 bErase=false 局部失效，避免系统擦背景导致闪白。

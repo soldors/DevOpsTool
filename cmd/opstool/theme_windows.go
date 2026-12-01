@@ -53,6 +53,8 @@ type colorToken struct {
 	Border       uint32 // 可见边界
 	Text         uint32 // 正文
 	Muted        uint32 // 辅助文字
+	Text3        uint32 // 占位符/低优先级
+	BorderStrong uint32 // 输入框/表头底线
 	Accent       uint32 // 活动态与焦点
 	Primary      uint32 // 主按钮底色
 	PrimaryText  uint32 // 主按钮文字
@@ -80,9 +82,11 @@ var lightTheme = colorToken{
 	Rail:         rgb(0xF6, 0xF7, 0xFB),
 	Panel:        rgb(0xFF, 0xFF, 0xFF),
 	Raised:       rgb(0xF0, 0xF2, 0xF8),
-	Border:       rgb(0xD8, 0xDE, 0xEA),
-	Text:         rgb(0x19, 0x22, 0x36),
-	Muted:        rgb(0x45, 0x53, 0x6B),
+	Border:       rgb(0xD8, 0xDE, 0xE9),
+	Text:         rgb(0x11, 0x18, 0x27),
+	Muted:        rgb(0x4B, 0x55, 0x63),
+	Text3:        rgb(0x6B, 0x72, 0x80),
+	BorderStrong: rgb(0xCB, 0xD5, 0xE1),
 	Accent:       rgb(0x43, 0x38, 0xCA),
 	Primary:      rgb(0x4F, 0x46, 0xE5),
 	PrimaryText:  rgb(0xFF, 0xFF, 0xFF),
@@ -95,9 +99,9 @@ var lightTheme = colorToken{
 	DangerBg:     rgb(0xFC, 0xE9, 0xEC),
 	Hover:        rgb(0xEC, 0xEF, 0xF6),
 	Pressed:      rgb(0xDF, 0xE4, 0xF0),
-	DisabledText: rgb(0x9A, 0xA5, 0xB8),
+	DisabledText: rgb(0x9C, 0xA3, 0xAF),
 	DisabledBg:   rgb(0xEE, 0xF1, 0xF6),
-	SoftBorder:   rgb(0xE6, 0xEA, 0xF2),
+	SoftBorder:   rgb(0xE5, 0xEA, 0xF1),
 }
 
 var darkTheme = colorToken{
@@ -108,6 +112,8 @@ var darkTheme = colorToken{
 	Border:       rgb(0x2A, 0x34, 0x49),
 	Text:         rgb(0xE6, 0xEC, 0xF8),
 	Muted:        rgb(0xA1, 0xAF, 0xC7),
+	Text3:        rgb(0x8A, 0x97, 0xAC),
+	BorderStrong: rgb(0x2F, 0x3A, 0x4E),
 	Accent:       rgb(0x91, 0xA8, 0xFF),
 	Primary:      rgb(0x46, 0x68, 0xE5),
 	PrimaryText:  rgb(0xFF, 0xFF, 0xFF),
@@ -151,7 +157,7 @@ var (
 	fontStackUI = []string{"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"}
 	// 品牌/纯英文栈：优先 Segoe UI。
 	fontStackBrand = []string{"Segoe UI", "Microsoft YaHei UI"}
-	fontStackMono  = []string{"Consolas", "Courier New"}
+	fontStackMono  = []string{"Cascadia Mono", "Cascadia Code", "Consolas", "Courier New"}
 )
 
 // themeState 保存当前生效的主题，绘制代码从 d.theme 取色。
@@ -179,6 +185,7 @@ type nativePainter struct {
 	pageTitle, panelTitle, body, bodyStrong                     uintptr
 	table, tableHead, tableMono, status, code, codeBold, metric uintptr
 	brand, badge, countNum                                      uintptr
+	menu, menuStrong, menuHeader, menuSection                   uintptr
 	brush, pen                                                  uintptr
 	iconPens                                                    map[iconPenKey]uintptr
 	iconBitmaps                                                 map[iconBitmapKey]paintBuffer
@@ -210,6 +217,12 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
 		badge:      makeSpecFont(fontSpec{7, 10, 700}, dpi),
 		countNum:   makeMonoFont(fontSpec{10, 14, 400}, dpi),
+		// 右键菜单使用独立的 12px 正文 / 11px 标题 / 10.5px 辅助字号，
+		// 与左侧对象树 12px 基线一致，避免沿用 13px 正文导致菜单过胖。
+		menu:        makeStackFont(fontStackUI, fontSpec{12, 18, 400}, dpi, "menu"),
+		menuStrong:  makeStackFont(fontStackUI, fontSpec{12, 18, 600}, dpi, "menu-strong"),
+		menuHeader:  makeStackFont(fontStackUI, fontSpec{11, 16, 600}, dpi, "menu-header"),
+		menuSection: makeStackFontTenths(fontStackUI, 105, 400, dpi, "menu-section"),
 	}
 	p.topBarLabelWidths = measureTopBarLabels(p.table, p.tableHead)
 	return p
@@ -233,6 +246,7 @@ func (p nativePainter) release() {
 		p.text, p.title, p.small, p.strong,
 		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,
 		p.table, p.tableHead, p.tableMono, p.status, p.code, p.metric, p.brand,
+		p.menu, p.menuStrong, p.menuHeader, p.menuSection,
 	} {
 		if font != 0 {
 			deleteObject.Call(font)

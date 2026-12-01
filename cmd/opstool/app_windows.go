@@ -186,6 +186,7 @@ type viewState struct {
 	gridVTrack, gridVThumb       wapi.RECT
 	colWidths                    map[string]int32
 	gridHTrack, gridHThumb       wapi.RECT
+	gridVBar, gridHBar           *SlimScrollBarCore
 	dragStart, dragBase          int32
 }
 

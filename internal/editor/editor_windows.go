@@ -70,15 +70,44 @@ const (
 	sciSetMarginBackN            = 2252
 	sciSetCaretWidth             = 2188
 	sciSetCaretLineVisibleAlways = 2519
+	sciSetVScrollbar             = 2280
+	sciSetHScrollbar             = 2130
+	sciSetScrollWidth            = 2274
+	sciGetScrollWidth            = 2275
+	sciSetScrollWidthTracking    = 2516
+	sciGetXOffset                = 2398
+	sciSetXOffset                = 2397
+	sciGetMarginWidthN           = 2243
+	sciVisibleFromDocLine        = 2220
+	sciWrapCount                 = 2235
+	sciLinesOnScreen             = 2370
+	sciGetEndAtLastLine          = 2278
 	marginTypeBack               = 2
 	sciSetMarginRight            = 2157
-	sciSetScrollWidth            = 2274
 	sciTrackScrollWidth          = 2516
 	sciSetCaretLineBack          = 2098
 	sciShowCaretLine             = 2096
 	sciEmptyUndoBuffer           = 2175
 	sciGetStyleAt                = 2010
 	sciColourise                 = 4003
+	sciSetRedraw                 = 2011
+	sciSetBufferedDraw           = 2035
+	sciSetPhasesDraw             = 2674
+	sciSetFoldMarginColour       = 2290
+	sciSetFoldMarginHiColour     = 2291
+	sciSetWhitespaceFore         = 2084
+	sciSetMarkerFore             = 2041
+	sciSetMarkerBack             = 2042
+	styleBraceLight              = 34
+	styleBraceBad                = 35
+	styleIndentGuide             = 37
+	markerFolderEnd              = 25
+	markerFolderOpenMid          = 26
+	markerFolderMidTail          = 27
+	markerFolderTail             = 28
+	markerFolderSub              = 29
+	markerFolder                 = 30
+	markerFolderOpen             = 31
 	sciGotoPos                   = 2025
 	sciSetSel                    = 2160
 	sciGetCurrentPos             = 2008
@@ -165,6 +194,10 @@ type Pane struct {
 	customCompletion                              bool
 	completionNav                                 func(kind int) bool
 	contextMenu                                   func(x, y int32, inSelection bool)
+	nativeDismiss                                 func()
+	sendHook                                      func(uint32, uintptr, uintptr) int
+	scrollChanged                                 func()
+	vBar, hBar, cornerBar                         uintptr
 	revision                                      uint64
 	updatingList, composing, ignoreCompletionChar bool
 	compositionRevision                           uint64
@@ -207,6 +240,11 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 		p.send(sciSetTechnology, 1, 0) // SC_TECHNOLOGY_DIRECTWRITE
 	}
 	p.send(sciSetCodePage, 65001, 0)
+	// 原生滚动条隐藏，由外层 6px 自绘滚动条接管；水平宽度按最长行动态跟踪。
+	p.send(sciSetVScrollbar, 0, 0)
+	p.send(sciSetHScrollbar, 0, 0)
+	p.send(sciSetScrollWidthTracking, 1, 0)
+	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciSetTabWidth, 2, 0)
 	p.send(sciSetIndent, 2, 0)
 	p.send(sciSetUseTabs, 0, 0)
@@ -220,11 +258,16 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 // ApplyTheme 按浅/深主题重新配置编辑器配色、字体与行号（D06）。
 // 正文 13 逻辑像素、行号 11 逻辑像素，颜色取自界面规范。
 func (p *Pane) ApplyTheme(dark bool, dpi int32) {
+	// 整个换肤过程禁止 Scintilla 自绘，最后一次性恢复并重着色。
+	p.send(sciSetRedraw, 0, 0)
+	defer p.send(sciSetRedraw, 1, 0)
+	p.send(sciSetBufferedDraw, 1, 0)
+	p.send(sciSetPhasesDraw, 1, 0) // SC_PHASES_TWO
 	// 正文与注释等前景/背景。
 	var (
 		fg, bg, caret, selBack, selFore, lineBack          uint32
 		lineFg, lineBg, comment, number, keyword, strColor uint32
-		functionColor                                      uint32
+		functionColor, operatorColor                       uint32
 	)
 	if dark {
 		fg, bg = 0xD5DBE5, 0x12171E
@@ -233,6 +276,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		lineFg, lineBg = 0x556070, 0x141920
 		comment, number, keyword, strColor = 0x5F6A7D, 0xF78C6C, 0xC792EA, 0xC3E88D
 		functionColor = 0x82AAFF
+		operatorColor = 0x89DDFF
 	} else {
 		fg, bg = 0x383A42, 0xFFFFFF
 		caret, selBack, selFore = 0x4F46E5, 0xEDEEFF, 0x383A42
@@ -240,6 +284,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		lineFg, lineBg = 0x9AA3B2, 0xF8F9FB
 		comment, number, keyword, strColor = 0xA0A1A7, 0x986801, 0xA626A4, 0x50A14F
 		functionColor = 0x4078F2
+		operatorColor = 0x0184BC
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
@@ -292,22 +337,47 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	for style, color := range map[uintptr]uint32{
 		1:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
 		2:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
+		3:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
 		4:  xc.RGB(byte(number>>16), byte(number>>8), byte(number)),
 		5:  xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
 		6:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
 		7:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		8:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		10: xc.RGB(byte(operatorColor>>16), byte(operatorColor>>8), byte(operatorColor)),
+		11: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
+		12: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		13: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		14: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
+		15: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
 		16: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		34: xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
+		17: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+		34: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
 		35: xc.RGB(0xd4, 0x45, 0x38),
 	} {
 		p.send(sciStyleSetFore, style, uintptr(color))
 	}
+	// 行号、缩进线、括号匹配与折叠边距：暗色下不再残留白块/白线。
+	p.send(sciStyleSetFore, styleLineNumber, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+	p.send(sciStyleSetBack, styleLineNumber, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciStyleSetFore, styleIndentGuide, uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
+	p.send(sciStyleSetBack, styleIndentGuide, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg))))
+	p.send(sciStyleSetFore, styleBraceLight, uintptr(xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor))))
+	p.send(sciStyleSetFore, styleBraceBad, uintptr(xc.RGB(0xd4, 0x45, 0x38)))
+	p.send(sciSetFoldMarginColour, 1, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciSetFoldMarginHiColour, 1, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	for marker := uintptr(markerFolderEnd); marker <= markerFolderOpen; marker++ {
+		p.send(sciSetMarkerFore, marker, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+		p.send(sciSetMarkerBack, marker, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	}
+	p.send(sciSetWhitespaceFore, 1,
+		uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
 	// 注释斜体（原型注释为 italic）。
 	for _, style := range []uintptr{1, 2, 3} {
 		p.send(sciStyleSetItalic, style, 1)
 	}
 	p.sendString(sciSetKeywords, 0, "as asc by desc from group limit order select where and or on join having insert update delete drop truncate null distinct interval current_date with values exists case when then else end top offset fetch union over partition")
 	p.sendString(sciSetKeywords, 1, "avg coalesce concat count dateadd datediff lower max min now rank row_number sum upper")
+	p.send(sciColourise, 0, ^uintptr(0))
 }
 
 func (p *Pane) deviceDPI(fallback int32) int32 {
@@ -388,10 +458,87 @@ func (p *Pane) FirstVisibleLine() int { return int(p.send(sciGetFirstVisibleLine
 func (p *Pane) SetFirstVisibleLine(line int) { p.send(sciSetFirstVisibleLine, uintptr(line), 0) }
 
 // Destroy 销毁面板（释放编辑资源）。
-func (p *Pane) Destroy() { wapi.DestroyWindow(p.hwnd) }
+func (p *Pane) Destroy() {
+	if p.vBar != 0 {
+		wapi.DestroyWindow(p.vBar)
+	}
+	if p.hBar != 0 {
+		wapi.DestroyWindow(p.hBar)
+	}
+	if p.cornerBar != 0 {
+		wapi.DestroyWindow(p.cornerBar)
+	}
+	wapi.DestroyWindow(p.hwnd)
+}
 
 // Hwnd returns the Scintilla child window handle.
 func (p *Pane) Hwnd() uintptr { return p.hwnd }
+
+// AttachScrollbars 绑定外层自绘滚动条，随编辑器显示/隐藏/销毁。
+func (p *Pane) AttachScrollbars(vBar, hBar, corner uintptr) {
+	p.vBar, p.hBar, p.cornerBar = vBar, hBar, corner
+}
+
+// SetScrollChanged 注册滚动状态变化回调（供外层同步滑块）。
+func (p *Pane) SetScrollChanged(fn func()) { p.scrollChanged = fn }
+
+func (p *Pane) notifyScrollChanged() {
+	if p.scrollChanged != nil {
+		p.scrollChanged()
+	}
+}
+
+// ScrollVertical 返回 (firstVisible,maxFirst,pageLines)。
+func (p *Pane) ScrollVertical() (int, int, int) {
+	docLines := max(1, int(p.send(sciGetLineCount, 0, 0)))
+	last := docLines - 1
+	total := int(p.send(sciVisibleFromDocLine, uintptr(last), 0)) +
+		int(p.send(sciWrapCount, uintptr(last), 0))
+	page := max(1, int(p.send(sciLinesOnScreen, 0, 0)))
+	endAtLast := p.send(sciGetEndAtLastLine, 0, 0) != 0
+	maxFirst := verticalScrollMax(total, page, endAtLast)
+	first := max(0, int(p.send(sciGetFirstVisibleLine, 0, 0)))
+	return min(first, maxFirst), maxFirst, page
+}
+
+func verticalScrollMax(totalDisplay, pageLines int, endAtLast bool) int {
+	if endAtLast {
+		return max(0, totalDisplay-pageLines)
+	}
+	return max(0, totalDisplay-1)
+}
+
+func (p *Pane) SetVerticalScroll(first int) {
+	p.send(sciSetFirstVisibleLine, uintptr(max(0, first)), 0)
+	p.notifyScrollChanged()
+}
+
+// ScrollHorizontal 返回 (xOffset,maxX,clientWidth)。
+func (p *Pane) ScrollHorizontal() (int, int, int) {
+	var cr wapi.RECT
+	wapi.GetClientRect(p.hwnd, &cr)
+	clientW := max(1, int(cr.Right-cr.Left))
+	marginW := 0
+	for i := uintptr(0); i <= 4; i++ {
+		marginW += int(p.send(sciGetMarginWidthN, i, 0))
+	}
+	textW := max(1, clientW-marginW)
+	scrollW := max(1, int(p.send(sciGetScrollWidth, 0, 0)))
+	if p.send(sciGetTextLength, 0, 0) <= 0 {
+		if scrollW != 1 {
+			p.send(sciSetScrollWidth, 1, 0)
+		}
+		scrollW = textW
+	}
+	maxX := max(0, scrollW-textW)
+	x := max(0, int(p.send(sciGetXOffset, 0, 0)))
+	return min(x, maxX), maxX, textW
+}
+
+func (p *Pane) SetHorizontalScroll(x int) {
+	p.send(sciSetXOffset, uintptr(max(0, x)), 0)
+	p.notifyScrollChanged()
+}
 
 func indexByte(buf []byte, b byte) int {
 	for i, c := range buf {
@@ -409,8 +556,30 @@ func (p *Pane) Resize(x, y, width, height int32) {
 	}
 }
 
-func (p *Pane) Show()  { wapi.ShowWindow(p.hwnd, xcc.SW_SHOW) }
-func (p *Pane) Hide()  { wapi.ShowWindow(p.hwnd, xcc.SW_HIDE) }
+func (p *Pane) Show() {
+	wapi.ShowWindow(p.hwnd, xcc.SW_SHOW)
+	if p.vBar != 0 {
+		wapi.ShowWindow(p.vBar, xcc.SW_SHOW)
+	}
+	if p.hBar != 0 {
+		wapi.ShowWindow(p.hBar, xcc.SW_SHOW)
+	}
+	if p.cornerBar != 0 {
+		wapi.ShowWindow(p.cornerBar, xcc.SW_SHOW)
+	}
+}
+func (p *Pane) Hide() {
+	wapi.ShowWindow(p.hwnd, xcc.SW_HIDE)
+	if p.vBar != 0 {
+		wapi.ShowWindow(p.vBar, xcc.SW_HIDE)
+	}
+	if p.hBar != 0 {
+		wapi.ShowWindow(p.hBar, xcc.SW_HIDE)
+	}
+	if p.cornerBar != 0 {
+		wapi.ShowWindow(p.cornerBar, xcc.SW_HIDE)
+	}
+}
 func (p *Pane) Focus() { wapi.SetFocus(p.hwnd) }
 
 // HasSQLHighlight 检查正文中是否存在被识别为 SQL 关键字（样式 5）的文字。
@@ -426,6 +595,9 @@ func (p *Pane) HasSQLHighlight() bool {
 }
 
 func (p *Pane) send(message uint32, wParam, lParam uintptr) int {
+	if p.sendHook != nil {
+		return p.sendHook(message, wParam, lParam)
+	}
 	return wapi.SendMessageW(p.hwnd, message, wParam, lParam)
 }
 
@@ -436,8 +608,26 @@ func (p *Pane) sendString(message uint32, wParam uintptr, text string) int {
 	return result
 }
 
+// dismissesNativeMenu 列出必须先行关闭主窗口右键菜单的原生子窗口消息。
+func dismissesNativeMenu(message uintptr) bool {
+	switch message {
+	case 0x0007, // WM_SETFOCUS
+		0x0201, // WM_LBUTTONDOWN
+		0x0204, // WM_RBUTTONDOWN
+		0x0207, // WM_MBUTTONDOWN
+		0x020A: // WM_MOUSEWHEEL
+		return true
+	}
+	return false
+}
+
 func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 	pane := panes[hwnd]
+	// 原生 Scintilla 子窗口不经过主窗口 WndProc：任何鼠标按下、滚轮或焦点
+	// 移入都先关闭主窗口当前右键菜单，再透传给 Scintilla 保持正常落点。
+	if pane != nil && pane.nativeDismiss != nil && dismissesNativeMenu(message) {
+		pane.nativeDismiss()
+	}
 	if pane != nil && pane.completion != nil {
 		switch message {
 		case 0x010D: // WM_IME_STARTCOMPOSITION
@@ -521,6 +711,18 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		}
 	}
 	switch message {
+	case 0x020A: // WM_MOUSEWHEEL：Shift 转换为水平滚动，兼容 Win7
+		if keyDown(vkShift) {
+			delta := int32(int16(uint16(wParam >> 16)))
+			step := int(-delta) * 60 / 120
+			if step != 0 {
+				x := int(pane.send(sciGetXOffset, 0, 0)) + step
+				_, maxX, _ := pane.ScrollHorizontal()
+				pane.send(sciSetXOffset, uintptr(max(0, min(x, maxX))), 0)
+				pane.notifyScrollChanged()
+			}
+			return 0
+		}
 	case wmKeyDown:
 		var shortcut Shortcut
 		switch {
@@ -555,11 +757,19 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 		if (wParam == vkTab || wParam == 6) && keyDown(vkControl) {
 			return 0
 		}
+	case 0x0014: // WM_ERASEBKGND：Scintilla 双缓冲自行完整覆盖，禁止系统刷白底
+		return 1
 	case wmNCDestroy:
 		delete(panes, hwnd)
 		removeSubclass.Call(hwnd, subclassCallback, id)
 	}
 	result, _, _ := defSubclass.Call(hwnd, message, wParam, lParam)
+	if pane != nil && pane.scrollChanged != nil {
+		switch message {
+		case 0x0005, 0x020A, 0x020E: // WM_SIZE / wheel / horizontal wheel
+			pane.notifyScrollChanged()
+		}
+	}
 	return result
 }
 
@@ -720,6 +930,10 @@ func (p *Pane) ScreenPointFromPosition(pos int) (int32, int32) {
 
 // SetContextMenuHandler 注册自绘右键菜单回调。
 func (p *Pane) SetContextMenuHandler(fn func(x, y int32, inSelection bool)) { p.contextMenu = fn }
+
+// SetNativeDismiss 注册原生子窗口输入/焦点变化时的关闭回调。Scintilla 是
+// 独立 Win32 子窗口，点击不会经过主窗口回调，必须由子类化路径主动通知。
+func (p *Pane) SetNativeDismiss(fn func()) { p.nativeDismiss = fn }
 
 // CanUndo / CanRedo 暴露 Scintilla 的撤销状态。
 func (p *Pane) CanUndo() bool { return p.send(2174, 0, 0) != 0 }

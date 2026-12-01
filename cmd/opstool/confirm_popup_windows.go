@@ -46,6 +46,7 @@ func ensureConfirmClass(instance uintptr) bool {
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 			Style:         0x0008,
+			HbrBackground: 0,
 			LpfnWndProc:   syscall.NewCallback(confirmProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
@@ -112,9 +113,10 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	d.confirm = confirmPopup{hwnd: hwnd, open: true, kind: kind, title: title, message: message,
 		sessionID: sessionID, okLabel: okLabel, hover: -1, w: width, h: height}
 	confirmOwners.Store(hwnd, d)
+	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(10))
-	compShow.Call(hwnd, 4)
-	invalidate(hwnd)
+	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintConfirm(mem) })
+	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, false)
 }
 
 func (d *nativeWindow) closeConfirm() {
@@ -122,6 +124,7 @@ func (d *nativeWindow) closeConfirm() {
 		hwnd := d.confirm.hwnd
 		d.confirm = confirmPopup{}
 		confirmOwners.Delete(hwnd)
+		showWindowNative.Call(hwnd, 0)
 		compPostMessage.Call(hwnd, 0x0010, 0, 0)
 	}
 }
@@ -188,6 +191,8 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		d, _ = v.(*nativeWindow)
 	}
 	switch msg {
+	case 0x0014:
+		return 1
 	case 0x0021:
 		return 3
 	case 0x000F:

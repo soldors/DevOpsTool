@@ -60,7 +60,7 @@ func (d *nativeWindow) v4ScrollMetricsOf(dc uintptr, content wapi.RECT, rows []v
 			m.contentW = w
 		}
 	}
-	bar := px(9)
+	bar := px(10)
 	viewH := content.Bottom - content.Top
 	m.needV = m.contentH > viewH
 	if m.needV {
@@ -79,13 +79,13 @@ func (d *nativeWindow) v4ScrollMetricsOf(dc uintptr, content wapi.RECT, rows []v
 	m.maxY = max(0, m.contentH-(m.viewport.Bottom-m.viewport.Top))
 	if m.needV {
 		m.vTrack = box(content.Right-bar, m.viewport.Top, bar, m.viewport.Bottom-m.viewport.Top)
-		thumbH := max(px(24), (m.viewport.Bottom-m.viewport.Top)*(m.viewport.Bottom-m.viewport.Top)/max(1, m.contentH))
+		thumbH := max(px(28), (m.viewport.Bottom-m.viewport.Top)*(m.viewport.Bottom-m.viewport.Top)/max(1, m.contentH))
 		thumbH = min(thumbH, m.vTrack.Bottom-m.vTrack.Top)
 		m.vThumb = box(m.vTrack.Left+px(2), m.vTrack.Top, bar-px(4), thumbH)
 	}
 	if m.needH {
 		m.hTrack = box(m.viewport.Left, content.Bottom-bar, m.viewport.Right-m.viewport.Left, bar)
-		thumbW := max(px(24), (m.viewport.Right-m.viewport.Left)*(m.viewport.Right-m.viewport.Left)/max(1, m.contentW))
+		thumbW := max(px(28), (m.viewport.Right-m.viewport.Left)*(m.viewport.Right-m.viewport.Left)/max(1, m.contentW))
 		thumbW = min(thumbW, m.hTrack.Right-m.hTrack.Left)
 		m.hThumb = box(m.hTrack.Left, m.hTrack.Top+px(2), thumbW, bar-px(4))
 	}
@@ -113,31 +113,52 @@ func v4ScrollFromThumb(trackLen, thumbLen, maxScroll, offset int32) int32 {
 func (d *nativeWindow) v4PaintScrollbars(dc uintptr, m v4ScrollMetrics, s *session, pal v4Palette) {
 	p, px := d.painter, d.px
 	if m.needV {
-		aaFillRoundRect(dc, p, m.vTrack, px(4), pal.Surface3)
+		aaFillRoundRect(dc, p, m.vTrack, px(3), pal.Surface3)
 		off := v4ThumbOffset(m.vTrack.Bottom-m.vTrack.Top, m.vThumb.Bottom-m.vThumb.Top, m.maxY, d.app.sidebarScroll)
 		thumb := box(m.vThumb.Left, m.vThumb.Top+off, m.vThumb.Right-m.vThumb.Left, m.vThumb.Bottom-m.vThumb.Top)
-		col := pal.BorderStrong
-		if d.hoverIn(thumb) || s.explorer.scrollDrag == 1 {
-			col = blendColor(pal.BorderStrong, pal.Text3, 0.55)
+		thick := px(6)
+		if d.hoverIn(m.vTrack) || s.explorer.scrollDrag == 1 {
+			thick = px(8)
+			thumb.Left = m.vTrack.Right - px(1) - thick
+			thumb.Right = m.vTrack.Right - px(1)
 		}
-		aaFillRoundRect(dc, p, thumb, px(4), col)
+		col := v4SlimThumbColor(pal, d.app.theme.dark, s.explorer.scrollDrag == 1, d.hoverIn(m.vTrack))
+		aaFillRoundRect(dc, p, thumb, max(1, thick/2), col)
 		d.hits.add(m.vTrack, act("explorer-scroll-v-page", "", s.id), "纵向翻页")
 		d.hits.addFocus(thumb, act("explorer-scroll-v", "", s.id), "拖动纵向滚动条")
 		s.explorer.vTrack, s.explorer.vThumb = m.vTrack, thumb
 	}
 	if m.needH {
-		aaFillRoundRect(dc, p, m.hTrack, px(4), pal.Surface3)
+		aaFillRoundRect(dc, p, m.hTrack, px(3), pal.Surface3)
 		off := v4ThumbOffset(m.hTrack.Right-m.hTrack.Left, m.hThumb.Right-m.hThumb.Left, m.maxX, s.explorer.scrollX)
 		thumb := box(m.hThumb.Left+off, m.hThumb.Top, m.hThumb.Right-m.hThumb.Left, m.hThumb.Bottom-m.hThumb.Top)
-		col := pal.BorderStrong
-		if d.hoverIn(thumb) || s.explorer.scrollDrag == 2 {
-			col = blendColor(pal.BorderStrong, pal.Text3, 0.55)
+		thick := px(6)
+		if d.hoverIn(m.hTrack) || s.explorer.scrollDrag == 2 {
+			thick = px(8)
+			thumb.Top = m.hTrack.Bottom - px(1) - thick
+			thumb.Bottom = m.hTrack.Bottom - px(1)
 		}
-		aaFillRoundRect(dc, p, thumb, px(4), col)
+		col := v4SlimThumbColor(pal, d.app.theme.dark, s.explorer.scrollDrag == 2, d.hoverIn(m.hTrack))
+		aaFillRoundRect(dc, p, thumb, max(1, thick/2), col)
 		d.hits.add(m.hTrack, act("explorer-scroll-h-page", "", s.id), "横向翻页")
 		d.hits.addFocus(thumb, act("explorer-scroll-h", "", s.id), "拖动横向滚动条")
 		s.explorer.hTrack, s.explorer.hThumb = m.hTrack, thumb
 	}
+}
+
+func v4SlimThumbColor(pal v4Palette, dark, dragging, hover bool) uint32 {
+	base := uint32(0x475569)
+	alpha := 0.30
+	if dark {
+		base, alpha = 0x94A3B8, 0.28
+	}
+	if hover {
+		alpha += 0.20
+	}
+	if dragging {
+		alpha = 0.68
+	}
+	return blendColor(pal.Surface3, base, alpha)
 }
 
 // v4ObjectIconFixed 字段用列图标、表/视图等用对象图标；表节点不再使用文件夹图标。

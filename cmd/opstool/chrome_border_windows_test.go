@@ -118,7 +118,9 @@ func TestV4ResizeHitZonesAfterBorder(t *testing.T) {
 		}{
 			{1, h / 2, 10}, {w - 2, h / 2, 11},
 			{w / 2, 1, 12}, {w / 2, h - 2, 15},
-			{1, 1, 13}, {w - 2, 1, 14}, {1, h - 2, 16}, {w - 2, h - 2, 17},
+			{1, 1, 13}, {1, h - 2, 16}, {w - 2, h - 2, 17},
+			// 关闭按钮覆盖右上角缩放热区：最右/最顶像素必须归关闭按钮。
+			{w - 1, 0, hitClient}, {w - 2, 1, hitClient},
 		} {
 			if got := d.hitTestClient(rect, c.x, c.y); got != c.want {
 				t.Fatalf("dpi=%d (%d,%d) hit=%d, want %d", dpi, c.x, c.y, got, c.want)

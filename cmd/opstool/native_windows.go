@@ -108,6 +108,22 @@ type nativeWindow struct {
 	windowHover        hoverState
 	popupHover         hoverState
 	paintHover         *hoverState
+	titleBarDirty      bool
+	explorerTreeDirty  bool
+	tabBarDirty        bool
+	emptyStateDirty    bool
+	resultGridDirty    bool
+	rightDrawerDirty   bool
+	statusBarDirty     bool
+	themeTrace         func(string)
+	editBrush          uintptr
+	editBrushDark      bool
+	slimBySci          map[uintptr]*slimScrollPair
+	slimSyncing        bool
+	gridDragBar        *SlimScrollBarCore
+	gridDragSessionID  int
+	gridDragResult     *resultSnapshot
+	gridDragResultTab  int
 	layout             layout
 	editorLib          *editor.Library
 	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
@@ -140,6 +156,7 @@ type nativeWindow struct {
 	focusIndex          int
 	keyboardFocus       bool // 键盘导航中（显示焦点环）；鼠标点击后清除
 	mouseDown           bool
+	captionPressed      string
 	pressedResultAction action
 	dragSplit           bool
 	splitterCaptured    bool
@@ -229,6 +246,7 @@ func runNative(opts startOptions) error {
 		}
 	}()
 	defer func() { d.painter.release() }()
+	defer d.releaseEditBrush()
 	defer d.windowBuffer.release()
 	defer d.popupBuffer.release()
 	nativeUI = d
@@ -314,6 +332,7 @@ func (d *nativeWindow) create() error {
 	class := wapi.WNDCLASSEX{
 		CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 		Style:         wapi.CS_DBLCLKS,
+		HbrBackground: 0, // 自绘窗口禁止系统背景刷预涂
 		LpfnWndProc:   syscall.NewCallback(nativeWindowProc),
 		HInstance:     d.instance,
 		HCursor:       cursor,
@@ -363,7 +382,7 @@ func (d *nativeWindow) initialWindowRect(area wapi.RECT) wapi.RECT {
 // 不会覆盖 Scintilla 原生子窗（防闪烁与正确裁剪的前提）。D21 回归用例校验。
 func workbenchWindowStyle() xcc.WS_ {
 	return xcc.WS_POPUP | xcc.WS_THICKFRAME | xcc.WS_SYSMENU |
-		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN
+		xcc.WS_MINIMIZEBOX | xcc.WS_MAXIMIZEBOX | xcc.WS_CLIPCHILDREN | xcc.WS_CLIPSIBLINGS
 }
 
 // onDpiChanged 处理 WM_DPICHANGED：更新 DPI、按新 DPI 重建字体、重排布局、
@@ -397,6 +416,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	if err != nil {
 		return err
 	}
+	applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
 	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
@@ -405,6 +425,8 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	pane.SetContextMenuHandler(func(x, y int32, inSelection bool) {
 		d.showEditorContextMenu(pane, x, y, inSelection)
 	})
+	pane.SetNativeDismiss(d.closeContextMenu)
+	d.ensureSlimScrollbars(pane)
 	return nil
 }
 
@@ -413,6 +435,9 @@ func (d *nativeWindow) releasePane(id int) {
 		view, job := d.sqlCompletion.view, d.sqlCompletion.parse
 		if (view != nil && view.pane == pane) || (job != nil && job.view.pane == pane) {
 			d.dismissSQLCompletion()
+		}
+		if d.slimBySci != nil {
+			delete(d.slimBySci, pane.Hwnd())
 		}
 		pane.Destroy()
 		delete(d.panes, id)
@@ -423,6 +448,9 @@ func (d *nativeWindow) releasePane(id int) {
 func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
+	}
+	if index != d.app.active {
+		d.endGridDrag()
 	}
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()
@@ -465,7 +493,7 @@ func (d *nativeWindow) activateSession(index int) {
 	d.ensureTabVisible(index)
 	d.syncEditorHeaderFromTab(d.app.currentSession())
 	if pane, ok := d.panes[d.sessionID()]; ok && pane != nil {
-		wapi.ShowWindow(pane.Hwnd(), xcc.SW_SHOW)
+		pane.Show()
 		pane.Focus()
 	}
 	d.invalidate()
@@ -487,7 +515,7 @@ func (d *nativeWindow) relayout() {
 		if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
 			inner := d.editorPaneInner(l)
 			if inner.Bottom > inner.Top && inner.Right > inner.Left {
-				pane.Resize(inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-inner.Top)
+				d.resizeEditorWithBars(pane, inner)
 			}
 		}
 	} else {
@@ -714,9 +742,32 @@ func bridgeStatus(count int, elapsed time.Duration) string {
 	return fmt.Sprintf("F5 自检完成  ·  %d/%d 次 UI 投递  ·  %s", count, postCount, elapsed.Round(time.Millisecond))
 }
 
+// closesContextMenuOnMessage 判断主窗口消息是否代表一次外部输入/布局变化，
+// 需要先销毁已打开的右键菜单。WM_PARENTNOTIFY 覆盖 Scintilla 之外的原生子控件。
+func closesContextMenuOnMessage(message uint32, wParam uintptr) bool {
+	switch message {
+	case 0x001C: // WM_ACTIVATEAPP
+		return wParam == 0
+	case 0x0210: // WM_PARENTNOTIFY
+		switch uint16(wParam) {
+		case 0x0201, 0x0204, 0x0207:
+			return true
+		}
+		return false
+	case 0x00A1, 0x00A4, // WM_NCLBUTTONDOWN / WM_NCRBUTTONDOWN
+		wapi.WM_MOVE, wapi.WM_SIZE, wapi.WM_SETFOCUS,
+		0x0204, 0x0207, // WM_RBUTTONDOWN / WM_MBUTTONDOWN
+		wapi.WM_MOUSEWHEEL:
+		return true
+	}
+	return false
+}
+
 func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	d := nativeUI
 	if message == wmNCCalcSize || message == wmNCPaint {
+		// 无边框窗口：客户区即窗口矩形；最大化时 outerInset=0，客户区右缘
+		// 与窗口/工作区右缘重合，窗控的 clientW-1 就是屏幕最右像素。
 		return 0
 	}
 	if message == wmNCActivate {
@@ -734,6 +785,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	}
 	if d == nil || d.hwnd != hwnd || !d.ready {
 		return wapi.DefWindowProc(hwnd, message, wParam, lParam)
+	}
+	if closesContextMenuOnMessage(message, wParam) {
+		d.closeContextMenu()
 	}
 	switch message {
 	case wmGetObject:
@@ -794,6 +848,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.setWindowLimits(hwnd, messagePointer[minMaxInfo](lParam))
 		return 0
 	case 0x004E: // WM_NOTIFY
+		d.handleScintillaScrollNotification(unsafe.Pointer(messagePointer[byte](lParam)))
 		editor.HandleCompletionNotification(unsafe.Pointer(messagePointer[byte](lParam)))
 	case wapi.WM_LBUTTONDOWN:
 		d.onMouseDown(lParam)
@@ -820,6 +875,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 				return 0
 			}
 			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
+				if d.gridScrollbarArea(s, x, y) {
+					return 0
+				}
 				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
 					d.showColumnContextMenu(x, y)
 				} else {
@@ -829,6 +887,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			}
 		}
 	case wapi.WM_RBUTTONUP:
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
+			x, y := msgX(lParam), msgY(lParam)
+			if d.gridScrollbarArea(s, x, y) {
+				return 0
+			}
+		}
 		if d.onExplorerMouse(lParam, true) {
 			return 0
 		}
@@ -843,6 +907,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 				return 0
 			}
 			if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 && inside(d.layout.results, x, y) {
+				if d.gridScrollbarArea(s, x, y) {
+					return 0
+				}
 				if hit, ok := d.hits.at(x, y); ok && hit.action.kind == "grid-col" {
 					d.showColumnContextMenu(x, y)
 				} else {
@@ -876,6 +943,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmCaptureChanged:
 		d.pressedResultAction = action{}
 		d.explorerDragging = false
+		d.captionPressed = ""
+		if d.gridDragBar != nil {
+			d.clearGridDrag(false)
+		}
 		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
 		d.endSplitDrag()
 		return 0
@@ -884,6 +955,26 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wmMouseLeave:
 		d.windowHover.leave(hwnd)
+		if d.captionPressed != "" {
+			d.captionPressed = ""
+			invalidate(hwnd)
+		}
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
+			changed := false
+			for _, b := range []*SlimScrollBarCore{s.view.gridVBar, s.view.gridHBar} {
+				if b == nil {
+					continue
+				}
+				before := b.Hover
+				b.OnMouseLeave()
+				if b.Hover != before {
+					changed = true
+				}
+			}
+			if changed {
+				invalidateRegion(hwnd, &d.layout.results)
+			}
+		}
 		return 0
 	case 0x020E: // WM_MOUSEHWHEEL（触控板/横向滚轮）
 		if d.explorerV4 && d.app.module == moduleSQL {

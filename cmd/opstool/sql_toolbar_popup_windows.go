@@ -47,7 +47,6 @@ var (
 	toolOwners     sync.Map
 	toolRegister   = user32.NewProc("RegisterClassExW")
 	toolDestroy    = user32.NewProc("DestroyWindow")
-	toolShow       = user32.NewProc("ShowWindow")
 	toolBeginPaint = user32.NewProc("BeginPaint")
 	toolEndPaint   = user32.NewProc("EndPaint")
 	toolGetDC      = user32.NewProc("GetDC")
@@ -64,6 +63,7 @@ func ensureToolPopupClass(instance uintptr) bool {
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 			Style:         0, // 不启用 CS_DROPSHADOW：去掉右侧/底部系统投影
+			HbrBackground: 0, // 禁止系统背景刷在首帧预涂
 			LpfnWndProc:   syscall.NewCallback(toolPopupProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
@@ -153,6 +153,11 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), sub: "", value: fmt.Sprintf("%d", sec),
 				checked: d.app.sqlTimeoutSec == sec})
 		}
+	case "theme":
+		items = append(items,
+			toolPopupItem{title: "浅色主题", sub: "Light", value: "light", checked: !d.app.theme.dark},
+			toolPopupItem{title: "深色主题", sub: "Dark", value: "dark", checked: d.app.theme.dark},
+		)
 	}
 	return items
 }
@@ -225,15 +230,19 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	d.toolPopup.hwnd = hwnd
 	d.toolPopup.rect = box(0, 0, width, height)
 	toolOwners.Store(hwnd, d)
-	toolShow.Call(hwnd, 5)
+	disableWindowTransitions(hwnd)
+	applyPopupRegion(hwnd, width, height, d.px(8))
+	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintToolPopup(mem) })
+	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, true)
 	wapi.SetFocus(hwnd)
-	invalidate(hwnd)
 }
 
 func (d *nativeWindow) closeToolPopup() {
 	if d.toolPopup.hwnd != 0 {
 		hwnd := d.toolPopup.hwnd
 		d.toolPopup = toolPopup{}
+		// 先隐藏，避免主题切换释放离屏缓冲后、WM_CLOSE 处理前闪出空帧。
+		showWindowNative.Call(hwnd, 0) // SW_HIDE
 		// 延后销毁，避免在自身 WndProc 内同步 DestroyWindow 造成重入崩溃。
 		wapi.PostMessageW(hwnd, 0x0010, 0, 0) // WM_CLOSE
 	}
@@ -304,6 +313,10 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	item := tp.items[index]
 	kind := tp.kind
 	d.closeToolPopup()
+	if kind == "theme" {
+		d.setNativeTheme(item.value == "dark")
+		return
+	}
 	s := d.app.currentSession()
 	if s == nil {
 		return
@@ -592,10 +605,11 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 	d.toolPopup = toolPopup{hwnd: hwnd, open: true, kind: kind, items: items, hover: -1, focus: -1,
 		rect: box(0, 0, width, height)}
 	toolOwners.Store(hwnd, d)
+	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(8))
-	showWindowNative.Call(hwnd, 5)
+	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintToolPopup(mem) })
+	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, true)
 	wapi.SetFocus(hwnd)
-	invalidate(hwnd)
 }
 
 // applyToolbarConnection 工具栏切换连接：仅更新当前标签上下文，不重载/折叠左侧对象树。

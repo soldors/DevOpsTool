@@ -34,8 +34,12 @@ func TestV5PaneInsetClearsCardCorners(t *testing.T) {
 			Right: d.layout.sessionBar.Right, Bottom: d.layout.editor.Bottom}
 		pane := d.panes[s.id].Bounds()
 		inner := d.editorPaneInner(d.layout)
-		if pane != inner {
-			t.Fatalf("dpi=%d pane=%+v inner=%+v", dpi, pane, inner)
+		track := d.px(10)
+		want := inner
+		want.Right -= track
+		want.Bottom -= track
+		if pane != want {
+			t.Fatalf("dpi=%d pane=%+v want=%+v inner=%+v", dpi, pane, want, inner)
 		}
 		radius := d.px(10)
 		for _, m := range []struct {
@@ -43,16 +47,16 @@ func TestV5PaneInsetClearsCardCorners(t *testing.T) {
 			gap, minIn int32
 		}{
 			{"left", pane.Left - card.Left, d.px(1)},
-			{"right", card.Right - pane.Right, d.px(1)},
+			{"right", card.Right - pane.Right, d.px(1) + track},
 			{"top", pane.Top - card.Top, d.px(0)},
-			{"bottom", card.Bottom - pane.Bottom, d.px(10)},
+			{"bottom", card.Bottom - pane.Bottom, d.px(10) + track},
 		} {
 			if m.gap < m.minIn {
 				t.Fatalf("dpi=%d %s gap=%d < %d", dpi, m.name, m.gap, m.minIn)
 			}
 		}
-		// 左右贴内壁：仅避让 1px 卡片边框；底部保留圆角内缩。
-		if pane.Left-card.Left > radius || card.Right-pane.Right > radius {
+		// 左侧贴内壁；右侧额外让出滚动条轨道。
+		if pane.Left-card.Left > radius || card.Right-pane.Right > radius+track {
 			t.Fatalf("dpi=%d 左右未贴合内壁", dpi)
 		}
 		if pane.Bottom >= card.Bottom || pane.Right >= card.Right {

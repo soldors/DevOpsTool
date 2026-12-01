@@ -25,7 +25,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 			d.sqlEmptyActive = true
 			for _, pane := range d.panes {
 				if pane != nil {
-					wapi.ShowWindow(pane.Hwnd(), 0 /*SW_HIDE*/)
+					pane.Hide()
 				}
 			}
 			d.dismissSQLCompletion()
@@ -460,6 +460,17 @@ func sqlTargetCaption(a *asset) (string, bool) {
 	return a.env.label() + " · " + orDefault(a.db, a.name), a.readOnly
 }
 
+// tabRightSlot 保证右侧槽位在任意状态下最多呈现一种语义。
+func tabRightSlot(active, dirty, hover bool) (showDirty, showClose bool) {
+	if dirty && !hover {
+		return true, false
+	}
+	if hover || active {
+		return false, true
+	}
+	return false, false
+}
+
 func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	p, px := d.painter, d.px
 	pal := d.ws()
@@ -515,29 +526,35 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 				aaFillRoundRect(dc, p, box(tab.Left, tab.Top+px(3), tab.Right-tab.Left, tabH-px(3)), px(6), pal.Surface3)
 			}
 			dot := box(tab.Left+px(11), tab.Top+(tabH-px(6))/2, px(6), px(6))
+			dotColor := pal.BorderStrong
+			dotR := px(2)
 			if active {
-				aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(6), blendColor(pal.Surface, pal.AccentSoft, 0.55))
-				aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(3), pal.Accent)
-			} else {
-				aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), px(2), pal.BorderStrong)
+				dotColor, dotR = pal.Accent, px(3)
 			}
+			// 左侧只保留一枚连接/激活指示点，不再叠加外圈形成“双圆点”。
+			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), dotR, dotColor)
 			nameX := dot.Right + px(7)
-			closeR := box(tab.Right-px(22), tab.Top+(tabH-px(15))/2, px(15), px(15))
+			closeR := box(tab.Right-px(20), tab.Top+(tabH-px(18))/2, px(18), px(18))
 			tc := pal.Text2
 			font := p.body
 			if active {
 				tc, font = pal.Text, p.bodyStrong
 			}
-			d.v4TextLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(2), tabH), font, tc, sess.name)
+			d.v4TextLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(4), tabH), font, tc, sess.name)
 			closeHover := d.hoverIn(closeR)
 			dirty := d.sessionDirty(sess)
 			sess.dirty = dirty
-			if dirty && !closeHover {
-				// 未保存修改：以圆点替代 ×，悬停时再显示关闭按钮。
-				aaCircleFill(dc, (closeR.Left+closeR.Right)/2, (closeR.Top+closeR.Bottom)/2, px(3), pal.Accent)
-			} else {
+			showDirty, showClose := tabRightSlot(active, dirty, closeHover)
+			if showDirty {
+				// 脏态右侧仅一枚琥珀圆点；悬停同一槽位立即切换为 ×。
+				amber := rgb(0xD9, 0x77, 0x06)
+				if d.app.theme.dark {
+					amber = rgb(0xF5, 0x9E, 0x0B)
+				}
+				aaCircleFill(dc, (closeR.Left+closeR.Right)/2, (closeR.Top+closeR.Bottom)/2, px(3), amber)
+			} else if showClose {
 				if closeHover {
-					aaFillRoundRect(dc, p, closeR, px(4), rgb(0xFC, 0xE9, 0xEC))
+					aaFillRoundRect(dc, p, closeR, px(4), pal.Surface3)
 				}
 				closeInk := pal.Text3
 				if closeHover {
@@ -646,7 +663,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	iconInk := pal.Accent
 	runInk := pal.Text
 	if !runEnabled {
-		iconInk, runInk = pal.Text3, pal.Text3
+		iconInk, runInk = pal.Disabled, pal.Disabled
 	} else if runHover {
 		iconInk, runInk = pal.Accent, pal.Accent
 	}
@@ -664,7 +681,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		rr := box(x, btnY, w, btnH)
 		fg := pal.Text2
 		if !enabled {
-			fg = pal.Text3
+			fg = pal.Disabled
 		}
 		if d.hoverIn(rr) && enabled {
 			bg := pal.Surface3
@@ -779,12 +796,13 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		}
 		aaStrokeRoundRect(dc, p, rr, px(6), border, 1)
 		fg := pal.Text
+		arrowInk := pal.Text3
 		if disabled {
-			fg = pal.Text3
+			fg, arrowInk = pal.Disabled, pal.Disabled
 		}
 		d.v4TextLeft(dc, box(rr.Left+px(8), rr.Top, rr.Right-rr.Left-px(24), btnH), p.table, fg, text)
-		aaLine(dc, rr.Right-px(12), rr.Top+px(11), rr.Right-px(8), rr.Top+px(15), pal.Text3, 1.2)
-		aaLine(dc, rr.Right-px(8), rr.Top+px(15), rr.Right-px(4), rr.Top+px(11), pal.Text3, 1.2)
+		aaLine(dc, rr.Right-px(12), rr.Top+px(11), rr.Right-px(8), rr.Top+px(15), arrowInk, 1.2)
+		aaLine(dc, rr.Right-px(8), rr.Top+px(15), rr.Right-px(4), rr.Top+px(11), arrowInk, 1.2)
 		x = rr.Right + px(6)
 		return rr
 	}
@@ -899,7 +917,7 @@ func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
 	r := l.editor
 	p.fillRect(dc, r, c.Canvas)
 	// 仅保留外框；标题、编码、光标已合并到会话条/工具带。
-	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
+	drawCrispRectBorder(p, dc, r, c.Border)
 }
 
 // paintFindBar 在编辑器顶部绘制查找条：输入、当前/总数、上一个/下一个、关闭。
@@ -963,7 +981,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	r := l.results
 	p.fillRect(dc, r, c.Canvas)
-	p.frame(dc, wapi.RECT{Left: r.Left, Top: r.Top, Right: r.Right - 1, Bottom: r.Bottom - 1}, c.Border)
+	drawCrispRectBorder(p, dc, r, c.Border)
 	s := d.app.currentSession()
 	// D34-02：运行/失败时在结果区顶部内嵌执行状态条（内部下移，不改全局布局）。
 	if s != nil && v34TimelineVisible(s) {

@@ -2,7 +2,7 @@ package main
 
 // explorer_menu_v5_windows.go · 对象浏览器自定义 GDI+ 右键命令面板（窗口内浮层实现）。
 //
-// 视觉：surface 圆角 8、1px border、4px 内边距、30px 菜单项、13×13 线框图标、
+// 视觉：surface 圆角 8、1px border、4px 内边距、26px 菜单项、13×13 线框图标、
 // hover 用 accent-soft + accent；危险项红字红底；分组 1px 分割线。
 // 交互：↑/↓ 跳过分隔线与禁用项、Enter 执行、Esc/点击外部/滚轮关闭，屏幕边缘自动翻转。
 
@@ -56,7 +56,20 @@ type explorerMenuState struct {
 	header       string
 	scroll       int
 	maxScroll    int
+	// 鼠标离开追踪：避免悬停胶囊在指针移出菜单窗口后粘滞。
+	mouseTracking    bool
+	subMouseTracking bool
 }
+
+// 100% DPI 下的逻辑尺寸；绘制时统一经 d.px 缩放一次。
+const (
+	menuRowHeight     = 26
+	menuHeaderHeight  = 26
+	menuSectionHeight = 20
+	menuSeparator     = 7
+	menuPadding       = 4
+	menuIconSize      = 13
+)
 
 const (
 	menuIconNone = iota
@@ -112,6 +125,17 @@ func (d *nativeWindow) explorerMenuClose() {
 	d.invalidate()
 }
 
+// closeContextMenu 是主窗口/原生子窗口输入兜底：只在确有菜单时销毁，
+// 避免普通点击触发无意义重绘。
+func (d *nativeWindow) closeContextMenu() {
+	if d == nil {
+		return
+	}
+	if d.explorerMenuHwnd != 0 || d.explorerMenu.subHwnd != 0 || d.explorerMenu.open {
+		d.explorerMenuClose()
+	}
+}
+
 // openExplorerMenu 在鼠标位置打开节点菜单。
 func (d *nativeWindow) openExplorerMenu(s *session, n *explorerNode, x, y int32) {
 	if s == nil || n == nil {
@@ -126,6 +150,32 @@ func (d *nativeWindow) openExplorerMenu(s *session, n *explorerNode, x, y int32)
 		nodeID: n.id, assetID: n.asset, session: s.id,
 	}
 	d.invalidate()
+}
+
+// menuEntryWidth 统一宽度测量：图标、左右内边距、快捷键和二级箭头都留足
+// 至少 20px 间距，避免收紧字号后文字被截断或与 ▸ / F2 碰撞。
+func (d *nativeWindow) menuEntryWidth(dc uintptr, it explorerMenuEntry) int32 {
+	if it.sep || it.section {
+		return 0
+	}
+	w := d.px(10) + d.px(menuIconSize) + d.px(8) +
+		textWidth(dc, d.painter.menu, it.label) + d.px(10)
+	if it.shortcut != "" {
+		w += d.px(20) + textWidth(dc, d.painter.menuSection, it.shortcut)
+	}
+	if len(it.children) > 0 {
+		w += d.px(20) + d.px(8)
+	}
+	return w
+}
+
+// menuInk 防御性校验文字/图标颜色与菜单底色相同或为 0 的情况，保证任何
+// 主题下都不会出现“只有悬停胶囊、内容全透明”的行。
+func menuInk(color, fallback, surface uint32) uint32 {
+	if color&0xFFFFFF == 0 || color&0xFFFFFF == surface&0xFFFFFF {
+		return fallback
+	}
+	return color
 }
 
 // explorerMenuItems 按节点类型组装命令（只读安全定位；未实现项以禁用态出现）。
@@ -196,7 +246,6 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("其他")
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
 		add(explorerMenuEntry{label: "复制架构名", kind: "copy-name", icon: menuIconCopy})
-		add(explorerMenuEntry{label: "折叠当前分支", kind: "collapse-subtree", icon: menuIconCollapse})
 	case columnGroup:
 		add(explorerMenuEntry{label: "复制全部列名（逗号分隔）", kind: "copy-columns", icon: menuIconCopy})
 		sep()
@@ -293,12 +342,9 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("导出")
 		add(explorerMenuEntry{label: "批量导出表结构 (.sql)", kind: "export-schema-bulk", icon: menuIconExport})
 		add(explorerMenuEntry{label: "导出数据字典", kind: "data-dictionary", icon: menuIconExport})
-		sep()
-		add(explorerMenuEntry{label: "折叠当前分支", kind: "collapse-subtree", icon: menuIconCollapse})
 	default:
 		sec("目录")
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
-		add(explorerMenuEntry{label: "折叠当前分支", kind: "collapse-subtree", icon: menuIconCollapse})
 	}
 	return items
 }
@@ -331,41 +377,6 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 	p, pal := d.painter, d.ws()
 	px := d.px
 	m.rect = rect
-	if false {
-		// 尺寸：宽度按内容自适应（184..260），高度累加。
-		w := px(184)
-		for _, it := range m.items {
-			if it.sep {
-				continue
-			}
-			lw := textWidth(dc, p.body, it.label) + px(13) + px(8) + px(20) + px(56)
-			if it.shortcut != "" {
-				lw += textWidth(dc, p.table, it.shortcut) + px(18)
-			}
-			w = max(w, min(px(260), lw))
-		}
-		h := px(8)
-		for _, it := range m.items {
-			if it.sep {
-				h += px(9)
-			} else {
-				h += px(30)
-			}
-		}
-		x, y := m.x, m.y
-		client := d.layout.client
-		if x+w > client.Right-px(8) {
-			x = client.Right - w - px(8)
-		}
-		if y+h > client.Bottom-px(8) {
-			y = m.y - h
-		}
-		if y < client.Top+px(8) {
-			y = client.Top + px(8)
-		}
-		x = max(client.Left+px(8), x)
-		m.rect = box(x, y, w, h)
-	}
 	// 先铺满底色，避免圆角 AA 边缘出现黑线（窗口已裁成圆角）。
 	p.fillRect(dc, m.rect, pal.Surface)
 	// 卡片（不绘制偏移阴影，避免右侧/底部多出一圈灰边）
@@ -373,12 +384,13 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 	aaStrokeRoundRect(dc, p, m.rect, px(8), pal.Border, 1)
 
 	m.itemRects = m.itemRects[:0]
-	y := m.rect.Top + px(4)
+	y := m.rect.Top + px(menuPadding)
 	contentTop := y
 	if m.header != "" {
-		p.textLeft(dc, box(m.rect.Left+px(12), y, m.rect.Right-m.rect.Left-px(24), px(30)), p.bodyStrong, pal.Text2, truncateStr(m.header, 40))
-		y += px(30)
-		p.hLine(dc, m.rect.Left+px(12), y, m.rect.Right-m.rect.Left-px(24), pal.Border)
+		d.v4TextLeft(dc, box(m.rect.Left+px(10), y, m.rect.Right-m.rect.Left-px(20), px(menuHeaderHeight)),
+			p.menuHeader, menuInk(pal.Text2, pal.Text, pal.Surface), truncateStr(m.header, 40))
+		y += px(menuHeaderHeight)
+		p.hLine(dc, m.rect.Left+px(10), y, m.rect.Right-m.rect.Left-px(20), pal.Border)
 		contentTop = y
 	}
 	if m.header != "" {
@@ -387,23 +399,24 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 			defer gdiRestoreDC.Call(dc, saved)
 		}
 	}
-	y = contentTop + px(4) - int32(m.scroll)
+	y = contentTop + px(menuPadding) - int32(m.scroll)
 	for i, it := range m.items {
 		if it.section {
-			if y+px(22) >= contentTop {
-				p.textLeft(dc, box(m.rect.Left+px(12), y, m.rect.Right-m.rect.Left-px(24), px(22)), p.status, pal.Text3, it.label)
+			if y+px(menuSectionHeight) >= contentTop {
+				d.v4TextLeft(dc, box(m.rect.Left+px(10), y, m.rect.Right-m.rect.Left-px(20), px(menuSectionHeight)),
+					p.menuSection, menuInk(pal.Text3, pal.Text2, pal.Surface), it.label)
 			}
-			y += px(22)
+			y += px(menuSectionHeight)
 			m.itemRects = append(m.itemRects, wapi.RECT{})
 			continue
 		}
 		if it.sep {
-			p.hLine(dc, m.rect.Left+px(8), y+px(4), m.rect.Right-m.rect.Left-px(16), pal.Border)
-			y += px(9)
+			p.hLine(dc, m.rect.Left+px(8), y+px(3), m.rect.Right-m.rect.Left-px(16), pal.Border)
+			y += px(menuSeparator)
 			m.itemRects = append(m.itemRects, wapi.RECT{})
 			continue
 		}
-		r := box(m.rect.Left+px(4), y, m.rect.Right-m.rect.Left-px(8), px(30))
+		r := box(m.rect.Left+px(4), y, m.rect.Right-m.rect.Left-px(8), px(menuRowHeight))
 		active := i == m.hover || i == m.focus
 		fg, iconColor := pal.Text, pal.Text2
 		if it.disabled {
@@ -411,28 +424,40 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 		} else if it.danger {
 			fg = pal.RedHard
 			if active {
-				aaFillRoundRect(dc, p, r, px(6), blendColor(pal.Surface, pal.RedHard, 0.10))
+				aaFillRoundRect(dc, p, r, px(5), blendColor(pal.Surface, pal.RedHard, 0.10))
 			}
 		} else if active {
-			aaFillRoundRect(dc, p, r, px(6), pal.AccentSoft)
+			aaFillRoundRect(dc, p, r, px(5), pal.AccentSoft)
 			fg, iconColor = pal.Accent, pal.Accent
 		}
-		iconR := box(r.Left+px(10), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
+		fg = menuInk(fg, pal.Text, pal.Surface)
+		iconColor = menuInk(iconColor, pal.Text2, pal.Surface)
+		shortcutColor := menuInk(pal.Text3, pal.Text2, pal.Surface)
+		iconR := box(r.Left+px(10), r.Top+(r.Bottom-r.Top-px(menuIconSize))/2, px(menuIconSize), px(menuIconSize))
 		d.drawMenuIcon(dc, iconR, it, iconColor)
 		tx := iconR.Right + px(8)
-		d.v4TextLeft(dc, box(tx, r.Top, r.Right-tx-px(8), r.Bottom-r.Top), p.body, fg, it.label)
+		textRight := r.Right - px(10)
+		if it.shortcut != "" {
+			textRight -= d.px(20) + textWidth(dc, p.menuSection, it.shortcut)
+		}
 		if len(it.children) > 0 {
-			cx, cy := r.Right-px(13), (r.Top+r.Bottom)/2
+			textRight -= px(20)
+		}
+		if textRight > tx {
+			d.v4TextLeft(dc, box(tx, r.Top, textRight-tx, r.Bottom-r.Top), p.menu, fg, it.label)
+		}
+		if len(it.children) > 0 {
+			cx, cy := r.Right-px(12), (r.Top+r.Bottom)/2
 			aaLine(dc, cx-px(2), cy-px(4), cx+px(2), cy, fg, 1.2)
 			aaLine(dc, cx+px(2), cy, cx-px(2), cy+px(4), fg, 1.2)
 		} else if it.shortcut != "" {
-			p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(10), r.Bottom-r.Top), p.table, pal.Text3, it.shortcut)
+			p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(10), r.Bottom-r.Top), p.menuSection, shortcutColor, it.shortcut)
 		}
 		m.itemRects = append(m.itemRects, r)
 		if !it.disabled && d.explorerMenuHwnd == 0 {
 			d.hits.addFocus(r, act("explorer-menu-item", "", i), it.label)
 		}
-		y += px(30)
+		y += px(menuRowHeight)
 	}
 	// 内容超过工作区时画一条细滚动条，提示还有未显示项；仅滚轮/键盘仍可操作。
 	if m.maxScroll > 0 {
@@ -464,11 +489,11 @@ func (d *nativeWindow) explorerMenuRevealFocus() {
 	if r == (wapi.RECT{}) {
 		return
 	}
-	top := m.rect.Top + d.px(4)
+	top := m.rect.Top + d.px(menuPadding)
 	if m.header != "" {
-		top += d.px(30)
+		top += d.px(menuHeaderHeight)
 	}
-	bottom := m.rect.Bottom - d.px(4)
+	bottom := m.rect.Bottom - d.px(menuPadding)
 	switch {
 	case r.Top < top:
 		m.scroll = max(0, m.scroll-int(top-r.Top))
@@ -613,6 +638,27 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 }
 func pxOf(d *nativeWindow) int32 { return d.px(2) }
 
+// clearMenuHover 清除主菜单的悬停/焦点高亮；WM_MOUSELEAVE 与移出菜单时复用。
+func (d *nativeWindow) clearMenuHover() {
+	m := &d.explorerMenu
+	if m.hover == -1 && m.focus == -1 {
+		return
+	}
+	m.hover, m.focus = -1, -1
+	d.menuPopupInvalidate()
+}
+
+func (d *nativeWindow) clearSubmenuHover() {
+	m := &d.explorerMenu
+	if m.subHover == -1 && m.subFocus == -1 {
+		return
+	}
+	m.subHover, m.subFocus = -1, -1
+	if m.subHwnd != 0 {
+		invalidatePopup(m.subHwnd, nil)
+	}
+}
+
 // explorerMenuMouseMove 更新悬停项。
 func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
 	m := &d.explorerMenu
@@ -620,10 +666,7 @@ func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
 		return false
 	}
 	if !inside(m.rect, x, y) {
-		if m.hover != -1 {
-			m.hover = -1
-			d.menuPopupInvalidate()
-		}
+		d.clearMenuHover()
 		return true
 	}
 	hover := -1
@@ -639,6 +682,7 @@ func (d *nativeWindow) explorerMenuMouseMove(x, y int32) bool {
 	changed := hover != m.hover
 	if changed {
 		m.hover = hover
+		m.focus = -1
 		d.menuPopupInvalidate()
 	}
 	if m.subTimer != nil {

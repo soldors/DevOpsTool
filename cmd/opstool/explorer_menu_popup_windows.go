@@ -54,6 +54,7 @@ func ensureMenuClass(instance uintptr) bool {
 		wc := wapi.WNDCLASSEX{
 			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
 			Style:         0x0008, // CS_DBLCLKS（不使用 CS_DROPSHADOW，去掉系统投影）
+			HbrBackground: 0,      // 禁止系统背景刷在首帧预涂
 			LpfnWndProc:   syscall.NewCallback(menuWndProc),
 			HInstance:     instance,
 			LpszClassName: uintptr(unsafe.Pointer(name)),
@@ -63,6 +64,38 @@ func ensureMenuClass(instance uintptr) bool {
 		}
 	})
 	return menuClassOK
+}
+
+// fitMenuRect 在屏幕工作区内放置菜单：水平放不下时翻到光标左侧；垂直
+// 越界时优先贴工作区底边整体上移，而不是无脑翻到光标上方冲顶。
+func fitMenuRect(mouseX, mouseY, w, h int32, work wapi.RECT, margin int32) wapi.RECT {
+	if margin < 0 {
+		margin = 0
+	}
+	workW, workH := work.Right-work.Left, work.Bottom-work.Top
+	if workW <= 0 || workH <= 0 {
+		return box(mouseX, mouseY, w, h)
+	}
+	if w > workW-2*margin {
+		w = max(0, workW-2*margin)
+	}
+	if h > workH-2*margin {
+		h = max(0, workH-2*margin)
+	}
+	x, y := mouseX, mouseY
+	if x+w > work.Right-margin {
+		x = mouseX - w
+	}
+	if x < work.Left+margin {
+		x = work.Left + margin
+	}
+	if y+h > work.Bottom-margin {
+		y = work.Bottom - h - margin
+	}
+	if y < work.Top+margin {
+		y = work.Top + margin
+	}
+	return box(x, y, w, h)
 }
 
 // menuScreenRect 计算屏幕坐标下不越出工作区的菜单矩形。
@@ -76,20 +109,7 @@ func (d *nativeWindow) menuScreenRect(x, y, w, h int32) wapi.RECT {
 			work = mi.RcWork
 		}
 	}
-	left, top := x, y
-	if left+w > work.Right-d.px(4) {
-		left = x - w
-	}
-	if left < work.Left+d.px(4) {
-		left = work.Left + d.px(4)
-	}
-	if top+h > work.Bottom-d.px(4) {
-		top = y - h
-	}
-	if top < work.Top+d.px(4) {
-		top = work.Top + d.px(4)
-	}
-	return box(left, top, w, h)
+	return fitMenuRect(x, y, w, h, work, d.px(8))
 }
 
 // openExplorerMenuPopup 在屏幕坐标 (x,y) 打开独立菜单窗口。
@@ -118,28 +138,21 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	d.closeMenuPopup()
 	mainDC, _, _ := getDCW.Call(d.hwnd)
 	w := d.px(192)
-	h := d.px(8)
+	h := d.px(2 * menuPadding)
 	if header != "" {
-		h += d.px(30)
+		h += d.px(menuHeaderHeight)
 	}
 	for _, it := range items {
 		if it.sep {
-			h += d.px(9)
+			h += d.px(menuSeparator)
 			continue
 		}
 		if it.section {
-			h += d.px(22)
+			h += d.px(menuSectionHeight)
 			continue
 		}
-		lw := textWidth(mainDC, d.painter.body, it.label) + d.px(13) + d.px(8) + d.px(20) + d.px(56)
-		if it.shortcut != "" {
-			lw += textWidth(mainDC, d.painter.table, it.shortcut) + d.px(18)
-		}
-		if len(it.children) > 0 {
-			lw += d.px(16)
-		}
-		w = max(w, min(d.px(340), lw))
-		h += d.px(30)
+		w = max(w, min(d.px(340), d.menuEntryWidth(mainDC, it)))
+		h += d.px(menuRowHeight)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
 	// 高 DPI 防超屏：高度钳位到工作区并启用内部滚动。
@@ -165,9 +178,11 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	}
 	d.explorerMenuHwnd = hwnd
 	menuOwners.Store(hwnd, d)
-	showWindowNative.Call(hwnd, 5)
+	disableWindowTransitions(hwnd)
+	applyPopupRegion(hwnd, w, h, d.px(8))
+	preRendered := popupRenderOffscreen(hwnd, w, h, func(mem uintptr) { d.paintMenuPopup(mem) })
+	popupShowFirstFrame(hwnd, rect.Left, rect.Top, w, h, preRendered, true)
 	wapi.SetFocus(hwnd)
-	invalidate(hwnd)
 }
 
 // closeMenuPopup 销毁菜单窗口。
@@ -221,8 +236,16 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			if hwnd == d.explorerMenu.subHwnd {
+				if !d.explorerMenu.subMouseTracking {
+					trackPopupLeave(hwnd)
+					d.explorerMenu.subMouseTracking = true
+				}
 				d.explorerSubMouseMove(x, y)
 			} else {
+				if !d.explorerMenu.mouseTracking {
+					trackPopupLeave(hwnd)
+					d.explorerMenu.mouseTracking = true
+				}
 				d.explorerMenuMouseMove(x, y)
 			}
 		}
@@ -245,13 +268,25 @@ func menuWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case 0x0008: // WM_KILLFOCUS：不立即关闭，避免主窗/Scintilla 抢回焦点导致菜单一闪而过
 		return 0
-	case 0x02A3: // WM_MOUSELEAVE（主菜单）：给二级菜单 200ms 对角宽限
-		if d != nil && hwnd == d.explorerMenuHwnd {
-			if d.explorerMenu.hover != -1 {
-				d.explorerMenu.hover = -1
-				invalidatePopup(hwnd, nil)
+	case 0x02A3: // WM_MOUSELEAVE
+		if d == nil {
+			return 0
+		}
+		if hwnd == d.explorerMenuHwnd {
+			d.explorerMenu.mouseTracking = false
+			if !d.menuPointerInside(d.explorerMenu.subHwnd) {
+				d.clearMenuHover()
+				d.scheduleExplorerSubmenuClose()
 			}
-			d.scheduleExplorerSubmenuClose()
+		} else if hwnd == d.explorerMenu.subHwnd {
+			d.explorerMenu.subMouseTracking = false
+			d.clearSubmenuHover()
+			if !d.menuPointerInside(d.explorerMenuHwnd) {
+				d.closeExplorerSubmenu()
+				d.clearMenuHover()
+			} else {
+				d.scheduleExplorerSubmenuClose()
+			}
 		}
 		return 0
 	case 0x0010: // WM_CLOSE
@@ -313,19 +348,18 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	d.closeExplorerSubmenu()
 	items := m.items[parent].children
 	mainDC, _, _ := getDCW.Call(d.hwnd)
-	w, h := d.px(184), d.px(8)
+	w, h := d.px(184), d.px(2*menuPadding)
 	for _, it := range items {
 		if it.sep {
-			h += d.px(9)
+			h += d.px(menuSeparator)
 			continue
 		}
 		if it.section {
-			h += d.px(22)
+			h += d.px(menuSectionHeight)
 			continue
 		}
-		lw := textWidth(mainDC, d.painter.body, it.label) + d.px(13) + d.px(8) + d.px(20) + d.px(40)
-		w = max(w, min(d.px(340), lw))
-		h += d.px(30)
+		w = max(w, min(d.px(340), d.menuEntryWidth(mainDC, it)))
+		h += d.px(menuRowHeight)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
 	// 父菜单是独立窗口：子菜单必须叠加父菜单窗口的屏幕矩形，而不是主窗口客户区。
@@ -358,10 +392,13 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	m.subHover = -1
 	m.subScroll = 0
 	m.subMaxScroll = subMaxScroll
+	m.subMouseTracking = false
 	m.subRect = box(0, 0, w, h)
 	menuOwners.Store(hwnd, d)
-	showWindowNative.Call(hwnd, 4)
-	invalidate(hwnd)
+	disableWindowTransitions(hwnd)
+	applyPopupRegion(hwnd, w, h, d.px(8))
+	preRendered := popupRenderOffscreen(hwnd, w, h, func(mem uintptr) { d.paintExplorerSubmenu(mem) })
+	popupShowFirstFrame(hwnd, x, y, w, h, preRendered, false)
 }
 
 func (d *nativeWindow) closeExplorerSubmenu() {
@@ -378,6 +415,7 @@ func (d *nativeWindow) closeExplorerSubmenu() {
 	m.subScroll = 0
 	m.subMaxScroll = 0
 	m.subParent = -1
+	m.subMouseTracking = false
 }
 
 // paintExplorerSubmenu 复用主菜单绘制器渲染二级菜单。
@@ -408,6 +446,7 @@ func (d *nativeWindow) explorerSubMouseMove(x, y int32) {
 	}
 	if hover != m.subHover {
 		m.subHover = hover
+		m.subFocus = -1
 		invalidatePopup(m.subHwnd, nil)
 	}
 }
@@ -454,17 +493,39 @@ func (d *nativeWindow) explorerSubRevealFocus() {
 func (d *nativeWindow) subItemRects() []wapi.RECT {
 	m := &d.explorerMenu
 	rects := make([]wapi.RECT, len(m.subItems))
-	y := d.px(4) - int32(m.subScroll)
+	y := d.px(menuPadding) - int32(m.subScroll)
 	for i, it := range m.subItems {
 		if it.sep {
 			rects[i] = wapi.RECT{}
-			y += d.px(9)
+			y += d.px(menuSeparator)
 			continue
 		}
-		rects[i] = box(d.px(4), y, m.subRect.Right-d.px(8), d.px(30))
-		y += d.px(30)
+		if it.section {
+			rects[i] = wapi.RECT{}
+			y += d.px(menuSectionHeight)
+			continue
+		}
+		rects[i] = box(d.px(4), y, m.subRect.Right-d.px(8), d.px(menuRowHeight))
+		y += d.px(menuRowHeight)
 	}
 	return rects
+}
+
+// menuPointerInside 判断光标是否仍在指定级联菜单窗口内；用于主/子菜单
+// 之间移动时保留父项高亮，并区分“移入子菜单”和“完全离开”。
+func (d *nativeWindow) menuPointerInside(hwnd uintptr) bool {
+	if d == nil || hwnd == 0 {
+		return false
+	}
+	var pt wapi.POINT
+	if ok, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&pt))); ok == 0 {
+		return false
+	}
+	var rect wapi.RECT
+	if !wapi.GetWindowRect(hwnd, &rect) {
+		return false
+	}
+	return inside(rect, pt.X, pt.Y)
 }
 
 // scheduleExplorerSubmenuClose 鼠标离开主菜单后延迟关闭子菜单（Safe Triangle 宽限）。
@@ -591,7 +652,29 @@ func (d *nativeWindow) explorerMenuHeader(n *explorerNode) string {
 		return "列 · " + n.label
 	}
 	if n.label == "表" || n.label == "视图" || n.label == "函数" || n.label == "存储过程" || n.label == "列" {
-		return n.label + " · " + strconv.Itoa(len(n.children)) + " 个"
+		return categoryMenuHeader(n)
 	}
 	return n.label
+}
+
+// categoryMenuHeader 只在目录已完成加载且数量可信时拼接数量；未加载、
+// 加载中或数量未知时仅显示分类名，绝不显示误导性的“· 0 个”。
+func categoryMenuHeader(n *explorerNode) string {
+	if n == nil {
+		return ""
+	}
+	label := n.label
+	if !n.loaded || n.load != "" || n.total < 0 {
+		return label
+	}
+	count := n.total
+	if count == 0 {
+		if len(n.children) == 0 {
+			return label + " · 空"
+		}
+		// 已有子节点但总数仍为 0，说明分页总数未知，不能把当前页数量
+		// 冒充真实总数。
+		return label
+	}
+	return label + " · " + strconv.FormatInt(count, 10) + " 个"
 }

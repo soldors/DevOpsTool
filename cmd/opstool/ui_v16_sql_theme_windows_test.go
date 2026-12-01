@@ -59,6 +59,21 @@ func TestD2RepeatedToggleStable(t *testing.T) {
 	}
 }
 
+// 主题下拉已统一到自绘 tool popup，浅/深项按当前主题勾选。
+func TestD2ThemePopupItemsUseSharedPopup(t *testing.T) {
+	d := &nativeWindow{app: newAppState()}
+	for _, dark := range []bool{false, true} {
+		d.app.theme = newTheme(dark)
+		items := d.toolPopupItems("theme")
+		if len(items) != 2 || items[0].title != "浅色主题" || items[1].title != "深色主题" {
+			t.Fatalf("theme items=%+v", items)
+		}
+		if items[0].checked == dark || items[1].checked != dark {
+			t.Fatalf("dark=%t checked=%v/%v", dark, items[0].checked, items[1].checked)
+		}
+	}
+}
+
 // 选项标记：菜单当前主题项加 MF_CHECKED（(index==1)==dark 语义）。
 func TestD2MenuOptionMark(t *testing.T) {
 	// index 0=浅色, 1=深色；深色时 index1 勾选，浅色时 index0 勾选。
