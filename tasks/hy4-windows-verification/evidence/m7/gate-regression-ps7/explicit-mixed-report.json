@@ -1,0 +1,168 @@
+{
+  "Tool": "hy4-windows-verification",
+  "Version": "1.3.0",
+  "GeneratedAt": "2026-12-01T15:48:38.2102031+08:00",
+  "Mode": "quick",
+  "Render": "gdi",
+  "SkipDesktop": false,
+  "Candidate": {
+    "Head": "ec408bf1a991bec72085287de995ee3f37408fa6",
+    "Resolved": "ec408bf1a991bec72085287de995ee3f37408fa6",
+    "Short": "ec408bf1",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\fixture-explicit-mixed",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T15:48:35.6008582+08:00"
+    }
+  },
+  "Baseline": {
+    "Head": "ec408bf1a991bec72085287de995ee3f37408fa6",
+    "Resolved": "ec408bf1a991bec72085287de995ee3f37408fa6",
+    "Short": "ec408bf1",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\fixture-explicit-mixed",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T15:48:35.7856772+08:00"
+    }
+  },
+  "Selection": {
+    "Mode": "quick",
+    "Explicit": true,
+    "Count": 1,
+    "Tests": [
+      "TestGateFixture"
+    ],
+    "Candidate": [
+      "TestGateFixture"
+    ],
+    "Baseline": [
+      "TestGateFixture"
+    ]
+  },
+  "Discovery": {
+    "Ok": true,
+    "ExitCode": 0,
+    "Listed": 1,
+    "Candidate": {
+      "Ok": true,
+      "ExitCode": 0,
+      "Listed": 1
+    },
+    "Baseline": {
+      "Ok": true,
+      "ExitCode": 0,
+      "Listed": 1
+    }
+  },
+  "Inventory": {
+    "CandidateOnlyExists": [],
+    "BaselineOnlyExists": [],
+    "Common": [
+      "TestGateFixture"
+    ],
+    "CandidateNotSelected": [],
+    "BaselineNotSelected": []
+  },
+  "CandidateRuns": [
+    {
+      "Chunk": 1,
+      "Count": 1,
+      "Pid": 42564,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": false,
+      "TimedOut": false,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\explicit-mixed\\candidate\\chunk-01.jsonl",
+      "CleanupDone": true,
+      "CleanupScope": "job",
+      "CleanupError": "",
+      "ActiveProcessesAfter": 0,
+      "JobAssigned": true,
+      "DrainTimedOut": false,
+      "StartError": "",
+      "WallMs": 559
+    }
+  ],
+  "BaselineRuns": [
+    {
+      "Chunk": 1,
+      "Count": 1,
+      "Pid": 38768,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": false,
+      "TimedOut": false,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\explicit-mixed\\baseline\\chunk-01.jsonl",
+      "CleanupDone": true,
+      "CleanupScope": "job",
+      "CleanupError": "",
+      "ActiveProcessesAfter": 0,
+      "JobAssigned": true,
+      "DrainTimedOut": false,
+      "StartError": "",
+      "WallMs": 558
+    }
+  ],
+  "CandidateStatus": {
+    "TestGateFixture": "pass"
+  },
+  "BaselineStatus": {
+    "TestGateFixture": "pass"
+  },
+  "CoreInternal": null,
+  "Vet": null,
+  "Build": null,
+  "Rerun": [],
+  "Reconcile": {
+    "CommonFailures": [],
+    "CommonHangs": [],
+    "CommonOtherBad": [],
+    "CandidateOnly": [],
+    "BaselineOnly": [],
+    "NotRun": [],
+    "Unstable": [],
+    "CandidateBadCount": 0
+  },
+  "Unverified": [
+    "explicit-selection-not-present:both:TestDoesNotExistAnywhere",
+    "explicit-selection-not-present:candidate:TestDoesNotExistAnywhere",
+    "explicit-selection-not-present:baseline:TestDoesNotExistAnywhere"
+  ],
+  "GateDecision": {
+    "Pass": false,
+    "ExitCode": 1,
+    "Reasons": [
+      "explicit-selection-not-present"
+    ]
+  }
+}

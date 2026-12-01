@@ -1,0 +1,92 @@
+{
+  "Tool": "hy4-m7-closeout",
+  "GeneratedAt": "2026-12-01T15:50:52.5333441+08:00",
+  "BaseCommit": "434e56bb793f451828bcd5303679e0a8982aa1c3",
+  "ToolCommit": "1fc1f01761e732f6badd69b866773bdb0d1149b2",
+  "ProductBaseline": "704bae85cd72130faef63cc27c0397dbbb76351b",
+  "OldProductBaseline": "f47561e0859496d959a83ebae748309044d149aa",
+  "Before": {
+    "ZeroSelectionGate": 0,
+    "ExplicitMixedGate": 0,
+    "OrphanTimedOut": false,
+    "OrphanCleanupDone": true,
+    "OrphanChildAlive": true
+  },
+  "After": {
+    "ZeroSelectionGate": 1,
+    "ExplicitMixedGate": 1,
+    "OrphanTimedOut": true,
+    "OrphanDrainTimedOut": true,
+    "OrphanCleanupDone": true,
+    "OrphanActiveProcesses": 0,
+    "OrphanChildAlive": false
+  },
+  "Selftest": {
+    "PS7": "10/10",
+    "PS51": "10/10"
+  },
+  "GateRegression": {
+    "PS7": "10/10",
+    "PS51": "10/10"
+  },
+  "Quick": {
+    "PS7": {
+      "Selected": 15,
+      "Gate": 0,
+      "CommonFailures": []
+    },
+    "PS51": {
+      "Selected": 15,
+      "Gate": 0,
+      "CommonFailures": []
+    }
+  },
+  "Full": {
+    "Selected": 1247,
+    "CommonFailures": [
+      "TestNV31G10BrokenSSHConfigIsolation",
+      "TestNV31G59CloseAuditTempFiles",
+      "TestNV31G6BrokenSSHHealthyModules",
+      "TestNV31G7AuditFilterDetailCopy",
+      "TestV34CompactGrid",
+      "TestV34DarkGrid",
+      "TestV34HighDPIGridClip",
+      "TestV34MultiWindowHits",
+      "TestV34WideTableReachable"
+    ],
+    "CandidateOnly": [],
+    "BaselineOnly": [],
+    "Unstable": [],
+    "InternalCandidate": 1,
+    "InternalBaseline": 1,
+    "VetCandidate": 0,
+    "VetBaseline": 0,
+    "BuildExit": 0,
+    "BuildPass": true,
+    "Gate": 1
+  },
+  "Artifacts": [
+    {
+      "Arch": "x64",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\main-candidate\\dist\\OpsTool-Demo-x64.exe",
+      "Fresh": true,
+      "Machine": "0x8664",
+      "ExpectedMachine": "0x8664",
+      "Length": 24294912,
+      "SHA256": "B6537C3F4C37D3228CC83950B3EC549C0642982B4545B4B1B4F39DD4B848A591",
+      "LastWriteUtc": "2026-12-01T07:45:31.0199006Z",
+      "PreExistingSHA256": null
+    },
+    {
+      "Arch": "x86",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\main-candidate\\dist\\OpsTool-Demo-x86.exe",
+      "Fresh": true,
+      "Machine": "0x014C",
+      "ExpectedMachine": "0x014C",
+      "Length": 21976064,
+      "SHA256": "4DCD52973794FDE629DBEDF3AFF231BF120B9A1B43CB3642786DE6802F06D20C",
+      "LastWriteUtc": "2026-12-01T07:45:33.7516617Z",
+      "PreExistingSHA256": null
+    }
+  ]
+}

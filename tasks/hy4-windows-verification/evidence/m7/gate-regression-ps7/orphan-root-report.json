@@ -1,0 +1,170 @@
+{
+  "Tool": "hy4-windows-verification",
+  "Version": "1.3.0",
+  "GeneratedAt": "2026-12-01T15:48:46.6361556+08:00",
+  "Mode": "quick",
+  "Render": "gdi",
+  "SkipDesktop": false,
+  "Candidate": {
+    "Head": "8936196e5f1965228c68334ee0c8116ef1b005ca",
+    "Resolved": "8936196e5f1965228c68334ee0c8116ef1b005ca",
+    "Short": "8936196e",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\fixture-orphan",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T15:48:39.0023884+08:00"
+    }
+  },
+  "Baseline": {
+    "Head": "8936196e5f1965228c68334ee0c8116ef1b005ca",
+    "Resolved": "8936196e5f1965228c68334ee0c8116ef1b005ca",
+    "Short": "8936196e",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\fixture-orphan",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T15:48:39.1677220+08:00"
+    }
+  },
+  "Selection": {
+    "Mode": "quick",
+    "Explicit": true,
+    "Count": 1,
+    "Tests": [
+      "TestFakeOrphanOne"
+    ],
+    "Candidate": [
+      "TestFakeOrphanOne"
+    ],
+    "Baseline": [
+      "TestFakeOrphanOne"
+    ]
+  },
+  "Discovery": {
+    "Ok": true,
+    "ExitCode": 0,
+    "Listed": 2,
+    "Candidate": {
+      "Ok": true,
+      "ExitCode": 0,
+      "Listed": 2
+    },
+    "Baseline": {
+      "Ok": true,
+      "ExitCode": 0,
+      "Listed": 2
+    }
+  },
+  "Inventory": {
+    "CandidateOnlyExists": [],
+    "BaselineOnlyExists": [],
+    "Common": [
+      "TestFakeOrphanOne",
+      "TestGateFixture"
+    ],
+    "CandidateNotSelected": [
+      "TestGateFixture"
+    ],
+    "BaselineNotSelected": [
+      "TestGateFixture"
+    ]
+  },
+  "CandidateRuns": [
+    {
+      "Chunk": 1,
+      "Count": 1,
+      "Pid": 14260,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": false,
+      "TimedOut": true,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\orphan-root\\candidate\\chunk-01.jsonl",
+      "CleanupDone": true,
+      "CleanupScope": "job",
+      "CleanupError": "",
+      "ActiveProcessesAfter": 0,
+      "JobAssigned": true,
+      "DrainTimedOut": true,
+      "StartError": "",
+      "WallMs": 3021
+    }
+  ],
+  "BaselineRuns": [
+    {
+      "Chunk": 1,
+      "Count": 1,
+      "Pid": 16400,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": false,
+      "TimedOut": true,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\orphan-root\\baseline\\chunk-01.jsonl",
+      "CleanupDone": true,
+      "CleanupScope": "job",
+      "CleanupError": "",
+      "ActiveProcessesAfter": 0,
+      "JobAssigned": true,
+      "DrainTimedOut": true,
+      "StartError": "",
+      "WallMs": 3010
+    }
+  ],
+  "CandidateStatus": {
+    "TestFakeOrphanOne": "pass"
+  },
+  "BaselineStatus": {
+    "TestFakeOrphanOne": "pass"
+  },
+  "CoreInternal": null,
+  "Vet": null,
+  "Build": null,
+  "Rerun": [],
+  "Reconcile": {
+    "CommonFailures": [],
+    "CommonHangs": [],
+    "CommonOtherBad": [],
+    "CandidateOnly": [],
+    "BaselineOnly": [],
+    "NotRun": [],
+    "Unstable": [],
+    "CandidateBadCount": 0
+  },
+  "Unverified": [],
+  "GateDecision": {
+    "Pass": false,
+    "ExitCode": 1,
+    "Reasons": [
+      "chunk-timeout:pid=14260",
+      "chunk-timeout:pid=16400"
+    ]
+  }
+}

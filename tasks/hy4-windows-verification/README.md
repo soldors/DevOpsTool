@@ -21,7 +21,7 @@
 ## 环境
 
 - Go 1.26.1（go.mod 要求 1.26），CGO 关闭；Windows 11 专业版，PowerShell 5.1/7 均可。
-- 子进程使用 .NET `Process` 采集真实退出码（PowerShell 5.1 的 `Start-Process -PassThru` 在隐藏重定向下会返回空 `ExitCode`）。stdout/stderr 落盘，超时只按精确 PID 清理本脚本启动的进程树，并校验根进程确实消失。
+- 子进程使用 .NET `Process` 采集真实退出码（PowerShell 5.1 的 `Start-Process -PassThru` 在隐藏重定向下会返回空 `ExitCode`）。stdout/stderr 落盘，超时只按精确 PID 清理本脚本启动的进程树，并校验根进程确实消失。子进程同时放入 kill-on-close Win32 Job Object；根进程提前退出时仍以同一墙钟排空输出，并以 job 的 `ActiveProcesses=0` 作为 `CleanupDone=true` 的必要条件。
 - 脚本内解析 Go 真实 GOCACHE/GOPATH，隔离 `LocalAppData`/`APPDATA` 时不会触发全量重编译。
 - 安装路径、用户目录、分支名全部由参数或当前仓库解析，无硬编码绝对路径。
 

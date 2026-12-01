@@ -10,6 +10,7 @@
 | M4 | `c7a73a9aca06e3dfe8c13c921477bd3a67cdecdb` | 可复跑验收、候选独有失败证明、最终交接 |
 | M5（联审修复） | `9f4c0595ddf03baaa040b9a834133ad85d4c0027` | 假通过路径修复、入口级回归、SHA/证明安全 |
 | M6（联审收口） | `905cceda951ee3ade704856f89692a0f55a540e5` | 真实退出码采集、双侧测试清单、Win7 构建路径 |
+| M7（三项收口） | `1fc1f01761e732f6badd69b866773bdb0d1149b2` | 空选择/显式缺失失败、job 清理与输出排空、共同 main 验收 |
 
 最终分支：`codex/hy4-windows-verification`，仅本地提交，待联审后合并。修复证据提交在 M5 之后追加，只增加 `evidence/final-fix/`，不改动被测脚本。
 
@@ -103,6 +104,14 @@
 - **回归**：selftest 10/10（新增真实进程退出码场景），入口回归 7/7（新增仅基线清单场景），PS 5.1 与 PS 7 均通过；候选独有失败证明 `Detected=true`，sentinel 同名保护返回 BAD_INPUT 且原字节保留。
 - **验收**：同一产品源码（两侧 `cmd/`、`internal/`、`go.mod`、`go.sum` 与基线 `f47561e0` 完全一致）的独立工作树对照；`TestV34ModalCancelOnReflow` 与 `TestV34ModalResultDetail` 各 3 轮双侧结果稳定；quick/full、双架构 PE/SHA256/smoke 与 Win7 构建证据见 [M6.md](M6.md) 与 `evidence/m6/`。
 - **未验**：Win7 目标机实机、真实交互 IME、真实系统剪贴板（需隔离桌面并显式开启）、RDP/跨屏真实拖放、真实读屏。详见 M6 未验清单。
+
+## M7 三项收口（`1fc1f017`）
+
+- 桌面 quick 选择 0 个用例不再空跑通过：`quick-selection-empty` 进入门禁原因。
+- 显式请求的名称两侧均不存在时，即使其他请求用例通过也失败：`explicit-selection-not-present:both:*`。
+- 子进程放入 kill-on-close job object；根进程提前退出后，墙钟预算继续覆盖 stdout/stderr 排空，只有 job 的 `ActiveProcesses=0` 才报告 `CleanupDone=true`。
+- 入口回归 10/10（新增零选择、显式双侧缺失、孤儿根进程三项），selftest 10/10，PS 5.1 与 PS 7 均通过。
+- 以本地 main `704bae85` 为共同产品基线：quick 15/15 PASS exit 0；full 1247 例，9 项双侧共同失败、0 候选独有、build PASS、internal 双侧 exit 1，网关 exit 1。M6 的 25 项旧基线失败不再适用。详见 [M7.md](M7.md) 与 `evidence/m7/`。
 
 ## 干净性确认
 
