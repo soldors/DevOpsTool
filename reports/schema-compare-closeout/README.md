@@ -66,14 +66,15 @@ go test -overlay "reports/schema-compare-closeout/evidence/review-04e487d4-cd259
 
 - 合入 `codex/deepseek-schema-compare-closeout` 无冲突，merge 提交 `3e31ff3a`。
 - `internal/core/schemacmp`、`internal/core/atomicfile`：PASS。
+- `./internal/...` 全量：全部 ok。
 - 联审选择器：`failed-save-preserves-destination` PASS，其余 3 项仍等待 Core 提交。
 - 普通 `go vet ./...`：0。
 - amd64/386 构建成功；双产物 `-smoke -render gdi` exit 0。
 - 集成产物 SHA256：x64 `07C6A5186F249D022E7D31BC9D53905F1A923C166E82ED53D99A94CB38C1BA73`，
   x86 `1CB69FB485FF1C11E3DC008ABA15322B7455917250E0DA953C75B24D726D2B1A`。
 
-本线分支产物 SHA256：x64 `6A3C05FBA50213786BBC23EB3EB6CB6DE82E7FADDF31F793B8D62A414905EA69`，
-x86 `86B354285A119B1FD06C16D64C6AEFB26F841E103FCDDBD582C3C4E7F40797F4`。
+本线分支产物 SHA256：x64 `1D554A7C4F26BFC936EE2FD28D0CC4631B0780EFDC96181825FACF0A3FA4798B`，
+x86 `35CF7D73187E755A9CBCBD4B539F6EAFEAB7A762294A8037B9856B5C02F74DF7`。
 
 ## 5. 等待 Core 的提交
 
