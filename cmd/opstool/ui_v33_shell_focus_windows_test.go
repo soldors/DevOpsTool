@@ -61,21 +61,25 @@ func TestV33SessionStableFocusRestore(t *testing.T) {
 	}
 	s1 := d.app.sessions[0]
 	s1.assetID = "orders-prod"
+	// 结果网格的现行焦点单元是虚拟滚动的行（grid-row），不再有整体 result-grid 容器。
+	s1.result = &resultSnapshot{status: statusDone, runID: "v33",
+		columns: []column{{key: "c", label: "值"}},
+		rows:    []cellRow{{"c": "值00"}, {"c": "值01"}}}
 
-	// 会话 A：焦点停在结果网格
+	// 会话 A：焦点停在结果网格行
 	d.hits.reset()
 	d.hits.addFocus(box(0, 0, 120, 24), act("sql-obj-search", "", 0), "搜索")
 	d.hits.addFocus(wapi.RECT{Left: d.layout.results.Left + 4, Top: d.layout.results.Top + 4,
-		Right: d.layout.results.Left + 84, Bottom: d.layout.results.Top + 24}, act("result-grid", "", 0), "结果")
+		Right: d.layout.results.Left + 84, Bottom: d.layout.results.Top + 24}, act("grid-row", "", 0), "结果")
 	d.keyboardFocus = true
 	d.focusIndex = 1
-	d.paintFrame(dc, d.layout.client, false) // 记录 A 的焦点（result-grid）
+	d.paintFrame(dc, d.layout.client, false) // 记录 A 的焦点（grid-row）
 	if got := v33focusKind(d); got == "" {
 		t.Fatalf("no focus after first paint")
 	}
 	memo := d.focusMemory[d.currentFocusView()]
-	if memo.kind != "result-grid" {
-		t.Fatalf("memo=%q want result-grid", memo.kind)
+	if memo.kind != "grid-row" {
+		t.Fatalf("memo=%q want grid-row", memo.kind)
 	}
 
 	// 切到会话 B 并绘制一次，再切回 A
@@ -84,16 +88,16 @@ func TestV33SessionStableFocusRestore(t *testing.T) {
 	d.activateSession(0)
 	d.paintFrame(dc, d.layout.client, false)
 
-	// 修后：焦点回到 A 的结果网格（稳定会话身份）
-	if got := v33focusKind(d); got != "result-grid" {
-		t.Fatalf("after tab switch back focus=%q want result-grid", got)
+	// 修后：焦点回到 A 的结果网格行（稳定会话身份）
+	if got := v33focusKind(d); got != "grid-row" {
+		t.Fatalf("after tab switch back focus=%q want grid-row", got)
 	}
 
 	// 修前对照：清空记忆模拟旧行为，焦点落到首个命中项（搜索框）
 	clear(d.focusMemory)
 	d.focusIndex = 0
 	d.paintFrame(dc, d.layout.client, false)
-	if got := v33focusKind(d); got == "result-grid" {
+	if got := v33focusKind(d); got == "grid-row" {
 		t.Fatalf("pre-fix control unexpectedly kept grid focus")
 	}
 }
