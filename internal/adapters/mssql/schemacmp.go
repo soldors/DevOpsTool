@@ -251,8 +251,11 @@ func (p schemaProvider) Capture(ctx context.Context, req schemacmp.CaptureReques
 				"但这不是目录一致性快照，若被取消则整份快照作废"})
 	}
 	if !req.IncludeViews {
-		col.Note(schemacmp.Coverage{Aspect: "relation-kinds", Status: schemacmp.CoveragePartial,
-			Reason: "按要求仅采集表，视图未纳入", Visible: visible, Total: visible})
+		col.Note(schemacmp.RelationKindCoverage(schemacmp.CoveragePartial,
+			"按要求仅采集表，视图未纳入", map[string]bool{"table": true, "view": false}, visible, visible))
+	} else {
+		col.Note(schemacmp.RelationKindCoverage(schemacmp.CoverageComplete,
+			"表与视图均已纳入枚举", map[string]bool{"table": true, "view": true}, visible, visible))
 	}
 
 	for _, entry := range relations {

@@ -192,6 +192,133 @@ func TestCompareEquivalentTextIsNotProvenDifference(t *testing.T) {
 	}
 }
 
+// TestCompareChangeTargetsUseEachSideNames 锁住「差异指向正确对象」：
+// itemPair 的左右下标分属两侧，名称必须各自取自对应侧的集合，
+// 否则差异会指向另一侧的同下标条目，长度不等时直接越界。
+func TestCompareChangeTargetsUseEachSideNames(t *testing.T) {
+	guard := func(t *testing.T) {
+		t.Helper()
+		if recovered := recover(); recovered != nil {
+			t.Fatalf("Compare panicked: %v", recovered)
+		}
+	}
+
+	t.Run("insert-at-head", func(t *testing.T) {
+		defer guard(t)
+		left := sideSnapshot(t, sideConfig{rels: []Relation{relation("t", column("id", 1, "integer", false, ""))}})
+		right := sideSnapshot(t, sideConfig{rels: []Relation{relation("t",
+			column("extra", 1, "text", true, ""), column("id", 2, "integer", false, ""))}})
+		rd := relDiff(t, mustCompare(t, left, right), "t")
+		if pos := findChange(t, rd, SideColumns, "position", "id"); pos.Left != "1" || pos.Right != "2" || !pos.Proven {
+			t.Fatalf("共享列的位置差异错误：%+v", pos)
+		}
+		if add := findChange(t, rd, SideColumns, "presence", "extra"); add.Left != "" || add.Right != "text" {
+			t.Fatalf("新增列只应带右侧事实：%+v", add)
+		}
+		rev := relDiff(t, mustCompare(t, right, left), "t")
+		if pos := findChange(t, rev, SideColumns, "position", "id"); pos.Left != "2" || pos.Right != "1" {
+			t.Fatalf("反向位置差异应镜像：%+v", pos)
+		}
+		if del := findChange(t, rev, SideColumns, "presence", "extra"); del.Left != "text" || del.Right != "" {
+			t.Fatalf("反向删除列只应带左侧事实：%+v", del)
+		}
+	})
+
+	t.Run("reorder-and-drop", func(t *testing.T) {
+		defer guard(t)
+		left := sideSnapshot(t, sideConfig{rels: []Relation{relation("t",
+			column("b", 1, "text", true, ""), column("a", 2, "integer", false, ""), column("gone", 3, "date", true, ""))}})
+		right := sideSnapshot(t, sideConfig{rels: []Relation{relation("t",
+			column("a", 1, "integer", false, ""), column("b", 2, "text", true, ""))}})
+		rd := relDiff(t, mustCompare(t, left, right), "t")
+		for _, want := range []string{"position|a", "position|b", "presence|gone"} {
+			var found bool
+			for _, c := range rd.Changes {
+				if c.Aspect == SideColumns && c.Field+"|"+c.Target == want {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("缺少 %s 差异：%+v", want, rd.Changes)
+			}
+		}
+		if del := findChange(t, rd, SideColumns, "presence", "gone"); del.Left != "date" || del.Right != "" {
+			t.Fatalf("删除列应保留左侧类型：%+v", del)
+		}
+	})
+
+	t.Run("fold-paired-columns", func(t *testing.T) {
+		defer guard(t)
+		// 精确规则 vs 不确定规则：折叠配对只作线索，差异名称必须分别是两侧原样。
+		mk := func(rule IdentifierRule, cols ...Column) *Snapshot {
+			return sideSnapshot(t, sideConfig{driver: core.DriverMSSQL, rule: rule, engine: "16.0.4085.2",
+				schema: "dbo", rels: []Relation{mssqlRelation("dbo", "t", cols...)}})
+		}
+		left := mk(RuleExact, column("Alpha", 1, "int", false, ""), column("beta", 2, "text", true, ""))
+		right := mk(RuleUncertain, column("beta", 1, "int", false, ""), column("ALPHA", 2, "int", false, ""))
+		rd := relDiff(t, mustCompare(t, left, right), "t")
+		pos := findChange(t, rd, SideColumns, "position", "Alpha → ALPHA")
+		if pos.Left != "1" || pos.Right != "2" {
+			t.Fatalf("折叠配对的位置差异应指向两侧原名：%+v", pos)
+		}
+		// 另一列不得被当作本列差异的目标（旧实现按右侧下标取左侧名称时会串到 beta）。
+		for _, c := range rd.Changes {
+			if strings.HasPrefix(c.Target, "beta → ") || strings.HasSuffix(c.Target, " → beta") {
+				t.Fatalf("差异指向了另一列：%+v", c)
+			}
+		}
+		findChange(t, relDiff(t, mustCompare(t, right, left), "t"), SideColumns, "position", "ALPHA → Alpha")
+	})
+
+	t.Run("fold-paired-subobjects", func(t *testing.T) {
+		defer guard(t)
+		nullsDistinct := true
+		mk := func(rule IdentifierRule, rel Relation) *Snapshot {
+			return sideSnapshot(t, sideConfig{driver: core.DriverMSSQL, rule: rule, engine: "16.0.4085.2",
+				schema: "dbo", rels: []Relation{rel}})
+		}
+		keyA := []KeyColumn{{Name: "a", Position: 1}}
+		relLeft := mssqlRelation("dbo", "t", column("a", 1, "int", false, ""))
+		relLeft.UniqueKeys = []Key{{Name: "uk_keep", Columns: keyA}, {Name: "IX_B", Columns: keyA}}
+		relLeft.Checks = []Check{{Name: "aa", Expr: "a > 0"}, {Name: "CK_B", Expr: "a > 0"}}
+		relLeft.Indexes = []Index{{Name: "ii", Columns: keyA}, {Name: "IX_C", Columns: keyA}}
+		relRight := mssqlRelation("dbo", "t", column("a", 1, "int", false, ""))
+		relRight.UniqueKeys = []Key{{Name: "uk_keep", Columns: keyA},
+			{Name: "ix_b", Columns: keyA, NullsNotDistinct: &nullsDistinct}}
+		relRight.Checks = []Check{{Name: "ck_b", Expr: "a > 5"}}
+		relRight.Indexes = []Index{{Name: "ix_c", Unique: true, Columns: keyA}}
+		rd := relDiff(t, mustCompare(t, mk(RuleExact, relLeft), mk(RuleUncertain, relRight)), "t")
+
+		// 折叠配对：Target 的第一段必须来自左侧名称集合，第二段来自右侧。
+		uk := findChange(t, rd, SideUniqueKeys, "nullsNotDistinct", "IX_B → ix_b")
+		if uk.Left != "" || uk.Right != "true" {
+			t.Fatalf("唯一键差异内容错位：%+v", uk)
+		}
+		chk := findChange(t, rd, SideChecks, "expression", "CK_B → ck_b")
+		if chk.Left != "a > 0" || chk.Right != "a > 5" {
+			t.Fatalf("检查约束差异内容错位：%+v", chk)
+		}
+		idx := findChange(t, rd, SideIndexes, "unique", "IX_C → ix_c")
+		if idx.Left != "false" || idx.Right != "true" {
+			t.Fatalf("索引差异内容错位：%+v", idx)
+		}
+		// 未配对条目按各自侧命名。
+		findChange(t, rd, SideChecks, "presence", "aa")
+		findChange(t, rd, SideIndexes, "presence", "ii")
+		leftNames := map[string]bool{"uk_keep": true, "IX_B": true, "aa": true, "CK_B": true, "ii": true, "IX_C": true}
+		rightNames := map[string]bool{"uk_keep": true, "ix_b": true, "ck_b": true, "ix_c": true}
+		for _, c := range rd.Changes {
+			parts := strings.Split(c.Target, " → ")
+			if len(parts) != 2 {
+				continue
+			}
+			if !leftNames[parts[0]] || !rightNames[parts[1]] {
+				t.Fatalf("折叠配对差异目标错位：%+v", c)
+			}
+		}
+	})
+}
+
 func TestCompareKeyAndIndexColumnOrder(t *testing.T) {
 	build := func(reverse bool) Relation {
 		rel := relation("t", column("a", 1, "integer", false, ""), column("b", 2, "integer", false, ""))
@@ -368,6 +495,96 @@ func TestCompareAddedRemovedRelations(t *testing.T) {
 	if diff.Summary.LeftRelations != 3 || diff.Summary.RightRelations != 2 {
 		t.Fatalf("两侧关系数错误：%+v", diff.Summary)
 	}
+}
+
+// TestCompareAbsenceRespectsCollectedRelationKinds 说明缺席判定必须落在对照快照
+// 实际采集的对象类型上：仅采表的一侧既不能证明视图被删除，也不能证明视图被新增。
+func TestCompareAbsenceRespectsCollectedRelationKinds(t *testing.T) {
+	kindNote := func(status CoverageStatus, covered map[string]bool, visible, total int) Coverage {
+		return RelationKindCoverage(status, "按请求仅采集表，视图未纳入枚举", covered, visible, total)
+	}
+	ordersView := relation("orders_view", column("id", 1, "integer", false, ""))
+	ordersView.Kind = "view"
+	rev := func(name string) Relation { return relation(name, column("id", 1, "integer", false, "")) }
+
+	t.Run("declared-kinds", func(t *testing.T) {
+		left := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders"), rev("gone_table"), ordersView}})
+		right := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders")}, notes: []Coverage{
+			kindNote(CoveragePartial, map[string]bool{"table": true, "view": false}, 1, 1)}})
+		diff := mustCompare(t, left, right)
+		if diff.Summary.Removed != 1 || diff.Summary.Indeterminate != 1 || diff.Summary.Added != 0 {
+			t.Fatalf("未采集视图的一侧不得支撑视图删除判定：%+v", diff.Summary)
+		}
+		removed := relDiff(t, diff, "gone_table")
+		if removed.Kind != ChangeRemoved || len(removed.Changes) != 1 || !removed.Changes[0].Proven {
+			t.Fatalf("已完整采集的表仍应判定删除：%+v", removed)
+		}
+		rd := relDiff(t, diff, "orders_view")
+		if rd.Kind != ChangeIndeterminate || len(rd.Changes) != 0 {
+			t.Fatalf("视图缺席只能是未采集：%+v", rd)
+		}
+		if !strings.Contains(strings.Join(rd.Reasons, "|"), "未把 view 类型纳入") {
+			t.Fatalf("应说明类型采集面：%+v", rd.Reasons)
+		}
+		var evidenced bool
+		for _, cv := range rd.Evidence {
+			if cv.Aspect == AspectRelationKinds && cv.Extra["view"] == 0 && cv.Extra["table"] == 1 {
+				evidenced = true
+			}
+		}
+		if !evidenced {
+			t.Fatalf("缺少可核对的类型覆盖证据：%+v", rd.Evidence)
+		}
+		// 反向同理：视图的「新增」也不可证明，表的增删照旧判定。
+		backward := mustCompare(t, right, left)
+		if backward.Summary.Added != 1 || backward.Summary.Indeterminate != 1 || backward.Summary.Removed != 0 {
+			t.Fatalf("反向判定应随采集类型变化：%+v", backward.Summary)
+		}
+		if relDiff(t, backward, "gone_table").Kind != ChangeAdded {
+			t.Fatalf("表的新增应可判定：%+v", backward.Relations)
+		}
+	})
+
+	t.Run("declared-kinds-on-empty-side", func(t *testing.T) {
+		// 声明覆盖表但架构内一张表都没有：空清单 + 类型声明才是删除依据，不能因未观测到类型而全体失效。
+		left := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders"), ordersView}})
+		right := sideSnapshot(t, sideConfig{rels: nil, notes: []Coverage{
+			kindNote(CoveragePartial, map[string]bool{"table": true, "view": false}, 0, 0)}})
+		diff := mustCompare(t, left, right)
+		if diff.Summary.Removed != 1 || diff.Summary.Indeterminate != 1 {
+			t.Fatalf("表应判定删除、视图应无法判定：%+v", diff.Summary)
+		}
+	})
+
+	t.Run("undeclared-kinds-fall-back-to-observed", func(t *testing.T) {
+		// 只声明「不完整」而未列出类型：保守取对照侧已观测到的类型。
+		left := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders"), ordersView}})
+		right := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders")}, notes: []Coverage{
+			{Aspect: AspectRelationKinds, Status: CoveragePartial, Reason: "按请求仅采集表"}}})
+		diff := mustCompare(t, left, right)
+		if diff.Summary.Removed != 0 || diff.Summary.Indeterminate != 1 {
+			t.Fatalf("未列出类型时不得判定视图删除：%+v", diff.Summary)
+		}
+	})
+
+	t.Run("complete-kind-coverage", func(t *testing.T) {
+		left := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders"), ordersView}})
+		right := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders")}, notes: []Coverage{
+			kindNote(CoverageComplete, map[string]bool{"table": true, "view": true}, 1, 1)}})
+		diff := mustCompare(t, left, right)
+		if diff.Summary.Removed != 1 || diff.Summary.Indeterminate != 0 {
+			t.Fatalf("已声明采集视图时缺席即为删除：%+v", diff.Summary)
+		}
+	})
+
+	t.Run("no-kind-declaration", func(t *testing.T) {
+		left := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders"), ordersView}})
+		right := sideSnapshot(t, sideConfig{rels: []Relation{rev("orders")}})
+		diff := mustCompare(t, left, right)
+		if diff.Summary.Removed != 1 {
+			t.Fatalf("未声明类型限制时按全类型采集处理：%+v", diff.Summary)
+		}
+	})
 }
 
 func TestCompareAbsenceIsIndeterminateWhenOtherSideIncomplete(t *testing.T) {

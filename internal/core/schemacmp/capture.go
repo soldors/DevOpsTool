@@ -397,26 +397,74 @@ func NormalizeType(value string) string {
 	return strings.ToLower(value)
 }
 
-// NormalizeExpression 只做可证明等价的文本归一：空白折叠、外层冗余括号剥离。
+// NormalizeExpression 只做可证明等价的文本归一：空白折叠、结尾分号剥离、外层冗余括号剥离。
+//
+// 字符串字面量（'…' / N'…'）与带引号标识符（"…" / […]）内部的字符一律原样保留：
+// 那里的空白与大小写属于语义，一起折叠会把真实变化当成格式差异降噪掉。
 // 不做类型转换推断，也不跨方言改写。
 func NormalizeExpression(value string) string {
-	value = strings.Map(func(r rune) rune {
-		if r == '\t' || r == '\n' || r == '\r' {
-			return ' '
+	var out strings.Builder
+	out.Grow(len(value))
+	pendingSpace := false
+	flush := func() {
+		if pendingSpace && out.Len() > 0 {
+			out.WriteByte(' ')
 		}
-		return r
-	}, value)
-	value = strings.TrimSpace(value)
-	value = strings.TrimSuffix(value, ";")
-	value = strings.TrimSpace(value)
-	for {
-		stripped, ok := stripOuterParen(value)
-		if !ok {
-			break
-		}
-		value = stripped
+		pendingSpace = false
 	}
-	return strings.Join(strings.Fields(value), " ")
+	for i := 0; i < len(value); {
+		if lit, next, ok := literalSpan(value, i); ok {
+			flush()
+			out.WriteString(lit)
+			i = next
+			continue
+		}
+		switch r := value[i]; {
+		case r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\v' || r == '\f':
+			pendingSpace = true
+		default:
+			flush()
+			out.WriteByte(r)
+		}
+		i++
+	}
+	trimmed := strings.TrimSpace(out.String())
+	// 字面量总是以引号或 ] 收尾，因此结尾的分号一定属于表达式本身。
+	trimmed = strings.TrimSpace(strings.TrimSuffix(trimmed, ";"))
+	for {
+		stripped, ok := stripOuterParen(trimmed)
+		if !ok {
+			return trimmed
+		}
+		trimmed = stripped
+	}
+}
+
+// literalSpan 从 value[i] 起识别一个字符串字面量或带引号标识符，返回原文与结束位置。
+//
+// 结束符重复出现（'' / "" / ]]）表示字面内容而非闭合；未闭合时取到末尾，
+// 宁可少降噪也不改写语义。
+func literalSpan(value string, i int) (string, int, bool) {
+	var closer byte
+	switch value[i] {
+	case '\'', '"':
+		closer = value[i]
+	case '[':
+		closer = ']'
+	default:
+		return "", 0, false
+	}
+	for j := i + 1; j < len(value); j++ {
+		if value[j] != closer {
+			continue
+		}
+		if j+1 < len(value) && value[j+1] == closer {
+			j++
+			continue
+		}
+		return value[i : j+1], j + 1, true
+	}
+	return value[i:], len(value), true
 }
 
 func stripOuterParen(value string) (string, bool) {
@@ -424,7 +472,11 @@ func stripOuterParen(value string) (string, bool) {
 		return value, false
 	}
 	depth := 0
-	for i := 0; i < len(value); i++ {
+	for i := 0; i < len(value); {
+		if _, next, ok := literalSpan(value, i); ok {
+			i = next
+			continue
+		}
 		switch value[i] {
 		case '(':
 			depth++
@@ -434,6 +486,7 @@ func stripOuterParen(value string) (string, bool) {
 				return value, false
 			}
 		}
+		i++
 	}
 	if depth != 0 {
 		return value, false

@@ -32,6 +32,19 @@ const (
 	CoverageUnavailable CoverageStatus = "unavailable"
 )
 
+// RelationKindCoverage 生成 relation-kinds 覆盖声明：covered 表示每个对象类型是否纳入枚举。
+func RelationKindCoverage(status CoverageStatus, reason string, covered map[string]bool, visible, total int) Coverage {
+	extra := make(map[string]int, len(covered))
+	for kind, ok := range covered {
+		if ok {
+			extra[kind] = 1
+			continue
+		}
+		extra[kind] = 0
+	}
+	return Coverage{Aspect: AspectRelationKinds, Status: status, Reason: reason, Extra: extra, Visible: visible, Total: total}
+}
+
 // Valid 报告状态是否为已知取值。
 func (c CoverageStatus) Valid() bool {
 	switch c {
@@ -559,4 +572,8 @@ const (
 	AspectConsistency   = "consistency"
 	AspectBudget        = "budget"
 	AspectCatalogAccess = "catalog-access"
+	// AspectRelationKinds 声明本次采集实际覆盖了哪些对象类型。
+	// Extra 以类型名为键：1=该类型已完整枚举，0=未纳入采集。
+	// 只有被枚举的类型才能把「对照侧缺席」判为新增/删除。
+	AspectRelationKinds = "relation-kinds"
 )

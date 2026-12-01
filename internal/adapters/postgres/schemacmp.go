@@ -241,7 +241,15 @@ func (p schemaProvider) Capture(ctx context.Context, req schemacmp.CaptureReques
 		reason = fmt.Sprintf("架构内 %d 个关系中仅 %d 个对当前账号可访问；不可访问对象不写入清单，未观测不等于不存在", total, accessible)
 	}
 	if !req.IncludeViews {
-		col.Note(schemacmp.Coverage{Aspect: "relation-kinds", Status: schemacmp.CoveragePartial, Reason: "按要求仅采集表，视图/物化视图/外部表未纳入", Visible: len(entries), Total: total})
+		col.Note(schemacmp.RelationKindCoverage(schemacmp.CoveragePartial,
+			"按要求仅采集表，视图/物化视图未纳入；外部表随表一起枚举",
+			map[string]bool{"table": true, "foreign-table": true, "view": false, "materialized-view": false},
+			len(entries), total))
+	} else {
+		col.Note(schemacmp.RelationKindCoverage(schemacmp.CoverageComplete,
+			"表/视图/物化视图/外部表均已纳入枚举",
+			map[string]bool{"table": true, "foreign-table": true, "view": true, "materialized-view": true},
+			len(entries), total))
 	}
 	col.Scope(schemacmp.ScopeObservation{Enumeration: status, Total: total, Visible: accessible, Reason: reason})
 	col.Note(schemacmp.Coverage{Aspect: schemacmp.AspectConsistency, Status: schemacmp.CoverageComplete,

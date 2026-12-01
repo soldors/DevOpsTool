@@ -1,6 +1,7 @@
 package schemacmp
 
 import (
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,6 +26,19 @@ func push(rd *RelationDiff, change Change) {
 	rd.Changes = append(rd.Changes, change)
 }
 
+// takePair 从候选下标桶里取出第一个尚未配对的下标。
+// 折叠匹配会先占用某个右侧下标，若不跳过已占用者，同一右侧条目会被两条左侧条目重复配对。
+func takePair(bucket []int, used []bool) (int, []int, bool) {
+	for len(bucket) > 0 {
+		j := bucket[0]
+		bucket = bucket[1:]
+		if !used[j] {
+			return j, bucket, true
+		}
+	}
+	return 0, bucket, false
+}
+
 // matchByName 先按原始名称精确配对，再在允许时按折叠键配对。
 func matchByName(left, right []string, fold foldInfo) (pairs []itemPair, leftOnly, rightOnly []int) {
 	exact := make(map[string][]int, len(right))
@@ -38,18 +52,16 @@ func matchByName(left, right []string, fold foldInfo) (pairs []itemPair, leftOnl
 	}
 	used := make([]bool, len(right))
 	for i, name := range left {
-		if bucket := exact[name]; len(bucket) > 0 {
-			j := bucket[0]
-			exact[name] = bucket[1:]
+		if j, rest, ok := takePair(exact[name], used); ok {
+			exact[name] = rest
 			used[j] = true
 			pairs = append(pairs, itemPair{left: i, right: j, proven: true})
 			continue
 		}
 		if fold.enabled {
 			key := foldKey(name)
-			if bucket := folded[key]; len(bucket) > 0 {
-				j := bucket[0]
-				folded[key] = bucket[1:]
+			if j, rest, ok := takePair(folded[key], used); ok {
+				folded[key] = rest
 				used[j] = true
 				pairs = append(pairs, itemPair{left: i, right: j, proven: fold.proven})
 				continue
@@ -178,7 +190,8 @@ func sidesObservable(left, right Relation, aspect string) bool {
 	return aspectObservable(left, aspect) && aspectObservable(right, aspect)
 }
 
-// absentRelation 处理只在某一侧出现的对象：只有当缺席一侧能证明清单完整时才判为增删。
+// absentRelation 处理只在某一侧出现的对象：只有当缺席一侧能证明清单完整、且该对象类型
+// 确实在对照侧的采集面内时，才判为增删。
 func (c *comparer) absentRelation(diff *Diff, present Relation, other *Snapshot, kind ChangeKind) {
 	rd := RelationDiff{Key: relationIdentity(present), Name: present.Name, Kind: kind}
 	if kind == ChangeRemoved {
@@ -195,6 +208,14 @@ func (c *comparer) absentRelation(diff *Diff, present Relation, other *Snapshot,
 		rd.Reasons = append(rd.Reasons, "对照侧无法证明目录清单完整："+absenceReason(other))
 		rd.Evidence = append(rd.Evidence, gapEvidence(other)...)
 	}
+	if covered, note, declared := relationKindCovered(other, present.Kind); !covered {
+		rd.Kind = ChangeIndeterminate
+		rd.Reasons = append(rd.Reasons, fmt.Sprintf(
+			"对照侧未把 %s 类型纳入枚举范围，缺席只能是未采集，不能判定为%s", present.Kind, string(kind)))
+		if declared {
+			rd.Evidence = append(rd.Evidence, note)
+		}
+	}
 	if rd.Kind == kind {
 		push(&rd, Change{Aspect: SideRelation, Field: "presence", Target: present.Name,
 			Left:  presenceText(present, kind == ChangeRemoved),
@@ -202,6 +223,36 @@ func (c *comparer) absentRelation(diff *Diff, present Relation, other *Snapshot,
 			Note: "对象整体" + string(kind)})
 	}
 	diff.Relations = append(diff.Relations, rd)
+}
+
+// relationKindCovered 报告对照快照是否枚举过该对象类型。
+//
+// 优先采用 provider 的显式声明（Extra）；只声明「不完整」而未列出类型时，
+// 保守退化为「该类型在对照侧已被观测到」才算覆盖；完全没有声明时视为不限类型。
+func relationKindCovered(other *Snapshot, kind string) (bool, Coverage, bool) {
+	for _, list := range [][]Coverage{other.Coverage, other.Scope.Notes} {
+		for _, cv := range list {
+			if cv.Aspect == AspectRelationKinds {
+				return kindCoveredBy(cv, other, kind), cv, true
+			}
+		}
+	}
+	return true, Coverage{}, false
+}
+
+func kindCoveredBy(cv Coverage, other *Snapshot, kind string) bool {
+	if declared, ok := cv.Extra[kind]; ok {
+		return declared == 1
+	}
+	if cv.Status.Observable() {
+		return true
+	}
+	for _, rel := range other.Relations {
+		if rel.Kind == kind {
+			return true
+		}
+	}
+	return false
 }
 
 func presenceText(rel Relation, onSide bool) string {
@@ -306,28 +357,24 @@ func (c *comparer) noteFoldName(rd *RelationDiff, aspect, left, right string, pr
 		Proven: false, Note: "名称仅在大小写折叠后相同，两侧标识符规则不一致，无法判定是否为重命名"})
 }
 
-func (c *comparer) target(p itemPair, names []string) string {
-	if p.proven || names[p.left] == names[p.right] {
-		return names[p.right]
+// target 给出差异指向的对象名。左右名称必须各自取自对应侧的名称集合：
+// itemPair 的两个下标分属两侧，用同一集合索引两侧下标会指错对象，长度不等时直接越界。
+func (c *comparer) target(p itemPair, leftNames, rightNames []string) string {
+	if p.proven || leftNames[p.left] == rightNames[p.right] {
+		return rightNames[p.right]
 	}
-	return names[p.left] + " → " + names[p.right]
+	return leftNames[p.left] + " → " + rightNames[p.right]
 }
 
 func (c *comparer) compareColumns(rd *RelationDiff, left, right Relation) {
 	lcols, rcols := left.Columns, right.Columns
 	observable := sidesObservable(left, right, AspectColumns)
 	exprOK := expressionObservable(left, right)
-	names := func(cols []Column) []string {
-		out := make([]string, len(cols))
-		for i, col := range cols {
-			out[i] = col.Name
-		}
-		return out
-	}
-	pairs, leftOnly, rightOnly := matchByName(names(lcols), names(rcols), c.fold)
+	lnames, rnames := columnNames(lcols), columnNames(rcols)
+	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
 		l, r := lcols[p.left], rcols[p.right]
-		target := c.target(p, names(lcols))
+		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideColumns, l.Name, r.Name, p.proven)
 		if l.Position != r.Position {
 			push(rd, Change{Aspect: SideColumns, Field: "position", Target: target,
@@ -450,7 +497,7 @@ func (c *comparer) compareUniqueKeys(rd *RelationDiff, left, right Relation) {
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
 		l, r := left.UniqueKeys[p.left], right.UniqueKeys[p.right]
-		target := c.target(p, rnames)
+		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideUniqueKeys, l.Name, r.Name, p.proven)
 		c.compareKeyColumns(rd, SideUniqueKeys, target, keyColumnsText(l.Columns), keyColumnsText(r.Columns),
 			observable, "唯一键列顺序或组成")
@@ -488,7 +535,7 @@ func (c *comparer) compareForeignKeys(rd *RelationDiff, left, right Relation) {
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
 		l, r := left.ForeignKeys[p.left], right.ForeignKeys[p.right]
-		target := c.target(p, rnames)
+		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideForeignKeys, l.Name, r.Name, p.proven)
 		c.compareKeyColumns(rd, SideForeignKeys, target, keyColumnsText(l.Columns), keyColumnsText(r.Columns),
 			observable, "外键列顺序或组成")
@@ -545,7 +592,7 @@ func (c *comparer) compareChecks(rd *RelationDiff, left, right Relation) {
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
 		l, r := left.Checks[p.left], right.Checks[p.right]
-		target := c.target(p, rnames)
+		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideChecks, l.Name, r.Name, p.proven)
 		ln, rn := normalizedCheck(l), normalizedCheck(r)
 		if ln != rn {
@@ -593,7 +640,7 @@ func (c *comparer) compareIndexes(rd *RelationDiff, left, right Relation) {
 	pairs, leftOnly, rightOnly := matchByName(lnames, rnames, c.fold)
 	for _, p := range pairs {
 		l, r := left.Indexes[p.left], right.Indexes[p.right]
-		target := c.target(p, rnames)
+		target := c.target(p, lnames, rnames)
 		c.noteFoldName(rd, SideIndexes, l.Name, r.Name, p.proven)
 		if NormalizeType(l.Method) != NormalizeType(r.Method) {
 			push(rd, Change{Aspect: SideIndexes, Field: "method", Target: target,
@@ -658,6 +705,14 @@ func (c *comparer) compareIndexes(rd *RelationDiff, left, right Relation) {
 		push(rd, Change{Aspect: SideIndexes, Field: "presence", Target: rnames[j], Right: rightSigs[j],
 			Proven: observable, Note: presenceNote(observable, "右侧新增索引")})
 	}
+}
+
+func columnNames(cols []Column) []string {
+	out := make([]string, len(cols))
+	for i, col := range cols {
+		out[i] = col.Name
+	}
+	return out
 }
 
 func keyNames(keys []Key) []string {
