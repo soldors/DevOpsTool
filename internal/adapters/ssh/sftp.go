@@ -209,7 +209,9 @@ func NewTransferManagerWithStore(trust *sshcfg.Store, events *core.Dispatcher,
 	// 同"宣告成功。已有终态的任务不重判。
 	for i := range tasks {
 		if tasks[i].State == TaskInFlight {
-			m.determineCommitOutcome(&tasks[i])
+			if err := m.determineCommitOutcome(&tasks[i]); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return m, nil
@@ -224,7 +226,7 @@ func NewTransferManagerWithStore(trust *sshcfg.Store, events *core.Dispatcher,
 //     复材料原样，可显式重试从头下载）。
 //
 // 无 WAL（旧格式）或无阶段证据的任务不判定（保持加载时状态）。
-func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
+func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) error {
 	// G112：无传输阶段（登记后拨号前中断）→ failed（同步 task+attempt）。
 	if rec.Phase == "" {
 		rec.State = TaskFailed
@@ -235,8 +237,9 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
 		}
-		m.syncLoadedRecord(rec)
-		return
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr
+		}
 	}
 	if rec.Phase == "downloading" {
 		// 下载途中中断：目标不可能由本次尝试发布（未到提交边界）→
@@ -250,14 +253,16 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
 		}
-		m.syncLoadedRecord(rec)
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr // G112-FIX：写回失败 → 保留恢复材料
+		}
 		m.cleanupOwnedTemp(rec)
-		return
+		return nil
 	}
 	if rec.Phase == "published" || rec.TempSHA256 != "" {
 		// commit-prepared/published：按预备摘要判定。
 	} else {
-		return
+		return nil
 	}
 	actual, fpErr := fingerprintTarget(rec.Spec.LocalPath)
 	switch {
@@ -270,8 +275,10 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 		if len(rec.Attempts) > 0 {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
 		}
-		m.syncLoadedRecord(rec)
-		return
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr
+		}
+		return nil
 	case actual != "" && actual == rec.TempSHA256 && rec.Phase == "published" && rec.phaseXferMatchesLast():
 		// 已提交：发布证据（published 阶段 + 绑定本次 TransferID）已
 		// 落盘 → 补记成功。仅有 SHA 一致不足以判定（可能是预先存在的
@@ -283,9 +290,11 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 			rec.Attempts[len(rec.Attempts)-1].FinishedAt = time.Now()
 			rec.Attempts[len(rec.Attempts)-1].Bytes = rec.TempBytes
 		}
-		m.syncLoadedRecord(rec)
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr // G112-FIX：写回失败 → 保留恢复材料
+		}
 		m.cleanupOwnedTemp(rec)
-		return
+		return nil
 	case actual != "" && actual == rec.TempSHA256:
 		// 内容一致但无发布证据（commit-prepared 阶段退出）→ 提交状态
 		// 未知：内容可能本来就一致，也可能已发布但证据不足（G110-FIX）。
@@ -295,8 +304,10 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 		if len(rec.Attempts) > 0 {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
 		}
-		m.syncLoadedRecord(rec)
-		return
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr // G112-FIX：写回失败 → 保留恢复材料
+		}
+		return nil
 	case actual == "" && rec.Phase == "published":
 		// G111：published 证据已落盘但目标随后缺失（被外部删除）→
 		// 提交状态未知（不降级为中断，不编造失败终态）。
@@ -306,8 +317,10 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 		if len(rec.Attempts) > 0 {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
 		}
-		m.syncLoadedRecord(rec)
-		return
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr // G112-FIX
+		}
+		return nil
 	case actual == "":
 		// 目标不存在 → 未发布（中断）。
 		rec.Phase = "commit-prepared"
@@ -319,9 +332,11 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
 			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未发布"
 		}
-		m.syncLoadedRecord(rec)
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr // G112-FIX：写回失败 → 保留恢复材料
+		}
 		m.cleanupOwnedTemp(rec)
-		return
+		return nil
 	default:
 		// 目标存在但内容与预备摘要不一致 → 提交状态未知（保留现场）。
 		rec.State = TaskCommitUnknown
@@ -330,7 +345,10 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 		if len(rec.Attempts) > 0 {
 			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
 		}
-		m.syncLoadedRecord(rec)
+		if syncErr := m.syncLoadedRecord(rec); syncErr != nil {
+			return syncErr
+		}
+		return nil
 	}
 }
 
@@ -344,7 +362,7 @@ func (rec *storedTaskV1) phaseXferMatchesLast() bool {
 
 // syncLoadedRecord 把冷重开判定结果写回存储，并同步内存登记（判定后
 // 内存与磁盘一致；写回失败时保留内存判定，磁盘原样）。
-func (m *TransferManager) syncLoadedRecord(rec *storedTaskV1) {
+func (m *TransferManager) syncLoadedRecord(rec *storedTaskV1) error {
 	if inRec, ok := m.taskRecords[rec.Spec.TaskID]; ok {
 		inRec.state = rec.State
 		inRec.lastErr = rec.LastErr.toError()
@@ -365,9 +383,14 @@ func (m *TransferManager) syncLoadedRecord(rec *storedTaskV1) {
 		}
 	}
 	if m.store == nil {
-		return
+		return nil
 	}
-	_ = m.store.SaveTask(rec.Spec.TaskID, *rec)
+	if err := m.store.SaveTask(rec.Spec.TaskID, *rec); err != nil {
+		// G112-FIX：写回失败向上传递 ErrStorage——调用方保留恢复材料。
+		return core.NewError(core.ErrStorage, "sftp.task",
+			"无法持久化冷重开判定结果，已保留任务记录与恢复材料", err)
+	}
+	return nil
 }
 
 // cleanupOwnedTemp 清理可证明属于本尝试的临时文件（M2/G-SFTP-FIX）：
