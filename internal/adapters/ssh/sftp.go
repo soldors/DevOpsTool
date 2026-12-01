@@ -225,7 +225,17 @@ func NewTransferManagerWithStore(trust *sshcfg.Store, events *core.Dispatcher,
 //
 // 无 WAL（旧格式）或无阶段证据的任务不判定（保持加载时状态）。
 func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
-	if rec.Phase != "commit-prepared" && rec.Phase != "published" && rec.Phase != "downloading" {
+	// G112：无传输阶段（登记后拨号前中断）→ failed（同步 task+attempt）。
+	if rec.Phase == "" {
+		rec.State = TaskFailed
+		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
+			"进程中断，下载未完成（可显式重试从头下载）", nil))
+		if len(rec.Attempts) > 0 {
+			rec.Attempts[len(rec.Attempts)-1].State = TaskFailed
+			rec.Attempts[len(rec.Attempts)-1].ErrKind = "storage"
+			rec.Attempts[len(rec.Attempts)-1].ErrMessage = "进程中断，下载未完成"
+		}
+		m.syncLoadedRecord(rec)
 		return
 	}
 	if rec.Phase == "downloading" {
@@ -253,9 +263,13 @@ func (m *TransferManager) determineCommitOutcome(rec *storedTaskV1) {
 	switch {
 	case fpErr != nil:
 		// 无法核验目标状态（访问拒绝/共享冲突等）→ 未知并明确提示。
+		// G112：同步 attempt state → TaskCommitUnknown。
 		rec.State = TaskCommitUnknown
 		rec.LastErr = storedErrorOf(core.NewError(core.ErrStorage, "sftp.task",
 			"提交状态未知：无法核验目标文件，已保留目标与恢复材料", fpErr))
+		if len(rec.Attempts) > 0 {
+			rec.Attempts[len(rec.Attempts)-1].State = TaskCommitUnknown
+		}
 		m.syncLoadedRecord(rec)
 		return
 	case actual != "" && actual == rec.TempSHA256 && rec.Phase == "published" && rec.phaseXferMatchesLast():

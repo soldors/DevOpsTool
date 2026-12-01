@@ -7,6 +7,9 @@ package ssh
 //   - 终态先进入可读任务状态（M1 语义），再写审计；审计写入方经
 //     TaskAuditWriteFunc 回调注入（解耦 adapters/ssh ↔ core/audit 的
 //     导入环——调用方通常包装 audit.Service.RecordOnce）；
+//   - **回调在管理器锁外执行**（G112）：回调返回后加锁重读最新记录，
+//     按 TransferID 单向合并 AuditWritten=true 并同步内存——阻塞回调
+//     期间 TaskState 与 RetryTask 仍可调用；
 //   - 跨存储分步写入可恢复：任务记录持久化每次尝试的 AuditWritten；
 //     审计不可用时不影响任务与文件提交结果，待对账状态持久保留，
 //     ReconcileAudit 冷重开补写（幂等）；
@@ -15,7 +18,6 @@ package ssh
 //   - 回调收到的 TaskAuditRequest 只含脱敏字段（无凭据与原始连接串）。
 
 import (
-	"fmt"
 	"time"
 
 	"opstool/internal/core"
@@ -52,8 +54,12 @@ func (m *TransferManager) AttachAudit(fn TaskAuditWriteFunc) {
 	m.mu.Unlock()
 }
 
+// taskAuditRequest / taskAuditWriteFunc 是导出类型的包内别名。
+type taskAuditRequest = TaskAuditRequest
+type taskAuditWriteFunc = TaskAuditWriteFunc
+
 // writeAttemptAuditF 通用的审计写入入口（由回调完成实际写入；未知状
-// 态不编造终态）。
+// 态不编造终态）。不持有 m.mu——回调在管理器锁外执行（G112）。
 func writeAttemptAuditF(fn TaskAuditWriteFunc, rec *storedTaskV1, att storedAttempt) (written bool, reconcilable bool, err error) {
 	switch att.State {
 	case TaskSucceeded:
@@ -95,13 +101,15 @@ func writeAttemptAuditF(fn TaskAuditWriteFunc, rec *storedTaskV1, att storedAtte
 	return written, true, err
 }
 
-// reconcileTaskAuditF 补写单条任务的待对账尝试（幂等）。写入完成后重
-// 读磁盘最新状态，仅合并对应 TransferID 的 AuditWritten 标记（G-SFTP-
-// FIX：不覆盖并发产生的新尝试与新终态）。调用方须持有 m.mu。
+// reconcileTaskAuditF 补写单条任务的待对账尝试（幂等）。
+// G112：回调在管理器锁外执行——回调返回后加锁重读最新记录，按
+// TransferID 单向合并 AuditWritten=true 并同步内存，不覆盖并发产生
+// 的新尝试与新终态。
 func (m *TransferManager) reconcileTaskAuditF(fn TaskAuditWriteFunc, rec *storedTaskV1) (int, error) {
 	written := 0
 	writtenIDs := map[string]bool{}
 	var firstErr error
+	// G112：回调在锁外执行（不持有 m.mu）。
 	for i := range rec.Attempts {
 		att := &rec.Attempts[i]
 		if att.AuditWritten || att.State == TaskInFlight || att.State == TaskCommitUnknown {
@@ -123,9 +131,12 @@ func (m *TransferManager) reconcileTaskAuditF(fn TaskAuditWriteFunc, rec *stored
 		}
 	}
 	if len(writtenIDs) > 0 {
-		// 重读磁盘最新状态，仅合并 AuditWritten 标记（不覆盖并发新尝试）。
+		// G112：回调返回后加锁重读最新记录，按 TransferID 单向合并
+		// AuditWritten=true 并同步内存。
+		m.mu.Lock()
 		current, loadErr := m.store.LoadTask(rec.Spec.TaskID)
 		if loadErr != nil {
+			m.mu.Unlock()
 			return written, loadErr
 		}
 		for i := range current.Attempts {
@@ -138,8 +149,6 @@ func (m *TransferManager) reconcileTaskAuditF(fn TaskAuditWriteFunc, rec *stored
 				firstErr = err
 			}
 		}
-		// G111：同步内存 attemptSummaries 的 AuditWritten（防止
-		// ReconfirmOverwrite 后续持久化丢失标记）。
 		if inRec, ok := m.taskRecords[rec.Spec.TaskID]; ok {
 			for j := range inRec.attemptSummaries {
 				if writtenIDs[inRec.attemptSummaries[j].TransferID] {
@@ -147,11 +156,13 @@ func (m *TransferManager) reconcileTaskAuditF(fn TaskAuditWriteFunc, rec *stored
 				}
 			}
 		}
+		m.mu.Unlock()
 	}
 	return written, firstErr
 }
 
 // ReconcileAudit 冷重开对账入口（幂等补写全部待对账尝试）。
+// G112：回调在管理器锁外执行（不取 m.mu）。
 func (m *TransferManager) ReconcileAudit(fn TaskAuditWriteFunc) (int, error) {
 	if fn == nil {
 		return 0, core.NewError(core.ErrInvalid, "sftp.task", "缺少审计写入回调", nil)
@@ -163,9 +174,7 @@ func (m *TransferManager) ReconcileAudit(fn TaskAuditWriteFunc) (int, error) {
 	written := 0
 	var firstErr error
 	for i := range tasks {
-		m.mu.Lock()
 		n, err := m.reconcileTaskAuditF(fn, &tasks[i])
-		m.mu.Unlock()
 		written += n
 		if err != nil && firstErr == nil {
 			firstErr = err
@@ -174,22 +183,12 @@ func (m *TransferManager) ReconcileAudit(fn TaskAuditWriteFunc) (int, error) {
 	return written, firstErr
 }
 
-// writeTerminalAuditNow 在终态落盘后即时写审计（M3；回调不可用时任务
-// 记录保持待对账状态）。
+// writeTerminalAuditNow 在终态落盘后即时写审计（M3）。
+// G112：回调在管理器锁外执行——调用方 markTaskTerminal 在调用前
+// 解锁 m.mu，调用后由调用方重读+合并（见 markTaskTerminal 实现）。
 func (m *TransferManager) writeTerminalAuditNow(rec *storedTaskV1) {
 	if m.auditWrite == nil {
 		return
 	}
-	if _, err := m.reconcileTaskAuditF(m.auditWrite, rec); err != nil {
-		// 审计不可用：任务与文件提交结果保持原样，待对账状态持久化。
-		return
-	}
+	m.reconcileTaskAuditF(m.auditWrite, rec)
 }
-
-var _ = fmt.Sprintf
-var _ = core.ErrStorage
-
-// taskAuditRequest / taskAuditWriteFunc 是导出类型的包内别名（overlay
-// 测试和内部调用使用小写名称；外部包使用 TaskAuditRequest 等）。
-type taskAuditRequest = TaskAuditRequest
-type taskAuditWriteFunc = TaskAuditWriteFunc
