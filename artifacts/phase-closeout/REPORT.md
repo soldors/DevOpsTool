@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `AC6D88F7E47714542C86D6B21A6B3FF54B253A1F05577C6BB6EF8A5B2F68AA09`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `2FA6AEEFDC51EF97DFC338087A5538272CE8ED91DD781ABF0793D64F56678426`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `864B5EE50C89FD0E40012C71193452A90148828BB1D5B3BB497348E739CFC7E3`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `CE7AACA7E08B231F49EADD4678120ACC246E49CD09677DCC395051FB8DA740A6`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -480,6 +480,33 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   原有四条右键路由测试继续通过。
 - 滚动条、主题、结果集鼠标路由与对象树滚动相关用例通过；`go vet ./...` 0；
   全量 `go test ./...` 为 15 项既有基线失败，无新增；amd64/386 构建与双冒烟通过。
+
+## 结果集滚动条坐标与宽表裁剪 v38
+
+实现提交：`7688d3ed`（`Fix grid scrollbar drag mapping and adaptive row numbers`）。
+
+- `SlimScrollBarCore` 统一使用表格主窗客户区绝对像素：
+  - `CalcThumbRect(track)` 成为 Draw / HitTest / Drag 的唯一几何真源；
+  - 拖拽映射减去 `Track.Left/Top`，修复轨道起点非 0 时按下即撞底；
+  - `GrabOffset` 改为 `float64`，滑块按下保持 `Pos` 零跳动；
+  - 绝对锚点 `mouse - grabOffset` 钳位后按 `usableTrack` 1:1 映射，
+    超界拖出再拖回原坐标可恢复原 `Pos`；
+  - 触底时 `Thumb.Bottom == Track.Bottom`，最底 `1px` 仍命中滑块。
+- 主窗 `WM_NCHITTEST`：
+  - 拖拽中、结果滚动条区域一律返回 `HTCLIENT`；
+  - `IsZoomed` 为真时禁止边框缩放热区；
+  - 普通窗口边框热区从 6px 收紧到 4px。
+- 结果表列宽前缀和 `colOffsets` + 二分 `visibleColumnRange`：
+  - 表头/数据行只绘制可见列；
+  - 行循环仍只遍历可见 `[first,last]`；
+  - 修复 171 列宽表拖拽时的全列遍历积压。
+- `calcRowNumColWidth` 按最大行号位数自适应：
+  - 10/999 行 42px，3601 行 50px，100000 行 66px；
+  - 行号右对齐，`#` 列不再出现 `2...` / `3...`。
+- 新增 `TestCalcRowNumColWidthNoTruncation`、`TestVisibleColumnRangeBinary`、
+  `TestSlimCoreThumbBottomHitAndAbsoluteDrag`、`TestSlimCoreTrackClickUsesAbsoluteTrackStart`。
+- 全量 `go test ./...` 仍为 15 项既有基线失败，无新增；`go vet ./...` 0；
+  amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 
