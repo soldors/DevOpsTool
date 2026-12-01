@@ -285,6 +285,9 @@ func (d *nativeWindow) gridScrollbarMouseDown(s *session, x, y int32) bool {
 		return false
 	}
 	d.gridDragBar = bar
+	d.gridDragSessionID = s.id
+	d.gridDragResult = s.result
+	d.gridDragResultTab = s.view.resultTab
 	if bar.Vertical {
 		s.view.gridScrollY = int32(bar.Pos)
 	} else {
@@ -295,13 +298,46 @@ func (d *nativeWindow) gridScrollbarMouseDown(s *session, x, y int32) bool {
 	return true
 }
 
+// clearGridDrag 结束拖拽；release=false 用于 WM_CAPTURECHANGED，避免递归释放。
+func (d *nativeWindow) clearGridDrag(release bool) {
+	if d.gridDragBar != nil {
+		d.gridDragBar.OnMouseUp()
+	}
+	d.gridDragBar = nil
+	d.gridDragSessionID = 0
+	d.gridDragResult = nil
+	d.gridDragResultTab = 0
+	if release {
+		releaseCapture.Call()
+	}
+}
+
+func (d *nativeWindow) endGridDrag() {
+	if d.gridDragBar == nil {
+		return
+	}
+	d.clearGridDrag(true)
+	invalidateRegion(d.hwnd, &d.layout.results)
+}
+
+func (d *nativeWindow) gridDragMatches(s *session) bool {
+	return d.gridDragBar != nil && s != nil && s.id == d.gridDragSessionID &&
+		s.result == d.gridDragResult && s.view.resultTab == d.gridDragResultTab
+}
+
 func (d *nativeWindow) gridScrollbarMouseMove(x, y int32) bool {
 	if d.gridDragBar == nil {
 		return false
 	}
+	s := d.app.currentSession()
+	if !d.gridDragMatches(s) {
+		// 拖拽发起标签已切换/关闭、结果视图或结果快照已替换：本次手势立即作废。
+		d.endGridDrag()
+		return false
+	}
 	changed, pos := d.gridDragBar.OnMouseMove(int(x), int(y))
 	if changed {
-		if s := d.app.currentSession(); s != nil {
+		if s != nil {
 			if d.gridDragBar.Vertical {
 				s.view.gridScrollY = int32(pos)
 			} else {
@@ -317,10 +353,7 @@ func (d *nativeWindow) gridScrollbarMouseUp() bool {
 	if d.gridDragBar == nil {
 		return false
 	}
-	d.gridDragBar.OnMouseUp()
-	d.gridDragBar = nil
-	releaseCapture.Call()
-	invalidateRegion(d.hwnd, &d.layout.results)
+	d.endGridDrag()
 	return true
 }
 
@@ -345,4 +378,27 @@ func (d *nativeWindow) gridScrollbarHover(x, y int32) bool {
 	}
 	_, corner := d.gridScrollbarHit(s, x, y)
 	return onBar || corner
+}
+
+// gridScrollbarLeaveHover 在指针移出结果区时立即复位滑块悬停（拖拽中由 OnMouseLeave 自行保持）。
+func (d *nativeWindow) gridScrollbarLeaveHover() bool {
+	s := d.app.currentSession()
+	if s == nil || s.result == nil {
+		return false
+	}
+	changed := false
+	for _, b := range []*SlimScrollBarCore{s.view.gridVBar, s.view.gridHBar} {
+		if b == nil {
+			continue
+		}
+		before := b.Hover
+		b.OnMouseLeave()
+		if b.Hover != before {
+			changed = true
+		}
+	}
+	if changed {
+		invalidateRegion(d.hwnd, &d.layout.results)
+	}
+	return changed
 }

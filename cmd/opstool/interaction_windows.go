@@ -61,9 +61,14 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		d.explorerMenuMouseMove(x, y)
 		return
 	}
-	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
-		inside(d.layout.results, x, y) && d.gridScrollbarHover(x, y) {
-		return
+	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 {
+		if inside(d.layout.results, x, y) {
+			if d.gridScrollbarHover(x, y) {
+				return
+			}
+		} else {
+			d.gridScrollbarLeaveHover()
+		}
 	}
 	if r, ok := d.hits.at(x, y); ok {
 		if r.action.kind == "empty-new-query" || r.action.kind == "empty-snippet" || r.action.kind == "toggle-drawer" {
@@ -1042,6 +1047,8 @@ func (d *nativeWindow) dispatch(a action) {
 	case "restab":
 		if s := d.app.currentSession(); s != nil {
 			if a.n != s.view.resultTab {
+				d.endGridDrag()
+				d.gridScrollbarLeaveHover()
 				d.sqlHistory = sqlHistoryState{}
 			}
 			s.view.resultTab = a.n
@@ -1721,6 +1728,9 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 	s := d.app.sessions[index]
 	if s.closeAfterRun || d.queryClosePrompt {
 		return
+	}
+	if d.gridDragBar != nil && d.gridDragSessionID == s.id {
+		d.endGridDrag()
 	}
 	if runID := s.runID; runID != "" {
 		d.queryClosePrompt = true

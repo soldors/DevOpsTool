@@ -121,6 +121,9 @@ type nativeWindow struct {
 	slimBySci          map[uintptr]*slimScrollPair
 	slimSyncing        bool
 	gridDragBar        *SlimScrollBarCore
+	gridDragSessionID  int
+	gridDragResult     *resultSnapshot
+	gridDragResultTab  int
 	layout             layout
 	editorLib          *editor.Library
 	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
@@ -445,6 +448,9 @@ func (d *nativeWindow) releasePane(id int) {
 func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
+	}
+	if index != d.app.active {
+		d.endGridDrag()
 	}
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()
@@ -939,8 +945,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.explorerDragging = false
 		d.captionPressed = ""
 		if d.gridDragBar != nil {
-			d.gridDragBar.OnMouseUp()
-			d.gridDragBar = nil
+			d.clearGridDrag(false)
 		}
 		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
 		d.endSplitDrag()

@@ -157,6 +157,10 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		s.status = e.status
 		s.diagnostic = e.diagnostic
 	case evtResult:
+		if d.gridDragBar != nil && d.gridDragSessionID == s.id {
+			d.endGridDrag()
+			d.gridScrollbarLeaveHover()
+		}
 		s.runID = ""
 		s.status = e.status
 		s.diagnostic = e.diagnostic
