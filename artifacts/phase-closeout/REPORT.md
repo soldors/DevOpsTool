@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `09751F0270E52F5BDB21CE28CFC4E9E52CFA9AFF47EABE724C2C434AD8F96777`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `5ED9A6D0B49F7CAEF62BE29C686A030F6855581AFC077134E71E9F736191D101`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `AC6D88F7E47714542C86D6B21A6B3FF54B253A1F05577C6BB6EF8A5B2F68AA09`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `2FA6AEEFDC51EF97DFC338087A5538272CE8ED91DD781ABF0793D64F56678426`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -459,6 +459,27 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   `TestExplorerHitTestRejectsOutOfBounds`、`TestRouteContextMenuResultDoesNotOpenExplorer`。
 - 既有右键/主题/滚动条相关用例通过；`go vet ./...` 0；全量 `go test ./...`
   为 15 项既有基线失败，无新增；amd64/386 构建与双冒烟通过。
+
+## 结果菜单选区与快照归属 v37
+
+实现提交：`9677e9c7`（`Bind result context menus to selection and result snapshot`）。
+
+- `WM_CONTEXTMENU` 键盘路径（-1 / Shift+F10 / 菜单键）现在走
+  `routeContextMenuSource(..., keyboard=true)`；结果表格有焦点且已有选区时
+  锚定当前选中单元格，并以 `preserveSelection=true` 打开结果菜单，不改
+  `selMode/selRow/selCol/selected`。
+- 鼠标在选区外右键仍保留先选中点击单元格的既有行为。
+- 结果菜单与列菜单记录打开时的 `resultSnapshot + resultTab + session`；
+  执行任意动作前复核，快照替换或视图切换后直接拒绝，旧菜单不能复制/查看/导出
+  新结果。
+- 切换标签、关闭标签、结果视图切换、`evtResult` 替换结果时主动关闭旧菜单。
+- `explorerMenuState` 新增 `resultBound/result/resultTab` 归属字段。
+- 新增 `TestContextRouteHandoffKeyboardPreservesGridSelection`、
+  `TestContextRouteHandoffOpenMenuCannotCopyReplacementResult`、
+  `TestResultMenuActionRefusesReplacedSnapshotWithoutClose`；
+  原有四条右键路由测试继续通过。
+- 滚动条、主题、结果集鼠标路由与对象树滚动相关用例通过；`go vet ./...` 0；
+  全量 `go test ./...` 为 15 项既有基线失败，无新增；amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 
