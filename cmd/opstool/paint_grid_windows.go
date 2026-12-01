@@ -156,7 +156,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		return
 	}
 	rowH := px(tableRowHeight)
-	indexW := px(48)
+	indexW := int32(calcRowNumColWidth(len(res.rows), float64(d.dpi)/96))
 	bar := px(10)
 	dataLeft := r.Left + indexW
 	dataRight := r.Right - bar
@@ -184,6 +184,11 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	s.view.gridVBar.SetTrack(vTrack)
 	s.view.gridHBar.SetTrack(hTrack)
 	scrollX, scrollY := s.view.gridScrollX, s.view.gridScrollY
+	colOffsets := make([]int64, len(widths)+1)
+	for i, w := range widths {
+		colOffsets[i+1] = colOffsets[i] + int64(w)
+	}
+	firstCol, lastCol := visibleColumnRange(colOffsets, int64(scrollX), int64(body.Right-body.Left))
 
 	if saved, _, _ := gdiSaveDC.Call(dc); saved != 0 {
 		gdiIntersectClipRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
@@ -196,9 +201,9 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	aaFillRectGradient(dc, header, headFrom, headTo)
 	drawCrispHLine(p, dc, r.Left, header.Bottom-1, r.Right-r.Left, c.BorderStrong)
 	p.textLeft(dc, box(r.Left+px(16), header.Top, indexW-px(20), headerH), p.tableHead, c.Muted, "#")
-	colX := r.Left + indexW - scrollX
-	for i, col := range res.columns {
-		colRect := box(colX, header.Top, widths[i], headerH)
+	for i := firstCol; i < lastCol && i < len(res.columns); i++ {
+		col := res.columns[i]
+		colRect := box(body.Left-scrollX+int32(colOffsets[i]), header.Top, widths[i], headerH)
 		if colRect.Right > r.Left+indexW && colRect.Left < body.Right {
 			alignRight := col.typ == colNumber
 			tr := box(max(colRect.Left, r.Left+indexW)+px(16), header.Top,
@@ -213,9 +218,13 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				act("grid-col", col.key, 0), "选择整列 "+col.label)
 			// 列宽拖拽热区（右边界 5px）。
 			edge := box(colRect.Right-px(3), header.Top, px(6), headerH)
-			d.hits.add(edge, act("col-resize", col.key, 0), "调整列宽（双击自适应）")
+			if edge.Right > body.Right {
+				edge.Right = body.Right
+			}
+			if edge.Right > edge.Left {
+				d.hits.add(edge, act("col-resize", col.key, 0), "调整列宽（双击自适应）")
+			}
 		}
-		colX += widths[i]
 	}
 	drawCrispVLine(p, dc, r.Left+indexW-1, header.Top, dataBottom-header.Top, c.Border)
 
@@ -234,10 +243,10 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 			p.fillRect(dc, lineR, c.Hover)
 		}
 		// 冻结行号列。
-		p.textLeft(dc, box(r.Left+px(16), y, indexW-px(20), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", row+1))
-		cx := body.Left - scrollX
-		for ci, col := range res.columns {
-			cell := box(cx, y, widths[ci], rowH)
+		p.textRight(dc, box(r.Left+px(8), y, indexW-px(16), rowH), p.tableMono, c.Muted, fmt.Sprintf("%d", row+1))
+		for ci := firstCol; ci < lastCol && ci < len(res.columns); ci++ {
+			col := res.columns[ci]
+			cell := box(body.Left-scrollX+int32(colOffsets[ci]), y, widths[ci], rowH)
 			if cell.Right > body.Left && cell.Left < body.Right {
 				vis := box(max(cell.Left, body.Left)+px(16), y,
 					min(cell.Right, body.Right)-max(cell.Left, body.Left)-px(20), rowH)
@@ -295,7 +304,6 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 					}
 				}
 			}
-			cx += widths[ci]
 		}
 		d.hits.addFocus(box(r.Left, y, indexW, rowH), act("grid-row", "", i), fmt.Sprintf("第 %d 行", row+1))
 		drawCrispHLine(p, dc, r.Left, y+rowH-1, body.Right-r.Left, c.SoftBorder)

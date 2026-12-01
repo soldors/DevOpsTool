@@ -349,8 +349,20 @@ func (d *nativeWindow) hitTestClient(rect wapi.RECT, x, y int32) uintptr {
 			return hitClient
 		}
 	}
+	if d.gridDragBar != nil {
+		return hitClient
+	}
+	if d.app != nil {
+		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
+			d.gridScrollbarArea(s, x, y) {
+			return hitClient
+		}
+	}
 	if !d.maximized {
-		border := d.px(6)
+		if zoomed, _, _ := isZoomed.Call(d.hwnd); d.hwnd != 0 && zoomed != 0 {
+			return hitClient
+		}
+		border := d.px(4)
 		l, r, t, b := x < rect.Left+border, x >= rect.Right-border, y < rect.Top+border, y >= rect.Bottom-border
 		switch {
 		case t && l:
