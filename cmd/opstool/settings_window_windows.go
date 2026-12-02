@@ -110,8 +110,11 @@ func (d *nativeWindow) openSettings() {
 	d.connPickerClose()
 	d.clearExplorerTooltip()
 	var owner wapi.RECT
-	wapi.GetWindowRect(d.hwnd, &owner)
-	work := workAreaAt((owner.Left+owner.Right)/2, (owner.Top+owner.Bottom)/2)
+	if !wapi.GetWindowRect(d.hwnd, &owner) {
+		d.setToast("无法获取主窗口位置")
+		return
+	}
+	work := monitorInfo(d.hwnd).RcWork
 	margin := d.px(12)
 	w := min(d.px(780), work.Right-work.Left-2*margin)
 	h := min(d.px(578), work.Bottom-work.Top-2*margin)

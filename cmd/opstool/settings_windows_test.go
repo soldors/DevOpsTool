@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -58,6 +59,52 @@ func TestSettingsSaveFailureDoesNotApply(t *testing.T) {
 	}
 	if d.preferences() != old || d.app.theme.dark || d.queryTimeout().Seconds() != 30 {
 		t.Fatal("failed save changed live preferences")
+	}
+}
+
+func TestSettingsNativeWindowFollowsOwnerMonitor(t *testing.T) {
+	parent := v22CreateParent(t)
+	var monitors []uintptr
+	callback := syscall.NewCallback(func(monitor, _, _, _ uintptr) uintptr {
+		monitors = append(monitors, monitor)
+		return 1
+	})
+	if ok, _, err := user32.NewProc("EnumDisplayMonitors").Call(0, 0, callback, 0); ok == 0 {
+		t.Fatalf("enumerate monitors: %v", err)
+	}
+	if len(monitors) < 2 {
+		t.Skip("requires two displays to verify the owner monitor")
+	}
+	d, _ := v4TestSession()
+	d.hwnd, d.instance = parent, wapi.GetModuleHandleW("")
+	t.Cleanup(func() { d.painter.release() })
+	t.Cleanup(d.closeSettings)
+	for _, monitor := range monitors {
+		var info wapi.MONITORINFO
+		if !wapi.GetMonitorInfo(monitor, &info) {
+			t.Fatal("read monitor work area")
+		}
+		work := info.RcWork
+		width := min(600, work.Right-work.Left)
+		height := min(400, work.Bottom-work.Top)
+		left := work.Left + (work.Right-work.Left-width)/2
+		top := work.Top + (work.Bottom-work.Top-height)/2
+		wapi.MoveWindow(parent, left, top, width, height, false)
+		if got := wapi.MonitorFromWindow(parent, wapi.MONITOR_DEFAULTTONULL); got != monitor {
+			t.Fatalf("fixture could not move the owner to work area %+v", work)
+		}
+		d.dispatch(act("settings", "", 0))
+		var settings wapi.RECT
+		if d.settings.hwnd == 0 || !wapi.GetWindowRect(d.settings.hwnd, &settings) {
+			t.Fatal("read settings window bounds")
+		}
+		settingsMonitor := wapi.MonitorFromWindow(d.settings.hwnd, wapi.MONITOR_DEFAULTTONULL)
+		t.Logf("owner work area=%+v settings=%+v", work, settings)
+		if settingsMonitor != monitor || settings.Left < work.Left || settings.Top < work.Top ||
+			settings.Right > work.Right || settings.Bottom > work.Bottom {
+			t.Errorf("settings window escaped the owner work area: settings=%+v owner-work=%+v", settings, work)
+		}
+		d.closeSettings()
 	}
 }
 
