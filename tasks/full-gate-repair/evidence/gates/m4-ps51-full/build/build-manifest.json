@@ -1,0 +1,79 @@
+{
+    "Tool":  "hy4-build-acceptance",
+    "Version":  "1.3.0",
+    "GeneratedAt":  "2026-12-02T10:54:45.9430215+08:00",
+    "SourceSHA":  "b654a63b3a315e48daab4c179da2ebcef92d57a0",
+    "ExpectedSha":  "b654a63b3a315e48daab4c179da2ebcef92d57a0",
+    "ResolvedSha":  "b654a63b3a315e48daab4c179da2ebcef92d57a0",
+    "Tree":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree",
+    "BuildScript":  "scripts/build.ps1",
+    "BuildArgs":  "-GoExe C:\\Program Files\\Go\\bin\\go.exe -Arch all",
+    "GoExe":  "C:\\Program Files\\Go\\bin\\go.exe",
+    "GoVersion":  "go version go1.26.1 windows/amd64",
+    "Win7":  false,
+    "BuildStartUtc":  "2026-12-02T02:54:41.7239632Z",
+    "BuildEndUtc":  "2026-12-02T02:54:42.6396136Z",
+    "BuildExit":  0,
+    "PreExisting":  {
+                        "x86":  {
+                                    "Path":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x86.exe",
+                                    "Length":  22014976,
+                                    "SHA256":  "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED",
+                                    "LastWriteUtc":  "2026-12-02T02:45:42.7439344Z"
+                                },
+                        "x64":  {
+                                    "Path":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x64.exe",
+                                    "Length":  24337408,
+                                    "SHA256":  "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340",
+                                    "LastWriteUtc":  "2026-12-02T02:45:42.4234790Z"
+                                }
+                    },
+    "Artifacts":  [
+                      {
+                          "Arch":  "x64",
+                          "Path":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x64.exe",
+                          "Fresh":  true,
+                          "Machine":  "0x8664",
+                          "ExpectedMachine":  "0x8664",
+                          "Length":  24337408,
+                          "SHA256":  "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340",
+                          "LastWriteUtc":  "2026-12-02T02:54:42.1787457Z",
+                          "PreExistingSHA256":  "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340"
+                      },
+                      {
+                          "Arch":  "x86",
+                          "Path":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x86.exe",
+                          "Fresh":  true,
+                          "Machine":  "0x014C",
+                          "ExpectedMachine":  "0x014C",
+                          "Length":  22014976,
+                          "SHA256":  "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED",
+                          "LastWriteUtc":  "2026-12-02T02:54:42.6074048Z",
+                          "PreExistingSHA256":  "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED"
+                      }
+                  ],
+    "Smoke":  [
+                  {
+                      "Arch":  "x64",
+                      "Pid":  68876,
+                      "ExitCode":  0,
+                      "ExitCodeSource":  "process",
+                      "ExitConfirmed":  true,
+                      "CleanupDone":  true,
+                      "TimedOut":  false,
+                      "Log":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\gates\\m4-ps51-full\\build\\smoke-x64.log",
+                      "Output":  "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+                  },
+                  {
+                      "Arch":  "x86",
+                      "Pid":  68912,
+                      "ExitCode":  0,
+                      "ExitCodeSource":  "process",
+                      "ExitConfirmed":  true,
+                      "CleanupDone":  true,
+                      "TimedOut":  false,
+                      "Log":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\gates\\m4-ps51-full\\build\\smoke-x86.log",
+                      "Output":  "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+                  }
+              ]
+}

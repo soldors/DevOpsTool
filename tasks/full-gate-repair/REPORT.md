@@ -10,7 +10,8 @@
 | M1 提交 | `337d22a72cae3e441a940ae796f5f271940f8e25` |
 | M2 提交 | `1af5401760cb290d18839d9ce5d35e53686da93f` |
 | M3 诊断提交 | `f0225a369eaa5f9ea9df4d17af6f6cc222ae6544` |
-| M3 修复提交（产品代码最终 SHA） | `3dbfb95db8ad5c01b557dc781600c096ec6afed7` |
+| M3 修复提交 | `3dbfb95db8ad5c01b557dc781600c096ec6afed7` |
+| M4 跨档基准提交（最终产品代码 SHA） | `b654a63b3a315e48daab4c179da2ebcef92d57a0` |
 | 证据提交（最终分支 HEAD） | 见联审回报（本目录所在提交） |
 
 仓库规则读取：`README.md`、`AGENT.md`、`docs/development.md`。全程只在任务分支本地提交，main 未改动、未推送。
@@ -19,9 +20,23 @@
 
 | 用途 | 路径 | HEAD |
 | --- | --- | --- |
-| 候选 A（任务分支） | `.cache/deepseek-full-gate-repair/worktree` | `3dbfb95d` |
-| 候选 B（独立 detached） | `.cache/deepseek-full-gate-repair/second` | `3dbfb95d` |
+| 候选 A（任务分支） | `.cache/deepseek-full-gate-repair/worktree` | `b654a63b` |
+| 候选 B（独立 detached） | `.cache/deepseek-full-gate-repair/second` | `b654a63b` |
 | 原基线 | `.cache/deepseek-full-gate-repair/baseline` | `d6baac21` |
+
+## M4 后续：跨档 10 万条基准（`b654a63b`）
+
+在 M3 单文件批量写入的基础上，按历史顺序把 10 万条分布到 10 代归档（`.10` 最老 … `.1`）+ 活动文件，每个文件单独 `Sync`。新增断言：11 文件布局、冷开 100,000 条/0 损坏、边界顺序、offset=9198 limit=20 的分页从 `.10` 跨到 `.9`、`cfg-0920` 链 10 条来自 2 个文件；原有首屏/offset 50000/NewestFirst/详情/内存断言保留。默认 60s 基准 **3.20s PASS**。
+
+两个独立工作树（均为 `b654a63b`）默认超时 full `-IncludeBuild`：
+
+| 主机 | 候选/基线 | 结果 | internal | vet | build | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| PS 7 | 1247 / 1247 | 0 fail | 0 / 0（27.1s / 27.4s） | 0 / 0 | exit 0，bad 0 | **0** |
+| PS 5.1 | 1247 / 1247 | 0 fail | 0 / 0（33.2s / 31.9s） | 0 / 0 | exit 0，bad 0 | **0** |
+
+双架构 SHA256 与 M3 验收一致（`C26185D6…42340` / `FAC43C2A…41ED`）。详见 `M4.md` 与 `evidence/m4/`、`evidence/gates/m4-*`。
+
 
 ## 修前：9 项失败与 internal 非零
 
