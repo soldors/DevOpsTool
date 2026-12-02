@@ -121,7 +121,7 @@ func (d *nativeWindow) finishSQLFind() {
 	if !d.find.open {
 		return
 	}
-	if pane := d.findHighlightPane(); pane != nil {
+	if pane := d.panes[d.sessionID()]; pane != nil {
 		pane.ClearFindRanges()
 	}
 	d.restoreFindView()
