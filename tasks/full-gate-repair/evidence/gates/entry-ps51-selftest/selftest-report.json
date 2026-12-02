@@ -1,0 +1,64 @@
+{
+    "GeneratedAt":  "2026-12-02T10:10:52.0293381+08:00",
+    "Fixture":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts\\verify\\fixtures\\fake-go.ps1",
+    "Total":  11,
+    "Passed":  11,
+    "Failed":  0,
+    "Results":  [
+                    {
+                        "Scene":  "normal-pass",
+                        "Pass":  true,
+                        "Detail":  "exit=0 statuses=pass,pass"
+                    },
+                    {
+                        "Scene":  "failure",
+                        "Pass":  true,
+                        "Detail":  "exit=1 status=fail"
+                    },
+                    {
+                        "Scene":  "timeout-hang",
+                        "Pass":  true,
+                        "Detail":  "exit=KILLED_TIMEOUT timeout=True status=hang"
+                    },
+                    {
+                        "Scene":  "partial-log",
+                        "Pass":  true,
+                        "Detail":  "exit=2 status=interrupted"
+                    },
+                    {
+                        "Scene":  "no-match",
+                        "Pass":  true,
+                        "Detail":  "exit=0 status=not_run infra=False"
+                    },
+                    {
+                        "Scene":  "error-exit-code",
+                        "Pass":  true,
+                        "Detail":  "exit=7 status=pass (status kept from log, exit preserved)"
+                    },
+                    {
+                        "Scene":  "infra-unavailable",
+                        "Pass":  true,
+                        "Detail":  "exit=1 infra=True status=infra"
+                    },
+                    {
+                        "Scene":  "process-tree-cleanup",
+                        "Pass":  true,
+                        "Detail":  "childPid=55968 alive=False"
+                    },
+                    {
+                        "Scene":  "real-exit-code",
+                        "Pass":  true,
+                        "Detail":  "exit=7 source=process confirmed=True cleanup=True"
+                    },
+                    {
+                        "Scene":  "job-binding-failure",
+                        "Pass":  true,
+                        "Detail":  "exit=70 assigned=False clean=False/binding-failed marker=False err=error:open-job-failed"
+                    },
+                    {
+                        "Scene":  "reconcile-groups",
+                        "Pass":  true,
+                        "Detail":  "commonFail=T2 candOnly=T6 baseOnly=T3 notRun=T7"
+                    }
+                ]
+}

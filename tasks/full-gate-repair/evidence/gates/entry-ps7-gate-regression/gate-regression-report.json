@@ -1,0 +1,72 @@
+{
+  "Tool": "hy4-gate-regression",
+  "Version": "1.3.0",
+  "GeneratedAt": "2026-12-02T10:10:24.4028374+08:00",
+  "Entry": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts\\verify-windows.ps1",
+  "Fixture": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts\\verify\\fixtures\\gate-repo",
+  "Total": 12,
+  "Passed": 12,
+  "Failed": 0,
+  "Results": [
+    {
+      "Scene": "nonzero-exit-fails-gate",
+      "Pass": true,
+      "Detail": "exit=1 case=pass pkgFail=True code=1 confirmed=True reasons=package-fail:pid=55956,chunk-nonzero:pid=55956:exit=1,package-fail:pid=49388,chunk-nonzero:pid=49388:exit=1"
+    },
+    {
+      "Scene": "discovery-build-error",
+      "Pass": true,
+      "Detail": "exit=1 discoveryOk=False reason=test-list-command-failed:candidate,baseline runs=0"
+    },
+    {
+      "Scene": "explicit-no-match",
+      "Pass": true,
+      "Detail": "exit=1 discoveryOk=True selected=0 reasons=explicit-selection-no-match,explicit-selection-not-present"
+    },
+    {
+      "Scene": "include-build-wired",
+      "Pass": true,
+      "Detail": "exit=1 buildNull=False buildExit=17 marker=True"
+    },
+    {
+      "Scene": "skip-desktop-short-sha",
+      "Pass": true,
+      "Detail": "exit=0 skip=True runs=0 resolved=f045792 marker=False"
+    },
+    {
+      "Scene": "full-sha-head-gating",
+      "Pass": true,
+      "Detail": "exit=2 head=311b197 supplied=d6ef95f"
+    },
+    {
+      "Scene": "baseline-only-inventory-executed",
+      "Pass": true,
+      "Detail": "exit=1 baseStatus=fail candStatus=absent baseOnly=TestNativeOnlyInBaseline notSelected=candidate=not_selected baseline=not_selected reasons=baseline-only-failure:TestNativeOnlyInBaseline,baseline-case:TestNativeOnlyInBaseline=fail,package-fail:pid=54048,chunk-nonzero:pid=54048:exit=1"
+    },
+    {
+      "Scene": "quick-zero-selection-fails",
+      "Pass": true,
+      "Detail": "exit=1 selected=0 runs=0 reasons=quick-selection-empty"
+    },
+    {
+      "Scene": "explicit-missing-both-fails",
+      "Pass": true,
+      "Detail": "exit=1 fixture=pass reasons=explicit-selection-not-present"
+    },
+    {
+      "Scene": "orphan-root-drain-cleanup",
+      "Pass": true,
+      "Detail": "exit=1 status=pass timeout=True drain=True clean=True/job active=0 childAlive=False"
+    },
+    {
+      "Scene": "loose-child-cleanup-confirmed",
+      "Pass": true,
+      "Detail": "exit=0 status=pass timeout=False drain=False clean=True/job active=0 childAlive=False"
+    },
+    {
+      "Scene": "job-binding-failure-fails-gate",
+      "Pass": true,
+      "Detail": "exit=1 status=interrupted assigned=False clean=False/binding-failed err=error:open-job-failed reasons=candidate-case:TestGateFixture=interrupted,baseline-case:TestGateFixture=interrupted,chunk-nonzero:pid=36232:exit=70,chunk-cleanup-failed:pid=36232,chunk-nonzero:pid=55724:exit=70,chunk-cleanup-failed:pid=55724"
+    }
+  ]
+}

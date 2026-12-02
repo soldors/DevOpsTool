@@ -1,0 +1,27 @@
+=== RUN   TestNV31G10BrokenSSHConfigIsolation
+    ui_v31_modules_followup_windows_test.go:1502: G10 资产为空（种子口径）——可用性以命中区判定
+    ui_v31_modules_followup_windows_test.go:1549: G10 隔离/恢复/连接全部通过
+--- PASS: TestNV31G10BrokenSSHConfigIsolation (0.03s)
+=== RUN   TestNV31G6BrokenSSHHealthyModules
+    ui_v31_modules_followup_windows_test.go:1709: G6 SSH 撤下 + 健康 API 回环发送 200
+    ui_v31_modules_followup_windows_test.go:1743: G6 恢复信任 → 冷启动真实连接成功
+--- PASS: TestNV31G6BrokenSSHHealthyModules (0.03s)
+=== RUN   TestNV31G7AuditFilterDetailCopy
+    ui_v31_modules_followup_windows_test.go:3034: G7 摘要 "审计 09:11:32 · SQL · run-query · ops@127.0.0.1:5432/db · 成功 · 79 ms"（脱敏通过）+ 过期详情守卫通过
+--- PASS: TestNV31G7AuditFilterDetailCopy (0.04s)
+=== RUN   TestNV31G59CloseAuditTempFiles
+    ui_v31_modules_followup_windows_test.go:3258: G59 模块活跃（SFTP 传输 ID 已发起、API in-flight、SSH online）
+    ui_v31_modules_followup_windows_test.go:3293: G59 关停后审计 sftp=1 api=1 总=2（按 TransferID/RequestID 唯一）
+--- PASS: TestNV31G59CloseAuditTempFiles (0.67s)
+=== RUN   TestV34WideTableReachable
+--- PASS: TestV34WideTableReachable (1.89s)
+=== RUN   TestV34DarkGrid
+--- PASS: TestV34DarkGrid (1.84s)
+=== RUN   TestV34CompactGrid
+--- PASS: TestV34CompactGrid (1.56s)
+=== RUN   TestV34MultiWindowHits
+--- PASS: TestV34MultiWindowHits (3.67s)
+=== RUN   TestV34HighDPIGridClip
+--- PASS: TestV34HighDPIGridClip (1.80s)
+PASS
+ok  	opstool/cmd/opstool	11.561s
