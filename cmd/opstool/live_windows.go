@@ -205,6 +205,7 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	target, ok := d.liveSQLTarget(s)
 	if !ok {
+		d.clearExecutionRange(s)
 		d.setToast("请先选择已保存的数据库连接")
 		return
 	}
@@ -218,6 +219,7 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	}
 	id, err := d.live.queries.Start(d.live.ctx, req)
 	if err != nil {
+		d.clearExecutionRange(s)
 		d.setToast(err.Error())
 		return
 	}
@@ -273,6 +275,30 @@ func liveSnapshot(raw *core.ResultSnapshot) *resultSnapshot {
 	return out
 }
 
+// normalizeResultLimit 守住 maxRows：即使驱动误带回 maxRows+1 探测行，也只保留前 M 行。
+func normalizeResultLimit(res *resultSnapshot, maxRows int) {
+	if res == nil || maxRows <= 0 {
+		return
+	}
+	if len(res.rows) > maxRows {
+		res.rows = res.rows[:maxRows]
+		if len(res.nulls) > maxRows {
+			res.nulls = res.nulls[:maxRows]
+		}
+		res.truncated = true
+	}
+	if res.raw != nil && len(res.raw.Rows) > maxRows {
+		res.raw.Rows = res.raw.Rows[:maxRows]
+		res.raw.ReadRows = maxRows
+		res.raw.Truncated = true
+	}
+	if len(res.rows) > 0 {
+		res.eivedRows = len(res.rows)
+	} else if maxRows >= 0 && res.truncated {
+		res.eivedRows = 0
+	}
+}
+
 func (d *nativeWindow) onLiveEvent(ev core.Event) {
 	switch ev.Kind {
 	case core.EventRun:
@@ -289,6 +315,7 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			e.kind = evtResult
 			if data, ok := ev.Payload.(*coreexec.Result); ok && data.Snapshot != nil {
 				e.result = liveSnapshot(data.Snapshot)
+				normalizeResultLimit(e.result, d.app.settings.MaxRows)
 				e.diagnostic = data.Diagnostic
 			} else if diagnostic, ok := ev.Payload.(*coreexec.Diagnostic); ok && diagnostic.Message != "" {
 				e.message = diagnostic.Message

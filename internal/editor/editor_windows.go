@@ -59,6 +59,13 @@ const (
 	sciSetExtraDescent           = 2527
 	sciSetSelBack                = 2068
 	sciSetSelFore                = 2067
+	sciSetSelAlpha               = 2478
+	sciIndicatorFillRange        = 2504
+	sciIndicatorClearRange       = 2505
+	sciIndicSetStyle             = 2080
+	sciIndicSetFore              = 2082
+	sciIndicSetAlpha             = 2523
+	sciIndicSetOutlineAlpha      = 2558
 	sciSetCaretFore              = 2069
 	sciSetTabWidth               = 2036
 	sciSetWrapMode               = 2268
@@ -214,6 +221,8 @@ type Pane struct {
 	lineNumbers, wordWrap           bool
 	dpi                             int32
 	accentCaret, accentSelBack      uint32
+	execStart, execEnd              int
+	findRanges                      [][2]int
 }
 
 // Options 是运行时可热更新的编辑器外观/行为设置。
@@ -360,9 +369,15 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		p.send(sciSetCaretFore, uintptr(xc.RGB(byte(p.accentCaret>>16), byte(p.accentCaret>>8), byte(p.accentCaret))), 0)
 	}
 	if p.accentSelBack != 0 {
-		p.send(sciSetSelBack, 1, uintptr(xc.RGB(byte(p.accentSelBack>>16), byte(p.accentSelBack>>8), byte(p.accentSelBack))))
+		p.send(sciSetSelBack, 1, toColorRef(p.accentSelBack))
+	} else if dark {
+		p.send(sciSetSelBack, 1, toColorRef(0x1E3A5F))
+	} else {
+		p.send(sciSetSelBack, 1, toColorRef(0xDBEAFE))
 	}
-	p.send(sciSetSelFore, 1, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
+	// 选区保留语法高亮前景色，并用半透明强调色背景；绝不把文字刷成深色。
+	p.send(sciSetSelFore, 0, 0)
+	p.send(sciSetSelAlpha, 64, 0)
 	p.send(sciSetCaretLineBack, uintptr(xc.RGB(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
 	p.send(sciShowCaretLine, 1, 0)
 	p.send(sciSetCaretLineVisibleAlways, 1, 0)
@@ -897,11 +912,78 @@ func (p *Pane) SetEditorOptions(opt Options) {
 }
 
 // SetAccent 应用强调色到光标与选区底色，不触发整页重排。
+// toColorRef 将 0xRRGGBB/0xAARRGGBB 统一转成 Scintilla/COLORREF 的 0x00BBGGRR，丢弃 Alpha。
+func toColorRef(rgb uint32) uintptr {
+	return uintptr(xc.RGB(byte(rgb>>16), byte(rgb>>8), byte(rgb)))
+}
+
 func (p *Pane) SetAccent(caret, selBack uint32) {
 	p.accentCaret, p.accentSelBack = caret, selBack
-	p.send(sciSetCaretFore, uintptr(xc.RGB(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
-	p.send(sciSetSelBack, 1, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack))))
-	p.send(sciSetElementColour, 3, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack)))|0xFF000000)
+	p.send(sciSetCaretFore, toColorRef(caret), 0)
+	if selBack == 0 {
+		if p.dark {
+			selBack = 0x1E3A5F
+		} else {
+			selBack = 0xDBEAFE
+		}
+		p.accentSelBack = selBack
+	}
+	p.send(sciSetSelBack, 1, toColorRef(selBack))
+	// 绝不覆写选区前景语法色；仅用半透明背景保证文字始终清晰。
+	p.send(sciSetSelFore, 0, 0)
+	p.send(sciSetSelAlpha, 64, 0)
+	p.send(sciSetElementColour, 3, 0x40000000|toColorRef(selBack))
+}
+
+// SetExecutionRange 用极淡的独立 Indicator 标记正在执行的语句；执行结束后必须 Clear。
+func (p *Pane) SetExecutionRange(start, end int) {
+	p.ClearExecutionRange()
+	if start < 0 || end <= start {
+		return
+	}
+	p.execStart, p.execEnd = start, end
+	p.send(sciIndicSetStyle, 9, 8) // INDIC_STRAIGHTBOX
+	p.send(sciIndicSetFore, 9, toColorRef(p.accentCaret))
+	p.send(sciIndicSetAlpha, 9, 32)
+	p.send(sciIndicSetOutlineAlpha, 9, 48)
+	p.send(sciIndicatorFillRange, uintptr(start), uintptr(end-start))
+}
+
+// ClearExecutionRange 清除执行指示器；成功/失败/取消/拦截都必须在 defer 中调用。
+func (p *Pane) ClearExecutionRange() {
+	if p.execEnd > p.execStart {
+		p.send(sciIndicatorClearRange, uintptr(p.execStart), uintptr(p.execEnd-p.execStart))
+	}
+	p.execStart, p.execEnd = 0, 0
+}
+
+// SetFindRanges 高亮全文匹配；current 由 SetSelection 单独呈现。
+func (p *Pane) SetFindRanges(ranges [][]int) {
+	p.ClearFindRanges()
+	for _, r := range ranges {
+		if len(r) < 2 {
+			continue
+		}
+		p.findRanges = append(p.findRanges, [2]int{r[0], r[1]})
+	}
+	p.send(sciIndicSetStyle, 8, 8) // INDIC_STRAIGHTBOX
+	p.send(sciIndicSetFore, 8, toColorRef(0xEAB308))
+	p.send(sciIndicSetAlpha, 8, 36)
+	p.send(sciIndicSetOutlineAlpha, 8, 72)
+	for _, r := range p.findRanges {
+		if r[1] > r[0] {
+			p.send(sciIndicatorFillRange, uintptr(r[0]), uintptr(r[1]-r[0]))
+		}
+	}
+}
+
+func (p *Pane) ClearFindRanges() {
+	for _, r := range p.findRanges {
+		if r[1] > r[0] {
+			p.send(sciIndicatorClearRange, uintptr(r[0]), uintptr(r[1]-r[0]))
+		}
+	}
+	p.findRanges = nil
 }
 
 // MarginWidth 返回行号栏当前宽度（测试与状态栏用）。

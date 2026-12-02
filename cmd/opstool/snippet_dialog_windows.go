@@ -31,6 +31,7 @@ type snippetDialogState struct {
 	sqlEdit     uintptr
 	dialect     int
 	hover       int
+	pressed     int
 	err         string
 	editingID   string
 	editingPath string
@@ -139,6 +140,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		return
 	}
 	d.closeSnippetDialog()
+	d.clearToast()
 	d.closeContextMenu()
 	s := d.app.currentSession()
 	if s == nil {
@@ -260,7 +262,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		hwnd: hwnd, backdrop: backdrop, open: true, titleEdit: titleEdit, groupEdit: groupEdit, sqlEdit: sqlEdit,
 		dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,
 		persistFile: onSaved != nil, sessionID: s.id,
-		onSaved: onSaved, layout: layout, hover: -1,
+		onSaved: onSaved, layout: layout, hover: -1, pressed: -1,
 	}
 	snippetDialogOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
@@ -278,21 +280,159 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 }
 
 func deriveSnippetTitle(sqlText string) string {
-	for _, line := range strings.Split(sqlText, "\n") {
+	return suggestSnippetTitle(sqlText)
+}
+
+// suggestSnippetTitle 优先取首行单行注释；否则按首个主操作目标生成“对象 + 动作”，
+// 仅在完全无法解析对象名时回退为前 24 个字符摘要。绝不只返回 SELECT 这类关键字。
+func suggestSnippetTitle(sqlText string) string {
+	trimmed := strings.TrimSpace(sqlText)
+	if trimmed == "" {
+		return "SQL 片段"
+	}
+	lines := strings.Split(strings.ReplaceAll(trimmed, "\r\n", "\n"), "\n")
+	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
-		line = strings.TrimLeft(line, "-/ ")
-		if strings.TrimSpace(line) == "" {
+		if strings.HasPrefix(line, "--") {
+			if title := strings.TrimSpace(strings.TrimLeft(line, "-/ ")); title != "" {
+				return truncateRunes(title, 40)
+			}
+		}
+		break
+	}
+	tokens := snippetSQLTokens(trimmed)
+	verb, target := "", ""
+	for i, tok := range tokens {
+		switch strings.ToUpper(tok) {
+		case "SELECT", "UPDATE", "INSERT", "DELETE", "MERGE":
+			verb = strings.ToUpper(tok)
+		}
+		if verb == "" {
 			continue
 		}
-		if len([]rune(line)) > 36 {
-			line = string([]rune(line)[:36]) + "…"
+		want := ""
+		switch verb {
+		case "UPDATE":
+			want = "UPDATE"
+		case "INSERT":
+			want = "INTO"
+		case "DELETE":
+			want = "FROM"
+		default:
+			want = "FROM"
 		}
-		return line
+		if strings.EqualFold(tok, want) && i+1 < len(tokens) {
+			target = tokens[i+1]
+			break
+		}
 	}
-	return "SQL 片段"
+	if verb == "" || target == "" {
+		// 没有 SELECT 包裹的语句也允许直接 FROM / UPDATE / INTO 目标。
+		for i, tok := range tokens {
+			if i+1 >= len(tokens) {
+				break
+			}
+			switch strings.ToUpper(tok) {
+			case "FROM", "UPDATE", "INTO":
+				target = tokens[i+1]
+				if verb == "" {
+					verb = "SELECT"
+				}
+			}
+			if target != "" {
+				break
+			}
+		}
+	}
+	target = snippetObjectName(target)
+	if target == "" {
+		flat := strings.Join(strings.Fields(trimmed), " ")
+		if isSnippetKeywordOnly(flat) {
+			return "SQL 片段"
+		}
+		return truncateRunes(flat, 24)
+	}
+	action := "查询"
+	switch verb {
+	case "UPDATE":
+		action = "更新"
+	case "INSERT":
+		action = "插入"
+	case "DELETE":
+		action = "删除"
+	case "MERGE":
+		action = "合并"
+	}
+	return target + " " + action
+}
+
+func truncateRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit]) + "…"
+}
+
+// snippetSQLTokens 只提取关键字和限定对象名；引号/方括号内的点号保留为一个整体。
+func snippetSQLTokens(text string) []string {
+	var out []string
+	var b strings.Builder
+	flush := func() {
+		if b.Len() > 0 {
+			out = append(out, b.String())
+			b.Reset()
+		}
+	}
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		switch {
+		case c == '-' && i+1 < len(text) && text[i+1] == '-':
+			flush()
+			if j := strings.IndexByte(text[i:], '\n'); j >= 0 {
+				i += j
+			} else {
+				i = len(text)
+			}
+		case c == '/' && i+1 < len(text) && text[i+1] == '*':
+			flush()
+			if j := strings.Index(text[i+2:], "*/"); j >= 0 {
+				i += j + 3
+			} else {
+				i = len(text)
+			}
+		case isSQLWordByte(c) || c == '.' || c == '[' || c == ']' || c == '"' || c == '`':
+			b.WriteByte(c)
+		default:
+			flush()
+		}
+	}
+	flush()
+	return out
+}
+
+func isSQLWordByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
+func isSnippetKeywordOnly(text string) bool {
+	switch strings.ToUpper(strings.TrimSpace(text)) {
+	case "SELECT", "FROM", "WHERE", "UPDATE", "INSERT", "DELETE", "VALUES", "SET", "WITH":
+		return true
+	}
+	return false
+}
+
+func snippetObjectName(token string) string {
+	token = strings.TrimSpace(strings.Trim(token, ",;()"))
+	token = strings.Trim(token, "[]\"`")
+	if idx := strings.LastIndex(token, "."); idx >= 0 {
+		token = token[idx+1:]
+	}
+	return strings.Trim(token, "[]\"`")
 }
 
 func (d *nativeWindow) closeSnippetDialog() {
@@ -394,7 +534,7 @@ func (d *nativeWindow) snippetDialogSave() {
 	}
 	callback := m.onSaved
 	d.closeSnippetDialog()
-	d.setToast("已保存 SQL 片段")
+	d.setToast("已保存 SQL 片段：" + title)
 	if callback != nil {
 		callback(item)
 	}
@@ -418,7 +558,9 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	p, pal, px := d.painter, d.ws(), d.px
 	r := box(0, 0, m.layout.width, m.layout.height)
 	p.fillRect(dc, r, pal.Surface)
+	aaFillRoundRect(dc, p, r, px(10), pal.Surface)
 	p.fillRect(dc, box(0, 0, r.Right, px(54)), pal.Surface2)
+	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
 	p.hLine(dc, 0, px(54), r.Right, pal.Border)
 	p.textLeft(dc, box(px(24), px(12), r.Right-px(48), px(24)), p.panelTitle, pal.Text,
 		condStr(m.editingID != "", "编辑 SQL 片段", "保存 SQL 片段"))
@@ -568,9 +710,39 @@ func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 			d.snippetDialogMouseMove(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF)))
 		}
 		return 0
+	case 0x0201: // WM_LBUTTONDOWN：按钮按下捕获，避免 EDIT 失焦吞掉首次抬起
+		if d != nil {
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			m := &d.snippetDlg
+			switch {
+			case inside(m.layout.closeR, x, y):
+				m.pressed = 1
+			case inside(m.layout.cancelR, x, y):
+				m.pressed = 2
+			case inside(m.layout.saveR, x, y):
+				m.pressed = 3
+			}
+			if m.pressed != 0 {
+				setCapture.Call(hwnd)
+			}
+		}
+		return 0
 	case 0x0202: // WM_LBUTTONUP
 		if d != nil {
-			d.snippetDialogClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF)))
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			m := &d.snippetDlg
+			if m.pressed != 0 {
+				pressed := m.pressed
+				m.pressed = 0
+				releaseCapture.Call()
+				if (pressed == 1 && inside(m.layout.closeR, x, y)) ||
+					(pressed == 2 && inside(m.layout.cancelR, x, y)) ||
+					(pressed == 3 && inside(m.layout.saveR, x, y)) {
+					d.snippetDialogClick(x, y)
+				}
+				return 0
+			}
+			d.snippetDialogClick(x, y)
 		}
 		return 0
 	case 0x0100: // WM_KEYDOWN

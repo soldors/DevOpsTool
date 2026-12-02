@@ -1320,6 +1320,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sqlFindNext()
 	case "sql-find-close":
 		d.sqlFindClose()
+	case "sql-find-case":
+		d.sqlFindToggleCase()
 	case "empty-new-query":
 		d.newQueryTab()
 		return

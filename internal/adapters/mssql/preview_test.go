@@ -24,6 +24,8 @@ type previewConnector struct {
 	types       []string
 	values      [][]driver.Value
 	planValues  [][]driver.Value
+	planColumns []string
+	planTypes   []string
 	queryErr    error
 	queryErrors []error
 	rowsErr     error
@@ -71,12 +73,12 @@ func (c *previewConn) ExecContext(ctx context.Context, query string, _ []driver.
 		return nil, err
 	}
 	switch {
-	case query == "SET SHOWPLAN_TEXT ON":
+	case query == "SET SHOWPLAN_TEXT ON" || query == "SET SHOWPLAN_ALL ON":
 		if c.owner.enableErr != nil {
 			return nil, c.owner.enableErr
 		}
 		c.plan = true
-	case query == "SET SHOWPLAN_TEXT OFF":
+	case query == "SET SHOWPLAN_TEXT OFF" || query == "SET SHOWPLAN_ALL OFF":
 		if c.owner.cleanupErr != nil {
 			return nil, c.owner.cleanupErr
 		}
@@ -128,7 +130,11 @@ func (c *previewConn) QueryContext(ctx context.Context, query string, args []dri
 		return &previewRows{columns: []string{"name", "type", "max_length", "column_id"}, types: []string{"nvarchar", "nvarchar", "int", "int"}, values: values}, nil
 	}
 	if c.plan {
-		return &previewRows{columns: []string{"执行计划"}, types: []string{"nvarchar"}, values: c.owner.planValues, err: c.owner.planRowsErr}, nil
+		columns, types := c.owner.planColumns, c.owner.planTypes
+		if len(columns) == 0 {
+			columns, types = []string{"执行计划"}, []string{"nvarchar"}
+		}
+		return &previewRows{columns: columns, types: types, values: c.owner.planValues, err: c.owner.planRowsErr}, nil
 	}
 	return &previewRows{columns: c.owner.columns, types: c.owner.types, values: c.owner.values, onNext: c.owner.onNext, err: c.owner.rowsErr}, nil
 }

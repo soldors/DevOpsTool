@@ -21,6 +21,7 @@ import (
 	"opstool/internal/core"
 	"opstool/internal/core/export"
 	"opstool/internal/core/sqltext"
+	"opstool/internal/editor"
 )
 
 var (
@@ -61,7 +62,9 @@ func (d *nativeWindow) runCurrent() {
 	}
 	sqlText := s.text
 	start, end := s.cursor, s.cursor
-	if pane, ok := d.panes[s.id]; ok {
+	var pane *editor.Pane
+	if p, ok := d.panes[s.id]; ok && p != nil {
+		pane = p
 		s.text = pane.GetText()
 		sqlText = s.text
 		start, end = pane.Selection()
@@ -70,6 +73,7 @@ func (d *nativeWindow) runCurrent() {
 			start = end
 		}
 	}
+	hadFullSelection := pane != nil && start == 0 && end == len(sqlText)
 	if start >= 0 && start < end && end <= len(sqlText) && len(sqltext.SplitAll(sqlText[start:end])) != 1 {
 		d.setToast("请选择一条 SQL 语句后再运行")
 		return
@@ -81,6 +85,14 @@ func (d *nativeWindow) runCurrent() {
 		return
 	}
 	sqlText = statement.Text
+	if pane != nil {
+		if hadFullSelection {
+			// 全选执行后立即收拢选区，避免整篇代码被强调色块覆盖。
+			pane.SetSelection(statement.End, statement.End)
+			s.cursor = statement.End
+		}
+		pane.SetExecutionRange(statement.Start, statement.End)
+	}
 	d.beginSQLHistory(s, sqlText)
 	if d.live != nil {
 		d.submitLiveQuery(s, sqlText)
@@ -139,6 +151,15 @@ func equalFoldAt(s string, at int, sub string) bool {
 }
 
 // onRunEvent 在 UI 线程消费执行事件，按 sessionID+runID 归属。
+func (d *nativeWindow) clearExecutionRange(s *session) {
+	if s == nil {
+		return
+	}
+	if pane := d.panes[s.id]; pane != nil {
+		pane.ClearExecutionRange()
+	}
+}
+
 func (d *nativeWindow) onRunEvent(e runEvent) {
 	var s *session
 	index := -1
@@ -165,7 +186,12 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 		s.status = e.status
 		s.diagnostic = e.diagnostic
+		switch e.status {
+		case statusDone, statusFailed, statusCanceled, statusTimeout:
+			d.clearExecutionRange(s)
+		}
 	case evtResult:
+		d.clearExecutionRange(s)
 		if d.gridDragBar != nil && d.gridDragSessionID == s.id {
 			d.endGridDrag()
 			d.gridScrollbarLeaveHover()
@@ -218,16 +244,19 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		if s.result != nil && e.status == statusDone {
 			recordQueryDuration(s, s.result.elapsed.Milliseconds())
 			if s.planPending {
-				var b strings.Builder
-				for _, row := range s.result.rows {
-					for _, col := range s.result.columns {
-						if v, ok := row[col.key]; ok && strings.TrimSpace(v) != "" {
-							b.WriteString(v)
-							b.WriteByte(10)
+				s.planText = formatPlanSnapshot(s.result.raw)
+				if strings.TrimSpace(s.planText) == "" {
+					var b strings.Builder
+					for _, row := range s.result.rows {
+						for _, col := range s.result.columns {
+							if v, ok := row[col.key]; ok && strings.TrimSpace(v) != "" {
+								b.WriteString(v)
+								b.WriteByte(10)
+							}
 						}
 					}
+					s.planText = b.String()
 				}
-				s.planText = b.String()
 				s.planPending = false
 				s.view.resultTab = 2
 			}

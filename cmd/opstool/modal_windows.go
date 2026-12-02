@@ -208,6 +208,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if d.settingsDlg.open {
 		d.closeSettings(true)
 	}
+	d.clearToast()
 	width, height := d.px(500), d.px(400)
 	if kind == modalStrong {
 		width, height = d.px(480), d.px(360)

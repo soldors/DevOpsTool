@@ -153,8 +153,55 @@ func (d *nativeWindow) updateSQLCompletion(s *session, p *editor.Pane, manual bo
 		d.parseSQLCompletion()
 		return
 	}
-	ctx, ok := sqltext.CompletionAt(view.text, caret)
+	ctx, ok := detectCompletionContext(view.text, caret, d.completionDialect(s))
 	d.showSQLCompletionContext(view, ctx, ok, manual)
+}
+
+func (d *nativeWindow) completionDialect(s *session) sqltext.Dialect {
+	if d.explorerDriver(s.assetID) == core.DriverMSSQL {
+		return sqltext.DialectTSQL
+	}
+	return sqltext.DialectPostgres
+}
+
+// detectCompletionContext 是 UI 层上下文补全入口；默认按 PostgreSQL，可显式传方言。
+func detectCompletionContext(text string, cursorPos int, dialect ...sqltext.Dialect) (sqltext.CompletionContext, bool) {
+	d := sqltext.DialectPostgres
+	if len(dialect) > 0 {
+		d = dialect[0]
+	}
+	ctx, ok := sqltext.CompletionAtDialect(text, cursorPos, d)
+	if !ok {
+		return ctx, false
+	}
+	// 通用解析器把 UPDATE/INTO/TABLE/TRUNCATE 后识别为表达式；这些位置实际需要表/视图。
+	// 仅当光标前最后一个词就是这些关键字时切换为对象补全，避免 SET/WHERE 后误报表名。
+	if ctx.Mode == sqltext.CompleteExpression || ctx.Mode == sqltext.CompleteStatement {
+		switch strings.ToUpper(lastSQLWordBefore(text, ctx.Start)) {
+		case "FROM", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "INTO", "UPDATE", "TABLE", "TRUNCATE", "DESC":
+			ctx.Mode = sqltext.CompleteRelation
+			ctx.Sources = nil
+		}
+	}
+	return ctx, true
+}
+
+func lastSQLWordBefore(text string, pos int) string {
+	if pos > len(text) {
+		pos = len(text)
+	}
+	i := pos - 1
+	for i >= 0 && (text[i] == ' ' || text[i] == '\t' || text[i] == '\r' || text[i] == '\n') {
+		i--
+	}
+	end := i + 1
+	for i >= 0 && (isSQLWordByte(text[i]) || text[i] == '@' || text[i] == '#') {
+		i--
+	}
+	if end <= i+1 {
+		return ""
+	}
+	return text[i+1 : end]
 }
 
 func (d *nativeWindow) parseSQLCompletion() {
@@ -166,7 +213,7 @@ func (d *nativeWindow) parseSQLCompletion() {
 	state.parsing = true
 	go func() {
 		v := job.view
-		ctx, ok := sqltext.CompletionAt(v.text, job.caret)
+		ctx, ok := detectCompletionContext(v.text, job.caret, d.completionDialect(v.session))
 		d.postToUI(func() {
 			state.parsing = false
 			if state.parse == job {
@@ -413,6 +460,8 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 	if d.live == nil {
 		items = append(items, demoSQLCompletion(v.session.assetID, ctx)...)
 	}
+	// 对象树已加载的表/视图/列先作为本地候选，网络补全随后无缝合并。
+	items = append(items, completionExplorerItems(v.session, ctx)...)
 	sources := ctx.CompletionSources()
 	for _, source := range sources {
 		if source.Local {
@@ -466,6 +515,55 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 	}
 	v.labels, v.items = labels, byLabel
 	d.showCompletionPopup(v)
+}
+
+func completionExplorerItems(s *session, ctx sqltext.CompletionContext) []sqltext.CompletionItem {
+	if s == nil {
+		return nil
+	}
+	prefix := strings.ToLower(ctx.Prefix)
+	var out []sqltext.CompletionItem
+	qualifier := ""
+	if len(ctx.Qualifiers) > 0 {
+		qualifier = strings.ToLower(ctx.Qualifiers[len(ctx.Qualifiers)-1])
+	}
+	for _, n := range s.explorer.nodes {
+		if n == nil {
+			continue
+		}
+		switch n.entry.Kind {
+		case browse.ExplorerTable, browse.ExplorerView:
+			name := n.entry.Name
+			if name == "" {
+				name = n.label
+			}
+			if prefix != "" && !strings.HasPrefix(strings.ToLower(name), prefix) &&
+				!strings.Contains(strings.ToLower(name), prefix) {
+				continue
+			}
+			if qualifier != "" && !strings.EqualFold(qualifier, n.entry.Schema) &&
+				!strings.EqualFold(qualifier, n.entry.Database) {
+				continue
+			}
+			kind := sqltext.CompletionTable
+			if n.entry.Kind == browse.ExplorerView {
+				kind = sqltext.CompletionTable
+			}
+			out = append(out, sqltext.CompletionItem{Name: name, Kind: kind, Detail: n.entry.Schema})
+		case browse.ExplorerColumn:
+			if qualifier == "" || !strings.EqualFold(qualifier, n.entry.Parent) {
+				continue
+			}
+			name := n.entry.Name
+			if name == "" {
+				name = n.label
+			}
+			if prefix == "" || strings.HasPrefix(strings.ToLower(name), prefix) || strings.Contains(strings.ToLower(name), prefix) {
+				out = append(out, sqltext.CompletionItem{Name: name, Kind: sqltext.CompletionColumn, Detail: n.entry.Detail})
+			}
+		}
+	}
+	return out
 }
 
 func demoSQLCompletion(assetID string, ctx sqltext.CompletionContext) []sqltext.CompletionItem {

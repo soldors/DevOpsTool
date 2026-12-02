@@ -3,6 +3,7 @@ package main
 import (
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -10,26 +11,36 @@ import (
 )
 
 type findState struct {
-	open         bool
-	query        string
-	matches      [][]int // 原文中的字节区间
-	current      int
-	document     string
-	selection    [2]int
-	selectionTop int
-	hasSelection bool
-	pane         *editor.Pane
-	originalSel  [2]int
-	originalText string
-	originalTop  int
+	open          bool
+	query         string
+	caseSensitive bool
+	matches       [][]int // 原文中的字节区间
+	current       int
+	document      string
+	selection     [2]int
+	selectionTop  int
+	hasSelection  bool
+	pane          *editor.Pane
+	originalSel   [2]int
+	originalText  string
+	originalTop   int
+	prefilled     bool
 }
 
 // findMatches returns non-overlapping literal matches in original UTF-8 offsets.
 func findMatches(text, query string) [][]int {
+	return findMatchesCase(text, query, false)
+}
+
+func findMatchesCase(text, query string, caseSensitive bool) [][]int {
 	if query == "" {
 		return nil
 	}
-	pattern, err := regexp.Compile("(?i)" + regexp.QuoteMeta(query))
+	expr := "(?i)" + regexp.QuoteMeta(query)
+	if caseSensitive {
+		expr = regexp.QuoteMeta(query)
+	}
+	pattern, err := regexp.Compile(expr)
 	if err != nil {
 		return nil
 	}
@@ -76,6 +87,14 @@ func (d *nativeWindow) sqlFindOpen() {
 			d.find.pane = pane
 			d.find.originalSel = [2]int{anchor, caret}
 			d.find.originalTop = pane.FirstVisibleLine()
+			if anchor != caret {
+				text := pane.GetText()
+				start, end := min(anchor, caret), max(anchor, caret)
+				if end <= len(text) && !strings.ContainsAny(text[start:end], "\r\n") {
+					d.find.query = text[start:end]
+					d.find.prefilled = true
+				}
+			}
 		}
 		d.sqlFindRefresh()
 	}
@@ -102,8 +121,11 @@ func (d *nativeWindow) finishSQLFind() {
 	if !d.find.open {
 		return
 	}
+	if pane := d.findHighlightPane(); pane != nil {
+		pane.ClearFindRanges()
+	}
 	d.restoreFindView()
-	d.find = findState{query: d.find.query, current: -1}
+	d.find = findState{query: d.find.query, current: -1, caseSensitive: d.find.caseSensitive}
 }
 
 func (d *nativeWindow) restoreFindView() {
@@ -130,6 +152,10 @@ func (d *nativeWindow) restoreFindView() {
 
 // sqlFindAppend 追加查找文本。
 func (d *nativeWindow) sqlFindAppend(text string) {
+	if d.find.prefilled {
+		d.find.query = ""
+		d.find.prefilled = false
+	}
 	d.find.query += text
 	d.sqlFindRefresh()
 	d.invalidate()
@@ -137,6 +163,13 @@ func (d *nativeWindow) sqlFindAppend(text string) {
 
 // sqlFindBackspace 删除查找文本末尾字符。
 func (d *nativeWindow) sqlFindBackspace() {
+	if d.find.prefilled {
+		d.find.query = ""
+		d.find.prefilled = false
+		d.sqlFindRefresh()
+		d.invalidate()
+		return
+	}
 	d.find.query = trimLastRune(d.find.query)
 	d.sqlFindRefresh()
 	d.invalidate()
@@ -145,7 +178,14 @@ func (d *nativeWindow) sqlFindBackspace() {
 // sqlFindRefresh 重新计算匹配并把当前项定位到第一个（或保留最近位置）。
 func (d *nativeWindow) sqlFindRefresh() {
 	text := d.sqlFindText()
-	d.find.matches = findMatches(text, d.find.query)
+	d.find.matches = findMatchesCase(text, d.find.query, d.find.caseSensitive)
+	if pane := d.panes[d.sessionID()]; pane != nil {
+		if d.find.query == "" {
+			pane.ClearFindRanges()
+		} else {
+			pane.SetFindRanges(d.find.matches)
+		}
+	}
 	if len(d.find.matches) == 0 {
 		d.restoreFindView()
 		d.find.document = text
@@ -229,4 +269,23 @@ func (d *nativeWindow) sqlFindStatus() string {
 		return "无匹配"
 	}
 	return strconv.Itoa(d.find.current+1) + "/" + strconv.Itoa(len(d.find.matches))
+}
+
+// sqlFindCount 返回查找条徽章文案（空查询 0/0，无匹配 0/0）。
+func (d *nativeWindow) sqlFindCount() string {
+	total := len(d.find.matches)
+	if total == 0 {
+		return "0/0"
+	}
+	current := d.find.current + 1
+	if current < 1 {
+		current = 1
+	}
+	return strconv.Itoa(current) + "/" + strconv.Itoa(total)
+}
+
+func (d *nativeWindow) sqlFindToggleCase() {
+	d.find.caseSensitive = !d.find.caseSensitive
+	d.sqlFindRefresh()
+	d.invalidate()
 }

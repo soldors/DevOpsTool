@@ -256,6 +256,11 @@ type Explainer interface {
 	Explain(ctx context.Context, t core.Target, s core.Secrets, sql string) (*core.ResultSnapshot, error)
 }
 
+// StructuredExplainer 返回带列定义的执行计划（SQL Server SHOWPLAN_ALL）。
+type StructuredExplainer interface {
+	ExplainStructured(ctx context.Context, t core.Target, s core.Secrets, sql string) (*core.ResultSnapshot, error)
+}
+
 // Explain 为当前驱动生成执行计划（同步执行，供工具栏「解释计划」调用）。
 func (s *Service) Explain(ctx context.Context, t core.Target, sql string) (*core.ResultSnapshot, error) {
 	return s.ExplainWithTimeout(ctx, t, sql, core.DefaultQueryTimeout)
@@ -287,7 +292,12 @@ func (s *Service) ExplainWithTimeout(ctx context.Context, t core.Target, sql str
 	if err != nil {
 		return nil, wrapExec("exec.explain", err)
 	}
-	snapshot, err := explainer.Explain(queryCtx, t, secrets, sql)
+	var snapshot *core.ResultSnapshot
+	if structured, ok := runner.(StructuredExplainer); ok {
+		snapshot, err = structured.ExplainStructured(queryCtx, t, secrets, sql)
+	} else {
+		snapshot, err = explainer.Explain(queryCtx, t, secrets, sql)
+	}
 	if err != nil {
 		return nil, wrapExec("exec.explain", err)
 	}

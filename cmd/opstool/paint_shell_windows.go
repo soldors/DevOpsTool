@@ -388,7 +388,13 @@ func toastMetrics(dc uintptr, font uintptr, text string, clientW int32, scale fu
 	padding := scale(14)
 	iconW := scale(20)
 	bw := tw + padding*2 + iconW + scale(8)
-	maxW := clientW - scale(40)
+	maxW := min(scale(580), clientW-scale(96))
+	if maxW < scale(140) {
+		maxW = max(scale(80), clientW-scale(24))
+	}
+	if bw < scale(140) {
+		bw = scale(140)
+	}
 	multi := bw > maxW
 	if multi {
 		bw = maxW
@@ -400,6 +406,11 @@ func toastMetrics(dc uintptr, font uintptr, text string, clientW int32, scale fu
 	return bw, h, multi
 }
 
+func measureToastWidth(dc uintptr, font uintptr, text string, clientW int32, scale func(int32) int32) int32 {
+	w, _, _ := toastMetrics(dc, font, text, clientW, scale)
+	return w
+}
+
 func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	if !d.app.toastVisible(time.Now()) {
 		if d.app.toast != "" {
@@ -409,9 +420,19 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	}
 	p, c, px := d.painter, d.activeTheme(), d.px
 	text := d.app.toast
-	bw, h, multi := toastMetrics(dc, p.table, text, l.client.Right, px)
+	bw, h, multi := toastMetrics(dc, p.body, text, l.client.Right, px)
 	padding := px(14)
 	r := box((l.client.Right-bw)/2, l.statusBar.Top-h-px(22), bw, h)
+	now := time.Now()
+	hover := d.hoverIn(r)
+	if hover != d.app.toastHover {
+		d.app.toastHover = hover
+		if !hover {
+			d.app.toastAt = now
+			d.app.toastTTL = 600 * time.Millisecond
+			d.armToastTimer(d.app.toastTTL)
+		}
+	}
 	// 柔和多层阴影；浅色不再使用纯黑底条。
 	for i := int32(3); i >= 1; i-- {
 		alpha := 0.05 + float64(3-i)*0.04

@@ -59,6 +59,8 @@ type nativeWindow struct {
 	historyStore      *sqlstore.SQLHistoryStore
 	explorerTip       explorerTooltip
 	explorerTipTimer  *time.Timer
+	toastTimer        *time.Timer
+	toastHWND         uintptr
 	snippetDlg        snippetDialogState
 	dbCacheMu         sync.Mutex
 	dbListLoading     map[string]bool
@@ -744,6 +746,37 @@ func (d *nativeWindow) debugLayout() {
 // setToast 显示短暂提示。
 func (d *nativeWindow) setToast(msg string) {
 	d.app.setToast(msg)
+	d.armToastTimer(d.app.toastTTL)
+	d.invalidate()
+}
+
+func (d *nativeWindow) armToastTimer(ttl time.Duration) {
+	if d.toastTimer != nil {
+		d.toastTimer.Stop()
+	}
+	d.toastHWND = d.hwnd
+	d.toastTimer = time.AfterFunc(ttl+40*time.Millisecond, func() {
+		d.postToUI(func() {
+			if d.hwnd != d.toastHWND || d.hwnd == 0 || !wapi.IsWindow(d.hwnd) {
+				return
+			}
+			if d.app.toastHover {
+				return
+			}
+			if !d.app.toastVisible(time.Now()) {
+				d.app.clearToast()
+				d.invalidate()
+			}
+		})
+	})
+}
+
+func (d *nativeWindow) clearToast() {
+	if d.toastTimer != nil {
+		d.toastTimer.Stop()
+		d.toastTimer = nil
+	}
+	d.app.clearToast()
 	d.invalidate()
 }
 
@@ -1048,6 +1081,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		if d.toastTimer != nil {
+			d.toastTimer.Stop()
+			d.toastTimer = nil
+		}
 		d.eventMu.Lock()
 		d.closed = true
 		d.pending = nil
@@ -1063,6 +1100,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 }
 
 func (d *nativeWindow) releaseAllPanes() {
+	if d.toastTimer != nil {
+		d.toastTimer.Stop()
+		d.toastTimer = nil
+	}
 	for id := range d.panes {
 		d.releasePane(id)
 	}

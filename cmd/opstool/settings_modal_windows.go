@@ -119,6 +119,7 @@ func (d *nativeWindow) openSettings() {
 		return
 	}
 	d.closeModal()
+	d.clearToast()
 	if !ensureSettingsClass(d.instance) {
 		return
 	}

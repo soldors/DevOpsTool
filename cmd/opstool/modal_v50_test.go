@@ -259,7 +259,7 @@ func TestToastMetricsWrapLongChinese(t *testing.T) {
 	}
 	defer freeDC(0, dc)
 	bw, h, multi := toastMetrics(dc, d.painter.table, "已加载表结构定义并刷新对象树，当前页面显示全部匹配的数据库对象与源码片段", 420, d.px)
-	if !multi || bw != 420-d.px(40) || h <= d.px(36) {
+	if !multi || bw != 420-d.px(96) || h <= d.px(36) {
 		t.Fatalf("toast metrics bw=%d h=%d multi=%v", bw, h, multi)
 	}
 }

@@ -70,6 +70,10 @@ func (d *nativeWindow) formatCurrentSQL() {
 		}
 	})
 	pane.SetFirstVisibleLine(top)
-	d.setToast("已格式化")
+	// 格式化的结果必须同步回会话模型；保存片段/另存/脏状态都以此为准。
+	s.text = pane.GetText()
+	_, s.cursor = pane.SelectionEndpoints()
+	s.dirty = sessionTextHash(s.text) != s.savedHash
+	d.setToast("已格式化 SQL")
 	d.invalidate()
 }

@@ -9,8 +9,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/twgh/xcgui/wapi"
+	"strings"
 	"time"
+
+	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
@@ -277,13 +279,15 @@ type appState struct {
 	// 分栏比例（结果区高度占比，0 表示用默认）。
 	resultsHeightRatio float64
 	// 各模块视图状态
-	api       apiState
-	ssh       sshState
-	audit     auditState
-	trace     traceState
-	inventory inventoryState
-	toast     string
-	toastAt   time.Time
+	api        apiState
+	ssh        sshState
+	audit      auditState
+	trace      traceState
+	inventory  inventoryState
+	toast      string
+	toastAt    time.Time
+	toastTTL   time.Duration
+	toastHover bool
 	// 当前对象树/资产列表的选中行等
 	assetSelection string
 	sqlTimeoutSec  int
@@ -340,13 +344,54 @@ func (a *appState) assetFor(id string) *asset {
 }
 
 // setToast 记录短暂提示（状态栏 / 浮层）。
+func toastTTLFor(msg string) time.Duration {
+	if toastLooksError(msg) {
+		return toastWarnTTL
+	}
+	return toastInfoTTL
+}
+
+func toastTTL(msg string) time.Duration { return toastTTLFor(msg) }
+
 func (a *appState) setToast(msg string) {
 	a.toast = msg
 	a.toastAt = time.Now()
+	a.toastTTL = toastTTLFor(msg)
+}
+
+func (a *appState) clearToast() {
+	a.toast = ""
+	a.toastAt = time.Time{}
+	a.toastTTL = 0
+	a.toastHover = false
 }
 
 func (a *appState) toastVisible(now time.Time) bool {
-	return a.toast != "" && now.Sub(a.toastAt) < 1900*time.Millisecond
+	if a.toast == "" || a.toastAt.IsZero() {
+		return false
+	}
+	if a.toastHover {
+		return true
+	}
+	ttl := a.toastTTL
+	if ttl <= 0 {
+		ttl = toastInfoTTL
+	}
+	return now.Sub(a.toastAt) < ttl
+}
+
+const (
+	toastInfoTTL = 2 * time.Second
+	toastWarnTTL = 3200 * time.Millisecond
+)
+
+func toastLooksError(msg string) bool {
+	for _, word := range []string{"失败", "错误", "超时", "无法", "异常", "不可用", "拒绝", "请先"} {
+		if strings.Contains(msg, word) {
+			return true
+		}
+	}
+	return false
 }
 
 // ---- 模拟数据 ----

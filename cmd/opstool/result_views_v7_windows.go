@@ -180,6 +180,79 @@ func explainSQLFor(a *asset, sqlText string) string {
 }
 
 // explainCurrent 执行当前语句的执行计划并切到「执行计划」页签。
+// formatPlanSnapshot 将数据库返回的执行计划结果集格式化为等宽文本。
+// SHOWPLAN_ALL 会返回 StmtText/PhysicalOp/EstimateRows/TotalSubtreeCost 等多列；
+// SHOWPLAN_TEXT/PostgreSQL 通常只有一列，直接逐行保留。
+func formatPlanSnapshot(snap *core.ResultSnapshot) string {
+	if snap == nil || len(snap.Rows) == 0 {
+		return ""
+	}
+	names := make([]string, len(snap.Columns))
+	for i, col := range snap.Columns {
+		names[i] = col.Name
+	}
+	index := make(map[string]int, len(names))
+	for i, name := range names {
+		index[strings.ToLower(name)] = i
+	}
+	cell := func(row core.Row, name string) string {
+		if i, ok := index[strings.ToLower(name)]; ok && i < len(row) {
+			return strings.TrimSpace(row[i].Text)
+		}
+		return ""
+	}
+	var b strings.Builder
+	if len(names) > 1 && hasColumn(index, "physicalop") {
+		b.WriteString("算子  │  逻辑  │  预估行  │  子树开销\n")
+		b.WriteString("──────────────────────────────────────────────\n")
+		for _, row := range snap.Rows {
+			physical := cell(row, "PhysicalOp")
+			if physical == "" {
+				physical = cell(row, "StmtText")
+			}
+			indent := ""
+			if stmt := cell(row, "StmtText"); stmt != "" {
+				n := len(stmt) - len(strings.TrimLeft(stmt, " "))
+				indent = strings.Repeat("  ", min(6, n/2))
+			}
+			parts := []string{indent + physical, cell(row, "LogicalOp"), cell(row, "EstimateRows"), cell(row, "TotalSubtreeCost")}
+			b.WriteString(strings.Join(parts, "  │  "))
+			b.WriteByte('\n')
+		}
+	} else {
+		if len(names) > 1 {
+			b.WriteString(strings.Join(names, "  │  "))
+			b.WriteByte('\n')
+			b.WriteString(strings.Repeat("─", min(120, len(strings.Join(names, "  │  ")))))
+			b.WriteByte('\n')
+		}
+		for _, row := range snap.Rows {
+			parts := make([]string, 0, len(row))
+			for _, c := range row {
+				if c.Text != "" {
+					parts = append(parts, strings.TrimSpace(c.Text))
+				}
+			}
+			if len(parts) == 1 {
+				b.WriteString(parts[0])
+			} else {
+				b.WriteString(strings.Join(parts, "  │  "))
+			}
+			b.WriteByte('\n')
+		}
+	}
+	if snap.Truncated {
+		b.WriteString("\n[执行计划已截断] ")
+		b.WriteString(snap.Notice)
+	}
+	return b.String()
+}
+
+func hasColumn(index map[string]int, name string) bool {
+	_, ok := index[strings.ToLower(name)]
+	return ok
+}
+
 func (d *nativeWindow) explainCurrent() {
 	s := d.app.currentSession()
 	if s == nil {
@@ -205,22 +278,21 @@ func (d *nativeWindow) explainCurrent() {
 					return
 				}
 				if err != nil {
-					d.setToast(err.Error())
+					cur.planText = "执行计划失败\n\n" + err.Error()
+					cur.view.resultTab = 2
+					d.setToast("解释计划失败：" + err.Error())
+					d.invalidate()
 					return
 				}
-				var b strings.Builder
-				for _, row := range snap.Rows {
-					for _, cell := range row {
-						b.WriteString(cell.Text)
-						b.WriteByte(10)
-					}
+				cur.planText = formatPlanSnapshot(snap)
+				if strings.TrimSpace(cur.planText) == "" {
+					cur.planText = "数据库未返回执行计划节点。"
 				}
-				cur.planText = b.String()
 				d.endGridDrag()
 				d.gridScrollbarLeaveHover()
 				d.closeContextMenu()
 				cur.view.resultTab = 2
-				d.setToast("已生成执行计划")
+				d.setToast(fmt.Sprintf("已生成执行计划（%d 个算子）", len(snap.Rows)))
 				d.invalidate()
 			})
 		}()
@@ -235,10 +307,10 @@ func (d *nativeWindow) explainCurrent() {
 }
 
 // saveCurrentSnippet 打开 520px 片段弹窗；保存成功后把当前编辑器基线置为干净。
-func (d *nativeWindow) saveCurrentSnippet() {
-	s := d.app.currentSession()
+// snippetTextForSave 始终从激活 Scintilla 读取最新文本；有单行/多行选区时优先选区。
+func (d *nativeWindow) snippetTextForSave(s *session) string {
 	if s == nil {
-		return
+		return ""
 	}
 	text := s.text
 	if pane, ok := d.panes[s.id]; ok && pane != nil {
@@ -247,6 +319,15 @@ func (d *nativeWindow) saveCurrentSnippet() {
 			text = text[start:end]
 		}
 	}
+	return text
+}
+
+func (d *nativeWindow) saveCurrentSnippet() {
+	s := d.app.currentSession()
+	if s == nil {
+		return
+	}
+	text := d.snippetTextForSave(s)
 	if strings.TrimSpace(text) == "" {
 		d.setToast("没有可保存的 SQL")
 		return

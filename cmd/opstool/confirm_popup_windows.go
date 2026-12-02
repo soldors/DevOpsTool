@@ -95,6 +95,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 		return
 	}
 	d.closeConfirm()
+	d.clearToast()
 	width := d.px(380)
 	dc, _, _ := getDCW.Call(d.hwnd)
 	if dc == 0 {

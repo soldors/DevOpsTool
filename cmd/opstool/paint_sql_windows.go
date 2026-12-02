@@ -939,32 +939,69 @@ func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
 	drawCrispRectBorder(p, dc, r, c.Border)
 }
 
-// paintFindBar 在编辑器顶部绘制查找条：输入、当前/总数、上一个/下一个、关闭。
+// paintFindBar 在编辑器右上角绘制浮动查找条：输入、命中计数、Aa、上下、关闭。
 func (d *nativeWindow) paintFindBar(dc uintptr, bar wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	barH := bar.Bottom - bar.Top
-	p.roundRect(dc, bar, px(radiusControl), c.Panel)
-	p.roundFrame(dc, bar, px(radiusControl), c.Border, 1)
+	p.fillRect(dc, bar, c.Canvas)
+	for i := int32(3); i >= 1; i-- {
+		aaFillRoundRect(dc, p, box(bar.Left-i, bar.Top+i, bar.Right-bar.Left+2*i, barH+2*i), px(8),
+			blendColor(c.Canvas, rgb(0, 0, 0), 0.035*float64(4-i)))
+	}
+	p.roundRect(dc, bar, px(8), c.Panel)
+	border := c.Border
+	if d.find.query != "" && len(d.find.matches) == 0 {
+		border = c.Danger
+	}
+	p.roundFrame(dc, bar, px(8), border, 1)
 	// 输入区
-	inR := box(bar.Left+px(8), bar.Top+px(5), max(px(32), bar.Right-bar.Left-px(160)), barH-px(10))
-	p.textLeft(dc, box(inR.Left+px(2), inR.Top, inR.Right-inR.Left-px(4), inR.Bottom-inR.Top), p.body, condStr2(d.find.query == "", c.Muted, c.Text), orDefault(d.find.query+d.compositionText("sql-find-input"), "查找"))
+	inR := box(bar.Left+px(8), bar.Top+px(5), max(px(32), bar.Right-bar.Left-px(204)), barH-px(10))
+	findText := d.find.query + d.compositionText("sql-find-input")
+	if findText == "" {
+		p.textLeft(dc, box(inR.Left+px(6), inR.Top, inR.Right-inR.Left-px(12), inR.Bottom-inR.Top), p.body, c.Muted, "查找")
+	} else {
+		p.textLeft(dc, box(inR.Left+px(6), inR.Top, inR.Right-inR.Left-px(12), inR.Bottom-inR.Top), p.body, c.Text, findText)
+	}
 	d.hits.addFocus(inR, act("sql-find-input", "", 0), "查找文本")
-	// 状态：当前/总数
-	st := d.sqlFindStatus()
-	p.textLeft(dc, box(inR.Right+px(4), inR.Top, px(52), inR.Bottom-inR.Top), p.status, c.Muted, st)
-	// 上一个 / 下一个
-	x := inR.Right + px(58)
+	// 命中计数徽章：0/0 时柔和红字。
+	count := d.sqlFindCount()
+	countInk := c.Muted
+	if d.find.query != "" {
+		if len(d.find.matches) == 0 {
+			countInk = c.Danger
+		} else {
+			countInk = c.Accent
+		}
+	}
+	x := inR.Right + px(4)
+	countR := box(x, bar.Top+px(7), px(46), barH-px(14))
+	aaFillRoundRect(dc, p, countR, px(6), c.Raised)
+	p.textCenter(dc, countR, p.status, countInk, count)
+	x = countR.Right + px(3)
+
+	// Aa 区分大小写
+	aa := box(x, bar.Top+px(6), px(24), barH-px(12))
+	if d.find.caseSensitive {
+		aaFillRoundRect(dc, p, aa, px(4), c.Selected)
+	}
+	if d.hoverIn(aa) {
+		aaFillRoundRect(dc, p, aa, px(4), c.Hover)
+	}
+	p.textCenter(dc, aa, p.status, condStr2(d.find.caseSensitive, c.Accent, c.Muted), "Aa")
+	d.hits.addFocus(aa, act("sql-find-case", "", 0), "区分大小写")
+	x = aa.Right + px(2)
+
 	for _, b := range []struct {
 		kind, label string
 		down        bool
 	}{{"sql-find-prev", "上一个", false}, {"sql-find-next", "下一个", true}} {
-		btn := box(x, bar.Top+px(6), px(26), barH-px(12))
+		btn := box(x, bar.Top+px(6), px(24), barH-px(12))
 		if d.hoverIn(btn) {
 			p.roundRect(dc, btn, px(4), c.Hover)
 		}
 		drawChevron(dc, p, (btn.Left+btn.Right)/2, (btn.Top+btn.Bottom)/2, px(4), b.down, c.Muted)
 		d.hits.addFocus(btn, act(b.kind, "", 0), b.label)
-		x += px(28)
+		x += px(26)
 	}
 	// 关闭 ×
 	clr := box(bar.Right-px(26), bar.Top+px(7), px(20), px(20))
@@ -1081,13 +1118,15 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	copyR := box(exportR.Left-px(84), r.Top+px(7), px(76), px(28))
 	// 摘要（合并到面板头：N 行 · XX ms，仅结果集标签且成功时）。
 	if s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0 {
-		sum := fmt.Sprintf("%d 行 · %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds())
+		sum := fmt.Sprintf("%d 行 · %d 列 · %d ms", s.result.eivedRows, len(s.result.columns), s.result.elapsed.Milliseconds())
 		if s.result.raw != nil {
 			overview := coreview.BuildOverview(s.result.raw)
 			sum = fmt.Sprintf("%d 行 · %d 列 · %d ms", overview.LoadedRows, overview.Columns, s.result.elapsed.Milliseconds())
 			if overview.Truncated {
-				sum += " · 已截断"
+				sum = fmt.Sprintf("已展示 %d 行（已截断）· %d 列 · %d ms", overview.LoadedRows, overview.Columns, s.result.elapsed.Milliseconds())
 			}
+		} else if s.result.truncated {
+			sum = fmt.Sprintf("已展示 %d 行（已截断）· %d 列 · %d ms", s.result.eivedRows, len(s.result.columns), s.result.elapsed.Milliseconds())
 		}
 		sumW := textWidth(dc, p.table, sum)
 		// 窄窗口防挤压：页签与按钮间距不足 12px 时隐藏摘要，绝不压缩页签。
@@ -1179,7 +1218,7 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 				line(fmt.Sprintf("读取 %d 行，耗时 %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()), p.code, c.Success)
 			}
 			if s.result.truncated {
-				line(fmt.Sprintf("已达预览上限 10,000 行，仅显示前 %d 行", s.result.eivedRows), p.code, c.Warning)
+				line(fmt.Sprintf("已达预览上限，已保留前 %d 行；请使用 TOP / LIMIT 或 WHERE 条件缩小范围", s.result.eivedRows), p.code, c.Warning)
 			}
 		}
 	case statusFailed:

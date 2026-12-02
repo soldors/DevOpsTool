@@ -73,7 +73,7 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	table := box(r.Left, r.Top, r.Right-r.Left, tableBottom-r.Top)
 	d.paintGridTable(dc, table, s, res, order, headerH)
 	// 虚拟滚动：所有已加载行在同一页内，底栏显示整体统计。
-	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), 1, 1, 0, len(order), len(order))
+	d.paintPagination(dc, box(r.Left, tableBottom, r.Right-r.Left, pageH), 1, 1, 0, len(order), len(order), res.truncated, d.app.settings.MaxRows)
 }
 func orDefaultColor(s string, nonEmpty, empty uint32) uint32 {
 	if s == "" {
@@ -454,7 +454,18 @@ func (d *nativeWindow) drawStatusBadge(dc uintptr, p nativePainter, c colorToken
 	p.textCenter(dc, br, p.table, fg, val)
 }
 
-func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int) {
+func resultFooterSummary(total int, truncated bool, maxRows int) (string, string) {
+	if !truncated {
+		return fmt.Sprintf("共 %d 行 · 已全部加载 · 虚拟滚动", total), ""
+	}
+	limit := total
+	if maxRows > 0 {
+		limit = maxRows
+	}
+	return fmt.Sprintf("已加载 %d 行 · 虚拟滚动", total), fmt.Sprintf("达上限截断（最多 %d 行）", limit)
+}
+
+func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int, truncated bool, maxRows int) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	p.fillRect(dc, r, c.Panel)
 	drawCrispHLine(p, dc, r.Left, r.Top, r.Right-r.Left, c.Border)
@@ -463,11 +474,27 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 		first = 0
 	}
 	_ = first
-	summary := fmt.Sprintf("共 %d 行 · 第 %d 页 / 共 %d 页 · 每页 %d 行", total, page, pages, resultPageSize)
-	if pages <= 1 {
-		summary = fmt.Sprintf("共 %d 行 · 已全部加载 · 虚拟滚动", total)
+	summary, badge := resultFooterSummary(total, truncated, maxRows)
+	rightW := int32(px(170))
+	leftW := r.Right - r.Left - rightW - px(16)
+	badgeW := int32(0)
+	if badge != "" {
+		badgeW = textWidth(dc, p.status, badge) + px(18)
 	}
-	p.textLeft(dc, box(r.Left+px(16), r.Top, r.Right-r.Left-px(360), r.Bottom-r.Top), p.tableMono, c.Muted, summary)
+	summaryW := leftW - badgeW
+	if badgeW > 0 {
+		summaryW -= px(8)
+	}
+	if summaryW < px(80) {
+		summaryW = max(px(40), leftW-px(8))
+		badgeW = 0
+	}
+	p.textLeft(dc, box(r.Left+px(16), r.Top, summaryW, r.Bottom-r.Top), p.tableMono, c.Muted, summary)
+	if badgeW > 0 {
+		br := box(r.Left+px(16)+summaryW+px(8), r.Top+(r.Bottom-r.Top-px(20))/2, badgeW, px(20))
+		aaFillRoundRect(dc, p, br, px(10), blendColor(c.Warning, c.Panel, 0.16))
+		p.textCenter(dc, br, p.status, c.Warning, badge)
+	}
 	// 右侧：只读保护 / 自动提交状态。
 	rightLabel, rightColor := "只读保护：开启", c.Success
 	if sess := d.app.currentSession(); sess != nil {
