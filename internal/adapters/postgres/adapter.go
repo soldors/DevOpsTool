@@ -269,6 +269,13 @@ var (
 
 // StreamQuery 以游标方式逐行读取查询结果（供全表流式导出，不落内存快照）。
 func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets, sql string, fn func(cols []string, row []string) error) (int, error) {
+	return a.StreamQueryWithHeader(ctx, t, s, sql, nil, fn)
+}
+
+// StreamQueryWithHeader delivers metadata even when a SELECT returns zero rows.
+// A nil row callback reads only the header.
+func (a *Adapter) StreamQueryWithHeader(ctx context.Context, t core.Target, s core.Secrets, sql string,
+	header func([]string) error, fn func(cols []string, row []string) error) (int, error) {
 	pool, err := a.OpenPool(ctx, t, s)
 	if err != nil {
 		return 0, err
@@ -287,6 +294,15 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	cols := make([]string, len(fields))
 	for i, f := range fields {
 		cols[i] = string(f.Name)
+	}
+
+	if header != nil {
+		if err := header(cols); err != nil {
+			return 0, err
+		}
+	}
+	if fn == nil {
+		return 0, rows.Err()
 	}
 	count := 0
 	for rows.Next() {

@@ -73,14 +73,16 @@ type explorerSession struct {
 	refreshLoad core.BrowseID
 
 	// v4：三视图、收藏、历史与连接健康状态。
-	tab        int
-	fav        map[string]bool
-	hist       []explorerHistoryEntry
-	favFilter  int  // 0=全部 1=对象 2=片段
-	histFilter int  // 0=全部 1=成功 2=失败
-	histSameDB bool // 仅当前库
-	status     map[string]explorerHealth
-	started    map[core.BrowseID]time.Time
+	tab             int
+	fav             map[string]bool
+	hist            []explorerHistoryEntry
+	favFilter       int  // 0=全部 1=对象 2=片段
+	histFilter      int  // 0=全部 1=成功 2=失败
+	histSameDB      bool // 仅当前库
+	histObjectKey   string
+	histObjectLabel string
+	status          map[string]explorerHealth
+	started         map[core.BrowseID]time.Time
 	// v4 滚动状态（纵向沿用 app.sidebarScroll；横向独立）。
 	scrollX, maxScrollX, maxScrollY int32
 	scrollDrag                      int
@@ -261,6 +263,10 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		return true
 	}
 	if load.command != "" {
+		if ev.Target != nil && targetIdentity(*ev.Target) != d.connectionIdentity(n.asset) {
+			d.setToast("连接已变化，请重新读取定义")
+			return true
+		}
 		if d.app.currentSession() == s && d.app.module == moduleSQL &&
 			!d.connPicker.open && !d.queryClosePrompt && len(result.Entries) == 1 && result.Entries[0].Key(core.AssetID(n.asset)) == n.entry.Key(core.AssetID(n.asset)) {
 			d.consumeExplorerDefinition(n, result.Entries[0].Detail, load.command)

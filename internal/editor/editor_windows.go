@@ -441,6 +441,14 @@ func (p *Pane) GetText() string {
 }
 
 // SetText 设置正文。
+func (p *Pane) SetReadOnly(readOnly bool) {
+	var flag uintptr
+	if readOnly {
+		flag = 1
+	}
+	p.send(2171 /* SCI_SETREADONLY */, flag, 0)
+}
+
 func (p *Pane) SetText(text string) {
 	mode := 2 // SC_EOL_LF
 	if i := strings.IndexAny(text, "\r\n"); i >= 0 && text[i] == '\r' {

@@ -8,6 +8,7 @@ import (
 
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
+	"opstool/internal/core/sqltext"
 )
 
 func (d *nativeWindow) nodeDialect(n *explorerNode) string {
@@ -40,11 +41,40 @@ func (d *nativeWindow) runMaintenance(n *explorerNode, title, sql string, execut
 	if n == nil || strings.TrimSpace(sql) == "" {
 		return
 	}
-	d.newExplorerQuery(n.asset, n.entry.Database, title, sql)
+	s := d.newExplorerQuery(n.asset, n.entry.Database, title, sql)
 	if execute {
+		if d.live == nil {
+			d.setToast("演示模式已生成 SQL 草稿")
+			return
+		}
+		if len(sqltext.SplitAll(sql)) != 1 {
+			d.setToast("已生成多语句草稿，请逐条核对")
+			return
+		}
 		d.runCurrent()
-		d.setToast("已提交执行：" + title)
+		if s.runID != "" {
+			refresh := firstNonEmpty(n.parent, n.id)
+			s.maintenance = &maintenanceRun{runID: s.runID, title: title, refresh: refresh}
+			d.setToast("已提交执行：" + title)
+		}
 	}
+}
+
+type maintenanceRun struct{ runID, title, refresh string }
+
+func (d *nativeWindow) finishMaintenance(s *session, e runEvent) {
+	run := s.maintenance
+	if run == nil || run.runID != e.runID {
+		return
+	}
+	s.maintenance = nil
+	if e.status != statusDone {
+		return
+	}
+	if node := s.explorer.nodes[run.refresh]; node != nil && node.request.Kind != "" && d.hasSQLExplorer() {
+		d.loadExplorer(s, node, 0, "")
+	}
+	d.setToast(run.title + "成功")
 }
 
 func (d *nativeWindow) refreshNodeParent(n *explorerNode) {
@@ -76,7 +106,6 @@ func (d *nativeWindow) promptCloneTable(s *session, n *explorerNode) {
 			}
 			sqls := sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, name, checked)
 			d.runMaintenance(n, "备份 "+name, strings.Join(sqls, "\n"), true)
-			d.refreshNodeParent(n)
 		})
 	if d.modal.open {
 		d.modal.altLabel = "仅生成 SQL"
@@ -105,8 +134,6 @@ func (d *nativeWindow) promptRenameTable(s *session, n *explorerNode) {
 				return
 			}
 			d.runMaintenance(n, "重命名 "+n.entry.Name, sqlident.RenameSQL(dialect, n.entry.Schema, n.entry.Name, name), true)
-			d.setToast("已重命名 " + n.entry.Name + " → " + name)
-			d.refreshNodeParent(n)
 		})
 }
 
@@ -119,7 +146,6 @@ func (d *nativeWindow) promptTruncateTable(s *session, n *explorerNode) {
 	d.showModal(modalStrong, "清空表数据 (TRUNCATE)", d.nodeContextLabel(n)+" · "+n.entry.Name,
 		"", "", false, sql, n.entry.Name, "清空数据", func(_ string, _ bool) {
 			d.runMaintenance(n, "清空 "+n.entry.Name, sql, true)
-			d.setToast("已清空 " + n.entry.Name)
 		})
 }
 
@@ -141,17 +167,22 @@ func (d *nativeWindow) promptDropObject(s *session, n *explorerNode, kind string
 		objectKind, title = "trigger", "删除触发器 (DROP)"
 	}
 	sql := sqlident.DropSQL(dialect, objectKind, n.entry.Schema, n.entry.Name)
+	if dialect == sqlident.Postgres {
+		switch objectKind {
+		case "function", "procedure":
+			sql = "DROP " + strings.ToUpper(objectKind) + " " + sqlident.QuoteQualified(dialect, n.entry.Schema, n.entry.Name) + "(" + n.entry.Signature + ");"
+		case "trigger":
+			if n.entry.Parent == "" {
+				d.setToast("无法确认触发器所属关系")
+				return
+			}
+			sql = "DROP TRIGGER " + sqlident.QuoteIdent(dialect, n.entry.Name) + " ON " +
+				sqlident.QuoteQualified(dialect, firstNonEmpty(n.entry.ParentSchema, n.entry.Schema), n.entry.Parent) + ";"
+		}
+	}
 	d.showModal(modalStrong, title, d.nodeContextLabel(n)+" · "+n.entry.Name,
 		"", "", false, sql, n.entry.Name, "删除", func(_ string, _ bool) {
 			d.runMaintenance(n, "删除 "+n.entry.Name, sql, true)
-			d.setToast("已删除 " + n.entry.Name)
-			if s != nil && s.object == n.entry.Name {
-				s.object = ""
-				if d.app.inspector {
-					d.closeInspector()
-				}
-			}
-			d.refreshNodeParent(n)
 		})
 }
 
@@ -165,8 +196,6 @@ func (d *nativeWindow) promptCreateDatabase(s *session, n *explorerNode) {
 			return
 		}
 		d.runMaintenance(n, "新建数据库 "+name, sqlident.CreateDatabaseSQL(dialect, name), true)
-		d.setToast("已创建数据库 " + name)
-		d.loadExplorer(s, n, 0, "")
 	})
 }
 

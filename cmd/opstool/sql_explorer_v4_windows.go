@@ -67,6 +67,7 @@ type explorerHistoryEntry struct {
 	database   string
 	dialect    string
 	errorMsg   string
+	routineKey string
 }
 
 // explorerHealth 是连接节点的在线状态与延迟。
@@ -515,10 +516,17 @@ func (d *nativeWindow) v4BuildHistoryRows(s *session, content wapi.RECT, query s
 			currentDB = a.db
 		}
 	}
+	if e.histObjectLabel != "" {
+		appendRow(v4Row{kind: v4RowSection, label: "对象 · " + e.histObjectLabel})
+	}
+	headerCount := len(rows)
 	now := time.Now()
 	group := ""
 	for i := len(e.hist) - 1; i >= 0; i-- {
 		h := e.hist[i]
+		if e.histObjectKey != "" && h.routineKey != e.histObjectKey {
+			continue
+		}
 		if query != "" && !strings.Contains(strings.ToLower(h.label+" "+h.sql+" "+h.database+" "+h.errorMsg), query) {
 			continue
 		}
@@ -543,8 +551,11 @@ func (d *nativeWindow) v4BuildHistoryRows(s *session, content wapi.RECT, query s
 			sub: v4ClockLabel(h.at), hist: i, status: statusOfHistory(h.status), db: h.database,
 			durationMs: h.durationMs, rowCount: h.rows, h: d.px(v4HistRowH)})
 	}
-	if len(rows) == 0 {
+	if len(rows) == headerCount {
 		hint := "还没有执行历史"
+		if e.histObjectKey != "" {
+			hint = "没有此对象的已关联记录"
+		}
 		switch {
 		case query != "":
 			hint = "没有匹配的历史 SQL"
@@ -1276,6 +1287,7 @@ func (d *nativeWindow) v4SetTab(s *session, label string) {
 		s.explorer.tab = v4TabFavorites
 		d.app.sidebarFilter = d.app.filterFavorites
 	case "历史":
+		s.explorer.histObjectKey, s.explorer.histObjectLabel = "", ""
 		s.explorer.tab = v4TabHistory
 		d.app.sidebarFilter = d.app.filterHistory
 	default:

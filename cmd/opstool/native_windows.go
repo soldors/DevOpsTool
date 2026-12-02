@@ -6,7 +6,6 @@ package main
 // 分栏拖动/滚轮事件、命中分发与焦点链，以及把模拟服务事件回投 UI 线程。
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -82,7 +81,8 @@ type nativeWindow struct {
 	inspectorDB         string
 	inspectorExtra      []string
 	deps                dependencyState
-	exportCancel        context.CancelFunc
+	dependencyEpoch     uint64
+	exportEpoch         uint64
 	sqlEmptyActive      bool
 	pendingFind         string
 	pendingFindNode     string
@@ -458,6 +458,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
 	d.configureEditorPreferences(pane)
+	pane.SetReadOnly(s.definitionReadOnly)
 	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
 		d.onSQLCompletionInput(s, pane, event, label)
 	})

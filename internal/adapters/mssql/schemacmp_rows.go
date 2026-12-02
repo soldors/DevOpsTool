@@ -68,6 +68,9 @@ func readSchemaColumns(ctx context.Context, tx *sql.Tx, req schemacmp.CaptureReq
 		if !columnVisible {
 			column.StorageState = "metadata-only"
 		}
+		if defaultTruncated || computedTruncated {
+			column.StorageState = "expression-truncated"
+		}
 		out[relation] = append(out[relation], column)
 	}
 	if err := rows.Err(); err != nil {

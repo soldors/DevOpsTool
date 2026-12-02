@@ -352,7 +352,11 @@ WHERE (o.type = @type OR (@type = 'P' AND o.type = 'PC') OR (@type = '' AND o.ty
 		q += ` AND o.name LIKE @pattern ESCAPE @escape`
 		args = append(args, likePatternArgs(req.Search)...)
 	}
-	q += " ORDER BY o.name, o.object_id OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
+	order := "o.name, o.object_id"
+	if req.Descending {
+		order = "o.name DESC, o.object_id"
+	}
+	q += pagingSQL(order)
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, core.Paging{}, err
@@ -390,7 +394,11 @@ WHERE o.type IN ('FN','IF','TF','FS','FT','AF') AND s.name = @schema AND o.is_ms
 		q += ` AND o.name LIKE @pattern ESCAPE @escape`
 		args = append(args, likePatternArgs(req.Search)...)
 	}
-	q += " ORDER BY o.name, o.object_id OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY"
+	order := "o.name, o.object_id"
+	if req.Descending {
+		order = "o.name DESC, o.object_id"
+	}
+	q += pagingSQL(order)
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, core.Paging{}, err
@@ -429,7 +437,7 @@ func functionTypeLabel(code string) string {
 
 func (a *Adapter) triggers(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
 	ident := quoteIdent(req.Parent.Database)
-	q := `SELECT t.name, t.object_id, COALESCE(base.name, N''), COALESCE(base.object_id, 0), COUNT_BIG(*) OVER() FROM ` + ident + `.sys.triggers t
+	q := `SELECT t.name, t.object_id, COALESCE(base.name, N''), COALESCE(base.object_id, 0), COALESCE(base_schema.name, N''), t.is_disabled, COUNT_BIG(*) OVER() FROM ` + ident + `.sys.triggers t
 JOIN ` + ident + `.sys.objects o ON o.object_id = t.object_id
 JOIN ` + ident + `.sys.schemas s ON s.schema_id = o.schema_id
 LEFT JOIN ` + ident + `.sys.objects base ON base.object_id = t.parent_id
@@ -455,15 +463,24 @@ WHERE s.name = @schema AND t.is_ms_shipped = 0
 	var out []browse.ExplorerEntry
 	var total int64
 	for rows.Next() {
-		var name, parentName string
+		var name, parentName, parentSchema string
 		var id, parentOID int64
-		if err := rows.Scan(&name, &id, &parentName, &parentOID, &total); err != nil {
+		var disabled bool
+		if err := rows.Scan(&name, &id, &parentName, &parentOID, &parentSchema, &disabled, &total); err != nil {
 			return nil, core.Paging{}, err
 		}
 		out = append(out, browse.ExplorerEntry{Kind: browse.ExplorerTrigger, Database: req.Parent.Database,
-			Schema: req.Parent.Schema, Name: name, Parent: parentName, ParentOID: uint32(parentOID), OID: uint32(id)})
+			Schema: req.Parent.Schema, Name: name, Parent: parentName, ParentSchema: parentSchema, ParentOID: uint32(parentOID), OID: uint32(id),
+			TriggerStatus: triggerStatus(disabled)})
 	}
 	return catalogPageExact(ctx, db, q, args, rows, out, total, limit, offset)
+}
+
+func triggerStatus(disabled bool) string {
+	if disabled {
+		return "已禁用"
+	}
+	return "已启用"
 }
 
 func (a *Adapter) sequences(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, limit, offset int) ([]browse.ExplorerEntry, core.Paging, error) {
@@ -905,6 +922,13 @@ var (
 
 // StreamQuery 以游标方式逐行读取查询结果（供全表流式导出）。
 func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets, sql string, fn func(cols []string, row []string) error) (int, error) {
+	return a.StreamQueryWithHeader(ctx, t, s, sql, nil, fn)
+}
+
+// StreamQueryWithHeader delivers metadata even when a SELECT returns zero rows.
+// A nil row callback reads only the header.
+func (a *Adapter) StreamQueryWithHeader(ctx context.Context, t core.Target, s core.Secrets, sql string,
+	header func([]string) error, fn func(cols []string, row []string) error) (int, error) {
 	db, err := pooledDB(ctx, t, s)
 	if err != nil {
 		return 0, err
@@ -917,6 +941,15 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	cols, err := rows.Columns()
 	if err != nil {
 		return 0, err
+	}
+
+	if header != nil {
+		if err := header(cols); err != nil {
+			return 0, err
+		}
+	}
+	if fn == nil {
+		return 0, rows.Err()
 	}
 	count := 0
 	raw := make([]any, len(cols))

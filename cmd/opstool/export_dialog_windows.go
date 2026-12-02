@@ -1,7 +1,5 @@
 package main
 
-// export_dialog_windows.go · 表/视图导出配置弹窗（480px）。
-
 import (
 	"context"
 	"fmt"
@@ -14,8 +12,11 @@ import (
 	"opstool/internal/adapters/mssql"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
+	"opstool/internal/core/atomicfile"
+	"opstool/internal/core/browse"
 	"opstool/internal/core/datatransfer"
 	"opstool/internal/core/sqlident"
+	"opstool/internal/core/sqltext"
 )
 
 type tableExportOptions struct {
@@ -28,7 +29,6 @@ type tableExportOptions struct {
 	SheetName     string
 	InsertDialect string
 	InsertBatch   int
-	IncludeDDL    bool
 }
 
 func (o tableExportOptions) delim() rune {
@@ -38,180 +38,203 @@ func (o tableExportOptions) delim() rune {
 	return o.CSVDelim
 }
 
-// exportTableWithOptions 按配置流式导出（复制自 export_stream_windows.go，带选项）。
-func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportOptions, path string, ctx context.Context) {
-	if n == nil || d.live == nil || path == "" {
+func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportOptions, path string, ctx context.Context, cancel context.CancelFunc) {
+	d.exportEpoch++
+	epoch := d.exportEpoch
+	live := d.live
+	if n == nil || live == nil || live.assets == nil || live.creds == nil || path == "" {
+		cancel()
+		d.closeModal()
+		d.setToast("连接服务未就绪")
 		return
 	}
-	rec, ok := d.live.assets.Get(core.AssetID(n.asset))
+	rec, ok := live.assets.Get(core.AssetID(n.asset))
 	if !ok {
+		cancel()
+		d.closeModal()
 		d.setToast("连接不存在")
 		return
 	}
 	target := rec.Target()
-	if n.entry.Database != "" {
-		target.Database = n.entry.Database
+	target.ReadOnly = true
+	entry := n.entry
+	if entry.Database != "" {
+		target.Database = entry.Database
 	}
 	dialect := sqlident.Normalize(string(target.Driver))
-	qualified := sqlident.QuoteQualified(dialect, n.entry.Schema, n.entry.Name)
+	qualified := sqlident.QuoteQualified(dialect, entry.Schema, entry.Name)
 	base := "SELECT * FROM " + qualified
 	where := strings.TrimSpace(opts.Where)
 	if where != "" {
-		base += " WHERE " + where
+		base += " WHERE (" + where + ")"
+		if err := sqltext.ValidateReadOnly(base); err != nil {
+			cancel()
+			d.closeModal()
+			d.setToast("导出筛选必须是只读条件：" + err.Error())
+			return
+		}
 	}
 	if opts.Limit > 0 {
 		switch dialect {
 		case sqlident.MSSQL:
-			base = "SELECT TOP (" + fmt.Sprint(opts.Limit) + ") * FROM " + qualified
-			if where != "" {
-				base += " WHERE " + where
-			}
+			base = strings.Replace(base, "SELECT ", fmt.Sprintf("SELECT TOP (%d) ", opts.Limit), 1)
 		case sqlident.Oracle:
-			base += " FETCH FIRST " + fmt.Sprint(opts.Limit) + " ROWS ONLY"
+			base += fmt.Sprintf(" FETCH FIRST %d ROWS ONLY", opts.Limit)
 		default:
-			base += " LIMIT " + fmt.Sprint(opts.Limit)
+			base += fmt.Sprintf(" LIMIT %d", opts.Limit)
 		}
 	}
-	secrets, err := d.live.creds.Resolve(context.Background(), rec.CredentialRef)
-	if err != nil {
-		d.setToast("无法读取连接凭据")
-		return
+	active := func() bool {
+		return d.exportEpoch == epoch && d.modal.open && d.modal.kind == modalExport && d.modal.exportBusy
 	}
-	d.setToast("正在导出 " + n.entry.Name + " …")
+	d.setToast("正在导出 " + entry.Name + " …")
 	go func() {
-		defer func() { d.exportCancel = nil }()
-		progress := func() {
-			d.postToUI(func() {
-				if d.modal.open && d.modal.kind == modalExport && d.modal.exportBusy {
-					d.modal.exportDone++
-					if d.modal.exportDone%200 == 0 {
-						invalidatePopup(d.modal.hwnd, nil)
+		defer cancel()
+		secrets, err := live.creds.Resolve(ctx, target.CredentialRef)
+		count, size := 0, int64(0)
+		if err == nil {
+			readHeader := func() ([]string, error) {
+				return streamRelationHeader(ctx, target, secrets, qualified)
+			}
+			progress := 0
+			stream := func(fn func([]string, []string) error) (int, error) {
+				onRow := func(cols, row []string) error {
+					progress++
+					if progress%200 == 0 {
+						count := progress
+						d.postToUI(func() {
+							if active() {
+								d.modal.exportDone = count
+								invalidatePopup(d.modal.hwnd, nil)
+							}
+						})
 					}
+					return fn(cols, row)
 				}
-			})
+				if target.Driver == core.DriverMSSQL {
+					return mssql.New().StreamQuery(ctx, target, secrets, base, onRow)
+				}
+				return postgres.New().StreamQuery(ctx, target, secrets, base, onRow)
+			}
+			count, err = writeRelationExport(ctx, path, entry, opts, dialect, readHeader, stream)
 		}
-		openStream := func(fn func([]string, []string) error) (int, error) {
-			wrapped := func(cols, row []string) error {
-				progress()
-				return fn(cols, row)
-			}
-			fn = wrapped
-			if target.Driver == core.DriverMSSQL {
-				a := mssql.New()
-				defer a.Close()
-				return a.StreamQuery(ctx, target, secrets, base, fn)
-			}
-			a := postgres.New()
-			defer func() { _ = a.Close(context.Background()) }()
-			return a.StreamQuery(ctx, target, secrets, base, fn)
-		}
-		header, err := d.streamHeader(ctx, target, secrets, dialect, qualified, base)
-		if err != nil {
-			d.postToUI(func() { d.setToast("导出失败：" + err.Error()) })
-			return
-		}
-		written, werr := 0, error(nil)
-		switch opts.Format {
-		case "csv":
-			f, ferr := os.Create(path)
-			if ferr != nil {
-				werr = ferr
-				break
-			}
-			w := datatransfer.NewCSVWriter(f, opts.delim(), opts.CSVBOM)
-			first := true
-			written, werr = openStream(func(cols []string, row []string) error {
-				if first {
-					first = false
-					if err := w.WriteRow(cols); err != nil {
-						return err
-					}
-				}
-				if opts.CSVNull {
-					for i, v := range row {
-						if v == "" {
-							row[i] = "NULL"
-						}
-					}
-				}
-				return w.WriteRow(row)
-			})
-			if werr == nil {
-				werr = w.Flush()
-			}
-			f.Close()
-		case "xlsx":
-			sheet := opts.SheetName
-			if strings.TrimSpace(sheet) == "" {
-				sheet = n.entry.Name
-			}
-			werr = datatransfer.WriteXLSXStream(path, sheet, header, func(emit func([]string) error) error {
-				_, err := openStream(func(_ []string, row []string) error { return emit(row) })
-				return err
-			})
-		default: // insert
-			insertDialect := opts.InsertDialect
-			if insertDialect == "" {
-				insertDialect = dialect
-			}
-			f, ferr := os.Create(path)
-			if ferr != nil {
-				werr = ferr
-				break
-			}
-			if opts.IncludeDDL {
-				defs := make([]string, 0, len(header))
-				for _, h := range header {
-					defs = append(defs, "  "+sqlident.QuoteIdent(insertDialect, h)+" TEXT")
-				}
-				fmt.Fprintf(f, "CREATE TABLE %s (\n%s\n);\nGO\n", sqlident.QuoteQualified(insertDialect, n.entry.Schema, n.entry.Name), strings.Join(defs, ",\n"))
-			}
-			batch := opts.InsertBatch
-			if batch < 1 {
-				batch = 100
-			}
-			buf := make([][]string, 0, batch)
-			flush := func() error {
-				for _, stmt := range datatransfer.BuildInsertBatches(insertDialect, n.entry.Schema, n.entry.Name, header, buf, datatransfer.BatchRowsForParams(len(header), insertDialect, batch)) {
-					if _, err := f.WriteString(stmt); err != nil {
-						return err
-					}
-				}
-				buf = buf[:0]
-				return nil
-			}
-			written, werr = openStream(func(_ []string, row []string) error {
-				buf = append(buf, append([]string(nil), row...))
-				if len(buf) >= batch {
-					return flush()
-				}
-				return nil
-			})
-			if werr == nil {
-				werr = flush()
-			}
-			f.Close()
-		}
-		size := int64(0)
-		if st, err := os.Stat(path); err == nil {
+		if st, e := os.Stat(path); e == nil && err == nil {
 			size = st.Size()
 		}
+		canceled := ctx.Err() == context.Canceled
 		d.postToUI(func() {
-			d.closeModal()
-			if werr != nil {
-				if ctx.Err() != nil {
-					d.setToast("导出已取消")
-					return
-				}
-				d.setToast("导出失败：" + werr.Error())
+			if d.exportEpoch != epoch {
 				return
 			}
-			if opts.Format == "xlsx" {
-				_, _ = written, size
+			if active() {
+				d.closeModal()
 			}
-			d.showFolderConfirm(path, fmt.Sprintf("已导出 %d 行到 %s（%.1f KB）", written, filepath.Base(path), float64(size)/1024))
+			if err != nil {
+				if canceled {
+					d.setToast("导出已取消")
+				} else {
+					d.setToast("导出失败：" + err.Error())
+				}
+				return
+			}
+			d.showFolderConfirm(path, fmt.Sprintf("已导出 %d 行到 %s（%.1f KB）", count, filepath.Base(path), float64(size)/1024))
 		})
 	}()
+}
+
+func writeRelationExport(ctx context.Context, path string, entry browse.ExplorerEntry, opts tableExportOptions, dialect string,
+	readHeader func() ([]string, error), stream func(func([]string, []string) error) (int, error)) (int, error) {
+	header, err := readHeader()
+	if err != nil {
+		return 0, err
+	}
+	file, err := os.CreateTemp(filepath.Dir(path), ".opstool-export-*.tmp")
+	if err != nil {
+		return 0, err
+	}
+	tempPath := file.Name()
+	defer os.Remove(tempPath)
+	var count int
+	if opts.Format == "xlsx" {
+		if err := file.Close(); err != nil {
+			return 0, err
+		}
+		sheet := firstNonEmpty(strings.TrimSpace(opts.SheetName), entry.Name)
+		err = datatransfer.WriteXLSXStream(tempPath, sheet, header, func(emit func([]string) error) error {
+			var streamErr error
+			count, streamErr = stream(func(_ []string, row []string) error { return emit(row) })
+			return streamErr
+		})
+	} else {
+		count, err = writeRelationExportRows(file, entry, opts, dialect, header, stream)
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+	}
+	if err != nil {
+		return 0, err
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if err := atomicfile.Replace(tempPath, path); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func writeRelationExportRows(file *os.File, entry browse.ExplorerEntry, opts tableExportOptions, dialect string,
+	header []string, stream func(func([]string, []string) error) (int, error)) (int, error) {
+	if opts.Format == "csv" {
+		w := datatransfer.NewCSVWriter(file, opts.delim(), opts.CSVBOM)
+		if err := w.WriteRow(header); err != nil {
+			return 0, err
+		}
+		count, err := stream(func(_ []string, row []string) error {
+			if opts.CSVNull {
+				for i, value := range row {
+					if value == "" {
+						row[i] = "NULL"
+					}
+				}
+			}
+			return w.WriteRow(row)
+		})
+		if err == nil {
+			err = w.Flush()
+		}
+		return count, err
+	}
+	if opts.Format != "insert" || entry.Kind == browse.ExplorerView {
+		return 0, fmt.Errorf("不支持的导出格式")
+	}
+	insertDialect := firstNonEmpty(opts.InsertDialect, dialect)
+	batch := opts.InsertBatch
+	if batch < 1 {
+		batch = 100
+	}
+	batch = datatransfer.BatchRowsForParams(len(header), insertDialect, batch)
+	buf := make([][]string, 0, batch)
+	flush := func() error {
+		for _, stmt := range datatransfer.BuildInsertBatches(insertDialect, entry.Schema, entry.Name, header, buf, batch) {
+			if _, err := file.WriteString(stmt); err != nil {
+				return err
+			}
+		}
+		buf = buf[:0]
+		return nil
+	}
+	count, err := stream(func(_ []string, row []string) error {
+		buf = append(buf, append([]string(nil), row...))
+		if len(buf) >= batch {
+			return flush()
+		}
+		return nil
+	})
+	if err == nil {
+		err = flush()
+	}
+	return count, err
 }
 
 // openExportDialog 打开导出配置弹窗。
@@ -232,7 +255,6 @@ func (d *nativeWindow) openExportDialog(n *explorerNode, format string) {
 	m.exportDialect = string(sqlident.Normalize(d.nodeDialect(n)))
 	m.exportBatch = 100
 	m.exportCSVNull = false
-	m.exportDDL = false
 	wapi.SendMessageW(m.edit, 0x000C, 0, 0)
 }
 
@@ -243,7 +265,10 @@ func (d *nativeWindow) paintExportDialog(dc uintptr, r wapi.RECT, p nativePainte
 	p.textLeft(dc, box(px(24), px(48), r.Right-px(48), px(20)), p.status, pal.Text3, m.subtitle)
 	m.searchRects = m.searchRects[:0]
 	// 格式胶囊
-	formats := []struct{ key, label string }{{"csv", "CSV"}, {"xlsx", "Excel (.xlsx)"}, {"insert", "INSERT SQL"}}
+	formats := []struct{ key, label string }{{"csv", "CSV"}, {"xlsx", "Excel (.xlsx)"}}
+	if m.exportNode.entry.Kind != browse.ExplorerView {
+		formats = append(formats, struct{ key, label string }{"insert", "INSERT SQL"})
+	}
 	x := int32(px(24))
 	for _, f := range formats {
 		w := textWidth(dc, p.status, f.label) + px(22)
@@ -268,6 +293,9 @@ func (d *nativeWindow) paintExportDialog(dc uintptr, r wapi.RECT, p nativePainte
 		y += px(28)
 		return r
 	}
+	if m.exportBusy {
+		p.textLeft(dc, box(px(24), px(154), r.Right-px(48), px(28)), p.status, pal.Text, fmt.Sprintf("正在导出，已读取 %d 行", m.exportDone))
+	}
 	limitLabel := "行数限制：不限"
 	if m.exportLimit > 0 {
 		limitLabel = fmt.Sprintf("行数限制：%d", m.exportLimit)
@@ -291,11 +319,6 @@ func (d *nativeWindow) paintExportDialog(dc uintptr, r wapi.RECT, p nativePainte
 	} else {
 		row("目标方言：" + strings.ToUpper(m.exportDialect))
 		row(fmt.Sprintf("每批合并行数：%d", m.exportBatch))
-		ddl := "生成前导 CREATE TABLE：关"
-		if m.exportDDL {
-			ddl = "生成前导 CREATE TABLE：开"
-		}
-		row(ddl)
 	}
 	p.textLeft(dc, box(px(24), r.Bottom-px(110), r.Right-px(48), px(40)), p.status, pal.Text3,
 		"保存路径在点击开始后选择；导出在后台流式执行，可继续使用编辑器。")
@@ -315,8 +338,8 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 	m := &d.modal
 	if inside(m.noRect, x, y) {
 		if m.exportBusy {
-			if d.exportCancel != nil {
-				d.exportCancel()
+			if m.onCancel != nil {
+				m.onCancel()
 			}
 			d.closeModal()
 			return
@@ -326,6 +349,9 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 	}
 	if inside(m.okRect, x, y) {
 		d.startExportDialog()
+		return
+	}
+	if m.exportBusy {
 		return
 	}
 	idx := -1
@@ -338,8 +364,11 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 	if idx < 0 {
 		return
 	}
-	// 前 3 个是格式胶囊。
-	if idx < 3 {
+	formatCount := 3
+	if m.exportNode.entry.Kind == browse.ExplorerView {
+		formatCount = 2
+	}
+	if idx < formatCount {
 		switch idx {
 		case 0:
 			m.exportFormat = "csv"
@@ -351,7 +380,7 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 		invalidatePopup(m.hwnd, nil)
 		return
 	}
-	opt := idx - 3
+	opt := idx - formatCount
 	limitCycle := []int{0, 1000, 10000, 100000}
 	switch m.exportFormat {
 	case "csv":
@@ -412,8 +441,6 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 			default:
 				m.exportBatch = 100
 			}
-		case 3:
-			m.exportDDL = !m.exportDDL
 		}
 	}
 	invalidatePopup(m.hwnd, nil)
@@ -422,7 +449,7 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 // startExportDialog 选择路径并启动导出。
 func (d *nativeWindow) startExportDialog() {
 	m := d.modal
-	if m.exportNode == nil {
+	if m.exportNode == nil || m.exportBusy || d.live == nil {
 		return
 	}
 	ext := ".csv"
@@ -438,15 +465,14 @@ func (d *nativeWindow) startExportDialog() {
 		return
 	}
 	ctx, cancel := context.WithCancel(d.live.ctx)
-	d.exportCancel = cancel
 	opts := tableExportOptions{
 		Format: m.exportFormat, Where: where, Limit: m.exportLimit,
 		CSVBOM: m.exportBOM, CSVDelim: m.exportDelim, CSVNull: m.exportCSVNull,
 		SheetName: m.exportNode.entry.Name, InsertDialect: m.exportDialect,
-		InsertBatch: m.exportBatch, IncludeDDL: m.exportDDL,
+		InsertBatch: m.exportBatch,
 	}
 	m.exportBusy = true
-	m.onCancel = d.exportCancel
+	m.onCancel = cancel
 	invalidatePopup(m.hwnd, nil)
-	d.exportTableWithOptions(m.exportNode, opts, path, ctx)
+	d.exportTableWithOptions(m.exportNode, opts, path, ctx, cancel)
 }

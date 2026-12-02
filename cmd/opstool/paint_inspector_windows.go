@@ -126,7 +126,7 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		return
 	}
 	if d.deps.Active {
-		sectionTitle("依赖关系 · " + d.deps.Object)
+		sectionTitle(condStr(d.deps.ForeignKeys, "外键关系 · ", "依赖关系 · ") + d.deps.Object)
 		// 顶部动作：刷新 / 复制 Markdown
 		btnW := px(58)
 		copyR := box(r.Right-px(16)-btnW, r.Top+px(45), btnW, px(22))
@@ -142,7 +142,7 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		}
 		d.hits.addFocus(refreshR, act("deps-refresh", d.deps.NodeID, 0), "刷新依赖关系")
 		d.hits.addFocus(copyR, act("deps-copy", d.deps.NodeID, 0), "复制依赖清单 Markdown")
-		drawDep := func(title string, rows []dependencyRow, empty string) {
+		drawDep := func(title, side string, rows []dependencyRow, empty string) {
 			p.textLeft(dc, box(x, y, innerW, px(20)), p.tableHead, c.Muted, title)
 			y += px(24)
 			if len(rows) == 0 {
@@ -161,7 +161,11 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 					aaFillRoundRect(dc, p, card, px(5), c.Hover)
 				}
 				p.textLeft(dc, box(card.Left+px(8), card.Top, innerW-px(16), px(24)), p.body, c.Text, row.Name)
-				d.hits.addFocus(card, act("dep-open", row.Name, 0), "查看 "+row.Name)
+				if d.deps.ForeignKeys {
+					d.hits.addFocus(card, act("dep-open-fk", side, i), "定位 "+row.Name)
+				} else {
+					d.hits.addFocus(card, act("dep-open", row.Name, 0), "查看 "+row.Name)
+				}
 				if row.Type != "" {
 					p.textRight(dc, box(card.Left, card.Top, innerW-px(8), px(24)), p.status, c.Muted, row.Type)
 				}
@@ -172,9 +176,9 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 			p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, "正在读取依赖关系…")
 			y += px(24)
 		}
-		drawDep("被谁引用（Referenced By）", d.deps.ReferencedBy, "无引用对象")
+		drawDep("被谁引用（Referenced By）", "in", d.deps.ReferencedBy, "没有可见的引用对象")
 		y += px(8)
-		drawDep("依赖了谁（Depends On）", d.deps.DependsOn, "无依赖对象")
+		drawDep("依赖了谁（Depends On）", "out", d.deps.DependsOn, "没有可见的依赖对象")
 		if d.deps.Message != "" {
 			p.textLeft(dc, box(x, y, innerW, px(20)), p.status, c.Muted, d.deps.Message)
 		}

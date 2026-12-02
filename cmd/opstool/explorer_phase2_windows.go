@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/wapi/wutil"
@@ -216,62 +215,6 @@ func resultCellTextStatic(res *resultSnapshot, idx int, key string) string {
 		return ""
 	}
 	return res.rows[idx][key]
-}
-
-// exportSchemaDDL 从已加载的表节点生成 CREATE TABLE 脚本并保存。
-func (d *nativeWindow) exportSchemaDDL(n *explorerNode) {
-	s := d.app.currentSession()
-	if s == nil {
-		d.setToast("请先打开查询标签")
-		return
-	}
-	dialect := d.nodeDialect(n)
-	var b strings.Builder
-	count := 0
-	for _, node := range s.explorer.nodes {
-		if node.entry.Kind != browse.ExplorerTable {
-			continue
-		}
-		if n.asset != "" && node.asset != n.asset {
-			continue
-		}
-		if n.entry.Database != "" && node.entry.Database != n.entry.Database {
-			continue
-		}
-		if n.entry.Schema != "" && node.entry.Schema != n.entry.Schema {
-			continue
-		}
-		cols := []string{}
-		for _, child := range node.children {
-			cn := s.explorer.nodes[child]
-			if cn == nil || cn.entry.Kind != browse.ExplorerColumn {
-				continue
-			}
-			typ := strings.TrimSpace(cn.entry.Detail)
-			if typ == "" {
-				typ = "TEXT"
-			}
-			cols = append(cols, "  "+sqlident.QuoteIdent(dialect, cn.entry.Name)+" "+typ)
-		}
-		if len(cols) == 0 {
-			cols = append(cols, "  "+sqlident.QuoteIdent(dialect, "id")+" BIGINT")
-		}
-		b.WriteString("CREATE TABLE " + sqlident.QuoteQualified(dialect, node.entry.Schema, node.entry.Name) + " (\n" + strings.Join(cols, ",\n") + "\n);\n\n")
-		count++
-	}
-	if count == 0 {
-		d.setToast("当前分支没有可导出的表（请先展开表节点）")
-		return
-	}
-	path := d.saveFileDialog("导出表结构", "schema-"+time.Now().Format("20060102")+".sql")
-	if path == "" {
-		return
-	}
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
-		d.setToast("导出失败：" + err.Error())
-		return
-	}
-	d.setToast(fmt.Sprintf("已导出 %d 张表结构", count))
 }
 
 var _ = wapi.RECT{}

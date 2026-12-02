@@ -23,83 +23,105 @@ import (
 	"opstool/internal/core/sqlident"
 )
 
-// streamNodeRows 在后台用游标读取节点目标上的查询结果。
-func (d *nativeWindow) streamNodeRows(ctx context.Context, n *explorerNode, query string, fn func(cols, row []string) error) error {
-	if d.live == nil || n == nil {
-		return fmt.Errorf("无活动连接")
+func (d *nativeWindow) nodeReadTarget(n *explorerNode) (core.Target, bool) {
+	if d.live == nil || d.live.assets == nil || d.live.creds == nil || n == nil {
+		return core.Target{}, false
 	}
 	rec, ok := d.live.assets.Get(core.AssetID(n.asset))
 	if !ok {
-		return fmt.Errorf("连接不存在")
+		return core.Target{}, false
 	}
 	target := rec.Target()
 	if n.entry.Database != "" {
 		target.Database = n.entry.Database
 	}
-	secrets, err := d.live.creds.Resolve(ctx, rec.CredentialRef)
+	target.ReadOnly = true
+	return target, true
+}
+
+// streamNodeRows 在已经确认的节点目标上读取结果。
+func (d *nativeWindow) streamNodeRows(ctx context.Context, n *explorerNode, query string, fn func(cols, row []string) error) error {
+	target, ok := d.nodeReadTarget(n)
+	if !ok {
+		return fmt.Errorf("无活动连接")
+	}
+	return d.live.streamCatalogRows(ctx, target, query, fn)
+}
+
+func (live *liveWorkbench) streamCatalogRows(ctx context.Context, target core.Target, query string, fn func(cols, row []string) error) error {
+	secrets, err := live.creds.Resolve(ctx, target.CredentialRef)
 	if err != nil {
 		return err
 	}
 	if target.Driver == core.DriverMSSQL {
-		a := mssql.New()
-		defer a.Close()
-		_, err := a.StreamQuery(ctx, target, secrets, query, fn)
+		_, err := mssql.New().StreamQuery(ctx, target, secrets, query, fn)
 		return err
 	}
-	a := postgres.New()
-	defer func() { _ = a.Close(context.Background()) }()
-	_, err = a.StreamQuery(ctx, target, secrets, query, fn)
+	_, err = postgres.New().StreamQuery(ctx, target, secrets, query, fn)
 	return err
 }
 
-// generateCallWithParams 查询真实参数并生成调用骨架。
+// generateCallWithParams 按目录身份查询参数并生成调用草稿。
 func (d *nativeWindow) generateCallWithParams(n *explorerNode) {
 	if n == nil {
 		return
 	}
-	dialect := d.nodeDialect(n)
-	sql := sqlident.ParameterSQL(dialect, n.entry.Schema, n.entry.Name)
+	if !d.hasSQLExplorer() || n.entry.OID == 0 {
+		d.setToast("需从已连接的对象目录读取参数")
+		return
+	}
+	node := *n
+	target, ok := d.nodeReadTarget(&node)
+	if !ok {
+		d.setToast("连接不可用")
+		return
+	}
+	live := d.live
+	dialect := sqlident.Normalize(string(target.Driver))
+	sql := routineCatalogSQL(dialect, node.entry)
+	key := d.routineHistoryKey(&node)
+	source := d.app.currentSession()
+	ctx, cancel := context.WithTimeout(d.live.ctx, 25*time.Second)
 	d.setToast("正在读取参数元数据…")
 	go func() {
-		var params []sqlident.Param
-		err := d.streamNodeRows(d.live.ctx, n, sql, func(cols, row []string) error {
-			p := sqlident.Param{}
-			for i, c := range cols {
-				if i >= len(row) {
-					continue
-				}
-				lc := strings.ToLower(c)
-				switch {
-				case strings.Contains(lc, "name"):
-					p.Name = row[i]
-				case strings.Contains(lc, "type"):
-					p.Type = row[i]
-				case strings.Contains(lc, "output"), strings.Contains(lc, "mode"), strings.Contains(lc, "in_out"):
-					p.Output = strings.Contains(strings.ToUpper(row[i]), "OUT")
-				}
+		defer cancel()
+		var params []routineParameter
+		var kind string
+		err := live.streamCatalogRows(ctx, target, sql, func(_ []string, row []string) error {
+			if len(row) != 4 {
+				return fmt.Errorf("参数目录没有返回完整身份")
 			}
-			if p.Name != "" && p.Name != "@RETURN_VALUE" {
-				params = append(params, p)
+			kind = strings.TrimSpace(row[0])
+			if row[2] != "" {
+				params = append(params, routineParameter{name: row[1], typ: row[2], mode: row[3]})
 			}
 			return nil
 		})
 		d.postToUI(func() {
+			if d.app.currentSession() != source || d.app.module != moduleSQL || key != d.routineHistoryKey(&node) {
+				return
+			}
 			if err != nil {
 				d.setToast("读取参数失败：" + err.Error())
 				return
 			}
-			isProc := n.entry.Kind == browse.ExplorerProcedure
-			text := sqlident.CallTemplate(dialect, n.entry.Schema, n.entry.Name, params, isProc)
-			d.newExplorerQuery(n.asset, n.entry.Database, "调用 "+n.entry.Name, text)
-			d.setToast(fmt.Sprintf("已生成调用骨架（%d 个参数）", len(params)))
+			if kind == "" {
+				d.setToast("无法读取对象参数，请刷新目录")
+				return
+			}
+			text, _, invocation := routineTemplate(dialect, node.entry, kind, params)
+			s := d.newExplorerQuery(node.asset, node.entry.Database, "调用 "+node.entry.Name, text)
+			s.routine = &routineDraft{node: node, key: key, invocation: invocation}
+			d.setToast(fmt.Sprintf("已生成调用草稿（%d 个参数）", len(params)))
 		})
 	}()
 }
 
 // dependencyRow 依赖项。
 type dependencyRow struct {
-	Type string
-	Name string
+	Type     string
+	Name     string
+	Relation browse.ExplorerEntry
 }
 
 type dependencyState struct {
@@ -113,14 +135,21 @@ type dependencyState struct {
 	ReferencedBy []dependencyRow
 	DependsOn    []dependencyRow
 	Message      string
+	ForeignKeys  bool
+	epoch        uint64
 }
 
 // fetchDependencies 双向依赖并写入右侧详情栏。
 func (d *nativeWindow) fetchDependencies(n *explorerNode) {
-	if n == nil {
+	if n == nil || !d.hasSQLExplorer() {
+		d.setToast("需连接数据库以读取依赖")
 		return
 	}
-	d.deps = dependencyState{Active: true, Loading: true, Object: n.label,
+	node := *n
+	n = &node
+	d.dependencyEpoch++
+	epoch := d.dependencyEpoch
+	d.deps = dependencyState{Active: true, Loading: true, Object: n.label, epoch: epoch,
 		NodeID: n.id, AssetID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
 	d.app.inspector = true
 	d.relayout()
@@ -165,6 +194,9 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 			}
 		}
 		d.postToUI(func() {
+			if !d.deps.Active || d.deps.epoch != epoch {
+				return
+			}
 			d.deps.Loading = false
 			d.deps.ReferencedBy = referenced
 			d.deps.DependsOn = depends

@@ -36,7 +36,7 @@ const explorerRoutines = `
 
 const explorerTriggers = `
  SELECT t.oid, t.tgname::text, n.nspname::text, c.relname::text, 'trigger',
-        c.relkind::text, '', pg_catalog.pg_get_triggerdef(t.oid),
+        c.relkind::text, t.tgenabled::text, pg_catalog.pg_get_triggerdef(t.oid),
         COALESCE(pg_catalog.obj_description(t.oid, 'pg_trigger'), ''), c.oid
  FROM pg_catalog.pg_trigger t
  JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
@@ -196,6 +196,10 @@ func (a *Adapter) exploreDatabase(ctx context.Context, target core.Target, secre
 	if req.Kind == browse.ExplorerPartition {
 		schema = "" // A partition can live in another schema.
 	}
+	order, outputOrder := "ns, name, kind, parent, signature, oid", "p.ns, p.name, p.kind, p.parent, p.signature, p.oid"
+	if req.Descending {
+		order, outputOrder = "ns, name DESC, kind, parent, signature, oid", "p.ns, p.name DESC, p.kind, p.parent, p.signature, p.oid"
+	}
 	var out []browse.ExplorerEntry
 	err := a.withConn(ctx, useDatabase(target, parent.Database), secrets, parent.Database, func(conn *pgx.Conn) error {
 		args := []any{string(req.Kind), schema, relation, req.Search, page.Limit, page.Offset}
@@ -211,11 +215,11 @@ func (a *Adapter) exploreDatabase(ctx context.Context, target core.Target, secre
 				  AND ($3 = '' OR parent = $3)
 				  AND ($4 = '' OR strpos(lower(name), lower($4)) > 0)
 			), paged AS (
-				SELECT * FROM filtered ORDER BY ns, name, kind, parent, signature, oid LIMIT $5 OFFSET $6
+				SELECT * FROM filtered ORDER BY `+order+` LIMIT $5 OFFSET $6
 			)
 			SELECT p.oid, p.name, p.ns, p.parent, p.kind, p.relkind, p.signature, p.detail, p.comment, p.parent_oid, t.total
 			FROM (SELECT count(*) AS total FROM filtered) t LEFT JOIN paged p ON true
-			ORDER BY p.ns, p.name, p.kind, p.parent, p.signature, p.oid`,
+			ORDER BY `+outputOrder,
 			args...)
 		if err != nil {
 			return err
@@ -233,6 +237,20 @@ func (a *Adapter) exploreDatabase(ctx context.Context, target core.Target, secre
 					RelationKind: postgresObjectKind(*relkind), Signature: *sig, Detail: *detail, Comment: *comment}
 				if parentOID != nil {
 					entry.ParentOID = *parentOID
+				}
+				if entry.Kind == browse.ExplorerTrigger {
+					entry.ParentSchema = entry.Schema
+					switch entry.Signature {
+					case "O":
+						entry.TriggerStatus = "已启用"
+					case "D":
+						entry.TriggerStatus = "已禁用"
+					case "R":
+						entry.TriggerStatus = "仅复制模式启用"
+					case "A":
+						entry.TriggerStatus = "始终启用"
+					}
+					entry.Signature = ""
 				}
 				out = append(out, entry)
 			}
@@ -299,7 +317,7 @@ func explorerDefinition(ctx context.Context, conn *pgx.Conn, e browse.ExplorerEn
 			source = "CREATE " + label + " " + qualified + " AS\n" + source
 		}
 	case browse.ExplorerTable, browse.ExplorerPartition:
-		source, err = explorerTableDDL(ctx, conn, e, qualified)
+		source, err = explorerTableDDL(ctx, conn, e, qualified, false)
 	case browse.ExplorerSequence, browse.ExplorerTrigger:
 		rows, queryErr := conn.Query(ctx, `SELECT detail FROM (`+explorerListSQL(e.Kind)+`)
 			AS entries(oid, name, ns, parent, kind, relkind, signature, detail, comment, parent_oid)
@@ -323,7 +341,12 @@ func explorerDefinition(ctx context.Context, conn *pgx.Conn, e browse.ExplorerEn
 	return strings.TrimRight(strings.TrimSpace(source), ";") + ";\n", nil
 }
 
-func explorerTableDDL(ctx context.Context, conn *pgx.Conn, e browse.ExplorerEntry, qualified string) (string, error) {
+type explorerDDLReader interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func explorerTableDDL(ctx context.Context, conn explorerDDLReader, e browse.ExplorerEntry, qualified string, deferForeignKeys bool) (string, error) {
 	var kind, persistence, partitionKey, partitionOf, tableComment string
 	err := conn.QueryRow(ctx, `SELECT c.relkind::text, c.relpersistence::text,
 		COALESCE(pg_catalog.pg_get_partkeydef(c.oid), ''),
@@ -392,7 +415,7 @@ func explorerTableDDL(ctx context.Context, conn *pgx.Conn, e browse.ExplorerEntr
 		return "", err
 	}
 	rows, err = conn.Query(ctx, `SELECT pg_catalog.format('CONSTRAINT %I %s', conname, pg_catalog.pg_get_constraintdef(oid))
-		FROM pg_catalog.pg_constraint WHERE conrelid=$1 AND conislocal ORDER BY conname`, e.OID)
+		FROM pg_catalog.pg_constraint WHERE conrelid=$1 AND conislocal AND (NOT $2 OR contype <> 'f') ORDER BY conname`, e.OID, deferForeignKeys)
 	if err != nil {
 		return "", err
 	}

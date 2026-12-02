@@ -183,7 +183,7 @@ func TestExplorerChildEntriesRetainParentOID(t *testing.T) {
 		response explorerPageResponse
 		read     func(context.Context, *Adapter, *sql.DB, browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging, error)
 	}{
-		{name: "trigger", response: explorerPageResponse{columns: []string{"name", "object_id", "parent", "parent_oid", "total"}, values: [][]driver.Value{{"trg", int64(77), "items", int64(42), int64(1)}}},
+		{name: "trigger", response: explorerPageResponse{columns: []string{"name", "object_id", "parent", "parent_oid", "parent_schema", "is_disabled", "total"}, values: [][]driver.Value{{"trg", int64(77), "items", int64(42), "base_schema", true, int64(1)}}},
 			read: func(ctx context.Context, a *Adapter, db *sql.DB, req browse.ExplorerRequest) ([]browse.ExplorerEntry, core.Paging, error) {
 				return a.triggers(ctx, db, req, 10, 0)
 			}},
@@ -212,6 +212,9 @@ func TestExplorerChildEntriesRetainParentOID(t *testing.T) {
 			if entries[0].ParentOID != parent.OID {
 				t.Fatalf("parent OID lost: %+v", entries[0])
 			}
+			if tc.name == "trigger" && (entries[0].ParentSchema != "base_schema" || entries[0].TriggerStatus != "已禁用") {
+				t.Fatalf("trigger metadata lost: %+v", entries[0])
+			}
 			recreated := entries[0]
 			recreated.ParentOID++
 			if entries[0].CatalogKey("asset") == recreated.CatalogKey("asset") {
@@ -229,8 +232,8 @@ func TestExplorerChildEntriesRetainParentOID(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			connector := &explorerPageConnector{responses: []explorerPageResponse{{
-				columns: []string{"name", "object_id", "parent", "parent_oid", "total"},
-				values:  [][]driver.Value{{"trg", int64(77), tc.parent, tc.parentOID, int64(1)}},
+				columns: []string{"name", "object_id", "parent", "parent_oid", "parent_schema", "is_disabled", "total"},
+				values:  [][]driver.Value{{"trg", int64(77), tc.parent, tc.parentOID, "dbo", false, int64(1)}},
 			}}}
 			db := sql.OpenDB(connector)
 			defer db.Close()

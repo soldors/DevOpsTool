@@ -1342,10 +1342,17 @@ func (d *nativeWindow) dispatch(a action) {
 		d.relayout()
 		d.saveUIConfig()
 		return
+	case "dep-open-fk":
+		d.openForeignKeyRelation(a.a, a.n)
+		return
 	case "deps-refresh":
 		if s := d.app.currentSession(); s != nil {
 			if n := s.explorer.nodes[a.a]; n != nil {
-				d.fetchDependencies(n)
+				if d.deps.ForeignKeys {
+					d.fetchForeignKeyRelations(s, n)
+				} else {
+					d.fetchDependencies(n)
+				}
 			}
 		}
 		return
@@ -1787,6 +1794,11 @@ func (d *nativeWindow) newSession() {
 	if s := d.app.currentSession(); s != nil {
 		assetID, browseID = s.assetID, s.browse
 		queryDatabase = s.queryDatabase
+		if d.live != nil {
+			if record, ok := d.connections().Get(assetID); ok && record.Database != "" {
+				queryDatabase = record.Database
+			}
+		}
 	}
 	s := &session{
 		id: id, name: d.nextQueryTabTitle() + ".sql",

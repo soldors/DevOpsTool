@@ -644,6 +644,15 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		d.setToast("当前对象没有可读取的定义")
 		return
 	}
+	if command == "read-definition" {
+		s := d.newExplorerQuery(n.asset, n.entry.Database, "定义 "+n.entry.Name, text)
+		s.definitionReadOnly = true
+		if pane := d.panes[s.id]; pane != nil {
+			pane.SetReadOnly(true)
+		}
+		d.setToast("已打开只读定义")
+		return
+	}
 	if command == "source" {
 		text = sqlident.NormalizeCreateAlter(d.nodeDialect(n), text)
 		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
@@ -657,7 +666,7 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		return r
 	}, n.entry.Name)
 	path := wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner: d.hwnd, Title: "导出表结构", DefFileName: "DDL-" + name + ".sql", DefExt: "sql",
+		HwndOwner: d.hwnd, Title: "导出对象定义", DefFileName: "DDL-" + name + ".sql", DefExt: "sql",
 		Filters: []string{"SQL 文件 (*.sql)", "*.sql"},
 		Flags:   wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
 	})
@@ -665,9 +674,9 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		return
 	}
 	if err := writeExplorerDefinition(path, text); err != nil {
-		d.setToast("导出表结构失败，请检查文件是否被占用或目录是否可写")
+		d.setToast("导出定义失败，请检查文件是否被占用或目录是否可写")
 	} else {
-		d.setToast("已导出表结构")
+		d.setToast("已导出对象定义")
 	}
 }
 

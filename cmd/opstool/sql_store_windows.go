@@ -40,7 +40,7 @@ func (d *nativeWindow) loadSQLStores() {
 			s.explorer.hist = append(s.explorer.hist, explorerHistoryEntry{
 				id: h.ID, label: firstNonEmpty(h.TabTitle, summarizeSQL(h.SQL)), sql: h.SQL, at: h.ExecutedAt,
 				status: st, durationMs: h.DurationMs, rows: h.RowCount, affected: h.AffectedRows,
-				connID: h.ConnID, connName: h.ConnName, database: h.Database, dialect: h.Dialect, errorMsg: h.ErrorMsg,
+				connID: h.ConnID, connName: h.ConnName, database: h.Database, dialect: h.Dialect, errorMsg: h.ErrorMsg, routineKey: h.RoutineKey,
 			})
 		}
 	}
@@ -165,6 +165,11 @@ func (d *nativeWindow) beginSQLHistory(s *session, sql string) {
 	}
 	s.runSQL = sql
 	s.runStartedAt = time.Now()
+	s.runRoutineKey = ""
+	if r := s.routine; r != nil && s.assetID == r.node.asset && s.queryDatabase == r.node.entry.Database &&
+		r.key != "" && r.key == d.routineHistoryKey(&r.node) && r.invocation != nil && r.invocation.MatchString(normalizeRoutineStatement(sql)) {
+		s.runRoutineKey = r.key
+	}
 }
 
 // finishSQLHistory 在成功/失败/取消/只读拦截终态写回一条完整历史。
@@ -176,8 +181,8 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 	if sqlText == "" {
 		return
 	}
-	started := s.runStartedAt
-	s.runSQL, s.runStartedAt = "", time.Time{}
+	started, routineKey := s.runStartedAt, s.runRoutineKey
+	s.runSQL, s.runStartedAt, s.runRoutineKey = "", time.Time{}, ""
 	status := sqlstore.HistorySuccess
 	errMsg := strings.TrimSpace(e.message)
 	if e.diagnostic != nil && e.diagnostic.Message != "" {
@@ -238,7 +243,7 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 		ID: fmt.Sprintf("h-%d", now.UnixNano()), ExecutedAt: now,
 		ConnID: s.assetID, ConnName: d.nodeAssetName(s.assetID), Database: s.queryDatabase,
 		SQL: sqlText, Status: status, DurationMs: durationMs, RowCount: rows,
-		AffectedRows: affected, ErrorMsg: errMsg, TabTitle: s.name,
+		AffectedRows: affected, ErrorMsg: errMsg, TabTitle: s.name, RoutineKey: routineKey,
 	}
 	if a := d.app.assetFor(s.assetID); a != nil {
 		entry.Dialect = strings.ToLower(a.driver)
@@ -250,7 +255,7 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 		id: entry.ID, label: firstNonEmpty(s.name, summarizeSQL(sqlText)), sql: sqlText, at: now,
 		status: entry.Status, durationMs: entry.DurationMs, rows: entry.RowCount,
 		connID: entry.ConnID, connName: entry.ConnName, database: entry.Database,
-		dialect: entry.Dialect, errorMsg: entry.ErrorMsg,
+		dialect: entry.Dialect, errorMsg: entry.ErrorMsg, routineKey: entry.RoutineKey,
 	}
 	for _, sess := range d.app.sessions {
 		if sess == nil {

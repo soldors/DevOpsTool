@@ -43,6 +43,10 @@ func (d *nativeWindow) runCurrent() {
 	if s == nil {
 		return
 	}
+	if s.definitionReadOnly {
+		d.setToast("定义为只读查看，可另开草稿编辑")
+		return
+	}
 	if d.app.runningSession != -1 {
 		d.setToast("已有查询在运行，请先等待或停止。")
 		d.invalidate()
@@ -231,6 +235,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 		// 记入历史
 		d.addHistoryFor(s, e)
+		d.finishMaintenance(s, e)
 		if s.closeAfterRun {
 			d.removeQuerySession(index)
 			return

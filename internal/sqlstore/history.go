@@ -37,6 +37,7 @@ type SQLHistoryEntry struct {
 	AffectedRows int64         `json:"affected_rows"`
 	ErrorMsg     string        `json:"error_msg,omitempty"`
 	TabTitle     string        `json:"tab_title,omitempty"`
+	RoutineKey   string        `json:"routine_key,omitempty"`
 }
 
 const (
