@@ -1,0 +1,121 @@
+{
+  "Tool": "hy4-windows-verification",
+  "Version": "1.1.0",
+  "GeneratedAt": "2026-12-01T13:41:08.4840466+08:00",
+  "Mode": "quick",
+  "Render": "gdi",
+  "SkipDesktop": false,
+  "Candidate": {
+    "Head": "758d4724d4d7c135131e2217373077b5db57ee3f",
+    "Resolved": "758d4724d4d7c135131e2217373077b5db57ee3f",
+    "Short": "758d4724",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\review-c5a58a3b\\baseline-inventory-review\\candidate",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T13:41:05.8224037+08:00"
+    }
+  },
+  "Baseline": {
+    "Head": "7d997b1a1744c31d2cb4a5d13476bacccf9e2fd3",
+    "Resolved": "7d997b1a1744c31d2cb4a5d13476bacccf9e2fd3",
+    "Short": "7d997b1a",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\review-c5a58a3b\\baseline-inventory-review\\baseline",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T13:41:06.0030501+08:00"
+    }
+  },
+  "Selection": {
+    "Mode": "quick",
+    "Explicit": false,
+    "Count": 1,
+    "Tests": [
+      "TestNativeCommon"
+    ]
+  },
+  "Discovery": {
+    "Ok": true,
+    "ExitCode": 0,
+    "Listed": 1
+  },
+  "CandidateRuns": [
+    {
+      "Chunk": 1,
+      "Count": 1,
+      "Pid": 50240,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": false,
+      "TimedOut": false,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\before\\inventory\\candidate\\chunk-01.jsonl"
+    }
+  ],
+  "BaselineRuns": [
+    {
+      "Chunk": 1,
+      "Count": 1,
+      "Pid": 37876,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "PackageFail": false,
+      "TimedOut": false,
+      "Infra": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\before\\inventory\\baseline\\chunk-01.jsonl"
+    }
+  ],
+  "CandidateStatus": {
+    "TestNativeCommon": "pass"
+  },
+  "BaselineStatus": {
+    "TestNativeCommon": "pass"
+  },
+  "CoreInternal": null,
+  "Vet": null,
+  "Build": null,
+  "Rerun": [],
+  "Reconcile": {
+    "CommonFailures": [],
+    "CommonHangs": [],
+    "CommonOtherBad": [],
+    "CandidateOnly": [],
+    "BaselineOnly": [],
+    "NotRun": [],
+    "Unstable": [],
+    "CandidateBadCount": 0
+  },
+  "Unverified": [],
+  "GateDecision": {
+    "Pass": true,
+    "ExitCode": 0,
+    "Reasons": []
+  }
+}

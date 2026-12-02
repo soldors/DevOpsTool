@@ -1,0 +1,139 @@
+{
+  "Tool": "hy4-m6-closeout",
+  "GeneratedAt": "2026-12-01T15:02:48.3817861+08:00",
+  "Branch": "codex/deepseek-hy4-gate-closeout",
+  "Commit": "905cceda951ee3ade704856f89692a0f55a540e5",
+  "ProductSha": "f47561e0859496d959a83ebae748309044d149aa",
+  "BaselineHead": "f47561e0859496d959a83ebae748309044d149aa",
+  "MainSha": "704bae85cd72130faef63cc27c0397dbbb76351b",
+  "ExitCapture": {
+    "PS51Before": "chunk/internal/vet ExitCode=null, ExitConfirmed=false",
+    "PS7Before": "ExitCode real, confirmed=true",
+    "PS51After": "process, confirmed=true, cleanup=true",
+    "PS7After": "process, confirmed=true, cleanup=true"
+  },
+  "Inventory": {
+    "BeforeGate": 0,
+    "AfterGate": 1,
+    "BaselineOnly": "TestNativeOnlyInBaseline"
+  },
+  "Selftest": {
+    "PS7": "10/10",
+    "PS51": "10/10"
+  },
+  "GateRegression": {
+    "PS7": "7/7",
+    "PS51": "7/7"
+  },
+  "Quick": {
+    "Candidate": 15,
+    "Baseline": 15,
+    "CommonFailures": [
+      "TestD4HScrollHeaderHit",
+      "TestV34UIAObjectDetailLabel"
+    ],
+    "CandidateOnly": [],
+    "Gate": 1
+  },
+  "Full": {
+    "CandidateSelected": 1198,
+    "BaselineSelected": 1198,
+    "CommonFailures": [
+      "TestD28ClipboardFailRetry",
+      "TestD4HScrollHeaderHit",
+      "TestD8ReplaceSameNameRecord",
+      "TestDay26ResultRowCannotRetargetClickDuringRepaint",
+      "TestDay26ResultRowIgnoresStaleHits",
+      "TestDay26ResultShortcutRespectsFocus",
+      "TestDay28ResultArrowsFollowGridFocus",
+      "TestDay28ResultCopyMouseIdentity",
+      "TestN30MouseSelectedRowCopyAfterRepaint",
+      "TestNV31G10BrokenSSHConfigIsolation",
+      "TestNV31G59CloseAuditTempFiles",
+      "TestNV31G6BrokenSSHHealthyModules",
+      "TestNV31G7AuditFilterDetailCopy",
+      "TestSQLHistoryDetailWindowActions",
+      "TestTopBarModuleLabelsRenderInFull",
+      "TestV31LongLabelsAcrossModuleSwitch",
+      "TestV33SessionStableFocusRestore",
+      "TestV33TargetInfoKeepsFocus",
+      "TestV34CompactGrid",
+      "TestV34DarkGrid",
+      "TestV34HighDPIGridClip",
+      "TestV34MultiWindowHits",
+      "TestV34UIAObjectDetailLabel",
+      "TestV34WideTableReachable",
+      "TestV4ResultPaginationUsesVisibleRows"
+    ],
+    "CandidateOnly": [
+      "TestV17ClipboardRoundTrip"
+    ],
+    "BaselineOnly": [],
+    "Unstable": [
+      "TestV17ClipboardRoundTrip"
+    ],
+    "InternalCandidate": 1,
+    "InternalBaseline": 1,
+    "VetCandidate": 0,
+    "VetBaseline": 0,
+    "BuildExit": 0,
+    "BuildPass": true,
+    "Gate": 3
+  },
+  "Artifacts": [
+    {
+      "Arch": "x64",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\dist\\OpsTool-Demo-x64.exe",
+      "Fresh": true,
+      "Machine": "0x8664",
+      "ExpectedMachine": "0x8664",
+      "Length": 24205312,
+      "SHA256": "AA5075FA5F41DAC7C9AC289A966A2103A8D090304A27EDD3B9A442EB11E1F05F",
+      "LastWriteUtc": "2026-12-01T06:47:43.3209252Z",
+      "PreExistingSHA256": "AA5075FA5F41DAC7C9AC289A966A2103A8D090304A27EDD3B9A442EB11E1F05F"
+    },
+    {
+      "Arch": "x86",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\dist\\OpsTool-Demo-x86.exe",
+      "Fresh": true,
+      "Machine": "0x014C",
+      "ExpectedMachine": "0x014C",
+      "Length": 21872128,
+      "SHA256": "BFB69E4684B33F3D0EF7ECB25AA1F01FDC57C94D19C0ED4B64DD3E10663CD006",
+      "LastWriteUtc": "2026-12-01T06:47:43.6711699Z",
+      "PreExistingSHA256": "BFB69E4684B33F3D0EF7ECB25AA1F01FDC57C94D19C0ED4B64DD3E10663CD006"
+    }
+  ],
+  "Win7Artifacts": [
+    {
+      "Arch": "x64",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\dist\\win7\\OpsTool-Win7-x64.exe",
+      "Fresh": true,
+      "Machine": "0x8664",
+      "ExpectedMachine": "0x8664",
+      "Length": 24206336,
+      "SHA256": "6D85CB30FAC97BA571F307A84D2D1A47DC29CD2C131BF5B42B060C06EF6F3BEA",
+      "LastWriteUtc": "2026-12-01T06:51:40.5483937Z",
+      "PreExistingSHA256": "6D85CB30FAC97BA571F307A84D2D1A47DC29CD2C131BF5B42B060C06EF6F3BEA"
+    },
+    {
+      "Arch": "x86",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\dist\\win7\\OpsTool-Win7-x86.exe",
+      "Fresh": true,
+      "Machine": "0x014C",
+      "ExpectedMachine": "0x014C",
+      "Length": 21873664,
+      "SHA256": "BCEA8963644521ECE8967FE743BA539D3D666EA6A994C287F77B03D5CFE6D7D0",
+      "LastWriteUtc": "2026-12-01T06:51:40.8165851Z",
+      "PreExistingSHA256": "BCEA8963644521ECE8967FE743BA539D3D666EA6A994C287F77B03D5CFE6D7D0"
+    }
+  ],
+  "Unverified": [
+    "Win7 target machine",
+    "real interactive IME",
+    "RDP",
+    "real cross-monitor drag",
+    "real screen reader",
+    "forced system clipboard D4"
+  ]
+}

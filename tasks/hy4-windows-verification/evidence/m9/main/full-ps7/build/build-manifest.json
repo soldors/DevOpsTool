@@ -1,0 +1,66 @@
+{
+  "Tool": "hy4-build-acceptance",
+  "Version": "1.3.0",
+  "GeneratedAt": "2026-12-01T18:26:24.1479161+08:00",
+  "SourceSHA": "d6baac21e2554a158ed754cc89f17c707435a65a",
+  "ExpectedSha": "d6baac21e2554a158ed754cc89f17c707435a65a",
+  "ResolvedSha": "d6baac21e2554a158ed754cc89f17c707435a65a",
+  "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\main-candidate",
+  "BuildScript": "scripts/build.ps1",
+  "BuildArgs": "-GoExe C:\\Program Files\\Go\\bin\\go.exe -Arch all",
+  "GoExe": "C:\\Program Files\\Go\\bin\\go.exe",
+  "GoVersion": "go version go1.26.1 windows/amd64",
+  "Win7": false,
+  "BuildStartUtc": "2026-12-01T10:26:14.1046115Z",
+  "BuildEndUtc": "2026-12-01T10:26:21.2291751Z",
+  "BuildExit": 0,
+  "PreExisting": {},
+  "Artifacts": [
+    {
+      "Arch": "x64",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\main-candidate\\dist\\OpsTool-Demo-x64.exe",
+      "Fresh": true,
+      "Machine": "0x8664",
+      "ExpectedMachine": "0x8664",
+      "Length": 24337408,
+      "SHA256": "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340",
+      "LastWriteUtc": "2026-12-01T10:26:17.7869280Z",
+      "PreExistingSHA256": null
+    },
+    {
+      "Arch": "x86",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\main-candidate\\dist\\OpsTool-Demo-x86.exe",
+      "Fresh": true,
+      "Machine": "0x014C",
+      "ExpectedMachine": "0x014C",
+      "Length": 22014976,
+      "SHA256": "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED",
+      "LastWriteUtc": "2026-12-01T10:26:21.1902594Z",
+      "PreExistingSHA256": null
+    }
+  ],
+  "Smoke": [
+    {
+      "Arch": "x64",
+      "Pid": 51496,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "CleanupDone": true,
+      "TimedOut": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence-args\\main\\full-ps7\\build\\smoke-x64.log",
+      "Output": "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+    },
+    {
+      "Arch": "x86",
+      "Pid": 47412,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "CleanupDone": true,
+      "TimedOut": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence-args\\main\\full-ps7\\build\\smoke-x86.log",
+      "Output": "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+    }
+  ]
+}

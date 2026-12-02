@@ -1,0 +1,18 @@
+{"Time":"2026-12-01T01:48:44.5518018+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-12-01T01:48:44.5999944+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34IdleClickStable"}
+{"Time":"2026-12-01T01:48:44.6005171+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34IdleClickStable","Output":"=== RUN   TestV34IdleClickStable\n"}
+{"Time":"2026-12-01T01:48:46.3273324+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34IdleClickStable","Output":"--- PASS: TestV34IdleClickStable (1.73s)\n"}
+{"Time":"2026-12-01T01:48:46.3278598+08:00","Action":"pass","Package":"opstool/cmd/opstool","Test":"TestV34IdleClickStable","Elapsed":1.73}
+{"Time":"2026-12-01T01:48:46.3278598+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34ModalConnPicker"}
+{"Time":"2026-12-01T01:48:46.3278598+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ModalConnPicker","Output":"=== RUN   TestV34ModalConnPicker\n"}
+{"Time":"2026-12-01T01:48:48.0521868+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ModalConnPicker","Output":"    ui_v34_shell_start_windows_test.go:206: conn picker unavailable\n"}
+{"Time":"2026-12-01T01:48:48.0521868+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34ModalConnPicker","Output":"--- SKIP: TestV34ModalConnPicker (1.72s)\n"}
+{"Time":"2026-12-01T01:48:48.0521868+08:00","Action":"skip","Package":"opstool/cmd/opstool","Test":"TestV34ModalConnPicker","Elapsed":1.72}
+{"Time":"2026-12-01T01:48:48.0521868+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestV34MultiWindowHits"}
+{"Time":"2026-12-01T01:48:48.0521868+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34MultiWindowHits","Output":"=== RUN   TestV34MultiWindowHits\n"}
+{"Time":"2026-12-01T01:48:51.3520171+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34MultiWindowHits","Output":"    ui_v34_sql_export3_windows_test.go:258: grid hits: 0 0\n"}
+{"Time":"2026-12-01T01:48:51.3520171+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestV34MultiWindowHits","Output":"--- FAIL: TestV34MultiWindowHits (3.30s)\n"}
+{"Time":"2026-12-01T01:48:51.3520171+08:00","Action":"fail","Package":"opstool/cmd/opstool","Test":"TestV34MultiWindowHits","Elapsed":3.3}
+{"Time":"2026-12-01T01:48:51.3520171+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\n"}
+{"Time":"2026-12-01T01:48:51.3615003+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t6.809s\n"}
+{"Time":"2026-12-01T01:48:51.3615003+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":6.8100000000000005}

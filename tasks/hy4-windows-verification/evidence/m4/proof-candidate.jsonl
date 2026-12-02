@@ -1,0 +1,9 @@
+{"Time":"2026-12-01T01:58:35.0731906+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-12-01T01:58:35.1415107+08:00","Action":"run","Package":"opstool/cmd/opstool","Test":"TestHY4CandidateOnlySentinel"}
+{"Time":"2026-12-01T01:58:35.1420404+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestHY4CandidateOnlySentinel","Output":"=== RUN   TestHY4CandidateOnlySentinel\n"}
+{"Time":"2026-12-01T01:58:35.1431102+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestHY4CandidateOnlySentinel","Output":"    hy4_candidate_only_sentinel_windows_test.go:8: intentional candidate-only failure for HY4 reconciliation proof\n"}
+{"Time":"2026-12-01T01:58:35.1436416+08:00","Action":"output","Package":"opstool/cmd/opstool","Test":"TestHY4CandidateOnlySentinel","Output":"--- FAIL: TestHY4CandidateOnlySentinel (0.00s)\n"}
+{"Time":"2026-12-01T01:58:35.1441854+08:00","Action":"fail","Package":"opstool/cmd/opstool","Test":"TestHY4CandidateOnlySentinel","Elapsed":0}
+{"Time":"2026-12-01T01:58:35.1447729+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\n"}
+{"Time":"2026-12-01T01:58:35.1486867+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"FAIL\topstool/cmd/opstool\t0.067s\n"}
+{"Time":"2026-12-01T01:58:35.1492608+08:00","Action":"fail","Package":"opstool/cmd/opstool","Elapsed":0.076}

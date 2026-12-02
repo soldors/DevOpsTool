@@ -1,0 +1,18 @@
+{
+    "GeneratedAt":  "2026-12-01T09:11:19.8301468+08:00",
+    "CandidateHead":  "9f4c0595ddf03baaa040b9a834133ad85d4c0027",
+    "BaselineHead":  "f47561e0859496d959a83ebae748309044d149aa",
+    "SentinelTest":  "TestHY4CandidateOnlySentinel",
+    "Detected":  true,
+    "Error":  "",
+    "CandidateOnly":  "TestHY4CandidateOnlySentinel",
+    "BaselineOnly":  "",
+    "CommonFailures":  "",
+    "NotRun":  "TestHY4CandidateOnlySentinel",
+    "CandidateStatus":  "TestHY4CandidateOnlySentinel=fail",
+    "BaselineStatus":  "TestHY4CandidateOnlySentinel=not_run",
+    "SentinelRemoved":  true,
+    "CandidateTreeClean":  true,
+    "ProofJsonWritten":  true,
+    "ExitCode":  0
+}

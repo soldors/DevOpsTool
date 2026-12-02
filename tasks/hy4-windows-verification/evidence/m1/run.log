@@ -1,0 +1,8 @@
+﻿[hy4] candidate HEAD=f47561e0  baseline HEAD=f47561e0
+[hy4] selected 15 tests for mode=quick
+[hy4] desktop candidate=available baseline=available
+[hy4] candidate chunk 1/1: pass=13 fail=1 skip=1
+[hy4] baseline chunk 1/1: pass=13 fail=1 skip=1
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\hy4-windows-verification\m1-baseline\report.json
+[hy4] reconcile: commonFail=1 commonHang=0 candOnly=0 baseOnly=0 notRun=0
+EXIT=1

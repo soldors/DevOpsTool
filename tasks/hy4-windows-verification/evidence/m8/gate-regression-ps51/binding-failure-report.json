@@ -1,0 +1,204 @@
+{
+    "Tool":  "hy4-windows-verification",
+    "Version":  "1.3.0",
+    "GeneratedAt":  "2026-12-01T17:21:07.8443225+08:00",
+    "Mode":  "quick",
+    "Render":  "gdi",
+    "SkipDesktop":  false,
+    "Candidate":  {
+                      "Head":  "802f7c6865b2b534796f3746cf50ccd17642d6be",
+                      "Resolved":  "802f7c6865b2b534796f3746cf50ccd17642d6be",
+                      "Short":  "802f7c68",
+                      "Tree":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m8\\gate-regression-ps51\\fixture-binding-failure",
+                      "Env":  {
+                                  "GoExe":  "go",
+                                  "GoVersion":  "go version go1.26.1 windows/amd64",
+                                  "GoArch":  "amd64",
+                                  "GoOS":  "windows",
+                                  "OS":  "Windows 10 Pro",
+                                  "OSVersion":  "26300",
+                                  "PowerShell":  "5.1.26100.9818",
+                                  "Processors":  "20",
+                                  "SessionName":  "Console",
+                                  "Render":  "gdi",
+                                  "Desktop":  {
+                                                  "State":  "available",
+                                                  "Signals":  "session=Console,explorer=True"
+                                              },
+                                  "CollectedAt":  "2026-12-01T17:20:46.4982219+08:00"
+                              }
+                  },
+    "Baseline":  {
+                     "Head":  "802f7c6865b2b534796f3746cf50ccd17642d6be",
+                     "Resolved":  "802f7c6865b2b534796f3746cf50ccd17642d6be",
+                     "Short":  "802f7c68",
+                     "Tree":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m8\\gate-regression-ps51\\fixture-binding-failure",
+                     "Env":  {
+                                 "GoExe":  "go",
+                                 "GoVersion":  "go version go1.26.1 windows/amd64",
+                                 "GoArch":  "amd64",
+                                 "GoOS":  "windows",
+                                 "OS":  "Windows 10 Pro",
+                                 "OSVersion":  "26300",
+                                 "PowerShell":  "5.1.26100.9818",
+                                 "Processors":  "20",
+                                 "SessionName":  "Console",
+                                 "Render":  "gdi",
+                                 "Desktop":  {
+                                                 "State":  "available",
+                                                 "Signals":  "session=Console,explorer=True"
+                                             },
+                                 "CollectedAt":  "2026-12-01T17:20:46.6430933+08:00"
+                             }
+                 },
+    "Selection":  {
+                      "Mode":  "quick",
+                      "Explicit":  true,
+                      "Count":  1,
+                      "Tests":  [
+                                    "TestGateFixture"
+                                ],
+                      "Candidate":  [
+                                        "TestGateFixture"
+                                    ],
+                      "Baseline":  [
+                                       "TestGateFixture"
+                                   ]
+                  },
+    "Discovery":  {
+                      "Ok":  true,
+                      "ExitCode":  0,
+                      "Listed":  1,
+                      "Candidate":  {
+                                        "Ok":  true,
+                                        "ExitCode":  0,
+                                        "Listed":  1
+                                    },
+                      "Baseline":  {
+                                       "Ok":  true,
+                                       "ExitCode":  0,
+                                       "Listed":  1
+                                   }
+                  },
+    "Inventory":  {
+                      "CandidateOnlyExists":  [
+
+                                              ],
+                      "BaselineOnlyExists":  [
+
+                                             ],
+                      "Common":  [
+                                     "TestGateFixture"
+                                 ],
+                      "CandidateNotSelected":  [
+
+                                               ],
+                      "BaselineNotSelected":  [
+
+                                              ]
+                  },
+    "CandidateRuns":  [
+                          {
+                              "Chunk":  1,
+                              "Count":  1,
+                              "Pid":  51276,
+                              "ExitCode":  70,
+                              "ExitCodeSource":  "process",
+                              "ExitConfirmed":  true,
+                              "PackageFail":  false,
+                              "TimedOut":  false,
+                              "Infra":  false,
+                              "Log":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m8\\gate-regression-ps51\\binding-failure\\candidate\\chunk-01.jsonl",
+                              "CleanupDone":  false,
+                              "CleanupScope":  "binding-failed",
+                              "CleanupError":  "error:open-job-failed",
+                              "ActiveProcessesAfter":  null,
+                              "JobAssigned":  false,
+                              "DrainTimedOut":  false,
+                              "BindingError":  "error:open-job-failed",
+                              "StartError":  "",
+                              "WallMs":  6629
+                          }
+                      ],
+    "BaselineRuns":  [
+                         {
+                             "Chunk":  1,
+                             "Count":  1,
+                             "Pid":  14980,
+                             "ExitCode":  70,
+                             "ExitCodeSource":  "process",
+                             "ExitConfirmed":  true,
+                             "PackageFail":  false,
+                             "TimedOut":  false,
+                             "Infra":  false,
+                             "Log":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m8\\gate-regression-ps51\\binding-failure\\baseline\\chunk-01.jsonl",
+                             "CleanupDone":  false,
+                             "CleanupScope":  "binding-failed",
+                             "CleanupError":  "error:open-job-failed",
+                             "ActiveProcessesAfter":  null,
+                             "JobAssigned":  false,
+                             "DrainTimedOut":  false,
+                             "BindingError":  "error:open-job-failed",
+                             "StartError":  "",
+                             "WallMs":  6669
+                         }
+                     ],
+    "CandidateStatus":  {
+                            "TestGateFixture":  "interrupted"
+                        },
+    "BaselineStatus":  {
+                           "TestGateFixture":  "interrupted"
+                       },
+    "CoreInternal":  null,
+    "Vet":  null,
+    "Build":  null,
+    "Rerun":  [
+                  {
+                      "Test":  "TestGateFixture",
+                      "First":  "interrupted",
+                      "Rerun":  "interrupted",
+                      "ExitCode":  70,
+                      "TimedOut":  false,
+                      "Log":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m8\\gate-regression-ps51\\binding-failure\\candidate\\rerun\\rerun-01.jsonl"
+                  }
+              ],
+    "Reconcile":  {
+                      "CommonFailures":  [
+
+                                         ],
+                      "CommonHangs":  [
+
+                                      ],
+                      "CommonOtherBad":  [
+                                             "TestGateFixture"
+                                         ],
+                      "CandidateOnly":  [
+
+                                        ],
+                      "BaselineOnly":  [
+
+                                       ],
+                      "NotRun":  [
+
+                                 ],
+                      "Unstable":  [
+
+                                   ],
+                      "CandidateBadCount":  0
+                  },
+    "Unverified":  [
+
+                   ],
+    "GateDecision":  {
+                         "Pass":  false,
+                         "ExitCode":  1,
+                         "Reasons":  [
+                                         "candidate-case:TestGateFixture=interrupted",
+                                         "baseline-case:TestGateFixture=interrupted",
+                                         "chunk-nonzero:pid=51276:exit=70",
+                                         "chunk-cleanup-failed:pid=51276",
+                                         "chunk-nonzero:pid=14980:exit=70",
+                                         "chunk-cleanup-failed:pid=14980"
+                                     ]
+                     }
+}

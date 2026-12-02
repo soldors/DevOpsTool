@@ -1,0 +1,2 @@
+{"Time":"2026-12-01T01:46:34.8868867+08:00","Action":"start","Package":"fixture/fake"}
+{"Time":"2026-12-01T01:46:34.8868867+08:00","Action":"run","Package":"fixture/fake","Test":"FakeHangOne"}

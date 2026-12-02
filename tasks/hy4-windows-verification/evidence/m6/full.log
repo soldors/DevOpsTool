@@ -1,0 +1,94 @@
+[hy4] candidate HEAD=905cceda  baseline HEAD=f47561e0
+[hy4] selected for mode=full candidate=1198 baseline=1198 (discovered candidate=1198 baseline=1198)
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/30: pass=40
+[hy4] candidate chunk 2/30: fail=1 pass=39
+[hy4] candidate chunk 3/30: fail=1 pass=37 skip=2
+[hy4] candidate chunk 4/30: pass=40
+[hy4] candidate chunk 5/30: fail=6 pass=33 skip=1
+[hy4] candidate chunk 6/30: pass=37 skip=3
+[hy4] candidate chunk 7/30: pass=40
+[hy4] candidate chunk 8/30: pass=39 skip=1
+[hy4] candidate chunk 9/30: pass=37 skip=3
+[hy4] candidate chunk 10/30: pass=40
+[hy4] candidate chunk 11/30: pass=40
+[hy4] candidate chunk 12/30: fail=1 pass=35 skip=4
+[hy4] candidate chunk 13/30: fail=4 pass=34 skip=2
+[hy4] candidate chunk 14/30: pass=40
+[hy4] candidate chunk 15/30: fail=2 pass=36 skip=2
+[hy4] candidate chunk 16/30: pass=40
+[hy4] candidate chunk 17/30: pass=39 skip=1
+[hy4] candidate chunk 18/30: fail=1 pass=37 skip=2
+[hy4] candidate chunk 19/30: fail=3 pass=36 skip=1
+[hy4] candidate chunk 20/30: fail=2 pass=38
+[hy4] candidate chunk 21/30: fail=1 pass=36 skip=3
+[hy4] candidate chunk 22/30: fail=1 pass=39
+[hy4] candidate chunk 23/30: fail=2 pass=37 skip=1
+[hy4] candidate chunk 24/30: fail=1 pass=35 skip=4
+[hy4] candidate chunk 25/30: pass=40
+[hy4] candidate chunk 26/30: pass=40
+[hy4] candidate chunk 27/30: pass=40
+[hy4] candidate chunk 28/30: pass=40
+[hy4] candidate chunk 29/30: pass=40
+[hy4] candidate chunk 30/30: pass=38
+[hy4] baseline chunk 1/30: pass=40
+[hy4] baseline chunk 2/30: fail=1 pass=39
+[hy4] baseline chunk 3/30: fail=1 pass=37 skip=2
+[hy4] baseline chunk 4/30: pass=40
+[hy4] baseline chunk 5/30: fail=6 pass=33 skip=1
+[hy4] baseline chunk 6/30: pass=37 skip=3
+[hy4] baseline chunk 7/30: pass=40
+[hy4] baseline chunk 8/30: pass=39 skip=1
+[hy4] baseline chunk 9/30: pass=37 skip=3
+[hy4] baseline chunk 10/30: pass=40
+[hy4] baseline chunk 11/30: pass=40
+[hy4] baseline chunk 12/30: fail=1 pass=35 skip=4
+[hy4] baseline chunk 13/30: fail=4 pass=34 skip=2
+[hy4] baseline chunk 14/30: pass=40
+[hy4] baseline chunk 15/30: fail=2 pass=36 skip=2
+[hy4] baseline chunk 16/30: pass=40
+[hy4] baseline chunk 17/30: pass=39 skip=1
+[hy4] baseline chunk 18/30: pass=38 skip=2
+[hy4] baseline chunk 19/30: fail=3 pass=36 skip=1
+[hy4] baseline chunk 20/30: fail=2 pass=38
+[hy4] baseline chunk 21/30: fail=1 pass=36 skip=3
+[hy4] baseline chunk 22/30: fail=1 pass=39
+[hy4] baseline chunk 23/30: fail=2 pass=37 skip=1
+[hy4] baseline chunk 24/30: fail=1 pass=35 skip=4
+[hy4] baseline chunk 25/30: pass=40
+[hy4] baseline chunk 26/30: pass=40
+[hy4] baseline chunk 27/30: pass=40
+[hy4] baseline chunk 28/30: pass=40
+[hy4] baseline chunk 29/30: pass=40
+[hy4] baseline chunk 30/30: pass=38
+[hy4] full: running internal Core tests + go vet on both sides
+[hy4] internal candidate exit=1 baseline exit=1; vet candidate=0 baseline=0
+[hy4] IncludeBuild: running build-acceptance on candidate tree
+[hy4] build start: D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts\build.ps1 (GoExe=C:\Program Files\Go\bin\go.exe Win7=False)
+[hy4] build exit=0
+[hy4] smoke x64 exit=0 source=process confirmed=True timeout=False
+[hy4] smoke x86 exit=0 source=process confirmed=True timeout=False
+[hy4] build-acceptance bad=0 artifacts=2 smoke=2
+[hy4] rerun TestDay26ResultRowIgnoresStaleHits: first=fail rerun=fail
+[hy4] rerun TestN30MouseSelectedRowCopyAfterRepaint: first=fail rerun=fail
+[hy4] rerun TestV33SessionStableFocusRestore: first=fail rerun=fail
+[hy4] rerun TestSQLHistoryDetailWindowActions: first=fail rerun=fail
+[hy4] rerun TestV34UIAObjectDetailLabel: first=fail rerun=fail
+[hy4] rerun TestV33TargetInfoKeepsFocus: first=fail rerun=fail
+[hy4] rerun TestD28ClipboardFailRetry: first=fail rerun=fail
+[hy4] rerun TestD4HScrollHeaderHit: first=fail rerun=fail
+[hy4] rerun TestTopBarModuleLabelsRenderInFull: first=fail rerun=fail
+[hy4] rerun TestDay28ResultArrowsFollowGridFocus: first=fail rerun=fail
+[hy4] rerun TestV4ResultPaginationUsesVisibleRows: first=fail rerun=fail
+[hy4] rerun TestNV31G7AuditFilterDetailCopy: first=fail rerun=fail
+[hy4] rerun TestD8ReplaceSameNameRecord: first=fail rerun=fail
+[hy4] rerun TestV34HighDPIGridClip: first=fail rerun=fail
+[hy4] rerun TestDay26ResultRowCannotRetargetClickDuringRepaint: first=fail rerun=fail
+[hy4] rerun TestNV31G10BrokenSSHConfigIsolation: first=fail rerun=fail
+[hy4] rerun TestV17ClipboardRoundTrip: first=fail rerun=pass
+[hy4] rerun TestDay26ResultShortcutRespectsFocus: first=fail rerun=fail
+[hy4] rerun TestV34DarkGrid: first=fail rerun=fail
+[hy4] rerun TestNV31G59CloseAuditTempFiles: first=fail rerun=fail
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence\m6\full\report.json
+[hy4] reconcile: commonFail=25 commonHang=0 candOnly=1 baseOnly=0 notRun=0 unstable=1
+[hy4] GATE exit=3 reasons=candidate-only-failure;candidate-case:TestDay26ResultRowIgnoresStaleHits=fail;candidate-case:TestN30MouseSelectedRowCopyAfterRepaint=fail;candidate-case:TestV33SessionStableFocusRestore=fail;candidate-case:TestSQLHistoryDetailWindowActions=fail;candidate-case:TestV34UIAObjectDetailLabel=fail;candidate-case:TestD28ClipboardFailRetry=fail;candidate-case:TestD4HScrollHeaderHit=fail;candidate-case:TestTopBarModuleLabelsRenderInFull=fail;candidate-case:TestDay28ResultArrowsFollowGridFocus=fail;candidate-case:TestV4ResultPaginationUsesVisibleRows=fail;candidate-case:TestNV31G7AuditFilterDetailCopy=fail;candidate-case:TestV33TargetInfoKeepsFocus=fail;candidate-case:TestD8ReplaceSameNameRecord=fail;candidate-case:TestV34HighDPIGridClip=fail;candidate-case:TestDay26ResultRowCannotRetargetClickDuringRepaint=fail;candidate-case:TestNV31G10BrokenSSHConfigIsolation=fail;candidate-case:TestV17ClipboardRoundTrip=fail;candidate-case:TestDay26ResultShortcutRespectsFocus=fail;candidate-case:TestV34DarkGrid=fail;candidate-case:TestNV31G59CloseAuditTempFiles=fail;candidate-case:TestDay28ResultCopyMouseIdentity=fail;candidate-case:TestV34MultiWindowHits=fail;candidate-case:TestV34CompactGrid=fail;candidate-case:TestV34WideTableReachable=fail;candidate-case:TestV31LongLabelsAcrossModuleSwitch=fail;candidate-case:TestNV31G6BrokenSSHHealthyModules=fail;baseline-case:TestDay26ResultRowIgnoresStaleHits=fail;baseline-case:TestN30MouseSelectedRowCopyAfterRepaint=fail;baseline-case:TestV33SessionStableFocusRestore=fail;baseline-case:TestSQLHistoryDetailWindowActions=fail;baseline-case:TestV34UIAObjectDetailLabel=fail;baseline-case:TestD28ClipboardFailRetry=fail;baseline-case:TestD4HScrollHeaderHit=fail;baseline-case:TestTopBarModuleLabelsRenderInFull=fail;baseline-case:TestDay28ResultArrowsFollowGridFocus=fail;baseline-case:TestV4ResultPaginationUsesVisibleRows=fail;baseline-case:TestNV31G7AuditFilterDetailCopy=fail;baseline-case:TestV33TargetInfoKeepsFocus=fail;baseline-case:TestD8ReplaceSameNameRecord=fail;baseline-case:TestV34HighDPIGridClip=fail;baseline-case:TestDay26ResultRowCannotRetargetClickDuringRepaint=fail;baseline-case:TestNV31G10BrokenSSHConfigIsolation=fail;baseline-case:TestDay26ResultShortcutRespectsFocus=fail;baseline-case:TestV34DarkGrid=fail;baseline-case:TestNV31G59CloseAuditTempFiles=fail;baseline-case:TestDay28ResultCopyMouseIdentity=fail;baseline-case:TestV34MultiWindowHits=fail;baseline-case:TestV34CompactGrid=fail;baseline-case:TestV34WideTableReachable=fail;baseline-case:TestV31LongLabelsAcrossModuleSwitch=fail;baseline-case:TestNV31G6BrokenSSHHealthyModules=fail;package-fail:pid=44208;chunk-nonzero:pid=44208:exit=1;package-fail:pid=25072;chunk-nonzero:pid=25072:exit=1;package-fail:pid=40912;chunk-nonzero:pid=40912:exit=1;package-fail:pid=12932;chunk-nonzero:pid=12932:exit=1;package-fail:pid=19336;chunk-nonzero:pid=19336:exit=1;package-fail:pid=21864;chunk-nonzero:pid=21864:exit=1;package-fail:pid=50404;chunk-nonzero:pid=50404:exit=1;package-fail:pid=23216;chunk-nonzero:pid=23216:exit=1;package-fail:pid=13200;chunk-nonzero:pid=13200:exit=1;package-fail:pid=48248;chunk-nonzero:pid=48248:exit=1;package-fail:pid=47908;chunk-nonzero:pid=47908:exit=1;package-fail:pid=51220;chunk-nonzero:pid=51220:exit=1;package-fail:pid=7296;chunk-nonzero:pid=7296:exit=1;package-fail:pid=43292;chunk-nonzero:pid=43292:exit=1;package-fail:pid=50944;chunk-nonzero:pid=50944:exit=1;package-fail:pid=54196;chunk-nonzero:pid=54196:exit=1;package-fail:pid=552;chunk-nonzero:pid=552:exit=1;package-fail:pid=556;chunk-nonzero:pid=556:exit=1;package-fail:pid=26916;chunk-nonzero:pid=26916:exit=1;package-fail:pid=16552;chunk-nonzero:pid=16552:exit=1;package-fail:pid=40360;chunk-nonzero:pid=40360:exit=1;package-fail:pid=45552;chunk-nonzero:pid=45552:exit=1;package-fail:pid=40420;chunk-nonzero:pid=40420:exit=1;package-fail:pid=39112;chunk-nonzero:pid=39112:exit=1;package-fail:pid=13928;chunk-nonzero:pid=13928:exit=1;CoreInternal-nonzero:candidate:exit=1;CoreInternal-nonzero:baseline:exit=1

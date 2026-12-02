@@ -1,0 +1,112 @@
+{
+  "Tool": "hy4-windows-verification",
+  "Version": "1.3.0",
+  "GeneratedAt": "2026-12-01T15:48:34.7124221+08:00",
+  "Mode": "quick",
+  "Render": "gdi",
+  "SkipDesktop": false,
+  "Candidate": {
+    "Head": "fbe6b3ae792467b51286253bcf29fcc7179d5157",
+    "Resolved": "fbe6b3ae792467b51286253bcf29fcc7179d5157",
+    "Short": "fbe6b3ae",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\fixture-zero-selection",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T15:48:33.9315984+08:00"
+    }
+  },
+  "Baseline": {
+    "Head": "fbe6b3ae792467b51286253bcf29fcc7179d5157",
+    "Resolved": "fbe6b3ae792467b51286253bcf29fcc7179d5157",
+    "Short": "fbe6b3ae",
+    "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence\\m7\\gate-regression-ps7\\fixture-zero-selection",
+    "Env": {
+      "GoExe": "go",
+      "GoVersion": "go version go1.26.1 windows/amd64",
+      "GoArch": "amd64",
+      "GoOS": "windows",
+      "OS": "Windows 10 Pro",
+      "OSVersion": "26300",
+      "PowerShell": "7.7.0",
+      "Processors": "20",
+      "SessionName": "Console",
+      "Render": "gdi",
+      "Desktop": {
+        "State": "available",
+        "Signals": "session=Console,explorer=True"
+      },
+      "CollectedAt": "2026-12-01T15:48:34.1231670+08:00"
+    }
+  },
+  "Selection": {
+    "Mode": "quick",
+    "Explicit": false,
+    "Count": 0,
+    "Tests": [],
+    "Candidate": [],
+    "Baseline": []
+  },
+  "Discovery": {
+    "Ok": true,
+    "ExitCode": 0,
+    "Listed": 0,
+    "Candidate": {
+      "Ok": true,
+      "ExitCode": 0,
+      "Listed": 0
+    },
+    "Baseline": {
+      "Ok": true,
+      "ExitCode": 0,
+      "Listed": 0
+    }
+  },
+  "Inventory": {
+    "CandidateOnlyExists": [],
+    "BaselineOnlyExists": [],
+    "Common": [],
+    "CandidateNotSelected": [],
+    "BaselineNotSelected": []
+  },
+  "CandidateRuns": [],
+  "BaselineRuns": [],
+  "CandidateStatus": {},
+  "BaselineStatus": {},
+  "CoreInternal": null,
+  "Vet": null,
+  "Build": null,
+  "Rerun": [],
+  "Reconcile": {
+    "CommonFailures": [],
+    "CommonHangs": [],
+    "CommonOtherBad": [],
+    "CandidateOnly": [],
+    "BaselineOnly": [],
+    "NotRun": [],
+    "Unstable": [],
+    "CandidateBadCount": 0
+  },
+  "Unverified": [
+    "quick-selection-empty (desktop quick profile selected 0 tests)"
+  ],
+  "GateDecision": {
+    "Pass": false,
+    "ExitCode": 1,
+    "Reasons": [
+      "quick-selection-empty"
+    ]
+  }
+}

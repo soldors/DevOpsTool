@@ -1,0 +1,5 @@
+{"Time":"2026-12-01T01:58:41.0108896+08:00","Action":"start","Package":"opstool/cmd/opstool"}
+{"Time":"2026-12-01T01:58:41.0722406+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"testing: warning: no tests to run\n"}
+{"Time":"2026-12-01T01:58:41.0733009+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"PASS\n"}
+{"Time":"2026-12-01T01:58:41.0787261+08:00","Action":"output","Package":"opstool/cmd/opstool","Output":"ok  \topstool/cmd/opstool\t0.066s [no tests to run]\n"}
+{"Time":"2026-12-01T01:58:41.0797692+08:00","Action":"pass","Package":"opstool/cmd/opstool","Elapsed":0.069}

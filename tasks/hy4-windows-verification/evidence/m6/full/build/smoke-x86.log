@@ -1,0 +1,2 @@
+PASS SQL completion: typed sel, displayed list, accepted SELECT
+PASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed

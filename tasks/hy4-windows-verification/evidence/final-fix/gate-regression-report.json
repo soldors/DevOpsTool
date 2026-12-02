@@ -1,0 +1,42 @@
+{
+    "Tool":  "hy4-gate-regression",
+    "Version":  "1.1.0",
+    "GeneratedAt":  "2026-12-01T09:11:00.2346185+08:00",
+    "Entry":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree\\scripts\\verify-windows.ps1",
+    "Fixture":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree\\scripts\\verify\\fixtures\\gate-repo",
+    "Total":  6,
+    "Passed":  6,
+    "Failed":  0,
+    "Results":  [
+                    {
+                        "Scene":  "nonzero-exit-fails-gate",
+                        "Pass":  true,
+                        "Detail":  "exit=1 case=pass pkgFail=True code=1 confirmed=False reasons=package-fail:pid=4312,exit-unconfirmed:pid=4312,package-fail:pid=38984,exit-unconfirmed:pid=38984"
+                    },
+                    {
+                        "Scene":  "discovery-build-error",
+                        "Pass":  true,
+                        "Detail":  "exit=1 discoveryOk=False reason=test-list-command-failed runs=0"
+                    },
+                    {
+                        "Scene":  "explicit-no-match",
+                        "Pass":  true,
+                        "Detail":  "exit=1 discoveryOk=True selected=1 reasons=explicit-selection-no-match"
+                    },
+                    {
+                        "Scene":  "include-build-wired",
+                        "Pass":  true,
+                        "Detail":  "exit=1 buildNull=False buildExit=17 marker=True"
+                    },
+                    {
+                        "Scene":  "skip-desktop-short-sha",
+                        "Pass":  true,
+                        "Detail":  "exit=0 skip=True runs=0 resolved=1e4019e marker=False"
+                    },
+                    {
+                        "Scene":  "full-sha-head-gating",
+                        "Pass":  true,
+                        "Detail":  "exit=2 head=7cab489 supplied=b31d669"
+                    }
+                ]
+}

@@ -1,0 +1,7 @@
+package main
+
+import "testing"
+
+// Only exists in the baseline repository and fails there. The gate must run it
+// on the baseline side and report it as BaselineOnly, never as a silent pass.
+func TestNativeOnlyInBaseline(t *testing.T) { t.Fatal("fixture: baseline-only failure") }

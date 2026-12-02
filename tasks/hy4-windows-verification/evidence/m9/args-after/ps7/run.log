@@ -1,0 +1,45 @@
+[PASS] fixture-build: exit=0 exe=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-ps7\args-echo.exe
+[PASS] no-args/job-assigned: assigned=True binding=
+[PASS] no-args/cleanup-done: cleanup=True/job timeout=False drain=False active=0 err=
+[PASS] no-args/exit-code: expected=0 actual=0 source=process confirmed=True
+[PASS] no-args/stdout-shape: single ARGS-ECHO line
+[PASS] no-args/argv: count=0
+[PASS] no-args/working-directory: expected=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts actual=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts
+[PASS] no-args/stderr: actual=<ARGS-ECHO-STDERR>
+[PASS] empty-args/job-assigned: assigned=True binding=
+[PASS] empty-args/cleanup-done: cleanup=True/job timeout=False drain=False active=0 err=
+[PASS] empty-args/exit-code: expected=0 actual=0 source=process confirmed=True
+[PASS] empty-args/stdout-shape: single ARGS-ECHO line
+[PASS] empty-args/argv: count=5
+[PASS] empty-args/working-directory: expected=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts actual=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts
+[PASS] empty-args/stderr: actual=<ARGS-ECHO-STDERR>
+[PASS] embedded-quotes/job-assigned: assigned=True binding=
+[PASS] embedded-quotes/cleanup-done: cleanup=True/job timeout=False drain=False active=0 err=
+[PASS] embedded-quotes/exit-code: expected=0 actual=0 source=process confirmed=True
+[PASS] embedded-quotes/stdout-shape: single ARGS-ECHO line
+[PASS] embedded-quotes/argv: count=7
+[PASS] embedded-quotes/working-directory: expected=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts actual=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts
+[PASS] embedded-quotes/stderr: actual=<ARGS-ECHO-STDERR>
+[PASS] spaces/job-assigned: assigned=True binding=
+[PASS] spaces/cleanup-done: cleanup=True/job timeout=False drain=False active=0 err=
+[PASS] spaces/exit-code: expected=0 actual=0 source=process confirmed=True
+[PASS] spaces/stdout-shape: single ARGS-ECHO line
+[PASS] spaces/argv: count=7
+[PASS] spaces/working-directory: expected=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts actual=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts
+[PASS] spaces/stderr: actual=<ARGS-ECHO-STDERR>
+[PASS] trailing-backslash/job-assigned: assigned=True binding=
+[PASS] trailing-backslash/cleanup-done: cleanup=True/job timeout=False drain=False active=0 err=
+[PASS] trailing-backslash/exit-code: expected=0 actual=0 source=process confirmed=True
+[PASS] trailing-backslash/stdout-shape: single ARGS-ECHO line
+[PASS] trailing-backslash/argv: count=6
+[PASS] trailing-backslash/working-directory: expected=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts actual=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts
+[PASS] trailing-backslash/stderr: actual=<ARGS-ECHO-STDERR>
+[PASS] combined/job-assigned: assigned=True binding=
+[PASS] combined/cleanup-done: cleanup=True/job timeout=False drain=False active=0 err=
+[PASS] combined/exit-code: expected=42 actual=42 source=process confirmed=True
+[PASS] combined/stdout-shape: single ARGS-ECHO line
+[PASS] combined/argv: count=7
+[PASS] combined/working-directory: expected=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts actual=D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\worktree\scripts
+[PASS] combined/stderr: actual=<ARGS-ECHO-STDERR>
+ARGS-REGRESSION total=42 passed=42 failed=0
+ARGS-REGRESSION REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-ps7\args-regression-report.json

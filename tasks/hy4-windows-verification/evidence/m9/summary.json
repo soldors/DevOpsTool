@@ -1,0 +1,157 @@
+{
+  "Tool": "hy4-m9-args-forwarding",
+  "GeneratedAt": "2026-12-02T08:53:22.8606050+08:00",
+  "Branch": "codex/deepseek-hy4-gate-closeout",
+  "Start": "2c92e4f028cd9fba72f6f2738875784ca8c5f5e8",
+  "FixCommit": "20df327fb667f06451a4840ad597fb3739ed396e",
+  "ProductBaseline": "d6baac21e2554a158ed754cc89f17c707435a65a",
+  "HistoricalBaseline": "704bae85cd72130faef63cc27c0397dbbb76351b",
+  "ArgsRegression": {
+    "Before": {
+      "PS7": {
+        "Total": 42,
+        "Passed": 38,
+        "Failed": 4
+      },
+      "PS51": {
+        "Total": 42,
+        "Passed": 38,
+        "Failed": 4
+      }
+    },
+    "After": {
+      "PS7": {
+        "Total": 42,
+        "Passed": 42,
+        "Failed": 0
+      },
+      "PS51": {
+        "Total": 42,
+        "Passed": 42,
+        "Failed": 0
+      }
+    },
+    "BeforeFailingCases": [
+      "empty-args",
+      "embedded-quotes",
+      "trailing-backslash",
+      "combined"
+    ]
+  },
+  "Selftest": {
+    "PS7": {
+      "Total": 11,
+      "Passed": 11,
+      "Failed": 0
+    },
+    "PS51": {
+      "Total": 11,
+      "Passed": 11,
+      "Failed": 0
+    }
+  },
+  "GateRegression": {
+    "PS7": {
+      "Total": 12,
+      "Passed": 12,
+      "Failed": 0
+    },
+    "PS51": {
+      "Total": 12,
+      "Passed": 12,
+      "Failed": 0
+    }
+  },
+  "Entry": {
+    "Quick": {
+      "PS7": {
+        "SelectedCandidate": 15,
+        "SelectedBaseline": 15,
+        "GateExit": 0
+      },
+      "PS51": {
+        "SelectedCandidate": 15,
+        "SelectedBaseline": 15,
+        "GateExit": 0
+      }
+    },
+    "Full": {
+      "PS7": {
+        "SelectedCandidate": 1247,
+        "SelectedBaseline": 1247,
+        "CommonFailures": [
+          "TestNV31G10BrokenSSHConfigIsolation",
+          "TestNV31G59CloseAuditTempFiles",
+          "TestNV31G6BrokenSSHHealthyModules",
+          "TestNV31G7AuditFilterDetailCopy",
+          "TestV34CompactGrid",
+          "TestV34DarkGrid",
+          "TestV34HighDPIGridClip",
+          "TestV34MultiWindowHits",
+          "TestV34WideTableReachable"
+        ],
+        "CandidateOnly": 0,
+        "BaselineOnly": 0,
+        "InternalCandidate": 1,
+        "InternalBaseline": 1,
+        "VetCandidate": 0,
+        "VetBaseline": 0,
+        "BuildExit": 0,
+        "BuildPass": true,
+        "GateExit": 1,
+        "Artifacts": [
+          {
+            "Arch": "x64",
+            "Length": 24337408,
+            "SHA256": "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340",
+            "Machine": "0x8664"
+          },
+          {
+            "Arch": "x86",
+            "Length": 22014976,
+            "SHA256": "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED",
+            "Machine": "0x014C"
+          }
+        ]
+      },
+      "PS51": {
+        "SelectedCandidate": 1247,
+        "SelectedBaseline": 1247,
+        "CommonFailures": [
+          "TestNV31G10BrokenSSHConfigIsolation",
+          "TestNV31G59CloseAuditTempFiles",
+          "TestNV31G6BrokenSSHHealthyModules",
+          "TestNV31G7AuditFilterDetailCopy",
+          "TestV34CompactGrid",
+          "TestV34DarkGrid",
+          "TestV34HighDPIGridClip",
+          "TestV34MultiWindowHits",
+          "TestV34WideTableReachable"
+        ],
+        "CandidateOnly": 0,
+        "BaselineOnly": 0,
+        "InternalCandidate": 1,
+        "InternalBaseline": 1,
+        "VetCandidate": 0,
+        "VetBaseline": 0,
+        "BuildExit": 0,
+        "BuildPass": true,
+        "GateExit": 1,
+        "Artifacts": [
+          {
+            "Arch": "x64",
+            "Length": 24337408,
+            "SHA256": "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340",
+            "Machine": "0x8664"
+          },
+          {
+            "Arch": "x86",
+            "Length": 22014976,
+            "SHA256": "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED",
+            "Machine": "0x014C"
+          }
+        ]
+      }
+    }
+  }
+}

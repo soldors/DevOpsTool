@@ -1,0 +1,99 @@
+[hy4] candidate HEAD=743991cc  baseline HEAD=743991cc
+[hy4] using explicit test selection (1); candidateMatched=1 baselineMatched=1
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=1
+[hy4] baseline chunk 1/1: pass=1
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\nonzero\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=package-fail:pid=41012;chunk-nonzero:pid=41012:exit=1;package-fail:pid=4976;chunk-nonzero:pid=4976:exit=1
+[PASS] nonzero-exit-fails-gate: exit=1 case=pass pkgFail=True code=1 confirmed=True reasons=package-fail:pid=41012,chunk-nonzero:pid=41012:exit=1,package-fail:pid=4976,chunk-nonzero:pid=4976:exit=1
+[hy4] candidate HEAD=2574e5cf  baseline HEAD=2574e5cf
+[hy4] DISCOVERY FAILED candidate=1 baseline=1; gate=FAIL
+[PASS] discovery-build-error: exit=1 discoveryOk=False reason=test-list-command-failed:candidate,baseline runs=0
+[hy4] candidate HEAD=33125ded  baseline HEAD=33125ded
+[hy4] explicit selection has 0 matches on both sides; no tests will execute
+[hy4] using explicit test selection (1); candidateMatched=0 baselineMatched=0
+[hy4] desktop candidate=available baseline=available skipDesktop=True
+[hy4] SkipDesktop: native UI tests NOT started
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\explicit-no-match\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=explicit-selection-no-match;explicit-selection-not-present
+[PASS] explicit-no-match: exit=1 discoveryOk=True selected=0 reasons=explicit-selection-no-match,explicit-selection-not-present
+[hy4] candidate HEAD=f74f8ff8  baseline HEAD=f74f8ff8
+[hy4] selected for mode=quick candidate=0 baseline=0 (discovered candidate=1 baseline=1)
+[hy4] desktop candidate=available baseline=available skipDesktop=True
+[hy4] SkipDesktop: native UI tests NOT started
+[hy4] IncludeBuild: running build-acceptance on candidate tree
+[hy4] build start: D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\fixture-include-build\scripts\build.ps1 (GoExe=C:\Program Files\Go\bin\go.exe Win7=False)
+[hy4] build exit=17
+[hy4] build-acceptance bad=3 artifacts=2 smoke=0
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\include-build\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=build-acceptance-failed:bad=3
+[PASS] include-build-wired: exit=1 buildNull=False buildExit=17 marker=True
+[hy4] candidate HEAD=11ff2423  baseline HEAD=11ff2423
+[hy4] using explicit test selection (1); candidateMatched=1 baselineMatched=1
+[hy4] desktop candidate=available baseline=available skipDesktop=True
+[hy4] SkipDesktop: native UI tests NOT started
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\skip-short\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=1 unstable=0
+[hy4] GATE exit=0 reasons=
+[PASS] skip-desktop-short-sha: exit=0 skip=True runs=0 resolved=11ff242 marker=False
+[hy4] BAD_INPUT: Candidate HEAD cde2695e01916d7f48b0d6a0a2705edb9a80e13d != resolved 6b3159d56a06768fc91dc2ea3b47d8eb71bb172a
+[PASS] full-sha-head-gating: exit=2 head=cde2695 supplied=6b3159d
+[hy4] candidate HEAD=1ecfd41b  baseline HEAD=b5549660
+[hy4] selected for mode=quick candidate=1 baseline=2 (discovered candidate=2 baseline=3)
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=1
+[hy4] baseline chunk 1/1: fail=1 pass=1
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\inventory-baseline-only\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=1 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=baseline-only-failure:TestNativeOnlyInBaseline;baseline-case:TestNativeOnlyInBaseline=fail;package-fail:pid=49452;chunk-nonzero:pid=49452:exit=1
+[PASS] baseline-only-inventory-executed: exit=1 baseStatus=fail candStatus=absent baseOnly=TestNativeOnlyInBaseline notSelected=candidate=not_selected baseline=not_selected reasons=baseline-only-failure:TestNativeOnlyInBaseline,baseline-case:TestNativeOnlyInBaseline=fail,package-fail:pid=49452,chunk-nonzero:pid=49452:exit=1
+[hy4] candidate HEAD=596e1c97  baseline HEAD=596e1c97
+[hy4] selected for mode=quick candidate=0 baseline=0 (discovered candidate=0 baseline=0)
+[hy4] desktop-enabled quick profile selected 0 tests; gate must fail
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\zero-selection\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=quick-selection-empty
+[PASS] quick-zero-selection-fails: exit=1 selected=0 runs=0 reasons=quick-selection-empty
+[hy4] candidate HEAD=a6a2284f  baseline HEAD=a6a2284f
+[hy4] using explicit test selection (2); candidateMatched=1 baselineMatched=1
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=1
+[hy4] baseline chunk 1/1: pass=1
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\explicit-mixed\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=explicit-selection-not-present
+[PASS] explicit-missing-both-fails: exit=1 fixture=pass reasons=explicit-selection-not-present
+[hy4] candidate HEAD=d38cba52  baseline HEAD=d38cba52
+[hy4] using explicit test selection (1); candidateMatched=1 baselineMatched=1
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=1
+[hy4] baseline chunk 1/1: pass=1
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\orphan-root\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=chunk-timeout:pid=52852;chunk-timeout:pid=44664
+[PASS] orphan-root-drain-cleanup: exit=1 status=pass timeout=True drain=True clean=True/job active=0 childAlive=False
+[hy4] candidate HEAD=328aa5c3  baseline HEAD=328aa5c3
+[hy4] using explicit test selection (1); candidateMatched=1 baselineMatched=1
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=1
+[hy4] baseline chunk 1/1: pass=1
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\loose-child\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=0 reasons=
+[PASS] loose-child-cleanup-confirmed: exit=0 status=pass timeout=False drain=False clean=True/job active=0 childAlive=False
+[hy4] candidate HEAD=f440b957  baseline HEAD=f440b957
+[hy4] using explicit test selection (1); candidateMatched=1 baselineMatched=1
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: interrupted=1
+[hy4] baseline chunk 1/1: interrupted=1
+[hy4] rerun TestGateFixture: first=interrupted rerun=interrupted
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\binding-failure\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=candidate-case:TestGateFixture=interrupted;baseline-case:TestGateFixture=interrupted;chunk-nonzero:pid=32612:exit=70;chunk-cleanup-failed:pid=32612;chunk-nonzero:pid=22496:exit=70;chunk-cleanup-failed:pid=22496
+[PASS] job-binding-failure-fails-gate: exit=1 status=interrupted assigned=False clean=False/binding-failed err=error:open-job-failed reasons=candidate-case:TestGateFixture=interrupted,baseline-case:TestGateFixture=interrupted,chunk-nonzero:pid=32612:exit=70,chunk-cleanup-failed:pid=32612,chunk-nonzero:pid=22496:exit=70,chunk-cleanup-failed:pid=22496
+GATE-REGRESSION total=12 passed=12 failed=0
+GATE-REGRESSION REPORT D:\Codes\DevOpsTool\.cache\deepseek-hy4-gate-closeout\evidence-args\post5-gate-regression-ps51\gate-regression-report.json

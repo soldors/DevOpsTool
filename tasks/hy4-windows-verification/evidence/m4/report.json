@@ -1,0 +1,159 @@
+{
+    "Tool":  "hy4-windows-verification",
+    "Version":  "1.0.0",
+    "GeneratedAt":  "2026-12-01T01:59:13.6206955+08:00",
+    "Mode":  "quick",
+    "Render":  "gdi",
+    "Candidate":  {
+                      "Head":  "30cb8abd827c467a67b9b93c86ff525423cf0e4f",
+                      "Short":  "30cb8abd",
+                      "Tree":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\worktree",
+                      "Env":  {
+                                  "GoExe":  "go",
+                                  "GoVersion":  "go version go1.26.1 windows/amd64",
+                                  "GoArch":  "amd64",
+                                  "GoOS":  "windows",
+                                  "OS":  "Windows 10 Pro",
+                                  "OSVersion":  "26300",
+                                  "PowerShell":  "5.1.26100.9818",
+                                  "Processors":  "20",
+                                  "SessionName":  "Console",
+                                  "Render":  "gdi",
+                                  "Desktop":  {
+                                                  "State":  "available",
+                                                  "Signals":  "session=Console,explorer=True"
+                                              },
+                                  "CollectedAt":  "2026-12-01T01:58:54.1506490+08:00"
+                              }
+                  },
+    "Baseline":  {
+                     "Head":  "f47561e0859496d959a83ebae748309044d149aa",
+                     "Short":  "f47561e0",
+                     "Tree":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\baseline-worktree",
+                     "Env":  {
+                                 "GoExe":  "go",
+                                 "GoVersion":  "go version go1.26.1 windows/amd64",
+                                 "GoArch":  "amd64",
+                                 "GoOS":  "windows",
+                                 "OS":  "Windows 10 Pro",
+                                 "OSVersion":  "26300",
+                                 "PowerShell":  "5.1.26100.9818",
+                                 "Processors":  "20",
+                                 "SessionName":  "Console",
+                                 "Render":  "gdi",
+                                 "Desktop":  {
+                                                 "State":  "available",
+                                                 "Signals":  "session=Console,explorer=True"
+                                             },
+                                 "CollectedAt":  "2026-12-01T01:58:54.4497836+08:00"
+                             }
+                 },
+    "Selection":  {
+                      "Mode":  "quick",
+                      "Explicit":  false,
+                      "Count":  15,
+                      "Tests":  [
+                                    "TestReviewSQLShowsCurrentTabAfterAddingMany",
+                                    "TestV10DatabaseDropdownUsesCache",
+                                    "TestV10FirstBindSyncsDatabase",
+                                    "TestV10NewQueryBindsExplorerContext",
+                                    "TestV10NewQueryKeepsExplorerState",
+                                    "TestV10NewQueryResolvesSelectedNodeDirectly",
+                                    "TestV10TabContextsStayIndependent",
+                                    "TestV13ConfirmPopupForDirtyTab",
+                                    "TestV13ExitConfirmListsDirtyTabs",
+                                    "TestV22ResultContextMenuSingleLine",
+                                    "TestV34UIAObjectDetailLabel",
+                                    "TestV4ExpandableRowTogglesOnClickAndDoubleClick",
+                                    "TestV4OuterBorderNativeWindowMessages",
+                                    "TestV4ResizeHitZonesAfterBorder",
+                                    "TestV4WindowBorderShot"
+                                ]
+                  },
+    "CandidateRuns":  [
+                          {
+                              "Chunk":  1,
+                              "Count":  15,
+                              "Pid":  70924,
+                              "ExitCode":  1,
+                              "TimedOut":  false,
+                              "Infra":  false,
+                              "Log":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\m4-normal\\candidate\\chunk-01.jsonl"
+                          }
+                      ],
+    "BaselineRuns":  [
+                         {
+                             "Chunk":  1,
+                             "Count":  15,
+                             "Pid":  73308,
+                             "ExitCode":  1,
+                             "TimedOut":  false,
+                             "Infra":  false,
+                             "Log":  "D:\\Codes\\DevOpsTool\\.cache\\hy4-windows-verification\\m4-normal\\baseline\\chunk-01.jsonl"
+                         }
+                     ],
+    "CandidateStatus":  {
+                            "TestV10NewQueryResolvesSelectedNodeDirectly":  "pass",
+                            "TestReviewSQLShowsCurrentTabAfterAddingMany":  "pass",
+                            "TestV10DatabaseDropdownUsesCache":  "pass",
+                            "TestV10NewQueryBindsExplorerContext":  "pass",
+                            "TestV34UIAObjectDetailLabel":  "fail",
+                            "TestV22ResultContextMenuSingleLine":  "pass",
+                            "TestV10FirstBindSyncsDatabase":  "pass",
+                            "TestV4OuterBorderNativeWindowMessages":  "pass",
+                            "TestV4ExpandableRowTogglesOnClickAndDoubleClick":  "pass",
+                            "TestV13ConfirmPopupForDirtyTab":  "pass",
+                            "TestV13ExitConfirmListsDirtyTabs":  "pass",
+                            "TestV10TabContextsStayIndependent":  "pass",
+                            "TestV4WindowBorderShot":  "skip",
+                            "TestV4ResizeHitZonesAfterBorder":  "pass",
+                            "TestV10NewQueryKeepsExplorerState":  "pass"
+                        },
+    "BaselineStatus":  {
+                           "TestV10NewQueryResolvesSelectedNodeDirectly":  "pass",
+                           "TestReviewSQLShowsCurrentTabAfterAddingMany":  "pass",
+                           "TestV10DatabaseDropdownUsesCache":  "pass",
+                           "TestV10NewQueryBindsExplorerContext":  "pass",
+                           "TestV34UIAObjectDetailLabel":  "fail",
+                           "TestV22ResultContextMenuSingleLine":  "pass",
+                           "TestV10FirstBindSyncsDatabase":  "pass",
+                           "TestV4OuterBorderNativeWindowMessages":  "pass",
+                           "TestV4ExpandableRowTogglesOnClickAndDoubleClick":  "pass",
+                           "TestV13ConfirmPopupForDirtyTab":  "pass",
+                           "TestV13ExitConfirmListsDirtyTabs":  "pass",
+                           "TestV10TabContextsStayIndependent":  "pass",
+                           "TestV4WindowBorderShot":  "skip",
+                           "TestV4ResizeHitZonesAfterBorder":  "pass",
+                           "TestV10NewQueryKeepsExplorerState":  "pass"
+                       },
+    "CoreInternal":  null,
+    "Vet":  null,
+    "Build":  null,
+    "Reconcile":  {
+                      "CommonFailures":  [
+                                             "TestV34UIAObjectDetailLabel"
+                                         ],
+                      "CommonHangs":  [
+
+                                      ],
+                      "CommonOtherBad":  [
+
+                                         ],
+                      "CandidateOnly":  [
+
+                                        ],
+                      "BaselineOnly":  [
+
+                                       ],
+                      "NotRun":  [
+
+                                 ],
+                      "Unstable":  [
+
+                                   ],
+                      "CandidateBadCount":  0
+                  },
+    "Unverified":  [
+
+                   ]
+}

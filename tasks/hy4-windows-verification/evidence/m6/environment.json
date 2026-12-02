@@ -1,0 +1,69 @@
+{
+  "CollectedAt": "2026-12-01T13:57:59.5600388+08:00",
+  "MainSha": "704bae85cd72130faef63cc27c0397dbbb76351b",
+  "CandidateHead": "75afe3e4be7ce6f9f76beffb93bad4fcf3022d74",
+  "BaselineHead": "f47561e0859496d959a83ebae748309044d149aa",
+  "OS": "Windows 10 Pro",
+  "OSBuild": "26300",
+  "PS51": "5.1.26100.9818",
+  "PS7": "7.7.0",
+  "Go": "go version go1.26.1 windows/amd64",
+  "SessionName": "Console",
+  "ExplorerRunning": true,
+  "RdpClipRunning": false,
+  "MonitorCount": 5,
+  "Monitors": [
+    {
+      "Name": "默认监视器",
+      "DeviceID": "DesktopMonitor1",
+      "ScreenWidth": null,
+      "ScreenHeight": null
+    },
+    {
+      "Name": "默认监视器",
+      "DeviceID": "DesktopMonitor2",
+      "ScreenWidth": null,
+      "ScreenHeight": null
+    },
+    {
+      "Name": "默认监视器",
+      "DeviceID": "DesktopMonitor3",
+      "ScreenWidth": null,
+      "ScreenHeight": null
+    },
+    {
+      "Name": "默认监视器",
+      "DeviceID": "DesktopMonitor4",
+      "ScreenWidth": null,
+      "ScreenHeight": null
+    },
+    {
+      "Name": "通用即插即用监视器",
+      "DeviceID": "DesktopMonitor5",
+      "ScreenWidth": null,
+      "ScreenHeight": null
+    }
+  ],
+  "Languages": [
+    "zh-Hans-CN"
+  ],
+  "Win7Sdk": [
+    {
+      "Path": "C:\\SDK\\go-win7\\bin\\go.exe",
+      "Exists": false
+    },
+    {
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\go-win7-local-1.26.1\\bin\\go.exe",
+      "Exists": true
+    },
+    {
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\go-win7-patched-1.26.1\\bin\\go.exe",
+      "Exists": false
+    },
+    {
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\patched-1.26.1\\bin\\go.exe",
+      "Exists": false
+    }
+  ],
+  "TargetMachine": "未提供目标机/远程主机；本机为唯一执行环境"
+}
