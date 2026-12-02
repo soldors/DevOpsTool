@@ -1,0 +1,8 @@
+[hy4] candidate HEAD=3dbfb95d  baseline HEAD=3dbfb95d
+[hy4] selected for mode=quick candidate=15 baseline=15 (discovered candidate=1247 baseline=1247)
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=15
+[hy4] baseline chunk 1/1: pass=15
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-full-gate-repair\gates\final2-ps7-quick\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=0 reasons=

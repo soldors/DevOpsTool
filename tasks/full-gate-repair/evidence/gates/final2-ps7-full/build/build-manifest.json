@@ -1,0 +1,79 @@
+{
+  "Tool": "hy4-build-acceptance",
+  "Version": "1.3.0",
+  "GeneratedAt": "2026-12-02T09:59:07.3681076+08:00",
+  "SourceSHA": "3dbfb95db8ad5c01b557dc781600c096ec6afed7",
+  "ExpectedSha": "3dbfb95db8ad5c01b557dc781600c096ec6afed7",
+  "ResolvedSha": "3dbfb95db8ad5c01b557dc781600c096ec6afed7",
+  "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree",
+  "BuildScript": "scripts/build.ps1",
+  "BuildArgs": "-GoExe C:\\Program Files\\Go\\bin\\go.exe -Arch all",
+  "GoExe": "C:\\Program Files\\Go\\bin\\go.exe",
+  "GoVersion": "go version go1.26.1 windows/amd64",
+  "Win7": false,
+  "BuildStartUtc": "2026-12-02T01:59:04.1049657Z",
+  "BuildEndUtc": "2026-12-02T01:59:04.9803531Z",
+  "BuildExit": 0,
+  "PreExisting": {
+    "x86": {
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x86.exe",
+      "Length": 22014976,
+      "SHA256": "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED",
+      "LastWriteUtc": "2026-12-02T01:45:51.3061937Z"
+    },
+    "x64": {
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x64.exe",
+      "Length": 24337408,
+      "SHA256": "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340",
+      "LastWriteUtc": "2026-12-02T01:45:50.8719503Z"
+    }
+  },
+  "Artifacts": [
+    {
+      "Arch": "x64",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x64.exe",
+      "Fresh": true,
+      "Machine": "0x8664",
+      "ExpectedMachine": "0x8664",
+      "Length": 24337408,
+      "SHA256": "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340",
+      "LastWriteUtc": "2026-12-02T01:59:04.5580788Z",
+      "PreExistingSHA256": "C26185D6D83D11B804D3B39CF7C0D2FFA1E88DF83F69BA3E5E65733139642340"
+    },
+    {
+      "Arch": "x86",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\worktree\\dist\\OpsTool-Demo-x86.exe",
+      "Fresh": true,
+      "Machine": "0x014C",
+      "ExpectedMachine": "0x014C",
+      "Length": 22014976,
+      "SHA256": "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED",
+      "LastWriteUtc": "2026-12-02T01:59:04.9486612Z",
+      "PreExistingSHA256": "FAC43C2A8B3CB1F19B685BC9E48705609BAE2F8BB957FAC817866338B88941ED"
+    }
+  ],
+  "Smoke": [
+    {
+      "Arch": "x64",
+      "Pid": 53184,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "CleanupDone": true,
+      "TimedOut": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\gates\\final2-ps7-full\\build\\smoke-x64.log",
+      "Output": "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+    },
+    {
+      "Arch": "x86",
+      "Pid": 52540,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "CleanupDone": true,
+      "TimedOut": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-full-gate-repair\\gates\\final2-ps7-full\\build\\smoke-x86.log",
+      "Output": "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+    }
+  ]
+}

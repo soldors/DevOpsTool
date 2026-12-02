@@ -1508,8 +1508,12 @@ func TestNV31G10BrokenSSHConfigIsolation(t *testing.T) {
 	}
 	// 恢复信任库 → 重开 → SSH 动作恢复 + 连接本地测试主机。
 	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
+	// 单写者策略：重开前先关闭旧工作台，释放审计写者锁。
+	d.live.close()
+	d.live = nil
 	d2 := makeAnchorWindow()
 	d2.paintHover = &hoverState{}
+	d2.hwnd = 1 // 无窗口句柄会丢弃 postToUI 回调，异步连接状态无法回投
 	if err := d2.initLive(dir); err != nil {
 		t.Fatalf("重开失败: %v", err)
 	}
@@ -1704,6 +1708,9 @@ func TestNV31G6BrokenSSHHealthyModules(t *testing.T) {
 	}
 	t.Log("G6 SSH 撤下 + 健康 API 回环发送 200")
 	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
+	// 单写者策略：冷启动前先关闭旧工作台，释放审计写者锁。
+	d.live.close()
+	d.live = nil
 	d2 := makeAnchorWindow()
 	d2.paintHover = &hoverState{}
 	d2.hwnd = 1
@@ -2979,7 +2986,10 @@ func TestNV31G7AuditFilterDetailCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { hist2.Close() })
+	// 重开探测完成即释放写者锁：随后 initLive 要用同一审计根目录。
+	if err := hist2.Close(); err != nil {
+		t.Fatal(err)
+	}
 	d := makeAnchorWindow()
 	d.paintHover = &hoverState{}
 	d.hwnd = 1
@@ -3256,6 +3266,9 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 	if apiStill {
 		t.Fatal("关停后 API 运行表未清空")
 	}
+	// 消息循环退出后后端服务收尾：关闭审计写者锁，再从同一根目录重开验证。
+	d.live.close()
+	d.live = nil
 	// 重开审计：按 TransferID/RequestID 断言。
 	histPath := filepath.Join(root, "history.jsonl")
 	hist2, err := audit.Open(histPath)

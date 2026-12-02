@@ -1,0 +1,23 @@
+=== RUN   TestSnapshotBenchmark100K
+    snapshot_bench_test.go:128: [跨档] files=11 archives=10 active=7970 boundary=9203
+    snapshot_bench_test.go:145: [跨档] page offset=9198 range=history.jsonl.10..history.jsonl.9
+    snapshot_bench_test.go:165: [跨档] chain cfg-0920 files=2
+    snapshot_bench_test.go:181: [旧式全量物化] records=100000 heap=0.6MB→69.7MB(Δ69.1MB) corrMatches=10
+    snapshot_bench_test.go:184: [诊断] all[50000]=req-50000
+    snapshot_bench_test.go:188: [诊断] history.jsonl.10 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.9 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.8 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.7 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.6 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.5 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.4 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.3 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.2 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl.1 size=2098284 isAct=false
+    snapshot_bench_test.go:188: [诊断] history.jsonl size=1817160 isAct=true
+    snapshot_bench_test.go:200: [新式首屏] total=100000 heap=0.6MB→2.5MB(Δ1.9MB)
+    snapshot_bench_test.go:207: [新式偏移50000] 首条=req-50000 末条=req-50019
+    snapshot_bench_test.go:228: [新式CorrID对账] chain=10 heap=0.6MB（有界物化后）
+--- PASS: TestSnapshotBenchmark100K (3.20s)
+PASS
+ok  	opstool/internal/core/audit	3.213s

@@ -1,0 +1,78 @@
+[hy4] candidate HEAD=f0225a36  baseline HEAD=d6baac21
+[hy4] selected for mode=full candidate=1247 baseline=1247 (discovered candidate=1247 baseline=1247)
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/32: pass=40
+[hy4] candidate chunk 2/32: pass=40
+[hy4] candidate chunk 3/32: pass=39 skip=1
+[hy4] candidate chunk 4/32: pass=39 skip=1
+[hy4] candidate chunk 5/32: pass=40
+[hy4] candidate chunk 6/32: pass=36 skip=4
+[hy4] candidate chunk 7/32: pass=40
+[hy4] candidate chunk 8/32: pass=40
+[hy4] candidate chunk 9/32: pass=39 skip=1
+[hy4] candidate chunk 10/32: pass=37 skip=3
+[hy4] candidate chunk 11/32: pass=40
+[hy4] candidate chunk 12/32: pass=39 skip=1
+[hy4] candidate chunk 13/32: pass=37 skip=3
+[hy4] candidate chunk 14/32: pass=38 skip=2
+[hy4] candidate chunk 15/32: pass=39 skip=1
+[hy4] candidate chunk 16/32: pass=39 skip=1
+[hy4] candidate chunk 17/32: pass=40
+[hy4] candidate chunk 18/32: pass=39 skip=1
+[hy4] candidate chunk 19/32: pass=38 skip=2
+[hy4] candidate chunk 20/32: pass=39 skip=1
+[hy4] candidate chunk 21/32: pass=40
+[hy4] candidate chunk 22/32: pass=39 skip=1
+[hy4] candidate chunk 23/32: pass=38 skip=2
+[hy4] candidate chunk 24/32: pass=39 skip=1
+[hy4] candidate chunk 25/32: pass=37 skip=3
+[hy4] candidate chunk 26/32: pass=39 skip=1
+[hy4] candidate chunk 27/32: pass=40
+[hy4] candidate chunk 28/32: pass=40
+[hy4] candidate chunk 29/32: pass=40
+[hy4] candidate chunk 30/32: pass=40
+[hy4] candidate chunk 31/32: pass=40
+[hy4] candidate chunk 32/32: pass=7
+[hy4] baseline chunk 1/32: pass=40
+[hy4] baseline chunk 2/32: pass=40
+[hy4] baseline chunk 3/32: pass=39 skip=1
+[hy4] baseline chunk 4/32: pass=39 skip=1
+[hy4] baseline chunk 5/32: pass=40
+[hy4] baseline chunk 6/32: pass=36 skip=4
+[hy4] baseline chunk 7/32: pass=40
+[hy4] baseline chunk 8/32: pass=40
+[hy4] baseline chunk 9/32: pass=39 skip=1
+[hy4] baseline chunk 10/32: pass=37 skip=3
+[hy4] baseline chunk 11/32: pass=40
+[hy4] baseline chunk 12/32: pass=39 skip=1
+[hy4] baseline chunk 13/32: fail=1 pass=36 skip=3
+[hy4] baseline chunk 14/32: fail=3 pass=35 skip=2
+[hy4] baseline chunk 15/32: pass=39 skip=1
+[hy4] baseline chunk 16/32: pass=39 skip=1
+[hy4] baseline chunk 17/32: pass=40
+[hy4] baseline chunk 18/32: pass=39 skip=1
+[hy4] baseline chunk 19/32: pass=38 skip=2
+[hy4] baseline chunk 20/32: pass=39 skip=1
+[hy4] baseline chunk 21/32: fail=2 pass=38
+[hy4] baseline chunk 22/32: fail=1 pass=38 skip=1
+[hy4] baseline chunk 23/32: fail=1 pass=37 skip=2
+[hy4] baseline chunk 24/32: fail=1 pass=38 skip=1
+[hy4] baseline chunk 25/32: pass=37 skip=3
+[hy4] baseline chunk 26/32: pass=39 skip=1
+[hy4] baseline chunk 27/32: pass=40
+[hy4] baseline chunk 28/32: pass=40
+[hy4] baseline chunk 29/32: pass=40
+[hy4] baseline chunk 30/32: pass=40
+[hy4] baseline chunk 31/32: pass=40
+[hy4] baseline chunk 32/32: pass=7
+[hy4] full: running internal Core tests + go vet on both sides
+[hy4] internal candidate exit=0 baseline exit=1; vet candidate=0 baseline=0
+[hy4] IncludeBuild: running build-acceptance on candidate tree
+[hy4] build start: D:\Codes\DevOpsTool\.cache\deepseek-full-gate-repair\worktree\scripts\build.ps1 (GoExe=C:\Program Files\Go\bin\go.exe Win7=False)
+[hy4] build exit=0
+[hy4] smoke x64 exit=0 source=process confirmed=True timeout=False
+[hy4] smoke x86 exit=0 source=process confirmed=True timeout=False
+[hy4] build-acceptance bad=0 artifacts=2 smoke=2
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-full-gate-repair\gates\hy4-cand-vs-base-ps7\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=9 notRun=0 unstable=0
+[hy4] GATE exit=1 reasons=baseline-only-failure:TestNV31G10BrokenSSHConfigIsolation;baseline-only-failure:TestNV31G59CloseAuditTempFiles;baseline-only-failure:TestNV31G6BrokenSSHHealthyModules;baseline-only-failure:TestNV31G7AuditFilterDetailCopy;baseline-only-failure:TestV34CompactGrid;baseline-only-failure:TestV34DarkGrid;baseline-only-failure:TestV34HighDPIGridClip;baseline-only-failure:TestV34MultiWindowHits;baseline-only-failure:TestV34WideTableReachable;baseline-case:TestNV31G59CloseAuditTempFiles=fail;baseline-case:TestV34WideTableReachable=fail;baseline-case:TestNV31G10BrokenSSHConfigIsolation=fail;baseline-case:TestNV31G7AuditFilterDetailCopy=fail;baseline-case:TestV34CompactGrid=fail;baseline-case:TestV34MultiWindowHits=fail;baseline-case:TestNV31G6BrokenSSHHealthyModules=fail;baseline-case:TestV34DarkGrid=fail;baseline-case:TestV34HighDPIGridClip=fail;package-fail:pid=42412;chunk-nonzero:pid=42412:exit=1;package-fail:pid=42892;chunk-nonzero:pid=42892:exit=1;package-fail:pid=42532;chunk-nonzero:pid=42532:exit=1;package-fail:pid=7220;chunk-nonzero:pid=7220:exit=1;package-fail:pid=12696;chunk-nonzero:pid=12696:exit=1;package-fail:pid=43496;chunk-nonzero:pid=43496:exit=1;CoreInternal-nonzero:baseline:exit=1
