@@ -6,7 +6,9 @@ package audit
 // 记录（样本、命令：go test ./internal/core/audit -run TestSnapshotBenchmark100K -v）。
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,20 +27,46 @@ func TestSnapshotBenchmark100K(t *testing.T) {
 		t.Skip("short 模式跳过 10 万条测量")
 	}
 	// 保留策略覆盖全部 10 万条：2MB × 16 代 ≈ 32MB（每条 ~250B）。
-	// 直接以目标策略打开写入（写入期间按 2MB 轮转、16 代保留）。
+	// 本测试测量的是快照读取/分页/对账的资源占用，不是逐条追加的落盘吞吐：
+	// Append 每条都 fsync（持久化契约，其他测试覆盖），10 万条在本机约 2 分钟，
+	// 会把门禁拖到超时。这里一次性写入同一 JSONL 格式并只 fsync 一次，再冷开
+	// 存储校验 10 万条可读（持久化/恢复断言保留），随后仍按目标策略打开。
 	dir := t.TempDir()
-	store, err := OpenWithOptions(filepath.Join(dir, "history.jsonl"), Options{MaxBytes: 2 << 20, MaxArchives: 16})
+	path := filepath.Join(dir, "history.jsonl")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := bufio.NewWriterSize(f, 1<<20)
+	for i := 0; i < 100000; i++ {
+		rec := Record{Version: 1, ID: fmt.Sprintf("bench-%05d", i), Module: ModuleAPI, Action: "http-request",
+			RefID: fmt.Sprintf("req-%05d", i), CorrID: fmt.Sprintf("cfg-%04d", i/10),
+			State: "succeeded", Target: "t"}
+		data, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(append(data, '\n')); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenWithOptions(path, Options{MaxBytes: 2 << 20, MaxArchives: 16})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close() // 释放写者锁（TempDir 清理依赖）
-	for i := 0; i < 100000; i++ {
-		rec := Record{Module: ModuleAPI, Action: "http-request",
-			RefID: fmt.Sprintf("req-%05d", i), CorrID: fmt.Sprintf("cfg-%04d", i/10),
-			State: "succeeded", Target: "t"}
-		if err := store.Append(rec); err != nil {
-			t.Fatalf("append %d: %v", i, err)
-		}
+	persisted, corrupt, err := store.ReadAll()
+	if err != nil || corrupt != 0 || len(persisted) != 100000 {
+		t.Fatalf("冷开持久化校验失败: rows=%d corrupt=%d err=%v", len(persisted), corrupt, err)
 	}
 	snap := store.TakeSnapshot()
 	archives := 0
