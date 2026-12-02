@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -2410,6 +2411,8 @@ func TestNV31G7CompactKeyboardDispatch(t *testing.T) {
 // 像素取证由驱动矩形裁剪承载（驱动仅截测试窗 RECT，见 G1/G2 checks/*.png）；
 // 同进程无泵窗口的 PrintWindow/GetWindowTextW 会阻塞——本测试不发起取像调用。
 func TestNV31G8ScreenshotIsolation(t *testing.T) {
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
 	g := &v31Gate{recordedPid: uint32(os.Getpid()), recordedTitle: "day22-screenshot-target", exclusiveOK: true, titles: map[uintptr]string{}, testMode: true}
 	win := createTestWindow("day22-screenshot-target", true, g)
 	winForeign := createTestWindow("无关窗口 day22-g8", true, g)

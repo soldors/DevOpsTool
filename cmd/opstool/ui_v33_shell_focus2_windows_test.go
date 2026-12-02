@@ -10,7 +10,6 @@ import (
 // D3606: 切到其他模块并在返回后回到原会话的当前操作位置。
 func TestV33ModuleSwitchRestoresFocus(t *testing.T) {
 	d, dc := v33win(t)
-	defer freeDC(0, dc)
 	d.app.currentSession().assetID = "orders-prod"
 	d.keyboardFocus = true
 	// SQL：焦点在执行按钮
@@ -37,7 +36,6 @@ func TestV33ModuleSwitchRestoresFocus(t *testing.T) {
 // 位于工具栏「切换数据库」下拉；切换后只提示 Toast，键盘焦点留在该下拉上。
 func TestV33TargetInfoKeepsFocus(t *testing.T) {
 	d, dc := v33win(t)
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.assetID = "orders-prod"
 	d.keyboardFocus = true
@@ -70,8 +68,7 @@ func TestV33TargetInfoKeepsFocus(t *testing.T) {
 
 // D3608: 详情关闭后回焦发起控件；跨会话后不指向他会话对象。
 func TestV33DetailCloseRefocusSessionSafe(t *testing.T) {
-	d, dc := v33win(t)
-	freeDC(0, dc)
+	d, _ := v33win(t)
 	dc, release := v8MemoryDC(t)
 	defer release()
 	s1 := d.app.currentSession()
@@ -136,8 +133,7 @@ func TestV33FindCloseRefocus(t *testing.T) {
 
 // D3610: 键盘退出模态（连接选择器 Esc）后回焦发起控件。
 func TestV33ModalExitRefocus(t *testing.T) {
-	d, dc := v33win(t)
-	freeDC(0, dc)
+	d, _ := v33win(t)
 	dc, release := v8MemoryDC(t)
 	defer release()
 	d.app.currentSession().assetID = "orders-prod"

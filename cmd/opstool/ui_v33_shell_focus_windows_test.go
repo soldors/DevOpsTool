@@ -2,6 +2,7 @@ package main
 
 // ui_v33_shell_focus_windows_test.go · v33 D33-01 会话恢复（D3601–D3605）
 import (
+	"runtime"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
@@ -11,16 +12,21 @@ import (
 
 func v33win(t *testing.T) (*nativeWindow, uintptr) {
 	t.Helper()
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme), hwnd: 0}
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
+	t.Cleanup(d.painter.release)
+	// Paint layout for focus assertions in memory, independent of desktop windows.
+	buffer, _, ok := newIconBitmap(0, 1280)
+	if !ok {
+		t.Skip("no memory DIB")
 	}
-	return d, dc
+	t.Cleanup(buffer.release)
+	return d, buffer.dc
 }
 
 func v33focusKind(d *nativeWindow) string {
@@ -53,7 +59,6 @@ func v33addPane(t *testing.T, d *nativeWindow, s *session, text string) *editor.
 // D3601: 编辑器活动标签按稳定会话身份恢复（含修前对照）。
 func TestV33SessionStableFocusRestore(t *testing.T) {
 	d, dc := v33win(t)
-	defer freeDC(0, dc)
 	s2 := &session{id: 9002, name: "B", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s2)
 	if len(d.app.sessions) < 2 {
@@ -104,8 +109,7 @@ func TestV33SessionStableFocusRestore(t *testing.T) {
 
 // D3602: 查找匹配状态按会话身份隔离，切回后查找仍指向原会话文档。
 func TestV33FindStatePerSession(t *testing.T) {
-	d, dc := v33win(t)
-	defer freeDC(0, dc)
+	d, _ := v33win(t)
 	s2 := &session{id: 9003, name: "B", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s2)
 	s1 := d.app.sessions[0]
@@ -157,7 +161,6 @@ func TestV33FindStatePerSession(t *testing.T) {
 // D3603: 窗口重排后焦点按原动作重新定位（1280 → 900 紧凑）。
 func TestV33ReflowKeepsFocus(t *testing.T) {
 	d, dc := v33win(t)
-	defer freeDC(0, dc)
 	d.app.currentSession().assetID = "orders-prod"
 	d.keyboardFocus = true
 	d.hits.reset()
@@ -184,8 +187,7 @@ func TestV33ReflowKeepsFocus(t *testing.T) {
 
 // D3604: 反向选区按会话身份保持（切标签往返）。
 func TestV33ReverseSelectionPerSession(t *testing.T) {
-	d, dc := v33win(t)
-	defer freeDC(0, dc)
+	d, _ := v33win(t)
 	s2 := &session{id: 9004, name: "B", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s2)
 	s1 := d.app.sessions[0]
@@ -214,8 +216,7 @@ func TestV33ReverseSelectionPerSession(t *testing.T) {
 
 // D3605: 每会话首可见行按会话身份保持。
 func TestV33FirstVisiblePerSession(t *testing.T) {
-	d, dc := v33win(t)
-	defer freeDC(0, dc)
+	d, _ := v33win(t)
 	s2 := &session{id: 9005, name: "B", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s2)
 	s1 := d.app.sessions[0]
