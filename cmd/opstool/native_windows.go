@@ -114,6 +114,7 @@ type nativeWindow struct {
 	dpi                int32
 	baseDPI            int32
 	settingsDlg        settingsModalState
+	sshPreferenceFont  uintptr
 	thread             uint32
 	instance           uintptr
 	painter            nativePainter
@@ -277,6 +278,7 @@ func runNative(opts startOptions) error {
 	}()
 	defer func() { d.painter.release() }()
 	defer d.releaseEditBrush()
+	defer d.releaseSSHPreferenceFont()
 	defer d.windowBuffer.release()
 	defer d.popupBuffer.release()
 	nativeUI = d
@@ -317,6 +319,9 @@ func runNative(opts startOptions) error {
 	}
 	if opts.open == "conn" {
 		d.postToUI(d.openConnDialog)
+	}
+	if opts.open == "settings" && !smoke {
+		d.postToUI(d.openSettings)
 	}
 	if smoke {
 		if err := d.verifyControls(); err != nil {

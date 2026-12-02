@@ -57,6 +57,7 @@ type AppSettings struct {
 	ReadOnlyPolicy  ReadOnlyPolicy    `json:"readOnlyPolicy"`
 	CloseConfirm    bool              `json:"closeConfirm"`
 	DownloadDir     string            `json:"downloadDir"`
+	ExplorerPage    int               `json:"explorerPage"`
 }
 
 const settingsVersion = 1
@@ -71,7 +72,7 @@ func defaultSettings() AppSettings {
 		FontRendering: FontRenderingStandard, EditorFont: "Cascadia Mono", EditorFontSize: 13,
 		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
-		CloseConfirm: true, DownloadDir: downloads,
+		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
 	}
 }
 
@@ -126,6 +127,11 @@ func (s AppSettings) normalized() AppSettings {
 	}
 	if strings.TrimSpace(s.DownloadDir) == "" {
 		s.DownloadDir = def.DownloadDir
+	}
+	switch s.ExplorerPage {
+	case 50, 100, 200, 500, -1:
+	default:
+		s.ExplorerPage = def.ExplorerPage
 	}
 	return s
 }
@@ -287,6 +293,7 @@ func (d *nativeWindow) loadSettings() {
 	s := loadSettingsFile(settingsPath())
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
+	d.explorerPageLimit = s.ExplorerPage
 	d.app.theme = newThemeAccent(s.Theme == "dark", s.Accent)
 }
 
@@ -306,6 +313,7 @@ func (d *nativeWindow) applyLoadedSettings(s AppSettings) bool {
 	changedAppearance := d.app.theme.dark != (s.Theme == "dark") || d.app.theme.accent != s.Accent
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
+	d.explorerPageLimit = s.ExplorerPage
 	if changedAppearance {
 		d.applyAppearanceAtomic(themeModeForSettings(s), s.Accent)
 	}
@@ -370,6 +378,7 @@ func (d *nativeWindow) applyUIScale(percent int) {
 	if d.painter.text != 0 {
 		d.painter.rebuildFonts(next)
 	}
+	d.releaseSSHPreferenceFont()
 	for _, pane := range d.panes {
 		if pane != nil {
 			pane.ApplyTheme(d.app.theme.dark, next)

@@ -152,8 +152,7 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	if limit <= 0 {
 		limit = core.PreviewRowLimit
 	}
-	statementTimeout := int(core.DefaultQueryTimeout / time.Millisecond)
-	conn, _, err := a.openConn(ctx, t, s, statementTimeout)
+	conn, _, err := a.openConn(ctx, t, s, statementTimeoutMillis(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -190,6 +189,15 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 		cancel()
 	}
 	return snap, nil
+}
+
+func statementTimeoutMillis(ctx context.Context) int {
+	timeout := core.DefaultQueryTimeout
+	if deadline, ok := ctx.Deadline(); ok {
+		timeout = time.Until(deadline)
+	}
+	// PostgreSQL expects a positive millisecond value in a signed 32-bit range.
+	return int(max(1, min(1<<31-1, timeout.Milliseconds())))
 }
 
 // cellFrom 把驱动值转成快照单元（G10 深化数值/时间格式化）。

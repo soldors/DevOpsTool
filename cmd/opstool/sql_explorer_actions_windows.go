@@ -322,7 +322,7 @@ func (d *nativeWindow) showExplorerOptions(s *session, a action) {
 		{label: "每次加载 50 项"}, {label: "每次加载 100 项"}, {label: "每次加载 200 项"},
 		{label: "每次加载 500 项"}, {label: "加载全部"},
 	}
-	limits := []int{50, 100, 200, 500, -1}
+	limits := explorerPageChoices
 	for i, limit := range limits {
 		if (limit == 50 && d.explorerPageLimit == 0) || limit == d.explorerPageLimit {
 			items[i].flags = 0x0008 // MF_CHECKED
@@ -330,6 +330,11 @@ func (d *nativeWindow) showExplorerOptions(s *session, a action) {
 	}
 	if choice := d.trackExplorerMenu(a, items, nil); choice >= 0 && d.app.currentSession() == s {
 		d.explorerPageLimit = limits[choice]
+		d.app.settings.ExplorerPage = limits[choice]
+		if err := d.saveSettings(); err != nil {
+			d.setToast("无法保存对象树分页设置")
+			return
+		}
 		d.refreshExplorerTree(s)
 	}
 }
