@@ -226,11 +226,10 @@ func (d *nativeWindow) explainCurrent() {
 		return
 	}
 	a := d.app.assetFor(s.assetID)
-	d.newExplorerQuery(s.assetID, s.queryDatabase, "执行计划", explainSQLFor(a, text))
-	if ns := d.app.currentSession(); ns != nil {
-		ns.planPending = true
-	}
+	ns := d.newExplorerQuery(s.assetID, s.queryDatabase, "执行计划", explainSQLFor(a, text))
 	d.runCurrent()
+	// 提交成功才会有运行 ID，计划只消费本次查询的终态。
+	ns.planRunID = ns.runID
 }
 
 // saveCurrentSnippet 打开 520px 片段弹窗；保存成功后把当前编辑器基线置为干净。

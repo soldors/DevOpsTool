@@ -186,6 +186,9 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	if err != nil {
 		return nil, classify(err, "postgres.fetch", s)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, classify(err, "postgres.fetch", s)
+	}
 	if snap.Truncated {
 		cancel()
 	}

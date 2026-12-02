@@ -202,11 +202,11 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 	return target, true
 }
 
-func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
+func (d *nativeWindow) submitLiveQuery(s *session, sql string) bool {
 	target, ok := d.liveSQLTarget(s)
 	if !ok {
 		d.setToast("请先选择已保存的数据库连接")
-		return
+		return false
 	}
 	timeout := time.Duration(d.app.sqlTimeoutSec) * time.Second
 	if timeout <= 0 {
@@ -218,12 +218,13 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	id, err := d.live.queries.Start(d.live.ctx, req)
 	if err != nil {
 		d.setToast(err.Error())
-		return
+		return false
 	}
 	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
 	s.result = nil
 	d.app.runningSession = s.id
 	d.invalidate()
+	return true
 }
 
 func runStatus(state string) status {
@@ -294,9 +295,6 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			}
 		}
 		d.onRunEvent(e)
-		if e.kind == evtResult {
-			d.advanceScriptBatch(e.sessionID, e.status, e.message)
-		}
 	case core.EventConnectTest:
 		d.onLiveConnectionTest(ev)
 	case core.EventBrowse:

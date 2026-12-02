@@ -208,7 +208,7 @@ func defaultView() viewState { return viewState{page: 1, selected: -1} }
 type session struct {
 	durations     []int64
 	planText      string
-	planPending   bool
+	planRunID     string
 	ctxSchema     string
 	savedHash     [32]byte
 	savedEmpty    bool

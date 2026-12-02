@@ -20,6 +20,7 @@ import (
 
 	"opstool/internal/core"
 	"opstool/internal/core/export"
+	"opstool/internal/core/sqlident"
 	"opstool/internal/core/sqltext"
 )
 
@@ -67,11 +68,19 @@ func (d *nativeWindow) runCurrent() {
 			start = end
 		}
 	}
-	if start >= 0 && start < end && end <= len(sqlText) && len(sqltext.SplitAll(sqlText[start:end])) != 1 {
+	dialect := sqltext.DialectPostgres
+	if target, ok := d.liveSQLTarget(s); ok {
+		if target.Driver == core.DriverMSSQL {
+			dialect = sqltext.DialectTSQL
+		}
+	} else if a := d.app.assetFor(s.assetID); a != nil && sqlident.Normalize(a.driver) == sqlident.MSSQL {
+		dialect = sqltext.DialectTSQL
+	}
+	if start >= 0 && start < end && end <= len(sqlText) && len(sqltext.SplitAllDialect(sqlText[start:end], dialect)) != 1 {
 		d.setToast("请选择一条 SQL 语句后再运行")
 		return
 	}
-	statement, ok := sqltext.Locate(sqlText, start, end)
+	statement, ok := sqltext.LocateDialect(sqlText, start, end, dialect)
 	if !ok {
 		d.setToast("SQL 为空，无法运行。")
 		d.invalidate()
@@ -80,8 +89,7 @@ func (d *nativeWindow) runCurrent() {
 	sqlText = statement.Text
 	d.beginSQLHistory(s, sqlText)
 	if d.live != nil {
-		d.submitLiveQuery(s, sqlText)
-		if s.runID == "" {
+		if !d.submitLiveQuery(s, sqlText) {
 			s.runSQL, s.runStartedAt = "", time.Time{}
 		}
 		return
@@ -172,6 +180,10 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		if d.app.currentSession() == s {
 			d.closeContextMenu()
 		}
+		isPlan := s.planRunID == e.runID
+		if isPlan {
+			s.planRunID = ""
+		}
 		s.runID = ""
 		s.status = e.status
 		s.diagnostic = e.diagnostic
@@ -197,7 +209,11 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 		switch {
 		case e.status == statusDone && s.result != nil && s.result.truncated:
-			d.setToast(fmt.Sprintf("已达单次显示上限（%d 行），建议增加 TOP 或 WHERE 条件", s.result.eivedRows))
+			if s.result.message != "" {
+				d.setToast(s.result.message)
+			} else {
+				d.setToast(fmt.Sprintf("结果已截断，保留 %d 行", s.result.eivedRows))
+			}
 		case e.status == statusDone && s.result != nil:
 			d.setToast(fmt.Sprintf("查询完成 · %d 行 · %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()))
 		case e.status == statusCanceled:
@@ -214,7 +230,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		// 记录耗时趋势；执行计划查询则把结果转入「执行计划」视图。
 		if s.result != nil && e.status == statusDone {
 			recordQueryDuration(s, s.result.elapsed.Milliseconds())
-			if s.planPending {
+			if isPlan {
 				var b strings.Builder
 				for _, row := range s.result.rows {
 					for _, col := range s.result.columns {
@@ -225,7 +241,6 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 					}
 				}
 				s.planText = b.String()
-				s.planPending = false
 				s.view.resultTab = 2
 			}
 		}
@@ -235,6 +250,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			d.removeQuerySession(index)
 			return
 		}
+		d.advanceScriptBatch(e.sessionID, e.status, e.message)
 	}
 	if d.app.module == moduleSQL {
 		d.invalidate()

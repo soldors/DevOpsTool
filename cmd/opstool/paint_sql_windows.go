@@ -1179,7 +1179,11 @@ func (d *nativeWindow) paintMessages(dc uintptr, r wapi.RECT, s *session) {
 				line(fmt.Sprintf("读取 %d 行，耗时 %d ms", s.result.eivedRows, s.result.elapsed.Milliseconds()), p.code, c.Success)
 			}
 			if s.result.truncated {
-				line(fmt.Sprintf("已达预览上限 10,000 行，仅显示前 %d 行", s.result.eivedRows), p.code, c.Warning)
+				notice := s.result.message
+				if notice == "" {
+					notice = fmt.Sprintf("结果已截断，保留 %d 行", s.result.eivedRows)
+				}
+				line(notice, p.code, c.Warning)
 			}
 		}
 	case statusFailed:
