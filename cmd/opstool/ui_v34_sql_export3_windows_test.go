@@ -182,8 +182,9 @@ func TestV34WideTableReachable(t *testing.T) {
 	}
 	s.result = res
 	d.paintFrame(dc, d.layout.client, false)
+	// v33 起结果网格不再有整体 result-grid 容器：命中单元是虚拟滚动的行（grid-row）。
 	for _, rg := range d.hits.regions {
-		if rg.action.kind == "result-grid" || rg.action.kind == "page" {
+		if rg.action.kind == "grid-row" || rg.action.kind == "page" {
 			return
 		}
 	}
@@ -198,7 +199,7 @@ func TestV34DarkGrid(t *testing.T) {
 	d.setNativeTheme(true)
 	d.paintFrame(dc, d.layout.client, false)
 	for _, rg := range d.hits.regions {
-		if rg.action.kind == "result-grid" {
+		if rg.action.kind == "grid-row" {
 			return
 		}
 	}
@@ -213,7 +214,7 @@ func TestV34CompactGrid(t *testing.T) {
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 900, Bottom: 600})
 	d.paintFrame(dc, d.layout.client, false)
 	for _, rg := range d.hits.regions {
-		if rg.action.kind == "result-grid" {
+		if rg.action.kind == "grid-row" {
 			if rg.rect.Bottom > d.layout.client.Bottom+1 {
 				t.Fatalf("grid outside client")
 			}
@@ -231,7 +232,7 @@ func TestV34MultiWindowHits(t *testing.T) {
 	d1.paintFrame(dc1, d1.layout.client, false)
 	n1 := 0
 	for _, rg := range d1.hits.regions {
-		if rg.action.kind == "result-grid" {
+		if rg.action.kind == "grid-row" {
 			n1++
 		}
 	}
@@ -250,7 +251,7 @@ func TestV34MultiWindowHits(t *testing.T) {
 	d2.paintFrame(dc2, d2.layout.client, false)
 	n2 := 0
 	for _, rg := range d2.hits.regions {
-		if rg.action.kind == "result-grid" {
+		if rg.action.kind == "grid-row" {
 			n2++
 		}
 	}
@@ -275,7 +276,7 @@ func TestV34HighDPIGridClip(t *testing.T) {
 	defer freeDC(0, dc)
 	d.paintFrame(dc, d.layout.client, false)
 	for _, rg := range d.hits.regions {
-		if rg.action.kind == "result-grid" {
+		if rg.action.kind == "grid-row" {
 			if rg.rect.Right > d.layout.results.Right+1 || rg.rect.Bottom > d.layout.results.Bottom+1 {
 				t.Fatalf("grid clipped wrong: %+v", rg.rect)
 			}
