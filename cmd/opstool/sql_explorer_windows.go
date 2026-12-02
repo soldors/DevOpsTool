@@ -239,6 +239,18 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 	if load.command == "" {
 		n.load = ""
 	}
+	if ev.Target != nil &&
+		((ev.Target.AssetID != "" && string(ev.Target.AssetID) != n.asset) ||
+			targetIdentity(*ev.Target) != d.connectionIdentity(n.asset)) {
+		if d.searchNav.active && d.searchNav.asset == n.asset {
+			d.failSearchNavigation("连接已变化，请重新定位")
+		}
+		if load.command != "" && d.app.currentSession() == s {
+			d.setToast("连接已变化，请重新读取定义")
+		}
+		d.invalidate()
+		return true
+	}
 	// v4：记录连接健康（成功/失败 + 往返延迟）。
 	// 取消/替代保留已确认状态；迟到事件按冻结目标身份核验，不得跨身份生效。
 	d.applyExplorerHealth(s, n.asset, ev, started, hadStart)
@@ -263,10 +275,6 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		return true
 	}
 	if load.command != "" {
-		if ev.Target != nil && targetIdentity(*ev.Target) != d.connectionIdentity(n.asset) {
-			d.setToast("连接已变化，请重新读取定义")
-			return true
-		}
 		if d.app.currentSession() == s && d.app.module == moduleSQL &&
 			!d.connPicker.open && !d.queryClosePrompt && len(result.Entries) == 1 && result.Entries[0].Key(core.AssetID(n.asset)) == n.entry.Key(core.AssetID(n.asset)) {
 			d.consumeExplorerDefinition(n, result.Entries[0].Detail, load.command)

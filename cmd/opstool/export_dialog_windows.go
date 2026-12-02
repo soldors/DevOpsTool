@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
@@ -97,8 +98,8 @@ func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportO
 				return streamRelationHeader(ctx, target, secrets, qualified)
 			}
 			progress := 0
-			stream := func(fn func([]string, []string) error) (int, error) {
-				onRow := func(cols, row []string) error {
+			stream := func(fn func([]string, core.Row) error) (int, error) {
+				onRow := func(cols []string, row core.Row) error {
 					progress++
 					if progress%200 == 0 {
 						count := progress
@@ -112,9 +113,9 @@ func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportO
 					return fn(cols, row)
 				}
 				if target.Driver == core.DriverMSSQL {
-					return mssql.New().StreamQuery(ctx, target, secrets, base, onRow)
+					return mssql.New().StreamQueryWithHeader(ctx, target, secrets, base, nil, onRow)
 				}
-				return postgres.New().StreamQuery(ctx, target, secrets, base, onRow)
+				return postgres.New().StreamQueryWithHeader(ctx, target, secrets, base, nil, onRow)
 			}
 			count, err = writeRelationExport(ctx, path, entry, opts, dialect, readHeader, stream)
 		}
@@ -143,10 +144,19 @@ func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportO
 }
 
 func writeRelationExport(ctx context.Context, path string, entry browse.ExplorerEntry, opts tableExportOptions, dialect string,
-	readHeader func() ([]string, error), stream func(func([]string, []string) error) (int, error)) (int, error) {
+	readHeader func() ([]string, error), stream func(func([]string, core.Row) error) (int, error)) (int, error) {
 	header, err := readHeader()
 	if err != nil {
 		return 0, err
+	}
+	readRows := stream
+	stream = func(fn func([]string, core.Row) error) (int, error) {
+		return readRows(func(columns []string, row core.Row) error {
+			if len(row) != len(header) || !slices.Equal(columns, header) {
+				return fmt.Errorf("导出列与最初读取的结构不一致，请刷新后重试")
+			}
+			return fn(columns, row)
+		})
 	}
 	file, err := os.CreateTemp(filepath.Dir(path), ".opstool-export-*.tmp")
 	if err != nil {
@@ -162,7 +172,13 @@ func writeRelationExport(ctx context.Context, path string, entry browse.Explorer
 		sheet := firstNonEmpty(strings.TrimSpace(opts.SheetName), entry.Name)
 		err = datatransfer.WriteXLSXStream(tempPath, sheet, header, func(emit func([]string) error) error {
 			var streamErr error
-			count, streamErr = stream(func(_ []string, row []string) error { return emit(row) })
+			count, streamErr = stream(func(_ []string, row core.Row) error {
+				values := make([]string, len(row))
+				for i, cell := range row {
+					values[i] = cell.Text
+				}
+				return emit(values)
+			})
 			return streamErr
 		})
 	} else {
@@ -184,21 +200,21 @@ func writeRelationExport(ctx context.Context, path string, entry browse.Explorer
 }
 
 func writeRelationExportRows(file *os.File, entry browse.ExplorerEntry, opts tableExportOptions, dialect string,
-	header []string, stream func(func([]string, []string) error) (int, error)) (int, error) {
+	header []string, stream func(func([]string, core.Row) error) (int, error)) (int, error) {
 	if opts.Format == "csv" {
 		w := datatransfer.NewCSVWriter(file, opts.delim(), opts.CSVBOM)
 		if err := w.WriteRow(header); err != nil {
 			return 0, err
 		}
-		count, err := stream(func(_ []string, row []string) error {
-			if opts.CSVNull {
-				for i, value := range row {
-					if value == "" {
-						row[i] = "NULL"
-					}
+		count, err := stream(func(_ []string, row core.Row) error {
+			values := make([]string, len(row))
+			for i, cell := range row {
+				values[i] = cell.Text
+				if opts.CSVNull && cell.Value == nil {
+					values[i] = "NULL"
 				}
 			}
-			return w.WriteRow(row)
+			return w.WriteRow(values)
 		})
 		if err == nil {
 			err = w.Flush()
@@ -214,9 +230,9 @@ func writeRelationExportRows(file *os.File, entry browse.ExplorerEntry, opts tab
 		batch = 100
 	}
 	batch = datatransfer.BatchRowsForParams(len(header), insertDialect, batch)
-	buf := make([][]string, 0, batch)
+	buf := make([]core.Row, 0, batch)
 	flush := func() error {
-		for _, stmt := range datatransfer.BuildInsertBatches(insertDialect, entry.Schema, entry.Name, header, buf, batch) {
+		for _, stmt := range datatransfer.BuildInsertCellBatches(insertDialect, entry.Schema, entry.Name, header, buf, batch) {
 			if _, err := file.WriteString(stmt); err != nil {
 				return err
 			}
@@ -224,8 +240,8 @@ func writeRelationExportRows(file *os.File, entry browse.ExplorerEntry, opts tab
 		buf = buf[:0]
 		return nil
 	}
-	count, err := stream(func(_ []string, row []string) error {
-		buf = append(buf, append([]string(nil), row...))
+	count, err := stream(func(_ []string, row core.Row) error {
+		buf = append(buf, row)
 		if len(buf) >= batch {
 			return flush()
 		}

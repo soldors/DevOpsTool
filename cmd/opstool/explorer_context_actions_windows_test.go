@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -88,6 +89,44 @@ func TestExplorerContextDefaultDatabasePreservesExistingTabs(t *testing.T) {
 	}
 }
 
+func TestExplorerContextDropsCatalogReplyFromOldConnection(t *testing.T) {
+	d, s := v4TestSession()
+	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := assets.Record{ID: "pg1", Name: "PG", Environment: core.EnvTesting, Driver: core.DriverPostgres,
+		Host: "127.0.0.1", Port: 5432, Database: "demo", CredentialRef: "fixture"}
+	old := record.Target()
+	record.Host = "127.0.0.2"
+	if err := store.Save(record); err != nil {
+		t.Fatal(err)
+	}
+	d.live = &liveWorkbench{assets: store}
+	root := &explorerNode{id: "review-root", asset: "pg1", request: browse.ExplorerRequest{Kind: browse.ExplorerDatabase}}
+	e := s.explorerState()
+	e.nodes[root.id] = root
+	deliver := func(id core.BrowseID, target core.Target, name string) {
+		t.Helper()
+		e.pending[id] = explorerLoad{node: root.id, cancel: func() {}}
+		root.load = id
+		event := core.Event{Kind: core.EventBrowse, ID: string(id), State: string(core.BrowseReady), Target: &target,
+			Payload: &browse.BrowseResult{Entries: []browse.ExplorerEntry{{Kind: browse.ExplorerDatabase, Database: name, Name: name}},
+				Page: core.Paging{Total: 1, Limit: 1}}}
+		if !d.onExplorerBrowse(s, event) {
+			t.Fatal("catalog event was not consumed")
+		}
+	}
+	deliver("old", old, "from_old_server")
+	if root.loaded || len(root.children) != 0 || root.load != "" {
+		t.Fatalf("old connection populated current tree: %+v", root)
+	}
+	deliver("new", record.Target(), "from_new_server")
+	if !root.loaded || len(root.children) != 1 || e.nodes[root.children[0]].entry.Name != "from_new_server" {
+		t.Fatalf("current connection could not populate the tree: %+v", root)
+	}
+}
+
 func TestExplorerContextRoutineIdentityInHistory(t *testing.T) {
 	d, s := v4TestSession()
 	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
@@ -140,6 +179,53 @@ func TestExplorerContextMaintenanceWaitsForAcceptedTerminal(t *testing.T) {
 		d.onRunEvent(runEvent{sessionID: s.id, runID: "current", kind: evtResult, status: result, message: "end"})
 		if s.maintenance != nil || (d.app.toast == "fixture成功") != (result == statusDone) {
 			t.Fatalf("result=%v toast=%q", result, d.app.toast)
+		}
+	}
+}
+
+func TestExplorerContextExportPreservesNullAndRejectsChangedColumns(t *testing.T) {
+	ctx := context.Background()
+	entry := browse.ExplorerEntry{Kind: browse.ExplorerTable, Schema: "dbo", Name: "fixture"}
+	header := []string{"empty_value", "null_value", "unicode_value"}
+	readHeader := func() ([]string, error) { return header, nil }
+	row := core.Row{{Value: ""}, {}, {Value: "甲", Text: "甲"}}
+	stream := func(emit func([]string, core.Row) error) (int, error) { return 1, emit(header, row) }
+	for _, tc := range []struct{ format, want string }{
+		{"csv", "empty_value,null_value,unicode_value\r\n,NULL,甲\r\n"},
+		{"insert", "(N'', NULL, N'甲');"},
+	} {
+		path := filepath.Join(t.TempDir(), "result."+tc.format)
+		opts := tableExportOptions{Format: tc.format, CSVNull: true}
+		count, err := writeRelationExport(ctx, path, entry, opts, sqlident.MSSQL, readHeader, stream)
+		if err != nil || count != 1 {
+			t.Fatalf("%s export: count=%d err=%v", tc.format, count, err)
+		}
+		initial, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(initial), tc.want) {
+			t.Fatalf("%s result=%q err=%v", tc.format, initial, err)
+		}
+		changed := func(emit func([]string, core.Row) error) (int, error) {
+			return 1, emit([]string{"null_value", "empty_value", "unicode_value"}, row)
+		}
+		if _, err := writeRelationExport(ctx, path, entry, opts, sqlident.MSSQL, readHeader, changed); err == nil {
+			t.Fatal("changed column order was accepted")
+		}
+		canceled, cancel := context.WithCancel(ctx)
+		cancelDuringStream := func(emit func([]string, core.Row) error) (int, error) {
+			err := emit(header, row)
+			cancel()
+			return 1, err
+		}
+		if _, err := writeRelationExport(canceled, path, entry, opts, sqlident.MSSQL, readHeader, cancelDuringStream); err != context.Canceled {
+			t.Fatalf("canceled export returned %v", err)
+		}
+		current, err := os.ReadFile(path)
+		if err != nil || !reflect.DeepEqual(initial, current) {
+			t.Fatalf("failed export replaced destination: %q %v", current, err)
+		}
+		files, err := os.ReadDir(filepath.Dir(path))
+		if err != nil || len(files) != 1 {
+			t.Fatalf("export staging leaked files: %v %v", files, err)
 		}
 	}
 }

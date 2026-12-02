@@ -59,7 +59,8 @@ SELECT o.name, c.column_id, c.name, t.name,
        CAST(c.is_nullable AS bit), CAST(ISNULL(c.collation_name, N'') AS nvarchar(128)),
        CAST(ISNULL(dc.definition, N'') AS nvarchar(4000)),
        CASE WHEN DATALENGTH(ISNULL(dc.definition, N'')) > 8000 THEN 1 ELSE 0 END,
-       CAST(ISNULL(ic.seed_value, 0) AS decimal(38, 0)), CAST(ISNULL(ic.increment_value, 0) AS decimal(38, 0)),
+       CONVERT(nvarchar(40), CAST(ISNULL(ic.seed_value, 0) AS decimal(38, 0))),
+       CONVERT(nvarchar(40), CAST(ISNULL(ic.increment_value, 0) AS decimal(38, 0))),
        CAST(ISNULL(cc.definition, N'') AS nvarchar(4000)),
        CASE WHEN DATALENGTH(ISNULL(cc.definition, N'')) > 8000 THEN 1 ELSE 0 END,
        CAST(c.is_computed AS bit), CAST(ISNULL(cc.is_persisted, 0) AS bit),
@@ -108,7 +109,8 @@ SELECT 'F', o.name, f.name, 'F', CAST(N'' AS nvarchar(4000)),
        CAST(fk.constraint_column_id AS int), CAST(c.name AS nvarchar(256)),
        CAST(rs.name AS nvarchar(128)), CAST(rt.name AS nvarchar(128)), CAST(rc.name AS nvarchar(256)),
        CAST(f.delete_referential_action_desc AS nvarchar(60)), CAST(f.update_referential_action_desc AS nvarchar(60)),
-       CAST(CASE WHEN f.is_not_for_replication = 1 THEN N'NOT FOR REPLICATION' ELSE N'' END AS nvarchar(60)), CAST(0 AS bit)
+       CAST(CONCAT(CASE WHEN f.is_disabled = 1 THEN N'DISABLED' WHEN f.is_not_trusted = 1 THEN N'NOT TRUSTED' ELSE N'' END,
+                   CASE WHEN f.is_not_for_replication = 1 THEN N'|NOT FOR REPLICATION' ELSE N'' END) AS nvarchar(60)), CAST(0 AS bit)
 FROM sys.foreign_keys f
 JOIN sys.objects o ON o.object_id = f.parent_object_id
 JOIN sys.schemas s ON s.schema_id = o.schema_id
@@ -122,7 +124,8 @@ UNION ALL
 SELECT 'C', o.name, ck.name, 'C', CAST(ck.definition AS nvarchar(4000)), 0, CAST(N'' AS nvarchar(256)),
        CAST(N'' AS nvarchar(128)), CAST(N'' AS nvarchar(128)), CAST(N'' AS nvarchar(256)),
        CAST(N'' AS nvarchar(60)), CAST(N'' AS nvarchar(60)),
-       CAST(CASE WHEN OBJECTPROPERTY(ck.object_id, 'CnstIsNotEnforced') = 1 THEN N'NOT ENFORCED' ELSE N'ENFORCED' END AS nvarchar(60)),
+       CAST(CONCAT(CASE WHEN ck.is_disabled = 1 THEN N'DISABLED' WHEN ck.is_not_trusted = 1 THEN N'NOT TRUSTED' ELSE N'ENFORCED' END,
+                   CASE WHEN ck.is_not_for_replication = 1 THEN N'|NOT FOR REPLICATION' ELSE N'' END) AS nvarchar(60)),
        CAST(CASE WHEN DATALENGTH(ck.definition) > 8000 THEN 1 ELSE 0 END AS bit)
 FROM sys.check_constraints ck
 JOIN sys.objects o ON o.object_id = ck.parent_object_id

@@ -184,6 +184,10 @@ func buildStructureExport(ctx context.Context, target core.Target, secrets core.
 	pgBytes := 0
 	script.ddl.WriteString("-- OpsTool 表结构脚本，仅覆盖当前账号可见的用户表。\n")
 	script.ddl.WriteString("-- 文件包含目录可读取的列、键、约束和索引。依赖的架构、类型、序列、权限及物理存储请另外核对。\n\n")
+	if dialect == sqlident.MSSQL {
+		script.ddl.WriteString("SET ANSI_NULLS ON;\nSET ANSI_PADDING ON;\nSET ANSI_WARNINGS ON;\n" +
+			"SET ARITHABORT ON;\nSET CONCAT_NULL_YIELDS_NULL ON;\nSET QUOTED_IDENTIFIER ON;\nSET NUMERIC_ROUNDABORT OFF;\n\n")
+	}
 	for _, schema := range schemas {
 		name := strings.ToLower(schema.Schema)
 		if name == "sys" || name == "information_schema" || name == "pg_catalog" ||

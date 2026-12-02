@@ -21,6 +21,7 @@ import (
 type explorerContextLiveReader interface {
 	browse.ExplorerCatalogReader
 	StreamQuery(context.Context, core.Target, core.Secrets, string, func([]string, []string) error) (int, error)
+	StreamQueryWithHeader(context.Context, core.Target, core.Secrets, string, func([]string) error, func([]string, core.Row) error) (int, error)
 }
 
 func TestExplorerContextLivePostgres(t *testing.T) {
@@ -35,7 +36,7 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	execSQL("CREATE SCHEMA source; CREATE SCHEMA replay; " +
+	execSQL("CREATE SCHEMA source; CREATE SCHEMA replay; CREATE ROLE explorer_stream_probe LOGIN; " +
 		"CREATE TABLE source.first_table (id int PRIMARY KEY, label varchar(19) DEFAULT 'fixture'); " +
 		"CREATE TABLE source.second_table (id int PRIMARY KEY, first_id int CONSTRAINT fk_link REFERENCES source.first_table(id)); " +
 		"CREATE INDEX idx_label ON source.first_table(label); " +
@@ -51,6 +52,7 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 	target := core.Target{AssetID: "pg", Driver: core.DriverPostgres, Host: "127.0.0.1", Port: port, Database: "postgres", ReadOnly: true, TLSMode: core.TLSDisable}
 	secrets := core.Secrets{"username": "postgres", "password": "unused"}
 	script := verifyLiveExplorerContext(t, postgres.New(), target, secrets, sqlident.Postgres, 5)
+	verifyPostgresExplorerStreamCleanup(t, port, target)
 	// This fixture has no external schema dependencies. Repoint the generated script to an empty schema.
 	replay := strings.ReplaceAll(strings.ReplaceAll(script, "\"source\".", "\"replay\"."), "source.", "replay.")
 	path := filepath.Join(t.TempDir(), "replay.sql")
@@ -66,6 +68,25 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 	got, err := uiPostgresQuery(t, port, "SELECT count(*) FROM pg_catalog.pg_constraint WHERE conrelid='replay.second_table'::regclass AND conname='fk_link' AND confrelid='replay.first_table'::regclass")
 	if err != nil || strings.TrimSpace(got) != "1" {
 		t.Fatalf("PG replay foreign key: %q, %v", got, err)
+	}
+}
+
+func verifyPostgresExplorerStreamCleanup(t *testing.T, port int, target core.Target) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	reader := postgres.New()
+	secrets := core.Secrets{"username": "explorer_stream_probe"}
+	for i := 0; i < 3; i++ {
+		if _, err := streamRelationHeader(ctx, target, secrets, "pg_catalog.pg_tables"); err != nil {
+			t.Fatal(err)
+		}
+		if count, err := reader.StreamQuery(ctx, target, secrets, "SELECT 1", func(_, _ []string) error { return nil }); err != nil || count != 1 {
+			t.Fatalf("stream count=%d error=%v", count, err)
+		}
+	}
+	if got, err := uiPostgresQuery(t, port, "SELECT count(*) FROM pg_stat_activity WHERE usename='explorer_stream_probe'"); err != nil || got != "0" {
+		t.Fatalf("stream connections left after completion: %q, %v", got, err)
 	}
 }
 
@@ -123,8 +144,10 @@ func TestExplorerContextLiveLocalDB(t *testing.T) {
 		execSQL("master", "ALTER DATABASE ["+name+"] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ["+name+"];")
 	})
 	execSQL(name, "SET QUOTED_IDENTIFIER ON;\nGO\nCREATE SCHEMA [source];\nGO\nCREATE SCHEMA [replay];\nGO\n"+
-		"CREATE TABLE [source].first_table (id int IDENTITY(1,1) PRIMARY KEY, label nvarchar(19) DEFAULT N'fixture');\n"+
-		"CREATE TABLE [source].second_table (id int PRIMARY KEY, first_id int CONSTRAINT fk_link REFERENCES [source].first_table(id));\n"+
+		"CREATE TABLE [source].first_table (id int IDENTITY(1,1) PRIMARY KEY, label nvarchar(19) DEFAULT N'fixture', precise numeric(38,0) NULL);\n"+
+		"CREATE TABLE [source].precise_identity (id numeric(38,0) IDENTITY(9007199254740993,1) PRIMARY KEY);\n"+
+		"CREATE TABLE [source].second_table (id int PRIMARY KEY, first_id int CONSTRAINT fk_link REFERENCES [source].first_table(id), CONSTRAINT chk_probe CHECK (id >= 0));\n"+
+		"ALTER TABLE [source].second_table NOCHECK CONSTRAINT fk_link, chk_probe;\n"+
 		"CREATE INDEX idx_label ON [source].first_table(label) WHERE label IS NOT NULL;\nGO\n"+
 		"CREATE VIEW [source].fixture_view AS SELECT id FROM [source].first_table;\nGO\n"+
 		"CREATE FUNCTION [source].fixture(@n int) RETURNS int AS BEGIN RETURN @n; END;\nGO\n"+
@@ -134,13 +157,17 @@ func TestExplorerContextLiveLocalDB(t *testing.T) {
 	secrets := core.Secrets{"username": "explorer_login", "password": "Explorer!Fixture#26"}
 	reader := mssql.New()
 	defer reader.Close()
-	script := verifyLiveExplorerContext(t, reader, target, secrets, sqlident.MSSQL, 2)
+	script := verifyLiveExplorerContext(t, reader, target, secrets, sqlident.MSSQL, 3)
 	// Constraint names are schema-scoped. Replace every qualification in the isolated replay.
 	replay := strings.ReplaceAll(script, "[source].", "[replay].")
-	execSQL(name, "SET QUOTED_IDENTIFIER ON;\n"+replay)
+	execSQL(name, replay)
 	got := execSQL(name, "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'[replay].second_table') AND referenced_object_id=OBJECT_ID(N'[replay].first_table');")
 	if got != "1" {
 		t.Fatalf("LocalDB replay foreign key: %q", got)
+	}
+	got = execSQL(name, "SET NOCOUNT ON; SELECT CONCAT(fk.is_disabled,ck.is_disabled,':',CONVERT(varchar(40),IDENT_SEED('[replay].precise_identity'))) FROM sys.foreign_keys fk JOIN sys.check_constraints ck ON ck.parent_object_id=fk.parent_object_id WHERE fk.parent_object_id=OBJECT_ID(N'[replay].second_table');")
+	if got != "11:9007199254740993" {
+		t.Fatalf("SQL Server replay changed disabled constraints or exact identity seed: %q", got)
 	}
 }
 
@@ -212,8 +239,8 @@ func verifyLiveExplorerContext(t *testing.T, reader explorerContextLiveReader, t
 		{"xlsx", "SELECT id FROM " + qualified, 1},
 	} {
 		path := filepath.Join(t.TempDir(), "view."+item.format)
-		stream := func(onRow func([]string, []string) error) (int, error) {
-			return reader.StreamQuery(ctx, target, secrets, item.query, onRow)
+		stream := func(onRow func([]string, core.Row) error) (int, error) {
+			return reader.StreamQueryWithHeader(ctx, target, secrets, item.query, nil, onRow)
 		}
 		exported, err := writeRelationExport(ctx, path, view, tableExportOptions{Format: item.format}, dialect, readHeader, stream)
 		if err != nil || exported != item.count {

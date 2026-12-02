@@ -16,6 +16,18 @@ func renderMSSQLTableStructure(rel schemacmp.Relation) (string, []string, error)
 	quote := func(s string) string { return sqlident.QuoteIdent(dialect, s) }
 	q := sqlident.QuoteQualified(dialect, rel.Schema, rel.Name)
 	var definitions, after, foreignKeys []string
+	deferredConstraint := func(name, clause, state string) string {
+		validation := " WITH CHECK"
+		disabled := strings.Contains(state, "DISABLED")
+		if disabled || strings.Contains(state, "NOT TRUSTED") {
+			validation = " WITH NOCHECK"
+		}
+		statement := "ALTER TABLE " + q + validation + " ADD CONSTRAINT " + quote(name) + " " + clause + ";"
+		if disabled {
+			statement += "\nALTER TABLE " + q + " NOCHECK CONSTRAINT " + quote(name) + ";"
+		}
+		return statement
+	}
 	for _, cov := range rel.Coverage {
 		if cov.Aspect == schemacmp.AspectExpressions && !cov.Status.Observable() {
 			return "", nil, fmt.Errorf("定义文字不完整：%s", cov.Reason)
@@ -95,7 +107,16 @@ func renderMSSQLTableStructure(rel schemacmp.Relation) (string, []string, error)
 		if c.Expr == "" {
 			return "", nil, fmt.Errorf("CHECK %s 的表达式不可见", c.Name)
 		}
-		definitions = append(definitions, "CONSTRAINT "+quote(c.Name)+" CHECK ("+c.Expr+")")
+		check := "CHECK"
+		if strings.Contains(c.Enforced, "NOT FOR REPLICATION") {
+			check += " NOT FOR REPLICATION"
+		}
+		check += " (" + c.Expr + ")"
+		if strings.Contains(c.Enforced, "DISABLED") || strings.Contains(c.Enforced, "NOT TRUSTED") {
+			after = append(after, deferredConstraint(c.Name, check, c.Enforced))
+		} else {
+			definitions = append(definitions, "CONSTRAINT "+quote(c.Name)+" "+check)
+		}
 	}
 	for _, i := range rel.Indexes {
 		if constraintNames[i.Name] || i.Primary {
@@ -140,7 +161,7 @@ func renderMSSQLTableStructure(rel schemacmp.Relation) (string, []string, error)
 		for j, name := range f.RefColumns {
 			refs[j] = quote(name)
 		}
-		sql := "ALTER TABLE " + q + " ADD CONSTRAINT " + quote(f.Name) + " FOREIGN KEY (" + keyColumns(f.Columns, false) + ") REFERENCES " +
+		sql := "FOREIGN KEY (" + keyColumns(f.Columns, false) + ") REFERENCES " +
 			sqlident.QuoteQualified(dialect, f.RefSchema, f.RefTable) + " (" + strings.Join(refs, ", ") + ")"
 		if f.OnDelete != "" {
 			sql += " ON DELETE " + f.OnDelete
@@ -148,10 +169,10 @@ func renderMSSQLTableStructure(rel schemacmp.Relation) (string, []string, error)
 		if f.OnUpdate != "" {
 			sql += " ON UPDATE " + f.OnUpdate
 		}
-		if f.Enforced == "NOT FOR REPLICATION" {
+		if strings.Contains(f.Enforced, "NOT FOR REPLICATION") {
 			sql += " NOT FOR REPLICATION"
 		}
-		foreignKeys = append(foreignKeys, sql+";")
+		foreignKeys = append(foreignKeys, deferredConstraint(f.Name, sql, f.Enforced))
 	}
 	text := "CREATE TABLE " + q + " (\n    " + strings.Join(definitions, ",\n    ") + "\n);"
 	if len(after) > 0 {

@@ -147,6 +147,12 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 	}
 	node := *n
 	n = &node
+	target, ok := d.nodeReadTarget(n)
+	if !ok {
+		d.setToast("连接不可用")
+		return
+	}
+	live, session := d.live, d.app.currentSession()
 	d.dependencyEpoch++
 	epoch := d.dependencyEpoch
 	d.deps = dependencyState{Active: true, Loading: true, Object: n.label, epoch: epoch,
@@ -154,15 +160,18 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 	d.app.inspector = true
 	d.relayout()
 	d.invalidate()
-	dialect := d.nodeDialect(n)
+	dialect := sqlident.Normalize(string(target.Driver))
 	queries := []string{
 		sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, true),
 		sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, false),
 	}
+	ctx, cancel := context.WithTimeout(live.ctx, 25*time.Second)
 	go func() {
+		defer cancel()
 		var referenced, depends []dependencyRow
+		var loadErr error
 		for i, q := range queries {
-			err := d.streamNodeRows(d.live.ctx, n, q, func(cols, row []string) error {
+			loadErr = live.streamCatalogRows(ctx, target, q, func(cols, row []string) error {
 				item := dependencyRow{}
 				for j, c := range cols {
 					if j >= len(row) {
@@ -188,16 +197,26 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 				}
 				return nil
 			})
-			if err != nil {
-				d.postToUI(func() { d.setToast("依赖查询失败：" + err.Error()) })
+			if loadErr != nil {
 				break
 			}
 		}
 		d.postToUI(func() {
-			if !d.deps.Active || d.deps.epoch != epoch {
+			if d.app.currentSession() != session || !d.deps.Active || d.deps.epoch != epoch {
 				return
 			}
 			d.deps.Loading = false
+			current, ok := d.nodeReadTarget(n)
+			switch {
+			case !ok || targetIdentity(current) != targetIdentity(target):
+				d.deps.Message = "连接已变化，请重新读取依赖"
+				d.invalidate()
+				return
+			case loadErr != nil:
+				d.deps.Message = "依赖查询失败：" + loadErr.Error()
+				d.invalidate()
+				return
+			}
 			d.deps.ReferencedBy = referenced
 			d.deps.DependsOn = depends
 			if len(referenced) == 0 && len(depends) == 0 {
