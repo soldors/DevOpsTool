@@ -1,0 +1,7 @@
+
+DriveLetter FileSystemType HealthStatus SizeRemaining         Size
+----------- -------------- ------------ -------------         ----
+          C NTFS           Warning        25343492096 510743859200
+          D NTFS           Healthy       217975873536 512108056576
+
+

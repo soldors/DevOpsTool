@@ -1,0 +1,13 @@
+
+Model                   MediaType                     Size
+-----                   ---------                     ----
+INTEL SSDPEKNW512G8     Fixed hard disk media 512105932800
+ZHITAI TiPlus5000 512GB Fixed hard disk media 512105932800
+
+
+FriendlyName            MediaType HealthStatus
+------------            --------- ------------
+ZHITAI TiPlus5000 512GB SSD       Healthy
+INTEL SSDPEKNW512G8     SSD       Healthy
+
+
