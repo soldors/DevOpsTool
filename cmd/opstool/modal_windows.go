@@ -177,7 +177,13 @@ func modalBackdropProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 		return 0
 	case 0x0202: // WM_LBUTTONUP：点击遮罩关闭
 		if d != nil {
-			d.closeModal()
+			if d.modal.open {
+				d.closeModal()
+			} else if d.confirm.open {
+				d.closeConfirm()
+			} else if d.snippetDlg.open {
+				d.closeSnippetDialog()
+			}
 			return 0
 		}
 		return 0

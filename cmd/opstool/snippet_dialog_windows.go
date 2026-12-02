@@ -24,6 +24,7 @@ import (
 
 type snippetDialogState struct {
 	hwnd        uintptr
+	backdrop    uintptr
 	open        bool
 	titleEdit   uintptr
 	groupEdit   uintptr
@@ -185,9 +186,43 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	if y+layout.height > work.Bottom-d.px(8) {
 		y = work.Bottom - d.px(8) - layout.height
 	}
+	ensureModalClass(d.instance)
+	var client wapi.RECT
+	wapi.GetClientRect(d.hwnd, &client)
+	var origin wapi.POINT
+	wapi.ClientToScreen(d.hwnd, &origin)
+	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
+		0x80000000, origin.X, origin.Y, client.Right, client.Bottom, d.hwnd, 0, d.instance, 0)
+	if backdrop != 0 {
+		modalOwners.Store(backdrop, d)
+		cardLocal := box((client.Right-layout.width)/2, (client.Bottom-layout.height)/2, layout.width, layout.height)
+		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
+			pixels := popupPixels(buf)
+			copy(pixels, settingsShadowOverlay(cardLocal, client.Right, client.Bottom, d.px(10), d.dpi, d.app.theme.dark))
+			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
+			for yy := cardLocal.Top; yy < cardLocal.Bottom; yy++ {
+				for xx := cardLocal.Left; xx < cardLocal.Right; xx++ {
+					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
+						pixels[yy*client.Right+xx] = fill
+					}
+				}
+			}
+			dst := wapi.POINT{X: origin.X, Y: origin.Y}
+			size := settingsSize{CX: client.Right, CY: client.Bottom}
+			src := wapi.POINT{}
+			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
+			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
+				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+		}
+	}
 	hwnd := wapi.CreateWindowEx(0x00000080, snippetDialogClass, "",
 		0x80000000|0x04000000, x, y, layout.width, layout.height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
+		if backdrop != 0 {
+			modalOwners.Delete(backdrop)
+			destroyWindowW.Call(backdrop)
+			releasePopupBuffer(backdrop)
+		}
 		return
 	}
 	module := wapi.GetModuleHandleW("")
@@ -222,7 +257,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	setEdit(groupEdit, seed.Group)
 	setEdit(sqlEdit, seed.SQL)
 	d.snippetDlg = snippetDialogState{
-		hwnd: hwnd, open: true, titleEdit: titleEdit, groupEdit: groupEdit, sqlEdit: sqlEdit,
+		hwnd: hwnd, backdrop: backdrop, open: true, titleEdit: titleEdit, groupEdit: groupEdit, sqlEdit: sqlEdit,
 		dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,
 		persistFile: onSaved != nil, sessionID: s.id,
 		onSaved: onSaved, layout: layout, hover: -1,
@@ -230,6 +265,9 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	snippetDialogOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, layout.width, layout.height, d.px(10))
+	if backdrop != 0 {
+		showWindowNative.Call(backdrop, 4)
+	}
 	showWindowNative.Call(hwnd, 5)
 	enableWindow.Call(d.hwnd, 0)
 	wapi.SetFocus(titleEdit)
@@ -267,9 +305,15 @@ func (d *nativeWindow) closeSnippetDialog() {
 			snippetEditOwners.Delete(e)
 		}
 	}
+	backdrop := d.snippetDlg.backdrop
 	d.snippetDlg = snippetDialogState{}
 	snippetDialogOwners.Delete(hwnd)
 	destroyWindowW.Call(hwnd)
+	if backdrop != 0 {
+		modalOwners.Delete(backdrop)
+		destroyWindowW.Call(backdrop)
+		releasePopupBuffer(backdrop)
+	}
 	if d.hwnd != 0 {
 		enableWindow.Call(d.hwnd, 1)
 	}

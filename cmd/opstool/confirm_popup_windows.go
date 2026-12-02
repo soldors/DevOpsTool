@@ -16,6 +16,7 @@ import (
 
 type confirmPopup struct {
 	hwnd      uintptr
+	backdrop  uintptr
 	open      bool
 	kind      uint8 // 1=关闭标签 2=退出程序
 	title     string
@@ -28,6 +29,7 @@ type confirmPopup struct {
 	hover     int // 0=取消 1=确认
 	okRect    wapi.RECT
 	noRect    wapi.RECT
+	closeRect wapi.RECT
 }
 
 var (
@@ -105,12 +107,47 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
 	y := main.Top + (main.Bottom-main.Top-height)/2
+	ensureModalClass(d.instance)
+	var client wapi.RECT
+	wapi.GetClientRect(d.hwnd, &client)
+	var origin wapi.POINT
+	wapi.ClientToScreen(d.hwnd, &origin)
+	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
+		0x80000000, origin.X, origin.Y, client.Right, client.Bottom, d.hwnd, 0, d.instance, 0)
+	if backdrop != 0 {
+		modalOwners.Store(backdrop, d)
+		cardLocal := box((client.Right-width)/2, (client.Bottom-height)/2, width, height)
+		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
+			pixels := popupPixels(buf)
+			copy(pixels, settingsShadowOverlay(cardLocal, client.Right, client.Bottom, d.px(10), d.dpi, d.app.theme.dark))
+			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
+			for yy := cardLocal.Top; yy < cardLocal.Bottom; yy++ {
+				for xx := cardLocal.Left; xx < cardLocal.Right; xx++ {
+					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
+						pixels[yy*client.Right+xx] = fill
+					}
+				}
+			}
+			dst := wapi.POINT{X: origin.X, Y: origin.Y}
+			size := settingsSize{CX: client.Right, CY: client.Bottom}
+			src := wapi.POINT{}
+			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
+			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
+				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+		}
+		showWindowNative.Call(backdrop, 4)
+	}
 	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080, confirmClass, "",
 		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
+		if backdrop != 0 {
+			modalOwners.Delete(backdrop)
+			destroyWindowW.Call(backdrop)
+			releasePopupBuffer(backdrop)
+		}
 		return
 	}
-	d.confirm = confirmPopup{hwnd: hwnd, open: true, kind: kind, title: title, message: message,
+	d.confirm = confirmPopup{hwnd: hwnd, backdrop: backdrop, open: true, kind: kind, title: title, message: message,
 		sessionID: sessionID, okLabel: okLabel, hover: -1, w: width, h: height}
 	confirmOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
@@ -122,11 +159,16 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 
 func (d *nativeWindow) closeConfirm() {
 	if d.confirm.hwnd != 0 {
-		hwnd := d.confirm.hwnd
+		hwnd, backdrop := d.confirm.hwnd, d.confirm.backdrop
 		d.confirm = confirmPopup{}
 		confirmOwners.Delete(hwnd)
 		showWindowNative.Call(hwnd, 0)
 		compPostMessage.Call(hwnd, 0x0010, 0, 0)
+		if backdrop != 0 {
+			modalOwners.Delete(backdrop)
+			destroyWindowW.Call(backdrop)
+			releasePopupBuffer(backdrop)
+		}
 		if d.hwnd != 0 {
 			enableWindow.Call(d.hwnd, 1)
 		}
@@ -162,7 +204,11 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 	p.fillRect(dc, r, pal.Surface)
 	aaFillRoundRect(dc, p, r, px(10), pal.Surface)
 	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
-	p.textLeft(dc, box(px(20), px(16), r.Right-px(40), px(22)), p.bodyStrong, pal.Text, cp.title)
+	cp.closeRect = box(r.Right-px(36), px(12), px(24), px(24))
+	p.textLeft(dc, box(px(20), px(16), r.Right-px(52), px(22)), p.bodyStrong, pal.Text, cp.title)
+	xr := box(cp.closeRect.Left+px(8), cp.closeRect.Top+px(8), px(8), px(8))
+	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, pal.Text3, 1.2)
+	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, pal.Text3, 1.2)
 	lines := d.wrapConfirmText(dc, cp.message, r.Right-px(40))
 	y := px(16 + 22 + 8)
 	for _, line := range lines {
@@ -220,7 +266,9 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			hover := -1
-			if inside(d.confirm.okRect, x, y) {
+			if inside(d.confirm.closeRect, x, y) {
+				hover = 3
+			} else if inside(d.confirm.okRect, x, y) {
 				hover = 1
 			} else if inside(d.confirm.noRect, x, y) {
 				hover = 0
@@ -233,7 +281,9 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case 0x0202:
 		if d != nil {
-			if d.confirm.hover == 1 {
+			if d.confirm.hover == 3 {
+				d.closeConfirm()
+			} else if d.confirm.hover == 1 {
 				d.confirmAccepted()
 			} else if d.confirm.hover == 0 {
 				d.closeConfirm()
