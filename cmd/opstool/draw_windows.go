@@ -112,6 +112,40 @@ func (p nativePainter) textRight(dc uintptr, rect wapi.RECT, font uintptr, color
 	p.putText(dc, rect, font, color, s, dtRight)
 }
 
+// textWrapped 多行折行（不省略），从 rect 顶部开始。
+func (p nativePainter) textWrapped(dc uintptr, rect wapi.RECT, font uintptr, color uint32, s string) {
+	chars, err := windows.UTF16FromString(s)
+	if err != nil || len(chars) <= 1 {
+		return
+	}
+	previous, _, _ := selectObject.Call(dc, font)
+	setBkMode.Call(dc, 1)
+	setTextColor.Call(dc, colorRef(color))
+	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
+		uintptr(unsafe.Pointer(&rect)), dtNoPrefix|dtWordBreak)
+	if previous != 0 {
+		selectObject.Call(dc, previous)
+	}
+	runtime.KeepAlive(chars)
+}
+
+// wrappedTextHeight 用 DrawTextW DT_CALCRECT 测量折行高度。
+func wrappedTextHeight(dc uintptr, font uintptr, text string, width int32) int32 {
+	chars, err := windows.UTF16FromString(text)
+	if err != nil || len(chars) <= 1 || width <= 0 {
+		return 0
+	}
+	prev, _, _ := selectObject.Call(dc, font)
+	rect := wapi.RECT{Right: width}
+	drawClientText.Call(dc, uintptr(unsafe.Pointer(&chars[0])), uintptr(len(chars)-1),
+		uintptr(unsafe.Pointer(&rect)), dtNoPrefix|dtWordBreak|0x0400) // DT_CALCRECT
+	if prev != 0 {
+		selectObject.Call(dc, prev)
+	}
+	runtime.KeepAlive(chars)
+	return rect.Bottom - rect.Top
+}
+
 // textSize 计算文本像素宽高，用于图标按钮命中/布局。
 func textSize(dc uintptr, font uintptr, s string) (int32, int32) {
 	chars, err := windows.UTF16FromString(s)

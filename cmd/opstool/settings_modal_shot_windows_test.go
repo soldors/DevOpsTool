@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -60,11 +61,21 @@ func TestSettingsModalShot(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name string
-		dark bool
-		dpi  int32
-		page int
-	}{{"light-appearance", false, 96, 0}, {"dark-editor", true, 96, 1}, {"light-query", false, 96, 2}, {"light-ssh", false, 96, 3}, {"light-general", false, 144, 4}, {"light-192", false, 192, 0}} {
+		name  string
+		dark  bool
+		dpi   int32
+		page  int
+		dirty bool
+		toast string
+	}{
+		{"light-appearance", false, 96, 0, false, ""},
+		{"dark-editor", true, 96, 1, false, ""},
+		{"light-query", false, 96, 2, false, ""},
+		{"light-ssh", false, 96, 3, false, ""},
+		{"light-general", false, 144, 4, false, ""},
+		{"light-192", false, 192, 0, false, ""},
+		{"light-dirty", false, 96, 1, true, "设置已应用"},
+	} {
 		d, _ := v4TestSession()
 		d.dpi, d.baseDPI = tc.dpi, tc.dpi
 		d.app.theme = newThemeAccent(tc.dark, AccentGreen)
@@ -77,7 +88,14 @@ func TestSettingsModalShot(t *testing.T) {
 			s.Theme, s.Accent = "dark", AccentBlue
 		}
 		w, h := d.px(900), d.px(700)
-		d.settingsDlg = settingsModalState{open: true, working: s, initial: s, page: tc.page, width: w, height: h}
+		draft := s
+		if tc.dirty {
+			draft.EditorFont = "Consolas"
+		}
+		d.settingsDlg = settingsModalState{open: true, working: draft, initial: s, page: tc.page, width: w, height: h}
+		if tc.toast != "" {
+			d.settingsDlg.toast, d.settingsDlg.toastAt = tc.toast, time.Now()
+		}
 		buf := popupBackBuffer(0, w, h)
 		if buf == nil {
 			t.Skip("no memory DIB")

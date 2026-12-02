@@ -41,26 +41,27 @@ const (
 // AppSettings 是设置弹窗与运行态共享的唯一配置模型。
 // 字段保持值类型，snapshot 可直接赋值做到深拷贝。
 type AppSettings struct {
-	Version         int               `json:"version"`
-	Theme           string            `json:"theme"`
-	Accent          AccentMode        `json:"accent"`
-	UIScale         int               `json:"uiScale"`
-	FontRendering   FontRenderingMode `json:"fontRendering"`
-	EditorFont      string            `json:"editorFont"`
-	EditorFontSize  int               `json:"editorFontSize"`
-	TabWidth        int               `json:"tabWidth"`
-	ShowLineNumbers bool              `json:"showLineNumbers"`
-	AutoComplete    bool              `json:"autoComplete"`
-	WordWrap        bool              `json:"wordWrap"`
-	TimeoutSec      int               `json:"timeoutSec"`
-	MaxRows         int               `json:"maxRows"`
-	ReadOnlyPolicy  ReadOnlyPolicy    `json:"readOnlyPolicy"`
-	CloseConfirm    bool              `json:"closeConfirm"`
-	DownloadDir     string            `json:"downloadDir"`
-	ExplorerPage    int               `json:"explorerPage"`
+	Version          int               `json:"version"`
+	Theme            string            `json:"theme"`
+	Accent           AccentMode        `json:"accent"`
+	UIScale          int               `json:"uiScale"`
+	FontRendering    FontRenderingMode `json:"fontRendering"`
+	EditorFont       string            `json:"editorFont"`
+	EditorFontSize   int               `json:"editorFontSize"`
+	TabWidth         int               `json:"tabWidth"`
+	ShowLineNumbers  bool              `json:"showLineNumbers"`
+	AutoComplete     bool              `json:"autoComplete"`
+	WordWrap         bool              `json:"wordWrap"`
+	TimeoutSec       int               `json:"timeoutSec"`
+	MaxRows          int               `json:"maxRows"`
+	ReadOnlyPolicy   ReadOnlyPolicy    `json:"readOnlyPolicy"`
+	CloseConfirm     bool              `json:"closeConfirm"`
+	DownloadDir      string            `json:"downloadDir"`
+	ExplorerPage     int               `json:"explorerPage"`
+	SSHAutoReconnect bool              `json:"sshAutoReconnect"`
 }
 
-const settingsVersion = 1
+const settingsVersion = 2
 
 func defaultSettings() AppSettings {
 	downloads := ""
@@ -73,14 +74,17 @@ func defaultSettings() AppSettings {
 		TabWidth: 2, ShowLineNumbers: true, AutoComplete: true, WordWrap: false,
 		TimeoutSec: 30, MaxRows: 5000, ReadOnlyPolicy: ReadOnlyDefaultReadOnly,
 		CloseConfirm: true, DownloadDir: downloads, ExplorerPage: explorerPageSize,
+		SSHAutoReconnect: true,
 	}
 }
 
 func (s AppSettings) normalized() AppSettings {
 	def := defaultSettings()
-	if s.Version <= 0 {
-		s.Version = settingsVersion
+	if s.Version < 2 {
+		// v1 没有 SSHAutoReconnect；迁移时默认开启，避免旧用户升级后重连被静默关闭。
+		s.SSHAutoReconnect = true
 	}
+	s.Version = settingsVersion
 	if s.Theme != "dark" {
 		s.Theme = "light"
 	}
@@ -127,6 +131,8 @@ func (s AppSettings) normalized() AppSettings {
 	}
 	if strings.TrimSpace(s.DownloadDir) == "" {
 		s.DownloadDir = def.DownloadDir
+	} else {
+		s.DownloadDir = filepath.Clean(strings.TrimSpace(s.DownloadDir))
 	}
 	switch s.ExplorerPage {
 	case 50, 100, 200, 500, -1:
@@ -135,6 +141,49 @@ func (s AppSettings) normalized() AppSettings {
 	}
 	return s
 }
+
+// SettingsDirtyDiff 逐字段比较草稿与已应用快照，避免结构体新增字段后
+// 某条 UI 路径仍使用旧的整体比较而漏判。
+func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
+	return draft.Version != snapshot.Version ||
+		draft.Theme != snapshot.Theme ||
+		draft.Accent != snapshot.Accent ||
+		draft.UIScale != snapshot.UIScale ||
+		draft.FontRendering != snapshot.FontRendering ||
+		draft.EditorFont != snapshot.EditorFont ||
+		draft.EditorFontSize != snapshot.EditorFontSize ||
+		draft.TabWidth != snapshot.TabWidth ||
+		draft.ShowLineNumbers != snapshot.ShowLineNumbers ||
+		draft.AutoComplete != snapshot.AutoComplete ||
+		draft.WordWrap != snapshot.WordWrap ||
+		draft.TimeoutSec != snapshot.TimeoutSec ||
+		draft.MaxRows != snapshot.MaxRows ||
+		draft.ReadOnlyPolicy != snapshot.ReadOnlyPolicy ||
+		draft.CloseConfirm != snapshot.CloseConfirm ||
+		draft.DownloadDir != snapshot.DownloadDir ||
+		draft.ExplorerPage != snapshot.ExplorerPage ||
+		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect
+}
+
+// ResolveWorkbenchDir 与 ResolveAuditDir 是设置页路径展示的唯一来源。
+func ResolveWorkbenchDir(base string) string {
+	if strings.TrimSpace(base) == "" {
+		return ""
+	}
+	return filepath.Clean(base)
+}
+
+// ResolveAuditDir 指向工作区下独立的 audit 子目录，绝不与工作区根目录相同。
+func ResolveAuditDir(base string) string {
+	base = ResolveWorkbenchDir(base)
+	if base == "" {
+		return ""
+	}
+	return filepath.Join(base, "audit")
+}
+
+func (d *nativeWindow) workbenchDir() string { return ResolveWorkbenchDir(d.workspaceSettingsDir()) }
+func (d *nativeWindow) auditDir() string     { return ResolveAuditDir(d.workspaceSettingsDir()) }
 
 func settingsPath() string {
 	dir, err := os.UserConfigDir()
@@ -213,6 +262,28 @@ func fontFallbackLabel(settings AppSettings) string {
 		}
 	}
 	return "系统等宽字体"
+}
+
+// ResolveEditorPreviewFont 返回预览应实际创建的字体族；第二个返回值非空表示
+// 请求字体缺失时使用的回退族。Win7 无 Cascadia Mono 时走 Consolas/ Courier New。
+func ResolveEditorPreviewFont(settings AppSettings) (string, string) {
+	requested := strings.TrimSpace(settings.EditorFont)
+	if requested == "" {
+		requested = defaultSettings().EditorFont
+	}
+	installed := loadInstalledFonts()
+	if len(installed) == 0 {
+		return requested, ""
+	}
+	if installed[strings.ToLower(requested)] {
+		return requested, ""
+	}
+	for _, candidate := range []string{"Consolas", "Courier New", "Lucida Console"} {
+		if installed[strings.ToLower(candidate)] {
+			return candidate, requested
+		}
+	}
+	return "Courier New", requested
 }
 
 func formatTimeoutSeconds(sec int) string {

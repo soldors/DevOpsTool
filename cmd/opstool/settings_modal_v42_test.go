@@ -47,12 +47,22 @@ func TestSettingsApplyPersistsAndKeepsWindowOpen(t *testing.T) {
 	if !d.settingsDlg.open {
 		t.Fatal("apply closed settings window")
 	}
-	if d.settingsDlg.working != d.settingsDlg.initial || d.settingsDlg.initial.Theme != "dark" ||
+	if SettingsDirtyDiff(d.settingsDlg.working, d.settingsDlg.initial) || d.settingsDlg.initial.Theme != "dark" ||
 		d.settingsDlg.initial.Accent != AccentBlue {
 		t.Fatalf("apply did not refresh snapshot: %+v", d.settingsDlg.initial)
 	}
+	if d.settingsDlg.toast != "设置已应用" {
+		t.Fatalf("apply toast=%q", d.settingsDlg.toast)
+	}
 	if _, err := os.Stat(settingsPath()); err != nil {
 		t.Fatalf("settings not persisted: %v", err)
+	}
+	applied := d.settingsDlg.initial
+	d.settingsDlg.working.EditorFont = "Consolas"
+	d.settingsDlg.working.SSHAutoReconnect = !d.settingsDlg.initial.SSHAutoReconnect
+	d.closeSettings(true)
+	if d.app.settings != applied {
+		t.Fatalf("cancel did not roll back to last applied snapshot: %+v", d.app.settings)
 	}
 }
 
@@ -287,14 +297,14 @@ func TestSettingsBackdropAndCardAlpha(t *testing.T) {
 	card := wapi.RECT{Left: 40, Top: 40, Right: 160, Bottom: 160}
 	applySettingsAlpha(buf, card, false, w, h)
 	px := popupPixels(buf)
-	if a := px[0] >> 24; a != 72 {
+	if a := px[0] >> 24; a != 56 {
 		t.Fatalf("light backdrop alpha=%d", a)
 	}
 	if a := px[100*w+100] >> 24; a != 255 {
 		t.Fatalf("card alpha=%d", a)
 	}
 	applySettingsAlpha(buf, card, true, w, h)
-	if a := px[0] >> 24; a != 140 {
+	if a := px[0] >> 24; a != 128 {
 		t.Fatalf("dark backdrop alpha=%d", a)
 	}
 }

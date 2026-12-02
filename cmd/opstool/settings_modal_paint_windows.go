@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
@@ -27,7 +28,7 @@ func (d *nativeWindow) settingsPalette() settingsPal {
 	if d.app.theme.dark {
 		return settingsPal{
 			surface: rgb(0x16, 0x1B, 0x23), nav: rgb(0x11, 0x15, 0x1C),
-			border: rgb(0x2D, 0x37, 0x48), divider: rgb(0x2D, 0x37, 0x48),
+			border: rgb(0x2D, 0x31, 0x37), divider: rgb(0x2D, 0x37, 0x48),
 			text: c.Text, text2: c.Muted, muted: rgb(0x94, 0xA3, 0xB8), text3: c.Text3,
 			accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText, onFill: c.AccentOnFill,
 			warning: c.Warning,
@@ -35,7 +36,7 @@ func (d *nativeWindow) settingsPalette() settingsPal {
 	}
 	return settingsPal{
 		surface: rgb(0xFF, 0xFF, 0xFF), nav: rgb(0xF8, 0xFA, 0xFC),
-		border: rgb(0xCB, 0xD5, 0xE1), divider: rgb(0xCB, 0xD5, 0xE1),
+		border: rgb(0xD5, 0xDC, 0xE6), divider: rgb(0xD5, 0xDC, 0xE6),
 		text: rgb(0x11, 0x18, 0x27), text2: rgb(0x4B, 0x55, 0x63), muted: rgb(0x4B, 0x55, 0x63), text3: rgb(0x6B, 0x72, 0x80),
 		accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText, onFill: c.AccentOnFill,
 		warning: c.Warning,
@@ -46,8 +47,10 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	s := &d.settingsDlg
 	p, px, pal := d.painter, d.px, d.settingsPalette()
 	s.hits = s.hits[:0]
-	cw := min(px(760), w-px(24))
-	ch := min(px(560), h-px(24))
+	// 四周强制预留阴影衰减留白（远景影 24 + offset 10），避免阴影被窗口边缘硬切。
+	shadowMargin := px(86)
+	cw := min(px(760), w-2*shadowMargin)
+	ch := min(px(560), h-2*shadowMargin)
 	if cw < px(360) {
 		cw = max(px(320), w-px(12))
 	}
@@ -122,21 +125,37 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	footerTop := card.Bottom - footerH
 	content := box(card.Left+navW+px(24), card.Top+headerH+px(14),
 		card.Right-(card.Left+navW+px(24))-px(24), footerTop-(card.Top+headerH+px(14))-px(10))
+	s.content = content
+	natural := d.settingsPageHeight(s.page, content.Right-content.Left)
+	viewport := content.Bottom - content.Top
+	maxScroll := max32(0, natural-viewport)
+	s.scroll = max32(0, min32(s.scroll, maxScroll))
+	page := content
+	page.Top -= s.scroll
+	page.Bottom = page.Top + natural
 	savedDC, _, _ := gdiSaveDC.Call(dc)
 	gdiIntersectClipRect.Call(dc, uintptr(content.Left), uintptr(content.Top), uintptr(content.Right), uintptr(content.Bottom))
 	switch s.page {
 	case 0:
-		d.settingsPaintAppearance(dc, content, pal)
+		d.settingsPaintAppearance(dc, page, pal)
 	case 1:
-		d.settingsPaintEditor(dc, content, pal)
+		d.settingsPaintEditor(dc, page, pal)
 	case 2:
-		d.settingsPaintQuery(dc, content, pal)
+		d.settingsPaintQuery(dc, page, pal)
 	case 3:
-		d.settingsPaintSSH(dc, content, pal)
+		d.settingsPaintSSH(dc, page, pal)
 	default:
-		d.settingsPaintGeneral(dc, content, pal)
+		d.settingsPaintGeneral(dc, page, pal)
 	}
 	gdiRestoreDC.Call(dc, savedDC)
+	s.scrollbar.SetDPI(d.dpi)
+	s.scrollbar.Vertical = true
+	s.scrollbar.SetMetrics(int64(viewport), int64(natural), int64(s.scroll))
+	if s.scrollbar.Visible {
+		track := box(content.Right-px(8), content.Top, px(6), viewport-px(4))
+		s.scrollbar.SetTrack(track)
+		s.scrollbar.Draw(p, dc, pal.surface, d.app.theme.dark)
+	}
 
 	drawCrispHLine(p, dc, card.Left, footerTop, card.Right-card.Left, pal.border)
 	resetR := box(card.Left+px(20), footerTop+px(15), px(150), px(30))
@@ -153,36 +172,44 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	okR := box(card.Right-px(20)-btnW, btnY, btnW, btnH)
 	applyR := box(okR.Left-px(8)-btnW, btnY, btnW, btnH)
 	cancelR := box(applyR.Left-px(8)-btnW, btnY, btnW, btnH)
-	d.settingsFooterButton(dc, cancelR, "取消", "cancel", false, false, pal)
+	d.settingsFooterButton(dc, cancelR, "取消", "cancel", "neutral", false, pal)
 	s.hits = append(s.hits, settingsHit{id: "footer:cancel", kind: "footer", value: "cancel", rect: cancelR})
-	enableApply := s.working != s.initial
-	d.settingsFooterButton(dc, applyR, "应用", "apply", true, !enableApply, pal)
+	enableApply := SettingsDirtyDiff(s.working, s.initial)
+	d.settingsFooterButton(dc, applyR, "应用", "apply", "outline", !enableApply, pal)
 	s.hits = append(s.hits, settingsHit{id: "footer:apply", kind: "footer", value: "apply", rect: applyR})
-	d.settingsFooterButton(dc, okR, "确定", "ok", true, false, pal)
+	d.settingsFooterButton(dc, okR, "确定", "ok", "primary", false, pal)
 	s.hits = append(s.hits, settingsHit{id: "footer:ok", kind: "footer", value: "ok", rect: okR})
 
-	if s.toast != "" && time.Since(s.toastAt) < 1900*time.Millisecond {
+	if s.toast != "" && time.Since(s.toastAt) < 1800*time.Millisecond {
 		d.settingsPaintToast(dc, card, footerTop, pal)
 	}
 }
 
-func (d *nativeWindow) settingsFooterButton(dc uintptr, r wapi.RECT, label, id string, primary, disabled bool, pal settingsPal) {
+func (d *nativeWindow) settingsFooterButton(dc uintptr, r wapi.RECT, label, id, variant string, disabled bool, pal settingsPal) {
 	p, px := d.painter, d.px
 	fill, border, ink := pal.surface, pal.border, pal.text
-	if primary {
+	switch variant {
+	case "primary":
 		fill, border, ink = pal.accent, pal.accent, pal.onFill
+	case "outline":
+		if !disabled {
+			border, ink = pal.accent, pal.accentText
+		}
 	}
 	if disabled {
 		fill, border, ink = pal.nav, pal.divider, pal.text3
 	} else if d.settingsDlg.hoverID == "footer:"+id {
-		if primary {
+		switch variant {
+		case "primary":
 			fill = pal.accent
 			if d.app.theme.dark {
 				fill = blendColor(pal.accent, rgb(0xFF, 0xFF, 0xFF), 0.10)
 			} else {
 				fill = blendColor(pal.accent, rgb(0x00, 0x00, 0x00), 0.12)
 			}
-		} else {
+		case "outline":
+			fill = pal.accentSoft
+		default:
 			fill = blendColor(pal.surface, pal.text, 0.05)
 		}
 	}
@@ -209,7 +236,7 @@ func (d *nativeWindow) settingsPageHeading(dc uintptr, content wapi.RECT, title,
 	p, px := d.painter, d.px
 	p.textLeft(dc, box(content.Left, content.Top, content.Right-content.Left, px(24)), p.panelTitle, pal.text, title)
 	p.textLeft(dc, box(content.Left, content.Top+px(24), content.Right-content.Left, px(18)), p.status, pal.text3, sub)
-	return content.Top + px(52)
+	return content.Top + px(48)
 }
 
 func (d *nativeWindow) settingsLabel(dc uintptr, x, y, w int32, label string, pal settingsPal) {
@@ -287,31 +314,69 @@ func (d *nativeWindow) settingsPreview(dc uintptr, r wapi.RECT, pal settingsPal,
 	case FontRenderingSharp:
 		font = p.codeBold
 	}
-	p.textLeft(dc, box(r.Left+px(12), r.Top+px(24), r.Right-r.Left-px(24), r.Bottom-r.Top-px(28)), font, pal.text, sample)
+	line1, line2 := "OpsTool 界面清晰度预览", "SELECT biz_visit_info · 127.0.0.1:1433"
+	if i := strings.Index(sample, " · "); i >= 0 {
+		line1, line2 = sample[:i], sample[i+3:]
+	}
+	p.textLeft(dc, box(r.Left+px(12), r.Top+px(23), r.Right-r.Left-px(24), px(18)), font, pal.text, line1)
+	p.textLeft(dc, box(r.Left+px(12), r.Top+px(41), r.Right-r.Left-px(24), px(18)), font, pal.text2, line2)
 }
 
 func (d *nativeWindow) settingsPathRow(dc uintptr, r wapi.RECT, kind, label, path string, pal settingsPal) {
 	p, px := d.painter, d.px
 	p.textLeft(dc, box(r.Left, r.Top, r.Right-r.Left, px(18)), p.tableHead, pal.muted, label)
-	pathBox := box(r.Left, r.Top+px(18), r.Right-r.Left-px(64), px(25))
+	btnW, gap := px(48), px(6)
+	pathBox := box(r.Left, r.Top+px(18), r.Right-r.Left-btnW*2-gap-px(4), px(25))
 	aaFillRoundRect(dc, p, pathBox, px(5), pal.nav)
 	aaStrokeRoundRect(dc, p, pathBox, px(5), pal.divider, 1)
 	pathR := box(pathBox.Left+px(8), pathBox.Top, pathBox.Right-pathBox.Left-px(16), pathBox.Bottom-pathBox.Top)
-	p.textLeft(dc, pathR, p.tableMono, pal.text2, path)
-	btn := px(24)
-	openR := box(r.Right-2*btn-px(12), r.Top+px(16), btn, btn)
-	copyR := box(r.Right-btn-px(6), r.Top+px(16), btn, btn)
-	d.settingsPathButton(dc, openR, "path:"+kind+":open", paletteIconFolder, pal)
-	d.settingsPathButton(dc, copyR, "path:"+kind+":copy", paletteIconCopy, pal)
+	p.textLeft(dc, pathR, p.status, pal.text2, path)
+	leftLabel, rightLabel := "打开", "复制"
+	leftAction, rightAction := "open", "copy"
+	if kind == "download" {
+		leftLabel, rightLabel = "选择", "重置"
+		leftAction, rightAction = "select", "reset"
+	}
+	rightR := box(r.Right-btnW, r.Top+px(18), btnW, px(25))
+	leftR := box(rightR.Left-btnW-gap, r.Top+px(18), btnW, px(25))
+	d.settingsPathTextButton(dc, leftR, leftLabel, "path:"+kind+":"+leftAction, pal)
+	d.settingsPathTextButton(dc, rightR, rightLabel, "path:"+kind+":"+rightAction, pal)
 }
 
-func (d *nativeWindow) settingsPathButton(dc uintptr, r wapi.RECT, id string, icon int, pal settingsPal) {
+func (d *nativeWindow) settingsPathTextButton(dc uintptr, r wapi.RECT, label, id string, pal settingsPal) {
 	p, px := d.painter, d.px
+	fill, border, ink := pal.surface, pal.divider, pal.text2
 	if d.settingsDlg.hoverID == id {
-		aaFillRoundRect(dc, p, r, px(5), blendColor(pal.nav, pal.text, 0.07))
+		fill, border, ink = pal.accentSoft, pal.accent, pal.accentText
 	}
-	d.settingsTinyIcon(dc, box(r.Left+px(5), r.Top+px(5), px(14), px(14)), icon, pal.muted)
+	aaFillRoundRect(dc, p, r, px(5), fill)
+	aaStrokeRoundRect(dc, p, r, px(5), border, 1)
+	p.textCenter(dc, r, p.status, ink, label)
 	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: id, kind: "path", value: id, rect: r})
+}
+
+func (d *nativeWindow) settingsPageHeight(page int, width int32) int32 {
+	px := d.px
+	switch page {
+	case 0:
+		return px(48) + px(60)*4 + px(62) + px(12)
+	case 1:
+		h := px(48) + px(32) + px(50) + px(50) + px(30)*3 + px(80)
+		if fontFallbackLabel(d.settingsDlg.working) != "" {
+			h += px(16)
+		}
+		return h
+	case 2:
+		return px(48) + px(60) + px(50) + px(42) + px(56) + px(44)
+	case 3:
+		return px(48) + px(42) + px(76) + px(62) + px(16)
+	default:
+		note := "设置按当前 Windows 用户隔离；收藏与 SQL 历史位于 %APPDATA%\\OpsTool。"
+		chars := max(10, int(width/max(1, px(7))))
+		lines := (len([]rune(note)) + chars - 1) / chars
+		noteH := px(30) + int32(lines)*px(17)
+		return px(48) + px(48) + px(22) + px(56)*3 + max32(px(82), noteH+px(20))
+	}
 }
 
 func (d *nativeWindow) settingsPaintAppearance(dc uintptr, content wapi.RECT, pal settingsPal) {
@@ -332,8 +397,8 @@ func (d *nativeWindow) settingsPaintAppearance(dc uintptr, content wapi.RECT, pa
 	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "render",
 		[]settingsOption{{"柔和", "soft"}, {"标准", "standard"}, {"锐利", "sharp"}}, string(d.settingsDlg.working.FontRendering), pal)
 	y += px(60)
-	if y+px(54) < content.Bottom {
-		d.settingsPreview(dc, box(content.Left, y, w, px(54)), pal,
+	if y+px(62) < content.Bottom {
+		d.settingsPreview(dc, box(content.Left, y, w, px(62)), pal,
 			"OpsTool 界面清晰度预览 · SELECT biz_visit_info · 127.0.0.1:1433")
 	}
 }
@@ -376,29 +441,29 @@ func (d *nativeWindow) settingsPaintEditor(dc uintptr, content wapi.RECT, pal se
 	p.textLeft(dc, box(fontR.Left+px(10), fontR.Top, fontR.Right-fontR.Left-px(20), fontR.Bottom-fontR.Top), p.code, pal.text, d.settingsDlg.working.EditorFont)
 	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: "font", kind: "font", rect: fontR})
 	d.settingsLabel(dc, fontR.Right+px(10), y+px(6), px(100), "点击切换字体", pal)
-	y += px(36)
+	y += px(32)
 	if fb := fontFallbackLabel(d.settingsDlg.working); fb != "" {
 		p.textLeft(dc, box(content.Left, y, w, px(16)), p.status, pal.warning,
 			"当前系统未安装 "+d.settingsDlg.working.EditorFont+"，实际回退至 "+fb)
-		y += px(18)
+		y += px(16)
 	}
 	d.settingsLabel(dc, content.Left, y, w, "字号", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "fontsize",
 		[]settingsOption{{"12", "12"}, {"13", "13"}, {"14", "14"}, {"16", "16"}}, itoaSmall(d.settingsDlg.working.EditorFontSize), pal)
-	y += px(54)
+	y += px(50)
 	d.settingsLabel(dc, content.Left, y, w, "Tab 缩进", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "tab",
 		[]settingsOption{{"2 空格", "2"}, {"4 空格", "4"}}, itoaSmall(d.settingsDlg.working.TabWidth), pal)
-	y += px(54)
-	rowH := px(34)
+	y += px(50)
+	rowH := px(30)
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "linenumbers", "显示行号", d.settingsDlg.working.ShowLineNumbers, pal)
 	y += rowH
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "autocomplete", "自动补全", d.settingsDlg.working.AutoComplete, pal)
 	y += rowH
 	d.settingsToggle(dc, box(content.Left, y, w, rowH), "wordwrap", "自动换行", d.settingsDlg.working.WordWrap, pal)
 	y += rowH + px(4)
-	if y+px(70) <= content.Bottom {
-		d.settingsCodePreview(dc, box(content.Left, y, w, min(px(78), content.Bottom-y)), pal)
+	if content.Bottom-y >= px(20) {
+		d.settingsCodePreview(dc, box(content.Left, y, w, min(px(80), content.Bottom-y)), pal)
 	}
 }
 
@@ -412,7 +477,8 @@ func (d *nativeWindow) settingsCodePreview(dc uintptr, r wapi.RECT, pal settings
 	}
 	aaFillRoundRect(dc, p, r, px(7), card)
 	aaStrokeRoundRect(dc, p, r, px(7), pal.divider, 1)
-	lines := []string{"-- 预览", "SELECT id, name", "FROM biz_visit_info"}
+	tab := strings.Repeat(" ", max(1, d.settingsDlg.working.TabWidth))
+	lines := []string{"-- 预览", "SELECT id, name", tab + "FROM biz_visit_info"}
 	colors := []uint32{pal.text3, pal.accent, pal.text}
 	font := d.settingsPreviewCodeFont()
 	lineH := px(18)
@@ -420,25 +486,29 @@ func (d *nativeWindow) settingsCodePreview(dc uintptr, r wapi.RECT, pal settings
 		lineH = px(int32(18 * size / 13))
 	}
 	y := r.Top + px(7)
+	gutter := px(28)
+	if !d.settingsDlg.working.ShowLineNumbers {
+		gutter = px(10)
+	}
 	for i, line := range lines {
-		p.textLeft(dc, box(r.Left+px(10), y, r.Right-r.Left-px(20), lineH), font, colors[i], line)
+		if d.settingsDlg.working.ShowLineNumbers {
+			p.textRight(dc, box(r.Left+px(4), y, gutter-px(10), lineH), p.status, pal.text3, itoaSmall(i+1))
+		}
+		p.textLeft(dc, box(r.Left+gutter, y, r.Right-r.Left-gutter-px(10), lineH), font, colors[i], line)
 		y += lineH
 	}
 }
 
 func (d *nativeWindow) settingsPreviewCodeFont() uintptr {
 	s := &d.settingsDlg
-	key := fmt.Sprintf("%s|%d|%d", s.working.EditorFont, s.working.EditorFontSize, d.dpi)
+	face, _ := ResolveEditorPreviewFont(s.working)
+	key := fmt.Sprintf("%s|%d|%d", face, s.working.EditorFontSize, d.dpi)
 	if s.previewFont != 0 && s.previewFontKey == key {
 		return s.previewFont
 	}
 	if s.previewFont != 0 {
 		deleteObject.Call(s.previewFont)
 		s.previewFont = 0
-	}
-	face := s.working.EditorFont
-	if fontFallbackLabel(s.working) != "" {
-		face = pickAvailable([]string{face, "Consolas", "Courier New"})
 	}
 	font := makeFaceFont(face, int32(s.working.EditorFontSize), 400, d.dpi)
 	s.previewFont, s.previewFontKey = font, key
@@ -476,11 +546,13 @@ func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal set
 
 func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal settingsPal) {
 	p, px := d.painter, d.px
-	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "下载目录与主机指纹安全策略", pal)
+	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "重连策略、下载目录与主机指纹安全", pal)
 	w := content.Right - content.Left
+	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "sshreconnect", "断线重连", d.settingsDlg.working.SSHAutoReconnect, pal)
+	y += px(42)
 	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
 	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
-	y += px(76)
+	y += px(82)
 	aaFillRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.nav)
 	aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.divider, 1)
 	p.textLeft(dc, box(content.Left+px(12), y+px(8), w-px(24), px(18)), p.tableHead, pal.muted, "主机指纹")
@@ -496,19 +568,18 @@ func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal s
 	y += px(48)
 	d.settingsLabel(dc, content.Left, y, w, "数据与存储路径", pal)
 	y += px(22)
-	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "workspace", "工作区目录", d.workspaceSettingsDir(), pal)
+	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "workspace", "工作区目录", d.workbenchDir(), pal)
 	y += px(56)
 	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "settings", "配置文件 (settings.json)", settingsPath(), pal)
 	y += px(56)
-	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "audit", "审计日志目录", d.workspaceSettingsDir(), pal)
+	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "audit", "审计日志目录", d.auditDir(), pal)
 	y += px(56)
-	if y+px(52) <= content.Bottom {
-		aaFillRoundRect(dc, p, box(content.Left, y, w, px(46)), px(7), pal.nav)
-		aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(46)), px(7), pal.divider, 1)
-		p.textLeft(dc, box(content.Left+px(12), y+px(7), w-px(24), px(16)), p.tableHead, pal.muted, "说明")
-		p.textLeft(dc, box(content.Left+px(12), y+px(24), w-px(24), px(16)), p.status, pal.text3,
-			"设置按当前 Windows 用户隔离；收藏与 SQL 历史位于 %APPDATA%\\OpsTool。")
-	}
+	note := "设置按当前 Windows 用户隔离；收藏与 SQL 历史位于 %APPDATA%\\OpsTool。"
+	noteH := max32(px(46), px(30)+wrappedTextHeight(dc, p.status, note, w-px(24)))
+	aaFillRoundRect(dc, p, box(content.Left, y, w, noteH), px(7), pal.nav)
+	aaStrokeRoundRect(dc, p, box(content.Left, y, w, noteH), px(7), pal.divider, 1)
+	p.textLeft(dc, box(content.Left+px(12), y+px(7), w-px(24), px(16)), p.tableHead, pal.muted, "说明")
+	p.textWrapped(dc, box(content.Left+px(12), y+px(24), w-px(24), noteH-px(28)), p.status, pal.text3, note)
 }
 
 // ---- 小型矢量图标 ----

@@ -17,6 +17,7 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
 )
 
@@ -49,9 +50,19 @@ type settingsModalState struct {
 	tracking       bool
 	previewFont    uintptr
 	previewFontKey string
+	scroll         int32
+	content        wapi.RECT
+	scrollbar      SlimScrollBarCore
 }
 
-const settingsPageCount = 5
+const (
+	settingsLayeredStyle = 0x00080000 // WS_EX_LAYERED
+	settingsToolStyle    = 0x00000080 // WS_EX_TOOLWINDOW
+)
+
+// settingsWindowExStyle 绝不能包含 WS_EX_TOPMOST：设置窗与遮罩是 mainHWND 的
+// owned popup，外部资源管理器/文件夹选择器进入前台时必须自然盖过设置窗。
+func settingsWindowExStyle() xcc.WS_EX_ { return xcc.WS_EX_(settingsLayeredStyle | settingsToolStyle) }
 
 var (
 	settingsClassOnce sync.Once
@@ -129,7 +140,7 @@ func (d *nativeWindow) openSettings() {
 	if focus, _, _ := settingsGetFocus.Call(); focus != 0 {
 		d.settingsDlg.prevFocus = focus
 	}
-	hwnd := wapi.CreateWindowEx(0x00080000|0x00000080|0x00000008, settingsClassName, "",
+	hwnd := wapi.CreateWindowEx(settingsWindowExStyle(), settingsClassName, "",
 		0x80000000, pt.X, pt.Y, cw, ch, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		d.settingsDlg = settingsModalState{}
@@ -204,46 +215,15 @@ func applySettingsAlpha(buf *popupBuffer, card wapi.RECT, dark bool, w, h int32)
 	if len(pixels) == 0 {
 		return
 	}
-	baseA := 72 // rgba(15,23,42,0.28)
-	br, bg, bb := uint32(0x0F), uint32(0x17), uint32(0x2A)
-	if dark {
-		baseA = 140 // rgba(0,0,0,0.55)
-		br, bg, bb = 0, 0, 0
-	}
 	radius := int32(10 * max(1, w) / 760)
-	for y := int32(0); y < h; y++ {
-		for x := int32(0); x < w; x++ {
-			if insideRoundRect(card, x, y, radius) {
-				pixels[y*w+x] |= 0xFF000000
-				continue
-			}
-			sh := settingsShadowAlpha(card, x, y, radius)
-			a := baseA + int(sh)*(255-baseA)/255
-			if a > 255 {
-				a = 255
-			}
-			scale := 255 - sh
-			r := int(br) * baseA * scale / (255 * 255)
-			g := int(bg) * baseA * scale / (255 * 255)
-			b := int(bb) * baseA * scale / (255 * 255)
-			pixels[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
+	overlay := settingsShadowOverlay(card, w, h, radius, gDPI, dark)
+	for i, v := range overlay {
+		if v != 0 {
+			pixels[i] = v
+		} else if insideRoundRect(card, int32(i)%w, int32(i)/w, radius) {
+			pixels[i] |= 0xFF000000
 		}
 	}
-}
-
-func settingsShadowAlpha(card wapi.RECT, x, y, radius int32) int {
-	const spread = 22
-	dx := max32(card.Left-x, x-card.Right)
-	dy := max32(card.Top-y, y-card.Bottom)
-	dist := max32(dx, dy)
-	if dist <= 0 || dist > spread {
-		return 0
-	}
-	v := int(52 * (spread - dist) / spread)
-	if dx > 0 && dy > 0 {
-		v = v * 3 / 4
-	}
-	return v
 }
 
 func max32(a, b int32) int32 {
@@ -294,9 +274,18 @@ func min32(a, b int32) int32 {
 func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
 	s := &d.settingsDlg
 	for i := len(s.hits) - 1; i >= 0; i-- {
-		if insideRect(s.hits[i].rect, x, y) {
-			return s.hits[i]
+		h := s.hits[i]
+		if !insideRect(h.rect, x, y) {
+			continue
 		}
+		switch h.kind {
+		case "seg", "toggle", "font", "path":
+			cx, cy := (h.rect.Left+h.rect.Right)/2, (h.rect.Top+h.rect.Bottom)/2
+			if !insideRect(s.content, cx, cy) {
+				continue
+			}
+		}
+		return h
 	}
 	return settingsHit{}
 }
@@ -326,6 +315,7 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 	case "nav":
 		if n := settingsPageFromID(hit.id); n >= 0 {
 			d.settingsDlg.page = n
+			d.settingsDlg.scroll = 0
 			d.settingsDlg.resetArmed = false
 			d.settingsModalRender()
 		}
@@ -415,6 +405,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.WordWrap = !s.working.WordWrap
 	case "closeconfirm":
 		s.working.CloseConfirm = !s.working.CloseConfirm
+	case "sshreconnect":
+		s.working.SSHAutoReconnect = !s.working.SSHAutoReconnect
 	default:
 		return
 	}
@@ -459,17 +451,29 @@ func (d *nativeWindow) settingsModalPath(kind, id string) {
 	case "path:settings:copy":
 		d.settingsModalCopyPath(settingsPath())
 	case "path:audit:open":
-		dir := d.workspaceSettingsDir()
+		dir := d.auditDir()
 		_ = os.MkdirAll(dir, 0o755)
 		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
 	case "path:audit:copy":
-		d.settingsModalCopyPath(d.workspaceSettingsDir())
+		d.settingsModalCopyPath(d.auditDir())
 	case "path:download:open":
 		dir := d.settingsDownloadDir()
 		_ = os.MkdirAll(dir, 0o755)
 		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
 	case "path:download:copy":
 		d.settingsModalCopyPath(d.settingsDownloadDir())
+	case "path:download:select":
+		if dir, ok := settingsPickFolder(d.settingsDlg.hwnd, d.settingsDownloadDir()); ok && dir != "" {
+			d.settingsDlg.working.DownloadDir = dir
+			d.settingsDlg.resetArmed = false
+			d.settingsModalPreview()
+			d.settingsModalToast("已更新下载目录")
+		}
+	case "path:download:reset":
+		d.settingsDlg.working.DownloadDir = defaultSettings().DownloadDir
+		d.settingsDlg.resetArmed = false
+		d.settingsModalPreview()
+		d.settingsModalToast("下载目录已恢复默认")
 	}
 	_ = kind
 }
@@ -479,10 +483,32 @@ func (d *nativeWindow) settingsModalCopyPath(path string) {
 		return
 	}
 	if clipboardWriter(d.settingsDlg.hwnd, path) {
-		d.settingsModalToast("路径已复制")
+		d.settingsModalToast("已复制路径")
 	} else {
 		d.settingsModalToast("无法写入剪贴板")
 	}
+}
+
+func (d *nativeWindow) settingsModalScrollTo(pos int64) {
+	s := &d.settingsDlg
+	s.scroll = max32(0, int32(pos))
+	d.settingsModalRender()
+}
+
+func (d *nativeWindow) settingsModalScroll(delta int32) {
+	s := &d.settingsDlg
+	if !s.open || delta == 0 {
+		return
+	}
+	viewport := s.content.Bottom - s.content.Top
+	natural := d.settingsPageHeight(s.page, s.content.Right-s.content.Left)
+	maxScroll := max32(0, natural-viewport)
+	step := d.px(54) * delta / 120
+	if step == 0 {
+		step = delta
+	}
+	s.scroll = max32(0, min32(s.scroll-step, maxScroll))
+	d.settingsModalRender()
 }
 
 func (d *nativeWindow) settingsModalPreview() {
@@ -500,7 +526,7 @@ func (d *nativeWindow) settingsModalApply(close bool) {
 	if !s.open {
 		return
 	}
-	if s.working == s.initial && !close {
+	if !SettingsDirtyDiff(s.working, s.initial) && !close {
 		return
 	}
 	d.app.settings = s.working.normalized()
@@ -565,9 +591,10 @@ func (d *nativeWindow) settingsModalResetPage() {
 func (d *nativeWindow) settingsModalToast(msg string) {
 	s := &d.settingsDlg
 	s.toast, s.toastAt = msg, time.Now()
-	time.AfterFunc(1900*time.Millisecond, func() {
+	d.settingsModalRender()
+	time.AfterFunc(1800*time.Millisecond, func() {
 		d.postToUI(func() {
-			if d.settingsDlg.open && time.Since(d.settingsDlg.toastAt) >= 1900*time.Millisecond {
+			if d.settingsDlg.open && time.Since(d.settingsDlg.toastAt) >= 1800*time.Millisecond {
 				d.settingsDlg.toast = ""
 				d.settingsModalRender()
 			}
@@ -587,7 +614,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 	case 2:
 		s.TimeoutSec, s.MaxRows, s.ReadOnlyPolicy = def.TimeoutSec, def.MaxRows, def.ReadOnlyPolicy
 	case 3:
-		s.DownloadDir = def.DownloadDir
+		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
 	}
@@ -629,14 +656,35 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		_ = dc
 		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
+	case 0x020A: // WM_MOUSEWHEEL
+		if d != nil {
+			delta := int32(int16((wParam >> 16) & 0xFFFF))
+			d.settingsModalScroll(delta)
+		}
+		return 0
 	case 0x0200: // WM_MOUSEMOVE
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.settingsDlg.scrollbar.Dragging {
+				if changed, pos := d.settingsDlg.scrollbar.OnMouseMove(int(x), int(y)); changed {
+					d.settingsModalScrollTo(pos)
+				}
+				return 0
+			}
 			if !d.settingsDlg.tracking {
 				trackPopupLeave(hwnd)
 				d.settingsDlg.tracking = true
 			}
 			d.settingsModalSetHover(x, y)
+		}
+		return 0
+	case 0x0201: // WM_LBUTTONDOWN
+		if d != nil {
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.settingsDlg.scrollbar.OnMouseDown(int(x), int(y)) {
+				d.settingsModalScrollTo(d.settingsDlg.scrollbar.Pos)
+				return 0
+			}
 		}
 		return 0
 	case 0x02A3: // WM_MOUSELEAVE
@@ -650,6 +698,10 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		return 0
 	case 0x0202: // WM_LBUTTONUP
 		if d != nil {
+			if d.settingsDlg.scrollbar.Dragging {
+				d.settingsDlg.scrollbar.OnMouseUp()
+				return 0
+			}
 			d.settingsModalClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF)))
 		}
 		return 0
