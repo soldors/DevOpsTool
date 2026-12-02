@@ -1,0 +1,42 @@
+=== RUN   TestExplorerBrowsingDoesNotMutateActiveTabContext
+--- PASS: TestExplorerBrowsingDoesNotMutateActiveTabContext (0.01s)
+=== RUN   TestExplorerAssetSelectionKeepsExecutionContext
+--- PASS: TestExplorerAssetSelectionKeepsExecutionContext (0.00s)
+=== RUN   TestContextRouteHandoffKeyboardPreservesGridSelection
+--- PASS: TestContextRouteHandoffKeyboardPreservesGridSelection (0.04s)
+=== RUN   TestContextRouteHandoffOpenMenuCannotCopyReplacementResult
+--- PASS: TestContextRouteHandoffOpenMenuCannotCopyReplacementResult (0.03s)
+=== RUN   TestContextPanelMutualExclusion
+--- PASS: TestContextPanelMutualExclusion (0.00s)
+=== RUN   TestExplorerHitTestRejectsOutOfBounds
+--- PASS: TestExplorerHitTestRejectsOutOfBounds (0.00s)
+=== RUN   TestExplorerPanelRectsDoNotOverlap
+--- PASS: TestExplorerPanelRectsDoNotOverlap (0.00s)
+=== RUN   TestExplorerEmptyMenuNewQueryAndControls
+--- PASS: TestExplorerEmptyMenuNewQueryAndControls (0.05s)
+=== RUN   TestExplorerSubmenuChildrenAndLayout
+--- PASS: TestExplorerSubmenuChildrenAndLayout (0.02s)
+=== RUN   TestExplorerEmptyServerStatusDoesNotPanic
+--- PASS: TestExplorerEmptyServerStatusDoesNotPanic (0.05s)
+=== RUN   TestExplorerSearchClickFocusesAndFilters
+--- PASS: TestExplorerSearchClickFocusesAndFilters (0.03s)
+=== RUN   TestExplorerEmptyTopAndBottomControls
+--- PASS: TestExplorerEmptyTopAndBottomControls (0.00s)
+=== RUN   TestExplorerMenuClickClosesBeforeCallback
+--- PASS: TestExplorerMenuClickClosesBeforeCallback (0.00s)
+=== RUN   TestExplorerFavoritesAndHistoryPersist
+--- PASS: TestExplorerFavoritesAndHistoryPersist (0.01s)
+=== RUN   TestExplorerEmptyCollapseKeepsDefaultDatabase
+--- PASS: TestExplorerEmptyCollapseKeepsDefaultDatabase (0.00s)
+=== RUN   TestExplorerDialectTemplates
+--- PASS: TestExplorerDialectTemplates (0.00s)
+=== RUN   TestExplorerMSSQLAssetExpand
+--- PASS: TestExplorerMSSQLAssetExpand (0.00s)
+=== RUN   TestExplorerShot
+    sql_explorer_mssql_windows_test.go:319: GLM_EXPLORER_SHOT 未设置
+--- SKIP: TestExplorerShot (0.00s)
+=== RUN   TestV4ExplorerShot
+    sql_explorer_v4_shot_windows_test.go:22: GLM_EXPLORER_V4_SHOT 未设置
+--- SKIP: TestV4ExplorerShot (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.314s

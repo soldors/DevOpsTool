@@ -1,0 +1,57 @@
+=== RUN   TestExplorerPanelRectsDoNotOverlap
+--- PASS: TestExplorerPanelRectsDoNotOverlap (0.03s)
+=== RUN   TestExplorerEmptyMenuNewQueryAndControls
+--- PASS: TestExplorerEmptyMenuNewQueryAndControls (0.05s)
+=== RUN   TestExplorerSubmenuChildrenAndLayout
+--- PASS: TestExplorerSubmenuChildrenAndLayout (0.11s)
+=== RUN   TestExplorerEmptyServerStatusDoesNotPanic
+--- PASS: TestExplorerEmptyServerStatusDoesNotPanic (0.04s)
+=== RUN   TestExplorerSearchClickFocusesAndFilters
+--- PASS: TestExplorerSearchClickFocusesAndFilters (0.07s)
+=== RUN   TestExplorerEmptyTopAndBottomControls
+--- PASS: TestExplorerEmptyTopAndBottomControls (0.00s)
+=== RUN   TestExplorerMenuClickClosesBeforeCallback
+--- PASS: TestExplorerMenuClickClosesBeforeCallback (0.03s)
+=== RUN   TestExplorerFavoritesAndHistoryPersist
+--- PASS: TestExplorerFavoritesAndHistoryPersist (0.01s)
+=== RUN   TestExplorerEmptyCollapseKeepsDefaultDatabase
+--- PASS: TestExplorerEmptyCollapseKeepsDefaultDatabase (0.00s)
+=== RUN   TestV40HistoryStatusesAndMetricsAtTerminal
+--- PASS: TestV40HistoryStatusesAndMetricsAtTerminal (0.00s)
+=== RUN   TestV40DenseFavoriteRowsAndSubfilters
+--- PASS: TestV40DenseFavoriteRowsAndSubfilters (0.01s)
+=== RUN   TestV40HistoryGroupsStatusAndCurrentDBFilters
+--- PASS: TestV40HistoryGroupsStatusAndCurrentDBFilters (0.00s)
+=== RUN   TestV40SnippetDialogLayoutIs520AtAllDPI
+--- PASS: TestV40SnippetDialogLayoutIs520AtAllDPI (0.06s)
+=== RUN   TestV40TooltipTextUsesFullSQL
+--- PASS: TestV40TooltipTextUsesFullSQL (0.00s)
+=== RUN   TestV40FavoriteLegacyIDMatchesNodeAndRemoves
+--- PASS: TestV40FavoriteLegacyIDMatchesNodeAndRemoves (0.01s)
+=== RUN   TestV40FilterBarHits
+--- PASS: TestV40FilterBarHits (0.05s)
+=== RUN   TestV40InsertButtonOwnsTheHit
+--- PASS: TestV40InsertButtonOwnsTheHit (0.00s)
+=== RUN   TestV40ClearHistoryAllSessions
+--- PASS: TestV40ClearHistoryAllSessions (0.00s)
+=== RUN   TestV40HistoryMenuActionsDeleteAndDetail
+--- PASS: TestV40HistoryMenuActionsDeleteAndDetail (0.00s)
+=== RUN   TestCalcRowNumColWidthNoTruncation
+--- PASS: TestCalcRowNumColWidthNoTruncation (0.00s)
+=== RUN   TestVisibleColumnRangeBinary
+--- PASS: TestVisibleColumnRangeBinary (0.00s)
+=== RUN   TestSlimCoreThumbBottomHitAndAbsoluteDrag
+--- PASS: TestSlimCoreThumbBottomHitAndAbsoluteDrag (0.00s)
+=== RUN   TestSlimCoreTrackClickUsesAbsoluteTrackStart
+--- PASS: TestSlimCoreTrackClickUsesAbsoluteTrackStart (0.00s)
+=== RUN   TestV40SnippetDialogRealWindow
+    snippet_dialog_shot_windows_test.go:24: GLM_SNIPPET_WINDOW 未设置
+--- SKIP: TestV40SnippetDialogRealWindow (0.00s)
+=== RUN   TestV40SnippetDialogShot
+    snippet_dialog_shot_windows_test.go:91: GLM_SNIPPET_SHOT 未设置
+--- SKIP: TestV40SnippetDialogShot (0.00s)
+=== RUN   TestV40FavoriteHoverShot
+    snippet_dialog_shot_windows_test.go:125: GLM_FAV_HOVER_SHOT 未设置
+--- SKIP: TestV40FavoriteHoverShot (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.660s

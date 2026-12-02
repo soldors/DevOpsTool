@@ -1,0 +1,6 @@
+=== RUN   TestIntegrationHistoryOpenNoAutorun
+--- PASS: TestIntegrationHistoryOpenNoAutorun (0.01s)
+=== RUN   TestIntegrationStoresColdReload
+--- PASS: TestIntegrationStoresColdReload (0.01s)
+PASS
+ok  	opstool/cmd/opstool	0.054s

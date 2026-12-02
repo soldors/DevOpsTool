@@ -1,0 +1,12 @@
+=== RUN   TestC3685DemoExecution
+--- PASS: TestC3685DemoExecution (0.00s)
+=== RUN   TestC3685DemoExecution
+--- PASS: TestC3685DemoExecution (0.00s)
+=== RUN   TestC3685DemoExecution
+--- PASS: TestC3685DemoExecution (0.00s)
+=== RUN   TestC3685DemoExecution
+--- PASS: TestC3685DemoExecution (0.00s)
+=== RUN   TestC3685DemoExecution
+--- PASS: TestC3685DemoExecution (0.00s)
+PASS
+ok  	opstool/internal/core/exec	0.023s

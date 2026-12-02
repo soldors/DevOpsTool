@@ -1,0 +1,8 @@
+[hy4] candidate HEAD=8549767d  baseline HEAD=8549767d
+[hy4] selected for mode=quick candidate=15 baseline=15 (discovered candidate=1275 baseline=1275)
+[hy4] desktop candidate=available baseline=available skipDesktop=False
+[hy4] candidate chunk 1/1: pass=15
+[hy4] baseline chunk 1/1: pass=15
+[hy4] REPORT D:\Codes\DevOpsTool\.cache\deepseek-sql-phase-integration\worktree\artifacts\hy4\dual-quick\report.json
+[hy4] reconcile: commonFail=0 commonHang=0 candOnly=0 baseOnly=0 notRun=0 unstable=0
+[hy4] GATE exit=0 reasons=

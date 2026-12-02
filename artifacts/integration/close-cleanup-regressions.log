@@ -1,0 +1,36 @@
+=== RUN   TestV13ConfirmPopupForDirtyTab
+--- PASS: TestV13ConfirmPopupForDirtyTab (0.10s)
+=== RUN   TestV13ExitConfirmListsDirtyTabs
+--- PASS: TestV13ExitConfirmListsDirtyTabs (0.04s)
+=== RUN   TestV13SnippetSaveClearsDirty
+--- PASS: TestV13SnippetSaveClearsDirty (0.00s)
+=== RUN   TestClosesContextMenuOnNativeInput
+--- PASS: TestClosesContextMenuOnNativeInput (0.00s)
+=== RUN   TestV13SQLEmptyLayoutAndCreate
+--- PASS: TestV13SQLEmptyLayoutAndCreate (0.08s)
+=== RUN   TestV13NextQueryTabTitle
+--- PASS: TestV13NextQueryTabTitle (0.00s)
+=== RUN   TestV13SessionDirtyBaseline
+--- PASS: TestV13SessionDirtyBaseline (0.00s)
+=== RUN   TestV13BlankTabBindsTreeContextAtomically
+--- PASS: TestV13BlankTabBindsTreeContextAtomically (0.00s)
+=== RUN   TestV13ToolbarConnKeepsDatabaseAndTree
+--- PASS: TestV13ToolbarConnKeepsDatabaseAndTree (0.00s)
+=== RUN   TestV13G1711APIEditDraftReopen
+--- PASS: TestV13G1711APIEditDraftReopen (0.01s)
+=== RUN   TestV13G1761ProtectedSendGate
+--- PASS: TestV13G1761ProtectedSendGate (0.01s)
+=== RUN   TestV13G1811SSHMultiSessionReconnect
+--- PASS: TestV13G1811SSHMultiSessionReconnect (0.00s)
+=== RUN   TestV13G1861SFTPAtomicity
+--- PASS: TestV13G1861SFTPAtomicity (0.03s)
+=== RUN   TestV13G1911AuditCopySafe
+--- PASS: TestV13G1911AuditCopySafe (0.00s)
+=== RUN   TestV13G1961AssetSaveReopen
+--- PASS: TestV13G1961AssetSaveReopen (0.01s)
+=== RUN   TestV13G2011ConcurrentCloseDrill
+--- PASS: TestV13G2011ConcurrentCloseDrill (0.00s)
+=== RUN   TestD8CloseKeepsHistoryTab
+--- PASS: TestD8CloseKeepsHistoryTab (0.00s)
+PASS
+ok  	opstool/cmd/opstool	0.342s

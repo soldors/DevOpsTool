@@ -1,0 +1,29 @@
+?   	opstool/internal/adapters/fxtest	[no test files]
+ok  	opstool/internal/adapters/mssql	0.137s
+ok  	opstool/internal/adapters/postgres	0.068s
+ok  	opstool/internal/adapters/ssh	21.495s
+ok  	opstool/internal/core	0.312s
+ok  	opstool/internal/core/apicfg	0.536s
+ok  	opstool/internal/core/assets	0.129s
+ok  	opstool/internal/core/atomicfile	0.126s
+ok  	opstool/internal/core/audit	19.817s
+ok  	opstool/internal/core/browse	1.729s
+ok  	opstool/internal/core/connect	0.108s
+ok  	opstool/internal/core/credentials	0.167s
+ok  	opstool/internal/core/datatransfer	0.661s
+--- FAIL: TestC3685DemoExecution (2.00s)
+    v34_audit_test.go:232: run run-39ddb719f9de5fd029294747 did not terminate: []
+FAIL
+FAIL	opstool/internal/core/exec	7.986s
+ok  	opstool/internal/core/export	1.130s
+ok  	opstool/internal/core/httpsvc	4.980s
+ok  	opstool/internal/core/result	0.429s
+ok  	opstool/internal/core/schemacmp	2.220s
+ok  	opstool/internal/core/sqlident	0.035s
+ok  	opstool/internal/core/sqltext	0.064s
+ok  	opstool/internal/core/sshcfg	1.252s
+ok  	opstool/internal/core/workspace	1.155s
+ok  	opstool/internal/editor	0.033s
+ok  	opstool/internal/sqlstore	0.877s
+?   	opstool/internal/winruntime	[no test files]
+FAIL

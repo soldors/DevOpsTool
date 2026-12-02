@@ -1,0 +1,79 @@
+{
+  "Tool": "hy4-build-acceptance",
+  "Version": "1.3.0",
+  "GeneratedAt": "2026-12-02T12:00:20.8111204+08:00",
+  "SourceSHA": "8549767d891926160cde48dabcf103edeba23657",
+  "ExpectedSha": "8549767d891926160cde48dabcf103edeba23657",
+  "ResolvedSha": "8549767d891926160cde48dabcf103edeba23657",
+  "Tree": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-sql-phase-integration\\worktree",
+  "BuildScript": "scripts/build.ps1",
+  "BuildArgs": "-GoExe C:\\Program Files\\Go\\bin\\go.exe -Arch all",
+  "GoExe": "C:\\Program Files\\Go\\bin\\go.exe",
+  "GoVersion": "go version go1.26.1 windows/amd64",
+  "Win7": false,
+  "BuildStartUtc": "2026-12-02T04:00:16.9250941Z",
+  "BuildEndUtc": "2026-12-02T04:00:17.6505795Z",
+  "BuildExit": 0,
+  "PreExisting": {
+    "x86": {
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-sql-phase-integration\\worktree\\dist\\OpsTool-Demo-x86.exe",
+      "Length": 22185472,
+      "SHA256": "755D7C143341288B96F6417C6FCAAEAFE8613CA82A6EF6DD15D83BD5059A3821",
+      "LastWriteUtc": "2026-12-02T03:50:14.0720652Z"
+    },
+    "x64": {
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-sql-phase-integration\\worktree\\dist\\OpsTool-Demo-x64.exe",
+      "Length": 24521728,
+      "SHA256": "75975B0FB3E401311A4F2C5494803B06F0A03C01CE4EE36F0560357E3CEEB7F9",
+      "LastWriteUtc": "2026-12-02T03:50:11.3352035Z"
+    }
+  },
+  "Artifacts": [
+    {
+      "Arch": "x64",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-sql-phase-integration\\worktree\\dist\\OpsTool-Demo-x64.exe",
+      "Fresh": true,
+      "Machine": "0x8664",
+      "ExpectedMachine": "0x8664",
+      "Length": 24521728,
+      "SHA256": "75975B0FB3E401311A4F2C5494803B06F0A03C01CE4EE36F0560357E3CEEB7F9",
+      "LastWriteUtc": "2026-12-02T04:00:17.2866050Z",
+      "PreExistingSHA256": "75975B0FB3E401311A4F2C5494803B06F0A03C01CE4EE36F0560357E3CEEB7F9"
+    },
+    {
+      "Arch": "x86",
+      "Path": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-sql-phase-integration\\worktree\\dist\\OpsTool-Demo-x86.exe",
+      "Fresh": true,
+      "Machine": "0x014C",
+      "ExpectedMachine": "0x014C",
+      "Length": 22185472,
+      "SHA256": "755D7C143341288B96F6417C6FCAAEAFE8613CA82A6EF6DD15D83BD5059A3821",
+      "LastWriteUtc": "2026-12-02T04:00:17.6306357Z",
+      "PreExistingSHA256": "755D7C143341288B96F6417C6FCAAEAFE8613CA82A6EF6DD15D83BD5059A3821"
+    }
+  ],
+  "Smoke": [
+    {
+      "Arch": "x64",
+      "Pid": 85144,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "CleanupDone": true,
+      "TimedOut": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-sql-phase-integration\\worktree\\artifacts\\hy4\\dual-full\\build\\smoke-x64.log",
+      "Output": "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+    },
+    {
+      "Arch": "x86",
+      "Pid": 85268,
+      "ExitCode": 0,
+      "ExitCodeSource": "process",
+      "ExitConfirmed": true,
+      "CleanupDone": true,
+      "TimedOut": false,
+      "Log": "D:\\Codes\\DevOpsTool\\.cache\\deepseek-sql-phase-integration\\worktree\\artifacts\\hy4\\dual-full\\build\\smoke-x86.log",
+      "Output": "PASS SQL completion: typed sel, displayed list, accepted SELECT\nPASS Win32 GDI: workbench visible, SQL editors highlighted, 3000 UI callbacks completed"
+    }
+  ]
+}
