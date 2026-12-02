@@ -1,0 +1,1 @@
+ARGS-ECHO {"argv":["has space and quote","C:\\path with space\" \\ ","--exit-code","42"],"cwd":"D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts"}

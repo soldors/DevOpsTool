@@ -1,0 +1,338 @@
+{
+    "Tool":  "hy4-args-regression",
+    "GeneratedAt":  "2026-12-01T17:58:17.4069285+08:00",
+    "FixtureExe":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\evidence-args\\pre-ps51\\args-echo.exe",
+    "Tree":  "D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts",
+    "Host":  {
+                 "Version":  "5.1.26100.9818",
+                 "Edition":  "Desktop"
+             },
+    "Total":  42,
+    "Passed":  38,
+    "Failed":  4,
+    "Cases":  [
+                  {
+                      "Name":  "no-args",
+                      "Args":  [
+
+                               ],
+                      "Exit":  0
+                  },
+                  {
+                      "Name":  "empty-args",
+                      "Args":  [
+                                   "",
+                                   "",
+                                   "--exit-code",
+                                   "0",
+                                   ""
+                               ],
+                      "Exit":  0
+                  },
+                  {
+                      "Name":  "embedded-quotes",
+                      "Args":  [
+                                   "a\"b",
+                                   "\"lead",
+                                   "trail\"",
+                                   "\"\"",
+                                   "a\"b\"c",
+                                   "--exit-code",
+                                   "0"
+                               ],
+                      "Exit":  0
+                  },
+                  {
+                      "Name":  "spaces",
+                      "Args":  [
+                                   "hello world",
+                                   " lead",
+                                   "trail ",
+                                   "two  spaces",
+                                   "tab\tinside",
+                                   "--exit-code",
+                                   "0"
+                               ],
+                      "Exit":  0
+                  },
+                  {
+                      "Name":  "trailing-backslash",
+                      "Args":  [
+                                   "C:\\temp\\",
+                                   "C:\\Program Files\\",
+                                   "\\\\server\\share\\",
+                                   "ends\\\\",
+                                   "--exit-code",
+                                   "0"
+                               ],
+                      "Exit":  0
+                  },
+                  {
+                      "Name":  "combined",
+                      "Args":  [
+                                   "",
+                                   "has space and \"quote\"",
+                                   "C:\\path with space\\",
+                                   "\\",
+                                   "\"",
+                                   "--exit-code",
+                                   "42"
+                               ],
+                      "Exit":  42
+                  }
+              ],
+    "Checks":  [
+                   {
+                       "Case":  "no-args",
+                       "Check":  "job-assigned",
+                       "Pass":  true,
+                       "Detail":  "assigned=True binding="
+                   },
+                   {
+                       "Case":  "no-args",
+                       "Check":  "cleanup-done",
+                       "Pass":  true,
+                       "Detail":  "cleanup=True/job timeout=False drain=False active=0 err="
+                   },
+                   {
+                       "Case":  "no-args",
+                       "Check":  "exit-code",
+                       "Pass":  true,
+                       "Detail":  "expected=0 actual=0 source=process confirmed=True"
+                   },
+                   {
+                       "Case":  "no-args",
+                       "Check":  "stdout-shape",
+                       "Pass":  true,
+                       "Detail":  "single ARGS-ECHO line"
+                   },
+                   {
+                       "Case":  "no-args",
+                       "Check":  "argv",
+                       "Pass":  true,
+                       "Detail":  "count=0"
+                   },
+                   {
+                       "Case":  "no-args",
+                       "Check":  "working-directory",
+                       "Pass":  true,
+                       "Detail":  "expected=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts actual=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts"
+                   },
+                   {
+                       "Case":  "no-args",
+                       "Check":  "stderr",
+                       "Pass":  true,
+                       "Detail":  "actual=\u003cARGS-ECHO-STDERR\u003e"
+                   },
+                   {
+                       "Case":  "empty-args",
+                       "Check":  "job-assigned",
+                       "Pass":  true,
+                       "Detail":  "assigned=True binding="
+                   },
+                   {
+                       "Case":  "empty-args",
+                       "Check":  "cleanup-done",
+                       "Pass":  true,
+                       "Detail":  "cleanup=True/job timeout=False drain=False active=0 err="
+                   },
+                   {
+                       "Case":  "empty-args",
+                       "Check":  "exit-code",
+                       "Pass":  true,
+                       "Detail":  "expected=0 actual=0 source=process confirmed=True"
+                   },
+                   {
+                       "Case":  "empty-args",
+                       "Check":  "stdout-shape",
+                       "Pass":  true,
+                       "Detail":  "single ARGS-ECHO line"
+                   },
+                   {
+                       "Case":  "empty-args",
+                       "Check":  "argv",
+                       "Pass":  false,
+                       "Detail":  "count expected=5 actual=2"
+                   },
+                   {
+                       "Case":  "empty-args",
+                       "Check":  "working-directory",
+                       "Pass":  true,
+                       "Detail":  "expected=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts actual=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts"
+                   },
+                   {
+                       "Case":  "empty-args",
+                       "Check":  "stderr",
+                       "Pass":  true,
+                       "Detail":  "actual=\u003cARGS-ECHO-STDERR\u003e"
+                   },
+                   {
+                       "Case":  "embedded-quotes",
+                       "Check":  "job-assigned",
+                       "Pass":  true,
+                       "Detail":  "assigned=True binding="
+                   },
+                   {
+                       "Case":  "embedded-quotes",
+                       "Check":  "cleanup-done",
+                       "Pass":  true,
+                       "Detail":  "cleanup=True/job timeout=False drain=False active=0 err="
+                   },
+                   {
+                       "Case":  "embedded-quotes",
+                       "Check":  "exit-code",
+                       "Pass":  true,
+                       "Detail":  "expected=0 actual=0 source=process confirmed=True"
+                   },
+                   {
+                       "Case":  "embedded-quotes",
+                       "Check":  "stdout-shape",
+                       "Pass":  true,
+                       "Detail":  "single ARGS-ECHO line"
+                   },
+                   {
+                       "Case":  "embedded-quotes",
+                       "Check":  "argv",
+                       "Pass":  false,
+                       "Detail":  "count expected=7 actual=5"
+                   },
+                   {
+                       "Case":  "embedded-quotes",
+                       "Check":  "working-directory",
+                       "Pass":  true,
+                       "Detail":  "expected=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts actual=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts"
+                   },
+                   {
+                       "Case":  "embedded-quotes",
+                       "Check":  "stderr",
+                       "Pass":  true,
+                       "Detail":  "actual=\u003cARGS-ECHO-STDERR\u003e"
+                   },
+                   {
+                       "Case":  "spaces",
+                       "Check":  "job-assigned",
+                       "Pass":  true,
+                       "Detail":  "assigned=True binding="
+                   },
+                   {
+                       "Case":  "spaces",
+                       "Check":  "cleanup-done",
+                       "Pass":  true,
+                       "Detail":  "cleanup=True/job timeout=False drain=False active=0 err="
+                   },
+                   {
+                       "Case":  "spaces",
+                       "Check":  "exit-code",
+                       "Pass":  true,
+                       "Detail":  "expected=0 actual=0 source=process confirmed=True"
+                   },
+                   {
+                       "Case":  "spaces",
+                       "Check":  "stdout-shape",
+                       "Pass":  true,
+                       "Detail":  "single ARGS-ECHO line"
+                   },
+                   {
+                       "Case":  "spaces",
+                       "Check":  "argv",
+                       "Pass":  true,
+                       "Detail":  "count=7"
+                   },
+                   {
+                       "Case":  "spaces",
+                       "Check":  "working-directory",
+                       "Pass":  true,
+                       "Detail":  "expected=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts actual=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts"
+                   },
+                   {
+                       "Case":  "spaces",
+                       "Check":  "stderr",
+                       "Pass":  true,
+                       "Detail":  "actual=\u003cARGS-ECHO-STDERR\u003e"
+                   },
+                   {
+                       "Case":  "trailing-backslash",
+                       "Check":  "job-assigned",
+                       "Pass":  true,
+                       "Detail":  "assigned=True binding="
+                   },
+                   {
+                       "Case":  "trailing-backslash",
+                       "Check":  "cleanup-done",
+                       "Pass":  true,
+                       "Detail":  "cleanup=True/job timeout=False drain=False active=0 err="
+                   },
+                   {
+                       "Case":  "trailing-backslash",
+                       "Check":  "exit-code",
+                       "Pass":  true,
+                       "Detail":  "expected=0 actual=0 source=process confirmed=True"
+                   },
+                   {
+                       "Case":  "trailing-backslash",
+                       "Check":  "stdout-shape",
+                       "Pass":  true,
+                       "Detail":  "single ARGS-ECHO line"
+                   },
+                   {
+                       "Case":  "trailing-backslash",
+                       "Check":  "argv",
+                       "Pass":  false,
+                       "Detail":  "count expected=6 actual=2"
+                   },
+                   {
+                       "Case":  "trailing-backslash",
+                       "Check":  "working-directory",
+                       "Pass":  true,
+                       "Detail":  "expected=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts actual=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts"
+                   },
+                   {
+                       "Case":  "trailing-backslash",
+                       "Check":  "stderr",
+                       "Pass":  true,
+                       "Detail":  "actual=\u003cARGS-ECHO-STDERR\u003e"
+                   },
+                   {
+                       "Case":  "combined",
+                       "Check":  "job-assigned",
+                       "Pass":  true,
+                       "Detail":  "assigned=True binding="
+                   },
+                   {
+                       "Case":  "combined",
+                       "Check":  "cleanup-done",
+                       "Pass":  true,
+                       "Detail":  "cleanup=True/job timeout=False drain=False active=0 err="
+                   },
+                   {
+                       "Case":  "combined",
+                       "Check":  "exit-code",
+                       "Pass":  true,
+                       "Detail":  "expected=42 actual=42 source=process confirmed=True"
+                   },
+                   {
+                       "Case":  "combined",
+                       "Check":  "stdout-shape",
+                       "Pass":  true,
+                       "Detail":  "single ARGS-ECHO line"
+                   },
+                   {
+                       "Case":  "combined",
+                       "Check":  "argv",
+                       "Pass":  false,
+                       "Detail":  "count expected=7 actual=4"
+                   },
+                   {
+                       "Case":  "combined",
+                       "Check":  "working-directory",
+                       "Pass":  true,
+                       "Detail":  "expected=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts actual=D:\\Codes\\DevOpsTool\\.cache\\deepseek-hy4-gate-closeout\\worktree\\scripts"
+                   },
+                   {
+                       "Case":  "combined",
+                       "Check":  "stderr",
+                       "Pass":  true,
+                       "Detail":  "actual=\u003cARGS-ECHO-STDERR\u003e"
+                   }
+               ]
+}

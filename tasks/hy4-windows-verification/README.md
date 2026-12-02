@@ -13,7 +13,9 @@
 | `scripts/verify-windows.ps1` | 主入口：参数校验、HEAD 校验、环境指纹、档位编排、对账、报告 |
 | `scripts/verify/lib.ps1` | 公共库：进程运行器、超时隔离、go test -json 分类、对账、internal/vet |
 | `scripts/verify/build-acceptance.ps1` | M3：复用 build.ps1 + 双架构 PE/长度/SHA256/smoke 证据 |
-| `scripts/verify/selftest.ps1` | 工具自身回归（确定性夹具，9 个场景） |
+| `scripts/verify/selftest.ps1` | 工具自身回归（确定性夹具，11 个场景） |
+| `scripts/verify/args-regression.ps1` | launcher 参数保真回归：原生 argv 回环 + stdout/stderr/真实退出码（42 项断言） |
+| `scripts/verify/fixtures/args-echo/` | 原生参数回显夹具：JSON argv、stderr 标记、`--exit-code` 真实退出码 |
 | `scripts/verify/fixtures/fake-go.ps1` | 夹具：模拟 go test -json 的 pass/fail/hang/partial/no-match/infra |
 | `scripts/verify/gate-regression.ps1` | 入口级回归：通过 `verify-windows.ps1` 正常入口覆盖联审假通过场景（6 个） |
 | `scripts/verify/fixtures/gate-repo/` | 临时 git 夹具模板：非零退出、清单编译失败、构建失败、跳过桌面、SHA 校验 |
@@ -75,6 +77,15 @@ pwsh -NoProfile -File scripts/verify/selftest.ps1 -OutputDir artifacts/hy4/selft
 ```
 
 覆盖 11 个场景：正常通过、失败、超时挂起、部分日志、无匹配、错误退出码、基础设施不可用、进程树清理、真实进程退出码采集、job 绑定失败中止、对账分组。
+
+## 参数保真回归
+
+```powershell
+pwsh -NoProfile -File scripts/verify/args-regression.ps1 `
+  -OutputDir artifacts/hy4/args-regression
+```
+
+原生夹具 `scripts/verify/fixtures/args-echo/` 按 `CommandLineToArgvW` 规则回显 argv，并写 stderr 标记、按 `--exit-code` 返回真实退出码。逐用例断言 6 组参数（无参数、空串、嵌入引号、空格、尾随反斜杠、混合）共 42 项检查：每个参数按序精确回环、stdout 只有一行 `ARGS-ECHO`、stderr 标记、真实进程退出码、job 已绑定且清理到 0 进程。launcher 必须先把自身绑定到 job，再启动目标。
 
 ## 入口级假通过回归
 
