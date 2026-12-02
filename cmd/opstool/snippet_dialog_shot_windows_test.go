@@ -49,9 +49,10 @@ func TestV40SnippetDialogRealWindow(t *testing.T) {
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(buf)))
 	}
 	set(d.snippetDlg.sqlEdit, "SELECT 43;")
+	set(d.snippetDlg.triggerEdit, "v100")
 	d.snippetDialogSave()
 	items := d.favoritesStore.Items()
-	if len(items) != 1 || items[0].Title != "窗口测试" || items[0].SQL != "SELECT 43;" {
+	if len(items) != 1 || items[0].Title != "窗口测试" || items[0].SQL != "SELECT 43;" || items[0].Trigger != "v100" {
 		t.Fatalf("saved items=%+v", items)
 	}
 	if saved.Path == "" || saved.Path != items[0].Path {

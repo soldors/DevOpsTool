@@ -122,8 +122,8 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 			pixels := popupPixels(buf)
 			copy(pixels, settingsShadowOverlay(cardLocal, client.Right, client.Bottom, d.px(10), d.dpi, d.app.theme.dark))
 			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
-			for yy := cardLocal.Top; yy < cardLocal.Bottom; yy++ {
-				for xx := cardLocal.Left; xx < cardLocal.Right; xx++ {
+			for yy := max(0, cardLocal.Top); yy < min(client.Bottom, cardLocal.Bottom); yy++ {
+				for xx := max(0, cardLocal.Left); xx < min(client.Right, cardLocal.Right); xx++ {
 					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
 						pixels[yy*client.Right+xx] = fill
 					}

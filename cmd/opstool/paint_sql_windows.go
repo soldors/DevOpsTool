@@ -720,6 +720,21 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		x = rr.Right + px(4)
 		return rr
 	}
+	iconBtn := func(tip, actionKind string, draw func(uintptr, wapi.RECT, uint32)) wapi.RECT {
+		size := px(26)
+		rr := box(x, btnY+px(1), size, btnH-px(2))
+		fg := pal.Text2
+		if d.hoverIn(rr) {
+			fg = pal.Accent
+			aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
+			aaStrokeRoundRect(dc, p, rr, px(6), pal.Border, 1)
+		}
+		iconR := box(rr.Left+px(6), rr.Top+px(6), px(14), px(14))
+		draw(dc, iconR, fg)
+		d.hits.addFocus(rr, act(actionKind, "", 0), tip)
+		x = rr.Right + px(4)
+		return rr
+	}
 	stopEnabled := st == statusRunning || st == statusConnecting
 	stopLabel := "停止"
 	if st == statusCanceling {
@@ -738,6 +753,15 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		p.vLine(dc, x, r.Top+px(11), px(16), pal.BorderStrong)
 		x += px(1) + px(10)
 	}
+	// 高频编辑工具：注释与大小写循环紧邻执行/停止组。
+	iconBtn("注释 / 取消注释（Ctrl+/）", "toggle-comment", func(dc uintptr, rr wapi.RECT, fg uint32) {
+		aaLine(dc, rr.Left, rr.Top+px(4), rr.Right, rr.Top+px(4), fg, 1.2)
+		aaLine(dc, rr.Left, rr.Top+px(8), rr.Right-px(4), rr.Top+px(8), fg, 1.2)
+		aaLine(dc, rr.Left+px(4), rr.Bottom-px(3), rr.Left+px(9), rr.Bottom-px(3), fg, 1.2)
+	})
+	iconBtn("大小写循环（Ctrl+Shift+U）", "cycle-case", func(dc uintptr, rr wapi.RECT, fg uint32) {
+		p.textCenter(dc, rr, p.status, fg, "Aa")
+	})
 	sep()
 	// 2. 编辑与分析。
 	formatR := ghost("格式化", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
@@ -755,16 +779,9 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
 	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
-		// 书签轮廓：与格式化/查找同一线宽的空心线框图标。
-		aaPolyline(dc, []wapi.POINT{
-			{X: rr.Left + px(3), Y: rr.Top + px(1)},
-			{X: rr.Right - px(3), Y: rr.Top + px(1)},
-			{X: rr.Right - px(3), Y: rr.Bottom - px(1)},
-			{X: (rr.Left + rr.Right) / 2, Y: rr.Bottom - px(4)},
-			{X: rr.Left + px(3), Y: rr.Bottom - px(1)},
-		}, fg, 1.2, true)
+		v4StarIcon(dc, rr, fg, false)
 	})
-	d.hits.addFocus(saveR, act("save-snippet", "", 0), "保存片段")
+	d.hits.addFocus(saveR, act("save-snippet", "", 0), "收藏 SQL 片段（预填智能标题）")
 
 	// 3. 事务组：仅可写连接显示；只读/未绑定整组隐藏。
 	var a *asset

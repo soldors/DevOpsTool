@@ -594,6 +594,12 @@ func (d *nativeWindow) shortcut(sc editor.Shortcut) bool {
 		d.cycleTab(-1)
 	case editor.FormatQuery:
 		d.formatCurrentSQL()
+	case editor.ToggleComment:
+		d.toggleCurrentSQLComments()
+	case editor.CycleCase:
+		d.cycleCurrentSQLCase()
+	case editor.HistorySearch:
+		d.openHistorySearch()
 	case editor.Find:
 		d.sqlFindOpen()
 	case editor.Escape:

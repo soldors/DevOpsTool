@@ -140,6 +140,9 @@ const (
 	vkNext      = 0x22
 	vkF5        = 0x74
 	vkF         = 0x46
+	vkU         = 0x55
+	vkH         = 0x48
+	vkOem2      = 0xBF
 	vkEscape    = 0x1B
 	vkEnter     = 0x0D
 )
@@ -154,6 +157,9 @@ const (
 	Find
 	Escape
 	FormatQuery // Ctrl+Shift+F：格式化选区或全文
+	ToggleComment
+	CycleCase
+	HistorySearch
 )
 
 var (
@@ -787,6 +793,12 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 			shortcut = FormatQuery
 		case wParam == vkF && keyDown(vkControl):
 			shortcut = Find
+		case wParam == vkOem2 && keyDown(vkControl):
+			shortcut = ToggleComment
+		case wParam == vkU && keyDown(vkControl) && keyDown(vkShift):
+			shortcut = CycleCase
+		case wParam == vkH && keyDown(vkControl):
+			shortcut = HistorySearch
 		case wParam == vkEscape:
 			shortcut = Escape
 		case wParam == vkF5:

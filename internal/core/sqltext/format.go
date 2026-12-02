@@ -66,6 +66,7 @@ func FormatSQLRange(script string, start, end int, dialect FormatDialect) (strin
 	out.Grow(end - start)
 	pos := start
 	previous := ""
+	preserveNextIdent := false
 	for _, token := range tokens {
 		if token.end <= start || token.start >= end {
 			continue
@@ -84,9 +85,20 @@ func FormatSQLRange(script string, start, end int, dialect FormatDialect) (strin
 					gap = eol
 				}
 			}
-			if dialect == FormatPostgres && formatKeywords[upper] {
+			if formatKeywords[upper] && !preserveNextIdent {
 				raw = upper
 			}
+			switch upper {
+			case "FROM", "JOIN", "INTO", "UPDATE", "TABLE", "AS":
+				preserveNextIdent = true
+			default:
+				preserveNextIdent = false
+			}
+		} else if raw == "." {
+			// schema.table / alias.column：点号两侧都保持标识符原大小写。
+			preserveNextIdent = true
+		} else {
+			preserveNextIdent = false
 		}
 		out.WriteString(gap)
 		out.WriteString(raw)

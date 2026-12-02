@@ -34,6 +34,7 @@ const (
 	CompletionTable     CompletionKind = "table"
 	CompletionColumn    CompletionKind = "column"
 	CompletionAlias     CompletionKind = "alias"
+	CompletionSnippet   CompletionKind = "snippet"
 )
 
 type CompletionItem struct {
@@ -48,6 +49,8 @@ type CompletionItem struct {
 	Database  string
 	Signature string
 	ObjectOID uint32
+	Snippet   string // CompletionSnippet 的展开模板
+	Trigger   string // CompletionSnippet 的触发词
 }
 
 type CompletionSource struct {

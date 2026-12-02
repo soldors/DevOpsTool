@@ -28,6 +28,7 @@ type snippetDialogState struct {
 	open        bool
 	titleEdit   uintptr
 	groupEdit   uintptr
+	triggerEdit uintptr
 	sqlEdit     uintptr
 	dialect     int
 	hover       int
@@ -42,15 +43,16 @@ type snippetDialogState struct {
 }
 
 type snippetDialogLayout struct {
-	width, height         int32
-	titleLabel, titleEdit wapi.RECT
-	groupLabel, groupEdit wapi.RECT
-	dialectLabel          wapi.RECT
-	chips                 [5]wapi.RECT
-	sqlLabel, sqlEdit     wapi.RECT
-	hint                  wapi.RECT
-	cancelR, saveR        wapi.RECT
-	closeR                wapi.RECT
+	width, height             int32
+	titleLabel, titleEdit     wapi.RECT
+	groupLabel, groupEdit     wapi.RECT
+	triggerLabel, triggerEdit wapi.RECT
+	dialectLabel              wapi.RECT
+	chips                     [5]wapi.RECT
+	sqlLabel, sqlEdit         wapi.RECT
+	hint                      wapi.RECT
+	cancelR, saveR            wapi.RECT
+	closeR                    wapi.RECT
 }
 
 var (
@@ -98,8 +100,11 @@ func (d *nativeWindow) snippetLayoutSized(w, h int32) snippetDialogLayout {
 	left, right := px(24), w-px(24)
 	l.titleLabel = box(left, px(68), right-left, px(18))
 	l.titleEdit = box(left, px(88), right-left, px(32))
-	l.groupLabel = box(left, px(130), right-left, px(18))
-	l.groupEdit = box(left, px(150), right-left, px(32))
+	mid := left + (right-left)/2
+	l.groupLabel = box(left, px(130), mid-left-px(6), px(18))
+	l.groupEdit = box(left, px(150), mid-left-px(6), px(32))
+	l.triggerLabel = box(mid+px(6), px(130), right-mid-px(6), px(18))
+	l.triggerEdit = box(mid+px(6), px(150), right-mid-px(6), px(32))
 	l.dialectLabel = box(left, px(192), right-left, px(18))
 	chipW := (right - left - px(4*6)) / 5
 	for i := 0; i < 5; i++ {
@@ -128,6 +133,27 @@ func snippetDialectIndex(value string) int {
 		return 4
 	}
 	return 0
+}
+
+func validSnippetTrigger(trigger string) bool {
+	if trigger == "" {
+		return true
+	}
+	for _, r := range trigger {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func snippetDialectsCompatible(a, b string) bool {
+	a, b = strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b))
+	if a == "" || b == "" || a == "any" || b == "any" {
+		return true
+	}
+	return a == b
 }
 
 // openSnippetDialog 以现有条目为草稿打开保存/编辑弹窗。
@@ -202,8 +228,8 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 			pixels := popupPixels(buf)
 			copy(pixels, settingsShadowOverlay(cardLocal, client.Right, client.Bottom, d.px(10), d.dpi, d.app.theme.dark))
 			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
-			for yy := cardLocal.Top; yy < cardLocal.Bottom; yy++ {
-				for xx := cardLocal.Left; xx < cardLocal.Right; xx++ {
+			for yy := max(0, cardLocal.Top); yy < min(client.Bottom, cardLocal.Bottom); yy++ {
+				for xx := max(0, cardLocal.Left); xx < min(client.Right, cardLocal.Right); xx++ {
 					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
 						pixels[yy*client.Right+xx] = fill
 					}
@@ -234,15 +260,16 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	}
 	titleEdit := mk(0x0040, layout.titleEdit)
 	groupEdit := mk(0x0040, layout.groupEdit)
+	triggerEdit := mk(0x0040, layout.triggerEdit)
 	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, layout.sqlEdit)
-	for _, e := range []uintptr{titleEdit, groupEdit, sqlEdit} {
+	for _, e := range []uintptr{titleEdit, groupEdit, triggerEdit, sqlEdit} {
 		if e == 0 {
 			continue
 		}
 		snippetEditOwners.Store(e, d)
 		editSubclass.Call(e, syscall.NewCallback(snippetEditProc), 1, hwnd)
 	}
-	for _, e := range []uintptr{titleEdit, groupEdit} {
+	for _, e := range []uintptr{titleEdit, groupEdit, triggerEdit} {
 		if e != 0 {
 			wapi.SendMessageW(e, 0x0030, d.painter.table, 1)
 		}
@@ -257,10 +284,12 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	}
 	setEdit(titleEdit, seed.Title)
 	setEdit(groupEdit, seed.Group)
+	setEdit(triggerEdit, seed.Trigger)
 	setEdit(sqlEdit, seed.SQL)
+	setEditCue(triggerEdit, "如 top100，在编辑器输入后回车展开")
 	d.snippetDlg = snippetDialogState{
-		hwnd: hwnd, backdrop: backdrop, open: true, titleEdit: titleEdit, groupEdit: groupEdit, sqlEdit: sqlEdit,
-		dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,
+		hwnd: hwnd, backdrop: backdrop, open: true, titleEdit: titleEdit, groupEdit: groupEdit, triggerEdit: triggerEdit,
+		sqlEdit: sqlEdit, dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,
 		persistFile: onSaved != nil, sessionID: s.id,
 		onSaved: onSaved, layout: layout, hover: -1, pressed: -1,
 	}
@@ -440,7 +469,7 @@ func (d *nativeWindow) closeSnippetDialog() {
 		return
 	}
 	hwnd := d.snippetDlg.hwnd
-	for _, e := range []uintptr{d.snippetDlg.titleEdit, d.snippetDlg.groupEdit, d.snippetDlg.sqlEdit} {
+	for _, e := range []uintptr{d.snippetDlg.titleEdit, d.snippetDlg.groupEdit, d.snippetDlg.triggerEdit, d.snippetDlg.sqlEdit} {
 		if e != 0 {
 			snippetEditOwners.Delete(e)
 		}
@@ -460,6 +489,13 @@ func (d *nativeWindow) closeSnippetDialog() {
 	d.invalidate()
 }
 
+func setEditCue(hwnd uintptr, cue string) {
+	if hwnd == 0 || cue == "" {
+		return
+	}
+	wapi.SendMessageW(hwnd, 0x1501, 1, uintptr(unsafe.Pointer(mustUTF16(cue))))
+}
+
 func nativeEditText(hwnd uintptr) string {
 	if hwnd == 0 {
 		return ""
@@ -477,6 +513,7 @@ func (d *nativeWindow) snippetDialogSave() {
 	m := &d.snippetDlg
 	title := strings.TrimSpace(nativeEditText(m.titleEdit))
 	group := strings.TrimSpace(nativeEditText(m.groupEdit))
+	trigger := strings.TrimSpace(nativeEditText(m.triggerEdit))
 	sqlText := strings.TrimSpace(nativeEditText(m.sqlEdit))
 	if title == "" {
 		m.err = "请填写片段标题"
@@ -491,6 +528,22 @@ func (d *nativeWindow) snippetDialogSave() {
 	if group == "" {
 		group = "未分组"
 	}
+	if trigger != "" && !validSnippetTrigger(trigger) {
+		m.err = "触发词仅允许字母、数字、下划线和短横线"
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	if trigger != "" && d.favoritesStore != nil {
+		for _, existing := range d.favoritesStore.Items() {
+			if existing.Kind == sqlstore.FavoriteKindSnippet && existing.ID != m.editingID &&
+				strings.EqualFold(existing.Trigger, trigger) &&
+				snippetDialectsCompatible(existing.Dialect, snippetDialectValues[m.dialect]) {
+				m.err = "同方言下已存在触发词：" + trigger
+				invalidatePopup(m.hwnd, nil)
+				return
+			}
+		}
+	}
 	if d.favoritesStore == nil {
 		m.err = "收藏存储不可用"
 		invalidatePopup(m.hwnd, nil)
@@ -498,7 +551,7 @@ func (d *nativeWindow) snippetDialogSave() {
 	}
 	item := sqlstore.FavoriteItem{
 		ID: m.editingID, Kind: sqlstore.FavoriteKindSnippet, Title: title, Group: group,
-		Dialect: snippetDialectValues[m.dialect], SQL: sqlText, Path: m.editingPath,
+		Dialect: snippetDialectValues[m.dialect], SQL: sqlText, Trigger: trigger, Path: m.editingPath,
 	}
 	if s := d.sessionByID(m.sessionID); s != nil {
 		item.ConnID, item.ConnName, item.Database = s.assetID, d.nodeAssetName(s.assetID), s.queryDatabase
@@ -568,8 +621,9 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 		"标题与分组用于收藏列表检索；保存后不会自动执行。")
 	p.textLeft(dc, m.layout.titleLabel, p.status, pal.Text2, "标题")
 	p.textLeft(dc, m.layout.groupLabel, p.status, pal.Text2, "分组")
+	p.textLeft(dc, m.layout.triggerLabel, p.status, pal.Text2, "快捷触发词（可选）")
 	p.textLeft(dc, m.layout.dialectLabel, p.status, pal.Text2, "方言")
-	for _, box := range []wapi.RECT{m.layout.titleEdit, m.layout.groupEdit, m.layout.sqlEdit} {
+	for _, box := range []wapi.RECT{m.layout.titleEdit, m.layout.groupEdit, m.layout.triggerEdit, m.layout.sqlEdit} {
 		aaFillRoundRect(dc, p, box, px(6), pal.Surface)
 		aaStrokeRoundRect(dc, p, box, px(6), pal.Border, 1)
 	}
@@ -761,7 +815,7 @@ func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 		releasePopupBuffer(hwnd)
 		snippetDialogOwners.Delete(hwnd)
 		if d != nil && d.snippetDlg.hwnd == hwnd {
-			for _, e := range []uintptr{d.snippetDlg.titleEdit, d.snippetDlg.groupEdit, d.snippetDlg.sqlEdit} {
+			for _, e := range []uintptr{d.snippetDlg.titleEdit, d.snippetDlg.groupEdit, d.snippetDlg.triggerEdit, d.snippetDlg.sqlEdit} {
 				if e != 0 {
 					snippetEditOwners.Delete(e)
 				}

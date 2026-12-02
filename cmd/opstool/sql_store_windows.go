@@ -26,7 +26,18 @@ func (d *nativeWindow) loadSQLStores() {
 	if d == nil {
 		return
 	}
-	d.favoritesStore = sqlstore.OpenFavorites(sqlStorePath("favorites.json"))
+	favoritesPath := sqlStorePath("favorites.json")
+	d.favoritesStore = sqlstore.OpenFavorites(favoritesPath)
+	hasSnippet := false
+	for _, item := range d.favoritesStore.Items() {
+		if item.Kind == sqlstore.FavoriteKindSnippet {
+			hasSnippet = true
+			break
+		}
+	}
+	if !hasSnippet {
+		seedDefaultSnippets(d.favoritesStore)
+	}
 	d.historyStore = sqlstore.OpenHistory(sqlStorePath("sql_history.jsonl"))
 	// 把持久化历史回填到每个会话的旧视图模型，保证底部“历史”立即可见。
 	entries := d.historyStore.Entries()
@@ -54,6 +65,24 @@ func (d *nativeWindow) loadSQLStores() {
 				s.explorer.fav[it.ID] = true
 			}
 		}
+	}
+}
+
+func seedDefaultSnippets(store *sqlstore.FavoritesStore) {
+	if store == nil {
+		return
+	}
+	for _, item := range []sqlstore.FavoriteItem{
+		{ID: "snippet-seed-top100", Kind: sqlstore.FavoriteKindSnippet, Title: "查询前 100 行", Group: "常用",
+			Dialect: "any", Trigger: "top100", SQL: "SELECT TOP 100 * FROM $CURSOR"},
+		{ID: "snippet-seed-count", Kind: sqlstore.FavoriteKindSnippet, Title: "统计总行数", Group: "常用",
+			Dialect: "any", Trigger: "cnt", SQL: "SELECT COUNT(1) FROM $CURSOR"},
+		{ID: "snippet-seed-group", Kind: sqlstore.FavoriteKindSnippet, Title: "分组计数", Group: "常用",
+			Dialect: "any", Trigger: "grp", SQL: "SELECT $CURSOR, COUNT(1) AS cnt\nFROM \nGROUP BY \nORDER BY cnt DESC"},
+		{ID: "snippet-seed-update", Kind: sqlstore.FavoriteKindSnippet, Title: "更新模板", Group: "常用",
+			Dialect: "any", Trigger: "upd", SQL: "UPDATE $CURSOR SET  WHERE 1 = 0;"},
+	} {
+		_ = store.Upsert(item)
 	}
 }
 

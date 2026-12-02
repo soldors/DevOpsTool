@@ -128,7 +128,7 @@ func TestFormatRejectsPartialTokenSelections(t *testing.T) {
 func TestFormatPreservesSQLServerIdentifierCaseAndBatchSeparators(t *testing.T) {
 	in := "select @Offset, [From], dbo.Top from [T]\r\nGO\r\nselect N'汉字'"
 	got, err := FormatSQLRange(in, 0, len(in), FormatSQLServer)
-	if err != nil || got != "select @Offset, [From], dbo.Top\r\nfrom [T]\r\nGO\r\nselect N'汉字'" {
+	if err != nil || got != "SELECT @Offset, [From], dbo.Top\r\nFROM [T]\r\nGO\r\nSELECT N'汉字'" {
 		t.Fatalf("got %q, %v", got, err)
 	}
 }

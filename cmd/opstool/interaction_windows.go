@@ -663,6 +663,22 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerKey(wParam) {
 		return true
 	}
+	if d.app.module == moduleSQL && ctrlDown() && shiftDown() && wParam == 0x46 {
+		d.formatCurrentSQL()
+		return true
+	}
+	if d.app.module == moduleSQL && ctrlDown() && wParam == 0xBF {
+		d.toggleCurrentSQLComments()
+		return true
+	}
+	if d.app.module == moduleSQL && ctrlDown() && shiftDown() && wParam == 0x55 {
+		d.cycleCurrentSQLCase()
+		return true
+	}
+	if d.app.module == moduleSQL && ctrlDown() && wParam == 0x48 {
+		d.openHistorySearch()
+		return true
+	}
 	if wParam == vkFind && ctrlDown() && d.app.module == moduleSQL {
 		d.sqlFindOpen()
 		return true
@@ -1273,6 +1289,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.runCurrent()
 	case "format":
 		d.formatCurrentSQL()
+	case "toggle-comment":
+		d.toggleCurrentSQLComments()
+	case "cycle-case":
+		d.cycleCurrentSQLCase()
 	case "stop":
 		d.stopCurrent()
 	case "conn":

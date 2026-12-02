@@ -101,6 +101,9 @@ func (d *nativeWindow) completionRowFor(item sqltext.CompletionItem, prefix stri
 	if item.Qualifier != "" {
 		label = item.Qualifier + "." + item.Name
 	}
+	if item.Kind == sqltext.CompletionSnippet {
+		label = "[片段] " + label
+	}
 	row := compRow{label: label, meta: cleanCompletionMeta(item), kind: item.Kind,
 		detail: strings.TrimSpace(item.Detail), comment: strings.TrimSpace(item.Comment),
 		qualifier: item.Qualifier, table: item.Table, schema: item.Schema}
@@ -373,6 +376,8 @@ func completionBadgeColors(kind sqltext.CompletionKind, pal wsPalette) (bg, fg u
 		return blendColor(pal.Surface, rgb(0xD9, 0x77, 0x06), 0.10), rgb(0xD9, 0x77, 0x06)
 	case sqltext.CompletionKeyword:
 		return pal.AccentSoft, pal.Accent
+	case sqltext.CompletionSnippet:
+		return blendColor(pal.Surface, rgb(0x7C, 0x3A, 0xED), 0.12), rgb(0x7C, 0x3A, 0xED)
 	}
 	return pal.Surface3, pal.Text2
 }
@@ -387,6 +392,8 @@ func completionBadgeLetter(kind sqltext.CompletionKind) string {
 		return "f"
 	case sqltext.CompletionKeyword:
 		return "K"
+	case sqltext.CompletionSnippet:
+		return "S"
 	}
 	return "S"
 }

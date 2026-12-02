@@ -36,6 +36,7 @@ type FavoriteItem struct {
 	ObjectName string       `json:"object_name,omitempty"`
 	ObjectType string       `json:"object_type,omitempty"`
 	SQL        string       `json:"sql,omitempty"`
+	Trigger    string       `json:"trigger,omitempty"`
 	Path       string       `json:"path,omitempty"`
 	CreatedAt  time.Time    `json:"created_at"`
 	UpdatedAt  time.Time    `json:"updated_at"`
@@ -162,9 +163,23 @@ func (s *FavoritesStore) ToggleObjectFavorite(it FavoriteItem) (bool, error) {
 	return true, nil
 }
 
+func ValidTrigger(trigger string) bool {
+	for _, r := range trigger {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 func (s *FavoritesStore) Upsert(it FavoriteItem) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	it.Trigger = strings.TrimSpace(it.Trigger)
+	if it.Kind == FavoriteKindSnippet && it.Trigger != "" && !ValidTrigger(it.Trigger) {
+		return fmt.Errorf("无效的片段触发词")
+	}
 	now := time.Now().UTC()
 	if it.CreatedAt.IsZero() {
 		it.CreatedAt = now

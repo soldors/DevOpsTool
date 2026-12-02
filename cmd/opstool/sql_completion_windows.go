@@ -462,6 +462,8 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 	}
 	// 对象树已加载的表/视图/列先作为本地候选，网络补全随后无缝合并。
 	items = append(items, completionExplorerItems(v.session, ctx)...)
+	// SQL 片段触发词：按当前方言聚合，优先于普通候选展示。
+	items = append(items, snippetCompletionItems(d.favoritesStore, string(v.target.Driver), ctx.Prefix)...)
 	sources := ctx.CompletionSources()
 	for _, source := range sources {
 		if source.Local {
@@ -616,6 +618,13 @@ func sqlCompletionLabel(item sqltext.CompletionItem) string {
 	if item.Qualifier != "" {
 		name = item.Qualifier + "." + name
 	}
+	if item.Kind == sqltext.CompletionSnippet {
+		title := item.Detail
+		if title == "" {
+			title = "SQL 片段"
+		}
+		return "[片段] " + name + "  ·  " + title
+	}
 	kind := ""
 	switch item.Kind {
 	case sqltext.CompletionKeyword:
@@ -652,13 +661,22 @@ func (d *nativeWindow) acceptSQLCompletion(v *sqlCompletionView, label string) {
 	}
 	edit, cursor, follow := sqlCompletionEdit(v.ctx, item, v.text)
 	d.dismissSQLCompletion()
-	v.pane.ReplaceCompletion(v.ctx.Start, v.ctx.End, edit, cursor)
+	v.pane.UndoGroup(func() {
+		v.pane.ReplaceCompletion(v.ctx.Start, v.ctx.End, edit, cursor)
+	})
+	if item.Kind == sqltext.CompletionSnippet {
+		d.syncEditedSession(v.session, v.pane)
+	}
 	if follow {
 		d.updateSQLCompletion(v.session, v.pane, true)
 	}
 }
 
 func sqlCompletionEdit(c sqltext.CompletionContext, item sqltext.CompletionItem, text string) (string, int, bool) {
+	if item.Kind == sqltext.CompletionSnippet {
+		expanded, cursor := expandSnippetSQL(item.Snippet)
+		return expanded, c.Start + cursor, false
+	}
 	insert := item.Name
 	if item.Kind != sqltext.CompletionKeyword && !(item.Kind == sqltext.CompletionFunction && item.Detail == "PostgreSQL") {
 		insert = sqltext.CompletionIdentifier(item.Name, c.Quoted)
@@ -840,6 +858,8 @@ func (d *nativeWindow) rankCompletionItemsScored(ctx *sqltext.CompletionContext,
 			return 3
 		case sqltext.CompletionTable:
 			return 2
+		case sqltext.CompletionSnippet:
+			return -1
 		}
 		return 5
 	}
@@ -906,6 +926,10 @@ func (d *nativeWindow) filterCompletionSuggestions(view *sqlCompletionView, ctx 
 		allowed := map[string]bool{"FROM": true, "INTO": true, "UNION": true, "EXCEPT": true, "INTERSECT": true, "WHERE": true}
 		out := suggestions[:0]
 		for _, it := range suggestions {
+			if it.Kind == sqltext.CompletionSnippet {
+				out = append(out, it)
+				continue
+			}
 			if it.Kind == sqltext.CompletionKeyword && allowed[strings.ToUpper(it.Name)] {
 				out = append(out, it)
 			}

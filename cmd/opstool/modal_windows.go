@@ -244,8 +244,8 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 			copy(pixels, settingsShadowOverlay(cardLocal, cw, ch, d.px(10), d.dpi, d.app.theme.dark))
 			// 卡片先在遮罩层画一层同色底，卡片窗口首帧未绘制时也不会露出主窗。
 			cardFill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
-			for yy := cardLocal.Top; yy < cardLocal.Bottom; yy++ {
-				for xx := cardLocal.Left; xx < cardLocal.Right; xx++ {
+			for yy := max(0, cardLocal.Top); yy < min(ch, cardLocal.Bottom); yy++ {
+				for xx := max(0, cardLocal.Left); xx < min(cw, cardLocal.Right); xx++ {
 					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
 						pixels[yy*cw+xx] = cardFill
 					}
