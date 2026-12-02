@@ -114,20 +114,20 @@ func (d *nativeWindow) paintTraceDetail(dc uintptr, r wapi.RECT, h historyEntry)
 // ---- 分页（首屏外记录可达） ----
 
 // historyVisibleCap 依据表格区域高度估算可视行数（与 paintHistoryTable 同式）。
-func historyVisibleCap(r wapi.RECT, px func(int32) int32) int {
-	cap := int((r.Bottom - r.Top - px(30)) / px(tableRowHeight))
+func historyVisibleCap(r wapi.RECT, header, rowHeight int32) int {
+	cap := int((r.Bottom - r.Top - header) / rowHeight)
 	if cap < 1 {
 		cap = 1
 	}
 	return cap
 }
 
-func historyPage(inner wapi.RECT, px func(int32) int32, rows []historyEntry, page int) (wapi.RECT, []historyEntry, int, int, int) {
+func historyPage(inner wapi.RECT, px func(int32) int32, rows []historyEntry, page int, rowHeight int32) (wapi.RECT, []historyEntry, int, int, int) {
 	table := inner
-	capacity := historyVisibleCap(table, px)
+	capacity := historyVisibleCap(table, px(30), rowHeight)
 	if len(rows) > capacity {
 		table.Bottom -= px(34)
-		capacity = historyVisibleCap(table, px)
+		capacity = historyVisibleCap(table, px(30), rowHeight)
 	}
 	pages := max(1, (len(rows)+capacity-1)/capacity)
 	page = min(max(0, page), pages-1)

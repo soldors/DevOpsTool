@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"sync"
 	"syscall"
@@ -146,9 +147,14 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			toolPopupItem{title: "复制选中列为 SQL IN (...)", sub: "去重", value: "sql-in"},
 		)
 	case "timeout":
-		for _, sec := range []int{30, 60, 300} {
-			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), sub: "", value: fmt.Sprintf("%d", sec),
-				checked: d.app.sqlTimeoutSec == sec})
+		current := int(d.queryTimeout().Seconds())
+		presets := []int{30, 60, 300}
+		if !slices.Contains(presets, current) {
+			presets = append(presets, current)
+			slices.Sort(presets)
+		}
+		for _, sec := range presets {
+			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), value: strconv.Itoa(sec), checked: current == sec})
 		}
 	case "theme":
 		items = append(items,
@@ -369,7 +375,12 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		if v, err := strconv.Atoi(item.value); err == nil {
 			sec = v
 		}
-		d.app.sqlTimeoutSec = sec
+		p := d.preferences()
+		p.QueryTimeout = sec
+		if err := d.applyPreferences(p); err != nil {
+			d.setToast("无法保存执行超时设置")
+			return
+		}
 		d.setToast(fmt.Sprintf("执行超时已设为 %ds", sec))
 		d.invalidate()
 	}

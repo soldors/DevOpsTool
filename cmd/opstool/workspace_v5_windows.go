@@ -25,6 +25,14 @@ type wsPalette struct {
 }
 
 func (d *nativeWindow) ws() wsPalette {
+	pal := d.workspacePalette()
+	if d.app != nil && d.preferences().Accent != "indigo" {
+		pal.Accent, pal.AccentSoft = d.app.theme.color.Accent, d.app.theme.color.Selected
+	}
+	return pal
+}
+
+func (d *nativeWindow) workspacePalette() wsPalette {
 	if d.app != nil && d.app.theme.dark {
 		return wsPalette{Bg: rgb(0x0E, 0x12, 0x18), Surface: rgb(0x16, 0x1B, 0x23),
 			Surface2: rgb(0x1B, 0x21, 0x2A), Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2E, 0x3B),

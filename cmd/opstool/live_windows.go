@@ -208,12 +208,9 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 		d.setToast("请先选择已保存的数据库连接")
 		return
 	}
-	timeout := time.Duration(d.app.sqlTimeoutSec) * time.Second
-	if timeout <= 0 {
-		timeout = 30 * time.Second
-	}
 	req := coreexec.Request{
-		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql, Timeout: timeout,
+		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql,
+		Timeout: d.queryTimeout(), Preview: d.preferences().QueryRows,
 	}
 	id, err := d.live.queries.Start(d.live.ctx, req)
 	if err != nil {
@@ -224,6 +221,13 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	s.result = nil
 	d.app.runningSession = s.id
 	d.invalidate()
+}
+
+func (d *nativeWindow) queryTimeout() time.Duration {
+	if d.app.sqlTimeoutSec > 0 {
+		return time.Duration(d.app.sqlTimeoutSec) * time.Second
+	}
+	return core.DefaultQueryTimeout
 }
 
 func runStatus(state string) status {

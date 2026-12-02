@@ -80,6 +80,7 @@ const (
 	sciGetMarginWidthN           = 2243
 	sciVisibleFromDocLine        = 2220
 	sciWrapCount                 = 2235
+	sciSetWrapMode               = 2268
 	sciLinesOnScreen             = 2370
 	sciGetEndAtLastLine          = 2278
 	marginTypeBack               = 2
@@ -207,6 +208,9 @@ type Pane struct {
 	braceRevision                                 uint64
 	braceCache                                    bool
 	dark                                          bool
+	fontFace                                      string
+	fontSize                                      int32
+	noAutoIndent, wordWrap                        bool
 }
 
 func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut) bool) (*Pane, error) {
@@ -215,7 +219,7 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 	if hwnd == 0 {
 		return nil, fmt.Errorf("创建 Scintilla 窗口失败")
 	}
-	pane := &Pane{hwnd: hwnd, shortcut: shortcut}
+	pane := &Pane{hwnd: hwnd, shortcut: shortcut, fontFace: "Consolas", fontSize: 13}
 	pane.send(2371, 0, 0) // SCI_USEPOPUP(SC_POPUP_NEVER)：禁用原生右键菜单
 	if ok, _, err := setWindowSubclass.Call(hwnd, subclassCallback, 1, 0); ok == 0 {
 		wapi.DestroyWindow(hwnd)
@@ -255,6 +259,24 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 	p.send(sciEmptyUndoBuffer, 0, 0)
 }
 
+// SetPreferences 更新字体、缩进和换行，不替换文档或选区。
+func (p *Pane) SetPreferences(face string, size int32, autoIndent, wrap bool, dpi int32) {
+	p.noAutoIndent = !autoIndent
+	if p.fontFace != face || p.fontSize != size {
+		p.fontFace, p.fontSize = face, size
+		p.ApplyTheme(p.dark, dpi)
+	}
+	if p.wordWrap != wrap {
+		p.wordWrap = wrap
+		var mode uintptr
+		if wrap {
+			mode = 1 // SC_WRAP_WORD
+			p.send(sciSetXOffset, 0, 0)
+		}
+		p.send(sciSetWrapMode, mode, 0)
+	}
+}
+
 // ApplyTheme 按浅/深主题重新配置编辑器配色、字体与行号（D06）。
 // 正文 13 逻辑像素、行号 11 逻辑像素，颜色取自界面规范。
 func (p *Pane) ApplyTheme(dark bool, dpi int32) {
@@ -292,9 +314,16 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	// DPI changes the target size while leaving that device context unchanged.
 	p.dark = dark
 	deviceDPI := p.deviceDPI(dpi)
-	editorFontSize := scintillaPointSize(13, dpi, deviceDPI)
-	lineNumberFontSize := scintillaPointSize(11, dpi, deviceDPI)
-	p.sendString(sciStyleSetFont, styleDefault, "Consolas")
+	face, size := p.fontFace, p.fontSize
+	if face == "" {
+		face = "Consolas"
+	}
+	if size == 0 {
+		size = 13
+	}
+	editorFontSize := scintillaPointSize(size, dpi, deviceDPI)
+	lineNumberFontSize := scintillaPointSize(max(9, size-2), dpi, deviceDPI)
+	p.sendString(sciStyleSetFont, styleDefault, face)
 	p.send(sciStyleSetSizeFractional, styleDefault, editorFontSize)
 	p.send(sciStyleSetFore, styleDefault, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg))))
 	p.send(sciStyleSetBack, styleDefault, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg))))
@@ -523,6 +552,9 @@ func (p *Pane) ScrollHorizontal() (int, int, int) {
 		marginW += int(p.send(sciGetMarginWidthN, i, 0))
 	}
 	textW := max(1, clientW-marginW)
+	if p.wordWrap {
+		return 0, 0, textW
+	}
 	scrollW := max(1, int(p.send(sciGetScrollWidth, 0, 0)))
 	if p.send(sciGetTextLength, 0, 0) <= 0 {
 		if scrollW != 1 {

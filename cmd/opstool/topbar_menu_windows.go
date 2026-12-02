@@ -4,13 +4,11 @@ package main
 // 与工具栏/右键菜单共享「先离屏完稿，再一次性显窗」的首帧管线。
 
 func (d *nativeWindow) setNativeTheme(dark bool) {
-	d.ApplyThemeAtomic(ThemeMode(dark))
-}
-
-func (d *nativeWindow) showThemeSettings() {
-	if d.hwnd == 0 {
+	p := d.preferences()
+	p.Theme = condStr(dark, "dark", "light")
+	if err := d.applyPreferences(p); err != nil {
+		d.setToast("主题保存失败，请检查设置目录")
 		return
 	}
-	_, settings, _ := d.topBarControls(d.layout.topBar)
-	d.openToolPopup("theme", settings)
+	d.ApplyThemeAtomic(ThemeMode(dark))
 }

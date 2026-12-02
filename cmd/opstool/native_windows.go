@@ -100,6 +100,12 @@ type nativeWindow struct {
 	explorerDragging    bool
 	explorerDragInset   int32
 	explorerPageLimit   int
+	prefs               appPreferences
+	prefsPath           string
+	prefsLoadFailed     bool
+	settings            settingsWindow
+	systemDPI           int32
+	sshPreferenceFont   uintptr
 	searchNav           searchNavigation
 	importInspector     datatransfer.TargetInspector
 	importRunner        datatransfer.ImportRunner
@@ -242,10 +248,8 @@ func runNative(opts startOptions) error {
 		d.authProv = d.live.creds
 	}
 	d.refreshAuthRefs()
+	d.restorePreferences(d.liveDataDir, opts.theme)
 	gDPI = d.dpi
-	if opts.theme == "dark" {
-		d.app.theme = newTheme(true)
-	}
 	if m, ok := moduleFromKey(opts.module); ok {
 		d.app.module = m
 	}
@@ -262,6 +266,7 @@ func runNative(opts startOptions) error {
 	}()
 	defer func() { d.painter.release() }()
 	defer d.releaseEditBrush()
+	defer d.releaseSSHPreferenceFont()
 	defer d.windowBuffer.release()
 	defer d.popupBuffer.release()
 	nativeUI = d
@@ -302,6 +307,8 @@ func runNative(opts startOptions) error {
 	}
 	if opts.open == "conn" {
 		d.postToUI(d.openConnDialog)
+	} else if opts.open == "settings" {
+		d.postToUI(d.openSettings)
 	}
 	if smoke {
 		if err := d.verifyControls(); err != nil {
@@ -403,24 +410,39 @@ func workbenchWindowStyle() xcc.WS_ {
 
 // onDpiChanged 处理 WM_DPICHANGED：更新 DPI、按新 DPI 重建字体、重排布局、
 // 重设编辑器配色，并按系统建议矩形调整窗口尺寸，保持子窗与命中区域对齐。
-func (d *nativeWindow) onDpiChanged(lParam uintptr) {
+func (d *nativeWindow) onDpiChanged(wParam, lParam uintptr) {
 	// 建议的新窗口矩形位于 lParam。
 	if suggested := messagePointer[wapi.RECT](lParam); suggested != nil {
 		wapi.MoveWindow(d.hwnd, suggested.Left, suggested.Top,
 			suggested.Right-suggested.Left, suggested.Bottom-suggested.Top, true)
 	}
-	newDPI := systemDPI()
-	if newDPI != d.dpi {
+	d.systemDPI = int32(wParam & 0xFFFF)
+	if d.systemDPI == 0 {
+		d.systemDPI = systemDPI()
+	}
+	d.rebuildPreferenceDPI()
+}
+
+func (d *nativeWindow) rebuildPreferenceDPI() {
+	if newDPI := d.preferenceDPI(); newDPI != d.dpi {
 		d.dpi = newDPI
 		gDPI = newDPI
 		d.painter.rebuildFonts(newDPI)
-		if d.editorLib != nil {
-			for _, pane := range d.panes {
-				pane.ApplyTheme(d.app.theme.dark, newDPI)
-			}
+		d.releaseSSHPreferenceFont()
+		for _, pane := range d.panes {
+			pane.ApplyTheme(d.app.theme.dark, newDPI)
 		}
 	}
 	d.relayout()
+}
+
+func (d *nativeWindow) configureEditorPreferences(pane *editor.Pane) {
+	if pane != nil {
+		p := d.preferences()
+		face := pickAvailable([]string{p.EditorFont, "Consolas", "Courier New"})
+		pane.SetPreferences(face, p.EditorSize, p.EditorAutoIndent, p.EditorWrap, d.dpi)
+		d.syncScintillaScrollbars(pane.Hwnd())
+	}
 }
 
 // ensurePane 为会话建 Scintilla 面板（若不存在）。
@@ -435,6 +457,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
+	d.configureEditorPreferences(pane)
 	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
 		d.onSQLCompletionInput(s, pane, event, label)
 	})
@@ -862,7 +885,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		d.refreshUIA()
 	case wmDpiChanged:
-		d.onDpiChanged(lParam)
+		d.onDpiChanged(wParam, lParam)
 		return 0
 	case wapi.WM_GETMINMAXINFO:
 		d.setWindowLimits(hwnd, messagePointer[minMaxInfo](lParam))
@@ -1004,8 +1027,16 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		return 0
 	case wmClose:
+		if d.settings.hwnd != 0 {
+			d.closeSettings()
+			return 0
+		}
 		if !d.closeConfirmed && d.anyDirtySessions() {
 			d.beginDirtyExit()
+			return 0
+		}
+		if !d.closeConfirmed && d.preferences().ConfirmOnExit {
+			d.showConfirm(2, "退出 OpsTool", "确定退出 OpsTool？", "退出", 0)
 			return 0
 		}
 		if !d.started.IsZero() {

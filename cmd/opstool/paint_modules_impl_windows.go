@@ -57,7 +57,7 @@ func (d *nativeWindow) paintTrace(dc uintptr, r wapi.RECT) {
 		}
 		inner.Right = detail.Left - px(12)
 	}
-	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page)
+	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page, d.preferenceRowHeight(tableRowHeight))
 	a.page, a.lastCap, a.paintedRows = page, capacity, visible
 	d.paintTraceTable(dc, table, visible)
 	d.drawHistoryPager(dc, inner, page, pages, "trace-page-prev", "trace-page-next")
@@ -109,7 +109,7 @@ func (d *nativeWindow) paintTraceTable(dc uintptr, r wapi.RECT, rows []historyEn
 		return
 	}
 	headerH := px(30)
-	rowH := px(tableRowHeight)
+	rowH := d.preferenceRowHeight(tableRowHeight)
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
 	headers := []struct {
 		label string
@@ -203,7 +203,7 @@ func (d *nativeWindow) paintAudit(dc uintptr, r wapi.RECT) {
 		}
 		inner.Right = detail.Left - px(12)
 	}
-	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page)
+	table, visible, page, pages, capacity := historyPage(inner, px, rows, a.page, d.preferenceRowHeight(tableRowHeight))
 	a.page, a.lastCap, a.paintedRows = page, capacity, visible
 	d.paintHistoryTable(dc, table, visible)
 	d.drawHistoryPager(dc, inner, page, pages, "audit-page-prev", "audit-page-next")
@@ -286,7 +286,7 @@ func (d *nativeWindow) paintAssetTable(dc uintptr, r wapi.RECT) {
 		return
 	}
 	headerH := px(30)
-	rowH := px(tableRowHeight)
+	rowH := d.preferenceRowHeight(tableRowHeight)
 	headers := []struct {
 		label string
 		w     int32

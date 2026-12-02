@@ -14,11 +14,11 @@ const windowTitle = "OpsTool"
 func main() {
 	render := flag.String("render", "gdi", "gdi 或 auto（工作台）、d2d（仅用于自检）")
 	smoke := flag.Bool("smoke", false, "运行界面自检（编辑器高亮 + UI 投递）后退出")
-	theme := flag.String("theme", "light", "启动主题：light 或 dark")
+	theme := flag.String("theme", "", "覆盖本次启动主题：light 或 dark")
 	module := flag.String("module", "sql", "启动模块：sql/api/ssh/trace/audit/assets")
 	inspector := flag.Bool("inspector", false, "启动即打开详情抽屉")
 	size := flag.String("size", "", "逻辑窗口尺寸 WxH，用于回归（例 1024x768）")
-	open := flag.String("open", "", "启动即打开指定视图（conn 为新建连接）")
+	open := flag.String("open", "", "启动视图：conn 为新建连接，settings 为打开设置")
 	live := flag.Bool("live", true, "兼容旧启动命令，工作台默认使用真实配置")
 	dataDir := flag.String("data-dir", "", "真实工作区的数据目录")
 	paintProbe := flag.Bool("paintprobe", false, "重绘回归：运行脚本化悬停/缩放/最小化序列并打印损伤与 GDI 句柄统计后退出")

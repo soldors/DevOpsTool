@@ -24,7 +24,7 @@ func resultBodyRect(r wapi.RECT, px func(int32) int32) wapi.RECT {
 func (d *nativeWindow) resultGridMetrics(body wapi.RECT) (tools, header, footer int32) {
 	// 筛选框移除后不再保留工具条高度：表头直接贴近面板顶栏。
 	tools, header, footer = 0, d.px(30), d.px(30)
-	if body.Bottom-body.Top < header+footer+d.px(tableRowHeight) {
+	if body.Bottom-body.Top < header+footer+d.preferenceRowHeight(tableRowHeight) {
 		header, footer = d.px(24), d.px(24)
 	}
 	return
@@ -32,7 +32,7 @@ func (d *nativeWindow) resultGridMetrics(body wapi.RECT) (tools, header, footer 
 
 func (d *nativeWindow) resultRowsPerPage(body wapi.RECT) int {
 	tools, header, footer := d.resultGridMetrics(body)
-	return max(1, min(resultPageSize, int((body.Bottom-body.Top-tools-header-footer)/d.px(tableRowHeight))))
+	return max(1, min(resultPageSize, int((body.Bottom-body.Top-tools-header-footer)/d.preferenceRowHeight(tableRowHeight))))
 }
 
 func (d *nativeWindow) currentResultPageSize() int {
@@ -155,7 +155,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 		}
 		return
 	}
-	rowH := px(tableRowHeight)
+	rowH := d.preferenceRowHeight(tableRowHeight)
 	indexW := int32(calcRowNumColWidth(len(res.rows), float64(d.dpi)/96))
 	bar := px(10)
 	dataLeft := r.Left + indexW
@@ -526,7 +526,7 @@ func (d *nativeWindow) paintHistoryTable(dc uintptr, r wapi.RECT, rows []history
 		return
 	}
 	headerH := px(30)
-	rowH := px(tableRowHeight)
+	rowH := d.preferenceRowHeight(tableRowHeight)
 	cols := []struct {
 		label string
 		w     int32

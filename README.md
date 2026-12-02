@@ -14,6 +14,8 @@ Agent 从 [开发指南](AGENT.md) 了解项目约定、代码入口和 DevTools
 
 在 SQL 左栏或「资产」中新建 PostgreSQL 或 SQL Server 连接，使用经授权的低权限账号。生产资产启用 `verify-full`。PostgreSQL 支持只读查询执行，SQL Server 支持对象浏览和生成预览 SQL 草稿。连接、DPAPI 凭据、API 配置与本地历史保存在 `%LOCALAPPDATA%\OpsTool\workbench`，可通过 `-data-dir` 指定独立目录。
 
+点击顶栏齿轮打开「设置」，可调整外观、SQL 编辑器、查询限制、SSH 终端与 SFTP 下载位置、退出确认，并查看工作区目录。保存后立即应用，已在执行的查询保留提交时的设置。偏好保存在当前工作区的 `settings.json`，可用 `-open settings` 直接打开设置窗口。
+
 API 支持匿名请求及 Bearer、Basic、API Key 三种认证方式。SSH 主机使用已有凭据引用，首次连接需要人工核对指纹，指纹变更会阻断连接。SFTP 下载到已有文件时必须确认覆盖。 [第 51–80 轮联合评审](tasks/long-run-v3/integration-review.md)
 
 第 81–110 轮更新了工作台视觉样式和 API 导航。SQL 表格按列内容与可见空间排版，API 详情使用请求已采集的计时。 [视觉联审与六模块截图](tasks/long-run-v4/integration-review.md)

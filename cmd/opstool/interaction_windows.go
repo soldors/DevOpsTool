@@ -553,7 +553,7 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 				s.view.gridScrollX = max(0, min(s.view.gridScrollLimit, s.view.gridScrollX-offset))
 			} else {
 				s.view.gridScrollY = max(0, min(s.view.gridScrollYLimit,
-					s.view.gridScrollY-int32(delta)*d.px(tableRowHeight)*3/120))
+					s.view.gridScrollY-int32(delta)*d.preferenceRowHeight(tableRowHeight)*3/120))
 			}
 			invalidateRegion(d.hwnd, &l.results)
 		}
@@ -597,7 +597,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.app.module == moduleSQL && inside(d.layout.results, d.windowHover.x, d.windowHover.y) {
 		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.selMode != selNone {
 			order := visibleRowOrder(s.result, s.view)
-			rowH := d.px(tableRowHeight)
+			rowH := d.preferenceRowHeight(tableRowHeight)
 			moved := false
 			switch wParam {
 			case vkUp:
@@ -1082,7 +1082,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "theme":
 		d.setNativeTheme(!d.app.theme.dark)
 	case "settings":
-		d.showThemeSettings()
+		d.openSettings()
 	case "tab":
 		d.activateSession(a.n)
 	case "tab-cycle":

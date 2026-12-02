@@ -501,6 +501,7 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 		HwndOwner:   d.hwnd,
 		Title:       title,
 		DefFileName: defaultName,
+		DefDir:      d.preferences().SSHDownloadDir,
 		DefExt:      "*",
 		Filters:     []string{"所有文件 (*.*)", "*.*"},
 		Flags:       wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,

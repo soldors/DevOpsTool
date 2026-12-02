@@ -148,7 +148,7 @@ func HandleCompletionNotification(address unsafe.Pointer) {
 		}
 	case scnCharAdded:
 		note := (*scintillaNotification)(address)
-		if !p.composing && (note.ch == '\n' || note.ch == '\r' && p.EOLMode() == 1) {
+		if !p.noAutoIndent && !p.composing && (note.ch == '\n' || note.ch == '\r' && p.EOLMode() == 1) {
 			p.indentNewLine()
 		}
 		if !p.composing && (unicode.IsPrint(rune(note.ch)) || note.ch == '\n' || note.ch == '\r') {

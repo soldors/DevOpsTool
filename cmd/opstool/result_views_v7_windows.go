@@ -196,8 +196,9 @@ func (d *nativeWindow) explainCurrent() {
 	if target, ok := d.liveSQLTarget(s); ok && target.Driver == core.DriverMSSQL && d.live != nil {
 		// SQL Server：独占连接执行 SHOWPLAN_TEXT，不占用查询管线。
 		sessionID := s.id
+		timeout := d.queryTimeout()
 		go func() {
-			snap, err := d.live.queries.Explain(d.live.ctx, target, text)
+			snap, err := d.live.queries.ExplainWithTimeout(d.live.ctx, target, text, timeout)
 			d.postToUI(func() {
 				cur := d.app.currentSession()
 				if cur == nil || cur.id != sessionID {

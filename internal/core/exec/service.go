@@ -258,6 +258,14 @@ type Explainer interface {
 
 // Explain 为当前驱动生成执行计划（同步执行，供工具栏「解释计划」调用）。
 func (s *Service) Explain(ctx context.Context, t core.Target, sql string) (*core.ResultSnapshot, error) {
+	return s.ExplainWithTimeout(ctx, t, sql, core.DefaultQueryTimeout)
+}
+
+// ExplainWithTimeout applies the workbench timeout to credential resolution and plan generation.
+func (s *Service) ExplainWithTimeout(ctx context.Context, t core.Target, sql string, timeout time.Duration) (*core.ResultSnapshot, error) {
+	if timeout <= 0 {
+		timeout = core.DefaultQueryTimeout
+	}
 	s.mu.Lock()
 	runner, ok := s.runners[t.Driver]
 	s.mu.Unlock()
@@ -273,12 +281,12 @@ func (s *Service) Explain(ctx context.Context, t core.Target, sql string) (*core
 		return nil, ce
 	}
 	defer finish()
-	secrets, err := s.resolver.Resolve(runCtx, t.CredentialRef)
+	queryCtx, cancel := context.WithTimeout(runCtx, timeout)
+	defer cancel()
+	secrets, err := s.resolver.Resolve(queryCtx, t.CredentialRef)
 	if err != nil {
 		return nil, wrapExec("exec.explain", err)
 	}
-	queryCtx, cancel := context.WithTimeout(runCtx, core.DefaultQueryTimeout)
-	defer cancel()
 	snapshot, err := explainer.Explain(queryCtx, t, secrets, sql)
 	if err != nil {
 		return nil, wrapExec("exec.explain", err)

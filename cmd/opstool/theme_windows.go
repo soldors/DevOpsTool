@@ -173,6 +173,27 @@ func newTheme(dark bool) themeState {
 	return themeState{dark: false, color: lightTheme}
 }
 
+func themeWithAccent(dark bool, accent string) themeState {
+	theme := newTheme(dark)
+	c := &theme.color
+	switch accent {
+	case "blue":
+		c.Accent, c.Primary = 0x174CA5, 0x1D59BD
+		if dark {
+			c.Accent, c.Primary = 0x95BCFF, 0x2856B6
+		}
+	case "teal":
+		c.Accent, c.Primary = 0x12665C, 0x14766A
+		if dark {
+			c.Accent, c.Primary = 0x7FE2CB, 0x176B61
+		}
+	default:
+		return theme
+	}
+	c.Selected = blendColor(c.Accent, c.Panel, 0.86)
+	return theme
+}
+
 // glyph 是图标绘制所需的最小信息：尺寸和当前前景色。
 type glyph struct {
 	size  int32

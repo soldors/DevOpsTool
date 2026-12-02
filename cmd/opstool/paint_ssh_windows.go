@@ -300,9 +300,17 @@ func sshSessionLabel(sess *sshSession) string {
 // paintTerminal 绘制终端输出与输入行。
 func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	prefs := d.preferences()
+	switch prefs.SSHBackground {
+	case "dark":
+		c = themeWithAccent(true, prefs.Accent).color
+	case "light":
+		c = themeWithAccent(false, prefs.Accent).color
+	}
+	font := d.sshTerminalFont()
 	p.roundRect(dc, r, px(radiusPanel), c.Canvas)
 	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
-	lineH := px(22)
+	lineH := px(prefs.SSHSize + 9)
 	ly := r.Top + px(10)
 	maxLines := int((r.Bottom - px(40) - ly) / lineH)
 	start := 0
@@ -316,14 +324,14 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 		if ly+lineH > r.Bottom-px(40) {
 			break
 		}
-		p.textLeft(dc, box(r.Left+px(14), ly, r.Right-r.Left-px(28), lineH), p.code, sshTone(c, ln.tone), ln.value)
+		p.textLeft(dc, box(r.Left+px(14), ly, r.Right-r.Left-px(28), lineH), font, sshTerminalLineColor(c, ln, prefs.SSHHighlight), ln.value)
 		ly += lineH
 	}
 	// 输入行
 	inR := box(r.Left+px(12), r.Bottom-px(38), r.Right-r.Left-px(24), px(28))
 	prompt := "ops@host:~$"
-	p.textLeft(dc, box(inR.Left, inR.Top, px(140), px(28)), p.code, c.Accent, prompt)
-	pw := textWidth(dc, p.code, prompt)
+	p.textLeft(dc, box(inR.Left, inR.Top, px(140), px(28)), font, c.Accent, prompt)
+	pw := textWidth(dc, font, prompt)
 	inputBox := box(inR.Left+pw+px(8), inR.Top, inR.Right-inR.Left-pw-px(16), px(28))
 	p.roundRect(dc, inputBox, px(radiusControl), c.Rail)
 	p.roundFrame(dc, inputBox, px(radiusControl), c.Border, 1)
@@ -335,8 +343,48 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	} else if txt == "" {
 		txt, col = "输入命令…", c.Muted
 	}
-	p.textLeft(dc, box(inputBox.Left+px(8), inputBox.Top, inputBox.Right-inputBox.Left-px(14), px(28)), p.code, col, txt)
+	p.textLeft(dc, box(inputBox.Left+px(8), inputBox.Top, inputBox.Right-inputBox.Left-px(14), px(28)), font, col, txt)
 	d.hits.addFocus(inputBox, act("ssh-input", "", 0), "终端输入")
+}
+
+func (d *nativeWindow) sshTerminalFont() uintptr {
+	if d.sshPreferenceFont == 0 {
+		p := d.preferences()
+		d.sshPreferenceFont = makeStackFont([]string{p.SSHFont, "Consolas", "Courier New"},
+			fontSpec{p.SSHSize, p.SSHSize + 9, 400}, d.dpi, "terminal")
+	}
+	if d.sshPreferenceFont == 0 {
+		return d.painter.code
+	}
+	return d.sshPreferenceFont
+}
+
+func (d *nativeWindow) releaseSSHPreferenceFont() {
+	if d.sshPreferenceFont != 0 {
+		deleteObject.Call(d.sshPreferenceFont)
+		d.sshPreferenceFont = 0
+	}
+}
+
+func sshTerminalLineColor(c colorToken, line sshLine, highlight bool) uint32 {
+	if !highlight || line.tone != "" {
+		return sshTone(c, line.tone)
+	}
+	text := strings.TrimSpace(line.value)
+	word, _, _ := strings.Cut(text, " ")
+	word = strings.Trim(strings.ToLower(word), "[]:")
+	switch word {
+	case "error", "fatal", "failed":
+		return c.Danger
+	case "warning", "warn":
+		return c.Warning
+	case "ok", "success":
+		return c.Success
+	}
+	if strings.Contains(word, "@") && strings.HasSuffix(word, "$") {
+		return c.Accent
+	}
+	return c.Text
 }
 
 func sshTone(c colorToken, tone string) uint32 {

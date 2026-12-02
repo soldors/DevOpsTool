@@ -131,7 +131,8 @@ func (d *nativeWindow) ApplyThemeAtomic(nextTheme ThemeMode) bool {
 	if d == nil || d.app == nil {
 		return false
 	}
-	if d.currentTheme() == nextTheme {
+	theme := themeWithAccent(bool(nextTheme), d.preferences().Accent)
+	if d.app.theme == theme {
 		return false
 	}
 	d.traceTheme("close-popups")
@@ -153,7 +154,7 @@ func (d *nativeWindow) ApplyThemeAtomic(nextTheme ThemeMode) bool {
 	}()
 
 	d.traceTheme("tokens")
-	d.app.theme = newTheme(bool(nextTheme))
+	d.app.theme = theme
 	d.painter.theme = d.app.theme
 	d.painter.releaseIconBitmaps()
 	d.releaseEditBrush()
