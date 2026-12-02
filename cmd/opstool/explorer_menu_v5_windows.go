@@ -8,6 +8,8 @@ package main
 
 import (
 	"fmt"
+	"log"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -42,6 +44,7 @@ type explorerMenuState struct {
 	nodeID       string
 	assetID      string
 	session      int
+	sessionRef   *session
 	resultBound  bool
 	result       *resultSnapshot
 	resultTab    int
@@ -150,7 +153,7 @@ func (d *nativeWindow) openExplorerMenu(s *session, n *explorerNode, x, y int32)
 	}
 	d.explorerMenu = explorerMenuState{
 		open: true, x: x, y: y, items: items, hover: -1, focus: -1,
-		nodeID: n.id, assetID: n.asset, session: s.id,
+		nodeID: n.id, assetID: n.asset, session: s.id, sessionRef: s,
 	}
 	d.invalidate()
 }
@@ -198,6 +201,13 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	}
 	kind := n.entry.Kind
 	root := n.id == explorerRootID(n.asset)
+	favoriteEntry := func() explorerMenuEntry {
+		label := "加入收藏"
+		if s != nil && d.isObjectFavorited(&s.explorer, n) {
+			label = "取消收藏"
+		}
+		return explorerMenuEntry{label: label, kind: "toggle-fav", icon: menuIconStar}
+	}
 	columnGroup := kind != browse.ExplorerColumn &&
 		(n.label == "列" || strings.Contains(strings.ToLower(string(kind)), "column"))
 	switch {
@@ -277,6 +287,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		}})
 		add(explorerMenuEntry{label: "导入数据…", kind: "import-data", icon: menuIconInsert})
 		sec("快捷")
+		add(favoriteEntry())
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制表名", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制全限定名", kind: "copy-qualified", icon: menuIconCopy},
@@ -291,6 +302,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("定义与调用")
 		add(explorerMenuEntry{label: "查看 / 编辑定义", kind: "view-ddl", icon: menuIconCode})
 		sec("快捷")
+		add(favoriteEntry())
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制视图名", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制全限定名", kind: "copy-qualified", icon: menuIconCopy},
@@ -307,6 +319,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		}
 		add(explorerMenuEntry{label: "查看依赖关系", kind: "dependencies", icon: menuIconInfo})
 		sec("快捷")
+		add(favoriteEntry())
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制名称", kind: "copy-name", icon: menuIconCopy},
 			{label: "复制全限定名", kind: "copy-qualified", icon: menuIconCopy},
@@ -813,6 +826,13 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 
 // explorerMenuChoose 执行菜单项。
 func (d *nativeWindow) explorerMenuChoose(index int) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("explorer menu action panic: %v\n%s", r, debug.Stack())
+			d.explorerMenuClose()
+			d.setToast("操作失败，请重试")
+		}
+	}()
 	m := d.explorerMenu
 	if index < 0 || index >= len(m.items) {
 		return
@@ -825,6 +845,14 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		return
 	}
 	s := d.app.currentSession()
+	if s == nil || s.id != m.session {
+		// 0 标签空态/菜单打开后切标签：仍以菜单打开时的对象树会话为准。
+		s = m.sessionRef
+	}
+	var n *explorerNode
+	if s != nil {
+		n = s.explorer.nodes[m.nodeID]
+	}
 	if it.kind == "refresh-all" && s != nil {
 		d.explorerMenuClose()
 		d.refreshExplorerTree(s)
@@ -866,9 +894,13 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.beginDeleteConnection(m.assetID)
 		return
 	}
-	var n *explorerNode
-	if s != nil {
-		n = s.explorer.nodes[m.nodeID]
+	if s == nil || n == nil {
+		d.explorerMenuClose()
+		return
+	}
+	var asset *asset
+	if m.assetID != "" {
+		asset = d.app.assetFor(m.assetID)
 	}
 	d.explorerMenuClose()
 	switch it.kind {
@@ -957,7 +989,6 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	if s == nil || n == nil || s.id != m.session {
 		return
 	}
-	asset := d.app.assetFor(m.assetID)
 	switch it.kind {
 	case "new-query", "new-query-db", "new-query-schema":
 		db := s.queryDatabase
@@ -1192,11 +1223,8 @@ func (d *nativeWindow) insertIntoEditor(text string) {
 		d.setToast("请先打开查询标签")
 		return
 	}
-	cur := pane.GetText()
-	if cur != "" && !strings.HasSuffix(cur, "\n") {
-		cur += "\n"
-	}
-	pane.SetText(cur + text + "\n")
+	start, end := pane.Selection()
+	pane.UndoGroup(func() { pane.ReplaceRange(start, end, text) })
 	d.setToast("已插入到编辑器")
 }
 

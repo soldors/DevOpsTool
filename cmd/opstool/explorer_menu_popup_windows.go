@@ -173,7 +173,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	}
 	d.explorerMenu = explorerMenuState{
 		open: true, x: rect.Left, y: rect.Top, items: items, hover: -1, focus: -1,
-		nodeID: nodeID, assetID: assetID, session: s.id, subParent: -1, header: header, maxScroll: maxScroll,
+		nodeID: nodeID, assetID: assetID, session: s.id, sessionRef: s, subParent: -1, header: header, maxScroll: maxScroll,
 		rect: box(0, 0, rect.Right-rect.Left, rect.Bottom-rect.Top),
 	}
 	d.explorerMenuHwnd = hwnd
@@ -340,6 +340,9 @@ var defWindowProc = user32.NewProc("DefWindowProcW")
 func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	m := &d.explorerMenu
 	if parent < 0 || parent >= len(m.items) || len(m.items[parent].children) == 0 {
+		return
+	}
+	if !ensureMenuClass(d.instance) {
 		return
 	}
 	if m.subHwnd != 0 && m.subParent == parent {
@@ -561,10 +564,8 @@ func (d *nativeWindow) explorerSubChoose(index int) {
 	if index < 0 || index >= len(m.subItems) || m.subItems[index].sep || m.subItems[index].disabled {
 		return
 	}
-	items := m.items
 	m.items = m.subItems
 	d.explorerMenuChoose(index)
-	m.items = items
 }
 
 // openContextMenu 统一入口：关闭其它浮层后弹出通用单行菜单。

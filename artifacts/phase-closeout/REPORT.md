@@ -99,8 +99,8 @@ RunImport）；目标表结构漂移由 Core 的 `ValidateTable` 与真库矩阵
 - `go vet ./...`：0。
 - 隔离真库：SQL Server LocalDB 与 PostgreSQL 15 Core 矩阵 + 主线真实 `runImport` 均通过并回读。
 - 构建：`.\scripts\build.ps1 -Arch all` → 0；PE Machine：
-  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `AC6D88F7E47714542C86D6B21A6B3FF54B253A1F05577C6BB6EF8A5B2F68AA09`
-  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `2FA6AEEFDC51EF97DFC338087A5538272CE8ED91DD781ABF0793D64F56678426`
+  - `dist/OpsTool-Demo-x64.exe` `0x8664`，SHA256 `83BD8A5EB1C0A46005AA53599C248044AE271C86E552ACC914E55FAB8B98BED4`
+  - `dist/OpsTool-Demo-x86.exe` `0x014C`，SHA256 `B1A3F8436A4CC2C3B40CA7D9F5C678283F635A991222835831E200E018129913`
 - 双 EXE `-smoke -render gdi`：x64/386 均 exit 0。
 - 合并提交：`81864861`（双亲 `091d0c9f` + `250af0b1`）。\n接线提交：`5e5fdbe6`（真实向导双驱动验收）；此前 `2335abcb` 搜索稳定身份、`0cee0593` 树定位、`8b2c8ac9` 排序/直开与证据。
 
@@ -480,6 +480,87 @@ editor `TestDismissesNativeMenuMessages`。全量 `go test ./...` 仍仅 16 项
   原有四条右键路由测试继续通过。
 - 滚动条、主题、结果集鼠标路由与对象树滚动相关用例通过；`go vet ./...` 0；
   全量 `go test ./...` 为 15 项既有基线失败，无新增；amd64/386 构建与双冒烟通过。
+
+## 结果集滚动条坐标与宽表裁剪 v38
+
+实现提交：`7688d3ed`（`Fix grid scrollbar drag mapping and adaptive row numbers`）。
+
+- `SlimScrollBarCore` 统一使用表格主窗客户区绝对像素：
+  - `CalcThumbRect(track)` 成为 Draw / HitTest / Drag 的唯一几何真源；
+  - 拖拽映射减去 `Track.Left/Top`，修复轨道起点非 0 时按下即撞底；
+  - `GrabOffset` 改为 `float64`，滑块按下保持 `Pos` 零跳动；
+  - 绝对锚点 `mouse - grabOffset` 钳位后按 `usableTrack` 1:1 映射，
+    超界拖出再拖回原坐标可恢复原 `Pos`；
+  - 触底时 `Thumb.Bottom == Track.Bottom`，最底 `1px` 仍命中滑块。
+- 主窗 `WM_NCHITTEST`：
+  - 拖拽中、结果滚动条区域一律返回 `HTCLIENT`；
+  - `IsZoomed` 为真时禁止边框缩放热区；
+  - 普通窗口边框热区从 6px 收紧到 4px。
+- 结果表列宽前缀和 `colOffsets` + 二分 `visibleColumnRange`：
+  - 表头/数据行只绘制可见列；
+  - 行循环仍只遍历可见 `[first,last]`；
+  - 修复 171 列宽表拖拽时的全列遍历积压。
+- `calcRowNumColWidth` 按最大行号位数自适应：
+  - 10/999 行 42px，3601 行 50px，100000 行 66px；
+  - 行号右对齐，`#` 列不再出现 `2...` / `3...`。
+- 新增 `TestCalcRowNumColWidthNoTruncation`、`TestVisibleColumnRangeBinary`、
+  `TestSlimCoreThumbBottomHitAndAbsoluteDrag`、`TestSlimCoreTrackClickUsesAbsoluteTrackStart`。
+- 全量 `go test ./...` 仍为 15 项既有基线失败，无新增；`go vet ./...` 0；
+  amd64/386 构建与双冒烟通过。
+
+## 对象浏览器交互修复 v39
+
+实现提交：`ce5d78a5`（`Fix empty explorer actions, menus, controls, and collapse context`）。
+
+- 0 标签空态菜单崩溃根因：`explorerMenuChoose` 在 `currentSession()==nil` 时提前
+  return，且 `server-status` 直接解引用 nil node。菜单状态新增 `sessionRef`，
+  动作使用菜单打开时的对象树会话；所有动作入口增加 `defer recover` 记录堆栈 +
+  Toast，且 `loadExplorer` 增加 live 服务空守卫。
+- 连接/数据库菜单此前全部落入 `s==nil` 早退；修复后 `new-query`、
+  `server-status/process-list/tablespace`、`refresh`、`edit-connection`、
+  `copy-address`、`run-sql-file`、`export-schema` 等按真实节点/资产执行。
+- 菜单点击保持「取回调 → 关闭父/子级联 → 执行」顺序；修复
+  `explorerSubChoose` 关闭后回写 items 的复活问题；`openExplorerSubmenu`
+  自行确保菜单类已注册。
+- `sql-obj-search` 重新接入 dispatch，点击搜索框即聚焦并接收
+  `WM_CHAR`/IME；过滤防抖 320ms 调整为 200ms。
+- 0 标签空态补齐顶部刷新、全部展开/收起、收藏/历史/对象页签动作。
+- 新增 `explorerPanelRects` 单一布局结构，Paint 的标题/搜索/展开收起按钮
+  改为直接消费该结构；树区严格位于搜索栏与底栏之间。
+- 折叠节点不再调用 `v4SelectNode`/`rememberNodeContext`：空态与有标签态均只改
+  `node.open`，`explorerCtx`/默认库保持不变。
+- 新增 `TestExplorerPanelRectsDoNotOverlap`、
+  `TestExplorerEmptyMenuNewQueryAndControls`、`TestExplorerSubmenuChildrenAndLayout`、
+  `TestExplorerEmptyServerStatusDoesNotPanic`、`TestExplorerSearchClickFocusesAndFilters`、
+  `TestExplorerEmptyTopAndBottomControls`、`TestExplorerMenuClickClosesBeforeCallback`、
+  `TestExplorerEmptyCollapseKeepsDefaultDatabase`。
+- `go vet ./...` 0；全量 `go test ./...` 为 15 项既有基线失败，无新增；
+  amd64/386 构建与双冒烟通过。
+
+## 收藏与 SQL 历史持久化 v40
+
+实现提交：`69a355f7`（`Add persistent favorites and SQL history stores`）。
+
+- 新增独立零 CGO `internal/sqlstore`：
+  - `FavoritesStore`：`favorites.json`，version 1、对象五元组去重、
+    `IsObjectFavorited/ToggleObjectFavorite`、置顶与 `max(LastUsed,Updated,Created)` 排序、
+    tmp + Sync + Rename 原子写。
+  - `SQLHistoryStore`：`sql_history.jsonl` 追加、坏行跳过、64KB 截断标记、
+    2500→2000 原子压缩、删除/清空重写。
+- 启动时 `loadSQLStores` 加载收藏与历史，并回填各会话历史视图。
+- 对象树收藏切换写入 Store；工具栏「保存片段」在写本地 `.sql` 的同时写入
+  `FavoriteKindSnippet`；历史执行入口写入 JSONL。
+- 收藏页签改为读取持久化对象节点 + SQL 片段，片段行支持置顶/标题/方言预览；
+  点击片段在 0 标签新建标签、有标签时按光标插入。
+- 历史双击改为新建干净标签回填，不自动执行；不修改当前标签绑定。
+- `insertIntoEditor` 改为 `Selection + UndoGroup(ReplaceRange)`，插入不覆盖全文，
+  Ctrl+Z 单步撤回。
+- 搜索框在对象/收藏/历史三页签动态占位符；三页签各自保存/恢复搜索词；
+  收藏/历史仅本地过滤，不再误触发对象远端搜索。
+- 新增 `internal/sqlstore` 测试：原子持久化/去重/排序、JSONL 坏行、64KB 截断、
+  2500→2000 压缩与清空；应用侧新增收藏/历史落盘回归。
+- `go vet ./...` 0；全量 `go test ./...` 为 15 项既有基线失败，无新增；
+  amd64/386 构建与双冒烟通过。
 
 ## 残余风险与未闭环
 

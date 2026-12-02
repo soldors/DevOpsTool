@@ -25,6 +25,7 @@ import (
 	"opstool/internal/core/datatransfer"
 	sqltext "opstool/internal/core/sqltext"
 	"opstool/internal/editor"
+	"opstool/internal/sqlstore"
 )
 
 const (
@@ -54,6 +55,11 @@ type nativeWindow struct {
 	tabMaxScroll      int32
 	tabWidths         []int32
 	emptyExplorer     *session
+	favoritesStore    *sqlstore.FavoritesStore
+	historyStore      *sqlstore.SQLHistoryStore
+	explorerTip       explorerTooltip
+	explorerTipTimer  *time.Timer
+	snippetDlg        snippetDialogState
 	dbCacheMu         sync.Mutex
 	dbListLoading     map[string]bool
 	// explorerSelectedNode 是对象浏览器私有 UI 状态：仅记录左侧树当前左键选中/
@@ -98,6 +104,8 @@ type nativeWindow struct {
 	importInspector     datatransfer.TargetInspector
 	importRunner        datatransfer.ImportRunner
 	explorerDoubleClick bool
+	lastExplorerOpenKey string
+	lastExplorerOpenAt  time.Time
 	paintedFocusView    focusView
 	hasPaintedFocusView bool
 	focusMemory         map[focusView]action
@@ -265,6 +273,7 @@ func runNative(opts startOptions) error {
 		return err
 	}
 	loadUIConfig(d)
+	d.loadSQLStores()
 	wapi.ShowWindow(d.hwnd, xcc.SW_SHOW)
 	if opts.apiTab >= 0 {
 		d.app.api.tab = opts.apiTab
@@ -939,6 +948,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		return 0
 	case wmMouseLeave:
 		d.windowHover.leave(hwnd)
+		d.clearExplorerTooltip()
 		if d.captionPressed != "" {
 			d.captionPressed = ""
 			invalidate(hwnd)

@@ -18,7 +18,7 @@ func (d *nativeWindow) sqlObjSearchAppend(text string) {
 		return
 	}
 	d.app.sidebarFilter += text
-	d.explorerSearchChanged()
+	d.explorerFilterChanged()
 	d.app.sidebarScroll = 0
 	d.invalidate()
 }
@@ -26,7 +26,7 @@ func (d *nativeWindow) sqlObjSearchAppend(text string) {
 // sqlObjSearchBackspace 删除搜索文本末尾一个 rune。
 func (d *nativeWindow) sqlObjSearchBackspace() {
 	d.app.sidebarFilter = trimLastRune(d.app.sidebarFilter)
-	d.explorerSearchChanged()
+	d.explorerFilterChanged()
 	d.app.sidebarScroll = 0
 	d.invalidate()
 }
@@ -34,7 +34,7 @@ func (d *nativeWindow) sqlObjSearchBackspace() {
 // sqlObjSearchClear 清空搜索并保留当前浏览上下文（清除后恢复完整树）。
 func (d *nativeWindow) sqlObjSearchClear() {
 	d.app.sidebarFilter = ""
-	d.explorerSearchChanged()
+	d.explorerFilterChanged()
 	d.app.sidebarScroll = 0
 	d.invalidate()
 }

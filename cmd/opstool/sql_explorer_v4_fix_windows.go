@@ -8,11 +8,13 @@ package main
 import (
 	"fmt"
 	"math"
+	"strings"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/core/browse"
+	"opstool/internal/sqlstore"
 )
 
 // v4ScrollMetrics 描述当前视口、内容尺寸、滚动范围与滚动条几何。
@@ -228,26 +230,70 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		if hover {
 			fill = pal.Surface3
 		}
-		aaFillRoundRect(dc, p, rowR, px(6), fill)
-		iconR := box(rowR.Left+px(8), midY-px(13)/2, px(13), px(13))
+		aaFillRoundRect(dc, p, rowR, px(7), fill)
+		iconR := box(rowR.Left+px(9), rowR.Top+px(9), px(14), px(14))
 		if row.kind == v4RowFav {
 			v4StarIcon(dc, iconR, pal.Orange, true)
 		} else {
-			v4ClockIcon(dc, iconR, pal.Text3)
+			v4ClockIcon(dc, iconR, historyStatusColor(row.status, pal))
 		}
-		textR := box(iconR.Right+px(8), rowR.Top, rowR.Right-iconR.Right-px(90), rowR.Bottom-rowR.Top)
-		d.v4TextLeft(dc, textR, p.status, pal.Text2, row.label)
-		if row.sub != "" {
-			pillW := textWidth(dc, p.status, row.sub) + px(10)
-			pill := box(rowR.Right-px(8)-pillW, midY-px(8), pillW, px(16))
-			aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
-			p.textCenter(dc, pill, p.status, pal.Text3, row.sub)
+		// 双行布局：标题 14px / 次行 12px；右侧保留状态与悬停插入按钮。
+		titleR := box(iconR.Right+px(9), rowR.Top+px(4), rowR.Right-iconR.Right-px(94), px(22))
+		d.v4TextLeft(dc, titleR, p.table, pal.Text, row.label)
+		detail := row.meta
+		if row.kind == v4RowHist {
+			bits := []string{}
+			if row.sub != "" {
+				bits = append(bits, row.sub)
+			}
+			if row.db != "" {
+				bits = append(bits, row.db)
+			}
+			if row.durationMs > 0 {
+				bits = append(bits, fmt.Sprintf("%d ms", row.durationMs))
+			}
+			if row.rowCount > 0 {
+				bits = append(bits, fmt.Sprintf("%d 行", row.rowCount))
+			}
+			detail = strings.Join(bits, " · ")
+			if row.status != sqlstore.HistorySuccess && row.meta != "" {
+				detail = historyStatusLabel(row.status) + " · " + row.meta
+			}
+		} else if row.sub != "" {
+			if detail != "" {
+				detail += " · "
+			}
+			detail += row.sub
+		}
+		detailR := box(iconR.Right+px(9), rowR.Top+px(26), rowR.Right-iconR.Right-px(94), px(17))
+		d.v4TextLeft(dc, detailR, p.status, pal.Text3, detail)
+		if row.kind == v4RowHist && !hover {
+			label, color := historyStatusLabel(row.status), historyStatusColor(row.status, pal)
+			pillW := textWidth(dc, p.status, label) + px(12)
+			pill := box(rowR.Right-px(8)-pillW, rowR.Top+px(16), pillW, px(18))
+			aaFillRoundRect(dc, p, pill, px(9), blendColor(fill, color, 0.14))
+			p.textCenter(dc, pill, p.status, color, label)
+		}
+		if row.pinned {
+			pinR := box(rowR.Right-px(30), rowR.Top+px(4), px(14), px(14))
+			v4PinIcon(dc, pinR, pal.Accent)
 		}
 		kind := "explorer-fav"
 		if row.kind == v4RowHist {
 			kind = "explorer-hist"
 		}
+		// 行主体先登记，插入按钮后登记，保证按钮位于命中栈顶。
 		d.hits.addFocus(rowR, act(kind, favKey(row), s.id), row.label)
+		if hover {
+			btn := box(rowR.Right-px(30), rowR.Top+(rowR.Bottom-rowR.Top-px(24))/2, px(24), px(24))
+			aaFillRoundRect(dc, p, btn, px(6), pal.AccentSoft)
+			v4PlusIcon(dc, box(btn.Left+px(6), btn.Top+px(6), px(12), px(12)), pal.Accent)
+			insertKind := "explorer-fav-insert"
+			if row.kind == v4RowHist {
+				insertKind = "explorer-hist-insert"
+			}
+			d.hits.addFocus(btn, act(insertKind, favKey(row), s.id), "插入到编辑器")
+		}
 		return
 	}
 
@@ -393,6 +439,47 @@ func v4CountPillAt(d *nativeWindow, dc uintptr, row wapi.RECT, top int32, count 
 }
 
 func fmtIntMs(ms int64) string { return fmt.Sprintf("%dms", ms) }
+
+// historyStatusLabel 给历史状态一个短标签，避免只靠颜色传达状态。
+func historyStatusLabel(st sqlstore.HistoryStatus) string {
+	switch st {
+	case sqlstore.HistorySuccess:
+		return "成功"
+	case sqlstore.HistoryBlockedRO:
+		return "只读拦截"
+	case sqlstore.HistoryCanceled:
+		return "已取消"
+	default:
+		return "失败"
+	}
+}
+
+func historyStatusColor(st sqlstore.HistoryStatus, pal v4Palette) uint32 {
+	switch st {
+	case sqlstore.HistorySuccess:
+		return pal.Green
+	case sqlstore.HistoryCanceled:
+		return pal.Text3
+	case sqlstore.HistoryBlockedRO:
+		return pal.Orange
+	default:
+		return pal.Red
+	}
+}
+
+// v4PinIcon 绘制 13×13 置顶图钉（线性描边，避免小块实心色）。
+func v4PinIcon(dc uintptr, r wapi.RECT, color uint32) {
+	size := r.Right - r.Left
+	cx := (r.Left + r.Right) / 2
+	top := r.Top + size/10
+	half := max(2, size*3/14)
+	headH := max(2, size*4/14)
+	aaLine(dc, cx-half, top, cx+half, top, color, 1.3)
+	aaLine(dc, cx-half, top, cx-half, top+headH, color, 1.3)
+	aaLine(dc, cx+half, top, cx+half, top+headH, color, 1.3)
+	aaLine(dc, cx-half, top+headH, cx+half, top+headH, color, 1.3)
+	aaLine(dc, cx, top+headH, cx, r.Bottom-2, color, 1.3)
+}
 
 // v4TextMetrics 返回字体行高与下降部高度（用于 CJK 视觉居中）。
 func v4TextMetrics(dc uintptr, font uintptr) (int32, int32) {

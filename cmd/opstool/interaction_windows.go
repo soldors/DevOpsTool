@@ -122,6 +122,7 @@ func (d *nativeWindow) cancelGridSelectionForSession(sessionID int) {
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
 	d.windowHover.move(d.hwnd, x, y)
+	d.updateExplorerTooltip(x, y)
 	if d.gridScrollbarMouseMove(x, y) {
 		return
 	}
@@ -262,6 +263,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	d.explorerDoubleClick = false
 	// 新的一次按下开始新的手势：上一次捕获丢失留下的抬起抑制不能影响本次点击。
 	d.gridReleaseSuppress = false
+	d.clearExplorerTooltip()
 	x, y := msgX(lParam), msgY(lParam)
 	// 表格滚动条优先于单元格点选/框选；命中即消费本次按下。
 	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
@@ -491,6 +493,7 @@ func (d *nativeWindow) endSplitDrag() {
 }
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
+	d.clearExplorerTooltip()
 	if d.app.module == moduleSQL && d.windowHover.active && inside(d.layout.sessionBar, d.windowHover.x, d.windowHover.y) {
 		delta := int32(int16(uint16(wParam >> 16)))
 		d.tabScroll = min(d.tabMaxScroll, max(0, d.tabScroll-int32(delta)*d.px(60)/120))
@@ -690,7 +693,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
 				return true
-			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear",
+			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
 				"explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
 				"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-hist",
 				"explorer-toggle-pane", "explorer-options",
@@ -1304,6 +1307,10 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "conn-page":
 		d.connPickerShift(a.n)
+	case "sql-obj-search":
+		d.keyboardFocus = true
+		d.focusAfterPaint = act("sql-obj-search", "", 0)
+		d.invalidate()
 	case "sql-obj-search-clear":
 		d.sqlObjSearchClear()
 		d.focusAfterPaint = act("sql-obj-search", "", 0)

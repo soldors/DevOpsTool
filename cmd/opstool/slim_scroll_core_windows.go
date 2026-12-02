@@ -19,7 +19,7 @@ type SlimScrollBarCore struct {
 	Thumb      wapi.RECT
 	Hover      bool
 	Dragging   bool
-	GrabOffset int64
+	GrabOffset float64
 	DPI        int32
 }
 
@@ -75,25 +75,32 @@ func (b *SlimScrollBarCore) SetTrack(track wapi.RECT) {
 }
 
 func (b *SlimScrollBarCore) recalcThumb() {
-	if !b.Visible || b.trackLen() <= 0 || b.MaxPos <= 0 {
-		b.Thumb = wapi.RECT{}
-		return
+	b.Thumb = b.CalcThumbRect(b.Track)
+}
+
+// CalcThumbRect 是 Draw / HitTest / Drag 共用的滑块几何唯一真源。
+func (b *SlimScrollBarCore) CalcThumbRect(track wapi.RECT) wapi.RECT {
+	trackLen := int64(track.Bottom - track.Top)
+	if !b.Vertical {
+		trackLen = int64(track.Right - track.Left)
 	}
-	off, length := calcSlimThumb(b.Viewport, b.Content, b.Pos, b.trackLen(), int64(b.scale(28)))
+	if !b.Visible || trackLen <= 0 || b.MaxPos <= 0 {
+		return wapi.RECT{}
+	}
+	off, length := calcSlimThumb(b.Viewport, b.Content, b.Pos, trackLen, int64(b.scale(28)))
 	thick := int64(b.scale(6))
 	if b.Hover || b.Dragging {
 		thick = int64(b.scale(8))
 	}
 	trackSize := int64(b.scale(10))
-	thick = min64(thick, min64(trackSize, b.trackLen()))
+	thick = min64(thick, min64(trackSize, trackLen))
 	pad := (trackSize - thick) / 2
 	if b.Vertical {
-		b.Thumb = wapi.RECT{Left: b.Track.Right - int32(pad+thick), Top: b.Track.Top + int32(off),
-			Right: b.Track.Right - int32(pad), Bottom: b.Track.Top + int32(off+length)}
-	} else {
-		b.Thumb = wapi.RECT{Left: b.Track.Left + int32(off), Top: b.Track.Bottom - int32(pad+thick),
-			Right: b.Track.Left + int32(off+length), Bottom: b.Track.Bottom - int32(pad)}
+		return wapi.RECT{Left: track.Right - int32(pad+thick), Top: track.Top + int32(off),
+			Right: track.Right - int32(pad), Bottom: track.Top + int32(off+length)}
 	}
+	return wapi.RECT{Left: track.Left + int32(off), Top: track.Bottom - int32(pad+thick),
+		Right: track.Left + int32(off+length), Bottom: track.Bottom - int32(pad)}
 }
 
 // calcSlimThumb 使用 int64/float64，避免十万行级别乘积溢出。
@@ -119,14 +126,66 @@ func (b *SlimScrollBarCore) pointer(mousePos int64) int64 {
 	return int64(b.Track.Right - b.Track.Left)
 }
 
-func (b *SlimScrollBarCore) posFromPointer(mousePos int64) int64 {
-	thumbLen := int64(0)
+func (b *SlimScrollBarCore) trackStartFloat() float64 {
 	if b.Vertical {
-		thumbLen = int64(b.Thumb.Bottom - b.Thumb.Top)
-	} else {
-		thumbLen = int64(b.Thumb.Right - b.Thumb.Left)
+		return float64(b.Track.Top)
 	}
-	return slimDragToPos(mousePos-b.GrabOffset, b.trackLen(), thumbLen, b.MaxPos)
+	return float64(b.Track.Left)
+}
+
+func (b *SlimScrollBarCore) trackLenFloat() float64 {
+	if b.Vertical {
+		return float64(b.Track.Bottom - b.Track.Top)
+	}
+	return float64(b.Track.Right - b.Track.Left)
+}
+
+func (b *SlimScrollBarCore) thumbLenFloat() float64 {
+	trackLen := b.trackLenFloat()
+	if trackLen <= 0 || b.Content <= b.Viewport {
+		return 0
+	}
+	thumb := trackLen * float64(b.Viewport) / float64(b.Content)
+	thumb = math.Max(float64(b.scale(28)), math.Min(trackLen, thumb))
+	return thumb
+}
+
+func (b *SlimScrollBarCore) thumbStartFloat() float64 {
+	usable := math.Max(1, b.trackLenFloat()-b.thumbLenFloat())
+	if b.MaxPos <= 0 {
+		return b.trackStartFloat()
+	}
+	return b.trackStartFloat() + float64(b.Pos)/float64(b.MaxPos)*usable
+}
+
+func (b *SlimScrollBarCore) posFromPointer(mousePos float64) int64 {
+	usable := math.Max(1, b.trackLenFloat()-b.thumbLenFloat())
+	start := clampFloat64(mousePos-b.GrabOffset, b.trackStartFloat(), b.trackStartFloat()+usable)
+	if b.MaxPos <= 0 {
+		return 0
+	}
+	ratio := (start - b.trackStartFloat()) / usable
+	return clampInt64(int64(math.Round(ratio*float64(b.MaxPos))), 0, b.MaxPos)
+}
+
+func clampFloat64(v, lo, hi float64) float64 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func clampInt64(v, lo, hi int64) int64 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
 }
 
 func slimDragToPos(local, trackLen, thumbLen, maxPos int64) int64 {
@@ -150,22 +209,19 @@ func (b *SlimScrollBarCore) OnMouseDown(x, y int) bool {
 	if !onTrack {
 		return false
 	}
-	mousePos := int64(y)
+	mousePos := float64(y)
 	if !b.Vertical {
-		mousePos = int64(x)
+		mousePos = float64(x)
 	}
 	if onThumb {
-		start := int64(b.Thumb.Top)
-		if !b.Vertical {
-			start = int64(b.Thumb.Left)
-		}
-		b.GrabOffset = mousePos - start
-	} else {
-		b.GrabOffset = int64(b.Thumb.Bottom-b.Thumb.Top) / 2
-		if !b.Vertical {
-			b.GrabOffset = int64(b.Thumb.Right-b.Thumb.Left) / 2
-		}
+		b.GrabOffset = mousePos - b.thumbStartFloat()
+		b.Dragging = true
+		b.Hover = true
+		b.recalcThumb()
+		// 滑块按下零跳动：保持当前 Pos，仅记录绝对抓取锚点。
+		return true
 	}
+	b.GrabOffset = b.thumbLenFloat() / 2
 	b.Dragging = true
 	b.Hover = true
 	b.Pos = b.posFromPointer(mousePos)
@@ -176,9 +232,9 @@ func (b *SlimScrollBarCore) OnMouseDown(x, y int) bool {
 func (b *SlimScrollBarCore) OnMouseMove(x, y int) (changed bool, pos int64) {
 	onTrack, _ := b.HitTest(x, y)
 	if b.Dragging {
-		mousePos := int64(y)
+		mousePos := float64(y)
 		if !b.Vertical {
-			mousePos = int64(x)
+			mousePos = float64(x)
 		}
 		next := b.posFromPointer(mousePos)
 		if next != b.Pos {

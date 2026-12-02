@@ -73,11 +73,14 @@ type explorerSession struct {
 	refreshLoad core.BrowseID
 
 	// v4：三视图、收藏、历史与连接健康状态。
-	tab     int
-	fav     map[string]bool
-	hist    []explorerHistoryEntry
-	status  map[string]explorerHealth
-	started map[core.BrowseID]time.Time
+	tab        int
+	fav        map[string]bool
+	hist       []explorerHistoryEntry
+	favFilter  int  // 0=全部 1=对象 2=片段
+	histFilter int  // 0=全部 1=成功 2=失败
+	histSameDB bool // 仅当前库
+	status     map[string]explorerHealth
+	started    map[core.BrowseID]time.Time
 	// v4 滚动状态（纵向沿用 app.sidebarScroll；横向独立）。
 	scrollX, maxScrollX, maxScrollY int32
 	scrollDrag                      int
@@ -158,6 +161,12 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 		if command != "" && flight.node == n.id && flight.command != "" {
 			return
 		}
+	}
+	if d.live == nil || d.live.assets == nil || d.live.catalog == nil {
+		n.message = "连接服务未就绪"
+		d.setToast(n.message)
+		d.invalidate()
+		return
 	}
 	record, ok := d.live.assets.Get(core.AssetID(n.asset))
 	if !ok {
@@ -440,7 +449,7 @@ func (d *nativeWindow) explorerSearchChanged() {
 		d.clearExplorerSearch(s)
 		if d.hwnd != 0 && strings.TrimSpace(d.app.sidebarFilter) != "" && (s.browse != "" || s.assetID != "") {
 			epoch := s.explorer.searchEpoch
-			s.explorer.searchTimer = time.AfterFunc(320*time.Millisecond, func() {
+			s.explorer.searchTimer = time.AfterFunc(200*time.Millisecond, func() {
 				d.postToUI(func() {
 					if d.app.module == moduleSQL && d.app.currentSession() == s && s.explorer.searchEpoch == epoch {
 						d.startExplorerSearch(s)

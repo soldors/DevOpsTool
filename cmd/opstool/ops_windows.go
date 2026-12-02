@@ -78,9 +78,12 @@ func (d *nativeWindow) runCurrent() {
 		return
 	}
 	sqlText = statement.Text
-	d.pushExplorerHistory(s, "执行", sqlText)
+	d.beginSQLHistory(s, sqlText)
 	if d.live != nil {
 		d.submitLiveQuery(s, sqlText)
+		if s.runID == "" {
+			s.runSQL, s.runStartedAt = "", time.Time{}
+		}
 		return
 	}
 	mode := runSuccess
@@ -148,6 +151,9 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 	}
 	if !lateEventBelongsTo(e.sessionID, e.runID, s.id, s.runID) {
 		return // 迟到的旧事件
+	}
+	if e.kind == evtResult {
+		d.finishSQLHistory(s, e)
 	}
 	switch e.kind {
 	case evtStatus:
