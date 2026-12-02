@@ -383,6 +383,23 @@ func statusBarTask(s status) string {
 	return "空闲"
 }
 
+func toastMetrics(dc uintptr, font uintptr, text string, clientW int32, scale func(int32) int32) (int32, int32, bool) {
+	tw, _ := textSize(dc, font, text)
+	padding := scale(14)
+	iconW := scale(20)
+	bw := tw + padding*2 + iconW + scale(8)
+	maxW := clientW - scale(40)
+	multi := bw > maxW
+	if multi {
+		bw = maxW
+	}
+	h := scale(36)
+	if multi {
+		h = scale(56)
+	}
+	return bw, h, multi
+}
+
 func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	if !d.app.toastVisible(time.Now()) {
 		if d.app.toast != "" {
@@ -392,14 +409,8 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	}
 	p, c, px := d.painter, d.activeTheme(), d.px
 	text := d.app.toast
-	tw, _ := textSize(dc, p.table, text)
+	bw, h, multi := toastMetrics(dc, p.table, text, l.client.Right, px)
 	padding := px(14)
-	iconW := px(20)
-	bw := tw + padding*2 + iconW + px(8)
-	if bw > l.client.Right-px(40) {
-		bw = l.client.Right - px(40)
-	}
-	h := px(36)
 	r := box((l.client.Right-bw)/2, l.statusBar.Top-h-px(22), bw, h)
 	// 柔和多层阴影；浅色不再使用纯黑底条。
 	for i := int32(3); i >= 1; i-- {
@@ -422,7 +433,12 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	// 简洁勾选。
 	aaLine(dc, cx-px(3), cy, cx-px(1), cy+px(2), rgb(0xFF, 0xFF, 0xFF), 1.4)
 	aaLine(dc, cx-px(1), cy+px(2), cx+px(4), cy-px(3), rgb(0xFF, 0xFF, 0xFF), 1.4)
-	p.textLeft(dc, box(cx+dotR+px(9), r.Top, r.Right-(cx+dotR+px(9))-padding, h), p.body, ink, text)
+	textR := box(cx+dotR+px(9), r.Top, r.Right-(cx+dotR+px(9))-padding, h)
+	if multi {
+		p.textWrapped(dc, box(textR.Left, textR.Top+px(6), textR.Right-textR.Left, h-px(12)), p.body, ink, text)
+	} else {
+		p.textLeft(dc, textR, p.body, ink, text)
+	}
 }
 
 // drawBrandGlyph uses the same scalable strokes as the module icons.

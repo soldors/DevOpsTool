@@ -368,6 +368,7 @@ func writeStreamingXLSX(path string, res *resultSnapshot, view viewState) error 
 
 // importData 支持 CSV 与 XLSX 的导入（自动编码/分隔符、类型推断、完整行）。
 func (d *nativeWindow) importData(n *explorerNode) {
+	d.setToast("请选择 CSV / Excel 文件")
 	path := wutil.OpenFile(int(d.hwnd), []string{"表格文件(*.csv,*.tsv,*.txt,*.xlsx)", "*.csv;*.tsv;*.txt;*.xlsx", "所有文件(*.*)", "*.*"}, "")
 	if path == "" {
 		return

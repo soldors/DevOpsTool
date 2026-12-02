@@ -165,7 +165,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 		}
 	}
 	rect := d.menuScreenRect(screenX, screenY, w, h)
-	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, menuClassName, "",
+	hwnd := wapi.CreateWindowEx(0x00000080, menuClassName, "",
 		0x80000000|0x04000000, rect.Left, rect.Top, rect.Right-rect.Left, rect.Bottom-rect.Top,
 		d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
@@ -384,7 +384,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	}
 	sub := submenuScreenRect(menuRect, m.itemRects[parent], w, h, work, d.px(2))
 	x, y := sub.Left, sub.Top
-	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, menuClassName, "",
+	hwnd := wapi.CreateWindowEx(0x00000080, menuClassName, "",
 		0x80000000|0x04000000, x, y, w, h, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		return

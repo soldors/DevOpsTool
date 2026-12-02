@@ -1723,6 +1723,10 @@ func lastSlash(s string) int {
 // ---------- 会话与标签 ----------
 
 func (d *nativeWindow) switchModule(m module) {
+	d.closeModal()
+	if d.settingsDlg.open {
+		d.closeSettings(true)
+	}
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()
 	// 切换模块即离开结果视图：结束进行中的框选与滚动条拖拽。

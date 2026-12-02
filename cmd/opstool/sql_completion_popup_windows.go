@@ -172,7 +172,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 		return
 	}
 	// WS_EX_NOACTIVATE|TOOLWINDOW|TOPMOST
-	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080|0x00000008, compClassName, "",
+	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080, compClassName, "",
 		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		return

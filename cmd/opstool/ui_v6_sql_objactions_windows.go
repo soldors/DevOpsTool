@@ -87,7 +87,7 @@ func (d *nativeWindow) loadedObjectMatches(a asset, filter string) bool {
 
 // sqlObjSearchHasResults 报告当前搜索是否至少有可显示资产（用于无匹配空态判断）。
 func (d *nativeWindow) sqlObjSearchHasResults() bool {
-	if d.app.sidebarFilter == "" {
+	if effectiveSidebarFilter(d.app.sidebarFilter) == "" {
 		return true
 	}
 	return len(d.sqlObjVisibleAssets(envProd)) > 0 || len(d.sqlObjVisibleAssets(envTest)) > 0
@@ -95,6 +95,7 @@ func (d *nativeWindow) sqlObjSearchHasResults() bool {
 
 // sqlObjObjectMatches 判断目录项是否命中当前搜索（与绘制一致）。
 func sqlObjObjectMatches(obj, filter string) bool {
+	filter = effectiveSidebarFilter(filter)
 	if filter == "" {
 		return true
 	}

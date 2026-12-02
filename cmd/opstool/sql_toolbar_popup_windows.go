@@ -212,7 +212,7 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	if d.hwnd == 0 || !ensureToolPopupClass(d.instance) {
 		return // 无窗口（离屏/测试）时仅保留状态，供逻辑与绘制测试使用
 	}
-	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, toolClassName, "",
+	hwnd := wapi.CreateWindowEx(0x00000080, toolClassName, "",
 		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		return
@@ -589,7 +589,7 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 	if y < work.Top+d.px(4) {
 		y = work.Top + d.px(4)
 	}
-	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, toolClassName, "",
+	hwnd := wapi.CreateWindowEx(0x00000080, toolClassName, "",
 		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		return

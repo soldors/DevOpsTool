@@ -105,7 +105,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
 	y := main.Top + (main.Bottom-main.Top-height)/2
-	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080|0x00000008, confirmClass, "",
+	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080, confirmClass, "",
 		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		return
@@ -117,6 +117,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintConfirm(mem) })
 	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, false)
+	enableWindow.Call(d.hwnd, 0)
 }
 
 func (d *nativeWindow) closeConfirm() {
@@ -126,6 +127,9 @@ func (d *nativeWindow) closeConfirm() {
 		confirmOwners.Delete(hwnd)
 		showWindowNative.Call(hwnd, 0)
 		compPostMessage.Call(hwnd, 0x0010, 0, 0)
+		if d.hwnd != 0 {
+			enableWindow.Call(d.hwnd, 1)
+		}
 	}
 }
 

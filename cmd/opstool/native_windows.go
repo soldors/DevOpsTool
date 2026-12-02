@@ -100,6 +100,7 @@ type nativeWindow struct {
 	explorerDragging    bool
 	explorerDragInset   int32
 	explorerPageLimit   int
+	explorerSort        string
 	searchNav           searchNavigation
 	importInspector     datatransfer.TargetInspector
 	importRunner        datatransfer.ImportRunner
@@ -1026,6 +1027,14 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		return 0
 	case wmClose:
+		if d.settingsDlg.open {
+			d.closeSettings(true)
+			return 0
+		}
+		if d.modal.open {
+			d.closeModal()
+			return 0
+		}
 		if !d.closeConfirmed && d.anyDirtySessions() {
 			d.beginDirtyExit()
 			return 0

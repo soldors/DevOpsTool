@@ -257,7 +257,7 @@ func (d *nativeWindow) openGlobalSearch(n *explorerNode) {
 	if n == nil {
 		return
 	}
-	d.showModal(modalSearch, "全局搜索 · 表 / 列 / 源码", d.nodeContextLabel(n), "", "", false, "", "", "打开", nil)
+	d.showModal(modalSearch, "全局搜索 · 表 / 列 / 源码", d.modalContextPill(n), "", "", false, "", "", "打开", nil)
 	if !d.modal.open {
 		return
 	}
@@ -293,6 +293,9 @@ func (d *nativeWindow) runGlobalSearch() {
 	n := m.searchNode
 	dialect := d.nodeDialect(n)
 	f := m.searchFilters
+	if m.searchAll {
+		f = [3]bool{true, true, true}
+	}
 	sql := sqlident.SearchSQL(dialect, keyword, f[0], f[1], f[2], false)
 	m.searchBusy = true
 	invalidatePopup(m.hwnd, nil)
@@ -350,22 +353,60 @@ func (d *nativeWindow) runGlobalSearch() {
 // paintSearch 绘制搜索弹窗内容。
 func (d *nativeWindow) paintSearch(dc uintptr, r wapi.RECT, p nativePainter, pal wsPalette, px func(int32) int32) {
 	m := &d.modal
-	p.textLeft(dc, box(px(24), px(18), r.Right-px(48), px(24)), p.panelTitle, pal.Text, m.title)
-	p.textLeft(dc, box(px(24), px(46), r.Right-px(48), px(20)), p.status, pal.Text3, m.subtitle)
-	// 范围胶囊（静态全选提示）
-	p.textLeft(dc, box(px(24), px(110), r.Right-px(48), px(18)), p.status, pal.Text3, "范围：表/视图名 · 列名 · 存储过程/函数源码（默认全选）")
-	left := box(px(20), px(134), px(410), r.Bottom-px(190))
-	right := box(px(442), px(134), r.Right-px(462), r.Bottom-px(190))
+	p.textLeft(dc, box(px(24), px(14), r.Right-px(64), px(24)), p.panelTitle, pal.Text, m.title)
+	pillW := min(r.Right-px(72), textWidth(dc, p.status, m.subtitle)+px(20))
+	pill := box(px(24), px(44), pillW, px(24))
+	aaFillRoundRect(dc, p, pill, px(12), pal.Surface2)
+	aaStrokeRoundRect(dc, p, pill, px(12), pal.Border, 1)
+	p.textLeft(dc, box(pill.Left+px(10), pill.Top, pill.Right-pill.Left-px(20), pill.Bottom-pill.Top), p.status, pal.Text2, m.subtitle)
+
+	// 范围胶囊：全部 / 表与视图 / 列名 / 源码。
+	labels := []string{"全部", "表与视图", "列名", "过程与函数源码"}
+	m.chipRects = [4]wapi.RECT{}
+	x := int32(px(24))
+	for i, label := range labels {
+		w := textWidth(dc, p.status, label) + px(20)
+		chip := box(x, px(116), w, px(24))
+		m.chipRects[i] = chip
+		active := (i == 0 && m.searchAll) || (i > 0 && !m.searchAll && m.searchFilters[i-1])
+		if active {
+			aaFillRoundRect(dc, p, chip, px(12), pal.AccentSoft)
+			aaStrokeRoundRect(dc, p, chip, px(12), pal.Accent, 1)
+			p.textCenter(dc, chip, p.status, pal.Accent, label)
+		} else {
+			aaStrokeRoundRect(dc, p, chip, px(12), pal.Border, 1)
+			p.textCenter(dc, chip, p.status, pal.Text3, label)
+		}
+		x = chip.Right + px(6)
+	}
+
+	top := int32(px(152))
+	bottom := r.Bottom - px(64)
+	left := box(px(20), top, px(370), bottom-top)
+	right := box(px(402), top, r.Right-px(422), bottom-top)
 	p.roundRect(dc, left, px(6), pal.Surface2)
 	p.roundRect(dc, right, px(6), pal.Surface2)
 	if m.searchBusy {
 		p.textLeft(dc, box(left.Left+px(10), left.Top+px(8), left.Right-left.Left-px(20), px(20)), p.status, pal.Text3, "正在搜索…")
 	}
-	for i, hit := range m.searchHits {
-		if i >= 50 {
-			break
-		}
-		row := box(left.Left+px(4), left.Top+px(4)+int32(i)*px(46), left.Right-left.Left-px(8), px(42))
+	rowH := px(46)
+	visible := int((left.Bottom - left.Top - px(8)) / rowH)
+	if visible < 1 {
+		visible = 1
+	}
+	maxScroll := max(0, len(m.searchHits)-visible)
+	m.searchScroll = max(0, min(m.searchScroll, maxScroll))
+	if m.searchSel < m.searchScroll {
+		m.searchScroll = m.searchSel
+	} else if m.searchSel >= m.searchScroll+visible {
+		m.searchScroll = m.searchSel - visible + 1
+	}
+	m.searchScroll = max(0, min(m.searchScroll, maxScroll))
+	m.searchRects = make([]wapi.RECT, len(m.searchHits))
+	for i := m.searchScroll; i < len(m.searchHits) && i < m.searchScroll+visible; i++ {
+		hit := m.searchHits[i]
+		row := box(left.Left+px(4), left.Top+px(4)+int32(i-m.searchScroll)*rowH, left.Right-left.Left-px(8), rowH-px(4))
+		m.searchRects[i] = row
 		if i == m.searchSel {
 			aaFillRoundRect(dc, p, row, px(5), pal.AccentSoft)
 		}
@@ -373,22 +414,33 @@ func (d *nativeWindow) paintSearch(dc uintptr, r wapi.RECT, p nativePainter, pal
 		aaFillRoundRect(dc, p, badge, px(4), pal.Surface3)
 		p.textCenter(dc, badge, p.status, pal.Text2, truncateStr(hit.Kind, 4))
 		p.textLeft(dc, box(row.Left+px(42), row.Top+px(2), row.Right-row.Left-px(48), px(20)), p.body, pal.Text, hit.Qualified)
-		p.textLeft(dc, box(row.Left+px(42), row.Top+px(20), row.Right-row.Left-px(48), px(18)), p.status, pal.Text3, hit.Detail)
-		d.hits.addFocus(row, act("global-hit", "", i), "选择 "+hit.Qualified)
+		detail := hit.Detail
+		if detail == "" {
+			detail = hit.Name
+		}
+		p.textLeft(dc, box(row.Left+px(42), row.Top+px(20), row.Right-row.Left-px(48), px(18)), p.status, pal.Text3, detail)
 	}
 	if len(m.searchHits) == 0 && !m.searchBusy {
-		p.textLeft(dc, box(left.Left+px(10), left.Top+px(8), left.Right-left.Left-px(20), px(20)), p.status, pal.Text3, "输入关键字开始搜索（表/列/源码）")
+		p.textLeft(dc, box(left.Left+px(10), left.Top+px(8), left.Right-left.Left-px(20), px(20)), p.status, pal.Text3, "输入关键字开始搜索（表 / 列 / 源码）")
 	}
-	// 右侧预览
+	m.searchBar.SetDPI(d.dpi)
+	m.searchBar.Vertical = true
+	m.searchBar.SetMetrics(int64(visible), int64(len(m.searchHits)), int64(m.searchScroll))
+	if m.searchBar.Visible {
+		m.searchBar.SetTrack(box(left.Right-px(7), left.Top+px(4), px(4), left.Bottom-left.Top-px(8)))
+		m.searchBar.Draw(p, dc, pal.Surface2, d.app.theme.dark)
+	}
+	// 右侧详情预览。
 	preview := "选中左侧结果查看详情"
 	if m.searchSel >= 0 && m.searchSel < len(m.searchHits) {
 		hit := m.searchHits[m.searchSel]
-		preview = hit.Kind + " · " + hit.Qualified + "\n\n" + hit.Detail + "\n\n双击/回车打开定义或预览。"
+		preview = hit.Kind + " · " + hit.Qualified + "\n\n" + hit.Detail + "\n\nEnter / 双击打开定义或预览。"
 	}
-	p.textLeft(dc, box(right.Left+px(10), right.Top+px(8), right.Right-right.Left-px(20), right.Bottom-right.Top-px(16)), p.tableMono, pal.Text2, preview)
-	// 底部按钮
+	p.textWrapped(dc, box(right.Left+px(10), right.Top+px(8), right.Right-right.Left-px(20), right.Bottom-right.Top-px(16)), p.tableMono, pal.Text2, preview)
+	// 底部快捷键提示 + 按钮。
+	p.textLeft(dc, box(px(24), r.Bottom-px(50), r.Right-px(260), px(20)), p.status, pal.Text3, "↑↓ 选择 · Enter 定位/打开 · Esc 关闭")
 	btnY := r.Bottom - px(52)
-	okR := box(r.Right-px(24)-px(100), btnY, px(100), px(32))
+	okR := box(r.Right-px(24)-px(88), btnY, px(88), px(32))
 	noR := box(okR.Left-px(8)-px(76), btnY, px(76), px(32))
 	m.okRect, m.noRect = okR, noR
 	if m.hover == 0 {

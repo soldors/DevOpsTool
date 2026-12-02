@@ -201,8 +201,8 @@ func popupShowFirstFrame(hwnd uintptr, x, y, w, h int32, preRendered, activate b
 	if preRendered {
 		flags |= popupSwinNoRedraw
 	}
-	// HWND_TOPMOST，保持菜单/下拉在 Scintilla 之上。
-	popupSetWindowPos.Call(hwnd, ^uintptr(0), uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
+	// HWND_TOP：所有浮层都是 mainHWND 的 owned popup，不再越权 TOPMOST。
+	popupSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
 	if preRendered {
 		popupRedrawWindow.Call(hwnd, 0, 0, popupRdwInvalidate|popupRdwUpdateNow|popupRdwNoErase)
 	} else {

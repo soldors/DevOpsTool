@@ -254,6 +254,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case kind == browse.ExplorerSchema:
 		sec("架构")
 		add(explorerMenuEntry{label: "在此架构新建查询", kind: "new-query-schema", icon: menuIconPlus})
+		add(explorerMenuEntry{label: "在此架构筛选对象", kind: "filter-db", icon: menuIconFilter})
 		add(explorerMenuEntry{label: "新建", icon: menuIconPlus, children: newObjectChildren()})
 		add(explorerMenuEntry{label: "导出架构 DDL (.sql)", kind: "export-schema", icon: menuIconExport})
 		sec("其他")
@@ -350,9 +351,9 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("浏览与分析")
 		add(explorerMenuEntry{label: "筛选表…", kind: "filter-db", icon: menuIconFilter})
 		add(explorerMenuEntry{label: "排序方式", icon: menuIconSortAsc, children: []explorerMenuEntry{
-			{label: "按名称 (A-Z)", kind: "sort-name", icon: menuIconSortAsc, checked: true},
-			{label: "按估算行数降序", kind: "sort-rows", icon: menuIconSortDesc, disabled: true},
-			{label: "按空间占用降序", kind: "sort-space", icon: menuIconSortDesc, disabled: true},
+			{label: "按名称 (A-Z)", kind: "sort-name", icon: menuIconSortAsc, checked: d.explorerSort == "" || d.explorerSort == "name"},
+			{label: "按估算行数降序", kind: "sort-rows", icon: menuIconSortDesc, checked: d.explorerSort == "rows", disabled: true},
+			{label: "按空间占用降序", kind: "sort-space", icon: menuIconSortDesc, checked: d.explorerSort == "space", disabled: true},
 		}})
 		add(explorerMenuEntry{label: "表空间与行数统计", kind: "tablespace", icon: menuIconCount})
 		sec("导出")
@@ -381,7 +382,10 @@ func (d *nativeWindow) paintMenuPopup(dc uintptr) {
 	if d == nil || !d.explorerMenu.open {
 		return
 	}
-	d.paintMenuAt(dc, d.explorerMenu.rect)
+	// 独立菜单窗口的绘制原点必须是 (0,0)，itemRects/命中测试也以此为准。
+	r := d.explorerMenu.rect
+	r.Left, r.Top = 0, 0
+	d.paintMenuAt(dc, r)
 }
 
 // paintMenuAt 在给定矩形内绘制菜单与菜单项。
@@ -466,6 +470,10 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 			cx, cy := r.Right-px(12), (r.Top+r.Bottom)/2
 			aaLine(dc, cx-px(2), cy-px(4), cx+px(2), cy, fg, 1.2)
 			aaLine(dc, cx+px(2), cy, cx-px(2), cy+px(4), fg, 1.2)
+		} else if it.checked {
+			cx, cy := r.Right-px(14), (r.Top+r.Bottom)/2
+			aaLine(dc, cx-px(4), cy, cx-px(1), cy+px(3), pal.Accent, 1.6)
+			aaLine(dc, cx-px(1), cy+px(3), cx+px(5), cy-px(4), pal.Accent, 1.6)
 		} else if it.shortcut != "" {
 			p.textRight(dc, box(r.Left, r.Top, r.Right-r.Left-px(10), r.Bottom-r.Top), p.menuSection, shortcutColor, it.shortcut)
 		}
@@ -825,6 +833,42 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 }
 
 // explorerMenuChoose 执行菜单项。
+// beginObjectFilter 把对象树切回对象页，展开目标库/架构并给搜索框写入范围前缀。
+func (d *nativeWindow) beginObjectFilter(s *session, n *explorerNode) {
+	if s == nil || n == nil {
+		return
+	}
+	s.explorer.tab = v4TabObjects
+	for cur := n; cur != nil; cur = s.explorer.nodes[cur.parent] {
+		cur.open = true
+	}
+	if !n.loaded {
+		d.loadExplorer(s, n, 0, "")
+	}
+	d.selectExplorerNode(s, n)
+	prefix := strings.TrimSpace(n.entry.Database)
+	if n.entry.Schema != "" {
+		prefix = strings.TrimSpace(n.entry.Schema)
+	}
+	if prefix == "" {
+		prefix = strings.TrimSpace(n.entry.Name)
+	}
+	if prefix != "" {
+		prefix += ":"
+	}
+	d.app.sidebarFilter = prefix
+	d.focusAfterPaint = act("explorer-search", "", s.id)
+	d.invalidate()
+}
+
+func effectiveSidebarFilter(filter string) string {
+	f := strings.TrimSpace(filter)
+	if i := strings.LastIndex(f, ":"); i >= 0 {
+		return strings.TrimSpace(f[i+1:])
+	}
+	return f
+}
+
 func (d *nativeWindow) explorerMenuChoose(index int) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -983,7 +1027,17 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.importData(n)
 		return
 	case "sort-name", "sort-rows", "sort-space":
-		d.setToast("已更新排序方式")
+		switch it.kind {
+		case "sort-name":
+			d.explorerSort = "name"
+			d.setToast("已按名称排序")
+		case "sort-rows":
+			d.explorerSort = "rows"
+			d.setToast("已按估算行数排序")
+		default:
+			d.explorerSort = "space"
+			d.setToast("已按空间占用排序")
+		}
 		return
 	}
 	if s == nil || n == nil || s.id != m.session {
@@ -1003,9 +1057,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.newExplorerQuery(m.assetID, n.entry.Database, "预览 "+n.label, sql)
 		d.runCurrent()
 	case "filter-db":
-		s.browse = n.asset
-		d.focusAfterPaint = act("explorer-search", "", s.id)
-		d.invalidate()
+		d.beginObjectFilter(s, n)
 	case "database-detail":
 		d.openExplorerNodeDetails(s, n)
 	case "copy-column-qualified":

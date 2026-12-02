@@ -115,7 +115,7 @@ func (d *nativeWindow) modalEditBrush() uintptr {
 		deleteObject.Call(d.editBrush)
 		d.editBrush = 0
 	}
-	brush, _, _ := gdiCreateSolidBr.Call(uintptr(colorRef(d.ws().Bg)))
+	brush, _, _ := gdiCreateSolidBr.Call(uintptr(colorRef(d.ws().Surface)))
 	d.editBrush, d.editBrushDark = brush, dark
 	return brush
 }

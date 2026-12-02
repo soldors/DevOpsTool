@@ -48,6 +48,7 @@ type snippetDialogLayout struct {
 	sqlLabel, sqlEdit     wapi.RECT
 	hint                  wapi.RECT
 	cancelR, saveR        wapi.RECT
+	closeR                wapi.RECT
 }
 
 var (
@@ -106,6 +107,7 @@ func (d *nativeWindow) snippetLayoutSized(w, h int32) snippetDialogLayout {
 	l.hint = box(left, h-px(74), right-left, px(18))
 	l.sqlEdit = box(left, px(272), right-left, max(px(80), l.hint.Top-px(272)-px(8)))
 	btnW := px(96)
+	l.closeR = box(right-px(38), px(14), px(28), px(28))
 	l.cancelR = box(right-btnW*2-px(10), h-px(50), btnW, px(34))
 	l.saveR = box(right-btnW, h-px(50), btnW, px(34))
 	return l
@@ -183,15 +185,15 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	if y+layout.height > work.Bottom-d.px(8) {
 		y = work.Bottom - d.px(8) - layout.height
 	}
-	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, snippetDialogClass, "",
+	hwnd := wapi.CreateWindowEx(0x00000080, snippetDialogClass, "",
 		0x80000000|0x04000000, x, y, layout.width, layout.height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
 		return
 	}
 	module := wapi.GetModuleHandleW("")
 	mk := func(style xcc.WS_, r wapi.RECT) uintptr {
-		return wapi.CreateWindowEx(0x00000200, "EDIT", "", xcc.WS_(0x50000000)|style,
-			r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top, hwnd, 0, module, 0)
+		return wapi.CreateWindowEx(0, "EDIT", "", xcc.WS_(0x50000000)|style,
+			r.Left+2, r.Top+2, r.Right-r.Left-4, r.Bottom-r.Top-4, hwnd, 0, module, 0)
 	}
 	titleEdit := mk(0x0040, layout.titleEdit)
 	groupEdit := mk(0x0040, layout.groupEdit)
@@ -229,6 +231,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, layout.width, layout.height, d.px(10))
 	showWindowNative.Call(hwnd, 5)
+	enableWindow.Call(d.hwnd, 0)
 	wapi.SetFocus(titleEdit)
 	if titleEdit != 0 {
 		wapi.SendMessageW(titleEdit, 0x00B1, 0, ^uintptr(0))
@@ -267,6 +270,9 @@ func (d *nativeWindow) closeSnippetDialog() {
 	d.snippetDlg = snippetDialogState{}
 	snippetDialogOwners.Delete(hwnd)
 	destroyWindowW.Call(hwnd)
+	if d.hwnd != 0 {
+		enableWindow.Call(d.hwnd, 1)
+	}
 	d.invalidate()
 }
 
@@ -377,6 +383,10 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	p.textLeft(dc, m.layout.titleLabel, p.status, pal.Text2, "标题")
 	p.textLeft(dc, m.layout.groupLabel, p.status, pal.Text2, "分组")
 	p.textLeft(dc, m.layout.dialectLabel, p.status, pal.Text2, "方言")
+	for _, box := range []wapi.RECT{m.layout.titleEdit, m.layout.groupEdit, m.layout.sqlEdit} {
+		aaFillRoundRect(dc, p, box, px(6), pal.Surface)
+		aaStrokeRoundRect(dc, p, box, px(6), pal.Border, 1)
+	}
 	for i, chip := range m.layout.chips {
 		active := m.dialect == i
 		if active {
@@ -410,6 +420,9 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	p.textCenter(dc, m.layout.cancelR, p.bodyStrong, cancelInk, "取消")
 	aaFillRoundRect(dc, p, m.layout.saveR, px(8), saveFill)
 	p.textCenter(dc, m.layout.saveR, p.bodyStrong, saveInk, "保存片段")
+	xr := box(m.layout.closeR.Left+px(9), m.layout.closeR.Top+px(9), px(10), px(10))
+	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, pal.Text3, 1.3)
+	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, pal.Text3, 1.3)
 }
 
 func (d *nativeWindow) snippetDialogMouseMove(x, y int32) {
@@ -436,6 +449,8 @@ func (d *nativeWindow) snippetDialogMouseMove(x, y int32) {
 func (d *nativeWindow) snippetDialogClick(x, y int32) {
 	m := &d.snippetDlg
 	switch {
+	case inside(m.layout.closeR, x, y):
+		d.closeSnippetDialog()
 	case inside(m.layout.cancelR, x, y):
 		d.closeSnippetDialog()
 	case inside(m.layout.saveR, x, y):
@@ -484,7 +499,7 @@ func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 		if d != nil {
 			pal := d.ws()
 			setTextColor.Call(wParam, colorRef(pal.Text))
-			gdiSetBkColor.Call(wParam, colorRef(pal.Bg))
+			gdiSetBkColor.Call(wParam, colorRef(pal.Surface))
 			return d.modalEditBrush()
 		}
 	case 0x000F: // WM_PAINT

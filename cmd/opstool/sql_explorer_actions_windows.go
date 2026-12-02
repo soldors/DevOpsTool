@@ -564,6 +564,7 @@ func (d *nativeWindow) finishExplorerPreview(s *session) {
 }
 
 func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) *session {
+	d.closeModal()
 	d.saveSessionView()
 	// 新标签共享当前对象浏览器的节点/展开/健康状态，避免切换标签时树被重置。
 	var shared explorerSession

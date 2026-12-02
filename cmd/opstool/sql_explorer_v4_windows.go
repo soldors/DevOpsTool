@@ -220,7 +220,7 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 		return nil
 	}
 	e := &s.explorer
-	query := strings.ToLower(strings.TrimSpace(d.app.sidebarFilter))
+	query := strings.ToLower(strings.TrimSpace(effectiveSidebarFilter(d.app.sidebarFilter)))
 	_ = query
 	var rows []v4Row
 	y := content.Top

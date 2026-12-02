@@ -10,6 +10,28 @@ import (
 	"opstool/internal/core/sqlident"
 )
 
+func dialectLabel(dialect string) string {
+	switch sqlident.Normalize(dialect) {
+	case sqlident.MSSQL:
+		return "SQL Server"
+	case sqlident.MySQL:
+		return "MySQL"
+	case sqlident.Oracle:
+		return "Oracle"
+	default:
+		return "PostgreSQL"
+	}
+}
+
+// modalContextPill 拼出“连接 / 库 / 架构 · 方言”的确认胶囊。
+func (d *nativeWindow) modalContextPill(n *explorerNode) string {
+	ctx := strings.TrimSpace(d.nodeContextLabel(n))
+	if ctx == "" {
+		ctx = n.label
+	}
+	return ctx + " · " + dialectLabel(d.nodeDialect(n))
+}
+
 func (d *nativeWindow) nodeDialect(n *explorerNode) string {
 	if n == nil {
 		return sqlident.Postgres
@@ -44,6 +66,11 @@ func (d *nativeWindow) runMaintenance(n *explorerNode, title, sql string, execut
 	if execute {
 		d.runCurrent()
 		d.setToast("已提交执行：" + title)
+	} else if s := d.app.currentSession(); s != nil {
+		// 生成脚本的新标签是干净草稿：保存点即当前文本。
+		s.savedHash = sessionTextHash(s.text)
+		s.savedEmpty = strings.TrimSpace(s.text) == ""
+		s.dirty = false
 	}
 }
 
@@ -67,7 +94,7 @@ func (d *nativeWindow) promptCloneTable(s *session, n *explorerNode) {
 	dialect := d.nodeDialect(n)
 	defaultName := n.entry.Name + "_bak_" + time.Now().Format("20060102")
 	preview := strings.Join(sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, defaultName, true), "\n")
-	d.showModal(modalInput, "复制 / 备份表", d.nodeContextLabel(n)+" · 源表 "+n.entry.Name,
+	d.showModal(modalInput, "复制 / 备份表", d.modalContextPill(n)+" · 源表 "+n.entry.Name,
 		defaultName, "同时复制表数据", true, preview, "", "立即执行", func(value string, checked bool) {
 			name := strings.TrimSpace(value)
 			if name == "" {
@@ -79,7 +106,15 @@ func (d *nativeWindow) promptCloneTable(s *session, n *explorerNode) {
 			d.refreshNodeParent(n)
 		})
 	if d.modal.open {
+		d.modal.validateIdent = true
 		d.modal.altLabel = "仅生成 SQL"
+		d.modal.previewFor = func(value string) string {
+			name := strings.TrimSpace(value)
+			if name == "" {
+				name = defaultName
+			}
+			return strings.Join(sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, name, d.modal.checked), "\n")
+		}
 		d.modal.onAlt = func(value string) {
 			name := strings.TrimSpace(value)
 			if name == "" {
@@ -97,7 +132,7 @@ func (d *nativeWindow) promptRenameTable(s *session, n *explorerNode) {
 	}
 	dialect := d.nodeDialect(n)
 	preview := sqlident.RenameSQL(dialect, n.entry.Schema, n.entry.Name, n.entry.Name)
-	d.showModal(modalInput, "重命名表", d.nodeContextLabel(n)+" · 当前表 "+n.entry.Name,
+	d.showModal(modalInput, "重命名表", d.modalContextPill(n)+" · 当前表 "+n.entry.Name,
 		n.entry.Name, "", false, preview, "", "执行重命名", func(value string, _ bool) {
 			name := strings.TrimSpace(value)
 			if name == "" || name == n.entry.Name {
@@ -108,6 +143,16 @@ func (d *nativeWindow) promptRenameTable(s *session, n *explorerNode) {
 			d.setToast("已重命名 " + n.entry.Name + " → " + name)
 			d.refreshNodeParent(n)
 		})
+	if d.modal.open {
+		d.modal.validateIdent = true
+		d.modal.previewFor = func(value string) string {
+			name := strings.TrimSpace(value)
+			if name == "" {
+				name = n.entry.Name
+			}
+			return sqlident.RenameSQL(dialect, n.entry.Schema, n.entry.Name, name)
+		}
+	}
 }
 
 func (d *nativeWindow) promptTruncateTable(s *session, n *explorerNode) {
@@ -158,7 +203,7 @@ func (d *nativeWindow) promptDropObject(s *session, n *explorerNode, kind string
 func (d *nativeWindow) promptCreateDatabase(s *session, n *explorerNode) {
 	dialect := d.nodeDialect(n)
 	sql := sqlident.CreateDatabaseSQL(dialect, "new_database")
-	d.showModal(modalInput, "新建数据库", d.nodeContextLabel(n), "new_database", "", false, sql, "", "创建", func(value string, _ bool) {
+	d.showModal(modalInput, "新建数据库", d.modalContextPill(n), "new_database", "", false, sql, "", "创建", func(value string, _ bool) {
 		name := strings.TrimSpace(value)
 		if name == "" {
 			d.setToast("请输入数据库名")
@@ -168,6 +213,16 @@ func (d *nativeWindow) promptCreateDatabase(s *session, n *explorerNode) {
 		d.setToast("已创建数据库 " + name)
 		d.loadExplorer(s, n, 0, "")
 	})
+	if d.modal.open {
+		d.modal.validateIdent = true
+		d.modal.previewFor = func(value string) string {
+			name := strings.TrimSpace(value)
+			if name == "" {
+				name = "new_database"
+			}
+			return sqlident.CreateDatabaseSQL(dialect, name)
+		}
+	}
 }
 
 func (d *nativeWindow) promptCreateTable(s *session, n *explorerNode) {
@@ -175,7 +230,7 @@ func (d *nativeWindow) promptCreateTable(s *session, n *explorerNode) {
 	name := "new_table"
 	schema := n.entry.Schema
 	preview := sqlident.CreateTableTemplateSQL(dialect, schema, name)
-	d.showModal(modalInput, "新建表", d.nodeContextLabel(n), name, "", false, preview, "", "生成 SQL", func(value string, _ bool) {
+	d.showModal(modalInput, "新建表", d.modalContextPill(n), name, "", false, preview, "", "生成 SQL", func(value string, _ bool) {
 		table := strings.TrimSpace(value)
 		if table == "" {
 			d.setToast("请输入表名")
@@ -183,21 +238,55 @@ func (d *nativeWindow) promptCreateTable(s *session, n *explorerNode) {
 		}
 		d.runMaintenance(n, "新建表 "+table, sqlident.CreateTableTemplateSQL(dialect, schema, table), false)
 	})
+	if d.modal.open {
+		d.modal.validateIdent = true
+		d.modal.previewFor = func(value string) string {
+			table := strings.TrimSpace(value)
+			if table == "" {
+				table = name
+			}
+			return sqlident.CreateTableTemplateSQL(dialect, schema, table)
+		}
+	}
 }
 
 func (d *nativeWindow) createObjectTemplate(s *session, n *explorerNode, kind string) {
+	d.promptCreateObject(s, n, kind)
+}
+
+func (d *nativeWindow) promptCreateObject(s *session, n *explorerNode, kind string) {
 	dialect := d.nodeDialect(n)
-	name := "new_" + kind
-	var sql string
+	label, name := "新建视图", "new_view"
 	switch kind {
-	case "view":
-		sql = sqlident.CreateViewTemplateSQL(dialect, n.entry.Schema, name, n.entry.Name, nil)
 	case "procedure":
-		sql = sqlident.CreateRoutineTemplateSQL(dialect, "procedure", n.entry.Schema, name)
-	default:
-		sql = sqlident.CreateRoutineTemplateSQL(dialect, "function", n.entry.Schema, name)
+		label, name = "新建存储过程", "new_procedure"
+	case "function":
+		label, name = "新建函数", "new_function"
 	}
-	d.runMaintenance(n, "新建"+kind, sql, false)
+	template := func(object string) string {
+		if kind == "view" {
+			return sqlident.CreateViewTemplateSQL(dialect, n.entry.Schema, object, n.entry.Name, nil)
+		}
+		return sqlident.CreateRoutineTemplateSQL(dialect, kind, n.entry.Schema, object)
+	}
+	d.showModal(modalInput, label, d.modalContextPill(n), name, "", false, template(name), "", "生成 SQL", func(value string, _ bool) {
+		object := strings.TrimSpace(value)
+		if object == "" {
+			d.setToast("请输入对象名称")
+			return
+		}
+		d.runMaintenance(n, label+" "+object, template(object), false)
+	})
+	if d.modal.open {
+		d.modal.validateIdent = true
+		d.modal.previewFor = func(value string) string {
+			object := strings.TrimSpace(value)
+			if object == "" {
+				object = name
+			}
+			return template(object)
+		}
+	}
 }
 
 var _ = browse.ExplorerTable

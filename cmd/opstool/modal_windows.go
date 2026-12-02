@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/core/datatransfer"
@@ -29,7 +30,14 @@ const (
 
 type modalDialog struct {
 	hwnd                     uintptr
+	backdrop                 uintptr
 	edit                     uintptr
+	editRect                 wapi.RECT
+	editFocused              bool
+	width, height            int32
+	closeRect                wapi.RECT
+	pressed                  int
+	validateIdent            bool
 	open                     bool
 	kind                     modalKind
 	title                    string
@@ -48,6 +56,9 @@ type modalDialog struct {
 	onAlt                    func(value string)
 	require                  string
 	onOK                     func(value string, checked bool)
+	previewFor               func(value string) string
+	previewFont              uintptr
+	previewFontKey           string
 	searchHits               []searchHit
 	searchSel                int
 	searchBusy               bool
@@ -55,7 +66,10 @@ type modalDialog struct {
 	searchTimer              *time.Timer
 	searchRects              []wapi.RECT
 	searchFilters            [3]bool
-	chipRects                [3]wapi.RECT
+	searchAll                bool
+	searchScroll             int
+	searchBar                SlimScrollBarCore
+	chipRects                [4]wapi.RECT
 	wizardTypeRects          []wapi.RECT
 	wizardTargets            []string
 	wizardRename             int
@@ -112,13 +126,15 @@ type modalDialog struct {
 }
 
 var (
-	comctl32     = windows.NewLazySystemDLL("comctl32.dll")
-	editSubclass = comctl32.NewProc("SetWindowSubclass")
-	defSubclass  = comctl32.NewProc("DefSubclassProc")
-	modalOwners  sync.Map
-	modalClass   = "OpsToolModalV27"
-	modalOnce    sync.Once
-	modalOK      bool
+	comctl32           = windows.NewLazySystemDLL("comctl32.dll")
+	editSubclass       = comctl32.NewProc("SetWindowSubclass")
+	defSubclass        = comctl32.NewProc("DefSubclassProc")
+	modalOwners        sync.Map
+	modalClass         = "OpsToolModalV27"
+	modalBackdropClass = "OpsToolModalBackdropV1"
+	modalOnce          sync.Once
+	modalOK            bool
+	modalBackdropOK    bool
 )
 
 func ensureModalClass(instance uintptr) bool {
@@ -134,8 +150,48 @@ func ensureModalClass(instance uintptr) bool {
 		if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
 			modalOK = true
 		}
+		backdropName, err := windows.UTF16PtrFromString(modalBackdropClass)
+		if err == nil {
+			bwc := wapi.WNDCLASSEX{CbSize: uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})), Style: 0,
+				HbrBackground: 0,
+				LpfnWndProc:   syscall.NewCallback(modalBackdropProc), HInstance: instance,
+				LpszClassName: uintptr(unsafe.Pointer(backdropName))}
+			if atom, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&bwc))); atom != 0 {
+				modalBackdropOK = true
+			}
+		}
 	})
 	return modalOK
+}
+
+// modalBackdropProc 只承载遮罩与投影；卡片和原生 EDIT 在独立窗口，文字不受分层影响。
+func modalBackdropProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := modalOwners.Load(hwnd); ok {
+		d, _ = v.(*nativeWindow)
+	}
+	switch msg {
+	case 0x0014: // WM_ERASEBKGND
+		return 1
+	case 0x000F: // WM_PAINT
+		return 0
+	case 0x0202: // WM_LBUTTONUP：点击遮罩关闭
+		if d != nil {
+			d.closeModal()
+			return 0
+		}
+		return 0
+	case 0x0010: // WM_CLOSE
+		if d != nil {
+			d.closeModal()
+			return 0
+		}
+	case 0x0002: // WM_DESTROY
+		releasePopupBuffer(hwnd)
+		return 0
+	}
+	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
+	return ret
 }
 
 func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLabel string, checked bool, preview, require, okLabel string, onOK func(string, bool)) {
@@ -143,13 +199,15 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		return
 	}
 	d.closeModal()
-	width := d.px(460)
-	height := d.px(300)
+	if d.settingsDlg.open {
+		d.closeSettings(true)
+	}
+	width, height := d.px(500), d.px(400)
 	if kind == modalStrong {
-		height = d.px(330)
+		width, height = d.px(480), d.px(360)
 	}
 	if kind == modalSearch {
-		width, height = d.px(760), d.px(520)
+		width, height = d.px(640), d.px(480)
 	}
 	if kind == modalProgress {
 		width, height = d.px(560), d.px(320)
@@ -160,19 +218,53 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalExport {
 		width, height = d.px(480), d.px(560)
 	}
-	var main wapi.RECT
-	wapi.GetWindowRect(d.hwnd, &main)
-	x := main.Left + (main.Right-main.Left-width)/2
-	y := main.Top + (main.Bottom-main.Top-height)/2
-	hwnd := wapi.CreateWindowEx(0x00000008|0x00000080, modalClass, "", 0x80000000|0x04000000,
+	var client wapi.RECT
+	wapi.GetClientRect(d.hwnd, &client)
+	var origin wapi.POINT
+	wapi.ClientToScreen(d.hwnd, &origin)
+	cw, ch := client.Right, client.Bottom
+	if cw <= 0 || ch <= 0 {
+		return
+	}
+	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
+	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
+	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
+		0x80000000, origin.X, origin.Y, cw, ch, d.hwnd, 0, d.instance, 0)
+	if backdrop != 0 {
+		modalOwners.Store(backdrop, d)
+		if buf := popupBackBuffer(backdrop, cw, ch); buf != nil {
+			pixels := popupPixels(buf)
+			copy(pixels, settingsShadowOverlay(cardLocal, cw, ch, d.px(10), d.dpi, d.app.theme.dark))
+			// 卡片先在遮罩层画一层同色底，卡片窗口首帧未绘制时也不会露出主窗。
+			cardFill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
+			for yy := cardLocal.Top; yy < cardLocal.Bottom; yy++ {
+				for xx := cardLocal.Left; xx < cardLocal.Right; xx++ {
+					if insideRoundRect(cardLocal, xx, yy, d.px(10)) {
+						pixels[yy*cw+xx] = cardFill
+					}
+				}
+			}
+			dst := wapi.POINT{X: origin.X, Y: origin.Y}
+			size := settingsSize{CX: cw, CY: ch}
+			src := wapi.POINT{}
+			blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
+			settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
+				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+		}
+	}
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", 0x80000000|0x04000000,
 		x, y, width, height, d.hwnd, 0, d.instance, 0)
 	if hwnd == 0 {
+		if backdrop != 0 {
+			modalOwners.Delete(backdrop)
+			destroyWindowW.Call(backdrop)
+		}
 		return
 	}
 	module := wapi.GetModuleHandleW("")
-	editY := int32(d.px(104))
+	editY := int32(d.px(108))
 	if kind == modalSearch {
-		editY = d.px(74)
+		editY = d.px(82)
 	}
 	if kind == modalWizard {
 		editY = d.px(150)
@@ -180,18 +272,23 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if kind == modalExport {
 		editY = d.px(150)
 	}
-	edit := wapi.CreateWindowEx(0x00000200 /*WS_EX_CLIENTEDGE*/, "EDIT", "",
-		0x50000000|0x0004 /*WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL*/, d.px(24), editY,
-		width-d.px(48), d.px(28), hwnd, 0, module, 0)
+	editRect := box(d.px(24), editY, width-d.px(48), d.px(30))
+	editPos := box(editRect.Left+d.px(2), editRect.Top+d.px(2), editRect.Right-editRect.Left-d.px(4), editRect.Bottom-editRect.Top-d.px(4))
+	edit := wapi.CreateWindowEx(0, "EDIT", "",
+		modalEditStyle() /*WS_CHILD|ES_AUTOHSCROLL*/, editPos.Left, editPos.Top,
+		editPos.Right-editPos.Left, editPos.Bottom-editPos.Top, hwnd, 0, module, 0)
 	if edit != 0 {
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value))))
 		wapi.SendMessageW(edit, 0x00B1, 0, ^uintptr(0))
 	}
-	d.modal = modalDialog{hwnd: hwnd, edit: edit, open: true, kind: kind, title: title, subtitle: subtitle,
-		checkLabel: checkLabel, checked: checked, preview: preview, require: require, okLabel: okLabel, onOK: onOK}
+	d.modal = modalDialog{hwnd: hwnd, backdrop: backdrop, edit: edit, editRect: editRect,
+		width: width, height: height, open: true, kind: kind, title: title, subtitle: subtitle,
+		checkLabel: checkLabel, checked: checked, preview: preview, require: require, okLabel: okLabel, onOK: onOK,
+		pressed: -1, hover: -1}
 	if kind == modalSearch {
 		d.modal.okLabel = "打开"
 		d.modal.searchFilters = [3]bool{true, true, true}
+		d.modal.searchAll = true
 	}
 	if kind == modalWizard {
 		d.modal.wizardTx = true
@@ -200,22 +297,45 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	}
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
+	enableWindow.Call(d.hwnd, 0)
+	if backdrop != 0 {
+		showWindowNative.Call(backdrop, 4) // SW_SHOWNOACTIVATE
+	}
 	showWindowNative.Call(hwnd, 5)
+	wapi.UpdateWindow(hwnd)
 	if edit != 0 {
 		editSubclass.Call(edit, syscall.NewCallback(modalEditProc), 1, hwnd)
+		showWindowNative.Call(edit, 5)
 		wapi.SetFocus(edit)
 	}
-	invalidate(hwnd)
+	wapi.SetForegroundWindow(hwnd)
 }
 
 func mustUTF16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
 
+func modalWindowExStyle() xcc.WS_EX_ { return xcc.WS_EX_(0x02000000 | 0x00000080) } // WS_EX_COMPOSITED|TOOLWINDOW
+func modalEditStyle() xcc.WS_        { return xcc.WS_(0x40000000 | 0x0004) }
+
 func (d *nativeWindow) closeModal() {
 	if d.modal.hwnd != 0 {
-		hwnd := d.modal.hwnd
+		hwnd, backdrop := d.modal.hwnd, d.modal.backdrop
+		if d.modal.previewFont != 0 {
+			deleteObject.Call(d.modal.previewFont)
+		}
 		d.modal = modalDialog{}
-		modalOwners.Delete(hwnd)
-		compPostMessage.Call(hwnd, 0x0010, 0, 0)
+		if hwnd != 0 {
+			modalOwners.Delete(hwnd)
+			destroyWindowW.Call(hwnd)
+			releasePopupBuffer(hwnd)
+		}
+		if backdrop != 0 {
+			modalOwners.Delete(backdrop)
+			destroyWindowW.Call(backdrop)
+			releasePopupBuffer(backdrop)
+		}
+		if d.hwnd != 0 {
+			enableWindow.Call(d.hwnd, 1)
+		}
 	}
 }
 
@@ -232,43 +352,112 @@ func (d *nativeWindow) modalValue() string {
 	return windows.UTF16ToString(buf)
 }
 
+func (d *nativeWindow) modalSQLPreviewFont() uintptr {
+	m := &d.modal
+	face, _ := ResolveEditorPreviewFont(d.app.settings)
+	key := fmt.Sprintf("%s|%d|%d", face, d.app.settings.EditorFontSize, d.dpi)
+	if m.previewFont != 0 && m.previewFontKey == key {
+		return m.previewFont
+	}
+	if m.previewFont != 0 {
+		deleteObject.Call(m.previewFont)
+		m.previewFont = 0
+	}
+	m.previewFont = makeFaceFont(face, int32(d.app.settings.EditorFontSize), 400, d.dpi)
+	m.previewFontKey = key
+	if m.previewFont == 0 {
+		return d.painter.tableMono
+	}
+	return m.previewFont
+}
+
 func (d *nativeWindow) paintModal(dc uintptr) {
 	m := &d.modal
 	if !m.open {
 		return
 	}
 	p, pal, px := d.painter, d.ws(), d.px
-	r := box(0, 0, d.px(460), d.px(300))
-	if m.kind == modalStrong {
-		r = box(0, 0, d.px(460), d.px(330))
-	}
-	if m.kind == modalSearch {
-		r = box(0, 0, d.px(760), d.px(520))
-	}
+	r := box(0, 0, m.width, m.height)
 	p.fillRect(dc, r, pal.Surface)
 	aaFillRoundRect(dc, p, r, px(10), pal.Surface)
 	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
-	p.textLeft(dc, box(px(24), px(18), r.Right-px(48), px(24)), p.panelTitle, pal.Text, m.title)
-	p.textLeft(dc, box(px(24), px(48), r.Right-px(48), px(20)), p.status, pal.Text3, m.subtitle)
-	if m.kind != modalSearch {
-		p.textLeft(dc, box(px(24), px(80), r.Right-px(48), px(18)), p.status, pal.Text2, "对象名称")
+
+	// 统一 28×28 关闭按钮。
+	m.closeRect = box(r.Right-px(38), px(14), px(28), px(28))
+	if m.hover == 3 {
+		aaFillRoundRect(dc, p, m.closeRect, px(7), blendColor(pal.Surface, pal.Text, 0.08))
+	}
+	xr := box(m.closeRect.Left+px(9), m.closeRect.Top+px(9), px(10), px(10))
+	closeInk := pal.Text3
+	if m.hover == 3 {
+		closeInk = pal.Text
+	}
+	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, closeInk, 1.3)
+	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, closeInk, 1.3)
+
+	switch m.kind {
+	case modalSearch:
+		d.paintSearch(dc, r, p, pal, px)
+		d.paintFlatEdit(dc, m.editRect, pal)
+		return
+	case modalWizard:
+		d.paintWizard(dc, r, p, pal, px)
+		return
+	case modalExport:
+		d.paintExportDialog(dc, r, p, pal, px)
+		return
+	}
+
+	p.textLeft(dc, box(px(24), px(16), r.Right-px(64), px(24)), p.panelTitle, pal.Text, m.title)
+	// 环境胶囊：subtitle 可为 “1 · IcsHis6 / dbo · SQL Server”。
+	pillW := min(r.Right-px(72), textWidth(dc, p.status, m.subtitle)+px(20))
+	pill := box(px(24), px(46), pillW, px(24))
+	aaFillRoundRect(dc, p, pill, px(12), pal.Surface2)
+	aaStrokeRoundRect(dc, p, pill, px(12), pal.Border, 1)
+	p.textLeft(dc, box(pill.Left+px(10), pill.Top, pill.Right-pill.Left-px(20), pill.Bottom-pill.Top), p.status, pal.Text2, m.subtitle)
+
+	d.paintFlatEdit(dc, m.editRect, pal)
+	p.textLeft(dc, box(px(24), m.editRect.Top-px(20), r.Right-px(48), px(18)), p.status, pal.Text2, "对象名称")
+	nameErr := ""
+	if m.validateIdent {
+		nameErr = modalIdentError(d.modalValue())
+		if nameErr != "" {
+			p.textLeft(dc, box(px(24), m.editRect.Bottom+px(4), r.Right-px(48), px(16)), p.status, pal.RedHard, nameErr)
+		}
+	}
+	y := m.editRect.Bottom + px(16)
+	if nameErr != "" {
+		y += px(16)
 	}
 	if m.checkLabel != "" {
-		m.checkRect = box(px(24), px(144), r.Right-px(48), px(22))
-		boxR := box(px(24), px(148), px(14), px(14))
+		m.checkRect = box(px(24), y, r.Right-px(48), px(22))
+		boxR := box(px(24), y+px(4), px(14), px(14))
 		aaStrokeRoundRect(dc, p, boxR, px(3), pal.BorderStrong, 1)
 		if m.checked {
 			aaFillRoundRect(dc, p, box(boxR.Left+px(3), boxR.Top+px(3), px(8), px(8)), px(2), pal.Accent)
 		}
-		p.textLeft(dc, box(px(46), px(144), r.Right-px(70), px(22)), p.body, pal.Text2, m.checkLabel)
-	}
-	if m.preview != "" {
-		py := px(174)
-		p.roundRect(dc, box(px(20), py, r.Right-px(40), px(74)), px(6), blendColor(pal.Surface, pal.Text3, 0.06))
-		p.textLeft(dc, box(px(28), py+px(6), r.Right-px(56), px(18)), p.status, pal.Text3, "即将执行")
-		p.textLeft(dc, box(px(28), py+px(26), r.Right-px(56), px(40)), p.tableMono, pal.Text2, truncateStr(m.preview, 90))
+		p.textLeft(dc, box(px(46), y, r.Right-px(70), px(22)), p.body, pal.Text2, m.checkLabel)
+		y += px(34)
 	}
 	btnY := r.Bottom - px(52)
+	drawCrispHLine(p, dc, 0, btnY-px(12), r.Right, pal.Border)
+	if m.preview != "" {
+		py := min(y, r.Bottom-px(142))
+		if m.kind == modalStrong {
+			py = min(y+px(20), r.Bottom-px(142))
+		}
+		previewH := min(px(150), btnY-py-px(16))
+		if previewH < px(64) {
+			previewH = px(64)
+		}
+		p.roundRect(dc, box(px(20), py, r.Right-px(40), previewH), px(6), blendColor(pal.Surface, pal.Text3, 0.06))
+		heading := "即将执行"
+		if m.okLabel == "生成 SQL" {
+			heading = "SQL 预览（打开至新标签，不立即执行）"
+		}
+		p.textLeft(dc, box(px(28), py+px(6), r.Right-px(56), px(18)), p.status, pal.Text3, heading)
+		p.textWrapped(dc, box(px(28), py+px(26), r.Right-px(56), previewH-px(30)), d.modalSQLPreviewFont(), pal.Text2, m.preview)
+	}
 	m.okRect = box(r.Right-px(24)-px(120), btnY, px(120), px(34))
 	m.noRect = box(m.okRect.Left-px(10)-px(88), btnY, px(88), px(34))
 	if m.altLabel != "" {
@@ -293,6 +482,12 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 			okColor = blendColor(pal.RedHard, pal.Surface, 0.55)
 		}
 	}
+	if m.validateIdent && nameErr != "" {
+		enabled = false
+	}
+	if !enabled {
+		okColor = blendColor(pal.Accent, pal.Surface, 0.55)
+	}
 	if m.hover == 1 && enabled {
 		okColor = blendColor(okColor, pal.Surface, 0.12)
 	}
@@ -305,7 +500,78 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 			hint = "名称匹配，可以执行"
 			ink = rgb(0x16, 0xA3, 0x4A)
 		}
-		p.textLeft(dc, box(px(24), btnY-px(24), r.Right-px(48), px(20)), p.status, ink, hint)
+		p.textLeft(dc, box(px(24), m.editRect.Bottom+px(4), r.Right-px(48), px(20)), p.status, ink, hint)
+	}
+}
+
+func (d *nativeWindow) paintFlatEdit(dc uintptr, r wapi.RECT, pal wsPalette) {
+	p, px := d.painter, d.px
+	fill := pal.Surface
+	if d.app.theme.dark {
+		fill = rgb(0x0F, 0x17, 0x2A)
+	}
+	aaFillRoundRect(dc, p, r, px(6), fill)
+	border, width := pal.BorderStrong, int32(1)
+	if d.modal.editFocused {
+		// 2px AccentSoft 外聚焦环 + 1.5px Accent 内边框。
+		aaStrokeRoundRect(dc, p, box(r.Left-px(2), r.Top-px(2), r.Right-r.Left+px(4), r.Bottom-r.Top+px(4)),
+			px(8), pal.AccentSoft, 2)
+		border, width = pal.Accent, max32(2, px(1))
+	}
+	aaStrokeRoundRect(dc, p, r, px(6), border, width)
+}
+
+func modalIdentError(name string) string {
+	n := strings.TrimSpace(name)
+	if n == "" {
+		return "对象名称不能为空"
+	}
+	if len([]rune(n)) > 63 {
+		return "对象名称过长（最多 63 个字符）"
+	}
+	for _, r := range n {
+		if r == '\n' || r == '\r' || r == '\t' || r == '[' || r == ']' || r == '"' || r == '`' {
+			return "对象名称不能包含 [ ] \" ` 或换行"
+		}
+	}
+	return ""
+}
+
+func (d *nativeWindow) modalButtonAt(x, y int32) int {
+	m := &d.modal
+	if inside(m.closeRect, x, y) {
+		return 3
+	}
+	if m.kind == modalWizard || m.kind == modalExport {
+		return -1
+	}
+	if inside(m.okRect, x, y) {
+		return 1
+	}
+	if inside(m.noRect, x, y) {
+		return 0
+	}
+	if m.altLabel != "" && inside(m.altRect, x, y) {
+		return 2
+	}
+	return -1
+}
+
+func (d *nativeWindow) modalButtonActivate(button int) {
+	switch button {
+	case 0:
+		d.closeModal()
+	case 1:
+		d.modalAccept()
+	case 2:
+		if d.modal.onAlt != nil {
+			alt := d.modal.onAlt
+			value := d.modalValue()
+			d.closeModal()
+			alt(value)
+		}
+	case 3:
+		d.closeModal()
 	}
 }
 
@@ -321,7 +587,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			pal := d.ws()
 			setTextColor.Call(wParam, colorRef(pal.Text))
-			gdiSetBkColor.Call(wParam, colorRef(pal.Bg))
+			gdiSetBkColor.Call(wParam, colorRef(pal.Surface))
 			return d.modalEditBrush()
 		}
 	case 0x000F:
@@ -335,7 +601,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		dc, _, _ := compBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		if dc != 0 && d != nil {
-			popupPaintBuffered(hwnd, dc, d.px(460), d.px(330), func(mem uintptr) { d.paintModal(mem) })
+			popupPaintBuffered(hwnd, dc, d.modal.width, d.modal.height, func(mem uintptr) { d.paintModal(mem) })
 		}
 		compEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
@@ -343,7 +609,9 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			hover := -1
-			if d.modal.kind == modalProgress {
+			if inside(d.modal.closeRect, x, y) {
+				hover = 3
+			} else if d.modal.kind == modalProgress {
 				if inside(d.modal.noRect, x, y) {
 					hover = 0
 				}
@@ -360,9 +628,32 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 		return 0
+	case 0x0201: // WM_LBUTTONDOWN：按钮按下捕获，防止 EDIT 失焦吞掉抬起来
+		if d != nil {
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if b := d.modalButtonAt(x, y); b >= 0 {
+				d.modal.pressed = b
+				setCapture.Call(hwnd)
+				return 0
+			}
+		}
+		return 0
 	case 0x0202:
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.modal.pressed >= 0 {
+				pressed := d.modal.pressed
+				d.modal.pressed = -1
+				releaseCapture.Call()
+				if d.modalButtonAt(x, y) == pressed {
+					d.modalButtonActivate(pressed)
+				}
+				return 0
+			}
+			if inside(d.modal.closeRect, x, y) {
+				d.closeModal()
+				return 0
+			}
 			if d.modal.kind == modalExport {
 				d.handleExportDialogClick(x, y)
 				return 0
@@ -489,12 +780,30 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 			if d.modal.kind == modalSearch {
 				for i, chip := range d.modal.chipRects {
-					if inside(chip, x, y) {
-						d.modal.searchFilters[i] = !d.modal.searchFilters[i]
-						d.runGlobalSearch()
-						invalidatePopup(hwnd, nil)
-						return 0
+					if chip == (wapi.RECT{}) || !inside(chip, x, y) {
+						continue
 					}
+					if i == 0 {
+						d.modal.searchAll = !d.modal.searchAll
+						if d.modal.searchAll {
+							d.modal.searchFilters = [3]bool{true, true, true}
+						}
+					} else {
+						if d.modal.searchAll {
+							d.modal.searchAll = false
+							d.modal.searchFilters = [3]bool{}
+							d.modal.searchFilters[i-1] = true
+						} else {
+							d.modal.searchFilters[i-1] = !d.modal.searchFilters[i-1]
+							if !d.modal.searchFilters[0] && !d.modal.searchFilters[1] && !d.modal.searchFilters[2] {
+								d.modal.searchAll = true
+								d.modal.searchFilters = [3]bool{true, true, true}
+							}
+						}
+					}
+					d.runGlobalSearch()
+					invalidatePopup(hwnd, nil)
+					return 0
 				}
 				for i, rect := range d.modal.searchRects {
 					if inside(rect, x, y) {
@@ -532,7 +841,17 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 		return 0
-	case 0x020A: // WM_MOUSEWHEEL：向导预览滚动
+	case 0x020A: // WM_MOUSEWHEEL：向导预览/搜索结果滚动
+		if d != nil && d.modal.open && d.modal.kind == modalSearch {
+			delta := int32(int16(uint16(wParam >> 16)))
+			step := 3
+			if delta > 0 {
+				step = -3
+			}
+			d.modal.searchScroll = max(0, d.modal.searchScroll+step)
+			invalidatePopup(hwnd, nil)
+			return 0
+		}
 		if d != nil && d.modal.open && d.modal.kind == modalWizard && d.modal.wizardStep == 0 {
 			delta := int32(int16(uint16(wParam >> 16)))
 			step := -3
@@ -550,6 +869,22 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			invalidatePopup(hwnd, nil)
 			return 0
 		}
+	case 0x0100: // WM_KEYDOWN：无 EDIT 焦点时仍可用 Esc/Enter
+		if d != nil {
+			switch wParam {
+			case vkEscape:
+				d.closeModal()
+				return 0
+			case vkReturn:
+				d.modalAccept()
+				return 0
+			}
+		}
+	case 0x0010: // WM_CLOSE
+		if d != nil {
+			d.closeModal()
+			return 0
+		}
 	case 0x0002:
 		releasePopupBuffer(hwnd)
 		return 0
@@ -559,6 +894,14 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 }
 
 func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
+	if msg == 0x0007 || msg == 0x0008 { // WM_SETFOCUS / WM_KILLFOCUS
+		if d, ok := modalOwners.Load(ref); ok {
+			if nw, _ := d.(*nativeWindow); nw != nil {
+				nw.modal.editFocused = msg == 0x0007
+				invalidatePopup(nw.modal.hwnd, nil)
+			}
+		}
+	}
 	if msg == 0x0100 {
 		switch wParam {
 		case 0x0D:
@@ -583,27 +926,46 @@ func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 				if nw.modal.kind == modalSearch {
 					nw.scheduleGlobalSearch()
 				} else {
-					invalidatePopup(nw.modal.hwnd, nil)
+					if nw.modal.previewFor != nil {
+						nw.postToUI(func() {
+							if nw.modal.open && nw.modal.previewFor != nil {
+								nw.modal.preview = nw.modal.previewFor(nw.modalValue())
+								invalidatePopup(nw.modal.hwnd, nil)
+							}
+						})
+					} else {
+						invalidatePopup(nw.modal.hwnd, nil)
+					}
 				}
 			}
 		}
 	}
 	if msg == 0x0100 { // WM_KEYDOWN：搜索列表上下/回车
 		if d, ok := modalOwners.Load(ref); ok {
-			if nw, _ := d.(*nativeWindow); nw != nil && nw.modal.kind == modalSearch {
-				switch wParam {
-				case 0x26:
-					if nw.modal.searchSel > 0 {
-						nw.modal.searchSel--
-						invalidatePopup(nw.modal.hwnd, nil)
+			if nw, _ := d.(*nativeWindow); nw != nil {
+				if (wParam == 0x08 || wParam == 0x2E) && nw.modal.previewFor != nil {
+					nw.postToUI(func() {
+						if nw.modal.open && nw.modal.previewFor != nil {
+							nw.modal.preview = nw.modal.previewFor(nw.modalValue())
+							invalidatePopup(nw.modal.hwnd, nil)
+						}
+					})
+				}
+				if nw.modal.kind == modalSearch {
+					switch wParam {
+					case 0x26:
+						if nw.modal.searchSel > 0 {
+							nw.modal.searchSel--
+							invalidatePopup(nw.modal.hwnd, nil)
+						}
+						return 0
+					case 0x28:
+						if nw.modal.searchSel < len(nw.modal.searchHits)-1 {
+							nw.modal.searchSel++
+							invalidatePopup(nw.modal.hwnd, nil)
+						}
+						return 0
 					}
-					return 0
-				case 0x28:
-					if nw.modal.searchSel < len(nw.modal.searchHits)-1 {
-						nw.modal.searchSel++
-						invalidatePopup(nw.modal.hwnd, nil)
-					}
-					return 0
 				}
 			}
 		}
@@ -620,6 +982,11 @@ func (d *nativeWindow) modalAccept() {
 	value := d.modalValue()
 	if m.kind == modalStrong && !strongNameMatches(value, m.require) {
 		return
+	}
+	if m.validateIdent {
+		if err := modalIdentError(value); err != "" {
+			return
+		}
 	}
 	if m.kind == modalSearch {
 		if m.searchSel >= 0 && m.searchSel < len(m.searchHits) {
