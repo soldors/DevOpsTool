@@ -2,6 +2,44 @@
 
 日期：2026-12-02（Asia/Shanghai）
 
+## 0. 主线推进后的设置重构合流（2026-12-02）
+
+主线在本轮期间从 `a9a6ec7c` 推进到 `77ac2e6e`（`523659de` Add persistent native workbench settings、`77ac2e6e` Keep settings on the workbench monitor）。原报告的基线因此失效，已按新主线重做冲突与验收对照。
+
+| 项 | 值 |
+| --- | --- |
+| 新主线基线 | `77ac2e6e7a8818bab64bbeeb6bb9a4e638b3969d`（main） |
+| 设置重构提交 | `b358ef6f` Refactor settings modal and accent system |
+| 新合流提交 | `795ff50e` Merge commit `77ac2e6e` into `codex/deepseek-sql-phase-integration` |
+| HY4 候选 | `795ff50e` |
+| HY4 报告 | `artifacts/hy4/compare-main-77ac2e6e-rerun/report.json` |
+| HY4 结论 | `GATE exit=0`；commonFail=0、commonHang=0、candOnly=0、baseOnly=0、notRun=0、unstable=0 |
+
+### 0.1 冲突处理
+
+- 主线 `523659de` 自带一套 6 分区设置窗（`settings_window_windows.go`）和偏好测试（`settings_windows_test.go`）。该实现保存即关闭、无全窗遮罩、使用选择行而非 Toggle、没有应用/取消快照语义，与本次 5 页实时预览重构不相容；合流时由新实现取代，两个旧文件不进入候选。
+- 主线的非设置窗口能力保留为只读兼容层 `settings_preferences_windows.go`：结果/历史行高、SSH 终端字体与高亮、对象树分页选择仍可读取；真正的持久化统一写入 `AppSettings` / `%APPDATA%\OpsTool\settings.json`，避免双模型双写。
+- 对象树分页新增 `ExplorerPage` 字段并持久化；主线的 50/100/200/500/全部选择继续可用。
+- `nativeWindow` 冲突保留 `settingsDlg`、`baseDPI`、`settingsModalDirty`、`sshPreferenceFont`；主线 `settingsWindow`/`prefs` 字段不恢复。
+- `theme_windows.go` 删除主线 `themeWithAccent` 的硬编码蓝/青 token，统一走 `newThemeAccent` + `Accent*` 六令牌。
+- `internal/editor` 冲突保留 `Options`/`SetEditorOptions` 与 `accentCaret`/`accentSelBack`；主线 `SetPreferences` 不恢复。
+- `-open settings` 保留；`-smoke` 时跳过打开设置，避免自检的 SQL 补全焦点被设置窗口抢占。
+- README 改为 5 页设置、实时预览、`%APPDATA%\OpsTool\settings.json` 与新版按钮语义。
+
+### 0.2 验收
+
+| 场景 | 证据 | 结果 |
+| --- | --- | --- |
+| 仓库全量（串行） | `go test ./... -p 1`，2026-12-02 | PASS |
+| 静态检查 | `go vet ./...` | exit 0 |
+| HY4 候选/基线 | 1290 / 1283 个测试；首轮基线 chunk 29 发生 wall-timeout，提升到 `GoTestTimeoutSec=180`、`WallTimeoutSec=240` 后重跑 | `GATE exit=0` |
+| 双架构构建 | x64 `D61CDEC382807C8238F48A76B9A1ACEDB1008201D891172AA66DE963B3FF54E1`；x86 `4A8C4C8153FDFAC0EAA02D4C8CF30F61264BD248E8AAE3402F2DD45EF71865BD` | PASS |
+| GDI Smoke | x64/x86 `-smoke -render gdi` | 均 exit 0 |
+| 设置真实窗口 | `GLM_SETTINGS_WINDOW=1 go test -run TestSettingsModalRealWindow` | PASS |
+| 设置 5 页截图 | `GLM_SETTINGS_SHOT=...`，浅/深/144/192 DPI | PASS |
+
+首轮 HY4 的基线 chunk 29 中断不是候选失败；隔离复跑 `TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate` 通过，第二轮基线全绿。
+
 ## 1. 分支与提交
 
 | 项 | 值 |
