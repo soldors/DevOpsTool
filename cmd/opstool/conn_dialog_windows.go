@@ -15,26 +15,27 @@ import (
 )
 
 type connDialogState struct {
-	title    string
-	name     string
-	driver   string
-	envProd  bool
-	host     string
-	port     string
-	db       string
-	readOnly bool
-	cred     string
-	tested   string // 测试结果文案
-	focus    int    // 当前字段索引
-	dirty    bool
-	live     bool
-	id       core.AssetID
-	ref      core.CredentialRef
-	username string
-	password string
-	tlsMode  string
-	testID   core.TestID
-	saving   bool
+	title          string
+	name           string
+	driver         string
+	envProd        bool
+	host           string
+	port           string
+	db             string
+	readOnly       bool
+	readOnlyLocked bool
+	cred           string
+	tested         string // 测试结果文案
+	focus          int    // 当前字段索引
+	dirty          bool
+	live           bool
+	id             core.AssetID
+	ref            core.CredentialRef
+	username       string
+	password       string
+	tlsMode        string
+	testID         core.TestID
+	saving         bool
 
 	// v4：插入光标与驱动下拉状态。
 	caret        int  // 当前字段内的 rune 光标索引
@@ -134,12 +135,30 @@ func connFields(cd *connDialogState) []connField {
 // openConnDialog 打开连接弹窗。
 func (d *nativeWindow) openConnDialog() {
 	c := newConnDialog()
+	d.applyNewConnectionPolicy(c)
 	if d.live != nil {
 		c.live = true
-		c.title = "新建只读数据库连接"
+		if c.readOnly {
+			c.title = "新建只读数据库连接"
+		}
 		c.tlsMode = core.TLSPrefer
 	}
 	d.showConnDialog(c)
+}
+
+// applyNewConnectionPolicy 把设置中的默认只读策略应用到新建连接表单。
+func (d *nativeWindow) applyNewConnectionPolicy(c *connDialogState) {
+	if d == nil || d.app == nil || c == nil {
+		return
+	}
+	switch d.app.settings.ReadOnlyPolicy {
+	case ReadOnlyDefaultWritable:
+		c.readOnly, c.readOnlyLocked = false, false
+	case ReadOnlyForceLocked:
+		c.readOnly, c.readOnlyLocked = true, true
+	default:
+		c.readOnly, c.readOnlyLocked = true, false
+	}
 }
 
 func (d *nativeWindow) showConnDialog(cd *connDialogState) {

@@ -24,13 +24,16 @@ import (
 )
 
 var (
-	getAsyncKeyState = windows.NewLazySystemDLL("user32.dll").NewProc("GetAsyncKeyState")
-	vkControlKey     = 0x11
-	vkShiftKey       = 0x10
+	// GetKeyState reads the UI thread's message-queue keyboard state. 使用
+	// GetAsyncKeyState 会把真实桌面残留的 Ctrl/Shift 带入合成消息测试，导致
+	// Enter 被误判为 Ctrl+Enter。GetKeyState 与窗口消息同源，行为更稳定。
+	getKeyState  = windows.NewLazySystemDLL("user32.dll").NewProc("GetKeyState")
+	vkControlKey = 0x11
+	vkShiftKey   = 0x10
 )
 
 func keyDownAsync(vk uintptr) bool {
-	state, _, _ := getAsyncKeyState.Call(vk)
+	state, _, _ := getKeyState.Call(vk)
 	return state&0x8000 != 0
 }
 func ctrlDown() bool  { return keyDownAsync(uintptr(vkControlKey)) }
@@ -500,6 +503,7 @@ func (d *nativeWindow) saveAnyFileDialog(title, defaultName string) string {
 	return wutil.SaveFileEx(wutil.OpenFileOption{
 		HwndOwner:   d.hwnd,
 		Title:       title,
+		DefDir:      d.settingsDownloadDir(),
 		DefFileName: defaultName,
 		DefExt:      "*",
 		Filters:     []string{"所有文件 (*.*)", "*.*"},

@@ -25,30 +25,41 @@ type v4Palette struct {
 	Surface, Surface2, Surface3, Surface4 uint32
 	Border, BorderStrong                  uint32
 	Text, Text2, Text3                    uint32
-	Accent, AccentSoft                    uint32
+	Accent, AccentHover, AccentPressed    uint32
+	AccentSoft, AccentText, AccentOnFill  uint32
 	Green, Orange, Red                    uint32
 	Dark                                  bool
 }
 
 func v4PaletteFor(dark bool) v4Palette {
+	var pal v4Palette
 	if dark {
-		return v4Palette{Surface: rgb(0x16, 0x1b, 0x23), Surface2: rgb(0x1b, 0x21, 0x2a),
+		pal = v4Palette{Surface: rgb(0x16, 0x1b, 0x23), Surface2: rgb(0x1b, 0x21, 0x2a),
 			Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2e, 0x3b),
 			Border: rgb(0x25, 0x2d, 0x3a), BorderStrong: rgb(0x33, 0x3d, 0x4d),
 			Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88),
-			Accent: rgb(0x7C, 0x78, 0xF8), AccentSoft: rgb(0x22, 0x26, 0x43),
 			Green: rgb(0x3F, 0xB9, 0x50), Orange: rgb(0xD2, 0x99, 0x22), Red: rgb(0xF8, 0x51, 0x49), Dark: true}
+	} else {
+		pal = v4Palette{Surface: rgb(0xFF, 0xFF, 0xFF), Surface2: rgb(0xF8, 0xF9, 0xFB),
+			Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
+			Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
+			Text: rgb(0x11, 0x18, 0x27), Text2: rgb(0x4B, 0x55, 0x63), Text3: rgb(0x6B, 0x72, 0x80),
+			Green: rgb(0x16, 0xA3, 0x4A), Orange: rgb(0xD9, 0x77, 0x06), Red: rgb(0xDC, 0x26, 0x26)}
 	}
-	return v4Palette{Surface: rgb(0xFF, 0xFF, 0xFF), Surface2: rgb(0xF8, 0xF9, 0xFB),
-		Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
-		Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
-		Text: rgb(0x11, 0x18, 0x27), Text2: rgb(0x4B, 0x55, 0x63), Text3: rgb(0x6B, 0x72, 0x80),
-		Accent: rgb(0x4F, 0x46, 0xE5), AccentSoft: rgb(0xED, 0xEE, 0xFF),
-		Green: rgb(0x16, 0xA3, 0x4A), Orange: rgb(0xD9, 0x77, 0x06), Red: rgb(0xDC, 0x26, 0x26)}
+	a := accentScaleFor(dark, AccentIndigo)
+	pal.Accent, pal.AccentHover, pal.AccentPressed = a.accent, a.hover, a.pressed
+	pal.AccentSoft, pal.AccentText, pal.AccentOnFill = a.soft, a.text, rgb(0xFF, 0xFF, 0xFF)
+	return pal
 }
 
 // v4Panel 返回当前主题的令牌。
-func (d *nativeWindow) v4Panel() v4Palette { return v4PaletteFor(d.app.theme.dark) }
+func (d *nativeWindow) v4Panel() v4Palette {
+	pal := v4PaletteFor(d.app.theme.dark)
+	t := d.activeTheme()
+	pal.Accent, pal.AccentHover, pal.AccentPressed = t.Accent, t.AccentHover, t.AccentPressed
+	pal.AccentSoft, pal.AccentText, pal.AccentOnFill = t.AccentSoft, t.AccentText, t.AccentOnFill
+	return pal
+}
 
 // ---------- 状态 ----------
 

@@ -11,6 +11,5 @@ func (d *nativeWindow) showThemeSettings() {
 	if d.hwnd == 0 {
 		return
 	}
-	_, settings, _ := d.topBarControls(d.layout.topBar)
-	d.openToolPopup("theme", settings)
+	d.openSettings()
 }

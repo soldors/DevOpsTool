@@ -74,6 +74,9 @@ func (d *nativeWindow) onSQLCompletionInput(s *session, p *editor.Pane, event ed
 	if d.app.currentSession() != s || d.panes[s.id] != p || d.app.module != moduleSQL {
 		return
 	}
+	if event == editor.CompletionTyped && !d.app.settings.AutoComplete {
+		return
+	}
 	state := &d.sqlCompletion
 	switch event {
 	case editor.CompletionDismiss:

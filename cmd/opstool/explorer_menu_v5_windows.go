@@ -868,7 +868,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	}
 	if it.kind == "new-connection" {
 		d.explorerMenuClose()
-		d.showConnDialog(newConnDialog())
+		d.openConnDialog()
 		return
 	}
 	if it.kind == "disconnect" {

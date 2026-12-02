@@ -19,24 +19,37 @@ type wsPalette struct {
 	Border, BorderStrong                      uint32
 	Text, Text2, Text3                        uint32
 	Disabled                                  uint32
-	Accent, AccentSoft                        uint32
+	Accent, AccentHover, AccentPressed        uint32
+	AccentSoft, AccentText, AccentOnFill      uint32
 	Cyan, RedHard, Green                      uint32
 	Dark                                      bool
 }
 
 func (d *nativeWindow) ws() wsPalette {
+	var pal wsPalette
 	if d.app != nil && d.app.theme.dark {
-		return wsPalette{Bg: rgb(0x0E, 0x12, 0x18), Surface: rgb(0x16, 0x1B, 0x23),
+		pal = wsPalette{Bg: rgb(0x0E, 0x12, 0x18), Surface: rgb(0x16, 0x1B, 0x23),
 			Surface2: rgb(0x1B, 0x21, 0x2A), Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2E, 0x3B),
 			Border: rgb(0x25, 0x2D, 0x3A), BorderStrong: rgb(0x33, 0x3D, 0x4D),
 			Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88), Disabled: rgb(0x5A, 0x66, 0x7C),
-			Accent: rgb(0x7C, 0x78, 0xF8), AccentSoft: rgb(0x22, 0x26, 0x43), Cyan: rgb(0x4D, 0xD0, 0xE1), RedHard: rgb(0xF8, 0x51, 0x49), Green: rgb(0x3F, 0xB9, 0x50), Dark: true}
+			Cyan: rgb(0x4D, 0xD0, 0xE1), RedHard: rgb(0xF8, 0x51, 0x49), Green: rgb(0x3F, 0xB9, 0x50), Dark: true}
+	} else {
+		pal = wsPalette{Bg: rgb(0xEC, 0xEF, 0xF4), Surface: rgb(0xFF, 0xFF, 0xFF),
+			Surface2: rgb(0xF8, 0xF9, 0xFB), Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
+			Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
+			Text: rgb(0x11, 0x18, 0x27), Text2: rgb(0x4B, 0x55, 0x63), Text3: rgb(0x6B, 0x72, 0x80), Disabled: rgb(0x9C, 0xA3, 0xAF),
+			Cyan: rgb(0x0E, 0x74, 0x90), RedHard: rgb(0xDC, 0x26, 0x26), Green: rgb(0x16, 0xA3, 0x4A)}
 	}
-	return wsPalette{Bg: rgb(0xEC, 0xEF, 0xF4), Surface: rgb(0xFF, 0xFF, 0xFF),
-		Surface2: rgb(0xF8, 0xF9, 0xFB), Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
-		Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
-		Text: rgb(0x11, 0x18, 0x27), Text2: rgb(0x4B, 0x55, 0x63), Text3: rgb(0x6B, 0x72, 0x80), Disabled: rgb(0x9C, 0xA3, 0xAF),
-		Accent: rgb(0x4F, 0x46, 0xE5), AccentSoft: rgb(0xED, 0xEE, 0xFF), Cyan: rgb(0x0E, 0x74, 0x90), RedHard: rgb(0xDC, 0x26, 0x26), Green: rgb(0x16, 0xA3, 0x4A)}
+	dark := d != nil && d.app != nil && d.app.theme.dark
+	a := accentScaleFor(dark, AccentIndigo)
+	pal.Accent, pal.AccentHover, pal.AccentPressed = a.accent, a.hover, a.pressed
+	pal.AccentSoft, pal.AccentText, pal.AccentOnFill = a.soft, a.text, rgb(0xFF, 0xFF, 0xFF)
+	if d != nil && d.app != nil {
+		t := d.activeTheme()
+		pal.Accent, pal.AccentHover, pal.AccentPressed = t.Accent, t.AccentHover, t.AccentPressed
+		pal.AccentSoft, pal.AccentText, pal.AccentOnFill = t.AccentSoft, t.AccentText, t.AccentOnFill
+	}
+	return pal
 }
 
 // wsCard 绘制圆角卡片底（填充 + 抗锯齿边框）。
@@ -240,9 +253,11 @@ func (d *nativeWindow) paintRunButtonFinal(dc uintptr, l layout) {
 	runW := px(78)
 	runR := box(bar.Right-px(10)-runW, bar.Top+(bar.Bottom-bar.Top-runH)/2, runW, runH)
 	enabled := d.app.runningSession == -1
-	fill := uint32(0x4F46E5)
-	if pal.Dark {
-		fill = 0x7C78F8
+	fill := pal.Accent
+	if d.mouseDown && d.hoverIn(runR) {
+		fill = pal.AccentPressed
+	} else if d.hoverIn(runR) {
+		fill = pal.AccentHover
 	}
 	if !enabled {
 		fill = pal.Surface3

@@ -112,6 +112,8 @@ type nativeWindow struct {
 
 	hwnd               uintptr
 	dpi                int32
+	baseDPI            int32
+	settingsDlg        settingsModalState
 	thread             uint32
 	instance           uintptr
 	painter            nativePainter
@@ -130,6 +132,7 @@ type nativeWindow struct {
 	resultGridDirty    bool
 	rightDrawerDirty   bool
 	statusBarDirty     bool
+	settingsModalDirty bool
 	themeTrace         func(string)
 	editBrush          uintptr
 	editBrushDark      bool
@@ -226,6 +229,7 @@ func runNative(opts startOptions) error {
 	if opts.forceDPI > 0 {
 		d.dpi = opts.forceDPI
 	}
+	d.baseDPI = d.dpi
 	if opts.verificationMode() {
 		d.app = newAppState()
 		d.authProv = newMockAuthProvider()
@@ -240,10 +244,21 @@ func runNative(opts startOptions) error {
 			defer d.sshLive.close()
 		}
 		d.authProv = d.live.creds
+		d.loadSettings()
 	}
 	d.refreshAuthRefs()
 	gDPI = d.dpi
 	if opts.theme == "dark" {
+		d.app.settings.Theme = "dark"
+	} else if opts.theme == "light" {
+		d.app.settings.Theme = "light"
+	}
+	if !opts.verificationMode() {
+		d.app.theme = newThemeAccent(d.app.settings.Theme == "dark", d.app.settings.Accent)
+		d.app.sqlTimeoutSec = d.app.settings.TimeoutSec
+		d.dpi = max(96, (d.baseDPI*int32(d.app.settings.UIScale)+50)/100)
+		gDPI = d.dpi
+	} else if opts.theme == "dark" {
 		d.app.theme = newTheme(true)
 	}
 	if m, ok := moduleFromKey(opts.module); ok {
@@ -435,6 +450,8 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
+	d.applyEditorSettings(d.app.settings)
+	d.applyPaneAccent(pane)
 	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
 		d.onSQLCompletionInput(s, pane, event, label)
 	})
@@ -1006,6 +1023,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmClose:
 		if !d.closeConfirmed && d.anyDirtySessions() {
 			d.beginDirtyExit()
+			return 0
+		}
+		if !d.closeConfirmed && !d.smoke && d.app != nil && d.app.settings.CloseConfirm {
+			d.showConfirm(6, "退出 OpsTool", "确定要退出 OpsTool 吗？", "退出", 0)
 			return 0
 		}
 		if !d.started.IsZero() {

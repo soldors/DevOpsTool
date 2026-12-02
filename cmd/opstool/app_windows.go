@@ -259,6 +259,7 @@ type historyEntry struct {
 
 // appState 是 UI 线程拥有的全部状态。
 type appState struct {
+	settings  AppSettings
 	theme     themeState
 	module    module
 	assets    []asset
@@ -295,10 +296,13 @@ type appState struct {
 }
 
 func newWorkbenchState() *appState {
+	settings := defaultSettings()
 	return &appState{
-		theme:          newTheme(false),
+		settings:       settings,
+		theme:          newThemeAccent(false, settings.Accent),
 		module:         moduleSQL,
 		runningSession: -1,
+		sqlTimeoutSec:  settings.TimeoutSec,
 		audit:          auditState{moduleFilter: "全部"},
 		inventory:      inventoryState{kind: "all", env: "all"},
 		sessions:       nil,
@@ -342,7 +346,7 @@ func (a *appState) setToast(msg string) {
 }
 
 func (a *appState) toastVisible(now time.Time) bool {
-	return a.toast != "" && now.Sub(a.toastAt) < 2600*time.Millisecond
+	return a.toast != "" && now.Sub(a.toastAt) < 1900*time.Millisecond
 }
 
 // ---- 模拟数据 ----

@@ -370,6 +370,8 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 			sec = v
 		}
 		d.app.sqlTimeoutSec = sec
+		d.app.settings.TimeoutSec = sec
+		_ = d.saveSettings()
 		d.setToast(fmt.Sprintf("执行超时已设为 %ds", sec))
 		d.invalidate()
 	}

@@ -46,29 +46,34 @@ const (
 
 // colorToken 是一组语义颜色。字段命名与 ui-design-spec 颜色令牌一一对应。
 type colorToken struct {
-	Canvas       uint32 // 编辑器 / 表格底色
-	Rail         uint32 // 顶栏、对象浏览器、状态栏
-	Panel        uint32 // 工具带和详情卡片
-	Raised       uint32 // 表头、次级按钮
-	Border       uint32 // 可见边界
-	Text         uint32 // 正文
-	Muted        uint32 // 辅助文字
-	Text3        uint32 // 占位符/低优先级
-	BorderStrong uint32 // 输入框/表头底线
-	Accent       uint32 // 活动态与焦点
-	Primary      uint32 // 主按钮底色
-	PrimaryText  uint32 // 主按钮文字
-	Selected     uint32 // 实体选中底色
-	Success      uint32 // 成功文字
-	SuccessBg    uint32 // 成功底色
-	Warning      uint32 // 生产 / 注意文字
-	WarningBg    uint32 // 生产 / 注意底色
-	Danger       uint32 // 错误文字
-	DangerBg     uint32 // 错误底色
-	Hover        uint32 // 悬停
-	Pressed      uint32 // 按下
-	DisabledText uint32 // 禁用文字
-	DisabledBg   uint32 // 禁用底色
+	Canvas        uint32 // 编辑器 / 表格底色
+	Rail          uint32 // 顶栏、对象浏览器、状态栏
+	Panel         uint32 // 工具带和详情卡片
+	Raised        uint32 // 表头、次级按钮
+	Border        uint32 // 可见边界
+	Text          uint32 // 正文
+	Muted         uint32 // 辅助文字
+	Text3         uint32 // 占位符/低优先级
+	BorderStrong  uint32 // 输入框/表头底线
+	Accent        uint32 // 活动态与焦点
+	AccentHover   uint32 // 主按钮悬停
+	AccentPressed uint32 // 主按钮按下
+	AccentSoft    uint32 // 激活导航/选区浅底
+	AccentText    uint32 // 浅底上的强调文字
+	AccentOnFill  uint32 // 实心强调色上的文字/图标
+	Primary       uint32 // 主按钮底色
+	PrimaryText   uint32 // 主按钮文字
+	Selected      uint32 // 实体选中底色
+	Success       uint32 // 成功文字
+	SuccessBg     uint32 // 成功底色
+	Warning       uint32 // 生产 / 注意文字
+	WarningBg     uint32 // 生产 / 注意底色
+	Danger        uint32 // 错误文字
+	DangerBg      uint32 // 错误底色
+	Hover         uint32 // 悬停
+	Pressed       uint32 // 按下
+	DisabledText  uint32 // 禁用文字
+	DisabledBg    uint32 // 禁用底色
 	// SoftBorder 用于面板内部/表格行的轻分隔线，比 Border 更弱，营造参考图的浅层留白节奏。
 	SoftBorder uint32
 }
@@ -78,57 +83,67 @@ type colorToken struct {
 func rgb(r, g, b uint32) uint32 { return r<<16 | g<<8 | b }
 
 var lightTheme = colorToken{
-	Canvas:       rgb(0xFF, 0xFF, 0xFF),
-	Rail:         rgb(0xF6, 0xF7, 0xFB),
-	Panel:        rgb(0xFF, 0xFF, 0xFF),
-	Raised:       rgb(0xF0, 0xF2, 0xF8),
-	Border:       rgb(0xD8, 0xDE, 0xE9),
-	Text:         rgb(0x11, 0x18, 0x27),
-	Muted:        rgb(0x4B, 0x55, 0x63),
-	Text3:        rgb(0x6B, 0x72, 0x80),
-	BorderStrong: rgb(0xCB, 0xD5, 0xE1),
-	Accent:       rgb(0x43, 0x38, 0xCA),
-	Primary:      rgb(0x4F, 0x46, 0xE5),
-	PrimaryText:  rgb(0xFF, 0xFF, 0xFF),
-	Selected:     rgb(0xEC, 0xEE, 0xFF),
-	Success:      rgb(0x16, 0x73, 0x56),
-	SuccessBg:    rgb(0xE0, 0xF5, 0xED),
-	Warning:      rgb(0x8A, 0x4D, 0x18),
-	WarningBg:    rgb(0xF9, 0xED, 0xDB),
-	Danger:       rgb(0xA9, 0x2E, 0x42),
-	DangerBg:     rgb(0xFC, 0xE9, 0xEC),
-	Hover:        rgb(0xEC, 0xEF, 0xF6),
-	Pressed:      rgb(0xDF, 0xE4, 0xF0),
-	DisabledText: rgb(0x9C, 0xA3, 0xAF),
-	DisabledBg:   rgb(0xEE, 0xF1, 0xF6),
-	SoftBorder:   rgb(0xE5, 0xEA, 0xF1),
+	Canvas:        rgb(0xFF, 0xFF, 0xFF),
+	Rail:          rgb(0xF6, 0xF7, 0xFB),
+	Panel:         rgb(0xFF, 0xFF, 0xFF),
+	Raised:        rgb(0xF0, 0xF2, 0xF8),
+	Border:        rgb(0xD8, 0xDE, 0xE9),
+	Text:          rgb(0x11, 0x18, 0x27),
+	Muted:         rgb(0x4B, 0x55, 0x63),
+	Text3:         rgb(0x6B, 0x72, 0x80),
+	BorderStrong:  rgb(0xCB, 0xD5, 0xE1),
+	Accent:        rgb(0x4F, 0x46, 0xE5),
+	AccentHover:   rgb(0x43, 0x38, 0xCA),
+	AccentPressed: rgb(0x37, 0x30, 0xA3),
+	AccentSoft:    rgb(0xED, 0xEE, 0xFF),
+	AccentText:    rgb(0x43, 0x38, 0xCA),
+	AccentOnFill:  rgb(0xFF, 0xFF, 0xFF),
+	Primary:       rgb(0x4F, 0x46, 0xE5),
+	PrimaryText:   rgb(0xFF, 0xFF, 0xFF),
+	Selected:      rgb(0xED, 0xEE, 0xFF),
+	Success:       rgb(0x16, 0x73, 0x56),
+	SuccessBg:     rgb(0xE0, 0xF5, 0xED),
+	Warning:       rgb(0x8A, 0x4D, 0x18),
+	WarningBg:     rgb(0xF9, 0xED, 0xDB),
+	Danger:        rgb(0xA9, 0x2E, 0x42),
+	DangerBg:      rgb(0xFC, 0xE9, 0xEC),
+	Hover:         rgb(0xEC, 0xEF, 0xF6),
+	Pressed:       rgb(0xDF, 0xE4, 0xF0),
+	DisabledText:  rgb(0x9C, 0xA3, 0xAF),
+	DisabledBg:    rgb(0xEE, 0xF1, 0xF6),
+	SoftBorder:    rgb(0xE5, 0xEA, 0xF1),
 }
 
 var darkTheme = colorToken{
-	Canvas:       rgb(0x10, 0x14, 0x1F),
-	Rail:         rgb(0x15, 0x1A, 0x27),
-	Panel:        rgb(0x18, 0x1E, 0x2D),
-	Raised:       rgb(0x1D, 0x25, 0x36),
-	Border:       rgb(0x2A, 0x34, 0x49),
-	Text:         rgb(0xE6, 0xEC, 0xF8),
-	Muted:        rgb(0xA1, 0xAF, 0xC7),
-	Text3:        rgb(0x8A, 0x97, 0xAC),
-	BorderStrong: rgb(0x2F, 0x3A, 0x4E),
-	Accent:       rgb(0x91, 0xA8, 0xFF),
-	Primary:      rgb(0x46, 0x68, 0xE5),
-	PrimaryText:  rgb(0xFF, 0xFF, 0xFF),
-	Selected:     rgb(0x20, 0x2D, 0x49),
-	Success:      rgb(0x67, 0xD7, 0xAD),
-	SuccessBg:    rgb(0x16, 0x36, 0x2F),
-	Warning:      rgb(0xEF, 0xC1, 0x84),
-	WarningBg:    rgb(0x3A, 0x2E, 0x23),
-	Danger:       rgb(0xFF, 0x9D, 0xA1),
-	DangerBg:     rgb(0x48, 0x29, 0x32),
-	Hover:        rgb(0x22, 0x2B, 0x3D),
-	Pressed:      rgb(0x2A, 0x35, 0x4A),
-	DisabledText: rgb(0x5A, 0x66, 0x7C),
-	DisabledBg:   rgb(0x1B, 0x21, 0x2F),
-	SoftBorder:   rgb(0x22, 0x2B, 0x3B),
+	Canvas:        rgb(0x10, 0x14, 0x1F),
+	Rail:          rgb(0x15, 0x1A, 0x27),
+	Panel:         rgb(0x18, 0x1E, 0x2D),
+	Raised:        rgb(0x1D, 0x25, 0x36),
+	Border:        rgb(0x2A, 0x34, 0x49),
+	Text:          rgb(0xE6, 0xEC, 0xF8),
+	Muted:         rgb(0xA1, 0xAF, 0xC7),
+	Text3:         rgb(0x8A, 0x97, 0xAC),
+	BorderStrong:  rgb(0x2F, 0x3A, 0x4E),
+	Accent:        rgb(0x7C, 0x78, 0xF8),
+	AccentHover:   rgb(0x8B, 0x87, 0xFF),
+	AccentPressed: rgb(0x63, 0x5F, 0xE8),
+	AccentSoft:    rgb(0x22, 0x26, 0x43),
+	AccentText:    rgb(0xC7, 0xD2, 0xFE),
+	AccentOnFill:  rgb(0xFF, 0xFF, 0xFF),
+	Primary:       rgb(0x6D, 0x6A, 0xDA),
+	PrimaryText:   rgb(0xFF, 0xFF, 0xFF),
+	Selected:      rgb(0x22, 0x26, 0x43),
+	Success:       rgb(0x67, 0xD7, 0xAD),
+	SuccessBg:     rgb(0x16, 0x36, 0x2F),
+	Warning:       rgb(0xEF, 0xC1, 0x84),
+	WarningBg:     rgb(0x3A, 0x2E, 0x23),
+	Danger:        rgb(0xFF, 0x9D, 0xA1),
+	DangerBg:      rgb(0x48, 0x29, 0x32),
+	Hover:         rgb(0x22, 0x2B, 0x3D),
+	Pressed:       rgb(0x2A, 0x35, 0x4A),
+	DisabledText:  rgb(0x5A, 0x66, 0x7C),
+	DisabledBg:    rgb(0x1B, 0x21, 0x2F),
+	SoftBorder:    rgb(0x22, 0x2B, 0x3B),
 }
 
 // fontSpec 描述一个文本级别的字号 / 行高 / 字重。
@@ -162,15 +177,23 @@ var (
 
 // themeState 保存当前生效的主题，绘制代码从 d.theme 取色。
 type themeState struct {
-	dark  bool
-	color colorToken
+	dark   bool
+	accent AccentMode
+	color  colorToken
 }
 
-func newTheme(dark bool) themeState {
+func newTheme(dark bool) themeState { return newThemeAccent(dark, AccentIndigo) }
+
+func newThemeAccent(dark bool, accent AccentMode) themeState {
+	t := lightTheme
 	if dark {
-		return themeState{dark: true, color: darkTheme}
+		t = darkTheme
 	}
-	return themeState{dark: false, color: lightTheme}
+	t = applyAccentScale(t, dark, accent)
+	if accent != AccentBlue && accent != AccentGreen {
+		accent = AccentIndigo
+	}
+	return themeState{dark: dark, accent: accent, color: t}
 }
 
 // glyph 是图标绘制所需的最小信息：尺寸和当前前景色。

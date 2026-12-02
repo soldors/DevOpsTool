@@ -61,6 +61,7 @@ const (
 	sciSetSelFore                = 2067
 	sciSetCaretFore              = 2069
 	sciSetTabWidth               = 2036
+	sciSetWrapMode               = 2268
 	sciSetMarginLeft             = 2155
 	sciPointXFromPosition        = 2164
 	sciPointYFromPosition        = 2165
@@ -207,6 +208,22 @@ type Pane struct {
 	braceRevision                                 uint64
 	braceCache                                    bool
 	dark                                          bool
+	// 设置弹窗可调的编辑器选项。
+	fontName                        string
+	fontSize, tabWidth, fontQuality int
+	lineNumbers, wordWrap           bool
+	dpi                             int32
+	accentCaret, accentSelBack      uint32
+}
+
+// Options 是运行时可热更新的编辑器外观/行为设置。
+type Options struct {
+	Font        string
+	FontSize    int
+	TabWidth    int
+	LineNumbers bool
+	WordWrap    bool
+	FontQuality int
 }
 
 func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, shortcut func(Shortcut) bool) (*Pane, error) {
@@ -215,7 +232,8 @@ func (lib *Library) NewPane(parent uintptr, text string, dpi int32, d2d bool, sh
 	if hwnd == 0 {
 		return nil, fmt.Errorf("创建 Scintilla 窗口失败")
 	}
-	pane := &Pane{hwnd: hwnd, shortcut: shortcut}
+	pane := &Pane{hwnd: hwnd, shortcut: shortcut, fontName: "Consolas", fontSize: 13,
+		tabWidth: 2, fontQuality: fontQualityLCDOptimized, lineNumbers: true}
 	pane.send(2371, 0, 0) // SCI_USEPOPUP(SC_POPUP_NEVER)：禁用原生右键菜单
 	if ok, _, err := setWindowSubclass.Call(hwnd, subclassCallback, 1, 0); ok == 0 {
 		wapi.DestroyWindow(hwnd)
@@ -245,8 +263,8 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 	p.send(sciSetHScrollbar, 0, 0)
 	p.send(sciSetScrollWidthTracking, 1, 0)
 	p.send(sciSetScrollWidth, 1, 0)
-	p.send(sciSetTabWidth, 2, 0)
-	p.send(sciSetIndent, 2, 0)
+	p.send(sciSetTabWidth, uintptr(p.tabWidth), 0)
+	p.send(sciSetIndent, uintptr(p.tabWidth), 0)
 	p.send(sciSetUseTabs, 0, 0)
 	p.send(sciSetTabIndents, 1, 0)
 	p.send(sciSetBackSpaceUnIndents, 1, 0)
@@ -259,19 +277,29 @@ func (p *Pane) configure(text string, dpi int32, d2d bool) {
 // 正文 13 逻辑像素、行号 11 逻辑像素，颜色取自界面规范。
 func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	// 整个换肤过程禁止 Scintilla 自绘，最后一次性恢复并重着色。
+	p.dark, p.dpi = dark, dpi
+	if p.fontName == "" {
+		p.fontName = "Consolas"
+	}
+	if p.fontSize <= 0 {
+		p.fontSize = 13
+	}
+	if p.fontQuality <= 0 {
+		p.fontQuality = fontQualityLCDOptimized
+	}
 	p.send(sciSetRedraw, 0, 0)
 	defer p.send(sciSetRedraw, 1, 0)
 	p.send(sciSetBufferedDraw, 1, 0)
 	p.send(sciSetPhasesDraw, 1, 0) // SC_PHASES_TWO
 	// 正文与注释等前景/背景。
 	var (
-		fg, bg, caret, selBack, selFore, lineBack          uint32
+		fg, bg, selFore, lineBack                          uint32
 		lineFg, lineBg, comment, number, keyword, strColor uint32
 		functionColor, operatorColor                       uint32
 	)
 	if dark {
 		fg, bg = 0xD5DBE5, 0x12171E
-		caret, selBack, selFore = 0x7C78F8, 0x222643, 0xE4E9F1
+		selFore = 0xE4E9F1
 		lineBack = 0x1C2330
 		lineFg, lineBg = 0x556070, 0x141920
 		comment, number, keyword, strColor = 0x5F6A7D, 0xF78C6C, 0xC792EA, 0xC3E88D
@@ -279,7 +307,7 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		operatorColor = 0x89DDFF
 	} else {
 		fg, bg = 0x383A42, 0xFFFFFF
-		caret, selBack, selFore = 0x4F46E5, 0xEDEEFF, 0x383A42
+		selFore = 0x383A42
 		lineBack = 0xF6F8FC
 		lineFg, lineBg = 0x9AA3B2, 0xF8F9FB
 		comment, number, keyword, strColor = 0xA0A1A7, 0x986801, 0xA626A4, 0x50A14F
@@ -287,14 +315,14 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		operatorColor = 0x0184BC
 	}
 	p.send(sciSetCodePage, 65001, 0)
-	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)
+	p.send(sciSetFontQuality, uintptr(p.fontQuality), 0)
 	// Scintilla converts points using its device context DPI. A forced workbench
 	// DPI changes the target size while leaving that device context unchanged.
 	p.dark = dark
 	deviceDPI := p.deviceDPI(dpi)
-	editorFontSize := scintillaPointSize(13, dpi, deviceDPI)
+	editorFontSize := scintillaPointSize(int32(p.fontSize), dpi, deviceDPI)
 	lineNumberFontSize := scintillaPointSize(11, dpi, deviceDPI)
-	p.sendString(sciStyleSetFont, styleDefault, "Consolas")
+	p.sendString(sciStyleSetFont, styleDefault, p.fontName)
 	p.send(sciStyleSetSizeFractional, styleDefault, editorFontSize)
 	p.send(sciStyleSetFore, styleDefault, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg))))
 	p.send(sciStyleSetBack, styleDefault, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg))))
@@ -311,20 +339,29 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.gutterDPI, p.gutterDigits = dpi, 0
 	p.braceCache = false
 	p.UpdateGutterWidth()
-	// 行号槽与代码区之间 1px 分割线（Margin 1 作为背景色窄边）。
 	separator := 0xE4E8EE
 	if dark {
 		separator = 0x252D3A
 	}
-	p.send(sciSetMarginType, 1, marginTypeBack)
-	p.send(sciSetMarginWidth, 1, 1)
-	p.send(sciSetMarginBackN, 1, uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
+	if p.lineNumbers {
+		// 行号槽与代码区之间 1px 分割线（Margin 1 作为背景色窄边）。
+		p.send(sciSetMarginType, 1, marginTypeBack)
+		p.send(sciSetMarginWidth, 1, 1)
+		p.send(sciSetMarginBackN, 1, uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
+	} else {
+		p.send(sciSetMarginWidth, 0, 0)
+		p.send(sciSetMarginWidth, 1, 0)
+	}
 	p.send(sciSetMarginLeft, 0, uintptr((12*dpi+48)/96))
 	p.send(sciSetMarginRight, 0, uintptr((8*dpi+48)/96))
 	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciTrackScrollWidth, 1, 0)
-	p.send(sciSetCaretFore, uintptr(xc.RGB(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
-	p.send(sciSetSelBack, 1, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack))))
+	if p.accentCaret != 0 {
+		p.send(sciSetCaretFore, uintptr(xc.RGB(byte(p.accentCaret>>16), byte(p.accentCaret>>8), byte(p.accentCaret))), 0)
+	}
+	if p.accentSelBack != 0 {
+		p.send(sciSetSelBack, 1, uintptr(xc.RGB(byte(p.accentSelBack>>16), byte(p.accentSelBack>>8), byte(p.accentSelBack))))
+	}
 	p.send(sciSetSelFore, 1, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
 	p.send(sciSetCaretLineBack, uintptr(xc.RGB(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
 	p.send(sciShowCaretLine, 1, 0)
@@ -333,7 +370,9 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciSetElementColour, 0, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)))|0xFF000000)
 	p.send(sciSetElementColour, 1, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg)))|0xFF000000)
 	p.send(sciSetElementColour, 2, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore)))|0xFF000000)
-	p.send(sciSetElementColour, 3, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack)))|0xFF000000)
+	if p.accentSelBack != 0 {
+		p.send(sciSetElementColour, 3, uintptr(xc.RGB(byte(p.accentSelBack>>16), byte(p.accentSelBack>>8), byte(p.accentSelBack)))|0xFF000000)
+	}
 	for style, color := range map[uintptr]uint32{
 		1:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
 		2:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
@@ -804,6 +843,11 @@ func (p *Pane) ReplaceRange(start, end int, text string) {
 
 // UpdateGutterWidth 按当前行数重算行号栏宽度：万行文件不裁切，窄窗保持最小宽度。
 func (p *Pane) UpdateGutterWidth() {
+	if !p.lineNumbers {
+		p.gutterDigits = -1
+		p.send(sciSetMarginWidth, 0, 0)
+		return
+	}
 	digits := 1
 	for n := p.LineCount(); n >= 10; n /= 10 {
 		digits++
@@ -825,6 +869,40 @@ func (p *Pane) UpdateGutterWidth() {
 // EOLMode 与 Encoding 供状态栏读取真实编辑器状态。
 func (p *Pane) EOLMode() int  { return int(p.send(sciGetEOLMode, 0, 0)) }
 func (p *Pane) Encoding() int { return int(p.send(sciGetCodePage, 0, 0)) }
+
+// SetEditorOptions 热更新字体、字号、Tab、行号与自动换行，并立即重着色。
+func (p *Pane) SetEditorOptions(opt Options) {
+	if opt.Font != "" {
+		p.fontName = opt.Font
+	}
+	if opt.FontSize > 0 {
+		p.fontSize = opt.FontSize
+	}
+	if opt.TabWidth == 2 || opt.TabWidth == 4 {
+		p.tabWidth = opt.TabWidth
+	}
+	if opt.FontQuality > 0 {
+		p.fontQuality = opt.FontQuality
+	}
+	p.lineNumbers = opt.LineNumbers
+	p.wordWrap = opt.WordWrap
+	p.send(sciSetTabWidth, uintptr(p.tabWidth), 0)
+	p.send(sciSetIndent, uintptr(p.tabWidth), 0)
+	wrap := uintptr(0)
+	if p.wordWrap {
+		wrap = 1
+	}
+	p.send(sciSetWrapMode, wrap, 0)
+	p.ApplyTheme(p.dark, p.dpi)
+}
+
+// SetAccent 应用强调色到光标与选区底色，不触发整页重排。
+func (p *Pane) SetAccent(caret, selBack uint32) {
+	p.accentCaret, p.accentSelBack = caret, selBack
+	p.send(sciSetCaretFore, uintptr(xc.RGB(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
+	p.send(sciSetSelBack, 1, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack))))
+	p.send(sciSetElementColour, 3, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack)))|0xFF000000)
+}
 
 // MarginWidth 返回行号栏当前宽度（测试与状态栏用）。
 func (p *Pane) MarginWidth() int { return int(p.send(sciGetMarginWidth, 0, 0)) }

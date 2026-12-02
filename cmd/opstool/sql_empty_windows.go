@@ -124,21 +124,19 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 	btnW := px(20) + px(12) + px(6) + textWidth(dc, p.bodyStrong, label) + px(20)
 	btn := box(cx-btnW/2, y, btnW, px(34))
 	hover := d.hoverIn(btn)
-	from := uint32(0x4F46E5)
-	to := blendColor(from, rgb(0, 0, 0), 0.12)
-	if pal.Dark {
-		from = 0x7C78F8
-		to = blendColor(from, rgb(0, 0, 0), 0.18)
-	}
-	if hover {
-		from, to = blendColor(from, pal.Surface, 0.10), blendColor(to, pal.Surface, 0.10)
+	from := pal.Accent
+	to := pal.AccentHover
+	if d.mouseDown && hover {
+		from, to = pal.AccentPressed, pal.AccentPressed
+	} else if hover {
+		from, to = pal.AccentHover, pal.Accent
 	}
 	aaFillRoundRectGradient(dc, p, btn, px(7), from, to)
 	aaStrokeRoundRect(dc, p, btn, px(7), blendColor(from, rgb(0, 0, 0), 0.25), 1)
 	plus := box(btn.Left+px(20), btn.Top+(px(34)-px(12))/2, px(12), px(12))
-	aaLine(dc, plus.Left, plus.Top+px(6), plus.Right, plus.Top+px(6), rgb(255, 255, 255), 1.5)
-	aaLine(dc, plus.Left+px(6), plus.Top, plus.Left+px(6), plus.Bottom, rgb(255, 255, 255), 1.5)
-	p.textLeft(dc, box(plus.Right+px(6), btn.Top, btn.Right-plus.Right-px(14), px(34)), p.bodyStrong, rgb(255, 255, 255), label)
+	aaLine(dc, plus.Left, plus.Top+px(6), plus.Right, plus.Top+px(6), pal.AccentOnFill, 1.5)
+	aaLine(dc, plus.Left+px(6), plus.Top, plus.Left+px(6), plus.Bottom, pal.AccentOnFill, 1.5)
+	p.textLeft(dc, box(plus.Right+px(6), btn.Top, btn.Right-plus.Right-px(14), px(34)), p.bodyStrong, pal.AccentOnFill, label)
 	d.hits.addFocus(btn, act("empty-new-query", "", 0), "新建查询")
 	y += px(34)
 

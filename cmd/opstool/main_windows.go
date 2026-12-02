@@ -14,7 +14,7 @@ const windowTitle = "OpsTool"
 func main() {
 	render := flag.String("render", "gdi", "gdi 或 auto（工作台）、d2d（仅用于自检）")
 	smoke := flag.Bool("smoke", false, "运行界面自检（编辑器高亮 + UI 投递）后退出")
-	theme := flag.String("theme", "light", "启动主题：light 或 dark")
+	theme := flag.String("theme", "", "启动主题：light 或 dark（省略时使用 settings.json）")
 	module := flag.String("module", "sql", "启动模块：sql/api/ssh/trace/audit/assets")
 	inspector := flag.Bool("inspector", false, "启动即打开详情抽屉")
 	size := flag.String("size", "", "逻辑窗口尺寸 WxH，用于回归（例 1024x768）")

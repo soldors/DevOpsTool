@@ -663,7 +663,7 @@ func (d *nativeWindow) dispatchPopup(a action) {
 			}
 		}
 	case "conn-readonly":
-		if cd != nil {
+		if cd != nil && !cd.readOnlyLocked {
 			cd.readOnly = !cd.readOnly
 		}
 	case "conn-field":

@@ -1,0 +1,688 @@
+package main
+
+// settings_modal_windows.go · 设置模态窗：全窗口分层遮罩 + GDI+ 设置卡片。
+//
+// 单窗口 WS_POPUP + WS_EX_LAYERED：整块客户区一次性 UpdateLayeredWindow 提交，
+// 背后像素按主题填充半透明暗色，卡片区域保持完全不透明。没有 WS_CHILD 分层，
+// 因此 Win7 也不会黑块或穿透。
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
+)
+
+type settingsHit struct {
+	id    string
+	kind  string
+	value string
+	rect  wapi.RECT
+}
+
+type settingsModalState struct {
+	hwnd           uintptr
+	prevFocus      uintptr
+	open           bool
+	working        AppSettings
+	initial        AppSettings
+	page           int
+	hoverID        string
+	focusID        string
+	resetArmed     bool
+	resetAt        time.Time
+	toast          string
+	toastAt        time.Time
+	width          int32
+	height         int32
+	originX        int32
+	originY        int32
+	card           wapi.RECT
+	hits           []settingsHit
+	tracking       bool
+	previewFont    uintptr
+	previewFontKey string
+}
+
+const settingsPageCount = 5
+
+var (
+	settingsClassOnce sync.Once
+	settingsClassOK   bool
+	settingsClassName = "OpsToolSettingsV41"
+	settingsOwners    sync.Map
+	settingsRegister  = user32.NewProc("RegisterClassExW")
+	settingsEnable    = user32.NewProc("EnableWindow")
+	settingsSetFore   = user32.NewProc("SetForegroundWindow")
+	settingsGetFocus  = user32.NewProc("GetFocus")
+	settingsUpdateULW = user32.NewProc("UpdateLayeredWindow")
+	settingsGetClient = user32.NewProc("GetClientRect")
+)
+
+type settingsBlend struct {
+	BlendOp             byte
+	BlendFlags          byte
+	SourceConstantAlpha byte
+	AlphaFormat         byte
+}
+
+type settingsSize struct{ CX, CY int32 }
+
+func ensureSettingsClass(instance uintptr) bool {
+	settingsClassOnce.Do(func() {
+		name, err := windows.UTF16PtrFromString(settingsClassName)
+		if err != nil {
+			return
+		}
+		wc := wapi.WNDCLASSEX{
+			CbSize:        uint32(unsafe.Sizeof(wapi.WNDCLASSEX{})),
+			Style:         0,
+			HbrBackground: 0,
+			LpfnWndProc:   syscall.NewCallback(settingsWindowProc),
+			HInstance:     instance,
+			LpszClassName: uintptr(unsafe.Pointer(name)),
+		}
+		if atom, _, _ := settingsRegister.Call(uintptr(unsafe.Pointer(&wc))); atom != 0 {
+			settingsClassOK = true
+		}
+	})
+	return settingsClassOK
+}
+
+// openSettings 打开设置模态窗并拍下当前配置快照。
+func (d *nativeWindow) openSettings() {
+	if d == nil || d.app == nil || d.hwnd == 0 {
+		return
+	}
+	if d.settingsDlg.open {
+		if d.settingsDlg.hwnd != 0 {
+			wapi.SetFocus(d.settingsDlg.hwnd)
+		}
+		return
+	}
+	if !ensureSettingsClass(d.instance) {
+		return
+	}
+	d.closeToolPopup()
+	d.closeContextMenu()
+	d.closeConfirm()
+	initial := d.app.settings.normalized()
+	var client wapi.RECT
+	settingsGetClient.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
+	pt := wapi.POINT{}
+	wapi.ClientToScreen(d.hwnd, &pt)
+	cw, ch := client.Right-client.Left, client.Bottom-client.Top
+	if cw <= 0 || ch <= 0 {
+		return
+	}
+	d.settingsDlg = settingsModalState{
+		open: true, working: initial, initial: initial, page: 0,
+		width: cw, height: ch, originX: pt.X, originY: pt.Y,
+	}
+	if focus, _, _ := settingsGetFocus.Call(); focus != 0 {
+		d.settingsDlg.prevFocus = focus
+	}
+	hwnd := wapi.CreateWindowEx(0x00080000|0x00000080|0x00000008, settingsClassName, "",
+		0x80000000, pt.X, pt.Y, cw, ch, d.hwnd, 0, d.instance, 0)
+	if hwnd == 0 {
+		d.settingsDlg = settingsModalState{}
+		return
+	}
+	d.settingsDlg.hwnd = hwnd
+	settingsOwners.Store(hwnd, d)
+	settingsEnable.Call(d.hwnd, 0)
+	showWindowNative.Call(hwnd, 5) // SW_SHOW
+	d.settingsModalRender()
+	settingsSetFore.Call(hwnd)
+	wapi.SetFocus(hwnd)
+}
+
+// closeSettings 关闭设置窗；cancel 为真时回滚到 initialSnapshot。
+func (d *nativeWindow) closeSettings(cancel bool) {
+	if d == nil || !d.settingsDlg.open {
+		return
+	}
+	hwnd := d.settingsDlg.hwnd
+	prevFocus := d.settingsDlg.prevFocus
+	restore := d.settingsDlg.initial
+	d.settingsDlg.open = false
+	if d.settingsDlg.previewFont != 0 {
+		deleteObject.Call(d.settingsDlg.previewFont)
+	}
+	if cancel {
+		d.app.settings = restore
+		d.applyLoadedSettings(restore)
+	}
+	d.settingsDlg = settingsModalState{}
+	if hwnd != 0 {
+		settingsOwners.Delete(hwnd)
+		destroyWindowW.Call(hwnd)
+		releasePopupBuffer(hwnd)
+	}
+	if d.hwnd != 0 {
+		settingsEnable.Call(d.hwnd, 1)
+		if prevFocus != 0 {
+			wapi.SetFocus(prevFocus)
+		} else {
+			wapi.SetFocus(d.hwnd)
+		}
+	}
+	d.invalidate()
+}
+
+func (d *nativeWindow) settingsModalRender() {
+	s := &d.settingsDlg
+	if !s.open || s.hwnd == 0 || s.width <= 0 || s.height <= 0 {
+		return
+	}
+	buf := popupBackBuffer(s.hwnd, s.width, s.height)
+	if buf == nil {
+		return
+	}
+	d.settingsModalPaint(buf.mem, s.width, s.height)
+	applySettingsAlpha(buf, s.card, bool(d.app.theme.dark), s.width, s.height)
+	dst := wapi.POINT{X: s.originX, Y: s.originY}
+	size := settingsSize{CX: s.width, CY: s.height}
+	src := wapi.POINT{}
+	blend := settingsBlend{SourceConstantAlpha: 255, AlphaFormat: 1}
+	settingsUpdateULW.Call(s.hwnd, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
+		buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
+}
+
+func applySettingsAlpha(buf *popupBuffer, card wapi.RECT, dark bool, w, h int32) {
+	if buf == nil {
+		return
+	}
+	pixels := popupPixels(buf)
+	if len(pixels) == 0 {
+		return
+	}
+	baseA := 72 // rgba(15,23,42,0.28)
+	br, bg, bb := uint32(0x0F), uint32(0x17), uint32(0x2A)
+	if dark {
+		baseA = 140 // rgba(0,0,0,0.55)
+		br, bg, bb = 0, 0, 0
+	}
+	radius := int32(10 * max(1, w) / 760)
+	for y := int32(0); y < h; y++ {
+		for x := int32(0); x < w; x++ {
+			if insideRoundRect(card, x, y, radius) {
+				pixels[y*w+x] |= 0xFF000000
+				continue
+			}
+			sh := settingsShadowAlpha(card, x, y, radius)
+			a := baseA + int(sh)*(255-baseA)/255
+			if a > 255 {
+				a = 255
+			}
+			scale := 255 - sh
+			r := int(br) * baseA * scale / (255 * 255)
+			g := int(bg) * baseA * scale / (255 * 255)
+			b := int(bb) * baseA * scale / (255 * 255)
+			pixels[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
+		}
+	}
+}
+
+func settingsShadowAlpha(card wapi.RECT, x, y, radius int32) int {
+	const spread = 22
+	dx := max32(card.Left-x, x-card.Right)
+	dy := max32(card.Top-y, y-card.Bottom)
+	dist := max32(dx, dy)
+	if dist <= 0 || dist > spread {
+		return 0
+	}
+	v := int(52 * (spread - dist) / spread)
+	if dx > 0 && dy > 0 {
+		v = v * 3 / 4
+	}
+	return v
+}
+
+func max32(a, b int32) int32 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func insideRect(r wapi.RECT, x, y int32) bool {
+	return x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom
+}
+
+func insideRoundRect(r wapi.RECT, x, y, radius int32) bool {
+	if !insideRect(r, x, y) {
+		return false
+	}
+	if radius <= 0 {
+		return true
+	}
+	// 只在四个角做圆角判断。
+	cx := min32(max32(x, r.Left+radius), r.Right-radius)
+	cy := min32(max32(y, r.Top+radius), r.Bottom-radius)
+	dx, dy := int32(0), int32(0)
+	if x < r.Left+radius {
+		dx = r.Left + radius - x
+	} else if x >= r.Right-radius {
+		dx = x - (r.Right - radius - 1)
+	}
+	if y < r.Top+radius {
+		dy = r.Top + radius - y
+	} else if y >= r.Bottom-radius {
+		dy = y - (r.Bottom - radius - 1)
+	}
+	if dx == 0 || dy == 0 {
+		return true
+	}
+	return dx*dx+dy*dy <= radius*radius && cx >= 0 && cy >= 0
+}
+
+func min32(a, b int32) int32 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
+	s := &d.settingsDlg
+	for i := len(s.hits) - 1; i >= 0; i-- {
+		if insideRect(s.hits[i].rect, x, y) {
+			return s.hits[i]
+		}
+	}
+	return settingsHit{}
+}
+
+func (d *nativeWindow) settingsModalSetHover(x, y int32) {
+	s := &d.settingsDlg
+	hit := d.settingsModalHitAt(x, y)
+	id := ""
+	if hit.id != "" {
+		id = hit.id
+	}
+	if id == s.hoverID {
+		return
+	}
+	s.hoverID = id
+	d.settingsModalRender()
+}
+
+func (d *nativeWindow) settingsModalClick(x, y int32) {
+	hit := d.settingsModalHitAt(x, y)
+	if hit.id == "" {
+		return
+	}
+	switch hit.kind {
+	case "close":
+		d.closeSettings(true)
+	case "nav":
+		if n := settingsPageFromID(hit.id); n >= 0 {
+			d.settingsDlg.page = n
+			d.settingsDlg.resetArmed = false
+			d.settingsModalRender()
+		}
+	case "footer":
+		switch hit.value {
+		case "cancel":
+			d.closeSettings(true)
+		case "apply":
+			d.settingsModalApply(false)
+		case "ok":
+			d.settingsModalApply(true)
+		case "reset":
+			d.settingsModalResetPage()
+		}
+	case "seg":
+		d.settingsModalSegment(hit)
+	case "toggle":
+		d.settingsModalToggle(hit.value)
+	case "font":
+		d.settingsModalCycleFont()
+	case "path":
+		d.settingsModalPath(hit.value, hit.id)
+	}
+}
+
+func settingsPageFromID(id string) int {
+	switch id {
+	case "nav:appearance":
+		return 0
+	case "nav:editor":
+		return 1
+	case "nav:query":
+		return 2
+	case "nav:ssh":
+		return 3
+	case "nav:general":
+		return 4
+	}
+	return -1
+}
+
+func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
+	parts := strings.Split(hit.id, ":")
+	if len(parts) < 3 {
+		return
+	}
+	group, value := parts[1], parts[2]
+	s := &d.settingsDlg
+	switch group {
+	case "theme":
+		if value == "dark" {
+			s.working.Theme = "dark"
+		} else {
+			s.working.Theme = "light"
+		}
+	case "accent":
+		s.working.Accent = AccentMode(value)
+	case "scale":
+		s.working.UIScale = atoiSmall(value, 100)
+	case "render":
+		s.working.FontRendering = FontRenderingMode(value)
+	case "fontsize":
+		s.working.EditorFontSize = atoiSmall(value, 13)
+	case "tab":
+		s.working.TabWidth = atoiSmall(value, 2)
+	case "timeout":
+		s.working.TimeoutSec = atoiSmall(value, 30)
+	case "maxrows":
+		s.working.MaxRows = atoiSmall(value, 5000)
+	case "readonly":
+		s.working.ReadOnlyPolicy = ReadOnlyPolicy(value)
+	default:
+		return
+	}
+	s.resetArmed = false
+	d.settingsModalPreview()
+}
+
+func (d *nativeWindow) settingsModalToggle(id string) {
+	s := &d.settingsDlg
+	switch id {
+	case "autocomplete":
+		s.working.AutoComplete = !s.working.AutoComplete
+	case "linenumbers":
+		s.working.ShowLineNumbers = !s.working.ShowLineNumbers
+	case "wordwrap":
+		s.working.WordWrap = !s.working.WordWrap
+	case "closeconfirm":
+		s.working.CloseConfirm = !s.working.CloseConfirm
+	default:
+		return
+	}
+	s.resetArmed = false
+	d.settingsModalPreview()
+}
+
+func (d *nativeWindow) settingsModalCycleFont() {
+	s := &d.settingsDlg
+	fonts := []string{"Cascadia Mono", "Consolas", "Courier New"}
+	idx := 0
+	for i, f := range fonts {
+		if strings.EqualFold(f, s.working.EditorFont) {
+			idx = i
+		}
+	}
+	s.working.EditorFont = fonts[(idx+1)%len(fonts)]
+	s.resetArmed = false
+	d.settingsModalPreview()
+}
+
+func (d *nativeWindow) settingsModalPath(kind, id string) {
+	switch id {
+	case "path:workspace:open":
+		dir := d.workspaceSettingsDir()
+		_ = os.MkdirAll(dir, 0o755)
+		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
+	case "path:workspace:copy":
+		d.settingsModalCopyPath(d.workspaceSettingsDir())
+	case "path:settings:open":
+		p := settingsPath()
+		if p == "" {
+			return
+		}
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if _, err := os.Stat(p); err != nil {
+			wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", filepath.Dir(p), "", "", 1)
+			return
+		}
+		cmd := exec.Command("explorer.exe", "/select,", p)
+		_ = cmd.Start()
+	case "path:settings:copy":
+		d.settingsModalCopyPath(settingsPath())
+	case "path:audit:open":
+		dir := d.workspaceSettingsDir()
+		_ = os.MkdirAll(dir, 0o755)
+		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
+	case "path:audit:copy":
+		d.settingsModalCopyPath(d.workspaceSettingsDir())
+	case "path:download:open":
+		dir := d.settingsDownloadDir()
+		_ = os.MkdirAll(dir, 0o755)
+		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
+	case "path:download:copy":
+		d.settingsModalCopyPath(d.settingsDownloadDir())
+	}
+	_ = kind
+}
+
+func (d *nativeWindow) settingsModalCopyPath(path string) {
+	if path == "" {
+		return
+	}
+	if clipboardWriter(d.settingsDlg.hwnd, path) {
+		d.settingsModalToast("路径已复制")
+	} else {
+		d.settingsModalToast("无法写入剪贴板")
+	}
+}
+
+func (d *nativeWindow) settingsModalPreview() {
+	s := &d.settingsDlg
+	if !s.open {
+		return
+	}
+	d.app.settings = s.working
+	d.applyLoadedSettings(s.working)
+	d.settingsModalRender()
+}
+
+func (d *nativeWindow) settingsModalApply(close bool) {
+	s := &d.settingsDlg
+	if !s.open {
+		return
+	}
+	if s.working == s.initial && !close {
+		return
+	}
+	d.app.settings = s.working.normalized()
+	s.working = d.app.settings
+	if err := d.saveSettings(); err != nil {
+		d.settingsModalToast("保存设置失败")
+		return
+	}
+	s.initial = s.working
+	if close {
+		// applyLoadedSettings 已经在预览时执行；确定只负责落盘并关闭。
+		d.settingsDlg.open = false
+		hwnd := s.hwnd
+		prevFocus := s.prevFocus
+		if s.previewFont != 0 {
+			deleteObject.Call(s.previewFont)
+		}
+		d.settingsDlg = settingsModalState{}
+		if hwnd != 0 {
+			settingsOwners.Delete(hwnd)
+			destroyWindowW.Call(hwnd)
+			releasePopupBuffer(hwnd)
+		}
+		settingsEnable.Call(d.hwnd, 1)
+		if prevFocus != 0 {
+			wapi.SetFocus(prevFocus)
+		} else {
+			wapi.SetFocus(d.hwnd)
+		}
+		d.invalidate()
+		return
+	}
+	d.settingsModalToast("设置已应用")
+	d.settingsModalRender()
+}
+
+func (d *nativeWindow) settingsModalResetPage() {
+	s := &d.settingsDlg
+	now := time.Now()
+	if !s.resetArmed || now.Sub(s.resetAt) > 3*time.Second {
+		s.resetArmed, s.resetAt = true, now
+		d.settingsModalToast("再次点击确认恢复本页默认")
+		d.settingsModalRender()
+		time.AfterFunc(3*time.Second, func() {
+			d.postToUI(func() {
+				if d.settingsDlg.open && d.settingsDlg.resetArmed && time.Since(d.settingsDlg.resetAt) >= 3*time.Second {
+					d.settingsDlg.resetArmed = false
+					d.settingsModalRender()
+				}
+			})
+		})
+		return
+	}
+	s.working = defaultSettingsForPage(s.page, s.working)
+	s.resetArmed = false
+	d.app.settings = s.working
+	d.applyLoadedSettings(s.working)
+	d.settingsModalToast("本页已恢复默认")
+	d.settingsModalRender()
+}
+
+func (d *nativeWindow) settingsModalToast(msg string) {
+	s := &d.settingsDlg
+	s.toast, s.toastAt = msg, time.Now()
+	time.AfterFunc(1900*time.Millisecond, func() {
+		d.postToUI(func() {
+			if d.settingsDlg.open && time.Since(d.settingsDlg.toastAt) >= 1900*time.Millisecond {
+				d.settingsDlg.toast = ""
+				d.settingsModalRender()
+			}
+		})
+	})
+}
+
+func defaultSettingsForPage(page int, base AppSettings) AppSettings {
+	def := defaultSettings()
+	s := base
+	switch page {
+	case 0:
+		s.Theme, s.Accent, s.UIScale, s.FontRendering = def.Theme, def.Accent, def.UIScale, def.FontRendering
+	case 1:
+		s.EditorFont, s.EditorFontSize, s.TabWidth = def.EditorFont, def.EditorFontSize, def.TabWidth
+		s.ShowLineNumbers, s.AutoComplete, s.WordWrap = def.ShowLineNumbers, def.AutoComplete, def.WordWrap
+	case 2:
+		s.TimeoutSec, s.MaxRows, s.ReadOnlyPolicy = def.TimeoutSec, def.MaxRows, def.ReadOnlyPolicy
+	case 3:
+		s.DownloadDir = def.DownloadDir
+	case 4:
+		s.CloseConfirm = def.CloseConfirm
+	}
+	return s.normalized()
+}
+
+func atoiSmall(s string, fallback int) int {
+	n := 0
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return fallback
+		}
+		n = n*10 + int(r-'0')
+	}
+	if s == "" {
+		return fallback
+	}
+	return n
+}
+
+func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := settingsOwners.Load(hwnd); ok {
+		d, _ = v.(*nativeWindow)
+	}
+	switch msg {
+	case 0x0014: // WM_ERASEBKGND
+		return 1
+	case 0x000F: // WM_PAINT：分层窗口内容由 UpdateLayeredWindow 提交
+		var ps struct {
+			Hdc       uintptr
+			Erase     int32
+			RcPaint   wapi.RECT
+			Restore   int32
+			IncUpdate int32
+			Reserved  [32]byte
+		}
+		dc, _, _ := beginPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		_ = dc
+		endPaintW.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+		return 0
+	case 0x0200: // WM_MOUSEMOVE
+		if d != nil {
+			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if !d.settingsDlg.tracking {
+				trackPopupLeave(hwnd)
+				d.settingsDlg.tracking = true
+			}
+			d.settingsModalSetHover(x, y)
+		}
+		return 0
+	case 0x02A3: // WM_MOUSELEAVE
+		if d != nil {
+			d.settingsDlg.tracking = false
+			if d.settingsDlg.hoverID != "" {
+				d.settingsDlg.hoverID = ""
+				d.settingsModalRender()
+			}
+		}
+		return 0
+	case 0x0202: // WM_LBUTTONUP
+		if d != nil {
+			d.settingsModalClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF)))
+		}
+		return 0
+	case 0x0100: // WM_KEYDOWN
+		if d != nil && wParam == vkEscape {
+			d.closeSettings(true)
+			return 0
+		}
+		if d != nil && wParam == vkReturn {
+			d.settingsModalApply(true)
+			return 0
+		}
+	case 0x0010: // WM_CLOSE
+		if d != nil {
+			d.closeSettings(true)
+			return 0
+		}
+		destroyWindowW.Call(hwnd)
+		return 0
+	case 0x0002: // WM_DESTROY
+		settingsOwners.Delete(hwnd)
+		releasePopupBuffer(hwnd)
+		if d != nil && d.settingsDlg.hwnd == hwnd {
+			if d.settingsDlg.previewFont != 0 {
+				deleteObject.Call(d.settingsDlg.previewFont)
+			}
+			d.settingsDlg = settingsModalState{}
+			if d.hwnd != 0 {
+				settingsEnable.Call(d.hwnd, 1)
+			}
+		}
+		return 0
+	}
+	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
+	return ret
+}

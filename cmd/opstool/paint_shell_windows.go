@@ -390,19 +390,39 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 		}
 		return
 	}
-	p, c, px := d.painter, d.painter.col(), d.px
-	dc0 := dc
+	p, c, px := d.painter, d.activeTheme(), d.px
 	text := d.app.toast
-	w, _ := textSize(dc, p.table, text)
-	pad := px(16)
-	bw := w + pad*2
+	tw, _ := textSize(dc, p.table, text)
+	padding := px(14)
+	iconW := px(20)
+	bw := tw + padding*2 + iconW + px(8)
 	if bw > l.client.Right-px(40) {
 		bw = l.client.Right - px(40)
 	}
-	r := box((l.client.Right-bw)/2, l.statusBar.Top-px(38)-px(34), bw, px(34))
-	aaFillRoundRect(dc0, p, box(r.Left+px(2), r.Top+px(3), r.Right-r.Left, r.Bottom-r.Top), px(8), blendColor(c.Text, c.Canvas, 0.25))
-	aaFillRoundRect(dc0, p, r, px(8), c.Text)
-	p.textCenter(dc0, r, p.body, c.Canvas, text)
+	h := px(36)
+	r := box((l.client.Right-bw)/2, l.statusBar.Top-h-px(22), bw, h)
+	// 柔和多层阴影；浅色不再使用纯黑底条。
+	for i := int32(3); i >= 1; i-- {
+		alpha := 0.05 + float64(3-i)*0.04
+		aaFillRoundRect(dc, p, box(r.Left-px(i), r.Top+px(i), r.Right-r.Left+px(2*i), r.Bottom-r.Top+px(i)), px(9), blendColor(c.Canvas, rgb(0, 0, 0), alpha))
+	}
+	fill, border, ink := c.Canvas, c.BorderStrong, c.Text
+	if !d.app.theme.dark {
+		fill, border, ink = rgb(0xFF, 0xFF, 0xFF), rgb(0xCB, 0xD5, 0xE1), rgb(0x11, 0x18, 0x27)
+	} else {
+		fill, border, ink = rgb(0x1E, 0x29, 0x3B), rgb(0x33, 0x41, 0x55), rgb(0xE2, 0xE8, 0xF0)
+	}
+	aaFillRoundRect(dc, p, r, px(9), fill)
+	aaStrokeRoundRect(dc, p, r, px(9), border, 1)
+	dotR := px(7)
+	cx := r.Left + padding + dotR
+	cy := (r.Top + r.Bottom) / 2
+	aaCircleFill(dc, cx, cy, dotR+px(2), blendColor(fill, c.Success, 0.18))
+	aaCircleFill(dc, cx, cy, dotR, c.Success)
+	// 简洁勾选。
+	aaLine(dc, cx-px(3), cy, cx-px(1), cy+px(2), rgb(0xFF, 0xFF, 0xFF), 1.4)
+	aaLine(dc, cx-px(1), cy+px(2), cx+px(4), cy-px(3), rgb(0xFF, 0xFF, 0xFF), 1.4)
+	p.textLeft(dc, box(cx+dotR+px(9), r.Top, r.Right-(cx+dotR+px(9))-padding, h), p.body, ink, text)
 }
 
 // drawBrandGlyph uses the same scalable strokes as the module icons.

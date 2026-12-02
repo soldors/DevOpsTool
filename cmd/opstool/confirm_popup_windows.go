@@ -271,6 +271,9 @@ func (d *nativeWindow) confirmAccepted() {
 				return
 			}
 		}
+	case 6:
+		d.closeConfirmed = true
+		wapi.PostMessageW(d.hwnd, wmClose, 0, 0)
 	case 3:
 		if cp.assetID != "" {
 			kept := d.app.assets[:0]

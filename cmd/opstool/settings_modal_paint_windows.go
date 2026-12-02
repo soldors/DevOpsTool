@@ -1,0 +1,583 @@
+package main
+
+// settings_modal_paint_windows.go · 设置卡片 GDI+ 绘制与控件命中登记。
+
+import (
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
+)
+
+type settingsOption struct {
+	label string
+	value string
+}
+
+type settingsPal struct {
+	surface, nav, border, divider          uint32
+	text, text2, muted, text3              uint32
+	accent, accentSoft, accentText, onFill uint32
+	warning                                uint32
+}
+
+func (d *nativeWindow) settingsPalette() settingsPal {
+	c := d.activeTheme()
+	if d.app.theme.dark {
+		return settingsPal{
+			surface: rgb(0x16, 0x1B, 0x23), nav: rgb(0x11, 0x15, 0x1C),
+			border: rgb(0x2D, 0x37, 0x48), divider: rgb(0x2D, 0x37, 0x48),
+			text: c.Text, text2: c.Muted, muted: rgb(0x94, 0xA3, 0xB8), text3: c.Text3,
+			accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText, onFill: c.AccentOnFill,
+			warning: c.Warning,
+		}
+	}
+	return settingsPal{
+		surface: rgb(0xFF, 0xFF, 0xFF), nav: rgb(0xF8, 0xFA, 0xFC),
+		border: rgb(0xCB, 0xD5, 0xE1), divider: rgb(0xCB, 0xD5, 0xE1),
+		text: rgb(0x11, 0x18, 0x27), text2: rgb(0x4B, 0x55, 0x63), muted: rgb(0x4B, 0x55, 0x63), text3: rgb(0x6B, 0x72, 0x80),
+		accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText, onFill: c.AccentOnFill,
+		warning: c.Warning,
+	}
+}
+
+func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
+	s := &d.settingsDlg
+	p, px, pal := d.painter, d.px, d.settingsPalette()
+	s.hits = s.hits[:0]
+	cw := min(px(760), w-px(24))
+	ch := min(px(560), h-px(24))
+	if cw < px(360) {
+		cw = max(px(320), w-px(12))
+	}
+	if ch < px(380) {
+		ch = max(px(340), h-px(12))
+	}
+	card := box((w-cw)/2, (h-ch)/2, cw, ch)
+	s.card = card
+	radius := px(10)
+
+	// 卡片本体：阴影由 UpdateLayeredWindow 的逐像素 alpha 生成。
+	aaFillRoundRect(dc, p, card, radius, pal.surface)
+	aaStrokeRoundRect(dc, p, card, radius, pal.border, 1)
+
+	headerH, footerH := px(58), px(60)
+	navW := min(px(188), cw/3)
+	if navW < px(148) {
+		navW = px(148)
+	}
+	nav := box(card.Left, card.Top+headerH, navW, card.Bottom-card.Top-headerH-footerH)
+	navClip := clipRoundRect(dc, card, radius)
+	p.fillRect(dc, nav, pal.nav)
+	navClip()
+	drawCrispVLine(p, dc, nav.Right, nav.Top, nav.Bottom-nav.Top, pal.divider)
+	drawCrispHLine(p, dc, card.Left, card.Top+headerH, card.Right-card.Left, pal.border)
+
+	// 标题区
+	titleX := card.Left + navW + px(24)
+	p.textLeft(dc, box(titleX, card.Top+px(13), card.Right-titleX-px(48), px(24)), p.panelTitle, pal.text, "设置")
+	p.textLeft(dc, box(titleX, card.Top+px(34), card.Right-titleX-px(48), px(16)), p.status, pal.text3,
+		"外观、编辑器与本地存储")
+	closeR := box(card.Right-px(38), card.Top+px(14), px(28), px(28))
+	s.hits = append(s.hits, settingsHit{id: "close", kind: "close", rect: closeR})
+	if s.hoverID == "close" {
+		aaFillRoundRect(dc, p, closeR, px(7), blendColor(pal.surface, pal.text, 0.08))
+	}
+	xr := box(closeR.Left+px(9), closeR.Top+px(9), px(10), px(10))
+	ink := pal.muted
+	if s.hoverID == "close" {
+		ink = pal.text
+	}
+	lineW := max(float32(1.3), 1.3*float32(d.dpi)/96)
+	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, ink, lineW)
+	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, ink, lineW)
+
+	// 左侧 5 项导航
+	navKeys := []string{"appearance", "editor", "query", "ssh", "general"}
+	navLabels := []string{"外观", "编辑器", "查询与结果", "SSH 与 SFTP", "常规与存储"}
+	navTop := nav.Top + px(12)
+	itemH := px(38)
+	for i := range navKeys {
+		ir := box(nav.Left+px(10), navTop+int32(i)*itemH, navW-px(20), itemH-px(4))
+		active := s.page == i
+		hover := s.hoverID == "nav:"+navKeys[i]
+		if active {
+			aaFillRoundRect(dc, p, ir, px(7), pal.accentSoft)
+			aaFillRoundRect(dc, p, box(ir.Left, ir.Top+px(8), px(3), ir.Bottom-ir.Top-px(16)), px(2), pal.accent)
+		} else if hover {
+			aaFillRoundRect(dc, p, ir, px(7), blendColor(pal.nav, pal.text, 0.06))
+		}
+		iconR := box(ir.Left+px(14), ir.Top+(ir.Bottom-ir.Top-px(14))/2, px(14), px(14))
+		iconColor := pal.muted
+		textColor := pal.text
+		if active {
+			iconColor, textColor = pal.accent, pal.accentText
+		}
+		d.settingsNavIcon(dc, iconR, i, iconColor)
+		p.textLeft(dc, box(iconR.Right+px(9), ir.Top, ir.Right-iconR.Right-px(9), ir.Bottom-ir.Top), p.body, textColor, navLabels[i])
+		s.hits = append(s.hits, settingsHit{id: "nav:" + navKeys[i], kind: "nav", rect: ir})
+	}
+
+	footerTop := card.Bottom - footerH
+	content := box(card.Left+navW+px(24), card.Top+headerH+px(14),
+		card.Right-(card.Left+navW+px(24))-px(24), footerTop-(card.Top+headerH+px(14))-px(10))
+	savedDC, _, _ := gdiSaveDC.Call(dc)
+	gdiIntersectClipRect.Call(dc, uintptr(content.Left), uintptr(content.Top), uintptr(content.Right), uintptr(content.Bottom))
+	switch s.page {
+	case 0:
+		d.settingsPaintAppearance(dc, content, pal)
+	case 1:
+		d.settingsPaintEditor(dc, content, pal)
+	case 2:
+		d.settingsPaintQuery(dc, content, pal)
+	case 3:
+		d.settingsPaintSSH(dc, content, pal)
+	default:
+		d.settingsPaintGeneral(dc, content, pal)
+	}
+	gdiRestoreDC.Call(dc, savedDC)
+
+	drawCrispHLine(p, dc, card.Left, footerTop, card.Right-card.Left, pal.border)
+	resetR := box(card.Left+px(20), footerTop+px(15), px(150), px(30))
+	resetText := "恢复本页默认"
+	if s.resetArmed {
+		resetText = "再次点击确认恢复"
+	}
+	p.textLeft(dc, resetR, p.status, condU32(s.resetArmed, pal.warning, pal.muted), resetText)
+	s.hits = append(s.hits, settingsHit{id: "footer:reset", kind: "footer", value: "reset", rect: resetR})
+
+	btnW := px(78)
+	btnH := px(34)
+	btnY := footerTop + (footerH-btnH)/2
+	okR := box(card.Right-px(20)-btnW, btnY, btnW, btnH)
+	applyR := box(okR.Left-px(8)-btnW, btnY, btnW, btnH)
+	cancelR := box(applyR.Left-px(8)-btnW, btnY, btnW, btnH)
+	d.settingsFooterButton(dc, cancelR, "取消", "cancel", false, false, pal)
+	s.hits = append(s.hits, settingsHit{id: "footer:cancel", kind: "footer", value: "cancel", rect: cancelR})
+	enableApply := s.working != s.initial
+	d.settingsFooterButton(dc, applyR, "应用", "apply", true, !enableApply, pal)
+	s.hits = append(s.hits, settingsHit{id: "footer:apply", kind: "footer", value: "apply", rect: applyR})
+	d.settingsFooterButton(dc, okR, "确定", "ok", true, false, pal)
+	s.hits = append(s.hits, settingsHit{id: "footer:ok", kind: "footer", value: "ok", rect: okR})
+
+	if s.toast != "" && time.Since(s.toastAt) < 1900*time.Millisecond {
+		d.settingsPaintToast(dc, card, footerTop, pal)
+	}
+}
+
+func (d *nativeWindow) settingsFooterButton(dc uintptr, r wapi.RECT, label, id string, primary, disabled bool, pal settingsPal) {
+	p, px := d.painter, d.px
+	fill, border, ink := pal.surface, pal.border, pal.text
+	if primary {
+		fill, border, ink = pal.accent, pal.accent, pal.onFill
+	}
+	if disabled {
+		fill, border, ink = pal.nav, pal.divider, pal.text3
+	} else if d.settingsDlg.hoverID == "footer:"+id {
+		if primary {
+			fill = pal.accent
+			if d.app.theme.dark {
+				fill = blendColor(pal.accent, rgb(0xFF, 0xFF, 0xFF), 0.10)
+			} else {
+				fill = blendColor(pal.accent, rgb(0x00, 0x00, 0x00), 0.12)
+			}
+		} else {
+			fill = blendColor(pal.surface, pal.text, 0.05)
+		}
+	}
+	aaFillRoundRect(dc, p, r, px(7), fill)
+	aaStrokeRoundRect(dc, p, r, px(7), border, 1)
+	p.textCenter(dc, r, p.bodyStrong, ink, label)
+}
+
+func (d *nativeWindow) settingsPaintToast(dc uintptr, card wapi.RECT, footerTop int32, pal settingsPal) {
+	p, px := d.painter, d.px
+	text := d.settingsDlg.toast
+	tw, _ := textSize(dc, p.table, text)
+	w := min(card.Right-card.Left-px(48), tw+px(58))
+	r := box(card.Left+(card.Right-card.Left-w)/2, footerTop-px(46), w, px(34))
+	aaFillRoundRect(dc, p, box(r.Left+px(2), r.Top+px(3), r.Right-r.Left, r.Bottom-r.Top), px(8), blendColor(pal.surface, rgb(0, 0, 0), 0.16))
+	aaFillRoundRect(dc, p, r, px(8), pal.surface)
+	aaStrokeRoundRect(dc, p, r, px(8), pal.border, 1)
+	dot := d.activeTheme().Success
+	aaCircleFill(dc, r.Left+px(17), (r.Top+r.Bottom)/2, px(4), dot)
+	p.textLeft(dc, box(r.Left+px(28), r.Top, r.Right-r.Left-px(36), r.Bottom-r.Top), p.table, pal.text, text)
+}
+
+func (d *nativeWindow) settingsPageHeading(dc uintptr, content wapi.RECT, title, sub string, pal settingsPal) int32 {
+	p, px := d.painter, d.px
+	p.textLeft(dc, box(content.Left, content.Top, content.Right-content.Left, px(24)), p.panelTitle, pal.text, title)
+	p.textLeft(dc, box(content.Left, content.Top+px(24), content.Right-content.Left, px(18)), p.status, pal.text3, sub)
+	return content.Top + px(52)
+}
+
+func (d *nativeWindow) settingsLabel(dc uintptr, x, y, w int32, label string, pal settingsPal) {
+	d.painter.textLeft(dc, box(x, y, w, d.px(18)), d.painter.status, pal.muted, label)
+}
+
+func (d *nativeWindow) settingsSegment(dc uintptr, r wapi.RECT, group string, opts []settingsOption, selected string, pal settingsPal) {
+	p, px := d.painter, d.px
+	aaFillRoundRect(dc, p, r, px(7), blendColor(pal.nav, pal.text, 0.04))
+	n := len(opts)
+	if n == 0 {
+		return
+	}
+	gap := px(3)
+	w := (r.Right - r.Left - gap*int32(n-1)) / int32(n)
+	for i, opt := range opts {
+		ir := box(r.Left+int32(i)*(w+gap), r.Top, w, r.Bottom-r.Top)
+		active := opt.value == selected
+		if active {
+			aaFillRoundRect(dc, p, ir, px(6), pal.accentSoft)
+			aaStrokeRoundRect(dc, p, ir, px(6), pal.accent, 1)
+		} else if d.settingsDlg.hoverID == "seg:"+group+":"+opt.value {
+			aaFillRoundRect(dc, p, ir, px(6), blendColor(pal.nav, pal.text, 0.06))
+		}
+		ink := pal.muted
+		if active {
+			ink = pal.accentText
+		}
+		p.textCenter(dc, ir, p.status, ink, opt.label)
+		d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{
+			id: "seg:" + group + ":" + opt.value, kind: "seg", value: opt.value, rect: ir})
+	}
+}
+
+func (d *nativeWindow) settingsToggle(dc uintptr, r wapi.RECT, id, label string, on bool, pal settingsPal) {
+	p, px := d.painter, d.px
+	p.textLeft(dc, box(r.Left, r.Top, r.Right-r.Left-px(128), r.Bottom-r.Top), p.body, pal.text, label)
+	trackW, trackH := px(36), px(20)
+	track := box(r.Right-trackW-px(56), r.Top+(r.Bottom-r.Top-trackH)/2, trackW, trackH)
+	if on {
+		aaFillRoundRect(dc, p, track, trackH/2, pal.accent)
+	} else {
+		off := rgb(0xCB, 0xD5, 0xE1)
+		if d.app.theme.dark {
+			off = rgb(0x33, 0x41, 0x55)
+		}
+		aaFillRoundRect(dc, p, track, trackH/2, off)
+	}
+	knobD := px(16)
+	kx := track.Left + px(2)
+	if on {
+		kx = track.Right - px(2) - knobD
+	}
+	knob := box(kx, track.Top+(trackH-knobD)/2, knobD, knobD)
+	aaCircleFill(dc, knob.Left+knobD/2, knob.Top+knobD/2, knobD/2, rgb(0xFF, 0xFF, 0xFF))
+	aaCircleStroke(dc, knob.Left+knobD/2, knob.Top+knobD/2, knobD/2, blendColor(rgb(0xFF, 0xFF, 0xFF), rgb(0, 0, 0), 0.22), 1)
+	status := "已关闭"
+	if on {
+		status = "已开启"
+	}
+	p.textLeft(dc, box(track.Right+px(8), r.Top, px(48), r.Bottom-r.Top), p.status, pal.text3, status)
+	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: "toggle:" + id, kind: "toggle", value: id,
+		rect: box(r.Right-px(116), r.Top, px(116), r.Bottom-r.Top)})
+}
+
+func (d *nativeWindow) settingsPreview(dc uintptr, r wapi.RECT, pal settingsPal, sample string) {
+	p, px := d.painter, d.px
+	aaFillRoundRect(dc, p, r, px(7), pal.nav)
+	aaStrokeRoundRect(dc, p, r, px(7), pal.divider, 1)
+	p.textLeft(dc, box(r.Left+px(12), r.Top+px(6), r.Right-r.Left-px(24), px(18)), p.status, pal.text3, "实时预览")
+	font := p.code
+	switch d.settingsDlg.working.FontRendering {
+	case FontRenderingSoft:
+		font = p.table
+	case FontRenderingSharp:
+		font = p.codeBold
+	}
+	p.textLeft(dc, box(r.Left+px(12), r.Top+px(24), r.Right-r.Left-px(24), r.Bottom-r.Top-px(28)), font, pal.text, sample)
+}
+
+func (d *nativeWindow) settingsPathRow(dc uintptr, r wapi.RECT, kind, label, path string, pal settingsPal) {
+	p, px := d.painter, d.px
+	p.textLeft(dc, box(r.Left, r.Top, r.Right-r.Left, px(18)), p.tableHead, pal.muted, label)
+	pathBox := box(r.Left, r.Top+px(18), r.Right-r.Left-px(64), px(25))
+	aaFillRoundRect(dc, p, pathBox, px(5), pal.nav)
+	aaStrokeRoundRect(dc, p, pathBox, px(5), pal.divider, 1)
+	pathR := box(pathBox.Left+px(8), pathBox.Top, pathBox.Right-pathBox.Left-px(16), pathBox.Bottom-pathBox.Top)
+	p.textLeft(dc, pathR, p.tableMono, pal.text2, path)
+	btn := px(24)
+	openR := box(r.Right-2*btn-px(12), r.Top+px(16), btn, btn)
+	copyR := box(r.Right-btn-px(6), r.Top+px(16), btn, btn)
+	d.settingsPathButton(dc, openR, "path:"+kind+":open", paletteIconFolder, pal)
+	d.settingsPathButton(dc, copyR, "path:"+kind+":copy", paletteIconCopy, pal)
+}
+
+func (d *nativeWindow) settingsPathButton(dc uintptr, r wapi.RECT, id string, icon int, pal settingsPal) {
+	p, px := d.painter, d.px
+	if d.settingsDlg.hoverID == id {
+		aaFillRoundRect(dc, p, r, px(5), blendColor(pal.nav, pal.text, 0.07))
+	}
+	d.settingsTinyIcon(dc, box(r.Left+px(5), r.Top+px(5), px(14), px(14)), icon, pal.muted)
+	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: id, kind: "path", value: id, rect: r})
+}
+
+func (d *nativeWindow) settingsPaintAppearance(dc uintptr, content wapi.RECT, pal settingsPal) {
+	px := d.px
+	y := d.settingsPageHeading(dc, content, "外观", "实时预览，无需保存后重开", pal)
+	w := content.Right - content.Left
+	d.settingsLabel(dc, content.Left, y, w, "主题模式", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "theme", []settingsOption{{"浅色", "light"}, {"深色", "dark"}}, d.settingsDlg.working.Theme, pal)
+	y += px(60)
+	d.settingsLabel(dc, content.Left, y, w, "强调色", pal)
+	d.settingsAccentPicker(dc, box(content.Left, y+px(19), w, px(30)), pal)
+	y += px(60)
+	d.settingsLabel(dc, content.Left, y, w, "界面缩放", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "scale",
+		[]settingsOption{{"100%", "100"}, {"125%", "125"}, {"150%", "150"}, {"200%", "200"}}, itoaSmall(d.settingsDlg.working.UIScale), pal)
+	y += px(60)
+	d.settingsLabel(dc, content.Left, y, w, "字体渲染", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(30)), "render",
+		[]settingsOption{{"柔和", "soft"}, {"标准", "standard"}, {"锐利", "sharp"}}, string(d.settingsDlg.working.FontRendering), pal)
+	y += px(60)
+	if y+px(54) < content.Bottom {
+		d.settingsPreview(dc, box(content.Left, y, w, px(54)), pal,
+			"OpsTool 界面清晰度预览 · SELECT biz_visit_info · 127.0.0.1:1433")
+	}
+}
+
+func (d *nativeWindow) settingsAccentPicker(dc uintptr, r wapi.RECT, pal settingsPal) {
+	p, px := d.painter, d.px
+	opts := []struct {
+		label string
+		value AccentMode
+		col   uint32
+	}{{"靛紫", AccentIndigo, accentScaleFor(d.app.theme.dark, AccentIndigo).accent},
+		{"蓝色", AccentBlue, accentScaleFor(d.app.theme.dark, AccentBlue).accent},
+		{"翠绿", AccentGreen, accentScaleFor(d.app.theme.dark, AccentGreen).accent}}
+	gap := px(6)
+	w := (r.Right - r.Left - gap*2) / 3
+	for i, opt := range opts {
+		ir := box(r.Left+int32(i)*(w+gap), r.Top, w, r.Bottom-r.Top)
+		active := d.settingsDlg.working.Accent == opt.value
+		if active {
+			aaFillRoundRect(dc, p, ir, px(6), pal.accentSoft)
+			aaStrokeRoundRect(dc, p, ir, px(6), pal.accent, 1)
+		} else if d.settingsDlg.hoverID == "seg:accent:"+string(opt.value) {
+			aaFillRoundRect(dc, p, ir, px(6), blendColor(pal.nav, pal.text, 0.06))
+		}
+		aaCircleFill(dc, ir.Left+px(16), (ir.Top+ir.Bottom)/2, px(6), opt.col)
+		p.textLeft(dc, box(ir.Left+px(28), ir.Top, ir.Right-ir.Left-px(32), ir.Bottom-ir.Top), p.status,
+			condU32(active, pal.accentText, pal.muted), opt.label)
+		d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: "seg:accent:" + string(opt.value),
+			kind: "seg", value: string(opt.value), rect: ir})
+	}
+}
+
+func (d *nativeWindow) settingsPaintEditor(dc uintptr, content wapi.RECT, pal settingsPal) {
+	p, px := d.painter, d.px
+	y := d.settingsPageHeading(dc, content, "编辑器", "字体、缩进与行号实时应用到所有 SQL 标签", pal)
+	w := content.Right - content.Left
+	fontR := box(content.Left, y, w-px(112), px(30))
+	aaFillRoundRect(dc, p, fontR, px(6), pal.nav)
+	aaStrokeRoundRect(dc, p, fontR, px(6), pal.divider, 1)
+	p.textLeft(dc, box(fontR.Left+px(10), fontR.Top, fontR.Right-fontR.Left-px(20), fontR.Bottom-fontR.Top), p.code, pal.text, d.settingsDlg.working.EditorFont)
+	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: "font", kind: "font", rect: fontR})
+	d.settingsLabel(dc, fontR.Right+px(10), y+px(6), px(100), "点击切换字体", pal)
+	y += px(36)
+	if fb := fontFallbackLabel(d.settingsDlg.working); fb != "" {
+		p.textLeft(dc, box(content.Left, y, w, px(16)), p.status, pal.warning,
+			"当前系统未安装 "+d.settingsDlg.working.EditorFont+"，实际回退至 "+fb)
+		y += px(18)
+	}
+	d.settingsLabel(dc, content.Left, y, w, "字号", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "fontsize",
+		[]settingsOption{{"12", "12"}, {"13", "13"}, {"14", "14"}, {"16", "16"}}, itoaSmall(d.settingsDlg.working.EditorFontSize), pal)
+	y += px(54)
+	d.settingsLabel(dc, content.Left, y, w, "Tab 缩进", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "tab",
+		[]settingsOption{{"2 空格", "2"}, {"4 空格", "4"}}, itoaSmall(d.settingsDlg.working.TabWidth), pal)
+	y += px(54)
+	rowH := px(34)
+	d.settingsToggle(dc, box(content.Left, y, w, rowH), "linenumbers", "显示行号", d.settingsDlg.working.ShowLineNumbers, pal)
+	y += rowH
+	d.settingsToggle(dc, box(content.Left, y, w, rowH), "autocomplete", "自动补全", d.settingsDlg.working.AutoComplete, pal)
+	y += rowH
+	d.settingsToggle(dc, box(content.Left, y, w, rowH), "wordwrap", "自动换行", d.settingsDlg.working.WordWrap, pal)
+	y += rowH + px(4)
+	if y+px(70) <= content.Bottom {
+		d.settingsCodePreview(dc, box(content.Left, y, w, min(px(78), content.Bottom-y)), pal)
+	}
+}
+
+func (d *nativeWindow) settingsCodePreview(dc uintptr, r wapi.RECT, pal settingsPal) {
+	p, px := d.painter, d.px
+	card := pal.surface
+	if d.app.theme.dark {
+		card = rgb(0x10, 0x14, 0x1F)
+	} else {
+		card = rgb(0xF8, 0xFA, 0xFC)
+	}
+	aaFillRoundRect(dc, p, r, px(7), card)
+	aaStrokeRoundRect(dc, p, r, px(7), pal.divider, 1)
+	lines := []string{"-- 预览", "SELECT id, name", "FROM biz_visit_info"}
+	colors := []uint32{pal.text3, pal.accent, pal.text}
+	font := d.settingsPreviewCodeFont()
+	lineH := px(18)
+	if size := d.settingsDlg.working.EditorFontSize; size > 13 {
+		lineH = px(int32(18 * size / 13))
+	}
+	y := r.Top + px(7)
+	for i, line := range lines {
+		p.textLeft(dc, box(r.Left+px(10), y, r.Right-r.Left-px(20), lineH), font, colors[i], line)
+		y += lineH
+	}
+}
+
+func (d *nativeWindow) settingsPreviewCodeFont() uintptr {
+	s := &d.settingsDlg
+	key := fmt.Sprintf("%s|%d|%d", s.working.EditorFont, s.working.EditorFontSize, d.dpi)
+	if s.previewFont != 0 && s.previewFontKey == key {
+		return s.previewFont
+	}
+	if s.previewFont != 0 {
+		deleteObject.Call(s.previewFont)
+		s.previewFont = 0
+	}
+	face := s.working.EditorFont
+	if fontFallbackLabel(s.working) != "" {
+		face = pickAvailable([]string{face, "Consolas", "Courier New"})
+	}
+	font := makeFaceFont(face, int32(s.working.EditorFontSize), 400, d.dpi)
+	s.previewFont, s.previewFontKey = font, key
+	if font == 0 {
+		return d.painter.code
+	}
+	return font
+}
+
+func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal settingsPal) {
+	p, px := d.painter, d.px
+	y := d.settingsPageHeading(dc, content, "查询与结果", "超时、返回上限与新连接只读策略", pal)
+	w := content.Right - content.Left
+	d.settingsLabel(dc, content.Left, y, w, "执行超时", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "timeout",
+		[]settingsOption{{"30s", "30"}, {"60s", "60"}, {"120s", "120"}, {"300s", "300"}, {"600s", "600"}},
+		itoaSmall(d.settingsDlg.working.TimeoutSec), pal)
+	y += px(60)
+	d.settingsLabel(dc, content.Left, y, w, "单次查询最大返回行数（防大表卡顿截断）", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "maxrows",
+		[]settingsOption{{"500", "500"}, {"1,000", "1000"}, {"5,000", "5000"}, {"10,000", "10000"}, {"不限", "0"}},
+		itoaSmall(d.settingsDlg.working.MaxRows), pal)
+	y += px(50)
+	p.textLeft(dc, box(content.Left, y, w, px(30)), p.status, pal.text3,
+		"结果集采用虚拟滚动渲染；超出上限时自动截断并在结果栏标注「已截断」。")
+	y += px(42)
+	d.settingsLabel(dc, content.Left, y, w, "新连接默认只读策略", pal)
+	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "readonly",
+		[]settingsOption{{"默认可写", "writable"}, {"默认只读", "readonly"}, {"强制锁定", "locked"}},
+		string(d.settingsDlg.working.ReadOnlyPolicy), pal)
+	y += px(56)
+	p.textLeft(dc, box(content.Left, y, w, px(36)), p.status, pal.text3,
+		"强制锁定只读时，新建连接弹窗中的只读开关不可关闭。")
+}
+
+func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal settingsPal) {
+	p, px := d.painter, d.px
+	y := d.settingsPageHeading(dc, content, "SSH 与 SFTP", "下载目录与主机指纹安全策略", pal)
+	w := content.Right - content.Left
+	d.settingsLabel(dc, content.Left, y, w, "SFTP 下载目录", pal)
+	d.settingsPathRow(dc, box(content.Left, y+px(18), w, px(46)), "download", "本地保存位置", d.settingsDownloadDir(), pal)
+	y += px(76)
+	aaFillRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.nav)
+	aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(54)), px(7), pal.divider, 1)
+	p.textLeft(dc, box(content.Left+px(12), y+px(8), w-px(24), px(18)), p.tableHead, pal.muted, "主机指纹")
+	p.textLeft(dc, box(content.Left+px(12), y+px(27), w-px(24), px(18)), p.status, pal.text3,
+		"首次连接需人工核对；指纹变更始终阻断连接，不提供自动忽略。")
+}
+
+func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal settingsPal) {
+	p, px := d.painter, d.px
+	y := d.settingsPageHeading(dc, content, "常规与存储", "退出确认与本地文件位置", pal)
+	w := content.Right - content.Left
+	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "closeconfirm", "关闭程序前二次确认", d.settingsDlg.working.CloseConfirm, pal)
+	y += px(48)
+	d.settingsLabel(dc, content.Left, y, w, "数据与存储路径", pal)
+	y += px(22)
+	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "workspace", "工作区目录", d.workspaceSettingsDir(), pal)
+	y += px(56)
+	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "settings", "配置文件 (settings.json)", settingsPath(), pal)
+	y += px(56)
+	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "audit", "审计日志目录", d.workspaceSettingsDir(), pal)
+	y += px(56)
+	if y+px(52) <= content.Bottom {
+		aaFillRoundRect(dc, p, box(content.Left, y, w, px(46)), px(7), pal.nav)
+		aaStrokeRoundRect(dc, p, box(content.Left, y, w, px(46)), px(7), pal.divider, 1)
+		p.textLeft(dc, box(content.Left+px(12), y+px(7), w-px(24), px(16)), p.tableHead, pal.muted, "说明")
+		p.textLeft(dc, box(content.Left+px(12), y+px(24), w-px(24), px(16)), p.status, pal.text3,
+			"设置按当前 Windows 用户隔离；收藏与 SQL 历史位于 %APPDATA%\\OpsTool。")
+	}
+}
+
+// ---- 小型矢量图标 ----
+
+func (d *nativeWindow) settingsNavIcon(dc uintptr, r wapi.RECT, page int, color uint32) {
+	switch page {
+	case 0:
+		// 调色板：圆盘 + 三色点。
+		settingsCircleStroke(dc, d.painter, (r.Left+r.Right)/2, (r.Top+r.Bottom)/2, (r.Right-r.Left)/2-1, color, 1.4)
+		aaCircleFill(dc, r.Left+5, r.Top+6, 2, color)
+		aaCircleFill(dc, r.Left+9, r.Top+9, 2, color)
+		aaCircleFill(dc, r.Left+5, r.Top+11, 2, color)
+	case 1:
+		// 代码括号。
+		aaLine(dc, r.Left+6, r.Top+3, r.Left+2, (r.Top+r.Bottom)/2, color, 1.4)
+		aaLine(dc, r.Left+2, (r.Top+r.Bottom)/2, r.Left+6, r.Bottom-3, color, 1.4)
+		aaLine(dc, r.Right-6, r.Top+3, r.Right-2, (r.Top+r.Bottom)/2, color, 1.4)
+		aaLine(dc, r.Right-2, (r.Top+r.Bottom)/2, r.Right-6, r.Bottom-3, color, 1.4)
+	case 2:
+		// 表格 + 闪电。
+		aaStrokeRoundRect(dc, d.painter, box(r.Left+1, r.Top+2, r.Right-r.Left-2, r.Bottom-r.Top-4), 2, color, 1)
+		aaLine(dc, r.Left+1, r.Top+6, r.Right-1, r.Top+6, color, 1.1)
+		aaLine(dc, r.Left+7, r.Top+2, r.Left+7, r.Bottom-2, color, 1.1)
+		aaLine(dc, r.Left+8, r.Top+7, r.Left+5, r.Bottom-3, color, 1.2)
+	case 3:
+		// 终端窗口 + >_。
+		aaStrokeRoundRect(dc, d.painter, box(r.Left+1, r.Top+2, r.Right-r.Left-2, r.Bottom-r.Top-4), 2, color, 1)
+		aaLine(dc, r.Left+3, r.Top+4, r.Left+5, r.Top+6, color, 1.2)
+		aaLine(dc, r.Left+5, r.Top+6, r.Left+3, r.Top+8, color, 1.2)
+		aaLine(dc, r.Left+7, r.Top+9, r.Left+10, r.Top+9, color, 1.2)
+	default:
+		iconSettings(dc, d.painter, r, color)
+	}
+}
+
+func (d *nativeWindow) settingsTinyIcon(dc uintptr, r wapi.RECT, icon int, color uint32) {
+	switch icon {
+	case paletteIconCopy:
+		aaStrokeRoundRect(dc, d.painter, box(r.Left+3, r.Top+1, 8, 9), 1, color, 1)
+		aaStrokeRoundRect(dc, d.painter, box(r.Left+1, r.Top+4, 8, 9), 1, color, 1)
+	default:
+		// 文件夹。
+		aaLine(dc, r.Left+1, r.Top+4, r.Left+5, r.Top+4, color, 1.2)
+		aaLine(dc, r.Left+5, r.Top+4, r.Left+6, r.Top+2, color, 1.2)
+		aaLine(dc, r.Left+6, r.Top+2, r.Right-1, r.Top+2, color, 1.2)
+		aaLine(dc, r.Right-1, r.Top+2, r.Right-1, r.Bottom-2, color, 1.2)
+		aaLine(dc, r.Left+1, r.Top+4, r.Left+1, r.Bottom-2, color, 1.2)
+		aaLine(dc, r.Left+1, r.Bottom-2, r.Right-1, r.Bottom-2, color, 1.2)
+	}
+}
+
+func settingsCircleStroke(dc uintptr, p nativePainter, cx, cy, radius int32, color uint32, width float32) {
+	w := int32(math.Round(float64(width)))
+	if w < 1 {
+		w = 1
+	}
+	pen, _, _ := gdiCreatePen.Call(0, uintptr(w), colorRef(color))
+	prevPen, _, _ := selectObject.Call(dc, pen)
+	hollow, _, _ := getStockObject.Call(5)
+	prevBrush, _, _ := selectObject.Call(dc, hollow)
+	gdiEllipse.Call(dc, uintptr(cx-radius), uintptr(cy-radius), uintptr(cx+radius+1), uintptr(cy+radius+1))
+	selectObject.Call(dc, prevBrush)
+	selectObject.Call(dc, prevPen)
+	if pen != 0 {
+		deleteObject.Call(pen)
+	}
+}
+
+const (
+	paletteIconFolder = iota
+	paletteIconCopy
+)

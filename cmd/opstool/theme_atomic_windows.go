@@ -102,6 +102,7 @@ func (d *nativeWindow) markThemeDirty() {
 	d.resultGridDirty = true
 	d.rightDrawerDirty = true
 	d.statusBarDirty = true
+	d.settingsModalDirty = true
 }
 
 // modalEditBrush 返回当前主题的原生 EDIT 背景刷；旧刷在主题切换时销毁。
@@ -128,10 +129,22 @@ func (d *nativeWindow) releaseEditBrush() {
 
 // ApplyThemeAtomic 是唯一主题切换入口。返回是否实际发生切换。
 func (d *nativeWindow) ApplyThemeAtomic(nextTheme ThemeMode) bool {
+	accent := AccentIndigo
+	if d != nil && d.app != nil {
+		accent = d.app.settings.Accent
+	}
+	return d.applyAppearanceAtomic(nextTheme, accent)
+}
+
+// applyAppearanceAtomic 在一个事务中提交主题 + 强调色，避免只换一个 token 造成撕裂。
+func (d *nativeWindow) applyAppearanceAtomic(nextTheme ThemeMode, accent AccentMode) bool {
 	if d == nil || d.app == nil {
 		return false
 	}
-	if d.currentTheme() == nextTheme {
+	if accent != AccentBlue && accent != AccentGreen {
+		accent = AccentIndigo
+	}
+	if d.currentTheme() == nextTheme && d.app.theme.accent == accent {
 		return false
 	}
 	d.traceTheme("close-popups")
@@ -153,7 +166,13 @@ func (d *nativeWindow) ApplyThemeAtomic(nextTheme ThemeMode) bool {
 	}()
 
 	d.traceTheme("tokens")
-	d.app.theme = newTheme(bool(nextTheme))
+	d.app.settings.Accent = accent
+	if nextTheme == ThemeDark {
+		d.app.settings.Theme = "dark"
+	} else {
+		d.app.settings.Theme = "light"
+	}
+	d.app.theme = newThemeAccent(bool(nextTheme), accent)
 	d.painter.theme = d.app.theme
 	d.painter.releaseIconBitmaps()
 	d.releaseEditBrush()
@@ -168,16 +187,21 @@ func (d *nativeWindow) ApplyThemeAtomic(nextTheme ThemeMode) bool {
 		if pane == nil {
 			continue
 		}
-		// 先切系统滚动条主题，再在 SCI_SETREDRAW(0) 内集中换色。
 		applyScintillaTheme(pane.Hwnd(), bool(nextTheme))
 		pane.ApplyTheme(bool(nextTheme), d.dpi)
+		d.applyPaneAccent(pane)
 		d.syncScintillaScrollbars(pane.Hwnd())
 	}
 
 	d.traceTheme("native")
 	applyDwmDarkMode(d.hwnd, bool(nextTheme))
 	d.updateWindowShadow()
-	d.setToast(condStr(bool(nextTheme), "已切换到深色主题", "已切换到浅色主题"))
+	if !d.settingsDlg.open {
+		d.setToast(condStr(bool(nextTheme), "已切换到深色主题", "已切换到浅色主题"))
+	}
 	d.invalidate()
+	if d.settingsDlg.open {
+		d.settingsModalRender()
+	}
 	return true
 }
