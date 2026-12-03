@@ -26,6 +26,7 @@ const (
 	modalProgress
 	modalWizard
 	modalExport
+	modalConn
 )
 
 type modalDialog struct {
@@ -123,6 +124,26 @@ type modalDialog struct {
 	wizardLog                     []string
 	wizardBusy                    bool
 	wizardLogScroll               int
+
+	// modalConn：连接配置弹窗（托管于 ModalDialogFrame）。
+	conn              *connDialogState
+	connEdits         []uintptr          // 各输入框原生 EDIT 句柄
+	connEditRects     []wapi.RECT        // 各输入框在卡片内的本地矩形
+	connFieldKeys     []string           // 与 connEdits 对应的字段键
+	connSegRects      map[string][]wapi.RECT // 分段控件各段命中矩形
+	connFooterBtns    map[string]wapi.RECT   // 测试/取消/保存 按钮
+	connBodyRect      wapi.RECT          // 表单体视口（滚动态裁剪区）
+	connHeaderH       int32
+	connFooterH       int32
+	connScroll        SlimScrollBarCore
+	connScrollY       int32
+	connContentH      int32
+	connFocusedKey    string
+	connPwVisible     bool
+	connEyeRect       wapi.RECT
+	connCloseHover    bool
+	connEditBrush     uintptr
+	connEditBrushDark bool
 }
 
 var (
@@ -326,6 +347,11 @@ func modalEditStyle() xcc.WS_        { return xcc.WS_(0x40000000 | 0x0004) }
 func (d *nativeWindow) closeModal() {
 	if d.modal.hwnd != 0 {
 		hwnd, backdrop := d.modal.hwnd, d.modal.backdrop
+		if d.modal.kind == modalConn {
+			d.connDestroyModalEdits()
+			d.releaseConnEditBrush()
+			d.conn = nil
+		}
 		if d.modal.previewFont != 0 {
 			deleteObject.Call(d.modal.previewFont)
 		}
@@ -412,6 +438,9 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalExport:
 		d.paintExportDialog(dc, r, p, pal, px)
+		return
+	case modalConn:
+		d.paintConnModal(dc, r)
 		return
 	}
 
@@ -549,7 +578,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if inside(m.closeRect, x, y) {
 		return 3
 	}
-	if m.kind == modalWizard || m.kind == modalExport {
+	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -643,6 +672,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				setCapture.Call(hwnd)
 				return 0
 			}
+			if d.modal.kind == modalConn {
+				// 连接弹窗：按下即捕获，抬起在同一位置才提交，避免 EDIT 失焦吞首击。
+				d.modal.pressed = 4 // sentinel: conn body
+				setCapture.Call(hwnd)
+				return 0
+			}
 		}
 		return 0
 	case 0x0202:
@@ -659,6 +694,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 			if inside(d.modal.closeRect, x, y) {
 				d.closeModal()
+				return 0
+			}
+			if d.modal.kind == modalConn {
+				if d.connModalClick(x, y) {
+					return 0
+				}
 				return 0
 			}
 			if d.modal.kind == modalExport {
@@ -849,6 +890,19 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x020A: // WM_MOUSEWHEEL：向导预览/搜索结果滚动
+		if d != nil && d.modal.open && d.modal.kind == modalConn {
+			if d.modal.connScroll.Visible {
+				delta := int32(int16(uint16(wParam >> 16)))
+				step := int32(d.px(28))
+				if delta > 0 {
+					step = -step
+				}
+				d.modal.connScrollY += step
+				d.connRelayoutModalEdits()
+				invalidatePopup(hwnd, nil)
+			}
+			return 0
+		}
 		if d != nil && d.modal.open && d.modal.kind == modalSearch {
 			delta := int32(int16(uint16(wParam >> 16)))
 			step := 3
