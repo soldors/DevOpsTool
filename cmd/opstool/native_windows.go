@@ -970,12 +970,24 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.endGridSelection(false)
 		}
 		if d.gridDragBar != nil {
+			d.gridReleaseSuppress = true
 			d.clearGridDrag(false)
+			invalidateRegion(hwnd, &d.layout.results)
 		}
 		// 失去鼠标捕获（如被其他窗口抢占）：结束拖动并恢复。
 		d.endSplitDrag()
 		return 0
+	case 0x001F: // WM_CANCELMODE
+		d.endGridDrag()
 	case wapi.WM_MOUSEMOVE:
+		const mkLButton = 0x0001
+		if d.gridDragBar != nil {
+			capture, _, _ := getCapture.Call()
+			if wParam&mkLButton == 0 || capture != hwnd {
+				d.endGridDrag()
+				return 0
+			}
+		}
 		d.onMouseMove(lParam)
 		return 0
 	case wmMouseLeave:

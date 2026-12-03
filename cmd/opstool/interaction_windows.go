@@ -121,11 +121,11 @@ func (d *nativeWindow) cancelGridSelectionForSession(sessionID int) {
 
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
-	d.windowHover.move(d.hwnd, x, y)
-	d.updateExplorerTooltip(x, y)
 	if d.gridScrollbarMouseMove(x, y) {
 		return
 	}
+	d.windowHover.move(d.hwnd, x, y)
+	d.updateExplorerTooltip(x, y)
 	if d.drawerDragging {
 		w := d.drawerBaseW - d.unpx(x-d.drawerStartX)
 		d.app.drawerWidth = min(480, max(240, w))
@@ -406,7 +406,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		d.gridReleaseSuppress = false
 		return
 	}
-	if d.gridScrollbarMouseUp() {
+	if d.gridScrollbarMouseUp(msgX(lParam), msgY(lParam)) {
 		return
 	}
 	if d.captionPressed != "" {
