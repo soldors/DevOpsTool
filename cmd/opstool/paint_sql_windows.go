@@ -759,6 +759,12 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	d.hits.addFocus(findR, act("find-open", "", 0), "查找（Ctrl+F）")
 	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
+	procR := ghost("执行过程", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		// 齿轮形状代表过程调试。
+		aaCircleStroke(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(5), fg, 1.3)
+		aaCircleFill(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(2), fg)
+	})
+	d.hits.addFocus(procR, act("proc-debug", "", 0), "调试 / 执行存储过程")
 	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		v4StarIcon(dc, rr, fg, false)
 	})

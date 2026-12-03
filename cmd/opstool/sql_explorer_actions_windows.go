@@ -427,6 +427,10 @@ func explorerNodeMenuFor(n *explorerNode, driver core.Driver) []explorerMenuItem
 	case browse.ExplorerView, browse.ExplorerFunction, browse.ExplorerProcedure, browse.ExplorerTrigger, browse.ExplorerSequence, browse.ExplorerSynonym:
 		add("查看源码", "source")
 	}
+	if n.entry.Kind == browse.ExplorerProcedure {
+		// 快捷分组首位：直接进入可视化调试/执行。
+		items = append(items, explorerMenuItem{label: "调试 / 执行存储过程…", command: "proc-debug-node"})
+	}
 	if driver == core.DriverMSSQL {
 		return items
 	}
@@ -446,6 +450,8 @@ func explorerNodeMenuFor(n *explorerNode, driver core.Driver) []explorerMenuItem
 func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command string) {
 	e := n.entry
 	switch command {
+	case "proc-debug-node":
+		d.procDebugOpenNode(s, n)
 	case "copy", "qualified":
 		value := e.Name
 		if command == "qualified" {

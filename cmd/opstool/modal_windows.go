@@ -27,6 +27,7 @@ const (
 	modalWizard
 	modalExport
 	modalConn
+	modalProcDebug
 )
 
 type modalDialog struct {
@@ -127,12 +128,12 @@ type modalDialog struct {
 
 	// modalConn：连接配置弹窗（托管于 ModalDialogFrame）。
 	conn              *connDialogState
-	connEdits         []uintptr          // 各输入框原生 EDIT 句柄
-	connEditRects     []wapi.RECT        // 各输入框在卡片内的本地矩形
-	connFieldKeys     []string           // 与 connEdits 对应的字段键
+	connEdits         []uintptr              // 各输入框原生 EDIT 句柄
+	connEditRects     []wapi.RECT            // 各输入框在卡片内的本地矩形
+	connFieldKeys     []string               // 与 connEdits 对应的字段键
 	connSegRects      map[string][]wapi.RECT // 分段控件各段命中矩形
 	connFooterBtns    map[string]wapi.RECT   // 测试/取消/保存 按钮
-	connBodyRect      wapi.RECT          // 表单体视口（滚动态裁剪区）
+	connBodyRect      wapi.RECT              // 表单体视口（滚动态裁剪区）
 	connHeaderH       int32
 	connFooterH       int32
 	connScroll        SlimScrollBarCore
@@ -144,6 +145,11 @@ type modalDialog struct {
 	connCloseHover    bool
 	connEditBrush     uintptr
 	connEditBrushDark bool
+
+	// modalProcDebug：执行存储过程调试弹窗。
+	proc        *procDebugState
+	procLayout  *procHitLayout
+	bodyVScroll SlimScrollBarCore
 }
 
 var (
@@ -352,6 +358,9 @@ func (d *nativeWindow) closeModal() {
 			d.releaseConnEditBrush()
 			d.conn = nil
 		}
+		if d.modal.kind == modalProcDebug {
+			d.procDebugOnClose()
+		}
 		if d.modal.previewFont != 0 {
 			deleteObject.Call(d.modal.previewFont)
 		}
@@ -441,6 +450,9 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalConn:
 		d.paintConnModal(dc, r)
+		return
+	case modalProcDebug:
+		d.paintProcDebug(dc, r)
 		return
 	}
 
@@ -578,7 +590,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if inside(m.closeRect, x, y) {
 		return 3
 	}
-	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn {
+	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -678,6 +690,11 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				setCapture.Call(hwnd)
 				return 0
 			}
+			if d.modal.kind == modalProcDebug {
+				d.modal.pressed = 4
+				setCapture.Call(hwnd)
+				return 0
+			}
 		}
 		return 0
 	case 0x0202:
@@ -700,6 +717,10 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				if d.connModalClick(x, y) {
 					return 0
 				}
+				return 0
+			}
+			if d.modal.kind == modalProcDebug {
+				d.procModalClick(x, y)
 				return 0
 			}
 			if d.modal.kind == modalExport {
@@ -932,6 +953,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 	case 0x0100: // WM_KEYDOWN：无 EDIT 焦点时仍可用 Esc/Enter
 		if d != nil {
+			if d.modal.kind == modalProcDebug {
+				if d.procModalKey(wParam) {
+					return 0
+				}
+				return 0
+			}
 			switch wParam {
 			case vkEscape:
 				d.closeModal()
@@ -940,6 +967,13 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				d.modalAccept()
 				return 0
 			}
+		}
+	case 0x0300: // WM_CHAR
+		if d != nil && d.modal.kind == modalProcDebug {
+			if d.procModalChar(wParam) {
+				return 0
+			}
+			return 0
 		}
 	case 0x0010: // WM_CLOSE
 		if d != nil {

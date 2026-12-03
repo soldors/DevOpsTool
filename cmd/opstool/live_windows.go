@@ -40,6 +40,8 @@ type liveWorkbench struct {
 	my          *mysql.Adapter
 	ora         *oracle.Adapter
 	writes      sync.WaitGroup
+	procReaders map[core.Driver]browse.ProcCatalogReader
+	procCache   *procCatalogCache
 }
 
 type testCredentialsKey struct{}
@@ -80,6 +82,10 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 	my := mysql.New()
 	ora := oracle.New()
 	b.my, b.ora = my, ora
+	b.procReaders = map[core.Driver]browse.ProcCatalogReader{
+		core.DriverMSSQL: ms, core.DriverPostgres: pg, core.DriverMySQL: my, core.DriverOracle: ora,
+	}
+	b.procCache = newProcCatalogCache()
 	for _, pair := range []struct {
 		driver core.Driver
 		dialer core.Dialer

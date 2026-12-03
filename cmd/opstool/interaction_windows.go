@@ -1320,6 +1320,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.sqlFindOpen()
 	case "explain-plan":
 		d.explainCurrent()
+	case "proc-debug":
+		d.procDebugOpenToolbar()
 	case "save-snippet":
 		d.saveCurrentSnippet()
 	case "txn-commit", "txn-rollback":
