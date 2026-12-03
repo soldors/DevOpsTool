@@ -547,6 +547,13 @@ func (d *nativeWindow) startDownload(name string) {
 			d.invalidate()
 			return
 		}
+		// G-TC-M1：持久任务存储不可用（初始化失败/单写者冲突）→ 明确
+		// 提示并阻止本次传输；SSH 终端与目录浏览保持独立可用。
+		if d.sshLive.taskCenterErr != nil {
+			d.setToast("下载任务存储不可用，已阻止下载：" + sshErrText(d.sshLive.taskCenterErr))
+			d.invalidate()
+			return
+		}
 		remote := strings.TrimRight(directory, "/") + "/" + name
 		// D70：用户先经原生另存为选择目标并确认；取消不发起下载。
 		localPath := d.saveAnyFileDialog("下载文件 "+name, name)
@@ -574,13 +581,19 @@ func (d *nativeWindow) startDownload(name string) {
 		if !stillCurrent() || sess.status != sshConnected {
 			return
 		}
+		// G-TC-M1：归属复核通过后登记持久任务并启动（TaskID/TransferID
+		// 关联界面事件；持久化失败明确显示并阻止）。
 		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
-		if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
+		id, taskID, err := d.sshLive.downloadTask(sess, host, remote, localPath, overwrite)
+		if err != nil {
 			sess.sftpTrans.pending = false
 			sess.sftpTrans.err = sshErrText(err)
+			d.setToast("无法开始下载：" + sshErrText(err))
 			d.invalidate()
 			return
 		}
+		sess.sftpTrans.id = id
+		sess.sftpTrans.taskID = taskID
 		d.setToast("开始下载 " + name)
 		d.invalidate()
 		return

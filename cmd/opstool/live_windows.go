@@ -109,6 +109,18 @@ func (b *liveWorkbench) close() {
 	b.history.Close()
 }
 
+// closeLiveBoth 关闭 live 工作台与 SSH 桥（G-TC-M1：任务库写者锁必须
+// 释放，重开可接管）。生产关闭与测试清理共用；两者幂等可安全重复调用。
+func (d *nativeWindow) closeLiveBoth() {
+	if d.sshLive != nil {
+		d.sshLive.close()
+		d.sshLive = nil
+	}
+	if d.live != nil {
+		d.live.close()
+	}
+}
+
 func (d *nativeWindow) initLive(dir string) error {
 	d.liveDataDir = dir
 	b, err := openLiveWorkbench(dir, func(ev core.Event) {

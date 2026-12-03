@@ -481,7 +481,8 @@ func TestNV17G5AuditStorageFailure(t *testing.T) {
 	}
 	preIDs := map[string]bool{recs[0].ID: true, recs[1].ID: true}
 	wb.close()
-	d2.live = nil // 模拟重开前的空窗口（close 后指针清空，避免旧句柄干扰断言）
+	d2.closeLiveBoth() // G-TC-M1：同时释放任务库写者锁（close 后指针清空，避免旧句柄干扰断言）
+	d2.live = nil
 
 	// (c) 故障：历史文件置只读 → 重开失败（ErrStorage 人可读），不挂载。
 	if err := os.Chmod(histPath, 0444); err != nil {
@@ -529,6 +530,7 @@ func TestNV17G5AuditStorageFailure(t *testing.T) {
 			t.Fatalf("审计 ID %q 重复 %d 次（相同终态应不重复）", id, n)
 		}
 	}
+	t.Cleanup(d2.closeLiveBoth) // G-TC-M1：恢复后的重开实例也要释放任务库写者锁
 }
 
 // ---- G6 · API 方法切换与正文草稿边界 ----
@@ -846,8 +848,7 @@ func TestNV17G9TraceThresholdDefaults(t *testing.T) {
 	if err := d.initLive(dir); err != nil {
 		t.Fatal(err)
 	}
-	wb := d.live
-	t.Cleanup(func() { wb.close() })
+	t.Cleanup(func() { d.closeLiveBoth() }) // G-TC-M1：含 SSH 桥的任务库写者锁（含 wb 句柄）
 	if len(d.app.history) != 7 {
 		t.Fatalf("本地审计载入 %d ≠ 7", len(d.app.history))
 	}

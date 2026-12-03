@@ -192,7 +192,10 @@ func (m *TransferManager) submitAttempt(parent context.Context, spec TransferTas
 	//     授权后目标被外部新建/替换 → 冲突拒绝，保留现有文件。
 	actual, fpErr := fingerprintTarget(spec.LocalPath)
 	if fpErr != nil {
-		return "", core.NewError(core.ErrStorage, "sftp.task", "无法读取目标文件状态", fpErr)
+		// G-TC-M1：目标不可读（如被其他程序独占占用）→ 拒绝尝试并保留
+		// 原文件；文案沿用既有承诺（桌面直接呈现 Message）。
+		return "", core.NewError(core.ErrStorage, "sftp.task",
+			"无法读取目标文件状态，已阻止下载，原文件未改动", fpErr)
 	}
 	var boundFingerprint string
 	m.mu.Lock()

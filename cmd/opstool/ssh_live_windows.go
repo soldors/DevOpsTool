@@ -44,6 +44,13 @@ type sshLive struct {
 	d        *nativeWindow
 	unsub    func()
 
+	// 任务中心（G-TC-M1）：持久下载任务存储与应用数据目录下的
+	// sftp-downloads。初始化失败时保留 SSH 终端与目录浏览（legacy
+	// DownloadOpts 直发仍可用），持久下载入口经 taskCenterErr 明确阻止。
+	taskStore     *ssh.TaskStore
+	taskCenterErr error
+	taskHosts     map[string]sshHost // TaskID → 登记时主机（审计归属）
+
 	mu         sync.Mutex
 	uiToSSH    map[int]core.SSHID
 	transfers  map[core.TransferID]transferOwner
@@ -66,6 +73,26 @@ func openSSHLive(d *nativeWindow, dir string, creds core.CredentialResolver, aud
 		creds: creds, audit: auditSvc, d: d,
 		uiToSSH: map[int]core.SSHID{}, transfers: map[core.TransferID]transferOwner{},
 		browseToUI: map[core.BrowseID]browseOwner{},
+		taskHosts:  map[string]sshHost{},
+	}
+	// G-TC-M1：持久下载任务存储（应用数据目录下 sftp-downloads）。
+	// 初始化失败（含单写者冲突）不拖垮 SSH 终端与目录浏览——legacy
+	// DownloadOpts 直发保留；持久下载入口经 taskCenterErr 明确阻止。
+	store, terr := ssh.OpenTaskStore(filepath.Join(dir, "sftp-downloads"))
+	if terr != nil {
+		b.taskCenterErr = terr
+	} else {
+		mgr, merr := ssh.NewTransferManagerWithStore(trust, disp, store)
+		if merr != nil {
+			store.Close()
+			b.taskCenterErr = merr
+		} else {
+			b.taskStore = store
+			b.transfer = mgr
+			// G-TC-M4：持久任务的单一终态审计路径（RefID=TransferID、
+			// CorrID=TaskID；RecordOnce 幂等，审计暂不可用保留待对账）。
+			mgr.AttachAudit(b.taskAuditWrite())
+		}
 	}
 	b.unsub = disp.Subscribe(func(ev core.Event) { b.route(ev) })
 	return b, nil
@@ -77,6 +104,9 @@ func (b *sshLive) close() {
 	b.sessions.Close()
 	b.browse.Close()
 	b.transfer.Close()
+	if b.taskStore != nil {
+		b.taskStore.Close() // 释放单写者锁（重开可接管）
+	}
 	if b.unsub != nil {
 		b.unsub()
 	}
@@ -289,6 +319,7 @@ type transferOwner struct {
 	uiID    int
 	host    sshHost
 	started time.Time
+	taskID  string // G-TC-M1：持久任务身份（空 = legacy DownloadOpts 直发）
 }
 
 func (b *sshLive) listDir(sess *sshSession, host *sshHost, path string) {
@@ -352,8 +383,12 @@ func (b *sshLive) route(ev core.Event) {
 			return
 		}
 		host := owner.host
-		if rec, terminal := audit.RecordForSFTPAsset(ev, auditSSHTarget(host), core.AssetID(host.id), auditSSHEnv(host), owner.started); terminal {
-			b.record(rec)
+		// G-TC-M4：持久任务的终态审计走 AttachAudit 单一路径（CorrID=
+		// TaskID + 尝试序号 + 待对账合并）；legacy 直发沿用本处。
+		if owner.taskID == "" {
+			if rec, terminal := audit.RecordForSFTPAsset(ev, auditSSHTarget(host), core.AssetID(host.id), auditSSHEnv(host), owner.started); terminal {
+				b.record(rec)
+			}
 		}
 		outcome, _ := ev.Payload.(*ssh.TransferOutcome)
 		progress, _ := ev.Payload.(*ssh.TransferProgress)
@@ -380,6 +415,77 @@ func (b *sshLive) download(sess *sshSession, host *sshHost, remotePath, localPat
 }
 
 func (b *sshLive) cancelTransfer(id core.TransferID) { b.transfer.Cancel(id) }
+
+// downloadTask 以持久任务发起下载（G-TC-M1）：冻结资产/远端/目标/覆盖
+// 授权登记任务（TaskID 落盘），启动第 1 次尝试。持久化失败返回明确错
+// 误，调用方阻止本次传输。返回 TransferID 与 TaskID（界面事件关联）。
+func (b *sshLive) downloadTask(sess *sshSession, host *sshHost, remotePath, localPath string, overwrite bool) (core.TransferID, string, error) {
+	if b.taskCenterErr != nil {
+		return "", "", b.taskCenterErr
+	}
+	port, _ := strconv.Atoi(host.port)
+	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
+	secrets, err := b.creds.Resolve(b.ctx, core.CredentialRef(host.credRef))
+	if err != nil {
+		return "", "", err
+	}
+	spec := ssh.NewTransferTaskSpec(core.AssetID(host.id), target, remotePath, localPath, overwrite)
+	id, err := b.transfer.DownloadTask(b.ctx, spec, secrets, nil)
+	if err != nil {
+		return "", spec.TaskID, err
+	}
+	b.mu.Lock()
+	b.transfers[id] = transferOwner{uiID: sess.id, host: *host, started: time.Now(), taskID: spec.TaskID}
+	b.taskHosts[spec.TaskID] = *host
+	b.mu.Unlock()
+	return id, spec.TaskID, nil
+}
+
+// taskAttribution 返回任务的审计资产/环境归属（G-TC-M4）：登记时主机
+// 优先。仅含脱敏归属，凭据不入审计；冷重开后的对账归属在 M4 扩展。
+func (b *sshLive) taskAttribution(taskID string) (core.AssetID, core.Environment) {
+	b.mu.Lock()
+	host, ok := b.taskHosts[taskID]
+	b.mu.Unlock()
+	if ok {
+		return core.AssetID(host.id), auditSSHEnv(host)
+	}
+	return "", core.EnvTesting
+}
+
+// taskAuditWrite 是持久任务的审计写入回调（G-TC-M4）：RefID=TransferID、
+// CorrID=TaskID、Attempt 为尝试序号；经 RecordOnce 幂等（唯一终态记录）。
+// 审计暂不可用时返回错误，待对账状态由任务记录持久保留，重开补写。
+func (b *sshLive) taskAuditWrite() ssh.TaskAuditWriteFunc {
+	return func(req ssh.TaskAuditRequest) (bool, error) {
+		if b.audit == nil {
+			return false, nil
+		}
+		ev := core.Event{Kind: core.EventSFTP, ID: req.TransferID, State: req.State,
+			CorrID: req.TaskID, Attempt: req.Attempt}
+		if req.ErrKind != "" {
+			ev.Err = &core.Error{Kind: core.ErrorKind(req.ErrKind), Op: "sftp.download", Message: req.ErrMessage}
+		}
+		ev.Payload = &ssh.TransferOutcome{
+			TransferID: core.TransferID(req.TransferID), RemotePath: req.RemotePath,
+			LocalPath: req.LocalPath, Bytes: req.Bytes, Elapsed: req.Elapsed,
+			CompletedAt: req.FinishedAt, TaskID: req.TaskID, AttemptIndex: req.Attempt,
+		}
+		assetID, env := b.taskAttribution(req.TaskID)
+		rec, ok := audit.RecordForSFTPAsset(ev, req.Target, assetID, env, req.StartedAt)
+		if !ok {
+			return false, nil
+		}
+		appended, err := b.audit.RecordOnce(rec)
+		if appended {
+			b.d.postToUI(func() {
+				b.d.app.history = append([]historyEntry{auditHistoryEntry(rec)}, b.d.app.history...)
+				b.d.invalidate()
+			})
+		}
+		return appended, err
+	}
+}
 
 func (b *sshLive) recordSSH(id core.SSHID, host sshHost, started time.Time, err error) {
 	ev := core.Event{Kind: core.EventSSH, ID: string(id), State: "closed"}

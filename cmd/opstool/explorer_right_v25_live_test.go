@@ -13,7 +13,7 @@ func TestV25ExplorerRightClickRealPipeline(t *testing.T) {
 	if err := d.initLive(t.TempDir()); err != nil {
 		t.Skip("live unavailable:", err)
 	}
-	defer d.live.close()
+	defer d.closeLiveBoth()
 	rec := assets.Record{ID: core.NewAssetID(), Name: "右键测试", Driver: core.DriverPostgres,
 		Environment: core.EnvTesting, Host: "127.0.0.1", Port: 5432, Database: "postgres",
 		ReadOnly: true, TLSMode: core.TLSDisable, CredentialRef: "cred://right-click-test"}

@@ -766,6 +766,7 @@ type sftpTransfer struct {
 	canceled  bool
 	err       string
 	localPath string
+	taskID    string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
 }
 
 // activeSession 返回当前 SSH 会话。
