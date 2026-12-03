@@ -1261,6 +1261,7 @@ func (d *nativeWindow) v4SelectNode(s *session, id string) {
 			s.browse = asset
 		}
 		d.rememberNodeContext(s, n)
+		d.followInspectorNode(s, n)
 	}
 	d.invalidate()
 }

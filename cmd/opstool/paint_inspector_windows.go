@@ -33,6 +33,10 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	innerW := r.Right - r.Left - px(32)
 
 	s := d.app.currentSession()
+	d.inspectorSelection.scrollLimit = 0
+	if d.paintSelectedInspector(dc, r, y) {
+		return
+	}
 
 	sectionTitle := func(t string) {
 		p.textLeft(dc, box(x, y, innerW, px(20)), p.tableHead, c.Muted, t)
@@ -44,7 +48,8 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		y += px(24)
 	}
 
-	if s != nil && s.object != "" && s.objectAsset != "" {
+	if !d.inspectorSelection.result && !d.deps.Active && len(d.inspectorExtra) == 0 &&
+		s != nil && s.object != "" && s.objectAsset != "" {
 		// 对象详情：限定名 + 列概览 + 只读预览（D34-01）。
 		meta := v34ObjectMetaFor(d)
 		sectionTitle("对象属性")
@@ -192,33 +197,6 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		}
 		return
 	}
-	if d.inspectorDB != "" {
-		sectionTitle("数据库详情")
-		name := d.inspectorDB
-		// 数据库详情跟随对象浏览上下文，而不是当前标签的执行连接。
-		assetID := d.explorerSelectedNode.ConnID
-		if assetID == "" && s != nil {
-			assetID = s.assetID
-		}
-		connName := assetID
-		if a := d.app.assetFor(assetID); a != nil {
-			connName = a.name
-		}
-		prop("连接", connName)
-		prop("数据库", name)
-		if s != nil {
-			if h, ok := s.explorer.status[assetID]; ok {
-				state := "离线"
-				if h.ok {
-					state = fmt.Sprintf("在线 · %dms", h.ms)
-				}
-				prop("状态", state)
-			}
-		}
-		y += px(6)
-		p.textLeft(dc, box(x, y, innerW, px(22)), p.status, c.Muted, "右键数据库可刷新或在其中筛选对象。")
-		return
-	}
 	// 执行详情
 	st := s.status
 	statusLabel := st.label()
@@ -244,27 +222,6 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 	p.textLeft(dc, box(card.Left+px(120), card.Top+px(54), px(90), px(24)), p.metric, c.Text, elapsedVal)
 	y += cardH + px(14)
 
-	// 选中记录详情（仅结果集标签且结果成功时有有效选中行）
-	if row := selectedResultRow(s); row.snapshot != nil {
-		sectionTitle("记录详情")
-		btn := box(x, y, min(px(150), innerW), px(28))
-		drawSecondaryButton(dc, p, c, btn, "复制本行原值", true, d.hoverIn(btn))
-		d.hits.addFocus(btn, action{kind: "result-copy-row", resultRow: row}, "复制本行原值")
-		y += px(34)
-		for _, col := range s.result.columns {
-			if y+px(24) > r.Bottom {
-				return
-			}
-			// NULL 显式显示为 "NULL"，空串保持空白。
-			val, isNull := cellOriginal(row.snapshot, row.sourceIndex, col.key)
-			if isNull {
-				prop(col.label, nullMarker)
-			} else {
-				prop(col.label, val)
-			}
-		}
-	}
-
 	// 连接属性
 	if a := d.app.assetFor(s.assetID); a != nil {
 		sectionTitle("连接属性")
@@ -289,11 +246,24 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 }
 
 func (d *nativeWindow) inspectorTitle() string {
+	if _, node := d.inspectedTreeNode(); node != nil {
+		return inspectorNodeKind(node) + "详情"
+	}
+	if row := d.inspectorRecord(); row.snapshot != nil {
+		return "记录详情"
+	}
+	if d.inspectorSelection.result {
+		return "执行详情"
+	}
+	if d.deps.Active {
+		return "关系详情"
+	}
 	if len(d.inspectorExtra) > 0 && strings.HasPrefix(d.inspectorExtra[0], "时间：") {
 		return "执行历史详情"
 	}
 	s := d.app.currentSession()
-	if s != nil && s.object != "" && s.objectAsset != "" {
+	if !d.inspectorSelection.result && !d.deps.Active && len(d.inspectorExtra) == 0 &&
+		s != nil && s.object != "" && s.objectAsset != "" {
 		return "对象详情"
 	}
 	return "执行详情"

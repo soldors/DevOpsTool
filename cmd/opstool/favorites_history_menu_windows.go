@@ -244,7 +244,7 @@ func (d *nativeWindow) showExplorerHistoryDetail(s *session, idx int) {
 		}
 		lines = append(lines, "  "+line)
 	}
-	d.inspectorDB = ""
+	d.clearInspectorSelection()
 	d.inspectorExtra = lines
 	d.app.inspector = true
 	d.relayout()

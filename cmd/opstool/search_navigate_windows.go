@@ -480,9 +480,13 @@ func (d *nativeWindow) findColumnParentTable(s *session, column *explorerNode) *
 
 func (d *nativeWindow) openLoadedSearchNode(s *session, n *explorerNode, hit searchHit) {
 	d.selectExplorerNode(s, n)
+	d.rememberNodeContext(s, n)
+	d.followInspectorNode(s, n)
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerView:
-		d.inspectExplorerRelation(s, n, false)
+		if !d.app.inspector {
+			d.inspectExplorerRelation(s, n, false)
+		}
 	case browse.ExplorerColumn:
 		parent := d.findColumnParentTable(s, n)
 		if parent != nil {
@@ -513,7 +517,11 @@ func (d *nativeWindow) openSyntheticRelation(s *session, asset, database, schema
 		Database: database, Schema: schema, Name: table}
 	n := &explorerNode{id: id, asset: asset, entry: e}
 	s.explorerState().nodes[id] = n
-	d.inspectExplorerRelation(s, n, false)
+	if d.app.inspector {
+		d.followInspectorNode(s, n)
+	} else {
+		d.inspectExplorerRelation(s, n, false)
+	}
 	_ = keyword
 }
 
