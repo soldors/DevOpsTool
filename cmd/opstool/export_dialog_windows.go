@@ -12,6 +12,8 @@ import (
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/adapters/mssql"
+	"opstool/internal/adapters/mysql"
+	"opstool/internal/adapters/oracle"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/datatransfer"
@@ -100,6 +102,12 @@ func (d *nativeWindow) exportTableWithOptions(n *explorerNode, opts tableExportO
 				a := mssql.New()
 				defer a.Close()
 				return a.StreamQuery(ctx, target, secrets, base, fn)
+			}
+			if target.Driver == core.DriverMySQL {
+				return mysql.New().StreamQuery(ctx, target, secrets, base, fn)
+			}
+			if target.Driver == core.DriverOracle {
+				return oracle.New().StreamQuery(ctx, target, secrets, base, fn)
 			}
 			a := postgres.New()
 			defer func() { _ = a.Close(context.Background()) }()

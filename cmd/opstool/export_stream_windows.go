@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"opstool/internal/adapters/mssql"
+	"opstool/internal/adapters/mysql"
+	"opstool/internal/adapters/oracle"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/datatransfer"
@@ -64,6 +66,10 @@ func (d *nativeWindow) exportTableStream(n *explorerNode, format string) {
 				a := mssql.New()
 				defer a.Close()
 				return a.StreamQuery(ctx, target, secrets, baseSQL, fn)
+			case core.DriverMySQL:
+				return mysql.New().StreamQuery(ctx, target, secrets, baseSQL, fn)
+			case core.DriverOracle:
+				return oracle.New().StreamQuery(ctx, target, secrets, baseSQL, fn)
 			default:
 				a := postgres.New()
 				defer func() { _ = a.Close(context.Background()) }()
@@ -163,6 +169,22 @@ func (d *nativeWindow) streamHeader(ctx context.Context, target core.Target, sec
 		if err != nil {
 			return nil, err
 		}
+	case core.DriverMySQL:
+		_, err := mysql.New().StreamQuery(ctx, target, secrets, metaSQL, func(cols []string, _ []string) error {
+			header = append([]string(nil), cols...)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	case core.DriverOracle:
+		_, err := oracle.New().StreamQuery(ctx, target, secrets, metaSQL, func(cols []string, _ []string) error {
+			header = append([]string(nil), cols...)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
 	default:
 		a := postgres.New()
 		defer func() { _ = a.Close(context.Background()) }()
@@ -188,6 +210,22 @@ func (d *nativeWindow) countRows(ctx context.Context, target core.Target, secret
 		a := mssql.New()
 		defer a.Close()
 		_, err := a.StreamQuery(ctx, target, secrets, countSQL, func(_ []string, row []string) error {
+			if len(row) > 0 {
+				fmt.Sscan(strings.TrimSpace(row[0]), &n)
+			}
+			return nil
+		})
+		return n, err
+	case core.DriverMySQL:
+		_, err := mysql.New().StreamQuery(ctx, target, secrets, countSQL, func(_ []string, row []string) error {
+			if len(row) > 0 {
+				fmt.Sscan(strings.TrimSpace(row[0]), &n)
+			}
+			return nil
+		})
+		return n, err
+	case core.DriverOracle:
+		_, err := oracle.New().StreamQuery(ctx, target, secrets, countSQL, func(_ []string, row []string) error {
 			if len(row) > 0 {
 				fmt.Sscan(strings.TrimSpace(row[0]), &n)
 			}

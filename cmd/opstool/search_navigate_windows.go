@@ -25,6 +25,10 @@ func (d *nativeWindow) searchDriver(asset string) core.Driver {
 				return core.DriverPostgres
 			case "mssql", "sql server", "sqlserver":
 				return core.DriverMSSQL
+			case "mysql", "mariadb":
+				return core.DriverMySQL
+			case "oracle":
+				return core.DriverOracle
 			}
 		}
 	}

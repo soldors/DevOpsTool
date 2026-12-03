@@ -19,6 +19,8 @@ type Driver string
 const (
 	DriverPostgres Driver = "postgres"
 	DriverMSSQL    Driver = "mssql"
+	DriverMySQL    Driver = "mysql"
+	DriverOracle   Driver = "oracle"
 	DriverHTTP     Driver = "http"
 	DriverSSH      Driver = "ssh"
 	DriverSFTP     Driver = "sftp"
@@ -30,17 +32,20 @@ type CredentialRef string
 // Target 是发起执行、浏览或测试时冻结的目标快照。
 // 运行期间 UI 不得修改；切换目标必须发起新请求。
 type Target struct {
-	AssetID       AssetID       `json:"assetId"`
-	AssetName     string        `json:"assetName"`
-	Environment   Environment   `json:"environment"`
-	Driver        Driver        `json:"driver"`
-	Host          string        `json:"host"`
-	Port          int           `json:"port"`
-	Database      string        `json:"database"`
-	CredentialRef CredentialRef `json:"credentialRef"`
-	ReadOnly      bool          `json:"readOnly"`    // 资产声明的只读意图
-	TLSMode       string        `json:"tlsMode"`     // disable/prefer/require/verify-full；空串 = prefer
-	ConnectUser   string        `json:"connectUser"` // 显式用户名；为空时使用凭据中的 username 字段
+	AssetID           AssetID       `json:"assetId"`
+	AssetName         string        `json:"assetName"`
+	Environment       Environment   `json:"environment"`
+	Driver            Driver        `json:"driver"`
+	Host              string        `json:"host"`
+	Port              int           `json:"port"`
+	Database          string        `json:"database"`
+	CredentialRef     CredentialRef `json:"credentialRef"`
+	ReadOnly          bool          `json:"readOnly"`    // 资产声明的只读意图
+	TLSMode           string        `json:"tlsMode"`     // disable/prefer/require/verify-full；空串 = prefer
+	ConnectUser       string        `json:"connectUser"` // 显式用户名；为空时使用凭据中的 username 字段
+	OracleConnectMode string        `json:"oracleConnectMode,omitempty"`
+	OracleRole        string        `json:"oracleRole,omitempty"`
+	Schema            string        `json:"schema,omitempty"` // Oracle 当前 Schema / 浏览作用域
 }
 
 // TLS 模式常量（G05 冻结取值；空串等价 TLSPrefer）。

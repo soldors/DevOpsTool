@@ -158,8 +158,13 @@ func (d *nativeWindow) updateSQLCompletion(s *session, p *editor.Pane, manual bo
 }
 
 func (d *nativeWindow) completionDialect(s *session) sqltext.Dialect {
-	if d.explorerDriver(s.assetID) == core.DriverMSSQL {
+	switch d.explorerDriver(s.assetID) {
+	case core.DriverMSSQL:
 		return sqltext.DialectTSQL
+	case core.DriverMySQL:
+		return sqltext.DialectMySQL
+	case core.DriverOracle:
+		return sqltext.DialectOracle
 	}
 	return sqltext.DialectPostgres
 }
@@ -679,9 +684,9 @@ func sqlCompletionEdit(c sqltext.CompletionContext, item sqltext.CompletionItem,
 	}
 	insert := item.Name
 	if item.Kind != sqltext.CompletionKeyword && !(item.Kind == sqltext.CompletionFunction && item.Detail == "PostgreSQL") {
-		insert = sqltext.CompletionIdentifier(item.Name, c.Quoted)
+		insert = c.Identifier(item.Name, c.Quoted)
 		if item.Qualifier != "" {
-			insert = sqltext.CompletionIdentifier(item.Qualifier, false) + "." + insert
+			insert = c.Identifier(item.Qualifier, false) + "." + insert
 		}
 	}
 	suffix := text[c.End:]

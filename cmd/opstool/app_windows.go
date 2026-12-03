@@ -87,15 +87,17 @@ func moduleFromKey(key string) (module, bool) {
 
 // asset 是连接资产（模拟数据）。
 type asset struct {
-	id       string
-	name     string
-	env      environment
-	driver   string
-	host     string
-	port     string
-	db       string
-	kind     module // 使用 kind 决定资产落在哪个工作区
-	readOnly bool
+	id         string
+	name       string
+	env        environment
+	driver     string
+	host       string
+	port       string
+	db         string
+	kind       module // 使用 kind 决定资产落在哪个工作区
+	readOnly   bool
+	oracleMode string
+	oracleRole string
 }
 
 // status 是会话运行状态。

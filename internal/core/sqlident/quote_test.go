@@ -56,7 +56,7 @@ func TestTemplates(t *testing.T) {
 	if got := PreviewSQL(MySQL, "db", "t", 100); got != "SELECT * FROM `db`.`t` LIMIT 100;" {
 		t.Fatalf("mysql preview=%q", got)
 	}
-	if got := PreviewSQL(Oracle, "SCHEMA", "TABLE_NAME", 100); !strings.Contains(got, `FETCH FIRST 100 ROWS ONLY`) {
+	if got := PreviewSQL(Oracle, "SCHEMA", "TABLE_NAME", 100); !strings.Contains(got, `ROWNUM <= 100`) {
 		t.Fatalf("oracle preview=%q", got)
 	}
 	sel := SelectAllColumnsSQL(MSSQL, "dbo", "t", []string{"交易时间", "ID"})

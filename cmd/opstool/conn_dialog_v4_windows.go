@@ -32,6 +32,8 @@ type connDriverOption struct {
 var connDriverOptions = []connDriverOption{
 	{"PostgreSQL", core.DriverPostgres, "5432"},
 	{"SQL Server", core.DriverMSSQL, "1433"},
+	{"MySQL", core.DriverMySQL, "3306"},
+	{"Oracle", core.DriverOracle, "1521"},
 }
 
 // connDriverOptionFor 返回显示名对应选项；未知返回 PostgreSQL。
@@ -49,24 +51,71 @@ func connDriverOptionFor(label string) connDriverOption {
 func connDefaultPort(label string) string { return connDriverOptionFor(label).DefaultPort }
 
 func connDefaultDatabase(label string) string {
-	if connDriverOptionFor(label).Driver == core.DriverMSSQL {
+	switch connDriverOptionFor(label).Driver {
+	case core.DriverMSSQL:
 		return "master"
+	case core.DriverOracle:
+		return "ORCL"
+	case core.DriverMySQL:
+		return ""
 	}
 	return "postgres"
 }
 
-// connSelectDriver 切换驱动并按需联动端口：仅当端口为空或等于旧驱动默认值时更新。
+// connDatabaseLabel 返回数据库字段的动态标签。
+func connDatabaseLabel(c *connDialogState) string {
+	if c == nil {
+		return "默认库"
+	}
+	switch connDriverOptionFor(c.driver).Driver {
+	case core.DriverMySQL:
+		return "默认数据库（可选）"
+	case core.DriverOracle:
+		if strings.EqualFold(c.oracleMode, "sid") {
+			return "实例名 (SID)"
+		}
+		return "服务名 (Service Name)"
+	}
+	return "默认库"
+}
+
+func connOracleModeLabel(c *connDialogState) string {
+	if strings.EqualFold(c.oracleMode, "sid") {
+		return "连接方式：SID"
+	}
+	return "连接方式：Service Name"
+}
+
+func connOracleRoleLabel(c *connDialogState) string {
+	switch strings.ToLower(c.oracleRole) {
+	case "sysdba":
+		return "连接角色：SYSDBA"
+	case "sysoper":
+		return "连接角色：SYSOPER"
+	}
+	return "连接角色：普通"
+}
+
+// connSelectDriver 切换驱动并按需联动端口：仅当端口为空或等于任一方言默认值时更新。
 func connSelectDriver(c *connDialogState, label string) {
 	if c == nil {
 		return
 	}
-	oldDefault := connDefaultPort(c.driver)
 	port := strings.TrimSpace(c.port)
 	c.driver = connDriverOptionFor(label).Label
-	if port == "" || port == oldDefault {
+	if port == "" || connPortIsDialectDefault(port) {
 		c.port = connDefaultPort(c.driver)
 	}
 	c.tested = ""
+}
+
+func connPortIsDialectDefault(port string) bool {
+	for _, opt := range connDriverOptions {
+		if strings.TrimSpace(port) == opt.DefaultPort {
+			return true
+		}
+	}
+	return false
 }
 
 // connCaretPrefix 返回当前光标索引之前的前缀（rune 语义）。

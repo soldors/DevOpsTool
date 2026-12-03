@@ -92,7 +92,8 @@ func connIdentityParts(driver, host, port, database, tlsMode, credential, user s
 // targetIdentity 返回请求冻结目标的连接身份指纹。
 func targetIdentity(t core.Target) string {
 	return connIdentityParts(string(t.Driver), t.Host, strconv.Itoa(t.Port), t.Database,
-		t.TLSMode, string(t.CredentialRef), t.ConnectUser)
+		t.TLSMode, string(t.CredentialRef), t.ConnectUser) + "\x1f" +
+		strings.TrimSpace(t.OracleConnectMode) + "\x1f" + strings.TrimSpace(t.OracleRole)
 }
 
 // assetIdentity 在无真实资产库时退回 UI 资产字段（无凭据/TLS 信息）。
@@ -300,6 +301,11 @@ func (d *nativeWindow) resolveStatusBarConnState() statusBarConnState {
 	if st.Database != "" {
 		b.WriteString(" · ")
 		b.WriteString(st.Database)
+	}
+	if strings.EqualFold(st.Driver, string(core.DriverOracle)) && ctx.Schema != "" &&
+		!strings.EqualFold(ctx.Schema, st.Database) {
+		b.WriteString(" · ")
+		b.WriteString(ctx.Schema)
 	}
 	st.Text = b.String()
 	return st

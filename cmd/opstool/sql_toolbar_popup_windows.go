@@ -8,14 +8,13 @@ package main
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
-
-	"opstool/internal/core"
 )
 
 type toolPopupItem struct {
@@ -499,31 +498,33 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 
 // driverBadgeText 驱动缩写。
 func driverBadgeText(driver string) string {
-	switch core.Driver(driver) {
-	case core.DriverMSSQL:
-		return "MS"
-	case core.DriverPostgres:
-		return "PG"
-	case "mysql":
+	lower := strings.ToLower(strings.TrimSpace(driver))
+	switch {
+	case strings.Contains(lower, "mysql"), strings.Contains(lower, "mariadb"):
 		return "MY"
-	case "oracle":
+	case strings.Contains(lower, "oracle"):
 		return "OR"
-	case "redis":
+	case strings.Contains(lower, "sql server"), strings.Contains(lower, "mssql"):
+		return "MS"
+	case strings.Contains(lower, "postgres"):
+		return "PG"
+	case strings.Contains(lower, "redis"):
 		return "RD"
 	}
 	return "DB"
 }
 
 func driverLabel(driver string) string {
-	switch core.Driver(driver) {
-	case core.DriverMSSQL:
-		return "SQL Server"
-	case core.DriverPostgres:
-		return "PostgreSQL"
-	case "mysql":
+	lower := strings.ToLower(strings.TrimSpace(driver))
+	switch {
+	case strings.Contains(lower, "mysql"), strings.Contains(lower, "mariadb"):
 		return "MySQL"
-	case "oracle":
+	case strings.Contains(lower, "oracle"):
 		return "Oracle"
+	case strings.Contains(lower, "sql server"), strings.Contains(lower, "mssql"):
+		return "SQL Server"
+	case strings.Contains(lower, "postgres"):
+		return "PostgreSQL"
 	}
 	return driver
 }

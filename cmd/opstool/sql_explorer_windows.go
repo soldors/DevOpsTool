@@ -119,7 +119,8 @@ func (d *nativeWindow) hasSQLExplorer() bool {
 
 func (d *nativeWindow) explorerAsset(s *session, assetID string) {
 	record, ok := d.live.assets.Get(core.AssetID(assetID))
-	if !ok || (record.Driver != core.DriverPostgres && record.Driver != core.DriverMSSQL) {
+	if !ok || (record.Driver != core.DriverPostgres && record.Driver != core.DriverMSSQL &&
+		record.Driver != core.DriverMySQL && record.Driver != core.DriverOracle) {
 		return
 	}
 	e := s.explorerState()
@@ -293,7 +294,12 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		child.entry, child.label = entry, explorerEntryLabel(entry, n.id == explorerSearchID)
 		switch entry.Kind {
 		case browse.ExplorerDatabase:
-			child.request = browse.ExplorerRequest{Kind: browse.ExplorerSchema, Parent: entry}
+			if d.explorerDriver(n.asset) == core.DriverMySQL {
+				// MySQL 的数据库即默认作用域，扁平树不再插入冗余 Schema 层。
+				e.addGroups(child, false)
+			} else {
+				child.request = browse.ExplorerRequest{Kind: browse.ExplorerSchema, Parent: entry}
+			}
 		case browse.ExplorerSchema, browse.ExplorerTable, browse.ExplorerView, browse.ExplorerPartition:
 			e.addGroups(child, d.explorerDriver(n.asset) == core.DriverMSSQL)
 		}

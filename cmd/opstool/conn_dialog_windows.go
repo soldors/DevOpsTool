@@ -34,6 +34,8 @@ type connDialogState struct {
 	username       string
 	password       string
 	tlsMode        string
+	oracleMode     string
+	oracleRole     string
 	testID         core.TestID
 	saving         bool
 
@@ -49,7 +51,7 @@ type connDialogState struct {
 func newConnDialog() *connDialogState {
 	return &connDialogState{
 		title: "新建数据库连接", name: "", driver: "PostgreSQL", envProd: false,
-		host: "", port: "5432", db: "", readOnly: true, cred: "cred://local/default",
+		host: "", port: "5432", db: "", readOnly: true, cred: "cred://local/default", oracleMode: "service_name", oracleRole: "normal",
 		driverHover: -1,
 	}
 }
@@ -72,6 +74,10 @@ func (c *connDialogState) getField(key string) string {
 		return c.username
 	case "password":
 		return c.password
+	case "oracleMode":
+		return c.oracleMode
+	case "oracleRole":
+		return c.oracleRole
 	}
 	return ""
 }
@@ -94,6 +100,10 @@ func (c *connDialogState) setField(key, v string) {
 		c.username = v
 	case "password":
 		c.password = v
+	case "oracleMode":
+		c.oracleMode = v
+	case "oracleRole":
+		c.oracleRole = v
 	}
 }
 
@@ -106,30 +116,44 @@ type connField struct {
 }
 
 func connFields(cd *connDialogState) []connField {
-	if cd.live {
-		return []connField{
-			{"name", "名称", func(c *connDialogState) string { return c.name }, 0},
-			{"host", "主机", func(c *connDialogState) string { return c.host }, 0},
-			{"port", "端口", func(c *connDialogState) string { return c.port }, 0},
-			{"db", "默认库", func(c *connDialogState) string { return c.db }, 0},
-			{"username", "用户名", func(c *connDialogState) string { return c.username }, 0},
-			{"password", "密码", func(c *connDialogState) string {
-				if c.password == "" && c.ref != "" {
-					return "沿用已保存凭据"
-				}
-				return strings.Repeat("•", len([]rune(c.password)))
-			}, 0},
-			{"driver", "驱动", func(c *connDialogState) string { return c.driver }, 0},
-		}
+	base := []connField{
+		{"name", "名称", func(c *connDialogState) string { return c.name }, 0},
+		{"host", "主机", func(c *connDialogState) string { return c.host }, 0},
+		{"port", "端口", func(c *connDialogState) string { return c.port }, 120},
+		{"db", "默认库", func(c *connDialogState) string { return c.db }, 0},
+		{"username", "用户名", func(c *connDialogState) string { return c.username }, 0},
+		{"password", "密码", func(c *connDialogState) string {
+			if c.password == "" && c.ref != "" {
+				return "沿用已保存凭据"
+			}
+			return strings.Repeat("•", len([]rune(c.password)))
+		}, 0},
+		{"driver", "驱动", func(c *connDialogState) string { return c.driver }, 0},
 	}
-	return []connField{
+	if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
+		base = append(base,
+			connField{"oracleMode", "连接方式", func(c *connDialogState) string { return connOracleModeLabel(c) }, 0},
+			connField{"oracleRole", "连接角色", func(c *connDialogState) string { return connOracleRoleLabel(c) }, 0},
+		)
+	}
+	if cd.live {
+		return base
+	}
+	fields := []connField{
 		{"name", "名称", func(c *connDialogState) string { return c.name }, 0},
 		{"driver", "驱动", func(c *connDialogState) string { return c.driver }, 0},
 		{"host", "主机", func(c *connDialogState) string { return c.host }, 0},
 		{"port", "端口", func(c *connDialogState) string { return c.port }, 120},
 		{"db", "默认库", func(c *connDialogState) string { return c.db }, 0},
-		{"cred", "凭据引用", func(c *connDialogState) string { return c.cred }, 0},
 	}
+	if connDriverOptionFor(cd.driver).Driver == core.DriverOracle {
+		fields = append(fields,
+			connField{"oracleMode", "连接方式", func(c *connDialogState) string { return connOracleModeLabel(c) }, 0},
+			connField{"oracleRole", "连接角色", func(c *connDialogState) string { return connOracleRoleLabel(c) }, 0},
+		)
+	}
+	fields = append(fields, connField{"cred", "凭据引用", func(c *connDialogState) string { return c.cred }, 0})
+	return fields
 }
 
 // openConnDialog 打开连接弹窗。
@@ -207,8 +231,15 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	fieldH := px(28)
 	fields := connFields(cd)
 	for i, f := range fields {
+		fieldLabel := f.label
+		switch f.key {
+		case "db":
+			fieldLabel = connDatabaseLabel(cd)
+		case "oracleMode":
+			fieldLabel = "连接方式"
+		}
 		lbl := box(x, fieldTop(d, i), labelW, fieldH)
-		p.textLeft(dc, lbl, p.table, c.Muted, f.label)
+		p.textLeft(dc, lbl, p.table, c.Muted, fieldLabel)
 		vr := connFieldRect(d, rect, i)
 		focused := d.popupFocus == i
 		// v4：圆角输入框改用 GDI+ 抗锯齿路径（失败回退 GDI）。
@@ -225,7 +256,16 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 		}
 		if val == "" {
 			if f.key == "db" {
-				val, col = "可选 · 留空使用 "+connDefaultDatabase(cd.driver), c.Muted
+				switch connDriverOptionFor(cd.driver).Driver {
+				case core.DriverMySQL:
+					val, col = "可选 · 留空连接后选择", c.Muted
+				case core.DriverOracle:
+					val, col = "必填 · 服务名或 SID", c.Muted
+				default:
+					val, col = "可选 · 留空使用 "+connDefaultDatabase(cd.driver), c.Muted
+				}
+			} else if f.key == "oracleMode" || f.key == "oracleRole" {
+				val, col = f.value(cd), c.Text
 			} else {
 				val, col = "—", c.DisabledText
 			}
@@ -236,7 +276,15 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 			kind = "conn-driver"
 			drawChevron(dc, p, vr.Right-px(17), vr.Top+fieldH/2, px(4), true, c.Muted)
 		}
-		d.popupHits.addFocus(vr, act(kind, f.key, i), f.label)
+		switch f.key {
+		case "oracleMode":
+			kind = "conn-oracle-mode"
+			drawChevron(dc, p, vr.Right-px(17), vr.Top+fieldH/2, px(4), true, c.Muted)
+		case "oracleRole":
+			kind = "conn-oracle-role"
+			drawChevron(dc, p, vr.Right-px(17), vr.Top+fieldH/2, px(4), true, c.Muted)
+		}
+		d.popupHits.addFocus(vr, act(kind, f.key, i), fieldLabel)
 	}
 
 	// v4：移除「环境」表单项；TLS 独立成行并补齐左侧标签，只读勾选保留在 Demo 表单。

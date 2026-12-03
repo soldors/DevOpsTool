@@ -266,8 +266,9 @@ func (d *nativeWindow) explainCurrent() {
 		d.setToast("SQL 为空，无法解释")
 		return
 	}
-	if target, ok := d.liveSQLTarget(s); ok && target.Driver == core.DriverMSSQL && d.live != nil {
-		// SQL Server：独占连接执行 SHOWPLAN_TEXT，不占用查询管线。
+	if target, ok := d.liveSQLTarget(s); ok && d.live != nil &&
+		(target.Driver == core.DriverMSSQL || target.Driver == core.DriverMySQL || target.Driver == core.DriverOracle) {
+		// 专用连接执行真实计划：SQL Server SHOWPLAN / MySQL EXPLAIN / Oracle DBMS_XPLAN。
 		sessionID := s.id
 		timeout := d.queryTimeout()
 		go func() {

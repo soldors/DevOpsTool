@@ -380,7 +380,7 @@ ORDER BY CASE WHEN r.blocking_session_id > 0 THEN 0 ELSE 1 END, r.wait_time DESC
 	case MySQL:
 		return "SELECT id, user, host, db, command, time, state, info FROM information_schema.PROCESSLIST ORDER BY time DESC;"
 	case Oracle:
-		return `SELECT s.sid, s.serial#, s.status, s.username, s.program, s.blocking_session, q.sql_text
+		return `SELECT s.sid, s.serial#, s.status, s.username, s.program, s.blocking_session, s.sql_id, q.sql_text
 FROM v$session s LEFT JOIN v$sql q ON q.sql_id=s.sql_id WHERE s.type='USER' ORDER BY s.status;`
 	default:
 		return `SELECT pid, pg_blocking_pids(pid) AS blocking_pids, state, wait_event_type, wait_event,
@@ -410,8 +410,8 @@ GROUP BY s.name, t.name ORDER BY total_mb DESC;`
        ROUND((data_length+index_length)/1024/1024,2) AS total_mb
 FROM information_schema.TABLES ORDER BY total_mb DESC LIMIT 100;`
 	case Oracle:
-		return `SELECT owner AS schema_name, table_name, num_rows AS row_count, blocks*8/1024 AS total_mb
-FROM all_tables ORDER BY total_mb DESC FETCH FIRST 100 ROWS ONLY;`
+		return `SELECT * FROM (SELECT owner AS schema_name, table_name, num_rows AS row_count, blocks*8/1024 AS total_mb
+FROM all_tables ORDER BY total_mb DESC) WHERE ROWNUM <= 100;`
 	default:
 		return `SELECT schemaname AS schema_name, relname AS table_name, n_live_tup AS row_count,
        pg_size_pretty(pg_total_relation_size(relid)) AS total_size,

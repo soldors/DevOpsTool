@@ -24,33 +24,37 @@ const currentVersion = 1
 
 // Record 是一条连接资产的持久化形态。
 type Record struct {
-	ID            core.AssetID       `json:"id"`
-	Name          string             `json:"name"`
-	Environment   core.Environment   `json:"environment"`
-	Driver        core.Driver        `json:"driver"`
-	Host          string             `json:"host"`
-	Port          int                `json:"port"`
-	Database      string             `json:"database"`
-	TLSMode       string             `json:"tlsMode,omitempty"`
-	CredentialRef core.CredentialRef `json:"credentialRef,omitempty"`
-	ReadOnly      bool               `json:"readOnly"`
-	CreatedAt     time.Time          `json:"createdAt"`
-	UpdatedAt     time.Time          `json:"updatedAt"`
+	ID                core.AssetID       `json:"id"`
+	Name              string             `json:"name"`
+	Environment       core.Environment   `json:"environment"`
+	Driver            core.Driver        `json:"driver"`
+	Host              string             `json:"host"`
+	Port              int                `json:"port"`
+	Database          string             `json:"database"`
+	TLSMode           string             `json:"tlsMode,omitempty"`
+	OracleConnectMode string             `json:"oracle_connect_mode,omitempty"`
+	OracleRole        string             `json:"oracle_role,omitempty"`
+	CredentialRef     core.CredentialRef `json:"credentialRef,omitempty"`
+	ReadOnly          bool               `json:"readOnly"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	UpdatedAt         time.Time          `json:"updatedAt"`
 }
 
 // Target 把资产转成执行用的目标快照。
 func (r Record) Target() core.Target {
 	return core.Target{
-		AssetID:       r.ID,
-		AssetName:     r.Name,
-		Environment:   r.Environment,
-		Driver:        r.Driver,
-		Host:          r.Host,
-		Port:          r.Port,
-		Database:      r.Database,
-		TLSMode:       r.TLSMode,
-		CredentialRef: r.CredentialRef,
-		ReadOnly:      r.ReadOnly,
+		AssetID:           r.ID,
+		AssetName:         r.Name,
+		Environment:       r.Environment,
+		Driver:            r.Driver,
+		Host:              r.Host,
+		Port:              r.Port,
+		Database:          r.Database,
+		TLSMode:           r.TLSMode,
+		CredentialRef:     r.CredentialRef,
+		ReadOnly:          r.ReadOnly,
+		OracleConnectMode: r.OracleConnectMode,
+		OracleRole:        r.OracleRole,
 	}
 }
 
@@ -67,6 +71,8 @@ func isNamedPipeHost(driver core.Driver, host string) bool {
 var supportedDrivers = map[core.Driver]bool{
 	core.DriverPostgres: true,
 	core.DriverMSSQL:    true,
+	core.DriverMySQL:    true,
+	core.DriverOracle:   true,
 }
 
 type envelope struct {
@@ -218,6 +224,21 @@ func Validate(r Record) error {
 	}
 	if strings.ContainsAny(r.Name, "\x00\r\n") {
 		return core.NewError(core.ErrInvalid, "assets.validate", "连接名称含非法字符", nil)
+	}
+	if r.Driver == core.DriverOracle {
+		if strings.TrimSpace(r.Database) == "" {
+			return core.NewError(core.ErrInvalid, "assets.validate", "Oracle 服务名或 SID 不能为空", nil)
+		}
+		switch strings.ToLower(strings.TrimSpace(r.OracleConnectMode)) {
+		case "", "service_name", "sid":
+		default:
+			return core.NewError(core.ErrInvalid, "assets.validate", "Oracle 连接方式不受支持", nil)
+		}
+		switch strings.ToLower(strings.TrimSpace(r.OracleRole)) {
+		case "", "normal", "sysdba", "sysoper":
+		default:
+			return core.NewError(core.ErrInvalid, "assets.validate", "Oracle 连接角色不受支持", nil)
+		}
 	}
 	switch r.TLSMode {
 	case "", core.TLSDisable, core.TLSPrefer, core.TLSRequire, core.TLSVerifyFull:

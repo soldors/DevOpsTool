@@ -73,7 +73,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	if sql := explorerDialectSelect(&asset{driver: "postgres"}, table, 100); !strings.Contains(sql, "LIMIT 100") {
 		t.Fatalf("pg=%q", sql)
 	}
-	if sql := explorerDialectSelect(&asset{driver: "oracle"}, table, 100); !strings.Contains(sql, "FETCH FIRST 100 ROWS ONLY") {
+	if sql := explorerDialectSelect(&asset{driver: "oracle"}, table, 100); !strings.Contains(sql, "ROWNUM <= 100") {
 		t.Fatalf("oracle=%q", sql)
 	}
 }

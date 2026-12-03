@@ -5,6 +5,7 @@ package main
 
 import (
 	"runtime"
+	"strings"
 
 	"opstool/internal/core"
 	"unicode"
@@ -684,6 +685,29 @@ func (d *nativeWindow) dispatchPopup(a action) {
 			cd.driverOpen, cd.driverHover = false, -1
 			d.resetConnCaret()
 		}
+	case "conn-oracle-mode":
+		if cd != nil && !cd.saving {
+			d.cancelLiveConnTest()
+			if strings.EqualFold(cd.oracleMode, "sid") {
+				cd.oracleMode = "service_name"
+			} else {
+				cd.oracleMode = "sid"
+			}
+			cd.tested = ""
+		}
+	case "conn-oracle-role":
+		if cd != nil && !cd.saving {
+			d.cancelLiveConnTest()
+			switch strings.ToLower(cd.oracleRole) {
+			case "normal", "":
+				cd.oracleRole = "sysdba"
+			case "sysdba":
+				cd.oracleRole = "sysoper"
+			default:
+				cd.oracleRole = "normal"
+			}
+			cd.tested = ""
+		}
 	case "conn-test":
 		if cd != nil && cd.live {
 			d.testLiveConnection(cd)
@@ -715,6 +739,7 @@ func (d *nativeWindow) dispatchPopup(a action) {
 			d.app.assets = append(d.app.assets, asset{
 				id: core.NewID("asset"), name: cd.name, env: env, driver: cd.driver,
 				host: cd.host, port: cd.port, db: cd.db, kind: moduleSQL, readOnly: cd.readOnly,
+				oracleMode: cd.oracleMode, oracleRole: cd.oracleRole,
 			})
 			d.setToast("已保存连接 " + cd.name)
 			d.closePopup()
@@ -752,6 +777,9 @@ func (d *nativeWindow) connInputKey(key uintptr) bool {
 		if key == 0x20 || key == 0x26 || key == 0x28 {
 			return d.activateConnDriver()
 		}
+		return false
+	}
+	if field == "oracleMode" || field == "oracleRole" {
 		return false
 	}
 	value := cd.getField(field)
@@ -796,6 +824,9 @@ func (d *nativeWindow) connTypeChar(wParam uintptr) {
 	key := fields[d.popupFocus].key
 	if cd.live && key == "driver" {
 		return // 驱动只能通过下拉选择。
+	}
+	if key == "oracleMode" || key == "oracleRole" {
+		return
 	}
 	if wParam == 8 { // backspace
 		cd.caretHigh = 0

@@ -18,13 +18,19 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	}
 	title := "编辑 PostgreSQL 只读连接"
 	driver := "PostgreSQL"
-	if rec.Driver == core.DriverMSSQL {
+	switch rec.Driver {
+	case core.DriverMSSQL:
 		title, driver = "编辑 SQL Server 只读连接", "SQL Server"
+	case core.DriverMySQL:
+		title, driver = "编辑 MySQL 只读连接", "MySQL"
+	case core.DriverOracle:
+		title, driver = "编辑 Oracle 只读连接", "Oracle"
 	}
 	c := &connDialogState{
 		title: title, live: true, id: rec.ID, ref: rec.CredentialRef,
 		name: rec.Name, driver: driver, host: rec.Host, port: strconv.Itoa(rec.Port), db: rec.Database,
 		envProd: rec.Environment == core.EnvProduction, readOnly: true, tlsMode: core.NormalTLSMode(rec.TLSMode),
+		oracleMode: rec.OracleConnectMode, oracleRole: rec.OracleRole,
 	}
 	if c.envProd {
 		c.tlsMode = core.TLSVerifyFull
@@ -51,6 +57,7 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 		ID: c.id, Name: strings.TrimSpace(c.name), Driver: driver,
 		Host: host, Port: port, Database: database,
 		Environment: core.EnvTesting, ReadOnly: true, CredentialRef: c.ref, TLSMode: c.tlsMode,
+		OracleConnectMode: c.oracleMode, OracleRole: c.oracleRole,
 	}
 	if c.envProd {
 		rec.Environment, rec.TLSMode = core.EnvProduction, core.TLSVerifyFull
@@ -108,13 +115,20 @@ func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
 	}
 	c.testID = ""
 	out, _ := ev.Payload.(*core.TestOutcome)
+	version := ""
+	if out != nil && out.Info != nil {
+		version = strings.TrimSpace(out.Info.Version)
+		if len([]rune(version)) > 72 {
+			version = string([]rune(version)[:72]) + "…"
+		}
+	}
 	switch {
 	case ev.Err != nil:
 		c.tested = "连接失败 · " + ev.Err.Message
 	case out != nil && out.Info != nil && c.driver == "SQL Server":
-		c.tested = fmt.Sprintf("连接成功 · %d ms · 目录可读", out.Elapsed.Milliseconds())
+		c.tested = fmt.Sprintf("连接成功 · %s · %d ms · 目录可读", firstNonEmpty(version, "SQL Server"), out.Elapsed.Milliseconds())
 	case out != nil && out.Info != nil && out.Info.Permission == core.PermissionReadOnly:
-		c.tested = fmt.Sprintf("连接成功 · %d ms · 会话只读", out.Elapsed.Milliseconds())
+		c.tested = fmt.Sprintf("连接成功 · %s · %d ms · 会话只读", firstNonEmpty(version, c.driver), out.Elapsed.Milliseconds())
 	default:
 		c.tested = "连接失败 · 服务器未确认只读会话"
 	}

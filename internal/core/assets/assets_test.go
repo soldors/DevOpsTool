@@ -139,7 +139,7 @@ func TestValidationFailures(t *testing.T) {
 	}
 	bad[0].Host = " "
 	bad[1].Port = 0
-	bad[2].Driver = "oracle"
+	bad[2].Driver = "mongodb"
 	bad[2].Host = "h"
 	bad[2].Port = 5432
 	for i, r := range bad {

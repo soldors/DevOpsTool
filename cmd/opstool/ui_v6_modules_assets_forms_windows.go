@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"opstool/internal/core"
 )
 
 // connDialogValidate 连接表单统一反馈（G362）：必填/端口/驱动/凭据引用。
@@ -30,6 +32,9 @@ func connDialogValidate(c *connDialogState) string {
 	n, err := strconv.Atoi(port)
 	if err != nil || n < 1 || n > 65535 {
 		return "端口必须在 1-65535 之间"
+	}
+	if connDriverOptionFor(c.driver).Driver == core.DriverOracle && strings.TrimSpace(c.db) == "" {
+		return "请填写 Oracle 服务名或 SID"
 	}
 	if !c.live && strings.TrimSpace(c.cred) == "" {
 		return "请填写凭据引用"

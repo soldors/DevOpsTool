@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"opstool/internal/adapters/mssql"
+	"opstool/internal/adapters/mysql"
+	"opstool/internal/adapters/oracle"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/assets"
@@ -73,12 +75,25 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 		exports: export.NewService(events),
 	}
 	ms := mssql.New()
-	b.connections.RegisterDialer(core.DriverMSSQL, ms)
-	b.catalog.RegisterReader(core.DriverMSSQL, ms)
-	b.connections.RegisterDialer(core.DriverPostgres, pg)
-	b.catalog.RegisterReader(core.DriverPostgres, pg)
+	my := mysql.New()
+	ora := oracle.New()
+	for _, pair := range []struct {
+		driver core.Driver
+		dialer core.Dialer
+		reader core.CatalogReader
+	}{
+		{core.DriverMSSQL, ms, ms},
+		{core.DriverPostgres, pg, pg},
+		{core.DriverMySQL, my, my},
+		{core.DriverOracle, ora, ora},
+	} {
+		b.connections.RegisterDialer(pair.driver, pair.dialer)
+		b.catalog.RegisterReader(pair.driver, pair.reader)
+	}
 	b.queries.RegisterRunner(core.DriverPostgres, pg)
 	b.queries.RegisterRunner(core.DriverMSSQL, ms)
+	b.queries.RegisterRunner(core.DriverMySQL, my)
+	b.queries.RegisterRunner(core.DriverOracle, ora)
 	apiBridge, apiErr := openAPILive(dir, events, b.records)
 	if apiErr != nil {
 		b.apiErr = apiErr
@@ -172,12 +187,18 @@ func (d *nativeWindow) reloadLiveAssets() {
 			env = envProd
 		}
 		label := "PostgreSQL"
-		if rec.Driver == core.DriverMSSQL {
+		switch rec.Driver {
+		case core.DriverMSSQL:
 			label = "SQL Server"
+		case core.DriverMySQL:
+			label = "MySQL"
+		case core.DriverOracle:
+			label = "Oracle"
 		}
 		d.app.assets = append(d.app.assets, asset{
 			id: string(rec.ID), name: rec.Name, env: env, driver: label, host: rec.Host,
 			port: strconv.Itoa(rec.Port), db: rec.Database, kind: moduleSQL, readOnly: true,
+			oracleMode: rec.OracleConnectMode, oracleRole: rec.OracleRole,
 		})
 	}
 	// 连接地址/驱动/凭据等身份变化后，旧健康状态立即失效。
@@ -199,6 +220,7 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 	if s.queryDatabase != "" {
 		target.Database = s.queryDatabase
 	}
+	target.Schema = s.ctxSchema
 	return target, true
 }
 

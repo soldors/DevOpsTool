@@ -14,6 +14,8 @@ type Dialect uint8
 const (
 	DialectPostgres Dialect = iota
 	DialectTSQL
+	DialectMySQL
+	DialectOracle
 )
 
 const (
@@ -106,6 +108,19 @@ func foldPostgresName(s string) string {
 
 func quotedName(raw string) string { return strings.ReplaceAll(raw, `""`, `"`) }
 
+func skipBacktickIdent(text string, start int) (int, bool) {
+	for i := start + 1; i < len(text); i++ {
+		if text[i] == '`' {
+			if i+1 < len(text) && text[i+1] == '`' {
+				i++
+				continue
+			}
+			return i + 1, true
+		}
+	}
+	return len(text), false
+}
+
 func skipBracketIdent(text string, start int) (int, bool) {
 	for i := start + 1; i < len(text); i++ {
 		if text[i] != ']' {
@@ -180,6 +195,14 @@ func completionTokens(text string, caret int, dialect Dialect) ([]completionToke
 				end--
 			}
 			t.word, t.quoted, t.name = true, true, strings.ReplaceAll(text[start+1:end], "]]", "]")
+		case r == '`' && dialect == DialectMySQL:
+			var closed bool
+			i, closed = skipBacktickIdent(text, i)
+			end := i
+			if closed {
+				end--
+			}
+			t.word, t.quoted, t.name = true, true, strings.ReplaceAll(text[start+1:end], "``", "`")
 		case r == '(':
 			i++
 			group = len(groups)
@@ -231,7 +254,7 @@ func CompletionAt(text string, caret int) (CompletionContext, bool) {
 
 // CompletionAtDialect analyzes SQL using dialect-specific identifier rules.
 func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionContext, bool) {
-	if dialect != DialectPostgres && dialect != DialectTSQL {
+	if dialect != DialectPostgres && dialect != DialectTSQL && dialect != DialectMySQL && dialect != DialectOracle {
 		return CompletionContext{}, false
 	}
 	if caret < 0 || caret > len(text) || (caret < len(text) && !utf8.RuneStart(text[caret])) {
@@ -259,6 +282,12 @@ func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionCon
 						}
 					}
 					typed = strings.ReplaceAll(typed, "]]", "]")
+				} else if t.text[0] == '`' {
+					typed = strings.TrimPrefix(typed, "`")
+					if caret == t.to && len(typed) > 0 && strings.HasSuffix(typed, "`") {
+						typed = typed[:len(typed)-1]
+					}
+					typed = strings.ReplaceAll(typed, "``", "`")
 				} else {
 					typed = strings.TrimPrefix(typed, `"`)
 					if caret == t.to && len(typed) > 0 && strings.HasSuffix(typed, `"`) {
@@ -754,6 +783,21 @@ func CompletionIdentifier(name string, forceQuote bool) string {
 func (c CompletionContext) Identifier(name string, forceQuote bool) string {
 	if c.Dialect == DialectTSQL {
 		return "[" + strings.ReplaceAll(name, "]", "]]") + "]"
+	}
+	if c.Dialect == DialectMySQL {
+		if !forceQuote && name != "" {
+			simple := true
+			for i, r := range name {
+				if r != '_' && (r < 'a' || r > 'z') && !(i > 0 && r >= '0' && r <= '9') {
+					simple = false
+					break
+				}
+			}
+			if simple {
+				return name
+			}
+		}
+		return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 	}
 	return CompletionIdentifier(name, forceQuote)
 }

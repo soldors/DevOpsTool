@@ -38,8 +38,13 @@ func (d *nativeWindow) formatCurrentSQL() {
 		start, end = 0, len(text)
 	}
 	dialect := sqltext.FormatPostgres
-	if d.explorerDriver(s.assetID) == core.DriverMSSQL {
+	switch d.explorerDriver(s.assetID) {
+	case core.DriverMSSQL:
 		dialect = sqltext.FormatSQLServer
+	case core.DriverMySQL:
+		dialect = sqltext.FormatMySQL
+	case core.DriverOracle:
+		dialect = sqltext.FormatOracle
 	}
 	formatted, err := sqltext.FormatSQLRange(text, start, end, dialect)
 	if err != nil {

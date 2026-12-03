@@ -1,0 +1,158 @@
+package mysql
+
+import (
+	"context"
+	"database/sql"
+	"net"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+	"opstool/internal/core/sqlident"
+)
+
+// QuoteIdent quotes a MySQL identifier with backticks.
+func QuoteIdent(name string) string { return sqlident.QuoteIdent("mysql", name) }
+
+// PreviewSQL builds the standard MySQL first-N-rows query.
+func PreviewSQL(schema, name string, limit int) string {
+	return sqlident.PreviewSQL("mysql", schema, name, limit)
+}
+
+const driverName = "mysql"
+
+// Adapter is the pure-Go MySQL/MariaDB adapter.
+type Adapter struct {
+	openDB func(context.Context, core.Target, core.Secrets) (*sql.DB, error)
+}
+
+var (
+	_ core.Dialer                    = (*Adapter)(nil)
+	_ core.QueryRunner               = (*Adapter)(nil)
+	_ core.CatalogReader             = (*Adapter)(nil)
+	_ browse.ExplorerCatalogReader   = (*Adapter)(nil)
+	_ browse.CompletionCatalogReader = (*Adapter)(nil)
+	_ browse.ObjectPreviewRunner     = (*Adapter)(nil)
+)
+
+func New() *Adapter { return &Adapter{openDB: open} }
+
+func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
+	dsn, err := BuildDSN(t, s)
+	if err != nil {
+		return nil, err
+	}
+	db, err := sql.Open(driverName, dsn)
+	if err != nil {
+		return nil, classify(err, "mysql.open", s)
+	}
+	db.SetMaxOpenConns(4)
+	db.SetMaxIdleConns(2)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	if err := db.PingContext(ctx); err != nil {
+		db.Close()
+		return nil, classify(err, "mysql.ping", s)
+	}
+	return db, nil
+}
+
+// BuildDSN builds a mysql.Config DSN; password escaping is delegated to the driver.
+func BuildDSN(t core.Target, s core.Secrets) (string, error) {
+	host := strings.TrimSpace(t.Host)
+	if host == "" {
+		return "", core.NewError(core.ErrInvalid, "mysql.config", "主机地址不能为空", nil)
+	}
+	port := t.Port
+	if port <= 0 {
+		port = 3306
+	}
+	user := strings.TrimSpace(t.ConnectUser)
+	if user == "" {
+		user = strings.TrimSpace(s["username"])
+	}
+	if user == "" {
+		return "", core.NewError(core.ErrInvalid, "mysql.config", "缺少 MySQL 用户名", nil)
+	}
+	cfg := mysql.NewConfig()
+	cfg.User = user
+	cfg.Passwd = s["password"]
+	cfg.Net = "tcp"
+	cfg.Addr = net.JoinHostPort(host, strconv.Itoa(port))
+	cfg.DBName = strings.TrimSpace(t.Database)
+	cfg.ParseTime = true
+	cfg.Loc = time.Local
+	cfg.MultiStatements = false
+	cfg.Timeout = 8 * time.Second
+	cfg.ReadTimeout = 30 * time.Second
+	cfg.WriteTimeout = 30 * time.Second
+	cfg.Params = map[string]string{"charset": "utf8mb4"}
+	switch strings.ToLower(core.NormalTLSMode(t.TLSMode)) {
+	case core.TLSDisable:
+		cfg.TLSConfig = ""
+	case core.TLSRequire:
+		cfg.TLSConfig = "skip-verify"
+	case core.TLSVerifyFull:
+		cfg.TLSConfig = "true"
+	default:
+		cfg.TLSConfig = "preferred"
+	}
+	return cfg.FormatDSN(), nil
+}
+
+func (a *Adapter) db(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
+	if a.openDB != nil {
+		return a.openDB(ctx, t, s)
+	}
+	return open(ctx, t, s)
+}
+
+func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core.ServerInfo, error) {
+	started := time.Now()
+	db, err := a.db(ctx, t, s)
+	if err != nil {
+		return core.ServerInfo{}, err
+	}
+	defer db.Close()
+	var version string
+	if err := db.QueryRowContext(ctx, "SELECT VERSION()").Scan(&version); err != nil {
+		return core.ServerInfo{}, classify(err, "mysql.probe", s)
+	}
+	permission := core.PermissionReadWrite
+	if t.ReadOnly {
+		permission = core.PermissionReadOnly
+	}
+	return core.ServerInfo{Version: version, Elapsed: time.Since(started), Permission: permission,
+		Database: t.Database, ServerHost: t.Host}, nil
+}
+
+func classify(err error, op string, s core.Secrets) error {
+	if err == nil {
+		return nil
+	}
+	msg := core.Scrub(err.Error())
+	for _, secret := range s {
+		if secret != "" {
+			msg = strings.ReplaceAll(msg, secret, "***")
+		}
+	}
+	kind := core.ErrInternal
+	lower := strings.ToLower(msg)
+	switch {
+	case strings.Contains(lower, "context canceled"):
+		kind = core.ErrCanceled
+	case strings.Contains(lower, "deadline exceeded"), strings.Contains(lower, "timeout"):
+		kind = core.ErrTimeout
+	case strings.Contains(lower, "access denied"), strings.Contains(lower, "authentication"):
+		kind = core.ErrAuth
+	case strings.Contains(lower, "no such host"), strings.Contains(lower, "connection refused"),
+		strings.Contains(lower, "network is unreachable"), strings.Contains(lower, "dial tcp"):
+		kind = core.ErrAddress
+	case strings.Contains(lower, "tls"), strings.Contains(lower, "certificate"):
+		kind = core.ErrTLS
+	}
+	return core.NewError(kind, op, msg, err)
+}

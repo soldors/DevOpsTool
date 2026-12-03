@@ -16,6 +16,8 @@ import (
 	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/adapters/mssql"
+	"opstool/internal/adapters/mysql"
+	"opstool/internal/adapters/oracle"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
@@ -44,6 +46,14 @@ func (d *nativeWindow) streamNodeRows(ctx context.Context, n *explorerNode, quer
 		a := mssql.New()
 		defer a.Close()
 		_, err := a.StreamQuery(ctx, target, secrets, query, fn)
+		return err
+	}
+	if target.Driver == core.DriverMySQL {
+		_, err := mysql.New().StreamQuery(ctx, target, secrets, query, fn)
+		return err
+	}
+	if target.Driver == core.DriverOracle {
+		_, err := oracle.New().StreamQuery(ctx, target, secrets, query, fn)
 		return err
 	}
 	a := postgres.New()

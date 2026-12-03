@@ -490,10 +490,20 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 			return
 		}
 		label := postgres.QuoteQualified(e.Database, e.Schema, e.Name)
+		callSQL := "CALL " + postgres.QuoteQualified(e.Schema, e.Name) + "();"
+		if driver := d.explorerDriver(n.asset); driver == core.DriverMySQL || driver == core.DriverOracle {
+			dialect := string(driver)
+			label = sqlident.QuoteQualified(dialect, firstNonEmpty(e.Schema, e.Database), e.Name)
+			if driver == core.DriverOracle {
+				callSQL = "BEGIN " + label + "; END;"
+			} else {
+				callSQL = "CALL " + label + "();"
+			}
+		}
 		if wapi.MessageBoxW(d.hwnd, "在只读事务中执行 "+label+"()？", "执行存储过程",
 			wapi.MB_YesNo|wapi.MB_DefButton2|wapi.MB_IconWarning) == wapi.ID_YES &&
 			d.app.currentSession() == s && s.explorer.nodes[n.id] == n && d.app.module == moduleSQL {
-			d.newExplorerQuery(n.asset, e.Database, e.Name, "CALL "+postgres.QuoteQualified(e.Schema, e.Name)+"();")
+			d.newExplorerQuery(n.asset, e.Database, e.Name, callSQL)
 			d.runCurrent()
 		}
 	case "rename", "call":
@@ -886,12 +896,25 @@ func (d *nativeWindow) explorerDriver(assetID string) core.Driver {
 			return rec.Driver
 		}
 	}
+	if d != nil && d.app != nil {
+		if a := d.app.assetFor(assetID); a != nil {
+			switch strings.ToLower(strings.TrimSpace(a.driver)) {
+			case "mysql", "mariadb":
+				return core.DriverMySQL
+			case "oracle":
+				return core.DriverOracle
+			case "mssql", "sql server":
+				return core.DriverMSSQL
+			}
+		}
+	}
 	return core.DriverPostgres
 }
 
 // explorerQualifiedFor 按驱动产出安全转义后的完整标识符（SQL Server 用 []）。
 func (d *nativeWindow) explorerQualifiedFor(assetID string, e browse.ExplorerEntry) string {
-	if d.explorerDriver(assetID) == core.DriverMSSQL {
+	driver := d.explorerDriver(assetID)
+	if driver == core.DriverMSSQL {
 		switch e.Kind {
 		case browse.ExplorerDatabase:
 			return mssqlQuote(e.Database)
@@ -903,12 +926,52 @@ func (d *nativeWindow) explorerQualifiedFor(assetID string, e browse.ExplorerEnt
 			return mssqlQualified(e.Database, e.Schema, e.Name)
 		}
 	}
+	if driver == core.DriverMySQL || driver == core.DriverOracle {
+		dialect := string(driver)
+		switch e.Kind {
+		case browse.ExplorerDatabase:
+			return sqlident.QuoteIdent(dialect, e.Database)
+		case browse.ExplorerSchema:
+			return sqlident.QuoteIdent(dialect, firstNonEmpty(e.Schema, e.Database))
+		case browse.ExplorerColumn, browse.ExplorerIndex, browse.ExplorerConstraint:
+			return sqlident.QuoteQualified(dialect, firstNonEmpty(e.Schema, e.Database), e.Parent) + "." + sqlident.QuoteIdent(dialect, e.Name)
+		default:
+			return sqlident.QuoteQualified(dialect, firstNonEmpty(e.Schema, e.Database), e.Name)
+		}
+	}
 	return explorerQualified(e)
 }
 
 // explorerSQLTemplateFor 按驱动生成只读预览/模板；SQL Server 只生成 SELECT TOP。
 func (d *nativeWindow) explorerSQLTemplateFor(assetID string, e browse.ExplorerEntry, command string) string {
-	if d.explorerDriver(assetID) != core.DriverMSSQL {
+	driver := d.explorerDriver(assetID)
+	if driver == core.DriverMySQL || driver == core.DriverOracle {
+		dialect := string(driver)
+		qualified := sqlident.QuoteQualified(dialect, firstNonEmpty(e.Schema, e.Database), e.Name)
+		if command == "rename" {
+			kind := "TABLE"
+			if e.Kind == browse.ExplorerView {
+				kind = "VIEW"
+			}
+			return "-- 替换新名称后，在允许修改目录的环境执行。\nALTER " + kind + " " + qualified + " RENAME TO " +
+				sqlident.QuoteIdent(dialect, "新名称") + ";\n"
+		}
+		switch e.Kind {
+		case browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger:
+			return "-- 只读模式：不生成执行语句。使用“查看定义”读取 " + qualified + " 的源码。\n"
+		case browse.ExplorerColumn:
+			table := sqlident.QuoteQualified(dialect, firstNonEmpty(e.Schema, e.Database), e.Parent)
+			return "SELECT " + sqlident.QuoteIdent(dialect, e.Name) + " FROM " + table + ";\n"
+		}
+		if command == "call" {
+			if driver == core.DriverOracle {
+				return "BEGIN " + qualified + "; END;\n"
+			}
+			return "CALL " + qualified + "();\n"
+		}
+		return sqlident.PreviewSQL(dialect, firstNonEmpty(e.Schema, e.Database), e.Name, 100)
+	}
+	if driver != core.DriverMSSQL {
 		return explorerSQLTemplate(e, command)
 	}
 	qualified := mssqlQualified(e.Database, e.Schema, e.Name)

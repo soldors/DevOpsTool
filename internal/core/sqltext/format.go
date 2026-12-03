@@ -14,6 +14,8 @@ type FormatDialect uint8
 const (
 	FormatPostgres FormatDialect = iota
 	FormatSQLServer
+	FormatMySQL
+	FormatOracle
 )
 
 type formatToken struct {
@@ -128,15 +130,22 @@ func lexFormat(script string, dialect FormatDialect) ([]formatToken, error) {
 			for i < len(script) && script[i] != '\r' && script[i] != '\n' {
 				i++
 			}
+		case c == '#' && dialect == FormatMySQL:
+			i++
+			for i < len(script) && script[i] != '\r' && script[i] != '\n' {
+				i++
+			}
 		case c == '/' && next == '*':
 			i, ok = skipBlockComment(script, i)
 		case dialect == FormatPostgres && (c == 'e' || c == 'E') && next == '\'':
 			i, ok = skipString(script, i+1, true)
 		case c == '\'':
-			i, ok = skipString(script, i, false)
+			i, ok = skipString(script, i, dialect == FormatMySQL)
 			if ok && dialect == FormatPostgres && strings.ContainsRune(script[start:i], '\\') {
 				return nil, ErrUnsupported
 			}
+		case c == '`' && dialect == FormatMySQL:
+			i, ok = skipBacktickIdent(script, i)
 		case c == '"':
 			i, ok = skipQuotedIdent(script, i)
 		case c == '[' && dialect == FormatSQLServer:

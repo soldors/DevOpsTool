@@ -41,6 +41,10 @@ func AnalyzeCompletion(target core.Target, text string, caret int) (CompletionAn
 		dialect = sqltext.DialectPostgres
 	case core.DriverMSSQL:
 		dialect = sqltext.DialectTSQL
+	case core.DriverMySQL:
+		dialect = sqltext.DialectMySQL
+	case core.DriverOracle:
+		dialect = sqltext.DialectOracle
 	default:
 		return CompletionAnalysis{}, false
 	}

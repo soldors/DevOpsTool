@@ -19,6 +19,7 @@ import (
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/sqlident"
 )
 
 // v34ColumnMeta 是详情列概览的一行。
@@ -101,8 +102,11 @@ func v34ObjectMetaFor(d *nativeWindow) v34ObjectMeta {
 		}
 	}
 	meta.Qualified = strings.Join(parts, ".")
-	if d.explorerDriver(s.objectAsset) == core.DriverMSSQL {
+	driver := d.explorerDriver(s.objectAsset)
+	if driver == core.DriverMSSQL {
 		meta.Qualified = mssqlQualified(meta.Database, meta.Schema, name)
+	} else if driver == core.DriverMySQL || driver == core.DriverOracle {
+		meta.Qualified = sqlident.QuoteQualified(string(driver), firstNonEmpty(meta.Schema, meta.Database), name)
 	} else if s.explorer.inspected != "" && meta.Database != "" && meta.Schema != "" {
 		meta.Qualified = postgres.QuoteQualified(meta.Database, meta.Schema, name)
 	}
@@ -176,7 +180,7 @@ func (d *nativeWindow) v34PreviewSQLFor(meta v34ObjectMeta) string {
 	if !ok {
 		return ""
 	}
-	if record.Driver == core.DriverMSSQL {
+	if record.Driver == core.DriverMSSQL || record.Driver == core.DriverMySQL || record.Driver == core.DriverOracle {
 		n := s.explorer.nodes[s.explorer.inspected]
 		if n == nil || n.asset != s.objectAsset || !explorerIsRelation(n) {
 			return ""
