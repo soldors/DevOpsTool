@@ -2,6 +2,15 @@ package main
 
 import "testing"
 
+func TestExplorerQueryCarriesOracleSchema(t *testing.T) {
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	s := d.newExplorerQuerySchema("ora", "ORCL", "SCOTT", "emp", "SELECT 1 FROM DUAL")
+	if s == nil || s.ctxSchema != "SCOTT" || s.Context().Schema != "SCOTT" {
+		t.Fatalf("schema context=%+v", s)
+	}
+}
+
 func TestEffectiveReadOnlyPolicyMatrix(t *testing.T) {
 	d, s := v4TestSession()
 	s.assetID = "ro"
