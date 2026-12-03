@@ -79,6 +79,16 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 	ctx := d.tabContextOf(d.app.currentSession())
 	var items []toolPopupItem
 	switch kind {
+	case "export-menu":
+		n := 0
+		if s := d.app.currentSession(); s != nil && s.result != nil {
+			n = s.result.eivedRows
+		}
+		items = append(items,
+			toolPopupItem{title: fmt.Sprintf("导出当前已展示行 (%d 行)", n), sub: "从内存网格直接导出", tag: "CSV", value: "rows"},
+			toolPopupItem{title: "流式导出查询全部结果（突破截断上限）…", sub: "后台流式重查直写磁盘，恒定内存占用", value: "stream"},
+		)
+		return items
 	case "conn":
 		for _, a := range d.app.assets {
 			if a.kind != moduleSQL {
@@ -317,6 +327,13 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		}
 	case "db":
 		d.selectQueryDatabase(s, item.value)
+	case "export-menu":
+		switch item.value {
+		case "rows":
+			d.exportCSV()
+		case "stream":
+			d.streamExportStart(s)
+		}
 
 	case "cell-view":
 		if clipboardWriter(d.hwnd, d.cellViewText) {

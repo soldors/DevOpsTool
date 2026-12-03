@@ -1140,29 +1140,41 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	}
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
-	switch d.exportUI.phase {
-	case exportChoosing:
-		exportLabel, canExport = "选择文件…", false
-	case exportRunning:
+	truncatedResult := s != nil && s.result != nil && (s.result.truncated || (s.result.raw != nil && s.result.raw.Truncated))
+	streaming := s != nil && s.streamExport != nil && s.streamExport.active
+	switch {
+	case streaming:
 		exportLabel, canExport = "取消导出", true
-	case exportCanceling:
+	case d.exportUI.phase == exportChoosing:
+		exportLabel, canExport = "选择文件…", false
+	case d.exportUI.phase == exportRunning:
+		exportLabel, canExport = "取消导出", true
+	case d.exportUI.phase == exportCanceling:
 		exportLabel, canExport = "正在取消…", false
 	}
 	drawSecondaryButton(dc, p, c, exportR, exportLabel, canExport, d.hoverIn(exportR))
-	drawSecondaryButton(dc, p, c, copyR, "复制", canExport, d.hoverIn(copyR))
-	if canExport {
+	drawSecondaryButton(dc, p, c, copyR, "复制", canExport && !streaming, d.hoverIn(copyR))
+	if canExport && !streaming {
 		d.hits.addFocus(copyR, act("copy-result", "", 0), "复制结果")
 	}
-	if !d.exportUI.busy() {
+	if !d.exportUI.busy() && !streaming {
 		ecol := c.Text
 		if !canExport {
 			ecol = c.DisabledText
 		}
 		iconExport(dc, p, box(exportR.Left+px(10), exportR.Top+(exportR.Bottom-exportR.Top-px(14))/2, px(14), px(14)), ecol)
+		// 截断时展示下拉箭头，提示可选「流式全量」。
+		if truncatedResult {
+			mx := exportR.Right - px(14)
+			my := exportR.Top + (exportR.Bottom-exportR.Top)/2
+			aaLine(dc, mx-px(3), my-px(1), mx, my+px(2), ecol, 1.2)
+			aaLine(dc, mx, my+px(2), mx+px(3), my-px(1), ecol, 1.2)
+		}
 	}
 	if canExport {
 		d.hits.addFocus(exportR, act("export", "", 0), exportLabel)
 	}
+	d.paintStreamBadge(dc, r, s)
 	p.hLine(dc, r.Left, r.Top+tabH, r.Right-r.Left, c.Border)
 
 	body := resultBodyRect(r, px)

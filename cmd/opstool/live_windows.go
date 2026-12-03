@@ -280,6 +280,9 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	}
 	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
 	s.result = nil
+	s.executedSQL = sql
+	s.executedDB = target.Database
+	s.executedSchema = target.Schema
 	d.app.runningSession = s.id
 	d.invalidate()
 }

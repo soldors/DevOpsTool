@@ -1449,7 +1449,11 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.invalidate()
 	case "export":
-		d.exportCSV()
+		d.exportDual()
+	case "stream-export-cancel":
+		if s := d.app.currentSession(); s != nil {
+			d.streamExportCancel(s)
+		}
 	case "result-copy-row":
 		if a.resultRow.snapshot == nil || a.resultRow == selectedResultRow(d.app.currentSession()) {
 			d.copyResultRowAction()
@@ -1895,6 +1899,8 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 	if s.closeAfterRun || d.queryClosePrompt {
 		return
 	}
+	// 关闭标签即安全取消该标签的全量流式导出并清理 .part。
+	d.streamExportOnCloseTab(s)
 	if d.gridDragBar != nil && d.gridDragSessionID == s.id {
 		d.endGridDrag()
 	}

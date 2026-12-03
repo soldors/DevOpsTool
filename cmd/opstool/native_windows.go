@@ -1143,6 +1143,16 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.closeUIARoot()
 		d.ime = imeState{}
 		d.cancelWindowWork()
+		// 退出时安全取消所有在途全量流式导出并清理 .part。
+		for _, sess := range d.app.sessions {
+			if sess != nil && sess.streamExport != nil {
+				if sess.streamExport.cancel != nil {
+					sess.streamExport.cancel()
+				}
+				sess.streamExport.active = false
+				sess.streamExport = nil
+			}
+		}
 		d.releaseAllPanes()
 		wapi.PostQuitMessage(0)
 		return 0

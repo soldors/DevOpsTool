@@ -254,6 +254,10 @@ type session struct {
 	result           *resultSnapshot
 	view             viewState
 	objectTab        int // 对象详情的选中
+	streamExport     *streamExportState
+	executedSQL      string // 产生当前结果集的 SQL（供流式导出重查）
+	executedDB       string // 执行时的数据库上下文
+	executedSchema   string // 执行时的 Schema 上下文
 }
 
 // historyEntry 是执行历史/审计记录。
