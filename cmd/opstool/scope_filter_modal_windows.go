@@ -297,7 +297,7 @@ func (d *nativeWindow) scopeModalChar(wParam uintptr) bool {
 	return true
 }
 
-// scopeFilterPreview 打开「预览前 100 行」草稿。
+// scopeFilterPreview 打开「预览前 100 行」草稿（按方言生成，MSSQL→TOP / Oracle→FETCH FIRST）。
 func (d *nativeWindow) scopeFilterPreview() {
 	it, ok := d.scopeFilterCurrent()
 	if !ok {
@@ -307,11 +307,22 @@ func (d *nativeWindow) scopeFilterPreview() {
 		d.setToast("仅表/视图支持预览")
 		return
 	}
-	asset, db, schema, name := d.modal.scopeFilter.connID, d.modal.scopeFilter.database, it.schema, it.name
+	st := d.modal.scopeFilter
+	asset, db, schema, name := st.connID, st.database, it.schema, it.name
+	s := d.app.currentSession()
+	var node *explorerNode
+	if s != nil && it.nodeID != "" {
+		node = s.explorer.nodes[it.nodeID]
+	}
+	if node == nil {
+		node = &explorerNode{asset: asset, id: it.nodeID, label: name,
+			entry: browse.ExplorerEntry{Kind: it.kind, Name: name, Schema: schema, Database: db}}
+	}
+	// 复用对象树「预览前 100 行」的方言化生成器，杜绝 MSSQL/Oracle 上的 LIMIT 语法错误。
+	sqlText := explorerDialectSelect(d.app.assetFor(asset), node, 100)
 	d.closeModal()
-	d.newExplorerQuery(asset, db, name, "SELECT * FROM "+qualifiedForDialect(d, asset, schema, name)+" LIMIT 100;")
-	d.setToast("已生成预览草稿（按方言可能需改为 TOP）")
-	_ = schema
+	d.newExplorerQuery(asset, db, "预览 "+name, sqlText)
+	d.runCurrent()
 }
 
 // scopeFilterDDL 查看所选对象的 DDL/源码。
