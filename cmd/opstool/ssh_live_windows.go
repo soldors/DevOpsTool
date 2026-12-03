@@ -92,6 +92,16 @@ func openSSHLive(d *nativeWindow, dir string, creds core.CredentialResolver, aud
 			// G-TC-M4：持久任务的单一终态审计路径（RefID=TransferID、
 			// CorrID=TaskID；RecordOnce 幂等，审计暂不可用保留待对账）。
 			mgr.AttachAudit(b.taskAuditWrite())
+			// G-TC-M4：冷重开补写待对账尝试（幂等；审计不可用时不影响
+			// 任务与文件结果，待对账状态持久保留）。后台执行不阻塞启动。
+			b.wg.Add(1)
+			go func() {
+				defer b.wg.Done()
+				if _, err := mgr.ReconcileAudit(b.taskAuditWrite()); err != nil && b.d != nil {
+					msg := sshErrText(err)
+					b.d.postToUI(func() { b.d.setToast("审计对账部分失败：" + msg) })
+				}
+			}()
 		}
 	}
 	b.unsub = disp.Subscribe(func(ev core.Event) { b.route(ev) })
@@ -442,13 +452,23 @@ func (b *sshLive) downloadTask(sess *sshSession, host *sshHost, remotePath, loca
 }
 
 // taskAttribution 返回任务的审计资产/环境归属（G-TC-M4）：登记时主机
-// 优先。仅含脱敏归属，凭据不入审计；冷重开后的对账归属在 M4 扩展。
+// 优先；冷重开对账按任务冻结 spec 的资产 ID 与主机清单匹配（缺省测试
+// 环境）。仅含脱敏归属，凭据不入审计。
 func (b *sshLive) taskAttribution(taskID string) (core.AssetID, core.Environment) {
 	b.mu.Lock()
 	host, ok := b.taskHosts[taskID]
 	b.mu.Unlock()
 	if ok {
 		return core.AssetID(host.id), auditSSHEnv(host)
+	}
+	if b.transfer != nil {
+		if spec, ok := b.transfer.TaskSpec(taskID); ok {
+			env := core.EnvTesting
+			if h := b.d.sshHostForTask(spec); h != nil {
+				env = auditSSHEnv(*h)
+			}
+			return spec.AssetID, env
+		}
 	}
 	return "", core.EnvTesting
 }
@@ -459,7 +479,10 @@ func (b *sshLive) taskAttribution(taskID string) (core.AssetID, core.Environment
 func (b *sshLive) taskAuditWrite() ssh.TaskAuditWriteFunc {
 	return func(req ssh.TaskAuditRequest) (bool, error) {
 		if b.audit == nil {
-			return false, nil
+			// G-TC-M4：审计暂不可用必须返回错误——内核据此保留待对账
+			// 状态（不预置 AuditWritten），恢复后补写。
+			return false, core.NewError(core.ErrStorage, "sftp.audit",
+				"审计服务不可用，保留待对账状态", nil)
 		}
 		ev := core.Event{Kind: core.EventSFTP, ID: req.TransferID, State: req.State,
 			CorrID: req.TaskID, Attempt: req.Attempt}
