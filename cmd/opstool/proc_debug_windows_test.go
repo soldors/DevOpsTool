@@ -165,3 +165,22 @@ func indexOfStr(s, sub string) int {
 	}
 	return -1
 }
+
+// Oracle 包名回填：Parent 作为 Package（PKG.PROC），非 Oracle/同 Schema 不回填。
+func TestProcDebugOraclePackageBackfill(t *testing.T) {
+	scope := browse.ExplorerEntry{Kind: browse.ExplorerProcedure, Schema: "HR", Name: "RAISE_SAL", Parent: "EMP_PKG"}
+	ps := procSummaryFromNode(scope, "Oracle")
+	if ps.Package != "EMP_PKG" || ps.Name != "RAISE_SAL" || ps.Display() != "EMP_PKG.RAISE_SAL" {
+		t.Fatalf("oracle package backfill wrong: %+v display=%q", ps, ps.Display())
+	}
+	// 非 Oracle：不把 Parent 当包名。
+	ps2 := procSummaryFromNode(scope, "PostgreSQL")
+	if ps2.Package != "" {
+		t.Fatalf("postgres should not fill package: %+v", ps2)
+	}
+	// Parent 与 Schema 相同：视为无包。
+	scope3 := browse.ExplorerEntry{Schema: "HR", Name: "P", Parent: "HR"}
+	if ps3 := procSummaryFromNode(scope3, "Oracle"); ps3.Package != "" {
+		t.Fatalf("same-as-schema parent should not be package: %+v", ps3)
+	}
+}

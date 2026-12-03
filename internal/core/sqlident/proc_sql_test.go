@@ -98,6 +98,50 @@ func TestBuildProcExecSQL_Postgres(t *testing.T) {
 	}
 }
 
+func TestBuildProcExecSQL_OracleOut(t *testing.T) {
+	got, err := BuildProcExecSQL(spec("oracle", "HR", "", "CALC",
+		[]ProcParamSpec{
+			{Name: "P_IN", Direction: "IN", DataType: "NUMBER"},
+			{Name: "P_OUT", Direction: "OUT", DataType: "VARCHAR2(4000)"},
+			{Name: "P_INOUT", Direction: "INOUT", DataType: "NUMBER"},
+		},
+		map[string]ProcArgValue{
+			"P_IN":    {Name: "P_IN", Value: "1"},
+			"P_INOUT": {Name: "P_INOUT", Value: "100"},
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"DECLARE",
+		"v_P_OUT VARCHAR2(4000);",
+		"v_P_INOUT NUMBER := 100;",
+		`"HR"."CALC"(1, v_P_OUT, v_P_INOUT)`,
+		"BEGIN",
+		"END;",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "/* ") && strings.Contains(got, " OUT */ NULL") {
+		t.Fatalf("OUT still passed as NULL literal:\n%s", got)
+	}
+}
+
+func TestBuildProcExecSQL_OracleRefCursorOut(t *testing.T) {
+	got, err := BuildProcExecSQL(spec("oracle", "HR", "", "GET_ROWS",
+		[]ProcParamSpec{{Name: "P_CUR", Direction: "OUT", DataType: "SYS_REFCURSOR"}},
+		map[string]ProcArgValue{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "DECLARE") || !strings.Contains(got, "v_P_CUR SYS_REFCURSOR;") ||
+		!strings.Contains(got, `"HR"."GET_ROWS"(v_P_CUR)`) {
+		t.Fatalf("ref cursor OUT wrong:\n%s", got)
+	}
+}
+
 func TestBuildProcExecSQL_NoParams(t *testing.T) {
 	got, err := BuildProcExecSQL(spec("postgres", "public", "", "proc0", nil, nil))
 	if err != nil {

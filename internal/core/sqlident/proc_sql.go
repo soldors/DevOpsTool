@@ -148,10 +148,28 @@ func buildMSSQLProcCall(spec ProcCallSpec) (string, error) {
 }
 
 func buildOracleProcCall(spec ProcCallSpec) (string, error) {
+	var decls []string
 	var args []string
 	for _, p := range spec.Params {
-		if strings.EqualFold(p.Direction, "OUT") {
-			args = append(args, "/* "+p.Name+" OUT */ NULL")
+		dir := strings.ToUpper(strings.ReplaceAll(p.Direction, " ", ""))
+		varName := "v_" + sanitizeVarName(p.Name)
+		typ := strings.TrimSpace(p.DataType)
+		if typ == "" {
+			typ = "VARCHAR2(4000)"
+		}
+		switch dir {
+		case "OUT":
+			// 纯 OUT：声明局部变量占位（禁止直接传 NULL 触发 PLS-00363）。
+			decls = append(decls, fmt.Sprintf("  %s %s;", varName, typ))
+			args = append(args, varName)
+			continue
+		case "INOUT":
+			lit, err := procValueLiteral("oracle", p.DataType, spec.Values[p.Name])
+			if err != nil {
+				return "", err
+			}
+			decls = append(decls, fmt.Sprintf("  %s %s := %s;", varName, typ, lit))
+			args = append(args, varName)
 			continue
 		}
 		lit, err := procValueLiteral("oracle", p.DataType, spec.Values[p.Name])
@@ -162,6 +180,9 @@ func buildOracleProcCall(spec ProcCallSpec) (string, error) {
 	}
 	q := procQualifiedQi("oracle", spec.Schema, spec.Package, spec.Name)
 	var b strings.Builder
+	if len(decls) > 0 {
+		b.WriteString("DECLARE\n" + strings.Join(decls, "\n") + "\n")
+	}
 	b.WriteString("BEGIN\n  " + q + "(" + strings.Join(args, ", ") + ");\nEND;")
 	return b.String(), nil
 }

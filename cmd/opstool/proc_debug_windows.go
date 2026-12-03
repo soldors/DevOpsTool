@@ -98,13 +98,19 @@ func (d *nativeWindow) procDebugOpenNode(s *session, n *explorerNode) {
 		listSel: -1,
 	}
 	st.policy = d.ResolveEffectiveReadOnly(s, rec)
-	// 预选该过程；Oracle 包内过程的包名记在 Parent。
-	preselected := browse.ProcSummary{Schema: scope.Schema, Name: scope.Name}
-	if driverFromLabel(rec.Driver) == core.DriverOracle && scope.Parent != "" && !strings.EqualFold(scope.Parent, scope.Schema) {
-		preselected.Package = scope.Parent
-	}
+	// 预选该过程；Oracle 包内过程的包名记在 Parent，精确回填为 ProcSummary.Package。
+	preselected := procSummaryFromNode(scope, rec.Driver)
 	d.openProcDebugModal(st)
 	d.procDebugSelectProc(&preselected)
+}
+
+// procSummaryFromNode 从 explorer 节点快照还原过程摘要；Oracle 包内过程 Parent 即包名。
+func procSummaryFromNode(scope browse.ExplorerEntry, driverLabel string) browse.ProcSummary {
+	ps := browse.ProcSummary{Schema: scope.Schema, Name: scope.Name}
+	if driverFromLabel(driverLabel) == core.DriverOracle && scope.Parent != "" && !strings.EqualFold(scope.Parent, scope.Schema) {
+		ps.Package = scope.Parent
+	}
+	return ps
 }
 
 // driverFromLabel 将连接驱动标签归一为 core.Driver。
