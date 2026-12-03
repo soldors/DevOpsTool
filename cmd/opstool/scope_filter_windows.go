@@ -1,0 +1,309 @@
+package main
+
+// scope_filter_windows.go · 「在此库 / 此架构筛选对象」独立作用域模态弹窗。
+//
+// 与旧行为的关键差异：不再定位或修改对象浏览器顶部筛选框（sidebarFilter），
+// 而是打开独立的 ModalDialogFrame（600×460），作用域锁定在触发的库/Schema。
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
+
+	"opstool/internal/core/browse"
+)
+
+// scopeFilterItem 是筛选列表中的一条对象。
+type scopeFilterItem struct {
+	nodeID string
+	name   string
+	schema string
+	kind   browse.ExplorerKind
+	detail string
+}
+
+// 类型胶囊索引。
+const (
+	scopeKindAll = iota
+	scopeKindTable
+	scopeKindView
+	scopeKindProc
+	scopeKindFunc
+)
+
+var scopeFilterKindLabels = []string{"全部", "表", "视图", "存储过程", "函数"}
+
+// scopeFilterState 保存一次作用域筛选的全部状态。
+type scopeFilterState struct {
+	connID   string
+	connName string
+	database string
+	schema   string
+
+	all     []scopeFilterItem
+	matched []int
+	filter  string
+	kindIdx int
+	sel     int
+	scrollY int32
+
+	policy EffectiveReadOnlyPolicy
+}
+
+// scopeFilterScopeLabel 生成 Header 作用域胶囊文案（1 · IcsHis6 / dbo）。
+func scopeFilterScopeLabel(st *scopeFilterState) string {
+	if st == nil {
+		return ""
+	}
+	label := st.connName
+	if st.database != "" {
+		label += " · " + st.database
+	}
+	if st.schema != "" {
+		label += " / " + st.schema
+	}
+	return label
+}
+
+// filterScopeItems 纯函数：按关键词 + 类型胶囊过滤，并严格要求属于该 Schema。
+func filterScopeItems(items []scopeFilterItem, keyword string, kindIdx int, wantSchema string) []int {
+	needle := strings.ToLower(strings.TrimSpace(keyword))
+	schema := strings.TrimSpace(wantSchema)
+	out := make([]int, 0, len(items))
+	for i := range items {
+		it := items[i]
+		if schema != "" && !strings.EqualFold(it.schema, schema) {
+			continue
+		}
+		switch kindIdx {
+		case scopeKindTable:
+			if it.kind != browse.ExplorerTable && it.kind != browse.ExplorerPartition {
+				continue
+			}
+		case scopeKindView:
+			if it.kind != browse.ExplorerView {
+				continue
+			}
+		case scopeKindProc:
+			if it.kind != browse.ExplorerProcedure {
+				continue
+			}
+		case scopeKindFunc:
+			if it.kind != browse.ExplorerFunction {
+				continue
+			}
+		}
+		if needle != "" && !strings.Contains(strings.ToLower(it.name), needle) &&
+			!strings.Contains(strings.ToLower(it.schema+"."+it.name), needle) {
+			continue
+		}
+		out = append(out, i)
+	}
+	return out
+}
+
+// collectScopeFilterItems 收集作用域内已加载的对象节点（数据库/Schema 及其子树）。
+func (d *nativeWindow) collectScopeFilterItems(s *session, root *explorerNode, db, schema string) []scopeFilterItem {
+	if s == nil || root == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []scopeFilterItem
+	var walk func(n *explorerNode, depth int)
+	walk = func(n *explorerNode, depth int) {
+		if n == nil || depth > 6 || seen[n.id] {
+			return
+		}
+		seen[n.id] = true
+		switch n.entry.Kind {
+		case browse.ExplorerTable, browse.ExplorerPartition, browse.ExplorerView,
+			browse.ExplorerProcedure, browse.ExplorerFunction:
+			entrySchema := n.entry.Schema
+			if entrySchema == "" {
+				entrySchema = schema
+			}
+			entryDB := n.entry.Database
+			if entryDB == "" {
+				entryDB = db
+			}
+			if db != "" && entryDB != "" && !strings.EqualFold(entryDB, db) {
+				break
+			}
+			detail := n.entry.Detail
+			if detail == "" && n.entry.Comment != "" {
+				detail = n.entry.Comment
+			}
+			out = append(out, scopeFilterItem{
+				nodeID: n.id, name: n.entry.Name, schema: entrySchema,
+				kind: n.entry.Kind, detail: detail,
+			})
+		}
+		for _, child := range n.children {
+			walk(s.explorer.nodes[child], depth+1)
+		}
+	}
+	walk(root, 0)
+	return out
+}
+
+// openScopeFilter 打开作用域筛选弹窗（不触碰对象浏览器顶部筛选框）。
+func (d *nativeWindow) openScopeFilter(s *session, n *explorerNode) {
+	if d == nil || s == nil || n == nil || d.hwnd == 0 {
+		return
+	}
+	db, schema := "", ""
+	switch n.entry.Kind {
+	case browse.ExplorerDatabase:
+		db = firstNonEmpty(n.entry.Name, n.entry.Database)
+	case browse.ExplorerSchema:
+		db = firstNonEmpty(n.entry.Database, s.queryDatabase)
+		schema = n.entry.Name
+	default:
+		// 其他节点按所在库/Schema 处理。
+		db = firstNonEmpty(n.entry.Database, s.queryDatabase)
+		schema = n.entry.Schema
+	}
+	connName := d.nodeAssetName(n.asset)
+	if connName == "" {
+		connName = n.asset
+	}
+	st := &scopeFilterState{
+		connID: n.asset, connName: connName, database: db, schema: schema,
+		all: d.collectScopeFilterItems(s, n, db, schema),
+		sel: -1,
+	}
+	if rec, ok := d.connections().Get(n.asset); ok {
+		st.policy = d.ResolveEffectiveReadOnly(s, rec)
+	} else {
+		st.policy = PolicyLockedReadOnly
+	}
+	d.openScopeFilterModal(st)
+}
+
+// openScopeFilterModal 创建 ModalDialogFrame（modalScopeFilter）。
+func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
+	if d == nil || d.hwnd == 0 || st == nil || !ensureModalClass(d.instance) {
+		return
+	}
+	d.closeModal()
+	d.clearToast()
+	var client wapi.RECT
+	wapi.GetClientRect(d.hwnd, &client)
+	var origin wapi.POINT
+	wapi.ClientToScreen(d.hwnd, &origin)
+	cw, ch := client.Right, client.Bottom
+	if cw <= 0 || ch <= 0 {
+		return
+	}
+	width := d.px(600)
+	height := d.px(460)
+	maxH := int32(float64(ch) * 0.85)
+	if height > maxH && maxH > 0 {
+		height = maxH
+	}
+	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
+	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
+	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
+		origin.X, origin.Y, cw, ch, d.hwnd, 0, d.instance, 0)
+	if backdrop != 0 {
+		modalOwners.Store(backdrop, d)
+		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
+	}
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", 0x80000000|0x04000000,
+		x, y, width, height, d.hwnd, 0, d.instance, 0)
+	if hwnd == 0 {
+		if backdrop != 0 {
+			modalOwners.Delete(backdrop)
+			destroyWindowW.Call(backdrop)
+		}
+		return
+	}
+	d.modal = modalDialog{
+		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
+		kind: modalScopeFilter, title: "筛选对象", pressed: -1, hover: -1, scopeFilter: st,
+	}
+	// 顶部搜索框：统一字体 + 垂直居中。
+	edit := d.createFlatEdit(hwnd, xcc.WS_(0x0044), flatEditUI)
+	d.modal.edit = edit
+	d.scopeFilterApply()
+	modalOwners.Store(hwnd, d)
+	applyPopupRegion(hwnd, width, height, d.px(10))
+	enableWindow.Call(d.hwnd, 0)
+	if backdrop != 0 {
+		showWindowNative.Call(backdrop, 4)
+	}
+	showWindowNative.Call(hwnd, 5)
+	wapi.UpdateWindow(hwnd)
+	l := d.scopeFilterLayoutOf()
+	d.scopeFilterLayoutCalc(l)
+	if edit != 0 {
+		d.layoutFlatSingleLineEdit(edit, l.search, flatEditUI, 0)
+		showWindowNative.Call(edit, 5)
+		wapi.SetFocus(edit)
+	}
+	wapi.SetForegroundWindow(hwnd)
+}
+
+// scopeFilterApply 重新计算命中集合。
+func (d *nativeWindow) scopeFilterApply() {
+	st := d.modal.scopeFilter
+	if st == nil {
+		return
+	}
+	st.matched = filterScopeItems(st.all, st.filter, st.kindIdx, st.schema)
+	if st.sel >= len(st.matched) {
+		st.sel = len(st.matched) - 1
+	}
+	if st.sel < -1 {
+		st.sel = -1
+	}
+}
+
+// scopeFilterCurrent 返回当前选中项。
+func (d *nativeWindow) scopeFilterCurrent() (scopeFilterItem, bool) {
+	st := d.modal.scopeFilter
+	if st == nil || st.sel < 0 || st.sel >= len(st.matched) {
+		return scopeFilterItem{}, false
+	}
+	return st.all[st.matched[st.sel]], true
+}
+
+// scopeFilterMatchLabel 生成「匹配 24 / 960」。
+func scopeFilterMatchLabel(st *scopeFilterState) string {
+	if st == nil {
+		return ""
+	}
+	return fmt.Sprintf("匹配 %d / %d", len(st.matched), len(st.all))
+}
+
+// closeAndLocateScopeItem 关闭弹窗后在对象浏览器定位该节点。
+func (d *nativeWindow) closeAndLocateScopeItem(item scopeFilterItem) {
+	s := d.app.currentSession()
+	if s == nil {
+		d.closeModal()
+		return
+	}
+	// 先按正确顺序关闭弹窗（enable/raise/activate 主窗后再销毁子窗）。
+	d.closeModal()
+	node := s.explorer.nodes[item.nodeID]
+	if node == nil {
+		d.setToast("该对象已不在对象树中，请刷新后重试")
+		return
+	}
+	// 逐级展开父链，保证节点可见。
+	for id := node.parent; id != ""; {
+		parent := s.explorer.nodes[id]
+		if parent == nil {
+			break
+		}
+		parent.open = true
+		id = parent.parent
+	}
+	node.open = node.open || len(node.children) > 0
+	d.noteExplorerNodeSelected(s, node)
+	d.focusExplorerNode(node)
+	d.invalidate()
+	d.setToast("已定位对象 " + item.name)
+}

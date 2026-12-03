@@ -29,6 +29,7 @@ const (
 	modalConn
 	modalProcDebug
 	modalSafeUpdate
+	modalScopeFilter
 )
 
 type modalDialog struct {
@@ -152,6 +153,11 @@ type modalDialog struct {
 	procLayout  *procHitLayout
 	bodyVScroll SlimScrollBarCore
 
+	// modalScopeFilter：按库/Schema 作用域筛选对象弹窗。
+	scopeFilter *scopeFilterState
+	scopeLayout *scopeFilterLayout
+	scopeScroll SlimScrollBarCore
+
 	// modalSafeUpdate：安全编辑数据 (UPDATE) 弹窗。
 	safeUpdate     *safeUpdateState
 	safeLayout     *safeUpdateLayout
@@ -228,6 +234,8 @@ func (d *nativeWindow) modalBodyUp(x, y int32) bool {
 		return d.procModalClick(x, y)
 	case modalSafeUpdate:
 		return d.safeModalClick(x, y)
+	case modalScopeFilter:
+		return d.scopeModalClick(x, y)
 	}
 	return false
 }
@@ -363,7 +371,6 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		}
 		return
 	}
-	module := wapi.GetModuleHandleW("")
 	editY := int32(d.px(108))
 	if kind == modalSearch {
 		editY = d.px(82)
@@ -375,11 +382,10 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		editY = d.px(150)
 	}
 	editRect := box(d.px(24), editY, width-d.px(48), d.px(30))
-	editPos := box(editRect.Left+d.px(2), editRect.Top+d.px(2), editRect.Right-editRect.Left-d.px(4), editRect.Bottom-editRect.Top-d.px(4))
-	edit := wapi.CreateWindowEx(0, "EDIT", "",
-		modalEditStyle() /*WS_CHILD|ES_AUTOHSCROLL*/, editPos.Left, editPos.Top,
-		editPos.Right-editPos.Left, editPos.Bottom-editPos.Top, hwnd, 0, module, 0)
+	// 统一收口：带 UI 字体创建，再按真实字高垂直居中放进外壳。
+	edit := d.createFlatEdit(hwnd, xcc.WS_(0x0044) /*ES_AUTOHSCROLL|ES_LEFT*/, flatEditUI)
 	if edit != 0 {
+		d.layoutFlatSingleLineEdit(edit, editRect, flatEditUI, 0)
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value))))
 		wapi.SendMessageW(edit, 0x00B1, 0, ^uintptr(0))
 	}
@@ -433,6 +439,10 @@ func (d *nativeWindow) closeModal() {
 			d.safeDestroyEdits()
 			d.modal.safeUpdate = nil
 			d.modal.safeLayout = nil
+		}
+		if d.modal.kind == modalScopeFilter {
+			d.modal.scopeFilter = nil
+			d.modal.scopeLayout = nil
 		}
 		if d.modal.previewFont != 0 {
 			deleteObject.Call(d.modal.previewFont)
@@ -550,6 +560,9 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalSafeUpdate:
 		d.paintSafeUpdate(dc, r)
+		return
+	case modalScopeFilter:
+		d.paintScopeFilter(dc, r)
 		return
 	}
 
@@ -687,7 +700,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if inside(m.closeRect, x, y) {
 		return 3
 	}
-	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug || m.kind == modalSafeUpdate {
+	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug || m.kind == modalSafeUpdate || m.kind == modalScopeFilter {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -792,7 +805,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				setCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate {
+			if d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalScopeFilter {
 				d.modal.pressed = 4
 				setCapture.Call(hwnd)
 				return 0
@@ -1069,6 +1082,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				}
 				return 0
 			}
+			if d.modal.kind == modalScopeFilter {
+				if d.scopeModalKey(wParam) {
+					return 0
+				}
+				return 0
+			}
 			switch wParam {
 			case vkEscape:
 				d.closeModal()
@@ -1079,6 +1098,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 	case 0x0300: // WM_CHAR
+		if d != nil && d.modal.kind == modalScopeFilter {
+			if d.scopeModalChar(wParam) {
+				return 0
+			}
+			return 0
+		}
 		if d != nil && d.modal.kind == modalProcDebug {
 			if d.procModalChar(wParam) {
 				return 0

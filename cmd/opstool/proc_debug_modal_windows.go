@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
 
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
@@ -58,14 +59,12 @@ func (d *nativeWindow) procBuildEdits() {
 	if st == nil || d.modal.hwnd == 0 {
 		return
 	}
-	module := wapi.GetModuleHandleW("")
 	refs := make([]procEditRef, 0)
 	for _, p := range st.params {
 		if procParamIsOutput(p) {
 			continue
 		}
-		edit := wapi.CreateWindowEx(0, "EDIT", "",
-			0x40000000|0x0004 /*WS_CHILD|ES_AUTOHSCROLL*/, 0, 0, d.px(10), d.px(26), d.modal.hwnd, 0, module, 0)
+		edit := d.createFlatEdit(d.modal.hwnd, xcc.WS_(0x0044), flatEditUI)
 		if edit == 0 {
 			continue
 		}
@@ -243,7 +242,8 @@ func (d *nativeWindow) procLayoutEdits() {
 	refs := procEditsByModal[d.modal.hwnd]
 	view := l.bodyRect
 	for i := range refs {
-		r := modalFieldInner(refs[i].rect, d.px)
+		// 统一字体 + 按真实字高垂直居中。
+		r := d.layoutFlatSingleLineEdit(refs[i].edit, refs[i].rect, flatEditUI, 0)
 		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right {
 			showWindowNative.Call(refs[i].edit, 0)
 			continue

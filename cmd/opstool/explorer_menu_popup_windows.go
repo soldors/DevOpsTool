@@ -151,7 +151,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 			h += d.px(menuSectionHeight)
 			continue
 		}
-		w = max(w, min(d.px(340), d.menuEntryWidth(mainDC, it)))
+		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidth(mainDC, it)))
 		h += d.px(menuRowHeight)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)
@@ -361,7 +361,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 			h += d.px(menuSectionHeight)
 			continue
 		}
-		w = max(w, min(d.px(340), d.menuEntryWidth(mainDC, it)))
+		w = max(w, min(menuMaxRowWidth(d), d.menuEntryWidth(mainDC, it)))
 		h += d.px(menuRowHeight)
 	}
 	releaseDCW.Call(d.hwnd, mainDC)

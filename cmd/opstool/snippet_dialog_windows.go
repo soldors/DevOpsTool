@@ -253,17 +253,13 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		}
 		return
 	}
-	module := wapi.GetModuleHandleW("")
-	mk := func(style xcc.WS_, r wapi.RECT) uintptr {
-		// 内缩 4px，确保 1px 外壳边框不会被原生 EDIT 覆盖。
-		inner := modalFieldInner(r, d.px)
-		return wapi.CreateWindowEx(0, "EDIT", "", xcc.WS_(0x50000000)|style,
-			inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-inner.Top, hwnd, 0, module, 0)
+	mk := func(style xcc.WS_, r wapi.RECT, kind flatEditKind) uintptr {
+		return d.createFlatEdit(hwnd, style, kind)
 	}
-	titleEdit := mk(0x0040, layout.titleEdit)
-	groupEdit := mk(0x0040, layout.groupEdit)
-	triggerEdit := mk(0x0040, layout.triggerEdit)
-	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, layout.sqlEdit)
+	titleEdit := mk(0x0040, layout.titleEdit, flatEditUI)
+	groupEdit := mk(0x0040, layout.groupEdit, flatEditUI)
+	triggerEdit := mk(0x0040, layout.triggerEdit, flatEditUI)
+	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, layout.sqlEdit, flatEditCode)
 	for _, e := range []uintptr{titleEdit, groupEdit, triggerEdit, sqlEdit} {
 		if e == 0 {
 			continue
@@ -271,14 +267,11 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		snippetEditOwners.Store(e, d)
 		editSubclass.Call(e, syscall.NewCallback(snippetEditProc), 1, hwnd)
 	}
-	for _, e := range []uintptr{titleEdit, groupEdit, triggerEdit} {
-		if e != 0 {
-			wapi.SendMessageW(e, 0x0030, d.painter.table, 1)
-		}
-	}
-	if sqlEdit != 0 {
-		wapi.SendMessageW(sqlEdit, 0x0030, d.painter.code, 1)
-	}
+	// 单行三项按真实字高垂直居中；SQL 多行只做统一内边距。
+	d.layoutFlatSingleLineEdit(titleEdit, layout.titleEdit, flatEditUI, 0)
+	d.layoutFlatSingleLineEdit(groupEdit, layout.groupEdit, flatEditUI, 0)
+	d.layoutFlatSingleLineEdit(triggerEdit, layout.triggerEdit, flatEditUI, 0)
+	d.layoutFlatMultiLineEdit(sqlEdit, layout.sqlEdit)
 	setEdit := func(e uintptr, text string) {
 		if e != 0 {
 			wapi.SendMessageW(e, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(text))))

@@ -414,6 +414,11 @@ func TestModalFramesGDIStressAllKinds(t *testing.T) {
 		d.openSafeUpdateModal(su)
 		d.safeLayoutEdits()
 		d.closeModal()
+		// 作用域筛选弹窗
+		d.openScopeFilterModal(&scopeFilterState{connName: "c", database: "db", schema: "dbo",
+			all: []scopeFilterItem{{name: "t1", schema: "dbo", kind: browse.ExplorerTable}}})
+		d.scopeFilterApply()
+		d.closeModal()
 		// 保存片段弹窗
 		d.openSnippetDialog(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet, Title: "t", SQL: "SELECT 1"})
 		d.closeSnippetDialog()

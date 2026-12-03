@@ -160,12 +160,15 @@ func (d *nativeWindow) openExplorerMenu(s *session, n *explorerNode, x, y int32)
 
 // menuEntryWidth 统一宽度测量：图标、左右内边距、快捷键和二级箭头都留足
 // 至少 20px 间距，避免收紧字号后文字被截断或与 ▸ / F2 碰撞。
+// menuEntryWidth 按真实字宽测量菜单项所需宽度（含图标/快捷键/子菜单箭头/安全余量）。
+// 安全余量避免"刚好贴边"时 DrawText 的 DT_END_ELLIPSIS 触发尾部截断
+// （如「导出架构的可见表结构 (.sql)…」）。
 func (d *nativeWindow) menuEntryWidth(dc uintptr, it explorerMenuEntry) int32 {
 	if it.sep || it.section {
 		return 0
 	}
 	w := d.px(10) + d.px(menuIconSize) + d.px(8) +
-		textWidth(dc, d.painter.menu, it.label) + d.px(10)
+		textWidth(dc, d.painter.menu, it.label) + d.px(10) + d.px(10)
 	if it.shortcut != "" {
 		w += d.px(20) + textWidth(dc, d.painter.menuSection, it.shortcut)
 	}
@@ -1102,10 +1105,8 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.newExplorerQuery(m.assetID, n.entry.Database, "预览 "+n.label, sql)
 		d.runCurrent()
 	case "filter-db":
-		s.browse = n.asset
-		d.keyboardFocus = true
-		d.focusAfterPaint = act("sql-obj-search", "", 0)
-		d.invalidate()
+		// 独立作用域模态弹窗：绝不修改对象浏览器顶部筛选框。
+		d.openScopeFilter(s, n)
 	case "database-detail":
 		d.openExplorerNodeDetails(s, n)
 	case "copy-column-qualified":
@@ -1439,3 +1440,8 @@ func (d *nativeWindow) copyWithToast(text, message string) {
 	}
 	d.setToast("复制失败：剪贴板被占用")
 }
+
+// menuMaxRowWidth 返回单行菜单项允许的最大宽度（放宽到 scale(420)，
+// 保证「导出架构的可见表结构 (.sql)…」这类长项完整显示；实际宽度仍按
+// GdipMeasureString/DrawText 真实测量值决定，绝不写死截断）。
+func menuMaxRowWidth(d *nativeWindow) int32 { return d.px(420) }

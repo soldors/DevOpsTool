@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
 
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
@@ -29,11 +30,10 @@ func (d *nativeWindow) safeBuildEdits() {
 	if st == nil || d.modal.hwnd == 0 {
 		return
 	}
-	module := wapi.GetModuleHandleW("")
 	refs := make([]safeEditRef, 0)
 	// SET 值 EDIT。
 	for i, sr := range st.sets {
-		edit := wapi.CreateWindowEx(0, "EDIT", "", 0x40000000|0x0004, 0, 0, d.px(10), d.px(26), d.modal.hwnd, 0, module, 0)
+		edit := d.createFlatEdit(d.modal.hwnd, xcc.WS_(0x0044), flatEditUI)
 		if edit == 0 {
 			continue
 		}
@@ -42,7 +42,8 @@ func (d *nativeWindow) safeBuildEdits() {
 		refs = append(refs, safeEditRef{edit: edit, setIdx: i})
 	}
 	// WHERE EDIT。
-	whereEdit := wapi.CreateWindowEx(0, "EDIT", "", 0x40000000|0x0004, 0, 0, d.px(10), d.px(26), d.modal.hwnd, 0, module, 0)
+	// WHERE 是 SQL 片段：绑定等宽 codeFont，但仍按单行垂直居中。
+	whereEdit := d.createFlatEdit(d.modal.hwnd, xcc.WS_(0x0044), flatEditCode)
 	if whereEdit != 0 {
 		wapi.SendMessageW(whereEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(st.where))))
 		editSubclass.Call(whereEdit, syscall.NewCallback(safeEditSubclass), 99, d.modal.hwnd)
@@ -230,7 +231,11 @@ func (d *nativeWindow) safeLayoutEdits() {
 	refs := safeEditsByModal[d.modal.hwnd]
 	view := l.bodyRect
 	for i := range refs {
-		r := modalFieldInner(refs[i].rect, d.px)
+		kind := flatEditUI
+		if refs[i].setIdx < 0 {
+			kind = flatEditCode // WHERE 用等宽
+		}
+		r := d.layoutFlatSingleLineEdit(refs[i].edit, refs[i].rect, kind, 0)
 		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right ||
 			r.Top < l.headerH || r.Bottom > view.Bottom {
 			showWindowNative.Call(refs[i].edit, 0)

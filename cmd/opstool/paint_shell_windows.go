@@ -295,6 +295,11 @@ func moduleNavWidth(m module) int32 {
 
 func (d *nativeWindow) hoverIn(r wapi.RECT) bool {
 	hover := d.paintHover
+	// 子窗/独立弹窗在自己的 WM_PAINT 里也可能调用绘制例程；
+	// 此时主窗 hover 状态未安装（nil），必须安全降级为"未悬停"。
+	if hover == nil {
+		return false
+	}
 	hover.regions = append(hover.regions, r)
 	return hover.active && inside(r, hover.x, hover.y)
 }

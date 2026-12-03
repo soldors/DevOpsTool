@@ -198,12 +198,11 @@ func (d *nativeWindow) resizeConnDialog() {
 // ---------- 原生 EDIT 生命周期 ----------
 
 func (d *nativeWindow) connEditCreate(module uintptr, key, initial string, password bool) uintptr {
-	style := uintptr(0x40000000 | 0x0004 /*WS_CHILD|ES_AUTOHSCROLL*/)
+	style := xcc.WS_(0x0044) // ES_AUTOHSCROLL|ES_LEFT
 	if password {
 		style |= 0x0080 // ES_PASSWORD
 	}
-	edit := wapi.CreateWindowEx(0, connEditClass, "", xcc.WS_(style),
-		0, 0, d.px(10), d.px(26), d.modal.hwnd, 0, module, 0)
+	edit := d.createFlatEdit(d.modal.hwnd, style, flatEditUI)
 	if edit == 0 {
 		return 0
 	}
@@ -302,20 +301,32 @@ func (d *nativeWindow) connRelayoutModalEdits() {
 			showWindowNative.Call(e, 0)
 			continue
 		}
-		inner := modalFieldInner(r, d.px)
-		top, bottom := inner.Top, inner.Bottom
-		if top < view.Top+1 {
-			top = view.Top + 1
+		// 统一字体 + 按真实字高垂直居中（密码框右侧预留眼睛图标宽度）。
+		trailing := int32(0)
+		if i < len(d.modal.connFieldKeys) && d.modal.connFieldKeys[i] == "password" {
+			trailing = d.px(34)
 		}
-		if bottom > view.Bottom-1 {
-			bottom = view.Bottom - 1
-		}
-		if bottom-top < 2 {
+		inner := d.layoutFlatSingleLineEdit(e, r, flatEditUI, trailing)
+		if inner.Right <= inner.Left || inner.Bottom <= inner.Top {
 			showWindowNative.Call(e, 0)
 			continue
 		}
-		moveWindow.Call(e, uintptr(inner.Left), uintptr(top),
-			uintptr(inner.Right-inner.Left), uintptr(bottom-top), 1)
+		if inner.Top < view.Top+1 || inner.Bottom > view.Bottom-1 {
+			// 越界时把 EDIT 裁剪到视口内（防穿透顶/底栏）。
+			top, bottom := inner.Top, inner.Bottom
+			if top < view.Top+1 {
+				top = view.Top + 1
+			}
+			if bottom > view.Bottom-1 {
+				bottom = view.Bottom - 1
+			}
+			if bottom-top < 2 {
+				showWindowNative.Call(e, 0)
+				continue
+			}
+			moveWindow.Call(e, uintptr(inner.Left), uintptr(top),
+				uintptr(inner.Right-inner.Left), uintptr(bottom-top), 1)
+		}
 		showWindowNative.Call(e, 5)
 	}
 }
