@@ -571,17 +571,27 @@ func (d *nativeWindow) startDownload(name string) {
 		_, statErr := os.Lstat(localPath)
 		switch {
 		case statErr == nil:
-			// G-TC-FIX2：确认前读取目标指纹——授权绑定用户确认时看到的
-			// 文件；确认后变化由内核提交前复核拒绝。读取失败（如独占占
-			// 用）不在此阻断：无指纹可预绑，交由内核提交时核验——不可读
-			// 即拒绝并保留原文件（既有占用保护路径不受影响）。
-			if confirmedFingerprint, fpErr := ssh.FingerprintTarget(localPath); fpErr == nil {
-				confirmedFingerprintAtConfirm = confirmedFingerprint
-			}
+			// G-TC-FIX2/联审三轮：覆盖已存在文件按三种情况区分——
+			//   1) 成功取得指纹：确认后携带指纹提交，内核提交前复核一致
+			//      才放行（确认期间变化 → 冲突拒绝）；
+			//   2) 无法核验（独占占用等）：仍展示确认弹框，用户批准后
+			//      阻止本次覆盖提交——不把无指纹的覆盖请求交给内核自动
+			//      补绑；界面保留 pending=false 的失败状态，提示原文件
+			//      未改动，目标可读后需重新确认；
+			//   3) 目标不存在：走无覆盖原子路径（出现即冲突拒绝）。
+			confirmedFingerprint, fpErr := ssh.FingerprintTarget(localPath)
 			if !d.confirmDownloadOverwrite() {
 				return
 			}
+			if fpErr != nil {
+				sess.sftpTrans = &sftpTransfer{name: name, localPath: localPath,
+					err: "无法核验目标文件状态，已阻止下载，原文件未改动（目标可读后请重新确认覆盖）"}
+				d.setToast(sess.sftpTrans.err)
+				d.invalidate()
+				return
+			}
 			overwrite = true
+			confirmedFingerprintAtConfirm = confirmedFingerprint
 		case !errors.Is(statErr, os.ErrNotExist):
 			d.setToast("无法检查本地目标文件")
 			d.invalidate()
