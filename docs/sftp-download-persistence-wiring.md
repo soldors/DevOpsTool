@@ -95,3 +95,20 @@ go vet ./...
 - 持久任务的审计走 `AttachAudit` 单一路径（桌面侧包装 `RecordForSFTPAsset
   + RecordOnce`，资产/环境按登记主机归属）；事件分发对 taskID 非空的
   传输跳过旧审计写入，避免双写。
+
+## 8. 联审修复（G-TC-FIX1–3）
+
+- FIX1：`sshHostForTask` 冻结资产 ID 严格匹配——原 ID 缺失即拒绝重试
+  （同地址/同用户名新资产不得接管），归属不明确拒绝；无资产 ID 的历史
+  记录保留 host:port:user 兼容匹配。拒绝发生在解析凭据/拨号/新尝试登记
+  之前。
+- FIX2：覆盖授权绑定用户确认时看到的文件——桌面在确认弹框前用
+  `ssh.FingerprintTarget` 读取指纹；首次下载经
+  `downloadTaskWithFingerprint`（内核提交前复核），重新确认经
+  `ReconfirmOverwriteConfirmed`（确认期间内容变化/被替换/由无到有/无法
+  核验 → 保留原授权与现有文件，提示重新确认）。
+  `ReconfirmOverwrite(taskID)` 保留为内核直接重绑入口（调用方自行确认）。
+- FIX3：登记时冻结审计环境归属（`TransferTaskSpec.Environment` 随 spec
+  持久化）；即时审计与冷重开补写均依据该归属，不依赖 UI 主机清单，也不
+  随主机编辑改写历史。缺少环境证据的旧记录保留待对账并返回明确原因
+  （审计模型无未知环境值，不默认记为测试环境）。

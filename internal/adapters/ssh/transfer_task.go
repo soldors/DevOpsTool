@@ -38,6 +38,9 @@ type TransferTaskSpec struct {
 	// 其后每次尝试与提交都复核，外部新建/替换即冲突拒绝。
 	TargetFingerprint string    `json:"targetFingerprint,omitempty"`
 	CreatedAt         time.Time `json:"createdAt"`
+	// Environment 是登记时冻结的审计环境归属（G-TC-FIX3）：即时审计与
+	// 冷重开补写均依据该归属，不随主机清单编辑改写历史。
+	Environment core.Environment `json:"environment,omitempty"`
 }
 
 // NewTransferTaskSpec 生成带身份的冻结任务描述。
@@ -218,7 +221,20 @@ func (m *TransferManager) submitAttempt(parent context.Context, spec TransferTas
 	if spec.Overwrite {
 		if !rec.targetBound {
 			// 首次提交：把覆盖授权绑定到当前目标状态（存在→内容；不存在→空）。
-			rec.spec.TargetFingerprint = actual
+			// G-TC-FIX2：桌面确认流程在弹框前已读取指纹并写入 spec——提交前
+			// 复核目标仍与确认时一致才放行；变化即冲突拒绝（保留现有文件）。
+			if spec.TargetFingerprint != "" {
+				if actual != spec.TargetFingerprint {
+					rec.state = TaskConflict
+					rec.lastErr = errTargetReplaced()
+					m.mu.Unlock()
+					return "", core.NewError(core.ErrState, "sftp.task",
+						"目标文件在确认后已变化，授权未生效，请重新确认覆盖", nil)
+				}
+				rec.spec.TargetFingerprint = spec.TargetFingerprint
+			} else {
+				rec.spec.TargetFingerprint = actual
+			}
 			rec.targetBound = true
 		} else if actual != rec.spec.TargetFingerprint {
 			rec.state = TaskConflict
@@ -383,6 +399,8 @@ func (m *TransferManager) markTaskTerminal(taskID string, outcome *TransferOutco
 // ReconfirmOverwrite 在原任务链内重新确认覆盖授权（G81 接线口）：
 // 把授权重新绑定到目标当前内容（不存在则绑定空指纹），随后
 // RetryTask 即可完整提交。仅允许从终态调用（在途拒绝）。
+// 注意：本入口按"调用此刻"的内容绑定——桌面确认流程应使用
+// ReconfirmOverwriteConfirmed（绑定用户确认时看到的文件）。
 func (m *TransferManager) ReconfirmOverwrite(taskID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -412,6 +430,53 @@ func (m *TransferManager) ReconfirmOverwrite(taskID string) error {
 		}
 	}
 	return nil
+}
+
+// ReconfirmOverwriteConfirmed 是桌面确认流程的条件式重绑入口（G-TC-FIX2）：
+// confirmedFingerprint 必须是用户确认弹框时读取的指纹。内核先复核目标
+// 当前内容仍与确认时一致，一致才绑定并落盘授权；不一致（内容变化/被替
+// 换/由无到有）或无法核验时保留原授权与现有文件，返回明确错误提示重新
+// 确认——绝不把确认返回后的任意内容绑定为新授权。仅允许从终态调用。
+func (m *TransferManager) ReconfirmOverwriteConfirmed(taskID, confirmedFingerprint string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.taskRecords[taskID]
+	if !ok {
+		return core.NewError(core.ErrNotFound, "sftp.task", "任务不存在", nil)
+	}
+	if m.closed {
+		return core.NewError(core.ErrState, "sftp.task", "管理器已关闭", nil)
+	}
+	if rec.state == TaskInFlight {
+		return core.NewError(core.ErrState, "sftp.task", "任务仍在途，不能重新确认", nil)
+	}
+	actual, err := fingerprintTarget(rec.spec.LocalPath)
+	if err != nil {
+		return core.NewError(core.ErrStorage, "sftp.task",
+			"无法核验目标文件状态，授权未更新，请稍后重新确认", err)
+	}
+	if actual != confirmedFingerprint {
+		return core.NewError(core.ErrState, "sftp.task",
+			"目标文件在确认期间已变化，授权未更新，请重新确认覆盖", nil)
+	}
+	prevSpec := rec.spec
+	prevBound := rec.targetBound
+	rec.spec.Overwrite = true
+	rec.spec.TargetFingerprint = confirmedFingerprint
+	rec.targetBound = true
+	if m.store != nil {
+		if err := m.persistRecordLocked(rec); err != nil {
+			rec.spec, rec.targetBound = prevSpec, prevBound
+			return err
+		}
+	}
+	return nil
+}
+
+// FingerprintTarget 计算目标文件当前内容指纹（SHA256 hex，与提交/复核
+// 同一算法），供桌面在覆盖确认弹框之前读取"确认时看到的文件"。
+func FingerprintTarget(path string) (string, error) {
+	return fingerprintTarget(path)
 }
 
 // updateStoredPhase 在持久化记录上登记提交阶段证据（M2/G-SFTP-FIX）。

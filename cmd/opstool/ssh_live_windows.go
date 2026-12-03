@@ -429,7 +429,16 @@ func (b *sshLive) cancelTransfer(id core.TransferID) { b.transfer.Cancel(id) }
 // downloadTask 以持久任务发起下载（G-TC-M1）：冻结资产/远端/目标/覆盖
 // 授权登记任务（TaskID 落盘），启动第 1 次尝试。持久化失败返回明确错
 // 误，调用方阻止本次传输。返回 TransferID 与 TaskID（界面事件关联）。
-func (b *sshLive) downloadTask(sess *sshSession, host *sshHost, remotePath, localPath string, overwrite bool) (core.TransferID, string, error) {
+func (b *sshLive) downloadTask(sess *sshSession, host *sshHost, remotePath, localPath string,
+	overwrite bool) (core.TransferID, string, error) {
+	return b.downloadTaskWithFingerprint(sess, host, remotePath, localPath, overwrite, "")
+}
+
+// downloadTaskWithFingerprint 同 downloadTask，但携带覆盖确认时读取的
+// 目标指纹（G-TC-FIX2；目标不存在时为空）——内核提交前复核目标仍与确
+// 认时一致才放行。
+func (b *sshLive) downloadTaskWithFingerprint(sess *sshSession, host *sshHost, remotePath, localPath string,
+	overwrite bool, confirmedFingerprint string) (core.TransferID, string, error) {
 	if b.taskCenterErr != nil {
 		return "", "", b.taskCenterErr
 	}
@@ -440,6 +449,11 @@ func (b *sshLive) downloadTask(sess *sshSession, host *sshHost, remotePath, loca
 		return "", "", err
 	}
 	spec := ssh.NewTransferTaskSpec(core.AssetID(host.id), target, remotePath, localPath, overwrite)
+	// G-TC-FIX2：覆盖授权绑定用户确认时看到的文件。
+	spec.TargetFingerprint = confirmedFingerprint
+	// G-TC-FIX3：登记时冻结审计环境归属——即时审计与冷重开补写均依据
+	// 该归属，不依赖 UI 主机清单加载时机，也不随主机编辑改写历史。
+	spec.Environment = auditSSHEnv(*host)
 	id, err := b.transfer.DownloadTask(b.ctx, spec, secrets, nil)
 	if err != nil {
 		return "", spec.TaskID, err
@@ -451,26 +465,26 @@ func (b *sshLive) downloadTask(sess *sshSession, host *sshHost, remotePath, loca
 	return id, spec.TaskID, nil
 }
 
-// taskAttribution 返回任务的审计资产/环境归属（G-TC-M4）：登记时主机
-// 优先；冷重开对账按任务冻结 spec 的资产 ID 与主机清单匹配（缺省测试
-// 环境）。仅含脱敏归属，凭据不入审计。
-func (b *sshLive) taskAttribution(taskID string) (core.AssetID, core.Environment) {
+// taskAttribution 返回任务的审计资产/环境归属（G-TC-FIX3）：即时路径
+// 用登记时主机；冷重开补写用任务冻结 spec 持久化的归属（不依赖 UI 主
+// 机清单的加载时机，也不用编辑后的主机配置改写历史）。known=false 表示
+// 记录缺少环境证据（旧格式）——调用方保留待对账并明确原因，不得默认
+// 记为测试环境。
+func (b *sshLive) taskAttribution(taskID string) (core.AssetID, core.Environment, bool) {
 	b.mu.Lock()
 	host, ok := b.taskHosts[taskID]
 	b.mu.Unlock()
 	if ok {
-		return core.AssetID(host.id), auditSSHEnv(host)
+		return core.AssetID(host.id), auditSSHEnv(host), true
 	}
 	if b.transfer != nil {
-		if spec, ok := b.transfer.TaskSpec(taskID); ok {
-			env := core.EnvTesting
-			if h := b.d.sshHostForTask(spec); h != nil {
-				env = auditSSHEnv(*h)
+		if view, ok := b.transfer.TaskView(taskID); ok {
+			if view.Environment != "" {
+				return view.AssetID, view.Environment, true
 			}
-			return spec.AssetID, env
 		}
 	}
-	return "", core.EnvTesting
+	return "", "", false
 }
 
 // taskAuditWrite 是持久任务的审计写入回调（G-TC-M4）：RefID=TransferID、
@@ -494,7 +508,13 @@ func (b *sshLive) taskAuditWrite() ssh.TaskAuditWriteFunc {
 			LocalPath: req.LocalPath, Bytes: req.Bytes, Elapsed: req.Elapsed,
 			CompletedAt: req.FinishedAt, TaskID: req.TaskID, AttemptIndex: req.Attempt,
 		}
-		assetID, env := b.taskAttribution(req.TaskID)
+		assetID, env, known := b.taskAttribution(req.TaskID)
+		if !known {
+			// G-TC-FIX3：旧记录缺少环境证据——保留待对账并明确原因，
+			// 不默认记为测试环境。
+			return false, core.NewError(core.ErrStorage, "sftp.audit",
+				"任务缺少环境归属证据，保留待对账", nil)
+		}
 		rec, ok := audit.RecordForSFTPAsset(ev, req.Target, assetID, env, req.StartedAt)
 		if !ok {
 			return false, nil

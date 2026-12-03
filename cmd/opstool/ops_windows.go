@@ -18,6 +18,7 @@ import (
 	"github.com/twgh/xcgui/wapi/wutil"
 	"golang.org/x/sys/windows"
 
+	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/export"
 	"opstool/internal/core/sqltext"
@@ -566,13 +567,23 @@ func (d *nativeWindow) startDownload(name string) {
 			return
 		}
 		overwrite := false
+		var confirmedFingerprintAtConfirm string
 		_, statErr := os.Lstat(localPath)
 		switch {
 		case statErr == nil:
+			// G-TC-FIX2：确认前读取目标指纹——授权绑定用户确认时看到的
+			// 文件；确认后变化由内核提交前复核拒绝。
+			confirmedFingerprint, fpErr := ssh.FingerprintTarget(localPath)
+			if fpErr != nil {
+				d.setToast("无法读取目标文件状态，已阻止下载：" + sshErrText(fpErr))
+				d.invalidate()
+				return
+			}
 			if !d.confirmDownloadOverwrite() {
 				return
 			}
 			overwrite = true
+			confirmedFingerprintAtConfirm = confirmedFingerprint
 		case !errors.Is(statErr, os.ErrNotExist):
 			d.setToast("无法检查本地目标文件")
 			d.invalidate()
@@ -582,9 +593,11 @@ func (d *nativeWindow) startDownload(name string) {
 			return
 		}
 		// G-TC-M1：归属复核通过后登记持久任务并启动（TaskID/TransferID
-		// 关联界面事件；持久化失败明确显示并阻止）。
+		// 关联界面事件；持久化失败明确显示并阻止）。G-TC-FIX2：覆盖授权
+		// 携带确认时读取的指纹，内核提交前复核。
 		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
-		id, taskID, err := d.sshLive.downloadTask(sess, host, remote, localPath, overwrite)
+		id, taskID, err := d.sshLive.downloadTaskWithFingerprint(sess, host, remote, localPath,
+			overwrite, confirmedFingerprintAtConfirm)
 		if err != nil {
 			sess.sftpTrans.pending = false
 			sess.sftpTrans.err = sshErrText(err)

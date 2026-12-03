@@ -25,8 +25,11 @@ func taskTargetOf(host sshHost) core.Target {
 	return core.Target{Host: host.host, Port: port, ConnectUser: host.user}
 }
 
-// sshHostForTask 解析任务的当前主机记录：先按资产 ID，再按
-// host:port:user 匹配（资产被删除/不可识别 → nil，调用方阻止重试）。
+// sshHostForTask 解析任务的当前主机记录（G-TC-FIX1）：任务有冻结资产
+// ID 时只按该 ID 查找——原 ID 缺失即返回 nil（同地址/同用户名的新资产
+// 不得接管），归属不明确（多条同名匹配）同样拒绝。仅为确实缺少资产 ID
+// 的历史记录保留 host:port:user 兼容匹配。调用方在解析凭据、拨号和新尝
+// 试登记之前拒绝 nil。
 func (d *nativeWindow) sshHostForTask(spec ssh.TransferTaskSpec) *sshHost {
 	if string(spec.AssetID) != "" {
 		for i := range d.app.ssh.hosts {
@@ -34,16 +37,21 @@ func (d *nativeWindow) sshHostForTask(spec ssh.TransferTaskSpec) *sshHost {
 				return h
 			}
 		}
+		return nil
 	}
+	var found *sshHost
 	for i := range d.app.ssh.hosts {
 		h := &d.app.ssh.hosts[i]
 		port, _ := strconv.Atoi(h.port)
 		if h.host == spec.Target.Host && port == spec.Target.Port &&
 			(spec.Target.ConnectUser == "" || h.user == spec.Target.ConnectUser) {
-			return h
+			if found != nil {
+				return nil // 归属不明确：拒绝
+			}
+			found = h
 		}
 	}
-	return nil
+	return found
 }
 
 // selectedTaskView 返回本帧选中任务视图（无选中返回 false）。
@@ -154,8 +162,11 @@ func (d *nativeWindow) confirmReconfirmOverwrite(localPath string) bool {
 		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
 }
 
-// reconfirmTaskFromCenter 重新绑定覆盖授权（仅冲突终态；先展示实际目标，
-// 用户确认后调用内核 ReconfirmOverwrite，随后由用户显式重试）。
+// reconfirmTaskFromCenter 重新绑定覆盖授权（仅冲突终态；G-TC-FIX2）：
+// 弹框前读取目标指纹（用户确认时看到的文件），确认后交给内核
+// ReconfirmOverwriteConfirmed 条件式复核——确认期间内容变化/被替换/
+// 由无到有/无法核验时保留原授权与现有文件并提示重新确认。随后由用户
+// 显式重试。
 func (d *nativeWindow) reconfirmTaskFromCenter() {
 	v, ok := d.selectedTaskView()
 	if !ok {
@@ -171,13 +182,19 @@ func (d *nativeWindow) reconfirmTaskFromCenter() {
 		d.invalidate()
 		return
 	}
+	confirmed, err := ssh.FingerprintTarget(v.LocalPath)
+	if err != nil {
+		d.setToast("无法核验目标文件状态：" + sshErrText(err))
+		d.invalidate()
+		return
+	}
 	if !d.confirmReconfirmOverwrite(v.LocalPath) {
 		d.setToast("已保留目标文件，未重新确认覆盖")
 		d.invalidate()
 		return
 	}
-	if err := d.sshLive.transfer.ReconfirmOverwrite(v.TaskID); err != nil {
-		d.setToast("无法重新确认覆盖：" + sshErrText(err))
+	if err := d.sshLive.transfer.ReconfirmOverwriteConfirmed(v.TaskID, confirmed); err != nil {
+		d.setToast(sshErrText(err))
 	} else {
 		d.setToast("已重新绑定覆盖授权，可重试")
 	}

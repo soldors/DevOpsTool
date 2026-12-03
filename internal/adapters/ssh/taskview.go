@@ -37,6 +37,7 @@ type TaskView struct {
 	LocalPath    string            `json:"localPath"`
 	FileName     string            `json:"fileName"` // 远端源文件名
 	Overwrite    bool              `json:"overwrite"`
+	Environment  core.Environment  `json:"environment,omitempty"` // 登记时冻结（G-TC-FIX3）
 	State        TaskState         `json:"state"`
 	StateText    string            `json:"stateText"` // 中文状态说明
 	LastErr      string            `json:"lastErr,omitempty"`
@@ -77,6 +78,7 @@ func (m *TransferManager) taskViewOf(rec *taskRecord) TaskView {
 		LocalPath:    rec.spec.LocalPath,
 		FileName:     filepath.Base(rec.spec.RemotePath),
 		Overwrite:    rec.spec.Overwrite,
+		Environment:  rec.spec.Environment,
 		State:        rec.state,
 		StateText:    taskStateText(rec.state),
 		CreatedAt:    rec.spec.CreatedAt,
