@@ -67,6 +67,8 @@ func (d *nativeWindow) streamExportStart(s *session) {
 		d.setToast("请先绑定在线数据库连接")
 		return
 	}
+	// Replaying a result for export always uses a read-only connection.
+	target.ReadOnly = true
 	secrets, err := d.live.creds.Resolve(context.Background(), target.CredentialRef)
 	if err != nil {
 		d.setToast("无法读取连接凭据：" + err.Error())

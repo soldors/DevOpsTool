@@ -213,6 +213,20 @@ func TestSettingsReadOnlyProtectionSwitch(t *testing.T) {
 	}
 }
 
+func TestSettingsReadOnlySwitchRequiresConfigPath(t *testing.T) {
+	t.Setenv("AppData", "")
+	d, tab := v4TestSession()
+	t.Cleanup(d.painter.release)
+	initial := defaultSettings()
+	d.app.settings = initial
+	d.settingsDlg = settingsModalState{open: true, page: 2, working: initial, initial: initial}
+	d.settingsModalSegment(settingsHit{id: "seg:readonly:off"})
+	d.settingsModalApply(false)
+	if d.settingsDlg.toast != "保存设置失败" || d.readOnlyPolicyForSession(tab) != PolicyDefaultReadOnly {
+		t.Fatal("unavailable settings path should leave protection enabled and report the save failure")
+	}
+}
+
 func TestSettingsToggleHitAndPagePaint(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)

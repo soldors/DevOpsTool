@@ -533,11 +533,16 @@ func (d *nativeWindow) settingsModalApply(close bool) {
 		return
 	}
 	applied := s.working.normalized()
-	if err := saveSettingsFile(settingsPath(), applied); err != nil {
+	policyChanged := d.app.settings.ReadOnlyPolicy != applied.ReadOnlyPolicy
+	path := settingsPath()
+	if policyChanged && path == "" {
 		d.settingsModalToast("保存设置失败")
 		return
 	}
-	policyChanged := d.app.settings.ReadOnlyPolicy != applied.ReadOnlyPolicy
+	if err := saveSettingsFile(path, applied); err != nil {
+		d.settingsModalToast("保存设置失败")
+		return
+	}
 	d.app.settings = applied
 	s.working, s.initial = applied, applied
 	if policyChanged {
@@ -547,7 +552,6 @@ func (d *nativeWindow) settingsModalApply(close bool) {
 		d.invalidate()
 	}
 	if close {
-		// applyLoadedSettings 已经在预览时执行；确定只负责落盘并关闭。
 		d.settingsDlg.open = false
 		hwnd := s.hwnd
 		prevFocus := s.prevFocus

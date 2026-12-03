@@ -99,7 +99,9 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 		b.connections.RegisterDialer(pair.driver, pair.dialer)
 		b.catalog.RegisterReader(pair.driver, pair.reader)
 	}
-	b.queries.RegisterRunner(core.DriverPostgres, pg)
+	// Editor queries use the frozen target policy. Browsing and connection
+	// checks retain their forced read-only adapter.
+	b.queries.RegisterRunner(core.DriverPostgres, postgres.New())
 	b.queries.RegisterRunner(core.DriverMSSQL, ms)
 	b.queries.RegisterRunner(core.DriverMySQL, my)
 	b.queries.RegisterRunner(core.DriverOracle, ora)

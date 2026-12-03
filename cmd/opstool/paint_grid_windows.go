@@ -495,7 +495,7 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 		policy := d.readOnlyPolicyForSession(sess)
 		if policy == PolicyWritable && d.app.settings.ReadOnlyPolicy == ReadOnlyProtectionOff {
 			rightLabel, rightColor = "应用只读保护：关闭", c.Warning
-		} else if policy == PolicyWritable {
+		} else if ast := d.app.assetFor(sess.assetID); ast != nil && !ast.readOnly && policy == PolicyWritable {
 			if sess.autoCommit {
 				rightLabel, rightColor = "自动提交：开启", c.Success
 			} else {
