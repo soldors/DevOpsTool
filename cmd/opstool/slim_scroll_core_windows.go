@@ -9,18 +9,20 @@ import (
 )
 
 type SlimScrollBarCore struct {
-	Vertical   bool
-	Visible    bool
-	Viewport   int64
-	Content    int64
-	Pos        int64
-	MaxPos     int64
-	Track      wapi.RECT
-	Thumb      wapi.RECT
-	Hover      bool
-	Dragging   bool
-	GrabOffset float64
-	DPI        int32
+	Vertical    bool
+	Visible     bool
+	Viewport    int64
+	Content     int64
+	Pos         int64
+	MaxPos      int64
+	Track       wapi.RECT
+	Thumb       wapi.RECT
+	Hover       bool
+	Dragging    bool
+	grabOffset  int64
+	grabPointer int64
+	grabPos     int64
+	DPI         int32
 }
 
 func coreScale(v int32, dpi int32) int32 {
@@ -60,13 +62,6 @@ func min64(a, b int64) int64 {
 		return a
 	}
 	return b
-}
-
-func (b *SlimScrollBarCore) trackLen() int64 {
-	if b.Vertical {
-		return int64(b.Track.Bottom - b.Track.Top)
-	}
-	return int64(b.Track.Right - b.Track.Left)
 }
 
 func (b *SlimScrollBarCore) SetTrack(track wapi.RECT) {
@@ -109,7 +104,7 @@ func calcSlimThumb(viewportLen, contentLen, pos, trackLen, minThumb int64) (int6
 		return 0, 0
 	}
 	thumb := int64(math.Round(float64(trackLen) * float64(viewportLen) / float64(contentLen)))
-	thumb = max64(minThumb, min64(trackLen, thumb))
+	thumb = min64(trackLen, max64(minThumb, thumb))
 	rangePx := trackLen - thumb
 	pos = max64(0, min64(pos, contentLen-viewportLen))
 	if rangePx <= 0 {
@@ -119,73 +114,22 @@ func calcSlimThumb(viewportLen, contentLen, pos, trackLen, minThumb int64) (int6
 	return off, thumb
 }
 
-func (b *SlimScrollBarCore) pointer(mousePos int64) int64 {
+// axisSpan returns the start and length in the same pixels used for drawing.
+func (b *SlimScrollBarCore) axisSpan(rect wapi.RECT) (start, length int64) {
 	if b.Vertical {
-		return int64(b.Track.Bottom - b.Track.Top)
+		return int64(rect.Top), int64(rect.Bottom - rect.Top)
 	}
-	return int64(b.Track.Right - b.Track.Left)
+	return int64(rect.Left), int64(rect.Right - rect.Left)
 }
 
-func (b *SlimScrollBarCore) trackStartFloat() float64 {
+func (b *SlimScrollBarCore) dragPointer(x, y int) (along int64, onRail bool) {
+	// Allow small sideways movements while dragging a narrow rail.
+	// Along its axis, fast moves can cross either end and reach the limit.
+	slop := b.scale(8)
 	if b.Vertical {
-		return float64(b.Track.Top)
+		return int64(y), int(b.Track.Left-slop) <= x && x < int(b.Track.Right+slop)
 	}
-	return float64(b.Track.Left)
-}
-
-func (b *SlimScrollBarCore) trackLenFloat() float64 {
-	if b.Vertical {
-		return float64(b.Track.Bottom - b.Track.Top)
-	}
-	return float64(b.Track.Right - b.Track.Left)
-}
-
-func (b *SlimScrollBarCore) thumbLenFloat() float64 {
-	trackLen := b.trackLenFloat()
-	if trackLen <= 0 || b.Content <= b.Viewport {
-		return 0
-	}
-	thumb := trackLen * float64(b.Viewport) / float64(b.Content)
-	thumb = math.Max(float64(b.scale(28)), math.Min(trackLen, thumb))
-	return thumb
-}
-
-func (b *SlimScrollBarCore) thumbStartFloat() float64 {
-	usable := math.Max(1, b.trackLenFloat()-b.thumbLenFloat())
-	if b.MaxPos <= 0 {
-		return b.trackStartFloat()
-	}
-	return b.trackStartFloat() + float64(b.Pos)/float64(b.MaxPos)*usable
-}
-
-func (b *SlimScrollBarCore) posFromPointer(mousePos float64) int64 {
-	usable := math.Max(1, b.trackLenFloat()-b.thumbLenFloat())
-	start := clampFloat64(mousePos-b.GrabOffset, b.trackStartFloat(), b.trackStartFloat()+usable)
-	if b.MaxPos <= 0 {
-		return 0
-	}
-	ratio := (start - b.trackStartFloat()) / usable
-	return clampInt64(int64(math.Round(ratio*float64(b.MaxPos))), 0, b.MaxPos)
-}
-
-func clampFloat64(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
-func clampInt64(v, lo, hi int64) int64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
+	return int64(x), int(b.Track.Top-slop) <= y && y < int(b.Track.Bottom+slop)
 }
 
 func slimDragToPos(local, trackLen, thumbLen, maxPos int64) int64 {
@@ -209,41 +153,54 @@ func (b *SlimScrollBarCore) OnMouseDown(x, y int) bool {
 	if !onTrack {
 		return false
 	}
-	mousePos := float64(y)
-	if !b.Vertical {
-		mousePos = float64(x)
-	}
-	if onThumb {
-		b.GrabOffset = mousePos - b.thumbStartFloat()
-		b.Dragging = true
-		b.Hover = true
+	mousePos, _ := b.dragPointer(x, y)
+	trackStart, trackLen := b.axisSpan(b.Track)
+	thumbStart, thumbLen := b.axisSpan(b.Thumb)
+	b.Hover = true
+	if thumbLen <= 0 || thumbLen >= trackLen {
 		b.recalcThumb()
-		// 滑块按下零跳动：保持当前 Pos，仅记录绝对抓取锚点。
 		return true
 	}
-	b.GrabOffset = b.thumbLenFloat() / 2
+
+	b.grabOffset = mousePos - thumbStart
+	if !onThumb {
+		b.grabOffset = thumbLen / 2
+		b.Pos = slimDragToPos(mousePos-trackStart-b.grabOffset, trackLen, thumbLen, b.MaxPos)
+		// A track click near an end can be clamped. Capture the offset from
+		// the thumb's actual position after it has moved.
+		b.recalcThumb()
+		thumbStart, _ = b.axisSpan(b.Thumb)
+		b.grabOffset = mousePos - thumbStart
+	}
+	b.grabPointer, b.grabPos = mousePos, b.Pos
 	b.Dragging = true
-	b.Hover = true
-	b.Pos = b.posFromPointer(mousePos)
 	b.recalcThumb()
 	return true
 }
 
 func (b *SlimScrollBarCore) OnMouseMove(x, y int) (changed bool, pos int64) {
-	onTrack, _ := b.HitTest(x, y)
 	if b.Dragging {
-		mousePos := float64(y)
-		if !b.Vertical {
-			mousePos = float64(x)
+		mousePos, onRail := b.dragPointer(x, y)
+		if !onRail {
+			return false, b.Pos
 		}
-		next := b.posFromPointer(mousePos)
-		if next != b.Pos {
-			b.Pos = next
-			b.recalcThumb()
-			return true, b.Pos
+		trackStart, trackLen := b.axisSpan(b.Track)
+		_, thumbLen := b.axisSpan(b.Thumb)
+		if thumbLen <= 0 || thumbLen >= trackLen {
+			return false, b.Pos
 		}
-		return false, b.Pos
+		next := min64(b.grabPos, b.MaxPos)
+		if mousePos != b.grabPointer {
+			next = slimDragToPos(mousePos-trackStart-b.grabOffset, trackLen, thumbLen, b.MaxPos)
+		}
+		if next == b.Pos {
+			return false, b.Pos
+		}
+		b.Pos = next
+		b.recalcThumb()
+		return true, next
 	}
+	onTrack, _ := b.HitTest(x, y)
 	if b.Hover != onTrack {
 		b.Hover = onTrack
 		b.recalcThumb()
@@ -254,6 +211,7 @@ func (b *SlimScrollBarCore) OnMouseMove(x, y int) (changed bool, pos int64) {
 
 func (b *SlimScrollBarCore) OnMouseUp() {
 	b.Dragging = false
+	b.Hover = false
 	b.recalcThumb()
 }
 
@@ -343,6 +301,21 @@ func (d *nativeWindow) gridScrollbarMouseDown(s *session, x, y int32) bool {
 	if bar == nil || !bar.OnMouseDown(int(x), int(y)) {
 		return false
 	}
+	if !bar.Dragging {
+		d.gridReleaseSuppress = true
+		invalidateRegion(d.hwnd, &d.layout.results)
+		return true
+	}
+	if d.hwnd != 0 {
+		setCapture.Call(d.hwnd)
+		if capture, _, _ := getCapture.Call(); capture != d.hwnd {
+			bar.OnMouseUp()
+			d.gridReleaseSuppress = true
+			invalidateRegion(d.hwnd, &d.layout.results)
+			return true
+		}
+	}
+
 	d.gridDragBar = bar
 	d.gridDragSessionID = s.id
 	d.gridDragResult = s.result
@@ -352,8 +325,7 @@ func (d *nativeWindow) gridScrollbarMouseDown(s *session, x, y int32) bool {
 	} else {
 		s.view.gridScrollX = int32(bar.Pos)
 	}
-	setCapture.Call(d.hwnd)
-	invalidateRegion(d.hwnd, &d.layout.results)
+	d.repaintGridDrag()
 	return true
 }
 
@@ -366,8 +338,10 @@ func (d *nativeWindow) clearGridDrag(release bool) {
 	d.gridDragSessionID = 0
 	d.gridDragResult = nil
 	d.gridDragResultTab = 0
-	if release {
-		releaseCapture.Call()
+	if release && d.hwnd != 0 {
+		if capture, _, _ := getCapture.Call(); capture == d.hwnd {
+			releaseCapture.Call()
+		}
 	}
 }
 
@@ -375,8 +349,25 @@ func (d *nativeWindow) endGridDrag() {
 	if d.gridDragBar == nil {
 		return
 	}
+	d.gridReleaseSuppress = true
 	d.clearGridDrag(true)
 	invalidateRegion(d.hwnd, &d.layout.results)
+}
+
+func (d *nativeWindow) repaintGridDrag() {
+	if d.hwnd == 0 {
+		return
+	}
+	dirty := &d.layout.results
+	// Let a pending repaint from another control go through the full frame.
+	if pending, _, _ := getUpdateRect.Call(d.hwnd, 0, 0); pending == 0 && d.canPaintScrolledGrid() {
+		d.gridPaintPending = true
+		dirty = &d.gridPaint.body
+	}
+	invalidateRegion(d.hwnd, dirty)
+	// WM_PAINT would otherwise wait for queued pointer input to drain.
+	wapi.UpdateWindow(d.hwnd)
+	d.gridPaintPending = false
 }
 
 func (d *nativeWindow) gridDragMatches(s *session) bool {
@@ -392,27 +383,33 @@ func (d *nativeWindow) gridScrollbarMouseMove(x, y int32) bool {
 	if !d.gridDragMatches(s) {
 		// 拖拽发起标签已切换/关闭、结果视图或结果快照已替换：本次手势立即作废。
 		d.endGridDrag()
-		return false
+		return true
 	}
 	changed, pos := d.gridDragBar.OnMouseMove(int(x), int(y))
 	if changed {
-		if s != nil {
-			if d.gridDragBar.Vertical {
-				s.view.gridScrollY = int32(pos)
-			} else {
-				s.view.gridScrollX = int32(pos)
-			}
-			invalidateRegion(d.hwnd, &d.layout.results)
+		if d.gridDragBar.Vertical {
+			s.view.gridScrollY = int32(pos)
+		} else {
+			s.view.gridScrollX = int32(pos)
 		}
+		d.repaintGridDrag()
 	}
 	return true
 }
 
-func (d *nativeWindow) gridScrollbarMouseUp() bool {
+func (d *nativeWindow) gridScrollbarMouseUp(x, y int32) bool {
 	if d.gridDragBar == nil {
 		return false
 	}
-	d.endGridDrag()
+	// The last pointer position can arrive in the button-up message when
+	// Windows coalesces mouse moves.
+	if capture, _, _ := getCapture.Call(); capture == d.hwnd {
+		d.gridScrollbarMouseMove(x, y)
+	}
+	d.clearGridDrag(true)
+	d.gridReleaseSuppress = false
+	d.gridScrollbarHover(x, y)
+	invalidateRegion(d.hwnd, &d.layout.results)
 	return true
 }
 

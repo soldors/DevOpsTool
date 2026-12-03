@@ -39,6 +39,7 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 	execSQL("CREATE SCHEMA source; CREATE SCHEMA replay; CREATE ROLE explorer_stream_probe LOGIN; " +
 		"CREATE TABLE source.first_table (id int PRIMARY KEY, label varchar(19) DEFAULT 'fixture'); " +
 		"CREATE TABLE source.second_table (id int PRIMARY KEY, first_id int CONSTRAINT fk_link REFERENCES source.first_table(id)); " +
+		"CREATE TABLE source.biz_visit_info (id int PRIMARY KEY); " +
 		"CREATE INDEX idx_label ON source.first_table(label); " +
 		"CREATE VIEW source.fixture_view AS SELECT id FROM source.first_table; " +
 		"CREATE FUNCTION source.fixture(n int) RETURNS int LANGUAGE SQL AS $$SELECT n$$; " +
@@ -51,7 +52,7 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 		"CREATE TABLE source.a_partition PARTITION OF source.m_partition FOR VALUES FROM (0) TO (10);")
 	target := core.Target{AssetID: "pg", Driver: core.DriverPostgres, Host: "127.0.0.1", Port: port, Database: "postgres", ReadOnly: true, TLSMode: core.TLSDisable}
 	secrets := core.Secrets{"username": "postgres", "password": "unused"}
-	script := verifyLiveExplorerContext(t, postgres.New(), target, secrets, sqlident.Postgres, 5)
+	script := verifyLiveExplorerContext(t, postgres.New(), target, secrets, sqlident.Postgres, 6)
 	verifyPostgresExplorerStreamCleanup(t, port, target)
 	// This fixture has no external schema dependencies. Repoint the generated script to an empty schema.
 	replay := strings.ReplaceAll(strings.ReplaceAll(script, "\"source\".", "\"replay\"."), "source.", "replay.")
@@ -147,6 +148,7 @@ func TestExplorerContextLiveLocalDB(t *testing.T) {
 		"CREATE TABLE [source].first_table (id int IDENTITY(1,1) PRIMARY KEY, label nvarchar(19) DEFAULT N'fixture', precise numeric(38,0) NULL);\n"+
 		"CREATE TABLE [source].precise_identity (id numeric(38,0) IDENTITY(9007199254740993,1) PRIMARY KEY);\n"+
 		"CREATE TABLE [source].second_table (id int PRIMARY KEY, first_id int CONSTRAINT fk_link REFERENCES [source].first_table(id), CONSTRAINT chk_probe CHECK (id >= 0));\n"+
+		"CREATE TABLE [source].biz_visit_info (id int PRIMARY KEY);\n"+
 		"ALTER TABLE [source].second_table NOCHECK CONSTRAINT fk_link, chk_probe;\n"+
 		"CREATE INDEX idx_label ON [source].first_table(label) WHERE label IS NOT NULL;\nGO\n"+
 		"CREATE VIEW [source].fixture_view AS SELECT id FROM [source].first_table;\nGO\n"+
@@ -157,7 +159,7 @@ func TestExplorerContextLiveLocalDB(t *testing.T) {
 	secrets := core.Secrets{"username": "explorer_login", "password": "Explorer!Fixture#26"}
 	reader := mssql.New()
 	defer reader.Close()
-	script := verifyLiveExplorerContext(t, reader, target, secrets, sqlident.MSSQL, 3)
+	script := verifyLiveExplorerContext(t, reader, target, secrets, sqlident.MSSQL, 4)
 	// Constraint names are schema-scoped. Replace every qualification in the isolated replay.
 	replay := strings.ReplaceAll(script, "[source].", "[replay].")
 	execSQL(name, replay)
@@ -175,6 +177,12 @@ func verifyLiveExplorerContext(t *testing.T, reader explorerContextLiveReader, t
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
+	matches, searchPage, err := reader.Explore(ctx, target, secrets,
+		browse.ExplorerRequest{Kind: browse.ExplorerSearch, Search: "biz_visit_info"}, core.Paging{Limit: 50})
+	if err != nil || searchPage.Total != 1 || len(matches) != 1 || matches[0].Name != "biz_visit_info" ||
+		matches[0].Database != target.Database || matches[0].Schema != "source" || matches[0].OID == 0 {
+		t.Fatalf("global catalog lookup: rows=%+v page=%+v err=%v", matches, searchPage, err)
+	}
 	scope := browse.ExplorerEntry{Kind: browse.ExplorerSchema, Database: target.Database, Schema: "source"}
 	request := browse.ExplorerRequest{Kind: browse.ExplorerTable, Parent: scope, Search: "_table", Descending: true}
 	var first browse.ExplorerEntry

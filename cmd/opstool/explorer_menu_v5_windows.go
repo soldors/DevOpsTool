@@ -938,6 +938,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	if it.kind == "disconnect" {
 		d.explorerMenuClose()
 		if s != nil {
+			d.clearExplorerSearch(s)
 			root := explorerRootID(m.assetID)
 			if node := s.explorer.nodes[root]; node != nil {
 				node.loaded, node.open, node.load = false, false, ""
@@ -1102,7 +1103,8 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.runCurrent()
 	case "filter-db":
 		s.browse = n.asset
-		d.focusAfterPaint = act("explorer-search", "", s.id)
+		d.keyboardFocus = true
+		d.focusAfterPaint = act("sql-obj-search", "", 0)
 		d.invalidate()
 	case "database-detail":
 		d.openExplorerNodeDetails(s, n)

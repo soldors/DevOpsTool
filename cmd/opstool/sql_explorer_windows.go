@@ -63,12 +63,9 @@ type explorerSession struct {
 	nodes       map[string]*explorerNode
 	pending     map[core.BrowseID]explorerLoad
 	selected    string
-	search      string
 	scope       int
 	openPreview string
 	inspected   string
-	searchTimer *time.Timer
-	searchEpoch uint64
 	refresh     []string
 	refreshLoad core.BrowseID
 
@@ -156,7 +153,7 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 	}
 	if command == "" {
 		n.retryOffset = offset
-		if n.loaded && offset == 0 {
+		if n.loaded && offset == 0 && n.request.Kind != browse.ExplorerSearch {
 			d.forgetSQLCompletionAsset(n.asset)
 		}
 	}
@@ -190,7 +187,9 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 	} else if d.explorerPageLimit < 0 {
 		limit = 500
 	}
-	if command == "" && offset == 0 {
+	if n.request.Kind == browse.ExplorerSearch && command == "" {
+		limit = explorerPageSize
+	} else if command == "" && offset == 0 {
 		limit = max(limit, min(1000, n.nextOffset))
 	}
 	id, err := d.live.catalog.Start(ctx, target, core.SessionID(strconv.Itoa(s.id)), 0,
@@ -245,6 +244,9 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 			targetIdentity(*ev.Target) != d.connectionIdentity(n.asset)) {
 		if d.searchNav.active && d.searchNav.asset == n.asset {
 			d.failSearchNavigation("连接已变化，请重新定位")
+		}
+		if n.request.Kind == browse.ExplorerSearch && load.command == "" {
+			n.message = "连接已变化，请重新搜索"
 		}
 		if load.command != "" && d.app.currentSession() == s {
 			d.setToast("连接已变化，请重新读取定义")
@@ -305,7 +307,7 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 			child = &explorerNode{id: childID, asset: n.asset, parent: n.id}
 			e.nodes[childID] = child
 		}
-		child.entry, child.label = entry, explorerEntryLabel(entry, n.id == explorerSearchID)
+		child.entry, child.label = entry, explorerEntryLabel(entry, n.request.Kind == browse.ExplorerSearch)
 		switch entry.Kind {
 		case browse.ExplorerDatabase:
 			if d.explorerDriver(n.asset) == core.DriverMySQL {
@@ -331,7 +333,7 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 	n.nextOffset = result.Page.Offset + len(result.Entries)
 	n.more = int64(n.nextOffset) < result.Page.Total ||
 		(result.Page.Total < 0 && len(result.Entries) >= result.Page.Limit)
-	if d.explorerPageLimit < 0 && n.more && n.open && n.nextOffset > load.offset {
+	if n.request.Kind != browse.ExplorerSearch && d.explorerPageLimit < 0 && n.more && n.open && n.nextOffset > load.offset {
 		d.loadExplorer(s, n, n.nextOffset, "")
 		if e.refreshLoad == id && n.load != "" {
 			e.refreshLoad = n.load
@@ -358,6 +360,7 @@ func (d *nativeWindow) removeExplorerBranch(s *session, key string) {
 			d.live.catalog.Cancel(id)
 			load.cancel()
 			delete(e.pending, id)
+			delete(e.started, id)
 		}
 	}
 	if e.selected == key {
@@ -459,82 +462,123 @@ func explorerEntryLabel(e browse.ExplorerEntry, search bool) string {
 		name += " · 物化"
 	}
 	if search {
-		return e.Database + " / " + e.Schema + " / " + name + " · " + explorerKindLabel(e.Kind)
+		return name + " · " + e.Database + " / " + e.Schema + " · " + explorerKindLabel(e.Kind)
 	}
 	return name
 }
 
+// Search shares the tree's node map across query tabs. Request IDs still belong to the
+// submitting session, and removing the branch cancels its outstanding catalog requests.
+func (d *nativeWindow) explorerSearchSession() *session {
+	if s := d.app.currentSession(); s != nil {
+		return s
+	}
+	return d.emptyExplorer
+}
+
 func (d *nativeWindow) explorerSearchChanged() {
-	if s := d.app.currentSession(); d.hasSQLExplorer() && s != nil {
-		d.clearExplorerSearch(s)
-		if d.hwnd != 0 && strings.TrimSpace(d.app.sidebarFilter) != "" && (s.browse != "" || s.assetID != "") {
-			epoch := s.explorer.searchEpoch
-			s.explorer.searchTimer = time.AfterFunc(200*time.Millisecond, func() {
-				d.postToUI(func() {
-					if d.app.module == moduleSQL && d.app.currentSession() == s && s.explorer.searchEpoch == epoch {
-						d.startExplorerSearch(s)
-					}
-				})
-			})
+	if s := d.explorerSearchSession(); s != nil {
+		if root := s.explorer.nodes[explorerSearchID]; root != nil &&
+			root.request.Search != strings.TrimSpace(d.app.sidebarFilter) {
+			d.clearExplorerSearch(s)
 		}
 	}
 }
 
 func (d *nativeWindow) clearExplorerSearch(s *session) {
-	s.explorer.searchEpoch++
-	if s.explorer.searchTimer != nil {
-		s.explorer.searchTimer.Stop()
-		s.explorer.searchTimer = nil
-	}
 	d.removeExplorerBranch(s, explorerSearchID)
-	s.explorer.search = ""
+}
+
+func (d *nativeWindow) submitExplorerSearch() bool {
+	s := d.explorerSearchSession()
+	if !d.hasSQLExplorer() || s == nil || s.explorer.tab != v4TabObjects || d.app.module != moduleSQL ||
+		d.connPicker.open || d.queryClosePrompt || d.ime.active {
+		return false
+	}
+	d.startExplorerSearch(s)
+	return true
+}
+
+func (d *nativeWindow) activeExplorerSearch(s *session) *explorerNode {
+	root := s.explorer.nodes[explorerSearchID]
+	if root != nil && root.request.Search == strings.TrimSpace(d.app.sidebarFilter) {
+		return root
+	}
+	return nil
 }
 
 func (d *nativeWindow) startExplorerSearch(s *session) {
 	query := strings.TrimSpace(d.app.sidebarFilter)
-	assetID := s.browse
-	if assetID == "" {
-		assetID = s.assetID
-	}
-	if query == "" || assetID == "" {
-		d.setToast("请先选择连接并输入对象名称")
+	if query == "" {
+		d.clearExplorerSearch(s)
+		d.setToast("请输入要搜索的对象名称")
+		d.invalidate()
 		return
 	}
 	e := s.explorerState()
-	selection := e.nodes[e.selected]
+	d.app.sidebarScroll = 0
+	if e.scope == 0 {
+		d.startOpenConnectionSearch(s, query)
+		return
+	}
+
+	// Keep the existing explicit database and schema scopes.
+	assetID := firstNonEmpty(s.browse, s.assetID)
 	var scope browse.ExplorerEntry
-	if selection != nil && selection.asset == assetID {
+	if selection := e.nodes[e.selected]; selection != nil && selection.asset == assetID {
 		selected := selection.entry
 		if selected.Kind == "" {
 			selected = selection.request.Parent
 		}
-		if e.scope >= 1 {
-			scope.Database = selected.Database
-		}
+		scope.Database = selected.Database
 		if e.scope == 2 {
 			scope.Schema = selected.Schema
 		}
 	}
-	if (e.scope >= 1 && scope.Database == "") || (e.scope == 2 && scope.Schema == "") {
-		d.setToast("请先在树中选择搜索范围对应的数据库或 Schema")
+	if scope.Database == "" || (e.scope == 2 && scope.Schema == "") {
+		d.setToast("请先在树中选择对应的数据库或架构")
 		return
 	}
 	d.clearExplorerSearch(s)
-	e.search = query
-	label := "搜索结果"
+	label := scope.Database
 	if a := d.app.assetFor(assetID); a != nil {
-		label += " · " + a.name
+		label = a.name + " / " + label
 	}
-	for _, part := range []string{scope.Database, scope.Schema} {
-		if part != "" {
-			label += " / " + part
-		}
+	if scope.Schema != "" {
+		label += " / " + scope.Schema
 	}
 	n := &explorerNode{id: explorerSearchID, asset: assetID, label: label, open: true,
 		request: browse.ExplorerRequest{Kind: browse.ExplorerSearch, Parent: scope, Search: query}}
 	e.nodes[n.id] = n
-	d.app.sidebarScroll = 0
 	d.loadExplorer(s, n, 0, "")
+}
+
+func (d *nativeWindow) startOpenConnectionSearch(s *session, query string) {
+	e := &s.explorer
+	d.clearExplorerSearch(s)
+	root := &explorerNode{id: explorerSearchID, label: "搜索已打开的连接", open: true,
+		request: browse.ExplorerRequest{Search: query}}
+	e.nodes[root.id] = root
+	for _, a := range d.app.assets {
+		connection := e.nodes[explorerRootID(a.id)]
+		if a.kind != moduleSQL || connection == nil {
+			continue
+		}
+		// Collapsing an already healthy tree only hides it. Disconnect clears its health.
+		health := e.status[a.id]
+		if !connection.open && !(health.ok && health.identity == d.connectionIdentity(a.id)) {
+			continue
+		}
+		group := &explorerNode{id: root.id + "/" + explorerRootID(a.id), parent: root.id, asset: a.id, label: a.name, open: true,
+			request: browse.ExplorerRequest{Kind: browse.ExplorerSearch, Search: query}}
+		root.children = append(root.children, group.id)
+		e.nodes[group.id] = group
+		d.loadExplorer(s, group, 0, "")
+	}
+	if len(root.children) == 0 {
+		root.message = "请先打开至少一个数据库连接"
+	}
+	d.invalidate()
 }
 
 func (d *nativeWindow) paintExplorerNode(dc uintptr, r wapi.RECT, y int32, s *session, n *explorerNode, level int) int32 {
@@ -605,12 +649,10 @@ func (d *nativeWindow) cancelExplorer(s *session) {
 	if !d.hasSQLExplorer() {
 		return
 	}
+	d.clearExplorerSearch(s)
 	for id, load := range s.explorer.pending {
 		d.live.catalog.Cancel(id)
 		load.cancel()
-	}
-	if s.explorer.searchTimer != nil {
-		s.explorer.searchTimer.Stop()
 	}
 	s.explorer = explorerSession{}
 }
@@ -635,9 +677,7 @@ func (d *nativeWindow) refreshExplorerTree(s *session) {
 	for _, asset := range d.app.assets {
 		collect(e.nodes[explorerRootID(asset.id)])
 	}
-	if strings.TrimSpace(d.app.sidebarFilter) == e.search {
-		collect(e.nodes[explorerSearchID])
-	}
+	collect(d.activeExplorerSearch(s))
 	if len(e.refresh) == 0 {
 		d.setToast("请先展开要刷新的连接")
 		return

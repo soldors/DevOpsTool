@@ -65,7 +65,7 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 		return
 	}
 	_, headerH, pageH := d.resultGridMetrics(r)
-	order := visibleRowOrder(res, s.view)
+	order := d.gridLayout.rowOrder(res, s.view)
 	tableBottom := r.Bottom - pageH
 	if tableBottom < r.Top+headerH {
 		return
@@ -163,7 +163,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	dataTop := r.Top + headerH
 	dataBottom := r.Bottom - bar
 	body := box(dataLeft, dataTop, max(1, dataRight-dataLeft), max(1, dataBottom-dataTop))
-	widths, contentW := d.resultColumnWidths(dc, res, body.Right-body.Left)
+	widths, colOffsets, contentW := d.gridLayout.columnGeometry(d, dc, res, body.Right-body.Left)
 	if s.view.gridVBar == nil {
 		s.view.gridVBar = &SlimScrollBarCore{Vertical: true, DPI: d.dpi}
 	}
@@ -184,10 +184,6 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	s.view.gridVBar.SetTrack(vTrack)
 	s.view.gridHBar.SetTrack(hTrack)
 	scrollX, scrollY := s.view.gridScrollX, s.view.gridScrollY
-	colOffsets := make([]int64, len(widths)+1)
-	for i, w := range widths {
-		colOffsets[i+1] = colOffsets[i] + int64(w)
-	}
 	firstCol, lastCol := visibleColumnRange(colOffsets, int64(scrollX), int64(body.Right-body.Left))
 
 	if saved, _, _ := gdiSaveDC.Call(dc); saved != 0 {
@@ -229,7 +225,7 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	drawCrispVLine(p, dc, r.Left+indexW-1, header.Top, dataBottom-header.Top, c.Border)
 
 	// 选中范围（可见位置索引）。
-	r0, r1, c0, c1, hasSel := d.selectedBounds(s)
+	r0, r1, c0, c1, hasSel := selectionBounds(s, len(order))
 
 	first := int(scrollY) / int(rowH)
 	y := body.Top - int32(int(scrollY)%int(rowH))
@@ -313,8 +309,6 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 	}
 
 	// 统一 SlimScrollBarCore：轨道始终占位，不改变表格布局。
-	s.view.gridVBar.SetTrack(vTrack)
-	s.view.gridHBar.SetTrack(hTrack)
 	s.view.gridVBar.Draw(p, dc, c.Panel, d.app.theme.dark)
 	s.view.gridHBar.Draw(p, dc, c.Panel, d.app.theme.dark)
 	p.fillRect(dc, corner, c.Panel)

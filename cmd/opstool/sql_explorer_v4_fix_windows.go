@@ -215,6 +215,13 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	}
 
 	switch row.kind {
+	case v4RowSearchAction:
+		if hover {
+			aaFillRoundRect(dc, p, rowR, px(6), pal.Surface3)
+		}
+		p.textLeft(dc, inset(rowR, px(8), 0), p.status, pal.Accent, row.label)
+		d.hits.addFocus(rowR, d.explorerHit(s, row.meta, row.nodeID), row.label)
+		return
 	case v4RowHint:
 		d.v4TextLeft(dc, box(rowR.Left+px(8), rowR.Top, rowR.Right-rowR.Left-px(16), rowR.Bottom-rowR.Top), p.status, pal.Text3, row.label)
 		return

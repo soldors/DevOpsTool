@@ -186,6 +186,7 @@ const (
 	v4RowFav
 	v4RowHist
 	v4RowHint
+	v4RowSearchAction
 )
 
 type v4Row struct {
@@ -222,7 +223,6 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 	}
 	e := &s.explorer
 	query := strings.ToLower(strings.TrimSpace(effectiveSidebarFilter(d.app.sidebarFilter)))
-	_ = query
 	var rows []v4Row
 	y := content.Top
 	appendRow := func(r v4Row) {
@@ -238,6 +238,13 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 		return d.v4BuildFavoriteRows(s, content, query)
 	case v4TabHistory:
 		return d.v4BuildHistoryRows(s, content, query)
+	}
+
+	if d.hasSQLExplorer() {
+		if search := d.activeExplorerSearch(s); search != nil {
+			return d.v4BuildSearchRows(s, content, search)
+		}
+		query = ""
 	}
 
 	// 对象视图：连接平铺在根级（无环境分组）。
@@ -718,6 +725,10 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 			placeholder = "筛选收藏对象 / SQL 片段…"
 		case v4TabHistory:
 			placeholder = "筛选历史 SQL / 库名 / 报错…"
+		default:
+			if d.hasSQLExplorer() {
+				placeholder = "输入对象名，按 Enter 搜索"
+			}
 		}
 		d.paintObjectSearch(dc, search, p.status, placeholder, pal.Surface3, pal.BorderStrong, pal.Text, pal.Text3)
 	}
@@ -1205,9 +1216,9 @@ func (d *nativeWindow) explorerOpenThrottled(key string) bool {
 // ---------- 视图动作（action 与测试共用） ----------
 
 // v4SetTab 切换底部视图（对象 / 收藏 / 历史）。
-// explorerFilterChanged 仅在对象页签触发远端搜索，收藏/历史只本地过滤。
+// explorerFilterChanged invalidates submitted results when the object search text changes.
 func (d *nativeWindow) explorerFilterChanged() {
-	s := d.app.currentSession()
+	s := d.explorerSearchSession()
 	if s != nil && s.explorer.tab == v4TabObjects {
 		d.explorerSearchChanged()
 	} else if s != nil {

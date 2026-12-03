@@ -154,7 +154,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	if explorer && strings.TrimSpace(filter) != "" {
 		scope := box(r.Left+px(12), content.Top, r.Right-r.Left-px(105), px(25))
 		lookup := box(scope.Right+px(6), content.Top, px(75), px(25))
-		label := [...]string{"连接内全部库", "当前数据库", "当前 Schema"}[active.explorer.scope]
+		label := [...]string{"已打开的连接", "当前数据库", "当前 Schema"}[active.explorer.scope]
 		drawSecondaryButton(dc, p, c, scope, label+" ▾", true, d.hoverIn(scope))
 		drawSecondaryButton(dc, p, c, lookup, "查找对象", true, d.hoverIn(lookup))
 		d.hits.addFocus(scope, d.explorerHit(active, "explorer-scope", ""), label)
@@ -169,8 +169,8 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	y := content.Top - d.app.sidebarScroll
 	// 生产 / 测试 分组
 	renderedAny := false
-	if explorer && active.explorer.search == strings.TrimSpace(filter) {
-		if search := active.explorer.nodes[explorerSearchID]; search != nil {
+	if explorer {
+		if search := d.activeExplorerSearch(active); search != nil {
 			y = d.paintExplorerNode(dc, content, y, active, search, 1)
 			renderedAny = true
 		}
@@ -1170,7 +1170,16 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	case resultTabHistory:
 		d.paintResultHistory(dc, body)
 	default:
+		firstHit := len(d.hits.regions)
+		firstHover := len(d.paintHover.regions)
 		d.paintGrid(dc, body, s)
+		if s != nil && s.result != nil && s.result.status == statusDone {
+			d.gridPaint = resultGridPaint{
+				body: body, session: s, snapshot: s.result,
+				firstHit: firstHit, endHit: len(d.hits.regions),
+				firstHover: firstHover, endHover: len(d.paintHover.regions),
+			}
+		}
 	}
 }
 

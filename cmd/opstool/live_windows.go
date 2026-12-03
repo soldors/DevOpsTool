@@ -198,6 +198,12 @@ func auditHistoryEntry(rec audit.Record) historyEntry {
 }
 
 func (d *nativeWindow) reloadLiveAssets() {
+	for _, s := range d.app.sessions {
+		d.clearExplorerSearch(s)
+	}
+	if d.emptyExplorer != nil {
+		d.clearExplorerSearch(d.emptyExplorer)
+	}
 	d.dismissSQLCompletion()
 	d.sqlCompletion.cache = nil
 	records := d.live.assets.List()

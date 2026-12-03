@@ -84,11 +84,14 @@ func (d *nativeWindow) selectedBounds(s *session) (r0, r1, c0, c1 int, ok bool) 
 	if s == nil || s.result == nil {
 		return 0, 0, 0, 0, false
 	}
-	v := &s.view
-	order := visibleRowOrder(s.result, *v)
-	if len(order) == 0 {
+	return selectionBounds(s, len(visibleRowOrder(s.result, s.view)))
+}
+
+func selectionBounds(s *session, rows int) (r0, r1, c0, c1 int, ok bool) {
+	if rows == 0 {
 		return 0, 0, 0, 0, false
 	}
+	v := &s.view
 	switch v.selMode {
 	case selCell, selRange, selRow:
 	default:
@@ -105,8 +108,8 @@ func (d *nativeWindow) selectedBounds(s *session) (r0, r1, c0, c1 int, ok bool) 
 	if v.selMode == selRow {
 		c0, c1 = 0, len(s.result.columns)-1
 	}
-	r0 = max(0, min(r0, len(order)-1))
-	r1 = max(0, min(r1, len(order)-1))
+	r0 = max(0, min(r0, rows-1))
+	r1 = max(0, min(r1, rows-1))
 	c0 = max(0, min(c0, len(s.result.columns)-1))
 	c1 = max(0, min(c1, len(s.result.columns)-1))
 	return r0, r1, c0, c1, true
