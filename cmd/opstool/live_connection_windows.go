@@ -138,7 +138,7 @@ func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
 			d.live.evictConnectionPools(string(c.id))
 		}
 	}
-	invalidate(d.popup)
+	invalidate(d.connSurfaceHWND())
 }
 
 func (b *liveWorkbench) persistConnection(rec assets.Record, fields core.Secrets) error {
@@ -182,11 +182,11 @@ func (d *nativeWindow) saveLiveConnection(c *connDialogState) {
 				c.saving = false
 				if err != nil {
 					c.tested = "保存失败 · " + err.Error()
-					invalidate(d.popup)
+					invalidate(d.connSurfaceHWND())
 					return
 				}
 				c.password = ""
-				d.closePopup()
+				d.connSurfaceClose()
 			}
 			if err == nil {
 				d.setToast("已保存连接 " + rec.Name)
