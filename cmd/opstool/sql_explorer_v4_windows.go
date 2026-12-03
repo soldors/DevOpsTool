@@ -442,7 +442,7 @@ func (d *nativeWindow) v4BuildFavoriteRows(s *session, content wapi.RECT, query 
 		entries := groups[section]
 		filtered := entries[:0]
 		for _, entry := range entries {
-			if query != "" && !strings.Contains(strings.ToLower(entry.title+" "+entry.meta+" "+entry.sub), query) {
+			if !favoriteMatchesQuery(query, entry.title, entry.meta, entry.sub) {
 				continue
 			}
 			filtered = append(filtered, entry)
@@ -475,7 +475,7 @@ func (d *nativeWindow) v4BuildFavoriteRows(s *session, content wapi.RECT, query 
 			if it.Kind != sqlstore.FavoriteKindSnippet {
 				continue
 			}
-			if query != "" && !strings.Contains(strings.ToLower(it.Title+" "+it.SQL+" "+it.Group+" "+it.Dialect), query) {
+			if !favoriteMatchesQuery(query, it.Title, it.SQL, it.Group, it.Dialect) {
 				continue
 			}
 			snippets = append(snippets, it)
@@ -1429,4 +1429,47 @@ func (d *nativeWindow) v4OpenHistory(s *session, idx int) {
 	h := s.explorer.hist[idx]
 	// 历史双击只新建标签回填，绝不自动执行；优先沿用原连接/库。
 	d.newExplorerQuery(firstNonEmpty(h.connID, s.assetID), firstNonEmpty(h.database, s.queryDatabase), "历史 SQL", h.sql)
+}
+
+// normalizeFavoriteQuery 归一化收藏页筛选词：剥掉「对象:」「表:」「过程:」等中文前缀，
+// 再去掉库/架构限定（dbo.p_bgqx → p_bgqx 也参与匹配），统一小写。
+func normalizeFavoriteQuery(raw string) string {
+	q := strings.TrimSpace(raw)
+	if i := strings.LastIndex(q, ":"); i >= 0 {
+		q = strings.TrimSpace(q[i+1:])
+	}
+	if i := strings.LastIndex(q, "："); i >= 0 {
+		q = strings.TrimSpace(q[i+1:])
+	}
+	return strings.ToLower(q)
+}
+
+// favoriteMatchesQuery 统一归一化匹配：同时比较「裸名 / schema.name / 全限定名」
+// 与标题、元信息、类型标签，避免入库与筛选字段格式不一致导致"刚收藏却查不到"。
+func favoriteMatchesQuery(query string, fields ...string) bool {
+	q := normalizeFavoriteQuery(query)
+	if q == "" {
+		return true
+	}
+	// 裸名：取最后一个点号之后的部分。
+	bare := q
+	if i := strings.LastIndex(q, "."); i >= 0 && i+1 < len(q) {
+		bare = q[i+1:]
+	}
+	for _, f := range fields {
+		v := strings.ToLower(strings.TrimSpace(f))
+		if v == "" {
+			continue
+		}
+		if strings.Contains(v, q) || strings.Contains(v, bare) {
+			return true
+		}
+		// 反向：字段是限定名、筛选是裸名。
+		if i := strings.LastIndex(v, "."); i >= 0 && i+1 < len(v) {
+			if strings.Contains(v[i+1:], bare) {
+				return true
+			}
+		}
+	}
+	return false
 }

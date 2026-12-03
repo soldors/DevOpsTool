@@ -912,3 +912,42 @@ type inventoryState struct {
 	cardRow     int
 	detailsOpen bool
 }
+
+// setLoadingToast 记录一条"异步加载中"提示，并登记为可被完成回调清理的 token。
+func (d *nativeWindow) setLoadingToast(msg string) {
+	if d == nil || d.app == nil {
+		return
+	}
+	d.loadingToast = msg
+	d.setToast(msg)
+}
+
+// finishLoadingToast 在异步任务完成（成功/失败/取消）时立即清理加载中提示。
+// 仅当当前 Toast 仍是该加载提示时才动它，避免覆盖更新的结果提示。
+// replace 非空时用短 TTL 结果文案替换，否则直接清空。
+func (d *nativeWindow) finishLoadingToast(replace string) {
+	if d == nil || d.app == nil {
+		return
+	}
+	pending := d.loadingToast
+	d.loadingToast = ""
+	if pending == "" || d.app.toast != pending {
+		return
+	}
+	if replace != "" {
+		d.setToast(replace)
+		return
+	}
+	d.clearToast()
+}
+
+// clearLoadingToast 在弹模态窗/系统文件框前同步清理残留加载提示。
+func (d *nativeWindow) clearLoadingToast() {
+	if d == nil {
+		return
+	}
+	if d.loadingToast != "" && d.app != nil && d.app.toast == d.loadingToast {
+		d.clearToast()
+	}
+	d.loadingToast = ""
+}

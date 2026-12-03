@@ -72,13 +72,18 @@ func (d *nativeWindow) fontLineHeight(font uintptr) int32 {
 // createFlatEdit 创建带统一字体的原生 EDIT。
 // style 只传 EDIT 自身风格位（WS_CHILD/WS_VISIBLE 与 ES_* 由调用方或此函数补齐）。
 func (d *nativeWindow) createFlatEdit(parent uintptr, style xcc.WS_, kind flatEditKind) uintptr {
+	return d.createFlatEditID(parent, style, kind, 0)
+}
+
+// createFlatEditID 额外指定控件 id（父窗用 WM_COMMAND/EN_CHANGE 路由时必需）。
+func (d *nativeWindow) createFlatEditID(parent uintptr, style xcc.WS_, kind flatEditKind, id uintptr) uintptr {
 	if parent == 0 {
 		return 0
 	}
 	module := wapi.GetModuleHandleW("")
 	edit := wapi.CreateWindowEx(0, "EDIT", "",
 		xcc.WS_(0x40000000|0x10000000)|style, // WS_CHILD|WS_VISIBLE|style
-		0, 0, d.px(10), d.px(24), parent, 0, module, 0)
+		0, 0, d.px(10), d.px(24), parent, id, module, 0)
 	if edit == 0 {
 		return 0
 	}

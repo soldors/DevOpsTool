@@ -235,10 +235,12 @@ func (d *nativeWindow) inspectorAddColumns(content *inspectorContent, s *session
 		return
 	}
 	if total := s.catalog.columnTotal; total > int64(len(s.catalog.columns)) {
-		content.field("已加载字段", fmt.Sprintf("%d / %d", len(s.catalog.columns), total))
+		// 计数必须以真实渲染的字段列表为准（inspectorLoadedFieldCount），
+		// 绝不读子分类目录长度，保证与下方字段条数 100% 一致。
+		content.field("已加载字段", fmt.Sprintf("%d / %d", inspectorLoadedFieldCount(s), total))
 	}
 	if s.catalog.columnTotal <= int64(len(s.catalog.columns)) {
-		content.field("字段数", strconv.Itoa(len(s.catalog.columns)))
+		content.field("字段数", strconv.Itoa(inspectorLoadedFieldCount(s)))
 	}
 	for i, col := range s.catalog.columns {
 		pos := col.Position

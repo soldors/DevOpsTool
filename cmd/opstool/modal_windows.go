@@ -409,8 +409,15 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if backdrop != 0 {
 		showWindowNative.Call(backdrop, 4) // SW_SHOWNOACTIVATE
 	}
-	showWindowNative.Call(hwnd, 5)
-	wapi.UpdateWindow(hwnd)
+	// 首帧防闪白：先把完整卡片内容画进持久离屏 DIB，再一次性亮出窗口，
+	// 最后同步 RedrawWindow。绝不让窗口先以空白客户区显示（DWM 会补白，
+	// 造成「新建表」等弹窗打开瞬间 ~0.5s 纯白闪烁）。
+	preRendered := popupRenderOffscreen(hwnd, width, height, func(memDC uintptr) {
+		if memDC != 0 {
+			d.paintModal(memDC)
+		}
+	})
+	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, true)
 	if edit != 0 {
 		editSubclass.Call(edit, syscall.NewCallback(modalEditProc), 1, hwnd)
 		showWindowNative.Call(edit, 5)
@@ -619,7 +626,9 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	m.okRect = box(r.Right-px(24)-px(120), btnY, px(120), px(34))
 	m.noRect = box(m.okRect.Left-px(10)-px(88), btnY, px(88), px(34))
 	if m.altLabel != "" {
-		m.altRect = box(m.noRect.Left-px(8)-px(120), btnY, px(120), px(34))
+		// 次要动作（如「仅生成 SQL」）统一放底栏最左侧，与「测试连接」「复制 SQL」对齐；
+		// 右侧只保留 描边「取消」+ 最右实心主按钮。
+		m.altRect = box(px(24), btnY, px(120), px(34))
 		if m.hover == 2 {
 			aaFillRoundRect(dc, p, m.altRect, px(7), pal.Surface2)
 		}
@@ -1096,6 +1105,13 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				d.modalAccept()
 				return 0
 			}
+		}
+	case 0x0111: // WM_COMMAND：原生 EDIT 的 EN_CHANGE 通知
+		if d != nil && d.modal.kind == modalScopeFilter {
+			if uint32(wParam>>16) == 0x0300 && uint32(wParam&0xFFFF) == scopeFilterEditID {
+				d.scopeFilterSyncFromEdit()
+			}
+			return 0
 		}
 	case 0x0300: // WM_CHAR
 		if d != nil && d.modal.kind == modalScopeFilter {

@@ -273,6 +273,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case kind == browse.ExplorerTable:
 		sec("数据操作")
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPreview})
+		add(explorerMenuEntry{label: "安全编辑数据…", kind: "safe-update-node", icon: menuIconEdit})
 		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconCount, disabled: !d.explorerDialectOK(n)})
 		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconCode, children: []explorerMenuEntry{
 			{label: "SELECT 全部列", kind: "gen-select", icon: menuIconColumn},
@@ -332,6 +333,11 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("危险操作")
 		add(explorerMenuEntry{label: "删除视图 (DROP)", kind: "drop-view", icon: menuIconTrash, danger: true})
 	case kind == browse.ExplorerProcedure || kind == browse.ExplorerFunction || kind == browse.ExplorerTrigger:
+		// 快捷分组首位：直接进入可视化调试/执行（仅过程/函数）。
+		if kind == browse.ExplorerProcedure || kind == browse.ExplorerFunction {
+			sec("快捷")
+			add(explorerMenuEntry{label: "调试 / 执行存储过程…", kind: "proc-debug-node", icon: menuIconPlay})
+		}
 		sec("定义")
 		add(explorerMenuEntry{label: "查看定义", kind: "read-definition", icon: menuIconCode})
 		add(explorerMenuEntry{label: "在新标签打开定义草稿", kind: "view-ddl", icon: menuIconCode})
@@ -343,8 +349,15 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 			sec("触发器状态 · " + firstNonEmpty(n.entry.TriggerStatus, "未知"))
 			add(explorerMenuEntry{label: "定位关联表或视图", kind: "trigger-parent", icon: menuIconInfo, disabled: n.entry.Parent == ""})
 		}
+		// 「查看谁调用了此…」= 反向依赖查询；与依赖关系共用 dependencies 动作，
+		// 但使用独立 kind 以保证点击路由到依赖查询而非相邻的收藏项。
+		if kind == browse.ExplorerProcedure {
+			add(explorerMenuEntry{label: "查看谁调用了此过程", kind: "dependencies", icon: menuIconInfo})
+		} else if kind == browse.ExplorerFunction {
+			add(explorerMenuEntry{label: "查看谁调用了此函数", kind: "dependencies", icon: menuIconInfo})
+		}
 		add(explorerMenuEntry{label: "查看依赖关系", kind: "dependencies", icon: menuIconInfo})
-		sec("快捷")
+		sec("收藏与编辑")
 		add(favoriteEntry())
 		add(explorerMenuEntry{label: "复制", icon: menuIconCopy, children: []explorerMenuEntry{
 			{label: "复制名称", kind: "copy-name", icon: menuIconCopy},
@@ -767,6 +780,11 @@ func (d *nativeWindow) explorerMenuClick(x, y int32) bool {
 		if r == (wapi.RECT{}) || !inside(r, x, y) {
 			continue
 		}
+		// 分区标题/分隔线不可点击；即使因滚动/坐标漂移命中了空矩形，
+		// 也绝不能落到相邻项的 action 上（这是「点依赖关系却触发收藏」的根因）。
+		if i >= len(m.items) || m.items[i].section || m.items[i].sep {
+			return true
+		}
 		if m.items[i].disabled {
 			return true
 		}
@@ -774,7 +792,8 @@ func (d *nativeWindow) explorerMenuClick(x, y int32) bool {
 			d.openExplorerSubmenu(i)
 			return true
 		}
-		d.explorerMenuChoose(i)
+		// 用命中项自身的稳定 kind 路由，不依赖易错位的数组下标。
+		d.explorerMenuChooseKind(m.items[i].kind)
 		return true
 	}
 	return true
@@ -831,9 +850,9 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 		d.closeExplorerSubmenu()
 	case vkReturn:
 		if m.focus >= 0 && m.focus < len(m.items) && !m.items[m.focus].disabled {
-			d.explorerMenuChoose(m.focus)
-		} else if m.hover >= 0 {
-			d.explorerMenuChoose(m.hover)
+			d.explorerMenuChooseKind(m.items[m.focus].kind)
+		} else if m.hover >= 0 && m.hover < len(m.items) {
+			d.explorerMenuChooseKind(m.items[m.hover].kind)
 		}
 	case vkUp, vkDown:
 		step := 1
@@ -853,6 +872,22 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 		d.menuPopupInvalidate()
 	}
 	return true
+}
+
+// explorerMenuChooseKind 按稳定的 action kind 路由菜单动作（强类型 ID 语义）。
+// 相比按下标路由，它是"点位 → 动作"的单一真源：即使菜单项顺序调整或
+// 分区/分隔线导致索引漂移，也不会把「查看依赖关系」错派给「收藏对象」。
+func (d *nativeWindow) explorerMenuChooseKind(kind string) {
+	m := d.explorerMenu
+	if kind == "" {
+		return
+	}
+	for i := range m.items {
+		if m.items[i].kind == kind && !m.items[i].section && !m.items[i].sep {
+			d.explorerMenuChoose(i)
+			return
+		}
+	}
 }
 
 // explorerMenuChoose 执行菜单项。
@@ -1233,6 +1268,14 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		d.insertIntoEditor("GROUP BY " + explorerDialectQualified(asset, n.entry))
 	case "call-template":
 		d.generateCallWithParams(n)
+	case "proc-debug-node":
+		// 锁定该过程所在 (Conn/Database/Schema)，打开可视化调试弹窗。
+		d.procDebugOpenNode(s, n)
+		return
+	case "safe-update-node":
+		// 锁定该表 (Conn/Database/Schema/Table)，打开安全编辑弹窗，不改活动标签绑定库。
+		d.safeUpdateFromNode(s, n)
+		return
 	case "toggle-fav":
 		d.v4ToggleFavorite(s, n.id)
 	case "refresh", "refresh-parent":

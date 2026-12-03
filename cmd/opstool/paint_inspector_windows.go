@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"opstool/internal/core"
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
@@ -233,8 +234,9 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		} else {
 			prop("权限", "读写")
 		}
-		prop("查询超时", "30 s")
-		prop("结果预览上限", "10,000 行")
+		prop("查询超时", fmt.Sprintf("%d s", d.inspectorQueryTimeoutSeconds()))
+		// SSOT：结果预览上限必须与编辑器工具栏/设置页完全一致，禁止硬编码 10,000。
+		prop("结果预览上限", fmt.Sprintf("%s 行", commaInt(int64(d.inspectorPreviewRowLimit()))))
 		if a.env == envProd {
 			y += px(6)
 			note := box(x, y, innerW, px(54))
@@ -296,3 +298,38 @@ func drawMiniBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, label
 }
 
 var _ = strings.TrimSpace
+
+// inspectorQueryTimeoutSeconds 与工具栏「执行超时」同源（SSOT）。
+func (d *nativeWindow) inspectorQueryTimeoutSeconds() int {
+	if d.app != nil {
+		if v := d.settingsTimeoutSeconds(); v > 0 {
+			return v
+		}
+	}
+	return 30
+}
+
+// inspectorPreviewRowLimit 与「最大行数」设置同源（SSOT），不再硬编码 10,000。
+func (d *nativeWindow) inspectorPreviewRowLimit() int {
+	if d.app != nil && d.app.settings.MaxRows > 0 {
+		return d.app.settings.MaxRows
+	}
+	return corePreviewRowLimit()
+}
+
+// corePreviewRowLimit 读取核心默认预览上限（无设置时兜底）。
+func corePreviewRowLimit() int {
+	if core.PreviewRowLimit > 0 {
+		return core.PreviewRowLimit
+	}
+	return 1000
+}
+
+// inspectorLoadedFieldCount 返回抽屉「已加载字段」应显示的条数。
+// 必须严格等于下方真实渲染的字段列表条数（绝不读子分类目录数）。
+func inspectorLoadedFieldCount(s *session) int {
+	if s == nil {
+		return 0
+	}
+	return len(s.catalog.columns)
+}

@@ -382,7 +382,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 		subMaxScroll = int(h - maxH)
 		h = maxH
 	}
-	sub := submenuScreenRect(menuRect, m.itemRects[parent], w, h, work, d.px(2))
+	sub := submenuScreenRect(menuRect, d.menuItemRectAt(parent), w, h, work, d.px(2))
 	x, y := sub.Left, sub.Top
 	hwnd := wapi.CreateWindowEx(0x00000080, menuClassName, "",
 		0x80000000|0x04000000, x, y, w, h, d.hwnd, 0, d.instance, 0)
@@ -678,4 +678,38 @@ func categoryMenuHeader(n *explorerNode) string {
 		return label
 	}
 	return label + " · " + strconv.FormatInt(count, 10) + " 个"
+}
+
+// menuItemRectAt 返回主菜单第 index 项的行矩形。
+// 优先用绘制期登记的 itemRects；若尚未绘制（或绘制被裁剪成 nil），
+// 按与 paintMenuAt 完全一致的规则即时计算，绝不让子菜单因空切片 panic 而打不开。
+func (d *nativeWindow) menuItemRectAt(index int) wapi.RECT {
+	m := &d.explorerMenu
+	if index < 0 || index >= len(m.items) {
+		return wapi.RECT{}
+	}
+	if index < len(m.itemRects) && m.itemRects[index] != (wapi.RECT{}) {
+		return m.itemRects[index]
+	}
+	y := m.rect.Top + d.px(menuPadding)
+	if m.header != "" {
+		y += d.px(menuHeaderHeight)
+	}
+	y += -int32(m.scroll)
+	for i := 0; i <= index && i < len(m.items); i++ {
+		it := m.items[i]
+		if it.sep {
+			y += d.px(menuSeparator)
+			continue
+		}
+		if it.section {
+			y += d.px(menuSectionHeight)
+			continue
+		}
+		if i == index {
+			return box(m.rect.Left+d.px(4), y, m.rect.Right-m.rect.Left-d.px(8), d.px(menuRowHeight))
+		}
+		y += d.px(menuRowHeight)
+	}
+	return wapi.RECT{}
 }

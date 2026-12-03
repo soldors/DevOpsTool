@@ -264,12 +264,11 @@ func (d *nativeWindow) setConnEditCue(edit uintptr, key string) {
 }
 
 // connShowModalEdits 首帧后显示所有 EDIT。
+// connShowModalEdits 首帧后同步 EDIT 可见性。
+// 注意：绝不能再无条件 SW_SHOW 全部 EDIT——那会把 relayout 判定为
+// "滚出视口"而隐藏的输入框重新显示在创建坐标 (0,0)，表现为"隐形输入框"。
 func (d *nativeWindow) connShowModalEdits() {
-	for _, e := range d.modal.connEdits {
-		if e != 0 {
-			showWindowNative.Call(e, 5)
-		}
-	}
+	d.connRelayoutModalEdits()
 }
 
 // connDestroyModalEdits 销毁全部原生 EDIT（关闭时）。
@@ -380,6 +379,8 @@ func (d *nativeWindow) connFocusEdit(edit uintptr) {
 	for i, e := range d.modal.connEdits {
 		if e == edit && i < len(d.modal.connFieldKeys) {
 			d.modal.connFocusedKey = d.modal.connFieldKeys[i]
+			// 聚焦即把该行滚入可见区（矮窗口下密码/用户名等行也能到达）。
+			d.connScrollIntoView(i)
 			return
 		}
 	}
@@ -678,10 +679,38 @@ func (d *nativeWindow) connComputeLayout() {
 	m.connScroll.Vertical = true
 	viewport := int64(m.connBodyRect.Bottom - m.connBodyRect.Top)
 	m.connScroll.SetMetrics(viewport, int64(m.connContentH), int64(m.connScrollY))
+	// 滚动偏移必须钳位到 [0, contentH-viewport]，否则滚到底后内容整体消失。
+	maxScroll := int32(0)
+	if m.connContentH > int32(viewport) {
+		maxScroll = m.connContentH - int32(viewport)
+	}
+	if m.connScrollY > maxScroll {
+		m.connScrollY = maxScroll
+	}
+	if m.connScrollY < 0 {
+		m.connScrollY = 0
+	}
+	m.connScroll.SetMetrics(viewport, int64(m.connContentH), int64(m.connScrollY))
 	if m.connScroll.Visible {
 		track := box(m.width-ph(14), m.connBodyRect.Top+ph(4), ph(6), m.connBodyRect.Bottom-m.connBodyRect.Top-ph(8))
 		m.connScroll.SetTrack(track)
 	}
+}
+
+// connScrollIntoView 把指定字段行滚到可见区内（Tab/点击聚焦时调用）。
+func (d *nativeWindow) connScrollIntoView(editIdx int) {
+	m := &d.modal
+	if editIdx < 0 || editIdx >= len(m.connEditRects) {
+		return
+	}
+	r := m.connEditRects[editIdx]
+	view := m.connBodyRect
+	if r.Top < view.Top+4 {
+		m.connScrollY -= view.Top + 4 - r.Top
+	} else if r.Bottom > view.Bottom-4 {
+		m.connScrollY += r.Bottom - (view.Bottom - 4)
+	}
+	d.connRelayoutModalEdits()
 }
 
 func rowIndex(rows []string, key string) int {

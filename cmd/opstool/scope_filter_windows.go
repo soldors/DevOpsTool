@@ -6,12 +6,15 @@ package main
 // 而是打开独立的 ModalDialogFrame（600×460），作用域锁定在触发的库/Schema。
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"syscall"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
 
@@ -48,6 +51,8 @@ type scopeFilterState struct {
 	kindIdx int
 	sel     int
 	scrollY int32
+
+	loadingCatalog bool
 
 	policy EffectiveReadOnlyPolicy
 }
@@ -180,6 +185,106 @@ func (d *nativeWindow) openScopeFilter(s *session, n *explorerNode) {
 		st.policy = PolicyLockedReadOnly
 	}
 	d.openScopeFilterModal(st)
+	// 已展开的节点往往只包含部分分类（甚至为空）；必须异步补齐该库/架构下
+	// 表/视图/过程/函数/触发器的完整清单，否则筛选会永远返回 0 条。
+	d.scopeFilterLoadCatalog(st)
+}
+
+// scopeFilterLoadCatalog 异步从目录拉取作用域内全部对象并合并到筛选数据源。
+func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
+	if st == nil || d.live == nil || d.live.assets == nil || d.live.creds == nil {
+		return
+	}
+	reader := d.live.explorers[core.Driver(driverFromLabelForScope(d, st.connID))]
+	if reader == nil {
+		return
+	}
+	rec, ok := d.live.assets.Get(core.AssetID(st.connID))
+	if !ok {
+		return
+	}
+	target := rec.Target()
+	target.Database = firstNonEmpty(st.database, target.Database)
+	target.Schema = st.schema
+	target.ReadOnly = true
+	secrets, err := d.live.creds.Resolve(context.Background(), target.CredentialRef)
+	if err != nil {
+		return
+	}
+	parent := browse.ExplorerEntry{Database: target.Database, Schema: st.schema, Name: st.schema}
+	parent.Kind = browse.ExplorerSchema
+	if st.schema == "" {
+		parent.Kind = browse.ExplorerDatabase
+		parent.Name = target.Database
+	}
+	st.loadingCatalog = true
+	go func() {
+		var items []scopeFilterItem
+		for _, kind := range []browse.ExplorerKind{
+			browse.ExplorerTable, browse.ExplorerView, browse.ExplorerProcedure,
+			browse.ExplorerFunction, browse.ExplorerTrigger,
+		} {
+			req := browse.ExplorerRequest{Kind: kind, Parent: parent}
+			offset := int64(0)
+			for page := 0; page < 40; page++ {
+				entries, _, eerr := reader.Explore(context.Background(), target, secrets, req,
+					core.Paging{Limit: 1000, Offset: int(offset)})
+				if eerr != nil {
+					break
+				}
+				for _, e := range entries {
+					if e.Kind != kind {
+						continue
+					}
+					it := scopeFilterItem{name: e.Name, schema: firstNonEmpty(e.Schema, st.schema),
+						kind: e.Kind, detail: firstNonEmpty(e.Detail, e.Comment)}
+					items = append(items, it)
+				}
+				if len(entries) < 1000 {
+					break
+				}
+				offset += int64(len(entries))
+			}
+		}
+		d.postToUI(func() {
+			if d.modal.kind != modalScopeFilter || d.modal.scopeFilter != st {
+				return
+			}
+			st.loadingCatalog = false
+			if len(items) > 0 {
+				// 目录结果优先（比"仅已展开节点"完整），并与已加载节点合并去重。
+				merged := make([]scopeFilterItem, 0, len(items)+len(st.all))
+				seen := map[string]bool{}
+				for _, it := range items {
+					key := strings.ToLower(it.schema + "." + it.name + "|" + string(it.kind))
+					if seen[key] {
+						continue
+					}
+					seen[key] = true
+					merged = append(merged, it)
+				}
+				for _, it := range st.all {
+					key := strings.ToLower(it.schema + "." + it.name + "|" + string(it.kind))
+					if seen[key] {
+						continue
+					}
+					seen[key] = true
+					merged = append(merged, it)
+				}
+				st.all = merged
+			}
+			d.scopeFilterApply()
+			invalidatePopup(d.modal.hwnd, nil)
+		})
+	}()
+}
+
+// driverFromLabelForScope 取连接的驱动标签（供选择目录读取器）。
+func driverFromLabelForScope(d *nativeWindow, connID string) string {
+	if rec, ok := d.connections().Get(connID); ok {
+		return rec.Driver
+	}
+	return ""
 }
 
 // openScopeFilterModal 创建 ModalDialogFrame（modalScopeFilter）。
@@ -224,8 +329,8 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalScopeFilter, title: "筛选对象", pressed: -1, hover: -1, scopeFilter: st,
 	}
-	// 顶部搜索框：统一字体 + 垂直居中。
-	edit := d.createFlatEdit(hwnd, xcc.WS_(0x0044), flatEditUI)
+	// 顶部搜索框：统一字体 + 垂直居中。控件 id=1，父窗据此接收 EN_CHANGE。
+	edit := d.createFlatEditID(hwnd, xcc.WS_(0x0044), flatEditUI, scopeFilterEditID)
 	d.modal.edit = edit
 	d.scopeFilterApply()
 	modalOwners.Store(hwnd, d)
@@ -239,6 +344,7 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 	l := d.scopeFilterLayoutOf()
 	d.scopeFilterLayoutCalc(l)
 	if edit != 0 {
+		editSubclass.Call(edit, syscall.NewCallback(scopeFilterEditProc), 21, hwnd)
 		d.layoutFlatSingleLineEdit(edit, l.search, flatEditUI, 0)
 		showWindowNative.Call(edit, 5)
 		wapi.SetFocus(edit)
@@ -306,4 +412,42 @@ func (d *nativeWindow) closeAndLocateScopeItem(item scopeFilterItem) {
 	d.focusExplorerNode(node)
 	d.invalidate()
 	d.setToast("已定位对象 " + item.name)
+}
+
+// scopeFilterEditID 是作用域筛选搜索框的控件 id（用于 WM_COMMAND/EN_CHANGE）。
+const scopeFilterEditID = 1
+
+// scopeFilterSyncFromEdit 从原生 EDIT 读取最新文本并重算命中（EN_CHANGE 处理）。
+func (d *nativeWindow) scopeFilterSyncFromEdit() bool {
+	st := d.modal.scopeFilter
+	if st == nil || d.modal.edit == 0 {
+		return false
+	}
+	text := nativeEditText(d.modal.edit)
+	if text == st.filter {
+		return false
+	}
+	st.filter = text
+	st.sel = -1
+	d.scopeFilterApply()
+	invalidatePopup(d.modal.hwnd, nil)
+	return true
+}
+
+// scopeFilterEditProc 让搜索框内的 ↑/↓/Enter/Esc 仍驱动列表导航与定位。
+func scopeFilterEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
+	var d *nativeWindow
+	if v, ok := modalOwners.Load(ref); ok {
+		d, _ = v.(*nativeWindow)
+	}
+	if msg == 0x0100 && d != nil && d.modal.kind == modalScopeFilter {
+		switch wParam {
+		case 0x28, 0x26, 0x0D, 0x1B: // Down/Up/Enter/Esc
+			if d.scopeModalKey(wParam) {
+				return 0
+			}
+		}
+	}
+	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+	return ret
 }

@@ -542,6 +542,7 @@ func csvEscape(v string) string {
 
 // saveFileDialog 调 Win32 另存为对话框；失败返回空串（视为取消）。
 func (d *nativeWindow) saveFileDialog(title, defaultName string) string {
+	d.clearLoadingToast()
 	if d.exportDialogTarget != nil {
 		return d.exportDialogTarget(title, defaultName)
 	}
@@ -834,3 +835,4 @@ func (d *nativeWindow) seedBigResult() {
 	s.view = defaultView()
 	d.invalidate()
 }
+

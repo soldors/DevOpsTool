@@ -77,18 +77,30 @@ func (d *nativeWindow) generateCallWithParams(n *explorerNode) {
 	if n == nil {
 		return
 	}
-	if !d.hasSQLExplorer() || n.entry.OID == 0 {
-		d.setToast("需从已连接的对象目录读取参数")
+	if !d.hasSQLExplorer() {
+		d.setToast("需连接数据库后才能生成调用模板")
 		return
 	}
 	node := *n
 	target, ok := d.nodeReadTarget(&node)
 	if !ok {
-		d.setToast("连接不可用")
+		d.setToast("连接不可用，无法生成调用模板")
+		return
+	}
+	dialect := sqlident.Normalize(string(target.Driver))
+	// OID 缺失（部分方言/手工刷新节点）时不能静默返回：退化为无参模板并明确提示。
+	if node.entry.OID == 0 {
+		kind := "PROCEDURE"
+		if node.entry.Kind == browse.ExplorerFunction {
+			kind = "FUNCTION"
+		}
+		text, _, invocation := routineTemplate(dialect, node.entry, kind, nil)
+		s := d.newExplorerQuery(node.asset, node.entry.Database, "调用 "+node.entry.Name, text)
+		s.routine = &routineDraft{node: node, key: d.routineHistoryKey(&node), invocation: invocation}
+		d.setToast("未取到参数元数据，已生成无参调用模板，请按需补充参数")
 		return
 	}
 	live := d.live
-	dialect := sqlident.Normalize(string(target.Driver))
 	sql := routineCatalogSQL(dialect, node.entry)
 	key := d.routineHistoryKey(&node)
 	source := d.app.currentSession()

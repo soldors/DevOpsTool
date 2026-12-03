@@ -185,6 +185,9 @@ type nativeWindow struct {
 	find                    findState       // V605 编辑器轻量查找
 	findBarHwnd             uintptr         // 悬浮查找条独立子窗
 	findOverlayOn           bool            // 真实工作台才启用悬浮查找条子窗
+	loadingToast            string          // 当前"异步加载中"Toast 文案（完成即清）
+	tabScrollActive         int             // 已自动滚动到视野的激活标签索引（-1 强制下次重算）
+	tabRevealPending        bool            // 下一次重绘需要把激活标签滚入视口
 	sqlHistory              sqlHistoryState // D1 SQL 执行历史只读详情（ui_v16_sql_historydetail）
 
 	// 交互状态
@@ -517,6 +520,8 @@ func (d *nativeWindow) activateSession(index int) {
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
+	// 切换标签时请求下一次重绘把该标签完整滚入视口。
+	d.tabRevealPending = true
 	if index != d.app.active {
 		d.endGridDrag()
 		d.endGridSelection(true)
@@ -1090,6 +1095,21 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		return 0
 	case wapi.WM_MOUSEWHEEL:
+		// 标签栏区域：鼠标滚轮横向滚动 SQL 标签（与浏览器行为一致）。
+		if d.app.module == moduleSQL && !d.explorerMenu.open {
+			point := unpackPointInt16(lParam)
+			if ok, _, _ := screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point))); ok != 0 {
+				if inside(d.layout.sessionBar, point.X, point.Y) && d.tabMaxScroll > 0 {
+					delta := int32(int16(wParam >> 16))
+					if delta > 0 {
+						d.scrollTabs(-1)
+					} else if delta < 0 {
+						d.scrollTabs(1)
+					}
+					return 0
+				}
+			}
+		}
 		if d.app.module == moduleSQL && d.layout.inspectorOn && !d.explorerMenu.open {
 			point := unpackPointInt16(lParam)
 			ok, _, _ := screenToClient.Call(hwnd, uintptr(unsafe.Pointer(&point)))
@@ -1223,6 +1243,8 @@ func (d *nativeWindow) editorPaneInner(l layout) wapi.RECT {
 
 // scrollTabs 横向滚动标签区（约 160 逻辑像素），边界在绘制时统一钳位。
 func (d *nativeWindow) scrollTabs(direction int) {
+	// 手动滚动后本帧不再自动回拉激活标签（避免"滚不动"）。
+	d.tabRevealPending = false
 	step := max(d.px(160), int32(float64(d.tabViewportW)*0.6))
 	d.tabScroll += int32(direction) * step
 	if d.tabScroll > d.tabMaxScroll {

@@ -211,7 +211,7 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 	if command == "" {
 		n.load = id
 	} else {
-		d.setToast("正在读取对象定义…")
+		d.setLoadingToast("正在读取对象定义…")
 	}
 	d.invalidate()
 }
@@ -220,6 +220,13 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 	e := &s.explorer
 	id := core.BrowseID(ev.ID)
 	defer func() {
+		// 任何终态（成功/失败/取消）都立刻清理"正在读取…"加载提示，
+		// 绝不把加载 Toast 死挂在底部。
+		if ev.Err != nil {
+			d.finishLoadingToast("读取失败：" + ev.Err.Error())
+		} else {
+			d.finishLoadingToast("")
+		}
 		if e.refreshLoad == id {
 			e.refreshLoad = ""
 			d.continueExplorerRefresh(s)
@@ -706,3 +713,4 @@ func (d *nativeWindow) continueExplorerRefresh(s *session) {
 func (d *nativeWindow) explorerHit(s *session, kind, key string) action {
 	return act(kind, key, s.id)
 }
+

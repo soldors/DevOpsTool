@@ -507,6 +507,45 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	if d.tabScroll < 0 {
 		d.tabScroll = 0
 	}
+	// ② 滚动偏移吸附到标签左边界：绝不把某个标签从左侧硬切半截
+	//    （否则 "2022年121.sql" 会只剩 "121.sql"）。先吸附再揭示激活标签，
+	//    确保揭示结果不会被吸附步骤回退。
+	if d.tabScroll > 0 {
+		var start int32
+		for i := range widths {
+			if start+widths[i] > d.tabScroll {
+				if start < d.tabScroll {
+					d.tabScroll = start
+				}
+				break
+			}
+			start += widths[i] + gap
+		}
+		d.tabScroll = min(d.tabScroll, maxScroll)
+	}
+	// ① 激活标签变化时自动完整滚入视口；手动滚轮滚动不被每次重绘拉回。
+	if d.tabScrollActive != d.app.active && d.tabScrollActive != -2 {
+		d.tabScrollActive = d.app.active
+	}
+	if d.tabScrollActive == d.app.active && d.app.active >= 0 && d.app.active < len(widths) && d.tabRevealPending {
+		var start int32
+		for i := 0; i < d.app.active; i++ {
+			start += widths[i] + gap
+		}
+		end := start + widths[d.app.active]
+		if start < d.tabScroll {
+			d.tabScroll = start
+		} else if end > d.tabScroll+avail {
+			d.tabScroll = end - avail
+		}
+		if d.tabScroll > maxScroll {
+			d.tabScroll = maxScroll
+		}
+		if d.tabScroll < 0 {
+			d.tabScroll = 0
+		}
+		d.tabRevealPending = false
+	}
 	d.tabViewportW, d.tabMaxScroll = avail, maxScroll
 	d.tabWidths = append(d.tabWidths[:0], widths...)
 
