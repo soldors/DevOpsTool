@@ -192,7 +192,11 @@ func (d *nativeWindow) positionCompositionWindow() {
 				x = g.rect.Left + urlCaretX(dc, d.painter.code, g.text, int(d.app.api.urlCaret)-g.start)
 			}
 		case "sql-obj-search":
-			x = r.rect.Left + d.px(28) + textWidth(dc, d.painter.table, d.app.sidebarFilter)
+			if d.objectSearch.field == r.rect && d.objectSearch.caret.Bottom > d.objectSearch.caret.Top {
+				x = d.objectSearch.caret.Left
+			} else {
+				x = r.rect.Left + d.px(28) + textWidth(dc, d.painter.table, d.app.sidebarFilter)
+			}
 		case "sql-find-input":
 			x = r.rect.Left + d.px(2) + textWidth(dc, d.painter.body, d.find.query)
 		case "filter":

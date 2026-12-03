@@ -168,6 +168,7 @@ type nativeWindow struct {
 	sshHostsErr        error
 	liveDataDir        string // -live 数据目录（SSH 主机持久化）
 	focusAfterPaint    action
+	objectSearch       objectSearchField
 	apiURL             apiURLGeometry
 	connPicker         connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find               findState       // V605 编辑器轻量查找
@@ -840,6 +841,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wapi.WM_PAINT:
 		d.paintWindow(hwnd, false)
+		d.syncObjectSearchCaret()
 		d.refreshUIA()
 		return 0
 	case wapi.WM_ACTIVATE:
@@ -850,9 +852,15 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wmDWMCompositionChanged:
 		d.updateWindowShadow()
-	case wapi.WM_MOVE, wapi.WM_SETFOCUS:
+	case wapi.WM_MOVE:
+		d.refreshUIA()
+	case wapi.WM_SETFOCUS:
+		if r := d.objectSearch.field; r != (wapi.RECT{}) {
+			invalidateRegion(hwnd, &r)
+		}
 		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
+		d.destroyObjectSearchCaret()
 		// 打开右键菜单会让主窗短暂失去焦点：这里不能关闭菜单（否则一闪而过），
 		// 菜单由点击外部、Esc、滚动或切换模块关闭。
 		d.cancelInputComposition()
@@ -1045,6 +1053,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.destroyObjectSearchCaret()
 		d.eventMu.Lock()
 		d.closed = true
 		d.pending = nil

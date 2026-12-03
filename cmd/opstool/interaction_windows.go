@@ -1312,6 +1312,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.focusAfterPaint = act("sql-obj-search", "", 0)
 		d.invalidate()
 	case "sql-obj-search-clear":
+		d.keyboardFocus = true
 		d.sqlObjSearchClear()
 		d.focusAfterPaint = act("sql-obj-search", "", 0)
 	case "sql-find-prev":

@@ -119,7 +119,7 @@ func (d *nativeWindow) v4Geometry(rect wapi.RECT) (header, search, content, tabb
 	header = box(rect.Left, rect.Top, rect.Right-rect.Left, p(v4HeaderH))
 	tabbar = box(rect.Left, rect.Bottom-p(v4TabbarPadV*2+v4TabBtnH), rect.Right-rect.Left, p(v4TabbarPadV*2+v4TabBtnH))
 	searchTop := header.Bottom
-	search = box(rect.Left+p(v4SearchPadH), searchTop+p(v4SearchPadV), rect.Right-rect.Left-p(2*v4SearchPadH)-p(64), p(v4SearchH))
+	search = box(rect.Left+p(v4SearchPadH), searchTop+p(v4SearchPadV), rect.Right-rect.Left-p(2*v4SearchPadH), p(v4SearchH))
 	content = box(rect.Left+p(v4ContentPadH), 0, rect.Right-rect.Left-p(2*v4ContentPadH), 0)
 	content.Top = search.Bottom + p(v4SearchPadV) + p(v4ContentPadTop)
 	content.Bottom = tabbar.Top - p(v4ContentPadBottom)
@@ -701,66 +701,14 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 
 	// 搜索区：对象 / 收藏 / 历史共用，占位符随页签切换。
 	if e.tab == v4TabObjects || e.tab == v4TabFavorites || e.tab == v4TabHistory {
-		focused := d.v4SearchFocused()
-		fill := pal.Surface3
-		if focused {
-			fill = pal.Surface
+		placeholder := "筛选连接 / 表 / 视图…"
+		switch e.tab {
+		case v4TabFavorites:
+			placeholder = "筛选收藏对象 / SQL 片段…"
+		case v4TabHistory:
+			placeholder = "筛选历史 SQL / 库名 / 报错…"
 		}
-		aaFillRoundRect(dc, p, search, d.px(7), fill)
-		border := pal.BorderStrong
-		if focused {
-			border = pal.Accent
-		}
-		aaStrokeRoundRect(dc, p, search, d.px(7), border, 1)
-		v4SearchIcon(dc, box(search.Left+d.px(9), search.Top+(search.Bottom-search.Top-d.px(13))/2, d.px(13), d.px(13)), pal.Text2)
-		text := d.app.sidebarFilter
-		tx := box(search.Left+d.px(28), search.Top, search.Right-search.Left-d.px(60), search.Bottom-search.Top)
-		if text == "" {
-			placeholder := "筛选连接 / 表 / 视图…"
-			switch e.tab {
-			case v4TabFavorites:
-				placeholder = "筛选收藏对象 / SQL 片段…"
-			case v4TabHistory:
-				placeholder = "筛选历史 SQL / 库名 / 报错…"
-			}
-			p.textLeft(dc, tx, p.status, pal.Text3, placeholder)
-		} else {
-			p.textLeft(dc, tx, p.status, pal.Text, text+d.compositionText("sql-obj-search"))
-			clr := box(search.Right-d.px(26), search.Top+(search.Bottom-search.Top-d.px(18))/2, d.px(18), d.px(18))
-			aaLine(dc, clr.Left+d.px(5), clr.Top+d.px(5), clr.Right-d.px(5), clr.Bottom-d.px(5), pal.Text3, 1.3)
-			aaLine(dc, clr.Left+d.px(5), clr.Bottom-d.px(5), clr.Right-d.px(5), clr.Top+d.px(5), pal.Text3, 1.3)
-			d.hits.addFocus(clr, act("sql-obj-search-clear", "", 0), "清除搜索")
-		}
-		d.hits.addFocus(search, act("sql-obj-search", "", 0), "搜索连接或对象")
-		// 全部展开当前库 / 收起全部节点：14×14 线性图标，26×26 命中区。
-		expand, collapse := panel.expandAll, panel.collapseAll
-		iconW := max(1.3, 1.3*float32(d.dpi)/96)
-		drawTreeToggle := func(btn wapi.RECT, plus bool) {
-			hover := d.hoverIn(btn)
-			if hover {
-				aaFillRoundRect(dc, p, btn, d.px(5), pal.Surface3)
-			}
-			ink := pal.Text2
-			if hover {
-				ink = pal.Text
-			}
-			ir := box(btn.Left+(btn.Right-btn.Left-d.px(14))/2, btn.Top+(btn.Bottom-btn.Top-d.px(14))/2, d.px(14), d.px(14))
-			l, t, r, b := ir.Left+d.px(2), ir.Top+d.px(2), ir.Right-d.px(2), ir.Bottom-d.px(2)
-			aaLine(dc, l, t, r, t, ink, iconW)
-			aaLine(dc, l, b, r, b, ink, iconW)
-			aaLine(dc, l, t, l, b, ink, iconW)
-			aaLine(dc, r, t, r, b, ink, iconW)
-			midY := (t + b) / 2
-			aaLine(dc, l+d.px(3), midY, r-d.px(3), midY, ink, iconW)
-			if plus {
-				midX := (l + r) / 2
-				aaLine(dc, midX, t+d.px(3), midX, b-d.px(3), ink, iconW)
-			}
-		}
-		drawTreeToggle(expand, true)
-		drawTreeToggle(collapse, false)
-		d.hits.addFocus(expand, d.explorerHit(s, "explorer-expand-all", ""), "全部展开当前库")
-		d.hits.addFocus(collapse, d.explorerHit(s, "explorer-collapse-all", ""), "收起全部节点")
+		d.paintObjectSearch(dc, search, p.status, placeholder, pal.Surface3, pal.BorderStrong, pal.Text, pal.Text3)
 	}
 
 	// 内容：计算视口与滚动范围，裁剪后只绘可视行，再绘制按需滚动条。
@@ -906,14 +854,6 @@ func v4IconButton(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palette, draw 
 		aaStrokeRoundRect(dc, d.painter, r, d.px(6), pal.Border, 1)
 	}
 	draw(box(r.Left+d.px(5), r.Top+d.px(5), r.Right-r.Left-d.px(10), r.Bottom-r.Top-d.px(10)))
-}
-
-// v4SearchFocused 判断搜索框是否持有键盘焦点。
-func (d *nativeWindow) v4SearchFocused() bool {
-	if r, ok := d.hits.focusRect(d.focusIndex); ok {
-		return r.action.kind == "sql-obj-search"
-	}
-	return false
 }
 
 // v4PaintRow 绘制单行并注册命中。
