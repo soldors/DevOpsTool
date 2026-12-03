@@ -26,7 +26,15 @@ func (d *nativeWindow) paintObjectSearch(dc uintptr, field wapi.RECT, font uintp
 	p, px := d.painter, d.px
 	aaFillRoundRect(dc, p, field, px(7), fill)
 	aaStrokeRoundRect(dc, p, field, px(7), border, px(1))
-	v4SearchIcon(dc, box(field.Left+px(9), field.Top+(field.Bottom-field.Top-px(13))/2, px(13), px(13)), muted)
+	searchButton := box(field.Left+px(4), field.Top+(field.Bottom-field.Top-px(23))/2, px(23), px(23))
+	s := d.explorerSearchSession()
+	canSubmit := s != nil && s.explorer.tab == v4TabObjects && d.hasSQLExplorer()
+	iconColor := muted
+	if canSubmit && d.hoverIn(searchButton) {
+		aaFillRoundRect(dc, p, searchButton, px(4), p.col().Hover)
+		iconColor = p.col().Accent
+	}
+	v4SearchIcon(dc, centeredSquare(searchButton, px(13)), iconColor)
 
 	filter := d.app.sidebarFilter
 	text := filter + d.compositionText("sql-obj-search")
@@ -55,6 +63,9 @@ func (d *nativeWindow) paintObjectSearch(dc uintptr, field wapi.RECT, font uintp
 	}
 	d.objectSearch.field = field
 	d.hits.addFocus(field, act("sql-obj-search", "", 0), "搜索连接或对象")
+	if canSubmit {
+		d.hits.addFocus(searchButton, act("sql-obj-search-submit", "", 0), "搜索已打开的连接")
+	}
 	if filter != "" {
 		if d.hoverIn(clear) {
 			aaFillRoundRect(dc, p, clear, px(4), d.painter.col().Hover)

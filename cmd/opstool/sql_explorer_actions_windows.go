@@ -39,6 +39,9 @@ func (d *nativeWindow) explorerAction(a action) {
 		sess := d.emptyExplorer
 		sess.explorerState()
 		switch a.kind {
+		case "explorer-more", "explorer-retry":
+			d.loadExplorerNextSearchPage(sess, a)
+			return
 		case "explorer-refresh":
 			d.refreshExplorerTree(sess)
 			d.invalidate()
@@ -142,7 +145,7 @@ func (d *nativeWindow) explorerAction(a action) {
 		d.startExplorerSearch(s)
 		return
 	case "explorer-scope":
-		items := []explorerMenuItem{{label: "连接内全部数据库"}, {label: "当前数据库"}, {label: "当前 Schema"}}
+		items := []explorerMenuItem{{label: "已打开的连接"}, {label: "当前数据库"}, {label: "当前 Schema"}}
 		items[s.explorer.scope].flags = 0x0008 // MF_CHECKED
 		if choice := d.trackExplorerMenu(a, items, nil); choice >= 0 && d.app.currentSession() == s {
 			s.explorer.scope = choice
@@ -811,6 +814,9 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 }
 
 func (d *nativeWindow) explorerKey(key uintptr) bool {
+	if h, ok := d.hits.focusRect(d.focusIndex); ok && key == vkReturn && h.action.kind == "sql-obj-search" && !ctrlDown() {
+		return d.submitExplorerSearch()
+	}
 	s := d.app.currentSession()
 	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt {
 		return false
@@ -827,10 +833,6 @@ func (d *nativeWindow) explorerKey(key uintptr) bool {
 			delta = -delta
 		}
 		d.resizeExplorer(d.unpx(d.layout.sidebar.Right-d.layout.sidebar.Left) + delta)
-		return true
-	}
-	if key == vkReturn && a.kind == "sql-obj-search" && !ctrlDown() {
-		d.startExplorerSearch(s)
 		return true
 	}
 	if a.kind == "browse" && showMenu {
