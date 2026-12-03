@@ -581,6 +581,20 @@ func (d *nativeWindow) confirmDownloadOverwrite() bool {
 
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
+// reviewBeforeFingerprint 由测试注入的时点探针（生产恒为 nil）：在指纹
+// 读取前插入确定性动作（如移除目标），用于复现"检查存在后、读取指纹前
+// 目标消失"的竞争。
+var reviewBeforeFingerprint func(string)
+
+// fingerprintWithReviewProbe 与 ssh.FingerprintTarget 相同，先执行测试
+// 注入的时点探针。
+func fingerprintWithReviewProbe(path string) (string, error) {
+	if reviewBeforeFingerprint != nil {
+		reviewBeforeFingerprint(path)
+	}
+	return ssh.FingerprintTarget(path)
+}
+
 func (d *nativeWindow) startDownload(name string) {
 	sess := d.app.ssh.activeSession()
 	if d.downloadDialogOpen || sess == nil || (sess.sftpTrans != nil && sess.sftpTrans.pending) {
@@ -636,11 +650,14 @@ func (d *nativeWindow) startDownload(name string) {
 			//      补绑；界面保留 pending=false 的失败状态，提示原文件
 			//      未改动，目标可读后需重新确认；
 			//   3) 目标不存在：走无覆盖原子路径（出现即冲突拒绝）。
-			confirmedFingerprint, fpErr := ssh.FingerprintTarget(localPath)
+			confirmedFingerprint, fpErr := fingerprintWithReviewProbe(localPath)
 			if !d.confirmDownloadOverwrite() {
 				return
 			}
-			if fpErr != nil {
+			// 联审四轮：读取报错与空指纹（检查后、读取前目标消失）统一
+			// 视为本次无法核验——用户批准后拦截提交，不登记下载尝试，
+			// 不把无指纹的覆盖请求交给内核自动补绑。
+			if fpErr != nil || confirmedFingerprint == "" {
 				sess.sftpTrans = &sftpTransfer{name: name, localPath: localPath,
 					err: "无法核验目标文件状态，已阻止下载，原文件未改动（目标可读后请重新确认覆盖）"}
 				d.setToast(sess.sftpTrans.err)
