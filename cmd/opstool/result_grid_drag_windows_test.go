@@ -1,9 +1,12 @@
 package main
 
 import (
+	"slices"
+	"syscall"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
 )
 
 func TestResultGridDragFollowsPaintedThumb(t *testing.T) {
@@ -54,7 +57,12 @@ func TestResultGridDragFollowsPaintedThumb(t *testing.T) {
 			}
 
 			pos := bar.Pos
-			move(grip+60, 399)
+			move(grip+34, 397)
+			if bar.Pos <= pos {
+				t.Fatalf("a small sideways movement stopped the drag: pos=%d", bar.Pos)
+			}
+			pos = bar.Pos
+			move(grip+60, 380)
 			if bar.Pos != pos {
 				t.Fatalf("pointer left the rail sideways: pos=%d want=%d", bar.Pos, pos)
 			}
@@ -126,4 +134,80 @@ func TestResultGridDragNativeCaptureEndsWithoutButton(t *testing.T) {
 	if got := s.view.gridScrollX; got != int32(bar.MaxPos) || s.view.selMode != selNone {
 		t.Fatalf("button-up missed last position or selected cells: pos=%d mode=%d", got, s.view.selMode)
 	}
+}
+
+func TestResultGridDragRepaintsOnlyTheGrid(t *testing.T) {
+	d := makeAnchorWindow()
+	d.hwnd = v22CreateParent(t)
+	t.Cleanup(d.painter.release)
+	t.Cleanup(d.windowBuffer.release)
+	previous := nativeUI
+	nativeUI = d
+	d.ready = true
+	t.Cleanup(func() { nativeUI = previous })
+	wapi.MoveWindow(d.hwnd, 0, 0, 1200, 800, false)
+
+	dll := windows.NewLazySystemDLL("comctl32.dll")
+	setSubclass := dll.NewProc("SetWindowSubclass")
+	removeSubclass := dll.NewProc("RemoveWindowSubclass")
+	defSubclass := dll.NewProc("DefSubclassProc")
+	callback := syscall.NewCallback(func(hwnd, msg, wParam, lParam, _, _ uintptr) uintptr {
+		if uint32(msg) == wapi.WM_PAINT || msg == wmCaptureChanged {
+			return nativeWindowProc(hwnd, uint32(msg), wParam, lParam)
+		}
+		ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+		return ret
+	})
+	if ok, _, err := setSubclass.Call(d.hwnd, callback, 3, 0); ok == 0 {
+		t.Fatalf("install paint callback: %v", err)
+	}
+	t.Cleanup(func() { removeSubclass.Call(d.hwnd, callback, 3) })
+	t.Cleanup(func() { releaseCapture.Call() })
+
+	s := d.app.currentSession()
+	s.result, s.status = d4WideResult(42, 300), statusDone
+	wapi.ShowWindow(d.hwnd, 4 /* SW_SHOWNOACTIVATE */)
+	invalidate(d.hwnd)
+	wapi.UpdateWindow(d.hwnd)
+	if d.paintCount == 0 || s.view.gridVBar == nil {
+		t.Fatal("fixture did not paint its grid")
+	}
+
+	bar := s.view.gridVBar
+	x, y := bar.Thumb.Left+1, bar.Thumb.Top+4
+	d.onMouseDown(slimReviewCoord(x, y))
+	if d.gridDragBar != bar {
+		t.Fatal("fixture did not capture the vertical thumb")
+	}
+
+	grid := d.gridPaint
+	before := slices.Clone(d.hits.regions[:grid.firstHit])
+	after := slices.Clone(d.hits.regions[grid.endHit:])
+	// A sentinel after the grid would disappear if a drag rebuilt the entire frame.
+	marker := act("drag-test-marker", "", 0)
+	d.hits.add(d.layout.statusBar, marker, "")
+	start := d.paintCount
+	d.onMouseMove(slimReviewCoord(x, y+40))
+	grid = d.gridPaint
+	if d.paintCount != start+1 || s.view.gridScrollY == 0 {
+		t.Fatalf("drag did not present the new frame: paints=%d scroll=%d", d.paintCount-start, s.view.gridScrollY)
+	}
+	if !slices.Equal(d.hits.regions[:grid.firstHit], before) ||
+		!slices.Equal(d.hits.regions[grid.endHit:len(d.hits.regions)-1], after) ||
+		d.hits.regions[len(d.hits.regions)-1].action != marker {
+		t.Fatal("grid-only repaint rebuilt the surrounding hit regions")
+	}
+	gridHits := d.hits.regions[grid.firstHit:grid.endHit]
+	row := slices.IndexFunc(gridHits, func(hit hitRegion) bool { return hit.action.kind == "grid-row" })
+	if row == -1 || gridHits[row].action.n == 0 || gridHits[row].action.resultRow.snapshot != s.result {
+		t.Fatal("grid hits did not follow the viewport")
+	}
+
+	// Other pending dirty regions still get a full repaint.
+	invalidateRegion(d.hwnd, &d.layout.topBar)
+	d.onMouseMove(slimReviewCoord(x, y+70))
+	if slices.ContainsFunc(d.hits.regions, func(hit hitRegion) bool { return hit.action == marker }) {
+		t.Fatal("partial repaint swallowed another control's invalidation")
+	}
+	d.onMouseUp(slimReviewCoord(x, y+70))
 }

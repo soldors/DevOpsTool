@@ -123,12 +123,13 @@ func (b *SlimScrollBarCore) axisSpan(rect wapi.RECT) (start, length int64) {
 }
 
 func (b *SlimScrollBarCore) dragPointer(x, y int) (along int64, onRail bool) {
-	// Pause when the cursor leaves sideways. Along the rail, let fast moves
-	// cross either end so the position still reaches the scroll limits.
+	// Allow small sideways movements while dragging a narrow rail.
+	// Along its axis, fast moves can cross either end and reach the limit.
+	slop := b.scale(8)
 	if b.Vertical {
-		return int64(y), int(b.Track.Left) <= x && x < int(b.Track.Right)
+		return int64(y), int(b.Track.Left-slop) <= x && x < int(b.Track.Right+slop)
 	}
-	return int64(x), int(b.Track.Top) <= y && y < int(b.Track.Bottom)
+	return int64(x), int(b.Track.Top-slop) <= y && y < int(b.Track.Bottom+slop)
 }
 
 func slimDragToPos(local, trackLen, thumbLen, maxPos int64) int64 {
@@ -188,7 +189,7 @@ func (b *SlimScrollBarCore) OnMouseMove(x, y int) (changed bool, pos int64) {
 		if thumbLen <= 0 || thumbLen >= trackLen {
 			return false, b.Pos
 		}
-		next := b.grabPos
+		next := min64(b.grabPos, b.MaxPos)
 		if mousePos != b.grabPointer {
 			next = slimDragToPos(mousePos-trackStart-b.grabOffset, trackLen, thumbLen, b.MaxPos)
 		}
@@ -354,11 +355,19 @@ func (d *nativeWindow) endGridDrag() {
 }
 
 func (d *nativeWindow) repaintGridDrag() {
-	invalidateRegion(d.hwnd, &d.layout.results)
-	// WM_PAINT would otherwise wait for queued pointer input to drain.
-	if d.hwnd != 0 {
-		wapi.UpdateWindow(d.hwnd)
+	if d.hwnd == 0 {
+		return
 	}
+	dirty := &d.layout.results
+	// Let a pending repaint from another control go through the full frame.
+	if pending, _, _ := getUpdateRect.Call(d.hwnd, 0, 0); pending == 0 && d.canPaintScrolledGrid() {
+		d.gridPaintPending = true
+		dirty = &d.gridPaint.body
+	}
+	invalidateRegion(d.hwnd, dirty)
+	// WM_PAINT would otherwise wait for queued pointer input to drain.
+	wapi.UpdateWindow(d.hwnd)
+	d.gridPaintPending = false
 }
 
 func (d *nativeWindow) gridDragMatches(s *session) bool {

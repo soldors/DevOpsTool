@@ -145,6 +145,11 @@ type nativeWindow struct {
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
 	gridDragResultTab  int
+	gridPaint          resultGridPaint
+	gridPaintPending   bool
+	gridPaintHits      hitRegistry
+	gridPaintHover     []wapi.RECT
+	gridLayout         resultGridLayout
 	layout             layout
 	editorLib          *editor.Library
 	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板

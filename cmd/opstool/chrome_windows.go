@@ -53,6 +53,7 @@ var (
 	frameClientRect    = user32.NewProc("FrameRect")
 	drawClientText     = user32.NewProc("DrawTextW")
 	invalidateRect     = user32.NewProc("InvalidateRect")
+	getUpdateRect      = user32.NewProc("GetUpdateRect")
 	enableWindow       = user32.NewProc("EnableWindow")
 	gdi32              = windows.NewLazySystemDLL("gdi32.dll")
 	getStockObject     = gdi32.NewProc("GetStockObject")
@@ -218,8 +219,12 @@ func (d *nativeWindow) paintWindow(hwnd uintptr, popup bool) {
 	}
 	d.paintHover = hover
 	defer func() { d.paintHover = nil }()
+	gridOnly := !popup && d.gridPaintPending && buffer.dc != 0 && rect == d.layout.client &&
+		paint.paint == d.gridPaint.body
 	if buffer.prepare(dc, rect.Right-rect.Left, rect.Bottom-rect.Top) {
-		d.paintFrame(buffer.dc, rect, popup)
+		if !gridOnly || !d.paintScrolledGrid(buffer.dc) {
+			d.paintFrame(buffer.dc, rect, popup)
+		}
 		if buffer.present(dc, paint.paint) {
 			d.paintCount++
 			d.bufferedHits++
@@ -244,6 +249,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 	}
 	target := d.focusTargetForPaint()
 	d.hits.reset()
+	d.gridPaint = resultGridPaint{}
 	d.objectSearch.field, d.objectSearch.caret = wapi.RECT{}, wapi.RECT{}
 	d.uiaSQL = uiaSQLRegions{}
 	c := d.painter.col()
@@ -273,6 +279,9 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 		d.paintFocusRing(dc)
 	}
 	d.paintOuterBorder(dc, rect)
+	if d.gridPaint.snapshot == nil {
+		d.gridLayout = resultGridLayout{}
+	}
 }
 
 // paintFocusRing 在当前键盘焦点区域绘制 2 逻辑像素 Accent 边框（D25/D48）。

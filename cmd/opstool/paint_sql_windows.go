@@ -1114,7 +1114,16 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	case resultTabHistory:
 		d.paintResultHistory(dc, body)
 	default:
+		firstHit := len(d.hits.regions)
+		firstHover := len(d.paintHover.regions)
 		d.paintGrid(dc, body, s)
+		if s != nil && s.result != nil && s.result.status == statusDone {
+			d.gridPaint = resultGridPaint{
+				body: body, session: s, snapshot: s.result,
+				firstHit: firstHit, endHit: len(d.hits.regions),
+				firstHover: firstHover, endHover: len(d.paintHover.regions),
+			}
+		}
 	}
 }
 
