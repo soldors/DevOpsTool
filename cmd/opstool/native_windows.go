@@ -171,7 +171,10 @@ type nativeWindow struct {
 	sshLive            *sshLive       // D63 -live SSH/SFTP 桥
 	sshPendingToken    map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
 	sshHostsErr        error
-	liveDataDir        string // -live 数据目录（SSH 主机持久化）
+	// G-TC-M2：任务中心本帧命中矩形（滚轮路由；绘制时回填）。
+	taskCenterHitRect       wapi.RECT
+	taskCenterDetailHitRect wapi.RECT
+	liveDataDir             string // -live 数据目录（SSH 主机持久化）
 	focusAfterPaint    action
 	objectSearch       objectSearchField
 	apiURL             apiURLGeometry

@@ -77,3 +77,21 @@ go test ./internal/adapters/ssh -run 'TestTaskStore|TestPersistentManager|TestM1
 go test ./internal/adapters/ssh -count=1
 go vet ./...
 ```
+
+## 7. 下载任务中心接线（G-TC-M1/M2）
+
+- 生产入口 `startDownload` → `sshLive.downloadTask`：另存为/取消/覆盖
+  确认保留，归属复核（会话代次+目录代次+路径）通过后用
+  `DownloadTask` 登记并启动；`sftpTransfer.taskID` 与 `transferOwner.taskID`
+  承载 TaskID/TransferID 关联。
+- 任务库位于应用数据目录 `sftp-downloads`；初始化失败（含单写者冲突）
+  → `sshLive.taskCenterErr`：下载入口明确提示并阻止本次传输，SSH 终端
+  与远端目录浏览独立可用。
+- 生命周期：`openSSHLive` 打开、`sshLive.close()` 释放写者锁（生产与
+  测试清理共用 `closeLiveBoth`）；关闭后重开离线读回任务、顺序与尝试链。
+- 只读投影：`mgr.TaskView(taskID)` / `mgr.TaskViews()`（按 Seq 升序），
+  脱敏 DTO（状态中文说明、尝试链、审计状态、在途 TransferID、恢复材料
+  提示）；任务中心列表/详情零拨号，重启后只查本地记录。
+- 持久任务的审计走 `AttachAudit` 单一路径（桌面侧包装 `RecordForSFTPAsset
+  + RecordOnce`，资产/环境按登记主机归属）；事件分发对 taskID 非空的
+  传输跳过旧审计写入，避免双写。

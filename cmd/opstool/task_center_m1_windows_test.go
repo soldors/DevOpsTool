@@ -33,6 +33,9 @@ func newTaskCenterWindow(t *testing.T, dir string) (*nativeWindow, *sshLive, *au
 	}
 	t.Cleanup(func() { hist.Close() })
 	d := &nativeWindow{dpi: 96, app: newAppState(), hwnd: 1, liveDataDir: dir}
+	d.painter = newNativePainter(d.dpi, d.app.theme) // 任务中心绘制测试需要真实色板
+	d.paintHover = &hoverState{}                     // hoverIn 需要（锚点窗口同款）
+	t.Cleanup(d.painter.release)
 	d.sshPendingToken = map[int]string{}
 	sl, err := openSSHLive(d, dir, creds, audit.NewService(hist))
 	if err != nil {
