@@ -283,6 +283,8 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	s.executedSQL = sql
 	s.executedDB = target.Database
 	s.executedSchema = target.Schema
+	// 记录主源表（供结果集「安全更新当前行」定位）。
+	s.safeTable, s.safeTableSchema, s.safeTableDB = mainTableTarget(sql, string(target.Driver), target.Database)
 	d.app.runningSession = s.id
 	d.invalidate()
 }

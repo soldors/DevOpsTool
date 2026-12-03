@@ -765,6 +765,12 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		aaCircleFill(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(2), fg)
 	})
 	d.hits.addFocus(procR, act("proc-debug", "", 0), "调试 / 执行存储过程")
+	safeR := ghost("安全编辑", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		// 铅笔图标代表编辑。
+		aaLine(dc, rr.Left+px(3), rr.Bottom-px(3), rr.Right-px(4), rr.Top+px(4), fg, 1.4)
+		aaFillRoundRect(dc, p, box(rr.Left+px(2), rr.Bottom-px(5), px(4), px(4)), px(1), fg)
+	})
+	d.hits.addFocus(safeR, act("safe-update", "", 0), "安全编辑数据 (UPDATE)")
 	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		v4StarIcon(dc, rr, fg, false)
 	})

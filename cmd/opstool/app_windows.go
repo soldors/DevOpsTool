@@ -169,6 +169,9 @@ type resultSnapshot struct {
 	completedAt time.Time
 	status      status
 	message     string
+	table       string // 当结果集明确归属单张源表时的表名（供安全更新）
+	tableSchema string
+	tableDB     string
 }
 
 // 结果区子标签索引：与 paintResults 的页签顺序（结果/消息/执行计划/耗时趋势/执行历史）一致。
@@ -258,6 +261,9 @@ type session struct {
 	executedSQL      string // 产生当前结果集的 SQL（供流式导出重查）
 	executedDB       string // 执行时的数据库上下文
 	executedSchema   string // 执行时的 Schema 上下文
+	safeTable        string // 当前结果集的主源表（供安全更新当前行）
+	safeTableSchema  string
+	safeTableDB      string
 }
 
 // historyEntry 是执行历史/审计记录。

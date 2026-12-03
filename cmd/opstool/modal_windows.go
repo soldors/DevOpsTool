@@ -28,6 +28,7 @@ const (
 	modalExport
 	modalConn
 	modalProcDebug
+	modalSafeUpdate
 )
 
 type modalDialog struct {
@@ -150,6 +151,11 @@ type modalDialog struct {
 	proc        *procDebugState
 	procLayout  *procHitLayout
 	bodyVScroll SlimScrollBarCore
+
+	// modalSafeUpdate：安全编辑数据 (UPDATE) 弹窗。
+	safeUpdate     *safeUpdateState
+	safeLayout     *safeUpdateLayout
+	safeBodyScroll SlimScrollBarCore
 }
 
 var (
@@ -361,6 +367,11 @@ func (d *nativeWindow) closeModal() {
 		if d.modal.kind == modalProcDebug {
 			d.procDebugOnClose()
 		}
+		if d.modal.kind == modalSafeUpdate {
+			d.safeDestroyEdits()
+			d.modal.safeUpdate = nil
+			d.modal.safeLayout = nil
+		}
 		if d.modal.previewFont != 0 {
 			deleteObject.Call(d.modal.previewFont)
 		}
@@ -453,6 +464,9 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		return
 	case modalProcDebug:
 		d.paintProcDebug(dc, r)
+		return
+	case modalSafeUpdate:
+		d.paintSafeUpdate(dc, r)
 		return
 	}
 
@@ -590,7 +604,7 @@ func (d *nativeWindow) modalButtonAt(x, y int32) int {
 	if inside(m.closeRect, x, y) {
 		return 3
 	}
-	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug {
+	if m.kind == modalWizard || m.kind == modalExport || m.kind == modalConn || m.kind == modalProcDebug || m.kind == modalSafeUpdate {
 		return -1
 	}
 	if inside(m.okRect, x, y) {
@@ -690,7 +704,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				setCapture.Call(hwnd)
 				return 0
 			}
-			if d.modal.kind == modalProcDebug {
+			if d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate {
 				d.modal.pressed = 4
 				setCapture.Call(hwnd)
 				return 0
@@ -721,6 +735,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 			if d.modal.kind == modalProcDebug {
 				d.procModalClick(x, y)
+				return 0
+			}
+			if d.modal.kind == modalSafeUpdate {
+				if d.safeModalClick(x, y) {
+					return 0
+				}
 				return 0
 			}
 			if d.modal.kind == modalExport {
@@ -956,6 +976,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			if d.modal.kind == modalProcDebug {
 				if d.procModalKey(wParam) {
 					return 0
+				}
+				return 0
+			}
+			if d.modal.kind == modalSafeUpdate {
+				if wParam == vkEscape {
+					d.closeModal()
 				}
 				return 0
 			}

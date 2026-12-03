@@ -354,6 +354,8 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 				d.copyAsSQLIn(sess)
 			case "view-cell":
 				d.openCellValue(d.selectedCellText())
+			case "safe-update-row":
+				d.safeUpdateFromGridRow(sess)
 			}
 			d.invalidate()
 		}
@@ -581,6 +583,9 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 			{title: "复制当前整行（含表头）", sub: "", value: "row-header"},
 			{title: "复制选中列为 SQL IN (...)", sub: "", value: "sql-in"},
 			{title: "查看单元格完整内容", sub: "", value: "view-cell"},
+		}
+		if sess := d.app.currentSession(); sess != nil && sess.safeTable != "" {
+			items = append(items, toolPopupItem{title: "安全更新当前行…", sub: sess.safeTable, value: "safe-update-row"})
 		}
 	default:
 		items = d.toolPopupItems(kind)

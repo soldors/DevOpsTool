@@ -1322,6 +1322,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.explainCurrent()
 	case "proc-debug":
 		d.procDebugOpenToolbar()
+	case "safe-update":
+		d.safeUpdateFromToolbar()
 	case "save-snippet":
 		d.saveCurrentSnippet()
 	case "txn-commit", "txn-rollback":

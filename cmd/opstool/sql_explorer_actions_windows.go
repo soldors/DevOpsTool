@@ -417,6 +417,7 @@ func explorerNodeMenuFor(n *explorerNode, driver core.Driver) []explorerMenuItem
 	}
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerPartition:
+		items = append(items, explorerMenuItem{label: "安全编辑数据…", command: "safe-update-node"})
 		if driver == core.DriverMSSQL {
 			add("查看列结构 SQL", "source")
 			add("导出表列结构", "export")
@@ -452,6 +453,8 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 	switch command {
 	case "proc-debug-node":
 		d.procDebugOpenNode(s, n)
+	case "safe-update-node":
+		d.safeUpdateFromNode(s, n)
 	case "copy", "qualified":
 		value := e.Name
 		if command == "qualified" {
