@@ -518,8 +518,9 @@ func (d *nativeWindow) settingsModalPreview() {
 	if !s.open {
 		return
 	}
-	d.app.settings = s.working
-	d.applyLoadedSettings(s.working)
+	preview := s.working
+	preview.ReadOnlyPolicy = s.initial.ReadOnlyPolicy
+	d.applyLoadedSettings(preview)
 	d.settingsModalRender()
 }
 
@@ -531,15 +532,26 @@ func (d *nativeWindow) settingsModalApply(close bool) {
 	if !SettingsDirtyDiff(s.working, s.initial) && !close {
 		return
 	}
-	d.app.settings = s.working.normalized()
-	s.working = d.app.settings
-	if err := d.saveSettings(); err != nil {
+	applied := s.working.normalized()
+	policyChanged := d.app.settings.ReadOnlyPolicy != applied.ReadOnlyPolicy
+	path := settingsPath()
+	if policyChanged && path == "" {
 		d.settingsModalToast("保存设置失败")
 		return
 	}
-	s.initial = s.working
+	if err := saveSettingsFile(path, applied); err != nil {
+		d.settingsModalToast("保存设置失败")
+		return
+	}
+	d.app.settings = applied
+	s.working, s.initial = applied, applied
+	if policyChanged {
+		for _, tab := range d.app.sessions {
+			tab.readOnlyOverride = false
+		}
+		d.invalidate()
+	}
 	if close {
-		// applyLoadedSettings 已经在预览时执行；确定只负责落盘并关闭。
 		d.settingsDlg.open = false
 		hwnd := s.hwnd
 		prevFocus := s.prevFocus
@@ -584,10 +596,8 @@ func (d *nativeWindow) settingsModalResetPage() {
 	}
 	s.working = defaultSettingsForPage(s.page, s.working)
 	s.resetArmed = false
-	d.app.settings = s.working
-	d.applyLoadedSettings(s.working)
+	d.settingsModalPreview()
 	d.settingsModalToast("本页已恢复默认")
-	d.settingsModalRender()
 }
 
 func (d *nativeWindow) settingsModalToast(msg string) {

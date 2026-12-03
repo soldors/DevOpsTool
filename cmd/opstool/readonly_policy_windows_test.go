@@ -1,8 +1,16 @@
 package main
 
 import (
+	"context"
+	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"opstool/internal/core"
+	"opstool/internal/core/assets"
+	"opstool/internal/core/credentials"
+	coreexec "opstool/internal/core/exec"
 )
 
 func TestExplorerQueryCarriesOracleSchema(t *testing.T) {
@@ -53,6 +61,71 @@ func TestMultiStatementBatchAllowsSelectUnderWritable(t *testing.T) {
 	d.app.settings.ReadOnlyPolicy = ReadOnlyDefaultWritable
 	if d.batchStatementBlocked(s, 1, "DELETE FROM t", "postgres") {
 		t.Fatal("writable policy should not block DELETE")
+	}
+}
+
+func TestSettingsReadOnlyProtectionLivePostgres(t *testing.T) {
+	if os.Getenv("OPSTOOL_SETTINGS_SQL_LIVE") != "1" {
+		t.Skip("set OPSTOOL_SETTINGS_SQL_LIVE=1 for the isolated PostgreSQL settings test")
+	}
+	port, stop := startUIPostgres(t)
+	defer stop()
+	if err := uiPostgresExec(t, port, "CREATE TABLE policy_probe (id integer PRIMARY KEY); CREATE ROLE policy_reader LOGIN"); err != nil {
+		t.Fatal(err)
+	}
+	workbench, err := openLiveWorkbench(t.TempDir(), func(core.Event) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer workbench.close()
+
+	rec := assets.Record{
+		ID: "policy-probe", Name: "Policy probe", Environment: core.EnvTesting,
+		Driver: core.DriverPostgres, Host: "127.0.0.1", Port: port, Database: "postgres",
+		ReadOnly: true, TLSMode: core.TLSDisable, CredentialRef: "policy-probe",
+	}
+	if err := workbench.assets.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	setUser := func(name string) {
+		t.Helper()
+		if err := workbench.creds.Put(rec.CredentialRef, credentials.KindUserPass, map[string]string{"username": name, "password": "unused"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setUser("postgres")
+	d := &nativeWindow{app: newAppState(), live: workbench}
+	tab := d.app.currentSession()
+	tab.assetID = string(rec.ID)
+
+	run := func(policy ReadOnlyPolicy, sql string) error {
+		t.Helper()
+		d.app.settings.ReadOnlyPolicy = policy
+		target, ok := d.liveSQLTarget(tab)
+		if !ok {
+			t.Fatal("saved PostgreSQL target did not resolve")
+		}
+		_, err := workbench.queries.Run(context.Background(), coreexec.Request{
+			SessionID: "policy-probe", Target: target, SQL: sql, Timeout: 5 * time.Second,
+		})
+		return err
+	}
+	if err := run(ReadOnlyDefaultReadOnly, "INSERT INTO policy_probe VALUES (1)"); !core.IsKind(err, core.ErrPermission) {
+		t.Fatalf("default setting should enforce a read-only database session, got %v", err)
+	}
+	if err := run(ReadOnlyProtectionOff, "INSERT INTO policy_probe VALUES (2) RETURNING id"); err != nil {
+		t.Fatalf("with application protection disabled, a writable PostgreSQL account should be able to insert: %v", err)
+	}
+	if err := run(ReadOnlyForceLocked, "INSERT INTO policy_probe VALUES (3)"); !core.IsKind(err, core.ErrPermission) {
+		t.Fatalf("force-locked setting should restore database read-only enforcement, got %v", err)
+	}
+	setUser("policy_reader")
+	if err := run(ReadOnlyProtectionOff, "INSERT INTO policy_probe VALUES (4)"); !core.IsKind(err, core.ErrPermission) {
+		t.Fatalf("application setting should respect the database role, got %v", err)
+	}
+	got, err := uiPostgresQuery(t, port, "SELECT id FROM policy_probe")
+	if err != nil || got != "2" {
+		t.Fatalf("expected exactly the authorized write, got %q (%v)", got, err)
 	}
 }
 

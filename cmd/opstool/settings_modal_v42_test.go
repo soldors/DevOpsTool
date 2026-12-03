@@ -147,6 +147,86 @@ func TestSettingsOkPersistsAndCloses(t *testing.T) {
 	}
 }
 
+func TestSettingsReadOnlyProtectionSwitch(t *testing.T) {
+	t.Setenv("AppData", t.TempDir())
+	d, s := v4TestSession()
+	t.Cleanup(d.painter.release)
+	s.assetID = "ro"
+	d.app.assets = []asset{{id: "ro", name: "ro", driver: "PostgreSQL", readOnly: true}}
+	initial := defaultSettings()
+	d.app.settings = initial
+	openQuerySettings := func() {
+		d.settingsDlg = settingsModalState{open: true, page: 2, working: initial, initial: initial}
+	}
+	openQuerySettings()
+
+	surface, _, ok := newIconBitmap(0, 900)
+	if !ok {
+		t.Fatal("could not create settings surface")
+	}
+	defer surface.release()
+	d.settingsModalPaint(surface.dc, 900, 700)
+	var off settingsHit
+	for _, hit := range d.settingsDlg.hits {
+		if hit.id == "seg:readonly:off" {
+			off = hit
+			break
+		}
+	}
+	if off.id == "" {
+		t.Fatal("关闭保护 button is missing")
+	}
+	d.settingsModalClick((off.rect.Left+off.rect.Right)/2, (off.rect.Top+off.rect.Bottom)/2)
+	if d.settingsDlg.working.ReadOnlyPolicy != ReadOnlyProtectionOff ||
+		d.readOnlyPolicyForSession(s) != PolicyDefaultReadOnly {
+		t.Fatal("selection should change only the draft policy")
+	}
+	d.closeSettings(true)
+	if _, err := os.Stat(settingsPath()); !os.IsNotExist(err) {
+		t.Fatalf("cancel should leave settings unsaved, stat error = %v", err)
+	}
+
+	openQuerySettings()
+	d.settingsModalSegment(off)
+	d.settingsModalApply(false)
+	if loadSettingsFile(settingsPath()).ReadOnlyPolicy != ReadOnlyProtectionOff {
+		t.Fatal("disabled protection was not saved")
+	}
+	if !d.allowWriteSQL(s, "DELETE FROM t", "postgres") ||
+		d.batchStatementBlocked(s, 1, "DELETE FROM t", "postgres") ||
+		d.executionTargetReadOnly(s, true) {
+		t.Fatal("disabled protection should allow writes on an existing connection")
+	}
+	if !d.app.assets[0].readOnly {
+		t.Fatal("app setting must preserve the stored connection default")
+	}
+
+	d.settingsModalSegment(settingsHit{id: "seg:readonly:readonly"})
+	d.settingsModalApply(false)
+	if !d.batchStatementBlocked(s, 1, "DELETE FROM t", "postgres") {
+		t.Fatal("re-enabling protection must restore the connection's read-only default")
+	}
+	d.settingsModalSegment(settingsHit{id: "seg:readonly:locked"})
+	d.settingsModalApply(false)
+	if d.readOnlyPolicyForSession(s) != PolicyLockedReadOnly {
+		t.Fatal("force-locked setting must still lock existing connections")
+	}
+}
+
+func TestSettingsReadOnlySwitchRequiresConfigPath(t *testing.T) {
+	t.Setenv("AppData", "")
+	d, tab := v4TestSession()
+	t.Cleanup(d.painter.release)
+	initial := defaultSettings()
+	d.app.settings = initial
+	d.settingsDlg = settingsModalState{open: true, page: 2, working: initial, initial: initial}
+	d.settingsModalSegment(settingsHit{id: "seg:readonly:off"})
+	d.settingsModalApply(false)
+	if d.settingsDlg.toast != "保存设置失败" || d.readOnlyPolicyForSession(tab) != PolicyDefaultReadOnly {
+		t.Fatal("unavailable settings path should leave protection enabled and report the save failure")
+	}
+}
+
 func TestSettingsToggleHitAndPagePaint(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)

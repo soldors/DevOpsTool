@@ -16,20 +16,20 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	if !ok {
 		return
 	}
-	title := "编辑 PostgreSQL 只读连接"
+	title := "编辑 PostgreSQL 连接"
 	driver := "PostgreSQL"
 	switch rec.Driver {
 	case core.DriverMSSQL:
-		title, driver = "编辑 SQL Server 只读连接", "SQL Server"
+		title, driver = "编辑 SQL Server 连接", "SQL Server"
 	case core.DriverMySQL:
-		title, driver = "编辑 MySQL 只读连接", "MySQL"
+		title, driver = "编辑 MySQL 连接", "MySQL"
 	case core.DriverOracle:
-		title, driver = "编辑 Oracle 只读连接", "Oracle"
+		title, driver = "编辑 Oracle 连接", "Oracle"
 	}
 	c := &connDialogState{
 		title: title, live: true, id: rec.ID, ref: rec.CredentialRef,
 		name: rec.Name, driver: driver, host: rec.Host, port: strconv.Itoa(rec.Port), db: rec.Database,
-		envProd: rec.Environment == core.EnvProduction, readOnly: true, tlsMode: core.NormalTLSMode(rec.TLSMode),
+		envProd: rec.Environment == core.EnvProduction, readOnly: rec.ReadOnly, tlsMode: core.NormalTLSMode(rec.TLSMode),
 		oracleMode: rec.OracleConnectMode, oracleRole: rec.OracleRole,
 	}
 	if c.envProd {

@@ -520,7 +520,7 @@ func (d *nativeWindow) settingsPreviewCodeFont() uintptr {
 
 func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal settingsPal) {
 	p, px := d.painter, d.px
-	y := d.settingsPageHeading(dc, content, "查询与结果", "超时、返回上限与新连接只读策略", pal)
+	y := d.settingsPageHeading(dc, content, "查询与结果", "超时、返回上限与 SQL 只读保护", pal)
 	w := content.Right - content.Left
 	d.settingsLabel(dc, content.Left, y, w, "执行超时", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "timeout",
@@ -535,13 +535,22 @@ func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal set
 	p.textLeft(dc, box(content.Left, y, w, px(30)), p.status, pal.text3,
 		"结果集采用虚拟滚动渲染；超出上限时自动截断并在结果栏标注「已截断」。")
 	y += px(42)
-	d.settingsLabel(dc, content.Left, y, w, "新连接默认只读策略", pal)
+	d.settingsLabel(dc, content.Left, y, w, "SQL 只读保护", pal)
+	policy := d.settingsDlg.working.ReadOnlyPolicy
 	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "readonly",
-		[]settingsOption{{"默认可写", "writable"}, {"默认只读", "readonly"}, {"强制锁定", "locked"}},
-		string(d.settingsDlg.working.ReadOnlyPolicy), pal)
+		[]settingsOption{{"默认可写", "writable"}, {"默认只读", "readonly"}, {"强制锁定", "locked"}, {"关闭保护", "off"}},
+		string(policy), pal)
 	y += px(56)
-	p.textLeft(dc, box(content.Left, y, w, px(36)), p.status, pal.text3,
-		"强制锁定只读时，新建连接弹窗中的只读开关不可关闭。")
+	hint := "默认策略用于新连接，已有连接保留各自的设置。"
+	switch policy {
+	case ReadOnlyForceLocked:
+		hint = "所有 SQL 连接强制只读，无法临时解锁。"
+	case ReadOnlyProtectionOff:
+		hint = "关闭保护会解除所有 SQL 连接的应用级只读限制。"
+	}
+	p.textLeft(dc, box(content.Left, y, w, px(18)), p.status, pal.text3, hint)
+	p.textLeft(dc, box(content.Left, y+px(18), w, px(18)), p.status, pal.text3,
+		"保存后生效。数据库账号权限和驱动限制仍适用。")
 }
 
 func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal settingsPal) {
