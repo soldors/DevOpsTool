@@ -100,7 +100,7 @@ func (d *nativeWindow) runCurrent() {
 			if pane != nil {
 				pane.SetSelection(start, end)
 			}
-			d.startScriptBatch(s, sqltext.StatementTexts(statements), sqlText[start:end], true, "多语句")
+			d.beginScriptBatchStrict(s, sqltext.StatementTexts(statements), sqlText[start:end], true, "多语句")
 			return
 		}
 	}

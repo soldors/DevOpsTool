@@ -260,6 +260,16 @@ func (p *nativePainter) rebuildFonts(dpi int32) {
 	*p = newNativePainter(dpi, p.theme)
 }
 
+// releaseThemeResources 释放与具体主题绑定的画笔与缓存位图，保留字体句柄。
+// 主题切换时调用，防止 iconPens 在反复切换后累积 GDI 句柄。
+func (p *nativePainter) releaseThemeResources() {
+	p.releaseIconBitmaps()
+	for _, pen := range p.iconPens {
+		deleteObject.Call(pen)
+	}
+	clear(p.iconPens)
+}
+
 func (p nativePainter) release() {
 	p.releaseIconBitmaps()
 	for _, pen := range p.iconPens {
@@ -268,7 +278,8 @@ func (p nativePainter) release() {
 	for _, font := range [...]uintptr{
 		p.text, p.title, p.small, p.strong,
 		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,
-		p.table, p.tableHead, p.tableMono, p.status, p.code, p.metric, p.brand,
+		p.table, p.tableHead, p.tableMono, p.status, p.code, p.codeBold, p.metric, p.brand,
+		p.badge, p.countNum,
 		p.menu, p.menuStrong, p.menuHeader, p.menuSection,
 	} {
 		if font != 0 {

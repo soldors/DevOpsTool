@@ -177,6 +177,9 @@ func (d *nativeWindow) applyAppearanceAtomic(nextTheme ThemeMode, accent AccentM
 	d.painter.releaseIconBitmaps()
 	d.releaseEditBrush()
 	releaseAllPopupBuffers()
+	// 主题切换后释放旧主题的画笔与已缓存位图，避免 GDI 句柄在长期运行中累积。
+	d.painter.releaseThemeResources()
+	defer d.painter.releaseThemeResources()
 
 	d.traceTheme("dirty")
 	d.markThemeDirty()

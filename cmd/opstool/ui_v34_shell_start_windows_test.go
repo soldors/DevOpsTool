@@ -11,6 +11,8 @@ func v34shell(t *testing.T, dpi int32) (*nativeWindow, uintptr) {
 	t.Helper()
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: dpi, painter: newNativePainter(dpi, app.theme)}
+	t.Cleanup(d.painter.release)
+	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	d.app.currentSession().assetID = "orders-prod"
@@ -145,6 +147,7 @@ func TestV34NewSQLControlsCompact(t *testing.T) {
 func TestV34Simulated125(t *testing.T) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 120, painter: newNativePainter(120, app.theme)}
+	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()

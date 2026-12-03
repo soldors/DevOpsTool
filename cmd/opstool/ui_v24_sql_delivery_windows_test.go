@@ -29,6 +29,8 @@ func (a d24RecordingQueryAdapter) RunQuery(_ context.Context, _ core.Target, _ c
 
 func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	d := d24EditorWindow(t)
+	// 该用例验证执行链路交付，不针对只读策略，显式声明可写策略。
+	d.app.settings.ReadOnlyPolicy = ReadOnlyDefaultWritable
 	a, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -28,7 +28,7 @@ func TestV32ThemeChangeRecreatesIconBitmap(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	frame, _, ok := newIconBitmap(0, 48)
 	if !ok {
-		t.Skip("could not allocate icon test surface")
+		t.Fatal("could not allocate icon test surface")
 	}
 	t.Cleanup(frame.release)
 	icon := box(8, 8, 24, 24)
@@ -40,7 +40,14 @@ func TestV32ThemeChangeRecreatesIconBitmap(t *testing.T) {
 	if len(d.painter.iconBitmaps) != 0 {
 		t.Fatal("theme change retained the old icon bitmap")
 	}
-	drawSearchGlyph(frame.dc, d.painter, icon, d.painter.col().Text)
+	// 主题切换后离屏缓冲已释放，重新分配测试画布再绘制。
+	frame.release()
+	frame2, _, ok2 := newIconBitmap(0, 48)
+	if !ok2 {
+		t.Fatal("could not allocate icon test surface after theme change")
+	}
+	t.Cleanup(frame2.release)
+	drawSearchGlyph(frame2.dc, d.painter, icon, d.painter.col().Text)
 	if _, ok := d.painter.iconBitmaps[iconBitmapKey{shapeSearch, 24, d.painter.col().Text}]; !ok {
 		t.Fatal("search icon was not rebuilt using the new theme color")
 	}

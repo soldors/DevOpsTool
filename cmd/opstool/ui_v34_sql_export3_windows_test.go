@@ -238,6 +238,8 @@ func TestV34MultiWindowHits(t *testing.T) {
 	}
 	app2 := newAppState()
 	d2 := &nativeWindow{app: app2, dpi: 96, painter: newNativePainter(96, app2.theme)}
+	t.Cleanup(d2.painter.release)
+	t.Cleanup(d2.painter.release)
 	d2.paintHover = &d2.windowHover
 	d2.app.module = moduleSQL
 	s2 := d2.app.currentSession()
@@ -264,6 +266,7 @@ func TestV34MultiWindowHits(t *testing.T) {
 func TestV34HighDPIGridClip(t *testing.T) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 144, painter: newNativePainter(144, app.theme)}
+	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()

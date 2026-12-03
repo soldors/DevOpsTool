@@ -15,6 +15,7 @@ func v34detailWin(t *testing.T, object, assetID string) (*nativeWindow, uintptr)
 	t.Helper()
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme)}
+	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.panes = map[int]*editor.Pane{}
 	d.app.module = moduleSQL

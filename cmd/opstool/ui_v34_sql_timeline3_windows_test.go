@@ -12,6 +12,13 @@ func v34tlAt(t *testing.T, w, h int32) (*nativeWindow, *session, uintptr) {
 	t.Helper()
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme), mock: newMockService()}
+	t.Cleanup(d.painter.release)
+	// mock 事件默认在后台 goroutine 回投；测试无消息泵，改为入待处理队列由等待器排空。
+	d.mock.emitToUI = func(fn func()) {
+		d.eventMu.Lock()
+		d.pending = append(d.pending, fn)
+		d.eventMu.Unlock()
+	}
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
@@ -115,6 +122,7 @@ func TestV34StripDark(t *testing.T) {
 func TestV34StripHighDPI(t *testing.T) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 192, painter: newNativePainter(192, app.theme)}
+	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()
@@ -224,13 +232,13 @@ func TestV34FocusCtrlEnterStart(t *testing.T) {
 		t.Skip("editor unavailable")
 	}
 	defer p.Destroy()
-	p.SetSelection(0, 9)
+	p.SetSelection(0, 6) // 选中 "SELECT"（非整篇，避免触发全选收拢）
 	d.runCurrent()
 	if d.app.runningSession != s.id {
 		t.Fatalf("ctrl+enter path did not submit")
 	}
 	v34waitRun(t, d, s)
-	if start, end := p.SelectionEndpoints(); start != 0 || end != 9 {
+	if start, end := p.SelectionEndpoints(); start != 0 || end != 6 {
 		t.Fatalf("selection changed by run: %d,%d", start, end)
 	}
 }

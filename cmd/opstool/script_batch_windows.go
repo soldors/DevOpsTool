@@ -5,6 +5,8 @@ package main
 import (
 	"fmt"
 	"strings"
+
+	"opstool/internal/core/sqltext"
 )
 
 type scriptBatchState struct {
@@ -30,6 +32,54 @@ func (d *nativeWindow) startScriptBatch(s *session, batches []string, script str
 	d.runNextBatch(s)
 }
 
+// beginScriptBatchStrict 先逐条执行只读策略闸门，再开始批次。返回 false 表示
+// 有语句被拦截，批次不启动。
+func (d *nativeWindow) beginScriptBatchStrict(s *session, batches []string, script string, stopOnError bool, title string) bool {
+	if s == nil {
+		return false
+	}
+	if len(batches) == 0 {
+		d.setToast("脚本为空")
+		return false
+	}
+	dialect := d.executionDialect(s)
+	for i, statement := range batches {
+		if d.batchStatementBlocked(s, i, statement, dialect) {
+			return false
+		}
+	}
+	d.startScriptBatch(s, batches, script, stopOnError, title)
+	return true
+}
+
+// batchStatementBlocked 在批次层统一用只读策略裁决：命中写风险且当前策略非
+// PolicyWritable 时记录第 k 条拦截并返回 true。
+func (d *nativeWindow) batchStatementBlocked(s *session, index int, statement, dialect string) bool {
+	write, reason := sqltext.ClassifySQLWriteRisk(statement, dialect)
+	if !write {
+		return false
+	}
+	policy := d.readOnlyPolicyForSession(s)
+	if policy == PolicyWritable {
+		return false
+	}
+	message := policyDeniedMessage(policy)
+	if strings.TrimSpace(reason) != "" {
+		message = message + "（" + reason + "）"
+	}
+	if s != nil {
+		total := index + 1
+		if s.batchRun != nil {
+			total = len(s.batchRun.batches)
+		}
+		s.batchLog = append(s.batchLog, fmt.Sprintf("[批次 %d/%d] 已拦截 · %s", index+1, total, message))
+	}
+	d.setToast(fmt.Sprintf("第 %d 条语句被只读策略拦截：%s", index+1, message))
+	d.invalidate()
+	return true
+}
+
+// runNextBatch 在批次层对每条语句强制只读策略闸门，然后逐条下发。
 func (d *nativeWindow) runNextBatch(s *session) {
 	run := s.batchRun
 	if run == nil {
@@ -40,6 +90,16 @@ func (d *nativeWindow) runNextBatch(s *session) {
 		s.batchRun = nil
 		d.invalidate()
 		return
+	}
+	dialect := d.executionDialect(s)
+	for run.idx < len(run.batches) {
+		statement := run.batches[run.idx]
+		if d.batchStatementBlocked(s, run.idx, statement, dialect) {
+			s.batchRun = nil
+			d.invalidate()
+			return
+		}
+		break
 	}
 	run.idx++
 	s.batchLog = append(s.batchLog, fmt.Sprintf("[批次 %d/%d] 开始执行…", run.idx, len(run.batches)))

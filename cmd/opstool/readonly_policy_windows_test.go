@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestExplorerQueryCarriesOracleSchema(t *testing.T) {
 	d, _ := v4TestSession()
@@ -8,6 +11,48 @@ func TestExplorerQueryCarriesOracleSchema(t *testing.T) {
 	s := d.newExplorerQuerySchema("ora", "ORCL", "SCOTT", "emp", "SELECT 1 FROM DUAL")
 	if s == nil || s.ctxSchema != "SCOTT" || s.Context().Schema != "SCOTT" {
 		t.Fatalf("schema context=%+v", s)
+	}
+}
+
+func TestMultiStatementBatchBlocksSecondWrite(t *testing.T) {
+	for _, policy := range []struct {
+		name    string
+		setting ReadOnlyPolicy
+		unlock  bool
+	}{
+		{"default-readonly-locked", ReadOnlyDefaultReadOnly, false},
+		{"force-locked", ReadOnlyForceLocked, true},
+	} {
+		t.Run(policy.name, func(t *testing.T) {
+			d, s := v4TestSession()
+			t.Cleanup(d.painter.release)
+			s.assetID = "ro"
+			d.app.assets = []asset{{id: "ro", name: "ro", driver: "PostgreSQL", readOnly: true}}
+			d.app.settings.ReadOnlyPolicy = policy.setting
+			s.readOnlyOverride = policy.unlock
+			statements := []string{"SELECT 1", "DELETE FROM t"}
+			if d.beginScriptBatchStrict(s, statements, "SELECT 1;\nDELETE FROM t;", true, "多语句") {
+				t.Fatal("batch should be blocked before starting")
+			}
+			if s.batchRun != nil {
+				t.Fatal("blocked batch must not start")
+			}
+			joined := strings.Join(s.batchLog, "\n")
+			if !strings.Contains(joined, "第 2 条") && !strings.Contains(joined, "批次 2") {
+				t.Fatalf("batch log should report the blocked statement: %q", joined)
+			}
+		})
+	}
+}
+
+func TestMultiStatementBatchAllowsSelectUnderWritable(t *testing.T) {
+	d, s := v4TestSession()
+	t.Cleanup(d.painter.release)
+	s.assetID = "rw"
+	d.app.assets = []asset{{id: "rw", name: "rw", driver: "PostgreSQL", readOnly: false}}
+	d.app.settings.ReadOnlyPolicy = ReadOnlyDefaultWritable
+	if d.batchStatementBlocked(s, 1, "DELETE FROM t", "postgres") {
+		t.Fatal("writable policy should not block DELETE")
 	}
 }
 

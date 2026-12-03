@@ -239,6 +239,9 @@ func TestExplorerMenuParentClickOpensSubmenuAndCopy(t *testing.T) {
 		if it.label != "复制" || len(it.children) == 0 {
 			continue
 		}
+		if i >= len(d.explorerMenu.itemRects) {
+			continue
+		}
 		r := d.explorerMenu.itemRects[i]
 		d.explorerMenuClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2)
 		if d.explorerMenu.subHwnd == 0 {

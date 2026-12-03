@@ -15,6 +15,7 @@ func v34resWin(t *testing.T) (*nativeWindow, *session, uintptr) {
 	t.Helper()
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme)}
+	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()

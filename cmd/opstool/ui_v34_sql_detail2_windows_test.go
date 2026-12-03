@@ -170,6 +170,7 @@ func TestV34DetailDark(t *testing.T) {
 func TestV34DetailHighDPI(t *testing.T) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 144, painter: newNativePainter(144, app.theme)}
+	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	s := d.app.currentSession()

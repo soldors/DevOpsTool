@@ -20,9 +20,16 @@ import (
 )
 
 var (
-	getGuiResources = windows.NewLazySystemDLL("user32.dll").NewProc("GetGuiResources")
+	getGuiResources = user32.NewProc("GetGuiResources")
 	peekMessageW    = user32.NewProc("PeekMessageW")
 )
+
+// gdiHandleCount reports GDI handles held by this process via user32.
+func gdiHandleCount() int {
+	proc, _ := windows.GetCurrentProcess()
+	n, _, _ := getGuiResources.Call(uintptr(proc), grGDIObj)
+	return int(n)
+}
 
 const grGDIObj = 0
 
