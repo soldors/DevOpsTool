@@ -699,7 +699,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
-			case "ssh-toggle", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close":
+			case "ssh-toggle", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
@@ -1704,6 +1704,15 @@ func (d *nativeWindow) dispatch(a action) {
 	case "taskcenter-detail-close":
 		d.app.ssh.downloadsSel = -1
 		d.invalidate()
+	case "dl-cancel":
+		// G-TC-M3：取消只作用于当前在途尝试（重复点击幂等）。
+		d.cancelSelectedTask()
+	case "dl-retry":
+		// G-TC-M3：显式重试（资产/身份/凭据复核后按冻结 spec 执行）。
+		d.retryTaskFromCenter()
+	case "dl-reconfirm":
+		// G-TC-M3：目标冲突 → 展示实际目标并确认 → ReconfirmOverwrite。
+		d.reconfirmTaskFromCenter()
 	case "sftp-up":
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			if i := lastSlash(sess.sftpPath); i > 0 {

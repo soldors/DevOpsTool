@@ -223,7 +223,7 @@ func (d *nativeWindow) paintTaskCenterDetail(dc uintptr, r wapi.RECT, v ssh.Task
 			y += px(20)
 		}
 	}
-	// 滚动上限（本帧内容高度超出面板时允许滚动）。
+	// 滚动上限（本帧内容高度超出面板时允许滚动；操作行固定占位）。
 	limit := y + int32(s.downloadsDetailScroll) - r.Bottom + px(24)
 	if limit < 0 {
 		limit = 0
@@ -231,6 +231,50 @@ func (d *nativeWindow) paintTaskCenterDetail(dc uintptr, r wapi.RECT, v ssh.Task
 	s.downloadsDetailLimit = limit
 	if s.downloadsDetailScroll > limit {
 		s.downloadsDetailScroll = limit
+	}
+	d.paintTaskCenterActions(dc, r, v)
+}
+
+// paintTaskCenterActions 绘制固定底部的恢复操作行（G-TC-M3）：取消只
+// 作用于当前在途尝试；冲突先重新确认覆盖再重试；重复点击由内核幂等与
+// 状态守卫拦截。
+func (d *nativeWindow) paintTaskCenterActions(dc uintptr, r wapi.RECT, v ssh.TaskView) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	actR := box(r.Left+px(14), r.Bottom-px(48), r.Right-r.Left-px(28), px(36))
+	p.hLine(dc, actR.Left, actR.Top-px(8), actR.Right-actR.Left, c.SoftBorder)
+	ax := actR.Left
+	if v.InFlight != "" {
+		btn := box(ax, actR.Top+px(4), px(120), px(28))
+		drawSecondaryButton(dc, p, c, btn, "取消当前尝试", true, d.hoverIn(btn))
+		d.hits.addFocus(btn, act("dl-cancel", "", 0), "取消当前在途尝试")
+		ax += px(128)
+	}
+	switch v.State {
+	case ssh.TaskFailed, ssh.TaskCanceled, ssh.TaskCommitUnknown:
+		btn := box(ax, actR.Top+px(4), px(72), px(28))
+		drawSecondaryButton(dc, p, c, btn, "重试", true, d.hoverIn(btn))
+		d.hits.addFocus(btn, act("dl-retry", "", 0), "显式重试（新 TransferID，从头下载）")
+		ax += px(80)
+		if v.State == ssh.TaskCommitUnknown {
+			hint := box(ax, actR.Top+px(10), actR.Right-ax, px(24))
+			p.textLeft(dc, hint, p.status, c.Warning, "提交状态未知：请先核对本地文件再重试")
+		}
+	case ssh.TaskConflict:
+		btn := box(ax, actR.Top+px(4), px(132), px(28))
+		drawSecondaryButton(dc, p, c, btn, "重新确认覆盖", true, d.hoverIn(btn))
+		d.hits.addFocus(btn, act("dl-reconfirm", "", 0), "重新绑定覆盖授权到目标当前内容")
+		ax += px(140)
+		hintText := "重新确认后可重试"
+		if v.Overwrite {
+			// 已重新确认（或任务本就授权）：允许重试；内核仍复核指纹。
+			rb := box(ax, actR.Top+px(4), px(72), px(28))
+			drawSecondaryButton(dc, p, c, rb, "重试", true, d.hoverIn(rb))
+			d.hits.addFocus(rb, act("dl-retry", "", 0), "重试（内核复核目标指纹）")
+			ax += px(80)
+			hintText = "已重新确认覆盖，可重试"
+		}
+		hint := box(ax, actR.Top+px(10), actR.Right-ax, px(24))
+		p.textLeft(dc, hint, p.status, c.Muted, hintText)
 	}
 }
 
