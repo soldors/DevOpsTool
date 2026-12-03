@@ -850,9 +850,9 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 		d.closeExplorerSubmenu()
 	case vkReturn:
 		if m.focus >= 0 && m.focus < len(m.items) && !m.items[m.focus].disabled {
-			d.explorerMenuChooseKind(m.items[m.focus].kind)
+			d.explorerMenuDispatch(m.focus)
 		} else if m.hover >= 0 && m.hover < len(m.items) {
-			d.explorerMenuChooseKind(m.items[m.hover].kind)
+			d.explorerMenuDispatch(m.hover)
 		}
 	case vkUp, vkDown:
 		step := 1
@@ -877,17 +877,81 @@ func (d *nativeWindow) explorerMenuKey(wParam uintptr) bool {
 // explorerMenuChooseKind 按稳定的 action kind 路由菜单动作（强类型 ID 语义）。
 // 相比按下标路由，它是"点位 → 动作"的单一真源：即使菜单项顺序调整或
 // 分区/分隔线导致索引漂移，也不会把「查看依赖关系」错派给「收藏对象」。
+// 关键：动作一律异步派发——先完整销毁菜单窗口并还原主窗前台，再在下一拍
+// 执行动作（打开模态窗），避免在菜单 WM_LBUTTONUP 栈内嵌套建窗导致焦点链错乱、
+// 主窗沉底。
 func (d *nativeWindow) explorerMenuChooseKind(kind string) {
-	m := d.explorerMenu
+	m := &d.explorerMenu
 	if kind == "" {
 		return
 	}
 	for i := range m.items {
 		if m.items[i].kind == kind && !m.items[i].section && !m.items[i].sep {
-			d.explorerMenuChoose(i)
+			d.explorerMenuDispatch(i)
 			return
 		}
 	}
+}
+
+// explorerMenuDispatch 关闭菜单后把该项动作投递到主窗消息队列（下一拍执行）。
+func (d *nativeWindow) explorerMenuDispatch(index int) {
+	m := &d.explorerMenu
+	if index < 0 || index >= len(m.items) {
+		return
+	}
+	it := m.items[index]
+	if it.sep || it.section || it.disabled {
+		return
+	}
+	if len(it.children) > 0 {
+		// 子菜单父项只展开，不派发动作。
+		d.openExplorerSubmenu(index)
+		return
+	}
+	pa := pendingMenuAction{
+		item: it, nodeID: m.nodeID, assetID: m.assetID,
+		session: m.session, sessionRef: m.sessionRef,
+		resultBound: m.resultBound, result: m.result, resultTab: m.resultTab,
+	}
+	if m.onChoose != nil {
+		pa.onChoose = m.onChoose
+	}
+	// 先彻底关闭菜单（销毁菜单/子菜单窗口并把前台交还主窗），再异步执行动作。
+	d.explorerMenuClose()
+	d.postToUI(func() { d.runPendingMenuAction(pa) })
+}
+
+// pendingMenuAction 是"菜单已关闭、动作待执行"的快照。
+type pendingMenuAction struct {
+	item        explorerMenuEntry
+	nodeID      string
+	assetID     string
+	session     int
+	sessionRef  *session
+	resultBound bool
+	result      *resultSnapshot
+	resultTab   int
+	onChoose    func(kind string)
+}
+
+// runPendingMenuAction 在菜单窗口销毁后的下一拍执行菜单动作。
+func (d *nativeWindow) runPendingMenuAction(pa pendingMenuAction) {
+	if d == nil || d.closed {
+		return
+	}
+	if pa.onChoose != nil {
+		pa.onChoose(pa.item.kind)
+		return
+	}
+	// 用单元素临时菜单复用既有 switch 执行器，避免复制动作逻辑。
+	d.explorerMenu = explorerMenuState{
+		open: false, items: []explorerMenuEntry{pa.item},
+		nodeID: pa.nodeID, assetID: pa.assetID, session: pa.session, sessionRef: pa.sessionRef,
+		resultBound: pa.resultBound, result: pa.result, resultTab: pa.resultTab,
+		subParent: -1, hover: -1, focus: -1,
+	}
+	d.explorerMenuChoose(0)
+	d.explorerMenu = explorerMenuState{subParent: -1, hover: -1, focus: -1}
 }
 
 // explorerMenuChoose 执行菜单项。

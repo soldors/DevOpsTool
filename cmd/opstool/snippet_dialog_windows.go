@@ -471,16 +471,22 @@ func (d *nativeWindow) closeSnippetDialog() {
 	}
 	backdrop := d.snippetDlg.backdrop
 	d.snippetDlg = snippetDialogState{}
+	// 铁律：先恢复主窗使能/前台/Z 序，再销毁 dialog 与 backdrop。
+	d.restoreMainWindowBeforeDestroy()
 	snippetDialogOwners.Delete(hwnd)
+	showWindowNative.Call(hwnd, 0)
 	destroyWindowW.Call(hwnd)
+	releasePopupBuffer(hwnd)
 	if backdrop != 0 {
 		modalOwners.Delete(backdrop)
+		showWindowNative.Call(backdrop, 0)
 		destroyWindowW.Call(backdrop)
 		releasePopupBuffer(backdrop)
 	}
 	if d.hwnd != 0 {
-		enableWindow.Call(d.hwnd, 1)
+		wapi.SetFocus(d.hwnd)
 	}
+	d.reassertMainWindowAfterDestroy()
 	d.invalidate()
 }
 

@@ -139,7 +139,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 		showWindowNative.Call(backdrop, 4)
 	}
 	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080, confirmClass, "",
-		0x80000000|0x04000000, x, y, width, height, d.hwnd, 0, d.instance, 0)
+		0x80000000|0x04000000, x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)

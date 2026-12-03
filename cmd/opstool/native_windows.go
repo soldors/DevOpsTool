@@ -1209,11 +1209,14 @@ func (d *nativeWindow) releaseAllPanes() {
 func (d *nativeWindow) postToUI(fn func()) {
 	d.eventMu.Lock()
 	defer d.eventMu.Unlock()
-	if d.closed || d.hwnd == 0 {
+	if d.closed {
 		return
 	}
 	d.pending = append(d.pending, fn)
-	wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
+	// 无真实 HWND（单测/无头）时只入队，由 drainPending 统一执行。
+	if d.hwnd != 0 {
+		wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
+	}
 }
 
 func (d *nativeWindow) drainPending() {

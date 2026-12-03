@@ -143,7 +143,7 @@ func (d *nativeWindow) openSettings() {
 		d.settingsDlg.prevFocus = focus
 	}
 	hwnd := wapi.CreateWindowEx(settingsWindowExStyle(), settingsClassName, "",
-		0x80000000, pt.X, pt.Y, cw, ch, d.hwnd, 0, d.instance, 0)
+		0x80000000, pt.X, pt.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		d.settingsDlg = settingsModalState{}
 		return
@@ -174,19 +174,22 @@ func (d *nativeWindow) closeSettings(cancel bool) {
 		d.applyLoadedSettings(restore)
 	}
 	d.settingsDlg = settingsModalState{}
+	// 铁律：先恢复主窗使能/前台/Z 序，再销毁设置窗。
+	d.restoreMainWindowBeforeDestroy()
 	if hwnd != 0 {
 		settingsOwners.Delete(hwnd)
+		showWindowNative.Call(hwnd, 0)
 		destroyWindowW.Call(hwnd)
 		releasePopupBuffer(hwnd)
 	}
 	if d.hwnd != 0 {
-		settingsEnable.Call(d.hwnd, 1)
 		if prevFocus != 0 {
 			wapi.SetFocus(prevFocus)
 		} else {
 			wapi.SetFocus(d.hwnd)
 		}
 	}
+	d.reassertMainWindowAfterDestroy()
 	d.invalidate()
 }
 

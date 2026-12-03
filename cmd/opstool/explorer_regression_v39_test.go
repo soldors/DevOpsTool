@@ -247,6 +247,14 @@ func TestExplorerMenuClickClosesBeforeCallback(t *testing.T) {
 	}
 	r := d.explorerMenu.itemRects[target]
 	d.explorerMenuClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2)
+	// 新契约：动作在菜单窗口彻底销毁后的下一拍派发。
+	if called {
+		t.Fatal("menu action must not run synchronously inside the menu stack")
+	}
+	if d.explorerMenu.open || d.explorerMenuHwnd != 0 || d.explorerMenu.subHwnd != 0 {
+		t.Fatal("menu must be fully closed before the action runs")
+	}
+	d.drainPending()
 	if !called {
 		t.Fatal("menu callback not called")
 	}

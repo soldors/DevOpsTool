@@ -299,6 +299,7 @@ func TestMenuChooseKindRoutesToCorrectAction(t *testing.T) {
 	d.explorerMenu = explorerMenuState{open: true, items: items, nodeID: n.id, assetID: s.assetID,
 		session: s.id, subParent: -1, onChoose: func(kind string) { chosen = kind }}
 	d.explorerMenuChooseKind("dependencies")
+	d.drainPending()
 	if chosen != "dependencies" {
 		t.Fatalf("dependencies 路由到 %q（应严格为 dependencies）", chosen)
 	}
@@ -306,6 +307,7 @@ func TestMenuChooseKindRoutesToCorrectAction(t *testing.T) {
 	d.explorerMenu = explorerMenuState{open: true, items: items, nodeID: n.id, assetID: s.assetID,
 		session: s.id, subParent: -1, onChoose: func(kind string) { chosen = kind }}
 	d.explorerMenuChooseKind("toggle-fav")
+	d.drainPending()
 	if chosen != "toggle-fav" {
 		t.Fatalf("收藏路由到 %q", chosen)
 	}

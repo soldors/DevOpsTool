@@ -100,13 +100,13 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
 
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
-		origin.X, origin.Y, cw, ch, d.hwnd, 0, d.instance, 0)
+		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", 0x80000000|0x04000000,
-		x, y, width, height, d.hwnd, 0, d.instance, 0)
+		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)

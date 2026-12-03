@@ -176,12 +176,20 @@ var (
 	modalBackdropOK    bool
 
 	// 模态关闭时把焦点/前台稳稳交还主窗口所需的 Win32 入口。
-	modalSetWindowPos  = user32.NewProc("SetWindowPos")
-	modalSetActiveWnd  = user32.NewProc("SetActiveWindow")
-	modalSetForeground = user32.NewProc("SetForegroundWindow")
-	modalIsWindow      = user32.NewProc("IsWindow")
-	modalEnableWindow  = user32.NewProc("EnableWindow")
+	modalSetWindowPos        = user32.NewProc("SetWindowPos")
+	modalSetActiveWnd        = user32.NewProc("SetActiveWindow")
+	modalSetForeground       = user32.NewProc("SetForegroundWindow")
+	modalIsWindow            = user32.NewProc("IsWindow")
+	gaRoot                   = user32.NewProc("GetAncestor")
+	gaRootFlag               = uintptr(2) // GA_ROOT
+	modalBringToTop          = user32.NewProc("BringWindowToTop")
+	attachThreadInput        = user32.NewProc("AttachThreadInput")
+	getCurrentThreadID       = kernel32.NewProc("GetCurrentThreadId")
+	getWindowThreadProcessID = user32.NewProc("GetWindowThreadProcessId")
+	modalEnableWindow        = user32.NewProc("EnableWindow")
 )
+
+var kernel32 = syscall.NewLazyDLL("kernel32.dll")
 
 // modalCloseOrder 记录最近一次 closeModal 的关键步骤顺序，供防复发单测断言。
 // 生产路径只追加，不依赖它做任何逻辑判断。
@@ -217,6 +225,7 @@ const (
 	swpNoMove        = uintptr(0x0002)
 	swpNoActivate    = uintptr(0x0010)
 	swpNoOwnerZOrder = uintptr(0x0200)
+	swpShowWindow    = uintptr(0x0040)
 )
 
 // modalBodyPressed 是"Body 按下捕获"的 sentinel 值（区别于 modalButtonAt 的 0..3）。
@@ -339,7 +348,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
 	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
-		0x80000000, origin.X, origin.Y, cw, ch, d.hwnd, 0, d.instance, 0)
+		0x80000000, origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
 	if backdrop != 0 {
 		modalOwners.Store(backdrop, d)
 		if buf := popupBackBuffer(backdrop, cw, ch); buf != nil {
@@ -363,7 +372,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		}
 	}
 	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", 0x80000000|0x04000000,
-		x, y, width, height, d.hwnd, 0, d.instance, 0)
+		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
@@ -455,18 +464,19 @@ func (d *nativeWindow) closeModal() {
 			deleteObject.Call(d.modal.previewFont)
 		}
 		d.modal = modalDialog{}
-		// Win32 模态窗销毁铁律：先把主窗口重新启用并拉回前台/Z 序顶部，
-		// 再销毁模态子窗。反序会让 Windows 把前台交给下一个候选窗口（浏览器/
-		// 资源管理器），造成关闭弹窗后主窗口"沉底"。
+		// Win32 模态窗销毁铁律（顺序不可换）：
+		//   ① EnableWindow(main, TRUE)
+		//   ② SetActiveWindow + SetForegroundWindow + SetWindowPos(HWND_TOP,
+		//      SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW)
+		//   ③ 最后才隐藏并销毁 dialogHWND，再隐藏并销毁 backdropHWND
+		// 反序或在前两步之前 Hide/Destroy，会让前台交给下一个候选窗口
+		// （浏览器/资源管理器），表现为关闭弹窗后主窗"沉底"。
 		if d.hwnd != 0 {
 			modalCloseRecord("enable-main")
 			modalEnableWindow.Call(d.hwnd, 1)
-			modalCloseRecord("raise-main")
-			modalSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
-				swpNoSize|swpNoMove|swpNoActivate|swpNoOwnerZOrder)
 			modalCloseRecord("activate-main")
-			modalSetActiveWnd.Call(d.hwnd)
-			modalSetForeground.Call(d.hwnd)
+			d.restoreMainWindowBeforeDestroy()
+			modalCloseRecord("raise-main")
 		}
 		if hwnd != 0 {
 			modalCloseRecord("destroy-dialog")
@@ -482,11 +492,13 @@ func (d *nativeWindow) closeModal() {
 			destroyWindowW.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
-		// 子窗销毁后再把键盘焦点交回编辑器/主窗，避免焦点落在已销毁窗口上。
+		// 子窗销毁后必须再次把前台牢牢钉回主窗。被销毁的 dialog 往往正是
+		// 当时的 foreground window，Windows 会把前台交给 Z 序下一个候选
+		// （其它程序）——这一次"销毁后再断言"才是彻底止血的关键。
 		if d.hwnd != 0 {
 			modalCloseRecord("restore-focus")
 			d.restoreFocus()
-			modalSetForeground.Call(d.hwnd)
+			d.reassertMainWindowAfterDestroy()
 		}
 		modalCloseRecord("done")
 	}
@@ -1421,4 +1433,101 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		p.textCenter(dc, m.noRect, p.bodyStrong, pal.Text2, "取消导入")
 		aaStrokeRoundRect(dc, p, m.noRect, px(7), pal.Border, 1)
 	}
+}
+
+// rootOwnerHWND 返回模态窗应使用的顶级 owner：GA_ROOT(mainHWND)。
+// 严禁传 0 / backdrop / 树控件子窗 / 菜单窗——那会让关闭时前台回落错位，
+// 主窗沉到其它程序背后。
+func (d *nativeWindow) rootOwnerHWND() uintptr {
+	if d == nil || d.hwnd == 0 {
+		return 0
+	}
+	if gaRoot != nil {
+		if root, _, _ := gaRoot.Call(d.hwnd, gaRootFlag); root != 0 {
+			return root
+		}
+	}
+	return d.hwnd
+}
+
+// modalOwnerHWND 是"本次模态窗/遮罩的 owner"，与 rootOwnerHWND 同源。
+// 单独命名以便单测断言所有弹窗都走同一入口。
+func (d *nativeWindow) modalOwnerHWND() uintptr { return d.rootOwnerHWND() }
+
+// forceForegroundWindow 用 AttachThreadInput 突破前台锁：
+// 当别的程序/线程持有前台时，裸 SetForegroundWindow 会被系统拒绝，
+// 表现正是"关闭弹窗后主窗沉底"。这里先附加到当前前台线程的输入队列，
+// 再 SetForegroundWindow + BringWindowToTop，最后解除附加。
+func forceForegroundWindow(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	fg, _, _ := modalGetForeground.Call()
+	curThread, _, _ := getCurrentThreadID.Call()
+	var fgThread uintptr
+	if fg != 0 {
+		if t, _, _ := getWindowThreadProcessID.Call(fg); t != 0 {
+			fgThread = t
+		}
+	}
+	attached := false
+	if fgThread != 0 && fgThread != curThread {
+		if ok, _, _ := attachThreadInput.Call(curThread, fgThread, 1); ok != 0 {
+			attached = true
+		}
+	}
+	modalBringToTop.Call(hwnd)
+	modalSetActiveWnd.Call(hwnd)
+	modalSetForeground.Call(hwnd)
+	if attached {
+		attachThreadInput.Call(curThread, fgThread, 0)
+	}
+	// 附加解除后再补一次：让本线程成为新的前台输入队列持有者。
+	modalSetForeground.Call(hwnd)
+}
+
+// restoreMainWindowBeforeDestroy 是模态窗销毁前的统一前台/使能恢复序列：
+// ① EnableWindow(TRUE) ② SetActiveWindow + SetForegroundWindow +
+// SetWindowPos(HWND_TOP, SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW)。
+// 必须在任何 SW_HIDE / DestroyWindow 之前调用。
+func (d *nativeWindow) restoreMainWindowBeforeDestroy() {
+	if d == nil || d.hwnd == 0 {
+		return
+	}
+	modalEnableWindow.Call(d.hwnd, 1)
+	if !wapi.IsWindowVisible(d.hwnd) {
+		showWindowNative.Call(d.hwnd, 5) // SW_SHOW：不可见窗口拿不到前台
+	}
+	forceForegroundWindow(d.hwnd)
+	modalSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
+		swpNoMove|swpNoSize|swpShowWindow)
+}
+
+// reassertMainWindowAfterDestroy 在模态子窗销毁之后再钉一次前台：
+// 被销毁的子窗往往正是 foreground window，Windows 会把前台交给 Z 序下一个
+// 候选窗口（其它程序），这一次断言是防止主窗沉底的关键。
+func (d *nativeWindow) reassertMainWindowAfterDestroy() {
+	if d == nil || d.hwnd == 0 {
+		return
+	}
+	forceForegroundWindow(d.hwnd)
+	modalSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
+		swpNoMove|swpNoSize|swpShowWindow)
+}
+
+// 测试与布局用的少量 Win32 查询过程（懒加载，避免污染生产符号表）。
+var (
+	modalGetWindow     = user32.NewProc("GetWindow")
+	modalGetForeground = user32.NewProc("GetForegroundWindow")
+)
+
+var modalIsWindowEnabled = user32.NewProc("IsWindowEnabled")
+
+// isWindowEnabledTest 断言主窗是否处于 enabled 状态。
+func isWindowEnabledTest(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	on, _, _ := modalIsWindowEnabled.Call(hwnd)
+	return on != 0
 }

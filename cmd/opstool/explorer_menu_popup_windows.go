@@ -564,8 +564,9 @@ func (d *nativeWindow) explorerSubChoose(index int) {
 	if index < 0 || index >= len(m.subItems) || m.subItems[index].sep || m.subItems[index].disabled {
 		return
 	}
+	// 子菜单也走"先关菜单、再异步执行"的统一派发。
 	m.items = m.subItems
-	d.explorerMenuChoose(index)
+	d.explorerMenuDispatch(index)
 }
 
 // openContextMenu 统一入口：关闭其它浮层后弹出通用单行菜单。

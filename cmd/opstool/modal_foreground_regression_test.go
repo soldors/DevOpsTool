@@ -1,0 +1,241 @@
+package main
+
+// modal_foreground_regression_test.go · 弹窗关闭后主窗必须保持前台/使能。
+//
+// 复现场景：外部顶层程序窗口在 OpsTool 下方（Z 序更低），从对象树右键打开的
+// 模态窗关闭瞬间，Windows 会把前台交给 Z 序下一个候选（外部窗口），导致
+// OpsTool 主窗"沉底"。本测试用真实 HWND 断言关闭后 GetForegroundWindow()
+// 仍是主窗，且主窗保持 enabled。
+
+import (
+	"testing"
+
+	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core/browse"
+)
+
+// createExternalTopWindow 创建一个"外部程序"顶层窗口，用于模拟被抢前台的场景。
+func createExternalTopWindow(t *testing.T, title string) uintptr {
+	t.Helper()
+	instance := wapi.GetModuleHandleW("")
+	hwnd := wapi.CreateWindowEx(0, "STATIC", title, 0x00CF0000, // WS_OVERLAPPEDWINDOW
+		40, 40, 420, 260, 0, 0, instance, 0)
+	if hwnd == 0 {
+		t.Skip("cannot create external window")
+	}
+	t.Cleanup(func() {
+		if destroyWindowW != nil {
+			destroyWindowW.Call(hwnd)
+		}
+	})
+	return hwnd
+}
+
+func modalRootOwnerIsMainWindow(t *testing.T, d *nativeWindow) {
+	t.Helper()
+	owner := d.modalOwnerHWND()
+	if owner == 0 {
+		t.Fatal("modal owner must not be 0")
+	}
+	if owner != d.hwnd {
+		t.Fatalf("modal owner %#x must be root main window %#x", owner, d.hwnd)
+	}
+	if d.modal.hwnd == 0 {
+		t.Fatal("dialog hwnd missing")
+	}
+	if got, _, _ := modalGetWindow.Call(d.modal.hwnd, 4 /*GW_OWNER*/); got != d.hwnd {
+		t.Fatalf("dialog GW_OWNER=%#x want main %#x", got, d.hwnd)
+	}
+	if d.modal.backdrop != 0 {
+		if got, _, _ := modalGetWindow.Call(d.modal.backdrop, 4); got != d.hwnd {
+			t.Fatalf("backdrop GW_OWNER=%#x want main %#x", got, d.hwnd)
+		}
+	}
+}
+
+// 关闭对象树右键触发的「重命名表」弹窗后，主窗必须仍是前台且 enabled。
+func TestModalCloseKeepsMainForeground(t *testing.T) {
+	d, s := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.dpi = 96
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+	wapi.SetWindowPos(d.hwnd, 0, 120, 120, 1000, 720, 0x0004)
+
+	external := createExternalTopWindow(t, "外部程序窗口")
+	// 外部窗口先取得前台，再把主窗拉回前台 → 主窗在上，外部窗口在其下方。
+	wapi.SetForegroundWindow(external)
+	wapi.SetForegroundWindow(d.hwnd)
+	if !isWindowEnabledTest(d.hwnd) {
+		t.Fatal("main window should be enabled before opening modal")
+	}
+
+	s.explorer.nodes = map[string]*explorerNode{}
+	n := &explorerNode{id: "t1", asset: s.assetID, label: "biz_visit_info",
+		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Name: "biz_visit_info", Schema: "dbo", Database: "db"}}
+	s.explorer.nodes[n.id] = n
+
+	d.showModal(modalInput, "重命名表", "scope", "biz_visit_info", "", false, "preview", "", "执行重命名", nil)
+	if !d.modal.open {
+		t.Skip("modal unavailable in this environment")
+	}
+	// 打开后：owner 必须是根主窗；主窗被 disable（模态语义）。
+	modalRootOwnerIsMainWindow(t, d)
+
+	d.closeModal()
+
+	if fg, _, _ := modalGetForeground.Call(); fg != d.hwnd {
+		t.Fatalf("after close, foreground=%#x want main=%#x（主窗沉底）", fg, d.hwnd)
+	}
+	if !isWindowEnabledTest(d.hwnd) {
+		t.Fatal("main window must be enabled after modal close")
+	}
+	if alive, _, _ := modalIsWindow.Call(d.hwnd); alive == 0 {
+		t.Fatal("main window destroyed unexpectedly")
+	}
+	_ = external
+}
+
+// 连接弹窗（对象树「编辑连接」路径）关闭后同样不得沉底。
+func TestConnModalCloseKeepsMainForeground(t *testing.T) {
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.dpi = 96
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+	wapi.SetWindowPos(d.hwnd, 0, 120, 120, 1000, 860, 0x0004)
+
+	external := createExternalTopWindow(t, "外部程序窗口 2")
+	wapi.SetForegroundWindow(external)
+	wapi.SetForegroundWindow(d.hwnd)
+
+	cd := newConnDialog()
+	cd.live = true
+	d.conn = cd
+	d.openConnModalFrame(cd)
+	if d.modal.kind != modalConn {
+		t.Skip("conn modal unavailable")
+	}
+	modalRootOwnerIsMainWindow(t, d)
+	d.closeModal()
+
+	if fg, _, _ := modalGetForeground.Call(); fg != d.hwnd {
+		t.Fatalf("after conn modal close, foreground=%#x want %#x（主窗沉底）", fg, d.hwnd)
+	}
+	if !isWindowEnabledTest(d.hwnd) {
+		t.Fatal("main window must be enabled after conn modal close")
+	}
+	_ = external
+}
+
+// 筛选对象弹窗（对象树右键）关闭后同样不得沉底。
+func TestScopeFilterModalCloseKeepsMainForeground(t *testing.T) {
+	d, s := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.dpi = 96
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+	wapi.SetWindowPos(d.hwnd, 0, 120, 120, 1000, 800, 0x0004)
+
+	external := createExternalTopWindow(t, "外部程序窗口 3")
+	wapi.SetForegroundWindow(external)
+	wapi.SetForegroundWindow(d.hwnd)
+
+	s.explorer.nodes = map[string]*explorerNode{}
+	db := &explorerNode{id: "db1", asset: s.assetID, label: "IcsHis6",
+		entry: browse.ExplorerEntry{Kind: browse.ExplorerDatabase, Name: "IcsHis6"}}
+	s.explorer.nodes[db.id] = db
+	d.openScopeFilter(s, db)
+	if d.modal.kind != modalScopeFilter {
+		t.Skip("scope modal unavailable")
+	}
+	modalRootOwnerIsMainWindow(t, d)
+	d.closeModal()
+
+	if fg, _, _ := modalGetForeground.Call(); fg != d.hwnd {
+		t.Fatalf("after scope modal close, foreground=%#x want %#x（主窗沉底）", fg, d.hwnd)
+	}
+	if !isWindowEnabledTest(d.hwnd) {
+		t.Fatal("main window must be enabled after scope modal close")
+	}
+	_ = external
+}
+
+// 关闭顺序铁律：enable-main / activate-main 必须在 destroy-dialog 之前。
+func TestCloseModalOrderStrict(t *testing.T) {
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.dpi = 96
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+
+	d.showModal(modalInput, "新建表", "scope", "t", "", false, "", "", "创建", nil)
+	if !d.modal.open {
+		t.Skip("modal unavailable")
+	}
+	modalCloseResetOrder()
+	d.closeModal()
+	steps := modalCloseSteps()
+	pos := func(name string) int {
+		for i, s := range steps {
+			if s == name {
+				return i
+			}
+		}
+		return -1
+	}
+	for _, must := range []string{"enable-main", "activate-main", "raise-main", "destroy-dialog", "destroy-backdrop", "restore-focus"} {
+		if pos(must) < 0 {
+			t.Fatalf("missing close step %q in %v", must, steps)
+		}
+	}
+	if pos("enable-main") > pos("destroy-dialog") {
+		t.Fatalf("EnableWindow must precede destroy: %v", steps)
+	}
+	if pos("activate-main") > pos("destroy-dialog") {
+		t.Fatalf("activate/foreground must precede destroy: %v", steps)
+	}
+	if pos("rise-main") > pos("destroy-dialog") {
+		t.Fatalf("raise must precede destroy: %v", steps)
+	}
+	if pos("destroy-dialog") > pos("destroy-backdrop") {
+		t.Fatalf("dialog must be destroyed before backdrop: %v", steps)
+	}
+}
+
+// 右键菜单动作必须异步派发：同步栈内不得在菜单未销毁时执行动作。
+func TestMenuActionDispatchedAsync(t *testing.T) {
+	d, s := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+	s.explorer.nodes = map[string]*explorerNode{}
+	n := &explorerNode{id: "t1", asset: s.assetID, label: "orders",
+		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Name: "orders", Schema: "dbo", Database: "db"}}
+	s.explorer.nodes[n.id] = n
+
+	ran := 0
+	items := []explorerMenuEntry{
+		{label: "重命名…", kind: "rename-table", icon: menuIconEdit},
+	}
+	d.explorerMenu = explorerMenuState{
+		open: true, items: items, nodeID: n.id, assetID: s.assetID, session: s.id,
+		subParent: -1, hover: -1, focus: -1,
+		onChoose: func(kind string) { ran++ },
+	}
+	d.explorerMenuDispatch(0)
+	if ran != 0 {
+		t.Fatal("menu action must not run synchronously inside menu stack")
+	}
+	// 下一拍执行。
+	d.drainPending()
+	if ran != 1 {
+		t.Fatalf("menu action should run exactly once on the next tick, got %d", ran)
+	}
+}
