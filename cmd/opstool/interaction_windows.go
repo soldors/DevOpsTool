@@ -506,6 +506,26 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		return
 	}
 	delta := int16(wParam >> 16)
+	// G-TC-M2：下载任务中心滚动（指针在详情列→详情；否则→列表行）。
+	if d.app.module == moduleSSH && d.app.ssh.downloadsOpen && d.windowHover.active {
+		s := &d.app.ssh
+		if s.downloadsDetailLimit > 0 && inside(d.taskCenterDetailHitRect, d.windowHover.x, d.windowHover.y) {
+			next := max(0, min(s.downloadsDetailLimit, s.downloadsDetailScroll-int32(delta)*d.px(60)/120))
+			if next != s.downloadsDetailScroll {
+				s.downloadsDetailScroll = next
+				invalidateRegion(d.hwnd, &d.taskCenterHitRect)
+			}
+			return
+		}
+		if inside(d.taskCenterHitRect, d.windowHover.x, d.windowHover.y) {
+			next := max(0, s.downloadsScroll-int(delta)/40)
+			if next != s.downloadsScroll {
+				s.downloadsScroll = next
+				invalidateRegion(d.hwnd, &d.taskCenterHitRect)
+			}
+			return
+		}
+	}
 	if d.app.module == moduleAssets && d.windowHover.active {
 		area := d.assetCardsRect(d.layout.workArea)
 		if inside(area, d.windowHover.x, d.windowHover.y) {
@@ -705,11 +725,15 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "ssh-input":
 				d.sshInputSubmit()
 				return true
-			case "ssh-toggle", "sftp-toggle", "sftp-download":
+			case "ssh-toggle", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
 					(d.live == nil || d.sshLive != nil) {
-					if sess := ssh.activeSession(); sess != nil && (r.action.kind != "sftp-download" || sess.sftpOpen) {
+					if r.action.kind != "sftp-download" {
+						d.dispatch(r.action)
+						return true
+					}
+					if sess := ssh.activeSession(); sess != nil && sess.sftpOpen {
 						d.dispatch(r.action)
 						return true
 					}
@@ -811,6 +835,17 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		}
 		if d.app.module == moduleAudit && d.app.audit.detailOpen {
 			d.auditDetailClose(true)
+			return true
+		}
+		// G-TC-M2：任务详情 Esc 优先关详情，再收起面板。
+		if d.app.module == moduleSSH && d.app.ssh.downloadsOpen {
+			if d.app.ssh.downloadsSel >= 0 {
+				d.app.ssh.downloadsSel = -1
+				d.invalidate()
+				return true
+			}
+			d.app.ssh.downloadsOpen = false
+			d.invalidate()
 			return true
 		}
 		// D53：内联模态优先响应 Esc（取消主机指纹确认/关闭变更阻断），焦点回到发起处。
@@ -1687,6 +1722,34 @@ func (d *nativeWindow) dispatch(a action) {
 			}
 		}
 		d.invalidate()
+	case "taskcenter-toggle":
+		// G-TC-M2：下载任务中心开合（只读、零拨号）。
+		s := &d.app.ssh
+		s.downloadsOpen = !s.downloadsOpen
+		s.downloadsSel = -1
+		s.downloadsScroll = 0
+		s.downloadsDetailScroll = 0
+		d.invalidate()
+	case "dl-row":
+		// G-TC-M2：行点击选中本帧快照中的任务并打开详情。
+		s := &d.app.ssh
+		if a.n >= 0 && a.n < len(s.downloadsRows) {
+			s.downloadsSel = a.n
+			s.downloadsDetailScroll = 0
+		}
+		d.invalidate()
+	case "taskcenter-detail-close":
+		d.app.ssh.downloadsSel = -1
+		d.invalidate()
+	case "dl-cancel":
+		// G-TC-M3：取消只作用于当前在途尝试（重复点击幂等）。
+		d.cancelSelectedTask()
+	case "dl-retry":
+		// G-TC-M3：显式重试（资产/身份/凭据复核后按冻结 spec 执行）。
+		d.retryTaskFromCenter()
+	case "dl-reconfirm":
+		// G-TC-M3：目标冲突 → 展示实际目标并确认 → ReconfirmOverwrite。
+		d.reconfirmTaskFromCenter()
 	case "sftp-up":
 		if sess := d.app.ssh.activeSession(); sess != nil {
 			if i := lastSlash(sess.sftpPath); i > 0 {

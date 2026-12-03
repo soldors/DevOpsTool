@@ -26,7 +26,7 @@ func v708Live(t *testing.T) (*nativeWindow, *liveWorkbench) {
 	if err := d.initLive(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d.live.close() }) // 释放 history.jsonl 等句柄，避免 TempDir 清理失败
+	t.Cleanup(func() { d.closeLiveBoth() }) // 释放 history.jsonl 等句柄，避免 TempDir 清理失败
 	return d, d.live
 }
 

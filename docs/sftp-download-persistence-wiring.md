@@ -77,3 +77,38 @@ go test ./internal/adapters/ssh -run 'TestTaskStore|TestPersistentManager|TestM1
 go test ./internal/adapters/ssh -count=1
 go vet ./...
 ```
+
+## 7. 下载任务中心接线（G-TC-M1/M2）
+
+- 生产入口 `startDownload` → `sshLive.downloadTask`：另存为/取消/覆盖
+  确认保留，归属复核（会话代次+目录代次+路径）通过后用
+  `DownloadTask` 登记并启动；`sftpTransfer.taskID` 与 `transferOwner.taskID`
+  承载 TaskID/TransferID 关联。
+- 任务库位于应用数据目录 `sftp-downloads`；初始化失败（含单写者冲突）
+  → `sshLive.taskCenterErr`：下载入口明确提示并阻止本次传输，SSH 终端
+  与远端目录浏览独立可用。
+- 生命周期：`openSSHLive` 打开、`sshLive.close()` 释放写者锁（生产与
+  测试清理共用 `closeLiveBoth`）；关闭后重开离线读回任务、顺序与尝试链。
+- 只读投影：`mgr.TaskView(taskID)` / `mgr.TaskViews()`（按 Seq 升序），
+  脱敏 DTO（状态中文说明、尝试链、审计状态、在途 TransferID、恢复材料
+  提示）；任务中心列表/详情零拨号，重启后只查本地记录。
+- 持久任务的审计走 `AttachAudit` 单一路径（桌面侧包装 `RecordForSFTPAsset
+  + RecordOnce`，资产/环境按登记主机归属）；事件分发对 taskID 非空的
+  传输跳过旧审计写入，避免双写。
+
+## 8. 联审修复（G-TC-FIX1–3）
+
+- FIX1：`sshHostForTask` 冻结资产 ID 严格匹配——原 ID 缺失即拒绝重试
+  （同地址/同用户名新资产不得接管），归属不明确拒绝；无资产 ID 的历史
+  记录保留 host:port:user 兼容匹配。拒绝发生在解析凭据/拨号/新尝试登记
+  之前。
+- FIX2：覆盖授权绑定用户确认时看到的文件——桌面在确认弹框前用
+  `ssh.FingerprintTarget` 读取指纹；首次下载经
+  `downloadTaskWithFingerprint`（内核提交前复核），重新确认经
+  `ReconfirmOverwriteConfirmed`（确认期间内容变化/被替换/由无到有/无法
+  核验 → 保留原授权与现有文件，提示重新确认）。
+  `ReconfirmOverwrite(taskID)` 保留为内核直接重绑入口（调用方自行确认）。
+- FIX3：登记时冻结审计环境归属（`TransferTaskSpec.Environment` 随 spec
+  持久化）；即时审计与冷重开补写均依据该归属，不依赖 UI 主机清单，也不
+  随主机编辑改写历史。缺少环境证据的旧记录保留待对账并返回明确原因
+  （审计模型无未知环境值，不默认记为测试环境）。

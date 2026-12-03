@@ -724,13 +724,13 @@ func TestNV31G5AuditCopySummaryMasked(t *testing.T) {
 		t.Fatalf("审计记录 %+v", recs)
 	}
 	// G100：先关闭旧写者再重开（单写者策略）。
-	d.live.close()
+	d.closeLiveBoth()
 	d2 := makeAnchorWindow()
 	d2.paintHover = &hoverState{}
 	if err := d2.initLive(d.liveDataDir); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d2.live.close() })
+	t.Cleanup(func() { d2.closeLiveBoth() })
 	if got := len(d2.app.history); got != len(recs) {
 		t.Fatalf("重开后审计条数 %d ≠ 文件 %d", got, len(recs))
 	}
@@ -1183,7 +1183,7 @@ func TestNV31G9SSHBridgeInitFailureRecovery(t *testing.T) {
 	// 其它模块仍可用（审计/资产数据目录共享）。
 	d.app.module = moduleAudit
 	if d.live != nil {
-		d.live.close()
+		d.closeLiveBoth()
 	}
 	// 重建有效信任存储 → 重开恢复。
 	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
@@ -1193,7 +1193,7 @@ func TestNV31G9SSHBridgeInitFailureRecovery(t *testing.T) {
 	if err := d2win.initLive(dir); err != nil {
 		t.Fatalf("重建后重开失败: %v", err)
 	}
-	t.Cleanup(func() { d2win.live.close() })
+	t.Cleanup(func() { d2win.closeLiveBoth() })
 	if d2win.sshLive == nil {
 		// 深挖：直接重试 openSSHLive 拿真实错误。
 		hist2, _ := audit.Open(filepath.Join(dir, "history.jsonl"))
@@ -1482,7 +1482,7 @@ func TestNV31G10BrokenSSHConfigIsolation(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if d.live != nil {
-			d.live.close()
+			d.closeLiveBoth()
 		}
 	})
 	// SSH 撤下（门禁语义）。
@@ -1510,7 +1510,7 @@ func TestNV31G10BrokenSSHConfigIsolation(t *testing.T) {
 	// 恢复信任库 → 重开 → SSH 动作恢复 + 连接本地测试主机。
 	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
 	// 单写者策略：重开前先关闭旧工作台，释放审计写者锁。
-	d.live.close()
+	d.closeLiveBoth()
 	d.live = nil
 	d2 := makeAnchorWindow()
 	d2.paintHover = &hoverState{}
@@ -1520,7 +1520,7 @@ func TestNV31G10BrokenSSHConfigIsolation(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if d2win := d2; d2win != nil && d2win.live != nil {
-			d2win.live.close()
+			d2win.closeLiveBoth()
 		}
 	})
 	if d2.sshLive == nil {
@@ -1681,7 +1681,7 @@ func TestNV31G6BrokenSSHHealthyModules(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if d.live != nil {
-			d.live.close()
+			d.closeLiveBoth()
 		}
 	})
 	area := v5WorkArea(1000, 720)
@@ -1710,7 +1710,7 @@ func TestNV31G6BrokenSSHHealthyModules(t *testing.T) {
 	t.Log("G6 SSH 撤下 + 健康 API 回环发送 200")
 	os.WriteFile(filepath.Join(dir, "ssh_trust.json"), []byte("{\"version\":1,\"records\":[]}"), 0600)
 	// 单写者策略：冷启动前先关闭旧工作台，释放审计写者锁。
-	d.live.close()
+	d.closeLiveBoth()
 	d.live = nil
 	d2 := makeAnchorWindow()
 	d2.paintHover = &hoverState{}
@@ -1720,7 +1720,7 @@ func TestNV31G6BrokenSSHHealthyModules(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if d2.live != nil {
-			d2.live.close()
+			d2.closeLiveBoth()
 		}
 	})
 	if d2.sshLive == nil {
@@ -2840,7 +2840,7 @@ func TestNV31G4InFlightCancelTabSwitchRetry(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if d.live != nil {
-			d.live.close()
+			d.closeLiveBoth()
 		}
 	})
 	a := &d.app.api
@@ -3001,7 +3001,7 @@ func TestNV31G7AuditFilterDetailCopy(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if d.live != nil {
-			d.live.close()
+			d.closeLiveBoth()
 		}
 	})
 	area := v5WorkArea(1000, 720)
@@ -3215,7 +3215,7 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if d.live != nil {
-			d.live.close()
+			d.closeLiveBoth()
 		}
 	})
 	if err := d.live.creds.Put("cred://ssh/g59", credentials.KindUserPass, map[string]string{"username": "ops", "password": "secret"}); err != nil {
@@ -3270,7 +3270,7 @@ func TestNV31G59CloseAuditTempFiles(t *testing.T) {
 		t.Fatal("关停后 API 运行表未清空")
 	}
 	// 消息循环退出后后端服务收尾：关闭审计写者锁，再从同一根目录重开验证。
-	d.live.close()
+	d.closeLiveBoth()
 	d.live = nil
 	// 重开审计：按 TransferID/RequestID 断言。
 	histPath := filepath.Join(root, "history.jsonl")
