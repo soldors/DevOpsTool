@@ -47,7 +47,7 @@ func TestD28DualDataDirIsolation(t *testing.T) {
 			if d.sshLive != nil {
 				d.sshLive.close()
 			}
-			d.live.close()
+			d.closeLiveBoth()
 			d.live = nil
 			d.painter.release()
 		}

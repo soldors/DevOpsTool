@@ -18,6 +18,7 @@ import (
 	"github.com/twgh/xcgui/wapi/wutil"
 	"golang.org/x/sys/windows"
 
+	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/export"
 	"opstool/internal/core/sqltext"
@@ -580,6 +581,20 @@ func (d *nativeWindow) confirmDownloadOverwrite() bool {
 
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------
 
+// reviewBeforeFingerprint 由测试注入的时点探针（生产恒为 nil）：在指纹
+// 读取前插入确定性动作（如移除目标），用于复现"检查存在后、读取指纹前
+// 目标消失"的竞争。
+var reviewBeforeFingerprint func(string)
+
+// fingerprintWithReviewProbe 与 ssh.FingerprintTarget 相同，先执行测试
+// 注入的时点探针。
+func fingerprintWithReviewProbe(path string) (string, error) {
+	if reviewBeforeFingerprint != nil {
+		reviewBeforeFingerprint(path)
+	}
+	return ssh.FingerprintTarget(path)
+}
+
 func (d *nativeWindow) startDownload(name string) {
 	sess := d.app.ssh.activeSession()
 	if d.downloadDialogOpen || sess == nil || (sess.sftpTrans != nil && sess.sftpTrans.pending) {
@@ -604,6 +619,13 @@ func (d *nativeWindow) startDownload(name string) {
 			d.invalidate()
 			return
 		}
+		// G-TC-M1：持久任务存储不可用（初始化失败/单写者冲突）→ 明确
+		// 提示并阻止本次传输；SSH 终端与目录浏览保持独立可用。
+		if d.sshLive.taskCenterErr != nil {
+			d.setToast("下载任务存储不可用，已阻止下载：" + sshErrText(d.sshLive.taskCenterErr))
+			d.invalidate()
+			return
+		}
 		remote := strings.TrimRight(directory, "/") + "/" + name
 		// D70：用户先经原生另存为选择目标并确认；取消不发起下载。
 		localPath := d.saveAnyFileDialog("下载文件 "+name, name)
@@ -616,13 +638,34 @@ func (d *nativeWindow) startDownload(name string) {
 			return
 		}
 		overwrite := false
+		var confirmedFingerprintAtConfirm string
 		_, statErr := os.Lstat(localPath)
 		switch {
 		case statErr == nil:
+			// G-TC-FIX2/联审三轮：覆盖已存在文件按三种情况区分——
+			//   1) 成功取得指纹：确认后携带指纹提交，内核提交前复核一致
+			//      才放行（确认期间变化 → 冲突拒绝）；
+			//   2) 无法核验（独占占用等）：仍展示确认弹框，用户批准后
+			//      阻止本次覆盖提交——不把无指纹的覆盖请求交给内核自动
+			//      补绑；界面保留 pending=false 的失败状态，提示原文件
+			//      未改动，目标可读后需重新确认；
+			//   3) 目标不存在：走无覆盖原子路径（出现即冲突拒绝）。
+			confirmedFingerprint, fpErr := fingerprintWithReviewProbe(localPath)
 			if !d.confirmDownloadOverwrite() {
 				return
 			}
+			// 联审四轮：读取报错与空指纹（检查后、读取前目标消失）统一
+			// 视为本次无法核验——用户批准后拦截提交，不登记下载尝试，
+			// 不把无指纹的覆盖请求交给内核自动补绑。
+			if fpErr != nil || confirmedFingerprint == "" {
+				sess.sftpTrans = &sftpTransfer{name: name, localPath: localPath,
+					err: "无法核验目标文件状态，已阻止下载，原文件未改动（目标可读后请重新确认覆盖）"}
+				d.setToast(sess.sftpTrans.err)
+				d.invalidate()
+				return
+			}
 			overwrite = true
+			confirmedFingerprintAtConfirm = confirmedFingerprint
 		case !errors.Is(statErr, os.ErrNotExist):
 			d.setToast("无法检查本地目标文件")
 			d.invalidate()
@@ -631,13 +674,21 @@ func (d *nativeWindow) startDownload(name string) {
 		if !stillCurrent() || sess.status != sshConnected {
 			return
 		}
+		// G-TC-M1：归属复核通过后登记持久任务并启动（TaskID/TransferID
+		// 关联界面事件；持久化失败明确显示并阻止）。G-TC-FIX2：覆盖授权
+		// 携带确认时读取的指纹，内核提交前复核。
 		sess.sftpTrans = &sftpTransfer{name: name, pending: true, localPath: localPath}
-		if _, err := d.sshLive.download(sess, host, remote, localPath, overwrite); err != nil {
+		id, taskID, err := d.sshLive.downloadTaskWithFingerprint(sess, host, remote, localPath,
+			overwrite, confirmedFingerprintAtConfirm)
+		if err != nil {
 			sess.sftpTrans.pending = false
 			sess.sftpTrans.err = sshErrText(err)
+			d.setToast("无法开始下载：" + sshErrText(err))
 			d.invalidate()
 			return
 		}
+		sess.sftpTrans.id = id
+		sess.sftpTrans.taskID = taskID
 		d.setToast("开始下载 " + name)
 		d.invalidate()
 		return

@@ -17,7 +17,7 @@ func TestWorkbenchStartsWithoutExampleData(t *testing.T) {
 	if err := d.initLive(dir); err != nil {
 		t.Fatal(err)
 	}
-	defer d.live.close()
+	defer d.closeLiveBoth()
 	if d.sshLive != nil {
 		defer d.sshLive.close()
 	}
@@ -101,7 +101,7 @@ func TestWorkbenchOmitsLegacyExamplesAndPreservesSavedConfiguration(t *testing.T
 			if err := d.initLive(dir); err != nil {
 				t.Fatal(err)
 			}
-			defer d.live.close()
+			defer d.closeLiveBoth()
 			if d.sshLive != nil {
 				defer d.sshLive.close()
 			}

@@ -172,13 +172,16 @@ type nativeWindow struct {
 	sshLive            *sshLive       // D63 -live SSH/SFTP 桥
 	sshPendingToken    map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
 	sshHostsErr        error
-	liveDataDir        string // -live 数据目录（SSH 主机持久化）
-	focusAfterPaint    action
-	objectSearch       objectSearchField
-	apiURL             apiURLGeometry
-	connPicker         connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
-	find               findState       // V605 编辑器轻量查找
-	sqlHistory         sqlHistoryState // D1 SQL 执行历史只读详情（ui_v16_sql_historydetail）
+	// G-TC-M2：任务中心本帧命中矩形（滚轮路由；绘制时回填）。
+	taskCenterHitRect       wapi.RECT
+	taskCenterDetailHitRect wapi.RECT
+	liveDataDir             string // -live 数据目录（SSH 主机持久化）
+	focusAfterPaint         action
+	objectSearch            objectSearchField
+	apiURL                  apiURLGeometry
+	connPicker              connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
+	find                    findState       // V605 编辑器轻量查找
+	sqlHistory              sqlHistoryState // D1 SQL 执行历史只读详情（ui_v16_sql_historydetail）
 
 	// 交互状态
 	focusIndex          int
@@ -195,22 +198,23 @@ type nativeWindow struct {
 	toastTicks          int
 
 	// 自检（保留 Demo 路径）
-	started                  time.Time
-	probeFn                  func()
-	probe                    probeResult
-	ready                    bool
-	closePending             bool
-	downloadDialogOpen       bool
-	downloadDialogTarget     func(title, defaultName string) string
-	downloadConfirmOverwrite func() bool
-	smoke                    bool
-	smokePassed              bool
-	maximized                bool
-	active                   bool
-	explorerV4               bool
-	eventMu                  sync.Mutex
-	pending                  []func()
-	closed                   bool
+	started                   time.Time
+	probeFn                   func()
+	probe                     probeResult
+	ready                     bool
+	closePending              bool
+	downloadDialogOpen        bool
+	downloadDialogTarget      func(title, defaultName string) string
+	downloadConfirmOverwrite  func() bool
+	reconfirmOverwriteConfirm func() bool // G-TC-M3：重新确认覆盖对话框（测试注入）
+	smoke                     bool
+	smokePassed               bool
+	maximized                 bool
+	active                    bool
+	explorerV4                bool
+	eventMu                   sync.Mutex
+	pending                   []func()
+	closed                    bool
 
 	// D22 重绘诊断计数（仅 OPS_DEBUG_PAINT 时输出）。
 	paintCount   int64

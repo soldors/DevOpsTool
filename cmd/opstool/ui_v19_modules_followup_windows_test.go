@@ -101,7 +101,7 @@ func TestNV19G9SSHBridgeInitFailureRecovery(t *testing.T) {
 	d := useSSHPage()
 	if d.sshLive != nil {
 		d.sshLive.close()
-		d.live.close()
+		d.closeLiveBoth()
 		t.Fatal("corrupt trust file unexpectedly initialized the SSH bridge")
 	}
 	area := v5WorkArea(1000, 720)
@@ -115,7 +115,7 @@ func TestNV19G9SSHBridgeInitFailureRecovery(t *testing.T) {
 	d.app.module = moduleSSH
 	d.hits.reset()
 	d.paintSSH(0, area)
-	d.live.close()
+	d.closeLiveBoth()
 	if len(nightHits(d)["ssh-host"]) != 0 || len(nightHits(d)["ssh-toggle"]) != 0 {
 		t.Fatal("live window without a bridge exposed SSH actions")
 	}
