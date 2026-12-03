@@ -135,6 +135,7 @@ func (d *nativeWindow) explorerAsset(s *session, assetID string) {
 	// 绝不改写当前标签的执行连接/库，也不触发状态栏重绘。
 	d.explorerSelectedNode = tabContext{ConnID: assetID, Database: record.Database, Schema: ""}
 	e.selected = rootID
+	d.followInspectorNode(s, root)
 	d.toggleExplorerNode(s, root)
 }
 

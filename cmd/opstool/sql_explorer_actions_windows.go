@@ -87,6 +87,9 @@ func (d *nativeWindow) explorerAction(a action) {
 				sess.explorer.selected = n.id
 				d.rememberNodeContext(sess, n)
 			}
+			if a.kind == "explorer-node" || a.kind == "explorer-select" {
+				d.followInspectorNode(sess, n)
+			}
 			if a.kind == "explorer-node" || a.kind == "explorer-open" ||
 				a.kind == "explorer-expand" || a.kind == "explorer-collapse" {
 				d.toggleExplorerNode(sess, n)
@@ -111,6 +114,7 @@ func (d *nativeWindow) explorerAction(a action) {
 			}
 			sess.explorer.selected = rootID
 			d.explorerSelectedNode = tabContext{ConnID: a.a, Database: db}
+			d.followInspectorNode(sess, root)
 			if d.live == nil {
 				root.open = true
 			} else {
@@ -252,8 +256,10 @@ func (d *nativeWindow) explorerAction(a action) {
 		// 任何节点点击都先更新选中上下文（连接/库/Schema），再决定展开/预览。
 		if !collapsing {
 			d.v4SelectNode(s, a.a)
+		} else {
+			d.followInspectorNode(s, n)
 		}
-		if explorerIsRelation(n) {
+		if explorerIsRelation(n) && !d.app.inspector {
 			d.inspectExplorerRelation(s, n, false)
 		}
 		if n.request.Kind != "" || len(n.children) > 0 {
@@ -524,7 +530,9 @@ func explorerIsRelation(n *explorerNode) bool {
 }
 
 func (d *nativeWindow) inspectExplorerRelation(s *session, n *explorerNode, execute bool) {
-	d.inspectorDB = ""
+	if !inspectorHasRelation(s, n) {
+		s.catalog.columns, s.catalog.columnDetails, s.catalog.columnTotal = nil, nil, 0
+	}
 	d.inspectorExtra = nil
 	e := n.entry
 	s.browse, s.objectAsset, s.object, s.objectKind = n.asset, n.asset, e.Name, e.RelationKind

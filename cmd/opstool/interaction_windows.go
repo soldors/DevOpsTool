@@ -369,6 +369,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 				s.view.selRow, s.view.selCol = r.action.n, col
 				s.view.selected = r.action.n
 				s.view.selSnapshot = s.result
+				d.followInspectorResult()
 				d.beginGridSelection(s)
 				d.gridFocused = true
 				// 表格获得键盘焦点：重绘后按命中身份恢复选中单元格，
@@ -529,6 +530,9 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		x, y := d.windowHover.x, d.windowHover.y
 		if d.connPicker.open && inside(l.connPicker, x, y) {
 			d.connPickerShift(-int(delta) / 120)
+		} else if l.inspectorOn && inside(l.inspector, x, y) {
+			d.scrollInspector(-int32(delta) * d.px(96) / 120)
+			return
 		} else if inside(l.sidebar, x, y) {
 			if s := d.app.currentSession(); d.explorerV4 && s != nil {
 				e := &s.explorer
@@ -576,11 +580,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	}
 	if ctrlDown() && wParam == 0x42 { // Ctrl+B / Ctrl+Shift+B
 		if shiftDown() {
-			d.app.inspector = !d.app.inspector
+			d.toggleInspector()
 		} else {
 			d.explorerCollapsed = !d.explorerCollapsed
+			d.relayout()
 		}
-		d.relayout()
 		d.saveUIConfig()
 		return true
 	}
@@ -1157,6 +1161,7 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "object":
 		if s := d.app.currentSession(); s != nil {
+			d.clearInspectorSelection()
 			s.object = a.b
 			s.objectAsset = a.a
 			s.objectKind = browse.ObjectTable
@@ -1211,6 +1216,7 @@ func (d *nativeWindow) dispatch(a action) {
 				s.view.selRow, s.view.selCol = a.n, col
 				s.view.selected = a.n
 				s.view.selSnapshot = s.result
+				d.followInspectorResult()
 				d.invalidate()
 			}
 		}
@@ -1261,6 +1267,7 @@ func (d *nativeWindow) dispatch(a action) {
 				s.view.selAnchorCol = 0
 			}
 			s.view.selSnapshot = s.result
+			d.followInspectorResult()
 			d.invalidate()
 		}
 	case "grid-vscroll", "grid-hscroll":
@@ -1359,19 +1366,12 @@ func (d *nativeWindow) dispatch(a action) {
 	case "empty-snippet":
 		d.openEmptySnippet(a.a)
 		return
-	case "toggle-drawer":
-		d.app.inspector = !d.app.inspector
-		d.relayout()
-		d.invalidate()
+	case "toggle-drawer", "toggle-right":
+		d.toggleInspector()
 		d.saveUIConfig()
 		return
 	case "toggle-sidebar", "toggle-left":
 		d.explorerCollapsed = !d.explorerCollapsed
-		d.relayout()
-		d.saveUIConfig()
-		return
-	case "toggle-right":
-		d.app.inspector = !d.app.inspector
 		d.relayout()
 		d.saveUIConfig()
 		return
@@ -1405,12 +1405,13 @@ func (d *nativeWindow) dispatch(a action) {
 		d.openDependencyTarget(a.a)
 		return
 	case "inspector":
-		if d.app.inspector {
-			d.closeInspector()
-		} else {
-			d.app.inspector = true
-			d.relayout()
-		}
+		d.toggleInspector()
+	case "inspector-object":
+		d.runInspectorObjectAction(a)
+	case "inspector-copy-value":
+		d.copyInspectorValue(a)
+	case "inspector-scroll":
+		d.scrollInspector(int32(a.n) * d.px(160))
 	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search", "api-sidebar-search":
 		// 聚焦文本框
 	case "sort":
@@ -1961,7 +1962,16 @@ func (d *nativeWindow) removeQuerySession(index int) {
 // ---------- 浏览与绑定 ----------
 
 func (d *nativeWindow) closeInspector() {
-	if s := d.app.currentSession(); d.app.module == moduleSQL && s != nil && s.object != "" && s.objectAsset != "" {
+	if s, node := d.inspectedTreeNode(); d.app.module == moduleSQL && node != nil {
+		d.focusAfterPaint = d.explorerHit(s, "explorer-node", node.id)
+		if node.id == explorerRootID(node.asset) {
+			d.focusAfterPaint = act("browse", node.asset, 0)
+			if d.hasSQLExplorer() || s == d.emptyExplorer {
+				d.focusAfterPaint = d.explorerHit(s, "explorer-select-conn", node.asset)
+			}
+		}
+		d.keyboardFocus = true
+	} else if s := d.app.currentSession(); d.app.module == moduleSQL && !d.inspectorSelection.result && s != nil && s.object != "" && s.objectAsset != "" {
 		d.focusAfterPaint = act2("object", s.objectAsset, s.object)
 		if key := s.explorer.inspected; key != "" {
 			d.focusAfterPaint = d.explorerHit(s, "explorer-node", key)
@@ -1982,6 +1992,14 @@ func (d *nativeWindow) browseAsset(id string) {
 	if d.hasSQLExplorer() {
 		d.explorerAsset(s, id)
 		return
+	}
+	if conn := d.app.assetFor(id); d.app.inspector && conn != nil {
+		root := explorerRootID(id)
+		e := s.explorerState()
+		if e.nodes[root] == nil {
+			e.nodes[root] = &explorerNode{id: root, asset: id, label: conn.name}
+		}
+		d.noteExplorerNodeSelected(s, e.nodes[root])
 	}
 	d.cancelLiveBrowse(s)
 	if s.browse == id {
