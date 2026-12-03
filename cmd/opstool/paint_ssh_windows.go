@@ -266,8 +266,22 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	}
 	drawSecondaryButton(dc, p, c, sf, sfLabel, true, d.hoverIn(sf))
 	d.hits.addFocus(sf, act("sftp-toggle", "", 0), sfLabel)
+	// G-TC-M2：下载任务中心开关（只读面板，重启后离线可查）。
+	bx += px(116)
+	tc := box(bx, tb.Top+px(8), px(108), px(28))
+	tcLabel := "下载任务"
+	if s.downloadsOpen {
+		tcLabel = "退出任务"
+	}
+	drawSecondaryButton(dc, p, c, tc, tcLabel, true, d.hoverIn(tc))
+	d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
 
 	term := box(content.Left, content.Top+px(44), content.Right-content.Left, content.Bottom-(content.Top+px(44)))
+	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
+	if s.downloadsOpen {
+		d.paintTaskCenter(dc, box(term.Left+px(12), term.Top+px(8), term.Right-term.Left-px(24), term.Bottom-term.Top-px(20)))
+		return
+	}
 	termRight := term.Right
 	if sess.sftpOpen {
 		drawW := px(300)

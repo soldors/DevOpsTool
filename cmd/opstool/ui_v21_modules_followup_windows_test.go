@@ -196,7 +196,7 @@ func TestNV21G6BrokenSSHHealthyModules(t *testing.T) {
 	}
 	func() {
 		d := open()
-		defer d.live.close()
+		defer d.closeLiveBoth()
 		if d.sshLive != nil {
 			defer d.sshLive.close()
 			t.Fatal("corrupt trust unexpectedly opened the SSH bridge")
@@ -226,7 +226,7 @@ func TestNV21G6BrokenSSHHealthyModules(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopened := open()
-	defer reopened.live.close()
+	defer reopened.closeLiveBoth()
 	if reopened.sshLive == nil {
 		t.Fatal("SSH bridge did not recover")
 	}

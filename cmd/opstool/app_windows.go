@@ -14,6 +14,7 @@ import (
 
 	"github.com/twgh/xcgui/wapi"
 
+	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	coreexec "opstool/internal/core/exec"
@@ -320,7 +321,7 @@ func newWorkbenchState() *appState {
 		inventory:      inventoryState{kind: "all", env: "all"},
 		sessions:       nil,
 		nextID:         1,
-		ssh:            sshState{active: -1, nextID: 1},
+		ssh:            sshState{active: -1, nextID: 1, downloadsSel: -1},
 	}
 }
 
@@ -787,6 +788,14 @@ type sshState struct {
 	hostForm sshHostForm // 新建/编辑主机表单
 	prompt   hostKeyPrompt
 	liveMode bool
+
+	// G-TC-M2 · 下载任务中心（只读，零拨号——列表与详情读内核内存登记）。
+	downloadsOpen         bool
+	downloadsSel          int            // 选中任务（paintedRows 下标；-1 无）
+	downloadsRows         []ssh.TaskView // 本帧列表快照（点击身份）
+	downloadsScroll       int            // 列表滚动偏移（行）
+	downloadsDetailScroll int32          // 详情滚动偏移（逻辑 px）
+	downloadsDetailLimit  int32          // 详情可滚动上限（绘制时回填）
 }
 
 // sshHostForm 是主机表单（D40）。
@@ -818,6 +827,7 @@ type sftpTransfer struct {
 	canceled  bool
 	err       string
 	localPath string
+	taskID    string // G-TC-M1：持久任务身份（空 = 模拟/legacy 下载）
 }
 
 // activeSession 返回当前 SSH 会话。
@@ -829,7 +839,7 @@ func (s *sshState) activeSession() *sshSession {
 }
 
 func newSSHState() sshState {
-	st := sshState{active: 0, nextID: 2}
+	st := sshState{active: 0, nextID: 2, downloadsSel: -1}
 	st.hosts = []sshHost{
 		{id: "worker-staging-01", name: "worker-staging-01", host: "worker.example", port: "22", user: "ops", credRef: "cred://ssh/worker", env: envTest},
 		{id: "bastion-staging", name: "bastion-staging", host: "bastion.example", port: "22", user: "ops", credRef: "cred://ssh/bastion", env: envTest},

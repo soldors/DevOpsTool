@@ -725,13 +725,13 @@ func TestNV18G5AuditCopySummaryMasked(t *testing.T) {
 		t.Fatalf("审计记录 %+v", recs)
 	}
 	// G100：先关闭旧写者再重开（单写者策略）。
-	d.live.close()
+	d.closeLiveBoth()
 	d2 := makeAnchorWindow()
 	d2.paintHover = &hoverState{}
 	if err := d2.initLive(d.liveDataDir); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d2.live.close() })
+	t.Cleanup(func() { d2.closeLiveBoth() })
 	if got := len(d2.app.history); got != len(recs) {
 		t.Fatalf("重开后审计条数 %d ≠ 文件 %d", got, len(recs))
 	}

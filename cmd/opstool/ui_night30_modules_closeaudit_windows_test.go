@@ -64,7 +64,7 @@ func TestNight30G59CloseAuditsLiveTransfers(t *testing.T) {
 		if d.sshLive != nil {
 			d.sshLive.close()
 		}
-		d.live.close()
+		d.closeLiveBoth()
 	}
 	defer func() {
 		if !d.closed {
