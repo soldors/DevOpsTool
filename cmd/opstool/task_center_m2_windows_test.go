@@ -66,6 +66,7 @@ func TestTaskCenterM2ReopenListDetailZeroDial(t *testing.T) {
 	// 重开（无服务器、无会话连接）：打开任务中心 → 列表离线可读。
 	d, sl, _ := newTaskCenterWindow(t, dir)
 	defer sl.close()
+	withTaskCenterPainter(t, d) // 绘制用例需要真实色板
 	if sl.taskCenterErr != nil {
 		t.Fatalf("重开不应失败: %v", sl.taskCenterErr)
 	}
@@ -129,6 +130,7 @@ func TestTaskCenterM2SelectionSurvivesTabSwitch(t *testing.T) {
 
 	d, sl, _ := newTaskCenterWindow(t, dir)
 	defer sl.close()
+	withTaskCenterPainter(t, d)
 	d.app.module = moduleSSH
 	d.app.ssh.sessions = []*sshSession{
 		{id: 1, hostID: "h1", gen: 1, status: sshConnected, sftpOpen: true, sftpPath: "."},

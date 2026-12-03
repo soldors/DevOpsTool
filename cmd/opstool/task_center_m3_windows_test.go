@@ -44,6 +44,7 @@ func TestTaskCenterM3CancelInFlightOnly(t *testing.T) {
 	}
 	dir := t.TempDir()
 	d, sl, _ := newTaskCenterWindow(t, dir)
+	withTaskCenterPainter(t, d)
 	defer sl.close()
 	sess, h := connectTaskCenterFixture(t, d, sl, srv)
 
@@ -98,6 +99,7 @@ func TestTaskCenterM3RetryAfterFailureKeepsTaskID(t *testing.T) {
 	srv.SetSFTPRoot(root)
 	dir := t.TempDir()
 	d, sl, _ := newTaskCenterWindow(t, dir)
+	withTaskCenterPainter(t, d)
 	defer sl.close()
 	sess, h := connectTaskCenterFixture(t, d, sl, srv)
 
@@ -154,6 +156,7 @@ func TestTaskCenterM3RetryBlocksIdentityChangeAndDeletedAsset(t *testing.T) {
 	srv.SetSFTPRoot(root)
 	dir := t.TempDir()
 	d, sl, _ := newTaskCenterWindow(t, dir)
+	withTaskCenterPainter(t, d)
 	defer sl.close()
 	sess, h := connectTaskCenterFixture(t, d, sl, srv)
 
@@ -199,6 +202,7 @@ func TestTaskCenterM3ConflictReconfirmThenRetry(t *testing.T) {
 	srv.SetSFTPRoot(root)
 	dir := t.TempDir()
 	d, sl, _ := newTaskCenterWindow(t, dir)
+	withTaskCenterPainter(t, d)
 	defer sl.close()
 	sess, h := connectTaskCenterFixture(t, d, sl, srv)
 
@@ -269,6 +273,7 @@ func TestTaskCenterM3RetryBlocksUnavailableCredentials(t *testing.T) {
 	srv.SetSFTPRoot(root)
 	dir := t.TempDir()
 	d, sl, _ := newTaskCenterWindow(t, dir)
+	withTaskCenterPainter(t, d)
 	defer sl.close()
 	sess, h := connectTaskCenterFixture(t, d, sl, srv)
 

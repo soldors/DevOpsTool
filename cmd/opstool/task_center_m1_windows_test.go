@@ -21,6 +21,8 @@ import (
 )
 
 // newTaskCenterWindow 构造带持久任务库的窗口与桥（返回审计存储供查询）。
+// painter 仅在需要绘制的测试中构造（withTaskCenterPainter），避免为纯状
+// 态测试创建 GDI 字体族（全套件下降低顶栏像素采样用例的资源压力）。
 func newTaskCenterWindow(t *testing.T, dir string) (*nativeWindow, *sshLive, *audit.Store) {
 	t.Helper()
 	creds, err := credentials.Open(filepath.Join(dir, "creds.json"), testProtector{})
@@ -33,9 +35,6 @@ func newTaskCenterWindow(t *testing.T, dir string) (*nativeWindow, *sshLive, *au
 	}
 	t.Cleanup(func() { hist.Close() })
 	d := &nativeWindow{dpi: 96, app: newAppState(), hwnd: 1, liveDataDir: dir}
-	d.painter = newNativePainter(d.dpi, d.app.theme) // 任务中心绘制测试需要真实色板
-	d.paintHover = &hoverState{}                     // hoverIn 需要（锚点窗口同款）
-	t.Cleanup(d.painter.release)
 	d.sshPendingToken = map[int]string{}
 	sl, err := openSSHLive(d, dir, creds, audit.NewService(hist))
 	if err != nil {
@@ -47,6 +46,14 @@ func newTaskCenterWindow(t *testing.T, dir string) (*nativeWindow, *sshLive, *au
 		t.Fatal(err)
 	}
 	return d, sl, hist
+}
+
+// withTaskCenterPainter 为需要绘制的测试构造真实色板（用后释放）。
+func withTaskCenterPainter(t *testing.T, d *nativeWindow) {
+	t.Helper()
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	d.paintHover = &hoverState{} // hoverIn 需要（锚点窗口同款）
+	t.Cleanup(d.painter.release)
 }
 
 // connectTaskCenterFixture 预置已连接会话与已确认指纹。
