@@ -249,8 +249,3 @@ func (d *nativeWindow) v34TimelineStrip(dc uintptr, r wapi.RECT) {
 
 var _ = fmt.Sprintf
 var _ = wapi.RECT{}
-
-
-
-
-

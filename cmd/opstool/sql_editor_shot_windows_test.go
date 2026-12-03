@@ -126,4 +126,3 @@ func TestSQLEditorShot(t *testing.T) {
 		})
 	}
 }
-

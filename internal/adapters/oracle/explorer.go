@@ -3,6 +3,7 @@ package oracle
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"strings"
 
 	"opstool/internal/core"
@@ -19,7 +20,6 @@ func (a *Adapter) Schemas(ctx context.Context, t core.Target, s core.Secrets, da
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	rows, err := db.QueryContext(ctx, `SELECT USERNAME FROM ALL_USERS
 ORDER BY CASE WHEN USERNAME = USER THEN 0
               WHEN USERNAME IN ('SYS','SYSTEM','SYSAUX','OUTLN','DBSNMP','APPQOSSYS','CTXSYS','MDSYS','ORDSYS','XDB','WMSYS','OLAPSYS','ORDDATA','ANONYMOUS','XS$NULL') THEN 2
@@ -44,7 +44,6 @@ func (a *Adapter) Relations(ctx context.Context, t core.Target, s core.Secrets, 
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	owner := firstNonEmpty(schema, t.Schema, t.ConnectUser, s["username"])
 	rows, err := db.QueryContext(ctx, `SELECT OWNER, TABLE_NAME, 'TABLE', COALESCE(COMMENTS,' ') FROM ALL_TAB_COMMENTS
 WHERE OWNER = :1 AND TABLE_TYPE = 'TABLE'
@@ -75,9 +74,9 @@ func (a *Adapter) Columns(ctx context.Context, t core.Target, s core.Secrets, da
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	owner := firstNonEmpty(schema, t.Schema, t.ConnectUser, s["username"])
 	rows, err := db.QueryContext(ctx, `SELECT c.OWNER, c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE,
+NVL(c.DATA_LENGTH,0), NVL(c.DATA_PRECISION,0), NVL(c.DATA_SCALE,0), NVL(c.CHAR_LENGTH,0),
 NVL(c.DATA_DEFAULT,' '), c.NULLABLE, NVL(cc.COMMENTS,' '), NVL(c.COLUMN_ID,0)
 FROM ALL_TAB_COLUMNS c LEFT JOIN ALL_COL_COMMENTS cc
 ON cc.OWNER=c.OWNER AND cc.TABLE_NAME=c.TABLE_NAME AND cc.COLUMN_NAME=c.COLUMN_NAME
@@ -89,11 +88,14 @@ WHERE c.OWNER=:1 AND c.TABLE_NAME=:2 ORDER BY NVL(c.COLUMN_ID,0)`, owner, relati
 	var out []core.ColumnInfo
 	for rows.Next() {
 		var c core.ColumnInfo
-		var nullable string
+		var baseType, nullable string
+		var dataLength, precision, scale, charLength int64
 		var pos int
-		if err := rows.Scan(&c.Schema, &c.Table, &c.Name, &c.TypeName, &c.Default, &nullable, &c.Comment, &pos); err != nil {
+		if err := rows.Scan(&c.Schema, &c.Table, &c.Name, &baseType, &dataLength, &precision, &scale, &charLength,
+			&c.Default, &nullable, &c.Comment, &pos); err != nil {
 			return nil, core.Paging{}, err
 		}
+		c.TypeName = oracleColumnType(baseType, dataLength, precision, scale, charLength)
 		c.Nullable = strings.EqualFold(nullable, "Y")
 		c.Position = pos
 		out = append(out, c)
@@ -101,12 +103,32 @@ WHERE c.OWNER=:1 AND c.TABLE_NAME=:2 ORDER BY NVL(c.COLUMN_ID,0)`, owner, relati
 	return pageSlice(out, page), core.Paging{Limit: len(out), Total: int64(len(out))}, nil
 }
 
+func oracleColumnType(base string, dataLength, precision, scale, charLength int64) string {
+	upper := strings.ToUpper(strings.TrimSpace(base))
+	switch upper {
+	case "VARCHAR2", "CHAR", "NVARCHAR2", "NCHAR":
+		if charLength > 0 {
+			return upper + "(" + strconv.FormatInt(charLength, 10) + ")"
+		}
+		if dataLength > 0 {
+			return upper + "(" + strconv.FormatInt(dataLength, 10) + ")"
+		}
+	case "NUMBER", "DECIMAL", "NUMERIC":
+		if precision > 0 {
+			if scale > 0 {
+				return upper + "(" + strconv.FormatInt(precision, 10) + "," + strconv.FormatInt(scale, 10) + ")"
+			}
+			return upper + "(" + strconv.FormatInt(precision, 10) + ")"
+		}
+	}
+	return upper
+}
+
 func (a *Adapter) Explore(ctx context.Context, t core.Target, s core.Secrets, req browse.ExplorerRequest, page core.Paging) ([]browse.ExplorerEntry, core.Paging, error) {
 	db, err := a.db(ctx, t, s)
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	owner := firstNonEmpty(req.Parent.Schema, req.Parent.Name, t.Schema, t.ConnectUser, s["username"])
 	switch req.Kind {
 	case browse.ExplorerDatabase:
@@ -261,22 +283,100 @@ func (a *Adapter) exploreDefinition(ctx context.Context, db *sql.DB, req browse.
 	if cErr != nil {
 		return nil, core.Paging{}, cErr
 	}
+	qualified := sqlidentQuote(owner) + "." + sqlidentQuote(e.Name)
 	var b strings.Builder
-	b.WriteString("-- DBMS_METADATA 无权限，以下为根据 ALL_TAB_COLUMNS 降级拼装的 DDL。\n")
-	b.WriteString("CREATE TABLE " + sqlidentQuote(owner) + "." + sqlidentQuote(e.Name) + " (\n")
+	b.WriteString("-- [降级拼装] 当前账号无 DBMS_METADATA 权限，以下由数据字典动态拼装（不含触发器、分区、外键等高级存储属性）\n")
+	b.WriteString("CREATE TABLE " + qualified + " (\n")
 	for i, c := range cols {
 		if i > 0 {
 			b.WriteString(",\n")
 		}
 		b.WriteString("  " + sqlidentQuote(c.Name) + " " + c.TypeName)
+		if def := strings.TrimSpace(c.Default); def != "" && def != " " {
+			b.WriteString(" DEFAULT " + def)
+		}
 		if !c.Nullable {
 			b.WriteString(" NOT NULL")
 		}
 	}
+	var pkName string
+	var pkCols []string
+	rows, pkErr := db.QueryContext(ctx, `SELECT c.CONSTRAINT_NAME, cc.COLUMN_NAME
+FROM ALL_CONSTRAINTS c JOIN ALL_CONS_COLUMNS cc
+  ON cc.OWNER=c.OWNER AND cc.TABLE_NAME=c.TABLE_NAME AND cc.CONSTRAINT_NAME=c.CONSTRAINT_NAME
+WHERE c.OWNER=:1 AND c.TABLE_NAME=:2 AND c.CONSTRAINT_TYPE='P'
+ORDER BY cc.POSITION`, owner, e.Name)
+	if pkErr == nil {
+		for rows.Next() {
+			var name, column string
+			if rows.Scan(&name, &column) == nil {
+				pkName = name
+				pkCols = append(pkCols, sqlidentQuote(column))
+			}
+		}
+		rows.Close()
+	}
+	if len(pkCols) > 0 {
+		b.WriteString(",\n  CONSTRAINT " + sqlidentQuote(pkName) + " PRIMARY KEY (" + strings.Join(pkCols, ", ") + ")")
+	}
 	b.WriteString("\n);")
+	var tableComment sql.NullString
+	_ = db.QueryRowContext(ctx, `SELECT COMMENTS FROM ALL_TAB_COMMENTS WHERE OWNER=:1 AND TABLE_NAME=:2`,
+		owner, e.Name).Scan(&tableComment)
+	if tableComment.Valid && strings.TrimSpace(tableComment.String) != "" {
+		b.WriteString("\nCOMMENT ON TABLE " + qualified + " IS '" + escapeOracleLiteral(tableComment.String) + "';")
+	}
+	for _, c := range cols {
+		if comment := strings.TrimSpace(c.Comment); comment != "" {
+			b.WriteString("\nCOMMENT ON COLUMN " + qualified + "." + sqlidentQuote(c.Name) +
+				" IS '" + escapeOracleLiteral(comment) + "';")
+		}
+	}
+	// 普通索引（跳过主键约束索引），低开销从数据字典读取。
+	idxRows, idxErr := db.QueryContext(ctx, `SELECT i.INDEX_NAME, i.UNIQUENESS, c.COLUMN_NAME
+FROM ALL_INDEXES i JOIN ALL_IND_COLUMNS c
+  ON c.OWNER=i.OWNER AND c.INDEX_NAME=i.INDEX_NAME AND c.TABLE_NAME=i.TABLE_NAME
+WHERE i.OWNER=:1 AND i.TABLE_NAME=:2
+  AND i.INDEX_NAME NOT IN (SELECT CONSTRAINT_NAME FROM ALL_CONSTRAINTS
+      WHERE OWNER=:3 AND TABLE_NAME=:4 AND CONSTRAINT_TYPE='P')
+ORDER BY i.INDEX_NAME, c.COLUMN_POSITION`, owner, e.Name, owner, e.Name)
+	if idxErr == nil {
+		type idx struct {
+			name, unique string
+			cols         []string
+		}
+		var order []string
+		indexes := map[string]*idx{}
+		for idxRows.Next() {
+			var name, unique, column string
+			if idxRows.Scan(&name, &unique, &column) != nil {
+				continue
+			}
+			item := indexes[name]
+			if item == nil {
+				item = &idx{name: name, unique: unique}
+				indexes[name] = item
+				order = append(order, name)
+			}
+			item.cols = append(item.cols, sqlidentQuote(column))
+		}
+		idxRows.Close()
+		for _, name := range order {
+			item := indexes[name]
+			prefix := "CREATE INDEX "
+			if strings.EqualFold(item.unique, "UNIQUE") {
+				prefix = "CREATE UNIQUE INDEX "
+			}
+			b.WriteString("\n" + prefix + sqlidentQuote(item.name) + " ON " + qualified +
+				" (" + strings.Join(item.cols, ", ") + ");")
+		}
+	}
+	b.WriteString("\n-- 未包含触发器、分区、外键等高级存储属性。")
 	e.Detail = b.String()
 	return []browse.ExplorerEntry{e}, core.Paging{Limit: 1, Total: 1}, nil
 }
+
+func escapeOracleLiteral(s string) string { return strings.ReplaceAll(s, "'", "''") }
 
 func (a *Adapter) search(ctx context.Context, db *sql.DB, req browse.ExplorerRequest, owner string, t core.Target, s core.Secrets) ([]browse.ExplorerEntry, core.Paging, error) {
 	rows, err := db.QueryContext(ctx, `SELECT OWNER, OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS
@@ -314,7 +414,6 @@ func (a *Adapter) Complete(ctx context.Context, t core.Target, s core.Secrets, r
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
 	owner := firstNonEmpty(req.Schema, t.Schema, t.ConnectUser, s["username"])
 	switch req.List {
 	case browse.CompletionRelations:

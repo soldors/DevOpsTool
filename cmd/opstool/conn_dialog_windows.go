@@ -193,6 +193,9 @@ func (d *nativeWindow) showConnDialog(cd *connDialogState) {
 	var owner wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &owner)
 	width, height := d.px(520), d.px(connDialogHeight(cd))
+	if maxHeight := (owner.Bottom - owner.Top) * 85 / 100; height > maxHeight && maxHeight > 0 {
+		height = maxHeight
+	}
 	var px, py int32 = owner.Left + (owner.Right-owner.Left-width)/2, owner.Top + (owner.Bottom-owner.Top-height)/2
 	popup := wapi.CreateWindowEx(0, nativeClass, d.conn.title, xcc.WS_POPUP|xcc.WS_CLIPCHILDREN,
 		px, py, width, height, d.hwnd, 0, d.instance, 0)
@@ -205,6 +208,24 @@ func (d *nativeWindow) showConnDialog(cd *connDialogState) {
 	enableWindow.Call(d.hwnd, 0)
 	wapi.ShowWindow(popup, xcc.SW_SHOW)
 	wapi.SetFocus(popup)
+}
+
+func (d *nativeWindow) resizeConnDialog() {
+	if d == nil || d.popup == 0 || d.conn == nil {
+		return
+	}
+	var owner, cur wapi.RECT
+	wapi.GetWindowRect(d.hwnd, &owner)
+	wapi.GetWindowRect(d.popup, &cur)
+	height := d.px(connDialogHeight(d.conn))
+	if maxHeight := (owner.Bottom - owner.Top) * 85 / 100; height > maxHeight && maxHeight > 0 {
+		height = maxHeight
+	}
+	width := cur.Right - cur.Left
+	x := owner.Left + (owner.Right-owner.Left-width)/2
+	y := owner.Top + (owner.Bottom-owner.Top-height)/2
+	wapi.MoveWindow(d.popup, x, y, width, height, true)
+	invalidate(d.popup)
 }
 
 func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {

@@ -121,6 +121,3 @@ func TestV34PreviewCapabilityFallback(t *testing.T) {
 	}
 	_ = wapi.RECT{}
 }
-
-
-

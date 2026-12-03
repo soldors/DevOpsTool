@@ -269,15 +269,28 @@ var (
 
 // StreamQuery 以游标方式逐行读取查询结果（供全表流式导出，不落内存快照）。
 func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets, sql string, fn func(cols []string, row []string) error) (int, error) {
-	pool, err := a.OpenPool(ctx, t, s)
+	if fn == nil {
+		return a.StreamQueryWithHeader(ctx, t, s, sql, nil, nil)
+	}
+	return a.StreamQueryWithHeader(ctx, t, s, sql, nil, func(cols []string, row core.Row) error {
+		text := make([]string, len(row))
+		for i, cell := range row {
+			text[i] = cell.Text
+		}
+		return fn(cols, text)
+	})
+}
+
+// StreamQueryWithHeader delivers metadata even when a SELECT returns zero rows.
+// A nil row callback reads only the header. Cells preserve the distinction between SQL NULL and empty text.
+func (a *Adapter) StreamQueryWithHeader(ctx context.Context, t core.Target, s core.Secrets, sql string,
+	header func([]string) error, fn func(cols []string, row core.Row) error) (int, error) {
+	// This stream owns exactly one connection, including header-only and canceled reads.
+	conn, _, err := a.openConn(ctx, t, s, 0)
 	if err != nil {
 		return 0, err
 	}
-	conn, err := pool.Conn(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer conn.Release()
+	defer conn.Close(context.Background())
 	rows, err := conn.Query(ctx, sql)
 	if err != nil {
 		return 0, classify(err, "postgres.stream", s)
@@ -288,19 +301,28 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	for i, f := range fields {
 		cols[i] = string(f.Name)
 	}
+
+	if header != nil {
+		if err := header(cols); err != nil {
+			return 0, err
+		}
+	}
+	if fn == nil {
+		return 0, rows.Err()
+	}
 	count := 0
 	for rows.Next() {
 		values, err := rows.Values()
 		if err != nil {
 			return count, classify(err, "postgres.stream", s)
 		}
-		row := make([]string, len(values))
+		row := make(core.Row, len(values))
 		for i, v := range values {
-			if v == nil {
-				row[i] = ""
-			} else {
-				row[i] = fmt.Sprint(v)
+			typeName := ""
+			if fields[i].DataTypeOID == pgtype.TimestamptzOID {
+				typeName = "timestamptz"
 			}
+			row[i] = cellFrom(v, typeName)
 		}
 		if err := fn(cols, row); err != nil {
 			return count, err

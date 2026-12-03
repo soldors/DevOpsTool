@@ -43,15 +43,6 @@ func (d *nativeWindow) explorerAction(a action) {
 			d.refreshExplorerTree(sess)
 			d.invalidate()
 			return
-		case "explorer-expand-all", "explorer-collapse-all":
-			expand := a.kind == "explorer-expand-all"
-			for _, node := range sess.explorer.nodes {
-				if node.request.Kind != "" || len(node.children) > 0 {
-					node.open = expand
-				}
-			}
-			d.invalidate()
-			return
 		case "explorer-tab":
 			d.v4SetTab(sess, a.a)
 			return
@@ -143,17 +134,6 @@ func (d *nativeWindow) explorerAction(a action) {
 		return
 	case "explorer-options":
 		d.showExplorerOptions(s, a)
-		return
-	case "explorer-expand-all", "explorer-collapse-all":
-		expand := a.kind == "explorer-expand-all"
-		root := s.browse
-		for id, node := range s.explorer.nodes {
-			if root != "" && !strings.HasPrefix(id, explorerRootID(root)) {
-				continue
-			}
-			node.open = expand && len(node.children) > 0
-		}
-		d.invalidate()
 		return
 	case "explorer-refresh":
 		d.refreshExplorerTree(s)
@@ -477,10 +457,10 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 	case "source", "export":
 		d.loadExplorer(s, n, 0, command)
 	case "new-query":
-		d.newExplorerQuery(n.asset, e.Database, e.Name, "")
+		d.newExplorerQuerySchema(n.asset, e.Database, e.Schema, e.Name, "")
 	case "open":
 		if d.explorerDriver(n.asset) == core.DriverMSSQL {
-			d.newExplorerQuery(n.asset, e.Database, e.Name, d.explorerSQLTemplateFor(n.asset, e, "open"))
+			d.newExplorerQuerySchema(n.asset, e.Database, e.Schema, e.Name, d.explorerSQLTemplateFor(n.asset, e, "open"))
 		} else {
 			d.inspectExplorerRelation(s, n, true)
 		}
@@ -503,14 +483,14 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 		if wapi.MessageBoxW(d.hwnd, "在只读事务中执行 "+label+"()？", "执行存储过程",
 			wapi.MB_YesNo|wapi.MB_DefButton2|wapi.MB_IconWarning) == wapi.ID_YES &&
 			d.app.currentSession() == s && s.explorer.nodes[n.id] == n && d.app.module == moduleSQL {
-			d.newExplorerQuery(n.asset, e.Database, e.Name, callSQL)
+			d.newExplorerQuerySchema(n.asset, e.Database, e.Schema, e.Name, callSQL)
 			d.runCurrent()
 		}
 	case "rename", "call":
 		if d.explorerDriver(n.asset) == core.DriverMSSQL {
 			return
 		}
-		d.newExplorerQuery(n.asset, e.Database, e.Name, d.explorerSQLTemplateFor(n.asset, e, command))
+		d.newExplorerQuerySchema(n.asset, e.Database, e.Schema, e.Name, d.explorerSQLTemplateFor(n.asset, e, command))
 		d.setToast("已生成 SQL 模板 · 当前连接为只读")
 	}
 }
@@ -566,7 +546,7 @@ func (d *nativeWindow) finishExplorerPreview(s *session) {
 		return
 	}
 	if text := d.v34PreviewSQLFor(v34ObjectMetaFor(d)); text != "" {
-		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
+		d.newExplorerQuerySchema(n.asset, n.entry.Database, n.entry.Schema, n.entry.Name, text)
 		d.runCurrent()
 	} else {
 		d.setToast("无法生成只读预览，请确认字段权限或重新加载")
@@ -574,6 +554,10 @@ func (d *nativeWindow) finishExplorerPreview(s *session) {
 }
 
 func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) *session {
+	return d.newExplorerQuerySchema(asset, database, "", name, text)
+}
+
+func (d *nativeWindow) newExplorerQuerySchema(asset, database, schema, name, text string) *session {
 	d.closeModal()
 	d.saveSessionView()
 	// 新标签共享当前对象浏览器的节点/展开/健康状态，避免切换标签时树被重置。
@@ -587,7 +571,7 @@ func (d *nativeWindow) newExplorerQuery(asset, database, name, text string) *ses
 	}
 	s := &session{
 		id: d.app.nextID, name: name + ".sql", text: text, assetID: asset, browse: asset,
-		queryDatabase: database, view: defaultView(),
+		queryDatabase: database, ctxSchema: schema, view: defaultView(),
 	}
 	s.savedHash = sessionTextHash(text)
 	s.savedEmpty = strings.TrimSpace(text) == ""
@@ -655,6 +639,15 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		d.setToast("当前对象没有可读取的定义")
 		return
 	}
+	if command == "read-definition" {
+		s := d.newExplorerQuery(n.asset, n.entry.Database, "定义 "+n.entry.Name, text)
+		s.definitionReadOnly = true
+		if pane := d.panes[s.id]; pane != nil {
+			pane.SetReadOnly(true)
+		}
+		d.setToast("已打开只读定义")
+		return
+	}
 	if command == "source" {
 		text = sqlident.NormalizeCreateAlter(d.nodeDialect(n), text)
 		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
@@ -668,7 +661,7 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		return r
 	}, n.entry.Name)
 	path := wutil.SaveFileEx(wutil.OpenFileOption{
-		HwndOwner: d.hwnd, Title: "导出表结构", DefFileName: "DDL-" + name + ".sql", DefExt: "sql",
+		HwndOwner: d.hwnd, Title: "导出对象定义", DefFileName: "DDL-" + name + ".sql", DefExt: "sql",
 		Filters: []string{"SQL 文件 (*.sql)", "*.sql"},
 		Flags:   wapi.OFN_OVERWRITEPROMPT | wapi.OFN_PATHMUTEXIST | wapi.OFN_NOCHANGEDIR,
 	})
@@ -676,9 +669,9 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		return
 	}
 	if err := writeExplorerDefinition(path, text); err != nil {
-		d.setToast("导出表结构失败，请检查文件是否被占用或目录是否可写")
+		d.setToast("导出定义失败，请检查文件是否被占用或目录是否可写")
 	} else {
-		d.setToast("已导出表结构")
+		d.setToast("已导出对象定义")
 	}
 }
 

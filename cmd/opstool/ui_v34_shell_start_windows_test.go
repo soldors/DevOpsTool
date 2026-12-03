@@ -251,6 +251,3 @@ func TestV34ModalCancelOnReflow(t *testing.T) {
 		t.Fatalf("modal survived reflow+cancel")
 	}
 }
-
-
-

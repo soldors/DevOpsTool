@@ -2,7 +2,9 @@ package mysql
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"net"
 	"strconv"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
+	"opstool/internal/adapters/dbpool"
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
@@ -28,6 +31,7 @@ const driverName = "mysql"
 // Adapter is the pure-Go MySQL/MariaDB adapter.
 type Adapter struct {
 	openDB func(context.Context, core.Target, core.Secrets) (*sql.DB, error)
+	pool   *dbpool.Manager
 }
 
 var (
@@ -39,7 +43,7 @@ var (
 	_ browse.ObjectPreviewRunner     = (*Adapter)(nil)
 )
 
-func New() *Adapter { return &Adapter{openDB: open} }
+func New() *Adapter { return &Adapter{pool: dbpool.New()} }
 
 func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	dsn, err := BuildDSN(t, s)
@@ -50,14 +54,34 @@ func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	if err != nil {
 		return nil, classify(err, "mysql.open", s)
 	}
-	db.SetMaxOpenConns(4)
+	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
-	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(3 * time.Minute)
+	db.SetConnMaxLifetime(15 * time.Minute)
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, classify(err, "mysql.ping", s)
 	}
 	return db, nil
+}
+
+// Evict closes all resident MySQL pools for a connection.
+func (a *Adapter) Evict(connID string) {
+	if a.pool != nil {
+		a.pool.Evict(connID)
+	}
+}
+
+// CloseAll closes all resident pools (application shutdown).
+func (a *Adapter) CloseAll() {
+	if a.pool != nil {
+		a.pool.CloseAll()
+	}
+}
+
+func dsnHash(dsn string) string {
+	sum := sha256.Sum256([]byte(dsn))
+	return hex.EncodeToString(sum[:8])
 }
 
 // BuildDSN builds a mysql.Config DSN; password escaping is delegated to the driver.
@@ -107,7 +131,29 @@ func (a *Adapter) db(ctx context.Context, t core.Target, s core.Secrets) (*sql.D
 	if a.openDB != nil {
 		return a.openDB(ctx, t, s)
 	}
-	return open(ctx, t, s)
+	dsn, err := BuildDSN(t, s)
+	if err != nil {
+		return nil, err
+	}
+	if a.pool == nil {
+		a.pool = dbpool.New()
+	}
+	key := string(t.AssetID) + "\x1f" + strings.TrimSpace(t.Database) + "\x1f" + dsnHash(dsn)
+	return a.pool.DB(key, string(t.AssetID), func() (*sql.DB, error) {
+		db, err := sql.Open(driverName, dsn)
+		if err != nil {
+			return nil, classify(err, "mysql.open", s)
+		}
+		db.SetMaxOpenConns(8)
+		db.SetMaxIdleConns(2)
+		db.SetConnMaxIdleTime(3 * time.Minute)
+		db.SetConnMaxLifetime(15 * time.Minute)
+		if err := db.PingContext(ctx); err != nil {
+			db.Close()
+			return nil, classify(err, "mysql.ping", s)
+		}
+		return db, nil
+	})
 }
 
 func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core.ServerInfo, error) {
@@ -116,7 +162,6 @@ func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core
 	if err != nil {
 		return core.ServerInfo{}, err
 	}
-	defer db.Close()
 	var version string
 	if err := db.QueryRowContext(ctx, "SELECT VERSION()").Scan(&version); err != nil {
 		return core.ServerInfo{}, classify(err, "mysql.probe", s)

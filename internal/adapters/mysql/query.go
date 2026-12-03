@@ -35,7 +35,6 @@ func (a *Adapter) runSQL(ctx context.Context, t core.Target, s core.Secrets, que
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, classify(err, "mysql.run", s)
@@ -157,11 +156,22 @@ func (a *Adapter) RunObjectPreview(ctx context.Context, t core.Target, s core.Se
 
 // StreamQuery streams a query for CSV/JSON export without materializing a snapshot.
 func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets, query string, fn func(cols []string, row []string) error) (int, error) {
+	return a.StreamQueryWithHeader(ctx, t, s, query, nil, func(cols []string, row core.Row) error {
+		values := make([]string, len(row))
+		for i := range row {
+			values[i] = row[i].Text
+		}
+		return fn(cols, values)
+	})
+}
+
+// StreamQueryWithHeader streams typed cells and reports the header even for an empty result.
+func (a *Adapter) StreamQueryWithHeader(ctx context.Context, t core.Target, s core.Secrets, query string,
+	header func([]string) error, fn func(cols []string, row core.Row) error) (int, error) {
 	db, err := a.db(ctx, t, s)
 	if err != nil {
 		return 0, err
 	}
-	defer db.Close()
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		return 0, classify(err, "mysql.stream", s)
@@ -170,6 +180,14 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 	cols, err := rows.Columns()
 	if err != nil {
 		return 0, err
+	}
+	if header != nil {
+		if err := header(cols); err != nil {
+			return 0, err
+		}
+	}
+	if fn == nil {
+		return 0, rows.Err()
 	}
 	types, _ := rows.ColumnTypes()
 	typeNames := make([]string, len(cols))
@@ -188,9 +206,9 @@ func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets
 		if err := rows.Scan(dest...); err != nil {
 			return count, err
 		}
-		row := make([]string, len(cols))
+		row := make(core.Row, len(cols))
 		for i := range raw {
-			row[i] = cell(raw[i], typeNames[i]).Text
+			row[i] = cell(raw[i], typeNames[i])
 			raw[i] = nil
 		}
 		if err := fn(cols, row); err != nil {

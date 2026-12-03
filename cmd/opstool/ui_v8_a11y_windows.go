@@ -11,14 +11,14 @@ import "fmt"
 
 // a11yNode 是 provider 可枚举节点（供真实 provider 映射）。
 type a11yNode struct {
-	RuntimeID []int   // 稳定运算时 ID（根为 [42]，子为 [42, i...]）
-	Name      string
-	Role      a11yRole
-	Enabled   bool
-	Selected  bool
-	Focused   bool
+	RuntimeID  []int // 稳定运算时 ID（根为 [42]，子为 [42, i...]）
+	Name       string
+	Role       a11yRole
+	Enabled    bool
+	Selected   bool
+	Focused    bool
 	X, Y, W, H int32
-	Children  []a11yNode
+	Children   []a11yNode
 }
 
 // a11yProviderEnabled 报告实验 provider 是否启用（默认 false）。

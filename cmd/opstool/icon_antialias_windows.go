@@ -68,6 +68,14 @@ type iconBitmapHeader struct {
 }
 
 func newIconBitmap(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
+	if image, pixels, ok := newIconBitmapOnce(target, edge); ok {
+		return image, pixels, true
+	}
+	releaseAllPopupBuffers()
+	return newIconBitmapOnce(target, edge)
+}
+
+func newIconBitmapOnce(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
 	dc, _, _ := createCompatibleDC.Call(target)
 	if dc == 0 {
 		return paintBuffer{}, nil, false

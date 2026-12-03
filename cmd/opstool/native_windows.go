@@ -6,7 +6,6 @@ package main
 // 分栏拖动/滚轮事件、命中分发与焦点链，以及把模拟服务事件回投 UI 线程。
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -84,7 +83,8 @@ type nativeWindow struct {
 	inspectorDB         string
 	inspectorExtra      []string
 	deps                dependencyState
-	exportCancel        context.CancelFunc
+	dependencyEpoch     uint64
+	exportEpoch         uint64
 	sqlEmptyActive      bool
 	pendingFind         string
 	pendingFindNode     string
@@ -169,6 +169,7 @@ type nativeWindow struct {
 	sshHostsErr        error
 	liveDataDir        string // -live 数据目录（SSH 主机持久化）
 	focusAfterPaint    action
+	objectSearch       objectSearchField
 	apiURL             apiURLGeometry
 	connPicker         connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find               findState       // V605 编辑器轻量查找
@@ -446,6 +447,15 @@ func (d *nativeWindow) onDpiChanged(lParam uintptr) {
 	d.relayout()
 }
 
+func (d *nativeWindow) configureEditorPreferences(pane *editor.Pane) {
+	if pane != nil {
+		p := d.preferences()
+		face := pickAvailable([]string{p.EditorFont, "Consolas", "Courier New"})
+		pane.SetPreferences(face, p.EditorSize, p.EditorAutoIndent, p.EditorWrap, d.dpi)
+		d.syncScintillaScrollbars(pane.Hwnd())
+	}
+}
+
 // ensurePane 为会话建 Scintilla 面板（若不存在）。
 func (d *nativeWindow) ensurePane(s *session) error {
 	if _, ok := d.panes[s.id]; ok {
@@ -459,7 +469,9 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
 	d.applyEditorSettings(d.app.settings)
+	d.configureEditorPreferences(pane)
 	d.applyPaneAccent(pane)
+	pane.SetReadOnly(s.definitionReadOnly)
 	pane.OnCompletion(func(event editor.CompletionEvent, label string) {
 		d.onSQLCompletionInput(s, pane, event, label)
 	})
@@ -878,6 +890,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wapi.WM_PAINT:
 		d.paintWindow(hwnd, false)
+		d.syncObjectSearchCaret()
 		d.refreshUIA()
 		return 0
 	case wapi.WM_ACTIVATE:
@@ -888,9 +901,15 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wmDWMCompositionChanged:
 		d.updateWindowShadow()
-	case wapi.WM_MOVE, wapi.WM_SETFOCUS:
+	case wapi.WM_MOVE:
+		d.refreshUIA()
+	case wapi.WM_SETFOCUS:
+		if r := d.objectSearch.field; r != (wapi.RECT{}) {
+			invalidateRegion(hwnd, &r)
+		}
 		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
+		d.destroyObjectSearchCaret()
 		// 打开右键菜单会让主窗短暂失去焦点：这里不能关闭菜单（否则一闪而过），
 		// 菜单由点击外部、Esc、滚动或切换模块关闭。
 		d.cancelInputComposition()
@@ -1091,6 +1110,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.toastTimer.Stop()
 			d.toastTimer = nil
 		}
+		d.destroyObjectSearchCaret()
 		d.eventMu.Lock()
 		d.closed = true
 		d.pending = nil

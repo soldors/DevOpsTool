@@ -16,8 +16,8 @@ func v803Res() *resultSnapshot {
 	return &resultSnapshot{
 		columns: []column{{"c0", "编号", colText}, {"c1", "备注", colText}, {"c2", "值", colNumber}},
 		rows: []cellRow{
-			{"c0": "A,1", "c1": "", "c2": "3"},          // 逗号 + 空串
-			{"c0": "=SUM(1)", "c1": "x\ny", "c2": "1"},  // 公式保护 + 换行
+			{"c0": "A,1", "c1": "", "c2": "3"},         // 逗号 + 空串
+			{"c0": "=SUM(1)", "c1": "x\ny", "c2": "1"}, // 公式保护 + 换行
 			{"c0": "订单甲", "c1": "", "c2": "2"},         // 中文
 		},
 		nulls:  []map[string]bool{{}, {"c1": true}, {}}, // 行1 c1 为 NULL

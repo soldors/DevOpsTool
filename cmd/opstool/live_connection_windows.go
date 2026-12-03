@@ -56,7 +56,7 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 	rec := assets.Record{
 		ID: c.id, Name: strings.TrimSpace(c.name), Driver: driver,
 		Host: host, Port: port, Database: database,
-		Environment: core.EnvTesting, ReadOnly: true, CredentialRef: c.ref, TLSMode: c.tlsMode,
+		Environment: core.EnvTesting, ReadOnly: c.readOnly, CredentialRef: c.ref, TLSMode: c.tlsMode,
 		OracleConnectMode: c.oracleMode, OracleRole: c.oracleRole,
 	}
 	if c.envProd {
@@ -132,6 +132,12 @@ func (d *nativeWindow) onLiveConnectionTest(ev core.Event) {
 	default:
 		c.tested = "连接失败 · 服务器未确认只读会话"
 	}
+	if d.live != nil {
+		d.live.evictConnectionPools("connection-test")
+		if c.id != "" {
+			d.live.evictConnectionPools(string(c.id))
+		}
+	}
 	invalidate(d.popup)
 }
 
@@ -169,6 +175,7 @@ func (d *nativeWindow) saveLiveConnection(c *connDialogState) {
 		err := b.persistConnection(rec, fields)
 		d.postToUI(func() {
 			if err == nil {
+				d.live.evictConnectionPools(string(rec.ID))
 				d.reloadLiveAssets()
 			}
 			if d.conn == c {

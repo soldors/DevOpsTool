@@ -568,6 +568,12 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		d.newQueryTab()
 		return true
 	}
+	if d.app.module == moduleSQL && ctrlDown() && shiftDown() && wParam == 0x57 { // Ctrl+Shift+W
+		if s := d.app.currentSession(); s != nil {
+			d.ToggleReadOnlyOverride(s)
+		}
+		return true
+	}
 	if ctrlDown() && wParam == 0x42 { // Ctrl+B / Ctrl+Shift+B
 		if shiftDown() {
 			d.app.inspector = !d.app.inspector
@@ -1332,6 +1338,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.focusAfterPaint = act("sql-obj-search", "", 0)
 		d.invalidate()
 	case "sql-obj-search-clear":
+		d.keyboardFocus = true
 		d.sqlObjSearchClear()
 		d.focusAfterPaint = act("sql-obj-search", "", 0)
 	case "sql-find-prev":
@@ -1364,10 +1371,17 @@ func (d *nativeWindow) dispatch(a action) {
 		d.relayout()
 		d.saveUIConfig()
 		return
+	case "dep-open-fk":
+		d.openForeignKeyRelation(a.a, a.n)
+		return
 	case "deps-refresh":
 		if s := d.app.currentSession(); s != nil {
 			if n := s.explorer.nodes[a.a]; n != nil {
-				d.fetchDependencies(n)
+				if d.deps.ForeignKeys {
+					d.fetchForeignKeyRelations(s, n)
+				} else {
+					d.fetchDependencies(n)
+				}
 			}
 		}
 		return
@@ -1813,6 +1827,11 @@ func (d *nativeWindow) newSession() {
 	if s := d.app.currentSession(); s != nil {
 		assetID, browseID = s.assetID, s.browse
 		queryDatabase = s.queryDatabase
+		if d.live != nil {
+			if record, ok := d.connections().Get(assetID); ok && record.Database != "" {
+				queryDatabase = record.Database
+			}
+		}
 	}
 	s := &session{
 		id: id, name: d.nextQueryTabTitle() + ".sql",

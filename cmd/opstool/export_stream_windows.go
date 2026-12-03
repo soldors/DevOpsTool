@@ -66,10 +66,6 @@ func (d *nativeWindow) exportTableStream(n *explorerNode, format string) {
 				a := mssql.New()
 				defer a.Close()
 				return a.StreamQuery(ctx, target, secrets, baseSQL, fn)
-			case core.DriverMySQL:
-				return mysql.New().StreamQuery(ctx, target, secrets, baseSQL, fn)
-			case core.DriverOracle:
-				return oracle.New().StreamQuery(ctx, target, secrets, baseSQL, fn)
 			default:
 				a := postgres.New()
 				defer func() { _ = a.Close(context.Background()) }()
@@ -99,7 +95,7 @@ func (d *nativeWindow) exportTableStream(n *explorerNode, format string) {
 			}
 			f.Close()
 		case "export-xlsx":
-			header, fileErr = d.streamHeader(ctx, target, secrets, dialect, qualified, baseSQL)
+			header, fileErr = streamRelationHeader(ctx, target, secrets, qualified)
 			if fileErr == nil {
 				fileErr = datatransfer.WriteXLSXStream(path, n.entry.Name, header, func(emit func([]string) error) error {
 					_, serr := openStream(func(_ []string, row []string) error { return emit(row) })
@@ -110,7 +106,7 @@ func (d *nativeWindow) exportTableStream(n *explorerNode, format string) {
 				}
 			}
 		case "export-insert":
-			header, fileErr = d.streamHeader(ctx, target, secrets, dialect, qualified, baseSQL)
+			header, fileErr = streamRelationHeader(ctx, target, secrets, qualified)
 			if fileErr == nil {
 				f, ferr := os.Create(path)
 				if ferr != nil {
@@ -155,49 +151,28 @@ func (d *nativeWindow) exportTableStream(n *explorerNode, format string) {
 	}()
 }
 
-func (d *nativeWindow) streamHeader(ctx context.Context, target core.Target, secrets core.Secrets, dialect, qualified, baseSQL string) ([]string, error) {
+func streamRelationHeader(ctx context.Context, target core.Target, secrets core.Secrets, qualified string) ([]string, error) {
 	var header []string
-	metaSQL := baseSQL + " WHERE 1 = 0"
-	switch target.Driver {
-	case core.DriverMSSQL:
-		a := mssql.New()
-		defer a.Close()
-		_, err := a.StreamQuery(ctx, target, secrets, metaSQL, func(cols []string, _ []string) error {
-			header = append([]string(nil), cols...)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	case core.DriverMySQL:
-		_, err := mysql.New().StreamQuery(ctx, target, secrets, metaSQL, func(cols []string, _ []string) error {
-			header = append([]string(nil), cols...)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	case core.DriverOracle:
-		_, err := oracle.New().StreamQuery(ctx, target, secrets, metaSQL, func(cols []string, _ []string) error {
-			header = append([]string(nil), cols...)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	default:
-		a := postgres.New()
-		defer func() { _ = a.Close(context.Background()) }()
-		_, err := a.StreamQuery(ctx, target, secrets, metaSQL, func(cols []string, _ []string) error {
-			header = append([]string(nil), cols...)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
+	accept := func(cols []string) error {
+		header = append([]string(nil), cols...)
+		return nil
 	}
-	if header == nil {
-		return nil, fmt.Errorf("无法读取表 %s 的列信息", qualified)
+	metaSQL := "SELECT * FROM " + qualified + " WHERE 1 = 0"
+	var err error
+	if target.Driver == core.DriverMSSQL {
+		_, err = mssql.New().StreamQueryWithHeader(ctx, target, secrets, metaSQL, accept, nil)
+	} else if target.Driver == core.DriverMySQL {
+		_, err = mysql.New().StreamQueryWithHeader(ctx, target, secrets, metaSQL, accept, nil)
+	} else if target.Driver == core.DriverOracle {
+		_, err = oracle.New().StreamQueryWithHeader(ctx, target, secrets, metaSQL, accept, nil)
+	} else {
+		_, err = postgres.New().StreamQueryWithHeader(ctx, target, secrets, metaSQL, accept, nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(header) == 0 {
+		return nil, fmt.Errorf("无法读取对象 %s 的列信息", qualified)
 	}
 	return header, nil
 }

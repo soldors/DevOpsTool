@@ -362,5 +362,3 @@ func TestV34RapidRerun(t *testing.T) {
 	}
 	v34waitRun(t, d, s)
 }
-
-

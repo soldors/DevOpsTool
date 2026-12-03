@@ -73,14 +73,16 @@ type explorerSession struct {
 	refreshLoad core.BrowseID
 
 	// v4：三视图、收藏、历史与连接健康状态。
-	tab        int
-	fav        map[string]bool
-	hist       []explorerHistoryEntry
-	favFilter  int  // 0=全部 1=对象 2=片段
-	histFilter int  // 0=全部 1=成功 2=失败
-	histSameDB bool // 仅当前库
-	status     map[string]explorerHealth
-	started    map[core.BrowseID]time.Time
+	tab             int
+	fav             map[string]bool
+	hist            []explorerHistoryEntry
+	favFilter       int  // 0=全部 1=对象 2=片段
+	histFilter      int  // 0=全部 1=成功 2=失败
+	histSameDB      bool // 仅当前库
+	histObjectKey   string
+	histObjectLabel string
+	status          map[string]explorerHealth
+	started         map[core.BrowseID]time.Time
 	// v4 滚动状态（纵向沿用 app.sidebarScroll；横向独立）。
 	scrollX, maxScrollX, maxScrollY int32
 	scrollDrag                      int
@@ -237,6 +239,18 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 	}
 	if load.command == "" {
 		n.load = ""
+	}
+	if ev.Target != nil &&
+		((ev.Target.AssetID != "" && string(ev.Target.AssetID) != n.asset) ||
+			targetIdentity(*ev.Target) != d.connectionIdentity(n.asset)) {
+		if d.searchNav.active && d.searchNav.asset == n.asset {
+			d.failSearchNavigation("连接已变化，请重新定位")
+		}
+		if load.command != "" && d.app.currentSession() == s {
+			d.setToast("连接已变化，请重新读取定义")
+		}
+		d.invalidate()
+		return true
 	}
 	// v4：记录连接健康（成功/失败 + 往返延迟）。
 	// 取消/替代保留已确认状态；迟到事件按冻结目标身份核验，不得跨身份生效。

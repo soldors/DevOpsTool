@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"opstool/internal/core"
 	"opstool/internal/core/sqlident"
 )
 
@@ -277,14 +278,41 @@ func InsertSQLValue(dialect, value string, numeric bool) string {
 	if numeric {
 		return value
 	}
+	return quoteInsertText(dialect, value)
+}
+
+func quoteInsertText(dialect, value string) string {
 	if sqlident.Normalize(dialect) == sqlident.MySQL {
-		return "'" + strings.ReplaceAll(value, `\`, `\\`) + "'"
+		value = strings.ReplaceAll(value, `\`, `\\`)
 	}
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }
 
 // BuildInsertBatches 按行数上限生成多值 INSERT；Oracle 使用 INSERT ALL。
 func BuildInsertBatches(dialect, schema, table string, columns []string, rows [][]string, batchRows int) []string {
+	return buildInsertBatches(dialect, schema, table, columns, len(rows), batchRows, func(i, j int) string {
+		if j >= len(rows[i]) {
+			return "NULL"
+		}
+		return InsertSQLValue(dialect, rows[i][j], false)
+	})
+}
+
+// BuildInsertCellBatches preserves empty text and SQL NULL as distinct literals.
+func BuildInsertCellBatches(dialect, schema, table string, columns []string, rows []core.Row, batchRows int) []string {
+	prefix := ""
+	if sqlident.Normalize(dialect) == sqlident.MSSQL {
+		prefix = "N"
+	}
+	return buildInsertBatches(dialect, schema, table, columns, len(rows), batchRows, func(i, j int) string {
+		if j >= len(rows[i]) || rows[i][j].Value == nil {
+			return "NULL"
+		}
+		return prefix + quoteInsertText(dialect, rows[i][j].Text)
+	})
+}
+
+func buildInsertBatches(dialect, schema, table string, columns []string, rowCount, batchRows int, literal func(int, int) string) []string {
 	if batchRows < 1 {
 		batchRows = 1
 	}
@@ -295,37 +323,29 @@ func BuildInsertBatches(dialect, schema, table string, columns []string, rows []
 	}
 	var out []string
 	oracle := sqlident.Normalize(dialect) == sqlident.Oracle
-	for start := 0; start < len(rows); start += batchRows {
-		end := min(len(rows), start+batchRows)
+	for start := 0; start < rowCount; start += batchRows {
+		end := min(rowCount, start+batchRows)
 		var b strings.Builder
 		if oracle {
 			b.WriteString("INSERT ALL\n")
-			for _, row := range rows[start:end] {
+			for i := start; i < end; i++ {
 				b.WriteString("  INTO " + quotedTable + " (" + strings.Join(quotedCols, ", ") + ") VALUES (")
 				vals := make([]string, len(columns))
-				for i := range columns {
-					v := ""
-					if i < len(row) {
-						v = row[i]
-					}
-					vals[i] = InsertSQLValue(dialect, v, false)
+				for j := range columns {
+					vals[j] = literal(i, j)
 				}
 				b.WriteString(strings.Join(vals, ", ") + ")\n")
 			}
 			b.WriteString("SELECT 1 FROM dual;\n")
 		} else {
 			b.WriteString("INSERT INTO " + quotedTable + " (" + strings.Join(quotedCols, ", ") + ") VALUES\n")
-			for i, row := range rows[start:end] {
+			for i := start; i < end; i++ {
 				vals := make([]string, len(columns))
 				for j := range columns {
-					v := ""
-					if j < len(row) {
-						v = row[j]
-					}
-					vals[j] = InsertSQLValue(dialect, v, false)
+					vals[j] = literal(i, j)
 				}
 				b.WriteString("(" + strings.Join(vals, ", ") + ")")
-				if i != end-start-1 {
+				if i != end-1 {
 					b.WriteString(",\n")
 				} else {
 					b.WriteString(";\n")

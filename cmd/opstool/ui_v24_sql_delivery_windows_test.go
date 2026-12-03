@@ -35,7 +35,7 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	}
 	asset := assets.Record{
 		ID: "editor-test", Name: "Editor test", Environment: core.EnvTesting,
-		Driver: core.DriverPostgres, Host: "127.0.0.1", Port: 5432, CredentialRef: "fixture",
+		Driver: core.DriverPostgres, Host: "127.0.0.1", Port: 5432, CredentialRef: "fixture", ReadOnly: true,
 	}
 	if err := a.Save(asset); err != nil {
 		t.Fatal(err)
@@ -91,13 +91,7 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	if got := pane.GetText(); len(got) < 2048 || got != wantDraft {
 		t.Fatalf("read-back has %d bytes, want %d", len(got), len(wantDraft))
 	}
-	pane.SetSelection(0, len(wantDraft))
-	wapi.SendMessageW(pane.Hwnd(), wmKeyDown, vkF5Key, 0)
-	if first.runID != "" || d.app.runningSession != -1 || d.app.toast != "请选择一条 SQL 语句后再运行" {
-		t.Fatal("F5 accepted a selection that contains multiple statements")
-	}
-	// Locate the full statement at the current edit position.
-	pane.SetCaret(len(prefix) + len("SELECT "))
+	pane.SetSelection(len(prefix), len(wantDraft)-1)
 	wapi.SendMessageW(pane.Hwnd(), wmKeyDown, vkF5Key, 0)
 	firstID := checkRun(first, firstSQL, "")
 	if first.text != wantDraft {

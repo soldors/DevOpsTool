@@ -264,8 +264,8 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 		d.failSearchNavigation("未找到 schema " + nav.schema)
 		return
 	}
+	schemaNode.open = true
 	if !schemaNode.loaded {
-		schemaNode.open = true
 		d.loadExplorer(s, schemaNode, 0, "")
 		return
 	}
@@ -301,9 +301,13 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 		if driver == core.DriverPostgres {
 			return nav.objectID == 0 || e.OID == nav.objectID
 		}
-		return nav.objectID == 0 || e.OID == 0 || e.OID == nav.objectID
+		return nav.objectID == 0 || e.OID == nav.objectID || (nav.kind != "RELATION" && e.OID == 0)
 	})
 	if target == nil {
+		if group.request.Kind == browse.ExplorerTable && group.request.Search != "" {
+			d.changeTableGroup(s, group, "", group.request.Descending)
+			return
+		}
 		if group.more {
 			d.loadExplorer(s, group, group.nextOffset, "")
 			return
@@ -343,6 +347,8 @@ func (d *nativeWindow) advanceSearchLocate(s *session) {
 
 func searchCategoryKinds(nav *searchNavigation) []browse.ExplorerKind {
 	switch nav.kind {
+	case "RELATION":
+		return []browse.ExplorerKind{browse.ExplorerTable, browse.ExplorerView}
 	case "VIEW":
 		return []browse.ExplorerKind{browse.ExplorerView}
 	case "COLUMN":

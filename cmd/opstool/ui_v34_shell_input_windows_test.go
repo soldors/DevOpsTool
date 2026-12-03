@@ -113,4 +113,3 @@ func TestV34TargetFontFallback(t *testing.T) {
 		t.Fatalf("fallback width=%d", w)
 	}
 }
-

@@ -116,7 +116,7 @@ func TestTableStructureMenuItemsComplete(t *testing.T) {
 			t.Fatalf("菜单项 %d (%s) 图标为空", i, it.kind)
 		}
 	}
-	want := []string{"查看表结构 / 详情", "查看建表 DDL", "查看依赖关系", "复制 / 备份表…", "重命名…"}
+	want := []string{"查看表结构 / 详情", "查看建表 DDL", "查看依赖关系", "复制 / 备份表…", "查看外键关系", "重命名…"}
 	start := -1
 	for i, it := range items {
 		if it.section && it.label == "结构与分析" {
@@ -133,10 +133,10 @@ func TestTableStructureMenuItemsComplete(t *testing.T) {
 			t.Fatalf("结构与分析第 %d 项不符: %+v", i+1, it)
 		}
 	}
-	if items[start+4].shortcut != "F2" {
-		t.Fatalf("重命名快捷键=%q", items[start+4].shortcut)
+	if items[start+len(want)-1].shortcut != "F2" {
+		t.Fatalf("重命名快捷键=%q", items[start+len(want)-1].shortcut)
 	}
-	// 像素级确认五行的图标/文字真的落在窗口内（而非仅数据非空）。
+	// 像素级确认各行的图标/文字真的落在窗口内（而非仅数据非空）。
 	for _, dpi := range []int32{96, 120, 144, 192} {
 		d.dpi = dpi
 		d.painter = newNativePainter(dpi, newTheme(false))
@@ -184,7 +184,7 @@ func (d *nativeWindow) paintTableMenuInkCheck(t *testing.T, s *session, table *e
 	return checked == len(want)
 }
 
-func TestSchemaAndCategoryMenusDropCollapseSubtree(t *testing.T) {
+func TestCollapseSubtreeIsAvailableForTableCategory(t *testing.T) {
 	d, s := v4TestSession()
 	schema := &explorerNode{id: "schema-dbo", asset: "pg1", label: "dbo",
 		entry: browse.ExplorerEntry{Kind: browse.ExplorerSchema, Schema: "dbo"}}
@@ -194,8 +194,8 @@ func TestSchemaAndCategoryMenusDropCollapseSubtree(t *testing.T) {
 	for _, label := range []string{"表", "视图", "存储过程", "函数", "列"} {
 		n := &explorerNode{id: "group-" + label, asset: "pg1", label: label}
 		items := d.explorerMenuItems(s, n)
-		if menuHasKind(items, "collapse-subtree") {
-			t.Fatalf("%s 分类菜单仍含折叠当前分支", label)
+		if menuHasKind(items, "collapse-subtree") != (label == "表") {
+			t.Fatalf("%s 分类菜单的折叠入口与分类权限不符", label)
 		}
 		if len(items) > 0 && items[len(items)-1].sep {
 			t.Fatalf("%s 分类菜单末尾残留孤立分割线", label)

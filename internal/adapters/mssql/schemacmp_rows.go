@@ -39,7 +39,7 @@ func readSchemaColumns(ctx context.Context, tx *sql.Tx, req schemacmp.CaptureReq
 		var relation, name, typeName, collation, defaultText, computed string
 		var columnID, maxLength, precision, scale int64
 		var nullable, defaultTruncated, computedTruncated, isComputed, persisted, columnVisible bool
-		var seed, increment float64
+		var seed, increment string
 		if err := rows.Scan(&relation, &columnID, &name, &typeName, &maxLength, &precision, &scale,
 			&nullable, &collation, &defaultText, &defaultTruncated, &seed, &increment, &computed, &computedTruncated,
 			&isComputed, &persisted, &columnVisible); err != nil {
@@ -59,14 +59,17 @@ func readSchemaColumns(ctx context.Context, tx *sql.Tx, req schemacmp.CaptureReq
 			column.DefaultRaw = ""
 			column.DefaultKind = "generated"
 		}
-		if seed != 0 || increment != 0 {
-			column.Identity = fmt.Sprintf("IDENTITY(%s,%s)", trimNumber(seed), trimNumber(increment))
+		if seed != "0" || increment != "0" {
+			column.Identity = fmt.Sprintf("IDENTITY(%s,%s)", seed, increment)
 			if column.DefaultKind == "" {
 				column.DefaultKind = "identity"
 			}
 		}
 		if !columnVisible {
 			column.StorageState = "metadata-only"
+		}
+		if defaultTruncated || computedTruncated {
+			column.StorageState = "expression-truncated"
 		}
 		out[relation] = append(out[relation], column)
 	}
@@ -284,11 +287,6 @@ func actionText(value string) string {
 	default:
 		return strings.TrimSpace(value)
 	}
-}
-
-func trimNumber(value float64) string {
-	text := fmt.Sprintf("%.0f", value)
-	return text
 }
 
 func typeNameClass(name string) string {

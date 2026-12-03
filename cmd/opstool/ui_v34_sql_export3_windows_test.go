@@ -285,5 +285,3 @@ func TestV34HighDPIGridClip(t *testing.T) {
 	}
 	t.Fatalf("grid missing at 144dpi")
 }
-
-

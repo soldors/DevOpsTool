@@ -270,5 +270,3 @@ func TestV34DetailOldResult(t *testing.T) {
 		t.Fatalf("runID replaced by stale event")
 	}
 }
-
-

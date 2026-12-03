@@ -71,4 +71,3 @@ func TestV4WindowBorderShot(t *testing.T) {
 		t.Logf("saved %s (%dx%d)", tc.name, img.Bounds().Dx(), img.Bounds().Dy())
 	}
 }
-

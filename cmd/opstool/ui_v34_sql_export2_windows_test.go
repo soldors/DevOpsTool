@@ -265,7 +265,3 @@ func TestV34ExportCancelThenRetry(t *testing.T) {
 	_ = export.Progress{}
 	_ = core.Event{}
 }
-
-
-
-

@@ -103,6 +103,3 @@ func TestV34PreviewReadonlyProd(t *testing.T) {
 		t.Fatalf("preview contains write op: %q", sql)
 	}
 }
-
-
-

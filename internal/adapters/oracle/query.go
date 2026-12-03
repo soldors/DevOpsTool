@@ -42,25 +42,21 @@ func (a *Adapter) runSQL(ctx context.Context, t core.Target, s core.Secrets, que
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return nil, classify(err, "oracle.conn", s)
-	}
-	defer conn.Close()
-	if schema := strings.TrimSpace(t.Schema); schema != "" {
-		if _, err := conn.ExecContext(ctx, `ALTER SESSION SET CURRENT_SCHEMA = `+sqlident.QuoteIdent("oracle", schema)); err != nil {
-			return nil, classify(err, "oracle.session", s)
+	var snap *core.ResultSnapshot
+	err = withOracleSchema(ctx, db, t.Schema, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx, query)
+		if err != nil {
+			return classify(err, "oracle.run", s)
 		}
-	}
-	rows, err := conn.QueryContext(ctx, query)
+		defer rows.Close()
+		snap, err = scanRows(rows, t, query, limit, started)
+		if err != nil {
+			return classify(err, "oracle.fetch", s)
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, classify(err, "oracle.run", s)
-	}
-	defer rows.Close()
-	snap, err := scanRows(rows, t, query, limit, started)
-	if err != nil {
-		return nil, classify(err, "oracle.fetch", s)
+		return nil, err
 	}
 	return snap, nil
 }
@@ -181,48 +177,70 @@ func (a *Adapter) RunObjectPreview(ctx context.Context, t core.Target, s core.Se
 
 // StreamQuery streams a query for CSV/JSON export without materializing a snapshot.
 func (a *Adapter) StreamQuery(ctx context.Context, t core.Target, s core.Secrets, query string, fn func(cols []string, row []string) error) (int, error) {
+	return a.StreamQueryWithHeader(ctx, t, s, query, nil, func(cols []string, row core.Row) error {
+		values := make([]string, len(row))
+		for i := range row {
+			values[i] = row[i].Text
+		}
+		return fn(cols, values)
+	})
+}
+
+// StreamQueryWithHeader streams typed cells and reports the header even for an empty result.
+func (a *Adapter) StreamQueryWithHeader(ctx context.Context, t core.Target, s core.Secrets, query string,
+	header func([]string) error, fn func(cols []string, row core.Row) error) (int, error) {
 	db, err := a.db(ctx, t, s)
 	if err != nil {
 		return 0, err
 	}
-	defer db.Close()
-	rows, err := db.QueryContext(ctx, query)
-	if err != nil {
-		return 0, classify(err, "oracle.stream", s)
-	}
-	defer rows.Close()
-	cols, err := rows.Columns()
-	if err != nil {
-		return 0, err
-	}
-	types, _ := rows.ColumnTypes()
-	typeNames := make([]string, len(cols))
-	for i := range types {
-		if i < len(types) && types[i] != nil {
-			typeNames[i] = types[i].DatabaseTypeName()
-		}
-	}
-	raw := make([]any, len(cols))
-	dest := make([]any, len(cols))
-	for i := range raw {
-		dest[i] = &raw[i]
-	}
 	count := 0
-	for rows.Next() {
-		if err := rows.Scan(dest...); err != nil {
-			return count, err
+	err = withOracleSchema(ctx, db, t.Schema, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx, query)
+		if err != nil {
+			return classify(err, "oracle.stream", s)
 		}
-		row := make([]string, len(cols))
+		defer rows.Close()
+		cols, err := rows.Columns()
+		if err != nil {
+			return err
+		}
+		if header != nil {
+			if err := header(cols); err != nil {
+				return err
+			}
+		}
+		if fn == nil {
+			return rows.Err()
+		}
+		types, _ := rows.ColumnTypes()
+		typeNames := make([]string, len(cols))
+		for i := range types {
+			if i < len(types) && types[i] != nil {
+				typeNames[i] = types[i].DatabaseTypeName()
+			}
+		}
+		raw := make([]any, len(cols))
+		dest := make([]any, len(cols))
 		for i := range raw {
-			row[i] = cell(raw[i], typeNames[i]).Text
-			raw[i] = nil
+			dest[i] = &raw[i]
 		}
-		if err := fn(cols, row); err != nil {
-			return count, err
+		for rows.Next() {
+			if err := rows.Scan(dest...); err != nil {
+				return err
+			}
+			row := make(core.Row, len(cols))
+			for i := range raw {
+				row[i] = cell(raw[i], typeNames[i])
+				raw[i] = nil
+			}
+			if err := fn(cols, row); err != nil {
+				return err
+			}
+			count++
 		}
-		count++
-	}
-	return count, rows.Err()
+		return rows.Err()
+	})
+	return count, err
 }
 
 // Explain runs EXPLAIN PLAN FOR and DBMS_XPLAN on one dedicated connection.
@@ -239,20 +257,21 @@ func (a *Adapter) Explain(ctx context.Context, t core.Target, s core.Secrets, sc
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
-	conn, err := db.Conn(ctx)
+	var snap *core.ResultSnapshot
+	err = withOracleSchema(ctx, db, t.Schema, func(conn *sql.Conn) error {
+		if _, err := conn.ExecContext(ctx, "EXPLAIN PLAN FOR "+query); err != nil {
+			return classify(err, "oracle.explain", s)
+		}
+		rows, err := conn.QueryContext(ctx, "SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY())")
+		if err != nil {
+			return classify(err, "oracle.explain.plan", s)
+		}
+		defer rows.Close()
+		snap, err = scanRows(rows, t, script, core.PreviewRowLimit, time.Now())
+		return err
+	})
 	if err != nil {
-		return nil, classify(err, "oracle.explain", s)
+		return nil, err
 	}
-	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, "EXPLAIN PLAN FOR "+query); err != nil {
-		return nil, classify(err, "oracle.explain", s)
-	}
-	rows, err := conn.QueryContext(ctx, "SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY())")
-	if err != nil {
-		return nil, classify(err, "oracle.explain.plan", s)
-	}
-	defer rows.Close()
-	started := time.Now()
-	return scanRows(rows, t, script, core.PreviewRowLimit, started)
+	return snap, nil
 }

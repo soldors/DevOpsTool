@@ -37,6 +37,8 @@ type liveWorkbench struct {
 	api         *apiLive
 	apiErr      error
 	onEvent     func(core.Event)
+	my          *mysql.Adapter
+	ora         *oracle.Adapter
 	writes      sync.WaitGroup
 }
 
@@ -77,6 +79,7 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 	ms := mssql.New()
 	my := mysql.New()
 	ora := oracle.New()
+	b.my, b.ora = my, ora
 	for _, pair := range []struct {
 		driver core.Driver
 		dialer core.Dialer
@@ -121,7 +124,25 @@ func (b *liveWorkbench) close() {
 	b.exports.Close()
 	b.unsubscribe()
 	b.writes.Wait()
+	if b.my != nil {
+		b.my.CloseAll()
+	}
+	if b.ora != nil {
+		b.ora.CloseAll()
+	}
 	b.history.Close()
+}
+
+func (b *liveWorkbench) evictConnectionPools(connID string) {
+	if b == nil {
+		return
+	}
+	if b.my != nil {
+		b.my.Evict(connID)
+	}
+	if b.ora != nil {
+		b.ora.Evict(connID)
+	}
 }
 
 func (d *nativeWindow) initLive(dir string) error {
@@ -197,7 +218,7 @@ func (d *nativeWindow) reloadLiveAssets() {
 		}
 		d.app.assets = append(d.app.assets, asset{
 			id: string(rec.ID), name: rec.Name, env: env, driver: label, host: rec.Host,
-			port: strconv.Itoa(rec.Port), db: rec.Database, kind: moduleSQL, readOnly: true,
+			port: strconv.Itoa(rec.Port), db: rec.Database, kind: moduleSQL, readOnly: rec.ReadOnly,
 			oracleMode: rec.OracleConnectMode, oracleRole: rec.OracleRole,
 		})
 	}
@@ -216,7 +237,7 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 		return core.Target{}, false
 	}
 	target := rec.Target()
-	target.ReadOnly = true
+	target.ReadOnly = d.executionTargetReadOnly(s, rec.ReadOnly)
 	if s.queryDatabase != "" {
 		target.Database = s.queryDatabase
 	}

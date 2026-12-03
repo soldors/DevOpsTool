@@ -4,7 +4,6 @@ package main
 import (
 	"strings"
 	"testing"
-
 )
 
 // D3936: 组合后执行：未提交组合先落字，再按当前草稿提交。
@@ -125,7 +124,3 @@ func TestV34DuplicateTerminalEvents(t *testing.T) {
 		t.Fatalf("status changed: %v", s.status)
 	}
 }
-
-
-
-

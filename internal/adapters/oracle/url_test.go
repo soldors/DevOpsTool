@@ -24,4 +24,9 @@ func TestBuildURLServiceSIDAndRole(t *testing.T) {
 	if !strings.Contains(url, "SID=XE") || !strings.Contains(url, "DBA PRIVILEGE=SYSDBA") {
 		t.Fatalf("sid url=%q", url)
 	}
+	url, err = BuildURL(core.Target{Host: "db", Port: 1521, Database: "ORCL", ConnectUser: "u",
+		TLSMode: core.TLSVerifyFull}, core.Secrets{"password": "p"})
+	if err != nil || !strings.Contains(url, "SSL=enable") || !strings.Contains(url, "SSL Verify=true") {
+		t.Fatalf("tls url=%q err=%v", url, err)
+	}
 }

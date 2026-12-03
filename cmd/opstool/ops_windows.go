@@ -40,11 +40,30 @@ func keyDownAsync(vk uintptr) bool {
 func ctrlDown() bool  { return keyDownAsync(uintptr(vkControlKey)) }
 func shiftDown() bool { return keyDownAsync(uintptr(vkShiftKey)) }
 
+func (d *nativeWindow) executionDialect(s *session) string {
+	if s == nil {
+		return string(core.DriverPostgres)
+	}
+	switch d.explorerDriver(s.assetID) {
+	case core.DriverMSSQL:
+		return string(core.DriverMSSQL)
+	case core.DriverMySQL:
+		return string(core.DriverMySQL)
+	case core.DriverOracle:
+		return string(core.DriverOracle)
+	}
+	return string(core.DriverPostgres)
+}
+
 // runCurrent 运行当前会话的选中/整段 SQL。
 func (d *nativeWindow) runCurrent() {
 	d.dismissSQLCompletion()
 	s := d.app.currentSession()
 	if s == nil {
+		return
+	}
+	if s.definitionReadOnly {
+		d.setToast("定义为只读查看，可另开草稿编辑")
 		return
 	}
 	if d.app.runningSession != -1 {
@@ -74,17 +93,27 @@ func (d *nativeWindow) runCurrent() {
 		}
 	}
 	hadFullSelection := pane != nil && start == 0 && end == len(sqlText)
-	if start >= 0 && start < end && end <= len(sqlText) && len(sqltext.SplitAll(sqlText[start:end])) != 1 {
-		d.setToast("请选择一条 SQL 语句后再运行")
-		return
+	dialect := d.executionDialect(s)
+	if start >= 0 && start < end && end <= len(sqlText) {
+		statements := sqltext.SplitSQLStatements(sqlText[start:end], dialect)
+		if len(statements) > 1 {
+			if pane != nil {
+				pane.SetSelection(start, end)
+			}
+			d.startScriptBatch(s, sqltext.StatementTexts(statements), sqlText[start:end], true, "多语句")
+			return
+		}
 	}
-	statement, ok := sqltext.Locate(sqlText, start, end)
+	statement, ok := sqltext.LocateSQLStatementRange(sqlText, start, end, dialect)
 	if !ok {
 		d.setToast("SQL 为空，无法运行。")
 		d.invalidate()
 		return
 	}
 	sqlText = statement.Text
+	if !d.allowWriteSQL(s, sqlText, dialect) {
+		return
+	}
 	if pane != nil {
 		if hadFullSelection {
 			// 全选执行后立即收拢选区，避免整篇代码被强调色块覆盖。
@@ -263,6 +292,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 		// 记入历史
 		d.addHistoryFor(s, e)
+		d.finishMaintenance(s, e)
 		if s.closeAfterRun {
 			d.removeQuerySession(index)
 			return

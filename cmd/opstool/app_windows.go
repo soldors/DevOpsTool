@@ -238,15 +238,22 @@ type session struct {
 	diagnostic    *coreexec.Diagnostic
 	status        status
 	runID         string
+
+	maintenance        *maintenanceRun
+	definitionReadOnly bool
+	routine            *routineDraft
+	runRoutineKey      string
+
 	// 本次执行待落盘的历史快照：只在终态事件写入，避免把“已提交”误记为成功。
-	runSQL        string
-	runStartedAt  time.Time
-	catalog       liveCatalogState
-	explorer      explorerSession
-	closeAfterRun bool
-	result        *resultSnapshot
-	view          viewState
-	objectTab     int // 对象详情的选中
+	runSQL           string
+	runStartedAt     time.Time
+	catalog          liveCatalogState
+	explorer         explorerSession
+	closeAfterRun    bool
+	readOnlyOverride bool
+	result           *resultSnapshot
+	view             viewState
+	objectTab        int // 对象详情的选中
 }
 
 // historyEntry 是执行历史/审计记录。

@@ -245,6 +245,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 	}
 	target := d.focusTargetForPaint()
 	d.hits.reset()
+	d.objectSearch.field, d.objectSearch.caret = wapi.RECT{}, wapi.RECT{}
 	d.uiaSQL = uiaSQLRegions{}
 	c := d.painter.col()
 	// 单次 DPI 换算后的布局。
@@ -282,6 +283,10 @@ func (d *nativeWindow) paintFocusRing(dc uintptr) {
 		return
 	}
 	c := d.painter.col()
+	if r.action.kind == "sql-obj-search" && r.rect == d.objectSearch.field {
+		aaStrokeRoundRect(dc, d.painter, r.rect, d.px(7), c.Accent, d.px(2))
+		return
+	}
 	rect := inset(r.rect, -d.px(1), -d.px(1))
 	d.painter.roundFrame(dc, rect, d.px(radiusControl), c.Accent, d.px(2))
 }
@@ -684,6 +689,7 @@ func (d *nativeWindow) dispatchPopup(a action) {
 			connSelectDriver(cd, a.a)
 			cd.driverOpen, cd.driverHover = false, -1
 			d.resetConnCaret()
+			d.resizeConnDialog()
 		}
 	case "conn-oracle-mode":
 		if cd != nil && !cd.saving {

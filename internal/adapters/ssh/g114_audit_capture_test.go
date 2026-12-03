@@ -160,7 +160,7 @@ func TestSFTPG114FivePhaseReopenReconcileConsistency(t *testing.T) {
 		},
 		{
 			name: "commit-prepared", sceneID: "g114-prepared", // 目标不存在 → 中断未发布
-			tempData: []byte("prepared-payload"),
+			tempData:  []byte("prepared-payload"),
 			wantState: TaskFailed, wantAttempt: TaskFailed,
 			wantWritten: 1, wantRecords: 1,
 			wantRecState: "failed", wantErrKind: "storage", wantMark: true,

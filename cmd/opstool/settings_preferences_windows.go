@@ -10,22 +10,23 @@ import "time"
 var explorerPageChoices = []int{50, 100, 200, 500, -1}
 
 type appPreferences struct {
-	Theme          string
-	Accent         string
-	Scale          int32
-	Density        string
-	EditorFont     string
-	EditorSize     int32
-	EditorWrap     bool
-	QueryRows      int
-	QueryTimeout   int
-	ExplorerPage   int
-	SSHFont        string
-	SSHSize        int32
-	SSHBackground  string
-	SSHHighlight   bool
-	SSHDownloadDir string
-	ConfirmOnExit  bool
+	Theme            string
+	Accent           string
+	Scale            int32
+	Density          string
+	EditorFont       string
+	EditorSize       int32
+	EditorAutoIndent bool
+	EditorWrap       bool
+	QueryRows        int
+	QueryTimeout     int
+	ExplorerPage     int
+	SSHFont          string
+	SSHSize          int32
+	SSHBackground    string
+	SSHHighlight     bool
+	SSHDownloadDir   string
+	ConfirmOnExit    bool
 }
 
 func (d *nativeWindow) preferences() appPreferences {
@@ -35,7 +36,7 @@ func (d *nativeWindow) preferences() appPreferences {
 	s := d.app.settings
 	return appPreferences{
 		Theme: s.Theme, Accent: string(s.Accent), Scale: int32(s.UIScale), Density: "normal",
-		EditorFont: s.EditorFont, EditorSize: int32(s.EditorFontSize), EditorWrap: s.WordWrap,
+		EditorFont: s.EditorFont, EditorSize: int32(s.EditorFontSize), EditorAutoIndent: true, EditorWrap: s.WordWrap,
 		QueryRows: s.MaxRows, QueryTimeout: s.TimeoutSec, ExplorerPage: s.ExplorerPage,
 		SSHFont: "Consolas", SSHSize: 13, SSHBackground: "follow", SSHHighlight: false,
 		SSHDownloadDir: d.settingsDownloadDir(), ConfirmOnExit: s.CloseConfirm,

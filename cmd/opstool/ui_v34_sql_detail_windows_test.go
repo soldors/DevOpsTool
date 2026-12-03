@@ -203,6 +203,7 @@ func TestV34ColumnCJKName(t *testing.T) {
 		t.Fatalf("preview missing cjk columns: %q", sqlText)
 	}
 }
+
 // 空元数据：无列时给出能力不可用回退，预览仍可生成 SELECT *。
 func TestV34EmptyColumnMetadata(t *testing.T) {
 	d, dc := v34detailWin(t, "custom.unknown_table", "orders-prod")
@@ -219,7 +220,3 @@ func TestV34EmptyColumnMetadata(t *testing.T) {
 		t.Fatalf("preview=%q", sqlText)
 	}
 }
-
-
-
-

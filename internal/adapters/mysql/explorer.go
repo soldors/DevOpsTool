@@ -16,7 +16,6 @@ func (a *Adapter) Databases(ctx context.Context, t core.Target, s core.Secrets, 
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	rows, err := db.QueryContext(ctx, "SHOW DATABASES")
 	if err != nil {
 		return nil, core.Paging{}, classify(err, "mysql.databases", s)
@@ -65,7 +64,6 @@ func (a *Adapter) Relations(ctx context.Context, t core.Target, s core.Secrets, 
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	rows, err := db.QueryContext(ctx, `SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE, COALESCE(TABLE_COMMENT,'')
 FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`, firstNonEmpty(database, schema, t.Database))
 	if err != nil {
@@ -92,7 +90,6 @@ func (a *Adapter) Columns(ctx context.Context, t core.Target, s core.Secrets, da
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	rows, err := db.QueryContext(ctx, `SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, COLUMN_TYPE,
 COLUMN_DEFAULT, IS_NULLABLE, COLUMN_COMMENT, ORDINAL_POSITION
 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
@@ -123,7 +120,6 @@ func (a *Adapter) Explore(ctx context.Context, t core.Target, s core.Secrets, re
 	if err != nil {
 		return nil, core.Paging{}, err
 	}
-	defer db.Close()
 	database := firstNonEmpty(req.Parent.Database, t.Database)
 	switch req.Kind {
 	case browse.ExplorerDatabase:
@@ -350,7 +346,6 @@ func (a *Adapter) Complete(ctx context.Context, t core.Target, s core.Secrets, r
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
 	database := firstNonEmpty(req.Schema, t.Database)
 	switch req.List {
 	case browse.CompletionRelations, browse.CompletionFunctions, browse.CompletionProcedures:

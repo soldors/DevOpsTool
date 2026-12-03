@@ -46,6 +46,24 @@ func TestConnectionDriverOptionsAndPortLinking(t *testing.T) {
 	}
 }
 
+func TestOracleConnectionDialogHeightGrows(t *testing.T) {
+	d, s := v4TestSession()
+	t.Cleanup(d.painter.release)
+	c := newConnDialog()
+	c.live = true
+	s.assetID = ""
+	d.conn = c
+	pg := d.px(connDialogHeight(c))
+	connSelectDriver(c, "Oracle")
+	oracle := d.px(connDialogHeight(c))
+	if oracle <= pg {
+		t.Fatalf("oracle height=%d pg=%d", oracle, pg)
+	}
+	if len(connFields(c)) <= len(connFields(&connDialogState{live: true, driver: "PostgreSQL"})) {
+		t.Fatal("oracle fields not added")
+	}
+}
+
 func TestExplorerTemplatesForMySQLAndOracle(t *testing.T) {
 	d, s := v4TestSession()
 	t.Cleanup(d.painter.release)

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
-
 )
 
 func v34tlAt(t *testing.T, w, h int32) (*nativeWindow, *session, uintptr) {
@@ -235,7 +234,3 @@ func TestV34FocusCtrlEnterStart(t *testing.T) {
 		t.Fatalf("selection changed by run: %d,%d", start, end)
 	}
 }
-
-
-
-

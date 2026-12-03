@@ -193,4 +193,3 @@ func TestG81AssetToolbarAnchors(t *testing.T) {
 	d.app.module = moduleAssets
 	// 新建按钮锚点（paintAssets 内部矩形）：Right-120 起、100×28、Top+10（工具栏 48 内）。
 }
-

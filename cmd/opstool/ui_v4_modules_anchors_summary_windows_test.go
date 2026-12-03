@@ -99,4 +99,3 @@ func TestG109SummaryCoversAllModules(t *testing.T) {
 		t.Fatalf("锚点覆盖不足: %v", pages)
 	}
 }
-

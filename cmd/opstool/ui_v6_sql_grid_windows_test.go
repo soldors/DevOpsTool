@@ -119,7 +119,7 @@ func TestV603LastPageConvergence(t *testing.T) {
 	order := visibleRowOrder(res, viewState{})
 	per := resultPageSize
 	pages := maxInt(1, (len(order)+per-1)/per)
-	last := (pages-1)*per
+	last := (pages - 1) * per
 	remaining := len(order) - last
 	if remaining <= 0 || remaining > per {
 		t.Fatalf("last page remaining=%d invalid (pages=%d)", remaining, pages)

@@ -2,12 +2,15 @@ package oracle
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"strings"
 	"time"
 
 	go_ora "github.com/sijms/go-ora/v2"
 
+	"opstool/internal/adapters/dbpool"
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
@@ -25,6 +28,7 @@ const driverName = "oracle"
 
 type Adapter struct {
 	openDB func(context.Context, core.Target, core.Secrets) (*sql.DB, error)
+	pool   *dbpool.Manager
 }
 
 var (
@@ -36,7 +40,7 @@ var (
 	_ browse.ObjectPreviewRunner     = (*Adapter)(nil)
 )
 
-func New() *Adapter { return &Adapter{openDB: open} }
+func New() *Adapter { return &Adapter{pool: dbpool.New()} }
 
 func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	url, err := BuildURL(t, s)
@@ -47,14 +51,31 @@ func open(ctx context.Context, t core.Target, s core.Secrets) (*sql.DB, error) {
 	if err != nil {
 		return nil, classify(err, "oracle.open", s)
 	}
-	db.SetMaxOpenConns(4)
+	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
-	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(3 * time.Minute)
+	db.SetConnMaxLifetime(15 * time.Minute)
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, classify(err, "oracle.ping", s)
 	}
 	return db, nil
+}
+
+func (a *Adapter) Evict(connID string) {
+	if a.pool != nil {
+		a.pool.Evict(connID)
+	}
+}
+func (a *Adapter) CloseAll() {
+	if a.pool != nil {
+		a.pool.CloseAll()
+	}
+}
+
+func dsnHash(url string) string {
+	sum := sha256.Sum256([]byte(url))
+	return hex.EncodeToString(sum[:8])
 }
 
 // BuildURL builds a pure-Go go-ora URL. Passwords are URL-escaped by BuildUrl.
@@ -90,6 +111,20 @@ func BuildURL(t core.Target, s core.Secrets) (string, error) {
 	case "sysoper":
 		options["DBA PRIVILEGE"] = "SYSOPER"
 	}
+	switch strings.ToLower(strings.TrimSpace(t.TLSMode)) {
+	case "", core.TLSDisable:
+	case core.TLSPrefer:
+		options["SSL"] = "enable"
+		options["SSL Verify"] = "false"
+	case core.TLSRequire:
+		options["SSL"] = "enable"
+		options["SSL Verify"] = "true"
+	case core.TLSVerifyFull:
+		options["SSL"] = "enable"
+		options["SSL Verify"] = "true"
+	default:
+		return "", core.NewError(core.ErrInvalid, "oracle.config", "Oracle TLS 模式不受支持", nil)
+	}
 	return go_ora.BuildUrl(host, port, service, user, s["password"], options), nil
 }
 
@@ -97,7 +132,30 @@ func (a *Adapter) db(ctx context.Context, t core.Target, s core.Secrets) (*sql.D
 	if a.openDB != nil {
 		return a.openDB(ctx, t, s)
 	}
-	return open(ctx, t, s)
+	url, err := BuildURL(t, s)
+	if err != nil {
+		return nil, err
+	}
+	if a.pool == nil {
+		a.pool = dbpool.New()
+	}
+	key := strings.Join([]string{string(t.AssetID), strings.TrimSpace(t.Database),
+		strings.TrimSpace(t.OracleConnectMode), strings.TrimSpace(t.OracleRole), dsnHash(url)}, "\x1f")
+	return a.pool.DB(key, string(t.AssetID), func() (*sql.DB, error) {
+		db, err := sql.Open(driverName, url)
+		if err != nil {
+			return nil, classify(err, "oracle.open", s)
+		}
+		db.SetMaxOpenConns(8)
+		db.SetMaxIdleConns(2)
+		db.SetConnMaxIdleTime(3 * time.Minute)
+		db.SetConnMaxLifetime(15 * time.Minute)
+		if err := db.PingContext(ctx); err != nil {
+			db.Close()
+			return nil, classify(err, "oracle.ping", s)
+		}
+		return db, nil
+	})
 }
 
 func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core.ServerInfo, error) {
@@ -106,7 +164,6 @@ func (a *Adapter) Ping(ctx context.Context, t core.Target, s core.Secrets) (core
 	if err != nil {
 		return core.ServerInfo{}, err
 	}
-	defer db.Close()
 	var version string
 	if err := db.QueryRowContext(ctx, "SELECT BANNER FROM V$VERSION WHERE ROWNUM = 1").Scan(&version); err != nil {
 		if fallback := db.QueryRowContext(ctx, "SELECT 1 FROM DUAL").Scan(&version); fallback != nil {

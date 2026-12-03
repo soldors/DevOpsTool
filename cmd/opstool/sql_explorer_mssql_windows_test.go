@@ -391,4 +391,3 @@ func TestExplorerShot(t *testing.T) {
 		}
 	}
 }
-

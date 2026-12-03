@@ -15,17 +15,18 @@ func TestExplorerPanelRectsDoNotOverlap(t *testing.T) {
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(320), Bottom: d.px(760)}
 	r := d.explorerPanelRects(rect, s)
 	for name, pair := range map[string][2]wapi.RECT{
-		"tree/search":   {r.tree, r.search},
-		"tree/header":   {r.tree, r.header},
-		"tree/tabbar":   {r.tree, r.tabbar},
-		"search/add":    {r.search, r.add},
-		"search/ref":    {r.search, r.refresh},
-		"search/expand": {r.search, r.expandAll},
-		"tree/expand":   {r.tree, r.expandAll},
+		"tree/search": {r.tree, r.search},
+		"tree/header": {r.tree, r.header},
+		"tree/tabbar": {r.tree, r.tabbar},
+		"search/add":  {r.search, r.add},
+		"search/ref":  {r.search, r.refresh},
 	} {
 		if rectsIntersect(pair[0], pair[1]) {
 			t.Fatalf("%s overlap: %+v %+v", name, pair[0], pair[1])
 		}
+	}
+	if r.search.Left-rect.Left != rect.Right-r.search.Right {
+		t.Fatalf("search should span the panel with equal insets: %+v", r.search)
 	}
 	if r.tree.Top < r.search.Bottom || r.tree.Bottom > r.tabbar.Top {
 		t.Fatalf("tree must sit between search and tabs: tree=%+v search=%+v tabs=%+v", r.tree, r.search, r.tabbar)
@@ -184,13 +185,19 @@ func TestExplorerEmptyTopAndBottomControls(t *testing.T) {
 	d.emptyExplorer = &session{id: -1, explorer: s.explorer, view: defaultView()}
 	root := d.emptyExplorer.explorer.nodes[explorerRootID("pg1")]
 	root.open = true
-	d.explorerAction(act("explorer-collapse-all", "", -1))
-	if root.open {
-		t.Fatal("collapse-all did not close root")
+	d.openExplorerMenu(d.emptyExplorer, root, 20, 30)
+	for i, item := range d.explorerMenu.items {
+		if item.kind == "collapse-all" {
+			d.explorerMenuChoose(i)
+			break
+		}
 	}
-	d.explorerAction(act("explorer-expand-all", "", -1))
+	if root.open {
+		t.Fatal("context menu did not close the connection tree")
+	}
+	d.explorerAction(act("explorer-node", root.id, -1))
 	if !root.open {
-		t.Fatal("expand-all did not reopen loaded root")
+		t.Fatal("node action did not reopen the loaded root")
 	}
 	d.explorerAction(act("explorer-tab", "收藏", -1))
 	if d.emptyExplorer.explorer.tab != v4TabFavorites {

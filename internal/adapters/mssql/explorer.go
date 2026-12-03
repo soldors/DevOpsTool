@@ -166,8 +166,8 @@ func (a *Adapter) definition(ctx context.Context, db *sql.DB, entry browse.Explo
 FROM ` + ident + `.sys.sequences WHERE object_id = OBJECT_ID(@object)`
 		err = db.QueryRowContext(ctx, query, sql.Named("object", qualified)).Scan(&definition)
 	default:
-		err = db.QueryRowContext(ctx, "SELECT definition FROM "+ident+".sys.sql_modules WHERE object_id = OBJECT_ID(@object)",
-			sql.Named("object", qualified)).Scan(&definition)
+		err = db.QueryRowContext(ctx, "SELECT definition FROM "+ident+".sys.sql_modules WHERE object_id = OBJECT_ID(@object) AND (@oid = 0 OR object_id = @oid)",
+			sql.Named("object", qualified), sql.Named("oid", int32(entry.OID))).Scan(&definition)
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, core.Paging{}, err

@@ -33,6 +33,7 @@ type ExplorerEntry struct {
 	Database, Schema, Name, Parent string
 	OID                            uint32
 	ParentOID                      uint32
+	ParentSchema, TriggerStatus    string
 	Ordinal                        uint32
 	RelationKind                   ObjectKind
 	Signature, Detail, Comment     string
@@ -57,9 +58,10 @@ func (e ExplorerEntry) CatalogKey(asset core.AssetID) string {
 }
 
 type ExplorerRequest struct {
-	Kind   ExplorerKind
-	Parent ExplorerEntry
-	Search string
+	Kind       ExplorerKind
+	Parent     ExplorerEntry
+	Search     string
+	Descending bool
 }
 
 type ExplorerCatalogReader interface {

@@ -105,7 +105,7 @@ func (d *nativeWindow) favoriteMenuChoose(s *session, id string, item sqlstore.F
 		} else if target := strings.Join(nonEmptyStrings(item.Database, item.Schema, item.ObjectName), "."); target != "" {
 			text = "SELECT * FROM " + target + ";\n"
 		}
-		d.newExplorerQuery(conn, db, name, text)
+		d.newExplorerQuerySchema(conn, db, node.entry.Schema, name, text)
 	case "fav-copy":
 		if hasItem && item.Kind == sqlstore.FavoriteKindSnippet {
 			d.copyWithToast(item.SQL, "已复制 SQL 片段")

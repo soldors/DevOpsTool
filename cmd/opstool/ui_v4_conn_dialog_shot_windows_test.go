@@ -98,4 +98,3 @@ func TestV4ConnDialogShot(t *testing.T) {
 		t.Logf("saved %s (%dx%d)", name, img.Bounds().Dx(), img.Bounds().Dy())
 	}
 }
-
