@@ -151,8 +151,10 @@ func (d *nativeWindow) openSettings() {
 	d.settingsDlg.hwnd = hwnd
 	settingsOwners.Store(hwnd, d)
 	settingsEnable.Call(d.hwnd, 0)
-	showWindowNative.Call(hwnd, 5) // SW_SHOW
+	// 设置窗走 UpdateLayeredWindow（自带完整离屏缓冲），首帧不会闪白；
+	// 这里保持"先渲染再显示"的顺序即可。
 	d.settingsModalRender()
+	showWindowNative.Call(hwnd, 5) // SW_SHOW
 	settingsSetFore.Call(hwnd)
 	wapi.SetFocus(hwnd)
 }

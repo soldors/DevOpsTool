@@ -602,6 +602,12 @@ func (d *nativeWindow) newExplorerQuerySchema(asset, database, schema, name, tex
 	d.app.sessions = append(d.app.sessions, s)
 	d.activateSession(len(d.app.sessions) - 1)
 	d.syncEditorHeaderFromTab(d.app.currentSession())
+	// 从对象树打开 DDL/定义/调用模板时，右侧详情抽屉必须继续展示该对象，
+	// 不能因为切换了标签就"回退成连接信息"。inspectorSelection.owner 记录的是
+	// 被检查对象所属会话，新标签共享同一棵对象树，因此把 owner 重定向到新标签。
+	if d.app.inspector && d.inspectorSelection.owner != nil && hasShared {
+		d.inspectorSelection.owner = s
+	}
 	return s
 }
 

@@ -179,8 +179,9 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 	if backdrop != 0 {
 		showWindowNative.Call(backdrop, 4)
 	}
-	showWindowNative.Call(hwnd, 5)
-	wapi.UpdateWindow(hwnd)
+	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
+		d.paintModal(dc)
+	})
 	d.procShowEdits()
 	wapi.SetForegroundWindow(hwnd)
 	// 异步拉取清单。

@@ -244,7 +244,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		}
 	}
 	hwnd := wapi.CreateWindowEx(0x00000080, snippetDialogClass, "",
-		0x80000000|0x04000000, x, y, layout.width, layout.height, d.hwnd, 0, d.instance, 0)
+		0x80000000|0x04000000, x, y, layout.width, layout.height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
@@ -294,7 +294,10 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	if backdrop != 0 {
 		showWindowNative.Call(backdrop, 4)
 	}
-	showWindowNative.Call(hwnd, 5)
+	// 首帧防闪白：先离屏预绘，再一次性亮出。
+	d.showModalFirstFrame(hwnd, x, y, layout.width, layout.height, func(dc uintptr) {
+		d.paintSnippetDialog(dc)
+	})
 	enableWindow.Call(d.hwnd, 0)
 	wapi.SetFocus(titleEdit)
 	if titleEdit != 0 {

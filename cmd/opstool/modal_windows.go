@@ -1531,3 +1531,19 @@ func isWindowEnabledTest(hwnd uintptr) bool {
 	on, _, _ := modalIsWindowEnabled.Call(hwnd)
 	return on != 0
 }
+
+// showModalFirstFrame 统一"首帧防闪白"上屏：
+// 先把完整卡片内容画进持久离屏 DIB，再一次性亮出窗口（SWP_NOREDRAW +
+// 同步 RedrawWindow）。绝不让窗口以空白客户区先显示（DWM 会补白）。
+// 所有 ModalDialogFrame 系弹窗都必须走这里，禁止裸 ShowWindow。
+func (d *nativeWindow) showModalFirstFrame(hwnd uintptr, x, y, w, h int32, paint func(dc uintptr)) {
+	if hwnd == 0 {
+		return
+	}
+	preRendered := popupRenderOffscreen(hwnd, w, h, func(memDC uintptr) {
+		if memDC != 0 && paint != nil {
+			paint(memDC)
+		}
+	})
+	popupShowFirstFrame(hwnd, x, y, w, h, preRendered, true)
+}

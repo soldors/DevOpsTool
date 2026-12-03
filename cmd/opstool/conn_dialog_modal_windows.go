@@ -130,8 +130,9 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	if backdrop != 0 {
 		showWindowNative.Call(backdrop, 4)
 	}
-	showWindowNative.Call(hwnd, 5)
-	wapi.UpdateWindow(hwnd)
+	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
+		d.paintModal(dc)
+	})
 	d.connShowModalEdits()
 	if len(d.modal.connEdits) > 0 {
 		wapi.SetFocus(d.modal.connEdits[0])

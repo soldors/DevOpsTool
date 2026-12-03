@@ -8,6 +8,7 @@ package main
 // 仍是主窗，且主窗保持 enabled。
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
@@ -237,5 +238,58 @@ func TestMenuActionDispatchedAsync(t *testing.T) {
 	d.drainPending()
 	if ran != 1 {
 		t.Fatalf("menu action should run exactly once on the next tick, got %d", ran)
+	}
+}
+
+// ---------- 追补：详情抽屉不因开 DDL 新标签而回退成连接信息 ----------
+
+func TestInspectorKeepsObjectAfterOpeningDDL(t *testing.T) {
+	d, s, _ := completionTestWindow(t)
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+	s.explorer.nodes = map[string]*explorerNode{}
+	n := &explorerNode{id: "t1", asset: s.assetID, label: "orders",
+		entry: browse.ExplorerEntry{Kind: browse.ExplorerTable, Name: "orders", Schema: "dbo", Database: "db"}}
+	s.explorer.nodes[n.id] = n
+	d.app.inspector = true
+	d.followInspectorNode(s, n)
+	if _, got := d.inspectedTreeNode(); got == nil || got.id != n.id {
+		t.Fatalf("precondition: inspector should track %q", n.id)
+	}
+
+	sess := d.newExplorerQuery(n.asset, n.entry.Database, "DDL orders", "CREATE TABLE orders(...);")
+	if sess == nil {
+		t.Fatal("new query session not created")
+	}
+	// 打开 DDL 后抽屉必须仍展示该对象，而不是跳回连接信息。
+	_, got := d.inspectedTreeNode()
+	if got == nil || got.id != n.id {
+		t.Fatalf("inspector lost the object after opening DDL (got %+v)", got)
+	}
+	if title := d.inspectorTitle(); !strings.Contains(title, "详情") {
+		t.Fatalf("inspector title should stay an object detail, got %q", title)
+	}
+}
+
+// ---------- 追补：其余 6 个弹窗也走"预绘后显示" ----------
+
+func TestModalFirstFramePrerendered(t *testing.T) {
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+	d.showModal(modalInput, "新建表", "scope", "t", "", false, "", "", "创建", nil)
+	if !d.modal.open {
+		t.Skip("modal unavailable")
+	}
+	defer d.closeModal()
+	// 预绘后应存在持久离屏缓冲，且窗口已可见。
+	if popupBackBuffer(d.modal.hwnd, d.modal.width, d.modal.height) == nil {
+		t.Fatal("modal first frame was not pre-rendered offscreen")
+	}
+	if !wapi.IsWindowVisible(d.modal.hwnd) {
+		t.Fatal("modal should be visible after first-frame show")
 	}
 }
