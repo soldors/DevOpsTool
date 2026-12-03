@@ -1,7 +1,7 @@
 package main
 
-// Effective read-only policy: explicit writable connection, default read-only
-// with a per-tab temporary unlock, or globally locked read-only.
+// Effective read-only policy combines the app setting, connection default,
+// and per-tab temporary unlock.
 
 import (
 	"opstool/internal/core/sqltext"
@@ -32,8 +32,11 @@ func (d *nativeWindow) ResolveEffectiveReadOnly(s *session, rec connRecord) Effe
 	if d == nil || d.app == nil {
 		return PolicyLockedReadOnly
 	}
-	if d.app.settings.ReadOnlyPolicy == ReadOnlyForceLocked {
+	switch d.app.settings.ReadOnlyPolicy {
+	case ReadOnlyForceLocked:
 		return PolicyLockedReadOnly
+	case ReadOnlyProtectionOff:
+		return PolicyWritable
 	}
 	if s != nil && s.readOnlyOverride {
 		return PolicyWritable
@@ -63,6 +66,10 @@ func (d *nativeWindow) ToggleReadOnlyOverride(s *session) bool {
 	}
 	rec, ok := d.connections().Get(s.assetID)
 	if !ok {
+		return false
+	}
+	if d.app.settings.ReadOnlyPolicy == ReadOnlyProtectionOff {
+		d.setToast("应用只读保护已关闭，可在设置中恢复")
 		return false
 	}
 	switch d.ResolveEffectiveReadOnly(s, rec) {

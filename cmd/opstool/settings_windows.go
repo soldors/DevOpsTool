@@ -36,6 +36,7 @@ const (
 	ReadOnlyDefaultWritable ReadOnlyPolicy = "writable"
 	ReadOnlyDefaultReadOnly ReadOnlyPolicy = "readonly"
 	ReadOnlyForceLocked     ReadOnlyPolicy = "locked"
+	ReadOnlyProtectionOff   ReadOnlyPolicy = "off"
 )
 
 // AppSettings 是设置弹窗与运行态共享的唯一配置模型。
@@ -125,7 +126,7 @@ func (s AppSettings) normalized() AppSettings {
 		s.MaxRows = 5000
 	}
 	switch s.ReadOnlyPolicy {
-	case ReadOnlyDefaultWritable, ReadOnlyDefaultReadOnly, ReadOnlyForceLocked:
+	case ReadOnlyDefaultWritable, ReadOnlyDefaultReadOnly, ReadOnlyForceLocked, ReadOnlyProtectionOff:
 	default:
 		s.ReadOnlyPolicy = ReadOnlyDefaultReadOnly
 	}
