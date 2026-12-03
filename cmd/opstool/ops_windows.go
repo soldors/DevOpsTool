@@ -572,18 +572,16 @@ func (d *nativeWindow) startDownload(name string) {
 		switch {
 		case statErr == nil:
 			// G-TC-FIX2：确认前读取目标指纹——授权绑定用户确认时看到的
-			// 文件；确认后变化由内核提交前复核拒绝。
-			confirmedFingerprint, fpErr := ssh.FingerprintTarget(localPath)
-			if fpErr != nil {
-				d.setToast("无法读取目标文件状态，已阻止下载：" + sshErrText(fpErr))
-				d.invalidate()
-				return
+			// 文件；确认后变化由内核提交前复核拒绝。读取失败（如独占占
+			// 用）不在此阻断：无指纹可预绑，交由内核提交时核验——不可读
+			// 即拒绝并保留原文件（既有占用保护路径不受影响）。
+			if confirmedFingerprint, fpErr := ssh.FingerprintTarget(localPath); fpErr == nil {
+				confirmedFingerprintAtConfirm = confirmedFingerprint
 			}
 			if !d.confirmDownloadOverwrite() {
 				return
 			}
 			overwrite = true
-			confirmedFingerprintAtConfirm = confirmedFingerprint
 		case !errors.Is(statErr, os.ErrNotExist):
 			d.setToast("无法检查本地目标文件")
 			d.invalidate()
