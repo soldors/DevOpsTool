@@ -450,13 +450,15 @@ func (d *nativeWindow) drawStatusBadge(dc uintptr, p nativePainter, c colorToken
 
 func resultFooterSummary(total int, truncated bool, maxRows int) (string, string) {
 	if !truncated {
-		return fmt.Sprintf("共 %d 行 · 已全部加载 · 虚拟滚动", total), ""
+		return fmt.Sprintf("共 %s 行 · 已全部加载 · 虚拟滚动", commaInt(int64(total))), ""
 	}
-	limit := total
-	if maxRows > 0 {
-		limit = maxRows
+	shown := total
+	if maxRows > 0 && total > maxRows {
+		shown = maxRows
 	}
-	return fmt.Sprintf("已加载 %d 行 · 虚拟滚动", total), fmt.Sprintf("达上限截断（最多 %d 行）", limit)
+	// 截断态：绝不出现"已全部加载"；徽章只写行数，建议文案移到 Tooltip。
+	return fmt.Sprintf("已加载 %s 行 · 虚拟滚动", commaInt(int64(shown))),
+		fmt.Sprintf("达上限截断 (%s 行)", commaInt(int64(shown)))
 }
 
 func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, start, end, total int, truncated bool, maxRows int) {
@@ -486,8 +488,16 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 	p.textLeft(dc, box(r.Left+px(16), r.Top, summaryW, r.Bottom-r.Top), p.tableMono, c.Muted, summary)
 	if badgeW > 0 {
 		br := box(r.Left+px(16)+summaryW+px(8), r.Top+(r.Bottom-r.Top-px(20))/2, badgeW, px(20))
-		aaFillRoundRect(dc, p, br, px(10), blendColor(c.Warning, c.Panel, 0.16))
-		p.textCenter(dc, br, p.status, c.Warning, badge)
+		// 高对比度琥珀徽章：浅色=浅琥珀底+深棕字；暗色=深琥珀底+亮琥珀字。
+		// 严禁前景/背景同色（那会得到"无字色块"）。
+		amberBg, amberFg := rgb(0xFE, 0xF3, 0xC7), rgb(0x92, 0x40, 0x0E)
+		if d.app.theme.dark {
+			amberBg, amberFg = rgb(0x45, 0x34, 0x12), rgb(0xFC, 0xD3, 0x4D)
+		}
+		aaFillRoundRect(dc, p, br, px(10), amberBg)
+		aaStrokeRoundRect(dc, p, br, px(10), amberFg, 1)
+		p.textCenter(dc, br, p.status, amberFg, badge)
+		d.hits.addFocus(br, act("result-trunc-hint", "", 0), "请使用 TOP / LIMIT 或 WHERE 缩小范围")
 	}
 	// 右侧：只读保护 / 自动提交状态。
 	rightLabel, rightColor := "只读保护：开启", c.Success

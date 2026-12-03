@@ -243,12 +243,23 @@ func (d *nativeWindow) procLayoutEdits() {
 	refs := procEditsByModal[d.modal.hwnd]
 	view := l.bodyRect
 	for i := range refs {
-		r := refs[i].rect
+		r := modalFieldInner(refs[i].rect, d.px)
 		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right {
 			showWindowNative.Call(refs[i].edit, 0)
 			continue
 		}
-		moveWindow.Call(refs[i].edit, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 1)
+		top, bottom := r.Top, r.Bottom
+		if top < view.Top+1 {
+			top = view.Top + 1
+		}
+		if bottom > view.Bottom-1 {
+			bottom = view.Bottom - 1
+		}
+		if bottom-top < 2 {
+			showWindowNative.Call(refs[i].edit, 0)
+			continue
+		}
+		moveWindow.Call(refs[i].edit, uintptr(r.Left), uintptr(top), uintptr(r.Right-r.Left), uintptr(bottom-top), 1)
 		showWindowNative.Call(refs[i].edit, 5)
 	}
 }

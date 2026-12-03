@@ -140,6 +140,8 @@ type nativeWindow struct {
 	themeTrace         func(string)
 	editBrush          uintptr
 	editBrushDark      bool
+	fieldBrush         uintptr
+	fieldBrushDark     bool
 	slimBySci          map[uintptr]*slimScrollPair
 	slimSyncing        bool
 	gridDragBar        *SlimScrollBarCore
@@ -181,6 +183,8 @@ type nativeWindow struct {
 	apiURL                  apiURLGeometry
 	connPicker              connPickerState // V601 连接选择下拉（本线原型，动作 conn-open/conn-pick）
 	find                    findState       // V605 编辑器轻量查找
+	findBarHwnd             uintptr         // 悬浮查找条独立子窗
+	findOverlayOn           bool            // 真实工作台才启用悬浮查找条子窗
 	sqlHistory              sqlHistoryState // D1 SQL 执行历史只读详情（ui_v16_sql_historydetail）
 
 	// 交互状态
@@ -409,6 +413,8 @@ func (d *nativeWindow) create() error {
 	}
 	d.active = wapi.GetForegroundWindow() == d.hwnd
 	d.ready = true
+	// 真实工作台启用悬浮查找条子窗（测试夹具不启用，避免额外的窗口/GDI 资源）。
+	d.findOverlayOn = true
 	d.relayout()
 	return nil
 }
@@ -588,6 +594,12 @@ func (d *nativeWindow) relayout() {
 		for _, pane := range d.panes {
 			pane.Hide()
 		}
+	}
+	// 悬浮查找条子窗与布局同步（不参与 editor 布局，仅覆盖其右上角）。
+	if d.app.module == moduleSQL {
+		d.syncFindBarWindow(l)
+	} else {
+		d.destroyFindBarWindow()
 	}
 	d.invalidate()
 }

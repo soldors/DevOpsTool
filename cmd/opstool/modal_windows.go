@@ -168,7 +168,69 @@ var (
 	modalOnce          sync.Once
 	modalOK            bool
 	modalBackdropOK    bool
+
+	// 模态关闭时把焦点/前台稳稳交还主窗口所需的 Win32 入口。
+	modalSetWindowPos  = user32.NewProc("SetWindowPos")
+	modalSetActiveWnd  = user32.NewProc("SetActiveWindow")
+	modalSetForeground = user32.NewProc("SetForegroundWindow")
+	modalIsWindow      = user32.NewProc("IsWindow")
+	modalEnableWindow  = user32.NewProc("EnableWindow")
 )
+
+// modalCloseOrder 记录最近一次 closeModal 的关键步骤顺序，供防复发单测断言。
+// 生产路径只追加，不依赖它做任何逻辑判断。
+var modalCloseOrder struct {
+	mu    sync.Mutex
+	steps []string
+}
+
+func modalCloseRecord(step string) {
+	modalCloseOrder.mu.Lock()
+	modalCloseOrder.steps = append(modalCloseOrder.steps, step)
+	modalCloseOrder.mu.Unlock()
+}
+
+func modalCloseResetOrder() {
+	modalCloseOrder.mu.Lock()
+	modalCloseOrder.steps = nil
+	modalCloseOrder.mu.Unlock()
+}
+
+func modalCloseSteps() []string {
+	modalCloseOrder.mu.Lock()
+	defer modalCloseOrder.mu.Unlock()
+	out := make([]string, len(modalCloseOrder.steps))
+	copy(out, modalCloseOrder.steps)
+	return out
+}
+
+// HWND_TOP 与 SetWindowPos 的 flags（不改变大小/位置/激活状态，仅置顶到 Z 序顶部）。
+const (
+	hwndTop          = uintptr(0)
+	swpNoSize        = uintptr(0x0001)
+	swpNoMove        = uintptr(0x0002)
+	swpNoActivate    = uintptr(0x0010)
+	swpNoOwnerZOrder = uintptr(0x0200)
+)
+
+// modalBodyPressed 是"Body 按下捕获"的 sentinel 值（区别于 modalButtonAt 的 0..3）。
+const modalBodyPressed = 4
+
+// modalBodyUp 把 WM_LBUTTONUP 下发到新版弹窗各自的命中处理器。
+func (d *nativeWindow) modalBodyUp(x, y int32) bool {
+	if d == nil {
+		return false
+	}
+	switch d.modal.kind {
+	case modalConn:
+		return d.connModalClick(x, y)
+	case modalProcDebug:
+		return d.procModalClick(x, y)
+	case modalSafeUpdate:
+		return d.safeModalClick(x, y)
+	}
+	return false
+}
 
 func ensureModalClass(instance uintptr) bool {
 	modalOnce.Do(func() {
@@ -376,19 +438,40 @@ func (d *nativeWindow) closeModal() {
 			deleteObject.Call(d.modal.previewFont)
 		}
 		d.modal = modalDialog{}
+		// Win32 模态窗销毁铁律：先把主窗口重新启用并拉回前台/Z 序顶部，
+		// 再销毁模态子窗。反序会让 Windows 把前台交给下一个候选窗口（浏览器/
+		// 资源管理器），造成关闭弹窗后主窗口"沉底"。
+		if d.hwnd != 0 {
+			modalCloseRecord("enable-main")
+			modalEnableWindow.Call(d.hwnd, 1)
+			modalCloseRecord("raise-main")
+			modalSetWindowPos.Call(d.hwnd, hwndTop, 0, 0, 0, 0,
+				swpNoSize|swpNoMove|swpNoActivate|swpNoOwnerZOrder)
+			modalCloseRecord("activate-main")
+			modalSetActiveWnd.Call(d.hwnd)
+			modalSetForeground.Call(d.hwnd)
+		}
 		if hwnd != 0 {
+			modalCloseRecord("destroy-dialog")
+			showWindowNative.Call(hwnd, 0) // SW_HIDE：先隐藏再销毁，避免残影抢前台
 			modalOwners.Delete(hwnd)
 			destroyWindowW.Call(hwnd)
 			releasePopupBuffer(hwnd)
 		}
 		if backdrop != 0 {
+			modalCloseRecord("destroy-backdrop")
+			showWindowNative.Call(backdrop, 0)
 			modalOwners.Delete(backdrop)
 			destroyWindowW.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
+		// 子窗销毁后再把键盘焦点交回编辑器/主窗，避免焦点落在已销毁窗口上。
 		if d.hwnd != 0 {
-			enableWindow.Call(d.hwnd, 1)
+			modalCloseRecord("restore-focus")
+			d.restoreFocus()
+			modalSetForeground.Call(d.hwnd)
 		}
+		modalCloseRecord("done")
 	}
 }
 
@@ -649,7 +732,12 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if d != nil {
 			pal := d.ws()
 			setTextColor.Call(wParam, colorRef(pal.Text))
-			gdiSetBkColor.Call(wParam, colorRef(pal.Surface))
+			// 原生 EDIT 背景必须与 FlatRoundedEdit 外壳底色一致，否则出现
+			// "白底白框"的隐形输入框。
+			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
+			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate {
+				return d.modalFieldBrush()
+			}
 			return d.modalEditBrush()
 		}
 	case 0x000F:
@@ -718,6 +806,15 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				pressed := d.modal.pressed
 				d.modal.pressed = -1
 				releaseCapture.Call()
+				// sentinel 4 = 新版弹窗 Body 按下捕获：抬起时必须下发到该弹窗
+				// 自己的命中处理器，绝不能在这里 return 吞掉点击（这正是
+				// "只有右上角 × 能点"的根因）。
+				if pressed == modalBodyPressed {
+					if d.modalBodyUp(x, y) {
+						return 0
+					}
+					return 0
+				}
 				if d.modalButtonAt(x, y) == pressed {
 					d.modalButtonActivate(pressed)
 				}
@@ -727,20 +824,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				d.closeModal()
 				return 0
 			}
-			if d.modal.kind == modalConn {
-				if d.connModalClick(x, y) {
-					return 0
-				}
-				return 0
-			}
-			if d.modal.kind == modalProcDebug {
-				d.procModalClick(x, y)
-				return 0
-			}
-			if d.modal.kind == modalSafeUpdate {
-				if d.safeModalClick(x, y) {
-					return 0
-				}
+			if d.modalBodyUp(x, y) {
 				return 0
 			}
 			if d.modal.kind == modalExport {

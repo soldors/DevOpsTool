@@ -61,8 +61,10 @@ func TestV6SQLInputRoutesKeepBrowseAndExecutionSeparate(t *testing.T) {
 		t.Fatal("native editor find shortcut ignored")
 	}
 	d.paintFrame(0, rect, false)
-	if d.layout.findBar.Bottom > d.layout.editor.Top || !d.applyTextToFocus("k值") {
-		t.Fatal("find input not above the editor or focused")
+	// 新契约：查找条悬浮在编辑器右上角内侧，不改变编辑器 Top/Height。
+	fb, ed := d.layout.findBar, d.layout.editor
+	if fb.Top < ed.Top || fb.Right > ed.Right || fb.Bottom > ed.Bottom || !d.applyTextToFocus("k值") {
+		t.Fatalf("find bar should float inside editor top-right: bar=%+v editor=%+v", fb, ed)
 	}
 	if len(d.find.matches) != 2 || s.text[d.find.matches[0][0]:d.find.matches[0][1]] != "K值" {
 		t.Fatalf("incorrect UTF-8 spans: %v", d.find.matches)

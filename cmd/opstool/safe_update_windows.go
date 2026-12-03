@@ -58,19 +58,29 @@ type safeUpdateState struct {
 type safeUpdateLayout struct {
 	headerH, footerH int32
 	bodyRect         wapi.RECT
+	bannerRect       wapi.RECT
+	setsTitle        wapi.RECT
 	setRows          []wapi.RECT
 	setColRects      []wapi.RECT
 	setNullBoxes     []wapi.RECT
 	setDelBtns       []wapi.RECT
 	addField         wapi.RECT
+	whereTitle       wapi.RECT
 	whereRect        wapi.RECT
 	precheckBtn      wapi.RECT
+	precheckStatus   wapi.RECT
+	hint             wapi.RECT
+	previewTitle     wapi.RECT
+	previewRect      wapi.RECT
 	btnCancel        wapi.RECT
 	btnNewTab        wapi.RECT
 	btnExec          wapi.RECT
 	contentH         int32
 	scrollY          int32
 }
+
+// pxMinWidth 是 SET 值输入框的最小宽度，避免极窄窗口算出负宽度。
+const pxMinWidth int32 = 60
 
 func (d *nativeWindow) safeLayoutOf() *safeUpdateLayout {
 	if d.modal.safeLayout == nil {
@@ -313,6 +323,8 @@ func (d *nativeWindow) openSafeUpdateModal(st *safeUpdateState) {
 		kind: modalSafeUpdate, title: "安全编辑数据 (UPDATE)", pressed: -1, hover: -1, safeUpdate: st,
 	}
 	d.safeBuildEdits()
+	// 首帧前把原生 EDIT 摆到 SET/WHERE 行真实位置（否则全部堆在左上角）。
+	d.safeLayoutEdits()
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)

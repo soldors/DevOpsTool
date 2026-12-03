@@ -121,6 +121,9 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 		conn: cd, connSegRects: map[string][]wapi.RECT{}, connFooterBtns: map[string]wapi.RECT{},
 	}
 	d.connBuildModalControls()
+	// 首帧前必须先算出布局并把原生 EDIT 摆到正确位置，否则 6 个输入框会
+	// 全部堆在卡片左上角 (0,0) 的 10×26 像素里，看起来像"隐形输入框"。
+	d.connRelayoutModalEdits()
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
@@ -288,31 +291,31 @@ func (d *nativeWindow) connRelayoutModalEdits() {
 		return
 	}
 	d.connComputeLayout()
+	view := d.modal.connBodyRect
 	for i, e := range d.modal.connEdits {
 		if e == 0 || i >= len(d.modal.connEditRects) {
 			continue
 		}
 		r := d.modal.connEditRects[i]
-		view := d.modal.connBodyRect
-		// 严格裁剪：完全落在视口外则隐藏，部分越界则裁剪到视口内。
-		visible := r.Top >= view.Top-pxHalf && r.Bottom <= view.Bottom+pxHalf
-		if r.Bottom <= view.Top || r.Top >= view.Bottom {
-			visible = false
-		}
-		if !visible {
+		// 只有完全滚出视口才隐藏；部分可见时按视口裁剪，绝不整块误隐藏。
+		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right {
 			showWindowNative.Call(e, 0)
 			continue
 		}
-		top := r.Top
-		bottom := r.Bottom
-		if top < view.Top {
-			top = view.Top
+		inner := modalFieldInner(r, d.px)
+		top, bottom := inner.Top, inner.Bottom
+		if top < view.Top+1 {
+			top = view.Top + 1
 		}
-		if bottom > view.Bottom {
-			bottom = view.Bottom
+		if bottom > view.Bottom-1 {
+			bottom = view.Bottom - 1
 		}
-		moveWindow.Call(e, uintptr(r.Left), uintptr(top),
-			uintptr(r.Right-r.Left), uintptr(bottom-top), 1)
+		if bottom-top < 2 {
+			showWindowNative.Call(e, 0)
+			continue
+		}
+		moveWindow.Call(e, uintptr(inner.Left), uintptr(top),
+			uintptr(inner.Right-inner.Left), uintptr(bottom-top), 1)
 		showWindowNative.Call(e, 5)
 	}
 }
@@ -491,8 +494,8 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 				if cd.readOnlyLocked {
 					return true // 强制锁定不可改
 				}
-				cd.readOnly = policies[i] != ReadOnlyDefaultWritable
 				cd.readOnlyLocked = policies[i] == ReadOnlyForceLocked
+				cd.readOnly = policies[i] != ReadOnlyDefaultWritable || cd.readOnlyLocked
 				invalidatePopup(m.hwnd, nil)
 				return true
 			}
@@ -642,8 +645,10 @@ func (d *nativeWindow) connComputeLayout() {
 	contentTop := bodyTop + ph(8)
 	editIdx := 0
 	var contentBottom int32 = contentTop
-	for _, key := range connModalRows(m.conn) {
-		rowTop := contentTop + int32(rowIndex(connModalRows(m.conn), key))*rowH
+	rows := connModalRows(m.conn)
+	for i, key := range rows {
+		// 用循环下标定位行，绝不使用 rowIndex（重复键会错位成同一 y）。
+		rowTop := contentTop + int32(i)*rowH
 		if connFieldIsEdit(key) {
 			if editIdx < len(m.connEditRects) {
 				editX := ph(150)
@@ -697,11 +702,22 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	rowH := px(38)
 	contentTop := m.connHeaderH + px(8) + m.connScrollY
 	labelW := px(150)
+	editIdx := 0
 	for i, key := range rows {
 		rowTop := contentTop + int32(i)*rowH
 		label := connRowLabel(cd, key)
 		if label != "" {
-			p.textLeft(dc, box(px(24), rowTop, labelW-px(28), px(28)), p.table, pal.Text3, label)
+			// 字段标签使用正常对比度（Text2），不淡到看不清。
+			p.textLeft(dc, box(px(24), rowTop, labelW-px(28), px(28)), p.table, pal.Text2, label)
+		}
+		if connFieldIsEdit(key) {
+			// 只真实绘制 FlatRoundedEdit 外壳（底+边框+聚焦环）；文字由内缩的
+			// 原生 EDIT 子窗负责，避免"卡片 DC 文字 + 原生 EDIT 文字"双层叠字。
+			if editIdx < len(m.connEditRects) {
+				focused := m.connFocusedKey == key
+				d.paintModalFieldShell(dc, m.connEditRects[editIdx], focused, px)
+			}
+			editIdx++
 		}
 		switch key {
 		case "driver":
@@ -725,14 +741,9 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 			d.paintConnSegmented(dc, "oracleRole", box(px(150), rowTop, r.Right-px(150)-px(24), px(28)),
 				[]string{"普通", "SYSDBA", "SYSOPER"}, idx, pal)
 		case "readonly":
-			idx := 1
-			if !cd.readOnly {
-				idx = 0
-			} else if cd.readOnlyLocked {
-				idx = 2
-			}
+			// 单一真源：任何时刻有且仅有一个分段高亮。
 			d.paintConnSegmented(dc, "readonly", box(px(150), rowTop, r.Right-px(150)-px(24), px(28)),
-				[]string{"默认可写", "默认只读", "强制锁定只读"}, idx, pal)
+				[]string{"默认可写", "默认只读", "强制锁定只读"}, connReadOnlySegmentIndex(cd), pal)
 		case "tls":
 			modes := connTLSModes()
 			labels := []string{"Disable", "Prefer", "Require", "Verify-Full"}
@@ -914,3 +925,21 @@ var _ = fmt.Sprint
 var _ = time.Second
 var _ sync.Mutex
 var _ = windows.UTF16ToString
+
+// connReadOnlySegmentIndex 是"只读策略"三段控件的唯一选中态真源。
+// 返回值恒在 [0,2]，保证任何时刻有且仅有一个分段高亮。
+func connReadOnlySegmentIndex(cd *connDialogState) int {
+	if cd == nil {
+		return 1
+	}
+	if cd.readOnlyLocked {
+		return 2
+	}
+	if cd.readOnly {
+		return 1
+	}
+	return 0
+}
+
+// connReadOnlySegmentCount 返回只读策略分段数（供单测断言）。
+func connReadOnlySegmentCount() int { return 3 }

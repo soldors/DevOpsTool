@@ -148,10 +148,11 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 		l.connPicker = box(left, inner.Top, min(p(288), inner.Right-left), h)
 		inner.Top = l.connPicker.Bottom + p(2)
 	}
+	// 查找条改为"悬浮覆盖在编辑器右上角内侧"，不再占用纵向空间、
+	// 不再把 Scintilla 向下推挤（打开/关闭查找条时编辑器 Top/Height 保持 0 位移）。
+	// 具体坐标在 l.editor 算出后填充（见下方），此处仅清空占位。
 	if d.find.open {
-		w := min(p(360), inner.Right-inner.Left)
-		l.findBar = box(inner.Right-w, inner.Top, w, p(34))
-		inner.Top = l.findBar.Bottom + p(6)
+		l.findBar = wapi.RECT{}
 	}
 	avail := inner.Bottom - inner.Top
 	// 结果区目标高度：默认 350 逻辑，短屏 295；比例拖动优先。
@@ -181,6 +182,18 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	l.editor = wapi.RECT{Left: inner.Left, Top: inner.Top, Right: inner.Right, Bottom: inner.Top + editorH}
 	l.splitter = wapi.RECT{Left: inner.Left, Top: l.editor.Bottom, Right: inner.Right, Bottom: l.editor.Bottom + splitH}
 	l.results = wapi.RECT{Left: inner.Left, Top: l.splitter.Bottom, Right: inner.Right, Bottom: inner.Bottom}
+
+	// 悬浮查找条：贴在编辑器右上角内侧（x = Right - w - 16, y = Top + 8）。
+	// 绝不改变 l.editor 的 Top/Height。
+	if d.find.open {
+		w := min(p(360), l.editor.Right-l.editor.Left-p(32))
+		if w < p(160) {
+			w = l.editor.Right - l.editor.Left - p(32)
+		}
+		if w > 0 {
+			l.findBar = box(l.editor.Right-w-p(16), l.editor.Top+p(8), w, p(34))
+		}
+	}
 }
 
 // unpx 把物理像素换算回逻辑值（用于阈值判断）。

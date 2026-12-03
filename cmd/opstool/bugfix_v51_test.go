@@ -154,10 +154,10 @@ func TestNormalizeResultLimitTrimsProbeRow(t *testing.T) {
 		t.Fatalf("trim failed rows=%d raw=%d eived=%d truncated=%v", len(res.rows), len(res.raw.Rows), res.eivedRows, res.truncated)
 	}
 	summary, badge := resultFooterSummary(res.eivedRows, res.truncated, 3600)
-	if strings.Contains(summary, "已全部加载") || !strings.Contains(summary, "已加载 3600 行") {
+	if strings.Contains(summary, "已全部加载") || !strings.Contains(summary, "已加载 3,600 行") {
 		t.Fatalf("truncated footer summary=%q", summary)
 	}
-	if !strings.Contains(badge, "达上限截断") || !strings.Contains(badge, "3600") {
+	if !strings.Contains(badge, "达上限截断") || !strings.Contains(badge, "3,600") {
 		t.Fatalf("truncated badge=%q", badge)
 	}
 }
@@ -275,3 +275,4 @@ func TestCompletionExplorerFallback(t *testing.T) {
 		t.Fatalf("explorer fallback=%+v", items)
 	}
 }
+

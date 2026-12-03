@@ -245,6 +245,8 @@ func (d *nativeWindow) toggleCurrentSQLComments() bool {
 	pane.SetSelection(newStart, newEnd)
 	pane.SetFirstVisibleLine(top)
 	d.syncEditedSession(s, pane)
+	// 工具栏按钮点击后把焦点还给编辑器，避免光标/选区上下文丢失。
+	pane.Focus()
 	return true
 }
 
@@ -278,6 +280,7 @@ func (d *nativeWindow) cycleCurrentSQLCase() bool {
 	pane.UndoGroup(func() { pane.ReplaceRange(start, end, next) })
 	pane.SetSelection(start, start+len(next))
 	d.syncEditedSession(s, pane)
+	pane.Focus()
 	return true
 }
 

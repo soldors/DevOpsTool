@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"opstool/internal/core/sqlident"
 )
 
 type CompletionMode uint8
@@ -780,26 +782,24 @@ func CompletionIdentifier(name string, forceQuote bool) string {
 }
 
 // Identifier 按上下文方言生成合规标识符引用。
+// 默认走"按需转义"：普通标识符插入裸名称，只有特殊字符/数字开头/保留字
+// 才套方言引号（重写 forceQuote=true 时强制加引号）。
 func (c CompletionContext) Identifier(name string, forceQuote bool) string {
-	if c.Dialect == DialectTSQL {
-		return "[" + strings.ReplaceAll(name, "]", "]]") + "]"
+	dialect := ""
+	switch c.Dialect {
+	case DialectTSQL:
+		dialect = "mssql"
+	case DialectMySQL:
+		dialect = "mysql"
+	case DialectOracle:
+		dialect = "oracle"
+	default:
+		dialect = "postgres"
 	}
-	if c.Dialect == DialectMySQL {
-		if !forceQuote && name != "" {
-			simple := true
-			for i, r := range name {
-				if r != '_' && (r < 'a' || r > 'z') && !(i > 0 && r >= '0' && r <= '9') {
-					simple = false
-					break
-				}
-			}
-			if simple {
-				return name
-			}
-		}
-		return "`" + strings.ReplaceAll(name, "`", "``") + "`"
+	if forceQuote {
+		return sqlident.QuoteIdent(dialect, name)
 	}
-	return CompletionIdentifier(name, forceQuote)
+	return sqlident.QuoteIdentIfNeeded(name, dialect)
 }
 
 func completionMatch(name, prefix string) int {

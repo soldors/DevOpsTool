@@ -347,22 +347,45 @@ func liveSnapshot(raw *core.ResultSnapshot) *resultSnapshot {
 	return out
 }
 
-// normalizeResultLimit 守住 maxRows：即使驱动误带回 maxRows+1 探测行，也只保留前 M 行。
+// trimProbeRows 精确裁剪 maxRows+1 探测行，返回实际保留行数与是否发生截断。
+// 纯函数，便于单测：即使驱动误带回 maxRows+1 行，也只保留前 maxRows 行。
+func trimProbeRows(rows []cellRow, maxRows int) ([]cellRow, bool) {
+	if maxRows <= 0 || len(rows) <= maxRows {
+		return rows, false
+	}
+	return rows[:maxRows], true
+}
+
+// normalizeResultLimit 守住 maxRows：即使驱动误带回 maxRows+1 探测行，也只保留前 M 行，
+// 并保证 truncated 时展示行数严格等于 maxRows（绝不显示 3601）。
 func normalizeResultLimit(res *resultSnapshot, maxRows int) {
 	if res == nil || maxRows <= 0 {
 		return
 	}
-	if len(res.rows) > maxRows {
-		res.rows = res.rows[:maxRows]
+	if trimmed, cut := trimProbeRows(res.rows, maxRows); cut {
+		res.rows = trimmed
 		if len(res.nulls) > maxRows {
 			res.nulls = res.nulls[:maxRows]
 		}
 		res.truncated = true
 	}
-	if res.raw != nil && len(res.raw.Rows) > maxRows {
-		res.raw.Rows = res.raw.Rows[:maxRows]
-		res.raw.ReadRows = maxRows
-		res.raw.Truncated = true
+	if res.truncated {
+		// 截断态：展示行数、已读行数一律钳到 maxRows。
+		if res.eivedRows > maxRows {
+			res.eivedRows = maxRows
+		}
+		if len(res.rows) > maxRows {
+			res.rows = res.rows[:maxRows]
+		}
+		if res.raw != nil {
+			if len(res.raw.Rows) > maxRows {
+				res.raw.Rows = res.raw.Rows[:maxRows]
+			}
+			if res.raw.ReadRows > maxRows {
+				res.raw.ReadRows = maxRows
+			}
+			res.raw.Truncated = true
+		}
 	}
 	if len(res.rows) > 0 {
 		res.eivedRows = len(res.rows)

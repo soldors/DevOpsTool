@@ -55,6 +55,9 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.paintTargetBar(dc, l)
 	d.paintToolbar(dc, l)
 	d.paintConnPicker(dc)
+	// 查找条可见绘制由独立子窗负责（覆盖 Scintilla），但这里仍调用一次
+	// paintFindBar 以登记命中/焦点区域（键盘焦点链与 UIA 依赖它）；
+	// 主窗 DC 上这层像素会被 Scintilla 子窗裁掉，不产生可见重影。
 	if d.find.open {
 		d.paintFindBar(dc, l.findBar)
 	}
@@ -633,6 +636,7 @@ func textWidth(dc uintptr, font uintptr, s string) int32 {
 func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	p, pal, px := d.painter, d.ws(), d.px
 	r := l.toolbar
+	firstToolbarHit := len(d.hits.regions)
 	p.fillRect(dc, r, pal.Surface)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 	s := d.app.currentSession()
@@ -735,12 +739,12 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		x += px(1) + px(10)
 	}
 	// 高频编辑工具：注释与大小写循环紧邻执行/停止组。
-	iconBtn("注释 / 取消注释（Ctrl+/）", "toggle-comment", func(dc uintptr, rr wapi.RECT, fg uint32) {
+	iconBtn("切换行注释 (Ctrl+/)", "toggle-comment", func(dc uintptr, rr wapi.RECT, fg uint32) {
 		aaLine(dc, rr.Left, rr.Top+px(4), rr.Right, rr.Top+px(4), fg, 1.2)
 		aaLine(dc, rr.Left, rr.Top+px(8), rr.Right-px(4), rr.Top+px(8), fg, 1.2)
 		aaLine(dc, rr.Left+px(4), rr.Bottom-px(3), rr.Left+px(9), rr.Bottom-px(3), fg, 1.2)
 	})
-	iconBtn("大小写循环（Ctrl+Shift+U）", "cycle-case", func(dc uintptr, rr wapi.RECT, fg uint32) {
+	iconBtn("切换大小写 (Ctrl+Shift+U)", "cycle-case", func(dc uintptr, rr wapi.RECT, fg uint32) {
 		p.textCenter(dc, rr, p.status, fg, "Aa")
 	})
 	sep()
@@ -754,9 +758,9 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 			aaLine(dc, rr.Left+px(2), rr.Top+px(3)+i*px(4), w, rr.Top+px(3)+i*px(4), fg, 1.2)
 		}
 	})
-	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL（Ctrl+Shift+F）")
+	d.hits.addFocus(formatR, act("format", "", 0), "格式化 SQL (Ctrl+Shift+F)")
 	findR := ghost("查找", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4SearchIcon(dc, rr, fg) })
-	d.hits.addFocus(findR, act("find-open", "", 0), "查找（Ctrl+F）")
+	d.hits.addFocus(findR, act("find-open", "", 0), "查找 (Ctrl+F)")
 	explainR := ghost("解释计划", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) { v4TableIcon(dc, rr, fg) })
 	d.hits.addFocus(explainR, act("explain-plan", "", 0), "解释计划")
 	procR := ghost("执行过程", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
@@ -764,13 +768,13 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		aaCircleStroke(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(5), fg, 1.3)
 		aaCircleFill(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(2), fg)
 	})
-	d.hits.addFocus(procR, act("proc-debug", "", 0), "调试 / 执行存储过程")
+	d.hits.addFocus(procR, act("proc-debug", "", 0), "执行存储过程")
 	safeR := ghost("安全编辑", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		// 铅笔图标代表编辑。
 		aaLine(dc, rr.Left+px(3), rr.Bottom-px(3), rr.Right-px(4), rr.Top+px(4), fg, 1.4)
 		aaFillRoundRect(dc, p, box(rr.Left+px(2), rr.Bottom-px(5), px(4), px(4)), px(1), fg)
 	})
-	d.hits.addFocus(safeR, act("safe-update", "", 0), "安全编辑数据 (UPDATE)")
+	d.hits.addFocus(safeR, act("safe-update", "", 0), "安全编辑数据")
 	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		v4StarIcon(dc, rr, fg, false)
 	})
@@ -879,6 +883,8 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 			p.textRight(dc, box(left, r.Top, right-left, r.Bottom-r.Top), p.status, pal.Text3, label)
 		}
 	}
+	// 6. 悬停提示：为本次工具带绘制的每个按钮提供可见 Tooltip（含快捷键）。
+	d.paintToolbarTooltip(dc, r, firstToolbarHit, pal, px)
 	d.toolbarRects[0], d.toolbarRects[1], d.toolbarRects[2] = connR, dbR, timeoutR
 }
 func (d *nativeWindow) connectionLabel(s *session) string {
@@ -1126,24 +1132,58 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	_ = tabsRight // 导出 / 复制按钮（结果集有数据时可用）
 	exportR := box(r.Right-px(112), r.Top+px(7), px(100), px(28))
 	copyR := box(exportR.Left-px(84), r.Top+px(7), px(76), px(28))
-	// 摘要（合并到面板头：N 行 · XX ms，仅结果集标签且成功时）。
+	// 摘要（合并到面板头）：严格区分"全部加载"与"达上限截断"，文案不自相矛盾。
+	var truncBadge *wapi.RECT
 	if s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0 {
-		sum := fmt.Sprintf("%d 行 · %d 列 · %d ms", s.result.eivedRows, len(s.result.columns), s.result.elapsed.Milliseconds())
+		loaded := s.result.eivedRows
+		cols := len(s.result.columns)
+		truncated := s.result.truncated
 		if s.result.raw != nil {
 			overview := coreview.BuildOverview(s.result.raw)
-			sum = fmt.Sprintf("%d 行 · %d 列 · %d ms", overview.LoadedRows, overview.Columns, s.result.elapsed.Milliseconds())
-			if overview.Truncated {
-				sum = fmt.Sprintf("已展示 %d 行（已截断）· %d 列 · %d ms", overview.LoadedRows, overview.Columns, s.result.elapsed.Milliseconds())
-			}
-		} else if s.result.truncated {
-			sum = fmt.Sprintf("已展示 %d 行（已截断）· %d 列 · %d ms", s.result.eivedRows, len(s.result.columns), s.result.elapsed.Milliseconds())
+			loaded, cols = overview.LoadedRows, overview.Columns
+			truncated = overview.Truncated
 		}
+		var sum string
+		if truncated {
+			// 截断态：绝不出现"已全部加载"。
+			sum = fmt.Sprintf("已加载 %s 行 · 虚拟滚动", commaInt(int64(loaded)))
+		} else {
+			sum = fmt.Sprintf("共 %s 行 · 已全部加载 · 虚拟滚动", commaInt(int64(loaded)))
+		}
+		_ = cols
 		sumW := textWidth(dc, p.table, sum)
-		// 窄窗口防挤压：页签与按钮间距不足 12px 时隐藏摘要，绝不压缩页签。
-		if copyR.Left-px(12)-sumW > tabsRight+px(12) {
-			p.textRight(dc, box(copyR.Left-px(12)-sumW, r.Top, sumW, tabH), p.table, c.Muted, sum)
+		badgeText := ""
+		badgeW := int32(0)
+		if truncated {
+			badgeText = fmt.Sprintf("达上限截断 (%s 行)", commaInt(int64(loaded)))
+			badgeW = textWidth(dc, p.countNum, badgeText) + px(16)
+		}
+		// 窄窗口防挤压：页签与按钮间距不足 12px 时隐藏摘要与徽章，绝不压缩页签。
+		need := sumW
+		if badgeW > 0 {
+			need += badgeW + px(8)
+		}
+		if copyR.Left-px(12)-need > tabsRight+px(12) {
+			left := copyR.Left - px(12) - need
+			p.textLeft(dc, box(left, r.Top, sumW, tabH), p.table, c.Muted, sum)
+			if badgeW > 0 {
+				br := box(left+sumW+px(8), r.Top+(tabH-px(18))/2, badgeW, px(18))
+				// 琥珀色徽章：浅/暗主题都保证高对比度（底色浅琥珀、文字深棕）。
+				amberBg := rgb(0xFE, 0xF3, 0xC7)
+				amberFg := rgb(0x92, 0x40, 0x0E)
+				if d.app.theme.dark {
+					amberBg = rgb(0x45, 0x34, 0x12)
+					amberFg = rgb(0xFC, 0xD3, 0x4D)
+				}
+				aaFillRoundRect(dc, p, br, px(9), amberBg)
+				aaStrokeRoundRect(dc, p, br, px(9), amberFg, 1)
+				p.textCenter(dc, br, p.countNum, amberFg, badgeText)
+				d.hits.addFocus(br, act("result-trunc-hint", "", 0), "请使用 TOP / LIMIT 或 WHERE 缩小范围")
+				truncBadge = &br
+			}
 		}
 	}
+	_ = truncBadge
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
 	truncatedResult := s != nil && s.result != nil && (s.result.truncated || (s.result.raw != nil && s.result.raw.Truncated))
@@ -1318,4 +1358,43 @@ func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, titl
 	p.textCenter(dc, box(r.Left, y, r.Right-r.Left, titleH), p.bodyStrong, c.Text, title)
 	y += titleH + gap2
 	p.textCenter(dc, box(r.Left, y, r.Right-r.Left, detailH), p.table, c.Muted, detail)
+}
+
+// paintToolbarTooltip 为工具带按钮绘制可见悬停提示（不在按钮内的命中点不提示）。
+// 使用命中区已登记的 label（与 UIA 同源），确保"格式化/大小写/注释/解释计划/执行过程/
+// 安全编辑/保存片段"等每个按钮都有清晰中文 + 快捷键提示。
+func (d *nativeWindow) paintToolbarTooltip(dc uintptr, bar wapi.RECT, firstHit int, pal wsPalette, px func(int32) int32) {
+	hover := d.paintHover
+	if hover == nil || !hover.active {
+		return
+	}
+	label := ""
+	for i := len(d.hits.regions) - 1; i >= firstHit; i-- {
+		r := d.hits.regions[i]
+		if r.label == "" {
+			continue
+		}
+		if inside(r.rect, hover.x, hover.y) {
+			label = r.label
+			break
+		}
+	}
+	if label == "" {
+		return
+	}
+	p := d.painter
+	w := textWidth(dc, p.status, label) + px(16)
+	h := px(22)
+	x := hover.x + px(12)
+	if x+w > bar.Right-px(6) {
+		x = bar.Right - px(6) - w
+	}
+	if x < bar.Left+px(4) {
+		x = bar.Left + px(4)
+	}
+	y := bar.Bottom + px(4)
+	box := wapi.RECT{Left: x, Top: y, Right: x + w, Bottom: y + h}
+	aaFillRoundRect(dc, p, box, px(6), pal.Surface2)
+	aaStrokeRoundRect(dc, p, box, px(6), pal.BorderStrong, 1)
+	p.textCenter(dc, box, p.status, pal.Text, label)
 }

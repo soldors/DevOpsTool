@@ -6,6 +6,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	"github.com/twgh/xcgui/wapi"
 	"golang.org/x/sys/windows"
 )
 
@@ -125,6 +126,71 @@ func (d *nativeWindow) releaseEditBrush() {
 		deleteObject.Call(d.editBrush)
 		d.editBrush = 0
 	}
+}
+
+// modalFieldFill 返回 FlatRoundedEdit 外壳底色：须与卡片底色区分，
+// 并让原生 EDIT 的 WM_CTLCOLOREDIT 画刷取同一实色，避免出现"隐形无边框"。
+func (d *nativeWindow) modalFieldFill() uint32 {
+	if d != nil && d.app != nil && d.app.theme.dark {
+		return rgb(0x0F, 0x17, 0x2A)
+	}
+	return rgb(0xFF, 0xFF, 0xFF)
+}
+
+// modalFieldBorder 返回 FlatRoundedEdit 常态 1px 边框色（浅 #CBD5E1 / 深 #334155）。
+func (d *nativeWindow) modalFieldBorder() uint32 {
+	if d != nil && d.app != nil && d.app.theme.dark {
+		return rgb(0x33, 0x41, 0x55)
+	}
+	return rgb(0xCB, 0xD5, 0xE1)
+}
+
+// modalFieldBrush 返回与外壳底色完全一致的实色画刷（供 WM_CTLCOLOREDIT）。
+func (d *nativeWindow) modalFieldBrush() uintptr {
+	dark := d != nil && d.app != nil && d.app.theme.dark
+	if d.fieldBrush != 0 && d.fieldBrushDark == dark {
+		return d.fieldBrush
+	}
+	if d.fieldBrush != 0 {
+		deleteObject.Call(d.fieldBrush)
+		d.fieldBrush = 0
+	}
+	brush, _, _ := gdiCreateSolidBr.Call(uintptr(colorRef(d.modalFieldFill())))
+	d.fieldBrush, d.fieldBrushDark = brush, dark
+	return brush
+}
+
+func (d *nativeWindow) releaseFieldBrush() {
+	if d != nil && d.fieldBrush != 0 {
+		deleteObject.Call(d.fieldBrush)
+		d.fieldBrush = 0
+	}
+}
+
+// paintModalFieldShell 在卡片内存 DC 上真实绘制 FlatRoundedEdit 外壳：
+// 实色底 + 1px 常态边框；聚焦态 1.5px Accent 内边框 + 2px AccentSoft 外环。
+// 原生 EDIT 子窗口随后内缩绘制在 shell 内部，二者共同构成可见输入框。
+func (d *nativeWindow) paintModalFieldShell(dc uintptr, r wapi.RECT, focused bool, px func(int32) int32) {
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	p := d.painter
+	radius := px(6)
+	if focused {
+		aaStrokeRoundRect(dc, p, box(r.Left-px(2), r.Top-px(2), r.Right-r.Left+px(4), r.Bottom-r.Top+px(4)),
+			radius+px(2), d.ws().AccentSoft, px(2))
+		aaFillRoundRect(dc, p, r, radius, d.modalFieldFill())
+		aaStrokeRoundRect(dc, p, r, radius, d.ws().Accent, max32(2, px(1)))
+		return
+	}
+	aaFillRoundRect(dc, p, r, radius, d.modalFieldFill())
+	aaStrokeRoundRect(dc, p, r, radius, d.modalFieldBorder(), 1)
+}
+
+// modalFieldInner 返回原生 EDIT 应占的内缩矩形（外壳内 4px 内边距）。
+func modalFieldInner(r wapi.RECT, px func(int32) int32) wapi.RECT {
+	pad := px(4)
+	return wapi.RECT{Left: r.Left + pad, Top: r.Top + pad, Right: r.Right - pad, Bottom: r.Bottom - pad}
 }
 
 // ApplyThemeAtomic 是唯一主题切换入口。返回是否实际发生切换。

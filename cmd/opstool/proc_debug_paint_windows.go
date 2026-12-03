@@ -22,12 +22,35 @@ func (d *nativeWindow) paintProcDebug(dc uintptr, r wapi.RECT) {
 	l := d.procLayout()
 	d.procComputeLayout(l)
 
-	// Header：标题 + 环境胶囊 + 关闭按钮（关闭由 paintModal 前置绘制）。
-	p.textLeft(dc, box(px(24), px(18), r.Right-px(200), px(30)), p.panelTitle, pal.Text, "执行存储过程")
-	if st.policy == PolicyLockedReadOnly {
-		d.paintProcPill(dc, box(r.Right-px(200), px(20), px(120), px(24)), "只读锁定", pal.RedHard, pal)
-	} else if st.policy == PolicyDefaultReadOnly {
-		d.paintProcPill(dc, box(r.Right-px(200), px(20), px(120), px(24)), "默认只读", pal.Accent, pal)
+	// Header：主标题独占左侧，环境胶囊紧随其后（留 10px 间距），策略胶囊右对齐。
+	// 三者按实测宽度水平排布，严禁同坐标重叠。
+	titleRect := box(px(24), px(16), px(140), px(30))
+	p.textLeft(dc, titleRect, p.panelTitle, pal.Text, "执行存储过程")
+	titleRight := titleRect.Left + textWidth(dc, p.panelTitle, "执行存储过程")
+
+	env := st.connName
+	if st.database != "" || st.schema != "" {
+		env += " · " + st.database
+		if st.schema != "" {
+			env += "/" + st.schema
+		}
+	}
+	if env != "" {
+		envW := min(textWidth(dc, p.status, env)+px(20), r.Right-px(200)-px(10)-titleRight)
+		if envW > px(60) {
+			d.paintProcPill(dc, box(titleRight+px(10), px(20), envW, px(24)), env, pal.Text2, pal)
+		}
+	}
+	policyLabel := ""
+	policyInk := pal.Accent
+	switch st.policy {
+	case PolicyLockedReadOnly:
+		policyLabel, policyInk = "只读锁定", pal.RedHard
+	case PolicyDefaultReadOnly:
+		policyLabel, policyInk = "默认只读", pal.Accent
+	}
+	if policyLabel != "" {
+		d.paintProcPill(dc, box(r.Right-px(80)-px(120), px(20), px(120), px(24)), policyLabel, policyInk, pal)
 	}
 	drawCrispHLine(p, dc, px(20), l.headerH, r.Right-px(20), pal.Border)
 
@@ -116,10 +139,11 @@ func (d *nativeWindow) paintProcDebug(dc uintptr, r wapi.RECT) {
 	}
 	drawCrispHLine(p, dc, 0, footerTop, r.Right, pal.Border)
 	btnY := footerTop + (l.footerH-px(32))/2
+	// 统一规范：左侧「复制 SQL」；右侧依次 描边「取消」→ 描边「打开到新标签」→ 实心「立即执行」（最右）。
 	l.btnCopy = box(px(24), btnY, px(88), px(32))
-	l.btnCancel = box(r.Right-px(24)-px(88), btnY, px(88), px(32))
-	l.btnNewTab = box(l.btnCancel.Left-px(8)-px(104), btnY, px(104), px(32))
-	l.btnExec = box(l.btnNewTab.Left-px(8)-px(96), btnY, px(96), px(32))
+	l.btnExec = box(r.Right-px(24)-px(96), btnY, px(96), px(32))
+	l.btnNewTab = box(l.btnExec.Left-px(8)-px(104), btnY, px(104), px(32))
+	l.btnCancel = box(l.btnNewTab.Left-px(8)-px(88), btnY, px(88), px(32))
 	d.paintProcOutline(dc, l.btnCopy, "复制 SQL", pal)
 	d.paintProcOutline(dc, l.btnCancel, "取消", pal)
 	d.paintProcOutline(dc, l.btnNewTab, "打开到新标签", pal)
@@ -214,13 +238,8 @@ func (d *nativeWindow) paintProcDirPill(dc uintptr, r wapi.RECT, dir browse.Proc
 }
 
 func (d *nativeWindow) paintProcEditFrame(dc uintptr, r wapi.RECT, pal wsPalette) {
-	p, px := d.painter, d.px
-	fill := pal.Surface
-	if d.app.theme.dark {
-		fill = rgb(0x0F, 0x17, 0x2A)
-	}
-	aaFillRoundRect(dc, p, r, px(6), fill)
-	aaStrokeRoundRect(dc, p, r, px(6), pal.BorderStrong, 1)
+	// 统一 FlatRoundedEdit 外壳（底 + 1px 常态边框），与原生 EDIT 内缩对齐。
+	d.paintModalFieldShell(dc, r, false, d.px)
 }
 
 func (d *nativeWindow) paintProcCheckbox(dc uintptr, r wapi.RECT, checked bool, pal wsPalette) {

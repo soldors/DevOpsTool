@@ -171,6 +171,8 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 		kind: modalProcDebug, title: "执行存储过程", pressed: -1, hover: -1, proc: st,
 	}
 	d.procBuildEdits()
+	// 首帧前把原生 EDIT 摆到参数行真实位置（否则全部堆在左上角）。
+	d.procLayoutEdits()
 	modalOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)

@@ -61,7 +61,7 @@ var (
 	snippetDialogClass   = "OpsToolSnippetDialogV40"
 	snippetDialogOwners  sync.Map
 	snippetEditOwners    sync.Map
-	snippetDialectLabels = [5]string{"通用", "PostgreSQL", "MySQL", "SQL Server", "Oracle"}
+	snippetDialectLabels = [5]string{"全部 (any)", "PostgreSQL", "MySQL", "SQL Server", "Oracle"}
 	snippetDialectValues = [5]string{"any", "postgres", "mysql", "mssql", "oracle"}
 )
 
@@ -255,8 +255,10 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	}
 	module := wapi.GetModuleHandleW("")
 	mk := func(style xcc.WS_, r wapi.RECT) uintptr {
+		// 内缩 4px，确保 1px 外壳边框不会被原生 EDIT 覆盖。
+		inner := modalFieldInner(r, d.px)
 		return wapi.CreateWindowEx(0, "EDIT", "", xcc.WS_(0x50000000)|style,
-			r.Left+2, r.Top+2, r.Right-r.Left-4, r.Bottom-r.Top-4, hwnd, 0, module, 0)
+			inner.Left, inner.Top, inner.Right-inner.Left, inner.Bottom-inner.Top, hwnd, 0, module, 0)
 	}
 	titleEdit := mk(0x0040, layout.titleEdit)
 	groupEdit := mk(0x0040, layout.groupEdit)
@@ -623,9 +625,9 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	p.textLeft(dc, m.layout.groupLabel, p.status, pal.Text2, "分组")
 	p.textLeft(dc, m.layout.triggerLabel, p.status, pal.Text2, "快捷触发词（可选）")
 	p.textLeft(dc, m.layout.dialectLabel, p.status, pal.Text2, "方言")
-	for _, box := range []wapi.RECT{m.layout.titleEdit, m.layout.groupEdit, m.layout.triggerEdit, m.layout.sqlEdit} {
-		aaFillRoundRect(dc, p, box, px(6), pal.Surface)
-		aaStrokeRoundRect(dc, p, box, px(6), pal.Border, 1)
+	// 四个输入框统一 FlatRoundedEdit 外壳（实色底 + 1px 常态边框），原生 EDIT 内缩叠放。
+	for _, field := range []wapi.RECT{m.layout.titleEdit, m.layout.groupEdit, m.layout.triggerEdit, m.layout.sqlEdit} {
+		d.paintModalFieldShell(dc, field, false, px)
 	}
 	for i, chip := range m.layout.chips {
 		active := m.dialect == i

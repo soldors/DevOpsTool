@@ -266,21 +266,27 @@ func (d *nativeWindow) explainCurrent() {
 		d.setToast("SQL 为空，无法解释")
 		return
 	}
-	if target, ok := d.liveSQLTarget(s); ok && d.live != nil &&
-		(target.Driver == core.DriverMSSQL || target.Driver == core.DriverMySQL || target.Driver == core.DriverOracle) {
-		// 专用连接执行真实计划：SQL Server SHOWPLAN / MySQL EXPLAIN / Oracle DBMS_XPLAN。
+	// 立刻切到「执行计划」页签并展示加载态，避免"点击无反应"的静默体验。
+	s.planText = "正在生成执行计划…"
+	s.planPending = true
+	s.view.resultTab = resultTabPlan
+	d.invalidate()
+
+	if target, ok := d.liveSQLTarget(s); ok && d.live != nil && d.live.queries != nil {
+		// 四方言统一走 Explain（MSSQL SHOWPLAN / MySQL EXPLAIN / Oracle DBMS_XPLAN / PG EXPLAIN）。
 		sessionID := s.id
 		timeout := d.queryTimeout()
 		go func() {
 			snap, err := d.live.queries.ExplainWithTimeout(d.live.ctx, target, text, timeout)
 			d.postToUI(func() {
-				cur := d.app.currentSession()
-				if cur == nil || cur.id != sessionID {
+				cur := d.sessionByID(sessionID)
+				if cur == nil {
 					return
 				}
+				cur.planPending = false
 				if err != nil {
 					cur.planText = "执行计划失败\n\n" + err.Error()
-					cur.view.resultTab = 2
+					cur.view.resultTab = resultTabPlan
 					d.setToast("解释计划失败：" + err.Error())
 					d.invalidate()
 					return
@@ -292,19 +298,19 @@ func (d *nativeWindow) explainCurrent() {
 				d.endGridDrag()
 				d.gridScrollbarLeaveHover()
 				d.closeContextMenu()
-				cur.view.resultTab = 2
+				cur.view.resultTab = resultTabPlan
 				d.setToast(fmt.Sprintf("已生成执行计划（%d 个算子）", len(snap.Rows)))
 				d.invalidate()
 			})
 		}()
 		return
 	}
-	a := d.app.assetFor(s.assetID)
-	d.newExplorerQuery(s.assetID, s.queryDatabase, "执行计划", explainSQLFor(a, text))
-	if ns := d.app.currentSession(); ns != nil {
-		ns.planPending = true
-	}
-	d.runCurrent()
+	// 未绑定在线连接：明确告知，绝静默吞点击。
+	s.planPending = false
+	s.planText = "解释计划需要已连接的数据库。\n请先在工具栏选择在线连接后重试。"
+	s.view.resultTab = resultTabPlan
+	d.setToast("解释计划需要已连接的数据库，请先绑定在线连接")
+	d.invalidate()
 }
 
 // saveCurrentSnippet 打开 520px 片段弹窗；保存成功后把当前编辑器基线置为干净。
@@ -313,14 +319,15 @@ func (d *nativeWindow) snippetTextForSave(s *session) string {
 	if s == nil {
 		return ""
 	}
-	text := s.text
+	// 必须直接向 Scintilla 取"当前最新"文本（有选区取选区，否则取全文）：
+	// 编辑器经格式化/大小写/注释改动后 tab.text 可能是旧内容。
 	if pane, ok := d.panes[s.id]; ok && pane != nil {
-		text = pane.GetText()
-		if start, end := pane.Selection(); start >= 0 && end > start && end <= len(text) {
-			text = text[start:end]
+		if text := pane.SelectedOrAllText(); strings.TrimSpace(text) != "" {
+			return text
 		}
+		return pane.GetText()
 	}
-	return text
+	return s.text
 }
 
 func (d *nativeWindow) saveCurrentSnippet() {

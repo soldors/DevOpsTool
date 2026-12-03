@@ -16,117 +16,127 @@ import (
 )
 
 const (
-	sciSetText                   = 2181
-	sciGetText                   = 2182
-	sciGetTextLength             = 2183
-	sciSetCodePage               = 2037
-	sciSetILexer                 = 4033
-	sciSetKeywords               = 4005
-	sciSetTechnology             = 2630
-	sciSetMarginWidth            = 2242
-	sciGetLineCount              = 2154
-	sciSetIndent                 = 2122
-	sciSetUseTabs                = 2124
-	sciSetLineIndentation        = 2126
-	sciGetLineIndentation        = 2127
-	sciGetLineIndentPosition     = 2128
-	sciGetLineEndPosition        = 2136
-	sciSetTabIndents             = 2260
-	sciSetBackSpaceUnIndents     = 2262
-	sciGetCharAt                 = 2007
-	sciBraceHighlight            = 2351
-	sciBraceBadLight             = 2352
-	sciBraceMatch                = 2353
-	sciBeginUndoAction           = 2078
-	sciEndUndoAction             = 2079
-	sciReplaceSel                = 2170
-	sciTextWidth                 = 2276
-	sciGetEOLMode                = 2030
-	sciSetEOLMode                = 2031
-	sciGetCodePage               = 2137
-	sciGetMarginWidth            = 2243
-	sciUndo                      = 2176
-	styleDefault                 = 32
-	sciSetMarginType             = 2240
-	sciStyleClearAll             = 2050
-	sciStyleSetFore              = 2051
-	sciStyleSetBack              = 2052
-	sciStyleSetSizeFractional    = 2061
-	sciStyleSetFont              = 2056
-	sciTextHeight                = 2279
-	sciSetExtraAscent            = 2525
-	sciStyleSetItalic            = 2058
-	sciSetExtraDescent           = 2527
-	sciSetSelBack                = 2068
-	sciSetSelFore                = 2067
-	sciSetSelAlpha               = 2478
-	sciIndicatorFillRange        = 2504
-	sciIndicatorClearRange       = 2505
-	sciIndicSetStyle             = 2080
-	sciIndicSetFore              = 2082
-	sciIndicSetAlpha             = 2523
-	sciIndicSetOutlineAlpha      = 2558
-	sciSetCaretFore              = 2069
-	sciSetTabWidth               = 2036
-	sciSetMarginLeft             = 2155
-	sciPointXFromPosition        = 2164
-	sciPointYFromPosition        = 2165
-	sciLineFromPosition          = 2166
-	sciGetFirstVisibleLine       = 2152
-	sciTextHeightForLine         = 2279
-	sciSetMarginBackN            = 2252
-	sciSetCaretWidth             = 2188
-	sciSetCaretLineVisibleAlways = 2519
-	sciSetVScrollbar             = 2280
-	sciSetHScrollbar             = 2130
-	sciSetScrollWidth            = 2274
-	sciGetScrollWidth            = 2275
-	sciSetScrollWidthTracking    = 2516
-	sciGetXOffset                = 2398
-	sciSetXOffset                = 2397
-	sciGetMarginWidthN           = 2243
-	sciVisibleFromDocLine        = 2220
-	sciWrapCount                 = 2235
-	sciSetWrapMode               = 2268
-	sciLinesOnScreen             = 2370
-	sciGetEndAtLastLine          = 2278
-	marginTypeBack               = 2
-	sciSetMarginRight            = 2157
-	sciTrackScrollWidth          = 2516
-	sciSetCaretLineBack          = 2098
-	sciShowCaretLine             = 2096
-	sciEmptyUndoBuffer           = 2175
-	sciGetStyleAt                = 2010
-	sciColourise                 = 4003
-	sciSetRedraw                 = 2011
-	sciSetBufferedDraw           = 2035
-	sciSetPhasesDraw             = 2674
-	sciSetFoldMarginColour       = 2290
-	sciSetFoldMarginHiColour     = 2291
-	sciSetWhitespaceFore         = 2084
-	sciSetMarkerFore             = 2041
-	sciSetMarkerBack             = 2042
-	styleBraceLight              = 34
-	styleBraceBad                = 35
-	styleIndentGuide             = 37
-	markerFolderEnd              = 25
-	markerFolderOpenMid          = 26
-	markerFolderMidTail          = 27
-	markerFolderTail             = 28
-	markerFolderSub              = 29
-	markerFolder                 = 30
-	markerFolderOpen             = 31
-	sciGotoPos                   = 2025
-	sciSetSel                    = 2160
-	sciGetCurrentPos             = 2008
-	sciGetAnchor                 = 2009
-	sciGetSelectionStart         = 2143
-	sciGetSelectionEnd           = 2145
-	sciGetColumn                 = 2129
-	sciSetFirstVisibleLine       = 2613
-	sciSetFontQuality            = 2611
-	fontQualityLCDOptimized      = 3
-	styleLineNumber              = 33
+	sciSetText                = 2181
+	sciGetText                = 2182
+	sciGetTextLength          = 2183
+	sciSetCodePage            = 2037
+	sciSetILexer              = 4033
+	sciSetKeywords            = 4005
+	sciSetTechnology          = 2630
+	sciSetMarginWidth         = 2242
+	sciGetLineCount           = 2154
+	sciSetIndent              = 2122
+	sciSetUseTabs             = 2124
+	sciSetLineIndentation     = 2126
+	sciGetLineIndentation     = 2127
+	sciGetLineIndentPosition  = 2128
+	sciGetLineEndPosition     = 2136
+	sciSetTabIndents          = 2260
+	sciSetBackSpaceUnIndents  = 2262
+	sciGetCharAt              = 2007
+	sciBraceHighlight         = 2351
+	sciBraceBadLight          = 2352
+	sciBraceMatch             = 2353
+	sciBeginUndoAction        = 2078
+	sciEndUndoAction          = 2079
+	sciReplaceSel             = 2170
+	sciTextWidth              = 2276
+	sciGetEOLMode             = 2030
+	sciSetEOLMode             = 2031
+	sciGetCodePage            = 2137
+	sciGetMarginWidth         = 2243
+	sciUndo                   = 2176
+	styleDefault              = 32
+	sciSetMarginType          = 2240
+	sciStyleClearAll          = 2050
+	sciStyleSetFore           = 2051
+	sciStyleSetBack           = 2052
+	sciStyleSetSizeFractional = 2061
+	sciStyleSetFont           = 2056
+	sciTextHeight             = 2279
+	sciSetExtraAscent         = 2525
+	sciStyleSetItalic         = 2058
+	sciSetExtraDescent        = 2527
+	sciSetSelBack             = 2068
+	sciSetSelFore             = 2067
+	sciSetSelAlpha            = 2478
+
+	// Scintilla 5 元素索引与 Alpha 常量。
+	scElementSelectionText           = 0
+	scElementSelectionBack           = 1
+	scElementSelectionAdditionalText = 2
+	scElementSelectionAdditionalBack = 3
+	scElementSelectionInactiveText   = 6
+	scElementSelectionInactiveBack   = 7
+	scAlphaNoAlpha                   = 256
+	sciIndicatorFillRange            = 2504
+	sciIndicatorClearRange           = 2505
+	sciIndicSetStyle                 = 2080
+	sciIndicSetFore                  = 2082
+	sciIndicSetAlpha                 = 2523
+	sciIndicSetOutlineAlpha          = 2558
+	sciSetCaretFore                  = 2069
+	sciSetTabWidth                   = 2036
+	sciSetMarginLeft                 = 2155
+	sciPointXFromPosition            = 2164
+	sciPointYFromPosition            = 2165
+	sciLineFromPosition              = 2166
+	sciGetFirstVisibleLine           = 2152
+	sciTextHeightForLine             = 2279
+	sciSetMarginBackN                = 2252
+	sciSetCaretWidth                 = 2188
+	sciSetCaretLineVisibleAlways     = 2519
+	sciSetVScrollbar                 = 2280
+	sciSetHScrollbar                 = 2130
+	sciSetScrollWidth                = 2274
+	sciGetScrollWidth                = 2275
+	sciSetScrollWidthTracking        = 2516
+	sciGetXOffset                    = 2398
+	sciSetXOffset                    = 2397
+	sciGetMarginWidthN               = 2243
+	sciVisibleFromDocLine            = 2220
+	sciWrapCount                     = 2235
+	sciSetWrapMode                   = 2268
+	sciLinesOnScreen                 = 2370
+	sciGetEndAtLastLine              = 2278
+	marginTypeBack                   = 2
+	sciSetMarginRight                = 2157
+	sciTrackScrollWidth              = 2516
+	sciSetCaretLineBack              = 2098
+	sciShowCaretLine                 = 2096
+	sciEmptyUndoBuffer               = 2175
+	sciGetStyleAt                    = 2010
+	sciColourise                     = 4003
+	sciSetRedraw                     = 2011
+	sciSetBufferedDraw               = 2035
+	sciSetPhasesDraw                 = 2674
+	sciSetFoldMarginColour           = 2290
+	sciSetFoldMarginHiColour         = 2291
+	sciSetWhitespaceFore             = 2084
+	sciSetMarkerFore                 = 2041
+	sciSetMarkerBack                 = 2042
+	styleBraceLight                  = 34
+	styleBraceBad                    = 35
+	styleIndentGuide                 = 37
+	markerFolderEnd                  = 25
+	markerFolderOpenMid              = 26
+	markerFolderMidTail              = 27
+	markerFolderTail                 = 28
+	markerFolderSub                  = 29
+	markerFolder                     = 30
+	markerFolderOpen                 = 31
+	sciGotoPos                       = 2025
+	sciSetSel                        = 2160
+	sciGetCurrentPos                 = 2008
+	sciGetAnchor                     = 2009
+	sciGetSelectionStart             = 2143
+	sciGetSelectionEnd               = 2145
+	sciGetSelText                    = 2161
+	sciGetColumn                     = 2129
+	sciSetFirstVisibleLine           = 2613
+	sciSetFontQuality                = 2611
+	fontQualityLCDOptimized          = 3
+	styleLineNumber                  = 33
 
 	wmKeyDown   = 0x0100
 	wmChar      = 0x0102
@@ -342,9 +352,17 @@ func (p *Pane) SetAccent(caret, selBack uint32) {
 		p.accentSelBack = selBack
 	}
 	p.send(sciSetSelBack, 1, toColorRef(selBack))
+	// 保留语法高亮前景字色（不清空选区文字色）。
 	p.send(sciSetSelFore, 0, 0)
-	p.send(sciSetSelAlpha, 64, 0)
-	p.send(sciSetElementColour, 3, 0x40000000|toColorRef(selBack))
+	// SC_ALPHA_NOALPHA(256)：聚焦选区必须完全不透明且清晰可辨。
+	p.send(sciSetSelAlpha, scAlphaNoAlpha, 0)
+	// 元素色：1 = 选区底色（必须带非零高 8 位 Alpha），7 = 失焦选区底色。
+	p.send(sciSetElementColour, scElementSelectionBack, 0xFF000000|uintptr(toColorRef(selBack)))
+	inactive := uint32(0x9AA3B2)
+	if p.dark {
+		inactive = 0x3A465C
+	}
+	p.send(sciSetElementColour, scElementSelectionInactiveBack, 0xFF000000|uintptr(toColorRef(inactive)))
 }
 
 // SetExecutionRange marks the statement currently being executed.
@@ -480,10 +498,18 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	p.send(sciShowCaretLine, 1, 0)
 	p.send(sciSetCaretLineVisibleAlways, 1, 0)
 	p.send(sciSetCaretWidth, 2, 0)
-	p.send(sciSetElementColour, 0, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)))|0xFF000000)
-	p.send(sciSetElementColour, 1, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg)))|0xFF000000)
-	p.send(sciSetElementColour, 2, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore)))|0xFF000000)
-	p.send(sciSetElementColour, 3, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack)))|0xFF000000)
+	// Scintilla 5 元素色（SCI_SETELEMENTCOLOUR）索引：0=选区文字 1=选区底色
+	// 2=附加选区文字 3=附加选区底色 7=失焦选区底色。
+	// 注意：绝不能用 0/1 去设"编辑器默认前景/背景"——那会把选区底色刷成
+	// 背景色，导致聚焦时选中文本完全看不到底色（失焦反而可见）。
+	// 默认前景/背景统一走 STYLE_DEFAULT + STYLECLEARALL（见上方 448-452 行）。
+	selBackOpaque := uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack))) | 0xFF000000
+	inactiveInk := uintptr(xc.RGB(0x9A, 0xA3, 0xB2)) | 0xFF000000
+	if dark {
+		inactiveInk = uintptr(xc.RGB(0x3A, 0x46, 0x5C)) | 0xFF000000
+	}
+	p.send(sciSetElementColour, scElementSelectionBack, selBackOpaque)
+	p.send(sciSetElementColour, scElementSelectionInactiveBack, inactiveInk)
 	for style, color := range map[uintptr]uint32{
 		1:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
 		2:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
@@ -586,6 +612,34 @@ func (p *Pane) SetText(text string) {
 // Selection 返回选区起止（字节偏移）。
 func (p *Pane) Selection() (int, int) {
 	return int(p.send(sciGetSelectionStart, 0, 0)), int(p.send(sciGetSelectionEnd, 0, 0))
+}
+
+// SelectedOrAllText 直接向 Scintilla 读取"当前最新"文本：
+// 有选区时用 SCI_GETSELTEXT，无选区时用 SCI_GETTEXT。
+// 用于"保存片段"等必须拿到编辑器最新内容（含格式化/大小写/注释改动）的场景，
+// 避免读到 tab.text 里格式化前的旧 SQL。
+func (p *Pane) SelectedOrAllText() string {
+	start, end := p.Selection()
+	if end > start {
+		n := end - start
+		if n <= 0 {
+			return ""
+		}
+		buf := make([]byte, n+1)
+		// SCI_GETSELTEXT(<unused>, char *text)：缓冲区指针必须放 lParam。
+		got := int(p.send(sciGetSelText, 0, uintptr(unsafe.Pointer(&buf[0]))))
+		if got <= 0 {
+			return ""
+		}
+		if got > n {
+			got = n
+		}
+		if i := indexByte(buf[:got], 0); i >= 0 {
+			return string(buf[:i])
+		}
+		return string(buf[:got])
+	}
+	return p.GetText()
 }
 
 // SelectionEndpoints returns the anchor and caret as byte offsets, preserving direction.

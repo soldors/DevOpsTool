@@ -135,14 +135,28 @@ func (d *nativeWindow) safeComputeLayout(l *safeUpdateLayout) {
 	l.bodyRect = box(0, header, m.width, m.height-header-footer)
 	l.scrollY = st.scrollY
 
-	y := header + ph(10) - l.scrollY
+	// 严格递增 curY 流式布局：每个区块先占位再累加，任何两块渲染矩形都不重叠。
+	curY := header + ph(10) - l.scrollY
+	gap := ph(12)
+
+	// 1) 只读警示横幅（完整占位 + 12px 下边距，绝不压第一行 SET）。
+	l.bannerRect = wapi.RECT{}
+	if st.safePolicyBlocked() {
+		l.bannerRect = box(ph(24), curY, m.width-ph(48), ph(28))
+		curY = l.bannerRect.Bottom + gap
+	}
+
+	// 2) 待修改字段标题。
+	l.setsTitle = box(ph(24), curY, m.width-ph(48), ph(20))
+	curY = l.setsTitle.Bottom + ph(4)
+
+	// 3) SET 行。
 	rowH := ph(36)
-	// SET 行。
 	l.setRows = l.setRows[:0]
 	l.setColRects = l.setColRects[:0]
 	l.setNullBoxes = l.setNullBoxes[:0]
 	l.setDelBtns = l.setDelBtns[:0]
-	setTop := y
+	setTop := curY
 	for i := range st.sets {
 		rowY := setTop + int32(i)*rowH
 		l.setRows = append(l.setRows, box(ph(24), rowY, m.width-ph(48), rowH))
@@ -150,14 +164,34 @@ func (d *nativeWindow) safeComputeLayout(l *safeUpdateLayout) {
 		l.setNullBoxes = append(l.setNullBoxes, box(m.width-ph(24)-ph(120), rowY+ph(6), ph(16), ph(16)))
 		l.setDelBtns = append(l.setDelBtns, box(m.width-ph(24)-ph(24), rowY+ph(4), ph(22), ph(22)))
 	}
-	afterSets := setTop + int32(len(st.sets))*rowH
-	l.addField = box(ph(24), afterSets, ph(96), ph(26))
-	// WHERE。
-	whereTop := afterSets + ph(40)
-	l.whereRect = box(ph(24), whereTop, m.width-ph(48), ph(52))
-	// 预检按钮。
-	l.precheckBtn = box(ph(24), whereTop+ph(60), ph(130), ph(30))
-	l.contentH = whereTop + ph(60) + ph(30) + ph(120) - header
+	curY = setTop + int32(len(st.sets))*rowH + ph(6)
+
+	// 4) + 添加字段。
+	l.addField = box(ph(24), curY, ph(96), ph(26))
+	curY = l.addField.Bottom + gap
+
+	// 5) WHERE 标题 + 多行输入框（64~72px 高，清晰边框；原生 EDIT 内缩在壳内）。
+	l.whereTitle = box(ph(24), curY, m.width-ph(48), ph(18))
+	curY = l.whereTitle.Bottom + ph(2)
+	l.whereRect = box(ph(24), curY, m.width-ph(48), ph(68))
+	curY = l.whereRect.Bottom + gap
+
+	// 6) 预检按钮 + 状态条（单层，不相压）。
+	l.precheckBtn = box(ph(24), curY, ph(130), ph(30))
+	l.precheckStatus = box(l.precheckBtn.Right+ph(12), l.precheckBtn.Top, m.width-ph(24)-ph(12)-l.precheckBtn.Right+ph(24), ph(30))
+	curY = l.precheckBtn.Bottom + ph(6)
+
+	// 7) 提示/错误行（单层）。
+	l.hint = box(ph(24), curY, m.width-ph(48), ph(20))
+	curY = l.hint.Bottom + ph(8)
+
+	// 8) 事务 SQL 预览。
+	l.previewTitle = box(ph(24), curY, m.width-ph(48), ph(18))
+	curY = l.previewTitle.Bottom + ph(2)
+	l.previewRect = box(ph(24), curY, m.width-ph(48), ph(96))
+	curY = l.previewRect.Bottom + ph(8)
+
+	l.contentH = curY - header + l.scrollY
 
 	// 滚动指标。
 	d.modal.safeBodyScroll.SetDPI(d.dpi)
@@ -168,23 +202,24 @@ func (d *nativeWindow) safeComputeLayout(l *safeUpdateLayout) {
 		d.modal.safeBodyScroll.SetTrack(box(m.width-ph(12), l.bodyRect.Top+ph(2), ph(6), l.bodyRect.Bottom-l.bodyRect.Top-ph(4)))
 	}
 
-	// 分配 EDIT 矩形。
+	// 分配 EDIT 矩形：SET 值框与 WHERE 框都落在各自外壳内部。
 	refs := safeEditsByModal[m.hwnd]
 	whereIdx := -1
-	setCursor := 0
 	for i := range refs {
 		if refs[i].setIdx < 0 {
 			whereIdx = i
 			continue
 		}
 		if refs[i].setIdx < len(l.setRows) {
-			r := box(ph(24)+ph(180), l.setRows[refs[i].setIdx].Top+ph(2), m.width-ph(48)-ph(180)-ph(150), ph(26))
-			refs[i].rect = r
+			// 值输入框位于列下拉框右侧，宽度到 NULL 复选框之前。
+			x := l.setColRects[refs[i].setIdx].Right + ph(8)
+			right := l.setNullBoxes[refs[i].setIdx].Left - ph(8)
+			refs[i].rect = box(x, l.setRows[refs[i].setIdx].Top+ph(2), max32(pxMinWidth, right-x), ph(26))
 		}
-		setCursor++
 	}
 	if whereIdx >= 0 {
-		refs[whereIdx].rect = box(ph(30), l.whereRect.Top+ph(6), m.width-ph(60), ph(26))
+		refs[whereIdx].rect = box(l.whereRect.Left+ph(6), l.whereRect.Top+ph(6),
+			l.whereRect.Right-l.whereRect.Left-ph(12), l.whereRect.Bottom-l.whereRect.Top-ph(12))
 	}
 	safeEditsByModal[m.hwnd] = refs
 }
@@ -195,8 +230,9 @@ func (d *nativeWindow) safeLayoutEdits() {
 	refs := safeEditsByModal[d.modal.hwnd]
 	view := l.bodyRect
 	for i := range refs {
-		r := refs[i].rect
-		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Top < l.headerH || r.Bottom > view.Bottom {
+		r := modalFieldInner(refs[i].rect, d.px)
+		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right ||
+			r.Top < l.headerH || r.Bottom > view.Bottom {
 			showWindowNative.Call(refs[i].edit, 0)
 			continue
 		}
