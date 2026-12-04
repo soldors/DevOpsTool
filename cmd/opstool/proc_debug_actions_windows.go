@@ -2,83 +2,96 @@ package main
 
 // proc_debug_actions_windows.go · 过程调试弹窗的鼠标/键盘交互、执行与关闭。
 
-// procModalClick 处理 modalProcDebug 的点击；返回是否消费。
+import "github.com/twgh/xcgui/wapi"
+
+// procModalClick 处理过程选择、参数和底部按钮。
 func (d *nativeWindow) procModalClick(x, y int32) bool {
-	l := d.procLayout()
-	d.procCommitEdits()
 	st := d.modal.proc
 	if st == nil {
 		return false
 	}
-	// 展开列表优先。
+	l := d.procLayout()
+	d.procComputeLayout(l)
+	if inside(l.search, x, y) {
+		d.procShowList(true)
+		wapi.SetFocus(d.modal.edit)
+		return true
+	}
+	if inside(l.refresh, x, y) {
+		if !st.listLoading {
+			st.paramCacheReset(d)
+			d.procShowList(true)
+			d.procDebugLoadProcs(st)
+		}
+		return true
+	}
 	if st.listOpen {
-		for i, ir := range l.items {
-			if inside(ir, x, y) && i < len(l.itemIdx) {
-				st.listSel = l.itemIdx[i]
-				st.listOpen = false
-				proc, ok := d.procDebugCurrent(st)
-				if ok {
-					d.procDebugSelectProc(&proc)
-				}
+		for i, item := range l.items {
+			if inside(item, x, y) {
+				d.procChooseMatch(st.listStart + i)
+				return true
+			}
+		}
+		// 展开时列表取代参数区；点击空白仅收起列表。
+		if inside(l.bodyRect, x, y) {
+			d.procShowList(false)
+			return true
+		}
+	}
+	d.procCommitEdits()
+	if inside(l.fields, x, y) {
+		for i, row := range l.rows {
+			if row.nullBox != (wapi.RECT{}) && inside(row.nullBox, x, y) {
+				name := st.params[i].Name
+				st.nulls[name] = !st.nulls[name]
+				d.procApplyNullDisable(name)
+				d.procRefreshPreview()
 				invalidatePopup(d.modal.hwnd, nil)
 				return true
 			}
 		}
-		st.listOpen = false
-		invalidatePopup(d.modal.hwnd, nil)
-		return true
 	}
-	// 选择器展开。
-	if inside(l.list, x, y) {
-		st.listOpen = true
-		if len(st.filtered) > 0 && st.listSel < 0 {
-			st.listSel = 0
-		}
-		invalidatePopup(d.modal.hwnd, nil)
-		return true
-	}
-	// 刷新。
-	if inside(l.refresh, x, y) {
-		st.paramCacheReset(d)
-		d.procDebugLoadProcs(st)
-		return true
-	}
-	// 搜索框：聚焦（输入走 WM_CHAR）。
-	if inside(l.search, x, y) {
-		st.filterFocus = true
-		invalidatePopup(d.modal.hwnd, nil)
-		return true
-	}
-	// NULL 复选框。
-	for i, p := range st.params {
-		if procParamIsOutput(p) {
-			continue
-		}
-		if nb, ok := l.nullBoxes[p.Name]; ok && inside(nb, x, y) {
-			st.nulls[p.Name] = !st.nulls[p.Name]
-			_ = i
-			d.procApplyNullDisable(p.Name)
-			d.procRefreshPreview()
-			invalidatePopup(d.modal.hwnd, nil)
-			return true
-		}
-	}
-	// Footer 按钮。
 	switch {
 	case inside(l.btnExec, x, y):
-		d.procDebugExecute(st)
-		return true
+		if !st.listOpen {
+			d.procDebugExecute(st)
+		}
 	case inside(l.btnNewTab, x, y):
-		d.procDebugOpenNewTab(st)
-		return true
+		if !st.listOpen {
+			d.procDebugOpenNewTab(st)
+		}
 	case inside(l.btnCancel, x, y):
 		d.closeModal()
-		return true
 	case inside(l.btnCopy, x, y):
-		d.procDebugCopy(st)
-		return true
+		if !st.listOpen {
+			d.procDebugCopy(st)
+		}
+	default:
+		return false
 	}
-	return false
+	return true
+}
+
+func (d *nativeWindow) procShowList(open bool) {
+	st := d.modal.proc
+	if st.listOpen != open {
+		st.listOpen = open
+		d.procLayoutEdits()
+	}
+}
+
+func (d *nativeWindow) procChooseMatch(index int) {
+	st := d.modal.proc
+	if index < 0 || index >= len(st.filtered) {
+		return
+	}
+	proc := st.procs[st.filtered[index]]
+	st.listOpen = false
+	if st.selected == proc && st.paramsErr == "" {
+		d.procLayoutEdits()
+		return
+	}
+	d.procDebugSelectProc(&proc)
 }
 
 // procApplyNullDisable 勾选 NULL 时禁用对应 EDIT。
@@ -97,71 +110,88 @@ func condUint(b bool, tv, fv uintptr) uintptr {
 	return fv
 }
 
-// procModalKey 处理键盘（搜索/列表导航/Enter/Esc）。
-func (d *nativeWindow) procModalKey(wParam uintptr) bool {
+// procModalKey 导航搜索结果，Enter 才提交高亮项。
+func (d *nativeWindow) procModalKey(key uintptr) bool {
 	st := d.modal.proc
 	if st == nil {
 		return false
 	}
-	l := d.procLayout()
-	switch wParam {
+	switch key {
 	case vkEscape:
 		if st.listOpen {
-			st.listOpen = false
-			invalidatePopup(d.modal.hwnd, nil)
-			return true
+			d.procShowList(false)
+		} else {
+			d.closeModal()
 		}
-		d.closeModal()
-		return true
 	case 0x28, 0x26: // Down / Up
-		if len(st.filtered) > 0 {
-			if wParam == 0x28 {
-				st.listSel = (st.listSel + 1) % len(st.filtered)
-			} else {
-				st.listSel = (st.listSel - 1 + len(st.filtered)) % len(st.filtered)
+		wasOpen := st.listOpen
+		d.procShowList(true)
+		l := d.procLayout()
+		d.procComputeLayout(l)
+		if wasOpen && len(l.items) > 0 {
+			step := 1
+			if key == 0x26 {
+				step = -1
 			}
-			st.listOpen = true
+			st.listSel = max(0, min(st.listSel+step, len(st.filtered)-1))
+			st.listStart = min(st.listStart, st.listSel)
+			st.listStart = max(st.listStart, st.listSel-len(l.items)+1)
 			invalidatePopup(d.modal.hwnd, nil)
-			return true
 		}
 	case vkReturn:
 		if st.listOpen {
-			st.listOpen = false
-			proc, ok := d.procDebugCurrent(st)
-			if ok {
-				d.procDebugSelectProc(&proc)
-			}
-			invalidatePopup(d.modal.hwnd, nil)
-			return true
+			d.procChooseMatch(st.listSel)
+		} else {
+			d.procShowList(true)
 		}
-	}
-	_ = l
-	return false
-}
-
-// procModalChar 处理搜索框字符输入。
-func (d *nativeWindow) procModalChar(wParam uintptr) bool {
-	st := d.modal.proc
-	if st == nil || !st.filterFocus {
-		return false
-	}
-	switch {
-	case wParam == 0x08: // backspace
-		if st.filter != "" {
-			r := []rune(st.filter)
-			st.filter = string(r[:len(r)-1])
-		}
-	case wParam >= 0x20:
-		st.filter += string(rune(wParam))
 	default:
 		return false
 	}
-	d.procDebugApplyFilter()
-	if len(st.filtered) > 0 {
-		st.listSel = 0
-	}
-	invalidatePopup(d.modal.hwnd, nil)
 	return true
+}
+
+func (d *nativeWindow) procModalEditChanged(edit uintptr) {
+	st := d.modal.proc
+	if edit == d.modal.edit {
+		filter := nativeEditText(edit)
+		if filter != st.filter {
+			st.filter = filter
+			d.procDebugApplyFilter()
+			d.procShowList(true)
+			invalidatePopup(d.modal.hwnd, nil)
+		}
+		return
+	}
+	for _, ref := range procEditsByModal[d.modal.hwnd] {
+		if edit == ref.edit {
+			st.values[ref.name] = nativeEditText(edit)
+			d.procRefreshPreview()
+			invalidatePopup(d.modal.hwnd, nil)
+			return
+		}
+	}
+}
+
+func (d *nativeWindow) procModalWheel(delta int32) {
+	if delta == 0 {
+		return
+	}
+	st, l := d.modal.proc, d.procLayout()
+	step := 3
+	if delta > 0 {
+		step = -step
+	}
+	if st.listOpen {
+		d.procComputeLayout(l)
+		if len(l.items) > 0 {
+			st.listStart = max(0, min(st.listStart+step, len(st.filtered)-len(l.items)))
+			st.listSel = max(st.listStart, min(st.listSel, st.listStart+len(l.items)-1))
+			invalidatePopup(d.modal.hwnd, nil)
+		}
+		return
+	}
+	l.scrollY += int32(step) * d.px(24)
+	d.procLayoutEdits()
 }
 
 // procDebugExecute 立即执行（仅可写策略）。
@@ -195,8 +225,8 @@ func (d *nativeWindow) procDebugOpenNewTab(st *procDebugState) {
 	d.procCommitEdits()
 	d.procRefreshPreview()
 	sql := st.preview
-	if sql == "" && st.previewErr != "" {
-		sql = "-- " + st.previewErr
+	if sql == "" {
+		return
 	}
 	proc, _ := d.procDebugCurrent(st)
 	name := "procedure"
@@ -211,6 +241,9 @@ func (d *nativeWindow) procDebugOpenNewTab(st *procDebugState) {
 func (d *nativeWindow) procDebugCopy(st *procDebugState) {
 	d.procCommitEdits()
 	d.procRefreshPreview()
+	if st.preview == "" {
+		return
+	}
 	if clipboardWriter(d.hwnd, st.preview) {
 		d.setToast("已复制调用脚本")
 	} else {

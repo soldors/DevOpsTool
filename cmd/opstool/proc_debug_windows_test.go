@@ -3,13 +3,20 @@ package main
 // proc_debug_windows_test.go · 执行存储过程调试弹窗的底座/只读/布局/GDI 验收断言。
 
 import (
+	"context"
 	"fmt"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
+	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
+	"opstool/internal/core"
+	"opstool/internal/core/assets"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/credentials"
 )
 
 // 底座与层级：不含 WS_EX_TOPMOST + WS_EX_COMPOSITED。
@@ -114,7 +121,7 @@ func TestProcDebugRealWindowGDIStress(t *testing.T) {
 		}
 		// 切换参数/滚动。
 		d.procComputeLayout(d.procLayout())
-		d.modal.proc.scrollY = 0
+		d.procLayout().scrollY = 0
 		d.procLayoutEdits()
 		d.procRefreshPreview()
 		d.closeModal()
@@ -131,6 +138,182 @@ func TestProcDebugRealWindowGDIStress(t *testing.T) {
 		t.Fatalf("proc debug GDI leak: before=%d after=%d", before, after)
 	}
 	t.Logf("proc debug GDI before=%d after=%d", before, after)
+}
+
+type procDialogCatalog struct {
+	firstStarted chan struct{}
+	firstReply   chan struct{}
+}
+
+func (c procDialogCatalog) ListProcedures(context.Context, core.Target, core.Secrets, browse.ProcRequest) ([]browse.ProcSummary, error) {
+	return []browse.ProcSummary{
+		{Schema: "dbo", Name: "usp_pulse_demo"},
+		{Schema: "report", Name: "业务统计"},
+	}, nil
+}
+
+func (c procDialogCatalog) ProcedureParams(ctx context.Context, _ core.Target, _ core.Secrets, req browse.ProcRequest) ([]browse.ProcParam, error) {
+	if req.Name == "usp_pulse_demo" {
+		close(c.firstStarted)
+		select {
+		case <-c.firstReply:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return []browse.ProcParam{{Name: "@old", Direction: "IN", DataType: "int"}}, nil
+	}
+	return []browse.ProcParam{
+		{Name: "@returnValue", Direction: "OUT", DataType: "int"},
+		{Name: "@customerCount", Direction: "IN", DataType: "int"},
+		{Name: "@veryLongName", Direction: "INOUT", DataType: "nvarchar(4000)"},
+	}, nil
+}
+
+func TestProcDebugNativeSearchSelectAndEdit(t *testing.T) {
+	parent := v22CreateParent(t)
+	moveWindow.Call(parent, 0, 0, 1220, 940, 0)
+	d := &nativeWindow{hwnd: parent, instance: wapi.GetModuleHandleW(""), dpi: 144, app: newAppState()}
+	d.painter = newNativePainter(d.dpi, d.app.theme)
+	t.Cleanup(d.painter.release)
+	d.app.module = moduleSQL
+
+	wb, err := openLiveWorkbench(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(wb.close)
+	d.live = wb
+	fixture := procDialogCatalog{firstStarted: make(chan struct{}), firstReply: make(chan struct{})}
+	wb.procReaders[core.DriverMSSQL] = fixture
+	rec := assets.Record{
+		ID: "proc-dialog", Name: "Procedure dialog", Driver: core.DriverMSSQL, Environment: core.EnvTesting,
+		Host: "127.0.0.1", Port: 1433, Database: "master", CredentialRef: "proc-dialog",
+	}
+	if err := wb.assets.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.creds.Put(rec.CredentialRef, credentials.KindUserPass, map[string]string{"username": "test", "password": "test"}); err != nil {
+		t.Fatal(err)
+	}
+
+	wait := func(description string, ready func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			if ready() {
+				return
+			}
+			d.drainPending()
+			time.Sleep(time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %s", description)
+	}
+	setText := func(edit uintptr, value string) {
+		wapi.SendMessageW(edit, 0x00B1, 0, ^uintptr(0))                               // EM_SETSEL
+		wapi.SendMessageW(edit, 0x00C2, 1, uintptr(unsafe.Pointer(mustUTF16(value)))) // EM_REPLACESEL
+	}
+	key := func(value uintptr) {
+		wapi.SendMessageW(d.modal.edit, 0x0100, value, 0) // WM_KEYDOWN
+	}
+	click := func(rect wapi.RECT) {
+		x, y := (rect.Left+rect.Right)/2, (rect.Top+rect.Bottom)/2
+		pos := uintptr(uint16(x)) | uintptr(uint16(y))<<16
+		wapi.SendMessageW(d.modal.hwnd, 0x0201, 1, pos)
+		wapi.SendMessageW(d.modal.hwnd, 0x0202, 0, pos)
+	}
+
+	st := &procDebugState{
+		connID: string(rec.ID), assetID: string(rec.ID), connName: rec.Name,
+		database: rec.Database, dialect: string(rec.Driver), policy: PolicyDefaultReadOnly,
+	}
+	d.openProcDebugModal(st)
+	t.Cleanup(d.closeModal)
+	if d.modal.edit == 0 || !v22WindowExists(d.modal.edit) || !d.modal.editFocused {
+		t.Fatal("search should be a focused native EDIT")
+	}
+	wait("procedure catalog", func() bool { return len(st.filtered) == 2 })
+	for _, ch := range "pulse" {
+		wapi.SendMessageW(d.modal.edit, 0x0102, uintptr(ch), 0) // WM_CHAR
+	}
+	if !st.listOpen || len(st.filtered) != 1 || st.selected.Name != "" {
+		t.Fatalf("search did not open one matching item without changing selection: %+v", st)
+	}
+	key(vkReturn)
+	wait("first parameter request", func() bool {
+		select {
+		case <-fixture.firstStarted:
+			return true
+		default:
+			return false
+		}
+	})
+	if st.listOpen || st.selected.Name != "usp_pulse_demo" || st.preview != "" {
+		t.Fatalf("Enter did not select the first procedure with pending parameters: %+v", st)
+	}
+
+	setText(d.modal.edit, "业务")
+	if !st.listOpen || len(st.filtered) != 1 || st.selected.Name != "usp_pulse_demo" {
+		t.Fatalf("search replaced the selection before commit: %+v", st)
+	}
+	d.procComputeLayout(d.procLayout())
+	click(d.procLayout().items[0])
+	wait("second parameter response", func() bool { return st.paramsReady })
+	close(fixture.firstReply)
+	firstKey := procParamsKey(rec.Target(), browse.ProcRequest{Database: "master", Schema: "dbo", Name: "usp_pulse_demo"})
+	wait("discarding stale first response", func() bool {
+		_, cached := wb.procCache.getParams(firstKey)
+		d.eventMu.Lock()
+		defer d.eventMu.Unlock()
+		return cached && len(d.pending) > 0
+	})
+	d.drainPending()
+	l := d.procLayout()
+	refs := procEditsByModal[d.modal.hwnd]
+	if st.listOpen || st.selected.Name != "业务统计" || len(st.params) != 3 || len(refs) != 2 || refs[0].name != "@customerCount" || refs[0].rect != l.rows[1].value {
+		t.Fatalf("wrong selected procedure or parameter layout: selected=%+v params=%+v edits=%+v", st.selected, st.params, refs)
+	}
+	setText(refs[0].edit, "7")
+	if !strings.Contains(st.preview, "[report].[业务统计]") || !strings.Contains(st.preview, "@customerCount = 7") {
+		t.Fatalf("parameter EDIT did not update the SQL preview: %q (%s)", st.preview, st.previewErr)
+	}
+	search, count, refresh := l.search, l.matchCount, l.refresh
+	if search.Right >= count.Left || count.Right >= refresh.Left {
+		t.Fatalf("search row overlaps at 150%%: search=%+v count=%+v refresh=%+v", search, count, refresh)
+	}
+	for _, row := range l.rows {
+		if row.name.Right >= row.direction.Left || row.direction.Right >= row.dataType.Left || row.dataType.Right >= row.value.Left {
+			t.Fatalf("parameter columns overlap at 150%%: %+v", row)
+		}
+	}
+
+	// 打开搜索时原生参数 EDIT 不盖住列表，取消后输入值还在。
+	setText(d.modal.edit, "no-match")
+	if len(st.filtered) != 0 || !st.listOpen {
+		t.Fatal("typing a non-matching search term should show an empty list")
+	}
+	if shown, _, _ := geoIsWindowVisible.Call(refs[0].edit); shown != 0 {
+		t.Fatal("parameter EDIT overlaps the open search results")
+	}
+	key(vkReturn)
+	if !st.listOpen || st.selected.Name != "业务统计" {
+		t.Fatal("Enter on an empty list should keep the selected procedure")
+	}
+	key(vkEscape)
+	if shown, _, _ := geoIsWindowVisible.Call(refs[0].edit); st.listOpen || shown == 0 || nativeEditText(refs[0].edit) != "7" {
+		t.Fatal("closing search results should restore the original input")
+	}
+	setText(d.modal.edit, "")
+	if !st.listOpen || len(st.filtered) != 2 {
+		t.Fatal("clearing search should restore the full list")
+	}
+	key(0x28) // Down
+	if st.listSel != 1 || st.selected.Name != "业务统计" {
+		t.Fatal("Down should move the highlight without changing the selected procedure")
+	}
+	key(0x26) // Up
+	if st.listSel != 0 {
+		t.Fatal("Up should return the highlight to the first result")
+	}
 }
 
 // 预览生成随参数变化（MSSQL OUT DECLARE+SELECT 回显）。
