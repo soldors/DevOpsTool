@@ -50,12 +50,34 @@ func (d *nativeWindow) setExplorerDefaultDatabase(n *explorerNode) {
 }
 
 func (d *nativeWindow) changeTableGroup(s *session, n *explorerNode, filter string, descending bool) {
-	if n.request.Kind != browse.ExplorerTable || n.entry.Kind != "" {
+	if n == nil || n.request.Kind != browse.ExplorerTable || n.entry.Kind != "" {
+		return
+	}
+	d.changeExplorerGroup(s, n, filter, descending)
+}
+
+func (d *nativeWindow) changeCategoryGroup(s *session, n *explorerNode, filter string, descending bool) {
+	if !explorerIsCategoryNode(n) {
+		return
+	}
+	d.changeExplorerGroup(s, n, filter, descending)
+}
+
+// changeExplorerGroup 刷新一个分类目录（表或六个对象分类）的筛选/排序：
+// 取消在途加载、清空旧子节点，把 Search/Descending 冻结进 request 后重新
+// 从第一页读取。旧请求即使迟到也因 request token 不匹配被丢弃。
+func (d *nativeWindow) changeExplorerGroup(s *session, n *explorerNode, filter string, descending bool) {
+	if s == nil || n == nil || n.request.Kind == "" || n.entry.Kind != "" {
+		return
+	}
+	if s.explorer.nodes[n.id] != n {
 		return
 	}
 	if n.load != "" {
 		if pending, ok := s.explorer.pending[n.load]; ok {
-			d.live.catalog.Cancel(n.load)
+			if d.live != nil && d.live.catalog != nil {
+				d.live.catalog.Cancel(n.load)
+			}
 			pending.cancel()
 			delete(s.explorer.pending, n.load)
 			delete(s.explorer.started, n.load)
