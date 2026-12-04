@@ -44,17 +44,22 @@ type Service struct {
 	events   *core.Dispatcher
 	resolver core.CredentialResolver
 
-	mu         sync.Mutex
-	runners    map[core.Driver]core.QueryRunner
-	active     *activeRun // 全局当前任务（首期一条）
-	completed  map[core.RunID]Request
-	history    []core.RunID
-	closed     bool
-	wg         sync.WaitGroup
-	syncWG     sync.WaitGroup
-	syncActive bool
-	syncCancel context.CancelFunc
-	closeOnce  sync.Once
+	mu      sync.Mutex
+	runners map[core.Driver]core.QueryRunner
+	// runs 是"有上限的并发运行表"：只读查询可并行（默认上限 maxConcurrent），
+	// 写操作/非只读与同步任务仍独占（exclusive）。
+	runs          map[core.RunID]*activeRun
+	latest        core.RunID // 最近一次发起的任务（ActiveRun 诊断用）
+	exclusive     bool       // 有写操作/非只读任务独占执行
+	maxConcurrent int        // 只读并发上限；<=0 时按 defaultMaxConcurrent
+	completed     map[core.RunID]Request
+	history       []core.RunID
+	closed        bool
+	wg            sync.WaitGroup
+	syncWG        sync.WaitGroup
+	syncActive    bool
+	syncCancel    context.CancelFunc
+	closeOnce     sync.Once
 }
 
 func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Service {
@@ -62,6 +67,7 @@ func NewService(events *core.Dispatcher, resolver core.CredentialResolver) *Serv
 		events:    events,
 		resolver:  resolver,
 		runners:   make(map[core.Driver]core.QueryRunner),
+		runs:      make(map[core.RunID]*activeRun),
 		completed: make(map[core.RunID]Request),
 	}
 }
@@ -123,7 +129,7 @@ func (s *Service) beginSync(parent context.Context, op string) (context.Context,
 		s.mu.Unlock()
 		return nil, nil, core.NewError(core.ErrState, op, "服务已关闭", nil)
 	}
-	if s.active != nil || s.syncActive {
+	if len(s.runs) > 0 || s.exclusive || s.syncActive {
 		s.mu.Unlock()
 		return nil, nil, core.NewError(core.ErrState, op, "已有查询任务在运行，请等待完成或先停止", core.ErrAlreadyRunning)
 	}

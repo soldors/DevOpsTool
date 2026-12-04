@@ -297,6 +297,7 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 		return
 	}
 	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
+	s.running = true
 	s.result = nil
 	s.executedSQL = sql
 	s.executedDB = target.Database

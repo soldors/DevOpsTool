@@ -13,6 +13,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
 
@@ -1997,6 +1998,26 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 	d.removeQuerySession(index)
 }
 
+// abortSessionRun 终止并解绑指定标签的运行任务（关标签/收尾用）。
+func (d *nativeWindow) abortSessionRun(s *session) {
+	if s == nil {
+		return
+	}
+	if runID := s.runID; runID != "" {
+		if d.live != nil && d.live.queries != nil {
+			d.live.queries.Cancel(core.RunID(runID))
+		} else if svc := d.runService(); svc != nil {
+			svc.Cancel(runID)
+		}
+		s.runID = ""
+	}
+	s.running = false
+	s.closeAfterRun = false
+	if d.app != nil && d.app.runningSession == s.id {
+		d.app.runningSession = -1
+	}
+}
+
 func (d *nativeWindow) removeQuerySession(index int) {
 	wasActive := d.app.active == index
 	if wasActive {
@@ -2008,6 +2029,9 @@ func (d *nativeWindow) removeQuerySession(index int) {
 	}
 	delete(d.focusMemory, focusView{module: moduleSQL, session: d.app.sessions[index].id})
 	removing := d.app.sessions[index]
+	// 关闭标签：撤销该标签仍在运行的查询并清空 runID/运行态。
+	// 之后任何迟到事件都无法通过 sessionID+runID 归属校验，不会写回或 panic。
+	d.abortSessionRun(removing)
 	if len(d.app.sessions) == 1 {
 		// 关闭最后一个标签：保留左侧树的展开态/选中/健康信息。
 		d.emptyExplorer = &session{id: -1, view: defaultView()}

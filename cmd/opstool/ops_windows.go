@@ -67,8 +67,9 @@ func (d *nativeWindow) runCurrent() {
 		d.setToast("定义为只读查看，可另开草稿编辑")
 		return
 	}
-	if d.app.runningSession != -1 {
-		d.setToast("已有查询在运行，请先等待或停止。")
+	// 每标签独立运行态：同一标签最多一条查询，其它标签可并行只读查询。
+	if s.running || s.status == statusRunning || s.status == statusConnecting || s.status == statusCanceling {
+		d.setToast("当前标签已有查询在运行，请先等待或停止。")
 		d.invalidate()
 		return
 	}
@@ -143,9 +144,17 @@ func (d *nativeWindow) runCurrent() {
 	}
 	sessionID := s.id
 	s.status = statusConnecting
+	s.running = true
 	d.app.runningSession = sessionID
 	req := runRequest{sessionID: sessionID, assetID: s.assetID, sql: sqlText, mode: mode}
-	runID := d.mock.Submit(context.Background(), req, func(e runEvent) {
+	svc := d.runService()
+	if svc == nil {
+		s.running = false
+		s.status = statusIdle
+		d.setToast("执行服务未就绪")
+		return
+	}
+	runID := svc.Submit(context.Background(), req, func(e runEvent) {
 		d.onRunEvent(e)
 	})
 	s.runID = runID
@@ -267,6 +276,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		case s.result != nil && s.result.message != "":
 			d.setToast(s.result.message)
 		}
+		s.running = false
 		if d.app.runningSession == s.id {
 			d.app.runningSession = -1
 		}
@@ -341,8 +351,8 @@ func (d *nativeWindow) cancelRun(s *session) {
 	s.status = statusCanceling
 	if d.live != nil {
 		d.live.queries.Cancel(core.RunID(s.runID))
-	} else {
-		d.mock.Cancel(s.runID)
+	} else if svc := d.runService(); svc != nil {
+		svc.Cancel(s.runID)
 	}
 	d.invalidate()
 }
@@ -835,4 +845,3 @@ func (d *nativeWindow) seedBigResult() {
 	s.view = defaultView()
 	d.invalidate()
 }
-

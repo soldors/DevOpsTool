@@ -242,6 +242,9 @@ type session struct {
 	diagnostic    *coreexec.Diagnostic
 	status        status
 	runID         string
+	// running 是本标签的运行态（同一标签最多一条查询）；跨标签并行由执行层按
+	// SessionID+RunID 归属，迟到事件不会写回本标签。
+	running bool
 
 	maintenance        *maintenanceRun
 	definitionReadOnly bool

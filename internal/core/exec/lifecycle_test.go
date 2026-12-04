@@ -121,40 +121,103 @@ func TestStartEventSequenceAndRetry(t *testing.T) {
 	s.Close()
 }
 
-func TestSingleTaskConcurrencyRule(t *testing.T) {
+// 并发规则（G09 演进）：只读查询可有上限并行，同一会话只允许一条。
+func TestConcurrentReadOnlyRunsAreBounded(t *testing.T) {
 	_, s, r := lifecycleFixture(t)
 	r.delay = 200 * time.Millisecond
-	started := make(chan struct{})
-	var once sync.Once
-	r.onStart = func() { once.Do(func() { close(started) }) }
+	started := make(chan struct{}, 8)
+	r.onStart = func() {
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+	}
+	s.SetMaxConcurrent(2)
+	defer s.Close()
 
-	id1, err := s.Start(context.Background(), request("SELECT 1"))
+	reqA := request("SELECT 1")
+	reqB := request("SELECT 1")
+	if _, err := s.Start(context.Background(), reqA); err != nil {
+		t.Fatal(err)
+	}
+	// 不同标签（会话）可并行。
+	if _, err := s.Start(context.Background(), reqB); err != nil {
+		t.Fatalf("第二个只读查询应允许并行: %v", err)
+	}
+	// 同一会话重复发起被拦截。
+	dup := reqA
+	dup.SQL = "SELECT 2"
+	if _, err := s.Start(context.Background(), dup); !core.IsKind(err, core.ErrState) {
+		t.Fatalf("同一标签重复发起应拒绝: %v", err)
+	}
+	// 达到上限后第 3 个并行查询被拒绝。
+	if _, err := s.Start(context.Background(), request("SELECT 3")); !core.IsKind(err, core.ErrState) {
+		t.Fatalf("超过并发上限应拒绝: %v", err)
+	}
+	if got := len(s.ActiveRuns()); got != 2 {
+		t.Fatalf("active runs=%d want 2", got)
+	}
+	// 等待全部完成后可再次发起。
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && len(s.ActiveRuns()) > 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := s.Start(context.Background(), request("SELECT 4")); err != nil {
+		t.Fatalf("完成后应允许新任务: %v", err)
+	}
+}
+
+// 写操作必须独占：只读并行期间写请求被拒绝，写运行期间只读也被拒绝。
+func TestWriteRunStaysExclusive(t *testing.T) {
+	_, s, r := lifecycleFixture(t)
+	r.delay = 200 * time.Millisecond
+	defer s.Close()
+
+	readOnly := request("SELECT 1")
+	if _, err := s.Start(context.Background(), readOnly); err != nil {
+		t.Fatal(err)
+	}
+	write := request("UPDATE t SET a=1")
+	if _, err := s.Start(context.Background(), write); !core.IsKind(err, core.ErrState) {
+		t.Fatalf("只读并行期间写请求应被拒绝: %v", err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && len(s.ActiveRuns()) > 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := s.Start(context.Background(), write); err != nil {
+		t.Fatalf("空闲时写请求应允许: %v", err)
+	}
+	// 写运行期间只读被拒（独占门禁）。
+	if _, err := s.Start(context.Background(), request("SELECT 2")); !core.IsKind(err, core.ErrState) {
+		t.Fatalf("写运行期间只读请求应被拒绝: %v", err)
+	}
+}
+
+// 取消 A 不影响 B，且各自终态独立。
+func TestCancelOneRunDoesNotAffectOther(t *testing.T) {
+	events, s, r := lifecycleFixture(t)
+	r.delay = 400 * time.Millisecond
+	snapshot := trackEvents(events)
+	defer s.Close()
+
+	idA, err := s.Start(context.Background(), request("SELECT 1"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-started
-	// 第二次发起被拒绝。
-	_, err = s.Start(context.Background(), request("SELECT 2"))
-	if !core.IsKind(err, core.ErrState) {
-		t.Fatalf("并发发起应拒绝: %v", err)
+	idB, err := s.Start(context.Background(), request("SELECT 2"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, _, ok := s.ActiveRun(); !ok {
-		t.Fatal("任务应仍在运行")
+	s.Cancel(idA)
+	termA := waitDiagnosticTerminal(t, snapshot, idA)
+	termB := waitDiagnosticTerminal(t, snapshot, idB)
+	if termA.State != string(core.RunCanceled) {
+		t.Fatalf("A state=%s want canceled", termA.State)
 	}
-	// 等待第一条完成。
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if _, _, ok := s.ActiveRun(); !ok {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
+	if termB.State != string(core.RunSucceeded) {
+		t.Fatalf("B state=%s want succeeded（取消 A 不应影响 B）", termB.State)
 	}
-	// 完成后可再次发起。
-	if _, err := s.Start(context.Background(), request("SELECT 3")); err != nil {
-		t.Fatalf("完成后应允许新任务: %v", err)
-	}
-	_ = id1
-	s.Close()
 }
 
 func TestCancelOnlyAffectsOwnedTask(t *testing.T) {

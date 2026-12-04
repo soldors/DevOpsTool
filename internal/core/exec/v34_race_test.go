@@ -159,7 +159,7 @@ func TestC3690ConsecutiveTerminals(t *testing.T) {
 	}
 }
 
-// C3693: 16 路受控任务：全局只允许一条，其余立即得到状态错误。
+// C3693（G09 演进版）：16 路受控任务只读并行，接受数严格等于并发上限，其余立即得到状态错误。
 func TestC3693SixteenControlledRuns(t *testing.T) {
 	events, service, runner := lifecycleFixture(t)
 	defer service.Close()
@@ -168,6 +168,7 @@ func TestC3693SixteenControlledRuns(t *testing.T) {
 	runner.onStart = func() { once.Do(func() { close(started) }) }
 	runner.delay = 150 * time.Millisecond
 	_ = events
+	cap := service.SetMaxConcurrent(2)
 	var okCount, rejected int32
 	var wg sync.WaitGroup
 	for i := 0; i < 16; i++ {
@@ -175,6 +176,9 @@ func TestC3693SixteenControlledRuns(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			if _, err := service.Start(context.Background(), request("SELECT 1")); err != nil {
+				if !core.IsKind(err, core.ErrState) {
+					t.Errorf("unexpected reject kind: %v", err)
+				}
 				atomic.AddInt32(&rejected, 1)
 				return
 			}
@@ -182,8 +186,8 @@ func TestC3693SixteenControlledRuns(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if okCount != 1 || rejected != 15 {
-		t.Fatalf("accepted=%d rejected=%d", okCount, rejected)
+	if int(okCount) != cap || int(rejected) != 16-cap {
+		t.Fatalf("accepted=%d rejected=%d cap=%d", okCount, rejected, cap)
 	}
 	<-started
 }

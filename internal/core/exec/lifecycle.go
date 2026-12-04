@@ -2,13 +2,16 @@ package exec
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/sqltext"
 )
 
-// activeRun 是进行中的全局运行任务（首期全局一条）。
+// activeRun 是一个进行中的运行任务。只读查询可有多个并行（受上限约束），
+// 写操作/非只读任务独占。
 type activeRun struct {
 	id         core.RunID
 	req        Request
@@ -17,11 +20,51 @@ type activeRun struct {
 	started    time.Time
 	events     []core.Event
 	publishing bool
+	readOnly   bool // 本任务是否按只读放行（决定它是否占用并发槽位）
+}
+
+// defaultMaxConcurrent 是只读并发查询的默认上限（2~4 之间取 4，桌面端足够且安全）。
+const defaultMaxConcurrent = 4
+
+// SetMaxConcurrent 配置只读并发上限；<=0 时回落默认值。返回实际生效值。
+func (s *Service) SetMaxConcurrent(n int) int {
+	if n <= 0 {
+		n = defaultMaxConcurrent
+	}
+	s.mu.Lock()
+	s.maxConcurrent = n
+	s.mu.Unlock()
+	return n
+}
+
+// maxConcurrentLocked 返回当前只读并发上限（调用方持锁）。
+func (s *Service) maxConcurrentLocked() int {
+	if s.maxConcurrent <= 0 {
+		return defaultMaxConcurrent
+	}
+	return s.maxConcurrent
+}
+
+// runReadOnly 判定请求是否可按只读并行放行。
+// 对象预览天然只读；SQL 走与只读校验同一套分类器（含 SELECT INTO / FOR UPDATE 拦截）。
+func runReadOnly(req Request) bool {
+	if req.Object != nil {
+		return true
+	}
+	if strings.TrimSpace(req.SQL) == "" {
+		return false
+	}
+	write, _ := sqltext.ClassifySQLWriteRisk(req.SQL, string(req.Target.Driver))
+	return !write
 }
 
 // Start 异步发起执行并返回 RunID。事件按
 // connecting → running →（cancel-requested）→ 终态 发布，
-// 成功终态的 Payload 为 *Result。全局同时只允许一条任务。
+// 成功终态的 Payload 为 *Result。
+//
+// 并发规则（G09 演进版）：
+//   - 只读查询可并行，上限 maxConcurrent（默认 4），同一 SessionID 只允许一条；
+//   - 写操作/非只读查询与同步任务仍独占：独占期间拒绝任何新任务。
 func (s *Service) Start(parent context.Context, req Request) (core.RunID, error) {
 	req = freezeRequest(req)
 	if err := Validate(req); err != nil {
@@ -30,6 +73,7 @@ func (s *Service) Start(parent context.Context, req Request) (core.RunID, error)
 	if req.Attempt == 0 {
 		req.Attempt = 1
 	}
+	readOnly := runReadOnly(req)
 	s.mu.Lock()
 	runner, ok := s.runners[req.Target.Driver]
 	if !ok {
@@ -46,20 +90,48 @@ func (s *Service) Start(parent context.Context, req Request) (core.RunID, error)
 		s.mu.Unlock()
 		return "", core.NewError(core.ErrState, "exec.start", "服务已关闭", nil)
 	}
-	if s.active != nil || s.syncActive {
+	if s.syncActive || s.exclusive {
 		s.mu.Unlock()
 		return "", core.NewError(core.ErrState, "exec.start",
-			"已有查询任务在运行，请等待完成或先停止", core.ErrAlreadyRunning)
+			"已有写操作或同步任务在运行，请等待完成或先停止", core.ErrAlreadyRunning)
+	}
+	if readOnly {
+		if len(s.runs) >= s.maxConcurrentLocked() {
+			s.mu.Unlock()
+			return "", core.NewError(core.ErrState, "exec.start",
+				"并行只读查询已达上限，请等待其它标签完成或先停止", core.ErrAlreadyRunning)
+		}
+		// 同一标签（会话）最多一条查询，防止重复触发。
+		for _, r := range s.runs {
+			if req.SessionID != "" && r.req.SessionID == req.SessionID {
+				s.mu.Unlock()
+				return "", core.NewError(core.ErrState, "exec.start",
+					"当前标签已有查询在运行，请等待完成或先停止", core.ErrAlreadyRunning)
+			}
+		}
+	} else {
+		// 独占任务：任何在跑的任务都会让位。
+		if len(s.runs) > 0 {
+			s.mu.Unlock()
+			return "", core.NewError(core.ErrState, "exec.start",
+				"已有查询任务在运行，请等待完成或先停止", core.ErrAlreadyRunning)
+		}
+		s.exclusive = true
 	}
 	if err := parent.Err(); err != nil {
+		if !readOnly && len(s.runs) == 0 {
+			s.exclusive = false
+		}
 		s.mu.Unlock()
 		return "", classifyCtx("exec.start", err)
 	}
 	id := core.NewRunID()
 	ctx, cancel := context.WithTimeout(parent, timeoutOf(req))
-	active := &activeRun{id: id, req: req, cancel: cancel, state: core.RunConnecting, started: time.Now(), publishing: true}
+	active := &activeRun{id: id, req: req, cancel: cancel, state: core.RunConnecting,
+		started: time.Now(), publishing: true, readOnly: readOnly}
 	active.appendEvent(core.RunConnecting, s.diagnostic(active, StageQueued, 0, false, nil), nil)
-	s.active = active
+	s.runs[id] = active
+	s.latest = id
 	s.wg.Add(1)
 	s.mu.Unlock()
 
@@ -83,26 +155,41 @@ func (s *Service) Retry(parent context.Context, previous core.RunID, req Request
 	return s.Start(parent, req)
 }
 
-// Cancel 请求取消指定任务；只作用于该任务，其他 ID 忽略。
+// Cancel 请求取消指定任务；只作用于该任务，其他并行任务不受影响。
 func (s *Service) Cancel(id core.RunID) {
 	s.mu.Lock()
-	active := s.active
+	active := s.runs[id]
 	s.mu.Unlock()
-	if active == nil || active.id != id {
+	if active == nil {
 		return
 	}
 	s.transition(active, core.RunCancelRequested, nil, nil)
 	active.cancel()
 }
 
-// ActiveRun 报告当前运行中的任务（诊断用）。
+// ActiveRun 报告最近发起且仍在运行的任务（诊断用）。
+// 并发场景下如需枚举全部任务，使用 ActiveRuns。
 func (s *Service) ActiveRun() (core.RunID, core.RunState, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.active == nil {
-		return "", "", false
+	if active := s.runs[s.latest]; active != nil {
+		return active.id, active.state, true
 	}
-	return s.active.id, s.active.state, true
+	for _, active := range s.runs {
+		return active.id, active.state, true
+	}
+	return "", "", false
+}
+
+// ActiveRuns 返回全部运行中任务（并发诊断/测试用），顺序不定。
+func (s *Service) ActiveRuns() []core.RunID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := make([]core.RunID, 0, len(s.runs))
+	for id := range s.runs {
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 // Close 回收服务：取消运行中的任务并等待其退出。
@@ -110,8 +197,8 @@ func (s *Service) Close() {
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
 		s.closed = true
-		if s.active != nil {
-			s.active.cancel()
+		for _, active := range s.runs {
+			active.cancel()
 		}
 		if s.syncCancel != nil {
 			s.syncCancel()
@@ -138,9 +225,7 @@ func (s *Service) runTask(ctx context.Context, active *activeRun, runner core.Qu
 	defer active.cancel()
 	defer func() {
 		s.mu.Lock()
-		if s.active == active {
-			s.active = nil
-		}
+		s.finishRunLocked(active)
 		s.mu.Unlock()
 	}()
 
@@ -217,8 +302,8 @@ func (s *Service) transition(active *activeRun, to core.RunState, payload any, e
 	if to.Terminal() {
 		s.recordCompletedLocked(active.id, active.req)
 	}
-	if to.Terminal() && s.active == active {
-		s.active = nil
+	if to.Terminal() {
+		s.finishRunLocked(active)
 	}
 	active.appendEvent(to, payload, err)
 	if active.publishing {
@@ -227,6 +312,23 @@ func (s *Service) transition(active *activeRun, to core.RunState, payload any, e
 	}
 	active.publishing = true
 	s.publishPending(active)
+}
+
+// finishRunLocked 把任务移出并发运行表；若它是独占任务则释放独占门禁。
+// 调用方必须持有 s.mu。
+func (s *Service) finishRunLocked(active *activeRun) {
+	if active == nil {
+		return
+	}
+	if _, ok := s.runs[active.id]; ok {
+		delete(s.runs, active.id)
+	}
+	if !active.readOnly && len(s.runs) == 0 {
+		s.exclusive = false
+	}
+	if s.latest == active.id {
+		s.latest = ""
+	}
 }
 
 func (s *Service) recordCompletedLocked(id core.RunID, req Request) {

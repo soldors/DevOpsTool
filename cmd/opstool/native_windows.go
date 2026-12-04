@@ -157,6 +157,7 @@ type nativeWindow struct {
 	editorLib          *editor.Library
 	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
 	mock               *mockService
+	querySvc           queryService // 测试可注入的执行服务；nil 时回退 mock
 	live               *liveWorkbench
 	exportUI           exportProgress
 	exportDialogTarget func(title, defaultName string) string
@@ -1577,3 +1578,17 @@ func (d *nativeWindow) sessionIndexByID(id int) int {
 }
 
 var screenToClient = user32.NewProc("ScreenToClient")
+
+// runService 返回执行服务：测试注入优先，其次本地 mock。
+func (d *nativeWindow) runService() queryService {
+	if d == nil {
+		return nil
+	}
+	if d.querySvc != nil {
+		return d.querySvc
+	}
+	if d.mock != nil {
+		return d.mock
+	}
+	return nil
+}

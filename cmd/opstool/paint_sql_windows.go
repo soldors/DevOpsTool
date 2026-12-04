@@ -694,7 +694,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	if running {
 		runLabel = "执行中…"
 	}
-	runEnabled := s != nil && d.app.runningSession == -1
+	runEnabled := s != nil && !s.running
 	// 轻量幽灵样式：无底色，仅绿色 ▶ 图标 + 加粗主文字；Hover 才出现浅绿底与细边。
 	runW := px(9) + px(11) + px(5) + textWidth(dc, p.bodyStrong, runLabel) + px(9)
 	runR := box(x, btnY, runW, btnH)
