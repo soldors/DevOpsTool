@@ -1579,7 +1579,11 @@ func (d *nativeWindow) sessionIndexByID(id int) int {
 
 var screenToClient = user32.NewProc("ScreenToClient")
 
-// runService 返回执行服务：测试注入优先，其次本地 mock。
+// runService 返回"非 live"路径的执行服务：测试注入优先，其次本地 mock。
+//
+// 注意：真实工作台（d.live != nil）**不经过这里**——runCurrent 会先走
+// d.submitLiveQuery → d.live.queries（真实 coreexec.Service），本函数只服务
+// mock/verification 与单测注入，避免把 live 流量误落回 mock。
 func (d *nativeWindow) runService() queryService {
 	if d == nil {
 		return nil

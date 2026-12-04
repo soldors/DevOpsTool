@@ -3,11 +3,11 @@ package main
 // scope_filter_modal_windows.go · 作用域筛选弹窗的布局、绘制与交互。
 
 import (
-	"strings"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
 )
@@ -343,11 +343,39 @@ func (d *nativeWindow) scopeFilterDDL() {
 	}
 	node := s.explorer.nodes[it.nodeID]
 	if node == nil {
-		d.setToast("对象已不在树中")
+		// 目录刚拉回、树里还没展开的对象：按 (conn, db, schema, name, kind)
+		// 构造临时节点直接读源码，而不是报"对象已不在树中"。
+		node = d.scopeFallbackNode(it)
+		if node == nil {
+			d.setToast("对象已不在树中")
+			return
+		}
+		d.closeModal()
+		d.loadExplorer(s, node, 0, "source")
 		return
 	}
 	d.closeModal()
 	d.loadExplorer(s, node, 0, "source")
+}
+
+// scopeFallbackNode 为"树中尚未展开"的目录命中项构造临时节点。
+func (d *nativeWindow) scopeFallbackNode(it scopeFilterItem) *explorerNode {
+	st := d.modal.scopeFilter
+	if st == nil {
+		return nil
+	}
+	db := firstNonEmpty(it.database, st.database)
+	id := "scope:" + st.connID + ":" + db + ":" + it.schema + ":" + it.name + ":" + string(it.kind)
+	return &explorerNode{
+		id: id, asset: st.connID, label: it.name, loaded: true,
+		entry: browse.ExplorerEntry{
+			Kind: it.kind, Name: it.name, Schema: it.schema, Database: db, Detail: it.detail,
+		},
+		request: browse.ExplorerRequest{
+			Kind:   it.kind,
+			Parent: browse.ExplorerEntry{Database: db, Schema: it.schema, Kind: browse.ExplorerSchema, Name: it.schema},
+		},
+	}
 }
 
 // focusExplorerNode 把对象树滚动到目标节点（选中态已在调用方设置）。
@@ -361,9 +389,10 @@ func (d *nativeWindow) focusExplorerNode(n *explorerNode) {
 
 // qualifiedForDialect 生成方言安全的限定名（预览草稿用）。
 func qualifiedForDialect(d *nativeWindow, assetID, schema, name string) string {
-	dialect := ""
-	if rec, ok := d.connections().Get(assetID); ok {
-		dialect = strings.ToLower(rec.Driver)
+	// 用归一化后的驱动做方言选择：显示标签（"SQL Server"）不能直接当 dialect 用。
+	dialect := string(driverFromLabel(driverFromLabelForScope(d, assetID)))
+	if dialect == "" {
+		dialect = string(core.DriverPostgres)
 	}
 	return sqlident.QuoteQualified(dialect, schema, name)
 }

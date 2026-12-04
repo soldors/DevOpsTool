@@ -39,6 +39,8 @@ type liveWorkbench struct {
 	onEvent     func(core.Event)
 	my          *mysql.Adapter
 	ora         *oracle.Adapter
+	ms          *mssql.Adapter
+	pg          *postgres.Adapter
 	writes      sync.WaitGroup
 	procReaders map[core.Driver]browse.ProcCatalogReader
 	procCache   *procCatalogCache
@@ -82,7 +84,7 @@ func openLiveWorkbench(dir string, onEvent func(core.Event)) (*liveWorkbench, er
 	ms := mssql.New()
 	my := mysql.New()
 	ora := oracle.New()
-	b.my, b.ora = my, ora
+	b.my, b.ora, b.ms, b.pg = my, ora, ms, pg
 	b.procReaders = map[core.Driver]browse.ProcCatalogReader{
 		core.DriverMSSQL: ms, core.DriverPostgres: pg, core.DriverMySQL: my, core.DriverOracle: ora,
 	}
@@ -141,6 +143,12 @@ func (b *liveWorkbench) close() {
 	}
 	if b.ora != nil {
 		b.ora.CloseAll()
+	}
+	if b.ms != nil {
+		b.ms.Close()
+	}
+	if b.pg != nil {
+		_ = b.pg.Close(context.Background())
 	}
 	b.history.Close()
 }

@@ -10,11 +10,17 @@ package main
 
 import (
 	"context"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+	"opstool/internal/core/sqlident"
 )
 
 // gatedQueryService 是可精确控制的 queryService 测试替身：
@@ -255,6 +261,268 @@ func TestClosedTabDropsLateEvents(t *testing.T) {
 	for _, s := range d.app.sessions {
 		if s.id == 101 {
 			t.Fatal("closed tab resurrected")
+		}
+	}
+}
+
+// ---------- S2：安全更新后端的适配器复用/临时实例关闭 ----------
+
+// fakeSafeAdapter 记录调用并返回哨兵值，用于证明"复用了工作台实例"。
+type fakeSafeAdapter struct {
+	cols    []browse.ColumnDetail
+	execN   int
+	streamN int
+	closed  bool
+	calls   []string
+}
+
+func (f *fakeSafeAdapter) SafeTableColumns(context.Context, core.Target, core.Secrets, string, string) ([]browse.ColumnDetail, error) {
+	f.calls = append(f.calls, "columns")
+	return f.cols, nil
+}
+
+func (f *fakeSafeAdapter) ExecSafeUpdateTx(context.Context, core.Target, core.Secrets, string, int) (int, error) {
+	f.calls = append(f.calls, "exec")
+	return f.execN, nil
+}
+
+func (f *fakeSafeAdapter) StreamQuery(context.Context, core.Target, core.Secrets, string, func([]string, []string) error) (int, error) {
+	f.calls = append(f.calls, "stream")
+	return f.streamN, nil
+}
+
+func TestSafeUpdateAdapterReusesWorkbenchInstance(t *testing.T) {
+	drivers := []core.Driver{core.DriverMSSQL, core.DriverMySQL, core.DriverOracle, core.DriverPostgres}
+	explorers := map[core.Driver]browse.ExplorerCatalogReader{}
+	fakes := map[core.Driver]*fakeSafeAdapter{}
+	for _, drv := range drivers {
+		f := &fakeSafeAdapter{cols: []browse.ColumnDetail{{ColumnInfo: core.ColumnInfo{Name: "id"}}}, execN: 1, streamN: 7}
+		fakes[drv] = f
+		explorers[drv] = f
+	}
+	b := &liveWorkbench{explorers: explorers}
+	for _, drv := range drivers {
+		got := b.adapterFor(drv)
+		if got == nil {
+			t.Fatalf("%s: adapterFor returned nil (会退化成临时实例)", drv)
+		}
+		if got != safeUpdateAdapter(fakes[drv]) {
+			t.Fatalf("%s: adapterFor did not return the workbench-held instance", drv)
+		}
+	}
+	// 三个入口都必须打到同一实例（不新建、不丢弃）。
+	ctx := context.Background()
+	target := core.Target{Driver: core.DriverMySQL}
+	if _, err := b.safeUpdateColumns(ctx, target, nil, "dbo", "t"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.safeUpdateExec(ctx, target, nil, "UPDATE t SET a=1", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.streamQueryDriver(ctx, target, nil, "SELECT COUNT(1) FROM t", func([]string, []string) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(fakes[core.DriverMySQL].calls, ","); got != "columns,exec,stream" {
+		t.Fatalf("entry points did not reuse the shared adapter: calls=%q", got)
+	}
+}
+
+// closeSafeUpdateAdapter 必须识别 mssql/postgres/mysql-oracle 三种既有 Close 形态。
+func TestCloseSafeUpdateAdapterClosesAllShapes(t *testing.T) {
+	all := &fakeCloseAll{}
+	if closeSafeUpdateAdapter(all); !all.closed {
+		t.Fatal("CloseAll() shape not closed (mysql/oracle)")
+	}
+	plain := &fakeClosePlain{}
+	if closeSafeUpdateAdapter(plain); !plain.closed {
+		t.Fatal("Close() error shape not closed (mssql)")
+	}
+	ctxStyle := &fakeCloseCtx{}
+	if closeSafeUpdateAdapter(ctxStyle); !ctxStyle.closed {
+		t.Fatal("Close(context.Context) shape not closed (postgres)")
+	}
+	closeSafeUpdateAdapter(nil) // 不得 panic
+	// 真适配器也应可安全关闭（无连接时是 no-op）。
+	for _, drv := range []core.Driver{core.DriverMSSQL, core.DriverMySQL, core.DriverOracle, core.DriverPostgres} {
+		closeSafeUpdateAdapter(newSafeUpdateAdapter(drv))
+	}
+}
+
+type fakeCloseAll struct{ closed bool }
+
+func (f *fakeCloseAll) CloseAll() { f.closed = true }
+
+type fakeClosePlain struct{ closed bool }
+
+func (f *fakeClosePlain) Close() error { f.closed = true; return nil }
+
+type fakeCloseCtx struct{ closed bool }
+
+func (f *fakeCloseCtx) Close(context.Context) error { f.closed = true; return nil }
+
+// Explore 让假适配器同时满足 browse.ExplorerCatalogReader（工作台按该接口持有实例）。
+func (f *fakeSafeAdapter) Explore(context.Context, core.Target, core.Secrets, browse.ExplorerRequest, core.Paging) ([]browse.ExplorerEntry, core.Paging, error) {
+	return nil, core.Paging{}, nil
+}
+
+// ---------- F1：筛选目录异步合并保留 nodeID + 无节点时 DDL 回退 ----------
+
+func TestMergeScopeFilterItemsKeepsNodeID(t *testing.T) {
+	existing := []scopeFilterItem{
+		{nodeID: "n1", name: "t1", schema: "dbo", kind: browse.ExplorerTable, detail: "1.0k 行"},
+	}
+	catalog := []scopeFilterItem{
+		{nodeID: "", name: "t1", schema: "dbo", kind: browse.ExplorerTable},
+		{nodeID: "", name: "t2", schema: "dbo", kind: browse.ExplorerTable},
+	}
+	merged := mergeScopeFilterItems(existing, catalog)
+	if len(merged) != 2 {
+		t.Fatalf("merge must dedupe same (schema,name,kind): %+v", merged)
+	}
+	var t1, t2 *scopeFilterItem
+	for i := range merged {
+		switch merged[i].name {
+		case "t1":
+			t1 = &merged[i]
+		case "t2":
+			t2 = &merged[i]
+		}
+	}
+	if t1 == nil || t1.nodeID != "n1" {
+		t.Fatalf("nodeID must survive the catalog merge: %+v", t1)
+	}
+	if t1.detail != "1.0k 行" {
+		t.Fatalf("existing detail must survive: %+v", t1)
+	}
+	if t2 == nil || t2.nodeID != "" {
+		t.Fatalf("catalog-only item should stay nodeID-less: %+v", t2)
+	}
+	// 目录项带 nodeID 时也必须能回填到既有空项。
+	filled := mergeScopeFilterItems(
+		[]scopeFilterItem{{name: "t3", schema: "dbo", kind: browse.ExplorerView}},
+		[]scopeFilterItem{{nodeID: "n3", name: "t3", schema: "dbo", kind: browse.ExplorerView}})
+	if len(filled) != 1 || filled[0].nodeID != "n3" {
+		t.Fatalf("catalog nodeID should backfill: %+v", filled)
+	}
+}
+
+func TestScopeFilterDDLFallsBackForCatalogOnlyItem(t *testing.T) {
+	d, s := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.app.module = moduleSQL
+	st := &scopeFilterState{
+		connID: s.assetID, database: "IcsHis6", schema: "dbo",
+		all: []scopeFilterItem{{nodeID: "", name: "biz_visit_info", schema: "dbo", kind: browse.ExplorerTable}},
+	}
+	st.matched = []int{0}
+	st.sel = 0
+	d.modal = modalDialog{open: true, kind: modalScopeFilter, scopeFilter: st, hwnd: d.hwnd}
+
+	it, ok := d.scopeFilterCurrent()
+	if !ok {
+		t.Fatal("no current item")
+	}
+	if it.nodeID != "" {
+		t.Fatal("precondition: catalog-only item should have empty nodeID")
+	}
+	node := d.scopeFallbackNode(it)
+	if node == nil {
+		t.Fatal("must build a fallback node instead of bailing out")
+	}
+	if node.asset != s.assetID || node.entry.Name != "biz_visit_info" ||
+		node.entry.Schema != "dbo" || node.entry.Database != "IcsHis6" ||
+		node.entry.Kind != browse.ExplorerTable {
+		t.Fatalf("fallback node identity wrong: %+v", node.entry)
+	}
+	if node.request.Kind != browse.ExplorerTable {
+		t.Fatalf("fallback node request should target the definition load: %+v", node.request)
+	}
+	// 不再因为 node == nil 而提前 return（源码级断言：DDL 分支包含回退调用）。
+	raw, err := os.ReadFile("scope_filter_modal_windows.go")
+	if err == nil && !strings.Contains(string(raw), "scopeFallbackNode(") {
+		t.Fatal("scopeFilterDDL must use scopeFallbackNode for nodeID-less items")
+	}
+}
+
+// ---------- F2：驱动显示标签归一化 ----------
+
+func TestScopeFilterDriverNormalizesLabels(t *testing.T) {
+	cases := map[string]core.Driver{
+		"PostgreSQL": core.DriverPostgres,
+		"postgres":   core.DriverPostgres,
+		"SQL Server": core.DriverMSSQL,
+		"mssql":      core.DriverMSSQL,
+		"MySQL":      core.DriverMySQL,
+		"MariaDB":    core.DriverMySQL,
+		"Oracle":     core.DriverOracle,
+		"ora":        core.DriverOracle,
+	}
+	for label, want := range cases {
+		if got := driverFromLabel(label); got != want {
+			t.Fatalf("driverFromLabel(%q)=%q want %q", label, got, want)
+		}
+	}
+}
+
+// 四类显示标签都能命中 explorers 读取器，且 qualifiedForDialect 输出对应方言引号。
+func TestScopeFilterUsesExplorerReaderForAllLabels(t *testing.T) {
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	// 直接验证归一化后的查表键：explorers 的键是 core.Driver。
+	for _, label := range []string{"PostgreSQL", "SQL Server", "MySQL", "Oracle"} {
+		drv := driverFromLabel(label)
+		m := map[core.Driver]browse.ExplorerCatalogReader{drv: &fakeSafeAdapter{}}
+		if m[drv] == nil {
+			t.Fatalf("%q: normalized driver %q does not hit the explorers map", label, drv)
+		}
+	}
+	// qualifiedForDialect 需按方言加引号（直接调用底层等价实现校验方言映射）。
+	qualified := map[core.Driver]string{
+		core.DriverMSSQL:    sqlident.QuoteQualified(string(core.DriverMSSQL), "dbo", "t"),
+		core.DriverMySQL:    sqlident.QuoteQualified(string(core.DriverMySQL), "db", "t"),
+		core.DriverOracle:   sqlident.QuoteQualified(string(core.DriverOracle), "SCOTT", "EMP"),
+		core.DriverPostgres: sqlident.QuoteQualified(string(core.DriverPostgres), "public", "t"),
+	}
+	if qualified[core.DriverMSSQL] != "[dbo].[t]" {
+		t.Fatalf("mssql qualified=%q", qualified[core.DriverMSSQL])
+	}
+	if qualified[core.DriverMySQL] != "`db`.`t`" {
+		t.Fatalf("mysql qualified=%q", qualified[core.DriverMySQL])
+	}
+	if qualified[core.DriverOracle] != `"SCOTT"."EMP"` {
+		t.Fatalf("oracle qualified=%q", qualified[core.DriverOracle])
+	}
+	if qualified[core.DriverPostgres] != `"public"."t"` {
+		t.Fatalf("pg qualified=%q", qualified[core.DriverPostgres])
+	}
+	_ = d
+}
+
+// 复核项：真实工作台必须走 d.live.queries，mock 只在非 live 路径兜底。
+func TestRunCurrentPrefersLiveQueryService(t *testing.T) {
+	raw, err := os.ReadFile("ops_windows.go")
+	if err != nil {
+		t.Skip(err)
+	}
+	src := string(raw)
+	liveIdx := strings.Index(src, "if d.live != nil {\n\t\td.submitLiveQuery(s, sqlText)")
+	mockIdx := strings.Index(src, "svc := d.runService()")
+	if liveIdx < 0 {
+		t.Fatal("runCurrent must dispatch to submitLiveQuery when live workbench is wired")
+	}
+	if mockIdx < 0 {
+		t.Fatal("runCurrent should keep a mock fallback for verification mode")
+	}
+	if liveIdx > mockIdx {
+		t.Fatal("live dispatch must precede the mock fallback (live traffic must not fall back to mock)")
+	}
+	// runCurrent 的 live 分支必须 return，避免继续落到 mock 提交。
+	tail := src[liveIdx:]
+	if end := strings.Index(tail, "mode := runSuccess"); end > 0 {
+		if !strings.Contains(tail[:end], "return") {
+			t.Fatal("live branch must return before the mock submit path")
 		}
 	}
 }

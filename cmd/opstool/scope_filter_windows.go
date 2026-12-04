@@ -20,11 +20,12 @@ import (
 
 // scopeFilterItem 是筛选列表中的一条对象。
 type scopeFilterItem struct {
-	nodeID string
-	name   string
-	schema string
-	kind   browse.ExplorerKind
-	detail string
+	nodeID   string
+	name     string
+	schema   string
+	database string
+	kind     browse.ExplorerKind
+	detail   string
 }
 
 // 类型胶囊索引。
@@ -195,7 +196,9 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 	if st == nil || d.live == nil || d.live.assets == nil || d.live.creds == nil {
 		return
 	}
-	reader := d.live.explorers[core.Driver(driverFromLabelForScope(d, st.connID))]
+	// rec.Driver 可能是显示标签（"PostgreSQL"/"SQL Server"…），必须先归一化，
+	// 否则 explorers[...] 命中 nil 会静默跳过目录拉取。
+	reader := d.live.explorers[scopeFilterDriver(d, st.connID)]
 	if reader == nil {
 		return
 	}
@@ -237,7 +240,8 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 						continue
 					}
 					it := scopeFilterItem{name: e.Name, schema: firstNonEmpty(e.Schema, st.schema),
-						kind: e.Kind, detail: firstNonEmpty(e.Detail, e.Comment)}
+						database: firstNonEmpty(e.Database, target.Database),
+						kind:     e.Kind, detail: firstNonEmpty(e.Detail, e.Comment)}
 					items = append(items, it)
 				}
 				if len(entries) < 1000 {
@@ -252,26 +256,8 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 			}
 			st.loadingCatalog = false
 			if len(items) > 0 {
-				// 目录结果优先（比"仅已展开节点"完整），并与已加载节点合并去重。
-				merged := make([]scopeFilterItem, 0, len(items)+len(st.all))
-				seen := map[string]bool{}
-				for _, it := range items {
-					key := strings.ToLower(it.schema + "." + it.name + "|" + string(it.kind))
-					if seen[key] {
-						continue
-					}
-					seen[key] = true
-					merged = append(merged, it)
-				}
-				for _, it := range st.all {
-					key := strings.ToLower(it.schema + "." + it.name + "|" + string(it.kind))
-					if seen[key] {
-						continue
-					}
-					seen[key] = true
-					merged = append(merged, it)
-				}
-				st.all = merged
+				// 目录结果优先（比"仅已展开节点"完整）；nodeID 从树节点回填保留。
+				st.all = mergeScopeFilterItems(st.all, items)
 			}
 			d.scopeFilterApply()
 			invalidatePopup(d.modal.hwnd, nil)
@@ -279,12 +265,56 @@ func (d *nativeWindow) scopeFilterLoadCatalog(st *scopeFilterState) {
 	}()
 }
 
-// driverFromLabelForScope 取连接的驱动标签（供选择目录读取器）。
+// driverFromLabelForScope 取连接的驱动标签（原始，可能为显示标签）。
 func driverFromLabelForScope(d *nativeWindow, connID string) string {
 	if rec, ok := d.connections().Get(connID); ok {
 		return rec.Driver
 	}
 	return ""
+}
+
+// scopeFilterDriver 把连接的驱动（可能是 "SQL Server"/"PostgreSQL" 等显示标签）
+// 归一化为 core.Driver，供 explorers/procReaders 查表与方言选择使用。
+func scopeFilterDriver(d *nativeWindow, connID string) core.Driver {
+	return driverFromLabel(driverFromLabelForScope(d, connID))
+}
+
+// mergeScopeFilterItems 合并"目录返回项"与"已加载树节点项"，按
+// (schema, name, kind) 去重；同一对象若树节点已有非空 nodeID，必须保留该
+// nodeID——目录项 nodeID 为空，直接覆盖会让后续"定位对象/查看 DDL"失效。
+func mergeScopeFilterItems(existing, catalog []scopeFilterItem) []scopeFilterItem {
+	key := func(it scopeFilterItem) string {
+		return strings.ToLower(strings.TrimSpace(it.schema) + "." +
+			strings.TrimSpace(it.name) + "|" + string(it.kind))
+	}
+	out := make([]scopeFilterItem, 0, len(catalog)+len(existing))
+	index := map[string]int{}
+	put := func(it scopeFilterItem) {
+		k := key(it)
+		if pos, ok := index[k]; ok {
+			// 已存在：仅补齐缺失字段，绝不丢掉 nodeID。
+			if out[pos].nodeID == "" && it.nodeID != "" {
+				out[pos].nodeID = it.nodeID
+			}
+			if out[pos].detail == "" && it.detail != "" {
+				out[pos].detail = it.detail
+			}
+			if out[pos].schema == "" && it.schema != "" {
+				out[pos].schema = it.schema
+			}
+			return
+		}
+		index[k] = len(out)
+		out = append(out, it)
+	}
+	// 目录结果优先（更完整），但 nodeID 从树节点回填。
+	for _, it := range catalog {
+		put(it)
+	}
+	for _, it := range existing {
+		put(it)
+	}
+	return out
 }
 
 // openScopeFilterModal 创建 ModalDialogFrame（modalScopeFilter）。

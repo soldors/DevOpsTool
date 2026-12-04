@@ -115,15 +115,32 @@ func safeEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 				return 0
 			}
 		}
-	case 0x0300: // WM_CHAR
-		if d != nil && d.modal.kind == modalSafeUpdate {
-			d.safeCommitEdits()
-			d.safeRefreshPreview()
-			invalidatePopup(d.modal.hwnd, nil)
-		}
 	}
+	// 先让 EDIT 自己处理消息（真正改写文本），再同步状态。
+	// 注意：0x0300 是 WM_CUT（剪切），不是 WM_CHAR；WM_CHAR 是 0x0102。
 	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+	if d != nil && d.modal.kind == modalSafeUpdate && safeEditMessageChangesText(msg) {
+		d.safeCommitEdits()
+		d.safeRefreshPreview()
+		invalidatePopup(d.modal.hwnd, nil)
+	}
 	return ret
+}
+
+// safeEditMessageChangesText 判定该消息是否可能改写 EDIT 文本。
+// 覆盖键入、粘贴、剪切、清除、撤销与按键抬起（退格/删除在 KEYDOWN 内改文本，
+// 由随后的 KEYUP 兜底刷新）。
+func safeEditMessageChangesText(msg uintptr) bool {
+	switch msg {
+	case 0x0102, // WM_CHAR
+		0x0101, // WM_KEYUP
+		0x0302, // WM_PASTE
+		0x0300, // WM_CUT
+		0x0303, // WM_CLEAR
+		0x0304: // WM_UNDO
+		return true
+	}
+	return false
 }
 
 // safeComputeLayout 计算三段结构与各控件矩形（含滚动偏移）。
@@ -271,7 +288,15 @@ func (d *nativeWindow) safeCanExec() bool {
 	if err := sqlident.ValidateSafeWhereClause(st.where); err != nil {
 		return false
 	}
+	// 运行中/预检中一律不可再次执行（防重复提交）。
+	if st.busy || st.precheckBusy {
+		return false
+	}
 	if !st.prechecked || st.precheckCount <= 0 {
+		return false
+	}
+	// 预检必须仍对应当前 (database, schema, table, where)：防篡改的最后一道闸门。
+	if st.precheckHash == "" || st.precheckHash != safeUpdateCurrentHash(st) {
 		return false
 	}
 	return true
@@ -307,7 +332,7 @@ func (d *nativeWindow) safeRunPrecheck() {
 	where := st.where
 	table := st.table
 	countSQL := sqlident.CountQuery(st.dialect, st.schema, table, where)
-	hash := safeUpdateWhereHash(table, where)
+	hash := safeUpdateCurrentHash(st)
 	go func() {
 		secrets, serr := d.live.creds.Resolve(context.Background(), target.CredentialRef)
 		var n int
@@ -321,6 +346,12 @@ func (d *nativeWindow) safeRunPrecheck() {
 			st.precheckBusy = false
 			if serr != nil {
 				st.status = "预检失败：" + serr.Error()
+				invalidatePopup(d.modal.hwnd, nil)
+				return
+			}
+			// 飞行期间 WHERE/库/Schema 可能已改动：陈旧回包一律丢弃。
+			if !safePrecheckResponseFresh(st, hash) {
+				st.status = "WHERE 已改动，已丢弃本次预检结果，请重新预检"
 				invalidatePopup(d.modal.hwnd, nil)
 				return
 			}
@@ -349,6 +380,10 @@ func (d *nativeWindow) safeRunExecute() {
 		d.setToast(policyDeniedMessage(st.policy))
 		return
 	}
+	// 执行前先把原生 EDIT 里的最新内容同步回状态机并刷新预览：
+	// safeCanExec 的预检指纹校验才会基于"用户真正看到的 WHERE"。
+	d.safeCommitEdits()
+	d.safeRefreshPreview()
 	if !d.safeCanExec() {
 		d.setToast("请先通过 WHERE 校验并完成影响行数预检")
 		return

@@ -89,10 +89,32 @@ func (d *nativeWindow) safeLayoutOf() *safeUpdateLayout {
 	return d.modal.safeLayout
 }
 
-// safeUpdateWhereHash 计算 (table, whereExpr) 预检哈希。
-func safeUpdateWhereHash(table, where string) string {
-	h := sha256.Sum256([]byte(strings.TrimSpace(table) + "\x1f" + strings.TrimSpace(where)))
+// safeUpdateWhereHash 计算 (database, schema, table, whereExpr) 预检指纹。
+// 必须覆盖 database/schema：跨库/跨 Schema 的同名表是不同目标，
+// 只按 (table, where) 计算会让"切库/切 Schema 后旧预检仍有效"。
+func safeUpdateWhereHash(database, schema, table, where string) string {
+	h := sha256.Sum256([]byte(strings.Join([]string{
+		strings.TrimSpace(database), strings.TrimSpace(schema),
+		strings.TrimSpace(table), strings.TrimSpace(where),
+	}, "\x1f")))
 	return fmt.Sprintf("%x", h[:8])
+}
+
+// safeUpdateCurrentHash 返回当前弹窗状态的预检指纹。
+func safeUpdateCurrentHash(st *safeUpdateState) string {
+	if st == nil {
+		return ""
+	}
+	return safeUpdateWhereHash(st.database, st.schema, st.table, st.where)
+}
+
+// safePrecheckResponseFresh 判断一次预检回包是否仍然对应当前 WHERE/目标。
+// 飞行期间用户改了 WHERE 或切了库/Schema 时必须丢弃陈旧结果。
+func safePrecheckResponseFresh(st *safeUpdateState, inflightHash string) bool {
+	if st == nil || inflightHash == "" {
+		return false
+	}
+	return safeUpdateCurrentHash(st) == inflightHash
 }
 
 // ---- 三重入口 ----
@@ -408,7 +430,7 @@ func (d *nativeWindow) safeRefreshPreview() {
 		st.preview, st.previewErr = sql, ""
 	}
 	// WHERE 改动 -> 预检失效。
-	if st.prechecked && safeUpdateWhereHash(st.table, st.where) != st.precheckHash {
+	if st.prechecked && safeUpdateCurrentHash(st) != st.precheckHash {
 		st.prechecked = false
 		st.precheckCount = 0
 		st.precheckBlocked = false

@@ -91,12 +91,18 @@ func stripWhereNoise(s string) (code string, stripped string) {
 			for i < n && s[i] != '\n' {
 				i++
 			}
+			// 注释必须留一个分隔符：否则 id=1--x\nOR 1=1 会与后续词粘连。
+			cb.WriteByte(' ')
+			sb.WriteByte(' ')
 		case c == '/' && i+1 < n && s[i+1] == '*':
 			i += 2
 			for i+1 < n && !(s[i] == '*' && s[i+1] == '/') {
 				i++
 			}
 			i += 2
+			// 同上：id=1/**/OR/**/1=1 必须先补空格再拼接。
+			cb.WriteByte(' ')
+			sb.WriteByte(' ')
 		default:
 			cb.WriteByte(c)
 			sb.WriteByte(c)
@@ -114,10 +120,8 @@ func alwaysTrueWhere(code string) bool {
 	if norm == "" {
 		return true
 	}
-	// 整体裸永真。
-	switch norm {
-	case "1 = 1", "1=1", "0 = 0", "0=0", "TRUE", "(1=1)", "( 1 = 1 )", "(1 = 1)",
-		"''=''", "'' = ''", "(''='')":
+	// 整体裸永真（含括号包裹、2=2、NOT FALSE 等常量恒等式）。
+	if alwaysTrueExpr(norm) {
 		return true
 	}
 	// 顶层 OR 永真：OR 1=1 / OR true / OR 0=0 / OR ''=''
@@ -127,22 +131,123 @@ func alwaysTrueWhere(code string) bool {
 	return false
 }
 
-// falseOrTail 判断是否存在顶层 “OR <永真>” 尾巴（大小写已上）。
+// falseOrTail 判断任一顶层 OR 分支（**含首段**）是否为永真常量。
+// 覆盖 1=1 OR id=2 / TRUE OR id=1 / id=1 OR(1=1) / id=1 OR 2=2 等写法。
 func falseOrTail(norm string) bool {
-	upper := strings.ToUpper(norm)
-	// 拆分顶层 OR（简化：按 “ OR ” 分词，忽略括号层级偏差但足够覆盖常见注入）。
-	parts := strings.Split(upper, " OR ")
+	parts := splitTopLevelOr(norm)
 	if len(parts) < 2 {
 		return false
 	}
-	for _, p := range parts[1:] {
-		v := strings.TrimSpace(strings.Trim(p, "()"))
-		switch v {
-		case "1=1", "1 = 1", "0=0", "0 = 0", "TRUE", "''=''", "'' = ''":
+	for _, p := range parts {
+		if alwaysTrueExpr(p) {
 			return true
 		}
 	}
 	return false
+}
+
+// splitTopLevelOr 按顶层（括号外、字符串外）的 OR 拆分条件。
+func splitTopLevelOr(norm string) []string {
+	var parts []string
+	depth := 0
+	inQuote := byte(0)
+	start := 0
+	upper := norm
+	for i := 0; i < len(upper); i++ {
+		ch := upper[i]
+		if inQuote != 0 {
+			if ch == inQuote {
+				inQuote = 0
+			}
+			continue
+		}
+		switch ch {
+		case '\'', '"':
+			inQuote = ch
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		}
+		if depth != 0 {
+			continue
+		}
+		if i+2 <= len(upper) && strings.EqualFold(upper[i:minInt(i+2, len(upper))], "OR") {
+			beforeOK := i == 0 || !isIdentChar(upper[i-1])
+			afterOK := i+2 >= len(upper) || !isIdentChar(upper[i+2])
+			if beforeOK && afterOK {
+				parts = append(parts, upper[start:i])
+				start = i + 2
+				i += 1
+			}
+		}
+	}
+	parts = append(parts, upper[start:])
+	return parts
+}
+
+// alwaysTrueExpr 判断单个条件是否为可识别的恒真（含括号包裹与 NOT FALSE）。
+func alwaysTrueExpr(expr string) bool {
+	v := strings.ToUpper(strings.Join(strings.Fields(expr), " "))
+	v = strings.TrimSpace(v)
+	// 去掉完整包裹的成对括号。
+	for len(v) >= 2 && v[0] == '(' && v[len(v)-1] == ')' {
+		depth := 0
+		balanced := true
+		for i := 0; i < len(v); i++ {
+			switch v[i] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+				if depth == 0 && i != len(v)-1 {
+					balanced = false
+				}
+			}
+		}
+		if !balanced || depth != 0 {
+			break
+		}
+		v = strings.TrimSpace(v[1 : len(v)-1])
+	}
+	switch v {
+	case "TRUE", "1=1", "1 = 1", "0=0", "0 = 0", "''=''", "'' = ''", "NOT FALSE", "NOT(FALSE)",
+		"2=2", "2 = 2", "3=3", "3 = 3", "'A'='A'":
+		return true
+	}
+	// 形如 <常量> = <同一常量>（整数或带引号字符串），含 NULL 自身比较除外。
+	if a, b, ok := splitEquality(v); ok && a == b && a != "NULL" {
+		return true
+	}
+	return false
+}
+
+// splitEquality 拆分形如 "A = B" 的等值比较（顶层、无其它运算符）。
+func splitEquality(expr string) (string, string, bool) {
+	if strings.Contains(expr, " AND ") || strings.Contains(expr, " OR ") {
+		return "", "", false
+	}
+	if strings.Count(expr, "=") != 1 {
+		return "", "", false
+	}
+	if strings.ContainsAny(expr, "<>!") {
+		return "", "", false
+	}
+	lhs, rhs, _ := strings.Cut(expr, "=")
+	lhs, rhs = strings.TrimSpace(lhs), strings.TrimSpace(rhs)
+	if lhs == "" || rhs == "" {
+		return "", "", false
+	}
+	return lhs, rhs, true
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 // containsWord 判断 upper 中是否含作为独立词的 verb。
@@ -239,25 +344,49 @@ func safeUpdateLiteral(v string) (string, error) {
 	return "'" + EscapeLiteral(v) + "'", nil
 }
 
+// isNumericLiteral 判断 v 是否为可直接内联的数值字面量。
+// 含前导零的多位整数（"00123"、"-00123"）一律按字符串处理：
+// 手机号/工号/邮编这类值写成数值会丢前导零，必须保留引号。
 func isNumericLiteral(s string) bool {
-	dot := false
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c == '-' && i == 0 {
-			continue
-		}
+	if s == "" {
+		return false
+	}
+	body := s
+	neg := false
+	if body[0] == '-' {
+		neg = true
+		body = body[1:]
+	}
+	if body == "" {
+		return false
+	}
+	dot := -1
+	for i := 0; i < len(body); i++ {
+		c := body[i]
 		if c == '.' {
-			if dot {
+			if dot >= 0 {
 				return false
 			}
-			dot = true
+			dot = i
 			continue
 		}
 		if c < '0' || c > '9' {
 			return false
 		}
 	}
-	return len(s) > 0 && s != "-" && s != "." && s != "-."
+	// "0.5" / "-0.5" / "0" / "-42" 合法；"." / "-." 已在上面的空检查/loop 后排除。
+	intPart := body
+	if dot >= 0 {
+		intPart = body[:dot]
+		if body[dot+1:] == "" { // "1." 视为数值；"." 已在 body 空判断里排除
+			intPart = body[:dot]
+		}
+	}
+	if len(intPart) > 1 && intPart[0] == '0' {
+		return false // 前导零：按字符串保留
+	}
+	_ = neg
+	return true
 }
 
 // ---- 事务执行抽象 ----
@@ -301,5 +430,3 @@ func UpdateQuery(dialect, schema, table, where string, sets []SafeUpdateSet) (st
 	}
 	return fmt.Sprintf("UPDATE %s SET %s WHERE %s", q, strings.Join(assigns, ", "), strings.TrimSpace(where)), nil
 }
-
-

@@ -36,7 +36,7 @@ func TestSafeUpdatePrecheckInvalidation(t *testing.T) {
 	// 模拟一次成功的预检。
 	st.prechecked = true
 	st.precheckCount = 3
-	st.precheckHash = safeUpdateWhereHash(st.table, st.where)
+	st.precheckHash = safeUpdateWhereHash(st.database, st.schema, st.table, st.where)
 	if !d.safeCanExec() {
 		t.Fatal("should be exec-able after precheck")
 	}
@@ -59,7 +59,7 @@ func TestSafeUpdateReadOnlyBlocksExec(t *testing.T) {
 		st := &safeUpdateState{
 			dialect: "postgres", table: "t", where: "id=1", policy: policy,
 			sets:       []safeSetRow{{Column: "a", Value: "1"}},
-			prechecked: true, precheckCount: 1, precheckHash: safeUpdateWhereHash("t", "id=1"),
+			prechecked: true, precheckCount: 1, precheckHash: safeUpdateWhereHash("", "", "t", "id=1"),
 		}
 		d.modal = modalDialog{open: true, kind: modalSafeUpdate, safeUpdate: st, hwnd: 1}
 		if st.safePolicyBlocked() == false {
