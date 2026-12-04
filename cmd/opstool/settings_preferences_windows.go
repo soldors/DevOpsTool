@@ -47,6 +47,12 @@ func (d *nativeWindow) preferenceRowHeight(base int32) int32 {
 	return d.px(base)
 }
 
+// queryTimeout 返回执行超时：<0 表示「不限（不设截止时间）」，
+// 其余为具体时长（未设置时 30s）。调用方必须显式处理负值语义。
 func (d *nativeWindow) queryTimeout() time.Duration {
-	return time.Duration(d.settingsTimeoutSeconds()) * time.Second
+	sec := d.settingsTimeoutSeconds()
+	if sec < 0 {
+		return -1
+	}
+	return time.Duration(sec) * time.Second
 }

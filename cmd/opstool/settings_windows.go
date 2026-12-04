@@ -116,7 +116,7 @@ func (s AppSettings) normalized() AppSettings {
 		s.TabWidth = 2
 	}
 	switch s.TimeoutSec {
-	case 30, 60, 120, 300, 600:
+	case -1, 30, 60, 120, 300, 600:
 	default:
 		s.TimeoutSec = 30
 	}
@@ -294,11 +294,22 @@ func formatTimeoutSeconds(sec int) string {
 	return itoaSmall(sec) + "s"
 }
 
+// settingsTimeoutSeconds 返回执行超时秒数：
+//   - >0：具体秒数；
+//   - <0（约定 -1）：不限（不设截止时间）；
+//   - 0：未设置，回落默认 30s。
 func (d *nativeWindow) settingsTimeoutSeconds() int {
-	if d != nil && d.app != nil && d.app.settings.TimeoutSec > 0 {
-		return d.app.settings.TimeoutSec
+	if d != nil && d.app != nil {
+		if v := d.app.settings.TimeoutSec; v != 0 {
+			return v
+		}
 	}
 	return 30
+}
+
+// queryTimeoutUnlimited 表示用户在「执行超时」里选择了「不限」。
+func (d *nativeWindow) queryTimeoutUnlimited() bool {
+	return d != nil && d.app != nil && d.app.settings.TimeoutSec < 0
 }
 
 func itoaSmall(n int) string {
@@ -369,11 +380,14 @@ func (d *nativeWindow) loadSettings() {
 	d.app.theme = newThemeAccent(s.Theme == "dark", s.Accent)
 }
 
+// settingsPersist 是设置写盘的唯一入口：测试可替换它以避免污染真实用户配置。
+var settingsPersist = func(path string, s AppSettings) error { return saveSettingsFile(path, s) }
+
 func (d *nativeWindow) saveSettings() error {
 	if d == nil || d.app == nil {
 		return nil
 	}
-	return saveSettingsFile(settingsPath(), d.app.settings.normalized())
+	return settingsPersist(settingsPath(), d.app.settings.normalized())
 }
 
 // applyLoadedSettings 在启动/预览/回滚时把完整设置同步到运行态。

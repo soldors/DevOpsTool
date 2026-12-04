@@ -524,7 +524,7 @@ func (d *nativeWindow) settingsPaintQuery(dc uintptr, content wapi.RECT, pal set
 	w := content.Right - content.Left
 	d.settingsLabel(dc, content.Left, y, w, "执行超时", pal)
 	d.settingsSegment(dc, box(content.Left, y+px(19), w, px(28)), "timeout",
-		[]settingsOption{{"30s", "30"}, {"60s", "60"}, {"120s", "120"}, {"300s", "300"}, {"600s", "600"}},
+		[]settingsOption{{"30s", "30"}, {"60s", "60"}, {"120s", "120"}, {"300s", "300"}, {"600s", "600"}, {"不限", "-1"}},
 		itoaSmall(d.settingsDlg.working.TimeoutSec), pal)
 	y += px(60)
 	d.settingsLabel(dc, content.Left, y, w, "单次查询最大返回行数（防大表卡顿截断）", pal)

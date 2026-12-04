@@ -155,10 +155,14 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			toolPopupItem{title: "复制选中列为 SQL IN (...)", sub: "去重", value: "sql-in"},
 		)
 	case "timeout":
+		cur := d.appSettingsTimeoutSec()
 		for _, sec := range []int{30, 60, 300} {
 			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), sub: "", value: fmt.Sprintf("%d", sec),
-				checked: d.app.sqlTimeoutSec == sec})
+				checked: cur == sec})
 		}
+		// 「不限」：不设执行截止时间（仍可用「停止」手动取消）。
+		items = append(items, toolPopupItem{title: timeoutUnlimitedLabel, sub: "不设执行截止时间", value: "-1",
+			checked: cur < 0})
 	case "theme":
 		items = append(items,
 			toolPopupItem{title: "浅色主题", sub: "Light", value: "light", checked: !d.app.theme.dark},
@@ -379,10 +383,17 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		if v, err := strconv.Atoi(item.value); err == nil {
 			sec = v
 		}
+		if sec < 0 {
+			sec = -1 // 规范化为「不限」哨兵
+		}
 		d.app.sqlTimeoutSec = sec
 		d.app.settings.TimeoutSec = sec
 		_ = d.saveSettings()
-		d.setToast(fmt.Sprintf("执行超时已设为 %ds", sec))
+		if sec < 0 {
+			d.setToast("执行超时已设为不限（可随时点「停止」终止）")
+		} else {
+			d.setToast(fmt.Sprintf("执行超时已设为 %ds", sec))
+		}
 		d.invalidate()
 	}
 }
@@ -624,4 +635,30 @@ func (d *nativeWindow) applyToolbarConnection(s *session, assetID, defaultDB str
 	}
 	d.ensureDBList(assetID)
 	d.syncEditorHeaderFromTab(s)
+}
+
+// timeoutUnlimitedLabel 是「执行超时：不限」在 UI 上的统一文案。
+const timeoutUnlimitedLabel = "不限"
+
+// appSettingsTimeoutSec 返回当前生效的超时秒数：「不限」为负值。
+// sqlTimeoutSec 是运行时投影，可能尚未同步；以设置为准、两者取其一。
+func (d *nativeWindow) appSettingsTimeoutSec() int {
+	if d == nil || d.app == nil {
+		return 30
+	}
+	if d.app.settings.TimeoutSec != 0 {
+		return d.app.settings.TimeoutSec
+	}
+	return d.app.sqlTimeoutSec
+}
+
+// timeoutLabelForSec 把超时秒数格式化为工具栏/提示文案。
+func timeoutLabelForSec(sec int) string {
+	if sec < 0 {
+		return timeoutUnlimitedLabel
+	}
+	if sec <= 0 {
+		sec = 30
+	}
+	return fmt.Sprintf("%ds", sec)
 }

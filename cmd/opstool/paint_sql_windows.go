@@ -895,11 +895,8 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	if s != nil {
 		d.hits.addFocus(dbR, act("db-open", "", 0), "切换数据库")
 	}
-	timeout := d.app.sqlTimeoutSec
-	if timeout == 0 {
-		timeout = 60
-	}
-	timeoutLabel := fmt.Sprintf("%ds", timeout)
+	// 超时文案：<0 显示「不限」，否则显示秒数（未设置回落 30s 默认）。
+	timeoutLabel := timeoutLabelForSec(d.appSettingsTimeoutSec())
 	timeoutW := px(8) + px(13) + px(4) + textWidth(dc, p.table, timeoutLabel) + px(24)
 	timeoutR := box(x, btnY, timeoutW, btnH)
 	aaFillRoundRect(dc, p, timeoutR, px(6), pal.Surface2)

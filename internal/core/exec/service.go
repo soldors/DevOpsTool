@@ -27,8 +27,11 @@ type Request struct {
 	Preview    int                          `json:"preview"`    // 行数上限；<=0 用默认 10,000
 	Object     *browse.ObjectPreviewRequest `json:"object,omitempty"`
 	Timeout    time.Duration                `json:"timeout"` // <=0 用默认 30s
-	Attempt    int                          `json:"attempt,omitempty"`
-	RetryOf    core.RunID                   `json:"retryOf,omitempty"`
+	// NoTimeout 显式声明"不设执行超时"：仅在用户选择「不限」时置位。
+	// 与 Timeout<=0 区分开，避免把"未设置"误当成"永不超时"。
+	NoTimeout bool       `json:"noTimeout,omitempty"`
+	Attempt   int        `json:"attempt,omitempty"`
+	RetryOf   core.RunID `json:"retryOf,omitempty"`
 }
 
 // Result 是一次成功执行的结果。
@@ -181,7 +184,7 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 		return nil, wrapExec("exec.resolve", err)
 	}
 
-	queryCtx, cancel := context.WithTimeout(runCtx, timeoutOf(req))
+	queryCtx, cancel := runContext(runCtx, req)
 	defer cancel()
 	var snapshot *core.ResultSnapshot
 	if req.Object != nil {
@@ -209,6 +212,18 @@ func timeoutOf(req Request) time.Duration {
 		return req.Timeout
 	}
 	return core.DefaultQueryTimeout
+}
+
+// runContext 为一次执行构造上下文：
+//   - NoTimeout（用户选择「不限」）或 Timeout<0：只挂可取消，不设截止时间；
+//   - 其余：按 Timeout（<=0 回落默认 30s）设置截止时间。
+//
+// 取消（用户点「停止」/关闭服务）在任何情况下都仍然生效。
+func runContext(parent context.Context, req Request) (context.Context, context.CancelFunc) {
+	if req.NoTimeout || req.Timeout < 0 {
+		return context.WithCancel(parent)
+	}
+	return context.WithTimeout(parent, timeoutOf(req))
 }
 
 func previewOf(req Request) int {
@@ -274,7 +289,7 @@ func (s *Service) Explain(ctx context.Context, t core.Target, sql string) (*core
 
 // ExplainWithTimeout applies the workbench timeout to credential resolution and plan generation.
 func (s *Service) ExplainWithTimeout(ctx context.Context, t core.Target, sql string, timeout time.Duration) (*core.ResultSnapshot, error) {
-	if timeout <= 0 {
+	if timeout == 0 {
 		timeout = core.DefaultQueryTimeout
 	}
 	s.mu.Lock()
@@ -292,7 +307,7 @@ func (s *Service) ExplainWithTimeout(ctx context.Context, t core.Target, sql str
 		return nil, ce
 	}
 	defer finish()
-	queryCtx, cancel := context.WithTimeout(runCtx, timeout)
+	queryCtx, cancel := explainContext(runCtx, timeout)
 	defer cancel()
 	secrets, err := s.resolver.Resolve(queryCtx, t.CredentialRef)
 	if err != nil {
@@ -314,4 +329,12 @@ func (s *Service) ExplainWithTimeout(ctx context.Context, t core.Target, sql str
 		snapshot.Permission = core.PermissionUnknown
 	}
 	return snapshot, nil
+}
+
+// explainContext 为执行计划构造上下文：timeout<0 表示不限（不设截止时间）。
+func explainContext(parent context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if timeout < 0 {
+		return context.WithCancel(parent)
+	}
+	return context.WithTimeout(parent, timeout)
 }

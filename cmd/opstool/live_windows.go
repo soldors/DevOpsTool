@@ -290,14 +290,7 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 		d.setToast("请先选择已保存的数据库连接")
 		return
 	}
-	timeout := time.Duration(d.settingsTimeoutSeconds()) * time.Second
-	if timeout <= 0 {
-		timeout = 30 * time.Second
-	}
-	req := coreexec.Request{
-		SessionID: core.SessionID(strconv.Itoa(s.id)), Target: target, SQL: sql, Timeout: timeout,
-		Preview: d.app.settings.MaxRows,
-	}
+	req := d.liveQueryRequest(s, target, sql)
 	id, err := d.live.queries.Start(d.live.ctx, req)
 	if err != nil {
 		d.clearExecutionRange(s)
@@ -468,4 +461,28 @@ func (b *liveWorkbench) recordRun(ev core.Event) {
 				Err: core.NewError(core.ErrStorage, "audit.record", "写入本地历史失败", nil)})
 		}
 	}()
+}
+
+// liveQueryRequest 构造提交给执行服务的请求（超时语义的唯一真源）。
+//
+// 「不限」以 NoTimeout=true 表达（Timeout 为 0），其余按设置秒数
+// （未设置回落 30s）。用户点「停止」在任何模式下都可取消。
+func (d *nativeWindow) liveQueryRequest(s *session, target core.Target, sql string) coreexec.Request {
+	unlimited := d.queryTimeoutUnlimited()
+	timeout := time.Duration(0)
+	if !unlimited {
+		timeout = time.Duration(d.settingsTimeoutSeconds()) * time.Second
+		if timeout <= 0 {
+			timeout = 30 * time.Second
+		}
+	}
+	sessionID := core.SessionID("")
+	if s != nil {
+		sessionID = core.SessionID(strconv.Itoa(s.id))
+	}
+	return coreexec.Request{
+		SessionID: sessionID, Target: target, SQL: sql,
+		Timeout: timeout, NoTimeout: unlimited,
+		Preview: d.app.settings.MaxRows,
+	}
 }

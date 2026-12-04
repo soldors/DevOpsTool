@@ -54,7 +54,8 @@ func TestV6ToolPopupItemsAndChoose(t *testing.T) {
 		t.Fatalf("切库失败: %q", s.queryDatabase)
 	}
 	timeoutItems := d.toolPopupItems("timeout")
-	if len(timeoutItems) != 3 {
+	// 新增「不限（不设执行超时）」后共 4 项。
+	if len(timeoutItems) != 4 {
 		t.Fatalf("超时项数量 %d", len(timeoutItems))
 	}
 	// 连接选择：写入会话并清空库上下文。
