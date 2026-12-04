@@ -143,18 +143,19 @@ func safeEditMessageChangesText(msg uintptr) bool {
 	return false
 }
 
-// safeComputeLayout 计算三段结构与各控件矩形（含滚动偏移）。
-func (d *nativeWindow) safeComputeLayout(l *safeUpdateLayout) {
+// safeFlowLayout 以给定滚动偏移生成全部控件矩形（纯计算，无副作用）。
+// 它是安全编辑弹窗的唯一布局公式：绘制与 EDIT 定位都必须经由本函数。
+func (d *nativeWindow) safeFlowLayout(l *safeUpdateLayout, scrollY int32) {
 	m := &d.modal
 	st := m.safeUpdate
 	ph := d.px
-	header, footer := ph(64), ph(72)
-	l.headerH, l.footerH = header, footer
-	l.bodyRect = box(0, header, m.width, m.height-header-footer)
-	l.scrollY = st.scrollY
-
+	header := l.headerH
+	if header == 0 {
+		header = ph(64)
+		l.headerH = header
+	}
 	// 严格递增 curY 流式布局：每个区块先占位再累加，任何两块渲染矩形都不重叠。
-	curY := header + ph(10) - l.scrollY
+	curY := header + ph(10) - scrollY
 	gap := ph(12)
 
 	// 1) 只读警示横幅（完整占位 + 12px 下边距，绝不压第一行 SET）。
@@ -209,17 +210,8 @@ func (d *nativeWindow) safeComputeLayout(l *safeUpdateLayout) {
 	l.previewRect = box(ph(24), curY, m.width-ph(48), ph(96))
 	curY = l.previewRect.Bottom + ph(8)
 
-	l.contentH = curY - header + l.scrollY
-
-	// 滚动指标。
-	d.modal.safeBodyScroll.SetDPI(d.dpi)
-	d.modal.safeBodyScroll.Vertical = true
-	viewport := int64(l.bodyRect.Bottom - l.bodyRect.Top)
-	d.modal.safeBodyScroll.SetMetrics(viewport, int64(l.contentH), int64(l.scrollY))
-	if d.modal.safeBodyScroll.Visible {
-		d.modal.safeBodyScroll.SetTrack(box(m.width-ph(12), l.bodyRect.Top+ph(2), ph(6), l.bodyRect.Bottom-l.bodyRect.Top-ph(4)))
-	}
-
+	l.scrollY = scrollY
+	l.contentH = curY - header + scrollY
 	// 分配 EDIT 矩形：SET 值框与 WHERE 框都落在各自外壳内部。
 	refs := safeEditsByModal[m.hwnd]
 	whereIdx := -1
@@ -247,20 +239,20 @@ func (d *nativeWindow) safeLayoutEdits() {
 	d.safeComputeLayout(l)
 	refs := safeEditsByModal[d.modal.hwnd]
 	view := l.bodyRect
+	places := make([]editPlacement, 0, len(refs))
 	for i := range refs {
 		kind := flatEditUI
 		if refs[i].setIdx < 0 {
 			kind = flatEditCode // WHERE 用等宽
 		}
-		r := d.layoutFlatSingleLineEdit(refs[i].edit, refs[i].rect, kind, 0)
-		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right ||
-			r.Top < l.headerH || r.Bottom > view.Bottom {
-			showWindowNative.Call(refs[i].edit, 0)
-			continue
-		}
-		moveWindow.Call(refs[i].edit, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 1)
-		showWindowNative.Call(refs[i].edit, 5)
+		// EDIT 矩形只由外壳矩形推导，不在此叠加 scrollY。
+		r := d.flatSingleLineRect(refs[i].rect, kind, 0)
+		visible := r.Right > r.Left && r.Bottom > r.Top &&
+			intersectRect(r, view) != (wapi.RECT{})
+		places = append(places, editPlacement{hwnd: refs[i].edit, rect: r, visible: visible})
 	}
+	// 原子提交 + 视口精裁 + 同步重绘（含 WHERE 多行框）。
+	d.deferRelayoutEdits(view, places, d.modal.hwnd)
 }
 
 // safeUpdateNeedRebuild 在增删 SET 行后重建 EDIT。
@@ -269,6 +261,43 @@ func (d *nativeWindow) safeRebuildEdits() {
 	d.safeBuildEdits()
 	d.safeShowEdits()
 	d.safeLayoutEdits()
+}
+
+// safeComputeLayout 计算三段结构与各控件矩形（含滚动偏移）。
+//
+// 关键顺序（历史缺陷根因）：先用 scrollY=0 量出内容高度并钳位，再用钳位后的
+// scrollY 生成矩形；否则滚动到底时"绘制用钳位值、定位用钳位前值"，会出现
+// 原生 EDIT 与圆角外壳错一行、白块压住上方控件。
+func (d *nativeWindow) safeComputeLayout(l *safeUpdateLayout) {
+	m := &d.modal
+	st := m.safeUpdate
+	ph := d.px
+	header, footer := ph(64), ph(72)
+	l.headerH, l.footerH = header, footer
+	l.bodyRect = box(0, header, m.width, m.height-header-footer)
+
+	measure := safeUpdateLayout{headerH: header, footerH: footer, bodyRect: l.bodyRect}
+	d.safeFlowLayout(&measure, 0)
+	viewport := int64(l.bodyRect.Bottom - l.bodyRect.Top)
+	maxScroll := int64(0)
+	if int64(measure.contentH) > viewport {
+		maxScroll = int64(measure.contentH) - viewport
+	}
+	if int64(st.scrollY) > maxScroll {
+		st.scrollY = int32(maxScroll)
+	}
+	if st.scrollY < 0 {
+		st.scrollY = 0
+	}
+	d.safeFlowLayout(l, st.scrollY)
+
+	// 滚动指标。
+	d.modal.safeBodyScroll.SetDPI(d.dpi)
+	d.modal.safeBodyScroll.Vertical = true
+	d.modal.safeBodyScroll.SetMetrics(viewport, int64(l.contentH), int64(l.scrollY))
+	if d.modal.safeBodyScroll.Visible {
+		d.modal.safeBodyScroll.SetTrack(box(m.width-ph(12), l.bodyRect.Top+ph(2), ph(6), l.bodyRect.Bottom-l.bodyRect.Top-ph(4)))
+	}
 }
 
 // safePolicyBlocked 返回是否禁止直接执行。

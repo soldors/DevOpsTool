@@ -374,7 +374,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 				buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
 		}
 	}
-	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", 0x80000000|0x04000000,
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
