@@ -436,11 +436,24 @@ func (d *nativeWindow) settingsPaintEditor(dc uintptr, content wapi.RECT, pal se
 	y := d.settingsPageHeading(dc, content, "编辑器", "字体、缩进与行号实时应用到所有 SQL 标签", pal)
 	w := content.Right - content.Left
 	fontR := box(content.Left, y, w-px(112), px(30))
-	aaFillRoundRect(dc, p, fontR, px(6), pal.nav)
-	aaStrokeRoundRect(dc, p, fontR, px(6), pal.divider, 1)
-	p.textLeft(dc, box(fontR.Left+px(10), fontR.Top, fontR.Right-fontR.Left-px(20), fontR.Bottom-fontR.Top), p.code, pal.text, d.settingsDlg.working.EditorFont)
+	active := d.settingsDlg.hoverID == "font" || d.settingsDlg.fontMenuOpen
+	fill, border := pal.nav, pal.divider
+	if active {
+		fill, border = pal.accentSoft, pal.accent
+	}
+	aaFillRoundRect(dc, p, fontR, px(6), fill)
+	aaStrokeRoundRect(dc, p, fontR, px(6), border, 1)
+	p.textLeft(dc, box(fontR.Left+px(10), fontR.Top, fontR.Right-fontR.Left-px(34), fontR.Bottom-fontR.Top),
+		p.code, pal.text, d.settingsDlg.working.EditorFont)
+	// 右侧下拉箭头：明确这是"可选择"，而不是点一下就换。
+	v4Chevron(dc, box(fontR.Right-px(26), fontR.Top+(fontR.Bottom-fontR.Top-px(12))/2, px(12), px(12)),
+		d.settingsDlg.fontMenuOpen, pal.text3)
 	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: "font", kind: "font", rect: fontR})
-	d.settingsLabel(dc, fontR.Right+px(10), y+px(6), px(100), "点击切换字体", pal)
+	d.settingsLabel(dc, fontR.Right+px(10), y+px(6), px(100), "点击选择字体", pal)
+	array := d.settingsFontMenuRect(fontR, content)
+	if d.settingsDlg.fontMenuOpen {
+		d.settingsFontMenuPaint(dc, fontR, array, pal)
+	}
 	y += px(32)
 	if fb := fontFallbackLabel(d.settingsDlg.working); fb != "" {
 		p.textLeft(dc, box(content.Left, y, w, px(16)), p.status, pal.warning,
@@ -661,3 +674,73 @@ const (
 	paletteIconFolder = iota
 	paletteIconCopy
 )
+
+// settingsFontMenuRect 计算字体下拉面板矩形：默认贴字体框下方，
+// 剩余空间不足时向上展开（并钳位在内容区内），绝不越出设置卡片。
+func (d *nativeWindow) settingsFontMenuRect(fontR, content wapi.RECT) wapi.RECT {
+	px := d.px
+	n := len(d.settingsDlg.fontMenuItems)
+	if n == 0 {
+		return wapi.RECT{}
+	}
+	rowH := px(28)
+	h := int32(n)*rowH + px(8)
+	w := fontR.Right - fontR.Left
+	y := fontR.Bottom + px(4)
+	if y+h > content.Bottom-px(4) {
+		y = fontR.Top - px(4) - h
+	}
+	if y < content.Top+px(4) {
+		y = content.Top + px(4)
+		if y+h > content.Bottom {
+			h = content.Bottom - y - px(4)
+		}
+	}
+	return box(fontR.Left, y, w, h)
+}
+
+// settingsFontMenuPaint 绘制字体下拉面板（最后绘制，确保覆盖页面内容）。
+func (d *nativeWindow) settingsFontMenuPaint(dc uintptr, fontR, menu wapi.RECT, pal settingsPal) {
+	p, px := d.painter, d.px
+	if menu.Right <= menu.Left || menu.Bottom <= menu.Top {
+		return
+	}
+	// 卡片投影 + 面板底。
+	aaFillRoundRect(dc, p, box(menu.Left+px(1), menu.Top+px(2), menu.Right-menu.Left, menu.Bottom-menu.Top),
+		px(7), blendColor(pal.nav, 0x000000, 0.18))
+	aaFillRoundRect(dc, p, menu, px(7), pal.surface)
+	aaStrokeRoundRect(dc, p, menu, px(7), pal.divider, 1)
+	current := d.settingsDlg.working.EditorFont
+	rowH := px(28)
+	y := menu.Top + px(4)
+	for _, name := range d.settingsDlg.fontMenuItems {
+		if y+rowH > menu.Bottom-px(2) {
+			break
+		}
+		row := box(menu.Left+px(4), y, menu.Right-menu.Left-px(8), rowH)
+		hitID := "font:" + name
+		selected := strings.EqualFold(name, current)
+		switch {
+		case selected:
+			aaFillRoundRect(dc, p, row, px(5), pal.accentSoft)
+		case d.settingsDlg.hoverID == hitID:
+			aaFillRoundRect(dc, p, row, px(5), blendColor(pal.nav, pal.text, 0.06))
+		}
+		ink := pal.text
+		if selected {
+			ink = pal.accentText
+		}
+		p.textLeft(dc, box(row.Left+px(10), row.Top, row.Right-row.Left-px(30), rowH), p.code, ink, name)
+		if selected {
+			// 勾选标记。
+			cx := row.Right - px(14)
+			cy := (row.Top + row.Bottom) / 2
+			aaLine(dc, cx-px(5), cy, cx-px(1), cy+px(4), pal.accent, 1.6)
+			aaLine(dc, cx-px(1), cy+px(4), cx+px(5), cy-px(4), pal.accent, 1.6)
+		}
+		d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{
+			id: hitID, kind: "font-item", value: name, rect: row})
+		y += rowH
+	}
+	d.settingsDlg.fontMenuRect = menu
+}
