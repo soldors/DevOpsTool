@@ -77,7 +77,7 @@ func (d *nativeWindow) changeTableGroup(s *session, n *explorerNode, filter stri
 func (d *nativeWindow) promptTableGroupFilter(s *session, n *explorerNode) {
 	d.showModal(modalInput, "筛选本分类", d.nodeContextLabel(n), n.request.Search, "", false,
 		"输入表名的一部分，留空显示整个分类。", "", "应用", func(value string, _ bool) {
-			if d.app.currentSession() == s && s.explorer.nodes[n.id] == n {
+			if d.visibleExplorerSession() == s && s.explorer.nodes[n.id] == n {
 				d.changeTableGroup(s, n, value, n.request.Descending)
 			}
 		})
