@@ -231,6 +231,7 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				a.viewID++
 				apiClearResponseSession(a)
 				a.purgeDrafts()
+				d.apiEnsureOpenTab(collID, reqID)
 				d.invalidate()
 				return
 			}
@@ -372,6 +373,7 @@ func (d *nativeWindow) cancelAPI() {
 	d.mock.CancelAPI(a.activeSendID)
 	a.pending = false
 	a.activeSendID = 0
+	a.runID++
 	if a.sendViewID != a.viewID {
 		d.invalidate()
 		return
@@ -396,12 +398,16 @@ func (d *nativeWindow) sendAPI() {
 	a.compareLine = ""
 	a.reqID++
 	sendID := a.reqID
+	a.runID++
+	a.sendRunID = a.runID
 	a.activeSendID = sendID
 	a.sendViewID = a.viewID
 	a.pending = true
 	a.sent = false
 	a.response = nil
 	a.respScroll = 0
+	a.respPretty = false
+	a.respRawBody = ""
 	// -live：交 apicfg/httpsvc；Demo：mockService
 	if d.live != nil && a.liveMode {
 		d.sendLiveAPI(sendID, snap)
@@ -423,7 +429,7 @@ func (d *nativeWindow) sendAPI() {
 // onAPIEvent 处理 mock 响应，按 sendID 归属（旧响应不污染新请求）。
 func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 	a := &d.app.api
-	if !apiLatestSendWins(a.activeSendID, sendID) {
+	if !apiLatestSendWins(a.activeSendID, sendID) || a.sendRunID != a.runID {
 		return
 	}
 	switch e.kind {

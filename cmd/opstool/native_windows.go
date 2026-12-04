@@ -1023,6 +1023,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_LBUTTONDBLCLK:
+		if d.app.module == moduleAPI && d.onAPIDoubleClick(msgX(lParam), msgY(lParam)) {
+			return 0
+		}
 		if d.onExplorerMouse(lParam, false) {
 			return 0
 		}
@@ -1046,6 +1049,11 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 					}
 				}
 			}
+		}
+	case 0x0020: // WM_SETCURSOR
+		if d != nil && d.hwnd != 0 && d.app.module == moduleAPI && !d.app.api.authModal {
+			d.applyCursorAtCursor()
+			return 1
 		}
 	case wmCaptureChanged:
 		d.endExplorerScrollDrag(false)

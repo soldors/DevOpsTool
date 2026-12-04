@@ -89,6 +89,16 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			toolPopupItem{title: "流式导出查询全部结果（突破截断上限）…", sub: "后台流式重查直写磁盘，恒定内存占用", value: "stream"},
 		)
 		return items
+	case "api-method":
+		for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
+			items = append(items, toolPopupItem{title: m, sub: "", value: m, checked: strings.EqualFold(d.app.api.method, m)})
+		}
+		return items
+	case "api-env-menu":
+		for i, env := range d.app.api.environments {
+			items = append(items, toolPopupItem{title: env.name, sub: "API 环境", value: fmt.Sprintf("%d", i), checked: i == d.app.api.activeEnv})
+		}
+		return items
 	case "conn":
 		for _, a := range d.app.assets {
 			if a.kind != moduleSQL {
@@ -310,6 +320,18 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	d.closeToolPopup()
 	if kind == "theme" {
 		d.setNativeTheme(item.value == "dark")
+		return
+	}
+	if kind == "api-method" {
+		d.setAPIMethod(item.value)
+		return
+	}
+	if kind == "api-env-menu" {
+		if idx, err := strconv.Atoi(item.value); err == nil && idx >= 0 && idx < len(d.app.api.environments) {
+			d.app.api.activeEnv = idx
+			d.setToast("环境切换：" + d.app.api.environments[idx].name)
+			d.invalidate()
+		}
 		return
 	}
 	s := d.app.currentSession()

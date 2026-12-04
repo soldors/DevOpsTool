@@ -114,7 +114,11 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 	}
 	env := b.storeEnvFor(snap.envID)
 	resolver := d.authProv
-	ctx, cancel := context.WithCancel(b.ctx)
+	timeout := 30 * time.Second
+	if snap.timeoutSec > 0 {
+		timeout = time.Duration(snap.timeoutSec) * time.Second
+	}
+	ctx, cancel := context.WithTimeout(b.ctx, timeout)
 	b.mu.Lock()
 	b.runs[sendID] = cancel
 	b.mu.Unlock()
@@ -270,7 +274,7 @@ func (d *nativeWindow) cancelLiveAPI() {
 // onLiveAPIResult applies a response only to the request view that started it.
 func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err error) {
 	a := &d.app.api
-	if !apiLatestSendWins(a.activeSendID, sendID) {
+	if !apiLatestSendWins(a.activeSendID, sendID) || a.sendRunID != a.runID {
 		return // 旧请求结果作废
 	}
 	a.pending = false

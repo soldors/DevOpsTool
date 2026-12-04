@@ -324,6 +324,14 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		}
 		p.dot(dc, x+px(3), mid, px(3), dot)
 		connText = st.Text
+	} else if d.app.module == moduleAPI {
+		text, busy := d.apiStatusSummary()
+		dot := c.Success
+		if busy {
+			dot = c.Accent
+		}
+		p.dot(dc, x+px(3), mid, px(3), dot)
+		connText = text
 	}
 	if connText != "" {
 		textW := textWidth(dc, p.status, connText)

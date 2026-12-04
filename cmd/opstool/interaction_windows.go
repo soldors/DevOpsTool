@@ -171,6 +171,26 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	}
 	d.windowHover.move(d.hwnd, x, y)
 	d.updateExplorerTooltip(x, y)
+	if d.app.api.apiSplitDrag {
+		d.apiSplitterDragTo(x, d.layout.client)
+		return
+	}
+	if d.app.api.apiScrollDrag == 1 {
+		d.app.api.sidebarScroll = max(0, min(d.app.api.sidebarScrollLimit, d.app.api.apiScrollBase+(y-d.app.api.apiScrollStart)))
+		d.invalidate()
+		return
+	}
+	if d.app.api.apiScrollDrag == 2 {
+		d.app.api.sidebarScrollX = max(0, min(d.app.api.sidebarScrollXLimit, d.app.api.apiScrollBase+(x-d.app.api.apiScrollStart)))
+		d.invalidate()
+		return
+	}
+	if d.app.api.apiScrollDrag == 3 {
+		delta := (y - d.app.api.apiScrollStart) / max(1, d.px(18))
+		d.app.api.respScroll = max(0, min(d.app.api.respScrollLimit, int(d.app.api.apiScrollBase)+int(delta)))
+		d.invalidate()
+		return
+	}
 	if d.drawerDragging {
 		w := d.drawerBaseW - d.unpx(x-d.drawerStartX)
 		d.app.drawerWidth = min(480, max(240, w))
@@ -330,6 +350,34 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		setCapture.Call(d.hwnd)
 		d.splitterCaptured = true
 	}
+	if ok && r.action.kind == "api-splitter" {
+		d.app.api.apiSplitDrag = true
+		d.app.api.apiSplitCapture = true
+		setCapture.Call(d.hwnd)
+		d.invalidate()
+		return
+	}
+	if ok && (r.action.kind == "api-side-sb-v" || r.action.kind == "api-side-sb-h") {
+		a := &d.app.api
+		a.apiScrollPressed = true
+		if r.action.kind == "api-side-sb-v" {
+			a.apiScrollDrag = 1
+			a.apiScrollStart, a.apiScrollBase = y, a.sidebarScroll
+		} else {
+			a.apiScrollDrag = 2
+			a.apiScrollStart, a.apiScrollBase = x, a.sidebarScrollX
+		}
+		setCapture.Call(d.hwnd)
+		return
+	}
+	if ok && r.action.kind == "api-resp-sb-v" {
+		a := &d.app.api
+		a.apiScrollPressed = true
+		a.apiScrollDrag = 3
+		a.apiScrollStart, a.apiScrollBase = y, int32(a.respScroll)
+		setCapture.Call(d.hwnd)
+		return
+	}
 	if ok && (r.action.kind == "explorer-scroll-v" || r.action.kind == "explorer-scroll-h" || r.action.kind == "explorer-scroll-v-page" || r.action.kind == "explorer-scroll-h-page") {
 		// 滚动条（滑块与轨道）完全消费本次按下：抬起时不得再落回树节点。
 		d.explorerScrollPressed = true
@@ -436,6 +484,20 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.app.api.apiSplitDrag {
+		d.app.api.apiSplitDrag = false
+		d.app.api.apiSplitCapture = false
+		releaseCapture.Call()
+		d.saveUIConfig()
+		d.invalidate()
+		return
+	}
+	if d.app.api.apiScrollPressed || d.app.api.apiScrollDrag != 0 {
+		d.app.api.apiScrollPressed = false
+		d.app.api.apiScrollDrag = 0
+		releaseCapture.Call()
+		return
+	}
 	if d.explorerScrollPressed {
 		d.moveExplorerScrollDrag(msgX(lParam), msgY(lParam))
 		d.endExplorerScrollDrag(true)
@@ -579,6 +641,16 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 			}
 			return
 		}
+		_, _, _, resp := d.apiLayoutWithSplit(d.layout.workArea)
+		if inside(resp, d.windowHover.x, d.windowHover.y) {
+			api := &d.app.api
+			next := max(0, min(api.respScrollLimit, api.respScroll-int(delta)*int(d.px(54))/120))
+			if next != api.respScroll {
+				api.respScroll = next
+				invalidateRegion(d.hwnd, &resp)
+			}
+			return
+		}
 	}
 	if d.app.module == moduleSQL && d.windowHover.active {
 		l := d.layout
@@ -632,6 +704,30 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			d.ToggleReadOnlyOverride(s)
 		}
 		return true
+	}
+	if d.app.module == moduleAPI {
+		if ctrlDown() && !shiftDown() && wParam == vkReturn {
+			d.sendAPI()
+			return true
+		}
+		if ctrlDown() && !shiftDown() && wParam == 0x53 { // Ctrl+S
+			d.saveAPIRequest()
+			return true
+		}
+		if wParam == vkEscape {
+			if d.app.api.authModal {
+				d.cancelAuthModal()
+				return true
+			}
+			if d.toolPopup.open {
+				d.closeToolPopup()
+				return true
+			}
+			if d.app.api.pending {
+				d.cancelAPI()
+				return true
+			}
+		}
 	}
 	if ctrlDown() && wParam == 0x42 { // Ctrl+B / Ctrl+Shift+B
 		if shiftDown() {
@@ -1616,7 +1712,32 @@ func (d *nativeWindow) dispatch(a action) {
 	case "asset-page":
 		d.moveAssetRows(a.n)
 	case "api-method":
-		d.cycleAPIMethod()
+		d.openAPIMethodPopup()
+	case "api-method-pick":
+		d.setAPIMethod(a.a)
+	case "api-request-tab":
+		d.activateAPITab(a.n)
+	case "api-request-tab-close":
+		d.apiCloseTab(a.n)
+	case "api-request-tab-new":
+		d.addAPIRequest()
+	case "api-sidebar-tab":
+		d.app.api.sidebarTab = a.n
+		d.app.api.sidebarScroll = 0
+		d.invalidate()
+	case "api-sidebar-refresh":
+		d.app.api.sidebarScroll = 0
+		d.app.api.sidebarScrollX = 0
+		d.setToast("集合已刷新")
+		d.invalidate()
+	case "api-env-pick":
+		if a.n >= 0 && a.n < len(d.app.api.environments) {
+			d.app.api.activeEnv = a.n
+			d.invalidate()
+		}
+	case "api-splitter":
+		// 由 onMouseDown 接管捕获；此处仅保留键盘/辅助入口。
+		d.invalidate()
 	case "api-tab":
 		d.app.api.tab = a.n
 		d.invalidate()
@@ -1636,6 +1757,26 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-body":
 		d.app.api.editField = "body"
 		d.invalidate()
+	case "api-body-format":
+		d.formatAPIRequestBody()
+	case "api-body-lineno":
+		d.app.api.bodyLineNo = !d.app.api.bodyLineNo
+		d.invalidate()
+	case "api-body-wrap":
+		d.app.api.bodyWrap = !d.app.api.bodyWrap
+		d.invalidate()
+	case "api-resp-format":
+		d.formatAPIResponseJSON()
+	case "api-resp-lineno":
+		d.app.api.respLineNo = !d.app.api.respLineNo
+		d.invalidate()
+	case "api-resp-wrap":
+		d.app.api.respWrap = !d.app.api.respWrap
+		d.invalidate()
+	case "api-resp-copy":
+		d.copyAPIResponseBody()
+	case "api-resp-export":
+		d.exportAPIResponse()
 	case "api-hkey":
 		d.app.api.editField = "hkey"
 		d.app.api.editHeader = a.n
@@ -1670,6 +1811,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-env":
 		d.cycleAPIEnv()
+	case "api-env-menu":
+		d.openAPIEnvPopup()
 	case "api-auth":
 		// D57：点击认证徽标打开认证设置弹窗（方式/引用/遮蔽录入）。
 		d.openAuthModal()
@@ -1703,14 +1846,7 @@ func (d *nativeWindow) dispatch(a action) {
 		if a.n < 0 || a.n >= len(api.collections) {
 			return
 		}
-		if a.n == api.activeColl && api.activeReq >= 0 {
-			return
-		}
-		coll := api.collections[a.n]
-		if visible := apiSidebarVisibleReqs(api.sidebarSearch, coll); len(visible) > 0 {
-			d.selectAPIRequest(coll.id, coll.reqs[visible[0]].id)
-			return
-		}
+		// 单击集合仅选中，不展开、不打开请求。
 		d.selectEmptyAPICollection(a.n)
 	case "api-req":
 		d.selectAPIRequest(a.a, a.b)

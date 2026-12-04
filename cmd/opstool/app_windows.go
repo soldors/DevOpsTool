@@ -569,9 +569,37 @@ type apiState struct {
 	urlView  int32
 	// 响应分页/滚动
 	respScroll int
+	respScrollLimit int
 	respTab    int    // 0 正文 1 响应头
 	authStyle  string // none/bearer/basic/apikey
 	credRef    string
+
+	// V41：请求标签、请求/响应分栏、侧栏页签与横向滚动。
+	openTabs       []apiRequestTab
+	activeTabIndex int
+	apiSplitRatio  float64
+	apiSplitDrag   bool
+	apiSplitCapture bool
+	sidebarTab     int
+	sidebarScrollX int32
+	sidebarScrollXLimit int32
+	apiHoverName   string
+	apiHoverRect   wapi.RECT
+	methodAnchor   wapi.RECT
+	envAnchor      wapi.RECT
+	authAnchor     wapi.RECT
+	apiScrollDrag  int
+	apiScrollStart int32
+	apiScrollBase  int32
+	apiScrollPressed bool
+	runID          uint64
+	sendRunID      uint64
+	respWrap       bool
+	respLineNo     bool
+	respPretty     bool
+	respRawBody    string
+	bodyWrap       bool
+	bodyLineNo     bool
 
 	// D57–D58：认证凭据引用与遮蔽录入
 	authModal         bool          // 认证设置弹窗是否打开
@@ -678,7 +706,18 @@ func newAPIState() apiState {
 		{id: "env-test", name: "测试", vars: []apiVar{{key: "base_url", value: "https://gateway.example"}, {key: "read_token", value: "***", secret: true}}},
 		{id: "env-prod", name: "生产", vars: []apiVar{{key: "base_url", value: "https://gateway.prod.example"}, {key: "read_token", value: "***", secret: true}}},
 	}
+	a.apiSplitRatio = 0.52
+	if len(a.collections) > 0 && len(a.collections[0].reqs) > 0 {
+		a.openTabs = []apiRequestTab{{collID: a.collections[0].id, reqID: a.collections[0].reqs[0].id}}
+		a.activeTabIndex = 0
+	}
 	return a
+}
+
+// apiRequestTab 是一个打开中的请求标签（只保存稳定身份，不复制草稿）。
+type apiRequestTab struct {
+	collID string
+	reqID  string
 }
 
 // activeRequestSpec 返回当前选中集合/请求的规格（无选中时返回 nil）。
