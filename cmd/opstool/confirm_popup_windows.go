@@ -61,6 +61,10 @@ func ensureConfirmClass(instance uintptr) bool {
 }
 
 // beginDirtyClose 打开“关闭未保存标签”确认。
+// dirtyCloseHook 是"未保存修改 → 关闭确认"的唯一入口；测试可替换以观察调用。
+// 用变量声明（而非初始化表达式）避免与 beginDirtyClose 形成初始化环。
+var dirtyCloseHook func(d *nativeWindow, s *session)
+
 func (d *nativeWindow) beginDirtyClose(s *session) {
 	if s == nil {
 		return

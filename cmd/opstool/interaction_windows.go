@@ -2055,7 +2055,11 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 		}
 	}
 	if d.sessionDirty(s) {
-		d.beginDirtyClose(s)
+		if dirtyCloseHook != nil {
+			dirtyCloseHook(d, s)
+		} else {
+			d.beginDirtyClose(s)
+		}
 		return
 	}
 	d.removeQuerySession(index)
