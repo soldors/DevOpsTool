@@ -270,6 +270,8 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "复制全部列名（逗号分隔）", kind: "copy-columns", icon: menuIconCopy})
 		sep()
 		add(explorerMenuEntry{label: "刷新", kind: "refresh", icon: menuIconRefresh, shortcut: "F5"})
+	case explorerIsCategoryNode(n):
+		items = append(items, d.explorerCategoryMenuItems(s, n)...)
 	case kind == browse.ExplorerTable:
 		sec("数据操作")
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPreview})
@@ -1149,8 +1151,50 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "import-data", "import-table":
 		d.importData(n)
 		return
+	case "filter-category":
+		d.promptCategoryFilter(s, n, "筛选本分类")
+		return
+	case "find-view-category":
+		d.promptCategoryFilter(s, n, "查找视图")
+		return
+	case "clear-category-filter":
+		d.changeCategoryGroup(s, n, "", n.request.Descending)
+		return
+	case "expand-category":
+		if !n.open {
+			d.toggleExplorerNode(s, n)
+		}
+		return
+	case "new-query-category":
+		d.newCategoryQuery(s, n)
+		return
+	case "create-view-category":
+		d.promptCategoryDraft(s, n, browse.ExplorerView)
+		return
+	case "create-function-category":
+		d.promptCategoryDraft(s, n, browse.ExplorerFunction)
+		return
+	case "create-procedure-category":
+		d.promptCategoryDraft(s, n, browse.ExplorerProcedure)
+		return
+	case "create-trigger-category":
+		d.promptCategoryDraft(s, n, browse.ExplorerTrigger)
+		return
+	case "create-sequence-category":
+		d.promptCategoryDraft(s, n, browse.ExplorerSequence)
+		return
+	case "create-synonym-category":
+		d.promptCategoryDraft(s, n, browse.ExplorerSynonym)
+		return
+	case "export-category-definitions":
+		d.exportCategoryDefinitions(n)
+		return
 	case "sort-name", "sort-name-desc":
-		d.changeTableGroup(s, n, n.request.Search, it.kind == "sort-name-desc")
+		if explorerIsCategoryNode(n) {
+			d.changeCategoryGroup(s, n, n.request.Search, it.kind == "sort-name-desc")
+		} else {
+			d.changeTableGroup(s, n, n.request.Search, it.kind == "sort-name-desc")
+		}
 		return
 	case "filter-table-group":
 		d.promptTableGroupFilter(s, n)
