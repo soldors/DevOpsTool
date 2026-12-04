@@ -200,15 +200,7 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	pt := wapi.POINT{X: trigger.Left, Y: trigger.Bottom}
 	wapi.ClientToScreen(d.hwnd, &pt)
 	x, y := pt.X, pt.Y+d.px(4)
-	pt2 := wapi.POINT{X: x, Y: y}
-	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt2)), 2)
-	work := wapi.RECT{Right: 1920, Bottom: 1080}
-	if mon != 0 {
-		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
-		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-			work = mi.RcWork
-		}
-	}
+	work := d.workAreaAtPoint(x, y)
 	if x+width > work.Right-d.px(4) {
 		x = work.Right - d.px(4) - width
 	}
@@ -594,15 +586,7 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 		height = d.px(8) + int32(len(items))*d.px(44)
 	}
 	x, y := screenTrigger.Left, screenTrigger.Top
-	pt := wapi.POINT{X: x, Y: y}
-	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
-	work := wapi.RECT{Right: 1920, Bottom: 1080}
-	if mon != 0 {
-		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
-		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-			work = mi.RcWork
-		}
-	}
+	work := d.workAreaAtPoint(x, y)
 	if x+width > work.Right-d.px(4) {
 		x = work.Right - d.px(4) - width
 	}

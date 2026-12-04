@@ -770,7 +770,8 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		gdiRestoreDC.Call(dc, saved)
 	}
 	d.v4PaintScrollbars(dc, m, s, pal)
-	if e.tab == v4TabFavorites || e.tab == v4TabHistory {
+	// 对象页的长名称也需要 Tooltip；收藏/历史页仍显示 SQL 预览。
+	if e.tab == v4TabFavorites || e.tab == v4TabHistory || d.explorerTip.visible {
 		d.paintExplorerTooltip(dc, rect, m.viewport, pal)
 	}
 

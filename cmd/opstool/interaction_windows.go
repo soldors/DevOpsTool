@@ -303,6 +303,8 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.splitterCaptured = true
 	}
 	if ok && (r.action.kind == "explorer-scroll-v" || r.action.kind == "explorer-scroll-h" || r.action.kind == "explorer-scroll-v-page" || r.action.kind == "explorer-scroll-h-page") {
+		// 滚动条（滑块与轨道）完全消费本次按下：抬起时不得再落回树节点。
+		d.explorerScrollPressed = true
 		if s := d.app.currentSession(); s != nil {
 			e := &s.explorer
 			switch r.action.kind {
@@ -444,6 +446,13 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	}
 	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
 		s.explorer.scrollDrag = 0
+		d.explorerScrollPressed = false
+		releaseCapture.Call()
+		return
+	}
+	// 轨道翻页/滑块按下：抬起同样消费，绝不穿透到 d.hits 的树节点。
+	if d.explorerScrollPressed {
+		d.explorerScrollPressed = false
 		releaseCapture.Call()
 		return
 	}

@@ -322,7 +322,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		badgeSize := px(20)
 		badge := box(chev.Right+px(7), line1Center-badgeSize/2, badgeSize, badgeSize)
 		v4DriverBadge(d, dc, badge, row.driver)
-		nameX := badge.Right + px(7)
+		nameX := badge.Right + px(7) - scrollX
 		firstLine := box(nameX, rowR.Top+px(6), rowR.Right-nameX-px(60), px(18))
 		// 状态灯横坐标：以实际渲染宽度为基准，且不越过延迟胶囊。
 		nameW := textWidth(dc, p.table, row.label)
@@ -388,7 +388,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	if selected {
 		selectedBar(px(14))
 	}
-	x := d.v4RowIndent(viewport, row.depth) - scrollX
+	x := v4RowContentX(d.v4RowIndent(viewport, row.depth), scrollX)
 	if row.expandable {
 		chevH := px(13)
 		chev := box(x, int32(math.Round(float64(midY)-float64(chevH)/2)), chevH, chevH)
@@ -540,3 +540,7 @@ func (d *nativeWindow) v4TextLeft(dc uintptr, rect wapi.RECT, font uintptr, colo
 	r.Bottom = int32(math.Round(float64(rect.Bottom) + float64(shift)))
 	d.painter.textLeft(dc, r, font, color, s)
 }
+
+// v4RowContentX 把行缩进与横向滚动偏移合成为内容起点 X。
+// 抽出为纯函数，确保"绘制偏移"与"滚动值"使用同一份换算（联审 11）。
+func v4RowContentX(indent, scrollX int32) int32 { return indent - scrollX }

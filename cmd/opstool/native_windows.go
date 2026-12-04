@@ -100,18 +100,21 @@ type nativeWindow struct {
 	uiFav               map[string]bool
 	explorerWidth       int32
 	explorerDragging    bool
-	explorerDragInset   int32
-	explorerPageLimit   int
-	explorerSort        string
-	searchNav           searchNavigation
-	importInspector     datatransfer.TargetInspector
-	importRunner        datatransfer.ImportRunner
-	explorerDoubleClick bool
-	lastExplorerOpenKey string
-	lastExplorerOpenAt  time.Time
-	paintedFocusView    focusView
-	hasPaintedFocusView bool
-	focusMemory         map[focusView]action
+	// explorerScrollPressed 记录本次按下是否落在对象树滚动条上（含轨道）：
+	// 抬起时直接消费，禁止穿透到树节点触发选中/展开。
+	explorerScrollPressed bool
+	explorerDragInset     int32
+	explorerPageLimit     int
+	explorerSort          string
+	searchNav             searchNavigation
+	importInspector       datatransfer.TargetInspector
+	importRunner          datatransfer.ImportRunner
+	explorerDoubleClick   bool
+	lastExplorerOpenKey   string
+	lastExplorerOpenAt    time.Time
+	paintedFocusView      focusView
+	hasPaintedFocusView   bool
+	focusMemory           map[focusView]action
 
 	hwnd               uintptr
 	dpi                int32

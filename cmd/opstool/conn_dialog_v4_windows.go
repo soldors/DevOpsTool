@@ -71,10 +71,11 @@ func connDatabaseLabel(c *connDialogState) string {
 	case core.DriverMySQL:
 		return "默认数据库（可选）"
 	case core.DriverOracle:
+		// 标签保持简短，完整说法放到输入框 placeholder，避免被省略号截断。
 		if strings.EqualFold(c.oracleMode, "sid") {
-			return "实例名 (SID)"
+			return "实例名"
 		}
-		return "服务名 (Service Name)"
+		return "服务名"
 	}
 	return "默认库"
 }

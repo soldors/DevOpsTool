@@ -161,9 +161,9 @@ func (d *nativeWindow) openConnDialog() {
 	d.applyNewConnectionPolicy(c)
 	if d.live != nil {
 		c.live = true
-		if c.readOnly {
-			c.title = "新建只读数据库连接"
-		}
+		// 标题不再与"默认可写 / 默认只读 / 强制锁定只读"三档策略矛盾：
+		// 权限由只读策略分段表达，标题统一为"新建数据库连接"。
+		c.title = connDialogDefaultTitle()
 		c.tlsMode = core.TLSPrefer
 	}
 	d.showConnDialog(c)

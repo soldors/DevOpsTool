@@ -19,11 +19,12 @@ func TestConnectionDriverOptionsAndPortLinking(t *testing.T) {
 		t.Fatalf("mysql defaults=%+v", c)
 	}
 	connSelectDriver(c, "Oracle")
-	if c.port != "1521" || !strings.Contains(connDatabaseLabel(c), "Service Name") {
+	if c.port != "1521" || connDatabaseLabel(c) != "服务名" ||
+		!strings.Contains(connDatabasePlaceholder(c), "Service Name") {
 		t.Fatalf("oracle defaults=%+v", c)
 	}
 	c.oracleMode = "sid"
-	if !strings.Contains(connDatabaseLabel(c), "SID") {
+	if connDatabaseLabel(c) != "实例名" || !strings.Contains(connDatabasePlaceholder(c), "SID") {
 		t.Fatalf("oracle sid label=%q", connDatabaseLabel(c))
 	}
 	c.port = "1544"

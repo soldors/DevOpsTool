@@ -98,13 +98,18 @@ func (d *nativeWindow) explorerAction(a action) {
 					d.toggleExplorerNode(sess, n)
 				}
 			case "explorer-open":
-				// 双击容器展开/折叠；关系节点在空态只选中（无标签可写结果）。
+				// 双击容器展开/折叠；数据/代码对象执行默认打开动作。
 				sess.explorer.selected = n.id
 				d.followInspectorNode(sess, n)
-				if explorerExpandable(n) && !explorerIsRelation(n) {
+				switch {
+				case explorerIsRelation(n):
+					// 空态欢迎页：直接生成"预览前 100 行"草稿并新建标签，
+					// 不依赖已存在的查询会话（原实现只是选中，用户看起来"没反应"）。
+					d.openRelationPreviewFromNode(sess, n, true)
+				case explorerIsRoutine(n):
+					d.loadExplorer(sess, n, 0, "source")
+				default:
 					d.toggleExplorerNode(sess, n)
-				} else if explorerIsRelation(n) {
-					d.inspectExplorerRelation(sess, n, false)
 				}
 			default:
 				// 单击行：仅选中 + 上下文/Inspector，不展开、不发远程请求。
@@ -783,12 +788,13 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 	}
 	s := d.app.currentSession()
 	if s == nil {
-		// 空态下同样支持右键浏览菜单；使用常驻的空态对象树会话。
-		if !right {
-			return false
-		}
+		// 空态（无查询标签的欢迎页）：左键双击与右键菜单都要可用，
+		// 否则双击表节点只会高亮、无法新建预览标签。
 		if d.emptyExplorer == nil {
 			d.emptyExplorer = &session{id: -1, view: defaultView()}
+			if d.emptyExplorer.explorer.nodes == nil {
+				d.emptyExplorer.explorer.nodes = map[string]*explorerNode{}
+			}
 		}
 		s = d.emptyExplorer
 	}
@@ -1162,4 +1168,26 @@ func (d *nativeWindow) explorerToggleNodeRow(s *session, n *explorerNode) {
 	}
 	d.explorerSelectNodeRow(s, n)
 	d.toggleExplorerNode(s, n)
+}
+
+// openRelationPreviewFromNode 为表/视图/分区生成"预览前 100 行"草稿标签。
+// 与右键「预览前 100 行」同源（sqlident.PreviewSQL），空态与有标签两种场景通用。
+func (d *nativeWindow) openRelationPreviewFromNode(s *session, n *explorerNode, autoRun bool) {
+	if n == nil {
+		return
+	}
+	asset := n.asset
+	if asset == "" && s != nil {
+		asset = s.assetID
+	}
+	// 与右键「预览前 100 行」同一生成器：MSSQL→TOP、Oracle→ROWNUM、PG/MySQL→LIMIT。
+	text := explorerDialectSelect(d.app.assetFor(asset), n, 100)
+	if strings.TrimSpace(text) == "" {
+		text = sqlident.PreviewSQL(string(d.explorerDriver(asset)),
+			firstNonEmpty(n.entry.Schema, n.entry.Database), n.entry.Name, 100)
+	}
+	d.newExplorerQuerySchema(asset, n.entry.Database, n.entry.Schema, n.entry.Name, text)
+	if autoRun {
+		d.runCurrent()
+	}
 }

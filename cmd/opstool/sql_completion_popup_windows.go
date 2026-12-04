@@ -144,15 +144,7 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 		x = editorLeft + d.px(4)
 	}
 	y := wordScreenY + lineH + d.px(2)
-	pt := wapi.POINT{X: x, Y: y}
-	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
-	work := wapi.RECT{Right: 1920, Bottom: 1080}
-	if mon != 0 {
-		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
-		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-			work = mi.RcWork
-		}
-	}
+	work := d.workAreaAtPoint(x, y)
 	if y+height > work.Bottom-d.px(4) {
 		y = wordScreenY - height - d.px(2)
 	}

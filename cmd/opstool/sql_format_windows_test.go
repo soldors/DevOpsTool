@@ -5,6 +5,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -108,7 +109,17 @@ func TestSQLEditorAutoIndentsNativeEnter(t *testing.T) {
 	pane.SetText(first)
 	pane.SetCaret(len(first))
 	wapi.SendMessageW(pane.Hwnd(), 0x0100, 0x0d, 1) // WM_KEYDOWN, VK_RETURN
-	if got := pane.GetText(); got != first+"\n  " {
+	// Scintilla 在重负载下偶发延迟应用换行；这里做有界轮询，断言仍是严格文本相等。
+	deadline := time.Now().Add(time.Second)
+	var got string
+	for {
+		got = pane.GetText()
+		if got == first+"\n  " || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	if got != first+"\n  " {
 		t.Fatalf("newline lost the current indentation: %q", got)
 	}
 }

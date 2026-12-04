@@ -59,6 +59,13 @@ func (d *nativeWindow) updateExplorerTooltip(x, y int32) {
 			key = "hist:" + h.action.a
 			text = d.historyTooltip(s, h.action.a)
 			rowRect = h.rect
+		case "explorer-node":
+			// 对象树长名称被省略号截断时，悬停给出完整名称。
+			if node := s.explorer.nodes[h.action.a]; node != nil {
+				if k, t := d.explorerRowTooltip(node.label); k != "" {
+					key, text, rowRect = k, t, h.rect
+				}
+			}
 		}
 	}
 	if key == "" || strings.TrimSpace(text) == "" {
@@ -163,4 +170,29 @@ func (d *nativeWindow) paintExplorerTooltip(dc uintptr, panel, content wapi.RECT
 	}
 	tip.visible, tip.w, tip.h = true, w, h
 	d.explorerTip = tip
+}
+
+// explorerRowTooltip 判断一行对象树名称是否会被截断；截断时返回 (key, 完整名称)。
+func (d *nativeWindow) explorerRowTooltip(label string) (string, string) {
+	if d == nil || strings.TrimSpace(label) == "" {
+		return "", ""
+	}
+	dc, _, _ := getDC.Call(0)
+	if dc == 0 {
+		return "", ""
+	}
+	defer releaseDC.Call(0, dc)
+	width := d.layout.sidebar.Right - d.layout.sidebar.Left
+	if width <= 0 {
+		width = d.px(268)
+	}
+	// 缩进 + 箭头 + 图标 + 右侧计数/菜单保留区。
+	avail := width - d.px(96)
+	if avail < d.px(80) {
+		avail = d.px(80)
+	}
+	if textWidth(dc, d.painter.status, label) <= avail {
+		return "", ""
+	}
+	return "node:" + label, label
 }

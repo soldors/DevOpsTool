@@ -249,7 +249,7 @@ func (d *nativeWindow) setConnEditCue(edit uintptr, key string) {
 		case core.DriverMySQL:
 			setEditCue(edit, "默认数据库（可选）")
 		case core.DriverOracle:
-			setEditCue(edit, "服务名或 SID")
+			setEditCue(edit, connDatabasePlaceholder(d.modal.conn))
 		default:
 			setEditCue(edit, "默认库（可选）")
 		}
@@ -469,10 +469,12 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 	if rects, ok := m.connSegRects["driver"]; ok {
 		for i, r := range rects {
 			if inside(r, x, y) && i < len(connDriverOptions) {
-				oldDefault := connDefaultPort(cd.driver)
+				// 顺序很重要：先把用户当前输入同步回状态（否则重建时又用旧端口覆盖），
+				// 再切换驱动，然后把新默认端口显式写回端口 EDIT。
+				d.connCommitEditsToState()
 				connSelectDriver(cd, connDriverOptions[i].Label)
-				_ = oldDefault
 				d.connRebuildForDriverChange()
+				d.connSetPortText(cd.port)
 				return true
 			}
 		}
@@ -485,6 +487,8 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 				} else {
 					cd.oracleMode = "sid"
 				}
+				// 连接方式切换：数据库行标签与 placeholder 同步刷新。
+				d.connRefreshDatabaseRow()
 				invalidatePopup(m.hwnd, nil)
 				return true
 			}
@@ -561,12 +565,31 @@ func (d *nativeWindow) connSurfaceClose() {
 }
 
 // connRebuildForDriverChange 换驱动后重建 EDIT 集合并重算高度。
+// 注意：调用方必须已把用户输入提交到状态（本函数不再二次提交，
+// 否则刚算好的新默认端口会被旧 EDIT 文本覆盖）。
 func (d *nativeWindow) connRebuildForDriverChange() {
-	d.connCommitEditsToState()
 	d.connDestroyModalEdits()
 	d.connBuildModalControls()
 	d.resizeConnDialog()
+	d.connRelayoutModalEdits()
 	d.connShowModalEdits()
+}
+
+// connSetPortText 把端口值写入端口 EDIT（驱动切换后同步默认端口）。
+func (d *nativeWindow) connSetPortText(port string) {
+	for i, e := range d.modal.connEdits {
+		if e == 0 || i >= len(d.modal.connFieldKeys) {
+			continue
+		}
+		if d.modal.connFieldKeys[i] != "port" {
+			continue
+		}
+		wapi.SendMessageW(e, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(port))))
+		if cd := d.modal.conn; cd != nil {
+			cd.port = port
+		}
+		return
+	}
 }
 
 // connModalTest 触发测试连接（沿用旧异步探活 + 事件回写）。
@@ -655,7 +678,9 @@ func (d *nativeWindow) connComputeLayout() {
 	m.connBodyRect = box(0, bodyTop, m.width, bodyBottom-bodyTop)
 
 	rowH := ph(38)
-	contentTop := bodyTop + ph(8)
+	// 唯一坐标源：内容顶 + 8px 内边距 - 滚动偏移。
+	// 布局、标签、分段控件、命中区与原生 EDIT 全部由它驱动。
+	contentTop := m.connBodyRect.Top + ph(8) - m.connScrollY
 	editIdx := 0
 	var contentBottom int32 = contentTop
 	rows := connModalRows(m.conn)
@@ -664,7 +689,7 @@ func (d *nativeWindow) connComputeLayout() {
 		rowTop := contentTop + int32(i)*rowH
 		if connFieldIsEdit(key) {
 			if editIdx < len(m.connEditRects) {
-				editX := ph(150)
+				editX := connFormLabelColumn(d.px)
 				editW := m.width - editX - ph(24)
 				if key == "password" {
 					editW -= ph(34) // 预留眼睛按钮
@@ -704,7 +729,10 @@ func (d *nativeWindow) connScrollIntoView(editIdx int) {
 	if editIdx < 0 || editIdx >= len(m.connEditRects) {
 		return
 	}
+	// connEditRects 已含 -scrollY，这里换回"未滚动"的布局坐标再算需要滚动多少。
 	r := m.connEditRects[editIdx]
+	r.Top += m.connScrollY
+	r.Bottom += m.connScrollY
 	view := m.connBodyRect
 	if r.Top < view.Top+4 {
 		m.connScrollY -= view.Top + 4 - r.Top
@@ -741,15 +769,18 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	save := clipToRect(dc, m.connBodyRect)
 	rows := connModalRows(cd)
 	rowH := px(38)
-	contentTop := m.connHeaderH + px(8) + m.connScrollY
-	labelW := px(150)
+	// 与 connComputeLayout 完全同源（此前符号写反成 +，导致滚动时文字与
+	// 输入框反向错位）。
+	contentTop := m.connBodyRect.Top + px(8) - m.connScrollY
+	labelW := connFormLabelColumn(px)
 	editIdx := 0
 	for i, key := range rows {
 		rowTop := contentTop + int32(i)*rowH
 		label := connRowLabel(cd, key)
 		if label != "" {
 			// 字段标签使用正常对比度（Text2），不淡到看不清。
-			p.textLeft(dc, box(px(24), rowTop, labelW-px(28), px(28)), p.table, pal.Text2, label)
+			labelBoxW := labelW - px(16)
+			p.textLeft(dc, box(px(24), rowTop, labelBoxW, px(28)), p.table, pal.Text2, label)
 		}
 		if connFieldIsEdit(key) {
 			// 只真实绘制 FlatRoundedEdit 外壳（底+边框+聚焦环）；文字由内缩的
@@ -762,14 +793,14 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 		}
 		switch key {
 		case "driver":
-			d.paintConnSegmented(dc, "driver", box(px(150), rowTop, r.Right-px(150)-px(24), px(28)),
+			d.paintConnSegmented(dc, "driver", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
 				connDriverLabels(), connDriverIndexOf(cd.driver), pal)
 		case "oracleMode":
 			idx := 0
 			if strings.EqualFold(cd.oracleMode, "sid") {
 				idx = 1
 			}
-			d.paintConnSegmented(dc, "oracleMode", box(px(150), rowTop, r.Right-px(150)-px(24), px(28)),
+			d.paintConnSegmented(dc, "oracleMode", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
 				[]string{"Service Name", "SID"}, idx, pal)
 		case "oracleRole":
 			idx := 0
@@ -779,17 +810,17 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 			case "sysoper":
 				idx = 2
 			}
-			d.paintConnSegmented(dc, "oracleRole", box(px(150), rowTop, r.Right-px(150)-px(24), px(28)),
+			d.paintConnSegmented(dc, "oracleRole", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
 				[]string{"普通", "SYSDBA", "SYSOPER"}, idx, pal)
 		case "readonly":
 			// 单一真源：任何时刻有且仅有一个分段高亮。
-			d.paintConnSegmented(dc, "readonly", box(px(150), rowTop, r.Right-px(150)-px(24), px(28)),
+			d.paintConnSegmented(dc, "readonly", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
 				[]string{"默认可写", "默认只读", "强制锁定只读"}, connReadOnlySegmentIndex(cd), pal)
 		case "tls":
 			modes := connTLSModes()
 			labels := []string{"Disable", "Prefer", "Require", "Verify-Full"}
 			idx := tlsIndex(cd.tlsMode)
-			d.paintConnSegmented(dc, "tls", box(px(150), rowTop, r.Right-px(150)-px(24), px(28)),
+			d.paintConnSegmented(dc, "tls", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
 				labels, idx, pal)
 			_ = modes
 		}
@@ -903,6 +934,12 @@ func (d *nativeWindow) paintConnSegmented(dc uintptr, group string, r wapi.RECT,
 			aaFillRoundRect(dc, p, insetRect(seg, px(2), px(2)), px(6), pal.Accent)
 			p.textCenter(dc, seg, p.status, rgb(0xFF, 0xFF, 0xFF), labels[i])
 		} else {
+			// 未选中项 hover：轻量底色 + 细边框，配合手型光标给出可点击反馈。
+			if d.modal.connSegHoverGroup == group && d.modal.connSegHoverIndex == i {
+				aaFillRoundRect(dc, p, insetRect(seg, px(2), px(2)), px(6), pal.Surface3)
+				aaStrokeRoundRect(dc, p, insetRect(seg, px(2), px(2)), px(6),
+					blendColor(pal.Surface3, pal.Accent, 0.35), 1)
+			}
 			p.textCenter(dc, seg, p.status, pal.Text2, labels[i])
 		}
 	}
@@ -984,3 +1021,69 @@ func connReadOnlySegmentIndex(cd *connDialogState) int {
 
 // connReadOnlySegmentCount 返回只读策略分段数（供单测断言）。
 func connReadOnlySegmentCount() int { return 3 }
+
+// connFormLabelColumn 返回连接表单左侧标签列宽（含内边距）。
+// 取 176 逻辑像素，保证 "服务名"/"实例名"/"只读策略" 等中文标签在 100%~200% DPI
+// 下都不被省略号截断。
+func connFormLabelColumn(px func(int32) int32) int32 { return px(176) }
+
+// connRefreshDatabaseRow 刷新"服务名/实例名"行的标签与输入框 placeholder。
+func (d *nativeWindow) connRefreshDatabaseRow() {
+	for i, key := range d.modal.connFieldKeys {
+		if key != "db" || i >= len(d.modal.connEdits) {
+			continue
+		}
+		d.setConnEditCue(d.modal.connEdits[i], "db")
+		return
+	}
+}
+
+// connSegmentRect 返回分段控件某一组的整块矩形（与绘制同源，供命中/测试使用）。
+// 需在 connComputeLayout 之后调用。
+func (d *nativeWindow) connSegmentRect(group string) wapi.RECT {
+	m := &d.modal
+	if m.conn == nil {
+		return wapi.RECT{}
+	}
+	rows := connModalRows(m.conn)
+	labelW := connFormLabelColumn(d.px)
+	rowH := d.px(38)
+	contentTop := m.connBodyRect.Top + d.px(8) - m.connScrollY
+	for i, key := range rows {
+		if key != group {
+			continue
+		}
+		rowTop := contentTop + int32(i)*rowH
+		return box(labelW, rowTop, m.width-labelW-d.px(24), d.px(28))
+	}
+	return wapi.RECT{}
+}
+
+// connPortEditText 返回端口 EDIT 当前文本（测试/同步校验用）。
+func (d *nativeWindow) connPortEditText() string {
+	for i, e := range d.modal.connEdits {
+		if e != 0 && i < len(d.modal.connFieldKeys) && d.modal.connFieldKeys[i] == "port" {
+			return nativeEditText(e)
+		}
+	}
+	return ""
+}
+
+// connDialogDefaultTitle 返回新建连接弹窗的规范标题。
+// 权限由「默认可写 / 默认只读 / 强制锁定只读」分段表达，标题不再写死"只读"。
+func connDialogDefaultTitle() string { return "新建数据库连接" }
+
+// connDatabasePlaceholder 返回数据库输入框的 placeholder：
+// 完整说法（Service Name / SID）放在这里，左侧标签保持短词不被截断。
+func connDatabasePlaceholder(c *connDialogState) string {
+	if c == nil {
+		return ""
+	}
+	if connDriverOptionFor(c.driver).Driver != core.DriverOracle {
+		return ""
+	}
+	if strings.EqualFold(c.oracleMode, "sid") {
+		return "实例名 (SID)"
+	}
+	return "服务名 (Service Name)"
+}

@@ -129,13 +129,16 @@ type modalDialog struct {
 	wizardLogScroll               int
 
 	// modalConn：连接配置弹窗（托管于 ModalDialogFrame）。
-	conn              *connDialogState
-	connEdits         []uintptr              // 各输入框原生 EDIT 句柄
-	connEditRects     []wapi.RECT            // 各输入框在卡片内的本地矩形
-	connFieldKeys     []string               // 与 connEdits 对应的字段键
-	connSegRects      map[string][]wapi.RECT // 分段控件各段命中矩形
-	connFooterBtns    map[string]wapi.RECT   // 测试/取消/保存 按钮
-	connBodyRect      wapi.RECT              // 表单体视口（滚动态裁剪区）
+	conn          *connDialogState
+	connEdits     []uintptr              // 各输入框原生 EDIT 句柄
+	connEditRects []wapi.RECT            // 各输入框在卡片内的本地矩形
+	connFieldKeys []string               // 与 connEdits 对应的字段键
+	connSegRects  map[string][]wapi.RECT // 分段控件各段命中矩形
+	// 分段控件悬停项（group + index，-1 表示未悬停）：用于轻量 hover 反馈。
+	connSegHoverGroup string
+	connSegHoverIndex int
+	connFooterBtns    map[string]wapi.RECT // 测试/取消/保存 按钮
+	connBodyRect      wapi.RECT            // 表单体视口（滚动态裁剪区）
 	connHeaderH       int32
 	connFooterH       int32
 	connScroll        SlimScrollBarCore
@@ -810,6 +813,23 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				d.modal.hover = hover
 				invalidatePopup(hwnd, nil)
 			}
+			if d.modal.kind == modalConn {
+				group, index := d.connSegmentAt(x, y)
+				if group != d.modal.connSegHoverGroup || index != d.modal.connSegHoverIndex {
+					d.modal.connSegHoverGroup, d.modal.connSegHoverIndex = group, index
+					invalidatePopup(hwnd, nil)
+				}
+			}
+		}
+		return 0
+	case 0x0020: // WM_SETCURSOR：按命中目标设置光标，避免离开 EDIT 后残留 I-beam
+		if d != nil && d.modal.open {
+			var pt wapi.POINT
+			if ok, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&pt))); ok != 0 {
+				screenToClientW.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
+				setCursor.Call(d.modalCursorAt(pt.X, pt.Y))
+			}
+			return 1
 		}
 		return 0
 	case 0x0201: // WM_LBUTTONDOWN：按钮按下捕获，防止 EDIT 失焦吞掉抬起来
@@ -1547,3 +1567,62 @@ func (d *nativeWindow) showModalFirstFrame(hwnd uintptr, x, y, w, h int32, paint
 	})
 	popupShowFirstFrame(hwnd, x, y, w, h, preRendered, true)
 }
+
+// connSegmentAt 返回连接弹窗中鼠标所在的分段项（group, index）。
+func (d *nativeWindow) connSegmentAt(x, y int32) (string, int) {
+	for _, group := range []string{"driver", "oracleMode", "oracleRole", "readonly", "tls"} {
+		if rects, ok := d.modal.connSegRects[group]; ok {
+			for i, r := range rects {
+				if inside(r, x, y) {
+					return group, i
+				}
+			}
+		}
+	}
+	return "", -1
+}
+
+// modalCursorAt 依据点位置返回应使用的光标句柄：
+// 可点击目标（关闭叉号 / 按钮 / 分段项 / 输入框）给手型，其余空白与标题区给标准箭头。
+func (d *nativeWindow) modalCursorAt(x, y int32) uintptr {
+	hand := loadCursorID(32649)  // IDC_HAND
+	arrow := loadCursorID(32512) // IDC_ARROW
+	if hand == 0 {
+		hand = arrow
+	}
+	m := &d.modal
+	if inside(m.closeRect, x, y) || inside(m.okRect, x, y) || inside(m.noRect, x, y) {
+		return hand
+	}
+	if m.altLabel != "" && inside(m.altRect, x, y) {
+		return hand
+	}
+	if m.kind == modalConn {
+		if group, _ := d.connSegmentAt(x, y); group != "" {
+			return hand
+		}
+		for _, r := range m.connEditRects {
+			if inside(r, x, y) {
+				return hand
+			}
+		}
+		for _, r := range m.connFooterBtns {
+			if inside(r, x, y) {
+				return hand
+			}
+		}
+	}
+	return arrow
+}
+
+// loadCursorID 加载系统光标（0 表示失败）。
+func loadCursorID(id uintptr) uintptr {
+	cur, _, _ := loadCursorW.Call(0, id)
+	return cur
+}
+
+var (
+	screenToClientW = user32.NewProc("ScreenToClient")
+	setCursor       = user32.NewProc("SetCursor")
+	loadCursorW     = user32.NewProc("LoadCursorW")
+)

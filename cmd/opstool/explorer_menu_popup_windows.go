@@ -26,7 +26,8 @@ var (
 
 	registerMenuClass = user32.NewProc("RegisterClassExW")
 	getClientRectW    = user32.NewProc("GetClientRect")
-	monitorFromPoint  = user32.NewProc("MonitorFromPoint")
+	monitorFromRect   = user32.NewProc("MonitorFromRect")
+	monitorFromWindow = user32.NewProc("MonitorFromWindow")
 	getMonitorInfo    = user32.NewProc("GetMonitorInfoW")
 	showWindowNative  = user32.NewProc("ShowWindow")
 	destroyWindowW    = user32.NewProc("DestroyWindow")
@@ -100,15 +101,7 @@ func fitMenuRect(mouseX, mouseY, w, h int32, work wapi.RECT, margin int32) wapi.
 
 // menuScreenRect 计算屏幕坐标下不越出工作区的菜单矩形。
 func (d *nativeWindow) menuScreenRect(x, y, w, h int32) wapi.RECT {
-	pt := wapi.POINT{X: x, Y: y}
-	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2 /*MONITOR_DEFAULTTONEAREST*/)
-	work := wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
-	if mon != 0 {
-		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
-		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-			work = mi.RcWork
-		}
-	}
+	work := d.workAreaAtPoint(x, y)
 	return fitMenuRect(x, y, w, h, work, d.px(8))
 }
 
@@ -368,14 +361,8 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	// 父菜单是独立窗口：子菜单必须叠加父菜单窗口的屏幕矩形，而不是主窗口客户区。
 	var menuRect wapi.RECT
 	wapi.GetWindowRect(d.explorerMenuHwnd, &menuRect)
-	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&menuRect)), 2)
-	work := wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
-	if mon != 0 {
-		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
-		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-			work = mi.RcWork
-		}
-	}
+	// 父菜单窗口的屏幕矩形决定子菜单归属哪块显示器（支持负坐标副屏）。
+	work := d.workAreaAtPoint(menuRect.Left, menuRect.Top)
 	// 子菜单同样钳位到工作区；超出部分用滚轮/键盘滚动，避免底部项无法点击。
 	subMaxScroll := 0
 	if maxH := work.Bottom - work.Top - d.px(16); maxH > 0 && h > maxH {
@@ -611,18 +598,40 @@ func submenuScreenRect(menuScreen, itemLocal wapi.RECT, w, h int32, work wapi.RE
 	return wapi.RECT{Left: x, Top: y, Right: x + w, Bottom: y + h}
 }
 
-// workAreaAt 返回坐标所在显示器的工作区。
-func workAreaAt(x, y int32) wapi.RECT {
-	pt := wapi.POINT{X: x, Y: y}
-	mon, _, _ := monitorFromPoint.Call(uintptr(unsafe.Pointer(&pt)), 2)
-	work := wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
-	if mon != 0 {
-		mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
-		if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-			work = mi.RcWork
-		}
+// monitorWorkArea 返回坐标 (x,y) 所在显示器的工作区。
+//
+// 关键 ABI 细节：Win32 `MonitorFromPoint(POINT pt, DWORD flags)` 的 POINT 是
+// **按值**传入的两个 32 位整数；历史实现传 `unsafe.Pointer(&pt)` 会把内存地址
+// 当成坐标，导致多屏（尤其负坐标副屏）命中到错误显示器。这里改用
+// `MonitorFromRect(&RECT{x,y,x+1,y+1}, MONITOR_DEFAULTTONEAREST)`：
+// 指针传参在 32/64 位 Windows 上 ABI 一致，且天然支持负坐标。
+// 坐标异常（rect 查询失败）时回退 `MonitorFromWindow(fallback, ...)`。
+func monitorWorkArea(x, y int32, fallback uintptr) wapi.RECT {
+	probe := wapi.RECT{Left: x, Top: y, Right: x + 1, Bottom: y + 1}
+	mon, _, _ := monitorFromRect.Call(uintptr(unsafe.Pointer(&probe)), 2 /*MONITOR_DEFAULTTONEAREST*/)
+	if mon == 0 && fallback != 0 {
+		mon, _, _ = monitorFromWindow.Call(fallback, 2)
 	}
-	return work
+	if mon == 0 {
+		return wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
+	}
+	mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
+	if ok, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
+		return mi.RcWork
+	}
+	return wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
+}
+
+// workAreaAt 返回坐标所在显示器的工作区（无窗口上下文时使用）。
+func workAreaAt(x, y int32) wapi.RECT { return monitorWorkArea(x, y, 0) }
+
+// workAreaAtPoint 返回坐标所在显示器的工作区，坐标异常时回退到主窗口所在屏幕。
+func (d *nativeWindow) workAreaAtPoint(x, y int32) wapi.RECT {
+	var hwnd uintptr
+	if d != nil {
+		hwnd = d.hwnd
+	}
+	return monitorWorkArea(x, y, hwnd)
 }
 
 // explorerMenuHeader 顶部目标标题：连接 · 方言 / 库 / 表 · 名称 等。

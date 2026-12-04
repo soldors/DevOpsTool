@@ -39,7 +39,7 @@ func (d *nativeWindow) openConnEditor(a *asset) {
 	}
 	cd := newConnDialog()
 	cd.live = true
-	cd.title = "编辑只读数据库连接"
+	cd.title = "编辑数据库连接"
 	cd.id = core.AssetID(a.id)
 	cd.name = a.name
 	cd.driver = a.driver
