@@ -1186,6 +1186,9 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "create-synonym-category":
 		d.promptCategoryDraft(s, n, browse.ExplorerSynonym)
 		return
+	case "export-category-definitions":
+		d.exportCategoryDefinitions(n)
+		return
 	case "sort-name", "sort-name-desc":
 		if explorerIsCategoryNode(n) {
 			d.changeCategoryGroup(s, n, n.request.Search, it.kind == "sort-name-desc")
