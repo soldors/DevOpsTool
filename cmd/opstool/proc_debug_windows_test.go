@@ -5,8 +5,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unsafe"
@@ -140,9 +142,27 @@ func TestProcDebugRealWindowGDIStress(t *testing.T) {
 	t.Logf("proc debug GDI before=%d after=%d", before, after)
 }
 
+type procDialogProtector struct {
+	credentials.Protector
+	calls                     atomic.Uint32
+	started, release, stalled chan struct{}
+}
+
+func (p *procDialogProtector) Unprotect(blob []byte) ([]byte, error) {
+	if p.calls.Add(1) == 2 { // 首次调用用于清单，第二次用于第一次选中过程。
+		close(p.started)
+		select {
+		case <-p.release:
+		case <-time.After(2 * time.Second):
+			close(p.stalled)
+		}
+	}
+	return p.Protector.Unprotect(blob)
+}
+
 type procDialogCatalog struct {
-	firstStarted chan struct{}
-	firstReply   chan struct{}
+	firstStarted  chan struct{}
+	firstCanceled chan struct{}
 }
 
 func (c procDialogCatalog) ListProcedures(context.Context, core.Target, core.Secrets, browse.ProcRequest) ([]browse.ProcSummary, error) {
@@ -155,11 +175,9 @@ func (c procDialogCatalog) ListProcedures(context.Context, core.Target, core.Sec
 func (c procDialogCatalog) ProcedureParams(ctx context.Context, _ core.Target, _ core.Secrets, req browse.ProcRequest) ([]browse.ProcParam, error) {
 	if req.Name == "usp_pulse_demo" {
 		close(c.firstStarted)
-		select {
-		case <-c.firstReply:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
+		<-ctx.Done()
+		close(c.firstCanceled)
+		// 模拟取消后仍送达的旧响应。
 		return []browse.ProcParam{{Name: "@old", Direction: "IN", DataType: "int"}}, nil
 	}
 	return []browse.ProcParam{
@@ -182,8 +200,16 @@ func TestProcDebugNativeSearchSelectAndEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(wb.close)
+	protector := &procDialogProtector{
+		Protector: credentials.SystemProtector(),
+		started:   make(chan struct{}), release: make(chan struct{}), stalled: make(chan struct{}),
+	}
+	wb.creds, err = credentials.Open(filepath.Join(t.TempDir(), "proc_credentials.json"), protector)
+	if err != nil {
+		t.Fatal(err)
+	}
 	d.live = wb
-	fixture := procDialogCatalog{firstStarted: make(chan struct{}), firstReply: make(chan struct{})}
+	fixture := procDialogCatalog{firstStarted: make(chan struct{}), firstCanceled: make(chan struct{})}
 	wb.procReaders[core.DriverMSSQL] = fixture
 	rec := assets.Record{
 		ID: "proc-dialog", Name: "Procedure dialog", Driver: core.DriverMSSQL, Environment: core.EnvTesting,
@@ -239,6 +265,20 @@ func TestProcDebugNativeSearchSelectAndEdit(t *testing.T) {
 		t.Fatalf("search did not open one matching item without changing selection: %+v", st)
 	}
 	key(vkReturn)
+	wait("opening the selected procedure's credentials", func() bool {
+		select {
+		case <-protector.started:
+			return true
+		default:
+			return false
+		}
+	})
+	select {
+	case <-protector.stalled:
+		t.Fatal("selecting a procedure blocked the UI until credential resolution finished")
+	default:
+	}
+	close(protector.release)
 	wait("first parameter request", func() bool {
 		select {
 		case <-fixture.firstStarted:
@@ -257,15 +297,15 @@ func TestProcDebugNativeSearchSelectAndEdit(t *testing.T) {
 	}
 	d.procComputeLayout(d.procLayout())
 	click(d.procLayout().items[0])
-	wait("second parameter response", func() bool { return st.paramsReady })
-	close(fixture.firstReply)
-	firstKey := procParamsKey(rec.Target(), browse.ProcRequest{Database: "master", Schema: "dbo", Name: "usp_pulse_demo"})
-	wait("discarding stale first response", func() bool {
-		_, cached := wb.procCache.getParams(firstKey)
-		d.eventMu.Lock()
-		defer d.eventMu.Unlock()
-		return cached && len(d.pending) > 0
+	wait("the old parameter request to be canceled", func() bool {
+		select {
+		case <-fixture.firstCanceled:
+			return true
+		default:
+			return false
+		}
 	})
+	wait("second parameter response", func() bool { return st.paramsReady })
 	d.drainPending()
 	l := d.procLayout()
 	refs := procEditsByModal[d.modal.hwnd]
@@ -365,5 +405,57 @@ func TestProcDebugOraclePackageBackfill(t *testing.T) {
 	scope3 := browse.ExplorerEntry{Schema: "HR", Name: "P", Parent: "HR"}
 	if ps3 := procSummaryFromNode(scope3, "Oracle"); ps3.Package != "" {
 		t.Fatalf("same-as-schema parent should not be package: %+v", ps3)
+	}
+}
+
+type procPrefetchCatalog struct {
+	onDemand int
+}
+
+func (c *procPrefetchCatalog) ListProcedures(context.Context, core.Target, core.Secrets, browse.ProcRequest) ([]browse.ProcSummary, error) {
+	panic("the batched catalog entry point should be used")
+}
+
+func (c *procPrefetchCatalog) ListProceduresWithParams(context.Context, core.Target, core.Secrets, browse.ProcRequest) ([]browse.ProcSummary, map[browse.ProcSummary][]browse.ProcParam, error) {
+	empty := browse.ProcSummary{Schema: "dbo", Name: "NoArgs"}
+	withArgs := browse.ProcSummary{Schema: "dbo", Name: "WithArgs"}
+	return []browse.ProcSummary{empty, withArgs}, map[browse.ProcSummary][]browse.ProcParam{
+		empty: nil, withArgs: {{Name: "@n", DataType: "int", Direction: browse.ProcParamIn}},
+	}, nil
+}
+
+func (c *procPrefetchCatalog) ProcedureParams(context.Context, core.Target, core.Secrets, browse.ProcRequest) ([]browse.ProcParam, error) {
+	c.onDemand++
+	return nil, nil
+}
+
+func TestProcDebugPrimedParamsAvoidExtraCatalogCalls(t *testing.T) {
+	reader := &procPrefetchCatalog{}
+	b := &liveWorkbench{
+		procCache:   newProcCatalogCache(),
+		procReaders: map[core.Driver]browse.ProcCatalogReader{core.DriverMSSQL: reader},
+	}
+	ctx := context.Background()
+	target := core.Target{AssetID: "a", Driver: core.DriverMSSQL, Host: "test", Database: "db"}
+	secret := core.Secrets{"username": "test", "password": "first"}
+	if _, err := b.ListProcedures(ctx, target, secret, browse.ProcRequest{Database: "db"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name  string
+		count int
+	}{{"NoArgs", 0}, {"WithArgs", 1}} {
+		params, err := b.ProcedureParams(ctx, target, secret, browse.ProcRequest{Database: "db", Schema: "dbo", Name: test.name})
+		if err != nil || len(params) != test.count || reader.onDemand != 0 {
+			t.Fatalf("%s: params=%+v calls=%d err=%v", test.name, params, reader.onDemand, err)
+		}
+	}
+	req := browse.ProcRequest{Database: "db", Schema: "dbo", Name: "WithArgs"}
+	if _, err := b.ProcedureParams(ctx, target, core.Secrets{"username": "test", "password": "second"}, req); err != nil || reader.onDemand != 1 {
+		t.Fatalf("credential change reused primed parameters: calls=%d err=%v", reader.onDemand, err)
+	}
+	b.procCache.Invalidate()
+	if _, err := b.ProcedureParams(ctx, target, secret, req); err != nil || reader.onDemand != 2 {
+		t.Fatalf("refresh reused primed parameters: calls=%d err=%v", reader.onDemand, err)
 	}
 }

@@ -54,3 +54,9 @@ type ProcCatalogReader interface {
 	ListProcedures(context.Context, core.Target, core.Secrets, ProcRequest) ([]ProcSummary, error)
 	ProcedureParams(context.Context, core.Target, core.Secrets, ProcRequest) ([]ProcParam, error)
 }
+
+// ProcCatalogWithParams 可以在读取清单时一并返回部分过程的参数。
+// 参数 map 缺键表示仍需查询，存在且为空表示过程没有参数。
+type ProcCatalogWithParams interface {
+	ListProceduresWithParams(context.Context, core.Target, core.Secrets, ProcRequest) ([]ProcSummary, map[ProcSummary][]ProcParam, error)
+}

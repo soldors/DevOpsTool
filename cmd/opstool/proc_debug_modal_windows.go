@@ -7,11 +7,13 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 
+	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
 )
@@ -210,6 +212,10 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 	st.listOpen = false
 	key := procRememberKey(st, *proc)
 	st.curKey = key
+	if st.paramCancel != nil {
+		st.paramCancel()
+		st.paramCancel = nil
+	}
 	st.paramRequest++
 	request := st.paramRequest
 	st.paramsReady = false
@@ -219,24 +225,37 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 	st.nulls = make(map[string]bool)
 	st.preview, st.previewErr = "", ""
 	d.procLayout().scrollY = 0
-	d.procRebuildEdits()
+	d.procDestroyEdits()
+	invalidatePopup(d.modal.hwnd, nil)
 
-	target, secrets, err := d.procDebugTargetSecrets(st)
-	if err != nil {
-		st.paramsErr = err.Error()
+	live := d.live
+	if live == nil {
+		st.paramsErr = "连接服务未就绪"
 		invalidatePopup(d.modal.hwnd, nil)
 		return
 	}
+	assetID, schema := st.assetID, st.schema
 	req := browse.ProcRequest{Database: st.database, Schema: proc.Schema, Package: proc.Package, Name: proc.Name}
-	live := d.live
+	ctx, cancel := context.WithTimeout(live.ctx, 5*time.Second)
+	st.paramCancel = cancel
 	go func() {
-		params, perr := live.ProcedureParams(context.Background(), target, secrets, req)
+		defer cancel()
+		target, secrets, err := live.procDebugTarget(ctx, assetID, req.Database, schema)
+		var params []browse.ProcParam
+		if err == nil {
+			params, err = live.ProcedureParams(ctx, target, secrets, req)
+		}
+		timedOut := ctx.Err() == context.DeadlineExceeded || core.IsKind(err, core.ErrTimeout)
 		d.postToUI(func() {
 			if d.modal.kind != modalProcDebug || d.modal.proc != st || st.paramRequest != request {
 				return
 			}
-			if perr != nil {
-				st.paramsErr = perr.Error()
+			st.paramCancel = nil
+			if err != nil {
+				st.paramsErr = err.Error()
+				if timedOut {
+					st.paramsErr = "读取参数超时，请重新选择存储过程重试"
+				}
 				invalidatePopup(d.modal.hwnd, nil)
 				return
 			}

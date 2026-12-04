@@ -253,6 +253,14 @@ func (d *nativeWindow) procDebugCopy(st *procDebugState) {
 
 // procDebugClose 在 closeModal 中对 modalProcDebug 清理（由 closeModal 调用）。
 func (d *nativeWindow) procDebugOnClose() {
+	if st := d.modal.proc; st != nil {
+		if st.listCancel != nil {
+			st.listCancel()
+		}
+		if st.paramCancel != nil {
+			st.paramCancel()
+		}
+	}
 	d.procDestroyEdits()
 	d.modal.proc = nil
 	d.modal.procLayout = nil

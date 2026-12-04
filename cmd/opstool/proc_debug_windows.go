@@ -10,6 +10,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/twgh/xcgui/wapi"
@@ -35,9 +36,11 @@ type procDebugState struct {
 	listStart   int
 	listLoading bool
 	listErr     string
+	listCancel  context.CancelFunc
 
 	selected     browse.ProcSummary
 	paramRequest uint64
+	paramCancel  context.CancelFunc
 	paramsReady  bool
 	paramsErr    string
 	searchIME    bool
@@ -195,31 +198,34 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 	d.procDebugLoadProcs(st)
 }
 
-// procDebugLoadProcs 在后台拉取过程清单（5s 超时由 workbench 服务保证）。
+// procDebugLoadProcs 在后台解析凭据并读取清单，关闭弹窗时取消。
 func (d *nativeWindow) procDebugLoadProcs(st *procDebugState) {
-	if d.live == nil || st == nil || st.listLoading {
-		return
-	}
-	target, secrets, err := d.procDebugTargetSecrets(st)
-	if err != nil {
-		st.listErr = err.Error()
-		invalidatePopup(d.modal.hwnd, nil)
+	live := d.live
+	if live == nil || st == nil || st.listLoading {
 		return
 	}
 	st.listLoading = true
 	st.listErr = ""
 	invalidatePopup(d.modal.hwnd, nil)
+	assetID := st.assetID
 	req := browse.ProcRequest{Database: st.database, Schema: st.schema}
-	live := d.live
+	ctx, cancel := context.WithTimeout(live.ctx, 5*time.Second)
+	st.listCancel = cancel
 	go func() {
-		procs, lerr := live.ListProcedures(context.Background(), target, secrets, req)
+		defer cancel()
+		target, secrets, err := live.procDebugTarget(ctx, assetID, req.Database, req.Schema)
+		var procs []browse.ProcSummary
+		if err == nil {
+			procs, err = live.ListProcedures(ctx, target, secrets, req)
+		}
 		d.postToUI(func() {
 			if d.modal.kind != modalProcDebug || d.modal.proc != st {
 				return
 			}
+			st.listCancel = nil
 			st.listLoading = false
-			if lerr != nil {
-				st.listErr = lerr.Error()
+			if err != nil {
+				st.listErr = err.Error()
 			} else {
 				st.procs = procs
 				d.procDebugApplyFilter()
@@ -227,24 +233,6 @@ func (d *nativeWindow) procDebugLoadProcs(st *procDebugState) {
 			invalidatePopup(d.modal.hwnd, nil)
 		})
 	}()
-}
-
-func (d *nativeWindow) procDebugTargetSecrets(st *procDebugState) (core.Target, core.Secrets, error) {
-	if d.live == nil || d.live.assets == nil || d.live.creds == nil {
-		return core.Target{}, nil, core.NewError(core.ErrState, "proc.target", "连接服务未就绪", nil)
-	}
-	rec, ok := d.live.assets.Get(core.AssetID(st.assetID))
-	if !ok {
-		return core.Target{}, nil, core.NewError(core.ErrNotFound, "proc.target", "连接不存在", nil)
-	}
-	target := rec.Target()
-	target.Database = firstNonEmpty(st.database, target.Database)
-	target.Schema = st.schema
-	secrets, err := d.live.creds.Resolve(context.Background(), target.CredentialRef)
-	if err != nil {
-		return core.Target{}, nil, err
-	}
-	return target, secrets, nil
 }
 
 // procDebugApplyFilter 依据 filter 计算 filtered 下标。
