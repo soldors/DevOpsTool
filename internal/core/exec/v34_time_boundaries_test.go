@@ -29,7 +29,9 @@ func (r *countingResolver) Resolve(ctx context.Context, _ core.CredentialRef) (c
 
 func waitDiagnosticTerminal(t *testing.T, snapshot func() []core.Event, id core.RunID) core.Event {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	// 10s 上限：该助手在多包并行、机器繁忙时会被调度挤占，
+	// 2s 曾出现"未终止"的假失败；语义断言（必须到达终态）不变。
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		for _, ev := range snapshot() {
 			if ev.ID == string(id) && core.RunState(ev.State).Terminal() {

@@ -507,3 +507,44 @@ func paintTabs(t *testing.T, d *nativeWindow) {
 	d.hits.reset()
 	d.paintSQLSessionTabs(surface.dc, d.layout.sessionBar)
 }
+
+// ---------- 追补：筛选对象弹窗「预览前 100 行」必须按方言生成 ----------
+
+func TestScopeFilterPreviewSQLPerDialect(t *testing.T) {
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.dpi = 96
+	d.app.assets = []asset{
+		{id: "ora1", name: "ora", driver: "oracle"},
+		{id: "ms1", name: "ms", driver: "mssql"},
+		{id: "pg1", name: "pg", driver: "postgres"},
+	}
+	it := scopeFilterItem{name: "biz_visit_info", schema: "IcsHis6", kind: browse.ExplorerTable}
+
+	ora := d.scopeFilterPreviewSQL("ora1", it, "IcsHis6", "IcsHis6")
+	if !strings.Contains(ora, "ROWNUM <= 100") {
+		t.Fatalf("oracle preview missing ROWNUM: %q", ora)
+	}
+	up := strings.ToUpper(ora)
+	if strings.Contains(up, "FETCH FIRST") || strings.Contains(up, "LIMIT ") {
+		t.Fatalf("oracle preview uses non-11g paging: %q", ora)
+	}
+	if strings.HasSuffix(strings.TrimSpace(ora), ";") {
+		t.Fatalf("oracle preview must not end with ';': %q", ora)
+	}
+	if !strings.Contains(ora, `"IcsHis6"."biz_visit_info"`) {
+		t.Fatalf("oracle preview lost qualified identifier: %q", ora)
+	}
+
+	ms := d.scopeFilterPreviewSQL("ms1", it, "dbo", "db")
+	if !strings.Contains(ms, "TOP (100)") {
+		t.Fatalf("mssql preview missing TOP: %q", ms)
+	}
+	pg := d.scopeFilterPreviewSQL("pg1", it, "public", "db")
+	if !strings.Contains(pg, "LIMIT 100") {
+		t.Fatalf("pg preview missing LIMIT: %q", pg)
+	}
+	if strings.Contains(strings.ToUpper(pg), "ROWNUM") {
+		t.Fatalf("pg preview leaked ROWNUM: %q", pg)
+	}
+}

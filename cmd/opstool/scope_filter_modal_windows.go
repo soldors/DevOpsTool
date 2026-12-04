@@ -297,7 +297,23 @@ func (d *nativeWindow) scopeModalChar(wParam uintptr) bool {
 	return true
 }
 
-// scopeFilterPreview 打开「预览前 100 行」草稿（按方言生成，MSSQL→TOP / Oracle→FETCH FIRST）。
+// scopeFilterPreviewSQL 生成"预览前 100 行"的方言化 SQL。
+// 统一走 explorerDialectSelect → sqlident.PreviewSQL，禁止此处再硬编码
+// LIMIT / TOP / OFFSET-FETCH 等旁路分支（Oracle 11g 只认 ROWNUM）。
+func (d *nativeWindow) scopeFilterPreviewSQL(assetID string, it scopeFilterItem, schema, db string) string {
+	s := d.app.currentSession()
+	var node *explorerNode
+	if s != nil && it.nodeID != "" {
+		node = s.explorer.nodes[it.nodeID]
+	}
+	if node == nil {
+		node = &explorerNode{asset: assetID, id: it.nodeID, label: it.name,
+			entry: browse.ExplorerEntry{Kind: it.kind, Name: it.name, Schema: schema, Database: db}}
+	}
+	return explorerDialectSelect(d.app.assetFor(assetID), node, 100)
+}
+
+// scopeFilterPreview 打开「预览前 100 行」草稿（按方言生成：MSSQL→TOP、Oracle→ROWNUM(11g 兼容)、PG/MySQL→LIMIT）。
 func (d *nativeWindow) scopeFilterPreview() {
 	it, ok := d.scopeFilterCurrent()
 	if !ok {
@@ -309,17 +325,7 @@ func (d *nativeWindow) scopeFilterPreview() {
 	}
 	st := d.modal.scopeFilter
 	asset, db, schema, name := st.connID, st.database, it.schema, it.name
-	s := d.app.currentSession()
-	var node *explorerNode
-	if s != nil && it.nodeID != "" {
-		node = s.explorer.nodes[it.nodeID]
-	}
-	if node == nil {
-		node = &explorerNode{asset: asset, id: it.nodeID, label: name,
-			entry: browse.ExplorerEntry{Kind: it.kind, Name: name, Schema: schema, Database: db}}
-	}
-	// 复用对象树「预览前 100 行」的方言化生成器，杜绝 MSSQL/Oracle 上的 LIMIT 语法错误。
-	sqlText := explorerDialectSelect(d.app.assetFor(asset), node, 100)
+	sqlText := d.scopeFilterPreviewSQL(asset, it, schema, db)
 	d.closeModal()
 	d.newExplorerQuery(asset, db, "预览 "+name, sqlText)
 	d.runCurrent()

@@ -58,13 +58,25 @@ func ProbeSQL(dialect string) string {
 }
 
 // PreviewSQL builds a read-only first-N-rows query.
+// PreviewSQL 生成"预览前 N 行"SQL，按方言选择分页语法。
+//
+// Oracle 兼容性：12c 及以上才支持的 OFFSET/FETCH 分页子句在常见的
+// Oracle 11g 上会直接抛 ORA-00933。这里统一改用 ROWNUM 包裹写法，
+// 覆盖 Oracle 11g ~ 23ai 全版本：
+//
+//	SELECT * FROM (SELECT * FROM "SCHEMA"."TABLE") WHERE ROWNUM <= n
+//
+// 且 Oracle 分支不带末尾分号——go-ora 直接下发 `...;` 会触发 ORA-00911。
 func PreviewSQL(dialect, schema, name string, limit int) string {
+	if limit <= 0 {
+		limit = 100
+	}
 	table := QuoteQualified(dialect, schema, name)
 	switch Normalize(dialect) {
 	case MSSQL:
 		return fmt.Sprintf("SELECT TOP (%d) * FROM %s;", limit, table)
 	case Oracle:
-		return fmt.Sprintf("SELECT * FROM (SELECT * FROM %s) WHERE ROWNUM <= %d;", table, limit)
+		return fmt.Sprintf("SELECT * FROM (SELECT * FROM %s) WHERE ROWNUM <= %d", table, limit)
 	default:
 		return fmt.Sprintf("SELECT * FROM %s LIMIT %d;", table, limit)
 	}

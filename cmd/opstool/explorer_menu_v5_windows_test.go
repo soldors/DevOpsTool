@@ -66,7 +66,7 @@ func TestV5MenuItemsPerNode(t *testing.T) {
 	if !menuHasKind(d.explorerMenuItems(s, col), "group-count") {
 		t.Fatal("列菜单缺少按列分组统计")
 	}
-	// 方言：SQL Server TOP / PG LIMIT / Oracle FETCH FIRST。
+	// 方言：SQL Server TOP / PG LIMIT / Oracle ROWNUM（11g 兼容写法）。
 	if sql := explorerDialectSelect(&asset{driver: "mssql"}, table, 100); !strings.Contains(sql, "TOP (100)") {
 		t.Fatalf("mssql=%q", sql)
 	}
