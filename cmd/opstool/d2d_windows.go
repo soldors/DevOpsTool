@@ -1,3 +1,6 @@
+//go:build d2d
+// +build d2d
+
 package main
 
 import (

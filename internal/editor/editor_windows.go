@@ -8,7 +8,6 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/xc"
 	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
 
@@ -334,9 +333,15 @@ func (p *Pane) SetEditorOptions(opt Options) {
 	p.send(sciSetIndent, uintptr(tab), 0)
 }
 
+// rgb 把 RGB 三元组打包成 Win32 COLORREF 值（0x00BBGGRR）。
+// 本包刻意不依赖 xcgui：用纯位运算替代 xc.RGB，语义完全一致（去 Alpha）。
+func rgb(r, g, b byte) uint32 {
+	return uint32(r) | uint32(g)<<8 | uint32(b)<<16
+}
+
 // toColorRef converts 0xRRGGBB/0xAARRGGBB to COLORREF, dropping alpha.
-func toColorRef(rgb uint32) uintptr {
-	return uintptr(xc.RGB(byte(rgb>>16), byte(rgb>>8), byte(rgb)))
+func toColorRef(v uint32) uintptr {
+	return uintptr(rgb(byte(v>>16), byte(v>>8), byte(v)))
 }
 
 // SetAccent applies the active theme accent to caret and selection.
@@ -464,12 +469,12 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	lineNumberFontSize := scintillaPointSize(max(9, size-2), dpi, deviceDPI)
 	p.sendString(sciStyleSetFont, styleDefault, face)
 	p.send(sciStyleSetSizeFractional, styleDefault, editorFontSize)
-	p.send(sciStyleSetFore, styleDefault, uintptr(xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg))))
-	p.send(sciStyleSetBack, styleDefault, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg))))
+	p.send(sciStyleSetFore, styleDefault, uintptr(rgb(byte(fg>>16), byte(fg>>8), byte(fg))))
+	p.send(sciStyleSetBack, styleDefault, uintptr(rgb(byte(bg>>16), byte(bg>>8), byte(bg))))
 	p.send(sciStyleClearAll, 0, 0)
 	p.send(sciStyleSetSizeFractional, styleLineNumber, lineNumberFontSize)
-	p.send(sciStyleSetFore, styleLineNumber, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
-	p.send(sciStyleSetBack, styleLineNumber, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciStyleSetFore, styleLineNumber, uintptr(rgb(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+	p.send(sciStyleSetBack, styleLineNumber, uintptr(rgb(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
 	p.send(sciSetExtraAscent, 0, 0)
 	p.send(sciSetExtraDescent, 0, 0)
 	linePadding := max(0, int((21*dpi+48)/96)-p.send(sciTextHeight, 0, 0))
@@ -486,15 +491,15 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	}
 	p.send(sciSetMarginType, 1, marginTypeBack)
 	p.send(sciSetMarginWidth, 1, 1)
-	p.send(sciSetMarginBackN, 1, uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
+	p.send(sciSetMarginBackN, 1, uintptr(rgb(byte(separator>>16), byte(separator>>8), byte(separator))))
 	p.send(sciSetMarginLeft, 0, uintptr((12*dpi+48)/96))
 	p.send(sciSetMarginRight, 0, uintptr((8*dpi+48)/96))
 	p.send(sciSetScrollWidth, 1, 0)
 	p.send(sciTrackScrollWidth, 1, 0)
-	p.send(sciSetCaretFore, uintptr(xc.RGB(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
-	p.send(sciSetSelBack, 1, uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack))))
-	p.send(sciSetSelFore, 1, uintptr(xc.RGB(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
-	p.send(sciSetCaretLineBack, uintptr(xc.RGB(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
+	p.send(sciSetCaretFore, uintptr(rgb(byte(caret>>16), byte(caret>>8), byte(caret))), 0)
+	p.send(sciSetSelBack, 1, uintptr(rgb(byte(selBack>>16), byte(selBack>>8), byte(selBack))))
+	p.send(sciSetSelFore, 1, uintptr(rgb(byte(selFore>>16), byte(selFore>>8), byte(selFore))))
+	p.send(sciSetCaretLineBack, uintptr(rgb(byte(lineBack>>16), byte(lineBack>>8), byte(lineBack))), 0)
 	p.send(sciShowCaretLine, 1, 0)
 	p.send(sciSetCaretLineVisibleAlways, 1, 0)
 	p.send(sciSetCaretWidth, 2, 0)
@@ -503,50 +508,50 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 	// 注意：绝不能用 0/1 去设"编辑器默认前景/背景"——那会把选区底色刷成
 	// 背景色，导致聚焦时选中文本完全看不到底色（失焦反而可见）。
 	// 默认前景/背景统一走 STYLE_DEFAULT + STYLECLEARALL（见上方 448-452 行）。
-	selBackOpaque := uintptr(xc.RGB(byte(selBack>>16), byte(selBack>>8), byte(selBack))) | 0xFF000000
-	inactiveInk := uintptr(xc.RGB(0x9A, 0xA3, 0xB2)) | 0xFF000000
+	selBackOpaque := uintptr(rgb(byte(selBack>>16), byte(selBack>>8), byte(selBack))) | 0xFF000000
+	inactiveInk := uintptr(rgb(0x9A, 0xA3, 0xB2)) | 0xFF000000
 	if dark {
-		inactiveInk = uintptr(xc.RGB(0x3A, 0x46, 0x5C)) | 0xFF000000
+		inactiveInk = uintptr(rgb(0x3A, 0x46, 0x5C)) | 0xFF000000
 	}
 	p.send(sciSetElementColour, scElementSelectionBack, selBackOpaque)
 	p.send(sciSetElementColour, scElementSelectionInactiveBack, inactiveInk)
 	for style, color := range map[uintptr]uint32{
-		1:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
-		2:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
-		3:  xc.RGB(byte(comment>>16), byte(comment>>8), byte(comment)),
-		4:  xc.RGB(byte(number>>16), byte(number>>8), byte(number)),
-		5:  xc.RGB(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
-		6:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		7:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		8:  xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		10: xc.RGB(byte(operatorColor>>16), byte(operatorColor>>8), byte(operatorColor)),
-		11: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
-		12: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		13: xc.RGB(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
-		14: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
-		15: xc.RGB(byte(fg>>16), byte(fg>>8), byte(fg)),
-		16: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		17: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		34: xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
-		35: xc.RGB(0xd4, 0x45, 0x38),
+		1:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
+		2:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
+		3:  rgb(byte(comment>>16), byte(comment>>8), byte(comment)),
+		4:  rgb(byte(number>>16), byte(number>>8), byte(number)),
+		5:  rgb(byte(keyword>>16), byte(keyword>>8), byte(keyword)),
+		6:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		7:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		8:  rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		10: rgb(byte(operatorColor>>16), byte(operatorColor>>8), byte(operatorColor)),
+		11: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
+		12: rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		13: rgb(byte(strColor>>16), byte(strColor>>8), byte(strColor)),
+		14: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
+		15: rgb(byte(fg>>16), byte(fg>>8), byte(fg)),
+		16: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+		17: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+		34: rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor)),
+		35: rgb(0xd4, 0x45, 0x38),
 	} {
 		p.send(sciStyleSetFore, style, uintptr(color))
 	}
 	// 行号、缩进线、括号匹配与折叠边距：暗色下不再残留白块/白线。
-	p.send(sciStyleSetFore, styleLineNumber, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
-	p.send(sciStyleSetBack, styleLineNumber, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
-	p.send(sciStyleSetFore, styleIndentGuide, uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
-	p.send(sciStyleSetBack, styleIndentGuide, uintptr(xc.RGB(byte(bg>>16), byte(bg>>8), byte(bg))))
-	p.send(sciStyleSetFore, styleBraceLight, uintptr(xc.RGB(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor))))
-	p.send(sciStyleSetFore, styleBraceBad, uintptr(xc.RGB(0xd4, 0x45, 0x38)))
-	p.send(sciSetFoldMarginColour, 1, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
-	p.send(sciSetFoldMarginHiColour, 1, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciStyleSetFore, styleLineNumber, uintptr(rgb(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+	p.send(sciStyleSetBack, styleLineNumber, uintptr(rgb(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciStyleSetFore, styleIndentGuide, uintptr(rgb(byte(separator>>16), byte(separator>>8), byte(separator))))
+	p.send(sciStyleSetBack, styleIndentGuide, uintptr(rgb(byte(bg>>16), byte(bg>>8), byte(bg))))
+	p.send(sciStyleSetFore, styleBraceLight, uintptr(rgb(byte(functionColor>>16), byte(functionColor>>8), byte(functionColor))))
+	p.send(sciStyleSetFore, styleBraceBad, uintptr(rgb(0xd4, 0x45, 0x38)))
+	p.send(sciSetFoldMarginColour, 1, uintptr(rgb(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+	p.send(sciSetFoldMarginHiColour, 1, uintptr(rgb(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
 	for marker := uintptr(markerFolderEnd); marker <= markerFolderOpen; marker++ {
-		p.send(sciSetMarkerFore, marker, uintptr(xc.RGB(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
-		p.send(sciSetMarkerBack, marker, uintptr(xc.RGB(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
+		p.send(sciSetMarkerFore, marker, uintptr(rgb(byte(lineFg>>16), byte(lineFg>>8), byte(lineFg))))
+		p.send(sciSetMarkerBack, marker, uintptr(rgb(byte(lineBg>>16), byte(lineBg>>8), byte(lineBg))))
 	}
 	p.send(sciSetWhitespaceFore, 1,
-		uintptr(xc.RGB(byte(separator>>16), byte(separator>>8), byte(separator))))
+		uintptr(rgb(byte(separator>>16), byte(separator>>8), byte(separator))))
 	// 注释斜体（原型注释为 italic）。
 	for _, style := range []uintptr{1, 2, 3} {
 		p.send(sciStyleSetItalic, style, 1)
