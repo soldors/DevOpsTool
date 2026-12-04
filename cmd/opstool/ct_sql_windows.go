@@ -28,6 +28,8 @@ type ctDDLPlan struct {
 	SingleStatement bool
 	// ApplyBlocked 说明为何不能一键应用（需引导到 SQL 标签审阅）。
 	ApplyBlocked string
+	// HasConflict 表示目标库已存在同名表：绝不默认覆盖。
+	HasConflict bool
 }
 
 // ctPlanSQL 返回预览文本（语句之间空行分隔）。
@@ -161,7 +163,7 @@ func ctBuildPlan(dr *ctDraft) ctDDLPlan {
 	if dr == nil {
 		return ctDDLPlan{Issues: []ctIssue{{Scope: "table", Msg: "草稿不存在"}}}
 	}
-	plan := ctDDLPlan{Target: dr.Target, Table: strings.TrimSpace(dr.TableName)}
+	plan := ctDDLPlan{Target: dr.Target, Table: strings.TrimSpace(dr.TableName), HasConflict: dr.Conflict}
 	plan.Issues = ctValidateDraft(dr)
 	if len(plan.Issues) > 0 {
 		return plan

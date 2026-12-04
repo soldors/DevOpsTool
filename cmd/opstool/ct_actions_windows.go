@@ -853,6 +853,9 @@ func (d *nativeWindow) ctOpenPlanInSQLTab(s *session, noteIssue bool) {
 	if plan.ApplyBlocked != "" {
 		header += "-- " + plan.ApplyBlocked + "\n"
 	}
+	if plan.HasConflict {
+		header += "-- ⚠ 目标库已存在同名表「" + draft.TableName + "」：请改名或先删除旧表；直接执行会失败。\n"
+	}
 	name := draft.TableName
 	if strings.TrimSpace(name) == "" {
 		name = "create_table"

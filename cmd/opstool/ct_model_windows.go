@@ -100,6 +100,8 @@ type ctDraft struct {
 	ScrollY     int32 // 字段表格滚动偏移（物理像素）
 	// ActiveCellColumn 是当前正在编辑的列键（用于高亮），空表示无。
 	ActiveCellColumn string
+	// Conflict 表示目标库已存在同名表（应用/预览时给出的只读标记）。
+	Conflict bool
 
 	// baseline 是"已保存/刚打开"时的指纹，用于未保存草稿确认。
 	baseline [32]byte

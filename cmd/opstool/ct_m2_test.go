@@ -250,14 +250,11 @@ func TestCTCopyFieldsFromCachedTable(t *testing.T) {
 	if !d.ctPicker.open || d.ctPicker.kind != "copy-cols" {
 		t.Fatalf("copy-cols picker not opened: %+v", d.ctPicker)
 	}
-	t.Logf("before pick: kind=%q open=%v items=%v src=%q", d.ctPicker.kind, d.ctPicker.open, d.ctPicker.items, d.ctCopySourceTable)
 	d.ctHandleAction(s, hitRegion{action: act("ct-pick-item", "0", s.id)})
 	d.ctHandleAction(s, hitRegion{action: act("ct-pick-item", "1", s.id)})
-	t.Logf("after pick: checked=%v order=%v defs=%+v", d.ctPicker.checked, d.ctPicker.order,
-		d.ctCachedTableFields(d.ctCopySourceTable, []string{"name", "amount"}))
 	d.ctHandleAction(s, hitRegion{action: act("ct-pick-confirm", "", s.id)})
 	if len(draft.Fields) != 3 {
-		t.Fatalf("copy fields count=%d refs=%v cached=%v", len(draft.Fields), d.ctTableRefs(), d.ctCachedTableColumns("dbo.t_src"))
+		t.Fatalf("copy fields count=%d", len(draft.Fields))
 	}
 	got := draft.Fields[1]
 	if got.Name != "name" || got.Type != "nvarchar" || got.Length != "120" || got.PKOrder != 0 {

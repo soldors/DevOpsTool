@@ -65,6 +65,10 @@ func ctDecideApply(draft *ctDraft, targetErr error) ctApplyDecision {
 	if draft.Target.ReadOnly {
 		return ctApplyDecision{Kind: "sql-tab", Reason: "只读目标：已生成 SQL 草稿，请在具备写权限的环境审阅执行"}
 	}
+	if plan.HasConflict {
+		return ctApplyDecision{Kind: "conflict",
+			Reason: "目标库已存在同名表「" + draft.TableName + "」：不会默认覆盖，请改名或先删除旧表"}
+	}
 	if plan.ApplyBlocked != "" {
 		return ctApplyDecision{Kind: "sql-tab", Reason: plan.ApplyBlocked}
 	}
@@ -77,6 +81,7 @@ func (d *nativeWindow) ctApplyPlan(s *session) {
 	if draft == nil {
 		return
 	}
+	draft.Conflict = d.ctNameConflict(s, draft)
 	plan := ctBuildPlan(draft)
 	decision := ctDecideApply(draft, d.ctTargetStillValid(draft))
 	switch decision.Kind {
@@ -86,11 +91,21 @@ func (d *nativeWindow) ctApplyPlan(s *session) {
 	case "target":
 		d.setToast(decision.Reason)
 		return
+	case "conflict":
+		d.ctOpenPlanInSQLTab(s, true)
+		d.setToast(decision.Reason)
+		return
 	case "sql-tab":
 		if len(plan.Issues) == 0 {
 			d.ctOpenPlanInSQLTab(s, true)
 		}
 		d.setToast(decision.Reason)
+		return
+	}
+	// 权限复核：执行前按当前策略重新判定，不只依赖打开时的冻结值。
+	if d.executionTargetReadOnly(s, draft.Target.ReadOnly) {
+		d.ctOpenPlanInSQLTab(s, true)
+		d.setToast(policyDeniedMessage(d.readOnlyPolicyForSession(s)))
 		return
 	}
 	confirmedSQL := plan.ctPlanSQL()
@@ -113,6 +128,11 @@ func (d *nativeWindow) ctApplyPlan(s *session) {
 				d.setToast("计划在确认后发生变化，请重新审阅")
 				return
 			}
+			// 确认期间目标库可能新增了同名表：执行前最后一道检查，绝不覆盖。
+			if d.ctNameConflict(s, draft) {
+				d.setToast("目标库已出现同名表「" + draft.TableName + "」，已取消执行")
+				return
+			}
 			d.ctExecuteConfirmedPlan(s, draft, again, strings.TrimSpace(value))
 		})
 }
@@ -121,6 +141,10 @@ func (d *nativeWindow) ctApplyPlan(s *session) {
 func (d *nativeWindow) ctExecuteConfirmedPlan(s *session, draft *ctDraft, plan ctDDLPlan, tableName string) {
 	if d.live == nil || d.live.queries == nil {
 		d.setToast("演示模式已生成 SQL 草稿")
+		return
+	}
+	if d.ctNameConflict(s, draft) {
+		d.setToast("目标库已存在同名表「" + draft.TableName + "」，已取消执行")
 		return
 	}
 	sql := plan.ctPlanSQL()
@@ -148,6 +172,52 @@ func (d *nativeWindow) ctExecuteConfirmedPlan(s *session, draft *ctDraft, plan c
 		return
 	}
 	target.maintenance = &maintenanceRun{runID: target.runID, title: "新建表 " + draft.TableName,
-		refresh: draft.Target.NodeID}
+		refresh: d.ctTableCategoryRefreshID(s, draft)}
 	d.setToast("已提交建表：" + draft.TableName)
+}
+
+// ctNameConflict 判断目标库/Schema 下是否已存在同名表（基于已加载的对象树）。
+// 只做保守判断：能确认存在同名表时返回 true，绝不因为"没看到"而误判为冲突。
+func (d *nativeWindow) ctNameConflict(s *session, draft *ctDraft) bool {
+	if s == nil || draft == nil {
+		return false
+	}
+	name := strings.TrimSpace(draft.TableName)
+	if name == "" {
+		return false
+	}
+	for _, n := range s.explorer.nodes {
+		if n == nil || n.entry.Kind != browse.ExplorerTable {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(n.entry.Name), name) {
+			continue
+		}
+		if draft.Target.Schema != "" && n.entry.Schema != "" &&
+			!strings.EqualFold(n.entry.Schema, draft.Target.Schema) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// ctTableCategoryRefreshID 返回目标库/Schema 下「表」分类的节点 id（成功后就刷新它）。
+func (d *nativeWindow) ctTableCategoryRefreshID(s *session, draft *ctDraft) string {
+	if s == nil || draft == nil {
+		return ""
+	}
+	node := s.explorer.nodes[draft.Target.NodeID]
+	if node == nil {
+		return draft.Target.NodeID
+	}
+	if ctIsTableCategory(node) {
+		return node.id
+	}
+	for _, key := range node.children {
+		if child := s.explorer.nodes[key]; ctIsTableCategory(child) {
+			return child.id
+		}
+	}
+	return draft.Target.NodeID
 }
