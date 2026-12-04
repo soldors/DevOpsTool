@@ -195,9 +195,17 @@ func TestExplorerEmptyTopAndBottomControls(t *testing.T) {
 	if root.open {
 		t.Fatal("context menu did not close the connection tree")
 	}
+	// 新交互：单击行只选中，不展开；展开走箭头（explorer-toggle）。
 	d.explorerAction(act("explorer-node", root.id, -1))
+	if root.open {
+		t.Fatal("single click must not expand the tree row")
+	}
+	if d.emptyExplorer.explorer.selected != root.id {
+		t.Fatal("single click must select the row")
+	}
+	d.explorerAction(act("explorer-toggle", root.id, -1))
 	if !root.open {
-		t.Fatal("node action did not reopen the loaded root")
+		t.Fatal("arrow action did not reopen the loaded root")
 	}
 	d.explorerAction(act("explorer-tab", "收藏", -1))
 	if d.emptyExplorer.explorer.tab != v4TabFavorites {

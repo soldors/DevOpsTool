@@ -974,7 +974,13 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 			latColor = pal.Accent
 		}
 		p.textCenter(dc, pill, p.status, latColor, latency)
+		// 行主体：单击仅选中（不展开）；左侧箭头单独负责展开/折叠。
 		d.hits.addFocus(connR, act("explorer-select-conn", row.assetID, s.id), row.label)
+		// 箭头热区后加入 -> 命中优先级高于行主体；不小于 20×20 逻辑像素。
+		arrowH := max32(px(20), min32(connR.Bottom-connR.Top, px(24)))
+		arrowW := max32(px(20), px(22))
+		d.hits.addFocus(box(connR.Left+px(2), row.y+(row.h-arrowH)/2, arrowW, arrowH),
+			act("explorer-toggle-conn", row.assetID, s.id), row.label+" 展开/折叠")
 		d.hits.addFocus(box(connR.Right-px(22), connR.Top, px(22), connR.Bottom-connR.Top),
 			d.explorerHit(s, "explorer-menu", explorerRootID(row.assetID)), row.label+" 菜单")
 		return
@@ -1033,12 +1039,15 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 	}
 
 	if row.nodeID != "" {
-		// 行主体：选择/展开；折叠箭头单独触发展开。
-		// 整行单击 = 选中并展开/折叠（与旧交互一致）；左侧箭头单独可点。
+		// 行主体：单击仅选中 + 上下文/Inspector，不展开、不发远程请求。
 		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
 		d.hits.addFocus(rowR, bodyAction, row.label)
 		if row.expandable {
-			d.hits.addFocus(box(rowR.Left, row.y, px(24), row.h), bodyAction, row.label+" 展开")
+			// 左侧箭头独立命中区（后加入 -> 优先于行主体），不小于 20×20。
+			arrowH := max32(px(20), min32(rowR.Bottom-rowR.Top, px(24)))
+			arrowW := max32(px(20), px(22))
+			d.hits.addFocus(box(rowR.Left, row.y+(row.h-arrowH)/2, arrowW, arrowH),
+				d.explorerHit(s, "explorer-toggle", row.nodeID), row.label+" 展开/折叠")
 		}
 		d.hits.addFocus(box(rowR.Right-px(22), row.y, px(22), row.h), d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")
 	}

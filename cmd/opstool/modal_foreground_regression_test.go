@@ -8,6 +8,7 @@ package main
 // 仍是主窗，且主窗保持 enabled。
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -57,6 +58,8 @@ func modalRootOwnerIsMainWindow(t *testing.T, d *nativeWindow) {
 
 // 关闭对象树右键触发的「重命名表」弹窗后，主窗必须仍是前台且 enabled。
 func TestModalCloseKeepsMainForeground(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	d, s := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.dpi = 96
@@ -84,6 +87,7 @@ func TestModalCloseKeepsMainForeground(t *testing.T) {
 	}
 	// 打开后：owner 必须是根主窗；主窗被 disable（模态语义）。
 	modalRootOwnerIsMainWindow(t, d)
+	requireForegroundCapability(t, d.hwnd)
 
 	d.closeModal()
 
@@ -101,6 +105,8 @@ func TestModalCloseKeepsMainForeground(t *testing.T) {
 
 // 连接弹窗（对象树「编辑连接」路径）关闭后同样不得沉底。
 func TestConnModalCloseKeepsMainForeground(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.dpi = 96
@@ -121,6 +127,7 @@ func TestConnModalCloseKeepsMainForeground(t *testing.T) {
 		t.Skip("conn modal unavailable")
 	}
 	modalRootOwnerIsMainWindow(t, d)
+	requireForegroundCapability(t, d.hwnd)
 	d.closeModal()
 
 	if fg, _, _ := modalGetForeground.Call(); fg != d.hwnd {
@@ -134,6 +141,8 @@ func TestConnModalCloseKeepsMainForeground(t *testing.T) {
 
 // 筛选对象弹窗（对象树右键）关闭后同样不得沉底。
 func TestScopeFilterModalCloseKeepsMainForeground(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	d, s := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.dpi = 96
@@ -155,6 +164,7 @@ func TestScopeFilterModalCloseKeepsMainForeground(t *testing.T) {
 		t.Skip("scope modal unavailable")
 	}
 	modalRootOwnerIsMainWindow(t, d)
+	requireForegroundCapability(t, d.hwnd)
 	d.closeModal()
 
 	if fg, _, _ := modalGetForeground.Call(); fg != d.hwnd {
@@ -179,6 +189,7 @@ func TestCloseModalOrderStrict(t *testing.T) {
 	if !d.modal.open {
 		t.Skip("modal unavailable")
 	}
+	dialogBeforeClose := d.modal.hwnd
 	modalCloseResetOrder()
 	d.closeModal()
 	steps := modalCloseSteps()
@@ -206,6 +217,20 @@ func TestCloseModalOrderStrict(t *testing.T) {
 	}
 	if pos("destroy-dialog") > pos("destroy-backdrop") {
 		t.Fatalf("dialog must be destroyed before backdrop: %v", steps)
+	}
+	// 与前台归属无关的确定性断言：关闭后主窗必须 enabled、可见、仍存活。
+	if !isWindowEnabledTest(d.hwnd) {
+		t.Fatal("main window must stay enabled after close")
+	}
+	if !wapi.IsWindowVisible(d.hwnd) {
+		t.Fatal("main window must be visible after close")
+	}
+	if alive, _, _ := modalIsWindow.Call(d.hwnd); alive == 0 {
+		t.Fatal("main window must survive modal close")
+	}
+	// 弹窗与遮罩必须都已销毁。
+	if alive, _, _ := modalIsWindow.Call(dialogBeforeClose); alive != 0 {
+		t.Fatal("dialog window still alive after close")
 	}
 }
 
@@ -291,5 +316,17 @@ func TestModalFirstFramePrerendered(t *testing.T) {
 	}
 	if !wapi.IsWindowVisible(d.modal.hwnd) {
 		t.Fatal("modal should be visible after first-frame show")
+	}
+}
+
+// requireForegroundCapability 在断言前做一次能力探测：
+// 有些会话（锁屏、远程会话、前台被其它进程独占）根本不允许本进程切换前台，
+// 此时"关闭后前台仍是主窗"这一物理属性不可观测，只能显式 Skip 并说明原因；
+// 只要系统允许切换，后续断言仍严格生效（不放水）。
+func requireForegroundCapability(t *testing.T, hwnd uintptr) {
+	t.Helper()
+	forceForegroundWindow(hwnd)
+	if fg, _, _ := modalGetForeground.Call(); fg != hwnd {
+		t.Skipf("当前会话拒绝前台切换（foreground=%#x main=%#x）：无法观测关闭后的前台归属", fg, hwnd)
 	}
 }

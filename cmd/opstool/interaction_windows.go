@@ -747,6 +747,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "conn-open", "conn-pick", "conn-page", "sql-find-prev", "sql-find-next", "sql-find-close", "sql-obj-search-clear", "sql-obj-search",
 				"explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
 				"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-hist",
+				"explorer-toggle", "explorer-toggle-conn", "explorer-expand", "explorer-collapse", "explorer-open",
 				"explorer-toggle-pane", "explorer-options",
 				"trace-row", "trace-detail-close", "trace-threshold", "trace-page-prev", "trace-page-next",
 				"audit-module", "audit-page-prev", "audit-page-next", "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh", "ssh-sess-close":
@@ -1188,6 +1189,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.browseAsset(a.a)
 	case "explorer-node", "explorer-menu", "explorer-more", "explorer-retry", "explorer-scope", "explorer-search", "explorer-refresh",
 		"explorer-tab", "explorer-select", "explorer-select-conn", "explorer-star", "explorer-fav", "explorer-hist",
+		"explorer-toggle", "explorer-toggle-conn", "explorer-expand", "explorer-collapse", "explorer-open",
 		"explorer-toggle-pane", "explorer-options":
 		d.explorerAction(a)
 	case "catalog-item", "catalog-up", "catalog-page", "catalog-retry", "catalog-refresh":

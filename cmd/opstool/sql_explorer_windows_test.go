@@ -93,12 +93,13 @@ func TestSQLExplorerSidebarPagingSearchAndIsolation(t *testing.T) {
 		t.Fatal("expanding another connection replaced the first branch")
 	}
 	dispatch := func(kind, key string) { d.dispatch(d.explorerHit(s, kind, key)) }
-	dispatch("explorer-node", second.children[0])
+	// 新交互：展开走左侧箭头（explorer-toggle）；单击只选中。
+	dispatch("explorer-toggle", second.children[0])
 	wait()
 	database := s.explorer.nodes[second.children[0]]
-	dispatch("explorer-node", database.children[0])
+	dispatch("explorer-toggle", database.children[0])
 	schema := s.explorer.nodes[database.children[0]]
-	dispatch("explorer-node", schema.children[0])
+	dispatch("explorer-toggle", schema.children[0])
 	wait()
 	tables := s.explorer.nodes[schema.children[0]]
 	if len(tables.children) != explorerPageSize || !tables.more {

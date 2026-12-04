@@ -116,6 +116,64 @@ func (d *nativeWindow) hasSQLExplorer() bool {
 	return d.live != nil && d.live.assets != nil && d.live.catalog != nil
 }
 
+// explorerConnIdentity 返回连接行需要的显示名与默认库；优先 live 存储，
+// 无 live 工作台（单测/空态）时退回 app 资产表。
+func (d *nativeWindow) explorerConnIdentity(assetID string) (name, database string, ok bool) {
+	if d.live != nil && d.live.assets != nil {
+		if record, found := d.live.assets.Get(core.AssetID(assetID)); found {
+			if record.Driver != core.DriverPostgres && record.Driver != core.DriverMSSQL &&
+				record.Driver != core.DriverMySQL && record.Driver != core.DriverOracle {
+				return "", "", false
+			}
+			return record.Name, record.Database, true
+		}
+	}
+	if ast := d.app.assetFor(assetID); ast != nil {
+		return ast.name, ast.db, true
+	}
+	return "", "", false
+}
+
+// explorerSelectAsset 单击连接行：只更新选中态/浏览上下文/Inspector，不展开、不请求目录。
+func (d *nativeWindow) explorerSelectAsset(s *session, assetID string) {
+	if s == nil || assetID == "" {
+		return
+	}
+	name, database, ok := d.explorerConnIdentity(assetID)
+	if !ok {
+		return
+	}
+	e := s.explorerState()
+	rootID := explorerRootID(assetID)
+	root := e.nodes[rootID]
+	if root == nil {
+		root = &explorerNode{id: rootID, asset: assetID, label: name,
+			request: browse.ExplorerRequest{Kind: browse.ExplorerDatabase}}
+		e.nodes[rootID] = root
+	}
+	s.browse = assetID
+	d.explorerSelectedNode = tabContext{ConnID: assetID, Database: database, Schema: ""}
+	e.selected = rootID
+	d.followInspectorNode(s, root)
+	d.invalidate()
+}
+
+// explorerToggleAsset 单击连接行箭头 / 双击连接行：选中并展开或折叠。
+func (d *nativeWindow) explorerToggleAsset(s *session, assetID string) {
+	before := ""
+	if e := s.explorerState(); e != nil {
+		before = e.selected
+	}
+	d.explorerSelectAsset(s, assetID)
+	// 选中逻辑可能创建根节点；折叠状态以根节点为准。
+	root := s.explorerState().nodes[explorerRootID(assetID)]
+	if root == nil {
+		return
+	}
+	_ = before
+	d.toggleExplorerNode(s, root)
+}
+
 func (d *nativeWindow) explorerAsset(s *session, assetID string) {
 	record, ok := d.live.assets.Get(core.AssetID(assetID))
 	if !ok || (record.Driver != core.DriverPostgres && record.Driver != core.DriverMSSQL &&
@@ -713,4 +771,3 @@ func (d *nativeWindow) continueExplorerRefresh(s *session) {
 func (d *nativeWindow) explorerHit(s *session, kind, key string) action {
 	return act(kind, key, s.id)
 }
-

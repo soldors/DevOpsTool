@@ -364,7 +364,13 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 			latColor = pal.Accent
 		}
 		p.textCenter(dc, pill, p.status, latColor, latency)
+		// 行主体：单击仅选中（不展开）；左侧箭头单独负责展开/折叠。
 		d.hits.addFocus(rowR, act("explorer-select-conn", row.assetID, s.id), row.label)
+		// 箭头热区后加入 -> 命中优先级高于行主体；不小于 20×20 逻辑像素。
+		arrowH := max32(px(20), min32(rowR.Bottom-rowR.Top, px(24)))
+		arrowW := max32(px(20), px(22))
+		d.hits.addFocus(box(rowR.Left+px(2), rowR.Top+(rowR.Bottom-rowR.Top-arrowH)/2, arrowW, arrowH),
+			act("explorer-toggle-conn", row.assetID, s.id), row.label+" 展开/折叠")
 		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
 			d.explorerHit(s, "explorer-menu", explorerRootID(row.assetID)), row.label+" 菜单")
 		return
@@ -421,11 +427,15 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	}
 
 	if row.nodeID != "" {
+		// 行主体：单击仅选中 + 上下文/Inspector，不展开、不发远程目录请求。
 		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
 		d.hits.addFocus(rowR, bodyAction, row.label)
 		if row.expandable {
-			chevR := box(rowR.Left, rowR.Top, px(24), rowR.Bottom-rowR.Top)
-			d.hits.addFocus(chevR, bodyAction, row.label+" 展开")
+			// 左侧箭头独立命中区（后加入 -> 优先于行主体），不小于 20×20。
+			arrowH := max32(px(20), min32(rowR.Bottom-rowR.Top, px(24)))
+			arrowW := max32(px(20), px(22))
+			d.hits.addFocus(box(rowR.Left, rowR.Top+(rowR.Bottom-rowR.Top-arrowH)/2, arrowW, arrowH),
+				d.explorerHit(s, "explorer-toggle", row.nodeID), row.label+" 展开/折叠")
 		}
 		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
 			d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")

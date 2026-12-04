@@ -80,22 +80,40 @@ func (d *nativeWindow) explorerAction(a action) {
 			return
 		}
 		if n := sess.explorer.nodes[a.a]; n != nil {
-			// 折叠只改变 open 状态；不得改写空态默认库/标签上下文。
-			collapsing := a.kind == "explorer-collapse" ||
-				(a.kind == "explorer-node" && n.open && (n.request.Kind != "" || len(n.children) > 0))
-			if !collapsing {
+			switch a.kind {
+			case "explorer-toggle", "explorer-expand", "explorer-collapse":
+				// 单击箭头：展开/折叠，并同步选中（空态不得改写执行上下文）。
+				sess.explorer.selected = n.id
+				d.followInspectorNode(sess, n)
+				switch a.kind {
+				case "explorer-expand":
+					if !n.open {
+						d.toggleExplorerNode(sess, n)
+					}
+				case "explorer-collapse":
+					if n.open {
+						d.toggleExplorerNode(sess, n)
+					}
+				default:
+					d.toggleExplorerNode(sess, n)
+				}
+			case "explorer-open":
+				// 双击容器展开/折叠；关系节点在空态只选中（无标签可写结果）。
+				sess.explorer.selected = n.id
+				d.followInspectorNode(sess, n)
+				if explorerExpandable(n) && !explorerIsRelation(n) {
+					d.toggleExplorerNode(sess, n)
+				} else if explorerIsRelation(n) {
+					d.inspectExplorerRelation(sess, n, false)
+				}
+			default:
+				// 单击行：仅选中 + 上下文/Inspector，不展开、不发远程请求。
 				sess.explorer.selected = n.id
 				d.rememberNodeContext(sess, n)
-			}
-			if a.kind == "explorer-node" || a.kind == "explorer-select" {
 				d.followInspectorNode(sess, n)
 			}
-			if a.kind == "explorer-node" || a.kind == "explorer-open" ||
-				a.kind == "explorer-expand" || a.kind == "explorer-collapse" {
-				d.toggleExplorerNode(sess, n)
-			}
-		} else if a.kind == "explorer-select-conn" && a.a != "" {
-			// 空态独立建连：与有标签时一致，异步连接并展开数据库列表。
+		} else if a.kind == "explorer-select-conn" || a.kind == "explorer-toggle-conn" {
+			// 空态独立建连：单击连接行只选中；箭头/双击才连接并展开数据库列表。
 			ast := d.app.assetFor(a.a)
 			db := ""
 			if ast != nil {
@@ -115,10 +133,12 @@ func (d *nativeWindow) explorerAction(a action) {
 			sess.explorer.selected = rootID
 			d.explorerSelectedNode = tabContext{ConnID: a.a, Database: db}
 			d.followInspectorNode(sess, root)
-			if d.live == nil {
-				root.open = true
-			} else {
-				d.toggleExplorerNode(sess, root)
+			if a.kind == "explorer-toggle-conn" {
+				if d.live == nil {
+					root.open = !root.open
+				} else {
+					d.toggleExplorerNode(sess, root)
+				}
 			}
 		}
 		if a.kind == "explorer-toggle-pane" {
@@ -165,7 +185,12 @@ func (d *nativeWindow) explorerAction(a action) {
 		d.v4SetTab(s, a.a)
 		return
 	case "explorer-select-conn":
-		d.explorerAsset(s, a.a)
+		// 单击连接行文字区：仅选中（不展开、不发目录请求）。
+		d.explorerSelectAsset(s, a.a)
+		return
+	case "explorer-toggle-conn":
+		// 单击连接行左侧箭头：展开/折叠。
+		d.explorerToggleAsset(s, a.a)
 		return
 	case "explorer-select":
 		d.v4SelectNode(s, a.a)
@@ -253,27 +278,22 @@ func (d *nativeWindow) explorerAction(a action) {
 	}
 	switch a.kind {
 	case "explorer-node":
-		// 任何节点点击都先更新选中上下文（连接/库/Schema），再决定展开/预览。
-		if !collapsing {
-			d.v4SelectNode(s, a.a)
+		// 单击行文字区：只选中 + 上下文/Inspector，不展开、不发远程目录请求。
+		d.explorerSelectNodeRow(s, n)
+	case "explorer-toggle":
+		// 单击左侧小箭头：展开或折叠（无子节点时退化为选中）。
+		if explorerExpandable(n) {
+			d.explorerToggleNodeRow(s, n)
 		} else {
-			d.followInspectorNode(s, n)
-		}
-		if explorerIsRelation(n) && !d.app.inspector {
-			d.inspectExplorerRelation(s, n, false)
-		}
-		if n.request.Kind != "" || len(n.children) > 0 {
-			d.toggleExplorerNode(s, n)
-		} else {
-			d.invalidate()
+			d.explorerSelectNodeRow(s, n)
 		}
 	case "explorer-expand":
-		if !n.open && (n.request.Kind != "" || len(n.children) > 0) {
-			d.toggleExplorerNode(s, n)
+		if !n.open && explorerExpandable(n) {
+			d.explorerToggleNodeRow(s, n)
 		}
 	case "explorer-collapse":
 		if n.open {
-			d.toggleExplorerNode(s, n)
+			d.explorerToggleNodeRow(s, n)
 		} else if parent := s.explorer.nodes[n.parent]; parent != nil && parent.open {
 			s.explorer.selected = parent.id
 			d.focusAfterPaint = d.explorerHit(s, "explorer-node", parent.id)
@@ -839,15 +859,23 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 		}
 		return false
 	}
-	if h.action.n != s.id || (h.action.kind != "explorer-node" && h.action.kind != "explorer-menu") {
+	switch h.action.kind {
+	case "explorer-node", "explorer-menu", "explorer-select-conn":
+	default:
 		return false
 	}
-	// 左键双击才到达这里：打开节点（关系节点生成只读预览），并让随后的
-	// WM_LBUTTONUP 只吞掉第二次抬起，避免重复触发。
-	if h.action.kind == "explorer-node" {
-		d.explorerDoubleClick = true
-		d.explorerAction(d.explorerHit(s, "explorer-open", h.action.a))
+	if h.action.n != s.id && h.action.kind != "explorer-select-conn" {
+		return false
 	}
+	// 左键双击才到达这里：容器行展开/折叠，数据/代码对象执行默认打开，
+	// 并让随后的 WM_LBUTTONUP 只吞掉第二次抬起，避免重复触发。
+	// 箭头热区是独立 action（explorer-toggle*），不会走到这里重复切换。
+	d.explorerDoubleClick = true
+	if h.action.kind == "explorer-select-conn" {
+		d.explorerAction(act("explorer-toggle-conn", h.action.a, s.id))
+		return true
+	}
+	d.explorerAction(d.explorerHit(s, "explorer-open", h.action.a))
 	return true
 }
 
@@ -884,23 +912,66 @@ func (d *nativeWindow) explorerKey(key uintptr) bool {
 		}
 		return true
 	}
-	if a.n != s.id || a.kind != "explorer-node" {
+	if a.n != s.id && a.kind != "explorer-select-conn" {
+		return false
+	}
+	return d.explorerTreeKey(s, a, key, showMenu)
+}
+
+// explorerTreeKey 是对象树键盘语义的单一实现（→ 展开 / ← 折叠 / Enter 打开或折叠）。
+func (d *nativeWindow) explorerTreeKey(s *session, a action, key uintptr, showMenu bool) bool {
+	if s == nil {
+		return false
+	}
+	if a.kind == "explorer-select-conn" {
+		// 连接行：→ 展开、← 折叠、Enter 展开/折叠、Apps 菜单。
+		root := s.explorer.nodes[explorerRootID(a.a)]
+		if root == nil {
+			return false
+		}
+		switch key {
+		case vkRight:
+			if !root.open {
+				d.explorerToggleAsset(s, a.a)
+			}
+		case vkLeft:
+			if root.open {
+				d.explorerToggleAsset(s, a.a)
+			}
+		case vkReturn:
+			d.explorerToggleAsset(s, a.a)
+		case 0x5D:
+			d.showExplorerMenu(s, root, a, nil)
+		default:
+			return false
+		}
+		return true
+	}
+	if a.kind != "explorer-node" {
+		return false
+	}
+	n := s.explorer.nodes[a.a]
+	if n == nil {
 		return false
 	}
 	switch {
 	case showMenu:
-		if n := s.explorer.nodes[a.a]; n != nil {
-			d.showExplorerMenu(s, n, a, nil)
-		}
+		d.showExplorerMenu(s, n, a, nil)
 	case key == vkLeft:
-		a.kind = "explorer-collapse"
-		d.explorerAction(a)
+		if n.open {
+			d.explorerToggleNodeRow(s, n)
+		}
 	case key == vkRight:
-		a.kind = "explorer-expand"
-		d.explorerAction(a)
-	case key == vkReturn && shiftDown() && !ctrlDown():
-		a.kind = "explorer-open"
-		d.explorerAction(a)
+		if !n.open && explorerExpandable(n) {
+			d.explorerToggleNodeRow(s, n)
+		}
+	case key == vkReturn:
+		// Enter：容器展开/折叠，数据与代码对象执行默认打开。
+		if explorerExpandable(n) && !explorerIsRelation(n) && !explorerIsRoutine(n) {
+			d.explorerToggleNodeRow(s, n)
+		} else {
+			d.explorerOpenNode(s, n)
+		}
 	default:
 		return false
 	}
@@ -1026,11 +1097,16 @@ func (d *nativeWindow) explorerOpenNode(s *session, n *explorerNode) {
 		return
 	}
 	switch {
-	case n.request.Kind != "" || n.entry.Kind == browse.ExplorerDatabase || n.entry.Kind == browse.ExplorerSchema:
-		// 库 / Schema / 分类：双击只展开或折叠，不弹详情。
-		d.toggleExplorerNode(s, n)
 	case explorerIsRelation(n):
+		// 数据/代码对象（表/视图/分区/过程/函数）：双击执行默认打开动作，
+		// 不顺带展开或折叠其子节点（列/索引/外键）。
 		d.explorerCommand(s, n, "open")
+	case explorerIsRoutine(n):
+		// 过程/函数/触发器：查看源码/DDL（加载定义），同样不展开子节点。
+		d.explorerCommand(s, n, "source")
+	case n.request.Kind != "" || n.entry.Kind == browse.ExplorerDatabase || n.entry.Kind == browse.ExplorerSchema:
+		// 连接 / 库 / Schema / 分类文件夹：双击只展开或折叠，不弹详情。
+		d.toggleExplorerNode(s, n)
 	case n.entry.Kind != "":
 		d.explorerCommand(s, n, "details")
 	default:
@@ -1038,4 +1114,52 @@ func (d *nativeWindow) explorerOpenNode(s *session, n *explorerNode) {
 		// 需要详情时走右键菜单或工具栏。
 		d.invalidate()
 	}
+}
+
+// explorerIsRoutine 判断是否为存储过程/函数等代码对象。
+func explorerIsRoutine(n *explorerNode) bool {
+	if n == nil {
+		return false
+	}
+	switch n.entry.Kind {
+	case browse.ExplorerProcedure, browse.ExplorerFunction, browse.ExplorerTrigger:
+		return true
+	}
+	return false
+}
+
+// explorerExpandable 判断节点是否有可展开内容（远程分类或已加载子节点）。
+func explorerExpandable(n *explorerNode) bool {
+	return n != nil && (n.request.Kind != "" || len(n.children) > 0 ||
+		n.entry.Kind == browse.ExplorerDatabase || n.entry.Kind == browse.ExplorerSchema)
+}
+
+// explorerSelectNodeRow 单击行文字区：仅选中并联动上下文/Inspector。
+// 不展开、不折叠、不触发远程目录请求（树控件通用交互）。
+func (d *nativeWindow) explorerSelectNodeRow(s *session, n *explorerNode) {
+	if s == nil || n == nil {
+		return
+	}
+	if n.id == explorerSearchID {
+		return
+	}
+	s.explorer.selected = n.id
+	if n.asset != "" {
+		s.browse = n.asset
+	}
+	d.rememberNodeContext(s, n)
+	d.followInspectorNode(s, n)
+	if explorerIsRelation(n) && !d.app.inspector {
+		d.inspectExplorerRelation(s, n, false)
+	}
+	d.invalidate()
+}
+
+// explorerToggleNodeRow 单击左侧箭头（或双击容器行）：同步选中并展开/折叠。
+func (d *nativeWindow) explorerToggleNodeRow(s *session, n *explorerNode) {
+	if s == nil || n == nil {
+		return
+	}
+	d.explorerSelectNodeRow(s, n)
+	d.toggleExplorerNode(s, n)
 }

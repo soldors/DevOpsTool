@@ -201,7 +201,8 @@ func TestExplorerMSSQLAssetExpand(t *testing.T) {
 	if root == nil || !root.open || len(root.children) == 0 {
 		t.Fatalf("mssql root not expanded: %+v", root)
 	}
-	d.dispatch(d.explorerHit(s, "explorer-node", root.children[0]))
+	// 新交互：单击只选中，展开走左侧箭头（explorer-toggle）。
+	d.dispatch(d.explorerHit(s, "explorer-toggle", root.children[0]))
 	wait()
 	if db := s.explorer.nodes[root.children[0]]; db == nil || len(db.children) == 0 {
 		t.Fatalf("database children missing")
@@ -331,7 +332,8 @@ func TestExplorerShot(t *testing.T) {
 			d.dispatch(act("browse", "ms", 0))
 			wait()
 			root := s.explorer.nodes[explorerRootID("ms")]
-			d.dispatch(d.explorerHit(s, "explorer-node", root.children[0])) // Sales
+			// 新交互：单击只选中，展开走左侧箭头（explorer-toggle）。
+			d.dispatch(d.explorerHit(s, "explorer-toggle", root.children[0])) // Sales
 			wait()
 			db := s.explorer.nodes[root.children[0]]
 			if len(db.children) == 0 {
