@@ -27,14 +27,20 @@ type procDebugState struct {
 	dialect  string // core.Driver 字符串
 	assetID  string
 
-	procs       []browse.ProcSummary // 全量清单
-	filtered    []int                // 过滤后的下标
+	procs       []browse.ProcSummary
+	filtered    []int // 下标指向 procs
 	filter      string
-	filterFocus bool
 	listOpen    bool
-	listSel     int // filtered 下标
-	loading     bool
-	loadErr     string
+	listSel     int // 高亮项在 filtered 中的下标
+	listStart   int
+	listLoading bool
+	listErr     string
+
+	selected     browse.ProcSummary
+	paramRequest uint64
+	paramsReady  bool
+	paramsErr    string
+	searchIME    bool
 
 	params     []browse.ProcParam
 	values     map[string]string // 参数名 -> 用户填值
@@ -43,10 +49,8 @@ type procDebugState struct {
 	previewErr string
 	status     string
 
-	policy  EffectiveReadOnlyPolicy
-	busy    bool
-	scrollY int32
-	curKey  string
+	policy EffectiveReadOnlyPolicy
+	curKey string
 
 	// 会话内参数记忆：键 = conn|db|schema|pkg|proc，值 = 该过程上次填值。
 	remembered map[string]map[string]string
@@ -170,10 +174,11 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 		hwnd: hwnd, backdrop: backdrop, width: width, height: height, open: true,
 		kind: modalProcDebug, title: "执行存储过程", pressed: -1, hover: -1, proc: st,
 	}
-	d.procBuildEdits()
-	// 首帧前把原生 EDIT 摆到参数行真实位置（否则全部堆在左上角）。
-	d.procLayoutEdits()
 	modalOwners.Store(hwnd, d)
+	d.procBuildSearch()
+	d.procBuildEdits()
+	d.procDebugApplyFilter()
+	d.procLayoutEdits()
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
 	if backdrop != 0 {
@@ -182,33 +187,39 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 	d.showModalFirstFrame(hwnd, x, y, d.modal.width, d.modal.height, func(dc uintptr) {
 		d.paintModal(dc)
 	})
-	d.procShowEdits()
 	wapi.SetForegroundWindow(hwnd)
+	if d.modal.edit != 0 {
+		wapi.SetFocus(d.modal.edit)
+	}
 	// 异步拉取清单。
 	d.procDebugLoadProcs(st)
 }
 
 // procDebugLoadProcs 在后台拉取过程清单（5s 超时由 workbench 服务保证）。
 func (d *nativeWindow) procDebugLoadProcs(st *procDebugState) {
-	if d.live == nil || st == nil {
+	if d.live == nil || st == nil || st.listLoading {
 		return
 	}
 	target, secrets, err := d.procDebugTargetSecrets(st)
 	if err != nil {
-		st.loadErr = err.Error()
+		st.listErr = err.Error()
+		invalidatePopup(d.modal.hwnd, nil)
 		return
 	}
-	st.loading = true
+	st.listLoading = true
+	st.listErr = ""
+	invalidatePopup(d.modal.hwnd, nil)
 	req := browse.ProcRequest{Database: st.database, Schema: st.schema}
+	live := d.live
 	go func() {
-		procs, lerr := d.live.ListProcedures(context.Background(), target, secrets, req)
+		procs, lerr := live.ListProcedures(context.Background(), target, secrets, req)
 		d.postToUI(func() {
 			if d.modal.kind != modalProcDebug || d.modal.proc != st {
 				return
 			}
-			st.loading = false
+			st.listLoading = false
 			if lerr != nil {
-				st.loadErr = lerr.Error()
+				st.listErr = lerr.Error()
 			} else {
 				st.procs = procs
 				d.procDebugApplyFilter()
@@ -254,8 +265,10 @@ func (d *nativeWindow) procDebugApplyFilter() {
 		return strings.ToLower(st.procs[idx[a]].Display()) < strings.ToLower(st.procs[idx[b]].Display())
 	})
 	st.filtered = idx
-	if st.listSel >= len(idx) {
-		st.listSel = len(idx) - 1
+	st.listStart = 0
+	st.listSel = -1
+	if len(idx) > 0 {
+		st.listSel = 0
 	}
 }
 
@@ -279,8 +292,8 @@ func fuzzyMatchProc(needle, hay string) bool {
 
 // procDebugCurrent 返回当前选中过程。
 func (d *nativeWindow) procDebugCurrent(st *procDebugState) (browse.ProcSummary, bool) {
-	if st == nil || st.listSel < 0 || st.listSel >= len(st.filtered) {
+	if st == nil || st.selected.Name == "" {
 		return browse.ProcSummary{}, false
 	}
-	return st.procs[st.filtered[st.listSel]], true
+	return st.selected, true
 }

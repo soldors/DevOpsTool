@@ -1069,6 +1069,10 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case 0x020A: // WM_MOUSEWHEEL：向导预览/搜索结果滚动
+		if d != nil && d.modal.open && d.modal.kind == modalProcDebug {
+			d.procModalWheel(int32(int16(wParam >> 16)))
+			return 0
+		}
 		if d != nil && d.modal.open && d.modal.kind == modalConn {
 			if d.modal.connScroll.Visible {
 				delta := int32(int16(uint16(wParam >> 16)))
@@ -1139,6 +1143,10 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 	case 0x0111: // WM_COMMAND：原生 EDIT 的 EN_CHANGE 通知
+		if d != nil && d.modal.kind == modalProcDebug && lParam != 0 && uint32(wParam>>16) == 0x0300 {
+			d.procModalEditChanged(lParam)
+			return 0
+		}
 		if d != nil && d.modal.kind == modalScopeFilter {
 			if uint32(wParam>>16) == 0x0300 && uint32(wParam&0xFFFF) == scopeFilterEditID {
 				d.scopeFilterSyncFromEdit()
@@ -1148,12 +1156,6 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case 0x0300: // WM_CHAR
 		if d != nil && d.modal.kind == modalScopeFilter {
 			if d.scopeModalChar(wParam) {
-				return 0
-			}
-			return 0
-		}
-		if d != nil && d.modal.kind == modalProcDebug {
-			if d.procModalChar(wParam) {
 				return 0
 			}
 			return 0
