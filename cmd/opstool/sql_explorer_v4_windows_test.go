@@ -241,13 +241,16 @@ func TestV4PaintHitsAndPixels(t *testing.T) {
 	if kinds["explorer-tab"] != 3 {
 		t.Fatalf("tabs=%d", kinds["explorer-tab"])
 	}
-	// 选中连接行左侧指示条：accent 色像素。
+	// 新视觉契约：选中连接行不再绘制左侧 accent 指示条，只保留整行柔和背景。
 	content := d.v4VisibleContent(rect, s)
 	connRowY := int(content.Top) + int(d.px(12+10))
 	indicatorX := int(content.Left) + 1
 	got := pixels[connRowY*int(edge)+indicatorX] & 0xffffff
-	if got != v4PaletteFor(false).Accent {
-		t.Fatalf("selection indicator pixel=%06X want %06X", got, v4PaletteFor(false).Accent)
+	if got == v4PaletteFor(false).Accent {
+		t.Fatalf("selected row must not paint the accent left bar, got %06X", got)
+	}
+	if got != v4PaletteFor(false).AccentSoft {
+		t.Fatalf("selected row background=%06X want soft fill %06X", got, v4PaletteFor(false).AccentSoft)
 	}
 }
 

@@ -70,9 +70,9 @@ func TestV4SelectionSpansFullRow(t *testing.T) {
 	if leftPixel != pal.AccentSoft || rightPixel != pal.AccentSoft {
 		t.Fatalf("选中背景未通栏: left=%06X right=%06X want %06X", leftPixel, rightPixel, pal.AccentSoft)
 	}
-	bar := pixels[midY*int(side)+int(content.Left)+1] & 0xffffff
-	if bar != pal.Accent {
-		t.Fatalf("左侧竖条未贴容器左缘: %06X", bar)
+	// 新视觉契约：选中行只保留整行柔和背景，最左侧不再有蓝色竖条。
+	if bar := pixels[midY*int(side)+int(content.Left)+1] & 0xffffff; bar == pal.Accent {
+		t.Fatalf("选中行不应再绘制左侧 accent 竖条: %06X", bar)
 	}
 }
 

@@ -101,16 +101,7 @@ func (d *nativeWindow) explorerAction(a action) {
 				// 双击容器展开/折叠；数据/代码对象执行默认打开动作。
 				sess.explorer.selected = n.id
 				d.followInspectorNode(sess, n)
-				switch {
-				case explorerIsRelation(n):
-					// 空态欢迎页：直接生成"预览前 100 行"草稿并新建标签，
-					// 不依赖已存在的查询会话（原实现只是选中，用户看起来"没反应"）。
-					d.openRelationPreviewFromNode(sess, n, true)
-				case explorerIsRoutine(n):
-					d.loadExplorer(sess, n, 0, "source")
-				default:
-					d.toggleExplorerNode(sess, n)
-				}
+				d.explorerOpenNode(sess, n)
 			default:
 				// 单击行：仅选中 + 上下文/Inspector，不展开、不发远程请求。
 				sess.explorer.selected = n.id
@@ -865,24 +856,65 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 		}
 		return false
 	}
+	return d.explorerDoubleClickHit(h, s)
+}
+
+// explorerDoubleClickHit 处理"双击对象树某一行"（已解析出命中与所属会话）。
+// 与 onExplorerMouse 解耦，便于在无 live 工作台的单测里直接验证。
+func (d *nativeWindow) explorerDoubleClickHit(h hitRegion, s *session) bool {
 	switch h.action.kind {
 	case "explorer-node", "explorer-menu", "explorer-select-conn":
+	case "explorer-toggle", "explorer-toggle-conn":
+		// 双击落在小箭头上：单击已经切换过一次，这里只消费事件，
+		// 避免同一次双击把节点又切回去（净效果仍是一次展开/折叠）。
+		d.explorerDoubleClick = true
+		return true
 	default:
 		return false
 	}
-	if h.action.n != s.id && h.action.kind != "explorer-select-conn" {
+	// 关键：命中的 action 携带的是"绘制该行时"的会话 id。空态（id=-1）与
+	// 已打开标签之间切换、或刚新建标签尚未重绘时，h.action.n 可能与当前会话
+	// 不一致；旧代码直接 return false，导致双击整行毫无反应。这里按
+	// action.n 解析出真正拥有该行的会话，找不到才回退当前会话。
+	target := d.explorerSessionForHit(s, h.action.n)
+	if target == nil {
 		return false
 	}
-	// 左键双击才到达这里：容器行展开/折叠，数据/代码对象执行默认打开，
-	// 并让随后的 WM_LBUTTONUP 只吞掉第二次抬起，避免重复触发。
-	// 箭头热区是独立 action（explorer-toggle*），不会走到这里重复切换。
+	// 左键双击：容器行展开/折叠，数据/代码对象执行默认打开，并让随后的
+	// WM_LBUTTONUP 只吞掉第二次抬起，避免重复触发。
 	d.explorerDoubleClick = true
 	if h.action.kind == "explorer-select-conn" {
-		d.explorerAction(act("explorer-toggle-conn", h.action.a, s.id))
+		// 连接行：选中并展开/折叠（空态与有标签一致）。
+		d.explorerToggleAsset(target, h.action.a)
 		return true
 	}
-	d.explorerAction(d.explorerHit(s, "explorer-open", h.action.a))
+	node := target.explorer.nodes[h.action.a]
+	if node == nil {
+		return false
+	}
+	// 容器展开/折叠；表/视图预览；过程/函数查看源码。空态与有标签统一走这里。
+	d.explorerOpenNode(target, node)
 	return true
+}
+
+// explorerSessionForHit 返回命中行所属的对象树会话：
+// 优先按 action 记录的 session id 匹配，找不到再退回当前会话。
+func (d *nativeWindow) explorerSessionForHit(current *session, hitSessionID int) *session {
+	if current != nil && (hitSessionID == current.id || hitSessionID == 0) {
+		return current
+	}
+	if hitSessionID == -1 && d.emptyExplorer != nil {
+		return d.emptyExplorer
+	}
+	for _, sess := range d.app.sessions {
+		if sess != nil && sess.id == hitSessionID {
+			return sess
+		}
+	}
+	if d.emptyExplorer != nil && d.emptyExplorer.id == hitSessionID {
+		return d.emptyExplorer
+	}
+	return current
 }
 
 func (d *nativeWindow) explorerKey(key uintptr) bool {
@@ -1104,9 +1136,14 @@ func (d *nativeWindow) explorerOpenNode(s *session, n *explorerNode) {
 	}
 	switch {
 	case explorerIsRelation(n):
-		// 数据/代码对象（表/视图/分区/过程/函数）：双击执行默认打开动作，
+		// 数据/代码对象（表/视图/分区）：双击执行默认打开动作，
 		// 不顺带展开或折叠其子节点（列/索引/外键）。
-		d.explorerCommand(s, n, "open")
+		if s == nil || s.id < 0 || s == d.emptyExplorer {
+			// 空态欢迎页没有可执行会话：直接生成预览草稿并新建标签。
+			d.openRelationPreviewFromNode(s, n, true)
+		} else {
+			d.explorerCommand(s, n, "open")
+		}
 	case explorerIsRoutine(n):
 		// 过程/函数/触发器：查看源码/DDL（加载定义），同样不展开子节点。
 		d.explorerCommand(s, n, "source")

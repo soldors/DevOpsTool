@@ -210,9 +210,6 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 	rowR := box(viewport.Left, row.y, viewport.Right-viewport.Left, row.h)
 	midY := rowR.Top + (rowR.Bottom-rowR.Top)/2
 	hover := d.hoverIn(rowR)
-	selectedBar := func(h int32) {
-		aaFillRoundRect(dc, p, box(viewport.Left, midY-h/2, px(3), h), px(2), pal.Accent)
-	}
 
 	switch row.kind {
 	case v4RowSearchAction:
@@ -312,9 +309,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 			fill = pal.Surface3
 		}
 		aaFillRoundRect(dc, p, rowR, px(7), fill)
-		if s.explorer.selected == explorerRootID(row.assetID) {
-			selectedBar(px(20))
-		}
+		// 选中态只保留整行柔和背景，不再绘制左侧蓝色竖条。
 		// 双行连接节点：箭头与驱动徽章对齐第一行（名称）中线，而不是整行中线。
 		line1Center := rowR.Top + px(6) + px(9)
 		chev := box(rowR.Left+px(8), line1Center-px(14)/2, px(14), px(14))
@@ -366,10 +361,8 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		p.textCenter(dc, pill, p.status, latColor, latency)
 		// 行主体：单击仅选中（不展开）；左侧箭头单独负责展开/折叠。
 		d.hits.addFocus(rowR, act("explorer-select-conn", row.assetID, s.id), row.label)
-		// 箭头热区后加入 -> 命中优先级高于行主体；不小于 20×20 逻辑像素。
-		arrowH := max32(px(20), min32(rowR.Bottom-rowR.Top, px(24)))
-		arrowW := max32(px(20), px(22))
-		d.hits.addFocus(box(rowR.Left+px(2), rowR.Top+(rowR.Bottom-rowR.Top-arrowH)/2, arrowW, arrowH),
+		// 箭头热区：以实际绘制的箭头中心为基准扩到 ≥20×20（后加入 -> 优先于行主体）。
+		d.hits.addFocus(v4ArrowHitRect(chev, px(20)),
 			act("explorer-toggle-conn", row.assetID, s.id), row.label+" 展开/折叠")
 		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
 			d.explorerHit(s, "explorer-menu", explorerRootID(row.assetID)), row.label+" 菜单")
@@ -385,15 +378,14 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		fill = pal.Surface3
 	}
 	aaFillRoundRect(dc, p, rowR, px(6), fill)
-	if selected {
-		selectedBar(px(14))
-	}
+	// 选中态只保留整行柔和背景：最左侧不再有蓝色竖条。
 	x := v4RowContentX(d.v4RowIndent(viewport, row.depth), scrollX)
+	var chevR wapi.RECT
 	if row.expandable {
 		chevH := px(13)
-		chev := box(x, int32(math.Round(float64(midY)-float64(chevH)/2)), chevH, chevH)
-		v4Chevron(dc, chev, row.open, pal.Text3)
-		x = chev.Right + px(6)
+		chevR = box(x, int32(math.Round(float64(midY)-float64(chevH)/2)), chevH, chevH)
+		v4Chevron(dc, chevR, row.open, pal.Text3)
+		x = chevR.Right + px(6)
 	} else {
 		x += px(18)
 	}
@@ -431,10 +423,8 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
 		d.hits.addFocus(rowR, bodyAction, row.label)
 		if row.expandable {
-			// 左侧箭头独立命中区（后加入 -> 优先于行主体），不小于 20×20。
-			arrowH := max32(px(20), min32(rowR.Bottom-rowR.Top, px(24)))
-			arrowW := max32(px(20), px(22))
-			d.hits.addFocus(box(rowR.Left, rowR.Top+(rowR.Bottom-rowR.Top-arrowH)/2, arrowW, arrowH),
+			// 箭头热区必须以实际绘制的箭头中心为基准（随层级缩进移动），≥20×20。
+			d.hits.addFocus(v4ArrowHitRect(chevR, px(20)),
 				d.explorerHit(s, "explorer-toggle", row.nodeID), row.label+" 展开/折叠")
 		}
 		d.hits.addFocus(box(rowR.Right-px(22), rowR.Top, px(22), rowR.Bottom-rowR.Top),
@@ -544,3 +534,18 @@ func (d *nativeWindow) v4TextLeft(dc uintptr, rect wapi.RECT, font uintptr, colo
 // v4RowContentX 把行缩进与横向滚动偏移合成为内容起点 X。
 // 抽出为纯函数，确保"绘制偏移"与"滚动值"使用同一份换算（联审 11）。
 func v4RowContentX(indent, scrollX int32) int32 { return indent - scrollX }
+
+// v4ArrowHitRect 以箭头实际绘制矩形为基准，向外扩到不小于 min×min 的点击热区
+// （默认 20×20 逻辑像素）。层级缩进变化时热区随之移动，绝不以行左边界为起点，
+// 否则第 2/3 级节点的箭头会点不中。
+func v4ArrowHitRect(chev wapi.RECT, min int32) wapi.RECT {
+	if chev.Right <= chev.Left || chev.Bottom <= chev.Top {
+		return wapi.RECT{}
+	}
+	if min < 1 {
+		min = 1
+	}
+	cx := (chev.Left + chev.Right) / 2
+	cy := (chev.Top + chev.Bottom) / 2
+	return box(cx-min/2, cy-min/2, min, min)
+}

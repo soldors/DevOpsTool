@@ -935,10 +935,7 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 		}
 		connR := box(content.Left+px(0), row.y, content.Right-content.Left, row.h)
 		aaFillRoundRect(dc, p, connR, px(7), fill)
-		if s.explorer.selected == explorerRootID(row.assetID) {
-			ind := box(connR.Left, connR.Top+px(12), px(3), px(20))
-			aaFillRoundRect(dc, p, ind, px(3), pal.Accent)
-		}
+		// 选中态只保留整行柔和背景，不再绘制左侧蓝色竖条。
 		chev := box(connR.Left+px(8), connR.Top+(connR.Bottom-connR.Top-px(14))/2, px(14), px(14))
 		v4Chevron(dc, chev, row.open, pal.Text3)
 		badge := box(chev.Right+px(7), connR.Top+(connR.Bottom-connR.Top-px(18))/2, px(18), px(18))
@@ -996,15 +993,13 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 		fill = pal.Surface3
 	}
 	aaFillRoundRect(dc, p, rowR, px(6), fill)
-	if selected {
-		ind := box(rowR.Left, rowR.Top+px(7), px(3), px(14))
-		aaFillRoundRect(dc, p, ind, px(2), pal.Accent)
-	}
+	// 选中态只保留整行柔和背景，不再绘制左侧蓝色竖条。
 	x := rowR.Left + px(4)
+	var chevR wapi.RECT
 	if row.expandable {
-		chev := box(x, row.y+(row.h-px(12))/2, px(12), px(12))
-		v4Chevron(dc, chev, row.open, pal.Text3)
-		x = chev.Right + px(6)
+		chevR = box(x, row.y+(row.h-px(12))/2, px(12), px(12))
+		v4Chevron(dc, chevR, row.open, pal.Text3)
+		x = chevR.Right + px(6)
 	} else {
 		x += px(18)
 	}
@@ -1044,10 +1039,8 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 		bodyAction := d.explorerHit(s, "explorer-node", row.nodeID)
 		d.hits.addFocus(rowR, bodyAction, row.label)
 		if row.expandable {
-			// 左侧箭头独立命中区（后加入 -> 优先于行主体），不小于 20×20。
-			arrowH := max32(px(20), min32(rowR.Bottom-rowR.Top, px(24)))
-			arrowW := max32(px(20), px(22))
-			d.hits.addFocus(box(rowR.Left, row.y+(row.h-arrowH)/2, arrowW, arrowH),
+			// 热区跟随箭头中心（含层级缩进），≥20×20。
+			d.hits.addFocus(v4ArrowHitRect(chevR, px(20)),
 				d.explorerHit(s, "explorer-toggle", row.nodeID), row.label+" 展开/折叠")
 		}
 		d.hits.addFocus(box(rowR.Right-px(22), row.y, px(22), row.h), d.explorerHit(s, "explorer-menu", row.nodeID), row.label+" 菜单")
