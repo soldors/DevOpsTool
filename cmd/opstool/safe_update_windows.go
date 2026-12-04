@@ -331,7 +331,7 @@ func (d *nativeWindow) openSafeUpdateModal(st *safeUpdateState) {
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
 	}
-	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", 0x80000000|0x04000000,
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {

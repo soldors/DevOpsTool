@@ -105,7 +105,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 		modalOwners.Store(backdrop, d)
 		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
 	}
-	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", 0x80000000|0x04000000,
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
 		x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
@@ -289,46 +289,26 @@ func (d *nativeWindow) connRelayoutModalEdits() {
 	if d.modal.kind != modalConn {
 		return
 	}
-	d.connComputeLayout()
-	view := d.modal.connBodyRect
+	l := d.connLayout()
+	view := l.bodyViewport
+	places := make([]editPlacement, 0, len(d.modal.connEdits))
 	for i, e := range d.modal.connEdits {
-		if e == 0 || i >= len(d.modal.connEditRects) {
+		if e == 0 || i >= len(l.fields) {
 			continue
 		}
-		r := d.modal.connEditRects[i]
-		// 只有完全滚出视口才隐藏；部分可见时按视口裁剪，绝不整块误隐藏。
-		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right {
-			showWindowNative.Call(e, 0)
-			continue
-		}
-		// 统一字体 + 按真实字高垂直居中（密码框右侧预留眼睛图标宽度）。
+		key := l.fields[i].key
 		trailing := int32(0)
-		if i < len(d.modal.connFieldKeys) && d.modal.connFieldKeys[i] == "password" {
-			trailing = d.px(34)
+		if key == "password" {
+			trailing = d.px(34) // 预留眼睛图标
 		}
-		inner := d.layoutFlatSingleLineEdit(e, r, flatEditUI, trailing)
-		if inner.Right <= inner.Left || inner.Bottom <= inner.Top {
-			showWindowNative.Call(e, 0)
-			continue
-		}
-		if inner.Top < view.Top+1 || inner.Bottom > view.Bottom-1 {
-			// 越界时把 EDIT 裁剪到视口内（防穿透顶/底栏）。
-			top, bottom := inner.Top, inner.Bottom
-			if top < view.Top+1 {
-				top = view.Top + 1
-			}
-			if bottom > view.Bottom-1 {
-				bottom = view.Bottom - 1
-			}
-			if bottom-top < 2 {
-				showWindowNative.Call(e, 0)
-				continue
-			}
-			moveWindow.Call(e, uintptr(inner.Left), uintptr(top),
-				uintptr(inner.Right-inner.Left), uintptr(bottom-top), 1)
-		}
-		showWindowNative.Call(e, 5)
+		// EDIT 矩形只由外壳矩形推导，绝不在这里再叠加 scrollY/Header 偏移。
+		inner := d.flatSingleLineRect(l.fields[i].shell, flatEditUI, trailing)
+		visible := inner.Right > inner.Left && inner.Bottom > inner.Top &&
+			intersectRect(inner, view) != (wapi.RECT{})
+		places = append(places, editPlacement{hwnd: e, rect: inner, visible: visible})
 	}
+	// 原子提交 + 按视口精裁 + 同步重绘（杜绝拖动过程中的白块穿行/闪烁）。
+	d.deferRelayoutEdits(view, places, d.modal.hwnd)
 }
 
 const pxHalf = 1
@@ -663,52 +643,58 @@ func (d *nativeWindow) connApplyPasswordMask() {
 
 // ---------- 布局与绘制 ----------
 
-// connComputeLayout 计算 header/body/footer、每行 EDIT 本地矩形与滚动指标。
-func (d *nativeWindow) connComputeLayout() {
+// connFieldShell 是一个表单字段的圆角外壳矩形（物理像素，已含滚动偏移）。
+type connFieldShell struct {
+	key   string
+	shell wapi.RECT
+}
+
+// connModalLayout 是连接弹窗的**唯一布局真源**：
+// 绘制圆角外壳、定位原生 EDIT、登记分段按钮命中区全部从它读取，
+// 严禁在绘制与 relayout 中各自再算一遍 Y 坐标。
+type connModalLayout struct {
+	headerH, footerH int32
+	bodyViewport     wapi.RECT
+	contentH         int32
+	scrollY          int32
+	fields           []connFieldShell
+	rowTops          map[string]int32
+	segRows          map[string]wapi.RECT
+}
+
+// connLayout 一次性计算全部控件的物理像素矩形。
+//
+// 关键顺序（历史缺陷根因）：**先把 scrollY 钳位到 [0, maxScroll]，再据此计算
+// 所有矩形**。旧实现用未钳位的 scrollY 生成 connEditRects，却在钳位后用新
+// scrollY 绘制，二者相差一次钳位增量 → 端口值漂到上一行外壳、白块压住上方
+// 分段按钮。另外 contentH 必须基于"未滚动"的内容高度，否则滚动越多内容越矮，
+// maxScroll 自我收缩导致抖动。
+func (d *nativeWindow) connLayout() connModalLayout {
 	m := &d.modal
 	ph := d.px
-	header := ph(64)
-	footer := ph(72)
-	m.connHeaderH, m.connFooterH = header, footer
-	bodyTop := header
-	bodyBottom := m.height - footer
+	l := connModalLayout{headerH: ph(64), footerH: ph(72)}
+	m.connHeaderH, m.connFooterH = l.headerH, l.footerH
+
+	bodyTop := l.headerH
+	bodyBottom := m.height - l.footerH
 	if bodyBottom < bodyTop {
 		bodyBottom = bodyTop
 	}
-	m.connBodyRect = box(0, bodyTop, m.width, bodyBottom-bodyTop)
+	l.bodyViewport = box(0, bodyTop, m.width, bodyBottom-bodyTop)
+	m.connBodyRect = l.bodyViewport
 
-	rowH := ph(38)
-	// 唯一坐标源：内容顶 + 8px 内边距 - 滚动偏移。
-	// 布局、标签、分段控件、命中区与原生 EDIT 全部由它驱动。
-	contentTop := m.connBodyRect.Top + ph(8) - m.connScrollY
-	editIdx := 0
-	var contentBottom int32 = contentTop
 	rows := connModalRows(m.conn)
-	for i, key := range rows {
-		// 用循环下标定位行，绝不使用 rowIndex（重复键会错位成同一 y）。
-		rowTop := contentTop + int32(i)*rowH
-		if connFieldIsEdit(key) {
-			if editIdx < len(m.connEditRects) {
-				editX := connFormLabelColumn(d.px)
-				editW := m.width - editX - ph(24)
-				if key == "password" {
-					editW -= ph(34) // 预留眼睛按钮
-				}
-				m.connEditRects[editIdx] = box(editX, rowTop, editW, ph(28))
-			}
-			editIdx++
-		}
-		contentBottom = rowTop + rowH
-	}
-	m.connContentH = contentBottom - bodyTop + ph(8)
+	rowH := ph(38)
+	// 内容高度：所有行 + 上下内边距，与滚动偏移无关（SSOT）。
+	l.contentH = int32(len(rows))*rowH + ph(8) + ph(8)
+	m.connContentH = l.contentH
+
+	viewport := l.bodyViewport.Bottom - l.bodyViewport.Top
 	m.connScroll.SetDPI(d.dpi)
 	m.connScroll.Vertical = true
-	viewport := int64(m.connBodyRect.Bottom - m.connBodyRect.Top)
-	m.connScroll.SetMetrics(viewport, int64(m.connContentH), int64(m.connScrollY))
-	// 滚动偏移必须钳位到 [0, contentH-viewport]，否则滚到底后内容整体消失。
 	maxScroll := int32(0)
-	if m.connContentH > int32(viewport) {
-		maxScroll = m.connContentH - int32(viewport)
+	if l.contentH > viewport {
+		maxScroll = l.contentH - viewport
 	}
 	if m.connScrollY > maxScroll {
 		m.connScrollY = maxScroll
@@ -716,12 +702,43 @@ func (d *nativeWindow) connComputeLayout() {
 	if m.connScrollY < 0 {
 		m.connScrollY = 0
 	}
-	m.connScroll.SetMetrics(viewport, int64(m.connContentH), int64(m.connScrollY))
+	l.scrollY = m.connScrollY
+	m.connScroll.SetMetrics(int64(viewport), int64(l.contentH), int64(l.scrollY))
 	if m.connScroll.Visible {
-		track := box(m.width-ph(14), m.connBodyRect.Top+ph(4), ph(6), m.connBodyRect.Bottom-m.connBodyRect.Top-ph(8))
-		m.connScroll.SetTrack(track)
+		m.connScroll.SetTrack(box(m.width-ph(14), l.bodyViewport.Top+ph(4), ph(6), viewport-ph(8)))
 	}
+
+	contentTop := l.bodyViewport.Top + ph(8) - l.scrollY
+	labelW := connFormLabelColumn(d.px)
+	l.rowTops = make(map[string]int32, len(rows))
+	l.segRows = make(map[string]wapi.RECT, 5)
+	editIdx := 0
+	for i, key := range rows {
+		rowTop := contentTop + int32(i)*rowH
+		l.rowTops[key] = rowTop
+		switch key {
+		case "driver", "oracleMode", "oracleRole", "readonly", "tls":
+			l.segRows[key] = box(labelW, rowTop, m.width-labelW-ph(24), ph(28))
+		}
+		if !connFieldIsEdit(key) {
+			continue
+		}
+		editW := m.width - labelW - ph(24)
+		if key == "password" {
+			editW -= ph(34) // 预留眼睛按钮
+		}
+		shell := box(labelW, rowTop, editW, ph(28))
+		l.fields = append(l.fields, connFieldShell{key: key, shell: shell})
+		if editIdx < len(m.connEditRects) {
+			m.connEditRects[editIdx] = shell
+		}
+		editIdx++
+	}
+	return l
 }
+
+// connComputeLayout 兼容入口：保证既有调用点与测试继续可用。
+func (d *nativeWindow) connComputeLayout() { d.connLayout() }
 
 // connScrollIntoView 把指定字段行滚到可见区内（Tab/点击聚焦时调用）。
 func (d *nativeWindow) connScrollIntoView(editIdx int) {
@@ -759,7 +776,8 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	if cd == nil {
 		return
 	}
-	d.connComputeLayout()
+	// 唯一布局真源：绘制与 EDIT 定位共用同一份矩形。
+	l := d.connLayout()
 
 	// Header 标题
 	p.textLeft(dc, box(px(24), px(18), r.Right-px(72), px(30)), p.panelTitle, pal.Text, m.title)
@@ -768,14 +786,10 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	// Body 视口裁剪
 	save := clipToRect(dc, m.connBodyRect)
 	rows := connModalRows(cd)
-	rowH := px(38)
-	// 与 connComputeLayout 完全同源（此前符号写反成 +，导致滚动时文字与
-	// 输入框反向错位）。
-	contentTop := m.connBodyRect.Top + px(8) - m.connScrollY
 	labelW := connFormLabelColumn(px)
 	editIdx := 0
-	for i, key := range rows {
-		rowTop := contentTop + int32(i)*rowH
+	for _, key := range rows {
+		rowTop := l.rowTops[key]
 		label := connRowLabel(cd, key)
 		if label != "" {
 			// 字段标签使用正常对比度（Text2），不淡到看不清。
@@ -793,14 +807,14 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 		}
 		switch key {
 		case "driver":
-			d.paintConnSegmented(dc, "driver", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
+			d.paintConnSegmented(dc, "driver", l.segRows["driver"],
 				connDriverLabels(), connDriverIndexOf(cd.driver), pal)
 		case "oracleMode":
 			idx := 0
 			if strings.EqualFold(cd.oracleMode, "sid") {
 				idx = 1
 			}
-			d.paintConnSegmented(dc, "oracleMode", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
+			d.paintConnSegmented(dc, "oracleMode", l.segRows["oracleMode"],
 				[]string{"Service Name", "SID"}, idx, pal)
 		case "oracleRole":
 			idx := 0
@@ -810,17 +824,17 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 			case "sysoper":
 				idx = 2
 			}
-			d.paintConnSegmented(dc, "oracleRole", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
+			d.paintConnSegmented(dc, "oracleRole", l.segRows["oracleRole"],
 				[]string{"普通", "SYSDBA", "SYSOPER"}, idx, pal)
 		case "readonly":
 			// 单一真源：任何时刻有且仅有一个分段高亮。
-			d.paintConnSegmented(dc, "readonly", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
+			d.paintConnSegmented(dc, "readonly", l.segRows["readonly"],
 				[]string{"默认可写", "默认只读", "强制锁定只读"}, connReadOnlySegmentIndex(cd), pal)
 		case "tls":
 			modes := connTLSModes()
 			labels := []string{"Disable", "Prefer", "Require", "Verify-Full"}
 			idx := tlsIndex(cd.tlsMode)
-			d.paintConnSegmented(dc, "tls", box(labelW, rowTop, r.Right-labelW-px(24), px(28)),
+			d.paintConnSegmented(dc, "tls", l.segRows["tls"],
 				labels, idx, pal)
 			_ = modes
 		}

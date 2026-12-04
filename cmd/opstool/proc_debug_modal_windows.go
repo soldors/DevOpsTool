@@ -241,27 +241,16 @@ func (d *nativeWindow) procLayoutEdits() {
 	d.procComputeLayout(l)
 	refs := procEditsByModal[d.modal.hwnd]
 	view := l.bodyRect
+	places := make([]editPlacement, 0, len(refs))
 	for i := range refs {
-		// 统一字体 + 按真实字高垂直居中。
-		r := d.layoutFlatSingleLineEdit(refs[i].edit, refs[i].rect, flatEditUI, 0)
-		if r.Bottom <= view.Top || r.Top >= view.Bottom || r.Right <= view.Left || r.Left >= view.Right {
-			showWindowNative.Call(refs[i].edit, 0)
-			continue
-		}
-		top, bottom := r.Top, r.Bottom
-		if top < view.Top+1 {
-			top = view.Top + 1
-		}
-		if bottom > view.Bottom-1 {
-			bottom = view.Bottom - 1
-		}
-		if bottom-top < 2 {
-			showWindowNative.Call(refs[i].edit, 0)
-			continue
-		}
-		moveWindow.Call(refs[i].edit, uintptr(r.Left), uintptr(top), uintptr(r.Right-r.Left), uintptr(bottom-top), 1)
-		showWindowNative.Call(refs[i].edit, 5)
+		// EDIT 矩形只由外壳矩形推导（居中），不在此叠加 scrollY。
+		r := d.flatSingleLineRect(refs[i].rect, flatEditUI, 0)
+		visible := r.Right > r.Left && r.Bottom > r.Top &&
+			intersectRect(r, view) != (wapi.RECT{})
+		places = append(places, editPlacement{hwnd: refs[i].edit, rect: r, visible: visible})
 	}
+	// 原子提交 + 视口精裁 + 同步重绘。
+	d.deferRelayoutEdits(view, places, d.modal.hwnd)
 }
 
 // procComputeLayout 计算三段结构与参数行、EDIT 矩形。
@@ -286,9 +275,32 @@ func (d *nativeWindow) procComputeLayout(l *procHitLayout) {
 	l.list = box(ph(24), y, m.width-ph(48), selH)
 	y += selH + ph(10)
 
-	// 参数区
+	// 参数区：先用"未滚动"的流式坐标算出内容高度并钳位 scrollY，
+	// 再用同一个（已钳位的）scrollY 生成参数行与 EDIT 外壳——避免
+	// "绘制用钳位后的值、定位用钳位前的值"造成整行错位。
 	paramTop := y
 	rowH := ph(36)
+	paramCount := 0
+	if st != nil {
+		paramCount = len(st.params)
+	}
+	paramsBottom := paramTop + int32(paramCount)*rowH
+	previewTop := paramsBottom + ph(10)
+	l.contentH = previewTop + previewH + ph(8) - header
+	_ = previewH // 预览为只读绘制，不影响滚动主区
+
+	viewport := int64(l.bodyRect.Bottom - l.bodyRect.Top)
+	maxScroll := int64(0)
+	if int64(l.contentH) > viewport {
+		maxScroll = int64(l.contentH) - viewport
+	}
+	if int64(l.scrollY) > maxScroll {
+		l.scrollY = int32(maxScroll)
+	}
+	if l.scrollY < 0 {
+		l.scrollY = 0
+	}
+
 	nullBoxes := map[string]wapi.RECT{}
 	l.paramRows = l.paramRows[:0]
 	if st != nil {
@@ -308,16 +320,10 @@ func (d *nativeWindow) procComputeLayout(l *procHitLayout) {
 			}
 		}
 	}
-	paramsBottom := paramTop + int32(len(st.params))*rowH
-	// 预览区
-	previewTop := paramsBottom + ph(10)
-	l.contentH = previewTop + previewH + ph(8) - header
-	_ = previewH // 预览为只读绘制，不影响滚动主区
 
 	// 滚动指标（参数多时）。
 	l.listScroll.SetDPI(d.dpi)
 	l.listScroll.Vertical = true
-	viewport := int64(l.bodyRect.Bottom - l.bodyRect.Top)
 	l.listScroll.SetMetrics(viewport, int64(l.contentH), int64(l.scrollY))
 	d.modal.bodyVScroll.Visible = l.listScroll.Visible
 	d.modal.bodyVScroll.Viewport, d.modal.bodyVScroll.Content, d.modal.bodyVScroll.Pos = l.listScroll.Viewport, l.listScroll.Content, l.listScroll.Pos
