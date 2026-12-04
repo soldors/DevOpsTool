@@ -358,11 +358,10 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		p.textLeft(dc, box(x, bar.Top, px(320), bar.Bottom-bar.Top), p.status, c.Muted, d.app.statusMsg)
 	}
 	// 右侧：内存占用 + 版本号。
-	version := "OpsTool v1.0.0"
 	mem := fmt.Sprintf("内存 %d MB", processMemoryMB())
-	vw := textWidth(dc, p.status, version)
+	vw := textWidth(dc, p.status, appVersionLabel)
 	mw := textWidth(dc, p.status, mem)
-	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.status, c.Muted, version)
+	p.textRight(dc, box(bar.Right-px(16)-vw, bar.Top, vw, bar.Bottom-bar.Top), p.status, c.Muted, appVersionLabel)
 	vx := bar.Right - px(16) - vw - px(14)
 	p.vLine(dc, vx, mid-px(6), px(12), c.SoftBorder)
 	p.textRight(dc, box(vx-px(14)-mw, bar.Top, mw, bar.Bottom-bar.Top), p.status, c.Muted, mem)

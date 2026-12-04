@@ -9,9 +9,14 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-const windowTitle = "OpsTool"
+const (
+	windowTitle     = "OpsTool"
+	appVersion      = "0.1.0"
+	appVersionLabel = windowTitle + " v" + appVersion
+)
 
 func main() {
+	showVersion := flag.Bool("version", false, "显示 OpsTool 版本后退出")
 	render := flag.String("render", "gdi", "gdi 或 auto（工作台）、d2d（仅用于自检）")
 	smoke := flag.Bool("smoke", false, "运行界面自检（编辑器高亮 + UI 投递）后退出")
 	theme := flag.String("theme", "", "启动主题：light 或 dark（省略时使用 settings.json）")
@@ -29,6 +34,10 @@ func main() {
 	uiaExperimental := flag.Bool("uia-experimental", false, "实验性 UIA 导航与 SQL 控件（默认关闭）")
 	uiaProbe := flag.Bool("uia-probe", false, "检查本机 UIAutomationCore 入口并退出")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(appVersionLabel)
+		return
+	}
 	if *uiaProbe {
 		fmt.Printf("UIAutomationCore provider API available: %t\n", probeUIAutomationCore())
 		return
