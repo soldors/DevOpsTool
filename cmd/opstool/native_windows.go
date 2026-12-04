@@ -149,6 +149,7 @@ type nativeWindow struct {
 	slimBySci          map[uintptr]*slimScrollPair
 	slimSyncing        bool
 	gridDragBar        *SlimScrollBarCore
+	gridInput          *gridCellInput
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
 	gridDragResultTab  int
@@ -522,6 +523,7 @@ func (d *nativeWindow) releasePane(id int) {
 
 // activateSession 切换到指定会话，显示其面板。
 func (d *nativeWindow) activateSession(index int) {
+	d.finishGridCellInput(true)
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}
@@ -961,6 +963,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_SIZE:
+		d.finishGridCellInput(true)
 		if wParam != wapi.SIZE_MINIMIZED {
 			wasVisible := d.tabActiveVisible()
 			maximized := wParam == wapi.SIZE_MAXIMIZED
@@ -1031,6 +1034,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 					return 0
 				}
 				if hit.action.kind == "cell" {
+					if d.startGridCellInput(hit) {
+						return 0
+					}
 					// 双击：基于当前 activeCell 打开只读完整内容浮层。
 					if s := d.app.currentSession(); s != nil && s.result != nil {
 						order := visibleRowOrder(s.result, s.view)
@@ -1110,6 +1116,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		return 0
 	case wapi.WM_MOUSEWHEEL:
+		d.finishGridCellInput(true)
 		// 标签栏区域：鼠标滚轮横向滚动 SQL 标签（与浏览器行为一致）。
 		if d.app.module == moduleSQL && !d.explorerMenu.open {
 			point := unpackPointInt16(lParam)
@@ -1161,6 +1168,19 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 		return 0
 	case wmClose:
+		d.finishGridCellInput(true)
+		hasGridDraft := false
+		if d.app != nil {
+			for _, s := range d.app.sessions {
+				if edit := s.gridEdit; edit != nil {
+					if edit.committing {
+						d.setToast("正在提交修改，请等待结束")
+						return 0
+					}
+					hasGridDraft = hasGridDraft || len(edit.changes) > 0
+				}
+			}
+		}
 		if d.settingsDlg.open {
 			d.closeSettings(true)
 			return 0
@@ -1169,7 +1189,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.closeModal()
 			return 0
 		}
-		if !d.closeConfirmed && d.anyDirtySessions() {
+		if !d.closeConfirmed && (hasGridDraft || d.anyDirtySessions()) {
 			d.beginDirtyExit()
 			return 0
 		}
@@ -1182,6 +1202,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.finishGridCellInput(false)
 		if d.toastTimer != nil {
 			d.toastTimer.Stop()
 			d.toastTimer = nil

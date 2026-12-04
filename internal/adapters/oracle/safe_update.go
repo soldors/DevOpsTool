@@ -7,8 +7,28 @@ import (
 	"database/sql"
 	"fmt"
 
+	"opstool/internal/adapters/dbpool"
 	"opstool/internal/core"
 )
+
+func (a *Adapter) CommitGridUpdates(ctx context.Context, t core.Target, s core.Secrets, updates []core.CheckedUpdate) error {
+	if t.ReadOnly {
+		return core.NewError(core.ErrPermission, "oracle.grid-update", "当前目标为只读", nil)
+	}
+	db, err := a.db(ctx, t, s)
+	if err != nil {
+		return err
+	}
+	return withOracleSchema(ctx, db, t.Schema, func(conn *sql.Conn) error {
+		return dbpool.CommitCheckedUpdates(ctx, conn.BeginTx, updates, func(ctx context.Context, tx *sql.Tx, update core.CheckedUpdate) (int64, error) {
+			result, err := tx.ExecContext(ctx, update.SQL, update.Args...)
+			if err != nil {
+				return 0, err
+			}
+			return result.RowsAffected()
+		})
+	})
+}
 
 // ExecSafeUpdateTx 在独占事务内（目标 Schema 生效）执行 updateSQL，校验 rowsAffected==expect。
 //

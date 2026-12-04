@@ -63,6 +63,11 @@ func (d *nativeWindow) runCurrent() {
 	if s == nil {
 		return
 	}
+	d.finishGridCellInput(true)
+	if edit := s.gridEdit; edit != nil && (edit.committing || len(edit.changes) > 0) {
+		d.setToast("请先提交或放弃表格修改，再执行新的查询")
+		return
+	}
 	if s.definitionReadOnly {
 		d.setToast("定义为只读查看，可另开草稿编辑")
 		return
@@ -99,6 +104,18 @@ func (d *nativeWindow) runCurrent() {
 	if start >= 0 && start < end && end <= len(sqlText) {
 		statements := sqltext.SplitSQLStatements(sqlText[start:end], dialect)
 		if len(statements) > 1 {
+			if dialect == "mssql" || dialect == "oracle" {
+				formatDialect := sqltext.FormatSQLServer
+				if dialect == "oracle" {
+					formatDialect = sqltext.FormatOracle
+				}
+				for _, st := range statements {
+					if _, isEdit, _ := sqltext.ParseEditSelect(st.Text, formatDialect); isEdit {
+						d.setToast("请单独执行含 FOR UPDATE 的编辑查询")
+						return
+					}
+				}
+			}
 			if pane != nil {
 				pane.SetSelection(start, end)
 			}
@@ -113,6 +130,9 @@ func (d *nativeWindow) runCurrent() {
 		return
 	}
 	sqlText = statement.Text
+	if d.beginGridEditQuery(s, sqlText) {
+		return
+	}
 	if !d.allowWriteSQL(s, sqlText, dialect) {
 		return
 	}
@@ -243,6 +263,9 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		s.runID = ""
 		s.status = e.status
 		s.diagnostic = e.diagnostic
+		if d.gridInput != nil && d.gridInput.session == s {
+			d.finishGridCellInput(false)
+		}
 		if e.result != nil {
 			e.result.diagnostic = e.diagnostic
 			s.result = e.result
@@ -251,6 +274,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			s.result = &resultSnapshot{runID: e.runID, status: e.status, message: e.message, source: s.assetID, assetID: s.assetID, columns: nil, rows: nil}
 			s.result.diagnostic = e.diagnostic
 		}
+		d.setupGridEditResult(s, e)
 		if s.result != nil && e.message != "" {
 			s.result.message = e.message
 		}

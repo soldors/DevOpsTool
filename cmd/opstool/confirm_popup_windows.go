@@ -72,8 +72,11 @@ func (d *nativeWindow) beginDirtyClose(s *session) {
 func (d *nativeWindow) beginDirtyExit() {
 	var names []string
 	total := 0
+	hasGridDraft := false
 	for _, s := range d.app.sessions {
-		if !d.sessionDirty(s) {
+		draft := s.gridEdit != nil && len(s.gridEdit.changes) > 0
+		hasGridDraft = hasGridDraft || draft
+		if !draft && !d.sessionDirty(s) {
 			continue
 		}
 		total++
@@ -81,7 +84,11 @@ func (d *nativeWindow) beginDirtyExit() {
 			names = append(names, s.name)
 		}
 	}
-	msg := "以下查询脚本有未保存的修改：\n" + strings.Join(names, "、")
+	intro := "以下查询脚本有未保存的修改：\n"
+	if hasGridDraft {
+		intro = "以下标签有未保存的脚本或未提交的数据修改：\n"
+	}
+	msg := intro + strings.Join(names, "、")
 	if total > len(names) {
 		msg += fmt.Sprintf(" 等 %d 个", total)
 	}

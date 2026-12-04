@@ -284,6 +284,10 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 }
 
 func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
+	if edit := s.gridEdit; edit != nil && (edit.committing || len(edit.changes) > 0) {
+		d.setToast("请先提交或放弃表格修改，再执行新的查询")
+		return
+	}
 	target, ok := d.liveSQLTarget(s)
 	if !ok {
 		d.clearExecutionRange(s)
@@ -300,6 +304,7 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 	s.runID, s.status, s.diagnostic = string(id), statusConnecting, nil
 	s.running = true
 	s.result = nil
+	s.gridEdit = nil
 	s.executedSQL = sql
 	s.executedDB = target.Database
 	s.executedSchema = target.Schema

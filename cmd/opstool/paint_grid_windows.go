@@ -257,8 +257,14 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 					}
 					p.fillRect(dc, cell, bg)
 				}
-				val := res.rows[row][col.key]
-				if res.isNull(row, col.key) {
+				val, isNull := res.rows[row][col.key], res.isNull(row, col.key)
+				if s.gridEdit != nil && s.gridEdit.result == res {
+					if draft, ok := s.gridEdit.changes[gridEditCell{row, ci}]; ok {
+						val, isNull = draft.text, draft.null
+						p.fillRect(dc, intersectRect(cell, body), blendColor(c.Panel, c.Accent, 0.20))
+					}
+				}
+				if isNull {
 					p.textLeft(dc, vis, p.table, c.Muted, "NULL")
 				} else {
 					switch col.typ {

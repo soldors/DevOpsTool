@@ -173,6 +173,11 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 		{label: "导出当前结果为 Excel (.xlsx)…", kind: "rs-export-xlsx", icon: menuIconExport},
 		{label: "导出当前结果为 INSERT SQL…", kind: "rs-export-insert", icon: menuIconCode},
 	}
+	hit, hitOK := d.hits.at(x, y)
+	if hitOK && hit.action.kind == "cell" && !preserveSelection && s.gridEdit != nil &&
+		s.gridEdit.result == snapshot && s.gridEdit.allowed[d.columnIndexByKey(snapshot, hit.action.a)] {
+		items = append([]explorerMenuEntry{{label: "编辑单元格", kind: "rs-edit", icon: menuIconEdit, shortcut: "双击"}, {label: "设为 NULL", kind: "rs-edit-null", icon: menuIconEdit}, {sep: true}}, items...)
+	}
 	screen := wapi.POINT{X: x, Y: y}
 	wapi.ClientToScreen(d.hwnd, &screen)
 	d.openContextMenu(items, screen.X, screen.Y, func(kind string) {
@@ -180,6 +185,12 @@ func (d *nativeWindow) showResultContextMenuPreserveSelection(x, y int32, preser
 			return
 		}
 		switch kind {
+		case "rs-edit":
+			d.startGridCellInput(hit)
+		case "rs-edit-null":
+			if _, ok := d.currentResultRowHit(hit.action); ok {
+				d.stageGridCell(s, s.gridEdit, gridEditCell{hit.action.resultRow.sourceIndex, d.columnIndexByKey(snapshot, hit.action.a)}, gridEditValue{null: true})
+			}
 		case "rs-cell":
 			if !multi {
 				s.view.selMode = selCell

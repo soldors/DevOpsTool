@@ -286,6 +286,7 @@ func clampF(v, lo, hi float64) float64 {
 }
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
+	d.finishGridCellInput(true)
 	d.endExplorerScrollDrag(true)
 	d.explorerScrollPressed = false
 	d.explorerDoubleClick = false
@@ -914,6 +915,11 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			}
 			return true
 		}
+		if wParam == 0x71 { // F2 edits the focused result cell.
+			if hit, ok := d.hits.focusRect(d.focusIndex); ok && hit.action.kind == "cell" && d.startGridCellInput(hit) {
+				return true
+			}
+		}
 		if (wParam == vkUp || wParam == vkDown) && d.onResultRowKey(wParam) {
 			return true
 		}
@@ -1393,6 +1399,15 @@ func (d *nativeWindow) dispatch(a action) {
 		d.explainCurrent()
 	case "proc-debug":
 		d.procDebugOpenToolbar()
+	case "grid-update-submit":
+		d.commitGridEdit(d.app.currentSession())
+	case "grid-update-discard":
+		d.finishGridCellInput(false)
+		if s := d.app.currentSession(); s != nil && s.gridEdit != nil && !s.gridEdit.committing {
+			clear(s.gridEdit.changes)
+			s.gridEdit.revision++
+			d.invalidate()
+		}
 	case "safe-update":
 		d.safeUpdateFromToolbar()
 	case "save-snippet":
@@ -1998,6 +2013,23 @@ func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
 		return
 	}
 	s := d.app.sessions[index]
+	if s.closeAfterRun || d.queryClosePrompt {
+		return
+	}
+	if d.gridInput != nil && d.gridInput.session == s {
+		d.finishGridCellInput(true)
+	}
+	if edit := s.gridEdit; edit != nil {
+		if edit.committing {
+			d.setToast("正在提交修改，请等待结束")
+			return
+		}
+		if len(edit.changes) > 0 {
+			d.showConfirm(1, "关闭查询", "关闭此标签将放弃未保存的脚本及未提交的结果修改。", "关闭", s.id)
+			return
+		}
+	}
+
 	if s.closeAfterRun || d.queryClosePrompt {
 		return
 	}

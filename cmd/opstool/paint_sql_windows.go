@@ -1260,6 +1260,34 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p.hLine(dc, r.Left, r.Top+tabH, r.Right-r.Left, c.Border)
 
 	body := resultBodyRect(r, px)
+	if activeTab == resultTabResults && s != nil && s.gridEdit != nil && s.gridEdit.result != nil && s.gridEdit.result == s.result {
+		edit := s.gridEdit
+		bar := box(body.Left, body.Top, body.Right-body.Left, px(34))
+		submit := box(bar.Right-px(108), bar.Top+px(2), px(100), px(28))
+		discard := box(submit.Left-px(86), bar.Top+px(2), px(80), px(28))
+		title := "双击可编辑字段，提交前可放弃修改"
+		switch {
+		case edit.loading:
+			title = "正在读取源表和主键…"
+		case edit.committing:
+			title = "正在提交修改…"
+		case edit.notice != "":
+			title = edit.notice
+		case len(edit.changes) > 0:
+			title = fmt.Sprintf("%d 个单元格待提交", len(edit.changes))
+		}
+		p.textLeft(dc, box(bar.Left+px(10), bar.Top, max(0, discard.Left-bar.Left-px(18)), px(30)), p.body, c.Text, title)
+		body.Top += px(34)
+		drawCrispHLine(p, dc, bar.Left, body.Top-1, bar.Right-bar.Left, c.Border)
+		if len(edit.changes) > 0 && !edit.committing {
+			drawSecondaryButton(dc, p, c, discard, "放弃修改", true, d.hoverIn(discard))
+			d.hits.addFocus(discard, act("grid-update-discard", "", 0), "放弃修改")
+			if len(edit.allowed) > 0 {
+				drawSecondaryButton(dc, p, c, submit, "提交修改", true, d.hoverIn(submit))
+				d.hits.addFocus(submit, act("grid-update-submit", "", 0), "提交修改")
+			}
+		}
+	}
 	switch activeTab {
 	case resultTabMessages:
 		d.paintMessages(dc, body, s)

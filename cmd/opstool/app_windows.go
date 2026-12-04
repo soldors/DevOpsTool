@@ -259,6 +259,7 @@ type session struct {
 	closeAfterRun    bool
 	readOnlyOverride bool
 	result           *resultSnapshot
+	gridEdit         *gridEditState
 	view             viewState
 	objectTab        int // 对象详情的选中
 	streamExport     *streamExportState

@@ -64,6 +64,7 @@ type ColumnDetail struct {
 	TypeModifier int32     `json:"typeModifier"`
 	TypeCategory string    `json:"typeCategory"`
 	Generated    bool      `json:"generated"`
+	PrimaryKey   bool      `json:"primaryKey,omitempty"`
 }
 
 func (c ColumnDetail) Key() string {
