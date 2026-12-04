@@ -183,6 +183,171 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	if s.toast != "" && time.Since(s.toastAt) < 1800*time.Millisecond {
 		d.settingsPaintToast(dc, card, footerTop, pal)
 	}
+
+	// ---- Deferred Overlay Pass ----
+	// 整帧常规控件（含 Footer 按钮）绘制完成后，最后绘制展开的下拉浮层，
+	// 保证它永远位于最上层，且不会被任何后续绘制覆盖。
+	d.settingsDropdownPaint(dc, card, footerTop, pal)
+}
+
+// settingsDropdownRect 计算下拉面板矩形（几何唯一真源）。
+//
+// 规则：
+//   - 横向与触发框完全对齐，纵向下距触发框底边 scale(4)；
+//   - 面板与触发框交集必须为 0（不允许压住触发框/标签/右侧提示）；
+//   - 高度封顶 min(内容高, scale(220), 可用空间)，底边绝不越过 Footer 顶边 scale(8)；
+//   - 下方空间不足最小高度时向上翻折；两侧都不足时取较大一侧并严格钳位。
+func (d *nativeWindow) settingsDropdownRect(anchor, content wapi.RECT, footerTop int32, items int) wapi.RECT {
+	if items <= 0 || anchor.Right <= anchor.Left {
+		return wapi.RECT{}
+	}
+	px := d.px
+	rowH := px(28)
+	padY := px(4)
+	fullH := int32(items)*rowH + 2*padY
+	maxH := px(220)
+	minH := px(120)
+	gap := px(4)
+	below := footerTop - px(8) - (anchor.Bottom + gap)
+	above := (anchor.Top - gap) - (content.Top + px(4))
+	width := anchor.Right - anchor.Left
+	// 优先向下；下方放不下最小高度且上方更宽裕时向上翻折。
+	// 高度量化为"整行"：可视行数 × 行高 + 上下内边距，避免出现半截被裁的行。
+	quantize := func(h int32) int32 {
+		if h <= 2*padY {
+			return 0
+		}
+		rows := (h - 2*padY) / rowH
+		if rows < 1 {
+			rows = 1
+		}
+		if maxRows := int32(items); rows > maxRows {
+			rows = maxRows
+		}
+		return rows*rowH + 2*padY
+	}
+	if below < min32(fullH, minH) && above > below {
+		h := quantize(min32(fullH, min32(maxH, above)))
+		if h < px(48) {
+			// 上方也不够：退化为向下小面板（仍不与触发框重叠）。
+			h = quantize(min32(fullH, max32(0, below)))
+			if h <= 0 {
+				return wapi.RECT{}
+			}
+			return box(anchor.Left, anchor.Bottom+gap, width, h)
+		}
+		return box(anchor.Left, anchor.Top-gap-h, width, h)
+	}
+	h := quantize(min32(fullH, min32(maxH, below)))
+	if h <= 0 {
+		// 下方完全没有空间：尝试向上。
+		h = quantize(min32(fullH, min32(maxH, above)))
+		if h <= 0 {
+			return wapi.RECT{}
+		}
+		return box(anchor.Left, anchor.Top-gap-h, width, h)
+	}
+	return box(anchor.Left, anchor.Bottom+gap, width, h)
+}
+
+// settingsDropdownPaint 绘制当前展开的下拉浮层（帧末 Pass）。
+func (d *nativeWindow) settingsDropdownPaint(dc uintptr, card wapi.RECT, footerTop int32, pal settingsPal) {
+	s := &d.settingsDlg
+	dd := &s.dropdown
+	if !dd.open {
+		return
+	}
+	rect := d.settingsDropdownRect(dd.anchor, s.content, footerTop, len(s.fontMenuItems))
+	if rect.Right <= rect.Left || rect.Bottom <= rect.Top {
+		dd.rect = wapi.RECT{}
+		dd.maxScroll = 0
+		return
+	}
+	p, px := d.painter, d.px
+	rowH := px(28)
+	padY := px(4)
+	dd.rect, dd.rowH, dd.padY = rect, rowH, padY
+	viewH := rect.Bottom - rect.Top - 2*padY
+	contentH := int32(len(s.fontMenuItems)) * rowH
+	dd.maxScroll = max32(0, contentH-viewH)
+	dd.scroll = max32(0, min32(dd.maxScroll, dd.scroll))
+	// 展开时把当前选中字体滚入可视区（仅首次/选中项不在视口时）。
+	for i, name := range s.fontMenuItems {
+		if strings.EqualFold(name, s.working.EditorFont) {
+			top := int32(i) * rowH
+			if top < dd.scroll {
+				dd.scroll = top
+			} else if top+rowH > dd.scroll+viewH {
+				dd.scroll = top + rowH - viewH
+			}
+			break
+		}
+	}
+	dd.scroll = max32(0, min32(dd.maxScroll, dd.scroll))
+
+	// 轻柔阴影（向下偏移 2px，浅色/深色通用）。
+	aaFillRoundRect(dc, p, box(rect.Left+px(1), rect.Top+px(2), rect.Right-rect.Left, rect.Bottom-rect.Top),
+		px(7), blendColor(pal.nav, 0x000000, 0.18))
+	// 面板背景：不透明纯色（Alpha 由 applySettingsAlpha 统一置 0xFF），
+	// 保证底层强调色/开关/文字绝不可能透出。
+	p.fillRect(dc, rect, pal.surface)
+	aaStrokeRoundRect(dc, p, rect, px(7), pal.divider, 1)
+
+	saved, _, _ := gdiSaveDC.Call(dc)
+	gdiIntersectClipRect.Call(dc, uintptr(rect.Left+px(2)), uintptr(rect.Top+padY),
+		uintptr(rect.Right-px(2)), uintptr(rect.Bottom-padY))
+	y := rect.Top + padY - dd.scroll
+	for i, name := range s.fontMenuItems {
+		row := box(rect.Left+px(4), y, rect.Right-rect.Left-px(8), rowH)
+		y += rowH
+		if row.Bottom <= rect.Top+padY || row.Top >= rect.Bottom-padY {
+			continue
+		}
+		selected := strings.EqualFold(name, s.working.EditorFont)
+		hovered := dd.hover == i || s.hoverID == "font:"+name
+		switch {
+		case selected:
+			aaFillRoundRect(dc, p, row, px(5), pal.accentSoft)
+		case hovered:
+			aaFillRoundRect(dc, p, row, px(5), blendColor(pal.nav, pal.text, 0.06))
+		}
+		ink := pal.text
+		if selected {
+			ink = pal.accentText
+		}
+		p.textLeft(dc, box(row.Left+px(10), row.Top, row.Right-row.Left-px(34), rowH), p.code, ink, name)
+		if selected {
+			cx := row.Right - px(14)
+			cy := (row.Top + row.Bottom) / 2
+			aaLine(dc, cx-px(5), cy, cx-px(1), cy+px(4), pal.accent, 1.6)
+			aaLine(dc, cx-px(1), cy+px(4), cx+px(5), cy-px(4), pal.accent, 1.6)
+		}
+	}
+	gdiRestoreDC.Call(dc, saved)
+
+	// 面板内紧凑细滚动条（与 SlimScrollBarCore 视觉一致）。
+	if dd.maxScroll > 0 {
+		dd.scrollbar.SetDPI(d.dpi)
+		dd.scrollbar.Vertical = true
+		dd.scrollbar.SetMetrics(int64(viewH), int64(contentH), int64(dd.scroll))
+		track := box(rect.Right-px(10), rect.Top+padY, px(6), viewH)
+		dd.scrollbar.SetTrack(track)
+		dd.scrollbar.Draw(p, dc, pal.surface, d.app.theme.dark)
+	}
+	s.fontMenuRect = rect
+	// 供命中/可访问性使用：面板整体 + 每个可见项。
+	s.hits = append(s.hits, settingsHit{id: "font-menu", kind: "font-menu", rect: rect})
+	inner := box(rect.Left+px(4), rect.Top+padY, rect.Right-rect.Left-px(8), rect.Bottom-rect.Top-2*padY)
+	for i, name := range s.fontMenuItems {
+		top := rect.Top + padY - dd.scroll + int32(i)*rowH
+		itemR := box(rect.Left+px(4), top, rect.Right-rect.Left-px(8), rowH)
+		// 命中区严格裁剪在面板内边距内（部分可见项只登记可见部分）。
+		itemR = intersectRect(itemRect(itemR, inner), inner)
+		if itemR.Right <= itemR.Left || itemR.Bottom <= itemR.Top {
+			continue
+		}
+		s.hits = append(s.hits, settingsHit{id: "font:" + name, kind: "font-item", value: name, rect: itemR})
+	}
 }
 
 func (d *nativeWindow) settingsFooterButton(dc uintptr, r wapi.RECT, label, id, variant string, disabled bool, pal settingsPal) {
@@ -450,9 +615,14 @@ func (d *nativeWindow) settingsPaintEditor(dc uintptr, content wapi.RECT, pal se
 		d.settingsDlg.fontMenuOpen, pal.text3)
 	d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{id: "font", kind: "font", rect: fontR})
 	d.settingsLabel(dc, fontR.Right+px(10), y+px(6), px(100), "点击选择字体", pal)
-	array := d.settingsFontMenuRect(fontR, content)
+	// 下拉面板不在表单层绘制：只记录锚点，由整帧末尾的 Overlay Pass 统一绘制，
+	// 否则会被随后的字号/Tab/开关/预览卡片反向压盖（层级倒置）。
+	d.settingsDlg.fontTriggerRect = fontR
 	if d.settingsDlg.fontMenuOpen {
-		d.settingsFontMenuPaint(dc, fontR, array, pal)
+		s := &d.settingsDlg
+		s.dropdown.open = true
+		s.dropdown.kind = "font"
+		s.dropdown.anchor = fontR
 	}
 	y += px(32)
 	if fb := fontFallbackLabel(d.settingsDlg.working); fb != "" {
@@ -675,72 +845,5 @@ const (
 	paletteIconCopy
 )
 
-// settingsFontMenuRect 计算字体下拉面板矩形：默认贴字体框下方，
-// 剩余空间不足时向上展开（并钳位在内容区内），绝不越出设置卡片。
-func (d *nativeWindow) settingsFontMenuRect(fontR, content wapi.RECT) wapi.RECT {
-	px := d.px
-	n := len(d.settingsDlg.fontMenuItems)
-	if n == 0 {
-		return wapi.RECT{}
-	}
-	rowH := px(28)
-	h := int32(n)*rowH + px(8)
-	w := fontR.Right - fontR.Left
-	y := fontR.Bottom + px(4)
-	if y+h > content.Bottom-px(4) {
-		y = fontR.Top - px(4) - h
-	}
-	if y < content.Top+px(4) {
-		y = content.Top + px(4)
-		if y+h > content.Bottom {
-			h = content.Bottom - y - px(4)
-		}
-	}
-	return box(fontR.Left, y, w, h)
-}
-
-// settingsFontMenuPaint 绘制字体下拉面板（最后绘制，确保覆盖页面内容）。
-func (d *nativeWindow) settingsFontMenuPaint(dc uintptr, fontR, menu wapi.RECT, pal settingsPal) {
-	p, px := d.painter, d.px
-	if menu.Right <= menu.Left || menu.Bottom <= menu.Top {
-		return
-	}
-	// 卡片投影 + 面板底。
-	aaFillRoundRect(dc, p, box(menu.Left+px(1), menu.Top+px(2), menu.Right-menu.Left, menu.Bottom-menu.Top),
-		px(7), blendColor(pal.nav, 0x000000, 0.18))
-	aaFillRoundRect(dc, p, menu, px(7), pal.surface)
-	aaStrokeRoundRect(dc, p, menu, px(7), pal.divider, 1)
-	current := d.settingsDlg.working.EditorFont
-	rowH := px(28)
-	y := menu.Top + px(4)
-	for _, name := range d.settingsDlg.fontMenuItems {
-		if y+rowH > menu.Bottom-px(2) {
-			break
-		}
-		row := box(menu.Left+px(4), y, menu.Right-menu.Left-px(8), rowH)
-		hitID := "font:" + name
-		selected := strings.EqualFold(name, current)
-		switch {
-		case selected:
-			aaFillRoundRect(dc, p, row, px(5), pal.accentSoft)
-		case d.settingsDlg.hoverID == hitID:
-			aaFillRoundRect(dc, p, row, px(5), blendColor(pal.nav, pal.text, 0.06))
-		}
-		ink := pal.text
-		if selected {
-			ink = pal.accentText
-		}
-		p.textLeft(dc, box(row.Left+px(10), row.Top, row.Right-row.Left-px(30), rowH), p.code, ink, name)
-		if selected {
-			// 勾选标记。
-			cx := row.Right - px(14)
-			cy := (row.Top + row.Bottom) / 2
-			aaLine(dc, cx-px(5), cy, cx-px(1), cy+px(4), pal.accent, 1.6)
-			aaLine(dc, cx-px(1), cy+px(4), cx+px(5), cy-px(4), pal.accent, 1.6)
-		}
-		d.settingsDlg.hits = append(d.settingsDlg.hits, settingsHit{
-			id: hitID, kind: "font-item", value: name, rect: row})
-		y += rowH
-	}
-	d.settingsDlg.fontMenuRect = menu
-}
+// itemRect 返回行矩形与内边距区的交集（用于裁剪命中/可见区域）。
+func itemRect(row, inner wapi.RECT) wapi.RECT { return row }

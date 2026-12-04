@@ -40,9 +40,13 @@ type settingsModalState struct {
 	hoverID   string
 	focusID   string
 	// 字体下拉：编辑器页点击字体框展开，选择后收起。
-	fontMenuOpen   bool
-	fontMenuItems  []string
-	fontMenuRect   wapi.RECT
+	fontMenuOpen  bool
+	fontMenuItems []string
+	fontMenuRect  wapi.RECT
+	// 字体触发框（每帧绘制时记录，浮层据此定位）。
+	fontTriggerRect wapi.RECT
+	// dropdown 是设置窗内唯一的自绘下拉浮层（同一时刻最多一个）。
+	dropdown       settingsDropdown
 	resetArmed     bool
 	resetAt        time.Time
 	toast          string
@@ -305,6 +309,9 @@ func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
 
 func (d *nativeWindow) settingsModalSetHover(x, y int32) {
 	s := &d.settingsDlg
+	if s.dropdown.open {
+		return
+	}
 	hit := d.settingsModalHitAt(x, y)
 	id := ""
 	if hit.id != "" {
@@ -318,6 +325,12 @@ func (d *nativeWindow) settingsModalSetHover(x, y int32) {
 }
 
 func (d *nativeWindow) settingsModalClick(x, y int32) {
+	// Overlay 优先：存在展开的下拉浮层时，点击一律由浮层处理并消费，
+	// 绝不派发到底层控件（字号/Tab 缩进/开关/Footer 按钮）。
+	if d.settingsDropdownOpen() {
+		d.settingsDropdownMouseDown(x, y)
+		return
+	}
 	hit := d.settingsModalHitAt(x, y)
 	// 字体下拉已展开时：点击面板外/字体框外先收起，再照常处理这次点击；
 	// 点击面板项与字体框本身交给下面的分支（选择/收起）。
@@ -335,6 +348,7 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 	case "nav":
 		if n := settingsPageFromID(hit.id); n >= 0 {
 			d.settingsDlg.page = n
+			d.settingsDlg.dropdown = settingsDropdown{}
 			d.settingsDlg.fontMenuOpen = false
 			d.settingsDlg.fontMenuItems = nil
 			d.settingsDlg.scroll = 0
@@ -357,12 +371,22 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 	case "toggle":
 		d.settingsModalToggle(hit.value)
 	case "font":
-		// 点击字体框：展开/收起下拉，绝不再"点一下换一个字体"。
+		// 点击字体框：展开/收起下拉（浮层），绝不再"点一下换一个字体"。
 		s := &d.settingsDlg
-		s.fontMenuOpen = !s.fontMenuOpen
-		s.fontMenuItems = nil
-		if s.fontMenuOpen {
-			s.fontMenuItems = editorFontCandidates(s.working.EditorFont)
+		if s.dropdown.open {
+			d.settingsDropdownClose()
+			return
+		}
+		s.fontMenuItems = editorFontCandidates(s.working.EditorFont)
+		s.fontMenuOpen = true
+		s.dropdown = settingsDropdown{open: true, kind: "font", anchor: hit.rect, hover: -1,
+			rowH: d.px(28), padY: d.px(4)}
+		// 展开时把当前选中字体滚入可视区（几何在绘制时最终确定）。
+		for i, name := range s.fontMenuItems {
+			if strings.EqualFold(name, s.working.EditorFont) {
+				s.dropdown.scroll = int32(i) * d.px(28)
+				break
+			}
 		}
 		d.settingsModalRender()
 	case "font-item":
@@ -617,6 +641,10 @@ func (d *nativeWindow) settingsModalApply(close bool) {
 	if !s.open {
 		return
 	}
+	// 应用/确定前先收起任何展开的下拉浮层，避免残留状态。
+	s.dropdown = settingsDropdown{}
+	s.fontMenuOpen = false
+	s.fontMenuItems = nil
 	if !SettingsDirtyDiff(s.working, s.initial) && !close {
 		return
 	}
@@ -759,6 +787,10 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	case 0x020A: // WM_MOUSEWHEEL
 		if d != nil {
 			delta := int32(int16((wParam >> 16) & 0xFFFF))
+			// Overlay 优先：展开期间滚轮只滚动下拉列表，绝不滚动父页面。
+			if d.settingsDropdownWheel(delta) {
+				return 0
+			}
 			d.settingsModalScroll(delta)
 		}
 		return 0
@@ -775,12 +807,20 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 				trackPopupLeave(hwnd)
 				d.settingsDlg.tracking = true
 			}
+			// Overlay 优先：展开期间只更新面板内高亮，不打扰底层控件。
+			if d.settingsDropdownMoveOver(x, y) {
+				return 0
+			}
 			d.settingsModalSetHover(x, y)
 		}
 		return 0
 	case 0x0201: // WM_LBUTTONDOWN
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			// Overlay 优先：展开期间任何按下都由下拉面板处理并消费。
+			if d.settingsDropdownMouseDown(x, y) {
+				return 0
+			}
 			if d.settingsDlg.scrollbar.OnMouseDown(int(x), int(y)) {
 				d.settingsModalScrollTo(d.settingsDlg.scrollbar.Pos)
 				return 0
@@ -798,6 +838,13 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		return 0
 	case 0x0202: // WM_LBUTTONUP
 		if d != nil {
+			if d.settingsDlg.dropdown.swallowUp {
+				d.settingsDlg.dropdown.swallowUp = false
+				return 0
+			}
+			if d.settingsDlg.dropdown.open {
+				return 0
+			}
 			if d.settingsDlg.scrollbar.Dragging {
 				d.settingsDlg.scrollbar.OnMouseUp()
 				return 0
@@ -806,6 +853,9 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		}
 		return 0
 	case 0x0100: // WM_KEYDOWN
+		if d != nil && d.settingsDropdownKey(wParam) {
+			return 0
+		}
 		if d != nil && wParam == vkEscape {
 			d.settingsModalEscape()
 			return 0
@@ -856,16 +906,247 @@ func settingsParseTimeoutSec(v string) int {
 	return 30
 }
 
-// settingsModalEscape 处理 Esc：字体下拉展开时只收起下拉，否则关闭设置窗口。
+// settingsModalEscape 处理 Esc：存在展开的下拉浮层时只收起浮层，否则关闭设置窗口。
 func (d *nativeWindow) settingsModalEscape() {
 	if d == nil {
 		return
 	}
-	if d.settingsDlg.fontMenuOpen {
-		d.settingsDlg.fontMenuOpen = false
-		d.settingsDlg.fontMenuItems = nil
-		d.settingsModalRender()
+	if d.settingsDropdownOpen() || d.settingsDlg.fontMenuOpen {
+		d.settingsDropdownClose()
 		return
 	}
 	d.closeSettings(true)
+}
+
+// settingsDropdown 是设置窗内自绘下拉浮层的统一状态。
+//
+// 约定：
+//   - 任何时刻最多只有一个展开的浮层（本窗仅"字体"一个下拉，仍需保证契约）；
+//   - 展开期间所有鼠标/滚轮/键盘事件按"Overlay 优先"路由，绝不穿透到底层控件；
+//   - 面板几何由 settingsDropdownRect 统一计算（锚定触发框、高度封顶、必要时上翻）。
+type settingsDropdown struct {
+	open      bool
+	kind      string
+	anchor    wapi.RECT
+	rect      wapi.RECT
+	rowH      int32
+	padY      int32
+	scroll    int32
+	maxScroll int32
+	hover     int  // 高亮项下标；-1 表示无
+	swallowUp bool // 已消费按下：吞掉随后的抬起，避免二次派发
+	scrollbar SlimScrollBarCore
+}
+
+// settingsDropdownOpen 返回当前是否有展开的下拉浮层。
+func (d *nativeWindow) settingsDropdownOpen() bool {
+	return d != nil && d.settingsDlg.dropdown.open
+}
+
+// settingsDropdownClose 收起浮层（不改变任何配置值）。
+func (d *nativeWindow) settingsDropdownClose() {
+	s := &d.settingsDlg
+	if !s.dropdown.open && !s.fontMenuOpen {
+		return
+	}
+	s.dropdown = settingsDropdown{}
+	s.fontMenuOpen = false
+	s.fontMenuItems = nil
+	if strings.HasPrefix(s.hoverID, "font:") {
+		s.hoverID = ""
+	}
+	d.settingsModalRender()
+}
+
+// settingsDropdownItemAt 返回面板内某点对应的选项下标（-1 表示不在任何选项上）。
+func (d *nativeWindow) settingsDropdownItemAt(x, y int32) int {
+	s := &d.settingsDlg
+	dd := s.dropdown
+	if !dd.open || len(s.fontMenuItems) == 0 {
+		return -1
+	}
+	inner := box(dd.rect.Left, dd.rect.Top+dd.padY, dd.rect.Right-dd.rect.Left, dd.rect.Bottom-dd.rect.Top-2*dd.padY)
+	if !insideRect(inner, x, y) {
+		return -1
+	}
+	idx := int((y - inner.Top + dd.scroll) / max32(1, dd.rowH))
+	if idx < 0 || idx >= len(s.fontMenuItems) {
+		return -1
+	}
+	return idx
+}
+
+// settingsDropdownScrollBy 在面板内滚动（steps>0 向下）。
+func (d *nativeWindow) settingsDropdownScrollBy(steps int32) {
+	s := &d.settingsDlg
+	dd := &s.dropdown
+	if !dd.open || dd.maxScroll <= 0 {
+		return
+	}
+	next := dd.scroll + steps*dd.rowH
+	dd.scroll = max32(0, min32(dirClampMax(dd.maxScroll), next))
+	s.scrollbar.SetMetrics(int64(dd.rect.Bottom-dd.rect.Top-2*dd.padY), int64(int32(len(s.fontMenuItems))*dd.rowH), int64(dd.scroll))
+	d.settingsModalRender()
+}
+
+func dirClampMax(v int32) int32 { return v }
+
+// settingsDropdownApply 选中当前高亮项并收起。
+func (d *nativeWindow) settingsDropdownApply(index int) bool {
+	s := &d.settingsDlg
+	if !ddIndexValid(index, len(s.fontMenuItems)) {
+		return false
+	}
+	name := s.fontMenuItems[index]
+	if !strings.EqualFold(name, s.working.EditorFont) {
+		s.working.EditorFont = name
+		s.resetArmed = false
+		d.settingsDropdownClose()
+		d.settingsModalPreview()
+		d.settingsModalRender()
+		return true
+	}
+	d.settingsDropdownClose()
+	return true
+}
+
+func ddIndexValid(i, n int) bool { return i >= 0 && i < n }
+
+// settingsDropdownMove 移动高亮项（delta=-1 上移）。
+func (d *nativeWindow) settingsDropdownMove(delta int) {
+	s := &d.settingsDlg
+	n := len(s.fontMenuItems)
+	if !s.dropdown.open || n == 0 {
+		return
+	}
+	next := s.dropdown.hover
+	if !ddIndexValid(next, n) {
+		// 从当前选中项开始，找不到则从头/尾。
+		next = 0
+		for i, name := range s.fontMenuItems {
+			if strings.EqualFold(name, s.working.EditorFont) {
+				next = i
+			}
+		}
+	}
+	next += delta
+	if next < 0 {
+		next = 0
+	}
+	if next >= n {
+		next = n - 1
+	}
+	s.dropdown.hover = next
+	// 保证高亮项可见。
+	if s.dropdown.rowH > 0 {
+		viewH := s.dropdown.rect.Bottom - s.dropdown.rect.Top - 2*s.dropdown.padY
+		top := int32(next) * s.dropdown.rowH
+		if top < s.dropdown.scroll {
+			s.dropdown.scroll = top
+		} else if top+s.dropdown.rowH > s.dropdown.scroll+viewH {
+			s.dropdown.scroll = top + s.dropdown.rowH - viewH
+		}
+		s.dropdown.scroll = max32(0, min32(s.dropdown.maxScroll, s.dropdown.scroll))
+	}
+	d.settingsModalRender()
+}
+
+// settingsDropdownKey 处理展开期间的键盘（返回 true 表示已消费）。
+func (d *nativeWindow) settingsDropdownKey(key uintptr) bool {
+	if !d.settingsDropdownOpen() {
+		return false
+	}
+	switch key {
+	case vkEscape:
+		// 只收下拉，不关闭设置窗。
+		d.settingsDropdownClose()
+		return true
+	case 0x26: // Up
+		d.settingsDropdownMove(-1)
+		return true
+	case 0x28: // Down
+		d.settingsDropdownMove(1)
+		return true
+	case vkReturn:
+		d.settingsDropdownApply(d.settingsDlg.dropdown.hover)
+		return true
+	case 0x21, 0x22: // PageUp / PageDown
+		steps := int32(-1)
+		if key == 0x22 {
+			steps = 1
+		}
+		d.settingsDropdownScrollBy(steps * 3)
+		return true
+	}
+	return true // 展开期间吞掉其它按键，避免误触底层快捷键
+}
+
+// settingsDropdownMouseDown 处理展开期间的按下（返回 true 表示已消费）。
+func (d *nativeWindow) settingsDropdownMouseDown(x, y int32) bool {
+	s := &d.settingsDlg
+	dd := &s.dropdown
+	if !dd.open {
+		return false
+	}
+	dd.swallowUp = true
+	// 点击触发框本身：收起。
+	if insideRect(s.fontTriggerRect, x, y) {
+		d.settingsDropdownClose()
+		return true
+	}
+	// 面板内：选项 → 选中；滚动条 → 翻页；内边距 → 仅消费。
+	if insideRect(dd.rect, x, y) {
+		if index := d.settingsDropdownItemAt(x, y); index >= 0 {
+			d.settingsDropdownApply(index)
+			return true
+		}
+		if dd.maxScroll > 0 && x >= dd.rect.Right-d.px(12) {
+			// 紧凑滚动条：按点击位置翻页（不依赖拖动，滚轮仍是主通道）。
+			if y < dd.rect.Top+(dd.rect.Bottom-dd.rect.Top)/2 {
+				d.settingsDropdownScrollBy(-3)
+			} else {
+				d.settingsDropdownScrollBy(3)
+			}
+		}
+		return true
+	}
+	// 面板外：仅收起并消费，绝不触发底层控件。
+	d.settingsDropdownClose()
+	return true
+}
+
+// settingsDropdownWheel 处理展开期间的滚轮（返回 true 表示已消费）。
+func (d *nativeWindow) settingsDropdownWheel(delta int32) bool {
+	if !d.settingsDropdownOpen() {
+		return false
+	}
+	steps := -delta / 120
+	if steps == 0 {
+		if delta > 0 {
+			steps = -1
+		} else {
+			steps = 1
+		}
+	}
+	d.settingsDropdownScrollBy(steps)
+	return true
+}
+
+// settingsDropdownMoveOver 只在展开期间更新面板内 hover（不触碰底层控件）。
+func (d *nativeWindow) settingsDropdownMoveOver(x, y int32) bool {
+	s := &d.settingsDlg
+	if !s.dropdown.open {
+		return false
+	}
+	hover := d.settingsDropdownItemAt(x, y)
+	id := ""
+	if hover >= 0 {
+		s.dropdown.hover = hover
+		id = "font:" + s.fontMenuItems[hover]
+	}
+	if s.hoverID != id || s.dropdown.hover != hover {
+		s.hoverID = id
+		d.settingsModalRender()
+	}
+	return true
 }
