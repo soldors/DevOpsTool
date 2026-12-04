@@ -1,0 +1,70 @@
+=== RUN   TestContextRouteHandoffKeyboardPreservesGridSelection
+--- PASS: TestContextRouteHandoffKeyboardPreservesGridSelection (0.09s)
+=== RUN   TestContextRouteHandoffOpenMenuCannotCopyReplacementResult
+--- PASS: TestContextRouteHandoffOpenMenuCannotCopyReplacementResult (0.08s)
+=== RUN   TestRouteContextMenuResultDoesNotOpenExplorer
+--- PASS: TestRouteContextMenuResultDoesNotOpenExplorer (0.05s)
+=== RUN   TestV22ResultContextMenuSingleLine
+--- PASS: TestV22ResultContextMenuSingleLine (0.12s)
+=== RUN   TestCategoryExportAcrossPagesKeepsOverloadsAndParents
+--- PASS: TestCategoryExportAcrossPagesKeepsOverloadsAndParents (0.00s)
+=== RUN   TestCategoryExportSkipReasonsAndCancelKeepsTarget
+--- PASS: TestCategoryExportSkipReasonsAndCancelKeepsTarget (0.01s)
+=== RUN   TestCategoryExportLiveLocalDB
+    explorer_category_live_windows_test.go:23: set OPSTOOL_EXPLORER_CONTEXT_LIVE=1 for isolated explorer fixtures
+--- SKIP: TestCategoryExportLiveLocalDB (0.00s)
+=== RUN   TestCategoryMenuCommonAndDialectMatrix
+--- PASS: TestCategoryMenuCommonAndDialectMatrix (0.01s)
+=== RUN   TestCategoryMenuFilterClearAndDisabled
+--- PASS: TestCategoryMenuFilterClearAndDisabled (0.00s)
+=== RUN   TestCategoryChangeGroupFreezesRequestAndToken
+--- PASS: TestCategoryChangeGroupFreezesRequestAndToken (0.00s)
+=== RUN   TestCategoryTemplatesDialectAndQuoting
+--- PASS: TestCategoryTemplatesDialectAndQuoting (0.00s)
+=== RUN   TestCategoryNewQueryWithNoTabsAndSwitchedSession
+--- PASS: TestCategoryNewQueryWithNoTabsAndSwitchedSession (0.00s)
+=== RUN   TestCategoryMenuMouseAndKeyboardRoute
+--- PASS: TestCategoryMenuMouseAndKeyboardRoute (0.01s)
+=== RUN   TestCategoryMenuOfflineAndTableRegression
+--- PASS: TestCategoryMenuOfflineAndTableRegression (0.00s)
+=== RUN   TestExplorerContextDropsCatalogReplyFromOldConnection
+--- PASS: TestExplorerContextDropsCatalogReplyFromOldConnection (0.01s)
+=== RUN   TestExplorerContextStructurePagingCollectsEveryObject
+--- PASS: TestExplorerContextStructurePagingCollectsEveryObject (0.00s)
+=== RUN   TestV5MenuItemsPerNode
+--- PASS: TestV5MenuItemsPerNode (0.00s)
+=== RUN   TestV5MenuPaintKeysAndFlip
+--- PASS: TestV5MenuPaintKeysAndFlip (0.01s)
+=== RUN   TestV5MenuScreenFlipAndExportHelpers
+--- PASS: TestV5MenuScreenFlipAndExportHelpers (0.00s)
+=== RUN   TestExplorerEmptyMenuNewQueryAndControls
+--- PASS: TestExplorerEmptyMenuNewQueryAndControls (0.10s)
+=== RUN   TestExplorerMenuClickClosesBeforeCallback
+--- PASS: TestExplorerMenuClickClosesBeforeCallback (0.02s)
+=== RUN   TestV25ExplorerRightClickEmptyState
+    explorer_right_v25_test.go:41: routing requires live workbench
+--- SKIP: TestV25ExplorerRightClickEmptyState (0.10s)
+=== RUN   TestV10GridVirtualScrollbars
+--- PASS: TestV10GridVirtualScrollbars (0.01s)
+=== RUN   TestV18InspectorShowsBrowseContextWithoutTabs
+--- PASS: TestV18InspectorShowsBrowseContextWithoutTabs (0.02s)
+=== RUN   TestInspectorResultReplacesObjectAndScrollsLongRecords
+--- PASS: TestInspectorResultReplacesObjectAndScrollsLongRecords (0.01s)
+=== RUN   TestV23ExplorerRightClickCustom
+--- PASS: TestV23ExplorerRightClickCustom (0.12s)
+=== RUN   TestV26RightClickKeepsNodeExpanded
+--- PASS: TestV26RightClickKeepsNodeExpanded (0.13s)
+=== RUN   TestCategoryMenuHeaderLoadStates
+--- PASS: TestCategoryMenuHeaderLoadStates (0.00s)
+=== RUN   TestTableStructureMenuItemsComplete
+--- PASS: TestTableStructureMenuItemsComplete (0.16s)
+=== RUN   TestSlimScrollbarsAttachResizeAndVisibility
+--- PASS: TestSlimScrollbarsAttachResizeAndVisibility (0.04s)
+=== RUN   TestV4ScrollbarsAppearAndClamp
+--- PASS: TestV4ScrollbarsAppearAndClamp (0.01s)
+=== RUN   TestV4ScrollbarDragAndPaging
+--- PASS: TestV4ScrollbarDragAndPaging (0.01s)
+=== RUN   TestExplorerScrollbarsWithoutQueryTabs
+--- PASS: TestExplorerScrollbarsWithoutQueryTabs (0.07s)
+PASS
+ok  	opstool/cmd/opstool	1.248s

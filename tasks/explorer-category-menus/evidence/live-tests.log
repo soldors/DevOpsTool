@@ -1,0 +1,8 @@
+=== RUN   TestCategoryExportLiveLocalDB
+--- PASS: TestCategoryExportLiveLocalDB (13.03s)
+=== RUN   TestExplorerContextLivePostgres
+--- PASS: TestExplorerContextLivePostgres (3.93s)
+=== RUN   TestExplorerContextLiveLocalDB
+--- PASS: TestExplorerContextLiveLocalDB (13.19s)
+PASS
+ok  	opstool/cmd/opstool	30.184s
