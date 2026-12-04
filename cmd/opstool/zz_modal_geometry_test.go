@@ -370,8 +370,8 @@ func TestProcAndSafeModalEditsStayInViewport(t *testing.T) {
 	if d.modal.kind == modalProcDebug && d.modal.hwnd != 0 {
 		l := d.procLayout()
 		d.procComputeLayout(l)
-		view := l.bodyRect
-		maxScroll := int32(l.listScroll.MaxPos)
+		view := l.fields
+		maxScroll := int32(l.paramScroll.MaxPos)
 		for _, v := range []int32{0, maxScroll / 2, maxScroll} {
 			l.scrollY = v
 			d.procLayoutEdits()

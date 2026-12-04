@@ -298,4 +298,49 @@ func CreateRoutineTemplateSQL(dialect, kind, schema, name string) string {
 	}
 }
 
+// CreateSequenceTemplateSQL 生成序列骨架；MySQL 没有序列对象，返回空串。
+func CreateSequenceTemplateSQL(dialect, schema, name string) string {
+	q := QuoteQualified(dialect, schema, name)
+	switch Normalize(dialect) {
+	case MySQL:
+		return ""
+	case MSSQL:
+		return fmt.Sprintf("CREATE SEQUENCE %s\n  AS BIGINT\n  START WITH 1\n  INCREMENT BY 1;", q)
+	case Oracle:
+		return fmt.Sprintf("CREATE SEQUENCE %s\n  START WITH 1\n  INCREMENT BY 1\n  NOCACHE;\n/", q)
+	default:
+		return fmt.Sprintf("CREATE SEQUENCE %s\n  AS BIGINT\n  START WITH 1\n  INCREMENT BY 1\n  NO CYCLE;", q)
+	}
+}
+
+// CreateSynonymTemplateSQL 生成同义词骨架；仅 SQL Server/Oracle 支持。
+func CreateSynonymTemplateSQL(dialect, schema, name, target string) string {
+	q := QuoteQualified(dialect, schema, name)
+	switch Normalize(dialect) {
+	case MSSQL:
+		return fmt.Sprintf("CREATE SYNONYM %s FOR %s;", q, target)
+	case Oracle:
+		return fmt.Sprintf("CREATE OR REPLACE SYNONYM %s FOR %s;\n/", q, target)
+	default:
+		return ""
+	}
+}
+
+// CreateTriggerTemplateSQL 生成触发器骨架；parent 为关联表或视图。
+func CreateTriggerTemplateSQL(dialect, schema, name, parentSchema, parent string) string {
+	q := QuoteQualified(dialect, schema, name)
+	parentQ := QuoteQualified(dialect, parentSchema, parent)
+	switch Normalize(dialect) {
+	case MSSQL:
+		return fmt.Sprintf("CREATE TRIGGER %s ON %s\nAFTER INSERT\nAS\nBEGIN\n  SET NOCOUNT ON;\n  -- TODO: 编写触发器主体\nEND;", q, parentQ)
+	case MySQL:
+		return fmt.Sprintf("CREATE TRIGGER %s BEFORE INSERT ON %s\nFOR EACH ROW\n  SET @opstool_todo = 1;", q, parentQ)
+	case Oracle:
+		return fmt.Sprintf("CREATE OR REPLACE TRIGGER %s\nBEFORE INSERT ON %s\nFOR EACH ROW\nBEGIN\n  NULL; -- TODO: 编写触发器主体（Oracle 11g 兼容）\nEND;\n/", q, parentQ)
+	default:
+		fn := QuoteQualified(dialect, schema, name+"_fn")
+		return fmt.Sprintf("CREATE OR REPLACE FUNCTION %s() RETURNS trigger\nLANGUAGE plpgsql\nAS $$\nBEGIN\n  -- TODO: 编写触发器主体\n  RETURN NEW;\nEND;\n$$;\n\nCREATE TRIGGER %s\nBEFORE INSERT ON %s\nFOR EACH ROW\nEXECUTE FUNCTION %s();", fn, q, parentQ, fn)
+	}
+}
+
 func escapeSingle(s string) string { return strings.ReplaceAll(s, "'", "''") }

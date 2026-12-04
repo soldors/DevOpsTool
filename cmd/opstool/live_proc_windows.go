@@ -1,10 +1,9 @@
 package main
 
-// live_proc_windows.go · 存储过程清单/参数查询服务（带 5s 超时与按 (ConnID,DB,Schema) 短时缓存）。
-
 import (
 	"context"
-	"strings"
+	"crypto/sha256"
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -12,114 +11,132 @@ import (
 	"opstool/internal/core/browse"
 )
 
-// procCatalogCache 缓存过程清单与参数，键为阶段+目标。
-type procCatalogCache struct {
-	mu     sync.Mutex
-	list   map[string]procCacheEntry[[2]any]
-	params map[string]procCacheEntry[[2]any]
-}
+const procCacheTTL = 45 * time.Second
 
 type procCacheEntry[T any] struct {
-	val any
-	exp time.Time
+	value   T
+	expires time.Time
+}
+
+type procCacheKey struct {
+	target     core.Target
+	credential [sha256.Size]byte
+	request    browse.ProcRequest
+}
+
+func procMetadataKey(t core.Target, s core.Secrets, req browse.ProcRequest) procCacheKey {
+	// JSON 对字符串键排序。缓存保留凭据摘要而不保留解密后的凭据。
+	encoded, _ := json.Marshal(s)
+	return procCacheKey{target: t, credential: sha256.Sum256(encoded), request: req}
+}
+
+type procCatalogCache struct {
+	mu         sync.Mutex
+	generation uint64
+	lists      map[procCacheKey]procCacheEntry[[]browse.ProcSummary]
+	params     map[procCacheKey]procCacheEntry[[]browse.ProcParam]
 }
 
 func newProcCatalogCache() *procCatalogCache {
-	return &procCatalogCache{list: map[string]procCacheEntry[[2]any]{}, params: map[string]procCacheEntry[[2]any]{}}
-}
-
-const procCacheTTL = 45 * time.Second
-
-func procListKey(t core.Target, req browse.ProcRequest) string {
-	return string(t.AssetID) + "\x1f" + string(t.Driver) + "\x1f" + strings.TrimSpace(req.Database) + "\x1f" + strings.TrimSpace(req.Schema)
-}
-
-func procParamsKey(t core.Target, req browse.ProcRequest) string {
-	return procListKey(t, req) + "\x1f" + req.Package + "\x1f" + req.Name
-}
-
-// Invalidate 清空全部缓存（弹窗「刷新」）。
-func (c *procCatalogCache) Invalidate() {
-	if c == nil {
-		return
+	return &procCatalogCache{
+		lists:  make(map[procCacheKey]procCacheEntry[[]browse.ProcSummary]),
+		params: make(map[procCacheKey]procCacheEntry[[]browse.ProcParam]),
 	}
-	c.mu.Lock()
-	c.list = map[string]procCacheEntry[[2]any]{}
-	c.params = map[string]procCacheEntry[[2]any]{}
-	c.mu.Unlock()
 }
 
-// ListProcedures 返回当前库/Schema 下存储过程清单，5s 超时，短时缓存。
+func (c *procCatalogCache) Invalidate() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.generation++
+	clear(c.lists)
+	clear(c.params)
+}
+
+func procCachePut[T any](entries map[procCacheKey]procCacheEntry[T], key procCacheKey, value T, now time.Time) {
+	for key, entry := range entries {
+		if !now.Before(entry.expires) {
+			delete(entries, key)
+		}
+	}
+	entries[key] = procCacheEntry[T]{value: value, expires: now.Add(procCacheTTL)}
+}
+
+func (b *liveWorkbench) procDebugTarget(ctx context.Context, assetID, database, schema string) (core.Target, core.Secrets, error) {
+	if b == nil || b.assets == nil || b.creds == nil {
+		return core.Target{}, nil, core.NewError(core.ErrState, "proc.target", "连接服务未就绪", nil)
+	}
+	rec, ok := b.assets.Get(core.AssetID(assetID))
+	if !ok {
+		return core.Target{}, nil, core.NewError(core.ErrNotFound, "proc.target", "连接不存在", nil)
+	}
+	target := rec.Target()
+	target.Database = firstNonEmpty(database, target.Database)
+	target.Schema = schema
+	secrets, err := b.creds.Resolve(ctx, target.CredentialRef)
+	return target, secrets, err
+}
+
 func (b *liveWorkbench) ListProcedures(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) ([]browse.ProcSummary, error) {
 	reader := b.procReaders[t.Driver]
 	if reader == nil {
 		return nil, core.NewError(core.ErrInvalid, "proc.list", "当前驱动不支持过程列举", nil)
 	}
-	key := procListKey(t, req)
-	if cached, ok := b.procCache.getList(key); ok {
-		return cached, nil
+	c := b.procCache
+	key := procMetadataKey(t, s, req)
+	c.mu.Lock()
+	entry, found := c.lists[key]
+	generation := c.generation
+	c.mu.Unlock()
+	if found && time.Now().Before(entry.expires) {
+		return entry.value, nil
 	}
-	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	procs, err := reader.ListProcedures(cctx, t, s, req)
+	var procs []browse.ProcSummary
+	var params map[browse.ProcSummary][]browse.ProcParam
+	var err error
+	if bulk, ok := reader.(browse.ProcCatalogWithParams); ok {
+		procs, params, err = bulk.ListProceduresWithParams(ctx, t, s, req)
+	} else {
+		procs, err = reader.ListProcedures(ctx, t, s, req)
+	}
 	if err != nil {
 		return nil, err
 	}
-	b.procCache.putList(key, procs)
+	now := time.Now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.generation == generation && ctx.Err() == nil {
+		procCachePut(c.lists, key, procs, now)
+		for proc, fields := range params {
+			paramKey := key
+			paramKey.request.Schema, paramKey.request.Package, paramKey.request.Name = proc.Schema, proc.Package, proc.Name
+			procCachePut(c.params, paramKey, fields, now)
+		}
+	}
 	return procs, nil
 }
 
-// ProcedureParams 返回指定过程参数，5s 超时，短时缓存。
 func (b *liveWorkbench) ProcedureParams(ctx context.Context, t core.Target, s core.Secrets, req browse.ProcRequest) ([]browse.ProcParam, error) {
 	reader := b.procReaders[t.Driver]
 	if reader == nil {
 		return nil, core.NewError(core.ErrInvalid, "proc.params", "当前驱动不支持过程参数解析", nil)
 	}
-	key := procParamsKey(t, req)
-	if cached, ok := b.procCache.getParams(key); ok {
-		return cached, nil
+	c := b.procCache
+	key := procMetadataKey(t, s, req)
+	c.mu.Lock()
+	entry, found := c.params[key]
+	generation := c.generation
+	c.mu.Unlock()
+	if found && time.Now().Before(entry.expires) {
+		return entry.value, nil
 	}
-	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	params, err := reader.ProcedureParams(cctx, t, s, req)
+	params, err := reader.ProcedureParams(ctx, t, s, req)
 	if err != nil {
 		return nil, err
 	}
-	b.procCache.putParams(key, params)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.generation == generation && ctx.Err() == nil {
+		procCachePut(c.params, key, params, time.Now())
+	}
 	return params, nil
 }
-
-func (c *procCatalogCache) getList(key string) ([]browse.ProcSummary, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	e, ok := c.list[key]
-	if !ok || time.Now().After(e.exp) {
-		return nil, false
-	}
-	v, _ := e.val.([]browse.ProcSummary)
-	return v, true
-}
-
-func (c *procCatalogCache) putList(key string, v []browse.ProcSummary) {
-	c.mu.Lock()
-	c.list[key] = procCacheEntry[[2]any]{val: v, exp: time.Now().Add(procCacheTTL)}
-	c.mu.Unlock()
-}
-
-func (c *procCatalogCache) getParams(key string) ([]browse.ProcParam, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	e, ok := c.params[key]
-	if !ok || time.Now().After(e.exp) {
-		return nil, false
-	}
-	v, _ := e.val.([]browse.ProcParam)
-	return v, true
-}
-
-func (c *procCatalogCache) putParams(key string, v []browse.ProcParam) {
-	c.mu.Lock()
-	c.params[key] = procCacheEntry[[2]any]{val: v, exp: time.Now().Add(procCacheTTL)}
-	c.mu.Unlock()
-}
-

@@ -92,6 +92,9 @@ type explorerLoad struct {
 	offset  int
 	command string
 	cancel  context.CancelFunc
+	// requestKey 冻结本次请求的分类身份（连接/库/Schema/分类/筛选/排序）。
+	// 响应返回时不匹配说明筛选或上下文已切换，迟到结果必须丢弃。
+	requestKey string
 }
 
 func (s *session) explorerState() *explorerSession {
@@ -205,6 +208,25 @@ func (d *nativeWindow) toggleExplorerNode(s *session, n *explorerNode) {
 	d.invalidate()
 }
 
+// explorerRequestKey 冻结一次目录加载的身份：连接、分类/父对象、筛选和排序。
+// 分类目录的筛选/排序切换后，在途旧响应不再匹配，避免覆盖新状态。
+func explorerRequestKey(n *explorerNode, command string) string {
+	if n == nil {
+		return ""
+	}
+	if command != "" {
+		return strings.Join([]string{
+			n.asset, "definition", string(n.entry.Kind), n.entry.Database, n.entry.Schema, n.entry.Name,
+			strconv.FormatUint(uint64(n.entry.OID), 10), n.entry.Parent,
+		}, "|")
+	}
+	p := n.request.Parent
+	return strings.Join([]string{
+		n.asset, string(n.request.Kind), string(p.Kind), p.Database, p.Schema, p.Name, p.Parent,
+		strconv.FormatUint(uint64(p.OID), 10), n.request.Search, fmt.Sprintf("%t", n.request.Descending),
+	}, "|")
+}
+
 func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, command string) {
 	e := s.explorerState()
 	if command == "" && n.load != "" {
@@ -260,7 +282,8 @@ func (d *nativeWindow) loadExplorer(s *session, n *explorerNode, offset int, com
 		d.invalidate()
 		return
 	}
-	e.pending[id] = explorerLoad{node: n.id, offset: offset, command: command, cancel: cancel}
+	e.pending[id] = explorerLoad{node: n.id, offset: offset, command: command, cancel: cancel,
+		requestKey: explorerRequestKey(n, command)}
 	if e.started == nil {
 		e.started = map[core.BrowseID]time.Time{}
 	}
@@ -300,6 +323,10 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 	delete(e.started, id)
 	n := e.nodes[load.node]
 	if n == nil {
+		return true
+	}
+	// 筛选/排序或分类上下文已切换：丢弃旧请求的迟到响应，不覆盖当前状态。
+	if load.requestKey != "" && load.requestKey != explorerRequestKey(n, load.command) {
 		return true
 	}
 	if load.command == "" {

@@ -27,13 +27,45 @@ func (d *nativeWindow) nodeContextLabel(n *explorerNode) string {
 	if a := d.app.assetFor(n.asset); a != nil {
 		parts = append(parts, a.name)
 	}
-	if n.entry.Database != "" {
-		parts = append(parts, n.entry.Database)
+	db, schema := d.nodeScope(n)
+	if db != "" {
+		parts = append(parts, db)
 	}
-	if n.entry.Schema != "" {
-		parts = append(parts, n.entry.Schema)
+	if schema != "" {
+		parts = append(parts, schema)
 	}
 	return strings.Join(parts, " / ")
+}
+
+// nodeScope 返回节点所属库/Schema：普通对象取 entry，分类节点取冻结的
+// request.Parent（缺失时沿父链补齐身份）。
+func (d *nativeWindow) nodeScope(n *explorerNode) (database, schema string) {
+	if n == nil {
+		return "", ""
+	}
+	database, schema = n.entry.Database, n.entry.Schema
+	if n.request.Kind != "" {
+		if n.request.Parent.Database != "" {
+			database = n.request.Parent.Database
+		}
+		if n.request.Parent.Schema != "" {
+			schema = n.request.Parent.Schema
+		}
+	}
+	if database == "" || schema == "" {
+		s := d.app.currentSession()
+		if s != nil {
+			for cur := n; cur != nil && (database == "" || schema == ""); cur = s.explorer.nodes[cur.parent] {
+				if database == "" && cur.entry.Database != "" {
+					database = cur.entry.Database
+				}
+				if schema == "" && cur.entry.Schema != "" {
+					schema = cur.entry.Schema
+				}
+			}
+		}
+	}
+	return database, schema
 }
 
 // runMaintenance 在绑定该对象上下文的新标签中执行/生成 SQL（标签默认干净态）。
@@ -41,7 +73,8 @@ func (d *nativeWindow) runMaintenance(n *explorerNode, title, sql string, execut
 	if n == nil || strings.TrimSpace(sql) == "" {
 		return
 	}
-	s := d.newExplorerQuerySchema(n.asset, n.entry.Database, n.entry.Schema, title, sql)
+	database, schema := d.nodeScope(n)
+	s := d.newExplorerQuerySchema(n.asset, database, schema, title, sql)
 	if execute {
 		if d.live == nil {
 			d.setToast("演示模式已生成 SQL 草稿")
