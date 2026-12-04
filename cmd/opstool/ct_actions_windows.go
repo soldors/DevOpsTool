@@ -223,7 +223,20 @@ func (d *nativeWindow) ctHandleAction(s *session, hit hitRegion) {
 	}
 	kind := hit.action.kind
 	value := hit.action.a
+	// 选择面板优先：面板打开时先处理它的项/确认/取消。
+	if strings.HasPrefix(kind, "ct-pick-") && d.ctHandlePickerAction(s, kind, value) {
+		return
+	}
 	switch {
+	case strings.HasPrefix(kind, "ct-add-index"), strings.HasPrefix(kind, "ct-add-fk"),
+		strings.HasPrefix(kind, "ct-add-trigger"), strings.HasPrefix(kind, "ct-idx-"),
+		strings.HasPrefix(kind, "ct-fk-"), strings.HasPrefix(kind, "ct-trigger-"),
+		strings.HasPrefix(kind, "ct-del-index"), strings.HasPrefix(kind, "ct-del-fk"),
+		strings.HasPrefix(kind, "ct-del-trigger"), kind == "ct-preset-fields", kind == "ct-copy-fields":
+		d.ctCommitEdit(true)
+		d.ctPickerForTab(s, kind, value)
+		d.invalidate()
+		return
 	case kind == "ct-tab":
 		if i, err := atoiCT(value); err == nil && i >= 0 && i < 4 {
 			d.ctCommitEdit(true)
@@ -287,6 +300,32 @@ func (d *nativeWindow) ctHandleAction(s *session, hit hitRegion) {
 			if idx, err := atoiCT(parts[0]); err == nil && idx >= 0 && idx < len(draft.Fields) {
 				d.ctBeginCellEdit(s, idx, parts[1])
 			}
+		}
+	case kind == "ct-edit-index-name", kind == "ct-edit-fk-name", kind == "ct-edit-trigger-name":
+		d.ctCommitEdit(true)
+		if idx, err := atoiCT(value); err == nil {
+			switch kind {
+			case "ct-edit-index-name":
+				if idx >= 0 && idx < len(draft.Indexes) {
+					d.ctBeginEdit(s, fmt.Sprintf("idx:%d:name", idx), idx, draft.Indexes[idx].Name,
+						"索引名", d.ctRowCellRect(idx, 1))
+				}
+			case "ct-edit-fk-name":
+				if idx >= 0 && idx < len(draft.FKs) {
+					d.ctBeginEdit(s, fmt.Sprintf("fk:%d:name", idx), idx, draft.FKs[idx].Name,
+						"外键名", d.ctRowCellRect(idx, 1))
+				}
+			case "ct-edit-trigger-name":
+				if idx >= 0 && idx < len(draft.Triggers) {
+					d.ctBeginEdit(s, fmt.Sprintf("trg:%d:name", idx), idx, draft.Triggers[idx].Name,
+						"触发器名", d.ctRowCellRect(idx, 1))
+				}
+			}
+		}
+	case kind == "ct-edit-trigger-body":
+		d.ctCommitEdit(true)
+		if idx, err := atoiCT(value); err == nil && idx >= 0 && idx < len(draft.Triggers) {
+			d.ctBeginBodyEdit(s, idx)
 		}
 	case kind == "ct-scroll":
 		d.ctPageScroll(s, int32(d.ctPage.grid.Bottom-d.ctPage.gridHeader.Bottom)*3/4)
@@ -592,6 +631,7 @@ func (d *nativeWindow) ctCommitEdit(commit bool) {
 	key, row := d.ctEdit.key, d.ctEdit.row
 	d.ctEdit.key, d.ctEdit.row = "", -1
 	d.ctActiveCell = ""
+	d.ctEditBody = false
 	showWindowNative.Call(edit, 0)
 	if s == nil || s.ct == nil || !commit {
 		d.invalidate()
@@ -606,6 +646,36 @@ func (d *nativeWindow) ctCommitEdit(commit bool) {
 	case key == "search":
 		draft.Filter = strings.TrimSpace(text)
 		draft.ScrollY = 0
+	case strings.HasPrefix(key, "idx:"), strings.HasPrefix(key, "fk:"), strings.HasPrefix(key, "trg:"):
+		fields := strings.SplitN(key, ":", 3)
+		if len(fields) == 3 {
+			i, _ := atoiCT(fields[1])
+			switch fields[0] {
+			case "idx":
+				if i >= 0 && i < len(draft.Indexes) && fields[2] == "name" {
+					if v := strings.TrimSpace(text); v != "" {
+						draft.Indexes[i].Name = v
+					}
+				}
+			case "fk":
+				if i >= 0 && i < len(draft.FKs) && fields[2] == "name" {
+					if v := strings.TrimSpace(text); v != "" {
+						draft.FKs[i].Name = v
+					}
+				}
+			case "trg":
+				if i >= 0 && i < len(draft.Triggers) {
+					switch fields[2] {
+					case "name":
+						if v := strings.TrimSpace(text); v != "" {
+							draft.Triggers[i].Name = v
+						}
+					case "body":
+						draft.Triggers[i].Body = text
+					}
+				}
+			}
+		}
 	case strings.HasPrefix(key, "row:"):
 		parts := strings.SplitN(key, ":", 3)
 		if len(parts) == 3 && row >= 0 && row < len(draft.Fields) {
@@ -613,7 +683,10 @@ func (d *nativeWindow) ctCommitEdit(commit bool) {
 			val := strings.TrimSpace(text)
 			switch parts[2] {
 			case "name":
-				f.Name = val
+				if strings.TrimSpace(val) != "" && !strings.EqualFold(val, f.Name) {
+					// 改名必须同步索引列与外键本地列，避免悬空引用。
+					draft.ctRenameField(row, val)
+				}
 			case "length":
 				f.Length = val
 			case "scale":
@@ -640,6 +713,9 @@ func ctEditSubclass(hwnd, msg, wParam, lParam, id, _ uintptr) uintptr {
 		if d != nil {
 			switch wParam {
 			case 0x0D: // Enter
+				if d.ctEditBody && !ctrlDown() {
+					break // 多行触发器体：普通回车换行
+				}
 				d.ctCommitEdit(true)
 				return 0
 			case 0x1B: // Esc
@@ -810,3 +886,70 @@ func (d *nativeWindow) ctTargetStillValid(draft *ctDraft) error {
 }
 
 var _ = browse.ExplorerTable
+
+// ctRowCellRect 返回 M2 页签里第 row 行、第 col 列可编辑单元格的矩形。
+// 与 ctSimpleTable 的列权重保持同一顺序；找不到时返回空矩形。
+func (d *nativeWindow) ctRowCellRect(row, col int) wapi.RECT {
+	L := d.ctPage
+	if row < 0 || col < 0 {
+		return wapi.RECT{}
+	}
+	px := d.px
+	rowH := px(ctRowH)
+	top := L.grid.Top + px(ctHeaderRowH) + int32(row)*rowH
+	if top+rowH > L.grid.Bottom {
+		return wapi.RECT{}
+	}
+	// 列宽比例与各页签一致：用一条并集权重（索引/外键/触发器各自的第二列都在 ~20%）。
+	total := int32(100)
+	x := L.grid.Left
+	weights := []int32{5, 28, 10, 47, 10}
+	switch L.activeTab {
+	case ctTabFKs:
+		weights = []int32{4, 20, 16, 16, 14, 12, 12, 6}
+		total = 100
+	case ctTabTriggers:
+		weights = []int32{5, 24, 12, 18, 35, 8}
+		total = 102
+	}
+	for i, w := range weights {
+		width := int32(float64(L.grid.Right-L.grid.Left) * float64(w) / float64(max32(1, total)))
+		if i == len(weights)-1 {
+			width = L.grid.Right - x
+		}
+		if i == col {
+			return box(x+px(4), top+px(3), width-px(8), rowH-px(6))
+		}
+		x += width
+	}
+	return wapi.RECT{}
+}
+
+// ctBeginBodyEdit 用多行 EDIT 编辑触发器体（Ctrl+Enter 提交、Esc 取消）。
+func (d *nativeWindow) ctBeginBodyEdit(s *session, idx int) {
+	if s == nil || s.ct == nil || idx < 0 || idx >= len(s.ct.Triggers) {
+		return
+	}
+	d.ctCommitEdit(true)
+	if d.ctEdit.hwnd == 0 {
+		edit := d.createFlatEdit(d.hwnd, xcc.WS_(0x0004|0x0040|0x00200000), flatEditCode)
+		if edit == 0 {
+			return
+		}
+		editSubclass.Call(edit, ctEditSubclassCB, ctEditSubclassID, uintptr(unsafe.Pointer(d)))
+		ctEditOwners.Store(edit, d)
+		d.ctEdit.hwnd = edit
+	}
+	edit := d.ctEdit.hwnd
+	d.ctEdit.key, d.ctEdit.row = fmt.Sprintf("trg:%d:body", idx), idx
+	d.ctEditBody = true
+	d.ctActiveCell = "body"
+	wapi.SendMessageW(edit, 0x000C, 0, uintptrOfStr(s.ct.Triggers[idx].Body))
+	d.applyFlatEditFont(edit, flatEditCode)
+	area := box(d.ctPage.grid.Left+d.px(40), d.ctPage.grid.Top+d.px(40),
+		d.ctPage.grid.Right-d.ctPage.grid.Left-d.px(80), d.px(220))
+	wapi.MoveWindow(edit, area.Left, area.Top, area.Right-area.Left, area.Bottom-area.Top, true)
+	showWindowNative.Call(edit, 5)
+	d.invalidate()
+	wapi.SetFocus(edit)
+}

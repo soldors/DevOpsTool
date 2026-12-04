@@ -126,6 +126,9 @@ type nativeWindow struct {
 	ctActiveCell       string
 	ctEdit             ctEditOverlay
 	ctTypeMenu         ctTypeMenu
+	ctPicker           ctPicker
+	ctCopySourceTable  string
+	ctEditBody         bool
 	sshPreferenceFont  uintptr
 	thread             uint32
 	instance           uintptr

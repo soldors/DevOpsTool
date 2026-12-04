@@ -82,6 +82,8 @@ type ctPageLayout struct {
 	applyRect    wapi.RECT
 	statusLine   wapi.RECT
 	emptyHint    wapi.RECT
+	// activeTab 记录本帧绘制的页签（0=字段 1=索引 2=外键 3=触发器）。
+	activeTab int
 }
 
 const (
@@ -97,6 +99,9 @@ func ctComputePageLayout(d *nativeWindow, draft *ctDraft, area wapi.RECT) ctPage
 	px := d.px
 	var L ctPageLayout
 	L.content = box(area.Left+px(14), area.Top+px(10), area.Right-area.Left-px(28), area.Bottom-area.Top-px(16))
+	if draft != nil {
+		L.activeTab = draft.ActiveTab
+	}
 	if L.content.Bottom <= L.content.Top {
 		return L
 	}
@@ -250,9 +255,15 @@ func (d *nativeWindow) ctPaintPage(dc uintptr, s *session, area wapi.RECT) {
 	switch draft.ActiveTab {
 	case ctTabFields:
 		d.ctPaintFieldGrid(dc, s, draft, L, pal)
-	default:
-		d.ctPaintEmptyTab(dc, draft, L, pal)
+	case ctTabIndexes:
+		d.ctPaintIndexGrid(dc, s, draft, L, pal)
+	case ctTabFKs:
+		d.ctPaintFKGrid(dc, s, draft, L, pal)
+	case ctTabTriggers:
+		d.ctPaintTriggerGrid(dc, s, draft, L, pal)
 	}
+	// ---- 选择面板（覆盖在表格之上） ----
+	d.ctPaintPicker(dc, s, pal)
 	// ---- 预览 ----
 	d.ctPaintPreview(dc, draft, L, pal)
 	// 滚动条（字段表格）
@@ -331,10 +342,12 @@ func (d *nativeWindow) ctPaintInputBox(dc uintptr, r wapi.RECT, value, placehold
 // ctPaintToolbar 绘制搜索框与三个入口按钮。
 func (d *nativeWindow) ctPaintToolbar(dc uintptr, draft *ctDraft, L ctPageLayout, pal wsPalette) {
 	p, px := d.painter, d.px
-	// 搜索框
-	focused := d.ctActiveCell == "search"
-	d.ctPaintInputBox(dc, L.search, draft.Filter, "搜索字段/注释", pal, focused)
-	d.hits.addFocus(L.search, act("ct-focus", "search", 0), "搜索字段/注释")
+	// 搜索框（仅字段页）
+	if draft.ActiveTab == ctTabFields {
+		focused := d.ctActiveCell == "search"
+		d.ctPaintInputBox(dc, L.search, draft.Filter, "搜索字段/注释", pal, focused)
+		d.hits.addFocus(L.search, act("ct-focus", "search", 0), "搜索字段/注释")
+	}
 	// 按钮
 	ctButton := func(r wapi.RECT, label, kind, hint string) {
 		primary := kind == "ct-add-field"
@@ -349,10 +362,17 @@ func (d *nativeWindow) ctPaintToolbar(dc uintptr, draft *ctDraft, L ctPageLayout
 		p.textCenter(dc, r, p.bodyStrong, ink, label)
 		d.hits.addFocus(r, act(kind, "", 0), hint)
 	}
-	ctButton(L.btnAdd, "＋ 新增字段", "ct-add-field", "新增字段")
-	if draft.ActiveTab == ctTabFields {
+	switch draft.ActiveTab {
+	case ctTabFields:
+		ctButton(L.btnAdd, "＋ 新增字段", "ct-add-field", "新增字段")
 		ctButton(L.btnCopy, "复制其他表字段", "ct-copy-fields", "从其他表复制字段定义")
 		ctButton(L.btnPreset, "插入预设字段", "ct-preset-fields", "插入预设字段")
+	case ctTabIndexes:
+		ctButton(L.btnAdd, "＋ 新增索引", "ct-add-index", "新增索引")
+	case ctTabFKs:
+		ctButton(L.btnAdd, "＋ 新增外键", "ct-add-fk", "新增外键")
+	case ctTabTriggers:
+		ctButton(L.btnAdd, "＋ 新增触发器", "ct-add-trigger", "新增触发器")
 	}
 }
 
