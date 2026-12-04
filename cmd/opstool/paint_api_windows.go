@@ -228,7 +228,6 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		gdiIntersectClipRect.Call(dc, uintptr(content.Left), uintptr(content.Top), uintptr(content.Right), uintptr(content.Bottom))
 		clipRestore = func() { gdiRestoreDC.Call(dc, saved) }
 	}
-	defer clipRestore()
 	addVisibleHit := func(rect wapi.RECT, act action, label string) {
 		rect.Top = max(rect.Top, content.Top)
 		rect.Bottom = min(rect.Bottom, content.Bottom)
@@ -323,6 +322,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		p.roundRect(dc, box(thumbX, track.Top, thumbW, px(6)), px(3), c.BorderStrong)
 		d.hits.addFocus(track, act("api-side-sb-h", "", 0), "集合树横向滚动")
 	}
+	clipRestore()
 	if api.apiHoverName != "" && d.app.module == moduleAPI {
 		tip := box(min(api.apiHoverRect.Left, r.Right-px(220)), min(api.apiHoverRect.Top, r.Bottom-px(26)), min(px(210), r.Right-r.Left-px(16)), px(22))
 		p.roundRect(dc, tip, px(4), c.Panel)
@@ -523,7 +523,10 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		formatR := box(innerBody.Left, innerBody.Top, px(64), px(22))
 		drawSecondaryButton(dc, p, c, formatR, "格式化", true, d.hoverIn(formatR))
 		d.hits.addFocus(formatR, act("api-body-format", "", 0), "格式化请求体 JSON")
-		lineR := box(formatR.Right+px(6), innerBody.Top, px(52), px(22))
+		minR := box(formatR.Right+px(6), innerBody.Top, px(52), px(22))
+		drawSecondaryButton(dc, p, c, minR, "压缩", true, d.hoverIn(minR))
+		d.hits.addFocus(minR, act("api-body-minify", "", 0), "压缩请求体 JSON")
+		lineR := box(minR.Right+px(6), innerBody.Top, px(52), px(22))
 		drawSecondaryButton(dc, p, c, lineR, "行号", api.bodyLineNo, d.hoverIn(lineR))
 		d.hits.addFocus(lineR, act("api-body-lineno", "", 0), "请求体行号")
 		wrapR := box(lineR.Right+px(6), innerBody.Top, px(52), px(22))
@@ -667,7 +670,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	}
 	// 响应工具栏（对齐 SQL 结果区）：格式化 / 复制正文 / 导出 / 详情。
 	toolY := ty + px(30)
-	btnW := min(px(58), max(px(34), (inner.Right-inner.Left-px(24))/6))
+	btnW := min(px(58), max(px(30), (inner.Right-inner.Left-px(24))/7))
 	btnX := inner.Right - btnW
 	detLabel := "详情"
 	detFocus := "响应详情"
@@ -685,6 +688,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		{detLabel, "api-details", detFocus, api.detailsOpen},
 		{"导出", "api-resp-export", "导出响应正文", false},
 		{"复制", "api-resp-copy", "复制响应正文", false},
+		{"压缩", "api-resp-minify", "压缩响应 JSON", false},
 		{"换行", "api-resp-wrap", "响应自动换行", api.respWrap},
 		{"行号", "api-resp-lineno", "响应行号", api.respLineNo},
 		{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},

@@ -274,7 +274,6 @@ func (d *nativeWindow) onAPIDoubleClick(x, y int32) bool {
 	return false
 }
 
-
 // openAPIMethodPopup 打开方法下拉；定位统一走 openToolPopup → monitorWorkArea。
 func (d *nativeWindow) openAPIMethodPopup() {
 	if d.app.api.pending {

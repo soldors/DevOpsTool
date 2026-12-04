@@ -568,38 +568,38 @@ type apiState struct {
 	urlCaret int32
 	urlView  int32
 	// 响应分页/滚动
-	respScroll int
+	respScroll      int
 	respScrollLimit int
-	respTab    int    // 0 正文 1 响应头
-	authStyle  string // none/bearer/basic/apikey
-	credRef    string
+	respTab         int    // 0 正文 1 响应头
+	authStyle       string // none/bearer/basic/apikey
+	credRef         string
 
 	// V41：请求标签、请求/响应分栏、侧栏页签与横向滚动。
-	openTabs       []apiRequestTab
-	activeTabIndex int
-	apiSplitRatio  float64
-	apiSplitDrag   bool
-	apiSplitCapture bool
-	sidebarTab     int
-	sidebarScrollX int32
+	openTabs            []apiRequestTab
+	activeTabIndex      int
+	apiSplitRatio       float64
+	apiSplitDrag        bool
+	apiSplitCapture     bool
+	sidebarTab          int
+	sidebarScrollX      int32
 	sidebarScrollXLimit int32
-	apiHoverName   string
-	apiHoverRect   wapi.RECT
-	methodAnchor   wapi.RECT
-	envAnchor      wapi.RECT
-	authAnchor     wapi.RECT
-	apiScrollDrag  int
-	apiScrollStart int32
-	apiScrollBase  int32
-	apiScrollPressed bool
-	runID          uint64
-	sendRunID      uint64
-	respWrap       bool
-	respLineNo     bool
-	respPretty     bool
-	respRawBody    string
-	bodyWrap       bool
-	bodyLineNo     bool
+	apiHoverName        string
+	apiHoverRect        wapi.RECT
+	methodAnchor        wapi.RECT
+	envAnchor           wapi.RECT
+	authAnchor          wapi.RECT
+	apiScrollDrag       int
+	apiScrollStart      int32
+	apiScrollBase       int32
+	apiScrollPressed    bool
+	runID               uint64
+	sendRunID           uint64
+	respWrap            bool
+	respLineNo          bool
+	respPretty          bool
+	respRawBody         string
+	bodyWrap            bool
+	bodyLineNo          bool
 
 	// D57–D58：认证凭据引用与遮蔽录入
 	authModal         bool          // 认证设置弹窗是否打开

@@ -1759,6 +1759,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-body-format":
 		d.formatAPIRequestBody()
+	case "api-body-minify":
+		d.minifyAPIRequestBody()
 	case "api-body-lineno":
 		d.app.api.bodyLineNo = !d.app.api.bodyLineNo
 		d.invalidate()
@@ -1767,6 +1769,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "api-resp-format":
 		d.formatAPIResponseJSON()
+	case "api-resp-minify":
+		d.minifyAPIResponseJSON()
 	case "api-resp-lineno":
 		d.app.api.respLineNo = !d.app.api.respLineNo
 		d.invalidate()

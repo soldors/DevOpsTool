@@ -78,7 +78,7 @@ func TestV41CursorMappingAndResponseToolbar(t *testing.T) {
 	d.hits.reset()
 	d.paintAPI(0, area)
 	kinds := nightHits(d)
-	for _, want := range []string{"api-resp-format", "api-resp-copy", "api-resp-export", "api-resp-lineno", "api-resp-wrap", "api-details"} {
+	for _, want := range []string{"api-resp-format", "api-resp-copy", "api-resp-export", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details"} {
 		if len(kinds[want]) != 1 {
 			t.Fatalf("response toolbar hit %s=%d", want, len(kinds[want]))
 		}
@@ -164,6 +164,16 @@ func TestV41CollectionClickSelectsOnlyAndArrowGeometry(t *testing.T) {
 	}
 	_, side, _, _ := d.apiLayout(area)
 	rowLeft := side.Left + d.px(6)
+	// 底部页签在裁剪恢复之后绘制，三个入口都应可见可点。
+	footer := 0
+	for _, h := range d.hits.regions {
+		if h.action.kind == "api-sidebar-tab" {
+			footer++
+		}
+	}
+	if footer != 3 {
+		t.Fatalf("sidebar footer tabs=%d want 3", footer)
+	}
 	// 箭头 20x20 的中心来自实际缩进（row.Left + 12px）。
 	wantCX := rowLeft + d.px(12)
 	if got := (arrow.Left + arrow.Right) / 2; got != wantCX {
