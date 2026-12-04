@@ -4,6 +4,7 @@ package main
 import (
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -49,6 +50,13 @@ func v33addPane(t *testing.T, d *nativeWindow, s *session, text string) *editor.
 		return nil
 	}
 	pane.SetText(text)
+	// Scintilla 在高负载下偶发延迟应用文档内容：有界重试直到文本真正生效，
+	// 避免后续断言基于空文档产生与功能无关的偶发失败。
+	deadline := time.Now().Add(time.Second)
+	for pane.GetText() != text && time.Now().Before(deadline) {
+		pane.SetText(text)
+		time.Sleep(2 * time.Millisecond)
+	}
 	if d.panes == nil {
 		d.panes = map[int]*editor.Pane{}
 	}

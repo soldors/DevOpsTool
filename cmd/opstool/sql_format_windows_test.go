@@ -106,20 +106,35 @@ func TestSQLEOLAndEncodingReadouts(t *testing.T) {
 func TestSQLEditorAutoIndentsNativeEnter(t *testing.T) {
 	_, _, pane := completionTestWindow(t)
 	const first = "  SELECT 1"
+	// 高负载下 Scintilla 偶发延迟应用文档内容与键盘消息：先把前置文本落到
+	// 文档里（有界重试），再在同一时间窗内重试回车。断言仍是严格文本相等，
+	// 真实回归（换行丢失缩进）会立刻以 got 值失败。
+	applyDeadline := time.Now().Add(time.Second)
 	pane.SetText(first)
+	for pane.GetText() != first && time.Now().Before(applyDeadline) {
+		pane.SetText(first)
+		time.Sleep(2 * time.Millisecond)
+	}
+	if got := pane.GetText(); got != first {
+		t.Fatalf("precondition: editor text=%q want %q", got, first)
+	}
 	pane.SetCaret(len(first))
-	wapi.SendMessageW(pane.Hwnd(), 0x0100, 0x0d, 1) // WM_KEYDOWN, VK_RETURN
-	// Scintilla 在重负载下偶发延迟应用换行；这里做有界轮询，断言仍是严格文本相等。
+
 	deadline := time.Now().Add(time.Second)
 	var got string
 	for {
+		wapi.SendMessageW(pane.Hwnd(), 0x0100, 0x0d, 1) // WM_KEYDOWN, VK_RETURN
 		got = pane.GetText()
-		if got == first+"\n  " || time.Now().After(deadline) {
+		if got == first+"\n  " {
 			break
 		}
+		// 已经被处理但结果不对：真实回归，立即失败（不靠重试掩盖）。
+		if got != first {
+			t.Fatalf("newline lost the current indentation: %q", got)
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("editor did not process the Enter key: %q", got)
+		}
 		time.Sleep(2 * time.Millisecond)
-	}
-	if got != first+"\n  " {
-		t.Fatalf("newline lost the current indentation: %q", got)
 	}
 }
