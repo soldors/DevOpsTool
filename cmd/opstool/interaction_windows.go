@@ -286,6 +286,21 @@ func clampF(v, lo, hi float64) float64 {
 }
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
+	if d.ctActive() {
+		x, y := msgX(lParam), msgY(lParam)
+		if d.ctTypeMenu.open {
+			idx := d.ctTypeMenuHitAt(x, y)
+			if idx >= 0 {
+				d.ctSetFieldType(d.ctSession(), d.ctTypeMenu.source, d.ctTypeMenu.items[idx])
+			}
+			d.ctTypeMenu = ctTypeMenu{}
+			d.invalidate()
+			return
+		}
+		if d.ctHandleMouseDown(x, y) {
+			return
+		}
+	}
 	d.endExplorerScrollDrag(true)
 	d.explorerScrollPressed = false
 	d.explorerDoubleClick = false
@@ -529,6 +544,12 @@ func (d *nativeWindow) endSplitDrag() {
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	d.clearExplorerTooltip()
+	if d.ctActive() {
+		delta := int32(int16(uint16(wParam >> 16)))
+		if d.ctHandleWheel(delta) {
+			return
+		}
+	}
 	if d.app.module == moduleSQL && d.windowHover.active && inside(d.layout.sessionBar, d.windowHover.x, d.windowHover.y) {
 		delta := int32(int16(uint16(wParam >> 16)))
 		d.tabScroll = min(d.tabMaxScroll, max(0, d.tabScroll-int32(delta)*d.px(60)/120))
@@ -619,6 +640,12 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 }
 
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
+	if d.ctActive() {
+		if d.ctHandleKey(wParam) {
+			return true
+		}
+		return false
+	}
 	if d.explorerMenuKey(wParam) {
 		return true
 	}

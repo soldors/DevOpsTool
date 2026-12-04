@@ -249,7 +249,9 @@ type session struct {
 	maintenance        *maintenanceRun
 	definitionReadOnly bool
 	routine            *routineDraft
-	runRoutineKey      string
+	// ct 非空表示本标签是「新建表设计器」页（独立草稿，关闭时按未保存处理）。
+	ct            *ctDraft
+	runRoutineKey string
 
 	// 本次执行待落盘的历史快照：只在终态事件写入，避免把“已提交”误记为成功。
 	runSQL           string

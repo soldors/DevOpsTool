@@ -52,6 +52,14 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 
 	restoreEditor := clipRoundRect(dc, editorCard, d.px(10))
 	d.paintSessionBar(dc, l)
+	if s := d.app.currentSession(); s != nil && s.ct != nil {
+		// 新建表设计页：占满编辑器 + 结果区域，自绘目标条/表格/SQL 预览。
+		page := wapi.RECT{Left: l.editor.Left, Top: l.targetBar.Top, Right: l.editor.Right, Bottom: l.results.Bottom}
+		d.ctPaintPage(dc, s, page)
+		restoreEditor()
+		aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
+		return
+	}
 	d.paintTargetBar(dc, l)
 	d.paintToolbar(dc, l)
 	d.paintConnPicker(dc)
