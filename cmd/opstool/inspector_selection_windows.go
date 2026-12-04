@@ -39,7 +39,7 @@ func (d *nativeWindow) followInspectorNode(s *session, n *explorerNode) {
 	d.invalidate()
 }
 
-func (d *nativeWindow) inspectorExplorer() *session {
+func (d *nativeWindow) visibleExplorerSession() *session {
 	if s := d.app.currentSession(); s != nil {
 		return s
 	}
@@ -47,7 +47,7 @@ func (d *nativeWindow) inspectorExplorer() *session {
 }
 
 func (d *nativeWindow) inspectedTreeNode() (*session, *explorerNode) {
-	s := d.inspectorExplorer()
+	s := d.visibleExplorerSession()
 	if s == nil || s != d.inspectorSelection.owner {
 		return nil, nil
 	}
@@ -68,7 +68,7 @@ func (d *nativeWindow) toggleInspector() {
 	}
 	d.app.inspector = true
 	if _, n := d.inspectedTreeNode(); d.app.module == moduleSQL && n == nil && !d.inspectorSelection.result {
-		s := d.inspectorExplorer()
+		s := d.visibleExplorerSession()
 		if d.gridFocused && selectedResultRow(d.app.currentSession()).snapshot != nil {
 			d.followInspectorResult()
 		} else if s != nil {

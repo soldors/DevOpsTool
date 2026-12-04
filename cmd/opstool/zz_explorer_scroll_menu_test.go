@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,79 @@ func TestExplorerHorizontalScrollbarDrag(t *testing.T) {
 	}
 	if s.explorer.selected != selected {
 		t.Fatalf("horizontal drag must not select tree nodes: %q -> %q", selected, s.explorer.selected)
+	}
+}
+
+func TestExplorerScrollbarsWithoutQueryTabs(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	d, tree := explorerScrollFixture(t, 120)
+	d.app.sessions, d.app.active = nil, -1
+	tree.id = -1
+	d.emptyExplorer = tree
+	defer func() {
+		if capture, _, _ := getCapture.Call(); capture == d.hwnd {
+			releaseCapture.Call()
+		}
+	}()
+	d.layout = d.computeLayout(box(0, 0, 1100, 820))
+	surface, _, ok := newIconBitmap(0, 1100)
+	if !ok {
+		t.Fatal("could not create sidebar paint surface")
+	}
+	defer surface.release()
+	paint := func() {
+		d.hits.reset()
+		d.paintSidebar(surface.dc, d.layout)
+	}
+	for _, vertical := range []bool{true, false} {
+		name := "horizontal"
+		if vertical {
+			name = "vertical"
+		}
+		d.app.sidebarScroll, tree.explorer.scrollX = 0, 0
+		paint()
+		e := &tree.explorer
+		track, thumb, limit := e.hTrack, e.hThumb, e.maxScrollX
+		if vertical {
+			track, thumb, limit = e.vTrack, e.vThumb, e.maxScrollY
+		}
+		if limit <= 0 {
+			t.Fatal("expected a visible scrollbar")
+		}
+		x, y := hitCenter(thumb)
+		d.onMouseDown(uintptr(int32Pack(x, y)))
+		if capture, _, _ := getCapture.Call(); capture != d.hwnd {
+			t.Fatalf("%s scrollbar did not acquire native mouse capture, captured=%#x want=%#x", name, capture, d.hwnd)
+		}
+		// Drag beyond the visible rail before releasing.
+		if vertical {
+			y = track.Bottom + 30
+		} else {
+			x = track.Right + 30
+		}
+		d.onMouseMove(uintptr(int32Pack(x, y)))
+		d.onMouseUp(uintptr(int32Pack(x, y)))
+		pos := e.scrollX
+		if vertical {
+			pos = d.app.sidebarScroll
+		}
+		if pos != limit || e.scrollDrag != 0 {
+			t.Fatalf("%s scroll position=%d, want %d, drag=%d", name, pos, limit, e.scrollDrag)
+		}
+		if capture, _, _ := getCapture.Call(); capture == d.hwnd {
+			t.Fatalf("%s mouse capture remained after releasing the thumb", name)
+		}
+	}
+
+	d.app.sidebarScroll, tree.explorer.scrollX = 0, 0
+	paint()
+	d.windowHover.active = true
+	d.windowHover.x, d.windowHover.y = hitCenter(d.layout.sidebar)
+	d.onMouseWheel(uintptr(0xff88) << 16) // -120
+	d.onMouseHWheel(uintptr(120) << 16)
+	if d.app.sidebarScroll == 0 || tree.explorer.scrollX == 0 {
+		t.Fatalf("wheel events did not reach empty-workspace explorer: x=%d y=%d", tree.explorer.scrollX, d.app.sidebarScroll)
 	}
 }
 

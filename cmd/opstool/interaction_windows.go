@@ -120,9 +120,53 @@ func (d *nativeWindow) cancelGridSelectionForSession(sessionID int) {
 	}
 }
 
+func (d *nativeWindow) endExplorerScrollDrag(release bool) {
+	s := d.explorerScrollOwner
+	if s == nil {
+		return
+	}
+	d.explorerScrollOwner = nil
+	s.explorer.scrollDrag = 0
+	// Keep the press consumed until mouse-up, even when capture is lost.
+	if release && d.hwnd != 0 {
+		if capture, _, _ := getCapture.Call(); capture == d.hwnd {
+			releaseCapture.Call()
+		}
+	}
+	invalidateRegion(d.hwnd, &d.layout.sidebar)
+}
+
+func (d *nativeWindow) moveExplorerScrollDrag(x, y int32) bool {
+	s := d.explorerScrollOwner
+	if s == nil {
+		return false
+	}
+	if d.app.module != moduleSQL || d.visibleExplorerSession() != s {
+		d.endExplorerScrollDrag(true)
+		return true
+	}
+	e := &s.explorer
+	switch e.scrollDrag {
+	case 1:
+		span := (e.vTrack.Bottom - e.vTrack.Top) - (e.vThumb.Bottom - e.vThumb.Top)
+		if span > 0 {
+			next := int64(e.dragBase) + int64(y-e.dragStart)*int64(e.maxScrollY)/int64(span)
+			d.app.sidebarScroll = int32(max(0, min(int64(e.maxScrollY), next)))
+		}
+	case 2:
+		span := (e.hTrack.Right - e.hTrack.Left) - (e.hThumb.Right - e.hThumb.Left)
+		if span > 0 {
+			next := int64(e.dragBase) + int64(x-e.dragStart)*int64(e.maxScrollX)/int64(span)
+			e.scrollX = int32(max(0, min(int64(e.maxScrollX), next)))
+		}
+	}
+	invalidateRegion(d.hwnd, &d.layout.sidebar)
+	return true
+}
+
 func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	x, y := msgX(lParam), msgY(lParam)
-	if d.gridScrollbarMouseMove(x, y) {
+	if d.gridScrollbarMouseMove(x, y) || d.moveExplorerScrollDrag(x, y) {
 		return
 	}
 	d.windowHover.move(d.hwnd, x, y)
@@ -158,25 +202,6 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		if cur, _, _ := loadCursor.Call(0, 32644); cur != 0 { // IDC_SIZEWE
 			setCursorNative.Call(cur)
 		}
-	}
-
-	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
-		e := &s.explorer
-		if e.scrollDrag == 1 {
-			span := (e.vTrack.Bottom - e.vTrack.Top) - (e.vThumb.Bottom - e.vThumb.Top)
-			if span > 0 {
-				next := e.dragBase + (y-e.dragStart)*e.maxScrollY/span
-				d.app.sidebarScroll = max(0, min(e.maxScrollY, next))
-			}
-		} else {
-			span := (e.hTrack.Right - e.hTrack.Left) - (e.hThumb.Right - e.hThumb.Left)
-			if span > 0 {
-				next := e.dragBase + (x-e.dragStart)*e.maxScrollX/span
-				e.scrollX = max(0, min(e.maxScrollX, next))
-			}
-		}
-		invalidateRegion(d.hwnd, &d.layout.sidebar)
-		return
 	}
 
 	if d.colResizeKey != "" {
@@ -261,6 +286,8 @@ func clampF(v, lo, hi float64) float64 {
 }
 
 func (d *nativeWindow) onMouseDown(lParam uintptr) {
+	d.endExplorerScrollDrag(true)
+	d.explorerScrollPressed = false
 	d.explorerDoubleClick = false
 	// 新的一次按下开始新的手势：上一次捕获丢失留下的抬起抑制不能影响本次点击。
 	d.gridReleaseSuppress = false
@@ -305,7 +332,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	if ok && (r.action.kind == "explorer-scroll-v" || r.action.kind == "explorer-scroll-h" || r.action.kind == "explorer-scroll-v-page" || r.action.kind == "explorer-scroll-h-page") {
 		// 滚动条（滑块与轨道）完全消费本次按下：抬起时不得再落回树节点。
 		d.explorerScrollPressed = true
-		if s := d.app.currentSession(); s != nil {
+		if s := d.visibleExplorerSession(); s != nil && s.id == r.action.n {
 			e := &s.explorer
 			switch r.action.kind {
 			case "explorer-scroll-v":
@@ -330,7 +357,10 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 				e.scrollX = max(0, min(e.maxScrollX, e.scrollX+step))
 			}
 			if e.scrollDrag != 0 {
-				setCapture.Call(d.hwnd)
+				d.explorerScrollOwner = s
+				if d.hwnd != 0 {
+					setCapture.Call(d.hwnd)
+				}
 			}
 			invalidateRegion(d.hwnd, &d.layout.sidebar)
 		}
@@ -405,6 +435,12 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 
 func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	d.mouseDown = false
+	if d.explorerScrollPressed {
+		d.moveExplorerScrollDrag(msgX(lParam), msgY(lParam))
+		d.endExplorerScrollDrag(true)
+		d.explorerScrollPressed = false
+		return
+	}
 	if d.gridReleaseSuppress {
 		// 捕获已在拖动中丢失：这次抬起属于已作废的旧手势，不再当作点击分发。
 		d.gridReleaseSuppress = false
@@ -441,18 +477,6 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 
 	if s := d.app.currentSession(); s != nil && s.view.gridDrag != 0 {
 		s.view.gridDrag = 0
-		releaseCapture.Call()
-		return
-	}
-	if s := d.app.currentSession(); s != nil && s.explorer.scrollDrag != 0 {
-		s.explorer.scrollDrag = 0
-		d.explorerScrollPressed = false
-		releaseCapture.Call()
-		return
-	}
-	// 轨道翻页/滑块按下：抬起同样消费，绝不穿透到 d.hits 的树节点。
-	if d.explorerScrollPressed {
-		d.explorerScrollPressed = false
 		releaseCapture.Call()
 		return
 	}
@@ -564,7 +588,7 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 			d.scrollInspector(-int32(delta) * d.px(96) / 120)
 			return
 		} else if inside(l.sidebar, x, y) {
-			if s := d.app.currentSession(); d.explorerV4 && s != nil {
+			if s := d.visibleExplorerSession(); d.explorerV4 && s != nil {
 				e := &s.explorer
 				step := int32(delta) * d.px(64) / 120
 				if shiftDown() {
@@ -1847,6 +1871,7 @@ func lastSlash(s string) int {
 // ---------- 会话与标签 ----------
 
 func (d *nativeWindow) switchModule(m module) {
+	d.endExplorerScrollDrag(true)
 	d.closeModal()
 	if d.settingsDlg.open {
 		d.closeSettings(true)
@@ -2032,6 +2057,7 @@ func (d *nativeWindow) abortSessionRun(s *session) {
 func (d *nativeWindow) removeQuerySession(index int) {
 	wasActive := d.app.active == index
 	if wasActive {
+		d.endExplorerScrollDrag(true)
 		d.sqlHistory = sqlHistoryState{}
 		d.cancelInputComposition()
 		d.finishSQLFind()
@@ -2160,7 +2186,7 @@ func (d *nativeWindow) onMouseHWheel(wParam uintptr) {
 	if delta == 0 {
 		return
 	}
-	s := d.app.currentSession()
+	s := d.visibleExplorerSession()
 	if s == nil {
 		return
 	}

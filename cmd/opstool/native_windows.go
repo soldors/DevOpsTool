@@ -103,6 +103,7 @@ type nativeWindow struct {
 	// explorerScrollPressed 记录本次按下是否落在对象树滚动条上（含轨道）：
 	// 抬起时直接消费，禁止穿透到树节点触发选中/展开。
 	explorerScrollPressed bool
+	explorerScrollOwner   *session
 	explorerDragInset     int32
 	explorerPageLimit     int
 	explorerSort          string
@@ -527,6 +528,7 @@ func (d *nativeWindow) activateSession(index int) {
 	// 切换标签时请求下一次重绘把该标签完整滚入视口。
 	d.tabRevealPending = true
 	if index != d.app.active {
+		d.endExplorerScrollDrag(true)
 		d.endGridDrag()
 		d.endGridSelection(true)
 		d.closeContextMenu()
@@ -1040,6 +1042,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			}
 		}
 	case wmCaptureChanged:
+		d.endExplorerScrollDrag(false)
 		d.pressedResultAction = action{}
 		d.explorerDragging = false
 		d.captionPressed = ""
@@ -1057,9 +1060,17 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.endSplitDrag()
 		return 0
 	case 0x001F: // WM_CANCELMODE
+		d.endExplorerScrollDrag(true)
 		d.endGridDrag()
 	case wapi.WM_MOUSEMOVE:
 		const mkLButton = 0x0001
+		if d.explorerScrollOwner != nil {
+			capture, _, _ := getCapture.Call()
+			if wParam&mkLButton == 0 || capture != hwnd {
+				d.endExplorerScrollDrag(true)
+				return 0
+			}
+		}
 		if d.gridDragBar != nil {
 			capture, _, _ := getCapture.Call()
 			if wParam&mkLButton == 0 || capture != hwnd {
