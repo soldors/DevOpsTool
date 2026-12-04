@@ -234,7 +234,7 @@ func (d *nativeWindow) paintInspector(dc uintptr, l layout) {
 		} else {
 			prop("权限", "读写")
 		}
-		prop("查询超时", fmt.Sprintf("%d s", d.inspectorQueryTimeoutSeconds()))
+		prop("查询超时", d.inspectorQueryTimeoutLabel())
 		// SSOT：结果预览上限必须与编辑器工具栏/设置页完全一致，禁止硬编码 10,000。
 		prop("结果预览上限", fmt.Sprintf("%s 行", commaInt(int64(d.inspectorPreviewRowLimit()))))
 		if a.env == envProd {
@@ -300,13 +300,18 @@ func drawMiniBadge(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, label
 var _ = strings.TrimSpace
 
 // inspectorQueryTimeoutSeconds 与工具栏「执行超时」同源（SSOT）。
-func (d *nativeWindow) inspectorQueryTimeoutSeconds() int {
-	if d.app != nil {
-		if v := d.settingsTimeoutSeconds(); v > 0 {
-			return v
-		}
+func (d *nativeWindow) inspectorQueryTimeoutSeconds() int { return d.settingsTimeoutSeconds() }
+
+// inspectorQueryTimeoutLabel 展示"30 s / 不限"，与工具栏完全同源。
+func (d *nativeWindow) inspectorQueryTimeoutLabel() string {
+	sec := d.inspectorQueryTimeoutSeconds()
+	if sec < 0 {
+		return timeoutUnlimitedLabel
 	}
-	return 30
+	if sec <= 0 {
+		sec = 30
+	}
+	return fmt.Sprintf("%d s", sec)
 }
 
 // inspectorPreviewRowLimit 与「最大行数」设置同源（SSOT），不再硬编码 10,000。

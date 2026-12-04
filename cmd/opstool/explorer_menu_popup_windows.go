@@ -85,7 +85,12 @@ func fitMenuRect(mouseX, mouseY, w, h int32, work wapi.RECT, margin int32) wapi.
 	}
 	x, y := mouseX, mouseY
 	if x+w > work.Right-margin {
+		// 右侧放不下：翻到锚点左侧；翻转后仍越界时贴住工作区右缘，
+		// 绝不让菜单飞到相邻/不存在的显示器上。
 		x = mouseX - w
+		if x+w > work.Right-margin {
+			x = work.Right - margin - w
+		}
 	}
 	if x < work.Left+margin {
 		x = work.Left + margin

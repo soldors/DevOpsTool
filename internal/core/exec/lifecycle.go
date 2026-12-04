@@ -126,7 +126,7 @@ func (s *Service) Start(parent context.Context, req Request) (core.RunID, error)
 		return "", classifyCtx("exec.start", err)
 	}
 	id := core.NewRunID()
-	ctx, cancel := context.WithTimeout(parent, timeoutOf(req))
+	ctx, cancel := runContext(parent, req)
 	active := &activeRun{id: id, req: req, cancel: cancel, state: core.RunConnecting,
 		started: time.Now(), publishing: true, readOnly: readOnly}
 	active.appendEvent(core.RunConnecting, s.diagnostic(active, StageQueued, 0, false, nil), nil)

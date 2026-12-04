@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -389,7 +390,7 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 	case "tab":
 		s.working.TabWidth = atoiSmall(value, 2)
 	case "timeout":
-		s.working.TimeoutSec = atoiSmall(value, 30)
+		s.working.TimeoutSec = settingsParseTimeoutSec(value)
 	case "maxrows":
 		s.working.MaxRows = atoiSmall(value, 5000)
 	case "readonly":
@@ -754,4 +755,21 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	}
 	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
 	return ret
+}
+
+// settingsParseTimeoutSec 解析"执行超时"分段值：负数（-1）表示不限。
+// atoiSmall 只接受纯数字，会把 -1 回落成默认值，因此这里单独解析。
+func settingsParseTimeoutSec(v string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return 30
+	}
+	if n < 0 {
+		return -1
+	}
+	switch n {
+	case 30, 60, 120, 300, 600:
+		return n
+	}
+	return 30
 }
