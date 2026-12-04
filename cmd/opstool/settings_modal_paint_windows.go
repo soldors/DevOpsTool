@@ -78,7 +78,7 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	drawCrispHLine(p, dc, card.Left, card.Top+headerH, card.Right-card.Left, pal.border)
 
 	// 标题区
-	titleX := card.Left + navW + px(24)
+	titleX := card.Left + px(24)
 	p.textLeft(dc, box(titleX, card.Top+px(13), card.Right-titleX-px(48), px(24)), p.panelTitle, pal.text, "设置")
 	p.textLeft(dc, box(titleX, card.Top+px(34), card.Right-titleX-px(48), px(16)), p.status, pal.text3,
 		"外观、编辑器与本地存储")
