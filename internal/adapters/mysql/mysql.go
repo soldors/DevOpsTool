@@ -191,6 +191,10 @@ func classify(err error, op string, s core.Secrets) error {
 		kind = core.ErrCanceled
 	case strings.Contains(lower, "deadline exceeded"), strings.Contains(lower, "timeout"):
 		kind = core.ErrTimeout
+	// 行锁等待超时（MySQL 1205 Lock wait timeout exceeded）：归入超时类，
+	// 上层据此提示"稍后重试"，而不是当成不可恢复的内部错误。
+	case strings.Contains(lower, "lock wait timeout"), strings.Contains(lower, "error 1205"):
+		kind = core.ErrTimeout
 	case strings.Contains(lower, "access denied"), strings.Contains(lower, "authentication"):
 		kind = core.ErrAuth
 	case strings.Contains(lower, "no such host"), strings.Contains(lower, "connection refused"),

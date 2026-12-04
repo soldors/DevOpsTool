@@ -196,6 +196,10 @@ func classify(err error, op string, s core.Secrets) error {
 		kind = core.ErrCanceled
 	case strings.Contains(lower, "deadline exceeded"), strings.Contains(lower, "timeout"):
 		kind = core.ErrTimeout
+	// 行锁/资源忙/死锁等待失败（ORA-00054 resource busy、ORA-00060 deadlock、
+	// ORA-30006 resource busy）：同样按超时类上报，便于提示重试。
+	case strings.Contains(lower, "ora-00054"), strings.Contains(lower, "ora-00060"), strings.Contains(lower, "ora-30006"):
+		kind = core.ErrTimeout
 	case strings.Contains(lower, "ora-01017"), strings.Contains(lower, "invalid username/password"):
 		kind = core.ErrAuth
 	case strings.Contains(lower, "ora-00942"), strings.Contains(lower, "insufficient privileges"), strings.Contains(lower, "ora-01031"):
