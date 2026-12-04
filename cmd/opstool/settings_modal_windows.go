@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,14 +31,18 @@ type settingsHit struct {
 }
 
 type settingsModalState struct {
-	hwnd           uintptr
-	prevFocus      uintptr
-	open           bool
-	working        AppSettings
-	initial        AppSettings
-	page           int
-	hoverID        string
-	focusID        string
+	hwnd      uintptr
+	prevFocus uintptr
+	open      bool
+	working   AppSettings
+	initial   AppSettings
+	page      int
+	hoverID   string
+	focusID   string
+	// 字体下拉：编辑器页点击字体框展开，选择后收起。
+	fontMenuOpen   bool
+	fontMenuItems  []string
+	fontMenuRect   wapi.RECT
 	resetArmed     bool
 	resetAt        time.Time
 	toast          string
@@ -287,7 +292,7 @@ func (d *nativeWindow) settingsModalHitAt(x, y int32) settingsHit {
 			continue
 		}
 		switch h.kind {
-		case "seg", "toggle", "font", "path":
+		case "seg", "toggle", "font", "font-item", "path":
 			cx, cy := (h.rect.Left+h.rect.Right)/2, (h.rect.Top+h.rect.Bottom)/2
 			if !insideRect(s.content, cx, cy) {
 				continue
@@ -314,6 +319,13 @@ func (d *nativeWindow) settingsModalSetHover(x, y int32) {
 
 func (d *nativeWindow) settingsModalClick(x, y int32) {
 	hit := d.settingsModalHitAt(x, y)
+	// 字体下拉已展开时：点击面板外/字体框外先收起，再照常处理这次点击；
+	// 点击面板项与字体框本身交给下面的分支（选择/收起）。
+	if d.settingsDlg.fontMenuOpen && hit.id != "font" && hit.kind != "font-item" {
+		d.settingsDlg.fontMenuOpen = false
+		d.settingsDlg.fontMenuItems = nil
+		d.settingsModalRender()
+	}
 	if hit.id == "" {
 		return
 	}
@@ -323,6 +335,8 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 	case "nav":
 		if n := settingsPageFromID(hit.id); n >= 0 {
 			d.settingsDlg.page = n
+			d.settingsDlg.fontMenuOpen = false
+			d.settingsDlg.fontMenuItems = nil
 			d.settingsDlg.scroll = 0
 			d.settingsDlg.resetArmed = false
 			d.settingsModalRender()
@@ -343,7 +357,25 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 	case "toggle":
 		d.settingsModalToggle(hit.value)
 	case "font":
-		d.settingsModalCycleFont()
+		// 点击字体框：展开/收起下拉，绝不再"点一下换一个字体"。
+		s := &d.settingsDlg
+		s.fontMenuOpen = !s.fontMenuOpen
+		s.fontMenuItems = nil
+		if s.fontMenuOpen {
+			s.fontMenuItems = editorFontCandidates(s.working.EditorFont)
+		}
+		d.settingsModalRender()
+	case "font-item":
+		s := &d.settingsDlg
+		prev := s.working.EditorFont
+		s.working.EditorFont = hit.value
+		s.fontMenuOpen = false
+		s.fontMenuItems = nil
+		s.resetArmed = false
+		if !strings.EqualFold(prev, hit.value) {
+			d.settingsModalPreview()
+		}
+		d.settingsModalRender()
 	case "path":
 		d.settingsModalPath(hit.value, hit.id)
 	}
@@ -422,18 +454,68 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 	d.settingsModalPreview()
 }
 
-func (d *nativeWindow) settingsModalCycleFont() {
-	s := &d.settingsDlg
-	fonts := []string{"Cascadia Mono", "Consolas", "Courier New"}
-	idx := 0
-	for i, f := range fonts {
-		if strings.EqualFold(f, s.working.EditorFont) {
-			idx = i
+// editorFontCandidates 返回字体下拉的候选族：
+// 优先常用等宽族（按偏好顺序），其次是系统中其它等宽/代码字体；当前字体永远在列表内。
+// 已安装字体集合由 EnumFontFamiliesExW 枚举（见 font_windows.go），空集合时退回偏好列表。
+func editorFontCandidates(current string) []string {
+	preferred := []string{
+		"Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code",
+		"Source Code Pro", "IBM Plex Mono", "DejaVu Sans Mono", "Lucida Console", "Courier New",
+	}
+	installed := loadInstalledFonts()
+	seen := map[string]bool{}
+	out := make([]string, 0, len(preferred)+4)
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" || seen[strings.ToLower(name)] {
+			return
+		}
+		seen[strings.ToLower(name)] = true
+		out = append(out, name)
+	}
+	// 当前字体排最前：用户永远能看到自己的选择，即使系统未安装（会显示回退提示）。
+	if strings.TrimSpace(current) != "" {
+		add(current)
+	}
+	if len(installed) == 0 {
+		for _, name := range preferred {
+			add(name)
+		}
+	} else {
+		for _, name := range preferred {
+			if installed[strings.ToLower(name)] {
+				add(name)
+			}
+		}
+		// 其它看起来是等宽/代码字体的族，按名称排序后追加。
+		var extra []string
+		for lower := range installed {
+			if strings.Contains(lower, "mono") || strings.Contains(lower, "code") ||
+				strings.Contains(lower, "consol") || strings.Contains(lower, "courier") {
+				extra = append(extra, lower)
+			}
+		}
+		sort.Strings(extra)
+		for _, lower := range extra {
+			add(displayFontName(lower))
 		}
 	}
-	s.working.EditorFont = fonts[(idx+1)%len(fonts)]
-	s.resetArmed = false
-	d.settingsModalPreview()
+	if len(out) > 12 {
+		out = out[:12]
+	}
+	return out
+}
+
+// displayFontName 把枚举得到的小写族名恢复成常见大小写形式（仅用于展示）。
+func displayFontName(lower string) string {
+	words := strings.Fields(lower)
+	for i, w := range words {
+		if w == "" {
+			continue
+		}
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
 }
 
 func (d *nativeWindow) settingsModalPath(kind, id string) {
@@ -725,7 +807,7 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		return 0
 	case 0x0100: // WM_KEYDOWN
 		if d != nil && wParam == vkEscape {
-			d.closeSettings(true)
+			d.settingsModalEscape()
 			return 0
 		}
 		if d != nil && wParam == vkReturn {
@@ -772,4 +854,18 @@ func settingsParseTimeoutSec(v string) int {
 		return n
 	}
 	return 30
+}
+
+// settingsModalEscape 处理 Esc：字体下拉展开时只收起下拉，否则关闭设置窗口。
+func (d *nativeWindow) settingsModalEscape() {
+	if d == nil {
+		return
+	}
+	if d.settingsDlg.fontMenuOpen {
+		d.settingsDlg.fontMenuOpen = false
+		d.settingsDlg.fontMenuItems = nil
+		d.settingsModalRender()
+		return
+	}
+	d.closeSettings(true)
 }
