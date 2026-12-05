@@ -124,9 +124,9 @@ func TestN02G115SaveFocusLabel(t *testing.T) {
 	}
 }
 
-// TestN02G116EnvSelectLongNameAndFixed：长环境名在侧栏顶部下拉内截断，
-// 环境选择位于滚动视口之上（滚动不影响可见/可点）。
-func TestN02G116EnvSelectLongNameAndFixed(t *testing.T) {
+// TestN02G116APISidebarHasNoDuplicateEnvRow：API 侧栏不再有重复环境框，
+// 顶部为标题行 → 搜索框 → 集合树，底部为三段胶囊页签。
+func TestN02G116APISidebarHasNoDuplicateEnvRow(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
 	d.app.api.environments = []apiEnvironment{{id: "e1", name: "超长生产环境名称-生产集群-CN-East-Production-Cluster-01"}}
@@ -135,22 +135,36 @@ func TestN02G116EnvSelectLongNameAndFixed(t *testing.T) {
 	d.hits.reset()
 	d.paintAPI(0, area)
 	hits := nightHits(d)
-	if len(hits["api-env"]) != 1 {
-		t.Fatalf("环境命中 %d ≠ 1", len(hits["api-env"]))
+	if len(hits["api-env"]) != 0 {
+		t.Fatalf("侧栏环境命中应移除，实 %d", len(hits["api-env"]))
+	}
+	if len(hits["api-new-menu"]) != 1 {
+		t.Fatalf("新建菜单命中 %d ≠ 1", len(hits["api-new-menu"]))
 	}
 	_, side, _, _ := d.apiLayout(area)
 	d.hits.reset()
 	d.paintAPISidebar(0, side)
+	var search wapi.RECT
 	for _, h := range d.hits.regions {
-		if h.action.kind == "api-env" && (h.rect.Left < side.Left || h.rect.Right > side.Right) {
-			t.Fatal("环境下拉超出侧栏边界")
+		if h.action.kind == "api-sidebar-search" {
+			search = h.rect
 		}
 	}
-	d.app.api.sidebarScroll = 50 // 滚动后环境行仍在顶部（不随内容滚动）
-	d.hits.reset()
-	d.paintAPISidebar(0, side)
-	if hits := nightHits(d); len(hits["api-env"]) != 1 {
-		t.Fatal("滚动后环境选择不可见")
+	if search.Right <= search.Left {
+		t.Fatal("搜索框命中缺失")
+	}
+	wantTop := side.Top + d.px(v4HeaderH+v4SearchPadV)
+	if search.Top != wantTop || d.unpx(search.Bottom-search.Top) != v4SearchH {
+		t.Fatalf("搜索框 geometry=%+v wantTop=%d", search, wantTop)
+	}
+	footer := 0
+	for _, h := range d.hits.regions {
+		if h.action.kind == "api-sidebar-tab" {
+			footer++
+		}
+	}
+	if footer != 3 {
+		t.Fatalf("底部胶囊页签命中 %d ≠ 3", footer)
 	}
 }
 

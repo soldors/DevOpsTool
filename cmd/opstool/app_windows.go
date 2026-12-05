@@ -588,6 +588,7 @@ type apiState struct {
 	methodAnchor        wapi.RECT
 	envAnchor           wapi.RECT
 	authAnchor          wapi.RECT
+	newAnchor           wapi.RECT
 	apiScrollDrag       int
 	apiScrollStart      int32
 	apiScrollBase       int32

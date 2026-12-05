@@ -116,6 +116,107 @@ func TestV41APIWorkbenchGDIHandleNoLeak(t *testing.T) {
 	}
 }
 
+func TestV41SidebarHeaderAndFooterAlignment(t *testing.T) {
+	d := apiUXWindow(t)
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	d.paintAPI(0, area)
+	hits := nightHits(d)
+	if len(hits["api-new-menu"]) != 1 || len(hits["api-sidebar-refresh"]) != 1 {
+		t.Fatalf("header icons refresh=%d new=%d", len(hits["api-sidebar-refresh"]), len(hits["api-new-menu"]))
+	}
+	if len(hits["api-coll-new"]) != 0 || len(hits["api-req-new"]) != 0 {
+		t.Fatal("header still exposes duplicate plus buttons")
+	}
+	if len(hits["api-env"]) != 0 {
+		t.Fatal("sidebar still exposes duplicate environment select")
+	}
+	d.dispatch(act("api-new-menu", "", 0))
+	if d.toolPopup.kind != "api-new" || len(d.toolPopup.items) != 2 {
+		t.Fatalf("new menu=%+v", d.toolPopup)
+	}
+	beforeCollections := len(d.app.api.collections)
+	d.toolPopupChoose(1) // 新建集合
+	if len(d.app.api.collections) != beforeCollections+1 {
+		t.Fatalf("new collection menu did not create: %d -> %d", beforeCollections, len(d.app.api.collections))
+	}
+	_, side, _, _ := d.apiLayout(area)
+	var tabs []wapi.RECT
+	for _, h := range d.hits.regions {
+		if h.action.kind == "api-sidebar-tab" {
+			tabs = append(tabs, h.rect)
+		}
+	}
+	if len(tabs) != 3 {
+		t.Fatalf("capsule tabs=%d", len(tabs))
+	}
+	for i := 1; i < len(tabs); i++ {
+		if tabs[i].Left < tabs[i-1].Right {
+			t.Fatalf("capsule tabs overlap: %+v", tabs)
+		}
+	}
+	if tabs[0].Bottom > side.Bottom || tabs[0].Top < side.Bottom-d.px(v4TabbarPadV*2+v4TabBtnH) {
+		t.Fatalf("capsule tab outside footer: %+v", tabs[0])
+	}
+}
+
+func TestV41RightSideSpacing(t *testing.T) {
+	d := apiUXWindow(t)
+	d.app.api.response = &apiResponse{status: "200 OK", code: 200, body: `{"ok":true}`}
+	d.app.api.sent = true
+	area := v5WorkArea(1440, 900)
+	d.hits.reset()
+	d.paintAPI(0, area)
+	var auth, tab, format wapi.RECT
+	for _, h := range d.hits.regions {
+		switch h.action.kind {
+		case "api-auth":
+			auth = h.rect
+		case "api-resptab":
+			if h.action.n == 0 {
+				tab = h.rect
+			}
+		case "api-resp-format":
+			format = h.rect
+		}
+	}
+	if auth.Right <= auth.Left || auth.Right-auth.Left < d.px(96) {
+		t.Fatalf("auth dropdown too narrow: %+v", auth)
+	}
+	if tab.Right <= tab.Left || format.Right <= format.Left {
+		t.Fatalf("response tab/toolbar missing: tab=%+v format=%+v", tab, format)
+	}
+	if tab.Top != format.Top || tab.Bottom != format.Bottom {
+		t.Fatalf("response toolbar not on tab row: tab=%+v format=%+v", tab, format)
+	}
+	if tab.Right > format.Left {
+		t.Fatalf("response tab overlaps toolbar: tab=%+v format=%+v", tab, format)
+	}
+}
+
+func TestV41SelectedCollectionCapsulePixels(t *testing.T) {
+	d := apiUXWindow(t)
+	d.app.api.collections = []apiCollection{{id: "c1", name: "集合", reqs: []apiRequestSpec{{id: "r1", name: "请求", method: "GET"}}}}
+	d.app.api.activeColl, d.app.api.activeReq = 0, -1
+	d.app.api.expandedCollections = map[string]bool{"c1": false}
+	_, side, _, _ := d.apiLayout(v5WorkArea(1440, 900))
+	edge := max(side.Right-side.Left, side.Bottom-side.Top)
+	surface, pixels, ok := newIconBitmap(0, edge)
+	if !ok {
+		t.Skip("no DIB")
+	}
+	defer surface.release()
+	d.paintAPISidebar(surface.dc, box(0, 0, side.Right-side.Left, side.Bottom-side.Top))
+	rowY := d.px(v4HeaderH+v4SearchPadV+v4SearchH+v4SearchPadV+v4ContentPadTop) + d.px(v4TreeRowH)/2
+	x := d.px(v4ContentPadH) + d.px(3)
+	if got, want := pixels[rowY*edge+x]&0xffffff, lightTheme.AccentSoft&0xffffff; got != want {
+		t.Fatalf("selected capsule pixel=%06X want=%06X", got, want)
+	}
+	if got := pixels[rowY*edge+d.px(v4ContentPadH)-2] & 0xffffff; got == lightTheme.Accent&0xffffff {
+		t.Fatal("legacy left accent bar still painted")
+	}
+}
+
 func TestV41NewRequestDefaultsGET(t *testing.T) {
 	d := apiUXWindow(t)
 	d.app.api.collections = []apiCollection{{id: "c1", name: "集合", reqs: []apiRequestSpec{{id: "r1", name: "请求 1", method: "GET"}}}}
@@ -163,7 +264,6 @@ func TestV41CollectionClickSelectsOnlyAndArrowGeometry(t *testing.T) {
 		t.Fatalf("arrow hit too small: %+v", arrow)
 	}
 	_, side, _, _ := d.apiLayout(area)
-	rowLeft := side.Left + d.px(6)
 	// 底部页签在裁剪恢复之后绘制，三个入口都应可见可点。
 	footer := 0
 	for _, h := range d.hits.regions {
@@ -174,8 +274,8 @@ func TestV41CollectionClickSelectsOnlyAndArrowGeometry(t *testing.T) {
 	if footer != 3 {
 		t.Fatalf("sidebar footer tabs=%d want 3", footer)
 	}
-	// 箭头 20x20 的中心来自实际缩进（row.Left + 12px）。
-	wantCX := rowLeft + d.px(12)
+	// 命中区以 SQL 树缩进后的实际 chevron 中心为基准。
+	wantCX := side.Left + d.px(v4ContentPadH) + d.px(8) + d.px(7)
 	if got := (arrow.Left + arrow.Right) / 2; got != wantCX {
 		t.Fatalf("arrow center=%d want %d", got, wantCX)
 	}

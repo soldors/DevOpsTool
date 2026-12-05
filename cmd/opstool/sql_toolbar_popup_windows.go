@@ -89,6 +89,11 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			toolPopupItem{title: "流式导出查询全部结果（突破截断上限）…", sub: "后台流式重查直写磁盘，恒定内存占用", value: "stream"},
 		)
 		return items
+	case "api-new":
+		return []toolPopupItem{
+			{title: "新建请求", sub: "在当前集合下创建", value: "request"},
+			{title: "新建集合", sub: "创建新的 API 集合", value: "collection"},
+		}
 	case "api-method":
 		for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
 			items = append(items, toolPopupItem{title: m, sub: "", value: m, checked: strings.EqualFold(d.app.api.method, m)})
@@ -320,6 +325,14 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	d.closeToolPopup()
 	if kind == "theme" {
 		d.setNativeTheme(item.value == "dark")
+		return
+	}
+	if kind == "api-new" {
+		if item.value == "collection" {
+			d.addAPICollection()
+		} else {
+			d.addAPIRequest()
+		}
 		return
 	}
 	if kind == "api-method" {

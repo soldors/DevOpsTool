@@ -139,39 +139,33 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	p.fillRect(dc, r, c.Rail)
 	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
 
-	// 顶部标题栏：| API 集合 + 刷新 / 新建集合 / 新建请求。
-	headerH := px(apiHeaderHeight)
-	p.textLeft(dc, box(r.Left+px(14), r.Top, r.Right-r.Left-px(120), headerH), p.panelTitle, c.Text, "API 集合")
-	icon := func(i int, glyph string, action action, label string) {
-		br := box(r.Right-px(34)-int32(i)*px(26), r.Top+px(10), px(24), px(24))
-		if d.hoverIn(br) {
-			p.roundRect(dc, br, px(radiusControl), c.Hover)
-		}
-		p.textCenter(dc, br, p.body, c.Muted, glyph)
-		d.hits.addFocus(br, action, label)
-	}
-	icon(0, "↻", act("api-sidebar-refresh", "", 0), "刷新集合")
-	icon(1, "+", act("api-coll-new", "", 0), "新建集合")
-	icon(2, "＋", act("api-req-new", "", 0), "新建请求")
-	p.hLine(dc, r.Left, r.Top+headerH, r.Right-r.Left, c.Border)
+	// 顶部标题栏与 SQL 对象浏览器一致：短蓝竖标 + 标题 + 刷新/新建。
+	headerH := px(v4HeaderH)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
+	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, c.Border)
+	bar := box(r.Left+px(14), r.Top+(headerH-px(11))/2, px(3), px(11))
+	aaFillRoundRect(dc, p, bar, px(2), c.Accent)
+	p.textLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(92), headerH), p.panelTitle, c.Text, "API 集合")
+	addR := box(r.Right-px(10)-px(24), r.Top+(headerH-px(24))/2, px(24), px(24))
+	refR := box(addR.Left-px(6)-px(24), addR.Top, px(24), px(24))
+	apiIconButton(d, dc, c, refR, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, c.Muted) })
+	apiIconButton(d, dc, c, addR, func(ir wapi.RECT) { v4PlusIcon(dc, ir, c.Muted) })
+	d.hits.addFocus(refR, act("api-sidebar-refresh", "", 0), "刷新集合")
+	api.newAnchor = addR
+	d.hits.addFocus(addR, act("api-new-menu", "", 0), "新建请求或集合")
 
-	// 环境行固定在标题栏下方，不参与树滚动。
-	envName := "默认"
-	if env := api.activeEnvironment(); env != nil {
-		envName = env.name
-	}
-	envR := box(r.Left+px(10), r.Top+headerH+px(6), r.Right-r.Left-px(20), px(26))
-	api.envAnchor = envR
-	drawSelect(dc, p, c, envR, "环境："+envName, api.pending, d.hoverIn(envR))
-	d.hits.addFocus(envR, act("api-env", "", 0), "切换环境")
-	searchR := box(r.Left+px(10), envR.Bottom+px(6), r.Right-r.Left-px(20), px(28))
-	drawSearchField(dc, p, c, searchR, api.sidebarSearch, "搜索集合或请求…")
+	// 三段式：标题行 → 搜索框 → 集合树（与 SQL 相同的搜索盒与留白）。
+	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),
+		r.Right-r.Left-px(2*v4SearchPadH), px(v4SearchH))
+	paintAPISidebarSearch(d, dc, searchR, c)
 	d.hits.addFocus(searchR, act("api-sidebar-search", "", 0), "搜索集合或请求")
 
-	footerTop := r.Bottom - px(apiSideTabsH)
-	viewportTop := searchR.Bottom + px(6)
-	viewportBottom := max(viewportTop, footerTop-px(6))
-	content := box(r.Left, viewportTop, r.Right-r.Left, viewportBottom-viewportTop)
+	footerH := px(v4TabbarPadV*2 + v4TabBtnH)
+	footerTop := r.Bottom - footerH
+	viewportTop := searchR.Bottom + px(v4SearchPadV+v4ContentPadTop)
+	viewportBottom := max(viewportTop, footerTop-px(v4ContentPadBottom))
+	content := box(r.Left+px(v4ContentPadH), viewportTop,
+		r.Right-r.Left-px(2*v4ContentPadH), viewportBottom-viewportTop)
 
 	if api.sidebarTab == 1 {
 		drawEmptyState(dc, p, c, content, "暂无请求历史", "发送过的请求会保留在当前会话。")
@@ -179,17 +173,17 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		return
 	}
 	if api.sidebarTab == 2 {
-		y := viewportTop
+		y := content.Top
 		for i, env := range api.environments {
-			row := box(r.Left+px(8), y, r.Right-r.Left-px(16), px(30))
+			row := box(content.Left, y, content.Right-content.Left, px(v4ItemRowH))
 			if i == api.activeEnv {
-				p.roundRect(dc, row, px(4), c.AccentSoft)
+				aaFillRoundRect(dc, p, row, px(6), c.AccentSoft)
 			} else if d.hoverIn(row) {
-				p.roundRect(dc, row, px(4), c.Hover)
+				aaFillRoundRect(dc, p, row, px(6), c.Hover)
 			}
-			p.textLeft(dc, box(row.Left+px(10), row.Top, row.Right-row.Left-px(20), row.Bottom-row.Top), p.body, c.Text, env.name)
+			p.textLeft(dc, box(row.Left+px(10), row.Top, row.Right-row.Left-px(20), row.Bottom-row.Top), p.status, c.Text, env.name)
 			d.hits.addFocus(row, act("api-env-pick", "", i), "切换环境 "+env.name)
-			y += px(30)
+			y += px(v4ItemRowH)
 		}
 		d.paintAPISidebarTabs(dc, r)
 		return
@@ -201,12 +195,12 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		if !apiSidebarMatches(api.sidebarSearch, coll) {
 			continue
 		}
-		contentHeight += px(28)
+		contentHeight += px(v4TreeRowH)
 		contentWidth = max(contentWidth, textWidth(dc, p.bodyStrong, coll.name)+px(72))
 		if api.collectionExpanded(ci) {
 			for _, ri := range apiSidebarVisibleReqs(api.sidebarSearch, coll) {
 				req := coll.reqs[ri]
-				contentHeight += px(30)
+				contentHeight += px(v4ItemRowH)
 				contentWidth = max(contentWidth, textWidth(dc, p.table, req.name)+px(108))
 			}
 		}
@@ -245,64 +239,65 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		if !apiSidebarMatches(api.sidebarSearch, coll) {
 			continue
 		}
-		collR := box(r.Left+px(6), y, content.Right-r.Left-px(6), px(28))
+		collR := box(content.Left, y, content.Right-content.Left, px(v4TreeRowH))
 		hovered := d.hoverIn(collR)
 		if ci == api.activeColl && api.activeReq < 0 {
-			p.roundRect(dc, collR, px(radiusControl), c.AccentSoft)
+			aaFillRoundRect(dc, p, collR, px(6), c.AccentSoft)
 		} else if hovered {
-			p.roundRect(dc, collR, px(radiusControl), c.Hover)
+			aaFillRoundRect(dc, p, collR, px(6), c.Hover)
 		}
 		expanded := api.collectionExpanded(ci)
-		arrowCX := collR.Left + px(12)
-		arrowR := apiRowArrowRect(collR, arrowCX, px)
-		drawChevronIcon(dc, p, inset(arrowR, px(5), px(5)), expanded, c.Muted)
-		drawFolderGlyph(dc, p, box(arrowR.Right+px(2), collR.Top+px(7), px(14), px(14)), c.Warning)
-		nameX := arrowR.Right + px(20) - api.sidebarScrollX
-		nameR := box(nameX, collR.Top, collR.Right-nameX-px(6), collR.Bottom-collR.Top)
-		ink := c.Text
-		if ci == api.activeColl {
-			ink = c.Accent
-		}
-		p.textLeft(dc, nameR, p.bodyStrong, ink, coll.name)
-		if hovered && textWidth(dc, p.bodyStrong, coll.name) > nameR.Right-nameR.Left {
+		chev := box(collR.Left+px(8), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
+		v4Chevron(dc, chev, expanded, c.Muted)
+		folderR := box(chev.Right+px(7), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
+		drawFolderGlyph(dc, p, folderR, c.Warning)
+		nameX := folderR.Right + px(7) - api.sidebarScrollX
+		nameR := box(nameX, collR.Top, collR.Right-nameX-px(48), collR.Bottom-collR.Top)
+		p.textLeft(dc, nameR, p.status, c.Text, coll.name)
+		apiCountPill(d, dc, collR, int64(len(coll.reqs)), c)
+		if hovered && textWidth(dc, p.status, coll.name) > nameR.Right-nameR.Left {
 			api.apiHoverName, api.apiHoverRect = coll.name, box(collR.Left, collR.Bottom, r.Right-r.Left-px(16), px(24))
 		}
-		selectR := box(arrowR.Right, collR.Top, collR.Right-arrowR.Right, collR.Bottom)
+		selectR := box(chev.Right, collR.Top, collR.Right-chev.Right, collR.Bottom)
 		addVisibleHit(selectR, act("api-coll", "", ci), coll.name)
 		label := "展开 " + coll.name
 		if expanded {
 			label = "折叠 " + coll.name
 		}
-		addVisibleHit(arrowR, act("api-coll-toggle", coll.id, 0), label)
-		y += px(28)
+		arrowH := max(px(20), min(collR.Bottom-collR.Top, px(24)))
+		arrowW := max(px(20), px(22))
+		arrowCX := chev.Left + (chev.Right-chev.Left)/2
+		addVisibleHit(box(arrowCX-arrowW/2, collR.Top+(collR.Bottom-collR.Top-arrowH)/2, arrowW, arrowH),
+			act("api-coll-toggle", coll.id, 0), label)
+		y += px(v4TreeRowH)
 		if !expanded {
 			continue
 		}
 		for _, ri := range apiSidebarVisibleReqs(api.sidebarSearch, coll) {
 			req := coll.reqs[ri]
-			rr := box(r.Left+px(20), y, content.Right-r.Left-px(26), px(30))
+			rr := box(content.Left+px(v4IndentBase), y, content.Right-content.Left-px(v4IndentBase), px(v4ItemRowH))
 			sel := ci == api.activeColl && ri == api.activeReq
 			if sel {
-				p.roundRect(dc, rr, px(4), c.AccentSoft)
+				aaFillRoundRect(dc, p, rr, px(6), c.AccentSoft)
 			} else if d.hoverIn(rr) {
-				p.roundRect(dc, rr, px(4), c.Hover)
+				aaFillRoundRect(dc, p, rr, px(6), c.Hover)
 			}
 			methodColor := apiMethodColor(c, req.method)
 			p.textLeft(dc, box(rr.Left+px(8)-api.sidebarScrollX, rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
 			selectR := rr
-			if sel && !api.pending && api.unavailable == "" && rr.Right-rr.Left >= px(110) {
-				dupR := box(rr.Right-px(48), rr.Top+px(3), px(46), px(24))
+			if sel && !api.pending && api.unavailable == "" && rr.Right-rr.Left >= px(130) {
+				dupR := box(rr.Right-px(50), rr.Top+px(3), px(46), px(24))
 				selectR.Right = dupR.Left - px(2)
 				drawSecondaryButton(dc, p, c, dupR, "复制", true, d.hoverIn(dupR))
 				addVisibleHit(dupR, act2("api-req-duplicate", coll.id, req.id), "复制请求")
 			}
 			nameR := box(rr.Left+px(56)-api.sidebarScrollX, rr.Top, max(0, selectR.Right-rr.Left-px(60)+api.sidebarScrollX), rr.Bottom-rr.Top)
-			p.textLeft(dc, nameR, p.table, c.Text, req.name)
-			if d.hoverIn(rr) && textWidth(dc, p.table, req.name) > nameR.Right-nameR.Left {
+			p.textLeft(dc, nameR, p.status, c.Text, req.name)
+			if d.hoverIn(rr) && textWidth(dc, p.status, req.name) > nameR.Right-nameR.Left {
 				api.apiHoverName, api.apiHoverRect = req.name, box(rr.Left, rr.Bottom, r.Right-r.Left-px(16), px(24))
 			}
 			addVisibleHit(selectR, act2("api-req", coll.id, req.id), req.name)
-			y += px(30)
+			y += px(v4ItemRowH)
 		}
 	}
 	// 竖向/横向滚动条（slim，拖拽由 onMouseDown/Move/Up 接管）。
@@ -433,7 +428,7 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	tabs := []string{"参数", "请求头", "请求体"}
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
 	authText := "认证：" + authLabel
-	authW := max(px(84), textWidth(dc, p.body, authText)+px(20))
+	authW := max(px(96), textWidth(dc, p.body, authText)+px(34))
 	authR := box(r.Right-authW, ty, authW, px(30))
 	tx := r.Left
 	for i, name := range tabs {
@@ -650,36 +645,15 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			p.textLeft(dc, box(statusX+px(70), statusY, inner.Right-statusX-px(70), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
 		}
 	}
-	// 响应子标签（G87：按文本实际宽度排布，与请求编辑区标签一致）
+	// 响应子标签与结果工具栏同一行，右侧按钮优先紧凑排布。
 	ty := statusY + px(26)
-	detailW := min(px(64), (inner.Right-inner.Left)/3)
-	detailLeft := inner.Right - detailW
-	tx := inner.Left
-	for i, name := range []string{"正文", "响应头"} {
-		remaining := int32(2 - i)
-		w := min(textWidth(dc, p.body, name)+px(26), (detailLeft-tx-px(4)*remaining)/remaining)
-		tr := box(tx, ty, w, px(26))
-		if i == api.respTab {
-			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
-			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
-		} else {
-			p.textCenter(dc, tr, p.body, c.Muted, name)
-		}
-		d.hits.addFocus(tr, act("api-resptab", "", i), name)
-		tx = tr.Right + px(4)
-	}
-	// 响应工具栏（对齐 SQL 结果区）：格式化 / 复制正文 / 导出 / 详情。
-	toolY := ty + px(30)
-	btnW := min(px(58), max(px(30), (inner.Right-inner.Left-px(24))/7))
-	btnX := inner.Right - btnW
 	detLabel := "详情"
 	detFocus := "响应详情"
 	if api.detailsOpen {
 		detLabel = "收起"
 		detFocus = "收起响应详情"
 	}
-	var detHit wapi.RECT
-	for _, btn := range []struct {
+	respButtons := []struct {
 		label  string
 		kind   string
 		focus  string
@@ -692,8 +666,27 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		{"换行", "api-resp-wrap", "响应自动换行", api.respWrap},
 		{"行号", "api-resp-lineno", "响应行号", api.respLineNo},
 		{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},
-	} {
-		rr := box(btnX, toolY, btnW, px(24))
+	}
+	if inner.Right-inner.Left < px(400) {
+		// 窄响应区优先收纳低频的换行/行号，保证正文页签与工具条不重叠。
+		respButtons = []struct {
+			label  string
+			kind   string
+			focus  string
+			active bool
+		}{
+			{detLabel, "api-details", detFocus, api.detailsOpen},
+			{"导出", "api-resp-export", "导出响应正文", false},
+			{"复制", "api-resp-copy", "复制响应正文", false},
+			{"压缩", "api-resp-minify", "压缩响应 JSON", false},
+			{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},
+		}
+	}
+	btnW := min(px(50), max(px(28), (inner.Right-inner.Left-px(120))/int32(len(respButtons))))
+	btnX := inner.Right - btnW
+	var detHit wapi.RECT
+	for _, btn := range respButtons {
+		rr := box(btnX, ty, btnW, px(26))
 		drawSecondaryButton(dc, p, c, rr, btn.label, true, d.hoverIn(rr))
 		if btn.active {
 			p.roundFrame(dc, rr, px(radiusControl), c.Accent, 1)
@@ -703,9 +696,24 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		} else {
 			d.hits.addFocus(rr, act(btn.kind, "", 0), btn.focus)
 		}
-		btnX -= btnW + px(6)
+		btnX -= btnW + px(5)
 	}
-	bodyTop := toolY + px(30)
+	tabsRight := btnX + btnW - px(2)
+	tx := inner.Left
+	for i, name := range []string{"正文", "响应头"} {
+		remaining := int32(2 - i)
+		w := max(px(40), min(textWidth(dc, p.body, name)+px(26), (tabsRight-tx-px(4)*remaining)/remaining))
+		tr := box(tx, ty, w, px(26))
+		if i == api.respTab {
+			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
+			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
+		} else {
+			p.textCenter(dc, tr, p.body, c.Muted, name)
+		}
+		d.hits.addFocus(tr, act("api-resptab", "", i), name)
+		tx = tr.Right + px(4)
+	}
+	bodyTop := ty + px(30)
 	if resp != nil && !api.pending && inner.Right-inner.Left >= px(72) && inner.Bottom-bodyTop >= px(26) {
 		clearR := box(inner.Right-px(64), bodyTop, px(64), px(24))
 		drawSecondaryButton(dc, p, c, clearR, "清空", true, d.hoverIn(clearR))

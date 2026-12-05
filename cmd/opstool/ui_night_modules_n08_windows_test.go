@@ -23,15 +23,23 @@ func TestN08G202APIEmptyStates(t *testing.T) {
 	d.hits.reset()
 	d.paintAPI(0, area)
 	hits := nightHits(d)
-	if len(hits["api-env"]) != 1 || len(hits["api-coll-new"]) != 1 || len(hits["api-req-new"]) != 1 {
-		t.Fatalf("空态入口：环境=%d 新集合=%d 新请求=%d", len(hits["api-env"]), len(hits["api-coll-new"]), len(hits["api-req-new"]))
+	if len(hits["api-env"]) != 0 || len(hits["api-new-menu"]) != 1 {
+		t.Fatalf("空态入口：环境=%d 新建菜单=%d", len(hits["api-env"]), len(hits["api-new-menu"]))
+	}
+	if len(hits["api-coll-new"]) != 0 || len(hits["api-req-new"]) != 0 {
+		t.Fatalf("标题栏不应再有重复加号：新集合=%d 新请求=%d", len(hits["api-coll-new"]), len(hits["api-req-new"]))
 	}
 	if len(hits["api-req"]) != 0 {
 		t.Fatal("无集合不应有请求行")
 	}
-	// 环境下拉回退「默认」：绘制层 envName 取默认（源码级断言）。
-	if src, err := os.ReadFile("paint_api_windows.go"); err == nil && !strings.Contains(string(src), `envName := "默认"`) {
-		t.Fatal("缺省环境文案缺失")
+	// 三段式：标题行下方直接是 SQL 同款搜索框，不再有环境下拉。
+	if src, err := os.ReadFile("paint_api_windows.go"); err == nil {
+		if strings.Contains(string(src), `"环境："`) {
+			t.Fatal("侧栏仍残留环境下拉")
+		}
+		if !strings.Contains(string(src), "paintAPISidebarSearch") {
+			t.Fatal("侧栏未复用统一搜索框")
+		}
 	}
 }
 

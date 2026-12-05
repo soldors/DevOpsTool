@@ -384,24 +384,78 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(newR, act("api-request-tab-new", "", 0), "新建请求")
 }
 
-// paintAPISidebarTabs 绘制侧栏底部 集合/历史/环境 页签。
+// apiCountPill 绘制集合请求数徽标，样式对齐 SQL 对象树数量胶囊。
+func apiCountPill(d *nativeWindow, dc uintptr, row wapi.RECT, count int64, c colorToken) {
+	if count < 0 {
+		return
+	}
+	p, px := d.painter, d.px
+	text := formatCount(count)
+	w := textWidth(dc, p.status, text) + px(10)
+	pill := box(row.Right-px(8)-w, row.Top+(row.Bottom-row.Top-px(17))/2, w, px(17))
+	aaFillRoundRect(dc, p, pill, px(8), c.Raised)
+	p.textCenter(dc, pill, p.status, c.Text3, text)
+}
+
+// apiIconButton 绘制与 SQL 对象浏览器一致的 24×24 图标按钮。
+func apiIconButton(d *nativeWindow, dc uintptr, c colorToken, r wapi.RECT, draw func(wapi.RECT)) {
+	if r.Right <= r.Left {
+		return
+	}
+	p, px := d.painter, d.px
+	if d.hoverIn(r) {
+		p.roundRect(dc, r, px(6), c.Hover)
+		p.roundFrame(dc, r, px(6), c.Border, 1)
+	}
+	draw(box(r.Left+px(5), r.Top+px(5), r.Right-r.Left-px(10), r.Bottom-r.Top-px(10)))
+}
+
+// paintAPISidebarSearch 复用 SQL 搜索框的圆角、边框、高度与左右内边距。
+func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, c colorToken) {
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	p, px := d.painter, d.px
+	aaFillRoundRect(dc, p, r, px(7), c.Raised)
+	aaStrokeRoundRect(dc, p, r, px(7), c.BorderStrong, px(1))
+	iconR := box(r.Left+px(9), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
+	v4SearchIcon(dc, iconR, c.Muted)
+	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
+	text := d.app.api.sidebarSearch
+	if text == "" {
+		p.textLeft(dc, textR, p.status, c.Text3, "筛选集合 / 请求…")
+	} else {
+		p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, text, textR.Right-textR.Left))
+	}
+}
+
 func (d *nativeWindow) paintAPISidebarTabs(dc uintptr, side wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	tabbar := box(side.Left, side.Bottom-px(v4TabbarPadV*2+v4TabBtnH), side.Right-side.Left, px(v4TabbarPadV*2+v4TabBtnH))
+	p.fillRect(dc, tabbar, c.Raised)
+	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, c.Border)
 	labels := []string{"集合", "历史", "环境"}
 	for i, label := range labels {
-		tr := apiSidebarTabRect(side, i, px)
+		r := d.v4TabRect(side, i)
 		active := d.app.api.sidebarTab == i
+		fill, border, fg := c.Panel, c.BorderStrong, c.Muted
 		if active {
-			p.hLine(dc, tr.Left+px(10), tr.Top+px(2), tr.Right-tr.Left-px(20), c.Accent)
+			fill, border, fg = c.AccentSoft, blendColor(c.AccentSoft, c.Accent, 0.35), c.Accent
 		}
-		ink := c.Muted
-		if active {
-			ink = c.Text
+		aaFillRoundRect(dc, p, r, px(7), fill)
+		aaStrokeRoundRect(dc, p, r, px(7), border, 1)
+		iconR := box(r.Left+px(10), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
+		switch i {
+		case 0:
+			v4DatabaseIcon(dc, iconR, fg)
+		case 1:
+			v4ClockIcon(dc, iconR, fg)
+		default:
+			v4DatabaseIcon(dc, iconR, fg)
 		}
-		p.textCenter(dc, tr, p.body, ink, label)
-		d.hits.addFocus(tr, act("api-sidebar-tab", "", i), label)
+		p.textLeft(dc, box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(6), r.Bottom-r.Top), p.status, fg, label)
+		d.hits.addFocus(r, act("api-sidebar-tab", "", i), label)
 	}
-	p.hLine(dc, side.Left, side.Bottom-px(apiSideTabsH), side.Right-side.Left, c.Border)
 }
 func apiJSONPretty(src string) (string, bool) {
 	trimmed := strings.TrimSpace(src)
@@ -448,17 +502,21 @@ func apiRowArrowRect(row wapi.RECT, arrowCenterX int32, px func(int32) int32) wa
 	return box(arrowCenterX-size/2, row.Top+(row.Bottom-row.Top-size)/2, size, size)
 }
 
-// apiSidebarTreeRect 返回页签上方的树视口（为底部页签预留高度）。
+// apiSidebarTreeRect 返回与 SQL 相同的标题/搜索留白后的树视口。
 func apiSidebarTreeRect(side wapi.RECT, px func(int32) int32) wapi.RECT {
-	return box(side.Left, side.Top+px(apiHeaderHeight+30), side.Right-side.Left,
-		side.Bottom-side.Top-px(apiHeaderHeight+30+apiSideTabsH+8))
+	top := side.Top + px(v4HeaderH+v4SearchPadV*2+v4SearchH+v4ContentPadTop)
+	bottom := side.Bottom - px(v4TabbarPadV*2+v4TabBtnH+v4ContentPadBottom)
+	return box(side.Left+px(v4ContentPadH), top, side.Right-side.Left-px(2*v4ContentPadH), bottom-top)
 }
 
-// apiSidebarTabRect 返回底部页签矩形。
+// apiSidebarTabRect 返回底部第 i 个胶囊页签（与 SQL v4TabRect 同源布局）。
 func apiSidebarTabRect(side wapi.RECT, index int, px func(int32) int32) wapi.RECT {
-	y := side.Bottom - px(apiSideTabsH)
-	w := (side.Right - side.Left) / 3
-	return box(side.Left+int32(index)*w, y, w, px(apiSideTabsH))
+	padX, padY := px(v4TabbarPadH), px(v4TabbarPadV)
+	gap := px(v4TabGap)
+	innerW := side.Right - side.Left - 2*padX
+	btnW := (innerW - 2*gap) / 3
+	top := side.Bottom - padY - px(v4TabBtnH)
+	return box(side.Left+padX+int32(index)*(btnW+gap), top, btnW, px(v4TabBtnH))
 }
 
 // apiSplitterDragTo 根据鼠标 x 更新比例（用于拖动与测试）。

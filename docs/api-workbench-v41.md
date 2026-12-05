@@ -23,7 +23,20 @@
 - 响应工具栏：格式化、复制正文、导出（原子写）、详情；HTTP 状态徽章、耗时、体积。
 - 快捷键：`Ctrl+Enter` 发送、`Ctrl+S` 保存、`Esc` 关闭浮层/弹窗或取消发送。
 
+## V41.1 侧栏与 SQL 对象浏览器对齐
+
+- 标题栏：短蓝色竖标 + `panelTitle` 字号；刷新在左、新建在右，`+` 打开 `monitorWorkArea` 轻量菜单（新建请求 / 新建集合）。
+- 删除搜索框上方的重复环境下拉，恢复「标题行 → 搜索框 → 集合树」三段式；搜索框复用 SQL 的 29px 高度、7px 圆角、边框与内边距。
+- 集合行：左右 7px 留白的 `AccentSoft` 胶囊，行高 28px、图标 14px、数量徽标与 SQL `v4CountPill` 同款；请求行缩进 26px；无左侧蓝竖条。
+- 底部页签：复用 SQL `v4TabRect` 三段胶囊，选中态 `AccentSoft` + 边框，未选中 hover，带小图标。
+- 右侧：认证下拉增加右侧内边距；响应工具条与 `正文 | 响应头` 合并到同一行，窄宽时收纳行号/换行。
+
 ## 回归
+
+- `TestV41SidebarHeaderAndFooterAlignment`
+- `TestV41RightSideSpacing`
+- `TestV41SelectedCollectionCapsulePixels`
+
 
 - `TestV41NewRequestDefaultsGET`
 - `TestV41CollectionClickSelectsOnlyAndArrowGeometry`

@@ -1730,6 +1730,8 @@ func (d *nativeWindow) dispatch(a action) {
 		d.app.api.sidebarScrollX = 0
 		d.setToast("集合已刷新")
 		d.invalidate()
+	case "api-new-menu":
+		d.openToolPopup("api-new", d.app.api.newAnchor)
 	case "api-env-pick":
 		if a.n >= 0 && a.n < len(d.app.api.environments) {
 			d.app.api.activeEnv = a.n
