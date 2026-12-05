@@ -1,6 +1,6 @@
 package main
 
-// safe_update_windows.go · 「安全编辑数据 (UPDATE)」弹窗状态、三重入口与预检/执行逻辑。
+// safe_update_windows.go · 「安全编辑数据 (UPDATE)」弹窗状态与预检/执行逻辑。
 
 import (
 	"context"
@@ -115,70 +115,6 @@ func safePrecheckResponseFresh(st *safeUpdateState, inflightHash string) bool {
 		return false
 	}
 	return safeUpdateCurrentHash(st) == inflightHash
-}
-
-// ---- 三重入口 ----
-
-// safeUpdateFromToolbar：SQL 编辑器工具栏入口，词法提取主 FROM 目标表。
-func (d *nativeWindow) safeUpdateFromToolbar() {
-	s := d.app.currentSession()
-	if s == nil || !d.hasSQLExplorer() || d.live == nil {
-		d.setToast("请先绑定在线数据库连接后再安全编辑数据")
-		return
-	}
-	ctx := d.tabContextOf(s)
-	rec, ok := d.connections().Get(ctx.ConnID)
-	if !ok || !rec.Online {
-		d.setToast("当前标签连接未在线，请先连接数据库")
-		return
-	}
-	schema, table := extractMainTarget(strings.TrimSpace(s.text), string(driverFromLabel(rec.Driver)))
-	st := d.newSafeUpdateState(ctx.ConnID, rec.Name, ctx.Database, schema, table, string(driverFromLabel(rec.Driver)))
-	st.policy = d.ResolveEffectiveReadOnly(s, rec)
-	d.openSafeUpdateModal(st)
-}
-
-// safeUpdateFromNode：对象浏览器表右键入口。
-func (d *nativeWindow) safeUpdateFromNode(s *session, n *explorerNode) {
-	if n == nil || explorerIsRelation(n) == false {
-		// 允许表/视图类关系节点。
-	}
-	if n == nil || (n.entry.Kind != browse.ExplorerTable && n.entry.Kind != browse.ExplorerView && n.entry.Kind != browse.ExplorerPartition) {
-		return
-	}
-	rec, ok := d.connections().Get(n.asset)
-	if !ok {
-		d.setToast("无法确认该表所属连接")
-		return
-	}
-	schema := n.entry.Schema
-	table := n.entry.Name
-	st := d.newSafeUpdateState(n.asset, rec.Name, firstNonEmpty(n.entry.Database, rec.Database), schema, table, string(driverFromLabel(rec.Driver)))
-	st.policy = d.ResolveEffectiveReadOnly(s, rec)
-	d.openSafeUpdateModal(st)
-}
-
-// safeUpdateFromGridRow：结果集网格右键「安全更新当前行」。
-func (d *nativeWindow) safeUpdateFromGridRow(s *session) {
-	if s == nil || s.result == nil || d.live == nil {
-		return
-	}
-	rec, ok := d.connections().Get(s.assetID)
-	if !ok {
-		d.setToast("无法确认结果集所属连接")
-		return
-	}
-	table := s.safeTable
-	if table == "" {
-		d.setToast("该结果集未绑定单一源表，无法安全更新")
-		return
-	}
-	schema := s.safeTableSchema
-	dialect := string(driverFromLabel(rec.Driver))
-	st := d.newSafeUpdateState(s.assetID, rec.Name, firstNonEmpty(s.safeTableDB, rec.Database), schema, table, dialect)
-	st.policy = d.ResolveEffectiveReadOnly(s, rec)
-	// 预填 WHERE：优先主键列（异步补列后填）。
-	d.openSafeUpdateModal(st)
 }
 
 func (d *nativeWindow) newSafeUpdateState(connID, connName, database, schema, table, dialect string) *safeUpdateState {

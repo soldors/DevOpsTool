@@ -48,6 +48,9 @@ func (s *Service) maxConcurrentLocked() int {
 // runReadOnly 判定请求是否可按只读并行放行。
 // 对象预览天然只读；SQL 走与只读校验同一套分类器（含 SELECT INTO / FOR UPDATE 拦截）。
 func runReadOnly(req Request) bool {
+	if req.Procedure != nil {
+		return false
+	}
 	if req.Object != nil {
 		return true
 	}
@@ -253,6 +256,8 @@ func (s *Service) runTask(ctx context.Context, active *activeRun, runner core.Qu
 	var snapshot *core.ResultSnapshot
 	if active.req.Object != nil {
 		snapshot, err = runner.(browse.ObjectPreviewRunner).RunObjectPreview(ctx, active.req.Target, secrets, *active.req.Object)
+	} else if active.req.Procedure != nil {
+		snapshot, err = runProcedure(ctx, runner, active.req, secrets)
 	} else if progressRunner, ok := runner.(ProgressRunner); ok {
 		snapshot, err = progressRunner.RunQueryWithProgress(ctx, active.req.Target, secrets, active.req.SQL, previewOf(active.req), func(rows int, truncated bool) {
 			s.publishStage(active, StageFirstRow, rows, truncated)

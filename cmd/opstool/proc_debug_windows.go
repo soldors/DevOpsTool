@@ -21,12 +21,14 @@ import (
 
 // procDebugState 保存一次调试会话的全部状态。
 type procDebugState struct {
-	connID   string
-	connName string
-	database string
-	schema   string
-	dialect  string // core.Driver 字符串
-	assetID  string
+	connID      string
+	connName    string
+	database    string
+	schema      string
+	dialect     string // core.Driver 字符串
+	assetID     string
+	openingNode *explorerNode
+	execTarget  core.Target
 
 	procs       []browse.ProcSummary
 	filtered    []int // 下标指向 procs
@@ -104,7 +106,13 @@ func (d *nativeWindow) procDebugOpenNode(s *session, n *explorerNode) {
 		values: map[string]string{}, nulls: map[string]bool{}, remembered: map[string]map[string]string{},
 		listSel: -1,
 	}
+	if s != nil && s.assetID != n.asset {
+		s = nil
+	}
 	st.policy = d.ResolveEffectiveReadOnly(s, rec)
+	node := *n
+	node.entry.Database = st.database
+	st.openingNode = &node
 	// 预选该过程；Oracle 包内过程的包名记在 Parent，精确回填为 ProcSummary.Package。
 	preselected := procSummaryFromNode(scope, rec.Driver)
 	d.openProcDebugModal(st)
@@ -114,8 +122,12 @@ func (d *nativeWindow) procDebugOpenNode(s *session, n *explorerNode) {
 // procSummaryFromNode 从 explorer 节点快照还原过程摘要；Oracle 包内过程 Parent 即包名。
 func procSummaryFromNode(scope browse.ExplorerEntry, driverLabel string) browse.ProcSummary {
 	ps := browse.ProcSummary{Schema: scope.Schema, Name: scope.Name}
-	if driverFromLabel(driverLabel) == core.DriverOracle && scope.Parent != "" && !strings.EqualFold(scope.Parent, scope.Schema) {
+	driver := driverFromLabel(driverLabel)
+	if driver == core.DriverOracle && scope.Parent != "" && !strings.EqualFold(scope.Parent, scope.Schema) {
 		ps.Package = scope.Parent
+	}
+	if driver == core.DriverPostgres {
+		ps.OID, ps.Signature = scope.OID, scope.Signature
 	}
 	return ps
 }
@@ -139,6 +151,7 @@ func (d *nativeWindow) openProcDebugModal(st *procDebugState) {
 	if d == nil || d.hwnd == 0 || st == nil || !ensureModalClass(d.instance) {
 		return
 	}
+	st.execTarget, _ = d.procedureExecutionTarget(st)
 	d.closeModal()
 	d.clearToast()
 	var client wapi.RECT

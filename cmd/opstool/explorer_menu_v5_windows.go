@@ -276,7 +276,6 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		sec("数据操作")
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPreview})
 		add(explorerMenuEntry{label: "编辑数据", kind: "edit-data-node", icon: menuIconEdit})
-		add(explorerMenuEntry{label: "按条件批量更新…", kind: "safe-update-node", icon: menuIconEdit})
 		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconCount, disabled: !d.explorerDialectOK(n)})
 		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconCode, children: []explorerMenuEntry{
 			{label: "SELECT 全部列", kind: "gen-select", icon: menuIconColumn},
@@ -335,7 +334,44 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 		add(explorerMenuEntry{label: "刷新", kind: "refresh-parent", icon: menuIconRefresh, shortcut: "F5"})
 		sec("危险操作")
 		add(explorerMenuEntry{label: "删除视图 (DROP)", kind: "drop-view", icon: menuIconTrash, danger: true})
-	case kind == browse.ExplorerProcedure || kind == browse.ExplorerFunction || kind == browse.ExplorerTrigger:
+	case kind == browse.ExplorerProcedure:
+		sec("执行与排查")
+		add(explorerMenuEntry{label: "执行存储过程…", kind: "proc-debug-node", icon: menuIconPlay})
+		add(explorerMenuEntry{label: "执行历史…", kind: "routine-history", icon: menuIconInfo})
+		add(explorerMenuEntry{label: "执行排查…", kind: "proc-diagnostics", icon: menuIconInfo})
+		sec("定义")
+		add(explorerMenuEntry{label: "查看 / 编辑源码…", kind: "proc-source", icon: menuIconEdit})
+		add(explorerMenuEntry{label: "查看 DDL", kind: "read-definition", icon: menuIconCode})
+		add(explorerMenuEntry{label: "查看依赖关系图…", kind: "dependencies", icon: menuIconInfo})
+		add(explorerMenuEntry{label: "导出结构 (.sql)…", kind: "export-definition", icon: menuIconExport})
+		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconCode, children: []explorerMenuEntry{
+			{label: "调用模板 (CALL / EXEC)", kind: "proc-gen-call", icon: menuIconPlay},
+			{label: "CREATE 模板", kind: "proc-gen-create", icon: menuIconPlus},
+			{label: "DROP 语句", kind: "proc-gen-drop", icon: menuIconTrash},
+		}})
+		sec("对象操作")
+		add(explorerMenuEntry{label: "新标签页查看", kind: "view-ddl", icon: menuIconCode, shortcut: "Alt+双击"})
+		add(explorerMenuEntry{label: "重命名…", kind: "proc-rename", icon: menuIconEdit, shortcut: "F2"})
+		add(explorerMenuEntry{label: "复制存储过程…", kind: "proc-clone", icon: menuIconCopy})
+		prefs := d.procedurePreference(n)
+		pinLabel := "置顶"
+		if prefs.Pinned {
+			pinLabel = "取消置顶"
+		}
+		add(explorerMenuEntry{label: pinLabel, kind: "proc-pin", icon: menuIconSortAsc})
+		add(favoriteEntry())
+		add(explorerMenuEntry{label: "双击打开方式", icon: menuIconInfo, children: []explorerMenuEntry{
+			{label: "源码", kind: "proc-open-source", checked: prefs.Open == "" || prefs.Open == "source"},
+			{label: "只读 DDL", kind: "proc-open-ddl", checked: prefs.Open == "ddl"},
+			{label: "执行面板", kind: "proc-open-exec", checked: prefs.Open == "exec"},
+		}})
+		sec("危险操作")
+		add(explorerMenuEntry{label: "删除存储过程…", kind: "drop-procedure", icon: menuIconTrash, danger: true, shortcut: "Del"})
+		sep()
+		add(explorerMenuEntry{label: "复制名称", kind: "copy-name", icon: menuIconCopy, shortcut: "Ctrl+C"})
+		add(explorerMenuEntry{label: "新建查询（调用模板）", kind: "call-template", icon: menuIconCode})
+		add(explorerMenuEntry{label: "刷新", kind: "refresh-parent", icon: menuIconRefresh, shortcut: "F5"})
+	case kind == browse.ExplorerFunction || kind == browse.ExplorerTrigger:
 		// 快捷分组首位：直接进入可视化调试/执行（仅过程/函数）。
 		if kind == browse.ExplorerProcedure || kind == browse.ExplorerFunction {
 			sec("快捷")
@@ -1220,6 +1256,9 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "trigger-parent":
 		d.locateTriggerParent(s, n)
 		return
+	case "proc-diagnostics", "proc-source", "proc-rename", "proc-clone", "proc-pin", "proc-open-source", "proc-open-ddl", "proc-open-exec", "proc-gen-call", "proc-gen-create", "proc-gen-drop":
+		d.handleProcedureMenu(s, n, it.kind)
+		return
 	case "routine-history":
 		d.showRoutineHistory(s, n)
 		return
@@ -1330,7 +1369,11 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "query-draft":
 		d.newExplorerQuery(m.assetID, n.entry.Database, "查询 "+n.label, explorerDraftSelect(asset, n))
 	case "view-ddl":
-		d.explorerCommand(s, n, "source")
+		if n.entry.Kind == browse.ExplorerProcedure {
+			d.loadExplorer(s, n, 0, "read-definition")
+		} else {
+			d.explorerCommand(s, n, "source")
+		}
 	case "table-details":
 		d.app.inspector = true
 		d.explorerSelectedNode = tabContext{ConnID: n.asset, Database: n.entry.Database, Schema: n.entry.Schema}
@@ -1358,7 +1401,11 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 		case browse.ExplorerFunction:
 			nameLabel = "函数名"
 		}
-		d.copyWithToast(n.label, "已复制"+nameLabel+" "+n.label)
+		name := n.label
+		if n.entry.Kind == browse.ExplorerProcedure {
+			name = n.entry.Name
+		}
+		d.copyWithToast(name, "已复制"+nameLabel+" "+name)
 	case "copy-qualified":
 		qualified := explorerDialectQualified(asset, n.entry)
 		d.copyWithToast(qualified, "已复制限定名 "+qualified)
@@ -1376,17 +1423,21 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "group-fragment":
 		d.insertIntoEditor("GROUP BY " + explorerDialectQualified(asset, n.entry))
 	case "call-template":
-		d.generateCallWithParams(n)
+		if n.entry.Kind == browse.ExplorerProcedure {
+			if dialect := d.nodeDialect(n); n.entry.OID == 0 || dialect == sqlident.MySQL || dialect == sqlident.Oracle {
+				d.procedureCallSQL(n, false)
+			} else {
+				d.generateCallWithParams(n)
+			}
+		} else {
+			d.generateCallWithParams(n)
+		}
 	case "proc-debug-node":
 		// 锁定该过程所在 (Conn/Database/Schema)，打开可视化调试弹窗。
 		d.procDebugOpenNode(s, n)
 		return
 	case "edit-data-node":
 		d.openEditDataTab(n)
-		return
-	case "safe-update-node":
-		// 锁定该表 (Conn/Database/Schema/Table)，打开安全编辑弹窗，不改活动标签绑定库。
-		d.safeUpdateFromNode(s, n)
 		return
 	case "toggle-fav":
 		d.v4ToggleFavorite(s, n.id)

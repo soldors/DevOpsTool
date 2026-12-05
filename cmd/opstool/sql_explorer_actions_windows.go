@@ -15,6 +15,7 @@ import (
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
+	"opstool/internal/core/sqltext"
 )
 
 type explorerMenuItem struct {
@@ -433,7 +434,6 @@ func explorerNodeMenuFor(n *explorerNode, driver core.Driver) []explorerMenuItem
 	}
 	switch n.entry.Kind {
 	case browse.ExplorerTable, browse.ExplorerPartition:
-		items = append(items, explorerMenuItem{label: "安全编辑数据…", command: "safe-update-node"})
 		if driver == core.DriverMSSQL {
 			add("查看列结构 SQL", "source")
 			add("导出表列结构", "export")
@@ -469,8 +469,6 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 	switch command {
 	case "proc-debug-node":
 		d.procDebugOpenNode(s, n)
-	case "safe-update-node":
-		d.safeUpdateFromNode(s, n)
 	case "copy", "qualified":
 		value := e.Name
 		if command == "qualified" {
@@ -681,8 +679,12 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		d.setToast("当前对象没有可读取的定义")
 		return
 	}
+	if command == "proc-clone" || command == "proc-move-draft" {
+		d.promptProcedureCopy(n, text, command == "proc-move-draft")
+		return
+	}
 	if command == "read-definition" {
-		s := d.newExplorerQuery(n.asset, n.entry.Database, "定义 "+n.entry.Name, text)
+		s := d.newExplorerQuerySchema(n.asset, n.entry.Database, n.entry.Schema, "定义 "+n.entry.Name, text)
 		s.definitionReadOnly = true
 		if pane := d.panes[s.id]; pane != nil {
 			pane.SetReadOnly(true)
@@ -690,9 +692,23 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		d.setToast("已打开只读定义")
 		return
 	}
-	if command == "source" {
-		text = sqlident.NormalizeCreateAlter(d.nodeDialect(n), text)
-		d.newExplorerQuery(n.asset, n.entry.Database, n.entry.Name, text)
+	if command == "source" || command == "proc-source-original" {
+		dialect := d.nodeDialect(n)
+		if n.entry.Kind == browse.ExplorerProcedure && dialect == sqlident.MSSQL {
+			if definition, err := sqltext.RewriteSQLServerProcedureDefinition(text, n.entry.Schema, n.entry.Name); err == nil {
+				text = definition
+			}
+		}
+		if command == "source" {
+			text = sqlident.NormalizeCreateAlter(dialect, text)
+		}
+		s := d.newExplorerQuerySchema(n.asset, n.entry.Database, n.entry.Schema, n.entry.Name, text)
+		if n.entry.Kind == browse.ExplorerProcedure && (dialect == sqlident.MSSQL || dialect == sqlident.Postgres) {
+			if target, ok := d.nodeReadTarget(n); ok {
+				s.procedureSource = &procedureSourceState{node: *n, target: target}
+				d.setToast("修改后按 F5 确认应用过程定义")
+			}
+		}
 		d.revealPendingFind(n.id)
 		return
 	}
@@ -893,7 +909,11 @@ func (d *nativeWindow) explorerDoubleClickHit(h hitRegion, s *session) bool {
 		return false
 	}
 	// 容器展开/折叠；表/视图预览；过程/函数查看源码。空态与有标签统一走这里。
-	d.explorerOpenNode(target, node)
+	if node.entry.Kind == browse.ExplorerProcedure {
+		d.openProcedureOnDoubleClick(target, node, keyDownAsync(0x12))
+	} else {
+		d.explorerOpenNode(target, node)
+	}
 	return true
 }
 
@@ -921,7 +941,7 @@ func (d *nativeWindow) explorerKey(key uintptr) bool {
 	if h, ok := d.hits.focusRect(d.focusIndex); ok && key == vkReturn && h.action.kind == "sql-obj-search" && !ctrlDown() {
 		return d.submitExplorerSearch()
 	}
-	s := d.app.currentSession()
+	s := d.visibleExplorerSession()
 	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL || d.connPicker.open || d.queryClosePrompt {
 		return false
 	}
@@ -993,6 +1013,14 @@ func (d *nativeWindow) explorerTreeKey(s *session, a action, key uintptr, showMe
 		return false
 	}
 	switch {
+	case n.entry.Kind == browse.ExplorerProcedure && key == 0x71:
+		d.promptProcedureRename(s, n)
+	case n.entry.Kind == browse.ExplorerProcedure && key == 0x2E:
+		d.promptDropObject(s, n, "drop-procedure")
+	case n.entry.Kind == browse.ExplorerProcedure && key == 0x74:
+		d.refreshNodeParent(n)
+	case n.entry.Kind == browse.ExplorerProcedure && key == 'C' && ctrlDown():
+		d.copyWithToast(n.entry.Name, "已复制存储过程名")
 	case showMenu:
 		d.showExplorerMenu(s, n, a, nil)
 	case key == vkLeft:

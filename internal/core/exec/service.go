@@ -11,6 +11,8 @@ package exec
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -26,6 +28,7 @@ type Request struct {
 	SQL        string                       `json:"sql"`        // 已定位的单条语句
 	Preview    int                          `json:"preview"`    // 行数上限；<=0 用默认 10,000
 	Object     *browse.ObjectPreviewRequest `json:"object,omitempty"`
+	Procedure  *browse.ProcedureAction      `json:"-"`
 	Timeout    time.Duration                `json:"timeout"` // <=0 用默认 30s
 	// NoTimeout 显式声明"不设执行超时"：仅在用户选择「不限」时置位。
 	// 与 Timeout<=0 区分开，避免把"未设置"误当成"永不超时"。
@@ -95,6 +98,8 @@ func Validate(req Request) *core.Error {
 		return core.NewError(core.ErrInvalid, "exec.run", "执行目标缺少凭据引用", nil)
 	case req.Attempt < 0:
 		return core.NewError(core.ErrInvalid, "exec.run", "重试次数不能为负数", nil)
+	case req.Procedure != nil && (req.Target.ReadOnly || req.Object != nil):
+		return core.NewError(core.ErrPermission, "exec.procedure", "当前请求不允许写入存储过程", nil)
 	case req.Object != nil && req.SQL != "":
 		return core.NewError(core.ErrInvalid, "exec.preview", "对象预览不接受 SQL 文本", nil)
 	case req.Object != nil && (req.Object.Limit < 0 || req.Object.Limit > core.PreviewRowLimit):
@@ -116,6 +121,12 @@ func Validate(req Request) *core.Error {
 }
 
 func freezeRequest(req Request) Request {
+	if req.Procedure != nil {
+		p := *req.Procedure
+		p.Call.Params = slices.Clone(p.Call.Params)
+		p.Call.Values = maps.Clone(p.Call.Values)
+		req.Procedure = &p
+	}
 	if req.Object != nil {
 		object := *req.Object
 		if object.Limit == 0 {
@@ -189,6 +200,8 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 	var snapshot *core.ResultSnapshot
 	if req.Object != nil {
 		snapshot, err = runner.(browse.ObjectPreviewRunner).RunObjectPreview(queryCtx, req.Target, secrets, *req.Object)
+	} else if req.Procedure != nil {
+		snapshot, err = runProcedure(queryCtx, runner, req, secrets)
 	} else {
 		snapshot, err = runner.RunQuery(queryCtx, req.Target, secrets, req.SQL, previewOf(req))
 	}
@@ -205,6 +218,14 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 		snapshot.Permission = core.PermissionUnknown
 	}
 	return &Result{RunID: snapshot.RunID, Snapshot: snapshot}, nil
+}
+
+func runProcedure(ctx context.Context, runner core.QueryRunner, req Request, secrets core.Secrets) (*core.ResultSnapshot, error) {
+	handler, ok := runner.(browse.ProcedureRunner)
+	if !ok {
+		return nil, core.NewError(core.ErrInvalid, "exec.procedure", "当前驱动不支持此存储过程操作", nil)
+	}
+	return handler.RunProcedure(ctx, req.Target, secrets, *req.Procedure, previewOf(req))
 }
 
 func timeoutOf(req Request) time.Duration {

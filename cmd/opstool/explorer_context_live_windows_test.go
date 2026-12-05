@@ -10,12 +10,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/twgh/xcgui/wapi"
+
 	"opstool/internal/adapters/mssql"
 	"opstool/internal/adapters/postgres"
 	"opstool/internal/core"
+	"opstool/internal/core/assets"
 	"opstool/internal/core/browse"
+	"opstool/internal/core/credentials"
 	"opstool/internal/core/datatransfer"
 	"opstool/internal/core/sqlident"
+	"opstool/internal/core/sqltext"
+	"opstool/internal/editor"
+	"opstool/internal/sqlstore"
 )
 
 type explorerContextLiveReader interface {
@@ -54,6 +61,9 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 	secrets := core.Secrets{"username": "postgres", "password": "unused"}
 	script := verifyLiveExplorerContext(t, postgres.New(), target, secrets, sqlident.Postgres, 6)
 	verifyPostgresExplorerStreamCleanup(t, port, target)
+	execSQL("CREATE PROCEDURE source.probe_proc(IN x integer, OUT y integer) LANGUAGE plpgsql AS $$ BEGIN y := x + 1; END; $$; " +
+		"CREATE PROCEDURE source.probe_proc(IN x text, OUT y text) LANGUAGE plpgsql AS $$ BEGIN y := x || ' other'; END; $$;")
+	verifyLivePostgresProcedure(t, target, secrets)
 	// This fixture has no external schema dependencies. Repoint the generated script to an empty schema.
 	replay := strings.ReplaceAll(strings.ReplaceAll(script, "\"source\".", "\"replay\"."), "source.", "replay.")
 	path := filepath.Join(t.TempDir(), "replay.sql")
@@ -69,6 +79,63 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 	got, err := uiPostgresQuery(t, port, "SELECT count(*) FROM pg_catalog.pg_constraint WHERE conrelid='replay.second_table'::regclass AND conname='fk_link' AND confrelid='replay.first_table'::regclass")
 	if err != nil || strings.TrimSpace(got) != "1" {
 		t.Fatalf("PG replay foreign key: %q, %v", got, err)
+	}
+}
+
+func verifyLivePostgresProcedure(t *testing.T, target core.Target, secrets core.Secrets) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	reader := postgres.New()
+	reader.ReadOnlySession = true
+	scope := browse.ExplorerEntry{Kind: browse.ExplorerSchema, Schema: "source", Database: target.Database}
+	list, _, err := reader.Explore(ctx, target, secrets, browse.ExplorerRequest{Kind: browse.ExplorerProcedure, Parent: scope, Search: "probe_proc"}, core.Paging{Limit: 10})
+	if err != nil || len(list) != 2 {
+		t.Fatalf("procedure overloads: %v %v", list, err)
+	}
+	var chosen browse.ExplorerEntry
+	for _, e := range list {
+		if strings.Contains(e.Signature, "integer") {
+			chosen = e
+			break
+		}
+	}
+	req := browse.ProcRequest{OID: chosen.OID, Schema: "source", Name: chosen.Name}
+	params, err := reader.ProcedureParams(ctx, target, secrets, req)
+	if err != nil || len(params) != 2 || params[1].Direction != browse.ProcParamOut {
+		t.Fatalf("exact procedure parameters: %+v, %v", params, err)
+	}
+	call := browse.ProcedureAction{Verb: "call", Schema: "source", Name: "probe_proc", OID: chosen.OID,
+		Call: sqlident.ProcCallSpec{Params: []sqlident.ProcParamSpec{
+			{Name: "x", Direction: "IN"}, {Name: "y", Direction: "OUT"},
+		}, Values: map[string]sqlident.ProcArgValue{"x": {Value: "41"}}},
+	}
+	if _, err = reader.RunProcedure(ctx, target, secrets, call, 10); !core.IsKind(err, core.ErrPermission) {
+		t.Fatalf("read-only call accepted: %v", err)
+	}
+	target.ReadOnly = false
+	run := func(op browse.ProcedureAction) *core.ResultSnapshot {
+		t.Helper()
+		snap, err := reader.RunProcedure(ctx, target, secrets, op, 10)
+		if err != nil {
+			t.Fatalf("%s: %v", op.Verb, err)
+		}
+		return snap
+	}
+	if snap := run(call); len(snap.Rows) != 1 || snap.Rows[0][0].Text != "42" {
+		t.Fatalf("procedure returned %+v", snap.Rows)
+	}
+	run(browse.ProcedureAction{Verb: "clone", Schema: "source", Name: "probe_proc", OID: chosen.OID, NewName: "probe_copy"})
+	run(browse.ProcedureAction{Verb: "rename", Schema: "source", Name: "probe_proc", OID: chosen.OID, NewName: "probe_renamed"})
+	call.Name = "probe_renamed"
+	run(browse.ProcedureAction{Verb: "alter", Schema: "source", Name: call.Name, OID: chosen.OID,
+		Definition: "CREATE OR REPLACE PROCEDURE source.probe_renamed(IN x integer, OUT y integer) LANGUAGE plpgsql AS $$ BEGIN y := x + 2; END; $$;"})
+	if snap := run(call); len(snap.Rows) != 1 || snap.Rows[0][0].Text != "43" {
+		t.Fatalf("edited procedure returned %+v", snap.Rows)
+	}
+	run(browse.ProcedureAction{Verb: "drop", Schema: "source", Name: call.Name, OID: chosen.OID})
+	if _, err = reader.RunProcedure(ctx, target, secrets, call, 10); err == nil {
+		t.Fatal("dropped object was still callable")
 	}
 }
 
@@ -160,6 +227,8 @@ func TestExplorerContextLiveLocalDB(t *testing.T) {
 	reader := mssql.New()
 	defer reader.Close()
 	script := verifyLiveExplorerContext(t, reader, target, secrets, sqlident.MSSQL, 4)
+	execSQL(name, "CREATE PROC [source].[probe_proc] @offset int AS SELECT id+@offset AS answer FROM [source].first_table;\nGO\nCREATE PROC [source].[probe_caller] AS EXEC [source].[probe_proc] 1;")
+	testLiveProcedureMenu(t, reader, target, secrets, execSQL)
 	// Constraint names are schema-scoped. Replace every qualification in the isolated replay.
 	replay := strings.ReplaceAll(script, "[source].", "[replay].")
 	execSQL(name, replay)
@@ -170,6 +239,133 @@ func TestExplorerContextLiveLocalDB(t *testing.T) {
 	got = execSQL(name, "SET NOCOUNT ON; SELECT CONCAT(fk.is_disabled,ck.is_disabled,':',CONVERT(varchar(40),IDENT_SEED('[replay].precise_identity'))) FROM sys.foreign_keys fk JOIN sys.check_constraints ck ON ck.parent_object_id=fk.parent_object_id WHERE fk.parent_object_id=OBJECT_ID(N'[replay].second_table');")
 	if got != "11:9007199254740993" {
 		t.Fatalf("SQL Server replay changed disabled constraints or exact identity seed: %q", got)
+	}
+}
+
+func testLiveProcedureMenu(t *testing.T, reader *mssql.Adapter, target core.Target, secrets core.Secrets, execSQL func(string, string) string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	defer cancel()
+	scope := browse.ExplorerEntry{Kind: browse.ExplorerSchema, Schema: "source", Database: target.Database}
+	list, _, err := reader.Explore(ctx, target, secrets, browse.ExplorerRequest{Kind: browse.ExplorerProcedure, Parent: scope, Search: "probe_proc"}, core.Paging{Limit: 10})
+	if err != nil || len(list) != 1 {
+		t.Fatalf("procedure lookup: %v %v", list, err)
+	}
+	entry := list[0]
+	def, _, err := reader.Explore(ctx, target, secrets, browse.ExplorerRequest{Kind: browse.ExplorerDefinition, Parent: entry}, core.Paging{Limit: 1})
+	if err != nil || len(def) != 1 {
+		t.Fatalf("procedure definition: %v %v", def, err)
+	}
+	in, out := procedureDependencyQueries("mssql", entry)
+	for _, check := range []struct{ query, want string }{{in, "probe_caller"}, {out, "first_table"}} {
+		found := false
+		_, err = reader.StreamQuery(ctx, target, secrets, check.query, func(_, row []string) error {
+			found = found || len(row) >= 2 && row[1] == check.want
+			return nil
+		})
+		if err != nil || !found {
+			t.Fatalf("procedure dependency %s: %v", check.want, err)
+		}
+	}
+	clone, err := sqltext.ProcedureCloneSQL(def[0].Detail, "mssql", entry.Schema, entry.Name, "probe_clone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writable := target
+	writable.ReadOnly = false
+	run := func(op browse.ProcedureAction) {
+		t.Helper()
+		if _, err := reader.RunProcedure(ctx, writable, secrets, op, 10); err != nil {
+			t.Fatalf("%s: %v", op.Verb, err)
+		}
+	}
+	if !strings.HasPrefix(clone, "CREATE PROCEDURE [source].[probe_clone]") {
+		t.Fatalf("unexpected copied declaration: %s", clone)
+	}
+	run(browse.ProcedureAction{Verb: "clone", Schema: entry.Schema, Name: entry.Name, OID: entry.OID, NewName: "probe_clone"})
+	if got := execSQL(target.Database, "SET NOCOUNT ON; EXEC [source].[probe_clone] 19;"); got != "20" {
+		t.Fatalf("cloned procedure returned %q", got)
+	}
+	copies, _, err := reader.Explore(ctx, target, secrets, browse.ExplorerRequest{Kind: browse.ExplorerProcedure, Parent: scope, Search: "probe_clone"}, core.Paging{Limit: 10})
+	if err != nil || len(copies) != 1 {
+		t.Fatalf("cloned procedure lookup: %v %v", copies, err)
+	}
+	run(browse.ProcedureAction{Verb: "rename", Schema: entry.Schema, Name: "probe_clone", OID: copies[0].OID, NewName: "probe_renamed"})
+	run(browse.ProcedureAction{Verb: "clone", Schema: entry.Schema, Name: "probe_renamed", OID: copies[0].OID, NewName: "probe_second_copy"})
+	run(browse.ProcedureAction{Verb: "alter", Schema: entry.Schema, Name: "probe_renamed", OID: copies[0].OID,
+		Definition: "ALTER PROCEDURE [source].[probe_renamed] @offset int AS BEGIN SET NOCOUNT ON; SELECT @offset + 2; END"})
+	if got := execSQL(target.Database, "SET NOCOUNT ON; EXEC [source].[probe_renamed] 19;"); got != "21" {
+		t.Fatalf("edited procedure returned %q", got)
+	}
+	run(browse.ProcedureAction{Verb: "drop", Schema: entry.Schema, Name: "probe_renamed", OID: copies[0].OID})
+	if got := execSQL(target.Database, "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.procedures WHERE object_id=OBJECT_ID(N'[source].[probe_renamed]')"); got != "0" {
+		t.Fatalf("drop left behind %q objects", got)
+	}
+
+	d, previous := v4TestSession()
+	t.Cleanup(d.painter.release)
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	d.editorLib, err = editor.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.panes = make(map[int]*editor.Pane)
+	t.Cleanup(d.releaseAllPanes)
+	wb, err := openLiveWorkbench(t.TempDir(), func(event core.Event) { d.postToUI(func() { d.onLiveEvent(event) }) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(wb.close)
+	d.live = wb
+	history := sqlstore.OpenHistory(filepath.Join(t.TempDir(), "history.json"))
+	d.historyStore = history
+	rec := assets.Record{ID: target.AssetID, Name: "procedure fixture", Environment: core.EnvTesting, Driver: target.Driver, Host: target.Host, Port: target.Port, Database: target.Database, TLSMode: target.TLSMode, CredentialRef: "proc-test"}
+	if err := wb.assets.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.creds.Put(rec.CredentialRef, credentials.KindUserPass, secrets); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadLiveAssets()
+	d.app.module = moduleSQL
+	previous.text = "SELECT 'previous draft'"
+	node := explorerNode{asset: string(rec.ID), entry: entry, label: entry.Name}
+	st := &procDebugState{assetID: node.asset, database: target.Database, schema: entry.Schema, dialect: "mssql", openingNode: &node, selected: browse.ProcSummary{Schema: entry.Schema, Name: entry.Name}, paramsReady: true,
+		params: []browse.ProcParam{{Name: "@offset", Direction: "IN", DataType: "int"}}, values: map[string]string{"@offset": "41"}}
+	st.execTarget, _ = d.procedureExecutionTarget(st)
+	d.modal = modalDialog{proc: st, kind: modalProcDebug}
+	d.procDebugExecute(st)
+	current := d.app.currentSession()
+	if current == previous || current.queryDatabase != target.Database || current.ctxSchema != "source" || previous.text != "SELECT 'previous draft'" {
+		t.Fatalf("execution changed its source draft or lost the frozen target")
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for current.runID != "" && time.Now().Before(deadline) {
+		d.drainPending()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if current.status != statusDone || current.result == nil || current.result.raw == nil || len(current.result.raw.Rows) != 1 || current.result.raw.Rows[0][0].Text != "42" {
+		t.Fatalf("procedure query did not return 42: state=%v result=%+v toast=%s", current.status, current.result, d.app.toast)
+	}
+	if list := history.Entries(); len(list) != 1 || list[0].RoutineKey != d.routineHistoryKey(&node) {
+		t.Fatalf("procedure invocation history has the wrong association: %+v", list)
+	}
+
+	d.app.sessions = nil
+	d.emptyExplorer = &session{id: 0}
+	tree := d.emptyExplorer.explorerState()
+	node.id = "probe-procedure"
+	tree.nodes[node.id] = &node
+	d.loadExplorer(d.emptyExplorer, &node, 0, "read-definition")
+	deadline = time.Now().Add(8 * time.Second)
+	for d.app.currentSession() == nil && time.Now().Before(deadline) {
+		d.drainPending()
+		time.Sleep(5 * time.Millisecond)
+	}
+	current = d.app.currentSession()
+	if current == nil || !current.definitionReadOnly || current.ctxSchema != entry.Schema || !strings.Contains(current.text, "probe_proc") {
+		t.Fatalf("definition did not open from the tree with no query tabs: %+v", current)
 	}
 }
 

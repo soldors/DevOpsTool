@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"opstool/internal/core"
+	"opstool/internal/core/sqlident"
 )
 
 // ProcParamDirection 描述存储过程参数方向。
@@ -17,15 +18,20 @@ const (
 
 // ProcSummary 是存储过程精简条目。Package 供 Oracle 包内过程展示为 PKG.PROC。
 type ProcSummary struct {
-	Schema  string `json:"schema"`
-	Package string `json:"package,omitempty"`
-	Name    string `json:"name"`
+	Schema    string `json:"schema"`
+	Package   string `json:"package,omitempty"`
+	Name      string `json:"name"`
+	OID       uint32 `json:"oid,omitempty"`
+	Signature string `json:"signature,omitempty"`
 }
 
 // Display 返回 “PKG.PROC” 或 “PROC”。
 func (p ProcSummary) Display() string {
 	if p.Package != "" {
 		return p.Package + "." + p.Name
+	}
+	if p.Signature != "" {
+		return p.Name + "(" + p.Signature + ")"
 	}
 	return p.Name
 }
@@ -43,6 +49,7 @@ type ProcParam struct {
 
 // ProcRequest 描述一次过程清单/参数查询；Schema 为空表示当前默认。
 type ProcRequest struct {
+	OID      uint32 `json:"oid,omitempty"`
 	Database string `json:"database,omitempty"`
 	Schema   string `json:"schema,omitempty"`
 	Package  string `json:"package,omitempty"`
@@ -55,8 +62,20 @@ type ProcCatalogReader interface {
 	ProcedureParams(context.Context, core.Target, core.Secrets, ProcRequest) ([]ProcParam, error)
 }
 
+// ProcedureAction is a scoped operation for drivers with a read-only general SQL runner.
+type ProcedureAction struct {
+	Verb                  string
+	Schema, Name, NewName string
+	OID                   uint32
+	Call                  sqlident.ProcCallSpec
+	Definition            string
+}
+
+type ProcedureRunner interface {
+	RunProcedure(context.Context, core.Target, core.Secrets, ProcedureAction, int) (*core.ResultSnapshot, error)
+}
+
 // ProcCatalogWithParams 可以在读取清单时一并返回部分过程的参数。
-// 参数 map 缺键表示仍需查询，存在且为空表示过程没有参数。
 type ProcCatalogWithParams interface {
 	ListProceduresWithParams(context.Context, core.Target, core.Secrets, ProcRequest) ([]ProcSummary, map[ProcSummary][]ProcParam, error)
 }

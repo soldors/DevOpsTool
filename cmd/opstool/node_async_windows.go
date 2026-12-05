@@ -74,6 +74,10 @@ func (live *liveWorkbench) streamCatalogRows(ctx context.Context, target core.Ta
 
 // generateCallWithParams 按目录身份查询参数并生成调用草稿。
 func (d *nativeWindow) generateCallWithParams(n *explorerNode) {
+	d.generateTypedRoutineCall(n, false)
+}
+
+func (d *nativeWindow) generateTypedRoutineCall(n *explorerNode, copySQL bool) {
 	if n == nil {
 		return
 	}
@@ -133,7 +137,11 @@ func (d *nativeWindow) generateCallWithParams(n *explorerNode) {
 				return
 			}
 			text, _, invocation := routineTemplate(dialect, node.entry, kind, params)
-			s := d.newExplorerQuery(node.asset, node.entry.Database, "调用 "+node.entry.Name, text)
+			if copySQL {
+				d.copyWithToast(text, "已复制调用模板")
+				return
+			}
+			s := d.newExplorerQuerySchema(node.asset, target.Database, node.entry.Schema, "调用 "+node.entry.Name, text)
 			s.routine = &routineDraft{node: node, key: key, invocation: invocation}
 			d.setToast(fmt.Sprintf("已生成调用草稿（%d 个参数）", len(params)))
 		})
@@ -189,12 +197,18 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 		sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, true),
 		sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, false),
 	}
+	if n.entry.Kind == browse.ExplorerProcedure {
+		queries[0], queries[1] = procedureDependencyQueries(dialect, n.entry)
+	}
 	ctx, cancel := context.WithTimeout(live.ctx, 25*time.Second)
 	go func() {
 		defer cancel()
 		var referenced, depends []dependencyRow
 		var loadErr error
 		for i, q := range queries {
+			if q == "" {
+				continue
+			}
 			loadErr = live.streamCatalogRows(ctx, target, q, func(cols, row []string) error {
 				item := dependencyRow{}
 				for j, c := range cols {
@@ -204,7 +218,9 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 					lc := strings.ToLower(c)
 					switch {
 					case strings.Contains(lc, "schema"):
-						item.Name = row[j] + "."
+						if row[j] != "" {
+							item.Name = row[j] + "." + item.Name
+						}
 					case strings.Contains(lc, "name"):
 						item.Name += row[j]
 					case strings.Contains(lc, "type"):
@@ -243,7 +259,9 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 			}
 			d.deps.ReferencedBy = referenced
 			d.deps.DependsOn = depends
-			if len(referenced) == 0 && len(depends) == 0 {
+			if n.entry.Kind == browse.ExplorerProcedure && dialect == sqlident.MySQL {
+				d.deps.Message = "MySQL 使用可见过程源码查找潜在调用方。动态 SQL 与外部调用不会出现在目录中。"
+			} else if len(referenced) == 0 && len(depends) == 0 {
 				d.deps.Message = "未发现依赖关系（或当前账号无元数据权限）"
 			}
 			d.invalidate()

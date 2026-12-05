@@ -2,7 +2,12 @@ package main
 
 // proc_debug_actions_windows.go · 过程调试弹窗的鼠标/键盘交互、执行与关闭。
 
-import "github.com/twgh/xcgui/wapi"
+import (
+	"github.com/twgh/xcgui/wapi"
+	"opstool/internal/core"
+	"opstool/internal/core/browse"
+	"regexp"
+)
 
 // procModalClick 处理过程选择、参数和底部按钮。
 func (d *nativeWindow) procModalClick(x, y int32) bool {
@@ -194,30 +199,80 @@ func (d *nativeWindow) procModalWheel(delta int32) {
 	d.procLayoutEdits()
 }
 
-// procDebugExecute 立即执行（仅可写策略）。
-func (d *nativeWindow) procDebugExecute(st *procDebugState) {
-	if st.policy != PolicyWritable {
-		d.setToast(policyDeniedMessage(st.policy))
-		return
+func (d *nativeWindow) procedureExecutionTarget(st *procDebugState) (core.Target, bool) {
+	if d.live == nil || d.live.assets == nil {
+		return core.Target{}, false
 	}
+	record, ok := d.live.assets.Get(core.AssetID(st.assetID))
+	if !ok {
+		return core.Target{}, false
+	}
+	t := record.Target()
+	t.Database = firstNonEmpty(st.database, t.Database)
+	t.Schema = st.schema
+	return t, true
+}
+
+func (d *nativeWindow) attachProcedureInvocation(s *session, st *procDebugState, proc browse.ProcSummary, sql string) {
+	node := explorerNode{asset: st.assetID, entry: browse.ExplorerEntry{Kind: browse.ExplorerProcedure, Schema: proc.Schema, Database: s.queryDatabase, Name: proc.Name, Parent: proc.Package, OID: proc.OID, Signature: proc.Signature}}
+	if st.openingNode != nil && proc == procSummaryFromNode(st.openingNode.entry, st.dialect) {
+		node = *st.openingNode
+	}
+	s.routine = &routineDraft{node: node, key: d.routineHistoryKey(&node), invocation: regexp.MustCompile("^" + regexp.QuoteMeta(normalizeRoutineStatement(sql)) + "$")}
+}
+
+// procDebugExecute runs the full generated invocation on its frozen database.
+func (d *nativeWindow) procDebugExecute(st *procDebugState) {
 	d.procCommitEdits()
 	d.procRefreshPreview()
-	if st.previewErr != "" || st.preview == "" {
+	proc, selected := d.procDebugCurrent(st)
+	if !selected || st.preview == "" || st.previewErr != "" {
 		d.setToast("请先选择过程并生成有效 SQL")
+		return
+	}
+	current, ok := d.procedureExecutionTarget(st)
+	if !ok || current != st.execTarget {
+		d.setToast("连接已变化，请重新打开执行面板")
+		return
+	}
+	rec, ok := d.connections().Get(st.assetID)
+	if !ok {
+		d.setToast("连接不可用")
+		return
+	}
+	owner := d.app.currentSession()
+	if owner != nil && owner.assetID != st.assetID {
+		owner = nil
+	}
+	policy := d.ResolveEffectiveReadOnly(owner, rec)
+	if st.policy != PolicyWritable || policy != PolicyWritable {
+		if policy == PolicyWritable {
+			policy = st.policy
+		}
+		d.setToast(policyDeniedMessage(policy))
 		return
 	}
 	sql := st.preview
 	d.closeModal()
-	if s := d.app.currentSession(); s != nil {
-		d.saveSessionView()
-		s.text = sql
-		s.runSQL = ""
-		d.syncEditorHeaderFromTab(s)
-		if pane := d.panes[s.id]; pane != nil {
-			pane.SetText(sql)
-		}
+	s := d.newExplorerQuerySchema(st.assetID, current.Database, firstNonEmpty(proc.Schema, st.schema), proc.Display()+" 调用", sql)
+	if owner != nil {
+		s.readOnlyOverride = owner.readOnlyOverride
 	}
-	d.runCurrent()
+	d.attachProcedureInvocation(s, st, proc, sql)
+	if d.readOnlyPolicyForSession(s) != PolicyWritable {
+		d.setToast("当前连接只读")
+		return
+	}
+	d.beginSQLHistory(s, sql)
+	if current.Driver == core.DriverMSSQL || current.Driver == core.DriverPostgres {
+		op := browse.ProcedureAction{Verb: "call", Schema: s.ctxSchema, Name: proc.Name, OID: proc.OID, Call: procInvocationSpec(st, proc)}
+		if st.openingNode != nil && proc == procSummaryFromNode(st.openingNode.entry, st.dialect) {
+			op.OID = st.openingNode.entry.OID
+		}
+		d.submitLiveProcedure(s, sql, &op)
+	} else {
+		d.submitLiveQuery(s, sql)
+	}
 }
 
 // procDebugOpenNewTab 打开到新标签（不自动执行）。
@@ -233,7 +288,8 @@ func (d *nativeWindow) procDebugOpenNewTab(st *procDebugState) {
 	if proc.Name != "" {
 		name = proc.Display()
 	}
-	d.newExplorerQuerySchema(st.assetID, st.database, st.schema, name+" 调试", sql)
+	s := d.newExplorerQuerySchema(st.assetID, st.database, firstNonEmpty(proc.Schema, st.schema), name+" 调用", sql)
+	d.attachProcedureInvocation(s, st, proc, sql)
 	d.setToast("已在只读标签生成调用脚本；可手动执行")
 }
 

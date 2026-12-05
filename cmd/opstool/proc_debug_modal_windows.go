@@ -178,6 +178,10 @@ func (d *nativeWindow) procRefreshPreview() {
 
 // buildProcPreviewSQL 用 procDebugState + 过程生成脚本。
 func buildProcPreviewSQL(st *procDebugState, proc browse.ProcSummary) (string, error) {
+	return sqlident.BuildProcExecSQL(procInvocationSpec(st, proc))
+}
+
+func procInvocationSpec(st *procDebugState, proc browse.ProcSummary) sqlident.ProcCallSpec {
 	spec := sqlident.ProcCallSpec{
 		Dialect: st.dialect,
 		Schema:  firstNonEmpty(proc.Schema, st.schema),
@@ -191,7 +195,7 @@ func buildProcPreviewSQL(st *procDebugState, proc browse.ProcSummary) (string, e
 		})
 		spec.Values[p.Name] = sqlident.ProcArgValue{Name: p.Name, Value: st.values[p.Name], Null: st.nulls[p.Name]}
 	}
-	return sqlident.BuildProcExecSQL(spec)
+	return spec
 }
 
 // procDebugSelectProc 选中过程并异步拉取参数。
@@ -235,7 +239,7 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 		return
 	}
 	assetID, schema := st.assetID, st.schema
-	req := browse.ProcRequest{Database: st.database, Schema: proc.Schema, Package: proc.Package, Name: proc.Name}
+	req := browse.ProcRequest{OID: proc.OID, Database: st.database, Schema: proc.Schema, Package: proc.Package, Name: proc.Name}
 	ctx, cancel := context.WithTimeout(live.ctx, 5*time.Second)
 	st.paramCancel = cancel
 	go func() {
@@ -271,7 +275,7 @@ func (d *nativeWindow) procDebugSelectProc(proc *browse.ProcSummary) {
 }
 
 func procRememberKey(st *procDebugState, proc browse.ProcSummary) string {
-	return strings.Join([]string{st.connID, st.database, firstNonEmpty(proc.Schema, st.schema), proc.Package, proc.Name}, "\x1f")
+	return strings.Join([]string{st.connID, st.database, firstNonEmpty(proc.Schema, st.schema), proc.Package, proc.Name, proc.Signature}, "\x1f")
 }
 
 func (d *nativeWindow) procRebuildEdits() {
