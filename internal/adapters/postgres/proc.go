@@ -17,7 +17,7 @@ func (a *Adapter) ListProcedures(ctx context.Context, t core.Target, s core.Secr
 	var out []browse.ProcSummary
 	schema := strings.TrimSpace(req.Schema)
 	err := a.withConn(ctx, useDatabase(t, ""), s, "", func(conn *pgx.Conn) error {
-		const q = `SELECT n.nspname, p.proname
+		const q = `SELECT n.nspname, p.proname, p.oid, pg_catalog.pg_get_function_identity_arguments(p.oid)
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 WHERE p.prokind = 'p'
@@ -30,7 +30,7 @@ ORDER BY n.nspname, p.proname`
 		defer rows.Close()
 		for rows.Next() {
 			var ps browse.ProcSummary
-			if e := rows.Scan(&ps.Schema, &ps.Name); e != nil {
+			if e := rows.Scan(&ps.Schema, &ps.Name, &ps.OID, &ps.Signature); e != nil {
 				return e
 			}
 			out = append(out, ps)
@@ -46,21 +46,29 @@ func (a *Adapter) ProcedureParams(ctx context.Context, t core.Target, s core.Sec
 	err := a.withConn(ctx, useDatabase(t, ""), s, "", func(conn *pgx.Conn) error {
 		const q = `SELECT p.proargnames, p.proargmodes,
        COALESCE((SELECT array_agg(pg_catalog.format_type(x, NULL) ORDER BY ord)
-                 FROM unnest(p.proargtypes) WITH ORDINALITY AS u(x, ord)), '{}')
+                 FROM unnest(COALESCE(p.proallargtypes, p.proargtypes::oid[])) WITH ORDINALITY AS u(x, ord)), '{}')
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 WHERE p.prokind = 'p' AND p.proname = $1 AND ($2 = '' OR n.nspname = $2)
-LIMIT 1`
+  AND ($3::oid = 0 OR p.oid = $3)
+LIMIT 2`
 		var names, modes, types []string
-		row := conn.QueryRow(ctx, q, req.Name, schema)
-		if e := row.Scan(&names, &modes, &types); e != nil {
-			if e == pgx.ErrNoRows {
-				return nil
-			}
-			return e
+		rows, err := conn.Query(ctx, q, req.Name, schema, req.OID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		if !rows.Next() {
+			return rows.Err()
+		}
+		if err := rows.Scan(&names, &modes, &types); err != nil {
+			return err
+		}
+		if rows.Next() {
+			return core.NewError(core.ErrInvalid, "postgres.procedure.params", "过程有多个重载，请从对象浏览器选择具体签名", nil)
 		}
 		out = procParamsFromCatalog(names, modes, types)
-		return nil
+		return rows.Err()
 	})
 	return out, err
 }

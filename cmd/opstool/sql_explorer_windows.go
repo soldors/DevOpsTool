@@ -341,7 +341,7 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		if n.request.Kind == browse.ExplorerSearch && load.command == "" {
 			n.message = "连接已变化，请重新搜索"
 		}
-		if load.command != "" && d.app.currentSession() == s {
+		if load.command != "" && d.visibleExplorerSession() == s {
 			d.setToast("连接已变化，请重新读取定义")
 		}
 		d.invalidate()
@@ -371,7 +371,7 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		return true
 	}
 	if load.command != "" {
-		if d.app.currentSession() == s && d.app.module == moduleSQL &&
+		if d.visibleExplorerSession() == s && d.app.module == moduleSQL &&
 			!d.connPicker.open && !d.queryClosePrompt && len(result.Entries) == 1 && result.Entries[0].Key(core.AssetID(n.asset)) == n.entry.Key(core.AssetID(n.asset)) {
 			d.consumeExplorerDefinition(n, result.Entries[0].Detail, load.command)
 		}

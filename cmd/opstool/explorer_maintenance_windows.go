@@ -119,7 +119,7 @@ func (d *nativeWindow) refreshNodeParent(n *explorerNode) {
 	if n == nil || n.parent == "" {
 		return
 	}
-	s := d.app.currentSession()
+	s := d.visibleExplorerSession()
 	if s == nil {
 		return
 	}
@@ -198,6 +198,11 @@ func (d *nativeWindow) promptDropObject(s *session, n *explorerNode, kind string
 	case "drop-view":
 		objectKind, title = "view", "删除视图 (DROP)"
 	case "drop-procedure":
+		if procSummaryFromNode(n.entry, dialect).Package != "" {
+			d.setToast("请在包定义中移除包内过程")
+			d.loadExplorer(s, n, 0, "read-definition")
+			return
+		}
 		objectKind, title = "procedure", "删除存储过程 (DROP)"
 	case "drop-function":
 		objectKind, title = "function", "删除函数 (DROP)"
@@ -218,9 +223,20 @@ func (d *nativeWindow) promptDropObject(s *session, n *explorerNode, kind string
 				sqlident.QuoteQualified(dialect, firstNonEmpty(n.entry.ParentSchema, n.entry.Schema), n.entry.Parent) + ";"
 		}
 	}
-	d.showModal(modalStrong, title, d.nodeContextLabel(n)+" · "+n.entry.Name,
-		"", "", false, sql, n.entry.Name, "删除", func(_ string, _ bool) {
-			d.runMaintenance(n, "删除 "+n.entry.Name, sql, true)
+	node := *n
+	target, valid := d.nodeReadTarget(&node)
+	d.showModal(modalStrong, title, d.nodeContextLabel(&node)+" · "+node.entry.Name,
+		"", "", false, sql, node.entry.Name, "删除", func(_ string, _ bool) {
+			if objectKind == "procedure" && (dialect == sqlident.MSSQL || dialect == sqlident.Postgres) {
+				current, ok := d.nodeReadTarget(&node)
+				if !valid || !ok || current != target {
+					d.setToast("连接已变化，请重新打开菜单")
+					return
+				}
+				d.startProcedureMaintenance(nil, &node, "drop", "", "")
+				return
+			}
+			d.runMaintenance(&node, "删除 "+node.entry.Name, sql, true)
 		})
 }
 

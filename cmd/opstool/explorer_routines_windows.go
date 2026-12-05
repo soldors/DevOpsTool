@@ -19,7 +19,7 @@ type routineDraft struct {
 }
 
 func (d *nativeWindow) routineHistoryKey(n *explorerNode) string {
-	if d.live == nil || d.live.assets == nil || n.entry.OID == 0 {
+	if d.live == nil || d.live.assets == nil || n == nil || n.entry.Name == "" {
 		return ""
 	}
 	record, ok := d.live.assets.Get(core.AssetID(n.asset))
@@ -27,7 +27,7 @@ func (d *nativeWindow) routineHistoryKey(n *explorerNode) string {
 		return ""
 	}
 	target := record.Target()
-	target.Database = n.entry.Database
+	target.Database = firstNonEmpty(n.entry.Database, target.Database)
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(targetIdentity(target)+"\n"+n.entry.CatalogKey(target.AssetID)+"\n"+n.entry.Signature)))
 }
 

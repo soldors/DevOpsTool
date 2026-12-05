@@ -107,6 +107,7 @@ type nativeWindow struct {
 	explorerDragInset     int32
 	explorerPageLimit     int
 	explorerSort          string
+	procedurePrefs        map[string]procedurePreference
 	searchNav             searchNavigation
 	importInspector       datatransfer.TargetInspector
 	importRunner          datatransfer.ImportRunner

@@ -283,7 +283,9 @@ func (d *nativeWindow) liveSQLTarget(s *session) (core.Target, bool) {
 	return target, true
 }
 
-func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
+func (d *nativeWindow) submitLiveQuery(s *session, sql string) { d.submitLiveProcedure(s, sql, nil) }
+
+func (d *nativeWindow) submitLiveProcedure(s *session, sql string, procedure *browse.ProcedureAction) {
 	if edit := s.gridEdit; edit != nil && (edit.committing || len(edit.changes) > 0) {
 		d.setToast("请先提交或放弃表格修改，再执行新的查询")
 		return
@@ -295,6 +297,7 @@ func (d *nativeWindow) submitLiveQuery(s *session, sql string) {
 		return
 	}
 	req := d.liveQueryRequest(s, target, sql)
+	req.Procedure = procedure
 	id, err := d.live.queries.Start(d.live.ctx, req)
 	if err != nil {
 		d.clearExecutionRange(s)

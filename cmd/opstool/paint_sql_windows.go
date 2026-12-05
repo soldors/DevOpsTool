@@ -813,7 +813,6 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		aaCircleFill(dc, (rr.Left+rr.Right)/2, (rr.Top+rr.Bottom)/2, px(2), fg)
 	})
 	d.hits.addFocus(procR, act("proc-debug", "", 0), "执行存储过程")
-	// 「安全编辑」不再占用工具栏：按条件批量更新已收口到对象树表右键菜单。
 	saveR := ghost("保存片段", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
 		v4StarIcon(dc, rr, fg, false)
 	})
@@ -1425,8 +1424,7 @@ func drawEmptyState(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, titl
 }
 
 // paintToolbarTooltip 为工具带按钮绘制可见悬停提示（不在按钮内的命中点不提示）。
-// 使用命中区已登记的 label（与 UIA 同源），确保"格式化/大小写/注释/解释计划/执行过程/
-// 安全编辑/保存片段"等每个按钮都有清晰中文 + 快捷键提示。
+// 使用命中区已登记的 label（与 UIA 同源）显示中文名称和快捷键。
 func (d *nativeWindow) paintToolbarTooltip(dc uintptr, bar wapi.RECT, firstHit int, pal wsPalette, px func(int32) int32) {
 	hover := d.paintHover
 	if hover == nil || !hover.active {

@@ -201,7 +201,7 @@ func menuKinds(items []explorerMenuEntry) map[string]string {
 	return out
 }
 
-func TestTableMenuHasGenSQLAndSafeUpdate(t *testing.T) {
+func TestTableMenuHasGenSQLWithoutLegacyUpdate(t *testing.T) {
 	d, s := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.hwnd = v22CreateParent(t)
@@ -235,8 +235,8 @@ func TestTableMenuHasGenSQLAndSafeUpdate(t *testing.T) {
 		}
 	}
 	all := menuKinds(items)
-	if _, ok := all["safe-update-node"]; !ok {
-		t.Fatal("表右键缺少「安全编辑数据…」入口")
+	if _, ok := all["safe-update-node"]; ok {
+		t.Fatal("表右键仍有旧的安全更新入口")
 	}
 }
 
@@ -264,8 +264,8 @@ func TestProcedureMenuFirstItemIsProcDebug(t *testing.T) {
 	if first < 0 || items[first].kind != "proc-debug-node" {
 		t.Fatalf("过程右键首个可点项应为调试入口，实际 %+v", items[first])
 	}
-	if !strings.Contains(items[first].label, "调试") {
-		t.Fatalf("首个可点项标签应为调试/执行存储过程：%q", items[first].label)
+	if !strings.Contains(items[first].label, "执行存储过程") {
+		t.Fatalf("首个可点项标签应为执行存储过程：%q", items[first].label)
 	}
 	all := menuKinds(items)
 	if _, ok := all["call-template"]; !ok {
@@ -342,7 +342,7 @@ func TestMenuEntryWidthCoversLongItems(t *testing.T) {
 		"查看服务器状态", "复制连接地址", "导出当前连接配置",
 		"筛选对象", "导出库结构 (.sql)", "导出可见对象清单",
 		"导出架构的可见表结构 (.sql)",
-		"在编辑器中打开定义", "查看谁调用了此过程", "调试 / 执行存储过程…",
+		"在编辑器中打开定义", "查看谁调用了此过程", "执行存储过程…",
 	}
 	for _, label := range labels {
 		need := d.menuEntryWidth(dc, explorerMenuEntry{label: label})

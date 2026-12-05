@@ -270,8 +270,12 @@ func (a *Adapter) exploreDefinition(ctx context.Context, db *sql.DB, req browse.
 	case browse.ExplorerFunction:
 		typ = "FUNCTION"
 	}
+	objectName := e.Name
+	if typ == "PROCEDURE" && e.Parent != "" && !strings.EqualFold(e.Parent, owner) {
+		typ, objectName = "PACKAGE", e.Parent
+	}
 	var ddl sql.NullString
-	err := db.QueryRowContext(ctx, `SELECT DBMS_METADATA.GET_DDL(:1, :2, :3) FROM DUAL`, typ, e.Name, owner).Scan(&ddl)
+	err := db.QueryRowContext(ctx, `SELECT DBMS_METADATA.GET_DDL(:1, :2, :3) FROM DUAL`, typ, objectName, owner).Scan(&ddl)
 	if err == nil && ddl.Valid && strings.TrimSpace(ddl.String) != "" {
 		e.Detail = ddl.String
 		return []browse.ExplorerEntry{e}, core.Paging{Limit: 1, Total: 1}, nil

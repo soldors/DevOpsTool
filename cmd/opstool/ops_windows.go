@@ -99,6 +99,10 @@ func (d *nativeWindow) runCurrent() {
 			start = end
 		}
 	}
+	if s.procedureSource != nil {
+		d.applyProcedureSource(s, sqlText)
+		return
+	}
 	hadFullSelection := pane != nil && start == 0 && end == len(sqlText)
 	dialect := d.executionDialect(s)
 	if start >= 0 && start < end && end <= len(sqlText) {

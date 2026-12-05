@@ -266,7 +266,7 @@ func (d *nativeWindow) v4BuildRows(s *session, content wapi.RECT) []v4Row {
 		}
 		var walk func(n *explorerNode, depth int)
 		walk = func(n *explorerNode, depth int) {
-			for _, key := range n.children {
+			for _, key := range d.procedureChildren(s, n) {
 				child := e.nodes[key]
 				if child == nil {
 					continue

@@ -30,8 +30,8 @@ func TestToolbarHasNoSafeUpdateAction(t *testing.T) {
 	}
 }
 
-// ② 表节点右键菜单：存在「按条件批量更新…」，且不再出现「安全编辑数据…」。
-func TestTableMenuOffersBatchUpdateOnly(t *testing.T) {
+// 表节点右键不再提供旧批量更新或安全编辑。
+func TestTableMenuHasNoLegacyUpdate(t *testing.T) {
 	d, s := v4TestSession()
 	t.Cleanup(d.painter.release)
 	node := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit",
@@ -48,8 +48,8 @@ func TestTableMenuOffersBatchUpdateOnly(t *testing.T) {
 			hasOld = true
 		}
 	}
-	if !hasBatch {
-		t.Fatalf("table menu must offer 按条件批量更新…: %+v", items)
+	if hasBatch {
+		t.Fatalf("table menu still offers 按条件批量更新…: %+v", items)
 	}
 	if hasOld {
 		t.Fatal("table menu must not keep the old 安全编辑数据… label")

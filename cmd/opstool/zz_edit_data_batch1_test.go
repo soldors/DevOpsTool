@@ -12,7 +12,7 @@ import (
 )
 
 // ① 表右键：同时具备「编辑数据」与「按条件批量更新…」，且编辑数据在前。
-func TestTableMenuHasEditDataAndBatchUpdate(t *testing.T) {
+func TestTableMenuHasEditDataWithoutBatchUpdate(t *testing.T) {
 	d, s := v4TestSession()
 	t.Cleanup(d.painter.release)
 	node := &explorerNode{id: "t1", asset: "pg1", label: "biz_visit",
@@ -34,11 +34,8 @@ func TestTableMenuHasEditDataAndBatchUpdate(t *testing.T) {
 			}
 		}
 	}
-	if editIdx < 0 || batchIdx < 0 {
-		t.Fatalf("missing menu entries: edit=%d batch=%d", editIdx, batchIdx)
-	}
-	if editIdx > batchIdx {
-		t.Fatalf("编辑数据 must appear above 按条件批量更新… (edit=%d batch=%d)", editIdx, batchIdx)
+	if editIdx < 0 || batchIdx >= 0 {
+		t.Fatalf("unexpected menu entries: edit=%d batch=%d", editIdx, batchIdx)
 	}
 }
 

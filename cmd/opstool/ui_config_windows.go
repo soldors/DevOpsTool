@@ -9,11 +9,12 @@ import (
 )
 
 type uiConfig struct {
-	SidebarWidth  int32    `json:"sidebarWidth"`
-	Favorites     []string `json:"favorites"`
-	LeftCollapsed bool     `json:"leftCollapsed"`
-	DrawerOpen    bool     `json:"drawerOpen"`
-	DrawerWidth   int32    `json:"drawerWidth"`
+	SidebarWidth  int32                          `json:"sidebarWidth"`
+	Favorites     []string                       `json:"favorites"`
+	LeftCollapsed bool                           `json:"leftCollapsed"`
+	DrawerOpen    bool                           `json:"drawerOpen"`
+	DrawerWidth   int32                          `json:"drawerWidth"`
+	Procedures    map[string]procedurePreference `json:"procedures,omitempty"`
 }
 
 func uiConfigPath() string {
@@ -42,6 +43,7 @@ func loadUIConfig(d *nativeWindow) {
 		d.explorerWidth = cfg.SidebarWidth
 	}
 	d.explorerCollapsed = cfg.LeftCollapsed
+	d.procedurePrefs = cfg.Procedures
 	// 启动时右侧详情栏默认收起（不恢复上次展开状态）。
 	d.app.inspector = false
 	if cfg.DrawerWidth >= 240 {
@@ -64,7 +66,7 @@ func (d *nativeWindow) saveUIConfig() {
 		return
 	}
 	cfg := uiConfig{SidebarWidth: d.explorerWidth, LeftCollapsed: d.explorerCollapsed,
-		DrawerOpen: false, DrawerWidth: d.app.drawerWidth}
+		DrawerOpen: false, DrawerWidth: d.app.drawerWidth, Procedures: d.procedurePrefs}
 	for id := range d.uiFav {
 		cfg.Favorites = append(cfg.Favorites, id)
 	}
