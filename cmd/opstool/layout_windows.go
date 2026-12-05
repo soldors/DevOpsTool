@@ -67,6 +67,8 @@ func (d *nativeWindow) computeLayout(rect wapi.RECT) layout {
 	return l
 }
 
+const editTableSQLCompactHeight = 96 // 约 4 行 + 内边距（逻辑像素）
+
 func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	p := d.px
 	sideW := p(sidebarDefault)
@@ -179,6 +181,22 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 		resH = avail - splitH - editorH
 	}
 
+	// 「编辑数据」标签：SQL 窗格默认紧凑（约 4 行），折叠时高度归零，
+	// 结果网格自动向上撑满（不新建布局体系，仍复用上下分栏）。
+	if et := d.activeEditTable(); et != nil {
+		compact := p(editTableSQLCompactHeight)
+		if et.binding.SQLCollapsed {
+			compact = 0
+		}
+		if compact < editorH {
+			editorH = compact
+			resH = avail - splitH - editorH
+			if resH < resMin {
+				resH = resMin
+				editorH = max32(0, avail-splitH-resH)
+			}
+		}
+	}
 	l.editor = wapi.RECT{Left: inner.Left, Top: inner.Top, Right: inner.Right, Bottom: inner.Top + editorH}
 	l.splitter = wapi.RECT{Left: inner.Left, Top: l.editor.Bottom, Right: inner.Right, Bottom: l.editor.Bottom + splitH}
 	l.results = wapi.RECT{Left: inner.Left, Top: l.splitter.Bottom, Right: inner.Right, Bottom: inner.Bottom}

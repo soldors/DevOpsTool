@@ -275,6 +275,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case kind == browse.ExplorerTable:
 		sec("数据操作")
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPreview})
+		add(explorerMenuEntry{label: "编辑数据", kind: "edit-data-node", icon: menuIconEdit})
 		add(explorerMenuEntry{label: "按条件批量更新…", kind: "safe-update-node", icon: menuIconEdit})
 		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconCount, disabled: !d.explorerDialectOK(n)})
 		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconCode, children: []explorerMenuEntry{
@@ -1379,6 +1380,9 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "proc-debug-node":
 		// 锁定该过程所在 (Conn/Database/Schema)，打开可视化调试弹窗。
 		d.procDebugOpenNode(s, n)
+		return
+	case "edit-data-node":
+		d.openEditDataTab(n)
 		return
 	case "safe-update-node":
 		// 锁定该表 (Conn/Database/Schema/Table)，打开安全编辑弹窗，不改活动标签绑定库。

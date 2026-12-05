@@ -249,7 +249,9 @@ type session struct {
 	maintenance        *maintenanceRun
 	definitionReadOnly bool
 	routine            *routineDraft
-	runRoutineKey      string
+	// editTable 非空表示本标签是「编辑数据」页（不可变绑定 + 只读降级状态）。
+	editTable     *editTableState
+	runRoutineKey string
 
 	// 本次执行待落盘的历史快照：只在终态事件写入，避免把“已提交”误记为成功。
 	runSQL           string

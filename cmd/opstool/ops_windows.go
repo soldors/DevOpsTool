@@ -275,6 +275,9 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 			s.result.diagnostic = e.diagnostic
 		}
 		d.setupGridEditResult(s, e)
+		if s.editTable != nil {
+			d.editTableAfterResult(s)
+		}
 		if s.result != nil && e.message != "" {
 			s.result.message = e.message
 		}

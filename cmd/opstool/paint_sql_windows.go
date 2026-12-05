@@ -52,8 +52,13 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 
 	restoreEditor := clipRoundRect(dc, editorCard, d.px(10))
 	d.paintSessionBar(dc, l)
-	d.paintTargetBar(dc, l)
-	d.paintToolbar(dc, l)
+	if s := d.app.currentSession(); s != nil && s.editTable != nil {
+		// 「编辑数据」标签：顶部用紧凑操作条替代常规 SQL 工具栏/目标条。
+		d.paintEditTableBar(dc, l, s)
+	} else {
+		d.paintTargetBar(dc, l)
+		d.paintToolbar(dc, l)
+	}
 	d.paintConnPicker(dc)
 	// 查找条可见绘制由独立子窗负责（覆盖 Scintilla），但这里仍调用一次
 	// paintFindBar 以登记命中/焦点区域（键盘焦点链与 UIA 依赖它）；

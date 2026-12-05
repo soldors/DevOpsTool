@@ -597,11 +597,19 @@ func (d *nativeWindow) relayout() {
 	l := d.layoutNow(rect)
 	if d.app.module == moduleSQL {
 		pane, ok := d.panes[d.sessionID()]
-		if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
+		if et := d.activeEditTable(); et != nil && et.binding.SQLCollapsed {
+			// 折叠 SQL：隐藏 Scintilla 子窗，结果网格独占剩余空间。
+			if ok {
+				pane.Hide()
+			}
+		} else if ok && l.editor.Bottom > l.editor.Top && l.editor.Right > l.editor.Left {
+			pane.Show()
 			inner := d.editorPaneInner(l)
 			if inner.Bottom > inner.Top && inner.Right > inner.Left {
 				d.resizeEditorWithBars(pane, inner)
 			}
+		} else if ok {
+			pane.Hide()
 		}
 	} else {
 		for _, pane := range d.panes {

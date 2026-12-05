@@ -423,7 +423,11 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			e.kind = evtResult
 			if data, ok := ev.Payload.(*coreexec.Result); ok && data.Snapshot != nil {
 				e.result = liveSnapshot(data.Snapshot)
-				normalizeResultLimit(e.result, d.app.settings.MaxRows)
+				limit := d.app.settings.MaxRows
+				if s := d.sessionByID(sessionID); s != nil && s.editTable != nil {
+					limit = d.editTableRowLimit(s)
+				}
+				normalizeResultLimit(e.result, limit)
 				e.diagnostic = data.Diagnostic
 			} else if diagnostic, ok := ev.Payload.(*coreexec.Diagnostic); ok && diagnostic.Message != "" {
 				e.message = diagnostic.Message
