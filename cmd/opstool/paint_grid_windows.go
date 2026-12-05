@@ -262,6 +262,9 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 					}
 					p.fillRect(dc, cell, bg)
 				}
+				if s.editTable != nil {
+					d.paintEditRowDecoration(dc, s, i, ci, lineR, cell)
+				}
 				val, isNull := res.rows[row][col.key], res.isNull(row, col.key)
 				if s.gridEdit != nil && s.gridEdit.result == res {
 					if draft, ok := s.gridEdit.changes[gridEditCell{row, ci}]; ok {
@@ -270,7 +273,13 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 					}
 				}
 				if isNull {
-					p.textLeft(dc, vis, p.table, c.Muted, "NULL")
+					font := p.table
+					if s.editTable != nil {
+						if italic := d.gridNullFont(); italic != 0 {
+							font = italic
+						}
+					}
+					p.textLeft(dc, vis, font, c.Muted, "NULL")
 				} else {
 					switch col.typ {
 					case colNumber:
@@ -282,7 +291,19 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 					case colBadge:
 						d.drawStatusBadge(dc, p, c, vis, val)
 					default:
-						p.textLeft(dc, vis, p.resultValueFont(col), c.Text, val)
+						ink := c.Text
+						if strings.EqualFold(col.key, "__OPSTOOL_ROWID__") {
+							ink = c.Muted
+						}
+						p.textLeft(dc, vis, p.resultValueFont(col), ink, val)
+					}
+				}
+				if s.editTable != nil {
+					if orig, _, deleted, conflict := editRowDecoration(s, i); conflict {
+						p.roundFrame(dc, cell, d.px(2), rgb(0xD0, 0x2A, 0x2A), 2)
+					} else if deleted && orig >= 0 {
+						drawCrispHLine(p, dc, cell.Left+d.px(14), (cell.Top+cell.Bottom)/2,
+							max(0, cell.Right-cell.Left-d.px(20)), blendColor(c.Text, rgb(0xB0, 0x2A, 0x2A), 0.55))
 					}
 				}
 				cellHit := box(max(cell.Left, body.Left), cell.Top,

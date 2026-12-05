@@ -49,6 +49,8 @@ type editTableState struct {
 	staged editStagedState
 	// selectedRow 是当前选中行（原始行索引；>= baseRows 表示新增行）。
 	selectedRow int
+	// displayOrigRow 是展示行 -> 原始行（-1 表示未提交新增行）。
+	displayOrigRow []int
 }
 
 // activeEditTable 返回当前活动标签的编辑页状态。

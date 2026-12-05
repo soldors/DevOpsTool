@@ -151,6 +151,9 @@ type nativeWindow struct {
 	gridDragBar        *SlimScrollBarCore
 	gridInput          *gridCellInput
 	gridInputHwnd      uintptr
+	gridNullItalicFont uintptr
+	gridNullFontDPI    int32
+	gridMenuTarget     editGridMenuTarget
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
 	gridDragResultTab  int
@@ -1087,6 +1090,13 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case 0x001F: // WM_CANCELMODE
 		d.endExplorerScrollDrag(true)
 		d.endGridDrag()
+	case 0x0204: // WM_RBUTTONDOWN
+		d.closeContextMenu()
+		if d.onGridCellRightClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
+			return 0
+		}
+		ret, _, _ := defWindowProc.Call(hwnd, uintptr(message), wParam, lParam)
+		return ret
 	case wapi.WM_MOUSEMOVE:
 		const mkLButton = 0x0001
 		if d.explorerScrollOwner != nil {
@@ -1222,6 +1232,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wapi.WM_DESTROY:
 		d.finishGridCellInput(false)
+		d.releaseGridInputWindow()
 		if d.toastTimer != nil {
 			d.toastTimer.Stop()
 			d.toastTimer = nil

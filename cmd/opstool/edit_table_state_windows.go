@@ -245,10 +245,8 @@ func editDisplaySnapshot(s *session) *resultSnapshot {
 		Columns: base.raw.Columns,
 		Rows:    make([][]core.Cell, 0, len(base.raw.Rows)+len(st.inserts)),
 	}
+	origRows := make([]int, 0, len(base.raw.Rows)+len(st.inserts))
 	for rowIdx, row := range base.raw.Rows {
-		if st.deletes[rowIdx] {
-			continue
-		}
 		dup := make([]core.Cell, len(row))
 		copy(dup, row)
 		for col := range dup {
@@ -257,6 +255,7 @@ func editDisplaySnapshot(s *session) *resultSnapshot {
 			}
 		}
 		raw.Rows = append(raw.Rows, dup)
+		origRows = append(origRows, rowIdx)
 	}
 	for _, insert := range st.inserts {
 		row := make([]core.Cell, len(base.raw.Columns))
@@ -268,7 +267,9 @@ func editDisplaySnapshot(s *session) *resultSnapshot {
 			row[col] = editCellFor(editCellValue{IsNull: true})
 		}
 		raw.Rows = append(raw.Rows, row)
+		origRows = append(origRows, -1)
 	}
+	s.editTable.displayOrigRow = origRows
 	snapshot := &resultSnapshot{
 		raw:         raw,
 		runID:       base.runID,

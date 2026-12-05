@@ -1446,7 +1446,10 @@ func (d *nativeWindow) dispatch(a action) {
 			d.followInspectorResult()
 			d.invalidate()
 		}
+	case "cell-copy", "cell-set-null", "cell-undo", "cell-toggle-delete":
+		d.handleGridCellMenuAction(d.app.currentSession(), a.kind)
 	case "grid-vscroll", "grid-hscroll":
+		d.finishGridCellInput(true)
 		if s := d.app.currentSession(); s != nil {
 			s.view.gridDrag = 1
 			if a.kind == "grid-hscroll" {
@@ -1460,6 +1463,7 @@ func (d *nativeWindow) dispatch(a action) {
 			setCapture.Call(d.hwnd)
 		}
 	case "grid-vscroll-page":
+		d.finishGridCellInput(true)
 		if s := d.app.currentSession(); s != nil {
 			step := (d.layout.results.Bottom - d.layout.results.Top) / 2
 			if s.view.gridScrollY < s.view.gridVThumb.Top {
@@ -1469,6 +1473,7 @@ func (d *nativeWindow) dispatch(a action) {
 			d.invalidate()
 		}
 	case "grid-hscroll-page":
+		d.finishGridCellInput(true)
 		if s := d.app.currentSession(); s != nil {
 			step := (d.layout.results.Right - d.layout.results.Left) / 2
 			s.view.gridScrollX = max(0, min(s.view.gridScrollLimit, s.view.gridScrollX+step))
