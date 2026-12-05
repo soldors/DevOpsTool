@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strings"
@@ -32,7 +33,15 @@ func (d *nativeWindow) routineHistoryKey(n *explorerNode) string {
 }
 
 func normalizeRoutineStatement(s string) string {
-	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), ";"))
+	s = strings.TrimSpace(s)
+	for strings.HasPrefix(s, "--") {
+		_, next, ok := strings.Cut(s, "\n")
+		if !ok {
+			return ""
+		}
+		s = strings.TrimSpace(next)
+	}
+	return strings.TrimSpace(strings.TrimSuffix(s, ";"))
 }
 
 // The matcher holds object names and casts fixed while accepting literal parameter edits.
@@ -65,6 +74,19 @@ func (d *nativeWindow) showRoutineHistory(s *session, n *explorerNode) {
 
 func routineCatalogSQL(dialect string, e browse.ExplorerEntry) string {
 	schema, name := sqlident.EscapeLiteral(e.Schema), sqlident.EscapeLiteral(e.Name)
+	if dialect == sqlident.MySQL {
+		encoded := func(s string) string { return "CONVERT(0x" + hex.EncodeToString([]byte(s)) + " USING utf8mb4)" }
+		return fmt.Sprintf(`SELECT 'scalar',COALESCE(p.PARAMETER_NAME,''),COALESCE(p.DTD_IDENTIFIER,''),'in'
+			FROM information_schema.ROUTINES r LEFT JOIN information_schema.PARAMETERS p
+			 ON p.SPECIFIC_SCHEMA=r.ROUTINE_SCHEMA AND p.SPECIFIC_NAME=r.SPECIFIC_NAME AND p.ORDINAL_POSITION>0
+			WHERE r.ROUTINE_TYPE='FUNCTION' AND r.ROUTINE_SCHEMA=%s AND r.ROUTINE_NAME=%s ORDER BY p.ORDINAL_POSITION`,
+			encoded(e.Schema), encoded(e.Name))
+	}
+	if dialect == sqlident.Oracle {
+		return fmt.Sprintf(`SELECT 'scalar', a.ARGUMENT_NAME, a.DATA_TYPE, NVL(a.IN_OUT,'IN')
+			FROM ALL_OBJECTS o LEFT JOIN ALL_ARGUMENTS a ON a.OBJECT_ID=o.OBJECT_ID AND a.POSITION>0 AND a.DATA_LEVEL=0
+			WHERE o.OBJECT_TYPE='FUNCTION' AND o.OWNER='%s' AND o.OBJECT_NAME='%s' ORDER BY a.POSITION`, schema, name)
+	}
 	if dialect == sqlident.MSSQL {
 		return fmt.Sprintf(`SELECT RTRIM(o.type), COALESCE(p.name,N''),
     COALESCE(CASE WHEN t.is_user_defined=1 THEN QUOTENAME(SCHEMA_NAME(t.schema_id))+N'.' ELSE N'' END+QUOTENAME(t.name)
@@ -100,11 +122,19 @@ ORDER BY a.position`, e.OID, strings.ReplaceAll(schema, "\\", "\\\\"), strings.R
 }
 
 func routineTemplate(dialect string, e browse.ExplorerEntry, kind string, params []routineParameter) (draft, invocation string, match *regexp.Regexp) {
+	return routineTemplateValues(dialect, e, kind, params, nil)
+}
+
+func routineTemplateValues(dialect string, e browse.ExplorerEntry, kind string, params []routineParameter, values []string) (draft, invocation string, match *regexp.Regexp) {
 	qualified := sqlident.QuoteQualified(dialect, e.Schema, e.Name)
 	var declarations, notes strings.Builder
 	args := make([]string, 0, len(params))
 	patterns := make([]string, 0, len(params))
 	for i, p := range params {
+		value := "NULL"
+		if i < len(values) {
+			value = values[i]
+		}
 		if p.name != "" {
 			name := strings.NewReplacer("\r", " ", "\n", " ").Replace(p.name)
 			fmt.Fprintf(&notes, "-- 参数 %d：%s\n", i+1, name)
@@ -113,7 +143,7 @@ func routineTemplate(dialect string, e browse.ExplorerEntry, kind string, params
 			switch {
 			case kind != "P" && kind != "PC":
 				suffix := " AS " + p.typ + ")"
-				args = append(args, "CAST(NULL"+suffix)
+				args = append(args, "CAST("+value+suffix)
 				patterns = append(patterns, "CAST\\("+routineLiteral+regexp.QuoteMeta(suffix))
 			case p.mode == "table" || p.mode == "out":
 				variable := fmt.Sprintf("@p%d", i+1)
@@ -129,6 +159,11 @@ func routineTemplate(dialect string, e browse.ExplorerEntry, kind string, params
 			}
 			continue
 		}
+		if dialect == sqlident.MySQL || dialect == sqlident.Oracle {
+			args = append(args, value)
+			patterns = append(patterns, routineLiteral)
+			continue
+		}
 		if p.mode == "o" {
 			args = append(args, "NULL")
 			patterns = append(patterns, "NULL")
@@ -139,10 +174,13 @@ func routineTemplate(dialect string, e browse.ExplorerEntry, kind string, params
 			prefix = "VARIADIC "
 		}
 		suffix := "::" + p.typ
-		args = append(args, prefix+"NULL"+suffix)
+		args = append(args, prefix+value+suffix)
 		patterns = append(patterns, regexp.QuoteMeta(prefix)+routineLiteral+regexp.QuoteMeta(suffix))
 	}
 	prefix, suffix := "SELECT "+qualified+"(", ")"
+	if dialect == sqlident.Oracle {
+		suffix += " FROM DUAL"
+	}
 	switch kind {
 	case "P", "PC":
 		prefix, suffix = "EXEC "+qualified, ""

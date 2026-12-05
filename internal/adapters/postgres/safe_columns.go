@@ -19,11 +19,12 @@ func (a *Adapter) SafeTableColumns(ctx context.Context, t core.Target, s core.Se
 	err := a.withConn(ctx, useDatabase(t, ""), s, schema, func(conn *pgx.Conn) error {
 		const q = `
 SELECT a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod), (NOT a.attnotnull),
-  CASE WHEN pk.attnum IS NULL THEN 0 ELSE 1 END,
-  a.attnum
+  (pk.attnum IS NOT NULL),
+  a.attnum, c.oid, c.relkind::text, (a.attgenerated<>'' OR a.attidentity<>''), COALESCE(pg_catalog.pg_get_expr(def.adbin, def.adrelid),'')
 FROM pg_catalog.pg_attribute a
 JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+LEFT JOIN pg_catalog.pg_attrdef def ON def.adrelid=a.attrelid AND def.adnum=a.attnum
 LEFT JOIN (
   SELECT con.conrelid, unnest(con.conkey) AS attnum FROM pg_catalog.pg_constraint con
   WHERE con.contype = 'p' AND con.conrelid = (
@@ -38,15 +39,19 @@ ORDER BY a.attnum`
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var name, typ string
+			var name, typ, def string
 			var nullable, isPK bool
 			var pos int
-			if e := rows.Scan(&name, &typ, &nullable, &isPK, &pos); e != nil {
+			var oid uint32
+			var kind string
+			var generated bool
+			if e := rows.Scan(&name, &typ, &nullable, &isPK, &pos, &oid, &kind, &generated, &def); e != nil {
 				return e
 			}
 			out = append(out, browse.ColumnDetail{ColumnInfo: core.ColumnInfo{Name: name, TypeName: typ,
-				Nullable: nullable, Position: pos, Schema: schema, Table: table},
-				Object: browse.ObjectRef{AssetID: t.AssetID, Driver: t.Driver, Database: t.Database, Schema: schema, Relation: table}})
+				Nullable: nullable, Position: pos, Schema: schema, Table: table, Default: def},
+				Object: browse.ObjectRef{AssetID: t.AssetID, Driver: t.Driver, Database: t.Database, Schema: schema, Relation: table,
+					OID: oid, Kind: postgresObjectKind(kind)}, PrimaryKey: isPK, Generated: generated})
 		}
 		return rows.Err()
 	})

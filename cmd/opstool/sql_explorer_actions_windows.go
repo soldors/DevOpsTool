@@ -679,6 +679,30 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		d.setToast("当前对象没有可读取的定义")
 		return
 	}
+	switch command {
+	case "object-source":
+		d.openObjectSource(n, text)
+		return
+	case "object-clone-function", "object-function-migration":
+		d.promptFunctionCopy(n, text, command == "object-function-migration")
+		return
+	case "object-copy-definition":
+		ddl, err := objectExportSQL(n.entry, d.nodeDialect(n), text)
+		if err != nil {
+			d.setToast("生成定义失败：" + err.Error())
+			return
+		}
+		d.copyWithToast(ddl, "已复制对象定义")
+		return
+	}
+	if command == "export-definition" && hasObjectMenu(n) && n.entry.Kind != browse.ExplorerTable {
+		ddl, err := objectExportSQL(n.entry, d.nodeDialect(n), text)
+		if err != nil {
+			d.setToast("无法生成可重放的定义：" + err.Error())
+			return
+		}
+		text = ddl
+	}
 	if command == "proc-clone" || command == "proc-move-draft" {
 		d.promptProcedureCopy(n, text, command == "proc-move-draft")
 		return
@@ -911,6 +935,8 @@ func (d *nativeWindow) explorerDoubleClickHit(h hitRegion, s *session) bool {
 	// 容器展开/折叠；表/视图预览；过程/函数查看源码。空态与有标签统一走这里。
 	if node.entry.Kind == browse.ExplorerProcedure {
 		d.openProcedureOnDoubleClick(target, node, keyDownAsync(0x12))
+	} else if hasObjectMenu(node) {
+		d.openPreferredTreeObject(target, node, keyDownAsync(0x12))
 	} else {
 		d.explorerOpenNode(target, node)
 	}
@@ -1017,10 +1043,14 @@ func (d *nativeWindow) explorerTreeKey(s *session, a action, key uintptr, showMe
 		d.promptProcedureRename(s, n)
 	case n.entry.Kind == browse.ExplorerProcedure && key == 0x2E:
 		d.promptDropObject(s, n, "drop-procedure")
-	case n.entry.Kind == browse.ExplorerProcedure && key == 0x74:
+	case hasObjectMenu(n) && key == 0x71 && (n.entry.Kind != browse.ExplorerTrigger || d.nodeDialect(n) != sqlident.MySQL):
+		d.promptObjectRename(n)
+	case hasObjectMenu(n) && key == 0x2E:
+		d.promptObjectOperation(n, "drop", "删除"+explorerKindLabel(n.entry.Kind))
+	case (hasObjectMenu(n) || n.entry.Kind == browse.ExplorerProcedure) && key == 0x74:
 		d.refreshNodeParent(n)
-	case n.entry.Kind == browse.ExplorerProcedure && key == 'C' && ctrlDown():
-		d.copyWithToast(n.entry.Name, "已复制存储过程名")
+	case (hasObjectMenu(n) || n.entry.Kind == browse.ExplorerProcedure) && key == 'C' && ctrlDown():
+		d.copyWithToast(n.entry.Name, "已复制名称")
 	case showMenu:
 		d.showExplorerMenu(s, n, a, nil)
 	case key == vkLeft:

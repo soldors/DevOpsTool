@@ -187,6 +187,23 @@ FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? AND ROUTINE_TYPE = ? A
 			out = append(out, e)
 		}
 		return out, core.Paging{Limit: len(out), Total: int64(len(out))}, nil
+	case browse.ExplorerTrigger:
+		rows, err := db.QueryContext(ctx, `SELECT TRIGGER_SCHEMA,TRIGGER_NAME,EVENT_OBJECT_SCHEMA,EVENT_OBJECT_TABLE
+			FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=? AND TRIGGER_NAME LIKE ? AND
+			(?='' OR EVENT_OBJECT_TABLE=?) ORDER BY TRIGGER_NAME`, database, likePrefix(req.Search), req.Parent.NameIfRelation(), req.Parent.NameIfRelation())
+		if err != nil {
+			return nil, core.Paging{}, classify(err, "mysql.explore.triggers", s)
+		}
+		defer rows.Close()
+		var all []browse.ExplorerEntry
+		for rows.Next() {
+			e := browse.ExplorerEntry{Kind: browse.ExplorerTrigger, Database: database, TriggerStatus: "始终启用"}
+			if err := rows.Scan(&e.Schema, &e.Name, &e.ParentSchema, &e.Parent); err != nil {
+				return nil, core.Paging{}, err
+			}
+			all = append(all, e)
+		}
+		return pageSlice(all, page), core.Paging{Limit: pageSize(page), Offset: page.Offset, Total: int64(len(all))}, rows.Err()
 	case browse.ExplorerColumn, browse.ExplorerIndex, browse.ExplorerConstraint:
 		return a.exploreColumns(ctx, db, req, database, s)
 	case browse.ExplorerDefinition:
@@ -275,8 +292,10 @@ func (a *Adapter) exploreDefinition(ctx context.Context, db *sql.DB, req browse.
 		kind = "PROCEDURE"
 	case browse.ExplorerFunction:
 		kind = "FUNCTION"
+	case browse.ExplorerTrigger:
+		kind = "TRIGGER"
 	}
-	var name, ddl string
+	var ddl string
 	q := fmt.Sprintf("SHOW CREATE %s `%s`.`%s`", kind, strings.ReplaceAll(database, "`", "``"), strings.ReplaceAll(e.Name, "`", "``"))
 	rows, err := db.QueryContext(ctx, q)
 	if err != nil {
@@ -298,21 +317,20 @@ func (a *Adapter) exploreDefinition(ctx context.Context, db *sql.DB, req browse.
 	if err := rows.Scan(ptrs...); err != nil {
 		return nil, core.Paging{}, classify(err, "mysql.definition", s)
 	}
-	if len(vals) > 0 {
-		if s, ok := vals[0].(string); ok {
-			name = s
+	for i, col := range cols {
+		if !strings.EqualFold(col, "Create "+kind) && !(kind == "TRIGGER" && strings.EqualFold(col, "SQL Original Statement")) {
+			continue
 		}
-	}
-	if len(vals) > 1 {
-		switch v := vals[len(vals)-1].(type) {
+		switch value := vals[i].(type) {
 		case string:
-			ddl = v
+			ddl = value
 		case []byte:
-			ddl = string(v)
+			ddl = string(value)
 		}
+		break
 	}
 	if ddl == "" {
-		return nil, core.Paging{}, core.NewError(core.ErrPermission, "mysql.definition", "无法读取对象定义："+name, nil)
+		return nil, core.Paging{}, core.NewError(core.ErrPermission, "mysql.definition", "无法读取对象定义："+e.Name, nil)
 	}
 	e.Detail = ddl
 	return []browse.ExplorerEntry{e}, core.Paging{Limit: 1, Total: 1}, nil

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -229,6 +230,36 @@ func writeRelationExportRows(file *os.File, entry browse.ExplorerEntry, opts tab
 		}
 		return count, err
 	}
+	if opts.Format == "json" {
+		columns, err := json.Marshal(header)
+		if err != nil {
+			return 0, err
+		}
+		if _, err := fmt.Fprintf(file, "{\"columns\":%s,\"rows\":[", columns); err != nil {
+			return 0, err
+		}
+		first := true
+		enc := json.NewEncoder(file)
+		count, err := stream(func(_ []string, row core.Row) error {
+			values := make([]any, len(row))
+			for i, cell := range row {
+				if cell.Value != nil {
+					values[i] = cell.Text
+				}
+			}
+			if !first {
+				if _, err := file.WriteString(","); err != nil {
+					return err
+				}
+			}
+			first = false
+			return enc.Encode(values)
+		})
+		if err == nil {
+			_, err = file.WriteString("]}\n")
+		}
+		return count, err
+	}
 	if opts.Format != "insert" || entry.Kind == browse.ExplorerView {
 		return 0, fmt.Errorf("不支持的导出格式")
 	}
@@ -289,7 +320,7 @@ func (d *nativeWindow) paintExportDialog(dc uintptr, r wapi.RECT, p nativePainte
 	p.textLeft(dc, box(px(24), px(48), r.Right-px(48), px(20)), p.status, pal.Text3, m.subtitle)
 	m.searchRects = m.searchRects[:0]
 	// 格式胶囊
-	formats := []struct{ key, label string }{{"csv", "CSV"}, {"xlsx", "Excel (.xlsx)"}}
+	formats := []struct{ key, label string }{{"csv", "CSV"}, {"xlsx", "Excel (.xlsx)"}, {"json", "JSON"}}
 	if m.exportNode.entry.Kind != browse.ExplorerView {
 		formats = append(formats, struct{ key, label string }{"insert", "INSERT SQL"})
 	}
@@ -340,7 +371,7 @@ func (d *nativeWindow) paintExportDialog(dc uintptr, r wapi.RECT, p nativePainte
 	} else if m.exportFormat == "xlsx" {
 		row("工作表：" + m.exportNode.entry.Name)
 		row("首行冻结加粗：是")
-	} else {
+	} else if m.exportFormat == "insert" {
 		row("目标方言：" + strings.ToUpper(m.exportDialect))
 		row(fmt.Sprintf("每批合并行数：%d", m.exportBatch))
 	}
@@ -388,9 +419,9 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 	if idx < 0 {
 		return
 	}
-	formatCount := 3
+	formatCount := 4
 	if m.exportNode.entry.Kind == browse.ExplorerView {
-		formatCount = 2
+		formatCount = 3
 	}
 	if idx < formatCount {
 		switch idx {
@@ -399,6 +430,8 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 		case 1:
 			m.exportFormat = "xlsx"
 		case 2:
+			m.exportFormat = "json"
+		case 3:
 			m.exportFormat = "insert"
 		}
 		invalidatePopup(m.hwnd, nil)
@@ -430,7 +463,7 @@ func (d *nativeWindow) handleExportDialogClick(x, y int32) {
 		case 3:
 			m.exportCSVNull = !m.exportCSVNull
 		}
-	case "xlsx":
+	case "xlsx", "json":
 		if opt == 0 {
 			for i, v := range limitCycle {
 				if v == m.exportLimit {
@@ -480,6 +513,8 @@ func (d *nativeWindow) startExportDialog() {
 	switch m.exportFormat {
 	case "xlsx":
 		ext = ".xlsx"
+	case "json":
+		ext = ".json"
 	case "insert":
 		ext = ".sql"
 	}

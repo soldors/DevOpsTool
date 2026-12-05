@@ -36,6 +36,7 @@ type gridEditState struct {
 	runID               string
 	result              *resultSnapshot
 	object              browse.ObjectRef
+	expectedOID         uint32
 	credentials         [sha256.Size]byte
 	revision            uint64
 	columns             []browse.ColumnDetail
@@ -48,6 +49,42 @@ type gridEditState struct {
 
 type gridUpdateBackend interface {
 	CommitGridUpdates(context.Context, core.Target, core.Secrets, []core.CheckedUpdate) error
+}
+
+// openEditableObjectRows reuses the checked result-grid commit flow for a
+// table selected from the catalog.
+func (d *nativeWindow) openEditableObjectRows(n *explorerNode) {
+	target, ok := d.nodeReadTarget(n)
+	if !ok {
+		d.setToast("连接不可用")
+		return
+	}
+	if _, ok := d.live.adapterFor(target.Driver).(gridUpdateBackend); !ok {
+		d.setToast("当前驱动不支持此表的结果编辑")
+		return
+	}
+	query := sqlident.PreviewSQL(string(target.Driver), n.entry.Schema, n.entry.Name, gridUpdateLimit)
+	owner := d.app.currentSession()
+	s := d.newExplorerQuerySchema(n.asset, target.Database, n.entry.Schema, "[编辑] "+n.entry.Name, query)
+	if owner != nil && owner.assetID == s.assetID && owner.queryDatabase == s.queryDatabase {
+		s.readOnlyOverride = owner.readOnlyOverride
+	}
+	liveTarget, ok := d.liveSQLTarget(s)
+	if !ok || liveTarget.ReadOnly {
+		d.setToast(policyDeniedMessage(d.readOnlyPolicyForSession(s)))
+		return
+	}
+	d.beginSQLHistory(s, query)
+	d.submitLiveQuery(s, query)
+	if s.runID == "" {
+		s.runSQL, s.runStartedAt = "", time.Time{}
+		return
+	}
+	s.view.resultTab = resultTabResults
+	s.gridEdit = &gridEditState{
+		selectSQL: sqltext.EditSelect{Query: query, Schema: n.entry.Schema, Table: n.entry.Name},
+		target:    liveTarget, runID: s.runID, expectedOID: n.entry.OID, changes: make(map[gridEditCell]gridEditValue),
+	}
 }
 
 // beginGridEditQuery intercepts the explicit edit suffix before SQL execution.
@@ -145,6 +182,9 @@ func (edit *gridEditState) bindColumns(columns []browse.ColumnDetail) error {
 	if len(columns) == 0 || columns[0].Object.Kind != browse.ObjectTable || columns[0].Object.OID == 0 {
 		return fmt.Errorf("只支持能确认身份的基础表")
 	}
+	if edit.expectedOID != 0 && columns[0].Object.OID != edit.expectedOID {
+		return fmt.Errorf("表的目录身份已变化，请刷新后重新打开编辑")
+	}
 	meta := make(map[string]browse.ColumnDetail, len(columns))
 	for _, col := range columns {
 		if col.Object != columns[0].Object {
@@ -240,7 +280,7 @@ func gridEditType(typ string) string {
 	switch strings.TrimSpace(typ) {
 	case "int", "bigint", "smallint", "tinyint", "number", "integer":
 		return "int"
-	case "varchar", "nvarchar", "char", "nchar", "varchar2", "nvarchar2":
+	case "varchar", "nvarchar", "char", "nchar", "varchar2", "nvarchar2", "text", "character varying":
 		return "text"
 	default:
 		return ""
@@ -306,6 +346,7 @@ func (edit *gridEditState) statements() ([]core.CheckedUpdate, error) {
 	}
 	sort.Ints(ordered)
 	oracle := edit.target.Driver == core.DriverOracle
+	postgres := edit.target.Driver == core.DriverPostgres
 	dialect := string(edit.target.Driver)
 	table := sqlident.QuoteQualified(dialect, edit.object.Schema, edit.object.Relation)
 	updates := make([]core.CheckedUpdate, 0, len(rows))
@@ -318,6 +359,10 @@ func (edit *gridEditState) statements() ([]core.CheckedUpdate, error) {
 			if oracle {
 				stmt.Args = append(stmt.Args, value)
 				return ":" + n
+			}
+			if postgres {
+				stmt.Args = append(stmt.Args, value)
+				return "$" + n
 			}
 			stmt.Args = append(stmt.Args, sql.Named("p"+n, value))
 			return "@p" + n
@@ -339,6 +384,8 @@ func (edit *gridEditState) statements() ([]core.CheckedUpdate, error) {
 				guards = append(guards, name+" IS NULL")
 			case gridEditType(col.TypeName) == "text" && oracle:
 				guards = append(guards, "UTL_RAW.CAST_TO_RAW("+name+") = UTL_RAW.CAST_TO_RAW("+bind(val)+")")
+			case gridEditType(col.TypeName) == "text" && postgres:
+				guards = append(guards, "pg_catalog.convert_to("+name+"::text,'UTF8') = pg_catalog.convert_to("+bind(val)+"::text,'UTF8')")
 			case gridEditType(col.TypeName) == "text":
 				arg := bind(val)
 				left, right := "CONVERT(nvarchar(max), "+name+")", "CONVERT(nvarchar(max), "+arg+")"
@@ -369,15 +416,17 @@ func (edit *gridEditState) statements() ([]core.CheckedUpdate, error) {
 		}
 		if oracle {
 			guards = append(guards, "EXISTS (SELECT 1 FROM ALL_OBJECTS WHERE OWNER = "+bind(edit.object.Schema)+" AND OBJECT_NAME = "+bind(edit.object.Relation)+" AND OBJECT_TYPE = 'TABLE' AND OBJECT_ID = "+bind(int64(edit.object.OID))+")")
+		} else if postgres {
+			guards = append(guards, "pg_catalog.to_regclass("+bind(table)+") = "+bind(edit.object.OID)+"::oid")
 		} else {
 			guards = append(guards, "OBJECT_ID("+bind(table)+", 'U') = "+bind(int64(edit.object.OID)))
 		}
 		stmt.SQL = "UPDATE " + table + " SET " + strings.Join(setters, ", ")
-		if !oracle {
+		if !oracle && !postgres {
 			stmt.SQL += " OUTPUT 1 INTO @ops_grid_rows"
 		}
 		stmt.SQL += " WHERE " + strings.Join(guards, " AND ")
-		if !oracle {
+		if !oracle && !postgres {
 			stmt.SQL = "DECLARE @ops_grid_rows TABLE (matched bit); " + stmt.SQL +
 				"; SELECT COUNT_BIG(*) AS OpsToolCheckedRows FROM @ops_grid_rows;"
 		}
@@ -474,7 +523,7 @@ func (d *nativeWindow) commitGridEditConfirmed(s *session, confirm func(string) 
 					d.beginSQLHistory(s, edit.selectSQL.Query)
 					d.submitLiveQuery(s, edit.selectSQL.Query)
 					if s.runID != "" {
-						s.gridEdit = &gridEditState{selectSQL: edit.selectSQL, target: target, runID: s.runID, changes: make(map[gridEditCell]gridEditValue)}
+						s.gridEdit = &gridEditState{selectSQL: edit.selectSQL, target: target, runID: s.runID, expectedOID: edit.object.OID, changes: make(map[gridEditCell]gridEditValue)}
 					}
 				}
 				d.setToast(fmt.Sprintf("已提交 %d 行修改", len(updates)))

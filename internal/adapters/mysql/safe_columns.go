@@ -4,6 +4,7 @@ package mysql
 
 import (
 	"context"
+	"strings"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
@@ -20,7 +21,7 @@ func (a *Adapter) SafeTableColumns(ctx context.Context, t core.Target, s core.Se
 	const q = `
 SELECT c.COLUMN_NAME, c.DATA_TYPE, (c.IS_NULLABLE='YES'),
   CASE WHEN k.COLUMN_NAME IS NULL THEN 0 ELSE 1 END AS is_pk,
-  c.ORDINAL_POSITION
+  c.ORDINAL_POSITION, COALESCE(c.COLUMN_DEFAULT,''), c.EXTRA
 FROM information_schema.COLUMNS c
 LEFT JOIN information_schema.KEY_COLUMN_USAGE k
   ON k.TABLE_SCHEMA=c.TABLE_SCHEMA AND k.TABLE_NAME=c.TABLE_NAME AND k.COLUMN_NAME=c.COLUMN_NAME AND k.CONSTRAINT_NAME='PRIMARY'
@@ -33,14 +34,15 @@ ORDER BY c.ORDINAL_POSITION`
 	defer rows.Close()
 	var out []browse.ColumnDetail
 	for rows.Next() {
-		var name, typ string
+		var name, typ, def, extra string
 		var nullable, isPK bool
 		var pos int
-		if err := rows.Scan(&name, &typ, &nullable, &isPK, &pos); err != nil {
+		if err := rows.Scan(&name, &typ, &nullable, &isPK, &pos, &def, &extra); err != nil {
 			return nil, err
 		}
 		out = append(out, browse.ColumnDetail{ColumnInfo: core.ColumnInfo{Name: name, TypeName: typ,
-			Nullable: nullable, Position: pos, Schema: schema, Table: table},
+			Nullable: nullable, Position: pos, Schema: schema, Table: table, Default: def},
+			PrimaryKey: isPK, Generated: strings.Contains(extra, "auto_increment") || strings.Contains(extra, "GENERATED") && !strings.Contains(extra, "DEFAULT_GENERATED"),
 			Object: browse.ObjectRef{AssetID: t.AssetID, Driver: t.Driver, Database: t.Database, Schema: schema, Relation: table}})
 	}
 	return out, rows.Err()

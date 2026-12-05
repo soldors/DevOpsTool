@@ -39,6 +39,14 @@ type ExplorerEntry struct {
 	Signature, Detail, Comment     string
 }
 
+func (e ExplorerEntry) NameIfRelation() string {
+	switch e.Kind {
+	case ExplorerTable, ExplorerView, ExplorerPartition:
+		return e.Name
+	}
+	return ""
+}
+
 func (e ExplorerEntry) Key(asset core.AssetID) string {
 	return identityKey("explorer", string(asset), string(e.Kind), e.Database, e.Schema, e.Name, e.Parent, strconv.FormatUint(uint64(e.OID), 10))
 }

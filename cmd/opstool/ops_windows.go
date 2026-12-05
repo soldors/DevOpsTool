@@ -99,6 +99,10 @@ func (d *nativeWindow) runCurrent() {
 			start = end
 		}
 	}
+	if s.objectSource != nil {
+		d.applyObjectSource(s, sqlText)
+		return
+	}
 	if s.procedureSource != nil {
 		d.applyProcedureSource(s, sqlText)
 		return

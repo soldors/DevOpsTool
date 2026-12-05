@@ -64,6 +64,7 @@ func TestExplorerContextLivePostgres(t *testing.T) {
 	execSQL("CREATE PROCEDURE source.probe_proc(IN x integer, OUT y integer) LANGUAGE plpgsql AS $$ BEGIN y := x + 1; END; $$; " +
 		"CREATE PROCEDURE source.probe_proc(IN x text, OUT y text) LANGUAGE plpgsql AS $$ BEGIN y := x || ' other'; END; $$;")
 	verifyLivePostgresProcedure(t, target, secrets)
+	verifyLiveObjectMenus(t, postgres.New(), target, secrets, execSQL)
 	// This fixture has no external schema dependencies. Repoint the generated script to an empty schema.
 	replay := strings.ReplaceAll(strings.ReplaceAll(script, "\"source\".", "\"replay\"."), "source.", "replay.")
 	path := filepath.Join(t.TempDir(), "replay.sql")
@@ -229,6 +230,7 @@ func TestExplorerContextLiveLocalDB(t *testing.T) {
 	script := verifyLiveExplorerContext(t, reader, target, secrets, sqlident.MSSQL, 4)
 	execSQL(name, "CREATE PROC [source].[probe_proc] @offset int AS SELECT id+@offset AS answer FROM [source].first_table;\nGO\nCREATE PROC [source].[probe_caller] AS EXEC [source].[probe_proc] 1;")
 	testLiveProcedureMenu(t, reader, target, secrets, execSQL)
+	verifyLiveObjectMenus(t, reader, target, secrets, func(sql string) { execSQL(name, sql) })
 	// Constraint names are schema-scoped. Replace every qualification in the isolated replay.
 	replay := strings.ReplaceAll(script, "[source].", "[replay].")
 	execSQL(name, replay)

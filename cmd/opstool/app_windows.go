@@ -250,6 +250,7 @@ type session struct {
 	definitionReadOnly bool
 	routine            *routineDraft
 	procedureSource    *procedureSourceState
+	objectSource       *objectSourceState
 	// editTable 非空表示本标签是「编辑数据」页（不可变绑定 + 只读降级状态）。
 	editTable     *editTableState
 	runRoutineKey string

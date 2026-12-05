@@ -98,7 +98,7 @@ func (d *nativeWindow) runMaintenance(n *explorerNode, title, sql string, execut
 	}
 }
 
-type maintenanceRun struct{ runID, title, refresh string }
+type maintenanceRun struct{ runID, title, refresh, reloadDefinition string }
 
 func (d *nativeWindow) finishMaintenance(s *session, e runEvent) {
 	run := s.maintenance
@@ -109,8 +109,11 @@ func (d *nativeWindow) finishMaintenance(s *session, e runEvent) {
 	if e.status != statusDone {
 		return
 	}
-	if node := s.explorer.nodes[run.refresh]; node != nil && node.request.Kind != "" && d.hasSQLExplorer() {
-		d.loadExplorer(s, node, 0, "")
+	if node := s.explorer.nodes[run.refresh]; node != nil && d.hasSQLExplorer() {
+		d.refreshExplorerNode(s, node)
+	}
+	if node := s.explorer.nodes[run.reloadDefinition]; node != nil && s.objectSource != nil {
+		d.loadExplorer(s, node, 0, "object-source-reload")
 	}
 	d.setToast(run.title + "成功")
 }
@@ -134,16 +137,21 @@ func (d *nativeWindow) promptCloneTable(s *session, n *explorerNode) {
 	}
 	dialect := d.nodeDialect(n)
 	defaultName := n.entry.Name + "_bak_" + time.Now().Format("20060102")
-	preview := strings.Join(sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, defaultName, true), "\n")
+	node := *n
+	target, valid := d.nodeReadTarget(&node)
+	preview := "副本使用新表名。按方言复制表结构或数据，不复制源表的全部约束和触发器。"
 	d.showModal(modalInput, "复制 / 备份表", d.nodeContextLabel(n)+" · 源表 "+n.entry.Name,
 		defaultName, "同时复制表数据", true, preview, "", "立即执行", func(value string, checked bool) {
 			name := strings.TrimSpace(value)
-			if name == "" {
-				d.setToast("请输入新表名")
+			if !browse.ValidObjectName(dialect, name) || name == node.entry.Name {
+				d.setToast("请输入不同的有效表名")
 				return
 			}
-			sqls := sqlident.CloneTableSQL(dialect, n.entry.Schema, n.entry.Name, name, checked)
-			d.runMaintenance(n, "备份 "+name, strings.Join(sqls, "\n"), true)
+			if !valid {
+				d.setToast("连接不可用")
+				return
+			}
+			d.startObjectAction(nil, &node, target, "复制表", browse.ObjectAction{Verb: "clone", Name: name, WithData: checked})
 		})
 	if d.modal.open {
 		d.modal.altLabel = "仅生成 SQL"
@@ -158,76 +166,30 @@ func (d *nativeWindow) promptCloneTable(s *session, n *explorerNode) {
 	}
 }
 
-func (d *nativeWindow) promptRenameTable(s *session, n *explorerNode) {
-	if n == nil {
-		return
-	}
-	dialect := d.nodeDialect(n)
-	preview := sqlident.RenameSQL(dialect, n.entry.Schema, n.entry.Name, n.entry.Name)
-	d.showModal(modalInput, "重命名表", d.nodeContextLabel(n)+" · 当前表 "+n.entry.Name,
-		n.entry.Name, "", false, preview, "", "执行重命名", func(value string, _ bool) {
-			name := strings.TrimSpace(value)
-			if name == "" || name == n.entry.Name {
-				d.setToast("请输入新的表名")
-				return
-			}
-			d.runMaintenance(n, "重命名 "+n.entry.Name, sqlident.RenameSQL(dialect, n.entry.Schema, n.entry.Name, name), true)
-		})
-}
-
-func (d *nativeWindow) promptTruncateTable(s *session, n *explorerNode) {
-	if n == nil {
-		return
-	}
-	dialect := d.nodeDialect(n)
-	sql := sqlident.TruncateSQL(dialect, n.entry.Schema, n.entry.Name)
-	d.showModal(modalStrong, "清空表数据 (TRUNCATE)", d.nodeContextLabel(n)+" · "+n.entry.Name,
-		"", "", false, sql, n.entry.Name, "清空数据", func(_ string, _ bool) {
-			d.runMaintenance(n, "清空 "+n.entry.Name, sql, true)
-		})
-}
-
 func (d *nativeWindow) promptDropObject(s *session, n *explorerNode, kind string) {
 	if n == nil {
 		return
 	}
-	dialect := d.nodeDialect(n)
-	objectKind := "table"
-	title := "删除表 (DROP)"
-	switch kind {
-	case "drop-view":
-		objectKind, title = "view", "删除视图 (DROP)"
-	case "drop-procedure":
-		if procSummaryFromNode(n.entry, dialect).Package != "" {
-			d.setToast("请在包定义中移除包内过程")
-			d.loadExplorer(s, n, 0, "read-definition")
-			return
-		}
-		objectKind, title = "procedure", "删除存储过程 (DROP)"
-	case "drop-function":
-		objectKind, title = "function", "删除函数 (DROP)"
-	case "drop-trigger":
-		objectKind, title = "trigger", "删除触发器 (DROP)"
+	if kind != "drop-procedure" {
+		d.promptObjectOperation(n, "drop", "删除"+explorerKindLabel(n.entry.Kind))
+		return
 	}
-	sql := sqlident.DropSQL(dialect, objectKind, n.entry.Schema, n.entry.Name)
+	dialect := d.nodeDialect(n)
+	if procSummaryFromNode(n.entry, dialect).Package != "" {
+		d.setToast("请在包定义中移除包内过程")
+		d.loadExplorer(s, n, 0, "read-definition")
+		return
+	}
+	title := "删除存储过程 (DROP)"
+	sql := sqlident.DropSQL(dialect, "procedure", n.entry.Schema, n.entry.Name)
 	if dialect == sqlident.Postgres {
-		switch objectKind {
-		case "function", "procedure":
-			sql = "DROP " + strings.ToUpper(objectKind) + " " + sqlident.QuoteQualified(dialect, n.entry.Schema, n.entry.Name) + "(" + n.entry.Signature + ");"
-		case "trigger":
-			if n.entry.Parent == "" {
-				d.setToast("无法确认触发器所属关系")
-				return
-			}
-			sql = "DROP TRIGGER " + sqlident.QuoteIdent(dialect, n.entry.Name) + " ON " +
-				sqlident.QuoteQualified(dialect, firstNonEmpty(n.entry.ParentSchema, n.entry.Schema), n.entry.Parent) + ";"
-		}
+		sql = "DROP PROCEDURE " + sqlident.QuoteQualified(dialect, n.entry.Schema, n.entry.Name) + "(" + n.entry.Signature + ");"
 	}
 	node := *n
 	target, valid := d.nodeReadTarget(&node)
 	d.showModal(modalStrong, title, d.nodeContextLabel(&node)+" · "+node.entry.Name,
 		"", "", false, sql, node.entry.Name, "删除", func(_ string, _ bool) {
-			if objectKind == "procedure" && (dialect == sqlident.MSSQL || dialect == sqlident.Postgres) {
+			if dialect == sqlident.MSSQL || dialect == sqlident.Postgres {
 				current, ok := d.nodeReadTarget(&node)
 				if !valid || !ok || current != target {
 					d.setToast("连接已变化，请重新打开菜单")

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"time"
@@ -31,8 +32,36 @@ WHERE fk.contype='f' AND edge.source_id=%d
 ORDER BY edge.direction,n.nspname,c.relname,fk.conname`, oid)
 }
 
+func scopedForeignKeyRelationsSQL(dialect string, e browse.ExplorerEntry) string {
+	switch dialect {
+	case sqlident.MySQL:
+		encode := func(s string) string { return "CONVERT(0x" + hex.EncodeToString([]byte(s)) + " USING utf8mb4)" }
+		schema, name := encode(e.Schema), encode(e.Name)
+		return "SELECT DISTINCT 'out',REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,0,CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE " +
+			"WHERE TABLE_SCHEMA=" + schema + " AND TABLE_NAME=" + name + " AND REFERENCED_TABLE_NAME IS NOT NULL " +
+			"UNION SELECT DISTINCT 'in',TABLE_SCHEMA,TABLE_NAME,0,CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE " +
+			"WHERE REFERENCED_TABLE_SCHEMA=" + schema + " AND REFERENCED_TABLE_NAME=" + name
+	case sqlident.Oracle:
+		schema, name := sqlident.EscapeLiteral(e.Schema), sqlident.EscapeLiteral(e.Name)
+		return fmt.Sprintf(`SELECT 'out', par.owner,par.table_name,o.object_id,fk.constraint_name
+			FROM ALL_CONSTRAINTS fk JOIN ALL_CONSTRAINTS par ON par.owner=fk.r_owner AND par.constraint_name=fk.r_constraint_name
+			JOIN ALL_OBJECTS o ON o.owner=par.owner AND o.object_name=par.table_name AND o.object_type='TABLE'
+			WHERE fk.constraint_type='R' AND fk.owner='%s' AND fk.table_name='%s'
+			UNION ALL
+			SELECT 'in',fk.owner,fk.table_name,o.object_id,fk.constraint_name
+			FROM ALL_CONSTRAINTS fk JOIN ALL_CONSTRAINTS par ON par.owner=fk.r_owner AND par.constraint_name=fk.r_constraint_name
+			JOIN ALL_OBJECTS o ON o.owner=fk.owner AND o.object_name=fk.table_name AND o.object_type='TABLE'
+			WHERE fk.constraint_type='R' AND par.owner='%s' AND par.table_name='%s'`, schema, name, schema, name)
+	default:
+		if e.OID != 0 {
+			return foreignKeyRelationsSQL(dialect, e.OID)
+		}
+		return ""
+	}
+}
+
 func (d *nativeWindow) fetchForeignKeyRelations(s *session, n *explorerNode) {
-	if !d.hasSQLExplorer() || n.entry.OID == 0 {
+	if !d.hasSQLExplorer() {
 		d.setToast("无法读取外键关系，请连接并刷新对象目录")
 		return
 	}
@@ -51,16 +80,23 @@ func (d *nativeWindow) fetchForeignKeyRelations(s *session, n *explorerNode) {
 	d.relayout()
 	d.invalidate()
 	node, dialect := *n, sqlident.Normalize(string(target.Driver))
+	query := scopedForeignKeyRelationsSQL(dialect, node.entry)
+	if query == "" {
+		d.deps.Loading = false
+		d.deps.Message = "缺少当前表的目录身份，请刷新对象目录"
+		d.invalidate()
+		return
+	}
 	ctx, cancel := context.WithTimeout(d.live.ctx, 25*time.Second)
 	go func() {
 		defer cancel()
 		var inbound, outbound []dependencyRow
-		err := live.streamCatalogRows(ctx, target, foreignKeyRelationsSQL(dialect, node.entry.OID), func(_ []string, row []string) error {
+		err := live.streamCatalogRows(ctx, target, query, func(_ []string, row []string) error {
 			if len(row) != 5 {
 				return fmt.Errorf("外键目录没有返回完整身份")
 			}
 			id, err := strconv.ParseUint(row[3], 10, 32)
-			if err != nil || id == 0 {
+			if err != nil || id == 0 && dialect != sqlident.MySQL {
 				return fmt.Errorf("无法读取关联表身份")
 			}
 			e := browse.ExplorerEntry{Database: node.entry.Database, Schema: row[1], Name: row[2], OID: uint32(id)}
@@ -73,7 +109,7 @@ func (d *nativeWindow) fetchForeignKeyRelations(s *session, n *explorerNode) {
 			return nil
 		})
 		d.postToUI(func() {
-			if d.app.currentSession() != s || !d.deps.Active || d.deps.epoch != epoch {
+			if d.visibleExplorerSession() != s || !d.deps.Active || d.deps.epoch != epoch {
 				return
 			}
 			d.deps.Loading = false
@@ -107,5 +143,5 @@ func (d *nativeWindow) openForeignKeyRelation(side string, index int) {
 		return
 	}
 	e := rows[index].Relation
-	d.locateCatalogRelation(d.app.currentSession(), d.deps.AssetID, e.Database, e.Schema, e.Name, e.OID)
+	d.locateCatalogRelation(d.visibleExplorerSession(), d.deps.AssetID, e.Database, e.Schema, e.Name, e.OID)
 }

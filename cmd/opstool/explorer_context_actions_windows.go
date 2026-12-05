@@ -107,7 +107,7 @@ func (d *nativeWindow) promptTableGroupFilter(s *session, n *explorerNode) {
 
 func (d *nativeWindow) locateTriggerParent(s *session, n *explorerNode) {
 	e := n.entry
-	if e.Parent == "" || e.ParentOID == 0 {
+	if e.Parent == "" {
 		d.setToast("目录未提供触发器所属关系的身份")
 		return
 	}
@@ -126,7 +126,7 @@ func (d *nativeWindow) locateCatalogRelation(s *session, asset, database, schema
 	driver := d.searchDriver(asset)
 	for _, n := range s.explorer.nodes {
 		e := n.entry
-		if n.asset == asset && explorerIsRelation(n) && e.OID == oid && oid != 0 &&
+		if n.asset == asset && explorerIsRelation(n) && (oid == 0 || e.OID == oid) &&
 			searchScopeEqual(driver, database, e.Database) && searchScopeEqual(driver, schema, e.Schema) &&
 			searchTextEqual(driver, name, e.Name) && n.parent != "" && n.parent != explorerSearchID {
 			for parent := s.explorer.nodes[n.parent]; parent != nil; parent = s.explorer.nodes[parent.parent] {

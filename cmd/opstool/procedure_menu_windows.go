@@ -26,13 +26,22 @@ func (d *nativeWindow) procedurePreference(n *explorerNode) procedurePreference 
 	return d.procedurePrefs[procedurePreferenceKey(n)]
 }
 
+func (d *nativeWindow) saveExplorerPreference(n *explorerNode, pref procedurePreference) {
+	if d.procedurePrefs == nil {
+		d.procedurePrefs = make(map[string]procedurePreference)
+	}
+	d.procedurePrefs[procedurePreferenceKey(n)] = pref
+	d.saveUIConfig()
+	d.invalidate()
+}
+
 func (d *nativeWindow) procedureChildren(s *session, n *explorerNode) []string {
 	if len(d.procedurePrefs) == 0 {
 		return n.children
 	}
 	pinned := func(key string) bool {
 		child := s.explorer.nodes[key]
-		return child != nil && child.entry.Kind == browse.ExplorerProcedure && d.procedurePreference(child).Pinned
+		return child != nil && (child.entry.Kind == browse.ExplorerProcedure || hasObjectMenu(child)) && d.procedurePreference(child).Pinned
 	}
 	var ordered []string
 	for _, key := range n.children {
@@ -81,18 +90,13 @@ func (d *nativeWindow) handleProcedureMenu(s *session, n *explorerNode, kind str
 	case "proc-rename":
 		d.promptProcedureRename(s, n)
 	case "proc-pin", "proc-open-source", "proc-open-ddl", "proc-open-exec":
-		if d.procedurePrefs == nil {
-			d.procedurePrefs = make(map[string]procedurePreference)
-		}
 		pref := d.procedurePreference(n)
 		if kind == "proc-pin" {
 			pref.Pinned = !pref.Pinned
 		} else {
 			pref.Open = strings.TrimPrefix(kind, "proc-open-")
 		}
-		d.procedurePrefs[procedurePreferenceKey(n)] = pref
-		d.saveUIConfig()
-		d.invalidate()
+		d.saveExplorerPreference(n, pref)
 	case "proc-gen-create":
 		d.copyWithToast(sqlident.CreateRoutineTemplateSQL(dialect, "procedure", n.entry.Schema, n.entry.Name), "已复制 CREATE 模板")
 	case "proc-gen-drop":

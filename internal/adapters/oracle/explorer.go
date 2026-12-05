@@ -188,6 +188,27 @@ WHERE OWNER=:1 AND OBJECT_TYPE=:2 AND OBJECT_NAME LIKE :3 ORDER BY OBJECT_NAME`,
 			out = append(out, e)
 		}
 		return out, core.Paging{Limit: len(out), Total: int64(len(out))}, nil
+	case browse.ExplorerTrigger:
+		parent := req.Parent.NameIfRelation()
+		rows, err := db.QueryContext(ctx, `SELECT g.OWNER,g.TRIGGER_NAME,g.TABLE_OWNER,g.TABLE_NAME,g.STATUS,o.OBJECT_ID,
+			COALESCE(p.OBJECT_ID,0) FROM ALL_TRIGGERS g JOIN ALL_OBJECTS o ON
+			o.OWNER=g.OWNER AND o.OBJECT_NAME=g.TRIGGER_NAME AND o.OBJECT_TYPE='TRIGGER'
+			LEFT JOIN ALL_OBJECTS p ON p.OWNER=g.TABLE_OWNER AND p.OBJECT_NAME=g.TABLE_NAME AND p.OBJECT_TYPE=g.BASE_OBJECT_TYPE
+			WHERE g.OWNER=:1 AND g.TRIGGER_NAME LIKE :2 AND g.TABLE_NAME IS NOT NULL AND (:3 IS NULL OR g.TABLE_NAME=:4)
+			ORDER BY g.TRIGGER_NAME`, owner, likePrefix(req.Search), parent, parent)
+		if err != nil {
+			return nil, core.Paging{}, classify(err, "oracle.explore.triggers", s)
+		}
+		defer rows.Close()
+		var all []browse.ExplorerEntry
+		for rows.Next() {
+			e := browse.ExplorerEntry{Kind: browse.ExplorerTrigger, Database: t.Database}
+			if err := rows.Scan(&e.Schema, &e.Name, &e.ParentSchema, &e.Parent, &e.TriggerStatus, &e.OID, &e.ParentOID); err != nil {
+				return nil, core.Paging{}, err
+			}
+			all = append(all, e)
+		}
+		return pageSlice(all, page), core.Paging{Limit: page.Limit, Offset: page.Offset, Total: int64(len(all))}, rows.Err()
 	case browse.ExplorerColumn, browse.ExplorerIndex, browse.ExplorerConstraint:
 		return a.exploreColumns(ctx, db, req, owner, t, s)
 	case browse.ExplorerDefinition:
@@ -265,6 +286,11 @@ func (a *Adapter) exploreDefinition(ctx context.Context, db *sql.DB, req browse.
 	switch e.Kind {
 	case browse.ExplorerView:
 		typ = "VIEW"
+		if e.RelationKind == browse.ObjectMaterializedView {
+			typ = "MATERIALIZED_VIEW"
+		}
+	case browse.ExplorerTrigger:
+		typ = "TRIGGER"
 	case browse.ExplorerProcedure:
 		typ = "PROCEDURE"
 	case browse.ExplorerFunction:

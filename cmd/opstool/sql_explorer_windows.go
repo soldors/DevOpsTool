@@ -371,8 +371,13 @@ func (d *nativeWindow) onExplorerBrowse(s *session, ev core.Event) bool {
 		return true
 	}
 	if load.command != "" {
-		if d.visibleExplorerSession() == s && d.app.module == moduleSQL &&
-			!d.connPicker.open && !d.queryClosePrompt && len(result.Entries) == 1 && result.Entries[0].Key(core.AssetID(n.asset)) == n.entry.Key(core.AssetID(n.asset)) {
+		valid := len(result.Entries) == 1 && result.Entries[0].Key(core.AssetID(n.asset)) == n.entry.Key(core.AssetID(n.asset))
+		if valid && load.command == "object-source-reload" {
+			if state := s.objectSource; state != nil && state.node.id == n.id {
+				state.original = result.Entries[0].Detail
+			}
+		} else if valid && d.visibleExplorerSession() == s && d.app.module == moduleSQL &&
+			!d.connPicker.open && !d.queryClosePrompt {
 			d.consumeExplorerDefinition(n, result.Entries[0].Detail, load.command)
 		}
 		return true

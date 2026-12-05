@@ -78,6 +78,14 @@ func (d *nativeWindow) generateCallWithParams(n *explorerNode) {
 }
 
 func (d *nativeWindow) generateTypedRoutineCall(n *explorerNode, copySQL bool) {
+	mode := "draft"
+	if copySQL {
+		mode = "copy"
+	}
+	d.loadRoutineInvocation(n, mode)
+}
+
+func (d *nativeWindow) loadRoutineInvocation(n *explorerNode, mode string) {
 	if n == nil {
 		return
 	}
@@ -93,7 +101,11 @@ func (d *nativeWindow) generateTypedRoutineCall(n *explorerNode, copySQL bool) {
 	}
 	dialect := sqlident.Normalize(string(target.Driver))
 	// OID 缺失（部分方言/手工刷新节点）时不能静默返回：退化为无参模板并明确提示。
-	if node.entry.OID == 0 {
+	if node.entry.OID == 0 && (dialect == sqlident.Postgres || dialect == sqlident.MSSQL) {
+		if node.entry.Kind == browse.ExplorerFunction {
+			d.setToast("无法确认函数身份，请刷新对象树后重试")
+			return
+		}
 		kind := "PROCEDURE"
 		if node.entry.Kind == browse.ExplorerFunction {
 			kind = "FUNCTION"
@@ -137,7 +149,11 @@ func (d *nativeWindow) generateTypedRoutineCall(n *explorerNode, copySQL bool) {
 				return
 			}
 			text, _, invocation := routineTemplate(dialect, node.entry, kind, params)
-			if copySQL {
+			if mode == "execute" {
+				d.promptFunctionArguments(&node, target, kind, params, text)
+				return
+			}
+			if mode == "copy" {
 				d.copyWithToast(text, "已复制调用模板")
 				return
 			}
@@ -197,8 +213,11 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 		sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, true),
 		sqlident.DependencySQL(dialect, n.entry.Schema, n.entry.Name, false),
 	}
+	var evidenceNote string
 	if n.entry.Kind == browse.ExplorerProcedure {
 		queries[0], queries[1] = procedureDependencyQueries(dialect, n.entry)
+	} else if hasObjectMenu(n) {
+		queries[0], queries[1], evidenceNote = explorerObjectDependencies(dialect, n.entry)
 	}
 	ctx, cancel := context.WithTimeout(live.ctx, 25*time.Second)
 	go func() {
@@ -262,7 +281,9 @@ func (d *nativeWindow) fetchDependencies(n *explorerNode) {
 			if n.entry.Kind == browse.ExplorerProcedure && dialect == sqlident.MySQL {
 				d.deps.Message = "MySQL 使用可见过程源码查找潜在调用方。动态 SQL 与外部调用不会出现在目录中。"
 			} else if len(referenced) == 0 && len(depends) == 0 {
-				d.deps.Message = "未发现依赖关系（或当前账号无元数据权限）"
+				d.deps.Message = "未发现可见的依赖关系。 " + evidenceNote
+			} else {
+				d.deps.Message = evidenceNote
 			}
 			d.invalidate()
 		})

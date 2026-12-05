@@ -22,14 +22,15 @@ import (
 
 // Request 是一次执行的冻结请求。提交后调用方不得修改其字段。
 type Request struct {
-	SessionID  core.SessionID               `json:"sessionId"`
-	Generation uint64                       `json:"generation"` // 会话代次；换代后结果作废
-	Target     core.Target                  `json:"target"`     // 冻结的执行目标
-	SQL        string                       `json:"sql"`        // 已定位的单条语句
-	Preview    int                          `json:"preview"`    // 行数上限；<=0 用默认 10,000
-	Object     *browse.ObjectPreviewRequest `json:"object,omitempty"`
-	Procedure  *browse.ProcedureAction      `json:"-"`
-	Timeout    time.Duration                `json:"timeout"` // <=0 用默认 30s
+	SessionID    core.SessionID               `json:"sessionId"`
+	Generation   uint64                       `json:"generation"` // 会话代次；换代后结果作废
+	Target       core.Target                  `json:"target"`     // 冻结的执行目标
+	SQL          string                       `json:"sql"`        // 已定位的单条语句
+	Preview      int                          `json:"preview"`    // 行数上限；<=0 用默认 10,000
+	Object       *browse.ObjectPreviewRequest `json:"object,omitempty"`
+	Procedure    *browse.ProcedureAction      `json:"-"`
+	ObjectAction *browse.ObjectAction         `json:"-"`
+	Timeout      time.Duration                `json:"timeout"` // <=0 用默认 30s
 	// NoTimeout 显式声明"不设执行超时"：仅在用户选择「不限」时置位。
 	// 与 Timeout<=0 区分开，避免把"未设置"误当成"永不超时"。
 	NoTimeout bool       `json:"noTimeout,omitempty"`
@@ -98,6 +99,8 @@ func Validate(req Request) *core.Error {
 		return core.NewError(core.ErrInvalid, "exec.run", "执行目标缺少凭据引用", nil)
 	case req.Attempt < 0:
 		return core.NewError(core.ErrInvalid, "exec.run", "重试次数不能为负数", nil)
+	case req.ObjectAction != nil && (req.Target.ReadOnly || req.Object != nil || req.Procedure != nil):
+		return core.NewError(core.ErrPermission, "exec.object-action", "当前请求不允许修改目录对象", nil)
 	case req.Procedure != nil && (req.Target.ReadOnly || req.Object != nil):
 		return core.NewError(core.ErrPermission, "exec.procedure", "当前请求不允许写入存储过程", nil)
 	case req.Object != nil && req.SQL != "":
@@ -121,6 +124,10 @@ func Validate(req Request) *core.Error {
 }
 
 func freezeRequest(req Request) Request {
+	if req.ObjectAction != nil {
+		action := *req.ObjectAction
+		req.ObjectAction = &action
+	}
 	if req.Procedure != nil {
 		p := *req.Procedure
 		p.Call.Params = slices.Clone(p.Call.Params)
@@ -200,6 +207,8 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 	var snapshot *core.ResultSnapshot
 	if req.Object != nil {
 		snapshot, err = runner.(browse.ObjectPreviewRunner).RunObjectPreview(queryCtx, req.Target, secrets, *req.Object)
+	} else if req.ObjectAction != nil {
+		snapshot, err = runObjectAction(queryCtx, runner, req, secrets)
 	} else if req.Procedure != nil {
 		snapshot, err = runProcedure(queryCtx, runner, req, secrets)
 	} else {
@@ -218,6 +227,14 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 		snapshot.Permission = core.PermissionUnknown
 	}
 	return &Result{RunID: snapshot.RunID, Snapshot: snapshot}, nil
+}
+
+func runObjectAction(ctx context.Context, runner core.QueryRunner, req Request, secrets core.Secrets) (*core.ResultSnapshot, error) {
+	handler, ok := runner.(browse.ObjectActionRunner)
+	if !ok {
+		return nil, core.NewError(core.ErrInvalid, "exec.object-action", "当前驱动不支持目录维护", nil)
+	}
+	return handler.RunObjectAction(ctx, req.Target, secrets, *req.ObjectAction)
 }
 
 func runProcedure(ctx context.Context, runner core.QueryRunner, req Request, secrets core.Secrets) (*core.ResultSnapshot, error) {
