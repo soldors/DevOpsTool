@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -44,6 +45,10 @@ type editTableState struct {
 	// rowLimit 是本标签的行数上限（0 表示不限；默认沿用设置值）。
 	rowLimit int
 	started  bool
+	// staged 是本地脏数据（改格/新增/删行/冲突预留）。
+	staged editStagedState
+	// selectedRow 是当前选中行（原始行索引；>= baseRows 表示新增行）。
+	selectedRow int
 }
 
 // activeEditTable 返回当前活动标签的编辑页状态。
@@ -339,7 +344,8 @@ func (d *nativeWindow) openEditDataTab(node *explorerNode) {
 		return
 	}
 	tab.name = "[编辑] " + table
-	tab.editTable = &editTableState{binding: binding, rowLimit: d.app.settings.MaxRows, started: true}
+	tab.editTable = &editTableState{binding: binding, rowLimit: d.app.settings.MaxRows, started: true,
+		selectedRow: -1, staged: newEditStagedState(0)}
 	tab.savedHash = sessionTextHash(tab.text)
 	d.loadEditTableMetadata(tab)
 	d.runCurrent()
@@ -427,6 +433,7 @@ func (d *nativeWindow) editTableAfterResult(s *session) {
 		state.binding.ReadOnlyReason != ""
 	verdict := editTableValidateSelect(activeSQL, dialect, state.binding.Schema,
 		state.binding.Table, state.binding.PKColumns, state.binding.UseOracleRowID, forcedLocked, cols)
+	d.editTableLoadBase(s)
 	state.reason = verdict.Reason
 	state.readOnly = !verdict.OK
 	if !verdict.OK && verdict.Reason != "" {
@@ -573,11 +580,34 @@ func (d *nativeWindow) paintEditTableBar(dc uintptr, l layout, s *session) {
 	d.hits.addFocus(geo.toggle, act("edit-toggle-sql", "", s.id), "折叠/展开 SQL 窗格")
 
 	// 右侧动作组（第 2/3 批接线；本批一律禁用，仅占位与 Tooltip）。
-	labels := []string{"＋ 新增", "－ 删除", "预览 SQL", "↩ 回滚", "提交 (0)"}
+	n := editTableDirty(s)
+	labels := []string{"＋ 新增", "－ 删除", "预览 SQL", "↩ 回滚", "提交 (" + itoaSmall(n) + ")"}
+	kinds := []string{"edit-add-row", "edit-del-row", "edit-preview", "edit-rollback", "edit-commit"}
+	editable := !state.readOnly && state.reason == "" && !state.loading && state.loaded
 	for i, r := range geo.actions {
+		enabled := editable && i < 2
+		if i >= 2 {
+			enabled = n > 0
+		}
+		if i == 2 || i == 4 {
+			// 预览/提交留给第 3 批：仅在可点击态给出轻提示。
+			enabled = n > 0
+		}
+		ink := pal.Disabled
+		if enabled {
+			ink = pal.Text2
+			if i == 4 {
+				ink = pal.AccentText
+			}
+			if i == 0 {
+				aaFillRoundRect(dc, p, r, px(5), pal.AccentSoft)
+			}
+			d.hits.add(r, act(kinds[i], "", s.id), labels[i])
+		} else {
+			d.hits.add(r, act("edit-action-disabled", itoaSmall(i), s.id), labels[i]+"（不可用）")
+		}
 		aaStrokeRoundRect(dc, p, r, px(5), pal.Border, 1)
-		p.textCenter(dc, r, p.status, pal.Disabled, labels[i])
-		d.hits.add(r, act("edit-action-disabled", itoaSmall(i), s.id), labels[i]+"（第 2 批提供）")
+		p.textCenter(dc, r, p.status, ink, labels[i])
 	}
 }
 
@@ -611,4 +641,151 @@ func editDialectOfDriver(driver string) string {
 	default:
 		return sqlident.Postgres
 	}
+}
+
+// editTableDiscardConfirm 是"未提交改动"确认（测试可注入）。
+var editTableDiscardConfirm = func(owner uintptr, message string) bool {
+	return wapi.MessageBoxW(owner, message, "放弃未提交的修改",
+		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
+}
+
+// editTableDirty 返回本标签的待提交行数。
+func editTableDirty(s *session) int {
+	if s == nil || s.editTable == nil {
+		return 0
+	}
+	s.editTable.staged.ensure()
+	return s.editTable.staged.dirtyCount()
+}
+
+// editTableConfirmDiscard 在存在未提交改动时请求确认；返回 true 表示继续原操作。
+func (d *nativeWindow) editTableConfirmDiscard(s *session, reason string) bool {
+	n := editTableDirty(s)
+	if n == 0 {
+		return true
+	}
+	if s.editTable.readOnly || s.editTable.reason != "" {
+		return true
+	}
+	msg := "当前编辑标签有 " + itoaSmall(n) + " 行未提交修改。`n" + reason + "将放弃这些修改，是否继续？"
+	return editTableDiscardConfirm(d.hwnd, msg)
+}
+
+// editTableLoadBase 在查询结果落地后绑定基准行数并清空暂存。
+func (d *nativeWindow) editTableLoadBase(s *session) {
+	if s == nil || s.editTable == nil {
+		return
+	}
+	baseRows := 0
+	if s.result != nil && s.result.raw != nil {
+		baseRows = len(s.result.raw.Rows)
+	}
+	s.editTable.staged.reset(baseRows)
+	s.editTable.selectedRow = -1
+}
+
+// editTableCellEditable 判断某列是否允许在网格内直改。
+func (d *nativeWindow) editTableCellEditable(s *session, colName string) bool {
+	st := s.editTable
+	if st == nil || st.readOnly || st.reason != "" || st.loading || !st.loaded || s.result == nil {
+		return false
+	}
+	if strings.EqualFold(colName, "__OPSTOOL_ROWID__") {
+		return false
+	}
+	return true
+}
+
+// editTableAddRow 新增一行（默认全 NULL），选中并聚焦首个可编辑列。
+func (d *nativeWindow) editTableAddRow(s *session) {
+	if s == nil || s.editTable == nil || s.editTable.readOnly || s.editTable.reason != "" || s.editTable.loading || !s.editTable.loaded {
+		d.setToast("当前网格不可编辑")
+		return
+	}
+	st := s.editTable
+	st.staged.ensure()
+	row := st.staged.addRow()
+	st.selectedRow = row
+	d.invalidate()
+	// 聚焦首个可编辑列：优先复用既有单 EDIT 输入层。
+	if hit, ok := d.editTableFirstEditableHit(s, row); ok {
+		d.startGridCellInput(hit)
+	}
+}
+
+// editTableDeleteSelected 对当前选中行切换删除标记（新增行直接移除）。
+func (d *nativeWindow) editTableDeleteSelected(s *session) {
+	if s == nil || s.editTable == nil || s.editTable.readOnly || s.editTable.reason != "" || s.editTable.loading || !s.editTable.loaded {
+		d.setToast("当前网格不可编辑")
+		return
+	}
+	st := s.editTable
+	row := st.selectedRow
+	if row < 0 {
+		d.setToast("请先选中一行")
+		return
+	}
+	d.finishGridCellInput(true)
+	st.staged.ensure()
+	st.staged.toggleDeleteRow(row)
+	if row >= st.staged.baseRows {
+		st.selectedRow = -1
+	}
+	d.invalidate()
+}
+
+// editTableRollbackNow 立即回滚全部本地暂存。
+func (d *nativeWindow) editTableRollbackNow(s *session) {
+	if s == nil || s.editTable == nil {
+		return
+	}
+	d.finishGridCellInput(true)
+	s.editTable.staged.ensure()
+	s.editTable.staged.rollback()
+	s.editTable.selectedRow = -1
+	d.setToast("已回滚全部未提交修改")
+	d.invalidate()
+}
+
+// editTableFirstEditableHit 返回新增行首个可编辑列的命中（若已渲染）。
+func (d *nativeWindow) editTableFirstEditableHit(s *session, row int) (hitRegion, bool) {
+	var best hitRegion
+	found := false
+	for _, region := range d.hits.regions {
+		if region.action.kind != "result-cell" || region.action.resultRow.sourceIndex != row {
+			continue
+		}
+		if !d.editTableCellEditable(s, region.action.a) {
+			continue
+		}
+		if !found || region.rect.Left < best.rect.Left {
+			best, found = region, true
+		}
+	}
+	return best, found
+}
+
+// editTableHitsOrdered 返回当前网格已注册的可编辑单元格（按行、列升序）。
+func (d *nativeWindow) editTableHitsOrdered(s *session) []hitRegion {
+	out := make([]hitRegion, 0, len(d.hits.regions))
+	for _, region := range d.hits.regions {
+		if region.action.kind != "result-cell" {
+			continue
+		}
+		if s == nil || d.app.currentSession() != s {
+			continue
+		}
+		if !d.editTableCellEditable(s, region.action.a) {
+			continue
+		}
+		out = append(out, region)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := out[i].action.resultRow.sourceIndex, out[j].action.resultRow.sourceIndex
+		if ri != rj {
+			return ri < rj
+		}
+		return out[i].rect.Left < out[j].rect.Left
+	})
+	return out
 }

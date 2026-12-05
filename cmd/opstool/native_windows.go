@@ -150,6 +150,7 @@ type nativeWindow struct {
 	slimSyncing        bool
 	gridDragBar        *SlimScrollBarCore
 	gridInput          *gridCellInput
+	gridInputHwnd      uintptr
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
 	gridDragResultTab  int
@@ -590,6 +591,8 @@ func (d *nativeWindow) layoutNow(rect wapi.RECT) layout {
 }
 
 func (d *nativeWindow) relayout() {
+	// 几何变化前先把活动输入落盘并隐藏，确保 EDIT 不压盖表头/滚动条。
+	d.finishGridCellInput(true)
 	var rect wapi.RECT
 	if !wapi.GetClientRect(d.hwnd, &rect) {
 		return

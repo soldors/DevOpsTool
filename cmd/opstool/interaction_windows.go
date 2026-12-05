@@ -2149,6 +2149,13 @@ func (d *nativeWindow) closeSession(index int) {
 }
 
 func (d *nativeWindow) closeQuerySession(index int, confirm func() bool) {
+	if index >= 0 && index < len(d.app.sessions) {
+		if s := d.app.sessions[index]; s != nil && s.editTable != nil &&
+			!d.editTableConfirmDiscard(s, "关闭该标签页") {
+			return
+		}
+	}
+	d.finishGridCellInput(true)
 	if index < 0 || index >= len(d.app.sessions) {
 		return
 	}

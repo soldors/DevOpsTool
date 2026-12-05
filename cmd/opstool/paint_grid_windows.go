@@ -46,6 +46,11 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 		drawEmptyState(dc, p, c, r, "等待运行查询", "运行当前语句，或选中一段 SQL 后按 F5 / Ctrl+Enter。")
 		return
 	}
+	if snap := editDisplaySnapshot(s); snap != nil {
+		clone := *s
+		clone.result = snap
+		s = &clone
+	}
 	res := s.result
 	if res.status != statusDone {
 		title, detail := "未生成结果集", resultMessage(s)
