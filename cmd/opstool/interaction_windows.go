@@ -592,6 +592,9 @@ func (d *nativeWindow) endSplitDrag() {
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 	d.clearExplorerTooltip()
+	if s := d.app.currentSession(); s != nil && s.editTable != nil {
+		d.finishGridCellInput(true)
+	}
 	if d.app.module == moduleSQL && d.windowHover.active && inside(d.layout.sessionBar, d.windowHover.x, d.windowHover.y) {
 		delta := int32(int16(uint16(wParam >> 16)))
 		d.tabScroll = min(d.tabMaxScroll, max(0, d.tabScroll-int32(delta)*d.px(60)/120))

@@ -260,38 +260,109 @@ func (d *nativeWindow) stageEditTableCell(input *gridCellInput, text string) {
 	st.staged.setCell(row, col, editCellValue{Text: text}, original)
 }
 
-// moveEditTableCellInput 在已渲染的可编辑单元格之间跳转（Tab/Shift+Tab）。
+// moveEditTableCellInput 在可编辑单元格之间跳转（Tab/Shift+Tab）：
+// 行末折到下一行首列、行首退到上一行末列；目标列在横向视口外时先滚动再定位。
 func (d *nativeWindow) moveEditTableCellInput(step int32) {
 	s := d.app.currentSession()
-	if s == nil || s.editTable == nil || d.gridInput == nil {
+	if s == nil || s.editTable == nil || s.result == nil || s.result.raw == nil {
 		return
 	}
-	cells := d.editTableHitsOrdered(s)
-	if len(cells) == 0 {
+	cols := len(s.result.raw.Columns)
+	rows := len(s.result.raw.Rows) + len(s.editTable.staged.inserts)
+	if cols == 0 || rows == 0 {
 		return
 	}
-	current := gridEditCell{row: d.gridInput.cell.row, column: d.gridInput.cell.column}
-	idx := -1
-	for i, region := range cells {
-		row := region.action.resultRow.sourceIndex
-		col := d.columnIndexByKey(s.result, region.action.a)
-		if row == current.row && col == current.column {
-			idx = i
+	cur := gridEditCell{row: 0, column: 0}
+	if d.gridInput != nil {
+		cur = d.gridInput.cell
+	}
+	at := func(row, col int) gridEditCell { return gridEditCell{row: row, column: col} }
+	next := cur
+	for attempt := 0; attempt < cols*rows; attempt++ {
+		if step > 0 {
+			next = at(next.row, next.column+1)
+			if next.column >= cols {
+				next = at(next.row+1, 0)
+			}
+			if next.row >= rows {
+				next = at(0, 0)
+			}
+		} else {
+			next = at(next.row, next.column-1)
+			if next.column < 0 {
+				next = at(next.row-1, cols-1)
+			}
+			if next.row < 0 {
+				next = at(rows-1, cols-1)
+			}
+		}
+		label := s.result.raw.Columns[next.column].Name
+		if d.editTableCellEditable(s, label) {
 			break
 		}
 	}
-	next := idx + int(step)
-	if idx < 0 {
-		next = 0
-	}
-	if next < 0 {
-		next = 0
-	}
-	if next >= len(cells) {
+	if next == cur {
 		return
 	}
-	// 目标若因横向滚动不可见：先复位横向滚动，由下一帧重新注册命中。
-	d.startGridCellInput(cells[next])
+	if rect, ok := d.editTableCellRect(s, next.row, next.column); ok {
+		d.positionGridInput(s, next, rect)
+	}
+}
+
+// editTableCellRect 计算指定单元格在数据视口内的目标矩形（必要时调整横向滚动）。
+func (d *nativeWindow) editTableCellRect(s *session, row, col int) (wapi.RECT, bool) {
+	body := d.gridPaint.body
+	if body.Bottom <= body.Top || s.result == nil || s.result.raw == nil {
+		return wapi.RECT{}, false
+	}
+	rowH := d.preferenceRowHeight(tableRowHeight)
+	dc, _, _ := getDCW.Call(d.hwnd)
+	if dc == 0 {
+		return wapi.RECT{}, false
+	}
+	widths, offsets, _ := d.gridLayout.columnGeometry(d, dc, s.result, body.Right-body.Left)
+	releaseDCW.Call(d.hwnd, dc)
+	if col < 0 || col >= len(widths) {
+		return wapi.RECT{}, false
+	}
+	// 目标列在视口外：把它滚到左侧（右移）或右侧（左移），并保持行完整可见。
+	if body.Left+int32(offsets[col])-s.view.gridScrollX < body.Left {
+		s.view.gridScrollX = int32(offsets[col])
+	} else if body.Left+int32(offsets[col])-s.view.gridScrollX+widths[col] > body.Right {
+		s.view.gridScrollX = int32(offsets[col]) + widths[col] - (body.Right - body.Left)
+	}
+	s.view.gridScrollX = max32(0, min32(s.view.gridScrollLimit, s.view.gridScrollX))
+	cell := box(body.Left+int32(offsets[col])-s.view.gridScrollX,
+		body.Top+int32(row)*rowH-int32(s.view.gridScrollY), widths[col], rowH)
+	if cell.Right <= body.Left || cell.Left >= body.Right || cell.Bottom <= body.Top || cell.Top >= body.Bottom {
+		return wapi.RECT{}, false
+	}
+	d.invalidate()
+	return cell, true
+}
+
+// positionGridInput 把唯一输入层直接定位到目标单元格（不依赖下一次绘制）。
+func (d *nativeWindow) positionGridInput(s *session, cell gridEditCell, rect wapi.RECT) {
+	if d.gridInputHwnd == 0 {
+		return
+	}
+	var original editCellValue
+	if cell.row < s.editTable.staged.baseRows {
+		if old, ok := gridOldValue(s.result.raw.Rows[cell.row][cell.column]); ok {
+			original = editCellValue{IsNull: old.null, Text: old.text}
+		}
+	} else {
+		original = editCellValue{IsNull: true}
+	}
+	value := s.editTable.staged.cellValue(cell.row, cell.column, original)
+	wapi.SendMessageW(d.gridInputHwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value.Text))))
+	wapi.SendMessageW(d.gridInputHwnd, 0x00B1, 0, ^uintptr(0))
+	d.gridInput = &gridCellInput{hwnd: d.gridInputHwnd, session: s, cell: cell,
+		initial: value.Text, staged: &s.editTable.staged, startedNull: value.IsNull,
+		startedText: value.Text, reused: true}
+	d.layoutFlatSingleLineEdit(d.gridInputHwnd, rect, flatEditUI, 0)
+	showWindowNative.Call(d.gridInputHwnd, 5)
+	wapi.SetFocus(d.gridInputHwnd)
 }
 
 // shiftPressed 返回 Shift 是否按下（Tab 方向判定）。
