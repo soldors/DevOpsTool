@@ -275,7 +275,7 @@ func (d *nativeWindow) explorerMenuItems(s *session, n *explorerNode) []explorer
 	case kind == browse.ExplorerTable:
 		sec("数据操作")
 		add(explorerMenuEntry{label: "预览前 100 行", kind: "preview100", icon: menuIconPreview})
-		add(explorerMenuEntry{label: "安全编辑数据…", kind: "safe-update-node", icon: menuIconEdit})
+		add(explorerMenuEntry{label: "按条件批量更新…", kind: "safe-update-node", icon: menuIconEdit})
 		add(explorerMenuEntry{label: "统计总行数", kind: "count", icon: menuIconCount, disabled: !d.explorerDialectOK(n)})
 		add(explorerMenuEntry{label: "生成 SQL", icon: menuIconCode, children: []explorerMenuEntry{
 			{label: "SELECT 全部列", kind: "gen-select", icon: menuIconColumn},

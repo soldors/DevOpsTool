@@ -289,7 +289,7 @@ func TestToolbarTooltipLabelsNonEmpty(t *testing.T) {
 
 	want := map[string]bool{
 		"格式": false, "大小写": false, "注释": false, "查找": false,
-		"解释计划": false, "执行存储过程": false, "安全编辑数据": false, "片段": false,
+		"解释计划": false, "执行存储过程": false, "片段": false,
 	}
 	for _, r := range d.hits.regions {
 		for key := range want {

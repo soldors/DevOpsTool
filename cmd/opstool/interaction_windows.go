@@ -1504,8 +1504,6 @@ func (d *nativeWindow) dispatch(a action) {
 			s.gridEdit.revision++
 			d.invalidate()
 		}
-	case "safe-update":
-		d.safeUpdateFromToolbar()
 	case "save-snippet":
 		d.saveCurrentSnippet()
 	case "txn-commit", "txn-rollback":
