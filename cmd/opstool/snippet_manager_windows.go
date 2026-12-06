@@ -22,16 +22,18 @@ const (
 )
 
 type snippetManagerState struct {
-	open        bool
-	hwnd        uintptr
-	width       int32
-	height      int32
-	hover       string
-	filter      string
-	scroll      int32
-	filterHwnd  uintptr
-	filterHover bool
-	pressed     string
+	open          bool
+	hwnd          uintptr
+	width         int32
+	height        int32
+	hover         string
+	filter        string
+	scroll        int32
+	filterHwnd    uintptr
+	filterHover   bool
+	scrollBar     SlimScrollBarCore
+	scrollPressed bool
+	pressed       string
 }
 
 type snippetManagerLayout struct {
@@ -272,6 +274,15 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	case 0x0200: // WM_MOUSEMOVE
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
+			if d.snippetMgr.scrollPressed {
+				if _, pos := d.snippetMgr.scrollBar.OnMouseMove(int(x), int(y)); true {
+					l := d.snippetManagerLayout()
+					d.snippetMgr.scroll = snippetManagerScrollClamp(int32(pos),
+						int32(len(d.snippetManagerVisibleItems()))*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
+					invalidatePopup(hwnd, nil)
+				}
+				return 0
+			}
 			d.windowHover.x, d.windowHover.y = x, y
 			d.windowHover.active = true
 			hover := d.snippetManagerHit(x, y)
@@ -282,6 +293,13 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 			trackPopupLeave(hwnd)
 		}
 		return 0
+	case 0x0202: // WM_LBUTTONUP
+		if d != nil && d.snippetMgr.scrollPressed {
+			d.snippetMgr.scrollPressed = false
+			d.snippetMgr.scrollBar.OnMouseUp()
+			releaseCapture.Call()
+			return 0
+		}
 	case 0x0201: // WM_LBUTTONDOWN
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))

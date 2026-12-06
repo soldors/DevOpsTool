@@ -135,10 +135,38 @@ func (d *nativeWindow) paintSnippetManagerList(dc uintptr, l snippetManagerLayou
 			p.textCenter(dc, btn.r, p.body, ink, btn.icon)
 		}
 	}
+	// 右侧细滚动条（与网格同款 SlimScrollBarCore）。
+	contentH := int64(len(items)) * int64(px(snippetMgrRowHeight))
+	viewH := int64(l.list.Bottom - l.list.Top)
+	d.snippetMgr.scrollBar.SetDPI(d.dpi)
+	d.snippetMgr.scrollBar.Vertical = true
+	d.snippetMgr.scrollBar.SetMetrics(viewH, contentH, int64(d.snippetMgr.scroll))
+	if d.snippetMgr.scrollBar.Visible {
+		track := box(l.list.Right-px(8), l.list.Top, px(6), l.list.Bottom-l.list.Top)
+		d.snippetMgr.scrollBar.SetTrack(track)
+		d.snippetMgr.scrollBar.Draw(p, dc, pal.surface, d.app.theme.dark)
+	}
+}
+
+// snippetManagerScrollbarTrack 返回滚动条轨道矩形。
+func (d *nativeWindow) snippetManagerScrollbarTrack() wapi.RECT {
+	l := d.snippetManagerLayout()
+	return box(l.list.Right-d.px(8), l.list.Top, d.px(6), l.list.Bottom-l.list.Top)
 }
 
 // snippetManagerClick 处理左键：行内动作与按钮。
 func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
+	l0 := d.snippetManagerLayout()
+	if insideRect(d.snippetManagerScrollbarTrack(), x, y) {
+		if d.snippetMgr.scrollBar.OnMouseDown(int(x), int(y)) {
+			d.snippetMgr.scrollPressed = true
+			setCapture.Call(hwnd)
+			d.snippetMgr.scroll = snippetManagerScrollClamp(int32(d.snippetMgr.scrollBar.Pos),
+				int32(len(d.snippetManagerVisibleItems()))*d.px(snippetMgrRowHeight), l0.list.Bottom-l0.list.Top)
+			invalidatePopup(hwnd, nil)
+		}
+		return true
+	}
 	switch d.snippetManagerHit(x, y) {
 	case "close", "footer-close":
 		d.closeSnippetManager()
