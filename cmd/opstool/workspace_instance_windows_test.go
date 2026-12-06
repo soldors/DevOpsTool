@@ -18,7 +18,13 @@ import (
 
 func TestWorkspaceInstancePolicy(t *testing.T) {
 	const workspaceEnv = "OPSTOOL_TEST_INSTANCE_WORKSPACE"
+	const toggleEnv = "OPSTOOL_TEST_INSTANCE_TOGGLE"
 	if dir := os.Getenv(workspaceEnv); dir != "" {
+		if os.Getenv(toggleEnv) == "1" {
+			toggleWorkspaceSetting(t)
+			fmt.Println("workspace:toggled")
+			return
+		}
 		d := &nativeWindow{}
 		lease, err := d.initStartupWorkspace(dir, loadSettingsFile(settingsPath()).AllowMultipleInstances)
 		var occupied *workspaceInUseError
@@ -57,9 +63,12 @@ func TestWorkspaceInstancePolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := func(want string) func() {
+	launch := func(want string, toggle bool) func() {
 		t.Helper()
 		cmd := exec.Command(exe, "-test.run=^TestWorkspaceInstancePolicy$")
+		if toggle {
+			cmd.Env = append(os.Environ(), toggleEnv+"=1")
+		}
 		stdin, err := cmd.StdinPipe()
 		if err != nil {
 			t.Fatal(err)
@@ -121,40 +130,46 @@ func TestWorkspaceInstancePolicy(t *testing.T) {
 			}
 		}
 	}
+	start := func(want string) func() {
+		t.Helper()
+		return launch(want, false)
+	}
 	primary := start("workspace:1 records:0")
 	start("workspace:busy")()
 
+	// Use a fresh GDI process for the settings click, as in a real launch.
+	launch("workspace:toggled", true)()
+	secondary := start("workspace:2 records:0")
+	third := start("workspace:3 records:0")
+	third()
+	reopened := start("workspace:3 records:1")
+	reopened()
+	launch("workspace:toggled", true)()
+	primary()
+	start("workspace:busy")()
+	secondary()
+	start("workspace:1 records:1")()
+}
+
+func toggleWorkspaceSetting(t *testing.T) {
+	t.Helper()
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
-	d.app.settings = defaultSettings()
+	d.app.settings = loadSettingsFile(settingsPath())
 	d.settingsDlg = settingsModalState{open: true, page: 4, working: d.app.settings}
 	buffer := popupBackBuffer(0, 900, 700)
 	if buffer == nil {
 		t.Fatal("cannot allocate settings backbuffer")
 	}
 	defer releasePopupBuffer(0)
-	toggle := func() {
-		t.Helper()
-		d.settingsModalPaint(buffer.mem, 900, 700)
-		for _, hit := range d.settingsDlg.hits {
-			if hit.id == "toggle:multiinstance" {
-				d.settingsModalClick((hit.rect.Left+hit.rect.Right)/2, (hit.rect.Top+hit.rect.Bottom)/2)
-				return
-			}
+	d.settingsModalPaint(buffer.mem, 900, 700)
+	for _, hit := range d.settingsDlg.hits {
+		if hit.id == "toggle:multiinstance" {
+			d.settingsModalClick((hit.rect.Left+hit.rect.Right)/2, (hit.rect.Top+hit.rect.Bottom)/2)
+			return
 		}
-		t.Fatal("missing multi-instance toggle")
 	}
-	toggle()
-	secondary := start("workspace:2 records:0")
-	third := start("workspace:3 records:0")
-	third()
-	reopened := start("workspace:3 records:1")
-	reopened()
-	toggle()
-	primary()
-	start("workspace:busy")()
-	secondary()
-	start("workspace:1 records:1")()
+	t.Fatal("missing multi-instance toggle")
 }
 
 func TestWorkspaceStartupReportsStorageErrors(t *testing.T) {
