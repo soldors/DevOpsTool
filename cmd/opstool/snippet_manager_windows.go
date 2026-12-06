@@ -29,6 +29,7 @@ type snippetManagerState struct {
 	hover       string
 	filter      string
 	scroll      int32
+	filterHwnd  uintptr
 	filterHover bool
 	pressed     string
 }
@@ -113,6 +114,7 @@ func (d *nativeWindow) openSnippetManager() {
 	// 居中到主窗所在显示器工作区（复用既有 monitorFromWindow，不新增指针调用）。
 	rect := d.snippetManagerCenter(hwnd, w, h)
 	wapi.MoveWindow(hwnd, rect.Left, rect.Top, w, h, false)
+	d.snippetManagerCreateFilter(hwnd)
 	applyPopupRegion(hwnd, w, h, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
 	// 首帧离屏预绘，避免闪白。
@@ -184,14 +186,9 @@ func (d *nativeWindow) paintSnippetManager(dc uintptr) {
 	p.textLeft(dc, insetRect(l.filterShell, px(10), 0), p.body, pal.text3, "筛选：短语 / SQL / 描述…")
 	aaFillRoundRect(dc, p, l.addBtn, px(6), pal.accent)
 	p.textCenter(dc, l.addBtn, p.status, pal.onFill, "＋ 新增")
-	// 列表空态
+	// 列表
 	aaStrokeRoundRect(dc, p, l.list, px(8), pal.border, 1)
-	if d.snippetManagerCount() == 0 {
-		p.textCenter(dc, l.emptyHint, p.body, pal.text3, "还没有短语：点击右上角「＋ 新增」创建第一条")
-	} else {
-		p.textLeft(dc, box(l.list.Left+px(14), l.list.Top+px(12), l.list.Right-l.list.Left-px(28), px(20)),
-			p.status, pal.text3, "列表将在检查点 2 提供（当前仅展示框架）")
-	}
+	d.paintSnippetManagerList(dc, l, pal)
 	// Footer
 	drawCrispHLine(p, dc, 0, l.footer.Top, w, pal.border)
 	p.textLeft(dc, l.footerNote, p.status, pal.text3, "片段保存在本机，最多 500 条")
@@ -229,6 +226,7 @@ func (d *nativeWindow) closeSnippetManager() {
 		return
 	}
 	hwnd := d.snippetMgr.hwnd
+	d.snippetManagerDestroyFilter()
 	d.snippetMgr = snippetManagerState{}
 	d.restoreMainWindowBeforeDestroy()
 	if hwnd != 0 {
@@ -287,15 +285,19 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	case 0x0201: // WM_LBUTTONDOWN
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			switch d.snippetManagerHit(x, y) {
-			case "close", "footer-close":
-				d.closeSnippetManager()
-				return 0
-			case "add":
-				d.closeSnippetManager()
-				d.openSnippetDialog(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet})
+			if d.snippetManagerClick(hwnd, x, y) {
 				return 0
 			}
+			return 0
+		}
+	case 0x020A: // WM_MOUSEWHEEL
+		if d != nil {
+			delta := int32(int16(uint16(wParam >> 16)))
+			l := d.snippetManagerLayout()
+			items := d.snippetManagerVisibleItems()
+			d.snippetMgr.scroll = snippetManagerScrollClamp(d.snippetMgr.scroll-delta*d.px(20)/120,
+				int32(len(items))*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
+			invalidatePopup(hwnd, nil)
 			return 0
 		}
 	case 0x0100: // WM_KEYDOWN
@@ -326,6 +328,8 @@ func snippetManagerCursor(hit string) uintptr {
 	switch hit {
 	case "close", "add", "footer-close":
 		cur, _, _ = snippetLoadCursor.Call(0, 32649) // IDC_HAND
+	case "filter":
+		cur, _, _ = snippetLoadCursor.Call(0, 32513) // IDC_IBEAM
 	}
 	return cur
 }
