@@ -186,6 +186,8 @@ func (d *nativeWindow) runCurrent() {
 		d.onRunEvent(e)
 	})
 	s.runID = runID
+	s.view.resultTab = resultTabResults
+	d.revealResultPane(s)
 	d.invalidate()
 }
 
@@ -345,6 +347,7 @@ func (d *nativeWindow) onRunEvent(e runEvent) {
 		}
 	}
 	if d.app.module == moduleSQL {
+		d.syncResultPaneLayout(s)
 		d.invalidate()
 	}
 }
@@ -878,5 +881,6 @@ func (d *nativeWindow) seedBigResult() {
 	s.name = "宽表 10000 行.sql"
 	s.status = statusDone
 	s.view = defaultView()
+	d.syncResultPaneLayout(s)
 	d.invalidate()
 }

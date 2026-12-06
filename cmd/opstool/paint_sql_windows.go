@@ -40,15 +40,10 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 		return
 	}
 	// v5：右侧工作区画布（bg）+ 两张 10px 圆角卡片；内容裁剪在卡片内。
-	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.sessionBar.Top, Right: l.client.Right, Bottom: l.client.Bottom}
-	if canvas.Bottom > l.results.Bottom {
-		canvas.Bottom = l.results.Bottom + d.px(12)
-	}
+	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.sessionBar.Top, Right: l.client.Right, Bottom: l.statusBar.Top}
 	d.painter.fillRect(dc, canvas, pal.Bg)
 	editorCard := wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Top, Right: l.sessionBar.Right, Bottom: l.editor.Bottom}
-	resultCard := wapi.RECT{Left: l.results.Left, Top: l.results.Top, Right: l.results.Right, Bottom: l.results.Bottom}
 	d.wsCard(dc, editorCard, pal)
-	d.wsCard(dc, resultCard, pal)
 
 	restoreEditor := clipRoundRect(dc, editorCard, d.px(10))
 	d.paintSessionBar(dc, l)
@@ -69,13 +64,21 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.paintEditorFrame(dc, l)
 	restoreEditor()
 
-	d.wsSplitter(dc, l.splitter, pal, d.hoverIn(l.splitter))
-	// 拖拽热区（间隙内全部可拖）。
-	d.hits.addFocus(l.splitter, act("splitter", "", 0), "拖动调整上下高度")
-
-	restoreResults := clipRoundRect(dc, resultCard, d.px(10))
-	d.paintResults(dc, l)
-	restoreResults()
+	if l.results != (wapi.RECT{}) {
+		d.wsSplitter(dc, l.splitter, pal, d.hoverIn(l.splitter))
+		d.hits.addFocus(l.splitter, act("splitter", "", 0), "拖动调整上下高度")
+		d.wsCard(dc, l.results, pal)
+		restoreResults := clipRoundRect(dc, l.results, d.px(10))
+		d.paintResults(dc, l)
+		restoreResults()
+		aaStrokeRoundRect(dc, d.painter, l.results, d.px(10), pal.Border, 1)
+	} else if l.resultReveal != (wapi.RECT{}) {
+		px := d.px
+		r := l.resultReveal
+		d.wsCard(dc, r, pal)
+		button := box(r.Left+px(12), r.Top+px(7), px(98), px(28))
+		d.paintResultPaneToggle(dc, button, d.app.currentSession(), false)
+	}
 
 	if l.inspectorOn {
 		// 右侧详情栏左侧 6px 拖拽热区（与左侧对象浏览器一致）。
@@ -91,7 +94,6 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	}
 	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖。
 	aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
-	aaStrokeRoundRect(dc, d.painter, resultCard, d.px(10), pal.Border, 1)
 	// 执行主按钮已移至工具栏，标签栏右侧仅保留连接芯片与「新建查询」。
 
 }
@@ -1107,6 +1109,18 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		r.Top += stripH
 	}
 	tabH := px(resultTabHeight)
+	buttonRight := r.Right - px(12)
+	firstControl := len(d.hits.regions)
+	var collapse wapi.RECT
+	if s != nil && s.editTable == nil {
+		width := px(28)
+		if r.Right-r.Left >= px(630) {
+			width = px(98)
+		}
+		collapse = box(buttonRight-width, r.Top+px(7), width, px(28))
+		d.paintResultPaneToggle(dc, collapse, s, true)
+		buttonRight = collapse.Left - px(8)
+	}
 	tabs := []string{"结果", "消息", "执行计划", "耗时趋势", "执行历史"}
 	activeTab := 0
 	if s != nil {
@@ -1147,6 +1161,13 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		if badgeW > 0 {
 			tabW += px(6) + badgeW
 		}
+		// At narrow widths keep the result actions separate from the tab targets.
+		remaining := int32(len(tabs) - i - 1)
+		available := max(1, buttonRight-px(104)-x-remaining*px(34))
+		if tabW > available {
+			tabW = available
+			badgeW = 0
+		}
 		tr := box(x, tabTop, tabW, tabH26)
 		font, tc := p.body, c.Muted
 		if i == activeTab {
@@ -1171,9 +1192,13 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 		x = tr.Right + px(gapX)
 		tabsRight = tr.Right
 	}
-	_ = tabsRight // 导出 / 复制按钮（结果集有数据时可用）
-	exportR := box(r.Right-px(112), r.Top+px(7), px(100), px(28))
-	copyR := box(exportR.Left-px(84), r.Top+px(7), px(76), px(28))
+	exportW, copyW := px(100), px(76)
+	compactActions := buttonRight-tabsRight < px(196)
+	if compactActions {
+		exportW, copyW = px(48), px(40)
+	}
+	exportR := box(buttonRight-exportW, r.Top+px(7), exportW, px(28))
+	copyR := box(exportR.Left-px(8)-copyW, r.Top+px(7), copyW, px(28))
 	// 摘要（合并到面板头）：严格区分"全部加载"与"达上限截断"，文案不自相矛盾。
 	var truncBadge *wapi.RECT
 	if s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0 {
@@ -1240,12 +1265,16 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	case d.exportUI.phase == exportCanceling:
 		exportLabel, canExport = "正在取消…", false
 	}
-	drawSecondaryButton(dc, p, c, exportR, exportLabel, canExport, d.hoverIn(exportR))
+	exportCaption := exportLabel
+	if compactActions && exportLabel == "导出 CSV" {
+		exportCaption = "CSV"
+	}
+	drawSecondaryButton(dc, p, c, exportR, exportCaption, canExport, d.hoverIn(exportR))
 	drawSecondaryButton(dc, p, c, copyR, "复制", canExport && !streaming, d.hoverIn(copyR))
 	if canExport && !streaming {
 		d.hits.addFocus(copyR, act("copy-result", "", 0), "复制结果")
 	}
-	if !d.exportUI.busy() && !streaming {
+	if !compactActions && !d.exportUI.busy() && !streaming {
 		ecol := c.Text
 		if !canExport {
 			ecol = c.DisabledText
@@ -1314,6 +1343,10 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 				firstHover: firstHover, endHover: len(d.paintHover.regions),
 			}
 		}
+	}
+	if hover := d.paintHover; hover != nil && hover.active && inside(collapse, hover.x, hover.y) &&
+		collapse.Right-collapse.Left == px(28) {
+		d.paintToolbarTooltip(dc, box(r.Left, r.Top, r.Right-r.Left, tabH), firstControl, d.ws(), px)
 	}
 }
 

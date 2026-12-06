@@ -70,7 +70,7 @@ func (d *nativeWindow) canPaintScrolledGrid() bool {
 	frame := d.gridPaint
 	s := d.app.currentSession()
 	return d.app.module == moduleSQL && s != nil && s == frame.session && s.result != nil &&
-		s.result == frame.snapshot && s.view.resultTab == resultTabResults &&
+		s.result == frame.snapshot && s.view.resultTab == resultTabResults && s.resultPaneExpanded() &&
 		frame.body.Right > frame.body.Left && frame.body.Bottom > frame.body.Top &&
 		frame.endHit <= len(d.hits.regions) && frame.endHover <= len(d.windowHover.regions) &&
 		(d.app.toast == "" || d.app.toastVisible(time.Now()))

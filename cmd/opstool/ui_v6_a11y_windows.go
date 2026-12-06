@@ -112,7 +112,12 @@ func (d *nativeWindow) buildAccessibleTree() accessibleTree {
 				}
 			}
 		}
-		if s != nil && s.result != nil && s.view.resultTab == 0 && s.result.status == statusDone {
+		for _, hit := range d.hits.regions {
+			if hit.action.kind == "result-pane-toggle" {
+				root.Children = append(root.Children, a11yElement{Name: hit.label, Role: roleButton, Enabled: true})
+			}
+		}
+		if s.resultPaneExpanded() && s.result != nil && s.view.resultTab == 0 && s.result.status == statusDone {
 			root.Children = append(root.Children, a11yElement{Name: "导出 CSV", Role: roleButton, Enabled: uiaCanExport(s, d.exportUI)})
 		}
 	}

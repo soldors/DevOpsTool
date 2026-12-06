@@ -368,7 +368,7 @@ func (d *nativeWindow) hitTestClient(rect wapi.RECT, x, y int32) uintptr {
 		return hitClient
 	}
 	if d.app != nil {
-		if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
+		if s := d.app.currentSession(); s.resultPaneExpanded() && s.result != nil && s.view.resultTab == 0 &&
 			d.gridScrollbarArea(s, x, y) {
 			return hitClient
 		}

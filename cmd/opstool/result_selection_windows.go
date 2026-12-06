@@ -66,7 +66,7 @@ func (d *nativeWindow) currentResultRowHit(a action) (*session, bool) {
 		return nil, false
 	}
 	s := d.app.currentSession()
-	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 {
+	if s == nil || s.result == nil || s.result.status != statusDone || s.view.resultTab != 0 || !s.resultPaneExpanded() {
 		return nil, false
 	}
 	return s, d.resultRowActionCurrent(s, a)

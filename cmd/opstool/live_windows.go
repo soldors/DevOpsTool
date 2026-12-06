@@ -318,6 +318,12 @@ func (d *nativeWindow) submitLiveSQL(s *session, sql string, procedure *browse.P
 	// 记录主源表（供结果集「安全更新当前行」定位）。
 	s.safeTable, s.safeTableSchema, s.safeTableDB = mainTableTarget(sql, string(target.Driver), target.Database)
 	d.app.runningSession = s.id
+	if s.batchRun == nil || s.batchRun.idx == 1 {
+		s.view.resultTab = resultTabResults
+		d.revealResultPane(s)
+	} else {
+		d.syncResultPaneLayout(s)
+	}
 	d.invalidate()
 }
 

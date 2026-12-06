@@ -14,19 +14,20 @@ type layout struct {
 	statusBar wapi.RECT
 
 	// SQL 模块
-	sidebar     wapi.RECT // 对象浏览器
-	sessionBar  wapi.RECT // 会话标签
-	targetBar   wapi.RECT // 执行目标条
-	toolbar     wapi.RECT // 执行工具栏
-	connPicker  wapi.RECT
-	findBar     wapi.RECT
-	emptyCard   wapi.RECT // 无标签页空态卡片
-	sqlEmpty    bool
-	editor      wapi.RECT // 编辑器
-	splitter    wapi.RECT // 分栏拖动条
-	results     wapi.RECT // 结果区
-	inspector   wapi.RECT // 详情抽屉（右侧）
-	inspectorOn bool
+	sidebar      wapi.RECT // 对象浏览器
+	sessionBar   wapi.RECT // 会话标签
+	targetBar    wapi.RECT // 执行目标条
+	toolbar      wapi.RECT // 执行工具栏
+	connPicker   wapi.RECT
+	findBar      wapi.RECT
+	emptyCard    wapi.RECT // 无标签页空态卡片
+	sqlEmpty     bool
+	editor       wapi.RECT // 编辑器
+	splitter     wapi.RECT // 分栏拖动条
+	results      wapi.RECT // 结果区
+	resultReveal wapi.RECT // 已收起结果区的展开入口
+	inspector    wapi.RECT // 详情抽屉（右侧）
+	inspectorOn  bool
 
 	// 通用工作区（非 SQL 模块）
 	workArea wapi.RECT
@@ -132,10 +133,15 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 
 	content := wapi.RECT{Left: main.Left, Top: l.toolbar.Bottom, Right: main.Right, Bottom: main.Bottom}
 	inner := content
+	s := d.app.currentSession()
+	showResults := s.resultPaneExpanded()
 	splitH := p(splitterSize)
 	resMin := p(resultsMinHeight)
 	edMin := p(editorMinHeight)
 	spare := inner.Bottom - inner.Top - splitH - resMin - edMin
+	if !showResults {
+		spare = inner.Bottom - inner.Top - edMin
+	}
 	if d.connPicker.open && d.sqlConnCount() > 0 {
 		count := d.sqlConnCount()
 		// Leave the editor and result grid their minimum heights. Show paging
@@ -156,6 +162,29 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	if d.find.open {
 		l.findBar = wapi.RECT{}
 	}
+	l.editor = inner
+	if showResults {
+		d.layoutSQLSplit(l, inner, s.editTable, splitH, resMin, edMin)
+	} else if s != nil && s.resultPaneAvailable() {
+		l.resultReveal = box(inner.Left, inner.Bottom-p(resultTabHeight), inner.Right-inner.Left, p(resultTabHeight))
+		l.editor.Bottom = max(inner.Top, l.resultReveal.Top-p(6))
+	}
+
+	// 悬浮查找条：贴在编辑器右上角内侧（x = Right - w - 16, y = Top + 8）。
+	// 绝不改变 l.editor 的 Top/Height。
+	if d.find.open {
+		w := min(p(360), l.editor.Right-l.editor.Left-p(32))
+		if w < p(160) {
+			w = l.editor.Right - l.editor.Left - p(32)
+		}
+		if w > 0 {
+			l.findBar = box(l.editor.Right-w-p(16), l.editor.Top+p(8), w, p(34))
+		}
+	}
+}
+
+func (d *nativeWindow) layoutSQLSplit(l *layout, inner wapi.RECT, editTable *editTableState, splitH, resMin, edMin int32) {
+	p := d.px
 	avail := inner.Bottom - inner.Top
 	// 结果区目标高度：默认 350 逻辑，短屏 295；比例拖动优先。
 	resH := p(resultsDefaultH)
@@ -183,9 +212,9 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 
 	// 「编辑数据」标签：SQL 窗格默认紧凑（约 4 行），折叠时高度归零，
 	// 结果网格自动向上撑满（不新建布局体系，仍复用上下分栏）。
-	if et := d.activeEditTable(); et != nil {
+	if editTable != nil {
 		compact := p(editTableSQLCompactHeight)
-		if et.binding.SQLCollapsed {
+		if editTable.binding.SQLCollapsed {
 			compact = 0
 		}
 		if compact < editorH {
@@ -197,21 +226,9 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 			}
 		}
 	}
-	l.editor = wapi.RECT{Left: inner.Left, Top: inner.Top, Right: inner.Right, Bottom: inner.Top + editorH}
+	l.editor.Bottom = inner.Top + editorH
 	l.splitter = wapi.RECT{Left: inner.Left, Top: l.editor.Bottom, Right: inner.Right, Bottom: l.editor.Bottom + splitH}
 	l.results = wapi.RECT{Left: inner.Left, Top: l.splitter.Bottom, Right: inner.Right, Bottom: inner.Bottom}
-
-	// 悬浮查找条：贴在编辑器右上角内侧（x = Right - w - 16, y = Top + 8）。
-	// 绝不改变 l.editor 的 Top/Height。
-	if d.find.open {
-		w := min(p(360), l.editor.Right-l.editor.Left-p(32))
-		if w < p(160) {
-			w = l.editor.Right - l.editor.Left - p(32)
-		}
-		if w > 0 {
-			l.findBar = box(l.editor.Right-w-p(16), l.editor.Top+p(8), w, p(34))
-		}
-	}
 }
 
 // unpx 把物理像素换算回逻辑值（用于阈值判断）。

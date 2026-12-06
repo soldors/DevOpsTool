@@ -187,6 +187,7 @@ const (
 // viewState 是每个结果标签独立的视图状态（筛选/排序/分页/选中）。
 type viewState struct {
 	resultTab                    int // 0 结果, 1 消息, 2 执行计划, 3 耗时趋势, 4 执行历史
+	resultPaneCollapsed          bool
 	filter                       string
 	sortKey                      string
 	sortAsc                      bool

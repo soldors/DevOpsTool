@@ -16,7 +16,7 @@ type sqlHistoryState struct {
 
 func (d *nativeWindow) sqlHistoryVisible() bool {
 	s := d.app.currentSession()
-	return d.app.module == moduleSQL && s != nil && s.view.resultTab == resultTabHistory
+	return d.app.module == moduleSQL && s.resultPaneExpanded() && s.view.resultTab == resultTabHistory
 }
 
 // sqlHistoryOpenByIndex 打开当前历史表帧中第 i 行的只读详情。使用绘制帧登记的行，
