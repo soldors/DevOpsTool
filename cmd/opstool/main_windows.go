@@ -53,7 +53,7 @@ func main() {
 		if !*smoke {
 			var inUse *workspaceInUseError
 			if errors.As(err, &inUse) {
-				showWorkspaceInUse(inUse)
+				showWorkspaceInUse(inUse, opts)
 			} else {
 				wapi.MessageBoxW(0, err.Error(), windowTitle, wapi.MB_IconError)
 			}
