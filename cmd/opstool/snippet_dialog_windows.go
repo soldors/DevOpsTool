@@ -299,7 +299,11 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		d.paintSnippetDialog(dc)
 	})
 	enableWindow.Call(d.hwnd, 0)
-	wapi.SetFocus(titleEdit)
+	if d.snippetMgrPendingReturn && triggerEdit != 0 {
+		wapi.SetFocus(triggerEdit)
+	} else {
+		wapi.SetFocus(titleEdit)
+	}
 	if titleEdit != 0 {
 		wapi.SendMessageW(titleEdit, 0x00B1, 0, ^uintptr(0))
 	}
@@ -491,6 +495,13 @@ func (d *nativeWindow) closeSnippetDialog() {
 	}
 	d.reassertMainWindowAfterDestroy()
 	d.invalidate()
+	// 由管理弹窗拉起的对话框：任何关闭路径都恢复管理弹窗与筛选状态。
+	if d.snippetMgrPendingReturn {
+		filter, scroll := d.snippetMgrReturnFilter, d.snippetMgrReturnScroll
+		d.snippetMgrPendingReturn = false
+		d.snippetMgrReturnFilter, d.snippetMgrReturnScroll = "", 0
+		d.openSnippetManagerWith(filter, scroll)
+	}
 }
 
 func setEditCue(hwnd uintptr, cue string) {

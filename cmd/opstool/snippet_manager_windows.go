@@ -91,6 +91,24 @@ func (d *nativeWindow) snippetManagerLayout() snippetManagerLayout {
 	return l
 }
 
+// openSnippetManagerWith 打开管理弹窗并恢复筛选词与滚动位置。
+func (d *nativeWindow) openSnippetManagerWith(filter string, scroll int32) {
+	d.openSnippetManager()
+	if !d.snippetMgr.open {
+		return
+	}
+	d.snippetMgr.filter = filter
+	d.snippetMgr.scroll = scroll
+	if d.snippetMgr.filterHwnd != 0 && filter != "" {
+		wapi.SendMessageW(d.snippetMgr.filterHwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(filter))))
+	}
+	l := d.snippetManagerLayout()
+	items := d.snippetManagerVisibleItems()
+	d.snippetMgr.scroll = snippetManagerScrollClamp(scroll,
+		int32(len(items))*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
+	invalidatePopup(d.snippetMgr.hwnd, nil)
+}
+
 // openSnippetManager 打开独立管理弹窗（不切换左侧对象树页签）。
 func (d *nativeWindow) openSnippetManager() {
 	if d == nil || d.hwnd == 0 {

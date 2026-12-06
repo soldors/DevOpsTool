@@ -172,6 +172,9 @@ func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
 		d.closeSnippetManager()
 		return true
 	case "add":
+		d.snippetMgrPendingReturn = true
+		d.snippetMgrReturnFilter = d.snippetMgr.filter
+		d.snippetMgrReturnScroll = d.snippetMgr.scroll
 		d.closeSnippetManager()
 		d.openSnippetDialog(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet})
 		return true
@@ -200,6 +203,9 @@ func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
 			invalidatePopup(hwnd, nil)
 		}
 	case "edit":
+		d.snippetMgrPendingReturn = true
+		d.snippetMgrReturnFilter = d.snippetMgr.filter
+		d.snippetMgrReturnScroll = d.snippetMgr.scroll
 		d.closeSnippetManager()
 		d.openSnippetDialog(item)
 	}

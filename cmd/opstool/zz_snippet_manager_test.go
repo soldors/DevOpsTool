@@ -192,3 +192,50 @@ func TestSnippetManagerRestoresMainWindowEnabled(t *testing.T) {
 		t.Fatal("main window must be re-enabled after closing manager")
 	}
 }
+
+// ⑦ 双模态：保存/取消关闭 dialog 后自动重开管理弹窗并恢复筛选词与滚动，主窗不锁死。
+func TestSnippetManagerReopensAfterDialog(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(d.painter.release)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	s := &session{id: 1, name: "sql1", view: defaultView()}
+	d.app.sessions = []*session{s}
+	d.app.active = 0
+	for _, tc := range []struct {
+		name   string
+		scroll int32
+	}{{"save", 44}, {"cancel", 0}} {
+		d.openSnippetManager()
+		if !d.snippetMgr.open {
+			t.Fatalf("%s: manager did not open", tc.name)
+		}
+		d.snippetMgr.filter = "bvi"
+		d.snippetMgr.scroll = tc.scroll
+		// 模拟管理弹窗拉起 dialog 的状态快照。
+		d.snippetMgrPendingReturn = true
+		d.snippetMgrReturnFilter = "bvi"
+		d.snippetMgrReturnScroll = tc.scroll
+		d.closeSnippetManager()
+		d.openSnippetDialog(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet, Trigger: "bvi", SQL: "SELECT 1"})
+		d.closeSnippetDialog() // 保存与取消最终都走同一收尾
+		if !d.snippetMgr.open {
+			t.Fatalf("%s: manager must reopen after dialog closes", tc.name)
+		}
+		if d.snippetMgr.filter != "bvi" {
+			t.Fatalf("%s: filter=%q want bvi", tc.name, d.snippetMgr.filter)
+		}
+		if d.snippetMgrPendingReturn {
+			t.Fatalf("%s: pending flag must be cleared", tc.name)
+		}
+		d.closeSnippetManager()
+		if enabled, _, _ := isWindowEnabled.Call(d.hwnd); enabled == 0 {
+			t.Fatalf("%s: main window must stay enabled", tc.name)
+		}
+	}
+}
