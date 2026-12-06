@@ -155,6 +155,7 @@ type nativeWindow struct {
 	gridNullItalicFont uintptr
 	gridNullFontDPI    int32
 	gridMenuTarget     editGridMenuTarget
+	snippetMgr         snippetManagerState
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
 	gridDragResultTab  int
@@ -1240,6 +1241,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.closeSnippetManager()
 		d.finishGridCellInput(false)
 		d.releaseGridInputWindow()
 		if d.toastTimer != nil {
@@ -1670,4 +1672,3 @@ func (d *nativeWindow) runService() queryService {
 	}
 	return nil
 }
-
