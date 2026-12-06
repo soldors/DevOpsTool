@@ -217,6 +217,14 @@ func verifyObjectMenuNativeDispatch(t *testing.T, target core.Target, secrets co
 				d.explorerMenuChoose(i)
 				return
 			}
+			for index, child := range item.children {
+				if child.kind == action && !child.disabled {
+					d.explorerMenu.subItems = item.children
+					d.explorerSubChoose(index)
+					d.drainPending()
+					return
+				}
+			}
 		}
 		t.Fatalf("%s: action %s unavailable", e.Name, action)
 	}
