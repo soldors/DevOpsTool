@@ -172,7 +172,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	if s == nil {
 		return
 	}
-	if seed.Title == "" {
+	if seed.Title == "" && strings.TrimSpace(seed.SQL) != "" {
 		seed.Title = deriveSnippetTitle(seed.SQL)
 	}
 	if seed.Group == "" {
@@ -280,7 +280,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	setEdit(titleEdit, seed.Title)
 	setEdit(groupEdit, seed.Group)
 	setEdit(triggerEdit, seed.Trigger)
-	setEdit(sqlEdit, seed.SQL)
+	setEdit(sqlEdit, snippetNormalizeSQLForEdit(seed.SQL))
 	setEditCue(triggerEdit, "如 top100，在编辑器输入后回车展开")
 	d.snippetDlg = snippetDialogState{
 		hwnd: hwnd, backdrop: backdrop, open: true, titleEdit: titleEdit, groupEdit: groupEdit, triggerEdit: triggerEdit,
@@ -529,7 +529,7 @@ func (d *nativeWindow) snippetDialogSave() {
 	title := strings.TrimSpace(nativeEditText(m.titleEdit))
 	group := strings.TrimSpace(nativeEditText(m.groupEdit))
 	trigger := strings.TrimSpace(nativeEditText(m.triggerEdit))
-	sqlText := strings.TrimSpace(nativeEditText(m.sqlEdit))
+	sqlText := strings.TrimSpace(snippetNormalizeSQLFromEdit(nativeEditText(m.sqlEdit)))
 	if title == "" {
 		m.err = "请填写片段标题"
 		invalidatePopup(m.hwnd, nil)

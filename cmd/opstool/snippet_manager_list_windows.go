@@ -110,13 +110,14 @@ func (d *nativeWindow) paintSnippetManagerList(dc uintptr, l snippetManagerLayou
 		// 预览
 		previewLeft := capsule.Right + px(10)
 		preview := box(previewLeft, row.Top+px(4), max(0, cp.Left-px(8)-previewLeft), px(20))
-		p.textLeft(dc, preview, p.tableMono, pal.text, ellipsize(dc, p.tableMono, item.SQL, preview.Right-preview.Left))
+		p.textLeft(dc, preview, p.tableMono, pal.text, ellipsize(dc, p.tableMono, snippetOneLinePreview(item.SQL), preview.Right-preview.Left))
 		// 方言徽标
 		if item.Dialect != "" && !strings.EqualFold(item.Dialect, "any") {
-			badgeW := px(16) + textWidth(dc, p.status, item.Dialect)
+			dialectLabel := snippetDialectLabel(item.Dialect)
+			badgeW := px(16) + textWidth(dc, p.status, dialectLabel)
 			badge := box(previewLeft, row.Top+px(24), badgeW, px(14))
 			aaFillRoundRect(dc, p, badge, px(4), pal.nav)
-			p.textCenter(dc, badge, p.status, pal.text3, item.Dialect)
+			p.textCenter(dc, badge, p.status, pal.text3, dialectLabel)
 		}
 		// 三枚按钮
 		for _, btn := range []struct {
@@ -197,7 +198,8 @@ func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
 			d.setToast("已复制短语 SQL：" + firstNonEmpty(item.Trigger, item.Title))
 		}
 	case "del":
-		if d.favoritesStore != nil && d.favoritesStore.Remove(item.ID) == nil {
+		if d.favoritesStore != nil &&
+			d.favoritesStore.Remove(item.ID) == nil {
 			d.snippetMgr.scroll = snippetManagerScrollClamp(d.snippetMgr.scroll,
 				int32(len(items)-1)*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
 			invalidatePopup(hwnd, nil)
