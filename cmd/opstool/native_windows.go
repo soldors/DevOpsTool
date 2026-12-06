@@ -156,6 +156,10 @@ type nativeWindow struct {
 	gridNullFontDPI    int32
 	gridMenuTarget     editGridMenuTarget
 	snippetMgr         snippetManagerState
+	// 从管理弹窗拉起 snippet_dialog 时，关闭后自动重开并恢复筛选/滚动。
+	snippetMgrPendingReturn bool
+	snippetMgrReturnFilter  string
+	snippetMgrReturnScroll  int32
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
 	gridDragResultTab  int
@@ -1672,3 +1676,4 @@ func (d *nativeWindow) runService() queryService {
 	}
 	return nil
 }
+
