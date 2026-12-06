@@ -529,11 +529,11 @@ func (d *nativeWindow) settingsPageHeight(page int, width int32) int32 {
 	case 3:
 		return px(48) + px(42) + px(76) + px(62) + px(16)
 	default:
-		note := "设置按当前 Windows 用户隔离；收藏与 SQL 历史位于 %APPDATA%\\OpsTool。"
+		note := d.settingsWorkspaceNote()
 		chars := max(10, int(width/max(1, px(7))))
 		lines := (len([]rune(note)) + chars - 1) / chars
 		noteH := px(30) + int32(lines)*px(17)
-		return px(48) + px(48) + px(22) + px(56)*3 + max32(px(82), noteH+px(20))
+		return px(48) + px(42) + px(44) + px(22) + px(56)*3 + max32(px(82), noteH+px(20))
 	}
 }
 
@@ -747,24 +747,33 @@ func (d *nativeWindow) settingsPaintSSH(dc uintptr, content wapi.RECT, pal setti
 
 func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal settingsPal) {
 	p, px := d.painter, d.px
-	y := d.settingsPageHeading(dc, content, "常规与存储", "退出确认与本地文件位置", pal)
+	y := d.settingsPageHeading(dc, content, "常规与存储", "启动、退出与本地文件位置", pal)
 	w := content.Right - content.Left
 	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "closeconfirm", "关闭程序前二次确认", d.settingsDlg.working.CloseConfirm, pal)
-	y += px(48)
+	y += px(42)
+	d.settingsToggle(dc, box(content.Left, y, w, px(34)), "multiinstance", "允许多开", d.settingsDlg.working.AllowMultipleInstances, pal)
+	y += px(44)
 	d.settingsLabel(dc, content.Left, y, w, "数据与存储路径", pal)
 	y += px(22)
 	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "workspace", "工作区目录", d.workbenchDir(), pal)
 	y += px(56)
 	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "settings", "配置文件 (settings.json)", settingsPath(), pal)
 	y += px(56)
-	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "audit", "审计日志目录", d.auditDir(), pal)
+	d.settingsPathRow(dc, box(content.Left, y, w, px(48)), "audit", "审计日志目录", d.workbenchDir(), pal)
 	y += px(56)
-	note := "设置按当前 Windows 用户隔离；收藏与 SQL 历史位于 %APPDATA%\\OpsTool。"
+	note := d.settingsWorkspaceNote()
 	noteH := max32(px(46), px(30)+wrappedTextHeight(dc, p.status, note, w-px(24)))
 	aaFillRoundRect(dc, p, box(content.Left, y, w, noteH), px(7), pal.nav)
 	aaStrokeRoundRect(dc, p, box(content.Left, y, w, noteH), px(7), pal.divider, 1)
 	p.textLeft(dc, box(content.Left+px(12), y+px(7), w-px(24), px(16)), p.tableHead, pal.muted, "说明")
 	p.textWrapped(dc, box(content.Left+px(12), y+px(24), w-px(24), noteH-px(28)), p.status, pal.text3, note)
+}
+
+func (d *nativeWindow) settingsWorkspaceNote() string {
+	if d.workspaceInstance > 1 {
+		return fmt.Sprintf("当前为独立工作区 %d。连接、收藏、历史和下载任务分别保存。关闭「允许多开」后，新的重复启动会被拦截。", d.workspaceInstance)
+	}
+	return "「允许多开」在下次启动时生效。额外实例使用独立工作区，连接需单独配置，收藏、历史和下载任务分别保存。"
 }
 
 // ---- 小型矢量图标 ----

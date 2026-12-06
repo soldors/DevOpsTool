@@ -20,7 +20,7 @@ type emptySnippet struct {
 
 // sqlSnippets 读取本地保存的 SQL 片段（最多 3 条，按修改时间倒序）。
 func (d *nativeWindow) sqlSnippets(limit int) []emptySnippet {
-	path := uiConfigPath()
+	path := d.workspaceConfigPath("ui.json")
 	if path == "" {
 		return nil
 	}

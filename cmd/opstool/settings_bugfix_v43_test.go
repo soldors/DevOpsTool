@@ -63,15 +63,10 @@ func TestSettingsShadowCacheReuse(t *testing.T) {
 	}
 }
 
-func TestResolveAuditAndWorkbenchDirs(t *testing.T) {
+func TestResolveWorkbenchDir(t *testing.T) {
 	base := t.TempDir()
-	work := ResolveWorkbenchDir(base)
-	audit := ResolveAuditDir(base)
-	if work == audit || audit == "" {
-		t.Fatalf("work=%q audit=%q", work, audit)
-	}
-	if filepath.Base(audit) != "audit" {
-		t.Fatalf("audit dir=%q", audit)
+	if work := ResolveWorkbenchDir(base); work != base {
+		t.Fatalf("work=%q want %q", work, base)
 	}
 }
 
@@ -82,6 +77,7 @@ func TestSettingsDirtyDiffAllFields(t *testing.T) {
 		edit func(*AppSettings)
 	}{
 		{"Version", func(s *AppSettings) { s.Version++ }},
+		{"AllowMultipleInstances", func(s *AppSettings) { s.AllowMultipleInstances = true }},
 		{"Theme", func(s *AppSettings) { s.Theme = "dark" }},
 		{"Accent", func(s *AppSettings) { s.Accent = AccentGreen }},
 		{"UIScale", func(s *AppSettings) { s.UIScale = 150 }},

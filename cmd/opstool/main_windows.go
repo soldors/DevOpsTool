@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -50,7 +51,12 @@ func main() {
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if !*smoke {
-			wapi.MessageBoxW(0, err.Error(), windowTitle, wapi.MB_IconError)
+			var inUse *workspaceInUseError
+			if errors.As(err, &inUse) {
+				showWorkspaceInUse(inUse)
+			} else {
+				wapi.MessageBoxW(0, err.Error(), windowTitle, wapi.MB_IconError)
+			}
 		}
 		os.Exit(1)
 	}

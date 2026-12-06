@@ -10,7 +10,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
+
+	"golang.org/x/sys/windows"
 
 	"opstool/internal/core/atomicfile"
 	"opstool/internal/editor"
@@ -44,24 +47,25 @@ const (
 // AppSettings 是设置弹窗与运行态共享的唯一配置模型。
 // 字段保持值类型，snapshot 可直接赋值做到深拷贝。
 type AppSettings struct {
-	Version          int               `json:"version"`
-	Theme            string            `json:"theme"`
-	Accent           AccentMode        `json:"accent"`
-	UIScale          int               `json:"uiScale"`
-	FontRendering    FontRenderingMode `json:"fontRendering"`
-	EditorFont       string            `json:"editorFont"`
-	EditorFontSize   int               `json:"editorFontSize"`
-	TabWidth         int               `json:"tabWidth"`
-	ShowLineNumbers  bool              `json:"showLineNumbers"`
-	AutoComplete     bool              `json:"autoComplete"`
-	WordWrap         bool              `json:"wordWrap"`
-	TimeoutSec       int               `json:"timeoutSec"`
-	MaxRows          int               `json:"maxRows"`
-	ReadOnlyPolicy   ReadOnlyPolicy    `json:"readOnlyPolicy"`
-	CloseConfirm     bool              `json:"closeConfirm"`
-	DownloadDir      string            `json:"downloadDir"`
-	ExplorerPage     int               `json:"explorerPage"`
-	SSHAutoReconnect bool              `json:"sshAutoReconnect"`
+	Version                int               `json:"version"`
+	Theme                  string            `json:"theme"`
+	Accent                 AccentMode        `json:"accent"`
+	UIScale                int               `json:"uiScale"`
+	FontRendering          FontRenderingMode `json:"fontRendering"`
+	EditorFont             string            `json:"editorFont"`
+	EditorFontSize         int               `json:"editorFontSize"`
+	TabWidth               int               `json:"tabWidth"`
+	ShowLineNumbers        bool              `json:"showLineNumbers"`
+	AutoComplete           bool              `json:"autoComplete"`
+	WordWrap               bool              `json:"wordWrap"`
+	TimeoutSec             int               `json:"timeoutSec"`
+	MaxRows                int               `json:"maxRows"`
+	ReadOnlyPolicy         ReadOnlyPolicy    `json:"readOnlyPolicy"`
+	CloseConfirm           bool              `json:"closeConfirm"`
+	AllowMultipleInstances bool              `json:"allowMultipleInstances"`
+	DownloadDir            string            `json:"downloadDir"`
+	ExplorerPage           int               `json:"explorerPage"`
+	SSHAutoReconnect       bool              `json:"sshAutoReconnect"`
 }
 
 const settingsVersion = 2
@@ -163,12 +167,13 @@ func SettingsDirtyDiff(draft, snapshot AppSettings) bool {
 		draft.MaxRows != snapshot.MaxRows ||
 		draft.ReadOnlyPolicy != snapshot.ReadOnlyPolicy ||
 		draft.CloseConfirm != snapshot.CloseConfirm ||
+		draft.AllowMultipleInstances != snapshot.AllowMultipleInstances ||
 		draft.DownloadDir != snapshot.DownloadDir ||
 		draft.ExplorerPage != snapshot.ExplorerPage ||
 		draft.SSHAutoReconnect != snapshot.SSHAutoReconnect
 }
 
-// ResolveWorkbenchDir 与 ResolveAuditDir 是设置页路径展示的唯一来源。
+// ResolveWorkbenchDir 返回设置页显示的工作区目录。
 func ResolveWorkbenchDir(base string) string {
 	if strings.TrimSpace(base) == "" {
 		return ""
@@ -176,17 +181,7 @@ func ResolveWorkbenchDir(base string) string {
 	return filepath.Clean(base)
 }
 
-// ResolveAuditDir 指向工作区下独立的 audit 子目录，绝不与工作区根目录相同。
-func ResolveAuditDir(base string) string {
-	base = ResolveWorkbenchDir(base)
-	if base == "" {
-		return ""
-	}
-	return filepath.Join(base, "audit")
-}
-
 func (d *nativeWindow) workbenchDir() string { return ResolveWorkbenchDir(d.workspaceSettingsDir()) }
-func (d *nativeWindow) auditDir() string     { return ResolveAuditDir(d.workspaceSettingsDir()) }
 
 func settingsPath() string {
 	dir, err := os.UserConfigDir()
@@ -367,11 +362,7 @@ func themeModeForSettings(s AppSettings) ThemeMode {
 }
 
 // loadSettings 只读取配置；运行时应用在 painter/编辑器就绪后执行。
-func (d *nativeWindow) loadSettings() {
-	if d == nil || d.app == nil {
-		return
-	}
-	s := loadSettingsFile(settingsPath())
+func (d *nativeWindow) loadSettings(s AppSettings) {
 	d.app.settings = s
 	d.app.sqlTimeoutSec = s.TimeoutSec
 	d.explorerPageLimit = s.ExplorerPage
@@ -381,11 +372,37 @@ func (d *nativeWindow) loadSettings() {
 // settingsPersist 是设置写盘的唯一入口：测试可替换它以避免污染真实用户配置。
 var settingsPersist = func(path string, s AppSettings) error { return saveSettingsFile(path, s) }
 
-func (d *nativeWindow) saveSettings() error {
-	if d == nil || d.app == nil {
-		return nil
+// saveSettingsChanges serializes changes from different OpsTool instances.
+// Each window saves only the fields it edited, so unrelated changes in an older
+// window cannot overwrite a newer preference.
+func saveSettingsChanges(before, after AppSettings) error {
+	path := settingsPath()
+	if path == "" {
+		return errors.New("settings: Windows user config directory unavailable")
 	}
-	return settingsPersist(settingsPath(), d.app.settings.normalized())
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	handle := windows.Handle(lock.Fd())
+	var region windows.Overlapped
+	if err := windows.LockFileEx(handle, windows.LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &region); err != nil {
+		return err
+	}
+	defer windows.UnlockFileEx(handle, 0, 1, 0, &region)
+	current := loadSettingsFile(path)
+	target := reflect.ValueOf(&current).Elem()
+	oldFields, newFields := reflect.ValueOf(before.normalized()), reflect.ValueOf(after.normalized())
+	for i := range target.NumField() {
+		if !oldFields.Field(i).Equal(newFields.Field(i)) {
+			target.Field(i).Set(newFields.Field(i))
+		}
+	}
+	return settingsPersist(path, current)
 }
 
 // applyLoadedSettings 在启动/预览/回滚时把完整设置同步到运行态。
