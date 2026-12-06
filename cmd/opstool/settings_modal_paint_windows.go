@@ -771,9 +771,9 @@ func (d *nativeWindow) settingsPaintGeneral(dc uintptr, content wapi.RECT, pal s
 
 func (d *nativeWindow) settingsWorkspaceNote() string {
 	if d.workspaceInstance > 1 {
-		return fmt.Sprintf("当前为独立工作区 %d。连接、收藏、历史和下载任务分别保存。关闭「允许多开」后，新的重复启动会被拦截。", d.workspaceInstance)
+		return fmt.Sprintf("当前为独立工作区 %d。应用设置按 Windows 用户共用。连接、收藏、历史和下载任务分别保存。关闭「允许多开」后，新的重复启动会被拦截。", d.workspaceInstance)
 	}
-	return "「允许多开」在下次启动时生效。额外实例使用独立工作区，连接需单独配置，收藏、历史和下载任务分别保存。"
+	return "应用设置按 Windows 用户共用。「允许多开」在下次启动时生效，额外实例的连接、收藏、历史和下载任务分别保存。"
 }
 
 // ---- 小型矢量图标 ----

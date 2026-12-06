@@ -84,6 +84,13 @@ func (opts startOptions) verificationMode() bool {
 }
 
 func run(opts startOptions) error {
+	if opts.verificationMode() {
+		cleanup, err := useTemporaryUserProfile()
+		if err != nil {
+			return err
+		}
+		defer cleanup()
+	}
 	if !opts.verificationMode() && opts.dataDir == "" {
 		dir := os.Getenv("LOCALAPPDATA")
 		if dir == "" {
