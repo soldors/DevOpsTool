@@ -1447,13 +1447,8 @@ func (d *nativeWindow) dispatch(a action) {
 			d.invalidate()
 		}
 	case "open-snippets-mgr":
-		if s := d.app.currentSession(); s != nil {
-			d.v4SetTab(s, "收藏")
-			s.explorer.favFilter = 2
-			d.app.sidebarFilter = ""
-			d.setToast("SQL 快捷输入：输入短语后按 Tab 展开；可在此复制/编辑/删除")
-			d.invalidate()
-		}
+		// 独立宽窗：不切换左侧对象树页签与选中态。
+		d.openSnippetManager()
 	case "cell-copy", "cell-set-null", "cell-undo", "cell-toggle-delete":
 		d.handleGridCellMenuAction(d.app.currentSession(), a.kind)
 	case "grid-vscroll", "grid-hscroll":

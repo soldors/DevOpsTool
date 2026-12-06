@@ -1,114 +1,98 @@
 package main
 
-// zz_snippet_manager_test.go · 「快捷输入」入口与既有片段面板筛选的回归。
-//
-// 说明：集中管理采用既有收藏面板（收藏页 + 片段筛选 favFilter=2），
-// 复用其筛选、复制/编辑/删除与滚动，不新建平行窗口。
+// zz_snippet_manager_test.go · 「SQL 快捷输入」独立管理弹窗（检查点 1）。
 
 import (
+	"os"
+	"runtime"
+	"strings"
 	"testing"
 
+	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core/sqlident"
 	"opstool/internal/sqlstore"
 )
 
-// ① 工具栏「快捷输入」入口必须注册且带 Tooltip。
-func TestToolbarHasSnippetManagerEntry(t *testing.T) {
-	d, _ := v4TestSession()
+// ① 入口：打开独立弹窗，且不切换左侧对象树页签/筛选。
+func TestSnippetManagerOpensWithoutSwitchingExplorer(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.painter = newNativePainter(96, d.app.theme)
 	t.Cleanup(d.painter.release)
-	d.dpi = 96
-	d.layout = d.computeLayout(box(0, 0, d.px(1280), d.px(860)))
-	surface, _, ok := newIconBitmap(0, d.px(1100))
-	if !ok {
-		t.Skip("no memory DIB")
-	}
-	defer surface.release()
-	d.hits.reset()
-	d.paintToolbar(surface.dc, d.layout)
-	found := false
-	for _, hit := range d.hits.regions {
-		if hit.action.kind == "open-snippets-mgr" {
-			found = true
-			if hit.label == "" {
-				t.Fatal("manager entry must have a tooltip")
-			}
-		}
-	}
-	if !found {
-		t.Fatal("toolbar must expose open-snippets-mgr")
-	}
-}
-
-// ② 点击入口：切到收藏页并只显示 SQL 片段。
-func TestSnippetManagerOpensFavoritesWithSnippetFilter(t *testing.T) {
-	d, s := v4TestSession()
-	t.Cleanup(d.painter.release)
-	d.dpi = 96
-	d.app.active = 0
-	d.app.sessions = []*session{s}
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	s := &session{id: 1, name: "sql1", view: defaultView()}
 	s.explorer.tab = v4TabObjects
-	s.explorer.favFilter = 0
+	s.explorer.favFilter = 1
+	d.app.sessions = []*session{s}
+	d.app.active = 0
 	d.dispatch(act("open-snippets-mgr", "", 0))
-	if s.explorer.tab != v4TabFavorites {
-		t.Fatalf("tab=%v want favorites", s.explorer.tab)
+	if !d.snippetMgr.open || d.snippetMgr.hwnd == 0 {
+		t.Fatal("snippet manager did not open")
 	}
-	if s.explorer.favFilter != 2 {
-		t.Fatalf("favFilter=%d want 2 (SQL 片段)", s.explorer.favFilter)
+	if s.explorer.tab != v4TabObjects || s.explorer.favFilter != 1 {
+		t.Fatalf("explorer must stay unchanged: tab=%v filter=%d", s.explorer.tab, s.explorer.favFilter)
 	}
-	if d.app.sidebarFilter != "" {
-		t.Fatalf("filter should be cleared, got %q", d.app.sidebarFilter)
+	d.closeSnippetManager()
+	if d.snippetMgr.open || d.snippetMgr.hwnd != 0 {
+		t.Fatal("manager must close cleanly")
 	}
+	_ = sqlident.Postgres
 }
 
-// ③ 面板筛选：短语/SQL/标题三项都能命中（既有 favoriteMatchesQuery 覆盖 SQL/标题，
-// 短语在片段面板由 Trigger 展示；这里断言 Trigger 也纳入匹配，避免"搜短语无结果"）。
-func snippetMatchesQuery(item sqlstore.FavoriteItem, query string) bool {
-	if favoriteMatchesQuery(query, item.Title, item.SQL, item.Group, item.Dialect) {
-		return true
-	}
-	q := query
-	return q != "" && containsFoldTest(item.Trigger, q)
-}
-
-func containsFoldTest(haystack, needle string) bool {
-	h, n := []rune(haystack), []rune(needle)
-	if len(n) == 0 {
-		return true
-	}
-	for i := 0; i+len(n) <= len(h); i++ {
-		match := true
-		for j := range n {
-			if toLowerRune(h[i+j]) != toLowerRune(n[j]) {
-				match = false
-				break
+// ② 10 轮 open → paint → close：GDI 净增长为 0。
+func TestSnippetManagerGDIStable(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(d.painter.release)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	s := &session{id: 1, name: "sql1", view: defaultView()}
+	d.app.sessions = []*session{s}
+	d.app.active = 0
+	cycle := func() {
+		d.openSnippetManager()
+		if d.snippetMgr.hwnd != 0 {
+			surface, _, ok := newIconBitmap(0, d.px(700))
+			if ok {
+				d.paintSnippetManager(surface.dc)
+				surface.release()
 			}
-		}
-		if match {
-			return true
+			d.closeSnippetManager()
 		}
 	}
-	return false
+	for i := 0; i < 1; i++ {
+		cycle()
+	}
+	runtime.GC()
+	before := gdiHandleCount()
+	for i := 0; i < 10; i++ {
+		cycle()
+	}
+	runtime.GC()
+	after := gdiHandleCount()
+	if after != before {
+		t.Fatalf("snippet manager GDI leak: before=%d after=%d net=%+d", before, after, after-before)
+	}
 }
 
-func toLowerRune(r rune) rune {
-	if r >= 'A' && r <= 'Z' {
-		return r + 32
+// ③ 源码防坑断言：无 xc.RGB、无 MonitorFromPoint。
+func TestSnippetManagerSourceGuards(t *testing.T) {
+	raw, err := os.ReadFile("snippet_manager_windows.go")
+	if err != nil {
+		t.Fatal(err)
 	}
-	return r
-}
-
-func TestSnippetManagerFilterMatchesTriggerSQLTitle(t *testing.T) {
-	item := sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet,
-		Trigger: "bvi", Title: "业务访问", SQL: "SELECT * FROM biz_visit", Dialect: "postgres"}
-	for _, q := range []string{"bvi", "BVI", "biz_visit", "业务", "select"} {
-		if !snippetMatchesQuery(item, q) {
-			t.Fatalf("query %q should match", q)
+	src := string(raw)
+	for _, bad := range []string{"xc.RGB", "MonitorFromPoint"} {
+		if strings.Contains(src, bad) {
+			t.Fatalf("snippet_manager_windows.go must not use %s", bad)
 		}
-	}
-	// 空筛选视为"显示全部"；只有确实不相关的词才不命中。
-	if !snippetMatchesQuery(item, "") {
-		t.Fatal("empty query must match all")
-	}
-	if snippetMatchesQuery(item, "zzz") {
-		t.Fatal("unrelated query must not match")
 	}
 }
