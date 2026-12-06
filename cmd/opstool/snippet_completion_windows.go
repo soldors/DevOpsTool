@@ -46,7 +46,7 @@ func snippetCompletionItems(store *sqlstore.FavoritesStore, driver, prefix strin
 			title = "SQL 片段"
 		}
 		out = append(out, sqltext.CompletionItem{
-			Name: trigger, Trigger: trigger, Detail: title, Kind: sqltext.CompletionSnippet, Snippet: item.SQL,
+			Name: trigger, Trigger: trigger, Detail: snippetCompletionDetail(title, trigger, item.SQL), Kind: sqltext.CompletionSnippet, Snippet: item.SQL,
 		})
 	}
 	return out
