@@ -122,3 +122,13 @@ func TestExpandSnippetInTextMatrix(t *testing.T) {
 		t.Fatalf("only caret word should expand: %q", out)
 	}
 }
+
+// 选区守卫：有选区（selStart != selEnd）时必须放行默认缩进，不做短语展开。
+func TestSnippetSelectionGuard(t *testing.T) {
+	if !snippetSelectionAllowsExpand(7, 7) {
+		t.Fatal("collapsed caret must allow expansion")
+	}
+	if snippetSelectionAllowsExpand(3, 7) || snippetSelectionAllowsExpand(7, 3) {
+		t.Fatal("non-empty selection must block expansion")
+	}
+}

@@ -99,7 +99,7 @@ func (d *nativeWindow) tryExpandSnippet(pane *editor.Pane, s *session) bool {
 		return false
 	}
 	start, end := pane.Selection()
-	if start != end {
+	if !snippetSelectionAllowsExpand(start, end) {
 		return false
 	}
 	text := pane.GetText()
@@ -119,3 +119,6 @@ func (d *nativeWindow) tryExpandSnippet(pane *editor.Pane, s *session) bool {
 	return true
 }
 
+// snippetSelectionAllowsExpand 只有"无选区"（光标折叠）时才允许 Tab 展开，
+// 存在文本选区时必须放行默认缩进，避免误替换用户选中的内容。
+func snippetSelectionAllowsExpand(start, end int) bool { return start == end }
