@@ -189,6 +189,7 @@ type nativeWindow struct {
 	taskCenterHitRect       wapi.RECT
 	taskCenterDetailHitRect wapi.RECT
 	liveDataDir             string // -live 数据目录（SSH 主机持久化）
+	workspaceInstance       int
 	focusAfterPaint         action
 	objectSearch            objectSearchField
 	apiURL                  apiURLGeometry
@@ -268,15 +269,18 @@ func runNative(opts startOptions) error {
 		d.mock = newMockService()
 		d.mock.emitToUI = d.postToUI
 	} else {
-		if err := d.initLive(opts.dataDir); err != nil {
+		settings := loadSettingsFile(settingsPath())
+		lease, err := d.initStartupWorkspace(opts.dataDir, settings.AllowMultipleInstances)
+		if err != nil {
 			return err
 		}
+		defer lease.Close()
 		defer d.live.close()
 		if d.sshLive != nil {
 			defer d.sshLive.close()
 		}
 		d.authProv = d.live.creds
-		d.loadSettings()
+		d.loadSettings(settings)
 	}
 	d.refreshAuthRefs()
 	gDPI = d.dpi
@@ -330,6 +334,9 @@ func runNative(opts startOptions) error {
 		d.app.api.respTab = opts.apiRespTab
 	}
 	d.activateSession(d.app.active)
+	if d.workspaceInstance > 1 && d.app.toast == "" {
+		d.setToast(fmt.Sprintf("正在使用独立工作区 %d。数据分别保存，可在设置中查看目录。", d.workspaceInstance))
+	}
 	wapi.UpdateWindow(d.hwnd)
 	d.debugLayout()
 	if opts.paintProbe {
@@ -412,7 +419,7 @@ func (d *nativeWindow) create() error {
 	}
 	area := monitorInfo(wapi.GetForegroundWindow()).RcWork
 	bounds := d.initialWindowRect(area)
-	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, "OpsTool", workbenchWindowStyle(),
+	d.hwnd = wapi.CreateWindowEx(xcc.WS_EX_APPWINDOW, nativeClass, d.workbenchWindowTitle(), workbenchWindowStyle(),
 		bounds.Left, bounds.Top, bounds.Right-bounds.Left, bounds.Bottom-bounds.Top, 0, 0, d.instance, 0)
 	if d.hwnd == 0 {
 		return fmt.Errorf("创建 Win32 主窗口失败")

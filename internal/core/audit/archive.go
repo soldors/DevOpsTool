@@ -17,6 +17,7 @@ package audit
 //     进程死亡后锁由操作系统自动释放，立即可接管（崩溃安全）。
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -122,14 +123,20 @@ func (s *Store) readAllGenerations() (records []Record, corruptLines int, err er
 // writerLockFile 是单写者锁文件名（位于审计目录下）。
 const writerLockFile = "history.jsonl.writer"
 
+// ErrWriterBusy identifies an active writer separately from storage errors.
+var ErrWriterBusy = errors.New("audit writer is active")
+
 // acquireWriterLock 获取单写者锁（G92 模式：句柄独占）——持有者进程
 // 保持锁文件句柄打开，其他进程打开即共享冲突；持有者死亡后操作系统
 // 自动关闭句柄，锁立即可接管（崩溃安全，与 PID 复用无关）。
 func acquireWriterLock(auditPath string) (*writerLock, error) {
 	lock, err := newWriterLock(filepath.Join(filepath.Dir(auditPath), writerLockFile))
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrWriterBusy):
 		return nil, core.NewError(core.ErrState, "audit.open",
 			"审计目录已有其他写者（同一审计根目录采用单写者策略），请确认无其他实例后重试", err)
+	case err != nil:
+		return nil, core.NewError(core.ErrStorage, "audit.open", "无法打开审计写入锁", err)
 	}
 	return lock, nil
 }

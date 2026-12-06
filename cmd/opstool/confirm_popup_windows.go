@@ -30,6 +30,7 @@ type confirmPopup struct {
 	okRect    wapi.RECT
 	noRect    wapi.RECT
 	closeRect wapi.RECT
+	notice    *confirmNotice
 }
 
 var (
@@ -110,7 +111,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	}
 	lines := d.wrapConfirmText(dc, message, width-d.px(40))
 	releaseDCW.Call(d.hwnd, dc)
-	height := d.px(16+22+8) + int32(len(lines))*d.px(20) + d.px(16+34+16)
+	height := d.px(confirmBodyTop) + int32(len(lines))*d.px(confirmLineHeight) + d.px(confirmFooterHeight)
 	var main wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &main)
 	x := main.Left + (main.Right-main.Left-width)/2
@@ -201,6 +202,10 @@ func (d *nativeWindow) wrapConfirmText(dc uintptr, text string, maxW int32) []st
 	return out
 }
 
+const confirmBodyTop = 16 + 22 + 8
+const confirmLineHeight = 20
+const confirmFooterHeight = 16 + 34 + 16
+
 // paintConfirm 绘制弹窗。
 func (d *nativeWindow) paintConfirm(dc uintptr) {
 	cp := &d.confirm
@@ -215,23 +220,43 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 	cp.closeRect = box(r.Right-px(36), px(12), px(24), px(24))
 	p.textLeft(dc, box(px(20), px(16), r.Right-px(52), px(22)), p.bodyStrong, pal.Text, cp.title)
 	xr := box(cp.closeRect.Left+px(8), cp.closeRect.Top+px(8), px(8), px(8))
-	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, pal.Text3, 1.2)
-	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, pal.Text3, 1.2)
-	lines := d.wrapConfirmText(dc, cp.message, r.Right-px(40))
-	y := px(16 + 22 + 8)
+	closeInk := pal.Text3
+	if cp.notice != nil && cp.hover == 3 {
+		aaFillRoundRect(dc, p, cp.closeRect, px(5), pal.Surface2)
+		closeInk = pal.Text
+	}
+	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, closeInk, 1.2)
+	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, closeInk, 1.2)
+	bodyW := r.Right - px(40)
+	var lines []string
+	if cp.notice != nil {
+		notice := cp.notice
+		first := int(notice.scroll.Pos)
+		lines = notice.lines[first:min(len(notice.lines), first+int(notice.scroll.Viewport))]
+		if notice.scroll.Visible {
+			bodyW -= px(12)
+			notice.scroll.Draw(p, dc, pal.Surface, pal.Dark)
+		}
+	} else {
+		lines = d.wrapConfirmText(dc, cp.message, bodyW)
+	}
+	y := px(confirmBodyTop)
 	for _, line := range lines {
-		p.textLeft(dc, box(px(20), y, r.Right-px(40), px(20)), p.body, pal.Text2, line)
-		y += px(20)
+		p.textLeft(dc, box(px(20), y, bodyW, px(confirmLineHeight)), p.body, pal.Text2, line)
+		y += px(confirmLineHeight)
 	}
 	btnW := max(px(88), textWidth(dc, p.bodyStrong, cp.okLabel)+px(32))
 	ok := box(r.Right-px(20)-btnW, r.Bottom-px(16+34), btnW, px(34))
-	no := box(ok.Left-px(8)-px(88), ok.Top, px(88), px(34))
-	cp.okRect, cp.noRect = ok, no
-	if cp.hover == 0 {
-		aaFillRoundRect(dc, p, no, px(7), pal.Surface2)
+	cp.okRect = ok
+	if cp.notice == nil {
+		no := box(ok.Left-px(8)-px(88), ok.Top, px(88), px(34))
+		cp.noRect = no
+		if cp.hover == 0 {
+			aaFillRoundRect(dc, p, no, px(7), pal.Surface2)
+		}
+		aaStrokeRoundRect(dc, p, no, px(7), pal.Border, 1)
+		p.textCenter(dc, no, p.bodyStrong, pal.Text2, "取消")
 	}
-	aaStrokeRoundRect(dc, p, no, px(7), pal.Border, 1)
-	p.textCenter(dc, no, p.bodyStrong, pal.Text2, "取消")
 	okColor := pal.Accent
 	if cp.hover == 1 {
 		okColor = blendColor(pal.Accent, pal.Surface, 0.12)
@@ -248,10 +273,16 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	if v, ok := confirmOwners.Load(hwnd); ok {
 		d, _ = v.(*nativeWindow)
 	}
+	if d != nil && d.confirm.notice != nil && d.confirmNoticeInput(hwnd, msg, wParam, lParam) {
+		return 0
+	}
 	switch msg {
 	case 0x0014:
 		return 1
 	case 0x0021:
+		if d != nil && d.confirm.notice != nil {
+			return 1 // MA_ACTIVATE
+		}
 		return 3
 	case 0x000F:
 		var ps struct {
@@ -300,6 +331,11 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case 0x0002:
 		releasePopupBuffer(hwnd)
+		if d != nil && d.confirm.notice != nil {
+			confirmOwners.Delete(hwnd)
+			d.confirm = confirmPopup{}
+			wapi.PostQuitMessage(0)
+		}
 		return 0
 	}
 	ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)

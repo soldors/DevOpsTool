@@ -562,7 +562,7 @@ func (d *nativeWindow) snippetDialogSave() {
 	if m.persistFile || item.Path != "" {
 		if item.Path == "" {
 			dir := ""
-			if path := uiConfigPath(); path != "" {
+			if path := d.workspaceConfigPath("ui.json"); path != "" {
 				dir = filepath.Join(filepath.Dir(path), "snippets")
 			}
 			if dir == "" {

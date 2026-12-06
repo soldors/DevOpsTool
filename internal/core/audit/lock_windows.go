@@ -8,6 +8,7 @@ package audit
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"time"
 
@@ -35,20 +36,15 @@ func newWriterLock(path string) (*writerLock, error) {
 	}
 	h, err := windows.CreateFile(p16,
 		windows.GENERIC_READ|windows.GENERIC_WRITE,
-		0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
-	if err == nil {
-		lock := &writerLock{path: path, h: h}
-		writeLockPayload(h, map[string]any{"pid": os.Getpid(), "startedAt": time.Now().UTC()})
-		return lock, nil
+		0, nil, windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+			return nil, errors.Join(ErrWriterBusy, err)
+		}
+		return nil, err
 	}
-	h2, err2 := windows.CreateFile(p16,
-		windows.GENERIC_READ|windows.GENERIC_WRITE,
-		0, nil, windows.CREATE_NEW, windows.FILE_ATTRIBUTE_NORMAL, 0)
-	if err2 != nil {
-		return nil, err2 // 共享冲突（活跃写者）或创建竞争失败
-	}
-	lock := &writerLock{path: path, h: h2}
-	writeLockPayload(h2, map[string]any{"pid": os.Getpid(), "startedAt": time.Now().UTC()})
+	lock := &writerLock{path: path, h: h}
+	writeLockPayload(h, map[string]any{"pid": os.Getpid(), "startedAt": time.Now().UTC()})
 	return lock, nil
 }
 

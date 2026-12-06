@@ -412,6 +412,7 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		}
 
 	case "timeout":
+		before := d.app.settings
 		sec := 30
 		if v, err := strconv.Atoi(item.value); err == nil {
 			sec = v
@@ -421,7 +422,12 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		}
 		d.app.sqlTimeoutSec = sec
 		d.app.settings.TimeoutSec = sec
-		_ = d.saveSettings()
+		if err := saveSettingsChanges(before, d.app.settings); err != nil {
+			d.app.settings.TimeoutSec = before.TimeoutSec
+			d.app.sqlTimeoutSec = before.TimeoutSec
+			d.setToast("无法保存执行超时设置")
+			return
+		}
 		if sec < 0 {
 			d.setToast("执行超时已设为不限（可随时点「停止」终止）")
 		} else {

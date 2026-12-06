@@ -17,17 +17,12 @@ type uiConfig struct {
 	Procedures    map[string]procedurePreference `json:"procedures,omitempty"`
 }
 
-func uiConfigPath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil || dir == "" {
-		return ""
-	}
-	return filepath.Join(dir, "OpsTool", "ui.json")
-}
-
 func loadUIConfig(d *nativeWindow) {
-	path := uiConfigPath()
-	if path == "" || d == nil {
+	if d == nil {
+		return
+	}
+	path := d.workspaceConfigPath("ui.json")
+	if path == "" {
 		return
 	}
 	raw, err := os.ReadFile(path)
@@ -61,7 +56,7 @@ func (d *nativeWindow) saveUIConfig() {
 	if d == nil {
 		return
 	}
-	path := uiConfigPath()
+	path := d.workspaceConfigPath("ui.json")
 	if path == "" {
 		return
 	}

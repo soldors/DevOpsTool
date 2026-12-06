@@ -6,6 +6,7 @@ package audit
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"syscall"
 	"time"
@@ -33,6 +34,9 @@ func newWriterLock(path string) (*writerLock, error) {
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, errors.Join(ErrWriterBusy, err)
+		}
 		return nil, err
 	}
 	lock := &writerLock{path: path, f: f}

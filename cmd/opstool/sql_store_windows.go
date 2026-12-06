@@ -26,7 +26,7 @@ func (d *nativeWindow) loadSQLStores() {
 	if d == nil {
 		return
 	}
-	favoritesPath := sqlStorePath("favorites.json")
+	favoritesPath := d.workspaceConfigPath("favorites.json")
 	d.favoritesStore = sqlstore.OpenFavorites(favoritesPath)
 	hasSnippet := false
 	for _, item := range d.favoritesStore.Items() {
@@ -38,7 +38,7 @@ func (d *nativeWindow) loadSQLStores() {
 	if !hasSnippet {
 		seedDefaultSnippets(d.favoritesStore)
 	}
-	d.historyStore = sqlstore.OpenHistory(sqlStorePath("sql_history.jsonl"))
+	d.historyStore = sqlstore.OpenHistory(d.workspaceConfigPath("sql_history.jsonl"))
 	// 把持久化历史回填到每个会话的旧视图模型，保证底部“历史”立即可见。
 	entries := d.historyStore.Entries()
 	for _, s := range d.app.sessions {

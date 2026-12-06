@@ -335,9 +335,13 @@ func (d *nativeWindow) showExplorerOptions(s *session, a action) {
 		}
 	}
 	if choice := d.trackExplorerMenu(a, items, nil); choice >= 0 && d.app.currentSession() == s {
+		before := d.app.settings
+		pageLimit := d.explorerPageLimit
 		d.explorerPageLimit = limits[choice]
 		d.app.settings.ExplorerPage = limits[choice]
-		if err := d.saveSettings(); err != nil {
+		if err := saveSettingsChanges(before, d.app.settings); err != nil {
+			d.app.settings.ExplorerPage = before.ExplorerPage
+			d.explorerPageLimit = pageLimit
 			d.setToast("无法保存对象树分页设置")
 			return
 		}

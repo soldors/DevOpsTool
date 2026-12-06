@@ -136,6 +136,10 @@ func (d *nativeWindow) openSettings() {
 	d.closeContextMenu()
 	d.closeConfirm()
 	initial := d.app.settings.normalized()
+	if d.live != nil {
+		initial.AllowMultipleInstances = loadSettingsFile(settingsPath()).AllowMultipleInstances
+		d.app.settings.AllowMultipleInstances = initial.AllowMultipleInstances
+	}
 	var client wapi.RECT
 	settingsGetClient.Call(d.hwnd, uintptr(unsafe.Pointer(&client)))
 	pt := wapi.POINT{}
@@ -459,6 +463,8 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		s.working.WordWrap = !s.working.WordWrap
 	case "closeconfirm":
 		s.working.CloseConfirm = !s.working.CloseConfirm
+	case "multiinstance":
+		s.working.AllowMultipleInstances = !s.working.AllowMultipleInstances
 	case "sshreconnect":
 		s.working.SSHAutoReconnect = !s.working.SSHAutoReconnect
 	default:
@@ -555,11 +561,11 @@ func (d *nativeWindow) settingsModalPath(kind, id string) {
 	case "path:settings:copy":
 		d.settingsModalCopyPath(settingsPath())
 	case "path:audit:open":
-		dir := d.auditDir()
+		dir := d.workbenchDir()
 		_ = os.MkdirAll(dir, 0o755)
 		wapi.ShellExecuteW(d.settingsDlg.hwnd, "open", dir, "", "", 1)
 	case "path:audit:copy":
-		d.settingsModalCopyPath(d.auditDir())
+		d.settingsModalCopyPath(d.workbenchDir())
 	case "path:download:open":
 		dir := d.settingsDownloadDir()
 		_ = os.MkdirAll(dir, 0o755)
@@ -629,7 +635,7 @@ func (d *nativeWindow) settingsModalCommit() bool {
 		d.settingsModalRender()
 		return true
 	}
-	if err := settingsPersist(settingsPath(), applied); err != nil {
+	if err := saveSettingsChanges(d.app.settings, applied); err != nil {
 		state.working = d.app.settings
 		d.settingsModalToast("保存设置失败")
 		return false
@@ -703,6 +709,7 @@ func defaultSettingsForPage(page int, base AppSettings) AppSettings {
 		s.DownloadDir, s.SSHAutoReconnect = def.DownloadDir, def.SSHAutoReconnect
 	case 4:
 		s.CloseConfirm = def.CloseConfirm
+		s.AllowMultipleInstances = def.AllowMultipleInstances
 	}
 	return s.normalized()
 }
