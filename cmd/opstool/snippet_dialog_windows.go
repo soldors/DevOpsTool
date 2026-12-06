@@ -532,17 +532,16 @@ func (d *nativeWindow) snippetDialogSave() {
 	if group == "" {
 		group = "未分组"
 	}
-	if trigger != "" && !validSnippetTrigger(trigger) {
-		m.err = "触发词仅允许字母、数字、下划线和短横线"
-		invalidatePopup(m.hwnd, nil)
-		return
-	}
-	if trigger != "" && d.favoritesStore != nil {
-		for _, existing := range d.favoritesStore.Items() {
-			if existing.Kind == sqlstore.FavoriteKindSnippet && existing.ID != m.editingID &&
-				strings.EqualFold(existing.Trigger, trigger) &&
-				snippetDialectsCompatible(existing.Dialect, snippetDialectValues[m.dialect]) {
-				m.err = "同方言下已存在触发词：" + trigger
+	if trigger != "" {
+		if err := sqlstore.ValidateSnippetTrigger(trigger); err != nil {
+			m.err = err.Error()
+			invalidatePopup(m.hwnd, nil)
+			return
+		}
+		if d.favoritesStore != nil {
+			if existing, conflict := d.favoritesStore.FindSnippetTriggerConflict(trigger,
+				snippetDialectValues[m.dialect], m.editingID); conflict {
+				m.err = "触发词 " + trigger + " 已被片段「" + existing.Title + "」占用"
 				invalidatePopup(m.hwnd, nil)
 				return
 			}

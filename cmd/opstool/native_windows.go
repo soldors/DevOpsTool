@@ -494,6 +494,7 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	if err != nil {
 		return err
 	}
+	pane.OnTabExpand = func() bool { return d.tryExpandSnippet(pane, s) }
 	applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
 	d.panes[s.id] = pane
@@ -1662,3 +1663,4 @@ func (d *nativeWindow) runService() queryService {
 	}
 	return nil
 }
+

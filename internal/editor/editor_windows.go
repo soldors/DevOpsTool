@@ -210,14 +210,16 @@ func Load() (*Library, error) {
 }
 
 type Pane struct {
-	hwnd                                          uintptr
-	shortcut                                      func(Shortcut) bool
-	bounds                                        wapi.RECT
-	completion                                    func(CompletionEvent, string)
-	customCompletion                              bool
-	completionNav                                 func(kind int) bool
-	contextMenu                                   func(x, y int32, inSelection bool)
-	nativeDismiss                                 func()
+	hwnd             uintptr
+	shortcut         func(Shortcut) bool
+	bounds           wapi.RECT
+	completion       func(CompletionEvent, string)
+	customCompletion bool
+	completionNav    func(kind int) bool
+	contextMenu      func(x, y int32, inSelection bool)
+	nativeDismiss    func()
+	// OnTabExpand 返回 true 表示已消费 Tab（短语展开）；未命中时由调用方放行默认缩进。
+	OnTabExpand                                   func() bool
 	sendHook                                      func(uint32, uintptr, uintptr) int
 	scrollChanged                                 func()
 	vBar, hBar, cornerBar                         uintptr
@@ -895,6 +897,12 @@ func windowProc(hwnd, message, wParam, lParam, id, _ uintptr) uintptr {
 				pane.ignoreCompletionChar = true
 				pane.completionEvent(CompletionManual, "")
 				return 0
+			case wParam == vkTab && !pane.composing && !ctrl && !keyDown(vkShift) && !keyDown(0x12) &&
+				!pane.CompletionActive() && pane.OnTabExpand != nil:
+				if pane.OnTabExpand() {
+					pane.ignoreCompletionChar = true
+					return 0
+				}
 			case !pane.composing && !ctrl && !keyDown(vkShift) &&
 				(wParam == vkTab || wParam == vkEnter) && pane.CompletionActive():
 				pane.ignoreCompletionChar = true
