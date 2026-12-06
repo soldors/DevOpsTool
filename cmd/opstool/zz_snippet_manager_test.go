@@ -96,3 +96,75 @@ func TestSnippetManagerSourceGuards(t *testing.T) {
 		}
 	}
 }
+
+// ④ 筛选纯函数：短语/SQL/标题、大小写、空词、无匹配。
+func TestSnippetManagerFilterItems(t *testing.T) {
+	items := []sqlstore.FavoriteItem{
+		{ID: "1", Kind: sqlstore.FavoriteKindSnippet, Trigger: "bvi", Title: "业务访问", SQL: "SELECT * FROM biz_visit"},
+		{ID: "2", Kind: sqlstore.FavoriteKindSnippet, Trigger: "cnt", Title: "计数", SQL: "SELECT COUNT(*) FROM t"},
+		{ID: "3", Kind: sqlstore.FavoriteKindObject},
+	}
+	if got := len(snippetManagerFilterItems(items, "")); got != 2 {
+		t.Fatalf("empty query must return all snippets: %d", got)
+	}
+	for _, q := range []string{"bvi", "BVI", "biz_visit", "业务"} {
+		out := snippetManagerFilterItems(items, q)
+		if len(out) != 1 || out[0].ID != "1" {
+			t.Fatalf("query %q => %+v", q, out)
+		}
+	}
+	// SQL 关键字命中两条（两条 SQL 都含 SELECT）
+	if out := snippetManagerFilterItems(items, "select"); len(out) != 2 {
+		t.Fatalf("select should match both, got %d", len(out))
+	}
+	if out := snippetManagerFilterItems(items, "zzz"); len(out) != 0 {
+		t.Fatalf("no match expected: %+v", out)
+	}
+}
+
+// ⑤ 滚动几何：行/按钮随 -scrollY 平移，命中与绘制一致；滚动钳位。
+func TestSnippetManagerRowGeometryTracksScroll(t *testing.T) {
+	list := box(20, 154, 600, 200)
+	rowH := int32(44)
+	_, cp0, ed0, del0, ok := snippetManagerRow(list, 0, rowH, 0)
+	if !ok {
+		t.Fatal("row 0 must be visible")
+	}
+	// 命中：按钮中心应返回对应动作
+	for _, tc := range []struct {
+		name string
+		x, y int32
+		want string
+	}{
+		{"copy", (cp0.Left + cp0.Right) / 2, (cp0.Top + cp0.Bottom) / 2, "copy"},
+		{"edit", (ed0.Left + ed0.Right) / 2, (ed0.Top + ed0.Bottom) / 2, "edit"},
+		{"del", (del0.Left + del0.Right) / 2, (del0.Top + del0.Bottom) / 2, "del"},
+	} {
+		idx, action := snippetManagerActionAt(list, 0, rowH, 3, tc.x, tc.y)
+		if idx != 0 || action != tc.want {
+			t.Fatalf("%s: idx=%d action=%q", tc.name, idx, action)
+		}
+	}
+	// 滚 44px：第 1 行占据原第 0 行位置，按钮命中随之平移
+	row1, cp1, _, _, ok := snippetManagerRow(list, rowH, rowH, 1)
+	if !ok || row1.Top != list.Top {
+		t.Fatalf("row1 top=%d want %d", row1.Top, list.Top)
+	}
+	idx, action := snippetManagerActionAt(list, rowH, rowH, 3, (cp1.Left+cp1.Right)/2, (cp1.Top+cp1.Bottom)/2)
+	if idx != 1 || action != "copy" {
+		t.Fatalf("scrolled hit idx=%d action=%q", idx, action)
+	}
+	// 不可见行
+	if _, _, _, _, ok := snippetManagerRow(list, 0, rowH, 10); ok {
+		t.Fatal("row 10 must be off-screen")
+	}
+	if got := snippetManagerScrollClamp(-5, 880, 200); got != 0 {
+		t.Fatalf("clamp low=%d", got)
+	}
+	if got := snippetManagerScrollClamp(9999, 880, 200); got != 680 {
+		t.Fatalf("clamp high=%d want 680", got)
+	}
+	if got := snippetManagerScrollClamp(20, 100, 200); got != 0 {
+		t.Fatalf("short content clamp=%d", got)
+	}
+}
