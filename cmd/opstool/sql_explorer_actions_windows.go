@@ -730,7 +730,7 @@ func (d *nativeWindow) consumeExplorerDefinition(n *explorerNode, text, command 
 		if n.entry.Kind == browse.ExplorerProcedure && (dialect == sqlident.MSSQL || dialect == sqlident.Postgres) {
 			if target, ok := d.nodeReadTarget(n); ok {
 				s.procedureSource = &procedureSourceState{node: *n, target: target}
-				d.setToast("修改后按 F5 确认应用过程定义")
+				d.setToast("修改后按 F5 应用过程定义")
 			}
 		}
 		d.revealPendingFind(n.id)

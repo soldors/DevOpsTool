@@ -5,8 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/twgh/xcgui/wapi"
-
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
@@ -217,12 +215,9 @@ func (d *nativeWindow) startProcedureMaintenance(s *session, n *explorerNode, ve
 
 func (d *nativeWindow) applyProcedureSource(s *session, definition string) {
 	state := s.procedureSource
-	validTarget := func() bool {
-		target, ok := d.nodeReadTarget(&state.node)
-		return ok && target == state.target && s.assetID == state.node.asset &&
-			s.queryDatabase == target.Database && s.ctxSchema == state.node.entry.Schema
-	}
-	if !validTarget() {
+	target, ok := d.nodeReadTarget(&state.node)
+	if !ok || target != state.target || s.assetID != state.node.asset ||
+		s.queryDatabase != target.Database || s.ctxSchema != state.node.entry.Schema {
 		d.setToast("过程定义的目标已变化，请从对象树重新打开")
 		return
 	}
@@ -233,18 +228,6 @@ func (d *nativeWindow) applyProcedureSource(s *session, definition string) {
 	n := &state.node
 	if _, err := sqltext.ProcedureCloneSQL(definition, string(state.target.Driver), n.entry.Schema, n.entry.Name, n.entry.Name); err != nil {
 		d.setToast("无法核对修改后的过程声明，请检查名称及 SQL")
-		return
-	}
-	if wapi.MessageBoxW(d.hwnd, "保存对 "+d.nodeContextLabel(n)+" · "+n.entry.Name+" 的修改？", "应用存储过程定义",
-		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) != wapi.ID_YES {
-		return
-	}
-	currentText := s.text
-	if pane := d.panes[s.id]; pane != nil {
-		currentText = pane.GetText()
-	}
-	if d.app.currentSession() != s || s.running || currentText != definition || !validTarget() {
-		d.setToast("定义或目标已变化，请重新确认")
 		return
 	}
 	d.startProcedureMaintenance(s, n, "alter", "", definition)
