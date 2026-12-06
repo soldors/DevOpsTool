@@ -817,6 +817,13 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		v4StarIcon(dc, rr, fg, false)
 	})
 	d.hits.addFocus(saveR, act("save-snippet", "", 0), "收藏 SQL 片段（预填智能标题）")
+	mgrR := ghost("快捷输入", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
+		// 闪电图标：短语 → Tab 展开。
+		aaLine(dc, rr.Left+px(7), rr.Top+px(2), rr.Left+px(3), rr.Top+px(8), fg, 1.6)
+		aaLine(dc, rr.Left+px(3), rr.Top+px(8), rr.Left+px(8), rr.Top+px(6), fg, 1.6)
+		aaLine(dc, rr.Left+px(8), rr.Top+px(6), rr.Left+px(4), rr.Top+px(12), fg, 1.6)
+	})
+	d.hits.addFocus(mgrR, act("open-snippets-mgr", "", 0), "SQL 快捷输入（短语 + Tab；支持 $CURSOR/$DATE）")
 
 	// 3. 事务组：仅可写连接显示；只读/未绑定整组隐藏。
 	var a *asset
