@@ -2,28 +2,20 @@ package main
 
 import (
 	"strings"
+	"time"
 
 	"opstool/internal/core/sqltext"
 	"opstool/internal/sqlstore"
 )
 
-// expandSnippetSQL 移除 $CURSOR/$0 占位符，并返回展开后光标所在字节偏移。
+// expandSnippetSQL 展开模板（$CURSOR/$0/$DATE），返回 SQL 与光标字节偏移。
 func expandSnippetSQL(template string) (string, int) {
-	cursor := -1
-	for _, marker := range []string{"$CURSOR", "$0"} {
-		if idx := strings.Index(template, marker); idx >= 0 && (cursor < 0 || idx < cursor) {
-			cursor = idx
-		}
-	}
-	clean := strings.ReplaceAll(template, "$CURSOR", "")
-	clean = strings.ReplaceAll(clean, "$0", "")
-	if cursor < 0 {
-		cursor = len(clean)
-	}
-	if cursor > len(clean) {
-		cursor = len(clean)
-	}
-	return clean, cursor
+	return sqlstore.ExpandSnippetTemplate(template, time.Now())
+}
+
+// matchSnippetByTrigger 按当前方言精确匹配触发短语（具体方言优先，回退 any）。
+func matchSnippetByTrigger(store *sqlstore.FavoritesStore, driver, word string) (sqlstore.FavoriteItem, bool) {
+	return sqlstore.MatchSnippetByTrigger(store, driver, word)
 }
 
 // snippetCompletionItems 聚合当前方言下可用的片段触发词候选。
