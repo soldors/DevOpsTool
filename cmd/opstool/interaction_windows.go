@@ -2037,7 +2037,7 @@ func (d *nativeWindow) switchModule(m module) {
 	d.endExplorerScrollDrag(true)
 	d.closeModal()
 	if d.settingsDlg.open {
-		d.closeSettings(true)
+		d.closeSettings()
 	}
 	d.dismissSQLCompletion()
 	d.cancelInputComposition()

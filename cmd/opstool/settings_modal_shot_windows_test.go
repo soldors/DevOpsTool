@@ -38,12 +38,10 @@ func TestSettingsModalRealWindow(t *testing.T) {
 	if d.settingsDlg.width <= 0 || d.settingsDlg.height <= 0 {
 		t.Fatalf("bad modal size: %+v", d.settingsDlg)
 	}
-	d.settingsModalPreview()
-	d.settingsModalApply(false)
 	if !d.settingsDlg.open {
 		t.Fatal("apply closed settings")
 	}
-	d.closeSettings(true)
+	d.closeSettings()
 	if d.settingsDlg.open {
 		t.Fatal("cancel did not close settings")
 	}
@@ -92,7 +90,7 @@ func TestSettingsModalShot(t *testing.T) {
 		if tc.dirty {
 			draft.EditorFont = "Consolas"
 		}
-		d.settingsDlg = settingsModalState{open: true, working: draft, initial: s, page: tc.page, width: w, height: h}
+		d.settingsDlg = settingsModalState{open: true, working: draft, page: tc.page, width: w, height: h}
 		if tc.toast != "" {
 			d.settingsDlg.toast, d.settingsDlg.toastAt = tc.toast, time.Now()
 		}

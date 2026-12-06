@@ -8,61 +8,51 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-func TestSettingsSnapshotCancelRollsBackThemeAndAccent(t *testing.T) {
+func TestSettingsAppearanceClickPersistsAcrossCloseAndReload(t *testing.T) {
+	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
-	initial := defaultSettings()
-	d.app.settings = initial
-	d.app.theme = newThemeAccent(false, initial.Accent)
+	d.app.settings = defaultSettings()
 	d.painter.theme = d.app.theme
-	d.settingsDlg = settingsModalState{open: true, working: initial, initial: initial}
-	d.settingsDlg.working.Theme = "dark"
-	d.settingsDlg.working.Accent = AccentGreen
-	d.settingsDlg.working.UIScale = 150
-	d.settingsModalPreview()
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
+	d.settingsModalSegment(settingsHit{id: "seg:theme:dark"})
+	d.settingsModalSegment(settingsHit{id: "seg:accent:green"})
+	d.settingsModalSegment(settingsHit{id: "seg:scale:150"})
 	if !d.app.theme.dark || d.app.theme.accent != AccentGreen || d.dpi == 96 {
-		t.Fatalf("preview not applied: theme=%+v dpi=%d", d.app.theme, d.dpi)
+		t.Fatalf("settings have not taken effect: theme=%+v dpi=%d", d.app.theme, d.dpi)
 	}
-	d.closeSettings(true)
-	if d.app.settings != initial || d.app.theme.dark || d.app.theme.accent != AccentIndigo {
-		t.Fatalf("cancel did not rollback: settings=%+v theme=%+v", d.app.settings, d.app.theme)
+	d.settingsModalEscape()
+	if d.settingsDlg.open {
+		t.Fatal("Esc did not close the settings")
 	}
-	if d.dpi != d.baseDPI {
-		t.Fatalf("cancel did not restore dpi: %d/%d", d.dpi, d.baseDPI)
+	got := loadSettingsFile(settingsPath())
+	if got != d.app.settings || got.Theme != "dark" || got.Accent != AccentGreen || got.UIScale != 150 {
+		t.Fatalf("closing or reloading lost settings: %+v", got)
 	}
 }
 
-func TestSettingsApplyPersistsAndKeepsWindowOpen(t *testing.T) {
+func TestSettingsWriteFailureKeepsAppliedAndPersistedValues(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	initial := defaultSettings()
 	d.app.settings = initial
-	d.painter.theme = d.app.theme
-	d.settingsDlg = settingsModalState{open: true, working: initial, initial: initial}
-	d.settingsDlg.working.Theme = "dark"
-	d.settingsDlg.working.Accent = AccentBlue
-	d.settingsModalPreview()
-	d.settingsModalApply(false)
-	if !d.settingsDlg.open {
-		t.Fatal("apply closed settings window")
+	d.settingsDlg = settingsModalState{open: true, working: initial}
+	if err := saveSettingsFile(settingsPath(), initial); err != nil {
+		t.Fatal(err)
 	}
-	if SettingsDirtyDiff(d.settingsDlg.working, d.settingsDlg.initial) || d.settingsDlg.initial.Theme != "dark" ||
-		d.settingsDlg.initial.Accent != AccentBlue {
-		t.Fatalf("apply did not refresh snapshot: %+v", d.settingsDlg.initial)
+	before, err := os.ReadFile(settingsPath())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if d.settingsDlg.toast != "设置已应用" {
-		t.Fatalf("apply toast=%q", d.settingsDlg.toast)
-	}
-	if _, err := os.Stat(settingsPath()); err != nil {
-		t.Fatalf("settings not persisted: %v", err)
-	}
-	applied := d.settingsDlg.initial
-	d.settingsDlg.working.EditorFont = "Consolas"
-	d.settingsDlg.working.SSHAutoReconnect = !d.settingsDlg.initial.SSHAutoReconnect
-	d.closeSettings(true)
-	if d.app.settings != applied {
-		t.Fatalf("cancel did not roll back to last applied snapshot: %+v", d.app.settings)
+	persist := settingsPersist
+	settingsPersist = func(string, AppSettings) error { return os.ErrPermission }
+	t.Cleanup(func() { settingsPersist = persist })
+	d.settingsModalToggle("linenumbers")
+	after, err := os.ReadFile(settingsPath())
+	if err != nil || string(after) != string(before) || d.app.settings != initial || d.settingsDlg.working != initial ||
+		!d.settingsDlg.open || d.settingsDlg.toast != "保存设置失败" {
+		t.Fatalf("failed write changed state: %v, %+v", err, d.settingsDlg)
 	}
 }
 
@@ -100,10 +90,11 @@ func TestAccentScalesAreCompleteAndConsumed(t *testing.T) {
 }
 
 func TestSettingsToggleSegmentAndNavMapping(t *testing.T) {
+	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.app.settings = defaultSettings()
-	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, initial: d.app.settings}
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsModalToggle("linenumbers")
 	if d.settingsDlg.working.ShowLineNumbers {
 		t.Fatal("line numbers toggle did not change")
@@ -127,26 +118,6 @@ func TestSettingsToggleSegmentAndNavMapping(t *testing.T) {
 	}
 }
 
-func TestSettingsOkPersistsAndCloses(t *testing.T) {
-	t.Setenv("AppData", t.TempDir())
-	d, _ := v4TestSession()
-	t.Cleanup(d.painter.release)
-	initial := defaultSettings()
-	d.app.settings = initial
-	d.painter.theme = d.app.theme
-	d.settingsDlg = settingsModalState{open: true, working: initial, initial: initial}
-	d.settingsDlg.working.Accent = AccentGreen
-	d.settingsModalPreview()
-	d.settingsModalApply(true)
-	if d.settingsDlg.open {
-		t.Fatal("OK did not close settings")
-	}
-	got := loadSettingsFile(settingsPath())
-	if got.Accent != AccentGreen {
-		t.Fatalf("OK did not persist accent: %+v", got)
-	}
-}
-
 func TestSettingsReadOnlyProtectionSwitch(t *testing.T) {
 	t.Setenv("AppData", t.TempDir())
 	d, s := v4TestSession()
@@ -156,7 +127,7 @@ func TestSettingsReadOnlyProtectionSwitch(t *testing.T) {
 	initial := defaultSettings()
 	d.app.settings = initial
 	openQuerySettings := func() {
-		d.settingsDlg = settingsModalState{open: true, page: 2, working: initial, initial: initial}
+		d.settingsDlg = settingsModalState{open: true, page: 2, working: initial}
 	}
 	openQuerySettings()
 
@@ -178,20 +149,15 @@ func TestSettingsReadOnlyProtectionSwitch(t *testing.T) {
 	}
 	d.settingsModalClick((off.rect.Left+off.rect.Right)/2, (off.rect.Top+off.rect.Bottom)/2)
 	if d.settingsDlg.working.ReadOnlyPolicy != ReadOnlyProtectionOff ||
-		d.readOnlyPolicyForSession(s) != PolicyDefaultReadOnly {
-		t.Fatal("selection should change only the draft policy")
+		d.readOnlyPolicyForSession(s) != PolicyWritable {
+		t.Fatal("selection should change the effective policy immediately")
 	}
-	d.closeSettings(true)
-	if _, err := os.Stat(settingsPath()); !os.IsNotExist(err) {
-		t.Fatalf("cancel should leave settings unsaved, stat error = %v", err)
-	}
-
-	openQuerySettings()
-	d.settingsModalSegment(off)
-	d.settingsModalApply(false)
+	d.closeSettings()
 	if loadSettingsFile(settingsPath()).ReadOnlyPolicy != ReadOnlyProtectionOff {
 		t.Fatal("disabled protection was not saved")
 	}
+	d.settingsDlg = settingsModalState{open: true, page: 2, working: d.app.settings}
+
 	if !d.allowWriteSQL(s, "DELETE FROM t", "postgres") ||
 		d.batchStatementBlocked(s, 1, "DELETE FROM t", "postgres") ||
 		d.executionTargetReadOnly(s, true) {
@@ -202,12 +168,10 @@ func TestSettingsReadOnlyProtectionSwitch(t *testing.T) {
 	}
 
 	d.settingsModalSegment(settingsHit{id: "seg:readonly:readonly"})
-	d.settingsModalApply(false)
 	if !d.batchStatementBlocked(s, 1, "DELETE FROM t", "postgres") {
 		t.Fatal("re-enabling protection must restore the connection's read-only default")
 	}
 	d.settingsModalSegment(settingsHit{id: "seg:readonly:locked"})
-	d.settingsModalApply(false)
 	if d.readOnlyPolicyForSession(s) != PolicyLockedReadOnly {
 		t.Fatal("force-locked setting must still lock existing connections")
 	}
@@ -219,20 +183,20 @@ func TestSettingsReadOnlySwitchRequiresConfigPath(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	initial := defaultSettings()
 	d.app.settings = initial
-	d.settingsDlg = settingsModalState{open: true, page: 2, working: initial, initial: initial}
+	d.settingsDlg = settingsModalState{open: true, page: 2, working: initial}
 	d.settingsModalSegment(settingsHit{id: "seg:readonly:off"})
-	d.settingsModalApply(false)
 	if d.settingsDlg.toast != "保存设置失败" || d.readOnlyPolicyForSession(tab) != PolicyDefaultReadOnly {
 		t.Fatal("unavailable settings path should leave protection enabled and report the save failure")
 	}
 }
 
 func TestSettingsToggleHitAndPagePaint(t *testing.T) {
+	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	s := defaultSettings()
 	d.app.settings = s
-	d.settingsDlg = settingsModalState{open: true, working: s, initial: s, page: 1, width: 900, height: 700}
+	d.settingsDlg = settingsModalState{open: true, working: s, page: 1, width: 900, height: 700}
 	buf := popupBackBuffer(0, 900, 700)
 	if buf == nil {
 		t.Skip("no memory DIB")
@@ -390,6 +354,7 @@ func TestSettingsBackdropAndCardAlpha(t *testing.T) {
 }
 
 func TestSettingsResetPageTwoStep(t *testing.T) {
+	t.Setenv("AppData", t.TempDir())
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	s := defaultSettings()
@@ -397,7 +362,7 @@ func TestSettingsResetPageTwoStep(t *testing.T) {
 	s.Accent = AccentGreen
 	d.app.settings = s
 	d.painter.theme = d.app.theme
-	d.settingsDlg = settingsModalState{open: true, working: s, initial: s, page: 0}
+	d.settingsDlg = settingsModalState{open: true, working: s, page: 0}
 	d.settingsModalResetPage()
 	if !d.settingsDlg.resetArmed {
 		t.Fatal("first reset click was not armed")

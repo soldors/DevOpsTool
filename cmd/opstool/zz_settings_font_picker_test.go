@@ -25,7 +25,7 @@ func fontPickerHarness(t *testing.T) (*nativeWindow, *settingsHit) {
 	initial.EditorFont = "Cascadia Mono"
 	d.app.settings = initial
 	d.painter.theme = d.app.theme
-	d.settingsDlg = settingsModalState{open: true, page: 1, working: initial, initial: initial}
+	d.settingsDlg = settingsModalState{open: true, page: 1, working: initial}
 	d.settingsDlg.width, d.settingsDlg.height = 900, 700
 
 	render := func() { d.settingsModalPaint(settingsTestDC(t), 900, 700) }

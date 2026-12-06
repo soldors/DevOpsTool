@@ -1212,7 +1212,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			}
 		}
 		if d.settingsDlg.open {
-			d.closeSettings(true)
+			d.closeSettings()
 			return 0
 		}
 		if d.modal.open {

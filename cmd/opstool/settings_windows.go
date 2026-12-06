@@ -7,10 +7,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"opstool/internal/core/atomicfile"
 	"opstool/internal/editor"
 )
 
@@ -212,7 +214,7 @@ func loadSettingsFile(path string) AppSettings {
 
 func saveSettingsFile(path string, s AppSettings) error {
 	if path == "" {
-		return nil
+		return errors.New("settings: Windows user config directory unavailable")
 	}
 	s = s.normalized()
 	raw, err := json.MarshalIndent(s, "", "  ")
@@ -222,11 +224,12 @@ func saveSettingsFile(path string, s AppSettings) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := os.CreateTemp(filepath.Dir(path), ".settings-*.tmp")
 	if err != nil {
 		return err
 	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
 	if _, err = f.Write(raw); err == nil {
 		err = f.Sync()
 	}
@@ -234,14 +237,9 @@ func saveSettingsFile(path string, s AppSettings) error {
 		err = closeErr
 	}
 	if err != nil {
-		os.Remove(tmp)
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return atomicfile.Replace(tmp, path)
 }
 
 // fontFallbackLabel 在所选字体缺失时返回实际回退字体名；已安装返回空串。

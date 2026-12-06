@@ -170,14 +170,7 @@ func (d *nativeWindow) settingsModalPaint(dc uintptr, w, h int32) {
 	btnH := px(34)
 	btnY := footerTop + (footerH-btnH)/2
 	okR := box(card.Right-px(20)-btnW, btnY, btnW, btnH)
-	applyR := box(okR.Left-px(8)-btnW, btnY, btnW, btnH)
-	cancelR := box(applyR.Left-px(8)-btnW, btnY, btnW, btnH)
-	d.settingsFooterButton(dc, cancelR, "取消", "cancel", "neutral", false, pal)
-	s.hits = append(s.hits, settingsHit{id: "footer:cancel", kind: "footer", value: "cancel", rect: cancelR})
-	enableApply := SettingsDirtyDiff(s.working, s.initial)
-	d.settingsFooterButton(dc, applyR, "应用", "apply", "outline", !enableApply, pal)
-	s.hits = append(s.hits, settingsHit{id: "footer:apply", kind: "footer", value: "apply", rect: applyR})
-	d.settingsFooterButton(dc, okR, "确定", "ok", "primary", false, pal)
+	d.settingsFooterButton(dc, okR, "关闭", "ok", "primary", false, pal)
 	s.hits = append(s.hits, settingsHit{id: "footer:ok", kind: "footer", value: "ok", rect: okR})
 
 	if s.toast != "" && time.Since(s.toastAt) < 1800*time.Millisecond {

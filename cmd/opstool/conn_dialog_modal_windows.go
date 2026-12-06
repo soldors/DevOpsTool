@@ -77,7 +77,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 	}
 	d.closeModal()
 	if d.settingsDlg.open {
-		d.closeSettings(true)
+		d.closeSettings()
 	}
 	d.clearToast()
 

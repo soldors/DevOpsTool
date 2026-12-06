@@ -15,6 +15,7 @@ import (
 // settingsDropdownHarness 打开"编辑器"页并渲染一帧，返回窗口与调色板。
 func settingsDropdownHarness(t *testing.T, dpi int32, dark bool, items []string) (*nativeWindow, settingsPal, int32, int32) {
 	t.Helper()
+	t.Setenv("AppData", t.TempDir())
 	// 套件末尾 DIB 余额可能被前面用例的遗留离屏缓冲压低：先统一回收。
 	releaseAllPopupBuffers()
 	runtime.GC()
@@ -30,7 +31,7 @@ func settingsDropdownHarness(t *testing.T, dpi int32, dark bool, items []string)
 	s.EditorFont, s.EditorFontSize, s.TabWidth = items[0], 14, 2
 	s.WordWrap = false
 	d.app.settings = s
-	d.settingsDlg = settingsModalState{open: true, page: 1, working: s, initial: s}
+	d.settingsDlg = settingsModalState{open: true, page: 1, working: s}
 	w, h := d.px(920), d.px(720)
 	d.settingsDlg.width, d.settingsDlg.height = w, h
 	return d, d.settingsPalette(), w, h
@@ -446,7 +447,7 @@ func TestSettingsDropdownRealWindowGDIStable(t *testing.T) {
 		if items := d.settingsDlg.fontMenuItems; len(items) > 0 {
 			d.settingsDropdownApply(len(items) - 1)
 		}
-		d.closeSettings(false)
+		d.closeSettings()
 	}
 	for i := 0; i < 3; i++ {
 		cycle()
@@ -461,7 +462,7 @@ func TestSettingsDropdownRealWindowGDIStable(t *testing.T) {
 	}
 }
 
-// ⑧ 全窗唯一浮层：切页/应用会关闭已展开的下拉。
+// ⑧ 全窗唯一浮层：Esc 先关闭下拉。
 func TestSettingsDropdownIsSingleAndClosesOnPageSwitch(t *testing.T) {
 	d, _, w, h := settingsDropdownHarness(t, 96, false, editorFontCandidates("Cascadia Mono"))
 	openSettingsFontDropdown(t, d, w, h)
@@ -472,9 +473,9 @@ func TestSettingsDropdownIsSingleAndClosesOnPageSwitch(t *testing.T) {
 	d.settingsModalClick(d.settingsDlg.card.Left+d.px(20), d.settingsDlg.content.Top-1)
 	openSettingsFontDropdown(t, d, w, h)
 	d.settingsDlg.page = 2
-	d.settingsModalApply(false)
+	d.settingsModalEscape()
 	if d.settingsDropdownOpen() {
-		t.Fatal("apply must close any open dropdown")
+		t.Fatal("Esc must close any open dropdown")
 	}
 	_ = time.Now
 }

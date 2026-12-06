@@ -35,7 +35,6 @@ type settingsModalState struct {
 	prevFocus uintptr
 	open      bool
 	working   AppSettings
-	initial   AppSettings
 	page      int
 	hoverID   string
 	focusID   string
@@ -146,7 +145,7 @@ func (d *nativeWindow) openSettings() {
 		return
 	}
 	d.settingsDlg = settingsModalState{
-		open: true, working: initial, initial: initial, page: 0,
+		open: true, working: initial, page: 0,
 		width: cw, height: ch, originX: pt.X, originY: pt.Y,
 	}
 	if focus, _, _ := settingsGetFocus.Call(); focus != 0 {
@@ -169,21 +168,16 @@ func (d *nativeWindow) openSettings() {
 	wapi.SetFocus(hwnd)
 }
 
-// closeSettings 关闭设置窗；cancel 为真时回滚到 initialSnapshot。
-func (d *nativeWindow) closeSettings(cancel bool) {
+// closeSettings 关闭设置窗，保留每次点击已保存的配置。
+func (d *nativeWindow) closeSettings() {
 	if d == nil || !d.settingsDlg.open {
 		return
 	}
 	hwnd := d.settingsDlg.hwnd
 	prevFocus := d.settingsDlg.prevFocus
-	restore := d.settingsDlg.initial
 	d.settingsDlg.open = false
 	if d.settingsDlg.previewFont != 0 {
 		deleteObject.Call(d.settingsDlg.previewFont)
-	}
-	if cancel {
-		d.app.settings = restore
-		d.applyLoadedSettings(restore)
 	}
 	d.settingsDlg = settingsModalState{}
 	// 铁律：先恢复主窗使能/前台/Z 序，再销毁设置窗。
@@ -344,7 +338,7 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 	}
 	switch hit.kind {
 	case "close":
-		d.closeSettings(true)
+		d.closeSettings()
 	case "nav":
 		if n := settingsPageFromID(hit.id); n >= 0 {
 			d.settingsDlg.page = n
@@ -357,12 +351,8 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 		}
 	case "footer":
 		switch hit.value {
-		case "cancel":
-			d.closeSettings(true)
-		case "apply":
-			d.settingsModalApply(false)
 		case "ok":
-			d.settingsModalApply(true)
+			d.closeSettings()
 		case "reset":
 			d.settingsModalResetPage()
 		}
@@ -397,7 +387,7 @@ func (d *nativeWindow) settingsModalClick(x, y int32) {
 		s.fontMenuItems = nil
 		s.resetArmed = false
 		if !strings.EqualFold(prev, hit.value) {
-			d.settingsModalPreview()
+			d.settingsModalCommit()
 		}
 		d.settingsModalRender()
 	case "path":
@@ -455,7 +445,7 @@ func (d *nativeWindow) settingsModalSegment(hit settingsHit) {
 		return
 	}
 	s.resetArmed = false
-	d.settingsModalPreview()
+	d.settingsModalCommit()
 }
 
 func (d *nativeWindow) settingsModalToggle(id string) {
@@ -475,7 +465,7 @@ func (d *nativeWindow) settingsModalToggle(id string) {
 		return
 	}
 	s.resetArmed = false
-	d.settingsModalPreview()
+	d.settingsModalCommit()
 }
 
 // editorFontCandidates 返回字体下拉的候选族：
@@ -580,14 +570,16 @@ func (d *nativeWindow) settingsModalPath(kind, id string) {
 		if dir, ok := settingsPickFolder(d.settingsDlg.hwnd, d.settingsDownloadDir()); ok && dir != "" {
 			d.settingsDlg.working.DownloadDir = dir
 			d.settingsDlg.resetArmed = false
-			d.settingsModalPreview()
-			d.settingsModalToast("已更新下载目录")
+			if d.settingsModalCommit() {
+				d.settingsModalToast("已更新下载目录")
+			}
 		}
 	case "path:download:reset":
 		d.settingsDlg.working.DownloadDir = defaultSettings().DownloadDir
 		d.settingsDlg.resetArmed = false
-		d.settingsModalPreview()
-		d.settingsModalToast("下载目录已恢复默认")
+		if d.settingsModalCommit() {
+			d.settingsModalToast("下载目录已恢复默认")
+		}
 	}
 	_ = kind
 }
@@ -625,72 +617,37 @@ func (d *nativeWindow) settingsModalScroll(delta int32) {
 	d.settingsModalRender()
 }
 
-func (d *nativeWindow) settingsModalPreview() {
-	s := &d.settingsDlg
-	if !s.open {
-		return
+// settingsModalCommit publishes settings only after the file is saved.
+func (d *nativeWindow) settingsModalCommit() bool {
+	state := &d.settingsDlg
+	if !state.open {
+		return false
 	}
-	preview := s.working
-	preview.ReadOnlyPolicy = s.initial.ReadOnlyPolicy
-	d.applyLoadedSettings(preview)
-	d.settingsModalRender()
-}
-
-func (d *nativeWindow) settingsModalApply(close bool) {
-	s := &d.settingsDlg
-	if !s.open {
-		return
+	applied := state.working.normalized()
+	if applied == d.app.settings {
+		state.working = applied
+		d.settingsModalRender()
+		return true
 	}
-	// 应用/确定前先收起任何展开的下拉浮层，避免残留状态。
-	s.dropdown = settingsDropdown{}
-	s.fontMenuOpen = false
-	s.fontMenuItems = nil
-	if !SettingsDirtyDiff(s.working, s.initial) && !close {
-		return
+	if err := settingsPersist(settingsPath(), applied); err != nil {
+		state.working = d.app.settings
+		d.settingsModalToast("保存设置失败")
+		return false
 	}
-	applied := s.working.normalized()
 	policyChanged := d.app.settings.ReadOnlyPolicy != applied.ReadOnlyPolicy
-	path := settingsPath()
-	if policyChanged && path == "" {
-		d.settingsModalToast("保存设置失败")
-		return
-	}
-	if err := saveSettingsFile(path, applied); err != nil {
-		d.settingsModalToast("保存设置失败")
-		return
-	}
-	d.app.settings = applied
-	s.working, s.initial = applied, applied
 	if policyChanged {
 		for _, tab := range d.app.sessions {
 			tab.readOnlyOverride = false
 		}
-		d.invalidate()
 	}
-	if close {
-		d.settingsDlg.open = false
-		hwnd := s.hwnd
-		prevFocus := s.prevFocus
-		if s.previewFont != 0 {
-			deleteObject.Call(s.previewFont)
-		}
-		d.settingsDlg = settingsModalState{}
-		if hwnd != 0 {
-			settingsOwners.Delete(hwnd)
-			destroyWindowW.Call(hwnd)
-			releasePopupBuffer(hwnd)
-		}
-		settingsEnable.Call(d.hwnd, 1)
-		if prevFocus != 0 {
-			wapi.SetFocus(prevFocus)
-		} else {
-			wapi.SetFocus(d.hwnd)
-		}
-		d.invalidate()
-		return
+	state.working = applied
+	d.applyLoadedSettings(applied)
+	if policyChanged {
+		d.refreshConnectionStatusBar()
 	}
-	d.settingsModalToast("设置已应用")
+	d.invalidate()
 	d.settingsModalRender()
+	return true
 }
 
 func (d *nativeWindow) settingsModalResetPage() {
@@ -712,8 +669,9 @@ func (d *nativeWindow) settingsModalResetPage() {
 	}
 	s.working = defaultSettingsForPage(s.page, s.working)
 	s.resetArmed = false
-	d.settingsModalPreview()
-	d.settingsModalToast("本页已恢复默认")
+	if d.settingsModalCommit() {
+		d.settingsModalToast("本页已恢复默认")
+	}
 }
 
 func (d *nativeWindow) settingsModalToast(msg string) {
@@ -861,12 +819,12 @@ func settingsWindowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 			return 0
 		}
 		if d != nil && wParam == vkReturn {
-			d.settingsModalApply(true)
+			d.closeSettings()
 			return 0
 		}
 	case 0x0010: // WM_CLOSE
 		if d != nil {
-			d.closeSettings(true)
+			d.closeSettings()
 			return 0
 		}
 		destroyWindowW.Call(hwnd)
@@ -915,7 +873,7 @@ func (d *nativeWindow) settingsModalEscape() {
 		d.settingsDropdownClose()
 		return
 	}
-	d.closeSettings(true)
+	d.closeSettings()
 }
 
 // settingsDropdown 是设置窗内自绘下拉浮层的统一状态。
@@ -1002,7 +960,7 @@ func (d *nativeWindow) settingsDropdownApply(index int) bool {
 		s.working.EditorFont = name
 		s.resetArmed = false
 		d.settingsDropdownClose()
-		d.settingsModalPreview()
+		d.settingsModalCommit()
 		d.settingsModalRender()
 		return true
 	}

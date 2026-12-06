@@ -113,6 +113,7 @@ func TestSettingsDirtyDiffAllFields(t *testing.T) {
 }
 
 func TestSFTPDownloadSelectAndReset(t *testing.T) {
+	t.Setenv("AppData", t.TempDir())
 	old := settingsPickFolder
 	defer func() { settingsPickFolder = old }()
 	picked := filepath.Join(t.TempDir(), "downloads")
@@ -123,13 +124,13 @@ func TestSFTPDownloadSelectAndReset(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.app.settings = defaultSettings()
-	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, initial: d.app.settings}
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsModalPath("download", "path:download:select")
 	if d.settingsDlg.working.DownloadDir != picked {
 		t.Fatalf("select dir=%q", d.settingsDlg.working.DownloadDir)
 	}
-	if !SettingsDirtyDiff(d.settingsDlg.working, d.settingsDlg.initial) {
-		t.Fatal("selected download dir did not dirty settings")
+	if d.app.settings.DownloadDir != picked || loadSettingsFile(settingsPath()).DownloadDir != picked {
+		t.Fatal("selected download directory did not save immediately")
 	}
 	d.settingsModalPath("download", "path:download:reset")
 	if d.settingsDlg.working.DownloadDir != defaultSettings().DownloadDir {
@@ -158,7 +159,7 @@ func TestSettingsSSHPageRegistersReconnectAndPathButtons(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.app.settings = defaultSettings()
-	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, initial: d.app.settings, page: 3, width: 900, height: 700}
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, page: 3, width: 900, height: 700}
 	buf := popupBackBuffer(0, 900, 700)
 	if buf == nil {
 		t.Skip("no memory DIB")
@@ -187,7 +188,7 @@ func TestSettingsEditorPreviewFontInvalidatesCache(t *testing.T) {
 		}
 	})
 	d.app.settings = defaultSettings()
-	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, initial: d.app.settings}
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsPreviewCodeFont()
 	first := d.settingsDlg.previewFontKey
 	d.settingsDlg.working.EditorFont = "Courier New"
@@ -220,12 +221,11 @@ func TestSettingsSSHReconnectTogglePersists(t *testing.T) {
 	d, _ := v4TestSession()
 	t.Cleanup(d.painter.release)
 	d.app.settings = defaultSettings()
-	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, initial: d.app.settings}
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 	d.settingsModalToggle("sshreconnect")
 	if d.settingsDlg.working.SSHAutoReconnect {
 		t.Fatal("SSH reconnect toggle did not switch")
 	}
-	d.settingsModalApply(false)
 	if got := loadSettingsFile(settingsPath()); got.SSHAutoReconnect {
 		t.Fatal("SSH reconnect toggle was not persisted")
 	}

@@ -159,7 +159,7 @@ func TestSettingsTimeoutSegmentOffersUnlimited(t *testing.T) {
 	prevPersist := settingsPersist
 	settingsPersist = func(string, AppSettings) error { return nil }
 	t.Cleanup(func() { settingsPersist = prevPersist })
-	d.settingsDlg = settingsModalState{open: true, working: d.app.settings, initial: d.app.settings}
+	d.settingsDlg = settingsModalState{open: true, working: d.app.settings}
 
 	d.settingsModalSegment(settingsHit{id: "set:timeout:-1"})
 	if got := d.settingsDlg.working.TimeoutSec; got != -1 {
