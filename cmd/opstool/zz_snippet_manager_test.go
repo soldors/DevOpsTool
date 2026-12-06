@@ -168,3 +168,27 @@ func TestSnippetManagerRowGeometryTracksScroll(t *testing.T) {
 		t.Fatalf("short content clamp=%d", got)
 	}
 }
+
+// ⑥ 主窗启用态：打开弹窗禁用主窗，关闭/销毁后必须恢复，绝不遗留 disabled。
+func TestSnippetManagerRestoresMainWindowEnabled(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(d.painter.release)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	s := &session{id: 1, name: "sql1", view: defaultView()}
+	d.app.sessions = []*session{s}
+	d.app.active = 0
+	d.openSnippetManager()
+	if enabled, _, _ := isWindowEnabled.Call(d.hwnd); enabled != 0 {
+		t.Fatal("main window must be disabled while manager is open")
+	}
+	d.closeSnippetManager()
+	if enabled, _, _ := isWindowEnabled.Call(d.hwnd); enabled == 0 {
+		t.Fatal("main window must be re-enabled after closing manager")
+	}
+}

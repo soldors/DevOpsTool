@@ -179,3 +179,4 @@ func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
 }
 
 var _ = unsafe.Pointer(nil)
+var isWindowEnabled = syscall.NewLazyDLL("user32.dll").NewProc("IsWindowEnabled")
