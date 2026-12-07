@@ -183,9 +183,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 			seed.Dialect = strings.ToLower(a.driver)
 		}
 	}
-	if seed.SQL == "" {
-		seed.SQL = "-- 输入 SQL 片段\nSELECT 1;\n"
-	}
+	// 新建片段不预填任何示例文本：SQL 保持空串，由 Placeholder 提示。
 	layout := d.snippetLayout()
 	var main wapi.RECT
 	wapi.GetWindowRect(d.hwnd, &main)
@@ -281,7 +279,11 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	setEdit(groupEdit, seed.Group)
 	setEdit(triggerEdit, seed.Trigger)
 	setEdit(sqlEdit, snippetNormalizeSQLForEdit(seed.SQL))
-	setEditCue(triggerEdit, "如 top100，在编辑器输入后回车展开")
+	cues := snippetFieldCues()
+	setEditCue(titleEdit, cues["title"])
+	setEditCue(groupEdit, cues["group"])
+	setEditCue(triggerEdit, cues["trigger"])
+	setEditCue(sqlEdit, cues["sql"])
 	d.snippetDlg = snippetDialogState{
 		hwnd: hwnd, backdrop: backdrop, open: true, titleEdit: titleEdit, groupEdit: groupEdit, triggerEdit: triggerEdit,
 		sqlEdit: sqlEdit, dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,

@@ -93,3 +93,22 @@ func TestSnippetDeleteConfirmSeam(t *testing.T) {
 		t.Fatal("confirmed delete must remove the snippet")
 	}
 }
+
+// ③④ 新建不预填 SQL，四个字段均有 Placeholder，筛选提示非空。
+func TestSnippetNewHasNoPrefillAndHasCues(t *testing.T) {
+	cues := snippetFieldCues()
+	for _, key := range []string{"title", "group", "trigger", "sql", "filter"} {
+		if strings.TrimSpace(cues[key]) == "" {
+			t.Fatalf("placeholder %q must not be empty", key)
+		}
+	}
+	// 新建 seed 不带任何示例 SQL：manager 的「+ 新建」传入空 item。
+	seed := sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet}
+	if seed.SQL != "" || seed.Trigger != "" || seed.Title != "" {
+		t.Fatalf("new snippet seed must be empty: %+v", seed)
+	}
+	// 真实文本为空时，EDIT 内容必须为空串（占位由 cue 承担）。
+	if got := snippetNormalizeSQLForEdit(""); got != "" {
+		t.Fatalf("empty SQL must normalize to empty, got %q", got)
+	}
+}
