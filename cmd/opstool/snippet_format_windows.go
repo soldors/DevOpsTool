@@ -64,3 +64,14 @@ var snippetDeleteConfirm = func(owner uintptr, message string) bool {
 	return wapi.MessageBoxW(owner, message, "删除 SQL 片段",
 		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
 }
+
+// snippetFieldCues 返回「保存 SQL 片段」各输入框的 Placeholder（绝不写入真实文本）。
+func snippetFieldCues() map[string]string {
+	return map[string]string{
+		"title":   "例如：查询就诊记录",
+		"group":   "例如：常用查询（可留空）",
+		"trigger": "如 bvi，在编辑器输入后按 Tab 展开",
+		"sql":     "输入 SQL 代码…",
+		"filter":  "筛选名称、触发词或 SQL…",
+	}
+}
