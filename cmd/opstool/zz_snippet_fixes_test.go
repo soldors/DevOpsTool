@@ -137,7 +137,7 @@ func TestSnippetDeleteConfirmPopup(t *testing.T) {
 	d.openSnippetManager()
 	t.Cleanup(func() { d.closeSnippetManager() })
 	listHwnd := d.snippetMgr.hwnd
-	d.openSnippetConfirm("bvi", "业务访问", "1")
+	d.openSnippetConfirm("bvi", "1")
 	if !d.snippetConfirm.open || d.snippetConfirm.hwnd == 0 {
 		t.Fatal("confirm popup did not open")
 	}
@@ -148,17 +148,29 @@ func TestSnippetDeleteConfirmPopup(t *testing.T) {
 	if !d.snippetMgr.open || d.snippetMgr.hwnd != listHwnd {
 		t.Fatal("list popup must stay open while confirming")
 	}
-	// 取消：保留片段，列表仍在
-	d.closeSnippetConfirm()
-	if len(d.favoritesStore.Items()) != 1 {
-		t.Fatal("cancel must keep snippet")
+	if isWindowEnabledTest(listHwnd) || wapi.GetWindowLongPtrW(d.snippetConfirm.hwnd, -20)&8 != 0 {
+		t.Fatal("confirmation must be modal to the list and use normal Z-order")
 	}
-	if d.snippetMgr.hwnd != listHwnd {
-		t.Fatal("cancel must not destroy list")
+	title, msg, cancelR, deleteR := d.snippetConfirmLayout()
+	click := func(hwnd, down, up uintptr) {
+		wapi.SendMessageW(hwnd, wapi.WM_LBUTTONDOWN, 1, down)
+		wapi.SendMessageW(hwnd, wapi.WM_LBUTTONUP, 0, up)
 	}
-	// 确认：删除并原地刷新，列表不销毁
-	d.openSnippetConfirm("bvi", "业务访问", "1")
-	d.acceptSnippetConfirm()
+	confirm := d.snippetConfirm.hwnd
+	wapi.SendMessageW(confirm, wapi.WM_LBUTTONUP, 0, mousePoint(deleteR))
+	click(confirm, mousePoint(title), mousePoint(title))
+	click(confirm, mousePoint(msg), mousePoint(msg))
+	click(confirm, mousePoint(deleteR), mousePoint(msg))
+	click(confirm, mousePoint(msg), mousePoint(cancelR))
+	if d.snippetConfirm.hwnd != confirm || len(d.favoritesStore.Items()) != 1 {
+		t.Fatal("non-button clicks and canceled presses must leave the confirmation intact")
+	}
+	click(confirm, mousePoint(cancelR), mousePoint(cancelR))
+	if d.snippetConfirm.open || len(d.favoritesStore.Items()) != 1 || d.snippetMgr.hwnd != listHwnd || !isWindowEnabledTest(listHwnd) {
+		t.Fatal("cancel must restore the existing list and keep the snippet")
+	}
+	d.openSnippetConfirm("bvi", "1")
+	click(d.snippetConfirm.hwnd, mousePoint(deleteR), mousePoint(deleteR))
 	if len(d.favoritesStore.Items()) != 0 {
 		t.Fatal("confirm must delete snippet")
 	}

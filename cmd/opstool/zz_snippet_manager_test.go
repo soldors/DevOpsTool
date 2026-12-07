@@ -33,6 +33,27 @@ func TestSnippetManagerOpensWithoutSwitchingExplorer(t *testing.T) {
 	if !d.snippetMgr.open || d.snippetMgr.hwnd == 0 {
 		t.Fatal("snippet manager did not open")
 	}
+	if owner, _, _ := getWindow.Call(d.snippetMgr.hwnd, 4); owner != parent || wapi.GetWindowLongPtrW(d.snippetMgr.hwnd, -20)&8 != 0 {
+		t.Fatal("manager must be owned by the main window and use normal Z-order")
+	}
+	peer := v22CreateParent(t)
+	var bounds wapi.RECT
+	wapi.GetWindowRect(d.snippetMgr.hwnd, &bounds)
+	shown, _, err := popupSetWindowPos.Call(peer, 0, uintptr(bounds.Left), uintptr(bounds.Top),
+		uintptr(bounds.Right-bounds.Left), uintptr(bounds.Bottom-bounds.Top), popupSwinShowWindow|popupSwinNoActivate)
+	if shown == 0 {
+		t.Fatalf("show independent window: %v", err)
+	}
+	covered := false
+	for above, _, _ := getWindow.Call(d.snippetMgr.hwnd, 3); above != 0; above, _, _ = getWindow.Call(above, 3) {
+		if above == peer {
+			covered = true
+			break
+		}
+	}
+	if !covered {
+		t.Fatal("an independent window must be able to cover the snippet manager")
+	}
 	if s.explorer.tab != v4TabObjects || s.explorer.favFilter != 1 {
 		t.Fatalf("explorer must stay unchanged: tab=%v filter=%d", s.explorer.tab, s.explorer.favFilter)
 	}
@@ -125,8 +146,9 @@ func TestSnippetManagerFilterItems(t *testing.T) {
 // ⑤ 滚动几何：行/按钮随 -scrollY 平移，命中与绘制一致；滚动钳位。
 func TestSnippetManagerRowGeometryTracksScroll(t *testing.T) {
 	list := box(20, 154, 600, 200)
+	const dpi = 96
 	rowH := int32(44)
-	_, cp0, ed0, del0, ok := snippetManagerRow(list, 0, rowH, 0)
+	_, cp0, ed0, del0, ok := snippetManagerRow(list, 0, dpi, 0)
 	if !ok {
 		t.Fatal("row 0 must be visible")
 	}
@@ -140,22 +162,22 @@ func TestSnippetManagerRowGeometryTracksScroll(t *testing.T) {
 		{"edit", (ed0.Left + ed0.Right) / 2, (ed0.Top + ed0.Bottom) / 2, "edit"},
 		{"del", (del0.Left + del0.Right) / 2, (del0.Top + del0.Bottom) / 2, "del"},
 	} {
-		idx, action := snippetManagerActionAt(list, 0, rowH, 3, tc.x, tc.y)
+		idx, action := snippetManagerActionAt(list, 0, dpi, 3, tc.x, tc.y)
 		if idx != 0 || action != tc.want {
 			t.Fatalf("%s: idx=%d action=%q", tc.name, idx, action)
 		}
 	}
 	// 滚 44px：第 1 行占据原第 0 行位置，按钮命中随之平移
-	row1, cp1, _, _, ok := snippetManagerRow(list, rowH, rowH, 1)
+	row1, cp1, _, _, ok := snippetManagerRow(list, rowH, dpi, 1)
 	if !ok || row1.Top != list.Top {
 		t.Fatalf("row1 top=%d want %d", row1.Top, list.Top)
 	}
-	idx, action := snippetManagerActionAt(list, rowH, rowH, 3, (cp1.Left+cp1.Right)/2, (cp1.Top+cp1.Bottom)/2)
+	idx, action := snippetManagerActionAt(list, rowH, dpi, 3, (cp1.Left+cp1.Right)/2, (cp1.Top+cp1.Bottom)/2)
 	if idx != 1 || action != "copy" {
 		t.Fatalf("scrolled hit idx=%d action=%q", idx, action)
 	}
 	// 不可见行
-	if _, _, _, _, ok := snippetManagerRow(list, 0, rowH, 10); ok {
+	if _, _, _, _, ok := snippetManagerRow(list, 0, dpi, 10); ok {
 		t.Fatal("row 10 must be off-screen")
 	}
 	if got := snippetManagerScrollClamp(-5, 880, 200); got != 0 {
@@ -166,6 +188,16 @@ func TestSnippetManagerRowGeometryTracksScroll(t *testing.T) {
 	}
 	if got := snippetManagerScrollClamp(20, 100, 200); got != 0 {
 		t.Fatalf("short content clamp=%d", got)
+	}
+	for _, dpi := range []int32{96, 144, 192} {
+		_, _, edit, del, _ := snippetManagerRow(list, 0, dpi, 0)
+		if edit.Right-edit.Left != coreScale(24, dpi) || del.Left-edit.Right != coreScale(6, dpi) {
+			t.Fatalf("DPI %d: icon buttons do not scale together", dpi)
+		}
+		_, _, _, partial, _ := snippetManagerRow(list, coreScale(20, dpi), dpi, 0)
+		if row, _ := snippetManagerActionAt(list, coreScale(20, dpi), dpi, 3, partial.Left+1, list.Top-1); row >= 0 {
+			t.Fatalf("DPI %d: partially clipped button accepted a click outside the list", dpi)
+		}
 	}
 }
 
@@ -193,8 +225,7 @@ func TestSnippetManagerRestoresMainWindowEnabled(t *testing.T) {
 	}
 }
 
-// ⑦ 双模态：保存/取消关闭 dialog 后自动重开管理弹窗并恢复筛选词与滚动，主窗不锁死。
-func TestSnippetManagerReopensAfterDialog(t *testing.T) {
+func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	parent := v22CreateParent(t)
@@ -207,35 +238,88 @@ func TestSnippetManagerReopensAfterDialog(t *testing.T) {
 	s := &session{id: 1, name: "sql1", view: defaultView()}
 	d.app.sessions = []*session{s}
 	d.app.active = 0
-	for _, tc := range []struct {
-		name   string
-		scroll int32
-	}{{"save", 44}, {"cancel", 0}} {
-		d.openSnippetManager()
-		if !d.snippetMgr.open {
-			t.Fatalf("%s: manager did not open", tc.name)
+	for i := range 10 {
+		if err := d.favoritesStore.Upsert(sqlstore.FavoriteItem{
+			Kind: sqlstore.FavoriteKindSnippet, Title: "bvi " + itoaSmall(i), SQL: "SELECT 1",
+		}); err != nil {
+			t.Fatal(err)
 		}
-		d.snippetMgr.filter = "bvi"
-		d.snippetMgr.scroll = tc.scroll
-		// 模拟管理弹窗拉起 dialog 的状态快照。
-		d.snippetMgrPendingReturn = true
-		d.snippetMgrReturnFilter = "bvi"
-		d.snippetMgrReturnScroll = tc.scroll
-		d.closeSnippetManager()
-		d.openSnippetDialog(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet, Trigger: "bvi", SQL: "SELECT 1"})
-		d.closeSnippetDialog() // 保存与取消最终都走同一收尾
-		if !d.snippetMgr.open {
-			t.Fatalf("%s: manager must reopen after dialog closes", tc.name)
+	}
+	d.openSnippetManager()
+	t.Cleanup(d.closeSnippetManager)
+	manager, filter := d.snippetMgr.hwnd, d.snippetMgr.filterHwnd
+	if manager == 0 || filter == 0 {
+		t.Fatal("manager and filter must open")
+	}
+	wapi.SetFocus(filter)
+	d.snippetMgr.filterPlaceholder = false
+	wapi.SendMessageW(filter, 0x000C, 0, uintptrOfUTF16("bvi"))
+	d.snippetManagerRefreshFilter(filter)
+	d.snippetMgr.scroll = 44
+	layout := d.snippetManagerLayout()
+	_, _, edit, _, _ := snippetManagerRow(layout.list, d.snippetMgr.scroll, d.dpi, 1)
+	for index, rect := range []wapi.RECT{layout.addBtn, layout.addBtn, edit, layout.addBtn} {
+		point := mousePoint(rect)
+		wapi.SendMessageW(manager, wapi.WM_LBUTTONDOWN, 1, point)
+		if d.snippetDlg.open {
+			t.Fatal("the form must not open on mouse down")
 		}
-		if d.snippetMgr.filter != "bvi" {
-			t.Fatalf("%s: filter=%q want bvi", tc.name, d.snippetMgr.filter)
+		wapi.SendMessageW(manager, wapi.WM_LBUTTONUP, 0, point)
+		form := d.snippetDlg.hwnd
+		owner, _, _ := getWindow.Call(form, 4)
+		if form == 0 || owner != manager || isWindowEnabledTest(manager) || isWindowEnabledTest(parent) {
+			t.Fatal("the form must be modal to the existing manager")
 		}
-		if d.snippetMgrPendingReturn {
-			t.Fatalf("%s: pending flag must be cleared", tc.name)
+		wapi.SendMessageW(d.snippetDlg.backdrop, wapi.WM_LBUTTONUP, 0, 0)
+		if d.snippetDlg.hwnd != form {
+			t.Fatal("a release on the backdrop dismissed the manager's form")
 		}
-		d.closeSnippetManager()
-		if enabled, _, _ := isWindowEnabled.Call(d.hwnd); enabled == 0 {
-			t.Fatalf("%s: main window must stay enabled", tc.name)
+		closeR := d.snippetDlg.layout.closeR
+		if d.snippetDlg.layout.width-closeR.Right != d.px(12) {
+			t.Fatalf("close button is not inset 12 pixels from the right: %+v", closeR)
 		}
+		if index == 0 {
+			buf := popupBackBuffer(form, d.snippetDlg.layout.width, d.snippetDlg.layout.height)
+			if buf == nil {
+				t.Fatal("create snippet form buffer")
+			}
+			sample := int(closeR.Top+d.px(7))*int(buf.w) + int(closeR.Left+d.px(6))
+			closeFill := func() uint32 {
+				d.paintSnippetDialog(buf.mem)
+				flushIconGDI.Call()
+				return popupPixels(buf)[sample] & 0xffffff
+			}
+			before := closeFill()
+			wapi.SendMessageW(form, wapi.WM_MOUSEMOVE, 0, mousePoint(closeR))
+			if hovered := closeFill(); hovered == before {
+				t.Fatal("close button background did not change on hover")
+			}
+			wapi.SendMessageW(form, wmMouseLeave, 0, 0)
+			if after := closeFill(); after != before {
+				t.Fatal("close button background did not reset on mouse leave")
+			}
+		}
+		button := closeR
+		if index == 1 {
+			button = d.snippetDlg.layout.cancelR
+		} else if index == 3 {
+			wapi.SendMessageW(d.snippetDlg.titleEdit, 0x000C, 0, uintptrOfUTF16("bvi saved"))
+			wapi.SendMessageW(d.snippetDlg.sqlEdit, 0x000C, 0, uintptrOfUTF16("SELECT 2"))
+			button = d.snippetDlg.layout.saveR
+		}
+		for _, message := range []uint32{wapi.WM_LBUTTONDOWN, wapi.WM_LBUTTONUP} {
+			wapi.SendMessageW(form, message, 0, mousePoint(button))
+		}
+		if d.snippetDlg.open || d.snippetMgr.hwnd != manager || d.snippetMgr.filterHwnd != filter ||
+			nativeEditText(filter) != "bvi" || d.snippetMgr.scroll != 44 || !isWindowEnabledTest(manager) || isWindowEnabledTest(parent) {
+			t.Fatal("closing the form must restore the same enabled manager, filter and scroll")
+		}
+	}
+	if d.snippetManagerCount() != 11 {
+		t.Fatal("saved snippet was not reflected in the existing manager")
+	}
+	d.closeSnippetManager()
+	if !isWindowEnabledTest(parent) {
+		t.Fatal("main window must be enabled after closing the manager")
 	}
 }

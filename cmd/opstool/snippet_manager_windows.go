@@ -1,9 +1,6 @@
 package main
 
-// snippet_manager_windows.go · 「SQL 快捷输入」独立管理弹窗（检查点 1：框架）。
-//
-// 生命周期照抄 snippet_dialog_windows.go：注册窗口类 → 圆角 region → 离屏预绘 →
-// 禁用主窗 → 显示；关闭时先恢复主窗再销毁并释放离屏缓冲。
+// snippet_manager_windows.go · 「SQL 快捷输入」管理弹窗。
 
 import (
 	"sync"
@@ -26,7 +23,7 @@ type snippetManagerState struct {
 	hwnd              uintptr
 	width             int32
 	height            int32
-	hover             string
+	hover             snippetManagerAction
 	filter            string
 	scroll            int32
 	filterHwnd        uintptr
@@ -34,7 +31,11 @@ type snippetManagerState struct {
 	filterHover       bool
 	scrollBar         SlimScrollBarCore
 	scrollPressed     bool
-	pressed           string
+	pressed           snippetManagerAction
+}
+
+type snippetManagerAction struct {
+	kind, itemID string
 }
 
 type snippetManagerLayout struct {
@@ -92,31 +93,19 @@ func (d *nativeWindow) snippetManagerLayout() snippetManagerLayout {
 	return l
 }
 
-// openSnippetManagerWith 打开管理弹窗并恢复筛选词与滚动位置。
-func (d *nativeWindow) openSnippetManagerWith(filter string, scroll int32) {
-	d.openSnippetManager()
-	if !d.snippetMgr.open {
-		return
-	}
-	d.snippetMgr.filter = filter
-	d.snippetMgr.scroll = scroll
-	if d.snippetMgr.filterHwnd != 0 && filter != "" {
-		wapi.SendMessageW(d.snippetMgr.filterHwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(filter))))
-	}
-	l := d.snippetManagerLayout()
-	items := d.snippetManagerVisibleItems()
-	d.snippetMgr.scroll = snippetManagerScrollClamp(scroll,
-		int32(len(items))*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
-	invalidatePopup(d.snippetMgr.hwnd, nil)
-}
-
 // openSnippetManager 打开独立管理弹窗（不切换左侧对象树页签）。
 func (d *nativeWindow) openSnippetManager() {
 	if d == nil || d.hwnd == 0 {
 		return
 	}
 	if d.snippetMgr.open {
-		wapi.SetForegroundWindow(d.snippetMgr.hwnd)
+		target := d.snippetMgr.hwnd
+		if d.snippetDlg.owner == target {
+			target = d.snippetDlg.hwnd
+		} else if d.snippetConfirm.owner == target {
+			target = d.snippetConfirm.hwnd
+		}
+		wapi.SetForegroundWindow(target)
 		return
 	}
 	if !ensureSnippetManagerClass(d.instance) {
@@ -125,40 +114,25 @@ func (d *nativeWindow) openSnippetManager() {
 	d.closeContextMenu()
 	d.clearToast()
 	w, h := d.px(snippetMgrWidth), d.px(snippetMgrHeight)
-	hwnd := wapi.CreateWindowEx(0x00000008, "OpsToolSnippetManager", "SQL 快捷输入",
-		xcc.WS_POPUP|xcc.WS_CLIPCHILDREN, 0, 0, w, h, d.hwnd, 0, d.instance, 0)
+	rect := d.snippetManagerCenter(w, h)
+	hwnd := wapi.CreateWindowEx(xcc.WS_EX_TOOLWINDOW, "OpsToolSnippetManager", "SQL 快捷输入",
+		xcc.WS_POPUP|xcc.WS_CLIPCHILDREN, rect.Left, rect.Top, w, h, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		return
 	}
-	d.snippetMgr = snippetManagerState{open: true, hwnd: hwnd, width: w, height: h, hover: "", filter: ""}
+	d.snippetMgr = snippetManagerState{open: true, hwnd: hwnd, width: w, height: h}
 	snippetManagerOwners.Store(hwnd, d)
-	// 居中到主窗所在显示器工作区（复用既有 monitorFromWindow，不新增指针调用）。
-	rect := d.snippetManagerCenter(hwnd, w, h)
-	wapi.MoveWindow(hwnd, rect.Left, rect.Top, w, h, false)
 	d.snippetManagerCreateFilter(hwnd)
 	applyPopupRegion(hwnd, w, h, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
-	// 首帧离屏预绘，避免闪白。
-	popupRenderOffscreen(hwnd, w, h, func(dc uintptr) { d.paintSnippetManager(dc) })
-	showWindowNative.Call(hwnd, 4) // SW_SHOWNOACTIVATE
+	d.showModalFirstFrame(hwnd, rect.Left, rect.Top, w, h, d.paintSnippetManager)
 	wapi.SetForegroundWindow(hwnd)
 	d.invalidate()
 }
 
 // snippetManagerCenter 在主窗显示器工作区内居中。
-func (d *nativeWindow) snippetManagerCenter(hwnd uintptr, w, h int32) wapi.RECT {
-	var work wapi.RECT
-	var src wapi.RECT
-	getWindowRect.Call(d.hwnd, uintptr(unsafe.Pointer(&src)))
-	mon, _, _ := monitorFromWindow.Call(d.hwnd, 2) // MONITOR_DEFAULTTONEAREST
-	mi := monitorInfoW{CbSize: uint32(unsafe.Sizeof(monitorInfoW{}))}
-	if mon != 0 {
-		getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi)))
-		work = mi.RcWork
-	}
-	if work.Right <= work.Left || work.Bottom <= work.Top {
-		work = wapi.RECT{Right: 1280, Bottom: 800}
-	}
+func (d *nativeWindow) snippetManagerCenter(w, h int32) wapi.RECT {
+	work := monitorInfo(d.hwnd).RcWork
 	left := work.Left + (work.Right-work.Left-w)/2
 	top := work.Top + (work.Bottom-work.Top-h)/2
 	return wapi.RECT{Left: left, Top: top, Right: left + w, Bottom: top + h}
@@ -178,7 +152,7 @@ func (d *nativeWindow) snippetManagerCount() int {
 	return n
 }
 
-// paintSnippetManager 绘制弹窗框架（检查点 1：无列表交互）。
+// paintSnippetManager 绘制快捷输入管理弹窗。
 func (d *nativeWindow) paintSnippetManager(dc uintptr) {
 	p, pal, px := d.painter, d.settingsPalette(), d.px
 	l := d.snippetManagerLayout()
@@ -193,7 +167,7 @@ func (d *nativeWindow) paintSnippetManager(dc uintptr) {
 	aaFillRoundRect(dc, p, l.count, px(10), pal.nav)
 	p.textCenter(dc, l.count, p.status, pal.text3, itoaSmall(d.snippetManagerCount())+" 条")
 	aaFillRoundRect(dc, p, l.closeR, px(6),
-		condColor(d.snippetMgr.hover == "close", pal.divider, pal.nav))
+		condColor(d.snippetMgr.hover.kind == "close", pal.divider, pal.nav))
 	p.textCenter(dc, l.closeR, p.body, pal.text3, "✕")
 	// 引导条
 	p.fillRect(dc, l.hint, pal.nav)
@@ -225,20 +199,26 @@ func condColor(cond bool, yes, no uint32) uint32 {
 	return no
 }
 
-// snippetManagerHit 依据坐标返回命中标识。
-func (d *nativeWindow) snippetManagerHit(x, y int32) string {
+// snippetManagerHit binds a row action to a stable snippet ID for mouse-up.
+func (d *nativeWindow) snippetManagerHit(x, y int32) snippetManagerAction {
 	l := d.snippetManagerLayout()
 	switch {
 	case insideRect(l.closeR, x, y):
-		return "close"
+		return snippetManagerAction{kind: "close"}
 	case insideRect(l.addBtn, x, y):
-		return "add"
+		return snippetManagerAction{kind: "add"}
 	case insideRect(l.closeBtn, x, y):
-		return "footer-close"
+		return snippetManagerAction{kind: "footer-close"}
 	case insideRect(l.filterShell, x, y):
-		return "filter"
+		return snippetManagerAction{kind: "filter"}
 	}
-	return ""
+	if insideRect(l.list, x, y) {
+		items := d.snippetManagerVisibleItems()
+		if row, kind := snippetManagerActionAt(l.list, d.snippetMgr.scroll, d.dpi, len(items), x, y); row >= 0 {
+			return snippetManagerAction{kind: kind, itemID: items[row].ID}
+		}
+	}
+	return snippetManagerAction{}
 }
 
 // closeSnippetManager 关闭并恢复主窗（任何路径都幂等）。
@@ -246,19 +226,28 @@ func (d *nativeWindow) closeSnippetManager() {
 	if d == nil || !d.snippetMgr.open {
 		return
 	}
-	d.closeSnippetConfirm()
 	hwnd := d.snippetMgr.hwnd
+	fg := wapi.GetForegroundWindow()
+	restore := fg == hwnd || fg != 0 && (fg == d.snippetConfirm.hwnd || d.snippetDlg.owner == hwnd && fg == d.snippetDlg.hwnd)
+	d.closeSnippetConfirm()
+	if d.snippetDlg.owner == hwnd {
+		d.closeSnippetDialog()
+	}
 	d.snippetManagerDestroyFilter()
 	d.snippetMgr = snippetManagerState{}
-	d.restoreMainWindowBeforeDestroy()
+	if d.hwnd != 0 {
+		enableWindow.Call(d.hwnd, 1)
+	}
 	if hwnd != 0 {
 		snippetManagerOwners.Delete(hwnd)
 		destroyWindowW.Call(hwnd)
 		releasePopupBuffer(hwnd)
 	}
 	if d.hwnd != 0 {
-		enableWindow.Call(d.hwnd, 1)
-		wapi.SetForegroundWindow(d.hwnd)
+		if restore && wapi.IsWindowVisible(d.hwnd) {
+			wapi.SetForegroundWindow(d.hwnd)
+			d.restoreFocus()
+		}
 		d.invalidate()
 	}
 }
@@ -290,8 +279,7 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		return 0
 	case 0x0020: // WM_SETCURSOR
 		if d != nil {
-			x, y := d.windowHover.x, d.windowHover.y
-			if cur := snippetManagerCursor(d.snippetManagerHit(x, y)); cur != 0 {
+			if cur := snippetManagerCursor(d.snippetMgr.hover.kind); cur != 0 {
 				snippetSetCursor.Call(cur)
 				return 1
 			}
@@ -302,7 +290,7 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
 			if d.snippetMgr.scrollPressed {
-				if _, pos := d.snippetMgr.scrollBar.OnMouseMove(int(x), int(y)); true {
+				if changed, pos := d.snippetMgr.scrollBar.OnMouseMove(int(x), int(y)); changed {
 					l := d.snippetManagerLayout()
 					d.snippetMgr.scroll = snippetManagerScrollClamp(int32(pos),
 						int32(len(d.snippetManagerVisibleItems()))*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
@@ -310,8 +298,6 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 				}
 				return 0
 			}
-			d.windowHover.x, d.windowHover.y = x, y
-			d.windowHover.active = true
 			hover := d.snippetManagerHit(x, y)
 			if hover != d.snippetMgr.hover {
 				d.snippetMgr.hover = hover
@@ -320,21 +306,37 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 			trackPopupLeave(hwnd)
 		}
 		return 0
+	case wmMouseLeave:
+		if d != nil {
+			d.snippetMgr.hover = snippetManagerAction{}
+			invalidatePopup(hwnd, nil)
+		}
+		return 0
 	case 0x0202: // WM_LBUTTONUP
-		if d != nil && d.snippetMgr.scrollPressed {
+		if d != nil {
+			m := &d.snippetMgr
+			pressed, scrolling := m.pressed, m.scrollPressed
+			m.pressed = snippetManagerAction{}
+			m.scrollPressed = false
+			m.scrollBar.OnMouseUp()
+			releaseSnippetMouse(hwnd)
+			if !scrolling && pressed.kind != "" && pressed == d.snippetManagerHit(msgX(lParam), msgY(lParam)) {
+				d.snippetManagerClick(pressed)
+			}
+		}
+		return 0
+	case 0x0201: // WM_LBUTTONDOWN
+		if d != nil && !d.snippetConfirm.open && !d.snippetDlg.open {
+			d.snippetManagerMouseDown(hwnd, msgX(lParam), msgY(lParam))
+		}
+		return 0
+	case wmCaptureChanged:
+		if d != nil {
+			d.snippetMgr.pressed = snippetManagerAction{}
 			d.snippetMgr.scrollPressed = false
 			d.snippetMgr.scrollBar.OnMouseUp()
-			releaseCapture.Call()
-			return 0
 		}
-	case 0x0201: // WM_LBUTTONDOWN
-		if d != nil {
-			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			if d.snippetManagerClick(hwnd, x, y) {
-				return 0
-			}
-			return 0
-		}
+		return 0
 	case 0x020A: // WM_MOUSEWHEEL
 		if d != nil {
 			delta := int32(int16(uint16(wParam >> 16)))
@@ -371,10 +373,22 @@ var (
 func snippetManagerCursor(hit string) uintptr {
 	cur, _, _ := snippetLoadCursor.Call(0, 32512) // IDC_ARROW
 	switch hit {
-	case "close", "add", "footer-close":
+	case "close", "add", "footer-close", "copy", "edit", "del", "cancel", "delete":
 		cur, _, _ = snippetLoadCursor.Call(0, 32649) // IDC_HAND
 	case "filter":
 		cur, _, _ = snippetLoadCursor.Call(0, 32513) // IDC_IBEAM
 	}
 	return cur
+}
+
+func captureSnippetMouse(hwnd uintptr) bool {
+	setCapture.Call(hwnd)
+	current, _, _ := getCapture.Call()
+	return current == hwnd
+}
+
+func releaseSnippetMouse(hwnd uintptr) {
+	if current, _, _ := getCapture.Call(); current == hwnd {
+		releaseCapture.Call()
+	}
 }
