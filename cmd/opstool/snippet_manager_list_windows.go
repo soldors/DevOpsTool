@@ -32,7 +32,9 @@ func (d *nativeWindow) snippetManagerCreateFilter(hwnd uintptr) uintptr {
 	snippetMgrEditOnce.Do(func() { snippetMgrEditProc = syscall.NewCallback(snippetManagerFilterProc) })
 	editSubclass.Call(edit, snippetMgrEditProc, 211, 0)
 	d.layoutFlatSingleLineEdit(edit, insetRect(l.filterShell, d.px(8), d.px(3)), flatEditUI, 0)
-	setEditCue(edit, snippetFieldCues()["filter"])
+	cue := snippetFieldCues()["filter"]
+	wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(cue))))
+	d.snippetMgr.filterPlaceholder = true
 	d.snippetMgr.filterHwnd = edit
 	return edit
 }
@@ -55,6 +57,18 @@ func snippetManagerFilterProc(hwnd, message, key, lParam, id, ref uintptr) uintp
 	}
 	d := owner.(*nativeWindow)
 	switch message {
+	case 0x0007: // WM_SETFOCUS：清掉占位文本
+		if d.snippetMgr.filterPlaceholder {
+			d.snippetMgr.filterPlaceholder = false
+			wapi.SendMessageW(hwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
+			d.snippetMgr.filter = ""
+		}
+	case 0x0008: // WM_KILLFOCUS：空内容恢复占位
+		if nativeEditText(hwnd) == "" {
+			d.snippetMgr.filterPlaceholder = true
+			d.snippetMgr.filter = ""
+			wapi.SendMessageW(hwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(snippetFieldCues()["filter"]))))
+		}
 	case 0x0102, 0x0101, 0x0302, 0x0303, 0x0304, 0x0305, 0x0306: // WM_CHAR / KEYUP / PASTE / CUT / CLEAR / UNDO
 		d.snippetManagerRefreshFilter(hwnd)
 	}
@@ -63,6 +77,9 @@ func snippetManagerFilterProc(hwnd, message, key, lParam, id, ref uintptr) uintp
 
 // snippetManagerRefreshFilter 读回筛选词、重置滚动并重绘。
 func (d *nativeWindow) snippetManagerRefreshFilter(hwnd uintptr) {
+	if d.snippetMgr.filterPlaceholder {
+		return
+	}
 	filter := nativeEditText(hwnd)
 	if filter == d.snippetMgr.filter {
 		return
@@ -120,21 +137,20 @@ func (d *nativeWindow) paintSnippetManagerList(dc uintptr, l snippetManagerLayou
 			aaFillRoundRect(dc, p, badge, px(4), pal.nav)
 			p.textCenter(dc, badge, p.status, pal.text3, dialectLabel)
 		}
-		// 三枚按钮
+		// 三枚按钮（矢量图标，避免彩色 emoji 与裁切）
 		for _, btn := range []struct {
-			r    wapi.RECT
-			icon string
-			id   string
-		}{{cp, "⧉", "copy"}, {ed, "✎", "edit"}, {del, "🗑", "del"}} {
+			r  wapi.RECT
+			id string
+		}{{cp, "copy"}, {ed, "edit"}, {del, "del"}} {
 			hover := d.snippetMgr.hover == btn.id+"-"+itoaSmall(i)
 			if hover {
 				aaFillRoundRect(dc, p, btn.r, px(5), pal.divider)
 			}
 			ink := pal.text3
 			if btn.id == "del" {
-				ink = pal.warning
+				ink = rgb(0xC0, 0x39, 0x2B)
 			}
-			p.textCenter(dc, btn.r, p.body, ink, btn.icon)
+			d.drawSnippetManagerIcon(dc, btn.id, btn.r, ink)
 		}
 	}
 	// 右侧细滚动条（与网格同款 SlimScrollBarCore）。
@@ -213,3 +229,26 @@ func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
 
 var _ = unsafe.Pointer(nil)
 var isWindowEnabled = syscall.NewLazyDLL("user32.dll").NewProc("IsWindowEnabled")
+
+// drawSnippetManagerIcon 用线段绘制 copy/edit/delete 三枚单色图标（无字体依赖）。
+func (d *nativeWindow) drawSnippetManagerIcon(dc uintptr, kind string, r wapi.RECT, ink uint32) {
+	p, px := d.painter, d.px
+	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
+	s := px(5)
+	switch kind {
+	case "copy":
+		aaStrokeRoundRect(dc, p, box(cx-s+px(1), cy-s-px(1), px(8), px(9)), px(2), ink, 1)
+		aaStrokeRoundRect(dc, p, box(cx-s-px(2), cy-s+px(2), px(8), px(9)), px(2), ink, 1)
+	case "edit":
+		aaLine(dc, cx-s, cy+s, cx+s-px(1), cy-s+px(1), ink, 1.5)
+		aaLine(dc, cx-s, cy+s, cx-s, cy+s+px(1), ink, 1.5)
+		aaLine(dc, cx-s, cy+s, cx-s+px(3), cy+s, ink, 1.5)
+	case "del":
+		aaLine(dc, cx-s, cy-s-px(1), cx+s, cy-s-px(1), ink, 1.4)         // 盖
+		aaLine(dc, cx-px(1), cy-s-px(1), cx-px(1), cy-s-px(3), ink, 1.2) // 提手
+		aaLine(dc, cx+px(1), cy-s-px(1), cx+px(1), cy-s-px(3), ink, 1.2)
+		aaStrokeRoundRect(dc, p, box(cx-s+px(1), cy-s+px(1), px(8), px(9)), px(2), ink, 1)
+		aaLine(dc, cx-px(1), cy, cx-px(1), cy+s-px(1), ink, 1.2)
+		aaLine(dc, cx+px(2), cy, cx+px(2), cy+s-px(1), ink, 1.2)
+	}
+}
