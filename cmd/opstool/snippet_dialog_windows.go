@@ -25,6 +25,8 @@ import (
 type snippetDialogState struct {
 	hwnd        uintptr
 	backdrop    uintptr
+	owner       uintptr
+	prevFocus   uintptr
 	open        bool
 	titleEdit   uintptr
 	groupEdit   uintptr
@@ -54,6 +56,13 @@ type snippetDialogLayout struct {
 	cancelR, saveR            wapi.RECT
 	closeR                    wapi.RECT
 }
+
+const (
+	snippetCancelControl = 1
+	snippetSaveControl   = 2
+	snippetDialectStart  = 3
+	snippetCloseControl  = snippetDialectStart + 5
+)
 
 var (
 	snippetDialogOnce    sync.Once
@@ -114,7 +123,7 @@ func (d *nativeWindow) snippetLayoutSized(w, h int32) snippetDialogLayout {
 	l.hint = box(left, h-px(74), right-left, px(18))
 	l.sqlEdit = box(left, px(272), right-left, max(px(80), l.hint.Top-px(272)-px(8)))
 	btnW := px(96)
-	l.closeR = box(right-px(38), px(14), px(28), px(28))
+	l.closeR = box(w-px(40), px(12), px(28), px(28))
 	l.cancelR = box(right-btnW*2-px(10), h-px(50), btnW, px(34))
 	l.saveR = box(right-btnW, h-px(50), btnW, px(34))
 	return l
@@ -162,14 +171,19 @@ func (d *nativeWindow) openSnippetDialog(seed sqlstore.FavoriteItem) {
 }
 
 func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem, onSaved func(sqlstore.FavoriteItem)) {
-	if d == nil || d.hwnd == 0 || !ensureSnippetDialogClass(d.instance) {
+	d.openSnippetDialogOwned(seed, onSaved, d.modalOwnerHWND())
+}
+
+func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSaved func(sqlstore.FavoriteItem), owner uintptr) {
+	if d == nil || owner == 0 || !ensureSnippetDialogClass(d.instance) {
 		return
 	}
 	d.closeSnippetDialog()
 	d.clearToast()
 	d.closeContextMenu()
 	s := d.app.currentSession()
-	if s == nil {
+	fromManager := d.snippetMgr.open && d.snippetMgr.hwnd == owner
+	if s == nil && !fromManager {
 		return
 	}
 	if seed.Title == "" && strings.TrimSpace(seed.SQL) != "" {
@@ -178,16 +192,21 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	if seed.Group == "" {
 		seed.Group = "未分组"
 	}
-	if seed.Dialect == "" {
-		if a := d.app.assetFor(s.assetID); a != nil {
-			seed.Dialect = strings.ToLower(a.driver)
+	sessionID := -1
+	if s != nil {
+		sessionID = s.id
+		if seed.Dialect == "" {
+			if a := d.app.assetFor(s.assetID); a != nil {
+				seed.Dialect = strings.ToLower(a.driver)
+			}
 		}
 	}
 	// 新建片段不预填任何示例文本：SQL 保持空串，由 Placeholder 提示。
 	layout := d.snippetLayout()
 	var main wapi.RECT
-	wapi.GetWindowRect(d.hwnd, &main)
-	work := workAreaAt(main.Left, main.Top)
+	wapi.GetWindowRect(owner, &main)
+	work := monitorInfo(owner).RcWork
+	prevFocus, _, _ := settingsGetFocus.Call()
 	width, height := layout.width, layout.height
 	if maxW := work.Right - work.Left - d.px(16); maxW > d.px(380) && width > maxW {
 		width = maxW
@@ -214,14 +233,14 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	}
 	ensureModalClass(d.instance)
 	var client wapi.RECT
-	wapi.GetClientRect(d.hwnd, &client)
+	wapi.GetClientRect(owner, &client)
 	var origin wapi.POINT
-	wapi.ClientToScreen(d.hwnd, &origin)
+	wapi.ClientToScreen(owner, &origin)
 	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "",
-		0x80000000, origin.X, origin.Y, client.Right, client.Bottom, d.hwnd, 0, d.instance, 0)
+		0x80000000, origin.X, origin.Y, client.Right, client.Bottom, owner, 0, d.instance, 0)
 	if backdrop != 0 {
 		modalOwners.Store(backdrop, d)
-		cardLocal := box((client.Right-layout.width)/2, (client.Bottom-layout.height)/2, layout.width, layout.height)
+		cardLocal := box(x-origin.X, y-origin.Y, layout.width, layout.height)
 		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
 			pixels := popupPixels(buf)
 			copy(pixels, settingsShadowOverlay(cardLocal, client.Right, client.Bottom, d.px(10), d.dpi, d.app.theme.dark))
@@ -242,7 +261,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		}
 	}
 	hwnd := wapi.CreateWindowEx(0x00000080, snippetDialogClass, "",
-		0x80000000|0x04000000, x, y, layout.width, layout.height, d.modalOwnerHWND(), 0, d.instance, 0)
+		0x80000000|0x04000000, x, y, layout.width, layout.height, owner, 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
 			modalOwners.Delete(backdrop)
@@ -251,13 +270,13 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 		}
 		return
 	}
-	mk := func(style xcc.WS_, r wapi.RECT, kind flatEditKind) uintptr {
+	mk := func(style xcc.WS_, kind flatEditKind) uintptr {
 		return d.createFlatEdit(hwnd, style, kind)
 	}
-	titleEdit := mk(0x0040, layout.titleEdit, flatEditUI)
-	groupEdit := mk(0x0040, layout.groupEdit, flatEditUI)
-	triggerEdit := mk(0x0040, layout.triggerEdit, flatEditUI)
-	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, layout.sqlEdit, flatEditCode)
+	titleEdit := mk(0x0040, flatEditUI)
+	groupEdit := mk(0x0040, flatEditUI)
+	triggerEdit := mk(0x0040, flatEditUI)
+	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, flatEditCode)
 	for _, e := range []uintptr{titleEdit, groupEdit, triggerEdit, sqlEdit} {
 		if e == 0 {
 			continue
@@ -285,14 +304,16 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	setEditCue(triggerEdit, cues["trigger"])
 	setEditCue(sqlEdit, cues["sql"])
 	d.snippetDlg = snippetDialogState{
-		hwnd: hwnd, backdrop: backdrop, open: true, titleEdit: titleEdit, groupEdit: groupEdit, triggerEdit: triggerEdit,
+		hwnd: hwnd, backdrop: backdrop, owner: owner, prevFocus: prevFocus,
+		open: true, titleEdit: titleEdit, groupEdit: groupEdit, triggerEdit: triggerEdit,
 		sqlEdit: sqlEdit, dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,
-		persistFile: onSaved != nil, sessionID: s.id,
+		persistFile: onSaved != nil, sessionID: sessionID,
 		onSaved: onSaved, layout: layout, hover: -1, pressed: -1,
 	}
 	snippetDialogOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, layout.width, layout.height, d.px(10))
+	enableWindow.Call(owner, 0)
 	if backdrop != 0 {
 		showWindowNative.Call(backdrop, 4)
 	}
@@ -300,8 +321,7 @@ func (d *nativeWindow) openSnippetDialogWithCallback(seed sqlstore.FavoriteItem,
 	d.showModalFirstFrame(hwnd, x, y, layout.width, layout.height, func(dc uintptr) {
 		d.paintSnippetDialog(dc)
 	})
-	enableWindow.Call(d.hwnd, 0)
-	if d.snippetMgrPendingReturn && triggerEdit != 0 {
+	if fromManager && triggerEdit != 0 {
 		wapi.SetFocus(triggerEdit)
 	} else {
 		wapi.SetFocus(titleEdit)
@@ -472,38 +492,43 @@ func (d *nativeWindow) closeSnippetDialog() {
 	if d == nil || d.snippetDlg.hwnd == 0 {
 		return
 	}
-	hwnd := d.snippetDlg.hwnd
-	for _, e := range []uintptr{d.snippetDlg.titleEdit, d.snippetDlg.groupEdit, d.snippetDlg.triggerEdit, d.snippetDlg.sqlEdit} {
+	m := d.snippetDlg
+	restore := wapi.GetForegroundWindow() == m.hwnd
+	for _, e := range []uintptr{m.titleEdit, m.groupEdit, m.triggerEdit, m.sqlEdit} {
 		if e != 0 {
 			snippetEditOwners.Delete(e)
 		}
 	}
-	backdrop := d.snippetDlg.backdrop
 	d.snippetDlg = snippetDialogState{}
-	// 铁律：先恢复主窗使能/前台/Z 序，再销毁 dialog 与 backdrop。
-	d.restoreMainWindowBeforeDestroy()
-	snippetDialogOwners.Delete(hwnd)
-	showWindowNative.Call(hwnd, 0)
-	destroyWindowW.Call(hwnd)
-	releasePopupBuffer(hwnd)
-	if backdrop != 0 {
-		modalOwners.Delete(backdrop)
-		showWindowNative.Call(backdrop, 0)
-		destroyWindowW.Call(backdrop)
-		releasePopupBuffer(backdrop)
+	if m.owner != 0 && wapi.IsWindow(m.owner) {
+		enableWindow.Call(m.owner, 1)
 	}
-	if d.hwnd != 0 {
-		wapi.SetFocus(d.hwnd)
+	snippetDialogOwners.Delete(m.hwnd)
+	destroyWindowW.Call(m.hwnd)
+	releasePopupBuffer(m.hwnd)
+	if m.backdrop != 0 {
+		modalOwners.Delete(m.backdrop)
+		destroyWindowW.Call(m.backdrop)
+		releasePopupBuffer(m.backdrop)
 	}
-	d.reassertMainWindowAfterDestroy()
+	if restore {
+		restoreSnippetFocus(m.owner, m.prevFocus)
+	}
+	invalidatePopup(m.owner, nil)
 	d.invalidate()
-	// 由管理弹窗拉起的对话框：任何关闭路径都恢复管理弹窗与筛选状态。
-	if d.snippetMgrPendingReturn {
-		filter, scroll := d.snippetMgrReturnFilter, d.snippetMgrReturnScroll
-		d.snippetMgrPendingReturn = false
-		d.snippetMgrReturnFilter, d.snippetMgrReturnScroll = "", 0
-		d.openSnippetManagerWith(filter, scroll)
+}
+
+// Restore only within the owning window. A popup closed while another
+// application is foreground must not bring OpsTool to the front.
+func restoreSnippetFocus(owner, focus uintptr) {
+	if owner == 0 || !wapi.IsWindowVisible(owner) {
+		return
 	}
+	wapi.SetForegroundWindow(owner)
+	if root, _, _ := gaRoot.Call(focus, gaRootFlag); focus == 0 || root != owner {
+		focus = owner
+	}
+	wapi.SetFocus(focus)
 }
 
 func setEditCue(hwnd uintptr, cue string) {
@@ -631,9 +656,10 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	p.fillRect(dc, box(0, 0, r.Right, px(54)), pal.Surface2)
 	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
 	p.hLine(dc, 0, px(54), r.Right, pal.Border)
-	p.textLeft(dc, box(px(24), px(12), r.Right-px(48), px(24)), p.panelTitle, pal.Text,
+	headerTextWidth := m.layout.closeR.Left - px(32)
+	p.textLeft(dc, box(px(24), px(12), headerTextWidth, px(24)), p.panelTitle, pal.Text,
 		condStr(m.editingID != "", "编辑 SQL 片段", "保存 SQL 片段"))
-	p.textLeft(dc, box(px(24), px(34), r.Right-px(48), px(16)), p.status, pal.Text3,
+	p.textLeft(dc, box(px(24), px(34), headerTextWidth, px(16)), p.status, pal.Text3,
 		"标题与分组用于收藏列表检索；保存后不会自动执行。")
 	p.textLeft(dc, m.layout.titleLabel, p.status, pal.Text2, "标题")
 	p.textLeft(dc, m.layout.groupLabel, p.status, pal.Text2, "分组")
@@ -650,7 +676,7 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 			aaStrokeRoundRect(dc, p, chip, px(7), blendColor(pal.AccentSoft, pal.Accent, 0.5), 1)
 			p.textCenter(dc, chip, p.status, pal.Accent, snippetDialectLabels[i])
 		} else {
-			if m.hover == 3+i {
+			if m.hover == snippetDialectStart+i {
 				aaFillRoundRect(dc, p, chip, px(7), pal.Surface3)
 			}
 			aaStrokeRoundRect(dc, p, chip, px(7), pal.Border, 1)
@@ -665,10 +691,10 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	}
 	cancelFill, saveFill := pal.Surface, pal.Accent
 	cancelInk, saveInk := pal.Text2, rgb(0xff, 0xff, 0xff)
-	if m.hover == 1 {
+	if m.hover == snippetCancelControl {
 		cancelFill = pal.Surface3
 	}
-	if m.hover == 2 {
+	if m.hover == snippetSaveControl {
 		saveFill = blendColor(pal.Accent, 0x000000, 0.12)
 	}
 	aaFillRoundRect(dc, p, m.layout.cancelR, px(8), cancelFill)
@@ -676,48 +702,54 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	p.textCenter(dc, m.layout.cancelR, p.bodyStrong, cancelInk, "取消")
 	aaFillRoundRect(dc, p, m.layout.saveR, px(8), saveFill)
 	p.textCenter(dc, m.layout.saveR, p.bodyStrong, saveInk, "保存片段")
-	xr := box(m.layout.closeR.Left+px(9), m.layout.closeR.Top+px(9), px(10), px(10))
-	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, pal.Text3, 1.3)
-	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, pal.Text3, 1.3)
+	closeInk := pal.Text3
+	if m.hover == snippetCloseControl {
+		aaFillRoundRect(dc, p, m.layout.closeR, px(6), pal.Surface4)
+		closeInk = pal.Text
+	}
+	xr := centeredSquare(m.layout.closeR, px(10))
+	aaLine(dc, xr.Left, xr.Top, xr.Right, xr.Bottom, closeInk, 1.3)
+	aaLine(dc, xr.Right, xr.Top, xr.Left, xr.Bottom, closeInk, 1.3)
+}
+
+func (d *nativeWindow) snippetDialogControlAt(x, y int32) int {
+	m := &d.snippetDlg
+	switch {
+	case inside(m.layout.closeR, x, y):
+		return snippetCloseControl
+	case inside(m.layout.cancelR, x, y):
+		return snippetCancelControl
+	case inside(m.layout.saveR, x, y):
+		return snippetSaveControl
+	}
+	for i, r := range m.layout.chips {
+		if inside(r, x, y) {
+			return snippetDialectStart + i
+		}
+	}
+	return -1
 }
 
 func (d *nativeWindow) snippetDialogMouseMove(x, y int32) {
 	m := &d.snippetDlg
-	hover := -1
-	if inside(m.layout.cancelR, x, y) {
-		hover = 1
-	} else if inside(m.layout.saveR, x, y) {
-		hover = 2
-	} else {
-		for i, r := range m.layout.chips {
-			if inside(r, x, y) {
-				hover = 3 + i
-				break
-			}
-		}
-	}
+	hover := d.snippetDialogControlAt(x, y)
 	if hover != m.hover {
 		m.hover = hover
 		invalidatePopup(m.hwnd, nil)
 	}
 }
 
-func (d *nativeWindow) snippetDialogClick(x, y int32) {
+func (d *nativeWindow) snippetDialogClick(control int) {
 	m := &d.snippetDlg
-	switch {
-	case inside(m.layout.closeR, x, y):
+	switch control {
+	case snippetCloseControl, snippetCancelControl:
 		d.closeSnippetDialog()
-	case inside(m.layout.cancelR, x, y):
-		d.closeSnippetDialog()
-	case inside(m.layout.saveR, x, y):
+	case snippetSaveControl:
 		d.snippetDialogSave()
 	default:
-		for i, r := range m.layout.chips {
-			if inside(r, x, y) {
-				m.dialect = i
-				invalidatePopup(m.hwnd, nil)
-				return
-			}
+		if control >= snippetDialectStart && control < snippetCloseControl {
+			m.dialect = control - snippetDialectStart
+			invalidatePopup(m.hwnd, nil)
 		}
 	}
 }
@@ -777,42 +809,35 @@ func snippetDialogProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr
 		return 0
 	case 0x0200: // WM_MOUSEMOVE
 		if d != nil {
-			d.snippetDialogMouseMove(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF)))
+			d.snippetDialogMouseMove(msgX(lParam), msgY(lParam))
+			trackPopupLeave(hwnd)
 		}
 		return 0
-	case 0x0201: // WM_LBUTTONDOWN：按钮按下捕获，避免 EDIT 失焦吞掉首次抬起
+	case wmMouseLeave:
 		if d != nil {
-			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			m := &d.snippetDlg
-			switch {
-			case inside(m.layout.closeR, x, y):
-				m.pressed = 1
-			case inside(m.layout.cancelR, x, y):
-				m.pressed = 2
-			case inside(m.layout.saveR, x, y):
-				m.pressed = 3
-			}
-			if m.pressed != 0 {
-				setCapture.Call(hwnd)
+			d.snippetDialogMouseMove(-1, -1)
+		}
+		return 0
+	case 0x0201: // WM_LBUTTONDOWN
+		if d != nil {
+			if hit := d.snippetDialogControlAt(msgX(lParam), msgY(lParam)); hit >= 0 && captureSnippetMouse(hwnd) {
+				d.snippetDlg.pressed = hit
 			}
 		}
 		return 0
 	case 0x0202: // WM_LBUTTONUP
 		if d != nil {
-			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			m := &d.snippetDlg
-			if m.pressed != 0 {
-				pressed := m.pressed
-				m.pressed = 0
-				releaseCapture.Call()
-				if (pressed == 1 && inside(m.layout.closeR, x, y)) ||
-					(pressed == 2 && inside(m.layout.cancelR, x, y)) ||
-					(pressed == 3 && inside(m.layout.saveR, x, y)) {
-					d.snippetDialogClick(x, y)
-				}
-				return 0
+			pressed := d.snippetDlg.pressed
+			d.snippetDlg.pressed = -1
+			releaseSnippetMouse(hwnd)
+			if pressed >= 0 && pressed == d.snippetDialogControlAt(msgX(lParam), msgY(lParam)) {
+				d.snippetDialogClick(pressed)
 			}
-			d.snippetDialogClick(x, y)
+		}
+		return 0
+	case wmCaptureChanged:
+		if d != nil {
+			d.snippetDlg.pressed = -1
 		}
 		return 0
 	case 0x0100: // WM_KEYDOWN

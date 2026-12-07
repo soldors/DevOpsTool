@@ -19,8 +19,6 @@ var (
 	snippetMgrEditOnce   sync.Once
 )
 
-const snippetMgrRowHeight = 44
-
 // snippetManagerCreateFilter 在筛选框外壳内挂载单行 EDIT。
 func (d *nativeWindow) snippetManagerCreateFilter(hwnd uintptr) uintptr {
 	l := d.snippetManagerLayout()
@@ -113,7 +111,7 @@ func (d *nativeWindow) paintSnippetManagerList(dc uintptr, l snippetManagerLayou
 	gdiIntersectClipRect.Call(dc, uintptr(l.list.Left), uintptr(l.list.Top), uintptr(l.list.Right), uintptr(l.list.Bottom))
 	defer gdiRestoreDC.Call(dc, saved)
 	for i, item := range items {
-		row, cp, ed, del, ok := snippetManagerRow(l.list, d.snippetMgr.scroll, px(snippetMgrRowHeight), i)
+		row, cp, ed, del, ok := snippetManagerRow(l.list, d.snippetMgr.scroll, d.dpi, i)
 		if !ok {
 			continue
 		}
@@ -142,13 +140,13 @@ func (d *nativeWindow) paintSnippetManagerList(dc uintptr, l snippetManagerLayou
 			r  wapi.RECT
 			id string
 		}{{cp, "copy"}, {ed, "edit"}, {del, "del"}} {
-			hover := d.snippetMgr.hover == btn.id+"-"+itoaSmall(i)
+			hover := d.snippetMgr.hover == (snippetManagerAction{kind: btn.id, itemID: item.ID})
 			if hover {
 				aaFillRoundRect(dc, p, btn.r, px(5), pal.divider)
 			}
 			ink := pal.text3
 			if btn.id == "del" {
-				ink = rgb(0xC0, 0x39, 0x2B)
+				ink = d.ws().RedHard
 			}
 			d.drawSnippetManagerIcon(dc, btn.id, btn.r, ink)
 		}
@@ -160,8 +158,7 @@ func (d *nativeWindow) paintSnippetManagerList(dc uintptr, l snippetManagerLayou
 	d.snippetMgr.scrollBar.Vertical = true
 	d.snippetMgr.scrollBar.SetMetrics(viewH, contentH, int64(d.snippetMgr.scroll))
 	if d.snippetMgr.scrollBar.Visible {
-		track := box(l.list.Right-px(8), l.list.Top, px(6), l.list.Bottom-l.list.Top)
-		d.snippetMgr.scrollBar.SetTrack(track)
+		d.snippetMgr.scrollBar.SetTrack(d.snippetManagerScrollbarTrack())
 		d.snippetMgr.scrollBar.Draw(p, dc, pal.surface, d.app.theme.dark)
 	}
 }
@@ -172,83 +169,77 @@ func (d *nativeWindow) snippetManagerScrollbarTrack() wapi.RECT {
 	return box(l.list.Right-d.px(8), l.list.Top, d.px(6), l.list.Bottom-l.list.Top)
 }
 
-// snippetManagerClick 处理左键：行内动作与按钮。
-func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
-	l0 := d.snippetManagerLayout()
-	if insideRect(d.snippetManagerScrollbarTrack(), x, y) {
-		if d.snippetMgr.scrollBar.OnMouseDown(int(x), int(y)) {
-			d.snippetMgr.scrollPressed = true
-			setCapture.Call(hwnd)
-			d.snippetMgr.scroll = snippetManagerScrollClamp(int32(d.snippetMgr.scrollBar.Pos),
-				int32(len(d.snippetManagerVisibleItems()))*d.px(snippetMgrRowHeight), l0.list.Bottom-l0.list.Top)
-			invalidatePopup(hwnd, nil)
+func (d *nativeWindow) snippetManagerMouseDown(hwnd uintptr, x, y int32) {
+	m := &d.snippetMgr
+	if m.scrollBar.OnMouseDown(int(x), int(y)) {
+		m.scrollPressed = captureSnippetMouse(hwnd)
+		if !m.scrollPressed {
+			m.scrollBar.OnMouseUp()
 		}
-		return true
+		m.scroll = int32(m.scrollBar.Pos)
+		invalidatePopup(hwnd, nil)
+		return
 	}
-	switch d.snippetManagerHit(x, y) {
+	if hit := d.snippetManagerHit(x, y); hit.kind != "" && captureSnippetMouse(hwnd) {
+		m.pressed = hit
+	}
+}
+
+func (d *nativeWindow) snippetManagerClick(action snippetManagerAction) {
+	switch action.kind {
 	case "close", "footer-close":
 		d.closeSnippetManager()
-		return true
 	case "add":
-		d.snippetMgrPendingReturn = true
-		d.snippetMgrReturnFilter = d.snippetMgr.filter
-		d.snippetMgrReturnScroll = d.snippetMgr.scroll
-		d.closeSnippetManager()
-		d.openSnippetDialog(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet})
-		return true
+		d.openSnippetDialogOwned(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet}, nil, d.snippetMgr.hwnd)
 	case "filter":
 		if d.snippetMgr.filterHwnd != 0 {
 			wapi.SetFocus(d.snippetMgr.filterHwnd)
 		}
-		return true
-	}
-	l := d.snippetManagerLayout()
-	items := d.snippetManagerVisibleItems()
-	idx, action := snippetManagerActionAt(l.list, d.snippetMgr.scroll, d.px(snippetMgrRowHeight), len(items), x, y)
-	if idx < 0 || idx >= len(items) {
-		return false
-	}
-	item := items[idx]
-	switch action {
-	case "copy":
-		if clipboardWriter(d.hwnd, item.SQL) {
-			d.setToast("已复制短语 SQL：" + firstNonEmpty(item.Trigger, item.Title))
+	default:
+		for _, item := range d.snippetManagerVisibleItems() {
+			if item.ID != action.itemID {
+				continue
+			}
+			switch action.kind {
+			case "copy":
+				if clipboardWriter(d.hwnd, item.SQL) {
+					d.setToast("已复制短语 SQL：" + firstNonEmpty(item.Trigger, item.Title))
+				}
+			case "del":
+				d.openSnippetConfirm(firstNonEmpty(item.Trigger, item.Title), item.ID)
+			case "edit":
+				d.openSnippetDialogOwned(item, nil, d.snippetMgr.hwnd)
+			}
+			return
 		}
-	case "del":
-		// 自绘确认框以当前列表弹窗为 owner，列表保持可见；确认后原地刷新。
-		d.openSnippetConfirm(item.Trigger, firstNonEmpty(item.Trigger, item.Title), item.ID)
-	case "edit":
-		d.snippetMgrPendingReturn = true
-		d.snippetMgrReturnFilter = d.snippetMgr.filter
-		d.snippetMgrReturnScroll = d.snippetMgr.scroll
-		d.closeSnippetManager()
-		d.openSnippetDialog(item)
 	}
-	return true
 }
 
-var _ = unsafe.Pointer(nil)
 var isWindowEnabled = syscall.NewLazyDLL("user32.dll").NewProc("IsWindowEnabled")
 
 // drawSnippetManagerIcon 用线段绘制 copy/edit/delete 三枚单色图标（无字体依赖）。
 func (d *nativeWindow) drawSnippetManagerIcon(dc uintptr, kind string, r wapi.RECT, ink uint32) {
-	p, px := d.painter, d.px
-	cx, cy := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-	s := px(5)
+	px := d.px
+	r = centeredSquare(r, px(16))
+	stroke := func(closed bool, points ...wapi.POINT) {
+		for i := range points {
+			points[i].X = r.Left + px(points[i].X)
+			points[i].Y = r.Top + px(points[i].Y)
+		}
+		aaPolyline(dc, points, ink, 1.35*float32(d.dpi)/96, closed)
+	}
 	switch kind {
 	case "copy":
-		aaStrokeRoundRect(dc, p, box(cx-s+px(1), cy-s-px(1), px(8), px(9)), px(2), ink, 1)
-		aaStrokeRoundRect(dc, p, box(cx-s-px(2), cy-s+px(2), px(8), px(9)), px(2), ink, 1)
+		d.drawMenuIcon(dc, r, explorerMenuEntry{icon: menuIconCopy}, ink)
 	case "edit":
-		aaLine(dc, cx-s, cy+s, cx+s-px(1), cy-s+px(1), ink, 1.5)
-		aaLine(dc, cx-s, cy+s, cx-s, cy+s+px(1), ink, 1.5)
-		aaLine(dc, cx-s, cy+s, cx-s+px(3), cy+s, ink, 1.5)
+		stroke(true, wapi.POINT{X: 2, Y: 14}, wapi.POINT{X: 3, Y: 10}, wapi.POINT{X: 11, Y: 2},
+			wapi.POINT{X: 14, Y: 5}, wapi.POINT{X: 6, Y: 13})
+		stroke(false, wapi.POINT{X: 9, Y: 4}, wapi.POINT{X: 12, Y: 7})
 	case "del":
-		aaLine(dc, cx-s, cy-s-px(1), cx+s, cy-s-px(1), ink, 1.4)         // 盖
-		aaLine(dc, cx-px(1), cy-s-px(1), cx-px(1), cy-s-px(3), ink, 1.2) // 提手
-		aaLine(dc, cx+px(1), cy-s-px(1), cx+px(1), cy-s-px(3), ink, 1.2)
-		aaStrokeRoundRect(dc, p, box(cx-s+px(1), cy-s+px(1), px(8), px(9)), px(2), ink, 1)
-		aaLine(dc, cx-px(1), cy, cx-px(1), cy+s-px(1), ink, 1.2)
-		aaLine(dc, cx+px(2), cy, cx+px(2), cy+s-px(1), ink, 1.2)
+		stroke(false, wapi.POINT{X: 2, Y: 4}, wapi.POINT{X: 14, Y: 4})
+		stroke(false, wapi.POINT{X: 5, Y: 4}, wapi.POINT{X: 5, Y: 2}, wapi.POINT{X: 11, Y: 2}, wapi.POINT{X: 11, Y: 4})
+		stroke(false, wapi.POINT{X: 3, Y: 4}, wapi.POINT{X: 4, Y: 14}, wapi.POINT{X: 12, Y: 14}, wapi.POINT{X: 13, Y: 4})
+		stroke(false, wapi.POINT{X: 6, Y: 7}, wapi.POINT{X: 6, Y: 11})
+		stroke(false, wapi.POINT{X: 10, Y: 7}, wapi.POINT{X: 10, Y: 11})
 	}
 }

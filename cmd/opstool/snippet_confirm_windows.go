@@ -2,8 +2,7 @@ package main
 
 // snippet_confirm_windows.go · 删除片段的轻量自绘确认框。
 //
-// 要点：owner 固定为「SQL 快捷输入」列表弹窗（Z-Order 恒在其上，不遮挡、不先关列表），
-// 确认后仅刷新列表数据，不销毁重建列表窗口。
+// 作为管理窗的 owned popup，确认后原地刷新列表。
 
 import (
 	"sync"
@@ -20,12 +19,14 @@ const (
 )
 
 type snippetConfirmState struct {
-	open   bool
-	hwnd   uintptr
-	owner  uintptr
-	itemID string
-	label  string
-	hover  string
+	open    bool
+	hwnd    uintptr
+	owner   uintptr
+	focus   uintptr
+	itemID  string
+	label   string
+	hover   string
+	pressed string
 }
 
 var (
@@ -67,30 +68,30 @@ func (d *nativeWindow) snippetConfirmLayout() (title, msg, cancelR, delR wapi.RE
 }
 
 // openSnippetConfirm 以列表弹窗为 owner 打开确认框（列表保持可见）。
-func (d *nativeWindow) openSnippetConfirm(trigger, label, id string) {
+func (d *nativeWindow) openSnippetConfirm(label, id string) {
 	if d == nil || !d.snippetMgr.open || !ensureSnippetConfirmClass(d.instance) {
 		return
 	}
 	d.closeSnippetConfirm()
 	w, h := d.px(snippetConfirmW), d.px(snippetConfirmH)
 	owner := d.snippetMgr.hwnd
+	focus, _, _ := settingsGetFocus.Call()
 	var ok wapi.RECT
 	wapi.GetWindowRect(owner, &ok)
 	x := ok.Left + (ok.Right-ok.Left-w)/2
 	y := ok.Top + (ok.Bottom-ok.Top-h)/2
-	hwnd := wapi.CreateWindowEx(0x00000008, "OpsToolSnippetConfirm", "删除 SQL 片段",
+	hwnd := wapi.CreateWindowEx(xcc.WS_EX_TOOLWINDOW, "OpsToolSnippetConfirm", "删除 SQL 片段",
 		xcc.WS_POPUP|xcc.WS_CLIPCHILDREN, x, y, w, h, owner, 0, d.instance, 0)
 	if hwnd == 0 {
 		return
 	}
-	d.snippetConfirm = snippetConfirmState{open: true, hwnd: hwnd, owner: owner, itemID: id,
-		label: trigger}
+	d.snippetConfirm = snippetConfirmState{open: true, hwnd: hwnd, owner: owner, focus: focus, itemID: id, label: label}
 	snippetConfirmOwners.Store(hwnd, d)
 	applyPopupRegion(hwnd, w, h, d.px(10))
-	popupRenderOffscreen(hwnd, w, h, func(dc uintptr) { d.paintSnippetConfirm(dc) })
-	showWindowNative.Call(hwnd, 4)
-	setWindowPos.Call(hwnd, 0 /*HWND_TOP*/, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0x0040|0x0004)
+	enableWindow.Call(owner, 0)
+	d.showModalFirstFrame(hwnd, x, y, w, h, d.paintSnippetConfirm)
 	wapi.SetForegroundWindow(hwnd)
+	wapi.SetFocus(hwnd)
 }
 
 // paintSnippetConfirm 绘制确认框（与主界面同字体/间距，双主题）。
@@ -139,13 +140,19 @@ func (d *nativeWindow) closeSnippetConfirm() {
 	if d == nil || !d.snippetConfirm.open {
 		return
 	}
-	hwnd := d.snippetConfirm.hwnd
+	m := d.snippetConfirm
 	d.snippetConfirm = snippetConfirmState{}
-	if hwnd != 0 {
-		snippetConfirmOwners.Delete(hwnd)
-		showWindowNative.Call(hwnd, 0)
-		destroyWindowW.Call(hwnd)
-		releasePopupBuffer(hwnd)
+	restore := wapi.GetForegroundWindow() == m.hwnd
+	if m.owner != 0 && wapi.IsWindow(m.owner) {
+		enableWindow.Call(m.owner, 1)
+	}
+	if m.hwnd != 0 {
+		snippetConfirmOwners.Delete(m.hwnd)
+		destroyWindowW.Call(m.hwnd)
+		releasePopupBuffer(m.hwnd)
+	}
+	if restore {
+		restoreSnippetFocus(m.owner, m.focus)
 	}
 	if d.snippetMgr.open {
 		invalidatePopup(d.snippetMgr.hwnd, nil)
@@ -193,7 +200,7 @@ func snippetConfirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		return 0
 	case 0x0020: // WM_SETCURSOR
 		if d != nil {
-			if cur := snippetManagerCursor(d.snippetConfirmHit(d.windowHover.x, d.windowHover.y)); cur != 0 {
+			if cur := snippetManagerCursor(d.snippetConfirm.hover); cur != 0 {
 				snippetSetCursor.Call(cur)
 				return 1
 			}
@@ -203,7 +210,6 @@ func snippetConfirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	case 0x0200: // WM_MOUSEMOVE
 		if d != nil {
 			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			d.windowHover.x, d.windowHover.y = x, y
 			hover := d.snippetConfirmHit(x, y)
 			if hover != d.snippetConfirm.hover {
 				d.snippetConfirm.hover = hover
@@ -212,17 +218,39 @@ func snippetConfirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 			trackPopupLeave(hwnd)
 		}
 		return 0
+	case wmMouseLeave:
+		if d != nil {
+			d.snippetConfirm.hover = ""
+			invalidatePopup(hwnd, nil)
+		}
+		return 0
 	case 0x0201: // WM_LBUTTONDOWN
 		if d != nil {
-			x, y := int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))
-			switch d.snippetConfirmHit(x, y) {
-			case "delete":
-				d.acceptSnippetConfirm()
-			default:
-				d.closeSnippetConfirm()
+			if hit := d.snippetConfirmHit(msgX(lParam), msgY(lParam)); hit != "" && captureSnippetMouse(hwnd) {
+				d.snippetConfirm.pressed = hit
 			}
-			return 0
 		}
+		return 0
+	case 0x0202: // WM_LBUTTONUP
+		if d != nil {
+			pressed := d.snippetConfirm.pressed
+			d.snippetConfirm.pressed = ""
+			releaseSnippetMouse(hwnd)
+			if pressed == d.snippetConfirmHit(msgX(lParam), msgY(lParam)) {
+				switch pressed {
+				case "delete":
+					d.acceptSnippetConfirm()
+				case "cancel":
+					d.closeSnippetConfirm()
+				}
+			}
+		}
+		return 0
+	case wmCaptureChanged:
+		if d != nil {
+			d.snippetConfirm.pressed = ""
+		}
+		return 0
 	case 0x0100: // WM_KEYDOWN
 		if d != nil && (wParam == vkEscape || wParam == vkReturn) {
 			// 默认聚焦「取消」：回车/ Esc 均取消，防误删。
@@ -239,10 +267,7 @@ func snippetConfirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 	return ret
 }
 
-var (
-	setWindowPos = syscall.NewLazyDLL("user32.dll").NewProc("SetWindowPos")
-	getWindow    = syscall.NewLazyDLL("user32.dll").NewProc("GetWindow")
-)
+var getWindow = syscall.NewLazyDLL("user32.dll").NewProc("GetWindow")
 var (
 	gdiSetTextColor = syscall.NewLazyDLL("gdi32.dll").NewProc("SetTextColor")
 	gdiSetBkMode    = syscall.NewLazyDLL("gdi32.dll").NewProc("SetBkMode")

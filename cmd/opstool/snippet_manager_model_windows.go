@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	snippetMgrRowH      = 44
+	snippetMgrRowHeight = 44
 	snippetMgrActionW   = 24
 	snippetMgrActionGap = 6
 )
@@ -67,41 +67,44 @@ func snippetManagerScrollClamp(scroll, contentH, viewH int32) int32 {
 
 // snippetManagerRow 返回第 index 行（含 3 个动作按钮）在屏幕/list 坐标下的矩形。
 // scrollY 为当前纵向偏移；不可见行返回 ok=false。
-func snippetManagerRow(list wapi.RECT, scrollY, rowH int32, index int) (row, copyBtn, editBtn, delBtn wapi.RECT, ok bool) {
-	if index < 0 || rowH <= 0 || list.Right <= list.Left || list.Bottom <= list.Top {
+func snippetManagerRow(list wapi.RECT, scrollY, dpi int32, index int) (row, copyBtn, editBtn, delBtn wapi.RECT, ok bool) {
+	if index < 0 || list.Right <= list.Left || list.Bottom <= list.Top {
 		return wapi.RECT{}, wapi.RECT{}, wapi.RECT{}, wapi.RECT{}, false
 	}
+	rowH := coreScale(snippetMgrRowHeight, dpi)
+	buttonW := coreScale(snippetMgrActionW, dpi)
+	gap := coreScale(snippetMgrActionGap, dpi)
 	top := list.Top + int32(index)*rowH - scrollY
 	row = wapi.RECT{Left: list.Left, Top: top, Right: list.Right, Bottom: top + rowH}
 	if row.Bottom <= list.Top || row.Top >= list.Bottom {
 		return wapi.RECT{}, wapi.RECT{}, wapi.RECT{}, wapi.RECT{}, false
 	}
-	btnY := top + (rowH-snippetMgrActionW)/2
+	btnY := top + (rowH-buttonW)/2
 	// 右侧预留滚动条(8px)与间距，避免删除按钮被裁切/覆盖。
-	base := list.Right - 20 - snippetMgrActionW
-	delBtn = wapi.RECT{Left: base, Top: btnY, Right: base + snippetMgrActionW, Bottom: btnY + snippetMgrActionW}
-	base -= snippetMgrActionW + snippetMgrActionGap
-	editBtn = wapi.RECT{Left: base, Top: btnY, Right: base + snippetMgrActionW, Bottom: btnY + snippetMgrActionW}
-	base -= snippetMgrActionW + snippetMgrActionGap
-	copyBtn = wapi.RECT{Left: base, Top: btnY, Right: base + snippetMgrActionW, Bottom: btnY + snippetMgrActionW}
+	base := list.Right - coreScale(20, dpi) - buttonW
+	delBtn = box(base, btnY, buttonW, buttonW)
+	editBtn = box(base-buttonW-gap, btnY, buttonW, buttonW)
+	copyBtn = box(base-2*(buttonW+gap), btnY, buttonW, buttonW)
 	return row, copyBtn, editBtn, delBtn, true
 }
 
 // snippetManagerActionAt 返回某点命中的行下标与动作（copy/edit/del）。
-func snippetManagerActionAt(list wapi.RECT, scrollY, rowH int32, count int, x, y int32) (int, string) {
-	for i := 0; i < count; i++ {
-		_, cp, ed, del, ok := snippetManagerRow(list, scrollY, rowH, i)
-		if !ok {
-			continue
-		}
-		switch {
-		case insideRect(cp, x, y):
-			return i, "copy"
-		case insideRect(ed, x, y):
-			return i, "edit"
-		case insideRect(del, x, y):
-			return i, "del"
-		}
+func snippetManagerActionAt(list wapi.RECT, scrollY, dpi int32, count int, x, y int32) (int, string) {
+	if !insideRect(list, x, y) {
+		return -1, ""
+	}
+	i := int((y - list.Top + scrollY) / coreScale(snippetMgrRowHeight, dpi))
+	if i < 0 || i >= count {
+		return -1, ""
+	}
+	_, cp, ed, del, _ := snippetManagerRow(list, scrollY, dpi, i)
+	switch {
+	case insideRect(cp, x, y):
+		return i, "copy"
+	case insideRect(ed, x, y):
+		return i, "edit"
+	case insideRect(del, x, y):
+		return i, "del"
 	}
 	return -1, ""
 }
