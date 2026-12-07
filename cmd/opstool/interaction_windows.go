@@ -872,7 +872,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 						return true
 					}
 				}
-			case "restab", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
+			case "restab", "result-pane-toggle", "page", "theme", "settings", "tab", "tab-cycle", "tab-new", "sql-target-info", "result-copy-row", "export", "inspector",
 				"insp-preview", "insp-preview-copy", "insp-preview-insert", "insp-preview-newtab",
 				"inv-kind-pick", "inv-env-pick", "asset-page", "asset-detail", "asset-detail-close", "asset-open", "asset-new":
 				d.dispatch(r.action)
@@ -1344,8 +1344,10 @@ func (d *nativeWindow) dispatch(a action) {
 			d.app.inspector = true
 			d.relayout()
 		}
+	case "result-pane-toggle":
+		d.toggleResultPane(a)
 	case "restab":
-		if s := d.app.currentSession(); s != nil {
+		if s := d.app.currentSession(); s != nil && !s.view.resultPaneCollapsed {
 			if a.n != s.view.resultTab {
 				d.endGridDrag()
 				d.endGridSelection(true)
@@ -1354,6 +1356,7 @@ func (d *nativeWindow) dispatch(a action) {
 				d.sqlHistory = sqlHistoryState{}
 			}
 			s.view.resultTab = a.n
+			d.syncResultPaneLayout(s)
 			d.invalidate()
 		}
 	case "copy-result":
@@ -2366,6 +2369,7 @@ func (d *nativeWindow) cycleConnection() {
 	s.status = statusIdle
 	s.view = defaultView()
 	d.setToast("执行目标已切换到 " + next.name)
+	d.syncResultPaneLayout(s)
 	d.refreshConnectionStatusBar()
 	d.invalidate()
 }

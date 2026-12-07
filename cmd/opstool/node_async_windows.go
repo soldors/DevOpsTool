@@ -742,7 +742,8 @@ func (d *nativeWindow) finishImport(n *explorerNode, result datatransfer.ImportR
 		}
 		if s := d.app.currentSession(); s != nil {
 			s.batchLog = append(s.batchLog, m.wizardLog...)
-			s.view.resultTab = 1
+			s.view.resultTab = resultTabMessages
+			d.revealResultPane(s)
 			d.invalidate()
 		}
 		return

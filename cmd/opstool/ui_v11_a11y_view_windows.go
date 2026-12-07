@@ -26,7 +26,7 @@ func uiaObjectFor(s *session) uiaSQLObject {
 }
 
 func uiaCanExport(s *session, progress exportProgress) bool {
-	return s != nil && s.result != nil && s.result.status == statusDone && s.view.resultTab == 0 && !progress.busy()
+	return s.resultPaneExpanded() && s.result != nil && s.result.status == statusDone && s.view.resultTab == 0 && !progress.busy()
 }
 
 func (d *nativeWindow) refreshUIA() {
@@ -90,6 +90,13 @@ func (d *nativeWindow) uiaVisibleItems(client wapi.RECT, origin wapi.POINT) []ui
 				enabled: session.runID != "" && (session.status == statusRunning || session.status == statusConnecting)})
 			add(d.uiaSQL.readOnly, uiaItem{key: uiaItemKey{session: session.id, text: "readOnly"}, name: "只读连接",
 				controlType: childControlType(roleText), enabled: true})
+			for _, hit := range d.hits.regions {
+				if hit.action.kind == "result-pane-toggle" && hit.action.n == session.id {
+					add(hit.rect, uiaItem{key: uiaItemKey{action: hit.action, session: session.id}, name: hit.label,
+						controlType: childControlType(roleButton), enabled: true})
+					break
+				}
+			}
 			if d.app.inspector {
 				meta := v34ObjectMetaFor(d)
 				object := uiaObjectFor(session)
@@ -160,6 +167,7 @@ func (d *nativeWindow) applyVisibleUIA(item uiaItem, focus bool) {
 		case kind == "stop" && current.runID == key.runID &&
 			(current.status == statusRunning || current.status == statusConnecting):
 		case kind == "export" && uiaCanExport(current, d.exportUI) && current.result == key.result:
+		case kind == "result-pane-toggle" && current.resultPaneAvailable() && current.editTable == nil:
 		case slices.Contains(v34PreviewKinds[:], kind) && d.app.inspector &&
 			uiaObjectFor(current) == key.object && d.v34PreviewSQLFor(v34ObjectMetaFor(d)) != "":
 		default:

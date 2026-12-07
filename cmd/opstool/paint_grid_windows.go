@@ -43,6 +43,10 @@ func (d *nativeWindow) paintGrid(dc uintptr, r wapi.RECT, s *session) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	_ = px
 	if s == nil || s.result == nil {
+		if s != nil && s.running {
+			drawEmptyState(dc, p, c, r, "正在执行查询", "执行完成后将在这里显示结果。")
+			return
+		}
 		drawEmptyState(dc, p, c, r, "等待运行查询", "运行当前语句，或选中一段 SQL 后按 F5 / Ctrl+Enter。")
 		return
 	}

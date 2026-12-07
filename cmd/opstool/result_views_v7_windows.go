@@ -270,6 +270,7 @@ func (d *nativeWindow) explainCurrent() {
 	s.planText = "正在生成执行计划…"
 	s.planPending = true
 	s.view.resultTab = resultTabPlan
+	d.revealResultPane(s)
 	d.invalidate()
 
 	if target, ok := d.liveSQLTarget(s); ok && d.live != nil && d.live.queries != nil {
