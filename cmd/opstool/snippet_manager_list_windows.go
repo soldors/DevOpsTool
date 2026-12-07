@@ -199,13 +199,8 @@ func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
 			d.setToast("已复制短语 SQL：" + firstNonEmpty(item.Trigger, item.Title))
 		}
 	case "del":
-		if d.favoritesStore != nil &&
-			snippetDeleteConfirm(d.hwnd, "确定删除 SQL 片段「"+firstNonEmpty(item.Trigger, item.Title)+"」吗？") &&
-			d.favoritesStore.Remove(item.ID) == nil {
-			d.snippetMgr.scroll = snippetManagerScrollClamp(d.snippetMgr.scroll,
-				int32(len(items)-1)*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
-			invalidatePopup(hwnd, nil)
-		}
+		// 自绘确认框以当前列表弹窗为 owner，列表保持可见；确认后原地刷新。
+		d.openSnippetConfirm(item.Trigger, firstNonEmpty(item.Trigger, item.Title), item.ID)
 	case "edit":
 		d.snippetMgrPendingReturn = true
 		d.snippetMgrReturnFilter = d.snippetMgr.filter

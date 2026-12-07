@@ -4,8 +4,11 @@ package main
 
 import (
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/twgh/xcgui/wapi"
 
 	"opstool/internal/sqlstore"
 )
@@ -110,5 +113,59 @@ func TestSnippetNewHasNoPrefillAndHasCues(t *testing.T) {
 	// 真实文本为空时，EDIT 内容必须为空串（占位由 cue 承担）。
 	if got := snippetNormalizeSQLForEdit(""); got != "" {
 		t.Fatalf("empty SQL must normalize to empty, got %q", got)
+	}
+}
+
+// ①② 删除确认：自绘弹窗 owner 为列表弹窗；取消保留、确认后原地刷新且列表不销毁。
+func TestSnippetDeleteConfirmPopup(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	parent := v22CreateParent(t)
+	d := &nativeWindow{dpi: 96, app: newAppState()}
+	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(d.painter.release)
+	d.hwnd = parent
+	d.instance = wapi.GetModuleHandleW("")
+	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/f.json")
+	if err := d.favoritesStore.Upsert(sqlstore.FavoriteItem{ID: "1", Kind: sqlstore.FavoriteKindSnippet,
+		Trigger: "bvi", Title: "业务访问", SQL: "SELECT 1"}); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{id: 1, name: "sql1", view: defaultView()}
+	d.app.sessions = []*session{s}
+	d.app.active = 0
+	d.openSnippetManager()
+	t.Cleanup(func() { d.closeSnippetManager() })
+	listHwnd := d.snippetMgr.hwnd
+	d.openSnippetConfirm("bvi", "业务访问", "1")
+	if !d.snippetConfirm.open || d.snippetConfirm.hwnd == 0 {
+		t.Fatal("confirm popup did not open")
+	}
+	owner, _, _ := getWindow.Call(d.snippetConfirm.hwnd, 4) // GW_OWNER
+	if owner != listHwnd {
+		t.Fatalf("confirm owner=%#x want list=%#x", owner, listHwnd)
+	}
+	if !d.snippetMgr.open || d.snippetMgr.hwnd != listHwnd {
+		t.Fatal("list popup must stay open while confirming")
+	}
+	// 取消：保留片段，列表仍在
+	d.closeSnippetConfirm()
+	if len(d.favoritesStore.Items()) != 1 {
+		t.Fatal("cancel must keep snippet")
+	}
+	if d.snippetMgr.hwnd != listHwnd {
+		t.Fatal("cancel must not destroy list")
+	}
+	// 确认：删除并原地刷新，列表不销毁
+	d.openSnippetConfirm("bvi", "业务访问", "1")
+	d.acceptSnippetConfirm()
+	if len(d.favoritesStore.Items()) != 0 {
+		t.Fatal("confirm must delete snippet")
+	}
+	if !d.snippetMgr.open || d.snippetMgr.hwnd != listHwnd {
+		t.Fatalf("list must survive in place: open=%v hwnd=%#x", d.snippetMgr.open, d.snippetMgr.hwnd)
+	}
+	if d.snippetManagerCount() != 0 {
+		t.Fatalf("count=%d want 0", d.snippetManagerCount())
 	}
 }
