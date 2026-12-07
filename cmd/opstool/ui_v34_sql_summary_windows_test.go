@@ -72,7 +72,7 @@ func TestV34SummaryPartialReturn(t *testing.T) {
 
 // D3953: 超过预览上限时以已加载行数为准（不虚报总量）。
 func TestV34SummaryOverLimit(t *testing.T) {
-	_, s, dc := v34resWin(t)
+	d, s, dc := v34resWin(t)
 	defer freeDC(0, dc)
 	res, nulls := v34rows(10000)
 	s.result, s.result.nulls = res, nulls
@@ -81,6 +81,24 @@ func TestV34SummaryOverLimit(t *testing.T) {
 	}
 	if s.result.eivedRows != 10000 {
 		t.Fatalf("eivedRows=%d", s.result.eivedRows)
+	}
+	res.truncated = true
+	d.layout = d.computeLayout(box(0, 0, 1650, 800))
+	buffer := popupBackBuffer(0, d.layout.client.Right, d.layout.client.Bottom)
+	if buffer == nil {
+		t.Skip("no memory DIB")
+	}
+	defer releasePopupBuffer(0)
+	d.paintResults(buffer.mem, d.layout)
+	var hints []wapi.RECT
+	for _, hit := range d.hits.regions {
+		if hit.action.kind == "result-trunc-hint" {
+			hints = append(hints, hit.rect)
+		}
+	}
+	footerTop := d.layout.results.Bottom - d.px(31)
+	if len(hints) != 1 || hints[0].Top < footerTop {
+		t.Fatalf("truncation hint must appear once in the footer, got %+v", hints)
 	}
 }
 
