@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/twgh/xcgui/wapi"
-	coreview "opstool/internal/core/result"
 )
 
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
@@ -1199,58 +1198,6 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	}
 	exportR := box(buttonRight-exportW, r.Top+px(7), exportW, px(28))
 	copyR := box(exportR.Left-px(8)-copyW, r.Top+px(7), copyW, px(28))
-	// 摘要（合并到面板头）：严格区分"全部加载"与"达上限截断"，文案不自相矛盾。
-	var truncBadge *wapi.RECT
-	if s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0 {
-		loaded := s.result.eivedRows
-		cols := len(s.result.columns)
-		truncated := s.result.truncated
-		if s.result.raw != nil {
-			overview := coreview.BuildOverview(s.result.raw)
-			loaded, cols = overview.LoadedRows, overview.Columns
-			truncated = overview.Truncated
-		}
-		var sum string
-		if truncated {
-			// 截断态：绝不出现"已全部加载"。
-			sum = fmt.Sprintf("已加载 %s 行 · 虚拟滚动", commaInt(int64(loaded)))
-		} else {
-			sum = fmt.Sprintf("共 %s 行 · 已全部加载 · 虚拟滚动", commaInt(int64(loaded)))
-		}
-		_ = cols
-		sumW := textWidth(dc, p.table, sum)
-		badgeText := ""
-		badgeW := int32(0)
-		if truncated {
-			badgeText = fmt.Sprintf("达上限截断 (%s 行)", commaInt(int64(loaded)))
-			badgeW = textWidth(dc, p.countNum, badgeText) + px(16)
-		}
-		// 窄窗口防挤压：页签与按钮间距不足 12px 时隐藏摘要与徽章，绝不压缩页签。
-		need := sumW
-		if badgeW > 0 {
-			need += badgeW + px(8)
-		}
-		if copyR.Left-px(12)-need > tabsRight+px(12) {
-			left := copyR.Left - px(12) - need
-			p.textLeft(dc, box(left, r.Top, sumW, tabH), p.table, c.Muted, sum)
-			if badgeW > 0 {
-				br := box(left+sumW+px(8), r.Top+(tabH-px(18))/2, badgeW, px(18))
-				// 琥珀色徽章：浅/暗主题都保证高对比度（底色浅琥珀、文字深棕）。
-				amberBg := rgb(0xFE, 0xF3, 0xC7)
-				amberFg := rgb(0x92, 0x40, 0x0E)
-				if d.app.theme.dark {
-					amberBg = rgb(0x45, 0x34, 0x12)
-					amberFg = rgb(0xFC, 0xD3, 0x4D)
-				}
-				aaFillRoundRect(dc, p, br, px(9), amberBg)
-				aaStrokeRoundRect(dc, p, br, px(9), amberFg, 1)
-				p.textCenter(dc, br, p.countNum, amberFg, badgeText)
-				d.hits.addFocus(br, act("result-trunc-hint", "", 0), "请使用 TOP / LIMIT 或 WHERE 缩小范围")
-				truncBadge = &br
-			}
-		}
-	}
-	_ = truncBadge
 	canExport := s != nil && s.result != nil && s.result.status == statusDone && activeTab == 0
 	exportLabel := "导出 CSV"
 	truncatedResult := s != nil && s.result != nil && (s.result.truncated || (s.result.raw != nil && s.result.raw.Truncated))
