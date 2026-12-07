@@ -156,40 +156,41 @@ type nativeWindow struct {
 	gridNullFontDPI    int32
 	gridMenuTarget     editGridMenuTarget
 	snippetMgr         snippetManagerState
+	snippetConfirm     snippetConfirmState
 	// 从管理弹窗拉起 snippet_dialog 时，关闭后自动重开并恢复筛选/滚动。
 	snippetMgrPendingReturn bool
 	snippetMgrReturnFilter  string
 	snippetMgrReturnScroll  int32
-	gridDragSessionID  int
-	gridDragResult     *resultSnapshot
-	gridDragResultTab  int
-	gridPaint          resultGridPaint
-	gridPaintPending   bool
-	gridPaintHits      hitRegistry
-	gridPaintHover     []wapi.RECT
-	gridLayout         resultGridLayout
-	layout             layout
-	editorLib          *editor.Library
-	panes              map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
-	mock               *mockService
-	querySvc           queryService // 测试可注入的执行服务；nil 时回退 mock
-	live               *liveWorkbench
-	exportUI           exportProgress
-	exportDialogTarget func(title, defaultName string) string
-	queryClosePrompt   bool
-	popup              uintptr
-	popupKind          string
-	uiaExperimental    bool
-	uiaRoot            *uiaWindowProvider
-	uiaSQL             uiaSQLRegions
-	popupFocus         int
-	conn               *connDialogState
-	startSize          string
-	ime                imeState       // D52 IME 组合态
-	authProv           authProvider   // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
-	sshLive            *sshLive       // D63 -live SSH/SFTP 桥
-	sshPendingToken    map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
-	sshHostsErr        error
+	gridDragSessionID       int
+	gridDragResult          *resultSnapshot
+	gridDragResultTab       int
+	gridPaint               resultGridPaint
+	gridPaintPending        bool
+	gridPaintHits           hitRegistry
+	gridPaintHover          []wapi.RECT
+	gridLayout              resultGridLayout
+	layout                  layout
+	editorLib               *editor.Library
+	panes                   map[int]*editor.Pane // 每个会话标签一个 Scintilla 面板
+	mock                    *mockService
+	querySvc                queryService // 测试可注入的执行服务；nil 时回退 mock
+	live                    *liveWorkbench
+	exportUI                exportProgress
+	exportDialogTarget      func(title, defaultName string) string
+	queryClosePrompt        bool
+	popup                   uintptr
+	popupKind               string
+	uiaExperimental         bool
+	uiaRoot                 *uiaWindowProvider
+	uiaSQL                  uiaSQLRegions
+	popupFocus              int
+	conn                    *connDialogState
+	startSize               string
+	ime                     imeState       // D52 IME 组合态
+	authProv                authProvider   // D57 认证凭据提供者（Demo=mock，live=credentials.Store）
+	sshLive                 *sshLive       // D63 -live SSH/SFTP 桥
+	sshPendingToken         map[int]string // UI 会话 id → 待确认指纹令牌（首次指纹）
+	sshHostsErr             error
 	// G-TC-M2：任务中心本帧命中矩形（滚轮路由；绘制时回填）。
 	taskCenterHitRect       wapi.RECT
 	taskCenterDetailHitRect wapi.RECT
@@ -1676,4 +1677,3 @@ func (d *nativeWindow) runService() queryService {
 	}
 	return nil
 }
-

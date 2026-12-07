@@ -245,6 +245,7 @@ func (d *nativeWindow) closeSnippetManager() {
 	if d == nil || !d.snippetMgr.open {
 		return
 	}
+	d.closeSnippetConfirm()
 	hwnd := d.snippetMgr.hwnd
 	d.snippetManagerDestroyFilter()
 	d.snippetMgr = snippetManagerState{}
