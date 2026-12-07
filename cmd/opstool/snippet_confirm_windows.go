@@ -243,3 +243,7 @@ var (
 	setWindowPos = syscall.NewLazyDLL("user32.dll").NewProc("SetWindowPos")
 	getWindow    = syscall.NewLazyDLL("user32.dll").NewProc("GetWindow")
 )
+var (
+	gdiSetTextColor = syscall.NewLazyDLL("gdi32.dll").NewProc("SetTextColor")
+	gdiSetBkMode    = syscall.NewLazyDLL("gdi32.dll").NewProc("SetBkMode")
+)

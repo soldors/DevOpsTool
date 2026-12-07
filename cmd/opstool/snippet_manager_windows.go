@@ -22,18 +22,19 @@ const (
 )
 
 type snippetManagerState struct {
-	open          bool
-	hwnd          uintptr
-	width         int32
-	height        int32
-	hover         string
-	filter        string
-	scroll        int32
-	filterHwnd    uintptr
-	filterHover   bool
-	scrollBar     SlimScrollBarCore
-	scrollPressed bool
-	pressed       string
+	open              bool
+	hwnd              uintptr
+	width             int32
+	height            int32
+	hover             string
+	filter            string
+	scroll            int32
+	filterHwnd        uintptr
+	filterPlaceholder bool
+	filterHover       bool
+	scrollBar         SlimScrollBarCore
+	scrollPressed     bool
+	pressed           string
 }
 
 type snippetManagerLayout struct {
@@ -268,6 +269,13 @@ func snippetManagerProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintpt
 		d, _ = v.(*nativeWindow)
 	}
 	switch msg {
+	case 0x0133: // WM_CTLCOLOREDIT：占位文本用弱化灰色
+		if d != nil && d.snippetMgr.filterPlaceholder && uintptr(lParam) == d.snippetMgr.filterHwnd {
+			gdiSetTextColor.Call(wParam, uintptr(colorRef(rgb(0x8A, 0x8F, 0x98))))
+			gdiSetBkMode.Call(wParam, 1) // TRANSPARENT
+		}
+		ret, _, _ := defWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
+		return ret
 	case 0x0014: // WM_ERASEBKGND
 		return 1
 	case 0x000F: // WM_PAINT

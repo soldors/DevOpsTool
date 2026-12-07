@@ -77,7 +77,8 @@ func snippetManagerRow(list wapi.RECT, scrollY, rowH int32, index int) (row, cop
 		return wapi.RECT{}, wapi.RECT{}, wapi.RECT{}, wapi.RECT{}, false
 	}
 	btnY := top + (rowH-snippetMgrActionW)/2
-	base := list.Right - snippetMgrActionGap - snippetMgrActionW
+	// 右侧预留滚动条(8px)与间距，避免删除按钮被裁切/覆盖。
+	base := list.Right - 20 - snippetMgrActionW
 	delBtn = wapi.RECT{Left: base, Top: btnY, Right: base + snippetMgrActionW, Bottom: btnY + snippetMgrActionW}
 	base -= snippetMgrActionW + snippetMgrActionGap
 	editBtn = wapi.RECT{Left: base, Top: btnY, Right: base + snippetMgrActionW, Bottom: btnY + snippetMgrActionW}
