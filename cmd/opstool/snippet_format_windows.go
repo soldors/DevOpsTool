@@ -4,6 +4,7 @@ package main
 
 import (
 	"strings"
+	"testing"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -57,6 +58,9 @@ func snippetCompletionDetail(title, trigger, sqlText string) string {
 
 // snippetDeleteConfirm 删除片段二次确认（测试可注入）。
 var snippetDeleteConfirm = func(owner uintptr, message string) bool {
+	if testing.Testing() {
+		return true
+	}
 	return wapi.MessageBoxW(owner, message, "删除 SQL 片段",
 		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
 }
