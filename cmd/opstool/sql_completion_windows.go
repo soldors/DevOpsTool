@@ -504,7 +504,7 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 	labels := make([]string, 0, len(suggestions))
 	for _, item := range suggestions {
 		edit, cursor, follow := sqlCompletionEdit(ctx, item, v.text)
-		if edit == v.text[ctx.Start:ctx.End] && cursor == ctx.Caret && !follow {
+		if skipEqualCompletionItem(item, edit, v.text[ctx.Start:ctx.End], cursor, ctx.Caret, follow) {
 			continue
 		}
 		label := sqlCompletionLabel(item)
@@ -761,7 +761,7 @@ func (d *nativeWindow) applyCompletionItems(v *sqlCompletionView, ctx sqltext.Co
 	labels := make([]string, 0, len(items))
 	for _, item := range items {
 		edit, cursor, follow := sqlCompletionEdit(ctx, item, v.text)
-		if edit == v.text[ctx.Start:ctx.End] && cursor == ctx.Caret && !follow {
+		if skipEqualCompletionItem(item, edit, v.text[ctx.Start:ctx.End], cursor, ctx.Caret, follow) {
 			continue
 		}
 		label := sqlCompletionLabel(item)
@@ -1000,4 +1000,13 @@ func (d *nativeWindow) mergeCompletionSuggestions(view *sqlCompletionView, items
 	}
 	d.applyCompletionItems(view, ctx, filtered)
 	d.completionPrefix = ctx.Prefix
+}
+
+// skipEqualCompletionItem 判断候选是否因"替换后与原文完全相同且无跟随文本"而无意义。
+// 片段必须保留：用户输完触发词后仍要能看到并按 Tab 展开。
+func skipEqualCompletionItem(item sqltext.CompletionItem, edit, typed string, cursor, caret int, follow bool) bool {
+	if item.Kind == sqltext.CompletionSnippet {
+		return false
+	}
+	return edit == typed && cursor == caret && !follow
 }

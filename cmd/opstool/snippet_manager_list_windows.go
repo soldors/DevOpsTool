@@ -32,6 +32,7 @@ func (d *nativeWindow) snippetManagerCreateFilter(hwnd uintptr) uintptr {
 	snippetMgrEditOnce.Do(func() { snippetMgrEditProc = syscall.NewCallback(snippetManagerFilterProc) })
 	editSubclass.Call(edit, snippetMgrEditProc, 211, 0)
 	d.layoutFlatSingleLineEdit(edit, insetRect(l.filterShell, d.px(8), d.px(3)), flatEditUI, 0)
+	setEditCue(edit, "筛选：短语 / SQL / 描述…")
 	d.snippetMgr.filterHwnd = edit
 	return edit
 }
@@ -199,6 +200,7 @@ func (d *nativeWindow) snippetManagerClick(hwnd uintptr, x, y int32) bool {
 		}
 	case "del":
 		if d.favoritesStore != nil &&
+			snippetDeleteConfirm(d.hwnd, "确定删除 SQL 片段「"+firstNonEmpty(item.Trigger, item.Title)+"」吗？") &&
 			d.favoritesStore.Remove(item.ID) == nil {
 			d.snippetMgr.scroll = snippetManagerScrollClamp(d.snippetMgr.scroll,
 				int32(len(items)-1)*d.px(snippetMgrRowHeight), l.list.Bottom-l.list.Top)
