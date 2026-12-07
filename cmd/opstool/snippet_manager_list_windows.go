@@ -32,6 +32,7 @@ func (d *nativeWindow) snippetManagerCreateFilter(hwnd uintptr) uintptr {
 	snippetMgrEditOnce.Do(func() { snippetMgrEditProc = syscall.NewCallback(snippetManagerFilterProc) })
 	editSubclass.Call(edit, snippetMgrEditProc, 211, 0)
 	d.layoutFlatSingleLineEdit(edit, insetRect(l.filterShell, d.px(8), d.px(3)), flatEditUI, 0)
+	setEditCue(edit, "筛选：短语 / SQL / 描述…")
 	d.snippetMgr.filterHwnd = edit
 	return edit
 }

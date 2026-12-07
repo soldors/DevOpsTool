@@ -203,7 +203,7 @@ func (d *nativeWindow) paintSnippetManager(dc uintptr) {
 	// 操作栏（占位：筛选框外壳 + 新增按钮）
 	aaFillRoundRect(dc, p, l.filterShell, px(6), pal.surface)
 	aaStrokeRoundRect(dc, p, l.filterShell, px(6), pal.border, 1)
-	p.textLeft(dc, insetRect(l.filterShell, px(10), 0), p.body, pal.text3, "筛选：短语 / SQL / 描述…")
+	// 占位提示由原生 EDIT 的 EM_SETCUEBANNER 负责（避免被 EDIT 遮挡只剩半个字）。
 	aaFillRoundRect(dc, p, l.addBtn, px(6), pal.accent)
 	p.textCenter(dc, l.addBtn, p.status, pal.onFill, "＋ 新增")
 	// 列表
