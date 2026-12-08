@@ -14,6 +14,8 @@ import (
 
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	pal := d.ws()
+	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.topBar.Bottom, Right: l.client.Right, Bottom: l.statusBar.Top}
+	d.painter.fillRect(dc, canvas, pal.Bg)
 	if !l.sqlEmpty {
 		d.sqlEmptyActive = false
 	}
@@ -30,17 +32,12 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 			d.connPickerClose()
 		}
 		card := l.emptyCard
-		canvas := wapi.RECT{Left: l.sidebar.Right, Top: card.Top - d.px(12), Right: l.client.Right, Bottom: card.Bottom + d.px(12)}
-		d.painter.fillRect(dc, canvas, pal.Bg)
 		d.paintSidebar(dc, l)
 		aaFillRoundRect(dc, d.painter, card, d.px(10), pal.Surface)
 		aaStrokeRoundRect(dc, d.painter, card, d.px(10), pal.Border, 1)
 		d.paintSQLEmpty(dc, card)
 		return
 	}
-	// v5：右侧工作区画布（bg）+ 两张 10px 圆角卡片；内容裁剪在卡片内。
-	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.sessionBar.Top, Right: l.client.Right, Bottom: l.statusBar.Top}
-	d.painter.fillRect(dc, canvas, pal.Bg)
 	d.paintSidebar(dc, l)
 	editorCard := wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Top, Right: l.sessionBar.Right, Bottom: l.editor.Bottom}
 	d.wsCard(dc, editorCard, pal)
