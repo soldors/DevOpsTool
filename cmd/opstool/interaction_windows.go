@@ -585,7 +585,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
 		if d.app.module == moduleAPI && !d.app.api.authModal && r.action.kind == "api-url" {
 			d.apiURLEditAt(x, y)
-		} else {
+		} else if r.action.kind != "explorer-hist" {
 			d.dispatch(r.action)
 		}
 	}

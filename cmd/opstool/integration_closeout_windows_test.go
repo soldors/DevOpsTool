@@ -109,7 +109,22 @@ func TestIntegrationSidebarHistoryWithoutQueryTabs(t *testing.T) {
 		if len(got) != 1 || got[0].status != sqlstore.HistorySuccess {
 			t.Fatalf("success filter returned %+v", got)
 		}
-		d.dispatch(act("explorer-hist", favKey(got[0]), -1))
+		rowRect := box(20, 160, 240, 48)
+		d.hits.addFocus(rowRect, act("explorer-hist", favKey(got[0]), -1), got[0].label)
+		point := packPoint(rowRect.Left+12, rowRect.Top+12)
+		d.onMouseDown(point)
+		d.onMouseUp(point)
+		if d.app.currentSession() != nil {
+			t.Fatal("single click opened a history tab")
+		}
+		row, ok := d.hits.at(rowRect.Left+12, rowRect.Top+12)
+		if !ok || !d.explorerDoubleClickHit(row, d.explorerSearchSession()) {
+			t.Fatal("double click was not handled by the history row")
+		}
+		d.onMouseUp(point)
+		if len(d.app.sessions) != 1 {
+			t.Fatalf("double click opened %d tabs, want one", len(d.app.sessions))
+		}
 		s := d.app.currentSession()
 		if s == nil || s.text != "SELECT 42;" || s.assetID != "pg1" || s.queryDatabase != "orders" || s.runID != "" {
 			t.Fatal("history row did not reopen the query without running it")

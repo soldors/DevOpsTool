@@ -851,10 +851,17 @@ func (d *nativeWindow) onExplorerMouse(lParam uintptr, right bool) bool {
 	return d.explorerDoubleClickHit(h, s)
 }
 
-// explorerDoubleClickHit 处理"双击对象树某一行"（已解析出命中与所属会话）。
+// explorerDoubleClickHit 处理对象浏览器行的双击（已解析出命中与所属会话）。
 // 与 onExplorerMouse 解耦，便于在无 live 工作台的单测里直接验证。
 func (d *nativeWindow) explorerDoubleClickHit(h hitRegion, s *session) bool {
 	switch h.action.kind {
+	case "explorer-hist":
+		if s == nil || s.id != h.action.n || s.explorer.tab != v4TabHistory {
+			return false
+		}
+		d.explorerDoubleClick = true
+		d.explorerAction(h.action)
+		return true
 	case "explorer-node", "explorer-menu", "explorer-select-conn":
 	case "explorer-toggle", "explorer-toggle-conn":
 		// 双击落在小箭头上：单击已经切换过一次，这里只消费事件，

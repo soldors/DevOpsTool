@@ -1376,14 +1376,19 @@ func (d *nativeWindow) handleExplorerHistoryAction(s *session, a action) bool {
 	switch a.kind {
 	case "explorer-hist", "explorer-hist-insert":
 		idx, err := strconv.Atoi(a.a)
-		if err != nil || idx < 0 || idx >= len(s.explorer.hist) || d.explorerOpenThrottled(a.kind+":"+a.a) {
+		if err != nil || idx < 0 || idx >= len(s.explorer.hist) {
 			return true
 		}
-		if a.kind == "explorer-hist-insert" && d.app.currentSession() == s {
-			d.insertExplorerHistory(s.explorer.hist[idx].sql)
-		} else {
-			d.v4OpenHistory(s, idx)
+		if a.kind == "explorer-hist-insert" {
+			if d.explorerOpenThrottled(a.kind + ":" + a.a) {
+				return true
+			}
+			if d.app.currentSession() == s {
+				d.insertExplorerHistory(s.explorer.hist[idx].sql)
+				return true
+			}
 		}
+		d.v4OpenHistory(s, idx)
 		return true
 	case "explorer-hist-filter":
 		switch a.a {
