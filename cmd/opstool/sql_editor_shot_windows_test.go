@@ -126,3 +126,47 @@ func TestSQLEditorShot(t *testing.T) {
 		})
 	}
 }
+
+func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
+	d, s, pane := completionTestWindow(t)
+	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(d.painter.release)
+	const sql = "SELECT 42;\n-- theme test\n"
+	pane.SetText(sql)
+	pane.SetSelection(7, 9)
+
+	assertPaint := func(label string, want uint32) {
+		t.Helper()
+		pane.Resize(0, 0, 480, 200)
+		surface, pixels, ok := newIconBitmap(0, 480)
+		if !ok {
+			t.Fatal("create native editor capture")
+		}
+		defer surface.release()
+		wapi.SendMessageW(pane.Hwnd(), 0x0318 /* WM_PRINTCLIENT */, surface.dc, 0)
+		flushIconGDI.Call()
+		for _, y := range []int{35, 120} {
+			got := pixels[y*480+260] & 0xffffff
+			if got != want {
+				style := wapi.SendMessageW(pane.Hwnd(), 2482 /* SCI_STYLEGETBACK */, 32 /* STYLE_DEFAULT */, 0)
+				t.Errorf("%s native background y=%d: got %06x want %06x, default back COLORREF=%06x", label, y, got, want, style)
+			}
+		}
+	}
+	assertPaint("light", 0xffffff)
+	d.ApplyThemeAtomic(ThemeDark)
+	assertPaint("switched to dark", 0x12171e)
+	if start, end := pane.Selection(); pane.GetText() != sql || start != 7 || end != 9 {
+		t.Fatal("theme change altered the document or selection")
+	}
+	d.newQueryTab()
+	tab := d.app.currentSession()
+	if tab == nil || tab.id == s.id || d.panes[tab.id] == nil {
+		t.Fatal("new query tab is missing its editor")
+	}
+	pane = d.panes[tab.id]
+	pane.SetText("")
+	assertPaint("empty pane created in dark mode", 0x12171e)
+	d.ApplyThemeAtomic(ThemeLight)
+	assertPaint("switched back to light", 0xffffff)
+}
