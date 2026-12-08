@@ -54,7 +54,7 @@ func TestV40SnippetDialogRealWindow(t *testing.T) {
 	}
 	d.snippetDialogSave()
 	items := d.favoritesStore.Items()
-	if len(items) != 1 || items[0].Title != "窗口测试" || items[0].SQL != "SELECT 43;" || items[0].Trigger != "" {
+	if len(items) != 1 || items[0].Title != "窗口测试" || items[0].Group != "测试" || items[0].SQL != "SELECT 43;" || items[0].Trigger != "" {
 		t.Fatalf("saved items=%+v", items)
 	}
 	if saved.Path == "" || saved.Path != items[0].Path {

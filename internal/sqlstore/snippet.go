@@ -19,7 +19,7 @@ const SnippetDialectAny = "any"
 // ValidateSnippetTrigger 校验触发短语：非空、1–32 字符、仅字母/数字/下划线/短横线。
 func ValidateSnippetTrigger(trigger string) error {
 	if trigger == "" {
-		return fmt.Errorf("短语不能为空")
+		return fmt.Errorf("触发词不能为空")
 	}
 	if len(trigger) > 32 {
 		return fmt.Errorf("短语最长 32 个字符")
