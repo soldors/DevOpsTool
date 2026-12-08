@@ -264,6 +264,9 @@ func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionCon
 	}
 	result := CompletionContext{Dialect: dialect, Start: caret, End: caret, Caret: caret}
 	tokens, groups := completionTokens(text, caret, dialect)
+	if dialect == DialectTSQL {
+		tokens = tsqlCompletionStatement(tokens, caret)
+	}
 	before, group := -1, 0
 	for i, t := range tokens {
 		switch {
@@ -381,6 +384,42 @@ func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionCon
 	}
 	result.Sources, result.LocalItems = sources, locals
 	return result, true
+}
+
+// T-SQL allows SELECT and UPDATE statements to follow each other without
+// a semicolon. Consider only top-level statement keywords in those forms.
+func tsqlCompletionStatement(tokens []completionToken, caret int) []completionToken {
+	start := 0
+	statement, previous := "", ""
+	setOperator := false
+	for i, token := range tokens {
+		if token.group != 0 || token.opaque {
+			continue
+		}
+		word := token.keyword()
+		switch {
+		case statement == "":
+			statement = word
+		case statement == "with" && (word == "select" || word == "update"):
+			statement = word
+		case (statement == "select" || statement == "update") && word == "update" && previous != "for",
+			(statement == "select" || statement == "update") && word == "select" && !setOperator:
+			if token.from > caret {
+				return tokens[start:i]
+			}
+			start, statement = i, word
+		}
+		switch word {
+		case "union", "except", "intersect":
+			setOperator = true
+		case "all", "distinct":
+			// Preserve the pending set operator until its SELECT.
+		default:
+			setOperator = false
+		}
+		previous = word
+	}
+	return tokens[start:]
 }
 
 func completionBranch(tokens []completionToken, scope, caret int) []completionToken {

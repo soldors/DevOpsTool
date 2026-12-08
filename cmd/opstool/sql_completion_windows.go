@@ -254,6 +254,10 @@ func (d *nativeWindow) showSQLCompletionContext(view *sqlCompletionView, ctx sql
 			view.requests = sqlCompletionRequests(ctx, target, manual)
 		}
 	}
+	previous := state.view
+	if !sameSQLCompletionToken(previous, view) {
+		d.completionAll = nil
+	}
 	state.view = view
 	d.retainSQLCompletionLoads(view.requests)
 	d.paintSQLCompletion(view, false)
@@ -273,6 +277,16 @@ func (d *nativeWindow) showSQLCompletionContext(view *sqlCompletionView, ctx sql
 			d.fetchSQLCompletion(view)
 		})
 	})
+}
+
+// Reuse the filtered list only while editing the same token in the same draft context.
+func sameSQLCompletionToken(previous, view *sqlCompletionView) bool {
+	if previous == nil || previous.pane != view.pane || previous.target != view.target {
+		return false
+	}
+	old, next := previous.ctx, view.ctx
+	return old.Start == next.Start && old.Mode == next.Mode && old.Dialect == next.Dialect && old.Quoted == next.Quoted &&
+		previous.text[:old.Start] == view.text[:next.Start] && previous.text[old.End:] == view.text[next.End:]
 }
 
 func sqlCompletionRequests(c sqltext.CompletionContext, target core.Target, manual bool) []sqlCompletionScope {

@@ -163,3 +163,25 @@ func TestCompletionRankingAndOutputAliases(t *testing.T) {
 		t.Fatal("identifiers must retain exact PostgreSQL spelling")
 	}
 }
+
+func TestTSQLCompletionScopesUndelimitedUpdates(t *testing.T) {
+	for _, tc := range []struct {
+		sql, table string
+	}{
+		{"SELECT vis| FROM dbo.visits\r\n\r\nUPDATE dbo.notes SET visit_note = NULL", "visits"},
+		{"SELECT * FROM dbo.visits WHERE visit_no = 'UPDATE dbo.notes'\nUPDATE dbo.notes SET vis| = NULL", "notes"},
+		{"UPDATE dbo.notes SET visit_note = NULL\nSELECT vis| FROM dbo.visits", "visits"},
+		{"UPDATE dbo.notes SET vis| = NULL\nSELECT visit_no FROM dbo.visits", "notes"},
+		{"SELECT vis| FROM dbo.visits\nSELECT id FROM dbo.notes\nUPDATE dbo.notes SET visit_note = NULL", "visits"},
+		{"WITH q AS (SELECT visit_no FROM dbo.visits) SELECT vis| FROM q\nUPDATE dbo.notes SET visit_note = NULL", "q"},
+		{"SELECT vis| FROM dbo.visits UNION ALL SELECT visit_no FROM dbo.notes\nUPDATE dbo.notes SET visit_note = NULL", "visits"},
+		{"SELECT visit_no FROM dbo.visits UNION ALL SELECT vis| FROM dbo.notes\nUPDATE dbo.notes SET visit_note = NULL", "notes"},
+	} {
+		t.Run(tc.sql, func(t *testing.T) {
+			ctx := tsqlCompletionAtMarker(t, tc.sql)
+			if got := ctx.CompletionSources(); len(got) != 1 || got[0].Table != tc.table || ctx.Mode != CompleteExpression {
+				t.Fatalf("want only %s in expression scope, got %+v", tc.table, ctx)
+			}
+		})
+	}
+}
