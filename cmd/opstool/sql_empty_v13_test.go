@@ -10,9 +10,7 @@ import (
 
 func TestV13SQLEmptyLayoutAndCreate(t *testing.T) {
 	d, _ := v4TestSession()
-	d.painter = newNativePainter(96, newTheme(false))
-	d.app.theme = newTheme(false)
-	d.explorerV4 = true
+	defer d.painter.release()
 	d.app.sessions = nil
 	d.app.active = -1
 	rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)}
@@ -26,13 +24,24 @@ func TestV13SQLEmptyLayoutAndCreate(t *testing.T) {
 	if d.layout.emptyCard.Right-d.layout.emptyCard.Left <= 0 {
 		t.Fatal("空态卡片尺寸为空")
 	}
-	surface, _, ok := newIconBitmap(0, d.px(1200))
+	surface, pixels, ok := newIconBitmap(0, rect.Right)
 	if !ok {
 		t.Skip("no DIB")
 	}
 	defer surface.release()
-	d.hits.reset()
-	d.paintSQL(surface.dc, d.layout)
+	checkTopGutter := func(state string, cardTop int32) {
+		t.Helper()
+		d.paintFrame(surface.dc, rect, false)
+		flushIconGDI.Call()
+		x := (d.layout.sidebar.Right + rect.Right) / 2
+		want := d.ws().Bg
+		for y := d.layout.topBar.Bottom; y < cardTop; y++ {
+			if got := pixels[y*rect.Right+x] & 0xffffff; got != want {
+				t.Fatalf("%s: top gutter pixel at y=%d is %06x, want %06x", state, y, got, want)
+			}
+		}
+	}
+	checkTopGutter("empty workspace", d.layout.emptyCard.Top)
 	found := false
 	for _, h := range d.hits.regions {
 		if h.action.kind == "empty-new-query" {
@@ -54,4 +63,5 @@ func TestV13SQLEmptyLayoutAndCreate(t *testing.T) {
 	if l2.results != (wapi.RECT{}) || l2.splitter != (wapi.RECT{}) || l2.resultReveal != (wapi.RECT{}) {
 		t.Fatalf("首个查询标签还未执行，结果区应隐藏: %+v", l2)
 	}
+	checkTopGutter("new query tab", l2.sessionBar.Top)
 }
