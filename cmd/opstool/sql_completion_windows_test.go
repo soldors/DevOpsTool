@@ -241,3 +241,76 @@ func TestSQLCompletionLazyBoundMetadataAndTabIsolation(t *testing.T) {
 		t.Fatal("late catalog event revived completion in an inactive editor")
 	}
 }
+
+func TestSQLCompletionSelectAndUpdateInsertBareColumns(t *testing.T) {
+	d, s, pane := completionTestWindow(t)
+	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(assets.Record{ID: "completion", Name: "fixture", Environment: core.EnvTesting, Driver: core.DriverMSSQL,
+		Host: "localhost", Port: 1433, Database: "fixture", CredentialRef: "fixture"}); err != nil {
+		t.Fatal(err)
+	}
+	d.live = &liveWorkbench{assets: store}
+	s.assetID = "completion"
+	target, ok := d.liveSQLTarget(s)
+	if !ok {
+		t.Fatal("missing SQL Server completion target")
+	}
+	for table, column := range map[string]string{"biz_visit_info": "visit_no", "visit_notes": "visit_note"} {
+		d.cacheSQLCompletion(sqlCompletionScope{
+			target: target,
+			req:    browse.CompletionRequest{List: browse.CompletionColumns, Table: table},
+		}, []sqltext.CompletionItem{{Name: column, Table: table, Schema: "dbo", Kind: sqltext.CompletionColumn, Detail: "varchar"}}, time.Minute)
+	}
+	const pendingSet = "SELECT * FROM biz_visit_info\r\nUPDATE biz_visit_info "
+	pane.SetText(pendingSet + "se")
+	pane.SetCaret(len(pendingSet + "se"))
+	d.updateSQLCompletion(s, pane, false)
+	if rows := d.completionPopup.rows; !d.completionPopup.open || len(rows) == 0 ||
+		rows[0].label != "SET" || rows[0].kind != sqltext.CompletionKeyword {
+		t.Fatalf("SET should be the first candidate after the UPDATE target: %+v", rows)
+	}
+	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkTabKey, 1)
+	d.drainPending()
+	if got := pane.GetText(); got != pendingSet+"SET" {
+		t.Fatalf("Tab did not complete SET: %q", got)
+	}
+
+	const selectSQL = "SELECT vis, * FROM biz_visit_info WHERE visit_no = '1'"
+	const sameTable = selectSQL + "\r\n\r\nUPDATE biz_visit_info SET vis = NULL"
+	const otherTable = selectSQL + "\r\n\r\nUPDATE visit_notes SET vis = NULL"
+	show := func(text string, caret int, want string) {
+		t.Helper()
+		pane.SetText(text)
+		pane.SetCaret(caret)
+		d.updateSQLCompletion(s, pane, true)
+		rows := d.completionPopup.rows
+		if !d.completionPopup.open || len(rows) != 1 || rows[0].label != want {
+			t.Fatalf("want only %q at %d in %q, got %+v", want, caret, text, rows)
+		}
+	}
+	selectCaret := len("SELECT vis")
+	updateCaret := strings.LastIndex(sameTable, "SET vis") + len("SET vis")
+	show(sameTable, selectCaret, "visit_no")
+	show(sameTable, updateCaret, "visit_no")
+	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkTabKey, 1)
+	d.drainPending()
+	if got, want := pane.GetText(), strings.Replace(sameTable, "SET vis", "SET visit_no", 1); got != want {
+		t.Fatalf("Tab inserted %q, want %q", got, want)
+	}
+	show(otherTable, selectCaret, "visit_no")
+	pane.SetCaret(strings.LastIndex(otherTable, "SET vis") + len("SET vis"))
+	d.updateSQLCompletion(s, pane, true)
+	rows := d.completionPopup.rows
+	if !d.completionPopup.open || len(rows) != 1 || rows[0].label != "visit_note" {
+		t.Fatalf("moving within the same draft reused the previous statement's fields: %+v", rows)
+	}
+	show(otherTable, selectCaret, "visit_no")
+	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkReturn, 1)
+	d.drainPending()
+	if got, want := pane.GetText(), strings.Replace(otherTable, "SELECT vis,", "SELECT visit_no,", 1); got != want {
+		t.Fatalf("Enter inserted %q, want %q", got, want)
+	}
+}

@@ -98,18 +98,23 @@ func (d *nativeWindow) wsGhostButton(dc uintptr, r wapi.RECT, label string, enab
 	p.textCenter(dc, r, p.table, fg, label)
 }
 
-// wsSplitter 绘制上下卡片之间的 12px 间隙与拖拽胶囊。
-func (d *nativeWindow) wsSplitter(dc uintptr, gap wapi.RECT, pal wsPalette, hover bool) {
-	p := d.painter
-	p.fillRect(dc, gap, pal.Bg)
-	cx, cy := (gap.Left+gap.Right)/2, (gap.Top+gap.Bottom)/2
+// paintSQLSplitterHandle shares the same grip for both resize axes.
+func (d *nativeWindow) paintSQLSplitterHandle(dc uintptr, gap wapi.RECT, pal wsPalette, vertical, dragging bool) {
 	color := pal.BorderStrong
 	w, h := d.px(32), d.px(3)
-	if hover {
+	if d.hoverIn(gap) || dragging {
 		color = pal.Accent
 		w, h = d.px(40), d.px(4)
 	}
-	aaFillRoundRect(dc, p, box(cx-w/2, cy-h/2, w, h), d.px(2), color)
+	if vertical {
+		w, h = h, w
+	}
+	w, h = min(w, gap.Right-gap.Left), min(h, gap.Bottom-gap.Top)
+	if w <= 0 || h <= 0 {
+		return
+	}
+	cx, cy := (gap.Left+gap.Right)/2, (gap.Top+gap.Bottom)/2
+	aaFillRoundRect(dc, d.painter, box(cx-w/2, cy-h/2, w, h), d.px(2), color)
 }
 
 // wsFooter 绘制结果面板底部统计条。

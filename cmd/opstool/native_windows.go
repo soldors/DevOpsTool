@@ -1084,7 +1084,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmCaptureChanged:
 		d.endExplorerScrollDrag(false)
 		d.pressedResultAction = action{}
-		d.explorerDragging = false
+		if d.explorerDragging {
+			d.explorerDragging = false
+			d.invalidate()
+		}
 		d.captionPressed = ""
 		// 失去鼠标捕获：框选手势随捕获一起结束，随后到达的抬起不得再当作点击。
 		if d.gridSelecting {

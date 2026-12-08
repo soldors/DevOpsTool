@@ -3,9 +3,16 @@ package main
 // 工作区 v5 原生窗口验收：Scintilla 与卡片边距、分隔条拖动、主题即时切换。
 
 import (
+	"context"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
+
+	"opstool/internal/core"
+	"opstool/internal/core/assets"
+	"opstool/internal/core/browse"
 )
 
 func v5PaneWindow(t *testing.T) (*nativeWindow, *session) {
@@ -160,5 +167,84 @@ func TestV5SplitterHitRegistered(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("未注册 splitter 命中区")
+	}
+}
+
+func TestSQLSplittersShareHandleFeedback(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	store, err := assets.Open(filepath.Join(t.TempDir(), "assets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := browse.NewService(core.NewDispatcher(), v7CatalogCredentials{})
+	defer catalog.Close()
+	for _, dpi := range []int32{96, 144} {
+		for _, dark := range []bool{false, true} {
+			d, s := v4TestSession()
+			d.painter.release()
+			d.dpi = dpi
+			d.app.theme = newTheme(dark)
+			d.painter = newNativePainter(dpi, d.app.theme)
+			d.live = &liveWorkbench{ctx: context.Background(), assets: store, catalog: catalog}
+			defer d.painter.release()
+			s.status = statusDone
+			pal := d.ws()
+			client := box(0, 0, d.px(1060), d.px(720))
+			surface, pixels, ok := newIconBitmap(0, client.Right)
+			if !ok {
+				t.Fatal("create splitter paint surface")
+			}
+			defer surface.release()
+			paint := func() {
+				d.paintFrame(surface.dc, client, false)
+				flushIconGDI.Call()
+			}
+			pixel := func(x, y int32) uint32 {
+				return pixels[y*client.Right+x] & 0xffffff
+			}
+			paint()
+			var explorer, results wapi.RECT
+			for _, hit := range d.hits.regions {
+				switch hit.action.kind {
+				case "explorer-resize":
+					explorer = hit.rect
+				case "splitter":
+					results = hit.rect
+				}
+			}
+			if explorer == (wapi.RECT{}) || results == (wapi.RECT{}) {
+				t.Fatalf("dpi=%d dark=%t: missing splitter hit regions", dpi, dark)
+			}
+			ex, ey := (explorer.Left+explorer.Right)/2, (explorer.Top+explorer.Bottom)/2
+			rx, ry := (results.Left+results.Right)/2, (results.Top+results.Bottom)/2
+			check := func(phase string, explorerColor, resultColor uint32) {
+				t.Helper()
+				if ec, rc := pixel(ex, ey), pixel(rx, ry); ec != explorerColor || rc != resultColor {
+					t.Fatalf("dpi=%d dark=%t %s: explorer=%06x result=%06x, want %06x and %06x",
+						dpi, dark, phase, ec, rc, explorerColor, resultColor)
+				}
+			}
+			check("idle", pal.BorderStrong, pal.BorderStrong)
+			for _, point := range []wapi.POINT{{X: ex, Y: ey}, {X: rx, Y: ry}} {
+				d.windowHover.move(0, point.X, point.Y)
+				paint()
+				if point.X == ex {
+					check("explorer hover", pal.Accent, pal.BorderStrong)
+				} else {
+					check("result hover", pal.BorderStrong, pal.Accent)
+				}
+			}
+			d.windowHover.move(0, 1, 1)
+			d.explorerDragging = true
+			paint()
+			check("explorer drag off handle", pal.Accent, pal.BorderStrong)
+			d.explorerDragging, d.dragSplit = false, true
+			paint()
+			check("result drag off handle", pal.BorderStrong, pal.Accent)
+			d.endSplitDrag()
+			paint()
+			check("released", pal.BorderStrong, pal.BorderStrong)
+		}
 	}
 }
