@@ -528,11 +528,9 @@ func (d *nativeWindow) v4BuildHistoryRows(s *session, content wapi.RECT, query s
 		y += r.h
 		rows = append(rows, r)
 	}
-	currentDB := s.queryDatabase
-	if currentDB == "" {
-		if a := d.app.assetFor(s.assetID); a != nil {
-			currentDB = a.db
-		}
+	target := d.tabContextOf(s)
+	if s == d.emptyExplorer {
+		target = d.explorerSelectedNode
 	}
 	if e.histObjectLabel != "" {
 		appendRow(v4Row{kind: v4RowSection, label: "对象 · " + e.histObjectLabel})
@@ -554,7 +552,8 @@ func (d *nativeWindow) v4BuildHistoryRows(s *session, content wapi.RECT, query s
 		if e.histFilter == 2 && h.status == sqlstore.HistorySuccess {
 			continue
 		}
-		if e.histSameDB && currentDB != "" && !strings.EqualFold(h.database, currentDB) {
+		if e.histSameDB && (target.Database == "" || !strings.EqualFold(h.database, target.Database) ||
+			(h.connID != "" && target.ConnID != "" && h.connID != target.ConnID)) {
 			continue
 		}
 		if g := historyDayGroup(h.at, now); g != group {
@@ -582,7 +581,7 @@ func (d *nativeWindow) v4BuildHistoryRows(s *session, content wapi.RECT, query s
 		case e.histFilter == 2:
 			hint = "没有失败或取消记录"
 		case e.histSameDB:
-			hint = "当前数据库还没有执行历史"
+			hint = condStr(target.Database == "", "请先选择数据库", "当前数据库还没有执行历史")
 		}
 		appendRow(v4Row{kind: v4RowHint, label: hint, h: d.px(48)})
 	}
@@ -1373,6 +1372,42 @@ func (d *nativeWindow) clearExplorerHistory(s *session) {
 	d.clearExplorerHistoryNow(s)
 }
 
+func (d *nativeWindow) handleExplorerHistoryAction(s *session, a action) bool {
+	switch a.kind {
+	case "explorer-hist", "explorer-hist-insert":
+		idx, err := strconv.Atoi(a.a)
+		if err != nil || idx < 0 || idx >= len(s.explorer.hist) || d.explorerOpenThrottled(a.kind+":"+a.a) {
+			return true
+		}
+		if a.kind == "explorer-hist-insert" && d.app.currentSession() == s {
+			d.insertExplorerHistory(s.explorer.hist[idx].sql)
+		} else {
+			d.v4OpenHistory(s, idx)
+		}
+		return true
+	case "explorer-hist-filter":
+		switch a.a {
+		case "success":
+			s.explorer.histFilter = 1
+		case "failed":
+			s.explorer.histFilter = 2
+		default:
+			s.explorer.histFilter = 0
+		}
+	case "explorer-hist-scope":
+		s.explorer.histSameDB = !s.explorer.histSameDB
+	case "explorer-hist-clear":
+		d.clearExplorerHistory(s)
+		return true
+	default:
+		return false
+	}
+	d.app.sidebarScroll = 0
+	d.clearExplorerTooltip()
+	d.invalidate()
+	return true
+}
+
 func (d *nativeWindow) clearExplorerHistoryNow(s *session) {
 	if s == nil {
 		return
@@ -1380,11 +1415,7 @@ func (d *nativeWindow) clearExplorerHistoryNow(s *session) {
 	if d.historyStore != nil {
 		_ = d.historyStore.Clear()
 	}
-	for _, sess := range d.app.sessions {
-		if sess != nil {
-			sess.explorer.hist = nil
-		}
-	}
+	d.setExplorerHistoryRows(nil)
 	d.clearExplorerTooltip()
 	d.app.sidebarScroll = 0
 	d.setToast("已清空执行历史")
@@ -1418,7 +1449,7 @@ func (d *nativeWindow) v4JumpFavorite(s *session, id string) {
 	d.invalidate()
 }
 
-// v4OpenHistory 把历史 SQL 插入当前编辑器。
+// v4OpenHistory 在新标签中回填历史 SQL。
 func (d *nativeWindow) v4OpenHistory(s *session, idx int) {
 	if s == nil || idx < 0 || idx >= len(s.explorer.hist) {
 		return

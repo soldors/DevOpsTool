@@ -565,12 +565,15 @@ func (d *nativeWindow) activateSession(index int) {
 		d.sqlHistory = sqlHistoryState{}
 	}
 	d.app.active = index
+	s := d.app.sessions[index]
+	if d.historyStore != nil && d.emptyExplorer != nil {
+		s.explorer.hist = d.emptyExplorer.explorer.hist
+	}
 	// 标签切换/新建后，左下角状态栏立即跟随新标签的执行上下文。
 	d.refreshConnectionStatusBar()
 	if d.hwnd == 0 || d.app.module != moduleSQL {
 		return
 	}
-	s := d.app.sessions[index]
 	recreated := d.panes[s.id] == nil
 	_ = d.ensurePane(s)
 	for _, other := range d.app.sessions {

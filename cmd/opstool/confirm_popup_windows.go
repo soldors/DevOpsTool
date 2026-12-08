@@ -363,12 +363,7 @@ func (d *nativeWindow) confirmAccepted() {
 			_ = cmd.Start()
 		}
 	case 5:
-		for _, s := range d.app.sessions {
-			if s.id == cp.sessionID {
-				d.clearExplorerHistoryNow(s)
-				return
-			}
-		}
+		d.clearExplorerHistoryNow(d.explorerSearchSession())
 	case 6:
 		d.closeConfirmed = true
 		wapi.PostMessageW(d.hwnd, wmClose, 0, 0)

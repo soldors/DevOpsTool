@@ -14,6 +14,7 @@ import (
 	"opstool/internal/core/assets"
 	coreexec "opstool/internal/core/exec"
 	"opstool/internal/editor"
+	"opstool/internal/sqlstore"
 )
 
 type d24RecordingQueryAdapter struct{ sql chan string }
@@ -115,5 +116,14 @@ func TestD24EditorShortcutDeliversLongDraftToQueryAdapter(t *testing.T) {
 	}
 	if first.result == nil || first.result.runID != firstID {
 		t.Fatal("running the second session overwrote the first result")
+	}
+
+	d.historyStore = sqlstore.OpenHistory(filepath.Join(t.TempDir(), "sql_history.jsonl"))
+	const batchSQL = "SELECT 24;"
+	d.startScriptBatch(second, []string{batchSQL}, batchSQL, true, "SQL script")
+	checkRun(second, batchSQL, "")
+	history := d.historyStore.Entries()
+	if len(history) != 1 || history[0].SQL != batchSQL || history[0].Status != sqlstore.HistorySuccess {
+		t.Fatalf("executed script batch missing from history: %+v", history)
 	}
 }

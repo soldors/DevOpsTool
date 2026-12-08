@@ -32,13 +32,16 @@ var (
 
 func (d *nativeWindow) explorerAction(a action) {
 	if d.app.currentSession() == nil {
-		// 无标签页：只更新对象树选中态与空态目标胶囊，绝不自动建标签。
+		// 无标签页时，对象树和历史由欢迎页的浏览器会话承载。
 		if d.emptyExplorer == nil {
 			d.emptyExplorer = &session{id: -1, view: defaultView()}
 			d.emptyExplorer.explorer.nodes = map[string]*explorerNode{}
 		}
 		sess := d.emptyExplorer
 		sess.explorerState()
+		if d.handleExplorerHistoryAction(sess, a) {
+			return
+		}
 		switch a.kind {
 		case "explorer-more", "explorer-retry":
 			d.loadExplorerNextSearchPage(sess, a)
@@ -60,24 +63,6 @@ func (d *nativeWindow) explorerAction(a action) {
 				sess.explorer.favFilter = 0
 			}
 			d.invalidate()
-			return
-		case "explorer-hist-filter":
-			switch a.a {
-			case "success":
-				sess.explorer.histFilter = 1
-			case "failed":
-				sess.explorer.histFilter = 2
-			default:
-				sess.explorer.histFilter = 0
-			}
-			d.invalidate()
-			return
-		case "explorer-hist-scope":
-			sess.explorer.histSameDB = !sess.explorer.histSameDB
-			d.invalidate()
-			return
-		case "explorer-hist-clear":
-			d.clearExplorerHistoryNow(sess)
 			return
 		}
 		if n := sess.explorer.nodes[a.a]; n != nil {
@@ -146,8 +131,11 @@ func (d *nativeWindow) explorerAction(a action) {
 		return
 	}
 	s := d.app.currentSession()
-	if !d.hasSQLExplorer() || s == nil || d.app.module != moduleSQL ||
+	if d.app.module != moduleSQL ||
 		d.connPicker.open || d.queryClosePrompt || a.n != s.id {
+		return
+	}
+	if d.handleExplorerHistoryAction(s, a) || !d.hasSQLExplorer() {
 		return
 	}
 	switch a.kind {
@@ -207,26 +195,6 @@ func (d *nativeWindow) explorerAction(a action) {
 		}
 		d.v4InsertFavorite(s, a.a)
 		return
-	case "explorer-hist":
-		idx, err := strconv.Atoi(a.a)
-		if err != nil {
-			return
-		}
-		if d.explorerOpenThrottled(a.kind + ":" + a.a) {
-			return
-		}
-		d.v4OpenHistory(s, idx)
-		return
-	case "explorer-hist-insert":
-		idx, err := strconv.Atoi(a.a)
-		if err != nil || idx < 0 || idx >= len(s.explorer.hist) {
-			return
-		}
-		if d.explorerOpenThrottled(a.kind + ":" + a.a) {
-			return
-		}
-		d.insertExplorerHistory(s.explorer.hist[idx].sql)
-		return
 	case "explorer-fav-filter":
 		switch a.a {
 		case "object":
@@ -238,26 +206,6 @@ func (d *nativeWindow) explorerAction(a action) {
 		}
 		d.app.sidebarScroll = 0
 		d.invalidate()
-		return
-	case "explorer-hist-filter":
-		switch a.a {
-		case "success":
-			s.explorer.histFilter = 1
-		case "failed":
-			s.explorer.histFilter = 2
-		default:
-			s.explorer.histFilter = 0
-		}
-		d.app.sidebarScroll = 0
-		d.invalidate()
-		return
-	case "explorer-hist-scope":
-		s.explorer.histSameDB = !s.explorer.histSameDB
-		d.app.sidebarScroll = 0
-		d.invalidate()
-		return
-	case "explorer-hist-clear":
-		d.clearExplorerHistory(s)
 		return
 	}
 	_ = e

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,22 +32,16 @@ func (d *nativeWindow) loadSQLStores() {
 	d.shortcutStore, d.shortcutStoreErr = sqlstore.OpenShortcuts(d.workspaceConfigPath("sql_shortcuts.json"),
 		favoritesPath, defaultSQLShortcuts())
 	d.historyStore = sqlstore.OpenHistory(d.workspaceConfigPath("sql_history.jsonl"))
-	// 把持久化历史回填到每个会话的旧视图模型，保证底部“历史”立即可见。
-	entries := d.historyStore.Entries()
-	for _, s := range d.app.sessions {
-		s.explorer.hist = nil
-		for _, h := range entries {
-			st := h.Status
-			if st == "" {
-				st = sqlstore.HistorySuccess
-			}
-			s.explorer.hist = append(s.explorer.hist, explorerHistoryEntry{
-				id: h.ID, label: firstNonEmpty(h.TabTitle, summarizeSQL(h.SQL)), sql: h.SQL, at: h.ExecutedAt,
-				status: st, durationMs: h.DurationMs, rows: h.RowCount, affected: h.AffectedRows,
-				connID: h.ConnID, connName: h.ConnName, database: h.Database, dialect: h.Dialect, errorMsg: h.ErrorMsg, routineKey: h.RoutineKey,
-			})
-		}
+	// 启动时通常没有查询标签，欢迎页的对象浏览器也需要历史。
+	if d.emptyExplorer == nil {
+		d.emptyExplorer = &session{id: -1, view: defaultView()}
 	}
+	entries := d.historyStore.Entries()
+	rows := make([]explorerHistoryEntry, len(entries))
+	for i, entry := range entries {
+		rows[i] = explorerHistoryRow(entry)
+	}
+	d.setExplorerHistoryRows(rows)
 	// 收藏对象按节点 ID 持久化；节点加载后即可在“收藏”视图还原。
 	for _, s := range d.app.sessions {
 		if s.explorer.fav == nil {
@@ -57,6 +52,27 @@ func (d *nativeWindow) loadSQLStores() {
 				s.explorer.fav[it.ID] = true
 			}
 		}
+	}
+}
+
+func (d *nativeWindow) explorerHistoryViews() []*session {
+	return slices.Concat(d.app.sessions, []*session{d.emptyExplorer})
+}
+
+func (d *nativeWindow) setExplorerHistoryRows(rows []explorerHistoryEntry) {
+	for _, s := range d.explorerHistoryViews() {
+		if s != nil {
+			s.explorer.hist = rows
+		}
+	}
+}
+
+func explorerHistoryRow(h sqlstore.SQLHistoryEntry) explorerHistoryEntry {
+	return explorerHistoryEntry{
+		id: h.ID, label: firstNonEmpty(h.TabTitle, summarizeSQL(h.SQL)), sql: h.SQL, at: h.ExecutedAt,
+		status: statusOfHistory(h.Status), durationMs: h.DurationMs, rows: h.RowCount, affected: h.AffectedRows,
+		connID: h.ConnID, connName: h.ConnName, database: h.Database, dialect: h.Dialect,
+		errorMsg: h.ErrorMsg, routineKey: h.RoutineKey,
 	}
 }
 
@@ -257,7 +273,7 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 	now := time.Now()
 	entry := sqlstore.SQLHistoryEntry{
 		ID: fmt.Sprintf("h-%d", now.UnixNano()), ExecutedAt: now,
-		ConnID: s.assetID, ConnName: d.nodeAssetName(s.assetID), Database: s.queryDatabase,
+		ConnID: s.assetID, ConnName: d.nodeAssetName(s.assetID), Database: d.tabContextOf(s).Database,
 		SQL: sqlText, Status: status, DurationMs: durationMs, RowCount: rows,
 		AffectedRows: affected, ErrorMsg: errMsg, TabTitle: s.name, RoutineKey: routineKey,
 	}
@@ -267,20 +283,15 @@ func (d *nativeWindow) finishSQLHistory(s *session, e runEvent) {
 	if d.historyStore != nil {
 		_ = d.historyStore.Append(entry)
 	}
-	global := explorerHistoryEntry{
-		id: entry.ID, label: firstNonEmpty(s.name, summarizeSQL(sqlText)), sql: sqlText, at: now,
-		status: entry.Status, durationMs: entry.DurationMs, rows: entry.RowCount,
-		connID: entry.ConnID, connName: entry.ConnName, database: entry.Database,
-		dialect: entry.Dialect, errorMsg: entry.ErrorMsg, routineKey: entry.RoutineKey,
+	rowsNow := s.explorer.hist
+	if d.emptyExplorer != nil {
+		rowsNow = d.emptyExplorer.explorer.hist
 	}
-	for _, sess := range d.app.sessions {
-		if sess == nil {
-			continue
-		}
-		sess.explorer.hist = append(sess.explorer.hist, global)
-		if len(sess.explorer.hist) > 200 {
-			sess.explorer.hist = sess.explorer.hist[len(sess.explorer.hist)-200:]
-		}
+	rowsNow = append(rowsNow, explorerHistoryRow(entry))
+	limit := 200
+	if d.historyStore != nil {
+		limit = d.historyStore.Count()
 	}
+	d.setExplorerHistoryRows(rowsNow[max(0, len(rowsNow)-limit):])
 	d.invalidate()
 }
