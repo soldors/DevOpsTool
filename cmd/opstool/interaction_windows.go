@@ -218,9 +218,19 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 			return
 		}
 	}
-	if r, ok := d.hits.at(x, y); ok && (r.action.kind == "explorer-resize" || r.action.kind == "col-resize") {
-		if cur, _, _ := loadCursor.Call(0, 32644); cur != 0 { // IDC_SIZEWE
-			setCursorNative.Call(cur)
+	resizeHit, _ := d.hits.at(x, y)
+	var cursorID uintptr
+	switch {
+	case d.dragSplit:
+		cursorID = 32645 // IDC_SIZENS
+	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize":
+		cursorID = 32644 // IDC_SIZEWE
+	case resizeHit.action.kind == "splitter":
+		cursorID = 32645
+	}
+	if cursorID != 0 {
+		if cursor, _, _ := loadCursor.Call(0, cursorID); cursor != 0 {
+			setCursorNative.Call(cursor)
 		}
 	}
 
@@ -349,6 +359,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		// 捕获鼠标，保证在客户区外松开也能收到 WM_LBUTTONUP。
 		setCapture.Call(d.hwnd)
 		d.splitterCaptured = true
+		d.invalidate()
 	}
 	if ok && r.action.kind == "api-splitter" {
 		d.app.api.apiSplitDrag = true
@@ -470,6 +481,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.explorerDragInset = d.layout.sidebar.Right - x
 		d.explorerDragging = true
 		setCapture.Call(d.hwnd)
+		d.invalidate()
 	}
 	if d.app.module == moduleSQL {
 		if inside(d.layout.results, x, y) && d.app.currentSession() != nil {
@@ -552,6 +564,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	if d.explorerDragging {
 		d.explorerDragging = false
 		releaseCapture.Call()
+		d.invalidate()
 		return
 	}
 	if d.dragSplit {
@@ -585,9 +598,10 @@ func (d *nativeWindow) endSplitDrag() {
 	}
 	d.dragSplit = false
 	if d.splitterCaptured {
-		releaseCapture.Call()
 		d.splitterCaptured = false
+		releaseCapture.Call()
 	}
+	d.invalidate()
 }
 
 func (d *nativeWindow) onMouseWheel(wParam uintptr) {

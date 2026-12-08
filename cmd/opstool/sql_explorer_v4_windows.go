@@ -775,16 +775,10 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		d.paintExplorerTooltip(dc, rect, m.viewport, pal)
 	}
 
-	// 右侧 8px 拖拽热区：Hover/拖拽时绘制 2px 高亮条。
+	// 分隔条的热区贴在面板边界，与内容区内的滚动条分开。
 	sashW := d.px(8)
 	sash := box(rect.Right-sashW/2, m.viewport.Top, sashW, m.viewport.Bottom-m.viewport.Top)
-	if d.hoverIn(sash) || d.explorerDragging {
-		col := pal.BorderStrong
-		if d.explorerDragging {
-			col = pal.Accent
-		}
-		aaFillRoundRect(dc, d.painter, box(rect.Right-d.px(1), m.viewport.Top+d.px(4), d.px(2), m.viewport.Bottom-m.viewport.Top-d.px(8)), d.px(1), col)
-	}
+	d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging)
 	d.hits.addFocus(sash, act("explorer-resize", "", s.id), "调整对象浏览器宽度")
 	// 底部切换栏
 	p.fillRect(dc, tabbar, pal.Surface2)

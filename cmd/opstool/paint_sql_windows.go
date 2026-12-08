@@ -14,7 +14,6 @@ import (
 
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	pal := d.ws()
-	d.paintSidebar(dc, l)
 	if !l.sqlEmpty {
 		d.sqlEmptyActive = false
 	}
@@ -33,6 +32,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 		card := l.emptyCard
 		canvas := wapi.RECT{Left: l.sidebar.Right, Top: card.Top - d.px(12), Right: l.client.Right, Bottom: card.Bottom + d.px(12)}
 		d.painter.fillRect(dc, canvas, pal.Bg)
+		d.paintSidebar(dc, l)
 		aaFillRoundRect(dc, d.painter, card, d.px(10), pal.Surface)
 		aaStrokeRoundRect(dc, d.painter, card, d.px(10), pal.Border, 1)
 		d.paintSQLEmpty(dc, card)
@@ -41,6 +41,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	// v5：右侧工作区画布（bg）+ 两张 10px 圆角卡片；内容裁剪在卡片内。
 	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.sessionBar.Top, Right: l.client.Right, Bottom: l.statusBar.Top}
 	d.painter.fillRect(dc, canvas, pal.Bg)
+	d.paintSidebar(dc, l)
 	editorCard := wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Top, Right: l.sessionBar.Right, Bottom: l.editor.Bottom}
 	d.wsCard(dc, editorCard, pal)
 
@@ -64,7 +65,7 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	restoreEditor()
 
 	if l.results != (wapi.RECT{}) {
-		d.wsSplitter(dc, l.splitter, pal, d.hoverIn(l.splitter))
+		d.paintSQLSplitterHandle(dc, l.splitter, pal, false, d.dragSplit)
 		d.hits.addFocus(l.splitter, act("splitter", "", 0), "拖动调整上下高度")
 		d.wsCard(dc, l.results, pal)
 		restoreResults := clipRoundRect(dc, l.results, d.px(10))
@@ -173,7 +174,6 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	saved, _, _ := gdiSaveDC.Call(dc)
 	if saved != 0 {
 		gdiIntersectClipRect.Call(dc, uintptr(content.Left), uintptr(content.Top), uintptr(content.Right), uintptr(content.Bottom))
-		defer gdiRestoreDC.Call(dc, saved)
 	}
 	y := content.Top - d.app.sidebarScroll
 	// 生产 / 测试 分组
@@ -288,11 +288,12 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		d.app.sidebarScroll = maxScroll
 		d.invalidate()
 	}
+	if saved != 0 {
+		gdiRestoreDC.Call(dc, saved)
+	}
 	if explorer {
 		sash := box(r.Right-px(4), r.Top, px(4), r.Bottom-r.Top)
-		if d.hoverIn(sash) || d.explorerDragging {
-			p.vLine(dc, r.Right-2, content.Top, content.Bottom-content.Top, c.Accent)
-		}
+		d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging)
 		d.hits.addFocus(sash, d.explorerHit(active, "explorer-resize", ""), "调整对象浏览器宽度")
 	}
 }
@@ -1077,17 +1078,6 @@ func condStr2(cond bool, a, b uint32) uint32 {
 		return a
 	}
 	return b
-}
-
-func (d *nativeWindow) paintSplitter(dc uintptr, l layout) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	r := l.splitter
-	p.fillRect(dc, r, c.Rail)
-	// 中部拖动指示条
-	cx := (r.Left + r.Right) / 2
-	w := px(36)
-	p.roundRect(dc, box(cx-w/2, (r.Top+r.Bottom)/2-px(1), w, px(3)), px(2), c.Border)
-	d.hits.addFocus(r, act("splitter", "", 0), "调整结果区高度")
 }
 
 // ---------- 结果区（D09/D10） ----------
