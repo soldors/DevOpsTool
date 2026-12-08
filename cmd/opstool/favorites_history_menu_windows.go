@@ -6,6 +6,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"opstool/internal/core"
@@ -189,13 +190,15 @@ func (d *nativeWindow) openHistoryContextMenu(s *session, idx int, screenX, scre
 	d.clearExplorerTooltip()
 	h := s.explorer.hist[idx]
 	items := []explorerMenuEntry{
-		{label: "回填到当前编辑器", kind: "hist-insert", icon: menuIconInsert},
 		{label: "在新标签打开", kind: "hist-newtab", icon: menuIconPlus},
 		{label: "保存为片段…", kind: "hist-snippet", icon: menuIconStar},
 		{label: "查看详情", kind: "hist-detail", icon: menuIconInfo},
 		{sep: true},
 		{label: "删除这条记录", kind: "hist-delete", icon: menuIconTrash, danger: true},
 		{label: "清空全部历史", kind: "hist-clear", icon: menuIconTrash, danger: true},
+	}
+	if d.app.currentSession() != nil {
+		items = append([]explorerMenuEntry{{label: "回填到当前编辑器", kind: "hist-insert", icon: menuIconInsert}}, items...)
 	}
 	d.openContextMenu(items, screenX, screenY, func(kind string) {
 		switch kind {
@@ -260,20 +263,15 @@ func (d *nativeWindow) deleteExplorerHistory(s *session, idx int) {
 		_ = d.historyStore.Delete(h.id)
 	}
 	if h.id != "" {
-		for _, sess := range d.app.sessions {
+		for _, sess := range d.explorerHistoryViews() {
 			if sess == nil {
 				continue
 			}
-			kept := sess.explorer.hist[:0]
-			for _, item := range sess.explorer.hist {
-				if item.id != h.id {
-					kept = append(kept, item)
-				}
-			}
-			sess.explorer.hist = kept
+			sess.explorer.hist = slices.DeleteFunc(slices.Clone(sess.explorer.hist),
+				func(item explorerHistoryEntry) bool { return item.id == h.id })
 		}
 	} else {
-		s.explorer.hist = append(s.explorer.hist[:idx], s.explorer.hist[idx+1:]...)
+		s.explorer.hist = slices.Delete(slices.Clone(s.explorer.hist), idx, idx+1)
 	}
 	d.clearExplorerTooltip()
 	d.setToast("已删除历史记录")

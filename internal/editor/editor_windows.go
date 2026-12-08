@@ -54,7 +54,7 @@ const (
 	sciStyleSetFont           = 2056
 	sciTextHeight             = 2279
 	sciSetExtraAscent         = 2525
-	sciStyleSetItalic         = 2058
+	sciStyleSetItalic         = 2054
 	sciSetExtraDescent        = 2527
 	sciSetSelBack             = 2068
 	sciSetSelFore             = 2067

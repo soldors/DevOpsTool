@@ -104,7 +104,12 @@ func (d *nativeWindow) runNextBatch(s *session) {
 	run.idx++
 	s.batchLog = append(s.batchLog, fmt.Sprintf("[批次 %d/%d] 开始执行…", run.idx, len(run.batches)))
 	d.invalidate()
-	d.submitLiveQuery(s, run.batches[run.idx-1])
+	statement := run.batches[run.idx-1]
+	previousRunID := s.runID
+	d.submitLiveQuery(s, statement)
+	if s.runID != "" && s.runID != previousRunID {
+		d.beginSQLHistory(s, statement)
+	}
 }
 
 func (d *nativeWindow) advanceScriptBatch(sessionID int, status status, message string) {
