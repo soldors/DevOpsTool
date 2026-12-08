@@ -482,7 +482,7 @@ func (d *nativeWindow) paintSQLCompletion(v *sqlCompletionView, keepSelection bo
 	// 对象树已加载的表/视图/列先作为本地候选，网络补全随后无缝合并。
 	items = append(items, completionExplorerItems(v.session, ctx)...)
 	// SQL 片段触发词：按当前方言聚合，优先于普通候选展示。
-	items = append(items, snippetCompletionItems(d.favoritesStore, string(v.target.Driver), ctx.Prefix)...)
+	items = append(items, snippetCompletionItems(d.shortcutStore, string(v.target.Driver), ctx.Prefix)...)
 	sources := ctx.CompletionSources()
 	for _, source := range sources {
 		if source.Local {

@@ -36,6 +36,11 @@ func TestIntegrationStoresColdReload(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := fav.Upsert(sqlstore.FavoriteItem{
+		ID: "cold-snippet", Kind: sqlstore.FavoriteKindSnippet, Title: "legacy shortcut", Trigger: "grp", SQL: "SELECT 1;",
+	}); err != nil {
+		t.Fatal(err)
+	}
 	hist := sqlstore.OpenHistory(histPath)
 	if err := hist.Append(sqlstore.SQLHistoryEntry{ID: "cold-history", SQL: "SELECT 7;", Status: sqlstore.HistorySuccess}); err != nil {
 		t.Fatal(err)
@@ -49,5 +54,14 @@ func TestIntegrationStoresColdReload(t *testing.T) {
 	}
 	if !d.app.sessions[0].explorer.fav["cold-object"] {
 		t.Fatalf("favorite cold reload failed: %+v", d.app.sessions[0].explorer.fav)
+	}
+	if d.shortcutStoreErr != nil {
+		t.Fatal(d.shortcutStoreErr)
+	}
+	if item, ok := sqlstore.MatchSnippetByTrigger(d.shortcutStore, "", "grp"); !ok || item.ID != "cold-snippet" {
+		t.Fatal("startup did not load the migrated trigger")
+	}
+	if len(d.favoritesStore.Items()) != 2 || len(d.snippetManagerVisibleItems()) != 1 {
+		t.Fatal("startup did not separate the two lists")
 	}
 }

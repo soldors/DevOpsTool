@@ -55,6 +55,8 @@ type nativeWindow struct {
 	tabWidths         []int32
 	emptyExplorer     *session
 	favoritesStore    *sqlstore.FavoritesStore
+	shortcutStore     *sqlstore.FavoritesStore
+	shortcutStoreErr  error
 	historyStore      *sqlstore.SQLHistoryStore
 	explorerTip       explorerTooltip
 	explorerTipTimer  *time.Timer

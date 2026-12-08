@@ -126,8 +126,14 @@ func TestSnippetDeleteConfirmPopup(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/f.json")
+	dir := t.TempDir()
+	d.favoritesStore = sqlstore.OpenFavorites(dir + "/favorites.json")
 	if err := d.favoritesStore.Upsert(sqlstore.FavoriteItem{ID: "1", Kind: sqlstore.FavoriteKindSnippet,
+		Title: "原收藏片段", SQL: "SELECT 99"}); err != nil {
+		t.Fatal(err)
+	}
+	d.shortcutStore = sqlstore.OpenFavorites(dir + "/sql_shortcuts.json")
+	if err := d.shortcutStore.Upsert(sqlstore.FavoriteItem{ID: "1", Kind: sqlstore.FavoriteKindSnippet,
 		Trigger: "bvi", Title: "业务访问", SQL: "SELECT 1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -162,17 +168,20 @@ func TestSnippetDeleteConfirmPopup(t *testing.T) {
 	click(confirm, mousePoint(msg), mousePoint(msg))
 	click(confirm, mousePoint(deleteR), mousePoint(msg))
 	click(confirm, mousePoint(msg), mousePoint(cancelR))
-	if d.snippetConfirm.hwnd != confirm || len(d.favoritesStore.Items()) != 1 {
+	if d.snippetConfirm.hwnd != confirm || len(d.shortcutStore.Items()) != 1 {
 		t.Fatal("non-button clicks and canceled presses must leave the confirmation intact")
 	}
 	click(confirm, mousePoint(cancelR), mousePoint(cancelR))
-	if d.snippetConfirm.open || len(d.favoritesStore.Items()) != 1 || d.snippetMgr.hwnd != listHwnd || !isWindowEnabledTest(listHwnd) {
+	if d.snippetConfirm.open || len(d.shortcutStore.Items()) != 1 || d.snippetMgr.hwnd != listHwnd || !isWindowEnabledTest(listHwnd) {
 		t.Fatal("cancel must restore the existing list and keep the snippet")
 	}
 	d.openSnippetConfirm("bvi", "1")
 	click(d.snippetConfirm.hwnd, mousePoint(deleteR), mousePoint(deleteR))
-	if len(d.favoritesStore.Items()) != 0 {
+	if len(d.shortcutStore.Items()) != 0 {
 		t.Fatal("confirm must delete snippet")
+	}
+	if favorites := d.favoritesStore.Items(); len(favorites) != 1 || favorites[0].SQL != "SELECT 99" {
+		t.Fatalf("deleting a shortcut touched the favorite with the same ID: %+v", favorites)
 	}
 	if !d.snippetMgr.open || d.snippetMgr.hwnd != listHwnd {
 		t.Fatalf("list must survive in place: open=%v hwnd=%#x", d.snippetMgr.open, d.snippetMgr.hwnd)

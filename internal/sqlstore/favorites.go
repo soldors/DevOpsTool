@@ -9,10 +9,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"opstool/internal/core/atomicfile"
 )
 
 type FavoriteKind string
@@ -55,15 +58,20 @@ type FavoritesStore struct {
 }
 
 func OpenFavorites(path string) *FavoritesStore {
-	s := &FavoritesStore{path: path}
+	items, _ := readFavoriteItems(path)
+	return &FavoritesStore{path: path, items: items}
+}
+
+func readFavoriteItems(path string) ([]FavoriteItem, error) {
 	raw, err := os.ReadFile(path)
-	if err == nil {
-		var doc favoritesDoc
-		if json.Unmarshal(raw, &doc) == nil {
-			s.items = doc.Items
-		}
+	if err != nil {
+		return nil, err
 	}
-	return s
+	var doc favoritesDoc
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	return doc.Items, nil
 }
 
 func (s *FavoritesStore) Path() string { return s.path }
@@ -189,8 +197,7 @@ func (s *FavoritesStore) Upsert(it FavoriteItem) error {
 		if idx := s.findObjectLocked(it.ConnID, it.Database, it.Schema, it.ObjectName, it.ObjectType); idx >= 0 {
 			it.ID = s.items[idx].ID
 			it.CreatedAt = s.items[idx].CreatedAt
-			s.items[idx] = it
-			return s.saveLocked()
+			return s.replaceItemLocked(idx, it)
 		}
 	}
 	if it.ID == "" {
@@ -199,12 +206,24 @@ func (s *FavoritesStore) Upsert(it FavoriteItem) error {
 	for i := range s.items {
 		if s.items[i].ID == it.ID {
 			it.CreatedAt = s.items[i].CreatedAt
-			s.items[i] = it
-			return s.saveLocked()
+			return s.replaceItemLocked(i, it)
 		}
 	}
-	s.items = append(s.items, it)
-	return s.saveLocked()
+	return s.commitItemsLocked(append(s.items, it))
+}
+
+func (s *FavoritesStore) replaceItemLocked(index int, item FavoriteItem) error {
+	items := slices.Clone(s.items)
+	items[index] = item
+	return s.commitItemsLocked(items)
+}
+
+func (s *FavoritesStore) commitItemsLocked(items []FavoriteItem) error {
+	if err := writeFavoriteItems(s.path, items, true); err != nil {
+		return err
+	}
+	s.items = items
+	return nil
 }
 
 func (s *FavoritesStore) Remove(id string) error {
@@ -212,8 +231,8 @@ func (s *FavoritesStore) Remove(id string) error {
 	defer s.mu.Unlock()
 	for i := range s.items {
 		if s.items[i].ID == id {
-			s.items = append(s.items[:i], s.items[i+1:]...)
-			return s.saveLocked()
+			items := slices.Delete(slices.Clone(s.items), i, i+1)
+			return s.commitItemsLocked(items)
 		}
 	}
 	return nil
@@ -245,22 +264,27 @@ func (s *FavoritesStore) MarkUsed(id string) error {
 }
 
 func (s *FavoritesStore) saveLocked() error {
-	if s.path == "" {
+	return writeFavoriteItems(s.path, s.items, true)
+}
+
+func writeFavoriteItems(path string, items []FavoriteItem, overwrite bool) error {
+	if path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	doc := favoritesDoc{Version: 1, Items: s.items}
+	doc := favoritesDoc{Version: 1, Items: items}
 	raw, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := os.CreateTemp(dir, filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return err
 	}
+	defer os.Remove(f.Name())
 	if _, err = f.Write(raw); err == nil {
 		err = f.Sync()
 	}
@@ -268,12 +292,7 @@ func (s *FavoritesStore) saveLocked() error {
 		err = closeErr
 	}
 	if err != nil {
-		os.Remove(tmp)
 		return err
 	}
-	if err := os.Rename(tmp, s.path); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return atomicfile.Publish(f.Name(), path, overwrite)
 }

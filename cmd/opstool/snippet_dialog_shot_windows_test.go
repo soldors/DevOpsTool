@@ -37,7 +37,7 @@ func TestV40SnippetDialogRealWindow(t *testing.T) {
 	d.hwnd = parent
 	var saved sqlstore.FavoriteItem
 	d.openSnippetDialogWithCallback(sqlstore.FavoriteItem{Kind: sqlstore.FavoriteKindSnippet, Title: "窗口测试",
-		Group: "测试", SQL: "SELECT 42;", Dialect: "postgres"}, func(item sqlstore.FavoriteItem) { saved = item })
+		Group: "测试", SQL: "SELECT 42;", Dialect: "postgres", Trigger: "oldtrigger"}, func(item sqlstore.FavoriteItem) { saved = item })
 	if !d.snippetDlg.open || d.snippetDlg.hwnd == 0 {
 		t.Fatal("snippet dialog not created")
 	}
@@ -49,10 +49,12 @@ func TestV40SnippetDialogRealWindow(t *testing.T) {
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(buf)))
 	}
 	set(d.snippetDlg.sqlEdit, "SELECT 43;")
-	set(d.snippetDlg.triggerEdit, "v100")
+	if d.snippetDlg.triggerEdit != 0 {
+		t.Fatal("favorite editor must not expose a shortcut trigger")
+	}
 	d.snippetDialogSave()
 	items := d.favoritesStore.Items()
-	if len(items) != 1 || items[0].Title != "窗口测试" || items[0].SQL != "SELECT 43;" || items[0].Trigger != "v100" {
+	if len(items) != 1 || items[0].Title != "窗口测试" || items[0].Group != "测试" || items[0].SQL != "SELECT 43;" || items[0].Trigger != "" {
 		t.Fatalf("saved items=%+v", items)
 	}
 	if saved.Path == "" || saved.Path != items[0].Path {

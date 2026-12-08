@@ -2,7 +2,7 @@ package main
 
 // snippet_dialog_windows.go · 520px GDI+ SQL 片段保存/编辑弹窗。
 //
-// 自绘面板 + 三个原生 EDIT（标题/分组/多行 SQL）；方言胶囊、错误提示与底部
+// 自绘面板包含标题和 SQL 输入框，收藏另有分组，快捷输入另有触发词。方言胶囊、错误提示与底部
 // 保存/取消按钮均由 GDI+ 绘制，命中与主题跟随主窗口。
 
 import (
@@ -39,6 +39,7 @@ type snippetDialogState struct {
 	editingID   string
 	editingPath string
 	persistFile bool
+	shortcut    bool
 	sessionID   int
 	onSaved     func(sqlstore.FavoriteItem)
 	layout      snippetDialogLayout
@@ -109,11 +110,8 @@ func (d *nativeWindow) snippetLayoutSized(w, h int32) snippetDialogLayout {
 	left, right := px(24), w-px(24)
 	l.titleLabel = box(left, px(68), right-left, px(18))
 	l.titleEdit = box(left, px(88), right-left, px(32))
-	mid := left + (right-left)/2
-	l.groupLabel = box(left, px(130), mid-left-px(6), px(18))
-	l.groupEdit = box(left, px(150), mid-left-px(6), px(32))
-	l.triggerLabel = box(mid+px(6), px(130), right-mid-px(6), px(18))
-	l.triggerEdit = box(mid+px(6), px(150), right-mid-px(6), px(32))
+	l.groupLabel = box(left, px(130), right-left, px(18))
+	l.groupEdit = box(left, px(150), right-left, px(32))
 	l.dialectLabel = box(left, px(192), right-left, px(18))
 	chipW := (right - left - px(4*6)) / 5
 	for i := 0; i < 5; i++ {
@@ -189,7 +187,7 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	if seed.Title == "" && strings.TrimSpace(seed.SQL) != "" {
 		seed.Title = deriveSnippetTitle(seed.SQL)
 	}
-	if seed.Group == "" {
+	if !fromManager && seed.Group == "" {
 		seed.Group = "未分组"
 	}
 	sessionID := -1
@@ -216,6 +214,11 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	}
 	if width != layout.width || height != layout.height {
 		layout = d.snippetLayoutSized(width, height)
+	}
+	if fromManager {
+		seed.Path = ""
+		layout.triggerLabel, layout.triggerEdit = layout.groupLabel, layout.groupEdit
+		layout.groupLabel, layout.groupEdit = wapi.RECT{}, wapi.RECT{}
 	}
 	x := main.Left + (main.Right-main.Left-layout.width)/2
 	y := main.Top + (main.Bottom-main.Top-layout.height)/2
@@ -274,8 +277,12 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 		return d.createFlatEdit(hwnd, style, kind)
 	}
 	titleEdit := mk(0x0040, flatEditUI)
-	groupEdit := mk(0x0040, flatEditUI)
-	triggerEdit := mk(0x0040, flatEditUI)
+	var groupEdit, triggerEdit uintptr
+	if fromManager {
+		triggerEdit = mk(0x0040, flatEditUI)
+	} else {
+		groupEdit = mk(0x0040, flatEditUI)
+	}
 	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, flatEditCode)
 	for _, e := range []uintptr{titleEdit, groupEdit, triggerEdit, sqlEdit} {
 		if e == 0 {
@@ -286,8 +293,11 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	}
 	// 单行三项按真实字高垂直居中；SQL 多行只做统一内边距。
 	d.layoutFlatSingleLineEdit(titleEdit, layout.titleEdit, flatEditUI, 0)
-	d.layoutFlatSingleLineEdit(groupEdit, layout.groupEdit, flatEditUI, 0)
-	d.layoutFlatSingleLineEdit(triggerEdit, layout.triggerEdit, flatEditUI, 0)
+	if fromManager {
+		d.layoutFlatSingleLineEdit(triggerEdit, layout.triggerEdit, flatEditUI, 0)
+	} else {
+		d.layoutFlatSingleLineEdit(groupEdit, layout.groupEdit, flatEditUI, 0)
+	}
 	d.layoutFlatMultiLineEdit(sqlEdit, layout.sqlEdit)
 	setEdit := func(e uintptr, text string) {
 		if e != 0 {
@@ -307,7 +317,7 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 		hwnd: hwnd, backdrop: backdrop, owner: owner, prevFocus: prevFocus,
 		open: true, titleEdit: titleEdit, groupEdit: groupEdit, triggerEdit: triggerEdit,
 		sqlEdit: sqlEdit, dialect: snippetDialectIndex(seed.Dialect), editingID: seed.ID, editingPath: seed.Path,
-		persistFile: onSaved != nil, sessionID: sessionID,
+		persistFile: onSaved != nil && !fromManager, shortcut: fromManager, sessionID: sessionID,
 		onSaved: onSaved, layout: layout, hover: -1, pressed: -1,
 	}
 	snippetDialogOwners.Store(hwnd, d)
@@ -554,8 +564,6 @@ func nativeEditText(hwnd uintptr) string {
 func (d *nativeWindow) snippetDialogSave() {
 	m := &d.snippetDlg
 	title := strings.TrimSpace(nativeEditText(m.titleEdit))
-	group := strings.TrimSpace(nativeEditText(m.groupEdit))
-	trigger := strings.TrimSpace(nativeEditText(m.triggerEdit))
 	sqlText := strings.TrimSpace(snippetNormalizeSQLFromEdit(nativeEditText(m.sqlEdit)))
 	if title == "" {
 		m.err = "请填写片段标题"
@@ -567,28 +575,31 @@ func (d *nativeWindow) snippetDialogSave() {
 		invalidatePopup(m.hwnd, nil)
 		return
 	}
-	if group == "" {
-		group = "未分组"
+	store := d.favoritesStore
+	group, trigger := "", ""
+	if m.shortcut {
+		store = d.shortcutStore
+		trigger = strings.TrimSpace(nativeEditText(m.triggerEdit))
+	} else {
+		group = firstNonEmpty(strings.TrimSpace(nativeEditText(m.groupEdit)), "未分组")
 	}
-	if trigger != "" {
+	if store == nil {
+		m.err = condStr(m.shortcut, "快捷输入存储不可用", "收藏存储不可用")
+		invalidatePopup(m.hwnd, nil)
+		return
+	}
+	if m.shortcut {
 		if err := sqlstore.ValidateSnippetTrigger(trigger); err != nil {
 			m.err = err.Error()
+			wapi.SetFocus(m.triggerEdit)
 			invalidatePopup(m.hwnd, nil)
 			return
 		}
-		if d.favoritesStore != nil {
-			if existing, conflict := d.favoritesStore.FindSnippetTriggerConflict(trigger,
-				snippetDialectValues[m.dialect], m.editingID); conflict {
-				m.err = "触发词 " + trigger + " 已被片段「" + existing.Title + "」占用"
-				invalidatePopup(m.hwnd, nil)
-				return
-			}
+		if existing, conflict := store.FindSnippetTriggerConflict(trigger, snippetDialectValues[m.dialect], m.editingID); conflict {
+			m.err = "触发词 " + trigger + " 已被快捷输入「" + existing.Title + "」占用"
+			invalidatePopup(m.hwnd, nil)
+			return
 		}
-	}
-	if d.favoritesStore == nil {
-		m.err = "收藏存储不可用"
-		invalidatePopup(m.hwnd, nil)
-		return
 	}
 	item := sqlstore.FavoriteItem{
 		ID: m.editingID, Kind: sqlstore.FavoriteKindSnippet, Title: title, Group: group,
@@ -621,14 +632,15 @@ func (d *nativeWindow) snippetDialogSave() {
 			return
 		}
 	}
-	if err := d.favoritesStore.Upsert(item); err != nil {
+	if err := store.Upsert(item); err != nil {
 		m.err = "保存片段失败：" + err.Error()
 		invalidatePopup(m.hwnd, nil)
 		return
 	}
 	callback := m.onSaved
+	message := condStr(m.shortcut, "已保存快捷输入：", "已保存 SQL 片段：") + title
 	d.closeSnippetDialog()
-	d.setToast("已保存 SQL 片段：" + title)
+	d.setToast(message)
 	if callback != nil {
 		callback(item)
 	}
@@ -657,16 +669,26 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	aaStrokeRoundRect(dc, p, r, px(10), pal.Border, 1)
 	p.hLine(dc, 0, px(54), r.Right, pal.Border)
 	headerTextWidth := m.layout.closeR.Left - px(32)
-	p.textLeft(dc, box(px(24), px(12), headerTextWidth, px(24)), p.panelTitle, pal.Text,
-		condStr(m.editingID != "", "编辑 SQL 片段", "保存 SQL 片段"))
-	p.textLeft(dc, box(px(24), px(34), headerTextWidth, px(16)), p.status, pal.Text3,
-		"标题与分组用于收藏列表检索；保存后不会自动执行。")
+	title := condStr(m.editingID != "", "编辑收藏片段", "收藏 SQL 片段")
+	subtitle := "标题与分组用于收藏列表检索。"
+	saveLabel := "保存片段"
+	if m.shortcut {
+		title = condStr(m.editingID != "", "编辑 SQL 快捷输入", "新增 SQL 快捷输入")
+		subtitle = "设置触发词后，可在 SQL 编辑器中按 Tab 展开。"
+		saveLabel = "保存快捷输入"
+	}
+	p.textLeft(dc, box(px(24), px(12), headerTextWidth, px(24)), p.panelTitle, pal.Text, title)
+	p.textLeft(dc, box(px(24), px(34), headerTextWidth, px(16)), p.status, pal.Text3, subtitle)
 	p.textLeft(dc, m.layout.titleLabel, p.status, pal.Text2, "标题")
-	p.textLeft(dc, m.layout.groupLabel, p.status, pal.Text2, "分组")
-	p.textLeft(dc, m.layout.triggerLabel, p.status, pal.Text2, "快捷触发词（可选）")
+	if m.shortcut {
+		p.textLeft(dc, m.layout.triggerLabel, p.status, pal.Text2, "快捷触发词（必填）")
+		d.paintModalFieldShell(dc, m.layout.triggerEdit, false, px)
+	} else {
+		p.textLeft(dc, m.layout.groupLabel, p.status, pal.Text2, "分组")
+		d.paintModalFieldShell(dc, m.layout.groupEdit, false, px)
+	}
 	p.textLeft(dc, m.layout.dialectLabel, p.status, pal.Text2, "方言")
-	// 四个输入框统一 FlatRoundedEdit 外壳（实色底 + 1px 常态边框），原生 EDIT 内缩叠放。
-	for _, field := range []wapi.RECT{m.layout.titleEdit, m.layout.groupEdit, m.layout.triggerEdit, m.layout.sqlEdit} {
+	for _, field := range []wapi.RECT{m.layout.titleEdit, m.layout.sqlEdit} {
 		d.paintModalFieldShell(dc, field, false, px)
 	}
 	for i, chip := range m.layout.chips {
@@ -687,7 +709,7 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	if m.err != "" {
 		p.textLeft(dc, m.layout.hint, p.status, pal.RedHard, m.err)
 	} else {
-		p.textLeft(dc, m.layout.hint, p.status, pal.Text3, "Ctrl+Enter 保存 · Esc 取消 · 保存后可在「收藏」页签检索与插入")
+		p.textLeft(dc, m.layout.hint, p.status, pal.Text3, "Ctrl+Enter 保存 · Esc 取消")
 	}
 	cancelFill, saveFill := pal.Surface, pal.Accent
 	cancelInk, saveInk := pal.Text2, rgb(0xff, 0xff, 0xff)
@@ -701,7 +723,7 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 	aaStrokeRoundRect(dc, p, m.layout.cancelR, px(8), pal.Border, 1)
 	p.textCenter(dc, m.layout.cancelR, p.bodyStrong, cancelInk, "取消")
 	aaFillRoundRect(dc, p, m.layout.saveR, px(8), saveFill)
-	p.textCenter(dc, m.layout.saveR, p.bodyStrong, saveInk, "保存片段")
+	p.textCenter(dc, m.layout.saveR, p.bodyStrong, saveInk, saveLabel)
 	closeInk := pal.Text3
 	if m.hover == snippetCloseControl {
 		aaFillRoundRect(dc, p, m.layout.closeR, px(6), pal.Surface4)

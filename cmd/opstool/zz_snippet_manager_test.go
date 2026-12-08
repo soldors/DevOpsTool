@@ -7,8 +7,10 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
+	"golang.org/x/sys/windows"
 
 	"opstool/internal/core/sqlident"
 	"opstool/internal/sqlstore"
@@ -74,7 +76,7 @@ func TestSnippetManagerGDIStable(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
 	s := &session{id: 1, name: "sql1", view: defaultView()}
 	d.app.sessions = []*session{s}
 	d.app.active = 0
@@ -211,7 +213,7 @@ func TestSnippetManagerRestoresMainWindowEnabled(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
 	s := &session{id: 1, name: "sql1", view: defaultView()}
 	d.app.sessions = []*session{s}
 	d.app.active = 0
@@ -234,12 +236,12 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
 	s := &session{id: 1, name: "sql1", view: defaultView()}
 	d.app.sessions = []*session{s}
 	d.app.active = 0
 	for i := range 10 {
-		if err := d.favoritesStore.Upsert(sqlstore.FavoriteItem{
+		if err := d.shortcutStore.Upsert(sqlstore.FavoriteItem{
 			Kind: sqlstore.FavoriteKindSnippet, Title: "bvi " + itoaSmall(i), SQL: "SELECT 1",
 		}); err != nil {
 			t.Fatal(err)
@@ -269,6 +271,11 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 		owner, _, _ := getWindow.Call(form, 4)
 		if form == 0 || owner != manager || isWindowEnabledTest(manager) || isWindowEnabledTest(parent) {
 			t.Fatal("the form must be modal to the existing manager")
+		}
+		layout := d.snippetDlg.layout
+		if d.snippetDlg.groupEdit != 0 || layout.groupEdit != (wapi.RECT{}) || d.snippetDlg.triggerEdit == 0 ||
+			layout.triggerEdit.Left != layout.titleEdit.Left || layout.triggerEdit.Right != layout.titleEdit.Right {
+			t.Fatal("shortcut form must show a full-width trigger field in place of the group")
 		}
 		wapi.SendMessageW(d.snippetDlg.backdrop, wapi.WM_LBUTTONUP, 0, 0)
 		if d.snippetDlg.hwnd != form {
@@ -306,6 +313,18 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 			wapi.SendMessageW(d.snippetDlg.titleEdit, 0x000C, 0, uintptrOfUTF16("bvi saved"))
 			wapi.SendMessageW(d.snippetDlg.sqlEdit, 0x000C, 0, uintptrOfUTF16("SELECT 2"))
 			button = d.snippetDlg.layout.saveR
+			wapi.SendMessageW(form, wapi.WM_LBUTTONDOWN, 1, mousePoint(button))
+			wapi.SendMessageW(form, wapi.WM_LBUTTONUP, 0, mousePoint(button))
+			if !d.snippetDlg.open || d.snippetDlg.err != "触发词不能为空" || d.snippetManagerCount() != 10 {
+				t.Fatal("mouse save with no trigger must leave the form open and report the required field")
+			}
+			wapi.SendMessageW(d.snippetDlg.triggerEdit, 0x000C, 0, uintptrOfUTF16("   "))
+			d.snippetDlg.err = ""
+			sendSnippetSaveShortcut(t, d.snippetDlg.triggerEdit)
+			if !d.snippetDlg.open || d.snippetDlg.err != "触发词不能为空" || d.snippetManagerCount() != 10 {
+				t.Fatal("keyboard save must reject a whitespace-only trigger")
+			}
+			wapi.SendMessageW(d.snippetDlg.triggerEdit, 0x000C, 0, uintptrOfUTF16("  bvi_new  "))
 		}
 		for _, message := range []uint32{wapi.WM_LBUTTONDOWN, wapi.WM_LBUTTONUP} {
 			wapi.SendMessageW(form, message, 0, mousePoint(button))
@@ -315,11 +334,29 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 			t.Fatal("closing the form must restore the same enabled manager, filter and scroll")
 		}
 	}
-	if d.snippetManagerCount() != 11 {
-		t.Fatal("saved snippet was not reflected in the existing manager")
+	if saved, ok := sqlstore.MatchSnippetByTrigger(d.shortcutStore, "", "bvi_new"); !ok ||
+		saved.Group != "" || saved.SQL != "SELECT 2" || d.snippetManagerCount() != 11 {
+		t.Fatalf("saved shortcut should keep the trigger and SQL without a group: %+v", saved)
 	}
 	d.closeSnippetManager()
 	if !isWindowEnabledTest(parent) {
 		t.Fatal("main window must be enabled after closing the manager")
 	}
+}
+
+func sendSnippetSaveShortcut(t *testing.T, edit uintptr) {
+	t.Helper()
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	getKeys, setKeys := user32.NewProc("GetKeyboardState"), user32.NewProc("SetKeyboardState")
+	var original [256]byte
+	if ok, _, err := getKeys.Call(uintptr(unsafe.Pointer(&original[0]))); ok == 0 {
+		t.Fatal(err)
+	}
+	keys := original
+	keys[vkControlKey] |= 0x80
+	if ok, _, err := setKeys.Call(uintptr(unsafe.Pointer(&keys[0]))); ok == 0 {
+		t.Fatal(err)
+	}
+	defer setKeys.Call(uintptr(unsafe.Pointer(&original[0])))
+	wapi.SendMessageW(edit, wapi.WM_KEYDOWN, vkReturn, 1)
 }
