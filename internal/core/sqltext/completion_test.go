@@ -185,3 +185,31 @@ func TestTSQLCompletionScopesUndelimitedUpdates(t *testing.T) {
 		})
 	}
 }
+
+func TestCompletionSuggestsSetAfterUpdateTarget(t *testing.T) {
+	for _, tc := range []struct {
+		sql  string
+		want bool
+	}{
+		{"UPDATE dbo.visits se|", true},
+		{"UPDATE [dbo].[visits] |", true},
+		{"UPDATE dbo.visits SE| WHERE visit_no = 1", true},
+		{"UPDATE se|", false},
+		{"UPDATE dbo.se|", false},
+		{"UPDATE dbo.visits SET se|", false},
+		{"UPDATE dbo.visits SET name = se|", false},
+		{"SELECT se| FROM dbo.visits", false},
+		{"UPDATE dbo.visits [se|]", false},
+	} {
+		t.Run(tc.sql, func(t *testing.T) {
+			ctx := tsqlCompletionAtMarker(t, tc.sql)
+			found := false
+			for _, item := range ctx.Suggest(nil, 100) {
+				found = found || item.Kind == CompletionKeyword && item.Name == "SET"
+			}
+			if found != tc.want {
+				t.Fatalf("SET suggested = %t, want %t", found, tc.want)
+			}
+		})
+	}
+}

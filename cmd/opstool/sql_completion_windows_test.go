@@ -264,6 +264,20 @@ func TestSQLCompletionSelectAndUpdateInsertBareColumns(t *testing.T) {
 			req:    browse.CompletionRequest{List: browse.CompletionColumns, Table: table},
 		}, []sqltext.CompletionItem{{Name: column, Table: table, Schema: "dbo", Kind: sqltext.CompletionColumn, Detail: "varchar"}}, time.Minute)
 	}
+	const pendingSet = "SELECT * FROM biz_visit_info\r\nUPDATE biz_visit_info "
+	pane.SetText(pendingSet + "se")
+	pane.SetCaret(len(pendingSet + "se"))
+	d.updateSQLCompletion(s, pane, false)
+	if rows := d.completionPopup.rows; !d.completionPopup.open || len(rows) == 0 ||
+		rows[0].label != "SET" || rows[0].kind != sqltext.CompletionKeyword {
+		t.Fatalf("SET should be the first candidate after the UPDATE target: %+v", rows)
+	}
+	wapi.SendMessageW(pane.Hwnd(), 0x0100, vkTabKey, 1)
+	d.drainPending()
+	if got := pane.GetText(); got != pendingSet+"SET" {
+		t.Fatalf("Tab did not complete SET: %q", got)
+	}
+
 	const selectSQL = "SELECT vis, * FROM biz_visit_info WHERE visit_no = '1'"
 	const sameTable = selectSQL + "\r\n\r\nUPDATE biz_visit_info SET vis = NULL"
 	const otherTable = selectSQL + "\r\n\r\nUPDATE visit_notes SET vis = NULL"

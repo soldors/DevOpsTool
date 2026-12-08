@@ -376,6 +376,9 @@ func CompletionAtDialect(text string, caret int, dialect Dialect) (CompletionCon
 			locals = append(locals, CompletionItem{Name: name, Kind: CompletionTable, Detail: "CTE"})
 		}
 	case CompleteExpression:
+		if clause == "update" && len(sources) > 0 && !result.Quoted {
+			locals = append(locals, CompletionItem{Name: "SET", Kind: CompletionKeyword})
+		}
 		if clause == "group" || clause == "order" {
 			for _, name := range completionProjection(completionBranch(tokens, group, caret), group) {
 				locals = append(locals, CompletionItem{Name: name, Kind: CompletionColumn, Detail: "查询输出"})

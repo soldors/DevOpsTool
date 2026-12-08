@@ -869,6 +869,9 @@ func (d *nativeWindow) rankCompletionItemsScored(ctx *sqltext.CompletionContext,
 			}
 			return 4
 		case sqltext.CompletionKeyword:
+			if name == "SET" && ctx.Mode == sqltext.CompleteExpression {
+				return -1
+			}
 			if strong[name] {
 				return 1
 			}
