@@ -74,7 +74,7 @@ func TestSnippetManagerGDIStable(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
 	s := &session{id: 1, name: "sql1", view: defaultView()}
 	d.app.sessions = []*session{s}
 	d.app.active = 0
@@ -211,7 +211,7 @@ func TestSnippetManagerRestoresMainWindowEnabled(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
 	s := &session{id: 1, name: "sql1", view: defaultView()}
 	d.app.sessions = []*session{s}
 	d.app.active = 0
@@ -234,12 +234,12 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 	t.Cleanup(d.painter.release)
 	d.hwnd = parent
 	d.instance = wapi.GetModuleHandleW("")
-	d.favoritesStore = sqlstore.OpenFavorites(t.TempDir() + "/favorites.json")
+	d.shortcutStore = sqlstore.OpenFavorites(t.TempDir() + "/sql_shortcuts.json")
 	s := &session{id: 1, name: "sql1", view: defaultView()}
 	d.app.sessions = []*session{s}
 	d.app.active = 0
 	for i := range 10 {
-		if err := d.favoritesStore.Upsert(sqlstore.FavoriteItem{
+		if err := d.shortcutStore.Upsert(sqlstore.FavoriteItem{
 			Kind: sqlstore.FavoriteKindSnippet, Title: "bvi " + itoaSmall(i), SQL: "SELECT 1",
 		}); err != nil {
 			t.Fatal(err)

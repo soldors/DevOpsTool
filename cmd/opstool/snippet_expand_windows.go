@@ -95,7 +95,7 @@ func expandSnippetInText(text string, caret int, store *sqlstore.FavoritesStore,
 
 // tryExpandSnippet 把纯逻辑接到编辑器：单步撤销组内替换并定位光标。
 func (d *nativeWindow) tryExpandSnippet(pane *editor.Pane, s *session) bool {
-	if d == nil || pane == nil || d.favoritesStore == nil {
+	if d == nil || pane == nil || d.shortcutStore == nil {
 		return false
 	}
 	start, end := pane.Selection()
@@ -103,7 +103,7 @@ func (d *nativeWindow) tryExpandSnippet(pane *editor.Pane, s *session) bool {
 		return false
 	}
 	text := pane.GetText()
-	newText, newCaret, usedID, ok := expandSnippetInText(text, start, d.favoritesStore, d.executionDialect(s))
+	newText, newCaret, usedID, ok := expandSnippetInText(text, start, d.shortcutStore, d.executionDialect(s))
 	if !ok {
 		return false
 	}
@@ -114,7 +114,7 @@ func (d *nativeWindow) tryExpandSnippet(pane *editor.Pane, s *session) bool {
 		pane.SetCaret(newCaret)
 	})
 	if usedID != "" {
-		_ = d.favoritesStore.MarkUsed(usedID)
+		_ = d.shortcutStore.MarkUsed(usedID)
 	}
 	return true
 }

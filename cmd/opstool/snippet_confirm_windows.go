@@ -163,10 +163,10 @@ func (d *nativeWindow) closeSnippetConfirm() {
 func (d *nativeWindow) acceptSnippetConfirm() {
 	id := d.snippetConfirm.itemID
 	d.closeSnippetConfirm()
-	if id == "" || d.favoritesStore == nil {
+	if id == "" || d.shortcutStore == nil {
 		return
 	}
-	if err := d.favoritesStore.Remove(id); err != nil {
+	if err := d.shortcutStore.Remove(id); err != nil {
 		d.setToast("删除失败：" + err.Error())
 		return
 	}

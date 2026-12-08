@@ -102,8 +102,11 @@ func TestSnippetCompletionItemsAndFavoriteTriggerRoundTrip(t *testing.T) {
 }
 
 func TestSeedDefaultSnippetTriggers(t *testing.T) {
-	store := sqlstore.OpenFavorites("")
-	seedDefaultSnippets(store)
+	dir := t.TempDir()
+	store, err := sqlstore.OpenShortcuts(filepath.Join(dir, "sql_shortcuts.json"), filepath.Join(dir, "favorites.json"), defaultSQLShortcuts())
+	if err != nil {
+		t.Fatal(err)
+	}
 	triggers := map[string]bool{}
 	for _, item := range store.Items() {
 		triggers[item.Trigger] = true
@@ -156,8 +159,8 @@ func TestFormatUppercasesKeywordsButKeepsRelationCase(t *testing.T) {
 
 func TestSnippetTriggerExpandsAndPlacesCursor(t *testing.T) {
 	d, s, pane := completionTestWindow(t)
-	d.favoritesStore = sqlstore.OpenFavorites("")
-	if err := d.favoritesStore.Upsert(sqlstore.FavoriteItem{
+	d.shortcutStore = sqlstore.OpenFavorites("")
+	if err := d.shortcutStore.Upsert(sqlstore.FavoriteItem{
 		ID: "snippet-v100", Kind: sqlstore.FavoriteKindSnippet, Title: "查询前 100 行",
 		Dialect: "any", Trigger: "v100", SQL: "SELECT TOP 100 * FROM $CURSOR",
 	}); err != nil {

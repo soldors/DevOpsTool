@@ -98,6 +98,10 @@ func (d *nativeWindow) openSnippetManager() {
 	if d == nil || d.hwnd == 0 {
 		return
 	}
+	if d.shortcutStoreErr != nil {
+		d.setToast("无法读取 SQL 快捷输入：" + d.shortcutStoreErr.Error())
+		return
+	}
 	if d.snippetMgr.open {
 		target := d.snippetMgr.hwnd
 		if d.snippetDlg.owner == target {
@@ -112,6 +116,7 @@ func (d *nativeWindow) openSnippetManager() {
 		return
 	}
 	d.closeContextMenu()
+	d.dismissSQLCompletion()
 	d.clearToast()
 	w, h := d.px(snippetMgrWidth), d.px(snippetMgrHeight)
 	rect := d.snippetManagerCenter(w, h)
@@ -140,11 +145,11 @@ func (d *nativeWindow) snippetManagerCenter(w, h int32) wapi.RECT {
 
 // snippetManagerCount 返回当前片段条数。
 func (d *nativeWindow) snippetManagerCount() int {
-	if d == nil || d.favoritesStore == nil {
+	if d == nil || d.shortcutStore == nil {
 		return 0
 	}
 	n := 0
-	for _, it := range d.favoritesStore.Items() {
+	for _, it := range d.shortcutStore.Items() {
 		if it.Kind == sqlstore.FavoriteKindSnippet {
 			n++
 		}
@@ -186,7 +191,7 @@ func (d *nativeWindow) paintSnippetManager(dc uintptr) {
 	d.paintSnippetManagerList(dc, l, pal)
 	// Footer
 	drawCrispHLine(p, dc, 0, l.footer.Top, w, pal.border)
-	p.textLeft(dc, l.footerNote, p.status, pal.text3, "片段保存在本机，最多 500 条")
+	p.textLeft(dc, l.footerNote, p.status, pal.text3, "快捷输入独立保存在本机")
 	aaStrokeRoundRect(dc, p, l.closeBtn, px(6), pal.border, 1)
 	p.textCenter(dc, l.closeBtn, p.status, pal.text3, "关闭")
 }

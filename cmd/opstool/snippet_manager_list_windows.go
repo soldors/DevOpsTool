@@ -89,7 +89,7 @@ func (d *nativeWindow) snippetManagerRefreshFilter(hwnd uintptr) {
 
 // snippetManagerVisibleItems 返回筛选后的可见片段。
 func (d *nativeWindow) snippetManagerVisibleItems() []sqlstore.FavoriteItem {
-	return snippetManagerFilterItems(snippetManagerSnippets(d.favoritesStore), d.snippetMgr.filter)
+	return snippetManagerFilterItems(snippetManagerSnippets(d.shortcutStore), d.snippetMgr.filter)
 }
 
 // paintSnippetManagerList 绘制列表（胶囊 + 预览 + 徽标 + 三枚图标按钮）。
