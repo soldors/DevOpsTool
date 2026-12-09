@@ -572,6 +572,9 @@ type apiState struct {
 	// 定位编辑状态；每请求恢复经工作稿（V802/G569）。
 	urlCaret int32
 	urlView  int32
+	// 集合树右键目标（阶段二：改名/移动/删除）。
+	apiCtxColl string
+	apiCtxReq  string
 	// 响应分页/滚动
 	respScroll      int
 	respScrollLimit int
