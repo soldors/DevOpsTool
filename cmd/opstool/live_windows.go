@@ -432,13 +432,17 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 		if ev.Err != nil {
 			e.message = ev.Err.Error() // 含操作/分类/真实服务器文案，便于定位
 		}
+		advanceBatch := false
 		if core.RunState(ev.State).Terminal() {
 			e.kind = evtResult
+			owner := d.sessionByID(sessionID)
+			advanceBatch = owner != nil && owner.batchRun != nil &&
+				lateEventBelongsTo(e.sessionID, e.runID, owner.id, owner.runID)
 			if data, ok := ev.Payload.(*coreexec.Result); ok && data.Snapshot != nil {
 				e.result = liveSnapshot(data.Snapshot)
 				limit := d.app.settings.MaxRows
-				if s := d.sessionByID(sessionID); s != nil && s.editTable != nil {
-					limit = d.editTableRowLimit(s)
+				if owner != nil && owner.editTable != nil {
+					limit = d.editTableRowLimit(owner)
 				}
 				normalizeResultLimit(e.result, limit)
 				e.diagnostic = data.Diagnostic
@@ -447,7 +451,7 @@ func (d *nativeWindow) onLiveEvent(ev core.Event) {
 			}
 		}
 		d.onRunEvent(e)
-		if e.kind == evtResult {
+		if advanceBatch {
 			d.advanceScriptBatch(e.sessionID, e.status, e.message)
 		}
 	case core.EventConnectTest:

@@ -107,9 +107,11 @@ func (d *nativeWindow) runNextBatch(s *session) {
 	statement := run.batches[run.idx-1]
 	previousRunID := s.runID
 	d.submitLiveQuery(s, statement)
-	if s.runID != "" && s.runID != previousRunID {
-		d.beginSQLHistory(s, statement)
+	if s.runID == "" || s.runID == previousRunID {
+		s.batchRun = nil
+		return
 	}
+	d.beginSQLHistory(s, statement)
 }
 
 func (d *nativeWindow) advanceScriptBatch(sessionID int, status status, message string) {
@@ -125,9 +127,6 @@ func (d *nativeWindow) advanceScriptBatch(sessionID int, status status, message 
 		switch status {
 		case statusDone:
 			s.batchLog = append(s.batchLog, fmt.Sprintf("[批次 %d/%d] 成功 · 影响/返回 %d 行 · %dms", run.idx, len(run.batches), rows, ms))
-			s.batchRun = nil
-			run.idx++
-			s.batchRun = run
 			d.runNextBatch(s)
 		default:
 			detail := strings.TrimSpace(message)
@@ -139,9 +138,6 @@ func (d *nativeWindow) advanceScriptBatch(sessionID int, status status, message 
 				s.batchLog = append(s.batchLog, "[中止] 遇错立即停止，后续批次未执行")
 				s.batchRun = nil
 			} else {
-				s.batchRun = nil
-				run.idx++
-				s.batchRun = run
 				d.runNextBatch(s)
 			}
 			d.invalidate()

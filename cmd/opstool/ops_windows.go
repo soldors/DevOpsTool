@@ -109,9 +109,19 @@ func (d *nativeWindow) runCurrent() {
 	}
 	hadFullSelection := pane != nil && start == 0 && end == len(sqlText)
 	dialect := d.executionDialect(s)
+	var statement sqltext.Statement
+	var ok bool
 	if start >= 0 && start < end && end <= len(sqlText) {
 		statements := sqltext.SplitSQLStatements(sqlText[start:end], dialect)
-		if len(statements) > 1 {
+		switch len(statements) {
+		case 0:
+		case 1:
+			// The selection is an independent script. Keep its byte offsets
+			// relative to the document for the execution highlight.
+			statement, ok = statements[0], true
+			statement.Start += start
+			statement.End += start
+		default:
 			if dialect == "mssql" || dialect == "oracle" {
 				formatDialect := sqltext.FormatSQLServer
 				if dialect == "oracle" {
@@ -127,11 +137,12 @@ func (d *nativeWindow) runCurrent() {
 			if pane != nil {
 				pane.SetSelection(start, end)
 			}
-			d.beginScriptBatchStrict(s, sqltext.StatementTexts(statements), sqlText[start:end], true, "多语句")
+			d.beginScriptBatchStrict(s, sqltext.StatementTexts(statements), sqlText, true, "多语句")
 			return
 		}
+	} else {
+		statement, ok = sqltext.LocateSQLStatement(sqlText, start, dialect)
 	}
-	statement, ok := sqltext.LocateSQLStatementRange(sqlText, start, end, dialect)
 	if !ok {
 		d.setToast("SQL 为空，无法运行。")
 		d.invalidate()

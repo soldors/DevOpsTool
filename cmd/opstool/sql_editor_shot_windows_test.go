@@ -170,3 +170,73 @@ func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
 	d.ApplyThemeAtomic(ThemeLight)
 	assertPaint("switched back to light", 0xffffff)
 }
+
+func TestSQLEditorSelectionAndExecutionColors(t *testing.T) {
+	d, _, pane := completionTestWindow(t)
+	d.painter = newNativePainter(96, d.app.theme)
+	t.Cleanup(d.painter.release)
+	pane.Resize(0, 0, 400, 110)
+	surface, pixels, ok := newIconBitmap(0, 400)
+	if !ok {
+		t.Fatal("create native selection capture")
+	}
+	defer surface.release()
+	const (
+		setFocus           = 2380
+		pointXFromPosition = 2164
+		textHeight         = 2279
+		indicatorValueAt   = 2507
+	)
+	const sql = "SELECT      42"
+	readBack := func(x, y int) uint32 {
+		wapi.SendMessageW(pane.Hwnd(), 0x0318 /* WM_PRINTCLIENT */, surface.dc, 0)
+		flushIconGDI.Call()
+		return pixels[y*400+x] & 0xffffff
+	}
+	for _, tt := range []struct {
+		name             string
+		theme            ThemeMode
+		active, inactive uint32
+	}{
+		{"light", ThemeLight, 0xc9c7f9, 0xe2e2fd},
+		{"dark", ThemeDark, 0x37396d, 0x282c50},
+	} {
+		d.ApplyThemeAtomic(tt.theme)
+		pane.SetText(sql)
+		pane.SetSelection(0, len(sql))
+		x := wapi.SendMessageW(pane.Hwnd(), pointXFromPosition, 0, 9)
+		y := wapi.SendMessageW(pane.Hwnd(), textHeight, 0, 0) / 2
+		wapi.SendMessageW(pane.Hwnd(), setFocus, 1, 0)
+		if got := readBack(x, y); got != tt.active {
+			t.Errorf("%s focused selection paint = %06x, want %06x", tt.name, got, tt.active)
+		}
+		wapi.SendMessageW(pane.Hwnd(), setFocus, 0, 0)
+		if got := readBack(x, y); got != tt.inactive {
+			t.Errorf("%s unfocused selection paint = %06x, want %06x", tt.name, got, tt.inactive)
+		}
+		pane.SetFindRanges([][]int{{12, 14}})
+		pane.SetExecutionRange(0, 12)
+		if wapi.SendMessageW(pane.Hwnd(), indicatorValueAt, 9, 1) == 0 ||
+			wapi.SendMessageW(pane.Hwnd(), indicatorValueAt, 9, 12) != 0 ||
+			wapi.SendMessageW(pane.Hwnd(), 2511 /* SCI_INDICGETUNDER */, 9, 0) == 0 {
+			t.Errorf("%s execution range did not use its own under-text indicator", tt.name)
+		}
+		executing := readBack(x, y)
+		if executing == tt.inactive {
+			t.Errorf("%s execution indicator did not paint over the selection background", tt.name)
+		}
+		for _, shift := range []uint{0, 8, 16} {
+			delta := int(executing>>shift&0xff) - int(tt.inactive>>shift&0xff)
+			if delta < -24 || delta > 24 {
+				t.Errorf("%s execution background changed too far: %06x -> %06x", tt.name, tt.inactive, executing)
+				break
+			}
+		}
+		pane.ClearExecutionRange()
+		if wapi.SendMessageW(pane.Hwnd(), indicatorValueAt, 9, 1) != 0 ||
+			wapi.SendMessageW(pane.Hwnd(), indicatorValueAt, 8, 12) == 0 {
+			t.Errorf("%s clearing execution lost the separate find highlight", tt.name)
+		}
+		pane.ClearFindRanges()
+	}
+}
