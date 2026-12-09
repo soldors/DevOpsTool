@@ -540,24 +540,16 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	authText := "认证：" + authLabel
 	authW := max(px(96), textWidth(dc, p.body, authText)+px(34))
 	authR := box(r.Right-authW, ty, authW, px(30))
-	// 复制为 cURL：位于认证选择器左侧，窄面板下自动撤下。
-	curlW := px(74)
-	curlR := box(authR.Left-px(6)-curlW, ty, curlW, px(30))
-	if curlR.Left-r.Left < px(200) {
-		curlR = wapi.RECT{}
-	}
+	// 超时与 cURL 的定位统一走 apiToolbarRects（超时优先保留，cURL 仅在空间不足时撤下）。
+	timeoutText := timeoutLabelForSec(apiTimeoutSec(api))
+	timeoutR, curlR := apiToolbarRects(r, authR, timeoutText, func(text string, pad int32) int32 {
+		return max(px(pad), textWidth(dc, p.body, text)+px(pad))
+	})
 	if curlR.Right > curlR.Left {
 		drawSecondaryButton(dc, p, c, curlR, "cURL", !api.pending, d.hoverIn(curlR))
 		if !api.pending {
 			d.hits.addFocus(curlR, act("api-curl-copy", "", 0), "复制为 cURL（不含受保护头与凭据）")
 		}
-	}
-	// 超时选择器：复用 SQL 工具栏的超时下拉样式；未设置时显示默认 30s。
-	timeoutText := timeoutLabelForSec(apiTimeoutSec(api))
-	timeoutW := max(px(84), textWidth(dc, p.body, timeoutText)+px(34))
-	timeoutR := box(curlR.Left-px(6)-timeoutW, ty, timeoutW, px(30))
-	if timeoutR.Left-r.Left < px(120) {
-		timeoutR = wapi.RECT{}
 	}
 	if timeoutR.Right > timeoutR.Left {
 		api.timeoutAnchor = timeoutR
@@ -1149,4 +1141,31 @@ func apiVarKeys(text string) []string {
 		}
 	}
 	return out
+}
+
+// apiToolbarRects 计算认证行左侧「超时选择器 + cURL 按钮」的位置。
+//
+// 关键契约：超时选择器紧贴认证左侧、优先保留；cURL 位于超时左侧，
+// 只有在扣除 cURL 后仍有 px(150) 可用空间时才显示——cURL 被撤下不会
+// 连带让超时消失（修复窄窗下超时按钮随之消失的缺陷）。
+func apiToolbarRects(r, authR wapi.RECT, timeoutText string, measure func(string, int32) int32) (timeoutR, curlR wapi.RECT) {
+	const (
+		gap           = 6
+		timeoutGapMin = 120
+		curlGapMin    = 150
+	)
+	timeoutW := measure(timeoutText, 34)
+	if timeoutW < 84 {
+		timeoutW = 84
+	}
+	timeoutR = box(authR.Left-gap-timeoutW, authR.Top, timeoutW, authR.Bottom-authR.Top)
+	if timeoutR.Left-r.Left < timeoutGapMin {
+		return wapi.RECT{}, wapi.RECT{}
+	}
+	const curlW = 74
+	candidate := box(timeoutR.Left-gap-curlW, authR.Top, curlW, authR.Bottom-authR.Top)
+	if candidate.Left-r.Left < curlGapMin {
+		return timeoutR, wapi.RECT{}
+	}
+	return timeoutR, candidate
 }
