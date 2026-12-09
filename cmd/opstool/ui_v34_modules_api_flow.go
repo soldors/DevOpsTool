@@ -178,7 +178,8 @@ func apiRequestSummary(req apiRequestSpec) string {
 // apiSpecFromConfig 把磁盘配置转成 UI 请求规格（供重开恢复）。
 func apiSpecFromConfig(req apicfg.Request) apiRequestSpec {
 	spec := apiRequestSpec{id: req.ID, name: req.Name, method: string(req.Method), url: req.URL,
-		body: req.Body, credRef: string(req.CredentialRef), auth: string(req.AuthStyle), timeoutSec: req.TimeoutSec}
+		body: req.Body, credRef: string(req.CredentialRef), auth: string(req.AuthStyle), timeoutSec: req.TimeoutSec,
+		bodyType: apiBodyKind(req.BodyType), asserts: decodeAPIAsserts(req.Asserts)}
 	for _, h := range req.Headers {
 		spec.headers = append(spec.headers, apiHeader{key: h.Key, value: h.Value, secret: h.Secret})
 	}
@@ -188,7 +189,8 @@ func apiSpecFromConfig(req apicfg.Request) apiRequestSpec {
 // apiConfigFromSpec 把 UI 规格写回磁盘模型（复制/保存共用同一映射）。
 func apiConfigFromSpec(collID string, spec apiRequestSpec) apicfg.Request {
 	req := apicfg.Request{ID: spec.id, CollectionID: collID, Name: spec.name,
-		Method: apicfg.RequestMethod(spec.method), URL: spec.url, Body: spec.body,
+		Method: apicfg.RequestMethod(spec.method), URL: spec.url, Body: spec.body, BodyType: string(spec.bodyType),
+		Asserts:       encodeAPIAsserts(spec.asserts),
 		CredentialRef: core.CredentialRef(spec.credRef), AuthStyle: apicfg.AuthStyle(spec.auth), TimeoutSec: spec.timeoutSec}
 	for _, h := range spec.headers {
 		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})

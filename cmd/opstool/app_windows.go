@@ -645,6 +645,8 @@ type apiState struct {
 	historyScroll      int32
 	historyScrollLimit int32
 	historySel         int // 选中历史下标（-1 未选）
+	bodyType           apiBodyKind
+	bodyTypeAnchor     wapi.RECT
 }
 
 // authRefInfo 是一条凭据引用的可展示元数据。
@@ -670,6 +672,8 @@ type apiRequestSpec struct {
 	auth       string
 	credRef    string
 	timeoutSec int
+	bodyType   apiBodyKind
+	asserts    []apiAssert
 }
 
 type apiHeader struct {
@@ -705,6 +709,8 @@ type apiResponse struct {
 	headers  []apiHeader
 	total    int64
 	tls      string
+	// 断言评估结果（发送后回填）。
+	assertResults []apiAssertResult
 }
 
 type phase struct {

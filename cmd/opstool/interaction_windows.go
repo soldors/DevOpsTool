@@ -1808,6 +1808,13 @@ func (d *nativeWindow) dispatch(a action) {
 			d.app.api.activeEnv = a.n
 			d.invalidate()
 		}
+	case "api-body-type":
+		d.openToolPopup("api-body-type", d.app.api.bodyTypeAnchor)
+	case "api-curl-import":
+		d.showModal(modalInput, "导入 cURL", "粘贴 cURL 命令", "", "", false,
+			"仅解析生成草稿，不会自动发送；不支持 -u/-F 文件/证书等参数。", "", "导入", func(text string, _ bool) {
+				d.importAPICurl(text)
+			})
 	case "api-splitter":
 		// 由 onMouseDown 接管捕获；此处仅保留键盘/辅助入口。
 		d.invalidate()

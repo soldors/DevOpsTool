@@ -554,6 +554,17 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			d.hits.addFocus(curlR, act("api-curl-copy", "", 0), "复制为 cURL（不含受保护头与凭据）")
 		}
 	}
+	// 导入 cURL 文本（生成独立草稿，不自动发送）。
+	impW := px(84)
+	impBase := curlR
+	if impBase.Right <= impBase.Left {
+		impBase = timeoutR
+	}
+	impR := box(impBase.Left-px(6)-impW, ty, impW, px(30))
+	if impBase.Right > impBase.Left && impR.Left-r.Left >= px(150) && !api.pending {
+		drawSecondaryButton(dc, p, c, impR, "导入cURL", true, d.hoverIn(impR))
+		d.hits.addFocus(impR, act("api-curl-import", "", 0), "从 cURL 文本导入为草稿")
+	}
 	if timeoutR.Right > timeoutR.Left {
 		api.timeoutAnchor = timeoutR
 		drawSelect(dc, p, c, timeoutR, timeoutText, api.pending, d.hoverIn(timeoutR))
@@ -650,7 +661,13 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		p.roundFrame(dc, bodyR, px(radiusControl), border, condI32(api.editField == "body", 2, 1))
 		toolH := px(26)
 		innerBody := inset(bodyR, px(10), px(8))
-		formatR := box(innerBody.Left, innerBody.Top, px(64), px(22))
+		// 体类型下拉（无/JSON/Raw/表单/multipart）。
+		typeW := px(92)
+		typeR := box(innerBody.Left, innerBody.Top, typeW, px(22))
+		api.bodyTypeAnchor = typeR
+		drawSelect(dc, p, c, typeR, apiBodyKindLabel(normalizeAPIBodyKind(api.bodyType)), api.pending, d.hoverIn(typeR))
+		d.hits.addFocus(typeR, act("api-body-type", "", 0), "请求体类型")
+		formatR := box(typeR.Right+px(6), innerBody.Top, px(64), px(22))
 		drawSecondaryButton(dc, p, c, formatR, "格式化", true, d.hoverIn(formatR))
 		d.hits.addFocus(formatR, act("api-body-format", "", 0), "格式化请求体 JSON")
 		minR := box(formatR.Right+px(6), innerBody.Top, px(52), px(22))
@@ -1004,6 +1021,43 @@ func (d *nativeWindow) paintAPIResponseFooter(dc uintptr, r wapi.RECT, resp *api
 		p.textRight(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(12), r.Bottom-r.Top),
 			p.status, pal.Text3, fmt.Sprintf("总耗时 %d ms", resp.elapsed.Milliseconds()))
 	}
+	// 断言汇总（通过/总数），失败在提示条给出原因。
+	if s := apiAssertSummary(resp); s != "" {
+		pass, total, _ := apiAssertTally(resp)
+		cc := d.painter.col()
+		col := pal.Text3
+		if total > 0 && pass < total {
+			col = cc.Danger
+		} else if total > 0 {
+			col = cc.Primary
+		}
+		p.textRight(dc, box(r.Left+px(12), r.Top, (r.Right-r.Left)/2-px(12), r.Bottom-r.Top), p.status, col, s)
+	}
+}
+
+// apiAssertSummary 返回断言汇总文本（无断言返回空）。
+func apiAssertSummary(resp *apiResponse) string {
+	if resp == nil || len(resp.assertResults) == 0 {
+		return ""
+	}
+	pass, total, _ := apiAssertTally(resp)
+	return fmt.Sprintf("断言 %d/%d 通过", pass, total)
+}
+
+// apiAssertTally 统计通过/总数，并给出首条失败原因。
+func apiAssertTally(resp *apiResponse) (pass, total int, firstFail string) {
+	if resp == nil {
+		return 0, 0, ""
+	}
+	for _, r := range resp.assertResults {
+		total++
+		if r.Pass {
+			pass++
+		} else if firstFail == "" {
+			firstFail = r.Reason
+		}
+	}
+	return
 }
 
 func (d *nativeWindow) paintResponseHeaders(dc uintptr, r wapi.RECT, resp *apiResponse) {

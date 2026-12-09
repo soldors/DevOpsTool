@@ -31,6 +31,7 @@ type apiSendSnapshot struct {
 	auth       string
 	credRef    string
 	timeoutSec int
+	bodyType   apiBodyKind
 }
 
 // snapshotAPIRequest 从当前视图生成稳定发送快照（D29）。
@@ -46,15 +47,19 @@ func (a *apiState) snapshotAPIRequest() apiSendSnapshot {
 	}
 	return apiSendSnapshot{
 		sendID: 0, method: a.method, url: a.url, headers: hdrs, body: a.body,
-		envID: envID, auth: a.authStyle, credRef: a.credRef, timeoutSec: timeoutSec,
+		envID: envID, auth: a.authStyle, credRef: a.credRef, timeoutSec: timeoutSec, bodyType: a.bodyType,
 	}
 }
 
 func (s apiSendSnapshot) request() apicfg.Request {
-	req := apicfg.Request{Method: apicfg.RequestMethod(s.method), URL: s.url, Body: s.body,
+	ct, body := prepareAPIBody(s.bodyType, s.body, s.headers)
+	req := apicfg.Request{Method: apicfg.RequestMethod(s.method), URL: s.url, Body: body,
 		AuthStyle: apicfg.AuthStyle(s.auth), CredentialRef: core.CredentialRef(s.credRef), TimeoutSec: s.timeoutSec}
 	for _, h := range s.headers {
 		req.Headers = append(req.Headers, apicfg.Header{Key: h.key, Value: h.value, Secret: h.secret})
+	}
+	if ct != "" {
+		req.Headers = append(req.Headers, apicfg.Header{Key: "Content-Type", Value: ct})
 	}
 	return req
 }

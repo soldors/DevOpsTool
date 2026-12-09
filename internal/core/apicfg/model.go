@@ -51,10 +51,12 @@ type Request struct {
 	CollectionID  string             `json:"collectionId"`
 	Name          string             `json:"name"`
 	Method        RequestMethod      `json:"method"`
-	URL           string             `json:"url"`        // 可含 {{变量}}
-	Headers       []Header           `json:"headers"`    // 可含 {{变量}}
-	Body          string             `json:"body"`       // 可含 {{变量}}
-	TimeoutSec    int                `json:"timeoutSec"` // 0 = 默认 30
+	URL           string             `json:"url"`                // 可含 {{变量}}
+	Headers       []Header           `json:"headers"`            // 可含 {{变量}}
+	Body          string             `json:"body"`               // 可含 {{变量}}
+	BodyType      string             `json:"bodyType,omitempty"` // none/json/raw/urlencoded/multipart；空=json（旧值）
+	Asserts       []string           `json:"asserts,omitempty"`  // 每项 "kind|key|op|value"
+	TimeoutSec    int                `json:"timeoutSec"`         // 0 = 默认 30
 	CredentialRef core.CredentialRef `json:"credentialRef,omitempty"`
 	AuthStyle     AuthStyle          `json:"authStyle,omitempty"`
 	CreatedAt     time.Time          `json:"createdAt"`

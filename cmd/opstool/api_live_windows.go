@@ -100,6 +100,10 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		d.invalidate()
 		return
 	}
+	if err := validateAPIJSONBody(snap.bodyType, snap.body); err != nil {
+		d.rejectAPISend(sendID, err.Error())
+		return
+	}
 	req := snap.request()
 	if isProtectedAuthStyle(string(req.AuthStyle)) && req.CredentialRef == "" {
 		// D60：受保护认证但未绑定凭据引用 → 零出站（Codex 门禁）。
@@ -329,6 +333,9 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 				out.phases = append(out.phases, phase{stage.name, int(stage.elapsed.Milliseconds())})
 			}
 		}
+	}
+	if spec := a.activeRequestSpec(); spec != nil && len(spec.asserts) > 0 {
+		out.assertResults = evaluateAPIAsserts(spec.asserts, out)
 	}
 	a.acceptAPIResponse(out)
 	if d.app.module == moduleAPI {
