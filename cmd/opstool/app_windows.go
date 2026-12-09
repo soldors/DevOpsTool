@@ -579,6 +579,17 @@ type apiState struct {
 	authStyle       string // none/bearer/basic/apikey
 	credRef         string
 
+	// 响应正文内搜索：命中文本来自 resp.body，高亮随显示行绘制。
+	// matches 为原文 UTF-8 字节区间；reveal 表示下次绘制需把当前命中滚入视口。
+	respFindOpen    bool
+	respFindQuery   string
+	respFindCase    bool
+	respFindMatches [][]int
+	respFindCurrent int
+	respFindDoc     string
+	respFindReveal  bool
+	respFindAnchor  wapi.RECT
+
 	// V41：请求标签、请求/响应分栏、侧栏页签与横向滚动。
 	openTabs            []apiRequestTab
 	activeTabIndex      int

@@ -740,6 +740,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 				d.closeToolPopup()
 				return true
 			}
+			if d.app.api.respFindOpen {
+				d.apiFindClose()
+				return true
+			}
 			if d.app.api.pending {
 				d.cancelAPI()
 				return true
@@ -910,6 +914,12 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			case "sql-find-input":
 				d.sqlFindMove(!shiftDown())
 				return true
+			case "api-resp-find":
+				// Enter 下一个；Shift+Enter 上一个（与 SQL 查找一致）。
+				if d.app.module == moduleAPI && !d.app.api.authModal {
+					d.apiFindMove(!shiftDown())
+					return true
+				}
 			case "sql-histrow", "hist-detail-close":
 				if d.sqlHistoryVisible() {
 					d.dispatch(r.action)
@@ -1101,6 +1111,9 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			d.setAPISearch(d.app.api.sidebarSearch + text)
 			d.invalidate()
 			return true
+		case "api-resp-find":
+			d.apiFindAppend(text)
+			return true
 		case "sql-obj-search":
 			d.sqlObjSearchAppend(text)
 			return true
@@ -1172,6 +1185,9 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 		case "api-sidebar-search":
 			d.setAPISearch(trimLastRune(d.app.api.sidebarSearch))
 			d.invalidate()
+			return true
+		case "api-resp-find":
+			d.apiFindBackspace()
 			return true
 		case "sql-obj-search":
 			d.sqlObjSearchBackspace()
@@ -1909,6 +1925,30 @@ func (d *nativeWindow) dispatch(a action) {
 	case "api-curl-copy":
 		if d.app.module == moduleAPI && !d.app.api.authModal {
 			d.copyAPICurl()
+		}
+	case "api-resp-find-open":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			if d.app.api.respFindOpen {
+				d.apiFindClose()
+			} else {
+				d.apiFindOpen()
+			}
+		}
+	case "api-resp-find-close":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.apiFindClose()
+		}
+	case "api-resp-find-next":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.apiFindMove(true)
+		}
+	case "api-resp-find-prev":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.apiFindMove(false)
+		}
+	case "api-resp-find-case":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.apiFindToggleCase()
 		}
 	case "ssh-toggle":
 		d.toggleSSHSession()

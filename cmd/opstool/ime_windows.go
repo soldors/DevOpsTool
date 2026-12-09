@@ -199,6 +199,8 @@ func (d *nativeWindow) positionCompositionWindow() {
 			}
 		case "sql-find-input":
 			x = r.rect.Left + d.px(2) + textWidth(dc, d.painter.body, d.find.query)
+		case "api-resp-find":
+			x = r.rect.Left + d.px(28) + textWidth(dc, d.painter.status, d.app.api.respFindQuery)
 		case "filter":
 			if s := d.app.currentSession(); s != nil {
 				x = r.rect.Left + d.px(28) + textWidth(dc, d.painter.table, s.view.filter)

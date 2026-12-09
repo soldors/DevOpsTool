@@ -28,7 +28,7 @@ func (d *nativeWindow) inputTarget() composeTarget {
 			return composeTarget{}
 		}
 		t.sqlID = d.sessionID()
-	case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval", "api-sidebar-search":
+	case "api-url", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval", "api-sidebar-search", "api-resp-find":
 		if m != moduleAPI {
 			return composeTarget{}
 		}

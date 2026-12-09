@@ -221,7 +221,7 @@ func apiShortcutAction(vk uintptr, ctrl, shift bool) string {
 // apiCursorID 按命中区返回 Win32 光标资源 ID；空区仍为箭头，避免残留 I-beam。
 func apiCursorID(kind string) uintptr {
 	switch kind {
-	case "api-url", "api-sidebar-search", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval":
+	case "api-url", "api-sidebar-search", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval", "api-resp-find":
 		return 32513 // IDC_IBEAM
 	case "api-splitter":
 		return 32644 // IDC_SIZEWE
@@ -230,7 +230,9 @@ func apiCursorID(kind string) uintptr {
 		"api-sidebar-tab", "api-coll-new", "api-req-new", "api-side-sb-v", "api-side-sb-h",
 		"api-resp-format", "api-resp-copy", "api-resp-export", "api-details", "api-body-format",
 		"api-body-lineno", "api-body-wrap", "api-resp-lineno", "api-resp-wrap",
-		"api-curl-copy", "api-timeout", "api-history-pick":
+		"api-curl-copy", "api-timeout", "api-history-pick",
+		"api-resp-find-open", "api-resp-find-close", "api-resp-find-next", "api-resp-find-prev",
+		"api-resp-find-case":
 		return 32649 // IDC_HAND
 	}
 	return 32512 // IDC_ARROW

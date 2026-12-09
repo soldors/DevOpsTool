@@ -808,6 +808,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		{"换行", "api-resp-wrap", "响应自动换行", api.respWrap},
 		{"行号", "api-resp-lineno", "响应行号", api.respLineNo},
 		{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},
+		{"查找", "api-resp-find-open", "在响应正文中查找", api.respFindOpen},
 	}
 	if inner.Right-inner.Left < px(400) {
 		// 窄响应区优先收纳低频的换行/行号，保证正文页签与工具条不重叠。
@@ -822,6 +823,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			{"复制", "api-resp-copy", "复制响应正文", false},
 			{"压缩", "api-resp-minify", "压缩响应 JSON", false},
 			{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},
+			{"查找", "api-resp-find-open", "在响应正文中查找", api.respFindOpen},
 		}
 	}
 	btnW := min(px(50), max(px(28), (inner.Right-inner.Left-px(120))/int32(len(respButtons))))
@@ -863,6 +865,11 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		p.textLeft(dc, box(inner.Left, bodyTop, clearR.Left-inner.Left-px(6), px(24)), p.status, pal.Text2, api.visibleAPIComparison())
 		bodyTop += px(26)
 	}
+	if api.respFindOpen && resp != nil && !api.pending && inner.Bottom-bodyTop >= px(30) {
+		findR := box(inner.Left, bodyTop, inner.Right-inner.Left, px(28))
+		d.paintAPIResponseFindBar(dc, findR, pal)
+		bodyTop += px(32)
+	}
 	// 底部统计条与 SQL 结果卡 wsFooter 同源。
 	footerH := px(26)
 	bodyR := box(inner.Left, bodyTop, inner.Right-inner.Left, inner.Bottom-bodyTop)
@@ -883,13 +890,27 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	default:
 		p.roundRect(dc, bodyR, px(radiusControl), pal.Surface)
 		p.roundFrame(dc, bodyR, px(radiusControl), pal.Border, 1)
-		drawAPIJSONCodeBlock(d, dc, p, c, inset(bodyR, px(10), px(8)), resp.body, api.respScroll, api.respLineNo, api.respWrap)
-		lines := len(splitLines(resp.body))
+		codeR := inset(bodyR, px(10), px(8))
+		rows := apiCodeRows(d, dc, p, codeR, resp.body, api.respWrap)
+		lines := len(rows)
 		visible := max(1, int((bodyR.Bottom-bodyR.Top-px(16))/px(18)))
+		// 文档变了（重新发送/格式化/压缩）就重算匹配，避免高亮落在旧偏移上。
+		if apiFindText(api) != api.respFindDoc {
+			d.apiFindRefresh()
+		}
 		api.respScrollLimit = max(0, lines-visible)
+		if api.respFindReveal {
+			api.respFindReveal = false
+			api.respScroll = apiFindScrollFor(api.respScroll, apiFindRevealRow(api, rows), visible)
+		}
 		if api.respScroll > api.respScrollLimit {
 			api.respScroll = api.respScrollLimit
 		}
+		if api.respScroll < 0 {
+			api.respScroll = 0
+		}
+		drawAPIJSONCodeRows(d, dc, p, c, codeR, resp.body, rows, api.respScroll, api.respLineNo,
+			func(start, end int) []apiCodeRange { return apiFindRowRanges(api, start, end) })
 		if api.respScrollLimit > 0 {
 			track := box(bodyR.Right-px(8), bodyR.Top+px(4), px(6), bodyR.Bottom-bodyR.Top-px(8))
 			aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
@@ -909,6 +930,65 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		// 详情入口保持响应区最后一个焦点，键盘可预测地到达。
 		d.hits.addFocus(detHit, act("api-details", "", 0), detFocus)
 	}
+}
+
+// paintAPIResponseFindBar 绘制响应正文查找条（搜索框与 SQL 对象浏览器同源）。
+func (d *nativeWindow) paintAPIResponseFindBar(dc uintptr, r wapi.RECT, pal wsPalette) {
+	if r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	p, px := d.painter, d.px
+	api := &d.app.api
+	btnW := px(44)
+	gap := px(5)
+	// 右侧自右向左排：关闭 / 下一个 / 上一个 / Aa / 计数。
+	closeR := box(r.Right-btnW, r.Top, btnW, r.Bottom-r.Top)
+	x := closeR.Left - gap
+	nextR := box(x-btnW, r.Top, btnW, r.Bottom-r.Top)
+	x = nextR.Left - gap
+	prevR := box(x-btnW, r.Top, btnW, r.Bottom-r.Top)
+	x = prevR.Left - gap
+	caseW := px(30)
+	caseR := box(x-caseW, r.Top, caseW, r.Bottom-r.Top)
+	x = caseR.Left - gap
+	status := apiFindStatus(api)
+	statusW := px(52)
+	statusR := box(x-statusW, r.Top, statusW, r.Bottom-r.Top)
+	field := box(r.Left, r.Top, max(px(40), statusR.Left-gap-r.Left), r.Bottom-r.Top)
+
+	// 焦点描边由外壳 paintFocusRing 统一绘制，此处只画静态边框（同 paintObjectSearch）。
+	aaFillRoundRect(dc, p, field, px(7), pal.Surface3)
+	aaStrokeRoundRect(dc, p, field, px(7), pal.BorderStrong, px(1))
+	iconR := box(field.Left+px(9), field.Top+(field.Bottom-field.Top-px(13))/2, px(13), px(13))
+	v4SearchIcon(dc, iconR, pal.Text3)
+	textR := box(iconR.Right+px(6), field.Top, field.Right-iconR.Right-px(10), field.Bottom-field.Top)
+	text := api.respFindQuery + d.compositionText("api-resp-find")
+	if text == "" {
+		p.textLeft(dc, textR, p.status, pal.Text3, "在响应正文中查找…")
+	} else {
+		p.textLeft(dc, textR, p.status, pal.Text, objectSearchVisibleTail(dc, p.status, text, textR.Right-textR.Left))
+	}
+	d.hits.addFocus(field, act("api-resp-find", "", 0), "在响应正文中查找")
+	api.respFindAnchor = field
+
+	has := len(api.respFindMatches) > 0
+	statusColor := pal.Text3
+	if api.respFindQuery != "" && !has {
+		statusColor = pal.RedHard
+	}
+	p.textRight(dc, statusR, p.status, statusColor, status)
+
+	drawSecondaryButton(dc, p, d.painter.col(), caseR, "Aa", true, d.hoverIn(caseR))
+	if api.respFindCase {
+		p.roundFrame(dc, caseR, px(radiusControl), d.painter.col().Accent, 1)
+	}
+	d.hits.addFocus(caseR, act("api-resp-find-case", "", 0), "切换大小写敏感")
+	drawSecondaryButton(dc, p, d.painter.col(), prevR, "上一个", has, d.hoverIn(prevR))
+	d.hits.addFocus(prevR, act("api-resp-find-prev", "", 0), "上一个匹配")
+	drawSecondaryButton(dc, p, d.painter.col(), nextR, "下一个", has, d.hoverIn(nextR))
+	d.hits.addFocus(nextR, act("api-resp-find-next", "", 0), "下一个匹配")
+	drawSecondaryButton(dc, p, d.painter.col(), closeR, "关闭", true, d.hoverIn(closeR))
+	d.hits.addFocus(closeR, act("api-resp-find-close", "", 0), "关闭查找")
 }
 
 // paintAPIResponseFooter 绘制响应卡底部统计条（与 SQL wsFooter 同构）。
