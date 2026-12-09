@@ -216,6 +216,11 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 			if explorer == (wapi.RECT{}) || results == (wapi.RECT{}) {
 				t.Fatalf("dpi=%d dark=%t: missing splitter hit regions", dpi, dark)
 			}
+			side := d.layout.sidebar
+			wantExplorer := wapi.RECT{Left: side.Right, Top: side.Top, Right: d.layout.sessionBar.Left, Bottom: side.Bottom}
+			if explorer != wantExplorer {
+				t.Fatalf("dpi=%d dark=%t: explorer hit=%+v, want workspace gap %+v", dpi, dark, explorer, wantExplorer)
+			}
 			ex, ey := (explorer.Left+explorer.Right)/2, (explorer.Top+explorer.Bottom)/2
 			rx, ry := (results.Left+results.Right)/2, (results.Top+results.Bottom)/2
 			check := func(phase string, explorerColor, resultColor uint32) {
@@ -245,6 +250,17 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 			d.endSplitDrag()
 			paint()
 			check("released", pal.BorderStrong, pal.BorderStrong)
+
+			d.app.sessions = nil
+			paint()
+			side = d.layout.sidebar
+			centerX, centerY := (side.Right+d.layout.emptyCard.Left)/2, (side.Top+side.Bottom)/2
+			d.windowHover.move(0, centerX, centerY)
+			paint()
+			hit, ok := d.hits.at(centerX, centerY)
+			if pixel(centerX, centerY) != pal.Accent || !ok || hit.action != act("explorer-resize", "", -1) {
+				t.Fatalf("dpi=%d dark=%t: empty workspace did not center the explorer grip in its gap", dpi, dark)
+			}
 		}
 	}
 }

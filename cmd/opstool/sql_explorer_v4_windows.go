@@ -774,11 +774,6 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		d.paintExplorerTooltip(dc, rect, m.viewport, pal)
 	}
 
-	// 分隔条的热区贴在面板边界，与内容区内的滚动条分开。
-	sashW := d.px(8)
-	sash := box(rect.Right-sashW/2, m.viewport.Top, sashW, m.viewport.Bottom-m.viewport.Top)
-	d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging)
-	d.hits.addFocus(sash, act("explorer-resize", "", s.id), "调整对象浏览器宽度")
 	// 底部切换栏
 	p.fillRect(dc, tabbar, pal.Surface2)
 	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)

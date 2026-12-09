@@ -152,22 +152,18 @@ func TestV5NoHoverStar(t *testing.T) {
 	}
 }
 
-// TestV5ResizeSashAndClamp 右侧拖拽热区调整宽度并钳位 200..min(520,45%)。
+// TestV5ResizeSashAndClamp 从侧栏与编辑区之间的热区调整对象浏览器宽度。
 func TestV5ResizeSashAndClamp(t *testing.T) {
-	d, s := v4TestSession()
-	edge := d.px(268)
-	height := int(d.px(760))
-	side := edge
-	if int32(height) > side {
-		side = int32(height)
-	}
-	surface, _, ok := newIconBitmap(0, side)
+	t.Setenv("APPDATA", t.TempDir())
+	d, _ := v4TestSession()
+	t.Cleanup(d.painter.release)
+	surface, _, ok := newIconBitmap(0, d.px(800))
 	if !ok {
 		t.Skip("no memory DIB")
 	}
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)})
 	d.hits.reset()
-	d.paintExplorerV4(surface.dc, wapi.RECT{Left: 0, Top: 0, Right: edge, Bottom: int32(height)}, s)
+	d.paintSQLExplorerSplitter(surface.dc, d.layout)
 	surface.release()
 	var sash wapi.RECT
 	found := false
@@ -179,29 +175,29 @@ func TestV5ResizeSashAndClamp(t *testing.T) {
 	if !found {
 		t.Fatal("未注册 explorer-resize 热区")
 	}
-	if w := sash.Right - sash.Left; w < d.px(6) || w > d.px(10) {
-		t.Fatalf("热区宽度 %d 不在 6~8px", w)
+	if sash.Left != d.layout.sidebar.Right || sash.Right != d.layout.sessionBar.Left {
+		t.Fatalf("热区 %+v 没有覆盖侧栏与编辑区之间的间隙", sash)
 	}
 	start := d.explorerWidth
 	if start == 0 {
 		start = d.px(268)
 		d.explorerWidth = start
 	}
-	midY := (sash.Top + sash.Bottom) / 2
-	d.onMouseDown(uintptr(sash.Left+1) | uintptr(midY)<<16)
+	midX, midY := (sash.Left+sash.Right)/2, (sash.Top+sash.Bottom)/2
+	d.onMouseDown(packPoint(midX, midY))
 	if !d.explorerDragging {
 		t.Fatal("未进入拖拽状态")
 	}
-	d.onMouseMove(uintptr(sash.Left+1+d.px(80)) | uintptr(midY)<<16)
-	if d.explorerWidth <= start {
-		t.Fatalf("宽度未增加: %d -> %d", start, d.explorerWidth)
+	d.onMouseMove(packPoint(midX+d.px(80), midY))
+	if d.explorerWidth != start+80 {
+		t.Fatalf("拖动 80px 后宽度 %d，期望 %d", d.explorerWidth, start+80)
 	}
-	d.onMouseMove(uintptr(sash.Left+1+d.px(4000)) | uintptr(midY)<<16)
+	d.onMouseMove(packPoint(midX+d.px(4000), midY))
 	limit := d.unpx(min(d.px(420), int32(float64(d.layout.width)*0.32)))
 	if d.explorerWidth > limit {
 		t.Fatalf("宽度未钳位: %d > %d", d.explorerWidth, limit)
 	}
-	d.onMouseUp(uintptr(sash.Left+1) | uintptr(midY)<<16)
+	d.onMouseUp(packPoint(midX, midY))
 	if d.explorerDragging {
 		t.Fatal("拖拽状态未复位")
 	}

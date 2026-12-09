@@ -18,27 +18,28 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.painter.fillRect(dc, canvas, pal.Bg)
 	if !l.sqlEmpty {
 		d.sqlEmptyActive = false
+	} else if !d.sqlEmptyActive {
+		d.sqlEmptyActive = true
+		for _, pane := range d.panes {
+			if pane != nil {
+				pane.Hide()
+			}
+		}
+		d.dismissSQLCompletion()
+		d.connPickerClose()
+	}
+	d.paintSidebar(dc, l)
+	if d.hasSQLExplorer() {
+		d.paintSQLExplorerSplitter(dc, l)
 	}
 	if l.sqlEmpty {
 		// 无标签页：通高空态卡片，隐藏标签栏/工具栏/结果区与 Scintilla。
-		if !d.sqlEmptyActive {
-			d.sqlEmptyActive = true
-			for _, pane := range d.panes {
-				if pane != nil {
-					pane.Hide()
-				}
-			}
-			d.dismissSQLCompletion()
-			d.connPickerClose()
-		}
 		card := l.emptyCard
-		d.paintSidebar(dc, l)
 		aaFillRoundRect(dc, d.painter, card, d.px(10), pal.Surface)
 		aaStrokeRoundRect(dc, d.painter, card, d.px(10), pal.Border, 1)
 		d.paintSQLEmpty(dc, card)
 		return
 	}
-	d.paintSidebar(dc, l)
 	editorCard := wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Top, Right: l.sessionBar.Right, Bottom: l.editor.Bottom}
 	d.wsCard(dc, editorCard, pal)
 
@@ -93,6 +94,20 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
 	// 执行主按钮已移至工具栏，标签栏右侧仅保留连接芯片与「新建查询」。
 
+}
+
+func (d *nativeWindow) paintSQLExplorerSplitter(dc uintptr, l layout) {
+	side, s := l.sidebar, d.visibleExplorerSession()
+	editorLeft := l.sessionBar.Left
+	if l.sqlEmpty {
+		editorLeft = l.emptyCard.Left
+	}
+	if s == nil || side.Right <= side.Left || editorLeft <= side.Right {
+		return
+	}
+	sash := box(side.Right, side.Top, editorLeft-side.Right, side.Bottom-side.Top)
+	d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging)
+	d.hits.addFocus(sash, d.explorerHit(s, "explorer-resize", ""), "调整对象浏览器宽度")
 }
 
 // ---------- 对象浏览器（D04） ----------
@@ -287,11 +302,6 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 	}
 	if saved != 0 {
 		gdiRestoreDC.Call(dc, saved)
-	}
-	if explorer {
-		sash := box(r.Right-px(4), r.Top, px(4), r.Bottom-r.Top)
-		d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging)
-		d.hits.addFocus(sash, d.explorerHit(active, "explorer-resize", ""), "调整对象浏览器宽度")
 	}
 }
 
