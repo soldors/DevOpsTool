@@ -826,6 +826,10 @@ type sshSession struct {
 	sftpCancel    context.CancelFunc
 	connectCancel context.CancelFunc
 	terminalTail  []byte
+	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
+	autoReconnectTries  int
+	autoReconnectCancel context.CancelFunc
+	userDisconnected    bool // 用户主动断开/关闭：不自动重连
 }
 
 type sshSessionStatus int

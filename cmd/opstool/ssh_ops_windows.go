@@ -147,6 +147,8 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 // disconnectSSH 断开当前会话。
 func (d *nativeWindow) disconnectSSH(sess *sshSession) {
 	d.cancelSSHWork(sess)
+	sess.userDisconnected = true
+	d.cancelSSHAutoReconnect(sess)
 	if d.sshLive != nil {
 		d.sshLive.disconnect(sess.id)
 	}
@@ -164,6 +166,9 @@ func (d *nativeWindow) reconnectSSH() {
 	}
 	if d.sshLive != nil {
 		// 真实模式：先关闭旧连接，再按已信任流程重连（代次+1）。
+		sess.userDisconnected = false
+		sess.autoReconnectTries = 0
+		d.cancelSSHAutoReconnect(sess)
 		d.cancelSSHWork(sess)
 		d.sshLive.disconnect(sess.id)
 		sess.gen++
@@ -263,6 +268,9 @@ func (d *nativeWindow) closeSSHSession(index int) {
 		return
 	}
 	sess := s.sessions[index]
+	sess.userDisconnected = true
+	d.cancelSSHAutoReconnect(sess)
+	sess.gen++ // 使任何在途自动重连事件失效
 	d.cancelSSHWork(sess)
 	if d.sshLive != nil {
 		d.sshLive.disconnect(sess.id)

@@ -51,12 +51,23 @@ func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err
 		return
 	}
 	d.cancelSSHWork(sess)
-	sess.status = sshDisconnected
+	if sess.userDisconnected {
+		sess.status = sshDisconnected
+		sess.lines = append(sess.lines, sshLine{"连接已关闭。", "muted"})
+		d.invalidate()
+		return
+	}
+	// 意外中断：记录断开原因；设置开启时尝试自动重连（代次隔离旧事件）。
 	if err != nil {
 		sess.lines = append(sess.lines, sshLine{"连接已断开：" + sshErrText(err), "danger"})
 	} else {
-		sess.lines = append(sess.lines, sshLine{"连接已关闭。", "muted"})
+		sess.lines = append(sess.lines, sshLine{"连接已断开。", "danger"})
 	}
+	if d.scheduleSSHAutoReconnect(sess) {
+		d.invalidate()
+		return
+	}
+	sess.status = sshDisconnected
 	d.invalidate()
 }
 

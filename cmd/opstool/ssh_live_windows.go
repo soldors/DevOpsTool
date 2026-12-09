@@ -271,6 +271,8 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			}
 			cur.sshID = string(id)
 			cur.status = sshConnected
+			cur.autoReconnectTries = 0
+			cur.userDisconnected = false
 			cur.lines = append(cur.lines, sshLine{"已连接 " + host.user + "@" + host.host + ":" + host.port + "。", "good"})
 			b.d.invalidate()
 		})
