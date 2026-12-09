@@ -17,23 +17,14 @@ import (
 func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wapi.RECT) {
 	px := d.px
 	ctx = wapi.RECT{}
-	body := r
-	if d.app.api.detailsOpen && !d.app.api.authModal {
-		body.Right = d.apiDetailsRect(r).Left
-	}
-	sideW := px(uiV4SidebarAPI)
-	if body.Right-body.Left < px(900) {
-		sideW = px(uiV4SidebarAPINarrow)
-	}
+	body := d.apiBodyRect(r)
+	sideW := px(d.apiSidebarWidth(body, d.app.api.sidebarWidth))
 	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	rest := body.Right - side.Right
-	gap := px(12)
-	usable := rest - gap*2
-	if usable < px(240) {
-		usable = max(px(240), rest-gap*2)
-	}
+	gap := px(apiColumnGap)
+	usable := max(px(apiRequestMin), rest-gap*2)
 	reqW := int32(float64(usable) * d.apiSplitRatio())
-	reqW = min(max(reqW, px(240)), max(px(240), usable-px(220)))
+	reqW = min(max(reqW, px(apiRequestMin)), max(px(apiRequestMin), usable-px(apiResponseMin)))
 	req = box(side.Right+gap, body.Top, reqW, body.Bottom-body.Top)
 	resp = box(req.Right+gap, body.Top, body.Right-(req.Right+gap), body.Bottom-body.Top)
 	return
@@ -62,6 +53,9 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	}
 	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖（与 SQL 一致）。
 	aaStrokeRoundRect(dc, p, req, d.px(10), pal.Border, 1)
+	sash := box(side.Right, side.Top, req.Left-side.Right, side.Bottom-side.Top)
+	d.paintSQLSplitterHandle(dc, sash, pal, true, d.explorerDragging)
+	d.hits.add(sash, act("api-sidebar-resize", "", 0), "拖动调整 API 集合侧栏宽度")
 	_ = c
 }
 
@@ -201,17 +195,21 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			}
 		}
 	}
-	api.sidebarScrollLimit = max(0, contentHeight-content.Bottom+content.Top)
-	api.sidebarScroll = min(max(0, api.sidebarScroll), api.sidebarScrollLimit)
-	api.sidebarScrollXLimit = max(0, contentWidth-content.Right+content.Left)
-	api.sidebarScrollX = min(max(0, api.sidebarScrollX), api.sidebarScrollXLimit)
 	vScrollW, hScrollH := px(6), px(6)
-	if api.sidebarScrollLimit > 0 {
-		content.Right -= vScrollW
+	viewW, viewH := content.Right-content.Left, content.Bottom-content.Top
+	hasVertical := contentHeight > viewH
+	hasHorizontal := contentWidth > viewW || (hasVertical && contentWidth > viewW-vScrollW)
+	if hasVertical || (hasHorizontal && contentHeight > viewH-hScrollH) {
+		content.Right = max(content.Left, content.Right-vScrollW)
 	}
-	if api.sidebarScrollXLimit > 0 {
-		content.Bottom -= hScrollH
+	if hasHorizontal {
+		content.Bottom = max(content.Top, content.Bottom-hScrollH)
 	}
+	viewW, viewH = content.Right-content.Left, content.Bottom-content.Top
+	api.sidebarScrollLimit = max(0, contentHeight-viewH)
+	api.sidebarScroll = min(max(0, api.sidebarScroll), api.sidebarScrollLimit)
+	api.sidebarScrollXLimit = max(0, contentWidth-viewW)
+	api.sidebarScrollX = min(max(0, api.sidebarScrollX), api.sidebarScrollXLimit)
 	y := viewportTop - api.sidebarScroll
 	clipRestore := func() {}
 	if saved, _, _ := gdiSaveDC.Call(dc); saved != 0 {
@@ -298,24 +296,24 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			y += px(v4ItemRowH)
 		}
 	}
-	// 竖向/横向滚动条（slim，拖拽由 onMouseDown/Move/Up 接管）。
-	if api.sidebarScrollLimit > 0 {
-		track := box(r.Right-px(8), content.Top, px(6), content.Bottom-content.Top)
-		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
-		thumbH := max(px(24), int32(int64(track.Bottom-track.Top)*int64(content.Bottom-content.Top)/int64(content.Bottom-content.Top+api.sidebarScrollLimit)))
-		thumbY := track.Top + int32(int64(track.Bottom-track.Top-thumbH)*int64(api.sidebarScroll)/int64(api.sidebarScrollLimit))
-		aaFillRoundRect(dc, p, box(track.Left, thumbY, px(6), thumbH), px(3), v4SlimThumbColor(pal, d.app.theme.dark, false, d.hoverIn(track)))
-		d.hits.addFocus(track, act("api-side-sb-v", "", 0), "集合树竖向滚动")
-	}
-	if api.sidebarScrollXLimit > 0 {
-		track := box(content.Left, content.Bottom+px(1), content.Right-content.Left, px(6))
-		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
-		thumbW := max(px(24), int32(int64(track.Right-track.Left)*int64(content.Right-content.Left)/int64(content.Right-content.Left+api.sidebarScrollXLimit)))
-		thumbX := track.Left + int32(int64(track.Right-track.Left-thumbW)*int64(api.sidebarScrollX)/int64(api.sidebarScrollXLimit))
-		aaFillRoundRect(dc, p, box(thumbX, track.Top, thumbW, px(6)), px(3), v4SlimThumbColor(pal, d.app.theme.dark, false, d.hoverIn(track)))
-		d.hits.addFocus(track, act("api-side-sb-h", "", 0), "集合树横向滚动")
-	}
 	clipRestore()
+	// 滚动条位于树视口之外，必须恢复列表裁剪后再绘制。
+	if api.sidebarScrollLimit > 0 && viewH > 0 {
+		track := box(r.Right-px(8), content.Top, vScrollW, viewH)
+		offset, length := calcSlimThumb(int64(viewH), int64(contentHeight), int64(api.sidebarScroll), int64(viewH), int64(px(24)))
+		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
+		aaFillRoundRect(dc, p, box(track.Left, track.Top+int32(offset), vScrollW, int32(length)), px(3),
+			v4SlimThumbColor(pal, d.app.theme.dark, api.apiScrollDrag == 1, d.hoverIn(track)))
+		d.hits.addFocus(track, act("api-side-sb-v", "", int(viewH-int32(length))), "集合树竖向滚动")
+	}
+	if api.sidebarScrollXLimit > 0 && viewW > 0 {
+		track := box(content.Left, content.Bottom+px(1), viewW, hScrollH)
+		offset, length := calcSlimThumb(int64(viewW), int64(contentWidth), int64(api.sidebarScrollX), int64(viewW), int64(px(24)))
+		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
+		aaFillRoundRect(dc, p, box(track.Left+int32(offset), track.Top, int32(length), hScrollH), px(3),
+			v4SlimThumbColor(pal, d.app.theme.dark, api.apiScrollDrag == 2, d.hoverIn(track)))
+		d.hits.addFocus(track, act("api-side-sb-h", "", int(viewW-int32(length))), "集合树横向滚动")
+	}
 	if api.apiHoverName != "" && d.app.module == moduleAPI {
 		tip := box(min(api.apiHoverRect.Left, r.Right-px(220)), min(api.apiHoverRect.Top, r.Bottom-px(26)), min(px(210), r.Right-r.Left-px(16)), px(22))
 		p.roundRect(dc, tip, px(4), pal.Surface)
@@ -324,6 +322,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	}
 	d.paintAPISidebarTabs(dc, r)
 }
+
 // paintAPIHistoryTab 绘制「历史」页签：本次会话发送过的请求（状态点 + 状态码 + 耗时）。
 // 只保留脱敏摘要，不回显正文与认证；点击载入到当前请求视图。
 func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4Palette) {

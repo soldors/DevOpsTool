@@ -9,12 +9,13 @@ import (
 )
 
 type uiConfig struct {
-	SidebarWidth  int32                          `json:"sidebarWidth"`
-	Favorites     []string                       `json:"favorites"`
-	LeftCollapsed bool                           `json:"leftCollapsed"`
-	DrawerOpen    bool                           `json:"drawerOpen"`
-	DrawerWidth   int32                          `json:"drawerWidth"`
-	Procedures    map[string]procedurePreference `json:"procedures,omitempty"`
+	SidebarWidth    int32                          `json:"sidebarWidth"`
+	APISidebarWidth int32                          `json:"apiSidebarWidth,omitempty"`
+	Favorites       []string                       `json:"favorites"`
+	LeftCollapsed   bool                           `json:"leftCollapsed"`
+	DrawerOpen      bool                           `json:"drawerOpen"`
+	DrawerWidth     int32                          `json:"drawerWidth"`
+	Procedures      map[string]procedurePreference `json:"procedures,omitempty"`
 }
 
 func loadUIConfig(d *nativeWindow) {
@@ -36,6 +37,9 @@ func loadUIConfig(d *nativeWindow) {
 	// 只恢复合理区间内的宽度（200~360 逻辑像素）；过宽的历史值回退到默认 268。
 	if cfg.SidebarWidth >= 200 && cfg.SidebarWidth <= 360 {
 		d.explorerWidth = cfg.SidebarWidth
+	}
+	if cfg.APISidebarWidth >= uiV4SidebarAPINarrow && cfg.APISidebarWidth <= apiSidebarMax {
+		d.app.api.sidebarWidth = cfg.APISidebarWidth
 	}
 	d.explorerCollapsed = cfg.LeftCollapsed
 	d.procedurePrefs = cfg.Procedures
@@ -60,7 +64,7 @@ func (d *nativeWindow) saveUIConfig() {
 	if path == "" {
 		return
 	}
-	cfg := uiConfig{SidebarWidth: d.explorerWidth, LeftCollapsed: d.explorerCollapsed,
+	cfg := uiConfig{SidebarWidth: d.explorerWidth, APISidebarWidth: d.app.api.sidebarWidth, LeftCollapsed: d.explorerCollapsed,
 		DrawerOpen: false, DrawerWidth: d.app.drawerWidth, Procedures: d.procedurePrefs}
 	for id := range d.uiFav {
 		cfg.Favorites = append(cfg.Favorites, id)

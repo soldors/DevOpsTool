@@ -596,6 +596,7 @@ type apiState struct {
 	apiSplitRatio       float64
 	apiSplitDrag        bool
 	apiSplitCapture     bool
+	sidebarWidth        int32
 	sidebarTab          int
 	sidebarScrollX      int32
 	sidebarScrollXLimit int32
@@ -609,6 +610,7 @@ type apiState struct {
 	apiScrollDrag       int
 	apiScrollStart      int32
 	apiScrollBase       int32
+	apiScrollTravel     int32
 	apiScrollPressed    bool
 	runID               uint64
 	sendRunID           uint64

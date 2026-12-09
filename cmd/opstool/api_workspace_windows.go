@@ -18,7 +18,51 @@ const (
 	apiTabHeight    = 36
 	apiHeaderHeight = 44
 	apiSideTabsH    = 34
+	apiSidebarMax   = 420
+	apiRequestMin   = 240
+	apiResponseMin  = 220
+	apiColumnGap    = 12
 )
+
+func (d *nativeWindow) apiBodyRect(r wapi.RECT) wapi.RECT {
+	if d.app.api.detailsOpen && !d.app.api.authModal {
+		r.Right = d.apiDetailsRect(r).Left
+	}
+	return r
+}
+
+func (d *nativeWindow) apiSidebarWidth(body wapi.RECT, preferred int32) int32 {
+	width := d.unpx(body.Right - body.Left)
+	fallback := int32(uiV4SidebarAPI)
+	if width < 900 {
+		fallback = uiV4SidebarAPINarrow
+	}
+	if preferred == 0 {
+		return fallback
+	}
+	maxWidth := min(apiSidebarMax, max(fallback, width-2*apiColumnGap-apiRequestMin-apiResponseMin))
+	return min(max(preferred, uiV4SidebarAPINarrow), maxWidth)
+}
+
+func (d *nativeWindow) moveAPISidebarScroll(x, y int32) bool {
+	a := &d.app.api
+	var pointer, limit int32
+	var scroll *int32
+	switch a.apiScrollDrag {
+	case 1:
+		pointer, limit, scroll = y, a.sidebarScrollLimit, &a.sidebarScroll
+	case 2:
+		pointer, limit, scroll = x, a.sidebarScrollXLimit, &a.sidebarScrollX
+	default:
+		return false
+	}
+	if a.apiScrollTravel > 0 {
+		delta := int64(pointer-a.apiScrollStart) * int64(limit) / int64(a.apiScrollTravel)
+		*scroll = int32(min(max(0, int64(a.apiScrollBase)+delta), int64(limit)))
+		d.invalidate()
+	}
+	return true
+}
 
 func (d *nativeWindow) apiSplitRatio() float64 {
 	r := d.app.api.apiSplitRatio
@@ -223,7 +267,7 @@ func apiCursorID(kind string) uintptr {
 	switch kind {
 	case "api-url", "api-sidebar-search", "api-body", "api-hkey", "api-hval", "api-pkey", "api-pval", "api-resp-find":
 		return 32513 // IDC_IBEAM
-	case "api-splitter":
+	case "api-splitter", "api-sidebar-resize":
 		return 32644 // IDC_SIZEWE
 	case "api-method", "api-env", "api-env-menu", "api-auth", "api-send", "api-cancel",
 		"api-req-save", "api-coll", "api-req", "api-request-tab", "api-request-tab-close",
@@ -247,6 +291,9 @@ func (d *nativeWindow) applyCursorAtCursor() {
 	kind := ""
 	if h, ok := d.hits.at(pt.X, pt.Y); ok {
 		kind = h.action.kind
+	}
+	if d.explorerDragging {
+		kind = "api-sidebar-resize"
 	}
 	if cur, _, _ := loadCursor.Call(0, apiCursorID(kind)); cur != 0 {
 		setCursorNative.Call(cur)

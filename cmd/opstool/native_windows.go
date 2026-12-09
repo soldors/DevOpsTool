@@ -1089,8 +1089,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wmCaptureChanged:
 		d.endExplorerScrollDrag(false)
 		d.pressedResultAction = action{}
-		if d.explorerDragging {
-			d.explorerDragging = false
+		if d.app.module == moduleAPI && d.explorerDragging {
+			d.explorerScrollPressed = true
+		}
+		d.endExplorerResize(false)
+		if d.app.api.apiScrollDrag == 1 || d.app.api.apiScrollDrag == 2 {
+			d.app.api.apiScrollDrag = 0
 			d.invalidate()
 		}
 		d.captionPressed = ""
@@ -1108,6 +1112,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.endSplitDrag()
 		return 0
 	case 0x001F: // WM_CANCELMODE
+		d.endExplorerResize(true)
 		d.endExplorerScrollDrag(true)
 		d.endGridDrag()
 	case 0x0204: // WM_RBUTTONDOWN

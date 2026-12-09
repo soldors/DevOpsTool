@@ -175,14 +175,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		d.apiSplitterDragTo(x, d.layout.client)
 		return
 	}
-	if d.app.api.apiScrollDrag == 1 {
-		d.app.api.sidebarScroll = max(0, min(d.app.api.sidebarScrollLimit, d.app.api.apiScrollBase+(y-d.app.api.apiScrollStart)))
-		d.invalidate()
-		return
-	}
-	if d.app.api.apiScrollDrag == 2 {
-		d.app.api.sidebarScrollX = max(0, min(d.app.api.sidebarScrollXLimit, d.app.api.apiScrollBase+(x-d.app.api.apiScrollStart)))
-		d.invalidate()
+	if d.moveAPISidebarScroll(x, y) {
 		return
 	}
 	if d.app.api.apiScrollDrag == 3 {
@@ -286,7 +279,14 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		return
 	}
 	if d.explorerDragging {
-		d.resizeExplorer(d.unpx(x + d.explorerDragInset))
+		width := d.unpx(x + d.explorerDragInset)
+		if d.app.module == moduleAPI {
+			body := d.apiBodyRect(d.layout.workArea)
+			d.app.api.sidebarWidth = d.apiSidebarWidth(body, max(width, uiV4SidebarAPINarrow))
+			d.invalidate()
+		} else {
+			d.resizeExplorer(width)
+		}
 		return
 	}
 	if d.dragSplit {
@@ -319,6 +319,7 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	d.finishGridCellInput(true)
 	d.endExplorerScrollDrag(true)
 	d.explorerScrollPressed = false
+	d.app.api.apiScrollPressed = false
 	d.explorerDoubleClick = false
 	// 新的一次按下开始新的手势：上一次捕获丢失留下的抬起抑制不能影响本次点击。
 	d.gridReleaseSuppress = false
@@ -368,9 +369,18 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.invalidate()
 		return
 	}
+	if ok && r.action.kind == "api-sidebar-resize" && d.app.module == moduleAPI && !d.app.api.authModal {
+		_, side, _, _ := d.apiLayout(d.layout.workArea)
+		d.explorerDragInset = side.Right - side.Left - x
+		d.explorerDragging = true
+		setCapture.Call(d.hwnd)
+		d.invalidate()
+		return
+	}
 	if ok && (r.action.kind == "api-side-sb-v" || r.action.kind == "api-side-sb-h") {
 		a := &d.app.api
 		a.apiScrollPressed = true
+		a.apiScrollTravel = int32(r.action.n)
 		if r.action.kind == "api-side-sb-v" {
 			a.apiScrollDrag = 1
 			a.apiScrollStart, a.apiScrollBase = y, a.sidebarScroll
@@ -505,9 +515,14 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		return
 	}
 	if d.app.api.apiScrollPressed || d.app.api.apiScrollDrag != 0 {
+		wasDragging := d.app.api.apiScrollDrag != 0
+		d.moveAPISidebarScroll(msgX(lParam), msgY(lParam))
 		d.app.api.apiScrollPressed = false
 		d.app.api.apiScrollDrag = 0
-		releaseCapture.Call()
+		if wasDragging {
+			releaseCapture.Call()
+		}
+		d.invalidate()
 		return
 	}
 	if d.explorerScrollPressed {
@@ -562,9 +577,7 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 		return
 	}
 	if d.explorerDragging {
-		d.explorerDragging = false
-		releaseCapture.Call()
-		d.invalidate()
+		d.endExplorerResize(true)
 		return
 	}
 	if d.dragSplit {
@@ -589,6 +602,20 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 			d.dispatch(r.action)
 		}
 	}
+}
+
+func (d *nativeWindow) endExplorerResize(release bool) {
+	if !d.explorerDragging {
+		return
+	}
+	d.explorerDragging = false
+	if release {
+		releaseCapture.Call()
+	}
+	if d.app.module == moduleAPI {
+		d.saveUIConfig()
+	}
+	d.invalidate()
 }
 
 // endSplitDrag 结束分栏拖动并释放鼠标捕获（幂等，供鼠标抬起与失去捕获复用）。

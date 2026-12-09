@@ -301,6 +301,94 @@ func TestV41SplitterDragChangesRequestWidth(t *testing.T) {
 	}
 }
 
+func TestV41APISidebarResize(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	d := apiUXWindow(t)
+	d.layout = d.computeLayout(box(0, 0, 1200, 800))
+	area := d.layout.workArea
+	d.paintAPI(0, area)
+	_, before, _, _ := d.apiLayout(area)
+	var sash wapi.RECT
+	for _, hit := range d.hits.regions {
+		if hit.action.kind == "api-sidebar-resize" {
+			sash = hit.rect
+			break
+		}
+	}
+	if sash == (wapi.RECT{}) {
+		t.Fatal("API sidebar resize hit missing")
+	}
+	x, y := (sash.Left+sash.Right)/2, (sash.Top+sash.Bottom)/2
+	d.onMouseDown(packPoint(x, y))
+	d.onMouseMove(packPoint(x+90, y))
+	d.onMouseUp(packPoint(x+90, y))
+	_, after, _, _ := d.apiLayout(area)
+	if after.Right-before.Right != 90 || d.explorerDragging {
+		t.Fatalf("sidebar width did not follow the mouse: %d -> %d", before.Right, after.Right)
+	}
+	reopened := apiUXWindow(t)
+	loadUIConfig(reopened)
+	_, restored, _, _ := reopened.apiLayout(area)
+	if restored != after {
+		t.Fatalf("reopened sidebar = %+v, want %+v", restored, after)
+	}
+	reopened.app.api.detailsOpen = true
+	_, compact, req, resp := reopened.apiLayout(v5WorkArea(1000, 800))
+	if compact.Right >= restored.Right || req.Right-req.Left < d.px(apiRequestMin) ||
+		resp.Right-resp.Left < d.px(apiResponseMin) {
+		t.Fatalf("sidebar did not leave room for the request and response: side=%+v req=%+v resp=%+v", compact, req, resp)
+	}
+}
+
+func TestV41APISidebarScrollbarsPaintAndReachEnd(t *testing.T) {
+	d := apiUXWindow(t)
+	d.app.api.collections = nil
+	for i := 0; i < 36; i++ {
+		d.app.api.collections = append(d.app.api.collections, apiCollection{
+			id: itoa(i), name: strings.Repeat("Long collection name ", 16) + itoa(i),
+		})
+	}
+	d.app.api.activeColl = 0
+	const edge int32 = 1000
+	_, side, _, _ := d.apiLayout(v5WorkArea(edge, 650))
+	surface, pixels, ok := newIconBitmap(0, edge)
+	if !ok {
+		t.Fatal("create API sidebar paint surface")
+	}
+	defer surface.release()
+	d.paintAPISidebar(surface.dc, side)
+	flushIconGDI.Call()
+	var scrollbars int
+	for _, hit := range d.hits.regions {
+		track := hit.rect
+		x, y := track.Left+d.px(8), (track.Top+track.Bottom)/2
+		endX, endY := track.Right, y
+		scroll, limit := &d.app.api.sidebarScrollX, d.app.api.sidebarScrollXLimit
+		switch hit.action.kind {
+		case "api-side-sb-v":
+			x, y = (track.Left+track.Right)/2, track.Top+d.px(8)
+			endX, endY = x, track.Bottom
+			scroll, limit = &d.app.api.sidebarScroll, d.app.api.sidebarScrollLimit
+		case "api-side-sb-h":
+		default:
+			continue
+		}
+		scrollbars++
+		if got, want := pixels[y*edge+x]&0xffffff, v4SlimThumbColor(d.v4Panel(), d.app.theme.dark, false, false); got != want {
+			t.Errorf("%s thumb pixel=%06x, want %06x", hit.action.kind, got, want)
+		}
+		d.onMouseDown(packPoint(x, y))
+		d.onMouseMove(packPoint(endX, endY))
+		d.onMouseUp(packPoint(endX, endY))
+		if *scroll != limit || limit == 0 {
+			t.Errorf("%s stopped at %d, want %d", hit.action.kind, *scroll, limit)
+		}
+	}
+	if scrollbars != 2 || d.app.api.activeColl != 0 {
+		t.Fatalf("scrollbar hits=%d, selected collection=%d", scrollbars, d.app.api.activeColl)
+	}
+}
+
 func TestV41SidebarScrollbarDoesNotSelectRow(t *testing.T) {
 	d := apiUXWindow(t)
 	for i := 0; i < 30; i++ {
