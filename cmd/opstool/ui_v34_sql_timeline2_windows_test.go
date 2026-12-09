@@ -118,6 +118,10 @@ func TestV34TargetProdReadonly(t *testing.T) {
 	if !strings.Contains(got, "只读") || !strings.Contains(got, "生产") || !strings.Contains(got, "abcdef12") {
 		t.Fatalf("target=%q", got)
 	}
+	d.app.settings.ReadOnlyPolicy = ReadOnlyProtectionOff
+	if got := v34FrozenTarget(d, s); strings.Contains(got, "只读") || !strings.Contains(got, "生产") {
+		t.Fatalf("target with application protection off=%q", got)
+	}
 }
 
 // D3907: 测试只读目标不显示生产标记。

@@ -199,9 +199,36 @@ func TestLiveLocalDBReadOnlyBoundariesAndCredentialRotation(t *testing.T) {
 		t.Fatalf("credential rotation did not retire only the old identity pool: %+v", stats)
 	}
 
+	// The writer can use the writable route, and the reader still needs SQL Server permission.
+	updateSQL := "UPDATE [dbo].[items] SET [label] = N'updated' WHERE [id] = 1"
+	writable := writerTarget
+	writable.ReadOnly = false
+	snap, err := adapter.RunQueryWithProgress(ctx, writable, rotatedSecrets, updateSQL, 10, nil)
+	if err != nil || snap == nil || snap.Permission == core.PermissionReadOnly || snap.ReadRows != 0 {
+		t.Fatalf("unprotected writer UPDATE failed: snapshot=%+v err=%v", snap, err)
+	}
+	dsn, err := ConnString(writable, rotatedSecrets)
+	if err != nil || !strings.Contains(dsn, "ApplicationIntent=ReadWrite") {
+		t.Fatal("unprotected writer did not use read-write intent")
+	}
+	readonlyKey, _ := poolKey(writerTarget, rotatedSecrets)
+	writableKey, _ := poolKey(writable, rotatedSecrets)
+	if readonlyKey == writableKey {
+		t.Fatal("read-only and read-write intent shared a connection pool")
+	}
+	readerUnprotected := readerTarget
+	readerUnprotected.ReadOnly = false
+	if _, err := adapter.RunQuery(ctx, readerUnprotected, readerSecrets, updateSQL, 10); !core.IsKind(err, core.ErrPermission) || sqlServerErrorNumber(err) != 229 {
+		t.Fatalf("database must still reject unprotected reader: number=%d err=%v", sqlServerErrorNumber(err), err)
+	}
+	verified, err := adapter.RunQuery(ctx, readerTarget, readerSecrets, selectSQL, 10)
+	if err != nil || len(verified.Rows) != 1 || verified.Rows[0][1].Text != "updated" {
+		t.Fatalf("writer UPDATE was not persisted: snapshot=%+v err=%v", verified, err)
+	}
+
 	adapter.Close()
 	if stats := poolSnapshot(); stats.Count != 0 || stats.Open != 0 || stats.Idle != 0 || stats.InUse != 0 {
 		t.Fatalf("isolated authorization pools after close: %+v", stats)
 	}
-	t.Logf("LocalDB %s: client guard, minimal role 229, writable-role rollback, independent identities and live password rotation passed", fixture.name)
+	t.Log("SQL Server: client guard, unprotected writer UPDATE, server permission 229, separated connection intents and credential rotation passed")
 }

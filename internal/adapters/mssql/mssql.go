@@ -1,4 +1,4 @@
-// Package mssql provides SQL Server catalog exploration, read-only queries and transactional imports.
+// Package mssql provides SQL Server catalog exploration, queries and transactional imports.
 // Import executes only structured plan DDL/DML on explicitly writable targets; it does not change server configuration or authorization.
 //
 // Protocol: TCP by default; np:\\.\pipe\... or \\.\pipe\... uses named pipes.
@@ -42,6 +42,7 @@ type connectionSpec struct {
 	server, database, user, password string
 	encrypt, trust                   string
 	integrated                       bool
+	readOnly                         bool
 }
 
 func resolveConnectionSpec(t core.Target, s core.Secrets) (connectionSpec, error) {
@@ -80,7 +81,7 @@ func resolveConnectionSpec(t core.Target, s core.Secrets) (connectionSpec, error
 	}
 	encrypt, trust := tlsOptions(t.TLSMode)
 	return connectionSpec{server: server, database: database, user: user, password: password,
-		encrypt: encrypt, trust: trust, integrated: integrated}, nil
+		encrypt: encrypt, trust: trust, integrated: integrated, readOnly: t.ReadOnly}, nil
 }
 
 func (c connectionSpec) dsn() string {
@@ -88,8 +89,15 @@ func (c connectionSpec) dsn() string {
 	if !c.integrated {
 		auth = "user id=" + quoteConnValue(c.user) + ";password=" + quoteConnValue(c.password) + ";"
 	}
-	return fmt.Sprintf("server=%s;%sdatabase=%s;encrypt=%s;TrustServerCertificate=%s;dial timeout=8;app name=OpsTool;ApplicationIntent=ReadOnly",
-		quoteConnValue(c.server), auth, quoteConnValue(c.database), c.encrypt, c.trust)
+	return fmt.Sprintf("server=%s;%sdatabase=%s;encrypt=%s;TrustServerCertificate=%s;dial timeout=8;app name=OpsTool;ApplicationIntent=%s",
+		quoteConnValue(c.server), auth, quoteConnValue(c.database), c.encrypt, c.trust, c.applicationIntent())
+}
+
+func (c connectionSpec) applicationIntent() string {
+	if c.readOnly {
+		return "ReadOnly"
+	}
+	return "ReadWrite"
 }
 
 // ConnString 由目标与凭据构造 go-mssqldb 连接串；凭据只进入连接串，不进日志。

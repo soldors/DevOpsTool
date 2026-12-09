@@ -81,7 +81,8 @@ func IsKind(err error, kind ErrorKind) bool {
 
 // 便于 errors.Is 判断的哨兵。
 var (
-	ErrCtxCanceled    = errors.New("context canceled")
-	ErrCtxDeadline    = errors.New("context deadline exceeded")
-	ErrAlreadyRunning = errors.New("another run is already active")
+	ErrCtxCanceled        = errors.New("context canceled")
+	ErrCtxDeadline        = errors.New("context deadline exceeded")
+	ErrAlreadyRunning     = errors.New("another run is already active")
+	ErrReadOnlyProtection = errors.New("application read-only protection")
 )

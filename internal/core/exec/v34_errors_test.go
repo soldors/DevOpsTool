@@ -16,7 +16,7 @@ func TestC3656DiagnosticErrorSummaries(t *testing.T) {
 		{"C3656_domain", core.ErrAddress, "无法连接数据库，请检查地址与网络"},
 		{"C3657_tls", core.ErrTLS, "TLS 或证书校验失败"},
 		{"C3658_auth", core.ErrAuth, "数据库认证失败"},
-		{"C3659_permission", core.ErrPermission, "数据库拒绝本次只读操作"},
+		{"C3659_permission", core.ErrPermission, "数据库拒绝本次操作，请检查账号权限"},
 		{"C3660_sql", core.ErrInvalid, "执行请求或 SQL 无效"},
 	}
 	for _, tc := range cases {
@@ -37,6 +37,14 @@ func TestC3656DiagnosticErrorSummaries(t *testing.T) {
 				t.Fatalf("terminal error=%+v", terminal.Err)
 			}
 		})
+	}
+}
+
+func TestDiagnosticDistinguishesApplicationReadOnlyProtection(t *testing.T) {
+	err := core.NewError(core.ErrPermission, "mssql.run", "synthetic statement text", core.ErrReadOnlyProtection)
+	diag := (&Service{}).diagnostic(&activeRun{}, StageCompleted, 0, false, err)
+	if diag.ErrorKind != core.ErrPermission || diag.Message != "应用只读保护已拦截本次操作" {
+		t.Fatalf("unexpected application read-only diagnostic: %+v", diag)
 	}
 }
 

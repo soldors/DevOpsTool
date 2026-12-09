@@ -22,6 +22,7 @@ const (
 
 type poolIdentity struct {
 	endpoint, database, tls, authMode, principal, credential string
+	intent                                                   string
 }
 
 type poolEntry struct {
@@ -57,7 +58,7 @@ func poolKey(t core.Target, s core.Secrets) (string, error) {
 func identityFor(spec connectionSpec) poolIdentity {
 	identity := poolIdentity{endpoint: strings.ToLower(spec.server), database: spec.database,
 		tls: spec.encrypt + "/" + spec.trust, authMode: "sql", principal: spec.user,
-		credential: hashParts("sql-password", spec.password)}
+		credential: hashParts("sql-password", spec.password), intent: spec.applicationIntent()}
 	if spec.integrated {
 		identity.authMode = "windows-integrated"
 		identity.principal = windowsPrincipal()
@@ -78,7 +79,7 @@ func windowsPrincipal() string {
 }
 
 func identityKey(identity poolIdentity) string {
-	return hashParts(identity.endpoint, identity.database, identity.tls, identity.authMode, identity.principal, identity.credential)
+	return hashParts(identity.endpoint, identity.database, identity.tls, identity.authMode, identity.principal, identity.credential, identity.intent)
 }
 
 func hashParts(parts ...string) string {

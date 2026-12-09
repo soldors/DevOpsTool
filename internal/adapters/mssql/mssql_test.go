@@ -20,7 +20,7 @@ import (
 )
 
 func TestConnStringTCPAndDefaults(t *testing.T) {
-	target := core.Target{Host: "127.0.0.1", Port: 0, Database: "master", ConnectUser: "test"}
+	target := core.Target{Host: "127.0.0.1", Port: 0, Database: "master", ConnectUser: "test", ReadOnly: true}
 	password := ` p@ss";encrypt=disable `
 	dsn, err := ConnString(target, core.Secrets{"password": password})
 	if err != nil {

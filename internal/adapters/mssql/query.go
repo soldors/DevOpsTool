@@ -1,6 +1,6 @@
 package mssql
 
-// query.go · SQL Server 只读查询执行（纯 Go go-mssqldb）。
+// query.go · SQL Server 查询执行（纯 Go go-mssqldb）。
 //
 // 连接池按规范化 endpoint/database/TLS/认证身份指纹复用；凭据只以不可逆版本参与键，绝不写入日志。
 
@@ -27,7 +27,7 @@ const (
 	planCleanupTimeout = 5 * time.Second
 )
 
-// RunQuery 实现 core.QueryRunner：只读执行、行数上限与类型格式化。
+// RunQuery 实现 core.QueryRunner：按目标策略执行，限制结果行数并格式化数据。
 func (a *Adapter) RunQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int) (*core.ResultSnapshot, error) {
 	return a.runQuery(ctx, t, s, sqlText, limit, nil)
 }
@@ -42,8 +42,10 @@ func (a *Adapter) RunQueryWithProgress(ctx context.Context, t core.Target, s cor
 }
 
 func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, sqlText string, limit int, onFirstRow func()) (*core.ResultSnapshot, error) {
-	if err := sqltext.ValidateReadOnly(sqlText); err != nil {
-		return nil, core.NewError(core.ErrPermission, "mssql.run", err.Error(), nil)
+	if t.ReadOnly {
+		if err := sqltext.ValidateReadOnly(sqlText); err != nil {
+			return nil, core.NewError(core.ErrPermission, "mssql.run", err.Error(), core.ErrReadOnlyProtection)
+		}
 	}
 	if limit <= 0 {
 		limit = core.PreviewRowLimit
@@ -53,7 +55,8 @@ func (a *Adapter) runQuery(ctx context.Context, t core.Target, s core.Secrets, s
 	}
 	for attempt := 0; attempt < 2; attempt++ {
 		snapshot, stale, err := a.runQueryOnce(ctx, t, s, sqlText, limit, onFirstRow)
-		if !stale || attempt == 1 || ctx.Err() != nil {
+		// On a writable connection a lost response can follow a committed write.
+		if !t.ReadOnly || !stale || attempt == 1 || ctx.Err() != nil {
 			return snapshot, err
 		}
 	}
@@ -97,7 +100,11 @@ func (a *Adapter) runQueryOnce(ctx context.Context, t core.Target, s core.Secret
 	if byteCount > core.TextQueryByteLimit {
 		return nil, false, core.NewError(core.ErrInvalid, "mssql.result", "结果列名总字节数超出文本查询快照预算", nil)
 	}
-	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Columns: columns, Permission: core.PermissionReadOnly}
+	permission := core.PermissionUnknown
+	if t.ReadOnly {
+		permission = core.PermissionReadOnly
+	}
+	snap := &core.ResultSnapshot{Target: t, SQL: sqlText, Columns: columns, Permission: permission}
 	snap.Rows = make([]core.Row, 0, min(limit, 256))
 	raw := make([]any, len(cols))
 	pointers := make([]any, len(cols))
