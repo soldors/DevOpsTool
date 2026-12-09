@@ -229,7 +229,8 @@ func apiCursorID(kind string) uintptr {
 		"api-req-save", "api-coll", "api-req", "api-request-tab", "api-request-tab-close",
 		"api-sidebar-tab", "api-coll-new", "api-req-new", "api-side-sb-v", "api-side-sb-h",
 		"api-resp-format", "api-resp-copy", "api-resp-export", "api-details", "api-body-format",
-		"api-body-lineno", "api-body-wrap", "api-resp-lineno", "api-resp-wrap":
+		"api-body-lineno", "api-body-wrap", "api-resp-lineno", "api-resp-wrap",
+		"api-curl-copy", "api-timeout", "api-history-pick":
 		return 32649 // IDC_HAND
 	}
 	return 32512 // IDC_ARROW
@@ -314,23 +315,25 @@ func (d *nativeWindow) wsEnvironCapsule(dc uintptr, r wapi.RECT, name string, ho
 	if r.Right <= r.Left {
 		return
 	}
-	p, c, px := d.painter, d.painter.col(), d.px
-	bg := c.Raised
+	p, px := d.painter, d.px
+	pal := d.ws()
+	bg := pal.Surface3
 	if hover {
-		bg = c.Hover
+		bg = pal.Surface4
 	}
 	p.roundRect(dc, r, px(6), bg)
-	p.roundFrame(dc, r, px(6), c.Border, 1)
-	p.dot(dc, r.Left+px(12), (r.Top+r.Bottom)/2, px(3), c.Success)
-	p.textLeft(dc, box(r.Left+px(20), r.Top, r.Right-r.Left-px(24), r.Bottom-r.Top), p.status, c.Text, name)
+	p.roundFrame(dc, r, px(6), pal.Border, 1)
+	aaCircleFill(dc, r.Left+px(12), (r.Top+r.Bottom)/2, px(3), pal.Green)
+	p.textLeft(dc, box(r.Left+px(20), r.Top, r.Right-r.Left-px(24), r.Bottom-r.Top), p.status, pal.Text, name)
 }
 
 // paintAPIRequestTabs 绘制请求标签栏、脏点、关闭与右侧新建入口。
 func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	pal := d.ws()
 	a := &d.app.api
-	p.fillRect(dc, r, c.Raised)
-	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
+	p.fillRect(dc, r, pal.Surface2)
+	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 	newLabel := "+ 新建请求"
 	newW := textWidth(dc, p.bodyStrong, newLabel) + px(24)
 	newR := box(r.Right-px(10)-newW, r.Top+px(6), newW, r.Bottom-r.Top-px(12))
@@ -356,29 +359,29 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 		tr := box(x, r.Top+px(5), tw, r.Bottom-r.Top-px(10))
 		active := i == a.activeTabIndex
 		if active {
-			p.roundRect(dc, tr, px(6), c.Panel)
-			p.hLine(dc, tr.Left+px(8), tr.Bottom-px(1), tr.Right-tr.Left-px(16), c.Accent)
+			p.roundRect(dc, tr, px(6), pal.Surface)
+			p.hLine(dc, tr.Left+px(8), tr.Bottom-px(1), tr.Right-tr.Left-px(16), pal.Accent)
 		} else if d.hoverIn(tr) {
-			p.roundRect(dc, tr, px(6), c.Hover)
+			p.roundRect(dc, tr, px(6), pal.Surface3)
 		}
-		ink := c.Muted
+		ink := pal.Text2
 		if active {
-			ink = c.Text
+			ink = pal.Text
 		}
-		p.textLeft(dc, box(tr.Left+px(9), tr.Top, tr.Right-tr.Left-px(26), tr.Bottom-tr.Top), p.body, ink, title)
+		d.v4TextLeft(dc, box(tr.Left+px(9), tr.Top, tr.Right-tr.Left-px(26), tr.Bottom-tr.Top), p.body, ink, title)
 		if dirty {
-			p.dot(dc, tr.Right-px(18), (tr.Top+tr.Bottom)/2, px(2), c.Warning)
+			aaCircleFill(dc, tr.Right-px(18), (tr.Top+tr.Bottom)/2, px(2), c.Warning)
 		}
 		d.hits.addFocus(tr, act("api-request-tab", "", i), title)
 		closeR := box(tr.Right-px(22), tr.Top+px(4), px(20), px(20))
 		if active || d.hoverIn(tr) {
-			p.textCenter(dc, closeR, p.status, c.Muted, "×")
+			p.textCenter(dc, closeR, p.status, pal.Text3, "×")
 			d.hits.addFocus(closeR, act("api-request-tab-close", "", i), "关闭 "+title)
 		}
 		x += tw + px(2)
 	}
 	if len(a.openTabs) == 0 {
-		p.textLeft(dc, box(r.Left+px(14), r.Top, tabsRight-r.Left-px(14), r.Bottom-r.Top), p.body, c.Muted, "未打开请求")
+		p.textLeft(dc, box(r.Left+px(14), r.Top, tabsRight-r.Left-px(14), r.Bottom-r.Top), p.body, pal.Text3, "未打开请求")
 	}
 	drawSecondaryButton(dc, p, c, newR, "新建请求", true, d.hoverIn(newR))
 	d.hits.addFocus(newR, act("api-request-tab-new", "", 0), "新建请求")
@@ -411,36 +414,37 @@ func apiIconButton(d *nativeWindow, dc uintptr, c colorToken, r wapi.RECT, draw 
 }
 
 // paintAPISidebarSearch 复用 SQL 搜索框的圆角、边框、高度与左右内边距。
-func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, c colorToken) {
+func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palette) {
 	if r.Right <= r.Left || r.Bottom <= r.Top {
 		return
 	}
 	p, px := d.painter, d.px
-	aaFillRoundRect(dc, p, r, px(7), c.Raised)
-	aaStrokeRoundRect(dc, p, r, px(7), c.BorderStrong, px(1))
+	aaFillRoundRect(dc, p, r, px(7), pal.Surface3)
+	aaStrokeRoundRect(dc, p, r, px(7), pal.BorderStrong, px(1))
 	iconR := box(r.Left+px(9), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
-	v4SearchIcon(dc, iconR, c.Muted)
+	v4SearchIcon(dc, iconR, pal.Text3)
 	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
 	text := d.app.api.sidebarSearch
 	if text == "" {
-		p.textLeft(dc, textR, p.status, c.Text3, "筛选集合 / 请求…")
+		p.textLeft(dc, textR, p.status, pal.Text3, "筛选集合 / 请求…")
 	} else {
-		p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, text, textR.Right-textR.Left))
+		p.textLeft(dc, textR, p.status, pal.Text, objectSearchVisibleTail(dc, p.status, text, textR.Right-textR.Left))
 	}
 }
 
 func (d *nativeWindow) paintAPISidebarTabs(dc uintptr, side wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	p, px := d.painter, d.px
+	pal := d.v4Panel()
 	tabbar := box(side.Left, side.Bottom-px(v4TabbarPadV*2+v4TabBtnH), side.Right-side.Left, px(v4TabbarPadV*2+v4TabBtnH))
-	p.fillRect(dc, tabbar, c.Raised)
-	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, c.Border)
+	p.fillRect(dc, tabbar, pal.Surface2)
+	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)
 	labels := []string{"集合", "历史", "环境"}
 	for i, label := range labels {
 		r := d.v4TabRect(side, i)
 		active := d.app.api.sidebarTab == i
-		fill, border, fg := c.Panel, c.BorderStrong, c.Muted
+		fill, border, fg := pal.Surface, pal.BorderStrong, pal.Text2
 		if active {
-			fill, border, fg = c.AccentSoft, blendColor(c.AccentSoft, c.Accent, 0.35), c.Accent
+			fill, border, fg = pal.AccentSoft, blendColor(pal.AccentSoft, pal.Accent, 0.35), pal.Accent
 		}
 		aaFillRoundRect(dc, p, r, px(7), fill)
 		aaStrokeRoundRect(dc, p, r, px(7), border, 1)
@@ -451,9 +455,9 @@ func (d *nativeWindow) paintAPISidebarTabs(dc uintptr, side wapi.RECT) {
 		case 1:
 			v4ClockIcon(dc, iconR, fg)
 		default:
-			v4DatabaseIcon(dc, iconR, fg)
+			v4TableIcon(dc, iconR, fg)
 		}
-		p.textLeft(dc, box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(6), r.Bottom-r.Top), p.status, fg, label)
+		d.v4TextLeft(dc, box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(6), r.Bottom-r.Top), p.status, fg, label)
 		d.hits.addFocus(r, act("api-sidebar-tab", "", i), label)
 	}
 }

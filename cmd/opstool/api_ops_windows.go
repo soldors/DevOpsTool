@@ -506,6 +506,35 @@ func (d *nativeWindow) presetAPIResponse(kind string) {
 	}
 }
 
+// apiTimeoutSec 返回当前请求生效的超时秒数；无选中请求时回落 30s。
+// 负值为「不限」哨兵（与 SQL 执行超时同一约定）。
+func apiTimeoutSec(a *apiState) int {
+	if a == nil {
+		return 30
+	}
+	if spec := a.activeRequestSpec(); spec != nil && spec.timeoutSec != 0 {
+		return spec.timeoutSec
+	}
+	return 30
+}
+
+// setAPIRequestTimeout 写入当前请求的超时并标脏（需显式保存才落盘）。
+func (d *nativeWindow) setAPIRequestTimeout(sec int) {
+	a := &d.app.api
+	spec := a.activeRequestSpec()
+	if spec == nil {
+		d.setToast("请先选择请求")
+		return
+	}
+	spec.timeoutSec = sec
+	if sec < 0 {
+		d.setToast("请求超时已设为不限（可随时点「取消」终止）")
+	} else {
+		d.setToast(fmt.Sprintf("请求超时已设为 %ds（保存后生效于下次发送）", sec))
+	}
+	d.invalidate()
+}
+
 // cycleAPIAuth 循环认证方式（D35：none/bearer/basic/apikey）。
 func (d *nativeWindow) cycleAPIAuth() {
 	a := &d.app.api

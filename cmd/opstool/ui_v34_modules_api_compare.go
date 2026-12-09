@@ -109,6 +109,8 @@ func (a *apiState) acceptAPIResponse(resp *apiResponse) {
 		a.compareLine = apiCompareLine(diff)
 	}
 	a.lastResponse = current
+	// 历史只在响应确实归属当前会话时记录（调用方已过滤迟到响应）。
+	a.recordAPIHistory(resp, a.sendScope)
 }
 
 func (a *apiState) visibleAPIComparison() string {

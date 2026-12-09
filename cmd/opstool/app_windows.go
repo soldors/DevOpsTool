@@ -594,6 +594,7 @@ type apiState struct {
 	envAnchor           wapi.RECT
 	authAnchor          wapi.RECT
 	newAnchor           wapi.RECT
+	timeoutAnchor       wapi.RECT
 	apiScrollDrag       int
 	apiScrollStart      int32
 	apiScrollBase       int32
@@ -621,6 +622,12 @@ type apiState struct {
 	envMigrationPending int      // 待迁移的旧版明文秘密条数
 	envMigrationErr     string   // 迁移失败原因（可重试）
 	envMissing          []string // 当前解析缺失的变量名
+
+	// 会话内请求历史（脱敏摘要）与历史页签滚动。
+	history            []apiHistoryEntry
+	historySeq         uint64
+	historyScroll      int32
+	historyScrollLimit int32
 }
 
 // authRefInfo 是一条凭据引用的可展示元数据。
@@ -743,6 +750,14 @@ func (a *apiState) activeRequestID() string {
 		return spec.id
 	}
 	return ""
+}
+
+// activeCollectionID 返回当前集合的稳定 ID（无选中集合时为空）。
+func (a *apiState) activeCollectionID() string {
+	if a.activeColl < 0 || a.activeColl >= len(a.collections) {
+		return ""
+	}
+	return a.collections[a.activeColl].id
 }
 
 func (a *apiState) activeEnvironmentID() string {

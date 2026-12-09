@@ -104,6 +104,16 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			items = append(items, toolPopupItem{title: env.name, sub: "API 环境", value: fmt.Sprintf("%d", i), checked: i == d.app.api.activeEnv})
 		}
 		return items
+	case "api-timeout":
+		// API 超时按请求保存（spec.timeoutSec），与 SQL 全局执行超时互不影响。
+		cur := apiTimeoutSec(&d.app.api)
+		for _, sec := range []int{10, 30, 60, 300} {
+			items = append(items, toolPopupItem{title: fmt.Sprintf("%ds", sec), sub: "", value: fmt.Sprintf("%d", sec),
+				checked: cur == sec})
+		}
+		items = append(items, toolPopupItem{title: timeoutUnlimitedLabel, sub: "不设请求截止时间", value: "-1",
+			checked: cur < 0})
+		return items
 	case "conn":
 		for _, a := range d.app.assets {
 			if a.kind != moduleSQL {
@@ -345,6 +355,17 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 			d.setToast("环境切换：" + d.app.api.environments[idx].name)
 			d.invalidate()
 		}
+		return
+	}
+	if kind == "api-timeout" {
+		sec := 30
+		if v, err := strconv.Atoi(item.value); err == nil {
+			sec = v
+		}
+		if sec < 0 {
+			sec = -1 // 规范化为「不限」哨兵
+		}
+		d.setAPIRequestTimeout(sec)
 		return
 	}
 	s := d.app.currentSession()

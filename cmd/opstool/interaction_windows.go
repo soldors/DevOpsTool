@@ -1847,6 +1847,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.cycleAPIEnv()
 	case "api-env-menu":
 		d.openAPIEnvPopup()
+	case "api-timeout":
+		if !d.app.api.pending && !d.app.api.authModal {
+			d.openToolPopup("api-timeout", d.app.api.timeoutAnchor)
+		}
 	case "api-auth":
 		// D57：点击认证徽标打开认证设置弹窗（方式/引用/遮蔽录入）。
 		d.openAuthModal()
@@ -1897,6 +1901,14 @@ func (d *nativeWindow) dispatch(a action) {
 			apiClearResponseSession(&d.app.api)
 			d.focusAfterPaint = act("api-details", "", 0)
 			d.invalidate()
+		}
+	case "api-history-pick":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.loadAPIHistoryEntry(a.n)
+		}
+	case "api-curl-copy":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.copyAPICurl()
 		}
 	case "ssh-toggle":
 		d.toggleSSHSession()

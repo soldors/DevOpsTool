@@ -40,15 +40,16 @@ func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wa
 }
 
 func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
-	p, c := d.painter, d.painter.col()
+	p, c, pal := d.painter, d.painter.col(), d.ws()
 	api := &d.app.api
 	d.apiPruneTabs()
-	p.fillRect(dc, r, c.Canvas)
+	// 外层画布与 SQL 工作区同源（pal.Bg），卡片各自 wsCard。
+	p.fillRect(dc, r, pal.Bg)
 
 	side, req, split, resp := d.apiLayoutWithSplit(r)
 	d.paintAPISidebar(dc, side)
 	// 请求卡片 + 卡片内请求标签栏。
-	d.wsCard(dc, req, d.ws())
+	d.wsCard(dc, req, pal)
 	restoreReq := clipRoundRect(dc, req, d.px(10))
 	tabH := d.px(apiTabHeight)
 	d.paintAPIRequestTabs(dc, box(req.Left, req.Top, req.Right-req.Left, tabH))
@@ -59,6 +60,9 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	if api.detailsOpen && !api.authModal {
 		d.paintAPIDetails(dc, d.apiDetailsRect(r))
 	}
+	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖（与 SQL 一致）。
+	aaStrokeRoundRect(dc, p, req, d.px(10), pal.Border, 1)
+	_ = c
 }
 
 func (d *nativeWindow) paintAPISplitter(dc uintptr, split wapi.RECT) {
@@ -90,18 +94,19 @@ func (d *nativeWindow) apiDetailsRect(r wapi.RECT) wapi.RECT {
 
 func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	p.fillRect(dc, r, c.Rail)
-	p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, c.Border)
+	pal := d.ws()
+	p.fillRect(dc, r, pal.Surface)
+	p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, pal.Border)
 	// N02/G117 复核：详情面板覆盖工作区右列，而响应标签行随 body 收窄仍在其左
 	// 可见可达，故面板内不再重复收起按钮，保持「单个可发现入口」。
-	p.textLeft(dc, box(r.Left+px(14), r.Top, r.Right-r.Left-px(28), px(44)), p.panelTitle, c.Text, "请求详情")
+	d.v4TextLeft(dc, box(r.Left+px(14), r.Top, r.Right-r.Left-px(28), px(44)), p.panelTitle, pal.Text, "请求详情")
 	y := r.Top + px(44)
-	p.hLine(dc, r.Left, y, r.Right-r.Left, c.Border)
+	p.hLine(dc, r.Left, y, r.Right-r.Left, pal.Border)
 	y += px(8)
 	line := func(label, value string) {
 		w := r.Right - r.Left - px(28)
-		p.textLeft(dc, box(r.Left+px(14), y, w, px(26)), p.table, c.Muted, label)
-		p.textRight(dc, box(r.Left+px(14), y, w, px(26)), p.tableMono, c.Text, value)
+		p.textLeft(dc, box(r.Left+px(14), y, w, px(26)), p.table, pal.Text2, label)
+		p.textRight(dc, box(r.Left+px(14), y, w, px(26)), p.tableMono, pal.Text, value)
 		y += px(26)
 	}
 	api := &d.app.api
@@ -116,11 +121,11 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	// behind their existing masked fields in the main request and response.
 	resp := api.response
 	if resp == nil || resp.code == 0 || api.pending {
-		p.textLeft(dc, box(r.Left+px(14), y, r.Right-r.Left-px(28), px(24)), p.table, c.Muted, "暂无响应计时")
+		p.textLeft(dc, box(r.Left+px(14), y, r.Right-r.Left-px(28), px(24)), p.table, pal.Text3, "暂无响应计时")
 		return
 	}
 	y += px(8)
-	p.hLine(dc, r.Left+px(14), y, r.Right-r.Left-px(28), c.SoftBorder)
+	p.hLine(dc, r.Left+px(14), y, r.Right-r.Left-px(28), pal.Border)
 	y += px(8)
 	line("总耗时", fmt.Sprintf("%d ms", resp.elapsed.Milliseconds()))
 	for _, timing := range resp.phases {
@@ -129,27 +134,29 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 	if resp.tls != "" {
 		line("TLS", resp.tls)
 	}
+	_ = c
 }
 
-// paintAPISidebar 绘制集合与请求列表。
 // paintAPISidebar 绘制集合/历史/环境侧栏与集合树。
+// 令牌、图标按钮、搜索框、滚动条与页签全部复用 SQL 对象浏览器（v4Panel）。
 func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	pal := d.v4Panel()
 	api := &d.app.api
-	p.fillRect(dc, r, c.Rail)
-	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
+	p.fillRect(dc, r, pal.Surface)
+	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, pal.Border)
 
 	// 顶部标题栏与 SQL 对象浏览器一致：短蓝竖标 + 标题 + 刷新/新建。
 	headerH := px(v4HeaderH)
-	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
-	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, c.Border)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), pal.Surface2)
+	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, pal.Border)
 	bar := box(r.Left+px(14), r.Top+(headerH-px(11))/2, px(3), px(11))
-	aaFillRoundRect(dc, p, bar, px(2), c.Accent)
-	p.textLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(92), headerH), p.panelTitle, c.Text, "API 集合")
+	aaFillRoundRect(dc, p, bar, px(2), pal.Accent)
+	d.v4TextLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(92), headerH), p.panelTitle, pal.Text2, "API 集合")
 	addR := box(r.Right-px(10)-px(24), r.Top+(headerH-px(24))/2, px(24), px(24))
 	refR := box(addR.Left-px(6)-px(24), addR.Top, px(24), px(24))
-	apiIconButton(d, dc, c, refR, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, c.Muted) })
-	apiIconButton(d, dc, c, addR, func(ir wapi.RECT) { v4PlusIcon(dc, ir, c.Muted) })
+	v4IconButton(d, dc, refR, pal, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, pal.Text3) })
+	v4IconButton(d, dc, addR, pal, func(ir wapi.RECT) { v4PlusIcon(dc, ir, pal.Text3) })
 	d.hits.addFocus(refR, act("api-sidebar-refresh", "", 0), "刷新集合")
 	api.newAnchor = addR
 	d.hits.addFocus(addR, act("api-new-menu", "", 0), "新建请求或集合")
@@ -157,7 +164,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	// 三段式：标题行 → 搜索框 → 集合树（与 SQL 相同的搜索盒与留白）。
 	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),
 		r.Right-r.Left-px(2*v4SearchPadH), px(v4SearchH))
-	paintAPISidebarSearch(d, dc, searchR, c)
+	paintAPISidebarSearch(d, dc, searchR, pal)
 	d.hits.addFocus(searchR, act("api-sidebar-search", "", 0), "搜索集合或请求")
 
 	footerH := px(v4TabbarPadV*2 + v4TabBtnH)
@@ -168,23 +175,12 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		r.Right-r.Left-px(2*v4ContentPadH), viewportBottom-viewportTop)
 
 	if api.sidebarTab == 1 {
-		drawEmptyState(dc, p, c, content, "暂无请求历史", "发送过的请求会保留在当前会话。")
+		d.paintAPIHistoryTab(dc, content, pal)
 		d.paintAPISidebarTabs(dc, r)
 		return
 	}
 	if api.sidebarTab == 2 {
-		y := content.Top
-		for i, env := range api.environments {
-			row := box(content.Left, y, content.Right-content.Left, px(v4ItemRowH))
-			if i == api.activeEnv {
-				aaFillRoundRect(dc, p, row, px(6), c.AccentSoft)
-			} else if d.hoverIn(row) {
-				aaFillRoundRect(dc, p, row, px(6), c.Hover)
-			}
-			p.textLeft(dc, box(row.Left+px(10), row.Top, row.Right-row.Left-px(20), row.Bottom-row.Top), p.status, c.Text, env.name)
-			d.hits.addFocus(row, act("api-env-pick", "", i), "切换环境 "+env.name)
-			y += px(v4ItemRowH)
-		}
+		d.paintAPIEnvTab(dc, content, pal)
 		d.paintAPISidebarTabs(dc, r)
 		return
 	}
@@ -232,7 +228,9 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		}
 	}
 	if contentHeight == 0 {
-		p.textLeft(dc, box(content.Left+px(10), y+px(4), content.Right-content.Left-px(20), px(24)), p.table, c.Muted, "没有匹配的集合或请求")
+		midY := (content.Top + content.Bottom) / 2
+		v4SearchIcon(dc, box((content.Left+content.Right)/2-px(9), midY-px(30), px(18), px(18)), pal.Text3)
+		p.textCenter(dc, box(content.Left, midY-px(6), content.Right-content.Left, px(20)), p.status, pal.Text3, "没有匹配的集合或请求")
 	}
 	api.apiHoverName = ""
 	for ci, coll := range api.collections {
@@ -242,19 +240,19 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		collR := box(content.Left, y, content.Right-content.Left, px(v4TreeRowH))
 		hovered := d.hoverIn(collR)
 		if ci == api.activeColl && api.activeReq < 0 {
-			aaFillRoundRect(dc, p, collR, px(6), c.AccentSoft)
+			aaFillRoundRect(dc, p, collR, px(6), pal.AccentSoft)
 		} else if hovered {
-			aaFillRoundRect(dc, p, collR, px(6), c.Hover)
+			aaFillRoundRect(dc, p, collR, px(6), pal.Surface3)
 		}
 		expanded := api.collectionExpanded(ci)
 		chev := box(collR.Left+px(8), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
-		v4Chevron(dc, chev, expanded, c.Muted)
+		v4Chevron(dc, chev, expanded, pal.Text3)
 		folderR := box(chev.Right+px(7), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
-		drawFolderGlyph(dc, p, folderR, c.Warning)
+		drawFolderGlyph(dc, p, folderR, pal.Orange)
 		nameX := folderR.Right + px(7) - api.sidebarScrollX
 		nameR := box(nameX, collR.Top, collR.Right-nameX-px(48), collR.Bottom-collR.Top)
-		p.textLeft(dc, nameR, p.status, c.Text, coll.name)
-		apiCountPill(d, dc, collR, int64(len(coll.reqs)), c)
+		d.v4TextLeft(dc, nameR, p.status, pal.Text, coll.name)
+		v4CountPillAt(d, dc, collR, collR.Top+(collR.Bottom-collR.Top-px(16))/2, int64(len(coll.reqs)), pal)
 		if hovered && textWidth(dc, p.status, coll.name) > nameR.Right-nameR.Left {
 			api.apiHoverName, api.apiHoverRect = coll.name, box(collR.Left, collR.Bottom, r.Right-r.Left-px(16), px(24))
 		}
@@ -278,12 +276,12 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			rr := box(content.Left+px(v4IndentBase), y, content.Right-content.Left-px(v4IndentBase), px(v4ItemRowH))
 			sel := ci == api.activeColl && ri == api.activeReq
 			if sel {
-				aaFillRoundRect(dc, p, rr, px(6), c.AccentSoft)
+				aaFillRoundRect(dc, p, rr, px(6), pal.AccentSoft)
 			} else if d.hoverIn(rr) {
-				aaFillRoundRect(dc, p, rr, px(6), c.Hover)
+				aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
 			}
 			methodColor := apiMethodColor(c, req.method)
-			p.textLeft(dc, box(rr.Left+px(8)-api.sidebarScrollX, rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
+			d.v4TextLeft(dc, box(rr.Left+px(8)-api.sidebarScrollX, rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
 			selectR := rr
 			if sel && !api.pending && api.unavailable == "" && rr.Right-rr.Left >= px(130) {
 				dupR := box(rr.Right-px(50), rr.Top+px(3), px(46), px(24))
@@ -292,7 +290,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 				addVisibleHit(dupR, act2("api-req-duplicate", coll.id, req.id), "复制请求")
 			}
 			nameR := box(rr.Left+px(56)-api.sidebarScrollX, rr.Top, max(0, selectR.Right-rr.Left-px(60)+api.sidebarScrollX), rr.Bottom-rr.Top)
-			p.textLeft(dc, nameR, p.status, c.Text, req.name)
+			d.v4TextLeft(dc, nameR, p.status, pal.Text, req.name)
 			if d.hoverIn(rr) && textWidth(dc, p.status, req.name) > nameR.Right-nameR.Left {
 				api.apiHoverName, api.apiHoverRect = req.name, box(rr.Left, rr.Bottom, r.Right-r.Left-px(16), px(24))
 			}
@@ -303,29 +301,141 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	// 竖向/横向滚动条（slim，拖拽由 onMouseDown/Move/Up 接管）。
 	if api.sidebarScrollLimit > 0 {
 		track := box(r.Right-px(8), content.Top, px(6), content.Bottom-content.Top)
-		p.roundRect(dc, track, px(3), c.Raised)
+		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
 		thumbH := max(px(24), int32(int64(track.Bottom-track.Top)*int64(content.Bottom-content.Top)/int64(content.Bottom-content.Top+api.sidebarScrollLimit)))
 		thumbY := track.Top + int32(int64(track.Bottom-track.Top-thumbH)*int64(api.sidebarScroll)/int64(api.sidebarScrollLimit))
-		p.roundRect(dc, box(track.Left, thumbY, px(6), thumbH), px(3), c.BorderStrong)
+		aaFillRoundRect(dc, p, box(track.Left, thumbY, px(6), thumbH), px(3), v4SlimThumbColor(pal, d.app.theme.dark, false, d.hoverIn(track)))
 		d.hits.addFocus(track, act("api-side-sb-v", "", 0), "集合树竖向滚动")
 	}
 	if api.sidebarScrollXLimit > 0 {
 		track := box(content.Left, content.Bottom+px(1), content.Right-content.Left, px(6))
-		p.roundRect(dc, track, px(3), c.Raised)
+		aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
 		thumbW := max(px(24), int32(int64(track.Right-track.Left)*int64(content.Right-content.Left)/int64(content.Right-content.Left+api.sidebarScrollXLimit)))
 		thumbX := track.Left + int32(int64(track.Right-track.Left-thumbW)*int64(api.sidebarScrollX)/int64(api.sidebarScrollXLimit))
-		p.roundRect(dc, box(thumbX, track.Top, thumbW, px(6)), px(3), c.BorderStrong)
+		aaFillRoundRect(dc, p, box(thumbX, track.Top, thumbW, px(6)), px(3), v4SlimThumbColor(pal, d.app.theme.dark, false, d.hoverIn(track)))
 		d.hits.addFocus(track, act("api-side-sb-h", "", 0), "集合树横向滚动")
 	}
 	clipRestore()
 	if api.apiHoverName != "" && d.app.module == moduleAPI {
 		tip := box(min(api.apiHoverRect.Left, r.Right-px(220)), min(api.apiHoverRect.Top, r.Bottom-px(26)), min(px(210), r.Right-r.Left-px(16)), px(22))
-		p.roundRect(dc, tip, px(4), c.Panel)
-		p.roundFrame(dc, tip, px(4), c.Border, 1)
-		p.textLeft(dc, inset(tip, px(6), 0), p.status, c.Text, api.apiHoverName)
+		p.roundRect(dc, tip, px(4), pal.Surface)
+		p.roundFrame(dc, tip, px(4), pal.Border, 1)
+		p.textLeft(dc, inset(tip, px(6), 0), p.status, pal.Text, api.apiHoverName)
 	}
 	d.paintAPISidebarTabs(dc, r)
 }
+// paintAPIHistoryTab 绘制「历史」页签：本次会话发送过的请求（状态点 + 状态码 + 耗时）。
+// 只保留脱敏摘要，不回显正文与认证；点击载入到当前请求视图。
+func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4Palette) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	api := &d.app.api
+	entries := api.historyEntries()
+	if len(entries) == 0 {
+		drawEmptyState(dc, p, c, content, "暂无请求历史", "发送过的请求会保留在当前会话。")
+		return
+	}
+	rowH := px(v4ItemRowH)
+	y := content.Top - api.historyScroll
+	visible := 0
+	for i, e := range entries {
+		rr := box(content.Left, y, content.Right-content.Left, rowH)
+		if rr.Bottom <= content.Top || rr.Top >= content.Bottom {
+			y += rowH
+			continue
+		}
+		visible++
+		hovered := d.hoverIn(rr)
+		if hovered {
+			aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
+		}
+		dotColor := statusCodeColor(c, e.code)
+		if e.errKind != "" {
+			dotColor = c.Danger
+		}
+		aaCircleFill(dc, rr.Left+px(10), (rr.Top+rr.Bottom)/2, px(3), dotColor)
+		methodR := box(rr.Left+px(20), rr.Top, px(44), rowH)
+		d.v4TextLeft(dc, methodR, p.status, apiMethodColor(c, e.method), e.method)
+		nameX := methodR.Right + px(4)
+		nameR := box(nameX, rr.Top, max(0, rr.Right-nameX-px(96)), rowH)
+		d.v4TextLeft(dc, nameR, p.status, pal.Text, e.label)
+		meta := fmt.Sprintf("%d ms", e.elapsed.Milliseconds())
+		if e.code > 0 {
+			meta = itoa(e.code) + " · " + meta
+		}
+		pillW := textWidth(dc, p.status, meta) + px(10)
+		pill := box(rr.Right-px(8)-pillW, rr.Top+(rowH-px(17))/2, pillW, px(17))
+		aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
+		p.textCenter(dc, pill, p.status, pal.Text3, meta)
+		if rr.Bottom > content.Top && rr.Top < content.Bottom {
+			d.hits.addFocus(rr, act("api-history-pick", "", i), "载入历史请求 "+e.label)
+		}
+		y += rowH
+	}
+	api.historyScrollLimit = max(0, int32(len(entries))*rowH-(content.Bottom-content.Top))
+	api.historyScroll = min(max(0, api.historyScroll), api.historyScrollLimit)
+	_ = visible
+}
+
+// paintAPIEnvTab 绘制「环境」页签：环境列表 + 当前环境的变量表。
+// 变量视图来自 buildEnvVarViews（公开可预览、受保护遮蔽、缺失标记）。
+func (d *nativeWindow) paintAPIEnvTab(dc uintptr, content wapi.RECT, pal v4Palette) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	api := &d.app.api
+	y := content.Top
+	rowH := px(v4ItemRowH)
+	for i, env := range api.environments {
+		row := box(content.Left, y, content.Right-content.Left, rowH)
+		if i == api.activeEnv {
+			aaFillRoundRect(dc, p, row, px(6), pal.AccentSoft)
+		} else if d.hoverIn(row) {
+			aaFillRoundRect(dc, p, row, px(6), pal.Surface3)
+		}
+		iconR := box(row.Left+px(9), row.Top+(rowH-px(13))/2, px(13), px(13))
+		v4DatabaseIcon(dc, iconR, pal.Text3)
+		d.v4TextLeft(dc, box(iconR.Right+px(6), row.Top, row.Right-iconR.Right-px(34), rowH), p.status, pal.Text, env.name)
+		v4CountPillAt(d, dc, row, row.Top+(rowH-px(16))/2, int64(len(env.vars)), pal)
+		d.hits.addFocus(row, act("api-env-pick", "", i), "切换环境 "+env.name)
+		y += rowH
+	}
+	env := api.activeEnvironment()
+	if env == nil {
+		return
+	}
+	y += px(6)
+	p.hLine(dc, content.Left, y, content.Right-content.Left, pal.Border)
+	y += px(6)
+	_, missing := api.resolveAPIVars(api.url)
+	views := buildEnvVarViews(env, missing)
+	if len(views) == 0 {
+		p.textLeft(dc, box(content.Left+px(8), y, content.Right-content.Left-px(16), px(22)), p.status, pal.Text3, "该环境暂无变量")
+		return
+	}
+	keyW := (content.Right - content.Left) * 2 / 5
+	for _, v := range views {
+		if y+px(22) > content.Bottom {
+			break
+		}
+		keyR := box(content.Left+px(8), y, keyW-px(12), px(22))
+		d.v4TextLeft(dc, keyR, p.code, pal.Text2, v.key)
+		valR := box(content.Left+keyW, y, content.Right-content.Left-keyW-px(8), px(22))
+		ink := pal.Text
+		if v.secret {
+			ink = pal.Orange
+		} else if v.missing {
+			ink = c.Danger
+		}
+		d.v4TextLeft(dc, valR, p.code, ink, v.shown)
+		if v.missing {
+			badge := box(valR.Right-px(40), y+px(2), px(40), px(18))
+			drawMiniBadge(dc, p, c, badge, "缺失", c.Danger)
+		} else if v.secret {
+			badge := box(valR.Right-px(52), y+px(2), px(52), px(18))
+			drawMiniBadge(dc, p, c, badge, "受保护", c.Warning)
+		}
+		y += px(22)
+	}
+}
+
 func apiMethodColor(c colorToken, m string) uint32 {
 	switch strings.ToUpper(m) {
 	case "GET":
@@ -365,8 +475,9 @@ func apiRequestRowRects(r wapi.RECT, px func(int32) int32) (methodR, urlR, sendR
 func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	d.apiURL = apiURLGeometry{}
 	p, c, px := d.painter, d.painter.col(), d.px
+	pal := d.ws()
 	api := &d.app.api
-	p.fillRect(dc, r, c.Canvas)
+	p.fillRect(dc, r, pal.Surface)
 	// 紧凑活动请求行（G-v5：方法/URL/发送或取消/保存 单行，无页头）
 	methodR, urlR, sendR, saveR := apiRequestRowRects(r, px)
 	api.methodAnchor = methodR
@@ -423,24 +534,54 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		}
 	}
 
-	// 子标签：参数 / 请求头 / 请求体；认证并入同一工具基线。
+	// 子标签：参数 / 请求头 / 请求体；认证、超时、cURL 并入同一工具基线。
 	ty := max(methodR.Bottom, urlR.Bottom) + px(10)
 	tabs := []string{"参数", "请求头", "请求体"}
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
 	authText := "认证：" + authLabel
 	authW := max(px(96), textWidth(dc, p.body, authText)+px(34))
 	authR := box(r.Right-authW, ty, authW, px(30))
+	// 复制为 cURL：位于认证选择器左侧，窄面板下自动撤下。
+	curlW := px(74)
+	curlR := box(authR.Left-px(6)-curlW, ty, curlW, px(30))
+	if curlR.Left-r.Left < px(200) {
+		curlR = wapi.RECT{}
+	}
+	if curlR.Right > curlR.Left {
+		drawSecondaryButton(dc, p, c, curlR, "cURL", !api.pending, d.hoverIn(curlR))
+		if !api.pending {
+			d.hits.addFocus(curlR, act("api-curl-copy", "", 0), "复制为 cURL（不含受保护头与凭据）")
+		}
+	}
+	// 超时选择器：复用 SQL 工具栏的超时下拉样式；未设置时显示默认 30s。
+	timeoutText := timeoutLabelForSec(apiTimeoutSec(api))
+	timeoutW := max(px(84), textWidth(dc, p.body, timeoutText)+px(34))
+	timeoutR := box(curlR.Left-px(6)-timeoutW, ty, timeoutW, px(30))
+	if timeoutR.Left-r.Left < px(120) {
+		timeoutR = wapi.RECT{}
+	}
+	if timeoutR.Right > timeoutR.Left {
+		api.timeoutAnchor = timeoutR
+		drawSelect(dc, p, c, timeoutR, timeoutText, api.pending, d.hoverIn(timeoutR))
+		if !api.pending {
+			d.hits.addFocus(timeoutR, act("api-timeout", "", 0), "请求超时")
+		}
+	}
 	tx := r.Left
 	for i, name := range tabs {
 		remaining := int32(len(tabs) - i)
-		avail := max(px(40), authR.Left-tx-px(8))
+		rightEdge := authR.Left - px(8)
+		if timeoutR.Right > timeoutR.Left {
+			rightEdge = timeoutR.Left - px(8)
+		}
+		avail := max(px(40), rightEdge-tx)
 		w := min(textWidth(dc, p.body, name)+px(26), avail/remaining)
 		tr := box(tx, ty, w, px(30))
 		if i == api.tab {
-			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
-			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
+			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), pal.Accent)
+			p.textCenter(dc, tr, p.bodyStrong, pal.Accent, name)
 		} else {
-			p.textCenter(dc, tr, p.body, c.Muted, name)
+			p.textCenter(dc, tr, p.body, pal.Text2, name)
 		}
 		d.hits.addFocus(tr, act("api-reqtab", "", i), name)
 		tx = tr.Right + px(4)
@@ -621,20 +762,21 @@ func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, 
 	}
 }
 
-// paintAPIResponse 绘制右侧响应区。
+// paintAPIResponse 绘制右侧响应区（卡片与 SQL 结果卡同源：wsCard + clipRoundRect）。
 func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	pal := d.ws()
 	api := &d.app.api
-	p.fillRect(dc, r, c.Canvas)
-	p.roundRect(dc, r, px(radiusPanel), c.Panel)
-	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
+	d.wsCard(dc, r, pal)
+	restore := clipRoundRect(dc, r, d.px(10))
+	defer restore()
 	inner := inset(r, px(14), px(10))
 	// 标题 + 状态
 	statusY := inner.Top
 	if inner.Right-inner.Left < px(250) {
 		statusY += px(22)
 	}
-	p.textLeft(dc, box(inner.Left, inner.Top, px(80), px(22)), p.panelTitle, c.Text, "响应")
+	d.v4TextLeft(dc, box(inner.Left, inner.Top, px(80), px(22)), p.panelTitle, pal.Text, "响应")
 	resp := api.response
 	if resp != nil && api.sent && !api.pending {
 		if resp.err != "" {
@@ -642,7 +784,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		} else {
 			statusX := max(inner.Left, inner.Right-px(170))
 			drawMiniBadge(dc, p, c, box(statusX, statusY, px(64), px(20)), resp.status, statusCodeColor(c, resp.code))
-			p.textLeft(dc, box(statusX+px(70), statusY, inner.Right-statusX-px(70), px(20)), p.status, c.Muted, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
+			p.textLeft(dc, box(statusX+px(70), statusY, inner.Right-statusX-px(70), px(20)), p.status, pal.Text2, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
 		}
 	}
 	// 响应子标签与结果工具栏同一行，右侧按钮优先紧凑排布。
@@ -705,10 +847,10 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		w := max(px(40), min(textWidth(dc, p.body, name)+px(26), (tabsRight-tx-px(4)*remaining)/remaining))
 		tr := box(tx, ty, w, px(26))
 		if i == api.respTab {
-			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), c.Accent)
-			p.textCenter(dc, tr, p.bodyStrong, c.Accent, name)
+			p.hLine(dc, tr.Left+px(6), tr.Bottom-px(1), tr.Right-tr.Left-px(12), pal.Accent)
+			p.textCenter(dc, tr, p.bodyStrong, pal.Accent, name)
 		} else {
-			p.textCenter(dc, tr, p.body, c.Muted, name)
+			p.textCenter(dc, tr, p.body, pal.Text2, name)
 		}
 		d.hits.addFocus(tr, act("api-resptab", "", i), name)
 		tx = tr.Right + px(4)
@@ -718,10 +860,16 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		clearR := box(inner.Right-px(64), bodyTop, px(64), px(24))
 		drawSecondaryButton(dc, p, c, clearR, "清空", true, d.hoverIn(clearR))
 		d.hits.addFocus(clearR, act("api-response-clear", "", 0), "清空响应")
-		p.textLeft(dc, box(inner.Left, bodyTop, clearR.Left-inner.Left-px(6), px(24)), p.status, c.Muted, api.visibleAPIComparison())
+		p.textLeft(dc, box(inner.Left, bodyTop, clearR.Left-inner.Left-px(6), px(24)), p.status, pal.Text2, api.visibleAPIComparison())
 		bodyTop += px(26)
 	}
+	// 底部统计条与 SQL 结果卡 wsFooter 同源。
+	footerH := px(26)
 	bodyR := box(inner.Left, bodyTop, inner.Right-inner.Left, inner.Bottom-bodyTop)
+	if inner.Bottom-bodyTop > footerH+px(40) {
+		bodyR.Bottom = inner.Bottom - footerH
+		d.paintAPIResponseFooter(dc, box(inner.Left, inner.Bottom-footerH, inner.Right-inner.Left, footerH), resp, pal)
+	}
 	switch {
 	case api.pending:
 		// G-v5：取消入口合并到请求行「取消」，此处只保留状态说明。
@@ -733,8 +881,8 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	case api.respTab == 1:
 		d.paintResponseHeaders(dc, bodyR, resp)
 	default:
-		p.roundRect(dc, bodyR, px(radiusControl), c.Canvas)
-		p.roundFrame(dc, bodyR, px(radiusControl), c.Border, 1)
+		p.roundRect(dc, bodyR, px(radiusControl), pal.Surface)
+		p.roundFrame(dc, bodyR, px(radiusControl), pal.Border, 1)
 		drawAPIJSONCodeBlock(d, dc, p, c, inset(bodyR, px(10), px(8)), resp.body, api.respScroll, api.respLineNo, api.respWrap)
 		lines := len(splitLines(resp.body))
 		visible := max(1, int((bodyR.Bottom-bodyR.Top-px(16))/px(18)))
@@ -744,10 +892,11 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		}
 		if api.respScrollLimit > 0 {
 			track := box(bodyR.Right-px(8), bodyR.Top+px(4), px(6), bodyR.Bottom-bodyR.Top-px(8))
-			p.roundRect(dc, track, px(3), c.Raised)
+			aaFillRoundRect(dc, p, track, px(3), pal.Surface3)
 			thumbH := max(px(24), int32(int64(track.Bottom-track.Top)*int64(visible)/int64(lines)))
 			thumbY := track.Top + int32(int64(track.Bottom-track.Top-thumbH)*int64(api.respScroll)/int64(api.respScrollLimit))
-			p.roundRect(dc, box(track.Left, thumbY, px(6), thumbH), px(3), c.BorderStrong)
+			v4pal := d.v4Panel()
+			aaFillRoundRect(dc, p, box(track.Left, thumbY, px(6), thumbH), px(3), v4SlimThumbColor(v4pal, d.app.theme.dark, false, d.hoverIn(track)))
 			d.hits.addFocus(track, act("api-resp-sb-v", "", 0), "响应正文滚动")
 		}
 		if resp.truncate {
@@ -762,26 +911,49 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	}
 }
 
+// paintAPIResponseFooter 绘制响应卡底部统计条（与 SQL wsFooter 同构）。
+func (d *nativeWindow) paintAPIResponseFooter(dc uintptr, r wapi.RECT, resp *apiResponse, pal wsPalette) {
+	p, px := d.painter, d.px
+	p.fillRect(dc, r, pal.Surface2)
+	p.hLine(dc, r.Left, r.Top, r.Right-r.Left, pal.Border)
+	left := "就绪 · 暂无响应"
+	if resp != nil && resp.err == "" {
+		left = fmt.Sprintf("%s · %d 行 · %s", resp.status, len(splitLines(resp.body)), formatBytesI(resp.bodyBytes()))
+		if resp.truncate {
+			left += " · 已截断"
+		}
+	} else if resp != nil {
+		left = errBadgeLabel(resp)
+	}
+	p.textLeft(dc, box(r.Left+px(12), r.Top, (r.Right-r.Left)/2, r.Bottom-r.Top), p.status, pal.Text3, left)
+	if resp != nil && resp.elapsed > 0 {
+		p.textRight(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(12), r.Bottom-r.Top),
+			p.status, pal.Text3, fmt.Sprintf("总耗时 %d ms", resp.elapsed.Milliseconds()))
+	}
+}
+
 func (d *nativeWindow) paintResponseHeaders(dc uintptr, r wapi.RECT, resp *apiResponse) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	p, px := d.painter, d.px
+	pal := d.ws()
 	// 表头（与请求头表格一致）
 	headerH := px(26)
-	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), c.Raised)
-	p.textLeft(dc, box(r.Left+px(8), r.Top, (r.Right-r.Left)/2, headerH), p.tableHead, c.Muted, "键")
-	p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(8), headerH), p.tableHead, c.Muted, "值")
+	headFrom, headTo := d.wsTableHeadColors()
+	aaFillRectGradient(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), headFrom, headTo)
+	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, pal.Border)
+	p.textLeft(dc, box(r.Left+px(8), r.Top, (r.Right-r.Left)/2, headerH), p.tableHead, pal.Text3, "键")
+	p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(8), headerH), p.tableHead, pal.Text3, "值")
 	y := r.Top + headerH
-	for i, h := range resp.headers {
+	for _, h := range resp.headers {
 		if y+px(22) > r.Bottom {
 			break
 		}
-		p.textLeft(dc, box(r.Left+px(8), y, (r.Right-r.Left)/2-px(12), px(22)), p.code, c.Muted, h.key)
+		p.textLeft(dc, box(r.Left+px(8), y, (r.Right-r.Left)/2-px(12), px(22)), p.code, pal.Text2, h.key)
 		val := h.value
 		if h.secret {
 			val = maskedValue(val)
 		}
-		p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, y, r.Right/2-px(16), px(22)), p.code, c.Text, val)
-		p.hLine(dc, r.Left, y+px(22)-1, r.Right-r.Left, c.Border)
-		_ = i
+		p.textLeft(dc, box(r.Left+(r.Right-r.Left)/2, y, r.Right/2-px(16), px(22)), p.code, pal.Text, val)
+		p.hLine(dc, r.Left, y+px(22)-1, r.Right-r.Left, pal.Border)
 		y += px(22)
 	}
 }
