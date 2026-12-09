@@ -644,6 +644,7 @@ type apiState struct {
 	historySeq         uint64
 	historyScroll      int32
 	historyScrollLimit int32
+	historySel         int // 选中历史下标（-1 未选）
 }
 
 // authRefInfo 是一条凭据引用的可展示元数据。
@@ -713,7 +714,8 @@ type phase struct {
 
 func newAPIState() apiState {
 	a := apiState{
-		method: "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
+		historySel: -1,
+		method:     "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
 		body: "{\n  \"service\": \"orders\"\n}", region: "cn-east-1", token: "{{read_token}}",
 		sent: true, reqID: 1, activeColl: 0, activeReq: 0, activeEnv: 0,
 		authStyle: "none",

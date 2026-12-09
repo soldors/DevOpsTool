@@ -344,7 +344,10 @@ func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4P
 		}
 		visible++
 		hovered := d.hoverIn(rr)
-		if hovered {
+		selected := i == api.historySel
+		if selected {
+			aaFillRoundRect(dc, p, rr, px(6), pal.AccentSoft)
+		} else if hovered {
 			aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
 		}
 		dotColor := statusCodeColor(c, e.code)
@@ -366,7 +369,7 @@ func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4P
 		aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
 		p.textCenter(dc, pill, p.status, pal.Text3, meta)
 		if rr.Bottom > content.Top && rr.Top < content.Bottom {
-			d.hits.addFocus(rr, act("api-history-pick", "", i), "载入历史请求 "+e.label)
+			d.hits.addFocus(rr, act("api-history-pick", "", i), "单击选中历史，双击打开草稿 "+e.label)
 		}
 		y += rowH
 	}

@@ -1947,7 +1947,7 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "api-history-pick":
 		if d.app.module == moduleAPI && !d.app.api.authModal {
-			d.loadAPIHistoryEntry(a.n)
+			d.selectAPIHistory(a.n)
 		}
 	case "api-curl-copy":
 		if d.app.module == moduleAPI && !d.app.api.authModal {

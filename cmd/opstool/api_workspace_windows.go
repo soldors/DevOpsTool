@@ -320,6 +320,9 @@ func (d *nativeWindow) onAPIDoubleClick(x, y int32) bool {
 	case "api-request-tab":
 		d.activateAPITab(h.action.n)
 		return true
+	case "api-history-pick":
+		d.openAPIHistoryDraft(h.action.n)
+		return true
 	}
 	return false
 }
