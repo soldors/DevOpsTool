@@ -681,6 +681,17 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		return
 	}
 	delta := int16(wParam >> 16)
+	// 阶段三：SSH 主机侧栏滚轮滚动（指针在侧栏内）。
+	if d.app.module == moduleSSH && d.windowHover.active && !d.app.ssh.downloadsOpen &&
+		d.windowHover.x < d.layout.workArea.Left+int32(d.sshSidebarWidth(d.layout.workArea)) {
+		step := -int32(delta) / 120 * d.px(sshHostRowH)
+		if step == 0 {
+			step = -1
+		}
+		d.app.ssh.hostScroll = max(0, d.app.ssh.hostScroll+int(step))
+		d.invalidate()
+		return
+	}
 	// G-TC-M2：下载任务中心滚动（指针在详情列→详情；否则→列表行）。
 	if d.app.module == moduleSSH && d.app.ssh.downloadsOpen && d.windowHover.active {
 		s := &d.app.ssh
@@ -772,6 +783,11 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
 		return true
+	}
+	if d.app.module == moduleSSH && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open && !d.app.ssh.downloadsOpen && !ctrlDown() && !shiftDown() {
+		if d.sshHostListKey(wParam) {
+			return true
+		}
 	}
 	if d.app.module == moduleSQL && ctrlDown() && !shiftDown() && wParam == 0x4E { // Ctrl+N
 		d.newQueryTab()
@@ -1172,6 +1188,11 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			d.setAPISearch(d.app.api.sidebarSearch + text)
 			d.invalidate()
 			return true
+		case "ssh-host-filter":
+			d.app.ssh.hostFilter += text
+			d.app.ssh.hostScroll = 0
+			d.invalidate()
+			return true
 		case "api-resp-find":
 			d.apiFindAppend(text)
 			return true
@@ -1245,6 +1266,10 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			return true
 		case "api-sidebar-search":
 			d.setAPISearch(trimLastRune(d.app.api.sidebarSearch))
+			d.invalidate()
+			return true
+		case "ssh-host-filter":
+			d.app.ssh.hostFilter = trimLastRune(d.app.ssh.hostFilter)
 			d.invalidate()
 			return true
 		case "api-resp-find":
@@ -2021,7 +2046,12 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.invalidate()
 	case "ssh-host":
+		d.app.ssh.hostSel = d.sshHostIndexByID(a.a)
 		d.newSSHSession(a.a)
+	case "ssh-host-probe":
+		d.probeSSHHost(a.a)
+	case "ssh-host-filter":
+		d.invalidate()
 	case "ssh-host-new":
 		d.openSSHHostForm()
 	case "ssh-sess":
