@@ -30,6 +30,7 @@ func TestV1202G1463WiredEntries(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	a.tab = 0
 	d.hits.reset()
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	hits := nightHits(d)
 	for _, k := range []string{"api-url", "api-send", "api-req-save", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-method"} {
@@ -88,6 +89,7 @@ func TestV1202G1469CompactReachable(t *testing.T) {
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
 	a.activeColl, a.activeReq = 0, 0
 	area := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(220)), Bottom: int32(d.px(620))}
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	hits := nightHits(d)
 	if len(hits["api-send"]) != 1 || len(hits["api-req-save"]) != 1 {
@@ -95,6 +97,7 @@ func TestV1202G1469CompactReachable(t *testing.T) {
 	}
 	a.pending = true
 	d.hits.reset()
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	hits = nightHits(d)
 	if len(hits["api-cancel"]) != 1 || len(hits["api-send"]) != 0 {

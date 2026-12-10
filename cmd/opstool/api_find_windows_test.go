@@ -247,7 +247,17 @@ func TestAPIFindBarRegistersHits(t *testing.T) {
 	if field.Right <= field.Left {
 		t.Fatal("find field rect not registered")
 	}
-	d.focusIndex = d.hits.focusIndex(field.Left+2, field.Top+2)
+	// 按焦点链定位测地：避免响应区几何变化后坐标命中落到相邻控件。
+	d.focusIndex = -1
+	for i := 0; i < d.hits.focusCount(); i++ {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "api-resp-find" {
+			d.focusIndex = i
+			break
+		}
+	}
+	if d.focusIndex < 0 {
+		t.Fatal("find field not in focus chain")
+	}
 	if !d.applyTextToFocus("al") {
 		t.Fatal("text input should be accepted by find field")
 	}

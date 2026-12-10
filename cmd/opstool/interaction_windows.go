@@ -811,6 +811,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			d.sendAPI()
 			return true
 		}
+		if ctrlDown() && !shiftDown() && wParam == 0x4E { // Ctrl+N → 新建请求
+			d.addAPIRequest()
+			return true
+		}
 		if ctrlDown() && !shiftDown() && wParam == 0x53 { // Ctrl+S
 			d.saveAPIRequest()
 			return true
@@ -1918,6 +1922,13 @@ func (d *nativeWindow) dispatch(a action) {
 			func(text string, _ bool) {
 				d.importAPICurl(strings.TrimSpace(text))
 			})
+	case "api-curl-menu":
+		an := d.app.api.curlAnchor
+		if an.Right <= an.Left {
+			an = box(0, 0, 2, 2)
+		}
+		d.openToolPopup("api-curl-menu", an)
+		d.invalidate()
 	case "api-resp-overflow":
 		// 打开响应工具栏溢出菜单（详情抽屉展开时收纳的次要操作）。
 		an := d.app.api.respOverflowAnchor

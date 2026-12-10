@@ -74,13 +74,32 @@ func TestV41CursorMappingAndResponseToolbar(t *testing.T) {
 	d := apiUXWindow(t)
 	d.app.api.response = &apiResponse{status: "200 OK", code: 200, body: `{"ok":true}`}
 	d.app.api.sent = true
+	// 统一工作区后，元数据与工具栏同处响应 Tab 行：常规宽度（1200）按核心优先 +
+	// ··· 溢出，宽窗口（1600）展示全部 7 项。
 	area := v5WorkArea(1200, 800)
 	d.hits.reset()
 	d.paintAPI(0, area)
 	kinds := nightHits(d)
-	for _, want := range []string{"api-resp-format", "api-resp-copy", "api-resp-export", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details"} {
+	for _, want := range []string{"api-resp-find-open", "api-resp-copy", "api-details"} {
 		if len(kinds[want]) != 1 {
-			t.Fatalf("response toolbar hit %s=%d", want, len(kinds[want]))
+			t.Fatalf("response toolbar 核心项 %s=%d", want, len(kinds[want]))
+		}
+	}
+	// 详情抽屉展开后响应区进一步变窄：次要操作折叠为 ··· 溢出菜单。
+	d.app.api.detailsOpen = true
+	d.hits.reset()
+	d.paintAPI(0, v5WorkArea(1200, 800))
+	if n := len(nightHits(d)["api-resp-overflow"]); n != 1 {
+		t.Fatalf("详情抽屉展开后应出现溢出菜单 ···，实得 %d", n)
+	}
+	d.app.api.detailsOpen = false
+	wideArea := v5WorkArea(1600, 900)
+	d.hits.reset()
+	d.paintAPI(0, wideArea)
+	wideHits := nightHits(d)
+	for _, want := range []string{"api-resp-format", "api-resp-copy", "api-resp-export", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details"} {
+		if len(wideHits[want]) != 1 {
+			t.Fatalf("宽窗口 response toolbar hit %s=%d", want, len(wideHits[want]))
 		}
 	}
 	d.dispatch(act("api-resp-lineno", "", 0))
@@ -289,9 +308,9 @@ func TestV41CollectionClickSelectsOnlyAndArrowGeometry(t *testing.T) {
 func TestV41SplitterDragChangesRequestWidth(t *testing.T) {
 	d := apiUXWindow(t)
 	area := v5WorkArea(1440, 900)
-	_, _, reqBefore, _ := d.apiLayout(area)
+	reqBefore, _, _ := d.apiPaneRects(area)
 	d.apiSplitterDragTo(reqBefore.Right+int32(d.px(120)), area)
-	_, _, reqAfter, _ := d.apiLayout(area)
+	reqAfter, _, _ := d.apiPaneRects(area)
 	if reqAfter.Right-reqAfter.Left <= reqBefore.Right-reqBefore.Left {
 		t.Fatalf("splitter drag did not widen request: %d -> %d", reqBefore.Right-reqBefore.Left, reqAfter.Right-reqAfter.Left)
 	}
@@ -333,9 +352,11 @@ func TestV41APISidebarResize(t *testing.T) {
 		t.Fatalf("reopened sidebar = %+v, want %+v", restored, after)
 	}
 	reopened.app.api.detailsOpen = true
-	_, compact, req, resp := reopened.apiLayout(v5WorkArea(1000, 800))
+	narrowArea := v5WorkArea(1000, 800)
+	_, compact, _, _ := reopened.apiLayout(narrowArea)
+	req, _, resp := reopened.apiPaneRects(narrowArea)
 	if compact.Right >= restored.Right || req.Right-req.Left < d.px(apiRequestMin) ||
-		resp.Right-resp.Left < d.px(apiResponseMin) {
+		resp.Right-resp.Left < d.px(160) {
 		t.Fatalf("sidebar did not leave room for the request and response: side=%+v req=%+v resp=%+v", compact, req, resp)
 	}
 }

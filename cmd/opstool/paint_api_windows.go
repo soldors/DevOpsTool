@@ -13,50 +13,61 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-// apiLayout 计算 API 页三栏矩形。请求/响应宽度由可拖拽分栏比例派生。
-func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, req, resp wapi.RECT) {
-	px := d.px
+// apiLayout 计算 API 页双卡矩形（与 SQL 模块一致）：
+//
+//	side = 左侧「API 集合」卡片；work = 右侧统一工作区卡片；
+//	resp = 工作区内右侧响应分栏（请求分栏由 apiPaneRects 取得）。
+func (d *nativeWindow) apiLayout(r wapi.RECT) (ctx wapi.RECT, side, work, resp wapi.RECT) {
 	ctx = wapi.RECT{}
-	body := d.apiBodyRect(r)
-	sideW := px(d.apiSidebarWidth(body, d.app.api.sidebarWidth))
-	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
-	rest := body.Right - side.Right
-	gap := px(apiColumnGap)
-	usable := max(px(apiRequestMin), rest-gap*2)
-	reqW := int32(float64(usable) * d.apiSplitRatio())
-	reqW = min(max(reqW, px(apiRequestMin)), max(px(apiRequestMin), usable-px(apiResponseMin)))
-	req = box(side.Right+gap, body.Top, reqW, body.Bottom-body.Top)
-	resp = box(req.Right+gap, body.Top, body.Right-(req.Right+gap), body.Bottom-body.Top)
+	side, work = d.apiFrameRects(r)
+	_, _, resp = d.apiPanesFromWork(work)
 	return
 }
 
 func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
-	p, c, pal := d.painter, d.painter.col(), d.ws()
+	p, pal := d.painter, d.ws()
 	api := &d.app.api
 	d.apiPruneTabs()
-	// 外层画布与 SQL 工作区同源（pal.Bg），卡片各自 wsCard。
+	// 外层画布与 SQL 工作区同源（pal.Bg），双卡各自 wsCard。
 	p.fillRect(dc, r, pal.Bg)
 
-	side, req, split, resp := d.apiLayoutWithSplit(r)
+	_, side, work, _ := d.apiLayout(r)
 	d.paintAPISidebar(dc, side)
-	// 请求卡片 + 卡片内请求标签栏。
-	d.wsCard(dc, req, pal)
-	restoreReq := clipRoundRect(dc, req, d.px(10))
-	tabH := d.px(apiTabHeight)
-	d.paintAPIRequestTabs(dc, box(req.Left, req.Top, req.Right-req.Left, tabH))
-	d.paintAPIRequest(dc, box(req.Left, req.Top+tabH, req.Right-req.Left, req.Bottom-req.Top-tabH))
-	restoreReq()
-	d.paintAPISplitter(dc, split)
-	d.paintAPIResponse(dc, resp)
+
+	// 右侧统一工作区卡片：Row1 整行标签 → Row2 整行地址栏 → 1px 细线 → 左右分栏。
+	d.wsCard(dc, work, pal)
+	restoreWork := clipRoundRect(dc, work, d.px(10))
+	row1, row2, panes := d.apiWorkRows(work)
+	d.paintAPIRequestTabs(dc, row1)
+	d.paintAPIAddressBar(dc, row2)
+	p.hLine(dc, work.Left, row2.Bottom, work.Right-work.Left, pal.Border)
+
+	reqPane, split, respPane := d.apiPaneRects(r)
+	// 内部分割线：中性 1px + 柔和胶囊手柄（仅悬停/拖拽高亮）。
+	if split.Right > split.Left {
+		active := d.hoverIn(split) || api.apiSplitDrag
+		cx := (split.Left + split.Right) / 2
+		p.vLine(dc, cx, panes.Top, panes.Bottom-panes.Top, apiSplitterLineColor(pal, active))
+		d.paintSQLSplitterHandle(dc, split, pal, true, active)
+		hit := split
+		if hit.Right-hit.Left < d.px(18) {
+			mid := (hit.Left + hit.Right) / 2
+			hit.Left, hit.Right = mid-d.px(9), mid+d.px(9)
+		}
+		d.hits.addFocus(hit, act("api-splitter", "", 0), "拖动调整请求/响应比例")
+	}
+	d.paintAPIRequest(dc, reqPane)
+	d.paintAPIResponse(dc, respPane)
+	restoreWork()
+
 	if api.detailsOpen && !api.authModal {
 		d.paintAPIDetails(dc, d.apiDetailsRect(r))
 	}
 	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖（与 SQL 一致）。
-	aaStrokeRoundRect(dc, p, req, d.px(10), pal.Border, 1)
-	sash := box(side.Right, side.Top, req.Left-side.Right, side.Bottom-side.Top)
+	aaStrokeRoundRect(dc, p, work, d.px(10), pal.Border, 1)
+	sash := box(side.Right, side.Top, work.Left-side.Right, side.Bottom-side.Top)
 	d.paintSQLSplitterHandle(dc, sash, pal, true, d.explorerDragging)
 	d.hits.add(sash, act("api-sidebar-resize", "", 0), "拖动调整 API 集合侧栏宽度")
-	_ = c
 }
 
 func (d *nativeWindow) paintAPISplitter(dc uintptr, split wapi.RECT) {
@@ -82,7 +93,7 @@ func (d *nativeWindow) paintAPISplitter(dc uintptr, split wapi.RECT) {
 
 func (d *nativeWindow) apiDetailsRect(r wapi.RECT) wapi.RECT {
 	// G-v5：页头已移除，详情面板覆盖工作区整高右列。
-	r.Left = r.Right - min(d.px(300), (r.Right-r.Left)/4)
+	r.Left = r.Right - min(d.px(300), max(d.px(150), (r.Right-r.Left)/4))
 	return r
 }
 
@@ -491,110 +502,22 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	pal := d.ws()
 	api := &d.app.api
-	p.fillRect(dc, r, pal.Surface)
-	// 紧凑活动请求行（G-v5：方法/URL/发送或取消/保存 单行，无页头）
-	methodR, urlR, sendR, saveR := apiRequestRowRects(r, px)
-	api.methodAnchor = methodR
-	drawSelect(dc, p, c, methodR, api.method, api.pending, d.hoverIn(methodR))
-	d.hits.addFocus(methodR, act("api-method", "", 0), "HTTP 方法")
-	border := c.Border
-	if api.editField == "url" {
-		border = c.Accent
-	}
-	if urlR.Right > urlR.Left {
-		p.roundRect(dc, urlR, px(radiusControl), c.Canvas)
-		p.roundFrame(dc, urlR, px(radiusControl), border, condI32(api.editField == "url", 2, 1))
-		textRect := inset(urlR, px(10), 0)
-		d.apiURL = d.measureAPIURL(dc, textRect)
-		text := d.apiURL.text
-		if preedit := d.compositionText("api-url"); preedit != "" {
-			runes := []rune(text)
-			offset := min(max(0, int(api.urlCaret)-d.apiURL.start), len(runes))
-			text = string(runes[:offset]) + preedit + string(runes[offset:])
-		}
-		// URL 为空且未进入编辑：显示灰色占位提示。
-		if text == "" && api.editField != "url" && d.compositionText("api-url") == "" {
-			p.textLeft(dc, textRect, p.code, c.Muted, "输入请求 URL，例如 https://api.example.com/v1/users")
-		} else {
-			p.textLeft(dc, textRect, p.code, c.Text, text)
-		}
-		if api.editField == "url" {
-			caretRel := int(api.urlCaret) - d.apiURL.start
-			caretX := textRect.Left + urlCaretX(dc, p.code, d.apiURL.text, caretRel) + px(1)
-			if caretX < urlR.Right-px(8) {
-				caretY := (urlR.Top + urlR.Bottom) / 2
-				p.vLine(dc, caretX, caretY-px(8), px(16), c.Accent)
-			}
-		}
-		d.hits.addFocus(urlR, act("api-url", "", 0), "请求 URL")
-	}
-	// 发送或取消：请求进行中同一按钮切换为「取消」，不再重复画取消。
-	if api.pending {
-		drawSecondaryButton(dc, p, c, sendR, "取消", true, d.hoverIn(sendR))
-		d.hits.addFocus(sendR, act("api-cancel", "", 0), "取消请求")
-	} else {
-		disabled := api.unavailable != ""
-		bg := c.Primary
-		if disabled {
-			bg = c.DisabledBg
-		}
-		p.roundRect(dc, sendR, px(radiusControl), bg)
-		p.textCenter(dc, sendR, p.bodyStrong, cond(disabled, c.DisabledText, c.PrimaryText), "发送")
-		if !disabled {
-			d.hits.addFocus(sendR, act("api-send", "", 0), "发送请求")
-		}
-	}
-	// 保存请求：始终可点击；字段与基准快照不一致时高亮（点亮）提示有未保存修改。
-	dirty := d.apiActiveDirty()
-	if saveR.Right > saveR.Left {
-		if dirty && api.unavailable == "" {
-			p.roundRect(dc, saveR, px(radiusControl), pal.AccentSoft)
-			p.roundFrame(dc, saveR, px(radiusControl), pal.Accent, 1)
-			p.textCenter(dc, saveR, p.bodyStrong, pal.Accent, "保存")
-		} else {
-			drawSecondaryButton(dc, p, c, saveR, "保存", api.unavailable == "", d.hoverIn(saveR))
-		}
-		if api.unavailable == "" && api.activeRequestSpec() != nil {
-			d.hits.addFocus(saveR, act("api-req-save", "", 0), "保存请求")
-		}
-	}
-
-	// 子标签：参数 / 请求头 / 请求体；认证、超时、cURL 并入同一工具基线。
-	ty := max(methodR.Bottom, urlR.Bottom) + px(10)
+	// 方法与地址栏已上移到整行 Row2；本分栏从子标签行开始（与右侧响应 Tab 行同基线）。
+	_ = c
+	// Row3 左分栏首行：子标签（参数/请求头/请求体/断言）+ 右侧 超时▾ / 认证▾，
+	// 与右分栏响应 Tab 行严格同基线。cURL 已上移到 Row2 下拉，此处空间充足。
+	ty := r.Top + px(8)
 	tabs := []string{"参数", "请求头", "请求体", "断言"}
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
-	// 右侧已带锁头图标，去掉冗余「认证: 」前缀，仅显示方式短名，确保常规宽度完整显示。
 	authText := authLabel
 	authW := max(px(96), d.apiLightSelectWidth(dc, authText, apiLightIconAuth))
 	authR := box(r.Right-authW, ty, authW, px(30))
-	// 超时与 cURL 的定位统一走 apiToolbarRects（超时优先保留，cURL 仅在空间不足时撤下）。
+	// 超时下拉宽度按「图标 + 实测文案 + 箭头 + 内边距」动态计算，绝不允许 30s 被裁成 3。
 	timeoutText := timeoutLabelForSec(apiTimeoutSec(api))
-	timeoutR, curlR := apiToolbarRects(r, authR, timeoutText, func(text string, pad int32) int32 {
-		return max(px(pad), textWidth(dc, p.body, text)+px(pad))
-	})
-	// cURL 操作改为轻量无底框文案按钮，消除「导入cURL / cURL」的文案歧义。
-	if curlR.Right > curlR.Left {
-		d.drawAPIGhostButton(dc, curlR, "复制 cURL", apiGhostButtonStyle{
-			hover: d.hoverIn(curlR), disabled: api.pending,
-		})
-		if !api.pending {
-			d.hits.addFocus(curlR, act("api-curl-copy", "", 0), "复制为 cURL（不含受保护头与凭据）")
-		}
-	}
-	// 导入 cURL 文本（生成独立草稿，不自动发送）。
-	impBase := curlR
-	if impBase.Right <= impBase.Left {
-		impBase = timeoutR
-	}
-	impW := max(px(72), textWidth(dc, p.body, "导入 cURL")+px(16))
-	impR := box(impBase.Left-px(4)-impW, ty, impW, px(30))
-	if impBase.Right > impBase.Left && impR.Left-r.Left >= px(150) {
-		d.drawAPIGhostButton(dc, impR, "导入 cURL", apiGhostButtonStyle{
-			hover: d.hoverIn(impR), disabled: api.pending,
-		})
-		if !api.pending {
-			d.hits.addFocus(impR, act("api-curl-import", "", 0), "从 cURL 文本导入为草稿")
-		}
+	timeoutW := d.apiLightSelectWidth(dc, timeoutText, apiLightIconClock)
+	var timeoutR wapi.RECT
+	if r.Right-px(12)-authW-px(8)-timeoutW-r.Left >= px(160) {
+		timeoutR = box(authR.Left-px(8)-timeoutW, ty, timeoutW, px(30))
 	}
 	if timeoutR.Right > timeoutR.Left {
 		api.timeoutAnchor = timeoutR
@@ -627,7 +550,7 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		d.drawAPILightSelect(dc, authR, authText, apiLightIconAuth, api.pending, d.hoverIn(authR))
 		d.hits.addFocus(authR, act("api-auth", "", 0), "认证方式")
 	}
-	p.hLine(dc, r.Left, ty+px(30), r.Right-r.Left, c.Border)
+	p.hLine(dc, r.Left, ty+px(32), r.Right-r.Left, c.Border)
 
 	// D34 变量预览（位于标签下方）。
 	infoY := ty + px(34)
@@ -839,36 +762,41 @@ func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, 
 	}
 }
 
-// paintAPIResponse 绘制右侧响应区（卡片与 SQL 结果卡同源：wsCard + clipRoundRect）。
+// paintAPIResponse 绘制右侧响应分栏（位于统一工作区卡内，不再自绘卡片与「响应」标题行）。
+// 首行与左侧请求子标签行严格同基线：正文|响应头 + 元数据 + 响应工具栏。
 func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	pal := d.ws()
 	api := &d.app.api
-	d.wsCard(dc, r, pal)
-	restore := clipRoundRect(dc, r, d.px(10))
-	defer restore()
-	inner := inset(r, px(14), px(10))
-	// 标题 + 状态
-	statusY := inner.Top
-	d.v4TextLeft(dc, box(inner.Left, inner.Top, px(80), px(22)), p.panelTitle, pal.Text, "响应")
+	inner := r
 	resp := api.response
-	// 元数据（状态码胶囊 + 耗时 + 体积）合并到「响应」标题同一行右侧，移除冗余内部底栏。
+	// 响应子标签 / 元数据 / 工具栏同一行，与左侧请求子标签行同基线。
+	ty := r.Top + px(8)
+	// 元数据（状态码胶囊 + 耗时 + 体积）靠右，位于工具栏左侧。
 	if resp != nil && api.sent && !api.pending {
 		if resp.err != "" {
-			w := min(px(160), inner.Right-inner.Left-px(56))
-			drawMiniBadge(dc, p, c, box(inner.Right-w, inner.Top, w, px(20)), errBadgeLabel(resp), c.Danger)
+			w := min(px(140), max(px(60), inner.Right-inner.Left-px(200)))
+			drawMiniBadge(dc, p, c, box(inner.Right-w, ty+px(5), w, px(20)), errBadgeLabel(resp), c.Danger)
 		} else {
-			meta := fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes()))
-			metaW := textWidth(dc, p.status, meta)
-			metaR := box(inner.Right-metaW, inner.Top, metaW, px(22))
-			p.textLeft(dc, metaR, p.status, pal.Text2, meta)
 			badgeW := px(64)
-			badgeR := box(metaR.Left-px(10)-badgeW, inner.Top, badgeW, px(20))
-			drawMiniBadge(dc, p, c, badgeR, resp.status, statusCodeColor(c, resp.code))
+			paneW := r.Right - r.Left
+			if paneW >= px(520) {
+				// 宽裕：状态码 + 耗时 + 体积 一并显示。
+				meta := fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes()))
+				metaW := textWidth(dc, p.status, meta)
+				metaR := box(inner.Right-metaW, ty+px(4), metaW, px(22))
+				p.textLeft(dc, metaR, p.status, pal.Text2, meta)
+				badgeR := box(metaR.Left-px(8)-badgeW, ty+px(5), badgeW, px(20))
+				drawMiniBadge(dc, p, c, badgeR, resp.status, statusCodeColor(c, resp.code))
+				inner.Right = badgeR.Left - px(8)
+			} else {
+				// 紧张：仅状态码胶囊，把宽度让给响应工具栏（核心操作不被折叠）。
+				badgeR := box(inner.Right-badgeW, ty+px(5), badgeW, px(20))
+				drawMiniBadge(dc, p, c, badgeR, resp.status, statusCodeColor(c, resp.code))
+				inner.Right = badgeR.Left - px(8)
+			}
 		}
 	}
-	// 响应子标签与结果工具栏同一行，右侧按钮优先紧凑排布。
-	ty := statusY + px(26)
 	detLabel := "详情"
 	detFocus := "响应详情"
 	if api.detailsOpen {
@@ -890,7 +818,8 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		{"格式化", "api-resp-format", "格式化响应 JSON", api.respPretty},
 		{"查找", "api-resp-find-open", "在响应正文中查找", api.respFindOpen},
 	}
-	if inner.Right-inner.Left < px(400) {
+	initialCount := len(respButtons) // 满集数量：任何裁剪都必须可从 ··· 再次触达
+	if r.Right-r.Left < px(520) {
 		// 窄响应区优先收纳低频的换行/行号，保证正文页签与工具条不重叠。
 		respButtons = []struct {
 			label  string
@@ -922,7 +851,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		active bool
 	}) (need int32, groups int) {
 		for _, btn := range set {
-			need += max(px(34), textWidth(dc, p.status, btn.label)+px(14))
+			need += max(px(30), textWidth(dc, p.status, btn.label)+px(10))
 		}
 		for i := 1; i < len(set); i++ {
 			if groupOf[set[i].kind] != groupOf[set[i-1].kind] {
@@ -956,7 +885,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	// 详情抽屉展开致响应区变窄：优先完整保留 查找/复制/详情 三个核心按钮，
 	// 其余折叠为溢出菜单 ···，确保最右「详情」完整可见不被裁切。
 	showOverflow := false
-	if needW > avail || inner.Right-inner.Left < px(360) {
+	if needW > avail || r.Right-r.Left < px(360) {
 		keep := map[string]bool{"api-resp-find-open": true, "api-resp-copy": true, "api-details": true}
 		core := respButtons[:0:0]
 		extraCount := 0
@@ -974,18 +903,41 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			needW += px(30) // 溢出菜单占位
 		}
 	}
+	// 任何因空间不足被裁剪的按钮都必须可从 ··· 溢出菜单再次触达。
+	if len(respButtons) < initialCount {
+		showOverflow = true
+	}
 	sepTotal := int32(0)
 	if showSeparators {
 		sepTotal = int32(groups) * sepW
 	}
-	btnW := min(px(52), max(px(30), (avail-sepTotal)/int32(len(respButtons))))
-	btnX := inner.Right - btnW
+	btnW := min(px(52), max(px(26), (avail-sepTotal)/int32(len(respButtons))))
+	// 自然从左到右分组顺序：查找 · 复制 · 导出 | 格式化 · 压缩 | 行号 · 换行 · 详情。
+	// 先按顺序累计总宽，再从右端起点开始正向摆放，保证 X 坐标严格递增。
+	order := []int{}
+	for _, want := range []string{"api-resp-find-open", "api-resp-copy", "api-resp-export",
+		"api-resp-format", "api-resp-minify", "api-resp-lineno", "api-resp-wrap", "api-details"} {
+		for i, btn := range respButtons {
+			if btn.kind == want {
+				order = append(order, i)
+			}
+		}
+	}
+	totalW := int32(0)
+	for k := range order {
+		totalW += btnW
+		if k > 0 && groupOf[respButtons[order[k]].kind] != groupOf[respButtons[order[k-1]].kind] && showSeparators {
+			totalW += sepW
+		}
+	}
+	btnX := max(inner.Right, inner.Left+totalW) - totalW
 	var detHit wapi.RECT
-	prevGroup := -1
-	// 从右往左布局，分组竖线画在组之间。
-	for i := len(respButtons) - 1; i >= 0; i-- {
-		btn := respButtons[i]
-		g := groupOf[btn.kind]
+	for k, idx := range order {
+		btn := respButtons[idx]
+		if k > 0 && showSeparators && groupOf[btn.kind] != groupOf[respButtons[order[k-1]].kind] {
+			d.drawAPIToolbarSeparator(dc, btnX+sepW/2, ty, ty+px(26))
+			btnX += sepW
+		}
 		rr := box(btnX, ty, btnW, px(26))
 		disabled := !hasResp && btn.kind != "api-resp-find-open"
 		d.drawAPIGhostButton(dc, rr, btn.label, apiGhostButtonStyle{
@@ -998,23 +950,17 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		} else if !disabled {
 			d.hits.addFocus(rr, act(btn.kind, "", 0), btn.focus)
 		}
-		btnX -= btnW
-		if showSeparators && i > 0 && groupOf[respButtons[i-1].kind] != g {
-			d.drawAPIToolbarSeparator(dc, btnX-sepW/2, ty, ty+px(26))
-			btnX -= sepW
-		}
-		prevGroup = g
+		btnX += btnW
 	}
-	_ = prevGroup
 	// 溢出菜单 ···：详情抽屉展开空间不足时，收起导出/格式化/压缩到此菜单。
 	if showOverflow {
-		ovR := box(btnX, ty, px(30), px(26))
+		btnX += px(4)
+		ovR := box(btnX, ty, px(26), px(26))
 		api.respOverflowAnchor = ovR
-		d.drawAPIGhostButton(dc, ovR, "···", apiGhostButtonStyle{hover: d.hoverIn(ovR), disabled: !hasResp})
-		if hasResp {
-			d.hits.addFocus(ovR, act("api-resp-overflow", "", 0), "更多响应操作")
-		}
-		btnX -= px(30)
+		// ASCII 三点更紧凑，避免全角「·」被拉成「· · ·」误读为分隔符。
+		d.drawAPIGhostButton(dc, ovR, "...", apiGhostButtonStyle{hover: d.hoverIn(ovR), disabled: !hasResp})
+		d.hits.addFocus(ovR, act("api-resp-overflow", "", 0), "更多响应操作")
+		btnX += px(26)
 	}
 	tabsRight := btnX + btnW - px(2)
 	tx := inner.Left
@@ -1053,6 +999,16 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		drawEmptyState(dc, p, c, bodyR, "请求进行中", "响应就绪后显示；可在请求行点「取消」中止。")
 	case resp == nil || !api.sent:
 		drawEmptyState(dc, p, c, bodyR, "等待发送请求", "检查请求参数与环境变量后发送。")
+		// 快捷键提示：与真实路由一致（Ctrl+Enter 发送 / Ctrl+N 新建 / Ctrl+S 保存）。
+		hintY := (bodyR.Top+bodyR.Bottom)/2 + px(26)
+		for i, hint := range []string{
+			"发送请求  Ctrl + Enter",
+			"新建请求  Ctrl + N",
+			"保存请求  Ctrl + S",
+		} {
+			p.textCenter(dc, box(bodyR.Left, hintY+int32(i)*px(18), bodyR.Right-bodyR.Left, px(18)),
+				p.status, pal.Text3, hint)
+		}
 	case resp.err != "":
 		drawEmptyState(dc, p, c, bodyR, "请求失败", resp.err)
 	case api.respTab == 1:

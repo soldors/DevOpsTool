@@ -124,10 +124,14 @@ func TestN04G143EditStateAcrossTabs(t *testing.T) {
 	a.editField = "url"
 	a.body = "{\"page\":1}"
 	area := v5WorkArea(1000, 720)
+	// 统一工作区后，保存按钮位于整行地址栏（Row2）。
+	_, row2, _ := d.apiWorkRows(area)
+	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: a.url}}}}
+	a.activeColl, a.activeReq = 0, 0
 	for tab := 0; tab < 3; tab++ {
 		a.tab = tab
 		d.hits.reset()
-		d.paintAPIRequest(0, area)
+		d.paintAPIAddressBar(0, row2)
 		if hits := nightHits(d); len(hits["api-req-save"]) != 1 {
 			t.Fatalf("tab=%d 保存命中 %d ≠ 1", tab, len(hits["api-req-save"]))
 		}
@@ -824,3 +828,4 @@ func TestN04G167DarkThemePaintMatrix(t *testing.T) {
 		}
 	}
 }
+

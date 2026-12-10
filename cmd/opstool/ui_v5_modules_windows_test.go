@@ -26,19 +26,25 @@ func TestV5APIHeaderRemovedAndRowAnchors(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleAPI
 	r := v5WorkArea(1440, 900)
-	ctx, side, req, resp := d.apiLayout(r)
+	ctx, side, work, _ := d.apiLayout(r)
+	req, _, resp := d.apiPaneRects(r)
 	if ctx.Right-ctx.Left != 0 || ctx.Bottom-ctx.Top != 0 {
 		t.Fatal("API 页头应已移除（ctx 空矩形）")
 	}
 	if int(d.unpx(side.Bottom-side.Top)) != 820 {
 		t.Fatalf("侧栏应占工作区整高 820，实 %d", int(d.unpx(side.Bottom-side.Top)))
 	}
-	if d.unpx(req.Top) != d.unpx(r.Top) || d.unpx(resp.Top) != d.unpx(r.Top) {
-		t.Fatal("请求/响应面板应从工作区顶部开始（无页头偏移）")
+	// 统一工作区：Row1 标签栏 + Row2 地址栏之下才是左右分栏，二者同基线。
+	row1, row2, panes := d.apiWorkRows(work)
+	if req.Top != resp.Top || req.Top != panes.Top {
+		t.Fatalf("左右分栏未同基线：req.Top=%d resp.Top=%d panes.Top=%d", req.Top, resp.Top, panes.Top)
 	}
-	_, _, sendR, saveR := apiRequestRowRects(req, d.px)
-	if int(d.unpx(sendR.Right-sendR.Left)) != 84 || int(d.unpx(saveR.Right-saveR.Left)) != 64 {
-		t.Fatal("发送 84 / 保存 64 锚点不符")
+	if req.Top <= row2.Bottom || row2.Top != row1.Bottom {
+		t.Fatal("分栏应位于整行地址栏之下")
+	}
+	_, _, _, sendR, saveR := d.apiAddressBarRects(row2, 0)
+	if int(d.unpx(sendR.Right-sendR.Left)) != apiAddrSendW || int(d.unpx(saveR.Right-saveR.Left)) != apiAddrSaveW {
+		t.Fatalf("发送 %d / 保存 %d 锚点不符", int(d.unpx(sendR.Right-sendR.Left)), int(d.unpx(saveR.Right-saveR.Left)))
 	}
 	// 详情入口在响应面板标签行（api-details 动作在 hits 由 keyboardprobe 复核）。
 }

@@ -334,11 +334,12 @@ func TestV602G272SaveVisibility(t *testing.T) {
 	d := v6APIWindow()
 	a := &d.app.api
 	area := v5WorkArea(1000, 720)
+	_, row2, _ := d.apiWorkRows(area)
 	// 未选请求：保存撤下（无目标）。
 	a.collections = nil
 	a.activeColl, a.activeReq = -1, -1
 	d.hits.reset()
-	d.paintAPIRequest(0, area)
+	d.paintAPIAddressBar(0, row2)
 	if len(nightHits(d)["api-req-save"]) != 0 {
 		t.Fatal("未选请求仍显示保存")
 	}
@@ -346,14 +347,14 @@ func TestV602G272SaveVisibility(t *testing.T) {
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
 	a.activeColl, a.activeReq = 0, 0
 	d.hits.reset()
-	d.paintAPIRequest(0, area)
+	d.paintAPIAddressBar(0, row2)
 	if len(nightHits(d)["api-req-save"]) != 1 {
 		t.Fatal("已选请求缺保存")
 	}
 	// 不可用：撤下（N02 语义）。
 	a.unavailable = "演示模式"
 	d.hits.reset()
-	d.paintAPIRequest(0, area)
+	d.paintAPIAddressBar(0, row2)
 	if len(nightHits(d)["api-req-save"]) != 0 || len(nightHits(d)["api-send"]) != 0 {
 		t.Fatal("不可用态保存/发送未撤下")
 	}
@@ -531,3 +532,4 @@ func TestV602G284ThemeDPIDraftRetention(t *testing.T) {
 		t.Fatal("主题/DPI 切换破坏草稿或选择")
 	}
 }
+

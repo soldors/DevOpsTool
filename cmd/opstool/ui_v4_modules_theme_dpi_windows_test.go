@@ -65,9 +65,13 @@ func TestG107LongTextNoOverlap(t *testing.T) {
 		if l.workArea.Right-l.workArea.Left <= 0 || l.workArea.Bottom-l.workArea.Top <= 0 {
 			t.Errorf("%dx%d 工作区无效", sz[0], sz[1])
 		}
-		_, side, req, resp := d.apiLayout(l.workArea)
-		if side.Right > req.Left || req.Right > resp.Left {
-			t.Errorf("%dx%d API 面板重叠", sz[0], sz[1])
+		_, side, work, _ := d.apiLayout(l.workArea)
+		req, _, resp := d.apiPaneRects(l.workArea)
+		if side.Right > work.Left {
+			t.Errorf("%dx%d 侧栏与工作区重叠", sz[0], sz[1])
+		}
+		if req.Right > resp.Left || req.Left < work.Left || resp.Right > work.Right {
+			t.Errorf("%dx%d API 分栏重叠或越界 req=%+v resp=%+v work=%+v", sz[0], sz[1], req, resp, work)
 		}
 	}
 	// 长主机名/长 URL 由绘制矩形裁剪（textLeft/textRight 按 GDI 裁剪）。

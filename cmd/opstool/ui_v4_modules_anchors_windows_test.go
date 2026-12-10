@@ -93,7 +93,8 @@ func TestG81APILayoutAnchors(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleAPI
 	r := wapi.RECT{Left: 0, Top: 52, Right: 1440, Bottom: 872} // 工作区物理矩形（96 DPI）
-	ctx, side, req, resp := d.apiLayout(r)
+	ctx, side, work, _ := d.apiLayout(r)
+	req, _, resp := d.apiPaneRects(r)
 	cw := int(d.unpx(ctx.Right - ctx.Left))
 	ch := int(d.unpx(ctx.Bottom - ctx.Top))
 	if cw != 0 || ch != 0 {
@@ -107,14 +108,19 @@ func TestG81APILayoutAnchors(t *testing.T) {
 	if sh != 820 {
 		t.Errorf("API 侧栏高 %d，期望 820（整高）", sh)
 	}
-	// 请求与响应面板顶对齐、等高。
-	if d.unpx(req.Top) != d.unpx(resp.Top) || d.unpx(req.Bottom) != d.unpx(resp.Bottom) {
-		t.Error("请求/响应面板未对齐")
+	// 统一工作区：左右分栏顶对齐、等高，位于 Row1+Row2 之下。
+	row1, row2, panes := d.apiWorkRows(work)
+	_ = row1
+	if req.Top != resp.Top || req.Bottom != resp.Bottom {
+		t.Errorf("请求/响应分栏未对齐: req=%+v resp=%+v", req, resp)
 	}
-	// 请求面板与响应面板之间留 12 间距。
-	gap := int(d.unpx(resp.Left) - d.unpx(req.Right))
-	if !approx(gap, 12) {
-		t.Errorf("面板间距 %d，期望 12", gap)
+	if req.Top < panes.Top || req.Top <= row2.Bottom {
+		t.Errorf("分栏应位于地址栏之下: req.Top=%d row2.Bottom=%d", req.Top, row2.Bottom)
+	}
+	// 分栏之间是拖拽条（apiPaneSplit），宽度为统一常量。
+	gap := int(d.unpx(resp.Left - req.Right))
+	if gap != apiPaneSplit {
+		t.Errorf("分栏间距 %d，期望 %d", gap, apiPaneSplit)
 	}
 	// 窄宽（工作区 < 900 逻辑）：侧栏 180。
 	rC := wapi.RECT{Left: 0, Top: 52, Right: 880, Bottom: 692}

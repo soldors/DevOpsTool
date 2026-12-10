@@ -197,6 +197,7 @@ func TestV802G576IMECommitAfterCaret(t *testing.T) {
 	a.editField = "url"
 	a.urlCaret = int32(len([]rune(a.url)))
 	area := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(1000)), Bottom: int32(d.px(720))}
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	d.focusIndex = 0
 	for i := 0; i < d.hits.focusCount(); i++ {
@@ -216,6 +217,7 @@ func TestV802G576IMECommitAfterCaret(t *testing.T) {
 	a.url = "https://x.com/abc"
 	a.urlCaret = 11
 	d.hits.reset()
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	for i := 0; i < d.hits.focusCount(); i++ {
 		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "api-url" {
@@ -236,6 +238,7 @@ func TestV802G575NarrowHits(t *testing.T) {
 	a.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET"}}}}
 	a.activeColl, a.activeReq = 0, 0
 	area := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(220)), Bottom: int32(d.px(620))}
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	hits := nightHits(d)
 	if len(hits["api-send"]) != 1 || len(hits["api-req-save"]) != 1 {
@@ -250,7 +253,10 @@ func TestV8APIURLClickThenKeyboardEditAtPaintedPosition(t *testing.T) {
 	a := &d.app.api
 	a.url = "https://local.invalid/🙂测试"
 	a.urlCaret, a.urlView = 0, 0
-	d.paintAPIRequest(dc, wapi.RECT{Right: 900, Bottom: 620})
+	urlArea := wapi.RECT{Right: 900, Bottom: 620}
+	// 先画请求面板，再画整行地址栏：地址栏命中位于最上层，保证点击落到真实 URL。
+	d.paintAPIRequest(dc, urlArea)
+	d.paintAPIAddressBar(dc, d.apiRow2RectOf(urlArea))
 	g := d.apiURL
 	x := g.rect.Left + urlCaretX(dc, d.painter.code, g.text, 8)
 	y := (g.rect.Top + g.rect.Bottom) / 2

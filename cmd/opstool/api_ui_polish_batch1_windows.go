@@ -55,11 +55,13 @@ const (
 
 // apiLightSelectWidth 返回轻量下拉框所需宽度（label 已含前缀文案）。
 func (d *nativeWindow) apiLightSelectWidth(dc uintptr, label string, icon apiLightSelectIcon) int32 {
-	w := textWidth(dc, d.painter.body, label) + d.px(22) // 右侧留箭头
+	// 与 drawAPILightSelect 的绘制步长严格对应：
+	// 左内边距 9 + [图标 12 + 间距 6] + 文字 + 文字与箭头间距 8 + 箭头区 12。
+	w := d.px(9) + textWidth(dc, d.painter.body, label) + d.px(10) + d.px(12)
 	if icon != apiLightIconNone {
-		w += d.px(18)
+		w += d.px(12) + d.px(6)
 	}
-	return max(d.px(64), w)
+	return max(d.px(72), w)
 }
 
 // drawAPILightSelect 绘制白底轻描边下拉框：默认中性边框，悬停略深，禁用降级文字色。
@@ -133,12 +135,14 @@ func (d *nativeWindow) drawAPIGhostButton(dc uintptr, r wapi.RECT, label string,
 	case st.hover:
 		ink = pal.Text
 	}
-	if st.disabled {
-		p.roundRect(dc, r, px(6), pal.Surface2)
-	} else if st.active {
-		p.roundRect(dc, r, px(6), pal.AccentSoft)
-	} else if st.hover {
-		p.roundRect(dc, r, px(6), pal.Surface3)
+	// 统一走纯函数决定底色：禁用/常态不画底，仅激活/悬停显示浅底（无灰方块）。
+	if mode, fill := apiGhostButtonBackground(st); fill {
+		switch mode {
+		case 1:
+			p.roundRect(dc, r, px(6), pal.AccentSoft)
+		case 2:
+			p.roundRect(dc, r, px(6), pal.Surface3)
+		}
 	}
 	p.textCenter(dc, r, p.status, ink, label)
 }
@@ -207,4 +211,18 @@ func (d *nativeWindow) apiEnsureDefaultTab() bool {
 	a.method = "GET"
 	apiClearResponseSession(a)
 	return true
+}
+
+// apiGhostButtonBackground 返回轻量按钮的背景（ok=false 表示不绘制底色）。
+// 禁用态绝不绘制不透明灰方块，仅靠文字/图标降级表达不可用。
+func apiGhostButtonBackground(st apiGhostButtonStyle) (uint32, bool) {
+	switch {
+	case st.disabled:
+		return 0, false
+	case st.active:
+		return 1, true // 由调用方填充 pal.AccentSoft
+	case st.hover:
+		return 2, true // pal.Surface3
+	}
+	return 0, false
 }

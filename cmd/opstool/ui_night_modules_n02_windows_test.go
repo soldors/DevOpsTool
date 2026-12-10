@@ -38,14 +38,17 @@ func nightHits(d *nativeWindow) map[string][]string {
 	return out
 }
 
-// TestN02G114RequestRowOrderAndFocus：方法/URL/发送/保存顺序、窄宽无覆盖、焦点登记。
+// TestN02G114RequestRowOrderAndFocus：整行地址栏的方法/URL/发送/保存顺序与焦点登记。
 func TestN02G114RequestRowOrderAndFocus(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
-	for _, w := range []int{1440, 800, 300, 240, 220, 200, 190} {
+	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
+	d.app.api.activeColl, d.app.api.activeReq = 0, 0
+	for _, w := range []int{1440, 900, 760} {
 		d.hits.reset()
-		panel := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(w))), Bottom: int32(d.px(620))}
-		d.paintAPIRequest(0, panel)
+		work := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(w))), Bottom: int32(d.px(620))}
+		_, row2, _ := d.apiWorkRows(work)
+		d.paintAPIAddressBar(0, row2)
 		hits := nightHits(d)
 		if len(hits["api-method"]) != 1 {
 			t.Fatalf("宽 %d：方法命中 %d ≠ 1", w, len(hits["api-method"]))
@@ -53,26 +56,41 @@ func TestN02G114RequestRowOrderAndFocus(t *testing.T) {
 		if len(hits["api-send"]) != 1 {
 			t.Fatalf("宽 %d：发送命中 %d ≠ 1", w, len(hits["api-send"]))
 		}
-		if len(hits["api-req-save"]) != 1 || len(hits["api-url"]) != 1 {
-			t.Fatalf("宽 %d：保存或 URL 无法键鼠访问", w)
+		if len(hits["api-req-save"]) != 1 || len(hits["api-url"]) != 1 || len(hits["api-curl-menu"]) != 1 {
+			t.Fatalf("宽 %d：保存/URL/cURL 无法键鼠访问", w)
 		}
-		methodR, urlR, sendR, saveR := apiRequestRowRects(panel, d.px)
-		assertAPIControlsFit(t, panel, methodR, urlR, sendR, saveR)
+		methodR, urlR, curlR, sendR, saveR := d.apiAddressBarRects(row2, 0)
+		inner := d.apiWorkRowInner(row2)
+		if methodR.Left < inner.Left || saveR.Right > inner.Right {
+			t.Fatalf("宽 %d：地址栏控件越界 method=%+v save=%+v inner=%+v", w, methodR, saveR, inner)
+		}
+		if !(methodR.Right <= urlR.Left && urlR.Right <= curlR.Left && curlR.Right <= sendR.Left && sendR.Right <= saveR.Left) {
+			t.Fatalf("宽 %d：控件重叠 method=%+v url=%+v curl=%+v send=%+v save=%+v", w, methodR, urlR, curlR, sendR, saveR)
+		}
+		if urlR.Right-urlR.Left < d.px(60) {
+			t.Fatalf("宽 %d：URL 过窄 %d", w, urlR.Right-urlR.Left)
+		}
 	}
 }
 
+// TestN02G114URLWrapKeepsHit：窄宽度下地址栏仍保留可编辑 URL 与完整命中。
 func TestN02G114URLWrapKeepsHit(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
-	panel := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(196)), Bottom: int32(d.px(620))}
-	methodR, urlR, _, _ := apiRequestRowRects(panel, d.px)
-	if urlR.Top <= methodR.Bottom || urlR.Right-urlR.Left != panel.Right-panel.Left {
-		t.Fatal("窄面板 URL 应独占第二行")
-	}
-	d.hits.reset()
-	d.paintAPIRequest(0, panel)
-	if hits := nightHits(d); len(hits["api-url"]) != 1 {
-		t.Fatal("第二行 URL 缺少命中")
+	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
+	d.app.api.activeColl, d.app.api.activeReq = 0, 0
+	for _, w := range []int{760, 520} {
+		work := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(int32(w))), Bottom: int32(d.px(620))}
+		_, row2, _ := d.apiWorkRows(work)
+		d.hits.reset()
+		d.paintAPIAddressBar(0, row2)
+		if hits := nightHits(d); len(hits["api-url"]) != 1 {
+			t.Fatalf("宽 %d：URL 缺少命中", w)
+		}
+		methodR, urlR, _, _, saveR := d.apiAddressBarRects(row2, 0)
+		if urlR.Left < methodR.Right || urlR.Right > saveR.Left {
+			t.Fatalf("宽 %d：URL 与其它控件重叠 url=%+v", w, urlR)
+		}
 	}
 }
 
@@ -80,12 +98,15 @@ func TestN02G114URLWrapKeepsHit(t *testing.T) {
 func TestN02G115SaveAvailabilityGate(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
-	panel := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(800)), Bottom: int32(d.px(620))}
+	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
+	d.app.api.activeColl, d.app.api.activeReq = 0, 0
+	work := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(900)), Bottom: int32(d.px(620))}
+	_, row2, _ := d.apiWorkRows(work)
 
 	// 模式门禁：unavailable 时发送与保存均无命中。
 	d.app.api.unavailable = "演示模式"
 	d.hits.reset()
-	d.paintAPIRequest(0, panel)
+	d.paintAPIAddressBar(0, row2)
 	if hits := nightHits(d); len(hits["api-send"]) != 0 || len(hits["api-req-save"]) != 0 {
 		t.Fatal("unavailable 时发送/保存不应登记命中")
 	}
@@ -93,7 +114,7 @@ func TestN02G115SaveAvailabilityGate(t *testing.T) {
 	// 恢复可用：两者重新登记。
 	d.app.api.unavailable = ""
 	d.hits.reset()
-	d.paintAPIRequest(0, panel)
+	d.paintAPIAddressBar(0, row2)
 	if hits := nightHits(d); len(hits["api-send"]) != 1 || len(hits["api-req-save"]) != 1 {
 		t.Fatalf("恢复后发送=%d 保存=%d，应各 1", len(hits["api-send"]), len(hits["api-req-save"]))
 	}
@@ -101,7 +122,7 @@ func TestN02G115SaveAvailabilityGate(t *testing.T) {
 	// pending：发送位置切换为取消（发送或取消单入口），保存保持可达。
 	d.app.api.pending = true
 	d.hits.reset()
-	d.paintAPIRequest(0, panel)
+	d.paintAPIAddressBar(0, row2)
 	hits := nightHits(d)
 	if len(hits["api-send"]) != 0 || len(hits["api-cancel"]) != 1 {
 		t.Fatalf("pending 时发送=%d 取消=%d，应 0/1", len(hits["api-send"]), len(hits["api-cancel"]))
@@ -112,14 +133,21 @@ func TestN02G115SaveAvailabilityGate(t *testing.T) {
 	d.app.api.pending = false
 }
 
-// TestN02G115SaveFocusLabel：保存/取消焦点标签与动作语义一致。
+// TestN02G115SaveFocusLabel：保存/发送焦点标签与动作语义一致。
 func TestN02G115SaveFocusLabel(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleAPI
-	panel := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(800)), Bottom: int32(d.px(620))}
+	d.app.api.collections = []apiCollection{{id: "c1", name: "c", reqs: []apiRequestSpec{{id: "r1", name: "r", method: "GET", url: "https://x"}}}}
+	d.app.api.activeColl, d.app.api.activeReq = 0, 0
+	work := wapi.RECT{Left: 0, Top: 0, Right: int32(d.px(900)), Bottom: int32(d.px(620))}
+	_, row2, _ := d.apiWorkRows(work)
 	d.hits.reset()
-	d.paintAPIRequest(0, panel)
-	if hits := nightHits(d); hits["api-req-save"][0] != "保存请求" || hits["api-send"][0] != "发送请求" {
+	d.paintAPIAddressBar(0, row2)
+	hits := nightHits(d)
+	if len(hits["api-req-save"]) != 1 || len(hits["api-send"]) != 1 {
+		t.Fatalf("保存/发送命中缺失：save=%v send=%v", hits["api-req-save"], hits["api-send"])
+	}
+	if hits["api-req-save"][0] != "保存请求" || hits["api-send"][0] != "发送请求" {
 		t.Fatalf("焦点标签不符：保存=%q 发送=%q", hits["api-req-save"][0], hits["api-send"][0])
 	}
 }

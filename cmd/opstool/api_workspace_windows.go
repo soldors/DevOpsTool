@@ -93,15 +93,12 @@ func (d *nativeWindow) apiSetSplitRatio(r float64) {
 
 // apiSplitterRect 返回请求/响应之间的可拖拽条；与 apiLayout 使用同一比例。
 func (d *nativeWindow) apiSplitterRect(r wapi.RECT) wapi.RECT {
-	_, side, req, _ := d.apiLayout(r)
-	_ = side
-	splitW := d.px(10)
-	return box(req.Right, req.Top, splitW, req.Bottom-req.Top)
+	return d.apiPaneSplitterRect(r)
 }
 
 func (d *nativeWindow) apiLayoutWithSplit(r wapi.RECT) (side, req, split, resp wapi.RECT) {
-	_, side, req, resp = d.apiLayout(r)
-	split = box(req.Right, req.Top, resp.Left-req.Right, req.Bottom-req.Top)
+	_, side, _, resp = d.apiLayout(r)
+	req, split, _ = d.apiPaneRects(r)
 	return
 }
 
@@ -272,6 +269,9 @@ func apiShortcutAction(vk uintptr, ctrl, shift bool) string {
 	if ctrl && !shift && vk == 0x53 {
 		return "save"
 	}
+	if ctrl && !shift && vk == 0x4E { // Ctrl+N
+		return "new"
+	}
 	if !ctrl && !shift && vk == vkEscape {
 		return "cancel"
 	}
@@ -420,9 +420,10 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	a := &d.app.api
 	p.fillRect(dc, r, pal.Surface2)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
+	pad := d.apiWorkPad()
 	newLabel := apiNewRequestLabel
 	newW := textWidth(dc, p.bodyStrong, newLabel) + px(24)
-	newR := box(r.Right-px(10)-newW, r.Top+px(6), newW, r.Bottom-r.Top-px(12))
+	newR := box(r.Right-pad-newW, r.Top+px(7), newW, r.Bottom-r.Top-px(14))
 	envName := "默认"
 	if e := a.activeEnvironment(); e != nil {
 		envName = e.name
@@ -441,7 +442,7 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	for i := range a.openTabs {
 		totalW += tabW(i) + px(2)
 	}
-	availTabsW := tabsRight - (r.Left + px(8))
+	availTabsW := tabsRight - (r.Left + pad)
 	needOverflow := totalW > availTabsW
 	ovW := int32(0)
 	if needOverflow {
@@ -468,13 +469,13 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 					break
 				}
 			}
-			if w <= tabRegionRight-(r.Left+px(8)) {
+			if w <= tabRegionRight-(r.Left+pad) {
 				break
 			}
 			a.apiTabScroll++
 		}
 	}
-	x := r.Left + px(8)
+	x := r.Left + pad
 	for i := a.apiTabScroll; i < len(a.openTabs); i++ {
 		tab := a.openTabs[i]
 		title := d.apiTabTitle(tab)
@@ -530,7 +531,7 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 		a.apiTabsAllAnchor = allR
 	}
 	if len(a.openTabs) == 0 {
-		p.textLeft(dc, box(r.Left+px(14), r.Top, tabsRight-r.Left-px(14), r.Bottom-r.Top), p.body, pal.Text3, "未打开请求")
+		p.textLeft(dc, box(r.Left+pad, r.Top, max(0, tabsRight-r.Left-pad), r.Bottom-r.Top), p.body, pal.Text3, "未打开请求")
 	}
 	drawSecondaryButton(dc, p, c, newR, newLabel, true, d.hoverIn(newR))
 	d.hits.addFocus(newR, act("api-request-tab-new", "", 0), newLabel)
@@ -683,7 +684,7 @@ func apiSidebarTabRect(side wapi.RECT, index int, px func(int32) int32) wapi.REC
 
 // apiSplitterDragTo 根据鼠标 x 更新比例（用于拖动与测试）。
 func (d *nativeWindow) apiSplitterDragTo(x int32, r wapi.RECT) {
-	_, req, _, resp := d.apiLayoutWithSplit(r)
+	req, _, resp := d.apiPaneRects(r)
 	total := resp.Right - req.Left
 	if total <= 0 {
 		return

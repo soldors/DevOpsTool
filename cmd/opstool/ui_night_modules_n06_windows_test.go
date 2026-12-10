@@ -92,6 +92,7 @@ func TestN06G173RequestRowFocusSequence(t *testing.T) {
 	a.headers = []apiHeader{{key: "Accept", value: "application/json"}}
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	wantOrder := []string{"HTTP 方法", "请求 URL", "参数", "请求头", "请求体", "认证方式"}
 	seq := nightFocusLabels(d)
@@ -117,6 +118,7 @@ func TestN06G174SendCancelFocusSwap(t *testing.T) {
 	d.app.module = moduleAPI
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	n := d.hits.focusCount()
 	if n == 0 {
@@ -124,6 +126,7 @@ func TestN06G174SendCancelFocusSwap(t *testing.T) {
 	}
 	d.app.api.pending = true
 	d.hits.reset()
+	d.paintAPIAddressBar(0, d.apiRow2RectOf(area))
 	d.paintAPIRequest(0, area)
 	// 焦点指针夹取：moveFocus 前后都指向有效区域。
 	if _, ok := d.hits.focusRect(d.focusIndex % d.hits.focusCount()); !ok && d.hits.focusCount() > 0 {

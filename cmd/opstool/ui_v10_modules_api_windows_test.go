@@ -25,6 +25,9 @@ func TestV1002G961EntryMapping(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	a.tab = 0
 	d.hits.reset()
+	// 统一工作区后 URL 位于整行地址栏（Row2），与请求子标签面板一并绘制。
+	_, row2, _ := d.apiWorkRows(area)
+	d.paintAPIAddressBar(0, row2)
 	d.paintAPIRequest(0, area)
 	hits := nightHits(d)
 	for _, k := range []string{"api-url", "api-send", "api-req-save", "api-pkey", "api-pval", "api-pdel", "api-padd", "api-method"} {

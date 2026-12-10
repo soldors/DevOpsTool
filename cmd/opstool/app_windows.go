@@ -599,6 +599,7 @@ type apiState struct {
 	activeTabIndex      int
 	apiTabScroll        int // 标签溢出时的首个可见标签索引
 	apiTabsAllAnchor    wapi.RECT
+	curlAnchor          wapi.RECT
 	apiSplitRatio       float64
 	apiSplitDrag        bool
 	apiSplitCapture     bool
@@ -1064,4 +1065,3 @@ func (d *nativeWindow) clearLoadingToast() {
 	}
 	d.loadingToast = ""
 }
-

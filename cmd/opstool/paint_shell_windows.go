@@ -474,11 +474,32 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	dotR := px(7)
 	cx := r.Left + padding + dotR
 	cy := (r.Top + r.Bottom) / 2
-	aaCircleFill(dc, cx, cy, dotR+px(2), blendColor(fill, c.Success, 0.18))
-	aaCircleFill(dc, cx, cy, dotR, c.Success)
-	// 简洁勾选。
-	aaLine(dc, cx-px(3), cy, cx-px(1), cy+px(2), rgb(0xFF, 0xFF, 0xFF), 1.4)
-	aaLine(dc, cx-px(1), cy+px(2), cx+px(4), cy-px(3), rgb(0xFF, 0xFF, 0xFF), 1.4)
+	// 级别化图标：成功=绿勾、警告/拦截=琥珀叹号、错误=红叉、信息=中性 i。
+	// 校验/拦截类提示绝不能显示成绿色成功对勾。
+	level := toastLevelOf(text)
+	inkDot := c.Success
+	switch level {
+	case "error":
+		inkDot = c.Danger
+	case "warn":
+		inkDot = c.Warning
+	case "info":
+		inkDot = c.Muted
+	}
+	aaCircleFill(dc, cx, cy, dotR+px(2), blendColor(fill, inkDot, 0.18))
+	aaCircleFill(dc, cx, cy, dotR, inkDot)
+	switch level {
+	case "success":
+		aaLine(dc, cx-px(3), cy, cx-px(1), cy+px(2), rgb(0xFF, 0xFF, 0xFF), 1.4)
+		aaLine(dc, cx-px(1), cy+px(2), cx+px(4), cy-px(3), rgb(0xFF, 0xFF, 0xFF), 1.4)
+	case "warn", "error":
+		// 叹号（warn）/ 竖线加底点（error 用叉更清晰）：统一画竖线+点，避免与勾混淆。
+		aaLine(dc, cx, cy-px(4), cx, cy+px(1), rgb(0xFF, 0xFF, 0xFF), 1.6)
+		aaCircleFill(dc, cx, cy+px(4), max(1, px(1)), rgb(0xFF, 0xFF, 0xFF))
+	default:
+		aaCircleFill(dc, cx, cy-px(2), max(1, px(1)), rgb(0xFF, 0xFF, 0xFF))
+		aaLine(dc, cx, cy, cx, cy+px(4), rgb(0xFF, 0xFF, 0xFF), 1.4)
+	}
 	textR := box(cx+dotR+px(9), r.Top, r.Right-(cx+dotR+px(9))-padding, h)
 	if multi {
 		p.textWrapped(dc, box(textR.Left, textR.Top+px(6), textR.Right-textR.Left, h-px(12)), p.body, ink, text)
