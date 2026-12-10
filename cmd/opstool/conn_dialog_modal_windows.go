@@ -36,6 +36,7 @@ func (d *nativeWindow) showConnDialog(cd *connDialogState) {
 	if d == nil || cd == nil {
 		return
 	}
+	d.hideSidebarFilterEdits()
 	d.conn = cd
 	if d.hwnd == 0 {
 		// 无窗口（纯逻辑测试）：仅保留状态，不创建原生控件。

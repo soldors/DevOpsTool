@@ -1756,6 +1756,11 @@ func (d *nativeWindow) dispatch(a action) {
 		// 聚焦文本框
 		if a.kind == "api-sidebar-search" {
 			d.textTargetKind = a.kind
+			d.focusSidebarFilter(sidebarFilterAPI)
+		}
+		if a.kind == "ssh-host-filter" {
+			d.textTargetKind = a.kind
+			d.focusSidebarFilter(sidebarFilterSSH)
 		}
 	case "sort":
 		if s := d.app.currentSession(); s != nil {
@@ -2132,7 +2137,12 @@ func (d *nativeWindow) dispatch(a action) {
 		d.probeSSHHost(a.a)
 	case "ssh-host-filter":
 		d.textTargetKind = "ssh-host-filter"
+		d.focusSidebarFilter(sidebarFilterSSH)
 		d.invalidate()
+	case "api-sidebar-search-clear":
+		d.clearSidebarFilter(sidebarFilterAPI)
+	case "ssh-host-filter-clear":
+		d.clearSidebarFilter(sidebarFilterSSH)
 	case "ssh-host-new":
 		d.openSSHHostForm()
 	case "ssh-host-new-empty", "ssh-host-new-top", "ssh-quick-connect":
@@ -2297,6 +2307,8 @@ func (d *nativeWindow) switchModule(m module) {
 	}
 	d.focusAfterPaint = action{}
 	d.app.module = m
+	// 切模块立即隐藏另一模块侧栏的原生筛选框，避免穿透残留。
+	d.hideSidebarFilterEdits()
 	if m == moduleAPI {
 		// 进入 API 模块：保证有默认标签（若已选中请求则同步为真实标签）。
 		d.textTargetKind = ""

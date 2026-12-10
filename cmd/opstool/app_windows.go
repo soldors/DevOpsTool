@@ -545,6 +545,7 @@ type apiState struct {
 	// D27+ 集合/环境/请求结构（原型三分栏）
 	collections                       []apiCollection
 	sidebarSearch                     string
+	sidebarSearchRect                 wapi.RECT // 侧栏筛选框外壳矩形（原生 EDIT 定位）
 	expandedCollections               map[string]bool
 	sidebarScroll, sidebarScrollLimit int32
 	detailsOpen                       bool
@@ -902,6 +903,7 @@ type sshState struct {
 	sftpW int32
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
 	hostFilter string
+	filterRect wapi.RECT // 「筛选主机名 / 地址 / 端口」外壳矩形
 	hostScroll int
 	hostSel    int    // 选中主机索引（-1 无）
 	probeText  string // 最近一次测试连接结果（显示在主机行/提示）

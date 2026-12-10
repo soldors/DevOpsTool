@@ -161,10 +161,11 @@ type nativeWindow struct {
 	snippetMgr         snippetManagerState
 	snippetConfirm     snippetConfirmState
 	// API 集合树右键目标（阶段二：改名/移动/删除）。
-	apiCtxColl   string
-	apiCtxReq    string
-	apiCtxAnchor wapi.RECT
-	apiCtxBlank  bool // 右键目标为集合树空白区
+	apiCtxColl    string
+	apiCtxReq     string
+	apiCtxAnchor  wapi.RECT
+	apiCtxBlank   bool               // 右键目标为集合树空白区
+	sidebarFilter sidebarFilterState // API/SSH 侧栏筛选框的原生 EDIT 状态
 
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot

@@ -416,6 +416,7 @@ func (d *nativeWindow) openSSHHostModal() {
 	if d.hwnd == 0 || !ensureModalClass(d.instance) {
 		return // 无窗口（纯逻辑测试）：仅保留表单状态
 	}
+	d.hideSidebarFilterEdits()
 	d.closeModal()
 	if d.settingsDlg.open {
 		d.closeSettings()

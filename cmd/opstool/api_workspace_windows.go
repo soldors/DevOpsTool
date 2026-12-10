@@ -569,14 +569,39 @@ func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palet
 		return
 	}
 	p, px := d.painter, d.px
+	// 聚焦时使用主题强调色描边（与原生 EDIT 焦点一致）。
+	focused := d.sidebarFilter.apiHwnd != 0 && !d.keyboardFocus
+	if h := d.sidebarFilter.apiHwnd; h != 0 {
+		if f, _, _ := uiaNativeFocus.Call(); f == h {
+			focused = true
+		}
+	}
+	border := pal.BorderStrong
+	if focused {
+		border = pal.Accent
+	}
 	aaFillRoundRect(dc, p, r, px(7), pal.Surface3)
-	aaStrokeRoundRect(dc, p, r, px(7), pal.BorderStrong, px(1))
+	aaStrokeRoundRect(dc, p, r, px(7), border, condI32(focused, 2, 1))
 	iconR := box(r.Left+px(9), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
 	v4SearchIcon(dc, iconR, pal.Text3)
-	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
 	text := d.app.api.sidebarSearch
+	clear := box(r.Right-px(26), r.Top+(r.Bottom-r.Top-px(18))/2, px(18), px(18))
+	if d.sidebarFilterEditActive(sidebarFilterAPI) {
+		// 文字与占位词由原生 EDIT（含 cue banner）负责，避免与自绘文字重影。
+		if text != "" {
+			if d.hoverIn(clear) {
+				aaFillRoundRect(dc, p, clear, px(4), pal.Surface4)
+			}
+			aaLine(dc, clear.Left+px(5), clear.Top+px(5), clear.Right-px(5), clear.Bottom-px(5), pal.Text3, 1.3)
+			aaLine(dc, clear.Left+px(5), clear.Bottom-px(5), clear.Right-px(5), clear.Top+px(5), pal.Text3, 1.3)
+			d.hits.addFocus(clear, act("api-sidebar-search-clear", "", 0), "清空筛选")
+		}
+		return
+	}
+	// 无原生控件（离屏/测试）时退化为自绘文字与占位词。
+	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
 	if text == "" {
-		p.textLeft(dc, textR, p.status, pal.Text3, "筛选集合 / 请求…")
+		p.textLeft(dc, textR, p.status, pal.Text3, d.sidebarFilterCue(sidebarFilterAPI))
 	} else {
 		p.textLeft(dc, textR, p.status, pal.Text, objectSearchVisibleTail(dc, p.status, text, textR.Right-textR.Left))
 	}

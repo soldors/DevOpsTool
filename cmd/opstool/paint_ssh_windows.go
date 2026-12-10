@@ -48,6 +48,8 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	if d.app.ssh.prompt.open {
 		d.paintHostKeyPrompt(dc, r)
 	}
+	// 同步 SSH 侧栏筛选框的原生 EDIT。
+	d.syncSidebarFilterEdits()
 
 }
 
@@ -135,6 +137,7 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 
 	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),
 		r.Right-r.Left-px(2*v4SearchPadH), px(v4SearchH))
+	s.filterRect = searchR
 	d.paintSSHHostSearch(dc, searchR)
 	d.hits.addFocus(searchR, act("ssh-host-filter", "", 0), "筛选主机")
 
@@ -217,14 +220,39 @@ func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
 		return
 	}
 	p, c, px := d.painter, d.painter.col(), d.px
+	// 聚焦时用主题强调色描边（与原生 EDIT 焦点一致）。
+	focused := false
+	if h := d.sidebarFilter.sshHwnd; h != 0 {
+		if f, _, _ := uiaNativeFocus.Call(); f == h {
+			focused = true
+		}
+	}
+	frame := c.BorderStrong
+	if focused {
+		frame = c.Accent
+	}
 	aaFillRoundRect(dc, p, r, px(7), c.Raised)
-	aaStrokeRoundRect(dc, p, r, px(7), c.BorderStrong, 1)
+	aaStrokeRoundRect(dc, p, r, px(7), frame, condI32(focused, 2, 1))
 	iconR := box(r.Left+px(9), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
 	v4SearchIcon(dc, iconR, c.Muted)
-	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
 	txt := d.app.ssh.hostFilter
+	if d.sidebarFilterEditActive(sidebarFilterSSH) {
+		// 文字/占位词由原生 EDIT 承担；非空时右侧显示清空 ×。
+		if txt != "" {
+			clear := box(r.Right-px(26), r.Top+(r.Bottom-r.Top-px(18))/2, px(18), px(18))
+			if d.hoverIn(clear) {
+				p.roundRect(dc, clear, px(4), c.Hover)
+			}
+			aaLine(dc, clear.Left+px(5), clear.Top+px(5), clear.Right-px(5), clear.Bottom-px(5), c.Muted, 1.3)
+			aaLine(dc, clear.Left+px(5), clear.Bottom-px(5), clear.Right-px(5), clear.Top+px(5), c.Muted, 1.3)
+			d.hits.addFocus(clear, act("ssh-host-filter-clear", "", 0), "清空主机筛选")
+		}
+		return
+	}
+	// 无原生控件（离屏/测试）时退化为自绘文字与占位词。
+	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
 	if txt == "" {
-		p.textLeft(dc, textR, p.status, c.Text3, "筛选主机名 / 地址 / 端口")
+		p.textLeft(dc, textR, p.status, c.Text3, d.sidebarFilterCue(sidebarFilterSSH))
 	} else {
 		p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, txt, textR.Right-textR.Left))
 	}
@@ -233,7 +261,7 @@ func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
 // sshHostsEmptyCopy 区分「暂无主机」与「筛选无匹配」。
 func sshHostsEmptyCopy(filtered bool) (string, string) {
 	if filtered {
-		return "无匹配主机", ""
+		return "无匹配主机", "按 Esc 或点击 × 清空筛选。"
 	}
 	return "暂无主机", "创建第一台 SSH 主机后即可打开终端。"
 }

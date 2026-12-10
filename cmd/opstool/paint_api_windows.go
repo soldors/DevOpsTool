@@ -68,6 +68,8 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	sash := box(side.Right, side.Top, work.Left-side.Right, side.Bottom-side.Top)
 	d.paintSQLSplitterHandle(dc, sash, pal, true, d.explorerDragging)
 	d.hits.add(sash, act("api-sidebar-resize", "", 0), "拖动调整 API 集合侧栏宽度")
+	// 同步侧栏筛选框的原生 EDIT（位置/显隐/占位词）。
+	d.syncSidebarFilterEdits()
 }
 
 func (d *nativeWindow) paintAPISplitter(dc uintptr, split wapi.RECT) {
@@ -185,6 +187,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	// 三段式：标题行 → 搜索框 → 集合树（与 SQL 相同的搜索盒与留白）。
 	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),
 		r.Right-r.Left-px(2*v4SearchPadH), px(v4SearchH))
+	api.sidebarSearchRect = searchR
 	paintAPISidebarSearch(d, dc, searchR, pal)
 	d.hits.addFocus(searchR, act("api-sidebar-search", "", 0), "搜索集合或请求")
 
@@ -251,7 +254,8 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	if contentHeight == 0 {
 		midY := (content.Top + content.Bottom) / 2
 		v4SearchIcon(dc, box((content.Left+content.Right)/2-px(9), midY-px(30), px(18), px(18)), pal.Text3)
-		p.textCenter(dc, box(content.Left, midY-px(6), content.Right-content.Left, px(20)), p.status, pal.Text3, "没有匹配的集合或请求")
+		p.textCenter(dc, box(content.Left, midY-px(6), content.Right-content.Left, px(20)), p.status, pal.Text3, "无匹配集合或请求")
+		p.textCenter(dc, box(content.Left, midY+px(14), content.Right-content.Left, px(18)), p.status, pal.Text3, "按 Esc 或点击 × 清空筛选")
 	}
 	api.apiHoverName = ""
 	for _, node := range treeNodes {
@@ -352,14 +356,22 @@ func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4P
 	p, c, px := d.painter, d.painter.col(), d.px
 	api := &d.app.api
 	entries := api.historyEntries()
+	order := api.apiHistoryFiltered()
 	if len(entries) == 0 {
 		drawEmptyState(dc, p, c, content, "暂无请求历史", "发送过的请求会保留在当前会话。")
+		return
+	}
+	if len(order) == 0 {
+		drawEmptyState(dc, p, c, content, "无匹配历史记录", "按 Esc 或点击 × 清空筛选。")
+		api.historyScrollLimit = 0
+		api.historyScroll = 0
 		return
 	}
 	rowH := px(v4ItemRowH)
 	y := content.Top - api.historyScroll
 	visible := 0
-	for i, e := range entries {
+	for _, i := range order {
+		e := entries[i]
 		rr := box(content.Left, y, content.Right-content.Left, rowH)
 		if rr.Bottom <= content.Top || rr.Top >= content.Bottom {
 			y += rowH
@@ -396,7 +408,7 @@ func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4P
 		}
 		y += rowH
 	}
-	api.historyScrollLimit = max(0, int32(len(entries))*rowH-(content.Bottom-content.Top))
+	api.historyScrollLimit = max(0, int32(len(order))*rowH-(content.Bottom-content.Top))
 	api.historyScroll = min(max(0, api.historyScroll), api.historyScrollLimit)
 	_ = visible
 }
@@ -408,7 +420,13 @@ func (d *nativeWindow) paintAPIEnvTab(dc uintptr, content wapi.RECT, pal v4Palet
 	api := &d.app.api
 	y := content.Top
 	rowH := px(v4ItemRowH)
-	for i, env := range api.environments {
+	envOrder := api.apiEnvFiltered()
+	if len(api.environments) > 0 && len(envOrder) == 0 {
+		drawEmptyState(dc, p, c, content, "无匹配环境变量", "按 Esc 或点击 × 清空筛选。")
+		return
+	}
+	for _, i := range envOrder {
+		env := api.environments[i]
 		row := box(content.Left, y, content.Right-content.Left, rowH)
 		if i == api.activeEnv {
 			aaFillRoundRect(dc, p, row, px(6), pal.AccentSoft)

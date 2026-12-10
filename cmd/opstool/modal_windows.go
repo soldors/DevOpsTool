@@ -341,6 +341,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	if d == nil || d.hwnd == 0 || !ensureModalClass(d.instance) {
 		return
 	}
+	d.hideSidebarFilterEdits()
 	d.closeModal()
 	if d.settingsDlg.open {
 		d.closeSettings()
