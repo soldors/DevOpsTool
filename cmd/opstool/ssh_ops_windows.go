@@ -396,7 +396,7 @@ func (d *nativeWindow) sshFormConnect() {
 	}
 	liveHost := d.sshLive != nil
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
-		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user), credRef: f.credRef, env: envTest, live: liveHost,
+		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user), credRef: f.credRef, env: sshFormEnv(f), live: liveHost,
 	})
 	// D63：保存后写回磁盘，重开可恢复主机列表。
 	if liveHost {
@@ -455,4 +455,12 @@ func (d *nativeWindow) sshFormBackspace() {
 	case "cred":
 		f.credRef = del(f.credRef)
 	}
+}
+
+// sshFormEnv 依据表单环境单选返回目标环境。
+func sshFormEnv(f *sshHostForm) environment {
+	if f.envProd {
+		return envProd
+	}
+	return envTest
 }

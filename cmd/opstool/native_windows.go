@@ -213,7 +213,9 @@ type nativeWindow struct {
 	sqlHistory              sqlHistoryState // D1 SQL 执行历史只读详情（ui_v16_sql_historydetail）
 
 	// 交互状态
-	focusIndex          int
+	focusIndex int
+	// textTargetKind：点击 API/SSH 搜索框后记住的稳定文本目标（避免按序 focusIndex 在树过滤后漂移）。
+	textTargetKind      string
 	keyboardFocus       bool // 键盘导航中（显示焦点环）；鼠标点击后清除
 	mouseDown           bool
 	captionPressed      string

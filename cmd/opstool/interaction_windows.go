@@ -336,6 +336,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	d.gridReleaseSuppress = false
 	d.clearExplorerTooltip()
 	x, y := msgX(lParam), msgY(lParam)
+	// 新点击默认清除稳定文本目标；若落到搜索框会在抬起派发 focus 时重新设置。
+	if k := ""; k != "" {
+	}
 	// 表格滚动条优先于单元格点选/框选；命中即消费本次按下。
 	if s := d.app.currentSession(); s != nil && s.result != nil && s.view.resultTab == 0 &&
 		inside(d.layout.results, x, y) && d.gridScrollbarMouseDown(s, x, y) {
@@ -622,6 +625,10 @@ func (d *nativeWindow) onMouseUp(lParam uintptr) {
 	}
 	if ok {
 		d.cancelInputComposition()
+		// 点击落在非搜索框时清除稳定文本目标（搜索框会在派发 focus 时重新设置）。
+		if r.action.kind != "api-sidebar-search" && r.action.kind != "ssh-host-filter" {
+			d.textTargetKind = ""
+		}
 		d.focusIndex = d.hits.focusIndex(x, y)
 		d.keyboardFocus = false // 鼠标点击后不显示键盘焦点环
 		if d.app.module == moduleAPI && !d.app.api.authModal && r.action.kind == "api-url" {
@@ -1172,6 +1179,19 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 	// D57：认证弹窗打开时，文本输入落到遮蔽草稿字段。
 	if d.app.module == moduleAPI && d.app.api.authModal {
 		d.appendAuthDraft(text)
+		return true
+	}
+	// 稳定文本目标优先：API/SSH 搜索框在过滤后树行数变化会让按序 focusIndex 漂移，
+	// 这里按记住的 kind 直接路由，保证连续输入始终落到同一个搜索框。
+	switch d.textTargetKind {
+	case "api-sidebar-search":
+		d.setAPISearch(d.app.api.sidebarSearch + text)
+		d.invalidate()
+		return true
+	case "ssh-host-filter":
+		d.app.ssh.hostFilter += text
+		d.app.ssh.hostScroll = 0
+		d.invalidate()
 		return true
 	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
@@ -1730,6 +1750,9 @@ func (d *nativeWindow) dispatch(a action) {
 		d.scrollInspector(int32(a.n) * d.px(160))
 	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search", "api-sidebar-search":
 		// 聚焦文本框
+		if a.kind == "api-sidebar-search" {
+			d.textTargetKind = a.kind
+		}
 	case "sort":
 		if s := d.app.currentSession(); s != nil {
 			next := s.view
@@ -2068,6 +2091,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-host-probe":
 		d.probeSSHHost(a.a)
 	case "ssh-host-filter":
+		d.textTargetKind = "ssh-host-filter"
 		d.invalidate()
 	case "ssh-host-new":
 		d.openSSHHostForm()
@@ -2089,6 +2113,9 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "ssh-form-connect":
 		d.sshFormConnect()
+	case "ssh-form-env":
+		d.app.ssh.hostForm.envProd = (a.a == "prod")
+		d.invalidate()
 	case "ssh-form-cancel":
 		d.sshFormCancel()
 	case "sftp-toggle":

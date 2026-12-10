@@ -46,7 +46,7 @@ func (d *nativeWindow) paintSSHHostForm(dc uintptr, area wapi.RECT) {
 	f := &d.app.ssh.hostForm
 	_ = f
 	p.fillRect(dc, area, c.Rail)
-	w, h := px(480), px(340)
+	w, h := px(480), px(384)
 	cx := area.Left + (area.Right-area.Left-w)/2
 	cy := area.Top + (area.Bottom-area.Top-h)/2
 	card := box(cx, cy, w, h)
@@ -76,6 +76,22 @@ func (d *nativeWindow) paintSSHHostForm(dc uintptr, area wapi.RECT) {
 		d.hits.addFocus(vr, act("ssh-form-field", fl.key, 0), fl.label)
 		y += px(34)
 	}
+	// 环境单选框：复用 SQL 新建连接的已优化分段单选样式（填充强调色药丸 + hover 反馈）。
+	p.textLeft(dc, box(card.Left+px(20), y, px(90), px(28)), p.table, c.Muted, "环境")
+	envSeg := box(card.Left+px(114), y, w-px(134), px(28))
+	sel := 0 // 测试
+	if f.envProd {
+		sel = 1
+	}
+	if d.modal.connSegRects == nil {
+		d.modal.connSegRects = map[string][]wapi.RECT{}
+	}
+	d.paintConnSegmented(dc, "ssh-env", envSeg, []string{"测试", "生产"}, sel, d.ws())
+	if rects, okm := d.modal.connSegRects["ssh-env"]; okm && len(rects) == 2 {
+		d.hits.addFocus(rects[0], act("ssh-form-env", "test", 0), "测试环境")
+		d.hits.addFocus(rects[1], act("ssh-form-env", "prod", 0), "生产环境")
+	}
+	y += px(34)
 	if f.err != "" {
 		p.textLeft(dc, box(card.Left+px(20), y, w-px(40), px(20)), p.table, c.Danger, f.err)
 	}

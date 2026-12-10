@@ -920,6 +920,7 @@ type sshHostForm struct {
 	port    string
 	user    string
 	credRef string
+	envProd bool   // 环境：true=生产，false=测试（复用 SQL 分段单选样式）
 	editing string // 编辑字段名
 	err     string
 }
