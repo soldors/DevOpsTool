@@ -70,3 +70,12 @@
 - 可选「集合顺序批量执行与取消」：未实现（任务列为可选，前三项必做已完成）。
 - 原生界面实机人工验收（亮/暗 ×100%/125% DPI 的实际拖动/下拉/弹窗鼠标操作）：仅有单测与 GDI 冒烟，无交互式桌面实测。
 - 拖动/下拉等交互的视觉细节与真实键盘操作需人工复核。
+
+---
+## 可选项补做（集合顺序批量执行与取消，2026-12-10）
+- 新增 `cmd/opstool/api_batch_windows.go`：`collectAPIBatch`（含子文件夹、按名排序）、`startAPIBatch`/`apiBatchRunNext`/`onAPIBatchResult`/`cancelAPIBatch`/`finishAPIBatch`；
+  复用既有发送/断言/审计链路逐条顺序执行，单条失败不中断，成功=2xx/3xx 计数汇总。
+- `apiState.batch` 状态；`onLiveAPIResult` 与 Demo `onAPIEvent` 终态后推进队列；请求侧栏新增「批量」按钮（运行中显示「取消」）。
+- 验收：`TestAPIBatchCollectIncludesSubfolders`、`TestAPIBatchRunAdvancesAndFinishes`、`TestAPIBatchCancelStops`、`TestAPIBatchEmptyCollection`。
+- 提交 02522427。产物：x64 SHA256 F634E6DBEEFEED3E86B29CC005604AA351347FC0373AD4D6E0F0D118581D2D78，
+  x86 SHA256 0A7D3DE598BDB007B32C89F3A89AE10DB6F41BA86AD7FF605863510916329DA4。
