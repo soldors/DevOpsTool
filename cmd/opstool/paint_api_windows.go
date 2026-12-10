@@ -534,7 +534,7 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 
 	// 子标签：参数 / 请求头 / 请求体；认证、超时、cURL 并入同一工具基线。
 	ty := max(methodR.Bottom, urlR.Bottom) + px(10)
-	tabs := []string{"参数", "请求头", "请求体"}
+	tabs := []string{"参数", "请求头", "请求体", "断言"}
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
 	authText := "认证：" + authLabel
 	authW := max(px(96), textWidth(dc, p.body, authText)+px(34))
@@ -678,6 +678,8 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		codeR := box(innerBody.Left, innerBody.Top+toolH, innerBody.Right-innerBody.Left, innerBody.Bottom-innerBody.Top-toolH)
 		drawAPIJSONCodeBlock(d, dc, p, c, codeR, api.body, 0, api.bodyLineNo, api.bodyWrap)
 		d.hits.addFocus(codeR, act("api-body", "", 0), "请求体")
+	case 3:
+		d.paintAPIAsserts(dc, bodyR)
 	}
 }
 

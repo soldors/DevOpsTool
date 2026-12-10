@@ -407,6 +407,7 @@ func (d *nativeWindow) sendAPI() {
 	a.sendRunID = a.runID
 	a.activeSendID = sendID
 	a.sendViewID = a.viewID
+	a.sendAsserts = d.freezeAssertionsForSend()
 	a.pending = true
 	a.sent = false
 	a.response = nil

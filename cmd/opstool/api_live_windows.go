@@ -359,8 +359,15 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 			}
 		}
 	}
-	if spec := a.activeRequestSpec(); spec != nil && len(spec.asserts) > 0 {
-		out.assertResults = evaluateAPIAsserts(spec.asserts, out)
+	// 阶段三·3：用发送时冻结的断言快照评估（避免发送后编辑影响本次结果）。
+	asserts := a.sendAsserts
+	if len(asserts) == 0 {
+		if spec := a.activeRequestSpec(); spec != nil {
+			asserts = spec.asserts
+		}
+	}
+	if len(asserts) > 0 {
+		out.assertResults = evaluateAPIAsserts(asserts, out)
 	}
 	a.acceptAPIResponse(out)
 	if d.app.module == moduleAPI {
