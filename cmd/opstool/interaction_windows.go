@@ -819,6 +819,12 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 			d.saveAPIRequest()
 			return true
 		}
+		// 集合树焦点：F2 重命名、Delete 删除（走自绘弹窗）。
+		if !ctrlDown() && !shiftDown() {
+			if d.apiHandleTreeKey(wParam) {
+				return true
+			}
+		}
 		if wParam == vkEscape {
 			if d.app.api.authModal {
 				d.cancelAuthModal()

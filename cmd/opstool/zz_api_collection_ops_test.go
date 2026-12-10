@@ -103,11 +103,28 @@ func TestAPIContextMenuItemsAndConfirm(t *testing.T) {
 	if !hasNewFolder || !hasRename || len(items) < 4 {
 		t.Fatalf("collection ctx items=%+v", items)
 	}
-	// 请求右键：重命名/移动/删除
+	// 请求右键：打开/复制 cURL/重命名/创建副本/移动/删除（含两条分隔线）
 	d.apiCtxColl, d.apiCtxReq = "c1", "r1"
 	items = d.apiContextItems()
-	if len(items) != 3 || items[1].value != "move" {
-		t.Fatalf("request ctx items=%+v", items)
+	for _, want := range []string{"open", "curl", "rename", "duplicate", "move", "delete"} {
+		has := false
+		for _, it := range items {
+			if it.value == want {
+				has = true
+			}
+		}
+		if !has {
+			t.Fatalf("request ctx 缺 %q：%+v", want, items)
+		}
+	}
+	sep := 0
+	for _, it := range items {
+		if it.separator {
+			sep++
+		}
+	}
+	if sep != 2 {
+		t.Fatalf("request ctx 分隔线=%d want 2", sep)
 	}
 	// 移动目标不含当前集合
 	targets := d.apiMoveTargetItems()

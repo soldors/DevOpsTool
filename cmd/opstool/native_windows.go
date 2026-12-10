@@ -164,6 +164,7 @@ type nativeWindow struct {
 	apiCtxColl   string
 	apiCtxReq    string
 	apiCtxAnchor wapi.RECT
+	apiCtxBlank  bool // 右键目标为集合树空白区
 
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot

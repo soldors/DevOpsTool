@@ -18,13 +18,23 @@ import (
 )
 
 type toolPopupItem struct {
-	badge    string
-	title    string
-	sub      string
-	tag      string
-	value    string
-	checked  bool
-	disabled bool
+	badge     string
+	title     string
+	sub       string
+	tag       string
+	value     string
+	checked   bool
+	disabled  bool
+	separator bool // 分组分隔线（不可点击、不参与键盘焦点）
+	danger    bool // 危险操作：文字使用错误红色
+}
+
+// toolPopupRowHeight 返回菜单项行高：分隔线更矮，其余统一 44。
+func toolPopupRowHeight(it toolPopupItem, px func(int32) int32) int32 {
+	if it.separator {
+		return px(9)
+	}
+	return px(44)
 }
 
 type toolPopup struct {
@@ -102,6 +112,8 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return items
 	case "api-context":
 		return d.apiContextItems()
+	case "api-context-blank":
+		return d.apiBlankContextItems()
 	case "api-move-target":
 		return d.apiMoveTargetItems()
 	case "api-folder-move-target":
@@ -260,7 +272,10 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	}
 	toolReleaseDC.Call(d.hwnd, mainDC)
 	width = max(width, d.px(230))
-	height := d.px(8) + int32(len(items))*d.px(44)
+	height := d.px(8)
+	for _, it := range items {
+		height += toolPopupRowHeight(it, d.px)
+	}
 	pt := wapi.POINT{X: trigger.Left, Y: trigger.Bottom}
 	wapi.ClientToScreen(d.hwnd, &pt)
 	x, y := pt.X, pt.Y+d.px(4)
@@ -329,7 +344,15 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 	tp.itemRects = tp.itemRects[:0]
 	y := px(4)
 	for i, it := range tp.items {
-		r := box(px(4), y, tp.rect.Right-px(8), px(44))
+		rowH := toolPopupRowHeight(it, px)
+		r := box(px(4), y, tp.rect.Right-px(8), rowH)
+		if it.separator {
+			// 分组分隔线：1px 中性细线，保留命中矩形以维持索引对齐（不可点击）。
+			p.hLine(dc, r.Left+px(8), y+rowH/2, (r.Right-px(8))-(r.Left+px(8)), pal.Border)
+			tp.itemRects = append(tp.itemRects, r)
+			y += rowH
+			continue
+		}
 		active := i == tp.hover || i == tp.focus
 		if it.checked {
 			aaFillRoundRect(dc, p, r, px(6), pal.AccentSoft)
@@ -349,6 +372,9 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 			// HTTP 方法语义色：GET 蓝绿 / POST 琥珀橙 / DELETE 红 / PUT·PATCH 紫蓝 / 其它中性。
 			titleInk = apiMethodMenuColor(pal, it.title)
 		}
+		if it.danger {
+			titleInk = pal.RedHard
+		}
 		d.v4TextLeft(dc, box(textX, r.Top+px(6), r.Right-textX-px(56), px(20)), p.bodyStrong, titleInk, it.title)
 		if it.sub != "" {
 			d.v4TextLeft(dc, box(textX, r.Top+px(24), r.Right-textX-px(56), px(16)), p.table, pal.Text3, it.sub)
@@ -360,7 +386,7 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 			p.textCenter(dc, pill, p.status, pal.Green, it.tag)
 		}
 		tp.itemRects = append(tp.itemRects, r)
-		y += px(44)
+		y += rowH
 	}
 }
 
@@ -371,6 +397,9 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return
 	}
 	item := tp.items[index]
+	if item.separator {
+		return // 分隔线不可点击
+	}
 	kind := tp.kind
 	d.closeToolPopup()
 	if kind == "theme" {
@@ -385,6 +414,10 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	}
 	if kind == "api-context" {
 		d.handleAPIContextChoice(item.value)
+		return
+	}
+	if kind == "api-context-blank" {
+		d.handleAPIBlankContextChoice(item.value)
 		return
 	}
 	if kind == "api-tabs-all" {
@@ -561,7 +594,9 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			hover := -1
 			for i, r := range d.toolPopup.itemRects {
 				if inside(r, x, y) {
-					hover = i
+					if !d.toolPopup.items[i].separator {
+						hover = i
+					}
 					break
 				}
 			}
@@ -605,7 +640,9 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			idx := int32(-1)
 			for i, r := range d.toolPopup.itemRects {
 				if y >= r.Top && y < r.Bottom {
-					idx = int32(i)
+					if !d.toolPopup.items[i].separator {
+						idx = int32(i)
+					}
 					break
 				}
 			}
@@ -628,9 +665,19 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 					step = -1
 				}
 				if len(tp.items) > 0 {
-					tp.focus = (max(0, tp.focus) + step + len(tp.items)) % len(tp.items)
-					tp.hover = tp.focus
-					invalidate(hwnd)
+					// 跳过分隔线：最多绕行一圈寻找可选项。
+					idx := max(0, tp.focus)
+					for k := 0; k < len(tp.items); k++ {
+						idx = (idx + step + len(tp.items)) % len(tp.items)
+						if !tp.items[idx].separator {
+							break
+						}
+					}
+					if !tp.items[idx].separator {
+						tp.focus = idx
+						tp.hover = idx
+						invalidate(hwnd)
+					}
 				}
 			}
 		}
