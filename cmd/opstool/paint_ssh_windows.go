@@ -13,7 +13,6 @@ import (
 )
 
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
-	px := d.px
 	// G-v5：去掉大标题与功能说明行，主机列表+会话条+终端占满工作区。
 	// When SSH initialization fails in live mode, keep Demo actions out of the page.
 	if d.live != nil && d.sshLive == nil {
@@ -24,10 +23,14 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	}
 	body := r
 
-	sideW := px(uiV4SidebarSSH)
+	sideW := d.sshSidebarWidth(body)
 	side := box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	main := box(side.Right, body.Top, body.Right-side.Right, body.Bottom-body.Top)
 	d.paintSSHHosts(dc, side)
+	// 主机侧栏居中拖柄（复用 SQL/API 样式）。
+	sash := box(side.Right, body.Top, main.Left-side.Right, body.Bottom-body.Top)
+	d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging && d.explorerResizeKind == "ssh-side")
+	d.hits.add(sash, act("ssh-side-resize", "", 0), "拖动调整主机侧栏宽度")
 	d.paintSSHMain(dc, main)
 	if d.app.ssh.prompt.open {
 		d.paintHostKeyPrompt(dc, body)
@@ -284,8 +287,12 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	}
 	termRight := term.Right
 	if sess.sftpOpen {
-		drawW := px(300)
+		drawW := d.sshSftpWidth(term)
 		sftpRect := box(term.Right-px(12)-drawW, term.Top+px(8), drawW, term.Bottom-term.Top-px(16))
+		// SFTP 面板左侧居中拖柄。
+		paneSash := box(sftpRect.Left-px(12), term.Top+px(8), px(12), term.Bottom-term.Top-px(16))
+		d.paintSQLSplitterHandle(dc, paneSash, d.ws(), true, d.explorerDragging && d.explorerResizeKind == "ssh-sftp")
+		d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
 		termRight = sftpRect.Left - px(12)
 		d.paintSFTP(dc, sftpRect)
 	}

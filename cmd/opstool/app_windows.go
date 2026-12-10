@@ -879,6 +879,9 @@ type sshState struct {
 	hostForm sshHostForm // 新建/编辑主机表单
 	prompt   hostKeyPrompt
 	liveMode bool
+	// 阶段二·2：主机侧栏与 SFTP 面板宽度（0=默认；拖动/DPI 记忆）。
+	sideW int32
+	sftpW int32
 
 	// G-TC-M2 · 下载任务中心（只读，零拨号——列表与详情读内核内存登记）。
 	downloadsOpen         bool
@@ -1032,3 +1035,4 @@ func (d *nativeWindow) clearLoadingToast() {
 	}
 	d.loadingToast = ""
 }
+

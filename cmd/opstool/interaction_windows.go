@@ -280,6 +280,17 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	}
 	if d.explorerDragging {
 		width := d.unpx(x + d.explorerDragInset)
+		if d.explorerResizeKind == "ssh-side" {
+			d.app.ssh.sideW = max(sshSideMin, min(sshSideMax, width))
+			d.invalidate()
+			return
+		}
+		if d.explorerResizeKind == "ssh-sftp" {
+			// SFTP 面板宽度 = 终端右边界 - 光标到面板左的距离。用右内缩换算。
+			d.app.ssh.sftpW = d.sshSftpWidthFromCursor(x)
+			d.invalidate()
+			return
+		}
 		if d.app.module == moduleAPI {
 			body := d.apiBodyRect(d.layout.workArea)
 			d.app.api.sidebarWidth = d.apiSidebarWidth(body, max(width, uiV4SidebarAPINarrow))
@@ -369,7 +380,24 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.invalidate()
 		return
 	}
+	if ok && r.action.kind == "ssh-side-resize" && d.app.module == moduleSSH {
+		d.explorerResizeKind = "ssh-side"
+		d.explorerDragInset = int32(d.sshSidebarWidth(d.layout.workArea)) - x
+		d.explorerDragging = true
+		setCapture.Call(d.hwnd)
+		d.invalidate()
+		return
+	}
+	if ok && r.action.kind == "ssh-sftp-resize" && d.app.module == moduleSSH {
+		d.explorerResizeKind = "ssh-sftp"
+		d.explorerDragInset = x // 记录光标相对换算用
+		d.explorerDragging = true
+		setCapture.Call(d.hwnd)
+		d.invalidate()
+		return
+	}
 	if ok && r.action.kind == "api-sidebar-resize" && d.app.module == moduleAPI && !d.app.api.authModal {
+		d.explorerResizeKind = ""
 		_, side, _, _ := d.apiLayout(d.layout.workArea)
 		d.explorerDragInset = side.Right - side.Left - x
 		d.explorerDragging = true
@@ -608,12 +636,18 @@ func (d *nativeWindow) endExplorerResize(release bool) {
 	if !d.explorerDragging {
 		return
 	}
+	wasSSH := d.explorerResizeKind != ""
 	d.explorerDragging = false
+	d.explorerResizeKind = ""
 	if release {
 		releaseCapture.Call()
 	}
 	if d.app.module == moduleAPI {
 		d.saveUIConfig()
+	}
+	// 面板变化后同步远端 PTY 尺寸（仅当前活动会话，避免影响其它会话）。
+	if wasSSH && d.app.module == moduleSSH {
+		d.syncSSHActivePTY()
 	}
 	d.invalidate()
 }

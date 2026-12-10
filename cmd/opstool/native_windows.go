@@ -106,6 +106,7 @@ type nativeWindow struct {
 	// 抬起时直接消费，禁止穿透到树节点触发选中/展开。
 	explorerScrollPressed bool
 	explorerScrollOwner   *session
+	explorerResizeKind    string // "" | "ssh-side" | "ssh-sftp"（SSH 面板拖动）
 	explorerDragInset     int32
 	explorerPageLimit     int
 	explorerSort          string
