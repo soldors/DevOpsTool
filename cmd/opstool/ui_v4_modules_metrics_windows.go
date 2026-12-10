@@ -18,8 +18,8 @@ const (
 	uiV4ToolbarH         = 48  // 工具带高度
 	uiV4ControlY         = 10  // 工具带控件距带顶
 	uiV4ControlH         = 28  // 工具带控件高（按钮/输入）
-	uiV4SidebarAPI       = 210 // API 侧栏宽（<900 逻辑宽 → 180）
-	uiV4SidebarAPINarrow = 180
+	uiV4SidebarAPI       = 268 // API 侧栏宽：与 SQL 对象浏览器 sidebarDefault 一致
+	uiV4SidebarAPINarrow = 208 // 窄窗降级：与 SQL sidebarCompact 一致
 	uiV4SidebarSSH       = 220 // SSH 主机清单宽
 	uiV5AssetsSidebar    = 210 // G-v5 资产页左侧搜索/分类宽
 )

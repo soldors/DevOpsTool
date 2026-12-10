@@ -293,7 +293,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		}
 		if d.app.module == moduleAPI {
 			body := d.apiBodyRect(d.layout.workArea)
-			d.app.api.sidebarWidth = d.apiSidebarWidth(body, max(width, uiV4SidebarAPINarrow))
+			d.app.api.sidebarWidth = d.apiSidebarWidth(body, max(width, d.px(uiV4SidebarAPINarrow)))
 			d.invalidate()
 		} else {
 			d.resizeExplorer(width)
@@ -2259,6 +2259,11 @@ func (d *nativeWindow) switchModule(m module) {
 	}
 	d.focusAfterPaint = action{}
 	d.app.module = m
+	if m == moduleAPI {
+		// 进入 API 模块：保证有默认标签（若已选中请求则同步为真实标签）。
+		d.textTargetKind = ""
+		d.apiEnsureDefaultTab()
+	}
 	if m == moduleSQL {
 		if p, ok := d.panes[d.sessionID()]; ok {
 			p.Show()

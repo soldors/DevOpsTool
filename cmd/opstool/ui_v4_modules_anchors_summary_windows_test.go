@@ -36,9 +36,9 @@ func collectAnchors(d *nativeWindow, w, h int) []anchorRow {
 	if d.app.module == moduleAPI {
 		_, side, req, _ := d.apiLayout(l.workArea)
 		sideW := int(d.unpx(side.Right - side.Left))
-		wantSide := 210
+		wantSide := uiV4SidebarAPI
 		if w < 900 {
-			wantSide = 180
+			wantSide = uiV4SidebarAPINarrow
 		}
 		add("API", "侧栏宽", wantSide, sideW, approx(sideW, wantSide))
 		_, urlR, sendR, saveR := apiRequestRowRects(req, d.px)

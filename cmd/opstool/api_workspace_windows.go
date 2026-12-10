@@ -33,15 +33,16 @@ func (d *nativeWindow) apiBodyRect(r wapi.RECT) wapi.RECT {
 
 func (d *nativeWindow) apiSidebarWidth(body wapi.RECT, preferred int32) int32 {
 	width := d.unpx(body.Right - body.Left)
-	fallback := int32(uiV4SidebarAPI)
+	// 兜底宽度必须按 DPI 缩放，否则高 DPI 下侧栏相对过窄（底部标签会被裁切）。
+	fallback := d.px(uiV4SidebarAPI)
 	if width < 900 {
-		fallback = uiV4SidebarAPINarrow
+		fallback = d.px(uiV4SidebarAPINarrow)
 	}
 	if preferred == 0 {
 		return fallback
 	}
-	maxWidth := min(apiSidebarMax, max(fallback, width-2*apiColumnGap-apiRequestMin-apiResponseMin))
-	return min(max(preferred, uiV4SidebarAPINarrow), maxWidth)
+	maxWidth := min(d.px(apiSidebarMax), max(fallback, d.px(width-2*apiColumnGap-apiRequestMin-apiResponseMin)))
+	return min(max(preferred, d.px(uiV4SidebarAPINarrow)), maxWidth)
 }
 
 func (d *nativeWindow) moveAPISidebarScroll(x, y int32) bool {
@@ -116,7 +117,8 @@ func (d *nativeWindow) apiPruneTabs() {
 	active := -1
 	kept := a.openTabs[:0]
 	for i, t := range a.openTabs {
-		if valid[t.collID+"\x00"+t.reqID] {
+		// 草稿标签（未保存的未命名请求）没有持久身份，始终保留。
+		if t.isDraft() || valid[t.collID+"\x00"+t.reqID] {
 			if i == a.activeTabIndex {
 				active = len(kept)
 			}
@@ -155,10 +157,10 @@ func (d *nativeWindow) apiCloseTab(index int) {
 	}
 	a.openTabs = append(a.openTabs[:index], a.openTabs[index+1:]...)
 	if len(a.openTabs) == 0 {
-		a.activeTabIndex = -1
+		// 对齐 SQL：关闭全部标签后保留一个默认「未命名请求」标签卡片，
+		// 使顶栏标签与下方编辑区状态一致（清空选择，不复用刚关闭的请求）。
 		a.activeColl, a.activeReq = -1, -1
-		a.viewID++
-		apiClearResponseSession(a)
+		d.apiEnsureDefaultTab()
 		d.invalidate()
 		return
 	}
@@ -181,6 +183,9 @@ func (d *nativeWindow) apiActiveTab() (apiRequestTab, bool) {
 
 // apiTabDirty 判断打开标签是否有未保存编辑；只比较稳定字段。
 func (a *apiState) apiTabDirty(tab apiRequestTab) bool {
+	if tab.isDraft() {
+		return false // 草稿标签没有已保存基线，不显示脏点
+	}
 	for ci := range a.collections {
 		if a.collections[ci].id != tab.collID {
 			continue
@@ -217,6 +222,9 @@ func headersDiffer(a, b []apiHeader) bool {
 }
 
 func (d *nativeWindow) apiTabTitle(tab apiRequestTab) string {
+	if tab.isDraft() {
+		return apiDefaultTabTitle
+	}
 	for ci := range d.app.api.collections {
 		c := &d.app.api.collections[ci]
 		if c.id != tab.collID {
@@ -239,13 +247,14 @@ func (d *nativeWindow) apiStatusSummary() (text string, busy bool) {
 		env = e.name
 	}
 	auth := authStateLabel(a)
+	// 分隔符统一为「·」，与 SQL 左下角的简洁间距/圆点风格一致，不再混用「|」。
 	if a.pending {
-		return fmt.Sprintf("%s · %s | 发送中…", env, auth), true
+		return fmt.Sprintf("%s · %s · 发送中…", env, auth), true
 	}
 	if a.response != nil && a.sent && a.response.elapsed > 0 {
-		return fmt.Sprintf("%s · %s | 空闲 · %d ms", env, auth, a.response.elapsed.Milliseconds()), false
+		return fmt.Sprintf("%s · %s · 空闲 · %d ms", env, auth, a.response.elapsed.Milliseconds()), false
 	}
-	return fmt.Sprintf("%s · %s | 空闲", env, auth), false
+	return fmt.Sprintf("%s · %s · 空闲", env, auth), false
 }
 
 // apiShortcutAction 将 API 快捷键映射为语义动作，便于单测与键盘派发共用。
@@ -358,6 +367,15 @@ func (d *nativeWindow) activateAPITab(index int) {
 	}
 	a.activeTabIndex = index
 	tab := a.openTabs[index]
+	if tab.isDraft() {
+		a.activeColl, a.activeReq = -1, -1
+		a.viewID++
+		a.resetWorkingFields()
+		a.method = "GET"
+		apiClearResponseSession(a)
+		d.invalidate()
+		return
+	}
 	d.selectAPIRequest(tab.collID, tab.reqID)
 	d.invalidate()
 }
@@ -375,8 +393,17 @@ func (d *nativeWindow) wsEnvironCapsule(dc uintptr, r wapi.RECT, name string, ho
 	}
 	p.roundRect(dc, r, px(6), bg)
 	p.roundFrame(dc, r, px(6), pal.Border, 1)
-	aaCircleFill(dc, r.Left+px(12), (r.Top+r.Bottom)/2, px(3), pal.Green)
-	p.textLeft(dc, box(r.Left+px(20), r.Top, r.Right-r.Left-px(24), r.Bottom-r.Top), p.status, pal.Text, name)
+	aaCircleFill(dc, r.Left+px(11), (r.Top+r.Bottom)/2, px(3), pal.Green)
+	textX := r.Left + px(19)
+	textR := box(textX, r.Top, max(0, r.Right-px(18)-textX), r.Bottom-r.Top)
+	p.textLeft(dc, textR, p.status, pal.Text, name)
+	// 补齐右侧下拉箭头，消除文字偏左、右侧大块留白的错位感。
+	drawChevron(dc, p, r.Right-px(9), (r.Top+r.Bottom)/2, px(4), true, pal.Text3)
+}
+
+// apiEnvironCapsuleWidth 返回环境胶囊的内容自适应宽度（圆点 + 名称 + 箭头 + 内边距）。
+func (d *nativeWindow) apiEnvironCapsuleWidth(dc uintptr, name string) int32 {
+	return d.px(19) + textWidth(dc, d.painter.status, name) + d.px(18)
 }
 
 // paintAPIRequestTabs 绘制请求标签栏、脏点、关闭与右侧新建入口。
@@ -386,15 +413,14 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	a := &d.app.api
 	p.fillRect(dc, r, pal.Surface2)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
-	newLabel := "+ 新建请求"
+	newLabel := apiNewRequestLabel
 	newW := textWidth(dc, p.bodyStrong, newLabel) + px(24)
 	newR := box(r.Right-px(10)-newW, r.Top+px(6), newW, r.Bottom-r.Top-px(12))
 	envName := "默认"
 	if e := a.activeEnvironment(); e != nil {
 		envName = e.name
 	}
-	envLabel := "● " + envName
-	envW := max(px(74), textWidth(dc, p.status, envLabel)+px(20))
+	envW := d.apiEnvironCapsuleWidth(dc, envName)
 	envR := box(newR.Left-px(8)-envW, r.Top+px(6), envW, r.Bottom-r.Top-px(12))
 	d.wsEnvironCapsule(dc, envR, envName, d.hoverIn(envR))
 	a.envAnchor = envR
@@ -435,8 +461,8 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	if len(a.openTabs) == 0 {
 		p.textLeft(dc, box(r.Left+px(14), r.Top, tabsRight-r.Left-px(14), r.Bottom-r.Top), p.body, pal.Text3, "未打开请求")
 	}
-	drawSecondaryButton(dc, p, c, newR, "新建请求", true, d.hoverIn(newR))
-	d.hits.addFocus(newR, act("api-request-tab-new", "", 0), "新建请求")
+	drawSecondaryButton(dc, p, c, newR, newLabel, true, d.hoverIn(newR))
+	d.hits.addFocus(newR, act("api-request-tab-new", "", 0), newLabel)
 }
 
 // apiCountPill 绘制集合请求数徽标，样式对齐 SQL 对象树数量胶囊。
@@ -490,7 +516,7 @@ func (d *nativeWindow) paintAPISidebarTabs(dc uintptr, side wapi.RECT) {
 	tabbar := box(side.Left, side.Bottom-px(v4TabbarPadV*2+v4TabBtnH), side.Right-side.Left, px(v4TabbarPadV*2+v4TabBtnH))
 	p.fillRect(dc, tabbar, pal.Surface2)
 	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)
-	labels := []string{"集合", "历史", "环境"}
+	labels := apiSidebarTabLabels()
 	for i, label := range labels {
 		r := d.v4TabRect(side, i)
 		active := d.app.api.sidebarTab == i
@@ -500,16 +526,25 @@ func (d *nativeWindow) paintAPISidebarTabs(dc uintptr, side wapi.RECT) {
 		}
 		aaFillRoundRect(dc, p, r, px(7), fill)
 		aaStrokeRoundRect(dc, p, r, px(7), border, 1)
-		iconR := box(r.Left+px(10), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
-		switch i {
-		case 0:
-			v4DatabaseIcon(dc, iconR, fg)
-		case 1:
-			v4ClockIcon(dc, iconR, fg)
-		default:
-			v4TableIcon(dc, iconR, fg)
+		// 底部三个切换按钮必须完整显示图标与文字，绝不出现「集… / 历… / 环…」裁切。
+		// 宽度足够时图标 + 文字；极窄时优先保文字（丢弃图标），始终不让省略号出现。
+		iconW := px(apiSideTabIcon)
+		showIcon := r.Right-r.Left >= d.apiSidebarTabNeededWidth(dc, label)
+		textL := r.Left + px(apiSideTabPadL)
+		if showIcon {
+			iconR := box(textL, r.Top+(r.Bottom-r.Top-iconW)/2, iconW, iconW)
+			switch i {
+			case 0:
+				v4DatabaseIcon(dc, iconR, fg)
+			case 1:
+				v4ClockIcon(dc, iconR, fg)
+			default:
+				v4TableIcon(dc, iconR, fg)
+			}
+			textL = iconR.Right + px(apiSideTabGap)
 		}
-		d.v4TextLeft(dc, box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(6), r.Bottom-r.Top), p.status, fg, label)
+		textR := box(textL, r.Top, max(0, r.Right-px(apiSideTabPadR)-textL), r.Bottom-r.Top)
+		d.v4TextLeft(dc, textR, p.status, fg, label)
 		d.hits.addFocus(r, act("api-sidebar-tab", "", i), label)
 	}
 }

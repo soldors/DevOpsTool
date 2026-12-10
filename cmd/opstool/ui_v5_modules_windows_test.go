@@ -49,8 +49,8 @@ func TestV5APICompactSendSaveReachable(t *testing.T) {
 	d.app.module = moduleAPI
 	r := v5WorkArea(800, 600)
 	_, side, req, _ := d.apiLayout(r)
-	if int(d.unpx(side.Right-side.Left)) != 180 {
-		t.Fatalf("紧凑侧栏应 180，实 %d", int(d.unpx(side.Right-side.Left)))
+	if int(d.unpx(side.Right-side.Left)) != uiV4SidebarAPINarrow {
+		t.Fatalf("紧凑侧栏应 %d，实 %d", uiV4SidebarAPINarrow, int(d.unpx(side.Right-side.Left)))
 	}
 	methodR, urlR, sendR, saveR := apiRequestRowRects(req, d.px)
 	assertAPIControlsFit(t, req, methodR, urlR, sendR, saveR)

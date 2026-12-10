@@ -27,11 +27,12 @@ func TestG82ContextMetricsFrozen(t *testing.T) {
 }
 
 func TestG82SidebarMetricsFrozen(t *testing.T) {
-	if uiV4SidebarAPI != 210 {
-		t.Errorf("API 侧栏 %d，期望 210", uiV4SidebarAPI)
+	// 第 1 批 UI 优化：API 侧栏对齐 SQL 对象浏览器（sidebarDefault / sidebarCompact）。
+	if uiV4SidebarAPI != 268 {
+		t.Errorf("API 侧栏 %d，期望 268（对齐 SQL sidebarDefault）", uiV4SidebarAPI)
 	}
-	if uiV4SidebarAPINarrow != 180 {
-		t.Errorf("API 窄侧栏 %d，期望 180", uiV4SidebarAPINarrow)
+	if uiV4SidebarAPINarrow != 208 {
+		t.Errorf("API 窄侧栏 %d，期望 208（对齐 SQL sidebarCompact）", uiV4SidebarAPINarrow)
 	}
 	if uiV4SidebarSSH != 220 {
 		t.Errorf("SSH 侧栏 %d，期望 220", uiV4SidebarSSH)
@@ -49,3 +50,4 @@ func TestG82ToolbarBandConsistency(t *testing.T) {
 		t.Fatal("页头行高溢出")
 	}
 }
+

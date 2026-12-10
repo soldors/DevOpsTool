@@ -63,15 +63,15 @@ func (d *nativeWindow) paintAPISplitter(dc uintptr, split wapi.RECT) {
 	if split.Right <= split.Left {
 		return
 	}
-	p, c := d.painter, d.painter.col()
-	hover := d.hoverIn(split) || d.app.api.apiSplitDrag
-	p.fillRect(dc, split, c.Canvas)
+	p := d.painter
+	pal := d.ws()
+	active := d.hoverIn(split) || d.app.api.apiSplitDrag
+	p.fillRect(dc, split, pal.Bg)
+	// 与 SQL 侧栏同款：默认浅灰细线（不抢视线），悬停/拖拽才高亮主题蓝。
 	cx := (split.Left + split.Right) / 2
-	p.vLine(dc, cx, split.Top+d.px(10), split.Bottom-split.Top-d.px(20), condU32(hover, c.Accent, c.SoftBorder))
-	cy := (split.Top + split.Bottom) / 2
-	for i := 0; i < 3; i++ {
-		p.dot(dc, cx, cy-d.px(10)+int32(i)*d.px(10), d.px(1), condU32(hover, c.Accent, c.Border))
-	}
+	p.vLine(dc, cx, split.Top+d.px(12), split.Bottom-split.Top-d.px(24), apiSplitterLineColor(pal, active))
+	// 居中柔和短胶囊拖柄（复用 SQL 分割条手柄：默认弱色，悬停/拖拽变强调色并略加长）。
+	d.paintSQLSplitterHandle(dc, split, pal, true, active)
 	hit := split
 	if hit.Right-hit.Left < d.px(18) {
 		mid := (hit.Left + hit.Right) / 2
@@ -146,7 +146,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, pal.Border)
 	bar := box(r.Left+px(14), r.Top+(headerH-px(11))/2, px(3), px(11))
 	aaFillRoundRect(dc, p, bar, px(2), pal.Accent)
-	d.v4TextLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(92), headerH), p.panelTitle, pal.Text2, "API 集合")
+	d.v4TextLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(124), headerH), p.panelTitle, pal.Text2, "API 集合")
 	addR := box(r.Right-px(10)-px(24), r.Top+(headerH-px(24))/2, px(24), px(24))
 	refR := box(addR.Left-px(6)-px(24), addR.Top, px(24), px(24))
 	v4IconButton(d, dc, refR, pal, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, pal.Text3) })
@@ -154,7 +154,8 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(refR, act("api-sidebar-refresh", "", 0), "刷新集合")
 	api.newAnchor = addR
 	d.hits.addFocus(addR, act("api-new-menu", "", 0), "新建请求或集合")
-	// 集合顺序批量执行入口（可选项）：运行中切换为「取消批量」。
+	// 集合顺序批量执行入口：与刷新/＋同一右侧操作组，轻量无底框（仅悬停显浅底），
+	// 不再使用紧贴标题的灰底药丸，避免与「API 集合」标题粘连。
 	res := &d.app.api
 	batchLbl := "批量"
 	batchKind := "api-batch-start"
@@ -162,10 +163,12 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		batchLbl = "取消"
 		batchKind = "api-batch-cancel"
 	}
-	bw := max(px(40), textWidth(dc, p.status, batchLbl)+px(16))
-	batchR := box(refR.Left-px(6)-bw, refR.Top+px(3), bw, px(20))
-	aaStrokeRoundRect(dc, p, batchR, px(5), pal.Border, 1)
-	p.textCenter(dc, batchR, p.status, condU32(res.batch.active, pal.Accent, pal.Text2), batchLbl)
+	bw := max(px(38), textWidth(dc, p.status, batchLbl)+px(12))
+	batchR := box(refR.Left-px(8)-bw, addR.Top, bw, px(24))
+	d.drawAPIGhostButton(dc, batchR, batchLbl, apiGhostButtonStyle{
+		hover:  d.hoverIn(batchR),
+		active: res.batch.active,
+	})
 	d.hits.addFocus(batchR, act(batchKind, "", 0), map[bool]string{true: "取消批量执行", false: "顺序执行当前集合"}[res.batch.active])
 
 	// 三段式：标题行 → 搜索框 → 集合树（与 SQL 相同的搜索盒与留白）。
@@ -550,33 +553,40 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	tabs := []string{"参数", "请求头", "请求体", "断言"}
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
 	authText := "认证：" + authLabel
-	authW := max(px(96), textWidth(dc, p.body, authText)+px(34))
+	authW := max(px(96), d.apiLightSelectWidth(dc, authText, apiLightIconAuth))
 	authR := box(r.Right-authW, ty, authW, px(30))
 	// 超时与 cURL 的定位统一走 apiToolbarRects（超时优先保留，cURL 仅在空间不足时撤下）。
 	timeoutText := timeoutLabelForSec(apiTimeoutSec(api))
 	timeoutR, curlR := apiToolbarRects(r, authR, timeoutText, func(text string, pad int32) int32 {
 		return max(px(pad), textWidth(dc, p.body, text)+px(pad))
 	})
+	// cURL 操作改为轻量无底框文案按钮，消除「导入cURL / cURL」的文案歧义。
 	if curlR.Right > curlR.Left {
-		drawSecondaryButton(dc, p, c, curlR, "cURL", !api.pending, d.hoverIn(curlR))
+		d.drawAPIGhostButton(dc, curlR, "复制 cURL", apiGhostButtonStyle{
+			hover: d.hoverIn(curlR), disabled: api.pending,
+		})
 		if !api.pending {
 			d.hits.addFocus(curlR, act("api-curl-copy", "", 0), "复制为 cURL（不含受保护头与凭据）")
 		}
 	}
 	// 导入 cURL 文本（生成独立草稿，不自动发送）。
-	impW := px(84)
 	impBase := curlR
 	if impBase.Right <= impBase.Left {
 		impBase = timeoutR
 	}
-	impR := box(impBase.Left-px(6)-impW, ty, impW, px(30))
-	if impBase.Right > impBase.Left && impR.Left-r.Left >= px(150) && !api.pending {
-		drawSecondaryButton(dc, p, c, impR, "导入cURL", true, d.hoverIn(impR))
-		d.hits.addFocus(impR, act("api-curl-import", "", 0), "从 cURL 文本导入为草稿")
+	impW := max(px(72), textWidth(dc, p.body, "导入 cURL")+px(16))
+	impR := box(impBase.Left-px(4)-impW, ty, impW, px(30))
+	if impBase.Right > impBase.Left && impR.Left-r.Left >= px(150) {
+		d.drawAPIGhostButton(dc, impR, "导入 cURL", apiGhostButtonStyle{
+			hover: d.hoverIn(impR), disabled: api.pending,
+		})
+		if !api.pending {
+			d.hits.addFocus(impR, act("api-curl-import", "", 0), "从 cURL 文本导入为草稿")
+		}
 	}
 	if timeoutR.Right > timeoutR.Left {
 		api.timeoutAnchor = timeoutR
-		drawSelect(dc, p, c, timeoutR, timeoutText, api.pending, d.hoverIn(timeoutR))
+		d.drawAPILightSelect(dc, timeoutR, timeoutText, apiLightIconClock, api.pending, d.hoverIn(timeoutR))
 		if !api.pending {
 			d.hits.addFocus(timeoutR, act("api-timeout", "", 0), "请求超时")
 		}
@@ -602,7 +612,7 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	}
 	if authR.Right > authR.Left {
 		api.authAnchor = authR
-		drawSelect(dc, p, c, authR, authText, api.pending, d.hoverIn(authR))
+		d.drawAPILightSelect(dc, authR, authText, apiLightIconAuth, api.pending, d.hoverIn(authR))
 		d.hits.addFocus(authR, act("api-auth", "", 0), "认证方式")
 	}
 	p.hLine(dc, r.Left, ty+px(30), r.Right-r.Left, c.Border)
@@ -795,18 +805,21 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	inner := inset(r, px(14), px(10))
 	// 标题 + 状态
 	statusY := inner.Top
-	if inner.Right-inner.Left < px(250) {
-		statusY += px(22)
-	}
 	d.v4TextLeft(dc, box(inner.Left, inner.Top, px(80), px(22)), p.panelTitle, pal.Text, "响应")
 	resp := api.response
+	// 元数据（状态码胶囊 + 耗时 + 体积）合并到「响应」标题同一行右侧，移除冗余内部底栏。
 	if resp != nil && api.sent && !api.pending {
 		if resp.err != "" {
-			drawMiniBadge(dc, p, c, box(max(inner.Left, inner.Right-px(96)), statusY, min(px(96), inner.Right-inner.Left), px(20)), errBadgeLabel(resp), c.Danger)
+			w := min(px(160), inner.Right-inner.Left-px(56))
+			drawMiniBadge(dc, p, c, box(inner.Right-w, inner.Top, w, px(20)), errBadgeLabel(resp), c.Danger)
 		} else {
-			statusX := max(inner.Left, inner.Right-px(170))
-			drawMiniBadge(dc, p, c, box(statusX, statusY, px(64), px(20)), resp.status, statusCodeColor(c, resp.code))
-			p.textLeft(dc, box(statusX+px(70), statusY, inner.Right-statusX-px(70), px(20)), p.status, pal.Text2, fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes())))
+			meta := fmt.Sprintf("%d ms · %s", resp.elapsed.Milliseconds(), formatBytesI(resp.bodyBytes()))
+			metaW := textWidth(dc, p.status, meta)
+			metaR := box(inner.Right-metaW, inner.Top, metaW, px(22))
+			p.textLeft(dc, metaR, p.status, pal.Text2, meta)
+			badgeW := px(64)
+			badgeR := box(metaR.Left-px(10)-badgeW, inner.Top, badgeW, px(20))
+			drawMiniBadge(dc, p, c, badgeR, resp.status, statusCodeColor(c, resp.code))
 		}
 	}
 	// 响应子标签与结果工具栏同一行，右侧按钮优先紧凑排布。
@@ -848,22 +861,85 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 			{"查找", "api-resp-find-open", "在响应正文中查找", api.respFindOpen},
 		}
 	}
-	btnW := min(px(50), max(px(28), (inner.Right-inner.Left-px(120))/int32(len(respButtons))))
+	// 响应工具栏：轻量文字按钮 + 竖线分组，替代 8 个等权灰底方块。
+	// 分组：查找 / 复制 / 导出 | 格式化 / 压缩 | 行号 / 换行 / 详情。
+	groupOf := map[string]int{
+		"api-resp-find-open": 0, "api-resp-copy": 0, "api-resp-export": 0,
+		"api-resp-format": 1, "api-resp-minify": 1,
+		"api-resp-lineno": 2, "api-resp-wrap": 2, "api-details": 2,
+	}
+	hasResp := resp != nil && api.sent && !api.pending
+	sepW := px(9)
+	measureSet := func(set []struct {
+		label  string
+		kind   string
+		focus  string
+		active bool
+	}) (need int32, groups int) {
+		for _, btn := range set {
+			need += max(px(34), textWidth(dc, p.status, btn.label)+px(14))
+		}
+		for i := 1; i < len(set); i++ {
+			if groupOf[set[i].kind] != groupOf[set[i-1].kind] {
+				groups++
+			}
+		}
+		return
+	}
+	avail := inner.Right - inner.Left - px(120)
+	needW, groups := measureSet(respButtons)
+	showSeparators := true
+	if needW+int32(groups)*sepW > avail {
+		// 空间不足：先放弃分组竖线（分组语义仍由顺序体现），不删任何操作入口。
+		showSeparators = false
+	}
+	if needW > avail {
+		// 仍然放不下：退到窄窗安全子集（保留查找/复制/导出/格式化/压缩/详情，
+		// 仅收缩低频开关行号与换行），绝不丢失「复制」等核心操作。
+		safe := respButtons[:0:0]
+		for _, btn := range respButtons {
+			switch btn.kind {
+			case "api-resp-lineno", "api-resp-wrap":
+				continue
+			default:
+				safe = append(safe, btn)
+			}
+		}
+		respButtons = safe
+		needW, groups = measureSet(respButtons)
+	}
+	sepTotal := int32(0)
+	if showSeparators {
+		sepTotal = int32(groups) * sepW
+	}
+	btnW := min(px(52), max(px(30), (avail-sepTotal)/int32(len(respButtons))))
 	btnX := inner.Right - btnW
 	var detHit wapi.RECT
-	for _, btn := range respButtons {
+	prevGroup := -1
+	// 从右往左布局，分组竖线画在组之间。
+	for i := len(respButtons) - 1; i >= 0; i-- {
+		btn := respButtons[i]
+		g := groupOf[btn.kind]
 		rr := box(btnX, ty, btnW, px(26))
-		drawSecondaryButton(dc, p, c, rr, btn.label, true, d.hoverIn(rr))
-		if btn.active {
-			p.roundFrame(dc, rr, px(radiusControl), c.Accent, 1)
-		}
+		disabled := !hasResp && btn.kind != "api-resp-find-open"
+		d.drawAPIGhostButton(dc, rr, btn.label, apiGhostButtonStyle{
+			hover:    d.hoverIn(rr),
+			active:   btn.active,
+			disabled: disabled,
+		})
 		if btn.kind == "api-details" {
 			detHit = rr
-		} else {
+		} else if !disabled {
 			d.hits.addFocus(rr, act(btn.kind, "", 0), btn.focus)
 		}
-		btnX -= btnW + px(5)
+		btnX -= btnW
+		if showSeparators && i > 0 && groupOf[respButtons[i-1].kind] != g {
+			d.drawAPIToolbarSeparator(dc, btnX-sepW/2, ty, ty+px(26))
+			btnX -= sepW
+		}
+		prevGroup = g
 	}
+	_ = prevGroup
 	tabsRight := btnX + btnW - px(2)
 	tx := inner.Left
 	for i, name := range []string{"正文", "响应头"} {
@@ -892,13 +968,9 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		d.paintAPIResponseFindBar(dc, findR, pal)
 		bodyTop += px(32)
 	}
-	// 底部统计条与 SQL 结果卡 wsFooter 同源。
-	footerH := px(26)
-	bodyR := box(inner.Left, bodyTop, inner.Right-inner.Left, inner.Bottom-bodyTop)
-	if inner.Bottom-bodyTop > footerH+px(40) {
-		bodyR.Bottom = inner.Bottom - footerH
-		d.paintAPIResponseFooter(dc, box(inner.Left, inner.Bottom-footerH, inner.Right-inner.Left, footerH), resp, pal)
-	}
+	// 已移除响应区内部状态条（原「就绪 · 暂无响应」），避免与全局状态栏形成双层重复；
+	// 正文区域直接铺到卡片底边，与左侧请求卡片及 SQL 结果卡片完全齐平。
+	bodyR := d.apiResponseBodyRect(inner, bodyTop)
 	switch {
 	case api.pending:
 		// G-v5：取消入口合并到请求行「取消」，此处只保留状态说明。
@@ -1230,7 +1302,7 @@ func apiToolbarRects(r, authR wapi.RECT, timeoutText string, measure func(string
 	if timeoutR.Left-r.Left < timeoutGapMin {
 		return wapi.RECT{}, wapi.RECT{}
 	}
-	const curlW = 74
+	curlW := max(74, measure("复制 cURL", 22))
 	candidate := box(timeoutR.Left-gap-curlW, authR.Top, curlW, authR.Bottom-authR.Top)
 	if candidate.Left-r.Left < curlGapMin {
 		return timeoutR, wapi.RECT{}

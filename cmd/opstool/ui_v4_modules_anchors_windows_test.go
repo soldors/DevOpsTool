@@ -99,8 +99,8 @@ func TestG81APILayoutAnchors(t *testing.T) {
 	}
 	sw := int(d.unpx(side.Right - side.Left))
 	sh := int(d.unpx(side.Bottom - side.Top))
-	if !approx(sw, 210) {
-		t.Errorf("API 侧栏宽 %d，期望 210", sw)
+	if !approx(sw, uiV4SidebarAPI) {
+		t.Errorf("API 侧栏宽 %d，期望 %d", sw, uiV4SidebarAPI)
 	}
 	if sh != 820 {
 		t.Errorf("API 侧栏高 %d，期望 820（整高）", sh)
@@ -117,8 +117,8 @@ func TestG81APILayoutAnchors(t *testing.T) {
 	// 窄宽（工作区 < 900 逻辑）：侧栏 180。
 	rC := wapi.RECT{Left: 0, Top: 52, Right: 880, Bottom: 692}
 	_, sideC, _, _ := d.apiLayout(rC)
-	if swC := int(d.unpx(sideC.Right - sideC.Left)); !approx(swC, 180) {
-		t.Errorf("窄宽侧栏宽 %d，期望 180", swC)
+	if swC := int(d.unpx(sideC.Right - sideC.Left)); !approx(swC, uiV4SidebarAPINarrow) {
+		t.Errorf("窄宽侧栏宽 %d，期望 %d", swC, uiV4SidebarAPINarrow)
 	}
 }
 
@@ -193,3 +193,4 @@ func TestG81AssetToolbarAnchors(t *testing.T) {
 	d.app.module = moduleAssets
 	// 新建按钮锚点（paintAssets 内部矩形）：Right-120 起、100×28、Top+10（工具栏 48 内）。
 }
+

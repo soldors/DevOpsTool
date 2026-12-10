@@ -16,11 +16,12 @@ func TestG91CompactLayoutPanels(t *testing.T) {
 		l := d.computeLayout(rect)
 		_, side, req, resp := d.apiLayout(l.workArea) // workArea 已扣除顶栏/状态栏
 		sideW := int(d.unpx(side.Right - side.Left))
-		if sz[0] == 1000 && sideW != 210 {
-			t.Errorf("%d: 侧栏 %d ≠ 210", sz[0], sideW)
+		// 侧栏默认宽度对齐 SQL 对象浏览器（常量同源，避免硬编码漂移）。
+		if sz[0] == 1000 && sideW != uiV4SidebarAPI {
+			t.Errorf("%d: 侧栏 %d ≠ %d", sz[0], sideW, uiV4SidebarAPI)
 		}
-		if sz[0] == 800 && sideW != 180 {
-			t.Errorf("%d: 窄侧栏 %d ≠ 180", sz[0], sideW)
+		if sz[0] == 800 && sideW != uiV4SidebarAPINarrow {
+			t.Errorf("%d: 窄侧栏 %d ≠ %d", sz[0], sideW, uiV4SidebarAPINarrow)
 		}
 		// 请求面板容纳方法行（96+8+96 最小 208）。
 		reqW := int(d.unpx(req.Right - req.Left))
