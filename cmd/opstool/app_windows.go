@@ -840,6 +840,10 @@ type sshSession struct {
 	sftpCancel    context.CancelFunc
 	connectCancel context.CancelFunc
 	terminalTail  []byte
+	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
+	autoReconnectTries  int
+	autoReconnectCancel context.CancelFunc
+	userDisconnected    bool // 用户主动断开/关闭：不自动重连
 }
 
 type sshSessionStatus int
@@ -889,6 +893,15 @@ type sshState struct {
 	hostForm sshHostForm // 新建/编辑主机表单
 	prompt   hostKeyPrompt
 	liveMode bool
+	// 阶段二·2：主机侧栏与 SFTP 面板宽度（0=默认；拖动/DPI 记忆）。
+	sideW int32
+	sftpW int32
+	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
+	hostFilter string
+	hostScroll int
+	hostSel    int    // 选中主机索引（-1 无）
+	probeText  string // 最近一次测试连接结果（显示在主机行/提示）
+	probing    bool
 
 	// G-TC-M2 · 下载任务中心（只读，零拨号——列表与详情读内核内存登记）。
 	downloadsOpen         bool

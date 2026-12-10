@@ -51,12 +51,32 @@ func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err
 		return
 	}
 	d.cancelSSHWork(sess)
-	sess.status = sshDisconnected
-	if err != nil {
-		sess.lines = append(sess.lines, sshLine{"连接已断开：" + sshErrText(err), "danger"})
-	} else {
+	// 阶段二修复：以适配器给出的关闭分类为准，而非 err 是否为空/EOF。
+	// 远端正常退出 / 本地主动断开 → 终态，绝不自动重连；仅「意外中断」才考虑。
+	kind := ssh.ClassifyClose(err)
+	if sess.userDisconnected || kind == ssh.CloseLocal {
+		sess.status = sshDisconnected
 		sess.lines = append(sess.lines, sshLine{"连接已关闭。", "muted"})
+		d.invalidate()
+		return
 	}
+	if kind == ssh.CloseRemoteExit {
+		sess.status = sshDisconnected
+		sess.lines = append(sess.lines, sshLine{"远端会话已正常退出。", "muted"})
+		d.invalidate()
+		return
+	}
+	// 意外中断：记录原因；设置开启时尝试自动重连（代次隔离旧事件）。
+	if err != nil {
+		sess.lines = append(sess.lines, sshLine{"连接意外中断：" + sshErrText(err), "danger"})
+	} else {
+		sess.lines = append(sess.lines, sshLine{"连接意外中断。", "danger"})
+	}
+	if d.scheduleSSHAutoReconnect(sess) {
+		d.invalidate()
+		return
+	}
+	sess.status = sshDisconnected
 	d.invalidate()
 }
 

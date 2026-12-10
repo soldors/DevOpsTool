@@ -13,7 +13,6 @@ import (
 )
 
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
-	px := d.px
 	// G-v5：去掉大标题与功能说明行，主机列表+会话条+终端占满工作区。
 	// When SSH initialization fails in live mode, keep Demo actions out of the page.
 	if d.live != nil && d.sshLive == nil {
@@ -24,10 +23,14 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	}
 	body := r
 
-	sideW := px(uiV4SidebarSSH)
+	sideW := d.sshSidebarWidth(body)
 	side := box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	main := box(side.Right, body.Top, body.Right-side.Right, body.Bottom-body.Top)
 	d.paintSSHHosts(dc, side)
+	// 主机侧栏居中拖柄（复用 SQL/API 样式）。
+	sash := box(side.Right, body.Top, main.Left-side.Right, body.Bottom-body.Top)
+	d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging && d.explorerResizeKind == "ssh-side")
+	d.hits.add(sash, act("ssh-side-resize", "", 0), "拖动调整主机侧栏宽度")
 	d.paintSSHMain(dc, main)
 	if d.app.ssh.prompt.open {
 		d.paintHostKeyPrompt(dc, body)
@@ -162,21 +165,69 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 	}
 	drawPlusGlyph(dc, p, addR, c.Muted)
 	d.hits.add(addR, act("ssh-host-new", "", 0), "新建主机")
-	y := r.Top + px(44)
-	for _, h := range s.hosts {
-		rowH := px(46)
-		row := box(r.Left+px(8), y, r.Right-r.Left-px(16), rowH)
+	// 过滤框（阶段三）。
+	searchR := box(r.Left+px(10), r.Top+px(40), r.Right-r.Left-px(20), px(28))
+	p.roundRect(dc, searchR, px(radiusControl), c.Canvas)
+	p.roundFrame(dc, searchR, px(radiusControl), c.Border, 1)
+	ftxt := s.hostFilter
+	fcol := c.Text
+	if ftxt == "" {
+		ftxt, fcol = "筛选主机名 / 地址 / 端口", c.Muted
+	}
+	p.textLeft(dc, box(searchR.Left+px(9), searchR.Top, searchR.Right-searchR.Left-px(16), searchR.Bottom-searchR.Top), p.status, fcol, ftxt)
+	d.hits.addFocus(searchR, act("ssh-host-filter", "", 0), "筛选主机")
+	listTop := r.Top + px(74)
+	rowH := px(sshHostRowH)
+	visible := s.sshFilteredHosts()
+	viewH := int32(r.Bottom - listTop - px(6))
+	maxScroll := int32(0)
+	if int32(len(visible))*rowH > viewH {
+		maxScroll = int32(len(visible))*rowH - viewH
+	}
+	if int32(s.hostScroll) > maxScroll {
+		s.hostScroll = int(maxScroll)
+	}
+	if s.hostScroll < 0 {
+		s.hostScroll = 0
+	}
+	if len(visible) == 0 {
+		p.textCenter(dc, box(r.Left, listTop+px(20), r.Right-r.Left, px(20)), p.status, c.Muted, "无匹配主机")
+	}
+	y := listTop - int32(s.hostScroll)
+	for _, hi := range visible {
+		h := s.hosts[hi]
+		if y+rowH <= listTop {
+			y += rowH
+			continue
+		}
+		if y >= r.Bottom {
+			break
+		}
+		row := box(r.Left+px(8), y, r.Right-r.Left-px(16), rowH-px(2))
 		activeHost := s.activeSession() != nil && s.activeSession().hostID == h.id
-		if activeHost {
+		switch {
+		case hi == s.hostSel:
 			p.roundRect(dc, row, px(radiusControl), c.Selected)
-		} else if d.hoverIn(row) {
+		case activeHost:
+			p.roundRect(dc, row, px(radiusControl), c.Selected)
+		case d.hoverIn(row):
 			p.roundRect(dc, row, px(radiusControl), c.Hover)
 		}
 		drawModuleGlyph(dc, p, box(row.Left+px(10), row.Top+px(14), px(16), px(16)), moduleSSH, c.Muted)
-		p.textLeft(dc, box(row.Left+px(34), row.Top+px(6), row.Right-row.Left-px(44), px(18)), p.body, c.Text, h.name)
-		p.textLeft(dc, box(row.Left+px(34), row.Top+px(24), row.Right-row.Left-px(44), px(16)), p.status, c.Muted, h.port+" · "+h.env.label())
-		d.hits.addFocus(row, act2("ssh-host", h.id, ""), h.name)
-		y += rowH + px(2)
+		textW := row.Right - row.Left - px(72)
+		p.textLeft(dc, box(row.Left+px(34), row.Top+px(6), textW, px(18)), p.body, c.Text, h.name)
+		p.textLeft(dc, box(row.Left+px(34), row.Top+px(24), textW, px(16)), p.status, c.Muted, h.port+" · "+h.env.label())
+		// 测试连接按钮（每行右侧「测」）。
+		tr := box(row.Right-px(34), row.Top+(rowH-px(24))/2, px(26), px(24))
+		if d.hoverIn(tr) {
+			p.roundRect(dc, tr, px(radiusControl), c.Hover)
+		}
+		p.textCenter(dc, tr, p.status, c.Accent, "测")
+		if y >= listTop {
+			d.hits.add(tr, act2("ssh-host-probe", h.id, ""), "测试连接 "+h.name)
+			d.hits.addFocus(row, act2("ssh-host", h.id, ""), h.name)
+		}
+		y += rowH
 	}
 }
 
@@ -284,8 +335,12 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	}
 	termRight := term.Right
 	if sess.sftpOpen {
-		drawW := px(300)
+		drawW := d.sshSftpWidth(term)
 		sftpRect := box(term.Right-px(12)-drawW, term.Top+px(8), drawW, term.Bottom-term.Top-px(16))
+		// SFTP 面板左侧居中拖柄。
+		paneSash := box(sftpRect.Left-px(12), term.Top+px(8), px(12), term.Bottom-term.Top-px(16))
+		d.paintSQLSplitterHandle(dc, paneSash, d.ws(), true, d.explorerDragging && d.explorerResizeKind == "ssh-sftp")
+		d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
 		termRight = sftpRect.Left - px(12)
 		d.paintSFTP(dc, sftpRect)
 	}

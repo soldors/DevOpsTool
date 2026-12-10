@@ -84,7 +84,7 @@ func (s *Session) Close() error {
 	case <-s.pumpDone: // 等待输出泵退出，避免残余回调
 	case <-time.After(2 * time.Second):
 	}
-	s.notifyClosed(nil)
+	s.notifyClosed(ErrLocalClose)
 	if sErr != nil {
 		return sErr
 	}
@@ -240,15 +240,25 @@ func (m *Manager) startWithID(ctx context.Context, id core.SSHID, t core.Target,
 				onOutput(id, data)
 			}
 			if readErr != nil {
-				// 远端断开或本地关闭：标记关闭并通知（Close 路径仍会等待并补发）。
+				// 记录是否为本地已先行关闭（Close 设置 closed）。
 				session.mu.Lock()
+				localClosed := session.closed
 				session.closed = true
 				session.mu.Unlock()
+				if localClosed {
+					_ = conn.Close()
+					session.notifyClosed(ErrLocalClose)
+					return
+				}
+				// EOF 既可能来自远端正常退出，也可能来自网络中断：
+				// 用 sess.Wait() 判定——远端 shell 干净退出返回 nil/ExitError；
+				// 连接断开返回传输错误。
+				waitErr := sess.Wait()
 				_ = conn.Close()
-				if readErr != io.EOF {
-					session.notifyClosed(core.NewError(core.ErrAddress, "ssh.pump", "连接已断开", readErr))
+				if isCleanRemoteExit(readErr, waitErr) {
+					session.notifyClosed(ErrRemoteExit)
 				} else {
-					session.notifyClosed(nil)
+					session.notifyClosed(core.NewError(core.ErrAddress, "ssh.interrupt", "连接意外中断", waitErr))
 				}
 				return
 			}
