@@ -48,74 +48,7 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	if d.app.ssh.prompt.open {
 		d.paintHostKeyPrompt(dc, r)
 	}
-	if d.app.ssh.hostForm.open {
-		d.paintSSHHostForm(dc, r)
-	}
-}
 
-// paintSSHHostForm 绘制新建主机的模态表单（D40）。
-func (d *nativeWindow) paintSSHHostForm(dc uintptr, area wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	f := &d.app.ssh.hostForm
-	_ = f
-	p.fillRect(dc, area, c.Rail)
-	w, h := px(480), px(384)
-	cx := area.Left + (area.Right-area.Left-w)/2
-	cy := area.Top + (area.Bottom-area.Top-h)/2
-	card := box(cx, cy, w, h)
-	p.roundRect(dc, card, px(radiusPanel), c.Panel)
-	p.roundFrame(dc, card, px(radiusPanel), c.Border, 1)
-	p.textLeft(dc, box(card.Left+px(20), card.Top+px(14), w-px(40), px(28)), p.pageTitle, c.Text, "新建 SSH 主机")
-	fields := []struct{ key, label, val string }{
-		{"name", "名称", f.name}, {"host", "主机", f.host}, {"port", "端口", f.port},
-		{"user", "用户名", f.user}, {"cred", "凭据引用", f.credRef},
-	}
-	y := card.Top + px(54)
-	for _, fl := range fields {
-		p.textLeft(dc, box(card.Left+px(20), y, px(90), px(28)), p.table, c.Muted, fl.label)
-		vr := box(card.Left+px(114), y, w-px(134), px(28))
-		border := c.Border
-		if f.editing == fl.key {
-			border = c.Accent
-		}
-		p.roundRect(dc, vr, px(radiusControl), c.Canvas)
-		p.roundFrame(dc, vr, px(radiusControl), border, condI32(f.editing == fl.key, 2, 1))
-		shown := fl.val
-		col := c.Text
-		if shown == "" {
-			shown, col = "—", c.DisabledText
-		}
-		p.textLeft(dc, inset(vr, px(10), 0), p.code, col, shown)
-		d.hits.addFocus(vr, act("ssh-form-field", fl.key, 0), fl.label)
-		y += px(34)
-	}
-	// 环境单选框：复用 SQL 新建连接的已优化分段单选样式（填充强调色药丸 + hover 反馈）。
-	p.textLeft(dc, box(card.Left+px(20), y, px(90), px(28)), p.table, c.Muted, "环境")
-	envSeg := box(card.Left+px(114), y, w-px(134), px(28))
-	sel := 0 // 测试
-	if f.envProd {
-		sel = 1
-	}
-	if d.modal.connSegRects == nil {
-		d.modal.connSegRects = map[string][]wapi.RECT{}
-	}
-	d.paintConnSegmented(dc, "ssh-env", envSeg, []string{"测试", "生产"}, sel, d.ws())
-	if rects, okm := d.modal.connSegRects["ssh-env"]; okm && len(rects) == 2 {
-		d.hits.addFocus(rects[0], act("ssh-form-env", "test", 0), "测试环境")
-		d.hits.addFocus(rects[1], act("ssh-form-env", "prod", 0), "生产环境")
-	}
-	y += px(34)
-	if f.err != "" {
-		p.textLeft(dc, box(card.Left+px(20), y, w-px(40), px(20)), p.table, c.Danger, f.err)
-	}
-	by := card.Bottom - px(50)
-	okR := box(card.Right-px(104), by, px(84), px(32))
-	p.roundRect(dc, okR, px(radiusControl), c.Primary)
-	p.textCenter(dc, okR, p.bodyStrong, c.PrimaryText, "连接")
-	d.hits.addFocus(okR, act("ssh-form-connect", "", 0), "连接")
-	cancelR := box(card.Right-px(200), by, px(84), px(32))
-	drawSecondaryButton(dc, p, c, cancelR, "取消", true, d.hoverIn(cancelR))
-	d.hits.addFocus(cancelR, act("ssh-form-cancel", "", 0), "取消")
 }
 
 // paintHostKeyPrompt 绘制首次指纹确认 / 变更阻断（D41）。

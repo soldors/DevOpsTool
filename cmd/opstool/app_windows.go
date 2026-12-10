@@ -917,15 +917,20 @@ type sshState struct {
 
 // sshHostForm 是主机表单（D40）。
 type sshHostForm struct {
-	open    bool
-	name    string
-	host    string
-	port    string
-	user    string
-	credRef string
-	envProd bool   // 环境：true=生产，false=测试（复用 SQL 分段单选样式）
-	editing string // 编辑字段名
-	err     string
+	open     bool
+	authMode string // "password"（默认）| "key"
+	name     string
+	host     string
+	port     string
+	user     string
+	password string
+	keyPath  string
+	keyPass  string
+	credRef  string // 由密码/私钥字段派生，不再让用户手填
+	envProd  bool   // 仅兼容旧配置持久化，UI 不再展示
+	editing  string // 兼容旧输入路由
+	err      string
+	tested   string // 弹窗内「测试连接」反馈
 }
 
 // backward-compat accessors used by legacy paint paths.
@@ -1059,3 +1064,4 @@ func (d *nativeWindow) clearLoadingToast() {
 	}
 	d.loadingToast = ""
 }
+

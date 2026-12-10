@@ -1227,10 +1227,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			apiAppendAPI(&d.app.api, text)
 			d.invalidate()
 			return true
-		case "ssh-form-field":
-			d.sshFormAppend(text)
-			d.invalidate()
-			return true
+
 		case "ssh-input":
 			if sess := d.app.ssh.activeSession(); sess != nil {
 				sess.input += text
@@ -1311,10 +1308,7 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			apiBackspace(&d.app.api)
 			d.invalidate()
 			return true
-		case "ssh-form-field":
-			d.sshFormBackspace()
-			d.invalidate()
-			return true
+
 		case "ssh-input":
 			if sess := d.app.ssh.activeSession(); sess != nil {
 				sess.input = trimLastRune(sess.input)
@@ -2142,15 +2136,8 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "ssh-input-submit":
 		d.sshInputSubmit()
-	case "ssh-form-field":
-		d.app.ssh.hostForm.editing = a.a
-		d.invalidate()
-	case "ssh-form-connect":
-		d.sshFormConnect()
-	case "ssh-form-env":
-		d.app.ssh.hostForm.envProd = (a.a == "prod")
-		d.invalidate()
 	case "ssh-form-cancel":
+		d.closeModal()
 		d.sshFormCancel()
 	case "sftp-toggle":
 		if sess := d.app.ssh.activeSession(); sess != nil {

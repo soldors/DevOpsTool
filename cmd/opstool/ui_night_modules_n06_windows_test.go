@@ -301,14 +301,16 @@ func TestN06G181SSHFocusOrder(t *testing.T) {
 	}
 }
 
-// TestN06G183HostFormCancelPolicy：表单入场/字段循环/取消清空/再次打开。
+// TestN06G183HostFormCancelPolicy：弹窗入场/字段写入/取消清空/再次打开。
 func TestN06G183HostFormCancelPolicy(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleSSH
-	area := v5WorkArea(1000, 720)
 	d.openSSHHostForm()
 	d.app.ssh.hostForm.editing = "name"
 	d.sshFormAppend("worker-b")
+	if d.app.ssh.hostForm.name != "worker-b" {
+		t.Fatalf("字段写入失败: %q", d.app.ssh.hostForm.name)
+	}
 	d.sshFormCancel()
 	if d.app.ssh.hostForm.open {
 		t.Fatal("取消未关闭表单")
@@ -316,17 +318,20 @@ func TestN06G183HostFormCancelPolicy(t *testing.T) {
 	if d.app.ssh.hostForm.name != "" {
 		t.Fatal("取消应清空草稿（实现策略：不保留）")
 	}
+	// 再次打开：回到默认认证方式与端口，字段集合完整。
 	d.openSSHHostForm()
-	d.hits.reset()
-	d.paintSSH(0, area)
+	f := &d.app.ssh.hostForm
+	if !f.open || f.authMode != sshAuthPassword || f.port != "22" {
+		t.Fatalf("再次打开状态异常 open=%v auth=%q port=%q", f.open, f.authMode, f.port)
+	}
 	fields := 0
-	for _, h := range d.hits.regions {
-		if h.action.kind == "ssh-form-field" {
+	for _, r := range sshHostModalRows(f) {
+		if sshHostModalFieldIsEdit(r) {
 			fields++
 		}
 	}
 	if fields < 3 {
-		t.Fatalf("再次打开字段 %d <3", fields)
+		t.Fatalf("再次打开可编辑字段 %d <3", fields)
 	}
 }
 

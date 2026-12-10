@@ -362,7 +362,10 @@ func trimSpace(s string) string {
 
 // openSSHHostForm 打开新建主机表单（D40）。打开不建立会话。
 func (d *nativeWindow) openSSHHostForm() {
-	d.app.ssh.hostForm = sshHostForm{open: true, port: "22", user: "ops", credRef: "cred://ssh/default"}
+	// 复用「新建数据库连接」底座：遮罩 + 圆角卡片 + 原生 EDIT。
+	// 默认密码认证；端口 22；用户名留空（不再硬填 ops），凭据引用由字段派生。
+	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthPassword, port: "22"}
+	d.openSSHHostModal()
 	d.invalidate()
 }
 
@@ -464,3 +467,4 @@ func sshFormEnv(f *sshHostForm) environment {
 	}
 	return envTest
 }
+

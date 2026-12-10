@@ -316,30 +316,39 @@ func TestN04G149ResponseMaskingTruncationTiming(t *testing.T) {
 	}
 }
 
-// TestN04G151HostFormAndTabFocus：新建主机表单字段命中、连接/取消与 Tab 焦点序。
+// TestN04G151HostFormAndTabFocus：新建 SSH 主机弹窗（第 2 代模态底座）的字段集合、
+// 默认认证方式与取消语义。原「页内表单 + ssh-form-field 命中」已由模态 + 原生 EDIT
+// 取代，Tab 焦点序由 EDIT 字段集合承担（见 zz_ssh_host_modal_test.go）。
 func TestN04G151HostFormAndTabFocus(t *testing.T) {
 	d := nightPaintWindow()
 	d.app.module = moduleSSH
-	area := v5WorkArea(1000, 720)
 	d.openSSHHostForm()
-	if !d.app.ssh.hostForm.open {
+	f := &d.app.ssh.hostForm
+	if !f.open {
 		t.Fatal("表单未打开")
 	}
-	d.hits.reset()
-	d.paintSSH(0, area)
-	hits := nightHits(d)
-	if len(hits["ssh-form-field"]) == 0 || len(hits["ssh-form-connect"]) != 1 || len(hits["ssh-form-cancel"]) != 1 {
-		t.Fatalf("表单命中：字段=%d 连接=%d 取消=%d", len(hits["ssh-form-field"]), len(hits["ssh-form-connect"]), len(hits["ssh-form-cancel"]))
+	// 默认密码认证 + 端口 22；不再有环境字段与预填凭据引用。
+	if f.authMode != sshAuthPassword || f.port != "22" {
+		t.Fatalf("默认值异常 auth=%q port=%q", f.authMode, f.port)
 	}
-	// 焦点序：表单字段按登记顺序可 Tab（focus 命中保持登记序）。
-	order := []string{}
-	for _, h := range d.hits.regions {
-		if h.action.kind == "ssh-form-field" && h.focus {
-			order = append(order, h.action.a)
+	rows := sshHostModalRows(f)
+	want := []string{"auth", "name", "host", "port", "user", "password"}
+	if len(rows) != len(want) {
+		t.Fatalf("字段=%v want %v", rows, want)
+	}
+	for i := range want {
+		if rows[i] != want[i] {
+			t.Fatalf("字段序=%v want %v", rows, want)
 		}
 	}
-	if len(order) < 3 {
-		t.Fatalf("表单字段焦点序 %v", order)
+	edits := 0
+	for _, r := range rows {
+		if sshHostModalFieldIsEdit(r) {
+			edits++
+		}
+	}
+	if edits != 5 {
+		t.Fatalf("可编辑字段=%d want 5", edits)
 	}
 	d.dispatch(act("ssh-form-cancel", "", 0))
 	if d.app.ssh.hostForm.open {
