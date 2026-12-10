@@ -181,18 +181,14 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 
 	contentHeight := int32(0)
 	contentWidth := int32(0)
-	for ci, coll := range api.collections {
-		if !apiSidebarMatches(api.sidebarSearch, coll) {
-			continue
-		}
-		contentHeight += px(v4TreeRowH)
-		contentWidth = max(contentWidth, textWidth(dc, p.bodyStrong, coll.name)+px(72))
-		if api.collectionExpanded(ci) {
-			for _, ri := range apiSidebarVisibleReqs(api.sidebarSearch, coll) {
-				req := coll.reqs[ri]
-				contentHeight += px(v4ItemRowH)
-				contentWidth = max(contentWidth, textWidth(dc, p.table, req.name)+px(108))
-			}
+	treeNodes := api.apiTreeNodes()
+	for _, node := range treeNodes {
+		if node.reqIdx >= 0 {
+			contentHeight += px(v4ItemRowH)
+			contentWidth = max(contentWidth, textWidth(dc, p.table, node.reqName)+px(108)+px(16)*int32(node.depth))
+		} else {
+			contentHeight += px(v4TreeRowH)
+			contentWidth = max(contentWidth, textWidth(dc, p.bodyStrong, node.name)+px(72)+px(16)*int32(node.depth))
 		}
 	}
 	vScrollW, hScrollH := px(6), px(6)
@@ -231,48 +227,13 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		p.textCenter(dc, box(content.Left, midY-px(6), content.Right-content.Left, px(20)), p.status, pal.Text3, "没有匹配的集合或请求")
 	}
 	api.apiHoverName = ""
-	for ci, coll := range api.collections {
-		if !apiSidebarMatches(api.sidebarSearch, coll) {
-			continue
-		}
-		collR := box(content.Left, y, content.Right-content.Left, px(v4TreeRowH))
-		hovered := d.hoverIn(collR)
-		if ci == api.activeColl && api.activeReq < 0 {
-			aaFillRoundRect(dc, p, collR, px(6), pal.AccentSoft)
-		} else if hovered {
-			aaFillRoundRect(dc, p, collR, px(6), pal.Surface3)
-		}
-		expanded := api.collectionExpanded(ci)
-		chev := box(collR.Left+px(8), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
-		v4Chevron(dc, chev, expanded, pal.Text3)
-		folderR := box(chev.Right+px(7), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
-		drawFolderGlyph(dc, p, folderR, pal.Orange)
-		nameX := folderR.Right + px(7) - api.sidebarScrollX
-		nameR := box(nameX, collR.Top, collR.Right-nameX-px(48), collR.Bottom-collR.Top)
-		d.v4TextLeft(dc, nameR, p.status, pal.Text, coll.name)
-		v4CountPillAt(d, dc, collR, collR.Top+(collR.Bottom-collR.Top-px(16))/2, int64(len(coll.reqs)), pal)
-		if hovered && textWidth(dc, p.status, coll.name) > nameR.Right-nameR.Left {
-			api.apiHoverName, api.apiHoverRect = coll.name, box(collR.Left, collR.Bottom, r.Right-r.Left-px(16), px(24))
-		}
-		selectR := box(chev.Right, collR.Top, collR.Right-chev.Right, collR.Bottom)
-		addVisibleHit(selectR, act("api-coll", "", ci), coll.name)
-		label := "展开 " + coll.name
-		if expanded {
-			label = "折叠 " + coll.name
-		}
-		arrowH := max(px(20), min(collR.Bottom-collR.Top, px(24)))
-		arrowW := max(px(20), px(22))
-		arrowCX := chev.Left + (chev.Right-chev.Left)/2
-		addVisibleHit(box(arrowCX-arrowW/2, collR.Top+(collR.Bottom-collR.Top-arrowH)/2, arrowW, arrowH),
-			act("api-coll-toggle", coll.id, 0), label)
-		y += px(v4TreeRowH)
-		if !expanded {
-			continue
-		}
-		for _, ri := range apiSidebarVisibleReqs(api.sidebarSearch, coll) {
-			req := coll.reqs[ri]
-			rr := box(content.Left+px(v4IndentBase), y, content.Right-content.Left-px(v4IndentBase), px(v4ItemRowH))
-			sel := ci == api.activeColl && ri == api.activeReq
+	for _, node := range treeNodes {
+		indent := px(16) * int32(node.depth)
+		if node.reqIdx >= 0 {
+			coll := api.collections[api.findCollectionIndex(node.collID)]
+			req := coll.reqs[node.reqIdx]
+			rr := box(content.Left+px(v4IndentBase)+indent, y, content.Right-content.Left-px(v4IndentBase)-indent, px(v4ItemRowH))
+			sel := api.activeColl == api.findCollectionIndex(node.collID) && api.activeReq == node.reqIdx
 			if sel {
 				aaFillRoundRect(dc, p, rr, px(6), pal.AccentSoft)
 			} else if d.hoverIn(rr) {
@@ -294,7 +255,42 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			}
 			addVisibleHit(selectR, act2("api-req", coll.id, req.id), req.name)
 			y += px(v4ItemRowH)
+			continue
 		}
+		ci := api.findCollectionIndex(node.collID)
+		coll := api.collections[ci]
+		collR := box(content.Left+indent, y, content.Right-content.Left-indent, px(v4TreeRowH))
+		hovered := d.hoverIn(collR)
+		if ci == api.activeColl && api.activeReq < 0 {
+			aaFillRoundRect(dc, p, collR, px(6), pal.AccentSoft)
+		} else if hovered {
+			aaFillRoundRect(dc, p, collR, px(6), pal.Surface3)
+		}
+		expanded := api.collectionExpanded(ci)
+		chev := box(collR.Left+px(8), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
+		v4Chevron(dc, chev, expanded, pal.Text3)
+		folderR := box(chev.Right+px(7), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
+		drawFolderGlyph(dc, p, folderR, pal.Orange)
+		nameX := folderR.Right + px(7) - api.sidebarScrollX
+		nameR := box(nameX, collR.Top, collR.Right-nameX-px(48), collR.Bottom-collR.Top)
+		d.v4TextLeft(dc, nameR, p.status, pal.Text, coll.name)
+		v4CountPillAt(d, dc, collR, collR.Top+(collR.Bottom-collR.Top-px(16))/2, int64(len(coll.reqs)), pal)
+		if hovered && textWidth(dc, p.status, coll.name) > nameR.Right-nameR.Left {
+			api.apiHoverName, api.apiHoverRect = coll.name, box(collR.Left, collR.Bottom, r.Right-r.Left-px(16), px(24))
+		}
+		selectR := box(chev.Right, collR.Top, collR.Right-chev.Right, collR.Bottom)
+		// 顶层集合与子文件夹都可通过 api-coll 选中；右键菜单据 parentID 区分「新建子文件夹」。
+		addVisibleHit(selectR, act("api-coll", "", ci), coll.name)
+		label := "展开 " + coll.name
+		if expanded {
+			label = "折叠 " + coll.name
+		}
+		arrowH := max(px(20), min(collR.Bottom-collR.Top, px(24)))
+		arrowW := max(px(20), px(22))
+		arrowCX := chev.Left + (chev.Right-chev.Left)/2
+		addVisibleHit(box(arrowCX-arrowW/2, collR.Top+(collR.Bottom-collR.Top-arrowH)/2, arrowW, arrowH),
+			act("api-coll-toggle", coll.id, 0), label)
+		y += px(v4TreeRowH)
 	}
 	clipRestore()
 	// 滚动条位于树视口之外，必须恢复列表裁剪后再绘制。

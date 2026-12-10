@@ -90,7 +90,17 @@ func TestAPIContextMenuItemsAndConfirm(t *testing.T) {
 	// 集合右键：重命名/删除
 	d.apiCtxColl, d.apiCtxReq = "c1", ""
 	items := d.apiContextItems()
-	if len(items) != 2 || items[0].value != "rename" || items[1].value != "delete" {
+	// 集合/文件夹右键：新建请求 / 新建子文件夹 / 重命名 / 移动文件夹 / 删除（阶段二·2）
+	hasNewFolder, hasRename := false, false
+	for _, it := range items {
+		if it.value == "new-folder" {
+			hasNewFolder = true
+		}
+		if it.value == "rename" {
+			hasRename = true
+		}
+	}
+	if !hasNewFolder || !hasRename || len(items) < 4 {
 		t.Fatalf("collection ctx items=%+v", items)
 	}
 	// 请求右键：重命名/移动/删除

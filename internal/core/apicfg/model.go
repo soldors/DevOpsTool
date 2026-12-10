@@ -65,8 +65,10 @@ type Request struct {
 
 // Collection 是请求分组。
 type Collection struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// ParentID 为空表示顶层集合；非空表示某集合/文件夹下的子文件夹（阶段二·2）。
+	ParentID  string    `json:"parentId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }

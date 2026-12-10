@@ -61,7 +61,7 @@ func (b *apiLive) close() {
 func (b *apiLive) loadIntoUI(a *apiState) {
 	*a = apiState{liveMode: true, method: "GET", authStyle: "none", activeColl: -1, activeReq: -1, activeEnv: -1}
 	for _, c := range b.store.ListCollections() {
-		ac := apiCollection{id: c.ID, name: c.Name}
+		ac := apiCollection{id: c.ID, name: c.Name, parentID: c.ParentID}
 		for _, r := range b.store.ListRequests(c.ID) {
 			ac.reqs = append(ac.reqs, apiSpecFromConfig(r))
 		}

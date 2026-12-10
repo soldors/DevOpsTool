@@ -104,6 +104,8 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return d.apiContextItems()
 	case "api-move-target":
 		return d.apiMoveTargetItems()
+	case "api-folder-move-target":
+		return d.apiFolderMoveTargetItems()
 	case "api-method":
 		for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
 			items = append(items, toolPopupItem{title: m, sub: "", value: m, checked: strings.EqualFold(d.app.api.method, m)})
@@ -358,9 +360,11 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return
 	}
 	if kind == "api-move-target" {
-		if item.value != "" {
-			d.moveAPIRequest(d.apiCtxColl, d.apiCtxReq, item.value)
-		}
+		d.moveAPIRequest(d.apiCtxColl, d.apiCtxReq, item.value)
+		return
+	}
+	if kind == "api-folder-move-target" {
+		d.moveAPIFolder(d.apiCtxColl, item.value)
 		return
 	}
 	if kind == "api-new" {

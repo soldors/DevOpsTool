@@ -657,9 +657,10 @@ type authRefInfo struct {
 }
 
 type apiCollection struct {
-	id   string
-	name string
-	reqs []apiRequestSpec
+	id       string
+	name     string
+	parentID string // 空=顶层集合；非空=子文件夹（阶段二·2）
+	reqs     []apiRequestSpec
 }
 
 type apiRequestSpec struct {

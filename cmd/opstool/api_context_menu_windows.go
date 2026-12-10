@@ -40,13 +40,16 @@ func (d *nativeWindow) openAPIContextMenu(x, y int32) bool {
 func (d *nativeWindow) apiContextItems() []toolPopupItem {
 	if d.apiCtxReq == "" {
 		return []toolPopupItem{
-			{title: "重命名集合", value: "rename"},
-			{title: "删除集合", value: "delete"},
+			{title: "新建请求", value: "new-request"},
+			{title: "新建子文件夹", value: "new-folder"},
+			{title: "重命名", value: "rename"},
+			{title: "移动文件夹…", value: "move-folder"},
+			{title: "删除", value: "delete"},
 		}
 	}
 	return []toolPopupItem{
 		{title: "重命名请求", value: "rename"},
-		{title: "移动到集合…", value: "move"},
+		{title: "移动到集合/文件夹…", value: "move"},
 		{title: "删除请求", value: "delete"},
 	}
 }
@@ -76,9 +79,25 @@ func (d *nativeWindow) handleAPIContextChoice(value string) {
 					d.renameAPIRequest(collID, reqID, name)
 				})
 		}
+	case "new-request":
+		// 先选中该节点，再在其下新建请求。
+		if ci := a.findCollectionIndex(collID); ci >= 0 {
+			d.selectEmptyAPICollection(ci)
+			d.addAPIRequest()
+		}
+	case "new-folder":
+		d.addAPIFolder(collID)
+	case "move-folder":
+		a := d.apiCtxAnchor
+		d.openToolPopup("api-folder-move-target", box(a.Left-1, a.Top-1, 2, 2))
 	case "delete":
 		if reqID == "" {
-			d.confirmDeleteAPICollection(collID)
+			// 有子文件夹或含请求时按文件夹树删除（确认框说明影响范围）。
+			if subs, _ := a.folderImpactUI(collID); subs > 0 || a.isFolderLike(collID) {
+				d.confirmDeleteAPIFolder(collID)
+			} else {
+				d.confirmDeleteAPICollection(collID)
+			}
 		} else {
 			d.confirmDeleteAPIRequest(collID, reqID)
 		}
@@ -86,6 +105,15 @@ func (d *nativeWindow) handleAPIContextChoice(value string) {
 		a := d.apiCtxAnchor
 		d.openToolPopup("api-move-target", box(a.Left-1, a.Top-1, 2, 2))
 	}
+}
+
+// isFolderLike 报告节点是否为子文件夹（parentID 非空）或含子文件夹。
+func (a *apiState) isFolderLike(collID string) bool {
+	ci := a.findCollectionIndex(collID)
+	if ci < 0 {
+		return false
+	}
+	return a.collections[ci].parentID != "" || a.apiFolderHasChildren(collID)
 }
 
 // apiMoveTargetItems 返回可移动的目标集合（排除当前集合）。
@@ -99,6 +127,22 @@ func (d *nativeWindow) apiMoveTargetItems() []toolPopupItem {
 	}
 	if len(items) == 0 {
 		items = append(items, toolPopupItem{title: "没有其它集合可移动", value: "", disabled: true})
+	}
+	return items
+}
+
+// apiFolderMoveTargetItems 返回文件夹移动目标（所有其它集合/文件夹 + 顶层）。
+func (d *nativeWindow) apiFolderMoveTargetItems() []toolPopupItem {
+	items := []toolPopupItem{{title: "（顶层）", value: ""}}
+	for _, c := range d.app.api.collections {
+		if c.id == d.apiCtxColl {
+			continue
+		}
+		// 排除自身后代（循环归属）。
+		if d.app.api.isDescendantInUI(c.id, d.apiCtxColl) {
+			continue
+		}
+		items = append(items, toolPopupItem{title: strings.TrimSpace(c.name), value: c.id})
 	}
 	return items
 }
