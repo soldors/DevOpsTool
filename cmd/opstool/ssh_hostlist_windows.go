@@ -171,13 +171,9 @@ func (d *nativeWindow) sshHostListKey(wParam uintptr) bool {
 		a.hostScroll += 3 * sshHostRowH
 		d.invalidate()
 		return true
-	case vkReturn:
-		if a.hostSel >= 0 && a.hostSel < len(a.hosts) {
-			d.newSSHSession(a.hosts[a.hostSel].id)
-			return true
-		}
-		return false
 	default:
+		// Enter/其它按键交给既有焦点派发（sftp-download / 主机指纹确认等），
+		// 避免抢占普通按钮的 Enter 行为。
 		return false
 	}
 	// 选中变化后确保选中行可见。
