@@ -13,13 +13,13 @@ func sshTestSession(status sshSessionStatus, title string) sshSession {
 		cols: 80, rows: 24, sftpPath: "/home/ops"}
 }
 
-// G92 · 主机列表：侧栏 220、面板标题"主机"、长文本截断由绘制矩形保证。
+// G92 · 主机列表：侧栏 230、面板标题"主机"、长文本截断由绘制矩形保证。
 func TestG92HostListAnchors(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleSSH
-	// 侧栏宽 220（paintSSH 内部）。
-	if w := int(d.unpx(d.px(uiV4SidebarSSH))); w != 220 {
-		t.Fatalf("主机侧栏 %d ≠ 220", w)
+	// 侧栏宽 230（paintSSH 内部）。
+	if w := int(d.unpx(d.px(uiV4SidebarSSH))); w != 230 {
+		t.Fatalf("主机侧栏 %d ≠ 230", w)
 	}
 	// 长主机名/用户/端口由绘制矩形裁剪（textLeft 在矩形内），无需截断函数。
 	title := "very-long-host-name-that-overflows.example.com"

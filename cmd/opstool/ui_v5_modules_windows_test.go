@@ -4,7 +4,7 @@ package main
 //
 // 锚点（96 DPI 逻辑）：
 //   API  页头 0（移除）、侧栏 210/180、请求行 = 方法 96 / URL 弹性 / 发送 84 / 保存 64
-//   SSH  无页头（body 从工作区顶开始）、侧栏 220
+//   SSH  无页头（body 从工作区顶开始）、侧栏 230
 //   追踪/审计  单行工具带 48（无说明带）
 //   资产  侧栏 210、卡片 300×104、紧凑单列、宽面板多列
 
@@ -64,8 +64,8 @@ func TestV5SSHBodyFromTop(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleSSH
 	// 侧栏锚点仍在；页头删除表现为 paintSSH 直接以整高工作区布局。
-	if w := int(d.unpx(d.px(uiV4SidebarSSH))); w != 220 {
-		t.Fatalf("SSH 侧栏 %d ≠ 220", w)
+	if w := int(d.unpx(d.px(uiV4SidebarSSH))); w != 230 {
+		t.Fatalf("SSH 侧栏 %d ≠ 230", w)
 	}
 }
 

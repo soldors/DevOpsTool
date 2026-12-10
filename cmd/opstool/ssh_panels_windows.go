@@ -61,9 +61,9 @@ func (d *nativeWindow) sshSftpWidthFromCursor(x int32) int32 {
 
 // sshTerminalRectForPanel 复算当前 SSH 终端区（与 paintSSHMain 一致），用于拖动换算。
 func (d *nativeWindow) sshTerminalRectForPanel() wapi.RECT {
-	r := d.layout.workArea
+	_, main := d.sshCards(d.layout.workArea)
 	tabH := d.px(38)
-	content := box(r.Left, r.Top+tabH, r.Right-r.Left, r.Bottom-(r.Top+tabH))
+	content := box(main.Left, main.Top+tabH, main.Right-main.Left, main.Bottom-(main.Top+tabH))
 	return box(content.Left, content.Top+d.px(44), content.Right-content.Left,
 		content.Bottom-(content.Top+d.px(44)))
 }

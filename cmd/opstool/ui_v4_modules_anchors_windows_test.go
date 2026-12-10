@@ -122,20 +122,20 @@ func TestG81APILayoutAnchors(t *testing.T) {
 	}
 }
 
-// TestG81SSHLayoutAnchors SSH 页：侧栏 220，上下文 64。
+// TestG81SSHLayoutAnchors SSH 页：侧栏 230，上下文 64。
 func TestG81SSHLayoutAnchors(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleSSH
-	// paintSSH 内部布局：页头 64，侧栏 220，余下为主区。
+	// paintSSH 内部布局：页头 64，侧栏 230，余下为主区。
 	ctxR := wapi.RECT{Left: 0, Top: 52, Right: 1440, Bottom: 52 + int32(d.px(64))}
 	ch := int(d.unpx(ctxR.Bottom - ctxR.Top))
 	if !approx(ch, 64) {
 		t.Errorf("SSH 页头高 %d，期望 64", ch)
 	}
-	// 直接断言侧栏常量（paintSSH 内部使用 px(220)）。
-	sw := int(d.unpx(d.px(220)))
-	if sw != 220 {
-		t.Errorf("SSH 侧栏 %d，期望 220", sw)
+	// 直接断言侧栏常量（paintSSH 内部使用 px(230)）。
+	sw := int(d.unpx(d.px(230)))
+	if sw != 230 {
+		t.Errorf("SSH 侧栏 %d，期望 230", sw)
 	}
 }
 
@@ -193,4 +193,3 @@ func TestG81AssetToolbarAnchors(t *testing.T) {
 	d.app.module = moduleAssets
 	// 新建按钮锚点（paintAssets 内部矩形）：Right-120 起、100×28、Top+10（工具栏 48 内）。
 }
-

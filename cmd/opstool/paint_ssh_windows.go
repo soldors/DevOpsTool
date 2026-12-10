@@ -12,31 +12,44 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
+func (d *nativeWindow) sshCards(r wapi.RECT) (sideCard, mainCard wapi.RECT) {
+	px := d.px
+	pad, gap := px(12), px(12)
+	sideW := d.sshSidebarWidth(r)
+	sideCard = box(r.Left+pad, r.Top+pad, sideW, max(0, r.Bottom-r.Top-2*pad))
+	mainCard = box(sideCard.Right+gap, sideCard.Top, max(0, r.Right-sideCard.Right-gap-pad), sideCard.Bottom-sideCard.Top)
+	return
+}
+
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
-	// G-v5：去掉大标题与功能说明行，主机列表+会话条+终端占满工作区。
-	// When SSH initialization fails in live mode, keep Demo actions out of the page.
+	// 与 SQL 工作台一致的浅灰外画布 + 两张独立圆角卡片。
 	if d.live != nil && d.sshLive == nil {
 		p, c := d.painter, d.painter.col()
 		p.fillRect(dc, r, c.Panel)
 		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 服务未就绪", "数据目录 SSH 服务初始化失败，请检查日志后重启。")
 		return
 	}
-	body := r
-
-	sideW := d.sshSidebarWidth(body)
-	side := box(body.Left, body.Top, sideW, body.Bottom-body.Top)
-	main := box(side.Right, body.Top, body.Right-side.Right, body.Bottom-body.Top)
-	d.paintSSHHosts(dc, side)
-	// 主机侧栏居中拖柄（复用 SQL/API 样式）。
-	sash := box(side.Right, body.Top, main.Left-side.Right, body.Bottom-body.Top)
-	d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging && d.explorerResizeKind == "ssh-side")
+	p, pal, px := d.painter, d.ws(), d.px
+	p.fillRect(dc, r, pal.Bg)
+	sideCard, mainCard := d.sshCards(r)
+	gap := px(12)
+	d.wsCard(dc, sideCard, pal)
+	d.wsCard(dc, mainCard, pal)
+	restoreSide := clipRoundRect(dc, sideCard, px(10))
+	d.paintSSHHosts(dc, sideCard)
+	restoreSide()
+	sash := box(sideCard.Right, sideCard.Top, gap, sideCard.Bottom-sideCard.Top)
+	p.vLine(dc, (sash.Left+sash.Right)/2, sash.Top+px(8), sash.Bottom-sash.Top-px(16), pal.Border)
+	d.paintSQLSplitterHandle(dc, sash, pal, true, d.explorerDragging && d.explorerResizeKind == "ssh-side")
 	d.hits.add(sash, act("ssh-side-resize", "", 0), "拖动调整主机侧栏宽度")
-	d.paintSSHMain(dc, main)
+	restoreMain := clipRoundRect(dc, mainCard, px(10))
+	d.paintSSHMain(dc, mainCard)
+	restoreMain()
 	if d.app.ssh.prompt.open {
-		d.paintHostKeyPrompt(dc, body)
+		d.paintHostKeyPrompt(dc, r)
 	}
 	if d.app.ssh.hostForm.open {
-		d.paintSSHHostForm(dc, body)
+		d.paintSSHHostForm(dc, r)
 	}
 }
 
@@ -168,34 +181,34 @@ func (d *nativeWindow) moduleContextRect(dc uintptr, r wapi.RECT, title, sub str
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, c.Border)
 }
 
-// paintSSHHosts 绘制左侧主机清单。
+// paintSSHHosts 绘制左侧主机卡片清单。
 func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	pal := d.ws()
 	s := &d.app.ssh
-	p.fillRect(dc, r, c.Rail)
-	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
-	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), r.Right-r.Left-px(40), px(26)), p.panelTitle, c.Text, "主机")
-	addR := box(r.Right-px(34), r.Top+px(11), px(22), px(22))
-	if d.hoverIn(addR) {
-		p.roundRect(dc, addR, px(radiusControl), c.Hover)
-	}
-	drawPlusGlyph(dc, p, addR, c.Muted)
-	d.hits.add(addR, act("ssh-host-new", "", 0), "新建主机")
-	// 过滤框（阶段三）。
-	searchR := box(r.Left+px(10), r.Top+px(40), r.Right-r.Left-px(20), px(28))
-	p.roundRect(dc, searchR, px(radiusControl), c.Canvas)
-	p.roundFrame(dc, searchR, px(radiusControl), c.Border, 1)
-	ftxt := s.hostFilter
-	fcol := c.Text
-	if ftxt == "" {
-		ftxt, fcol = "筛选主机名 / 地址 / 端口", c.Muted
-	}
-	p.textLeft(dc, box(searchR.Left+px(9), searchR.Top, searchR.Right-searchR.Left-px(16), searchR.Bottom-searchR.Top), p.status, fcol, ftxt)
+	p.fillRect(dc, r, pal.Surface)
+	headerH := px(v4HeaderH)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, headerH), pal.Surface2)
+	p.hLine(dc, r.Left, r.Top+headerH-1, r.Right-r.Left, pal.Border)
+	bar := box(r.Left+px(14), r.Top+(headerH-px(11))/2, px(3), px(11))
+	aaFillRoundRect(dc, p, bar, px(2), c.Accent)
+	p.textLeft(dc, box(bar.Right+px(8), r.Top, r.Right-bar.Right-px(92), headerH), p.panelTitle, c.Text, "主机")
+	addR := box(r.Right-px(10)-px(24), r.Top+(headerH-px(24))/2, px(24), px(24))
+	refR := box(addR.Left-px(6)-px(24), addR.Top, px(24), px(24))
+	apiIconButton(d, dc, c, refR, func(ir wapi.RECT) { v4RefreshIcon(dc, ir, c.Muted) })
+	apiIconButton(d, dc, c, addR, func(ir wapi.RECT) { v4PlusIcon(dc, ir, c.Muted) })
+	d.hits.addFocus(refR, act("ssh-host-refresh", "", 0), "刷新主机")
+	d.hits.addFocus(addR, act("ssh-host-new", "", 0), "新建主机")
+
+	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),
+		r.Right-r.Left-px(2*v4SearchPadH), px(v4SearchH))
+	d.paintSSHHostSearch(dc, searchR)
 	d.hits.addFocus(searchR, act("ssh-host-filter", "", 0), "筛选主机")
-	listTop := r.Top + px(74)
+
+	listTop := searchR.Bottom + px(v4SearchPadV+v4ContentPadTop)
 	rowH := px(sshHostRowH)
 	visible := s.sshFilteredHosts()
-	viewH := int32(r.Bottom - listTop - px(6))
+	viewH := int32(r.Bottom - listTop - px(v4ContentPadBottom))
 	maxScroll := int32(0)
 	if int32(len(visible))*rowH > viewH {
 		maxScroll = int32(len(visible))*rowH - viewH
@@ -207,7 +220,8 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 		s.hostScroll = 0
 	}
 	if len(visible) == 0 {
-		p.textCenter(dc, box(r.Left, listTop+px(20), r.Right-r.Left, px(20)), p.status, c.Muted, "无匹配主机")
+		d.paintSSHHostsEmpty(dc, box(r.Left+px(v4ContentPadH), listTop, r.Right-r.Left-px(2*v4ContentPadH), viewH), strings.TrimSpace(s.hostFilter) != "")
+		return
 	}
 	y := listTop - int32(s.hostScroll)
 	for _, hi := range visible {
@@ -219,22 +233,39 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 		if y >= r.Bottom {
 			break
 		}
-		row := box(r.Left+px(8), y, r.Right-r.Left-px(16), rowH-px(2))
+		row := box(r.Left+px(v4ContentPadH), y, r.Right-r.Left-px(2*v4ContentPadH), rowH-px(2))
 		activeHost := s.activeSession() != nil && s.activeSession().hostID == h.id
 		switch {
-		case hi == s.hostSel:
-			p.roundRect(dc, row, px(radiusControl), c.Selected)
-		case activeHost:
-			p.roundRect(dc, row, px(radiusControl), c.Selected)
+		case hi == s.hostSel || activeHost:
+			aaFillRoundRect(dc, p, row, px(6), c.AccentSoft)
 		case d.hoverIn(row):
-			p.roundRect(dc, row, px(radiusControl), c.Hover)
+			aaFillRoundRect(dc, p, row, px(6), c.Hover)
 		}
-		drawModuleGlyph(dc, p, box(row.Left+px(10), row.Top+px(14), px(16), px(16)), moduleSSH, c.Muted)
-		textW := row.Right - row.Left - px(72)
-		p.textLeft(dc, box(row.Left+px(34), row.Top+px(6), textW, px(18)), p.body, c.Text, h.name)
-		p.textLeft(dc, box(row.Left+px(34), row.Top+px(24), textW, px(16)), p.status, c.Muted, h.port+" · "+h.env.label())
-		// 测试连接按钮（每行右侧「测」）。
-		tr := box(row.Right-px(34), row.Top+(rowH-px(24))/2, px(26), px(24))
+		badgeText := "SSH"
+		badgeColor := c.Accent
+		if h.credRef != "" {
+			badgeText, badgeColor = "KEY", c.Warning
+		}
+		drawMiniBadge(dc, p, c, box(row.Left+px(8), row.Top+px(8), px(30), px(17)), badgeText, badgeColor)
+		textX := row.Left + px(46)
+		textW := row.Right - textX - px(64)
+		p.textLeft(dc, box(textX, row.Top+px(5), textW, px(18)), p.status, c.Text, h.name)
+		who := h.user
+		if who == "" {
+			who = "user"
+		}
+		addr := who + "@" + h.host + ":" + h.port
+		if h.env == envProd {
+			addr += " · 生产"
+		}
+		p.textLeft(dc, box(textX, row.Top+px(24), textW, px(16)), p.status, c.Muted, addr)
+		// 右侧在线点 + 测试连接（轻量图标按钮）。
+		dotColor := c.Muted
+		if activeHost && s.activeSession() != nil {
+			dotColor = sshStatusColor(c, s.activeSession().status)
+		}
+		p.dot(dc, row.Right-px(58), row.Top+(rowH-px(2))/2, px(3), dotColor)
+		tr := box(row.Right-px(36), row.Top+(rowH-px(26))/2, px(28), px(24))
 		if d.hoverIn(tr) {
 			p.roundRect(dc, tr, px(radiusControl), c.Hover)
 		}
@@ -247,20 +278,134 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 	}
 }
 
+// paintSSHHostSearch 复用 SQL 对象浏览器搜索框样式与放大镜。
+func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
+	if r.Right <= r.Left {
+		return
+	}
+	p, c, px := d.painter, d.painter.col(), d.px
+	aaFillRoundRect(dc, p, r, px(7), c.Raised)
+	aaStrokeRoundRect(dc, p, r, px(7), c.BorderStrong, 1)
+	iconR := box(r.Left+px(9), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
+	v4SearchIcon(dc, iconR, c.Muted)
+	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
+	txt := d.app.ssh.hostFilter
+	if txt == "" {
+		p.textLeft(dc, textR, p.status, c.Text3, "筛选主机名 / 地址 / 端口")
+	} else {
+		p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, txt, textR.Right-textR.Left))
+	}
+}
+
+// sshHostsEmptyCopy 区分「暂无主机」与「筛选无匹配」。
+func sshHostsEmptyCopy(filtered bool) (string, string) {
+	if filtered {
+		return "无匹配主机", ""
+	}
+	return "暂无主机", "创建第一台 SSH 主机后即可打开终端。"
+}
+
+// paintSSHHostsEmpty 区分「暂无主机」与「筛选无匹配」。
+func (d *nativeWindow) paintSSHHostsEmpty(dc uintptr, r wapi.RECT, filtered bool) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	title, detail := sshHostsEmptyCopy(filtered)
+	cy := r.Top + (r.Bottom-r.Top)/2
+	if filtered {
+		p.textCenter(dc, box(r.Left, cy-px(10), r.Right-r.Left, px(20)), p.status, c.Muted, title)
+		return
+	}
+	iconR := box((r.Left+r.Right)/2-px(14), cy-px(58), px(28), px(28))
+	aaStrokeRoundRect(dc, p, iconR, px(7), c.SoftBorder, 1)
+	p.textCenter(dc, iconR, p.code, c.Muted, ">_")
+	p.textCenter(dc, box(r.Left, cy-px(20), r.Right-r.Left, px(22)), p.bodyStrong, c.Text, title)
+	p.textCenter(dc, box(r.Left, cy+px(2), r.Right-r.Left, px(18)), p.status, c.Muted, detail)
+	btn := box((r.Left+r.Right)/2-px(58), cy+px(28), px(116), px(28))
+	drawSecondaryButton(dc, p, c, btn, "+ 新建主机", true, d.hoverIn(btn))
+	d.hits.addFocus(btn, act("ssh-host-new-empty", "", 0), "+ 新建主机")
+}
+
+// sshStatusBarSummary 返回 SSH 左下角状态栏文案与状态。
+func (d *nativeWindow) sshStatusBarSummary() (string, sshSessionStatus) {
+	sess := d.app.ssh.activeSession()
+	if sess == nil {
+		return "未连接 | 空闲", sshDisconnected
+	}
+	if sess.status == sshConnected {
+		if h := d.sshHostByID(sess.hostID); h != nil {
+			who := h.user
+			if who == "" {
+				who = "user"
+			}
+			return who + "@" + h.host + ":" + h.port + " · UTF-8", sess.status
+		}
+		return sess.title + " · UTF-8", sess.status
+	}
+	return sshSessionLabel(sess) + " | 空闲", sess.status
+}
+
+// sshMainEmptyCopy 返回主区空态标题/说明。
+func sshMainEmptyCopy(hasHosts bool) (string, string) {
+	if hasHosts {
+		return "选择一台主机", "点击左侧主机快速建立会话，或使用快速连接。"
+	}
+	return "暂无主机", "创建第一台 SSH 主机后即可打开终端。"
+}
+
+// paintSSHMainEmpty 绘制可操作的主区空态：终端语义图标 + 主/次按钮。
+func (d *nativeWindow) paintSSHMainEmpty(dc uintptr, r wapi.RECT) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	cy := r.Top + (r.Bottom-r.Top)/2
+	iconR := box((r.Left+r.Right)/2-px(22), cy-px(86), px(44), px(44))
+	aaFillRoundRect(dc, p, iconR, px(10), c.Raised)
+	aaStrokeRoundRect(dc, p, iconR, px(10), c.SoftBorder, 1)
+	p.textCenter(dc, iconR, p.pageTitle, c.Muted, ">_")
+	title, sub := sshMainEmptyCopy(len(d.app.ssh.hosts) > 0)
+	p.textCenter(dc, box(r.Left, cy-px(24), r.Right-r.Left, px(24)), p.bodyStrong, c.Text, title)
+	p.textCenter(dc, box(r.Left, cy+px(2), r.Right-r.Left, px(20)), p.table, c.Muted, sub)
+	primaryLabel := "快速连接"
+	if len(d.app.ssh.hosts) == 0 {
+		primaryLabel = "+ 新建主机"
+	}
+	primary := box((r.Left+r.Right)/2-px(104), cy+px(36), px(100), px(30))
+	p.roundRect(dc, primary, px(radiusControl), c.Primary)
+	p.textCenter(dc, primary, p.bodyStrong, c.PrimaryText, primaryLabel)
+	primaryAct := "ssh-quick-connect"
+	if len(d.app.ssh.hosts) == 0 {
+		primaryAct = "ssh-host-empty-new"
+	}
+	d.hits.addFocus(primary, act(primaryAct, "", 0), primaryLabel)
+	secondary := box((r.Left+r.Right)/2+px(4), cy+px(36), px(100), px(30))
+	secondaryLabel, secondaryAct := "快速连接", "ssh-quick-connect"
+	if len(d.app.ssh.hosts) > 0 {
+		secondaryLabel, secondaryAct = "+ 新建主机", "ssh-host-empty-new"
+	}
+	drawSecondaryButton(dc, p, c, secondary, secondaryLabel, true, d.hoverIn(secondary))
+	d.hits.addFocus(secondary, act(secondaryAct, "", 0), secondaryLabel)
+}
+
 // paintSSHMain 绘制会话标签 + 终端 + SFTP 抽屉。
 func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
+	pal := d.ws()
 	s := &d.app.ssh
-	p.fillRect(dc, r, c.Canvas)
-	// 会话标签栏
+	p.fillRect(dc, r, pal.Surface)
+	// 会话标签栏 + 明确的「新建主机」动作。
 	tabH := px(38)
-	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, tabH), c.Rail)
-	p.hLine(dc, r.Left, r.Top+tabH-1, r.Right-r.Left, c.Border)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, tabH), pal.Surface2)
+	p.hLine(dc, r.Left, r.Top+tabH-1, r.Right-r.Left, pal.Border)
+	newW := px(104)
+	newR := box(r.Right-px(10)-newW, r.Top+px(5), newW, tabH-px(10))
+	drawSecondaryButton(dc, p, c, newR, "+ 新建主机", true, d.hoverIn(newR))
+	d.hits.addFocus(newR, act("ssh-host-new-top", "", 0), "+ 新建主机")
+	tabsRight := newR.Left - px(8)
 	tx := r.Left + px(8)
 	for i, sess := range s.sessions {
 		w := textWidth(dc, p.body, sess.title) + px(56)
 		if w < px(120) {
 			w = px(120)
+		}
+		if tx+w > tabsRight {
+			break
 		}
 		tr := box(tx, r.Top+px(5), w, tabH-px(8))
 		if i == s.active {
@@ -284,18 +429,11 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		d.hits.add(cl, act("ssh-sess-close", "", i), "关闭会话")
 		tx = tr.Right + px(4)
 	}
-	// 新会话 +
-	nr := box(tx, r.Top+px(5), px(28), tabH-px(8))
-	if d.hoverIn(nr) {
-		p.roundRect(dc, nr, px(radiusControl), c.Hover)
-	}
-	drawPlusGlyph(dc, p, nr, c.Muted)
-	d.hits.add(nr, act("ssh-sess-new", "", 0), "新建会话")
 
 	sess := s.activeSession()
 	content := box(r.Left, r.Top+tabH, r.Right-r.Left, r.Bottom-(r.Top+tabH))
 	if sess == nil {
-		drawEmptyState(dc, p, c, content, "无会话", "从左侧选择主机新建会话。")
+		d.paintSSHMainEmpty(dc, content)
 		return
 	}
 	// 工具条
@@ -308,39 +446,43 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	bx += px(132)
 	// 连接/断开
 	label := "断开会话"
+	connectIcon := drawStopGlyph
 	if sess.status == sshDisconnected || sess.status == sshFailed || sess.status == sshIdle {
-		label = "连接"
+		label, connectIcon = "连接", drawPlayGlyph
 	}
-	tog := box(bx, tb.Top+px(8), px(96), px(28))
-	drawSecondaryButton(dc, p, c, tog, label, true, d.hoverIn(tog))
+	w := sshToolWidth(d, dc, label)
+	tog := box(bx, tb.Top+px(8), w, px(28))
+	sshToolButton(d, dc, tog, label, connectIcon, true)
 	d.hits.addFocus(tog, act("ssh-toggle", "", 0), label)
-	bx += px(104)
+	bx += w + px(4)
 	// 重连
-	re := box(bx, tb.Top+px(8), px(72), px(28))
-	drawSecondaryButton(dc, p, c, re, "重连", sess.status != sshConnecting, d.hoverIn(re))
+	re := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "重连"), px(28))
+	sshToolButton(d, dc, re, "重连", drawRefreshGlyph, sess.status != sshConnecting)
 	d.hits.addFocus(re, act("ssh-reconnect", "", 0), "重连")
-	bx += px(80)
+	bx += re.Right - re.Left + px(4)
 	// 清屏
-	clr := box(bx, tb.Top+px(8), px(64), px(28))
-	drawSecondaryButton(dc, p, c, clr, "清屏", true, d.hoverIn(clr))
+	clr := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "清屏"), px(28))
+	sshToolButton(d, dc, clr, "清屏", drawSSHClearIcon, true)
 	d.hits.addFocus(clr, act("ssh-clear", "", 0), "清屏")
-	bx += px(72)
+	bx += clr.Right - clr.Left + px(8)
+	p.vLine(dc, bx, tb.Top+px(10), px(24), c.Border)
+	bx += px(10)
 	// SFTP 抽屉开关
-	sf := box(bx, tb.Top+px(8), px(108), px(28))
 	sfLabel := "打开文件"
 	if sess.sftpOpen {
 		sfLabel = "收起文件"
 	}
-	drawSecondaryButton(dc, p, c, sf, sfLabel, true, d.hoverIn(sf))
+	sf := box(bx, tb.Top+px(8), sshToolWidth(d, dc, sfLabel), px(28))
+	sshToolButton(d, dc, sf, sfLabel, drawFolderGlyph, true)
 	d.hits.addFocus(sf, act("sftp-toggle", "", 0), sfLabel)
+	bx += sf.Right - sf.Left + px(4)
 	// G-TC-M2：下载任务中心开关（只读面板，重启后离线可查）。
-	bx += px(116)
-	tc := box(bx, tb.Top+px(8), px(108), px(28))
 	tcLabel := "下载任务"
 	if s.downloadsOpen {
 		tcLabel = "退出任务"
 	}
-	drawSecondaryButton(dc, p, c, tc, tcLabel, true, d.hoverIn(tc))
+	tc := box(bx, tb.Top+px(8), sshToolWidth(d, dc, tcLabel), px(28))
+	sshToolButton(d, dc, tc, tcLabel, drawFileGlyph, true)
 	d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
 
 	term := box(content.Left, content.Top+px(44), content.Right-content.Left, content.Bottom-(content.Top+px(44)))
@@ -362,6 +504,36 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	}
 	d.paintTerminal(dc, box(term.Left+px(12), term.Top+px(8), termRight-term.Left-px(16), term.Bottom-term.Top-px(20)), sess)
 }
+
+func sshToolWidth(d *nativeWindow, dc uintptr, label string) int32 {
+	px := d.px
+	return px(14) + px(6) + textWidth(dc, d.painter.status, label) + px(16)
+}
+
+// sshToolButton 绘制 SQL 风格的无底框图标+文字工具项。
+func sshToolButton(d *nativeWindow, dc uintptr, r wapi.RECT, label string, icon func(uintptr, nativePainter, wapi.RECT, uint32), enabled bool) {
+	p, c, px := d.painter, d.painter.col(), d.px
+	ink := c.Text
+	if !enabled {
+		ink = c.DisabledText
+	}
+	if enabled && d.hoverIn(r) {
+		p.roundRect(dc, r, px(5), c.Hover)
+	}
+	iconR := box(r.Left+px(6), r.Top+(r.Bottom-r.Top-px(14))/2, px(14), px(14))
+	if icon != nil {
+		icon(dc, p, iconR, condU32(enabled, ink, c.DisabledText))
+	}
+	p.textLeft(dc, box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(8), r.Bottom-r.Top), p.status, ink, label)
+}
+
+func drawSSHClearIcon(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
+	p.stroke(dc, r.Left+px3(r), r.Top+px3(r), r.Right-px3(r), r.Top+px3(r), color)
+	p.stroke(dc, r.Left+px3(r), r.Top+px3(r)+4, r.Right-px3(r), r.Top+px3(r)+4, color)
+	p.stroke(dc, r.Left+px3(r), r.Bottom-px3(r), r.Right-px3(r), r.Bottom-px3(r), color)
+}
+
+func px3(r wapi.RECT) int32 { return max(2, (r.Right-r.Left)/6) }
 
 func sshStatusColor(c colorToken, st sshSessionStatus) uint32 {
 	switch st {

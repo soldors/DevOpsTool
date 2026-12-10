@@ -1,0 +1,148 @@
+package main
+
+// SSH UI 打磨回归：卡片容器、侧栏宽度、空态语义、顶栏/底栏与双主题。
+
+import (
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/twgh/xcgui/wapi"
+)
+
+func sshPolishWindow(t *testing.T) *nativeWindow {
+	t.Helper()
+	d := nightPaintWindow()
+	t.Cleanup(d.painter.release)
+	return d
+}
+
+func TestSSHUIPolish(t *testing.T) {
+	t.Run("SidebarWidthAndCards", func(t *testing.T) {
+		d := sshPolishWindow(t)
+		d.app.module = moduleSSH
+		nightResetSSH(d)
+		area := v5WorkArea(1200, 800)
+		if got := d.unpx(d.sshSidebarWidth(area)); got != 230 {
+			t.Fatalf("SSH sidebar=%d want 230", got)
+		}
+		side, main := d.sshCards(area)
+		if d.unpx(side.Right-side.Left) != 230 {
+			t.Fatalf("side card width=%d", d.unpx(side.Right-side.Left))
+		}
+		if side.Left-area.Left != d.px(12) || area.Right-main.Right != d.px(12) {
+			t.Fatalf("card outer padding side=%d right=%d", side.Left-area.Left, area.Right-main.Right)
+		}
+		if main.Left-side.Right != d.px(12) {
+			t.Fatalf("card gap=%d", main.Left-side.Right)
+		}
+	})
+
+	t.Run("EmptyHostCopy", func(t *testing.T) {
+		d := sshPolishWindow(t)
+		d.app.module = moduleSSH
+		nightResetSSH(d)
+		d.app.ssh.hosts = nil
+		d.app.ssh.hostFilter = ""
+		area := v5WorkArea(1000, 720)
+		d.hits.reset()
+		d.paintSSH(0, area)
+		hits := nightHits(d)
+		if len(hits["ssh-host-new-empty"]) != 1 {
+			t.Fatalf("empty new-host action=%d", len(hits["ssh-host-new-empty"]))
+		}
+		title, _ := sshHostsEmptyCopy(false)
+		if title != "暂无主机" || strings.Contains(title, "无匹配主机") {
+			t.Fatalf("empty title=%q", title)
+		}
+		if hits := nightHits(d); len(hits["ssh-host"]) != 0 {
+			t.Fatal("empty host list should not expose host rows")
+		}
+		// 有筛选词且无命中：文案切换为「无匹配主机」，不再出现新建空态按钮。
+		d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "10.0.0.1", port: "22"}}
+		d.app.ssh.hostFilter = "no-such-host"
+		d.hits.reset()
+		d.paintSSH(0, area)
+		if title, _ := sshHostsEmptyCopy(true); title != "无匹配主机" {
+			t.Fatalf("filtered title=%q", title)
+		}
+		if len(nightHits(d)["ssh-host-new-empty"]) != 0 {
+			t.Fatal("filtered empty state should not offer create action")
+		}
+	})
+
+	t.Run("TopActionAndStatusBar", func(t *testing.T) {
+		d := sshPolishWindow(t)
+		d.app.module = moduleSSH
+		nightResetSSH(d)
+		d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "10.0.0.1", port: "22", user: "ops"}}
+		area := v5WorkArea(1000, 720)
+		d.hits.reset()
+		d.paintSSH(0, area)
+		hits := nightHits(d)
+		if len(hits["ssh-host-new-top"]) != 1 {
+			t.Fatalf("top new-host action=%d", len(hits["ssh-host-new-top"]))
+		}
+		if text, _ := d.sshStatusBarSummary(); text == "" || !strings.Contains(text, "未连接") {
+			t.Fatalf("idle status=%q", text)
+		}
+		// 连接态展示 user@host:port · UTF-8。
+		d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", title: "worker", status: sshConnected, gen: 1}}
+		d.app.ssh.active = 0
+		text, status := d.sshStatusBarSummary()
+		if status != sshConnected || !strings.Contains(text, "ops@10.0.0.1:22") || !strings.Contains(text, "UTF-8") {
+			t.Fatalf("connected status=%q/%v", text, status)
+		}
+	})
+
+	t.Run("GDIHandleNoLeak", func(t *testing.T) {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		d := sshPolishWindow(t)
+		d.app.module = moduleSSH
+		nightResetSSH(d)
+		d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "10.0.0.1", port: "22", user: "ops"}}
+		area := v5WorkArea(1200, 800)
+		surface, _, ok := newIconBitmap(0, area.Right)
+		if !ok {
+			t.Skip("no DIB")
+		}
+		defer surface.release()
+		for i := 0; i < 3; i++ {
+			d.paintSSH(surface.dc, area)
+		}
+		before := gdiHandleCount()
+		for i := 0; i < 30; i++ {
+			d.paintSSH(surface.dc, area)
+		}
+		after := gdiHandleCount()
+		if after > before+40 {
+			t.Fatalf("SSH GDI leak: before=%d after=%d", before, after)
+		}
+	})
+
+	t.Run("DualThemePaint", func(t *testing.T) {
+		area := v5WorkArea(1200, 800)
+		for _, dark := range []bool{false, true} {
+			d := sshPolishWindow(t)
+			d.app.module = moduleSSH
+			d.app.theme = newTheme(dark)
+			nightResetSSH(d)
+			d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", host: "10.0.0.1", port: "22", user: "ops"}}
+			d.hits.reset()
+			d.paintSSH(0, area)
+			if d.ws().Dark != dark {
+				t.Fatalf("dark=%v palette=%v", dark, d.ws().Dark)
+			}
+			if len(nightHits(d)["ssh-host"]) != 1 || len(nightHits(d)["ssh-host-new-top"]) != 1 {
+				t.Fatalf("dark=%v missing host/top action", dark)
+			}
+			_, main := d.sshCards(area)
+			if main.Left <= area.Left || main.Right >= area.Right || main.Top <= area.Top || main.Bottom >= area.Bottom {
+				t.Fatalf("dark=%v invalid main card %+v", dark, main)
+			}
+		}
+	})
+}
+
+var _ = wapi.RECT{}

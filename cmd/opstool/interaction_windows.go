@@ -2095,6 +2095,11 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "ssh-host-new":
 		d.openSSHHostForm()
+	case "ssh-host-new-empty", "ssh-host-new-top", "ssh-quick-connect":
+		d.openSSHHostForm()
+	case "ssh-host-refresh":
+		d.setToast("主机列表已刷新")
+		d.invalidate()
 	case "ssh-sess":
 		d.app.ssh.active = a.n
 		d.invalidate()

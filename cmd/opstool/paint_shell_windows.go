@@ -332,6 +332,19 @@ func (d *nativeWindow) paintStatusBar(dc uintptr, l layout) {
 		}
 		p.dot(dc, x+px(3), mid, px(3), dot)
 		connText = text
+	} else if d.app.module == moduleSSH {
+		text, status := d.sshStatusBarSummary()
+		dot := c.Muted
+		switch status {
+		case sshConnected:
+			dot = c.Success
+		case sshConnecting, sshAwaitTrust:
+			dot = c.Accent
+		case sshFailed:
+			dot = c.Danger
+		}
+		p.dot(dc, x+px(3), mid, px(3), dot)
+		connText = text
 	}
 	if connText != "" {
 		textW := textWidth(dc, p.status, connText)

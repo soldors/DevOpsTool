@@ -47,7 +47,7 @@ func collectAnchors(d *nativeWindow, w, h int) []anchorRow {
 		add("API", "URL 不越发送", 1, boolToInt(urlR.Right <= sendR.Left), urlR.Right <= sendR.Left)
 	}
 	if d.app.module == moduleSSH {
-		add("SSH", "侧栏宽", 220, int(d.unpx(d.px(uiV4SidebarSSH))), true)
+		add("SSH", "侧栏宽", 230, int(d.unpx(d.px(uiV4SidebarSSH))), true)
 	}
 	return out
 }
