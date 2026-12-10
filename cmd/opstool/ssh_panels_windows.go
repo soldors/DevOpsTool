@@ -22,6 +22,9 @@ func (d *nativeWindow) sshSidebarWidth(body wapi.RECT) int32 {
 	w := d.app.ssh.sideW
 	if w <= 0 {
 		w = uiV4SidebarSSH
+		if total < 900 {
+			w = sidebarCompact
+		}
 	}
 	w = min(max(w, sshSideMin), maxW)
 	return px(w)

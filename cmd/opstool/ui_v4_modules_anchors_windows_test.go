@@ -8,6 +8,7 @@ package main
 // 主要区域矩形换算回逻辑像素并逐项断言，作为 G82–G109 的共同基线。
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/twgh/xcgui/wapi"
@@ -19,6 +20,7 @@ func makeAnchorWindow() *nativeWindow {
 	// G90：初始化真实主题色板（GDI 字体/画笔在无窗口下可构造），
 	// 使颜色断言（成功/危险/Muted）有意义。
 	d.painter = newNativePainter(d.dpi, d.app.theme)
+	runtime.SetFinalizer(d, func(w *nativeWindow) { w.painter.release() })
 	return d
 }
 

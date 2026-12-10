@@ -11,6 +11,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"time"
 	"unsafe"
 
@@ -26,7 +27,11 @@ var (
 
 // gdiHandleCount reports GDI handles held by this process via user32.
 func gdiHandleCount() int {
-	proc, _ := windows.GetCurrentProcess()
+	proc, err := windows.OpenProcess(windows.PROCESS_QUERY_INFORMATION, false, uint32(os.Getpid()))
+	if err != nil || proc == 0 {
+		return 0
+	}
+	defer windows.CloseHandle(proc)
 	n, _, _ := getGuiResources.Call(uintptr(proc), grGDIObj)
 	return int(n)
 }
@@ -35,9 +40,7 @@ const grGDIObj = 0
 
 // gdiObjectCount 返回当前进程 GDI 对象数。
 func gdiObjectCount() int {
-	proc, _ := windows.GetCurrentProcess()
-	n, _, _ := getGuiResources.Call(uintptr(proc), grGDIObj)
-	return int(n)
+	return gdiHandleCount()
 }
 
 // runPaintProbe 执行重绘回归探针并返回是否通过。

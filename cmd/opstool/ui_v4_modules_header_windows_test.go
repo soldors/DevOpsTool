@@ -34,8 +34,8 @@ func TestG82SidebarMetricsFrozen(t *testing.T) {
 	if uiV4SidebarAPINarrow != 208 {
 		t.Errorf("API 窄侧栏 %d，期望 208（对齐 SQL sidebarCompact）", uiV4SidebarAPINarrow)
 	}
-	if uiV4SidebarSSH != 230 {
-		t.Errorf("SSH 侧栏 %d，期望 230", uiV4SidebarSSH)
+	if uiV4SidebarSSH != 268 {
+		t.Errorf("SSH 侧栏 %d，期望 268", uiV4SidebarSSH)
 	}
 }
 

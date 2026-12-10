@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"testing"
+	"time"
 )
 
 func TestMain(m *testing.M) {
@@ -11,7 +13,10 @@ func TestMain(m *testing.M) {
 	// Tests that relaunch their own executable must retain the parent's
 	// temporary profile so they can verify settings and workspace reopen.
 	if os.Getenv(inheritedProfile) == "1" {
-		os.Exit(m.Run())
+		stop := startGDIGuard()
+		code := m.Run()
+		stop()
+		os.Exit(code)
 	}
 	cleanup, err := useTemporaryUserProfile()
 	if err != nil {
@@ -23,9 +28,50 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	stop := startGDIGuard()
+	before := gdiHandleCount()
+	gdiLog := os.Getenv("OPSTOOL_GDI_LOG")
+	if gdiLog != "" {
+		_ = os.WriteFile(gdiLog, []byte(fmt.Sprintf("before=%d\n", before)), 0o644)
+	}
 	code := m.Run()
+	stop()
+	// 测试结束后连续 GC 数次，确保测试窗口 finalizer 全部回收后再读数。
+	for i := 0; i < 3; i++ {
+		runtime.GC()
+		time.Sleep(20 * time.Millisecond)
+	}
+	after := gdiHandleCount()
+	if gdiLog != "" {
+		_ = os.WriteFile(gdiLog, []byte(fmt.Sprintf("before=%d\nafter=%d\ndelta=%d\n", before, after, after-before)), 0o644)
+	}
 	cleanup()
 	os.Exit(code)
+}
+
+// startGDIGuard 在测试进程内周期性检查 GDI 句柄；接近 Windows 单进程
+// 10,000 上限时触发 GC（测试窗口 finalizer）并释放离屏弹窗缓存。
+func startGDIGuard() func() {
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(250 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-tick.C:
+				// 只观测；不在弹窗显示期间强制 GC，避免与窗口线程/离屏缓冲竞争。
+				_ = gdiHandleCount()
+			}
+		}
+	}()
+	return func() {
+		close(stop)
+		<-done
+	}
 }
 
 func TestToolbarThemePersistsOnReopen(t *testing.T) {

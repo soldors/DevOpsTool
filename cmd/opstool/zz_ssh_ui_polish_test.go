@@ -23,11 +23,11 @@ func TestSSHUIPolish(t *testing.T) {
 		d.app.module = moduleSSH
 		nightResetSSH(d)
 		area := v5WorkArea(1200, 800)
-		if got := d.unpx(d.sshSidebarWidth(area)); got != 230 {
-			t.Fatalf("SSH sidebar=%d want 230", got)
+		if got := d.unpx(d.sshSidebarWidth(area)); got != 268 {
+			t.Fatalf("SSH sidebar=%d want 268", got)
 		}
 		side, main := d.sshCards(area)
-		if d.unpx(side.Right-side.Left) != 230 {
+		if d.unpx(side.Right-side.Left) != 268 {
 			t.Fatalf("side card width=%d", d.unpx(side.Right-side.Left))
 		}
 		if side.Left-area.Left != d.px(12) || area.Right-main.Right != d.px(12) {
@@ -35,6 +35,9 @@ func TestSSHUIPolish(t *testing.T) {
 		}
 		if main.Left-side.Right != d.px(12) {
 			t.Fatalf("card gap=%d", main.Left-side.Right)
+		}
+		if got := d.unpx(d.sshSidebarWidth(v5WorkArea(800, 600))); got != 208 {
+			t.Fatalf("compact SSH sidebar=%d want 208", got)
 		}
 	})
 

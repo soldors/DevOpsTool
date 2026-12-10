@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime"
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
@@ -72,6 +73,7 @@ func newIconBitmap(target uintptr, edge int32) (paintBuffer, []uint32, bool) {
 		return image, pixels, true
 	}
 	releaseAllPopupBuffers()
+	runtime.GC() // 触发测试窗口 finalizer，回收其字体/图标 GDI 句柄后再重试。
 	return newIconBitmapOnce(target, edge)
 }
 

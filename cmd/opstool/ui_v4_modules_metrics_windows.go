@@ -20,7 +20,7 @@ const (
 	uiV4ControlH         = 28  // 工具带控件高（按钮/输入）
 	uiV4SidebarAPI       = 268 // API 侧栏宽：与 SQL 对象浏览器 sidebarDefault 一致
 	uiV4SidebarAPINarrow = 208 // 窄窗降级：与 SQL sidebarCompact 一致
-	uiV4SidebarSSH       = 230 // SSH 主机清单宽（对齐 SQL 对象浏览器卡片）
+	uiV4SidebarSSH       = 268 // SSH 主机清单宽（与 SQL/API 共用 sidebarDefault）
 	uiV5AssetsSidebar    = 210 // G-v5 资产页左侧搜索/分类宽
 )
 

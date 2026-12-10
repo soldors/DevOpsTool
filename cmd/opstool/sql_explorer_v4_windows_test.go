@@ -3,6 +3,7 @@ package main
 // v4 对象浏览器：几何、令牌、行模型、过滤、收藏/历史与绘制冒烟。
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 func v4TestSession() (*nativeWindow, *session) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: 96, painter: newNativePainter(96, app.theme), explorerV4: true}
+	runtime.SetFinalizer(d, func(w *nativeWindow) { w.painter.release() })
 	d.paintHover = &d.windowHover
 	app.assets = []asset{
 		{id: "pg1", name: "orders-prod", env: envProd, driver: "PostgreSQL", host: "10.0.0.8", port: "5432", db: "orders", kind: moduleSQL, readOnly: true},
