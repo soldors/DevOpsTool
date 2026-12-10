@@ -154,6 +154,19 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(refR, act("api-sidebar-refresh", "", 0), "刷新集合")
 	api.newAnchor = addR
 	d.hits.addFocus(addR, act("api-new-menu", "", 0), "新建请求或集合")
+	// 集合顺序批量执行入口（可选项）：运行中切换为「取消批量」。
+	res := &d.app.api
+	batchLbl := "批量"
+	batchKind := "api-batch-start"
+	if res.batch.active {
+		batchLbl = "取消"
+		batchKind = "api-batch-cancel"
+	}
+	bw := max(px(40), textWidth(dc, p.status, batchLbl)+px(16))
+	batchR := box(refR.Left-px(6)-bw, refR.Top+px(3), bw, px(20))
+	aaStrokeRoundRect(dc, p, batchR, px(5), pal.Border, 1)
+	p.textCenter(dc, batchR, p.status, condU32(res.batch.active, pal.Accent, pal.Text2), batchLbl)
+	d.hits.addFocus(batchR, act(batchKind, "", 0), map[bool]string{true: "取消批量执行", false: "顺序执行当前集合"}[res.batch.active])
 
 	// 三段式：标题行 → 搜索框 → 集合树（与 SQL 相同的搜索盒与留白）。
 	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),
@@ -181,18 +194,14 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 
 	contentHeight := int32(0)
 	contentWidth := int32(0)
-	for ci, coll := range api.collections {
-		if !apiSidebarMatches(api.sidebarSearch, coll) {
-			continue
-		}
-		contentHeight += px(v4TreeRowH)
-		contentWidth = max(contentWidth, textWidth(dc, p.bodyStrong, coll.name)+px(72))
-		if api.collectionExpanded(ci) {
-			for _, ri := range apiSidebarVisibleReqs(api.sidebarSearch, coll) {
-				req := coll.reqs[ri]
-				contentHeight += px(v4ItemRowH)
-				contentWidth = max(contentWidth, textWidth(dc, p.table, req.name)+px(108))
-			}
+	treeNodes := api.apiTreeNodes()
+	for _, node := range treeNodes {
+		if node.reqIdx >= 0 {
+			contentHeight += px(v4ItemRowH)
+			contentWidth = max(contentWidth, textWidth(dc, p.table, node.reqName)+px(108)+px(16)*int32(node.depth))
+		} else {
+			contentHeight += px(v4TreeRowH)
+			contentWidth = max(contentWidth, textWidth(dc, p.bodyStrong, node.name)+px(72)+px(16)*int32(node.depth))
 		}
 	}
 	vScrollW, hScrollH := px(6), px(6)
@@ -231,48 +240,13 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 		p.textCenter(dc, box(content.Left, midY-px(6), content.Right-content.Left, px(20)), p.status, pal.Text3, "没有匹配的集合或请求")
 	}
 	api.apiHoverName = ""
-	for ci, coll := range api.collections {
-		if !apiSidebarMatches(api.sidebarSearch, coll) {
-			continue
-		}
-		collR := box(content.Left, y, content.Right-content.Left, px(v4TreeRowH))
-		hovered := d.hoverIn(collR)
-		if ci == api.activeColl && api.activeReq < 0 {
-			aaFillRoundRect(dc, p, collR, px(6), pal.AccentSoft)
-		} else if hovered {
-			aaFillRoundRect(dc, p, collR, px(6), pal.Surface3)
-		}
-		expanded := api.collectionExpanded(ci)
-		chev := box(collR.Left+px(8), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
-		v4Chevron(dc, chev, expanded, pal.Text3)
-		folderR := box(chev.Right+px(7), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
-		drawFolderGlyph(dc, p, folderR, pal.Orange)
-		nameX := folderR.Right + px(7) - api.sidebarScrollX
-		nameR := box(nameX, collR.Top, collR.Right-nameX-px(48), collR.Bottom-collR.Top)
-		d.v4TextLeft(dc, nameR, p.status, pal.Text, coll.name)
-		v4CountPillAt(d, dc, collR, collR.Top+(collR.Bottom-collR.Top-px(16))/2, int64(len(coll.reqs)), pal)
-		if hovered && textWidth(dc, p.status, coll.name) > nameR.Right-nameR.Left {
-			api.apiHoverName, api.apiHoverRect = coll.name, box(collR.Left, collR.Bottom, r.Right-r.Left-px(16), px(24))
-		}
-		selectR := box(chev.Right, collR.Top, collR.Right-chev.Right, collR.Bottom)
-		addVisibleHit(selectR, act("api-coll", "", ci), coll.name)
-		label := "展开 " + coll.name
-		if expanded {
-			label = "折叠 " + coll.name
-		}
-		arrowH := max(px(20), min(collR.Bottom-collR.Top, px(24)))
-		arrowW := max(px(20), px(22))
-		arrowCX := chev.Left + (chev.Right-chev.Left)/2
-		addVisibleHit(box(arrowCX-arrowW/2, collR.Top+(collR.Bottom-collR.Top-arrowH)/2, arrowW, arrowH),
-			act("api-coll-toggle", coll.id, 0), label)
-		y += px(v4TreeRowH)
-		if !expanded {
-			continue
-		}
-		for _, ri := range apiSidebarVisibleReqs(api.sidebarSearch, coll) {
-			req := coll.reqs[ri]
-			rr := box(content.Left+px(v4IndentBase), y, content.Right-content.Left-px(v4IndentBase), px(v4ItemRowH))
-			sel := ci == api.activeColl && ri == api.activeReq
+	for _, node := range treeNodes {
+		indent := px(16) * int32(node.depth)
+		if node.reqIdx >= 0 {
+			coll := api.collections[api.findCollectionIndex(node.collID)]
+			req := coll.reqs[node.reqIdx]
+			rr := box(content.Left+px(v4IndentBase)+indent, y, content.Right-content.Left-px(v4IndentBase)-indent, px(v4ItemRowH))
+			sel := api.activeColl == api.findCollectionIndex(node.collID) && api.activeReq == node.reqIdx
 			if sel {
 				aaFillRoundRect(dc, p, rr, px(6), pal.AccentSoft)
 			} else if d.hoverIn(rr) {
@@ -294,7 +268,42 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			}
 			addVisibleHit(selectR, act2("api-req", coll.id, req.id), req.name)
 			y += px(v4ItemRowH)
+			continue
 		}
+		ci := api.findCollectionIndex(node.collID)
+		coll := api.collections[ci]
+		collR := box(content.Left+indent, y, content.Right-content.Left-indent, px(v4TreeRowH))
+		hovered := d.hoverIn(collR)
+		if ci == api.activeColl && api.activeReq < 0 {
+			aaFillRoundRect(dc, p, collR, px(6), pal.AccentSoft)
+		} else if hovered {
+			aaFillRoundRect(dc, p, collR, px(6), pal.Surface3)
+		}
+		expanded := api.collectionExpanded(ci)
+		chev := box(collR.Left+px(8), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
+		v4Chevron(dc, chev, expanded, pal.Text3)
+		folderR := box(chev.Right+px(7), collR.Top+(collR.Bottom-collR.Top-px(14))/2, px(14), px(14))
+		drawFolderGlyph(dc, p, folderR, pal.Orange)
+		nameX := folderR.Right + px(7) - api.sidebarScrollX
+		nameR := box(nameX, collR.Top, collR.Right-nameX-px(48), collR.Bottom-collR.Top)
+		d.v4TextLeft(dc, nameR, p.status, pal.Text, coll.name)
+		v4CountPillAt(d, dc, collR, collR.Top+(collR.Bottom-collR.Top-px(16))/2, int64(len(coll.reqs)), pal)
+		if hovered && textWidth(dc, p.status, coll.name) > nameR.Right-nameR.Left {
+			api.apiHoverName, api.apiHoverRect = coll.name, box(collR.Left, collR.Bottom, r.Right-r.Left-px(16), px(24))
+		}
+		selectR := box(chev.Right, collR.Top, collR.Right-chev.Right, collR.Bottom)
+		// 顶层集合与子文件夹都可通过 api-coll 选中；右键菜单据 parentID 区分「新建子文件夹」。
+		addVisibleHit(selectR, act("api-coll", "", ci), coll.name)
+		label := "展开 " + coll.name
+		if expanded {
+			label = "折叠 " + coll.name
+		}
+		arrowH := max(px(20), min(collR.Bottom-collR.Top, px(24)))
+		arrowW := max(px(20), px(22))
+		arrowCX := chev.Left + (chev.Right-chev.Left)/2
+		addVisibleHit(box(arrowCX-arrowW/2, collR.Top+(collR.Bottom-collR.Top-arrowH)/2, arrowW, arrowH),
+			act("api-coll-toggle", coll.id, 0), label)
+		y += px(v4TreeRowH)
 	}
 	clipRestore()
 	// 滚动条位于树视口之外，必须恢复列表裁剪后再绘制。
@@ -344,7 +353,10 @@ func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4P
 		}
 		visible++
 		hovered := d.hoverIn(rr)
-		if hovered {
+		selected := i == api.historySel
+		if selected {
+			aaFillRoundRect(dc, p, rr, px(6), pal.AccentSoft)
+		} else if hovered {
 			aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
 		}
 		dotColor := statusCodeColor(c, e.code)
@@ -366,7 +378,7 @@ func (d *nativeWindow) paintAPIHistoryTab(dc uintptr, content wapi.RECT, pal v4P
 		aaFillRoundRect(dc, p, pill, px(4), pal.Surface3)
 		p.textCenter(dc, pill, p.status, pal.Text3, meta)
 		if rr.Bottom > content.Top && rr.Top < content.Bottom {
-			d.hits.addFocus(rr, act("api-history-pick", "", i), "载入历史请求 "+e.label)
+			d.hits.addFocus(rr, act("api-history-pick", "", i), "单击选中历史，双击打开草稿 "+e.label)
 		}
 		y += rowH
 	}
@@ -535,29 +547,32 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 
 	// 子标签：参数 / 请求头 / 请求体；认证、超时、cURL 并入同一工具基线。
 	ty := max(methodR.Bottom, urlR.Bottom) + px(10)
-	tabs := []string{"参数", "请求头", "请求体"}
+	tabs := []string{"参数", "请求头", "请求体", "断言"}
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
 	authText := "认证：" + authLabel
 	authW := max(px(96), textWidth(dc, p.body, authText)+px(34))
 	authR := box(r.Right-authW, ty, authW, px(30))
-	// 复制为 cURL：位于认证选择器左侧，窄面板下自动撤下。
-	curlW := px(74)
-	curlR := box(authR.Left-px(6)-curlW, ty, curlW, px(30))
-	if curlR.Left-r.Left < px(200) {
-		curlR = wapi.RECT{}
-	}
+	// 超时与 cURL 的定位统一走 apiToolbarRects（超时优先保留，cURL 仅在空间不足时撤下）。
+	timeoutText := timeoutLabelForSec(apiTimeoutSec(api))
+	timeoutR, curlR := apiToolbarRects(r, authR, timeoutText, func(text string, pad int32) int32 {
+		return max(px(pad), textWidth(dc, p.body, text)+px(pad))
+	})
 	if curlR.Right > curlR.Left {
 		drawSecondaryButton(dc, p, c, curlR, "cURL", !api.pending, d.hoverIn(curlR))
 		if !api.pending {
 			d.hits.addFocus(curlR, act("api-curl-copy", "", 0), "复制为 cURL（不含受保护头与凭据）")
 		}
 	}
-	// 超时选择器：复用 SQL 工具栏的超时下拉样式；未设置时显示默认 30s。
-	timeoutText := timeoutLabelForSec(apiTimeoutSec(api))
-	timeoutW := max(px(84), textWidth(dc, p.body, timeoutText)+px(34))
-	timeoutR := box(curlR.Left-px(6)-timeoutW, ty, timeoutW, px(30))
-	if timeoutR.Left-r.Left < px(120) {
-		timeoutR = wapi.RECT{}
+	// 导入 cURL 文本（生成独立草稿，不自动发送）。
+	impW := px(84)
+	impBase := curlR
+	if impBase.Right <= impBase.Left {
+		impBase = timeoutR
+	}
+	impR := box(impBase.Left-px(6)-impW, ty, impW, px(30))
+	if impBase.Right > impBase.Left && impR.Left-r.Left >= px(150) && !api.pending {
+		drawSecondaryButton(dc, p, c, impR, "导入cURL", true, d.hoverIn(impR))
+		d.hits.addFocus(impR, act("api-curl-import", "", 0), "从 cURL 文本导入为草稿")
 	}
 	if timeoutR.Right > timeoutR.Left {
 		api.timeoutAnchor = timeoutR
@@ -655,7 +670,13 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		p.roundFrame(dc, bodyR, px(radiusControl), border, condI32(api.editField == "body", 2, 1))
 		toolH := px(26)
 		innerBody := inset(bodyR, px(10), px(8))
-		formatR := box(innerBody.Left, innerBody.Top, px(64), px(22))
+		// 体类型下拉（无/JSON/Raw/表单/multipart）。
+		typeW := px(92)
+		typeR := box(innerBody.Left, innerBody.Top, typeW, px(22))
+		api.bodyTypeAnchor = typeR
+		drawSelect(dc, p, c, typeR, apiBodyKindLabel(normalizeAPIBodyKind(api.bodyType)), api.pending, d.hoverIn(typeR))
+		d.hits.addFocus(typeR, act("api-body-type", "", 0), "请求体类型")
+		formatR := box(typeR.Right+px(6), innerBody.Top, px(64), px(22))
 		drawSecondaryButton(dc, p, c, formatR, "格式化", true, d.hoverIn(formatR))
 		d.hits.addFocus(formatR, act("api-body-format", "", 0), "格式化请求体 JSON")
 		minR := box(formatR.Right+px(6), innerBody.Top, px(52), px(22))
@@ -670,6 +691,8 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		codeR := box(innerBody.Left, innerBody.Top+toolH, innerBody.Right-innerBody.Left, innerBody.Bottom-innerBody.Top-toolH)
 		drawAPIJSONCodeBlock(d, dc, p, c, codeR, api.body, 0, api.bodyLineNo, api.bodyWrap)
 		d.hits.addFocus(codeR, act("api-body", "", 0), "请求体")
+	case 3:
+		d.paintAPIAsserts(dc, bodyR)
 	}
 }
 
@@ -1009,6 +1032,43 @@ func (d *nativeWindow) paintAPIResponseFooter(dc uintptr, r wapi.RECT, resp *api
 		p.textRight(dc, box(r.Left+(r.Right-r.Left)/2, r.Top, (r.Right-r.Left)/2-px(12), r.Bottom-r.Top),
 			p.status, pal.Text3, fmt.Sprintf("总耗时 %d ms", resp.elapsed.Milliseconds()))
 	}
+	// 断言汇总（通过/总数），失败在提示条给出原因。
+	if s := apiAssertSummary(resp); s != "" {
+		pass, total, _ := apiAssertTally(resp)
+		cc := d.painter.col()
+		col := pal.Text3
+		if total > 0 && pass < total {
+			col = cc.Danger
+		} else if total > 0 {
+			col = cc.Primary
+		}
+		p.textRight(dc, box(r.Left+px(12), r.Top, (r.Right-r.Left)/2-px(12), r.Bottom-r.Top), p.status, col, s)
+	}
+}
+
+// apiAssertSummary 返回断言汇总文本（无断言返回空）。
+func apiAssertSummary(resp *apiResponse) string {
+	if resp == nil || len(resp.assertResults) == 0 {
+		return ""
+	}
+	pass, total, _ := apiAssertTally(resp)
+	return fmt.Sprintf("断言 %d/%d 通过", pass, total)
+}
+
+// apiAssertTally 统计通过/总数，并给出首条失败原因。
+func apiAssertTally(resp *apiResponse) (pass, total int, firstFail string) {
+	if resp == nil {
+		return 0, 0, ""
+	}
+	for _, r := range resp.assertResults {
+		total++
+		if r.Pass {
+			pass++
+		} else if firstFail == "" {
+			firstFail = r.Reason
+		}
+	}
+	return
 }
 
 func (d *nativeWindow) paintResponseHeaders(dc uintptr, r wapi.RECT, resp *apiResponse) {
@@ -1149,4 +1209,31 @@ func apiVarKeys(text string) []string {
 		}
 	}
 	return out
+}
+
+// apiToolbarRects 计算认证行左侧「超时选择器 + cURL 按钮」的位置。
+//
+// 关键契约：超时选择器紧贴认证左侧、优先保留；cURL 位于超时左侧，
+// 只有在扣除 cURL 后仍有 px(150) 可用空间时才显示——cURL 被撤下不会
+// 连带让超时消失（修复窄窗下超时按钮随之消失的缺陷）。
+func apiToolbarRects(r, authR wapi.RECT, timeoutText string, measure func(string, int32) int32) (timeoutR, curlR wapi.RECT) {
+	const (
+		gap           = 6
+		timeoutGapMin = 120
+		curlGapMin    = 150
+	)
+	timeoutW := measure(timeoutText, 34)
+	if timeoutW < 84 {
+		timeoutW = 84
+	}
+	timeoutR = box(authR.Left-gap-timeoutW, authR.Top, timeoutW, authR.Bottom-authR.Top)
+	if timeoutR.Left-r.Left < timeoutGapMin {
+		return wapi.RECT{}, wapi.RECT{}
+	}
+	const curlW = 74
+	candidate := box(timeoutR.Left-gap-curlW, authR.Top, curlW, authR.Bottom-authR.Top)
+	if candidate.Left-r.Left < curlGapMin {
+		return timeoutR, wapi.RECT{}
+	}
+	return timeoutR, candidate
 }

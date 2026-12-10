@@ -31,6 +31,8 @@ type confirmPopup struct {
 	noRect    wapi.RECT
 	closeRect wapi.RECT
 	notice    *confirmNotice
+	// onOK 是通用「确认后执行」回调（kind==7 等无专有分支的确认使用）。
+	onOK func()
 }
 
 var (
@@ -367,6 +369,10 @@ func (d *nativeWindow) confirmAccepted() {
 	case 6:
 		d.closeConfirmed = true
 		wapi.PostMessageW(d.hwnd, wmClose, 0, 0)
+	default:
+		if cp.onOK != nil {
+			cp.onOK()
+		}
 	case 3:
 		if cp.assetID != "" {
 			kept := d.app.assets[:0]
@@ -443,4 +449,10 @@ func (d *nativeWindow) showFolderConfirm(path, message string) {
 	}
 	d.showConfirm(4, "导出完成", message, "打开所在文件夹", 0)
 	d.confirm.path = path
+}
+
+// showConfirmWith 打开通用确认框，点「确认」后执行 onOK（用于 API 集合/请求删除）。
+func (d *nativeWindow) showConfirmWith(title, message, okLabel string, onOK func()) {
+	d.showConfirm(7, title, message, okLabel, 0)
+	d.confirm.onOK = onOK
 }

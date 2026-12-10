@@ -94,6 +94,18 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			{title: "新建请求", sub: "在当前集合下创建", value: "request"},
 			{title: "新建集合", sub: "创建新的 API 集合", value: "collection"},
 		}
+	case "api-body-type":
+		cur := normalizeAPIBodyKind(d.app.api.bodyType)
+		for _, k := range []apiBodyKind{apiBodyNone, apiBodyJSON, apiBodyRaw, apiBodyUrlencoded, apiBodyMultipart} {
+			items = append(items, toolPopupItem{title: apiBodyKindLabel(k), value: string(k), checked: k == cur})
+		}
+		return items
+	case "api-context":
+		return d.apiContextItems()
+	case "api-move-target":
+		return d.apiMoveTargetItems()
+	case "api-folder-move-target":
+		return d.apiFolderMoveTargetItems()
 	case "api-method":
 		for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
 			items = append(items, toolPopupItem{title: m, sub: "", value: m, checked: strings.EqualFold(d.app.api.method, m)})
@@ -335,6 +347,24 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	d.closeToolPopup()
 	if kind == "theme" {
 		d.setNativeTheme(item.value == "dark")
+		return
+	}
+	if kind == "api-body-type" {
+		d.app.api.bodyType = apiBodyKind(item.value)
+		d.setToast("请求体类型：" + apiBodyKindLabel(apiBodyKind(item.value)))
+		d.invalidate()
+		return
+	}
+	if kind == "api-context" {
+		d.handleAPIContextChoice(item.value)
+		return
+	}
+	if kind == "api-move-target" {
+		d.moveAPIRequest(d.apiCtxColl, d.apiCtxReq, item.value)
+		return
+	}
+	if kind == "api-folder-move-target" {
+		d.moveAPIFolder(d.apiCtxColl, item.value)
 		return
 	}
 	if kind == "api-new" {

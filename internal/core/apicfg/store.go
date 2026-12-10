@@ -23,10 +23,11 @@ type LegacySecret struct {
 }
 
 type envelope struct {
-	Version      int           `json:"version"`
-	Collections  []Collection  `json:"collections"`
-	Environments []Environment `json:"environments"`
-	Requests     []Request     `json:"requests"`
+	Version      int            `json:"version"`
+	Collections  []Collection   `json:"collections"`
+	Environments []Environment  `json:"environments"`
+	Requests     []Request      `json:"requests"`
+	History      []HistoryEntry `json:"history,omitempty"`
 }
 
 // Store 是 API 配置的版本化本地存储（与 assets 相同的原子写入策略）。
@@ -559,6 +560,7 @@ func (s *Store) snapshotEnv() envelope {
 	for _, r := range s.reqs {
 		out.Requests = append(out.Requests, r)
 	}
+	out.History = s.persisted.History
 	return out
 }
 

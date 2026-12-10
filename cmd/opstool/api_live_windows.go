@@ -61,7 +61,7 @@ func (b *apiLive) close() {
 func (b *apiLive) loadIntoUI(a *apiState) {
 	*a = apiState{liveMode: true, method: "GET", authStyle: "none", activeColl: -1, activeReq: -1, activeEnv: -1}
 	for _, c := range b.store.ListCollections() {
-		ac := apiCollection{id: c.ID, name: c.Name}
+		ac := apiCollection{id: c.ID, name: c.Name, parentID: c.ParentID}
 		for _, r := range b.store.ListRequests(c.ID) {
 			ac.reqs = append(ac.reqs, apiSpecFromConfig(r))
 		}
@@ -88,6 +88,10 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 	if len(a.environments) > 0 {
 		a.activeEnv = 0
 	}
+	// 阶段二·1：重启后恢复持久化历史（已脱敏）。
+	if hist := b.store.ListHistory(); len(hist) > 0 {
+		a.loadHistoryFromStore(hist)
+	}
 	apiURLCaretEnd(a)
 }
 
@@ -98,6 +102,10 @@ func (d *nativeWindow) sendLiveAPI(sendID int, snap apiSendSnapshot) {
 		d.app.api.pending = false
 		d.setToast("未启用 -live API")
 		d.invalidate()
+		return
+	}
+	if err := validateAPIJSONBody(snap.bodyType, snap.body); err != nil {
+		d.rejectAPISend(sendID, err.Error())
 		return
 	}
 	req := snap.request()
@@ -202,6 +210,24 @@ func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID,
 		}
 		record, saved, auditErr = b.recordAPIRequest(id, frozen, resp, sendErr, started)
 	}
+	// 阶段二·1：按冻结身份写脱敏历史（live 模式持久化）。
+	var histEntry apiHistoryEntry
+	var histOK bool
+	if frozen.URL != "" {
+		info := responseInfo{elapsed: time.Since(started)}
+		errKind := ""
+		if resp != nil {
+			info.code = resp.StatusCode
+			info.size = int(resp.BodyBytes)
+			if resp.Elapsed > 0 {
+				info.elapsed = resp.Elapsed
+			}
+		}
+		if sendErr != nil {
+			errKind = "failed"
+		}
+		histEntry, histOK = b.recordPersistedHistory(frozen, info, errKind, started)
+	}
 	d.postToUI(func() {
 		if saved {
 			d.app.history = append([]historyEntry{auditHistoryEntry(record)}, d.app.history...)
@@ -211,6 +237,9 @@ func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID,
 		}
 		if auditErr != nil {
 			d.setToast("写入 API 审计失败")
+		}
+		if histOK {
+			d.app.api.appendHistoryEntry(histEntry)
 		}
 		d.onLiveAPIResult(sendID, resp, sendErr)
 	})
@@ -330,9 +359,24 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 			}
 		}
 	}
+	// 阶段三·3：用发送时冻结的断言快照评估（避免发送后编辑影响本次结果）。
+	asserts := a.sendAsserts
+	if len(asserts) == 0 {
+		if spec := a.activeRequestSpec(); spec != nil {
+			asserts = spec.asserts
+		}
+	}
+	if len(asserts) > 0 {
+		out.assertResults = evaluateAPIAsserts(asserts, out)
+	}
 	a.acceptAPIResponse(out)
+	success := err == nil && out.code > 0 && out.code < 400
 	if d.app.module == moduleAPI {
 		d.invalidate()
+	}
+	// 集合顺序执行：一条终态后推进（成功=2xx/3xx，失败=其它或错误）。
+	if a.batch.active {
+		d.onAPIBatchResult(success)
 	}
 }
 

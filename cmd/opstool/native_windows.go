@@ -159,6 +159,10 @@ type nativeWindow struct {
 	gridMenuTarget     editGridMenuTarget
 	snippetMgr         snippetManagerState
 	snippetConfirm     snippetConfirmState
+	// API 集合树右键目标（阶段二：改名/移动/删除）。
+	apiCtxColl   string
+	apiCtxReq    string
+	apiCtxAnchor wapi.RECT
 
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
@@ -1117,6 +1121,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.endGridDrag()
 	case 0x0204: // WM_RBUTTONDOWN
 		d.closeContextMenu()
+		if d.app.module == moduleAPI && d.openAPIContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
+			return 0
+		}
 		if d.onGridCellRightClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
 			return 0
 		}

@@ -572,6 +572,9 @@ type apiState struct {
 	// 定位编辑状态；每请求恢复经工作稿（V802/G569）。
 	urlCaret int32
 	urlView  int32
+	// 集合树右键目标（阶段二：改名/移动/删除）。
+	apiCtxColl string
+	apiCtxReq  string
 	// 响应分页/滚动
 	respScroll      int
 	respScrollLimit int
@@ -641,6 +644,11 @@ type apiState struct {
 	historySeq         uint64
 	historyScroll      int32
 	historyScrollLimit int32
+	historySel         int // 选中历史下标（-1 未选）
+	bodyType           apiBodyKind
+	bodyTypeAnchor     wapi.RECT
+	sendAsserts        []apiAssert   // 发送时冻结的断言快照
+	batch              apiBatchState // 集合顺序执行（可选）
 }
 
 // authRefInfo 是一条凭据引用的可展示元数据。
@@ -651,9 +659,10 @@ type authRefInfo struct {
 }
 
 type apiCollection struct {
-	id   string
-	name string
-	reqs []apiRequestSpec
+	id       string
+	name     string
+	parentID string // 空=顶层集合；非空=子文件夹（阶段二·2）
+	reqs     []apiRequestSpec
 }
 
 type apiRequestSpec struct {
@@ -666,6 +675,8 @@ type apiRequestSpec struct {
 	auth       string
 	credRef    string
 	timeoutSec int
+	bodyType   apiBodyKind
+	asserts    []apiAssert
 }
 
 type apiHeader struct {
@@ -701,6 +712,8 @@ type apiResponse struct {
 	headers  []apiHeader
 	total    int64
 	tls      string
+	// 断言评估结果（发送后回填）。
+	assertResults []apiAssertResult
 }
 
 type phase struct {
@@ -710,7 +723,8 @@ type phase struct {
 
 func newAPIState() apiState {
 	a := apiState{
-		method: "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
+		historySel: -1,
+		method:     "GET", url: "{{base_url}}/v1/orders/health", tab: 0,
 		body: "{\n  \"service\": \"orders\"\n}", region: "cn-east-1", token: "{{read_token}}",
 		sent: true, reqID: 1, activeColl: 0, activeReq: 0, activeEnv: 0,
 		authStyle: "none",
