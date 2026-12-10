@@ -448,6 +448,10 @@ func (d *nativeWindow) onAPIEvent(e apiEvent, sendID int) {
 			e.resp.reqID = sendID
 			a.acceptAPIResponse(e.resp)
 		}
+		if a.batch.active {
+			success := e.resp != nil && e.resp.err == "" && e.resp.code > 0 && e.resp.code < 400
+			d.onAPIBatchResult(success)
+		}
 	}
 	if d.app.module == moduleAPI {
 		d.invalidate()

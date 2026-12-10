@@ -154,6 +154,19 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(refR, act("api-sidebar-refresh", "", 0), "刷新集合")
 	api.newAnchor = addR
 	d.hits.addFocus(addR, act("api-new-menu", "", 0), "新建请求或集合")
+	// 集合顺序批量执行入口（可选项）：运行中切换为「取消批量」。
+	res := &d.app.api
+	batchLbl := "批量"
+	batchKind := "api-batch-start"
+	if res.batch.active {
+		batchLbl = "取消"
+		batchKind = "api-batch-cancel"
+	}
+	bw := max(px(40), textWidth(dc, p.status, batchLbl)+px(16))
+	batchR := box(refR.Left-px(6)-bw, refR.Top+px(3), bw, px(20))
+	aaStrokeRoundRect(dc, p, batchR, px(5), pal.Border, 1)
+	p.textCenter(dc, batchR, p.status, condU32(res.batch.active, pal.Accent, pal.Text2), batchLbl)
+	d.hits.addFocus(batchR, act(batchKind, "", 0), map[bool]string{true: "取消批量执行", false: "顺序执行当前集合"}[res.batch.active])
 
 	// 三段式：标题行 → 搜索框 → 集合树（与 SQL 相同的搜索盒与留白）。
 	searchR := box(r.Left+px(v4SearchPadH), r.Top+headerH+px(v4SearchPadV),

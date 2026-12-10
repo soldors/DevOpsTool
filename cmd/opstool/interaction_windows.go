@@ -1946,6 +1946,10 @@ func (d *nativeWindow) dispatch(a action) {
 		d.selectAPIRequest(a.a, a.b)
 	case "api-coll-new":
 		d.addAPICollection()
+	case "api-batch-start":
+		d.startAPIBatch("")
+	case "api-batch-cancel":
+		d.cancelAPIBatch()
 	case "api-req-new":
 		d.addAPIRequest()
 	case "api-req-save":

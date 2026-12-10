@@ -370,8 +370,13 @@ func (d *nativeWindow) onLiveAPIResult(sendID int, resp *httpsvc.Response, err e
 		out.assertResults = evaluateAPIAsserts(asserts, out)
 	}
 	a.acceptAPIResponse(out)
+	success := err == nil && out.code > 0 && out.code < 400
 	if d.app.module == moduleAPI {
 		d.invalidate()
+	}
+	// 集合顺序执行：一条终态后推进（成功=2xx/3xx，失败=其它或错误）。
+	if a.batch.active {
+		d.onAPIBatchResult(success)
 	}
 }
 

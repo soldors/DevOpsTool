@@ -647,7 +647,8 @@ type apiState struct {
 	historySel         int // 选中历史下标（-1 未选）
 	bodyType           apiBodyKind
 	bodyTypeAnchor     wapi.RECT
-	sendAsserts        []apiAssert // 发送时冻结的断言快照
+	sendAsserts        []apiAssert   // 发送时冻结的断言快照
+	batch              apiBatchState // 集合顺序执行（可选）
 }
 
 // authRefInfo 是一条凭据引用的可展示元数据。
