@@ -88,6 +88,10 @@ func (b *apiLive) loadIntoUI(a *apiState) {
 	if len(a.environments) > 0 {
 		a.activeEnv = 0
 	}
+	// 阶段二·1：重启后恢复持久化历史（已脱敏）。
+	if hist := b.store.ListHistory(); len(hist) > 0 {
+		a.loadHistoryFromStore(hist)
+	}
 	apiURLCaretEnd(a)
 }
 
@@ -206,6 +210,24 @@ func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID,
 		}
 		record, saved, auditErr = b.recordAPIRequest(id, frozen, resp, sendErr, started)
 	}
+	// 阶段二·1：按冻结身份写脱敏历史（live 模式持久化）。
+	var histEntry apiHistoryEntry
+	var histOK bool
+	if frozen.URL != "" {
+		info := responseInfo{elapsed: time.Since(started)}
+		errKind := ""
+		if resp != nil {
+			info.code = resp.StatusCode
+			info.size = int(resp.BodyBytes)
+			if resp.Elapsed > 0 {
+				info.elapsed = resp.Elapsed
+			}
+		}
+		if sendErr != nil {
+			errKind = "failed"
+		}
+		histEntry, histOK = b.recordPersistedHistory(frozen, info, errKind, started)
+	}
 	d.postToUI(func() {
 		if saved {
 			d.app.history = append([]historyEntry{auditHistoryEntry(record)}, d.app.history...)
@@ -215,6 +237,9 @@ func (d *nativeWindow) finishLiveSend(sendID int, b *apiLive, id core.RequestID,
 		}
 		if auditErr != nil {
 			d.setToast("写入 API 审计失败")
+		}
+		if histOK {
+			d.app.api.appendHistoryEntry(histEntry)
 		}
 		d.onLiveAPIResult(sendID, resp, sendErr)
 	})

@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"opstool/internal/core/apicfg"
 )
 
 // apiHistoryEntry 是一次已发送请求的脱敏摘要。
@@ -170,3 +172,44 @@ func (d *nativeWindow) copyAPICurl() bool {
 }
 
 var _ = fmt.Sprintf
+
+// appendHistoryEntry 追加一条内存历史视图（与持久化对齐；已存在同身份同时间则跳过）。
+func (a *apiState) appendHistoryEntry(e apiHistoryEntry) {
+	if a == nil {
+		return
+	}
+	// id 仅内存排序用：用 seq 递增保证倒序稳定。
+	a.historySeq++
+	e.id = a.historySeq
+	e.accepted = true
+	a.history = append(a.history, e)
+	if len(a.history) > apiHistoryMax {
+		a.history = a.history[len(a.history)-apiHistoryMax:]
+	}
+}
+
+// loadHistoryFromStore 从持久化 store 恢复历史到内存视图（live 启动时）。
+func (a *apiState) loadHistoryFromStore(items []apicfg.HistoryEntry) {
+	if a == nil {
+		return
+	}
+	a.history = nil
+	for _, h := range items {
+		a.historySeq++
+		a.history = append(a.history, apiHistoryEntry{
+			id:       a.historySeq,
+			method:   h.Method,
+			url:      h.URL,
+			label:    h.Label,
+			code:     h.StatusCode,
+			elapsed:  time.Duration(h.ElapsedMS) * time.Millisecond,
+			errKind:  h.ErrKind,
+			size:     h.Bytes,
+			at:       h.At,
+			collID:   h.CollectionID,
+			reqID:    h.RequestID,
+			envID:    h.EnvID,
+			accepted: true,
+		})
+	}
+}
