@@ -106,6 +106,24 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return d.apiMoveTargetItems()
 	case "api-folder-move-target":
 		return d.apiFolderMoveTargetItems()
+	case "api-resp-overflow":
+		hasResp := d.app.api.response != nil && d.app.api.sent && !d.app.api.pending
+		for _, it := range []struct{ title, focus, kind string }{
+			{"导出", "导出响应正文", "api-resp-export"},
+			{"格式化", "格式化响应 JSON", "api-resp-format"},
+			{"压缩", "压缩响应 JSON", "api-resp-minify"},
+			{"行号", "响应行号", "api-resp-lineno"},
+			{"换行", "响应自动换行", "api-resp-wrap"},
+		} {
+			items = append(items, toolPopupItem{title: it.title, value: it.kind})
+		}
+		_ = hasResp
+		return items
+	case "api-tabs-all":
+		for i, tab := range d.app.api.openTabs {
+			items = append(items, toolPopupItem{title: d.apiTabTitle(tab), value: itoa(i), checked: i == d.app.api.activeTabIndex})
+		}
+		return items
 	case "api-method":
 		for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
 			items = append(items, toolPopupItem{title: m, sub: "", value: m, checked: strings.EqualFold(d.app.api.method, m)})
@@ -321,7 +339,12 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 			aaCircleFill(dc, badge.Left+px(9), badge.Top+px(9), px(3), pal.Accent)
 		}
 		textX := badge.Right + px(8)
-		d.v4TextLeft(dc, box(textX, r.Top+px(6), r.Right-textX-px(56), px(20)), p.bodyStrong, pal.Text, it.title)
+		titleInk := pal.Text
+		if tp.kind == "api-method" {
+			// HTTP 方法语义色：GET 蓝绿 / POST 琥珀橙 / DELETE 红 / PUT·PATCH 紫蓝 / 其它中性。
+			titleInk = apiMethodMenuColor(pal, it.title)
+		}
+		d.v4TextLeft(dc, box(textX, r.Top+px(6), r.Right-textX-px(56), px(20)), p.bodyStrong, titleInk, it.title)
 		if it.sub != "" {
 			d.v4TextLeft(dc, box(textX, r.Top+px(24), r.Right-textX-px(56), px(16)), p.table, pal.Text3, it.sub)
 		}
@@ -357,6 +380,14 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	}
 	if kind == "api-context" {
 		d.handleAPIContextChoice(item.value)
+		return
+	}
+	if kind == "api-tabs-all" {
+		d.activateAPITab(atoiSafe(item.value))
+		return
+	}
+	if kind == "api-resp-overflow" {
+		d.dispatch(act(item.value, "", 0))
 		return
 	}
 	if kind == "api-move-target" {

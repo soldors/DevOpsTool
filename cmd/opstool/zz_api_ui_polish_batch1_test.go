@@ -102,8 +102,8 @@ func TestAPIUIPolishDefaultTabConsistency(t *testing.T) {
 	if !d.app.api.openTabs[0].isDraft() {
 		t.Fatal("默认标签必须是草稿标签")
 	}
-	if got := d.apiTabTitle(d.app.api.openTabs[0]); got != apiDefaultTabTitle {
-		t.Fatalf("默认标签标题=%q want %q", got, apiDefaultTabTitle)
+	if got := d.apiTabTitle(d.app.api.openTabs[0]); got != "请求 1" {
+		t.Fatalf("默认标签标题=%q want 请求 1", got)
 	}
 	if d.app.api.activeRequestSpec() != nil {
 		t.Fatal("草稿标签不应声明已保存请求")

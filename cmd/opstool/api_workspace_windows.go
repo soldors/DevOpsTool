@@ -196,8 +196,7 @@ func (a *apiState) apiTabDirty(tab apiRequestTab) bool {
 				continue
 			}
 			if ci == a.activeColl && ri == a.activeReq {
-				return a.method != spec.method || a.url != spec.url || a.body != spec.body ||
-					a.authStyle != spec.auth || headersDiffer(a.headers, spec.headers)
+				return !a.apiWorkingEqualSpec(spec)
 			}
 			if wd := a.draftsByID[spec.id]; wd != nil {
 				return wd.spec.method != spec.method || wd.spec.url != spec.url || wd.spec.body != spec.body ||
@@ -223,7 +222,15 @@ func headersDiffer(a, b []apiHeader) bool {
 
 func (d *nativeWindow) apiTabTitle(tab apiRequestTab) string {
 	if tab.isDraft() {
-		return apiDefaultTabTitle
+		// 草稿标签使用「请求 N」命名（默认第一个为「请求 1」，与 + 新建请求 的 请求 2/3 连贯）。
+		idx := 0
+		for i, t := range d.app.api.openTabs {
+			if t.isDraft() && t == tab {
+				idx = i
+			}
+		}
+		_ = idx
+		return d.apiDraftTitle(tab)
 	}
 	for ci := range d.app.api.collections {
 		c := &d.app.api.collections[ci]
@@ -426,12 +433,54 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	a.envAnchor = envR
 	d.hits.addFocus(envR, act("api-env-menu", "", 0), "切换环境")
 	tabsRight := envR.Left - px(8)
+	// 标签溢出检测：先按每标签固定宽度测量，判断是否需要右侧 < > ▾ 溢出控件。
+	tabW := func(i int) int32 {
+		return min(px(170), max(px(78), textWidth(dc, p.body, d.apiTabTitle(a.openTabs[i]))+px(42)))
+	}
+	totalW := int32(0)
+	for i := range a.openTabs {
+		totalW += tabW(i) + px(2)
+	}
+	availTabsW := tabsRight - (r.Left + px(8))
+	needOverflow := totalW > availTabsW
+	ovW := int32(0)
+	if needOverflow {
+		ovW = px(30)*2 + px(22) // < + > + ▾
+	}
+	tabRegionRight := tabsRight
+	if needOverflow {
+		tabRegionRight = tabsRight - ovW - px(6)
+	}
+	// 依据 apiTabScroll 做窗口化，保证活动标签尽量可见且右缘不越过 tabRegionRight。
+	if a.apiTabScroll < 0 {
+		a.apiTabScroll = 0
+	}
+	if a.activeTabIndex >= 0 && a.activeTabIndex < a.apiTabScroll {
+		a.apiTabScroll = a.activeTabIndex
+	}
+	if needOverflow {
+		// 从 apiTabScroll 起累计宽度，装不下则回退，保证活动标签可见。
+		for a.apiTabScroll < len(a.openTabs)-1 {
+			w := int32(0)
+			for i := a.apiTabScroll; i < len(a.openTabs); i++ {
+				w += tabW(i) + px(2)
+				if a.activeTabIndex == i {
+					break
+				}
+			}
+			if w <= tabRegionRight-(r.Left+px(8)) {
+				break
+			}
+			a.apiTabScroll++
+		}
+	}
 	x := r.Left + px(8)
-	for i, tab := range a.openTabs {
+	for i := a.apiTabScroll; i < len(a.openTabs); i++ {
+		tab := a.openTabs[i]
 		title := d.apiTabTitle(tab)
 		dirty := a.apiTabDirty(tab)
-		tw := min(px(170), max(px(78), textWidth(dc, p.body, title)+px(42)))
-		if x+tw > tabsRight {
+		tw := tabW(i)
+		if x+tw > tabRegionRight {
 			break
 		}
 		tr := box(x, r.Top+px(5), tw, r.Bottom-r.Top-px(10))
@@ -446,10 +495,14 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 		if active {
 			ink = pal.Text
 		}
-		d.v4TextLeft(dc, box(tr.Left+px(9), tr.Top, tr.Right-tr.Left-px(26), tr.Bottom-tr.Top), p.body, ink, title)
+		textLeft := tr.Left + px(9)
 		if dirty {
-			aaCircleFill(dc, tr.Right-px(18), (tr.Top+tr.Bottom)/2, px(2), c.Warning)
+			// 未保存圆点 •：置于标签标题左侧，与「有未保存修改」的保存按钮高亮联动。
+			dotX := tr.Left + px(8)
+			aaCircleFill(dc, dotX, (tr.Top+tr.Bottom)/2, px(2), c.Warning)
+			textLeft = dotX + px(6)
 		}
+		d.v4TextLeft(dc, box(textLeft, tr.Top, max(0, tr.Right-textLeft-px(22)), tr.Bottom-tr.Top), p.body, ink, title)
 		d.hits.addFocus(tr, act("api-request-tab", "", i), title)
 		closeR := box(tr.Right-px(22), tr.Top+px(4), px(20), px(20))
 		if active || d.hoverIn(tr) {
@@ -457,6 +510,24 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 			d.hits.addFocus(closeR, act("api-request-tab-close", "", i), "关闭 "+title)
 		}
 		x += tw + px(2)
+	}
+	// 溢出滚动控件 < > ▾：翻页与全部标签下拉。
+	if needOverflow {
+		ovY := r.Top + px(6)
+		ovH := r.Bottom - r.Top - px(12)
+		leftR := box(tabRegionRight+px(4), ovY, px(26), ovH)
+		rightR := box(leftR.Right+px(2), ovY, px(26), ovH)
+		allR := box(rightR.Right+px(2), ovY, px(22), ovH)
+		drawOk := a.apiTabScroll > 0
+		d.drawAPIGhostButton(dc, leftR, "<", apiGhostButtonStyle{hover: d.hoverIn(leftR), disabled: !drawOk})
+		if drawOk {
+			d.hits.addFocus(leftR, act("api-tabs-scroll-left", "", 0), "向左滚动标签")
+		}
+		d.drawAPIGhostButton(dc, rightR, ">", apiGhostButtonStyle{hover: d.hoverIn(rightR)})
+		d.hits.addFocus(rightR, act("api-tabs-scroll-right", "", 0), "向右滚动标签")
+		d.drawAPIGhostButton(dc, allR, "▾", apiGhostButtonStyle{hover: d.hoverIn(allR)})
+		d.hits.addFocus(allR, act("api-tabs-all", "", 0), "全部标签")
+		a.apiTabsAllAnchor = allR
 	}
 	if len(a.openTabs) == 0 {
 		p.textLeft(dc, box(r.Left+px(14), r.Top, tabsRight-r.Left-px(14), r.Bottom-r.Top), p.body, pal.Text3, "未打开请求")

@@ -243,6 +243,10 @@ func scrubAuthErr(err error) string {
 // appendAuthDraft 把输入字符写入当前认证草稿字段（遮蔽）。
 func (d *nativeWindow) appendAuthDraft(text string) {
 	a := &d.app.api
+	// 无认证模式下凭证输入框禁用：忽略文本输入。
+	if a.authStyle == "none" {
+		return
+	}
 	switch a.authField {
 	case 0:
 		a.authDraftRef += text
@@ -312,6 +316,8 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	}
 	p.textLeft(dc, box(card.Left+px(252), card.Top+px(58), px(290), px(24)), p.status, stateColor, authStateLabel(a))
 
+	// 认证方式为「无认证」时，下方凭证输入框必须禁用（视觉弱化且不可输入）。
+	credDisabled := a.authStyle == "none"
 	refTop := card.Top + px(106)
 	refLabel := box(card.Left+px(20), refTop-px(18), px(200), px(14))
 	p.textLeft(dc, refLabel, p.status, c.Muted, "凭据引用")
@@ -320,12 +326,16 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	if a.authField == 0 {
 		border = c.Accent
 	}
-	p.roundFrame(dc, refRect, px(radiusControl), border, condI32(a.authField == 0, 2, 1))
+	if credDisabled {
+		p.roundFrame(dc, refRect, px(radiusControl), c.Border, 1)
+	} else {
+		p.roundFrame(dc, refRect, px(radiusControl), border, condI32(a.authField == 0, 2, 1))
+	}
 	refShown := a.authDraftRef
 	if refShown == "" {
 		refShown = "凭据引用（如 cred://api/token）"
 	}
-	p.textLeft(dc, inset(refRect, px(8), 0), p.code, condU32(a.authDraftRef == "", c.Muted, c.Text), refShown)
+	p.textLeft(dc, inset(refRect, px(8), 0), p.code, condU32(a.authDraftRef == "" || credDisabled, c.Muted, c.Text), refShown)
 	d.hits.addFocus(refRect, act("api-auth-field", "", 0), "凭据引用")
 
 	if a.authStyle == "basic" {
@@ -350,12 +360,16 @@ func (d *nativeWindow) paintAuthModal(dc uintptr, area wapi.RECT) {
 	if a.authField == 1 {
 		border = c.Accent
 	}
-	p.roundFrame(dc, keyRect, px(radiusControl), border, condI32(a.authField == 1, 2, 1))
+	if credDisabled {
+		p.roundFrame(dc, keyRect, px(radiusControl), c.Border, 1)
+	} else {
+		p.roundFrame(dc, keyRect, px(radiusControl), border, condI32(a.authField == 1, 2, 1))
+	}
 	keyShown := maskedSecret(a.authDraftKey)
 	if keyShown == "" {
 		keyShown = "秘密值（遮蔽显示）"
 	}
-	p.textLeft(dc, inset(keyRect, px(8), 0), p.code, condU32(len(a.authDraftKey) == 0, c.Muted, c.Text), keyShown)
+	p.textLeft(dc, inset(keyRect, px(8), 0), p.code, condU32(len(a.authDraftKey) == 0 || credDisabled, c.Muted, c.Text), keyShown)
 	d.hits.addFocus(keyRect, act("api-auth-field", "", 1), "秘密值")
 
 	// 已有引用列表（可选择）

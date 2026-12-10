@@ -33,33 +33,36 @@ const (
 )
 
 type modalDialog struct {
-	hwnd                     uintptr
-	backdrop                 uintptr
-	edit                     uintptr
-	editRect                 wapi.RECT
-	editFocused              bool
-	width, height            int32
-	closeRect                wapi.RECT
-	pressed                  int
-	validateIdent            bool
-	open                     bool
-	kind                     modalKind
-	title                    string
-	subtitle                 string
-	checkLabel               string
-	checked                  bool
-	preview                  string
-	dangerHint               string
-	okLabel                  string
-	okRect                   wapi.RECT
-	noRect                   wapi.RECT
-	checkRect                wapi.RECT
-	hover                    int
-	altLabel                 string
-	altRect                  wapi.RECT
-	onAlt                    func(value string)
-	require                  string
-	onOK                     func(value string, checked bool)
+	hwnd          uintptr
+	backdrop      uintptr
+	edit          uintptr
+	editRect      wapi.RECT
+	editFocused   bool
+	width, height int32
+	closeRect     wapi.RECT
+	pressed       int
+	validateIdent bool
+	open          bool
+	kind          modalKind
+	title         string
+	subtitle      string
+	checkLabel    string
+	checked       bool
+	preview       string
+	dangerHint    string
+	okLabel       string
+	okRect        wapi.RECT
+	noRect        wapi.RECT
+	checkRect     wapi.RECT
+	hover         int
+	altLabel      string
+	altRect       wapi.RECT
+	onAlt         func(value string)
+	require       string
+	onOK          func(value string, checked bool)
+	// validateOK：当返回非空字符串时，阻止关闭并内联显示错误（输入框保持聚焦）。
+	validateOK               func(value string) string
+	inlineErr                string
 	previewFor               func(value string) string
 	previewFont              uintptr
 	previewFontKey           string
@@ -608,6 +611,11 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		if nameErr != "" {
 			p.textLeft(dc, box(px(24), m.editRect.Bottom+px(4), r.Right-px(48), px(16)), p.status, pal.RedHard, nameErr)
 		}
+	}
+	// 校验失败内联错误（如导入 cURL 空/非法）：红色提示，弹窗保持打开。
+	if m.inlineErr != "" && nameErr == "" {
+		p.textLeft(dc, box(px(24), m.editRect.Bottom+px(4), r.Right-px(48), px(16)), p.status, pal.RedHard, m.inlineErr)
+		nameErr = m.inlineErr
 	}
 	y := m.editRect.Bottom + px(16)
 	if nameErr != "" {
@@ -1280,6 +1288,17 @@ func (d *nativeWindow) modalAccept() {
 		}
 		return
 	}
+	// 前置校验：返回非空错误时不关闭弹窗，内联显示错误并保持输入框聚焦。
+	if m.validateOK != nil {
+		if msg := m.validateOK(value); msg != "" {
+			m.inlineErr = msg
+			d.modal = m
+			if m.hwnd != 0 {
+				invalidatePopup(m.hwnd, nil)
+			}
+			return
+		}
+	}
 	d.closeModal()
 	if m.onOK != nil {
 		m.onOK(value, m.checked)
@@ -1632,3 +1651,17 @@ var (
 	setCursor       = user32.NewProc("SetCursor")
 	loadCursorW     = user32.NewProc("LoadCursorW")
 )
+
+// showModalValidated 是 showModal 的校验增强版：点击确定前先执行 validate；
+// 返回非空错误时保持弹窗打开并内联显示该错误（红色），不关闭、不触发 onOK。
+func (d *nativeWindow) showModalValidated(kind modalKind, title, subtitle, value, checkLabel string, checked bool,
+	preview, require, okLabel string, validate func(string) string, onOK func(string, bool)) {
+	d.showModal(kind, title, subtitle, value, checkLabel, checked, preview, require, okLabel, onOK)
+	if d.modal.open {
+		d.modal.validateOK = validate
+		d.modal.inlineErr = ""
+		if d.modal.hwnd != 0 {
+			invalidatePopup(d.modal.hwnd, nil)
+		}
+	}
+}

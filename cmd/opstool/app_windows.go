@@ -576,11 +576,12 @@ type apiState struct {
 	apiCtxColl string
 	apiCtxReq  string
 	// 响应分页/滚动
-	respScroll      int
-	respScrollLimit int
-	respTab         int    // 0 正文 1 响应头
-	authStyle       string // none/bearer/basic/apikey
-	credRef         string
+	respScroll         int
+	respScrollLimit    int
+	respOverflowAnchor wapi.RECT
+	respTab            int    // 0 正文 1 响应头
+	authStyle          string // none/bearer/basic/apikey
+	credRef            string
 
 	// 响应正文内搜索：命中文本来自 resp.body，高亮随显示行绘制。
 	// matches 为原文 UTF-8 字节区间；reveal 表示下次绘制需把当前命中滚入视口。
@@ -596,6 +597,8 @@ type apiState struct {
 	// V41：请求标签、请求/响应分栏、侧栏页签与横向滚动。
 	openTabs            []apiRequestTab
 	activeTabIndex      int
+	apiTabScroll        int // 标签溢出时的首个可见标签索引
+	apiTabsAllAnchor    wapi.RECT
 	apiSplitRatio       float64
 	apiSplitDrag        bool
 	apiSplitCapture     bool

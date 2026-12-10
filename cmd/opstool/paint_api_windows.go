@@ -512,7 +512,12 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			offset := min(max(0, int(api.urlCaret)-d.apiURL.start), len(runes))
 			text = string(runes[:offset]) + preedit + string(runes[offset:])
 		}
-		p.textLeft(dc, textRect, p.code, c.Text, text)
+		// URL 为空且未进入编辑：显示灰色占位提示。
+		if text == "" && api.editField != "url" && d.compositionText("api-url") == "" {
+			p.textLeft(dc, textRect, p.code, c.Muted, "输入请求 URL，例如 https://api.example.com/v1/users")
+		} else {
+			p.textLeft(dc, textRect, p.code, c.Text, text)
+		}
 		if api.editField == "url" {
 			caretRel := int(api.urlCaret) - d.apiURL.start
 			caretX := textRect.Left + urlCaretX(dc, p.code, d.apiURL.text, caretRel) + px(1)
@@ -539,11 +544,17 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			d.hits.addFocus(sendR, act("api-send", "", 0), "发送请求")
 		}
 	}
-	// 保存请求（原页头按钮移入请求行；窄面板不可见时撤下命中）。
-	saveEnabled := api.unavailable == "" && api.activeRequestSpec() != nil && saveR.Right > saveR.Left
+	// 保存请求：始终可点击；字段与基准快照不一致时高亮（点亮）提示有未保存修改。
+	dirty := d.apiActiveDirty()
 	if saveR.Right > saveR.Left {
-		drawSecondaryButton(dc, p, c, saveR, "保存", saveEnabled, d.hoverIn(saveR))
-		if saveEnabled {
+		if dirty && api.unavailable == "" {
+			p.roundRect(dc, saveR, px(radiusControl), pal.AccentSoft)
+			p.roundFrame(dc, saveR, px(radiusControl), pal.Accent, 1)
+			p.textCenter(dc, saveR, p.bodyStrong, pal.Accent, "保存")
+		} else {
+			drawSecondaryButton(dc, p, c, saveR, "保存", api.unavailable == "", d.hoverIn(saveR))
+		}
+		if api.unavailable == "" && api.activeRequestSpec() != nil {
 			d.hits.addFocus(saveR, act("api-req-save", "", 0), "保存请求")
 		}
 	}
@@ -552,7 +563,8 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 	ty := max(methodR.Bottom, urlR.Bottom) + px(10)
 	tabs := []string{"参数", "请求头", "请求体", "断言"}
 	authLabel := map[string]string{"none": "无认证", "bearer": "Bearer", "basic": "Basic", "apikey": "API Key"}[api.authStyle]
-	authText := "认证：" + authLabel
+	// 右侧已带锁头图标，去掉冗余「认证: 」前缀，仅显示方式短名，确保常规宽度完整显示。
+	authText := authLabel
 	authW := max(px(96), d.apiLightSelectWidth(dc, authText, apiLightIconAuth))
 	authR := box(r.Right-authW, ty, authW, px(30))
 	// 超时与 cURL 的定位统一走 apiToolbarRects（超时优先保留，cURL 仅在空间不足时撤下）。
@@ -654,11 +666,34 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			vR := inset(box(rowR.Left+keyW, yy, rowR.Right-rowR.Left-keyW-px(8), px(30)), px(8), 0)
 			kb := api.editField == "pkey" && api.editHeader == pi
 			vb := api.editField == "pval" && api.editHeader == pi
-			p.textLeft(dc, kR, p.code, condU32(kb, c.Accent, c.Text), kv.key)
-			p.textLeft(dc, vR, p.code, condU32(vb, c.Accent, c.Muted), kv.value)
-			if kb || vb {
-				p.roundFrame(dc, box(kR.Left-px(6), yy+px(3), rowR.Right-rowR.Left-px(12), px(24)), px(4), c.Accent, 1)
+			// 键/值单元格统一清晰描边（此前值列无边框看不出可输入），空值显示灰色占位。
+			keyBox := box(rowR.Left, yy+px(2), keyW, px(26))
+			valBox := box(rowR.Left+keyW, yy+px(2), rowR.Right-rowR.Left-keyW-px(8), px(26))
+			p.roundFrame(dc, keyBox, px(4), condU32(kb, c.Accent, c.Border), condI32(kb, 2, 1))
+			p.roundFrame(dc, valBox, px(4), condU32(vb, c.Accent, c.Border), condI32(vb, 2, 1))
+			kInk := c.Text
+			if kv.key == "" {
+				kInk = c.Muted
+			} else if kb {
+				kInk = c.Accent
 			}
+			vInk := c.Muted
+			if kv.value != "" {
+				vInk = c.Text
+			}
+			if vb {
+				vInk = c.Accent
+			}
+			kShown := kv.key
+			if kShown == "" {
+				kShown = "键"
+			}
+			vShown := kv.value
+			if vShown == "" {
+				vShown = "值"
+			}
+			p.textLeft(dc, kR, p.code, kInk, kShown)
+			p.textLeft(dc, vR, p.code, vInk, vShown)
 			d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv.key)
 			d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv.key)
 			delR := box(bodyR.Right-px(58), yy+px(3), px(26), px(24))
@@ -732,10 +767,20 @@ func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
 			}
 			p.roundFrame(dc, cell.rect, 0, border, 1)
 			shown := cell.val
+			ink := c.Text
 			if cell.field == "hval" && isProtectedAPIHeader(h) {
 				shown = maskedValue(shown)
 			}
-			p.textLeft(dc, inset(cell.rect, px(8), 0), p.code, c.Text, shown)
+			if shown == "" {
+				// 空值占位（键列「键」、值列「值」），让输入区可辨认。
+				if cell.field == "hkey" {
+					shown = "键"
+				} else {
+					shown = "值"
+				}
+				ink = c.Muted
+			}
+			p.textLeft(dc, inset(cell.rect, px(8), 0), p.code, ink, shown)
 		}
 		// G85：受保护头标签（层级明确：遮蔽值 + 显式标记）。
 		if isProtectedAPIHeader(h) {
@@ -908,6 +953,27 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		respButtons = safe
 		needW, groups = measureSet(respButtons)
 	}
+	// 详情抽屉展开致响应区变窄：优先完整保留 查找/复制/详情 三个核心按钮，
+	// 其余折叠为溢出菜单 ···，确保最右「详情」完整可见不被裁切。
+	showOverflow := false
+	if needW > avail || inner.Right-inner.Left < px(360) {
+		keep := map[string]bool{"api-resp-find-open": true, "api-resp-copy": true, "api-details": true}
+		core := respButtons[:0:0]
+		extraCount := 0
+		for _, btn := range respButtons {
+			if keep[btn.kind] {
+				core = append(core, btn)
+			} else {
+				extraCount++
+			}
+		}
+		if extraCount > 0 {
+			respButtons = core
+			showOverflow = true
+			needW, groups = measureSet(respButtons)
+			needW += px(30) // 溢出菜单占位
+		}
+	}
 	sepTotal := int32(0)
 	if showSeparators {
 		sepTotal = int32(groups) * sepW
@@ -940,6 +1006,16 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		prevGroup = g
 	}
 	_ = prevGroup
+	// 溢出菜单 ···：详情抽屉展开空间不足时，收起导出/格式化/压缩到此菜单。
+	if showOverflow {
+		ovR := box(btnX, ty, px(30), px(26))
+		api.respOverflowAnchor = ovR
+		d.drawAPIGhostButton(dc, ovR, "···", apiGhostButtonStyle{hover: d.hoverIn(ovR), disabled: !hasResp})
+		if hasResp {
+			d.hits.addFocus(ovR, act("api-resp-overflow", "", 0), "更多响应操作")
+		}
+		btnX -= px(30)
+	}
 	tabsRight := btnX + btnW - px(2)
 	tx := inner.Left
 	for i, name := range []string{"正文", "响应头"} {

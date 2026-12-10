@@ -1872,6 +1872,21 @@ func (d *nativeWindow) dispatch(a action) {
 		d.activateAPITab(a.n)
 	case "api-request-tab-close":
 		d.apiCloseTab(a.n)
+	case "api-tabs-scroll-left":
+		if d.app.api.apiTabScroll > 0 {
+			d.app.api.apiTabScroll--
+		}
+		d.invalidate()
+	case "api-tabs-scroll-right":
+		d.app.api.apiTabScroll++
+		d.invalidate()
+	case "api-tabs-all":
+		an := d.app.api.apiTabsAllAnchor
+		if an.Right <= an.Left {
+			an = box(0, 0, 2, 2)
+		}
+		d.openToolPopup("api-tabs-all", an)
+		d.invalidate()
 	case "api-request-tab-new":
 		d.addAPIRequest()
 	case "api-sidebar-tab":
@@ -1899,10 +1914,24 @@ func (d *nativeWindow) dispatch(a action) {
 			d.deleteAPIAssertAt(idx)
 		}
 	case "api-curl-import":
-		d.showModal(modalInput, "导入 cURL", "粘贴 cURL 命令", "", "", false,
-			"仅解析生成草稿，不会自动发送；不支持 -u/-F 文件/证书等参数。", "", "导入", func(text string, _ bool) {
-				d.importAPICurl(text)
+		// 空内容/非法命令在弹窗内校验：不关闭弹窗、不弹绿色成功 Toast，红色提示并保持焦点。
+		d.showModalValidated(modalInput, "导入 cURL", "粘贴 cURL 命令", "", "", false,
+			"仅解析生成草稿，不会自动发送；不支持 -u/-F 文件/证书等参数。", "", "导入",
+			func(text string) string {
+				_, msg := validateCurlImportInput(text)
+				return msg
+			},
+			func(text string, _ bool) {
+				d.importAPICurl(strings.TrimSpace(text))
 			})
+	case "api-resp-overflow":
+		// 打开响应工具栏溢出菜单（详情抽屉展开时收纳的次要操作）。
+		an := d.app.api.respOverflowAnchor
+		if an.Right <= an.Left {
+			an = box(0, 0, 2, 2)
+		}
+		d.openToolPopup("api-resp-overflow", an)
+		d.invalidate()
 	case "api-splitter":
 		// 由 onMouseDown 接管捕获；此处仅保留键盘/辅助入口。
 		d.invalidate()

@@ -311,13 +311,20 @@ func (d *nativeWindow) addAPIRequest() {
 
 func (d *nativeWindow) saveAPIRequest() {
 	a := &d.app.api
+	if a.unavailable != "" {
+		return
+	}
+	// 未归属集合/请求（草稿或新建未保存）：保存时默认归入当前集合，
+	// 若当前无集合则自动建立一个默认集合，避免「侧栏生成了请求项但保存按钮长期灰置」。
 	spec := a.activeRequestSpec()
-	if spec == nil || a.unavailable != "" {
+	if spec == nil {
+		d.saveAPIDraftAsRequest()
 		return
 	}
 	snap := a.snapshotAPIRequest()
 	current := apiRequestSpec{id: spec.id, name: spec.name, method: snap.method, url: snap.url,
-		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, timeoutSec: snap.timeoutSec}
+		body: snap.body, headers: snap.headers, auth: snap.auth, credRef: snap.credRef, timeoutSec: snap.timeoutSec,
+		bodyType: snap.bodyType, asserts: append([]apiAssert(nil), spec.asserts...)}
 	req := apiConfigFromSpec(a.collections[a.activeColl].id, current)
 	for _, h := range snap.headers {
 		if isProtectedAPIHeader(h) {
@@ -396,6 +403,13 @@ func (d *nativeWindow) sendAPI() {
 	}
 	if a.unavailable != "" {
 		d.setToast(a.unavailable)
+		return
+	}
+	// 本地前置校验：URL 为空时不发送、不生成失败响应、不写审计，
+	// 只聚焦 URL 输入框并给出一次轻提示，避免响应区红底「请求失败」与底部 Toast 双重报错。
+	if strings.TrimSpace(a.url) == "" {
+		d.focusAPIURLField()
+		d.setToast("请输入请求 URL 后再发送")
 		return
 	}
 	snap := a.snapshotAPIRequest()
