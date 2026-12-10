@@ -149,6 +149,14 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 					channel.Close()
 					return
 				}
+				input := strings.TrimSpace(string(buf[:n]))
+				if input == "exit" {
+					// 模拟远端 shell 正常退出：先发 exit-status=0，再关闭通道
+					// （客户端 Wait 得到 nil，而非 ExitMissing）。
+					channel.SendRequest("exit-status", false, gossh.Marshal(struct{ Status uint32 }{0}))
+					channel.Close()
+					return
+				}
 				fmt.Fprintf(channel, "%s %s\r\n", marker, buf[:n])
 			}
 		}()
