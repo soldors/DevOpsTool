@@ -3,7 +3,6 @@ package main
 // D63–D74 · -live SSH/SFTP 的 UI 侧事件处理与动作接线。
 
 import (
-	"strings"
 	"unicode/utf8"
 
 	"opstool/internal/adapters/ssh"
@@ -22,16 +21,20 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 		_, size := utf8.DecodeRune(buf[end:])
 		end += size
 	}
-	text := sess.termParser.feed(string(buf[:end]))
+	// 按光标原地写入行缓冲：同一行内的分段输出不再被拆成新行（回显紧跟提示符）。
+	text := sess.termParser.feedCSI(string(buf[:end]), func(params string, final byte) {
+		sshTermApplyCSI(sess, params, final)
+	})
 	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
 	if text == "" {
+		d.invalidate()
 		return
 	}
-	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
-		sess.lines = append(sess.lines, sshLine{line, ""})
-	}
+	sshTermFeed(sess, text)
 	if len(sess.lines) > 2000 {
-		sess.lines = append([]sshLine(nil), sess.lines[len(sess.lines)-2000:]...)
+		trim := len(sess.lines) - 2000
+		sess.lines = append([]sshLine(nil), sess.lines[trim:]...)
+		sess.curRow = max(0, sess.curRow-trim)
 	}
 	d.invalidate()
 }

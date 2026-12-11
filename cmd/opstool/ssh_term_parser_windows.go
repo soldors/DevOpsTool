@@ -1,5 +1,7 @@
 package main
 
+import "strings"
+
 // ssh_term_parser_windows.go · 终端输出 VT100/ANSI 流式解析。
 //
 // 旧实现 `sanitizeTerminalOutput` 逐字符丢弃控制字符，但 ESC 被丢掉后 CSI 的
@@ -30,7 +32,14 @@ type sshTermParser struct {
 
 // feed 消费一段输出，返回应显示为文本的内容（已剔除全部转义序列）。
 func (p *sshTermParser) feed(s string) string {
+	return p.feedCSI(s, nil)
+}
+
+// feedCSI 同 feed，并把「原地生效」的 CSI（如 ESC[K、光标移动）回调给调用方。
+// 私有模式（参数含 '?'，如 ?2004h）一律不回调，只吞掉。
+func (p *sshTermParser) feedCSI(s string, onCSI func(params string, final byte)) string {
 	var b []rune
+	var params []rune
 	for _, r := range s {
 		switch p.state {
 		case termGround:
@@ -61,12 +70,19 @@ func (p *sshTermParser) feed(s string) string {
 		case termCSI:
 			switch {
 			case r == '\x1b':
+				params = params[:0]
 				p.state = termEsc
 			case r >= 0x30 && r <= 0x3f: // 参数字节（含 ? > = <）
+				params = append(params, r)
 			case r >= 0x20 && r <= 0x2f: // 中间字节
 			case r >= 0x40 && r <= 0x7e: // 终结字节
+				if onCSI != nil && !strings.ContainsRune(string(params), '?') {
+					onCSI(string(params), byte(r))
+				}
+				params = params[:0]
 				p.state = termGround
 			default:
+				params = params[:0]
 				p.state = termGround // 非法字节：结束本次 CSI
 			}
 		case termOSC:

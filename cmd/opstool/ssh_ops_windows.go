@@ -247,7 +247,7 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 	id := s.nextID
 	s.nextID++
 	sess := &sshSession{
-		id: id, hostID: hostID, title: hostID, status: sshDisconnected, gen: 1,
+		id: id, hostID: hostID, title: sshSessionTitleFor(s.sessions, hostID), status: sshDisconnected, gen: 1,
 		cols: 80, rows: 24, sftpPath: "/home/" + sshUser(hostID),
 		lines: []sshLine{{"新会话：" + hostID, "quiet"}},
 	}
@@ -305,7 +305,7 @@ func (d *nativeWindow) sshSessionByID(id int) *sshSession {
 	return nil
 }
 
-// sshInputSubmit 提交终端输入（把命令回显到输出并给模拟响应）。
+// sshInputSubmit 提交终端输入（底部输入栏 Enter）。
 func (d *nativeWindow) sshInputSubmit() {
 	sess := d.app.ssh.activeSession()
 	if sess == nil || sess.status != sshConnected {
@@ -315,19 +315,36 @@ func (d *nativeWindow) sshInputSubmit() {
 	if cmd == "" {
 		return
 	}
+	d.sshRunInputLine(sess, cmd)
+}
+
+// sshRunInputLine 执行一行命令：真实模式写 PTY（回显由服务端回传），
+// 演示模式按光标原地回显（提示符与命令同一行）。
+func (d *nativeWindow) sshRunInputLine(sess *sshSession, cmd string) {
+	if sess == nil {
+		return
+	}
 	if d.sshLive != nil {
-		// 真实模式：把整行（含换行）发送到活动会话；回显由服务端回传。
-		_ = d.sshLive.writeInput(sess.id, []byte(sess.input+"\n"))
+		_ = d.sshLive.writeInput(sess.id, []byte(cmd+"\r"))
 		sess.input = ""
 		d.invalidate()
 		return
 	}
 	sess.input = ""
-	sess.lines = append(sess.lines, sshLine{"ops@host:~$ " + cmd, "quiet"})
-	sess.lines = append(sess.lines, sshLine{simulateSSHCommand(cmd), ""})
-	// 输出上限：保留最近 2000 行。
+	// 演示回显：光标先落到缓冲区末尾，提示符 + 命令同一行，随后换行输出结果。
+	if n := len(sess.lines); n > 0 {
+		sess.curRow = n - 1
+		sess.curCol = len([]rune(sess.lines[sess.curRow].value))
+	}
+	prompt := sshTerminalPrompt(d.sshHostByID(sess.hostID))
+	sshTermFeed(sess, prompt)
+	sshTermFeed(sess, cmd)
+	sshTermFeed(sess, "\r\n")
+	sshTermFeed(sess, simulateSSHCommand(cmd)+"\r\n")
 	if len(sess.lines) > 2000 {
-		sess.lines = sess.lines[len(sess.lines)-2000:]
+		trim := len(sess.lines) - 2000
+		sess.lines = append([]sshLine(nil), sess.lines[trim:]...)
+		sess.curRow = max(0, sess.curRow-trim)
 	}
 	d.invalidate()
 }
@@ -476,4 +493,25 @@ func sshFormEnv(f *sshHostForm) environment {
 // trimSpaceHasPrefix 报告去空白后的字符串是否以 prefix 开头（避免额外 import strings）。
 func trimSpaceHasPrefix(s, prefix string) bool {
 	return len(trimSpace(s)) >= len(prefix) && trimSpace(s)[:len(prefix)] == prefix
+}
+
+// countHostSessions 统计该主机已有的会话数（用于标签编号）。
+func (s *sshState) countHostSessions(hostID string) int {
+	n := 0
+	for _, sess := range s.sessions {
+		if sess.hostID == hostID {
+			n++
+		}
+	}
+	return n
+}
+
+// hostOnline 报告该主机是否存在至少一个已连接会话。
+func (s *sshState) hostOnline(hostID string) bool {
+	for _, sess := range s.sessions {
+		if sess.hostID == hostID && sess.status == sshConnected {
+			return true
+		}
+	}
+	return false
 }

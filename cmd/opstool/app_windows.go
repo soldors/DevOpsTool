@@ -839,15 +839,16 @@ type sshSession struct {
 	sshID      string // 后端 SSHID（-live）
 	cols, rows int
 	// SFTP 抽屉（每会话独立）
-	sftpOpen      bool
-	sftpPath      string
-	sftpEntries   []sftpEntry
-	sftpTrans     *sftpTransfer
-	sftpGen       int
-	sftpCancel    context.CancelFunc
-	connectCancel context.CancelFunc
-	terminalTail  []byte
-	termParser    sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
+	sftpOpen       bool
+	sftpPath       string
+	sftpEntries    []sftpEntry
+	sftpTrans      *sftpTransfer
+	sftpGen        int
+	sftpCancel     context.CancelFunc
+	connectCancel  context.CancelFunc
+	terminalTail   []byte
+	termParser     sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
+	curRow, curCol int           // 终端光标（行/列，原地回显用）
 	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
 	autoReconnectTries  int
 	autoReconnectCancel context.CancelFunc
@@ -905,12 +906,25 @@ type sshState struct {
 	sideW int32
 	sftpW int32
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
-	hostFilter string
-	filterRect wapi.RECT // 「筛选主机名 / 地址 / 端口」外壳矩形
-	hostScroll int
-	hostSel    int    // 选中主机索引（-1 无）
-	probeText  string // 最近一次测试连接结果（显示在主机行/提示）
-	probing    bool
+	hostFilter      string
+	filterRect      wapi.RECT // 「筛选主机名 / 地址 / 端口」外壳矩形
+	termFocus       int       // 终端直连焦点（会话 id；0 = 未聚焦）
+	tabScroll       int       // 会话标签溢出翻页起点
+	tabAllAnchor    wapi.RECT // 标签溢出「▾」锚点
+	inputFocus      int       // 底部命令输入栏焦点（会话 id；0 = 未聚焦）
+	termCaret       wapi.RECT // 终端光标客户区矩形（绘制时写入）
+	termCaretNative wapi.RECT // 已创建的系统光标矩形
+	termView        wapi.RECT // 终端正文视口（点击聚焦命中）
+	termCols        int       // 当前可视列数（同步远端 PTY 折行）
+	termRows        int       // 当前可视行数
+	inputEdit       uintptr   // 底部命令输入栏原生 EDIT
+	inputCue        string    // 输入栏 cue 文案（判重）
+	inputHist       []string  // 本地已发命令历史
+	inputHistIdx    int       // 历史浏览游标（len = 编辑中） // 「筛选主机名 / 地址 / 端口」外壳矩形
+	hostScroll      int
+	hostSel         int    // 选中主机索引（-1 无）
+	probeText       string // 最近一次测试连接结果（显示在主机行/提示）
+	probing         bool
 
 	// G-TC-M2 · 下载任务中心（只读，零拨号——列表与详情读内核内存登记）。
 	downloadsOpen         bool

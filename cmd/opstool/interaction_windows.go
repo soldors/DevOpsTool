@@ -1752,7 +1752,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.copyInspectorValue(a)
 	case "inspector-scroll":
 		d.scrollInspector(int32(a.n) * d.px(160))
-	case "filter", "ssh-input", "trace-search", "audit-search", "inv-search", "api-sidebar-search":
+	case "filter", "trace-search", "audit-search", "inv-search", "api-sidebar-search":
 		// 聚焦文本框
 		if a.kind == "api-sidebar-search" {
 			d.textTargetKind = a.kind
@@ -2123,6 +2123,19 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 	case "ssh-toggle":
 		d.toggleSSHSession()
+	case "ssh-interrupt":
+		if d.sshWriteTermBytes([]byte{0x03}) {
+			d.setToast("已发送 Ctrl+C 中断")
+		}
+	case "ssh-tab-prev":
+		d.app.ssh.tabScroll = max(0, d.app.ssh.tabScroll-1)
+		d.invalidate()
+	case "ssh-tab-next":
+		d.app.ssh.tabScroll = min(max(0, len(d.app.ssh.sessions)-1), d.app.ssh.tabScroll+1)
+		d.invalidate()
+	case "ssh-tab-all":
+		d.app.ssh.tabScroll = 0
+		d.invalidate()
 	case "ssh-reconnect":
 		d.reconnectSSH()
 	case "ssh-clear":
@@ -2145,6 +2158,16 @@ func (d *nativeWindow) dispatch(a action) {
 		d.clearSidebarFilter(sidebarFilterSSH)
 	case "ssh-host-new":
 		d.openSSHHostForm()
+	case "ssh-term-focus":
+		d.sshTermFocusViewport(d.app.ssh.activeSession())
+	case "ssh-input":
+		if sess := d.app.ssh.activeSession(); sess != nil {
+			d.app.ssh.inputFocus = sess.id
+			d.sshTermBlurViewport()
+			if h := d.ensureSSHInputEdit(); h != 0 {
+				wapi.SetFocus(h)
+			}
+		}
 	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top", "ssh-quick-connect":
 		d.openSSHHostForm()
 	case "ssh-host-refresh":

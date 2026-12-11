@@ -292,7 +292,7 @@ func TestN06G181SSHFocusOrder(t *testing.T) {
 		if strings.Contains(l, "worker") && firstHost < 0 {
 			firstHost = i
 		}
-		if l == "终端输入" && firstInput < 0 {
+		if (l == "终端输入" || l == "终端输入栏") && firstInput < 0 {
 			firstInput = i
 		}
 	}

@@ -1984,7 +1984,8 @@ func TestNV31G10CompactKeyboardWalkthrough(t *testing.T) {
 		d.hits.reset()
 		d.paintSSH(0, area)
 		hitsSSH := nightHits(d)
-		for _, k := range []string{"ssh-host", "ssh-toggle", "sftp-toggle", "ssh-input"} {
+		// 连接态门禁：sftp 等依赖会话的动作仅在已连接时登记；此处断言常驻入口。
+		for _, k := range []string{"ssh-host", "ssh-toggle", "ssh-term-focus", "ssh-input"} {
 			if len(hitsSSH[k]) == 0 {
 				t.Fatalf("[%s SSH] 紧凑窗缺动作 %s", theme.name, k)
 			}

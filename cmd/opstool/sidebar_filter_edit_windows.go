@@ -36,8 +36,10 @@ type sidebarFilterState struct {
 	apiRect wapi.RECT
 	sshRect wapi.RECT
 	// 当前占位提示（页签切换后需要更新 cue banner）。
-	apiCue string
-	sshCue string
+	apiCue   string
+	sshCue   string
+	apiShown bool
+	sshShown bool
 }
 
 // sidebarFilterEdit 返回某侧栏对应的原生 EDIT 句柄（可能为 0）。

@@ -36,7 +36,7 @@ func TestV602G291ActionInventory(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	d.paintSSH(0, area)
 	hits := nightHits(d)
-	for _, k := range []string{"ssh-host", "ssh-host-new", "ssh-sess", "ssh-toggle", "ssh-reconnect", "ssh-clear", "sftp-toggle", "ssh-input"} {
+	for _, k := range []string{"ssh-host", "ssh-host-new", "ssh-sess", "ssh-toggle", "ssh-reconnect", "ssh-clear", "ssh-term-focus", "ssh-input"} {
 		if len(hits[k]) == 0 {
 			t.Fatalf("缺动作 %s", k)
 		}
@@ -54,7 +54,7 @@ func TestV602G291ActionInventory(t *testing.T) {
 	d.hits.reset()
 	d.paintSSH(0, area)
 	hitsLive := nightHits(d)
-	for _, k := range []string{"ssh-host", "ssh-toggle", "sftp-toggle", "ssh-input"} {
+	for _, k := range []string{"ssh-host", "ssh-toggle", "ssh-term-focus", "ssh-input"} {
 		if len(hitsLive[k]) == 0 {
 			t.Fatalf("live 页缺动作 %s", k)
 		}

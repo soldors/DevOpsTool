@@ -54,8 +54,9 @@ func nightActionMatrix(t *testing.T) map[module][]string {
 func TestN04G141ActionMatrixCoverage(t *testing.T) {
 	m := nightActionMatrix(t)
 	need := map[module][]string{
-		moduleAPI:    {"api-send", "api-req-save", "api-env", "api-method", "api-url", "api-details", "api-sidebar-search", "api-req"},
-		moduleSSH:    {"ssh-host", "ssh-toggle", "ssh-input", "sftp-toggle", "ssh-host-new"},
+		moduleAPI: {"api-send", "api-req-save", "api-env", "api-method", "api-url", "api-details", "api-sidebar-search", "api-req"},
+		// 连接态门禁：sftp/清屏等依赖会话的动作仅在已连接时登记。
+		moduleSSH:    {"ssh-host", "ssh-toggle", "ssh-input", "ssh-host-new"},
 		moduleTrace:  {"trace-search", "trace-threshold", "trace-row"},
 		moduleAudit:  {"audit-search", "audit-module", "histrow"},
 		moduleAssets: {"inv-search", "asset-select", "asset-detail", "asset-open", "asset-new", "inv-kind-pick", "inv-env-pick"},

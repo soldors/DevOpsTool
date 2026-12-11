@@ -307,14 +307,38 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	d.hits.addFocus(newR, act("ssh-host-new-top", "", 0), "+ 新建主机")
 	tabsRight := newR.Left - px(8)
 	tx := r.Left + px(8)
-	for i, sess := range s.sessions {
-		w := textWidth(dc, p.body, sess.title) + px(56)
+	// 先按「不溢出」估算所需宽度：只有确实放不下才启用 < > ▾ 溢出控件。
+	const tabGap = 4
+	tabW := func(title string) int32 {
+		w := textWidth(dc, p.body, title) + px(56)
 		if w < px(120) {
 			w = px(120)
 		}
+		return w
+	}
+	totalW := int32(0)
+	for _, sess := range s.sessions {
+		totalW += tabW(sess.title) + px(tabGap)
+	}
+	overflow := totalW > tabsRight-tx
+	ctrlW := px(30)*3 + px(8)
+	if overflow {
+		tabsRight -= ctrlW
+	}
+	if s.tabScroll < 0 {
+		s.tabScroll = 0
+	}
+	if s.tabScroll > len(s.sessions)-1 {
+		s.tabScroll = max(0, len(s.sessions)-1)
+	}
+	drawn := 0
+	for i := s.tabScroll; i < len(s.sessions); i++ {
+		sess := s.sessions[i]
+		w := tabW(sess.title)
 		if tx+w > tabsRight {
-			break
+			break // 严格不越过可视区右缘（更不允许画到 > 右侧）
 		}
+		drawn++
 		tr := box(tx, r.Top+px(5), w, tabH-px(8))
 		if i == s.active {
 			p.roundRect(dc, tr, px(radiusControl), c.Canvas)
@@ -329,13 +353,34 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 			tc = c.Muted
 		}
 		p.textLeft(dc, box(tr.Left+px(24), tr.Top, w-px(46), tr.Bottom-tr.Top), p.body, tc, sess.title)
-		// 关闭
-		cl := box(tr.Right-px(24), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(16), px(16))
-		p.stroke(dc, cl.Left+px(5), cl.Top+px(5), cl.Right-px(5), cl.Bottom-px(5), c.Muted)
-		p.stroke(dc, cl.Left+px(5), cl.Bottom-px(5), cl.Right-px(5), cl.Top+px(5), c.Muted)
+		// 关闭 ×：激活标签常显；非激活标签悬停时显示（对齐 SQL/API）。
+		if i == s.active || d.hoverIn(tr) {
+			cl := box(tr.Right-px(24), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(16), px(16))
+			p.stroke(dc, cl.Left+px(5), cl.Top+px(5), cl.Right-px(5), cl.Bottom-px(5), c.Muted)
+			p.stroke(dc, cl.Left+px(5), cl.Bottom-px(5), cl.Right-px(5), cl.Top+px(5), c.Muted)
+			d.hits.add(cl, act("ssh-sess-close", "", i), "关闭会话")
+		}
 		d.hits.addFocus(tr, act("ssh-sess", "", i), sess.title)
-		d.hits.add(cl, act("ssh-sess-close", "", i), "关闭会话")
-		tx = tr.Right + px(4)
+		tx = tr.Right + px(tabGap)
+	}
+	// 溢出控件固定在最右侧，绝不与标签交错。
+	if overflow {
+		ovX := tabsRight + px(4)
+		prev := box(ovX, r.Top+px(7), px(28), tabH-px(16))
+		count := len(s.sessions)
+		if s.tabScroll > 0 {
+			d.hits.addFocus(prev, act("ssh-tab-prev", "", 0), "上一组标签")
+		}
+		d.drawAPIGhostButton(dc, prev, "<", apiGhostButtonStyle{hover: d.hoverIn(prev), disabled: s.tabScroll <= 0})
+		next := box(prev.Right+px(2), prev.Top, px(28), prev.Bottom-prev.Top)
+		if s.tabScroll+drawn < count {
+			d.hits.addFocus(next, act("ssh-tab-next", "", 0), "下一组标签")
+		}
+		d.drawAPIGhostButton(dc, next, ">", apiGhostButtonStyle{hover: d.hoverIn(next), disabled: s.tabScroll+drawn >= count})
+		more := box(next.Right+px(2), prev.Top, px(28), prev.Bottom-prev.Top)
+		s.tabAllAnchor = more
+		d.hits.addFocus(more, act("ssh-tab-all", "", 0), "全部会话")
+		d.drawAPIGhostButton(dc, more, "▾", apiGhostButtonStyle{hover: d.hoverIn(more)})
 	}
 
 	sess := s.activeSession()
@@ -363,36 +408,55 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	sshToolButton(d, dc, tog, label, connectIcon, true)
 	d.hits.addFocus(tog, act("ssh-toggle", "", 0), label)
 	bx += w + px(4)
-	// 重连
-	re := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "重连"), px(28))
-	sshToolButton(d, dc, re, "重连", drawRefreshGlyph, sess.status != sshConnecting)
-	d.hits.addFocus(re, act("ssh-reconnect", "", 0), "重连")
-	bx += re.Right - re.Left + px(4)
-	// 清屏
+	// 连接态门禁：断开时禁用依赖会话的按钮（重连/清屏/传输/下载任务）。
+	conn := sess.status == sshConnected
+	busy := sess.status == sshConnecting || sess.status == sshAwaitTrust
+	// 重连：仅在已连接/失败时可用；断开态隐藏（突出主操作「连接」）。
+	if sess.status == sshConnected || sess.status == sshFailed {
+		re := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "重连"), px(28))
+		sshToolButton(d, dc, re, "重连", drawRefreshGlyph, !busy)
+		if !busy {
+			d.hits.addFocus(re, act("ssh-reconnect", "", 0), "重连")
+		}
+		bx += re.Right - re.Left + px(4)
+	}
+	// 中断（Ctrl+C → \x03）：仅连接态可用。
+	ab := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "中断"), px(28))
+	sshToolButton(d, dc, ab, "中断", drawStopGlyph, conn)
+	if conn {
+		d.hits.addFocus(ab, act("ssh-interrupt", "", 0), "中断（Ctrl+C）")
+	}
+	bx += ab.Right - ab.Left + px(4)
+	// 清屏：连接态可用。
 	clr := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "清屏"), px(28))
-	sshToolButton(d, dc, clr, "清屏", drawSSHClearIcon, true)
-	d.hits.addFocus(clr, act("ssh-clear", "", 0), "清屏")
+	sshToolButton(d, dc, clr, "清屏", drawSSHClearIcon, conn)
+	if conn {
+		d.hits.addFocus(clr, act("ssh-clear", "", 0), "清屏")
+	}
 	bx += clr.Right - clr.Left + px(8)
 	p.vLine(dc, bx, tb.Top+px(10), px(24), c.Border)
 	bx += px(10)
-	// SFTP 抽屉开关
-	sfLabel := "打开文件"
+	// SFTP 抽屉（远程文件浏览）：连接态可用，文案明确为「SFTP 文件」。
+	sfLabel := "SFTP 文件"
 	if sess.sftpOpen {
 		sfLabel = "收起文件"
 	}
 	sf := box(bx, tb.Top+px(8), sshToolWidth(d, dc, sfLabel), px(28))
-	sshToolButton(d, dc, sf, sfLabel, drawFolderGlyph, true)
-	d.hits.addFocus(sf, act("sftp-toggle", "", 0), sfLabel)
+	sshToolButton(d, dc, sf, sfLabel, drawFolderGlyph, conn)
+	if conn {
+		d.hits.addFocus(sf, act("sftp-toggle", "", 0), sfLabel)
+	}
 	bx += sf.Right - sf.Left + px(4)
-	// G-TC-M2：下载任务中心开关（只读面板，重启后离线可查）。
+	// 下载任务中心：连接态可用（也允许查看已有任务列表）。
 	tcLabel := "下载任务"
 	if s.downloadsOpen {
 		tcLabel = "退出任务"
 	}
 	tc := box(bx, tb.Top+px(8), sshToolWidth(d, dc, tcLabel), px(28))
-	sshToolButton(d, dc, tc, tcLabel, drawFileGlyph, true)
-	d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
-
+	sshToolButton(d, dc, tc, tcLabel, drawFileGlyph, conn || s.downloadsOpen)
+	if conn || s.downloadsOpen {
+		d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
+	}
 	term := box(content.Left, content.Top+px(44), content.Right-content.Left, content.Bottom-(content.Top+px(44)))
 	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
 	if s.downloadsOpen {
@@ -476,42 +540,84 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	p.roundRect(dc, r, px(radiusPanel), c.Canvas)
 	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
 	lineH := px(prefs.SSHSize + 9)
-	ly := r.Top + px(10)
-	maxLines := int((r.Bottom - px(40) - ly) / lineH)
+	textX := r.Left + px(14)
+	textW := r.Right - r.Left - px(28)
+	// 可视行容量：按等宽字体实测字符宽计算列数（软换行与 PTY 列宽共用同一真源）。
+	charW := textWidth(dc, font, "M")
+	if charW <= 0 {
+		charW = px(8)
+	}
+	cols := int(textW / charW)
+	if cols < 8 {
+		cols = 8
+	}
+	termTop := r.Top + px(10)
+	termBottom := r.Bottom - px(40)
+	rows := int((termBottom - termTop) / lineH)
+	if rows < 1 {
+		rows = 1
+	}
+	d.app.ssh.termCols, d.app.ssh.termRows = cols, rows
+	d.app.ssh.termView = box(r.Left+px(8), termTop, r.Right-r.Left-px(16), termBottom-termTop)
+	d.hits.addFocus(d.app.ssh.termView, act("ssh-term-focus", "", 0), "终端（点击后直接输入）")
+
+	// 软换行后的可视行（不省略号截断；长行按列折行完整展示）。
+	var vis []sshLine
+	for _, ln := range sess.lines {
+		for _, seg := range sshTermSoftWrap(ln.value, cols) {
+			vis = append(vis, sshLine{seg, ln.tone})
+		}
+	}
+	maxLines := rows
 	start := 0
-	if len(sess.lines) > maxLines && maxLines > 0 {
-		start = len(sess.lines) - maxLines - sess.scroll
+	if len(vis) > maxLines && maxLines > 0 {
+		start = len(vis) - maxLines - sess.scroll
 		if start < 0 {
 			start = 0
 		}
 	}
-	for _, ln := range sess.lines[start:] {
-		if ly+lineH > r.Bottom-px(40) {
+	ly := termTop
+	for _, ln := range vis[start:] {
+		if ly+lineH > termBottom {
 			break
 		}
-		p.textLeft(dc, box(r.Left+px(14), ly, r.Right-r.Left-px(28), lineH), font, sshTerminalLineColor(c, ln, prefs.SSHHighlight), ln.value)
+		p.textLeft(dc, box(textX, ly, textW, lineH), font, sshTerminalLineColor(c, ln, prefs.SSHHighlight), ln.value)
 		ly += lineH
 	}
-	// 输入行
+	// 远端光标：按 (row, col) 定位，供系统闪烁光标与 IME 候选窗锚定。
+	caretRow, caretCol := sess.curRow, sess.curCol
+	if len(vis) > 0 && start > 0 {
+		caretRow -= start
+	}
+	if caretRow >= 0 && caretRow < rows {
+		cx := textX + int32(caretCol)*charW
+		cy := termTop + int32(caretRow)*lineH
+		if cx < textX+textW {
+			d.app.ssh.termCaret = box(cx, cy+px(2), max(px(2), charW), lineH-px(4))
+		}
+	}
+
+	// 底部辅助输入栏（真实原生 EDIT，见 ssh_input_bar_windows.go）。
 	inR := box(r.Left+px(12), r.Bottom-px(38), r.Right-r.Left-px(24), px(28))
-	// 输入行：提示符随活动会话动态生成（root 用 #，普通用户用 $）。
 	host := d.sshHostByID(sess.hostID)
 	prompt := sshTerminalPrompt(host)
-	p.textLeft(dc, box(inR.Left, inR.Top, px(140), px(28)), font, c.Accent, prompt)
+	p.textLeft(dc, box(inR.Left, inR.Top, px(180), px(28)), font, c.Accent, prompt)
 	pw := textWidth(dc, font, prompt)
 	inputBox := box(inR.Left+pw+px(8), inR.Top, inR.Right-inR.Left-pw-px(16), px(28))
+	enabled := sess.status == sshConnected
+	if !enabled {
+		p.roundRect(dc, inputBox, px(radiusControl), c.Rail)
+		p.roundFrame(dc, inputBox, px(radiusControl), c.Border, 1)
+		p.textLeft(dc, box(inputBox.Left+px(8), inputBox.Top, inputBox.Right-inputBox.Left-px(14), px(28)), font, c.DisabledText, "会话未连接")
+		d.hits.addFocus(inputBox, act("ssh-input", "", 0), "终端输入")
+		return
+	}
+	// 已连接：输入框本体由原生 EDIT 承载（此处只画外壳与占位底）。
 	p.roundRect(dc, inputBox, px(radiusControl), c.Rail)
 	p.roundFrame(dc, inputBox, px(radiusControl), c.Border, 1)
-	enabled := sess.status == sshConnected
-	txt := sess.input
-	col := c.Text
-	if !enabled {
-		txt, col = "会话未连接", c.DisabledText
-	} else if txt == "" {
-		txt, col = "输入命令…", c.Muted
-	}
-	p.textLeft(dc, box(inputBox.Left+px(8), inputBox.Top, inputBox.Right-inputBox.Left-px(14), px(28)), font, col, txt)
-	d.hits.addFocus(inputBox, act("ssh-input", "", 0), "终端输入")
+	d.hits.addFocus(inputBox, act("ssh-input", "", 0), "终端输入栏")
+	d.syncSSHInputEdit(inputBox, enabled)
+	d.sshTermCaretSync()
 }
 
 func (d *nativeWindow) sshTerminalFont() uintptr {
