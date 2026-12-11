@@ -87,7 +87,7 @@ func TestTopBarCloseHoverInk(t *testing.T) {
 	edge := d.px(760)
 	surface, pixels, ok := newIconBitmap(0, edge)
 	if !ok {
-		t.Skip("no memory DIB")
+		t.Fatal("could not allocate a top-bar memory DIB")
 	}
 	defer surface.release()
 	bar := d.computeLayout(box(0, 0, edge, d.px(520))).topBar
@@ -200,7 +200,7 @@ func TestTopBarNarrowKeyboardModules(t *testing.T) {
 	edge := d.px(760)
 	surface, _, ok := newIconBitmap(0, edge)
 	if !ok {
-		t.Skip("no memory DIB")
+		t.Fatal("could not allocate a top-bar memory DIB")
 	}
 	defer surface.release()
 	l := d.computeLayout(box(0, 0, edge, d.px(560)))
@@ -230,7 +230,7 @@ func TestTopBarModuleSwitchFocusRestore(t *testing.T) {
 	edge := d.px(1000)
 	surface, _, ok := newIconBitmap(0, edge)
 	if !ok {
-		t.Skip("no memory DIB")
+		t.Fatal("could not allocate a top-bar memory DIB")
 	}
 	defer surface.release()
 	l := d.computeLayout(box(0, 0, edge, d.px(700)))

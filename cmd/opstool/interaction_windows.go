@@ -2143,9 +2143,8 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-toggle":
 		d.toggleSSHSession()
 	case "ssh-interrupt":
-		if d.sshWriteTermBytes([]byte{0x03}) {
-			d.setToast("已发送 Ctrl+C 中断")
-		}
+		d.sshTermFocusViewport(d.app.ssh.activeSession())
+		d.sshWriteTermBytes([]byte{0x03})
 	case "ssh-tab-prev":
 		d.app.ssh.tabScroll = max(0, d.app.ssh.tabScroll-1)
 		d.invalidate()
@@ -2158,10 +2157,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-reconnect", "ssh-reconnect-card":
 		d.reconnectSSH()
 	case "ssh-clear":
-		if sess := d.app.ssh.activeSession(); sess != nil {
-			sess.lines = nil
-		}
-		d.invalidate()
+		d.clearSSHScreen(d.app.ssh.activeSession())
 	case "ssh-host":
 		// 单击：仅选中高亮；已有会话则切换激活，绝不新建标签（杜绝僵尸标签）。
 		d.sshActivateHostSession(a.a)

@@ -73,6 +73,16 @@ func (d *nativeWindow) armSSHCursorBlink() {
 	d.sshCursorTimer = scheduled
 }
 
+func (d *nativeWindow) resetSSHCursorBlink() {
+	if !d.sshTermFocused() {
+		return
+	}
+	d.stopSSHCursorBlink()
+	if d.ready {
+		d.armSSHCursorBlink()
+	}
+}
+
 // stopSSHCursorBlink 停止闪烁并复位为常亮（下次聚焦立即可见）。
 func (d *nativeWindow) stopSSHCursorBlink() {
 	if d.sshCursorTimer != nil {

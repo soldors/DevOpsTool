@@ -20,8 +20,9 @@ import (
 	"github.com/twgh/xcgui/xcc"
 )
 
-// sidebarFilterOwners 记录「宿主窗口 → 窗口对象」，供 EDIT 子类回调反查。
+// Each EDIT owns its callback association until WM_NCDESTROY.
 var sidebarFilterOwners sync.Map
+var sidebarFilterCallback = syscall.NewCallback(sidebarFilterEditSubclass)
 
 // 侧栏筛选框种类。
 const (
@@ -71,8 +72,12 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 	if kind == sidebarFilterSSH {
 		tag = 80
 	}
-	sidebarFilterOwners.Store(d.hwnd, d)
-	editSubclass.Call(edit, syscall.NewCallback(sidebarFilterEditSubclass), uintptr(tag), d.hwnd)
+	sidebarFilterOwners.Store(edit, d)
+	if ok, _, _ := editSubclass.Call(edit, sidebarFilterCallback, uintptr(tag), 0); ok == 0 {
+		sidebarFilterOwners.Delete(edit)
+		destroyWindowW.Call(edit)
+		return 0
+	}
 	if kind == sidebarFilterAPI {
 		d.sidebarFilter.apiHwnd = edit
 	} else {
@@ -185,15 +190,15 @@ func (d *nativeWindow) syncSidebarFilterEdit(kind string, show bool) {
 		showWindowNative.Call(h, 0)
 		return
 	}
-	// 更新占位词（页签切换时同步）。
+	// 页签切换后重绘子控件的占位词。
 	cue := d.sidebarFilterCue(kind)
 	if kind == sidebarFilterAPI && d.sidebarFilter.apiCue != cue {
 		d.sidebarFilter.apiCue = cue
-		setEditCue(h, cue)
+		invalidateRect.Call(h, 0, 1)
 	}
 	if kind == sidebarFilterSSH && d.sidebarFilter.sshCue != cue {
 		d.sidebarFilter.sshCue = cue
-		setEditCue(h, cue)
+		invalidateRect.Call(h, 0, 1)
 	}
 	// 文本与过滤词不一致时以过滤词为准（外部清空/历史载入等）。
 	if got := nativeEditText(h); got != d.sidebarFilterKeyword(kind) {
@@ -240,15 +245,74 @@ func (d *nativeWindow) focusSidebarFilter(kind string) bool {
 	return true
 }
 
-// sidebarFilterEditSubclass 处理筛选框的实时输入、Esc 清空与 Enter 退出。
+func (d *nativeWindow) refreshSidebarFilterFonts() {
+	for _, kind := range []string{sidebarFilterAPI, sidebarFilterSSH} {
+		d.applyFlatEditFont(d.sidebarFilterEdit(kind), flatEditUI)
+	}
+}
+
+func (d *nativeWindow) sidebarFilterEditBrush(dc, edit uintptr) uintptr {
+	if edit == 0 {
+		return 0
+	}
+	c := d.painter.col()
+	background, foreground := c.Raised, c.Text
+	switch edit {
+	case d.sidebarFilter.apiHwnd:
+		pal := d.v4Panel()
+		background, foreground = pal.Surface3, pal.Text
+	case d.sidebarFilter.sshHwnd:
+	default:
+		return 0
+	}
+	setTextColor.Call(dc, colorRef(foreground))
+	gdiSetBkColor.Call(dc, colorRef(background))
+	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
+	setBrushColor.Call(dc, colorRef(background))
+	return brush
+}
+
+func (d *nativeWindow) paintSidebarFilterCue(dc, edit uintptr, kind string) {
+	if dc == 0 || wapi.GetWindowTextLengthW(edit) != 0 {
+		return
+	}
+	var client wapi.RECT
+	if !wapi.GetClientRect(edit, &client) {
+		return
+	}
+	client.Left += d.px(2)
+	client.Right -= d.px(2)
+	d.painter.textLeft(dc, client, flatEditBoundFont(edit), d.painter.col().Text3, d.sidebarFilterCue(kind))
+}
+
+// sidebarFilterEditSubclass 处理子控件绘制、实时输入、Esc 清空与 Enter 退出。
 func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
 	var d *nativeWindow
-	if v, ok := sidebarFilterOwners.Load(ref); ok {
+	if v, ok := sidebarFilterOwners.Load(hwnd); ok {
 		d, _ = v.(*nativeWindow)
 	}
 	kind := sidebarFilterAPI
 	if id == 80 {
 		kind = sidebarFilterSSH
+	}
+	if msg == 0x0082 { // WM_NCDESTROY
+		sidebarFilterOwners.Delete(hwnd)
+	}
+	if d != nil {
+		switch msg {
+		case uintptr(wapi.WM_PAINT), 0x0318: // WM_PRINTCLIENT uses the caller's DC.
+			ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+			if wapi.GetWindowTextLengthW(hwnd) == 0 {
+				if msg == uintptr(wapi.WM_PAINT) {
+					dc := acquireDC(hwnd)
+					d.paintSidebarFilterCue(dc, hwnd, kind)
+					freeDC(hwnd, dc)
+				} else {
+					d.paintSidebarFilterCue(wParam, hwnd, kind)
+				}
+			}
+			return ret
+		}
 	}
 	// 输入类消息必须先交给 EDIT 处理（字符插入/粘贴/删除），随后再回读文本，
 	// 否则读到的是编辑前的旧文本，表现为「输入不生效」。
@@ -261,6 +325,7 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 		ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 		if d.hwnd != 0 {
 			d.applySidebarFilter(kind, nativeEditText(hwnd))
+			invalidateRect.Call(hwnd, 0, 1)
 		}
 		return ret
 	}

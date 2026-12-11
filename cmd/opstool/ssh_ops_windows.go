@@ -73,6 +73,7 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 	if host == nil {
 		return
 	}
+	d.resetSSHSessionOutput(sess)
 	if d.sshLive != nil {
 		// D64：真实模式先探查主机指纹（用户动作触发），首次需确认，变更阻断。
 		sess.gen++
@@ -165,9 +166,14 @@ func (d *nativeWindow) disconnectSSH(sess *sshSession) {
 // reconnectSSH 重连（同会话，代次+1）。
 func (d *nativeWindow) reconnectSSH() {
 	sess := d.app.ssh.activeSession()
-	if sess == nil {
+	if sess == nil || sess.status == sshConnecting || sess.status == sshAwaitTrust {
 		return
 	}
+	host := d.sshHostByID(sess.hostID)
+	if host == nil {
+		return
+	}
+	d.resetSSHSessionOutput(sess)
 	if d.sshLive != nil {
 		// 真实模式：先关闭旧连接，再按已信任流程重连（代次+1）。
 		sess.userDisconnected = false
@@ -178,10 +184,6 @@ func (d *nativeWindow) reconnectSSH() {
 		sess.gen++
 		sess.status = sshConnecting
 		sess.lines = append(sess.lines, sshLine{"重新连接中…", "muted"})
-		host := d.sshHostByID(sess.hostID)
-		if host == nil {
-			return
-		}
 		d.invalidate()
 		d.sshLive.inspectAndPrompt(sess, host)
 		return
@@ -189,12 +191,36 @@ func (d *nativeWindow) reconnectSSH() {
 	sess.gen++
 	sess.status = sshConnecting
 	sess.lines = append(sess.lines, sshLine{"重新连接中…", "muted"})
-	host := d.sshHostByID(sess.hostID)
-	if host == nil {
-		return
-	}
 	d.invalidate()
 	d.completeMockConnect(sess, host)
+}
+
+func (d *nativeWindow) resetSSHSessionOutput(sess *sshSession) {
+	sshTermGridInit(sess)
+	sess.curRow, sess.curCol, sess.scroll = 0, 0, 0
+	sess.terminalTail = nil
+	sess.termParser = sshTermParser{}
+	sshTermSyncLines(sess)
+	if sess == d.app.ssh.activeSession() {
+		d.sshTermClearSelection()
+	}
+}
+
+func (d *nativeWindow) clearSSHScreen(sess *sshSession) {
+	if sess == nil || sess.status != sshConnected {
+		return
+	}
+	sess.scrollback = nil
+	sess.scrollBack, sess.scroll = 0, 0
+	sess.curRow, sess.curCol = 0, 0
+	sess.lines = nil
+	if sess.grid != nil {
+		sess.grid.clearAll(termSGR{})
+		sshTermSyncLines(sess)
+	}
+	d.sshTermClearSelection()
+	d.sshTermFocusViewport(sess)
+	d.resetSSHCursorBlink()
 }
 
 // confirmHostKey 用户确认首次指纹（D41）。

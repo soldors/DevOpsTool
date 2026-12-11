@@ -587,7 +587,7 @@ func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palet
 	text := d.app.api.sidebarSearch
 	clear := box(r.Right-px(26), r.Top+(r.Bottom-r.Top-px(18))/2, px(18), px(18))
 	if d.sidebarFilterEditActive(sidebarFilterAPI) {
-		// 文字与占位词由原生 EDIT（含 cue banner）负责，避免与自绘文字重影。
+		// 文字与占位词由原生 EDIT 绘制，避免与自绘文字重影。
 		if text != "" {
 			if d.hoverIn(clear) {
 				aaFillRoundRect(dc, p, clear, px(4), pal.Surface4)

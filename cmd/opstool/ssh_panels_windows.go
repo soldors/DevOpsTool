@@ -62,59 +62,68 @@ func (d *nativeWindow) sshSftpWidthFromCursor(x int32) int32 {
 	return w
 }
 
-// sshTerminalRectForPanel 复算当前 SSH 终端区（与 paintSSHMain 一致），用于拖动换算。
+// sshTerminalBody is the section below the SSH tabs and toolbar.
+func (d *nativeWindow) sshTerminalBody(main wapi.RECT) wapi.RECT {
+	top := main.Top + d.px(38) + d.px(44)
+	return box(main.Left, top, main.Right-main.Left, main.Bottom-top)
+}
+
 func (d *nativeWindow) sshTerminalRectForPanel() wapi.RECT {
 	_, main := d.sshCards(d.layout.workArea)
-	tabH := d.px(38)
-	content := box(main.Left, main.Top+tabH, main.Right-main.Left, main.Bottom-(main.Top+tabH))
-	return box(content.Left, content.Top+d.px(44), content.Right-content.Left,
-		content.Bottom-(content.Top+d.px(44)))
+	return d.sshTerminalBody(main)
 }
 
-// syncSSHActivePTY 依据当前终端区尺寸重算活动会话的列/行并下发远端 PTY resize。
+func (d *nativeWindow) sshSFTPRect(term wapi.RECT) wapi.RECT {
+	width := d.sshSftpWidth(term)
+	return box(term.Right-d.px(12)-width, term.Top+d.px(8), width, term.Bottom-term.Top-d.px(16))
+}
+
+func (d *nativeWindow) sshTerminalViewport(term wapi.RECT, sess *sshSession) wapi.RECT {
+	right := term.Right
+	if sess.sftpOpen {
+		right = d.sshSFTPRect(term).Left - d.px(12)
+	}
+	return box(term.Left+d.px(12), term.Top+d.px(8), right-term.Left-d.px(16), term.Bottom-term.Top-d.px(20))
+}
+
+func (d *nativeWindow) sshViewportMetrics(dc uintptr, viewport wapi.RECT, font uintptr) sshTermMetrics {
+	px := d.px
+	width := textWidth(dc, font, "M")
+	if width <= 0 {
+		width = px(8)
+	}
+	line := px(d.preferences().SSHSize + 9)
+	return sshTermMetrics{
+		textX: viewport.Left + px(14), textY: viewport.Top + px(10),
+		charW: width, lineH: line,
+		cols: int(max(0, viewport.Right-viewport.Left-2*px(14)) / width),
+		rows: int(max(0, viewport.Bottom-viewport.Top-2*px(10)) / line),
+	}
+}
+
+// syncSSHActivePTY uses the same rectangle and measured font as the painter.
 func (d *nativeWindow) syncSSHActivePTY() {
 	sess := d.app.ssh.activeSession()
-	if sess == nil || sess.status != sshConnected || d.sshLive == nil {
+	if d.app.module != moduleSSH || sess == nil || d.app.ssh.downloadsOpen || blockedRect(d.layout.workArea) {
 		return
 	}
-	term := d.sshTerminalRectForPanel()
-	sftpW := int32(0)
-	if sess.sftpOpen {
-		sftpW = d.sshSftpWidth(term) + d.px(24)
-	}
-	termW := term.Right - term.Left - d.px(28) - sftpW
-	termH := term.Bottom - term.Top - d.px(28)
-	cw := d.sshCharWidth(sess)
-	cols, rows := 80, 24
-	if cw > 0 && termW > 0 {
-		cols = int(termW / cw)
-	}
-	if lh := d.sshLineHeight(sess); lh > 0 && termH > 0 {
-		rows = int(termH / lh)
-	}
-	if cols < 20 {
-		cols = 20
-	}
-	if rows < 6 {
-		rows = 6
-	}
-	if cols != sess.cols || rows != sess.rows {
-		sess.cols, sess.rows = cols, rows
-		d.sshLive.resize(sess.id, cols, rows)
-	}
+	dc := acquireDC(d.hwnd)
+	defer freeDC(d.hwnd, dc)
+	d.applySSHViewportSize(sess, d.sshViewportMetrics(dc, d.sshTerminalViewport(d.sshTerminalRectForPanel(), sess), d.sshTerminalFont()))
 }
 
-// sshLineHeight 返回终端行高（逻辑像素缩放，与 paintTerminal 一致）。
-func (d *nativeWindow) sshLineHeight(sess *sshSession) int32 {
-	prefs := d.preferences()
-	return d.px(prefs.SSHSize + 9)
-}
-
-// sshCharWidth 返回等宽字体平均字符宽度估算（用于列数换算）。
-func (d *nativeWindow) sshCharWidth(sess *sshSession) int32 {
-	prefs := d.preferences()
-	// 等宽字体字符宽度约 0.6 倍字号；按 DPI 缩放。
-	return d.px((prefs.SSHSize*6 + 5) / 10)
+func (d *nativeWindow) applySSHViewportSize(sess *sshSession, metrics sshTermMetrics) {
+	if metrics.cols < 1 || metrics.rows < 1 {
+		return
+	}
+	changed := sess.cols != metrics.cols || sess.rows != metrics.rows
+	sess.cols, sess.rows = metrics.cols, metrics.rows
+	if sess.grid != nil && (sess.grid.cols != metrics.cols || sess.grid.rows != metrics.rows) {
+		sshTermGridResize(sess, metrics.cols, metrics.rows)
+	}
+	if changed && sess.status == sshConnected && d.sshLive != nil {
+		d.sshLive.resize(sess.id, sess.cols, sess.rows)
+	}
 }
 
 // sshHostBadgeText 返回主机列表徽标文案：私钥认证 KEY，其余 SSH。

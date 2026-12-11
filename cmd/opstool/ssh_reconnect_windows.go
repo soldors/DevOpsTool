@@ -75,8 +75,14 @@ func (d *nativeWindow) scheduleSSHAutoReconnect(sess *sshSession) bool {
 				return
 			}
 			cur.autoReconnectCancel = nil
-			// 走已信任流程重连；若指纹变化/inspect 失败会进入终态而不再自动重连。
-			d.sshLive.inspectAndPrompt(cur, d.sshHostByID(cur.hostID))
+			target := d.sshHostByID(cur.hostID)
+			if target == nil || !d.app.settings.SSHAutoReconnect {
+				cur.status = sshDisconnected
+				d.invalidate()
+				return
+			}
+			d.resetSSHSessionOutput(cur)
+			d.sshLive.inspectAndPrompt(cur, target)
 		})
 	}()
 	d.invalidate()

@@ -78,6 +78,13 @@ func (d *nativeWindow) sshWriteTermBytes(data []byte) bool {
 	if sess == nil || sess.status != sshConnected || len(data) == 0 {
 		return false
 	}
+	if sess.scrollBack != 0 {
+		sess.scrollBack = 0
+	}
+	if d.sshTermFocused() {
+		d.resetSSHCursorBlink()
+		d.invalidate()
+	}
 	if sshTestWriteHook != nil {
 		return sshTestWriteHook(data)
 	}
@@ -184,22 +191,4 @@ func getClipboardText(owner uintptr) string {
 		}
 	}
 	return string(utf16.Decode(buf))
-}
-
-// syncSSHTerminalSize 按当前视口列/行同步远端 PTY（避免远端按 80 列硬折行）。
-func (d *nativeWindow) syncSSHTerminalSize(sess *sshSession) {
-	if sess == nil {
-		return
-	}
-	cols, rows := d.app.ssh.termCols, d.app.ssh.termRows
-	if cols <= 0 || rows <= 0 {
-		return
-	}
-	if sess.cols == cols && sess.rows == rows {
-		return
-	}
-	sess.cols, sess.rows = cols, rows
-	if d.sshLive != nil {
-		d.sshLive.resize(sess.id, cols, rows)
-	}
 }

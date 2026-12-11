@@ -58,11 +58,7 @@ func (s *Session) Resize(cols, rows int) error {
 	if rows < 1 || cols < 1 {
 		return core.NewError(core.ErrInvalid, "ssh.resize", "窗口尺寸必须为正数", nil)
 	}
-	if _, err := s.session.SendRequest("window-change", false,
-		gossh.Marshal(&struct {
-			Cols uint32
-			Rows uint32
-		}{uint32(cols), uint32(rows)})); err != nil {
+	if err := s.session.WindowChange(rows, cols); err != nil {
 		return core.NewError(core.ErrAddress, "ssh.resize", "窗口变化请求失败", err)
 	}
 	return nil

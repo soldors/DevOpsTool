@@ -923,17 +923,17 @@ type sshState struct {
 	sftpW int32
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
 	hostFilter   string
-	filterRect   wapi.RECT        // 「筛选主机名 / 地址 / 端口」外壳矩形
-	termFocus    int              // 终端直连焦点（会话 id；0 = 未聚焦）
-	tabScroll    int              // 会话标签溢出翻页起点
+	filterRect   wapi.RECT // 「筛选主机名 / 地址 / 端口」外壳矩形
+	termFocus    int       // 终端直连焦点（会话 id；0 = 未聚焦）
+	tabScroll    int       // 会话标签溢出翻页起点
+	tabActiveID  int
+	tabWidth     int32
 	tabAllAnchor wapi.RECT        // 标签溢出「▾」锚点
 	termCaret    wapi.RECT        // 终端光标客户区矩形（绘制时写入）
 	termView     wapi.RECT        // 终端正文视口（点击聚焦命中）
 	termMetrics  sshTermMetrics   // 像素↔行列映射（绘制时写入）
 	termSel      sshTermSelection // 终端选区
 	selDragging  bool
-	termCols     int // 当前可视列数（同步远端 PTY 折行）
-	termRows     int // 当前可视行数
 	hostScroll   int
 	hostSel      int    // 选中主机索引（-1 无）
 	probeText    string // 最近一次测试连接结果（显示在主机行/提示）

@@ -23,12 +23,22 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 	}
 	sshTermFeedVT(sess, string(buf[:end]))
 	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
-	if len(sess.lines) > 2000 {
+	if sess.grid == nil && len(sess.lines) > 2000 {
 		trim := len(sess.lines) - 2000
 		sess.lines = append([]sshLine(nil), sess.lines[trim:]...)
 		sess.curRow = max(0, sess.curRow-trim)
 	}
-	d.invalidate()
+	if d.app.ssh.activeSession() == sess {
+		d.resetSSHCursorBlink()
+		d.invalidateSSHOutput()
+	}
+}
+
+func (d *nativeWindow) invalidateSSHOutput() {
+	if d.app.module == moduleSSH {
+		d.sshOutputDirty = true
+		d.invalidate()
+	}
 }
 
 func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err error) {
@@ -52,13 +62,13 @@ func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err
 	if sess.userDisconnected || kind == ssh.CloseLocal {
 		sess.status = sshDisconnected
 		sess.lines = append(sess.lines, sshLine{"连接已关闭。", "muted"})
-		d.invalidate()
+		d.invalidateSSHOutput()
 		return
 	}
 	if kind == ssh.CloseRemoteExit {
 		sess.status = sshDisconnected
 		sess.lines = append(sess.lines, sshLine{"远端会话已正常退出。", "muted"})
-		d.invalidate()
+		d.invalidateSSHOutput()
 		return
 	}
 	// 意外中断：记录原因；设置开启时尝试自动重连（代次隔离旧事件）。
@@ -68,11 +78,11 @@ func (d *nativeWindow) onLiveSSHClosed(uiID, generation int, sid core.SSHID, err
 		sess.lines = append(sess.lines, sshLine{"连接意外中断。", "danger"})
 	}
 	if d.scheduleSSHAutoReconnect(sess) {
-		d.invalidate()
+		d.invalidateSSHOutput()
 		return
 	}
 	sess.status = sshDisconnected
-	d.invalidate()
+	d.invalidateSSHOutput()
 }
 
 // finishInspectConnect 已信任主机：直接建立真实会话。

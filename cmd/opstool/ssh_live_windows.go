@@ -153,7 +153,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 				}
 				cur.status = sshFailed
 				cur.lines = append(cur.lines, sshLine{"探查主机失败：" + sshErrText(e), "danger"})
-				b.d.invalidate()
+				b.d.invalidateSSHOutput()
 			})
 			return
 		}
@@ -173,7 +173,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 					host: host.host, port: host.port, algorithm: info.Algorithm, fingerprint: info.Fingerprint,
 				}
 				cur.status = sshAwaitTrust
-				b.d.invalidate()
+				b.d.invalidateSSHOutput()
 			case sshcfg.TrustConfirmed:
 				// 已信任且指纹匹配：直接进入握手连接。
 				b.d.finishInspectConnect(cur, &host)
@@ -182,7 +182,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 				if perr != nil {
 					cur.status = sshFailed
 					cur.lines = append(cur.lines, sshLine{"无法登记指纹确认：" + sshErrText(perr), "danger"})
-					b.d.invalidate()
+					b.d.invalidateSSHOutput()
 					return
 				}
 				b.d.app.ssh.prompt = hostKeyPrompt{
@@ -192,7 +192,7 @@ func (b *sshLive) inspectAndPrompt(sess *sshSession, selected *sshHost) {
 				// 暫存 token 供确认使用（放在 host 上）。
 				b.d.sshPendingToken[cur.id] = string(pending.Token)
 				cur.status = sshAwaitTrust
-				b.d.invalidate()
+				b.d.invalidateSSHOutput()
 			}
 		})
 	}()
@@ -215,7 +215,10 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 	port, _ := strconv.Atoi(host.port)
 	resolver := b.creds
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	size := ssh.WindowSize{Cols: intMax(sess.cols, 20), Rows: intMax(sess.rows, 5)}
+	if b.d.app.ssh.activeSession() == sess {
+		b.d.syncSSHActivePTY()
+	}
+	size := ssh.WindowSize{Cols: sess.cols, Rows: sess.rows}
 	uiID, gen := sess.id, sess.gen
 	ctx, cancel := b.connectionAttempt(sess)
 	started := time.Now()
@@ -232,7 +235,7 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 				}
 				cur.status = sshFailed
 				cur.lines = append(cur.lines, sshLine{"凭据解析失败：" + sshErrText(rerr), "danger"})
-				b.d.invalidate()
+				b.d.invalidateSSHOutput()
 			})
 			return
 		}
@@ -266,18 +269,21 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			if serr != nil {
 				cur.status = sshFailed
 				cur.lines = append(cur.lines, sshLine{"连接失败：" + sshErrText(serr), "danger"})
-				b.d.invalidate()
+				b.d.invalidateSSHOutput()
 				return
 			}
 			cur.sshID = string(id)
 			cur.status = sshConnected
+			if cur.cols != size.Cols || cur.rows != size.Rows {
+				b.resize(cur.id, cur.cols, cur.rows)
+			}
 			cur.autoReconnectTries = 0
 			cur.userDisconnected = false
 			cur.lines = append(cur.lines, sshLine{"已连接 " + host.user + "@" + host.host + ":" + host.port + "。", "good"})
 			if b.d.textTargetKind != "ssh-host-filter" {
 				b.d.sshTermFocusViewport(cur)
 			}
-			b.d.invalidate()
+			b.d.invalidateSSHOutput()
 		})
 	}()
 }

@@ -112,12 +112,13 @@ func (g *termGrid) resize(rows, cols int, attr termSGR) {
 	if rows == g.rows && cols == g.cols {
 		return
 	}
+	first := max(0, g.curRow-rows+1)
 	cells := make([][]termCell, rows)
 	for r := 0; r < rows; r++ {
 		row := make([]termCell, cols)
 		for c := 0; c < cols; c++ {
-			if r < g.rows && c < g.cols {
-				row[c] = g.cells[r][c]
+			if r+first < g.rows && c < g.cols {
+				row[c] = g.cells[r+first][c]
 			} else {
 				row[c] = termBlankCell(attr.fg, attr.bg, attr.attr)
 			}
@@ -126,8 +127,13 @@ func (g *termGrid) resize(rows, cols int, attr termSGR) {
 	}
 	g.cells, g.rows, g.cols = cells, rows, cols
 	g.top, g.bottom = 0, rows-1
-	g.curRow = min(g.curRow, rows-1)
+	g.curRow -= first
 	g.curCol = min(g.curCol, cols-1)
+	g.wrapNext = false
+	if g.saved.valid {
+		g.saved.row = min(max(0, g.saved.row-first), rows-1)
+		g.saved.col = min(g.saved.col, cols-1)
+	}
 }
 
 // clearAll 清空并回到原点（继承当前属性，BCE）。

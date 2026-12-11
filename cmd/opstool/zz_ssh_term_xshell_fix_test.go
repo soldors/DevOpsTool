@@ -185,7 +185,7 @@ func TestSSHTermXshellFixDynamicCols(t *testing.T) {
 	area := v5WorkArea(1280, 800)
 	d.hits.reset()
 	d.paintSSH(surface.dc, area)
-	cols := d.app.ssh.termCols
+	cols := d.app.ssh.termMetrics.cols
 	if cols <= 80 {
 		t.Fatalf("终端列数=%d，不应锁死在 80", cols)
 	}

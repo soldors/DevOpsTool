@@ -148,7 +148,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 	p, tok, px := d.painter, d.painter.col(), d.px
 	wp := d.ws()
 	dark := d.app.theme.dark
-	sums, offset := sshTermViewRows(sess)
+	sums, start := sshTermViewRows(sess, rows)
 
 	for i := 0; i < rows && i < len(sums); i++ {
 		row := sums[i]
@@ -204,20 +204,16 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 		}
 	}
 
-	// 光标：纯自绘、单层、锐利；严格守卫（模块/连接/聚焦/?25l/闪烁相位）。
-	if sess.cursorVisible && offset == 0 {
-		cr, cc := sess.grid.curRow, sess.grid.curCol
-		if cr >= 0 && cr < rows && cc >= 0 && cc < cols {
-			d.app.ssh.termCaret = box(textX+int32(cc)*charW, termTop+int32(cr)*lineH+px(2),
-				max(px(2), charW), lineH-px(4))
-		}
-	}
-	if d.sshCursorShouldShow() && d.app.ssh.cursorOn && offset == 0 {
-		cr, cc := sess.grid.curRow, sess.grid.curCol
-		if cr >= 0 && cr < rows && cc >= 0 && cc < cols {
-			cursorRect := box(textX+int32(cc)*charW, termTop+int32(cr)*lineH,
-				max(px(2), charW), lineH)
-			d.paintTermCursor(dc, cursorRect, tok.Accent)
+	// Text and caret share the absolute index of the first displayed row.
+	if sess.cursorVisible && sess.scrollBack == 0 {
+		row := len(sess.scrollback) + sess.grid.curRow - start
+		col := sess.grid.curCol
+		if row >= 0 && row < rows && col >= 0 && col < cols {
+			rect := box(textX+int32(col)*charW, termTop+int32(row)*lineH, charW, lineH)
+			d.app.ssh.termCaret = rect
+			if d.sshCursorVisibleNow() {
+				d.paintTermCursor(dc, rect, tok.Accent)
+			}
 		}
 	}
 }

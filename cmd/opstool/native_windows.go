@@ -166,9 +166,10 @@ type nativeWindow struct {
 	apiCtxAnchor   wapi.RECT
 	apiCtxBlank    bool               // 右键目标为集合树空白区
 	sidebarFilter  sidebarFilterState // API/SSH 侧栏筛选框的原生 EDIT 状态
-	sshCursorTimer *time.Timer        // SSH 终端自绘光标闪烁定时器
-	sshTabCtx      int                // 会话标签右键目标下标
-	sshCtxHostID   string             // SSH 主机行右键目标
+	sshOutputDirty bool
+	sshCursorTimer *time.Timer // SSH 终端自绘光标闪烁定时器
+	sshTabCtx      int         // 会话标签右键目标下标
+	sshCtxHostID   string      // SSH 主机行右键目标
 
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
@@ -490,7 +491,9 @@ func (d *nativeWindow) onDpiChanged(lParam uintptr) {
 	if newDPI != d.dpi {
 		d.dpi = newDPI
 		gDPI = newDPI
+		d.releaseSSHPreferenceFont()
 		d.painter.rebuildFonts(newDPI)
+		d.refreshSidebarFilterFonts()
 		if d.editorLib != nil {
 			for _, pane := range d.panes {
 				pane.ApplyTheme(d.app.theme.dark, newDPI)
@@ -657,6 +660,7 @@ func (d *nativeWindow) relayout() {
 	} else {
 		d.destroyFindBarWindow()
 	}
+	d.syncSSHActivePTY()
 	d.invalidate()
 }
 
@@ -961,6 +965,16 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		d.closeContextMenu()
 	}
 	switch message {
+	case 0x0133: // WM_CTLCOLOREDIT
+		if brush := d.sidebarFilterEditBrush(wParam, lParam); brush != 0 {
+			return brush
+		}
+	case 0x0111: // WM_COMMAND
+		if uint16(wParam>>16) == 0x0300 && lParam != 0 &&
+			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd) {
+			invalidateRect.Call(lParam, 0, 1) // EN_CHANGE also arrives on IME and programmatic edits.
+			return 0
+		}
 	case wmGetObject:
 		if result := d.returnUIARoot(hwnd, wParam, lParam); result != 0 {
 			return result
@@ -1236,6 +1250,12 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 		}
 	case wmUserEvent:
 		d.drainPending()
+		if d.sshOutputDirty {
+			d.sshOutputDirty = false
+			if d.app.module == moduleSSH {
+				wapi.UpdateWindow(hwnd)
+			}
+		}
 		return 0
 	case wmProbe:
 		if windows.GetCurrentThreadId() == d.thread {
@@ -1337,8 +1357,8 @@ func (d *nativeWindow) postToUI(fn func()) {
 		return
 	}
 	d.pending = append(d.pending, fn)
-	// 无真实 HWND（单测/无头）时只入队，由 drainPending 统一执行。
-	if d.hwnd != 0 {
+	// One wakeup drains the full queue, including bursts of terminal output.
+	if d.hwnd != 0 && len(d.pending) == 1 {
 		wapi.PostMessageW(d.hwnd, wmUserEvent, 0, 0)
 	}
 }

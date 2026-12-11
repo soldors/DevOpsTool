@@ -38,10 +38,17 @@ func sshTermGridResize(sess *sshSession, cols, rows int) {
 	if sess == nil || sess.grid == nil || cols <= 0 || rows <= 0 {
 		return
 	}
-	sess.grid.resize(rows, cols, sess.sgr)
-	if sess.mainGrid != nil && sess.mainGrid != sess.grid {
-		sess.mainGrid.resize(rows, cols, sess.sgr)
+	if main := sess.mainGrid; main != nil {
+		for i := 0; i < main.curRow-rows+1; i++ {
+			sshTermAppendHistory(sess, main.rowText(i))
+		}
+		if main != sess.grid {
+			main.resize(rows, cols, sess.sgr)
+		}
 	}
+	sess.grid.resize(rows, cols, sess.sgr)
+	sess.curRow, sess.curCol = sess.grid.curRow, sess.grid.curCol
+	sess.scrollBack = min(sess.scrollBack, len(sess.scrollback))
 	sshTermSyncLines(sess)
 }
 
@@ -125,7 +132,10 @@ func sshTermCaptureScrollLine(sess *sshSession, row int) {
 	if sess == nil || sess.grid == nil || sess.grid != sess.mainGrid {
 		return
 	}
-	text := sess.grid.rowText(sess.grid.top)
+	sshTermAppendHistory(sess, sess.grid.rowText(sess.grid.top))
+}
+
+func sshTermAppendHistory(sess *sshSession, text string) {
 	if strings.TrimSpace(text) == "" && len(sess.scrollback) == 0 {
 		return
 	}
@@ -307,7 +317,7 @@ func sshTermESCDispatch(sess *sshSession, ch byte) {
 
 // sshTermPrivateMode 处理私有模式（?1049/?47/?1047 备用屏幕、?25 光标、鼠标上报）。
 func sshTermPrivateMode(sess *sshSession, params string, final byte) {
-	if sess == nil || sess.grid == nil {
+	if sess == nil || sess.grid == nil || (final != 'h' && final != 'l') {
 		return
 	}
 	set := final == 'h'
@@ -382,16 +392,16 @@ func sshTermSyncLines(sess *sshSession) {
 }
 
 // sshTermViewRows 返回考虑滚动偏移后的可视行（网格行，可能含历史）。
-func sshTermViewRows(sess *sshSession) ([]termCellRow, int) {
+func sshTermViewRows(sess *sshSession, visibleRows int) ([]termCellRow, int) {
 	if sess == nil || sess.grid == nil {
 		return nil, 0
 	}
 	g := sess.grid
 	total := len(sess.scrollback) + g.rows
-	offset := min(max(0, sess.scrollBack), total-g.rows)
-	start := total - g.rows - offset
-	rows := make([]termCellRow, 0, g.rows)
-	for i := 0; i < g.rows; i++ {
+	offset := min(max(0, sess.scrollBack), max(0, total-visibleRows))
+	start := max(0, total-visibleRows-offset)
+	rows := make([]termCellRow, 0, visibleRows)
+	for i := 0; i < visibleRows; i++ {
 		abs := start + i
 		if abs < len(sess.scrollback) {
 			rows = append(rows, termCellRow{text: sess.scrollback[abs], history: true})
@@ -404,7 +414,7 @@ func sshTermViewRows(sess *sshSession) ([]termCellRow, int) {
 		}
 		rows = append(rows, termCellRow{cells: g.cells[gr], row: gr})
 	}
-	return rows, offset
+	return rows, start
 }
 
 // termCellRow 是可视行：历史行为纯文本，网格行为带颜色单元格。

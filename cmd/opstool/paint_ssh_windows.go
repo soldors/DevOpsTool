@@ -192,11 +192,12 @@ func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
 	v4SearchIcon(dc, iconR, c.Muted)
 	txt := d.app.ssh.hostFilter
 	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
-	// 空文本：绘制层稳定绘制浅灰占位词（不再单纯依赖 EM_SETCUEBANNER，双主题均可靠）。
-	if txt == "" {
-		p.textLeft(dc, textR, p.status, c.Text3, d.sidebarFilterCue(sidebarFilterSSH))
-	} else if !d.sidebarFilterEditActive(sidebarFilterSSH) {
-		p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, txt, textR.Right-textR.Left))
+	if !d.sidebarFilterEditActive(sidebarFilterSSH) {
+		if txt == "" {
+			p.textLeft(dc, textR, p.status, c.Text3, d.sidebarFilterCue(sidebarFilterSSH))
+		} else {
+			p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, txt, textR.Right-textR.Left))
+		}
 	}
 	if d.sidebarFilterEditActive(sidebarFilterSSH) {
 		// 非空文本由原生 EDIT 承担；右侧显示清空 ×。
@@ -247,15 +248,19 @@ func (d *nativeWindow) sshStatusBarSummary() (string, sshSessionStatus) {
 	if sess.status == sshAwaitTrust || (d.app.ssh.prompt.open && d.app.ssh.prompt.session == sess.id) {
 		return "待确认主机指纹", sshAwaitTrust
 	}
-	if sess.status == sshConnected {
+	if sess.status == sshConnecting || sess.status == sshConnected {
+		target := sess.title
 		if h := d.sshHostByID(sess.hostID); h != nil {
 			who := h.user
 			if who == "" {
 				who = "user"
 			}
-			return who + "@" + h.host + ":" + h.port + " · UTF-8", sess.status
+			target = who + "@" + h.host + ":" + h.port
 		}
-		return sess.title + " · UTF-8", sess.status
+		if sess.status == sshConnecting {
+			return "正在连接 " + target + "…", sess.status
+		}
+		return target + " · UTF-8", sess.status
 	}
 	return sshSessionLabel(sess) + " | 空闲", sess.status
 }
@@ -327,25 +332,38 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		return w
 	}
 	totalW := int32(0)
-	for _, sess := range s.sessions {
-		totalW += tabW(sess.title) + px(tabGap)
+	widths := make([]int32, len(s.sessions))
+	for i, sess := range s.sessions {
+		widths[i] = tabW(sess.title)
+		totalW += widths[i] + px(tabGap)
 	}
 	overflow := totalW > tabsRight-tx
 	ctrlW := px(30)*3 + px(8)
 	if overflow {
 		tabsRight -= ctrlW
 	}
-	if s.tabScroll < 0 {
+	available := max(0, tabsRight-tx)
+	s.tabScroll = min(max(0, s.tabScroll), max(0, len(s.sessions)-1))
+	if !overflow {
 		s.tabScroll = 0
 	}
-	if s.tabScroll > len(s.sessions)-1 {
-		s.tabScroll = max(0, len(s.sessions)-1)
+	if active := s.activeSession(); active != nil && (active.id != s.tabActiveID || available != s.tabWidth) {
+		s.tabActiveID, s.tabWidth = active.id, available
+		s.tabScroll = min(s.tabScroll, s.active)
+		used := min(widths[s.active], available)
+		for i := s.active - 1; i >= s.tabScroll; i-- {
+			used += min(widths[i], available) + px(tabGap)
+			if used > available {
+				s.tabScroll = i + 1
+				break
+			}
+		}
 	}
 	drawn := 0
 	for i := s.tabScroll; i < len(s.sessions); i++ {
 		sess := s.sessions[i]
-		w := tabW(sess.title)
-		if tx+w > tabsRight {
+		w := min(widths[i], available)
+		if w <= 0 || tx+w > tabsRight {
 			break // 严格不越过可视区右缘（更不允许画到 > 右侧）
 		}
 		drawn++
@@ -369,9 +387,16 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		// 关闭 ×：激活标签常显；非激活标签悬停时显示（对齐 SQL/API）。
 		if i == s.active || d.hoverIn(tr) {
 			cl := box(tr.Right-px(24), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(16), px(16))
-			p.stroke(dc, cl.Left+px(5), cl.Top+px(5), cl.Right-px(5), cl.Bottom-px(5), c.Muted)
-			p.stroke(dc, cl.Left+px(5), cl.Bottom-px(5), cl.Right-px(5), cl.Top+px(5), c.Muted)
-			d.hits.add(cl, act("ssh-sess-close", "", i), "关闭会话")
+			ink := c.Muted
+			if i == s.active {
+				ink = c.Text
+			}
+			if d.hoverIn(cl) {
+				p.roundRect(dc, cl, px(radiusControl), c.Hover)
+			}
+			aaLine(dc, cl.Left+px(4), cl.Top+px(4), cl.Right-px(4), cl.Bottom-px(4), ink, 1.3)
+			aaLine(dc, cl.Left+px(4), cl.Bottom-px(4), cl.Right-px(4), cl.Top+px(4), ink, 1.3)
+			d.hits.addFocus(cl, act("ssh-sess-close", "", i), "关闭会话")
 		}
 		tx = tr.Right + px(tabGap)
 	}
@@ -424,7 +449,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	conn := sess.status == sshConnected
 	busy := sess.status == sshConnecting || sess.status == sshAwaitTrust
 	// 重连：仅在已连接/失败时可用；断开态隐藏（突出主操作「连接」）。
-	if sess.status == sshConnected || sess.status == sshFailed {
+	if conn || busy || sess.status == sshFailed {
 		re := box(bx, tb.Top+px(8), sshToolWidth(d, dc, "重连"), px(28))
 		sshToolButton(d, dc, re, "重连", drawRefreshGlyph, !busy)
 		if !busy {
@@ -469,24 +494,21 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	if conn || s.downloadsOpen {
 		d.hits.addFocus(tc, act("taskcenter-toggle", "", 0), tcLabel)
 	}
-	term := box(content.Left, content.Top+px(44), content.Right-content.Left, content.Bottom-(content.Top+px(44)))
+	term := d.sshTerminalBody(r)
 	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
 	if s.downloadsOpen {
 		d.paintTaskCenter(dc, box(term.Left+px(12), term.Top+px(8), term.Right-term.Left-px(24), term.Bottom-term.Top-px(20)))
 		return
 	}
-	termRight := term.Right
 	if sess.sftpOpen {
-		drawW := d.sshSftpWidth(term)
-		sftpRect := box(term.Right-px(12)-drawW, term.Top+px(8), drawW, term.Bottom-term.Top-px(16))
+		sftpRect := d.sshSFTPRect(term)
 		// SFTP 面板左侧居中拖柄。
 		paneSash := box(sftpRect.Left-px(12), term.Top+px(8), px(12), term.Bottom-term.Top-px(16))
 		d.paintSQLSplitterHandle(dc, paneSash, d.ws(), true, d.explorerDragging && d.explorerResizeKind == "ssh-sftp")
 		d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
-		termRight = sftpRect.Left - px(12)
 		d.paintSFTP(dc, sftpRect)
 	}
-	d.paintTerminal(dc, box(term.Left+px(12), term.Top+px(8), termRight-term.Left-px(16), term.Bottom-term.Top-px(20)), sess)
+	d.paintTerminal(dc, d.sshTerminalViewport(term, sess), sess)
 }
 
 func sshToolWidth(d *nativeWindow, dc uintptr, label string) int32 {
@@ -549,6 +571,7 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 		c = newThemeAccent(false, d.app.theme.accent).color
 	}
 	font := d.sshTerminalFont()
+	d.app.ssh.termCaret = wapi.RECT{}
 	p.roundRect(dc, r, px(radiusPanel), c.Canvas)
 	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
 	// 未连接 / 已断开：统一展示引导卡片（可点击「重新连接」），避免空白画布。
@@ -559,27 +582,14 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 		d.paintSSHTermDisconnected(dc, r, sess, c, font)
 		return
 	}
-	lineH := px(prefs.SSHSize + 9)
-	textX := r.Left + px(14)
-	textW := r.Right - r.Left - px(28)
-	// 可视行容量：按等宽字体实测字符宽计算列数（软换行与 PTY 列宽共用同一真源）。
-	charW := textWidth(dc, font, "M")
-	if charW <= 0 {
-		charW = px(8)
-	}
-	cols := int(textW / charW)
-	if cols < 8 {
-		cols = 8
-	}
-	termTop := r.Top + px(10)
-	termBottom := r.Bottom - px(10) // 底部命令栏移除后，正文占满卡片主体
-	rows := int((termBottom - termTop) / lineH)
-	if rows < 1 {
-		rows = 1
-	}
-	d.app.ssh.termCols, d.app.ssh.termRows = cols, rows
-	d.app.ssh.termView = box(r.Left+px(8), termTop, r.Right-r.Left-px(16), termBottom-termTop)
-	d.hits.addFocus(d.app.ssh.termView, act("ssh-term-focus", "", 0), "终端（点击后直接输入）")
+	metrics := d.sshViewportMetrics(dc, r, font)
+	d.applySSHViewportSize(sess, metrics)
+	cols, rows := metrics.cols, metrics.rows
+	textX, termTop, charW, lineH := metrics.textX, metrics.textY, metrics.charW, metrics.lineH
+	textW, termBottom := int32(cols)*charW, termTop+int32(rows)*lineH
+	d.app.ssh.termMetrics = metrics
+	d.app.ssh.termView = box(textX, termTop, textW, termBottom-termTop)
+	d.hits.addFocus(r, act("ssh-term-focus", "", 0), "终端（点击后直接输入）")
 
 	// 2D 网格渲染：ANSI 颜色/属性 + Run 批量绘制 + 光标（备用屏/滚动区同源）。
 	if sess.grid != nil {

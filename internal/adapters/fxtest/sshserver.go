@@ -39,6 +39,8 @@ type SSHServer struct {
 	sftpGate       *sftpOutputGate
 	stallSFTP      atomic.Bool
 	sftpRequests   atomic.Int32
+	initialPTY     atomic.Uint64
+	currentPTY     atomic.Uint64
 	authCounter    *int32 // 认证回调计数（G65 阶段边界验证）
 
 	connsMu sync.Mutex
@@ -183,6 +185,16 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 	for req := range reqs {
 		switch req.Type {
 		case "pty-req":
+			var size struct {
+				Term                      string
+				Cols, Rows, Width, Height uint32
+				Modes                     string
+			}
+			if err := gossh.Unmarshal(req.Payload, &size); err == nil {
+				value := uint64(size.Cols)<<32 | uint64(size.Rows)
+				s.initialPTY.Store(value)
+				s.currentPTY.Store(value)
+			}
 			req.Reply(true, nil)
 		case "shell":
 			req.Reply(true, nil)
@@ -193,6 +205,10 @@ func (s *SSHServer) handleSession(newChan gossh.NewChannel) {
 			channel.Close()
 			return
 		case "window-change":
+			var size struct{ Cols, Rows, Width, Height uint32 }
+			if err := gossh.Unmarshal(req.Payload, &size); err == nil {
+				s.currentPTY.Store(uint64(size.Cols)<<32 | uint64(size.Rows))
+			}
 			req.Reply(true, nil)
 		case "keepalive@openssh.com":
 			req.Reply(true, nil)
@@ -276,6 +292,14 @@ func (s *SSHServer) SFTPRequests() int32 { return s.sftpRequests.Load() }
 func (s *SSHServer) SetSFTPRoot(dir string) { s.sftpRoot = dir }
 
 // ActiveSessions 返回当前活跃会话数（资源回收验证）。
+func (s *SSHServer) PTYSize(initial bool) (cols, rows int) {
+	value := s.currentPTY.Load()
+	if initial {
+		value = s.initialPTY.Load()
+	}
+	return int(value >> 32), int(uint32(value))
+}
+
 func (s *SSHServer) ActiveSessions() int32 { return atomic.LoadInt32(&s.activeSessions) }
 
 // Addr 返回 "127.0.0.1:port"。
