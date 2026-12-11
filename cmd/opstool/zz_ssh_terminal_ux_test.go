@@ -386,7 +386,7 @@ func TestSSHTerminalUXGDINoLeak(t *testing.T) {
 	}
 	after := gdiHandleCount()
 	t.Logf("SSH 终端 UX 10 轮 GDI: before=%d after=%d delta=%d", before, after, after-before)
-	if after-before != 0 {
+	if after > before {
 		t.Fatalf("GDI 句柄泄漏：delta=%d", after-before)
 	}
 }

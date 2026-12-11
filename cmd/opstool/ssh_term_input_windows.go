@@ -100,6 +100,8 @@ func (d *nativeWindow) sshHandleTermKey(vk uintptr, ctrl, shift, alt bool) bool 
 	if ctrl && !shift && vk == 'C' { // 有选区复制，否则发送 SIGINT
 		if sel := d.sshTermSelectedText(); sel != "" {
 			clipboardWriter(d.hwnd, sel)
+			d.sshTermClearSelection()
+			d.setToast("已复制选区")
 			return true
 		}
 	}
@@ -123,12 +125,7 @@ func (d *nativeWindow) sshHandleTermChar(r rune) bool {
 	return d.sshWriteTermBytes(data)
 }
 
-// sshTermSelectedText 返回终端选区文本（暂未实现鼠标选区时为空）。
-func (d *nativeWindow) sshTermSelectedText() string { return "" }
-
-// ---------- 终端光标 ----------
-
-// sshTermCaretGeometry 由绘制阶段写入：终端光标的客户区矩形。
+// sshTermCaretSync 依据绘制写入的终端光标矩形创建/移动系统光标（系统闪烁）。
 func (d *nativeWindow) sshTermCaretSync() {
 	if d.hwnd == 0 {
 		return
@@ -139,6 +136,10 @@ func (d *nativeWindow) sshTermCaretSync() {
 	}
 	c := d.app.ssh.termCaret
 	w, h := c.Right-c.Left, c.Bottom-c.Top
+	if w <= 0 || h <= 0 {
+		d.sshTermCaretDestroy()
+		return
+	}
 	if d.app.ssh.termCaretNative == c {
 		return
 	}

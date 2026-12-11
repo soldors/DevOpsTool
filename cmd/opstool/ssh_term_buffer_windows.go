@@ -32,7 +32,7 @@ func sshTermFeed(sess *sshSession, text string) {
 			if r < 0x20 || r == 0x7f {
 				continue
 			}
-			sshTermPutRune(sess, r)
+			sshTermPutRuneV(sess, r)
 		}
 	}
 }
@@ -67,6 +67,9 @@ func sshTermPutRune(sess *sshSession, r rune) {
 // 返回 true 表示已消费（其余 CSI 已在解析阶段被吞掉）。
 func sshTermApplyCSI(sess *sshSession, params string, final byte) {
 	if sess == nil {
+		return
+	}
+	if sshTermApplyCSIEx(sess, params, final) {
 		return
 	}
 	switch final {
@@ -191,7 +194,7 @@ func sshTermRowText(sess *sshSession, row int) string {
 	if sess == nil || row < 0 || row >= len(sess.lines) {
 		return ""
 	}
-	return sess.lines[row].value
+	return sshTermRenderRow([]rune(sess.lines[row].value))
 }
 
 // sshTermTailText 返回最后一行以 prefix 开头的完整文本（供测试断言回显连贯性）。
@@ -199,7 +202,7 @@ func sshTermLastLine(sess *sshSession) string {
 	if sess == nil || len(sess.lines) == 0 {
 		return ""
 	}
-	return sess.lines[len(sess.lines)-1].value
+	return sshTermRenderRow([]rune(sess.lines[len(sess.lines)-1].value))
 }
 
 // sshTermSoftWrap 把一行按可视列数切成多段（不添加省略号，保证内容完整）。
@@ -207,16 +210,24 @@ func sshTermSoftWrap(text string, cols int) []string {
 	if cols <= 0 {
 		return []string{text}
 	}
-	runes := []rune(text)
-	if len(runes) <= cols {
+	if sshTermTextWidth(text) <= cols {
 		return []string{text}
 	}
 	var out []string
-	for len(runes) > cols {
-		out = append(out, string(runes[:cols]))
-		runes = runes[cols:]
+	var cur []rune
+	width := 0
+	for _, r := range text {
+		w := sshTermRuneWidth(r)
+		if width > 0 && width+w > cols {
+			out = append(out, string(cur))
+			cur, width = nil, 0
+		}
+		cur = append(cur, r)
+		width += w
 	}
-	out = append(out, string(runes))
+	if len(cur) > 0 {
+		out = append(out, string(cur))
+	}
 	return out
 }
 

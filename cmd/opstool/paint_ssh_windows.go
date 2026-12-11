@@ -564,7 +564,7 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	// 软换行后的可视行（不省略号截断；长行按列折行完整展示）。
 	var vis []sshLine
 	for _, ln := range sess.lines {
-		for _, seg := range sshTermSoftWrap(ln.value, cols) {
+		for _, seg := range sshTermSoftWrap(sshTermRenderRow([]rune(ln.value)), cols) {
 			vis = append(vis, sshLine{seg, ln.tone})
 		}
 	}

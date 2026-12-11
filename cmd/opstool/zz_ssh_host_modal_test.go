@@ -253,7 +253,8 @@ func TestSSHHostModalGDINoLeak10Rounds(t *testing.T) {
 	}
 	after := gdiHandleCount()
 	t.Logf("SSH 主机弹窗 10 轮 GDI: before=%d after=%d delta=%d", before, after, after-before)
-	if after-before != 0 {
+	// 只断言「不增长」：负增量表示其它用例的 GDI 资源在本窗口内被回收，不是泄漏。
+	if after > before {
 		t.Fatalf("GDI 句柄泄漏：before=%d after=%d delta=%d", before, after, after-before)
 	}
 }
