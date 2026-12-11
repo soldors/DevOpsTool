@@ -534,8 +534,19 @@ func (d *nativeWindow) openSSHSessionTabMenu(x, y int32) bool {
 // sshSessionTabItems 返回会话标签右键菜单项。
 func (d *nativeWindow) sshSessionTabItems() []toolPopupItem {
 	return []toolPopupItem{
+		{title: "复制会话", sub: "同主机再开一个独立终端", value: "duplicate"},
+		{separator: true},
 		{title: "关闭当前标签", value: "close"},
 		{title: "关闭其他标签", value: "close-others"},
 		{title: "关闭全部标签", value: "close-all"},
 	}
+}
+
+// sshDuplicateSession 按某会话标签的归属主机再新建一个独立会话并自动连接。
+func (d *nativeWindow) sshDuplicateSession(index int) {
+	s := &d.app.ssh
+	if index < 0 || index >= len(s.sessions) {
+		return
+	}
+	d.sshOpenHostSession(s.sessions[index].hostID)
 }

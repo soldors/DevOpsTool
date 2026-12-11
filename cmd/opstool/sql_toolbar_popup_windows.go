@@ -477,6 +477,20 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		d.setAPIRequestTimeout(sec)
 		return
 	}
+	// 会话标签右键菜单：关闭当前/其他/全部，或复制会话。
+	if kind == "ssh-sess-ctx" {
+		switch item.value {
+		case "duplicate":
+			d.sshDuplicateSession(d.sshTabCtx)
+		case "close":
+			d.closeSSHSession(d.sshTabCtx)
+		case "close-others":
+			d.closeSSHOtherSessions(d.sshTabCtx)
+		case "close-all":
+			d.closeSSHAllSessions()
+		}
+		return
+	}
 	s := d.app.currentSession()
 	if s == nil {
 		return

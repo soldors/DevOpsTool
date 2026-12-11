@@ -38,8 +38,23 @@ func keyDownAsync(vk uintptr) bool {
 	state, _, _ := getKeyState.Call(vk)
 	return state&0x8000 != 0
 }
-func ctrlDown() bool  { return keyDownAsync(uintptr(vkControlKey)) }
-func shiftDown() bool { return keyDownAsync(uintptr(vkShiftKey)) }
+
+// 测试注入：非空时覆盖实际按键状态（生产环境为 nil）。
+var ctrlDownOverride, shiftDownOverride *bool
+
+func ctrlDown() bool {
+	if ctrlDownOverride != nil {
+		return *ctrlDownOverride
+	}
+	return keyDownAsync(uintptr(vkControlKey))
+}
+
+func shiftDown() bool {
+	if shiftDownOverride != nil {
+		return *shiftDownOverride
+	}
+	return keyDownAsync(uintptr(vkShiftKey))
+}
 
 func (d *nativeWindow) executionDialect(s *session) string {
 	if s == nil {

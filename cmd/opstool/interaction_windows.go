@@ -793,6 +793,15 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
 		return true
 	}
+	// Ctrl+Shift+Enter：在选中主机上强制新建独立会话（多开）。
+	if d.app.module == moduleSSH && ctrlDown() && shiftDown() && wParam == vkReturn &&
+		!d.modal.open && !d.app.ssh.hostForm.open {
+		s := &d.app.ssh
+		if s.hostSel >= 0 && s.hostSel < len(s.hosts) {
+			d.sshOpenHostSession(s.hosts[s.hostSel].id)
+			return true
+		}
+	}
 	if d.sshSidebarKey(wParam, ctrlDown(), shiftDown(), keyDownAsync(0x12)) {
 		return true
 	}

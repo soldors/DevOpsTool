@@ -37,13 +37,14 @@ func (d *nativeWindow) sshHostMenu(host *sshHost) (string, []explorerMenuEntry) 
 	return host.name + " · SSH (" + auth + ")", []explorerMenuEntry{
 		sshMenuSection("连接"),
 		{label: "连接终端", kind: "connect", shortcut: "Enter", icon: menuIconPlay},
+		{label: "+ 新建会话", kind: "new-session", shortcut: "Ctrl+Shift+Enter", icon: menuIconPlus},
 		{label: "测试连接", kind: "probe", icon: menuIconRefresh},
 		{label: "编辑主机...", kind: "edit", icon: menuIconEdit},
 		{label: "复制 SSH 命令", kind: "copy", icon: menuIconCopy},
 		{sep: true},
 		sshMenuSection("会话与工具"),
 		{label: "SFTP 文件传输", kind: "sftp", icon: menuIconFolder},
-		{label: "创建副本", kind: "duplicate", icon: menuIconCopy},
+		{label: "复制主机配置", kind: "duplicate", icon: menuIconCopy},
 		{label: "查看主机指纹", kind: "fingerprint", icon: menuIconInfo},
 		{sep: true},
 		sshMenuSection("管理"),
@@ -139,7 +140,11 @@ func (d *nativeWindow) handleSSHHostMenu(id, choice string) {
 	case "refresh":
 		d.refreshSSHHosts()
 	case "disconnect":
+		// 断开该主机名下全部活跃会话（其余主机不受影响）。
 		for _, sess := range d.app.ssh.sessions {
+			if sess.hostID != id {
+				continue
+			}
 			if sess.status == sshConnected || sess.status == sshConnecting || sess.status == sshAwaitTrust || sess.autoReconnectCancel != nil {
 				d.disconnectSSH(sess)
 			}
@@ -152,6 +157,9 @@ func (d *nativeWindow) handleSSHHostMenu(id, choice string) {
 	switch choice {
 	case "connect":
 		d.sshConnectOrActivate(id)
+	case "new-session":
+		// 强制新建独立会话并立即连接（不受已有会话影响）。
+		d.sshOpenHostSession(id)
 	case "probe":
 		d.probeSSHHost(id)
 	case "edit":
