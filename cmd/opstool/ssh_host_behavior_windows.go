@@ -42,31 +42,43 @@ func (d *nativeWindow) onSSHHostDoubleClick(x, y int32) bool {
 		return false
 	}
 	switch hit.action.kind {
-	case "ssh-host-open", "ssh-host-probe":
-		// 小按钮已经在第一次抬起时执行。
+	case "ssh-host-more", "ssh-snippet", "ssh-recent":
+		return true // First release already handled the action.
+	case "ssh-history":
+		d.sshOpenRecent(hit.action.a)
 		return true
 	case "ssh-host":
-		if d.sshHostByID(hit.action.a) == nil {
-			return true
-		}
-		d.app.ssh.downloadsOpen = false
-		sess := d.sshActivateHostSession(hit.action.a)
-		switch {
-		case sess == nil:
-			d.sshOpenHostSession(hit.action.a)
-		case sess.status == sshConnected:
-			d.sshTermFocusViewport(sess)
-		case sess.status != sshConnecting && sess.status != sshAwaitTrust:
-			d.reconnectSSH()
-		}
+		d.sshConnectOrActivate(hit.action.a)
 		return true
 	default:
 		return false
 	}
 }
 
+func (d *nativeWindow) sshConnectOrActivate(hostID string) {
+	if d.sshHostByID(hostID) == nil {
+		return
+	}
+	d.app.ssh.downloadsOpen = false
+	sess := d.sshActivateHostSession(hostID)
+	switch {
+	case sess == nil:
+		d.sshOpenHostSession(hostID)
+	case sess.status == sshConnected:
+		d.sshTermFocusViewport(sess)
+	case sess.status != sshConnecting && sess.status != sshAwaitTrust:
+		d.reconnectSSH()
+	}
+}
+
 // sshOpenHostSession 新建会话并立即连接。
 func (d *nativeWindow) sshOpenHostSession(hostID string) {
+	if idx := d.sshHostIndexByID(hostID); idx >= 0 {
+		d.app.ssh.hostSel = idx
+	} else {
+		return
+	}
+	d.app.ssh.downloadsOpen = false
 	d.newSSHSession(hostID)
 	if sess := d.app.ssh.activeSession(); sess != nil {
 		sess.status = sshIdle

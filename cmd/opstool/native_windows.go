@@ -169,7 +169,6 @@ type nativeWindow struct {
 	sshOutputDirty bool
 	sshCursorTimer *time.Timer // SSH 终端自绘光标闪烁定时器
 	sshTabCtx      int         // 会话标签右键目标下标
-	sshCtxHostID   string      // SSH 主机行右键目标
 
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
@@ -972,6 +971,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case 0x0111: // WM_COMMAND
 		if uint16(wParam>>16) == 0x0300 && lParam != 0 &&
 			(lParam == d.sidebarFilter.sshHwnd || lParam == d.sidebarFilter.apiHwnd) {
+			if lParam == d.sidebarFilter.sshHwnd {
+				d.applySidebarFilter(sidebarFilterSSH, nativeEditText(lParam))
+			}
 			invalidateRect.Call(lParam, 0, 1) // EN_CHANGE also arrives on IME and programmatic edits.
 			return 0
 		}

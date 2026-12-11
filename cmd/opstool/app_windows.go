@@ -922,6 +922,7 @@ type sshState struct {
 	sideW int32
 	sftpW int32
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
+	sidebar      sshSidebarState
 	hostFilter   string
 	filterRect   wapi.RECT // 「筛选主机名 / 地址 / 端口」外壳矩形
 	termFocus    int       // 终端直连焦点（会话 id；0 = 未聚焦）

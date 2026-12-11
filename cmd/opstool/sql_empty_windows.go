@@ -147,35 +147,18 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 		if a := d.app.assetFor(d.explorerSelectedNode.ConnID); a != nil {
 			dot = rgb(0x16, 0xA3, 0x4A)
 		}
-		pillW := px(12) + px(7) + textWidth(dc, p.status, target) + px(12)
-		pill := box(cx-pillW/2, y, pillW, px(24))
-		aaFillRoundRect(dc, p, pill, px(12), pal.Surface2)
-		aaStrokeRoundRect(dc, p, pill, px(12), pal.Border, 1)
-		aaCircleFill(dc, pill.Left+px(12), pill.Top+px(12), px(3), dot)
-		p.textLeft(dc, box(pill.Left+px(19), pill.Top, pillW-px(26), px(24)), p.status, pal.Text2, target)
+		d.paintEmptyTargetPill(dc, cx, y, card.Right-card.Left, target, dot)
 		y += px(24)
 	}
 
 	// 快捷键速查
 	if showShortcuts {
-		y += px(24)
-		p.hLine(dc, cx-contentW/2, y, contentW, pal.Border)
-		y += px(1 + 16)
-		rows := [][2]string{
+		y = d.paintEmptyShortcutRows(dc, left, y, contentW, [][2]string{
 			{"新建查询", "Ctrl + N"},
 			{"执行 SQL", "F5 / Ctrl + Enter"},
 			{"切换左侧栏", "Ctrl + B"},
 			{"切换详情侧栏", "Ctrl + Shift + B"},
-		}
-		for _, row := range rows {
-			p.textLeft(dc, box(left, y, contentW-px(140), px(26)), p.body, pal.Text2, row[0])
-			capW := textWidth(dc, p.tableMono, row[1]) + px(14)
-			cap := box(left+contentW-capW, y+px(3), capW, px(20))
-			aaFillRoundRect(dc, p, cap, px(4), pal.Surface2)
-			aaStrokeRoundRect(dc, p, cap, px(4), pal.Border, 1)
-			p.textCenter(dc, cap, p.tableMono, pal.Text2, row[1])
-			y += px(26)
-		}
+		})
 	}
 
 	// 最近片段
@@ -195,6 +178,33 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 			y += px(30)
 		}
 	}
+}
+
+func (d *nativeWindow) paintEmptyTargetPill(dc uintptr, cx, y, maxWidth int32, target string, dot uint32) {
+	p, pal, px := d.painter, d.ws(), d.px
+	pillW := min(maxWidth, px(31)+textWidth(dc, p.status, target))
+	pill := box(cx-pillW/2, y, pillW, px(24))
+	aaFillRoundRect(dc, p, pill, px(12), pal.Surface2)
+	aaStrokeRoundRect(dc, p, pill, px(12), pal.Border, 1)
+	aaCircleFill(dc, pill.Left+px(12), pill.Top+px(12), px(3), dot)
+	p.textLeft(dc, box(pill.Left+px(19), pill.Top, pillW-px(26), px(24)), p.status, pal.Text2, target)
+}
+
+func (d *nativeWindow) paintEmptyShortcutRows(dc uintptr, left, y, width int32, rows [][2]string) int32 {
+	p, pal, px := d.painter, d.ws(), d.px
+	y += px(24)
+	p.hLine(dc, left, y, width, pal.Border)
+	y += px(1 + 16)
+	for _, row := range rows {
+		capW := min(width, textWidth(dc, p.tableMono, row[1])+px(14))
+		p.textLeft(dc, box(left, y, max(0, width-max(px(140), capW+px(8))), px(26)), p.body, pal.Text2, row[0])
+		cap := box(left+width-capW, y+px(3), capW, px(20))
+		aaFillRoundRect(dc, p, cap, px(4), pal.Surface2)
+		aaStrokeRoundRect(dc, p, cap, px(4), pal.Border, 1)
+		p.textCenter(dc, cap, p.tableMono, pal.Text2, row[1])
+		y += px(26)
+	}
+	return y
 }
 
 // openEmptySnippet 在空态点击片段：新建标签并填入内容。

@@ -37,10 +37,12 @@ type sidebarFilterState struct {
 	apiRect wapi.RECT
 	sshRect wapi.RECT
 	// 当前占位提示（页签切换后需要更新 cue banner）。
-	apiCue   string
-	sshCue   string
-	apiShown bool
-	sshShown bool
+	apiCue        string
+	sshCue        string
+	apiShown      bool
+	sshShown      bool
+	sshBrush      uintptr
+	sshBrushColor uint32
 }
 
 // sidebarFilterEdit 返回某侧栏对应的原生 EDIT 句柄（可能为 0）。
@@ -89,7 +91,14 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 // sidebarFilterCue 返回当前页签对应的占位提示。
 func (d *nativeWindow) sidebarFilterCue(kind string) string {
 	if kind == sidebarFilterSSH {
-		return "筛选主机名 / 地址 / 端口"
+		switch d.app.ssh.sidebar.tab {
+		case sshSidebarSnippets:
+			return "筛选命令片段..."
+		case sshSidebarHistory:
+			return "筛选连接历史..."
+		default:
+			return "筛选主机名 / 地址 / 端口"
+		}
 	}
 	switch d.app.api.sidebarTab {
 	case 1:
@@ -103,7 +112,11 @@ func (d *nativeWindow) sidebarFilterCue(kind string) string {
 // sidebarFilterKeyword 返回当前生效的过滤词。
 func (d *nativeWindow) sidebarFilterKeyword(kind string) string {
 	if kind == sidebarFilterSSH {
-		return d.app.ssh.hostFilter
+		s := &d.app.ssh
+		if s.sidebar.tab == sshSidebarHosts {
+			return s.hostFilter
+		}
+		return s.sidebar.filters[s.sidebar.tab]
 	}
 	return d.app.api.sidebarSearch
 }
@@ -111,11 +124,16 @@ func (d *nativeWindow) sidebarFilterKeyword(kind string) string {
 // applySidebarFilter 由原生 EDIT 内容驱动过滤（实时）。
 func (d *nativeWindow) applySidebarFilter(kind, text string) {
 	if kind == sidebarFilterSSH {
-		if d.app.ssh.hostFilter == text {
+		s := &d.app.ssh
+		if d.sidebarFilterKeyword(kind) == text {
 			return
 		}
-		d.app.ssh.hostFilter = text
-		d.app.ssh.hostScroll = 0
+		if s.sidebar.tab == sshSidebarHosts {
+			s.hostFilter = text
+		} else {
+			s.sidebar.filters[s.sidebar.tab] = text
+		}
+		s.hostScroll = 0
 		d.invalidate()
 		return
 	}
@@ -155,9 +173,9 @@ func (d *nativeWindow) syncSidebarFilterEdits() {
 		return
 	}
 	// 模态弹窗/认证弹窗打开时隐藏，避免穿透叠字。
-	blocked := d.modal.open || d.app.api.authModal
+	blocked := d.modal.open || d.confirm.open || d.app.api.authModal
 	apiShow := !blocked && d.app.module == moduleAPI
-	sshShow := !blocked && d.app.module == moduleSSH
+	sshShow := !blocked && !d.explorerCollapsed && d.app.module == moduleSSH
 	d.syncSidebarFilterEdit(sidebarFilterAPI, apiShow)
 	d.syncSidebarFilterEdit(sidebarFilterSSH, sshShow)
 }
@@ -186,6 +204,10 @@ func (d *nativeWindow) syncSidebarFilterEdit(kind string, show bool) {
 	inner := d.flatSingleLineRect(
 		box(field.Left+padL, field.Top, max(0, field.Right-field.Left-padL-padR), field.Bottom-field.Top),
 		flatEditUI, 0)
+	if kind == sidebarFilterSSH {
+		// flatSingleLineRect adds form padding. The search icon already provides it.
+		inner.Left, inner.Right = field.Left+padL, field.Right-padR
+	}
 	if inner.Right <= inner.Left || inner.Bottom <= inner.Top {
 		showWindowNative.Call(h, 0)
 		return
@@ -255,21 +277,34 @@ func (d *nativeWindow) sidebarFilterEditBrush(dc, edit uintptr) uintptr {
 	if edit == 0 {
 		return 0
 	}
-	c := d.painter.col()
-	background, foreground := c.Raised, c.Text
-	switch edit {
-	case d.sidebarFilter.apiHwnd:
-		pal := d.v4Panel()
-		background, foreground = pal.Surface3, pal.Text
-	case d.sidebarFilter.sshHwnd:
-	default:
+	if edit != d.sidebarFilter.apiHwnd && edit != d.sidebarFilter.sshHwnd {
 		return 0
 	}
+	pal := d.v4Panel()
+	background, foreground := pal.Surface3, pal.Text
 	setTextColor.Call(dc, colorRef(foreground))
 	gdiSetBkColor.Call(dc, colorRef(background))
+	if edit == d.sidebarFilter.sshHwnd {
+		f := &d.sidebarFilter
+		if f.sshBrush == 0 || f.sshBrushColor != background {
+			d.releaseSSHSearchBrush()
+			f.sshBrush, _, _ = gdiCreateSolidBr.Call(colorRef(background))
+			f.sshBrushColor = background
+		}
+		if f.sshBrush != 0 {
+			return f.sshBrush
+		}
+	}
 	brush, _, _ := getStockObject.Call(18) // DC_BRUSH
 	setBrushColor.Call(dc, colorRef(background))
 	return brush
+}
+
+func (d *nativeWindow) releaseSSHSearchBrush() {
+	if brush := d.sidebarFilter.sshBrush; brush != 0 {
+		deleteObject.Call(brush)
+		d.sidebarFilter.sshBrush = 0
+	}
 }
 
 func (d *nativeWindow) paintSidebarFilterCue(dc, edit uintptr, kind string) {
@@ -280,9 +315,15 @@ func (d *nativeWindow) paintSidebarFilterCue(dc, edit uintptr, kind string) {
 	if !wapi.GetClientRect(edit, &client) {
 		return
 	}
+	ink := d.painter.col().Text3
+	if kind == sidebarFilterSSH {
+		pal := d.v4Panel()
+		d.painter.fillRect(dc, client, pal.Surface3)
+		ink = pal.Text3
+	}
 	client.Left += d.px(2)
 	client.Right -= d.px(2)
-	d.painter.textLeft(dc, client, flatEditBoundFont(edit), d.painter.col().Text3, d.sidebarFilterCue(kind))
+	d.painter.textLeft(dc, client, flatEditBoundFont(edit), ink, d.sidebarFilterCue(kind))
 }
 
 // sidebarFilterEditSubclass 处理子控件绘制、实时输入、Esc 清空与 Enter 退出。
@@ -297,10 +338,38 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 	}
 	if msg == 0x0082 { // WM_NCDESTROY
 		sidebarFilterOwners.Delete(hwnd)
+		if d != nil && kind == sidebarFilterSSH {
+			d.releaseSSHSearchBrush()
+			d.sidebarFilter.sshHwnd = 0
+			d.sidebarFilter.sshRect = wapi.RECT{}
+		}
 	}
 	if d != nil {
 		switch msg {
+		case 0x0008: // WM_KILLFOCUS
+			if kind == sidebarFilterSSH && d.textTargetKind == "ssh-host-filter" {
+				d.textTargetKind = ""
+				d.invalidate()
+			}
+		case 0x0007: // WM_SETFOCUS
+			if kind == sidebarFilterSSH {
+				d.textTargetKind = "ssh-host-filter"
+				d.sshTermBlurViewport()
+				d.invalidate()
+			}
 		case uintptr(wapi.WM_PAINT), 0x0318: // WM_PRINTCLIENT uses the caller's DC.
+			if kind == sidebarFilterSSH && msg == 0x0318 && wParam != 0 {
+				if wapi.GetWindowTextLengthW(hwnd) == 0 {
+					d.paintSidebarFilterCue(wParam, hwnd, kind)
+					return 0
+				}
+				var client wapi.RECT
+				if wapi.GetClientRect(hwnd, &client) {
+					d.painter.fillRect(wParam, client, d.v4Panel().Surface3)
+				}
+				ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+				return ret
+			}
 			ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 			if wapi.GetWindowTextLengthW(hwnd) == 0 {
 				if msg == uintptr(wapi.WM_PAINT) {
@@ -331,6 +400,11 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 	}
 	if d != nil && msg == 0x0100 { // WM_KEYDOWN
 		switch wParam {
+		case 'B':
+			if kind == sidebarFilterSSH && ctrlDown() && !shiftDown() && !keyDownAsync(0x12) {
+				d.toggleSSHSidebar()
+				return 0
+			}
 		case vkEscape: // Esc：清空并恢复完整列表
 			d.clearSidebarFilter(kind)
 			return 0

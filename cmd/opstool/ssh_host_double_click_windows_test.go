@@ -63,9 +63,9 @@ func TestSSHHostRowDoubleClickOpensSession(t *testing.T) {
 		t.Fatal("double click should reveal and focus the existing terminal")
 	}
 
-	probePoint := hostPoint("ssh-host-probe")
-	hit, ok := d.hits.at(msgX(probePoint), msgY(probePoint))
-	if !ok || hit.action.kind != "ssh-host-probe" {
-		t.Fatal("the host row must not cover the Test Connection button")
+	morePoint := hostPoint("ssh-host-more")
+	hit, ok := d.hits.at(msgX(morePoint), msgY(morePoint))
+	if !ok || hit.action.kind != "ssh-host-more" {
+		t.Fatal("the host row must not cover the More menu button")
 	}
 }

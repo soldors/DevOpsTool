@@ -194,6 +194,31 @@ func (s *Store) Put(ref core.CredentialRef, kind Kind, fields map[string]string)
 	return nil
 }
 
+// Copy saves an independent reference to the same protected fields.
+func (s *Store) Copy(source, target core.CredentialRef) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entry, ok := s.entries[source]
+	if !ok {
+		return core.NewError(core.ErrNotFound, "credentials.copy", "凭据引用不存在", nil)
+	}
+	if _, exists := s.entries[target]; exists || strings.TrimSpace(string(target)) == "" {
+		return core.NewError(core.ErrInvalid, "credentials.copy", "目标凭据引用无效或已存在", nil)
+	}
+	entry.Ref = target
+	entry.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+	entry.Blob = append([]byte(nil), entry.Blob...)
+	entry.FieldNames = append([]string(nil), entry.FieldNames...)
+	next := cloneMap(s.entries)
+	next[target] = entry
+	if err := s.writeAll(next); err != nil {
+		s.entries = cloneMap(s.persisted)
+		return err
+	}
+	s.entries = next
+	return nil
+}
+
 // Delete 移除一条凭据。
 func (s *Store) Delete(ref core.CredentialRef) error {
 	s.mu.Lock()

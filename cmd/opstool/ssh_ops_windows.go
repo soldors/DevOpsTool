@@ -103,6 +103,7 @@ func (d *nativeWindow) connectSSH(sess *sshSession) {
 // completeMockConnect 模拟连接完成。
 func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 	gen := sess.gen
+	hostSnapshot := *host
 	go func() {
 		time.Sleep(400 * time.Millisecond)
 		d.postToUI(func() {
@@ -111,7 +112,8 @@ func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 				return // 旧代次丢弃
 			}
 			cur.status = sshConnected
-			cur.lines = append(cur.lines, sshLine{fmt.Sprintf("已连接 %s@%s:%s（%s）。", host.user, host.host, host.port, sshAlg(host)), "good"})
+			d.sshConnectionReady(cur, hostSnapshot)
+			cur.lines = append(cur.lines, sshLine{fmt.Sprintf("已连接 %s（%s）。", sshDisplayAddress(hostSnapshot), sshAlg(&hostSnapshot)), "good"})
 			if d.textTargetKind != "ssh-host-filter" {
 				d.sshTermFocusViewport(cur)
 			}

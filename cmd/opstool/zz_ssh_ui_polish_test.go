@@ -115,8 +115,8 @@ func TestSSHUIPolish(t *testing.T) {
 		d.hits.reset()
 		d.paintSSH(0, area)
 		hits := nightHits(d)
-		if len(hits["ssh-host-new-top"]) != 1 {
-			t.Fatalf("top new-host action=%d", len(hits["ssh-host-new-top"]))
+		if len(hits["ssh-host-empty-new"]) != 1 || len(hits["ssh-host-new-top"]) != 0 {
+			t.Fatalf("empty new-host action=%d, top action=%d", len(hits["ssh-host-empty-new"]), len(hits["ssh-host-new-top"]))
 		}
 		if text, _ := d.sshStatusBarSummary(); text == "" || !strings.Contains(text, "未连接") {
 			t.Fatalf("idle status=%q", text)
@@ -124,6 +124,11 @@ func TestSSHUIPolish(t *testing.T) {
 		// 连接态展示 user@host:port · UTF-8。
 		d.app.ssh.sessions = []*sshSession{{id: 1, hostID: "h1", title: "worker", status: sshConnected, gen: 1}}
 		d.app.ssh.active = 0
+		d.hits.reset()
+		d.paintSSH(0, area)
+		if len(nightHits(d)["ssh-host-new-top"]) != 1 {
+			t.Fatal("an open session must restore the top new-host action")
+		}
 		text, status := d.sshStatusBarSummary()
 		if status != sshConnected || !strings.Contains(text, "ops@10.0.0.1:22") || !strings.Contains(text, "UTF-8") {
 			t.Fatalf("connected status=%q/%v", text, status)
@@ -169,9 +174,8 @@ func TestSSHUIPolish(t *testing.T) {
 			if d.ws().Dark != dark {
 				t.Fatalf("dark=%v palette=%v", dark, d.ws().Dark)
 			}
-			// 主机行新增悬停「▶ 连接」快捷命中，故只要求存在主机命中与顶栏新建入口。
-			if len(nightHits(d)["ssh-host"]) < 1 || len(nightHits(d)["ssh-host-new-top"]) != 1 {
-				t.Fatalf("dark=%v missing host/top action", dark)
+			if len(nightHits(d)["ssh-host"]) < 1 || len(nightHits(d)["ssh-host-empty-new"]) != 1 {
+				t.Fatalf("dark=%v missing host/empty action", dark)
 			}
 			_, main := d.sshCards(area)
 			if main.Left <= area.Left || main.Right >= area.Right || main.Top <= area.Top || main.Bottom >= area.Bottom {

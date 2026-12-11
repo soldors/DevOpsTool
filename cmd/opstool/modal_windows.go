@@ -32,6 +32,7 @@ const (
 	modalScopeFilter
 	modalSSHHost
 	modalHostKey
+	modalSSHSnippet
 )
 
 // editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
@@ -43,6 +44,8 @@ type modalDialog struct {
 	hwnd          uintptr
 	backdrop      uintptr
 	edit          uintptr
+	snippetEdit   uintptr
+	snippetRect   wapi.RECT
 	editRect      wapi.RECT
 	editFocused   bool
 	width, height int32
@@ -431,7 +434,17 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value))))
 		wapi.SendMessageW(edit, 0x00B1, 0, ^uintptr(0))
 	}
+	var snippetEdit uintptr
+	var snippetRect wapi.RECT
+	if kind == modalSSHSnippet {
+		snippetRect = box(d.px(24), editRect.Bottom+d.px(32), width-d.px(48), d.px(134))
+		snippetEdit = d.createFlatEdit(hwnd, xcc.WS_(0x00201044), flatEditCode) // WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE | ES_AUTOHSCROLL
+		d.layoutFlatMultiLineEdit(snippetEdit, snippetRect)
+		wapi.SendMessageW(snippetEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(strings.ReplaceAll(preview, "\n", "\r\n")))))
+		preview = ""
+	}
 	d.modal = modalDialog{hwnd: hwnd, backdrop: backdrop, edit: edit, editRect: editRect,
+		snippetEdit: snippetEdit, snippetRect: snippetRect,
 		width: width, height: height, open: true, kind: kind, title: title, subtitle: subtitle,
 		checkLabel: checkLabel, checked: checked, preview: preview, require: require, okLabel: okLabel, onOK: onOK,
 		pressed: -1, hover: -1}
@@ -460,6 +473,9 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		}
 	})
 	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, true)
+	if snippetEdit != 0 {
+		editSubclass.Call(snippetEdit, syscall.NewCallback(modalEditProc), 1, hwnd)
+	}
 	if edit != 0 {
 		editSubclass.Call(edit, syscall.NewCallback(modalEditProc), 1, hwnd)
 		showWindowNative.Call(edit, 5)
@@ -634,7 +650,13 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 	p.textLeft(dc, box(pill.Left+px(10), pill.Top, pill.Right-pill.Left-px(20), pill.Bottom-pill.Top), p.status, pal.Text2, m.subtitle)
 
 	d.paintFlatEdit(dc, m.editRect, pal)
-	p.textLeft(dc, box(px(24), m.editRect.Top-px(20), r.Right-px(48), px(18)), p.status, pal.Text2, "对象名称")
+	fieldLabel := "对象名称"
+	if m.kind == modalSSHSnippet {
+		fieldLabel = "片段名称"
+		d.paintFlatEdit(dc, m.snippetRect, pal)
+		p.textLeft(dc, box(px(24), m.snippetRect.Top-px(20), r.Right-px(48), px(18)), p.status, pal.Text2, "Shell 命令")
+	}
+	p.textLeft(dc, box(px(24), m.editRect.Top-px(20), r.Right-px(48), px(18)), p.status, pal.Text2, fieldLabel)
 	nameErr := ""
 	if m.validateIdent {
 		nameErr = modalIdentError(d.modalValue())
@@ -814,7 +836,7 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			// 原生 EDIT 背景必须与 FlatRoundedEdit 外壳底色一致，否则出现
 			// "白底白框"的隐形输入框。
 			gdiSetBkColor.Call(wParam, colorRef(d.modalFieldFill()))
-			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate {
+			if d.modal.kind == modalConn || d.modal.kind == modalProcDebug || d.modal.kind == modalSafeUpdate || d.modal.kind == modalSSHSnippet {
 				return d.modalFieldBrush()
 			}
 			return d.modalEditBrush()
@@ -1251,6 +1273,24 @@ func modalProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 }
 
 func modalEditProc(hwnd, msg, wParam, lParam, id, ref uintptr) uintptr {
+	if msg == 0x0100 { // WM_KEYDOWN
+		if owner, ok := modalOwners.Load(ref); ok {
+			if d := owner.(*nativeWindow); d.modal.kind == modalSSHSnippet {
+				if wParam == vkTabKey {
+					focus := d.modal.snippetEdit
+					if hwnd == focus {
+						focus = d.modal.edit
+					}
+					wapi.SetFocus(focus)
+					return 0
+				}
+				if wParam == vkReturn && hwnd == d.modal.snippetEdit && !ctrlDown() {
+					ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+					return ret
+				}
+			}
+		}
+	}
 	if msg == 0x0007 || msg == 0x0008 { // WM_SETFOCUS / WM_KILLFOCUS
 		if d, ok := modalOwners.Load(ref); ok {
 			if nw, _ := d.(*nativeWindow); nw != nil {

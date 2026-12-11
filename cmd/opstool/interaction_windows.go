@@ -694,13 +694,9 @@ func (d *nativeWindow) onMouseWheel(wParam uintptr) {
 		return
 	}
 	delta := int16(wParam >> 16)
-	// 阶段三：SSH 主机侧栏滚轮滚动（指针在侧栏内）。
-	if d.app.module == moduleSSH && d.windowHover.active && !d.app.ssh.downloadsOpen &&
-		d.windowHover.x < d.layout.workArea.Left+int32(d.sshSidebarWidth(d.layout.workArea)) {
-		step := -int32(delta) / 120 * d.px(sshHostRowH)
-		if step == 0 {
-			step = -1
-		}
+	if d.app.module == moduleSSH && d.windowHover.active &&
+		inside(d.app.ssh.sidebar.view, d.windowHover.x, d.windowHover.y) {
+		step := -int32(delta) * d.px(sshHostRowH) / 120
 		d.app.ssh.hostScroll = max(0, d.app.ssh.hostScroll+int(step))
 		d.invalidate()
 		return
@@ -797,6 +793,9 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
 		return true
 	}
+	if d.sshSidebarKey(wParam, ctrlDown(), shiftDown(), keyDownAsync(0x12)) {
+		return true
+	}
 	if d.sshTermFocused() {
 		d.ime.echo = nil
 		if d.ime.active {
@@ -809,7 +808,7 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 		return d.sshHandleTermKey(wParam, ctrlDown(), shiftDown(), keyDownAsync(0x12)) // VK_MENU
 	}
 	if d.app.module == moduleSSH && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open && !d.app.ssh.downloadsOpen && !ctrlDown() && !shiftDown() {
-		if d.sshHostListKey(wParam) {
+		if d.app.ssh.sidebar.tab == sshSidebarHosts && d.sshHostListKey(wParam) {
 			return true
 		}
 	}
@@ -1224,9 +1223,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 		d.invalidate()
 		return true
 	case "ssh-host-filter":
-		d.app.ssh.hostFilter += text
-		d.app.ssh.hostScroll = 0
-		d.invalidate()
+		d.applySidebarFilter(sidebarFilterSSH, d.sidebarFilterKeyword(sidebarFilterSSH)+text)
 		return true
 	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
@@ -1244,9 +1241,7 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			d.invalidate()
 			return true
 		case "ssh-host-filter":
-			d.app.ssh.hostFilter += text
-			d.app.ssh.hostScroll = 0
-			d.invalidate()
+			d.applySidebarFilter(sidebarFilterSSH, d.sidebarFilterKeyword(sidebarFilterSSH)+text)
 			return true
 		case "api-resp-find":
 			d.apiFindAppend(text)
@@ -1315,8 +1310,7 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			d.invalidate()
 			return true
 		case "ssh-host-filter":
-			d.app.ssh.hostFilter = trimLastRune(d.app.ssh.hostFilter)
-			d.invalidate()
+			d.applySidebarFilter(sidebarFilterSSH, trimLastRune(d.sidebarFilterKeyword(sidebarFilterSSH)))
 			return true
 		case "api-resp-find":
 			d.apiFindBackspace()
@@ -2162,10 +2156,20 @@ func (d *nativeWindow) dispatch(a action) {
 		// 单击：仅选中高亮；已有会话则切换激活，绝不新建标签（杜绝僵尸标签）。
 		d.sshActivateHostSession(a.a)
 	case "ssh-host-open":
-		// 悬停「▶」连接：新建会话并立即发起连接。
-		d.sshOpenHostSession(a.a)
-	case "ssh-host-probe":
-		d.probeSSHHost(a.a)
+		d.sshConnectOrActivate(a.a)
+	case "ssh-host-more":
+		d.sshMenuFromAnchor(a)
+	case "ssh-sidebar-tab":
+		d.sshSelectSidebar(a.n)
+	case "ssh-snippet-new":
+		d.openSSHSnippet("")
+	case "ssh-snippet":
+		d.useSSHSnippet(a.a)
+	case "ssh-history":
+		d.app.ssh.sidebar.historySel = a.a
+		d.invalidate()
+	case "ssh-recent":
+		d.sshOpenRecent(a.a)
 	case "ssh-host-filter":
 		d.textTargetKind = "ssh-host-filter"
 		d.focusSidebarFilter(sidebarFilterSSH)
@@ -2181,8 +2185,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top", "ssh-quick-connect":
 		d.openSSHHostForm()
 	case "ssh-host-refresh":
-		d.setToast("主机列表已刷新")
-		d.invalidate()
+		d.refreshSSHHosts()
 	case "ssh-sess":
 		d.app.ssh.active = a.n
 		d.sshTermFocusViewport(d.app.ssh.activeSession())

@@ -274,6 +274,7 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			}
 			cur.sshID = string(id)
 			cur.status = sshConnected
+			b.d.sshConnectionReady(cur, host)
 			if cur.cols != size.Cols || cur.rows != size.Rows {
 				b.resize(cur.id, cur.cols, cur.rows)
 			}
@@ -612,8 +613,8 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		d.sshHostsErr = err
 	}
 	if d.sshHostsErr != nil {
-		recs = nil
 		d.setToast("无法读取 SSH 主机文件")
+		return
 	}
 	d.app.ssh.hosts = d.app.ssh.hosts[:0]
 	legacy := sshHostRecord{ID: "live-worker", Name: "worker-loopback", Host: "127.0.0.1",
@@ -627,6 +628,13 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, env: parseEnv(r.Env), live: true,
 		})
 	}
+}
+
+func (d *nativeWindow) initializeSSHHosts(dir string) {
+	d.app.ssh.hosts = nil
+	d.loadLiveSSHHosts(dir)
+	d.loadSSHSidebar()
+	d.app.ssh.hostSel = -1
 	d.app.ssh.sessions = nil
 	d.app.ssh.active = -1
 	d.sshPendingToken = map[int]string{}
@@ -645,7 +653,11 @@ func (d *nativeWindow) hasSavedSSHCredential(ref string) bool {
 
 // saveSSHHosts 原子写 ssh_hosts.json。
 func saveSSHHosts(path string, recs []sshHostRecord) error {
-	data, err := json.MarshalIndent(recs, "", "  ")
+	return saveSSHJSON(path, recs)
+}
+
+func saveSSHJSON(path string, value any) error {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -675,7 +687,7 @@ func (d *nativeWindow) persistLiveSSHHosts() error {
 		if h.env == envProd {
 			envKey = "prod"
 		}
-		recs = append(recs, sshHostRecord{ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user, CredRef: h.credRef, Env: envKey})
+		recs = append(recs, sshHostRecord{ID: h.id, Name: h.name, Host: h.host, Port: h.port, User: h.user, CredRef: h.credRef, AuthKind: h.authKind, KeyPath: h.keyPath, Env: envKey})
 	}
 	return saveSSHHosts(filepath.Join(d.liveDataDir, "ssh_hosts.json"), recs)
 }

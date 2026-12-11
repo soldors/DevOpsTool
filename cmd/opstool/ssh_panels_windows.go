@@ -5,7 +5,7 @@ package main
 import "github.com/twgh/xcgui/wapi"
 
 const (
-	sshSideMin = 160
+	sshSideMin = sidebarCompact
 	sshSideMax = 420
 	sshSftpMin = 220
 	sshSftpMax = 520

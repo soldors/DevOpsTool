@@ -212,7 +212,7 @@ func (d *nativeWindow) initLive(dir string) error {
 	} else {
 		d.sshLive = sl
 		d.app.ssh.liveMode = true
-		d.loadLiveSSHHosts(dir)
+		d.initializeSSHHosts(dir)
 	}
 	return nil
 }

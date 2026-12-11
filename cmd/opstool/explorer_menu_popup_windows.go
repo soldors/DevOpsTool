@@ -563,6 +563,10 @@ func (d *nativeWindow) explorerSubChoose(index int) {
 
 // openContextMenu 统一入口：关闭其它浮层后弹出通用单行菜单。
 func (d *nativeWindow) openContextMenu(items []explorerMenuEntry, x, y int32, onChoose func(kind string)) {
+	d.openTitledContextMenu("", items, x, y, onChoose)
+}
+
+func (d *nativeWindow) openTitledContextMenu(title string, items []explorerMenuEntry, x, y int32, onChoose func(kind string)) {
 	if d == nil || d.hwnd == 0 || len(items) == 0 {
 		return
 	}
@@ -572,15 +576,10 @@ func (d *nativeWindow) openContextMenu(items []explorerMenuEntry, x, y int32, on
 	}
 	d.closeMenuPopup()
 	s := d.app.currentSession()
-	sessionID := 0
-	if s != nil {
-		sessionID = s.id
-	}
-	_ = sessionID
 	if s == nil {
 		s = &session{id: -1, view: defaultView()}
 	}
-	d.showExplorerMenuPopup(s, "", "", items, "", x, y)
+	d.showExplorerMenuPopup(s, "", "", items, title, x, y)
 	d.explorerMenu.onChoose = onChoose
 }
 

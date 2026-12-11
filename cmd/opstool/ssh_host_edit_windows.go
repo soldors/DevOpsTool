@@ -8,8 +8,6 @@ package main
 import (
 	"strconv"
 	"strings"
-
-	"github.com/twgh/xcgui/wapi"
 )
 
 // openSSHHostEditForm 打开「编辑主机」弹窗（预填现有配置）。
@@ -106,32 +104,4 @@ func (d *nativeWindow) sshHostUpdateExisting() bool {
 	d.setToast("已更新主机：" + h.name)
 	d.invalidate()
 	return true
-}
-
-var _ = wapi.RECT{}
-
-// openSSHHostContextMenu 在主机行上右键时打开菜单（编辑主机 / 测试连接）。
-func (d *nativeWindow) openSSHHostContextMenu(x, y int32) bool {
-	if d.app.module != moduleSSH || d.app.ssh.hostForm.open {
-		return false
-	}
-	hit, ok := d.hits.at(x, y)
-	if !ok || hit.action.kind != "ssh-host" {
-		return false
-	}
-	d.sshCtxHostID = hit.action.a
-	d.openToolPopup("ssh-host-context", box(x-1, y-1, 2, 2))
-	return true
-}
-
-// sshHostContextItems 返回主机右键菜单项。
-func (d *nativeWindow) sshHostContextItems() []toolPopupItem {
-	h := d.sshHostByID(d.sshCtxHostID)
-	if h == nil {
-		return []toolPopupItem{{title: "主机已不存在", disabled: true}}
-	}
-	return []toolPopupItem{
-		{title: "编辑主机…", sub: h.name, value: "edit"},
-		{title: "测试连接", value: "probe"},
-	}
 }

@@ -41,11 +41,12 @@ func (a *sshState) sshFilteredHosts() []int {
 // st.hostID 指向要测的主机。结果写入 probeText 并刷新。
 func (d *nativeWindow) probeSSHHost(hostID string) {
 	a := &d.app.ssh
-	host := d.sshHostByID(hostID)
-	if host == nil {
+	selected := d.sshHostByID(hostID)
+	if selected == nil {
 		d.setToast("主机不存在")
 		return
 	}
+	host := *selected
 	if d.sshLive == nil || d.sshLive.client == nil {
 		// 演示模式：直接给结论（无原生后端）。
 		a.probeText = "演示模式：无法测试真实连接"

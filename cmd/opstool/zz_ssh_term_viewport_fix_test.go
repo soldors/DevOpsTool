@@ -237,7 +237,7 @@ func TestSSHTermViewportFixNativeFilterCue(t *testing.T) {
 		cuePixels := func(image []uint32) int {
 			var count int
 			for _, pixel := range image {
-				if pixel&0xffffff == d.painter.col().Text3 {
+				if pixel&0xffffff == d.v4Panel().Text3 {
 					count++
 				}
 			}

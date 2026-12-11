@@ -11,26 +11,33 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
+	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
 )
 
+const (
+	confirmDefaultCancel uint8 = 8
+	confirmReadOnly      uint8 = 9
+)
+
 type confirmPopup struct {
-	hwnd      uintptr
-	backdrop  uintptr
-	open      bool
-	kind      uint8 // 1=关闭标签 2=退出程序
-	title     string
-	message   string
-	sessionID int
-	assetID   string
-	path      string
-	okLabel   string
-	w, h      int32
-	hover     int // 0=取消 1=确认
-	okRect    wapi.RECT
-	noRect    wapi.RECT
-	closeRect wapi.RECT
-	notice    *confirmNotice
+	keyboardOK bool
+	hwnd       uintptr
+	backdrop   uintptr
+	open       bool
+	kind       uint8 // 1=关闭标签 2=退出程序
+	title      string
+	message    string
+	sessionID  int
+	assetID    string
+	path       string
+	okLabel    string
+	w, h       int32
+	hover      int // 0=取消 1=确认
+	okRect     wapi.RECT
+	noRect     wapi.RECT
+	closeRect  wapi.RECT
+	notice     *confirmNotice
 	// onOK 是通用「确认后执行」回调（kind==7 等无专有分支的确认使用）。
 	onOK func()
 }
@@ -148,7 +155,13 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 		}
 		showWindowNative.Call(backdrop, 4)
 	}
-	hwnd := wapi.CreateWindowEx(0x08000000|0x00000080, confirmClass, "",
+	exStyle := xcc.WS_EX_(0x08000000 | 0x00000080)
+	activate := kind == confirmDefaultCancel || kind == confirmReadOnly
+	if activate {
+		exStyle = 0x00000080
+		d.hideSidebarFilterEdits()
+	}
+	hwnd := wapi.CreateWindowEx(exStyle, confirmClass, "",
 		0x80000000|0x04000000, x, y, width, height, d.modalOwnerHWND(), 0, d.instance, 0)
 	if hwnd == 0 {
 		if backdrop != 0 {
@@ -164,13 +177,17 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(10))
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintConfirm(mem) })
-	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, false)
+	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, activate)
 	enableWindow.Call(d.hwnd, 0)
+	if activate {
+		wapi.SetFocus(hwnd)
+	}
 }
 
 func (d *nativeWindow) closeConfirm() {
 	if d.confirm.hwnd != 0 {
 		hwnd, backdrop := d.confirm.hwnd, d.confirm.backdrop
+		restoreFocus := d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly
 		d.confirm = confirmPopup{}
 		confirmOwners.Delete(hwnd)
 		showWindowNative.Call(hwnd, 0)
@@ -182,6 +199,10 @@ func (d *nativeWindow) closeConfirm() {
 		}
 		if d.hwnd != 0 {
 			enableWindow.Call(d.hwnd, 1)
+			if restoreFocus {
+				d.restoreFocus()
+				d.invalidate()
+			}
 		}
 	}
 }
@@ -250,18 +271,25 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 	btnW := max(px(88), textWidth(dc, p.bodyStrong, cp.okLabel)+px(32))
 	ok := box(r.Right-px(20)-btnW, r.Bottom-px(16+34), btnW, px(34))
 	cp.okRect = ok
-	if cp.notice == nil {
+	if cp.notice == nil && cp.kind != confirmReadOnly {
 		no := box(ok.Left-px(8)-px(88), ok.Top, px(88), px(34))
 		cp.noRect = no
-		if cp.hover == 0 {
+		if cp.hover == 0 || cp.kind == confirmDefaultCancel && !cp.keyboardOK {
 			aaFillRoundRect(dc, p, no, px(7), pal.Surface2)
 		}
-		aaStrokeRoundRect(dc, p, no, px(7), pal.Border, 1)
+		frame := pal.Border
+		if cp.kind == confirmDefaultCancel && !cp.keyboardOK {
+			frame = pal.Accent
+		}
+		aaStrokeRoundRect(dc, p, no, px(7), frame, 1)
 		p.textCenter(dc, no, p.bodyStrong, pal.Text2, "取消")
 	}
 	okColor := pal.Accent
-	if cp.hover == 1 {
-		okColor = blendColor(pal.Accent, pal.Surface, 0.12)
+	if cp.kind == confirmDefaultCancel {
+		okColor = pal.RedHard
+	}
+	if cp.hover == 1 || cp.keyboardOK {
+		okColor = blendColor(okColor, pal.Surface, 0.12)
 	}
 	aaFillRoundRect(dc, p, ok, px(7), okColor)
 	p.textCenter(dc, ok, p.bodyStrong, rgb(255, 255, 255), cp.okLabel)
@@ -282,7 +310,7 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case 0x0014:
 		return 1
 	case 0x0021:
-		if d != nil && d.confirm.notice != nil {
+		if d != nil && (d.confirm.notice != nil || d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly) {
 			return 1 // MA_ACTIVATE
 		}
 		return 3
@@ -320,8 +348,37 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 		return 0
+	case 0x0100:
+		if d != nil && (d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly) {
+			switch wParam {
+			case vkEscape:
+				d.closeConfirm()
+			case vkReturn:
+				if d.confirm.kind == confirmReadOnly || d.confirm.keyboardOK {
+					d.confirmAccepted()
+				} else {
+					d.closeConfirm()
+				}
+			case vkTabKey, 0x25, 0x27:
+				if d.confirm.kind == confirmDefaultCancel {
+					d.confirm.keyboardOK = !d.confirm.keyboardOK
+					invalidatePopup(hwnd, nil)
+				}
+			}
+			return 0
+		}
 	case 0x0202:
 		if d != nil {
+			if d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly {
+				x, y := msgX(lParam), msgY(lParam)
+				switch {
+				case inside(d.confirm.okRect, x, y):
+					d.confirmAccepted()
+				case inside(d.confirm.noRect, x, y), inside(d.confirm.closeRect, x, y):
+					d.closeConfirm()
+				}
+				return 0
+			}
 			if d.confirm.hover == 3 {
 				d.closeConfirm()
 			} else if d.confirm.hover == 1 {

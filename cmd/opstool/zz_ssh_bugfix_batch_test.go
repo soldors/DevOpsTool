@@ -143,12 +143,12 @@ func TestSSHBugBadgeUsesAuthKindInPaint(t *testing.T) {
 		t.Fatalf("私钥主机徽标=%q want KEY", got)
 	}
 	// 绘制路径必须使用该真源（防止再次回退到 credRef 判断）。
-	src, err := os.ReadFile("paint_ssh_windows.go")
+	src, err := os.ReadFile("paint_ssh_sidebar_windows.go")
 	if err != nil {
 		t.Skip("无法读取源文件")
 	}
 	body := string(src)
-	if !strings.Contains(body, "sshHostBadgeText(h)") {
+	if !strings.Contains(body, "sshHostBadgeText(host)") {
 		t.Fatal("徽标绘制未使用 sshHostBadgeText")
 	}
 	if strings.Contains(body, `if h.credRef != "" {`) {
