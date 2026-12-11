@@ -735,6 +735,9 @@ func (d *nativeWindow) sshHostModalTest() {
 	d.invalidateSSHHostModal()
 	client := d.sshLive.client
 	host := strings.TrimSpace(f.host)
+	// 编辑态留空则沿用已存凭据：测试连接与保存使用同一套有效凭据。
+	secrets, _ := d.sshHostEffectiveSecrets()
+	user := strings.TrimSpace(f.user)
 	ctx, cancel := context.WithTimeout(d.sshLive.ctx, 8*time.Second)
 	go func() {
 		defer cancel()
@@ -742,6 +745,18 @@ func (d *nativeWindow) sshHostModalTest() {
 		msg := host + "：服务可达"
 		if err != nil && !core.IsKind(err, core.ErrHostKey) {
 			msg = host + "：服务不可达（" + probeErrSummary(err) + "）"
+		} else if secrets != nil {
+			// 凭据就绪：进一步验证认证（含沿用已存密码/口令）。
+			tgt := core.Target{Host: host, Port: port, ConnectUser: user}
+			_, perr := client.Ping(ctx, tgt, secrets)
+			switch {
+			case perr == nil:
+				msg = host + "：服务可达，认证通过"
+			case core.IsKind(perr, core.ErrHostKey):
+				msg = host + "：服务可达（主机指纹待确认）"
+			case core.IsKind(perr, core.ErrAuth):
+				msg = host + "：服务可达，认证失败（" + probeErrSummary(perr) + "）"
+			}
 		}
 		d.postToUI(func() {
 			if d.modal.kind != modalSSHHost {
@@ -767,7 +782,9 @@ func (d *nativeWindow) sshHostModalSave() {
 	f.err = ""
 	f.tested = ""
 
-	// 认证字段 → 凭据引用（用户不再手填 cred://ssh/...）
+	// 认证字段 → 凭据引用（用户不再手填 cred://ssh/...）。
+	// 编辑态下密码/口令留空表示「沿用已存凭据」，绝不用空值覆盖。
+	effective, reused := d.sshHostEffectiveSecrets()
 	if f.authMode == sshAuthKey {
 		keyPath := strings.TrimSpace(f.keyPath)
 		if keyPath == "" {
@@ -784,8 +801,8 @@ func (d *nativeWindow) sshHostModalSave() {
 				"username": strings.TrimSpace(f.user),
 				"keyPath":  keyPath,
 			}
-			if pass := f.keyPass; pass != "" {
-				fields["passphrase"] = pass
+			if pass := effective["passphrase"]; pass != "" {
+				fields["passphrase"] = pass // 留空沿用：此处已是旧口令
 			}
 			ref := core.CredentialRef(sshCredRefForHost(f.name))
 			if d.authProv != nil {
@@ -798,7 +815,8 @@ func (d *nativeWindow) sshHostModalSave() {
 			f.credRef = string(ref)
 		}
 	} else {
-		if strings.TrimSpace(f.password) == "" {
+		pass := effective["password"]
+		if strings.TrimSpace(pass) == "" {
 			f.err = "请填写密码"
 			d.invalidateSSHHostModal()
 			return
@@ -807,7 +825,7 @@ func (d *nativeWindow) sshHostModalSave() {
 		if d.authProv != nil {
 			if err := d.authProv.Put(ref, credentials.KindUserPass, map[string]string{
 				"username": strings.TrimSpace(f.user),
-				"password": f.password,
+				"password": pass, // 留空沿用：此处已是旧密码
 			}); err != nil {
 				f.err = "保存凭据失败：" + scrubAuthErr(err)
 				d.invalidateSSHHostModal()
@@ -816,6 +834,7 @@ func (d *nativeWindow) sshHostModalSave() {
 		}
 		f.credRef = string(ref)
 	}
+	_ = reused
 
 	// 编辑已有主机：原地更新并落盘（不新增主机、不新建会话）；新建走既有连接流程。
 	if f.editingHostID != "" {

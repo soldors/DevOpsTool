@@ -61,20 +61,23 @@ func loadPrivateKeySigner(keyPath, passphrase string) (gossh.Signer, error) {
 		return nil, core.NewError(core.ErrInvalid, "ssh.key",
 			"无法读取私钥文件："+path, err)
 	}
-	if strings.TrimSpace(passphrase) == "" {
-		signer, perr := gossh.ParsePrivateKey(data)
-		if perr == nil {
-			return signer, nil
-		}
-		var missing *gossh.PassphraseMissingError
-		if errors.As(perr, &missing) {
-			return nil, core.NewError(core.ErrAuth, "ssh.key",
-				"私钥已加密，请输入私钥口令", nil)
-		}
+	// 先按「无口令」解析：未加密私钥直接成功，避免残留旧口令干扰
+	// （用户取消了私钥加密后，旧口令不应再参与认证）。
+	signer, perr := gossh.ParsePrivateKey(data)
+	if perr == nil {
+		return signer, nil
+	}
+	var missing *gossh.PassphraseMissingError
+	if !errors.As(perr, &missing) {
 		return nil, core.NewError(core.ErrInvalid, "ssh.key",
 			"私钥格式无法识别（支持 OpenSSH / RSA / ECDSA / Ed25519）", perr)
 	}
-	signer, perr := gossh.ParsePrivateKeyWithPassphrase(data, []byte(passphrase))
+	// 私钥确实加密：只有此时才需要口令。
+	if strings.TrimSpace(passphrase) == "" {
+		return nil, core.NewError(core.ErrAuth, "ssh.key",
+			"私钥已加密，请输入私钥口令", nil)
+	}
+	signer, perr = gossh.ParsePrivateKeyWithPassphrase(data, []byte(passphrase))
 	if perr == nil {
 		return signer, nil
 	}

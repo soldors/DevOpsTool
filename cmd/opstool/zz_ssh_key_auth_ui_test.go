@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"opstool/internal/core"
+	"opstool/internal/core/credentials"
 )
 
 // TestSSHHostBrowseButtonAndFill 「浏览…」命中、回填与保存落库。
@@ -190,5 +191,139 @@ func TestSSHHostEditRejectsDuplicateName(t *testing.T) {
 	}
 	if d.app.ssh.hostForm.err == "" {
 		t.Fatal("重名应给出内联错误")
+	}
+}
+
+// seedStoredCred 预置一条已存凭据（模拟此前保存过密码/口令）。
+func seedStoredCred(t *testing.T, d *nativeWindow, ref string, kind credentials.Kind, fields map[string]string) {
+	t.Helper()
+	mp := d.authProv.(*mockAuthProvider)
+	if err := mp.Put(core.CredentialRef(ref), kind, fields); err != nil {
+		t.Fatalf("预置凭据失败: %v", err)
+	}
+}
+
+// TestSSHHostEditKeepsStoredPassphraseWhenBlank 编辑改名/改端口且口令留空 → 沿用旧口令。
+func TestSSHHostEditKeepsStoredPassphraseWhenBlank(t *testing.T) {
+	d := sshHostModalTestWindow(t)
+	d.authProv = newMockAuthProvider()
+	ref := sshCredRefForHost("jump-key")
+	seedStoredCred(t, d, ref, credentials.KindSSHKey, map[string]string{
+		"username": "root", "keyPath": `C:\keys\id_rsa`, "passphrase": "old-pass",
+	})
+	d.app.ssh.hosts = []sshHost{{
+		id: "jump-key", name: "jump-key", host: "10.0.0.5", port: "22", user: "root",
+		credRef: ref, authKind: sshAuthKey, keyPath: `C:\keys\id_rsa`,
+	}}
+	if !d.openSSHHostEditForm("jump-key") {
+		t.Fatal("编辑入口失败")
+	}
+	f := &d.app.ssh.hostForm
+	f.name = "jump-key-2" // 改名
+	f.port = "2222"       // 改端口
+	f.keyPass = ""        // 口令留空 → 应沿用
+	if got, reused := d.sshHostEffectiveSecrets(); !reused || got["passphrase"] != "old-pass" {
+		t.Fatalf("留空未沿用旧口令: reused=%v sec=%+v", reused, got)
+	}
+	d.sshHostModalSave()
+	if d.app.ssh.hosts[0].name != "jump-key-2" || d.app.ssh.hosts[0].port != "2222" {
+		t.Fatalf("改名/改端口未生效: %+v", d.app.ssh.hosts[0])
+	}
+	newRef := sshCredRefForHost("jump-key-2")
+	sec := d.authProv.(*mockAuthProvider).secrets[core.CredentialRef(newRef)]
+	if sec["passphrase"] != "old-pass" {
+		t.Fatalf("保存未沿用旧口令（禁止空值覆盖）: %+v", sec)
+	}
+	if sec["keyPath"] != `C:\keys\id_rsa` {
+		t.Fatalf("私钥路径丢失: %+v", sec)
+	}
+}
+
+// TestSSHHostEditKeepsStoredPasswordWhenBlank 密码模式留空沿用旧密码（保存与测试连接同源）。
+func TestSSHHostEditKeepsStoredPasswordWhenBlank(t *testing.T) {
+	d := sshHostModalTestWindow(t)
+	d.authProv = newMockAuthProvider()
+	ref := sshCredRefForHost("jump-pw")
+	seedStoredCred(t, d, ref, credentials.KindUserPass, map[string]string{
+		"username": "root", "password": "old-pw",
+	})
+	d.app.ssh.hosts = []sshHost{{
+		id: "jump-pw", name: "jump-pw", host: "10.0.0.8", port: "22", user: "root",
+		credRef: ref, authKind: sshAuthPassword,
+	}}
+	if !d.openSSHHostEditForm("jump-pw") {
+		t.Fatal("编辑入口失败")
+	}
+	f := &d.app.ssh.hostForm
+	f.password = "" // 留空
+	// 「测试连接」与「保存」共用 sshHostEffectiveSecrets。
+	sec, reused := d.sshHostEffectiveSecrets()
+	if !reused || sec["password"] != "old-pw" {
+		t.Fatalf("测试连接/保存未回退已存密码: reused=%v sec=%+v", reused, sec)
+	}
+	d.sshHostModalSave()
+	stored := d.authProv.(*mockAuthProvider).secrets[core.CredentialRef(ref)]
+	if stored["password"] != "old-pw" {
+		t.Fatalf("保存用空值覆盖了旧密码: %+v", stored)
+	}
+}
+
+// TestSSHHostEditNewKeyPathDropsOldPassphrase 换私钥路径后不沿用旧口令。
+func TestSSHHostEditNewKeyPathDropsOldPassphrase(t *testing.T) {
+	d := sshHostModalTestWindow(t)
+	d.authProv = newMockAuthProvider()
+	ref := sshCredRefForHost("jump-key")
+	seedStoredCred(t, d, ref, credentials.KindSSHKey, map[string]string{
+		"username": "root", "keyPath": `C:\keys\id_rsa`, "passphrase": "old-pass",
+	})
+	d.app.ssh.hosts = []sshHost{{
+		id: "jump-key", name: "jump-key", host: "10.0.0.5", port: "22", user: "root",
+		credRef: ref, authKind: sshAuthKey, keyPath: `C:\keys\id_rsa`,
+	}}
+	if !d.openSSHHostEditForm("jump-key") {
+		t.Fatal("编辑入口失败")
+	}
+	f := &d.app.ssh.hostForm
+	f.keyPath = `C:\keys\other_key` // 换路径
+	f.keyPass = ""                  // 留空也不应沿用
+	sec, reused := d.sshHostEffectiveSecrets()
+	if reused || sec["passphrase"] != "" {
+		t.Fatalf("换私钥路径后不应沿用旧口令: reused=%v sec=%+v", reused, sec)
+	}
+	d.sshHostModalSave()
+	stored := d.authProv.(*mockAuthProvider).secrets[core.CredentialRef(ref)]
+	if stored["passphrase"] != "" {
+		t.Fatalf("换路径后凭据仍带旧口令: %+v", stored)
+	}
+	if stored["keyPath"] != `C:\keys\other_key` {
+		t.Fatalf("新私钥路径未写入: %+v", stored)
+	}
+}
+
+// TestSSHHostEditSwitchAuthDropsStored 切换认证方式后不沿用旧密码/口令。
+func TestSSHHostEditSwitchAuthDropsStored(t *testing.T) {
+	d := sshHostModalTestWindow(t)
+	d.authProv = newMockAuthProvider()
+	ref := sshCredRefForHost("jump-pw")
+	seedStoredCred(t, d, ref, credentials.KindUserPass, map[string]string{
+		"username": "root", "password": "old-pw",
+	})
+	d.app.ssh.hosts = []sshHost{{
+		id: "jump-pw", name: "jump-pw", host: "10.0.0.8", port: "22", user: "root",
+		credRef: ref, authKind: sshAuthPassword,
+	}}
+	if !d.openSSHHostEditForm("jump-pw") {
+		t.Fatal("编辑入口失败")
+	}
+	f := &d.app.ssh.hostForm
+	f.authMode = sshAuthKey // 切到私钥
+	f.keyPath = `C:\keys\id_rsa`
+	f.keyPass = ""
+	if _, reused := d.sshHostEffectiveSecrets(); reused {
+		t.Fatal("切换认证方式后不应沿用旧凭据")
+	}
+	// 密码模式同样：切到私钥后 effective 不再含旧密码。
+	if sec, _ := d.sshHostEffectiveSecrets(); sec["password"] != "" {
+		t.Fatalf("切到私钥后仍带旧密码: %+v", sec)
 	}
 }

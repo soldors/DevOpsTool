@@ -932,6 +932,8 @@ type sshHostForm struct {
 	keyPath       string
 	keyPass       string
 	editingHostID string // 非空：编辑已有主机（而非新建）
+	origAuthMode  string // 打开编辑窗时的认证方式（判定是否沿用已存凭据）
+	origKeyPath   string // 打开编辑窗时的私钥路径（换了则不沿用旧口令）
 	credRef       string // 由密码/私钥字段派生，不再让用户手填
 	envProd       bool   // 仅兼容旧配置持久化，UI 不再展示
 	editing       string // 兼容旧输入路由

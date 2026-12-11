@@ -269,3 +269,16 @@ func TestExpandKeyPath(t *testing.T) {
 		t.Fatalf("常规路径处理异常: %q", got)
 	}
 }
+
+// TestPrivateKeyAuthUnencryptedIgnoresStalePassphrase 未加密私钥即使残留旧口令也应成功
+// （用户取消私钥加密后，旧口令不得干扰认证）。
+func TestPrivateKeyAuthUnencryptedIgnoresStalePassphrase(t *testing.T) {
+	block, pub := ed25519KeyPair(t)
+	path := writeKeyFile(t, "id_plain", block)
+	c, _, tgt := keyServer(t, "ops", pub)
+	if _, err := c.Ping(context.Background(), tgt, core.Secrets{
+		"username": "ops", "keyPath": path, "passphrase": "stale-leftover",
+	}); err != nil {
+		t.Fatalf("未加密私钥不应受残留旧口令影响: %v", err)
+	}
+}

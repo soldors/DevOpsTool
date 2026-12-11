@@ -38,6 +38,8 @@ func (d *nativeWindow) openSSHHostEditForm(hostID string) bool {
 		credRef:       h.credRef,
 		envProd:       h.env == envProd,
 		editingHostID: h.id,
+		origAuthMode:  authMode,
+		origKeyPath:   h.keyPath,
 	}
 	// 旧档只有 cred:// 引用时，把它回显到私钥路径，保持可编辑。
 	if authMode == sshAuthKey && strings.TrimSpace(d.app.ssh.hostForm.keyPath) == "" &&
