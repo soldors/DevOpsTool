@@ -159,12 +159,11 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 			p.textCenter(dc, cn, p.status, c.Accent, "▶")
 		}
 		if y >= listTop {
+			d.hits.addFocus(row, act2("ssh-host", h.id, ""), h.name)
 			d.hits.add(tr, act2("ssh-host-probe", h.id, ""), "测试连接 "+h.name)
 			if d.hoverIn(row) {
 				d.hits.add(cn, act2("ssh-host-open", h.id, ""), "连接 "+h.name)
 			}
-			d.hits.add(cn, act2("ssh-host", h.id, ""), h.name) // 兜底：不悬停时点此仍算选中该主机
-			d.hits.addFocus(row, act2("ssh-host", h.id, ""), h.name)
 		}
 		y += rowH
 	}
@@ -265,7 +264,7 @@ func (d *nativeWindow) sshStatusBarSummary() (string, sshSessionStatus) {
 // 与左侧列表空态刻意区分层次：左侧只说「暂无主机 + 新建」，右侧给终端使用引导。
 func sshMainEmptyCopy(hasHosts bool) (string, string) {
 	if hasHosts {
-		return "选择一台主机", "点击左侧主机快速建立会话，或使用快速连接。"
+		return "选择一台主机", "双击左侧主机建立会话，或使用快速连接。"
 	}
 	return "还没有打开终端会话", "新建主机并连接后，终端输出会显示在这里。"
 }

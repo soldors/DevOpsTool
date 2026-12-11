@@ -2138,7 +2138,7 @@ func (d *nativeWindow) dispatch(a action) {
 		// 单击：仅选中高亮；已有会话则切换激活，绝不新建标签（杜绝僵尸标签）。
 		d.sshActivateHostSession(a.a)
 	case "ssh-host-open":
-		// 双击 / 悬停「▶」/ 右键连接：新建会话并立即发起连接。
+		// 悬停「▶」连接：新建会话并立即发起连接。
 		d.sshOpenHostSession(a.a)
 	case "ssh-host-probe":
 		d.probeSSHHost(a.a)

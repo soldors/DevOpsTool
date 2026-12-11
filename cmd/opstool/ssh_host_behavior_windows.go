@@ -3,23 +3,69 @@ package main
 // ssh_host_behavior_windows.go · 主机单击/双击语义与会话标签编号。
 //
 // 单击：仅选中；该主机已有会话则切到该标签（不新建「已断开」僵尸标签）。
-// 双击（或右键「连接」）：新建会话并立即发起连接。
+// 双击：打开已有会话，或在没有会话时新建并连接。
 
-// sshActivateHostSession 激活该主机已存在的会话；没有会话时仅保持选中。
-func (d *nativeWindow) sshActivateHostSession(hostID string) {
+// sshActivateHostSession 优先激活已连接的会话，其次选择正在连接的会话。
+func (d *nativeWindow) sshActivateHostSession(hostID string) *sshSession {
 	s := &d.app.ssh
 	s.hostSel = d.sshHostIndexByID(hostID)
+	d.invalidate()
+	if current := s.activeSession(); current != nil && current.hostID == hostID && current.status == sshConnected {
+		return current
+	}
+	selected := -1
 	for i, sess := range s.sessions {
-		if sess.hostID == hostID {
-			s.active = i
-			d.invalidate()
-			return
+		if sess.hostID != hostID {
+			continue
+		}
+		if sess.status == sshConnected {
+			selected = i
+			break
+		}
+		if selected < 0 || sess.status == sshConnecting || sess.status == sshAwaitTrust {
+			selected = i
 		}
 	}
-	d.invalidate()
+	if selected < 0 {
+		return nil
+	}
+	s.active = selected
+	return s.sessions[selected]
 }
 
-// sshOpenHostSession 新建会话并立即连接（双击 / 右键连接）。
+func (d *nativeWindow) onSSHHostDoubleClick(x, y int32) bool {
+	if d.modal.open || d.app.ssh.prompt.open {
+		return false
+	}
+	hit, ok := d.hits.at(x, y)
+	if !ok {
+		return false
+	}
+	switch hit.action.kind {
+	case "ssh-host-open", "ssh-host-probe":
+		// 小按钮已经在第一次抬起时执行。
+		return true
+	case "ssh-host":
+		if d.sshHostByID(hit.action.a) == nil {
+			return true
+		}
+		d.app.ssh.downloadsOpen = false
+		sess := d.sshActivateHostSession(hit.action.a)
+		switch {
+		case sess == nil:
+			d.sshOpenHostSession(hit.action.a)
+		case sess.status == sshConnected:
+			d.sshTermFocusViewport(sess)
+		case sess.status != sshConnecting && sess.status != sshAwaitTrust:
+			d.reconnectSSH()
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+// sshOpenHostSession 新建会话并立即连接。
 func (d *nativeWindow) sshOpenHostSession(hostID string) {
 	d.newSSHSession(hostID)
 	if sess := d.app.ssh.activeSession(); sess != nil {

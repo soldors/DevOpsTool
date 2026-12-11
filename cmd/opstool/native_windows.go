@@ -1066,6 +1066,10 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_LBUTTONDBLCLK:
+		if d.app.module == moduleSSH && d.onSSHHostDoubleClick(msgX(lParam), msgY(lParam)) {
+			d.explorerDoubleClick = true
+			return 0
+		}
 		if d.app.module == moduleAPI && d.onAPIDoubleClick(msgX(lParam), msgY(lParam)) {
 			return 0
 		}
