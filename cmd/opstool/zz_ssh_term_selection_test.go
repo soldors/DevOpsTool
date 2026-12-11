@@ -207,3 +207,18 @@ func TestSSHTermSelectionPaintingNoLeak(t *testing.T) {
 		t.Fatal("选区文本为空")
 	}
 }
+
+// sshSubmitLineForTest 兼容旧用例：把当前 sess.input 作为一行写入 PTY（无本地假回显）。
+func (d *nativeWindow) sshSubmitLineForTest() {
+	sess := d.app.ssh.activeSession()
+	if sess == nil || sess.status != sshConnected {
+		return
+	}
+	line := trimSpace(sess.input)
+	if line == "" {
+		return
+	}
+	sess.input = ""
+	d.sshWriteTermBytes([]byte(line + "\r"))
+	d.invalidate()
+}

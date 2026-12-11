@@ -116,6 +116,8 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return d.apiBlankContextItems()
 	case "ssh-host-context":
 		return d.sshHostContextItems()
+	case "ssh-sess-ctx":
+		return d.sshSessionTabItems()
 	case "api-move-target":
 		return d.apiMoveTargetItems()
 	case "api-folder-move-target":

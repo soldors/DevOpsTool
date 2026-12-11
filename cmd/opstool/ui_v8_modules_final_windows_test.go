@@ -60,7 +60,7 @@ func TestV810G688OneFailOtherContinues(t *testing.T) {
 	}
 	// s1 输入仍送达。
 	s1.input = "uptime"
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if len(s1.lines) < 2 {
 		t.Fatal("s1 输入失效")
 	}
@@ -131,3 +131,4 @@ func TestV810G695FormVsTestIsolation(t *testing.T) {
 		t.Fatal("过期成功终态被应用")
 	}
 }
+

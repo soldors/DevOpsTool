@@ -641,7 +641,7 @@ func TestNV17G7TerminalTextIsolation(t *testing.T) {
 	ansi := "ansi" + string(rune(27)) + "[31m红" + string(rune(27)) + "[0m"
 	d.app.ssh.active = 0
 	d.app.ssh.sessions[0].input = cn
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if !drainUntil(t, d, func() bool {
 		for _, l := range d.app.ssh.sessions[0].lines {
 			if strings.Contains(l.value, cn) {
@@ -653,10 +653,10 @@ func TestNV17G7TerminalTextIsolation(t *testing.T) {
 		t.Fatal("会话 0 中文回显缺失（乱码或丢失）")
 	}
 	d.app.ssh.sessions[0].input = ansi
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	d.app.ssh.active = 1
 	d.app.ssh.sessions[1].input = s1text
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if !drainUntil(t, d, func() bool {
 		for _, l := range d.app.ssh.sessions[1].lines {
 			if strings.Contains(l.value, s1text) {
@@ -1023,3 +1023,5 @@ func TestNV17G10SecretMigrationRollback(t *testing.T) {
 		t.Fatal("匿名请求头/URL 丢失")
 	}
 }
+
+

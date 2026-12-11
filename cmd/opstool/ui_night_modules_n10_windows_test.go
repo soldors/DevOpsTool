@@ -111,7 +111,7 @@ func TestN10G241SSHWalkthrough(t *testing.T) {
 	sess := d.app.ssh.activeSession()
 	sess.status = sshConnected
 	sess.input = "uptime"
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if len(sessLines(sess)) < 2 {
 		t.Fatal("输入回显缺失")
 	}
@@ -218,7 +218,7 @@ func TestN10G244CompactFocusStability(t *testing.T) {
 	area := v5WorkArea(800, 600)
 	d.hits.reset()
 	d.paintSSH(0, area)
-	for _, k := range []string{"ssh-input", "sftp-download", "sftp-toggle", "ssh-toggle"} {
+	for _, k := range []string{"ssh-term-focus", "sftp-download", "sftp-toggle", "ssh-toggle"} {
 		if len(nightHits(d)[k]) != 1 {
 			t.Fatalf("紧凑窗缺 %s", k)
 		}
@@ -331,3 +331,5 @@ func TestN10G254OwnershipAndActions(t *testing.T) {
 		t.Fatal("本方常量异常")
 	}
 }
+
+

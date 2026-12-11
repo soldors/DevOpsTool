@@ -324,12 +324,12 @@ func TestN02G121SSHBodyAnchorsAndMinInput(t *testing.T) {
 			d.paintSSH(0, area)
 		}()
 		hits := nightHits(d)
-		if len(hits["ssh-host"]) != 1 || len(hits["ssh-toggle"]) != 1 || len(hits["ssh-input"]) != 1 {
-			t.Fatalf("cx=%d 命中：主机=%d 切换=%d 输入=%d", cx, len(hits["ssh-host"]), len(hits["ssh-toggle"]), len(hits["ssh-input"]))
+		if len(hits["ssh-host"]) < 1 || len(hits["ssh-toggle"]) != 1 || len(hits["ssh-term-focus"]) != 1 {
+			t.Fatalf("cx=%d 命中：主机=%d 切换=%d 输入=%d", cx, len(hits["ssh-host"]), len(hits["ssh-toggle"]), len(hits["ssh-term-focus"]))
 		}
 		// 输入行锚点：高 28，位于终端底部，主机区不与终端重叠（body 顶=工作区顶）。
 		for _, h := range d.hits.regions {
-			if h.action.kind == "ssh-input" && h.rect.Bottom-h.rect.Top < int32(d.px(24)) {
+			if h.action.kind == "ssh-term-focus" && h.rect.Bottom-h.rect.Top < int32(d.px(24)) {
 				t.Fatalf("cx=%d 输入区高 %d 过小", cx, int(d.unpx(h.rect.Bottom-h.rect.Top)))
 			}
 		}
@@ -408,7 +408,7 @@ func TestN02G124SFTPDrawerCoVisible(t *testing.T) {
 		d.hits.reset()
 		d.paintSSH(0, area)
 		hits := nightHits(d)
-		need := []string{"sftp-up", "sftp-refresh", "sftp-download", "ssh-toggle", "ssh-clear", "sftp-toggle", "ssh-input"}
+		need := []string{"sftp-up", "sftp-refresh", "sftp-download", "ssh-toggle", "ssh-clear", "sftp-toggle", "ssh-term-focus"}
 		for _, k := range need {
 			if len(hits[k]) == 0 {
 				t.Fatalf("cx=%d 抽屉展开缺命中 %s", cx, k)
@@ -417,7 +417,7 @@ func TestN02G124SFTPDrawerCoVisible(t *testing.T) {
 		// 抽屉与终端命中区不得重叠覆盖输入行。
 		var inputR, sftpR wapi.RECT
 		for _, h := range d.hits.regions {
-			if h.action.kind == "ssh-input" {
+			if h.action.kind == "ssh-term-focus" {
 				inputR = h.rect
 			}
 			if h.action.kind == "sftp-dir" {

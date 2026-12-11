@@ -968,9 +968,6 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if wParam == vkReturn {
 		if r, ok := d.hits.focusRect(d.focusIndex); ok {
 			switch r.action.kind {
-			case "ssh-input":
-				d.sshInputSubmit()
-				return true
 			case "ssh-toggle", "sftp-toggle", "sftp-download", "taskcenter-toggle", "dl-row", "taskcenter-detail-close", "dl-cancel", "dl-retry", "dl-reconfirm":
 				ssh := &d.app.ssh
 				if d.app.module == moduleSSH && !ssh.prompt.open && !ssh.hostForm.open &&
@@ -1238,12 +1235,6 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 			d.invalidate()
 			return true
 
-		case "ssh-input":
-			if sess := d.app.ssh.activeSession(); sess != nil {
-				sess.input += text
-			}
-			d.invalidate()
-			return true
 		case "trace-search":
 			d.app.trace.search += text
 			d.app.trace.page = 0
@@ -2136,7 +2127,7 @@ func (d *nativeWindow) dispatch(a action) {
 	case "ssh-tab-all":
 		d.app.ssh.tabScroll = 0
 		d.invalidate()
-	case "ssh-reconnect":
+	case "ssh-reconnect", "ssh-reconnect-card":
 		d.reconnectSSH()
 	case "ssh-clear":
 		if sess := d.app.ssh.activeSession(); sess != nil {
@@ -2144,8 +2135,11 @@ func (d *nativeWindow) dispatch(a action) {
 		}
 		d.invalidate()
 	case "ssh-host":
-		d.app.ssh.hostSel = d.sshHostIndexByID(a.a)
-		d.newSSHSession(a.a)
+		// 单击：仅选中高亮；已有会话则切换激活，绝不新建标签（杜绝僵尸标签）。
+		d.sshActivateHostSession(a.a)
+	case "ssh-host-open":
+		// 双击 / 悬停「▶」/ 右键连接：新建会话并立即发起连接。
+		d.sshOpenHostSession(a.a)
 	case "ssh-host-probe":
 		d.probeSSHHost(a.a)
 	case "ssh-host-filter":
@@ -2160,14 +2154,6 @@ func (d *nativeWindow) dispatch(a action) {
 		d.openSSHHostForm()
 	case "ssh-term-focus":
 		d.sshTermFocusViewport(d.app.ssh.activeSession())
-	case "ssh-input":
-		if sess := d.app.ssh.activeSession(); sess != nil {
-			d.app.ssh.inputFocus = sess.id
-			d.sshTermBlurViewport()
-			if h := d.ensureSSHInputEdit(); h != 0 {
-				wapi.SetFocus(h)
-			}
-		}
 	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top", "ssh-quick-connect":
 		d.openSSHHostForm()
 	case "ssh-host-refresh":
@@ -2185,7 +2171,7 @@ func (d *nativeWindow) dispatch(a action) {
 			d.newSSHSession(d.app.ssh.hosts[0].id)
 		}
 	case "ssh-input-submit":
-		d.sshInputSubmit()
+		d.sshWriteTermBytes([]byte("\r"))
 	case "ssh-form-cancel":
 		d.closeModal()
 		d.sshFormCancel()

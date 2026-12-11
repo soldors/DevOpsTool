@@ -59,7 +59,7 @@ func TestV704G446CloseActiveNeighborFocus(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
 	d.paintSSH(0, area)
-	if len(nightHits(d)["ssh-input"]) != 1 {
+	if len(nightHits(d)["ssh-term-focus"]) != 1 {
 		t.Fatal("回落会话输入缺失")
 	}
 	// 关中间会话：后段前移，active 不越界。
@@ -240,7 +240,7 @@ func TestV704G463NarrowMinimums(t *testing.T) {
 	area := v5WorkArea(800, 600)
 	d.hits.reset()
 	d.paintSSH(0, area)
-	for _, k := range []string{"ssh-input", "sftp-download", "sftp-toggle"} {
+	for _, k := range []string{"ssh-term-focus", "sftp-download", "sftp-toggle"} {
 		if len(nightHits(d)[k]) != 1 {
 			t.Fatalf("窄窗缺 %s", k)
 		}

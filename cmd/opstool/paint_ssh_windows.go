@@ -150,8 +150,20 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 			p.roundRect(dc, tr, px(radiusControl), c.Hover)
 		}
 		p.textCenter(dc, tr, p.status, c.Accent, "测")
+		// 悬停时额外显示「▶ 连接」快捷图标：双击之外的直连入口。
+		cn := box(row.Right-px(68), row.Top+(rowH-px(26))/2, px(28), px(24))
+		if d.hoverIn(row) {
+			if d.hoverIn(cn) {
+				p.roundRect(dc, cn, px(radiusControl), c.Hover)
+			}
+			p.textCenter(dc, cn, p.status, c.Accent, "▶")
+		}
 		if y >= listTop {
 			d.hits.add(tr, act2("ssh-host-probe", h.id, ""), "测试连接 "+h.name)
+			if d.hoverIn(row) {
+				d.hits.add(cn, act2("ssh-host-open", h.id, ""), "连接 "+h.name)
+			}
+			d.hits.add(cn, act2("ssh-host", h.id, ""), h.name) // 兜底：不悬停时点此仍算选中该主机
 			d.hits.addFocus(row, act2("ssh-host", h.id, ""), h.name)
 		}
 		y += rowH
@@ -180,8 +192,15 @@ func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
 	iconR := box(r.Left+px(9), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
 	v4SearchIcon(dc, iconR, c.Muted)
 	txt := d.app.ssh.hostFilter
+	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
+	// 空文本：绘制层稳定绘制浅灰占位词（不再单纯依赖 EM_SETCUEBANNER，双主题均可靠）。
+	if txt == "" {
+		p.textLeft(dc, textR, p.status, c.Text3, d.sidebarFilterCue(sidebarFilterSSH))
+	} else if !d.sidebarFilterEditActive(sidebarFilterSSH) {
+		p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, txt, textR.Right-textR.Left))
+	}
 	if d.sidebarFilterEditActive(sidebarFilterSSH) {
-		// 文字/占位词由原生 EDIT 承担；非空时右侧显示清空 ×。
+		// 非空文本由原生 EDIT 承担；右侧显示清空 ×。
 		if txt != "" {
 			clear := box(r.Right-px(26), r.Top+(r.Bottom-r.Top-px(18))/2, px(18), px(18))
 			if d.hoverIn(clear) {
@@ -191,14 +210,6 @@ func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
 			aaLine(dc, clear.Left+px(5), clear.Bottom-px(5), clear.Right-px(5), clear.Top+px(5), c.Muted, 1.3)
 			d.hits.addFocus(clear, act("ssh-host-filter-clear", "", 0), "清空主机筛选")
 		}
-		return
-	}
-	// 无原生控件（离屏/测试）时退化为自绘文字与占位词。
-	textR := box(iconR.Right+px(6), r.Top, r.Right-iconR.Right-px(14), r.Bottom-r.Top)
-	if txt == "" {
-		p.textLeft(dc, textR, p.status, c.Text3, d.sidebarFilterCue(sidebarFilterSSH))
-	} else {
-		p.textLeft(dc, textR, p.status, c.Text, objectSearchVisibleTail(dc, p.status, txt, textR.Right-textR.Left))
 	}
 }
 
@@ -353,6 +364,9 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 			tc = c.Muted
 		}
 		p.textLeft(dc, box(tr.Left+px(24), tr.Top, w-px(46), tr.Bottom-tr.Top), p.body, tc, sess.title)
+		// 先登记标签切换区，关闭 × 随后登记 —— 后登记者优先命中，
+		// 保证 × 的命中优先级严格高于外层标签（此前 × 被标签吞掉无法关闭）。
+		d.hits.addFocus(tr, act("ssh-sess", "", i), sess.title)
 		// 关闭 ×：激活标签常显；非激活标签悬停时显示（对齐 SQL/API）。
 		if i == s.active || d.hoverIn(tr) {
 			cl := box(tr.Right-px(24), tr.Top+(tr.Bottom-tr.Top-px(16))/2, px(16), px(16))
@@ -360,7 +374,6 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 			p.stroke(dc, cl.Left+px(5), cl.Bottom-px(5), cl.Right-px(5), cl.Top+px(5), c.Muted)
 			d.hits.add(cl, act("ssh-sess-close", "", i), "关闭会话")
 		}
-		d.hits.addFocus(tr, act("ssh-sess", "", i), sess.title)
 		tx = tr.Right + px(tabGap)
 	}
 	// 溢出控件固定在最右侧，绝不与标签交错。
@@ -539,6 +552,14 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	font := d.sshTerminalFont()
 	p.roundRect(dc, r, px(radiusPanel), c.Canvas)
 	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
+	// 未连接 / 已断开：统一展示引导卡片（可点击「重新连接」），避免空白画布。
+	// 同时仍把整块正文登记为终端焦点命中（未连接时也可点击聚焦/发起连接）。
+	if sess.status != sshConnected {
+		d.app.ssh.termView = box(r.Left+px(8), r.Top+px(10), r.Right-r.Left-px(16), r.Bottom-r.Top-px(20))
+		d.hits.addFocus(d.app.ssh.termView, act("ssh-term-focus", "", 0), "终端（点击后直接输入）")
+		d.paintSSHTermDisconnected(dc, r, sess, c, font)
+		return
+	}
 	lineH := px(prefs.SSHSize + 9)
 	textX := r.Left + px(14)
 	textW := r.Right - r.Left - px(28)
@@ -552,7 +573,7 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 		cols = 8
 	}
 	termTop := r.Top + px(10)
-	termBottom := r.Bottom - px(40)
+	termBottom := r.Bottom - px(10) // 底部命令栏移除后，正文占满卡片主体
 	rows := int((termBottom - termTop) / lineH)
 	if rows < 1 {
 		rows = 1
@@ -564,7 +585,6 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	// 2D 网格渲染：ANSI 颜色/属性 + Run 批量绘制 + 光标（备用屏/滚动区同源）。
 	if sess.grid != nil {
 		d.paintTermGridArea(dc, sess, textX, termTop, lineH, charW, cols, rows, c, font)
-		d.paintTerminalInputBar(dc, r, sess, font, c)
 		return
 	}
 
@@ -603,34 +623,6 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 			d.app.ssh.termCaret = box(cx, cy+px(2), max(px(2), charW), lineH-px(4))
 		}
 	}
-	// 无网格（演示/测试会话）同样绘制底部输入栏，动作与焦点保持一致。
-	d.paintTerminalInputBar(dc, r, sess, font, c)
-}
-
-// paintTerminalInputBar 绘制底部辅助命令输入栏（原生 EDIT 外壳 + 聚焦提示）。
-func (d *nativeWindow) paintTerminalInputBar(dc uintptr, r wapi.RECT, sess *sshSession, font uintptr, c colorToken) {
-	p, px := d.painter, d.px
-	// 底部辅助输入栏（真实原生 EDIT，见 ssh_input_bar_windows.go）。
-	inR := box(r.Left+px(12), r.Bottom-px(38), r.Right-r.Left-px(24), px(28))
-	host := d.sshHostByID(sess.hostID)
-	prompt := sshTerminalPrompt(host)
-	p.textLeft(dc, box(inR.Left, inR.Top, px(180), px(28)), font, c.Accent, prompt)
-	pw := textWidth(dc, font, prompt)
-	inputBox := box(inR.Left+pw+px(8), inR.Top, inR.Right-inR.Left-pw-px(16), px(28))
-	enabled := sess.status == sshConnected
-	if !enabled {
-		p.roundRect(dc, inputBox, px(radiusControl), c.Rail)
-		p.roundFrame(dc, inputBox, px(radiusControl), c.Border, 1)
-		p.textLeft(dc, box(inputBox.Left+px(8), inputBox.Top, inputBox.Right-inputBox.Left-px(14), px(28)), font, c.DisabledText, "会话未连接")
-		d.hits.addFocus(inputBox, act("ssh-input", "", 0), "终端输入")
-		return
-	}
-	// 已连接：输入框本体由原生 EDIT 承载（此处只画外壳与占位底）。
-	p.roundRect(dc, inputBox, px(radiusControl), c.Rail)
-	p.roundFrame(dc, inputBox, px(radiusControl), c.Border, 1)
-	d.hits.addFocus(inputBox, act("ssh-input", "", 0), "终端输入栏")
-	d.syncSSHInputEdit(inputBox, enabled)
-	d.sshTermCaretSync()
 }
 
 func (d *nativeWindow) sshTerminalFont() uintptr {
@@ -789,3 +781,36 @@ func formatBytes(n int64) string {
 
 var _ = strings.TrimSpace
 var _ = wapi.RECT{}
+
+// paintSSHTermDisconnected 绘制未连接/已断开的终端空态卡片（含真实可点击的重新连接）。
+func (d *nativeWindow) paintSSHTermDisconnected(dc uintptr, r wapi.RECT, sess *sshSession, c colorToken, font uintptr) {
+	p, px := d.painter, d.px
+	cy := r.Top + (r.Bottom-r.Top)/2
+	title := "会话已断开"
+	sub := "连接已关闭。点击下方按钮重新连接该主机。"
+	switch sess.status {
+	case sshConnecting:
+		title = "正在连接…"
+		sub = "正在与远端建立 SSH 会话，请稍候。"
+	case sshAwaitTrust:
+		title = "等待确认主机指纹"
+		sub = "请在弹窗中核对主机指纹后决定是否信任。"
+	case sshIdle:
+		title = "尚未连接"
+		sub = "点击下方按钮发起 SSH 连接。"
+	}
+	p.textCenter(dc, box(r.Left, cy-px(58), r.Right-r.Left, px(24)), p.bodyStrong, c.Text, title)
+	p.textCenter(dc, box(r.Left, cy-px(32), r.Right-r.Left, px(20)), p.table, c.Muted, sub)
+	if sess.status == sshDisconnected || sess.status == sshFailed || sess.status == sshIdle {
+		btnW, btnH := px(140), px(32)
+		btn := box((r.Left+r.Right)/2-btnW/2, cy+px(2), btnW, btnH)
+		hover := d.hoverIn(btn)
+		bg := c.Primary
+		if hover {
+			bg = c.AccentHover
+		}
+		p.roundRect(dc, btn, px(radiusControl), bg)
+		p.textCenter(dc, btn, p.bodyStrong, c.PrimaryText, "▶ 重新连接")
+		d.hits.addFocus(btn, act("ssh-reconnect-card", "", 0), "重新连接")
+	}
+}

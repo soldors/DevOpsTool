@@ -169,7 +169,8 @@ func TestSSHUIPolish(t *testing.T) {
 			if d.ws().Dark != dark {
 				t.Fatalf("dark=%v palette=%v", dark, d.ws().Dark)
 			}
-			if len(nightHits(d)["ssh-host"]) != 1 || len(nightHits(d)["ssh-host-new-top"]) != 1 {
+			// 主机行新增悬停「▶ 连接」快捷命中，故只要求存在主机命中与顶栏新建入口。
+			if len(nightHits(d)["ssh-host"]) < 1 || len(nightHits(d)["ssh-host-new-top"]) != 1 {
 				t.Fatalf("dark=%v missing host/top action", dark)
 			}
 			_, main := d.sshCards(area)

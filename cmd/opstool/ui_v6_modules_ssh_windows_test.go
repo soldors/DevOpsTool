@@ -36,7 +36,7 @@ func TestV602G291ActionInventory(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	d.paintSSH(0, area)
 	hits := nightHits(d)
-	for _, k := range []string{"ssh-host", "ssh-host-new", "ssh-sess", "ssh-toggle", "ssh-reconnect", "ssh-clear", "ssh-term-focus", "ssh-input"} {
+	for _, k := range []string{"ssh-host", "ssh-host-new", "ssh-sess", "ssh-toggle", "ssh-reconnect", "ssh-clear", "ssh-term-focus", "ssh-term-focus"} {
 		if len(hits[k]) == 0 {
 			t.Fatalf("缺动作 %s", k)
 		}
@@ -54,7 +54,7 @@ func TestV602G291ActionInventory(t *testing.T) {
 	d.hits.reset()
 	d.paintSSH(0, area)
 	hitsLive := nightHits(d)
-	for _, k := range []string{"ssh-host", "ssh-toggle", "ssh-term-focus", "ssh-input"} {
+	for _, k := range []string{"ssh-host", "ssh-toggle", "ssh-term-focus", "ssh-term-focus"} {
 		if len(hitsLive[k]) == 0 {
 			t.Fatalf("live 页缺动作 %s", k)
 		}
@@ -160,7 +160,7 @@ func TestV602G300ReconnectFocusRestore(t *testing.T) {
 	d.paintSSH(0, area)
 	// 焦点定位到输入区。
 	for i := 0; i < d.hits.focusCount(); i++ {
-		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "ssh-input" {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "ssh-term-focus" {
 			d.focusIndex = i
 			break
 		}
@@ -169,7 +169,7 @@ func TestV602G300ReconnectFocusRestore(t *testing.T) {
 	d.hits.reset()
 	d.paintSSH(0, area)
 	for i := 0; i < d.hits.focusCount(); i++ {
-		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "ssh-input" {
+		if r, ok := d.hits.focusRect(i); ok && r.action.kind == "ssh-term-focus" {
 			d.focusIndex = i
 			break
 		}
@@ -179,7 +179,7 @@ func TestV602G300ReconnectFocusRestore(t *testing.T) {
 	if sess.input != "uptime" {
 		t.Fatal("重连清空输入")
 	}
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if len(sess.lines) < 2 {
 		t.Fatal("输入未送达原会话")
 	}
@@ -197,7 +197,7 @@ func TestV602G301LongOutputScrollStay(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
 	d.paintSSH(0, area)
-	if len(nightHits(d)["ssh-input"]) != 1 {
+	if len(nightHits(d)["ssh-term-focus"]) != 1 {
 		t.Fatal("输入区缺失")
 	}
 	if len(nightHits(d)["ssh-clear"]) != 1 {
@@ -205,7 +205,7 @@ func TestV602G301LongOutputScrollStay(t *testing.T) {
 	}
 	// 行数上限（2000）：提交后回显+响应并入并截取。
 	sess.input = "uptime"
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if len(sess.lines) > 2000 {
 		t.Fatalf("行数 %d 超限", len(sess.lines))
 	}
@@ -222,12 +222,12 @@ func TestV602G302DisconnectInputHint(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
 	d.paintSSH(0, area)
-	if len(nightHits(d)["ssh-input"]) != 1 {
+	if len(nightHits(d)["ssh-term-focus"]) != 1 {
 		t.Fatal("断开后输入区缺失")
 	}
 	n := len(sess.lines)
 	sess.input = "whoami"
-	d.sshInputSubmit() // 未连接 → 无操作
+	d.sshSubmitLineForTest() // 未连接 → 无操作
 	if len(sess.lines) != n {
 		t.Fatal("断开后提交不应产生输出")
 	}
@@ -274,3 +274,5 @@ func TestV602G317ResourceRelease(t *testing.T) {
 		t.Fatal("取消句柄未清理")
 	}
 }
+
+

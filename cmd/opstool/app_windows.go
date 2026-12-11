@@ -856,7 +856,8 @@ type sshSession struct {
 	sgr            termSGR   // 当前 SGR 状态
 	scrollback     []string  // 主屏滚动历史（文本）
 	scrollBack     int       // 历史回看偏移
-	cursorVisible  bool      // ?25h/l
+	cursorVisible  bool      // ?25h/l（远端 ESC[?25h/l）
+	cursorOn       bool      // 自绘光标闪烁相位（本地）
 	mouseClick     bool      // ?1000h/l
 	mouseDrag      bool      // ?1002h/l
 	mouseSGR       bool      // ?1006h/l
@@ -907,6 +908,7 @@ type hostKeyPrompt struct {
 }
 
 type sshState struct {
+	cursorOn bool // 自绘光标闪烁相位（本地）
 	// 终端鼠标上报（拖动中标记；模式位在会话上）。
 	mouseReporting bool
 	hosts          []sshHost
@@ -920,28 +922,22 @@ type sshState struct {
 	sideW int32
 	sftpW int32
 	// 阶段三：主机列表过滤/滚动/键盘选择/测试连接结果。
-	hostFilter      string
-	filterRect      wapi.RECT        // 「筛选主机名 / 地址 / 端口」外壳矩形
-	termFocus       int              // 终端直连焦点（会话 id；0 = 未聚焦）
-	tabScroll       int              // 会话标签溢出翻页起点
-	tabAllAnchor    wapi.RECT        // 标签溢出「▾」锚点
-	inputFocus      int              // 底部命令输入栏焦点（会话 id；0 = 未聚焦）
-	termCaret       wapi.RECT        // 终端光标客户区矩形（绘制时写入）
-	termCaretNative wapi.RECT        // 已创建的系统光标矩形
-	termView        wapi.RECT        // 终端正文视口（点击聚焦命中）
-	termMetrics     sshTermMetrics   // 像素↔行列映射（绘制时写入）
-	termSel         sshTermSelection // 终端选区
-	selDragging     bool
-	termCols        int      // 当前可视列数（同步远端 PTY 折行）
-	termRows        int      // 当前可视行数
-	inputEdit       uintptr  // 底部命令输入栏原生 EDIT
-	inputCue        string   // 输入栏 cue 文案（判重）
-	inputHist       []string // 本地已发命令历史
-	inputHistIdx    int      // 历史浏览游标（len = 编辑中） // 「筛选主机名 / 地址 / 端口」外壳矩形
-	hostScroll      int
-	hostSel         int    // 选中主机索引（-1 无）
-	probeText       string // 最近一次测试连接结果（显示在主机行/提示）
-	probing         bool
+	hostFilter   string
+	filterRect   wapi.RECT        // 「筛选主机名 / 地址 / 端口」外壳矩形
+	termFocus    int              // 终端直连焦点（会话 id；0 = 未聚焦）
+	tabScroll    int              // 会话标签溢出翻页起点
+	tabAllAnchor wapi.RECT        // 标签溢出「▾」锚点
+	termCaret    wapi.RECT        // 终端光标客户区矩形（绘制时写入）
+	termView     wapi.RECT        // 终端正文视口（点击聚焦命中）
+	termMetrics  sshTermMetrics   // 像素↔行列映射（绘制时写入）
+	termSel      sshTermSelection // 终端选区
+	selDragging  bool
+	termCols     int // 当前可视列数（同步远端 PTY 折行）
+	termRows     int // 当前可视行数
+	hostScroll   int
+	hostSel      int    // 选中主机索引（-1 无）
+	probeText    string // 最近一次测试连接结果（显示在主机行/提示）
+	probing      bool
 
 	// G-TC-M2 · 下载任务中心（只读，零拨号——列表与详情读内核内存登记）。
 	downloadsOpen         bool

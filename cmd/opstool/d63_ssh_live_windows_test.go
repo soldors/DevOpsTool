@@ -125,7 +125,7 @@ func TestD64FirstFingerprintConfirmThenConnect(t *testing.T) {
 	}
 	// 输入应到达服务器并回显输出。
 	d.app.ssh.sessions[0].input = "echo hi-d60"
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if !drainUntil(t, d, func() bool {
 		for _, l := range d.app.ssh.sessions[0].lines {
 			if strings.Contains(l.value, "hi-d60") {
@@ -218,3 +218,4 @@ func TestD69BrowseAndD70Download(t *testing.T) {
 
 // 确保 sshcfg 引用（信任断言类型）。
 var _ = sshcfg.TrustUnknown
+

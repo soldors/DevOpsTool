@@ -215,7 +215,7 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 	port, _ := strconv.Atoi(host.port)
 	resolver := b.creds
 	target := core.Target{Host: host.host, Port: port, ConnectUser: host.user}
-	size := ssh.WindowSize{Cols: intMax(sess.cols, 80), Rows: intMax(sess.rows, 24)}
+	size := ssh.WindowSize{Cols: intMax(sess.cols, 20), Rows: intMax(sess.rows, 5)}
 	uiID, gen := sess.id, sess.gen
 	ctx, cancel := b.connectionAttempt(sess)
 	started := time.Now()

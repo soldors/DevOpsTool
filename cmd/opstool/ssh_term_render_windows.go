@@ -204,22 +204,22 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 		}
 	}
 
-	// 光标：仅贴底且远端未隐藏时绘制（?25l 尊重远端）。
-	if sess.cursorVisible && d.sshTermFocused() && offset == 0 {
-		cr, cc := sess.grid.curRow, sess.grid.curCol
-		if cr >= 0 && cr < rows && cc >= 0 && cc < cols {
-			cx := textX + int32(cc)*charW
-			cy := termTop + int32(cr)*lineH
-			p.fillRect(dc, box(cx, cy, charW, lineH), blendColor(wp.Surface, tok.Accent, 0.55))
-			d.app.ssh.termCaret = box(cx, cy+px(2), max(px(2), charW), lineH-px(4))
-			return
-		}
-	}
-	// 保持 IME 锚点跟随远端光标（即使光标被隐藏也不让候选窗乱飞）。
+	// 光标：纯自绘、单层、锐利；严格守卫（模块/连接/聚焦/?25l/闪烁相位）。
 	if sess.cursorVisible && offset == 0 {
 		cr, cc := sess.grid.curRow, sess.grid.curCol
-		d.app.ssh.termCaret = box(textX+int32(cc)*charW, termTop+int32(cr)*lineH+px(2),
-			max(px(2), charW), lineH-px(4))
+		if cr >= 0 && cr < rows && cc >= 0 && cc < cols {
+			d.app.ssh.termCaret = box(textX+int32(cc)*charW, termTop+int32(cr)*lineH+px(2),
+				max(px(2), charW), lineH-px(4))
+		}
+	}
+	if d.sshCursorShouldShow() && d.app.ssh.cursorOn && offset == 0 {
+		cr, cc := sess.grid.curRow, sess.grid.curCol
+		if cr >= 0 && cr < rows && cc >= 0 && cc < cols {
+			cursorRect := box(textX+int32(cc)*charW, termTop+int32(cr)*lineH,
+				max(px(2), charW), lineH)
+			inverse := blendColor(wp.Surface, tok.Accent, 0.25)
+			d.paintTermCursor(dc, cursorRect, tok.Accent, inverse)
+		}
 	}
 }
 

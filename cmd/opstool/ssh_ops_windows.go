@@ -306,66 +306,6 @@ func (d *nativeWindow) sshSessionByID(id int) *sshSession {
 	return nil
 }
 
-// sshInputSubmit 提交终端输入（底部输入栏 Enter）。
-func (d *nativeWindow) sshInputSubmit() {
-	sess := d.app.ssh.activeSession()
-	if sess == nil || sess.status != sshConnected {
-		return
-	}
-	cmd := trimSpace(sess.input)
-	if cmd == "" {
-		return
-	}
-	d.sshRunInputLine(sess, cmd)
-}
-
-// sshRunInputLine 执行一行命令：真实模式写 PTY（回显由服务端回传），
-// 演示模式按光标原地回显（提示符与命令同一行）。
-func (d *nativeWindow) sshRunInputLine(sess *sshSession, cmd string) {
-	if sess == nil {
-		return
-	}
-	if d.sshLive != nil {
-		_ = d.sshLive.writeInput(sess.id, []byte(cmd+"\r"))
-		sess.input = ""
-		d.invalidate()
-		return
-	}
-	sess.input = ""
-	// 演示回显：光标先落到缓冲区末尾，提示符 + 命令同一行，随后换行输出结果。
-	if n := len(sess.lines); n > 0 {
-		sess.curRow = n - 1
-		sess.curCol = len([]rune(sess.lines[sess.curRow].value))
-	}
-	prompt := sshTerminalPrompt(d.sshHostByID(sess.hostID))
-	sshTermFeed(sess, prompt)
-	sshTermFeed(sess, cmd)
-	sshTermFeed(sess, "\r\n")
-	sshTermFeed(sess, simulateSSHCommand(cmd)+"\r\n")
-	if len(sess.lines) > 2000 {
-		trim := len(sess.lines) - 2000
-		sess.lines = append([]sshLine(nil), sess.lines[trim:]...)
-		sess.curRow = max(0, sess.curRow-trim)
-	}
-	d.invalidate()
-}
-
-func simulateSSHCommand(cmd string) string {
-	switch cmd {
-	case "help":
-		return "可用命令：ls, pwd, whoami, uptime, help（模拟）"
-	case "pwd":
-		return "/home/ops"
-	case "whoami":
-		return "ops"
-	case "ls":
-		return "logs  deploy  health.txt  deploy-notes.md"
-	case "uptime":
-		return " 11:20:00 up 42 days,  3:12,  1 user,  load average: 0.08, 0.12, 0.09"
-	}
-	return "bash: " + cmd + ": 模拟环境中不可用"
-}
-
 func trimSpace(s string) string {
 	start := 0
 	for start < len(s) && (s[start] == ' ' || s[start] == '\t') {
@@ -515,4 +455,55 @@ func (s *sshState) hostOnline(hostID string) bool {
 		}
 	}
 	return false
+}
+
+// closeSSHOtherSessions 关闭除 index 外的全部会话。
+func (d *nativeWindow) closeSSHOtherSessions(index int) {
+	if index < 0 || index >= len(d.app.ssh.sessions) {
+		return
+	}
+	keep := d.app.ssh.sessions[index]
+	d.app.ssh.sessions = []*sshSession{keep}
+	d.app.ssh.active = 0
+	d.invalidate()
+}
+
+// closeSSHAllSessions 关闭全部会话。
+func (d *nativeWindow) closeSSHAllSessions() {
+	for _, sess := range d.app.ssh.sessions {
+		d.cancelSSHAutoReconnect(sess)
+		d.cancelSSHWork(sess)
+	}
+	d.app.ssh.sessions = nil
+	d.app.ssh.active = -1
+	d.sshTermBlurViewport()
+	d.invalidate()
+}
+
+// openSSHSessionTabMenu 打开会话标签右键菜单（关闭当前/其他/全部）。
+func (d *nativeWindow) openSSHSessionTabMenu(x, y int32) bool {
+	hit, ok := d.hits.at(x, y)
+	if !ok {
+		return false
+	}
+	idx := -1
+	switch hit.action.kind {
+	case "ssh-sess", "ssh-sess-close":
+		idx = hit.action.n
+	}
+	if idx < 0 {
+		return false
+	}
+	d.sshTabCtx = idx
+	d.openToolPopup("ssh-sess-ctx", box(x-1, y-1, 2, 2))
+	return true
+}
+
+// sshSessionTabItems 返回会话标签右键菜单项。
+func (d *nativeWindow) sshSessionTabItems() []toolPopupItem {
+	return []toolPopupItem{
+		{title: "关闭当前标签", value: "close"},
+		{title: "关闭其他标签", value: "close-others"},
+		{title: "关闭全部标签", value: "close-all"},
+	}
 }

@@ -13,13 +13,7 @@ import (
 	"github.com/twgh/xcgui/wapi"
 )
 
-var (
-	sshTermCaretCreate = user32.NewProc("CreateCaret")
-	sshTermCaretSet    = user32.NewProc("SetCaretPos")
-	sshTermCaretShow   = user32.NewProc("ShowCaret")
-	sshTermCaretHide   = user32.NewProc("HideCaret")
-	sshTermCaretFree   = user32.NewProc("DestroyCaret")
-)
+var ()
 
 // composeForm 对应 Win32 COMPOSITIONFORM（仅用到前若干字段）。
 type composeForm struct {
@@ -49,9 +43,6 @@ func (d *nativeWindow) sshTermFocusViewport(sess *sshSession) bool {
 		return false
 	}
 	d.app.ssh.termFocus = sess.id
-	d.app.ssh.inputFocus = 0
-	d.sshHideInputEdit()
-	d.sshTermCaretSync()
 	d.invalidate()
 	return true
 }
@@ -59,7 +50,6 @@ func (d *nativeWindow) sshTermFocusViewport(sess *sshSession) bool {
 // sshTermBlurViewport 焦点交给底部输入栏或其它控件。
 func (d *nativeWindow) sshTermBlurViewport() {
 	d.app.ssh.termFocus = 0
-	d.sshTermCaretDestroy()
 }
 
 // sshTestWriteHook 测试注入：替代真实 PTY 写入。
@@ -123,44 +113,6 @@ func (d *nativeWindow) sshHandleTermChar(r rune) bool {
 	}
 	d.sshTermCaretsAnchor()
 	return d.sshWriteTermBytes(data)
-}
-
-// sshTermCaretSync 依据绘制写入的终端光标矩形创建/移动系统光标（系统闪烁）。
-func (d *nativeWindow) sshTermCaretSync() {
-	if d.hwnd == 0 {
-		return
-	}
-	if !d.sshTermFocused() || blockedRect(d.app.ssh.termCaret) {
-		d.sshTermCaretDestroy()
-		return
-	}
-	c := d.app.ssh.termCaret
-	w, h := c.Right-c.Left, c.Bottom-c.Top
-	if w <= 0 || h <= 0 {
-		d.sshTermCaretDestroy()
-		return
-	}
-	if d.app.ssh.termCaretNative == c {
-		return
-	}
-	d.sshTermCaretDestroy()
-	if created, _, _ := sshTermCaretCreate.Call(d.hwnd, 0, uintptr(w), uintptr(h)); created == 0 {
-		return
-	}
-	d.app.ssh.termCaretNative = c
-	if moved, _, _ := sshTermCaretSet.Call(uintptr(c.Left), uintptr(c.Top)); moved == 0 {
-		d.sshTermCaretDestroy()
-		return
-	}
-	sshTermCaretShow.Call(d.hwnd)
-}
-
-// sshTermCaretDestroy 释放系统光标。
-func (d *nativeWindow) sshTermCaretDestroy() {
-	if d.app.ssh.termCaretNative != (wapi.RECT{}) {
-		sshTermCaretFree.Call()
-		d.app.ssh.termCaretNative = wapi.RECT{}
-	}
 }
 
 // sshTermCaretsAnchor 把 IME 候选窗锚定到终端光标（避免候选框跑到屏幕右下角）。

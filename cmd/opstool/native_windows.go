@@ -161,12 +161,14 @@ type nativeWindow struct {
 	snippetMgr         snippetManagerState
 	snippetConfirm     snippetConfirmState
 	// API 集合树右键目标（阶段二：改名/移动/删除）。
-	apiCtxColl    string
-	apiCtxReq     string
-	apiCtxAnchor  wapi.RECT
-	apiCtxBlank   bool               // 右键目标为集合树空白区
-	sidebarFilter sidebarFilterState // API/SSH 侧栏筛选框的原生 EDIT 状态
-	sshCtxHostID  string             // SSH 主机行右键目标
+	apiCtxColl     string
+	apiCtxReq      string
+	apiCtxAnchor   wapi.RECT
+	apiCtxBlank    bool               // 右键目标为集合树空白区
+	sidebarFilter  sidebarFilterState // API/SSH 侧栏筛选框的原生 EDIT 状态
+	sshCursorTimer *time.Timer        // SSH 终端自绘光标闪烁定时器
+	sshTabCtx      int                // 会话标签右键目标下标
+	sshCtxHostID   string             // SSH 主机行右键目标
 
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot

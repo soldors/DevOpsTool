@@ -318,9 +318,17 @@ func TestD42InputSubmit(t *testing.T) {
 	sess.status = sshConnected
 	sess.input = "whoami"
 	n := len(sess.lines)
-	d.sshInputSubmit()
-	if len(sess.lines) < n+2 {
-		t.Fatalf("lines=%d want >= %d", len(sess.lines), n+2)
+	var got string
+	prev := sshTestWriteHook
+	sshTestWriteHook = func(data []byte) bool { got += string(data); return true }
+	t.Cleanup(func() { sshTestWriteHook = prev })
+	d.sshSubmitLineForTest()
+	// 底部命令栏移除后：命令行 100% 写入 PTY，本地不再产生假回显行。
+	if got != "whoami\r" {
+		t.Fatalf("PTY 写入=%q want %q", got, "whoami\r")
+	}
+	if len(sess.lines) != n {
+		t.Fatalf("不应产生本地假回显：lines %d -> %d", n, len(sess.lines))
 	}
 	if sess.input != "" {
 		t.Fatal("input not cleared")

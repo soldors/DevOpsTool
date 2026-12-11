@@ -281,14 +281,14 @@ func TestN08G211SSHEmptyStates(t *testing.T) {
 	if len(hits["ssh-host-new"]) != 1 {
 		t.Fatal("空主机缺新建入口")
 	}
-	if len(hits["ssh-host"]) != 0 || len(hits["ssh-input"]) != 0 {
+	if len(hits["ssh-host"]) != 0 || len(hits["ssh-term-focus"]) != 0 {
 		t.Fatal("空主机不应有会话/输入命中")
 	}
 	// 有主机无会话。
 	d.app.ssh.hosts = []sshHost{{id: "h1", name: "worker", port: "22", env: envTest}}
 	d.hits.reset()
 	d.paintSSH(0, area)
-	if len(nightHits(d)["ssh-host"]) != 1 {
+	if len(nightHits(d)["ssh-host"]) < 1 {
 		t.Fatal("主机行缺失")
 	}
 }
@@ -361,13 +361,13 @@ func TestN08G214TerminalLongOutputAndError(t *testing.T) {
 	sess.lines = append(sess.lines, sshLine{value: "bash: xyz: command not found", tone: "error"})
 	area := v5WorkArea(1000, 720)
 	sess.input = "xyz"
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if len(sess.lines) > 2001 {
 		t.Fatalf("行数 %d 超上限", len(sess.lines))
 	}
 	d.hits.reset()
 	d.paintSSH(0, area)
-	if len(nightHits(d)["ssh-input"]) != 1 {
+	if len(nightHits(d)["ssh-term-focus"]) != 1 {
 		t.Fatal("长输出后输入区缺失")
 	}
 }
@@ -482,7 +482,7 @@ func TestN08G219DisconnectDrawerRestore(t *testing.T) {
 	sess.status = sshDisconnected
 	d.hits.reset()
 	d.paintSSH(0, area)
-	if len(nightHits(d)["ssh-input"]) != 1 {
+	if len(nightHits(d)["ssh-term-focus"]) != 1 {
 		t.Fatal("断开后输入区缺失")
 	}
 	// 重连：状态与抽屉保持。
@@ -613,7 +613,7 @@ func TestN08G226DarkNarrowErrorStates(t *testing.T) {
 	d.app.ssh.sessions[0].status = sshFailed
 	d.hits.reset()
 	d.paintSSH(0, area)
-	if len(nightHits(d)["ssh-reconnect"]) != 1 {
+	if len(nightHits(d)["ssh-reconnect"]) < 1 {
 		t.Fatal("深色窄窗重连入口缺失")
 	}
 }

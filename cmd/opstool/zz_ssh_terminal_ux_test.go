@@ -236,38 +236,6 @@ func TestSSHSessionTabMiddleClickCloses(t *testing.T) {
 	}
 }
 
-// TestSSHInputBarHistoryAndHide 底部输入栏历史回溯与跨模块隐藏。
-func TestSSHInputBarHistoryAndHide(t *testing.T) {
-	d := sshUXWindow(t)
-	d.hwnd = 0
-	d.newSSHSession("h1")
-	sess := d.app.ssh.activeSession()
-	sess.status = sshConnected
-	sess.input = "ls"
-	d.sshInputCommit()
-	sess.input = "pwd"
-	d.sshInputCommit()
-	if len(d.app.ssh.inputHist) != 2 {
-		t.Fatalf("历史条数=%d", len(d.app.ssh.inputHist))
-	}
-	d.sshInputHistoryPrev()
-	if sess.input != "pwd" {
-		t.Fatalf("↑ 历史=%q want pwd", sess.input)
-	}
-	d.sshInputHistoryPrev()
-	if sess.input != "ls" {
-		t.Fatalf("↑↑ 历史=%q want ls", sess.input)
-	}
-	d.sshInputHistoryNext()
-	if sess.input != "pwd" {
-		t.Fatalf("↓ 历史=%q want pwd", sess.input)
-	}
-	// 切模块：隐藏输入栏（无 HWND 时不 panic 即视为通过）。
-	d.app.module = moduleSQL
-	d.sshHideInputEdit()
-	d.app.module = moduleSSH
-}
-
 // TestSSHSidebarPlaceholderPixels 空搜索框离屏渲染确有浅灰占位文字像素。
 func TestSSHSidebarPlaceholderPixels(t *testing.T) {
 	d := sshUXWindow(t)
@@ -392,3 +360,4 @@ func TestSSHTerminalUXGDINoLeak(t *testing.T) {
 }
 
 var _ = wapi.RECT{}
+

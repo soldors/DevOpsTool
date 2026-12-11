@@ -56,7 +56,7 @@ func TestN04G141ActionMatrixCoverage(t *testing.T) {
 	need := map[module][]string{
 		moduleAPI: {"api-send", "api-req-save", "api-env", "api-method", "api-url", "api-details", "api-sidebar-search", "api-req"},
 		// 连接态门禁：sftp/清屏等依赖会话的动作仅在已连接时登记。
-		moduleSSH:    {"ssh-host", "ssh-toggle", "ssh-input", "ssh-host-new"},
+		moduleSSH:    {"ssh-host", "ssh-toggle", "ssh-term-focus", "ssh-host-new"},
 		moduleTrace:  {"trace-search", "trace-threshold", "trace-row"},
 		moduleAudit:  {"audit-search", "audit-module", "histrow"},
 		moduleAssets: {"inv-search", "asset-select", "asset-detail", "asset-open", "asset-new", "inv-kind-pick", "inv-env-pick"},
@@ -420,7 +420,7 @@ func TestN04G153DisconnectReconnectSwitch(t *testing.T) {
 	sess := d.app.ssh.activeSession()
 	sess.status = sshConnected
 	sess.input = "whoami"
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if strings.Join(sessLines(sess), "") == "" {
 		t.Fatal("输入未提交到 active 会话")
 	}
@@ -481,12 +481,12 @@ func TestN04G156SFTPInputIsolation(t *testing.T) {
 	d.hits.reset()
 	d.paintSSH(0, area)
 	// active=B：输入命中存在且提交写入 B；A 的抽屉不影响 B 的输入。
-	if len(nightHits(d)["ssh-input"]) != 1 {
+	if len(nightHits(d)["ssh-term-focus"]) != 1 {
 		t.Fatal("active 会话输入命中缺失")
 	}
 	sess := d.app.ssh.activeSession()
 	sess.input = "echo hi"
-	d.sshInputSubmit()
+	d.sshSubmitLineForTest()
 	if sessLines(sess) == nil {
 		t.Fatal("B 会话输入未提交")
 	}
@@ -828,3 +828,5 @@ func TestN04G167DarkThemePaintMatrix(t *testing.T) {
 		}
 	}
 }
+
+
