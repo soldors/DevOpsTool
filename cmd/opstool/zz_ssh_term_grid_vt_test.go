@@ -21,15 +21,7 @@ func gridWindow(t *testing.T) (*nativeWindow, *sshSession) {
 
 // feedVT 通过解析器投递一段带转义序列的输出（走生产路径）。
 func feedVT(sess *sshSession, s string) {
-	p := sshTermParser{}
-	text := p.feedVT(s, func(params string, final byte) {
-		sshTermVTDispatch(sess, params, final)
-	}, func(ch byte) {
-		sshTermESCDispatch(sess, ch)
-	})
-	if text != "" {
-		sshTermFeed(sess, text)
-	}
+	sshTermFeedVT(sess, s)
 }
 
 func gridRow(sess *sshSession, row int) string { return sess.grid.rowText(row) }

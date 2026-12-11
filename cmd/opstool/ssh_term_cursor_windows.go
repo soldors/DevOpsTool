@@ -37,27 +37,12 @@ func (d *nativeWindow) sshCursorVisibleNow() bool {
 	return d.app.ssh.cursorOn
 }
 
-// paintTermCursor 单层绘制锐利光标（实心块状 + 2px 左缘竖线强调），整数像素对齐。
-func (d *nativeWindow) paintTermCursor(dc uintptr, rect wapi.RECT, fg, bg uint32) {
-	if rect.Right <= rect.Left || rect.Bottom <= rect.Top {
-		return
+// paintTermCursor 只在当前单元格左缘画一条竖线。
+func (d *nativeWindow) paintTermCursor(dc uintptr, rect wapi.RECT, color uint32) {
+	rect.Right = min(rect.Right, rect.Left+max(1, d.px(2)))
+	if rect.Right > rect.Left && rect.Bottom > rect.Top {
+		d.painter.fillRect(dc, rect, color)
 	}
-	p, px := d.painter, d.px
-	// 整数对齐，避免亚像素模糊。
-	r := wapi.RECT{
-		Left:   rect.Left,
-		Top:    rect.Top,
-		Right:  rect.Left + max(px(2), rect.Right-rect.Left),
-		Bottom: rect.Bottom,
-	}
-	// 单层、不透明：块状用前景色画 2px 竖线；其余位置不叠半透明。
-	if w := r.Right - r.Left; w <= px(2) {
-		p.fillRect(dc, r, fg)
-		return
-	}
-	// 块状光标：背景提亮（实心，不透明）后画 2px 前景竖线，保证清晰锐利。
-	p.fillRect(dc, r, bg)
-	p.fillRect(dc, box(r.Left, r.Top, px(2), r.Bottom-r.Top), fg)
 }
 
 // armSSHCursorBlink 启动/保持光标闪烁定时器（只在需要时运行，避免空转）。

@@ -171,12 +171,16 @@ func sshTermVTDispatch(sess *sshSession, params string, final byte) {
 		g.wrapNext = false
 	case 'A':
 		g.curRow = max(g.top, g.curRow-max(1, first))
+		g.wrapNext = false
 	case 'B':
 		g.curRow = min(g.bottom, g.curRow+max(1, first))
+		g.wrapNext = false
 	case 'C':
 		g.curCol = min(g.cols-1, g.curCol+max(1, first))
+		g.wrapNext = false
 	case 'D':
 		g.curCol = max(0, g.curCol-max(1, first))
+		g.wrapNext = false
 	case 'J':
 		sshTermEraseDisplay(sess, sshTermCSIParams(params, 0)[0])
 	case 'K':

@@ -21,16 +21,8 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 		_, size := utf8.DecodeRune(buf[end:])
 		end += size
 	}
-	// 按光标原地写入行缓冲：同一行内的分段输出不再被拆成新行（回显紧跟提示符）。
-	text := sess.termParser.feedCSI(string(buf[:end]), func(params string, final byte) {
-		sshTermApplyCSI(sess, params, final)
-	})
+	sshTermFeedVT(sess, string(buf[:end]))
 	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
-	if text == "" {
-		d.invalidate()
-		return
-	}
-	sshTermFeed(sess, text)
 	if len(sess.lines) > 2000 {
 		trim := len(sess.lines) - 2000
 		sess.lines = append([]sshLine(nil), sess.lines[trim:]...)

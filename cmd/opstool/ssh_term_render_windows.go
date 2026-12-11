@@ -217,8 +217,7 @@ func (d *nativeWindow) paintTermGridArea(dc uintptr, sess *sshSession, textX, te
 		if cr >= 0 && cr < rows && cc >= 0 && cc < cols {
 			cursorRect := box(textX+int32(cc)*charW, termTop+int32(cr)*lineH,
 				max(px(2), charW), lineH)
-			inverse := blendColor(wp.Surface, tok.Accent, 0.25)
-			d.paintTermCursor(dc, cursorRect, tok.Accent, inverse)
+			d.paintTermCursor(dc, cursorRect, tok.Accent)
 		}
 	}
 }

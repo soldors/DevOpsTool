@@ -74,27 +74,39 @@ func TestSSHTermSoftWrapKeepsTail(t *testing.T) {
 // TestSSHTermKeyMapping 直连按键映射到正确的 PTY 字节。
 func TestSSHTermKeyMapping(t *testing.T) {
 	cases := []struct {
-		vk   uintptr
-		ctrl bool
-		want string
+		vk    uintptr
+		ctrl  bool
+		shift bool
+		want  string
 	}{
-		{vkReturn, false, "\r"},
-		{vkBack, false, "\x7f"},
-		{vkTabKey, false, "\t"},
-		{vkEscape, false, "\x1b"},
-		{vkUp, false, "\x1b[A"},
-		{vkDown, false, "\x1b[B"},
-		{vkLeft, false, "\x1b[D"},
-		{vkRight, false, "\x1b[C"},
-		{vkHome, false, "\x1b[H"},
-		{vkEnd, false, "\x1b[F"},
-		{vkDelete, false, "\x1b[3~"},
-		{'C', true, "\x03"},
-		{'D', true, "\x04"},
-		{'L', true, "\x0c"},
+		{vkReturn, false, false, "\r"},
+		{vkBack, false, false, "\x7f"},
+		{vkTabKey, false, false, "\t"},
+		{vkEscape, false, false, "\x1b"},
+		{vkUp, false, false, "\x1b[A"},
+		{vkDown, false, false, "\x1b[B"},
+		{vkLeft, false, false, "\x1b[D"},
+		{vkRight, false, false, "\x1b[C"},
+		{vkHome, false, false, "\x1b[H"},
+		{vkEnd, false, false, "\x1b[F"},
+		{vkDelete, false, false, "\x1b[3~"},
+		{'C', true, false, "\x03"},
+		{'D', true, false, "\x04"},
+		{'L', true, false, "\x0c"},
+		{'B', true, false, "\x02"},
+		{'F', true, false, "\x06"},
+		{'H', true, false, "\x08"},
+		{'N', true, false, "\x0e"},
+		{'P', true, false, "\x10"},
+		{vkLeft, true, false, "\x1b[1;5D"},
+		{vkRight, true, false, "\x1b[1;5C"},
+		{vkTabKey, false, true, "\x1b[Z"},
+		{vkInsert, false, false, "\x1b[2~"},
+		{vkPageUp, false, false, "\x1b[5~"},
+		{vkPageDown, false, false, "\x1b[6~"},
 	}
 	for _, c := range cases {
-		got, ok := sshTermKeyBytes(c.vk, c.ctrl, false, false)
+		got, ok := sshTermKeyBytes(c.vk, c.ctrl, c.shift, false)
 		if !ok || string(got) != c.want {
 			t.Fatalf("vk=%#x ctrl=%v → %q ok=%v want %q", c.vk, c.ctrl, got, ok, c.want)
 		}
@@ -360,4 +372,3 @@ func TestSSHTerminalUXGDINoLeak(t *testing.T) {
 }
 
 var _ = wapi.RECT{}
-

@@ -11,6 +11,17 @@ import (
 	"unicode/utf8"
 )
 
+// sshTermFeedVT 把远端输出按原始顺序写入终端。
+func sshTermFeedVT(sess *sshSession, output string) {
+	sess.termParser.feedVT(output, func(text string) {
+		sshTermFeed(sess, text)
+	}, func(params string, final byte) {
+		sshTermApplyCSI(sess, params, final)
+	}, func(ch byte) {
+		sshTermESCDispatch(sess, ch)
+	})
+}
+
 // sshTermFeed 把一段已洗净的终端文本按光标语义写入会话行缓冲。
 func sshTermFeed(sess *sshSession, text string) {
 	if sess == nil || text == "" {
@@ -143,28 +154,19 @@ func sshTermAppendSystemLine(sess *sshSession, text, tone string) {
 // sshTermKeyBytes 把虚拟键映射为发往远端 PTY 的字节；ok=false 表示不处理。
 // 方向键/Home/End/Delete 使用标准 xterm 序列，保证远端历史与行内编辑可用。
 func sshTermKeyBytes(vk uintptr, ctrl, shift, alt bool) ([]byte, bool) {
-	if ctrl && !alt {
-		switch vk {
-		case 'C':
-			return []byte{0x03}, true // SIGINT
-		case 'D':
-			return []byte{0x04}, true // EOF
-		case 'L':
-			return []byte{0x0c}, true // 清屏
-		case 'A':
-			return []byte{0x01}, true
-		case 'E':
-			return []byte{0x05}, true
-		case 'U':
-			return []byte{0x15}, true
-		case 'W':
-			return []byte{0x17}, true
-		case 'K':
-			return []byte{0x0b}, true
-		}
-	}
 	if ctrl && shift && vk == 'V' { // Ctrl+Shift+V 由上层走粘贴
 		return nil, false
+	}
+	if ctrl && !alt {
+		if vk >= 'A' && vk <= 'Z' {
+			return []byte{byte(vk - 'A' + 1)}, true
+		}
+		switch vk {
+		case vkLeft:
+			return []byte("\x1b[1;5D"), true
+		case vkRight:
+			return []byte("\x1b[1;5C"), true
+		}
 	}
 	switch vk {
 	case vkReturn:
@@ -172,6 +174,9 @@ func sshTermKeyBytes(vk uintptr, ctrl, shift, alt bool) ([]byte, bool) {
 	case vkBack:
 		return []byte{0x7f}, true
 	case vkTabKey:
+		if shift {
+			return []byte("\x1b[Z"), true
+		}
 		return []byte{'\t'}, true
 	case vkEscape:
 		return []byte{0x1b}, true
@@ -187,8 +192,14 @@ func sshTermKeyBytes(vk uintptr, ctrl, shift, alt bool) ([]byte, bool) {
 		return []byte{0x1b, '[', 'H'}, true
 	case vkEnd:
 		return []byte{0x1b, '[', 'F'}, true
+	case vkInsert:
+		return []byte("\x1b[2~"), true
 	case vkDelete:
-		return []byte{0x1b, '[', '3', '~'}, true
+		return []byte("\x1b[3~"), true
+	case vkPageUp:
+		return []byte("\x1b[5~"), true
+	case vkPageDown:
+		return []byte("\x1b[6~"), true
 	}
 	return nil, false
 }

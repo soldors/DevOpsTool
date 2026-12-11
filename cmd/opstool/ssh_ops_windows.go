@@ -128,6 +128,7 @@ func (d *nativeWindow) cancelSSHWork(sess *sshSession) {
 	}
 	sess.sftpGen++
 	sess.terminalTail = nil
+	sess.termParser = sshTermParser{}
 	sess.sshID = ""
 	if sess.sftpCancel != nil {
 		sess.sftpCancel()

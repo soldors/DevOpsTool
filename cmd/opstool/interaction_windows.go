@@ -24,6 +24,9 @@ const (
 	vkTabKey         = 0x09
 	vkEscape         = 0x1B
 	vkReturn         = 0x0D
+	vkPageUp         = 0x21
+	vkPageDown       = 0x22
+	vkInsert         = 0x2D
 	vkUp             = 0x26
 	vkDown           = 0x28
 	vkHome           = 0x24

@@ -1,5 +1,7 @@
 package main
 
+import "strings"
+
 // ssh_term_parser_windows.go · 终端输出 VT100/ANSI 流式解析。
 //
 // 旧实现 `sanitizeTerminalOutput` 逐字符丢弃控制字符，但 ESC 被丢掉后 CSI 的
@@ -25,42 +27,49 @@ const (
 
 // sshTermParser 保存跨数据包延续的解析状态。
 type sshTermParser struct {
-	state sshTermState
+	state    sshTermState
+	params   [128]byte
+	paramLen int // -1 表示参数过长，此时丢弃整个 CSI。
 }
 
-// feed 消费一段输出，返回应显示为文本的内容（已剔除全部转义序列）。
+// feed 提取仅供显示的文本，保持旧调用方的过滤规则。
 func (p *sshTermParser) feed(s string) string {
-	return p.feedCSI(s, nil)
+	var b strings.Builder
+	p.feedVT(s, func(text string) {
+		for _, r := range text {
+			if r != '\r' && r != '\b' {
+				b.WriteRune(r)
+			}
+		}
+	}, nil, nil)
+	return b.String()
 }
 
-// feedCSI 同 feed，并把「原地生效」的 CSI（如 ESC[K、光标移动）回调给调用方。
-// 私有模式（参数含 '?'，如 ?2004h）一律不回调，只吞掉。
-func (p *sshTermParser) feedCSI(s string, onCSI func(params string, final byte)) string {
-	return p.feedVT(s, onCSI, nil)
-}
-
-// feedVT 在 feedCSI 基础上增加 ESC 单字节回调（ESC D/M/E/7/8）。
-func (p *sshTermParser) feedVT(s string, onCSI func(params string, final byte), onESC func(ch byte)) string {
-	var b []rune
-	var params []rune
+// feedVT 按接收顺序分发文本、CSI 和 ESC。文本含网格处理的 CR、LF、BS 和 TAB。
+func (p *sshTermParser) feedVT(s string, onText func(string), onCSI func(params string, final byte), onESC func(ch byte)) {
+	var b strings.Builder
+	flush := func() {
+		if b.Len() != 0 {
+			onText(b.String())
+			b.Reset()
+		}
+	}
 	for _, r := range s {
 		switch p.state {
 		case termGround:
 			switch {
 			case r == '\x1b':
+				flush()
 				p.state = termEsc
-			case r == '\n' || r == '\t':
-				b = append(b, r)
-			case r == '\r':
-				// 回车：忽略（避免覆盖已绘制行）。
-			case r < 0x20 || r == 0x7f:
-				// 其余 C0 控制字符丢弃。
-			default:
-				b = append(b, r)
+			case r == '\n' || r == '\t' || r == '\r' || r == '\b':
+				b.WriteRune(r)
+			case r >= 0x20 && r != 0x7f:
+				b.WriteRune(r)
 			}
 		case termEsc:
 			switch r {
 			case '[':
+				p.paramLen = 0
 				p.state = termCSI
 			case ']':
 				p.state = termOSC
@@ -76,19 +85,21 @@ func (p *sshTermParser) feedVT(s string, onCSI func(params string, final byte), 
 		case termCSI:
 			switch {
 			case r == '\x1b':
-				params = params[:0]
 				p.state = termEsc
 			case r >= 0x30 && r <= 0x3f: // 参数字节（含 ? > = <）
-				params = append(params, r)
+				if p.paramLen == len(p.params) {
+					p.paramLen = -1
+				} else if p.paramLen >= 0 {
+					p.params[p.paramLen] = byte(r)
+					p.paramLen++
+				}
 			case r >= 0x20 && r <= 0x2f: // 中间字节
 			case r >= 0x40 && r <= 0x7e: // 终结字节
-				if onCSI != nil {
-					onCSI(string(params), byte(r))
+				if onCSI != nil && p.paramLen >= 0 {
+					onCSI(string(p.params[:p.paramLen]), byte(r))
 				}
-				params = params[:0]
 				p.state = termGround
 			default:
-				params = params[:0]
 				p.state = termGround // 非法字节：结束本次 CSI
 			}
 		case termOSC:
@@ -118,7 +129,7 @@ func (p *sshTermParser) feedVT(s string, onCSI func(params string, final byte), 
 			}
 		}
 	}
-	return string(b)
+	flush()
 }
 
 // sanitizeTerminalOutput 无状态便捷入口（用于一次性字符串；跨包请用 sshTermParser）。
