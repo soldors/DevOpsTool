@@ -371,9 +371,8 @@ func TestN04G152FingerprintChangedBlocked(t *testing.T) {
 	p.open = true
 	p.changed = true
 	p.fingerprint = "SHA256:CHANGED"
-	area := v5WorkArea(1000, 720)
 	d.hits.reset()
-	d.paintSSH(0, area)
+	d.paintHostKeyPromptForTest()
 	hits := nightHits(d)
 	if len(hits["hostkey-confirm"]) != 0 {
 		t.Fatal("变更指纹不得提供就地接受")
@@ -384,7 +383,7 @@ func TestN04G152FingerprintChangedBlocked(t *testing.T) {
 	// 首次指纹：确认+取消都在。
 	p.changed = false
 	d.hits.reset()
-	d.paintSSH(0, area)
+	d.paintHostKeyPromptForTest()
 	hits = nightHits(d)
 	if len(hits["hostkey-confirm"]) != 1 || len(hits["hostkey-reject"]) != 1 {
 		t.Fatalf("首次指纹按钮：确认=%d 取消=%d", len(hits["hostkey-confirm"]), len(hits["hostkey-reject"]))
@@ -828,4 +827,3 @@ func TestN04G167DarkThemePaintMatrix(t *testing.T) {
 		}
 	}
 }
-

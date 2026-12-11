@@ -348,8 +348,8 @@ func TestN06G184FingerprintModalScope(t *testing.T) {
 	p := &d.app.ssh.prompt
 	p.open = true
 	p.fingerprint = "SHA256:ABC"
-	area := v5WorkArea(1000, 720)
-	d.paintSSH(0, area)
+	// 指纹确认已改为统一模态弹窗：绘制弹窗内容登记 hostkey-* 焦点域。
+	d.paintHostKeyPromptForTest()
 	scope, ok := d.modalFocusScope()
 	if !ok || len(scope) != 2 {
 		t.Fatalf("指纹弹层焦点域 %v ok=%v", scope, ok)

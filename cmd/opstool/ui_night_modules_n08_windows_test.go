@@ -330,9 +330,8 @@ func TestN08G213PromptCancelRecovery(t *testing.T) {
 	p := &d.app.ssh.prompt
 	p.open = true
 	p.hostID = "h1"
-	area := v5WorkArea(1000, 720)
 	d.hits.reset()
-	d.paintSSH(0, area)
+	d.paintHostKeyPromptForTest()
 	if len(nightHits(d)["hostkey-confirm"]) != 1 {
 		t.Fatal("确认入口缺失")
 	}

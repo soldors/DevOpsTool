@@ -847,6 +847,7 @@ type sshSession struct {
 	sftpCancel    context.CancelFunc
 	connectCancel context.CancelFunc
 	terminalTail  []byte
+	termParser    sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
 	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
 	autoReconnectTries  int
 	autoReconnectCancel context.CancelFunc

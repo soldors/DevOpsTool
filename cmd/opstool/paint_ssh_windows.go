@@ -45,67 +45,10 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 	restoreMain := clipRoundRect(dc, mainCard, px(10))
 	d.paintSSHMain(dc, mainCard)
 	restoreMain()
-	if d.app.ssh.prompt.open {
-		d.paintHostKeyPrompt(dc, r)
-	}
+	// 指纹确认已改为统一模态弹窗（modalHostKey），此处不再叠加抹白旧页。
 	// 同步 SSH 侧栏筛选框的原生 EDIT。
 	d.syncSidebarFilterEdits()
 
-}
-
-// paintHostKeyPrompt 绘制首次指纹确认 / 变更阻断（D41）。
-func (d *nativeWindow) paintHostKeyPrompt(dc uintptr, area wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
-	pr := d.app.ssh.prompt
-	// 半透明遮罩用填充表现。
-	p.fillRect(dc, area, c.Rail)
-	w := px(520)
-	h := px(300)
-	cx := area.Left + (area.Right-area.Left-w)/2
-	cy := area.Top + (area.Bottom-area.Top-h)/2
-	card := box(cx, cy, w, h)
-	p.roundRect(dc, card, px(radiusPanel), c.Panel)
-	p.roundFrame(dc, card, px(radiusPanel), c.Border, 1)
-	title := "确认主机指纹"
-	if pr.changed {
-		title = "主机指纹已变化（已阻断）"
-	}
-	titleColor := c.Text
-	if pr.changed {
-		titleColor = c.Danger
-	}
-	p.textLeft(dc, box(card.Left+px(20), card.Top+px(16), w-px(40), px(30)), p.pageTitle, titleColor, title)
-	y := card.Top + px(58)
-	prop := func(k, v string, vc uint32) {
-		p.textLeft(dc, box(card.Left+px(20), y, px(110), px(24)), p.table, c.Muted, k)
-		p.textLeft(dc, box(card.Left+px(130), y, w-px(150), px(24)), p.code, vc, v)
-		y += px(28)
-	}
-	prop("主机", pr.host+":"+pr.port, c.Text)
-	prop("算法", pr.algorithm, c.Text)
-	prop("指纹", pr.fingerprint, c.Text)
-	if pr.changed {
-		p.textLeft(dc, box(card.Left+px(20), y+px(4), w-px(40), px(40)), p.table, c.Danger,
-			"服务器密钥与已记录不一致，连接被阻断。\n需独立人工验证处理，不提供就地接受。")
-	} else {
-		p.textLeft(dc, box(card.Left+px(20), y+px(4), w-px(40), px(24)), p.table, c.Muted,
-			"首次连接此主机。请核对指纹后决定是否信任。")
-	}
-	// 按钮
-	by := card.Bottom - px(52)
-	if pr.changed {
-		okR := box(card.Right-px(104), by, px(84), px(30))
-		drawSecondaryButton(dc, p, c, okR, "知道了", true, d.hoverIn(okR))
-		d.hits.addFocus(okR, act("hostkey-reject", "", 0), "关闭")
-	} else {
-		accept := box(card.Right-px(104), by, px(84), px(30))
-		p.roundRect(dc, accept, px(radiusControl), c.Primary)
-		p.textCenter(dc, accept, p.bodyStrong, c.PrimaryText, "接受")
-		d.hits.addFocus(accept, act("hostkey-confirm", "", 0), "接受指纹")
-		cancel := box(card.Right-px(200), by, px(84), px(30))
-		drawSecondaryButton(dc, p, c, cancel, "取消", true, d.hoverIn(cancel))
-		d.hits.addFocus(cancel, act("hostkey-reject", "", 0), "取消")
-	}
 }
 
 func (d *nativeWindow) moduleContextRect(dc uintptr, r wapi.RECT, title, sub string) {
@@ -177,10 +120,11 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 		case d.hoverIn(row):
 			aaFillRoundRect(dc, p, row, px(6), c.Hover)
 		}
-		badgeText := "SSH"
+		// 徽标与认证方式严格联动：密码 → SSH，私钥 → KEY（不再用 credRef 推断）。
+		badgeText := sshHostBadgeText(h)
 		badgeColor := c.Accent
-		if h.credRef != "" {
-			badgeText, badgeColor = "KEY", c.Warning
+		if badgeText == "KEY" {
+			badgeColor = c.Warning
 		}
 		drawMiniBadge(dc, p, c, box(row.Left+px(8), row.Top+px(8), px(30), px(17)), badgeText, badgeColor)
 		textX := row.Left + px(46)
@@ -269,18 +213,16 @@ func sshHostsEmptyCopy(filtered bool) (string, string) {
 // paintSSHHostsEmpty 区分「暂无主机」与「筛选无匹配」。
 func (d *nativeWindow) paintSSHHostsEmpty(dc uintptr, r wapi.RECT, filtered bool) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	title, detail := sshHostsEmptyCopy(filtered)
+	title, _ := sshHostsEmptyCopy(filtered)
 	cy := r.Top + (r.Bottom-r.Top)/2
 	if filtered {
 		p.textCenter(dc, box(r.Left, cy-px(10), r.Right-r.Left, px(20)), p.status, c.Muted, title)
 		return
 	}
-	iconR := box((r.Left+r.Right)/2-px(14), cy-px(58), px(28), px(28))
-	aaStrokeRoundRect(dc, p, iconR, px(7), c.SoftBorder, 1)
-	p.textCenter(dc, iconR, p.code, c.Muted, ">_")
-	p.textCenter(dc, box(r.Left, cy-px(20), r.Right-r.Left, px(22)), p.bodyStrong, c.Text, title)
-	p.textCenter(dc, box(r.Left, cy+px(2), r.Right-r.Left, px(18)), p.status, c.Muted, detail)
-	btn := box((r.Left+r.Right)/2-px(58), cy+px(28), px(116), px(28))
+	// 左侧只保留简洁提示与轻量按钮；终端语义图标与引导交给右侧主区，避免两套重复。
+	p.textCenter(dc, box(r.Left, cy-px(34), r.Right-r.Left, px(20)), p.bodyStrong, c.Text, title)
+	p.textCenter(dc, box(r.Left, cy-px(12), r.Right-r.Left, px(18)), p.status, c.Muted, "点击下方新建主机")
+	btn := box((r.Left+r.Right)/2-px(58), cy+px(14), px(116), px(28))
 	drawSecondaryButton(dc, p, c, btn, "+ 新建主机", true, d.hoverIn(btn))
 	d.hits.addFocus(btn, act("ssh-host-new-empty", "", 0), "+ 新建主机")
 }
@@ -290,6 +232,10 @@ func (d *nativeWindow) sshStatusBarSummary() (string, sshSessionStatus) {
 	sess := d.app.ssh.activeSession()
 	if sess == nil {
 		return "未连接 | 空闲", sshDisconnected
+	}
+	// 指纹确认期间给出准确语义（旧文案「预设确认 | 空闲」语义不通）。
+	if sess.status == sshAwaitTrust || (d.app.ssh.prompt.open && d.app.ssh.prompt.session == sess.id) {
+		return "待确认主机指纹", sshAwaitTrust
 	}
 	if sess.status == sshConnected {
 		if h := d.sshHostByID(sess.hostID); h != nil {
@@ -305,11 +251,12 @@ func (d *nativeWindow) sshStatusBarSummary() (string, sshSessionStatus) {
 }
 
 // sshMainEmptyCopy 返回主区空态标题/说明。
+// 与左侧列表空态刻意区分层次：左侧只说「暂无主机 + 新建」，右侧给终端使用引导。
 func sshMainEmptyCopy(hasHosts bool) (string, string) {
 	if hasHosts {
 		return "选择一台主机", "点击左侧主机快速建立会话，或使用快速连接。"
 	}
-	return "暂无主机", "创建第一台 SSH 主机后即可打开终端。"
+	return "还没有打开终端会话", "新建主机并连接后，终端输出会显示在这里。"
 }
 
 // paintSSHMainEmpty 绘制可操作的主区空态：终端语义图标 + 主/次按钮。
@@ -547,7 +494,9 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	}
 	// 输入行
 	inR := box(r.Left+px(12), r.Bottom-px(38), r.Right-r.Left-px(24), px(28))
-	prompt := "ops@host:~$"
+	// 输入行：提示符随活动会话动态生成（root 用 #，普通用户用 $）。
+	host := d.sshHostByID(sess.hostID)
+	prompt := sshTerminalPrompt(host)
 	p.textLeft(dc, box(inR.Left, inR.Top, px(140), px(28)), font, c.Accent, prompt)
 	pw := textWidth(dc, font, prompt)
 	inputBox := box(inR.Left+pw+px(8), inR.Top, inR.Right-inR.Left-pw-px(16), px(28))

@@ -22,7 +22,7 @@ func (d *nativeWindow) onLiveSSHOutput(uiID, generation int, data []byte) {
 		_, size := utf8.DecodeRune(buf[end:])
 		end += size
 	}
-	text := sanitizeTerminalOutput(string(buf[:end]))
+	text := sess.termParser.feed(string(buf[:end]))
 	sess.terminalTail = append(sess.terminalTail[:0], buf[end:]...)
 	if text == "" {
 		return
@@ -174,19 +174,5 @@ func (d *nativeWindow) refreshSFTPDir(sess *sshSession) {
 }
 
 // sanitizeTerminalOutput 把控制字符转为安全显示语义：// 保留 \n \t \r（\r 归一为换行前清理），丢弃其他 C0 控制字符（含 ESC 序列的起始）。
-func sanitizeTerminalOutput(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch {
-		case r == '\n' || r == '\t':
-			b.WriteRune(r)
-		case r == '\r':
-			// 回车：忽略（避免覆盖已绘制的行；简化安全显示）
-		case r < 0x20 || r == 0x7f:
-			// 其他控制字符（含 ANSI ESC）不进入可执行/绘制语义，丢弃。
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
+// sanitizeTerminalOutput 的单次调用语义由状态机实现承担（见 ssh_term_parser_windows.go）；
+// 跨包输出请使用 session 上的 sshTermParser。

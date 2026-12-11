@@ -374,8 +374,10 @@ func TestN02G123FingerprintCardLayering(t *testing.T) {
 	p.algorithm = "ssh-ed25519"
 	p.fingerprint = "SHA256:9Kq2demoWorkerFingerprintAbCdEf1234567890"
 	area := v5WorkArea(800, 600)
+	_ = area
 	d.hits.reset()
-	d.paintSSH(0, area)
+	// 指纹确认已改为统一模态弹窗：绘制弹窗内容即可登记按钮命中。
+	d.paintHostKeyPromptForTest()
 	hits := nightHits(d)
 	if len(hits["hostkey-confirm"]) != 1 || len(hits["hostkey-reject"]) != 1 {
 		t.Fatalf("深色窄窗指纹卡按钮：确认=%d 取消=%d", len(hits["hostkey-confirm"]), len(hits["hostkey-reject"]))

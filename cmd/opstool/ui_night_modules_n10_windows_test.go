@@ -32,7 +32,6 @@ func TestN10G236APIClosedLoop(t *testing.T) {
 		t.Fatal("弹窗未关闭")
 	}
 	// 发送 → 成功。
-	area := v5WorkArea(1000, 720)
 	d.sendAPI()
 	deadline := time.Now().Add(2 * time.Second)
 	for a.pending && time.Now().Before(deadline) {
@@ -41,6 +40,7 @@ func TestN10G236APIClosedLoop(t *testing.T) {
 	if a.response == nil || a.response.code != 200 {
 		t.Fatalf("闭环发送失败：%+v", a.response)
 	}
+	area := v5WorkArea(1000, 720)
 	d.paintAPI(0, area)
 	// 取消通道在下一轮发送可用。
 	d.sendAPI()
@@ -143,7 +143,6 @@ func TestN10G242FingerprintStatesFinal(t *testing.T) {
 	nightResetSSH(d)
 	d.newSSHSession("h1")
 	p := &d.app.ssh.prompt
-	area := v5WorkArea(1000, 720)
 	for _, tc := range []struct {
 		changed bool
 		confirm bool
@@ -154,7 +153,8 @@ func TestN10G242FingerprintStatesFinal(t *testing.T) {
 		p.changed = tc.changed
 		p.fingerprint = "SHA256:X"
 		d.hits.reset()
-		d.paintSSH(0, area)
+		// 指纹确认已改为统一模态弹窗：绘制弹窗内容登记按钮命中。
+		d.paintHostKeyPromptForTest()
 		hits := nightHits(d)
 		if (len(hits["hostkey-confirm"]) == 1) != tc.confirm {
 			t.Fatalf("changed=%v 确认入口=%d", tc.changed, len(hits["hostkey-confirm"]))

@@ -2145,7 +2145,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.clearSidebarFilter(sidebarFilterSSH)
 	case "ssh-host-new":
 		d.openSSHHostForm()
-	case "ssh-host-new-empty", "ssh-host-new-top", "ssh-quick-connect":
+	case "ssh-host-new-empty", "ssh-host-empty-new", "ssh-host-new-top", "ssh-quick-connect":
 		d.openSSHHostForm()
 	case "ssh-host-refresh":
 		d.setToast("主机列表已刷新")

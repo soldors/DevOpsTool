@@ -89,29 +89,34 @@ func (d *nativeWindow) sshHostModalWidth() int32 { return d.px(560) }
 func (d *nativeWindow) sshHostModalDesiredHeight() int32 {
 	px := d.px
 	rows := int32(len(sshHostModalRows(&d.app.ssh.hostForm)))
-	return px(64) + rows*px(38) + px(16) + px(72)
+	return px(64) + rows*px(38) + px(16) + px(34) + px(72)
 }
 
 // sshHostModalLayout 返回卡片内布局（绘制与 EDIT 定位的唯一真源）。
 type sshHostModalLayout struct {
-	headerH  int32
-	footerH  int32
-	body     wapi.RECT
-	rowTops  map[string]int32
-	segRects map[string]wapi.RECT
+	headerH   int32
+	footerH   int32
+	feedbackH int32
+	body      wapi.RECT
+	feedback  wapi.RECT // 「测试连接」反馈条独立区域（表单体之下、footer 之上）
+	rowTops   map[string]int32
+	segRects  map[string]wapi.RECT
 }
 
 func (d *nativeWindow) sshHostModalLayout() sshHostModalLayout {
 	m := &d.modal
 	ph := d.px
-	l := sshHostModalLayout{headerH: ph(64), footerH: ph(72),
+	l := sshHostModalLayout{headerH: ph(64), footerH: ph(72), feedbackH: ph(34),
 		rowTops: map[string]int32{}, segRects: map[string]wapi.RECT{}}
 	m.sshHeaderH, m.sshFooterH = l.headerH, l.footerH
 	bodyTop := l.headerH
-	bodyBottom := m.height - l.footerH
+	// 反馈带始终预留：任何反馈文案都不与原生 EDIT 重叠。
+	bodyBottom := m.height - l.footerH - l.feedbackH
 	if bodyBottom < bodyTop {
 		bodyBottom = bodyTop
 	}
+	l.feedback = box(0, m.height-l.footerH-l.feedbackH, m.width, l.feedbackH)
+	m.sshFeedbackRect = l.feedback
 	l.body = box(0, bodyTop, m.width, bodyBottom-bodyTop)
 	m.sshBodyRect = l.body
 
@@ -139,7 +144,13 @@ func (d *nativeWindow) sshHostFieldShell(key string) wapi.RECT {
 	}
 	ph := d.px
 	labelW := sshHostModalLabelW(ph)
-	return box(ph(24)+labelW, top+ph(4), max(0, d.modal.width-ph(24)-labelW-ph(24)), ph(30))
+	w := max(0, d.modal.width-ph(24)-labelW-ph(24))
+	// 密码/口令行的眼睛图标放在输入框右边框之外（与「新建数据库连接」一致），
+	// 因此外壳右侧让出图标位，避免图标压在输入区内。
+	if key == "password" || key == "keyPass" {
+		w -= ph(34)
+	}
+	return box(ph(24)+labelW, top+ph(4), w, ph(30))
 }
 
 // sshHostFieldTrailing 返回字段右侧图标预留宽度（密码/口令留眼睛图标位，私钥路径留「浏览…」位）。
@@ -548,15 +559,10 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 	// 密码/口令显隐眼睛
 	d.paintSSHHostEye(dc, pal, px)
 
-	// 私钥方式的兼容提示（底层适配器当前仅密码认证）
-	if f.authMode == sshAuthKey {
-		hint := "当前版本仅支持密码认证；私钥方式请填写已有凭据引用（cred://ssh/…）。"
-		p.textLeft(dc, box(px(24), m.sshBodyRect.Bottom-px(4), r.Right-px(48), px(18)), p.status, pal.Text3, hint)
-	}
-
-	// 校验/测试反馈（footer 上方一行）
+	// 反馈带：独立区域（表单体之下、footer 之上），绝不与原生 EDIT 重叠。
+	band := l.feedback
+	drawCrispHLine(p, dc, 0, band.Top, r.Right, pal.Border)
 	if f.err != "" || f.tested != "" {
-		footerTop := m.height - m.sshFooterH
 		ink := pal.Green
 		text := f.tested
 		if f.err != "" {
@@ -565,7 +571,7 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 		if containsFold(text, "失败") || containsFold(text, "错误") || containsFold(text, "不可达") {
 			ink = pal.RedHard
 		}
-		statusRect := box(px(24), footerTop-px(30), r.Right-px(48), px(24))
+		statusRect := box(px(24), band.Top+px(5), r.Right-px(48), band.Bottom-band.Top-px(8))
 		aaFillRoundRect(dc, p, statusRect, px(6), blendColor(pal.Surface, ink, 0.12))
 		p.textLeft(dc, inset(statusRect, px(8), 0), p.status, ink, text)
 	}
@@ -599,7 +605,8 @@ func (d *nativeWindow) paintSSHHostEye(dc uintptr, pal wsPalette, px func(int32)
 		m.sshEyeRect = wapi.RECT{}
 		return
 	}
-	eye := box(shell.Right-px(32), shell.Top, px(30), shell.Bottom-shell.Top)
+	// 眼睛图标位于输入框右边框之外（与「新建数据库连接」同款布局）。
+	eye := box(shell.Right+px(2), shell.Top, px(30), shell.Bottom-shell.Top)
 	m.sshEyeRect = eye
 	p := d.painter
 	ink := pal.Text3
@@ -889,4 +896,82 @@ func (d *nativeWindow) sshHostBrowseKey() {
 		}
 	}
 	d.invalidateSSHHostModal()
+}
+
+// openModalFrame 以「新建数据库连接」同款底座创建模态窗（遮罩 + 居中卡片 + 首帧防闪白）。
+// beforeFirstFrame 可为 nil；返回 false 表示无法创建（无窗口/无实例/客户区退化）。
+func (d *nativeWindow) openModalFrame(kind modalKind, title string, width, height int32, beforeFirstFrame func()) bool {
+	if d.hwnd == 0 || !ensureModalClass(d.instance) {
+		return false
+	}
+	d.hideSidebarFilterEdits()
+	d.closeModal()
+	if d.settingsDlg.open {
+		d.closeSettings()
+	}
+	d.clearToast()
+
+	var client wapi.RECT
+	wapi.GetClientRect(d.hwnd, &client)
+	var origin wapi.POINT
+	wapi.ClientToScreen(d.hwnd, &origin)
+	cw, ch := client.Right, client.Bottom
+	if cw <= 0 || ch <= 0 {
+		return false
+	}
+	maxH := int32(float64(ch) * 0.85)
+	h := height
+	if h > maxH && maxH > 0 {
+		h = maxH
+	}
+	cardLocal := box((cw-width)/2, (ch-h)/2, width, h)
+	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
+
+	backdrop := wapi.CreateWindowEx(0x00080000|0x00000080, modalBackdropClass, "", 0x80000000,
+		origin.X, origin.Y, cw, ch, d.modalOwnerHWND(), 0, d.instance, 0)
+	if backdrop != 0 {
+		modalOwners.Store(backdrop, d)
+		d.paintModalBackdrop(backdrop, cardLocal, cw, ch)
+	}
+	hwnd := wapi.CreateWindowEx(modalWindowExStyle(), modalClass, "", modalWindowStyle(),
+		x, y, width, h, d.modalOwnerHWND(), 0, d.instance, 0)
+	if hwnd == 0 {
+		if backdrop != 0 {
+			modalOwners.Delete(backdrop)
+			destroyWindowW.Call(backdrop)
+		}
+		return false
+	}
+	d.modal = modalDialog{
+		hwnd: hwnd, backdrop: backdrop, width: width, height: h, open: true,
+		kind: kind, title: title, pressed: -1, hover: -1,
+		connSegRects: map[string][]wapi.RECT{}, sshFooterBtns: map[string]wapi.RECT{},
+	}
+	if beforeFirstFrame != nil {
+		beforeFirstFrame()
+	}
+	modalOwners.Store(hwnd, d)
+	applyPopupRegion(hwnd, width, h, d.px(10))
+	enableWindow.Call(d.hwnd, 0)
+	if backdrop != 0 {
+		showWindowNative.Call(backdrop, 4)
+	}
+	d.showModalFirstFrame(hwnd, x, y, width, h, func(dc uintptr) {
+		d.paintModal(dc)
+	})
+	return true
+}
+
+// sshHostEyeRect 返回密码/口令行眼睛按钮矩形（由布局真源推导，测试与绘制共用）。
+func (d *nativeWindow) sshHostEyeRect() wapi.RECT {
+	key := "password"
+	if d.app.ssh.hostForm.authMode == sshAuthKey {
+		key = "keyPass"
+	}
+	shell := d.sshHostFieldShell(key)
+	if shell.Right <= shell.Left {
+		return wapi.RECT{}
+	}
+	px := d.px
+	return box(shell.Right+px(2), shell.Top, px(30), shell.Bottom-shell.Top)
 }

@@ -78,7 +78,8 @@ func TestV602G296FingerprintFirstAndText(t *testing.T) {
 		t.Fatal("指纹文本格式异常")
 	}
 	area := v5WorkArea(1000, 720)
-	d.paintSSH(0, area)
+	_ = area
+	d.paintHostKeyPromptForTest()
 	if len(nightHits(d)["hostkey-confirm"]) != 1 {
 		t.Fatal("确认入口缺失")
 	}
@@ -100,8 +101,7 @@ func TestV602G297TrustStatesDistinction(t *testing.T) {
 	// 变更阻断：无就地接受。
 	p.open, p.changed = true, true
 	p.fingerprint = "SHA256:CHANGED"
-	area := v5WorkArea(1000, 720)
-	d.paintSSH(0, area)
+	d.paintHostKeyPromptForTest()
 	if len(nightHits(d)["hostkey-confirm"]) != 0 || len(nightHits(d)["hostkey-reject"]) != 1 {
 		t.Fatal("变更阻断语义不符")
 	}

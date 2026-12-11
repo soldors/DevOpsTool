@@ -31,7 +31,13 @@ const (
 	modalSafeUpdate
 	modalScopeFilter
 	modalSSHHost
+	modalHostKey
 )
+
+// editPasswordMaskChar 是密码框掩码字符：可见圆点 U+25CF（0 表示不掩码）。
+// 旧实现把 ES_PASSWORD 样式常量 0x0080 当作「字符」传给 EM_SETPASSWORDCHAR，
+// U+0080 是控制字符、当前字体无字形，于是掩码态整框显示空白。
+const editPasswordMaskChar = 0x25CF
 
 type modalDialog struct {
 	hwnd          uintptr
@@ -156,16 +162,17 @@ type modalDialog struct {
 	connEditBrushDark bool
 
 	// modalSSHHost：新建/编辑 SSH 主机弹窗（复用新建数据库连接底座）。
-	sshEdits      []uintptr
-	sshEditRects  []wapi.RECT
-	sshFieldKeys  []string
-	sshFocusedKey string
-	sshPwVisible  bool
-	sshEyeRect    wapi.RECT
-	sshFooterBtns map[string]wapi.RECT
-	sshBodyRect   wapi.RECT
-	sshHeaderH    int32
-	sshFooterH    int32
+	sshEdits        []uintptr
+	sshEditRects    []wapi.RECT
+	sshFieldKeys    []string
+	sshFocusedKey   string
+	sshPwVisible    bool
+	sshEyeRect      wapi.RECT
+	sshFooterBtns   map[string]wapi.RECT
+	sshBodyRect     wapi.RECT
+	sshFeedbackRect wapi.RECT // 「测试连接」反馈条区域（与 EDIT 不重叠）
+	sshHeaderH      int32
+	sshFooterH      int32
 
 	// modalProcDebug：执行存储过程调试弹窗。
 	proc        *procDebugState

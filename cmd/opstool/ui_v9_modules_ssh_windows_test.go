@@ -162,7 +162,7 @@ func TestV904G786FingerprintRegression(t *testing.T) {
 	p.open = true
 	p.changed = false
 	p.fingerprint = "SHA256:FIRST"
-	d.paintSSH(0, area)
+	d.paintHostKeyPromptForTest()
 	if len(nightHits(d)["hostkey-confirm"]) != 1 {
 		t.Fatal("首次确认入口缺失")
 	}

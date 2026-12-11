@@ -172,7 +172,7 @@ func TestV1004G1030TrustAndGate(t *testing.T) {
 	p.open, p.changed = true, false
 	p.fingerprint = "SHA256:FINAL"
 	area := v5WorkArea(1000, 720)
-	d.paintSSH(0, area)
+	d.paintHostKeyPromptForTest()
 	if len(nightHits(d)["hostkey-confirm"]) != 1 {
 		t.Fatal("首次确认入口缺失")
 	}
