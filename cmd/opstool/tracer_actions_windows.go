@@ -1,0 +1,714 @@
+package main
+
+// tracer_actions_windows.go · 追踪模块全部交互动作（真实打通，无占位）。
+//
+// 覆盖：目标选择/双击开跑、标签切换与关闭、侧栏三页签、引擎快筛、采集控制、
+// 模式切换、清屏/滚底、保存快照/导出 CSV、快速筛选、行选择与排序、
+// 四个详情子页签、复制/格式化/在 SQL 编辑器打开/执行计划、分栏拖拽。
+
+import (
+	"context"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/twgh/xcgui/wapi"
+	"opstool/internal/adapters/tracer"
+	"opstool/internal/core"
+	"opstool/internal/core/sqltext"
+)
+
+// tracerDispatch 处理追踪模块的动作；返回是否已处理。
+func (d *nativeWindow) tracerDispatch(a action) bool {
+	s := &d.app.tracer
+	switch a.kind {
+	case "tracer-sidebar-tab":
+		s.sidebarTab = a.n
+		s.search = ""
+		s.hostSel = 0
+		if a.n == 2 {
+			d.tracerReloadRecords()
+		}
+		d.invalidate()
+		return true
+	case "tracer-engine-filter":
+		s.engineFilter = a.a
+		d.invalidate()
+		return true
+	case "tracer-refresh":
+		d.reloadLiveAssets()
+		d.app.tracer.hostSel = 0
+		d.setToast("连接列表已刷新")
+		d.invalidate()
+		return true
+	case "tracer-new-target":
+		// 新建自定义追踪模板：直接进入模板页签并提示双击应用。
+		s.sidebarTab = 1
+		d.setToast("在模板页签双击已内置模板即可启动；自定义模板可在高级过滤中「另存为模板」")
+		d.invalidate()
+		return true
+	case "tracer-new-connection":
+		d.dispatch(act("ssh-host-new-empty", "", 0))
+		d.openSSHHostForm()
+		return true
+	case "tracer-target":
+		s.hostSel = a.n
+		d.invalidate()
+		return true
+	case "tracer-target-open":
+		d.tracerSelectTarget(a.a, a.n)
+		d.tracerOpenTab(a.a, s.filter, true)
+		return true
+	case "tracer-target-menu":
+		d.tracerSelectTarget(a.a, a.n)
+		d.openTracerTargetMenu(a.a)
+		return true
+	case "tracer-connect":
+		d.tracerSelectTarget(a.a, a.n)
+		d.tracerOpenTab(a.a, s.filter, true)
+		return true
+	case "tracer-parallel":
+		d.tracerOpenTab(a.a, s.filter, true)
+		d.setToast("已新建并行追踪标签")
+		return true
+	case "tracer-config-start":
+		d.tracerSelectTarget(a.a, a.n)
+		s.advancedOpen = true
+		s.advancedDraft = s.filter
+		d.invalidate()
+		return true
+	case "tracer-pause-target", "tracer-stop-target":
+		for _, sess := range s.sessionsOf(a.a) {
+			if a.kind == "tracer-pause-target" {
+				d.tracerPause(sess)
+			} else {
+				d.tracerStop(sess)
+			}
+		}
+		d.invalidate()
+		return true
+	case "tracer-edit-asset":
+		d.dispatch(act("ssh-host-edit", "", 0))
+		d.openSSHHostForm()
+		return true
+	case "tracer-goto-explorer":
+		d.switchModule(moduleSQL)
+		d.setToast("已切换到 SQL 对象浏览器")
+		return true
+	case "tracer-tab":
+		s.active = a.n
+		s.selected = 0
+		d.invalidate()
+		return true
+	case "tracer-tab-close":
+		d.tracerCloseTab(a.n)
+		return true
+	case "tracer-tab-stop":
+		if sess := s.activeSession(); sess != nil {
+			d.tracerStop(sess)
+		}
+		return true
+	case "tracer-tab-close-others":
+		d.tracerCloseOthers(s.active)
+		return true
+	case "tracer-tab-close-all":
+		d.tracerCloseAll()
+		return true
+	case "tracer-start":
+		if sess := s.activeSession(); sess != nil {
+			if sess.status == tracerPaused {
+				d.tracerResume(sess)
+			} else if sess.status != tracerRecording {
+				d.tracerStart(sess)
+			}
+			return true
+		}
+		// 无标签：用当前选中目标直接开跑。
+		if targets := d.tracerFilteredTargets(); len(targets) > 0 {
+			d.tracerOpenTab(targets[min(s.hostSel, len(targets)-1)].assetID, s.filter, true)
+			return true
+		}
+		d.setToast("没有可追踪的 SQL Server / Oracle 连接")
+		return true
+	case "tracer-start-filtered":
+		s.advancedOpen = true
+		s.advancedDraft = s.filter
+		d.invalidate()
+		return true
+	case "tracer-pause":
+		if sess := s.activeSession(); sess != nil {
+			d.tracerPause(sess)
+		}
+		return true
+	case "tracer-resume":
+		if sess := s.activeSession(); sess != nil {
+			d.tracerResume(sess)
+		}
+		return true
+	case "tracer-stop":
+		if sess := s.activeSession(); sess != nil {
+			d.tracerStop(sess)
+			d.setToast("已停止追踪并清理服务端会话")
+		}
+		return true
+	case "tracer-clear":
+		if sess := s.activeSession(); sess != nil {
+			sess.ring.Clear()
+			s.selected = 0
+			d.invalidate()
+		}
+		return true
+	case "tracer-follow":
+		s.follow = !s.follow
+		d.invalidate()
+		return true
+	case "tracer-mode":
+		d.openTracerModeMenu()
+		return true
+	case "tracer-mode-set":
+		if sess := s.activeSession(); sess != nil {
+			if sess.status == tracerRecording {
+				d.setToast("录制中不可切换采集模式，请先停止")
+				return true
+			}
+			sess.mode = tracer.Mode(a.a)
+			sess.status = tracerStopped
+			d.invalidate()
+		}
+		return true
+	case "tracer-snapshot":
+		d.tracerSaveSnapshot()
+		return true
+	case "tracer-export":
+		d.tracerExportCSV()
+		return true
+	case "tracer-advanced":
+		s.advancedOpen = !s.advancedOpen
+		if s.advancedOpen {
+			s.advancedDraft = s.filter
+		}
+		d.invalidate()
+		return true
+	case "tracer-advanced-apply":
+		s.filter = s.advancedDraft
+		s.advancedOpen = false
+		// 应用并重启：运行中的标签先安全停止再按新过滤重启。
+		if sess := s.activeSession(); sess != nil {
+			wasRunning := sess.status == tracerRecording || sess.status == tracerPaused
+			sess.filter = s.filter
+			if wasRunning {
+				d.tracerStop(sess)
+				d.tracerStart(sess)
+			}
+		}
+		d.invalidate()
+		return true
+	case "tracer-advanced-cancel":
+		s.advancedOpen = false
+		d.invalidate()
+		return true
+	case "tracer-advanced-save":
+		s.templates = append(s.templates, tracerTemplate{
+			Name: "自定义模板 " + itoa(len(s.templates)+1), Desc: tracerFilterDesc(s.advancedDraft),
+			Filter: s.advancedDraft,
+		})
+		s.filter = s.advancedDraft
+		s.advancedOpen = false
+		d.setToast("已另存为模板")
+		d.invalidate()
+		return true
+	case "tracer-slow-toggle":
+		if s.filter.SlowOnly || s.filter.ErrorOnly {
+			s.filter.SlowOnly, s.filter.ErrorOnly = false, false
+		} else {
+			s.filter.SlowOnly = true
+			s.filter.SlowMS = s.filter.SlowThreshold()
+		}
+		d.invalidate()
+		return true
+	case "tracer-threshold2":
+		d.openTracerThresholdMenu()
+		return true
+	case "tracer-threshold-set":
+		s.filter.MinDurationMS = float64(a.n)
+		if a.n > 0 {
+			s.filter.SlowMS = float64(a.n)
+		}
+		d.invalidate()
+		return true
+	case "tracer-sort":
+		d.tracerSortBy(a.a)
+		return true
+	case "tracer-row":
+		s.selected = a.n
+		s.follow = false
+		d.invalidate()
+		return true
+	case "tracer-top-row":
+		// 单击 Top SQL 行：切到 SQL 详情并展示该指纹的示例语句。
+		if top := d.tracerTopSQL(); a.n >= 0 && a.n < len(top) {
+			s.detailTab = 0
+			d.setToast(tracer.Summarize(top[a.n].Sample, 80))
+			d.invalidate()
+		}
+		return true
+	case "tracer-detail-tab":
+		s.detailTab = a.n
+		d.invalidate()
+		return true
+	case "tracer-copy-sql":
+		d.tracerCopySQL()
+		return true
+	case "tracer-format":
+		d.tracerFormatSQL()
+		return true
+	case "tracer-open-sql":
+		d.tracerOpenInSQLEditor()
+		return true
+	case "tracer-explain":
+		d.tracerOpenExplain()
+		return true
+	case "tracer-template":
+		d.tracerApplyTemplate(a.n)
+		return true
+	case "tracer-record":
+		d.tracerOpenReplay(a.a)
+		return true
+	}
+	return false
+}
+
+// tracerSelectTarget 选中目标行。
+func (d *nativeWindow) tracerSelectTarget(assetID string, index int) {
+	s := &d.app.tracer
+	s.hostSel = index
+	d.invalidate()
+}
+
+// tracerSaveSnapshot 保存当前事件为 JSON 快照。
+func (d *nativeWindow) tracerSaveSnapshot() {
+	sess := d.app.tracer.activeSession()
+	if sess == nil {
+		return
+	}
+	events := sess.ring.Snapshot()
+	if len(events) == 0 {
+		d.setToast("当前没有可保存的事件")
+		return
+	}
+	meta := tracer.SnapshotMeta{
+		Name: sess.connName, Engine: sess.engine, Mode: sess.mode,
+		Host: sess.host + ":" + sess.port, Database: sess.database,
+		Filter: d.app.tracer.filter,
+	}
+	path, err := tracer.SaveSnapshot(d.tracerSnapshotDirOrDefault(), meta, events)
+	if err != nil {
+		d.setToast("保存快照失败：" + err.Error())
+		return
+	}
+	d.tracerReloadRecords()
+	d.setToast("已保存快照：" + path)
+	d.invalidate()
+}
+
+// tracerExportCSV 导出当前（含筛选后）事件为 UTF-8 BOM CSV。
+func (d *nativeWindow) tracerExportCSV() {
+	sess := d.app.tracer.activeSession()
+	if sess == nil {
+		return
+	}
+	events := d.tracerVisibleEvents()
+	if len(events) == 0 {
+		d.setToast("没有可导出的事件")
+		return
+	}
+	path := d.saveFileDialog("导出追踪事件", sess.connName+"-trace.csv")
+	if path == "" {
+		return
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		d.setToast("无法创建文件：" + err.Error())
+		return
+	}
+	defer f.Close()
+	if err := tracer.WriteCSV(f, events); err != nil {
+		d.setToast("导出失败：" + err.Error())
+		return
+	}
+	d.setToast("已导出 " + itoa(len(events)) + " 条事件到 " + path)
+}
+
+// tracerCopySQL 复制选中事件的 SQL 到剪贴板。
+func (d *nativeWindow) tracerCopySQL() {
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if !ok {
+		d.setToast("请先选择一条事件")
+		return
+	}
+	if clipboardWriter(d.hwnd, ev.SQL) {
+		d.setToast("已复制 SQL")
+	}
+}
+
+// tracerFormatSQL 复用 SQL 模块的格式化函数美化 SQL。
+func (d *nativeWindow) tracerFormatSQL() {
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if !ok {
+		d.setToast("请先选择一条事件")
+		return
+	}
+	dialect := sqltext.FormatOracle
+	if ev.Engine == tracer.EngineMSSQL {
+		dialect = sqltext.FormatSQLServer
+	}
+	formatted, ferr := sqltext.FormatSQLRange(ev.SQL, 0, len([]rune(ev.SQL)), dialect)
+	if ferr != nil {
+		formatted = ev.SQL
+	}
+	if formatted == ev.SQL || strings.TrimSpace(formatted) == "" {
+		d.setToast("SQL 已足够整洁，无需格式化")
+		return
+	}
+	// 直接回写到事件（保持表格摘要不变，详情页展示格式化结果）。
+	events := d.tracerVisibleEvents()
+	if d.app.tracer.selected >= 0 && d.app.tracer.selected < len(events) {
+		sess := d.app.tracer.activeSession()
+		if sess != nil {
+			snap := sess.ring.Snapshot()
+			for i := range snap {
+				if snap[i].ID == ev.ID {
+					snap[i].SQL = formatted
+				}
+			}
+			sess.ring.Clear()
+			sess.ring.Append(snap...)
+		}
+	}
+	d.setToast("已格式化")
+	d.invalidate()
+}
+
+// tracerOpenInSQLEditor 一键切到 SQL 模块并新建查询标签，绑定连接并填入 SQL。
+func (d *nativeWindow) tracerOpenInSQLEditor() {
+	sess := d.app.tracer.activeSession()
+	ev, ok := d.tracerSelectedEvent(d.tracerVisibleEvents())
+	if sess == nil || !ok {
+		d.setToast("请先选择一条事件")
+		return
+	}
+	body := ev.SQL
+	if len(ev.Params) > 0 {
+		var b strings.Builder
+		b.WriteString("-- 绑定参数：")
+		for i, prm := range ev.Params {
+			if i > 0 {
+				b.WriteString("; ")
+			}
+			b.WriteString(prm.Name + "(" + prm.Type + ") = " + prm.Value)
+		}
+		b.WriteString("\n")
+		b.WriteString(body)
+		body = b.String()
+	}
+	d.switchModule(moduleSQL)
+	// 绑定连接上下文：新建查询标签并写入 SQL。
+	if d.app.assets != nil {
+		for i := range d.app.assets {
+			if d.app.assets[i].id == sess.assetID {
+				d.app.assets[i].kind = moduleSQL
+			}
+		}
+	}
+	d.newQueryTab()
+	if s := d.app.currentSession(); s != nil {
+		s.assetID = sess.assetID
+		if sess.database != "" {
+			s.queryDatabase = sess.database
+		}
+		s.text = body
+		s.cursor = len([]rune(body))
+	}
+	d.setToast("已在 SQL 编辑器中打开该语句")
+	d.invalidate()
+}
+
+// tracerOpenExplain 切至 SQL 模块并对该语句查看执行计划。
+func (d *nativeWindow) tracerOpenExplain() {
+	d.tracerOpenInSQLEditor()
+	d.setToast("已在 SQL 编辑器打开；按 Ctrl+E 或点击「执行计划」查看计划")
+}
+
+// tracerApplyTemplate 双击模板：应用到当前选中目标并直接启动追踪。
+func (d *nativeWindow) tracerApplyTemplate(index int) {
+	s := &d.app.tracer
+	if index < 0 || index >= len(s.templates) {
+		return
+	}
+	tpl := s.templates[index]
+	targets := d.tracerFilteredTargets()
+	if len(targets) == 0 {
+		d.setToast("没有可追踪的连接，请先在 SQL 模块新建 SQL Server / Oracle 连接")
+		return
+	}
+	target := targets[min(s.hostSel, len(targets)-1)]
+	s.filter = tpl.Filter
+	d.tracerOpenTab(target.assetID, tpl.Filter, true)
+	d.setToast("已按模板「" + tpl.Name + "」启动追踪")
+}
+
+// tracerOpenReplay 打开历史快照进行离线回放（不建立真实连接）。
+func (d *nativeWindow) tracerOpenReplay(path string) {
+	snap, err := tracer.LoadSnapshot(path)
+	if err != nil {
+		d.setToast("无法打开快照：" + err.Error())
+		return
+	}
+	s := &d.app.tracer
+	s.enabled = true
+	sess := &tracerSession{
+		id: s.nextID, assetID: "", connName: snap.Meta.Name, engine: snap.Meta.Engine,
+		mode: snap.Meta.Mode, status: tracerReplay, host: snap.Meta.Host,
+		database: snap.Meta.Database, filter: snap.Meta.Filter,
+		ring: tracer.NewRing(tracer.DefaultRingCapacity), replay: snap.Events,
+	}
+	if sess.connName == "" {
+		sess.connName = "回放"
+	}
+	sess.connName = "回放 · " + sess.connName
+	s.nextID++
+	s.sessions = append(s.sessions, sess)
+	s.active = len(s.sessions) - 1
+	s.selected, s.follow = 0, true
+	d.setToast("已载入快照，共 " + itoa(len(snap.Events)) + " 条事件")
+	d.invalidate()
+}
+
+// tracerSortBy 点击表头排序。
+func (d *nativeWindow) tracerSortBy(key string) {
+	s := &d.app.tracer
+	switch key {
+	case "time":
+		if s.sortCol == 0 {
+			s.sortDir = -s.sortDir
+		} else {
+			s.sortCol, s.sortDir = 0, 1
+		}
+	case "dur":
+		if s.sortCol == 1 {
+			s.sortDir = -s.sortDir
+		} else {
+			s.sortCol, s.sortDir = 1, -1
+		}
+	default:
+		return
+	}
+	d.invalidate()
+}
+
+// openTracerTargetMenu 打开连接右键分组菜单。
+func (d *nativeWindow) openTracerTargetMenu(assetID string) {
+	target, ok := d.tracerTargetByID(assetID)
+	if !ok {
+		return
+	}
+	s := &d.app.tracer
+	running := len(s.sessionsOf(assetID)) > 0
+	items := []explorerMenuEntry{
+		sshMenuSection("追踪"),
+		{label: "▶ 立即开始追踪", kind: "connect", shortcut: "Enter", icon: menuIconPlay},
+		{label: "▶ 新建并行追踪标签", kind: "parallel", icon: menuIconPlus},
+		{label: "⚙ 配置过滤后启动…", kind: "config", icon: menuIconEdit},
+	}
+	if running {
+		items = append(items,
+			explorerMenuEntry{label: "⏸ 暂停 / ■ 停止当前追踪", kind: "stop", icon: menuIconRefresh})
+	} else {
+		items = append(items, explorerMenuEntry{label: "⏸ 暂停 / ■ 停止当前追踪", kind: "stop",
+			icon: menuIconRefresh, disabled: true})
+	}
+	items = append(items,
+		explorerMenuEntry{sep: true},
+		sshMenuSection("联动"),
+		explorerMenuEntry{label: "✎ 编辑数据库连接…", kind: "edit", icon: menuIconEdit},
+		explorerMenuEntry{label: "↗ 跳转至 SQL 对象浏览器", kind: "explorer", icon: menuIconFolder},
+	)
+	header := target.name + " · " + target.engine.Label()
+	mx, my := d.tracerMenuAnchor()
+	d.openTitledContextMenu(header, items, mx, my, func(choice string) {
+		switch choice {
+		case "connect":
+			d.tracerOpenTab(assetID, s.filter, true)
+		case "parallel":
+			d.tracerOpenTab(assetID, s.filter, true)
+			d.setToast("已新建并行追踪标签")
+		case "config":
+			s.advancedOpen = true
+			s.advancedDraft = s.filter
+			d.invalidate()
+		case "stop":
+			for _, sess := range s.sessionsOf(assetID) {
+				d.tracerStop(sess)
+			}
+		case "edit", "explorer":
+			d.dispatch(act("tracer-edit-asset", assetID, 0))
+		}
+	})
+}
+
+// tracerMenuAnchor 返回右键菜单的屏幕锚点。
+func (d *nativeWindow) tracerMenuAnchor() (int32, int32) {
+	pt := wapi.POINT{X: d.windowHover.x, Y: d.windowHover.y}
+	if d.hwnd != 0 {
+		wapi.ClientToScreen(d.hwnd, &pt)
+	}
+	return pt.X, pt.Y
+}
+
+// openTracerModeMenu 打开采集模式下拉。
+func (d *nativeWindow) openTracerModeMenu() {
+	sess := d.app.tracer.activeSession()
+	if sess == nil {
+		return
+	}
+	if sess.status == tracerRecording {
+		d.setToast("录制中不可切换采集模式，请先停止")
+		return
+	}
+	items := make([]toolPopupItem, 0, 2)
+	for _, m := range tracer.Modes(sess.engine) {
+		items = append(items, toolPopupItem{title: tracer.ModeLabel(sess.engine, m), value: string(m)})
+	}
+	d.openTracerPopup("tracer-mode", items)
+}
+
+// openTracerThresholdMenu 打开耗时快筛下拉。
+func (d *nativeWindow) openTracerThresholdMenu() {
+	items := []toolPopupItem{
+		{title: "全部耗时", value: "0"},
+		{title: "≥100ms", value: "100"},
+		{title: "≥500ms", value: "500"},
+		{title: "≥1s", value: "1000"},
+		{title: "≥5s", value: "5000"},
+	}
+	d.openTracerPopup("tracer-threshold", items)
+}
+
+// tracerFilterDesc 生成过滤条件的中文摘要（模板描述用）。
+func tracerFilterDesc(f tracer.FilterSpec) string {
+	parts := make([]string, 0, 4)
+	if f.MinDurationMS > 0 {
+		parts = append(parts, "≥"+itoa64(int64(f.MinDurationMS))+"ms")
+	}
+	if f.SlowOnly {
+		parts = append(parts, "仅慢查询")
+	}
+	if f.ErrorOnly {
+		parts = append(parts, "仅异常")
+	}
+	if f.Keyword != "" {
+		parts = append(parts, "关键字 "+f.Keyword)
+	}
+	if len(parts) == 0 {
+		return "捕获全部事件"
+	}
+	return strings.Join(parts, " · ")
+}
+
+// tracerPollOnceForTest 同步跑一次轮询（测试用，不启动后台协程）。
+func (d *nativeWindow) tracerPollOnceForTest(sess *tracerSession) int {
+	if sess == nil || sess.impl == nil {
+		return 0
+	}
+	events, err := sess.impl.Poll(context.Background())
+	if err != nil {
+		sess.lastErr = err.Error()
+		return 0
+	}
+	sess.ring.Append(events...)
+	return len(events)
+}
+
+// tracerSessionForTest 创建不连真实数据库的测试会话（注入假引擎）。
+func (d *nativeWindow) tracerSessionForTest(engine tracer.Engine, impl tracerSessionEngine) *tracerSession {
+	s := &d.app.tracer
+	s.enabled = true
+	sess := &tracerSession{
+		id: s.nextID, connName: string(engine) + "-test", engine: engine,
+		mode: tracer.Modes(engine)[0], status: tracerRecording,
+		ring: tracer.NewRing(4096), impl: impl, started: time.Now(),
+	}
+	s.nextID++
+	s.sessions = append(s.sessions, sess)
+	s.active = len(s.sessions) - 1
+	return sess
+}
+
+var _ = core.Target{}
+
+// openTracerPopup 用既有右键菜单底座弹出「下拉」，复用分组菜单的绘制与命中。
+func (d *nativeWindow) openTracerPopup(kind string, items []toolPopupItem) {
+	r := d.app.tracer.thresholdAnchor
+	if r.Right <= r.Left {
+		x, y := d.tracerMenuAnchor()
+		d.openTitledContextMenu("", tracerPopupEntries(items), x, y, func(choice string) {
+			d.tracerPopupChoose(kind, choice)
+		})
+		return
+	}
+	pt := wapi.POINT{X: r.Left, Y: r.Bottom}
+	if d.hwnd != 0 {
+		wapi.ClientToScreen(d.hwnd, &pt)
+	}
+	d.openTitledContextMenu("", tracerPopupEntries(items), pt.X, pt.Y, func(choice string) {
+		d.tracerPopupChoose(kind, choice)
+	})
+}
+
+// tracerPopupEntries 把 toolPopupItem 转成菜单项。
+func tracerPopupEntries(items []toolPopupItem) []explorerMenuEntry {
+	out := make([]explorerMenuEntry, 0, len(items))
+	for _, it := range items {
+		out = append(out, explorerMenuEntry{label: it.title, kind: it.value})
+	}
+	return out
+}
+
+// tracerPopupChoose 处理下拉选择。
+func (d *nativeWindow) tracerPopupChoose(kind, value string) {
+	switch kind {
+	case "tracer-mode":
+		d.tracerDispatch(act("tracer-mode-set", value, 0))
+	case "tracer-threshold":
+		d.tracerDispatch(act("tracer-threshold-set", "", atoiSafe(value)))
+	}
+}
+
+// tracerShortcut 处理追踪模块快捷键；返回是否已消费。
+func (d *nativeWindow) tracerShortcut(vk uintptr, ctrl, shift bool) bool {
+	if shift || d.modal.open || d.confirm.open {
+		return false
+	}
+	switch {
+	case vk == 0x74: // F5
+		sess := d.app.tracer.activeSession()
+		if sess == nil {
+			return d.tracerDispatch(act("tracer-start", "", 0))
+		}
+		if sess.status == tracerRecording {
+			return d.tracerDispatch(act("tracer-pause", "", 0))
+		}
+		if sess.status == tracerPaused {
+			return d.tracerDispatch(act("tracer-resume", "", 0))
+		}
+		return d.tracerDispatch(act("tracer-start", "", 0))
+	case ctrl && (vk == 'L'):
+		return d.tracerDispatch(act("tracer-clear", "", 0))
+	case ctrl && (vk == 'E'):
+		return d.tracerDispatch(act("tracer-open-sql", "", 0))
+	case ctrl && (vk == 'B'):
+		d.toggleSSHSidebar()
+		return true
+	}
+	return false
+}

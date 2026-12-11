@@ -1,0 +1,99 @@
+package tracer
+
+import (
+	"encoding/csv"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// CSVHeader 返回导出表头（两引擎共用一套列，缺列留空）。
+func CSVHeader() []string {
+	return []string{
+		"时间", "引擎", "类型", "耗时(ms)", "CPU(ms)",
+		"逻辑读/缓冲读", "物理读/磁盘读", "写入", "影响行数",
+		"数据库", "Schema", "SPID/SID", "客户端主机", "应用/Module", "登录名",
+		"SQL_ID", "等待类型", "异常", "SQL",
+	}
+}
+
+// WriteCSV 以 UTF-8 BOM + CRLF 写出事件列表，避免 Excel 打开中文乱码。
+func WriteCSV(w io.Writer, events []TraceEvent) error {
+	if w == nil {
+		return fmt.Errorf("tracer: nil writer")
+	}
+	if _, err := w.Write([]byte{0xEF, 0xBB, 0xBF}); err != nil {
+		return err
+	}
+	cw := csv.NewWriter(w)
+	cw.UseCRLF = true
+	if err := cw.Write(CSVHeader()); err != nil {
+		return err
+	}
+	for _, ev := range events {
+		if err := cw.Write(csvRow(ev)); err != nil {
+			return err
+		}
+	}
+	cw.Flush()
+	return cw.Error()
+}
+
+func csvRow(ev TraceEvent) []string {
+	session := ev.SessionID
+	if session == "" && ev.SPID != 0 {
+		session = strconv.FormatInt(ev.SPID, 10)
+	}
+	app := ev.AppName
+	if app == "" {
+		app = ev.Module
+	}
+	logical := ev.LogicalReads
+	if ev.Engine == EngineOracle {
+		logical = ev.BufferGets
+	}
+	physical := ev.PhysicalReads
+	if ev.Engine == EngineOracle {
+		physical = ev.DiskReads
+	}
+	abnormal := ""
+	if ev.Error {
+		abnormal = "是"
+	}
+	return []string{
+		ev.At.Format("2006-01-02 15:04:05.000"),
+		string(ev.Engine),
+		string(ev.Kind),
+		formatFloat(ev.DurationMS, 3),
+		formatFloat(ev.CPUMS, 3),
+		strconv.FormatInt(logical, 10),
+		strconv.FormatInt(physical, 10),
+		strconv.FormatInt(ev.Writes, 10),
+		strconv.FormatInt(ev.RowCount, 10),
+		ev.Database,
+		ev.Schema,
+		session,
+		ev.ClientHost,
+		app,
+		ev.Login,
+		ev.SQLID,
+		ev.WaitType,
+		abnormal,
+		ev.SQL,
+	}
+}
+
+func formatFloat(v float64, prec int) string {
+	// 去掉多余的尾随 0，保持表格清爽（123.4 而不是 123.400）。
+	s := strconv.FormatFloat(v, 'f', prec, 64)
+	if strings.Contains(s, ".") {
+		s = strings.TrimRight(s, "0")
+		s = strings.TrimSuffix(s, ".")
+	}
+	return s
+}
+
+// EventTime 统一事件时间格式（UI 与 CSV 共用）。
+func EventTime(t time.Time) string { return t.Format("15:04:05.000") }

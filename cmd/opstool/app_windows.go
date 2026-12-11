@@ -312,6 +312,7 @@ type appState struct {
 	ssh        sshState
 	audit      auditState
 	trace      traceState
+	tracer     tracerState // 追踪工作台（SQL Server / Oracle 实时追踪）
 	inventory  inventoryState
 	toast      string
 	toastAt    time.Time

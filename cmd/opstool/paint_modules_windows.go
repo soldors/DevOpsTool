@@ -28,7 +28,7 @@ func (d *nativeWindow) paintModule(dc uintptr, l layout) {
 	case moduleSSH:
 		d.paintSSH(dc, r)
 	case moduleTrace:
-		d.paintTrace(dc, r)
+		d.paintTracer(dc, r)
 	case moduleAudit:
 		d.paintAudit(dc, r)
 	case moduleAssets:

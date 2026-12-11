@@ -1,0 +1,664 @@
+package main
+
+// tracer_state_windows.go · 追踪模块状态、会话生命周期与引擎工厂。
+//
+// 复用：SQL 模块已保存的数据库连接（live.assets）、凭据解析（live.creds）、
+// mssql/oracle 适配器、saveFileDialog 与既有 toast/confirm 机制。
+
+import (
+	"context"
+
+	"github.com/twgh/xcgui/wapi"
+	"strings"
+	"sync"
+	"time"
+
+	"opstool/internal/adapters/tracer"
+	"opstool/internal/core"
+)
+
+// tracerRunStatus 是追踪标签的运行状态。
+type tracerRunStatus int
+
+const (
+	tracerIdle tracerRunStatus = iota
+	tracerRecording
+	tracerPaused
+	tracerStopped
+	tracerReplay
+	tracerFailed
+)
+
+// label 返回状态胶囊文案。
+func (s tracerRunStatus) label() string {
+	switch s {
+	case tracerRecording:
+		return "录制中"
+	case tracerPaused:
+		return "已暂停"
+	case tracerStopped:
+		return "已停止"
+	case tracerReplay:
+		return "离线回放"
+	case tracerFailed:
+		return "采集失败"
+	}
+	return "未启动"
+}
+
+// tracerSessionEngine 是引擎的可替换接口（测试注入假实现）。
+type tracerSessionEngine interface {
+	Start(ctx context.Context) error
+	Stop(ctx context.Context) error
+	Poll(ctx context.Context) ([]tracer.TraceEvent, error)
+	Mode() tracer.Mode
+	Notice() string
+}
+
+// tracerTemplate 是追踪模板。
+type tracerTemplate struct {
+	Name    string
+	Desc    string
+	Filter  tracer.FilterSpec
+	Builtin bool
+	Engine  tracer.Engine // 空表示两种引擎通用
+}
+
+// tracerSession 是一个追踪标签（独立连接/引擎/事件缓冲）。
+type tracerSession struct {
+	id       int
+	assetID  string
+	connName string
+	engine   tracer.Engine
+	mode     tracer.Mode
+	status   tracerRunStatus
+	host     string
+	port     string
+	database string
+	filter   tracer.FilterSpec
+	ring     *tracer.Ring
+	impl     tracerSessionEngine
+	notice   string
+	lastErr  string
+	started  time.Time
+	rate     float64 // 事件/秒（滑动估计）
+	lastTick time.Time
+	lastLen  int64
+	replay   []tracer.TraceEvent // 回放事件（status==tracerReplay 时为数据源）
+
+	mu      sync.Mutex
+	cancel  context.CancelFunc
+	polling bool
+}
+
+// ratePerSec 返回最近一批事件的速率估计。
+func (s *tracerSession) ratePerSec(now time.Time) float64 {
+	total := s.ring.Total()
+	if !s.lastTick.IsZero() {
+		if dt := now.Sub(s.lastTick).Seconds(); dt > 0.2 {
+			delta := float64(total - s.lastLen)
+			if delta < 0 {
+				delta = 0
+			}
+			s.rate = delta / dt
+			s.lastTick, s.lastLen = now, total
+		}
+	} else {
+		s.lastTick, s.lastLen = now, total
+	}
+	return s.rate
+}
+
+// tracerState 是追踪模块整体状态。
+type tracerState struct {
+	enabled bool // 是否为追踪模块激活过（旧「本地执行记录」视图的兼容开关）
+
+	sessions []*tracerSession
+	active   int
+	nextID   int
+
+	sidebarTab   int // 0=目标 1=模板 2=记录
+	search       string
+	engineFilter string // ""=全部 / "ms" / "or"
+	hostSel      int
+
+	templates []tracerTemplate
+	records   []tracer.SnapshotFile
+
+	splitRatio float64 // 上区高度占比（0.25~0.8）
+	splitDrag  bool
+	detailTab  int
+	selected   int
+	follow     bool
+	sortCol    int
+	sortDir    int
+	scroll     int
+
+	filter        tracer.FilterSpec
+	advancedOpen  bool
+	advancedDraft tracer.FilterSpec
+
+	snapshotDir     string
+	thresholdAnchor wapi.RECT // 下拉锚点（paint 时更新）
+	noticeToast     string
+}
+
+func newTracerState() tracerState {
+	return tracerState{
+		active: -1, splitRatio: 0.58, follow: true,
+		templates: builtinTracerTemplates(),
+	}
+}
+
+// builtinTracerTemplates 返回内置 4 个高频预设模板。
+func builtinTracerTemplates() []tracerTemplate {
+	return []tracerTemplate{
+		{Name: "全量实时 SQL", Desc: "捕获所有语句，适合整体摸底", Builtin: true, Filter: tracer.FilterSpec{}},
+		{Name: "慢 SQL 监控 (≥500ms)", Desc: "只看耗时 ≥500ms 的语句", Builtin: true,
+			Filter: tracer.FilterSpec{MinDurationMS: 500, SlowOnly: true, SlowMS: 500}},
+		{Name: "存储过程与 RPC", Desc: "只看 RPC 调用与批处理", Builtin: true,
+			Filter: tracer.FilterSpec{Keyword: "", SlowMS: 500}},
+		{Name: "锁等待与死锁排查", Desc: "只看阻塞、锁等待与死锁", Builtin: true,
+			Filter: tracer.FilterSpec{}},
+	}
+}
+
+// tracerTarget 是左侧可选追踪目标（来自已保存的数据库连接）。
+type tracerTarget struct {
+	assetID  string
+	name     string
+	engine   tracer.Engine
+	host     string
+	port     string
+	database string
+}
+
+// tracerTargets 从已保存资产中筛出 SQL Server / Oracle 连接。
+func (d *nativeWindow) tracerTargets() []tracerTarget {
+	if d.app == nil {
+		return nil
+	}
+	out := make([]tracerTarget, 0, len(d.app.assets))
+	for _, a := range d.app.assets {
+		eng, ok := tracerEngineOfDriver(a.driver)
+		if !ok {
+			continue
+		}
+		out = append(out, tracerTarget{
+			assetID: a.id, name: a.name, engine: eng,
+			host: a.host, port: a.port, database: a.db,
+		})
+	}
+	return out
+}
+
+// tracerEngineOfDriver 把驱动名映射到追踪引擎。
+func tracerEngineOfDriver(driver string) (tracer.Engine, bool) {
+	switch strings.ToLower(strings.TrimSpace(driver)) {
+	case "sql server", "mssql", "sqlserver":
+		return tracer.EngineMSSQL, true
+	case "oracle", "ora":
+		return tracer.EngineOracle, true
+	}
+	return tracer.Engine(""), false
+}
+
+// tracerTargetByID 按资产 ID 查目标。
+func (d *nativeWindow) tracerTargetByID(assetID string) (tracerTarget, bool) {
+	for _, t := range d.tracerTargets() {
+		if t.assetID == assetID {
+			return t, true
+		}
+	}
+	return tracerTarget{}, false
+}
+
+// tracerFilteredTargets 应用搜索与引擎快筛。
+func (d *nativeWindow) tracerFilteredTargets() []tracerTarget {
+	s := &d.app.tracer
+	kw := lowerTrim(s.search)
+	out := make([]tracerTarget, 0, len(d.app.assets))
+	for _, t := range d.tracerTargets() {
+		if s.engineFilter == "ms" && t.engine != tracer.EngineMSSQL {
+			continue
+		}
+		if s.engineFilter == "or" && t.engine != tracer.EngineOracle {
+			continue
+		}
+		if kw != "" {
+			hay := strings.ToLower(t.name + " " + t.host + " " + t.port + " " + t.database + " " + t.engine.Label())
+			if !strings.Contains(hay, kw) {
+				continue
+			}
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// activeTracerSession 返回当前激活的追踪标签。
+func (s *tracerState) activeSession() *tracerSession {
+	if s.active < 0 || s.active >= len(s.sessions) {
+		return nil
+	}
+	return s.sessions[s.active]
+}
+
+// tracerSessionsOf 返回某连接的所有追踪标签。
+func (s *tracerState) sessionsOf(assetID string) []*tracerSession {
+	out := make([]*tracerSession, 0, 2)
+	for _, sess := range s.sessions {
+		if sess.assetID == assetID {
+			out = append(out, sess)
+		}
+	}
+	return out
+}
+
+// tracerTabTitle 生成标签标题（同连接多开自动编号）。
+func tracerTabTitle(existing []*tracerSession, name string) string {
+	n := 0
+	for _, s := range existing {
+		if s.connName == name {
+			n++
+		}
+	}
+	if n == 0 {
+		return name
+	}
+	return name + " #" + itoa(n+1)
+}
+
+// ---------- 引擎工厂（真实连接）----------
+
+// 追踪模块的本地错误（面向用户的中文文案）。
+var (
+	errTracerNoLive  = tracerErr("当前为演示模式，未连接真实数据库服务，无法启动追踪。")
+	errTracerNoAsset = tracerErr("找不到该数据库连接，请刷新连接列表。")
+	errTracerNoCreds = tracerErr("无法读取该连接的凭据，请重新保存密码后重试。")
+)
+
+// tracerErr 是带中文文案的简单错误类型。
+type tracerErr string
+
+func (e tracerErr) Error() string { return string(e) }
+
+func tracerErrText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+// statusSnapshot 线程安全读取状态（后台轮询读、UI 线程写）。
+func (s *tracerSession) statusSnapshot() tracerRunStatus {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.status
+}
+
+// tracerEngineFor 为标签创建真实采集引擎；无 live 环境时返回错误（由调用方提示）。
+func (d *nativeWindow) tracerEngineFor(assetID string, engine tracer.Engine, mode tracer.Mode,
+	filter tracer.FilterSpec) (tracerSessionEngine, core.Target, core.Secrets, error) {
+	if d.live == nil || d.live.assets == nil {
+		return nil, core.Target{}, core.Secrets{}, errTracerNoLive
+	}
+	rec, ok := d.live.assets.Get(core.AssetID(assetID))
+	if !ok {
+		return nil, core.Target{}, core.Secrets{}, errTracerNoAsset
+	}
+	target := rec.Target()
+	secrets, err := d.live.creds.Resolve(context.Background(), rec.CredentialRef)
+	if err != nil {
+		return nil, target, core.Secrets{}, errTracerNoCreds
+	}
+	switch engine {
+	case tracer.EngineMSSQL:
+		runner := d.live.ms
+		if runner == nil {
+			return nil, target, secrets, errTracerNoLive
+		}
+		return tracer.NewMSSQLEngine(runner, target, secrets, tracer.MSSQLConfig{
+			Interval: 800 * time.Millisecond,
+			Filter:   filter,
+			AppName:  "OpsTool",
+		}), target, secrets, nil
+	case tracer.EngineOracle:
+		runner := d.live.ora
+		if runner == nil {
+			return nil, target, secrets, errTracerNoLive
+		}
+		oe := tracer.NewOracleEngine(runner, target, secrets, tracer.OracleConfig{
+			Interval: 1000 * time.Millisecond,
+			Filter:   filter,
+			Marker:   "opstool_tracer",
+		})
+		oe.SetMode(mode)
+		return oe, target, secrets, nil
+	}
+	return nil, target, secrets, errTracerNoAsset
+}
+
+// ---------- 标签生命周期 ----------
+
+// tracerOpenTab 新建追踪标签并立即开始采集。
+func (d *nativeWindow) tracerOpenTab(assetID string, filter tracer.FilterSpec, startNow bool) *tracerSession {
+	target, ok := d.tracerTargetByID(assetID)
+	if !ok {
+		return nil
+	}
+	s := &d.app.tracer
+	s.enabled = true
+	// 单击/双击前先选中该主机行。
+	for i, t := range d.tracerFilteredTargets() {
+		if t.assetID == assetID {
+			s.hostSel = i
+		}
+	}
+	sess := &tracerSession{
+		id: s.nextID, assetID: assetID, connName: target.name, engine: target.engine,
+		mode: tracer.Modes(target.engine)[0], status: tracerIdle,
+		host: target.host, port: target.port, database: target.database,
+		filter: filter, ring: tracer.NewRing(tracer.DefaultRingCapacity),
+	}
+	s.nextID++
+	sess.connName = tracerTabTitle(s.sessions, sess.connName)
+	s.sessions = append(s.sessions, sess)
+	s.active = len(s.sessions) - 1
+	s.filter = filter
+	if startNow {
+		d.tracerStart(sess)
+	}
+	return sess
+}
+
+// tracerStart 启动（或恢复）采集并开启后台轮询。
+func (d *nativeWindow) tracerStart(sess *tracerSession) {
+	if sess == nil {
+		return
+	}
+	impl, _, _, err := d.tracerEngineFor(sess.assetID, sess.engine, sess.mode, sess.filter)
+	if err != nil {
+		sess.status = tracerFailed
+		sess.lastErr = tracerErrText(err)
+		d.invalidate()
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	sess.impl = impl
+	sess.cancel = cancel
+	sess.started = time.Now()
+	if err := impl.Start(ctx); err != nil {
+		sess.status = tracerFailed
+		sess.lastErr = tracerErrText(err)
+		cancel()
+		d.invalidate()
+		return
+	}
+	sess.notice = impl.Notice()
+	sess.mode = impl.Mode()
+	sess.status = tracerRecording
+	sess.lastErr = ""
+	sess.lastTick, sess.lastLen = time.Time{}, sess.ring.Total()
+	d.tracerPollLoop(sess, ctx, impl)
+	d.invalidate()
+}
+
+// tracerPollLoop 后台轮询：新事件写入环形缓冲并立即请求重绘（16ms 合并节流）。
+func (d *nativeWindow) tracerPollLoop(sess *tracerSession, ctx context.Context, impl tracerSessionEngine) {
+	sess.mu.Lock()
+	if sess.polling {
+		sess.mu.Unlock()
+		return
+	}
+	sess.polling = true
+	sess.mu.Unlock()
+	interval := 800 * time.Millisecond
+	go func() {
+		defer func() {
+			sess.mu.Lock()
+			sess.polling = false
+			sess.mu.Unlock()
+		}()
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		pending := false
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+			if sess.statusSnapshot() != tracerRecording {
+				continue
+			}
+			events, err := impl.Poll(ctx)
+			if err != nil {
+				d.postToUI(func() {
+					if sess.status == tracerRecording {
+						sess.lastErr = err.Error()
+					}
+					d.invalidate()
+				})
+				continue
+			}
+			if len(events) == 0 {
+				continue
+			}
+			sess.ring.Append(events...)
+			pending = true
+			if pending {
+				pending = false
+				d.postToUI(func() { d.invalidate() })
+			}
+		}
+	}()
+}
+
+// tracerPause 暂停采集（保留连接与服务端会话）。
+func (d *nativeWindow) tracerPause(sess *tracerSession) {
+	if sess == nil || sess.status != tracerRecording {
+		return
+	}
+	sess.status = tracerPaused
+	d.invalidate()
+}
+
+// tracerResume 恢复采集。
+func (d *nativeWindow) tracerResume(sess *tracerSession) {
+	if sess == nil {
+		return
+	}
+	if sess.impl == nil {
+		d.tracerStart(sess)
+		return
+	}
+	sess.status = tracerRecording
+	sess.lastTick = time.Time{}
+	d.invalidate()
+}
+
+// tracerStop 停止采集并清理服务端会话（XEvents 必须 DROP）。
+func (d *nativeWindow) tracerStop(sess *tracerSession) {
+	if sess == nil {
+		return
+	}
+	impl := sess.impl
+	cancel := sess.cancel
+	sess.impl = nil
+	sess.cancel = nil
+	if impl != nil {
+		ctx, done := context.WithTimeout(context.Background(), 8*time.Second)
+		_ = impl.Stop(ctx)
+		done()
+	}
+	if cancel != nil {
+		cancel()
+	}
+	if sess.status != tracerReplay {
+		sess.status = tracerStopped
+	}
+	d.invalidate()
+}
+
+// tracerCloseTab 关闭标签：运行中先安全停止再移除。
+func (d *nativeWindow) tracerCloseTab(index int) {
+	s := &d.app.tracer
+	if index < 0 || index >= len(s.sessions) {
+		return
+	}
+	d.tracerStop(s.sessions[index])
+	s.sessions = append(s.sessions[:index], s.sessions[index+1:]...)
+	switch {
+	case len(s.sessions) == 0:
+		s.active = -1
+	case index < s.active:
+		s.active--
+	case s.active >= len(s.sessions):
+		s.active = len(s.sessions) - 1
+	}
+	s.selected = 0
+	d.invalidate()
+}
+
+// tracerCloseOthers 关闭除 index 外的全部标签。
+func (d *nativeWindow) tracerCloseOthers(index int) {
+	s := &d.app.tracer
+	if index < 0 || index >= len(s.sessions) {
+		return
+	}
+	keep := s.sessions[index]
+	for i, sess := range s.sessions {
+		if i != index {
+			d.tracerStop(sess)
+		}
+	}
+	s.sessions = []*tracerSession{keep}
+	s.active, s.selected = 0, 0
+	d.invalidate()
+}
+
+// tracerCloseAll 关闭全部追踪标签（含服务端清理）。
+func (d *nativeWindow) tracerCloseAll() {
+	s := &d.app.tracer
+	for _, sess := range s.sessions {
+		d.tracerStop(sess)
+	}
+	s.sessions = nil
+	s.active, s.selected = -1, 0
+	d.invalidate()
+}
+
+// tracerStopAllOnExit 程序退出时清理所有服务端会话，杜绝孤儿 XEvent 会话。
+func (d *nativeWindow) tracerStopAllOnExit() {
+	if d.app == nil {
+		return
+	}
+	for _, sess := range d.app.tracer.sessions {
+		d.tracerStop(sess)
+	}
+}
+
+// ---------- 事件视图（过滤 + 排序）----------
+
+// tracerVisibleEvents 返回当前标签经快筛/排序后的事件副本。
+func (d *nativeWindow) tracerVisibleEvents() []tracer.TraceEvent {
+	sess := d.app.tracer.activeSession()
+	if sess == nil {
+		return nil
+	}
+	s := &d.app.tracer
+	events := sess.ring.Snapshot()
+	if sess.status == tracerReplay && len(sess.replay) > 0 {
+		events = sess.replay
+	}
+	f := s.filter
+	if f.SlowMS <= 0 {
+		f.SlowMS = 500
+	}
+	out := tracer.FilterEvents(events, f)
+	switch s.sortCol {
+	case 0: // 时间
+		if s.sortDir < 0 {
+			reverseEvents(out)
+		}
+	case 1: // 耗时
+		sortEventsBy(out, func(a, b tracer.TraceEvent) bool { return a.DurationMS < b.DurationMS })
+		if s.sortDir < 0 {
+			reverseEvents(out)
+		}
+	}
+	if !s.follow && len(out) > 0 {
+		// 非跟随模式：保持用户滚动位置由 paint 层处理，这里不裁剪。
+	}
+	return out
+}
+
+func reverseEvents(ev []tracer.TraceEvent) {
+	for i, j := 0, len(ev)-1; i < j; i, j = i+1, j-1 {
+		ev[i], ev[j] = ev[j], ev[i]
+	}
+}
+
+func sortEventsBy(ev []tracer.TraceEvent, less func(a, b tracer.TraceEvent) bool) {
+	for i := 1; i < len(ev); i++ {
+		for j := i; j > 0 && less(ev[j], ev[j-1]); j-- {
+			ev[j], ev[j-1] = ev[j-1], ev[j]
+		}
+	}
+}
+
+// tracerSelectedEvent 返回当前选中事件。
+func (d *nativeWindow) tracerSelectedEvent(events []tracer.TraceEvent) (tracer.TraceEvent, bool) {
+	i := d.app.tracer.selected
+	if i < 0 || i >= len(events) {
+		return tracer.TraceEvent{}, false
+	}
+	return events[i], true
+}
+
+// tracerTopSQL 返回当前标签的 Top SQL 聚合。
+func (d *nativeWindow) tracerTopSQL() []tracer.TopSQL {
+	events := d.tracerVisibleEvents()
+	return tracer.AggregateTopSQL(events)
+}
+
+// tracerEventByIndex 按可见下标取事件。
+func (d *nativeWindow) tracerEventByIndex(i int) (tracer.TraceEvent, bool) {
+	events := d.tracerVisibleEvents()
+	if i < 0 || i >= len(events) {
+		return tracer.TraceEvent{}, false
+	}
+	return events[i], true
+}
+
+// tracerStats 汇总状态栏需要的计数。
+func (d *nativeWindow) tracerStats() (total int, slow int, errors int, rate float64) {
+	sess := d.app.tracer.activeSession()
+	if sess == nil {
+		return 0, 0, 0, 0
+	}
+	events := sess.ring.Snapshot()
+	s := &d.app.tracer
+	f := s.filter
+	if f.SlowMS <= 0 {
+		f.SlowMS = 500
+	}
+	return len(events), tracer.CountSlow(events, f.SlowThreshold()), tracer.CountErrors(events), sess.ratePerSec(time.Now())
+}
+
+// tracerSnapshotDirOrDefault 返回快照目录（复用 OpsTool 数据目录）。
+func (d *nativeWindow) tracerSnapshotDirOrDefault() string {
+	if d.app.tracer.snapshotDir != "" {
+		return d.app.tracer.snapshotDir
+	}
+	if d.liveDataDir != "" {
+		return d.liveDataDir + "\\tracer"
+	}
+	return "tracer"
+}
+
+// tracerReloadRecords 重新扫描快照目录。
+func (d *nativeWindow) tracerReloadRecords() {
+	d.app.tracer.records = tracer.ListSnapshots(d.tracerSnapshotDirOrDefault())
+}

@@ -1,0 +1,154 @@
+package tracer
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// SnapshotVersion 是快照格式版本（向前兼容用）。
+const SnapshotVersion = 1
+
+// SnapshotMeta 是快照的连接元信息。
+type SnapshotMeta struct {
+	Name     string     `json:"name"`
+	Engine   Engine     `json:"engine"`
+	Mode     Mode       `json:"mode"`
+	Host     string     `json:"host"`
+	Port     string     `json:"port"`
+	Database string     `json:"database"`
+	SavedAt  time.Time  `json:"savedAt"`
+	Events   int        `json:"events"`
+	Filter   FilterSpec `json:"filter,omitempty"`
+}
+
+// Snapshot 是完整快照文件。
+type Snapshot struct {
+	Version int          `json:"version"`
+	Meta    SnapshotMeta `json:"meta"`
+	Events  []TraceEvent `json:"events"`
+}
+
+// 文件名清洗：去掉 Windows 非法字符，长度受限。
+func snapshotFileBase(name string) string {
+	bad := []string{"\\", "/", ":", "*", "?", "\"", "<", ">", "|"}
+	out := name
+	for _, ch := range bad {
+		out = strings.ReplaceAll(out, ch, "_")
+	}
+	out = strings.TrimSpace(out)
+	if out == "" {
+		out = "snapshot"
+	}
+	r := []rune(out)
+	if len(r) > 64 {
+		out = string(r[:64])
+	}
+	return out
+}
+
+// SaveSnapshot 把事件写入 dir 下的 JSON 文件，返回完整路径。
+func SaveSnapshot(dir string, meta SnapshotMeta, events []TraceEvent) (string, error) {
+	if strings.TrimSpace(dir) == "" {
+		return "", fmt.Errorf("tracer: empty snapshot dir")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	meta.SavedAt = time.Now()
+	meta.Events = len(events)
+	snap := Snapshot{Version: SnapshotVersion, Meta: meta, Events: events}
+	// 文件名：<连接名>-<时间戳>.json，保证同一连接多次保存不覆盖。
+	stamp := meta.SavedAt.Format("20060102-150405")
+	name := snapshotFileBase(meta.Name) + "-" + stamp + ".json"
+	path := filepath.Join(dir, name)
+	data, err := json.Marshal(snap)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// LoadSnapshot 读取快照文件。
+func LoadSnapshot(path string) (*Snapshot, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var snap Snapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		return nil, fmt.Errorf("tracer: 快照格式无效: %w", err)
+	}
+	if snap.Version > SnapshotVersion {
+		return nil, fmt.Errorf("tracer: 快照版本 %d 高于当前支持 %d", snap.Version, SnapshotVersion)
+	}
+	return &snap, nil
+}
+
+// SnapshotFile 是快照列表项（侧栏「记录」页签展示）。
+type SnapshotFile struct {
+	Path     string
+	Name     string
+	Engine   Engine
+	Mode     Mode
+	Host     string
+	Database string
+	SavedAt  time.Time
+	Events   int
+	Err      string
+}
+
+// ListSnapshots 扫描目录下的快照文件（按保存时间倒序）。
+func ListSnapshots(dir string) []SnapshotFile {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	out := make([]SnapshotFile, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".json") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		snap, err := LoadSnapshot(path)
+		if err != nil {
+			out = append(out, SnapshotFile{Path: path, Name: e.Name(), Err: err.Error()})
+			continue
+		}
+		out = append(out, SnapshotFile{
+			Path: path, Name: snap.Meta.Name, Engine: snap.Meta.Engine, Mode: snap.Meta.Mode,
+			Host: snap.Meta.Host, Database: snap.Meta.Database,
+			SavedAt: snap.Meta.SavedAt, Events: snap.Meta.Events,
+		})
+	}
+	sortSnapshots(out)
+	return out
+}
+
+// sortSnapshots 按保存时间倒序（时间相同按路径稳定排序）。
+func sortSnapshots(list []SnapshotFile) {
+	for i := 1; i < len(list); i++ {
+		for j := i; j > 0; j-- {
+			a, b := list[j-1], list[j]
+			swap := b.SavedAt.After(a.SavedAt) || (b.SavedAt.Equal(a.SavedAt) && b.Path < a.Path)
+			if !swap {
+				break
+			}
+			list[j-1], list[j] = list[j], list[j-1]
+		}
+	}
+}
+
+// DeleteSnapshot 删除快照文件。
+func DeleteSnapshot(path string) error {
+	if strings.TrimSpace(path) == "" {
+		return fmt.Errorf("tracer: empty snapshot path")
+	}
+	return os.Remove(path)
+}
