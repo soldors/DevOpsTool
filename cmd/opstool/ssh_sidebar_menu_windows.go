@@ -37,7 +37,7 @@ func (d *nativeWindow) sshHostMenu(host *sshHost) (string, []explorerMenuEntry) 
 	return host.name + " · SSH (" + auth + ")", []explorerMenuEntry{
 		sshMenuSection("连接"),
 		{label: "连接终端", kind: "connect", shortcut: "Enter", icon: menuIconPlay},
-		{label: "+ 新建会话", kind: "new-session", shortcut: "Ctrl+Shift+Enter", icon: menuIconPlus},
+		{label: "新建会话", kind: "new-session", shortcut: "Ctrl+Shift+Enter", icon: menuIconPlus},
 		{label: "测试连接", kind: "probe", icon: menuIconRefresh},
 		{label: "编辑主机...", kind: "edit", icon: menuIconEdit},
 		{label: "复制 SSH 命令", kind: "copy", icon: menuIconCopy},

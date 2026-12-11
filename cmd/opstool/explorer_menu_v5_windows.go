@@ -68,9 +68,9 @@ type explorerMenuState struct {
 
 // 100% DPI 下的逻辑尺寸；绘制时统一经 d.px 缩放一次。
 const (
-	menuRowHeight     = 26
-	menuHeaderHeight  = 26
-	menuSectionHeight = 20
+	menuRowHeight     = 28
+	menuHeaderHeight  = 28
+	menuSectionHeight = 22
 	menuSeparator     = 7
 	menuPadding       = 4
 	menuIconSize      = 13

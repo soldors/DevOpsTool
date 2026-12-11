@@ -240,12 +240,12 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
 		badge:      makeSpecFont(fontSpec{7, 10, 700}, dpi),
 		countNum:   makeMonoFont(fontSpec{10, 14, 400}, dpi),
-		// 右键菜单使用独立的 12px 正文 / 11px 标题 / 10.5px 辅助字号，
-		// 与左侧对象树 12px 基线一致，避免沿用 13px 正文导致菜单过胖。
-		menu:        makeStackFont(fontStackUI, fontSpec{12, 18, 400}, dpi, "menu"),
-		menuStrong:  makeStackFont(fontStackUI, fontSpec{12, 18, 600}, dpi, "menu-strong"),
-		menuHeader:  makeStackFont(fontStackUI, fontSpec{11, 16, 600}, dpi, "menu-header"),
-		menuSection: makeStackFontTenths(fontStackUI, 105, 400, dpi, "menu-section"),
+		// 右键菜单与正文基线统一：13px 正文 / 12px 标题 / 11.5px 辅助字号，
+		// 与正文 13px 保持一致，避免菜单文字比同级界面偏小。
+		menu:        makeStackFont(fontStackUI, fontSpec{13, 19, 400}, dpi, "menu"),
+		menuStrong:  makeStackFont(fontStackUI, fontSpec{13, 19, 600}, dpi, "menu-strong"),
+		menuHeader:  makeStackFont(fontStackUI, fontSpec{12, 17, 600}, dpi, "menu-header"),
+		menuSection: makeStackFontTenths(fontStackUI, 115, 400, dpi, "menu-section"),
 	}
 	p.topBarLabelWidths = measureTopBarLabels(p.table, p.tableHead)
 	return p

@@ -55,8 +55,8 @@ func TestSSHMultiSessionNewSessionMenu(t *testing.T) {
 	for _, it := range items {
 		if it.kind == "new-session" {
 			found = true
-			if it.label != "+ 新建会话" {
-				t.Fatalf("菜单文案=%q want + 新建会话", it.label)
+			if it.label != "新建会话" {
+				t.Fatalf("菜单文案=%q want 新建会话", it.label)
 			}
 			if it.shortcut != "Ctrl+Shift+Enter" {
 				t.Fatalf("快捷键提示=%q", it.shortcut)
