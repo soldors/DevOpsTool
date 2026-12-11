@@ -163,6 +163,10 @@ func (d *nativeWindow) positionCompositionWindow() {
 	if !d.ime.active || d.hwnd == 0 {
 		return
 	}
+	if d.ime.target.field.kind == "ssh-term-focus" {
+		d.sshTermCaretsAnchor()
+		return
+	}
 	r, ok := d.hits.focusRect(d.focusIndex)
 	if !ok {
 		return

@@ -345,6 +345,9 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		return
 	}
 	r, ok := d.hits.at(x, y)
+	if d.app.module == moduleSSH && (!ok || r.action.kind != "ssh-term-focus") {
+		d.sshTermBlurViewport()
+	}
 	d.pressedResultAction = action{}
 	if d.captionPressed != "" {
 		d.captionPressed = ""
@@ -791,6 +794,17 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
 		return true
 	}
+	if d.sshTermFocused() {
+		d.ime.echo = nil
+		if d.ime.active {
+			if wParam == vkEscape {
+				d.cancelInputComposition()
+				return true
+			}
+			return false
+		}
+		return d.sshHandleTermKey(wParam, ctrlDown(), shiftDown(), keyDownAsync(0x12)) // VK_MENU
+	}
 	if d.app.module == moduleSSH && !d.app.ssh.prompt.open && !d.app.ssh.hostForm.open && !d.app.ssh.downloadsOpen && !ctrlDown() && !shiftDown() {
 		if d.sshHostListKey(wParam) {
 			return true
@@ -1153,6 +1167,10 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 	t := d.inputTarget()
 	high := d.ime.high
 	d.ime.high = 0
+	// TranslateMessage can generate control characters for keys already sent on WM_KEYDOWN.
+	if t.field.kind == "ssh-term-focus" && (wParam < 0x20 || wParam == 0x7f) {
+		return true
+	}
 	switch {
 	case wParam == vkBack:
 		return d.applyBackspaceToFocus()
@@ -1170,6 +1188,9 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 			return d.applyTextToFocus("\n")
 		}
 	}
+	if t.field.kind == "ssh-term-focus" {
+		return d.sshHandleTermChar(rune(wParam))
+	}
 	text := DSHInput(wParam)
 	if text == "" {
 		return false
@@ -1182,6 +1203,10 @@ func (d *nativeWindow) onChar(wParam uintptr) bool {
 func (d *nativeWindow) applyTextToFocus(text string) bool {
 	if text == "" {
 		return false
+	}
+	if d.sshTermFocused() {
+		d.sshTermCaretsAnchor()
+		return d.sshWriteTermBytes([]byte(text))
 	}
 	// D57：认证弹窗打开时，文本输入落到遮蔽草稿字段。
 	if d.app.module == moduleAPI && d.app.api.authModal {
@@ -2161,6 +2186,7 @@ func (d *nativeWindow) dispatch(a action) {
 		d.invalidate()
 	case "ssh-sess":
 		d.app.ssh.active = a.n
+		d.sshTermFocusViewport(d.app.ssh.activeSession())
 		d.invalidate()
 	case "ssh-sess-close":
 		d.closeSSHSession(a.n)
@@ -2315,9 +2341,15 @@ func (d *nativeWindow) switchModule(m module) {
 		d.connPicker = connPickerState{}
 	}
 	d.focusAfterPaint = action{}
+	if d.app.module == moduleSSH && m != moduleSSH {
+		d.sshTermBlurViewport()
+	}
 	d.app.module = m
 	// 切模块立即隐藏另一模块侧栏的原生筛选框，避免穿透残留。
 	d.hideSidebarFilterEdits()
+	if m == moduleSSH {
+		d.sshTermFocusViewport(d.app.ssh.activeSession())
+	}
 	if m == moduleAPI {
 		// 进入 API 模块：保证有默认标签（若已选中请求则同步为真实标签）。
 		d.textTargetKind = ""

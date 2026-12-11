@@ -17,25 +17,16 @@ const sshCursorBlinkInterval = 530 * time.Millisecond
 
 // sshCursorShouldShow 严格守卫：是否应绘制终端光标。
 func (d *nativeWindow) sshCursorShouldShow() bool {
-	s := &d.app.ssh
-	if d.app.module != moduleSSH {
+	if !d.sshTermFocused() {
 		return false
 	}
-	if d.modal.open {
-		return false
+	if d.ready && d.hwnd != 0 {
+		if focused, _, _ := uiaNativeFocus.Call(); focused != d.hwnd {
+			return false
+		}
 	}
-	sess := s.activeSession()
-	if sess == nil || sess.status != sshConnected {
-		return false
-	}
-	if s.termFocus != sess.id {
-		return false
-	}
-	if !sess.cursorVisible { // 远端 ESC[?25l
-		return false
-	}
-	// 光标矩形由绘制层计算；此处只做逻辑守卫（不依赖上一帧是否已绘制）。
-	return true
+	sess := d.app.ssh.activeSession()
+	return sess.cursorVisible && sess.scrollBack == 0
 }
 
 // sshCursorVisibleNow 结合闪烁相位判断当前这一拍是否可见。
@@ -78,9 +69,12 @@ func (d *nativeWindow) armSSHCursorBlink() {
 	if d.sshCursorTimer != nil {
 		return
 	}
-	d.app.ssh.cursorOn = true
-	d.sshCursorTimer = time.AfterFunc(sshCursorBlinkInterval, func() {
+	var scheduled *time.Timer
+	scheduled = time.AfterFunc(sshCursorBlinkInterval, func() {
 		d.postToUI(func() {
+			if d.sshCursorTimer != scheduled {
+				return
+			}
 			d.sshCursorTimer = nil
 			if !d.sshCursorShouldShow() {
 				d.app.ssh.cursorOn = true
@@ -91,6 +85,7 @@ func (d *nativeWindow) armSSHCursorBlink() {
 			d.armSSHCursorBlink()
 		})
 	})
+	d.sshCursorTimer = scheduled
 }
 
 // stopSSHCursorBlink 停止闪烁并复位为常亮（下次聚焦立即可见）。

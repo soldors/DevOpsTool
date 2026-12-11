@@ -274,6 +274,9 @@ func (b *sshLive) startSession(sess *sshSession, selected *sshHost) {
 			cur.autoReconnectTries = 0
 			cur.userDisconnected = false
 			cur.lines = append(cur.lines, sshLine{"已连接 " + host.user + "@" + host.host + ":" + host.port + "。", "good"})
+			if b.d.textTargetKind != "ssh-host-filter" {
+				b.d.sshTermFocusViewport(cur)
+			}
 			b.d.invalidate()
 		})
 	}()

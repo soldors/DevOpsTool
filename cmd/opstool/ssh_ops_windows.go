@@ -111,6 +111,9 @@ func (d *nativeWindow) completeMockConnect(sess *sshSession, host *sshHost) {
 			}
 			cur.status = sshConnected
 			cur.lines = append(cur.lines, sshLine{fmt.Sprintf("已连接 %s@%s:%s（%s）。", host.user, host.host, host.port, sshAlg(host)), "good"})
+			if d.textTargetKind != "ssh-host-filter" {
+				d.sshTermFocusViewport(cur)
+			}
 			d.invalidate()
 		})
 	}()

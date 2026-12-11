@@ -12,6 +12,11 @@ type composeTarget struct {
 func (d *nativeWindow) inputTarget() composeTarget {
 	m := d.app.module
 	switch m {
+	case moduleSSH:
+		if d.sshTermFocused() {
+			s := d.app.ssh.activeSession()
+			return composeTarget{module: m, field: act("ssh-term-focus", "", 0), sshID: s.id, sshGeneration: s.gen}
+		}
 	case moduleAPI:
 		if d.app.api.authModal {
 			return composeTarget{module: m, field: act("api-auth-field", "", d.app.api.authField), apiView: d.app.api.viewID}

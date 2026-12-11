@@ -30,7 +30,8 @@ const cfsPoint = 0x0002
 // sshTermFocused 报告终端视口是否持有输入焦点。
 func (d *nativeWindow) sshTermFocused() bool {
 	s := &d.app.ssh
-	if d.app.module != moduleSSH || s.termFocus == 0 || d.app.api.authModal {
+	if d.app.module != moduleSSH || s.termFocus == 0 || s.downloadsOpen ||
+		d.modal.open || d.settingsDlg.open || d.toolPopup.open || s.prompt.open || s.hostForm.open {
 		return false
 	}
 	sess := s.activeSession()
@@ -39,17 +40,34 @@ func (d *nativeWindow) sshTermFocused() bool {
 
 // sshTermFocusViewport 点击终端正文：把焦点切到终端直连模式。
 func (d *nativeWindow) sshTermFocusViewport(sess *sshSession) bool {
-	if sess == nil || sess.status != sshConnected {
+	if d.app.module != moduleSSH || sess == nil || sess != d.app.ssh.activeSession() ||
+		sess.status != sshConnected || d.app.ssh.downloadsOpen || d.modal.open || d.settingsDlg.open {
 		return false
 	}
+	if d.app.ssh.termFocus != sess.id {
+		d.cancelInputComposition()
+		d.stopSSHCursorBlink()
+	}
 	d.app.ssh.termFocus = sess.id
+	d.textTargetKind = ""
+	if d.ready {
+		if d.hwnd != 0 && d.active {
+			wapi.SetFocus(d.hwnd)
+		}
+		d.armSSHCursorBlink()
+	}
 	d.invalidate()
 	return true
 }
 
-// sshTermBlurViewport 焦点交给底部输入栏或其它控件。
+// sshTermBlurViewport 将键盘交还给工作区其它控件。
 func (d *nativeWindow) sshTermBlurViewport() {
-	d.app.ssh.termFocus = 0
+	if d.app.ssh.termFocus != 0 {
+		d.app.ssh.termFocus = 0
+		d.cancelInputComposition()
+		d.stopSSHCursorBlink()
+		d.invalidate()
+	}
 }
 
 // sshTestWriteHook 测试注入：替代真实 PTY 写入。
@@ -99,7 +117,8 @@ func (d *nativeWindow) sshHandleTermKey(vk uintptr, ctrl, shift, alt bool) bool 
 	if !ok {
 		return false
 	}
-	return d.sshWriteTermBytes(data)
+	d.sshWriteTermBytes(data)
+	return true
 }
 
 // sshHandleTermChar 终端直连模式下的字符输入（含 IME 提交）。
@@ -111,8 +130,7 @@ func (d *nativeWindow) sshHandleTermChar(r rune) bool {
 	if len(data) == 0 {
 		return false
 	}
-	d.sshTermCaretsAnchor()
-	return d.sshWriteTermBytes(data)
+	return d.applyTextToFocus(string(data))
 }
 
 // sshTermCaretsAnchor 把 IME 候选窗锚定到终端光标（避免候选框跑到屏幕右下角）。

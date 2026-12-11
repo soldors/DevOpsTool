@@ -966,6 +966,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return result
 		}
 	case wapi.WM_PAINT:
+		d.armSSHCursorBlink()
 		d.paintWindow(hwnd, false)
 		d.syncObjectSearchCaret()
 		d.refreshUIA()
@@ -981,11 +982,18 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_MOVE:
 		d.refreshUIA()
 	case wapi.WM_SETFOCUS:
+		if d.app.module == moduleSSH {
+			d.invalidate()
+		}
 		if r := d.objectSearch.field; r != (wapi.RECT{}) {
 			invalidateRegion(hwnd, &r)
 		}
 		d.refreshUIA()
 	case wapi.WM_KILLFOCUS:
+		if d.sshCursorTimer != nil {
+			d.stopSSHCursorBlink()
+			d.invalidate()
+		}
 		d.destroyObjectSearchCaret()
 		// 打开右键菜单会让主窗短暂失去焦点：这里不能关闭菜单（否则一闪而过），
 		// 菜单由点击外部、Esc、滚动或切换模块关闭。
@@ -1278,6 +1286,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			return 0
 		}
 	case wapi.WM_DESTROY:
+		d.stopSSHCursorBlink()
 		d.closeSnippetManager()
 		d.closeSnippetDialog()
 		d.finishGridCellInput(false)
