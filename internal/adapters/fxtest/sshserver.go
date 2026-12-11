@@ -48,6 +48,12 @@ type SSHServer struct {
 // NewSSHServer 启动受控服务。allowedUser/allowedPass 为空时拒绝一切密码认证。
 // 关闭通过 t.Cleanup 自动执行，也可提前调用 Close。
 func NewSSHServer(t *testing.T, allowedUser, allowedPass string) *SSHServer {
+	return NewSSHServerWithKeys(t, allowedUser, allowedPass, nil)
+}
+
+// NewSSHServerWithKeys 启动受控服务，并额外接受给定公钥（SSH 私钥认证测试）。
+// allowedKeys 为空时保持「仅密码认证」的原行为。
+func NewSSHServerWithKeys(t *testing.T, allowedUser, allowedPass string, allowedKeys []gossh.PublicKey) *SSHServer {
 	t.Helper()
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -66,6 +72,19 @@ func NewSSHServer(t *testing.T, allowedUser, allowedPass string) *SSHServer {
 			}
 			return nil, fmt.Errorf("password rejected for %q", conn.User())
 		},
+	}
+	if len(allowedKeys) > 0 {
+		allowed := make(map[string]bool, len(allowedKeys))
+		for _, k := range allowedKeys {
+			allowed[string(k.Marshal())] = true
+		}
+		config.PublicKeyCallback = func(conn gossh.ConnMetadata, key gossh.PublicKey) (*gossh.Permissions, error) {
+			atomic.AddInt32(&authAttempts, 1)
+			if allowedUser != "" && conn.User() == allowedUser && allowed[string(key.Marshal())] {
+				return &gossh.Permissions{}, nil
+			}
+			return nil, fmt.Errorf("public key rejected for %q", conn.User())
+		}
 	}
 	config.AddHostKey(signer)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

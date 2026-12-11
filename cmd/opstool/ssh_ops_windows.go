@@ -398,8 +398,13 @@ func (d *nativeWindow) sshFormConnect() {
 		return
 	}
 	liveHost := d.sshLive != nil
+	keyPath := ""
+	if f.authMode == sshAuthKey && !trimSpaceHasPrefix(f.keyPath, "cred://") {
+		keyPath = trimSpace(f.keyPath)
+	}
 	d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
-		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user), credRef: f.credRef, env: sshFormEnv(f), live: liveHost,
+		id: id, name: f.name, host: trimSpace(f.host), port: trimSpace(f.port), user: trimSpace(f.user),
+		credRef: f.credRef, authKind: f.authMode, keyPath: keyPath, env: sshFormEnv(f), live: liveHost,
 	})
 	// D63：保存后写回磁盘，重开可恢复主机列表。
 	if liveHost {
@@ -468,3 +473,7 @@ func sshFormEnv(f *sshHostForm) environment {
 	return envTest
 }
 
+// trimSpaceHasPrefix 报告去空白后的字符串是否以 prefix 开头（避免额外 import strings）。
+func trimSpaceHasPrefix(s, prefix string) bool {
+	return len(trimSpace(s)) >= len(prefix) && trimSpace(s)[:len(prefix)] == prefix
+}

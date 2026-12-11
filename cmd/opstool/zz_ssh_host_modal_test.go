@@ -295,18 +295,37 @@ func TestSSHHostModalSaveRejectsEmptyPassword(t *testing.T) {
 	}
 }
 
-// TestSSHHostModalKeyModeRequiresCredRef 私钥方式缺少凭据引用时明确报错（不伪造成功）。
+// TestSSHHostModalKeyModeRequiresCredRef 私钥方式的行为边界：
+// 缺路径必须报错；真实本地路径（适配器已支持公钥认证）应正常保存。
 func TestSSHHostModalKeyModeRequiresCredRef(t *testing.T) {
 	d := sshHostModalTestWindow(t)
+	d.authProv = newMockAuthProvider()
+	// 1) 缺路径：报错且不落库。
 	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthKey,
-		name: "jump-1", host: "10.0.0.9", port: "22", user: "root",
-		keyPath: "/home/u/.ssh/id_ed25519"}
+		name: "jump-1", host: "10.0.0.9", port: "22", user: "root"}
 	d.sshHostModalSave()
 	if len(d.app.ssh.hosts) != 0 {
-		t.Fatal("非 cred:// 私钥路径不应保存（底层无密钥认证）")
+		t.Fatal("缺私钥路径不应保存")
 	}
 	if d.app.ssh.hostForm.err == "" {
-		t.Fatal("应提示仅支持密码认证或 cred:// 引用")
+		t.Fatal("应提示填写或选择私钥文件")
+	}
+	// 2) 真实路径：保存并记录路径 + KindSSHKey 凭据。
+	d.app.ssh.hostForm = sshHostForm{open: true, authMode: sshAuthKey,
+		name: "jump-1", host: "10.0.0.9", port: "22", user: "root",
+		keyPath: `C:\Users\u\.ssh\id_ed25519`}
+	d.sshHostModalSave()
+	if len(d.app.ssh.hosts) != 1 {
+		t.Fatalf("真实私钥路径应可保存：err=%q", d.app.ssh.hostForm.err)
+	}
+	if got := d.app.ssh.hosts[0].keyPath; got != `C:\Users\u\.ssh\id_ed25519` {
+		t.Fatalf("私钥路径未落库: %q", got)
+	}
+	if d.app.ssh.hosts[0].authKind != sshAuthKey {
+		t.Fatalf("认证方式=%q want key", d.app.ssh.hosts[0].authKind)
+	}
+	if len(d.authProv.(*mockAuthProvider).entries) != 1 {
+		t.Fatal("应写入一份私钥凭据")
 	}
 }
 

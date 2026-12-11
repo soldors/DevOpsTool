@@ -41,6 +41,38 @@ func TestSSHUIPolish(t *testing.T) {
 		}
 	})
 
+	// SSH 侧栏宽度必须与 SQL / API 完全一致（切换模块 0px 跳动），且随 DPI 等比缩放。
+	t.Run("SidebarWidthMatchesSQLAndAPI", func(t *testing.T) {
+		for _, dpi := range []int32{96, 144} {
+			d := sshPolishWindow(t)
+			d.dpi = dpi
+			d.app.module = moduleSSH
+			nightResetSSH(d)
+			wide := v5WorkArea(1440, 900)
+			narrow := v5WorkArea(800, 600)
+
+			sshWide := d.sshSidebarWidth(wide)
+			sshNarrow := d.sshSidebarWidth(narrow)
+			if got := d.unpx(sshWide); got != sidebarDefault {
+				t.Fatalf("dpi=%d SSH 默认侧栏=%d want %d", dpi, got, sidebarDefault)
+			}
+			if got := d.unpx(sshNarrow); got != sidebarCompact {
+				t.Fatalf("dpi=%d SSH 紧凑侧栏=%d want %d", dpi, got, sidebarCompact)
+			}
+			// 与 API 侧栏（同一套 sidebarDefault/Compact）逐像素一致。
+			if apiW := d.apiSidebarWidth(wide, 0); apiW != sshWide {
+				t.Fatalf("dpi=%d SSH(%d) 与 API(%d) 默认宽度不一致", dpi, sshWide, apiW)
+			}
+			if apiNW := d.apiSidebarWidth(narrow, 0); apiNW != sshNarrow {
+				t.Fatalf("dpi=%d SSH(%d) 与 API(%d) 紧凑宽度不一致", dpi, sshNarrow, apiNW)
+			}
+			// 常量同源：SSH 默认/紧凑直接复用 sidebarDefault / sidebarCompact。
+			if uiV4SidebarSSH != sidebarDefault || uiV4SidebarSSHNarrow != sidebarCompact {
+				t.Fatalf("SSH 侧栏常量未复用统一值: %d/%d", uiV4SidebarSSH, uiV4SidebarSSHNarrow)
+			}
+		}
+	})
+
 	t.Run("EmptyHostCopy", func(t *testing.T) {
 		d := sshPolishWindow(t)
 		d.app.module = moduleSSH

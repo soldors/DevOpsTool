@@ -814,14 +814,16 @@ type sshLine struct {
 
 // sshHost 是主机清单项（D39/D40）。
 type sshHost struct {
-	id      string
-	name    string
-	host    string
-	port    string
-	user    string
-	credRef string
-	env     environment
-	live    bool // -live 真实主机（需信任/门禁）
+	id       string
+	name     string
+	host     string
+	port     string
+	user     string
+	credRef  string
+	authKind string // sshAuthPassword / sshAuthKey
+	keyPath  string // 私钥认证的本地路径（非秘密；口令在凭据存储）
+	env      environment
+	live     bool // -live 真实主机（需信任/门禁）
 }
 
 // sshSession 是一个独立终端会话（D39/D42）。
@@ -920,20 +922,21 @@ type sshState struct {
 
 // sshHostForm 是主机表单（D40）。
 type sshHostForm struct {
-	open     bool
-	authMode string // "password"（默认）| "key"
-	name     string
-	host     string
-	port     string
-	user     string
-	password string
-	keyPath  string
-	keyPass  string
-	credRef  string // 由密码/私钥字段派生，不再让用户手填
-	envProd  bool   // 仅兼容旧配置持久化，UI 不再展示
-	editing  string // 兼容旧输入路由
-	err      string
-	tested   string // 弹窗内「测试连接」反馈
+	open          bool
+	authMode      string // "password"（默认）| "key"
+	name          string
+	host          string
+	port          string
+	user          string
+	password      string
+	keyPath       string
+	keyPass       string
+	editingHostID string // 非空：编辑已有主机（而非新建）
+	credRef       string // 由密码/私钥字段派生，不再让用户手填
+	envProd       bool   // 仅兼容旧配置持久化，UI 不再展示
+	editing       string // 兼容旧输入路由
+	err           string
+	tested        string // 弹窗内「测试连接」反馈
 }
 
 // backward-compat accessors used by legacy paint paths.

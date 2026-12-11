@@ -116,3 +116,11 @@ func (d *nativeWindow) sshCharWidth(sess *sshSession) int32 {
 	// 等宽字体字符宽度约 0.6 倍字号；按 DPI 缩放。
 	return d.px((prefs.SSHSize*6 + 5) / 10)
 }
+
+// sshHostBadgeText 返回主机列表徽标文案：私钥认证 KEY，其余 SSH。
+func sshHostBadgeText(h sshHost) string {
+	if h.authKind == sshAuthKey {
+		return "KEY"
+	}
+	return "SSH"
+}

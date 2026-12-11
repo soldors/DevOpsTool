@@ -114,6 +114,8 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 		return d.apiContextItems()
 	case "api-context-blank":
 		return d.apiBlankContextItems()
+	case "ssh-host-context":
+		return d.sshHostContextItems()
 	case "api-move-target":
 		return d.apiMoveTargetItems()
 	case "api-folder-move-target":
@@ -418,6 +420,15 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	}
 	if kind == "api-context-blank" {
 		d.handleAPIBlankContextChoice(item.value)
+		return
+	}
+	if kind == "ssh-host-context" {
+		switch item.value {
+		case "edit":
+			d.openSSHHostEditForm(d.sshCtxHostID)
+		case "probe":
+			d.probeSSHHost(d.sshCtxHostID)
+		}
 		return
 	}
 	if kind == "api-tabs-all" {

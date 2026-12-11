@@ -24,6 +24,9 @@ const (
 	KindPassword Kind = "password" // {"password"}
 	KindUserPass Kind = "userpass" // {"username","password"}
 	KindAPIKey   Kind = "apikey"   // {"apiKey"}，G16 使用
+	// KindSSHKey 是 SSH 私钥认证：{"username","keyPath"} + 可选 {"passphrase"}。
+	// 口令与密码同等进入加密凭据存储，绝不写入普通主机配置/日志/审计。
+	KindSSHKey Kind = "sshkey"
 )
 
 // Entry 是一条凭据的持久化元数据；秘密本体加密存放于 blob。
@@ -44,6 +47,9 @@ func RequiredFields(kind Kind) []string {
 		return []string{"username", "password"}
 	case KindAPIKey: // KindAPIKey == "apikey"，同时覆盖出站风格名
 		return []string{"apiKey"}
+	case KindSSHKey:
+		// 口令可选：仅用户名与私钥路径为必需字段。
+		return []string{"username", "keyPath"}
 	}
 	return nil
 }
@@ -145,7 +151,7 @@ func (s *Store) Put(ref core.CredentialRef, kind Kind, fields map[string]string)
 		return core.NewError(core.ErrInvalid, "credentials.put", "凭据引用不能为空", nil)
 	}
 	switch kind {
-	case KindPassword, KindUserPass, KindAPIKey:
+	case KindPassword, KindUserPass, KindAPIKey, KindSSHKey:
 	default:
 		return core.NewError(core.ErrInvalid, "credentials.put", "凭据类型不受支持", nil)
 	}

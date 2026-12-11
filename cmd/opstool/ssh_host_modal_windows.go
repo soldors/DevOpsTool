@@ -142,12 +142,29 @@ func (d *nativeWindow) sshHostFieldShell(key string) wapi.RECT {
 	return box(ph(24)+labelW, top+ph(4), max(0, d.modal.width-ph(24)-labelW-ph(24)), ph(30))
 }
 
-// sshHostFieldTrailing 返回字段右侧图标预留宽度（密码/口令留眼睛图标位）。
+// sshHostFieldTrailing 返回字段右侧图标预留宽度（密码/口令留眼睛图标位，私钥路径留「浏览…」位）。
 func (d *nativeWindow) sshHostFieldTrailing(key string) int32 {
-	if key == "password" || key == "keyPass" {
+	switch key {
+	case "password", "keyPass":
 		return d.px(34)
+	case "keyPath":
+		return d.px(72)
 	}
 	return 0
+}
+
+// sshHostBrowseRect 返回「浏览…」按钮矩形（仅私钥路径行）。
+func (d *nativeWindow) sshHostBrowseRect() wapi.RECT {
+	if d.app.ssh.hostForm.authMode != sshAuthKey {
+		return wapi.RECT{}
+	}
+	shell := d.sshHostFieldShell("keyPath")
+	if shell.Right <= shell.Left {
+		return wapi.RECT{}
+	}
+	px := d.px
+	w := px(58)
+	return box(shell.Right-w-px(6), shell.Top+(shell.Bottom-shell.Top-px(24))/2, w, px(24))
 }
 
 // ---------- 原生 EDIT 生命周期 ----------
@@ -518,6 +535,13 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 			}
 			d.paintConnSegmented(dc, "sshAuth", l.segRects[key], []string{"密码", "私钥"}, sel, pal)
 		}
+		if key == "keyPath" {
+			// 私钥路径右侧「浏览…」：调 comdlg32 原生文件选择框。
+			if br := d.sshHostBrowseRect(); br.Right > br.Left {
+				d.drawAPIGhostButton(dc, br, "浏览…", apiGhostButtonStyle{hover: d.hoverIn(br)})
+				d.hits.addFocus(br, act("ssh-host-browse-key", "", 0), "选择私钥文件")
+			}
+		}
 	}
 	restoreClip(dc, save)
 
@@ -606,6 +630,10 @@ func (d *nativeWindow) sshHostModalClick(x, y int32) bool {
 	}
 	if r, ok := m.sshFooterBtns["save"]; ok && inside(r, x, y) {
 		d.sshHostModalSave()
+		return true
+	}
+	if br := d.sshHostBrowseRect(); br.Right > br.Left && inside(br, x, y) {
+		d.sshHostBrowseKey()
 		return true
 	}
 	if inside(m.sshEyeRect, x, y) {
@@ -743,16 +771,31 @@ func (d *nativeWindow) sshHostModalSave() {
 	if f.authMode == sshAuthKey {
 		keyPath := strings.TrimSpace(f.keyPath)
 		if keyPath == "" {
-			f.err = "请填写私钥路径或已有凭据引用"
+			f.err = "请选择私钥文件，或填写已有凭据引用（cred://ssh/…）"
 			d.invalidateSSHHostModal()
 			return
 		}
 		if strings.HasPrefix(keyPath, "cred://") {
+			// 旧引用保持向后兼容：直接复用既有凭据。
 			f.credRef = keyPath
 		} else {
-			f.err = "当前版本仅支持密码认证；私钥方式请填写已有凭据引用（cred://ssh/…）"
-			d.invalidateSSHHostModal()
-			return
+			// 真实私钥：路径进主机配置（非秘密），口令进加密凭据存储。
+			fields := map[string]string{
+				"username": strings.TrimSpace(f.user),
+				"keyPath":  keyPath,
+			}
+			if pass := f.keyPass; pass != "" {
+				fields["passphrase"] = pass
+			}
+			ref := core.CredentialRef(sshCredRefForHost(f.name))
+			if d.authProv != nil {
+				if err := d.authProv.Put(ref, credentials.KindSSHKey, fields); err != nil {
+					f.err = "保存私钥凭据失败：" + scrubAuthErr(err)
+					d.invalidateSSHHostModal()
+					return
+				}
+			}
+			f.credRef = string(ref)
 		}
 	} else {
 		if strings.TrimSpace(f.password) == "" {
@@ -774,7 +817,15 @@ func (d *nativeWindow) sshHostModalSave() {
 		f.credRef = string(ref)
 	}
 
-	// 复用既有连接流程（校验端口/用户名/重名 → 追加主机 → 落盘 → 建会话）
+	// 编辑已有主机：原地更新并落盘（不新增主机、不新建会话）；新建走既有连接流程。
+	if f.editingHostID != "" {
+		if d.sshHostUpdateExisting() {
+			d.closeModal()
+		} else {
+			d.invalidateSSHHostModal()
+		}
+		return
+	}
 	d.sshFormConnect()
 	if f.err != "" {
 		d.invalidateSSHHostModal()
@@ -800,4 +851,23 @@ func sshCredRefForHost(name string) string {
 		s = "default"
 	}
 	return "cred://ssh/" + s
+}
+
+// sshHostBrowseKey 打开文件选择框并把结果写回「私钥路径」字段。
+func (d *nativeWindow) sshHostBrowseKey() {
+	f := &d.app.ssh.hostForm
+	path, ok := pickSSHKeyFile(sshKeyInitialDir())
+	if !ok || path == "" {
+		return
+	}
+	f.keyPath = path
+	// 回填原生 EDIT 文本，保持焦点与后续提交一致。
+	m := &d.modal
+	for i, key := range m.sshFieldKeys {
+		if key == "keyPath" && i < len(m.sshEdits) && m.sshEdits[i] != 0 {
+			wapi.SendMessageW(m.sshEdits[i], 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(path))))
+			m.sshFocusedKey = "keyPath"
+		}
+	}
+	d.invalidateSSHHostModal()
 }

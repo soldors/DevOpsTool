@@ -130,7 +130,7 @@ func TestG81APILayoutAnchors(t *testing.T) {
 	}
 }
 
-// TestG81SSHLayoutAnchors SSH 页：侧栏 230，上下文 64。
+// TestG81SSHLayoutAnchors SSH 页：侧栏与 SQL/API 统一（sidebarDefault），上下文 64。
 func TestG81SSHLayoutAnchors(t *testing.T) {
 	d := makeAnchorWindow()
 	d.app.module = moduleSSH
@@ -140,10 +140,12 @@ func TestG81SSHLayoutAnchors(t *testing.T) {
 	if !approx(ch, 64) {
 		t.Errorf("SSH 页头高 %d，期望 64", ch)
 	}
-	// 直接断言侧栏常量（paintSSH 内部使用 px(230)）。
-	sw := int(d.unpx(d.px(230)))
-	if sw != 230 {
-		t.Errorf("SSH 侧栏 %d，期望 230", sw)
+	// 侧栏宽度与 SQL / API 统一：sidebarDefault（268 @96DPI）。
+	if got := int(d.unpx(d.sshSidebarWidth(v5WorkArea(1440, 900)))); got != sidebarDefault {
+		t.Errorf("SSH 侧栏 %d，期望 %d", got, sidebarDefault)
+	}
+	if got := int(d.unpx(d.sshSidebarWidth(v5WorkArea(800, 600)))); got != sidebarCompact {
+		t.Errorf("紧凑窗 SSH 侧栏 %d，期望 %d", got, sidebarCompact)
 	}
 }
 

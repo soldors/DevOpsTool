@@ -166,6 +166,7 @@ type nativeWindow struct {
 	apiCtxAnchor  wapi.RECT
 	apiCtxBlank   bool               // 右键目标为集合树空白区
 	sidebarFilter sidebarFilterState // API/SSH 侧栏筛选框的原生 EDIT 状态
+	sshCtxHostID  string             // SSH 主机行右键目标
 
 	gridDragSessionID  int
 	gridDragResult     *resultSnapshot
@@ -1127,6 +1128,9 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case 0x0204: // WM_RBUTTONDOWN
 		d.closeContextMenu()
 		if d.app.module == moduleAPI && d.openAPIContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
+			return 0
+		}
+		if d.openSSHHostContextMenu(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {
 			return 0
 		}
 		if d.onGridCellRightClick(int32(int16(lParam&0xFFFF)), int32(int16((lParam>>16)&0xFFFF))) {

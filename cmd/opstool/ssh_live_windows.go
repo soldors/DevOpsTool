@@ -577,13 +577,15 @@ func sshErrText(err error) string {
 
 // sshHostRecord 是真实主机持久化记录（不含秘密，只存凭据引用）。
 type sshHostRecord struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Host    string `json:"host"`
-	Port    string `json:"port"`
-	User    string `json:"user"`
-	CredRef string `json:"credRef"`
-	Env     string `json:"env"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Host     string `json:"host"`
+	Port     string `json:"port"`
+	User     string `json:"user"`
+	CredRef  string `json:"credRef"`
+	AuthKind string `json:"authKind,omitempty"` // password / key（旧档缺省按 password）
+	KeyPath  string `json:"keyPath,omitempty"`  // 私钥路径（非秘密；口令在凭据存储）
+	Env      string `json:"env"`
 }
 
 // loadLiveSSHHosts 从 data dir 的 ssh_hosts.json 恢复真实主机。
@@ -613,7 +615,7 @@ func (d *nativeWindow) loadLiveSSHHosts(dir string) {
 		}
 		d.app.ssh.hosts = append(d.app.ssh.hosts, sshHost{
 			id: r.ID, name: r.Name, host: r.Host, port: r.Port, user: r.User,
-			credRef: r.CredRef, env: parseEnv(r.Env), live: true,
+			credRef: r.CredRef, authKind: r.AuthKind, keyPath: r.KeyPath, env: parseEnv(r.Env), live: true,
 		})
 	}
 	d.app.ssh.sessions = nil
