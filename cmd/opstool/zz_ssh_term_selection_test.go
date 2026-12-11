@@ -70,8 +70,11 @@ func TestSSHTermClearScreen(t *testing.T) {
 		t.Fatalf("前置行数=%d", len(sess.lines))
 	}
 	sshTermApplyCSIEx(sess, "2", 'J')
-	if len(sess.lines) != 1 || sess.lines[0].value != "" {
-		t.Fatalf("清屏后=%+v", sess.lines)
+	// 网格语义：清屏后仍是 rows 行空网格（文本投影全为空）。
+	for r := 0; r < sess.grid.rows; r++ {
+		if got := sess.grid.rowText(r); got != "" {
+			t.Fatalf("清屏后第 %d 行残留 %q", r+1, got)
+		}
 	}
 	if sess.curRow != 0 || sess.curCol != 0 {
 		t.Fatalf("清屏后光标=(%d,%d)", sess.curRow, sess.curCol)

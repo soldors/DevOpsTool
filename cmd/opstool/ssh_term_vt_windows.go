@@ -132,6 +132,10 @@ func sshTermApplyCSIEx(sess *sshSession, params string, final byte) bool {
 	if sess == nil {
 		return false
 	}
+	if sess.grid != nil {
+		sshTermVTDispatch(sess, params, final)
+		return true
+	}
 	switch final {
 	case 'H', 'f': // 光标定位 ESC[row;colH（1-based）
 		p := sshTermCSIParams(params, 1)

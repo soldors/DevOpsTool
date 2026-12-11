@@ -1,0 +1,424 @@
+package main
+
+// ssh_term_vt2_windows.go · 网格驱动：写入、滚动历史、备用屏幕、完整 CSI/ESC 处理。
+//
+// 主屏滚动出的整行进入 scrollback（上限 5000）；备用屏幕（?1049/?47/?1047）只保存
+// 主屏快照，不累积历史，退出后主屏内容与光标完整还原。
+
+import (
+	"strconv"
+	"strings"
+)
+
+const sshTermScrollbackMax = 5000
+
+// sshTermGridInit 初始化会话网格（按当前 PTY 行列）。
+func sshTermGridInit(sess *sshSession) {
+	if sess == nil {
+		return
+	}
+	cols, rows := sess.cols, sess.rows
+	if cols <= 0 {
+		cols = 80
+	}
+	if rows <= 0 {
+		rows = 24
+	}
+	sess.sgr = termSGR{}
+	sess.grid = termGridNew(rows, cols, sess.sgr)
+	sess.mainGrid = sess.grid
+	sess.altGrid = nil
+	sess.scrollback = sess.scrollback[:0]
+	sess.scrollBack = 0
+	sess.cursorVisible = true
+}
+
+// sshTermGridResize 调整网格尺寸并保留内容。
+func sshTermGridResize(sess *sshSession, cols, rows int) {
+	if sess == nil || sess.grid == nil || cols <= 0 || rows <= 0 {
+		return
+	}
+	sess.grid.resize(rows, cols, sess.sgr)
+	if sess.mainGrid != nil && sess.mainGrid != sess.grid {
+		sess.mainGrid.resize(rows, cols, sess.sgr)
+	}
+	sshTermSyncLines(sess)
+}
+
+// sshTermGridFeed 把文本写入网格（处理 CR/LF/BS/TAB、自动换行、滚动与历史）。
+func sshTermGridFeed(sess *sshSession, text string) {
+	if sess == nil || sess.grid == nil || text == "" {
+		return
+	}
+	sshTermAdoptCursor(sess)
+	g := sess.grid
+	for _, r := range text {
+		switch r {
+		case '\n':
+			g.wrapNext = false
+			sshTermGridLineFeed(sess)
+		case '\r':
+			g.wrapNext = false
+			g.curCol = 0
+		case '\b':
+			g.wrapNext = false
+			if g.curCol > 0 {
+				g.curCol--
+			}
+		case '\t':
+			next := ((g.curCol / 8) + 1) * 8
+			for g.curCol < next && g.curCol < g.cols {
+				sshTermGridPut(sess, ' ')
+			}
+		default:
+			if r < 0x20 || r == 0x7f {
+				continue
+			}
+			sshTermGridPut(sess, r)
+		}
+	}
+	sess.curRow, sess.curCol = g.curRow, g.curCol
+	sshTermSyncLines(sess)
+}
+
+// sshTermGridPut 写入一个字符（含自动换行）。
+func sshTermGridPut(sess *sshSession, r rune) {
+	g := sess.grid
+	w := max(1, sshTermRuneWidth(r))
+	if g.wrapNext {
+		g.curCol = 0
+		g.wrapNext = false
+		sshTermGridLineFeed(sess)
+	}
+	if g.curCol+w > g.cols {
+		g.curCol = 0
+		sshTermGridLineFeed(sess)
+	}
+	next := g.putRune(g.curRow, g.curCol, r, w, sess.sgr)
+	if next <= 0 {
+		return
+	}
+	g.curCol = next
+	if g.curCol >= g.cols {
+		g.curCol = g.cols - 1
+		g.wrapNext = true
+	}
+}
+
+// sshTermGridLineFeed 换行；在滚动区底部时触发滚动并把整行推入历史。
+func sshTermGridLineFeed(sess *sshSession) {
+	g := sess.grid
+	g.wrapNext = false
+	if g.curRow == g.bottom && g.bottom == g.rows-1 {
+		sshTermCaptureScrollLine(sess, 0)
+	}
+	if g.curRow == g.bottom {
+		g.scrollUp(1, sess.sgr)
+	} else if g.curRow < g.rows-1 {
+		g.curRow++
+	}
+	g.curCol = 0
+}
+
+// sshTermCaptureScrollLine 把滚动区顶行推入历史（仅主屏）。
+func sshTermCaptureScrollLine(sess *sshSession, row int) {
+	if sess == nil || sess.grid == nil || sess.grid != sess.mainGrid {
+		return
+	}
+	text := sess.grid.rowText(sess.grid.top)
+	if strings.TrimSpace(text) == "" && len(sess.scrollback) == 0 {
+		return
+	}
+	sess.scrollback = append(sess.scrollback, text)
+	if len(sess.scrollback) > sshTermScrollbackMax {
+		trim := len(sess.scrollback) - sshTermScrollbackMax
+		sess.scrollback = append([]string(nil), sess.scrollback[trim:]...)
+	}
+}
+
+// sshTermVTDispatch 处理 CSI 序列（含私有模式）。
+func sshTermVTDispatch(sess *sshSession, params string, final byte) {
+	if sess == nil || sess.grid == nil {
+		return
+	}
+	sshTermAdoptCursor(sess)
+	g := sess.grid
+	if strings.HasPrefix(params, "?") {
+		sshTermPrivateMode(sess, strings.TrimPrefix(params, "?"), final)
+		return
+	}
+	nums := sshTermCSIParams(params, 1)
+	first := nums[0]
+	switch final {
+	case 'm':
+		sess.sgr = termApplySGR(sess.sgr, params)
+	case 'H', 'f':
+		row, col := 1, 1
+		if len(nums) > 0 {
+			row = max(1, nums[0])
+		}
+		if len(nums) > 1 {
+			col = max(1, nums[1])
+		}
+		g.curRow = min(row-1, g.rows-1)
+		g.curCol = min(col-1, g.cols-1)
+		g.wrapNext = false
+	case 'G':
+		g.curCol = min(max(0, first-1), g.cols-1)
+		g.wrapNext = false
+	case 'd':
+		g.curRow = min(max(0, first-1), g.rows-1)
+		g.wrapNext = false
+	case 'A':
+		g.curRow = max(g.top, g.curRow-max(1, first))
+	case 'B':
+		g.curRow = min(g.bottom, g.curRow+max(1, first))
+	case 'C':
+		g.curCol = min(g.cols-1, g.curCol+max(1, first))
+	case 'D':
+		g.curCol = max(0, g.curCol-max(1, first))
+	case 'J':
+		sshTermEraseDisplay(sess, sshTermCSIParams(params, 0)[0])
+	case 'K':
+		sshTermEraseLine(sess, sshTermCSIParams(params, 0)[0])
+	case 'L':
+		g.insertLines(max(1, first), sess.sgr)
+	case 'M':
+		g.deleteLines(max(1, first), sess.sgr)
+	case '@':
+		g.insertChars(max(1, first), sess.sgr)
+	case 'P':
+		g.deleteChars(max(1, first), sess.sgr)
+	case 'X':
+		g.eraseChars(max(1, first), sess.sgr)
+	case 'S':
+		g.scrollUp(max(1, first), sess.sgr)
+	case 'T':
+		g.scrollDown(max(1, first), sess.sgr)
+	case 'r': // DECSTBM
+		top, bot := 1, g.rows
+		if len(nums) > 0 && nums[0] > 0 {
+			top = nums[0]
+		}
+		if len(nums) > 1 && nums[1] > 0 {
+			bot = nums[1]
+		}
+		if top < 1 {
+			top = 1
+		}
+		if bot > g.rows {
+			bot = g.rows
+		}
+		if bot-top >= 1 {
+			g.top, g.bottom = top-1, bot-1
+			g.curRow, g.curCol = 0, 0
+			g.wrapNext = false
+		}
+	case 's': // 保存光标
+		g.saved = termGridCursor{row: g.curRow, col: g.curCol, valid: true, attr: sess.sgr}
+	case 'u': // 恢复光标
+		if g.saved.valid {
+			g.curRow = min(g.saved.row, g.rows-1)
+			g.curCol = min(g.saved.col, g.cols-1)
+			sess.sgr = g.saved.attr
+		}
+	case 'h', 'l', 'n', 'c', 't', 'q': // 其它：忽略
+	}
+	sess.curRow, sess.curCol = g.curRow, g.curCol
+	sshTermSyncLines(sess)
+}
+
+// sshTermEraseDisplay 处理 ESC[nJ（BCE：用当前背景色填充）。
+func sshTermEraseDisplay(sess *sshSession, n int) {
+	g := sess.grid
+	switch n {
+	case 2, 3:
+		g.clearAll(sess.sgr)
+	case 0:
+		g.clearRow(g.curRow, g.curCol, g.cols, sess.sgr)
+		for r := g.curRow + 1; r < g.rows; r++ {
+			g.clearRow(r, 0, g.cols, sess.sgr)
+		}
+	case 1:
+		for r := 0; r < g.curRow; r++ {
+			g.clearRow(r, 0, g.cols, sess.sgr)
+		}
+		g.clearRow(g.curRow, 0, g.curCol+1, sess.sgr)
+	}
+}
+
+// sshTermEraseLine 处理 ESC[nK（BCE）。
+func sshTermEraseLine(sess *sshSession, n int) {
+	g := sess.grid
+	switch n {
+	case 1:
+		g.clearRow(g.curRow, 0, g.curCol+1, sess.sgr)
+	case 2:
+		g.clearRow(g.curRow, 0, g.cols, sess.sgr)
+	default:
+		g.clearRow(g.curRow, g.curCol, g.cols, sess.sgr)
+	}
+}
+
+// sshTermESCDispatch 处理 ESC <单字节>（ESC D/M/E/7/8）。
+func sshTermESCDispatch(sess *sshSession, ch byte) {
+	if sess == nil || sess.grid == nil {
+		return
+	}
+	g := sess.grid
+	switch ch {
+	case 'D': // Index：下移，必要时滚动
+		if g.curRow == g.bottom {
+			sshTermCaptureScrollLine(sess, 0)
+			g.scrollUp(1, sess.sgr)
+		} else if g.curRow < g.rows-1 {
+			g.curRow++
+		}
+	case 'M': // Reverse Index：上移，必要时向下滚动
+		if g.curRow == g.top {
+			g.scrollDown(1, sess.sgr)
+		} else if g.curRow > 0 {
+			g.curRow--
+		}
+	case 'E': // Next Line
+		g.curCol = 0
+		if g.curRow == g.bottom {
+			sshTermCaptureScrollLine(sess, 0)
+			g.scrollUp(1, sess.sgr)
+		} else if g.curRow < g.rows-1 {
+			g.curRow++
+		}
+	case '7':
+		g.saved = termGridCursor{row: g.curRow, col: g.curCol, valid: true, attr: sess.sgr}
+	case '8':
+		if g.saved.valid {
+			g.curRow = min(g.saved.row, g.rows-1)
+			g.curCol = min(g.saved.col, g.cols-1)
+			sess.sgr = g.saved.attr
+		}
+	}
+	sess.curRow, sess.curCol = g.curRow, g.curCol
+	sshTermSyncLines(sess)
+}
+
+// sshTermPrivateMode 处理私有模式（?1049/?47/?1047 备用屏幕、?25 光标、鼠标上报）。
+func sshTermPrivateMode(sess *sshSession, params string, final byte) {
+	if sess == nil || sess.grid == nil {
+		return
+	}
+	set := final == 'h'
+	for _, p := range strings.Split(params, ";") {
+		n, err := strconv.Atoi(strings.TrimSpace(p))
+		if err != nil {
+			continue
+		}
+		switch n {
+		case 1049, 47, 1047:
+			if set {
+				sshTermEnterAltScreen(sess)
+			} else {
+				sshTermLeaveAltScreen(sess)
+			}
+		case 25:
+			sess.cursorVisible = set
+		case 1000:
+			sess.mouseClick = set
+		case 1002:
+			sess.mouseDrag = set
+		case 1006:
+			sess.mouseSGR = set
+		case 2004:
+			// Bracketed paste：已由解析层吞掉，无副作用。
+		}
+	}
+	sshTermSyncLines(sess)
+}
+
+// sshTermEnterAltScreen 保存主屏并切到清空的备用屏。
+func sshTermEnterAltScreen(sess *sshSession) {
+	if sess == nil || sess.grid == nil || sess.grid != sess.mainGrid || sess.altGrid != nil {
+		return
+	}
+	sess.mainGrid = sess.grid.snapshot()
+	alt := termGridNew(sess.grid.rows, sess.grid.cols, sess.sgr)
+	alt.top, alt.bottom = 0, alt.rows-1
+	sess.altGrid = alt
+	sess.grid = alt
+	sess.scrollBack = 0
+	sshTermSyncLines(sess)
+}
+
+// sshTermLeaveAltScreen 销毁备用屏并完整恢复主屏（内容、光标、滚动区）。
+func sshTermLeaveAltScreen(sess *sshSession) {
+	if sess == nil || sess.grid == nil || sess.altGrid == nil {
+		return
+	}
+	sess.grid = sess.mainGrid
+	sess.altGrid = nil
+	sess.curRow, sess.curCol = sess.grid.curRow, sess.grid.curCol
+	sshTermSyncLines(sess)
+}
+
+// sshTermSyncLines 把网格（含历史尾部）投影为 sess.lines，供既有文本断言与输入栏使用。
+func sshTermSyncLines(sess *sshSession) {
+	if sess == nil || sess.grid == nil {
+		return
+	}
+	out := make([]sshLine, 0, len(sess.scrollback)+sess.grid.rows)
+	for _, text := range sess.scrollback {
+		out = append(out, sshLine{text, ""})
+	}
+	for r := 0; r < sess.grid.rows; r++ {
+		out = append(out, sshLine{sess.grid.rowText(r), ""})
+	}
+	if len(out) > sshTermScrollbackMax+sess.grid.rows {
+		out = out[len(out)-(sshTermScrollbackMax+sess.grid.rows):]
+	}
+	sess.lines = out
+}
+
+// sshTermViewRows 返回考虑滚动偏移后的可视行（网格行，可能含历史）。
+func sshTermViewRows(sess *sshSession) ([]termCellRow, int) {
+	if sess == nil || sess.grid == nil {
+		return nil, 0
+	}
+	g := sess.grid
+	total := len(sess.scrollback) + g.rows
+	offset := min(max(0, sess.scrollBack), total-g.rows)
+	start := total - g.rows - offset
+	rows := make([]termCellRow, 0, g.rows)
+	for i := 0; i < g.rows; i++ {
+		abs := start + i
+		if abs < len(sess.scrollback) {
+			rows = append(rows, termCellRow{text: sess.scrollback[abs], history: true})
+			continue
+		}
+		gr := abs - len(sess.scrollback)
+		if gr < 0 || gr >= g.rows {
+			rows = append(rows, termCellRow{})
+			continue
+		}
+		rows = append(rows, termCellRow{cells: g.cells[gr], row: gr})
+	}
+	return rows, offset
+}
+
+// termCellRow 是可视行：历史行为纯文本，网格行为带颜色单元格。
+type termCellRow struct {
+	text    string
+	cells   []termCell
+	row     int
+	history bool
+}
+
+// sshTermAdoptCursor 兼容旧调用：外部直接写 sess.curRow/curCol 时采纳到网格。
+func sshTermAdoptCursor(sess *sshSession) {
+	if sess == nil || sess.grid == nil {
+		return
+	}
+	g := sess.grid
+	if sess.curRow != g.curRow || sess.curCol != g.curCol {
+		g.curRow = min(max(0, sess.curRow), g.rows-1)
+		g.curCol = min(max(0, sess.curCol), g.cols-1)
+	}
+}

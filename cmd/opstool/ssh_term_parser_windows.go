@@ -1,7 +1,5 @@
 package main
 
-import "strings"
-
 // ssh_term_parser_windows.go · 终端输出 VT100/ANSI 流式解析。
 //
 // 旧实现 `sanitizeTerminalOutput` 逐字符丢弃控制字符，但 ESC 被丢掉后 CSI 的
@@ -38,6 +36,11 @@ func (p *sshTermParser) feed(s string) string {
 // feedCSI 同 feed，并把「原地生效」的 CSI（如 ESC[K、光标移动）回调给调用方。
 // 私有模式（参数含 '?'，如 ?2004h）一律不回调，只吞掉。
 func (p *sshTermParser) feedCSI(s string, onCSI func(params string, final byte)) string {
+	return p.feedVT(s, onCSI, nil)
+}
+
+// feedVT 在 feedCSI 基础上增加 ESC 单字节回调（ESC D/M/E/7/8）。
+func (p *sshTermParser) feedVT(s string, onCSI func(params string, final byte), onESC func(ch byte)) string {
 	var b []rune
 	var params []rune
 	for _, r := range s {
@@ -64,7 +67,10 @@ func (p *sshTermParser) feedCSI(s string, onCSI func(params string, final byte))
 			case 'P', '^', '_':
 				p.state = termDCS
 			default:
-				// ESC + 单字节（含 ESC ( B 字符集选择等）整体丢弃。
+				// ESC + 单字节：D/M/E/7/8 交由此回调处理，其余（字符集选择等）丢弃。
+				if onESC != nil {
+					onESC(byte(r))
+				}
 				p.state = termGround
 			}
 		case termCSI:
@@ -76,7 +82,7 @@ func (p *sshTermParser) feedCSI(s string, onCSI func(params string, final byte))
 				params = append(params, r)
 			case r >= 0x20 && r <= 0x2f: // 中间字节
 			case r >= 0x40 && r <= 0x7e: // 终结字节
-				if onCSI != nil && !strings.ContainsRune(string(params), '?') {
+				if onCSI != nil {
 					onCSI(string(params), byte(r))
 				}
 				params = params[:0]

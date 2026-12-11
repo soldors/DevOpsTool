@@ -254,6 +254,7 @@ func (d *nativeWindow) newSSHSession(hostID string) {
 	if d.sshLive != nil {
 		sess.sftpPath = "."
 	}
+	sshTermGridInit(sess)
 	s.sessions = append(s.sessions, sess)
 	s.active = len(s.sessions) - 1
 	d.invalidate()

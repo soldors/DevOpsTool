@@ -848,7 +848,19 @@ type sshSession struct {
 	connectCancel  context.CancelFunc
 	terminalTail   []byte
 	termParser     sshTermParser // ANSI/CSI/OSC 状态机的跨包状态
-	curRow, curCol int           // 终端光标（行/列，原地回显用）
+	curRow, curCol int           // 终端光标（行/列，网格镜像）
+	// 2D 网格与真终端能力（见 ssh_term_grid_windows.go / ssh_term_vt2_windows.go）。
+	grid           *termGrid // 活动网格（主屏或备用屏）
+	mainGrid       *termGrid // 主屏网格（备用屏期间保存快照）
+	altGrid        *termGrid // 备用屏网格（非 nil 表示处于备用屏）
+	sgr            termSGR   // 当前 SGR 状态
+	scrollback     []string  // 主屏滚动历史（文本）
+	scrollBack     int       // 历史回看偏移
+	cursorVisible  bool      // ?25h/l
+	mouseClick     bool      // ?1000h/l
+	mouseDrag      bool      // ?1002h/l
+	mouseSGR       bool      // ?1006h/l
+	mouseReporting bool      // 正在向远端上报鼠标（拖动中）
 	// 自动重连（SSHAutoReconnect）状态：仅意外断开时使用。
 	autoReconnectTries  int
 	autoReconnectCancel context.CancelFunc
@@ -895,13 +907,15 @@ type hostKeyPrompt struct {
 }
 
 type sshState struct {
-	hosts    []sshHost
-	sessions []*sshSession
-	active   int
-	nextID   int
-	hostForm sshHostForm // 新建/编辑主机表单
-	prompt   hostKeyPrompt
-	liveMode bool
+	// 终端鼠标上报（拖动中标记；模式位在会话上）。
+	mouseReporting bool
+	hosts          []sshHost
+	sessions       []*sshSession
+	active         int
+	nextID         int
+	hostForm       sshHostForm // 新建/编辑主机表单
+	prompt         hostKeyPrompt
+	liveMode       bool
 	// 阶段二·2：主机侧栏与 SFTP 面板宽度（0=默认；拖动/DPI 记忆）。
 	sideW int32
 	sftpW int32

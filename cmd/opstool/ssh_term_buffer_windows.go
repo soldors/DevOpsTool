@@ -16,6 +16,16 @@ func sshTermFeed(sess *sshSession, text string) {
 	if sess == nil || text == "" {
 		return
 	}
+	// 有网格时以网格为真源（颜色/宽字符/滚动区/备用屏），并同步文本投影。
+	if sess.grid != nil {
+		// 兼容：外部直接写 sess.curRow/curCol 时先把光标同步进网格。
+		if sess.curRow != sess.grid.curRow || sess.curCol != sess.grid.curCol {
+			sess.grid.curRow = min(max(0, sess.curRow), sess.grid.rows-1)
+			sess.grid.curCol = min(max(0, sess.curCol), sess.grid.cols-1)
+		}
+		sshTermGridFeed(sess, text)
+		return
+	}
 	for _, r := range text {
 		switch r {
 		case '\n':
@@ -67,6 +77,10 @@ func sshTermPutRune(sess *sshSession, r rune) {
 // 返回 true 表示已消费（其余 CSI 已在解析阶段被吞掉）。
 func sshTermApplyCSI(sess *sshSession, params string, final byte) {
 	if sess == nil {
+		return
+	}
+	if sess.grid != nil {
+		sshTermVTDispatch(sess, params, final)
 		return
 	}
 	if sshTermApplyCSIEx(sess, params, final) {
@@ -191,7 +205,13 @@ func sshTermPrintableBytes(r rune) []byte {
 
 // sshTermRowText 返回某行文本（越界返回空串）。
 func sshTermRowText(sess *sshSession, row int) string {
-	if sess == nil || row < 0 || row >= len(sess.lines) {
+	if sess == nil {
+		return ""
+	}
+	if sess.grid != nil {
+		return sess.grid.rowText(row)
+	}
+	if row < 0 || row >= len(sess.lines) {
 		return ""
 	}
 	return sshTermRenderRow([]rune(sess.lines[row].value))
@@ -199,7 +219,13 @@ func sshTermRowText(sess *sshSession, row int) string {
 
 // sshTermTailText 返回最后一行以 prefix 开头的完整文本（供测试断言回显连贯性）。
 func sshTermLastLine(sess *sshSession) string {
-	if sess == nil || len(sess.lines) == 0 {
+	if sess == nil {
+		return ""
+	}
+	if sess.grid != nil {
+		return sess.grid.rowText(sess.grid.curRow)
+	}
+	if len(sess.lines) == 0 {
 		return ""
 	}
 	return sshTermRenderRow([]rune(sess.lines[len(sess.lines)-1].value))

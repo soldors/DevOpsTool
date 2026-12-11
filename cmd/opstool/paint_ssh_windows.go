@@ -561,6 +561,13 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	d.app.ssh.termView = box(r.Left+px(8), termTop, r.Right-r.Left-px(16), termBottom-termTop)
 	d.hits.addFocus(d.app.ssh.termView, act("ssh-term-focus", "", 0), "终端（点击后直接输入）")
 
+	// 2D 网格渲染：ANSI 颜色/属性 + Run 批量绘制 + 光标（备用屏/滚动区同源）。
+	if sess.grid != nil {
+		d.paintTermGridArea(dc, sess, textX, termTop, lineH, charW, cols, rows, c, font)
+		d.paintTerminalInputBar(dc, r, sess, font, c)
+		return
+	}
+
 	// 软换行后的可视行（不省略号截断；长行按列折行完整展示）。
 	var vis []sshLine
 	for _, ln := range sess.lines {
@@ -596,7 +603,13 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 			d.app.ssh.termCaret = box(cx, cy+px(2), max(px(2), charW), lineH-px(4))
 		}
 	}
+	// 无网格（演示/测试会话）同样绘制底部输入栏，动作与焦点保持一致。
+	d.paintTerminalInputBar(dc, r, sess, font, c)
+}
 
+// paintTerminalInputBar 绘制底部辅助命令输入栏（原生 EDIT 外壳 + 聚焦提示）。
+func (d *nativeWindow) paintTerminalInputBar(dc uintptr, r wapi.RECT, sess *sshSession, font uintptr, c colorToken) {
+	p, px := d.painter, d.px
 	// 底部辅助输入栏（真实原生 EDIT，见 ssh_input_bar_windows.go）。
 	inR := box(r.Left+px(12), r.Bottom-px(38), r.Right-r.Left-px(24), px(28))
 	host := d.sshHostByID(sess.hostID)
