@@ -360,6 +360,7 @@ func uiGateWindow(dpi int32, dark bool) *nativeWindow {
 	app := newAppState()
 	app.theme = newTheme(dark)
 	app.sessions = nil
+	app.tracer.enabled = true
 	d := &nativeWindow{app: app, dpi: dpi, painter: newNativePainter(dpi, app.theme), explorerV4: true}
 	d.paintHover = &d.windowHover
 	return d
@@ -476,6 +477,11 @@ func testUIGateSDF(t *testing.T) {
 func testUIGateHandles(t *testing.T) {
 	d := uiGateWindow(96, false)
 	defer d.painter.release()
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	defer d.releaseEditBrush()
+	defer d.closeMenuPopup()
+	defer d.closeModal()
 	client := box(0, 0, 1280, 800)
 	buf := testOffscreenSurface(t, client.Right)
 	cycle := func() {
@@ -484,7 +490,28 @@ func testUIGateHandles(t *testing.T) {
 			for _, m := range moduleOrder {
 				d.app.module = m
 				d.paintFrame(buf.dc, client, false)
+				switch m {
+				case moduleSQL:
+					d.openBlankExplorerMenu(&session{}, 40, 80)
+					if !d.explorerMenu.open || d.explorerMenuHwnd == 0 {
+						t.Fatal("context menu failed to open")
+					}
+					d.closeMenuPopup()
+					if d.explorerMenu.open || d.explorerMenuHwnd != 0 {
+						t.Fatal("context menu failed to close")
+					}
+				case moduleSSH:
+					d.openSSHHostForm()
+					if !d.modal.open || d.modal.hwnd == 0 || d.modal.kind != modalSSHHost {
+						t.Fatal("SSH host modal failed to open")
+					}
+					d.closeModal()
+					if d.modal.open || d.modal.hwnd != 0 || d.app.ssh.hostForm.open {
+						t.Fatal("SSH host modal failed to close")
+					}
+				}
 			}
+			pumpMessages()
 		}
 		flushIconGDI.Call()
 	}

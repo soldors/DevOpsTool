@@ -658,6 +658,14 @@ func (d *nativeWindow) tracerSnapshotDirOrDefault() string {
 	return "tracer"
 }
 
+func (d *nativeWindow) enterTracer() {
+	if !d.app.tracer.enabled {
+		d.app.tracer.enabled = true
+		d.app.tracer.hostSel = 0
+	}
+	d.tracerReloadRecords()
+}
+
 // tracerReloadRecords 重新扫描快照目录。
 func (d *nativeWindow) tracerReloadRecords() {
 	d.app.tracer.records = tracer.ListSnapshots(d.tracerSnapshotDirOrDefault())

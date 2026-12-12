@@ -2388,11 +2388,7 @@ func (d *nativeWindow) switchModule(m module) {
 	d.app.module = m
 	// 进入追踪模块：切换到新工作台（首次进入启用并载入快照列表）。
 	if m == moduleTrace {
-		if !d.app.tracer.enabled {
-			d.app.tracer.enabled = true
-			d.app.tracer.hostSel = 0
-		}
-		d.tracerReloadRecords()
+		d.enterTracer()
 	}
 	// 切模块立即隐藏另一模块侧栏的原生筛选框，避免穿透残留。
 	d.hideSidebarFilterEdits()

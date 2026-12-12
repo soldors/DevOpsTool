@@ -316,6 +316,9 @@ func runNative(opts startOptions) error {
 	}
 	if m, ok := moduleFromKey(opts.module); ok {
 		d.app.module = m
+		if m == moduleTrace {
+			d.enterTracer()
+		}
 	}
 	d.app.inspector = opts.inspector
 	d.app.api.detailsOpen = opts.inspector && d.app.module == moduleAPI
