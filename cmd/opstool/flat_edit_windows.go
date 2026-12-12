@@ -111,6 +111,9 @@ func (d *nativeWindow) createFlatEditControl(parent uintptr, style xcc.WS_, kind
 		return 0
 	}
 	d.applyFlatEditFont(edit, kind)
+	if style&editPassword != 0 {
+		setEditPasswordVisible(edit, false)
+	}
 	flatEdits.Store(edit, flatEditState{owner: d})
 	if ok, _, _ := editSubclass.Call(edit, flatEditCallback, 301, uintptr(style&editMultiline)); ok == 0 {
 		flatEdits.Delete(edit)
@@ -118,6 +121,15 @@ func (d *nativeWindow) createFlatEditControl(parent uintptr, style xcc.WS_, kind
 		return 0
 	}
 	return edit
+}
+
+func setEditPasswordVisible(edit uintptr, visible bool) {
+	mask := uintptr(editPasswordMaskChar)
+	if visible {
+		mask = 0
+	}
+	wapi.SendMessageW(edit, 0x00CC, mask, 0) // EM_SETPASSWORDCHAR
+	invalidate(edit)
 }
 
 func setEditCue(hwnd uintptr, cue string) {

@@ -702,7 +702,7 @@ func (d *nativeWindow) dispatchPopup(a action) {
 			connSelectDriver(cd, a.a)
 			cd.driverOpen, cd.driverHover = false, -1
 			d.resetConnCaret()
-			d.resizeConnDialog()
+			d.connRebuildForDriverChange()
 		}
 	case "conn-oracle-mode":
 		if cd != nil && !cd.saving {

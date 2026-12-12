@@ -265,9 +265,6 @@ func (d *nativeWindow) sshHostCreateEdit(key, initial string, password bool) uin
 	if edit == 0 {
 		return 0
 	}
-	if password {
-		wapi.SendMessageW(edit, 0x00CC, editPasswordMaskChar, 0)
-	}
 	wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(initial))))
 	editSubclass.Call(edit, syscall.NewCallback(sshHostEditSubclass), 78, d.modal.hwnd)
 	return edit
@@ -354,12 +351,7 @@ func (d *nativeWindow) sshHostApplyPasswordMask() {
 		if i >= len(d.modal.sshEdits) || d.modal.sshEdits[i] == 0 {
 			continue
 		}
-		em := uintptr(editPasswordMaskChar)
-		if d.modal.sshPwVisible {
-			em = 0
-		}
-		wapi.SendMessageW(d.modal.sshEdits[i], 0x00CC, em, 0) // EM_SETPASSWORDCHAR
-		invalidate(d.modal.sshEdits[i])
+		setEditPasswordVisible(d.modal.sshEdits[i], d.modal.sshPwVisible)
 	}
 }
 
@@ -581,7 +573,7 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 	saveR := box(r.Right-px(24)-px(104), btnY, px(104), px(32))
 	cancelR := box(saveR.Left-px(8)-px(80), btnY, px(80), px(32))
 	testR := box(px(24), btnY, px(96), px(32))
-	m.sshFeedbackRect = wapi.RECT{Left: testR.Right + px(10), Right: cancelR.Left - px(10), Top: testR.Top, Bottom: testR.Bottom}
+	m.sshFeedbackRect = d.connectionFeedbackRect(testR, cancelR)
 	text, ink := f.tested, pal.Green
 	if f.err != "" {
 		text, ink = f.err, pal.RedHard

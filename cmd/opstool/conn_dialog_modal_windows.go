@@ -49,15 +49,9 @@ func (d *nativeWindow) showConnDialog(cd *connDialogState) {
 
 func (d *nativeWindow) connModalWidth() int32 { return d.px(560) }
 
-// connModalDesiredHeight 计算表单理想高度（header + body + footer）。
-func (d *nativeWindow) connModalDesiredHeight(cd *connDialogState) int32 {
-	ph := func(n int32) int32 { return d.px(n) }
-	header := ph(64)
-	rowH := ph(38)
-	rows := int32(len(connModalRows(cd)))
-	body := rows*rowH + ph(12)
-	footer := ph(72)
-	return header + body + footer
+// 所有驱动共用九行视口。Oracle 的附加设置随表单滚动。
+func (d *nativeWindow) connModalDesiredHeight() int32 {
+	return d.px(64) + 9*d.px(38) + 2*d.px(8) + d.px(72)
 }
 
 // connModalRows 返回渲染行（含驱动分段、只读段、TLS段、Oracle 两段）。
@@ -90,7 +84,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 		return
 	}
 	width := d.connModalWidth()
-	desired := d.connModalDesiredHeight(cd)
+	desired := d.connModalDesiredHeight()
 	maxH := int32(float64(ch) * 0.85)
 	height := desired
 	if height > maxH && maxH > 0 {
@@ -162,38 +156,6 @@ func (d *nativeWindow) paintModalBackdrop(backdrop uintptr, cardLocal wapi.RECT,
 		settingsUpdateULW.Call(backdrop, 0, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&size)),
 			buf.mem, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 0x00000002)
 	}
-}
-
-// resizeConnDialog 重新计算高度、居中与遮罩投影（切驱动后调用）。
-func (d *nativeWindow) resizeConnDialog() {
-	if d == nil || d.modal.kind != modalConn || d.modal.hwnd == 0 || d.modal.conn == nil {
-		return
-	}
-	var client wapi.RECT
-	wapi.GetClientRect(d.hwnd, &client)
-	var origin wapi.POINT
-	wapi.ClientToScreen(d.hwnd, &origin)
-	cw, ch := client.Right, client.Bottom
-	if cw <= 0 || ch <= 0 {
-		return
-	}
-	width := d.connModalWidth()
-	desired := d.connModalDesiredHeight(d.modal.conn)
-	maxH := int32(float64(ch) * 0.85)
-	height := desired
-	if height > maxH && maxH > 0 {
-		height = maxH
-	}
-	cardLocal := box((cw-width)/2, (ch-height)/2, width, height)
-	x, y := origin.X+cardLocal.Left, origin.Y+cardLocal.Top
-	d.modal.width, d.modal.height = width, height
-	wapi.MoveWindow(d.modal.hwnd, x, y, width, height, true)
-	applyPopupRegion(d.modal.hwnd, width, height, d.px(10))
-	if d.modal.backdrop != 0 {
-		d.paintModalBackdrop(d.modal.backdrop, cardLocal, cw, ch)
-	}
-	d.connRelayoutModalEdits()
-	invalidate(d.modal.hwnd)
 }
 
 // ---------- 原生 EDIT 生命周期 ----------
@@ -449,12 +411,10 @@ func (d *nativeWindow) connModalClick(x, y int32) bool {
 	if rects, ok := m.connSegRects["driver"]; ok {
 		for i, r := range rects {
 			if inside(r, x, y) && i < len(connDriverOptions) {
-				// 顺序很重要：先把用户当前输入同步回状态（否则重建时又用旧端口覆盖），
-				// 再切换驱动，然后把新默认端口显式写回端口 EDIT。
 				d.connCommitEditsToState()
+				d.cancelLiveConnTest()
 				connSelectDriver(cd, connDriverOptions[i].Label)
 				d.connRebuildForDriverChange()
-				d.connSetPortText(cd.port)
 				return true
 			}
 		}
@@ -544,15 +504,23 @@ func (d *nativeWindow) connSurfaceClose() {
 	d.closePopup()
 }
 
-// connRebuildForDriverChange 换驱动后重建 EDIT 集合并重算高度。
-// 注意：调用方必须已把用户输入提交到状态（本函数不再二次提交，
-// 否则刚算好的新默认端口会被旧 EDIT 文本覆盖）。
+// 四种驱动的原生字段相同，只有分段选项、默认端口和数据库提示发生变化。
 func (d *nativeWindow) connRebuildForDriverChange() {
-	d.connDestroyModalEdits()
-	d.connBuildModalControls()
-	d.resizeConnDialog()
+	m := &d.modal
+	if m.kind != modalConn || m.conn == nil {
+		return
+	}
+	clear(m.connSegRects)
+	if m.connPwVisible {
+		m.connPwVisible = false
+		d.connApplyPasswordMask()
+	}
+	d.connSetPortText(m.conn.port)
+	d.connRefreshDatabaseRow()
 	d.connRelayoutModalEdits()
-	d.connShowModalEdits()
+	if m.hwnd != 0 {
+		invalidatePopup(m.hwnd, nil)
+	}
 }
 
 // connSetPortText 把端口值写入端口 EDIT（驱动切换后同步默认端口）。
@@ -581,6 +549,7 @@ func (d *nativeWindow) connModalTest() {
 	}
 	if cd.live {
 		d.testLiveConnection(cd)
+		invalidatePopup(d.modal.hwnd, nil)
 		return
 	}
 	// 演示模式：同步给一句反馈。
@@ -632,12 +601,7 @@ func (d *nativeWindow) connApplyPasswordMask() {
 		if k != "password" || i >= len(d.modal.connEdits) || d.modal.connEdits[i] == 0 {
 			continue
 		}
-		em := uintptr(0x0080) // ES_PASSWORD
-		if d.modal.connPwVisible {
-			em = 0
-		}
-		wapi.SendMessageW(d.modal.connEdits[i], 0x00CC, em, 0) // EM_SETPASSWORDCHAR
-		invalidate(d.modal.connEdits[i])
+		setEditPasswordVisible(d.modal.connEdits[i], d.modal.connPwVisible)
 	}
 }
 
@@ -844,26 +808,14 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	// 密码显隐眼睛（落在 password 行，仅当可见）
 	d.paintConnEye(dc, pal, px)
 
-	// 状态条
 	footerTop := m.height - m.connFooterH
-	statusH := px(28)
-	if cd.tested != "" {
-		sc := pal.Green
-		if containsFold(cd.tested, "失败") || containsFold(cd.tested, "错误") {
-			sc = pal.RedHard
-		}
-		statusRect := box(px(24), footerTop-px(30), r.Right-px(48), px(24))
-		aaFillRoundRect(dc, p, statusRect, px(6), blendColor(pal.Surface, sc, 0.12))
-		p.textLeft(dc, inset(statusRect, px(8), 0), p.status, sc, cd.tested)
-	}
-	_ = statusH
-
 	// Footer 分割线 + 按钮
 	drawCrispHLine(p, dc, 0, footerTop, r.Right, pal.Border)
 	btnY := footerTop + (m.connFooterH-px(32))/2
 	saveR := box(r.Right-px(24)-px(96), btnY, px(96), px(32))
 	cancelR := box(saveR.Left-px(8)-px(80), btnY, px(80), px(32))
 	testR := box(px(24), btnY, px(96), px(32))
+	d.paintConnectionFeedback(dc, testR, cancelR, cd.tested)
 	m.connFooterBtns["test"] = testR
 	m.connFooterBtns["cancel"] = cancelR
 	m.connFooterBtns["save"] = saveR
@@ -878,6 +830,29 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 			m.connBodyRect.Bottom-m.connBodyRect.Top-px(8)))
 		m.connScroll.Draw(p, dc, pal.Surface2, d.app.theme.dark)
 	}
+}
+
+func (d *nativeWindow) connectionFeedbackRect(test, cancel wapi.RECT) wapi.RECT {
+	return wapi.RECT{Left: test.Right + d.px(10), Right: cancel.Left - d.px(10), Top: test.Top, Bottom: test.Bottom}
+}
+
+func (d *nativeWindow) paintConnectionFeedback(dc uintptr, test, cancel wapi.RECT, text string) {
+	if text == "" {
+		return
+	}
+	p, pal := d.painter, d.ws()
+	area := d.connectionFeedbackRect(test, cancel)
+	ink := pal.RedHard
+	if strings.HasPrefix(text, "正在") {
+		ink = pal.Text2
+	} else if strings.HasPrefix(text, "连接成功") {
+		ink = pal.Green
+		// 长版本号会挤掉耗时和权限信息，空间不足时省略版本。
+		if parts := strings.Split(text, " · "); len(parts) >= 4 && textWidth(dc, p.status, text) > area.Right-area.Left {
+			text = parts[0] + " · " + strings.Join(parts[len(parts)-2:], " · ")
+		}
+	}
+	p.textLeft(dc, area, p.status, ink, text)
 }
 
 func tlsIndex(mode string) int {

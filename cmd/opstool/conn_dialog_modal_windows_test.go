@@ -250,3 +250,60 @@ func TestConnDialogModalPaintSmoke(t *testing.T) {
 		t.Fatal("test button not laid out")
 	}
 }
+
+func TestConnNativeMaskDriverSwitchAndFeedback(t *testing.T) {
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	wapi.MoveWindow(d.hwnd, 0, 0, 1100, 760, false)
+	defer d.releaseEditBrush()
+	defer d.closeModal()
+	d.conn = newConnDialog()
+	d.conn.password = "example"
+	d.openConnModalFrame(d.conn)
+	m := &d.modal
+	if m.hwnd == 0 || len(m.connEdits) != 6 {
+		t.Fatal("missing connection controls")
+	}
+	bounds := func(hwnd uintptr) wapi.RECT {
+		var r wapi.RECT
+		wapi.GetWindowRect(hwnd, &r)
+		return r
+	}
+	dialog := bounds(m.hwnd)
+	pw := m.connEdits[5]
+	original := bounds(pw)
+	surface := testOffscreenSurface(t, m.width)
+	paint := func() { d.paintConnModal(surface.dc, box(0, 0, m.width, m.height)) }
+	click := func(r wapi.RECT) {
+		if r.Right <= r.Left || !d.connModalClick((r.Left+r.Right)/2, (r.Top+r.Bottom)/2) {
+			t.Fatalf("missed control %+v", r)
+		}
+	}
+	const getPasswordChar = 0x00D2
+	if wapi.SendMessageW(pw, getPasswordChar, 0, 0) != editPasswordMaskChar {
+		t.Fatal("initial password mask missing")
+	}
+	for _, label := range []string{"Oracle", "MySQL", "SQL Server", "PostgreSQL"} {
+		paint()
+		click(m.connSegRects["driver"][connDriverIndexOf(label)])
+		paint()
+		if m.conn.driver != label || bounds(m.hwnd) != dialog || pw != m.connEdits[5] || bounds(pw) != original {
+			t.Fatalf("unstable %s dialog", label)
+		}
+		for _, mask := range []int{0, editPasswordMaskChar} {
+			click(m.connEyeRect)
+			if wapi.SendMessageW(pw, getPasswordChar, 0, 0) != mask || nativeEditText(pw) != "example" {
+				t.Fatalf("%s password toggle failed", label)
+			}
+		}
+		m.conn.tested = "连接成功 · 12 ms · 目录可读"
+		paint()
+		test, cancel := m.connFooterBtns["test"], m.connFooterBtns["cancel"]
+		feedback := d.connectionFeedbackRect(test, cancel)
+		if feedback.Left <= test.Right || feedback.Right >= cancel.Left || feedback.Top != test.Top || feedback.Bottom != test.Bottom || feedback.Top < m.connBodyRect.Bottom || feedback.Right-feedback.Left < textWidth(surface.dc, d.painter.status, m.conn.tested) {
+			t.Fatalf("bad feedback area %+v", feedback)
+		}
+	}
+}

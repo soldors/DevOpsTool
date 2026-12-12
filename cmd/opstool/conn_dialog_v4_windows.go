@@ -174,15 +174,15 @@ func connDeleteAt(text string, caret int) (string, int) {
 func connDialogHeight(cd *connDialogState) int32 {
 	rows := int32(len(connFields(cd))) + 1 // +1：TLS/只读行
 	const (
-		top       = 66 // 标题与分隔线以下起始
-		rowH      = 28 // 输入行高
-		rowGap    = 10 // 行间距
-		resultH   = 22 // 测试结果区
+		top    = 66 // 标题与分隔线以下起始
+		rowH   = 28 // 输入行高
+		rowGap = 10 // 行间距
+
 		buttonH   = 32 // 按钮高
 		buttonGap = 16
 	)
 	body := rows*(rowH+rowGap) - rowGap
-	return top + body + 14 + resultH + buttonGap + buttonH + 18
+	return top + body + 14 + buttonGap + buttonH + 18
 }
 
 // connFieldRect 返回第 i 个字段的输入框矩形（绘制与命中共用）。

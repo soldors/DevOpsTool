@@ -284,19 +284,7 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 		drawCheckbox(dc, p, c, roR, "只读连接", cd.readOnly)
 		d.popupHits.add(roR, act("conn-readonly", "", 0), "只读连接")
 	}
-	y := rowY + fieldH + px(10)
-
-	// 输入光标（闪烁）在字段之后、下拉之前绘制。
 	d.paintConnCaret(dc, rect)
-
-	// 测试结果
-	if cd.tested != "" {
-		col := c.Success
-		if containsFold(cd.tested, "失败") {
-			col = c.Danger
-		}
-		p.textLeft(dc, box(x, y, rect.Right-px(40), px(22)), p.table, col, cd.tested)
-	}
 
 	// 按钮区
 	btnY := rect.Bottom - px(46)
@@ -309,6 +297,7 @@ func (d *nativeWindow) paintConnDialog(dc uintptr, rect wapi.RECT) {
 	drawSecondaryButton(dc, p, c, cancelR, "取消", true, d.hoverIn(cancelR))
 	d.popupHits.addFocus(cancelR, act("popup-cancel", "", 0), "取消")
 	testR := box(rect.Left+px(20), btnY, px(96), px(30))
+	d.paintConnectionFeedback(dc, testR, cancelR, cd.tested)
 	drawSecondaryButton(dc, p, c, testR, "测试连接", true, d.hoverIn(testR))
 	d.popupHits.addFocus(testR, act("conn-test", "", 0), "测试连接")
 
