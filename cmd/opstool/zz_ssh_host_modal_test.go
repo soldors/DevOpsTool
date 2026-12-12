@@ -21,6 +21,7 @@ import (
 func sshHostModalTestWindow(t *testing.T) *nativeWindow {
 	t.Helper()
 	d := nightPaintWindow()
+	t.Cleanup(func() { d.painter.release() })
 	d.app.module = moduleSSH
 	d.app.ssh = sshState{}
 	return d
@@ -93,14 +94,14 @@ func TestSSHHostModalAuthSwitchFields(t *testing.T) {
 	if !hasRow(rows, "keyPath") || !hasRow(rows, "keyPass") {
 		t.Fatalf("私钥方式缺少私钥字段: %v", rows)
 	}
-	// 行数变化 → 卡片高度随行数增长
+	// 切换认证方式时窗口尺寸固定
 	d := sshHostModalTestWindow(t)
 	d.app.ssh.hostForm = *f
 	keyH := d.sshHostModalDesiredHeight()
 	d.app.ssh.hostForm.authMode = sshAuthPassword
 	pwH := d.sshHostModalDesiredHeight()
-	if keyH <= pwH {
-		t.Fatalf("私钥方式（2 行）应比密码方式（1 行）更高: key=%d pw=%d", keyH, pwH)
+	if keyH != pwH {
+		t.Fatalf("认证方式切换时高度发生变化: key=%d pw=%d", keyH, pwH)
 	}
 }
 
@@ -342,5 +343,49 @@ func TestSSHHostModalNoDashPrefill(t *testing.T) {
 	}
 	if f.port != "22" {
 		t.Fatalf("端口默认应为 22，实为 %q", f.port)
+	}
+}
+
+func TestSSHHostModalNativeMaskAndStableSwitch(t *testing.T) {
+	d := uiGateWindow(96, false)
+	defer d.painter.release()
+	d.app.module = moduleSSH
+	d.hwnd = v22CreateParent(t)
+	d.instance = wapi.GetModuleHandleW("")
+	wapi.MoveWindow(d.hwnd, 0, 0, 1000, 700, false)
+	defer d.releaseEditBrush()
+	defer d.closeModal()
+	d.openSSHHostForm()
+	m := &d.modal
+	if m.hwnd == 0 || len(m.sshEdits) != 5 {
+		t.Fatal("SSH form failed to open")
+	}
+	bounds := func(hwnd uintptr) wapi.RECT {
+		var rect wapi.RECT
+		wapi.GetWindowRect(hwnd, &rect)
+		return rect
+	}
+	dialog, name := bounds(m.hwnd), m.sshEdits[0]
+	field := bounds(name)
+	const getPasswordChar = 0x00D2
+	for _, mode := range []string{sshAuthPassword, sshAuthKey, sshAuthPassword} {
+		d.sshHostSwitchAuth(mode)
+		if bounds(m.hwnd) != dialog || m.sshEdits[0] != name || bounds(name) != field {
+			t.Fatal("auth switch moved the dialog or recreated a common field")
+		}
+		edit := m.sshEdits[len(m.sshEdits)-1]
+		if edit == 0 || wapi.SendMessageW(edit, getPasswordChar, 0, 0) != editPasswordMaskChar {
+			t.Fatalf("%s mask missing", mode)
+		}
+		if nativeEditText(edit) == "" {
+			wapi.SendMessageW(edit, 0x0102, 'x', 0)
+		}
+		m.sshEyeRect = d.sshHostEyeRect()
+		for _, mask := range []int{0, editPasswordMaskChar, 0} {
+			d.sshHostModalClick(m.sshEyeRect.Left+1, m.sshEyeRect.Top+1)
+			if wapi.SendMessageW(edit, getPasswordChar, 0, 0) != mask || nativeEditText(edit) != "x" {
+				t.Fatalf("%s mask toggle or text preservation failed", mode)
+			}
+		}
 	}
 }

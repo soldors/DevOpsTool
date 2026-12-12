@@ -218,12 +218,9 @@ func TestSSHBugFeedbackBandNoOverlap(t *testing.T) {
 	if band.Right <= band.Left || band.Bottom <= band.Top {
 		t.Fatalf("反馈带矩形无效: %+v", band)
 	}
-	// 反馈带必须在表单体之下、footer 之上。
-	if band.Top < d.modal.sshBodyRect.Bottom {
-		t.Fatalf("反馈带压到表单体: band.Top=%d body.Bottom=%d", band.Top, d.modal.sshBodyRect.Bottom)
-	}
-	if band.Bottom > d.modal.height-d.modal.sshFooterH {
-		t.Fatalf("反馈带越入 footer: band.Bottom=%d", band.Bottom)
+	testBtn, cancelBtn := d.modal.sshFooterBtns["test"], d.modal.sshFooterBtns["cancel"]
+	if band.Left <= testBtn.Right || band.Right >= cancelBtn.Left || band.Top != testBtn.Top || band.Bottom != testBtn.Bottom || d.modal.sshBodyRect.Bottom != d.modal.height-d.modal.sshFooterH {
+		t.Fatalf("feedback must share the footer: test=%+v feedback=%+v cancel=%+v", testBtn, band, cancelBtn)
 	}
 	// 与任意输入框外壳交集面积为 0。
 	for _, key := range sshHostModalRows(&d.app.ssh.hostForm) {
@@ -371,6 +368,7 @@ func TestSSHBugGDINoLeak10Rounds(t *testing.T) {
 	}
 	round() // 预热：建字体/画笔缓存
 	round() // 预热：覆盖「明文/密文 × 反馈条」另一分支（两者都会首次创建缓存画刷）
+	flushIconGDI.Call()
 	before := gdiHandleCount()
 	if before == 0 {
 		t.Skip("GR_GDIOBJECTS 不可用")
@@ -378,6 +376,7 @@ func TestSSHBugGDINoLeak10Rounds(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		round()
 	}
+	flushIconGDI.Call()
 	after := gdiHandleCount()
 	t.Logf("SSH 缺陷批 10 轮 GDI: before=%d after=%d delta=%d", before, after, after-before)
 	if after-before != 0 {
