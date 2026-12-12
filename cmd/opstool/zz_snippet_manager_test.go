@@ -254,7 +254,6 @@ func TestSnippetManagerKeepsItsWindowDuringAddAndEdit(t *testing.T) {
 		t.Fatal("manager and filter must open")
 	}
 	wapi.SetFocus(filter)
-	d.snippetMgr.filterPlaceholder = false
 	wapi.SendMessageW(filter, 0x000C, 0, uintptrOfUTF16("bvi"))
 	d.snippetManagerRefreshFilter(filter)
 	d.snippetMgr.scroll = 44

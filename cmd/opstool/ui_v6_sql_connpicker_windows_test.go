@@ -71,11 +71,7 @@ func TestV601ConnPickerRendersRows(t *testing.T) {
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.paintHover = &d.windowHover
 	defer d.painter.release()
-	dc, _, _ := getDC.Call(0)
-	if dc == 0 {
-		t.Skip("no DC")
-	}
-	defer releaseDC.Call(0, dc)
+	dc := testOffscreenSurface(t, 1440).dc
 
 	d.connPicker.open = true
 	d.layout = d.computeLayout(wapi.RECT{Right: 1440, Bottom: 900})

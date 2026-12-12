@@ -13,7 +13,6 @@ import (
 // D3861: 查看预览的控件动作与语句装配。
 func TestV34PreviewViewAction(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.catalog.columns = nil
 	meta := v34ObjectMetaFor(d)
@@ -40,8 +39,7 @@ func TestV34PreviewViewAction(t *testing.T) {
 
 // D3862: 复制文本写入剪贴板且不改动会话状态。
 func TestV34PreviewCopyText(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{{Name: "id", TypeName: "bigint", Position: 1}}
 	old := clipboardWriter
@@ -61,8 +59,7 @@ func TestV34PreviewCopyText(t *testing.T) {
 
 // D3863: 插入当前标签把语句拼到光标处并返回新位置。
 func TestV34PreviewInsertCurrentTab(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = nil
 	p := v33addPane(t, d, s, "SELECT 1;")
@@ -86,8 +83,7 @@ func TestV34PreviewInsertCurrentTab(t *testing.T) {
 
 // D3864: 插入新标签创建独立会话并携带预览语句。
 func TestV34PreviewInsertNewTab(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	before := len(d.app.sessions)
 	id, _, ok := d.v34InsertPreview(true)
 	if !ok {
@@ -103,8 +99,7 @@ func TestV34PreviewInsertNewTab(t *testing.T) {
 
 // D3865: 能力不可用时回退：无预览文本、控件仍可注册但不产生写入。
 func TestV34PreviewCapabilityFallback(t *testing.T) {
-	d, dc := v34detailWin(t, "", "")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "", "")
 	meta := v34ObjectMetaFor(d)
 	if sqlText := v34PreviewSQL(meta); sqlText != "" {
 		t.Fatalf("expected empty preview without object: %q", sqlText)

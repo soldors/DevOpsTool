@@ -551,7 +551,7 @@ func (d *nativeWindow) paintEditTableBar(dc uintptr, l layout, s *session) {
 	locFill, locInk := pal.Surface3, pal.Text2
 	if state.readOnly {
 		loc = "只读: " + firstNonEmpty(state.reason, "缺少主键列")
-		locFill, locInk = blendColor(pal.Surface, 0xE0A000, 0.18), 0xB06A00
+		locFill, locInk = blendColor(pal.Surface, themeWeakLocatorBg, 0.18), themeWeakLocatorInk
 	} else if len(state.binding.PKColumns) > 0 || state.binding.UseOracleRowID {
 		locFill, locInk = blendColor(pal.Surface, pal.Green, 0.16), pal.Green
 	}
@@ -646,10 +646,7 @@ func editDialectOfDriver(driver string) string {
 }
 
 // editTableDiscardConfirm 是"未提交改动"确认（测试可注入）。
-var editTableDiscardConfirm = func(owner uintptr, message string) bool {
-	return wapi.MessageBoxW(owner, message, "放弃未提交的修改",
-		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
-}
+var editTableDiscardConfirm func(owner uintptr, message string) bool
 
 // editTableDirty 返回本标签的待提交行数。
 func editTableDirty(s *session) int {
@@ -670,7 +667,10 @@ func (d *nativeWindow) editTableConfirmDiscard(s *session, reason string) bool {
 		return true
 	}
 	msg := "当前编辑标签有 " + itoaSmall(n) + " 行未提交修改。`n" + reason + "将放弃这些修改，是否继续？"
-	return editTableDiscardConfirm(d.hwnd, msg)
+	if editTableDiscardConfirm != nil {
+		return editTableDiscardConfirm(d.hwnd, msg)
+	}
+	return d.confirmAction("放弃未提交的修改", msg, "放弃修改")
 }
 
 // editTableLoadBase 在查询结果落地后绑定基准行数并清空暂存。

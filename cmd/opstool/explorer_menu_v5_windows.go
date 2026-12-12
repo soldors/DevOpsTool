@@ -68,7 +68,7 @@ type explorerMenuState struct {
 
 // 100% DPI 下的逻辑尺寸；绘制时统一经 d.px 缩放一次。
 const (
-	menuRowHeight     = 28
+	menuRowHeight     = MenuItemHeight
 	menuHeaderHeight  = 28
 	menuSectionHeight = 22
 	menuSeparator     = 7
@@ -180,7 +180,7 @@ func (d *nativeWindow) menuEntryWidth(dc uintptr, it explorerMenuEntry) int32 {
 // menuInk 防御性校验文字/图标颜色与菜单底色相同或为 0 的情况，保证任何
 // 主题下都不会出现“只有悬停胶囊、内容全透明”的行。
 func menuInk(color, fallback, surface uint32) uint32 {
-	if color&0xFFFFFF == 0 || color&0xFFFFFF == surface&0xFFFFFF {
+	if color&rgbChannelMask == 0 || color&rgbChannelMask == surface&rgbChannelMask {
 		return fallback
 	}
 	return color
@@ -1328,7 +1328,7 @@ func (d *nativeWindow) explorerMenuChoose(index int) {
 	case "edit-connection":
 		d.openConnEditor(asset)
 	case "delete-connection":
-		if asset != nil && confirmDanger(d.hwnd, "删除连接", "确定删除连接「"+asset.name+"」？该操作不可撤销。") {
+		if asset != nil && d.confirmAction("删除连接", "确定删除连接「"+asset.name+"」？该操作不可撤销。", "删除") {
 			if d.live != nil && d.live.assets != nil {
 				_ = d.live.assets.Delete(core.AssetID(m.assetID))
 				d.live.evictConnectionPools(m.assetID)

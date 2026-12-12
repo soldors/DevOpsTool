@@ -10,8 +10,7 @@ import (
 
 // D3866: 浏览资产与绑定资产不同时，预览/插入不变更绑定。
 func TestV34PreviewKeepsBinding(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.browse = "inventory-staging"
 	s.catalog.req.Database = "shop"
@@ -29,8 +28,7 @@ func TestV34PreviewKeepsBinding(t *testing.T) {
 
 // D3867: schema 与库前缀只影响预览文本，不影响执行目标。
 func TestV34PreviewSchemaPrefix(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.req.Database = "shop"
 	s.catalog.req.Schema = "sales"
@@ -45,8 +43,7 @@ func TestV34PreviewSchemaPrefix(t *testing.T) {
 
 // D3868: 旧标签（非活动会话）的详情预览不影响活动会话。
 func TestV34PreviewOldTab(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	a := d.app.currentSession()
 	old := &session{id: 9912, name: "OLD", assetID: "inventory-staging", view: defaultView()}
 	old.object, old.objectAsset = "sales.orders", "orders-prod"
@@ -65,8 +62,7 @@ func TestV34PreviewOldTab(t *testing.T) {
 
 // D3869: 运行中查看预览不改运行态与 RunID。
 func TestV34PreviewDuringRun(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.status = statusRunning
 	s.runID = "run-keep"
@@ -82,8 +78,7 @@ func TestV34PreviewDuringRun(t *testing.T) {
 
 // D3870: 只读与生产徽标下预览仍可用且不改权限语义。
 func TestV34PreviewReadonlyProd(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "analytics-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "analytics-prod")
 	for i := range d.app.assets {
 		if d.app.assets[i].id == "analytics-prod" {
 			d.app.assets[i].readOnly = true

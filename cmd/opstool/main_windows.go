@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
-	"github.com/twgh/xcgui/wapi"
 )
 
 const (
@@ -55,7 +53,7 @@ func main() {
 			if errors.As(err, &inUse) {
 				showWorkspaceInUse(inUse, opts)
 			} else {
-				wapi.MessageBoxW(0, err.Error(), windowTitle, wapi.MB_IconError)
+				showStartupNotice(windowTitle, err.Error(), opts)
 			}
 		}
 		os.Exit(1)

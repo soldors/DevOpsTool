@@ -34,15 +34,16 @@ var (
 )
 
 // sdfEnsureLocked 返回至少 w×h 的离屏表面（调用方必须持有 sdfMu）。
-func sdfEnsureLocked(w, h int32) bool {
+func sdfEnsureLocked(target uintptr, w, h int32) bool {
 	if w <= 0 || h <= 0 {
 		return false
 	}
 	if sdfDC != 0 && sdfW >= w && sdfH >= h {
 		return true
 	}
+	w, h = max(w, sdfW), max(h, sdfH)
 	sdfReleaseLocked()
-	dc, _, _ := createCompatibleDC.Call(0)
+	dc, _, _ := createCompatibleDC.Call(target)
 	if dc == 0 {
 		return false
 	}
@@ -87,7 +88,9 @@ func releaseSDFScratch() {
 	sdfMu.Lock()
 	defer sdfMu.Unlock()
 	sdfReleaseLocked()
+	sdfMaskMu.Lock()
 	clear(sdfMasks)
+	sdfMaskMu.Unlock()
 }
 
 // ---- 覆盖率掩码缓存 ----
@@ -109,9 +112,25 @@ const (
 	sdfKindLine      uint8 = 4
 )
 
-var sdfMasks = map[sdfMaskKey][]uint8{}
+var (
+	sdfMaskMu sync.RWMutex
+	sdfMasks  = map[sdfMaskKey][]uint8{}
+)
+
+func sdfCachedMask(key sdfMaskKey) ([]uint8, bool) {
+	sdfMaskMu.RLock()
+	defer sdfMaskMu.RUnlock()
+	mask, ok := sdfMasks[key]
+	return mask, ok
+}
 
 func sdfStoreMask(key sdfMaskKey, mask []uint8) {
+	// Large path masks stay out of the bounded cache.
+	if len(mask) > 16*1024 {
+		return
+	}
+	sdfMaskMu.Lock()
+	defer sdfMaskMu.Unlock()
 	if len(sdfMasks) >= sdfMaskCacheMax {
 		clear(sdfMasks)
 	}
@@ -138,21 +157,29 @@ func sdfBlendAvailable() bool { return blendIconDIB.Find() == nil }
 
 // sdfComposite 把覆盖率掩码按 color 预乘后合成到目标 DC 的 (x, y)。
 func sdfComposite(dc uintptr, x, y int32, mask []uint8, w, h int32, color uint32) {
+	sdfCompositeGradient(dc, x, y, mask, w, h, color, color)
+}
+
+func sdfCompositeGradient(dc uintptr, x, y int32, mask []uint8, w, h int32, from, to uint32) {
 	n := int(w) * int(h)
 	if dc == 0 || w <= 0 || h <= 0 || len(mask) < n {
 		return
 	}
 	sdfMu.Lock()
 	defer sdfMu.Unlock()
-	if !sdfEnsureLocked(w, h) {
+	if !sdfEnsureLocked(dc, w, h) {
 		return
 	}
-	red, green, blue := (color>>16)&0xFF, (color>>8)&0xFF, color&0xFF
 	// 复用表面可能比补丁更宽：按表面步长写入，否则补丁行会错位。
 	pixels := sdfPixels
 	stride := int(sdfW)
 	painted := false
 	for y := 0; y < int(h); y++ {
+		color := from
+		if from != to {
+			color = blendColor(from, to, float64(y)/float64(max(1, h-1)))
+		}
+		red, green, blue := (color>>16)&0xFF, (color>>8)&0xFF, color&0xFF
 		row := y * stride
 		source := y * int(w)
 		for x := 0; x < int(w); x++ {
@@ -170,6 +197,7 @@ func sdfComposite(dc uintptr, x, y int32, mask []uint8, w, h int32, color uint32
 		return
 	}
 	blendIconDIB.Call(dc, uintptr(x), uintptr(y), uintptr(w), uintptr(h), sdfDC, 0, 0, uintptr(w), uintptr(h), iconBlendMode)
+	flushIconGDI.Call()
 }
 
 // sdfSolid 用 DC_BRUSH 填充实心矩形（内部区域不需要逐像素合成）。
@@ -219,7 +247,7 @@ func sdfCornerDist(px, py, size, rad float64, cornerX, cornerY int32) (float64, 
 // sdfCornerFillMask 生成 (2r+2)² 的角区填充掩码；cornerX/cornerY ∈ {-1,+1} 指向外角。
 func sdfCornerFillMask(size, radius int32, cornerX, cornerY int32) []uint8 {
 	key := sdfMaskKey{kind: sdfKindRoundRect, w: size, h: size, a: radius, b: cornerX, c: cornerY}
-	if mask, ok := sdfMasks[key]; ok {
+	if mask, ok := sdfCachedMask(key); ok {
 		return mask
 	}
 	mask := make([]uint8, int(size)*int(size))
@@ -274,7 +302,7 @@ func FillAARoundedRect(dc uintptr, rect wapi.RECT, radius int32, color uint32) {
 // sdfCornerStrokeMask 生成 (2r+2)² 的角区描边掩码；只画圆弧段，描边内对齐。
 func sdfCornerStrokeMask(size, radius, width int32, cornerX, cornerY int32) []uint8 {
 	key := sdfMaskKey{kind: sdfKindRoundRect, w: size, h: size, a: radius, b: cornerX, c: cornerY, d: width}
-	if mask, ok := sdfMasks[key]; ok {
+	if mask, ok := sdfCachedMask(key); ok {
 		return mask
 	}
 	mask := make([]uint8, int(size)*int(size))
@@ -343,7 +371,7 @@ func sdfCircleMask(radius int32, stroke float32) ([]uint8, int32, int32) {
 	offset := radius + pad + 1
 	size := 2*offset + 1
 	key := sdfMaskKey{kind: sdfKindCircle, w: size, h: size, a: radius, d: sdfQ(float64(stroke))}
-	if mask, ok := sdfMasks[key]; ok {
+	if mask, ok := sdfCachedMask(key); ok {
 		return mask, size, offset
 	}
 	mask := make([]uint8, int(size)*int(size))
@@ -410,7 +438,7 @@ func strokeAAEllipse(dc uintptr, cx, cy, rx, ry int32, color uint32, width int32
 	pad := (width+1)/2 + 1
 	w, h := 2*(rx+pad), 2*(ry+pad)
 	key.w, key.h = w, h
-	mask, ok := sdfMasks[key]
+	mask, ok := sdfCachedMask(key)
 	if !ok {
 		mask = make([]uint8, int(w)*int(h))
 		scale := float64(min(rx, ry))
@@ -454,8 +482,9 @@ func DrawAALine(dc uintptr, x1, y1, x2, y2 int32, color uint32, width float32) {
 		return
 	}
 	key := sdfMaskKey{kind: sdfKindLine, w: w, h: h,
-		a: sdfQ(ax), b: sdfQ(ay), c: sdfQ(bx), d: sdfQ(by), e: sdfQ(float64(width))}
-	mask, ok := sdfMasks[key]
+		a: sdfQ(ax - float64(left)), b: sdfQ(ay - float64(top)),
+		c: sdfQ(bx - float64(left)), d: sdfQ(by - float64(top)), e: sdfQ(float64(width))}
+	mask, ok := sdfCachedMask(key)
 	if !ok {
 		mask = make([]uint8, int(w)*int(h))
 		dx, dy := bx-ax, by-ay
@@ -483,12 +512,58 @@ func DrawAALine(dc uintptr, x1, y1, x2, y2 int32, color uint32, width float32) {
 	sdfComposite(dc, left, top, mask, w, h, color)
 }
 
-// DrawSoftShadow 在 32-bit PARGB 缓冲上绘制卡片外扩弥散阴影；卡片内部保持透明。
-func DrawSoftShadow(pixels []uint32, w, h int32, card wapi.RECT, radius, dpi int32, dark bool) {
-	if len(pixels) < int(w)*int(h) {
+// sdfRoundedRectDistance measures from a pixel center to a rounded rectangle.
+func sdfRoundedRectDistance(r wapi.RECT, x, y float64, radius int32) float64 {
+	halfW, halfH := float64(r.Right-r.Left)/2, float64(r.Bottom-r.Top)/2
+	cx, cy := float64(r.Left)+halfW, float64(r.Top)+halfH
+	rr := float64(radius)
+	dx := math.Abs(x-cx) - (halfW - rr)
+	dy := math.Abs(y-cy) - (halfH - rr)
+	return math.Hypot(max(0, dx), max(0, dy)) + min(0, max(dx, dy)) - rr
+}
+
+func fillSDFRoundedGradient(dc uintptr, r wapi.RECT, radius int32, from, to uint32) {
+	w, h := r.Right-r.Left, r.Bottom-r.Top
+	if dc == 0 || w <= 0 || h <= 0 {
 		return
 	}
-	copy(pixels, settingsShadowOverlay(card, w, h, radius, dpi, dark))
+	if !sdfBlendAvailable() || from == to {
+		FillAARoundedRect(dc, r, radius, from)
+		return
+	}
+	radius = sdfCornerRadius(r, radius)
+	if radius == 0 {
+		for y := r.Top; y < r.Bottom; y++ {
+			color := blendColor(from, to, float64(y-r.Top)/float64(max(1, h-1)))
+			sdfSolid(dc, box(r.Left, y, w, 1), color)
+		}
+		return
+	}
+	key := sdfMaskKey{kind: sdfKindRoundRect, w: w, h: h, a: radius}
+	mask, ok := sdfCachedMask(key)
+	if !ok {
+		mask = make([]uint8, int(w)*int(h))
+		local := box(0, 0, w, h)
+		for y := range h {
+			for x := range w {
+				mask[y*w+x] = sdfCoverage(sdfRoundedRectDistance(local, float64(x)+0.5, float64(y)+0.5, radius))
+			}
+		}
+		sdfStoreMask(key, mask)
+	}
+	sdfCompositeGradient(dc, r.Left, r.Top, mask, w, h, from, to)
+}
+
+// DrawSoftShadow 在 32-bit PARGB 缓冲上绘制卡片外扩弥散阴影，保留卡片内部。
+func DrawSoftShadow(pixels []uint32, w, h int32, card wapi.RECT, radius, dpi int32, dark bool) {
+	if w <= 0 || h <= 0 || len(pixels) < int(w)*int(h) || blockedRect(card) {
+		return
+	}
+	for i, shadow := range settingsShadowOverlay(card, w, h, radius, dpi, dark) {
+		if shadow != 0 {
+			pixels[i] = shadow
+		}
+	}
 }
 
 // ---- 原生兜底（仅在 AlphaBlend 不可用时使用） ----

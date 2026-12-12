@@ -48,7 +48,7 @@ OpsTool 是面向 Windows 的运维桌面工具，使用 Go、GDI 自绘和 Scin
 | [十轮交付里程碑](tasks/README.md) | 初始任务单、交付依赖与验收台账 |
 | [交接入口](docs/README.md) | 原型预览方法和交付索引 |
 | [开发文档](docs/development.md) | 版本范围、会话和执行契约、验收编号 |
-| [界面规范](docs/ui-design-spec.md) | 布局、字号、字体、图标、颜色、键盘和 DPI |
+| [界面规范](docs/UI_DESIGN_SPEC.md) | 桌面 UI 规范真源，工程门禁见 [AGENTS.md](AGENTS.md) |
 | [HTML 原型](docs/opstool-prototype.html) | 浅色 SQL 两栏和其他模块的可点击演示 |
 | [项目 README](README.md) | 现有 Demo、冒烟命令、x86/x64 和 Win7 构建 |
 

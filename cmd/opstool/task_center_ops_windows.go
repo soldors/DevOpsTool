@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/twgh/xcgui/wapi"
-
 	"opstool/internal/adapters/ssh"
 	"opstool/internal/core"
 )
@@ -158,8 +156,7 @@ func (d *nativeWindow) confirmReconfirmOverwrite(localPath string) bool {
 	}
 	msg := "目标文件已存在或已变化：\n" + localPath +
 		"\n\n重新确认覆盖授权（绑定目标当前内容）？确认后重试将完整替换该文件。"
-	return wapi.MessageBoxW(d.hwnd, msg, windowTitle,
-		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
+	return d.confirmAction("覆盖下载文件", msg, "覆盖并重试")
 }
 
 // reconfirmTaskFromCenter 重新绑定覆盖授权（仅冲突终态；G-TC-FIX2）：

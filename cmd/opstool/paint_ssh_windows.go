@@ -37,12 +37,14 @@ func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
 		d.app.ssh.sidebar.view, d.app.ssh.filterRect = wapi.RECT{}, wapi.RECT{}
 	} else {
 		d.paintSSHHosts(dc, sideCard)
+	}
+	d.paintSSHMain(dc, mainCard)
+	if !d.explorerCollapsed {
 		sash := d.ideDividerHitRect(sideCard.Right, sideCard.Top, sideCard.Bottom, true)
 		dragging := d.explorerDragging && d.explorerResizeKind == "ssh-side"
 		d.paintIDEDivider(dc, sideCard.Right, sideCard.Top, sideCard.Bottom, true, dragging || d.hoverIn(sash))
 		d.hits.add(sash, act("ssh-side-resize", "", 0), "拖动调整主机侧栏宽度")
 	}
-	d.paintSSHMain(dc, mainCard)
 	// 指纹确认已改为统一模态弹窗（modalHostKey），此处不再叠加抹白旧页。
 	// 同步 SSH 侧栏筛选框的原生 EDIT。
 	d.syncSidebarFilterEdits()
@@ -307,16 +309,16 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		d.paintTaskCenter(dc, term)
 		return
 	}
+	d.paintTerminal(dc, d.sshTerminalViewport(term, sess), sess)
 	if sess.sftpOpen {
 		sftpRect := d.sshSFTPRect(term)
+		d.paintSFTP(dc, sftpRect)
 		// SFTP 面板左侧 1px 发丝线 + 隐形拖拽热区。
 		paneSash := d.ideDividerHitRect(sftpRect.Left, term.Top, term.Bottom, true)
 		dragging := d.explorerDragging && d.explorerResizeKind == "ssh-sftp"
 		d.paintIDEDivider(dc, sftpRect.Left, term.Top, term.Bottom, true, dragging || d.hoverIn(paneSash))
 		d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
-		d.paintSFTP(dc, sftpRect)
 	}
-	d.paintTerminal(dc, d.sshTerminalViewport(term, sess), sess)
 }
 
 func sshToolWidth(d *nativeWindow, dc uintptr, label string) int32 {
@@ -380,7 +382,7 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	}
 	font := d.sshTerminalFont()
 	d.app.ssh.termCaret = wapi.RECT{}
-	p.fillRect(dc, r, c.Canvas)
+	p.fillRect(dc, r, c.Workspace)
 	// 未连接 / 已断开：统一展示引导卡片（可点击「重新连接」），避免空白画布。
 	// 同时仍把整块正文登记为终端焦点命中（未连接时也可点击聚焦/发起连接）。
 	if sess.status != sshConnected {

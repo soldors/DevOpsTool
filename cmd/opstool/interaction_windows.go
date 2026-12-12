@@ -292,13 +292,12 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 		}
 		if d.explorerResizeKind == "ssh-sftp" {
 			// SFTP 面板宽度 = 终端右边界 - 光标到面板左的距离。用右内缩换算。
-			d.app.ssh.sftpW = d.sshSftpWidthFromCursor(x)
+			d.app.ssh.sftpW = d.sshSftpWidthFromCursor(x + d.explorerDragInset)
 			d.invalidate()
 			return
 		}
 		if d.app.module == moduleAPI {
-			body := d.apiBodyRect(d.layout.workArea)
-			d.app.api.sidebarWidth = d.apiSidebarWidth(body, max(width, d.px(uiV4SidebarAPINarrow)))
+			d.app.api.sidebarWidth = d.unpx(d.apiSidebarWidth(d.layout.workArea, max(width, SidebarCompactWidth)))
 			d.invalidate()
 		} else {
 			d.resizeExplorer(width)
@@ -401,7 +400,8 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 	}
 	if ok && r.action.kind == "ssh-sftp-resize" && d.app.module == moduleSSH {
 		d.explorerResizeKind = "ssh-sftp"
-		d.explorerDragInset = x // 记录光标相对换算用
+		sftp := d.sshSFTPRect(d.sshTerminalRectForPanel())
+		d.explorerDragInset = sftp.Left - x
 		d.explorerDragging = true
 		setCapture.Call(d.hwnd)
 		d.invalidate()
@@ -2117,6 +2117,10 @@ func (d *nativeWindow) dispatch(a action) {
 		if d.app.module == moduleAPI && !d.app.api.authModal {
 			d.selectAPIHistory(a.n)
 		}
+	case "api-recent-open":
+		if d.app.module == moduleAPI && !d.app.api.authModal {
+			d.openAPIHistoryDraft(a.n)
+		}
 	case "api-curl-copy":
 		if d.app.module == moduleAPI && !d.app.api.authModal {
 			d.copyAPICurl()
@@ -2468,9 +2472,7 @@ func (d *nativeWindow) initialQueryFor(assetID string) string {
 
 func (d *nativeWindow) closeSession(index int) {
 	d.closeQuerySession(index, func() bool {
-		answer := wapi.MessageBoxW(d.hwnd, "是否取消正在执行的查询并关闭标签？", windowTitle,
-			wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2)
-		return answer == wapi.ID_YES
+		return d.confirmAction("关闭查询标签", "是否取消正在执行的查询并关闭标签？", "取消查询并关闭")
 	})
 }
 

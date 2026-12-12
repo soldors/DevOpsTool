@@ -12,7 +12,6 @@ import (
 	"syscall"
 
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/xcc"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
@@ -360,7 +359,7 @@ func (d *nativeWindow) openScopeFilterModal(st *scopeFilterState) {
 		kind: modalScopeFilter, title: "筛选对象", pressed: -1, hover: -1, scopeFilter: st,
 	}
 	// 顶部搜索框：统一字体 + 垂直居中。控件 id=1，父窗据此接收 EN_CHANGE。
-	edit := d.createFlatEditID(hwnd, xcc.WS_(0x0044), flatEditUI, scopeFilterEditID)
+	edit := d.createFlatEditID(hwnd, editAutoHScroll, flatEditUI, scopeFilterEditID)
 	d.modal.edit = edit
 	d.scopeFilterApply()
 	modalOwners.Store(hwnd, d)

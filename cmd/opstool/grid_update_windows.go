@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/twgh/xcgui/wapi"
 	"opstool/internal/core"
 	"opstool/internal/core/audit"
 	"opstool/internal/core/browse"
@@ -437,7 +436,7 @@ func (edit *gridEditState) statements() ([]core.CheckedUpdate, error) {
 
 func (d *nativeWindow) commitGridEdit(s *session) {
 	d.commitGridEditConfirmed(s, func(message string) bool {
-		return wapi.MessageBoxW(d.hwnd, message, "提交结果修改", wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
+		return d.confirmAction("提交结果修改", message, "提交")
 	})
 }
 

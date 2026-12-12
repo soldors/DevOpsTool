@@ -114,7 +114,7 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 	y += px(44 + 14)
 
 	// 标题 + 副标题
-	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(22)), p.bodyStrong, pal.Text, "没有打开的查询脚本")
+	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(22)), p.font(FontEmptyTitle), pal.Text, "没有打开的查询脚本")
 	y += px(22 + 6)
 	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(20)), p.body, pal.Text2, "从左侧选择数据库，或直接创建新的 SQL 查询")
 	y += px(20 + 18)
@@ -132,7 +132,7 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 		from, to = pal.AccentHover, pal.Accent
 	}
 	aaFillRoundRectGradient(dc, p, btn, px(7), from, to)
-	aaStrokeRoundRect(dc, p, btn, px(7), blendColor(from, rgb(0, 0, 0), 0.25), 1)
+	aaStrokeRoundRect(dc, p, btn, px(7), blendColor(from, themeShadow, 0.25), 1)
 	plus := box(btn.Left+px(20), btn.Top+(px(34)-px(12))/2, px(12), px(12))
 	aaLine(dc, plus.Left, plus.Top+px(6), plus.Right, plus.Top+px(6), pal.AccentOnFill, 1.5)
 	aaLine(dc, plus.Left+px(6), plus.Top, plus.Left+px(6), plus.Bottom, pal.AccentOnFill, 1.5)
@@ -143,9 +143,9 @@ func (d *nativeWindow) paintSQLEmpty(dc uintptr, card wapi.RECT) {
 	// 目标胶囊
 	if target != "" {
 		y += px(10)
-		dot := rgb(0x8A, 0x93, 0xA2)
+		dot := themeIdleDot
 		if a := d.app.assetFor(d.explorerSelectedNode.ConnID); a != nil {
-			dot = rgb(0x16, 0xA3, 0x4A)
+			dot = themeSuccessMark
 		}
 		d.paintEmptyTargetPill(dc, cx, y, card.Right-card.Left, target, dot)
 		y += px(24)
@@ -196,12 +196,12 @@ func (d *nativeWindow) paintEmptyShortcutRows(dc uintptr, left, y, width int32, 
 	p.hLine(dc, left, y, width, pal.Border)
 	y += px(1 + 16)
 	for _, row := range rows {
-		capW := min(width, textWidth(dc, p.tableMono, row[1])+px(14))
+		capW := min(width, textWidth(dc, p.font(FontKeycap), row[1])+px(14))
 		p.textLeft(dc, box(left, y, max(0, width-max(px(140), capW+px(8))), px(26)), p.body, pal.Text2, row[0])
 		cap := box(left+width-capW, y+px(3), capW, px(20))
 		aaFillRoundRect(dc, p, cap, px(4), pal.Surface2)
 		aaStrokeRoundRect(dc, p, cap, px(4), pal.Border, 1)
-		p.textCenter(dc, cap, p.tableMono, pal.Text2, row[1])
+		p.textCenter(dc, cap, p.font(FontKeycap), pal.Text2, row[1])
 		y += px(26)
 	}
 	return y

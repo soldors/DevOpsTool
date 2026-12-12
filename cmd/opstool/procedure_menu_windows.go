@@ -5,8 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/twgh/xcgui/wapi"
-
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
@@ -235,8 +233,7 @@ func (d *nativeWindow) applyProcedureSource(s *session, definition string) {
 		d.setToast("无法核对修改后的过程声明，请检查名称及 SQL")
 		return
 	}
-	if wapi.MessageBoxW(d.hwnd, "保存对 "+d.nodeContextLabel(n)+" · "+n.entry.Name+" 的修改？", "应用存储过程定义",
-		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) != wapi.ID_YES {
+	if !d.confirmAction("应用存储过程定义", "保存对 "+d.nodeContextLabel(n)+" · "+n.entry.Name+" 的修改？", "应用") {
 		return
 	}
 	currentText := s.text

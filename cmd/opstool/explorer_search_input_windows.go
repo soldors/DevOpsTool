@@ -8,14 +8,17 @@ import (
 
 type objectSearchField struct {
 	field, caret wapi.RECT
-	nativeCaret  wapi.RECT
+	paintedCaret wapi.RECT
+	blink        bool
+	blinkOff     bool
 }
 
+const objectSearchTimerID = 0x531
+
 var (
-	objectSearchCreateCaret = user32.NewProc("CreateCaret")
-	objectSearchSetCaret    = user32.NewProc("SetCaretPos")
-	objectSearchShowCaret   = user32.NewProc("ShowCaret")
-	objectSearchFreeCaret   = user32.NewProc("DestroyCaret")
+	objectSearchBlinkTime = user32.NewProc("GetCaretBlinkTime")
+	objectSearchSetTimer  = user32.NewProc("SetTimer")
+	objectSearchKillTimer = user32.NewProc("KillTimer")
 )
 
 func (d *nativeWindow) paintObjectSearch(dc uintptr, field wapi.RECT, font uintptr, placeholder string,
@@ -88,44 +91,42 @@ func objectSearchVisibleTail(dc uintptr, font uintptr, text string, width int32)
 	return string(runes[start:])
 }
 
-// Let Windows blink the caret using the user's system settings.
-func (d *nativeWindow) syncObjectSearchCaret() {
+func (d *nativeWindow) paintObjectSearchCaret(dc uintptr) {
 	focused, _, _ := uiaNativeFocus.Call()
 	hit, ok := d.hits.focusRect(d.focusIndex)
 	next := d.objectSearch.caret
-	if focused != d.hwnd || d.hwnd == 0 || !d.keyboardFocus || !ok ||
+	if d.app.module != moduleSQL || focused != d.hwnd || d.hwnd == 0 || !d.keyboardFocus || !ok ||
 		hit.action.kind != "sql-obj-search" || hit.rect != d.objectSearch.field || next == (wapi.RECT{}) {
 		d.destroyObjectSearchCaret()
 		return
 	}
-	current := d.objectSearch.nativeCaret
-	if current == next {
-		return
-	}
-	width, height := next.Right-next.Left, next.Bottom-next.Top
-	if current != (wapi.RECT{}) && width == current.Right-current.Left && height == current.Bottom-current.Top {
-		if moved, _, _ := objectSearchSetCaret.Call(uintptr(next.Left), uintptr(next.Top)); moved != 0 {
-			d.objectSearch.nativeCaret = next
+	state := &d.objectSearch
+	if state.paintedCaret != next {
+		d.destroyObjectSearchCaret()
+		state.paintedCaret = next
+		interval, _, _ := objectSearchBlinkTime.Call()
+		if interval != 0 && uint32(interval) != ^uint32(0) {
+			id, _, _ := objectSearchSetTimer.Call(d.hwnd, objectSearchTimerID, interval, 0)
+			state.blink = id != 0
 		}
-		return
 	}
-	d.destroyObjectSearchCaret()
-	if created, _, _ := objectSearchCreateCaret.Call(d.hwnd, 0, uintptr(width), uintptr(height)); created == 0 {
-		return
-	}
-	d.objectSearch.nativeCaret = next
-	if moved, _, _ := objectSearchSetCaret.Call(uintptr(next.Left), uintptr(next.Top)); moved == 0 {
-		d.destroyObjectSearchCaret()
-		return
-	}
-	if shown, _, _ := objectSearchShowCaret.Call(d.hwnd); shown == 0 {
-		d.destroyObjectSearchCaret()
+	if !state.blinkOff && dc != 0 {
+		d.painter.fillRect(dc, next, d.activeTheme().Accent)
 	}
 }
 
 func (d *nativeWindow) destroyObjectSearchCaret() {
-	if d.objectSearch.nativeCaret != (wapi.RECT{}) {
-		objectSearchFreeCaret.Call()
-		d.objectSearch.nativeCaret = wapi.RECT{}
+	state := &d.objectSearch
+	if state.blink {
+		objectSearchKillTimer.Call(d.hwnd, objectSearchTimerID)
+	}
+	state.blink, state.blinkOff = false, false
+	state.paintedCaret = wapi.RECT{}
+}
+
+func (d *nativeWindow) tickObjectSearchCaret() {
+	if state := &d.objectSearch; state.blink {
+		state.blinkOff = !state.blinkOff
+		invalidateRegion(d.hwnd, &state.paintedCaret)
 	}
 }

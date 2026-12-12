@@ -21,9 +21,6 @@ func v34hist(t *testing.T) (*nativeWindow, uintptr) {
 	}
 	d.sqlHistory.paintedRows = append(d.sqlHistory.paintedRows[:0], d.app.history...)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 900})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	return d, dc
 }

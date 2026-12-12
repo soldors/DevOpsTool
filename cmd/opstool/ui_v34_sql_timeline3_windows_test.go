@@ -24,10 +24,7 @@ func v34tlAt(t *testing.T, w, h int32) (*nativeWindow, *session, uintptr) {
 	s := d.app.currentSession()
 	s.assetID, s.text = "orders-prod", "SELECT 1;"
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: w, Bottom: h})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	return d, s, dc
 }
 
@@ -50,7 +47,6 @@ func v34stripHits(d *nativeWindow) (run, hist, detail int) {
 // D3926: 760 宽下状态条不挤占冻结目标与恢复入口。
 func TestV34StripCompact760(t *testing.T) {
 	d, s, dc := v34tlAt(t, 760, 560)
-	defer freeDC(0, dc)
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "permission denied for relation orders"}
 	d.paintFrame(dc, d.layout.client, false)
@@ -71,7 +67,6 @@ func TestV34StripCompact760(t *testing.T) {
 // D3927: 1000 宽下摘要与按钮同时在一条内可见。
 func TestV34StripCompact1000(t *testing.T) {
 	d, s, dc := v34tlAt(t, 1000, 700)
-	defer freeDC(0, dc)
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "syntax error at or near FROM"}
 	d.paintFrame(dc, d.layout.client, false)
@@ -87,7 +82,6 @@ func TestV34StripCompact1000(t *testing.T) {
 // D3928: 长连接名不把恢复入口挤出可视区。
 func TestV34StripLongConnectionName(t *testing.T) {
 	d, s, dc := v34tlAt(t, 1000, 700)
-	defer freeDC(0, dc)
 	for i := range d.app.assets {
 		if d.app.assets[i].id == s.assetID {
 			d.app.assets[i].name = strings.Repeat("生产订单数据库华东集群", 6)
@@ -108,7 +102,6 @@ func TestV34StripLongConnectionName(t *testing.T) {
 // D3929: 深色主题下状态条仍绘制且入口可用。
 func TestV34StripDark(t *testing.T) {
 	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
 	d.setNativeTheme(true)
 	s.status = statusCanceled
 	s.result = &resultSnapshot{status: statusCanceled, message: "canceled by user"}
@@ -130,11 +123,7 @@ func TestV34StripHighDPI(t *testing.T) {
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "timeout"}
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1800, Bottom: 1100})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
-	defer freeDC(0, dc)
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	d.paintFrame(dc, d.layout.client, false)
 	if _, hist, _ := v34stripHits(d); hist == 0 {
 		t.Fatalf("history entry missing at 192dpi")
@@ -147,7 +136,6 @@ func TestV34StripHighDPI(t *testing.T) {
 // D3931: 点击结果信息后编辑器的选区保留到下一次操作。
 func TestV34FocusAfterResultInfo(t *testing.T) {
 	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
 	p := v33addPane(t, d, s, "SELECT 1; SELECT 2;")
 	if p == nil {
 		t.Skip("editor unavailable")
@@ -166,8 +154,7 @@ func TestV34FocusAfterResultInfo(t *testing.T) {
 
 // D3932: 关闭失败详情后回到编辑器可继续输入。
 func TestV34FocusCloseFailureDetail(t *testing.T) {
-	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlAt(t, 1280, 800)
 	p := v33addPane(t, d, s, "SELECT 1;")
 	if p == nil {
 		t.Skip("editor unavailable")
@@ -188,7 +175,6 @@ func TestV34FocusCloseFailureDetail(t *testing.T) {
 // D3933: 终态后按 Tab 不把焦点丢到已禁用按钮。
 func TestV34FocusTabAfterTerminal(t *testing.T) {
 	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
 	s.status = statusRunning
 	d.keyboardFocus = true
 	d.paintFrame(dc, d.layout.client, false)
@@ -204,7 +190,6 @@ func TestV34FocusTabAfterTerminal(t *testing.T) {
 // D3934: 关闭模态后焦点回到发起控件。
 func TestV34FocusCloseModal(t *testing.T) {
 	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
 	_ = s
 	d.keyboardFocus = true
 	d.paintFrame(dc, d.layout.client, false)
@@ -225,8 +210,7 @@ func TestV34FocusCloseModal(t *testing.T) {
 
 // D3935: 起始 Ctrl+Enter 走真实提交并保留选区。
 func TestV34FocusCtrlEnterStart(t *testing.T) {
-	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlAt(t, 1280, 800)
 	p := v33addPane(t, d, s, "SELECT 1;")
 	if p == nil {
 		t.Skip("editor unavailable")

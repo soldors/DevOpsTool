@@ -8,6 +8,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/twgh/xcgui/wapi"
@@ -26,35 +27,11 @@ type wsPalette struct {
 }
 
 func (d *nativeWindow) ws() wsPalette {
-	var pal wsPalette
-	if d.app != nil && d.app.theme.dark {
-		pal = wsPalette{Bg: rgb(0x0E, 0x12, 0x18), Surface: rgb(0x16, 0x1B, 0x23),
-			Surface2: rgb(0x1B, 0x21, 0x2A), Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2E, 0x3B),
-			Border: rgb(0x25, 0x2D, 0x3A), BorderStrong: rgb(0x33, 0x3D, 0x4D),
-			Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88), Disabled: rgb(0x5A, 0x66, 0x7C),
-			Cyan: rgb(0x4D, 0xD0, 0xE1), RedHard: rgb(0xF8, 0x51, 0x49), Green: rgb(0x3F, 0xB9, 0x50), Dark: true}
-	} else {
-		pal = wsPalette{Bg: rgb(0xEC, 0xEF, 0xF4), Surface: rgb(0xFF, 0xFF, 0xFF),
-			Surface2: rgb(0xF8, 0xF9, 0xFB), Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
-			Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
-			Text: rgb(0x11, 0x18, 0x27), Text2: rgb(0x4B, 0x55, 0x63), Text3: rgb(0x6B, 0x72, 0x80), Disabled: rgb(0x9C, 0xA3, 0xAF),
-			Cyan: rgb(0x0E, 0x74, 0x90), RedHard: rgb(0xDC, 0x26, 0x26), Green: rgb(0x16, 0xA3, 0x4A)}
-	}
-	dark := d != nil && d.app != nil && d.app.theme.dark
-	a := accentScaleFor(dark, AccentIndigo)
-	pal.Accent, pal.AccentHover, pal.AccentPressed = a.accent, a.hover, a.pressed
-	pal.AccentSoft, pal.AccentText, pal.AccentOnFill = a.soft, a.text, rgb(0xFF, 0xFF, 0xFF)
-	if d != nil && d.app != nil {
-		t := d.activeTheme()
-		pal.Accent, pal.AccentHover, pal.AccentPressed = t.Accent, t.AccentHover, t.AccentPressed
-		pal.AccentSoft, pal.AccentText, pal.AccentOnFill = t.AccentSoft, t.AccentText, t.AccentOnFill
-	}
+	pal := workspacePalette(d.app != nil && d.app.theme.dark)
+	t := d.activeTheme()
+	pal.Accent, pal.AccentHover, pal.AccentPressed = t.Accent, t.AccentHover, t.AccentPressed
+	pal.AccentSoft, pal.AccentText, pal.AccentOnFill = t.AccentSoft, t.AccentText, t.AccentOnFill
 	return pal
-}
-
-// wsCard 填充工作区面板底色。外层容器贴边平铺，不再绘制圆角与描边。
-func (d *nativeWindow) wsCard(dc uintptr, r wapi.RECT, pal wsPalette) {
-	d.painter.fillRect(dc, r, pal.Surface)
 }
 
 // idePaneFill 填充无外框分栏面板；side=true 使用侧栏底色，false 使用主工作区底色。
@@ -67,20 +44,10 @@ func (d *nativeWindow) idePaneFill(dc uintptr, r wapi.RECT, pal wsPalette, side 
 }
 
 // ideSideBg 返回左侧浏览器面板底色：亮色为极浅中性灰，暗色比主区更深一阶。
-func (d *nativeWindow) ideSideBg() uint32 {
-	if d != nil && d.app != nil && d.app.theme.dark {
-		return rgb(0x11, 0x15, 0x1C)
-	}
-	return rgb(0xF7, 0xF8, 0xFA)
-}
+func (d *nativeWindow) ideSideBg() uint32 { return d.activeTheme().Sidebar }
 
 // ideMainBg 返回右侧主工作区底色：亮色纯白，暗色为编辑器主底色。
-func (d *nativeWindow) ideMainBg() uint32 {
-	if d != nil && d.app != nil && d.app.theme.dark {
-		return rgb(0x16, 0x1B, 0x23)
-	}
-	return rgb(0xFF, 0xFF, 0xFF)
-}
+func (d *nativeWindow) ideMainBg() uint32 { return d.activeTheme().Workspace }
 
 // ideSidePanel 返回左侧浏览器面板调色板：Surface 取侧栏底色，行底色与面板保持一致。
 func (d *nativeWindow) ideSidePanel() v4Palette {
@@ -91,11 +58,50 @@ func (d *nativeWindow) ideSidePanel() v4Palette {
 
 // ideSearchFill 返回侧栏搜索框内底色：亮色为纯白（与浅灰侧栏形成内凹层次），
 // 暗色沿用 Surface3。自绘外壳与原生 EDIT 背景必须消费同一入口。
-func (d *nativeWindow) ideSearchFill() uint32 {
-	if d != nil && d.app != nil && d.app.theme.dark {
-		return d.v4Panel().Surface3
+func (d *nativeWindow) ideSearchFill() uint32 { return d.activeTheme().Search }
+
+type sidebarSegment struct {
+	label string
+	icon  func(uintptr, wapi.RECT, uint32)
+	act   action
+}
+
+func v4FavoriteSegmentIcon(dc uintptr, r wapi.RECT, ink uint32) {
+	v4StarIcon(dc, r, ink, false)
+}
+
+func (d *nativeWindow) paintSidebarSegments(dc uintptr, side, footer wapi.RECT, pal v4Palette, active int, tabs [3]sidebarSegment) {
+	p, px := d.painter, d.px
+	p.fillRect(dc, footer, pal.Surface2)
+	p.hLine(dc, footer.Left, footer.Top, footer.Right-footer.Left, d.activeTheme().Border)
+	outer := d.v4TabRect(side, 0)
+	outer.Right = d.v4TabRect(side, len(tabs)-1).Right
+	aaFillRoundRect(dc, p, outer, px(RadiusMenu), pal.Surface3)
+	aaStrokeRoundRect(dc, p, outer, px(RadiusMenu), pal.BorderStrong, HairlineWidth)
+	font := p.font(FontBody)
+	for i, tab := range tabs {
+		segment := d.v4TabRect(side, i)
+		fg := pal.Text2
+		pill := insetRect(segment, px(2), px(2))
+		if i == active {
+			fg = pal.AccentText
+			aaFillRoundRect(dc, p, pill, px(RadiusControl), pal.AccentSoft)
+		} else if d.hoverIn(segment) {
+			aaFillRoundRect(dc, p, pill, px(RadiusControl), pal.Surface4)
+		}
+		textW := textWidth(dc, font, tab.label)
+		iconW, gap := px(13), px(5)
+		contentW := textW + iconW + gap
+		if contentW+px(8) <= segment.Right-segment.Left {
+			x := (segment.Left + segment.Right - contentW) / 2
+			icon := box(x, (segment.Top+segment.Bottom-iconW)/2, iconW, iconW)
+			tab.icon(dc, icon, fg)
+			p.textLeft(dc, box(icon.Right+gap, segment.Top, segment.Right-icon.Right-gap, segment.Bottom-segment.Top), font, fg, tab.label)
+		} else {
+			p.textCenter(dc, segment, font, fg, tab.label)
+		}
+		d.hits.addFocus(segment, tab.act, tab.label)
 	}
-	return rgb(0xFF, 0xFF, 0xFF)
 }
 
 // ideDividerHitHalf 返回分割线不可见命中热区的半宽（逻辑像素）。
@@ -125,7 +131,7 @@ func (d *nativeWindow) paintIDEDivider(dc uintptr, pos, from, to int32, vertical
 		return
 	}
 	p := d.painter
-	pal := d.ws()
+	pal := d.painter.col()
 	if !active {
 		if vertical {
 			p.vLine(dc, pos, from, to-from, pal.Border)
@@ -134,15 +140,12 @@ func (d *nativeWindow) paintIDEDivider(dc uintptr, pos, from, to int32, vertical
 		}
 		return
 	}
-	width := max32(2, d.px(2))
-	if d.px(3) > width && d.dpi >= 144 {
-		width = d.px(3)
-	}
+	width := max(2, min(3, d.px(2)))
 	if vertical {
-		p.fillRect(dc, wapi.RECT{Left: pos - width/2 + 1, Top: from, Right: pos - width/2 + 1 + width, Bottom: to}, pal.Accent)
+		p.fillRect(dc, box(pos-(width-1)/2, from, width, to-from), pal.Accent)
 		return
 	}
-	p.fillRect(dc, wapi.RECT{Left: from, Top: pos - width/2 + 1, Right: to, Bottom: pos - width/2 + 1 + width}, pal.Accent)
+	p.fillRect(dc, box(from, pos-(width-1)/2, to-from, width), pal.Accent)
 }
 
 // clipRoundRect 把后续绘制裁剪到圆角矩形内，返回恢复函数。
@@ -176,8 +179,8 @@ func (d *nativeWindow) wsGhostButton(dc uintptr, r wapi.RECT, label string, enab
 	if d.hoverIn(r) && enabled {
 		bg := pal.Surface3
 		if danger {
-			bg = rgb(0xFC, 0xE9, 0xEC)
-			fg = rgb(0xDC, 0x26, 0x26)
+			bg = lightTheme.DangerBg
+			fg = lightWorkspace.RedHard
 		}
 		aaFillRoundRect(dc, p, r, d.px(6), bg)
 		aaStrokeRoundRect(dc, p, r, d.px(6), pal.Border, 1)
@@ -240,62 +243,48 @@ func (d *nativeWindow) wsToolbarStatus() string {
 	return strings.Join([]string{"UTF-8", eol, fmt.Sprintf("第 %d 行, 第 %d 列", ln, col)}, " · ")
 }
 
-// GDI 路径裁剪入口（SelectClipPath 后的填充会落在圆角内）。
-var (
-	gdiBeginPath  = gdi32.NewProc("BeginPath")
-	gdiEndPath    = gdi32.NewProc("EndPath")
-	gdiSelectClip = gdi32.NewProc("SelectClipPath")
-)
-
-// aaStrokeDashedRoundRect 虚线圆角描边（新建页签的 + 按钮）。
-func aaStrokeDashedRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, stroke uint32, width int32) {
-	g, release := aaGraphics(dc)
-	if g == 0 {
-		p.roundFrame(dc, r, radius, stroke, width)
+// aaStrokeDashedRoundRect paints the dashed outline with the same round caps as icon strokes.
+func aaStrokeDashedRoundRect(dc uintptr, _ nativePainter, r wapi.RECT, radius int32, stroke uint32, width int32) {
+	if dc == 0 || blockedRect(r) || width <= 0 {
 		return
 	}
-	defer release()
-	path := aaRoundRectPath(float32(r.Left)+0.5, float32(r.Top)+0.5, float32(r.Right-r.Left)-1, float32(r.Bottom-r.Top)-1, float32(radius))
-	if path == 0 {
-		p.roundFrame(dc, r, radius, stroke, width)
-		return
+	inset := float64(width) / 2
+	path := iconRoundedOutline(float64(r.Left)+inset, float64(r.Top)+inset,
+		float64(r.Right-r.Left)-2*inset, float64(r.Bottom-r.Top)-2*inset, float64(radius))
+	path = append(path, path[0])
+	dashLength := float64(width) * 3
+	remaining := dashLength
+	draw := true
+	var dash []iconPoint
+	for i := 1; i < len(path); i++ {
+		a, b := path[i-1], path[i]
+		length := math.Hypot(b.x-a.x, b.y-a.y)
+		if length == 0 {
+			continue
+		}
+		for offset := 0.0; offset < length; {
+			take := min(remaining, length-offset)
+			if draw {
+				dash = append(dash,
+					iconPoint{a.x + (b.x-a.x)*offset/length, a.y + (b.y-a.y)*offset/length},
+					iconPoint{a.x + (b.x-a.x)*(offset+take)/length, a.y + (b.y-a.y)*(offset+take)/length})
+			}
+			offset += take
+			remaining -= take
+			if remaining <= 0.0001 {
+				drawSDFPath(dc, dash, stroke, float64(width), false, false)
+				dash = dash[:0]
+				draw = !draw
+				remaining = dashLength
+			}
+		}
 	}
-	defer gdipDeletePath.Call(path)
-	var pen uintptr
-	if ok, _, _ := gdipCreatePen1.Call(uintptr(argb(stroke)), uintptrOfFloat(float32(width)), 2, uintptrOfPtr(&pen)); ok != 0 || pen == 0 {
-		p.roundFrame(dc, r, radius, stroke, width)
-		return
-	}
-	defer gdipDeletePen.Call(pen)
-	gdipSetPenDashStyle.Call(pen, 1) // DashStyleDash
-	gdipDrawPath.Call(g, pen, path)
+	drawSDFPath(dc, dash, stroke, float64(width), false, false)
 }
 
 // aaFillRoundRectGradient 纵向渐变填充圆角矩形（执行主按钮）。
-func aaFillRoundRectGradient(dc uintptr, p nativePainter, r wapi.RECT, radius int32, from, to uint32) {
-	g, release := aaGraphics(dc)
-	if g == 0 {
-		p.roundRect(dc, r, radius, from)
-		return
-	}
-	defer release()
-	path := aaRoundRectPath(float32(r.Left)+0.5, float32(r.Top)+0.5, float32(r.Right-r.Left)-1, float32(r.Bottom-r.Top)-1, float32(radius))
-	if path == 0 {
-		p.roundRect(dc, r, radius, from)
-		return
-	}
-	defer gdipDeletePath.Call(path)
-	var brush uintptr
-	// 竖直渐变：起点 (0,Top)、终点 (0,Bottom)。
-	pt1 := [2]float32{0, float32(r.Top)}
-	pt2 := [2]float32{0, float32(r.Bottom)}
-	if ok, _, _ := gdipCreateLineBrush.Call(uintptrOfPtr(&pt1[0]), uintptrOfPtr(&pt2[0]),
-		uintptr(argb(from)), uintptr(argb(to)), 0 /*WrapModeTile*/, uintptrOfPtr(&brush)); ok != 0 || brush == 0 {
-		p.roundRect(dc, r, radius, from)
-		return
-	}
-	defer gdipDeleteBrush.Call(brush)
-	gdipFillPath.Call(g, brush, path)
+func aaFillRoundRectGradient(dc uintptr, _ nativePainter, r wapi.RECT, radius int32, from, to uint32) {
+	fillSDFRoundedGradient(dc, r, radius, from, to)
 }
 
 // copyResultTSV 把当前结果首页复制为 TSV（表头 + 当前页行）。
@@ -355,11 +344,11 @@ func (d *nativeWindow) paintRunButtonFinal(dc uintptr, l layout) {
 		fill = pal.Surface3
 	}
 	aaFillRoundRect(dc, p, runR, px(7), fill)
-	aaStrokeRoundRect(dc, p, runR, px(7), blendColor(fill, rgb(0, 0, 0), 0.22), 1)
-	ink := rgb(0xFF, 0xFF, 0xFF)
+	aaStrokeRoundRect(dc, p, runR, px(7), blendColor(fill, themeShadow, 0.22), 1)
+	ink := themeWhite
 	label := "执行"
 	if s.status == statusRunning || s.status == statusConnecting {
-		label, ink = "执行中…", rgb(0xFF, 0xFF, 0xFF)
+		label, ink = "执行中…", themeWhite
 	}
 	if !enabled {
 		ink = pal.Text3
@@ -375,31 +364,13 @@ func (d *nativeWindow) paintRunButtonFinal(dc uintptr, l layout) {
 
 // aaFillRectGradient 纵向渐变填充直角矩形（表头 thead-bg）。
 func aaFillRectGradient(dc uintptr, r wapi.RECT, from, to uint32) {
-	g, release := aaGraphics(dc)
-	if g == 0 {
-		return
-	}
-	defer release()
-	path := aaRoundRectPath(float32(r.Left), float32(r.Top), float32(r.Right-r.Left), float32(r.Bottom-r.Top), 0)
-	if path == 0 {
-		return
-	}
-	defer gdipDeletePath.Call(path)
-	var brush uintptr
-	pt1 := [2]float32{0, float32(r.Top)}
-	pt2 := [2]float32{0, float32(r.Bottom)}
-	if ok, _, _ := gdipCreateLineBrush.Call(uintptrOfPtr(&pt1[0]), uintptrOfPtr(&pt2[0]),
-		uintptr(argb(from)), uintptr(argb(to)), 0, uintptrOfPtr(&brush)); ok != 0 || brush == 0 {
-		return
-	}
-	defer gdipDeleteBrush.Call(brush)
-	gdipFillPath.Call(g, brush, path)
+	fillSDFRoundedGradient(dc, r, 0, from, to)
 }
 
 // wsTableHeadColors 返回表头渐变两端色（浅/深主题）。
 func (d *nativeWindow) wsTableHeadColors() (from, to uint32) {
 	if d.app.theme.dark {
-		return rgb(0x1B, 0x21, 0x2A), rgb(0x18, 0x1E, 0x26)
+		return darkWorkspace.Surface2, themeDarkTargetBottom
 	}
-	return rgb(0xFA, 0xFB, 0xFD), rgb(0xF8, 0xF9, 0xFB)
+	return themeLightTargetTop, lightWorkspace.Surface2
 }

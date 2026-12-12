@@ -22,11 +22,11 @@ import (
 )
 
 const (
-	apiWorkPadH  = 12 // 统一水平内边距（@96 DPI）
-	apiWorkGap   = 8  // 地址栏控件间距（@96 DPI）
-	apiRow1H     = 38 // 整行标签栏高度
-	apiRow2H     = 54 // 整行地址栏高度
-	apiPaneTabH  = 38 // 分栏内子标签/工具栏行高
+	apiWorkPadH  = 12            // 统一水平内边距（@96 DPI）
+	apiWorkGap   = 8             // 地址栏控件间距（@96 DPI）
+	apiRow1H     = 38            // 整行标签栏高度
+	apiRow2H     = 54            // 整行地址栏高度
+	apiPaneTabH  = 38            // 分栏内子标签/工具栏行高
 	apiPaneSplit = hairlineWidth // 左右分栏之间的 1px 发丝线（命中热区另算）
 	apiAddrSaveW = 68
 	apiAddrSendW = 84
@@ -65,7 +65,7 @@ func (d *nativeWindow) apiWorkRows(work wapi.RECT) (row1, row2, panes wapi.RECT)
 // apiFrameRects 返回侧栏卡与统一工作区卡（避免 apiLayout ↔ apiPaneRects 互相递归）。
 func (d *nativeWindow) apiFrameRects(r wapi.RECT) (side, work wapi.RECT) {
 	body := d.apiBodyRect(r)
-	sideW := d.px(d.apiSidebarWidth(body, d.app.api.sidebarWidth))
+	sideW := d.apiSidebarWidth(r, d.app.api.sidebarWidth)
 	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
 	work = box(side.Right, body.Top, max(0, body.Right-side.Right), body.Bottom-body.Top)
 	return
@@ -84,10 +84,11 @@ func (d *nativeWindow) apiPanesFromWork(work wapi.RECT) (reqPane, split, respPan
 	pad := d.apiWorkPad()
 	inner := box(panes.Left+pad, panes.Top, max(0, panes.Right-panes.Left-2*pad), panes.Bottom-panes.Top)
 	splitW := int32(apiPaneSplit)
-	rest := inner.Right - inner.Left - splitW
-	usable := max(px(apiRequestMin), rest)
+	usable := max(0, inner.Right-inner.Left-splitW)
 	reqW := int32(float64(usable) * d.apiSplitRatio())
-	reqW = min(max(reqW, px(apiRequestMin)), max(px(apiRequestMin), usable-px(apiResponseMin)))
+	if usable >= px(apiRequestMin)+px(apiResponseMin) {
+		reqW = min(max(reqW, px(apiRequestMin)), usable-px(apiResponseMin))
+	}
 	reqPane = box(inner.Left, inner.Top, reqW, inner.Bottom-inner.Top)
 	split = box(reqPane.Right, inner.Top, splitW, inner.Bottom-inner.Top)
 	respPane = box(split.Right, inner.Top, max(0, inner.Right-split.Right), inner.Bottom-inner.Top)

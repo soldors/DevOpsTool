@@ -21,24 +21,25 @@ const (
 )
 
 type confirmPopup struct {
-	keyboardOK bool
-	hwnd       uintptr
-	backdrop   uintptr
-	open       bool
-	kind       uint8 // 1=关闭标签 2=退出程序
-	title      string
-	message    string
-	sessionID  int
-	assetID    string
-	path       string
-	okLabel    string
-	w, h       int32
-	hover      int // 0=取消 1=确认
-	okRect     wapi.RECT
-	noRect     wapi.RECT
-	closeRect  wapi.RECT
-	notice     *confirmNotice
-	// onOK 是通用「确认后执行」回调（kind==7 等无专有分支的确认使用）。
+	keyboardOK      bool
+	ownerWasEnabled bool
+	hwnd            uintptr
+	backdrop        uintptr
+	open            bool
+	kind            uint8 // 1=关闭标签 2=退出程序
+	title           string
+	message         string
+	sessionID       int
+	assetID         string
+	path            string
+	okLabel         string
+	w, h            int32
+	hover           int // 0=取消 1=确认
+	okRect          wapi.RECT
+	noRect          wapi.RECT
+	closeRect       wapi.RECT
+	notice          *confirmNotice
+	// onOK is the action taken after a generic confirmation is accepted.
 	onOK func()
 }
 
@@ -137,7 +138,7 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 		cardLocal := box((client.Right-width)/2, (client.Bottom-height)/2, width, height)
 		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
 			pixels := popupPixels(buf)
-			copy(pixels, settingsShadowOverlay(cardLocal, client.Right, client.Bottom, d.px(10), d.dpi, d.app.theme.dark))
+			DrawSoftShadow(pixels, client.Right, client.Bottom, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
 			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
 			for yy := max(0, cardLocal.Top); yy < min(client.Bottom, cardLocal.Bottom); yy++ {
 				for xx := max(0, cardLocal.Left); xx < min(client.Right, cardLocal.Right); xx++ {
@@ -172,7 +173,8 @@ func (d *nativeWindow) showConfirm(kind uint8, title, message, okLabel string, s
 		return
 	}
 	d.confirm = confirmPopup{hwnd: hwnd, backdrop: backdrop, open: true, kind: kind, title: title, message: message,
-		sessionID: sessionID, okLabel: okLabel, hover: -1, w: width, h: height}
+		sessionID: sessionID, okLabel: okLabel, hover: -1, w: width, h: height,
+		ownerWasEnabled: wapi.GetWindowLongPtrW(d.hwnd, windowStyle)&int(xcc.WS_DISABLED) == 0}
 	confirmOwners.Store(hwnd, d)
 	disableWindowTransitions(hwnd)
 	applyPopupRegion(hwnd, width, height, d.px(10))
@@ -188,6 +190,7 @@ func (d *nativeWindow) closeConfirm() {
 	if d.confirm.hwnd != 0 {
 		hwnd, backdrop := d.confirm.hwnd, d.confirm.backdrop
 		restoreFocus := d.confirm.kind == confirmDefaultCancel || d.confirm.kind == confirmReadOnly
+		ownerWasEnabled := d.confirm.ownerWasEnabled
 		d.confirm = confirmPopup{}
 		confirmOwners.Delete(hwnd)
 		showWindowNative.Call(hwnd, 0)
@@ -197,7 +200,7 @@ func (d *nativeWindow) closeConfirm() {
 			destroyWindowW.Call(backdrop)
 			releasePopupBuffer(backdrop)
 		}
-		if d.hwnd != 0 {
+		if d.hwnd != 0 && ownerWasEnabled {
 			enableWindow.Call(d.hwnd, 1)
 			if restoreFocus {
 				d.restoreFocus()
@@ -292,7 +295,7 @@ func (d *nativeWindow) paintConfirm(dc uintptr) {
 		okColor = blendColor(okColor, pal.Surface, 0.12)
 	}
 	aaFillRoundRect(dc, p, ok, px(7), okColor)
-	p.textCenter(dc, ok, p.bodyStrong, rgb(255, 255, 255), cp.okLabel)
+	p.textCenter(dc, ok, p.bodyStrong, themeWhite, cp.okLabel)
 }
 
 func confirmWidth(d *nativeWindow) int32  { return d.confirm.w }
@@ -307,6 +310,11 @@ func confirmProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	}
 	switch msg {
+	case wapi.WM_CLOSE:
+		if d != nil && d.confirm.notice == nil {
+			d.closeConfirm()
+			return 0
+		}
 	case 0x0014:
 		return 1
 	case 0x0021:
@@ -510,6 +518,51 @@ func (d *nativeWindow) showFolderConfirm(path, message string) {
 
 // showConfirmWith 打开通用确认框，点「确认」后执行 onOK（用于 API 集合/请求删除）。
 func (d *nativeWindow) showConfirmWith(title, message, okLabel string, onOK func()) {
-	d.showConfirm(7, title, message, okLabel, 0)
-	d.confirm.onOK = onOK
+	d.showConfirm(confirmDefaultCancel, title, message, okLabel, 0)
+	if d.confirm.open {
+		d.confirm.onOK = onOK
+	}
+}
+
+// confirmAction preserves the blocking contract of callers that must settle a
+// confirmation before returning, such as export and closing an active query.
+func (d *nativeWindow) confirmAction(title, message, okLabel string) bool {
+	previousFocus, _, _ := uiaNativeFocus.Call()
+	modal := d.modal.hwnd
+	if modal != 0 && wapi.GetWindowLongPtrW(modal, windowStyle)&int(xcc.WS_DISABLED) == 0 {
+		enableWindow.Call(modal, 0)
+		defer func() {
+			if wapi.IsWindow(modal) {
+				enableWindow.Call(modal, 1)
+				if previousFocus != 0 && wapi.IsWindow(previousFocus) {
+					wapi.SetFocus(previousFocus)
+				}
+			}
+		}()
+	}
+	accepted := false
+	d.showConfirmWith(title, message, okLabel, func() { accepted = true })
+	hwnd := d.confirm.hwnd
+	if hwnd == 0 {
+		return false
+	}
+	var packet struct {
+		msg     wapi.MSG
+		padding uint32
+	}
+	for d.confirm.hwnd == hwnd && wapi.IsWindow(hwnd) {
+		switch wapi.GetMessage(&packet.msg, 0, 0, 0) {
+		case -1:
+			d.closeConfirm()
+			return false
+		case 0:
+			d.closeConfirm()
+			wapi.PostQuitMessage(int32(packet.msg.WParam))
+			return false
+		default:
+			wapi.TranslateMessage(&packet.msg)
+			wapi.DispatchMessage(&packet.msg)
+		}
+	}
+	return accepted
 }

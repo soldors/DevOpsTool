@@ -361,15 +361,15 @@ var compSetWindowPos = user32.NewProc("SetWindowPos")
 func completionBadgeColors(kind sqltext.CompletionKind, pal wsPalette) (bg, fg uint32) {
 	switch kind {
 	case sqltext.CompletionColumn:
-		return blendColor(pal.Surface, rgb(0x0D, 0x94, 0x88), 0.10), rgb(0x0D, 0x94, 0x88)
+		return blendColor(pal.Surface, themeCompletionColumn, 0.10), themeCompletionColumn
 	case sqltext.CompletionTable:
-		return blendColor(pal.Surface, rgb(0x25, 0x63, 0xEB), 0.10), rgb(0x25, 0x63, 0xEB)
+		return blendColor(pal.Surface, themeSQLServerBadge, 0.10), themeSQLServerBadge
 	case sqltext.CompletionFunction, sqltext.CompletionProcedure:
-		return blendColor(pal.Surface, rgb(0xD9, 0x77, 0x06), 0.10), rgb(0xD9, 0x77, 0x06)
+		return blendColor(pal.Surface, themeWarningMark, 0.10), themeWarningMark
 	case sqltext.CompletionKeyword:
 		return pal.AccentSoft, pal.Accent
 	case sqltext.CompletionSnippet:
-		return blendColor(pal.Surface, rgb(0x7C, 0x3A, 0xED), 0.12), rgb(0x7C, 0x3A, 0xED)
+		return blendColor(pal.Surface, themeSyntaxCall, 0.12), themeSyntaxCall
 	}
 	return pal.Surface3, pal.Text2
 }

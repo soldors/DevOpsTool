@@ -49,11 +49,11 @@ func chartStats(values []int64) (avg, p95 int64) {
 func chartBarColors(ms int64, dark bool) (from, to uint32) {
 	switch {
 	case ms < 100:
-		return rgb(0x4A, 0xDE, 0x80), rgb(0x16, 0xA3, 0x4A)
+		return themeFastQueryDark, themeSuccessMark
 	case ms < 500:
-		return rgb(0xFB, 0xBF, 0x24), rgb(0xD9, 0x77, 0x06)
+		return themeMediumQueryDark, themeWarningMark
 	default:
-		return rgb(0xF8, 0x71, 0x71), rgb(0xDC, 0x26, 0x26)
+		return themeSlowQueryDark, lightWorkspace.RedHard
 	}
 }
 
@@ -119,9 +119,9 @@ func planLineColor(line string, pal wsPalette) (uint32, bool) {
 	for _, op := range []string{"nested loop", "hash join", "merge join", "index scan", "seq scan", "table scan", "bitmap", "sort", "aggregate", "limit", "explain"} {
 		if strings.Contains(lower, op) {
 			if pal.Dark {
-				return rgb(0xC7, 0x92, 0xEA), true
+				return themeSyntaxCallDark, true
 			}
-			return rgb(0x7C, 0x3A, 0xED), true
+			return themeSyntaxCall, true
 		}
 	}
 	for _, stat := range []string{"cost=", "rows=", "planning time", "execution time", "width="} {

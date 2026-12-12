@@ -115,12 +115,12 @@ func (d *nativeWindow) paintSnippetConfirm(dc uintptr) {
 	aaStrokeRoundRect(dc, p, cancelR, px(6), pal.border, 1)
 	p.textCenter(dc, cancelR, p.status, pal.text, "取消")
 	// 删除（危险红）
-	delFill := rgb(0xC0, 0x39, 0x2B)
+	delFill := themeDeleteButton
 	if d.snippetConfirm.hover == "delete" {
-		delFill = rgb(0xA8, 0x2B, 0x1F)
+		delFill = themeDeleteButtonHover
 	}
 	aaFillRoundRect(dc, p, delR, px(6), delFill)
-	p.textCenter(dc, delR, p.status, rgb(0xFF, 0xFF, 0xFF), "删除")
+	p.textCenter(dc, delR, p.status, themeWhite, "删除")
 }
 
 // snippetConfirmHit 返回按钮命中。

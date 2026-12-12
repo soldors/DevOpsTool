@@ -85,8 +85,7 @@ func TestV34ExportSuccessState(t *testing.T) {
 
 // D3986: 同名查询在历史中可区分（按索引/身份）。
 func TestV34HistorySameName(t *testing.T) {
-	d, dc := v34hist(t)
-	defer freeDC(0, dc)
+	d, _ := v34hist(t)
 	d.app.history = []historyEntry{
 		{time: "10:00:01", title: "成功", status: statusDone, rows: 1, target: "orders-prod"},
 		{time: "10:00:02", title: "成功", status: statusDone, rows: 2, target: "orders-prod"},
@@ -100,8 +99,7 @@ func TestV34HistorySameName(t *testing.T) {
 
 // D3987: 失败记录可打开并显示原因。
 func TestV34HistoryFailure(t *testing.T) {
-	d, dc := v34hist(t)
-	defer freeDC(0, dc)
+	d, _ := v34hist(t)
 	d.app.history = []historyEntry{{time: "10:00:02", title: "失败", status: statusFailed, detail: "permission denied"}}
 	d.sqlHistory.paintedRows = append(d.sqlHistory.paintedRows[:0], d.app.history...)
 	d.sqlHistoryOpenByIndex(0)
@@ -112,8 +110,7 @@ func TestV34HistoryFailure(t *testing.T) {
 
 // D3988: 旧记录前插后仍按时间身份定位。
 func TestV34HistoryPrepend(t *testing.T) {
-	d, dc := v34hist(t)
-	defer freeDC(0, dc)
+	d, _ := v34hist(t)
 	d.sqlHistoryOpenByIndex(1)
 	want := d.sqlHistory.detail.time
 	d.app.history = append([]historyEntry{{time: "12:00:00", title: "新", status: statusDone}}, d.app.history...)
@@ -125,8 +122,7 @@ func TestV34HistoryPrepend(t *testing.T) {
 
 // D3989: 原值复制不受历史详情影响。
 func TestV34HistoryCopyOriginal(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "v", label: "V"}}, rows: []cellRow{{"v": "原值𝕏"}}, nulls: []map[string]bool{{}}}
 	if v, _ := cellOriginal(s.result, 0, "v"); v != "原值𝕏" {
@@ -137,7 +133,6 @@ func TestV34HistoryCopyOriginal(t *testing.T) {
 // D3990: 关闭历史详情后回焦历史入口。
 func TestV34HistoryCloseFocus(t *testing.T) {
 	d, dc := v34hist(t)
-	defer freeDC(0, dc)
 	d.sqlHistoryOpenByIndex(0)
 	if !d.sqlHistory.detailOpen {
 		t.Skipf("detail not opened")
@@ -163,7 +158,6 @@ func TestV34HistoryCloseFocus(t *testing.T) {
 // D3991: 10k 宽表下网格与分页仍可达。
 func TestV34WideTableReachable(t *testing.T) {
 	d, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
 	res := &resultSnapshot{status: statusDone, runID: "R", eivedRows: 10000}
 	cols := make([]column, 12)
 	for i := range cols {
@@ -194,7 +188,6 @@ func TestV34WideTableReachable(t *testing.T) {
 // D3992: 深色下结果区命中仍有效。
 func TestV34DarkGrid(t *testing.T) {
 	d, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
 	s.result, s.result.nulls = v34rows(5)
 	d.setNativeTheme(true)
 	d.paintFrame(dc, d.layout.client, false)
@@ -209,7 +202,6 @@ func TestV34DarkGrid(t *testing.T) {
 // D3993: 紧凑页（900x600）下网格可达且不越界。
 func TestV34CompactGrid(t *testing.T) {
 	d, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
 	s.result, s.result.nulls = v34rows(5)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 900, Bottom: 600})
 	d.paintFrame(dc, d.layout.client, false)
@@ -245,11 +237,7 @@ func TestV34MultiWindowHits(t *testing.T) {
 	s2 := d2.app.currentSession()
 	s2.result, s2.result.nulls = v34rows(5)
 	d2.layout = d2.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
-	dc2 := acquireDC(0)
-	if dc2 == 0 {
-		t.Skip("no screen dc")
-	}
-	defer freeDC(0, dc2)
+	dc2 := testOffscreenSurface(t, d2.layout.client.Right).dc
 	d2.paintFrame(dc2, d2.layout.client, false)
 	n2 := 0
 	for _, rg := range d2.hits.regions {
@@ -272,11 +260,7 @@ func TestV34HighDPIGridClip(t *testing.T) {
 	s := d.app.currentSession()
 	s.result, s.result.nulls = v34rows(5)
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1400, Bottom: 900})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
-	defer freeDC(0, dc)
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	d.paintFrame(dc, d.layout.client, false)
 	for _, rg := range d.hits.regions {
 		if rg.action.kind == "grid-row" {

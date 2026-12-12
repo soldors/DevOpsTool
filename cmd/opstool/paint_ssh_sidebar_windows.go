@@ -34,36 +34,11 @@ func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
 	s.sidebar.view = box(r.Left, content.Top, r.Right-r.Left, footer.Top-content.Top)
 	d.paintSSHSidebarRows(dc, content, pal)
 
-	p.fillRect(dc, footer, pal.Surface2)
-	p.hLine(dc, footer.Left, footer.Top, footer.Right-footer.Left, pal.Border)
-	labels := [...]string{"主机", "片段", "历史"}
-	icons := [...]func(uintptr, wapi.RECT, uint32){v4DatabaseIcon, nil, v4ClockIcon}
-	for i, label := range labels {
-		btn := d.v4TabRect(r, i)
-		fill, frame, fg := pal.Surface, pal.BorderStrong, pal.Text2
-		if s.sidebar.tab == i {
-			fill, frame, fg = pal.AccentSoft, blendColor(pal.AccentSoft, pal.Accent, 0.35), pal.Accent
-		} else if d.hoverIn(btn) {
-			fill = pal.Surface3
-		}
-		aaFillRoundRect(dc, p, btn, px(7), fill)
-		aaStrokeRoundRect(dc, p, btn, px(7), frame, 1)
-		labelW := textWidth(dc, p.status, label)
-		iconW := px(13)
-		if btn.Right-btn.Left >= labelW+iconW+px(16) {
-			x := (btn.Left + btn.Right - labelW - iconW - px(6)) / 2
-			icon := box(x, (btn.Top+btn.Bottom-iconW)/2, iconW, iconW)
-			if icons[i] != nil {
-				icons[i](dc, icon, fg)
-			} else {
-				v4StarIcon(dc, icon, fg, false)
-			}
-			p.textLeft(dc, box(icon.Right+px(6), btn.Top, labelW+px(2), btn.Bottom-btn.Top), p.status, fg, label)
-		} else {
-			p.textCenter(dc, btn, p.status, fg, label)
-		}
-		d.hits.addFocus(btn, act("ssh-sidebar-tab", "", i), label)
-	}
+	d.paintSidebarSegments(dc, r, footer, pal, s.sidebar.tab, [3]sidebarSegment{
+		{"主机", v4DatabaseIcon, act("ssh-sidebar-tab", "", sshSidebarHosts)},
+		{"片段", v4FavoriteSegmentIcon, act("ssh-sidebar-tab", "", sshSidebarSnippets)},
+		{"历史", v4ClockIcon, act("ssh-sidebar-tab", "", sshSidebarHistory)},
+	})
 }
 
 func (d *nativeWindow) paintSSHSidebarRows(dc uintptr, view wapi.RECT, pal v4Palette) {
@@ -175,11 +150,11 @@ func (d *nativeWindow) paintSSHHostRow(dc uintptr, row, view wapi.RECT, host ssh
 	aaFillRoundRect(dc, p, row, px(7), fill)
 	label, badgeColor := sshHostBadgeText(host), pal.Accent
 	if label == "KEY" {
-		badgeColor = rgb(0x27, 0x68, 0x87)
+		badgeColor = themeSSHKeyBadge
 	}
-	badge := box(row.Left+px(9), (row.Top+row.Bottom-px(20))/2, px(22), px(20))
+	badge := box(row.Left+px(9), (row.Top+row.Bottom-px(BadgeSize))/2, px(BadgeSize), px(BadgeSize))
 	aaFillRoundRect(dc, p, badge, px(5), badgeColor)
-	p.textCenter(dc, badge, p.badge, rgb(255, 255, 255), label)
+	p.textCenter(dc, badge, p.badge, themeWhite, label)
 	if d.sshHostConnected(host.id) {
 		x, y := badge.Right-px(1), badge.Bottom-px(1)
 		aaCircleFill(dc, x, y, px(5), fill)

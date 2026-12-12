@@ -8,28 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unsafe"
-
-	"golang.org/x/sys/windows"
 
 	"opstool/internal/core"
 	"opstool/internal/core/browse"
 )
-
-var messageBoxNative = user32.NewProc("MessageBoxW")
-
-// confirmDanger 危险操作二次确认（原生 MessageBox，是/否）。
-func confirmDanger(owner uintptr, title, text string) bool {
-	t, _ := windows.UTF16PtrFromString(title)
-	m, _ := windows.UTF16PtrFromString(text)
-	const mbYesNo = 0x00000004
-	const mbIconWarning = 0x00000030
-	const idYes = 6
-	if ok, _, _ := messageBoxNative.Call(owner, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), mbYesNo|mbIconWarning|0x00010000); ok == idYes {
-		return true
-	}
-	return false
-}
 
 // openConnEditor 复用连接弹窗编辑已有连接（预填字段并保留 ID）。
 func (d *nativeWindow) openConnEditor(a *asset) {

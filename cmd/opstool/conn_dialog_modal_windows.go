@@ -17,7 +17,6 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/xcc"
 	"golang.org/x/sys/windows"
 
 	"opstool/internal/core"
@@ -145,7 +144,7 @@ func (d *nativeWindow) openConnModalFrame(cd *connDialogState) {
 func (d *nativeWindow) paintModalBackdrop(backdrop uintptr, cardLocal wapi.RECT, cw, ch int32) {
 	if buf := popupBackBuffer(backdrop, cw, ch); buf != nil {
 		pixels := popupPixels(buf)
-		copy(pixels, settingsShadowOverlay(cardLocal, cw, ch, d.px(10), d.dpi, d.app.theme.dark))
+		DrawSoftShadow(pixels, cw, ch, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
 		cardFill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
 		for yy := max(0, cardLocal.Top); yy < min(ch, cardLocal.Bottom); yy++ {
 			for xx := max(0, cardLocal.Left); xx < min(cw, cardLocal.Right); xx++ {
@@ -200,9 +199,9 @@ func (d *nativeWindow) resizeConnDialog() {
 // ---------- 原生 EDIT 生命周期 ----------
 
 func (d *nativeWindow) connEditCreate(module uintptr, key, initial string, password bool) uintptr {
-	style := xcc.WS_(0x0044) // ES_AUTOHSCROLL|ES_LEFT
+	style := editAutoHScroll
 	if password {
-		style |= 0x0080 // ES_PASSWORD
+		style |= editPassword
 	}
 	edit := d.createFlatEdit(d.modal.hwnd, style, flatEditUI)
 	if edit == 0 {
@@ -871,7 +870,7 @@ func (d *nativeWindow) paintConnModal(dc uintptr, r wapi.RECT) {
 	d.paintConnOutlineBtn(dc, testR, "测试连接", pal)
 	d.paintConnOutlineBtn(dc, cancelR, "取消", pal)
 	aaFillRoundRect(dc, p, saveR, px(7), pal.Accent)
-	p.textCenter(dc, saveR, p.bodyStrong, rgb(0xFF, 0xFF, 0xFF), "保存连接")
+	p.textCenter(dc, saveR, p.bodyStrong, themeWhite, "保存连接")
 
 	// 滚动条
 	if m.connScroll.Visible {
@@ -947,7 +946,7 @@ func (d *nativeWindow) paintConnSegmented(dc uintptr, group string, r wapi.RECT,
 		rects = append(rects, seg)
 		if i == sel {
 			aaFillRoundRect(dc, p, insetRect(seg, px(2), px(2)), px(6), pal.Accent)
-			p.textCenter(dc, seg, p.status, rgb(0xFF, 0xFF, 0xFF), labels[i])
+			p.textCenter(dc, seg, p.status, themeWhite, labels[i])
 		} else {
 			// 未选中项 hover：轻量底色 + 细边框，配合手型光标给出可点击反馈。
 			if d.modal.connSegHoverGroup == group && d.modal.connSegHoverIndex == i {

@@ -12,22 +12,17 @@ func v34shell(t *testing.T, dpi int32) (*nativeWindow, uintptr) {
 	app := newAppState()
 	d := &nativeWindow{app: app, dpi: dpi, painter: newNativePainter(dpi, app.theme)}
 	t.Cleanup(d.painter.release)
-	t.Cleanup(d.painter.release)
 	d.paintHover = &d.windowHover
 	d.app.module = moduleSQL
 	d.app.currentSession().assetID = "orders-prod"
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	return d, dc
 }
 
 // D4001: 默认居中：窗口在工作区内且两边留白近似相等。
 func TestV34StartupCenter(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	area := wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
 	r := d.initialWindowRect(area)
 	if r.Left < area.Left || r.Top < area.Top || r.Right > area.Right || r.Bottom > area.Bottom {
@@ -46,8 +41,7 @@ func TestV34StartupCenter(t *testing.T) {
 
 // D4002: 小屏幕：窗口被夹到工作区内且尺寸为正。
 func TestV34StartupSmallScreen(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	area := wapi.RECT{Left: 0, Top: 0, Right: 800, Bottom: 600}
 	r := d.initialWindowRect(area)
 	if r.Right <= r.Left || r.Bottom <= r.Top {
@@ -60,8 +54,7 @@ func TestV34StartupSmallScreen(t *testing.T) {
 
 // D4003: 负坐标工作区（副屏在主屏左侧）。
 func TestV34StartupNegativeOrigin(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	area := wapi.RECT{Left: -1920, Top: -200, Right: 0, Bottom: 880}
 	r := d.initialWindowRect(area)
 	if r.Left < area.Left || r.Right > area.Right || r.Top < area.Top || r.Bottom > area.Bottom {
@@ -71,8 +64,7 @@ func TestV34StartupNegativeOrigin(t *testing.T) {
 
 // D4004: 已最大化恢复：最大化标志可往返且布局仍按客户区计算。
 func TestV34MaximizeRestoreRect(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	before := d.layout.client
 	d.maximized = true
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1920, Bottom: 1080})
@@ -88,8 +80,7 @@ func TestV34MaximizeRestoreRect(t *testing.T) {
 
 // D4005: 前次位置不可用：工作区外的前次位置被丢弃并重新居中。
 func TestV34StartupStalePreviousPosition(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	area := wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 720}
 	stale := wapi.RECT{Left: 5000, Top: 5000, Right: 6000, Bottom: 5600}
 	if inside(area, stale.Left, stale.Top) {
@@ -104,7 +95,6 @@ func TestV34StartupStalePreviousPosition(t *testing.T) {
 // D4011: 常规尺寸下新 SQL 控件（预览按钮/状态条）可达。
 func TestV34NewSQLControlsRegular(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "permission denied"}
@@ -126,7 +116,6 @@ func TestV34NewSQLControlsRegular(t *testing.T) {
 // D4012: 紧凑尺寸下新 SQL 控件仍可达。
 func TestV34NewSQLControlsCompact(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "timeout"}
@@ -154,11 +143,7 @@ func TestV34Simulated125(t *testing.T) {
 	s.object, s.objectAsset, s.assetID = "sales.orders", "orders-prod", "orders-prod"
 	d.app.inspector = true
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1400, Bottom: 900})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
-	defer freeDC(0, dc)
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	d.paintFrame(dc, d.layout.client, false)
 	if d.px(100) != 125 {
 		t.Fatalf("125%% scale=%d", d.px(100))
@@ -168,7 +153,6 @@ func TestV34Simulated125(t *testing.T) {
 // D4014: 模拟 150%（144 DPI）下布局与命中可用。
 func TestV34Simulated150(t *testing.T) {
 	d, dc := v34shell(t, 144)
-	defer freeDC(0, dc)
 	d.paintFrame(dc, d.layout.client, false)
 	if d.px(100) != 150 {
 		t.Fatalf("150%% scale=%d", d.px(100))
@@ -185,7 +169,6 @@ func TestV34Simulated150(t *testing.T) {
 // D4021: 对象详情模态：打开后可退出，退出后焦点回对象入口。
 func TestV34ModalObjectDetail(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	d.keyboardFocus = true
 	d.paintFrame(dc, d.layout.client, false)
 	d.closeInspector()
@@ -201,7 +184,6 @@ func TestV34ModalObjectDetail(t *testing.T) {
 // D4022: 连接选择模态：Esc 退出且不遮挡编辑器。
 func TestV34ModalConnPicker(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	d.keyboardFocus = true
 	d.paintFrame(dc, d.layout.client, false)
 	d.dispatch(act("conn-open", "", 0))
@@ -221,7 +203,6 @@ func TestV34ModalConnPicker(t *testing.T) {
 // D4023: 结果详情：复制行按钮在详情内可用且焦点不串。
 func TestV34ModalResultDetail(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "id", label: "ID"}}, rows: []cellRow{{"id": "1"}}, nulls: []map[string]bool{{}}}
@@ -242,7 +223,6 @@ func TestV34ModalResultDetail(t *testing.T) {
 // D4025: 窗口重排时取消：重排后模态不残留。
 func TestV34ModalCancelOnReflow(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	d.dispatch(act("conn-open", "", 0))
 	if !d.connPicker.open {
 		t.Skipf("conn picker unavailable")

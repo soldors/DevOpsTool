@@ -24,21 +24,12 @@ type settingsPal struct {
 
 func (d *nativeWindow) settingsPalette() settingsPal {
 	c := d.activeTheme()
-	if d.app.theme.dark {
-		return settingsPal{
-			surface: rgb(0x16, 0x1B, 0x23), nav: rgb(0x11, 0x15, 0x1C),
-			border: rgb(0x2D, 0x31, 0x37), divider: rgb(0x2D, 0x37, 0x48),
-			text: c.Text, text2: c.Muted, muted: rgb(0x94, 0xA3, 0xB8), text3: c.Text3,
-			accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText, onFill: c.AccentOnFill,
-			warning: c.Warning,
-		}
-	}
 	return settingsPal{
-		surface: rgb(0xFF, 0xFF, 0xFF), nav: rgb(0xF8, 0xFA, 0xFC),
-		border: rgb(0xD5, 0xDC, 0xE6), divider: rgb(0xD5, 0xDC, 0xE6),
-		text: rgb(0x11, 0x18, 0x27), text2: rgb(0x4B, 0x55, 0x63), muted: rgb(0x4B, 0x55, 0x63), text3: rgb(0x6B, 0x72, 0x80),
-		accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText, onFill: c.AccentOnFill,
-		warning: c.Warning,
+		surface: c.Workspace, nav: c.Sidebar,
+		border: c.Border, divider: c.Border,
+		text: c.Text, text2: c.Muted, muted: c.Muted, text3: c.Text3,
+		accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText,
+		onFill: c.AccentOnFill, warning: c.Warning,
 	}
 }
 
@@ -279,7 +270,7 @@ func (d *nativeWindow) settingsDropdownPaint(dc uintptr, card wapi.RECT, footerT
 
 	// 轻柔阴影（向下偏移 2px，浅色/深色通用）。
 	aaFillRoundRect(dc, p, box(rect.Left+px(1), rect.Top+px(2), rect.Right-rect.Left, rect.Bottom-rect.Top),
-		px(7), blendColor(pal.nav, 0x000000, 0.18))
+		px(7), blendColor(pal.nav, themeShadow, 0.18))
 	// 面板背景：不透明纯色（Alpha 由 applySettingsAlpha 统一置 0xFF），
 	// 保证底层强调色/开关/文字绝不可能透出。
 	p.fillRect(dc, rect, pal.surface)
@@ -360,9 +351,9 @@ func (d *nativeWindow) settingsFooterButton(dc uintptr, r wapi.RECT, label, id, 
 		case "primary":
 			fill = pal.accent
 			if d.app.theme.dark {
-				fill = blendColor(pal.accent, rgb(0xFF, 0xFF, 0xFF), 0.10)
+				fill = blendColor(pal.accent, themeWhite, 0.10)
 			} else {
-				fill = blendColor(pal.accent, rgb(0x00, 0x00, 0x00), 0.12)
+				fill = blendColor(pal.accent, themeShadow, 0.12)
 			}
 		case "outline":
 			fill = pal.accentSoft
@@ -381,7 +372,7 @@ func (d *nativeWindow) settingsPaintToast(dc uintptr, card wapi.RECT, footerTop 
 	tw, _ := textSize(dc, p.table, text)
 	w := min(card.Right-card.Left-px(48), tw+px(58))
 	r := box(card.Left+(card.Right-card.Left-w)/2, footerTop-px(46), w, px(34))
-	aaFillRoundRect(dc, p, box(r.Left+px(2), r.Top+px(3), r.Right-r.Left, r.Bottom-r.Top), px(8), blendColor(pal.surface, rgb(0, 0, 0), 0.16))
+	aaFillRoundRect(dc, p, box(r.Left+px(2), r.Top+px(3), r.Right-r.Left, r.Bottom-r.Top), px(8), blendColor(pal.surface, themeShadow, 0.16))
 	aaFillRoundRect(dc, p, r, px(8), pal.surface)
 	aaStrokeRoundRect(dc, p, r, px(8), pal.border, 1)
 	dot := d.activeTheme().Success
@@ -436,9 +427,9 @@ func (d *nativeWindow) settingsToggle(dc uintptr, r wapi.RECT, id, label string,
 	if on {
 		aaFillRoundRect(dc, p, track, trackH/2, pal.accent)
 	} else {
-		off := rgb(0xCB, 0xD5, 0xE1)
+		off := themeSlate300
 		if d.app.theme.dark {
-			off = rgb(0x33, 0x41, 0x55)
+			off = themeDarkControlOutline
 		}
 		aaFillRoundRect(dc, p, track, trackH/2, off)
 	}
@@ -448,8 +439,8 @@ func (d *nativeWindow) settingsToggle(dc uintptr, r wapi.RECT, id, label string,
 		kx = track.Right - px(2) - knobD
 	}
 	knob := box(kx, track.Top+(trackH-knobD)/2, knobD, knobD)
-	aaCircleFill(dc, knob.Left+knobD/2, knob.Top+knobD/2, knobD/2, rgb(0xFF, 0xFF, 0xFF))
-	aaCircleStroke(dc, knob.Left+knobD/2, knob.Top+knobD/2, knobD/2, blendColor(rgb(0xFF, 0xFF, 0xFF), rgb(0, 0, 0), 0.22), 1)
+	aaCircleFill(dc, knob.Left+knobD/2, knob.Top+knobD/2, knobD/2, themeWhite)
+	aaCircleStroke(dc, knob.Left+knobD/2, knob.Top+knobD/2, knobD/2, blendColor(themeWhite, themeShadow, 0.22), 1)
 	status := "已关闭"
 	if on {
 		status = "已开启"
@@ -646,9 +637,9 @@ func (d *nativeWindow) settingsCodePreview(dc uintptr, r wapi.RECT, pal settings
 	p, px := d.painter, d.px
 	card := pal.surface
 	if d.app.theme.dark {
-		card = rgb(0x10, 0x14, 0x1F)
+		card = darkTheme.Canvas
 	} else {
-		card = rgb(0xF8, 0xFA, 0xFC)
+		card = themeSlate50
 	}
 	aaFillRoundRect(dc, p, r, px(7), card)
 	aaStrokeRoundRect(dc, p, r, px(7), pal.divider, 1)

@@ -32,14 +32,15 @@ func (d *nativeWindow) apiBodyRect(r wapi.RECT) wapi.RECT {
 }
 
 func (d *nativeWindow) apiSidebarWidth(body wapi.RECT, preferred int32) int32 {
-	width := d.unpx(body.Right - body.Left)
 	// 兜底宽度与 SQL / SSH 共用同一真源，切换模块时分割线 0px 跳动。
 	fallback := d.px(d.ideSidebarDefaultWidth(body))
 	if preferred == 0 {
 		return fallback
 	}
-	maxWidth := min(d.px(apiSidebarMax), max(fallback, d.px(width-apiRequestMin-apiResponseMin)))
-	return min(max(preferred, d.px(sidebarCompact)), maxWidth)
+	content := d.apiBodyRect(body)
+	panesMin := d.px(apiRequestMin+apiResponseMin) + 2*d.apiWorkPad() + HairlineWidth
+	maxWidth := min(d.px(apiSidebarMax), max(fallback, content.Right-content.Left-panesMin))
+	return min(max(d.px(preferred), d.px(sidebarCompact)), maxWidth)
 }
 
 func (d *nativeWindow) moveAPISidebarScroll(x, y int32) bool {
@@ -605,42 +606,13 @@ func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palet
 }
 
 func (d *nativeWindow) paintAPISidebarTabs(dc uintptr, side wapi.RECT) {
-	p, px := d.painter, d.px
-	pal := d.ideSidePanel()
-	tabbar := box(side.Left, side.Bottom-px(v4TabbarPadV*2+v4TabBtnH), side.Right-side.Left, px(v4TabbarPadV*2+v4TabBtnH))
-	p.fillRect(dc, tabbar, pal.Surface2)
-	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)
+	_, _, _, footer := d.v4Geometry(side)
 	labels := apiSidebarTabLabels()
-	for i, label := range labels {
-		r := d.v4TabRect(side, i)
-		active := d.app.api.sidebarTab == i
-		fill, border, fg := pal.Surface, pal.BorderStrong, pal.Text2
-		if active {
-			fill, border, fg = pal.AccentSoft, blendColor(pal.AccentSoft, pal.Accent, 0.35), pal.Accent
-		}
-		aaFillRoundRect(dc, p, r, px(7), fill)
-		aaStrokeRoundRect(dc, p, r, px(7), border, 1)
-		// 底部三个切换按钮必须完整显示图标与文字，绝不出现「集… / 历… / 环…」裁切。
-		// 宽度足够时图标 + 文字；极窄时优先保文字（丢弃图标），始终不让省略号出现。
-		iconW := px(apiSideTabIcon)
-		showIcon := r.Right-r.Left >= d.apiSidebarTabNeededWidth(dc, label)
-		textL := r.Left + px(apiSideTabPadL)
-		if showIcon {
-			iconR := box(textL, r.Top+(r.Bottom-r.Top-iconW)/2, iconW, iconW)
-			switch i {
-			case 0:
-				v4DatabaseIcon(dc, iconR, fg)
-			case 1:
-				v4ClockIcon(dc, iconR, fg)
-			default:
-				v4TableIcon(dc, iconR, fg)
-			}
-			textL = iconR.Right + px(apiSideTabGap)
-		}
-		textR := box(textL, r.Top, max(0, r.Right-px(apiSideTabPadR)-textL), r.Bottom-r.Top)
-		d.v4TextLeft(dc, textR, p.status, fg, label)
-		d.hits.addFocus(r, act("api-sidebar-tab", "", i), label)
-	}
+	d.paintSidebarSegments(dc, side, footer, d.ideSidePanel(), d.app.api.sidebarTab, [3]sidebarSegment{
+		{labels[0], v4DatabaseIcon, act("api-sidebar-tab", "", 0)},
+		{labels[1], v4ClockIcon, act("api-sidebar-tab", "", 1)},
+		{labels[2], v4TableIcon, act("api-sidebar-tab", "", 2)},
+	})
 }
 func apiJSONPretty(src string) (string, bool) {
 	trimmed := strings.TrimSpace(src)

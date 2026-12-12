@@ -560,7 +560,7 @@ func (d *nativeWindow) paintSearch(dc uintptr, r wapi.RECT, p nativePainter, pal
 	aaStrokeRoundRect(dc, p, noR, px(6), pal.Border, 1)
 	p.textCenter(dc, noR, p.bodyStrong, pal.Text2, "取消")
 	aaFillRoundRect(dc, p, okR, px(6), pal.Accent)
-	p.textCenter(dc, okR, p.bodyStrong, rgb(255, 255, 255), "打开")
+	p.textCenter(dc, okR, p.bodyStrong, themeWhite, "打开")
 }
 
 // runImport 是唯一生产导入路径：预检 → 确认 → 运行，全部由 Core 事务入口完成。

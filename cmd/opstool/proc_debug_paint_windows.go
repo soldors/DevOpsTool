@@ -113,7 +113,7 @@ func (d *nativeWindow) paintProcDebug(dc uintptr, r wapi.RECT) {
 	d.paintProcOutline(dc, l.btnCancel, "取消", pal)
 	if st.policy == PolicyWritable && hasPreview {
 		aaFillRoundRect(dc, p, l.btnExec, px(7), pal.Accent)
-		p.textCenter(dc, l.btnExec, p.bodyStrong, rgb(0xFF, 0xFF, 0xFF), "立即执行")
+		p.textCenter(dc, l.btnExec, p.bodyStrong, themeWhite, "立即执行")
 	} else {
 		aaFillRoundRect(dc, p, l.btnExec, px(7), pal.Surface3)
 		p.textCenter(dc, l.btnExec, p.bodyStrong, pal.Disabled, "立即执行")

@@ -17,7 +17,6 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/xcc"
 )
 
 // Each EDIT owns its callback association until WM_NCDESTROY.
@@ -66,7 +65,7 @@ func (d *nativeWindow) ensureSidebarFilterEdit(kind string) uintptr {
 	if h := d.sidebarFilterEdit(kind); h != 0 && wapi.IsWindow(h) {
 		return h
 	}
-	edit := d.createFlatEdit(d.hwnd, xcc.WS_(0x0044), flatEditUI) // ES_AUTOHSCROLL|ES_LEFT
+	edit := d.createFlatEdit(d.hwnd, editAutoHScroll, flatEditUI)
 	if edit == 0 {
 		return 0
 	}

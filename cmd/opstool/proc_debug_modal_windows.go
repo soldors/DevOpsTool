@@ -57,7 +57,7 @@ func (d *nativeWindow) procBuildSearch() {
 	if m.edit == 0 {
 		return
 	}
-	wapi.SendMessageW(m.edit, 0x1501, 1, uintptr(unsafe.Pointer(mustUTF16("搜索或选择存储过程…")))) // EM_SETCUEBANNER
+	setEditCue(m.edit, "搜索或选择存储过程…")
 	wapi.SendMessageW(m.edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(m.proc.filter))))
 	editSubclass.Call(m.edit, procEditSubclassPtr(), 88, m.hwnd)
 }

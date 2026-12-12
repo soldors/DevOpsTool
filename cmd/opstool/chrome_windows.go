@@ -192,7 +192,16 @@ func drawNativeText(dc uintptr, rect wapi.RECT, font uintptr, color uint32, text
 }
 
 func (p nativePainter) stroke(dc uintptr, fromX, fromY, toX, toY int32, color uint32) {
-	DrawAALine(dc, fromX, fromY, toX, toY, color, 1)
+	switch {
+	case fromY == toY:
+		left := min(fromX, toX)
+		p.hLine(dc, left, fromY, max(fromX, toX)-left+1, color)
+	case fromX == toX:
+		top := min(fromY, toY)
+		p.vLine(dc, fromX, top, max(fromY, toY)-top+1, color)
+	default:
+		DrawAALine(dc, fromX, fromY, toX, toY, color, 1)
+	}
 }
 
 // paintWindow builds the frame in a memory DC, then copies the dirty pixels.
@@ -270,6 +279,7 @@ func (d *nativeWindow) paintFrame(dc uintptr, rect wapi.RECT, popup bool) {
 	d.paintToast(dc, l)
 	d.restorePaintedFocus(target)
 	d.clampFocusIndex()
+	d.paintObjectSearchCaret(dc)
 	if d.keyboardFocus {
 		d.paintFocusRing(dc)
 	}

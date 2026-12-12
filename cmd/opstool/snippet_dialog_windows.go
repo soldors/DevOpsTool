@@ -246,7 +246,7 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 		cardLocal := box(x-origin.X, y-origin.Y, layout.width, layout.height)
 		if buf := popupBackBuffer(backdrop, client.Right, client.Bottom); buf != nil {
 			pixels := popupPixels(buf)
-			copy(pixels, settingsShadowOverlay(cardLocal, client.Right, client.Bottom, d.px(10), d.dpi, d.app.theme.dark))
+			DrawSoftShadow(pixels, client.Right, client.Bottom, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
 			fill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
 			for yy := max(0, cardLocal.Top); yy < min(client.Bottom, cardLocal.Bottom); yy++ {
 				for xx := max(0, cardLocal.Left); xx < min(client.Right, cardLocal.Right); xx++ {
@@ -276,14 +276,14 @@ func (d *nativeWindow) openSnippetDialogOwned(seed sqlstore.FavoriteItem, onSave
 	mk := func(style xcc.WS_, kind flatEditKind) uintptr {
 		return d.createFlatEdit(hwnd, style, kind)
 	}
-	titleEdit := mk(0x0040, flatEditUI)
+	titleEdit := mk(editAutoHScroll, flatEditUI)
 	var groupEdit, triggerEdit uintptr
 	if fromManager {
-		triggerEdit = mk(0x0040, flatEditUI)
+		triggerEdit = mk(editAutoHScroll, flatEditUI)
 	} else {
-		groupEdit = mk(0x0040, flatEditUI)
+		groupEdit = mk(editAutoHScroll, flatEditUI)
 	}
-	sqlEdit := mk(0x0040|0x0004|0x1000|0x00200000, flatEditCode)
+	sqlEdit := d.createFlatMultilineEdit(hwnd, xcc.WS_VSCROLL, flatEditCode)
 	for _, e := range []uintptr{titleEdit, groupEdit, triggerEdit, sqlEdit} {
 		if e == 0 {
 			continue
@@ -541,13 +541,6 @@ func restoreSnippetFocus(owner, focus uintptr) {
 	wapi.SetFocus(focus)
 }
 
-func setEditCue(hwnd uintptr, cue string) {
-	if hwnd == 0 || cue == "" {
-		return
-	}
-	wapi.SendMessageW(hwnd, 0x1501, 1, uintptr(unsafe.Pointer(mustUTF16(cue))))
-}
-
 func nativeEditText(hwnd uintptr) string {
 	if hwnd == 0 {
 		return ""
@@ -712,12 +705,12 @@ func (d *nativeWindow) paintSnippetDialog(dc uintptr) {
 		p.textLeft(dc, m.layout.hint, p.status, pal.Text3, "Ctrl+Enter 保存 · Esc 取消")
 	}
 	cancelFill, saveFill := pal.Surface, pal.Accent
-	cancelInk, saveInk := pal.Text2, rgb(0xff, 0xff, 0xff)
+	cancelInk, saveInk := pal.Text2, themeWhite
 	if m.hover == snippetCancelControl {
 		cancelFill = pal.Surface3
 	}
 	if m.hover == snippetSaveControl {
-		saveFill = blendColor(pal.Accent, 0x000000, 0.12)
+		saveFill = blendColor(pal.Accent, themeShadow, 0.12)
 	}
 	aaFillRoundRect(dc, p, m.layout.cancelR, px(8), cancelFill)
 	aaStrokeRoundRect(dc, p, m.layout.cancelR, px(8), pal.Border, 1)

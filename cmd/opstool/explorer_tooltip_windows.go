@@ -159,7 +159,7 @@ func (d *nativeWindow) paintExplorerTooltip(dc uintptr, panel, content wapi.RECT
 	}
 	r := box(x, y, w, h)
 	// 阴影用两层偏移半透明底色替代，保持 GDI+ 轻量。
-	aaFillRoundRect(dc, p, box(r.Left+px(2), r.Top+px(2), r.Right-r.Left, r.Bottom-r.Top), px(8), blendColor(pal.Surface, 0x000000, 0.18))
+	aaFillRoundRect(dc, p, box(r.Left+px(2), r.Top+px(2), r.Right-r.Left, r.Bottom-r.Top), px(8), blendColor(pal.Surface, themeShadow, 0.18))
 	aaFillRoundRect(dc, p, r, px(8), pal.Surface2)
 	aaStrokeRoundRect(dc, p, r, px(8), pal.BorderStrong, 1)
 	d.v4TextLeft(dc, box(r.Left+px(10), r.Top+px(6), r.Right-r.Left-px(20), px(18)), p.tableHead, pal.Text3, "SQL 预览")

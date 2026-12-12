@@ -8,8 +8,7 @@ import (
 
 // D3936: 组合后执行：未提交组合先落字，再按当前草稿提交。
 func TestV34IMEComposeThenRun(t *testing.T) {
-	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlAt(t, 1280, 800)
 	p := v33addPane(t, d, s, "SELECT '甲';")
 	if p == nil {
 		t.Skip("editor unavailable")
@@ -38,8 +37,7 @@ func TestV34IMEComposeThenRun(t *testing.T) {
 
 // D3937: 候选未提交时取消，不改变原输入。
 func TestV34IMECancelKeepsDraft(t *testing.T) {
-	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlAt(t, 1280, 800)
 	_ = s
 	d.hits.reset()
 	d.hits.addFocus(box(0, 0, 200, 24), act("sql-obj-search", "", 0), "搜索")
@@ -58,8 +56,7 @@ func TestV34IMECancelKeepsDraft(t *testing.T) {
 
 // D3941: 长消息在状态条按摘要压缩，不撑破单行。
 func TestV34LongMessageCompact(t *testing.T) {
-	_, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
+	_, s, _ := v34tlAt(t, 1280, 800)
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: strings.Repeat("执行失败：权限不足。", 40)}
 	summary, hint := v34ErrorSummary(s)
@@ -73,8 +70,7 @@ func TestV34LongMessageCompact(t *testing.T) {
 
 // D3942: 高频进度事件不重复推进阶段。
 func TestV34HighFrequencyEvents(t *testing.T) {
-	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlAt(t, 1280, 800)
 	s.status = statusRunning
 	s.result = nil
 	s.runID = "R1"
@@ -93,7 +89,6 @@ func TestV34HighFrequencyEvents(t *testing.T) {
 // D3943: 不可用按钮（运行中的再次执行）不注册命中。
 func TestV34DisabledButtonNotHittable(t *testing.T) {
 	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
 	s.status = statusRunning
 	s.result = nil
 	d.paintFrame(dc, d.layout.client, false)
@@ -110,8 +105,7 @@ func TestV34DisabledButtonNotHittable(t *testing.T) {
 
 // D3944: 重复终态事件幂等。
 func TestV34DuplicateTerminalEvents(t *testing.T) {
-	d, s, dc := v34tlAt(t, 1280, 800)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlAt(t, 1280, 800)
 	s.status = statusDone
 	s.result = &resultSnapshot{status: statusDone, runID: "R1", eivedRows: 3}
 	for i := 0; i < 5; i++ {

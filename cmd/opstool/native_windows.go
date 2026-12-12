@@ -984,9 +984,13 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 	case wapi.WM_PAINT:
 		d.armSSHCursorBlink()
 		d.paintWindow(hwnd, false)
-		d.syncObjectSearchCaret()
 		d.refreshUIA()
 		return 0
+	case 0x0113: // WM_TIMER
+		if wParam == objectSearchTimerID {
+			d.tickObjectSearchCaret()
+			return 0
+		}
 	case wapi.WM_ACTIVATE:
 		active := uint16(wParam) != 0 // WA_INACTIVE
 		d.setActive(active)
@@ -1011,6 +1015,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.invalidate()
 		}
 		d.destroyObjectSearchCaret()
+		invalidateRegion(d.hwnd, &d.objectSearch.field)
 		// 打开右键菜单会让主窗短暂失去焦点：这里不能关闭菜单（否则一闪而过），
 		// 菜单由点击外部、Esc、滚动或切换模块关闭。
 		d.cancelInputComposition()
@@ -1318,6 +1323,7 @@ func nativeWindowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uint
 			d.toastTimer = nil
 		}
 		d.destroyObjectSearchCaret()
+		releaseSDFScratch()
 		d.eventMu.Lock()
 		d.closed = true
 		d.pending = nil
@@ -1378,16 +1384,8 @@ func (d *nativeWindow) drainPending() {
 // editorPaneInner 返回 Scintilla 子窗口相对卡片的内缩矩形。
 //
 // 约束：左右各 12px、上 6px、下 8px；卡片圆角 10px，左右内缩大于圆角半径，
-// 因此子窗口四角不会压到卡片圆角，也不会出现 1px 缝隙（边框始终可见）。
 func (d *nativeWindow) editorPaneInner(l layout) wapi.RECT {
-	// 无白边贴合：左右仅避让 1px 卡片边框，顶部贴工具栏分割线；
-	// 底部保留圆角半径的内缩，由 paintEditorFrame 用代码区底色填充。
-	return wapi.RECT{
-		Left:   l.editor.Left + d.px(1),
-		Top:    l.editor.Top,
-		Right:  l.editor.Right - d.px(1),
-		Bottom: l.editor.Bottom - d.px(10),
-	}
+	return l.editor
 }
 
 // scrollTabs 横向滚动标签区（约 160 逻辑像素），边界在绘制时统一钳位。

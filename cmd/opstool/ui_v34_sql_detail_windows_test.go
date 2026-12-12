@@ -25,17 +25,13 @@ func v34detailWin(t *testing.T, object, assetID string) (*nativeWindow, uintptr)
 	s.object, s.objectAsset = object, assetID
 	d.app.inspector = true
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	return d, dc
 }
 
 // D3851: 表对象详情的命中指向当前对象与资产。
 func TestV34DetailHitTable(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	d.paintFrame(dc, d.layout.client, false)
 	meta := v34ObjectMetaFor(d)
 	if meta.Object != "sales.orders" || meta.AssetName == "" {
@@ -59,7 +55,6 @@ func TestV34DetailHitTable(t *testing.T) {
 // D3852: 视图对象同样按当前对象/资产解析。
 func TestV34DetailHitView(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders_view", "orders-prod")
-	defer freeDC(0, dc)
 	d.paintFrame(dc, d.layout.client, false)
 	if got := d.inspectorTitle(); got != "对象详情" {
 		t.Fatalf("title=%q", got)
@@ -71,8 +66,7 @@ func TestV34DetailHitView(t *testing.T) {
 
 // D3853: 同名跨库时限定名带数据库前缀，且不串到他会话。
 func TestV34DetailSameNameCrossDatabase(t *testing.T) {
-	d, dc := v34detailWin(t, "public.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "public.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.req.Database = "shop"
 	s.catalog.req.Schema = "public"
@@ -98,7 +92,6 @@ func TestV34DetailSameNameCrossDatabase(t *testing.T) {
 // D3854: 列表重排（结果视图变化）后详情仍指向同一对象。
 func TestV34DetailAfterReorder(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	before := v34ObjectMetaFor(d)
 	s := d.app.currentSession()
 	s.result = &resultSnapshot{status: statusDone, runID: "R", columns: []column{{key: "id", label: "ID"}}}
@@ -116,7 +109,6 @@ func TestV34DetailAfterReorder(t *testing.T) {
 // D3855: 失效对象（目录已换层）不残留旧的列，且提示可读。
 func TestV34DetailStaleObject(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.catalog.columns = nil
 	s.catalog.columnMessage = "对象已失效：目录已刷新"
@@ -129,8 +121,7 @@ func TestV34DetailStaleObject(t *testing.T) {
 
 // D3857: 列序与类型（按 Position 排序）。
 func TestV34ColumnOrderAndType(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{
 		{Name: "total_amount", TypeName: "numeric(18,2)", Position: 3},
@@ -151,8 +142,7 @@ func TestV34ColumnOrderAndType(t *testing.T) {
 
 // D3858: 可空标记与默认值来源。
 func TestV34ColumnNullable(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{
 		{Name: "id", TypeName: "bigint", Nullable: false, Position: 1},
@@ -173,8 +163,7 @@ func TestV34ColumnNullable(t *testing.T) {
 
 // D3859: 超长列名完整保留且可进限定预览。
 func TestV34ColumnLongName(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	long := strings.Repeat("very_long_column_", 8)
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{{Name: long, TypeName: "text", Position: 1}}
@@ -189,8 +178,7 @@ func TestV34ColumnLongName(t *testing.T) {
 
 // D3860: 中文列名原样展示（不加引号也可读）。
 func TestV34ColumnCJKName(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{
 		{Name: "订单号", TypeName: "text", Nullable: true, Position: 1},
@@ -207,8 +195,7 @@ func TestV34ColumnCJKName(t *testing.T) {
 
 // 空元数据：无列时给出能力不可用回退，预览仍可生成 SELECT *。
 func TestV34EmptyColumnMetadata(t *testing.T) {
-	d, dc := v34detailWin(t, "custom.unknown_table", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "custom.unknown_table", "orders-prod")
 	meta := v34ObjectMetaFor(d)
 	if len(meta.Columns) != 0 {
 		t.Fatalf("unexpected columns")

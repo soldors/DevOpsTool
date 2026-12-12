@@ -639,8 +639,7 @@ func (d *nativeWindow) confirmDownloadOverwrite() bool {
 	if d.downloadConfirmOverwrite != nil {
 		return d.downloadConfirmOverwrite()
 	}
-	return wapi.MessageBoxW(d.hwnd, "目标文件已存在，是否覆盖？", windowTitle,
-		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
+	return d.confirmAction("覆盖文件", "目标文件已存在，是否覆盖？", "覆盖")
 }
 
 // ---------- SSH / SFTP（会话操作见 ssh_ops_windows.go） ----------

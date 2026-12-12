@@ -389,7 +389,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 		modalOwners.Store(backdrop, d)
 		if buf := popupBackBuffer(backdrop, cw, ch); buf != nil {
 			pixels := popupPixels(buf)
-			copy(pixels, settingsShadowOverlay(cardLocal, cw, ch, d.px(10), d.dpi, d.app.theme.dark))
+			DrawSoftShadow(pixels, cw, ch, cardLocal, d.px(RadiusModal), d.dpi, d.app.theme.dark)
 			// 卡片先在遮罩层画一层同色底，卡片窗口首帧未绘制时也不会露出主窗。
 			cardFill := 0xFF000000 | (d.ws().Surface & 0x00FFFFFF)
 			for yy := max(0, cardLocal.Top); yy < min(ch, cardLocal.Bottom); yy++ {
@@ -428,7 +428,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	}
 	editRect := box(d.px(24), editY, width-d.px(48), d.px(30))
 	// 统一收口：带 UI 字体创建，再按真实字高垂直居中放进外壳。
-	edit := d.createFlatEdit(hwnd, xcc.WS_(0x0044) /*ES_AUTOHSCROLL|ES_LEFT*/, flatEditUI)
+	edit := d.createFlatEdit(hwnd, editAutoHScroll, flatEditUI)
 	if edit != 0 {
 		d.layoutFlatSingleLineEdit(edit, editRect, flatEditUI, 0)
 		wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(value))))
@@ -438,7 +438,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 	var snippetRect wapi.RECT
 	if kind == modalSSHSnippet {
 		snippetRect = box(d.px(24), editRect.Bottom+d.px(32), width-d.px(48), d.px(134))
-		snippetEdit = d.createFlatEdit(hwnd, xcc.WS_(0x00201044), flatEditCode) // WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE | ES_AUTOHSCROLL
+		snippetEdit = d.createFlatMultilineEdit(hwnd, xcc.WS_VSCROLL, flatEditCode)
 		d.layoutFlatMultiLineEdit(snippetEdit, snippetRect)
 		wapi.SendMessageW(snippetEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(strings.ReplaceAll(preview, "\n", "\r\n")))))
 		preview = ""
@@ -487,7 +487,7 @@ func (d *nativeWindow) showModal(kind modalKind, title, subtitle, value, checkLa
 func mustUTF16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
 
 func modalWindowExStyle() xcc.WS_EX_ { return xcc.WS_EX_(0x02000000 | 0x00000080) } // WS_EX_COMPOSITED|TOOLWINDOW
-func modalEditStyle() xcc.WS_        { return xcc.WS_(0x40000000 | 0x0004) }
+func modalEditStyle() xcc.WS_        { return xcc.WS_CHILD | editAutoHScroll }
 
 func (d *nativeWindow) closeModal() {
 	if d.modal.hwnd != 0 {
@@ -738,13 +738,13 @@ func (d *nativeWindow) paintModal(dc uintptr) {
 		okColor = blendColor(okColor, pal.Surface, 0.12)
 	}
 	aaFillRoundRect(dc, p, m.okRect, px(7), okColor)
-	p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), m.okLabel)
+	p.textCenter(dc, m.okRect, p.bodyStrong, themeWhite, m.okLabel)
 	if m.kind == modalStrong {
 		hint := "请输入对象名称 \"" + m.require + "\" 以确认"
 		ink := pal.Text3
 		if enabled {
 			hint = "名称匹配，可以执行"
-			ink = rgb(0x16, 0xA3, 0x4A)
+			ink = themeSuccessMark
 		}
 		p.textLeft(dc, box(px(24), m.editRect.Bottom+px(4), r.Right-px(48), px(20)), p.status, ink, hint)
 	}
@@ -754,7 +754,7 @@ func (d *nativeWindow) paintFlatEdit(dc uintptr, r wapi.RECT, pal wsPalette) {
 	p, px := d.painter, d.px
 	fill := pal.Surface
 	if d.app.theme.dark {
-		fill = rgb(0x0F, 0x17, 0x2A)
+		fill = themeSlate900
 	}
 	aaFillRoundRect(dc, p, r, px(6), fill)
 	border, width := pal.BorderStrong, int32(1)
@@ -1511,7 +1511,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 			}
 		}
 		p.textCenter(dc, m.noRect, p.bodyStrong, pal.Text2, "取消")
-		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "下一步")
+		p.textCenter(dc, m.okRect, p.bodyStrong, themeWhite, "下一步")
 		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
 	case m.wizardStep == 1:
 		p.textLeft(dc, box(px(24), px(124), px(140), px(18)), p.status, pal.Text3, "目标表名")
@@ -1549,7 +1549,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		}
 		p.textCenter(dc, m.altRect, p.bodyStrong, pal.Text2, "上一步")
 		aaStrokeRoundRect(dc, p, m.altRect, px(7), pal.Border, 1)
-		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "下一步")
+		p.textCenter(dc, m.okRect, p.bodyStrong, themeWhite, "下一步")
 		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
 	case m.wizardStep == 2:
 		m.searchRects = m.searchRects[:0]
@@ -1574,7 +1574,7 @@ func (d *nativeWindow) paintWizard(dc uintptr, r wapi.RECT, p nativePainter, pal
 		p.textLeft(dc, box(px(24), y+px(34), r.Right-px(48), px(20)), p.status, pal.Text3, "开始后先预检并冻结源文件/表结构；完整事务取消会回滚，逐批提交只用于追加。")
 		p.textCenter(dc, m.altRect, p.bodyStrong, pal.Text2, "上一步")
 		aaStrokeRoundRect(dc, p, m.altRect, px(7), pal.Border, 1)
-		p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "开始导入")
+		p.textCenter(dc, m.okRect, p.bodyStrong, themeWhite, "开始导入")
 		aaFillRoundRect(dc, p, m.okRect, px(7), pal.Accent)
 	}
 	if m.wizardBusy {

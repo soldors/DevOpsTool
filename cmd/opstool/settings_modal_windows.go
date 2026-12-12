@@ -231,11 +231,9 @@ func applySettingsAlpha(buf *popupBuffer, card wapi.RECT, dark bool, w, h int32)
 		return
 	}
 	radius := int32(10 * max(1, w) / 760)
-	overlay := settingsShadowOverlay(card, w, h, radius, gDPI, dark)
-	for i, v := range overlay {
-		if v != 0 {
-			pixels[i] = v
-		} else if insideRoundRect(card, int32(i)%w, int32(i)/w, radius) {
+	DrawSoftShadow(pixels, w, h, card, radius, gDPI, dark)
+	for i := range pixels[:int(w)*int(h)] {
+		if insideRoundRect(card, int32(i)%w, int32(i)/w, radius) {
 			pixels[i] |= 0xFF000000
 		}
 	}

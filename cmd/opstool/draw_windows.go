@@ -55,16 +55,7 @@ func (p nativePainter) dot(dc uintptr, cx, cy, r int32, color uint32) {
 
 // poly 用点集填充多边形（用于三角等图标）。points 为物理像素坐标对。
 func (p nativePainter) poly(dc uintptr, color uint32, points []wapi.POINT) {
-	if len(points) < 3 {
-		return
-	}
-	prev, _, _ := selectObject.Call(dc, p.brush)
-	penPrev, _, _ := selectObject.Call(dc, p.pen)
-	setBrushColor.Call(dc, colorRef(color))
-	setPenColor.Call(dc, colorRef(color))
-	gdiPolygon.Call(dc, uintptr(unsafe.Pointer(&points[0])), uintptr(len(points)))
-	selectObject.Call(dc, penPrev)
-	selectObject.Call(dc, prev)
+	aaFillPolygon(dc, points, color)
 }
 
 // putText 是绘制单行文本的便捷入口（带垂直居中与省略）。

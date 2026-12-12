@@ -42,13 +42,12 @@ func settingsShadowOverlay(card wapi.RECT, w, h, radius, dpi int32, dark bool) [
 	}
 
 	baseA := 56 // rgba(15,23,42,0.22)
-	bgR, bgG, bgB := 15, 23, 42
-	shadowR, shadowG, shadowB := 15, 23, 42
+	color := themeSlate900
 	if dark {
 		baseA = 128 // rgba(0,0,0,0.50)
-		bgR, bgG, bgB = 0, 0, 0
-		shadowR, shadowG, shadowB = 0, 0, 0
+		color = themeShadow
 	}
+	red, green, blue := int(color>>16&0xff), int(color>>8&0xff), int(color&0xff)
 	shadow, sw, sh, pad := settingsShadowBitmap(card.Right-card.Left, card.Bottom-card.Top, radius, dpi, dark)
 	pixels := make([]uint32, int(w*h))
 	for y := int32(0); y < h; y++ {
@@ -66,9 +65,9 @@ func settingsShadowOverlay(card wapi.RECT, w, h, radius, dpi int32, dark bool) [
 				continue
 			}
 			// 预乘 RGB：阴影 + 遮罩底色。
-			r := shadowR*sa/255 + bgR*baseA*(255-sa)/(255*255)
-			g := shadowG*sa/255 + bgG*baseA*(255-sa)/(255*255)
-			b := shadowB*sa/255 + bgB*baseA*(255-sa)/(255*255)
+			r := red * outA / 255
+			g := green * outA / 255
+			b := blue * outA / 255
 			pixels[y*w+x] = uint32(outA)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
 		}
 	}
@@ -88,11 +87,10 @@ func settingsShadowBitmap(cardW, cardH, radius, dpi int32, dark bool) ([]uint8, 
 	sw, sh := cardW+pad*2, cardH+pad*2
 	mask := make([]uint8, int(sw*sh))
 	card := wapi.RECT{Left: pad, Top: pad, Right: pad + cardW, Bottom: pad + cardH}
-	for y := int32(0); y < sh; y++ {
-		for x := int32(0); x < sw; x++ {
-			if insideRoundRect(card, x, y, radius) {
-				mask[y*sw+x] = 255
-			}
+	radius = sdfCornerRadius(card, radius)
+	for y := card.Top; y < card.Bottom; y++ {
+		for x := card.Left; x < card.Right; x++ {
+			mask[y*sw+x] = sdfCoverage(sdfRoundedRectDistance(card, float64(x)+0.5, float64(y)+0.5, radius))
 		}
 	}
 	near := boxBlur3Alpha(mask, sw, sh, int(nearBlur))

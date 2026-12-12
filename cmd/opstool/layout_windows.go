@@ -45,13 +45,14 @@ func (d *nativeWindow) computeLayout(rect wapi.RECT) layout {
 	l := layout{client: wapi.RECT{Right: w, Bottom: h}}
 	l.width = d.unpx(w)
 	// 紧凑阈值：1024 逻辑像素以下。
-	l.compact = l.width < 1024
+	l.compact = l.width < sidebarCompactAt
 
 	topH := p(topBarHeight)
 	statusH := p(statusBarHeight)
 	l.topBar = wapi.RECT{Left: 0, Top: 0, Right: w, Bottom: topH}
 	l.statusBar = wapi.RECT{Left: 0, Top: h - statusH, Right: w, Bottom: h}
-	body := wapi.RECT{Left: 0, Top: topH, Right: w, Bottom: h - statusH}
+	pad := p(OuterFramePad)
+	body := wapi.RECT{Left: pad, Top: topH + pad, Right: w - pad, Bottom: h - statusH - pad}
 
 	if d.app.module == moduleSQL {
 		d.layoutSQL(&l, body)
@@ -75,7 +76,7 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	sideW := p(d.ideSidebarDefaultWidth(body))
 	if d.explorerCollapsed && len(d.app.sessions) > 0 {
 		sideW = 0 // 顶栏开关收起时完全释放左侧宽度（空态仍显示对象树）
-	} else if d.hasSQLExplorer() && d.explorerWidth != 0 {
+	} else if d.explorerWidth != 0 {
 		sideW = p(d.clampExplorerWidth(d.explorerWidth, l.width))
 	}
 	l.sidebar = wapi.RECT{Left: body.Left, Top: body.Top, Right: body.Left + sideW, Bottom: body.Bottom}

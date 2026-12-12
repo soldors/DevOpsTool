@@ -3,7 +3,6 @@ package main
 // zz_snippet_fixes_test.go · 片段文本/方言/补全/删除确认回归。
 
 import (
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -66,34 +65,6 @@ func TestSnippetCompletionDetailDedupesTrigger(t *testing.T) {
 	}
 	if got := snippetCompletionDetail("业务访问", "bvi", "SELECT 1"); got != "业务访问" {
 		t.Fatalf("distinct title must be kept: %q", got)
-	}
-}
-
-func TestSnippetDeleteConfirmSeam(t *testing.T) {
-	prev := snippetDeleteConfirm
-	t.Cleanup(func() { snippetDeleteConfirm = prev })
-	store := sqlstore.OpenFavorites(filepath.Join(t.TempDir(), "f.json"))
-	item := sqlstore.FavoriteItem{ID: "1", Kind: sqlstore.FavoriteKindSnippet, Trigger: "bvi", SQL: "SELECT 1"}
-	if err := store.Upsert(item); err != nil {
-		t.Fatal(err)
-	}
-	asked := 0
-	snippetDeleteConfirm = func(owner uintptr, msg string) bool { asked++; return false }
-	if snippetDeleteConfirm(0, "x") {
-		t.Fatal("cancel must return false")
-	}
-	if asked != 1 || len(store.Items()) != 1 {
-		t.Fatal("cancel must keep the snippet")
-	}
-	snippetDeleteConfirm = func(owner uintptr, msg string) bool { asked++; return true }
-	if !snippetDeleteConfirm(0, "x") {
-		t.Fatal("confirm must return true")
-	}
-	if err := store.Remove("1"); err != nil {
-		t.Fatal(err)
-	}
-	if len(store.Items()) != 0 {
-		t.Fatal("confirmed delete must remove the snippet")
 	}
 }
 

@@ -25,7 +25,6 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/xcc"
 
 	"opstool/internal/core"
 	"opstool/internal/core/credentials"
@@ -246,9 +245,9 @@ func sshHostSetFieldValue(f *sshHostForm, key, v string) {
 
 // sshHostCreateEdit 创建单个抗锯齿原生 EDIT（与新建数据库连接同款字体/风格）。
 func (d *nativeWindow) sshHostCreateEdit(key, initial string, password bool) uintptr {
-	style := xcc.WS_(0x0044) // ES_AUTOHSCROLL|ES_LEFT
+	style := editAutoHScroll
 	if password {
-		style |= 0x0080 // ES_PASSWORD
+		style |= editPassword
 	}
 	edit := d.createFlatEdit(d.modal.hwnd, style, flatEditUI)
 	if edit == 0 {
@@ -589,7 +588,7 @@ func (d *nativeWindow) paintSSHHostModal(dc uintptr, r wapi.RECT) {
 	d.paintConnOutlineBtn(dc, testR, "测试连接", pal)
 	d.paintConnOutlineBtn(dc, cancelR, "取消", pal)
 	aaFillRoundRect(dc, p, saveR, px(7), pal.Accent)
-	p.textCenter(dc, saveR, p.bodyStrong, rgb(0xFF, 0xFF, 0xFF), "保存连接")
+	p.textCenter(dc, saveR, p.bodyStrong, themeWhite, "保存连接")
 }
 
 // paintSSHHostEye 在密码/口令行右侧绘制眼睛图标并登记命中矩形。

@@ -141,23 +141,21 @@ func TestTopBarModuleLabelsRenderInFull(t *testing.T) {
 					h := tab.Bottom - tab.Top
 					refRect := box(0, 0, refEdge, h)
 					d.painter.fillRect(ref.dc, refRect, colors.Panel)
-					d.painter.textLeft(ref.dc, refRect, d.painter.tableHead, colors.Accent, labels[i])
+					font := d.painter.font(FontNavActive)
+					d.painter.textLeft(ref.dc, refRect, font, colors.Accent, labels[i])
 					flushIconGDI.Call()
 
 					left := tab.Left + d.px(11) + d.px(15) + d.px(6)
-					textW := textWidth(ref.dc, d.painter.tableHead, labels[i])
+					textW := textWidth(ref.dc, font, labels[i])
 					if textW <= 0 || left+textW >= tab.Right {
-						t.Errorf("%s: full label needs %d pixels, tab has %d after the icon", labels[i], textW, tab.Right-left)
-						continue
+						t.Fatalf("%s: full label needs %d pixels, tab has %d after the icon", labels[i], textW, tab.Right-left)
 					}
-				compareLabel:
 					for y := d.px(5); y < h-d.px(5); y++ {
 						actualRow := int((tab.Top+y)*edge + left)
 						refRow := int(y * refEdge)
 						for x := 0; x < int(textW); x++ {
 							if pixels[actualRow+x]&0xffffff != reference[refRow+x]&0xffffff {
-								t.Errorf("%s: selected label differs from its full rendering at (%d, %d)", labels[i], x, y)
-								break compareLabel
+								t.Fatalf("%s: selected label differs from its full rendering at (%d, %d)", labels[i], x, y)
 							}
 						}
 					}

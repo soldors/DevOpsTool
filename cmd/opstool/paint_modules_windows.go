@@ -8,8 +8,8 @@ import "github.com/twgh/xcgui/wapi"
 // moduleContext 绘制模块通用标题区，返回内容起点 y。
 func (d *nativeWindow) moduleContext(dc uintptr, r wapi.RECT, title, sub string) int32 {
 	p, c, px := d.painter, d.painter.col(), d.px
-	p.fillRect(dc, r, c.Rail)
 	ctxH := px(uiV4ContextHeight)
+	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, ctxH), c.Rail)
 	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4TitleY), r.Right-r.Left-px(40), px(uiV4TitleH)), p.pageTitle, c.Text, title)
 	p.textLeft(dc, box(r.Left+px(uiV4ContextPadX), r.Top+px(uiV4SubY), r.Right-r.Left-px(40), px(uiV4SubH)), p.table, c.Muted, sub)
 	p.hLine(dc, r.Left, r.Top+ctxH-1, r.Right-r.Left, c.Border)
@@ -17,9 +17,8 @@ func (d *nativeWindow) moduleContext(dc uintptr, r wapi.RECT, title, sub string)
 }
 
 func (d *nativeWindow) paintModule(dc uintptr, l layout) {
-	p, c := d.painter, d.painter.col()
 	r := l.workArea
-	p.fillRect(dc, r, c.Canvas)
+	d.painter.fillRect(dc, r, d.ideMainBg())
 	switch d.app.module {
 	case moduleAPI:
 		d.paintAPI(dc, r)

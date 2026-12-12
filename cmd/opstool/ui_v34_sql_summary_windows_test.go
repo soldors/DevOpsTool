@@ -22,10 +22,7 @@ func v34resWin(t *testing.T) (*nativeWindow, *session, uintptr) {
 	s.assetID = "orders-prod"
 	s.view.resultTab = 0
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	return d, s, dc
 }
 
@@ -44,8 +41,7 @@ func v34rows(n int) (*resultSnapshot, []map[string]bool) {
 
 // D3951: 空结果概要与展示范围。
 func TestV34SummaryEmpty(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	res, nulls := v34rows(0)
 	s.result, s.result.nulls = res, nulls
 	if got := len(visibleRowOrder(s.result, s.view)); got != 0 {
@@ -58,8 +54,7 @@ func TestV34SummaryEmpty(t *testing.T) {
 
 // D3952: 部分返回（少于预览上限）展示为全部已加载。
 func TestV34SummaryPartialReturn(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	res, nulls := v34rows(7)
 	s.result, s.result.nulls = res, nulls
 	if got := len(visibleRowOrder(s.result, s.view)); got != 7 {
@@ -72,8 +67,7 @@ func TestV34SummaryPartialReturn(t *testing.T) {
 
 // D3953: 超过预览上限时以已加载行数为准（不虚报总量）。
 func TestV34SummaryOverLimit(t *testing.T) {
-	d, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34resWin(t)
 	res, nulls := v34rows(10000)
 	s.result, s.result.nulls = res, nulls
 	if got := len(visibleRowOrder(s.result, s.view)); got != 10000 {
@@ -104,8 +98,7 @@ func TestV34SummaryOverLimit(t *testing.T) {
 
 // D3954: 过滤后展示范围按当前筛选结果计算。
 func TestV34SummaryFiltered(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	res, nulls := v34rows(50)
 	s.result, s.result.nulls = res, nulls
 	all := len(visibleRowOrder(s.result, s.view))
@@ -126,7 +119,6 @@ func TestV34SummaryFiltered(t *testing.T) {
 // D3955: 切结果标签不影响行集合与选中。
 func TestV34SummaryTabSwitch(t *testing.T) {
 	d, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
 	res, nulls := v34rows(20)
 	s.result, s.result.nulls = res, nulls
 	s.view.selected = 3
@@ -146,8 +138,7 @@ func TestV34SummaryTabSwitch(t *testing.T) {
 
 // D3956: 列类型由稳定列 key 定位。
 func TestV34ColumnTypeByIdentity(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{
 		{Name: "id", TypeName: "bigint", Position: 1},
@@ -161,8 +152,7 @@ func TestV34ColumnTypeByIdentity(t *testing.T) {
 
 // D3957: NULL 状态的显示与原值区分。
 func TestV34ColumnNullState(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	res, nulls := v34rows(1)
 	res.nulls = nulls
 	res.columns = []column{{key: "a", label: "A"}}
@@ -180,8 +170,7 @@ func TestV34ColumnNullState(t *testing.T) {
 
 // D3958: 重复列名按列 key 分别取值。
 func TestV34DuplicateColumnNames(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	res := &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "a", label: "值"}, {key: "b", label: "值"}},
 		rows:    []cellRow{{"a": "A1", "b": "B1"}},
@@ -201,8 +190,7 @@ func TestV34DuplicateColumnNames(t *testing.T) {
 
 // D3959: 长列名不截断仍可定位。
 func TestV34LongColumnName(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	long := strings.Repeat("very_long_column_", 10)
 	res := &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: long, label: long}},
@@ -216,8 +204,7 @@ func TestV34LongColumnName(t *testing.T) {
 
 // D3960: 同名异列（不同表同名列）按各自快照独立。
 func TestV34SameNameDifferentColumn(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	res1 := &resultSnapshot{status: statusDone, runID: "R1", eivedRows: 1,
 		columns: []column{{key: "id", label: "ID"}}, rows: []cellRow{{"id": "1"}}, nulls: []map[string]bool{{}}}
 	res2 := &resultSnapshot{status: statusDone, runID: "R2", eivedRows: 1,

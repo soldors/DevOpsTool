@@ -24,7 +24,6 @@ func v34a11yNames(d *nativeWindow) string {
 // D4016: 标题栏文字使用品牌/正文族且宽度可测。
 func TestV34FontTitlebar(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	if w := textWidth(dc, d.painter.bodyStrong, "OpsTool"); w <= 0 {
 		t.Fatalf("brand width=%d", w)
 	}
@@ -33,7 +32,6 @@ func TestV34FontTitlebar(t *testing.T) {
 // D4017: 预览按钮文字在正文族下可测且不超按钮宽度。
 func TestV34FontPreviewButtons(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	d.paintFrame(dc, d.layout.client, false)
 	var btn wapi.RECT
 	found := false
@@ -53,8 +51,7 @@ func TestV34FontPreviewButtons(t *testing.T) {
 
 // D4018: 错误图标/危险色令牌可用。
 func TestV34DangerIconTokens(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	c := d.painter.col()
 	if c.Danger == 0 || c.DangerBg == 0 {
 		t.Fatalf("danger tokens missing")
@@ -75,7 +72,6 @@ func TestV34FontEmptyStack(t *testing.T) {
 // D4020: CJK 文本在正文族下可测量且非零。
 func TestV34FontCJK(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	if w := textWidth(dc, d.painter.text, "订单详情预览"); w <= 0 {
 		t.Fatalf("cjk width=%d", w)
 	}
@@ -84,9 +80,6 @@ func TestV34FontCJK(t *testing.T) {
 // D4031: 对象详情限定名与预览动作可达，草稿不进入 provider。
 func TestV34UIAObjectDetailLabel(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	freeDC(0, dc)
-	dc, release := v8MemoryDC(t)
-	defer release()
 	d.app.currentSession().text = "SELECT secret FROM hidden;"
 	d.paintFrame(dc, d.layout.client, false)
 	items := d.uiaVisibleItems(d.layout.client, wapi.POINT{})
@@ -122,7 +115,6 @@ func TestV34UIAObjectDetailLabel(t *testing.T) {
 // D4032: 失败原因出现在工作台状态条可访问文本中。
 func TestV34UIAFailureReason(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "permission denied"}
@@ -136,9 +128,6 @@ func TestV34UIAFailureReason(t *testing.T) {
 // D4033: 导出动作归属当前结果，路径不进入 provider。
 func TestV34UIAExportState(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	freeDC(0, dc)
-	dc, release := v8MemoryDC(t)
-	defer release()
 	s := d.app.currentSession()
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "id", label: "ID"}}, rows: []cellRow{{"id": "1"}}, nulls: []map[string]bool{{}}}
@@ -168,7 +157,6 @@ func TestV34UIAExportState(t *testing.T) {
 // D4034: 关闭详情后预览控件从可访问树移除。
 func TestV34UIADetailRemoved(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	d.paintFrame(dc, d.layout.client, false)
 	d.closeInspector()
 	d.paintFrame(dc, d.layout.client, false)
@@ -179,8 +167,7 @@ func TestV34UIADetailRemoved(t *testing.T) {
 
 // D4035: 草稿与凭据不出现在可访问树。
 func TestV34UIAPrivacy(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	d.app.currentSession().text = "SELECT * FROM secrets WHERE token='abcdef';"
 	names := v34a11yNames(d)
 	if strings.Contains(names, "abcdef") || strings.Contains(names, "SELECT *") {
@@ -190,8 +177,7 @@ func TestV34UIAPrivacy(t *testing.T) {
 
 // D4036: 多编辑器真实 HWND 且在关闭一个后其余有效。
 func TestV34MultiEditorHwnd(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	p1 := v33addPane(t, d, d.app.currentSession(), "SELECT 1;")
 	if p1 == nil {
 		t.Skip("editor unavailable")
@@ -215,7 +201,6 @@ func TestV34MultiEditorHwnd(t *testing.T) {
 // D4037: 同主题重复绘制 GDI 不增长。
 func TestV34RepaintStable(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	base := gdiObjectCount()
 	if base < 0 {
 		t.Skip("gdi unavailable")
@@ -232,7 +217,6 @@ func TestV34RepaintStable(t *testing.T) {
 // D4038: 切深色后缓存重建且图标可用。
 func TestV34ThemeSwitchCache(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	d.paintFrame(dc, d.layout.client, false)
 	light := len(d.painter.iconBitmaps)
 	d.setNativeTheme(true)
@@ -247,8 +231,7 @@ func TestV34ThemeSwitchCache(t *testing.T) {
 
 // D4039: 分栏重排后编辑器/结果区不重叠。
 func TestV34SplitterReflow(t *testing.T) {
-	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
+	d, _ := v34shell(t, 96)
 	d.app.resultsHeightRatio = 0.6
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
 	if d.layout.splitter.Top < d.layout.editor.Top {
@@ -262,7 +245,6 @@ func TestV34SplitterReflow(t *testing.T) {
 // D4040: 空闲点击（空白区）不改变会话状态。
 func TestV34IdleClickStable(t *testing.T) {
 	d, dc := v34shell(t, 96)
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	before := s.assetID
 	d.paintFrame(dc, d.layout.client, false)

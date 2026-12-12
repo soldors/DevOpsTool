@@ -18,7 +18,7 @@ const resultPageSize = 12
 const resultTabHeight = 43
 
 func resultBodyRect(r wapi.RECT, px func(int32) int32) wapi.RECT {
-	return wapi.RECT{Left: r.Left, Top: r.Top + px(resultTabHeight) + 1, Right: r.Right - 1, Bottom: r.Bottom - 1}
+	return wapi.RECT{Left: r.Left, Top: r.Top + px(resultTabHeight) + HairlineWidth, Right: r.Right, Bottom: r.Bottom}
 }
 
 func (d *nativeWindow) resultGridMetrics(body wapi.RECT) (tools, header, footer int32) {
@@ -287,9 +287,9 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				} else {
 					switch col.typ {
 					case colNumber:
-						numColor := rgb(0x0E, 0x74, 0x90)
+						numColor := lightWorkspace.Cyan
 						if d.app.theme.dark {
-							numColor = rgb(0x4D, 0xD0, 0xE1)
+							numColor = darkWorkspace.Cyan
 						}
 						p.textRight(dc, vis, p.tableMono, numColor, formatNumber(val))
 					case colBadge:
@@ -304,10 +304,10 @@ func (d *nativeWindow) paintGridTable(dc uintptr, r wapi.RECT, s *session, res *
 				}
 				if s.editTable != nil {
 					if orig, _, deleted, conflict := editRowDecoration(s, i); conflict {
-						p.roundFrame(dc, cell, d.px(2), rgb(0xD0, 0x2A, 0x2A), 2)
+						p.roundFrame(dc, cell, d.px(2), themeEditInvalidOutline, 2)
 					} else if deleted && orig >= 0 {
 						drawCrispHLine(p, dc, cell.Left+d.px(14), (cell.Top+cell.Bottom)/2,
-							max(0, cell.Right-cell.Left-d.px(20)), blendColor(c.Text, rgb(0xB0, 0x2A, 0x2A), 0.55))
+							max(0, cell.Right-cell.Left-d.px(20)), blendColor(c.Text, themeEditRemovedStrike, 0.55))
 					}
 				}
 				cellHit := box(max(cell.Left, body.Left), cell.Top,
@@ -526,9 +526,9 @@ func (d *nativeWindow) paintPagination(dc uintptr, r wapi.RECT, page, pages, sta
 		br := box(r.Left+px(16)+summaryW+px(8), r.Top+(r.Bottom-r.Top-px(20))/2, badgeW, px(20))
 		// 高对比度琥珀徽章：浅色=浅琥珀底+深棕字；暗色=深琥珀底+亮琥珀字。
 		// 严禁前景/背景同色（那会得到"无字色块"）。
-		amberBg, amberFg := rgb(0xFE, 0xF3, 0xC7), rgb(0x92, 0x40, 0x0E)
+		amberBg, amberFg := themeLimitBadgeBg, themeLimitBadgeInk
 		if d.app.theme.dark {
-			amberBg, amberFg = rgb(0x45, 0x34, 0x12), rgb(0xFC, 0xD3, 0x4D)
+			amberBg, amberFg = themeLimitBadgeDarkBg, themeLimitBadgeDarkInk
 		}
 		aaFillRoundRect(dc, p, br, px(10), amberBg)
 		aaStrokeRoundRect(dc, p, br, px(10), amberFg, 1)
@@ -583,7 +583,7 @@ func drawCheckGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 	p.paintIcon(dc, r, shapeSuccessBadge, color, func(dc uintptr, r wapi.RECT, ink uint32) {
 		p.roundRect(dc, r, newIcon(p, r).size/4, ink)
 	})
-	p.paintIcon(dc, r, shapeSuccessCheck, 0xffffff, func(dc uintptr, r wapi.RECT, ink uint32) {
+	p.paintIcon(dc, r, shapeSuccessCheck, themeWhite, func(dc uintptr, r wapi.RECT, ink uint32) {
 		newIcon(p, r).path(dc, p, ink, iconPoint{5, 12}, iconPoint{10, 17}, iconPoint{19, 8})
 	})
 }

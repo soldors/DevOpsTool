@@ -70,15 +70,16 @@ func TestV4PanelGeometry(t *testing.T) {
 	if got := d.unpx(tabbar.Bottom - tabbar.Top); got != v4TabbarPadV*2+v4TabBtnH {
 		t.Fatalf("tabbar=%d", got)
 	}
-	// 三个切换按钮等宽且互不重叠。
+	// 分段胶囊连续铺满。像素取整产生的段宽差最多为一个像素。
 	b0 := d.v4TabRect(rect, 0)
 	b1 := d.v4TabRect(rect, 1)
 	b2 := d.v4TabRect(rect, 2)
-	if b0.Right >= b1.Left || b1.Right >= b2.Left {
-		t.Fatalf("tabs overlap: %+v %+v %+v", b0, b1, b2)
+	if b0.Right != b1.Left || b1.Right != b2.Left {
+		t.Fatalf("segments are not adjacent: %+v %+v %+v", b0, b1, b2)
 	}
-	if w0, w2 := b0.Right-b0.Left, b2.Right-b2.Left; w0 != w2 {
-		t.Fatalf("tab widths %d/%d", w0, w2)
+	w0, w1, w2 := b0.Right-b0.Left, b1.Right-b1.Left, b2.Right-b2.Left
+	if max(w0, w1, w2)-min(w0, w1, w2) > 1 {
+		t.Fatalf("segment widths %d/%d/%d", w0, w1, w2)
 	}
 	content := d.v4VisibleContent(rect, s)
 	for depth, want := range map[int]int{0: 0, 1: 26, 2: 42, 3: 58} {

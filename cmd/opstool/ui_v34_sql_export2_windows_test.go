@@ -57,8 +57,7 @@ func v34readCSV(t *testing.T, path string) [][]string {
 
 // D3961: 超大整数按原值复制。
 func TestV34CopyBigInteger(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	big := "123456789012345678901234567890"
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "n", label: "N"}}, rows: []cellRow{{"n": big}}, nulls: []map[string]bool{{}}}
@@ -69,8 +68,7 @@ func TestV34CopyBigInteger(t *testing.T) {
 
 // D3962: Decimal 原值复制（含负小数与高精度）。
 func TestV34CopyDecimalValue(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	vals := []string{"12345678901234567890.123456789", "-0.000001"}
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 2,
 		columns: []column{{key: "d", label: "D"}},
@@ -85,8 +83,7 @@ func TestV34CopyDecimalValue(t *testing.T) {
 
 // D3963: 中文混合（CJK+代理对）原值复制。
 func TestV34CopyMixedCJK(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	val := "订单甲𝕏😀-备注"
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "t", label: "T"}}, rows: []cellRow{{"t": val}}, nulls: []map[string]bool{{}}}
@@ -97,8 +94,7 @@ func TestV34CopyMixedCJK(t *testing.T) {
 
 // D3964: 空串与 NULL 在整行复制中可区分。
 func TestV34CopyEmptyAndNull(t *testing.T) {
-	_, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34resWin(t)
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 1,
 		columns: []column{{key: "a", label: "A"}, {key: "b", label: "B"}},
 		rows:    []cellRow{{"a": "", "b": "x"}},
@@ -115,8 +111,7 @@ func TestV34CopyEmptyAndNull(t *testing.T) {
 
 // D3965: 过滤后旧行（已不在当前集合）复制被拒。
 func TestV34CopyFilteredOutRow(t *testing.T) {
-	d, s, dc := v34resWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34resWin(t)
 	res, nulls := v34rows(10)
 	s.result, s.result.nulls = res, nulls
 	s.view.filter = "名1"

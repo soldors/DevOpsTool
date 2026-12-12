@@ -56,11 +56,11 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	d.paintEditorFrame(dc, l)
 
 	if l.results != (wapi.RECT{}) {
+		d.idePaneFill(dc, l.results, pal, false)
+		d.paintResults(dc, l)
 		hit := d.ideDividerHitRect(l.splitter.Top, l.splitter.Left, l.splitter.Right, false)
 		d.paintIDEDivider(dc, l.splitter.Top, l.splitter.Left, l.splitter.Right, false, d.dragSplit || d.hoverIn(hit))
 		d.hits.addFocus(hit, act("splitter", "", 0), "拖动调整上下高度")
-		d.idePaneFill(dc, l.results, pal, false)
-		d.paintResults(dc, l)
 	} else if l.resultReveal != (wapi.RECT{}) {
 		px := d.px
 		r := l.resultReveal
@@ -586,9 +586,9 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 			showDirty, showClose := tabRightSlot(active, dirty, closeHover)
 			if showDirty {
 				// 脏态右侧仅一枚琥珀圆点；悬停同一槽位立即切换为 ×。
-				amber := rgb(0xD9, 0x77, 0x06)
+				amber := themeWarningMark
 				if d.app.theme.dark {
-					amber = rgb(0xF5, 0x9E, 0x0B)
+					amber = themeAmberMarkDark
 				}
 				aaCircleFill(dc, (closeR.Left+closeR.Right)/2, (closeR.Top+closeR.Bottom)/2, px(3), amber)
 			} else if showClose {
@@ -727,7 +727,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		if d.hoverIn(rr) && enabled {
 			bg := pal.Surface3
 			if danger {
-				bg = rgb(0xFC, 0xE9, 0xEC)
+				bg = lightTheme.DangerBg
 				fg = pal.RedHard
 			} else {
 				fg = pal.Accent
@@ -847,7 +847,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 			knobX = toggle.Right - px(14)
 		}
 		aaFillRoundRect(dc, p, toggle, px(9), track)
-		aaCircleFill(dc, knobX+px(6), toggle.Top+px(8), px(6), rgb(0xFF, 0xFF, 0xFF))
+		aaCircleFill(dc, knobX+px(6), toggle.Top+px(8), px(6), themeWhite)
 		d.hits.addFocus(box(toggle.Left, btnY, px(32), btnH), act("txn-toggle", "", 0), "切换自动提交")
 		x = toggle.Right + px(6)
 	}
@@ -994,7 +994,7 @@ func (d *nativeWindow) paintFindBar(dc uintptr, bar wapi.RECT) {
 	p.fillRect(dc, bar, c.Canvas)
 	for i := int32(3); i >= 1; i-- {
 		aaFillRoundRect(dc, p, box(bar.Left-i, bar.Top+i, bar.Right-bar.Left+2*i, barH+2*i), px(8),
-			blendColor(c.Canvas, rgb(0, 0, 0), 0.035*float64(4-i)))
+			blendColor(c.Canvas, themeShadow, 0.035*float64(4-i)))
 	}
 	p.roundRect(dc, bar, px(8), c.Panel)
 	border := c.Border

@@ -74,9 +74,9 @@ func ensureSlimClass(instance uintptr) bool {
 
 func (d *nativeWindow) editorBgColor() uint32 {
 	if d != nil && d.app != nil && d.app.theme.dark {
-		return 0x12171E
+		return themeDarkScrollbarSurface
 	}
-	return 0xFFFFFF
+	return themeWhite
 }
 
 func (d *nativeWindow) ensureSlimScrollbars(pane *editor.Pane) *slimScrollPair {
@@ -206,9 +206,9 @@ func (b *slimScrollBar) paint(dc uintptr, w, h int32) {
 	}
 	r := b.thumbRect()
 	alpha := 0.30
-	base := uint32(0x475569)
+	base := uint32(themeScrollbarLight)
 	if b.d.app != nil && b.d.app.theme.dark {
-		alpha, base = 0.28, 0x94A3B8
+		alpha, base = 0.28, themeScrollbarDark
 	}
 	if b.hover {
 		alpha += 0.20

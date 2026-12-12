@@ -204,11 +204,11 @@ func apiMethodMenuColor(pal wsPalette, method string) uint32 {
 	case "GET":
 		return pal.Green
 	case "POST":
-		return rgb(0xC8, 0x7A, 0x1E)
+		return themeAPIMetricLatency
 	case "DELETE":
 		return pal.RedHard
 	case "PUT", "PATCH":
-		return rgb(0x7C, 0x5C, 0xD6)
+		return themeAPIMetricBytes
 	}
 	return pal.Text2
 }

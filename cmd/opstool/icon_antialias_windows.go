@@ -141,8 +141,8 @@ func (p nativePainter) rasterizeIcon(target uintptr, edge int32, color uint32, m
 		return paintBuffer{}, false
 	}
 	defer sample.release()
-	p.fillRect(sample.dc, box(0, 0, sampleEdge, sampleEdge), 0)
-	mask(sample.dc, box(0, 0, sampleEdge, sampleEdge), 0xffffff)
+	p.fillRect(sample.dc, box(0, 0, sampleEdge, sampleEdge), themeShadow)
+	mask(sample.dc, box(0, 0, sampleEdge, sampleEdge), themeWhite)
 	flushIconGDI.Call()
 
 	output, pixels, ok := newIconBitmap(target, edge)

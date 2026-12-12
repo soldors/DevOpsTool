@@ -79,13 +79,13 @@ func editCellModified(s *session, orig, col int) bool {
 
 // editRowColors 返回双主题脏状态底色。
 func (d *nativeWindow) editRowColors(deleted, inserted, conflict bool) (row, cell uint32) {
-	amber := rgb(0xFF, 0xF4, 0xD6)
-	green := rgb(0xE6, 0xF6, 0xE9)
-	red := rgb(0xFD, 0xE8, 0xE9)
+	amber := themeEditModifiedBg
+	green := themeEditAddedBg
+	red := themeEditRemovedBg
 	if d.app.theme.dark {
-		amber = rgb(0x4A, 0x3B, 0x14)
-		green = rgb(0x17, 0x3A, 0x24)
-		red = rgb(0x46, 0x1D, 0x22)
+		amber = themeEditModifiedDarkBg
+		green = themeEditAddedDarkBg
+		red = themeEditRemovedDarkBg
 	}
 	row = 0
 	switch {
@@ -118,16 +118,16 @@ func (d *nativeWindow) paintEditRowDecoration(dc uintptr, s *session, displayRow
 		size := d.px(7)
 		x0, y0 := cell.Right-d.px(2), cell.Top+d.px(1)
 		for i := int32(0); i < size; i++ {
-			drawCrispHLine(d.painter, dc, x0-size+i, y0+i, size-i, rgb(0xD9, 0x8A, 0x00))
+			drawCrispHLine(d.painter, dc, x0-size+i, y0+i, size-i, themeEditModifiedMark)
 		}
 	}
 	if deleted {
 		// 文字中段 1px 柔和删除线（绘制在文字之后由调用方补）。
 		mid := (cell.Top + cell.Bottom) / 2
-		drawCrispHLine(d.painter, dc, cell.Left+d.px(14), mid, max(0, cell.Right-cell.Left-d.px(20)), blendColor(d.painter.col().Text, rgb(0xB0, 0x2A, 0x2A), 0.5))
+		drawCrispHLine(d.painter, dc, cell.Left+d.px(14), mid, max(0, cell.Right-cell.Left-d.px(20)), blendColor(d.painter.col().Text, themeEditRemovedStrike, 0.5))
 	}
 	if conflict {
-		d.painter.roundFrame(dc, box(cell.Left, cell.Top, cell.Right-cell.Left, cell.Bottom-cell.Top), d.px(2), rgb(0xD0, 0x2A, 0x2A), 2)
+		d.painter.roundFrame(dc, box(cell.Left, cell.Top, cell.Right-cell.Left, cell.Bottom-cell.Top), d.px(2), themeEditInvalidOutline, 2)
 	}
 	return modified
 }

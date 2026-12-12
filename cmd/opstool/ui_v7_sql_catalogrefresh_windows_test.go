@@ -60,11 +60,7 @@ func TestV701RefreshEntryRenders(t *testing.T) {
 	d.painter = newNativePainter(d.dpi, d.app.theme)
 	d.paintHover = &d.windowHover
 	defer d.painter.release()
-	dc, _, _ := getDC.Call(0)
-	if dc == 0 {
-		t.Skip("no DC")
-	}
-	defer releaseDC.Call(0, dc)
+	dc := testOffscreenSurface(t, 1440).dc
 	s := d.app.currentSession()
 	s.catalog.req = browse.BrowseRequest{Kind: browse.KindSchemas, Database: "db"}
 	s.catalog.result = nil

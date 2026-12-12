@@ -174,7 +174,7 @@ func TestV4BadgePaddingAndDotSize(t *testing.T) {
 	// 徽章：文字宽度必须小于徽章内宽（留白 ≥2px）。
 	p := d.painter
 	for _, label := range []string{"PG", "MS", "MY", "OR", "RD"} {
-		if w := textWidth(surface.dc, p.badge, label); w > d.px(20)-d.px(6) {
+		if w := textWidth(surface.dc, p.badge, label); w > d.px(BadgeSize)-d.px(6) {
 			t.Fatalf("徽章 %s 文字宽 %d 超出内宽", label, w)
 		}
 	}

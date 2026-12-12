@@ -236,11 +236,7 @@ func TestFollowupInspectorButtonRendersWhenSelected(t *testing.T) {
 	d.paintHover = &d.windowHover
 	defer d.painter.release()
 
-	dc, _, _ := getDC.Call(0)
-	if dc == 0 {
-		t.Skip("no DC")
-	}
-	defer releaseDC.Call(0, dc)
+	dc := testOffscreenSurface(t, d.px(700)).dc
 
 	// 选中一行（buildNullFixture 3 行）。
 	s := d.app.currentSession()

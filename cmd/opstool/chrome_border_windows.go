@@ -17,10 +17,10 @@ import (
 
 // 外边框颜色（0xRRGGBB）。
 const (
-	borderLightActive   = 0xC5CBD6
-	borderLightInactive = 0xE2E8F0
-	borderDarkActive    = 0x3B4252
-	borderDarkInactive  = 0x2B303B
+	borderLightActive   = themeFrameLight
+	borderLightInactive = themeSlate200
+	borderDarkActive    = themeFrameDark
+	borderDarkInactive  = themeFrameDarkInactive
 )
 
 // outerInset 返回为非最大化窗口保留的边框内缩（物理像素）。

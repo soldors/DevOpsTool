@@ -3,8 +3,7 @@ package main
 import "testing"
 
 func TestV34PreviewDispatchActions(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 
 	if !d.dispatchV34SQL(v34PreviewAction("insp-preview")) {
 		t.Fatal("preview action was not handled")

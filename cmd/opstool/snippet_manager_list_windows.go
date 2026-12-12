@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 
@@ -22,7 +21,7 @@ var (
 // snippetManagerCreateFilter 在筛选框外壳内挂载单行 EDIT。
 func (d *nativeWindow) snippetManagerCreateFilter(hwnd uintptr) uintptr {
 	l := d.snippetManagerLayout()
-	edit := d.createFlatEdit(hwnd, 0x0040, flatEditUI)
+	edit := d.createFlatEdit(hwnd, editAutoHScroll, flatEditUI)
 	if edit == 0 {
 		return 0
 	}
@@ -30,9 +29,7 @@ func (d *nativeWindow) snippetManagerCreateFilter(hwnd uintptr) uintptr {
 	snippetMgrEditOnce.Do(func() { snippetMgrEditProc = syscall.NewCallback(snippetManagerFilterProc) })
 	editSubclass.Call(edit, snippetMgrEditProc, 211, 0)
 	d.layoutFlatSingleLineEdit(edit, insetRect(l.filterShell, d.px(8), d.px(3)), flatEditUI, 0)
-	cue := snippetFieldCues()["filter"]
-	wapi.SendMessageW(edit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(cue))))
-	d.snippetMgr.filterPlaceholder = true
+	setEditCue(edit, snippetFieldCues()["filter"])
 	d.snippetMgr.filterHwnd = edit
 	return edit
 }
@@ -55,18 +52,6 @@ func snippetManagerFilterProc(hwnd, message, key, lParam, id, ref uintptr) uintp
 	}
 	d := owner.(*nativeWindow)
 	switch message {
-	case 0x0007: // WM_SETFOCUS：清掉占位文本
-		if d.snippetMgr.filterPlaceholder {
-			d.snippetMgr.filterPlaceholder = false
-			wapi.SendMessageW(hwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(""))))
-			d.snippetMgr.filter = ""
-		}
-	case 0x0008: // WM_KILLFOCUS：空内容恢复占位
-		if nativeEditText(hwnd) == "" {
-			d.snippetMgr.filterPlaceholder = true
-			d.snippetMgr.filter = ""
-			wapi.SendMessageW(hwnd, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(snippetFieldCues()["filter"]))))
-		}
 	case 0x0102, 0x0101, 0x0302, 0x0303, 0x0304, 0x0305, 0x0306: // WM_CHAR / KEYUP / PASTE / CUT / CLEAR / UNDO
 		d.snippetManagerRefreshFilter(hwnd)
 	}
@@ -75,9 +60,6 @@ func snippetManagerFilterProc(hwnd, message, key, lParam, id, ref uintptr) uintp
 
 // snippetManagerRefreshFilter 读回筛选词、重置滚动并重绘。
 func (d *nativeWindow) snippetManagerRefreshFilter(hwnd uintptr) {
-	if d.snippetMgr.filterPlaceholder {
-		return
-	}
 	filter := nativeEditText(hwnd)
 	if filter == d.snippetMgr.filter {
 		return

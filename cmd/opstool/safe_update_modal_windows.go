@@ -10,7 +10,6 @@ import (
 	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-	"github.com/twgh/xcgui/xcc"
 
 	"opstool/internal/core/browse"
 	"opstool/internal/core/sqlident"
@@ -33,7 +32,7 @@ func (d *nativeWindow) safeBuildEdits() {
 	refs := make([]safeEditRef, 0)
 	// SET 值 EDIT。
 	for i, sr := range st.sets {
-		edit := d.createFlatEdit(d.modal.hwnd, xcc.WS_(0x0044), flatEditUI)
+		edit := d.createFlatEdit(d.modal.hwnd, editAutoHScroll, flatEditUI)
 		if edit == 0 {
 			continue
 		}
@@ -43,7 +42,7 @@ func (d *nativeWindow) safeBuildEdits() {
 	}
 	// WHERE EDIT。
 	// WHERE 是 SQL 片段：绑定等宽 codeFont，但仍按单行垂直居中。
-	whereEdit := d.createFlatEdit(d.modal.hwnd, xcc.WS_(0x0044), flatEditCode)
+	whereEdit := d.createFlatEdit(d.modal.hwnd, editAutoHScroll, flatEditCode)
 	if whereEdit != 0 {
 		wapi.SendMessageW(whereEdit, 0x000C, 0, uintptr(unsafe.Pointer(mustUTF16(st.where))))
 		editSubclass.Call(whereEdit, syscall.NewCallback(safeEditSubclass), 99, d.modal.hwnd)
@@ -419,7 +418,7 @@ func (d *nativeWindow) safeRunExecute() {
 	}
 	// > 100 行强制二次确认输入目标表名。
 	if st.precheckCount > 100 {
-		if wapi.MessageBoxW(d.hwnd, "预计影响 "+itoaSafe(st.precheckCount)+" 行，目标表 "+st.table+"。\n\n确认执行这次高风险批量更新？", "高风险更新二次确认", wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) != wapi.ID_YES {
+		if !d.confirmAction("高风险更新二次确认", "预计影响 "+itoaSafe(st.precheckCount)+" 行，目标表 "+st.table+"。\n\n确认执行这次高风险批量更新？", "执行更新") {
 			d.setToast("已取消高风险更新")
 			return
 		}

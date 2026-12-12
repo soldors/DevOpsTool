@@ -385,7 +385,7 @@ func (d *nativeWindow) paintExportDialog(dc uintptr, r wapi.RECT, p nativePainte
 	aaStrokeRoundRect(dc, p, m.noRect, px(6), pal.Border, 1)
 	p.textCenter(dc, m.noRect, p.bodyStrong, pal.Text2, "取消")
 	aaFillRoundRect(dc, p, m.okRect, px(6), pal.Accent)
-	p.textCenter(dc, m.okRect, p.bodyStrong, rgb(255, 255, 255), "开始导出")
+	p.textCenter(dc, m.okRect, p.bodyStrong, themeWhite, "开始导出")
 }
 
 // handleExportDialogClick 处理导出弹窗点击。

@@ -15,19 +15,19 @@ const (
 	targetBarMinH      = 0  // v5 合并入会话条，不再单独目标条
 	toolbarHeight      = 48 // 共享工具带基准高（其他模块沿用；不改动以保持公共契约）
 	sqlToolStripHeight = 38 // SQL 工具栏（v5：38 逻辑像素）
-	hairlineWidth      = 1  // 发丝线宽度（物理像素，不随 DPI 加粗）
+	hairlineWidth      = HairlineWidth
 	editorMinHeight    = 180
 	resultsMinHeight   = 160
 	resultsDefaultH    = 350
 	resultsShortH      = 295
 	detailsWidth       = 320 // 执行详情抽屉宽
-	sidebarDefault     = 268 // v5 常规侧栏（参考图 268）
-	sidebarCompact     = 208
+	sidebarDefault     = SidebarDefaultWidth
+	sidebarCompact     = SidebarCompactWidth
 	// 三个核心模块共用同一紧凑阈值，切换模块时分割线 0px 跳动。
 	sidebarCompactAt = 1024
-	buttonHeight       = 32
-	iconButtonHeight   = 28
-	tableRowHeight     = 34
+	buttonHeight     = 32
+	iconButtonHeight = 28
+	tableRowHeight   = 34
 
 	// 间距刻度
 	space4  = 4
@@ -37,8 +37,8 @@ const (
 	space24 = 24
 
 	// 圆角
-	radiusControl = 6
-	radiusPanel   = 8
+	radiusControl = RadiusControl
+	radiusPanel   = RadiusMenu
 
 	// 图标尺寸
 	iconDefault = 16
@@ -48,6 +48,9 @@ const (
 
 // colorToken 是一组语义颜色。字段命名与 ui-design-spec 颜色令牌一一对应。
 type colorToken struct {
+	Workspace     uint32 // 平铺主工作区
+	Sidebar       uint32 // 对象、集合和主机浏览器
+	Search        uint32 // 搜索外壳和原生 EDIT 的共同底色
 	Canvas        uint32 // 编辑器 / 表格底色
 	Rail          uint32 // 顶栏、对象浏览器、状态栏
 	Panel         uint32 // 工具带和详情卡片
@@ -84,7 +87,16 @@ type colorToken struct {
 // （这些常量以 0xRRGGBB 存储，绘制时经 colorRef 转换为 COLORREF）。
 func rgb(r, g, b uint32) uint32 { return r<<16 | g<<8 | b }
 
+func blendColor(a, b uint32, t float64) uint32 {
+	ar, ag, ab := float64(a>>16&0xFF), float64(a>>8&0xFF), float64(a&0xFF)
+	br, bg, bb := float64(b>>16&0xFF), float64(b>>8&0xFF), float64(b&0xFF)
+	return rgb(uint32(ar+(br-ar)*t), uint32(ag+(bg-ag)*t), uint32(ab+(bb-ab)*t))
+}
+
 var lightTheme = colorToken{
+	Workspace:     0xFFFFFF,
+	Sidebar:       0xF7F8FA,
+	Search:        0xFFFFFF,
 	Canvas:        rgb(0xFF, 0xFF, 0xFF),
 	Rail:          rgb(0xF6, 0xF7, 0xFB),
 	Panel:         rgb(0xFF, 0xFF, 0xFF),
@@ -117,6 +129,9 @@ var lightTheme = colorToken{
 }
 
 var darkTheme = colorToken{
+	Workspace:     0x161B23,
+	Sidebar:       0x11151C,
+	Search:        0x202733,
 	Canvas:        rgb(0x10, 0x14, 0x1F),
 	Rail:          rgb(0x15, 0x1A, 0x27),
 	Panel:         rgb(0x18, 0x1E, 0x2D),
@@ -157,15 +172,15 @@ type fontSpec struct {
 
 // 文本级别取自 ui_tokens_windows.go 的语义角色；字重只有 400 / 700 两档。
 var (
-	fontPageTitle  = fontSpec{20, 26, fontWeightBold}    // 页面标题
-	fontPanelTitle = uiFontSpec(FontPanelTitle)          // 面板标题
-	fontBody       = uiFontSpec(FontBody)                // 控件和正文
-	fontBodyStrong = uiFontSpec(FontBodyBold)            // 主操作 / 活动标签
-	fontTable      = uiFontSpec(FontSub)                 // 表格、次要标签
-	fontTableHead  = fontSpec{12, 18, fontWeightBold}    // 表头
-	fontStatus     = uiFontSpec(FontGroup)               // 状态栏和行号
-	fontCode       = fontSpec{13, 24, fontWeightRegular} // SQL / 终端正文
-	fontMetric     = fontSpec{20, 26, fontWeightBold}    // 详情指标
+	fontPageTitle  = uiFontSpec(FontModalTitle)
+	fontPanelTitle = uiFontSpec(FontPanelTitle)       // 面板标题
+	fontBody       = uiFontSpec(FontBody)             // 控件和正文
+	fontBodyStrong = uiFontSpec(FontBodyBold)         // 主操作 / 活动标签
+	fontTable      = uiFontSpec(FontSub)              // 表格、次要标签
+	fontTableHead  = fontSpec{12, 18, fontWeightBold} // 表头
+	fontStatus     = uiFontSpec(FontSub)
+	fontCode       = uiFontSpec(FontMono)
+	fontMetric     = fontSpec{20, 26, fontWeightBold} // 详情指标
 )
 
 // 字体栈：中文优先雅黑，缺失时走系统回退。
@@ -174,7 +189,7 @@ var (
 	fontStackUI = []string{"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"}
 	// 品牌/纯英文栈：优先 Segoe UI。
 	fontStackBrand = []string{"Segoe UI", "Microsoft YaHei UI"}
-	fontStackMono  = []string{"Cascadia Mono", "Cascadia Code", "Consolas", "Courier New"}
+	fontStackMono  = []string{"Cascadia Mono", "Consolas", "Courier New"}
 )
 
 // themeState 保存当前生效的主题，绘制代码从 d.theme 取色。
@@ -210,6 +225,7 @@ type nativePainter struct {
 	pageTitle, panelTitle, body, bodyStrong                     uintptr
 	table, tableHead, tableMono, status, code, codeBold, metric uintptr
 	brand, badge, countNum                                      uintptr
+	emptyTitle, nav, navActive, keycap                          uintptr
 	menu, menuStrong, menuHeader, menuSection                   uintptr
 	brush, pen                                                  uintptr
 	iconPens                                                    map[iconPenKey]uintptr
@@ -224,35 +240,48 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 	p := nativePainter{
 		brush: brush, pen: pen, theme: theme,
 		iconPens: make(map[iconPenKey]uintptr), iconBitmaps: make(map[iconBitmapKey]paintBuffer),
-		text:       makeNativeFont(14, fontWeightRegular, dpi),
-		title:      makeNativeFont(17, fontWeightBold, dpi),
-		small:      makeNativeFont(13, fontWeightRegular, dpi),
-		strong:     makeNativeFont(14, fontWeightBold, dpi),
-		pageTitle:  makeSpecFont(fontPageTitle, dpi),
-		panelTitle: makeSpecFont(fontPanelTitle, dpi),
-		body:       makeSpecFont(fontBody, dpi),
-		bodyStrong: makeSpecFont(fontBodyStrong, dpi),
-		table:      makeSpecFont(fontTable, dpi),
-		tableHead:  makeSpecFont(fontTableHead, dpi),
-		tableMono:  makeMonoFont(fontTable, dpi),
-		status:     makeSpecFont(fontStatus, dpi),
-		code:       makeMonoFont(fontCode, dpi),
-		codeBold:   makeMonoFont(fontSpec{12, 20, fontWeightBold}, dpi),
-		metric:     makeSpecFont(fontMetric, dpi),
-		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
-		badge:      makeSpecFont(fontSpec{7, 10, fontWeightBold}, dpi),
-		countNum:   makeMonoFont(fontSpec{10, 14, fontWeightRegular}, dpi),
+		text:        makeNativeFont(14, fontWeightRegular, dpi),
+		title:       makeNativeFont(17, fontWeightBold, dpi),
+		small:       makeNativeFont(13, fontWeightRegular, dpi),
+		strong:      makeNativeFont(14, fontWeightBold, dpi),
+		pageTitle:   makeSpecFont(fontPageTitle, dpi),
+		panelTitle:  makeSpecFont(fontPanelTitle, dpi),
+		body:        makeSpecFont(fontBody, dpi),
+		bodyStrong:  makeSpecFont(fontBodyStrong, dpi),
+		table:       makeSpecFont(fontTable, dpi),
+		tableHead:   makeSpecFont(fontTableHead, dpi),
+		tableMono:   makeMonoFont(fontTable, dpi),
+		status:      makeSpecFont(fontStatus, dpi),
+		code:        makeMonoFont(fontCode, dpi),
+		codeBold:    makeMonoFont(fontSpec{12, 20, fontWeightBold}, dpi),
+		metric:      makeSpecFont(fontMetric, dpi),
+		brand:       makeStackFont(fontStackBrand, fontMetric, dpi, "brand"),
+		badge:       makeSpecFont(uiFontSpec(FontBadge), dpi),
+		emptyTitle:  makeSpecFont(uiFontSpec(FontEmptyTitle), dpi),
+		nav:         makeSpecFont(uiFontSpec(FontNav), dpi),
+		navActive:   makeSpecFont(uiFontSpec(FontNavActive), dpi),
+		keycap:      makeMonoFont(uiFontSpec(FontKeycap), dpi),
+		countNum:    makeMonoFont(fontSpec{10, 14, fontWeightRegular}, dpi),
 		menu:        makeSpecFont(uiFontSpec(FontBody), dpi),
 		menuStrong:  makeSpecFont(uiFontSpec(FontBodyBold), dpi),
 		menuHeader:  makeSpecFont(uiFontSpec(FontPanelTitle), dpi),
 		menuSection: makeSpecFont(uiFontSpec(FontGroup), dpi),
 	}
-	p.topBarLabelWidths = measureTopBarLabels(p.table, p.tableHead)
+	p.topBarLabelWidths = measureTopBarLabels(p.nav, p.navActive)
 	return p
 }
 
 // col 返回当前主题的颜色令牌。
 func (p nativePainter) col() colorToken { return p.theme.color }
+
+func (p nativePainter) font(role uiFontRole) uintptr {
+	return [...]uintptr{
+		FontEmptyTitle: p.emptyTitle, FontModalTitle: p.pageTitle,
+		FontNav: p.nav, FontNavActive: p.navActive, FontPanelTitle: p.panelTitle,
+		FontBody: p.body, FontBodyBold: p.bodyStrong, FontSub: p.status,
+		FontGroup: p.menuSection, FontBadge: p.badge, FontKeycap: p.keycap, FontMono: p.code,
+	}[role]
+}
 
 // rebuildFonts 在 DPI 变化时按新 DPI 重建全部字体（保留主题），供 WM_DPICHANGED 使用。
 func (p *nativePainter) rebuildFonts(dpi int32) {
@@ -275,15 +304,20 @@ func (p nativePainter) release() {
 	for _, pen := range p.iconPens {
 		deleteObject.Call(pen)
 	}
-	for _, font := range [...]uintptr{
+	for _, font := range p.fontHandles() {
+		if font != 0 {
+			deleteObject.Call(font)
+		}
+	}
+}
+
+func (p nativePainter) fontHandles() []uintptr {
+	return []uintptr{
 		p.text, p.title, p.small, p.strong,
 		p.pageTitle, p.panelTitle, p.body, p.bodyStrong,
 		p.table, p.tableHead, p.tableMono, p.status, p.code, p.codeBold, p.metric, p.brand,
 		p.badge, p.countNum,
+		p.emptyTitle, p.nav, p.navActive, p.keycap,
 		p.menu, p.menuStrong, p.menuHeader, p.menuSection,
-	} {
-		if font != 0 {
-			deleteObject.Call(font)
-		}
 	}
 }

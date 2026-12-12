@@ -154,7 +154,7 @@ func (d *demoWindow) create(lib *editor.Library, d2d bool) error {
 	})
 	paintButton(testButton, accent)
 	d.button(316, 110, "弹窗测试", func() {
-		wapi.MessageBoxW(hwnd, "确认此对话框显示在原生编辑器前方。", "弹窗测试", wapi.MB_IconInformation)
+		showConfirmNotice("弹窗测试", "确认此对话框显示在原生编辑器前方。", d.dpi, newTheme(false))
 		d.panes[d.active].Focus()
 	})
 	d.separator = widget.NewShapeRect(p(16), p(80), p(10), p(1), w.Handle)

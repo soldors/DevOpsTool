@@ -32,7 +32,7 @@ func (d *nativeWindow) v4RowWidth(dc uintptr, row v4Row, s *session, content wap
 	p, px := d.painter, d.px
 	var w int32
 	if row.kind == v4RowConn {
-		w = px(14) + px(7) + px(20) + px(7) // 箭头 + 徽章 + 间距
+		w = px(14) + px(7) + px(BadgeSize) + px(7) // 箭头 + 徽章 + 间距
 		w += textWidth(dc, p.table, row.label)
 		w += px(6) + px(10) + px(52) // 状态灯 + 延迟胶囊 + 边距
 		w += textWidth(dc, p.status, row.host+":"+row.port)
@@ -149,10 +149,10 @@ func (d *nativeWindow) v4PaintScrollbars(dc uintptr, m v4ScrollMetrics, s *sessi
 }
 
 func v4SlimThumbColor(pal v4Palette, dark, dragging, hover bool) uint32 {
-	base := uint32(0x475569)
+	base := uint32(themeScrollbarLight)
 	alpha := 0.30
 	if dark {
-		base, alpha = 0x94A3B8, 0.28
+		base, alpha = themeScrollbarDark, 0.28
 	}
 	if hover {
 		alpha += 0.20
@@ -195,12 +195,8 @@ func v4ObjectIconFixed(dc uintptr, r wapi.RECT, n *explorerNode, color uint32) {
 
 // v4ColumnIcon 列/字段：6×8 竖向单列框 + 列头分隔线（13×13 网格）。
 func v4ColumnIcon(dc uintptr, r wapi.RECT, color uint32) {
-	c, release := v4IconBegin(dc, r, color)
-	defer release()
-	if c.pen == 0 {
-		return
-	}
-	c.roundRect(3.5, 2.5, 6.0, 8.0, 1.2)
+	c := v4IconBegin(dc, r, color)
+	c.roundedOutline(3.5, 2.5, 6.0, 8.0, 1.2)
 	c.line(3.5, 5.5, 9.5, 5.5)
 }
 
@@ -314,7 +310,7 @@ func (d *nativeWindow) v4PaintRowFixed(dc uintptr, viewport wapi.RECT, row v4Row
 		line1Center := rowR.Top + px(6) + px(9)
 		chev := box(rowR.Left+px(8), line1Center-px(14)/2, px(14), px(14))
 		v4Chevron(dc, chev, row.open, pal.Text3)
-		badgeSize := px(20)
+		badgeSize := px(BadgeSize)
 		badge := box(chev.Right+px(7), line1Center-badgeSize/2, badgeSize, badgeSize)
 		v4DriverBadge(d, dc, badge, row.driver)
 		nameX := badge.Right + px(7) - scrollX
@@ -517,18 +513,9 @@ func v4TextMetrics(dc uintptr, font uintptr) (int32, int32) {
 
 var v4GetTextMetrics = gdi32.NewProc("GetTextMetricsW")
 
-// v4TextLeft 绘制文本并按下降部下移半个下降部，使中文与图标中线对齐。
+// v4TextLeft vertically centers the ink of the shared UI fonts in tree rows.
 func (d *nativeWindow) v4TextLeft(dc uintptr, rect wapi.RECT, font uintptr, color uint32, s string) {
-	h, descent := v4TextMetrics(dc, font)
-	shift := int32(0)
-	if h > 0 && descent > 0 {
-		shift = max(0, descent/4) // 实测校准：纯 descent/2 会让中文偏低约 1.5px
-	}
-	// 统一四舍五入，避免半像素导致上下抖动。
-	r := rect
-	r.Top = int32(math.Round(float64(rect.Top) + float64(shift)))
-	r.Bottom = int32(math.Round(float64(rect.Bottom) + float64(shift)))
-	d.painter.textLeft(dc, r, font, color, s)
+	d.painter.textLeft(dc, rect, font, color, s)
 }
 
 // v4RowContentX 把行缩进与横向滚动偏移合成为内容起点 X。

@@ -2,7 +2,8 @@ param(
     [string]$GoExe = 'go',
     [ValidateSet('amd64', '386', 'all')]
     [string]$Arch = 'all',
-    [switch]$Win7
+    [switch]$Win7,
+    [switch]$SkipGate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,17 @@ try {
     $env:GOTOOLCHAIN = 'local'
     & $GoExe version
     if ($LASTEXITCODE -ne 0) { throw 'Unable to run the selected Go toolchain.' }
+
+    if (-not $SkipGate) {
+        # Use the host architecture for the GDI runtime checks before cross-compiling.
+        $env:GOARCH = $null
+        $gate = & $GoExe test -count=1 -v -run '^TestUISpecGate$' ./cmd/opstool
+        $gateExitCode = $LASTEXITCODE
+        $gate | Write-Output
+        if ($gateExitCode -ne 0 -or -not ($gate -match '^=== RUN\s+TestUISpecGate\s*$')) {
+            throw 'The UI specification gate did not pass.'
+        }
+    }
 
     foreach ($target in $targets) {
         $env:GOARCH = $target

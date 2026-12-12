@@ -5,18 +5,13 @@ package main
 //  1. 自绘单行输入框的插入光标：光标索引 + 闪烁定时器 + 精确 X 坐标；
 //  2. 驱动下拉：状态、选项表、默认端口联动、键盘/鼠标选择；
 //  3. 默认库可选：占位文案与空值解析；
-//  4. 圆角抗锯齿：GDI+ 路径优先，失败回退现有 GDI RoundRect。
+//  4. 圆角抗锯齿：使用共享 SDF 原语。
 
 import (
-	"math"
 	"sort"
 	"strings"
-	"sync"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
-
-	"golang.org/x/sys/windows"
 
 	"opstool/internal/core"
 )
@@ -385,80 +380,6 @@ var (
 	connGetCaretBlinkTime = user32.NewProc("GetCaretBlinkTime")
 )
 
-// ---------- GDI+ 抗锯齿圆角 ----------
-
-var (
-	gdiplusDLL             = windows.NewLazySystemDLL("gdiplus.dll")
-	gdiplusStartup         = gdiplusDLL.NewProc("GdiplusStartup")
-	gdipCreatePath         = gdiplusDLL.NewProc("GdipCreatePath")
-	gdipDeletePath         = gdiplusDLL.NewProc("GdipDeletePath")
-	gdipAddPathArc         = gdiplusDLL.NewProc("GdipAddPathArc")
-	gdipClosePathFigure    = gdiplusDLL.NewProc("GdipClosePathFigure")
-	gdipSetSmoothingMode   = gdiplusDLL.NewProc("GdipSetSmoothingMode")
-	gdipSetPixelOffsetMode = gdiplusDLL.NewProc("GdipSetPixelOffsetMode")
-	gdipCreatePen1         = gdiplusDLL.NewProc("GdipCreatePen1")
-	gdipDeletePen          = gdiplusDLL.NewProc("GdipDeletePen")
-	gdipCreateSolidFill    = gdiplusDLL.NewProc("GdipCreateSolidFill")
-	gdipDeleteBrush        = gdiplusDLL.NewProc("GdipDeleteBrush")
-	gdipFillPath           = gdiplusDLL.NewProc("GdipFillPath")
-	gdipDrawPath           = gdiplusDLL.NewProc("GdipDrawPath")
-	gdipCreateFromHDC      = gdiplusDLL.NewProc("GdipCreateFromHDC")
-	gdipDeleteGraphics     = gdiplusDLL.NewProc("GdipDeleteGraphics")
-
-	aaReady bool
-	aaToken uintptr
-	aaOnce  sync.Once
-)
-
-// aaInit 一次性初始化 GDI+（失败时回退 GDI 绘制，不影响功能）。
-func aaInit() bool {
-	aaOnce.Do(func() {
-		var startup struct {
-			version                            uint32
-			debugCallback                      uintptr
-			suppressBackground, suppressCodecs int32
-		}
-		startup.version = 1
-		status, _, _ := gdiplusStartup.Call(uintptr(unsafe.Pointer(&aaToken)), uintptr(unsafe.Pointer(&startup)), 0)
-		aaReady = status == 0
-	})
-	return aaReady
-}
-
-// aaRoundRectPath 构建圆角矩形路径（4 段弧），调用方负责释放。
-func aaRoundRectPath(x, y, w, h, radius float32) uintptr {
-	const pathTypeFill = 0
-	if w <= 0 || h <= 0 || radius <= 0 {
-		return 0
-	}
-	radius = min(radius, min(w, h)/2)
-	var path uintptr
-	if ok, _, _ := gdipCreatePath.Call(uintptr(pathTypeFill), uintptr(unsafe.Pointer(&path))); ok != 0 || path == 0 {
-		return 0
-	}
-	d := radius * 2
-	// 顺时针：左上 → 右上 → 右下 → 左下（GDI+ 角度以 3 点钟方向为 0，顺时针为正）。
-	arcs := [][4]float32{
-		{x, y, d, d},
-		{x + w - d, y, d, d},
-		{x + w - d, y + h - d, d, d},
-		{x, y + h - d, d, d},
-	}
-	starts := [][2]float32{{180, 90}, {270, 90}, {0, 90}, {90, 90}}
-	for i, a := range arcs {
-		if status, _, _ := gdipAddPathArc.Call(path, uintptrOfFloat(a[0]), uintptrOfFloat(a[1]), uintptrOfFloat(a[2]),
-			uintptrOfFloat(a[3]), uintptrOfFloat(starts[i][0]), uintptrOfFloat(starts[i][1])); status != 0 {
-			gdipDeletePath.Call(path)
-			return 0
-		}
-	}
-	if status, _, _ := gdipClosePathFigure.Call(path); status != 0 {
-		gdipDeletePath.Call(path)
-		return 0
-	}
-	return path
-}
-
 // aaFillRoundRect 抗锯齿填充圆角矩形。
 func aaFillRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, fill uint32) {
 	FillAARoundedRect(dc, r, radius, fill)
@@ -468,13 +389,6 @@ func aaFillRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, fil
 func aaStrokeRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, stroke uint32, width int32) {
 	StrokeAARoundedRect(dc, r, radius, stroke, width)
 }
-
-// ---------- 少量指针/颜色辅助 ----------
-
-func uintptrOfFloat(v float32) uintptr { return uintptr(math.Float32bits(v)) }
-
-// argb 把 0xRRGGBB 转为 GDI+ 的 0xAARRGGBB。
-func argb(c uint32) uint32 { return 0xFF000000 | (c & 0x00FFFFFF) }
 
 // ---------- 弹窗辅助：矩形/光标定位 ----------
 

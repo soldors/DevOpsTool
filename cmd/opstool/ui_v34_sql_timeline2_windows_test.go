@@ -19,10 +19,7 @@ func v34tlWin(t *testing.T) (*nativeWindow, *session, uintptr) {
 	s.assetID = "orders-prod"
 	s.text = "SELECT 1;"
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: 1280, Bottom: 800})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	return d, s, dc
 }
 
@@ -41,8 +38,7 @@ func v34stageLabels(s *session) (labels []string, done, active int) {
 
 // D3901: 排队阶段。
 func TestV34StageIdle(t *testing.T) {
-	_, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34tlWin(t)
 	s.status = statusIdle
 	s.result = nil
 	labels, done, active := v34stageLabels(s)
@@ -53,8 +49,7 @@ func TestV34StageIdle(t *testing.T) {
 
 // D3902: 连接阶段。
 func TestV34StageConnecting(t *testing.T) {
-	_, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34tlWin(t)
 	s.status = statusConnecting
 	s.result = nil
 	_, done, active := v34stageLabels(s)
@@ -65,8 +60,7 @@ func TestV34StageConnecting(t *testing.T) {
 
 // D3903: 执行阶段。
 func TestV34StageRunning(t *testing.T) {
-	_, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34tlWin(t)
 	s.status = statusRunning
 	s.result = nil
 	_, done, active := v34stageLabels(s)
@@ -77,8 +71,7 @@ func TestV34StageRunning(t *testing.T) {
 
 // D3904: 返回结果阶段。
 func TestV34StageResult(t *testing.T) {
-	_, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34tlWin(t)
 	s.status = statusDone
 	s.result = &resultSnapshot{status: statusDone, runID: "R", eivedRows: 12}
 	_, done, active := v34stageLabels(s)
@@ -89,8 +82,7 @@ func TestV34StageResult(t *testing.T) {
 
 // D3905: 终态（失败）。
 func TestV34StageTerminal(t *testing.T) {
-	_, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	_, s, _ := v34tlWin(t)
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "permission denied for relation orders"}
 	labels, done, _ := v34stageLabels(s)
@@ -104,8 +96,7 @@ func TestV34StageTerminal(t *testing.T) {
 
 // D3906: 生产只读目标的展示。
 func TestV34TargetProdReadonly(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.assetID = "analytics-prod"
 	for i := range d.app.assets {
 		if d.app.assets[i].id == "analytics-prod" {
@@ -122,8 +113,7 @@ func TestV34TargetProdReadonly(t *testing.T) {
 
 // D3907: 测试只读目标不显示生产标记。
 func TestV34TargetTestReadonly(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.assetID = "inventory-staging"
 	for i := range d.app.assets {
 		if d.app.assets[i].id == s.assetID {
@@ -138,8 +128,7 @@ func TestV34TargetTestReadonly(t *testing.T) {
 
 // D3908: 浏览目标与执行目标分离展示。
 func TestV34TargetBrowseIndependent(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.browse = "inventory-staging"
 	target := v34FrozenTarget(d, s)
 	if strings.Contains(target, "inventory") {
@@ -152,8 +141,7 @@ func TestV34TargetBrowseIndependent(t *testing.T) {
 
 // D3909: 当前标签的目标随标签切换。
 func TestV34TargetPerTab(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	a := v34FrozenTarget(d, s)
 	s2 := &session{id: 9931, name: "B", assetID: "inventory-staging", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s2)
@@ -166,8 +154,7 @@ func TestV34TargetPerTab(t *testing.T) {
 
 // D3910: 旧结果晚到不改变冻结目标展示。
 func TestV34TargetStaleResult(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.runID = "R2"
 	before := v34FrozenTarget(d, s)
 	d.onRunEvent(runEvent{sessionID: s.id, runID: "R1", kind: evtResult, status: statusFailed, message: "old failure"})
@@ -222,8 +209,7 @@ func v34recoverFixture(t *testing.T) (*nativeWindow, *session, uintptr) {
 }
 
 func TestV34RecoverySelection(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	p := v33addPane(t, d, s, "SELECT 1;")
 	if p == nil {
 		t.Skip("editor unavailable")
@@ -243,8 +229,7 @@ func TestV34RecoverySelection(t *testing.T) {
 }
 
 func TestV34RecoveryReconnect(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.text = "SELECT 1;"
 	d.runCurrent()
 	first := s.runID
@@ -259,8 +244,7 @@ func TestV34RecoveryReconnect(t *testing.T) {
 }
 
 func TestV34RecoveryRerun(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "connection refused"}
 	before := d.app.runningSession
@@ -272,8 +256,7 @@ func TestV34RecoveryRerun(t *testing.T) {
 }
 
 func TestV34RecoveryHistory(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	d.dispatch(act("restab", "", 2))
 	if s.view.resultTab != 2 {
 		t.Fatalf("history tab=%d", s.view.resultTab)
@@ -281,8 +264,7 @@ func TestV34RecoveryHistory(t *testing.T) {
 }
 
 func TestV34RecoveryCancelEdit(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.status = statusCanceled
 	s.result = &resultSnapshot{status: statusCanceled, message: "canceled by user"}
 	p := v33addPane(t, d, s, "SELECT 1;")
@@ -298,8 +280,7 @@ func TestV34RecoveryCancelEdit(t *testing.T) {
 
 // D3921–D3925: 一致性（逐项）。
 func TestV34RaceCancelSuccess(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.status = statusCanceled
 	s.result = &resultSnapshot{status: statusCanceled, runID: "R1"}
 	d.onRunEvent(runEvent{sessionID: s.id, runID: "R1", kind: evtResult, status: statusDone})
@@ -309,8 +290,7 @@ func TestV34RaceCancelSuccess(t *testing.T) {
 }
 
 func TestV34TabSwitchTimeline(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.status = statusCanceled
 	s2 := &session{id: 9932, name: "B", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s2)
@@ -324,8 +304,7 @@ func TestV34TabSwitchTimeline(t *testing.T) {
 }
 
 func TestV34ModuleTimeline(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "boom"}
 	d.switchModule(moduleAPI)
@@ -336,8 +315,7 @@ func TestV34ModuleTimeline(t *testing.T) {
 }
 
 func TestV34CloseBgTab(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.status = statusCanceled
 	s3 := &session{id: 9933, name: "C", assetID: "orders-prod", view: defaultView()}
 	d.app.sessions = append(d.app.sessions, s3)
@@ -348,8 +326,7 @@ func TestV34CloseBgTab(t *testing.T) {
 }
 
 func TestV34RapidRerun(t *testing.T) {
-	d, s, dc := v34tlWin(t)
-	defer freeDC(0, dc)
+	d, s, _ := v34tlWin(t)
 	s.text = "SELECT 1;"
 	d.runCurrent()
 	one := s.runID

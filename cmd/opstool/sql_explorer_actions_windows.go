@@ -464,8 +464,7 @@ func (d *nativeWindow) explorerCommand(s *session, n *explorerNode, command stri
 				callSQL = "CALL " + label + "();"
 			}
 		}
-		if wapi.MessageBoxW(d.hwnd, "在只读事务中执行 "+label+"()？", "执行存储过程",
-			wapi.MB_YesNo|wapi.MB_DefButton2|wapi.MB_IconWarning) == wapi.ID_YES &&
+		if d.confirmAction("执行存储过程", "在只读事务中执行 "+label+"()？", "执行") &&
 			d.app.currentSession() == s && s.explorer.nodes[n.id] == n && d.app.module == moduleSQL {
 			d.newExplorerQuerySchema(n.asset, e.Database, e.Schema, e.Name, callSQL)
 			d.runCurrent()

@@ -20,8 +20,8 @@ const (
 	topBarTabLabelGap = 6
 	topBarTabMinRight = 2
 
-	captionInkLight = 0x374151
-	captionInkDark  = 0xCBD5E1
+	captionInkLight = themeCaptionLight
+	captionInkDark  = themeSlate300
 )
 
 // Measure both weights when the fonts are built, so selection keeps the same layout.
@@ -93,9 +93,9 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		case d.hoverIn(r):
 			p.roundRect(dc, r, px(radiusPanel), c.Hover)
 		}
-		txtColor, font := c.Muted, p.table
+		txtColor, font := c.Muted, p.font(FontNav)
 		if active {
-			txtColor, font = c.Accent, p.tableHead
+			txtColor, font = c.Accent, p.font(FontNavActive)
 		}
 		iconBox := box(r.Left+px(topBarTabInset), r.Top+(r.Bottom-r.Top-px(topBarTabIcon))/2, px(topBarTabIcon), px(topBarTabIcon))
 		if w >= px(38) {
@@ -146,12 +146,12 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 		if pressed || hovered {
 			switch {
 			case item.kind == "close":
-				bg := rgb(0xE8, 0x11, 0x23)
+				bg := themeCaptionCloseHover
 				if pressed {
-					bg = rgb(0xC5, 0x0F, 0x1F)
+					bg = themeCaptionClosePressed
 				}
 				p.fillRect(dc, r, bg)
-				color = rgb(0xFF, 0xFF, 0xFF)
+				color = themeWhite
 			default:
 				alpha := 0.06
 				if dark {
@@ -163,9 +163,9 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 						alpha = 0.13
 					}
 				}
-				overlay := rgb(0x00, 0x00, 0x00)
+				overlay := themeShadow
 				if dark {
-					overlay = rgb(0xFF, 0xFF, 0xFF)
+					overlay = themeWhite
 				}
 				p.fillRect(dc, r, blendColor(c.Rail, overlay, alpha))
 				color = c.Text
@@ -461,13 +461,13 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	// 柔和多层阴影；浅色不再使用纯黑底条。
 	for i := int32(3); i >= 1; i-- {
 		alpha := 0.05 + float64(3-i)*0.04
-		aaFillRoundRect(dc, p, box(r.Left-px(i), r.Top+px(i), r.Right-r.Left+px(2*i), r.Bottom-r.Top+px(i)), px(9), blendColor(c.Canvas, rgb(0, 0, 0), alpha))
+		aaFillRoundRect(dc, p, box(r.Left-px(i), r.Top+px(i), r.Right-r.Left+px(2*i), r.Bottom-r.Top+px(i)), px(9), blendColor(c.Canvas, themeShadow, alpha))
 	}
 	fill, border, ink := c.Canvas, c.BorderStrong, c.Text
 	if !d.app.theme.dark {
-		fill, border, ink = rgb(0xFF, 0xFF, 0xFF), rgb(0xCB, 0xD5, 0xE1), rgb(0x11, 0x18, 0x27)
+		fill, border, ink = themeWhite, themeSlate300, lightTheme.Text
 	} else {
-		fill, border, ink = rgb(0x1E, 0x29, 0x3B), rgb(0x33, 0x41, 0x55), rgb(0xE2, 0xE8, 0xF0)
+		fill, border, ink = themeSlate800, themeDarkControlOutline, themeSlate200
 	}
 	aaFillRoundRect(dc, p, r, px(9), fill)
 	aaStrokeRoundRect(dc, p, r, px(9), border, 1)
@@ -490,15 +490,15 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 	aaCircleFill(dc, cx, cy, dotR, inkDot)
 	switch level {
 	case "success":
-		aaLine(dc, cx-px(3), cy, cx-px(1), cy+px(2), rgb(0xFF, 0xFF, 0xFF), 1.4)
-		aaLine(dc, cx-px(1), cy+px(2), cx+px(4), cy-px(3), rgb(0xFF, 0xFF, 0xFF), 1.4)
+		aaLine(dc, cx-px(3), cy, cx-px(1), cy+px(2), themeWhite, 1.4)
+		aaLine(dc, cx-px(1), cy+px(2), cx+px(4), cy-px(3), themeWhite, 1.4)
 	case "warn", "error":
 		// 叹号（warn）/ 竖线加底点（error 用叉更清晰）：统一画竖线+点，避免与勾混淆。
-		aaLine(dc, cx, cy-px(4), cx, cy+px(1), rgb(0xFF, 0xFF, 0xFF), 1.6)
-		aaCircleFill(dc, cx, cy+px(4), max(1, px(1)), rgb(0xFF, 0xFF, 0xFF))
+		aaLine(dc, cx, cy-px(4), cx, cy+px(1), themeWhite, 1.6)
+		aaCircleFill(dc, cx, cy+px(4), max(1, px(1)), themeWhite)
 	default:
-		aaCircleFill(dc, cx, cy-px(2), max(1, px(1)), rgb(0xFF, 0xFF, 0xFF))
-		aaLine(dc, cx, cy, cx, cy+px(4), rgb(0xFF, 0xFF, 0xFF), 1.4)
+		aaCircleFill(dc, cx, cy-px(2), max(1, px(1)), themeWhite)
+		aaLine(dc, cx, cy, cx, cy+px(4), themeWhite, 1.4)
 	}
 	textR := box(cx+dotR+px(9), r.Top, r.Right-(cx+dotR+px(9))-padding, h)
 	if multi {

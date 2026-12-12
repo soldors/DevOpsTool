@@ -4,9 +4,6 @@ package main
 
 import (
 	"strings"
-	"testing"
-
-	"github.com/twgh/xcgui/wapi"
 )
 
 // snippetNormalizeSQLForEdit 把多行 SQL 规范化为 CRLF（Win32 多行 EDIT 要求）。
@@ -54,15 +51,6 @@ func snippetCompletionDetail(title, trigger, sqlText string) string {
 		return "SQL 片段"
 	}
 	return title
-}
-
-// snippetDeleteConfirm 删除片段二次确认（测试可注入）。
-var snippetDeleteConfirm = func(owner uintptr, message string) bool {
-	if testing.Testing() {
-		return true
-	}
-	return wapi.MessageBoxW(owner, message, "删除 SQL 片段",
-		wapi.MB_YesNo|wapi.MB_IconWarning|wapi.MB_DefButton2) == wapi.ID_YES
 }
 
 // snippetFieldCues 返回「保存 SQL 片段」各输入框的 Placeholder（绝不写入真实文本）。

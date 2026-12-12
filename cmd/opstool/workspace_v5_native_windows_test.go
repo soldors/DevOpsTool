@@ -1,6 +1,6 @@
 package main
 
-// 工作区 v5 原生窗口验收：Scintilla 与卡片边距、分隔条拖动、主题即时切换。
+// 原生工作区验收覆盖 Scintilla 贴边、分隔条拖动以及主题即时切换。
 
 import (
 	"context"
@@ -29,45 +29,21 @@ func v5PaneWindow(t *testing.T) (*nativeWindow, *session) {
 	return d, s
 }
 
-// TestV5PaneInsetClearsCardCorners Scintilla 与卡片圆角/边框之间无 1px 缝隙。
-func TestV5PaneInsetClearsCardCorners(t *testing.T) {
+func TestV5PaneFillsBorderlessEditor(t *testing.T) {
 	for _, dpi := range []int32{96, 144} {
 		d, s := v5PaneWindow(t)
 		d.dpi = dpi
 		rect := wapi.RECT{Left: 0, Top: 0, Right: d.px(1280), Bottom: d.px(860)}
 		d.layout = d.computeLayout(rect)
 		d.relayout()
-		card := wapi.RECT{Left: d.layout.sessionBar.Left, Top: d.layout.sessionBar.Top,
-			Right: d.layout.sessionBar.Right, Bottom: d.layout.editor.Bottom}
 		pane := d.panes[s.id].Bounds()
-		inner := d.editorPaneInner(d.layout)
+		editor := d.layout.editor
 		track := d.px(10)
-		want := inner
+		want := editor
 		want.Right -= track
 		want.Bottom -= track
 		if pane != want {
-			t.Fatalf("dpi=%d pane=%+v want=%+v inner=%+v", dpi, pane, want, inner)
-		}
-		radius := d.px(10)
-		for _, m := range []struct {
-			name       string
-			gap, minIn int32
-		}{
-			{"left", pane.Left - card.Left, d.px(1)},
-			{"right", card.Right - pane.Right, d.px(1) + track},
-			{"top", pane.Top - card.Top, d.px(0)},
-			{"bottom", card.Bottom - pane.Bottom, d.px(10) + track},
-		} {
-			if m.gap < m.minIn {
-				t.Fatalf("dpi=%d %s gap=%d < %d", dpi, m.name, m.gap, m.minIn)
-			}
-		}
-		// 左侧贴内壁；右侧额外让出滚动条轨道。
-		if pane.Left-card.Left > radius || card.Right-pane.Right > radius+track {
-			t.Fatalf("dpi=%d 左右未贴合内壁", dpi)
-		}
-		if pane.Bottom >= card.Bottom || pane.Right >= card.Right {
-			t.Fatalf("dpi=%d 子窗越出卡片", dpi)
+			t.Fatalf("dpi=%d pane=%+v want=%+v editor=%+v", dpi, pane, want, editor)
 		}
 	}
 }
@@ -233,26 +209,27 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 						dpi, dark, phase, ec, rc, explorerColor, resultColor)
 				}
 			}
-			check("idle", pal.Border, pal.Border)
+			border := d.activeTheme().Border
+			check("idle", border, border)
 			for _, point := range []wapi.POINT{{X: ex, Y: ey}, {X: rx, Y: ry}} {
 				d.windowHover.move(0, point.X, point.Y)
 				paint()
 				if point.X == ex {
-					check("explorer hover", pal.Accent, pal.Border)
+					check("explorer hover", pal.Accent, border)
 				} else {
-					check("result hover", pal.Border, pal.Accent)
+					check("result hover", border, pal.Accent)
 				}
 			}
 			d.windowHover.move(0, 1, 1)
 			d.explorerDragging = true
 			paint()
-			check("explorer drag off handle", pal.Accent, pal.Border)
+			check("explorer drag off handle", pal.Accent, border)
 			d.explorerDragging, d.dragSplit = false, true
 			paint()
-			check("result drag off handle", pal.Border, pal.Accent)
+			check("result drag off handle", border, pal.Accent)
 			d.endSplitDrag()
 			paint()
-			check("released", pal.Border, pal.Border)
+			check("released", border, border)
 
 			d.app.sessions = nil
 			paint()

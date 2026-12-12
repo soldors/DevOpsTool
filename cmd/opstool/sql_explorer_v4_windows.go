@@ -32,24 +32,19 @@ type v4Palette struct {
 }
 
 func v4PaletteFor(dark bool) v4Palette {
-	var pal v4Palette
+	ws := workspacePalette(dark)
+	theme := newTheme(dark).color
+	orange := themeWarningMark
 	if dark {
-		pal = v4Palette{Surface: rgb(0x16, 0x1b, 0x23), Surface2: rgb(0x1b, 0x21, 0x2a),
-			Surface3: rgb(0x20, 0x27, 0x33), Surface4: rgb(0x26, 0x2e, 0x3b),
-			Border: rgb(0x25, 0x2d, 0x3a), BorderStrong: rgb(0x33, 0x3d, 0x4d),
-			Text: rgb(0xE4, 0xE9, 0xF1), Text2: rgb(0x9B, 0xA7, 0xB8), Text3: rgb(0x6B, 0x76, 0x88),
-			Green: rgb(0x3F, 0xB9, 0x50), Orange: rgb(0xD2, 0x99, 0x22), Red: rgb(0xF8, 0x51, 0x49), Dark: true}
-	} else {
-		pal = v4Palette{Surface: rgb(0xFF, 0xFF, 0xFF), Surface2: rgb(0xF8, 0xF9, 0xFB),
-			Surface3: rgb(0xF1, 0xF3, 0xF7), Surface4: rgb(0xE9, 0xED, 0xF3),
-			Border: rgb(0xD8, 0xDE, 0xE9), BorderStrong: rgb(0xCB, 0xD5, 0xE1),
-			Text: rgb(0x11, 0x18, 0x27), Text2: rgb(0x4B, 0x55, 0x63), Text3: rgb(0x6B, 0x72, 0x80),
-			Green: rgb(0x16, 0xA3, 0x4A), Orange: rgb(0xD9, 0x77, 0x06), Red: rgb(0xDC, 0x26, 0x26)}
+		orange = themeWarningMarkDark
 	}
-	a := accentScaleFor(dark, AccentIndigo)
-	pal.Accent, pal.AccentHover, pal.AccentPressed = a.accent, a.hover, a.pressed
-	pal.AccentSoft, pal.AccentText, pal.AccentOnFill = a.soft, a.text, rgb(0xFF, 0xFF, 0xFF)
-	return pal
+	return v4Palette{
+		Surface: ws.Surface, Surface2: ws.Surface2, Surface3: ws.Surface3, Surface4: ws.Surface4,
+		Border: ws.Border, BorderStrong: ws.BorderStrong, Text: ws.Text, Text2: ws.Text2, Text3: ws.Text3,
+		Accent: theme.Accent, AccentHover: theme.AccentHover, AccentPressed: theme.AccentPressed,
+		AccentSoft: theme.AccentSoft, AccentText: theme.AccentText, AccentOnFill: theme.AccentOnFill,
+		Green: ws.Green, Orange: orange, Red: ws.RedHard, Dark: dark,
+	}
 }
 
 // v4Panel 返回当前主题的令牌。
@@ -160,10 +155,10 @@ func (d *nativeWindow) v4TabRect(rect wapi.RECT, index int) wapi.RECT {
 	p := d.px
 	padX, padY := p(v4TabbarPadH), p(v4TabbarPadV)
 	innerW := rect.Right - rect.Left - 2*padX
-	gap := p(v4TabGap)
-	btnW := (innerW - 2*gap) / 3
 	top := rect.Bottom - padY - p(v4TabBtnH)
-	return box(rect.Left+padX+int32(index)*(btnW+gap), top, btnW, p(v4TabBtnH))
+	left := rect.Left + padX + int32(index)*innerW/3
+	right := rect.Left + padX + int32(index+1)*innerW/3
+	return box(left, top, right-left, p(v4TabBtnH))
 }
 
 // v4RowIndent 返回第 depth 层行内容起点。
@@ -773,31 +768,11 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 		d.paintExplorerTooltip(dc, rect, m.viewport, pal)
 	}
 
-	// 底部切换栏
-	p.fillRect(dc, tabbar, pal.Surface2)
-	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)
-	labels := [3]string{"对象", "收藏", "历史"}
-	for i := 0; i < 3; i++ {
-		r := d.v4TabRect(rect, i)
-		active := e.tab == i
-		fill, border, fg := pal.Surface, pal.BorderStrong, pal.Text2
-		if active {
-			fill, border, fg = pal.AccentSoft, blendColor(pal.AccentSoft, pal.Accent, 0.35), pal.Accent
-		}
-		aaFillRoundRect(dc, p, r, d.px(7), fill)
-		aaStrokeRoundRect(dc, p, r, d.px(7), border, 1)
-		iconR := box(r.Left+d.px(10), r.Top+(r.Bottom-r.Top-d.px(13))/2, d.px(13), d.px(13))
-		switch i {
-		case 0:
-			v4DatabaseIcon(dc, iconR, fg)
-		case 1:
-			v4StarIcon(dc, iconR, fg, false)
-		case 2:
-			v4ClockIcon(dc, iconR, fg)
-		}
-		d.v4TextLeft(dc, box(iconR.Right+d.px(6), r.Top, r.Right-iconR.Right-d.px(6), r.Bottom-r.Top), p.status, fg, labels[i])
-		d.hits.addFocus(r, act("explorer-tab", labels[i], s.id), labels[i])
-	}
+	d.paintSidebarSegments(dc, rect, tabbar, pal, e.tab, [3]sidebarSegment{
+		{"对象", v4DatabaseIcon, act("explorer-tab", "对象", s.id)},
+		{"收藏", v4FavoriteSegmentIcon, act("explorer-tab", "收藏", s.id)},
+		{"历史", v4ClockIcon, act("explorer-tab", "历史", s.id)},
+	})
 }
 
 // v4PaintFilterBar 绘制收藏/历史子筛选：胶囊状态、当前库开关与清空。
@@ -807,7 +782,7 @@ func (d *nativeWindow) v4PaintFilterBar(dc uintptr, r wapi.RECT, s *session, pal
 	p.fillRect(dc, r, pal.Surface)
 	p.hLine(dc, r.Left, r.Bottom-1, r.Right-r.Left, pal.Border)
 	chip := func(x int32, label string, active bool, a action, tip string) int32 {
-		w := textWidth(dc, p.status, label) + px(18)
+		w := textWidth(dc, p.status, label) + px(12)
 		cr := box(x, r.Top+px(6), w, px(22))
 		if active {
 			aaFillRoundRect(dc, p, cr, px(11), pal.AccentSoft)
@@ -820,7 +795,7 @@ func (d *nativeWindow) v4PaintFilterBar(dc uintptr, r wapi.RECT, s *session, pal
 			p.textCenter(dc, cr, p.status, pal.Text2, label)
 		}
 		d.hits.addFocus(cr, a, tip)
-		return cr.Right + px(6)
+		return cr.Right + px(2)
 	}
 	x := r.Left + px(2)
 	if e.tab == v4TabFavorites {
@@ -833,20 +808,24 @@ func (d *nativeWindow) v4PaintFilterBar(dc uintptr, r wapi.RECT, s *session, pal
 	x = chip(x, "成功", e.histFilter == 1, act("explorer-hist-filter", "success", s.id), "仅显示成功记录")
 	x = chip(x, "失败", e.histFilter == 2, act("explorer-hist-filter", "failed", s.id), "仅显示失败/取消记录")
 	// 右侧：仅当前库 + 清空。窄面板下按内容宽度自适应。
-	clearW := textWidth(dc, p.status, "清空") + px(16)
+	clearW := textWidth(dc, p.status, "清空") + px(12)
 	clearR := box(r.Right-px(2)-clearW, r.Top+px(6), clearW, px(22))
-	scopeW := textWidth(dc, p.status, "仅当前库") + px(20)
-	scopeR := box(clearR.Left-px(6)-scopeW, r.Top+px(6), scopeW, px(22))
-	if scopeR.Left > x {
+	scopeLabel := "仅当前库"
+	if textWidth(dc, p.status, scopeLabel)+px(12) > clearR.Left-px(4)-x {
+		scopeLabel = "本库"
+	}
+	scopeW := textWidth(dc, p.status, scopeLabel) + px(12)
+	scopeR := box(clearR.Left-px(4)-scopeW, r.Top+px(6), scopeW, px(22))
+	if scopeR.Left >= x {
 		if e.histSameDB {
 			aaFillRoundRect(dc, p, scopeR, px(11), pal.AccentSoft)
 			aaStrokeRoundRect(dc, p, scopeR, px(11), blendColor(pal.AccentSoft, pal.Accent, 0.45), 1)
-			p.textCenter(dc, scopeR, p.status, pal.Accent, "仅当前库")
+			p.textCenter(dc, scopeR, p.status, pal.Accent, scopeLabel)
 		} else {
 			if d.hoverIn(scopeR) {
 				aaFillRoundRect(dc, p, scopeR, px(11), pal.Surface3)
 			}
-			p.textCenter(dc, scopeR, p.status, pal.Text3, "仅当前库")
+			p.textCenter(dc, scopeR, p.status, pal.Text3, scopeLabel)
 		}
 		d.hits.addFocus(scopeR, act("explorer-hist-scope", "", s.id), "仅显示当前数据库")
 	}
@@ -925,7 +904,7 @@ func (d *nativeWindow) v4PaintRow(dc uintptr, content wapi.RECT, row v4Row, s *s
 		// 选中态只保留整行柔和背景，不再绘制左侧蓝色竖条。
 		chev := box(connR.Left+px(8), connR.Top+(connR.Bottom-connR.Top-px(14))/2, px(14), px(14))
 		v4Chevron(dc, chev, row.open, pal.Text3)
-		badge := box(chev.Right+px(7), connR.Top+(connR.Bottom-connR.Top-px(18))/2, px(18), px(18))
+		badge := box(chev.Right+px(7), (connR.Top+connR.Bottom-px(BadgeSize))/2, px(BadgeSize), px(BadgeSize))
 		v4DriverBadge(d, dc, badge, row.driver)
 		nameX := badge.Right + px(7)
 		dotR := px(5)
@@ -1057,22 +1036,22 @@ func v4DriverBadge(d *nativeWindow, dc uintptr, r wapi.RECT, driver string) {
 	label, from, to := v4DriverStyle(driver)
 	aaFillRoundRect(dc, p, r, d.px(5), from)
 	aaFillRoundRect(dc, p, box(r.Left, r.Top, r.Right-r.Left, (r.Bottom-r.Top)*2/3), d.px(5), to)
-	p.textCenter(dc, r, p.badge, rgb(0xFF, 0xFF, 0xFF), label)
+	p.textCenter(dc, r, p.badge, themeWhite, label)
 }
 
 func v4DriverStyle(driver string) (label string, from, to uint32) {
 	lower := strings.ToLower(driver)
 	switch {
 	case strings.Contains(lower, "mysql"):
-		return "MY", rgb(0x00, 0x75, 0x8F), rgb(0x00, 0xA3, 0xB9)
+		return "MY", themeMySQLBadge, themeMySQLBadgeTint
 	case strings.Contains(lower, "sql server"), strings.Contains(lower, "mssql"):
-		return "MS", rgb(0x25, 0x63, 0xEB), rgb(0x3B, 0x82, 0xF6)
+		return "MS", themeSQLServerBadge, themeSQLServerBadgeTint
 	case strings.Contains(lower, "oracle"):
-		return "OR", rgb(0xC2, 0x41, 0x0C), rgb(0xF9, 0x73, 0x16)
+		return "OR", themeOracleBadge, themeOracleBadgeTint
 	case strings.Contains(lower, "redis"):
-		return "RD", rgb(0xA9, 0x1D, 0x24), rgb(0xDC, 0x38, 0x2D)
+		return "RD", themeRedisBadge, themeRedisBadgeTint
 	default:
-		return "PG", rgb(0x33, 0x67, 0x91), rgb(0x4A, 0x86, 0xB8)
+		return "PG", themePGBadge, themePGBadgeTint
 	}
 }
 
@@ -1118,13 +1097,6 @@ func formatCount(n int64) string {
 		out = append(out, c)
 	}
 	return string(out)
-}
-
-// blendColor 按比例混合两色（用于状态灯光晕与选中边框）。
-func blendColor(a, b uint32, t float64) uint32 {
-	ar, ag, ab := float64(a>>16&0xFF), float64(a>>8&0xFF), float64(a&0xFF)
-	br, bg, bb := float64(b>>16&0xFF), float64(b>>8&0xFF), float64(b&0xFF)
-	return rgb(uint32(ar+(br-ar)*t), uint32(ag+(bg-ag)*t), uint32(ab+(bb-ab)*t))
 }
 
 // insertExplorerHistory 把历史 SQL 插入当前编辑器光标处（单步撤销）。

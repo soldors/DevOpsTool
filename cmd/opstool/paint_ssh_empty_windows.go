@@ -46,7 +46,7 @@ func (d *nativeWindow) paintSSHMainEmpty(dc uintptr, card wapi.RECT) {
 	p.textCenter(dc, icon, p.pageTitle, pal.Text2, ">_")
 	y += px(44 + 14)
 	title, sub := sshMainEmptyCopy(host != nil)
-	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(22)), p.bodyStrong, pal.Text, title)
+	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(22)), p.font(FontEmptyTitle), pal.Text, title)
 	y += px(22 + 6)
 	p.textCenter(dc, box(card.Left, y, card.Right-card.Left, px(20)), p.body, pal.Text2, sub)
 	y += px(20 + 18)
@@ -70,16 +70,16 @@ func (d *nativeWindow) paintSSHMainEmpty(dc uintptr, card wapi.RECT) {
 		}
 	}
 	aaFillRoundRectGradient(dc, p, btn, px(7), from, to)
-	aaStrokeRoundRect(dc, p, btn, px(7), blendColor(from, rgb(0, 0, 0), 0.25), 1)
+	aaStrokeRoundRect(dc, p, btn, px(7), blendColor(from, themeShadow, 0.25), 1)
 	p.textCenter(dc, btn, p.bodyStrong, pal.AccentOnFill, label)
 	d.hits.addFocus(btn, primary, label)
 	y += px(34)
 
 	if host != nil {
 		y += px(10)
-		dot := rgb(0x8A, 0x93, 0xA2)
+		dot := themeIdleDot
 		if d.sshHostConnected(host.id) {
-			dot = rgb(0x16, 0xA3, 0x4A)
+			dot = themeSuccessMark
 		}
 		target := "当前目标: " + host.name + " (" + host.user + "@" + host.host + ")"
 		d.paintEmptyTargetPill(dc, cx, y, width, target, dot)

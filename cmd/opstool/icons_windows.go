@@ -8,8 +8,6 @@ package main
 
 import (
 	"math"
-	"runtime"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -45,52 +43,24 @@ func newIcon(p nativePainter, r wapi.RECT) iconScale {
 func (i iconScale) x(g float64) int32 { return i.r.Left + int32(math.Round(g/24*float64(i.size))) }
 func (i iconScale) y(g float64) int32 { return i.r.Top + int32(math.Round(g/24*float64(i.size))) }
 
-// pen 返回随尺寸缩放的描边数（1.75/24 * size，四舍五入，至少 1）。
-func (i iconScale) pen() int32 {
-	w := int32(1.75/24*float64(i.size) + 0.5)
-	if w < 1 {
-		w = 1
-	}
-	return w
+func (i iconScale) strokeWidth() float64 {
+	return float64(i.size) * IconStrokeWidth / IconGridSize
 }
 
-func (i iconScale) selectPen(dc uintptr, p nativePainter, color uint32) uintptr {
-	width := i.pen()
-	var pen uintptr
-	if width > 1 && p.iconPens != nil {
-		key := iconPenKey{width, color}
-		pen = p.iconPens[key]
-		if pen == 0 {
-			pen, _, _ = gdiCreatePen.Call(0, uintptr(width), colorRef(color))
-			if pen != 0 {
-				p.iconPens[key] = pen
-			}
-		}
-	}
-	if pen == 0 {
-		previous, _, _ := selectObject.Call(dc, p.pen)
-		setPenColor.Call(dc, colorRef(color))
-		return previous
-	}
-	previous, _, _ := selectObject.Call(dc, pen)
-	return previous
-}
+func (i iconScale) pen() int32 { return max(1, int32(math.Round(i.strokeWidth()))) }
 
 type iconPoint struct{ x, y float64 }
 
-func (i iconScale) path(dc uintptr, p nativePainter, color uint32, outline ...iconPoint) {
-	points := make([]wapi.POINT, len(outline))
+func (i iconScale) path(dc uintptr, _ nativePainter, color uint32, outline ...iconPoint) {
+	points := make([]iconPoint, len(outline))
 	for n, point := range outline {
-		points[n] = wapi.POINT{X: i.x(point.x), Y: i.y(point.y)}
+		points[n] = iconPoint{float64(i.x(point.x)) + 0.5, float64(i.y(point.y)) + 0.5}
 	}
-	previous := i.selectPen(dc, p, color)
-	gdiPolyline.Call(dc, uintptr(unsafe.Pointer(&points[0])), uintptr(len(points)))
-	runtime.KeepAlive(points)
-	selectObject.Call(dc, previous)
+	drawSDFPath(dc, points, color, i.strokeWidth(), false, false)
 }
 
 func (i iconScale) line(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {
-	DrawAALine(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color, float32(i.pen()))
+	DrawAALine(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color, float32(i.strokeWidth()))
 }
 
 func (i iconScale) ellipse(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {

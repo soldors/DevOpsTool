@@ -3,7 +3,6 @@ package main
 import (
 	"strings"
 	"testing"
-	"unsafe"
 
 	"github.com/twgh/xcgui/wapi"
 )
@@ -19,25 +18,25 @@ func TestObjectSearchCaretFollowsTextAndFocus(t *testing.T) {
 	}
 	surface, _, ok := newIconBitmap(0, 320)
 	if !ok {
-		t.Skip("no memory DIB")
+		t.Fatal("no memory DIB")
 	}
 	defer surface.release()
-	getCaretPos := user32.NewProc("GetCaretPos")
+	getPixel := gdi32.NewProc("GetPixel")
 	field := box(12, 10, 230, 34)
 	paint := func() {
 		d.hits.reset()
 		d.paintObjectSearch(surface.dc, field, d.painter.status, "筛选对象", 0xffffff, 0xcbd5e1, 0x111827, 0x475569)
-		d.syncObjectSearchCaret()
+		d.paintObjectSearchCaret(surface.dc)
 	}
 	d.keyboardFocus = true
 	d.focusIndex = 0
 	paint()
 	checkCaret := func(want int32) {
 		t.Helper()
-		var pos wapi.POINT
-		got, _, _ := getCaretPos.Call(uintptr(unsafe.Pointer(&pos)))
-		if got == 0 || d.objectSearch.nativeCaret != d.objectSearch.caret || pos.X != want {
-			t.Fatalf("caret exists=%d x=%d want=%d field=%+v native=%+v", got, pos.X, want, field, d.objectSearch.nativeCaret)
+		caret := d.objectSearch.paintedCaret
+		ink, _, _ := getPixel.Call(surface.dc, uintptr(caret.Left), uintptr(caret.Top))
+		if caret != d.objectSearch.caret || caret.Left != want || ink != colorRef(d.activeTheme().Accent) {
+			t.Fatalf("caret=%+v x want=%d ink=%#x", caret, want, ink)
 		}
 	}
 	checkCaret(field.Left + d.px(28))
@@ -51,7 +50,7 @@ func TestObjectSearchCaretFollowsTextAndFocus(t *testing.T) {
 	if !ok || hit.action.kind != "sql-obj-search-clear" {
 		t.Fatalf("clear button lost mouse hit: %+v", hit)
 	}
-	if r := d.objectSearch.nativeCaret; r.Left <= field.Left+d.px(28) || r.Right >= field.Right-d.px(26) {
+	if r := d.objectSearch.paintedCaret; r.Left <= field.Left+d.px(28) || r.Right >= field.Right-d.px(26) {
 		t.Fatalf("long filter caret was clipped or overlaps clear: %+v", r)
 	}
 	d.dispatch(hit.action)
@@ -61,8 +60,8 @@ func TestObjectSearchCaretFollowsTextAndFocus(t *testing.T) {
 	}
 	checkCaret(field.Left + d.px(28))
 	d.keyboardFocus = false
-	d.syncObjectSearchCaret()
-	if d.objectSearch.nativeCaret != (wapi.RECT{}) {
-		t.Fatal("unfocused search still owns the native caret")
+	d.paintObjectSearchCaret(surface.dc)
+	if d.objectSearch.paintedCaret != (wapi.RECT{}) || d.objectSearch.blink {
+		t.Fatal("unfocused search still has a caret")
 	}
 }

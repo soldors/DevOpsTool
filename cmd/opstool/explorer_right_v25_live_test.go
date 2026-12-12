@@ -31,11 +31,7 @@ func TestV25ExplorerRightClickRealPipeline(t *testing.T) {
 	}
 	d.ready = true
 	d.layout = d.computeLayout(wapi.RECT{Left: 0, Top: 0, Right: d.px(1200), Bottom: d.px(800)})
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no dc")
-	}
-	defer freeDC(0, dc)
+	dc := testOffscreenSurface(t, d.layout.client.Right).dc
 	d.paintFrame(dc, d.layout.client, false)
 	var hit wapi.RECT
 	found := false

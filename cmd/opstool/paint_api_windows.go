@@ -32,21 +32,21 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	d.idePaneFill(dc, work, pal, false)
 	d.paintAPISidebar(dc, side)
 
-	// 右侧统一工作区：Row1 整行标签 → Row2 整行地址栏 → 1px 细线 → 左右分栏。
-	row1, row2, panes := d.apiWorkRows(work)
-	d.paintAPIRequestTabs(dc, row1)
-	d.paintAPIAddressBar(dc, row2)
-	p.hLine(dc, work.Left, row2.Bottom, work.Right-work.Left, pal.Border)
-
-	reqPane, split, respPane := d.apiPaneRects(r)
-	// 内部分割线：中性 1px，悬停/拖拽高亮主题色。
-	if split.Right > split.Left {
-		hit := d.ideDividerHitRect(split.Left, panes.Top, panes.Bottom, true)
-		d.paintIDEDivider(dc, split.Left, panes.Top, panes.Bottom, true, api.apiSplitDrag || d.hoverIn(hit))
+	if len(api.openTabs) == 0 && !api.pending && api.response == nil && api.activeRequestSpec() == nil {
+		d.paintAPIEmpty(dc, work)
+	} else {
+		// 标签、地址及下方左右分栏共用工作区。
+		row1, row2, _ := d.apiWorkRows(work)
+		d.paintAPIRequestTabs(dc, row1)
+		d.paintAPIAddressBar(dc, row2)
+		p.hLine(dc, work.Left, row2.Bottom, work.Right-work.Left, pal.Border)
+		reqPane, split, respPane := d.apiPanesFromWork(work)
+		hit := d.ideDividerHitRect(split.Left, split.Top, split.Bottom, true)
 		d.hits.addFocus(hit, act("api-splitter", "", 0), "拖动调整请求/响应比例")
+		d.paintAPIRequest(dc, reqPane)
+		d.paintAPIResponse(dc, respPane)
+		d.paintIDEDivider(dc, split.Left, split.Top, split.Bottom, true, api.apiSplitDrag || d.hoverIn(hit))
 	}
-	d.paintAPIRequest(dc, reqPane)
-	d.paintAPIResponse(dc, respPane)
 
 	if api.detailsOpen && !api.authModal {
 		d.paintAPIDetails(dc, d.apiDetailsRect(r))
@@ -59,13 +59,54 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	d.syncSidebarFilterEdits()
 }
 
-func (d *nativeWindow) paintAPISplitter(dc uintptr, split wapi.RECT) {
-	if split.Right <= split.Left {
+func (d *nativeWindow) paintAPIEmpty(dc uintptr, work wapi.RECT) {
+	p, pal, px := d.painter, d.ws(), d.px
+	a := &d.app.api
+	cx := (work.Left + work.Right) / 2
+	width := min(px(280), work.Right-work.Left-px(24))
+	if width <= 0 {
 		return
 	}
-	hit := d.ideDividerHitRect(split.Left, split.Top, split.Bottom, true)
-	d.paintIDEDivider(dc, split.Left, split.Top, split.Bottom, true, d.app.api.apiSplitDrag || d.hoverIn(hit))
-	d.hits.addFocus(hit, act("api-splitter", "", 0), "拖动调整请求/响应比例")
+	left := cx - width/2
+	height := work.Bottom - work.Top
+	history := a.historyEntries()
+	recent := min(4, len(history), int(max(0, height-px(350))/px(30)))
+	total := px(232) + int32(recent)*px(30)
+	y := max(work.Top+px(12), (work.Top+work.Bottom-total)/2)
+	icon := box(cx-px(22), y, px(44), px(44))
+	aaFillRoundRect(dc, p, icon, px(RadiusModal), pal.Surface2)
+	aaStrokeRoundRect(dc, p, icon, px(RadiusModal), pal.Border, HairlineWidth)
+	p.textCenter(dc, icon, p.font(FontPanelTitle), pal.Text2, "API")
+	y = icon.Bottom + px(12)
+	p.textCenter(dc, box(left, y, width, px(22)), p.font(FontEmptyTitle), pal.Text, "没有打开的 API 请求")
+	y += px(26)
+	p.textCenter(dc, box(left, y, width, px(20)), p.font(FontSub), pal.Text2, "从集合选择请求，或直接创建新请求")
+	y += px(32)
+	button := box(cx-px(58), y, px(116), px(34))
+	aaFillRoundRect(dc, p, button, px(RadiusControl), pal.Accent)
+	p.textCenter(dc, button, p.font(FontBodyBold), pal.AccentOnFill, apiNewRequestLabel)
+	a.newAnchor = button
+	d.hits.addFocus(button, act("api-new-menu", "", 0), apiNewRequestLabel)
+	y = button.Bottom + px(8)
+	if env := a.activeEnvironment(); env != nil {
+		d.paintEmptyTargetPill(dc, cx, y, width, "当前环境 · "+env.name, pal.Green)
+		y += px(28)
+	}
+	if height >= px(310) {
+		y = d.paintEmptyShortcutRows(dc, left, y, width, [][2]string{{"打开历史请求", "双击"}})
+	}
+	if recent > 0 {
+		y += px(12)
+		p.textLeft(dc, box(left, y, width, px(20)), p.font(FontSub), pal.Text2, "最近请求")
+		for i, item := range history[:recent] {
+			row := box(left, y+px(20)+int32(i)*px(30), width, px(30))
+			if d.hoverIn(row) {
+				aaFillRoundRect(dc, p, row, px(RadiusControl), pal.Surface2)
+			}
+			p.textLeft(dc, inset(row, px(6), 0), p.font(FontBody), pal.Text, item.label)
+			d.hits.addFocus(row, act("api-recent-open", "", i), item.label)
+		}
+	}
 }
 
 func (d *nativeWindow) apiDetailsRect(r wapi.RECT) wapi.RECT {

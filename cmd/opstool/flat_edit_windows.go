@@ -5,9 +5,12 @@ package main
 // 背景：各弹窗此前各自 CreateWindowEx("EDIT") 且未发送 WM_SETFONT，导致输入框
 // 退回 Win32 默认字体（与 UI 字体脱节），且文字紧贴左上角、上下不居中。
 // 从此所有单行表单输入框统一走 createFlatEdit + layoutFlatSingleLineEdit；
-// 多行 SQL/代码输入走 createFlatEdit(code) + layoutFlatMultiLineEdit。
+// 多行 SQL/代码输入走 createFlatMultilineEdit + layoutFlatMultiLineEdit。
 
 import (
+	"sync"
+	"syscall"
+
 	"github.com/twgh/xcgui/wapi"
 	"github.com/twgh/xcgui/xcc"
 )
@@ -22,9 +25,21 @@ const (
 
 // Win32 消息号。
 const (
-	wmSetFont = 0x0030
-	wmGetFont = 0x0031
+	wmSetFont               = 0x0030
+	wmGetFont               = 0x0031
+	editMultiline   xcc.WS_ = 0x0004
+	editPassword    xcc.WS_ = 0x0020
+	editAutoHScroll xcc.WS_ = 0x0080
+	editWantReturn  xcc.WS_ = 0x1000
 )
+
+type flatEditState struct {
+	owner *nativeWindow
+	cue   string
+}
+
+var flatEdits sync.Map
+var flatEditCallback = syscall.NewCallback(flatEditProc)
 
 // flatEditFont 返回该类型 EDIT 应绑定的字体句柄（与自绘标签/按钮同源）。
 func (d *nativeWindow) flatEditFont(kind flatEditKind) uintptr {
@@ -77,6 +92,14 @@ func (d *nativeWindow) createFlatEdit(parent uintptr, style xcc.WS_, kind flatEd
 
 // createFlatEditID 额外指定控件 id（父窗用 WM_COMMAND/EN_CHANGE 路由时必需）。
 func (d *nativeWindow) createFlatEditID(parent uintptr, style xcc.WS_, kind flatEditKind, id uintptr) uintptr {
+	return d.createFlatEditControl(parent, style&^(editMultiline|editWantReturn), kind, id)
+}
+
+func (d *nativeWindow) createFlatMultilineEdit(parent uintptr, style xcc.WS_, kind flatEditKind) uintptr {
+	return d.createFlatEditControl(parent, style|editMultiline|editWantReturn, kind, 0)
+}
+
+func (d *nativeWindow) createFlatEditControl(parent uintptr, style xcc.WS_, kind flatEditKind, id uintptr) uintptr {
 	if parent == 0 {
 		return 0
 	}
@@ -88,7 +111,72 @@ func (d *nativeWindow) createFlatEditID(parent uintptr, style xcc.WS_, kind flat
 		return 0
 	}
 	d.applyFlatEditFont(edit, kind)
+	flatEdits.Store(edit, flatEditState{owner: d})
+	if ok, _, _ := editSubclass.Call(edit, flatEditCallback, 301, uintptr(style&editMultiline)); ok == 0 {
+		flatEdits.Delete(edit)
+		wapi.DestroyWindow(edit)
+		return 0
+	}
 	return edit
+}
+
+func setEditCue(hwnd uintptr, cue string) {
+	value, ok := flatEdits.Load(hwnd)
+	if !ok {
+		return
+	}
+	state := value.(flatEditState)
+	if state.cue != cue {
+		state.cue = cue
+		flatEdits.Store(hwnd, state)
+		invalidateRect.Call(hwnd, 0, 1)
+	}
+}
+
+func flatEditProc(hwnd, msg, wParam, lParam, id, multiline uintptr) uintptr {
+	if msg == 0x0102 && wParam == vkTabKey && multiline == 0 {
+		return 0
+	}
+	if msg == 0x0082 { // WM_NCDESTROY
+		flatEdits.Delete(hwnd)
+	}
+	ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
+	value, ok := flatEdits.Load(hwnd)
+	if !ok {
+		return ret
+	}
+	state := value.(flatEditState)
+	if state.cue == "" {
+		return ret
+	}
+	switch msg {
+	case 0x000C, 0x0102, 0x0300, 0x0302, 0x0303, 0x0304: // set text, character, cut, paste, clear, undo
+		invalidateRect.Call(hwnd, 0, 1)
+	case uintptr(wapi.WM_PAINT):
+		if wapi.GetWindowTextLengthW(hwnd) == 0 {
+			dc := acquireDC(hwnd)
+			if dc != 0 {
+				state.paintCue(hwnd, dc)
+				freeDC(hwnd, dc)
+			}
+		}
+	case 0x0318: // WM_PRINTCLIENT
+		if wParam != 0 && wapi.GetWindowTextLengthW(hwnd) == 0 {
+			state.paintCue(hwnd, wParam)
+		}
+	}
+	return ret
+}
+
+func (s flatEditState) paintCue(hwnd, dc uintptr) {
+	var r wapi.RECT
+	if !wapi.GetClientRect(hwnd, &r) {
+		return
+	}
+	d := s.owner
+	r.Left += d.px(2)
+	r.Right -= d.px(2)
+	d.painter.textLeft(dc, r, flatEditBoundFont(hwnd), d.activeTheme().Text3, s.cue)
 }
 
 // layoutFlatSingleLineEdit 按 Win32 真实字高把单行 EDIT 垂直居中放进圆角外壳。

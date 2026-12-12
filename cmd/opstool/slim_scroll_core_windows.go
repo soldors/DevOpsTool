@@ -231,10 +231,10 @@ func (b *SlimScrollBarCore) Draw(p nativePainter, dc uintptr, bg uint32, dark bo
 	if !b.Visible || b.Thumb.Right <= b.Thumb.Left || b.Thumb.Bottom <= b.Thumb.Top {
 		return
 	}
-	base := uint32(0x475569)
+	base := uint32(themeScrollbarLight)
 	alpha := 0.30
 	if dark {
-		base, alpha = 0x94A3B8, 0.28
+		base, alpha = themeScrollbarDark, 0.28
 	}
 	if b.Hover {
 		alpha += 0.20

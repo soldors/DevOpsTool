@@ -129,7 +129,7 @@ func (d *nativeWindow) paintSafeUpdate(dc uintptr, r wapi.RECT) {
 	d.paintProcOutline(dc, l.btnNewTab, "生成事务 SQL 到新标签", pal)
 	if d.safeCanExec() && !st.busy {
 		aaFillRoundRect(dc, p, l.btnExec, px(7), pal.Accent)
-		p.textCenter(dc, l.btnExec, p.bodyStrong, rgb(0xFF, 0xFF, 0xFF), "直接执行")
+		p.textCenter(dc, l.btnExec, p.bodyStrong, themeWhite, "直接执行")
 	} else {
 		aaFillRoundRect(dc, p, l.btnExec, px(7), pal.Surface3)
 		label := "直接执行"

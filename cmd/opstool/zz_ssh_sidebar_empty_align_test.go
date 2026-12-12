@@ -66,12 +66,12 @@ func TestSSHSidebarEmptyAlignNativeSearchAndHostRows(t *testing.T) {
 					if h, _ := d.hits.at(pt.X, pt.Y); h.action.kind != "ssh-host-more" {
 						t.Fatal("host row covers More button")
 					}
-					badge := box(row.Left+d.px(9), (row.Top+row.Bottom-d.px(20))/2, d.px(22), d.px(20))
+					badge := box(row.Left+d.px(9), (row.Top+row.Bottom-d.px(BadgeSize))/2, d.px(BadgeSize), d.px(BadgeSize))
 					want := pal.Accent
 					if id == "key" {
 						want = rgb(0x27, 0x68, 0x87)
 					}
-					if got := pixel(badge.Left+d.px(3), (badge.Top+badge.Bottom)/2); got != want {
+					if got := pixel((badge.Left+badge.Right)/2, badge.Top+d.px(2)); got != want {
 						t.Fatalf("dpi=%d dark=%v %s badge fill %06x, want %06x", dpi, dark, id, got, want)
 					}
 					var white int
@@ -94,7 +94,7 @@ func TestSSHSidebarEmptyAlignNativeSearchAndHostRows(t *testing.T) {
 					t.Fatalf("sidebar footer or removed shortcut: %v", hits)
 				}
 				for _, h := range d.hits.regions {
-					if h.action.kind == "ssh-sidebar-tab" && (h.rect.Bottom-h.rect.Top != d.px(v4TabBtnH) || h.rect.Right-h.rect.Left < textWidth(surface.dc, d.painter.status, h.label)+d.px(8)) {
+					if h.action.kind == "ssh-sidebar-tab" && (h.rect.Bottom-h.rect.Top != d.px(v4TabBtnH) || h.rect.Right-h.rect.Left < textWidth(surface.dc, d.painter.font(FontBody), h.label)+d.px(8)) {
 						t.Fatalf("footer label %q is clipped at DPI %d", h.label, dpi)
 					}
 				}

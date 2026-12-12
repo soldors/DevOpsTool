@@ -29,7 +29,6 @@ func v34previewHits(d *nativeWindow) int {
 // D3876: 请求中（列目录忙碌）保持状态与所属对象。
 func TestV34ColumnsLoadingState(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.object = "live.busy_table"
 	s.catalog.id = "req-busy"
@@ -50,8 +49,7 @@ func TestV34ColumnsLoadingState(t *testing.T) {
 
 // D3877: 权限不足时给出短摘要且对象归属不变。
 func TestV34ColumnsPermissionDenied(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.object = "live.denied_table"
 	s.catalog.columnMessage = "权限不足：无法读取列元数据"
@@ -63,8 +61,7 @@ func TestV34ColumnsPermissionDenied(t *testing.T) {
 
 // D3878: 连接断开时对象与预览仍可用（预览不发起执行）。
 func TestV34ColumnsDisconnected(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.status = statusFailed
 	s.result = &resultSnapshot{status: statusFailed, message: "connection reset by peer"}
@@ -78,8 +75,7 @@ func TestV34ColumnsDisconnected(t *testing.T) {
 
 // D3879: 响应晚到（旧对象列）不覆盖当前对象。
 func TestV34ColumnsLateResponse(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = []core.ColumnInfo{{Name: "id", TypeName: "bigint", Position: 1}}
 	first := v34ObjectMetaFor(d)
@@ -97,8 +93,7 @@ func TestV34ColumnsLateResponse(t *testing.T) {
 
 // D3880: 重载后列恢复且限定名不变。
 func TestV34ColumnsReloaded(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.catalog.columns = nil
 	s.catalog.columnMessage = "对象已失效"
@@ -114,7 +109,6 @@ func TestV34ColumnsReloaded(t *testing.T) {
 // D3881: 紧凑区（960 宽）详情与预览控件可达且不越界。
 func TestV34DetailCompact(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	v34paintAt(t, d, dc, 960, 640)
 	if v34previewHits(d) == 0 {
 		t.Fatalf("no preview controls in compact")
@@ -131,7 +125,6 @@ func TestV34DetailCompact(t *testing.T) {
 // D3882: 常规区（1280）四个控件均在同一行内可见。
 func TestV34DetailRegular(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	v34paintAt(t, d, dc, 1280, 800)
 	rows := map[int32]bool{}
 	for _, rg := range d.hits.regions {
@@ -147,7 +140,6 @@ func TestV34DetailRegular(t *testing.T) {
 // D3883: 长限定名不挤掉预览控件。
 func TestV34DetailLongQualified(t *testing.T) {
 	d, dc := v34detailWin(t, strings.Repeat("very_long_object_name", 6), "orders-prod")
-	defer freeDC(0, dc)
 	d.app.currentSession().catalog.req.Database = "production_analytics_warehouse"
 	v34paintAt(t, d, dc, 1280, 800)
 	if v34previewHits(d) != len(v34PreviewKinds) {
@@ -158,7 +150,6 @@ func TestV34DetailLongQualified(t *testing.T) {
 // D3884: 深色主题下控件仍注册且文案可读。
 func TestV34DetailDark(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	d.setNativeTheme(true)
 	v34paintAt(t, d, dc, 1280, 800)
 	if v34previewHits(d) != len(v34PreviewKinds) {
@@ -176,11 +167,7 @@ func TestV34DetailHighDPI(t *testing.T) {
 	s := d.app.currentSession()
 	s.assetID, s.object, s.objectAsset = "orders-prod", "sales.orders", "orders-prod"
 	d.app.inspector = true
-	dc := acquireDC(0)
-	if dc == 0 {
-		t.Skip("no screen dc")
-	}
-	defer freeDC(0, dc)
+	dc := testOffscreenSurface(t, 1400).dc
 	v34paintAt(t, d, dc, 1400, 900)
 	if v34previewHits(d) == 0 {
 		t.Fatalf("no preview controls at 144dpi")
@@ -193,7 +180,6 @@ func TestV34DetailHighDPI(t *testing.T) {
 // D3891: 切标签后详情对象按会话身份保持。
 func TestV34DetailTabSwitch(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	a := d.app.currentSession()
 	meta := v34ObjectMetaFor(d)
 	d.app.sessions = append(d.app.sessions, &session{id: 9921, name: "B", assetID: "orders-prod", view: defaultView()})
@@ -212,7 +198,6 @@ func TestV34DetailTabSwitch(t *testing.T) {
 // D3892: 切模块再回不改详情对象与选中项。
 func TestV34DetailModuleSwitch(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.result = &resultSnapshot{status: statusDone, runID: "R", columns: []column{{key: "id", label: "ID"}}}
 	s.result.rows = []cellRow{{"id": "1"}, {"id": "2"}}
@@ -229,7 +214,6 @@ func TestV34DetailModuleSwitch(t *testing.T) {
 // D3893: 重排（窄窗）后详情对象与预览语句不变。
 func TestV34DetailReflow(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	before := v34PreviewSQL(v34ObjectMetaFor(d))
 	v34paintAt(t, d, dc, 1280, 800)
 	v34paintAt(t, d, dc, 900, 600)
@@ -242,7 +226,6 @@ func TestV34DetailReflow(t *testing.T) {
 // D3894: 关闭详情前的选中项在重新打开后仍一致。
 func TestV34DetailCloseReopen(t *testing.T) {
 	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
 	s := d.app.currentSession()
 	s.result = &resultSnapshot{status: statusDone, runID: "R", columns: []column{{key: "id", label: "ID"}}}
 	s.result.rows = []cellRow{{"id": "7"}}
@@ -259,8 +242,7 @@ func TestV34DetailCloseReopen(t *testing.T) {
 
 // D3895: 旧结果回投不改变详情对象。
 func TestV34DetailOldResult(t *testing.T) {
-	d, dc := v34detailWin(t, "sales.orders", "orders-prod")
-	defer freeDC(0, dc)
+	d, _ := v34detailWin(t, "sales.orders", "orders-prod")
 	s := d.app.currentSession()
 	s.runID = "R2"
 	d.onRunEvent(runEvent{sessionID: s.id, runID: "R1", kind: evtResult, status: statusFailed})
