@@ -795,6 +795,10 @@ func (d *nativeWindow) onKeyDown(wParam uintptr) bool {
 	if d.explorerMenuKey(wParam) {
 		return true
 	}
+	// 追踪模块快捷键：F5 开始/暂停、Ctrl+L 清屏、Ctrl+E 在 SQL 编辑器打开、Ctrl+B 切换左栏。
+	if d.app.module == moduleTrace && d.tracerShortcut(wParam, ctrlDown(), shiftDown()) {
+		return true
+	}
 	// Ctrl+Shift+Enter：在选中主机上强制新建独立会话（多开）。
 	if d.app.module == moduleSSH && ctrlDown() && shiftDown() && wParam == vkReturn &&
 		!d.modal.open && !d.app.ssh.hostForm.open {
@@ -1236,6 +1240,14 @@ func (d *nativeWindow) applyTextToFocus(text string) bool {
 	case "ssh-host-filter":
 		d.applySidebarFilter(sidebarFilterSSH, d.sidebarFilterKeyword(sidebarFilterSSH)+text)
 		return true
+	case "tracer-search":
+		d.app.tracer.search += text
+		d.invalidate()
+		return true
+	case "tracer-quick-search":
+		d.app.tracer.filter.Keyword += text
+		d.invalidate()
+		return true
 	}
 	if r, ok := d.hits.focusRect(d.focusIndex); ok {
 		switch r.action.kind {
@@ -1322,6 +1334,14 @@ func (d *nativeWindow) applyBackspaceToFocus() bool {
 			return true
 		case "ssh-host-filter":
 			d.applySidebarFilter(sidebarFilterSSH, trimLastRune(d.sidebarFilterKeyword(sidebarFilterSSH)))
+			return true
+		case "tracer-search":
+			d.app.tracer.search = trimLastRune(d.app.tracer.search)
+			d.invalidate()
+			return true
+		case "tracer-quick-search":
+			d.app.tracer.filter.Keyword = trimLastRune(d.app.tracer.filter.Keyword)
+			d.invalidate()
 			return true
 		case "api-resp-find":
 			d.apiFindBackspace()
@@ -1430,6 +1450,10 @@ func (d *nativeWindow) modalFocusScope() (scope []int, ok bool) {
 
 // dispatch 执行命中动作。
 func (d *nativeWindow) dispatch(a action) {
+	// 追踪模块动作优先分流（仅 tracer-* 前缀，不影响其它模块）。
+	if strings.HasPrefix(a.kind, "tracer-") && d.tracerDispatch(a) {
+		return
+	}
 	if d.dispatchV34SQL(a) {
 		return
 	}
@@ -2362,6 +2386,14 @@ func (d *nativeWindow) switchModule(m module) {
 		d.sshTermBlurViewport()
 	}
 	d.app.module = m
+	// 进入追踪模块：切换到新工作台（首次进入启用并载入快照列表）。
+	if m == moduleTrace {
+		if !d.app.tracer.enabled {
+			d.app.tracer.enabled = true
+			d.app.tracer.hostSel = 0
+		}
+		d.tracerReloadRecords()
+	}
 	// 切模块立即隐藏另一模块侧栏的原生筛选框，避免穿透残留。
 	d.hideSidebarFilterEdits()
 	if m == moduleSSH {

@@ -358,3 +358,34 @@ func TestTracerGDINoLeak(t *testing.T) {
 		t.Fatalf("GDI 句柄泄漏：delta=%d", after-before)
 	}
 }
+
+// TestTracerModuleEntryEnablesWorkbench 真实入口回归：切到「追踪」模块必须启用新工作台。
+//
+// 这条断言对应此前真实缺陷：switchModule 漏接 enabled，导致点「追踪」仍显示旧视图。
+func TestTracerModuleEntryEnablesWorkbench(t *testing.T) {
+	d := nightPaintWindow()
+	d.app.assets = []asset{
+		{id: "ms1", name: "orders-ms", driver: "SQL Server", host: "10.0.0.1", port: "1433", db: "Orders"},
+		{id: "or1", name: "hr-ora", driver: "Oracle", host: "10.0.0.2", port: "1521", db: "ORCL"},
+	}
+	if d.app.tracer.enabled {
+		t.Fatal("前置：追踪工作台不应默认启用")
+	}
+	d.switchModule(moduleTrace)
+	if !d.app.tracer.enabled {
+		t.Fatal("切到追踪模块未启用工作台（会显示旧「本地执行记录」视图）")
+	}
+	area := v5WorkArea(1200, 800)
+	d.hits.reset()
+	d.paintTracer(0, area)
+	hits := tracerHits(d)
+	for _, want := range []string{"tracer-sidebar-tab", "tracer-target", "tracer-search"} {
+		if hits[want] == 0 {
+			t.Fatalf("新工作台缺命中 %s：%v", want, hits)
+		}
+	}
+	// 欢迎页必须可见（0 标签），且不再出现旧视图的表格分页动作。
+	if hits["tracer-page-next"] != 0 {
+		t.Fatalf("仍在渲染旧追踪视图: %v", hits)
+	}
+}
