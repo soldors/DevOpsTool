@@ -157,8 +157,8 @@ func TestV5SplitterHitRegistered(t *testing.T) {
 	for _, r := range d.hits.regions {
 		if r.action.kind == "splitter" {
 			found = true
-			if r.rect != d.layout.splitter {
-				t.Fatalf("splitter 命中区与布局不一致: %+v vs %+v", r.rect, d.layout.splitter)
+			if r.rect.Top > d.layout.splitter.Top-d.px(3) || r.rect.Bottom < d.layout.splitter.Top+d.px(3) {
+				t.Fatalf("splitter 命中区未覆盖 1px 线两侧: %+v vs %+v", r.rect, d.layout.splitter)
 			}
 			if r.rect.Bottom-r.rect.Top < d.px(6) {
 				t.Fatalf("拖拽热区过窄: %d", r.rect.Bottom-r.rect.Top)
@@ -217,12 +217,15 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 				t.Fatalf("dpi=%d dark=%t: missing splitter hit regions", dpi, dark)
 			}
 			side := d.layout.sidebar
-			wantExplorer := wapi.RECT{Left: side.Right, Top: side.Top, Right: d.layout.sessionBar.Left, Bottom: side.Bottom}
-			if explorer != wantExplorer {
-				t.Fatalf("dpi=%d dark=%t: explorer hit=%+v, want workspace gap %+v", dpi, dark, explorer, wantExplorer)
+			split := d.layout.splitter
+			// 1px 发丝线两侧各 3 逻辑像素内必须可命中。
+			reach := d.px(3)
+			if explorer.Left > side.Right-reach || explorer.Right < side.Right+reach ||
+				results.Top > split.Top-reach || results.Bottom < split.Top+reach {
+				t.Fatalf("dpi=%d dark=%t: divider hit zones too narrow: explorer=%+v results=%+v", dpi, dark, explorer, results)
 			}
-			ex, ey := (explorer.Left+explorer.Right)/2, (explorer.Top+explorer.Bottom)/2
-			rx, ry := (results.Left+results.Right)/2, (results.Top+results.Bottom)/2
+			ex, ey := side.Right, (side.Top+side.Bottom)/2
+			rx, ry := (split.Left+split.Right)/2, split.Top
 			check := func(phase string, explorerColor, resultColor uint32) {
 				t.Helper()
 				if ec, rc := pixel(ex, ey), pixel(rx, ry); ec != explorerColor || rc != resultColor {
@@ -230,26 +233,26 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 						dpi, dark, phase, ec, rc, explorerColor, resultColor)
 				}
 			}
-			check("idle", pal.BorderStrong, pal.BorderStrong)
+			check("idle", pal.Border, pal.Border)
 			for _, point := range []wapi.POINT{{X: ex, Y: ey}, {X: rx, Y: ry}} {
 				d.windowHover.move(0, point.X, point.Y)
 				paint()
 				if point.X == ex {
-					check("explorer hover", pal.Accent, pal.BorderStrong)
+					check("explorer hover", pal.Accent, pal.Border)
 				} else {
-					check("result hover", pal.BorderStrong, pal.Accent)
+					check("result hover", pal.Border, pal.Accent)
 				}
 			}
 			d.windowHover.move(0, 1, 1)
 			d.explorerDragging = true
 			paint()
-			check("explorer drag off handle", pal.Accent, pal.BorderStrong)
+			check("explorer drag off handle", pal.Accent, pal.Border)
 			d.explorerDragging, d.dragSplit = false, true
 			paint()
-			check("result drag off handle", pal.BorderStrong, pal.Accent)
+			check("result drag off handle", pal.Border, pal.Accent)
 			d.endSplitDrag()
 			paint()
-			check("released", pal.BorderStrong, pal.BorderStrong)
+			check("released", pal.Border, pal.Border)
 
 			d.app.sessions = nil
 			paint()

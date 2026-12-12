@@ -13,45 +13,36 @@ import (
 )
 
 func (d *nativeWindow) sshCards(r wapi.RECT) (sideCard, mainCard wapi.RECT) {
-	px := d.px
-	pad, gap := px(12), px(12)
 	if d.explorerCollapsed {
-		return wapi.RECT{}, box(r.Left+pad, r.Top+pad, max(0, r.Right-r.Left-2*pad), max(0, r.Bottom-r.Top-2*pad))
+		return wapi.RECT{}, r
 	}
 	sideW := d.sshSidebarWidth(r)
-	sideCard = box(r.Left+pad, r.Top+pad, sideW, max(0, r.Bottom-r.Top-2*pad))
-	mainCard = box(sideCard.Right+gap, sideCard.Top, max(0, r.Right-sideCard.Right-gap-pad), sideCard.Bottom-sideCard.Top)
+	sideCard = box(r.Left, r.Top, sideW, max(0, r.Bottom-r.Top))
+	mainCard = box(sideCard.Right, r.Top, max(0, r.Right-sideCard.Right), sideCard.Bottom-sideCard.Top)
 	return
 }
 
 func (d *nativeWindow) paintSSH(dc uintptr, r wapi.RECT) {
-	// 与 SQL 工作台一致的浅灰外画布 + 两张独立圆角卡片。
+	// 贴边无外框平铺分栏：侧栏与主工作区只靠底色差和 1px 发丝线区分。
 	if d.live != nil && d.sshLive == nil {
 		p, c := d.painter, d.painter.col()
 		p.fillRect(dc, r, c.Panel)
 		drawEmptyState(dc, p, c, r, "真实 SSH/SFTP 服务未就绪", "数据目录 SSH 服务初始化失败，请检查日志后重启。")
 		return
 	}
-	p, pal, px := d.painter, d.ws(), d.px
-	p.fillRect(dc, r, pal.Bg)
+	pal := d.ws()
 	sideCard, mainCard := d.sshCards(r)
-	gap := px(12)
-	d.wsCard(dc, mainCard, pal)
+	d.idePaneFill(dc, mainCard, pal, false)
 	if d.explorerCollapsed {
 		d.app.ssh.sidebar.view, d.app.ssh.filterRect = wapi.RECT{}, wapi.RECT{}
 	} else {
-		d.wsCard(dc, sideCard, pal)
-		restoreSide := clipRoundRect(dc, sideCard, px(10))
 		d.paintSSHHosts(dc, sideCard)
-		restoreSide()
-		sash := box(sideCard.Right, sideCard.Top, gap, sideCard.Bottom-sideCard.Top)
-		p.vLine(dc, (sash.Left+sash.Right)/2, sash.Top+px(8), sash.Bottom-sash.Top-px(16), pal.Border)
-		d.paintSQLSplitterHandle(dc, sash, pal, true, d.explorerDragging && d.explorerResizeKind == "ssh-side")
+		sash := d.ideDividerHitRect(sideCard.Right, sideCard.Top, sideCard.Bottom, true)
+		dragging := d.explorerDragging && d.explorerResizeKind == "ssh-side"
+		d.paintIDEDivider(dc, sideCard.Right, sideCard.Top, sideCard.Bottom, true, dragging || d.hoverIn(sash))
 		d.hits.add(sash, act("ssh-side-resize", "", 0), "拖动调整主机侧栏宽度")
 	}
-	restoreMain := clipRoundRect(dc, mainCard, px(10))
 	d.paintSSHMain(dc, mainCard)
-	restoreMain()
 	// 指纹确认已改为统一模态弹窗（modalHostKey），此处不再叠加抹白旧页。
 	// 同步 SSH 侧栏筛选框的原生 EDIT。
 	d.syncSidebarFilterEdits()
@@ -313,14 +304,15 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	term := d.sshTerminalBody(r)
 	// G-TC-M2：任务中心打开时替换终端+SFTP 抽屉区域。
 	if s.downloadsOpen {
-		d.paintTaskCenter(dc, box(term.Left+px(12), term.Top+px(8), term.Right-term.Left-px(24), term.Bottom-term.Top-px(20)))
+		d.paintTaskCenter(dc, term)
 		return
 	}
 	if sess.sftpOpen {
 		sftpRect := d.sshSFTPRect(term)
-		// SFTP 面板左侧居中拖柄。
-		paneSash := box(sftpRect.Left-px(12), term.Top+px(8), px(12), term.Bottom-term.Top-px(16))
-		d.paintSQLSplitterHandle(dc, paneSash, d.ws(), true, d.explorerDragging && d.explorerResizeKind == "ssh-sftp")
+		// SFTP 面板左侧 1px 发丝线 + 隐形拖拽热区。
+		paneSash := d.ideDividerHitRect(sftpRect.Left, term.Top, term.Bottom, true)
+		dragging := d.explorerDragging && d.explorerResizeKind == "ssh-sftp"
+		d.paintIDEDivider(dc, sftpRect.Left, term.Top, term.Bottom, true, dragging || d.hoverIn(paneSash))
 		d.hits.add(paneSash, act("ssh-sftp-resize", "", 0), "拖动调整 SFTP 面板宽度")
 		d.paintSFTP(dc, sftpRect)
 	}
@@ -388,8 +380,7 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	}
 	font := d.sshTerminalFont()
 	d.app.ssh.termCaret = wapi.RECT{}
-	p.roundRect(dc, r, px(radiusPanel), c.Canvas)
-	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
+	p.fillRect(dc, r, c.Canvas)
 	// 未连接 / 已断开：统一展示引导卡片（可点击「重新连接」），避免空白画布。
 	// 同时仍把整块正文登记为终端焦点命中（未连接时也可点击聚焦/发起连接）。
 	if sess.status != sshConnected {
@@ -511,8 +502,7 @@ func (d *nativeWindow) paintSFTP(dc uintptr, r wapi.RECT) {
 	if sess == nil {
 		return
 	}
-	p.roundRect(dc, r, px(radiusPanel), c.Panel)
-	p.roundFrame(dc, r, px(radiusPanel), c.Border, 1)
+	p.fillRect(dc, r, c.Panel)
 	p.textLeft(dc, box(r.Left+px(14), r.Top+px(8), px(160), px(22)), p.panelTitle, c.Text, "文件传输")
 	upR := box(r.Right-px(72), r.Top+px(9), px(24), px(22))
 	if d.hoverIn(upR) {

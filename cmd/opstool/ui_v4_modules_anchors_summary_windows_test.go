@@ -37,7 +37,7 @@ func collectAnchors(d *nativeWindow, w, h int) []anchorRow {
 		_, side, req, _ := d.apiLayout(l.workArea)
 		sideW := int(d.unpx(side.Right - side.Left))
 		wantSide := uiV4SidebarAPI
-		if w < 900 {
+		if w < sidebarCompactAt {
 			wantSide = uiV4SidebarAPINarrow
 		}
 		add("API", "侧栏宽", wantSide, sideW, approx(sideW, wantSide))

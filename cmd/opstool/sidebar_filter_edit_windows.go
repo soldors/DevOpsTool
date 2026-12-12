@@ -281,7 +281,7 @@ func (d *nativeWindow) sidebarFilterEditBrush(dc, edit uintptr) uintptr {
 		return 0
 	}
 	pal := d.v4Panel()
-	background, foreground := pal.Surface3, pal.Text
+	background, foreground := d.ideSearchFill(), pal.Text
 	setTextColor.Call(dc, colorRef(foreground))
 	gdiSetBkColor.Call(dc, colorRef(background))
 	if edit == d.sidebarFilter.sshHwnd {
@@ -318,7 +318,7 @@ func (d *nativeWindow) paintSidebarFilterCue(dc, edit uintptr, kind string) {
 	ink := d.painter.col().Text3
 	if kind == sidebarFilterSSH {
 		pal := d.v4Panel()
-		d.painter.fillRect(dc, client, pal.Surface3)
+		d.painter.fillRect(dc, client, d.ideSearchFill())
 		ink = pal.Text3
 	}
 	client.Left += d.px(2)
@@ -365,7 +365,7 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 				}
 				var client wapi.RECT
 				if wapi.GetClientRect(hwnd, &client) {
-					d.painter.fillRect(wParam, client, d.v4Panel().Surface3)
+					d.painter.fillRect(wParam, client, d.ideSearchFill())
 				}
 				ret, _, _ := defSubclass.Call(hwnd, msg, wParam, lParam)
 				return ret

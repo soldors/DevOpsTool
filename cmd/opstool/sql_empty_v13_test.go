@@ -57,7 +57,7 @@ func TestV13SQLEmptyLayoutAndCreate(t *testing.T) {
 		t.Fatalf("空态新建未创建标签: %d", len(d.app.sessions))
 	}
 	l2 := d.computeLayout(rect)
-	if l2.sqlEmpty || l2.editor.Right <= l2.editor.Left || l2.editor.Bottom != l2.statusBar.Top-d.px(12) {
+	if l2.sqlEmpty || l2.editor.Right <= l2.editor.Left || l2.editor.Bottom != l2.statusBar.Top {
 		t.Fatalf("创建标签后未恢复工作区: %+v", l2)
 	}
 	if l2.results != (wapi.RECT{}) || l2.splitter != (wapi.RECT{}) || l2.resultReveal != (wapi.RECT{}) {

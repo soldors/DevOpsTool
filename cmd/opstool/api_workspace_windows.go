@@ -33,16 +33,13 @@ func (d *nativeWindow) apiBodyRect(r wapi.RECT) wapi.RECT {
 
 func (d *nativeWindow) apiSidebarWidth(body wapi.RECT, preferred int32) int32 {
 	width := d.unpx(body.Right - body.Left)
-	// 兜底宽度必须按 DPI 缩放，否则高 DPI 下侧栏相对过窄（底部标签会被裁切）。
-	fallback := d.px(uiV4SidebarAPI)
-	if width < 900 {
-		fallback = d.px(uiV4SidebarAPINarrow)
-	}
+	// 兜底宽度与 SQL / SSH 共用同一真源，切换模块时分割线 0px 跳动。
+	fallback := d.px(d.ideSidebarDefaultWidth(body))
 	if preferred == 0 {
 		return fallback
 	}
-	maxWidth := min(d.px(apiSidebarMax), max(fallback, d.px(width-2*apiColumnGap-apiRequestMin-apiResponseMin)))
-	return min(max(preferred, d.px(uiV4SidebarAPINarrow)), maxWidth)
+	maxWidth := min(d.px(apiSidebarMax), max(fallback, d.px(width-apiRequestMin-apiResponseMin)))
+	return min(max(preferred, d.px(sidebarCompact)), maxWidth)
 }
 
 func (d *nativeWindow) moveAPISidebarScroll(x, y int32) bool {
@@ -580,7 +577,7 @@ func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palet
 	if focused {
 		border = pal.Accent
 	}
-	aaFillRoundRect(dc, p, r, px(7), pal.Surface3)
+	aaFillRoundRect(dc, p, r, px(7), d.ideSearchFill())
 	aaStrokeRoundRect(dc, p, r, px(7), border, condI32(focused, 2, 1))
 	iconR := box(r.Left+px(9), r.Top+(r.Bottom-r.Top-px(13))/2, px(13), px(13))
 	v4SearchIcon(dc, iconR, pal.Text3)
@@ -609,7 +606,7 @@ func paintAPISidebarSearch(d *nativeWindow, dc uintptr, r wapi.RECT, pal v4Palet
 
 func (d *nativeWindow) paintAPISidebarTabs(dc uintptr, side wapi.RECT) {
 	p, px := d.painter, d.px
-	pal := d.v4Panel()
+	pal := d.ideSidePanel()
 	tabbar := box(side.Left, side.Bottom-px(v4TabbarPadV*2+v4TabBtnH), side.Right-side.Left, px(v4TabbarPadV*2+v4TabBtnH))
 	p.fillRect(dc, tabbar, pal.Surface2)
 	p.hLine(dc, tabbar.Left, tabbar.Top, tabbar.Right-tabbar.Left, pal.Border)

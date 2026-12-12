@@ -52,10 +52,97 @@ func (d *nativeWindow) ws() wsPalette {
 	return pal
 }
 
-// wsCard 绘制圆角卡片底（填充 + 抗锯齿边框）。
+// wsCard 填充工作区面板底色。外层容器贴边平铺，不再绘制圆角与描边。
 func (d *nativeWindow) wsCard(dc uintptr, r wapi.RECT, pal wsPalette) {
-	aaFillRoundRect(dc, d.painter, r, d.px(10), pal.Surface)
-	aaStrokeRoundRect(dc, d.painter, r, d.px(10), pal.Border, 1)
+	d.painter.fillRect(dc, r, pal.Surface)
+}
+
+// idePaneFill 填充无外框分栏面板；side=true 使用侧栏底色，false 使用主工作区底色。
+func (d *nativeWindow) idePaneFill(dc uintptr, r wapi.RECT, pal wsPalette, side bool) {
+	if side {
+		d.painter.fillRect(dc, r, d.ideSideBg())
+		return
+	}
+	d.painter.fillRect(dc, r, d.ideMainBg())
+}
+
+// ideSideBg 返回左侧浏览器面板底色：亮色为极浅中性灰，暗色比主区更深一阶。
+func (d *nativeWindow) ideSideBg() uint32 {
+	if d != nil && d.app != nil && d.app.theme.dark {
+		return rgb(0x11, 0x15, 0x1C)
+	}
+	return rgb(0xF7, 0xF8, 0xFA)
+}
+
+// ideMainBg 返回右侧主工作区底色：亮色纯白，暗色为编辑器主底色。
+func (d *nativeWindow) ideMainBg() uint32 {
+	if d != nil && d.app != nil && d.app.theme.dark {
+		return rgb(0x16, 0x1B, 0x23)
+	}
+	return rgb(0xFF, 0xFF, 0xFF)
+}
+
+// ideSidePanel 返回左侧浏览器面板调色板：Surface 取侧栏底色，行底色与面板保持一致。
+func (d *nativeWindow) ideSidePanel() v4Palette {
+	pal := d.v4Panel()
+	pal.Surface = d.ideSideBg()
+	return pal
+}
+
+// ideSearchFill 返回侧栏搜索框内底色：亮色为纯白（与浅灰侧栏形成内凹层次），
+// 暗色沿用 Surface3。自绘外壳与原生 EDIT 背景必须消费同一入口。
+func (d *nativeWindow) ideSearchFill() uint32 {
+	if d != nil && d.app != nil && d.app.theme.dark {
+		return d.v4Panel().Surface3
+	}
+	return rgb(0xFF, 0xFF, 0xFF)
+}
+
+// ideDividerHitHalf 返回分割线不可见命中热区的半宽（逻辑像素）。
+func ideDividerHitHalf() int32 { return 4 }
+
+// ideSidebarDefaultWidth 返回 SQL / API / SSH 共用的侧栏默认宽度（逻辑像素）。
+func (d *nativeWindow) ideSidebarDefaultWidth(body wapi.RECT) int32 {
+	if d.unpx(body.Right-body.Left) < sidebarCompactAt {
+		return sidebarCompact
+	}
+	return sidebarDefault
+}
+
+// ideDividerHitRect 以分割线位置 pos 为中心返回热区矩形。
+// vertical=true 时 pos 为 x、from/to 为 y 范围；否则 pos 为 y、from/to 为 x 范围。
+func (d *nativeWindow) ideDividerHitRect(pos, from, to int32, vertical bool) wapi.RECT {
+	half := d.px(ideDividerHitHalf())
+	if vertical {
+		return wapi.RECT{Left: pos - half + 1, Top: from, Right: pos + half + 1, Bottom: to}
+	}
+	return wapi.RECT{Left: from, Top: pos - half + 1, Right: to, Bottom: pos + half + 1}
+}
+
+// paintIDEDivider 绘制 1px 中性分割线；悬停或拖拽时高亮为 2~3px 主题色线。
+func (d *nativeWindow) paintIDEDivider(dc uintptr, pos, from, to int32, vertical, active bool) {
+	if to <= from || dc == 0 {
+		return
+	}
+	p := d.painter
+	pal := d.ws()
+	if !active {
+		if vertical {
+			p.vLine(dc, pos, from, to-from, pal.Border)
+		} else {
+			p.hLine(dc, from, pos, to-from, pal.Border)
+		}
+		return
+	}
+	width := max32(2, d.px(2))
+	if d.px(3) > width && d.dpi >= 144 {
+		width = d.px(3)
+	}
+	if vertical {
+		p.fillRect(dc, wapi.RECT{Left: pos - width/2 + 1, Top: from, Right: pos - width/2 + 1 + width, Bottom: to}, pal.Accent)
+		return
+	}
+	p.fillRect(dc, wapi.RECT{Left: from, Top: pos - width/2 + 1, Right: to, Bottom: pos - width/2 + 1 + width}, pal.Accent)
 }
 
 // clipRoundRect 把后续绘制裁剪到圆角矩形内，返回恢复函数。
@@ -64,11 +151,11 @@ func clipRoundRect(dc uintptr, r wapi.RECT, radius int32) func() {
 	if saved == 0 {
 		return func() {}
 	}
-	gdiBeginPath.Call(dc)
-	gdiRoundRect.Call(dc, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom),
-		uintptr(radius*2), uintptr(radius*2))
-	gdiEndPath.Call(dc)
-	gdiSelectClip.Call(dc, 5 /*RGN_OR*/)
+	if region, _, _ := popupCreateRoundRgn.Call(uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom),
+		uintptr(radius*2), uintptr(radius*2)); region != 0 {
+		gdiExtSelectClipRgn.Call(dc, region, 5 /*RGN_COPY*/)
+		deleteObject.Call(region)
+	}
 	return func() { gdiRestoreDC.Call(dc, saved) }
 }
 
@@ -98,7 +185,7 @@ func (d *nativeWindow) wsGhostButton(dc uintptr, r wapi.RECT, label string, enab
 	p.textCenter(dc, r, p.table, fg, label)
 }
 
-// paintSQLSplitterHandle shares the same grip for both resize axes.
+// paintSQLSplitterHandle 仅保留给仍使用宽间隙的 SFTP 抽屉内部分隔。
 func (d *nativeWindow) paintSQLSplitterHandle(dc uintptr, gap wapi.RECT, pal wsPalette, vertical, dragging bool) {
 	color := pal.BorderStrong
 	w, h := d.px(32), d.px(3)

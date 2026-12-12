@@ -21,10 +21,7 @@ func (d *nativeWindow) sshSidebarWidth(body wapi.RECT) int32 {
 	}
 	w := d.app.ssh.sideW
 	if w <= 0 {
-		w = uiV4SidebarSSH
-		if total < 900 {
-			w = sidebarCompact
-		}
+		w = d.ideSidebarDefaultWidth(body)
 	}
 	w = min(max(w, sshSideMin), maxW)
 	return px(w)
@@ -50,9 +47,9 @@ func (d *nativeWindow) sshSftpWidth(term wapi.RECT) int32 {
 // sshSftpWidthFromCursor 依据拖动光标 x 计算 SFTP 面板逻辑宽度（面板右缘钉在主区右内缩）。
 func (d *nativeWindow) sshSftpWidthFromCursor(x int32) int32 {
 	term := d.sshTerminalRectForPanel()
-	// 面板右缘 = term.Right - px(12)；宽度 = 右缘 - 光标x - px(12)。
-	rightEdge := term.Right - d.px(12)
-	w := d.unpx(rightEdge - x - d.px(12))
+	// 面板右缘 = term.Right；宽度 = 右缘 - 光标 x。
+	rightEdge := term.Right
+	w := d.unpx(rightEdge - x)
 	if w < sshSftpMin {
 		w = sshSftpMin
 	}
@@ -75,15 +72,15 @@ func (d *nativeWindow) sshTerminalRectForPanel() wapi.RECT {
 
 func (d *nativeWindow) sshSFTPRect(term wapi.RECT) wapi.RECT {
 	width := d.sshSftpWidth(term)
-	return box(term.Right-d.px(12)-width, term.Top+d.px(8), width, term.Bottom-term.Top-d.px(16))
+	return box(term.Right-width, term.Top, width, term.Bottom-term.Top)
 }
 
 func (d *nativeWindow) sshTerminalViewport(term wapi.RECT, sess *sshSession) wapi.RECT {
 	right := term.Right
 	if sess.sftpOpen {
-		right = d.sshSFTPRect(term).Left - d.px(12)
+		right = d.sshSFTPRect(term).Left
 	}
-	return box(term.Left+d.px(12), term.Top+d.px(8), right-term.Left-d.px(16), term.Bottom-term.Top-d.px(20))
+	return box(term.Left, term.Top, right-term.Left, term.Bottom-term.Top)
 }
 
 func (d *nativeWindow) sshViewportMetrics(dc uintptr, viewport wapi.RECT, font uintptr) sshTermMetrics {

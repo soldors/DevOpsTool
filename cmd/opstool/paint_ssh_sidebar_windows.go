@@ -7,7 +7,7 @@ import (
 )
 
 func (d *nativeWindow) paintSSHHosts(dc uintptr, r wapi.RECT) {
-	p, px, pal := d.painter, d.px, d.v4Panel()
+	p, px, pal := d.painter, d.px, d.ideSidePanel()
 	s := &d.app.ssh
 	header, search, content, footer := d.v4Geometry(r)
 	p.fillRect(dc, r, pal.Surface)
@@ -210,7 +210,7 @@ func (d *nativeWindow) sshHostConnected(id string) bool {
 }
 
 func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
-	p, pal, px := d.painter, d.v4Panel(), d.px
+	p, pal, px := d.painter, d.ideSidePanel(), d.px
 	focused := false
 	if h := d.sidebarFilter.sshHwnd; h != 0 {
 		f, _, _ := uiaNativeFocus.Call()
@@ -220,7 +220,7 @@ func (d *nativeWindow) paintSSHHostSearch(dc uintptr, r wapi.RECT) {
 	if focused {
 		frame = pal.Accent
 	}
-	aaFillRoundRect(dc, p, r, px(7), pal.Surface3)
+	aaFillRoundRect(dc, p, r, px(7), d.ideSearchFill())
 	aaStrokeRoundRect(dc, p, r, px(7), frame, condI32(focused, 2, 1))
 	icon := box(r.Left+px(9), (r.Top+r.Bottom-px(13))/2, px(13), px(13))
 	v4SearchIcon(dc, icon, pal.Text3)

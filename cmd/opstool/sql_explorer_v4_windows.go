@@ -694,13 +694,12 @@ func v4ClockLabel(t time.Time) string {
 // paintExplorerV4 绘制整个 v4 面板并注册命中区。
 func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 	p := d.painter
-	pal := d.v4Panel()
+	pal := d.ideSidePanel()
 	e := &s.explorer
 	panel := d.explorerPanelRects(rect, s)
 	header, search, tabbar := panel.header, panel.search, panel.tabbar
 
 	p.fillRect(dc, rect, pal.Surface)
-	p.vLine(dc, rect.Right-1, rect.Top, rect.Bottom-rect.Top, pal.Border)
 
 	// 标题栏
 	p.fillRect(dc, header, pal.Surface2)
@@ -729,7 +728,7 @@ func (d *nativeWindow) paintExplorerV4(dc uintptr, rect wapi.RECT, s *session) {
 				placeholder = "输入对象名，按 Enter 搜索"
 			}
 		}
-		d.paintObjectSearch(dc, search, p.status, placeholder, pal.Surface3, pal.BorderStrong, pal.Text, pal.Text3)
+		d.paintObjectSearch(dc, search, p.status, placeholder, d.ideSearchFill(), pal.BorderStrong, pal.Text, pal.Text3)
 	}
 
 	// 内容：计算视口与滚动范围，裁剪后只绘可视行，再绘制按需滚动条。

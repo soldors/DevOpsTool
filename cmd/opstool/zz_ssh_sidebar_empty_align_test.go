@@ -122,7 +122,8 @@ func TestSSHSidebarEmptyAlignNativeSearchAndHostRows(t *testing.T) {
 					t.Fatal("allocate reference bitmap")
 				}
 				defer actual.release()
-				d.painter.fillRect(actual.dc, box(0, 0, refWidth, client.Bottom), pal.Surface3)
+				searchFill := d.ideSearchFill()
+				d.painter.fillRect(actual.dc, box(0, 0, refWidth, client.Bottom), searchFill)
 				d.painter.textLeft(actual.dc, box(d.px(2), 0, refWidth-d.px(4), client.Bottom), font, pal.Text3, cue)
 				flushIconGDI.Call()
 				paintChild := func() []uint32 {
@@ -139,20 +140,20 @@ func TestSSHSidebarEmptyAlignNativeSearchAndHostRows(t *testing.T) {
 						if got[i]&0xffffff != ref[i]&0xffffff {
 							t.Fatalf("dpi=%d dark=%v: EDIT differs from full cue at (%d,%d): %06x vs %06x", dpi, dark, x, y, got[i]&0xffffff, ref[i]&0xffffff)
 						}
-						if got[i]&0xffffff != pal.Surface3 {
+						if got[i]&0xffffff != searchFill {
 							ink++
 						}
 					}
 				}
 				editRect := d.sidebarFilter.sshRect
-				if ink < 30 || pixel(editRect.Left-1, editRect.Top+1) != pal.Surface3 || got[0]&0xffffff != pal.Surface3 {
+				if ink < 30 || pixel(editRect.Left-1, editRect.Top+1) != searchFill || got[0]&0xffffff != searchFill {
 					t.Fatalf("dpi=%d dark=%v: shell and EDIT do not share a background", dpi, dark)
 				}
 				wapi.SendMessageW(edit, wapi.WM_CHAR, ' ', 1)
 				typed := paintChild()
 				for y := int32(0); y < client.Bottom; y++ {
 					for x := int32(0); x < client.Right; x++ {
-						if typed[y*refWidth+x]&0xffffff != pal.Surface3 {
+						if typed[y*refWidth+x]&0xffffff != searchFill {
 							t.Fatalf("dpi=%d dark=%v: typed EDIT retained cue or used a different background at (%d,%d): %06x", dpi, dark, x, y, typed[y*refWidth+x]&0xffffff)
 						}
 					}

@@ -461,63 +461,12 @@ func aaRoundRectPath(x, y, w, h, radius float32) uintptr {
 
 // aaFillRoundRect 抗锯齿填充圆角矩形。
 func aaFillRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, fill uint32) {
-	if !aaInit() || dc == 0 {
-		p.roundRect(dc, r, radius, fill)
-		return
-	}
-	var g uintptr
-	if ok, _, _ := gdipCreateFromHDC.Call(dc, uintptr(unsafe.Pointer(&g))); ok != 0 || g == 0 {
-		p.roundRect(dc, r, radius, fill)
-		return
-	}
-	defer gdipDeleteGraphics.Call(g)
-	gdipSetSmoothingMode.Call(g, 4)   // SmoothingModeAntiAlias
-	gdipSetPixelOffsetMode.Call(g, 2) // PixelOffsetModeHighQuality
-	path := aaRoundRectPath(float32(r.Left)+0.5, float32(r.Top)+0.5, float32(r.Right-r.Left)-1, float32(r.Bottom-r.Top)-1, float32(radius))
-	if path == 0 {
-		p.roundRect(dc, r, radius, fill)
-		return
-	}
-	defer gdipDeletePath.Call(path)
-	var brush uintptr
-	if ok, _, _ := gdipCreateSolidFill.Call(uintptr(argb(fill)), uintptr(unsafe.Pointer(&brush))); ok == 0 && brush != 0 {
-		defer gdipDeleteBrush.Call(brush)
-		if status, _, _ := gdipFillPath.Call(g, brush, path); status == 0 {
-			return
-		}
-	}
-	p.roundRect(dc, r, radius, fill)
+	FillAARoundedRect(dc, r, radius, fill)
 }
 
 // aaStrokeRoundRect 抗锯齿描边圆角矩形（聚焦蓝框等）。
 func aaStrokeRoundRect(dc uintptr, p nativePainter, r wapi.RECT, radius int32, stroke uint32, width int32) {
-	if !aaInit() || dc == 0 {
-		p.roundFrame(dc, r, radius, stroke, width)
-		return
-	}
-	var g uintptr
-	if ok, _, _ := gdipCreateFromHDC.Call(dc, uintptr(unsafe.Pointer(&g))); ok != 0 || g == 0 {
-		p.roundFrame(dc, r, radius, stroke, width)
-		return
-	}
-	defer gdipDeleteGraphics.Call(g)
-	gdipSetSmoothingMode.Call(g, 4)
-	gdipSetPixelOffsetMode.Call(g, 2)
-	path := aaRoundRectPath(float32(r.Left)+0.5, float32(r.Top)+0.5, float32(r.Right-r.Left)-1, float32(r.Bottom-r.Top)-1, float32(radius))
-	if path == 0 {
-		p.roundFrame(dc, r, radius, stroke, width)
-		return
-	}
-	defer gdipDeletePath.Call(path)
-	var pen uintptr
-	if ok, _, _ := gdipCreatePen1.Call(uintptr(argb(stroke)), uintptrOfFloat(float32(width)), 2, /*UnitPixel*/
-		uintptr(unsafe.Pointer(&pen))); ok == 0 && pen != 0 {
-		defer gdipDeletePen.Call(pen)
-		if status, _, _ := gdipDrawPath.Call(g, pen, path); status == 0 {
-			return
-		}
-	}
-	p.roundFrame(dc, r, radius, stroke, width)
+	StrokeAARoundedRect(dc, r, radius, stroke, width)
 }
 
 // ---------- 少量指针/颜色辅助 ----------

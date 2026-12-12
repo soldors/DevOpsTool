@@ -15,7 +15,7 @@ import (
 func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 	pal := d.ws()
 	canvas := wapi.RECT{Left: l.sidebar.Right, Top: l.topBar.Bottom, Right: l.client.Right, Bottom: l.statusBar.Top}
-	d.painter.fillRect(dc, canvas, pal.Bg)
+	d.idePaneFill(dc, canvas, pal, false)
 	if !l.sqlEmpty {
 		d.sqlEmptyActive = false
 	} else if !d.sqlEmptyActive {
@@ -29,21 +29,15 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 		d.connPickerClose()
 	}
 	d.paintSidebar(dc, l)
-	if d.hasSQLExplorer() {
-		d.paintSQLExplorerSplitter(dc, l)
-	}
 	if l.sqlEmpty {
-		// 无标签页：通高空态卡片，隐藏标签栏/工具栏/结果区与 Scintilla。
+		// 无标签页：整块主工作区作为空态欢迎页，隐藏标签栏/工具栏/结果区与 Scintilla。
 		card := l.emptyCard
-		aaFillRoundRect(dc, d.painter, card, d.px(10), pal.Surface)
-		aaStrokeRoundRect(dc, d.painter, card, d.px(10), pal.Border, 1)
 		d.paintSQLEmpty(dc, card)
+		d.paintSQLExplorerSplitter(dc, l)
 		return
 	}
 	editorCard := wapi.RECT{Left: l.sessionBar.Left, Top: l.sessionBar.Top, Right: l.sessionBar.Right, Bottom: l.editor.Bottom}
-	d.wsCard(dc, editorCard, pal)
-
-	restoreEditor := clipRoundRect(dc, editorCard, d.px(10))
+	d.idePaneFill(dc, editorCard, pal, false)
 	d.paintSessionBar(dc, l)
 	if s := d.app.currentSession(); s != nil && s.editTable != nil {
 		// 「编辑数据」标签：顶部用紧凑操作条替代常规 SQL 工具栏/目标条。
@@ -60,54 +54,44 @@ func (d *nativeWindow) paintSQL(dc uintptr, l layout) {
 		d.paintFindBar(dc, l.findBar)
 	}
 	d.paintEditorFrame(dc, l)
-	restoreEditor()
 
 	if l.results != (wapi.RECT{}) {
-		d.paintSQLSplitterHandle(dc, l.splitter, pal, false, d.dragSplit)
-		d.hits.addFocus(l.splitter, act("splitter", "", 0), "拖动调整上下高度")
-		d.wsCard(dc, l.results, pal)
-		restoreResults := clipRoundRect(dc, l.results, d.px(10))
+		hit := d.ideDividerHitRect(l.splitter.Top, l.splitter.Left, l.splitter.Right, false)
+		d.paintIDEDivider(dc, l.splitter.Top, l.splitter.Left, l.splitter.Right, false, d.dragSplit || d.hoverIn(hit))
+		d.hits.addFocus(hit, act("splitter", "", 0), "拖动调整上下高度")
+		d.idePaneFill(dc, l.results, pal, false)
 		d.paintResults(dc, l)
-		restoreResults()
-		aaStrokeRoundRect(dc, d.painter, l.results, d.px(10), pal.Border, 1)
 	} else if l.resultReveal != (wapi.RECT{}) {
 		px := d.px
 		r := l.resultReveal
-		d.wsCard(dc, r, pal)
+		d.idePaneFill(dc, r, pal, false)
 		button := box(r.Left+px(12), r.Top+px(7), px(98), px(28))
 		d.paintResultPaneToggle(dc, button, d.app.currentSession(), false)
 	}
 
 	if l.inspectorOn {
-		// 右侧详情栏左侧 6px 拖拽热区（与左侧对象浏览器一致）。
-		strip := box(l.inspector.Left-d.px(3), l.inspector.Top, d.px(6), l.inspector.Bottom-l.inspector.Top)
-		if d.hoverIn(strip) || d.drawerDragging {
-			col := pal.BorderStrong
-			if d.drawerDragging {
-				col = pal.Accent
-			}
-			aaFillRoundRect(dc, d.painter, box(l.inspector.Left-d.px(1), l.inspector.Top+d.px(8), d.px(2), l.inspector.Bottom-l.inspector.Top-d.px(16)), d.px(1), col)
-		}
+		// 右侧详情栏左侧 1px 发丝线 + 隐形拖拽热区（与左侧对象浏览器一致）。
+		strip := d.ideDividerHitRect(l.inspector.Left, l.inspector.Top, l.inspector.Bottom, true)
+		d.paintIDEDivider(dc, l.inspector.Left, l.inspector.Top, l.inspector.Bottom, true, d.drawerDragging || d.hoverIn(strip))
 		d.hits.addFocus(strip, act("inspector-resize", "", 0), "拖动调整详情栏宽度")
 	}
-	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖。
-	aaStrokeRoundRect(dc, d.painter, editorCard, d.px(10), pal.Border, 1)
+	d.paintSQLExplorerSplitter(dc, l)
 	// 执行主按钮已移至工具栏，标签栏右侧仅保留连接芯片与「新建查询」。
 
 }
 
 func (d *nativeWindow) paintSQLExplorerSplitter(dc uintptr, l layout) {
-	side, s := l.sidebar, d.visibleExplorerSession()
-	editorLeft := l.sessionBar.Left
-	if l.sqlEmpty {
-		editorLeft = l.emptyCard.Left
-	}
-	if s == nil || side.Right <= side.Left || editorLeft <= side.Right {
+	side := l.sidebar
+	if side.Right <= side.Left || l.client.Right <= side.Right {
 		return
 	}
-	sash := box(side.Right, side.Top, editorLeft-side.Right, side.Bottom-side.Top)
-	d.paintSQLSplitterHandle(dc, sash, d.ws(), true, d.explorerDragging)
-	d.hits.addFocus(sash, d.explorerHit(s, "explorer-resize", ""), "调整对象浏览器宽度")
+	hit := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
+	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(hit))
+	resize := act("explorer-resize", "", -1)
+	if s := d.visibleExplorerSession(); s != nil {
+		resize = d.explorerHit(s, "explorer-resize", "")
+	}
+	d.hits.addFocus(hit, resize, "调整对象浏览器宽度")
 }
 
 // ---------- 对象浏览器（D04） ----------
@@ -124,8 +108,7 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		activeConnID = d.tabContextOf(active).ConnID
 	}
 	explorer := active != nil && d.hasSQLExplorer()
-	p.fillRect(dc, r, c.Rail)
-	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
+	d.idePaneFill(dc, r, d.ws(), true)
 	if explorer && d.explorerCollapsed {
 		d.paintExplorerButton(dc, box(r.Left+px(5), r.Top+px(11), px(24), px(24)),
 			d.explorerHit(active, "explorer-toggle-pane", ""), "›", "展开对象浏览器")
@@ -1002,8 +985,6 @@ func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
 	p, c := d.painter, d.painter.col()
 	r := l.editor
 	p.fillRect(dc, r, c.Canvas)
-	// 仅保留外框；标题、编码、光标已合并到会话条/工具带。
-	drawCrispRectBorder(p, dc, r, c.Border)
 }
 
 // paintFindBar 在编辑器右上角绘制浮动查找条：输入、命中计数、Aa、上下、关闭。
@@ -1093,7 +1074,6 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	r := l.results
 	p.fillRect(dc, r, c.Canvas)
-	drawCrispRectBorder(p, dc, r, c.Border)
 	s := d.app.currentSession()
 	// 结果替换后旧选区立即失效（下标不再指向同一行）。
 	d.reconcileResultSelection(s)

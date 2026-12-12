@@ -72,10 +72,7 @@ const editTableSQLCompactHeight = 96 // 约 4 行 + 内边距（逻辑像素）
 
 func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	p := d.px
-	sideW := p(sidebarDefault)
-	if l.compact {
-		sideW = p(sidebarCompact)
-	}
+	sideW := p(d.ideSidebarDefaultWidth(body))
 	if d.explorerCollapsed && len(d.app.sessions) > 0 {
 		sideW = 0 // 顶栏开关收起时完全释放左侧宽度（空态仍显示对象树）
 	} else if d.hasSQLExplorer() && d.explorerWidth != 0 {
@@ -84,7 +81,7 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	l.sidebar = wapi.RECT{Left: body.Left, Top: body.Top, Right: body.Left + sideW, Bottom: body.Bottom}
 
 	main := wapi.RECT{Left: l.sidebar.Right, Top: body.Top, Right: body.Right, Bottom: body.Bottom}
-	// 0 个标签页：右侧合并为一张通高卡片，隐藏标签栏/工具栏/分隔条/结果区。
+	// 0 个标签页：右侧整块作为空态欢迎页，隐藏标签栏/工具栏/分隔条/结果区。
 	if len(d.app.sessions) == 0 {
 		if d.app.inspector {
 			inspW := p(detailsWidth)
@@ -93,12 +90,8 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 			}
 			l.inspector = wapi.RECT{Left: main.Right - inspW, Top: main.Top, Right: main.Right, Bottom: main.Bottom}
 			l.inspectorOn = true
-			main.Right -= inspW + p(1)
+			main.Right = l.inspector.Left
 		}
-		main.Left += p(12)
-		main.Right -= p(12)
-		main.Top += p(12)
-		main.Bottom -= p(12)
 		l.emptyCard = main
 		l.sqlEmpty = true
 		return
@@ -114,15 +107,10 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 		}
 		l.inspector = wapi.RECT{Left: main.Right - inspW, Top: main.Top, Right: main.Right, Bottom: main.Bottom}
 		l.inspectorOn = true
-		main.Right -= inspW + p(1)
+		main.Right = l.inspector.Left
 	}
 
 	sessionH := p(sessionBarHeight)
-	// v5：右侧工作区整体内缩 12px，两张卡片与拖拽间隙共享该边距。
-	main.Left += p(12)
-	main.Right -= p(12)
-	main.Top += p(12)
-	main.Bottom -= p(12)
 	l.sessionBar = wapi.RECT{Left: main.Left, Top: main.Top, Right: main.Right, Bottom: main.Top + sessionH}
 
 	// v5：目标条合并入会话条，这里保留空矩形以兼容既有引用。
@@ -135,7 +123,7 @@ func (d *nativeWindow) layoutSQL(l *layout, body wapi.RECT) {
 	inner := content
 	s := d.app.currentSession()
 	showResults := s.resultPaneExpanded()
-	splitH := p(splitterSize)
+	splitH := int32(hairlineWidth)
 	resMin := p(resultsMinHeight)
 	edMin := p(editorMinHeight)
 	spare := inner.Bottom - inner.Top - splitH - resMin - edMin

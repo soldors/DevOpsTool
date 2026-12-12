@@ -15,7 +15,7 @@ const (
 	targetBarMinH      = 0  // v5 合并入会话条，不再单独目标条
 	toolbarHeight      = 48 // 共享工具带基准高（其他模块沿用；不改动以保持公共契约）
 	sqlToolStripHeight = 38 // SQL 工具栏（v5：38 逻辑像素）
-	splitterSize       = 12 // 上下卡片之间的拖拽间隙
+	hairlineWidth      = 1  // 发丝线宽度（物理像素，不随 DPI 加粗）
 	editorMinHeight    = 180
 	resultsMinHeight   = 160
 	resultsDefaultH    = 350
@@ -23,6 +23,8 @@ const (
 	detailsWidth       = 320 // 执行详情抽屉宽
 	sidebarDefault     = 268 // v5 常规侧栏（参考图 268）
 	sidebarCompact     = 208
+	// 三个核心模块共用同一紧凑阈值，切换模块时分割线 0px 跳动。
+	sidebarCompactAt = 1024
 	buttonHeight       = 32
 	iconButtonHeight   = 28
 	tableRowHeight     = 34
@@ -153,17 +155,17 @@ type fontSpec struct {
 	weight int32
 }
 
-// 文本级别取自 ui-design-spec “字体与排版”。
+// 文本级别取自 ui_tokens_windows.go 的语义角色；字重只有 400 / 700 两档。
 var (
-	fontPageTitle  = fontSpec{20, 26, 700} // 页面标题
-	fontPanelTitle = fontSpec{13, 20, 600} // 面板标题
-	fontBody       = fontSpec{13, 20, 400} // 控件和正文
-	fontBodyStrong = fontSpec{13, 20, 600} // 主操作 / 活动标签
-	fontTable      = fontSpec{12, 18, 400} // 表格、次要标签
-	fontTableHead  = fontSpec{12, 18, 600}
-	fontStatus     = fontSpec{11, 16, 400} // 状态栏和行号
-	fontCode       = fontSpec{13, 24, 400} // SQL / 终端正文
-	fontMetric     = fontSpec{20, 26, 650} // 详情指标
+	fontPageTitle  = fontSpec{20, 26, fontWeightBold}    // 页面标题
+	fontPanelTitle = uiFontSpec(FontPanelTitle)          // 面板标题
+	fontBody       = uiFontSpec(FontBody)                // 控件和正文
+	fontBodyStrong = uiFontSpec(FontBodyBold)            // 主操作 / 活动标签
+	fontTable      = uiFontSpec(FontSub)                 // 表格、次要标签
+	fontTableHead  = fontSpec{12, 18, fontWeightBold}    // 表头
+	fontStatus     = uiFontSpec(FontGroup)               // 状态栏和行号
+	fontCode       = fontSpec{13, 24, fontWeightRegular} // SQL / 终端正文
+	fontMetric     = fontSpec{20, 26, fontWeightBold}    // 详情指标
 )
 
 // 字体栈：中文优先雅黑，缺失时走系统回退。
@@ -222,10 +224,10 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 	p := nativePainter{
 		brush: brush, pen: pen, theme: theme,
 		iconPens: make(map[iconPenKey]uintptr), iconBitmaps: make(map[iconBitmapKey]paintBuffer),
-		text:       makeNativeFont(14, 400, dpi),
-		title:      makeNativeFont(17, 600, dpi),
-		small:      makeNativeFont(13, 400, dpi),
-		strong:     makeNativeFont(14, 600, dpi),
+		text:       makeNativeFont(14, fontWeightRegular, dpi),
+		title:      makeNativeFont(17, fontWeightBold, dpi),
+		small:      makeNativeFont(13, fontWeightRegular, dpi),
+		strong:     makeNativeFont(14, fontWeightBold, dpi),
 		pageTitle:  makeSpecFont(fontPageTitle, dpi),
 		panelTitle: makeSpecFont(fontPanelTitle, dpi),
 		body:       makeSpecFont(fontBody, dpi),
@@ -235,17 +237,15 @@ func newNativePainter(dpi int32, theme themeState) nativePainter {
 		tableMono:  makeMonoFont(fontTable, dpi),
 		status:     makeSpecFont(fontStatus, dpi),
 		code:       makeMonoFont(fontCode, dpi),
-		codeBold:   makeMonoFont(fontSpec{12, 20, 700}, dpi),
+		codeBold:   makeMonoFont(fontSpec{12, 20, fontWeightBold}, dpi),
 		metric:     makeSpecFont(fontMetric, dpi),
 		brand:      makeStackFont(fontStackBrand, fontPageTitle, dpi, "brand"),
-		badge:      makeSpecFont(fontSpec{7, 10, 700}, dpi),
-		countNum:   makeMonoFont(fontSpec{10, 14, 400}, dpi),
-		// 右键菜单与正文基线统一：13px 正文 / 12px 标题 / 11.5px 辅助字号，
-		// 与正文 13px 保持一致，避免菜单文字比同级界面偏小。
-		menu:        makeStackFont(fontStackUI, fontSpec{13, 19, 400}, dpi, "menu"),
-		menuStrong:  makeStackFont(fontStackUI, fontSpec{13, 19, 600}, dpi, "menu-strong"),
-		menuHeader:  makeStackFont(fontStackUI, fontSpec{12, 17, 600}, dpi, "menu-header"),
-		menuSection: makeStackFontTenths(fontStackUI, 115, 400, dpi, "menu-section"),
+		badge:      makeSpecFont(fontSpec{7, 10, fontWeightBold}, dpi),
+		countNum:   makeMonoFont(fontSpec{10, 14, fontWeightRegular}, dpi),
+		menu:        makeSpecFont(uiFontSpec(FontBody), dpi),
+		menuStrong:  makeSpecFont(uiFontSpec(FontBodyBold), dpi),
+		menuHeader:  makeSpecFont(uiFontSpec(FontPanelTitle), dpi),
+		menuSection: makeSpecFont(uiFontSpec(FontGroup), dpi),
 	}
 	p.topBarLabelWidths = measureTopBarLabels(p.table, p.tableHead)
 	return p

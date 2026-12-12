@@ -268,6 +268,13 @@ func TestN06G180SmallWindowDPIFocusRects(t *testing.T) {
 		if !ok {
 			t.Fatalf("dpi=120 焦点 %d 缺失", i)
 		}
+		// 分割线是 1px 发丝线 + 隐形热区：按规范只要求 6~8 逻辑像素宽。
+		if strings.HasPrefix(r.action.kind, "api-splitter") || r.action.kind == "splitter" {
+			if r.rect.Right-r.rect.Left < d.px(6) {
+				t.Fatalf("dpi=120 分割线热区过窄 %s: %+v", r.label, r.rect)
+			}
+			continue
+		}
 		if r.rect.Bottom-r.rect.Top < d.px(18) || r.rect.Right-r.rect.Left < d.px(16) {
 			t.Fatalf("dpi=120 焦点矩形过小 %s", r.label)
 		}

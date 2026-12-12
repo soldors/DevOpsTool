@@ -219,7 +219,9 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	switch {
 	case d.dragSplit:
 		cursorID = 32645 // IDC_SIZENS
-	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize":
+	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize" ||
+		resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "ssh-side-resize" ||
+		resizeHit.action.kind == "ssh-sftp-resize" || resizeHit.action.kind == "inspector-resize":
 		cursorID = 32644 // IDC_SIZEWE
 	case resizeHit.action.kind == "splitter":
 		cursorID = 32645

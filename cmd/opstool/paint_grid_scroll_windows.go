@@ -91,8 +91,6 @@ func (d *nativeWindow) paintScrolledGrid(dc uintptr) bool {
 	frame := &d.gridPaint
 	body := frame.body
 	gdiIntersectClipRect.Call(dc, uintptr(body.Left), uintptr(body.Top), uintptr(body.Right), uintptr(body.Bottom))
-	restoreRound := clipRoundRect(dc, d.layout.results, d.px(10))
-	gdiIntersectClipRect.Call(dc, uintptr(body.Left), uintptr(body.Top), uintptr(body.Right), uintptr(body.Bottom))
 	d.painter.fillRect(dc, body, d.painter.col().Canvas)
 
 	target := d.focusTargetForPaint()
@@ -112,10 +110,8 @@ func (d *nativeWindow) paintScrolledGrid(dc uintptr) bool {
 	d.hits.regions = slices.Replace(wholeFrame.regions, frame.firstHit, frame.endHit, d.gridPaintHits.regions...)
 	frame.endHit = frame.firstHit + len(d.gridPaintHits.regions)
 	d.gridPaintHits.reset()
-	restoreRound()
 
 	// Match full-frame layer order for the parts overlapping the grid.
-	aaStrokeRoundRect(dc, d.painter, d.layout.results, d.px(10), d.ws().Border, 1)
 	d.paintToast(dc, d.layout)
 	d.restorePaintedFocus(target)
 	d.clampFocusIndex()

@@ -14,58 +14,17 @@ import (
 
 // aaLine 绘制抗锯齿直线（1.5 逻辑像素笔宽）。
 func aaLine(dc uintptr, x1, y1, x2, y2 int32, color uint32, width float32) {
-	g, release := aaGraphics(dc)
-	if g == 0 {
-		return
-	}
-	defer release()
-	var pen uintptr
-	if ok, _, _ := gdipCreatePen1.Call(uintptr(argb(color)), uintptrOfFloat(width), 2, uintptrOfPtr(&pen)); ok != 0 || pen == 0 {
-		return
-	}
-	defer gdipDeletePen.Call(pen)
-	gdipDrawLine.Call(g, pen, uintptrOfFloat(float32(x1)+0.5), uintptrOfFloat(float32(y1)+0.5),
-		uintptrOfFloat(float32(x2)+0.5), uintptrOfFloat(float32(y2)+0.5))
+	DrawAALine(dc, x1, y1, x2, y2, color, width)
 }
 
 // aaCircleFill 绘制实心圆（状态灯）。
 func aaCircleFill(dc uintptr, cx, cy, r int32, color uint32) {
-	g, release := aaGraphics(dc)
-	if g == 0 {
-		return
-	}
-	defer release()
-	var brush uintptr
-	if ok, _, _ := gdipCreateSolidFill.Call(uintptr(argb(color)), uintptrOfPtr(&brush)); ok != 0 || brush == 0 {
-		return
-	}
-	defer gdipDeleteBrush.Call(brush)
-	path := aaCirclePath(cx, cy, r)
-	if path == 0 {
-		return
-	}
-	defer gdipDeletePath.Call(path)
-	gdipFillPath.Call(g, brush, path)
+	FillAACircle(dc, cx, cy, r, color)
 }
 
 // aaCircleStroke 绘制空心圆（时钟/放大镜外圈）。
 func aaCircleStroke(dc uintptr, cx, cy, r int32, color uint32, width float32) {
-	g, release := aaGraphics(dc)
-	if g == 0 {
-		return
-	}
-	defer release()
-	var pen uintptr
-	if ok, _, _ := gdipCreatePen1.Call(uintptr(argb(color)), uintptrOfFloat(width), 2, uintptrOfPtr(&pen)); ok != 0 || pen == 0 {
-		return
-	}
-	defer gdipDeletePen.Call(pen)
-	path := aaCirclePath(cx, cy, r)
-	if path == 0 {
-		return
-	}
-	defer gdipDeletePath.Call(path)
-	gdipDrawPath.Call(g, pen, path)
+	StrokeAACircle(dc, cx, cy, r, color, width)
 }
 
 // aaCirclePath 构造圆形路径（四段 90° 弧）。

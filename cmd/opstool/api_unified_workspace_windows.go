@@ -27,7 +27,7 @@ const (
 	apiRow1H     = 38 // 整行标签栏高度
 	apiRow2H     = 54 // 整行地址栏高度
 	apiPaneTabH  = 38 // 分栏内子标签/工具栏行高
-	apiPaneSplit = 10 // 左右分栏拖拽条宽度
+	apiPaneSplit = hairlineWidth // 左右分栏之间的 1px 发丝线（命中热区另算）
 	apiAddrSaveW = 68
 	apiAddrSendW = 84
 	apiAddrMethW = 96
@@ -67,8 +67,7 @@ func (d *nativeWindow) apiFrameRects(r wapi.RECT) (side, work wapi.RECT) {
 	body := d.apiBodyRect(r)
 	sideW := d.px(d.apiSidebarWidth(body, d.app.api.sidebarWidth))
 	side = box(body.Left, body.Top, sideW, body.Bottom-body.Top)
-	gap := d.px(apiColumnGap)
-	work = box(side.Right+gap, body.Top, max(0, body.Right-(side.Right+gap)), body.Bottom-body.Top)
+	work = box(side.Right, body.Top, max(0, body.Right-side.Right), body.Bottom-body.Top)
 	return
 }
 
@@ -84,7 +83,7 @@ func (d *nativeWindow) apiPanesFromWork(work wapi.RECT) (reqPane, split, respPan
 	_, _, panes := d.apiWorkRows(work)
 	pad := d.apiWorkPad()
 	inner := box(panes.Left+pad, panes.Top, max(0, panes.Right-panes.Left-2*pad), panes.Bottom-panes.Top)
-	splitW := px(apiPaneSplit)
+	splitW := int32(apiPaneSplit)
 	rest := inner.Right - inner.Left - splitW
 	usable := max(px(apiRequestMin), rest)
 	reqW := int32(float64(usable) * d.apiSplitRatio())

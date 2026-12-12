@@ -175,8 +175,9 @@ func TestV5ResizeSashAndClamp(t *testing.T) {
 	if !found {
 		t.Fatal("未注册 explorer-resize 热区")
 	}
-	if sash.Left != d.layout.sidebar.Right || sash.Right != d.layout.sessionBar.Left {
-		t.Fatalf("热区 %+v 没有覆盖侧栏与编辑区之间的间隙", sash)
+	// 1px 发丝线两侧各 3 逻辑像素内必须可命中。
+	if sash.Left > d.layout.sidebar.Right-d.px(3) || sash.Right < d.layout.sidebar.Right+d.px(3) {
+		t.Fatalf("热区 %+v 没有覆盖侧栏分割线两侧", sash)
 	}
 	start := d.explorerWidth
 	if start == 0 {

@@ -275,7 +275,7 @@ func TestAPISidebarUsesV4Palette(t *testing.T) {
 	defer surface.release()
 	d.paintAPISidebar(surface.dc, box(0, 0, side.Right-side.Left, side.Bottom-side.Top))
 	// 采样点取标题栏之下的面板底色（标题栏是 Surface2）。
-	want := d.v4Panel().Surface & 0xffffff
+	want := d.ideSidePanel().Surface & 0xffffff
 	y := d.px(v4HeaderH) + d.px(4)
 	if got := pixels[y*edge+2] & 0xffffff; got != want {
 		t.Fatalf("sidebar bg=%06X want v4 Surface %06X", got, want)

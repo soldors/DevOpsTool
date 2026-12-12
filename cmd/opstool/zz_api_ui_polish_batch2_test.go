@@ -192,7 +192,8 @@ func TestAPIUIPolishBatch2TabOverflow(t *testing.T) {
 	d := apiBatch2Window(t)
 	a := &d.app.api
 	a.openTabs = nil
-	for i := 0; i < 8; i++ {
+	// 贴边后主工作区更宽，8 个标签已能完整放下；用 12 个标签保证必然溢出。
+	for i := 0; i < 12; i++ {
 		a.openTabs = append(a.openTabs, apiRequestTab{})
 	}
 	a.activeTabIndex = 0
@@ -228,7 +229,7 @@ func TestAPIUIPolishBatch2TabOverflow(t *testing.T) {
 		}
 	}
 	if !overflow {
-		t.Fatal("8 个标签时应出现溢出滚动控件 < > ▾")
+		t.Fatal("12 个标签时应出现溢出滚动控件 < > ▾")
 	}
 }
 

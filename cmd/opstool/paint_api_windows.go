@@ -28,45 +28,32 @@ func (d *nativeWindow) paintAPI(dc uintptr, r wapi.RECT) {
 	p, pal := d.painter, d.ws()
 	api := &d.app.api
 	d.apiPruneTabs()
-	// 外层画布与 SQL 工作区同源（pal.Bg），双卡各自 wsCard。
-	p.fillRect(dc, r, pal.Bg)
-
 	_, side, work, _ := d.apiLayout(r)
+	d.idePaneFill(dc, work, pal, false)
 	d.paintAPISidebar(dc, side)
 
-	// 右侧统一工作区卡片：Row1 整行标签 → Row2 整行地址栏 → 1px 细线 → 左右分栏。
-	d.wsCard(dc, work, pal)
-	restoreWork := clipRoundRect(dc, work, d.px(10))
+	// 右侧统一工作区：Row1 整行标签 → Row2 整行地址栏 → 1px 细线 → 左右分栏。
 	row1, row2, panes := d.apiWorkRows(work)
 	d.paintAPIRequestTabs(dc, row1)
 	d.paintAPIAddressBar(dc, row2)
 	p.hLine(dc, work.Left, row2.Bottom, work.Right-work.Left, pal.Border)
 
 	reqPane, split, respPane := d.apiPaneRects(r)
-	// 内部分割线：中性 1px + 柔和胶囊手柄（仅悬停/拖拽高亮）。
+	// 内部分割线：中性 1px，悬停/拖拽高亮主题色。
 	if split.Right > split.Left {
-		active := d.hoverIn(split) || api.apiSplitDrag
-		cx := (split.Left + split.Right) / 2
-		p.vLine(dc, cx, panes.Top, panes.Bottom-panes.Top, apiSplitterLineColor(pal, active))
-		d.paintSQLSplitterHandle(dc, split, pal, true, active)
-		hit := split
-		if hit.Right-hit.Left < d.px(18) {
-			mid := (hit.Left + hit.Right) / 2
-			hit.Left, hit.Right = mid-d.px(9), mid+d.px(9)
-		}
+		hit := d.ideDividerHitRect(split.Left, panes.Top, panes.Bottom, true)
+		d.paintIDEDivider(dc, split.Left, panes.Top, panes.Bottom, true, api.apiSplitDrag || d.hoverIn(hit))
 		d.hits.addFocus(hit, act("api-splitter", "", 0), "拖动调整请求/响应比例")
 	}
 	d.paintAPIRequest(dc, reqPane)
 	d.paintAPIResponse(dc, respPane)
-	restoreWork()
 
 	if api.detailsOpen && !api.authModal {
 		d.paintAPIDetails(dc, d.apiDetailsRect(r))
 	}
-	// 卡片边框最后重描，保证圆角与 1px 边不被内容覆盖（与 SQL 一致）。
-	aaStrokeRoundRect(dc, p, work, d.px(10), pal.Border, 1)
-	sash := box(side.Right, side.Top, work.Left-side.Right, side.Bottom-side.Top)
-	d.paintSQLSplitterHandle(dc, sash, pal, true, d.explorerDragging)
+	// 侧栏与主工作区之间的 1px 发丝线 + 隐形拖拽热区。
+	sash := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
+	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(sash))
 	d.hits.add(sash, act("api-sidebar-resize", "", 0), "拖动调整 API 集合侧栏宽度")
 	// 同步侧栏筛选框的原生 EDIT（位置/显隐/占位词）。
 	d.syncSidebarFilterEdits()
@@ -76,20 +63,8 @@ func (d *nativeWindow) paintAPISplitter(dc uintptr, split wapi.RECT) {
 	if split.Right <= split.Left {
 		return
 	}
-	p := d.painter
-	pal := d.ws()
-	active := d.hoverIn(split) || d.app.api.apiSplitDrag
-	p.fillRect(dc, split, pal.Bg)
-	// 与 SQL 侧栏同款：默认浅灰细线（不抢视线），悬停/拖拽才高亮主题蓝。
-	cx := (split.Left + split.Right) / 2
-	p.vLine(dc, cx, split.Top+d.px(12), split.Bottom-split.Top-d.px(24), apiSplitterLineColor(pal, active))
-	// 居中柔和短胶囊拖柄（复用 SQL 分割条手柄：默认弱色，悬停/拖拽变强调色并略加长）。
-	d.paintSQLSplitterHandle(dc, split, pal, true, active)
-	hit := split
-	if hit.Right-hit.Left < d.px(18) {
-		mid := (hit.Left + hit.Right) / 2
-		hit.Left, hit.Right = mid-d.px(9), mid+d.px(9)
-	}
+	hit := d.ideDividerHitRect(split.Left, split.Top, split.Bottom, true)
+	d.paintIDEDivider(dc, split.Left, split.Top, split.Bottom, true, d.app.api.apiSplitDrag || d.hoverIn(hit))
 	d.hits.addFocus(hit, act("api-splitter", "", 0), "拖动调整请求/响应比例")
 }
 
@@ -148,10 +123,9 @@ func (d *nativeWindow) paintAPIDetails(dc uintptr, r wapi.RECT) {
 // 令牌、图标按钮、搜索框、滚动条与页签全部复用 SQL 对象浏览器（v4Panel）。
 func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
-	pal := d.v4Panel()
+	pal := d.ideSidePanel()
 	api := &d.app.api
 	p.fillRect(dc, r, pal.Surface)
-	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, pal.Border)
 
 	// 顶部标题栏与 SQL 对象浏览器一致：短蓝竖标 + 标题 + 刷新/新建。
 	headerH := px(v4HeaderH)

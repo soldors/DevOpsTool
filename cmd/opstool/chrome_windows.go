@@ -192,13 +192,7 @@ func drawNativeText(dc uintptr, rect wapi.RECT, font uintptr, color uint32, text
 }
 
 func (p nativePainter) stroke(dc uintptr, fromX, fromY, toX, toY int32, color uint32) {
-	previous, _, _ := selectObject.Call(dc, p.pen)
-	setPenColor.Call(dc, colorRef(color))
-	moveTo.Call(dc, uintptr(fromX), uintptr(fromY), 0)
-	lineTo.Call(dc, uintptr(toX), uintptr(toY))
-	if previous != 0 {
-		selectObject.Call(dc, previous)
-	}
+	DrawAALine(dc, fromX, fromY, toX, toY, color, 1)
 }
 
 // paintWindow builds the frame in a memory DC, then copies the dirty pixels.

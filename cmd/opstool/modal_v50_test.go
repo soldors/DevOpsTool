@@ -215,6 +215,11 @@ func TestTableSortMenuCheckedFollowsState(t *testing.T) {
 }
 
 func TestExplorerMenuParentClickOpensSubmenuAndCopy(t *testing.T) {
+	// 窗口创建、弹窗显示与销毁必须留在同一 GUI 线程：
+	// popupShowFirstFrame 的 SetWindowPos 会向属主窗口同步发消息，
+	// 协程漂移到无消息泵的线程后该调用会永久阻塞。
+	runtime.LockOSThread()
+	t.Cleanup(runtime.UnlockOSThread)
 	d, s := v4TestSession()
 	oldPainter := d.painter
 	d.painter = newNativePainter(96, newTheme(false))

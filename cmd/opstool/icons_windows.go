@@ -90,19 +90,12 @@ func (i iconScale) path(dc uintptr, p nativePainter, color uint32, outline ...ic
 }
 
 func (i iconScale) line(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {
-	prev := i.selectPen(dc, p, color)
-	moveTo.Call(dc, uintptr(i.x(x1)), uintptr(i.y(y1)), 0)
-	lineTo.Call(dc, uintptr(i.x(x2)), uintptr(i.y(y2)))
-	selectObject.Call(dc, prev)
+	DrawAALine(dc, i.x(x1), i.y(y1), i.x(x2), i.y(y2), color, float32(i.pen()))
 }
 
 func (i iconScale) ellipse(dc uintptr, p nativePainter, x1, y1, x2, y2 float64, color uint32) {
-	previous := i.selectPen(dc, p, color)
-	hollow, _, _ := getStockObject.Call(5)
-	brush, _, _ := selectObject.Call(dc, hollow)
-	gdiEllipse.Call(dc, uintptr(i.x(x1)), uintptr(i.y(y1)), uintptr(i.x(x2)+1), uintptr(i.y(y2)+1))
-	selectObject.Call(dc, brush)
-	selectObject.Call(dc, previous)
+	left, top, right, bottom := i.x(x1), i.y(y1), i.x(x2), i.y(y2)
+	strokeAAEllipse(dc, (left+right)/2, (top+bottom)/2, max(1, (right-left)/2), max(1, (bottom-top)/2), color, i.pen())
 }
 
 // rect 画缩放后的矩形边框（网格坐标）。

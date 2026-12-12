@@ -4,7 +4,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -826,20 +825,7 @@ func (d *nativeWindow) settingsTinyIcon(dc uintptr, r wapi.RECT, icon int, color
 }
 
 func settingsCircleStroke(dc uintptr, p nativePainter, cx, cy, radius int32, color uint32, width float32) {
-	w := int32(math.Round(float64(width)))
-	if w < 1 {
-		w = 1
-	}
-	pen, _, _ := gdiCreatePen.Call(0, uintptr(w), colorRef(color))
-	prevPen, _, _ := selectObject.Call(dc, pen)
-	hollow, _, _ := getStockObject.Call(5)
-	prevBrush, _, _ := selectObject.Call(dc, hollow)
-	gdiEllipse.Call(dc, uintptr(cx-radius), uintptr(cy-radius), uintptr(cx+radius+1), uintptr(cy+radius+1))
-	selectObject.Call(dc, prevBrush)
-	selectObject.Call(dc, prevPen)
-	if pen != 0 {
-		deleteObject.Call(pen)
-	}
+	StrokeAACircle(dc, cx, cy, radius, color, width)
 }
 
 const (

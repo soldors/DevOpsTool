@@ -30,11 +30,11 @@ func TestSSHUIPolish(t *testing.T) {
 		if d.unpx(side.Right-side.Left) != 268 {
 			t.Fatalf("side card width=%d", d.unpx(side.Right-side.Left))
 		}
-		if side.Left-area.Left != d.px(12) || area.Right-main.Right != d.px(12) {
-			t.Fatalf("card outer padding side=%d right=%d", side.Left-area.Left, area.Right-main.Right)
+		if side.Left != area.Left || main.Right != area.Right || side.Top != area.Top || main.Bottom != area.Bottom {
+			t.Fatalf("panes are not edge-to-edge: side=%+v main=%+v area=%+v", side, main, area)
 		}
-		if main.Left-side.Right != d.px(12) {
-			t.Fatalf("card gap=%d", main.Left-side.Right)
+		if main.Left-side.Right != 0 {
+			t.Fatalf("no gutter is allowed between panes, got %d", main.Left-side.Right)
 		}
 		if got := d.unpx(d.sshSidebarWidth(v5WorkArea(800, 600))); got != 208 {
 			t.Fatalf("compact SSH sidebar=%d want 208", got)
@@ -48,8 +48,8 @@ func TestSSHUIPolish(t *testing.T) {
 			d.dpi = dpi
 			d.app.module = moduleSSH
 			nightResetSSH(d)
-			wide := v5WorkArea(1440, 900)
-			narrow := v5WorkArea(800, 600)
+			wide := v5WorkArea(d.px(1440), d.px(900))
+			narrow := v5WorkArea(d.px(800), d.px(600))
 
 			sshWide := d.sshSidebarWidth(wide)
 			sshNarrow := d.sshSidebarWidth(narrow)
@@ -178,7 +178,8 @@ func TestSSHUIPolish(t *testing.T) {
 				t.Fatalf("dark=%v missing host/empty action", dark)
 			}
 			_, main := d.sshCards(area)
-			if main.Left <= area.Left || main.Right >= area.Right || main.Top <= area.Top || main.Bottom >= area.Bottom {
+			side, _ := d.sshCards(area)
+			if main.Left != side.Right || main.Right != area.Right || main.Top != area.Top || main.Bottom != area.Bottom {
 				t.Fatalf("dark=%v invalid main card %+v", dark, main)
 			}
 		}
