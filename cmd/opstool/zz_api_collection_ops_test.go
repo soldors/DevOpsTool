@@ -93,10 +93,10 @@ func TestAPIContextMenuItemsAndConfirm(t *testing.T) {
 	// 集合/文件夹右键：新建请求 / 新建子文件夹 / 重命名 / 移动文件夹 / 删除（阶段二·2）
 	hasNewFolder, hasRename := false, false
 	for _, it := range items {
-		if it.value == "new-folder" {
+		if it.kind == "new-folder" {
 			hasNewFolder = true
 		}
-		if it.value == "rename" {
+		if it.kind == "rename" {
 			hasRename = true
 		}
 	}
@@ -109,7 +109,7 @@ func TestAPIContextMenuItemsAndConfirm(t *testing.T) {
 	for _, want := range []string{"open", "curl", "rename", "duplicate", "move", "delete"} {
 		has := false
 		for _, it := range items {
-			if it.value == want {
+			if it.kind == want {
 				has = true
 			}
 		}
@@ -119,7 +119,7 @@ func TestAPIContextMenuItemsAndConfirm(t *testing.T) {
 	}
 	sep := 0
 	for _, it := range items {
-		if it.separator {
+		if it.sep {
 			sep++
 		}
 	}
@@ -128,7 +128,7 @@ func TestAPIContextMenuItemsAndConfirm(t *testing.T) {
 	}
 	// 移动目标不含当前集合
 	targets := d.apiMoveTargetItems()
-	if len(targets) != 1 || targets[0].value != "c2" {
+	if len(targets) != 1 || targets[0].kind != "target:c2" || targets[0].icon != menuIconFolder {
 		t.Fatalf("move targets=%+v", targets)
 	}
 	// 删除确认走自绘确认（在无窗口环境下 showConfirm 直接返回，不影响内存）

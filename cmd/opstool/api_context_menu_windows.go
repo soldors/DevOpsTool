@@ -42,23 +42,23 @@ func (a *apiState) isFolderLike(collID string) bool {
 }
 
 // apiMoveTargetItems 返回可移动的目标集合（排除当前集合）。
-func (d *nativeWindow) apiMoveTargetItems() []toolPopupItem {
-	var items []toolPopupItem
+func (d *nativeWindow) apiMoveTargetItems() []explorerMenuEntry {
+	var items []explorerMenuEntry
 	for _, c := range d.app.api.collections {
 		if c.id == d.apiCtxColl {
 			continue
 		}
-		items = append(items, toolPopupItem{title: strings.TrimSpace(c.name), value: c.id})
+		items = append(items, explorerMenuEntry{icon: menuIconFolder, label: strings.TrimSpace(c.name), kind: "target:" + c.id})
 	}
 	if len(items) == 0 {
-		items = append(items, toolPopupItem{title: "没有其它集合可移动", value: "", disabled: true})
+		items = append(items, explorerMenuEntry{icon: menuIconFolder, label: "没有其它集合可移动", disabled: true})
 	}
 	return items
 }
 
 // apiFolderMoveTargetItems 返回文件夹移动目标（所有其它集合/文件夹 + 顶层）。
-func (d *nativeWindow) apiFolderMoveTargetItems() []toolPopupItem {
-	items := []toolPopupItem{{title: "（顶层）", value: ""}}
+func (d *nativeWindow) apiFolderMoveTargetItems() []explorerMenuEntry {
+	items := []explorerMenuEntry{{icon: menuIconFolder, label: "（顶层）", kind: "target:"}}
 	for _, c := range d.app.api.collections {
 		if c.id == d.apiCtxColl {
 			continue
@@ -67,7 +67,7 @@ func (d *nativeWindow) apiFolderMoveTargetItems() []toolPopupItem {
 		if d.app.api.isDescendantInUI(c.id, d.apiCtxColl) {
 			continue
 		}
-		items = append(items, toolPopupItem{title: strings.TrimSpace(c.name), value: c.id})
+		items = append(items, explorerMenuEntry{icon: menuIconFolder, label: strings.TrimSpace(c.name), kind: "target:" + c.id})
 	}
 	return items
 }

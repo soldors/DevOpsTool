@@ -567,7 +567,12 @@ func (d *nativeWindow) openContextMenu(items []explorerMenuEntry, x, y int32, on
 }
 
 func (d *nativeWindow) openTitledContextMenu(title string, items []explorerMenuEntry, x, y int32, onChoose func(kind string)) {
-	if d == nil || d.hwnd == 0 || len(items) == 0 {
+	if d == nil || len(items) == 0 {
+		return
+	}
+	if d.hwnd == 0 {
+		// 离屏渲染保留与原生菜单相同的内容、选择回调和初始焦点。
+		d.explorerMenu = explorerMenuState{open: true, header: title, items: items, hover: -1, focus: -1, subParent: -1, onChoose: onChoose}
 		return
 	}
 	d.dismissSQLCompletion()

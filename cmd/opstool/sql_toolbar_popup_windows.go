@@ -99,27 +99,14 @@ func (d *nativeWindow) toolPopupItems(kind string) []toolPopupItem {
 			toolPopupItem{title: "流式导出查询全部结果（突破截断上限）…", sub: "后台流式重查直写磁盘，恒定内存占用", value: "stream"},
 		)
 		return items
-	case "api-new":
-		return []toolPopupItem{
-			{title: "新建请求", sub: "在当前集合下创建", value: "request"},
-			{title: "新建集合", sub: "创建新的 API 集合", value: "collection"},
-		}
 	case "api-body-type":
 		cur := normalizeAPIBodyKind(d.app.api.bodyType)
 		for _, k := range []apiBodyKind{apiBodyNone, apiBodyJSON, apiBodyRaw, apiBodyUrlencoded, apiBodyMultipart} {
 			items = append(items, toolPopupItem{title: apiBodyKindLabel(k), value: string(k), checked: k == cur})
 		}
 		return items
-	case "api-context":
-		return d.apiContextItems()
-	case "api-context-blank":
-		return d.apiBlankContextItems()
 	case "ssh-sess-ctx":
 		return d.sshSessionTabItems()
-	case "api-move-target":
-		return d.apiMoveTargetItems()
-	case "api-folder-move-target":
-		return d.apiFolderMoveTargetItems()
 	case "api-curl-menu":
 		return []toolPopupItem{
 			{title: "复制 cURL", sub: "不含受保护头与凭据", value: "copy"},
@@ -414,14 +401,6 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		d.invalidate()
 		return
 	}
-	if kind == "api-context" {
-		d.handleAPIContextChoice(item.value)
-		return
-	}
-	if kind == "api-context-blank" {
-		d.handleAPIBlankContextChoice(item.value)
-		return
-	}
 	if kind == "api-tabs-all" {
 		d.activateAPITab(atoiSafe(item.value))
 		return
@@ -436,22 +415,6 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 	}
 	if kind == "api-resp-overflow" {
 		d.dispatch(act(item.value, "", 0))
-		return
-	}
-	if kind == "api-move-target" {
-		d.moveAPIRequest(d.apiCtxColl, d.apiCtxReq, item.value)
-		return
-	}
-	if kind == "api-folder-move-target" {
-		d.moveAPIFolder(d.apiCtxColl, item.value)
-		return
-	}
-	if kind == "api-new" {
-		if item.value == "collection" {
-			d.addAPICollection()
-		} else {
-			d.addAPIRequest()
-		}
 		return
 	}
 	if kind == "api-method" {

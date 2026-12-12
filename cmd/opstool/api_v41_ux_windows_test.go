@@ -151,11 +151,11 @@ func TestV41SidebarHeaderAndFooterAlignment(t *testing.T) {
 		t.Fatal("sidebar still exposes duplicate environment select")
 	}
 	d.dispatch(act("api-new-menu", "", 0))
-	if d.toolPopup.kind != "api-new" || len(d.toolPopup.items) != 2 {
-		t.Fatalf("new menu=%+v", d.toolPopup)
+	if !d.explorerMenu.open || len(d.explorerMenu.items) != 2 || d.explorerMenu.items[0].icon != menuIconPlus || d.explorerMenu.items[1].icon != menuIconFolder {
+		t.Fatalf("new menu=%+v", d.explorerMenu)
 	}
 	beforeCollections := len(d.app.api.collections)
-	d.toolPopupChoose(1) // 新建集合
+	d.explorerMenuChoose(1) // 新建集合
 	if len(d.app.api.collections) != beforeCollections+1 {
 		t.Fatalf("new collection menu did not create: %d -> %d", beforeCollections, len(d.app.api.collections))
 	}

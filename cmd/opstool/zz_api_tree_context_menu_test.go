@@ -79,10 +79,8 @@ func TestAPITreeContextMenuCollection(t *testing.T) {
 	if d.app.api.activeCollectionID() != "c2" {
 		t.Fatalf("右键未切换选中集合：%q", d.app.api.activeCollectionID())
 	}
-	if d.toolPopup.kind != "api-context" {
-		t.Fatalf("弹出菜单 kind=%q", d.toolPopup.kind)
-	}
-	items := d.apiContextItems()
+
+	items := checkAPIMenu(t, d, "用户服务")
 	want := []string{"new-request", "rename", "delete"}
 	for _, w := range want {
 		if !menuHasValue(items, w) {
@@ -96,7 +94,7 @@ func TestAPITreeContextMenuCollection(t *testing.T) {
 		if it.danger {
 			danger++
 		}
-		if it.separator {
+		if it.sep {
 			sep++
 		}
 	}
@@ -105,13 +103,13 @@ func TestAPITreeContextMenuCollection(t *testing.T) {
 	}
 	// 删除集合文案应写明名称与请求数。
 	for _, it := range items {
-		if it.value == "delete" {
-			if !strings.Contains(it.title, "删除集合") {
-				t.Fatalf("删除项标题=%q", it.title)
+		if it.kind == "delete" {
+			if !strings.Contains(it.label, "删除集合") {
+				t.Fatalf("删除项标题=%q", it.label)
 			}
 		}
 	}
-	d.closeToolPopup()
+	d.closeMenuPopup()
 }
 
 // TestAPITreeContextMenuRequest 右键接口：切选中 + 菜单项。
@@ -128,13 +126,13 @@ func TestAPITreeContextMenuRequest(t *testing.T) {
 	if d.app.api.activeRequestID() != "r2" {
 		t.Fatalf("右键未切换选中请求：%q", d.app.api.activeRequestID())
 	}
-	items := d.apiContextItems()
+	items := checkAPIMenu(t, d, "订单列表")
 	for _, w := range []string{"open", "curl", "rename", "duplicate", "delete"} {
 		if !menuHasValue(items, w) {
 			t.Fatalf("接口菜单缺 %q：%+v", w, items)
 		}
 	}
-	d.closeToolPopup()
+	d.closeMenuPopup()
 }
 
 // TestAPITreeContextMenuBlank 右键空白区：仅集合视图生效，含新建集合。
@@ -145,16 +143,14 @@ func TestAPITreeContextMenuBlank(t *testing.T) {
 	if !d.openAPIContextMenuEx(x, y) {
 		t.Fatal("空白区右键未命中")
 	}
-	if d.toolPopup.kind != "api-context-blank" {
-		t.Fatalf("空白菜单 kind=%q", d.toolPopup.kind)
-	}
-	items := d.apiBlankContextItems()
+
+	items := checkAPIMenu(t, d, "")
 	for _, w := range []string{"new-collection", "import-curl", "refresh"} {
 		if !menuHasValue(items, w) {
 			t.Fatalf("空白菜单缺 %q：%+v", w, items)
 		}
 	}
-	d.closeToolPopup()
+	d.closeMenuPopup()
 	// 历史/环境视图不应弹出空白菜单。
 	d.app.api.sidebarTab = 1
 	if d.openAPIContextMenuEx(x, y) {
@@ -163,9 +159,23 @@ func TestAPITreeContextMenuBlank(t *testing.T) {
 	d.app.api.sidebarTab = 0
 }
 
-func menuHasValue(items []toolPopupItem, want string) bool {
+func checkAPIMenu(t *testing.T, d *nativeWindow, title string) []explorerMenuEntry {
+	t.Helper()
+	m := d.explorerMenu
+	if !m.open || m.header != title || m.onChoose == nil || d.toolPopup.open {
+		t.Fatalf("API 菜单未使用对象浏览器组件: %q", m.header)
+	}
+	for _, it := range m.items {
+		if !it.sep && it.icon == menuIconNone || it.kind == "rename" && it.shortcut != "F2" || it.kind == "delete" && (!it.danger || it.icon != menuIconTrash || it.shortcut != "Del") {
+			t.Fatalf("菜单图标或快捷键异常: %+v", it)
+		}
+	}
+	return m.items
+}
+
+func menuHasValue(items []explorerMenuEntry, want string) bool {
 	for _, it := range items {
-		if it.value == want {
+		if it.kind == want {
 			return true
 		}
 	}
@@ -453,14 +463,17 @@ func TestAPITreeMenuGDINoLeak(t *testing.T) {
 	round := func() {
 		d.hits.reset()
 		d.paintAPI(surface.dc, area)
-		d.apiCtxColl, d.apiCtxReq = "c1", ""
-		d.openToolPopup("api-context", box(d.px(20), d.px(60), 2, 2))
-		d.apiContextItems()
-		d.closeToolPopup()
-		d.apiCtxColl, d.apiCtxReq = "c1", "r1"
-		d.openToolPopup("api-context", box(d.px(20), d.px(90), 2, 2))
-		d.apiContextItems()
-		d.closeToolPopup()
+		for _, req := range []string{"", "r1"} {
+			d.apiCtxColl, d.apiCtxReq = "c1", req
+			d.openAPIObjectMenu(wapi.POINT{})
+			d.paintMenuAt(surface.dc, box(0, 0, d.px(240), d.px(320)))
+			for i, r := range d.explorerMenu.itemRects {
+				if !d.explorerMenu.items[i].sep && r.Bottom-r.Top != d.px(menuRowHeight) {
+					t.Fatal("菜单行高未对齐")
+				}
+			}
+			d.closeMenuPopup()
+		}
 	}
 	round() // 预热
 	before := gdiHandleCount()

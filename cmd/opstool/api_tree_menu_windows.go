@@ -2,7 +2,7 @@ package main
 
 // api_tree_menu_windows.go · API 集合树右键上下文菜单（集合 / 接口 / 空白区）与联动。
 //
-// 复用 SQL 对象浏览器同款自绘弹出菜单（toolPopup）与自绘模态底座：
+// 复用 SQL 对象浏览器同款自绘弹出菜单（explorerMenuEntry）与自绘模态底座：
 //   - 集合：新建请求 / 批量运行 / 新建子文件夹 / 分隔线 / 重命名 / 移动 / 分隔线 / 删除集合（红）
 //   - 接口：打开请求 / 复制 cURL / 分隔线 / 重命名 / 创建副本 / 移动 / 分隔线 / 删除请求（红）
 //   - 空区：新建集合 / 导入 cURL / 刷新（仅「集合」视图生效）
@@ -89,16 +89,53 @@ func (d *nativeWindow) openAPIContextMenuEx(x, y int32) bool {
 	d.apiCtxColl, d.apiCtxReq = t.collID, t.reqID
 	d.apiCtxBlank = t.blank
 	d.apiCtxAnchor = box(x, y, 1, 1)
-	kind := "api-context"
+	pt := wapi.POINT{X: x, Y: y}
+	wapi.ClientToScreen(d.hwnd, &pt)
 	if t.blank {
-		kind = "api-context-blank"
+		d.openContextMenu(d.apiBlankContextItems(), pt.X, pt.Y, d.handleAPIBlankContextChoice)
+	} else {
+		d.openAPIObjectMenu(pt)
 	}
-	d.openToolPopup(kind, box(x-1, y-1, 2, 2))
 	return true
 }
 
+func (d *nativeWindow) openAPIObjectMenu(pt wapi.POINT) {
+	a := &d.app.api
+	ci := a.findCollectionIndex(d.apiCtxColl)
+	if ci < 0 {
+		return
+	}
+	c := &a.collections[ci]
+	title := c.name
+	if d.apiCtxReq != "" {
+		ri := a.findRequestIndex(c.id, d.apiCtxReq)
+		if ri < 0 {
+			return
+		}
+		title = c.reqs[ri].name
+	}
+	d.openTitledContextMenu(title, d.apiContextItems(), pt.X, pt.Y, d.handleAPIContextChoice)
+}
+
+func (d *nativeWindow) openAPINewMenu() {
+	r := d.app.api.newAnchor
+	pt := wapi.POINT{X: r.Left, Y: r.Bottom + d.px(4)}
+	wapi.ClientToScreen(d.hwnd, &pt)
+	d.openContextMenu([]explorerMenuEntry{
+		{label: "新建请求", kind: "request", icon: menuIconPlus},
+		{label: "新建集合", kind: "collection", icon: menuIconFolder},
+	}, pt.X, pt.Y, func(kind string) {
+		switch kind {
+		case "collection":
+			d.addAPICollection()
+		case "request":
+			d.addAPIRequest()
+		}
+	})
+}
+
 // apiContextItems 返回右键菜单项（集合 / 接口）。
-func (d *nativeWindow) apiContextItems() []toolPopupItem {
+func (d *nativeWindow) apiContextItems() []explorerMenuEntry {
 	a := &d.app.api
 	if d.apiCtxReq == "" {
 		reqCount := 0
@@ -109,36 +146,36 @@ func (d *nativeWindow) apiContextItems() []toolPopupItem {
 		if reqCount > 0 {
 			deleteTitle = "删除集合（含 " + itoa(reqCount) + " 个请求）"
 		}
-		return []toolPopupItem{
-			{title: "新建请求", value: "new-request"},
-			{title: "批量运行", sub: "顺序执行该集合内请求", value: "batch"},
-			{title: "新建子文件夹", value: "new-folder"},
-			{separator: true},
-			{title: "重命名", sub: "F2", value: "rename"},
-			{title: "移动文件夹…", value: "move-folder"},
-			{separator: true},
-			{title: deleteTitle, danger: true, value: "delete"},
+		return []explorerMenuEntry{
+			{label: "新建请求", kind: "new-request", icon: menuIconPlus},
+			{label: "批量运行", kind: "batch", icon: menuIconPlay},
+			{label: "新建子文件夹", kind: "new-folder", icon: menuIconFolder},
+			{sep: true},
+			{label: "重命名", shortcut: "F2", kind: "rename", icon: menuIconEdit},
+			{label: "移动文件夹…", kind: "move-folder", icon: menuIconFolder},
+			{sep: true},
+			{label: deleteTitle, danger: true, kind: "delete", icon: menuIconTrash, shortcut: "Del"},
 		}
 	}
-	return []toolPopupItem{
-		{title: "打开请求", value: "open"},
-		{title: "复制 cURL", value: "curl"},
-		{separator: true},
-		{title: "重命名", sub: "F2", value: "rename"},
-		{title: "创建副本", value: "duplicate"},
-		{title: "移动到集合/文件夹…", value: "move"},
-		{separator: true},
-		{title: "删除请求", danger: true, value: "delete"},
+	return []explorerMenuEntry{
+		{label: "打开请求", kind: "open", icon: menuIconPreview},
+		{label: "复制 cURL", kind: "curl", icon: menuIconCode},
+		{sep: true},
+		{label: "重命名", shortcut: "F2", kind: "rename", icon: menuIconEdit},
+		{label: "创建副本", kind: "duplicate", icon: menuIconCopy},
+		{label: "移动到集合/文件夹…", kind: "move", icon: menuIconFolder},
+		{sep: true},
+		{label: "删除请求", danger: true, kind: "delete", icon: menuIconTrash, shortcut: "Del"},
 	}
 }
 
 // apiBlankContextItems 返回树空白区菜单项。
-func (d *nativeWindow) apiBlankContextItems() []toolPopupItem {
-	return []toolPopupItem{
-		{title: "新建集合", value: "new-collection"},
-		{title: "导入 cURL…", value: "import-curl"},
-		{separator: true},
-		{title: "刷新", sub: "重新加载集合树", value: "refresh"},
+func (d *nativeWindow) apiBlankContextItems() []explorerMenuEntry {
+	return []explorerMenuEntry{
+		{label: "新建集合", kind: "new-collection", icon: menuIconFolder},
+		{label: "导入 cURL…", kind: "import-curl", icon: menuIconPaste},
+		{sep: true},
+		{label: "刷新", kind: "refresh", icon: menuIconRefresh},
 	}
 }
 
@@ -169,12 +206,27 @@ func (d *nativeWindow) handleAPIContextChoice(value string) {
 		d.startAPIBatch(collID)
 	case "new-folder":
 		d.addAPIFolder(collID)
-	case "move-folder":
-		an := d.apiCtxAnchor
-		d.openToolPopup("api-folder-move-target", box(an.Left-1, an.Top-1, 2, 2))
-	case "move":
-		an := d.apiCtxAnchor
-		d.openToolPopup("api-move-target", box(an.Left-1, an.Top-1, 2, 2))
+	case "move-folder", "move":
+		pt := wapi.POINT{X: d.apiCtxAnchor.Left, Y: d.apiCtxAnchor.Top}
+		wapi.ClientToScreen(d.hwnd, &pt)
+		var targets []explorerMenuEntry
+		if value == "move-folder" {
+			targets = d.apiFolderMoveTargetItems()
+		} else {
+			targets = d.apiMoveTargetItems()
+		}
+		d.openTitledContextMenu("移动到", targets, pt.X, pt.Y, func(kind string) {
+			// 顶层对应空 ID，菜单派发需要非空动作名。
+			id, ok := strings.CutPrefix(kind, "target:")
+			if !ok {
+				return
+			}
+			if value == "move-folder" {
+				d.moveAPIFolder(collID, id)
+			} else {
+				d.moveAPIRequest(collID, reqID, id)
+			}
+		})
 	case "delete":
 		if reqID == "" {
 			if subs, _ := a.folderImpactUI(collID); subs > 0 || a.isFolderLike(collID) {
@@ -481,7 +533,7 @@ func (d *nativeWindow) apiHandleTreeKey(vk uintptr) bool {
 	if d.app.module != moduleAPI || d.app.api.authModal || d.app.api.sidebarTab != 0 {
 		return false
 	}
-	if d.modal.open || d.toolPopup.open {
+	if d.modal.open || d.toolPopup.open || d.explorerMenu.open {
 		return false
 	}
 	// 焦点在文本编辑（URL/请求体/请求头/参数/断言）时不拦截 F2/Delete，
@@ -504,5 +556,3 @@ func (d *nativeWindow) apiHandleTreeKey(vk uintptr) bool {
 	d.handleAPIContextChoice(action)
 	return true
 }
-
-var _ = wapi.RECT{}
