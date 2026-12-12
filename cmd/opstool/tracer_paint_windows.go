@@ -170,7 +170,7 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 			fill = blendColor(pal.Accent, d.painter.col().Danger, 0.55)
 		}
 		aaFillRoundRect(dc, p, badge, px(6), fill)
-		p.textCenter(dc, badge, p.badge, 0xFFFFFF, t.engine.Badge())
+		p.textCenter(dc, badge, p.badge, pal.AccentOnFill, t.engine.Badge())
 		// 在线/暂停状态点（徽标右下角）。
 		if running, paused := d.tracerTargetState(t.assetID); running || paused {
 			dotColor := d.painter.col().Success
@@ -263,7 +263,7 @@ func (d *nativeWindow) paintTracerRecords(dc uintptr, list wapi.RECT) {
 			fill = blendColor(pal.Accent, d.painter.col().Danger, 0.55)
 		}
 		aaFillRoundRect(dc, p, badge, px(6), fill)
-		p.textCenter(dc, badge, p.badge, 0xFFFFFF, rec.Engine.Badge())
+		p.textCenter(dc, badge, p.badge, pal.AccentOnFill, rec.Engine.Badge())
 		textX := badge.Right + px(10)
 		p.textLeft(dc, box(textX, row.Top+px(8), row.Right-textX-px(10), px(18)), p.bodyStrong, pal.Text, name)
 		sub := rec.SavedAt.Format("01-02 15:04") + " · " + itoa(rec.Events) + " 条"
@@ -359,7 +359,7 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 		if textWidth(dc, p.badge, sess.engine.Badge()) > badge.Right-badge.Left {
 			lbl = label
 		}
-		p.textCenter(dc, badge, p.badge, 0xFFFFFF, sess.engine.Badge())
+		p.textCenter(dc, badge, p.badge, pal.AccentOnFill, sess.engine.Badge())
 		tc := pal.Text2
 		if active {
 			tc = pal.Text
@@ -1130,10 +1130,10 @@ func (d *nativeWindow) paintTracerWelcome(dc uintptr, r wapi.RECT) {
 		hover := d.hoverIn(btn)
 		bg := pal.Accent
 		if hover {
-			bg = blendColor(pal.Accent, 0xFFFFFF, 0.15)
+			bg = pal.AccentHover
 		}
 		aaFillRoundRect(dc, p, btn, px(7), bg)
-		p.textCenter(dc, btn, p.bodyStrong, 0xFFFFFF, "▶ 开始追踪")
+		p.textCenter(dc, btn, p.bodyStrong, pal.AccentOnFill, "▶ 开始追踪")
 		d.hits.addFocus(btn, act("tracer-start", "", 0), "开始追踪")
 		second := box(cx+px(6), btnY, px(150), px(32))
 		hover2 := d.hoverIn(second)
@@ -1150,10 +1150,10 @@ func (d *nativeWindow) paintTracerWelcome(dc uintptr, r wapi.RECT) {
 		hover := d.hoverIn(btn)
 		bg := pal.Accent
 		if hover {
-			bg = blendColor(pal.Accent, 0xFFFFFF, 0.15)
+			bg = pal.AccentHover
 		}
 		aaFillRoundRect(dc, p, btn, px(7), bg)
-		p.textCenter(dc, btn, p.bodyStrong, 0xFFFFFF, "+ 新建数据库连接")
+		p.textCenter(dc, btn, p.bodyStrong, pal.AccentOnFill, "+ 新建数据库连接")
 		d.hits.addFocus(btn, act("tracer-new-connection", "", 0), "新建数据库连接")
 	}
 
