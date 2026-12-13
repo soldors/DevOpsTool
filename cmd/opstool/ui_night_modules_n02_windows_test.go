@@ -709,7 +709,9 @@ func TestN02G135AssetCardOverflowBounds(t *testing.T) {
 		}
 		d.hits.reset()
 		d.paintAssets(0, area)
-		grid := box(area.Left+int32(d.px(210+16)), area.Top+int32(d.px(16)), area.Right-area.Left-int32(d.px(210+32)), area.Bottom-area.Top-int32(d.px(16)))
+		// 侧栏宽度已与 SQL/API/SSH 统一（默认 268 / 紧凑 208），按真实宽度推算网格。
+		sideW := d.assetsSidebarWidth(area)
+		grid := box(area.Left+sideW+d.px(16), area.Top+d.px(16), area.Right-area.Left-sideW-d.px(32), area.Bottom-area.Top-d.px(16))
 		for _, h := range d.hits.regions {
 			if h.action.kind == "asset-select" && (h.rect.Left < grid.Left-1 || h.rect.Right > grid.Right+1 || h.rect.Bottom > grid.Bottom+int32(d.px(cardHSlack))) {
 				t.Fatalf("cx=%d 卡片越界 %d..%d", cx, h.rect.Left, h.rect.Right)

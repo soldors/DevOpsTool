@@ -9,6 +9,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/twgh/xcgui/wapi"
 )
 
 // assetsBugfixWindow 构造资产模块窗口，并混入 API 集合与 SSH 主机真实数据。
@@ -160,5 +162,56 @@ func TestAssetsModuleBugfixEditPrefillsUsername(t *testing.T) {
 	}
 	if _, hasPwd := secrets["password"]; hasPwd {
 		t.Fatal("密码留空时不应写入空密码，应沿用已存密码")
+	}
+}
+
+// TestAssetsModuleBugfixSidebarSplitter 资产页侧栏可拖拽、钳制在 [208,420] 且与其它模块 0px 跳动。
+func TestAssetsModuleBugfixSidebarSplitter(t *testing.T) {
+	d := assetsBugfixWindow(t)
+	area := v5WorkArea(1440, 900)
+
+	// 默认宽度必须与 API / SQL 同源（切换模块分割线 0px 跳动）。
+	if got, want := d.assetsSidebarWidth(area), d.apiSidebarWidth(area, 0); got != want {
+		t.Fatalf("资产侧栏默认宽度 %d ≠ API %d（会跳动）", got, want)
+	}
+
+	// 绘制后必须存在 8px 拖拽热区，且中心落在侧栏右缘。
+	d.hits.reset()
+	d.paintAssets(0, area)
+	var sash wapi.RECT
+	found := false
+	for _, h := range d.hits.regions {
+		if h.action.kind == "inv-sidebar-resize" {
+			sash, found = h.rect, true
+		}
+	}
+	if !found {
+		t.Fatal("资产页缺少 inv-sidebar-resize 拖拽热区")
+	}
+	if w := sash.Right - sash.Left; w < d.px(6) {
+		t.Fatalf("拖拽热区过窄：%d", w)
+	}
+	edge := area.Left + d.assetsSidebarWidth(area)
+	if cx := (sash.Left + sash.Right) / 2; cx < edge-d.px(6) || cx > edge+d.px(6) {
+		t.Fatalf("热区中心 %d 偏离侧栏右缘 %d", cx, edge)
+	}
+
+	// 拖到极左：钳制到 208 逻辑像素。
+	d.assetsResizeSidebar(d.px(60))
+	if got, want := d.assetsSidebarWidth(area), d.px(sidebarCompact); got != want {
+		t.Fatalf("极左拖拽未钳制：%d want %d", got, want)
+	}
+	// 拖到 320：按实际位置生效，并且卡片区左移。
+	d.assetsResizeSidebar(d.px(320))
+	if got, want := d.assetsSidebarWidth(area), d.px(320); got != want {
+		t.Fatalf("拖拽宽度 %d want %d", got, want)
+	}
+	if left := d.assetCardsRect(area).Left; left < area.Left+d.px(320) {
+		t.Fatalf("卡片区未随侧栏右移：%d", left)
+	}
+	// 超过上限：钳制到 420。
+	d.assetsResizeSidebar(d.px(900))
+	if got, want := d.assetsSidebarWidth(area), d.px(assetsSidebarMax); got != want {
+		t.Fatalf("超上限拖拽未钳制：%d want %d", got, want)
 	}
 }

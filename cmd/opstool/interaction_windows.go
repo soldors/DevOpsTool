@@ -301,6 +301,10 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 			d.invalidate()
 			return
 		}
+		if d.explorerResizeKind == "inv-sidebar" {
+			d.assetsResizeSidebar(x + d.explorerDragInset)
+			return
+		}
 		if d.app.module == moduleAPI {
 			d.app.api.sidebarWidth = d.unpx(d.apiSidebarWidth(d.layout.workArea, max(width, SidebarCompactWidth)))
 			d.invalidate()
@@ -410,6 +414,16 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.explorerResizeKind = "ssh-sftp"
 		sftp := d.sshSFTPRect(d.sshTerminalRectForPanel())
 		d.explorerDragInset = sftp.Left - x
+		d.explorerDragging = true
+		setCapture.Call(d.hwnd)
+		d.invalidate()
+		return
+	}
+	// 资产页侧栏拖拽：与 API 同款（8px 热区，按下即捕获）。
+	if ok && r.action.kind == "inv-sidebar-resize" && d.app.module == moduleAssets {
+		_, side := d.assetsFrameForTest(d.layout.workArea)
+		d.explorerDragInset = side.Right - side.Left - x
+		d.explorerResizeKind = "inv-sidebar"
 		d.explorerDragging = true
 		setCapture.Call(d.hwnd)
 		d.invalidate()

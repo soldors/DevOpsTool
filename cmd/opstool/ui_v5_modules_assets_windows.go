@@ -167,7 +167,7 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 }
 
 func (d *nativeWindow) assetCardsRect(r wapi.RECT) wapi.RECT {
-	r.Left += d.px(uiV5AssetsSidebar + 16)
+	r.Left += d.assetsSidebarWidth(r) + d.px(16)
 	r.Right -= d.px(16)
 	r.Top += d.px(16)
 	return r

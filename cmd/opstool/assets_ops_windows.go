@@ -336,3 +336,34 @@ func assetsAPISummary(a asset) string {
 	}
 	return "API 集合"
 }
+
+// assetsSidebarMax 是资产侧栏最大逻辑宽度（与其它模块统一 420）。
+const assetsSidebarMax = 420
+
+// assetsSidebarWidth 返回资产侧栏物理宽度。
+//
+// 默认宽度与 SQL / API / SSH 共用同一真源（ideSidebarDefaultWidth），
+// 因此四模块切换时主分割线 0px 跳动；拖拽后按 [208, 420] 钳制。
+func (d *nativeWindow) assetsSidebarWidth(body wapi.RECT) int32 {
+	fallback := d.px(d.ideSidebarDefaultWidth(body))
+	w := d.app.inventory.width
+	if w <= 0 {
+		return fallback
+	}
+	return min(max(d.px(int32(w)), d.px(sidebarCompact)), d.px(assetsSidebarMax))
+}
+
+// assetsResizeSidebar 按光标位置更新侧栏宽度（拖拽分割线调用）。
+func (d *nativeWindow) assetsResizeSidebar(x int32) {
+	width := d.unpx(max(x, d.px(sidebarCompact)))
+	d.app.inventory.width = int(max(d.px(width), d.px(sidebarCompact)))
+	d.relayout()
+	d.invalidate()
+}
+
+// assetsFrameForTest 返回资产页侧栏与主区矩形（绘制与拖拽共用同一几何）。
+func (d *nativeWindow) assetsFrameForTest(r wapi.RECT) (side, main wapi.RECT) {
+	side = box(r.Left, r.Top, d.assetsSidebarWidth(r), r.Bottom-r.Top)
+	main = d.assetCardsRect(r)
+	return side, main
+}

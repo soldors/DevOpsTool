@@ -1061,6 +1061,7 @@ type traceState struct {
 
 type inventoryState struct {
 	selID       string // 当前选中的资产条目 id（kind:id 拆除后的 id）
+	width       int    // 侧栏宽度（逻辑像素，0=默认 268 / 紧凑 208）
 	search      string
 	kind        string
 	env         string
