@@ -10,7 +10,6 @@ const (
 	rgbChannelMask           uint32 = 1<<24 - 1
 	themeSSHKeyBadge         uint32 = 0x276887
 	themeDarkControlOutline  uint32 = 0x334155
-	themePGBadge             uint32 = 0x336791
 	themeCaptionLight        uint32 = 0x374151
 	themeLimitBadgeDarkBg    uint32 = 0x453412
 	themeScrollbarLight      uint32 = 0x475569
@@ -50,17 +49,8 @@ const (
 	themeSlate50             uint32 = 0xF8FAFC
 	themeScrollbarDark       uint32 = 0x94A3B8
 	themeCompletionColumn    uint32 = 0x0D9488
-	themeSQLServerBadge      uint32 = 0x2563EB
 	themeDeleteButton        uint32 = 0xC0392B
 	themeDeleteButtonHover   uint32 = 0xA82B1F
-	themeMySQLBadge          uint32 = 0x00758F
-	themeMySQLBadgeTint      uint32 = 0x00A3B9
-	themeSQLServerBadgeTint  uint32 = 0x3B82F6
-	themeOracleBadge         uint32 = 0xC2410C
-	themeOracleBadgeTint     uint32 = 0xF97316
-	themeRedisBadge          uint32 = 0xA91D24
-	themeRedisBadgeTint      uint32 = 0xDC382D
-	themePGBadgeTint         uint32 = 0x4A86B8
 	themeDarkTargetBottom    uint32 = 0x181E26
 	themeLightTargetTop      uint32 = 0xFAFBFD
 )
