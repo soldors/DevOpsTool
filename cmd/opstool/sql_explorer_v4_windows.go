@@ -1030,14 +1030,21 @@ func v4CountPill(d *nativeWindow, dc uintptr, row wapi.RECT, count int64, pal v4
 	p.textCenter(dc, pill, p.status, pal.Text3, text)
 }
 
+// driverBadgeFill 返回驱动徽标底色。
+//
+// 与 SSH 主机徽标保持一致：跟随当前主题强调色（Light/Dark 各自取 Accent），
+// 不再使用写死的品牌色，切换主题时徽标随之变化。
+func (d *nativeWindow) driverBadgeFill() uint32 {
+	return d.activeTheme().Accent
+}
+
 // SQL 树和连接下拉框共用实底驱动徽标。
 func v4DriverBadge(d *nativeWindow, dc uintptr, r wapi.RECT, driver string) {
-	label, fill, _ := v4DriverStyle(driver)
+	label, _, _ := v4DriverStyle(driver)
 	if driver == "DB" {
 		label = "DB"
-		fill = d.activeTheme().Accent
 	}
-	aaFillRoundRect(dc, d.painter, r, d.px(RadiusControl), fill)
+	aaFillRoundRect(dc, d.painter, r, d.px(RadiusControl), d.driverBadgeFill())
 	d.painter.textCenter(dc, r, d.painter.badge, themeWhite, label)
 }
 

@@ -177,3 +177,57 @@ func TestSQLExplorerConnBadgeGDINoLeak(t *testing.T) {
 }
 
 var _ = core.Target{}
+
+// TestSQLExplorerDriverBadgeFollowsAccent 驱动徽标配色跟随主题强调色（与 SSH 一致）。
+//
+// 覆盖 MS / PG / MY / OR 四种驱动 × Light / Dark：徽标四角内缩采样点必须是
+// 当前主题 Accent（不再使用写死的品牌色），且 Light 与 Dark 配色不同。
+func TestSQLExplorerDriverBadgeFollowsAccent(t *testing.T) {
+	seen := map[uint32]bool{}
+	for _, dark := range []bool{false, true} {
+		d, s := v4TestSession()
+		d.app.theme = newTheme(dark)
+		d.painter.release()
+		d.painter = newNativePainter(96, d.app.theme)
+		t.Cleanup(d.painter.release)
+		surface, pixels, ok := newIconBitmap(0, d.px(268))
+		if !ok {
+			t.Skip("no DIB")
+		}
+		accent := d.activeTheme().Accent
+		seen[accent] = true
+		for i, driver := range []string{"SQL Server", "PostgreSQL", "MySQL", "Oracle"} {
+			area := box(0, 0, d.px(268), d.px(760))
+			row := connRowForTest(d, int32(i)*d.px(44), driver, true)
+			d.app.theme = newTheme(dark)
+			d.v4PaintRowFixed(surface.dc, area, row, s, v4PaletteFor(dark), 0)
+			rowR := box(area.Left, row.y, area.Right-area.Left, row.h)
+			_, badge := d.v4ConnRowGeometry(rowR)
+			w := int(area.Right)
+			// 四角内缩 4px 采样：避开居中文字，落在纯底色上。
+			inset := d.px(4)
+			for _, pt := range [][2]int32{
+				{badge.Left + inset, badge.Top + inset},
+				{badge.Right - inset, badge.Top + inset},
+				{badge.Left + inset, badge.Bottom - inset},
+			} {
+				x, y := int(pt[0]), int(pt[1])
+				if y < 0 || y >= len(pixels)/w || x < 0 || x >= w {
+					continue
+				}
+				if got := pixels[y*w+x] & 0xFFFFFF; got != accent {
+					t.Fatalf("dark=%v driver=%s 徽标底色=%06X want Accent=%06X",
+						dark, driver, got, accent)
+				}
+			}
+			surface.release()
+			if surface, pixels, ok = newIconBitmap(0, d.px(268)); !ok {
+				t.Skip("no DIB")
+			}
+		}
+		surface.release()
+	}
+	if len(seen) < 2 {
+		t.Fatalf("Light/Dark 强调色应不同，实得 %v", seen)
+	}
+}
