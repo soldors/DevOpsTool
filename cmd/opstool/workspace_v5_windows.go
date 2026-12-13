@@ -44,10 +44,10 @@ func (d *nativeWindow) idePaneFill(dc uintptr, r wapi.RECT, pal wsPalette, side 
 }
 
 // ideSideBg 返回左侧浏览器面板底色：亮色为极浅中性灰，暗色比主区更深一阶。
-func (d *nativeWindow) ideSideBg() uint32 { return d.activeTheme().Sidebar }
+func (d *nativeWindow) ideSideBg() uint32 { return d.activeTheme().SidebarSurface }
 
 // ideMainBg 返回右侧主工作区底色：亮色纯白，暗色为编辑器主底色。
-func (d *nativeWindow) ideMainBg() uint32 { return d.activeTheme().Workspace }
+func (d *nativeWindow) ideMainBg() uint32 { return d.activeTheme().WorkspaceSurface }
 
 // ideSidePanel 返回左侧浏览器面板调色板：Surface 取侧栏底色，行底色与面板保持一致。
 func (d *nativeWindow) ideSidePanel() v4Palette {
@@ -125,27 +125,27 @@ func (d *nativeWindow) ideDividerHitRect(pos, from, to int32, vertical bool) wap
 	return wapi.RECT{Left: from, Top: pos - half + 1, Right: to, Bottom: pos + half + 1}
 }
 
-// paintIDEDivider 绘制 1px 中性分割线；悬停或拖拽时高亮为 2~3px 主题色线。
+// paintIDEDivider 绘制 1px 中性分割线；悬停或拖拽时高亮为 3px 主题色线。
 func (d *nativeWindow) paintIDEDivider(dc uintptr, pos, from, to int32, vertical, active bool) {
 	if to <= from || dc == 0 {
 		return
 	}
 	p := d.painter
-	pal := d.painter.col()
+	pal := d.activeTheme()
 	if !active {
 		if vertical {
-			p.vLine(dc, pos, from, to-from, pal.Border)
+			p.vLine(dc, pos, from, to-from, pal.PaneDivider)
 		} else {
-			p.hLine(dc, from, pos, to-from, pal.Border)
+			p.hLine(dc, from, pos, to-from, pal.PaneDivider)
 		}
 		return
 	}
-	width := max(2, min(3, d.px(2)))
+	const width = PaneHoverWidth
 	if vertical {
-		p.fillRect(dc, box(pos-(width-1)/2, from, width, to-from), pal.Accent)
+		p.fillRect(dc, box(pos-(width-1)/2, from, width, to-from), pal.PaneDividerHover)
 		return
 	}
-	p.fillRect(dc, box(from, pos-(width-1)/2, to-from, width), pal.Accent)
+	p.fillRect(dc, box(from, pos-(width-1)/2, to-from, width), pal.PaneDividerHover)
 }
 
 // clipRoundRect 把后续绘制裁剪到圆角矩形内，返回恢复函数。

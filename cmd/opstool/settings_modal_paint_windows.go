@@ -25,7 +25,7 @@ type settingsPal struct {
 func (d *nativeWindow) settingsPalette() settingsPal {
 	c := d.activeTheme()
 	return settingsPal{
-		surface: c.Workspace, nav: c.Sidebar,
+		surface: c.WorkspaceSurface, nav: c.SidebarSurface,
 		border: c.Border, divider: c.Border,
 		text: c.Text, text2: c.Muted, muted: c.Muted, text3: c.Text3,
 		accent: c.Accent, accentSoft: c.AccentSoft, accentText: c.AccentText,

@@ -220,7 +220,7 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	case d.dragSplit:
 		cursorID = 32645 // IDC_SIZENS
 	case d.explorerDragging || resizeHit.action.kind == "explorer-resize" || resizeHit.action.kind == "col-resize" ||
-		resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "ssh-side-resize" ||
+		resizeHit.action.kind == "api-sidebar-resize" || resizeHit.action.kind == "trace-side-resize" || resizeHit.action.kind == "ssh-side-resize" ||
 		resizeHit.action.kind == "ssh-sftp-resize" || resizeHit.action.kind == "inspector-resize":
 		cursorID = 32644 // IDC_SIZEWE
 	case resizeHit.action.kind == "splitter":
@@ -285,6 +285,11 @@ func (d *nativeWindow) onMouseMove(lParam uintptr) {
 	}
 	if d.explorerDragging {
 		width := d.unpx(x + d.explorerDragInset)
+		if d.explorerResizeKind == "trace-side" {
+			d.app.tracer.sideW = max(sshSideMin, min(sshSideMax, width))
+			d.invalidate()
+			return
+		}
 		if d.explorerResizeKind == "ssh-side" {
 			d.app.ssh.sideW = max(sshSideMin, min(sshSideMax, width))
 			d.invalidate()
@@ -390,9 +395,12 @@ func (d *nativeWindow) onMouseDown(lParam uintptr) {
 		d.invalidate()
 		return
 	}
-	if ok && r.action.kind == "ssh-side-resize" && d.app.module == moduleSSH {
+	if ok && ((r.action.kind == "ssh-side-resize" && d.app.module == moduleSSH) || (r.action.kind == "trace-side-resize" && d.app.module == moduleTrace)) {
 		d.explorerResizeKind = "ssh-side"
-		d.explorerDragInset = int32(d.sshSidebarWidth(d.layout.workArea)) - x
+		if d.app.module == moduleTrace {
+			d.explorerResizeKind = "trace-side"
+		}
+		d.explorerDragInset = r.rect.Left + d.px(ideDividerHitHalf()) - 1 - x
 		d.explorerDragging = true
 		setCapture.Call(d.hwnd)
 		d.invalidate()

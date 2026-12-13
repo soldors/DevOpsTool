@@ -32,13 +32,14 @@ func (d *nativeWindow) paintTracer(dc uintptr, r wapi.RECT) {
 	}
 	p, pal := d.painter, d.ws()
 	p.fillRect(dc, r, pal.Bg)
-	sideW := d.sshSidebarWidth(r)
+	sideW := d.ideBrowserWidth(r, d.app.tracer.sideW)
 	side := box(r.Left, r.Top, sideW, r.Bottom-r.Top)
-	main := box(r.Left+sideW, r.Top, r.Right-r.Left-sideW, r.Bottom-r.Top)
+	main := box(side.Right, r.Top, r.Right-side.Right, r.Bottom-r.Top)
 	d.paintTracerSidebar(dc, side)
-	// 1px 主分割线（与 SQL/API/SSH 完全一致的位置）。
-	p.fillRect(dc, box(side.Right-1, r.Top, 1, r.Bottom-r.Top), pal.Border)
 	d.paintTracerWorkspace(dc, main)
+	hit := d.ideDividerHitRect(side.Right, side.Top, side.Bottom, true)
+	d.paintIDEDivider(dc, side.Right, side.Top, side.Bottom, true, d.explorerDragging || d.hoverIn(hit))
+	d.hits.add(hit, act("trace-side-resize", "", 0), "拖动调整追踪侧栏宽度")
 }
 
 // paintTracerSidebar 绘制左侧「追踪目标」浏览器。
@@ -47,7 +48,7 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 	s := &d.app.tracer
 	tabsH := px(v4TabbarPadV*2 + v4TabBtnH)
 	body := box(side.Left, side.Top, side.Right-side.Left, side.Bottom-side.Top-tabsH)
-	p.fillRect(dc, body, pal.Surface)
+	p.fillRect(dc, body, d.ideSideBg())
 
 	// 标题行：▎追踪目标 + ↻ 刷新 + ＋ 新建。
 	header := box(body.Left, body.Top, body.Right-body.Left, px(tracerHeaderH))
@@ -69,8 +70,10 @@ func (d *nativeWindow) paintTracerSidebar(dc uintptr, side wapi.RECT) {
 	d.hits.addFocus(addR, act("tracer-new-target", "", 0), "新建追踪模板")
 
 	// 搜索框。
-	search := box(header.Left+px(10), header.Bottom+px(4), header.Right-header.Left-px(20), px(tracerSearchH))
-	drawSearchField(dc, p, d.painter.col(), search, s.search, d.tracerSearchPlaceholder())
+	search := box(header.Left+px(v4SearchPadH), header.Bottom+px(4), header.Right-header.Left-px(2*v4SearchPadH), px(tracerSearchH))
+	colors := p.col()
+	colors.Canvas = d.ideSearchFill()
+	drawSearchField(dc, p, colors, search, s.search, d.tracerSearchPlaceholder())
 	d.hits.addFocus(search, act("tracer-search", "", 0), "搜索")
 	d.app.ssh.filterRect = wapi.RECT{} // 避免与 SSH 搜索框矩形混用
 
@@ -155,7 +158,7 @@ func (d *nativeWindow) paintTracerTargets(dc uintptr, list wapi.RECT) {
 		if y+rowH > list.Bottom {
 			break
 		}
-		row := box(list.Left+px(6), y, list.Right-list.Left-px(12), rowH)
+		row := box(list.Left+px(v4ContentPadH), y, list.Right-list.Left-px(2*v4ContentPadH), rowH)
 		selected := s.hostSel == i
 		if selected || d.hoverIn(row) {
 			fill := d.painter.col().Hover
@@ -215,7 +218,7 @@ func (d *nativeWindow) paintTracerTemplates(dc uintptr, list wapi.RECT) {
 		if y+rowH > list.Bottom {
 			break
 		}
-		row := box(list.Left+px(6), y, list.Right-list.Left-px(12), rowH)
+		row := box(list.Left+px(v4ContentPadH), y, list.Right-list.Left-px(2*v4ContentPadH), rowH)
 		if d.hoverIn(row) {
 			aaFillRoundRect(dc, p, row, px(8), d.painter.col().Hover)
 		}
@@ -253,7 +256,7 @@ func (d *nativeWindow) paintTracerRecords(dc uintptr, list wapi.RECT) {
 		if y+rowH > list.Bottom {
 			break
 		}
-		row := box(list.Left+px(6), y, list.Right-list.Left-px(12), rowH)
+		row := box(list.Left+px(v4ContentPadH), y, list.Right-list.Left-px(2*v4ContentPadH), rowH)
 		if d.hoverIn(row) {
 			aaFillRoundRect(dc, p, row, px(8), d.painter.col().Hover)
 		}
@@ -313,15 +316,15 @@ func (d *nativeWindow) paintTracerWorkspace(dc uintptr, main wapi.RECT) {
 	d.paintTracerTabs(dc, tabs)
 
 	body := box(main.Left, tabs.Bottom, main.Right-main.Left, main.Bottom-tabs.Bottom)
-	d.paintTracerToolbar(dc, box(body.Left, body.Top, body.Right, px(tracerToolbarH)))
-	d.paintTracerSplit(dc, box(body.Left, body.Top+px(tracerToolbarH), body.Right, body.Bottom-body.Top-px(tracerToolbarH)))
+	d.paintTracerToolbar(dc, box(body.Left, body.Top, body.Right-body.Left, px(tracerToolbarH)))
+	d.paintTracerSplit(dc, box(body.Left, body.Top+px(tracerToolbarH), body.Right-body.Left, body.Bottom-body.Top-px(tracerToolbarH)))
 }
 
 // paintTracerTabs 绘制多会话标签（状态点 + 引擎徽标 + 条数 + ×）。
 func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 	p, pal, px := d.painter, d.ws(), d.px
 	s := &d.app.tracer
-	x := tabs.Left + px(10)
+	x := tabs.Left + px(PaneContentPad)
 	for i, sess := range s.sessions {
 		label := sess.connName
 		count := sess.ring.Len()
@@ -411,7 +414,7 @@ func (d *nativeWindow) paintTracerToolbar(dc uintptr, bar wapi.RECT) {
 	p.hLine(dc, bar.Left, bar.Bottom-1, bar.Right-bar.Left, pal.Border)
 	y := bar.Top + px(8)
 	h := px(28)
-	x := bar.Left + px(12)
+	x := bar.Left + px(PaneContentPad)
 
 	// 状态胶囊。
 	dotColor := d.painter.col().Muted

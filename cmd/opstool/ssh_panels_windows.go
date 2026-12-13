@@ -13,13 +13,17 @@ const (
 
 // sshSidebarWidth 返回主机侧栏逻辑宽度（默认 uiV4SidebarSSH；拖动值钳位）。
 func (d *nativeWindow) sshSidebarWidth(body wapi.RECT) int32 {
+	return d.ideBrowserWidth(body, d.app.ssh.sideW)
+}
+
+func (d *nativeWindow) ideBrowserWidth(body wapi.RECT, w int32) int32 {
 	px := d.px
 	total := d.unpx(body.Right - body.Left)
 	maxW := min(sshSideMax, total-2*sshSideMin)
 	if maxW < sshSideMin {
 		maxW = sshSideMin
 	}
-	w := d.app.ssh.sideW
+
 	if w <= 0 {
 		w = d.ideSidebarDefaultWidth(body)
 	}

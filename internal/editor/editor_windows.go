@@ -210,6 +210,8 @@ func Load() (*Library, error) {
 }
 
 type Pane struct {
+	// SurfaceColors supplies workspace and gutter RGB on every theme or font refresh.
+	SurfaceColors    func() (workspace, gutter uint32)
 	hwnd             uintptr
 	shortcut         func(Shortcut) bool
 	bounds           wapi.RECT
@@ -453,6 +455,9 @@ func (p *Pane) ApplyTheme(dark bool, dpi int32) {
 		comment, number, keyword, strColor = 0xA0A1A7, 0x986801, 0xA626A4, 0x50A14F
 		functionColor = 0x4078F2
 		operatorColor = 0x0184BC
+	}
+	if p.SurfaceColors != nil {
+		bg, lineBg = p.SurfaceColors()
 	}
 	p.send(sciSetCodePage, 65001, 0)
 	p.send(sciSetFontQuality, fontQualityLCDOptimized, 0)

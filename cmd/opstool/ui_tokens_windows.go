@@ -75,6 +75,9 @@ func uiFontRoleNames() []string {
 
 // 尺寸与圆角令牌（96 DPI 逻辑像素，HairlineWidth 为物理像素）。
 const (
+	PaneContentPad      = 12
+	SidebarRowPad       = 8
+	PaneHoverWidth      = 3 // physical pixels
 	SidebarDefaultWidth = 268
 	SidebarCompactWidth = 208
 	OuterFramePad       = 0

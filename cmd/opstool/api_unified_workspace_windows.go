@@ -22,12 +22,12 @@ import (
 )
 
 const (
-	apiWorkPadH  = 12            // 统一水平内边距（@96 DPI）
-	apiWorkGap   = 8             // 地址栏控件间距（@96 DPI）
-	apiRow1H     = 38            // 整行标签栏高度
-	apiRow2H     = 54            // 整行地址栏高度
-	apiPaneTabH  = 38            // 分栏内子标签/工具栏行高
-	apiPaneSplit = hairlineWidth // 左右分栏之间的 1px 发丝线（命中热区另算）
+	apiWorkPadH  = PaneContentPad // 统一水平内边距（@96 DPI）
+	apiWorkGap   = 8              // 地址栏控件间距（@96 DPI）
+	apiRow1H     = 38             // 整行标签栏高度
+	apiRow2H     = 54             // 整行地址栏高度
+	apiPaneTabH  = 38             // 分栏内子标签/工具栏行高
+	apiPaneSplit = hairlineWidth  // 左右分栏之间的 1px 发丝线（命中热区另算）
 	apiAddrSaveW = 68
 	apiAddrSendW = 84
 	apiAddrMethW = 96

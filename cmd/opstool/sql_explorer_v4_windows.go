@@ -98,10 +98,10 @@ const (
 const (
 	v4HeaderH          = 43
 	v4SearchPadV       = 9
-	v4SearchPadH       = 10
+	v4SearchPadH       = PaneContentPad
 	v4SearchH          = 29
 	v4ContentPadTop    = 6
-	v4ContentPadH      = 7
+	v4ContentPadH      = SidebarRowPad
 	v4ContentPadBottom = 12
 	v4TabbarPadV       = 8
 	v4TabbarPadH       = 10

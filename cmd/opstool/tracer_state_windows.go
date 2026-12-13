@@ -111,6 +111,7 @@ func (s *tracerSession) ratePerSec(now time.Time) float64 {
 
 // tracerState 是追踪模块整体状态。
 type tracerState struct {
+	sideW   int32
 	enabled bool // 是否为追踪模块激活过（旧「本地执行记录」视图的兼容开关）
 
 	sessions []*tracerSession

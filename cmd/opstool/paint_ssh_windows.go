@@ -130,7 +130,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	drawSecondaryButton(dc, p, c, newR, "+ 新建主机", true, d.hoverIn(newR))
 	d.hits.addFocus(newR, act("ssh-host-new-top", "", 0), "+ 新建主机")
 	tabsRight := newR.Left - px(8)
-	tx := r.Left + px(8)
+	tx := r.Left + px(PaneContentPad)
 	// 先按「不溢出」估算所需宽度：只有确实放不下才启用 < > ▾ 溢出控件。
 	const tabGap = 4
 	tabW := func(title string) int32 {
@@ -239,7 +239,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	tb := box(content.Left, content.Top, content.Right-content.Left, px(44))
 	p.fillRect(dc, tb, c.Panel)
 	p.hLine(dc, tb.Left, tb.Bottom-1, tb.Right-tb.Left, c.Border)
-	bx := content.Left + px(16)
+	bx := content.Left + px(PaneContentPad)
 	// 状态徽标
 	drawMiniBadge(dc, p, c, box(bx, tb.Top+px(11), px(120), px(22)), sshSessionLabel(sess), sshStatusColor(c, sess.status))
 	bx += px(132)
@@ -382,7 +382,7 @@ func (d *nativeWindow) paintTerminal(dc uintptr, r wapi.RECT, sess *sshSession) 
 	}
 	font := d.sshTerminalFont()
 	d.app.ssh.termCaret = wapi.RECT{}
-	p.fillRect(dc, r, c.Workspace)
+	p.fillRect(dc, r, c.WorkspaceSurface)
 	// 未连接 / 已断开：统一展示引导卡片（可点击「重新连接」），避免空白画布。
 	// 同时仍把整块正文登记为终端焦点命中（未连接时也可点击聚焦/发起连接）。
 	if sess.status != sshConnected {

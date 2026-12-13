@@ -48,37 +48,38 @@ const (
 
 // colorToken 是一组语义颜色。字段命名与 ui-design-spec 颜色令牌一一对应。
 type colorToken struct {
-	Workspace     uint32 // 平铺主工作区
-	Sidebar       uint32 // 对象、集合和主机浏览器
-	Search        uint32 // 搜索外壳和原生 EDIT 的共同底色
-	Canvas        uint32 // 编辑器 / 表格底色
-	Rail          uint32 // 顶栏、对象浏览器、状态栏
-	Panel         uint32 // 工具带和详情卡片
-	Raised        uint32 // 表头、次级按钮
-	Border        uint32 // 可见边界
-	Text          uint32 // 正文
-	Muted         uint32 // 辅助文字
-	Text3         uint32 // 占位符/低优先级
-	BorderStrong  uint32 // 输入框/表头底线
-	Accent        uint32 // 活动态与焦点
-	AccentHover   uint32 // 主按钮悬停
-	AccentPressed uint32 // 主按钮按下
-	AccentSoft    uint32 // 激活导航/选区浅底
-	AccentText    uint32 // 浅底上的强调文字
-	AccentOnFill  uint32 // 实心强调色上的文字/图标
-	Primary       uint32 // 主按钮底色
-	PrimaryText   uint32 // 主按钮文字
-	Selected      uint32 // 实体选中底色
-	Success       uint32 // 成功文字
-	SuccessBg     uint32 // 成功底色
-	Warning       uint32 // 生产 / 注意文字
-	WarningBg     uint32 // 生产 / 注意底色
-	Danger        uint32 // 错误文字
-	DangerBg      uint32 // 错误底色
-	Hover         uint32 // 悬停
-	Pressed       uint32 // 按下
-	DisabledText  uint32 // 禁用文字
-	DisabledBg    uint32 // 禁用底色
+	WorkspaceSurface                            uint32 // 平铺主工作区
+	EditorGutter, PaneDivider, PaneDividerHover uint32
+	SidebarSurface                              uint32 // 对象、集合和主机浏览器
+	Search                                      uint32 // 搜索外壳和原生 EDIT 的共同底色
+	Canvas                                      uint32 // 编辑器 / 表格底色
+	Rail                                        uint32 // 顶栏、对象浏览器、状态栏
+	Panel                                       uint32 // 工具带和详情卡片
+	Raised                                      uint32 // 表头、次级按钮
+	Border                                      uint32 // 可见边界
+	Text                                        uint32 // 正文
+	Muted                                       uint32 // 辅助文字
+	Text3                                       uint32 // 占位符/低优先级
+	BorderStrong                                uint32 // 输入框/表头底线
+	Accent                                      uint32 // 活动态与焦点
+	AccentHover                                 uint32 // 主按钮悬停
+	AccentPressed                               uint32 // 主按钮按下
+	AccentSoft                                  uint32 // 激活导航/选区浅底
+	AccentText                                  uint32 // 浅底上的强调文字
+	AccentOnFill                                uint32 // 实心强调色上的文字/图标
+	Primary                                     uint32 // 主按钮底色
+	PrimaryText                                 uint32 // 主按钮文字
+	Selected                                    uint32 // 实体选中底色
+	Success                                     uint32 // 成功文字
+	SuccessBg                                   uint32 // 成功底色
+	Warning                                     uint32 // 生产 / 注意文字
+	WarningBg                                   uint32 // 生产 / 注意底色
+	Danger                                      uint32 // 错误文字
+	DangerBg                                    uint32 // 错误底色
+	Hover                                       uint32 // 悬停
+	Pressed                                     uint32 // 按下
+	DisabledText                                uint32 // 禁用文字
+	DisabledBg                                  uint32 // 禁用底色
 	// SoftBorder 用于面板内部/表格行的轻分隔线，比 Border 更弱，营造参考图的浅层留白节奏。
 	SoftBorder uint32
 }
@@ -94,8 +95,9 @@ func blendColor(a, b uint32, t float64) uint32 {
 }
 
 var lightTheme = colorToken{
-	Workspace:     0xFFFFFF,
-	Sidebar:       0xF7F8FA,
+	WorkspaceSurface: 0xFFFFFF,
+	SidebarSurface:   0xF0F2F6,
+	EditorGutter:     0xFAFBFD, PaneDivider: 0xCBD2DE, PaneDividerHover: 0x4F46E5,
 	Search:        0xFFFFFF,
 	Canvas:        rgb(0xFF, 0xFF, 0xFF),
 	Rail:          rgb(0xF6, 0xF7, 0xFB),
@@ -129,8 +131,9 @@ var lightTheme = colorToken{
 }
 
 var darkTheme = colorToken{
-	Workspace:     0x161B23,
-	Sidebar:       0x11151C,
+	WorkspaceSurface: 0x161B23,
+	SidebarSurface:   0x0E121A,
+	EditorGutter:     0x1B2230, PaneDivider: 0x39465B, PaneDividerHover: 0x7C78F8,
 	Search:        0x202733,
 	Canvas:        rgb(0x10, 0x14, 0x1F),
 	Rail:          rgb(0x15, 0x1A, 0x27),

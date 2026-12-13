@@ -523,6 +523,10 @@ func (d *nativeWindow) ensurePane(s *session) error {
 	if err != nil {
 		return err
 	}
+	pane.SurfaceColors = func() (uint32, uint32) {
+		t := d.activeTheme()
+		return t.WorkspaceSurface, t.EditorGutter
+	}
 	pane.OnTabExpand = func() bool { return d.tryExpandSnippet(pane, s) }
 	applyScintillaTheme(pane.Hwnd(), d.app.theme.dark)
 	pane.ApplyTheme(d.app.theme.dark, d.dpi)
@@ -1384,11 +1388,14 @@ func (d *nativeWindow) drainPending() {
 	}
 }
 
-// editorPaneInner 返回 Scintilla 子窗口相对卡片的内缩矩形。
-//
-// 约束：左右各 12px、上 6px、下 8px；卡片圆角 10px，左右内缩大于圆角半径，
+// Scintilla 与滚动条共用此边界。整条分栏热区归父窗口，子 HWND 不遮挡绘制或截获鼠标。
 func (d *nativeWindow) editorPaneInner(l layout) wapi.RECT {
-	return l.editor
+	r := l.editor
+	if l.sidebar.Right > l.sidebar.Left {
+		hit := d.ideDividerHitRect(l.sidebar.Right, l.sidebar.Top, l.sidebar.Bottom, true)
+		r.Left = min(r.Right, max(r.Left, hit.Right))
+	}
+	return r
 }
 
 // scrollTabs 横向滚动标签区（约 160 逻辑像素），边界在绘制时统一钳位。

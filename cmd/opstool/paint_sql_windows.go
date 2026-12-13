@@ -403,7 +403,7 @@ func (d *nativeWindow) paintSessionBar(dc uintptr, l layout) {
 		chipW = 0
 	}
 	chip := box(chipRight-chipW, r.Top+(r.Bottom-r.Top-chipH)/2, chipW, chipH)
-	tabs := box(r.Left+px(10), r.Top, chip.Left-r.Left-px(20), r.Bottom-r.Top)
+	tabs := box(r.Left+px(PaneContentPad), r.Top, chip.Left-r.Left-px(2*PaneContentPad), r.Bottom-r.Top)
 	d.paintSQLSessionTabs(dc, tabs)
 
 	// 连接状态芯片（只读展示；紧凑布局下收起）。
@@ -684,7 +684,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	running := st == statusRunning || st == statusConnecting || st == statusCanceling
 	btnH := px(26)
 	btnY := r.Top + (r.Bottom-r.Top-btnH)/2
-	x := r.Left + px(10)
+	x := r.Left + px(PaneContentPad)
 
 	// 1. 核心执行组：▶ 执行 + ■ 停止（最左侧）。
 	runLabel := "执行"
@@ -741,8 +741,11 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		x = rr.Right + px(4)
 		return rr
 	}
-	iconBtn := func(tip, actionKind string, draw func(uintptr, wapi.RECT, uint32)) wapi.RECT {
+	iconBtn := func(tip, actionKind, label string, draw func(uintptr, wapi.RECT, uint32)) wapi.RECT {
 		size := px(26)
+		if label != "" {
+			size = max(size, textWidth(dc, p.status, label)+px(8))
+		}
 		rr := box(x, btnY+px(1), size, btnH-px(2))
 		fg := pal.Text2
 		if d.hoverIn(rr) {
@@ -751,7 +754,11 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 			aaStrokeRoundRect(dc, p, rr, px(6), pal.Border, 1)
 		}
 		iconR := box(rr.Left+px(6), rr.Top+px(6), px(14), px(14))
-		draw(dc, iconR, fg)
+		if draw != nil {
+			draw(dc, iconR, fg)
+		} else {
+			p.textCenter(dc, rr, p.status, fg, label)
+		}
 		d.hits.addFocus(rr, act(actionKind, "", 0), tip)
 		x = rr.Right + px(4)
 		return rr
@@ -775,14 +782,12 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		x += px(1) + px(10)
 	}
 	// 高频编辑工具：注释与大小写循环紧邻执行/停止组。
-	iconBtn("切换行注释 (Ctrl+/)", "toggle-comment", func(dc uintptr, rr wapi.RECT, fg uint32) {
+	iconBtn("切换行注释 (Ctrl+/)", "toggle-comment", "", func(dc uintptr, rr wapi.RECT, fg uint32) {
 		aaLine(dc, rr.Left, rr.Top+px(4), rr.Right, rr.Top+px(4), fg, 1.2)
 		aaLine(dc, rr.Left, rr.Top+px(8), rr.Right-px(4), rr.Top+px(8), fg, 1.2)
 		aaLine(dc, rr.Left+px(4), rr.Bottom-px(3), rr.Left+px(9), rr.Bottom-px(3), fg, 1.2)
 	})
-	iconBtn("切换大小写 (Ctrl+Shift+U)", "cycle-case", func(dc uintptr, rr wapi.RECT, fg uint32) {
-		p.textCenter(dc, rr, p.status, fg, "Aa")
-	})
+	iconBtn("切换大小写 (Ctrl+Shift+U)", "cycle-case", "Aa", nil)
 	sep()
 	// 2. 编辑与分析。
 	formatR := ghost("格式化", true, false, func(dc uintptr, rr wapi.RECT, fg uint32) {
@@ -984,7 +989,11 @@ func drawStopGlyph(dc uintptr, p nativePainter, r wapi.RECT, color uint32) {
 func (d *nativeWindow) paintEditorFrame(dc uintptr, l layout) {
 	p, c := d.painter, d.painter.col()
 	r := l.editor
-	p.fillRect(dc, r, c.Canvas)
+	p.fillRect(dc, r, c.WorkspaceSurface)
+	r.Right = d.editorPaneInner(l).Left
+	if r.Right > r.Left {
+		p.fillRect(dc, r, c.EditorGutter)
+	}
 }
 
 // paintFindBar 在编辑器右上角绘制浮动查找条：输入、命中计数、Aa、上下、关闭。
@@ -1115,7 +1124,7 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	const padX, gapX = 11, 4
 	tabH26 := px(26)
 	tabTop := r.Top + (tabH-tabH26)/2
-	x := r.Left + px(12)
+	x := r.Left + px(PaneContentPad)
 	tabsRight := x
 	for i, name := range tabs {
 		textW := textWidth(dc, p.bodyStrong, name)

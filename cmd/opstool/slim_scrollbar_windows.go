@@ -73,10 +73,7 @@ func ensureSlimClass(instance uintptr) bool {
 }
 
 func (d *nativeWindow) editorBgColor() uint32 {
-	if d != nil && d.app != nil && d.app.theme.dark {
-		return themeDarkScrollbarSurface
-	}
-	return themeWhite
+	return d.activeTheme().WorkspaceSurface
 }
 
 func (d *nativeWindow) ensureSlimScrollbars(pane *editor.Pane) *slimScrollPair {

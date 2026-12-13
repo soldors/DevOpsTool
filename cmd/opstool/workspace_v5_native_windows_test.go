@@ -40,6 +40,7 @@ func TestV5PaneFillsBorderlessEditor(t *testing.T) {
 		editor := d.layout.editor
 		track := d.px(10)
 		want := editor
+		want.Left = d.layout.sidebar.Right + d.px(4) + 1 // reserve the complete resize hit area
 		want.Right -= track
 		want.Bottom -= track
 		if pane != want {
@@ -165,7 +166,7 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 			d.live = &liveWorkbench{ctx: context.Background(), assets: store, catalog: catalog}
 			defer d.painter.release()
 			s.status = statusDone
-			pal := d.ws()
+			pal := d.activeTheme()
 			client := box(0, 0, d.px(1060), d.px(720))
 			surface, pixels, ok := newIconBitmap(0, client.Right)
 			if !ok {
@@ -209,24 +210,24 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 						dpi, dark, phase, ec, rc, explorerColor, resultColor)
 				}
 			}
-			border := d.activeTheme().Border
+			border := pal.PaneDivider
 			check("idle", border, border)
 			for _, point := range []wapi.POINT{{X: ex, Y: ey}, {X: rx, Y: ry}} {
 				d.windowHover.move(0, point.X, point.Y)
 				paint()
 				if point.X == ex {
-					check("explorer hover", pal.Accent, border)
+					check("explorer hover", pal.PaneDividerHover, border)
 				} else {
-					check("result hover", border, pal.Accent)
+					check("result hover", border, pal.PaneDividerHover)
 				}
 			}
 			d.windowHover.move(0, 1, 1)
 			d.explorerDragging = true
 			paint()
-			check("explorer drag off handle", pal.Accent, border)
+			check("explorer drag off handle", pal.PaneDividerHover, border)
 			d.explorerDragging, d.dragSplit = false, true
 			paint()
-			check("result drag off handle", border, pal.Accent)
+			check("result drag off handle", border, pal.PaneDividerHover)
 			d.endSplitDrag()
 			paint()
 			check("released", border, border)
@@ -238,7 +239,7 @@ func TestSQLSplittersShareHandleFeedback(t *testing.T) {
 			d.windowHover.move(0, centerX, centerY)
 			paint()
 			hit, ok := d.hits.at(centerX, centerY)
-			if pixel(centerX, centerY) != pal.Accent || !ok || hit.action != act("explorer-resize", "", -1) {
+			if pixel(centerX, centerY) != pal.PaneDividerHover || !ok || hit.action != act("explorer-resize", "", -1) {
 				t.Fatalf("dpi=%d dark=%t: empty workspace did not center the explorer grip in its gap", dpi, dark)
 			}
 		}

@@ -196,17 +196,15 @@ func (d *nativeWindow) syncSidebarFilterEdit(kind string, show bool) {
 	}
 	field := d.sidebarFilterFieldRect(kind)
 	// 内缩到圆角外壳内，并为左侧放大镜、右侧清空 × 预留空间。
-	padL, padR := d.px(26), d.px(9)
+	padL, padR := d.px(25), d.px(5)
 	if d.sidebarFilterKeyword(kind) != "" {
 		padR = d.px(28)
 	}
 	inner := d.flatSingleLineRect(
 		box(field.Left+padL, field.Top, max(0, field.Right-field.Left-padL-padR), field.Bottom-field.Top),
 		flatEditUI, 0)
-	if kind == sidebarFilterSSH {
-		// flatSingleLineRect adds form padding. The search icon already provides it.
-		inner.Left, inner.Right = field.Left+padL, field.Right-padR
-	}
+	// 搜索图标已提供水平留白，不能再叠加表单内边距。
+	inner.Left, inner.Right = field.Left+padL, field.Right-padR
 	if inner.Right <= inner.Left || inner.Bottom <= inner.Top {
 		showWindowNative.Call(h, 0)
 		return
@@ -314,12 +312,8 @@ func (d *nativeWindow) paintSidebarFilterCue(dc, edit uintptr, kind string) {
 	if !wapi.GetClientRect(edit, &client) {
 		return
 	}
-	ink := d.painter.col().Text3
-	if kind == sidebarFilterSSH {
-		pal := d.v4Panel()
-		d.painter.fillRect(dc, client, d.ideSearchFill())
-		ink = pal.Text3
-	}
+	d.painter.fillRect(dc, client, d.ideSearchFill())
+	ink := d.v4Panel().Text3
 	client.Left += d.px(2)
 	client.Right -= d.px(2)
 	d.painter.textLeft(dc, client, flatEditBoundFont(edit), ink, d.sidebarFilterCue(kind))
@@ -357,7 +351,7 @@ func sidebarFilterEditSubclass(hwnd, msg, wParam, lParam, id, ref uintptr) uintp
 				d.invalidate()
 			}
 		case uintptr(wapi.WM_PAINT), 0x0318: // WM_PRINTCLIENT uses the caller's DC.
-			if kind == sidebarFilterSSH && msg == 0x0318 && wParam != 0 {
+			if msg == 0x0318 && wParam != 0 {
 				if wapi.GetWindowTextLengthW(hwnd) == 0 {
 					d.paintSidebarFilterCue(wParam, hwnd, kind)
 					return 0

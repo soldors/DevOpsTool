@@ -51,7 +51,7 @@ func TestSQLEditorShot(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d, _, pane := completionTestWindow(t)
-			d.app = newWorkbenchState()
+			d.explorerV4 = true
 			d.app.theme = newTheme(tc.dark)
 			d.dpi = tc.dpi
 			d.painter = newNativePainter(tc.dpi, d.app.theme)
@@ -76,8 +76,9 @@ func TestSQLEditorShot(t *testing.T) {
 			defer frame.release()
 			d.paintFrame(frame.dc, l.client, false)
 
-			x, y := l.editor.Left+d.px(12), l.editor.Top+d.px(6)
-			textW, textH := l.editor.Right-d.px(12)-x, l.editor.Bottom-d.px(8)-y
+			inner := d.editorPaneInner(l)
+			x, y := inner.Left, inner.Top
+			textW, textH := inner.Right-x, inner.Bottom-y
 			pane.Resize(x, y, textW, textH)
 			pane.SetFirstVisibleLine(0)
 			editorEdge := max(textW, textH)
@@ -106,7 +107,7 @@ func TestSQLEditorShot(t *testing.T) {
 			}
 			bitBlt.Call(frame.dc, uintptr(x), uintptr(y), uintptr(textW), uintptr(textH), child.dc, 0, 0, 0x00CC0020)
 			flushIconGDI.Call()
-			region := wapi.RECT{Left: l.editor.Left, Top: l.toolbar.Top, Right: l.editor.Right, Bottom: l.editor.Bottom}
+			region := l.client
 			img := image.NewRGBA(image.Rect(0, 0, int(region.Right-region.Left), int(region.Bottom-region.Top)))
 			for row := 0; row < img.Bounds().Dy(); row++ {
 				for col := 0; col < img.Bounds().Dx(); col++ {
@@ -155,7 +156,7 @@ func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
 	}
 	assertPaint("light", 0xffffff)
 	d.ApplyThemeAtomic(ThemeDark)
-	assertPaint("switched to dark", 0x12171e)
+	assertPaint("switched to dark", darkTheme.WorkspaceSurface)
 	if start, end := pane.Selection(); pane.GetText() != sql || start != 7 || end != 9 {
 		t.Fatal("theme change altered the document or selection")
 	}
@@ -166,7 +167,7 @@ func TestSQLEditorThemeRendersNativeBackground(t *testing.T) {
 	}
 	pane = d.panes[tab.id]
 	pane.SetText("")
-	assertPaint("empty pane created in dark mode", 0x12171e)
+	assertPaint("empty pane created in dark mode", darkTheme.WorkspaceSurface)
 	d.ApplyThemeAtomic(ThemeLight)
 	assertPaint("switched back to light", 0xffffff)
 }

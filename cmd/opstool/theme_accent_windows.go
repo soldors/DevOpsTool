@@ -30,6 +30,7 @@ func accentScaleFor(dark bool, accent AccentMode) accentScale {
 
 func applyAccentScale(t colorToken, dark bool, accent AccentMode) colorToken {
 	s := accentScaleFor(dark, accent)
+	t.PaneDividerHover = s.accent
 	t.Accent, t.AccentHover, t.AccentPressed = s.accent, s.hover, s.pressed
 	t.AccentSoft, t.AccentText, t.AccentOnFill = s.soft, s.text, rgb(0xFF, 0xFF, 0xFF)
 	t.Primary, t.PrimaryText, t.Selected = s.accent, t.AccentOnFill, s.soft
