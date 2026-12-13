@@ -19,7 +19,7 @@ const explorerPageSize = 50
 // 最小 200 逻辑像素，最大 min(420 逻辑像素, 客户区 32%)。
 // width 为逻辑像素，client 为物理像素，内部换算避免 DPI 双重缩放。
 func (d *nativeWindow) clampExplorerWidth(width, client int32) int32 {
-	minLogical := int32(200)
+	minLogical := int32(SidebarCompactWidth) // 208：保证底部三页签完整不挤压
 	maxLogical := min(int32(420), int32(float64(client)*0.32))
 	if maxLogical < minLogical {
 		maxLogical = minLogical

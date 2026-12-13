@@ -26,7 +26,7 @@ func TestV608G351Inventory(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	d.paintAssets(0, area)
 	hits := nightHits(d)
-	for _, k := range []string{"inv-search", "inv-kind-pick", "inv-env-pick", "asset-select", "asset-detail", "asset-open", "asset-new", "asset-page"} {
+	for _, k := range []string{"inv-search", "inv-kind-pick", "asset-more", "asset-select", "asset-detail", "asset-open", "asset-new", "asset-page"} {
 		if len(hits[k]) == 0 && k != "asset-page" {
 			t.Fatalf("Missing asset %s", k)
 		}

@@ -35,6 +35,12 @@ func (d *nativeWindow) editLiveConnection(id string) {
 	if c.envProd {
 		c.tlsMode = core.TLSVerifyFull
 	}
+	// 编辑态回填已保存用户名：用户名只存在凭据里，不在资产记录中。
+	if d.live != nil && d.live.creds != nil && rec.CredentialRef != "" {
+		if secrets, err := d.live.creds.Resolve(context.Background(), rec.CredentialRef); err == nil {
+			c.username = secrets["username"]
+		}
+	}
 	d.showConnDialog(c)
 }
 
@@ -66,8 +72,12 @@ func (c *connDialogState) connectionInput() (assets.Record, core.Secrets, error)
 		return assets.Record{}, nil, err
 	}
 	username := strings.TrimSpace(c.username)
-	if c.ref != "" && username == "" && c.password == "" {
-		return rec, nil, nil
+	// 编辑态：用户名可单独更新；密码留空则沿用已存密码（不要求重填）。
+	if c.ref != "" && c.password == "" {
+		if username == "" {
+			return rec, nil, nil // 全空：完全沿用既有凭据
+		}
+		return rec, core.Secrets{"username": username}, nil
 	}
 	if username == "" || c.password == "" {
 		return assets.Record{}, nil, fmt.Errorf("请填写用户名和密码")

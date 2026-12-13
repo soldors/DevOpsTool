@@ -1877,34 +1877,24 @@ func (d *nativeWindow) dispatch(a action) {
 	case "audit-copy-summary":
 		d.auditCopySummary()
 	case "asset-new":
-		// 按当前左侧分类拉起对应的新建流程（不再是永远只弹数据库连接）。
-		d.inventoryNewForKind()
+		d.assetsNewForKind()
 	case "inv-refresh":
-		d.reloadLiveAssets()
+		d.refreshAssetsFromModules()
 		d.setToast("资产已刷新")
 		d.invalidate()
-	case "asset-edit":
-		d.inventoryEdit(a.a)
-	case "asset-open":
-		if e, ok := d.inventoryEntryForID(a.a); ok {
-			d.inventoryOpen(e)
-		}
-	case "asset-more":
-		if e, ok := d.inventoryEntryForID(a.a); ok {
-			d.openInventoryMenu(e)
-		}
-	case "asset-delete":
-		if e, ok := d.inventoryEntryForID(a.a); ok {
-			d.inventoryDelete(e)
-		}
 	case "asset-detail":
-		d.inventoryEdit(a.a)
+		d.assetsEdit(a.a)
 	case "asset-detail-close":
 		d.app.inventory.detailsOpen = false
 		d.invalidate()
+	case "asset-open":
+		d.assetsOpen(a.a)
+	case "asset-more":
+		d.assetsMenu(a.a)
+	case "asset-delete":
+		d.assetsDeleteByID(a.a)
 	case "asset-select":
-		d.app.inventory.selID = d.inventoryEntryID(a.a)
-		d.app.assetSelection = d.inventoryEntryID(a.a)
+		d.app.assetSelection = a.a
 		d.invalidate()
 	case "trace-threshold":
 		d.cycleTraceThreshold()
@@ -2405,6 +2395,10 @@ func (d *nativeWindow) switchModule(m module) {
 	}
 	d.app.module = m
 	// 进入追踪模块：切换到新工作台（首次进入启用并载入快照列表）。
+	if m == moduleAssets {
+		// 进入资产页即按三大类真实数据重建列表与计数（杜绝缓存过期 / 显示 0）。
+		d.refreshAssetsFromModules()
+	}
 	if m == moduleTrace {
 		d.enterTracer()
 	}

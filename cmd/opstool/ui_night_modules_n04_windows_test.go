@@ -59,7 +59,7 @@ func TestN04G141ActionMatrixCoverage(t *testing.T) {
 		moduleSSH:    {"ssh-host", "ssh-toggle", "ssh-term-focus", "ssh-host-new"},
 		moduleTrace:  {"trace-search", "trace-threshold", "trace-row"},
 		moduleAudit:  {"audit-search", "audit-module", "histrow"},
-		moduleAssets: {"inv-search", "asset-select", "asset-detail", "asset-open", "asset-new", "inv-kind-pick", "inv-env-pick"},
+		moduleAssets: {"inv-search", "asset-select", "asset-detail", "asset-open", "asset-new", "inv-kind-pick"},
 	}
 	for mod, kinds := range need {
 		for _, k := range kinds {
@@ -828,5 +828,3 @@ func TestN04G167DarkThemePaintMatrix(t *testing.T) {
 		}
 	}
 }
-
-

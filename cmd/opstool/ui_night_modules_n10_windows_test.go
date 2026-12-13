@@ -238,11 +238,11 @@ func TestN10G249AssetPickWiringStatus(t *testing.T) {
 	area := v5WorkArea(1000, 720)
 	d.hits.reset()
 	d.paintAssets(0, area)
-	if len(nightHits(d)["inv-kind-pick"]) != 4 || len(nightHits(d)["inv-env-pick"]) != 3 {
+	if len(nightHits(d)["inv-kind-pick"]) != 4 || len(nightHits(d)["inv-env-pick"]) != 0 {
 		t.Fatal("分类/环境行命中缺失")
 	}
 	d.dispatch(act2("inv-kind-pick", "sql", ""))
-	d.dispatch(act2("inv-env-pick", "prod", ""))
+	// 环境分组已移除。
 	if d.app.inventory.kind == "sql" || d.app.inventory.env == "prod" {
 		t.Log("G249：dispatch 已接线（Codex 已合并），分类/环境行点击生效")
 		return
@@ -331,5 +331,3 @@ func TestN10G254OwnershipAndActions(t *testing.T) {
 		t.Fatal("本方常量异常")
 	}
 }
-
-

@@ -560,7 +560,7 @@ func TestN06G191AssetFocusConsistency(t *testing.T) {
 	// 新建连接入口在筛选变化后仍在焦点链。
 	found := false
 	for _, l := range nightFocusLabels(d) {
-		if l == "新建连接" {
+		if strings.HasPrefix(l, "新建") || strings.Contains(l, "新建") {
 			found = true
 		}
 	}

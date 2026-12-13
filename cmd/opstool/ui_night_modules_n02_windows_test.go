@@ -607,8 +607,8 @@ func TestN02G131AssetFilterActionsUnwired(t *testing.T) {
 	d.hits.reset()
 	d.paintAssets(0, area)
 	hits := nightHits(d)
-	if len(hits["inv-kind-pick"]) != 4 || len(hits["inv-env-pick"]) != 3 {
-		t.Fatalf("分类/环境行命中 %d/%d ≠ 4/3", len(hits["inv-kind-pick"]), len(hits["inv-env-pick"]))
+	if len(hits["inv-kind-pick"]) != 4 || len(hits["inv-env-pick"]) != 0 {
+		t.Fatalf("分类行命中 %d/%d ≠ 4/0（环境分组已移除）", len(hits["inv-kind-pick"]), len(hits["inv-env-pick"]))
 	}
 	labels := strings.Join(hits["inv-kind-pick"], ",")
 	if !strings.Contains(labels, "数据库") || !strings.Contains(labels, "API 集合") {
@@ -616,7 +616,7 @@ func TestN02G131AssetFilterActionsUnwired(t *testing.T) {
 	}
 	// 复现未接线效果：dispatch 后状态不变（Codex 接线后此处自动变为生效）。
 	d.dispatch(act2("inv-kind-pick", "sql", ""))
-	d.dispatch(act2("inv-env-pick", "prod", ""))
+	// 环境分组已移除：不再有 inv-env-pick 动作。
 	if d.app.inventory.kind != "all" || d.app.inventory.env != "all" {
 		t.Log("inv-kind-pick/inv-env-pick 已被 dispatch 接线（Codex 已合并）")
 	}

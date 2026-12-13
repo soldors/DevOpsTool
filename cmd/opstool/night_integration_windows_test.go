@@ -74,7 +74,7 @@ func TestReviewAssetCategoryDispatch(t *testing.T) {
 		d.app.module = moduleAssets
 		d.paintFrame(dc, box(0, 0, 1000, 720), false)
 		for _, change := range []struct{ kind, arg string }{
-			{"inv-kind-pick", "sql"}, {"inv-env-pick", "prod"},
+			{"inv-kind-pick", "sql"},
 		} {
 			r, found := reviewHit(d, change.kind, change.arg, -1)
 			if !found {
@@ -84,8 +84,9 @@ func TestReviewAssetCategoryDispatch(t *testing.T) {
 			hit, _ := reviewHitCenter(d, r.rect)
 			d.dispatch(hit.action)
 		}
-		if d.app.inventory.kind != "sql" || d.app.inventory.env != "prod" {
-			t.Errorf("categories remained %q / %q", d.app.inventory.kind, d.app.inventory.env)
+		// 环境分组已按需求移除：只校验分类切换。
+		if d.app.inventory.kind != "sql" {
+			t.Errorf("category remained %q", d.app.inventory.kind)
 		}
 	})
 }
