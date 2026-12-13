@@ -465,7 +465,7 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	if len(sessions) == 0 || r.Right <= r.Left {
 		return
 	}
-	tabH := px(31)
+	tabH := px(WorkspaceTabHeight)
 	gap := px(2)
 	widths := make([]int32, len(sessions))
 	var total int32
@@ -552,18 +552,10 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 	}
 	x := view.Left - d.tabScroll
 	for i, sess := range sessions {
-		tab := box(x, view.Bottom-tabH, widths[i], tabH)
+		tab := d.workspaceTabRect(view, x, widths[i])
 		if tab.Right > view.Left && tab.Left < view.Right {
 			active := i == d.app.active
-			if active {
-				aaFillRoundRect(dc, p, tab, px(7), pal.Surface)
-				aaLine(dc, tab.Left, tab.Top+1, tab.Right, tab.Top+1, pal.Border, 1)
-				aaLine(dc, tab.Left, tab.Top+1, tab.Left, tab.Bottom, pal.Border, 1)
-				aaLine(dc, tab.Right-1, tab.Top+1, tab.Right-1, tab.Bottom, pal.Border, 1)
-				aaFillRoundRect(dc, p, box(tab.Left+px(8), tab.Top+1, tab.Right-tab.Left-px(16), px(2)), px(1), pal.Accent)
-			} else if d.hoverIn(tab) {
-				aaFillRoundRect(dc, p, box(tab.Left, tab.Top+px(3), tab.Right-tab.Left, tabH-px(3)), px(6), pal.Surface3)
-			}
+			font, tc := d.paintWorkspaceTab(dc, tab, active)
 			dot := box(tab.Left+px(11), tab.Top+(tabH-px(6))/2, px(6), px(6))
 			dotColor := pal.BorderStrong
 			dotR := px(2)
@@ -574,11 +566,6 @@ func (d *nativeWindow) paintSQLSessionTabs(dc uintptr, r wapi.RECT) {
 			aaCircleFill(dc, dot.Left+px(3), dot.Top+px(3), dotR, dotColor)
 			nameX := dot.Right + px(7)
 			closeR := box(tab.Right-px(20), tab.Top+(tabH-px(18))/2, px(18), px(18))
-			tc := pal.Text2
-			font := p.body
-			if active {
-				tc, font = pal.Text, p.bodyStrong
-			}
 			d.v4TextLeft(dc, box(nameX, tab.Top, closeR.Left-nameX-px(4), tabH), font, tc, sess.name)
 			closeHover := d.hoverIn(closeR)
 			dirty := d.sessionDirty(sess)

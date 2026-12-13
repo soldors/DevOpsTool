@@ -28,12 +28,13 @@ func TestG92HostListAnchors(t *testing.T) {
 	}
 }
 
-// G93 · 会话标签：tabH 38、标签宽 ≥120、状态点与关闭区、状态标签可区分。
+// G93 · 会话标签：标签宽 ≥120、状态点与关闭区、状态标签可区分。
 func TestG93SessionTabAnchors(t *testing.T) {
 	d := makeAnchorWindow()
 	c := d.painter.col()
-	// tabH = 38（paintSSHMain 内部 px(38)）。
-	tabH := 38
+	if sessionBarHeight != 40 {
+		t.Fatal("unexpected session bar height")
+	}
 	// 标签最小宽 120（textWidth+56 与 120 取大）。
 	if 120 < 56 {
 		t.Fatal("标签最小宽异常")
@@ -70,7 +71,6 @@ func TestG93SessionTabAnchors(t *testing.T) {
 	// 长标签：宽度随文本增长（textWidth+56），关闭区仍在右侧。
 	sess := sshTestSession(sshConnected, "非常长的会话标题-production-host-22")
 	_ = sess
-	_ = tabH
 }
 
 // G94 · 终端：行距 22、工具条 44、状态徽标宽 120、输入区空间 ≥40。

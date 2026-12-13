@@ -10,7 +10,7 @@ package main
 const (
 	// 布局阈值
 	topBarHeight       = 52 // 顶栏高（原型 .titlebar：52 逻辑像素）
-	sessionBarHeight   = 40 // 查询会话栏高（含 db-chip + 执行）
+	sessionBarHeight   = 40 // SQL、API、SSH 和追踪共用工作区标签栏高度
 	statusBarHeight    = 28 // 底部状态栏高
 	targetBarMinH      = 0  // v5 合并入会话条，不再单独目标条
 	toolbarHeight      = 48 // 共享工具带基准高（其他模块沿用；不改动以保持公共契约）

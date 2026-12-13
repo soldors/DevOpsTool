@@ -63,6 +63,8 @@
 
 ## 5. 控件与交互
 
+- SQL、API、SSH、追踪的工作区标签栏高 40，标签高 31，贴底。激活项使用加粗正文、顶部 2px 强调条（左右内缩 8px），由 paintWorkspaceTab 统一绘制。模块导航和内容子页签保留原有样式。
+
 - 底部三页签共用一个分段胶囊。次级工具按钮常态无框、无单独填色，悬停呈现圆角浅底。
 - 弹窗复用 `ModalDialogFrame`，使用固定高度或锁定顶缘。确认框默认焦点在取消，关闭后焦点回到发起控件。禁止原生 `MessageBoxW`。
 - 单行输入使用 `createFlatEdit` 与 `layoutFlatSingleLineEdit`。单行控件无 `ES_MULTILINE`，Tab 用于切换焦点，字符消息产生的 Tab 由子类吞掉。空文本占位词在 EDIT 子类 `WM_PAINT` 和 `WM_PRINTCLIENT` 中按主题绘制。

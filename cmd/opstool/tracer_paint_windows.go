@@ -17,7 +17,7 @@ const (
 	tracerHeaderH    = 40
 	tracerSearchH    = 30
 	tracerPillH      = 24
-	tracerTabbarH    = 36
+	tracerTabbarH    = sessionBarHeight
 	tracerToolbarH   = 44
 	tracerRowH       = 28
 	tracerStatusH    = 28
@@ -331,17 +331,13 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 		if count > 0 {
 			label += " (" + tracerCountShort(count) + ")"
 		}
-		tw := px(30) + textWidth(dc, p.body, label) + px(44)
-		tr := box(x, tabs.Top+px(6), tw, tabs.Bottom-tabs.Top-px(12))
+		tw := px(30) + textWidth(dc, p.bodyStrong, label) + px(44)
+		tr := d.workspaceTabRect(tabs, x, tw)
 		if tr.Right > tabs.Right-px(10) {
 			break
 		}
 		active := i == s.active
-		if active {
-			aaFillRoundRect(dc, p, tr, px(6), pal.AccentSoft)
-		} else if d.hoverIn(tr) {
-			aaFillRoundRect(dc, p, tr, px(6), d.painter.col().Hover)
-		}
+		font, tc := d.paintWorkspaceTab(dc, tr, active)
 		dot := d.painter.col().Muted
 		switch sess.status {
 		case tracerRecording:
@@ -363,13 +359,9 @@ func (d *nativeWindow) paintTracerTabs(dc uintptr, tabs wapi.RECT) {
 			lbl = label
 		}
 		p.textCenter(dc, badge, p.badge, pal.AccentOnFill, sess.engine.Badge())
-		tc := pal.Text2
-		if active {
-			tc = pal.Text
-		}
 		textLeft := badge.Right + px(6)
 		textW := tr.Right - px(26) - textLeft
-		p.textLeft(dc, box(textLeft, tr.Top, textW, tr.Bottom-tr.Top), p.body, tc, lbl)
+		p.textLeft(dc, box(textLeft, tr.Top, textW, tr.Bottom-tr.Top), font, tc, lbl)
 		// 先登记切换区，再登记 ×（× 命中优先，绝不被标签吞掉）。
 		d.hits.addFocus(tr, act("tracer-tab", "", i), sess.connName)
 		cl := box(tr.Right-px(22), tr.Top+(tr.Bottom-tr.Top-px(14))/2, px(14), px(14))

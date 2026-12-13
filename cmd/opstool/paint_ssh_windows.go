@@ -122,7 +122,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 		return
 	}
 	// 会话标签栏 + 明确的「新建主机」动作。
-	tabH := px(38)
+	tabH := px(sessionBarHeight)
 	p.fillRect(dc, box(r.Left, r.Top, r.Right-r.Left, tabH), pal.Surface2)
 	p.hLine(dc, r.Left, r.Top+tabH-1, r.Right-r.Left, pal.Border)
 	newW := px(104)
@@ -134,7 +134,7 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 	// 先按「不溢出」估算所需宽度：只有确实放不下才启用 < > ▾ 溢出控件。
 	const tabGap = 4
 	tabW := func(title string) int32 {
-		w := textWidth(dc, p.body, title) + px(56)
+		w := textWidth(dc, p.bodyStrong, title) + px(56)
 		if w < px(120) {
 			w = px(120)
 		}
@@ -176,20 +176,11 @@ func (d *nativeWindow) paintSSHMain(dc uintptr, r wapi.RECT) {
 			break // 严格不越过可视区右缘（更不允许画到 > 右侧）
 		}
 		drawn++
-		tr := box(tx, r.Top+px(5), w, tabH-px(8))
-		if i == s.active {
-			p.roundRect(dc, tr, px(radiusControl), c.Canvas)
-			p.hLine(dc, tr.Left+px(8), tr.Bottom-1, tr.Right-tr.Left-px(16), c.Accent)
-		} else if d.hoverIn(tr) {
-			p.roundRect(dc, tr, px(radiusControl), c.Hover)
-		}
+		tr := d.workspaceTabRect(box(r.Left, r.Top, r.Right-r.Left, tabH), tx, w)
+		font, tc := d.paintWorkspaceTab(dc, tr, i == s.active)
 		dotColor := sshStatusColor(c, sess.status)
 		p.dot(dc, tr.Left+px(14), (tr.Top+tr.Bottom)/2, px(3), dotColor)
-		tc := c.Text
-		if i != s.active {
-			tc = c.Muted
-		}
-		p.textLeft(dc, box(tr.Left+px(24), tr.Top, w-px(46), tr.Bottom-tr.Top), p.body, tc, sess.title)
+		p.textLeft(dc, box(tr.Left+px(24), tr.Top, w-px(46), tr.Bottom-tr.Top), font, tc, sess.title)
 		// 先登记标签切换区，关闭 × 随后登记 —— 后登记者优先命中，
 		// 保证 × 的命中优先级严格高于外层标签（此前 × 被标签吞掉无法关闭）。
 		d.hits.addFocus(tr, act("ssh-sess", "", i), sess.title)

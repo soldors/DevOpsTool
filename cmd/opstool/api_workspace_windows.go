@@ -434,7 +434,7 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	tabsRight := envR.Left - px(8)
 	// 标签溢出检测：先按每标签固定宽度测量，判断是否需要右侧 < > ▾ 溢出控件。
 	tabW := func(i int) int32 {
-		return min(px(170), max(px(78), textWidth(dc, p.body, d.apiTabTitle(a.openTabs[i]))+px(42)))
+		return min(px(170), max(px(78), textWidth(dc, p.bodyStrong, d.apiTabTitle(a.openTabs[i]))+px(42)))
 	}
 	totalW := int32(0)
 	for i := range a.openTabs {
@@ -482,18 +482,9 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 		if x+tw > tabRegionRight {
 			break
 		}
-		tr := box(x, r.Top+px(5), tw, r.Bottom-r.Top-px(10))
+		tr := d.workspaceTabRect(r, x, tw)
 		active := i == a.activeTabIndex
-		if active {
-			p.roundRect(dc, tr, px(6), pal.Surface)
-			p.hLine(dc, tr.Left+px(8), tr.Bottom-px(1), tr.Right-tr.Left-px(16), pal.Accent)
-		} else if d.hoverIn(tr) {
-			p.roundRect(dc, tr, px(6), pal.Surface3)
-		}
-		ink := pal.Text2
-		if active {
-			ink = pal.Text
-		}
+		font, ink := d.paintWorkspaceTab(dc, tr, active)
 		textLeft := tr.Left + px(9)
 		if dirty {
 			// 未保存圆点 •：置于标签标题左侧，与「有未保存修改」的保存按钮高亮联动。
@@ -501,9 +492,9 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 			aaCircleFill(dc, dotX, (tr.Top+tr.Bottom)/2, px(2), c.Warning)
 			textLeft = dotX + px(6)
 		}
-		d.v4TextLeft(dc, box(textLeft, tr.Top, max(0, tr.Right-textLeft-px(22)), tr.Bottom-tr.Top), p.body, ink, title)
+		d.v4TextLeft(dc, box(textLeft, tr.Top, max(0, tr.Right-textLeft-px(22)), tr.Bottom-tr.Top), font, ink, title)
 		d.hits.addFocus(tr, act("api-request-tab", "", i), title)
-		closeR := box(tr.Right-px(22), tr.Top+px(4), px(20), px(20))
+		closeR := box(tr.Right-px(22), tr.Top+(tr.Bottom-tr.Top-px(20))/2, px(20), px(20))
 		if active || d.hoverIn(tr) {
 			p.textCenter(dc, closeR, p.status, pal.Text3, "×")
 			d.hits.addFocus(closeR, act("api-request-tab-close", "", i), "关闭 "+title)

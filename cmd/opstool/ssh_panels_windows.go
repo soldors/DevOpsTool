@@ -65,7 +65,7 @@ func (d *nativeWindow) sshSftpWidthFromCursor(x int32) int32 {
 
 // sshTerminalBody is the section below the SSH tabs and toolbar.
 func (d *nativeWindow) sshTerminalBody(main wapi.RECT) wapi.RECT {
-	top := main.Top + d.px(38) + d.px(44)
+	top := main.Top + d.px(sessionBarHeight) + d.px(44)
 	return box(main.Left, top, main.Right-main.Left, main.Bottom-top)
 }
 
