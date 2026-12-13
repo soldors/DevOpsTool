@@ -2126,7 +2126,12 @@ func (d *nativeWindow) dispatch(a action) {
 		// 单击集合仅选中，不展开、不打开请求。
 		d.selectEmptyAPICollection(a.n)
 	case "api-req":
+		// 单击仅选中高亮（对齐 SQL/SSH），不打开新标签；双击走 api-req-open。
+		d.selectAPIRequestOnly(a.a, a.b)
+	case "api-req-open":
 		d.selectAPIRequest(a.a, a.b)
+	case "api-req-more":
+		d.openAPIRequestMoreMenu(a.a, a.b)
 	case "api-coll-new":
 		d.addAPICollection()
 	case "api-batch-start":
@@ -2404,9 +2409,14 @@ func (d *nativeWindow) switchModule(m module) {
 		d.sshTermFocusViewport(d.app.ssh.activeSession())
 	}
 	if m == moduleAPI {
-		// 进入 API 模块：保证有默认标签（若已选中请求则同步为真实标签）。
+		// 进入 API 模块：不再强制预开默认标签（杜绝幽灵「请求 1」），
+		// 0 标签时由 paintAPIEmpty 呈现空态欢迎页；已有标签仅做索引归位。
 		d.textTargetKind = ""
-		d.apiEnsureDefaultTab()
+		if n := len(d.app.api.openTabs); n > 0 {
+			if d.app.api.activeTabIndex < 0 || d.app.api.activeTabIndex >= n {
+				d.app.api.activeTabIndex = 0
+			}
+		}
 	}
 	if m == moduleSQL {
 		if p, ok := d.panes[d.sessionID()]; ok {

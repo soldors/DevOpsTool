@@ -556,3 +556,20 @@ func (d *nativeWindow) apiHandleTreeKey(vk uintptr) bool {
 	d.handleAPIContextChoice(action)
 	return true
 }
+
+// openAPIRequestMoreMenu 由请求行的 ··· 按钮触发：选中该请求并弹出同一分组菜单。
+func (d *nativeWindow) openAPIRequestMoreMenu(collID, reqID string) {
+	if d.app.module != moduleAPI || d.app.api.authModal {
+		return
+	}
+	d.selectAPIRequestOnly(collID, reqID)
+	d.apiCtxColl, d.apiCtxReq, d.apiCtxBlank = collID, reqID, false
+	pt := wapi.POINT{X: d.windowHover.x, Y: d.windowHover.y}
+	if d.hwnd != 0 {
+		wapi.ClientToScreen(d.hwnd, &pt)
+	}
+	if pt.X == 0 && pt.Y == 0 {
+		pt = wapi.POINT{X: d.px(200), Y: d.px(200)}
+	}
+	d.openAPIObjectMenu(pt)
+}

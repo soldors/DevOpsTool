@@ -38,7 +38,11 @@ type confirmPopup struct {
 	okRect          wapi.RECT
 	noRect          wapi.RECT
 	closeRect       wapi.RECT
-	notice          *confirmNotice
+	// 可选第三按钮（如「不保存」）：非空时渲染在「取消」左侧。
+	thirdLabel string
+	thirdRect  wapi.RECT
+	onThird    func()
+	notice     *confirmNotice
 	// onOK is the action taken after a generic confirmation is accepted.
 	onOK func()
 }
@@ -565,4 +569,28 @@ func (d *nativeWindow) confirmAction(title, message, okLabel string) bool {
 		}
 	}
 	return accepted
+}
+
+// showConfirmThird 打开带第三按钮的确认框（如「保存并关闭 / 不保存 / 取消」）。
+// 第三按钮渲染在「取消」左侧，默认焦点仍在「取消」，符合删除/丢弃类操作的安全约定。
+func (d *nativeWindow) showConfirmThird(title, message, okLabel, thirdLabel string, onOK, onThird func()) {
+	d.showConfirmWith(title, message, okLabel, onOK)
+	d.confirm.thirdLabel = thirdLabel
+	d.confirm.onThird = onThird
+	if d.confirm.hwnd != 0 {
+		invalidatePopup(d.confirm.hwnd, nil)
+	} else {
+		d.invalidate()
+	}
+}
+
+// confirmThirdAccepted 执行第三按钮回调并关闭弹窗。
+func (d *nativeWindow) confirmThirdAccepted() {
+	onThird := d.confirm.onThird
+	d.confirm.thirdLabel = ""
+	d.confirm.onThird, d.confirm.thirdRect = nil, wapi.RECT{}
+	d.closeConfirm()
+	if onThird != nil {
+		onThird()
+	}
 }

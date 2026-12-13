@@ -635,6 +635,7 @@ type apiState struct {
 	authRefs          []authRefInfo // 可供选择的凭据引用元数据（不含秘密）
 	authDraftRef      string        // 录入中拟使用的引用
 	authOriginalStyle string
+	authDraftStyle    string // 弹窗内草稿认证方式（保存前不落盘）
 	authDraftUser     string
 	authDraftKey      string // 录入中的秘密（遮蔽显示，不读回控件）
 	authField         int    // 0 引用名/1 秘密值/2 用户名

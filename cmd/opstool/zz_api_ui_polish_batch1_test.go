@@ -120,7 +120,10 @@ func TestAPIUIPolishDefaultTabConsistency(t *testing.T) {
 	}
 }
 
-// TestAPIUIPolishCloseLastTabKeepsDefault 关闭最后一个标签后仍保留默认标签（对齐 SQL）。
+// TestAPIUIPolishCloseLastTabKeepsDefault 关闭最后一个标签后进入 0 标签空态页。
+//
+// 契约更新（API 模块 10 项修复）：允许关闭最后一个标签，标签数归零并呈现空态欢迎页，
+// 不再偷偷重建默认草稿标签（否则表现为「关不掉 / 旧标签弹回来」）。
 func TestAPIUIPolishCloseLastTabKeepsDefault(t *testing.T) {
 	d := apiPolishWindow(t, 96)
 	d.app.api.collections = []apiCollection{{id: "c1", name: "集合", reqs: []apiRequestSpec{
@@ -128,17 +131,19 @@ func TestAPIUIPolishCloseLastTabKeepsDefault(t *testing.T) {
 	}}}
 	d.app.api.openTabs = []apiRequestTab{{collID: "c1", reqID: "r1"}}
 	d.app.api.activeTabIndex = 0
+	// 未选中该请求 → 无脏改动，关闭不触发保存确认（脏标签的行为见新增用例）。
+	d.app.api.activeColl, d.app.api.activeReq = -1, -1
 	d.apiCloseTab(0)
-	if len(d.app.api.openTabs) != 1 {
-		t.Fatalf("关闭最后一个标签后应有默认标签，实际 %d", len(d.app.api.openTabs))
+	if len(d.app.api.openTabs) != 0 {
+		t.Fatalf("关闭最后一个标签后标签数应归零，实际 %d", len(d.app.api.openTabs))
 	}
-	if !d.app.api.openTabs[0].isDraft() {
-		t.Fatal("关闭全部后应替换为草稿默认标签")
+	if d.app.api.activeTabIndex != -1 {
+		t.Fatalf("空态时 activeTabIndex 应为 -1，实际 %d", d.app.api.activeTabIndex)
 	}
-	// 已失效请求的标签在 prune 时不丢弃草稿标签。
+	// 空态下 prune 不得重建标签。
 	d.apiPruneTabs()
-	if len(d.app.api.openTabs) != 1 || !d.app.api.openTabs[0].isDraft() {
-		t.Fatalf("prune 不应丢弃草稿标签: %+v", d.app.api.openTabs)
+	if len(d.app.api.openTabs) != 0 {
+		t.Fatalf("prune 后仍应保持 0 标签，实际 %d", len(d.app.api.openTabs))
 	}
 }
 

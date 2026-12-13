@@ -320,12 +320,12 @@ func TestV602G271EmptyPaths(t *testing.T) {
 	}
 	// 空草稿保存（demo）不崩溃。
 	d.saveAPIRequest()
-	// 无集合时 addAPIRequest 提示（本地处理器）。
+	// 无集合时 addAPIRequest：自动建默认集合并创建请求（不再阻断）。
 	a.collections = nil
 	a.activeColl, a.activeReq = -1, -1
 	d.addAPIRequest()
-	if len(a.collections) != 0 {
-		t.Fatal("无集合建请求应被拒")
+	if len(a.collections) != 1 || len(a.collections[0].reqs) != 1 {
+		t.Fatalf("无集合时应自动建默认集合与请求，实得 %+v", a.collections)
 	}
 }
 
@@ -532,4 +532,3 @@ func TestV602G284ThemeDPIDraftRetention(t *testing.T) {
 		t.Fatal("主题/DPI 切换破坏草稿或选择")
 	}
 }
-
