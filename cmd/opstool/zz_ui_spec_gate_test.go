@@ -500,6 +500,16 @@ func testUIGateHandles(t *testing.T) {
 					if d.explorerMenu.open || d.explorerMenuHwnd != 0 {
 						t.Fatal("context menu failed to close")
 					}
+				case moduleAPI:
+					d.openToolPopup("api-method", box(10, 10, 120, 30))
+					sh := d.toolPopup.shadow
+					if sh == 0 || !wapi.IsWindowVisible(sh) {
+						t.Fatal("missing native dropdown shadow")
+					}
+					d.closeToolPopup()
+					if wapi.IsWindowVisible(sh) {
+						t.Fatal("stale dropdown shadow")
+					}
 				case moduleSSH:
 					d.openSSHHostForm()
 					if !d.modal.open || d.modal.hwnd == 0 || d.modal.kind != modalSSHHost {

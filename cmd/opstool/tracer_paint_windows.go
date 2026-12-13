@@ -437,31 +437,31 @@ func (d *nativeWindow) paintTracerToolbar(dc uintptr, bar wapi.RECT) {
 	x = pill.Right + px(8)
 
 	// 开始 / 暂停 / 停止。
-	x = d.tracerToolBtn(dc, x, y, h, "▶", "开始", act("tracer-start", "", 0), sess.status != tracerRecording)
+	x = d.tracerToolBtn(dc, x, y, h, "开始", act("tracer-start", "", 0), sess.status != tracerRecording)
 	if sess.status == tracerPaused {
-		x = d.tracerToolBtn(dc, x, y, h, "⏸", "暂停", act("tracer-resume", "", 0), true)
+		x = d.tracerToolBtn(dc, x, y, h, "继续", act("tracer-resume", "", 0), true)
 	} else {
-		x = d.tracerToolBtn(dc, x, y, h, "⏸", "暂停", act("tracer-pause", "", 0), sess.status == tracerRecording)
+		x = d.tracerToolBtn(dc, x, y, h, "暂停", act("tracer-pause", "", 0), sess.status == tracerRecording)
 	}
-	x = d.tracerToolBtn(dc, x, y, h, "■", "停止", act("tracer-stop", "", 0),
+	x = d.tracerToolBtn(dc, x, y, h, "停止", act("tracer-stop", "", 0),
 		sess.status == tracerRecording || sess.status == tracerPaused)
 	// 采集模式下拉（录制中禁用）。
 	modeW := px(132)
 	modeR := box(x, y, modeW, h)
-	drawSelect(dc, p, d.painter.col(), modeR, tracer.ModeLabel(sess.engine, sess.mode)+" ▾",
+	drawSelect(dc, p, d.painter.col(), modeR, tracer.ModeLabel(sess.engine, sess.mode),
 		sess.status == tracerRecording, d.hoverIn(modeR))
 	d.hits.addFocus(modeR, act("tracer-mode", "", 0), "采集模式")
 	x = modeR.Right + px(8)
-	x = d.tracerToolBtn(dc, x, y, h, "⌫", "清屏", act("tracer-clear", "", 0), true)
-	x = d.tracerToolBtn(dc, x, y, h, "⇩", "滚底", act("tracer-follow", "", 0), true)
-	x = d.tracerToolBtn(dc, x, y, h, "💾", "保存快照", act("tracer-snapshot", "", 0), sess.ring.Len() > 0)
-	x = d.tracerToolBtn(dc, x, y, h, "⇪", "导出 CSV", act("tracer-export", "", 0), sess.ring.Len() > 0)
+	x = d.tracerToolBtn(dc, x, y, h, "清屏", act("tracer-clear", "", 0), true)
+	x = d.tracerToolBtn(dc, x, y, h, "滚底", act("tracer-follow", "", 0), true)
+	x = d.tracerToolBtn(dc, x, y, h, "保存快照", act("tracer-snapshot", "", 0), sess.ring.Len() > 0)
+	x = d.tracerToolBtn(dc, x, y, h, "导出 CSV", act("tracer-export", "", 0), sess.ring.Len() > 0)
 
 	// 右区：快筛搜索 + 耗时 + 仅慢/错 + 高级过滤。
 	right := bar.Right - px(12)
 	advW := px(96)
 	adv := box(right-advW, y, advW, h)
-	drawSelect(dc, p, d.painter.col(), adv, "⚙ 高级过滤", false, d.hoverIn(adv))
+	drawSelect(dc, p, d.painter.col(), adv, "高级过滤", false, d.hoverIn(adv))
 	d.hits.addFocus(adv, act("tracer-advanced", "", 0), "高级过滤")
 	right = adv.Left - px(8)
 
@@ -473,7 +473,7 @@ func (d *nativeWindow) paintTracerToolbar(dc uintptr, bar wapi.RECT) {
 
 	thW := px(104)
 	thR := box(right-thW, y, thW, h)
-	drawSelect(dc, p, d.painter.col(), thR, tracerThresholdText(s.filter.MinDurationMS)+" ▾", false, d.hoverIn(thR))
+	drawSelect(dc, p, d.painter.col(), thR, tracerThresholdText(s.filter.MinDurationMS), false, d.hoverIn(thR))
 	d.hits.addFocus(thR, act("tracer-threshold2", "", 0), "耗时筛选")
 	right = thR.Left - px(8)
 
@@ -486,7 +486,7 @@ func (d *nativeWindow) paintTracerToolbar(dc uintptr, bar wapi.RECT) {
 }
 
 // tracerToolBtn 绘制一个无框工具按钮并登记命中，返回下一个 x。
-func (d *nativeWindow) tracerToolBtn(dc uintptr, x, y, h int32, glyph, label string, a action, enabled bool) int32 {
+func (d *nativeWindow) tracerToolBtn(dc uintptr, x, y, h int32, label string, a action, enabled bool) int32 {
 	p, pal, px := d.painter, d.ws(), d.px
 	w := px(16) + textWidth(dc, p.status, label) + px(12)
 	r := box(x, y, w, h)
@@ -497,8 +497,29 @@ func (d *nativeWindow) tracerToolBtn(dc uintptr, x, y, h int32, glyph, label str
 	if enabled && d.hoverIn(r) {
 		p.roundRect(dc, r, px(5), d.painter.col().Hover)
 	}
-	p.textLeft(dc, box(r.Left+px(6), r.Top, px(14), h), p.status, ink, glyph)
-	p.textLeft(dc, box(r.Left+px(22), r.Top, w-px(26), h), p.status, ink, label)
+	ir := box(r.Left+px(3), r.Top+(h-px(IconGridSize))/2, px(IconGridSize), px(IconGridSize))
+	switch a.kind {
+	case "tracer-stop":
+		aaFillRoundRect(dc, p, insetRect(ir, px(3), px(3)), px(2), ink)
+	case "tracer-pause":
+		for _, dx := range []int32{4, 10} {
+			aaFillRoundRect(dc, p, box(ir.Left+px(dx), ir.Top+px(3), px(2), px(10)), px(1), ink)
+		}
+	case "tracer-clear":
+		drawSSHClearIcon(dc, p, ir, ink)
+	default:
+		icon := menuIconPlay
+		switch a.kind {
+		case "tracer-follow":
+			icon = menuIconExpand
+		case "tracer-snapshot":
+			icon = menuIconBookmark
+		case "tracer-export":
+			icon = menuIconExport
+		}
+		d.drawMenuIcon(dc, ir, explorerMenuEntry{icon: icon}, ink)
+	}
+	p.textLeft(dc, box(r.Left+px(22), r.Top, w-px(24), h), p.status, ink, label)
 	if enabled {
 		d.hits.addFocus(r, a, label)
 	}
@@ -799,7 +820,7 @@ func (d *nativeWindow) paintTracerDetails(dc uintptr, r wapi.RECT) {
 		btn := box(bx-w, head.Top+px(5), w, headH-px(10))
 		hover := d.hoverIn(btn)
 		if hover {
-			aaFillRoundRect(dc, p, btn, px(5), d.painter.col().Hover)
+			aaFillRoundRect(dc, p, btn, px(RadiusControl), d.painter.col().Hover)
 		}
 		p.textLeft(dc, box(btn.Left+px(7), btn.Top, w-px(12), btn.Bottom-btn.Top), p.status, pal.Text2,
 			a.glyph+" "+a.label)
@@ -1177,9 +1198,7 @@ func (d *nativeWindow) paintTracerWelcome(dc uintptr, r wapi.RECT) {
 		yy := y + row*px(30)
 		p.textLeft(dc, box(x, yy, px(150), px(24)), p.table, d.painter.col().Muted, kv.label)
 		capsR := box(x+px(160), yy, px(50), px(22))
-		p.fillRect(dc, capsR, pal.Surface2)
-		p.roundFrame(dc, capsR, px(4), pal.Border, 1)
-		p.textCenter(dc, capsR, p.status, pal.Text2, kv.caps)
+		d.paintKeycap(dc, capsR, kv.caps)
 	}
 
 	// 快速模板 / 最近追踪。

@@ -531,7 +531,7 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 	if len(a.openTabs) == 0 {
 		p.textLeft(dc, box(r.Left+pad, r.Top, max(0, tabsRight-r.Left-pad), r.Bottom-r.Top), p.body, pal.Text3, "未打开请求")
 	}
-	drawSecondaryButton(dc, p, c, newR, newLabel, true, d.hoverIn(newR))
+	d.toolbarAction(dc, newR, newLabel, true, d.hoverIn(newR))
 	d.hits.addFocus(newR, act("api-request-tab-new", "", 0), newLabel)
 }
 

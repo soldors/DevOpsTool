@@ -334,9 +334,9 @@ func sshToolButton(d *nativeWindow, dc uintptr, r wapi.RECT, label string, icon 
 		ink = c.DisabledText
 	}
 	if enabled && d.hoverIn(r) {
-		p.roundRect(dc, r, px(5), c.Hover)
+		p.roundRect(dc, r, px(RadiusControl), c.Hover)
 	}
-	iconR := box(r.Left+px(6), r.Top+(r.Bottom-r.Top-px(14))/2, px(14), px(14))
+	iconR := box(r.Left+px(6), r.Top+(r.Bottom-r.Top-px(IconGridSize))/2, px(IconGridSize), px(IconGridSize))
 	if icon != nil {
 		icon(dc, p, iconR, condU32(enabled, ink, c.DisabledText))
 	}

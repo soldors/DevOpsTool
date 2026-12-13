@@ -16,7 +16,7 @@ var topBarLabels = [...]string{"SQL", "API", "SSH", "追踪", "审计", "资产"
 
 const (
 	topBarTabInset    = 11
-	topBarTabIcon     = 15
+	topBarTabIcon     = IconGridSize
 	topBarTabLabelGap = 6
 	topBarTabMinRight = 2
 
@@ -118,12 +118,12 @@ func (d *nativeWindow) paintTopBar(dc uintptr, l layout) {
 	if d.hoverIn(themeButton) {
 		p.roundRect(dc, themeButton, px(radiusPanel), c.Hover)
 	}
-	iconTheme(dc, p, centeredSquare(themeButton, px(16)), d.app.theme.dark, c.Muted)
+	iconTheme(dc, p, centeredSquare(themeButton, px(IconGridSize)), d.app.theme.dark, c.Muted)
 	d.hits.addFocus(themeButton, act("theme", "", 0), "切换主题")
 	if d.hoverIn(settingsButton) {
 		p.roundRect(dc, settingsButton, px(radiusPanel), c.Hover)
 	}
-	iconSettings(dc, p, centeredSquare(settingsButton, px(16)), c.Muted)
+	iconSettings(dc, p, centeredSquare(settingsButton, px(IconGridSize)), c.Muted)
 	d.hits.addFocus(settingsButton, act("settings", "", 0), "设置")
 
 	// 单条 | 分隔线：最小化左侧 8px，1×16px 垂直居中。
@@ -216,6 +216,7 @@ func (d *nativeWindow) topBarModules(bar wapi.RECT, controlsLeft int32) [len(mod
 	candidates := []metrics{
 		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(10), px(2), controlsLeft - px(4)},
 		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(8), px(1), controlsLeft - px(2)},
+		{bar.Left + px(16) + px(27) + px(9) + px(64) + px(3), 0, controlsLeft - px(1)},
 	}
 	chosen := candidates[len(candidates)-1]
 	var available int32
@@ -458,11 +459,7 @@ func (d *nativeWindow) paintToast(dc uintptr, l layout) {
 			d.armToastTimer(d.app.toastTTL)
 		}
 	}
-	// 柔和多层阴影；浅色不再使用纯黑底条。
-	for i := int32(3); i >= 1; i-- {
-		alpha := 0.05 + float64(3-i)*0.04
-		aaFillRoundRect(dc, p, box(r.Left-px(i), r.Top+px(i), r.Right-r.Left+px(2*i), r.Bottom-r.Top+px(i)), px(9), blendColor(c.Canvas, themeShadow, alpha))
-	}
+	d.paintFloatingShadow(dc, r, px(RadiusMenu))
 	fill, border, ink := c.Canvas, c.BorderStrong, c.Text
 	if !d.app.theme.dark {
 		fill, border, ink = themeWhite, themeSlate300, lightTheme.Text

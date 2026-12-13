@@ -73,7 +73,7 @@ const (
 	menuSectionHeight = 22
 	menuSeparator     = 7
 	menuPadding       = 4
-	menuIconSize      = 13
+	menuIconSize      = IconGridSize
 )
 
 const (
@@ -419,7 +419,7 @@ func (d *nativeWindow) paintMenuAt(dc uintptr, rect wapi.RECT) {
 		if it.disabled {
 			fg, iconColor = pal.Text3, pal.Text3
 		} else if it.danger {
-			fg = pal.RedHard
+			fg, iconColor = pal.RedHard, pal.RedHard
 			if active {
 				aaFillRoundRect(dc, p, r, px(5), blendColor(pal.Surface, pal.RedHard, 0.10))
 			}
@@ -502,7 +502,7 @@ func (d *nativeWindow) explorerMenuRevealFocus() {
 func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntry, color uint32) {
 	p := d.painter
 	px := d.px
-	line := func(x1, y1, x2, y2 int32) { aaLine(dc, x1, y1, x2, y2, color, 1.2) }
+	line := func(x1, y1, x2, y2 int32) { aaLine(dc, x1, y1, x2, y2, color, IconStrokeWidth) }
 	switch it.icon {
 	case menuIconNone:
 		return
@@ -547,14 +547,14 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 			flip = -1
 		}
 		cx := (r.Left + r.Right) / 2
-		aaPolyline(dc, []wapi.POINT{{X: cx - flip*px(4), Y: r.Top + px(4)}, {X: cx + flip*px(3), Y: r.Top + px(4)}, {X: cx + flip*px(3), Y: r.Top + px(10)}, {X: cx - flip*px(2), Y: r.Top + px(10)}}, color, 1.2, false)
+		aaPolyline(dc, []wapi.POINT{{X: cx - flip*px(4), Y: r.Top + px(4)}, {X: cx + flip*px(3), Y: r.Top + px(4)}, {X: cx + flip*px(3), Y: r.Top + px(10)}, {X: cx - flip*px(2), Y: r.Top + px(10)}}, color, IconStrokeWidth, false)
 		line(cx-flip*px(4), r.Top+px(4), cx-flip*px(2), r.Top+px(2))
 		line(cx-flip*px(4), r.Top+px(4), cx-flip*px(2), r.Top+px(6))
 	case menuIconCut:
 		line(r.Left+px(2), r.Top+px(9), r.Left+px(9), r.Top+px(2))
 		line(r.Left+px(5), r.Top+px(2), r.Left+px(12), r.Top+px(9))
-		aaCircleStroke(dc, r.Left+px(4), r.Top+px(11), px(2), color, 1.2)
-		aaCircleStroke(dc, r.Left+px(10), r.Top+px(11), px(2), color, 1.2)
+		aaCircleStroke(dc, r.Left+px(4), r.Top+px(11), px(2), color, IconStrokeWidth)
+		aaCircleStroke(dc, r.Left+px(10), r.Top+px(11), px(2), color, IconStrokeWidth)
 	case menuIconPaste:
 		p.roundFrame(dc, box(r.Left+px(3), r.Top+px(2), px(9), px(11)), px(2), color, 1)
 		line(r.Left+px(5), r.Top+px(2), r.Left+px(10), r.Top+px(2))
@@ -564,7 +564,7 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 			line(r.Left+px(seg[0]), r.Top+px(seg[1]), r.Left+px(seg[2]), r.Top+px(seg[3]))
 		}
 	case menuIconSearch:
-		aaCircleStroke(dc, r.Left+px(6), r.Top+px(6), px(4), color, 1.2)
+		aaCircleStroke(dc, r.Left+px(6), r.Top+px(6), px(4), color, IconStrokeWidth)
 		line(r.Left+px(9), r.Top+px(9), r.Right-px(2), r.Bottom-px(2))
 	case menuIconBookmark:
 		aaFillPolygon(dc, []wapi.POINT{{X: r.Left + px(3), Y: r.Top + px(2)}, {X: r.Right - px(3), Y: r.Top + px(2)}, {X: r.Right - px(3), Y: r.Bottom - px(2)}, {X: (r.Left + r.Right) / 2, Y: r.Bottom - px(5)}, {X: r.Left + px(3), Y: r.Bottom - px(2)}}, color)
@@ -583,7 +583,7 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 		line(r.Left+px(7), r.Top+px(7), r.Left+px(7), r.Top+px(11))
 		line(r.Left+px(9), r.Top+px(7), r.Left+px(9), r.Top+px(11))
 	case menuIconPreview:
-		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(1), Y: r.Top + px(7)}, {X: (r.Left + r.Right) / 2, Y: r.Top + px(3)}, {X: r.Right - px(1), Y: r.Top + px(7)}, {X: (r.Left + r.Right) / 2, Y: r.Bottom - px(3)}}, color, 1.2, true)
+		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(1), Y: r.Top + px(7)}, {X: (r.Left + r.Right) / 2, Y: r.Top + px(3)}, {X: r.Right - px(1), Y: r.Top + px(7)}, {X: (r.Left + r.Right) / 2, Y: r.Bottom - px(3)}}, color, IconStrokeWidth, true)
 		aaCircleFill(dc, (r.Left+r.Right)/2, r.Top+px(7), px(1), color)
 	case menuIconCount:
 		line(r.Left+px(4), r.Top+px(2), r.Left+px(3), r.Bottom-px(2))
@@ -591,10 +591,10 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 		line(r.Left+px(2), r.Top+px(5), r.Right-px(2), r.Top+px(5))
 		line(r.Left+px(2), r.Top+px(10), r.Right-px(2), r.Top+px(10))
 	case menuIconCode:
-		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(5), Y: r.Top + px(2)}, {X: r.Left + px(1), Y: r.Top + px(7)}, {X: r.Left + px(5), Y: r.Bottom - px(2)}}, color, 1.2, false)
-		aaPolyline(dc, []wapi.POINT{{X: r.Right - px(5), Y: r.Top + px(2)}, {X: r.Right - px(1), Y: r.Top + px(7)}, {X: r.Right - px(5), Y: r.Bottom - px(2)}}, color, 1.2, false)
+		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(5), Y: r.Top + px(2)}, {X: r.Left + px(1), Y: r.Top + px(7)}, {X: r.Left + px(5), Y: r.Bottom - px(2)}}, color, IconStrokeWidth, false)
+		aaPolyline(dc, []wapi.POINT{{X: r.Right - px(5), Y: r.Top + px(2)}, {X: r.Right - px(1), Y: r.Top + px(7)}, {X: r.Right - px(5), Y: r.Bottom - px(2)}}, color, IconStrokeWidth, false)
 	case menuIconInfo:
-		aaCircleStroke(dc, (r.Left+r.Right)/2, (r.Top+r.Bottom)/2, px(6), color, 1.2)
+		aaCircleStroke(dc, (r.Left+r.Right)/2, (r.Top+r.Bottom)/2, px(6), color, IconStrokeWidth)
 		line((r.Left+r.Right)/2, r.Top+px(5), (r.Left+r.Right)/2, r.Top+px(10))
 		aaCircleFill(dc, (r.Left+r.Right)/2, r.Top+px(3), px(1), color)
 	case menuIconInsert:
@@ -605,7 +605,7 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 		line(r.Right-px(4), (r.Top+r.Bottom)/2-px(3), r.Right-px(1), (r.Top+r.Bottom)/2)
 		line(r.Right-px(4), (r.Top+r.Bottom)/2+px(3), r.Right-px(1), (r.Top+r.Bottom)/2)
 	case menuIconFilter:
-		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(1), Y: r.Top + px(3)}, {X: r.Right - px(1), Y: r.Top + px(3)}, {X: (r.Left+r.Right)/2 + px(1), Y: r.Top + px(8)}, {X: (r.Left+r.Right)/2 + px(1), Y: r.Bottom - px(2)}, {X: (r.Left+r.Right)/2 - px(2), Y: r.Bottom - px(4)}, {X: (r.Left+r.Right)/2 - px(2), Y: r.Top + px(8)}}, color, 1.2, true)
+		aaPolyline(dc, []wapi.POINT{{X: r.Left + px(1), Y: r.Top + px(3)}, {X: r.Right - px(1), Y: r.Top + px(3)}, {X: (r.Left+r.Right)/2 + px(1), Y: r.Top + px(8)}, {X: (r.Left+r.Right)/2 + px(1), Y: r.Bottom - px(2)}, {X: (r.Left+r.Right)/2 - px(2), Y: r.Bottom - px(4)}, {X: (r.Left+r.Right)/2 - px(2), Y: r.Top + px(8)}}, color, IconStrokeWidth, true)
 	case menuIconSortAsc, menuIconSortDesc:
 		line(r.Left+px(3), r.Top+px(2), r.Left+px(3), r.Bottom-px(3))
 		if it.icon == menuIconSortAsc {
@@ -628,7 +628,7 @@ func (d *nativeWindow) drawMenuIcon(dc uintptr, r wapi.RECT, it explorerMenuEntr
 			flip = -1
 		}
 		cx := (r.Left + r.Right) / 2
-		aaPolyline(dc, []wapi.POINT{{X: cx + flip*px(2), Y: r.Top + px(2)}, {X: cx - flip*px(3), Y: r.Top + px(7)}, {X: cx + flip*px(2), Y: r.Bottom - px(2)}}, color, 1.2, false)
+		aaPolyline(dc, []wapi.POINT{{X: cx + flip*px(2), Y: r.Top + px(2)}, {X: cx - flip*px(3), Y: r.Top + px(7)}, {X: cx + flip*px(2), Y: r.Bottom - px(2)}}, color, IconStrokeWidth, false)
 	default:
 		return
 	}

@@ -357,7 +357,7 @@ func condU32(b bool, x, y uint32) uint32 {
 }
 
 func drawSearchField(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, value, placeholder string) {
-	p.roundRect(dc, r, px8(p), c.Canvas)
+	p.roundRect(dc, r, px8(p), c.Search)
 	p.roundFrame(dc, r, px8(p), c.Border, 1)
 	drawSearchGlyph(dc, p, box(r.Left+px(6), r.Top+(r.Bottom-r.Top-px(16))/2, px(16), px(16)), c.Muted)
 	txt := value

@@ -81,7 +81,7 @@ func (d *nativeWindow) paintTraceDetail(dc uintptr, r wapi.RECT, h historyEntry)
 	p.vLine(dc, r.Left, r.Top, r.Bottom-r.Top, c.Border)
 	p.textLeft(dc, box(r.Left+px(14), r.Top+px(10), r.Right-r.Left-px(96), px(24)), p.panelTitle, c.Text, "追踪详情")
 	closeR := box(r.Right-px(84), r.Top+px(8), px(70), px(26))
-	drawSecondaryButton(dc, p, c, closeR, "关闭", true, d.hoverIn(closeR))
+	d.toolbarAction(dc, closeR, "关闭", true, d.hoverIn(closeR))
 	d.hits.addFocus(closeR, act("trace-detail-close", "", 0), "关闭追踪详情")
 	p.hLine(dc, r.Left, r.Top+px(40), r.Right-r.Left, c.Border)
 	row := func(label, value string, mono bool, y int32) int32 {
@@ -190,12 +190,12 @@ func (d *nativeWindow) drawHistoryPager(dc uintptr, r wapi.RECT, page, pages int
 	}
 	p, c, px := d.painter, d.painter.col(), d.px
 	prevR := box(r.Left, r.Bottom-px(30), px(64), px(26))
-	drawSecondaryButton(dc, p, c, prevR, "上一页", page > 0, d.hoverIn(prevR))
+	d.toolbarAction(dc, prevR, "上一页", page > 0, d.hoverIn(prevR))
 	if page > 0 {
 		d.hits.addFocus(prevR, act(prevAct, "", 0), "上一页")
 	}
 	nextR := box(r.Left+px(72), r.Bottom-px(30), px(64), px(26))
-	drawSecondaryButton(dc, p, c, nextR, "下一页", page < pages-1, d.hoverIn(nextR))
+	d.toolbarAction(dc, nextR, "下一页", page < pages-1, d.hoverIn(nextR))
 	if page < pages-1 {
 		d.hits.addFocus(nextR, act(nextAct, "", 0), "下一页")
 	}

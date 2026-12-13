@@ -52,7 +52,7 @@ func TestClosesContextMenuOnNativeInput(t *testing.T) {
 
 func TestMenuCompactMetricsAndFitsWorkArea(t *testing.T) {
 	if menuRowHeight != 30 || menuHeaderHeight != 28 || menuSectionHeight != 22 ||
-		menuSeparator != 7 || menuPadding != 4 || menuIconSize != 13 {
+		menuSeparator != 7 || menuPadding != 4 || menuIconSize != 16 {
 		t.Fatalf("菜单紧凑尺寸常量不符: row=%d header=%d section=%d sep=%d pad=%d icon=%d",
 			menuRowHeight, menuHeaderHeight, menuSectionHeight, menuSeparator, menuPadding, menuIconSize)
 	}

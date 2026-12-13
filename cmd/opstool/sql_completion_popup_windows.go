@@ -28,6 +28,7 @@ type compRow struct {
 }
 
 type completionPopup struct {
+	shadow         uintptr
 	hwnd           uintptr
 	open           bool
 	rows           []compRow
@@ -156,6 +157,8 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	if d.completionPopup.hwnd != 0 && d.completionPopup.open {
 		// 已打开：仅移动/更新内容，避免重建闪烁。
 		cp := &d.completionPopup
+		var old wapi.RECT
+		wapi.GetWindowRect(cp.hwnd, &old)
 		cp.rows = rows
 		if cp.sel >= len(rows) {
 			cp.sel = len(rows) - 1
@@ -163,6 +166,14 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 		cp.scroll = max(0, min(max(0, len(rows)-8), cp.scroll))
 		compSetWindowPos.Call(cp.hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height),
 			0x0010|0x0004) // SWP_NOACTIVATE | SWP_NOZORDER
+		if old != box(x, y, width, height) {
+			cp.rect = box(0, 0, width, height)
+			applyPopupRegion(cp.hwnd, width, height, d.px(RadiusMenu))
+			if cp.shadow != 0 {
+				destroyWindowW.Call(cp.shadow)
+			}
+			cp.shadow = d.showMenuShadow(cp.hwnd)
+		}
 		invalidatePopup(cp.hwnd, nil)
 		return
 	}
@@ -179,11 +190,15 @@ func (d *nativeWindow) openCompletionPopup(rows []compRow, wordScreenX, wordScre
 	applyPopupRegion(hwnd, width, height, d.px(8))
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintCompletionPopup(mem) })
 	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, false)
+	d.completionPopup.shadow = d.showMenuShadow(hwnd)
 }
 
 func (d *nativeWindow) closeCompletionPopup() {
 	if d.completionPopup.hwnd != 0 {
 		hwnd := d.completionPopup.hwnd
+		if sh := d.completionPopup.shadow; sh != 0 {
+			destroyWindowW.Call(sh)
+		}
 		d.completionPopup = completionPopup{}
 		compOwners.Delete(hwnd)
 		showWindowNative.Call(hwnd, 0) // 先隐藏，避免换肤时残留旧主题帧

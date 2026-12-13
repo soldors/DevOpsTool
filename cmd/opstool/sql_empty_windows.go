@@ -199,9 +199,7 @@ func (d *nativeWindow) paintEmptyShortcutRows(dc uintptr, left, y, width int32, 
 		capW := min(width, textWidth(dc, p.font(FontKeycap), row[1])+px(14))
 		p.textLeft(dc, box(left, y, max(0, width-max(px(140), capW+px(8))), px(26)), p.body, pal.Text2, row[0])
 		cap := box(left+width-capW, y+px(3), capW, px(20))
-		aaFillRoundRect(dc, p, cap, px(4), pal.Surface2)
-		aaStrokeRoundRect(dc, p, cap, px(4), pal.Border, 1)
-		p.textCenter(dc, cap, p.font(FontKeycap), pal.Text2, row[1])
+		d.paintKeycap(dc, cap, row[1])
 		y += px(26)
 	}
 	return y
@@ -221,4 +219,15 @@ func (d *nativeWindow) openEmptySnippet(path string) {
 		ns.sourceKind = 2
 		ns.sourcePath = path
 	}
+}
+
+func (d *nativeWindow) paintKeycap(dc uintptr, r wapi.RECT, label string) {
+	p, pal := d.painter, d.ws()
+	edge := r
+	edge.Top++
+	edge.Bottom++
+	aaFillRoundRect(dc, p, edge, d.px(4), pal.BorderStrong)
+	aaFillRoundRect(dc, p, r, d.px(4), pal.Surface2)
+	aaStrokeRoundRect(dc, p, r, d.px(4), pal.Border, 1)
+	p.textCenter(dc, r, p.font(FontKeycap), pal.Text2, label)
 }

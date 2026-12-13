@@ -55,7 +55,7 @@ func (d *nativeWindow) paintResultPaneToggle(dc uintptr, r wapi.RECT, s *session
 	if expanded {
 		label = "收起结果区"
 	}
-	drawSecondaryButton(dc, p, c, r, "", true, d.hoverIn(r))
+	d.toolbarAction(dc, r, "", true, d.hoverIn(r))
 	cx, cy := r.Left+px(14), (r.Top+r.Bottom)/2
 	dy := px(3)
 	if !expanded {

@@ -235,7 +235,7 @@ func (d *nativeWindow) paintAPIAddressBar(dc uintptr, row2 wapi.RECT) {
 		p.roundFrame(dc, saveR, px(6), pal.Accent, 1)
 		p.textCenter(dc, saveR, p.bodyStrong, pal.Accent, "保存")
 	} else {
-		drawSecondaryButton(dc, p, c, saveR, "保存", hasTarget && api.unavailable == "", d.hoverIn(saveR))
+		d.toolbarAction(dc, saveR, "保存", hasTarget && api.unavailable == "", d.hoverIn(saveR))
 	}
 	if api.unavailable == "" && hasTarget {
 		d.hits.addFocus(saveR, act("api-req-save", "", 0), "保存请求")

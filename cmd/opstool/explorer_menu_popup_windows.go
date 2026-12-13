@@ -180,6 +180,7 @@ func (d *nativeWindow) showExplorerMenuPopup(s *session, nodeID, assetID string,
 	applyPopupRegion(hwnd, w, h, d.px(8))
 	preRendered := popupRenderOffscreen(hwnd, w, h, func(mem uintptr) { d.paintMenuPopup(mem) })
 	popupShowFirstFrame(hwnd, rect.Left, rect.Top, w, h, preRendered, true)
+	d.showMenuShadow(hwnd)
 	wapi.SetFocus(hwnd)
 }
 
@@ -394,6 +395,7 @@ func (d *nativeWindow) openExplorerSubmenu(parent int) {
 	applyPopupRegion(hwnd, w, h, d.px(8))
 	preRendered := popupRenderOffscreen(hwnd, w, h, func(mem uintptr) { d.paintExplorerSubmenu(mem) })
 	popupShowFirstFrame(hwnd, x, y, w, h, preRendered, false)
+	d.showMenuShadow(hwnd)
 }
 
 func (d *nativeWindow) closeExplorerSubmenu() {

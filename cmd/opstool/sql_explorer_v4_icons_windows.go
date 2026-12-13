@@ -25,6 +25,11 @@ func aaCircleStroke(dc uintptr, cx, cy, r int32, color uint32, width float32) {
 
 // aaPolyline 按点序列画折线（箭头、星标、网格）。
 func aaPolyline(dc uintptr, pts []wapi.POINT, color uint32, width float32, close bool) {
+	DrawAAPolyline(dc, pts, color, width, close)
+}
+
+// DrawAAPolyline 将折线作为单一路径合成，避免转角反复叠色。
+func DrawAAPolyline(dc uintptr, pts []wapi.POINT, color uint32, width float32, close bool) {
 	drawSDFPath(dc, iconPoints(pts), color, float64(width), close, false)
 }
 

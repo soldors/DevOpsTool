@@ -45,8 +45,8 @@ func auditCopyField(s string) string {
 }
 
 func (d *nativeWindow) paintAuditCopyButton(dc uintptr, r wapi.RECT) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	px := d.px
 	button := box(r.Right-px(160), r.Top+px(8), px(70), px(26))
-	drawSecondaryButton(dc, p, c, button, "复制摘要", true, d.hoverIn(button))
+	d.toolbarAction(dc, button, "复制摘要", true, d.hoverIn(button))
 	d.hits.addFocus(button, act("audit-copy-summary", "", 0), "复制审计摘要")
 }

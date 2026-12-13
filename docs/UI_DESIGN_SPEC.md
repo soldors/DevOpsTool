@@ -55,9 +55,11 @@
 
 ## 4. 形状、抗锯齿与图标
 
-统一使用 [SDF 绘制原语](../cmd/opstool/sdf_aa_windows.go) `FillAARoundedRect`、`StrokeAARoundedRect`、`FillAACircle`、`StrokeAACircle`、`DrawAALine`、`DrawSoftShadow`。覆盖率计算在 Go 中完成，32-bit DIB 交由 GDI 合成。业务层禁止直接调用 `RoundRect` 或 `Ellipse`。
+统一使用 [SDF 绘制原语](../cmd/opstool/sdf_aa_windows.go) `FillAARoundedRect`、`StrokeAARoundedRect`、`FillAACircle`、`StrokeAACircle`、`DrawAALine`、`DrawAAPolyline`、`DrawSoftShadow`。覆盖率计算在 Go 中完成，32-bit DIB 交由 GDI 合成。业务层禁止直接调用 `RoundRect` 或 `Ellipse`。
 
-新图标使用 16×16 逻辑网格和 1.5 像素圆头线帽，前景跟随当前语义状态。普通圆角为 6，菜单圆角为 8，弹窗圆角为 10。菜单标准行高为 30，徽标基准边长为 24。禁止为同一控件另设一套尺寸常量。
+新图标使用 16×16 逻辑网格和 1.5 像素圆头线帽，前景跟随当前语义状态。普通圆角为 6，菜单圆角为 8，弹窗圆角为 10。菜单与工具栏下拉项标准行高为 30，快捷键与辅助文字在同一行右对齐，徽标基准边长为 24。禁止为同一控件另设一套尺寸常量。
+
+菜单及补全窗口的投影使用 [独立透明阴影层](../cmd/opstool/popup_shadow_windows.go)，不参与鼠标命中或键盘焦点。Tooltip 和 Toast 直接在画布上合成同一渐变。带遮罩的模态弹窗继续使用遮罩投影。
 
 ## 5. 控件与交互
 
@@ -69,3 +71,5 @@
 ## 6. 工程验收
 
 使用 `CGO_ENABLED=0` 和仓库已有依赖，覆盖 Windows amd64/386、96–192 DPI 和两套主题。Win7 构建入口沿用项目 [README](../README.md)。验收时运行 [仓根命令](../AGENTS.md)，保留三个顶栏像素测试的严格断言。跨六模块与主题切换预热后，要求 `GR_GDIOBJECTS` 净增长不大于 0。门禁实现与白名单见 [TestUISpecGate](../cmd/opstool/zz_ui_spec_gate_test.go)。
+
+专项验收运行 `go test -count=1 -v -run ^TestUIPolishAllModules$ ./cmd/opstool`，覆盖已有门禁、分段胶囊、工具栏、下拉菜单及阴影。

@@ -130,6 +130,7 @@ func (d *nativeWindow) openSnippetManager() {
 	applyPopupRegion(hwnd, w, h, d.px(10))
 	enableWindow.Call(d.hwnd, 0)
 	d.showModalFirstFrame(hwnd, rect.Left, rect.Top, w, h, d.paintSnippetManager)
+	d.showFloatingShadow(hwnd, d.px(RadiusModal))
 	wapi.SetForegroundWindow(hwnd)
 	d.invalidate()
 }

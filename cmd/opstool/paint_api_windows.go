@@ -291,7 +291,7 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			if sel && !api.pending && api.unavailable == "" && rr.Right-rr.Left >= px(130) {
 				dupR := box(rr.Right-px(50), rr.Top+px(3), px(46), px(24))
 				selectR.Right = dupR.Left - px(2)
-				drawSecondaryButton(dc, p, c, dupR, "复制", true, d.hoverIn(dupR))
+				d.toolbarAction(dc, dupR, "复制", true, d.hoverIn(dupR))
 				addVisibleHit(dupR, act2("api-req-duplicate", coll.id, req.id), "复制请求")
 			}
 			nameR := box(rr.Left+px(56)-api.sidebarScrollX, rr.Top, max(0, selectR.Right-rr.Left-px(60)+api.sidebarScrollX), rr.Bottom-rr.Top)
@@ -653,7 +653,7 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 			d.hits.addFocus(kR, act("api-pkey", "", pi), "参数键 "+kv.key)
 			d.hits.addFocus(vR, act("api-pval", "", pi), "参数值 "+kv.key)
 			delR := box(bodyR.Right-px(58), yy+px(3), px(26), px(24))
-			drawSecondaryButton(dc, p, c, delR, "删", true, d.hoverIn(delR))
+			d.toolbarAction(dc, delR, "删", true, d.hoverIn(delR))
 			d.hits.addFocus(delR, act("api-pdel", "", pi), "删除参数 "+kv.key)
 			p.hLine(dc, rowR.Left, yy+px(30)-1, rowR.Right-rowR.Left, c.Border)
 			yy += px(30)
@@ -678,16 +678,16 @@ func (d *nativeWindow) paintAPIRequest(dc uintptr, r wapi.RECT) {
 		drawSelect(dc, p, c, typeR, apiBodyKindLabel(normalizeAPIBodyKind(api.bodyType)), api.pending, d.hoverIn(typeR))
 		d.hits.addFocus(typeR, act("api-body-type", "", 0), "请求体类型")
 		formatR := box(typeR.Right+px(6), innerBody.Top, px(64), px(22))
-		drawSecondaryButton(dc, p, c, formatR, "格式化", true, d.hoverIn(formatR))
+		d.toolbarAction(dc, formatR, "格式化", true, d.hoverIn(formatR))
 		d.hits.addFocus(formatR, act("api-body-format", "", 0), "格式化请求体 JSON")
 		minR := box(formatR.Right+px(6), innerBody.Top, px(52), px(22))
-		drawSecondaryButton(dc, p, c, minR, "压缩", true, d.hoverIn(minR))
+		d.toolbarAction(dc, minR, "压缩", true, d.hoverIn(minR))
 		d.hits.addFocus(minR, act("api-body-minify", "", 0), "压缩请求体 JSON")
 		lineR := box(minR.Right+px(6), innerBody.Top, px(52), px(22))
-		drawSecondaryButton(dc, p, c, lineR, "行号", api.bodyLineNo, d.hoverIn(lineR))
+		d.toolbarAction(dc, lineR, "行号", api.bodyLineNo, d.hoverIn(lineR))
 		d.hits.addFocus(lineR, act("api-body-lineno", "", 0), "请求体行号")
 		wrapR := box(lineR.Right+px(6), innerBody.Top, px(52), px(22))
-		drawSecondaryButton(dc, p, c, wrapR, "换行", api.bodyWrap, d.hoverIn(wrapR))
+		d.toolbarAction(dc, wrapR, "换行", api.bodyWrap, d.hoverIn(wrapR))
 		d.hits.addFocus(wrapR, act("api-body-wrap", "", 0), "请求体自动换行")
 		codeR := box(innerBody.Left, innerBody.Top+toolH, innerBody.Right-innerBody.Left, innerBody.Bottom-innerBody.Top-toolH)
 		drawAPIJSONCodeBlock(d, dc, p, c, codeR, api.body, 0, api.bodyLineNo, api.bodyWrap)
@@ -745,7 +745,7 @@ func (d *nativeWindow) paintAPIHeaders(dc uintptr, r wapi.RECT) {
 		d.hits.addFocus(keyR, act("api-hkey", "", i), "请求头键")
 		d.hits.addFocus(valR, act("api-hval", "", i), "请求头值")
 		delR := box(valR.Right+px(4), y+px(3), px(26), px(24))
-		drawSecondaryButton(dc, p, c, delR, "删", true, d.hoverIn(delR))
+		d.toolbarAction(dc, delR, "删", true, d.hoverIn(delR))
 		d.hits.addFocus(delR, act("api-hdel", "", i), "删除请求头")
 		y += px(30)
 	}
@@ -761,7 +761,7 @@ func (d *nativeWindow) apiEditWindow(r wapi.RECT, count, tab int) (int, int) {
 }
 
 func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, count int, headers bool) {
-	p, c, px := d.painter, d.painter.col(), d.px
+	px := d.px
 	if r.Bottom-r.Top < px(60) {
 		return
 	}
@@ -772,7 +772,7 @@ func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, 
 	y := min(r.Bottom-px(28), r.Top+px(30)+int32(max(1, last-first))*px(30))
 	width := min(px(82), (r.Right-r.Left)/2)
 	add := box(r.Left, y, width, px(26))
-	drawSecondaryButton(dc, p, c, add, label, true, d.hoverIn(add))
+	d.toolbarAction(dc, add, label, true, d.hoverIn(add))
 	d.hits.addFocus(add, act(kind, "", 0), label)
 	pageSize := max(1, last-first)
 	for _, button := range []struct {
@@ -789,7 +789,7 @@ func (d *nativeWindow) paintAPIEditFooter(dc uintptr, r wapi.RECT, first, last, 
 		}
 		btn := box(max(add.Right, x), y, min(px(48), r.Right-max(add.Right, x)), px(26))
 		if btn.Right > btn.Left {
-			drawSecondaryButton(dc, p, c, btn, button.label, true, d.hoverIn(btn))
+			d.toolbarAction(dc, btn, button.label, true, d.hoverIn(btn))
 			d.hits.addFocus(btn, action{kind: "api-edit-page", b: group, n: button.dir * pageSize}, button.label)
 		}
 	}
@@ -1013,7 +1013,7 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 	bodyTop := ty + px(30)
 	if resp != nil && !api.pending && inner.Right-inner.Left >= px(72) && inner.Bottom-bodyTop >= px(26) {
 		clearR := box(inner.Right-px(64), bodyTop, px(64), px(24))
-		drawSecondaryButton(dc, p, c, clearR, "清空", true, d.hoverIn(clearR))
+		d.toolbarAction(dc, clearR, "清空", true, d.hoverIn(clearR))
 		d.hits.addFocus(clearR, act("api-response-clear", "", 0), "清空响应")
 		p.textLeft(dc, box(inner.Left, bodyTop, clearR.Left-inner.Left-px(6), px(24)), p.status, pal.Text2, api.visibleAPIComparison())
 		bodyTop += px(26)
@@ -1031,16 +1031,16 @@ func (d *nativeWindow) paintAPIResponse(dc uintptr, r wapi.RECT) {
 		// G-v5：取消入口合并到请求行「取消」，此处只保留状态说明。
 		drawEmptyState(dc, p, c, bodyR, "请求进行中", "响应就绪后显示；可在请求行点「取消」中止。")
 	case resp == nil || !api.sent:
-		drawEmptyState(dc, p, c, bodyR, "等待发送请求", "检查请求参数与环境变量后发送。")
-		// 快捷键提示：与真实路由一致（Ctrl+Enter 发送 / Ctrl+N 新建 / Ctrl+S 保存）。
-		hintY := (bodyR.Top+bodyR.Bottom)/2 + px(26)
-		for i, hint := range []string{
-			"发送请求  Ctrl + Enter",
-			"新建请求  Ctrl + N",
-			"保存请求  Ctrl + S",
-		} {
-			p.textCenter(dc, box(bodyR.Left, hintY+int32(i)*px(18), bodyR.Right-bodyR.Left, px(18)),
-				p.status, pal.Text3, hint)
+		hero := bodyR
+		hints := bodyR.Bottom-bodyR.Top >= px(260) && bodyR.Right-bodyR.Left >= px(260)
+		if hints {
+			hero.Bottom -= px(112)
+		}
+		drawEmptyState(dc, p, c, hero, "等待发送请求", "检查请求参数与环境变量后发送。")
+		if hints {
+			d.paintEmptyShortcutRows(dc, (hero.Left+hero.Right-px(230))/2, (hero.Top+hero.Bottom)/2+px(44), px(230), [][2]string{
+				{"发送请求", "Ctrl + Enter"}, {"新建请求", "Ctrl + N"}, {"保存请求", "Ctrl + S"},
+			})
 		}
 	case resp.err != "":
 		drawEmptyState(dc, p, c, bodyR, "请求失败", resp.err)
@@ -1137,16 +1137,16 @@ func (d *nativeWindow) paintAPIResponseFindBar(dc uintptr, r wapi.RECT, pal wsPa
 	}
 	p.textRight(dc, statusR, p.status, statusColor, status)
 
-	drawSecondaryButton(dc, p, d.painter.col(), caseR, "Aa", true, d.hoverIn(caseR))
+	d.toolbarAction(dc, caseR, "Aa", true, d.hoverIn(caseR))
 	if api.respFindCase {
 		p.roundFrame(dc, caseR, px(radiusControl), d.painter.col().Accent, 1)
 	}
 	d.hits.addFocus(caseR, act("api-resp-find-case", "", 0), "切换大小写敏感")
-	drawSecondaryButton(dc, p, d.painter.col(), prevR, "上一个", has, d.hoverIn(prevR))
+	d.toolbarAction(dc, prevR, "上一个", has, d.hoverIn(prevR))
 	d.hits.addFocus(prevR, act("api-resp-find-prev", "", 0), "上一个匹配")
-	drawSecondaryButton(dc, p, d.painter.col(), nextR, "下一个", has, d.hoverIn(nextR))
+	d.toolbarAction(dc, nextR, "下一个", has, d.hoverIn(nextR))
 	d.hits.addFocus(nextR, act("api-resp-find-next", "", 0), "下一个匹配")
-	drawSecondaryButton(dc, p, d.painter.col(), closeR, "关闭", true, d.hoverIn(closeR))
+	d.toolbarAction(dc, closeR, "关闭", true, d.hoverIn(closeR))
 	d.hits.addFocus(closeR, act("api-resp-find-close", "", 0), "关闭查找")
 }
 

@@ -50,6 +50,7 @@ const (
 type colorToken struct {
 	WorkspaceSurface                            uint32 // 平铺主工作区
 	EditorGutter, PaneDivider, PaneDividerHover uint32
+	SegmentActive                               uint32
 	SidebarSurface                              uint32 // 对象、集合和主机浏览器
 	Search                                      uint32 // 搜索外壳和原生 EDIT 的共同底色
 	Canvas                                      uint32 // 编辑器 / 表格底色
@@ -97,6 +98,7 @@ func blendColor(a, b uint32, t float64) uint32 {
 var lightTheme = colorToken{
 	WorkspaceSurface: 0xFFFFFF,
 	SidebarSurface:   0xF0F2F6,
+	SegmentActive:    0xFFFFFF,
 	EditorGutter:     0xFAFBFD, PaneDivider: 0xCBD2DE, PaneDividerHover: 0x4F46E5,
 	Search:        0xFFFFFF,
 	Canvas:        rgb(0xFF, 0xFF, 0xFF),
@@ -133,6 +135,7 @@ var lightTheme = colorToken{
 var darkTheme = colorToken{
 	WorkspaceSurface: 0x161B23,
 	SidebarSurface:   0x0E121A,
+	SegmentActive:    0x334155,
 	EditorGutter:     0x1B2230, PaneDivider: 0x39465B, PaneDividerHover: 0x7C78F8,
 	Search:        0x202733,
 	Canvas:        rgb(0x10, 0x14, 0x1F),

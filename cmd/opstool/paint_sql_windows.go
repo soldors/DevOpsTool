@@ -160,8 +160,8 @@ func (d *nativeWindow) paintSidebar(dc uintptr, l layout) {
 		scope := box(r.Left+px(12), content.Top, r.Right-r.Left-px(105), px(25))
 		lookup := box(scope.Right+px(6), content.Top, px(75), px(25))
 		label := [...]string{"已打开的连接", "当前数据库", "当前 Schema"}[active.explorer.scope]
-		drawSecondaryButton(dc, p, c, scope, label+" ▾", true, d.hoverIn(scope))
-		drawSecondaryButton(dc, p, c, lookup, "查找对象", true, d.hoverIn(lookup))
+		d.toolbarAction(dc, scope, label+" ▾", true, d.hoverIn(scope))
+		d.toolbarAction(dc, lookup, "查找对象", true, d.hoverIn(lookup))
 		d.hits.addFocus(scope, d.explorerHit(active, "explorer-scope", ""), label)
 		d.hits.addFocus(lookup, d.explorerHit(active, "explorer-search", ""), "查找服务端对象")
 		content.Top = lookup.Bottom + px(6)
@@ -718,7 +718,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 	x = runR.Right + px(6)
 
 	ghost := func(label string, enabled, danger bool, icon func(uintptr, wapi.RECT, uint32)) wapi.RECT {
-		w := px(8) + px(13) + px(5) + textWidth(dc, p.table, label) + px(8)
+		w := px(6) + px(IconGridSize) + px(5) + textWidth(dc, p.table, label) + px(7)
 		rr := box(x, btnY, w, btnH)
 		fg := pal.Text2
 		if !enabled {
@@ -727,7 +727,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 		if d.hoverIn(rr) && enabled {
 			bg := pal.Surface3
 			if danger {
-				bg = lightTheme.DangerBg
+				bg = d.activeTheme().DangerBg
 				fg = pal.RedHard
 			} else {
 				fg = pal.Accent
@@ -735,9 +735,9 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 			aaFillRoundRect(dc, p, rr, px(6), bg)
 			aaStrokeRoundRect(dc, p, rr, px(6), pal.Border, 1)
 		}
-		iconR := box(rr.Left+px(8), rr.Top+(btnH-px(13))/2, px(13), px(13))
+		iconR := box(rr.Left+px(6), rr.Top+(btnH-px(IconGridSize))/2, px(IconGridSize), px(IconGridSize))
 		icon(dc, iconR, fg)
-		d.v4TextLeft(dc, box(iconR.Right+px(5), rr.Top, rr.Right-iconR.Right-px(8), btnH), p.table, fg, label)
+		d.v4TextLeft(dc, box(iconR.Right+px(5), rr.Top, rr.Right-iconR.Right-px(6), btnH), p.table, fg, label)
 		x = rr.Right + px(4)
 		return rr
 	}
@@ -753,7 +753,7 @@ func (d *nativeWindow) paintToolbar(dc uintptr, l layout) {
 			aaFillRoundRect(dc, p, rr, px(6), pal.Surface3)
 			aaStrokeRoundRect(dc, p, rr, px(6), pal.Border, 1)
 		}
-		iconR := box(rr.Left+px(6), rr.Top+px(6), px(14), px(14))
+		iconR := centeredSquare(rr, px(IconGridSize))
 		if draw != nil {
 			draw(dc, iconR, fg)
 		} else {
@@ -932,6 +932,20 @@ func (d *nativeWindow) connectionLabel(s *session) string {
 		return ast.name
 	}
 	return "选择连接"
+}
+
+func (d *nativeWindow) toolbarAction(dc uintptr, r wapi.RECT, label string, enabled, hover bool) {
+	p, c := d.painter, d.activeTheme()
+	ink := c.Text
+	if !enabled {
+		ink = c.DisabledText
+	} else if hover {
+		aaFillRoundRect(dc, p, r, d.px(RadiusControl), c.Hover)
+		ink = c.AccentText
+	}
+	if label != "" {
+		p.textCenter(dc, r, p.body, ink, label)
+	}
 }
 
 func drawSecondaryButton(dc uintptr, p nativePainter, c colorToken, r wapi.RECT, label string, enabled, hover bool) {
@@ -1202,8 +1216,8 @@ func (d *nativeWindow) paintResults(dc uintptr, l layout) {
 	if compactActions && exportLabel == "导出 CSV" {
 		exportCaption = "CSV"
 	}
-	drawSecondaryButton(dc, p, c, exportR, exportCaption, canExport, d.hoverIn(exportR))
-	drawSecondaryButton(dc, p, c, copyR, "复制", canExport && !streaming, d.hoverIn(copyR))
+	d.toolbarAction(dc, exportR, exportCaption, canExport, d.hoverIn(exportR))
+	d.toolbarAction(dc, copyR, "复制", canExport && !streaming, d.hoverIn(copyR))
 	if canExport && !streaming {
 		d.hits.addFocus(copyR, act("copy-result", "", 0), "复制结果")
 	}
@@ -1429,6 +1443,7 @@ func (d *nativeWindow) paintToolbarTooltip(dc uintptr, bar wapi.RECT, firstHit i
 	}
 	y := bar.Bottom + px(4)
 	box := wapi.RECT{Left: x, Top: y, Right: x + w, Bottom: y + h}
+	d.paintFloatingShadow(dc, box, px(RadiusControl))
 	aaFillRoundRect(dc, p, box, px(6), pal.Surface2)
 	aaStrokeRoundRect(dc, p, box, px(6), pal.BorderStrong, 1)
 	p.textCenter(dc, box, p.status, pal.Text, label)

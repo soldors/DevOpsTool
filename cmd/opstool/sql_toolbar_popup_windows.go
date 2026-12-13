@@ -29,15 +29,37 @@ type toolPopupItem struct {
 	danger    bool // 危险操作：文字使用错误红色
 }
 
-// toolPopupRowHeight 返回菜单项行高：分隔线更矮，其余统一 44。
+// toolPopupRowHeight 返回菜单项行高：分隔线更矮，普通行使用共用菜单高度。
 func toolPopupRowHeight(it toolPopupItem, px func(int32) int32) int32 {
 	if it.separator {
 		return px(9)
 	}
-	return px(44)
+	return px(MenuItemHeight)
+}
+
+func (d *nativeWindow) toolMenuSize(items []toolPopupItem, minWidth int32) (int32, int32) {
+	dc, _, _ := toolGetDC.Call(d.hwnd)
+	defer toolReleaseDC.Call(d.hwnd, dc)
+	w, h := max(minWidth, d.px(230)), d.px(8)
+	for _, it := range items {
+		h += toolPopupRowHeight(it, d.px)
+		if it.separator {
+			continue
+		}
+		width := d.px(64) + textWidth(dc, d.painter.menu, it.title)
+		if it.sub != "" {
+			width += d.px(16) + textWidth(dc, d.painter.status, it.sub)
+		}
+		if it.tag != "" {
+			width += d.px(18) + textWidth(dc, d.painter.status, it.tag)
+		}
+		w = max(w, min(d.px(420), width))
+	}
+	return w, h
 }
 
 type toolPopup struct {
+	shadow    uintptr
 	hwnd      uintptr
 	open      bool
 	kind      string
@@ -253,18 +275,7 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	}
 	d.closeToolPopup()
 	d.toolPopup = toolPopup{open: true, kind: kind, items: items, hover: -1, focus: -1}
-	mainDC, _, _ := toolGetDC.Call(d.hwnd)
-	width := trigger.Right - trigger.Left
-	for _, it := range items {
-		w := d.px(18) + d.px(8) + textWidth(mainDC, d.painter.bodyStrong, it.title) + d.px(8) + d.px(60)
-		width = max(width, min(d.px(320), w))
-	}
-	toolReleaseDC.Call(d.hwnd, mainDC)
-	width = max(width, d.px(230))
-	height := d.px(8)
-	for _, it := range items {
-		height += toolPopupRowHeight(it, d.px)
-	}
+	width, height := d.toolMenuSize(items, trigger.Right-trigger.Left)
 	pt := wapi.POINT{X: trigger.Left, Y: trigger.Bottom}
 	wapi.ClientToScreen(d.hwnd, &pt)
 	x, y := pt.X, pt.Y+d.px(4)
@@ -293,12 +304,16 @@ func (d *nativeWindow) openToolPopup(kind string, trigger wapi.RECT) {
 	applyPopupRegion(hwnd, width, height, d.px(8))
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintToolPopup(mem) })
 	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, true)
+	d.toolPopup.shadow = d.showMenuShadow(hwnd)
 	wapi.SetFocus(hwnd)
 }
 
 func (d *nativeWindow) closeToolPopup() {
 	if d.toolPopup.hwnd != 0 {
 		hwnd := d.toolPopup.hwnd
+		if sh := d.toolPopup.shadow; sh != 0 {
+			destroyWindowW.Call(sh)
+		}
 		d.toolPopup = toolPopup{}
 		// 先隐藏，避免主题切换释放离屏缓冲后、WM_CLOSE 处理前闪出空帧。
 		showWindowNative.Call(hwnd, 0) // SW_HIDE
@@ -342,41 +357,83 @@ func (d *nativeWindow) paintToolPopup(dc uintptr) {
 			y += rowH
 			continue
 		}
-		active := i == tp.hover || i == tp.focus
-		if it.checked {
-			aaFillRoundRect(dc, p, r, px(6), pal.AccentSoft)
-			aaFillRoundRect(dc, p, box(r.Left, r.Top+px(10), px(3), px(24)), px(2), pal.Accent)
-		} else if active {
-			aaFillRoundRect(dc, p, r, px(6), pal.Surface3)
-		}
-		badge := box(r.Left+px(8), r.Top+(r.Bottom-r.Top-px(18))/2, px(18), px(18))
-		if it.badge != "" {
-			v4DriverBadge(d, dc, badge, it.badge)
-		} else if it.checked {
-			aaCircleFill(dc, badge.Left+px(9), badge.Top+px(9), px(3), pal.Accent)
-		}
-		textX := badge.Right + px(8)
-		titleInk := pal.Text
+		active := !it.disabled && (i == tp.hover || i == tp.focus)
+		ink, iconInk := pal.Text, pal.Text2
 		if tp.kind == "api-method" {
-			// HTTP 方法语义色：GET 蓝绿 / POST 琥珀橙 / DELETE 红 / PUT·PATCH 紫蓝 / 其它中性。
-			titleInk = apiMethodMenuColor(pal, it.title)
+			ink = apiMethodMenuColor(pal, it.title)
+		}
+		if it.checked || active {
+			bg := pal.AccentSoft
+			if it.danger {
+				bg = d.activeTheme().DangerBg
+			}
+			aaFillRoundRect(dc, p, r, px(RadiusControl), bg)
+			iconInk = pal.Accent
 		}
 		if it.danger {
-			titleInk = pal.RedHard
+			ink, iconInk = pal.RedHard, pal.RedHard
 		}
-		d.v4TextLeft(dc, box(textX, r.Top+px(6), r.Right-textX-px(56), px(20)), p.bodyStrong, titleInk, it.title)
-		if it.sub != "" {
-			d.v4TextLeft(dc, box(textX, r.Top+px(24), r.Right-textX-px(56), px(16)), p.table, pal.Text3, it.sub)
+		if it.disabled {
+			ink, iconInk = pal.Disabled, pal.Disabled
+		}
+		if it.checked {
+			aaFillRoundRect(dc, p, box(r.Left, r.Top+px(6), px(2), rowH-px(12)), px(1), pal.Accent)
+		}
+		textX, right := r.Left+px(10), r.Right-px(10)
+		if it.badge != "" {
+			badge := box(textX, r.Top+(rowH-px(BadgeSize))/2, px(BadgeSize), px(BadgeSize))
+			v4DriverBadge(d, dc, badge, it.badge)
+			textX = badge.Right + px(8)
+		} else if icon := toolMenuIcon(tp.kind, it); icon != menuIconNone {
+			ir := box(textX, r.Top+(rowH-px(IconGridSize))/2, px(IconGridSize), px(IconGridSize))
+			d.drawMenuIcon(dc, ir, explorerMenuEntry{icon: icon}, iconInk)
+			textX = ir.Right + px(8)
 		}
 		if it.tag != "" {
 			w := textWidth(dc, p.status, it.tag) + px(10)
-			pill := box(r.Right-px(8)-w, r.Top+(r.Bottom-r.Top-px(16))/2, w, px(16))
+			pill := box(right-w, r.Top+(rowH-px(18))/2, w, px(18))
 			aaFillRoundRect(dc, p, pill, px(4), blendColor(pal.Surface, pal.Green, 0.12))
 			p.textCenter(dc, pill, p.status, pal.Green, it.tag)
+			right = pill.Left - px(8)
 		}
+		if it.sub != "" {
+			w := min(textWidth(dc, p.status, it.sub), (right-textX)*2/5)
+			if w > 0 {
+				p.textRight(dc, box(right-w, r.Top, w, rowH), p.status, pal.Text2, it.sub)
+				right -= w + px(12)
+			}
+		}
+		d.v4TextLeft(dc, box(textX, r.Top, max(0, right-textX), rowH), p.menu, ink, it.title)
 		tp.itemRects = append(tp.itemRects, r)
 		y += rowH
 	}
+}
+
+func toolMenuIcon(kind string, it toolPopupItem) int {
+	if it.danger {
+		return menuIconTrash
+	}
+	switch kind {
+	case "timeout", "api-timeout":
+		return menuIconClock
+	case "export-menu":
+		return menuIconExport
+	case "gridmenu", "copy":
+		if it.value == "view-cell" {
+			return menuIconPreview
+		}
+		return menuIconCopy
+	case "api-curl-menu":
+		if it.value == "import" {
+			return menuIconPaste
+		}
+		return menuIconCopy
+	case "db", "api-env-menu":
+		return menuIconFolder
+	case "tabs", "api-tabs-all", "api-body-type":
+		return menuIconCode
+	}
+	return menuIconNone
 }
 
 // toolPopupChoose 应用选中项。
@@ -386,7 +443,7 @@ func (d *nativeWindow) toolPopupChoose(index int) {
 		return
 	}
 	item := tp.items[index]
-	if item.separator {
+	if item.separator || item.disabled {
 		return // 分隔线不可点击
 	}
 	kind := tp.kind
@@ -573,7 +630,7 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			hover := -1
 			for i, r := range d.toolPopup.itemRects {
 				if inside(r, x, y) {
-					if !d.toolPopup.items[i].separator {
+					if !d.toolPopup.items[i].separator && !d.toolPopup.items[i].disabled {
 						hover = i
 					}
 					break
@@ -619,7 +676,7 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			idx := int32(-1)
 			for i, r := range d.toolPopup.itemRects {
 				if y >= r.Top && y < r.Bottom {
-					if !d.toolPopup.items[i].separator {
+					if !d.toolPopup.items[i].separator && !d.toolPopup.items[i].disabled {
 						idx = int32(i)
 					}
 					break
@@ -645,14 +702,17 @@ func toolPopupProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 				}
 				if len(tp.items) > 0 {
 					// 跳过分隔线：最多绕行一圈寻找可选项。
-					idx := max(0, tp.focus)
+					idx := tp.focus
+					if idx < 0 && step < 0 {
+						idx = 0
+					}
 					for k := 0; k < len(tp.items); k++ {
 						idx = (idx + step + len(tp.items)) % len(tp.items)
-						if !tp.items[idx].separator {
+						if !tp.items[idx].separator && !tp.items[idx].disabled {
 							break
 						}
 					}
-					if !tp.items[idx].separator {
+					if !tp.items[idx].separator && !tp.items[idx].disabled {
 						tp.focus = idx
 						tp.hover = idx
 						invalidate(hwnd)
@@ -751,7 +811,7 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 		items = d.toolPopupItems(kind)
 	}
 	if height == 0 {
-		height = d.px(8) + int32(len(items))*d.px(44)
+		width, height = d.toolMenuSize(items, width)
 	}
 	x, y := screenTrigger.Left, screenTrigger.Top
 	work := d.workAreaAtPoint(x, y)
@@ -776,6 +836,7 @@ func (d *nativeWindow) openToolPopupAt(kind string, screenTrigger wapi.RECT) {
 	applyPopupRegion(hwnd, width, height, d.px(8))
 	preRendered := popupRenderOffscreen(hwnd, width, height, func(mem uintptr) { d.paintToolPopup(mem) })
 	popupShowFirstFrame(hwnd, x, y, width, height, preRendered, true)
+	d.toolPopup.shadow = d.showMenuShadow(hwnd)
 	wapi.SetFocus(hwnd)
 }
 

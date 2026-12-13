@@ -47,7 +47,7 @@ func (d *nativeWindow) paintAPIAsserts(dc uintptr, r wapi.RECT) {
 	}
 	// 操作栏
 	addR := box(r.Left, r.Top, px(110), px(26))
-	drawSecondaryButton(dc, p, c, addR, "＋ 添加断言", true, d.hoverIn(addR))
+	d.toolbarAction(dc, addR, "＋ 添加断言", true, d.hoverIn(addR))
 	d.hits.addFocus(addR, act("api-assert-add", "", 0), "添加一条断言")
 	// 列表
 	rowH := px(30)

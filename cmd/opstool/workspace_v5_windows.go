@@ -85,12 +85,14 @@ func (d *nativeWindow) paintSidebarSegments(dc uintptr, side, footer wapi.RECT, 
 		pill := insetRect(segment, px(2), px(2))
 		if i == active {
 			fg = pal.AccentText
-			aaFillRoundRect(dc, p, pill, px(RadiusControl), pal.AccentSoft)
+			surface := d.activeTheme().SegmentActive
+			aaFillRoundRect(dc, p, box(pill.Left, pill.Top+1, pill.Right-pill.Left, pill.Bottom-pill.Top), px(RadiusControl), pal.Border)
+			aaFillRoundRect(dc, p, pill, px(RadiusControl), surface)
 		} else if d.hoverIn(segment) {
 			aaFillRoundRect(dc, p, pill, px(RadiusControl), pal.Surface4)
 		}
 		textW := textWidth(dc, font, tab.label)
-		iconW, gap := px(13), px(5)
+		iconW, gap := px(IconGridSize), px(5)
 		contentW := textW + iconW + gap
 		if contentW+px(8) <= segment.Right-segment.Left {
 			x := (segment.Left + segment.Right - contentW) / 2
@@ -179,8 +181,8 @@ func (d *nativeWindow) wsGhostButton(dc uintptr, r wapi.RECT, label string, enab
 	if d.hoverIn(r) && enabled {
 		bg := pal.Surface3
 		if danger {
-			bg = lightTheme.DangerBg
-			fg = lightWorkspace.RedHard
+			bg = d.activeTheme().DangerBg
+			fg = pal.RedHard
 		}
 		aaFillRoundRect(dc, p, r, d.px(6), bg)
 		aaStrokeRoundRect(dc, p, r, d.px(6), pal.Border, 1)

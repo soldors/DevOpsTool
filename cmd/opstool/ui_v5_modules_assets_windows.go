@@ -16,10 +16,10 @@ import (
 func (d *nativeWindow) paintAssetsSidebar(dc uintptr, r wapi.RECT) {
 	p, c, px := d.painter, d.painter.col(), d.px
 	inv := &d.app.inventory
-	p.fillRect(dc, r, c.Rail)
-	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.Border)
+	p.fillRect(dc, r, c.SidebarSurface)
+	p.vLine(dc, r.Right-1, r.Top, r.Bottom-r.Top, c.PaneDivider)
 
-	searchR := box(r.Left+px(10), r.Top+px(10), r.Right-r.Left-px(20), px(28))
+	searchR := box(r.Left+px(PaneContentPad), r.Top+px(10), r.Right-r.Left-px(2*PaneContentPad), px(v4SearchH))
 	drawSearchField(dc, p, c, searchR, inv.search, "搜索名称、地址或驱动…")
 	d.hits.addFocus(searchR, act("inv-search", "", 0), "搜索资产")
 
@@ -110,7 +110,7 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 			{"下一屏资产", "›", startRow < last, visible},
 		} {
 			page := box(r.Right-px(60)+int32(i)*px(32), r.Top, px(28), px(24))
-			drawSecondaryButton(dc, p, c, page, control.glyph, control.enabled, d.hoverIn(page))
+			d.toolbarAction(dc, page, control.glyph, control.enabled, d.hoverIn(page))
 			if control.enabled {
 				d.hits.addFocus(page, act("asset-page", "", control.delta), control.label)
 			}
@@ -157,14 +157,14 @@ func (d *nativeWindow) paintAssetCards(dc uintptr, r wapi.RECT) {
 		if d.live != nil {
 			detailLabel = "编辑"
 		}
-		drawSecondaryButton(dc, p, c, detail, detailLabel, true, d.hoverIn(detail))
+		d.toolbarAction(dc, detail, detailLabel, true, d.hoverIn(detail))
 		d.hits.addFocus(detail, act2("asset-detail", a.id, ""), detailLabel)
 		open := box(detail.Right+px(6), cardR.Bottom-px(34), px(80), px(26))
 		openLabel := "打开查询"
 		if a.kind != moduleSQL {
 			openLabel = "打开"
 		}
-		drawSecondaryButton(dc, p, c, open, openLabel, true, d.hoverIn(open))
+		d.toolbarAction(dc, open, openLabel, true, d.hoverIn(open))
 		d.hits.addFocus(open, act2("asset-open", a.id, ""), openLabel)
 	}
 }

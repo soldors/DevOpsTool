@@ -153,7 +153,7 @@ func (d *nativeWindow) paintSSHHostRow(dc uintptr, row, view wapi.RECT, host ssh
 		badgeColor = themeSSHKeyBadge
 	}
 	badge := box(row.Left+px(9), (row.Top+row.Bottom-px(BadgeSize))/2, px(BadgeSize), px(BadgeSize))
-	aaFillRoundRect(dc, p, badge, px(5), badgeColor)
+	aaFillRoundRect(dc, p, badge, px(RadiusControl), badgeColor)
 	p.textCenter(dc, badge, p.badge, themeWhite, label)
 	if d.sshHostConnected(host.id) {
 		x, y := badge.Right-px(1), badge.Bottom-px(1)

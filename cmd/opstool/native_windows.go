@@ -1626,14 +1626,18 @@ func (d *nativeWindow) refreshDatabasePopup() {
 	}
 	items := d.toolPopupItems("db")
 	d.toolPopup.items = items
-	height := d.px(8) + int32(len(items))*d.px(44)
+	_, height := d.toolMenuSize(items, d.toolPopup.rect.Right)
 	d.toolPopup.rect = box(0, 0, d.toolPopup.rect.Right, height)
 	// 复用当前锚点坐标，禁止移动到 (0,0)。
 	var anchor wapi.RECT
 	wapi.GetWindowRect(d.toolPopup.hwnd, &anchor)
 	compSetWindowPos.Call(d.toolPopup.hwnd, 0, uintptr(anchor.Left), uintptr(anchor.Top),
-		uintptr(d.toolPopup.rect.Right), uintptr(height), 0x0010|0x0004|0x0001)
+		uintptr(d.toolPopup.rect.Right), uintptr(height), 0x0010|0x0004)
 	applyPopupRegion(d.toolPopup.hwnd, d.toolPopup.rect.Right, height, d.px(8))
+	if sh := d.toolPopup.shadow; sh != 0 {
+		destroyWindowW.Call(sh)
+	}
+	d.toolPopup.shadow = d.showMenuShadow(d.toolPopup.hwnd)
 	invalidatePopup(d.toolPopup.hwnd, nil)
 }
 

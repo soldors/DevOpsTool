@@ -145,7 +145,7 @@ func TestTopBarModuleLabelsRenderInFull(t *testing.T) {
 					d.painter.textLeft(ref.dc, refRect, font, colors.Accent, labels[i])
 					flushIconGDI.Call()
 
-					left := tab.Left + d.px(11) + d.px(15) + d.px(6)
+					left := tab.Left + d.px(11) + d.px(16) + d.px(6)
 					textW := textWidth(ref.dc, font, labels[i])
 					if textW <= 0 || left+textW >= tab.Right {
 						t.Fatalf("%s: full label needs %d pixels, tab has %d after the icon", labels[i], textW, tab.Right-left)

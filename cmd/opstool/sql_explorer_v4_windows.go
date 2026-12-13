@@ -1030,25 +1030,27 @@ func v4CountPill(d *nativeWindow, dc uintptr, row wapi.RECT, count int64, pal v4
 	p.textCenter(dc, pill, p.status, pal.Text3, text)
 }
 
-// v4DriverBadge 绘制驱动徽章（渐变近似：底色 + 顶部高光）。
+// SQL 树和连接下拉框共用实底驱动徽标。
 func v4DriverBadge(d *nativeWindow, dc uintptr, r wapi.RECT, driver string) {
-	p := d.painter
-	label, from, to := v4DriverStyle(driver)
-	aaFillRoundRect(dc, p, r, d.px(5), from)
-	aaFillRoundRect(dc, p, box(r.Left, r.Top, r.Right-r.Left, (r.Bottom-r.Top)*2/3), d.px(5), to)
-	p.textCenter(dc, r, p.badge, themeWhite, label)
+	label, fill, _ := v4DriverStyle(driver)
+	if driver == "DB" {
+		label = "DB"
+		fill = d.activeTheme().Accent
+	}
+	aaFillRoundRect(dc, d.painter, r, d.px(RadiusControl), fill)
+	d.painter.textCenter(dc, r, d.painter.badge, themeWhite, label)
 }
 
 func v4DriverStyle(driver string) (label string, from, to uint32) {
 	lower := strings.ToLower(driver)
 	switch {
-	case strings.Contains(lower, "mysql"):
+	case lower == "my", strings.Contains(lower, "mysql"), strings.Contains(lower, "mariadb"):
 		return "MY", themeMySQLBadge, themeMySQLBadgeTint
-	case strings.Contains(lower, "sql server"), strings.Contains(lower, "mssql"):
+	case lower == "ms", strings.Contains(lower, "sql server"), strings.Contains(lower, "mssql"):
 		return "MS", themeSQLServerBadge, themeSQLServerBadgeTint
-	case strings.Contains(lower, "oracle"):
+	case lower == "or", strings.Contains(lower, "oracle"):
 		return "OR", themeOracleBadge, themeOracleBadgeTint
-	case strings.Contains(lower, "redis"):
+	case lower == "rd", strings.Contains(lower, "redis"):
 		return "RD", themeRedisBadge, themeRedisBadgeTint
 	default:
 		return "PG", themePGBadge, themePGBadgeTint
