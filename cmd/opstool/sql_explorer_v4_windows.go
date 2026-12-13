@@ -1038,29 +1038,31 @@ func (d *nativeWindow) driverBadgeFill() uint32 {
 	return d.activeTheme().Accent
 }
 
-// SQL 树和连接下拉框共用实底驱动徽标。
+// v4DriverBadge 绘制驱动徽标：底色跟随主题强调色（driverBadgeFill）。
 func v4DriverBadge(d *nativeWindow, dc uintptr, r wapi.RECT, driver string) {
-	label, _, _ := v4DriverStyle(driver)
-	if driver == "DB" {
-		label = "DB"
-	}
 	aaFillRoundRect(dc, d.painter, r, d.px(RadiusControl), d.driverBadgeFill())
-	d.painter.textCenter(dc, r, d.painter.badge, themeWhite, label)
+	d.painter.textCenter(dc, r, d.painter.badge, themeWhite, v4DriverLabel(driver))
 }
 
-func v4DriverStyle(driver string) (label string, from, to uint32) {
+// v4DriverLabel 返回驱动徽标文案（MS / PG / MY / OR / RD / DB）。
+//
+// 只负责标签：配色统一由 driverBadgeFill 取主题强调色，
+// 不再保留按驱动写死的品牌色，避免主题切换时徽标不跟随。
+func v4DriverLabel(driver string) string {
 	lower := strings.ToLower(driver)
 	switch {
 	case lower == "my", strings.Contains(lower, "mysql"), strings.Contains(lower, "mariadb"):
-		return "MY", themeMySQLBadge, themeMySQLBadgeTint
+		return "MY"
 	case lower == "ms", strings.Contains(lower, "sql server"), strings.Contains(lower, "mssql"):
-		return "MS", themeSQLServerBadge, themeSQLServerBadgeTint
+		return "MS"
 	case lower == "or", strings.Contains(lower, "oracle"):
-		return "OR", themeOracleBadge, themeOracleBadgeTint
+		return "OR"
 	case lower == "rd", strings.Contains(lower, "redis"):
-		return "RD", themeRedisBadge, themeRedisBadgeTint
+		return "RD"
+	case lower == "db":
+		return "DB"
 	default:
-		return "PG", themePGBadge, themePGBadgeTint
+		return "PG"
 	}
 }
 
