@@ -152,14 +152,8 @@ func (d *nativeWindow) paintSSHHostRow(dc uintptr, row, view wapi.RECT, host ssh
 	if label == "KEY" {
 		badgeColor = themeSSHKeyBadge
 	}
-	badge := box(row.Left+px(9), (row.Top+row.Bottom-px(BadgeSize))/2, px(BadgeSize), px(BadgeSize))
-	aaFillRoundRect(dc, p, badge, px(RadiusControl), badgeColor)
-	p.textCenter(dc, badge, p.badge, themeWhite, label)
-	if d.sshHostConnected(host.id) {
-		x, y := badge.Right-px(1), badge.Bottom-px(1)
-		aaCircleFill(dc, x, y, px(5), fill)
-		aaCircleFill(dc, x, y, px(3), pal.Green)
-	}
+	// 徽标 + 右下角在线点走公共绘制入口（与 SQL 连接节点、追踪连接行同源）。
+	badge := d.paintSidebarBadge(dc, row, row.Left+px(9), label, badgeColor, fill, pal.Green, d.sshHostConnected(host.id))
 	more := box(row.Right-px(31), (row.Top+row.Bottom-px(22))/2, px(23), px(22))
 	moreFill := blendColor(fill, pal.Text3, 0.08)
 	if d.hoverIn(more) {
