@@ -209,8 +209,17 @@ func (d *nativeWindow) cycleAPIEnv() {
 	d.invalidate()
 }
 
-// selectAPIRequest 选中集合内请求，载入其字段到编辑区。
+// selectAPIRequest 选中集合内请求，载入其字段到编辑区，并确保打开其标签（双击/菜单）。
 func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
+	d.selectAPIRequestOpt(collID, reqID, true)
+}
+
+// selectAPIRequestOnly 仅选中高亮并载入字段，不新建/切换顶部标签（单击语义）。
+func (d *nativeWindow) selectAPIRequestOnly(collID, reqID string) {
+	d.selectAPIRequestOpt(collID, reqID, false)
+}
+
+func (d *nativeWindow) selectAPIRequestOpt(collID, reqID string, openTab bool) {
 	a := &d.app.api
 	for ci := range a.collections {
 		if a.collections[ci].id != collID {
@@ -236,7 +245,9 @@ func (d *nativeWindow) selectAPIRequest(collID, reqID string) {
 				a.viewID++
 				d.dropAPIResponse(a, true)
 				a.purgeDrafts()
-				d.apiEnsureOpenTab(collID, reqID)
+				if openTab {
+					d.apiEnsureOpenTab(collID, reqID)
+				}
 				d.invalidate()
 				return
 			}
@@ -286,14 +297,18 @@ func (d *nativeWindow) addAPICollection() {
 
 func (d *nativeWindow) addAPIRequest() {
 	a := &d.app.api
+	// 未显式选中集合时，回落到当前展开/首个可用集合；0 集合则自动建默认集合。
+	// 此前直接报「请先新建或选择集合」，导致已有集合时 + 新建请求 被误拦截。
 	if a.activeColl < 0 || a.activeColl >= len(a.collections) {
-		d.setToast("请先新建或选择集合")
-		return
+		if len(a.collections) == 0 {
+			a.collections = append(a.collections, apiCollection{id: core.NewID("apicoll"), name: "集合 1"})
+		}
+		a.activeColl = 0 // 优先首个顶层集合（子文件夹不作为默认归属）
 	}
 	// V702/G419：先把当前编辑归档（无选中请求 → orphan），随后继承一次。
 	a.stashWorkingDraft()
 	coll := &a.collections[a.activeColl]
-	req := apiRequestSpec{id: core.NewID("apireq"), name: fmt.Sprintf("请求 %d", len(coll.reqs)+1), method: "GET", auth: "none"}
+	req := apiRequestSpec{id: core.NewID("apireq"), name: apiNextRequestName(coll.reqs), method: "GET", auth: "none"}
 	// V602/G263：新建请求继承未挂靠草稿（此前被静默丢弃的编辑）。
 	if a.orphanDraft != nil {
 		req.method, req.url, req.body = a.orphanDraft.method, a.orphanDraft.url, a.orphanDraft.body
@@ -563,18 +578,33 @@ func (d *nativeWindow) cycleAPIAuth() {
 	}
 	order := []string{"none", "bearer", "basic", "apikey"}
 	cur := 0
+	// 弹窗打开时只改草稿，绝不提前落盘到请求配置（取消可完整回滚）。
+	target := &a.authStyle
+	if a.authModal {
+		target = &a.authDraftStyle
+	}
 	for i, v := range order {
-		if v == a.authStyle {
+		if v == *target {
 			cur = i
 		}
 	}
-	a.authStyle = order[(cur+1)%len(order)]
-	// D35：受保护认证在 -live 且凭据已配置护栏通过前，明确提示不发起真实请求。
-	switch a.authStyle {
-	case "bearer", "basic", "apikey":
-		d.setToast("受保护认证：" + a.authStyle + "（需凭据引用；真实请求受门禁，未配置前不发外发）")
-	default:
-		d.setToast("已切换为无认证请求")
-	}
+	*target = order[(cur+1)%len(order)]
 	d.invalidate()
+}
+
+// apiNextRequestName 生成同集合内不重复的请求名（请求 1、请求 2…）。
+//
+// 以已有名称集合为依据递增，避免删除中间项后 len+1 与现存名称碰撞，
+// 杜绝顶栏出现两个同名标签。
+func apiNextRequestName(reqs []apiRequestSpec) string {
+	used := make(map[string]bool, len(reqs))
+	for _, r := range reqs {
+		used[r.name] = true
+	}
+	for i := 1; ; i++ {
+		name := "请求 " + itoa(i)
+		if !used[name] {
+			return name
+		}
+	}
 }

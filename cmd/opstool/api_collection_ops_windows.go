@@ -139,6 +139,8 @@ func (d *nativeWindow) deleteAPIRequest(collID, reqID string) bool {
 		}
 	}
 	a.collections[ci].reqs = append(a.collections[ci].reqs[:ri], a.collections[ci].reqs[ri+1:]...)
+	// 联动：删除记录的同时关闭所有绑定该请求的已打开标签，杜绝幽灵死标签。
+	d.apiCloseTabsForRequest(reqID)
 	if a.activeColl == ci {
 		if a.activeReq == ri {
 			a.activeColl, a.activeReq = ci, -1
@@ -207,3 +209,48 @@ func (d *nativeWindow) confirmDeleteAPIRequest(collID, reqID string) {
 }
 
 var _ = core.NewID
+
+// apiCloseTabsForRequest 关闭所有绑定指定请求的标签（含重复打开的情况）。
+//
+// 仅关闭标签，不触碰集合记录；关闭后若标签清空则自然落回 0 标签空态页。
+func (d *nativeWindow) apiCloseTabsForRequest(reqID string) {
+	a := &d.app.api
+	if reqID == "" || len(a.openTabs) == 0 {
+		return
+	}
+	kept := a.openTabs[:0]
+	removedBefore := 0
+	activeRemoved := false
+	for i, tab := range a.openTabs {
+		if tab.reqID == reqID {
+			if i == a.activeTabIndex {
+				activeRemoved = true
+			}
+			if i < a.activeTabIndex {
+				removedBefore++
+			}
+			continue
+		}
+		kept = append(kept, tab)
+	}
+	a.openTabs = kept
+	switch {
+	case len(a.openTabs) == 0:
+		a.activeTabIndex = -1
+		a.activeColl, a.activeReq = -1, -1
+		a.viewID++
+		a.resetWorkingFields()
+		apiClearResponseSession(a)
+	case activeRemoved:
+		a.activeTabIndex = min(a.activeTabIndex-removedBefore, len(a.openTabs)-1)
+		if a.activeTabIndex < 0 {
+			a.activeTabIndex = 0
+		}
+		tab := a.openTabs[a.activeTabIndex]
+		a.activeColl, a.activeReq = -1, -1
+		d.selectAPIRequest(tab.collID, tab.reqID)
+	default:
+		a.activeTabIndex -= removedBefore
+	}
+	d.invalidate()
+}

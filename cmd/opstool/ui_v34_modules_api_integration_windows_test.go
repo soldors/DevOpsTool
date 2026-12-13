@@ -36,9 +36,11 @@ func TestV34APISearchAndDuplicateKeepDraftOwnership(t *testing.T) {
 
 	d.hits.reset()
 	d.paintAPISidebar(0, sidebar)
-	focusV34APIAction(t, d, "api-req-duplicate")
-	if !d.onKeyDown(vkReturn) || a.activeRequestID() == "r1" || a.activeRequestID() == "" || a.body != "" {
-		t.Fatal("Enter did not open an independent copy of the saved request")
+	// 契约更新：请求行不再有裸「复制」按钮，复制入口移至 ··· 分组菜单。
+	focusV34APIAction(t, d, "api-req-more")
+	d.dispatch(act2("api-req-duplicate", "c1", "r1"))
+	if a.activeRequestID() == "r1" || a.activeRequestID() == "" || a.body != "" {
+		t.Fatal("复制动作未生成独立副本")
 	}
 	d.dispatch(act2("api-req", "c1", "r1"))
 	if a.body != "original draft" {

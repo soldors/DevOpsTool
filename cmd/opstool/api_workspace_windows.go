@@ -145,18 +145,44 @@ func (d *nativeWindow) apiEnsureOpenTab(collID, reqID string) int {
 	return a.activeTabIndex
 }
 
-// apiCloseTab 关闭标签；激活标签关闭后优先右邻，再左邻，最后进入无请求态。
+// apiCloseTab 关闭标签；激活标签关闭后优先右邻，再左邻，最后进入 0 标签空态页。
+//
+// 标签存在未保存脏改动时先弹自绘三选确认（保存并关闭 / 不保存 / 取消），
+// 默认焦点在「取消」，避免误丢编辑。
 func (d *nativeWindow) apiCloseTab(index int) {
+	a := &d.app.api
+	if index < 0 || index >= len(a.openTabs) {
+		return
+	}
+	if index == a.activeTabIndex && a.apiTabDirty(a.openTabs[index]) {
+		tab := a.openTabs[index]
+		d.showConfirmThird("关闭标签", "「"+d.apiTabTitle(tab)+"」有未保存的修改，关闭前要保存吗？",
+			"保存并关闭", "不保存",
+			func() { // 保存并关闭
+				d.saveAPIRequest()
+				d.apiCloseTabAt(index)
+			},
+			func() { d.apiCloseTabAt(index) }) // 不保存
+		return
+	}
+	d.apiCloseTabAt(index)
+}
+
+// apiCloseTabAt 执行实际关闭（不询问），供确认回调与未修改标签复用。
+func (d *nativeWindow) apiCloseTabAt(index int) {
 	a := &d.app.api
 	if index < 0 || index >= len(a.openTabs) {
 		return
 	}
 	a.openTabs = append(a.openTabs[:index], a.openTabs[index+1:]...)
 	if len(a.openTabs) == 0 {
-		// 对齐 SQL：关闭全部标签后保留一个默认「未命名请求」标签卡片，
-		// 使顶栏标签与下方编辑区状态一致（清空选择，不复用刚关闭的请求）。
+		// 关闭最后一个标签：进入 0 标签空态欢迎页（隐藏标签条、不回弹旧标签）。
+		a.activeTabIndex = -1
 		a.activeColl, a.activeReq = -1, -1
-		d.apiEnsureDefaultTab()
+		a.viewID++
+		a.resetWorkingFields()
+		a.method = "GET"
+		apiClearResponseSession(a)
 		d.invalidate()
 		return
 	}
@@ -330,6 +356,7 @@ func (d *nativeWindow) onAPIDoubleClick(x, y int32) bool {
 			return true
 		}
 	case "api-req":
+		// 双击打开/激活对应标签页（单击仅选中，见 dispatch 的 api-req）。
 		d.selectAPIRequest(h.action.a, h.action.b)
 		return true
 	case "api-request-tab":
@@ -516,7 +543,7 @@ func (d *nativeWindow) paintAPIRequestTabs(dc uintptr, r wapi.RECT) {
 		}
 		d.drawAPIGhostButton(dc, rightR, ">", apiGhostButtonStyle{hover: d.hoverIn(rightR)})
 		d.hits.addFocus(rightR, act("api-tabs-scroll-right", "", 0), "向右滚动标签")
-		d.drawAPIGhostButton(dc, allR, "▾", apiGhostButtonStyle{hover: d.hoverIn(allR)})
+		d.drawAPIGhostButton(dc, allR, "⋯", apiGhostButtonStyle{hover: d.hoverIn(allR)})
 		d.hits.addFocus(allR, act("api-tabs-all", "", 0), "全部标签")
 		a.apiTabsAllAnchor = allR
 	}

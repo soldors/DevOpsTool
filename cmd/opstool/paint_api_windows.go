@@ -288,11 +288,17 @@ func (d *nativeWindow) paintAPISidebar(dc uintptr, r wapi.RECT) {
 			methodColor := apiMethodColor(c, req.method)
 			d.v4TextLeft(dc, box(rr.Left+px(8)-api.sidebarScrollX, rr.Top, px(44), rr.Bottom-rr.Top), p.status, methodColor, req.method)
 			selectR := rr
-			if sel && !api.pending && api.unavailable == "" && rr.Right-rr.Left >= px(130) {
-				dupR := box(rr.Right-px(50), rr.Top+px(3), px(46), px(24))
-				selectR.Right = dupR.Left - px(2)
-				d.toolbarAction(dc, dupR, "复制", true, d.hoverIn(dupR))
-				addVisibleHit(dupR, act2("api-req-duplicate", coll.id, req.id), "复制请求")
+			if !api.pending && api.unavailable == "" && rr.Right-rr.Left >= px(120) {
+				// 与 SQL/SSH 一致：行末 ··· 更多按钮（悬停/选中显态），点击弹出同一分组菜单。
+				moreR := box(rr.Right-px(26), rr.Top+(rr.Bottom-rr.Top-px(20))/2, px(20), px(20))
+				selectR.Right = moreR.Left - px(2)
+				if sel || d.hoverIn(rr) {
+					aaFillRoundRect(dc, p, moreR, px(RadiusControl), blendColor(pal.Surface3, pal.Text3, 0.10))
+					for k := int32(-1); k <= 1; k++ {
+						aaCircleFill(dc, moreR.Left+px(10)+k*px(4), (moreR.Top+moreR.Bottom)/2, px(1), pal.Text3)
+					}
+					addVisibleHit(moreR, act2("api-req-more", coll.id, req.id), req.name+" 更多")
+				}
 			}
 			nameR := box(rr.Left+px(56)-api.sidebarScrollX, rr.Top, max(0, selectR.Right-rr.Left-px(60)+api.sidebarScrollX), rr.Bottom-rr.Top)
 			d.v4TextLeft(dc, nameR, p.status, pal.Text, req.name)
